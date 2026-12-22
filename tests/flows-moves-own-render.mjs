@@ -159,6 +159,13 @@ function flagged(rows) {
   return { m: kept.length, tested: p.filter((v, i) => v !== null && rows[i].a >= 2).length, flagged: cut + 1 };
 }
 
+const UNTIL = "Below, every move in its implied day.";
+function standIn(rule, g, where) {
+  rule(where + "NO BLACK PAGE STANDS UNDER THE SENTENCE: the day is there on the scale options priced, under that scale's own names", g.on === "On its own" && /view=own/.test(g.hash) && g.panes === 3 && g.title === "Every name" && g.head === "Largest moves" && g.rows.length > 5 && g.tails.length === 2 && g.tails.every((t) => /^options priced \d+$/.test(t[2])) && g.facts.some(([k]) => k === "Against priced"));
+  rule(where + "and nothing on it is called a name's own", g.rows.every((r) => r.own === null && !/on its own|usual days/.test(r.label)) && !/on its own|own part|usual/.test([g.legend, g.label, g.foot, g.card.days.join(" ")].join(" ")));
+  rule(where + "nothing is cut, on one screen", g.side <= 0 && g.down <= 0 && g.cut.length === 0);
+}
+
 function viewRules(rule, g, b, where, o = {}) {
   const rows = rowsOf(b), up = rows.filter((x) => x.m > 2).length, down = rows.filter((x) => x.m < -2).length, usual = rows.reduce((a, x) => a + (Number.isInteger(x.o2) ? x.o2 / x.n : 0), 0), far = rows.filter((x) => x.a > 3).length, usual3 = rows.reduce((a, x) => a + (Number.isInteger(x.o3) ? x.o3 / x.n : 0), 0), mid = rows.map((x) => x.m).sort((p, q) => p - q), median = (mid[(mid.length - 1) >> 1] + mid[mid.length >> 1]) / 2, int = (v) => String(Math.round(v));
   rule(where + "THE SENTENCE COUNTS THE NAMES THAT MOVED ON THEIR OWN beside what an ordinary day has", g.say === (up + down) + " of " + rows.length + " names moved past two usual days on their own; an ordinary day has " + int(usual) + ".");
@@ -253,7 +260,8 @@ const WORLDS = {
     const w = await go({ own: () => ({ body: { status: "pending" } }) });
     await w.until(() => /nightly run/.test(document.getElementById("mvSay").textContent));
     const g = await read(w);
-    rule("A NIGHT WITH NO SPLIT YET says when it comes, once, beside no empty frame and no name at zero", g.say === "The split of every name appears after the next nightly run." && g.retry.length === 0 && g.rows.length === 0 && g.tails.length === 0 && g.facts.length === 0 && g.panes === 0);
+    rule("A NIGHT WITH NO SPLIT YET says when it comes, once, and which scale the day is shown on until then", g.say === "The split of every name appears after the next nightly run. " + UNTIL && g.retry.length === 0);
+    standIn(rule, g, "with no split yet: ");
     await w.page.click("#mvView .ui-seg-i:nth-of-type(1)");
     await w.until(() => document.getElementById("mv").dataset.view === "field");
     rule("and the other pictures stand as they did", (await read(w)).panes === 3);
@@ -264,7 +272,8 @@ const WORLDS = {
     const w = await go({ own: () => (down ? { status: 500, body: { error: { code: "x" } } } : { body: NIGHT }) });
     await w.until(() => /could not be read/.test(document.getElementById("mvSay").textContent));
     const g = await read(w);
-    rule("A READ THAT FAILED says so once and offers another", g.say === "The split of every name could not be read. Retry" && g.retry.join() === "Retry" && g.panes === 0);
+    rule("A READ THAT FAILED says so once and offers another beside it", g.say === "The split of every name could not be read. Retry " + UNTIL && g.retry.join() === "Retry");
+    standIn(rule, g, "after a failed read: ");
     down = false;
     await w.page.evaluate(() => [...document.querySelectorAll("#mvSay button, #mvSay a")][0].click());
     if (!(await drawn(w))) { rule("a retry draws the view", false); return w; }
@@ -333,12 +342,13 @@ const PLANTS = [
   ["a failed read with no way back", ["failed"], { [MOVES]: (s) => once(s, "S.ownRetry = true;", "") }],
   ["a night with no split drawn at zero", ["pending"], { [OWN]: (s) => once(s, 'const lack = (body) => (body && body.status === "ok" && Array.isArray(body.t) ? null :', 'const lack = (body) => (body && Array.isArray(body.t) ? null : body && body.status === "pending" ? "" :') }],
   ["an open sign coloured like any other", ["night"], { [MOVES]: (s) => once(s, 'v === null ? null : openSign(r) ? "mut" : toneOf(dirOf(v)));', "v === null ? null : toneOf(dirOf(v)));") }],
-  ["a night with no split shown as three empty frames", ["pending"], { [CSS]: (s) => once(s, ", .mv[data-bare] > :not(.mv-title, .mv-lead)", "") }],
+  ["A NIGHT WITH NO SPLIT LEFT AS A BLACK PAGE", ["pending"], { [MOVES]: (s) => once(s, 'const shown = () => (S.view === "own" && !S.own && S.ownWhy ? "field" : S.view);', "const shown = () => S.view;") }],
+  ["moves in implied days left to be read as the names' own", ["pending"], { [MOVES]: (s) => once(s, '...(d ? [" Below, every move in its implied day."] : [])', "") }],
   ["A SWITCH SQUEEZED BESIDE THE TOOLS, its words over one another", ["phone"], { [CSS]: (s) => once(s, "  .mv-view { flex: 1 0 100%; }\n", "") }],
   ["a button under the switch that takes its presses", ["phone"], { [CSS]: (s) => once(s, "  .flows-body[data-lux=\"1\"] .mv .mv-ibtn::after { inset: 0; }\n", "") }],
   ["a phone that never says which session it shows", ["phone"], { [CSS]: (s) => once(s, "  .mv .mv-stamp { display: flex; flex-wrap: wrap; flex: 1 1 0; height: 44px; line-height: 44px; }\n", "") }],
-  ["A COLUMN THAT SAYS UNDER 2x ONCE A ROW", ["calm"], { [MOVES]: (s) => once(s, 'const counted = (rows) => S.view !== "own" || rows.some((r) => rarityParts(r) !== null);', "const counted = () => true;") }],
-  ["a range printed as the own part's size", ["calm"], { [MOVES]: (s) => once(s, '"\u00b1" + F.pct(r.span, 2), "mut")', '"\u00b1" + F.pct(Math.abs(r.own), 2), "mut")') }],
+  ["A COLUMN THAT SAYS UNDER 2x ONCE A ROW", ["calm"], { [MOVES]: (s) => once(s, 'const counted = (rows) => shown() !== "own" || rows.some((r) => rarityParts(r) !== null);', "const counted = () => true;") }],
+  ["a range printed as the own part's size", ["calm"], { [MOVES]: (s) => once(s, '"\\u00b1" + F.pct(r.span, 2), "mut")', '"\\u00b1" + F.pct(Math.abs(r.own), 2), "mut")') }],
   ["reports mixed into the list of the day", ["night"], { [MOVES]: (s) => once(s, "return { now: S.earn ? ev : ok.filter((x) => !x.event).sort(byA)", "return { now: S.earn ? ev : ok.slice().sort(byA)") }],
 ];
 for (const [name, , patch] of PLANTS) for (const [f, build] of Object.entries(patch)) ok(build(file(f)) !== file(f), `PLANTED, ${name}: the build applies`);
