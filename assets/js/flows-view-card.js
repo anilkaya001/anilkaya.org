@@ -10,6 +10,7 @@
   const dollars = (v) => whole(Math.abs(v)).replace(/^[+\u2212]/, "");
   const gain = (g) => F.pct(Math.expm1(g), 1, true);
 
+  const mark = (q) => (q > 0 ? "+" : q < 0 ? UI.MINUS : "");
   const legSaid = (l) => (l.qty > 0 ? "buy " : "sell ") + Math.abs(l.qty) + " " + F.strike(l.K) + (l.type === "C" ? " call" : " put");
   const legsSaid = (card) => card.legs.map(legSaid).join(", ");
   const costRow = (card) => [card.cost < 0 ? "Pays you" : "Costs you", dollars(card.cost), null];
@@ -25,6 +26,7 @@
 
   function blank({ why = "", hints = [], rows = [], href = null, retry = null, name = DASH } = {}) {
     $("vwCard").dataset.empty = "";
+    put($("vwCardH"), K.RANKS[0]); trade(null);
     put($("vwTitle"), name); show($("vwFit"), false);
     const box = $("vwWhy"), said = [why, retry ? h("button", { type: "button", class: "ui-more", id: "vwRetry", onclick: retry }, "Retry") : null].filter(Boolean);
     box.replaceChildren(...said); show(box, said.length > 0);
@@ -32,7 +34,7 @@
     for (const el of [$("vwLegs").tBodies[0], $("vwOthers"), $("vwStake")]) { delete el.dataset.key; el.replaceChildren(); }
     held = null;
     for (const id of ["vwLegs", "vwUsed", "vwStakeBox"]) show($(id), false);
-    pairs($("vwFigs"), rows);
+    pairs($("vwFigs"), rows); show($("vwFigsH"), rows.length > 0);
     facts(null);
     show($("vwLab"), !!href);
     if (href) $("vwLab").setAttribute("href", href);
@@ -71,7 +73,7 @@
     point(svg, X(card.share), Math.min(y1, Y(card.against)), { tone: "ice", r: 2.4, k: 0.8 });
     const w = 46, x = X(card.share), y = Y(card.growth), under = !cap && Y(0) - y > 30;
     s("text", { class: "vw-tag", x: f1(under ? Math.min(W - w / 2, Math.max(w / 2, x)) : Math.max(w, x - 9)), y: f1(under ? y + 20 : y - (cap ? 4 : 8)), "text-anchor": under ? "middle" : "end", text: gain(card.growth) }, svg);
-    if (cap && wide) s("text", { class: "lx-tx-3", x: f1(Math.min(W - 40, Math.max(x + 48, X(card.full.share)))), y: 10, "text-anchor": "middle", text: gain(top) + " at " + F.pct(card.full.share, 0) }, svg);
+    if (cap && wide && gain(top) !== gain(card.growth)) s("text", { class: "lx-tx-3", x: f1(Math.min(W - 40, Math.max(x + 48, X(card.full.share)))), y: 10, "text-anchor": "middle", text: gain(top) + " at " + F.pct(card.full.share, 0) }, svg);
     const step = ticksOf(0, to, wide ? 4 : 3);
     for (const u of step) {
       const x = X(u), first = u === 0, last = x > W - 22;
@@ -84,26 +86,35 @@
     const el = $("vwOthers"), rest = cards.map((c, i) => [c, i]).filter(([, i]) => i !== pick);
     if (!settled && el.firstChild) return;
     if (same(el, rest.map(([c]) => c.name + legsSaid(c) + Math.round(c.cost) + F.pct(c.fit, 0)).join("|") + span.map(Math.round).join())) return;
-    el.replaceChildren(...(rest.length ? [h("h3", null, "Next nearest"), ...rest.map(([c, i]) => {
+    el.replaceChildren(...(rest.length ? [h("h3", null, pick ? "The others" : "Next nearest"), ...rest.map(([c, i]) => {
       const spark = h("span", { class: "vw-mini", "aria-hidden": "true" }), svg = svgIn(spark, 72, 32, "");
       mini(svg, K.payPoints(c, span[0], span[1]), 72, 32, { pu: c.best === null, spot });
-      return h("button", { type: "button", class: "vw-other", "data-i": String(i) }, spark, h("span", null, h("b", null, c.name), h("small", null, c.legs.map((l) => (l.qty > 0 ? "+" : UI.MINUS) + (Math.abs(l.qty) > 1 ? Math.abs(l.qty) + "\u00d7" : "") + F.strike(l.K) + (l.type === "C" ? " call" : " put")).join(", "))), h("span", { class: "vw-of" }, h("b", null, F.pct(c.fit, 0)), h("small", null, (c.cost < 0 ? "pays " : "costs ") + dollars(c.cost))));
+      return h("button", { type: "button", class: "vw-other", "data-i": String(i) }, spark, h("span", null, h("b", null, c.name), h("small", null, c.legs.map((l) => mark(l.qty) + (Math.abs(l.qty) > 1 ? Math.abs(l.qty) + "\u00d7" : "") + F.strike(l.K) + (l.type === "C" ? " call" : " put")).join(", "))), h("span", { class: "vw-of" }, h("b", null, F.pct(c.fit, 0)), h("small", null, (c.cost < 0 ? "pays " : "costs ") + dollars(c.cost))));
     })] : []));
   }
 
-  function paint({ cards, pick, span, spot, href, kl, stakes, user, settled }) {
+  function trade(card) {
+    const el = $("vwTrade");
+    show(el, !!card);
+    if (!card) return;
+    put(el.firstElementChild, card.name);
+    put(el.lastElementChild, (card.cost < 0 ? "pays you " : "costs ") + dollars(card.cost) + ", fit " + F.pct(card.fit, 0));
+  }
+
+  function paint({ cards, pick, span, spot, href, kl, stakes, own, settled }) {
     const card = cards[pick], off = Math.abs(card.used - card.cost) >= 1, fit = $("vwFit");
     delete $("vwCard").dataset.empty;
+    put($("vwCardH"), K.RANKS[pick]); trade(card);
     put($("vwTitle"), card.name); show($("vwWhy"), false); show(fit, true);
     if ($("vwGuide").firstChild) $("vwGuide").replaceChildren();
     put(fit.firstElementChild, F.pct(card.fit, 0));
-    put(fit.lastElementChild, user ? "of your view: " + gain(card.growth) + " growth of " + gain(kl) : "of the site's law");
+    put(fit.lastElementChild, "of the ideal's growth" + (own ? ", " + gain(card.growth) + " of " + gain(kl) : ""));
     legs(card);
     put($("vwUsed"), off ? "Fit uses the quotes; at the curve's price, " + dollars(card.used) + (card.used < 0 ? " received" : "") + ", it is " + F.pct(card.usedFit, 0) + "." : "");
     show($("vwUsed"), off);
-    pairs($("vwFigs"), []);
+    pairs($("vwFigs"), []); show($("vwFigsH"), false);
     facts(card);
-    stake(user ? stakes : null, card);
+    stake(own ? stakes : null, card);
     others(cards, pick, span, spot, settled);
     show($("vwLab"), true);
     if ($("vwLab").getAttribute("href") !== href) $("vwLab").setAttribute("href", href);

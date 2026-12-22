@@ -414,10 +414,11 @@ export function createSearch(law, strikes) {
     for (const m of all) {
       if (others.length >= VIEW.RUNNERS || m.growth < best.growth * VIEW.NEAR) break;
       const t = tidy(m);
-      if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o)) || paid(t).growth > shown) continue;
-      others.push(t);
+      if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o))) continue;
+      t.shown = paid(t).growth;
+      if (t.shown <= shown) others.push(t);
     }
-    return { ...base, exact, rated, why: null, peak: all[0], best, others: others.sort((x, y) => y.growth - x.growth), all };
+    return { ...base, exact, rated, why: null, peak: all[0], best, others: others.sort((x, y) => y.shown - x.shown), all };
   }
 
   function nameOf(shape, a, b) {
@@ -442,7 +443,7 @@ export function createSearch(law, strikes) {
     const legs = legsOf(m.shape, m.a, m.b);
     const cost = legs.reduce((t, l) => t + l.qty * (l.qty > 0 ? l.ask : l.bid), 0);
     const prof = expiryProfile(legs.map((l) => ({ type: l.type, K: l.K, side: Math.sign(l.qty), qty: Math.abs(l.qty) })), cost);
-    const at = paid(m), part = (g) => (kl > 0 ? Math.min(1, g / kl) : 0);
+    const at = paid(m), part = (g) => (kl > 0 ? g / kl : 0);
     const chance = (cdf) => prof.profitIntervals.reduce((t, [x, y]) => t + (y === null ? 1 : cdf(Math.log(y / law.F))) - (x > 0 ? cdf(Math.log(x / law.F)) : 0), 0);
     return {
       name: nameOf(m.shape, m.a, m.b), shape: SHAPES[m.shape], legs, cost: cost * CONTRACT_SHARES,

@@ -30,7 +30,7 @@ const grip = (k, name) => `<button type="button" class="vw-h" data-h="${k}" role
 export function drawBody(glyph, name = "") {
   const t = drawName(name);
   return `
-  <div class="vw" id="vwMain" data-state="loading"${t ? ` data-t="${t}"` : ""}>
+  <div class="vw" id="vwMain" data-state="loading" data-bare${t ? ` data-t="${t}"` : ""}>
     <div class="sg-title vw-title" data-fx-hero>
       <h1 id="vwH" data-fx-title>${DRAW_TITLE}</h1>
       <form class="vw-find" id="vwFind" role="search" autocomplete="off" action="/flows/draw/" method="get">
@@ -44,6 +44,7 @@ export function drawBody(glyph, name = "") {
     </div>
     <div class="vw-lead">
       <p class="vw-sum" id="vwSum">Reading the market's distribution.</p>
+      <p class="vw-trade" id="vwTrade" hidden><b></b><span></span></p>
       <dl class="vw-facts" id="vwFacts"></dl>
     </div>
     <p class="vw-note" id="vwNote" hidden></p>
@@ -64,13 +65,14 @@ export function drawBody(glyph, name = "") {
         <ul class="vw-guide" id="vwGuide"></ul>
         <table class="vw-legs" id="vwLegs" hidden><caption class="visually-hidden">Legs at the stored quotes</caption><thead><tr><th scope="col" id="vwAt">Leg</th><th scope="col">Bid</th><th scope="col">Ask</th></tr></thead><tbody></tbody></table>
         <p class="vw-used" id="vwUsed" hidden></p>
+        <h3 class="vw-figs-h" id="vwFigsH" hidden>Options imply</h3>
         <dl class="vw-figs" id="vwFigs"></dl>
         <section class="vw-stake" id="vwStakeBox" aria-labelledby="vwStakeH" hidden><header><h3 id="vwStakeH">Growth-best stake</h3><b id="vwStakeV"></b></header><div class="vw-stake-p lx-plot" id="vwStake"></div><p class="vw-if" id="vwIf"></p></section>
         <div class="vw-others" id="vwOthers"></div>
       </div>
     </section>
     <section class="ui-card ui-mod vw-table" id="vwTable" aria-labelledby="vwTableH">
-      <header class="ui-mod-h"><h2 class="ui-mod-t" id="vwTableH">At each price</h2><span class="lx-meta">the chance below it, and what it pays</span></header>
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="vwTableH">At each price</h2><span class="lx-meta" id="vwTableN">the chance below it, and what it pays</span></header>
       <div class="vw-rows" id="vwRows"></div>
     </section>
   </div>
@@ -85,7 +87,7 @@ export function drawBody(glyph, name = "") {
     <p data-k="keys">On a grip, arrow keys move it and Home returns it. Plus and minus widen.</p>
     <p data-k="ideal">The ideal payoff pays each outcome your odds over the market's. It grows wealth fastest if you are right.</p>
     <p data-k="near">The nearest structure is the listed one whose growth comes closest to that. It has four legs at most.</p>
-    <p data-k="cost">Legs are bought at the stored ask and sold at the bid, before fees.</p>
+    <p data-k="cost">Legs are bought on the ask side and sold on the bid side. Prices are the stored quotes, before fees.</p>
     <p data-k="rank">Ranking takes the dearer of the quotes and the curve. So a stale quote cannot win.</p>
     <p data-k="stake">The stake grows wealth fastest if you are right, held to 25% of it.</p>
     <p data-k="if">The blue curve under it is the same stake if the market is right.</p>

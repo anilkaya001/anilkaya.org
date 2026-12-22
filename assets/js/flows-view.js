@@ -8,7 +8,7 @@
   const MS = Object.freeze({ RISE: 460, GLIDE: 640, WAIT: 240, SOFT: 85, QUICK: 55 });
   const canvas = $("vwCanvas"), plot = $("vwPlot"), stage = UI.viewStage.create(plot, canvas), grips = [...plot.querySelectorAll(".vw-h")], books = new Map();
   const st = {
-    t: null, card: null, list: [], at: -1, law: null, search: null, quotes: null, why: null, base: null, market: null, site: null, report: null, live: null, dead: null,
+    t: null, opened: 0, card: null, list: [], at: -1, law: null, search: null, quotes: null, why: null, base: null, market: null, site: null, report: null, live: null, dead: null,
     view: null, preset: null, asked: 0, out: null, pick: 0, tween: null, drag: null, touches: new Map(), pinch: null, dirty: false, deep: false, hover: null, table: false,
     axis: null, goal: null, edge: null, tall: null, wantTall: 0, scale: null, want: null, shown: 0, ideal: 0, mix: 1, mixAt: 0, old: null, wish: null, slow: 0, crossed: [0, 0, 0], ready: false, user: false, fresh: true, zero: 0, odds: null, split: null, count: 0,
   };
@@ -57,8 +57,8 @@
   }
 
   async function openName(t, { e = null, p = null, s = null, push = false } = {}) {
-    const turn = ++st.asked;
-    if (t !== st.t || !st.ready) clear(t);
+    const turn = ++st.asked, own = ++st.opened;
+    if (t !== st.t || !st.ready) { clear(t); root.toggleAttribute("data-bare", !p); }
     st.t = t; st.dead = null; st.wish = s;
     $("vwName").value = t;
     $("vwLogo").replaceChildren(UI.asset ? UI.asset.mark(t, { size: 20 }) : UI.glyph("search"));
@@ -71,7 +71,7 @@
     st.list = curves(r.body, Date.now());
     if (!st.list.length) { fail("No sound curve for " + t, "None of its expiries passed the curve checks.", null); return; }
     document.cookie = "fx_name=" + t + ";path=/flows;max-age=31536000;samesite=lax";
-    get("/api/flows/lk?k=strips").then((s) => { if (turn !== st.asked || !s.ok) return; st.live = K.liveOf(s.body, t, st.card.sessionDate); paintHead(); wake(); }).catch(() => {});
+    get("/api/flows/lk?k=strips").then((s) => { if (own !== st.opened || !s.ok) return; st.live = K.liveOf(s.body, t, st.card.sessionDate); paintHead(); wake(); }).catch(() => {});
     const asked = e ? st.list.findIndex((x) => x.expiry === e) : -1, at = asked >= 0 ? asked : K.openingOf(st.list, V.isMonthly);
     if (e && asked < 0) st.dead = e;
     openExpiry(at, { p, turn });
@@ -88,9 +88,9 @@
     const ev = e.event && K.DAY.test(String(e.event.date)) ? e.event : null;
     st.event = ev ? ev.date : null;
     st.report = ev && ev.date <= x.expiry && ev.jq > 0 && V.presetView(law, "report", { jump: ev.jq }) ? ev : null;
-    const from = st.old, moved = keep && from ? (keep.preset && presetView(keep.preset)) || V.carryView(from.law, law, keep.view) : null, asked = p ? V.solveView(law, p) : null, id = keep ? keep.preset : asked ? twin(p) : st.site ? "site" : "market";
-    if (asked) mine();
-    st.view = moved || (first ? { ...st.base } : asked || presetView(id));
+    const to = chosen(law, keep, p);
+    if (to.asked) mine();
+    st.view = first ? { ...st.base } : to.view;
     $("vwCard").setAttribute("aria-busy", "true");
     if (first) { st.scale = null; st.tall = null; st.split = null; }
     st.count = 0;
@@ -100,8 +100,16 @@
     fitAxis(first);
     root.dataset.state = "ok";
     grips.forEach((b) => { b.hidden = false; });
-    go(moved || asked || presetView(id), id, first ? MS.WAIT : 0);
+    go(to.view, to.id, first ? MS.WAIT : 0);
     trade(x.expiry, turn);
+  }
+
+  function chosen(law, keep, p) {
+    const kept = keep && keep.preset && presetView(keep.preset) ? keep.preset : null, asked = !keep && p ? V.solveView(law, p) : null;
+    if (keep && (kept || st.user)) return { id: kept, view: kept ? presetView(kept) : V.carryView(st.old.law, law, keep.view) };
+    if (asked) return { id: twin(p), view: asked, asked: true };
+    const id = st.site ? "site" : "market";
+    return { id, view: presetView(id) };
   }
 
   async function trade(expiry, turn) {
@@ -163,6 +171,11 @@
     }
     const on = box.children[st.at];
     if (on && box.scrollWidth > box.clientWidth) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+    more(box);
+  }
+  function more(box) {
+    const left = box.scrollLeft > 2, right = box.scrollLeft + box.clientWidth < box.scrollWidth - 2;
+    attr(box, "data-more", left ? (right ? "both" : "left") : right ? "right" : "");
   }
   function pickExpiry(i) {
     if (i === st.at || !st.list[i] || !st.ready) return;
@@ -173,7 +186,7 @@
 
   function paintHead() {
     const e = st.card.engine, at = e.quotes && e.quotes.at, l = st.live;
-    $("vwPx").replaceChildren(h("strong", null, F.px(l ? l.px : e.spot)), h("span", null, l ? F.time(l.at) : F.day(st.card.sessionDate) + (at ? ", " + F.time(at) : " close")));
+    $("vwPx").replaceChildren(h("strong", null, F.px(l ? l.px : e.spot)), h("span", null, l ? F.day(l.session) + ", " + F.time(l.at) : F.day(st.card.sessionDate) + (at ? ", " + F.time(at) : " close")));
     if (st.at >= 0) put($("vwStageT"), "Price by " + day());
   }
 
@@ -260,7 +273,7 @@
     const cap = c && c.best === null && lo < 0 ? Math.min(hi, -lo * P.CAP) : hi, roof = Math.max(cap, Math.min(top, 1.35 * cap), 0.3 * -lo), room = Math.max(40, L.payBot - L.payTop);
     st.want = { hi: roof * (1 + 14 / room) + (roof - lo) * (16 / room), lo: lo - (roof - lo) * (10 / room) };
     st.big = Math.max(-lo, cap, 1);
-    st.dollars = c ? P.ticksOf(st.want.lo, st.want.hi, clamp(Math.floor(room / 44), 2, 5)).filter((v) => v !== 0) : ideal ? P.ticksOf(0, st.want.hi + 1, 3).map((v) => v - 1).filter((v) => v !== 0) : [];
+    st.dollars = c ? P.ticksOf(st.want.lo, st.want.hi, clamp(Math.floor(room / 44), 2, 5)).filter((v) => v !== 0) : ideal ? P.ticksOf(0, st.want.hi + 1, 3).map((v) => v - 1) : [];
     st.odds = null;
     if (c) {
       const w = c.chance.view, win = K.odds(w), k = parseInt(win, 10), side = P.sides(P.split(K.payPoints(c, S[0], S[n])), S[0], S[n]), whose = st.preset === "site" ? "the site's law" : "your view";
@@ -325,14 +338,14 @@
   }
   function tagsOf(c) {
     const [a, b] = stage.span, out = [];
-    for (const [value, id] of [[c.best, "best"], [c.worst, "worst"]]) { const at = value === null ? null : K.level(c, value, a, b); if (at) out.push({ text: P.whole(value), value, a: at[0], b: at[1], id, tone: value > 0 ? "up" : "down" }); }
+    for (const [value, id] of [[c.best, "best"], [c.worst, "worst"]]) { const at = value === null ? null : K.level(c, value, a, b); if (at) out.push({ text: P.whole(value), value, a: at[0], b: at[1], id, tone: UI.lux.toneOf(value) }); }
     if (c.best === null) { const pts = K.payPoints(c, a, b), top = st.want.hi, i = pts.findIndex((q, k) => k && q[1] >= top && pts[k - 1][1] < top), out1 = i < 0 ? b : pts[i - 1][0] + (top - pts[i - 1][1]) / (pts[i][1] - pts[i - 1][1]) * (pts[i][0] - pts[i - 1][0]); out.push({ text: "no cap", value: Math.min(top, K.payAt(c, out1)), a: out1, b: out1, id: "best", tone: "up", open: true, right: stage.layout.W - stage.xOf(out1) > 70 }); }
     return out;
   }
 
   const kind = () => (st.preset === "market" ? "market" : st.preset === "site" ? "site" : "mine");
   function words(prices) {
-    const d = K.compare(st.market, prices, V.moveOf(st.law, st.view)), parts = K.sentence(kind(), d, day()), el = $("vwSum"), key = parts.map((p) => p[0]).join("");
+    const d = K.compare(st.market, prices, V.moveOf(st.law, st.view)), parts = K.sentence(kind(), d, day(), slim.matches), el = $("vwSum"), key = parts.map((p) => p[0]).join("");
     if (el.textContent !== key) el.replaceChildren(...parts.map(([t, on]) => (on ? h("b", null, t) : t)));
     return key;
   }
@@ -352,7 +365,7 @@
       attr(b, "aria-valuetext", own + ", the market's is " + F.px(st.market[i]));
     });
     stage.draw({
-      count: st.count, pitch: Math.sqrt(room * (L.W / (hi - lo)) / (st.count * st.tall)), unit: c ? P.whole : (v) => F.px(v + 1, 0) + "\u00d7", mine: both((x) => V.viewCdf(law, st.view, x), (x) => V.viewCdf(o.law, o.view, x)), market: both(law.cdf, (x) => o.law.cdf(x)),
+      count: st.count, pitch: Math.sqrt(room * (L.W / (hi - lo)) / (st.count * st.tall)), unit: c ? P.whole : (v) => K.times(v + 1), mine: both((x) => V.viewCdf(law, st.view, x), (x) => V.viewCdf(o.law, o.view, x)), market: both(law.cdf, (x) => o.law.cdf(x)),
       flags, zero: st.zero, shown: st.shown, ideal: st.ideal, own: kind() === "market" && !st.tween && !st.drag ? 0 : 1, idle: kind() === "market" ? "ice" : "white", value: (S) => (c ? K.payAt(c, S) : 0), big: st.big, levelY,
       evens: c ? c.breakevens.map((b) => ({ at: b, up: K.payAt(c, b * 1.0002) > K.payAt(c, b * 0.9998) })) : [], tags: c ? tagsOf(c) : [], dollars: st.dollars, odds: st.odds, hover: st.drag ? null : st.hover, keep,
       quoted: [law.F * Math.exp(law.lo), law.F * Math.exp(law.hi)],
@@ -382,10 +395,13 @@
   function reason() {
     const why = st.out && st.out.why;
     if (why === "same" && kind() === "market" && !st.user) return { ...WHY.same, why: "" };
-    if (why !== "strikes") return WHY[why] || {};
+    if (why !== "strikes" || st.why === null) return WHY[why] || {};
     if (st.why === "reading") return { why: "Reading the quotes." };
     const again = () => { books.clear(); st.why = "reading"; $("vwCard").setAttribute("aria-busy", "true"); st.out = null; touch(); trade(st.list[st.at].expiry, ++st.asked); };
-    return { absent: { why: "No quotes are stored for " + st.t + "." }, none: { why: "No quotes are stored for " + day() + ".", hints: ["Pick another expiry."] }, session: { why: "The stored quotes are of another session." }, failed: { why: "The quotes could not be read.", retry: again } }[st.why] || WHY.strikes;
+    return {
+      absent: { why: "No quotes are stored for " + st.t + "." }, none: { why: "No quotes are stored for " + day() + ".", hints: ["Pick another expiry."] },
+      session: { why: "The stored quotes are of another session." }, unusable: { why: "The stored quotes for " + st.t + " failed their checks." },
+    }[st.why] || { why: "The quotes could not be read.", retry: again };
   }
   function implied() {
     const law = st.law, S = st.card.engine.spot, below = (p) => law.cdf(Math.log(p / law.F)), out = [["Two in three outcomes, within", "\u00b1" + F.pct(law.half, 1)]];
@@ -403,19 +419,15 @@
     return c ? [[...heads, "Structure"], rows] : [heads, rows.map((r) => r.slice(0, 4))];
   }
   function paintCard() {
-    const c = card();
-    root.toggleAttribute("data-bare", !(c && st.user));
+    const c = card(), own = kind() === "mine", reading = !c && st.out.why === "strikes" && st.why === "reading";
+    if (!reading) root.toggleAttribute("data-bare", !(c && own));
     st.table = $("vwTable").offsetParent !== null;
-    if (!c) {
-      const why = reason(), same = st.out.why === "same";
-      C.blank({ ...why, name: same ? "Nothing to trade yet" : DASH, rows: same ? implied() : [], href: K.strategyHref(st.t) });
-      tables();
-      return;
-    }
-    C.paint({ cards: st.out.cards, pick: st.pick, span: st.goal, spot: st.card.engine.spot, href: K.strategyHref(st.t, st.list[st.at].expiry, c.legs), kl: st.out.kl, stakes: st.user ? st.search.stakes(st.out.rows[st.pick]) : null, user: st.user, settled: st.deep });
+    if (c) C.paint({ cards: st.out.cards, pick: st.pick, span: st.goal, spot: st.card.engine.spot, href: K.strategyHref(st.t, st.list[st.at].expiry, c.legs), kl: st.out.kl, stakes: own ? st.search.stakes(st.out.rows[st.pick]) : null, own, settled: st.deep });
+    else C.blank({ ...reason(), name: st.out.why === "same" ? "Nothing to trade yet" : DASH, rows: reading ? [] : implied(), href: K.strategyHref(st.t) });
     tables();
   }
   function tables() {
+    put($("vwTableN"), kind() === "market" ? "the chance below it, and above it" : card() ? "the chance below it, and what it pays" : "the chance below it, and what the ideal pays");
     if (st.table) {
       const tall = slim.matches ? 0 : $("vwRows").clientHeight - 24, [heads, rows] = outcomes(slim.matches ? 9 : clamp(Math.floor(tall / 28), 3, 40));
       C.table($("vwRows"), heads, rows);
@@ -427,7 +439,7 @@
   const address = () => K.writeAddress({ t: st.t, e: st.list[st.at].expiry, p: st.user ? V.pricesOf(st.law, st.tween ? st.tween.to : st.view) : null, s: st.wish || (st.pick && card() ? card().shape : null) });
   function rest() {
     const c = card(), p = V.pricesOf(st.law, st.view), said = words(p), near = c ? c.name + ", " + C.legsSaid(c) + ", fit " + F.pct(c.fit, 0) + "." : reason().why || "";
-    canvas.setAttribute("aria-label", "Options price eight in ten outcomes from " + K.reachSaid(st.market, st.law) + ". " + said + " " + F.px(p[0]) + " to " + F.px(p[2]) + ". " + (c ? "Nearest structure: " : "") + near);
+    canvas.setAttribute("aria-label", "Options price eight in ten outcomes from " + K.reachSaid(st.market, st.law) + ". " + said + " " + F.px(p[0]) + " to " + F.px(p[2]) + ". " + (c ? K.RANKS[st.pick] + ": " : "") + near);
     const next = location.pathname + address();
     if (!st.dead && next !== location.pathname + location.search) history.replaceState(null, "", next);
     root.dataset.rest = String(++rested);
@@ -533,6 +545,7 @@
   });
   addEventListener("keydown", () => { delete root.dataset.input; }, { capture: true, passive: true });
 
+  for (const id of ["vwExps", "vwPresets"]) $(id).addEventListener("scroll", () => more($(id)), { passive: true });
   $("vwPresets").addEventListener("click", (e) => { const b = e.target.closest("button[data-p]"); if (b) preset(b.dataset.p); });
   $("vwExps").addEventListener("click", (e) => { const b = e.target.closest("button[data-e]"); if (b) pickExpiry([...b.parentNode.children].indexOf(b)); });
   $("vwExps").addEventListener("keydown", (e) => {
@@ -589,6 +602,7 @@
     stage.resize();
     st.fresh = true; st.count = 0;
     if (st.axis) stage.range(st.axis[0], st.axis[1]);
+    for (const id of ["vwExps", "vwPresets"]) more($(id));
     if (st.ready && st.out) { goals(); paintCard(); last = 0; wake(); }
   }
   new ResizeObserver(size).observe(plot);

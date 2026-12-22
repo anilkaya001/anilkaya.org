@@ -103,6 +103,12 @@
     const lineBox = (ys, q) => { const a = Math.max(ys === ideal ? seen[0] : 0, Math.floor(q.x0 / L.W * n)), b = Math.min(ys === ideal ? seen[1] : n, Math.ceil(q.x1 / L.W * n)); for (let i = a; i <= b; i++) { const y = ys[i], z = ys[Math.min(n, i + 1)]; if (Math.max(y, z) > q.y0 && Math.min(y, z) < q.y1) return true; } return false; };
     const boxOf = (t) => { const w = t.w, x0 = t.anchor === "start" ? t.x : t.anchor === "end" ? t.x - w : t.x - w / 2, h = t.font === "m" ? 13 : 11; return { x0, x1: x0 + w, y0: t.y - h + 1, y1: t.y + 3 }; };
 
+    function fall(x, y0, y1, gaps) {
+      let d = "", y = y0;
+      for (const q of gaps.filter((b) => b.x0 - 3 < x && b.x1 + 3 > x && b.y1 > y0 && b.y0 < y1).sort((a, b) => a.y0 - b.y0)) { if (q.y0 - 3 > y) d += `M${x} ${f1(y)}V${f1(q.y0 - 3)}`; y = Math.max(y, q.y1 + 3); }
+      return y < y1 ? d + `M${x} ${f1(y)}V${f1(y1)}` : d;
+    }
+
     function words(o) {
       const list = [], rules = [], taken = [];
       const free = (q, lines) => q.x0 > -1 && q.x1 < L.W + 1 && !taken.some((t) => q.x0 < t.x1 + 5 && t.x0 < q.x1 + 5 && q.y0 < t.y1 + 1 && t.y0 < q.y1 + 1) && !(lines || []).some((ys) => lineBox(ys, q));
@@ -121,7 +127,7 @@
         lanes[row].push([left, left + w]);
         const y = 11 + row * 14;
         put({ text: f.text, x: left, anchor: "start", y, cls: f.now ? "lx-tx-1" : "lx-tx-3", font: f.now ? "n" : "s", id: f.id, sure: true });
-        rules.push({ cls: f.now ? "vw-now" : "lx-ref", d: `M${Math.round(x) + 0.5} ${f.now ? y + 5 : y - 9}V${f.now ? L.foot : L.base}`, id: f.id });
+        rules.push({ cls: f.now ? "vw-now" : "lx-ref", d: f.now ? fall(Math.round(x) + 0.5, y + 5, L.foot, o.keep || []) : `M${Math.round(x) + 0.5} ${y - 9}V${L.base}`, id: f.id });
       }
 
       rules.push({ cls: "lx-rule-l", d: `M0 ${L.base + 0.5}H${L.W}` }, { cls: "lx-rule-l", d: `M0 ${L.foot + 0.5}H${L.W}` });

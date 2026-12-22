@@ -19,6 +19,7 @@
 .vw-lead { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; min-width: 0; min-height: 48px; margin-bottom: 12px; }
 .vw-sum { margin: 0; color: var(--label-2); font: 400 20px / 1.25 var(--font-text); letter-spacing: -0.015em; text-wrap: balance; }
 .vw-sum b { color: var(--label-1); font-weight: 500; white-space: nowrap; }
+.vw-trade { display: none; }
 .vw-facts { display: flex; flex: none; gap: 24px; margin: 0; }
 .vw-facts > div { display: grid; gap: 4px; }
 .vw-facts dt { color: var(--label-3); font: var(--lx-f-micro, var(--t-caption2)); white-space: nowrap; }
@@ -77,14 +78,17 @@
 .vw-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .vw-foot { display: flex; flex: none; align-items: center; gap: 8px; margin: 4px 0 -4px; }
 .vw-foot > .ui-more { flex: none; display: inline-flex; align-items: center; }
-.vw-exps { display: flex; flex: 1; gap: 2px; min-width: 0; margin-left: -8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-mask: linear-gradient(90deg, var(--lx-opaque) calc(100% - 28px), transparent); mask: linear-gradient(90deg, var(--lx-opaque) calc(100% - 28px), transparent); }
+.vw-exps { display: flex; flex: 1; gap: 2px; min-width: 0; margin-left: -8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.vw :is(.vw-exps, .vw-presets)[data-more] { --a: 0px; --z: 0px; -webkit-mask: linear-gradient(90deg, transparent, var(--lx-opaque) var(--a), var(--lx-opaque) calc(100% - var(--z)), transparent); mask: linear-gradient(90deg, transparent, var(--lx-opaque) var(--a), var(--lx-opaque) calc(100% - var(--z)), transparent); }
+.vw :is(.vw-exps, .vw-presets):is([data-more="left"], [data-more="both"]) { --a: 28px; }
+.vw :is(.vw-exps, .vw-presets):is([data-more="right"], [data-more="both"]) { --z: 28px; }
 .vw .vw-exp { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: 7.8px; corner-shape: superellipse(1.6); background: none; color: var(--label-3); font: 400 12px / 1 var(--font-text); white-space: nowrap; cursor: pointer; }
 .vw .vw-exp b { color: var(--label-2); font-weight: 400; }
 .vw .vw-exp:hover { background: var(--fill-4); }
 .vw .vw-exp[aria-checked="true"] { background: var(--fill-3); }
 .vw .vw-exp[aria-checked="true"] b { color: var(--label-1); font-weight: 500; }
 .vw-rep { width: 5px; height: 5px; border-radius: 50%; background: var(--warn); }
-.vw-flow { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; margin-top: 4px; overflow: hidden; }
+.vw-flow { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: 4px -8px 0; padding: 0 8px; overflow: hidden; }
 .vw-card[aria-busy="true"] .vw-flow { opacity: 0.6; }
 .vw-main { flex: none; }
 .vw-name { margin: 0; color: var(--label-1); font: 500 20px / 1.2 var(--font-text); letter-spacing: -0.015em; }
@@ -107,7 +111,7 @@
 .vw-figs dd { margin: 0; color: var(--tone, var(--label-1)); font-weight: 500; white-space: nowrap; }
 .vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }
 .vw-stake header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.vw :is(.vw-stake, .vw-others) h3 { margin: 0; color: var(--label-3); font: var(--lx-f-label, var(--t-caption)); }
+.vw :is(.vw-stake h3, .vw-others h3, .vw-figs-h) { margin: 0; color: var(--label-3); font: var(--lx-f-label, var(--t-caption)); }
 .vw-stake header b { color: var(--label-1); font: 500 15px / 1.2 var(--font-text); }
 .vw-stake-p { flex: 1; min-height: 0; margin-top: 4px; }
 .vw-if { margin: 4px 0 0; color: var(--ice); font: 400 13px / 1.4 var(--font-text); }
@@ -148,7 +152,6 @@
   .vw-title { min-height: 32px; margin-bottom: 8px; }
   .vw-lead { flex-wrap: wrap; }
   .vw-facts { flex: 1 1 100%; gap: 32px; }
-  .vw .ui-mod-h > .vw-say > [data-k="note"] { display: none; }
   .flows-body .vw #vwTop { flex-wrap: wrap; }
   .vw #vwTop > .vw-presets { flex: 1 1 100%; margin: 0 -8px; }
 }
@@ -164,15 +167,18 @@
   .vw-title { flex-wrap: wrap; justify-content: space-between; gap: 8px; min-height: 32px; }
   .vw .vw-find { height: 44px; }
   .vw .vw-find input { width: 88px; font-size: 16px; }
-  .vw-lead { min-height: 0; margin: 0; }
+  .vw-lead { flex-direction: column; align-items: stretch; gap: 4px; min-height: 0; margin: 0; }
   .vw-sum { font-size: 20px; }
   .vw-note { margin: 0; }
+  .vw-trade:not([hidden]) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 0; color: var(--label-2); font: 400 13px / 1.4 var(--font-text); }
+  .vw-trade b { color: var(--label-1); font-weight: 500; }
+  .vw-px { flex-direction: column; align-items: flex-start; gap: 4px; font: var(--lx-f-micro, var(--t-caption2)); }
   .vw #vwTop { display: contents; }
   .vw #vwTop > .vw-say, .vw #vwTop > .vw-read { flex: none; overflow: visible; margin-top: 4px; white-space: normal; }
   .vw #vwTop > .vw-say { flex-wrap: wrap; gap: 4px 16px; }
   .vw #vwTop > .vw-say > [data-k="note"] { position: absolute; top: 14px; right: 14px; }
   .vw-stage .ui-mod-t { min-height: 24px; }
-  .vw-plot { flex: none; order: 1; height: clamp(320px, 50svh, 460px); }
+  .vw-plot { flex: none; order: 1; height: clamp(320px, 47svh, 460px); }
   .vw-foot { order: 2; margin: 4px -14px 0; padding: 0 14px; }
   .vw .vw-exps { margin-left: -8px; }
   .vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }

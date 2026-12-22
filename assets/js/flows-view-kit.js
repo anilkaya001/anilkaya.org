@@ -45,10 +45,10 @@
     return { move, width: part(mine, 0, 2) / part(market, 0, 2) - 1, lean: Math.abs(Math.log(up / low)) < Math.log(1.06) ? 0 : up > low ? 1 : -1 };
   }
 
-  function sentence(kind, d, day) {
+  function sentence(kind, d, day, slim = false) {
     const wide = Math.abs(d.width) >= 5e-3 ? F.pct(Math.abs(d.width), 0) + (d.width > 0 ? " wider" : " narrower") : null;
     if (kind === "market") return [["What options price for "], [day, 1], [". "], ["Drag the curve to draw your view."]];
-    if (kind === "site") return [["The site's law for "], [day, 1], [" is "], ...(wide ? [[wide, 1], [" than the market's. "]] : [["as wide as the market's. "]]), ["Drag the curve to draw yours."]];
+    if (kind === "site") return [["The site's law for "], [day, 1], [" is "], ...(wide ? [[wide, 1], [slim ? ". " : " than the market's. "]] : [["as wide as the market's. "]]), ["Drag the curve to draw yours."]];
     const parts = [];
     if (Math.abs(d.move) >= 5e-4) parts.push([F.pct(Math.abs(d.move), 1) + (d.move > 0 ? " higher" : " lower"), 1]);
     if (wide) parts.push([wide, 1]);
@@ -95,10 +95,12 @@
   const COUNTS = Object.freeze([200, 500, 1000, 2000]), PITCH = 9.5;
   const countFor = (area) => COUNTS.reduce((best, n) => (Math.sqrt(area / n) >= PITCH ? n : best), COUNTS[0]);
   function layout(W, H, split = 1) {
-    const phone = W < 620, short = H < 420, top = phone ? 58 : 62, foot = H - 22, room = Math.max(90, foot - top), gap = phone || short ? 14 : 20, pay = Math.round(room * (phone ? 0.32 : 0.31));
+    const phone = W < 620, short = H < 420, top = 70, foot = H - 22, room = Math.max(90, foot - top), gap = phone || short ? 14 : 20, pay = Math.round(room * (phone ? 0.32 : 0.31));
     return { W, H, phone, top, base: foot - (pay + gap) * split, payTop: foot - pay, payBot: foot - (short ? 12 : 18), foot };
   }
 
-  const viewKit = Object.freeze({ TICKER, DAY, LOT, COUNTS, PITCH, countFor, layout, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, payAt, payPoints, level, liveOf, lattice });
+  const RANKS = Object.freeze(["Nearest structure", "Second nearest", "Third nearest"]);
+  const times = (v) => (v > 0 ? F.strike(v) : "0") + "\u00d7";
+  const viewKit = Object.freeze({ TICKER, DAY, LOT, RANKS, times, COUNTS, PITCH, countFor, layout, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, payAt, payPoints, level, liveOf, lattice });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { viewKit }));
 })();

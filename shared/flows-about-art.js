@@ -224,7 +224,7 @@ function strategy() {
   return path("ab-a ab-hill", hill) + path("ab-r", `M0 160H${W}`) + path("ab-k", `M0 98H${W}`) + lit(piece(62, zero[0]), "n") + lit(piece(zero[0], zero[1])) + lit(piece(zero[1], 138.8), "n") + zero.map((s) => dot(x(s), 98, 2.2)).join("");
 }
 
-export const VIEW = Object.freeze({ lights: 150, pitch: 9, base: 160 });
+export const VIEW = Object.freeze({ lights: 88, pitch: 11, base: 160 });
 const bent = (x, m, l, r) => 2 / ((l + r) * Math.sqrt(2 * Math.PI)) * Math.exp(-(((x - m) / (x < m ? l : r)) ** 2) / 2);
 export const ownView = (x) => bent(x, 178, 42, 66), oldView = (x) => bent(x, 138, 38, 38);
 export function viewLights() {
@@ -237,8 +237,8 @@ export function viewLights() {
   return out;
 }
 function draw() {
-  const { lights, pitch, base } = VIEW, tall = lights * pitch * pitch, up = (f) => line(Array.from({ length: 81 }, (_, i) => [i * 4, base - f(i * 4) * tall]));
-  return path("ab-r", `M0 ${base}H${W}`) + path("ab-t", up(oldView)) + path("ab-p", viewLights().map((d) => `M${n1(d.x - 2.2)} ${n1(d.y)}a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0`).join("")) + lit(up(ownView)) + [124, 186, 264].map((x) => dot(x, base - ownView(x) * tall, 3)).join("");
+  const { lights, pitch, base } = VIEW, tall = lights * pitch * pitch, up = (f) => line(Array.from({ length: 41 }, (_, i) => [i * 8, base - f(i * 8) * tall]));
+  return path("ab-r", `M0 ${base}H${W}`) + path("ab-t", up(oldView)) + path("ab-p", viewLights().map((d) => `M${n1(d.x)} ${n1(d.y + 2.8)}a2.8 2.8 0 1 1 .1 0`).join("")) + lit(up(ownView)) + [124, 186, 264].map((x) => dot(x, base - ownView(x) * tall, 3)).join("");
 }
 
 export const frontier = (r) => 1 - Math.exp(-2.6 * r);
@@ -284,7 +284,7 @@ export const TOOLS = Object.freeze([
   ["events", "Events", "Who reports next, and the move each report is priced for."],
   ["political", "Political", "What members of Congress disclosed, in the ranges they file."],
   ["positioning", "Positioning", "How 13F filers moved between sectors, and where insiders and shorts stand."],
-  ["draw", "Draw your view", "Bend the market's odds to your own and see the listed structure that suits them."],
+  ["draw", "Draw your view", "Bend the market's odds to yours and see the listed trade that fits."],
   ["strategy", "Strategy", "A structure priced on the name's own smile, over the density it implies."],
   ["desk", "Premium desk", "Every premium sale ranked by what it pays for its collateral."],
   ["ask", "Ask", "A question answered from the published figures, each one cited."],

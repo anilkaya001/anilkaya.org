@@ -201,7 +201,7 @@ export const FLOWS_NAV = [
     { key: "positioning", href: "/flows/positioning/", label: "Positioning", glyph: "stack", switched: true },
   ] },
   { group: "Tools", id: "railTools", items: [
-    { key: "draw", href: "/flows/draw/", label: "Draw your view", glyph: "draw" },
+    { key: "draw", href: "/flows/draw/", label: "Draw your view", glyph: "draw", switched: true },
     { key: "strategy", href: "/flows/strategy/", label: "Strategy", glyph: "payoff" },
     { key: "desk", href: "/flows/desk/", label: "Premium desk", glyph: "layers" },
   ] },
@@ -563,8 +563,8 @@ ${body}
 </body>
 </html>`;
 
-export function aboutPage({ positioning = false, waterfall = false } = {}) {
-  const shown = { positioning, waterfall };
+export function aboutPage({ positioning = false, waterfall = false, draw = false } = {}) {
+  const shown = { positioning, waterfall, draw };
   return doc("Flows — About", "What Flows is: options-flow research for US equities, what it promises about its figures, and what it is not.", `
 ${doorHero()}
   <section class="fx-tools" aria-labelledby="aWhat">
@@ -1964,6 +1964,15 @@ export function fallNav(html, on, slug) {
   if (typeof html !== "string" || on !== true || slug === "waterfall") return html;
   if (html.includes("data-fall-nav") || !html.includes(FALL_NAV_ANCHOR)) return html;
   return html.replace(FALL_NAV_ANCHOR, () => "\n      " + FALL_NAV_ITEM + FALL_NAV_ANCHOR);
+}
+
+const DRAW_NAV_ANCHOR = '<a href="/flows/strategy/"';
+const DRAW_NAV_ITEM = `<a href="/flows/draw/" data-draw-nav>${glyph("draw")}<span class="rail-label">${DRAW_TITLE}</span></a>`;
+
+export function drawNav(html, on, slug) {
+  if (typeof html !== "string" || on !== true || slug === "draw") return html;
+  const rail = html.indexOf('id="railTools"'), at = rail < 0 ? -1 : html.indexOf(DRAW_NAV_ANCHOR, rail);
+  return at < 0 || html.includes("data-draw-nav") ? html : html.slice(0, at) + DRAW_NAV_ITEM + "\n      " + html.slice(at);
 }
 
 export const FLOWS_PAGES = {
