@@ -16,7 +16,7 @@
       list = B.whole("mcIns", "Instruments", "pick one", (at, fit) => T.table(at, {
         label: "Instruments", key: (r) => (r.band ? "=" + r.band : r.k), get fill() { return fit && !B.flow() ? [22, 34] : null; }, get scroll() { return !fit || B.flow(); }, fit, said: K.said, on: (r) => r.k === S.pick,
         pick: (r) => { if (!fit) B.shut(); S.pick = r.k; K.tabs.set("i", r.k); span = "days"; paint("markets"); K.loadLive(K.needed().filter((p) => p !== "board")); if (B.flow()) $("mcOne").scrollIntoView({ block: "start" }); },
-        cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [K.COL.name(112, 1), K.COL.path({ min: 84, w: "84px" }), K.COL.two] : w < 380 ? [K.COL.name(130, 1), K.COL.last, K.COL.day] : [K.COL.name(152, 1.2), K.COL.last, K.COL.day, K.COL.typical({ p: 3 }), K.COL.q1(1), K.COL.rug({ p: 4 }), K.COL.path({ p: 2, min: 70, w: "minmax(70px, 0.7fr)" })]),
+        cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [K.COL.name(112, 1), K.COL.path({ min: 84, lo: 56, w: "84px" }), K.COL.two] : w < 380 ? [K.COL.name(130, 1), K.COL.last, K.COL.day] : [K.COL.name(152, 1.2), K.COL.last, K.COL.day, K.COL.typical({ p: 3 }), K.COL.q1(1), K.COL.rug({ p: 4 }), K.COL.path({ p: 2, min: 70, w: "minmax(70px, 0.7fr)" })]),
       }), () => K.grouped(S.rows, false));
     }
     list.set(K.grouped(S.rows, host.clientWidth < 400));
@@ -212,7 +212,7 @@
     { k: "t", t: "Contract", l: true, min: 100, w: "minmax(100px, 1fr)", f: K.nameCell },
     { k: "n", t: "Prints", min: 40, p: 1, f: (n, r) => put(n, F.int(r.n)) },
     { k: "c", t: "Contracts", min: 58, f: (n, r) => put(n, F.num(r.size)) },
-    cell.share((r) => ({ v: r.bought, mark: 0.5, text: known(r.bought) ? F.pct(r.bought, 0) : null, why: "No side is stated", said: F.int(r.sides.buy[1]) + " bought, " + F.int(r.sides.sell[1]) + " sold, " + F.int(r.sides.none[1]) + " with no side" }), { k: "b", t: "Bought", min: 96, w: "minmax(96px, 1fr)", said: "Share of the contracts whose side is stated; the tick is half" }),
+    cell.share((r) => ({ v: r.bought, mark: 0.5, text: known(r.bought) ? F.pct(r.bought, 0) : null, why: "No side is stated", said: F.int(r.sides.buy[1]) + " bought, " + F.int(r.sides.sell[1]) + " sold, " + F.int(r.sides.none[1]) + " with no side" }), { k: "b", t: "Bought", min: 96, lo: 76, w: "minmax(96px, 1fr)", said: "Share of the contracts whose side is stated; the tick is half" }),
   ];
   const TICKS = Object.freeze({ YM: 0, ZB: 3, ZN: 3, ZT: 3, NG: 3, SI: 3, HG: 4, "6E": 4, "6J": 6 });
   function printSheet() {
@@ -238,8 +238,9 @@
   }
 
   function interval(get, o) {
+    const min = o.min || 120;
     return {
-      min: 120, w: "minmax(120px, 1fr)", ...o,
+      min, w: `minmax(${min}px, 1fr)`, ...o,
       f(n, r, c) {
         const d = get(r), off = !d || !known(d.lo), y = Math.round(c.h / 2) + 0.5, X = (v) => 1 + clamp(v, 0, 1) * (c.w - 2);
         T.why(n, off ? "Fewer than 8 years: no share is shown" : "Up in " + d.k + " of " + d.n + " years: " + F.pct(d.lo, 0) + " to " + F.pct(d.hi, 0) + " at 95%");
@@ -273,8 +274,8 @@
       season = { plot, t: B.whole("mcSea", "Seasonality", "first open to last close, past years, 95% interval", (at, fit) => T.table(at, {
       label: "Share of past years in which each fund rose in the month", key: (r) => r.t, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), get fill() { return fit && !B.flow() ? [26, 46] : null; }, get scroll() { return !fit || B.flow(); }, fit,
       said: (r) => r.t + (r.a ? ": up in " + r.a.k + " of " + r.a.n + " years in " + one : ": too few years"),
-      cols: () => (B.flow() ? [{ ...B.under({ min: 114 }), w: "114px" }, interval((r) => r.a, { k: "a", t: one + ", 0 to 100%", min: 96 }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }]
-        : [{ ...cell.name({ min: 150, fr: 0.5 }) }, interval((r) => r.a, { k: "a", t: one + ": 0%, coin flip, 100%" }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }, wide ? averages((r) => r.a, { k: "aa", t: one + ", average return: " + axis }) : null, { k: "am", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.a)); T.why(n, range(r.a)); } },
+      cols: () => (B.flow() ? [{ ...B.under({ min: 114, kept: true }), lo: 98, w: "114px" }, interval((r) => r.a, { k: "a", t: one + ", 0 to 100%", min: 96, lo: 76 }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }]
+        : [B.kept(cell.name({ min: 150, fr: 0.5 })), interval((r) => r.a, { k: "a", t: one + ": 0%, coin flip, 100%" }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }, wide ? averages((r) => r.a, { k: "aa", t: one + ", average return: " + axis }) : null, { k: "am", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.a)); T.why(n, range(r.a)); } },
           interval((r) => r.b, { k: "b", t: two + ": 0%, coin flip, 100%", p: 1 }), { k: "bk", t: "Up", min: 54, p: 1, f: (n, r) => put(n, r.b ? r.b.k + " of " + r.b.n : null) }, wide ? averages((r) => r.b, { k: "ba", t: two + ", average return: " + axis, p: 1 }) : null, { k: "bm", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.b)); T.why(n, range(r.b)); } }]),
     }), () => seasonRows, list) };
     }
@@ -289,12 +290,19 @@
   }
 
   const mode = (v) => v.slice().sort((a, b) => v.filter((x) => x === b).length - v.filter((x) => x === a).length || b - a)[0];
-  function drawLuck(piles) {
+  function drawLuck(all) {
+    const gap = 32, room = (t) => t.length * 7.3;
+    const pile = (p, w) => {
+      const n = mode(p.own.map((r) => r.n)), at = (r) => Math.round(r.k / r.n * n), half = Math.max(...p.own.map((r) => Math.abs(at(r) - n / 2))) + (w < 360 ? 1.6 : 3), step = w / 2 / half, apart = Math.max(1, Math.ceil(23 / step)), held = [];
+      const put = p.own.slice().sort((a, b) => at(a) - at(b) || (a.t < b.t ? 1 : -1)).map((r) => { const k = at(r); let up = 0; while (held[up] && held[up].some((q) => Math.abs(q.k - k) * step < (room(q.t) + room(r.t)) / 2 + 1)) up++; (held[up] = held[up] || []).push({ k, t: r.t }); return { r, k, up }; });
+      return { p, n, half, apart, put, tall: held.length };
+    };
     return (el, W, H) => {
-      const svg = L.svgIn(el, W, H, ""), gap = 32, w = (W - gap * (piles.length - 1)) / piles.length, line = H > 150 ? 15 : 13, base = Math.round(H - 18) + 0.5;
-      piles.forEach((p, i) => {
-        const g = s("g", null, svg), n = mode(p.own.map((r) => r.n)), at = (r) => Math.round(r.k / r.n * n), half = Math.max(...p.own.map((r) => Math.abs(at(r) - n / 2))) + (w < 360 ? 1.6 : 3), mid = i * (w + gap) + w / 2, X = (k) => mid + (k - n / 2) / half * (w / 2), held = new Map();
-        const due = (k) => p.own.reduce((a, r) => a + Math.exp(-((k / n - 0.5) ** 2) * 2 * r.n) * Math.sqrt(2 * r.n / Math.PI), 0) / n, hill = Array.from({ length: 49 }, (_, j) => { const k = n / 2 + (j / 24 - 1) * half; return [X(k), base - due(k) * line]; });
+      const most = H > 150 ? 15 : 13, lay = (list) => { const w = (W - gap * (list.length - 1)) / list.length; return { w, set: list.map((p) => pile(p, w)) }; }, two = lay(all), { w, set } = two.set.some((q) => q.tall * most > H - 34) ? lay(all.slice(0, 1)) : two;
+      const svg = L.svgIn(el, W, H, ""), line = Math.min(most, (H - 34) / Math.max(...set.map((q) => q.tall))), base = Math.round(H - 18) + 0.5;
+      set.forEach(({ p, n, half, apart, put }, i) => {
+        const g = s("g", null, svg), mid = i * (w + gap) + w / 2, X = (k) => mid + (k - n / 2) / half * (w / 2);
+        const due = (k) => p.own.reduce((a, r) => a + Math.exp(-((k / n - 0.5) ** 2) * 2 * r.n) * Math.sqrt(2 * r.n / Math.PI), 0) / n, hill = Array.from({ length: 49 }, (_, j) => { const k = n / 2 + (j / 24 - 1) * half; return [X(k), base - due(k) * apart * line]; });
         s("path", { d: L.smooth(hill) + `L${f1(hill[48][0])} ${base}L${f1(hill[0][0])} ${base}Z`, fill: L.fade(svg, "white", 0.42, 0.04, L.nextId("lk")) }, g);
         beam(g, L.smooth(hill), { tone: "white", w: 1, k: 0, a: 0.34 });
         s("path", { class: "lx-rule-l", d: `M${f1(mid - w / 2)} ${base}H${f1(mid + w / 2)}` }, g);
@@ -302,9 +310,8 @@
         s("text", { class: "lx-tx-1", x: f1(mid - w / 2), y: 10, text: p.month }, g);
         if (!i) s("text", { class: "lx-tx-3", x: f1(mid + w / 2), y: 10, "text-anchor": "end", text: w < 360 ? "light: what coins give" : "the light is what fair coins would give" }, g);
         for (const q of [0.25, 0.5, 0.75]) { const x = X(q * n); if (Math.abs(x - mid) < w / 2 - 14) s("text", { class: "lx-tx-3", x: f1(x), y: H - 3, "text-anchor": "middle", text: q === 0.5 ? "half the years" : F.pct(q, 0) }, g); }
-        for (const r of p.own.slice().sort((a, b) => (a.t < b.t ? 1 : -1))) {
-          const k = at(r), up = held.get(k) || 0, told = r.lo > 0.5 || r.hi < 0.5;
-          held.set(k, up + 1);
+        for (const { r, k, up } of put) {
+          const told = r.lo > 0.5 || r.hi < 0.5;
           s("text", { class: told ? "bx-n1" : "lx-tx-1", "data-tone": told ? (r.lo > 0.5 ? "up" : "down") : null, x: f1(X(k)), y: f1(base - 5 - up * line), "text-anchor": "middle", text: r.t }, g);
         }
       });
@@ -368,7 +375,7 @@
       host.append(list, foot);
       screens.set(id, { foot, t: B.whole(id, "Names the feed picked", month, (at, fit) => T.table(at, {
         label: "Names the feed picked for the month", key: (r) => r[0], href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r[0]), get scroll() { return !fit || B.flow(); }, get fill() { return fit && !B.flow() ? [24, 46] : null; }, fit, said: (r) => r[0] + ": up in " + r[3] + " of " + r[2] + " years",
-        cols: (w) => [B.flow() ? { ...B.under({ min: 118 }), w: "118px", by: null, f: (n, r, c) => B.under().f(n, { t: r[0] }, c) } : { ...cell.name({ min: 72, fr: 0.6 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
+        cols: (w) => [B.flow() ? { ...B.under({ min: 118 }), lo: 98, w: "118px", by: null, f: (n, r, c) => B.under().f(n, { t: r[0] }, c) } : { ...cell.name({ min: 72, fr: 0.6 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, lo: 76, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
       }), () => S.macro.seasonality.performers[slot].rows, list) });
     }
     const own = screens.get(id);

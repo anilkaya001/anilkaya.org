@@ -572,9 +572,9 @@ ${doorHero()}
   <section aria-labelledby="aFilm">
     <h2 id="aFilm">The walkthrough</h2>
     <figure class="fx-film">
-      <video controls preload="none" playsinline poster="/assets/img/flows-walkthrough-v2.jpg" width="1920" height="1080">
+      <video controls preload="none" playsinline poster="/assets/img/flows-walkthrough-v3.jpg" width="1920" height="1080">
         <source src="/flows/about/film.mp4" type="video/mp4">
-        <track kind="captions" srclang="en" label="English" src="/assets/img/flows-walkthrough-v2.vtt" default>
+        <track kind="captions" srclang="en" label="English" src="/assets/img/flows-walkthrough-v3.vtt">
       </video>
       <figcaption>Real pages, rendered from sample data. Figures are invented.</figcaption>
     </figure>
@@ -860,7 +860,7 @@ export function deskPage({ username = "" } = {}) {
       </form>
       <div class="dk-chipw"><div class="dk-chips" id="deskList" role="group" aria-label="Watchlist"></div></div>
       <div class="dk-acts">
-        <label class="dk-all" title="Show every symbol in the list"><input type="checkbox" id="deskAll"><span>All</span></label>
+        <label class="dk-all" title="Show every symbol in the list"><input type="checkbox" id="deskAll" aria-label="All symbols"><span>All</span></label>
         <button type="button" class="ui-more" id="deskRefresh">Refresh</button>
         <button type="button" class="ui-more" id="deskClear">Remove all</button>
       </div>

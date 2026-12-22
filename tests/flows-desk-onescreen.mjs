@@ -7,7 +7,7 @@ let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepStrictEqual(a, b, msg); checks++; };
 
-const SIZES = [[1440, 900], [1440, 820], [2560, 1440], [1024, 768], [390, 844], [320, 568]];
+const SIZES = [[1440, 900], [1440, 820], [1920, 1080], [2560, 1440], [1366, 650], [1280, 800], [1200, 800], [1180, 740], [1024, 768], [900, 700], [390, 844], [360, 740], [320, 568]];
 const payloads = (q) => {
   const calls = /strategy=sc/.test(q), make = calls ? syxChain : bothChain;
   return { SYX101: make("SYX101", { spot: 100 }), SYX102: make("SYX102", { spot: 52.5, start: 30 }), SYX103: make("SYX103", { spot: 812, start: 60 }) };
@@ -20,15 +20,15 @@ const STATES = [
 ];
 
 const measure = () => {
-  const de = document.documentElement, wide = innerWidth >= 900, bad = [];
+  const de = document.documentElement, wide = innerWidth >= 900, end = Math.max(innerHeight, !wide ? 0 : innerWidth < 1200 ? 760 : 720), bad = [];
   const seen = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== "hidden"; };
-  if (wide && de.scrollHeight > innerHeight + 1) bad.push(`the page scrolls: ${de.scrollHeight} in ${innerHeight}`);
+  if (wide && de.scrollHeight > end + 1) bad.push(`the page scrolls: ${de.scrollHeight} in ${innerHeight}, where it needs ${end}`);
   if (de.scrollWidth > innerWidth) bad.push(`the page scrolls sideways: ${de.scrollWidth} in ${innerWidth}`);
   const mods = [...document.querySelectorAll(".dk-panel > .ui-mod")].filter(seen);
   for (const m of mods) {
     const r = m.getBoundingClientRect();
     if (r.left < -1 || r.right > innerWidth + 1) bad.push(`${m.id} is wider than the window`);
-    if (wide && (r.top < 0 || r.bottom > innerHeight + 1)) bad.push(`${m.id} runs past the window's end`);
+    if (wide && (r.top < 0 || r.bottom > end + 1)) bad.push(`${m.id} runs past the window's end`);
     if (m.scrollHeight > m.clientHeight + 1) bad.push(`${m.id} hides ${m.scrollHeight - m.clientHeight} px of itself`);
     for (const c of m.querySelectorAll(".ui-mod-h > *, .dk-right > *, svg.ui-chart, .dk-stage svg, .dk-pay svg, .dk-legend, .dk-pairs > div, .dk-row, .dk-row .dk-c, .dk-row > .ui-info, .dk-head, .dk-head > span, .dk-plan, .dk-step, .dk-alt")) {
       if (!seen(c)) continue;
@@ -40,11 +40,15 @@ const measure = () => {
     const a = mods[i].getBoundingClientRect(), b = mods[j].getBoundingClientRect();
     if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(`${mods[i].id} and ${mods[j].id} overlap`);
   }
-  for (const n of document.querySelectorAll(".dk-say, .dk-fact dt, .dk-fact dd, .dk-pairs dt, .dk-row .dk-sub, .dk-c, .dk-step > *, .dk-plan .ui-metric-l, .dk-plan .ui-metric-v, .dk-head > span, #dkLinesS, .dk-rep-l")) {
+  for (const n of document.querySelectorAll(".dk-say, .dk-fact dt, .dk-fact dd, .dk-pairs dt, .dk-row .dk-sub, .dk-row .dk-k, .dk-row .dk-meta, .dk-c, .dk-step > *, .dk-plan .ui-metric-l, .dk-plan .ui-metric-v, .dk-head > span, #dkGrid .ui-mod-h > .lx-meta, .dk-rep-l")) {
     if (!seen(n) || n.closest("[hidden]")) continue;
     const s = getComputedStyle(n);
     if (n.scrollWidth > n.clientWidth + 1 && s.overflowX !== "visible") bad.push(`cut: "${n.textContent.slice(0, 40)}"`);
   }
+  const strip = document.querySelector(".dk-chips").getBoundingClientRect(), first = document.querySelector(".desk-chip .dk-chip-px");
+  if (wide && first && first.getBoundingClientRect().right > strip.right + 1) bad.push(`the list of symbols has ${Math.round(strip.width)} px and does not show its first one`);
+  const list = document.getElementById("dkList").getBoundingClientRect(), past = [...document.querySelectorAll("#dkList .dk-row .dk-c, #dkList .dk-row > .ui-info, #dkList .dk-head > span")].filter((c) => seen(c) && c.getBoundingClientRect().right > list.right - 7);
+  if (past.length) bad.push(`${past.length} cells run past the list by ${Math.round(Math.max(...past.map((c) => c.getBoundingClientRect().right)) - list.right + 8)} px`);
   for (const row of [...document.querySelectorAll("#dkList .dk-row")].filter(seen).slice(0, 6)) {
     const words = [], walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
     for (let t; (t = walk.nextNode());) {
@@ -69,7 +73,7 @@ const measure = () => {
   }
   const stage = document.querySelector(".dk-stage").getBoundingClientRect(), plot = document.querySelector(".dk-plot > svg");
   if (plot && Math.abs(plot.getBoundingClientRect().height - stage.height) > 1) bad.push(`the picture is ${Math.round(plot.getBoundingClientRect().height)} px in a stage of ${Math.round(stage.height)}`);
-  return { bad: [...new Set(bad)], view: document.getElementById("dkGrid").dataset.view, mods: mods.map((m) => m.id), stage: stage.height, pay: document.getElementById("dkPay").clientHeight, rows: [...document.querySelectorAll("#dkList .dk-row")].filter((r) => !r.hidden).length, total: document.querySelectorAll("#dkList .dk-row").length };
+  return { bad: [...new Set(bad)], tall: innerHeight, view: document.getElementById("dkGrid").dataset.view, mods: mods.map((m) => m.id), stage: stage.height, pay: document.getElementById("dkPay").clientHeight, rows: [...document.querySelectorAll("#dkList .dk-row")].filter((r) => !r.hidden).length, total: document.querySelectorAll("#dkList .dk-row").length };
 };
 
 const dialogRead = (sel) => {
@@ -81,6 +85,8 @@ const dialogRead = (sel) => {
   if (!phone && Math.abs(r.top + r.height / 2 - innerHeight / 2) > 2) bad.push("the sheet is off the middle");
   const l = d.querySelector(".dk-all-list");
   if (l && l.scrollWidth > l.clientWidth + 1) bad.push(`the list scrolls sideways: ${l.scrollWidth} in ${l.clientWidth}`);
+  const cut = l ? [...l.querySelectorAll(".dk-k, .dk-meta, .dk-c, .dk-sub")].filter((n) => n.getClientRects().length > 0 && getComputedStyle(n).overflowX !== "visible" && n.scrollWidth > n.clientWidth + 1) : [];
+  if (cut.length) bad.push(`cut in ${cut.length} places: "${cut[0].textContent.slice(0, 40)}"`);
   return bad;
 };
 
@@ -93,7 +99,7 @@ async function sweep(page, w, { deep = true } = {}) {
   if (first.view !== "frontier" || first.mods.join() !== "dkFrontierM,dkReadM,dkLinesM,dkSizingM") out.push(`the page opens on ${first.view} with ${first.mods.join()}`);
   if (first.stage < 170) out.push(`the frontier has ${Math.round(first.stage)} px`);
   if (first.pay < 110) out.push(`the payoff has ${Math.round(first.pay)} px`);
-  if (first.total && first.rows < Math.min(first.total, w >= 2000 ? 12 : w >= 1200 ? 5 : 3)) out.push(`${first.rows} of ${first.total} lines`);
+  if (first.total && first.rows < Math.min(first.total, w >= 2000 ? 12 : w >= 1200 && first.tall >= 800 ? 5 : 3)) out.push(`${first.rows} of ${first.total} lines`);
   if (!deep || !first.total) return { bad: out, first };
   if (await page.locator("#dkShowAll").isVisible()) {
     if ((await page.locator("#dkShowAll").textContent()).trim() !== "All " + first.total) out.push("the button does not count every line");
@@ -181,12 +187,19 @@ try {
     ["a picture that keeps one height whatever its stage", "assets/js/flows-desk.js", [["const H = host.clientHeight || 300;\n    const fronts", "const H = 420;\n    const fronts"]], RISK, [1440, 820]],
     ["a control row that grows", "assets/css/flows-desk.css", [["min-width: 0; min-height: 32px; margin-bottom: 12px; }", "min-width: 0; min-height: 320px; margin-bottom: 12px; }"]], RISK, [1440, 820]],
     ["a plan that is never fitted to a short pane", "assets/js/flows-desk.js", [["if (box.scrollHeight <= box.clientHeight + 1) break; n.hidden = true; }", "break; }"]], BOTH, [1024, 768]],
+    ["a line's name cut off beside Sizing", "assets/css/flows-desk.css", [["  .dk-cov { display: none; }\n", ""]], RISK, [1440, 900]],
+    ["a balance that keeps every column on a laptop", "assets/css/flows-desk.css", [["@container dk-list (max-width: 905px) {", "@container dk-list (max-width: 5px) {"]], BOTH, [1280, 800]],
+    ["a short window that squeezes the desk", "assets/css/flows-desk.css", [["min-height: 720px; ", ""]], BOTH, [1366, 650]],
+    ["a short tablet window that squeezes short calls", "assets/css/flows-desk.css", [["  .flows-body[data-flows-page=\"desk\"] .flows-main { min-height: 760px; }\n", ""]], SC, [900, 700]],
+    ["a control row that leaves the symbols no room", "assets/css/flows-desk.css", [["  .dk-cap, .dk-terms-v { display: none; }\n", ""]], SC, [1200, 800]],
+    ["a caption cut off beside its switch", "assets/css/flows-desk.css", [["  .dk-lim { display: none; }\n", ""]], BOTH, [900, 700]],
+    ["a ladder left as long as it was drawn", "assets/js/flows-desk.js", [["mods.best.append(ladder(view.pick.r));\n      fitPlan();\n", "mods.best.append(ladder(view.pick.r));\n"]], RISK, [1440, 900]],
     ["a chip's hidden words left to widen the page", "assets/css/flows-desk.css", [[".dk-chipw { position: relative; ", ".dk-chipw { "], [".dk-chips { position: relative; ", ".dk-chips { "]], RISK, [390, 844]],
-    ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["fits = spots.filter(inside);", "fits = spots;"]], RISK, [320, 568]],
+    ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["fits = spots.filter(inside);", "fits = spots;"]], RISK.replace("d30", "any"), [320, 568]],
     ["the smile left under the frontier", "assets/css/flows-desk.css", [[".dk-grid[data-view=\"frontier\"] > #dkP-smile, .dk-grid[data-view=\"smile\"] > #dkP-frontier { display: none; }\n", ""]], RISK, [1440, 900], smiling],
     ["a phone that keeps the desk's columns", "assets/css/flows-desk.css", [["  .dk-four { grid-template-columns: minmax(0, 1fr); gap: 8px; }\n", "  .dk-four { grid-template-columns: repeat(4, 200px); gap: 8px; }\n"]], RISK, [390, 844]],
-    ["a short call's premium laid over its ratio on a phone", "assets/css/flows-desk.css", [["  .dk-row[data-strategy=\"sc\"][data-ratio] .dk-prem { display: none; }\n", ""]], SC, [390, 844]],
-    ["short calls that keep every column on a tablet", "assets/css/flows-desk.css", [["  .dk-list.is-sc :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(90px, 1fr) minmax(130px, 1fr) minmax(146px, 1.1fr) minmax(46px, 0.6fr) minmax(52px, 0.7fr) minmax(62px, 0.8fr) 16px 20px; }\n  .dk-list.is-sc :is(.dk-prem, .dk-collat, [data-c=\"Premium\"], [data-c=\"Collateral\"]) { display: none; }\n", ""]], SC, [1024, 768]],
+    ["a short call's premium laid over its ratio on a phone", "assets/css/flows-desk.css", [["  .dk-list .dk-row[data-strategy=\"sc\"]:not([data-ratio]) .dk-prem { display: block; }\n", "  .dk-list .dk-row[data-strategy=\"sc\"] .dk-prem { display: block; }\n"]], SC, [390, 844]],
+    ["short calls that keep every column on a tablet", "assets/css/flows-desk.css", [["  .dk-list.is-sc :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(92px, 1fr) minmax(138px, 1fr) minmax(146px, 1.1fr) minmax(46px, 0.6fr) minmax(52px, 0.7fr) minmax(62px, 0.8fr) 16px 20px; }\n  .dk-list.is-sc :is(.dk-prem, .dk-collat, .dk-k span, [data-c=\"Premium\"], [data-c=\"Collateral\"]) { display: none; }\n", ""]], SC, [1024, 768]],
     ["a wide sheet on a phone", "assets/css/flows-lux-tools.css", [["{ width: 100vw; max-width: 100vw; margin: auto 0 0; }", "{ width: 1080px; max-width: none; margin: auto; }"]], BOTH, [390, 844]],
     ["terms that open in a corner", "assets/css/flows-lux-tools.css", [["max-height: calc(100dvh - 24px); margin: auto; padding: 0;", "max-height: calc(100dvh - 24px); margin: 0; padding: 0;"]], SC, [1440, 900]],
   ];

@@ -136,9 +136,9 @@
       cols(w, coarse) {
         const wide = w >= 1800, slim = w < 700;
         return [
-          { k: "t", t: "Sector", l: true, lead: true, min: 106, w: slim ? "110px" : "106px", p: 0, f(n, r) { if (n.mkL === r.name) return; n.mkL = r.name; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, short(r.name))].filter(Boolean)); n.title = (r.funds ? r.who + ", their own options" : r.name) + (r.step ? ". One cell is " + times(r.step, "minute") + "." : ""); } },
-          { k: "heat", t: coarse || slim ? "Session" : "Net premium added through the session", l: true, min: 90, w: "minmax(90px, 1fr)", p: 0, f: (n, r, c) => heat(n, r, c, scale) },
-          T.cell.money((r) => r.last, { k: "net", t: "Net tide", min: 80, w: "80px", p: 0, said: "The feed's own running total, after its filter" }),
+          { k: "t", t: "Sector", l: true, lead: true, min: slim ? 110 : 106, lo: 92, w: slim ? "110px" : "106px", p: 0, f(n, r) { if (n.mkL === r.name) return; n.mkL = r.name; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, short(r.name))].filter(Boolean)); n.title = (r.funds ? r.who + ", their own options" : r.name) + (r.step ? ". One cell is " + times(r.step, "minute") + "." : ""); } },
+          { k: "heat", t: coarse || slim ? "Session" : "Net premium added through the session", l: true, min: 90, lo: 72, w: "minmax(90px, 1fr)", p: 0, f: (n, r, c) => heat(n, r, c, scale) },
+          T.cell.money((r) => r.last, { k: "net", t: "Net tide", min: 80, lo: 74, w: "80px", p: 0, said: "The feed's own running total, after its filter" }),
           T.cell.range((r) => ({ v: r.size, why: "No premium total for this sector", said: "Net tide over all premium traded in the sector" }), { k: "sz", t: "Of its premium", min: 96, w: wide ? "150px" : "96px", p: 2, half: 0.25 }),
           T.cell.text((r) => (r.size === null ? null : F.pct(r.size, 1, true)), { k: "sv", t: "", min: 44, w: "44px", p: 1, by: (r) => r.size, tone: true }),
           T.cell.money((r) => r.then, { k: "then", t: model && model.then ? model.then : "Before", min: 64, w: "64px", p: 3, said: "The sector's net at the previous close" }),

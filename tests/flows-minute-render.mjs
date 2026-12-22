@@ -5,6 +5,7 @@ import { openHome } from "./lib/home-fixtures.mjs";
 import { installClock } from "./lib/virtual-clock.mjs";
 import { bootModules } from "./lib/ui-boot.mjs";
 import { world } from "./lib/minute-world.mjs";
+import { nightView } from "./lib/night-world.mjs";
 import * as PAGES from "../shared/flows-pages.js";
 
 let checks = 0;
@@ -13,6 +14,7 @@ const MODEL = bootModules(["flows-ui.js", "flows-minute-model.js"]).window.Flows
 const one = MODEL.model({ ...W, card: null }, W.now).one;
 const WANT = MODEL.model({ ...W, card: W.cardOf(one), list: LIST }, W.now);
 const IDS = WANT.scenes.map((s) => s.id);
+const NIGHT = nightView({ at: W.now - 36e5, until: W.now + 432e5 }, W.now);
 const BODIES = { "lk?k=market": W.live, "lk?k=strips": W.strips, "lk?k=vol": W.vol, flowalerts: W.alerts, "tide-daily": W.ledger, "universe?cols=chg,iv30p,rd,t": W.universe, events: W.events, "card?t=SPY": W.spy, ["card?t=" + one]: W.cardOf(one), pulse: { status: "pending" } };
 const SIZES = { small: [320, 568], phone: [390, 844], side: [844, 390], desk: [1440, 900], wide: [2560, 1440] };
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -27,6 +29,7 @@ async function home(o = {}) {
     const key = u.pathname.replace("/api/flows/", "") + decodeURIComponent(u.search);
     if (u.pathname.startsWith("/assets/js/flows-minute") || u.pathname.endsWith("/flows-light.js")) asks.push(u.pathname.split("/").pop());
     if (u.pathname === "/api/me/state") { asks.push("me"); await json(route, { watchlist: LIST }); return true; }
+    if (o.night && key === "neuron-live") { await json(route, { v: 1, mode: "model", status: "pending", session: null, notes: [], sent: 0, night: NIGHT }); return true; }
     if (o.minute !== false && BODIES[key] !== undefined && asks.includes("flows-minute.js")) { asks.push(key); await json(route, BODIES[key]); return true; }
     return false;
   } });
@@ -36,10 +39,7 @@ async function home(o = {}) {
 const loaded = (page) => page.evaluate(() => window.FlowsUI.defer("minute", { when: "now" }).then(() => { window.FlowsUI.minute.accept(true); }));
 const shown = (page) => page.waitForFunction(() => { const d = document.querySelector(".mn"); return d && d.dataset.state === "on"; }, null, { timeout: 60000 });
 const reach = ([tile, night]) => {
-  const meta = document.querySelector("#hmVerdict .hm-verdict-meta"), stamp = meta.querySelector("time"), had = meta.querySelector(".is-night");
-  if (had) had.remove();
-  if (stamp) stamp.hidden = night;
-  if (night) { const chip = document.createElement("span"); chip.className = "hm-live is-night"; chip.append(document.createElement("i"), Object.assign(document.createElement("span"), { textContent: "Overnight \u00b7 5 names" })); meta.append(chip); }
+  const meta = document.querySelector("#hmVerdict .hm-verdict-meta");
   const seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible", bad = [];
   const b = [...document.querySelectorAll("[data-minute]")].find(seen);
   if (!b) return ["no control plays the day"];
@@ -50,12 +50,17 @@ const reach = ([tile, night]) => {
   const press = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
   if (!press || press.closest("[data-minute]") !== b) bad.push("a press on the control does not reach it");
   if (b.textContent !== "Play the day") bad.push("the control does not say what it plays");
-  const near = [...home.querySelectorAll("h1, time, .hm-live, .hm-verdict-by, .hm-verdict-g, .hm-more")].filter((e) => seen(e) && !b.contains(e));
+  const near = [...home.querySelectorAll("h1, time, .hm-live, .hm-mark, .hm-verdict-by, .hm-verdict-g, .hm-more")].filter((e) => seen(e) && !b.contains(e));
   for (const e of near) { const q = e.getBoundingClientRect(); if (q.width > 1 && Math.min(q.right, r.right) - Math.max(q.left, r.left) > -3 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 0) bad.push("the control meets " + (e.id || e.className || e.tagName.toLowerCase())); }
   if (document.getElementById("fxTitle").getBoundingClientRect().top < 0) bad.push("the title is pushed off the screen");
-  const date = document.querySelector("#hmHead .hm-meta"), chip = home.querySelector(".is-night");
+  const date = document.querySelector("#hmHead .hm-meta"), chip = meta.querySelector(".is-night");
   if (date && date.scrollWidth > date.clientWidth + 1) bad.push("the control cuts the date");
+  if (Boolean(chip) !== night || (night && !/^Overnight \u00b7 10 names$/.test(chip.textContent))) bad.push(night ? "the page does not say that it reads the night" : "an overnight mark stands by day");
   if (chip && (chip.scrollWidth > chip.clientWidth + 1 || chip.getBoundingClientRect().right > meta.getBoundingClientRect().right + 1)) bad.push("the control cuts the overnight mark");
+  const old = meta.querySelector(".hm-sum-mark"), glyph = old && old.querySelector(".ui-g");
+  if (!old || seen(old) === night) bad.push(night ? "the night wears the mark of an older summary" : "the page does not say that its summary is older than the boards");
+  if (tile) for (const e of meta.children) if (seen(e) && getComputedStyle(e).position !== "absolute" && (e.getBoundingClientRect().width < 12 || e.getBoundingClientRect().right > meta.getBoundingClientRect().right + 1 || (e.tagName === "TIME" && e.scrollWidth > e.clientWidth + 1))) bad.push("the control cuts " + (e === old ? "the mark of an older summary" : e.className || e.tagName.toLowerCase()));
+  if (tile && !night && glyph) { const q = glyph.getBoundingClientRect(); if (q.width < 9 || Math.min(q.right, r.right) - Math.max(q.left, r.left) > 0) bad.push("the mark of an older summary lies under the control"); }
   return bad;
 };
 const press = async (page) => { await page.evaluate(() => [...document.querySelectorAll("[data-minute]")].find((b) => b.getClientRects().length).focus()); await page.keyboard.press("Enter"); await shown(page); };
@@ -63,18 +68,27 @@ const seek = (page, i, ms) => page.evaluate(([a, b]) => window.FlowsUI.minute.se
 const state = (page) => page.evaluate(() => { const d = document.querySelector(".mn"); return d ? { scene: d.dataset.scene, paused: d.dataset.paused, open: d.open } : null; });
 
 const STEPS = {
+  async corner(o) {
+    const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); };
+    for (const night of [true, false]) {
+      const { page, context, errors } = await home({ ...o, night });
+      if (night) await page.waitForSelector("#hmVerdict[data-night='on']", { timeout: 15000 });
+      await page.waitForSelector("#hmVerdict .hm-sum-mark", { state: "attached", timeout: 15000 });
+      for (const [w, h] of o.patch ? [[390, 844], [320, 568]] : [[390, 844], [360, 740], [320, 568], [768, 1024], [820, 1180], [900, 700], [1024, 768], [1440, 900]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.waitForTimeout(400);
+        for (const f of await page.evaluate(reach, [w < 900, night])) t(false, `${w}x${h}${night ? ", overnight" : ""}: ${f}`);
+        checks++;
+      }
+      t(!errors.length, (night ? "overnight, " : "") + "no error: " + errors.slice(0, 2).join(" "));
+      await context.close();
+    }
+    return bad;
+  },
   async opening(o) {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); };
     const { page, context, asks, errors } = await home(o);
     t((await page.evaluate(() => [...document.querySelectorAll("[data-minute]")].filter((b) => b.getClientRects().length).length)) === 1, "one control is shown at a time");
-    for (const [w, h] of o.patch ? [[390, 844]] : [[390, 844], [360, 740], [320, 568], [768, 1024], [820, 1180], [900, 700], [1024, 768], [1440, 900]]) {
-      await page.setViewportSize({ width: w, height: h });
-      await page.waitForTimeout(400);
-      for (const night of [true, false]) for (const f of await page.evaluate(reach, [w < 900, night])) t(false, `${w}x${h}${night ? ", overnight" : ""}: ${f}`);
-      checks++;
-    }
-    await page.setViewportSize({ width: SIZES.phone[0], height: SIZES.phone[1] });
-    await page.waitForTimeout(300);
     t(asks.filter((a) => /minute|light/.test(a)).join() === "flows-minute-boot.js", "nothing of the story is asked for before it is played");
     await loaded(page);
     await press(page);
@@ -218,9 +232,10 @@ try {
   const F = "/assets/js/flows-minute.js", A = "/assets/js/flows-minute-art.js", B = "/assets/js/flows-minute-boot.js";
   const HOME_CSS = "/assets/css/flows-lux-home.css";
   const PLANTS = only ? [] : [
-    ["the control of a phone under its tile", "opening", { [HOME_CSS]: [["grid-area: play; position: relative;", "position: absolute; top: 100%;"]] }],
-    ["an overnight mark cut by the control", "opening", { [HOME_CSS]: [["@container nv (max-width: 399.98px) {", "@container nv (max-width: 99.98px) {"]] }],
-    ["no control on a phone", "opening", { [HOME_CSS]: [[".hm-play.is-tile { grid-area: play; position: relative; display: inline-flex;", ".hm-play.is-tile { grid-area: play; position: relative; display: none;"]] }],
+    ["the control of a phone under its tile", "corner", { [HOME_CSS]: [["grid-area: play; position: relative;", "position: absolute; top: 100%;"]] }],
+    ["an overnight mark cut by the control", "corner", { [HOME_CSS]: [["@container nv (max-width: 399.98px) {", "@container nv (max-width: 99.98px) {"]] }],
+    ["the mark of an older summary squeezed away", "corner", { [HOME_CSS]: [[".hm-verdict-meta .hm-mark { flex: none; }", ".hm-verdict-meta .hm-mark { flex: 0 9 auto; min-width: 0; padding: 0; }"], ["@container nv (max-width: 331.98px) {", "@container nv (max-width: 9.98px) {"]] }],
+    ["no control on a phone", "corner", { [HOME_CSS]: [[".hm-play.is-tile { grid-area: play; position: relative; display: inline-flex;", ".hm-play.is-tile { grid-area: play; position: relative; display: none;"]] }],
     ["the focus lost on closing", "opening", { [F]: [["S.el.dlg.close();", ""], ["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", ""]] }],
     ["a dialog that is not modal", "opening", { [F]: [["S.el.dlg.showModal();", "S.el.dlg.show();"]] }],
     ["the sentence of the scene before", "opening", { [F]: [["el.say.textContent = tied(sc.say);", "el.say.textContent = tied(S.old || sc.say); S.old = sc.say;"]] }],

@@ -22,7 +22,10 @@ const part = (process.argv.find((a) => a.startsWith("--part=")) || "").slice(7);
 const chosen = part ? [COMBOS[Number(part.split("/")[0]) - 1]] : COMBOS;
 assert.ok(chosen.every(Boolean), "an unknown part: " + part);
 
-const REBUILDS = ["market", "moves", "political", "political-layers", "rotation", "ticker"];
+const REBUILDS = {
+  desk: ["desk", "flowlab", "market", "moves", "network", "now", "overview", "strategy", "ticker"],
+  phone: ["desk", "flowlab", "market", "moves", "network", "now", "rotation", "strategy", "ticker"],
+};
 
 let checks = 0;
 const ok = (cond, msg) => {
@@ -86,7 +89,7 @@ async function sweep(spec, combo, patch = null) {
     rec.n = before.length;
     if (!rec.kernel) return rec;
     await resize(raw, view.width - view.drop, view.height);
-    if (REBUILDS.includes(spec.id)) {
+    if (REBUILDS[view.tag].includes(spec.id)) {
       await raw.waitForFunction(() => window.__cand.some((o) => !o.el.isConnected), null, { timeout: WAIT_REBUILD }).catch(() => {});
       await raw.waitForFunction(SETTLED, null, { timeout: 30000 });
     }
@@ -151,7 +154,7 @@ async function sweep(spec, combo, patch = null) {
 }
 
 const PLANTS = [
-  ["a keeper that never repairs a lost focus", ["moves", "political"], { "/assets/js/flows-focus-keep.js": [['on("focusout", lost);', ""]] }],
+  ["a keeper that never repairs a lost focus", ["flowlab", "overview"], { "/assets/js/flows-focus-keep.js": [['on("focusout", lost);', ""]] }],
 ];
 
 const jobs = [];
@@ -197,7 +200,7 @@ try {
     ok(rec.n >= 3, `${tag}: only ${rec.n} focusable controls were found`);
     ok(rec.lost.length === 0, `${tag}: focus fell to the page after a resize for ${rec.lost.length} of ${rec.tested} controls: ${rec.lost.slice(0, 4).join(" ; ")}`);
     ok(rec.wrong.length === 0, `${tag}: focus was put on another control after a resize: ${rec.wrong.slice(0, 3).join(" ; ")}`);
-    const floor = REBUILDS.includes(spec.id) ? 1 : 0;
+    const floor = REBUILDS[combo.name].includes(spec.id) ? 1 : 0;
     ok(rec.tested >= floor, `${tag}: the resize rebuilt no control that could be tested (${rec.tested} tested, ${rec.untouched} not rebuilt); the page no longer repaints on a resize, so update REBUILDS`);
   }
   const byPlant = new Map();

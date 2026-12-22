@@ -1,12 +1,12 @@
 (() => {
   "use strict";
 
-  const GAP = 12, ROOM = 36, HOLD_MS = 2500, FLASH_MS = 1000, STILL_MS = 2000, MOVE_MS = 320, EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const GAP = 12, TIGHT = 8, SMALL = 320, ROOM = 36, HOLD_MS = 2500, FLASH_MS = 1000, STILL_MS = 2000, MOVE_MS = 320, EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const known = (v) => typeof v === "number" && Number.isFinite(v);
 
   function fitColumns(all, width, gap = GAP) {
-    const cols = all.filter(Boolean), order = cols.map((c, i) => i).sort((a, b) => (cols[a].p || 0) - (cols[b].p || 0) || a - b);
+    const cols = all.filter(Boolean), least = (c) => c.lo || c.min || 0, order = cols.map((c, i) => i).sort((a, b) => (cols[a].p || 0) - (cols[b].p || 0) || a - b);
     const keep = new Set();
     let used = -gap;
     for (const i of order) {
@@ -15,7 +15,13 @@
       used += need;
       keep.add(i);
     }
-    return cols.filter((c, i) => keep.has(i));
+    const kept = cols.filter((c, i) => keep.has(i)), over = kept.reduce((a, c) => a + (c.min || 0) + gap, -gap) - width, give = kept.reduce((a, c) => a + (c.min || 0) - least(c), 0);
+    if (over <= 0 || give <= 0) return kept;
+    return kept.map((c) => {
+      if (!c.lo) return c;
+      const min = Math.floor(c.min - (c.min - c.lo) * Math.min(1, over / give));
+      return { ...c, min, w: c.w ? c.w.replace(c.min + "px", min + "px") : c.w };
+    });
   }
 
   const rowsThatFit = (height, head, row, n) => clamp(Math.floor((height - head + 1) / row), 1, Math.max(1, n));
@@ -200,7 +206,8 @@
     function paint() {
       const W = root.clientWidth, H = host.clientHeight;
       if (!W) return;
-      const coarse = COARSE.matches, next = fitColumns(typeof o.cols === "function" ? o.cols(W, coarse) : o.cols, W);
+      const coarse = COARSE.matches, tight = W < SMALL, next = fitColumns(typeof o.cols === "function" ? o.cols(W, coarse) : o.cols, W, tight ? TIGHT : GAP);
+      root.classList.toggle("is-tight", tight);
       const key = next.map((c) => c.k + ":" + (c.w || c.min) + ":" + (c.t || "")).join("|"), mark = key + (order.key || "") + (order.first || "");
       if (key !== sig) {
         sig = key;
@@ -248,7 +255,11 @@
 
     const ask = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
     if (window.ResizeObserver) new ResizeObserver(ask).observe(host);
-    if (document.fonts && document.fonts.status === "loading") document.fonts.ready.then(() => { set = 1; ask(); });
+    if (document.fonts) {
+      const lettered = () => { set = 1; ask(); };
+      if (document.fonts.status === "loading") document.fonts.ready.then(lettered);
+      else if (!document.fonts.check("400 13px " + getComputedStyle(document.body).fontFamily)) document.fonts.addEventListener("loadingdone", lettered, { once: true });
+    }
     COARSE.addEventListener("change", ask);
     body.addEventListener("pointerenter", (e) => { over = e.pointerType === "mouse"; });
     body.addEventListener("pointerleave", () => { if (over) { over = false; ask(); } });

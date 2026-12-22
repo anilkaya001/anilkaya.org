@@ -73,6 +73,16 @@ function pureFaults(D) {
     want(q.box[0] >= 39.9 && q.box[2] <= 440.1, "a label runs out of the picture");
     want(on <= 6, "a label covers " + on + " lights of 30");
   }
+  const wall = { right: 440, top: 26, base: 260 }, tag = (x, y, marks, taken = []) => plain(D.beside({ x, y }, 40, wall, marks, taken));
+  const alone = tag(200, 140, []), lit = tag(200, 140, [[225, 140]]), both = tag(200, 140, [[225, 140], [230, 128]]), end = tag(420, 140, []), full = tag(200, 140, [], [[205, 128, 300, 150]]), low2 = tag(200, 250, [[225, 250]]);
+  want(alone && alone.x === 210 && alone.y === 144 && !alone.flip && lit.y === 135 && both.y === 153 && end.flip && end.x === 410 && full === null && low2.y === 245, "an expiry's name stands at its line's end, steps aside for a light, turns at the edge and is left out where every place is taken: " + JSON.stringify([alone, lit, both, end, full, low2].map((q) => q && [q.flip, q.x, q.y])));
+  for (let k = 0; k < 300; k++) {
+    const x = 45 + rnd() * 390, y = 45 + rnd() * 205, marks = Array.from({ length: 24 }, () => [40 + rnd() * 400, 30 + rnd() * 230]), other = [60 + rnd() * 300, 40 + rnd() * 200], taken = [[other[0], other[1] - 10, other[0] + 40, other[1] + 2]], q = tag(x, y, marks, taken);
+    const boxAt = (dy) => { const l = x + 50 > 440 ? x - 50 : x + 10; return [l, y + dy - 10, l + 40, y + dy + 2]; }, lies = (b) => marks.filter(([a, c]) => a > b[0] - 3 && a < b[2] + 3 && c > b[1] - 3 && c < b[3] + 3).length;
+    const clear = (b) => b[1] >= 18 && b[3] <= 260 && !(b[0] < taken[0][2] + 6 && b[2] > taken[0][0] - 6 && b[1] < taken[0][3] + 1 && b[3] > taken[0][1] - 1), places = [4, -5, 13].map(boxAt).filter(clear);
+    want(!q === !places.length, "an expiry's name is " + (q ? "drawn where no place is free" : "left out though a place is free"));
+    if (q) want(clear(q.box) && lies(q.box) === Math.min(...places.map(lies)), `an expiry's name covers ${lies(q.box)} lights where a free place covers ${Math.min(...places.map(lies))}, or lies over another name`);
+  }
   const f = D.linear(0, 0.8, 40, 440);
   want(f(0) === 40 && f(0.8) === 440 && Math.abs(f.inv(240) - 0.4) < 1e-12 && D.linear(1, 1, 5, 9)(3) === 5, "the scale and its inverse");
   return bad;
@@ -95,6 +105,8 @@ if (at === 1) {
     ["a line inside the risk listed as past it", [["&& !within(v, limit) ? Math.abs", "? Math.abs"]]],
     ["a label that stays over the lights", [["fits.map((q, i) => [cost(q), i, q])", "fits.map((q, i) => [0, i, q])"]]],
     ["a label that leaves the picture", [["fits = spots.filter(inside);", "fits = spots;"]]],
+    ["an expiry's name left under the lights", [["steps.map((p, i) => [under(p.box, marks), i, p])", "steps.map((p, i) => [0, i, p])"]]],
+    ["an expiry's name laid over another", [[" && !taken.some((b) => p.box[0] < b[2] + 6 && p.box[2] > b[0] - 6 && p.box[1] < b[3] + 1 && p.box[3] > b[1] - 1)", ""]]],
   ]) { const bad = pureFaults(load(patched(SCENE, edits, name))); ok(bad.length > 0, `PLANTED WRONG BUILD IS CAUGHT: ${name}`); planted++; }
 }
 
