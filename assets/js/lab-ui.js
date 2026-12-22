@@ -45,7 +45,15 @@
   }
 
   function hairline(percent, label) {
-    return el("div", { class: "progress", role: "progressbar", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": percent }, el("i", { class: "progress__bar", style: "--p:" + percent / 100 }));
+    return el("span", { class: "hairline", role: "progressbar", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": percent }, el("i", { style: "--v:" + percent / 100 }));
+  }
+
+  const film = (id) => (window.Light && typeof window.Light.play === "function" ? (from) => window.Light.play(id, { from }) : null);
+  function playable(link, topic) {
+    link.href = `/lab/${topic.slug}/#play`;
+    link.setAttribute("aria-label", "Play the idea of " + topic.title);
+    link.onclick = (event) => { const run = film(topic.id); if (!run || event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); run(link); };
+    return link;
   }
 
   const MINUTES = Object.freeze(window.Lab && window.Lab.sky && window.Lab.sky.MINUTES || {});
@@ -154,12 +162,12 @@
     if (signedIn) title = identity || "Signed in";
 
     const held = document.activeElement && container.contains(document.activeElement) ? document.activeElement.id : null;
-    container.className = "lb-row account" + (busy ? " account--loading" : "");
+    container.className = "account" + (busy ? " account--loading" : "");
     container.replaceChildren(
-      el("h3", null, title), el("p", { class: "account__txt" }, note),
-      el("span", { class: "account__right" },
-        el("button", { class: "btn btn--quiet", id: "resetProgressBtn", type: "button", disabled: busy }, "Reset progress"),
-        el("button", { class: "btn btn--quiet is-main", id: "authBtn", type: "button", disabled: busy }, signedIn ? "Sign out" : "Sign in")));
+      el("p", { class: "account__txt" }, title, el("small", null, note)),
+      el("p", { class: "btns account__right" },
+        el("button", { class: "btn btn--soft", id: "authBtn", type: "button", disabled: busy }, signedIn ? "Sign out" : "Sign in"),
+        el("button", { class: "btn btn--quiet", id: "resetProgressBtn", type: "button", "data-plain": true, disabled: busy }, "Reset progress")));
     $("authBtn").addEventListener("click", () => (signedIn ? auth.signOut() : auth.signIn()));
     $("resetProgressBtn").addEventListener("click", openResetDialog);
     if (held && $(held)) $(held).focus();
@@ -177,32 +185,34 @@
   function words() {
     const box = $("skyWords"), m = model;
     if (!box || !m) return;
-    const cta = $("heroPrimaryCta"), aside = $("skyAside"), back = $("skyBack"), note = $("skyNote");
+    const cta = $("heroPrimaryCta"), aside = $("skyAside"), back = $("skyBack"), note = $("skyNote"), play = $("skyPlay");
     const skill = view.skill && skillById[view.skill], path = !skill && view.path;
-    box.dataset.view = skill ? "skill" : path ? "path" : "next";
+    const mode = skill ? "skill" : path ? "path" : "next";
+    if (box.dataset.view !== mode || box.dataset.of !== (view.skill || "")) { box.dataset.view = mode; box.dataset.of = view.skill || ""; box.classList.remove("is-new"); void box.offsetWidth; box.classList.add("is-new"); }
     back.hidden = !skill && !path;
+    note.hidden = !skill && !path;
     aside.hidden = !!(skill || path);
-    note.hidden = true;
+    const topicOf = skill ? byId[skill.courseId] : path ? null : m.active.topic;
+    play.hidden = !topicOf || !film(topicOf.id);
+    if (topicOf) playable(play, topicOf);
     if (skill) {
       const topic = byId[skill.courseId], star = sky.light().stars[skill.id], own = sky.light().lessons[skill.courseId].filter((l) => l.skill === skill.order);
       const open = own.find((l) => !l.done) || own[0];
       text("skySay", skill.title);
       text("dashboardSummary", skill.practice);
-      note.hidden = false;
-      note.replaceChildren(topic.shortTitle + ", " + skill.order + " of 7. ", el("span", { "data-due": star.due }, starWords(skill, star) + "."));
+      note.replaceChildren(topic.shortTitle + ", " + skill.order + " of 7", el("span", star.due ? { "data-due": "1" } : null, starWords(skill, star)));
       cta.href = star.due ? "/lab/challenge/" : hrefFor(topic, open.index);
-      cta.textContent = star.due ? "Recall it now" : own.every((l) => l.done) ? "Read lesson " + (open.index + 1) + " again" : "Open lesson " + (open.index + 1);
+      cta.textContent = star.due ? "Recall it now" : (own.every((l) => l.done) ? "Lesson " + (open.index + 1) + " again" : "Open lesson " + (open.index + 1));
       cta.setAttribute("aria-label", cta.textContent + ", " + topic.title);
       return;
     }
     if (path) {
       const states = path.courses.map((id) => m.states.find((state) => state.topic.id === id));
       const total = states.reduce((sum, state) => sum + state.topic.stages, 0), done = states.reduce((sum, state) => sum + state.done.length, 0);
-      const next = states.find((state) => state.status !== "completed") || states[0];
+      const next = states.find((state) => state.status === "in-progress") || states.find((state) => state.status !== "completed") || states[0];
       text("skySay", path.title);
-      text("dashboardSummary", states.map((state) => state.topic.shortTitle).join(", ") + ".");
-      note.hidden = false;
-      note.textContent = plural(path.courses.length, "course") + ", " + done + " of " + total + " lessons done.";
+      text("dashboardSummary", path.blurb);
+      note.replaceChildren(plural(path.courses.length, "course"), el("span", null, done + " of " + total + " lessons"));
       cta.href = hrefFor(next.topic, next.firstOpen);
       cta.textContent = (done === 0 ? "Start with " : done === total ? "Review " : "Continue ") + next.topic.shortTitle;
       cta.setAttribute("aria-label", cta.textContent + ", " + path.title);
@@ -212,21 +222,19 @@
     text("skySay", lit === SKILLS.length && lit ? "Every star is lit." : lit ? plural(lit, "skill") + " lit." : m.lessons ? plural(m.lessons, "lesson") + " done." : "Nothing is lit yet.");
     text("dashboardSummary", m.placementGuided ? `Your ${m.placement.band} diagnostic result recommends ${short} first.`
       : m.active.status === "completed" ? "Recall keeps them lit."
-        : m.lessons ? `Next, ${m.next ? m.next.title : short}.` : `Begin with ${short}, lesson ${m.active.firstOpen + 1}.`);
-    if (m.lessons && m.active.status !== "completed") { note.hidden = false; note.textContent = `${m.active.topic.title}, ${m.active.done.length} of ${m.active.topic.stages} lessons done.`; }
+        : m.lessons ? `Next, ${m.next ? m.next.title : short}, lesson ${m.active.firstOpen + 1} of ${m.active.topic.stages}.` : `Begin with ${short}, lesson ${m.active.firstOpen + 1}.`);
     cta.href = hrefFor(m.active.topic, m.active.firstOpen);
     cta.textContent = `${verb(m.active)} ${short}${m.active.status === "completed" ? "" : ` · lesson ${m.active.firstOpen + 1}`}`;
     cta.setAttribute("aria-label", `${verb(m.active)} ${m.active.topic.title}${m.active.status === "completed" ? "" : ` at lesson ${m.active.firstOpen + 1}`}`);
+    aside.hidden = !m.due.due && (m.lessons > 0 || !!m.placement);
     if (m.due.due) {
       aside.textContent = plural(m.due.due, "skill") + " due today";
       aside.href = "/lab/challenge/";
       aside.dataset.due = "1";
-      aside.removeAttribute("aria-label");
     } else {
       delete aside.dataset.due;
       aside.href = "/lab/placement/";
-      aside.textContent = m.placement ? "Retake diagnostic" : "Find your level";
-      aside.setAttribute("aria-label", m.placement ? `Retake the placement diagnostic; current band ${m.placement.band}, score ${m.placement.score} of ${m.placement.total}` : "Find your level with the placement diagnostic");
+      aside.textContent = "Find your level";
     }
   }
 
@@ -242,7 +250,7 @@
 
   function rows() {
     const m = model, focus = $("dashboardFocus");
-    if (focus) focus.replaceChildren(...m.steps.map(({ state, index, review }) => el("li", null, el("a", { href: hrefFor(state.topic, index) }, (review ? "Review lesson " : "Lesson ") + (index + 1), el("span", { class: "sr-only" }, ", " + (state.topic.shortTitle || state.topic.title))))));
+    if (focus) focus.replaceChildren(...m.steps.map(({ state, index, review }) => el("li", null, el("a", { href: hrefFor(state.topic, index) }, (review ? "Review lesson " : "Lesson ") + (index + 1), el("span", { class: "visually-hidden" }, ", " + (state.topic.shortTitle || state.topic.title))))));
     const select = $("sessionMinutes");
     if (select) select.value = String(m.preferences.sessionMinutes);
     const challenge = $("dailyReviewCta");
@@ -256,12 +264,13 @@
     const review = reviewQueue(m.snapshot), reviewRow = $("reviewRow");
     if (reviewRow) {
       reviewRow.dataset.due = String(review.due);
-      text("reviewCount", review.eligible === 0 ? "Nothing yet" : review.due ? plural(review.due, "question") + " due" : "On schedule");
+      text("reviewCount", review.eligible === 0 ? "" : review.due ? plural(review.due, "question") + " due" : "On schedule");
       text("reviewSummary", review.eligible === 0 ? "Opens with your first finished question." : "Up to five questions from lessons you finished.");
     }
     if ($("placementRow")) {
-      text("placementCount", m.placement ? m.placement.score + " of " + m.placement.total : "Open");
-      text("placementSummary", m.placement ? `Your band is ${m.placement.band}. Take it again any time.` : "Fifteen questions, then one place to begin.");
+      $("placementRow").querySelector("span").firstChild.data = m.placement ? "Retake diagnostic" : "Find your level";
+      text("placementCount", m.placement ? m.placement.score + " of " + m.placement.total : "");
+      text("placementSummary", m.placement ? `Your band is ${m.placement.band}. ${byId[m.placement.recommendedTopic].shortTitle} comes first.` : "Fifteen questions, then one place to begin.");
     }
   }
 
@@ -272,7 +281,7 @@
     root.replaceChildren(...PROJECTS.map((project) => {
       const saved = state[project.id] || { mode: "guided", done: [] };
       const task = project.tasks.find((taskId) => !saved.done.includes(taskId));
-      return el("a", { class: "lb-row project-card", href: "/lab/projects/" + project.id + "/" }, el("h3", null, project.title), el("p", null, saved.done.length && task ? "Next, " + task.replace(/-/g, " ") + "." : project.blurb), el("b", null, saved.done.length ? saved.done.length + " of " + project.tasks.length + " tasks" : project.tasks.length + " tasks"));
+      return el("li", null, el("a", { class: "project-card", href: "/lab/projects/" + project.id + "/" }, el("span", null, project.title, el("small", null, saved.done.length && task ? "Next, " + task.replace(/-/g, " ") + "." : project.blurb)), el("span", null, saved.done.length ? saved.done.length + " of " + project.tasks.length : project.tasks.length + " tasks")));
     }));
   }
 
@@ -303,12 +312,11 @@
     root.replaceChildren(...PATHS.map((path) => {
       const states = path.courses.map((id) => m.states.find((state) => state.topic.id === id)).filter(Boolean);
       const total = states.reduce((sum, state) => sum + state.topic.stages, 0), done = states.reduce((sum, state) => sum + state.done.length, 0);
-      const b = el("button", { class: "lb-row path-card", type: "button", "aria-pressed": view.path === path ? "true" : "false", "data-on": m.path === path && (m.lessons > 0 || path !== PATHS[0]) ? "1" : null },
-        el("h3", null, path.title),
-        el("p", { class: "path-sequence" }, ...states.flatMap((state, i) => [i ? " " : null, el("span", { "data-state": state.status }, state.topic.shortTitle)])),
-        el("b", null, done ? Math.round(100 * done / total) + "%" : plural(path.courses.length, "course")));
+      const b = el("button", { class: "path-card", type: "button", "aria-pressed": view.path === path ? "true" : "false" },
+        el("span", null, path.title, el("small", { class: "path-sequence" }, states.map((state) => state.topic.shortTitle).join(", "))),
+        el("span", null, done ? Math.round(100 * done / total) + "%" : plural(path.courses.length, "course")));
       b.addEventListener("click", () => { showPath(path); $("academyDashboard").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
-      return b;
+      return el("li", null, b);
     }));
   }
 
@@ -334,7 +342,7 @@
       if (!skills.length) return null;
       matched += skills.length;
       const lit = skills.filter((skill) => sky && sky.light().stars[skill.id].lit).length;
-      return el("section", { class: "skill-course", "aria-label": topic.title }, el("h3", null, topic.shortTitle, el("small", null, lit + " of " + skills.length)), el("ul", null, ...skills.map((skill) => el("li", null, skillRow(skill)))));
+      return el("section", { class: "skill-course", "aria-label": topic.title }, el("h3", null, topic.shortTitle, el("small", null, lit + " of " + skills.length + " lit")), el("ul", null, ...skills.map((skill) => el("li", null, skillRow(skill)))));
     }).filter(Boolean));
     if (query && !matched) root.replaceChildren(el("p", { class: "lb-none" }, "No skill matches \u201c" + query + "\u201d."));
     text("skillsTitle", query ? `${matched} of ${SKILLS.length} skills` : `${SKILLS.length} skills`);
@@ -347,18 +355,18 @@
     const level = $("levelFilter")?.value || "all";
     const status = $("statusFilter")?.value || "all";
     const snapshot = progress();
-    const visible = META.filter((topic) => {
+    const order = PATHS[0] ? PATHS[0].courses : [], place = (topic) => { const at = order.indexOf(topic.id); return at < 0 ? order.length : at; };
+    const visible = [...META].sort((a, b) => place(a) - place(b)).filter((topic) => {
       const state = courseState(topic, snapshot);
       const haystack = [topic.title, topic.shortTitle, topic.blurb, ...(topic.tags || []), ...(topic.outcomes || [])].join(" ").toLowerCase();
       return (!query || haystack.includes(query)) && (level === "all" || topic.level === level) && (status === "all" || state.status === status);
     });
     const cards = visible.map((topic) => {
       const state = courseState(topic, snapshot);
-      const still = el("div", { class: "lb-still", "aria-hidden": "true" });
-      const card = el("a", { class: "model-card", href: hrefFor(topic, state.firstOpen), "data-status": state.status, "data-course": topic.id, "aria-label": `${topic.title}. ${topic.level}, ${state.done.length} of ${topic.stages} lessons done. ${verb(state)}` },
-        still, el("h3", null, topic.title), el("p", { class: "lb-meta" }, el("span", { class: "model-card__badge" }, topic.level), " ", el("span", null, state.done.length ? state.done.length + " of " + topic.stages + " lessons" : topic.stages + " lessons")), hairline(state.percent, topic.title + " completion"));
-      const play = el("a", { class: "lb-play", href: `/lab/${topic.slug}/#play`, "aria-label": "Play the idea of " + topic.title }, "Play");
-      return el("div", { class: "lb-idea", "data-course": topic.id }, card, play);
+      const play = playable(el("a", { class: "lb-play" }, el("span", { class: "lb-still", "aria-hidden": "true" }), el("span", { class: "lb-tri", "aria-hidden": "true" }, "Play")), topic);
+      const card = el("a", { class: "model-card", href: hrefFor(topic, state.firstOpen), "data-status": state.status },
+        el("h3", null, topic.title), el("p", { class: "lb-meta" }, el("span", { class: "model-card__badge" }, topic.level), " ", el("span", null, state.done.length ? state.done.length + " of " + topic.stages + " lessons" : topic.stages + " lessons")), hairline(state.percent, topic.title + " completion"));
+      return el("div", { class: "lb-idea", "data-course": topic.id }, play, card);
     });
     grid.replaceChildren(...cards);
     grid.dataset.live = "1";
@@ -376,8 +384,11 @@
   }
 
   function stills(grid) {
-    if (!window.Lab || !window.Lab.sky || !window.Lab.sky.still) return;
-    for (const host of grid.querySelectorAll(".lb-still")) window.Lab.sky.still(host, host.closest("[data-course]").dataset.course);
+    for (const host of grid.querySelectorAll(".lb-still")) {
+      const id = host.closest("[data-course]").dataset.course;
+      if (window.Light && typeof window.Light.poster === "function") window.Light.poster(host, id);
+      else if (window.Lab && window.Lab.sky && window.Lab.sky.still) window.Lab.sky.still(host, id);
+    }
   }
 
   function paintSky() {
@@ -408,8 +419,8 @@
     sky = window.Lab.sky(host, {
       name: "84 skills. Arrow keys move between them.",
       kind: () => (tall() ? "tall" : "wide"),
-      box: (W, H) => { const e = edge(); return tall() ? { x: 10, y: 60, w: W - 20, h: Math.max(220, e.top - 92) } : { x: 0, y: 52, w: W, h: e.foot - 60 }; },
-      free: (W, H) => { const e = edge(); return tall() ? { x: 18, y: 72, w: W - 36, h: Math.max(200, e.top - 104) } : { x: Math.max(e.right + 48, W * 0.36), y: 84, w: W - Math.max(e.right + 48, W * 0.36) - 56, h: e.foot - 112 }; },
+      box: (W, H) => { const e = edge(); return tall() ? { x: 10, y: 62, w: W - 20, h: Math.max(220, e.top - 90) } : { x: 0, y: 52, w: W, h: e.foot - 60 }; },
+      free: (W, H) => { const e = edge(); return tall() ? { x: 18, y: 64, w: W - 36, h: Math.max(200, e.top - 76) } : { x: Math.max(e.right + 48, W * 0.36), y: 84, w: W - Math.max(e.right + 48, W * 0.36) - 56, h: e.foot - 112 }; },
       pick,
       say: (skill, star) => `${skill.title}. ${byId[skill.courseId].shortTitle}, ${skill.order} of 7. ${starWords(skill, star)}`,
     });

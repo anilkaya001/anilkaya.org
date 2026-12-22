@@ -113,6 +113,20 @@
       logit: [0.165, 0.345, 98], forecast: [0.505, 0.35, 104], coint: [0.845, 0.365, 106], mle: [0.165, 0.09, 100], gmm: [0.5, 0.095, 78], financial: [0.84, 0.095, 108],
     } },
   });
+  const SAID = Object.freeze({
+    foundations: "The curve is the normal density.",
+    ols: "The line is the least-squares fit of these seven stars.",
+    iv2sls: "Z, the name every textbook gives an instrument.",
+    did: "An event study: three quiet leads, then the effect.",
+    var: "One shock, and how it fades.",
+    panel: "Every pair falls while the whole climbs.",
+    logit: "The logistic curve, from never to always.",
+    gmm: "A criterion and its lowest point.",
+    mle: "A log-likelihood and its summit.",
+    forecast: "The past, then an interval that widens with time.",
+    coint: "Two series that never part for long.",
+    financial: "Calm days, then wild ones: a GARCH path.",
+  });
   const NAMES = Object.freeze({ foundations: "Foundations", ols: "OLS", iv2sls: "IV", did: "DiD", var: "VAR", panel: "Panel", logit: "Logit", gmm: "GMM", mle: "Likelihood", forecast: "Forecasting", coint: "Cointegration", financial: "Financial" });
 
   function placed(W, H, kind) {
@@ -164,7 +178,7 @@
     return { stars, lessons };
   }
 
-  const API = Object.freeze({ N, LESSONS, MINUTES, OBS, SHOCKS, COURSES, SHAPES, FIGURES, SKIES, NAMES, leastSquares, garch, shapeOf, placed, along, edges, lightOf });
+  const API = Object.freeze({ N, LESSONS, MINUTES, OBS, SHOCKS, COURSES, SHAPES, FIGURES, SKIES, NAMES, SAID, leastSquares, garch, shapeOf, placed, along, edges, lightOf });
   if (typeof document === "undefined") { globalThis.__LabSkyTest = API; return; }
 
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
@@ -195,6 +209,19 @@
     return c;
   }
 
+  const LOOK = Object.freeze({
+    cv: "position:absolute;inset:0;width:100%;height:100%;max-width:none;touch-action:pan-y",
+    over: "position:absolute;inset:0;overflow:hidden;pointer-events:none",
+    name: "position:absolute;left:0;top:0;font:400 12px/14px var(--font-text);color:var(--label-3);white-space:nowrap;will-change:transform",
+    breath: "position:absolute;left:0;top:0;width:0;height:0",
+    lung: "position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--white-hot) 92%,transparent) 0 2.6px,color-mix(in srgb,var(--white) 46%,transparent) 4px,color-mix(in srgb,var(--white) 15%,transparent) 11px,transparent 33px)",
+    tip: "position:absolute;left:0;top:0;font:500 13px/18px var(--font-text);color:var(--label-1);white-space:nowrap;text-shadow:0 0 8px var(--lx-void),0 0 3px var(--lx-void)",
+    tags: "font:400 13px/18px var(--font-text)",
+    tag: "position:absolute;left:0;top:0;white-space:nowrap",
+    said: "position:absolute;left:0;top:0;font:400 13px/18px var(--font-text);color:var(--label-3);white-space:nowrap",
+    door: "position:absolute;left:-14px;top:-14px;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;pointer-events:none;outline-offset:0",
+  });
+
   function sky(host, options = {}) {
     const courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], byId = window.SKILL_BY_ID || {};
     const topic = Object.fromEntries(courses.map((c) => [c.id, c])), ofCourse = {};
@@ -202,8 +229,11 @@
     const LINKS = edges(courses, skills).filter((e) => !e.inside);
     const canvas = document.createElement("canvas"), over = document.createElement("div");
     canvas.className = "sky-cv";
+    canvas.style.cssText = LOOK.cv;
     canvas.setAttribute("aria-hidden", "true");
     over.className = "sky-o";
+    over.style.cssText = LOOK.over;
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
     host.append(canvas, over);
     const g = canvas.getContext("2d");
     let W = 0, H = 0, dpr = 1, kind = "wide", P = null, light = lightOf(courses, skills, {}), tone = null, glow = null;
@@ -215,6 +245,7 @@
     for (const c of courses) {
       const el = document.createElement("span");
       el.className = "sky-n";
+      el.style.cssText = LOOK.name;
       el.textContent = NAMES[c.id] || c.shortTitle;
       el.setAttribute("aria-hidden", "true");
       over.append(el);
@@ -222,17 +253,29 @@
     }
     breath = document.createElement("i");
     breath.className = "sky-b";
+    breath.style.cssText = LOOK.breath;
     breath.hidden = true;
+    const lung = document.createElement("i");
+    lung.style.cssText = LOOK.lung;
+    breath.append(lung);
     over.append(breath);
+    if (!REDUCED.matches && lung.animate) lung.animate([{ opacity: 0.6, transform: "scale(0.8)" }, { opacity: 1, transform: "scale(1.12)" }], { duration: 1750, direction: "alternate", iterations: Infinity, easing: "ease-in-out" });
     const tip = document.createElement("span");
     tip.className = "sky-t";
+    tip.style.cssText = LOOK.tip;
     tip.hidden = true;
     tip.setAttribute("aria-hidden", "true");
     over.append(tip);
     const tags = document.createElement("div");
     tags.className = "sky-g";
+    tags.style.cssText = LOOK.tags;
     tags.setAttribute("aria-hidden", "true");
     over.append(tags);
+    const said = document.createElement("span");
+    said.className = "sky-c";
+    said.style.cssText = LOOK.said;
+    said.hidden = true;
+    over.append(said);
     const doors = {};
     let held = null;
     if (options.pick && options.say) {
@@ -244,6 +287,7 @@
         const b = document.createElement("button");
         b.type = "button";
         b.className = "sky-s-i";
+        b.style.cssText = LOOK.door;
         b.tabIndex = -1;
         b.dataset.skill = s.id;
         doors[s.id] = b;
@@ -429,7 +473,7 @@
         const q = P[c.id], el = names[c.id], own = ofCourse[c.id].some((id) => light.stars[id].lit || light.stars[id].done), [x, y] = X([q.cx, q.cy + q.h / 2]);
         el.style.transform = "translate(" + x.toFixed(1) + "px," + (y + (kind === "tall" ? 9 : 15)).toFixed(1) + "px) translateX(-50%)";
         el.style.opacity = String((1 - zoom) * Math.max(0.35, shade(c.id)));
-        el.dataset.lit = own ? "1" : "0";
+        el.style.color = own ? "var(--label-1)" : "var(--label-3)";
       }
       const next = state.next && byId[state.next] ? starAt(state.next) : null;
       breath.hidden = !next || (chosen && chosen !== state.next && zoom > 0.2);
@@ -485,14 +529,15 @@
     }
 
     function viewOf(courseId) {
-      const q = P[courseId], f = free(), s = Math.min(f.w / (q.w * 1.12), f.h / (q.h * 1.34), kind === "tall" ? 4 : 3.4);
-      return { x: q.cx - (f.x + f.w / 2) / s, y: q.cy - (f.y + f.h / 2) / s, s };
+      const q = P[courseId], f = free(), high = f.h - 40, s = Math.min(f.w / (q.w * 1.12), high / (q.h * 1.3), kind === "tall" ? 4 : 3.4);
+      return { x: q.cx - (f.x + f.w / 2) / s, y: q.cy - (f.y + high / 2) / s, s };
     }
 
     function go(courseId, instant) {
       if (!P) return;
       focus = courseId || null;
       tags.replaceChildren();
+      said.hidden = true;
       host.dataset.near = focus ? "1" : "0";
       const b = focus ? viewOf(focus) : { x: 0, y: 0, s: 1 };
       if (instant || REDUCED.matches) { cam = b; fly = null; settle(); draw(performance.now()); return; }
@@ -502,6 +547,7 @@
 
     function settle() {
       tags.replaceChildren();
+      said.hidden = true;
       doorways();
       if (options.settled) options.settled(focus);
       if (!focus) return;
@@ -510,6 +556,11 @@
 
     function label() {
       const q = P[focus], list = ofCourse[focus], stars = q.stars.map(X), road = q.segs.flat().map(X), f = free(), taken = [];
+      said.textContent = SAID[focus] || "";
+      said.hidden = false;
+      const sw = said.offsetWidth, sx = clamp(f.x + f.w / 2 - sw / 2, 8, Math.max(8, W - sw - 8)), sy = clamp(Math.max(...road.map((r) => r[1]), ...stars.map((r) => r[1])) + (kind === "tall" ? 34 : 44), f.y + f.h * 0.6, f.y + f.h - 20);
+      said.style.transform = "translate(" + sx.toFixed(1) + "px," + sy.toFixed(1) + "px)";
+      taken.push({ x: sx - 6, y: sy - 4, w: sw + 12, h: 26 });
       const ctx = g; ctx.save(); ctx.font = getComputedStyle(tags).font || "13px sans-serif";
       const rank = list.map((id, i) => i).sort((a, b) => (list[b] === chosen) - (list[a] === chosen) || a - b);
       const hits = (r) => taken.some((t) => r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y);
@@ -528,12 +579,13 @@
         taken.push({ x: best.x - 5, y: best.y - 3, w: best.w + 10, h: best.h + 6 });
         const el = document.createElement("span"), s = light.stars[id];
         el.className = "sky-g-i";
+        el.style.cssText = LOOK.tag;
         el.textContent = title;
         el.style.transform = "translate(" + best.x.toFixed(1) + "px," + best.y.toFixed(1) + "px)";
-        el.dataset.lit = s.lit ? "1" : "0";
-        if (s.due) el.dataset.due = "1";
-        if (id === chosen) el.dataset.on = "1";
+        el.style.color = s.due ? "var(--warn)" : s.lit || id === chosen ? "var(--label-1)" : "var(--label-2)";
+        if (id === chosen) el.style.fontWeight = "500";
         tags.append(el);
+        if (!REDUCED.matches && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "ease-out" });
       }
       ctx.restore();
     }
@@ -639,6 +691,7 @@
     if (!fig) return null;
     const canvas = document.createElement("canvas"), g = canvas.getContext("2d"), tone = inks(host), glow = glowOf(tone.white[0]);
     canvas.className = "sky-still";
+    canvas.style.cssText = LOOK.cv;
     host.replaceChildren(canvas);
     const paint = () => {
       const W = host.clientWidth, H = host.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2.5);

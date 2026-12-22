@@ -7,8 +7,6 @@
   <title>Econometrics Lab — Anıl Kaya</title>
   <meta name="description" content="Learn econometrics by running it — real IV/2SLS, DiD, VAR and more, estimated live in your browser with Python + statsmodels. Free, by Anıl Kaya.">
   <meta name="author" content="Anıl Kaya">
-  <meta name="theme-color" content="#07080b">
-  <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://anilkaya.org/lab/">
 
   <meta property="og:type" content="website">
@@ -22,11 +20,17 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://anilkaya.org/assets/img/og.png">
 
+  <meta name="theme-color" content="#07080b">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=428" as="font" type="font/woff2" crossorigin>
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <link rel="expect" href="#main" blocking="render">
   <link rel="stylesheet" href="/assets/css/site.css?v=546">
   <link rel="stylesheet" href="/assets/css/site-lab.css?v=546">
+  <script src="/assets/js/site.js?v=546" defer></script>
   <script src="/assets/js/lab-suite.bundle.js?v=546" defer></script>
   <script src="/assets/js/review-catalog.js?v=546" defer></script>
   <script src="/assets/js/lab-sky.js?v=546" defer></script>
@@ -230,31 +234,32 @@
 }
   </script>
 </head>
-
-<body class="site" data-room="lab">
+<body>
+  <a class="skip" href="#main">Skip to the sky</a>
   <header class="topbar">
-    <a class="topbar__brand" href="/" aria-label="Home">&#949;</a>
+    <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
     <nav class="pill" aria-label="Primary">
       <a href="/">Home</a>
-      <a href="/lab/" class="is-active" aria-current="page">Lab</a>
+      <a href="/lab/" class="is-active" aria-current="page">Lab<i class="pill__here" aria-hidden="true"></i></a>
       <a href="/flows/">Flows</a>
       <a href="/articles/">Articles</a>
     </nav>
-    <a class="topbar__social social-btn" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn">in</a>
+    <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
   </header>
 
-  <main class="lb" id="main">
+  <main id="main" tabindex="-1" class="lb">
     <section class="lb-sky" id="academyDashboard" aria-labelledby="academyTitle" aria-busy="true">
       <div class="lb-f" id="sky"></div>
-      <div class="lb-w dashboard-resume" id="skyWords">
-        <h1 class="lb-eye" id="academyTitle">Econometrics Lab</h1>
-        <p class="lb-say" id="skySay">Twelve ideas to run yourself.</p>
-        <p class="lb-next" id="dashboardSummary">Begin with Foundations, lesson 1.</p>
+      <div class="lb-w" id="skyWords">
+        <h1 class="eye" id="academyTitle" tabindex="-1">Econometrics Lab</h1>
         <p class="lb-note" id="skyNote" hidden></p>
-        <div class="lb-do">
+        <p class="lb-say" id="skySay">Twelve ideas you can run.</p>
+        <p class="lb-next" id="dashboardSummary">Begin with Foundations, lesson 1.</p>
+        <div class="btns lb-do">
           <a class="btn" id="heroPrimaryCta" href="/lab/statistical-foundations-simulation-asymptotics/">Start learning</a>
+          <a class="btn btn--quiet" id="skyPlay" data-play href="/lab/statistical-foundations-simulation-asymptotics/#play" hidden>Play the idea</a>
           <a class="btn btn--quiet lab-hero__diagnostic" id="skyAside" href="/lab/placement/">Find your level</a>
-          <button class="btn btn--quiet" id="skyBack" type="button" hidden>Whole sky</button>
+          <button class="btn btn--quiet" id="skyBack" type="button" data-plain hidden>Whole sky</button>
         </div>
         <dl class="lb-fig" id="dashboardGrid">
           <div><dt>lessons</dt><dd id="figLessons">0 <i>of 365</i></dd></div>
@@ -264,10 +269,10 @@
         </dl>
       </div>
       <div class="lb-foot">
-        <div class="lb-path" id="skyPaths" role="group" aria-label="Guided path"></div>
-        <button class="lb-list" id="skyList" type="button" aria-haspopup="dialog">All 84 skills</button>
+        <div class="words lb-path" id="skyPaths" role="group" aria-label="Guided path"></div>
+        <div class="words"><button id="skyList" type="button" aria-haspopup="dialog">All 84 skills</button></div>
       </div>
-      <p class="sr-only" id="skySaid" role="status"></p>
+      <p class="visually-hidden" id="skySaid" role="status"></p>
     </section>
 
     <section class="lb-ideas" id="courseLibrary" aria-labelledby="coursesTitle">
@@ -275,70 +280,79 @@
         <h2 id="coursesTitle">Twelve ideas</h2>
         <output id="courseResults" for="courseSearch levelFilter statusFilter">12 courses</output>
         <div class="lb-tools" role="search">
-          <label class="lb-find"><span class="sr-only">Search courses and skills</span><input id="courseSearch" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search"></label>
-          <label class="lb-pick"><span class="sr-only">Level</span><select id="levelFilter"><option value="all">Every level</option><option value="Beginner">Beginner</option><option value="Intermediate">Intermediate</option><option value="Advanced">Advanced</option><option value="Expert">Expert</option></select></label>
-          <label class="lb-pick"><span class="sr-only">Status</span><select id="statusFilter"><option value="all">Any status</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select></label>
+          <label class="lb-find"><span class="visually-hidden">Search courses and skills</span><input id="courseSearch" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search"></label>
+          <label class="lb-pick"><span class="visually-hidden">Level</span><select id="levelFilter"><option value="all">Every level</option><option value="Beginner">Beginner</option><option value="Intermediate">Intermediate</option><option value="Advanced">Advanced</option><option value="Expert">Expert</option></select></label>
+          <label class="lb-pick"><span class="visually-hidden">Status</span><select id="statusFilter"><option value="all">Any status</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select></label>
         </div>
       </div>
       <div class="lb-hits" id="skillHits" hidden></div>
       <div class="lb-posters" id="labGrid">
-        <a class="model-card" href="/lab/ordinary-least-squares/"><div class="lb-still" aria-hidden="true"></div><h3>Ordinary Least Squares</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>20 lessons</span></p></a>
-        <a class="model-card" href="/lab/instrumental-variables-2sls/"><div class="lb-still" aria-hidden="true"></div><h3>Instrumental Variables &amp; 2SLS</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>31 lessons</span></p></a>
-        <a class="model-card" href="/lab/difference-in-differences/"><div class="lb-still" aria-hidden="true"></div><h3>Difference-in-Differences</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>29 lessons</span></p></a>
-        <a class="model-card" href="/lab/vector-autoregression/"><div class="lb-still" aria-hidden="true"></div><h3>Vector Autoregression (VAR)</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a>
-        <a class="model-card" href="/lab/panel-fixed-random-effects/"><div class="lb-still" aria-hidden="true"></div><h3>Panel Data: Fixed &amp; Random Effects</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a>
-        <a class="model-card" href="/lab/logit-probit/"><div class="lb-still" aria-hidden="true"></div><h3>Logit &amp; Probit (Binary Outcomes)</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a>
-        <a class="model-card" href="/lab/generalized-method-of-moments/"><div class="lb-still" aria-hidden="true"></div><h3>Generalized Method of Moments (GMM)</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>33 lessons</span></p></a>
-        <a class="model-card" href="/lab/statistical-foundations-simulation-asymptotics/"><div class="lb-still" aria-hidden="true"></div><h3>Statistical Foundations, Simulation &amp; Asymptotics</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>32 lessons</span></p></a>
-        <a class="model-card" href="/lab/maximum-likelihood-numerical-econometrics/"><div class="lb-still" aria-hidden="true"></div><h3>Maximum Likelihood &amp; Numerical Econometrics</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a>
-        <a class="model-card" href="/lab/univariate-time-series-forecasting/"><div class="lb-still" aria-hidden="true"></div><h3>Univariate Time Series &amp; Forecasting</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a>
-        <a class="model-card" href="/lab/cointegration-vecm-state-space/"><div class="lb-still" aria-hidden="true"></div><h3>Cointegration, VECM &amp; State-Space Models</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>32 lessons</span></p></a>
-        <a class="model-card" href="/lab/financial-econometrics-risk-factor-models/"><div class="lb-still" aria-hidden="true"></div><h3>Financial Econometrics, Risk &amp; Factor Models</h3><p class="lb-meta"><span class="model-card__badge">Expert</span> <span>32 lessons</span></p></a>
+        <div class="lb-idea"><a class="model-card" href="/lab/ordinary-least-squares/"><h3>Ordinary Least Squares</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>20 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/instrumental-variables-2sls/"><h3>Instrumental Variables &amp; 2SLS</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>31 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/difference-in-differences/"><h3>Difference-in-Differences</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>29 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/vector-autoregression/"><h3>Vector Autoregression (VAR)</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/panel-fixed-random-effects/"><h3>Panel Data: Fixed &amp; Random Effects</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/logit-probit/"><h3>Logit &amp; Probit (Binary Outcomes)</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/generalized-method-of-moments/"><h3>Generalized Method of Moments (GMM)</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>33 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/statistical-foundations-simulation-asymptotics/"><h3>Statistical Foundations, Simulation &amp; Asymptotics</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/maximum-likelihood-numerical-econometrics/"><h3>Maximum Likelihood &amp; Numerical Econometrics</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/univariate-time-series-forecasting/"><h3>Univariate Time Series &amp; Forecasting</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/cointegration-vecm-state-space/"><h3>Cointegration, VECM &amp; State-Space Models</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea"><a class="model-card" href="/lab/financial-econometrics-risk-factor-models/"><h3>Financial Econometrics, Risk &amp; Factor Models</h3><p class="lb-meta"><span class="model-card__badge">Expert</span> <span>32 lessons</span></p></a></div>
       </div>
       <p class="lb-none" id="courseEmptyState" hidden>No course matches. Try a broader word.</p>
     </section>
 
-    <section class="lb-more" aria-labelledby="moreTitle">
-      <h2 id="moreTitle">Today</h2>
-      <div class="lb-rows" id="todayRows">
-        <div class="lb-row lb-row--plan">
-          <h3>Session</h3>
-          <label class="session-control" for="sessionMinutes"><span class="sr-only">Session length</span><select id="sessionMinutes"><option value="10">10 minutes</option><option value="20" selected>20 minutes</option><option value="45">45 minutes</option></select></label>
-          <ol class="lb-steps" id="dashboardFocus" aria-label="Lessons that fit"></ol>
-        </div>
-        <a class="lb-row" id="dailyReviewCta" href="/lab/challenge/"><h3>Mastery challenge</h3><p id="dailyReviewSummary">Six questions on your weakest skills.</p><b id="dailyReviewCount">Open</b></a>
-        <a class="lb-row" id="reviewRow" href="/lab/review/"><h3>Daily review</h3><p id="reviewSummary">Up to five questions from lessons you finished.</p><b id="reviewCount">Open</b></a>
-        <a class="lb-row" id="placementRow" href="/lab/placement/"><h3>Find your level</h3><p id="placementSummary">Fifteen questions, then one place to begin.</p><b id="placementCount">Open</b></a>
-      </div>
-      <h2 id="projectsTitle">Projects</h2>
-      <div class="lb-rows" id="projectGrid">
-        <a class="lb-row project-card" href="/lab/projects/macro-forecasting-desk/"><h3>Macro Forecasting Desk</h3><p>Build a vintage-aware forecasting brief.</p><b>Open</b></a>
-        <a class="lb-row project-card" href="/lab/projects/fx-volatility-risk/"><h3>FX Volatility &amp; Risk</h3><p>Forecast tail risk and backtest its exceptions.</p><b>Open</b></a>
-        <a class="lb-row project-card" href="/lab/projects/factor-pricing-lab/"><h3>Factor Pricing Lab</h3><p>Estimate exposures, test moments, publish a tear sheet.</p><b>Open</b></a>
-      </div>
-      <h2 id="pathsTitle">Guided paths</h2>
-      <div class="lb-rows" id="learningPaths"></div>
-      <h2 id="accountTitle">Account</h2>
-      <div class="lb-rows">
-        <div class="lb-row account account--loading" id="account" aria-live="polite"><p class="account__txt">Checking account and saved progress…</p></div>
-      </div>
-      <p class="lb-foot-note">Been Free, Will be Free.</p>
-    </section>
+    <div class="lb-more">
+      <section aria-labelledby="todayTitle">
+        <h2 id="todayTitle">Today</h2>
+        <ul class="rows" id="todayRows">
+          <li class="lb-plan"><label class="session-control" for="sessionMinutes"><span>Session</span><select id="sessionMinutes"><option value="10">10 minutes</option><option value="20" selected>20 minutes</option><option value="45">45 minutes</option></select></label><ol class="lb-steps" id="dashboardFocus" aria-label="Lessons that fit the session"></ol></li>
+          <li><a id="dailyReviewCta" href="/lab/challenge/"><span>Mastery challenge<small id="dailyReviewSummary">Six questions on your weakest skills.</small></span><span id="dailyReviewCount"></span></a></li>
+          <li><a id="reviewRow" href="/lab/review/"><span>Daily review<small id="reviewSummary">Up to five questions from lessons you finished.</small></span><span id="reviewCount"></span></a></li>
+          <li><a id="placementRow" href="/lab/placement/"><span>Find your level<small id="placementSummary">Fifteen questions, then one place to begin.</small></span><span id="placementCount"></span></a></li>
+        </ul>
+      </section>
+      <section aria-labelledby="projectsTitle">
+        <h2 id="projectsTitle">Projects</h2>
+        <ul class="rows" id="projectGrid">
+          <li><a class="project-card" href="/lab/projects/macro-forecasting-desk/"><span>Macro Forecasting Desk<small>Build a vintage-aware forecasting brief.</small></span></a></li>
+          <li><a class="project-card" href="/lab/projects/fx-volatility-risk/"><span>FX Volatility &amp; Risk<small>Model volatility, forecast tail risk, backtest it.</small></span></a></li>
+          <li><a class="project-card" href="/lab/projects/factor-pricing-lab/"><span>Factor Pricing Lab<small>Estimate exposures, test moments, publish a tear sheet.</small></span></a></li>
+        </ul>
+      </section>
+      <section aria-labelledby="pathsTitle">
+        <h2 id="pathsTitle">Guided paths</h2>
+        <ul class="rows" id="learningPaths"></ul>
+      </section>
+      <section aria-labelledby="accountTitle">
+        <h2 id="accountTitle">Account</h2>
+        <div class="account account--loading" id="account" aria-live="polite"><p class="account__txt">Checking account and saved progress…</p></div>
+        <p class="lb-free">Been Free, Will be Free.</p>
+      </section>
+    </div>
   </main>
 
-  <dialog class="lb-skills" id="skillsDialog" aria-labelledby="skillsTitle">
-    <div class="lb-skills-h"><h2 id="skillsTitle">84 skills</h2><label class="lb-find"><span class="sr-only">Search skills</span><input id="globalSearch" type="search" placeholder="Search skills" autocomplete="off"></label><button class="lb-x" id="skillsClose" type="button" aria-label="Close"></button></div>
-    <div class="lb-skills-b" id="skillMap"></div>
+  <footer class="site-footer">
+    <p>&copy; Anıl Kaya</p>
+    <p>In Econometrics We Trust</p>
+  </footer>
+
+  <dialog class="sheet lb-skills" id="skillsDialog" aria-labelledby="skillsTitle">
+    <div class="sheet__h"><h2 id="skillsTitle">84 skills</h2><label class="lb-find"><span class="visually-hidden">Search skills</span><input id="globalSearch" type="search" placeholder="Search" autocomplete="off"></label><button class="iconbtn iconbtn--close" id="skillsClose" type="button" aria-label="Close"></button></div>
+    <div class="sheet__b" id="skillMap"></div>
   </dialog>
 
-  <dialog class="reset-dialog" id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetDescription">
+  <dialog class="sheet reset-dialog" id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetDescription">
     <form method="dialog" class="reset-dialog__panel">
-      <h2 id="resetTitle">Reset all learning progress?</h2>
-      <p id="resetDescription">This removes completed lessons, skill mastery, points, streak data, placement, and project progress. Session length, weekly goal, layout, and active learning path are preserved.</p>
-      <p class="reset-dialog__scope" id="resetScope"></p>
-      <p class="reset-dialog__status" id="resetStatus" role="status" aria-live="polite"></p>
-      <div class="reset-dialog__actions">
-        <button class="btn btn--quiet reset-cancel" value="cancel" autofocus>Cancel</button>
+      <div class="sheet__h"><h2 id="resetTitle">Reset all learning progress?</h2></div>
+      <div class="sheet__b">
+        <p id="resetDescription">This removes completed lessons, skill mastery, points, streak data, placement, and project progress. Session length, weekly goal, layout, and active learning path are preserved.</p>
+        <p class="reset-dialog__scope" id="resetScope"></p>
+        <p class="reset-dialog__status" id="resetStatus" role="status" aria-live="polite"></p>
+      </div>
+      <div class="sheet__f">
+        <button class="btn btn--quiet reset-cancel" value="cancel" data-plain autofocus>Cancel</button>
         <button class="btn btn--danger" id="resetConfirm" type="button">Reset progress</button>
       </div>
     </form>
