@@ -1924,7 +1924,7 @@
     ["lean", "sector-premium"], ["news", "news"], ["pulse", "pulse"], ...(LX ? [["days", "tide-daily", true], ["strip", "macro?part=strip", true]] : [["regime", "regime", true]]), ["focus", "focus"]]) P[k] = loadRegion("/api/flows/" + path, soon);
   for (const k in P) P[k] = P[k].then((v) => (R[k] = v));
 
-  if (LX) LX.wire({ S, R, FOCUS, ans, focusRows, ranked, poolCount, stampFor, pageDay, heroState, capOf, capHeld, capShown, capCover, CAP_COPY, openSheet });
+  if (LX) LX.wire({ S, R, FOCUS, ans, focusRows, ranked, poolCount, stampFor, pageDay, heroState, capOf, capHeld, capShown, capCover, CAP_COPY, openSheet, net: () => netNow });
 
   const fail = (error) => {
     statusEl.textContent = "The session could not be loaded. Refresh to try again." + (error && error.message ? " (" + error.message + ")" : "");

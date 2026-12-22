@@ -794,11 +794,30 @@
     for (const a of placed.axis) s("text", { class: "lx-tx-3", x: a.x, y: a.y, "text-anchor": a.end ? "end" : "start", text: a.text }, svg);
     aim(el, pts.map((p) => ({ p, x: X(p.was), y: Y(p.now) })));
   }
+  const ROWS = ".lx-tb .lx-tr, .hx-n, .hx-near-r, .hx-mt, .hx-lb", LIT = { t: null };
+  const rowName = (r) => { const go = r && (r.matches("a") ? r : r.querySelector("a[href]")), m = go && /[?&]t=([^&#]+)/.exec(go.getAttribute("href")); return m ? decodeURIComponent(m[1]) : null; };
+  function light(t, from) {
+    if (t === LIT.t) return;
+    LIT.t = t;
+    for (const r of $("hmStage").querySelectorAll(ROWS)) r.toggleAttribute("data-lit", t !== null && rowName(r) === t);
+    const net = K.net(), field = $("hmChgB") && $("hmChgB").querySelector(".hx-field");
+    if (net && net.look && from !== "net" && from !== "keys") net.look(t === null ? null : "n:" + t);
+    if (field && field.hxLit && from !== "field") field.hxLit(t);
+  }
+  function linked(st) {
+    const name = (e) => { const tag = e.target.closest(".nb-tag"); return tag ? (/^n:[^~]/.test(tag.dataset.id) ? tag.dataset.id.slice(2) : null) : rowName(e.target.closest(ROWS)); };
+    st.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse" && !e.target.closest(".hx-field")) light(name(e), e.target.closest(".nb-tag") ? "net" : null); });
+    st.addEventListener("pointerleave", () => light(null));
+    st.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) light(name(e), "keys"); });
+    st.addEventListener("focusout", (e) => { if (!st.contains(e.relatedTarget)) light(null, "keys"); });
+  }
+
   function aim(host, spots) {
     const held = host.hxAim;
     host.hxAim = spots;
     if (held) return;
     let on = null;
+    host.hxLit = (t) => show(t === null ? null : host.hxAim.find((q) => q.p.t === t) || null);
     const show = (q) => {
       if (q === on) return;
       on = q;
@@ -817,8 +836,9 @@
       for (const q of host.hxAim) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < at) { at = d; best = q; } }
       return best;
     };
-    host.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") show(find(e)); });
-    host.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") show(null); });
+    const aimed = (q) => { show(q); light(q ? q.p.t : null, "field"); };
+    host.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") aimed(find(e)); });
+    host.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") aimed(null); });
     host.addEventListener("click", (e) => { const q = find(e); if (q && q === on) { location.href = nameHref(q.p.t); return; } show(q); });
     document.addEventListener("pointerdown", (e) => { if (on && !host.contains(e.target)) show(null); }, { passive: true });
   }
@@ -982,6 +1002,7 @@
       box.addEventListener("click", (e) => { if (box.hasAttribute("data-more") && e.target.closest(".hm-verdict-text") && getSelection().isCollapsed && $("hmNeuronMore")) $("hmNeuronMore").click(); });
     }
     const host = $("hmStrip");
+    linked($("hmStage"));
     if (window.FlowsUI.asset) UI.defer("home-headline", { when: "now" }).then(() => window.FlowsUI.headline.read()).then(newsFit).catch(() => {});
     if (host) {
       new ResizeObserver(strip).observe(host);

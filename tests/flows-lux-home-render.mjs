@@ -205,6 +205,40 @@ try {
       ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
     }
   }
+  const linkedOf = async (patch = null) => {
+    const w = await openLuxHome(browser, WORLD, { ...DESK, patch }), { page } = w, bad = [];
+    await drawn(page);
+    await settled(page);
+    const seen = () => page.evaluate(() => { const rows = [...document.querySelectorAll("#hmStage :is(.lx-tb .lx-tr, .hx-near-r, .hx-mt)")], name = (r) => (r.querySelector(".lx-tk") || r.querySelector("b")).textContent, lit = rows.filter((r) => r.hasAttribute("data-lit")); return { lit: lit.map((r) => r.dataset.t || name(r)), all: rows.map((r) => r.dataset.t || name(r)), ring: document.querySelectorAll("#hmChgB .hx-cross circle").length, read: [...document.querySelectorAll("#hmChgR > *")].map((e) => e.textContent).join(" ") }; });
+    const q = WANT.boards.hmBull.slice(0, 5).find((r) => WANT.points.some((p) => p.t === r.t)), p = WANT.points.find((x) => x.t === q.t), sign = (v) => (v < 0 ? "\u2212" + -v : v > 0 ? "+" + v : "0");
+    const one = page.locator("#hmBullB .lx-tr", { has: page.locator(".lx-tk", { hasText: new RegExp("^" + q.t + "$") }) });
+    await one.hover();
+    let s = await seen();
+    if (!s.lit.length || s.lit.some((t) => t !== q.t) || s.lit.length !== s.all.filter((t) => t === q.t).length) bad.push(`pointing at ${q.t} lights ${s.lit.join(" ") || "nothing"}`);
+    if (s.ring !== 1 || s.read !== `${q.t} ${sign(p.was)} to ${sign(p.now)}`) bad.push(`and What changed reads "${s.read}" with ${s.ring} ring`);
+    await page.mouse.move(2, 2);
+    s = await seen();
+    if (s.lit.length || s.ring) bad.push("a name stays lit after the pointer has left: " + s.lit.join(" "));
+    await one.locator("a").first().focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    s = await seen();
+    if (!s.lit.includes(q.t)) bad.push("the keyboard lights nothing");
+    bad.push(...w.errors);
+    await w.context.close();
+    return bad;
+  };
+  if (on("linked")) {
+    eq(await linkedOf(), [], "A NAME POINTED AT IN ONE PANE IS LIT IN EVERY OTHER, by the pointer and by the keyboard, and goes out with it");
+    for (const [title, edits, want] of [
+      ["a light that stays on", [['st.addEventListener("pointerleave", () => light(null));', ""]], /stays lit/],
+      ["one pane that does not hear the others", [["if (field && field.hxLit && from !== \"field\") field.hxLit(t);", ""]], /What changed reads/],
+      ["every row lit for one name", [["t !== null && rowName(r) === t", "t !== null"]], /lights/],
+    ]) {
+      const bad = await linkedOf({ [PAINT]: edits });
+      ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
+    }
+  }
   const idle = (page) => page.evaluate(() => [...document.querySelectorAll("#hmStage > .hx")].filter((e) => e.id !== "hmNet" && e.querySelector(".hx-none") && [...e.querySelectorAll(".ui-seg")].some((q) => q.checkVisibility())).map((e) => e.id));
   if (on("states")) {
     const WORDS = /could not be read|not published yet|is empty this session|not on this payload/;
@@ -394,4 +428,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, twelve sizes under the design's audit and thirty-six planted wrong builds`);
+console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, twelve sizes under the design's audit and names linked across the panes and thirty-nine planted wrong builds`);
