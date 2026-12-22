@@ -15,7 +15,8 @@
   });
   const OWN = Object.freeze({ series: "lk?k=strips:series", flags: "flowalerts" });
   const D = {}, S = { view: root.dataset.view in M.VIEWS ? root.dataset.view : "long", range: null, q: "", mine: null, ready: null, open: null, since: null, auto: "", rows: [], seen: 0, at: null, anchor: null, held: false };
-  let model = null, raf = 0;
+  const LEAD = Object.freeze(["long", "short", "track"]), HOLD_MS = 1200;
+  let model = null, raf = 0, waited = 0, late = false;
 
   function read(path) {
     return fetch("/api/flows/" + path, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => {
@@ -30,6 +31,7 @@
   function land(key, body) {
     if (body === null || (M.unread(body) && M.ok(D[key]))) return;
     D[key] = body;
+    if (!waited && LEAD.includes(key)) waited = setTimeout(() => { late = true; again(); }, HOLD_MS);
     if (!raf) raf = requestAnimationFrame(paint);
   }
   const take = (key) => read(FEEDS[key] || OWN[key]).catch((e) => ({ __unreadable: true, __reason: String(e && e.message) })).then((b) => land(key, b));
@@ -128,7 +130,7 @@
       T.cell.bar((r) => ({ v: r.s === null ? null : Math.abs(r.s) / 100, tone: r.side > 0 ? "up" : r.side < 0 ? "down" : "white", text: r.s === null ? null : F.signed(Math.round(r.s)), why: "Not scored tonight" }), { k: "s", t: "Score", min: 104, w: wide ? "150px" : "104px", room: 34, by: (r) => (r.s === null ? null : mine ? r.s : Math.abs(r.s)) }),
       { k: "hs", t: "42 sessions", l: true, min: 86, w: wide ? "130px" : "86px", p: 2, said: "The score at each of the last 42 sessions", f: trail },
       wide ? plain("rn", "Run", 34, (r) => (r.run === null ? null : String(r.run)), { p: 11, by: (r) => r.run, said: "Sessions in a row on this side" }) : null,
-      { k: "fm", t: "F P D O V", l: true, min: 66, w: "66px", p: 3, said: "Flow, positioning, path, quality, volatility", f: family },
+      { k: "fm", t: "Drivers", l: true, min: 66, w: "66px", p: 3, said: "Flow, positioning, path, quality, volatility", f: family },
       wide ? plain("ag", "Agree", 40, (r) => (r.agree === null ? null : String(Math.round(r.agree))), { p: 10, by: (r) => r.agree, said: "How far the measures agree, 0 to 100" }) : null,
       wide ? T.cell.spark((r) => ({ packed: r.spark, tone: toneOf(r.chg) }), { k: "sp", t: "Closes, 42 sessions", l: true, min: 150, w: "minmax(150px, 0.9fr)", p: 9 }) : null,
       { k: "px", t: "Last", min: 54, p: 1, by: (r) => r.px, f(n, r) { T.put(n, r.px === null ? null : F.px(r.px, 2)); T.attr(n, "data-held", r.lit || !live ? null : "1"); T.why(n, r.lit || !live ? null : "At the last close"); } },
@@ -142,7 +144,7 @@
       T.cell.share((r) => ({ v: r.ivr === null ? r.ivp : r.ivr, text: r.ivr === null && r.ivp === null ? undefined : centile(r.ivr === null ? r.ivp : r.ivr), why: "No year of implied volatility" }), { k: "iv", t: "IV rank", l: true, min: 70, w: wide ? "100px" : "70px", room: 28, p: 7 }),
       plain("si", "Short int.", 48, (r) => centile(r.si), { p: 8, by: (r) => r.si, said: "Short interest, percentile across every name" }),
       wide ? T.cell.share((r) => ({ v: r.w52, why: "No 52-week range for this name" }), { k: "yr", t: "In its year", l: true, min: 90, w: "90px", room: 30, p: 10 }) : null,
-      plain("ed", "Report", 40, (r) => (r.days === null || r.days < 0 ? (r.ed === null ? null : r.ed + "s") : r.days + "d"), { p: 4, by: (r) => (r.days === null || r.days < 0 ? r.ed : r.days), first: "asc", why: (r) => (r.report ? "Reports " + F.day(r.report) : r.ed === null ? "No dated report" : times(r.ed, "session") + " away") }),
+      plain("ed", "Report in", 52, (r) => (r.ahead !== null ? (r.ahead ? r.ahead + " ses" : "today") : r.report && r.days >= 0 ? F.day(r.report) : null), { p: 4, by: (r) => (r.ahead !== null ? r.ahead : r.report && r.days >= 0 ? r.days * 5 / 7 : null), first: "asc", said: "Trading sessions to the next report", why: (r) => (r.ahead === null && !(r.report && r.days >= 0) ? "No dated report" : [r.report ? "Reports " + F.day(r.report) : null, r.ahead === null ? null : times(r.ahead, "trading session") + " away"].filter(Boolean).join(", ")) }),
       { k: "id", t: "Idea", l: true, min: 34, w: "34px", p: 8, f: idea },
     ];
   }
@@ -197,15 +199,20 @@
           }
         }
       }
-      const boxes = [], hit = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) || b[0] < 2 || b[2] > W - 2;
-      const said2 = spots.filter((p) => p.on), rank = (p) => (mine ? 1 : 0) + Math.abs(p.r.s) / 100 + 1.4 * Math.abs(p.r.share || 0) + (Math.abs(p.r.s) <= 4 ? 0.9 : 0);
+      const boxes = [], tip = (p) => (p.y === undefined ? mid : p.y), lits = spots.filter((p) => p.on), hit = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) || b[0] < 2 || b[2] > W - 2 || b[1] < -1 || b[3] > H - foot;
+      const covers = (b) => lits.some((q) => q.x > b[0] && q.x < b[2] && tip(q) > b[1] - 1 && tip(q) < b[3] + 1), cuts = (b, p) => lits.some((q) => q !== p && q.x > b[0] + 1 && q.x < b[2] - 1 && Math.min(mid, tip(q)) < b[3] && Math.max(mid, tip(q)) > b[1]);
+      const said2 = spots.filter((p) => p.on), rank = (p) => (mine ? 1 : 0) + Math.abs(p.r.s) / 100 + 1.4 * Math.abs(p.r.share || 0) + (Math.abs(p.r.s) <= 4 ? 0.9 : 0) + (p.r.rank !== null && p.r.rank < 4 ? 2 : 0);
       let left = mine ? 60 : Math.floor(W / (W < 560 ? 46 : 58));
       for (const p of (mine ? [] : spots.filter((q) => q.r.side === 0)).concat(said2.sort((a, b) => rank(b) - rank(a)))) {
         if (left <= 0) break;
-        const w = 7 * p.r.t.length + 2, y = p.dir >= 0 ? (p.y === undefined ? mid : p.y) - 5 : p.y + 13, x = clamp(p.x, w / 2 + 2, W - w / 2 - 2), b = [x - w / 2 - 2, y - 9, x + w / 2 + 2, y + 2];
-        if (hit(b)) continue;
-        boxes.push(b);
+        const w = 7 * p.r.t.length + 2, up = p.dir >= 0, y0 = tip(p), box = (x, y) => [x - w / 2 - 2, y - 9, x + w / 2 + 2, y + 2], over = clamp(p.x, w / 2 + 2, W - w / 2 - 2);
+        const ways = [0, 1, 2, 3].map((i) => [over, up ? y0 - 5 - 12 * i : y0 + 13 + 12 * i, i]);
+        const free = (list, loose) => list.find(([x, y]) => { const b = box(x, y); return !hit(b) && !covers(b) && (loose || !cuts(b, p)); }), at = p.on ? free(ways) || (mine ? free([[over, up ? mid + 13 : mid - 5, 0]]) || free(ways, true) : null) : hit(box(ways[0][0], ways[0][1])) ? null : ways[0];
+        if (!at) continue;
+        const [x, y, far] = at;
+        boxes.push(box(x, y));
         left -= 1;
+        if (far) s("path", { class: "bd-lead", d: `M${f1(p.x)} ${f1(up ? y0 - 4 : y0 + 4)}V${f1(up ? y + 3 : y - 10)}` }, svg);
         s("text", { class: p.on ? "lx-tx-1" : "lx-tx-3", x: f1(x), y: f1(y), "text-anchor": "middle", text: p.r.t }, svg);
       }
       if (S.range) { const a = X(S.range[0]), b = X(S.range[1]); s("path", { class: "bd-edge", d: `M${f1(a)} 5V${H - foot}M${f1(b)} 5V${H - foot}` }, svg); }
@@ -289,6 +296,9 @@
     said: (r) => [r.t, r.s === null ? "not scored" : "score " + F.signed(Math.round(r.s)), r.chg === null ? null : F.pct(r.chg, 2, true) + " today"].filter(Boolean).join(", ") + ". Open its page.",
   });
 
+  const named = () => { bodyHost.dataset.named = "1"; };
+  if (UI.asset) UI.asset.load().then(named, named); else named();
+
   let own = null, flagged = new Map(), visit = new Map();
   const isToday = (day) => day === F.trtDay(Date.now()), when = (day) => (!day ? null : isToday(day) ? "today" : "on " + M.weekday(day));
   const linesOf = (r) => { const B = window.FlowsUI.boardMine; return B ? B.changed(r, { flag: flagged.get(r.t) || null, visit: visit.get(r.t) || null, ahead: r.ahead, scored: when(model.day), traded: when(model.live ? model.liveDay : model.day) }) : []; };
@@ -307,12 +317,13 @@
   const few = () => S.view === "watch" && (S.names || []).length > 0 && S.names.length <= 16;
   const face = () => (few() && own ? own.grid : grid), panes = root.querySelector(".bd-panes"), hero = $("bdHero");
   function stand() {
-    const last = PHONE.matches && S.view === "watch" && fills();
+    const last = PHONE.matches && S.view === "watch";
     if (last !== (panes.lastElementChild === hero)) { if (last) panes.append(hero); else panes.prepend(hero); }
   }
   function paintRows() {
     const rows = S.rows = M.pick(model, S.view, { range: S.range, q: S.q, names: S.names, firm: called }), B = window.FlowsUI.boardMine;
-    if (S.view === "watch" && rows.length && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.replaceChildren(); return; }
+    if (S.view === "watch" && rows.length && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.dataset.state = "wait"; reserve(); bodyHost.replaceChildren(); return; }
+    if (bodyHost.dataset.state !== "ready") bodyHost.dataset.state = "ready";
     if (S.view === "watch" && B) { flagged = B.flags(D.flags, model.live ? model.liveDay : model.day); visit = B.since(S.since); }
     const listKey = S.view + "|" + (S.names || []).join();
     if (S.listed !== listKey) { S.listed = listKey; if (S.open) shut(); }
@@ -445,15 +456,17 @@
     if (segHost.parentElement !== tools) tools.prepend(segHost);
   }
 
+  const told = () => { S.told = true; if (S.view !== "watch") return; if (model) again(); else reserve(); };
   function member() {
     if (!document.getElementById("fxMember") || S.asked) return;
     S.asked = true;
+    setTimeout(() => { if (!S.told) told(); }, HOLD_MS);
     UI.defer("member", { when: "now", label: "Your list" }).then(() => {
       const kit = window.FlowsUI.memberKit;
       if (!kit) return;
-      const adopt = () => { S.mine = { names: kit.S.names.slice() }; tally("watch", S.mine.names.length || null); if (chosen === null || chosen === "own" || !S.mine.names.length) chosen = S.mine.names.length ? "own" : chosen; if (S.view === "watch" && model) paintAll(); };
+      const adopt = () => { S.mine = { names: kit.S.names.slice() }; tally("watch", S.mine.names.length || null); if (chosen === null || chosen === "own" || !S.mine.names.length) chosen = S.mine.names.length ? "own" : chosen; told(); };
       kit.listeners.add(adopt);
-      kit.ensure().then(adopt, () => null);
+      kit.ensure().then(adopt, told);
       kit.call("GET", "/api/me/since").then((r) => { if (r && r.ok && r.json) { S.since = r.json; if (S.view === "watch" && model) paintAll(); } }, () => null);
     }).catch(() => null);
   }
@@ -472,7 +485,7 @@
   if (window.ResizeObserver) new ResizeObserver(measure).observe(tools);
   const edge = () => { bodyHost.classList.toggle("is-moved", bodyHost.scrollTop > 0); bodyHost.classList.toggle("has-more", !PHONE.matches && bodyHost.scrollTop + bodyHost.clientHeight < bodyHost.scrollHeight - 4); };
   function paintAll() {
-    if (!fills()) { if (model) silent(); return; }
+    if (!fills()) { if (model) rest(); return; }
     if (S.view === "watch") mine(); else if (segHost) segHost.remove();
     stand();
     tools.classList.toggle("is-few", few());
@@ -485,9 +498,12 @@
     edge();
   }
 
+  const listed = () => S.view !== "watch" || S.told || !document.getElementById("fxMember");
+  const rest = () => { if (listed() || bodyHost.dataset.state !== "ready") silent(); };
+  const reserve = () => { const n = S.view !== "watch" ? 0 : (S.names || []).length || (S.mine && S.mine.names.length) || M.READY.seven.names.length; bodyHost.style.setProperty("--names", n > 1 && n <= 16 ? n : 9); };
   const LABELS = Object.freeze({ long: ["Median score", "Net premium", "Premium against the score", "Dealers short gamma"], watch: ["Bullish", "Bearish", "Median day", "Reports ahead"] });
   function silent() {
-    const keys = ["long", "short", "track"], wait = keys.some((k) => D[k] === undefined), bad = !wait && keys.some((k) => M.unread(D[k]));
+    const wait = LEAD.some((k) => D[k] === undefined) || !listed(), bad = !wait && LEAD.some((k) => M.unread(D[k]));
     const text = wait ? "Every scored name" : bad ? "The boards could not be read." : "The boards publish after the next close.";
     $("bdHeroT").textContent = text;
     if (!wait) $("bdStatus").textContent = text;
@@ -503,6 +519,7 @@
     search = null;
     if (segHost) { segHost.remove(); segHost.dataset.k = ""; }
     bodyHost.dataset.state = wait ? "wait" : "none";
+    reserve();
     bodyHost.replaceChildren();
   }
 
@@ -517,7 +534,7 @@
   const streams = () => Boolean(UI.rt && UI.rt.feeds("px"));
   const covered = () => { const own = streams() ? UI.rt.strips() : null; return Boolean(own && model && !model.scored.some((r) => !own.rows[r.t])); };
 
-  const fills = () => Boolean(model && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
+  const fills = () => Boolean(model && listed() && (late || LEAD.every((k) => D[k] !== undefined)) && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
   function paint() {
     raf = 0;
     quiet = null;
@@ -526,8 +543,7 @@
     model = M.collect(D);
     clearTimeout(hush);
     if (quiet !== null) hush = setTimeout(again, Math.max(250, quiet - Date.now() + 50));
-    if (!fills()) { silent(); return; }
-    if (bodyHost.dataset.state !== "ready") bodyHost.dataset.state = "ready";
+    if (!fills()) { rest(); return; }
     buildTools();
     meta();
     tally("long", model.pool.long);
@@ -567,7 +583,7 @@
   addEventListener("popstate", () => { const m = /\/flows\/(long|short|watch)\//.exec(location.pathname); if (m) show(m[1]); });
   PHONE.addEventListener("change", () => { shut(); if (model) paintAll(); });
 
-  function mineReads(again) { S.seen = Date.now(); for (const key of Object.keys(OWN)) if (again || D[key] === undefined) take(key); }
+  function mineReads(again) { S.seen = Date.now(); UI.defer("bd-mine", { when: "now", label: "Your names" }); for (const key of Object.keys(OWN)) if (again || D[key] === undefined) take(key); }
   if (location.search) history.replaceState(history.state, "", location.pathname + location.hash);
   silent();
   for (const key of Object.keys(FEEDS)) take(key);
