@@ -37,7 +37,7 @@ export function stagePayload(stage, tools) {
     out.note = flow(stage.note);
     out.pairs = stage.pairs.map((p) => { const pair = {}; twin(pair, "left", p.left); twin(pair, "right", p.right); return pair; });
   } else {
-    out.prompt = flow(stage.prompt, '<p class="quiz__prompt">');
+    out.prompt = flow(stage.prompt);
     if (stage.lead) out.lead = inline(stage.lead);
     if (type === "quiz" || type === "multi") {
       choices(out, stage.choices);

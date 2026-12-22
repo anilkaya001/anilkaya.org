@@ -82,6 +82,7 @@ function flatten(svg, outlines) {
     const at = moved(stack[stack.length - 1], a.transform);
     if (tag === "use") {
       const id = (a["xlink:href"] || a.href).replace(/^#MJX-\d+-FIRA-/, "m");
+      if (!outlines.get(id)) { if (outlines.has(id)) outlines.delete(id); continue; }
       const even = Math.abs(at.sx - at.sy) < 1e-6;
       const x = round(at.x / at.sx), y = round(at.y / at.sy);
       out += `<use href="#${id}"${x ? ` x="${x}"` : ""}${y ? ` y="${y}"` : ""}${at.sx === 1 && at.sy === 1 ? "" : ` transform="scale(${round(at.sx, 3)}${even ? "" : ` ${round(at.sy, 3)}`})"`}/>`;
@@ -97,7 +98,7 @@ function flatten(svg, outlines) {
 const SPOKEN = [[/\bcomma\b/g, ","], [/\s+,/g, ","], [/\s{2,}/g, " "]];
 export async function set(tex, display) {
   if (/\\(tag|label|eqref|ref|href|require|color|def|newcommand|renewcommand|let|unicode|class|style|cssId)\b/.test(tex)) throw new Error(`${/\\(tag|label|eqref|ref|href|require|color|def|newcommand|renewcommand|let|unicode|class|style|cssId)\b/.exec(tex)[0]} is not used here: LAB.md names formulas with {#eq:name}`);
-  const node = await doc.convertPromise(tex, { display, em: 1000, ex: 500, containerWidth: 1e9 });
+  const node = await doc.convertPromise(tex, { display, em: 16, ex: 8, containerWidth: 1e9 });
   const html = adaptor.outerHTML(node);
   const open = /<svg style="vertical-align: (-?[\d.]+)ex;"[^>]*? viewBox="([^"]+)"/.exec(html) || /<svg[^>]*? viewBox="([^"]+)"/.exec(html);
   if (!open) throw new Error("the formula set to nothing");

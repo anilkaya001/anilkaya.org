@@ -3,6 +3,7 @@ import { eachInline, formulasOf, inlinesOf } from "./source.mjs";
 import { hasBox, lengthOf, wordsOf } from "./words.mjs";
 
 export const PHONE = Object.freeze({ column: 350, size: 18, least: 0.72 });
+export const CODE_WIDE = 76, CODE_NOTED = 60;
 export const WIDEST = PHONE.column / (PHONE.size * PHONE.least);
 const at = (stage, n, text) => ({ file: stage.file, line: n || stage.n, text });
 
@@ -43,18 +44,21 @@ export function newRules(stage) {
     const words = lengthOf(stage);
     if (words < 400 || words > 1200) hint(stage.n, `${words} words: a lesson has 500 to 1,000`);
   }
-  for (const p of stage.params) {
+  for (const p of stage.params || []) {
     const steps = (p.value - p.min) / p.step, all = (p.max - p.min) / p.step;
     if (Math.abs(steps - Math.round(steps)) > 1e-6) say(p.n, `the slider starts at ${p.value}, which is no step from ${p.min} by ${p.step}`);
     if (Math.abs(all - Math.round(all)) > 1e-6) say(p.n, `the slider never reaches ${p.max} from ${p.min} by ${p.step}`);
   }
-  for (const code of [stage.code, stage.template, stage.starter, stage.solution].filter(Boolean)) {
+  for (const code of [stage.code, stage.template, stage.starter, stage.tests, stage.solution].filter(Boolean)) {
     if (/default_rng\(\s*\)|np\.random\.(normal|rand|randn|random|uniform|choice|randint|seed|standard_normal|poisson|binomial|exponential|shuffle|permutation)\(/.test(code.v)) say(code.n, "random numbers without a seed of their own: rng = np.random.default_rng(1)");
     for (const [name, line] of [["np", "import numpy as np"], ["pd", "import pandas as pd"], ["plt", "import matplotlib.pyplot as plt"], ["sm", "import statsmodels.api as sm"]]) {
-      if (new RegExp(`(^|[^\\w.])${name}\\.`, "m").test(code.v) && !new RegExp(`\\bas ${name}\\b`).test(code.v)) say(code.n, `the code uses ${name} and never imports it: ${line}`);
+      if (code !== stage.tests && new RegExp(`(^|[^\\w.])${name}\\.`, "m").test(code.v) && !new RegExp(`\\bas ${name}\\b`).test(code.v)) say(code.n, `the code uses ${name} and never imports it: ${line}`);
     }
-    const tab = code.v.split("\n").findIndex((row) => /\t/.test(row));
-    if (tab >= 0) say(code.n + tab, "a tab in the code: use spaces");
+    code.v.split("\n").forEach((row, i) => {
+      if (/\t/.test(row)) say(code.n + i, "a tab in the code: use spaces");
+      if (row.length > CODE_WIDE) say(code.n + i, `a line of ${row.length} characters: ${CODE_WIDE} is the most, or it breaks on the page`);
+      else if (row.length > CODE_NOTED && /\S.*\s#\s/.test(row)) hint(code.n + i, `a comment that ends at column ${row.length}: put it on the line above`);
+    });
     if (/plt\.show\(/.test(code.v)) say(code.n, "plt.show() does nothing here: leave it out");
   }
   return { problems, advice };

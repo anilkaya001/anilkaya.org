@@ -40,10 +40,10 @@ export function composer({ maths = null, refs = new Map(), link = null, eqs = ne
     throw new ComposeError(`no form for ${node.t}`);
   }).join("");
 
-  function blocks(list, depth = 2, inPara = null) {
+  function blocks(list, depth = 2) {
     let level = depth, out = "";
     for (const node of list) {
-      if (node.t === "p") out += inPara ? `<p>${inline(node.c)}</p>` : `<p>${inline(node.c)}</p>`;
+      if (node.t === "p") out += `<p>${inline(node.c)}</p>`;
       else if (node.t === "h") { level = node.d + 1; out += `<h${level}>${inline(node.c)}</h${level}>`; }
       else if (node.t === "ul" || node.t === "ol") out += `<${node.t}>${node.items.map((item) => `<li>${inline(item)}</li>`).join("")}</${node.t}>`;
       else if (node.t === "math") out += formula(node.tex, true, node.key);
@@ -61,11 +61,7 @@ export function composer({ maths = null, refs = new Map(), link = null, eqs = ne
     }
     return out;
   }
-  const flow = (list, open = "<p>") => {
-    if (!list.length) return "";
-    const whole = blocks(list);
-    return whole.startsWith("<p>") && whole.endsWith("</p>") ? whole.slice(3, -4).replaceAll("</p><p>", `</p>${open}`) : `</p>${whole}${open}`;
-  };
+  const flow = (list) => (list.length === 1 && list[0].t === "p" ? inline(list[0].c) : blocks(list));
   return { inline, blocks, flow, used };
 }
 
