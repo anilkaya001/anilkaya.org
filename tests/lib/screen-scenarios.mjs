@@ -1227,7 +1227,7 @@ async function live(browser, o, { pick = null } = {}) {
   }
   if (wants("stops")) {
     let n = 0;
-    s = await openScreen(browser, { ...wide, hash: "q=Up+at+least+0.5%25&on=live", answers: { "/api/flows/lk": () => (n++ ? K({ status: "pending" }, "pending") : K(WORLD.strips, "live", { "X-Fresh-Stale-At": new Date(Date.now() + 2600).toISOString() })) } });
+    s = await openScreen(browser, { ...wide, hash: "q=Up+at+least+0.5%25&on=live", answers: { "/api/flows/lk": () => (n++ ? K({ status: "pending" }, "pending") : K(WORLD.strips, "live", { "X-Fresh-Stale-At": new Date(Date.now() + 6000).toISOString() })) } });
     await counted(s.page, namesOf("Up at least 0.5%", CAP, LIVE).length, b.bad, "the live names of a link");
     await until(s.page, () => /This is the close\./.test(document.getElementById("scSaid").textContent), null, "the word that live prices stopped", b.bad);
     await counted(s.page, namesOf("Up at least 0.5%").length, b.bad, "the close in their place");

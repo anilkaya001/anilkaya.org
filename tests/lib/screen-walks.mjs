@@ -32,7 +32,7 @@ export async function openPage({ files = {} } = {}, { size = [1440, 900], hash =
     if (e.closest("#fxPop")) return [500, 400, 300, 300];
     if (e.closest("#scSide") && !desk) return [0, 0, 0, 0];
     if (e.closest("#scRail") && phone) return [0, 0, 0, 0];
-    if (e.id === "scRows") return [330, 160, phone ? 390 : desk ? size[0] - 820 : 700, phone ? 560 : 700];
+    if (e.id === "scRows") return [330, 160, phone ? size[0] : desk ? size[0] - 820 : 700, phone ? 560 : 700];
     if (e.classList.contains("sc-plot") || e.id === "scMapC") return [990, 120, 440, 380];
     if (e.classList.contains("sc-h")) return [180, 200, 130, 26];
     return [0, 0, 100, 24];
@@ -712,6 +712,15 @@ async function phone(o) {
   await p.still();
   b.must(sheet() && p.$$("#scSheet .sc-p").length > 30, "the count opens the medians of the set where the pane is away");
   finish(b, p);
+  const cut = await openPage(o, { size: [390, 844], touch: true, hash: "q=IV+percentile+under+60" });
+  cut.$(".sc-chip .sc-cx").focus();
+  cut.press(".sc-chip .sc-cx");
+  await cut.still();
+  b.must(cut.chips().length === 0 && cut.doc.activeElement.id !== "scQ", "removing a filter opens no keyboard");
+  finish(b, cut);
+  const wide = await openPage(o, { size: [640, 960], touch: true, hash: "q=IV+percentile+under+60" });
+  b.must(wide.heads().length > 4 && wide.heads()[1] === "ivp", `a wider phone shows as many measures as it has room for: ${wide.heads()}`);
+  finish(b, wide);
   const row = await openPage(o, { hash: "q=IV+percentile+under+60" }), nth = 6;
   row.press(row.$$("#scRows tr").find((r) => r._at === nth).children[2]);
   await row.still();
