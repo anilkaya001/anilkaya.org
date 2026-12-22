@@ -91,7 +91,7 @@ function judge(T) {
   for (let k = 0; k < 400; k++) {
     const pick = (list) => list[Math.floor(list.length * r())], move = () => pick([null, 0, -0.04, 0.01 + Math.round(200 * r()) / 1000]), T0 = ["ORBL", "VNTR", "QLL", "HALE", "NRRN", "TEAL", "MISS", "FORD"], today = r() < 0.1 ? null : DAY(Math.floor(4 * r()));
     const row = (day) => ({ t: pick(T0), ...(r() < 0.7 ? { d: day } : {}), when: pick(WHEN), em: move() }), part = (day) => (r() < 0.2 ? null : { rows: Array.from({ length: Math.floor(4 * r()) }, () => row(day)) });
-    const events = { sessionDate: DAY(0), rows: Array.from({ length: Math.floor(16 * r()) }, () => ({ t: pick(T0), d: DAY(Math.floor(14 * r())), im: 0.2 })).filter((a, i, all) => all.findIndex((b) => b.t === a.t && b.d === a.d) === i),
+    const events = { sessionDate: DAY(0), rows: Array.from({ length: Math.floor(16 * r()) }, () => ({ t: pick(T0), d: DAY(Math.floor(14 * r())), im: 0.2, dte: 40 + Math.floor(9 * r()), sdte: pick([null, 0, 1 + Math.floor(20 * r())]) })).filter((a, i, all) => all.findIndex((b) => b.t === a.t && b.d === a.d) === i),
       history: r() < 0.2 ? null : Object.fromEntries(T0.slice(0, 4).map((x) => [x, { mv: move() }])), earningsCalendar: r() < 0.1 ? null : { tonight: part(DAY(0)), sessions: Array.from({ length: 5 }, (_, i) => ({ date: DAY(i + 1), premarket: part(DAY(i + 1)), afterhours: part(DAY(i + 1)) })) } };
     const own = pricedReports(events), most = 1 + Math.floor(18 * r()), got = plain(T.nextReports(events, today, most)), coming = events.rows.filter((q) => today === null || q.d >= today), last = new Map();
     const cal = events.earningsCalendar, parts = cal ? [[DAY(0), cal.tonight], ...cal.sessions.flatMap((s) => [[s.date, s.premarket], [s.date, s.afterhours]])] : [];
@@ -106,6 +106,7 @@ function judge(T) {
     if (!line) continue;
     t(got.every((q) => q.em === (own.get(q.t + " " + q.d) ?? null)), "a report is priced as the shared leaf prices it: the calendar's own move for that name and that date, or nothing");
     t(got.every((q, i) => q.at === (want[i].l && ["premarket", "postmarket"].includes(want[i].l.when) ? want[i].l.when : null)), "before the open and after the close are said only when the calendar says so");
+    t(got.every((q, i) => q.left === (want[i].q.sdte > 0 ? want[i].q.sdte : null)), "the sessions left are the calendar's own count, and none is no number");
     t(got.every((q) => q.mv === ((events.history || {})[q.t] ? events.history[q.t].mv : null)) && got.every((q) => q.soon === parts.some(([day, p], i) => day === q.d && (i > 0 || p !== null))), "the past move is the name's own and the near sessions are the calendar's, tonight's among them");
   }
   const twice = (a, b) => T.nextReports({ sessionDate: "2026-12-01", rows: [{ t: "ORBL", d: "2026-12-02" }, { t: "VNTR", d: "2026-12-01" }], earningsCalendar: { tonight: { rows: [{ t: "VNTR", when: "postmarket", em: null }] }, sessions: [{ date: "2026-12-02", premarket: { rows: a }, afterhours: { rows: b } }] } }, "2026-12-01", 9);
@@ -157,6 +158,7 @@ const WRONG = [
   ["tonight counted among the far sessions", [["    if (cal.tonight) days.add(events.sessionDate);\n", ""]]],
   ["a report of yesterday called next", [["&& !(today && r.d < today)", ""]]],
   ["tonight's reports left out", [["    put(cal.tonight, events && events.sessionDate);\n", ""]]],
+  ["days said for sessions", [["Number.isInteger(r.sdte) && r.sdte > 0 ? r.sdte : null", "Number.isInteger(r.dte) && r.dte > 0 ? r.dte : null"]]],
   ["the priced reports lost among the rest", [["(b.em ?? -1) - (a.em ?? -1) || a.i - b.i", "a.i - b.i"]]],
 ];
 for (const [title, patch] of WRONG) {

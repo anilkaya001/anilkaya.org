@@ -9,6 +9,7 @@ import * as MW from "./macro-world.mjs";
 import * as RF from "./rotation-fixture.mjs";
 import * as MRW from "./member-render-world.mjs";
 import { rotationBody } from "../../server/routes/flows-rotation.js";
+import { project } from "../../server/routes/flows-macro.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const OWNER = "anilkaya";
@@ -62,7 +63,7 @@ const rotation = (() => {
 export const extra = (r, u) => {
   const a = strategy(r, u) || desk(r, u);
   if (a) return a;
-  if (r === "macro") return macroBody;
+  if (r === "macro") return project(macroBody, u.searchParams.get("part"), u.searchParams.get("sector"));
   if (r === "macro/now") {
     const part = u.searchParams.get("part");
     return part === "fx" ? macroLive.fx(u.searchParams.get("pair")) : macroLive[part] || null;

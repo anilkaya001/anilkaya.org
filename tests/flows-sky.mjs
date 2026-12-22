@@ -141,9 +141,15 @@ function judgeClient(P) {
   const last = Math.max(...row(0, (a) => a > 2));
   t(last > 0.47 * half.W && last <= 0.53 * half.W, "the light ends where the share of names ends");
   t([0, 5, 10].every((y) => row(y, (a) => a > 1).every((x) => x <= 0.53 * half.W)), "past the share there is no light at any depth");
+  const full = run(lit(-0.6, 0.52, null), 1440, 62, 7), at = (f, y = 0) => full.a(Math.round(f * full.W), y);
+  t(at(0.05) > 40 && at(0.4) < 0.75 * at(0.05) && at(0.4) > 0.2 * at(0.05) && at(0.2) > 0.9 * at(0.05), "the light thins over a third of the band before it ends, so it never looks like a bar being filled");
+  t(at(0.05, 3) > 0.45 * at(0.05) && at(0.05, 7) > 0.2 * at(0.05), "the light hangs into the band and is no line along its edge");
+  const N = P.nightsOf([["Market", "2026-12-18"], ["Pulse", "2026-12-21"], ["Universe", "2026-12-18"], ["Regime", "2026-12-17"], ["Hist", "2026-12-16"], ["Meta", "2026-12-15"]], "2026-12-18", 2);
+  t(JSON.stringify(N.on) === '[["2026-12-21",1],["2026-12-18",2]]', "a nightly read of the session that is due, or of a later one, is not late, and each day is counted apart, newest first");
+  t(JSON.stringify(N.late) === '[["Regime","2026-12-17"],["Hist","2026-12-16"]]' && N.more === 1, "a read from before the session that is due is named, and those past the list are counted");
   const none = run(lit(-0.6, null, 0.3), 1440, 62, 7);
   t(none.d.every((v, i) => i % 4 !== 3 || v <= 1), "with no share of names the band is dark");
-  const spread = (calm) => { const s = run(lit(-0.6, 1, calm), 1440, 62, 7), v = Array.from({ length: s.W - 80 }, (_, x) => s.a(x, 3)); return Math.max(...v) - Math.min(...v); };
+  const spread = (calm) => { const s = run(lit(-0.6, 1, calm), 1440, 62, 7), v = Array.from({ length: Math.floor((1 - P.K.EDGE) * s.W) }, (_, x) => s.a(x, 3)); return Math.max(...v) - Math.min(...v); };
   t(spread(null) <= 2 && spread(0.9) > spread(0.2) + 6 && spread(0.2) > 4, "the ripple grows with the IV rank, and with none there is no ripple");
   const moved = (calm) => { const a = run(lit(-0.6, 1, calm), 1440, 62, 7), b = run(lit(-0.6, 1, calm), 1440, 62, 19); let n = 0; for (let i = 3; i < a.d.length; i += 4) n += Math.abs(a.d[i] - b.d[i]); return n / (a.d.length / 4); };
   t(moved(null) < 0.4 && moved(0.8) > 1.2, "without an IV rank nothing moves");
@@ -230,11 +236,17 @@ const LEAF_PLANTS = [
 let salt = 1;
 for (const plant of LEAF_PLANTS) if (!judgeLeaf(await loadMutated(F, plant, { salt: salt++ })).length) alive.push("leaf: " + JSON.stringify(plant[0]).slice(0, 120));
 const CLIENT_PLANTS = [
-  [["VEIL: 1.02,", "VEIL: 1.6,"]],
+  [["VEIL: 0.56,", "VEIL: 1.1,"]],
   [["TEXT_LUM: 0.0205", "TEXT_LUM: 0.04"]],
-  [["light.reach === null ? 0 : 1 - soft(light.reach - 0.09, light.reach + 0.004, u)", "1"]],
+  [["light.reach === null ? 0 : 1 - soft(light.reach - K.EDGE, light.reach + 0.02, u)", "1"]],
   [["light.reach === null ? 0 : 1 - soft", "light.reach === null ? 1 : 1 - soft"]],
-  [["1 - soft(light.reach - 0.09, light.reach + 0.004, u)", "1 - soft(light.reach - 0.02, light.reach + 0.2, u)"]],
+  [["1 - soft(light.reach - K.EDGE, light.reach + 0.02, u)", "1 - soft(light.reach - 0.02, light.reach + 0.2, u)"]],
+  [["EDGE: 0.34", "EDGE: 0.05"]],
+  [["LINE: 11, CORE: 0.4", "LINE: 3, CORE: 0.7"]],
+  [["if (d >= due) on.set", "if (d === due) on.set"]],
+  [["late = days.filter(([, d]) => d < due)", "late = days.filter(([, d]) => d !== due)"]],
+  [["(a[0] < b[0] ? 1 : -1)", "(a[0] < b[0] ? -1 : 1)"]],
+  [["more: Math.max(0, late.length - most)", "more: 0"]],
   [["amp = light.calm === null ? 0 : 0.34 + 0.62 * calm", "amp = 0.6"]],
   [["gain[i] = lit * light.power * (", "gain[i] = lit * ("]],
   [["end = 1 - soft(0.42, 0.98, py / tall)", "end = 1"]],

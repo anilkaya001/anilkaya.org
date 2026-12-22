@@ -152,10 +152,10 @@
     if (kept && ids(kept)) { beam.select(kept); S.node = kept; S.want = null; } else if (S.node && !ids(S.node)) { S.want = S.node; S.node = null; }
     S.state = at.root.dataset.state = "ok";
     rows();
-    const words = (parts) => (parts || []).map(([text, strong]) => (strong ? h("b", null, text) : text)), up = m.paths.reduce((s, p) => s + (p.bull || 0), 0), dn = m.paths.reduce((s, p) => s + (p.bear || 0), 0), all = m.flagged, names = new Set(S.ways.map((p) => p.t)).size;
+    const words = (parts) => (parts || []).map(([text, strong]) => (strong ? h("b", null, text) : text)), up = m.paths.reduce((s, p) => s + (p.bull || 0), 0), dn = m.paths.reduce((s, p) => s + (p.bear || 0), 0), all = m.flagged, names = new Set(S.rows.filter((r) => r && typeof r.t === "string" && r.t.trim()).map((r) => r.t.trim().toUpperCase())).size;
     at.say.replaceChildren(...words(answer(m, F)));
     at.last.replaceChildren(...words([["Bullish "], [F.pct(up / all, 0) + " to " + F.pct(1 - dn / all, 0), 1], [" of all flagged."]]));
-    at.meta.textContent = [F.day(S.day), S.rows.length + " windows", names + " names"].join(" \u00b7 ");
+    at.meta.textContent = [F.day(S.day), S.rows.length + " windows", names + (names === 1 ? " name" : " names")].join(" \u00b7 ");
     at.status.textContent = S.rows.length + " flagged windows, " + F.money(m.total) + " with a stated side of " + F.money(all) + (S.base && S.base.readAt ? ", read " + F.when(S.base.readAt, Date.now()) : "") + ".";
   }
 
