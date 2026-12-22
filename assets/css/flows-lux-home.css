@@ -447,7 +447,7 @@
 .flows-body[data-lux="1"] .hm-sheet > [data-sheet]::before { content: none; }
 .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h { height: 44px; padding: 12px 84px 8px 16px; }
 @media (max-width: 767.98px) {
-  .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h { height: 54px; margin-top: -14px; padding: 24px 52px 10px 16px; touch-action: none; }
+  .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h { height: 40px; padding: 10px 52px 10px 16px; }
 }
 .flows-body[data-lux="1"] .hm-sheet > .hx .hx-to { pointer-events: none; }
 .flows-body[data-lux="1"] .hm-sheet > .hx .hx-to .ui-g { display: none; }

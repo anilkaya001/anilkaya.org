@@ -18,10 +18,6 @@ export const LOCAL_WHY = Object.freeze({
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 
 export function smileDerivs(wOf, k, h) {
-  if (typeof wOf.at === "function" && !fin(h)) {
-    const v = wOf.at(k);
-    return v && fin(v.w) && fin(v.w1) && fin(v.w2) ? { w: v.w, w1: v.w1, w2: v.w2 } : null;
-  }
   const b = wOf(k);
   if (!fin(b)) return null;
   const s = fin(h) && h > 0 ? h : Math.max(DUPIRE.H_MIN, DUPIRE.H_REL * Math.sqrt(Math.abs(b)));

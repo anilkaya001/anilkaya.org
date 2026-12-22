@@ -1,1 +1,1 @@
-{"name": "flows-door", "class": "N", "group": "shard", "timing": false, "medianS": 59.4, "shard": 9, "command": "node flows-door.mjs", "files": ["flows-door.mjs"], "covers": ["assets/css/flows-door.css","assets/js/flows-door.js"]}
+{"name": "flows-door", "class": "N", "group": "shard", "timing": false, "medianS": 59.4, "shard": 2, "command": "node flows-door.mjs", "files": ["flows-door.mjs"], "covers": ["assets/css/flows-door.css","assets/js/flows-door.js"]}
