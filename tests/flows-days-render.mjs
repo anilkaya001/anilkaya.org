@@ -514,7 +514,7 @@ const PLANTS = [
   ["A BLANK SHEET WHILE ITS FILES LOAD", ["files"], { [FRAME]: (s) => once(s, "}), 240);", "}), 24e5);") }],
   ["drawn without its styles", ["unstyled"], { [SCRIPT]: (s) => once(s, "onerror: () => done(false)", "onerror: () => done(true)") }],
   ["a report due before the expiry left unsaid", ["due"], { [SCRIPT]: (s) => once(s, "const soon = R.next !== null && R.next <= e.sessions,", "const soon = false,") }],
-  ["a gap where the year's line belongs", ["page"], { [SHEET]: (s) => once(s, '@media (min-width: 768px) { .flows-body[data-lux="1"] #ftGrid .dy-win { min-height: 156px; } }\n', "").replace("(max-height: 59px)", "(max-height: 127px)") }],
+  ["a gap where the year's line belongs", ["page"], { [SHEET]: (s) => once(s, "#ftGrid .dy-win { min-height: 156px; }", "#ftGrid .dy-win { max-height: 48px; }") }],
   ["a link that lands above the sheet", ["page"], { "/assets/js/flows-ticker.js": (s) => once(s, "    grown.observe(gridEl);\n", "") }],
   ["the first line cut to its first half at 1024", ["tablet"], { [SCRIPT]: (s) => once(s, ' + " of the time.", "Priced \\u00b1" + F.pct(e.sd, 1) + " to " + F.day(e.expiry) + "; the year held " + F.pct(w.share, 0) + "."]', ' + " of the time."]') }],
   ["a phone's sessions too short to press", ["phone"], { [SHEET]: (s) => once(s, "  .dy-near { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; }\n", "  .dy-near { grid-template-columns: minmax(0, 1fr) auto; min-height: 0; padding-block: 0; }\n") }],

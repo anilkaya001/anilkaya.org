@@ -66,7 +66,7 @@ export function firingCounts(crons = cronStrings()) {
 }
 
 export const ENGINE_CEILINGS = Object.freeze({
-  rth: Object.freeze({ trips: 3, read: 13, written: 5 }),
+  rth: Object.freeze({ trips: 3, read: 14, written: 5 }),
   focus: Object.freeze({ trips: 2, read: 650, written: 2 }),
   funds: Object.freeze({ trips: 2, read: 2, written: 1 }),
   summary: Object.freeze({ trips: 2, read: 5, written: 1 }),

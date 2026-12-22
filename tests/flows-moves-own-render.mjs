@@ -161,7 +161,7 @@ function viewRules(rule, g, b, where, o = {}) {
   const want = ordered(rows.filter((x) => !eventful(x)));
   rule(where + "THE LIST RUNS BY THE OWN PART IN USUAL DAYS, reports kept out of it", g.head === "On their own" && g.rows.length > 3 && g.rows.every((r, i) => r.t === want[i].t));
   rule(where + "EACH ROW'S FIGURES ARE THE SPLIT'S: the day, its own part, its size and how often", g.rows.every((r, i) => { const x = want[i]; return (r.chg === null || r.chg === pct(x.chg, 1)) && r.own === pct(x.own, 2) && r.m === signed(x.m) && (r.how === null || r.how === often(x)) && r.tone === (x.m > 0 ? "up" : x.m < 0 ? "down" : null) && r.td === null; }));
-  rule(where + "a row is spoken with both figures", g.rows.every((r, i) => r.label.includes(signed(want[i].m) + " usual days on its own, " + pct(want[i].own, 2) + " of " + pct(want[i].chg, 2) + " on the day")));
+  rule(where + "a row is spoken with both figures", g.rows.every((r, i) => r.label.includes(signed(want[i].m) + " usual days on its own, " + pct(want[i].own, 2) + " in a day of " + pct(want[i].chg, 2) + ".")));
   const test = flagged(rows);
   rule(where + "the foot says who was not split and what the correction left", g.foot.includes(b.t.length - rows.length + " names are not split: too few of the group priced, or no price.") && g.foot.includes("Corrected for " + test.m + " names, " + test.flagged + " of " + test.tested + " large moves" + (test.flagged === 1 ? " stands out." : " stand out.")));
   if (SHOW && (g.side > 0 || g.cut.length || (o.one && g.down > 0))) console.log(JSON.stringify({ where, side: g.side, down: g.down, cut: g.cut }));
@@ -264,14 +264,26 @@ const WORLDS = {
     const w = await go({ size: [390, 844], phone: true });
     if (!(await drawn(w))) { rule("the view is drawn", false); return w; }
     await w.run(500);
-    const g = await read(w), seg = () => w.page.evaluate(() => { const s = document.querySelector("#mvView .ui-seg"), r = s.getBoundingClientRect(); return { side: s.scrollWidth - s.clientWidth, right: r.right - innerWidth, all: [...s.querySelectorAll(".ui-seg-i")].map((b) => { const q = b.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1 && b.scrollWidth <= b.clientWidth + 1; }) }; }), stands = (q) => q.side <= 0 && q.right <= 0 && q.all.length === 4 && q.all.every(Boolean);
+    const g = await read(w), seg = () => w.page.evaluate(() => {
+      const s = document.querySelector("#mvView .ui-seg"), r = s.getBoundingClientRect(), tools = [...document.querySelectorAll(".mv-title .mv-tools button")].map((e) => e.getBoundingClientRect()).filter((q) => q.width);
+      const all = [...s.querySelectorAll(".ui-seg-i")].map((b) => ({ q: b.getBoundingClientRect(), fits: b.scrollWidth <= b.clientWidth + 1 }));
+      return {
+        side: s.scrollWidth - s.clientWidth, wide: all.map((b) => Math.round(b.q.width * 10) / 10),
+        all: all.map((b) => b.fits && b.q.left >= r.left - 1 && b.q.right <= r.right + 1 && b.q.width >= 43.5),
+        clear: r.left >= 0 && r.right <= innerWidth && tools.length > 1 && tools.every((q) => q.right <= innerWidth && (q.left >= r.right || q.top >= r.bottom || q.bottom <= r.top)),
+      };
+    }), stands = (q) => q.side <= 0 && q.all.length === 4 && q.all.every(Boolean) && q.clear;
     viewRules(rule, g, NIGHT, "on a phone: ");
-    rule("ON A PHONE all four pictures stand in the switch, whole, over rows a thumb tall", stands(await seg()) && g.rows.every((r) => r.h >= 43.5));
-    await w.page.setViewportSize({ width: 320, height: 640 });
-    await w.run(500);
-    const q = await seg();
-    if (SHOW && !stands(q)) console.log(JSON.stringify(q));
-    rule("and on the smallest one", stands(q) && (await read(w)).side <= 0);
+    const first = await seg();
+    if (SHOW && !stands(first)) console.log(390, JSON.stringify(first));
+    rule("ON A PHONE all four pictures stand in the switch, whole and a thumb wide, over rows a thumb tall", stands(first) && g.rows.every((r) => r.h >= 43.5));
+    for (const [width, height] of [[375, 667], [360, 740], [320, 568]]) {
+      await w.page.setViewportSize({ width, height });
+      await w.run(500);
+      const q = await seg();
+      if (SHOW && !stands(q)) console.log(width, JSON.stringify(q));
+      rule("and on one " + width + " wide", stands(q) && (await read(w)).side <= 0);
+    }
     return w;
   },
 };
@@ -289,7 +301,7 @@ const PLANTS = [
   ["last night's day on live rows", ["live"], { [MOVES]: (s) => once(s, '(b.live ? " \u00b7 " + F.time(b.readAt) : " \u00b7 at the close")', '" \u00b7 at the close"') }],
   ["a failed read with no way back", ["failed"], { [MOVES]: (s) => once(s, "S.ownRetry = true;", "") }],
   ["a night with no split drawn at zero", ["pending"], { [OWN]: (s) => once(s, 'const lack = (body) => (body && body.status === "ok" && Array.isArray(body.t) ? null :', 'const lack = (body) => (body && Array.isArray(body.t) ? null : body && body.status === "pending" ? "" :') }],
-  ["a switch wider than the phone", ["phone"], { [CSS]: (s) => once(s, '  .flows-body[data-flows-page="moves"] .mv-view .ui-seg > button { min-width: 0; padding-inline: 9px; }\n', "") }],
+  ["a view button narrower than a thumb", ["phone"], { [CSS]: (s) => once(s, "  .flows-body .mv .mv-view .ui-seg button { min-width: 44px; }\n", "") }],
   ["reports mixed into the list of the day", ["night"], { [MOVES]: (s) => once(s, "return { now: S.earn ? ev : ok.filter((x) => !x.event).sort(byA)", "return { now: S.earn ? ev : ok.slice().sort(byA)") }],
 ];
 for (const [name, , patch] of PLANTS) for (const [f, build] of Object.entries(patch)) ok(build(file(f)) !== file(f), `PLANTED, ${name}: the build applies`);

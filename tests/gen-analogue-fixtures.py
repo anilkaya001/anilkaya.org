@@ -47,7 +47,8 @@ def measured(w):
     for i in range(1, n):
         if w["days"][i] in cut or w["days"][i - 1] in cut:
             continue
-        r[i] = math.log(c[i] / c[i - 1])
+        if c[i] > 0 and c[i - 1] > 0:
+            r[i] = math.log(c[i] / c[i - 1])
     hist = w["hist"]
     at = {d: k for k, d in enumerate(hist["days"])} if hist else {}
 
@@ -242,7 +243,7 @@ def ar(rng, rho, n):
     return x
 
 
-def world(seed, n=251, hist=True, drift=0.0, start=0, drop=(), blank=(), breaks=(), last=None):
+def world(seed, n=251, hist=True, drift=0.0, start=0, drop=(), blank=(), breaks=(), last=None, lost=()):
     rng = np.random.default_rng(seed)
     r = 0.02 * student(rng, 5, n)
     premium = ar(rng, 0.1, n) * np.exp(0.8 * ar(rng, 0.5, n)) + 25 * r
@@ -266,7 +267,7 @@ def world(seed, n=251, hist=True, drift=0.0, start=0, drop=(), blank=(), breaks=
     level = 100 * np.exp(np.concatenate([[0], np.cumsum(r[1:])]))
     for b in breaks:
         level[b:] *= 0.25
-    out = {"days": days, "closes": [round(float(v), 4) for v in level], "breaks": [days[b] for b in breaks], "hist": None}
+    out = {"days": days, "closes": [None if t in lost else round(float(v), 4) for t, v in enumerate(level)], "breaks": [days[b] for b in breaks], "hist": None}
     if hist:
         first = weekdays(date(2025, 12, 18), 1)
         keep = [t for t in range(start, n) if t not in drop]
@@ -288,6 +289,9 @@ def worlds():
     yield "fell", world(41, drift=-1.4)
     yield "split", world(15, breaks=(70,))
     yield "late", world(16, start=130)
+    yield "most", world(21, start=58)
+    yield "part", world(22, start=85)
+    yield "gap", world(23, lost=(110,))
     yield "apart", world(17, last=(-0.11, 0.09, -0.13, 0.10, -0.12))
     yield "short", world(18, n=160)
     yield "cut", world(19, breaks=(225,))

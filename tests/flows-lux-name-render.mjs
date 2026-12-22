@@ -118,7 +118,7 @@ const lookFirst = (page) => page.evaluate(() => {
   t(all(".ft-rail-cv", rail).filter(shown).length === 1 && /long calls, short puts/.test(document.querySelector(".ft-rail-cv").textContent), "the convention behind every dealer figure is said once");
 
   const cards = all(".ftg-card").filter(shown);
-  t(cards.length === (W >= 2000 ? 8 : 6), cards.length + " cards are drawn");
+  t(cards.length === (W >= 2000 ? 9 : 6), cards.length + " cards are drawn");
   for (const c of cards) { const n = c.querySelector("h3").textContent; t(c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth + 1, "the card " + n + " is cut"); t(c.querySelector("svg, .lx-fam"), "the card " + n + " has no picture"); }
   for (const c of cards) {
     const n = c.querySelector("h3").textContent, o = box(c), words = all("svg text", c).filter(shown).map((x) => [x.textContent, box(x)]);

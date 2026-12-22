@@ -68,6 +68,26 @@ export function flagRate(run, kind, names, options = {}) {
   return { ...out, rate: out.flagged / out.read, cases: out.cases / out.read, worth: out.worth / out.read };
 }
 
+export function leanOf(run, names, { look = 63 } = {}) {
+  const out = { high: { read: 0, weaker: 0, stronger: 0, ten: 0 }, low: { read: 0, weaker: 0, stronger: 0, ten: 0 } };
+  for (const kind of NULL_WORLDS) {
+    const left = { high: names, low: names };
+    for (let k = 0; (left.high || left.low) && k < 80 * names; k++) {
+      const w = sessionsWorld(kind, k), last = w.closes[w.closes.length - 1], past = w.closes.slice(-look, -1);
+      const side = past.every((v) => v <= last) ? "high" : past.every((v) => v >= last) ? "low" : null;
+      if (!side || !left[side]) continue;
+      const q = run(w);
+      if (q.status !== "ok") continue;
+      left[side]--;
+      out[side].read++;
+      out[side].ten += q.beat[2];
+      if (q.finding) out[side][q.finding.up ? "stronger" : "weaker"]++;
+    }
+  }
+  for (const s of Object.values(out)) s.ten /= s.read;
+  return out;
+}
+
 export function weekdayShare(run, names, n = 252) {
   const day = (d) => new Date(d + "T00:00:00Z").getUTCDay(), out = { today: null, cases: 0, same: 0 };
   for (let k = 0; k < names; k++) {

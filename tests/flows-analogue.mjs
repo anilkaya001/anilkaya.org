@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import * as LEAF from "../shared/flows-quant-analogue.js";
 import { loadMutated } from "./truth/mutants.mjs";
 import { makeRng } from "./truth/rng.mjs";
-import { NULL_WORLDS, flagRate, sessionsWorld, weekdayShare } from "./lib/analogue-world.mjs";
+import { NULL_WORLDS, flagRate, leanOf, sessionsWorld, weekdayShare } from "./lib/analogue-world.mjs";
 
 const PATH = "shared/flows-quant-analogue.js";
 const FIX = JSON.parse(readFileSync(new URL("./fixtures-analogue.json", import.meta.url), "utf8"));
@@ -94,6 +94,11 @@ function battery(M) {
   rule("A REPORT MOVES THE SESSION IT CAN MOVE: before the open its own day, after the close the next session, with no stated time both, on a day without a session the next one, and it keeps its own date", on(["2026-08-24", "premarket", 0.05]) === JSON.stringify([{ on: "2026-08-24", said: "2026-08-24" }]) && on(["2026-08-24", "postmarket", 0.05]) === JSON.stringify([{ on: "2026-08-25", said: "2026-08-24" }]) && on(["2026-08-21", "postmarket", 0.05]) === JSON.stringify([{ on: "2026-08-24", said: "2026-08-21" }]) && on(["2026-08-24", "unknown", null]) === JSON.stringify([{ on: "2026-08-24", said: "2026-08-24" }, { on: "2026-08-25", said: "2026-08-24" }]) && on(["2026-08-22", "premarket", null]) === JSON.stringify([{ on: "2026-08-24", said: "2026-08-22" }]) && on(["2026-08-28", "postmarket", null]) === "[]" && on(["2026-08-19", "premarket", null]) === "[]" && M.reactionDays(week, [["2026-08-24", "postmarket", 0.05]]).join() === "2026-08-25");
   const crosses = (i, most) => { const r = M.reportAhead(week, i, [{ on: "2026-08-26", said: "2026-08-25" }], most); return r ? r.after + r.said : null; };
   rule("A CASE CROSSES A REPORT WHEN THE REPORT MOVED ONE OF THE SESSIONS THAT FOLLOWED IT, never its own", crosses(3) === "12026-08-25" && crosses(0) === "42026-08-25" && crosses(4) === null && crosses(5) === null && crosses(0, 3) === null && M.reportAhead(week, 0, null) === null);
+  rule("A MEASURE IS MATCHED ON ONLY WHEN IT IS KNOWN FOR FOUR SESSIONS OF FIVE: at 81 in 100 it is used, at 66 it is left out and said", Boolean(read.most.left && read.part.left) && read.most.left.length === 0 && read.part.left.join() === "gamma,premium,putcall");
+  const kept = M.sessionsOf({ panels: { context: { candles: [["2026-08-20", 1, 2, 1, 10, 5], ["2026-08-21", 1, 2, 1, null, 5], ["2026-08-24", 1, 2, 1, 11, 5], ["2026-08-25", 1, 2, 1, 0, 5], "none"], breaks: [{ date: "2026-08-24" }, null] } } });
+  rule("A SESSION WITH NO CLOSE KEEPS ITS PLACE AND ITS CLOSE IS ABSENT, not dropped, so no move is read across it", kept.days.join() === "2026-08-20,2026-08-21,2026-08-24,2026-08-25" && JSON.stringify(kept.closes) === "[10,null,11,null]" && kept.breaks.join() === "2026-08-24" && kept.hist === null);
+  const lost = FIX.worlds.gap.closes.indexOf(null);
+  rule("NO CASE READS ACROSS A MISSING CLOSE, before it or after it", lost > 0 && Boolean(read.gap.cases) && read.gap.cases.length > 0 && read.gap.cases.every((c) => c.i + 10 < lost || c.i > lost + 60) && read.gap.near.every((c) => c.i + 10 < lost || c.i > lost + 60));
   rule("THE OPEN INTEREST COLUMN IS NOT READ: its weekday jump cannot choose a case", JSON.stringify(M.analogue({ ...input(w), hist: { ...w.hist, oi: w.hist.days.map((_, i) => (i % 5 ? 1e6 : 2e6)) } })) === JSON.stringify(read.followed));
   return bad;
 }
@@ -145,6 +150,9 @@ const rows = [0.2, 0.6, 1.4].map((d) => { const up = flagRate(LEAF.analogue, "pl
 ok(rows[0].rate < 0.1 && rows[1].rate > 0.12 && rows[1].rate < 0.26 && rows[2].rate > 0.36 && rows[2].rate < 0.56, `THE POWER THE PAGE STATES: a drift of 0.2, 0.6 and 1.4 typical days on each of the five days after is found in ${rows.map((r) => (100 * r.rate).toFixed(0)).join(", ")} names of 100 by themselves`);
 ok(rows[2].among > 0 && rows[2].among < 0.05, `ONE NAME ALONE CAN STILL BE NAMED AMONG ${WORLD}: the largest drift in ${(100 * rows[2].among).toFixed(1)} of 100`);
 ok(rows[2].up.up / rows[2].up.flagged > 0.97 && rows[2].down.up / rows[2].down.flagged < 0.03, `and the right way: ${rows[2].up.up} of ${rows[2].up.flagged} up, ${rows[2].down.flagged - rows[2].down.up} of ${rows[2].down.flagged} down`);
+const LEAN = 150, leans = (q) => q.high.weaker > q.high.stronger && q.low.stronger > q.low.weaker && q.high.weaker + q.high.stronger <= 0.08 * q.high.read && q.low.weaker + q.low.stronger <= 0.08 * q.low.read && q.high.ten > 0.465 && q.high.ten < 0.49 && q.low.ten > 0.5 && q.low.ten < 0.535;
+const lean = leanOf(LEAF.analogue, LEAN), told = (q) => `at a 63-session high ${q.high.weaker} of ${q.high.read} are called weaker and ${q.high.stronger} stronger, ten sessions on the nearest beat an ordinary one ${(100 * q.high.ten).toFixed(1)}% of the time; at a low ${q.low.weaker} and ${q.low.stronger}, ${(100 * q.low.ten).toFixed(1)}%`;
+ok(leans(lean), `THE INFORMATION TEXT'S WARNING IS TRUE, AND NO LARGER THAN MEASURED: in null worlds the false findings lean against the last month's trend: ${told(lean)}`);
 const monday = weekdayShare(LEAF.analogue, 200);
 ok(monday.today === 1 && monday.share < 0.27, `TODAY'S WEEKDAY DOES NOT CHOOSE THE CASES: matched on a Monday, ${(100 * monday.share).toFixed(0)}% of ${monday.cases} cases are Mondays, where a fifth would be chance`);
 
@@ -200,6 +208,10 @@ const PLANTS = [
   ["what followed is counted in raw returns", [["Float64Array.from(el, (i) => (S.L[i + h] - S.L[i]) / day[i])", "Float64Array.from(el, (i) => S.L[i + h] - S.L[i])"]]],
   ["the high is the high of the whole record", [["for (let k = i - HIGH + 1; k < i; k++)", "for (let k = 0; k < i; k++)"]]],
   ["volatility divides by the count, not one less", [["q / (MONTH - 1)", "q / MONTH"]]],
+  ["a measure known for two sessions of three is matched on", [["MIN_SHARE: 0.8,", "MIN_SHARE: 0.5,"]]],
+  ["a measure known for four sessions of five is left out", [["MIN_SHARE: 0.8,", "MIN_SHARE: 0.9,"]]],
+  ["a missing close is bridged from the one before it", [["const a = closes[i - 1], b = closes[i];", "const a = closes[i - 1] ?? closes[i - 2], b = closes[i];"]]],
+  ["a session with no close is dropped from the record", [["Array.isArray(k) && isDay(k[0])) : [];", "Array.isArray(k) && isDay(k[0]) && fin(k[4]) && k[4] > 0) : [];"]]],
   ["a missing history reads as zero", [["return fin(x) ? x : null; });", "return fin(x) ? x : 0; });"]]],
   ["a session far from every other still gets cases", [["pickCases(el, d2, { bar })", "pickCases(el, d2, {})"], ["1 - d2[e] / bar", "1 / (1 + d2[e])"]]],
   ["two near sessions are enough to answer", [["MIN_WORTH: 5,", "MIN_WORTH: 1,"]]],
@@ -239,10 +251,16 @@ for (const [name, floor] of [["the nearest of each cluster is taken, which reads
   convicted.push(`${name}: ${(100 * r.rate).toFixed(1)}%`);
   ok(r.rate > floor, `THE NULL WORLD CONVICTS IT TOO: ${name} (${(100 * r.rate).toFixed(1)}% flagged)`);
 }
+{
+  const M = await loadMutated(PATH, PLANTS.find((x) => x[0] === "the direction is dropped")[1]), r = leanOf(M.analogue, 40);
+  convicted.push(`the direction dropped: ${r.high.stronger} of ${r.high.read} stronger at a high`);
+  ok(!leans(r), `THE LEAN CONVICTS A FINDING THAT DROPS ITS DIRECTION: ${told(r)}`);
+}
 const q = LEAF.analogue(sessionsWorld("ordinary", 5));
 ok(q.status === "ok" && q.cases.length > 5, "a world's name reads");
 
 console.log(nulls.map(([k, r]) => `${k} ${(100 * r.rate).toFixed(2)}% of ${r.read} (${r.cases.toFixed(1)} cases worth ${r.worth.toFixed(1)}, ${r.apart} with no close match)`).join("; "));
 console.log(`prices alone ${(100 * bare.rate).toFixed(2)}%, short history ${(100 * young.rate).toFixed(2)}%, a shock nothing follows ${(100 * calm.rate).toFixed(2)}%, all null worlds ${(100 * all).toFixed(2)}%; ${rows.map((r) => `drift ${r.d}: ${(100 * r.up.rate).toFixed(1)}% up, ${(100 * r.down.rate).toFixed(1)}% down, ${(100 * r.among).toFixed(1)}% alone among ${WORLD}`).join("; ")}`);
+console.log(told(lean));
 console.log(`flagged in the null world by a wrong build: ${convicted.join("; ")}`);
 console.log(`✓ flows-analogue: ${checks} assertions, ${planted} planted wrong builds caught`);

@@ -563,7 +563,7 @@
 
   const nameSaid = (x) => {
     const dir = dirOf(x.m), rr = rarityParts(x);
-    if (x.own !== undefined) return x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + usual(x.m) + " usual days on its own, " + F.pct(x.own, 2, true) + " of " + F.pct(x.chg, 2, true) + " on the day. " + (rr ? rr.text.charAt(0).toUpperCase() + rr.text.slice(1) + "." : rarityWhy(x)) + (x.event ? " " + tagText(x) + "." : "");
+    if (x.own !== undefined) return x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + usual(x.m) + " usual days on its own, " + F.pct(x.own, 2, true) + " in a day of " + F.pct(x.chg, 2, true) + ". " + (rr ? rr.text.charAt(0).toUpperCase() + rr.text.slice(1) + "." : rarityWhy(x)) + (x.event ? " " + tagText(x) + "." : "");
     return x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + signed(x.m) + " implied days, " + pct(x.chg) + " on the day. " + (rr ? "Days like this: " + rr.text + "." : rarityWhy(x)) + (x.event ? " " + tagText(x) + "." : "");
   };
   const lineOf = (t) => { const c = closes.get(t); return c && c.c ? { values: c.c.slice(-42) } : null; };
@@ -1094,9 +1094,6 @@
       earn: seg($("mvEarn"), "Reports", [{ label: "No report", title: "Names with no report near" }, { label: "Report near", title: "Names with a report near, ranked apart" }], 0, (i) => { S.earn = i === 1; redraw(); }),
     };
     for (const b of $("mvDir").querySelectorAll("button")) b.setAttribute("aria-label", b.title);
-    const views = [["Field", "Field"], ["Two scales", "Scales"], ["On its own", "Own"], ["Sectors", "Sectors"]], shorten = () => [...$("mvView").querySelectorAll("button")].forEach((b, i) => { b.textContent = views[i][NARROW.matches ? 1 : 0]; b.setAttribute("aria-label", views[i][0]); });
-    shorten();
-    NARROW.addEventListener("change", shorten);
     const plot = $("mvPlot");
     plot.addEventListener("click", (e) => {
       const p = nearestTo(e.clientX - plot.getBoundingClientRect().left, e.clientY - plot.getBoundingClientRect().top, coarse() ? 22 : 14);

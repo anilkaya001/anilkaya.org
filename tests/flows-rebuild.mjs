@@ -186,7 +186,7 @@ for (const [name, mutate, re] of [
   eq(universeNames(null), [], "an unreadable universe names nobody");
   eq([{ dx: { parts: { profile: { x: { industry: "BANKS - DIVERSIFIED" } } } } }, { dx: { parts: { profile: { x: { ok: false } } } } }, { dx: null }, null].map(cardIndustry), ["Banks", null, null, null], "a line of business is read off the companion record's profile, or is absent");
   const stage = text("scripts/flows-nightly/sections/relations.mjs");
-  ok(/import \{ cardBars, cardIndustry, runRelations \} from "\.\.\/\.\.\/flows-legs\/relations\.mjs";/.test(stage) && !/function cardBars/.test(stage), "THE NIGHTLY STAGE AND THE REBUILD READ A CARD'S BARS THROUGH ONE FUNCTION");
+  ok(/import \{ cardBars, cardIndustry, reactsOf, runRelations \} from "\.\.\/\.\.\/flows-legs\/relations\.mjs";/.test(stage) && !/function cardBars/.test(stage), "THE NIGHTLY STAGE AND THE REBUILD READ A CARD'S BARS THROUGH ONE FUNCTION");
 }
 
 {
