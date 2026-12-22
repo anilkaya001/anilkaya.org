@@ -262,30 +262,25 @@ try {
           `[${width}px] nav tab off-screen on ${route}: ${offscreen.map((t) => `${t.label}@${Math.round(t.right)}`).join(", ")}`);
       }
       if (route === "/lab/") {
-        const today = await settledBox(page.locator(".today"));
         const heroAction = await settledBox(page.locator("#heroPrimaryCta"));
+        const summary = await settledBox(page.locator("#dashboardSummary"));
         const session = await settledBox(page.locator(".session-control"));
-        const resumeCard = await settledBox(page.locator(".dashboard-resume"));
-        const resumeAction = await settledBox(page.locator(".dashboard-resume .btn"));
+        const library = await settledBox(page.locator("#courseLibrary"));
 
         const firstCourseEl = page.locator("#labGrid .model-card").first();
         await firstCourseEl.waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
         const firstCourse = await firstCourseEl.boundingBox();
-        assert(today && today.y + today.height <= height, `[${width}px] Today surface falls below the initial viewport`);
         assert(heroAction && heroAction.height >= 44, `[${width}px] hero action is not a 44px touch target`);
         assert(session && session.height >= 44, `[${width}px] session planner is not a 44px touch target`);
-        assert(resumeAction && resumeAction.height >= 44, `[${width}px] resume action is not a 44px touch target`);
-        if (width >= 390) {
-          assert(resumeCard && resumeCard.y + resumeCard.height <= height,
-            `[${width}px] personalized next-action card falls below the fold at ${Math.round((resumeCard?.y || 0) + (resumeCard?.height || 0))}px`);
-        }
+        assert(summary && summary.y + summary.height <= height && heroAction.y + heroAction.height <= height,
+          `[${width}px] the next step falls below the initial viewport`);
         if ([390, 1024, 1280, 1440, 2048].includes(width)) {
 
           assert(firstCourse,
             `[${width}px] no course card was laid out in #labGrid within 10s — the grid ` +
             "is filled asynchronously, so this is an absent element, not a misplaced one");
-          assert(firstCourse.y <= height - 100,
-            `[${width}px] first course preview begins too late at ${Math.round(firstCourse.y)}px`);
+          assert(library && library.y <= height,
+            `[${width}px] the twelve ideas begin too late at ${Math.round(library?.y || 0)}px, below the sky's one screen`);
         }
       }
       if (route === courseRoute("foundations") && width === 1280) {
@@ -502,8 +497,13 @@ try {
   {
     const page = await browser.newPage();
     await page.goto(BASE + "/lab/", { waitUntil: "load" });
-    const faint = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ink-faint").trim());
-    assert(contrast(faint, "#0a0a08") >= 4.5, `--ink-faint contrast is ${contrast(faint, "#0a0a08").toFixed(2)}`);
+    const [faint, ground] = await page.evaluate(() => {
+      const held = getComputedStyle(document.documentElement), g = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const over = (name, base) => { g.clearRect(0, 0, 1, 1); if (base) { g.fillStyle = base; g.fillRect(0, 0, 1, 1); } g.fillStyle = held.getPropertyValue(name).trim(); g.fillRect(0, 0, 1, 1); return "#" + [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join(""); };
+      const ground = over("--lx-void");
+      return [over("--label-3", ground), ground];
+    });
+    assert(contrast(faint, ground) >= 4.5, `--label-3 contrast is ${contrast(faint, ground).toFixed(2)}`);
     await page.close();
   }
 
@@ -520,8 +520,11 @@ try {
 
     assert.equal(await page.locator("#learningPaths .path-card").count(), 5, "learning paths did not render");
     assert.equal(await page.locator("#labGrid .model-card").count(), 12, "course catalogue did not render");
-    assert.match(await page.locator(".dashboard-resume").textContent(), /2 \/ 20 complete · next lesson 3/);
-    assert((await page.locator(".dashboard-resume a").getAttribute("href")).endsWith("#s2"), "resume link did not target the first unfinished lesson");
+    assert.equal((await page.locator("#skySay").textContent()).trim(), "Next, least-squares geometry.");
+    assert.equal((await page.locator("#dashboardSummary").textContent()).trim(), "8 minutes, then one more lesson to its star.");
+    assert.match(await page.locator("#figLessons").textContent(), /^2 of 365$/);
+    assert.match(await page.locator('#labGrid [data-course="ols"] .lb-meta').textContent(), /2 of 20 lessons/);
+    assert((await page.locator('#labGrid [data-course="ols"] .model-card').getAttribute("href")).endsWith("#s2"), "the course's card did not target the first unfinished lesson");
     assert.match(await page.locator("#heroPrimaryCta").textContent(), /Continue OLS · lesson 3/);
     assert((await page.locator("#heroPrimaryCta").getAttribute("href")).endsWith("#s2"), "hero action did not personalize to the next lesson");
     assert.equal(await page.locator("#dashboardFocus li").count(), 3, "focus plan did not render three steps");
@@ -539,7 +542,7 @@ try {
 
     await page.fill("#courseSearch", "binary outcomes");
     await page.waitForFunction(() => document.querySelector("#courseResults")?.textContent === "1 course");
-    assert.equal((await page.locator("#labGrid .model-card h3").textContent()).trim(), "Logit & Probit (Binary Outcomes)");
+    assert.equal((await page.locator("#labGrid .model-card h3").textContent()).trim(), "Logit and probit");
 
     await page.fill("#courseSearch", "");
     await page.selectOption("#levelFilter", "Advanced");
@@ -549,7 +552,7 @@ try {
     await page.selectOption("#levelFilter", "all");
     await page.selectOption("#statusFilter", "in-progress");
     await page.waitForFunction(() => document.querySelector("#courseResults")?.textContent === "1 course");
-    assert.equal(await page.locator('#labGrid .model-card[data-status="in-progress"] h3').textContent(), "Ordinary Least Squares");
+    assert.equal(await page.locator('#labGrid .model-card[data-status="in-progress"] h3').textContent(), "Ordinary least squares");
 
     await page.fill("#courseSearch", "no-such-econometrics-method");
     await page.waitForFunction(() => document.querySelector("#courseResults")?.textContent === "0 courses");
@@ -595,9 +598,11 @@ try {
     };
     const academyReady = () => document.querySelector("#academyDashboard")?.getAttribute("aria-busy") === "false";
     for (const width of [320, 390, 1440]) {
-      const held = await topBefore("/lab/", width, "lab-ui.js", ".today__bar");
-      const rendered = await topAfter("/lab/", width, academyReady, ".today__bar");
-      assert(Math.abs(rendered - held) <= 4, `the Lab command center moved the bar ${Math.round(rendered - held)} px when it rendered at ${width} px`);
+      for (const place of ["#heroPrimaryCta", "#courseLibrary"]) {
+        const held = await topBefore("/lab/", width, "lab-ui.js", place);
+        const rendered = await topAfter("/lab/", width, academyReady, place);
+        assert(Math.abs(rendered - held) <= 4, `the Lab's sky moved ${place} ${Math.round(rendered - held)} px when it rendered at ${width} px`);
+      }
     }
     const reviewReady = () => document.querySelector("#reviewApp")?.getAttribute("aria-busy") === "false" && !document.querySelector("#reviewLive")?.hidden;
     const heldReview = await topBefore("/lab/review/", 390, "lab-review.js", "#reviewApp");
@@ -722,7 +727,7 @@ try {
       window.IEWTStorage.setGuideWidth(61.4);
       document.dispatchEvent(new Event("iewt:synced"));
     });
-    await page.waitForFunction(() => document.querySelector(".dashboard-resume")?.textContent.includes("3 / 20 complete"));
+    await page.waitForFunction(() => document.querySelector("#figLessons")?.textContent === "3 of 365");
     await page.click("#resetProgressBtn");
     assert(await page.locator("#resetDialog").evaluate((dialog) => dialog.open), "reset confirmation did not open");
     assert.match(await page.locator("#resetScope").textContent(), /Only progress on this device/);
@@ -743,7 +748,8 @@ try {
       owner: null,
       dashboardFocused: true,
     });
-    assert.match(await page.locator(".dashboard-resume").textContent(), /Statistical Foundations[\s\S]*0 \/ 32 complete · next lesson 1/);
+    assert.match(await page.locator("#dashboardSummary").textContent(), /Begin with Foundations, lesson 1/);
+    assert.match(await page.locator("#figLessons").textContent(), /^0 of 365$/);
     clean();
     await context.close();
   }
@@ -766,7 +772,7 @@ try {
     await waitForAcademy(page);
     assert.match(await page.locator("#heroPrimaryCta").textContent(), /Start DiD · lesson 1/);
     assert.equal(new URL(await page.locator("#heroPrimaryCta").getAttribute("href"), BASE).pathname, courseRoute("did"));
-    assert.match(await page.locator(".dashboard-resume h2").textContent(), /Difference-in-Differences/);
+    assert.equal(await page.locator("#skyPlay").getAttribute("data-play"), "did");
     assert.match(await page.locator("#dashboardSummary").textContent(), /applied diagnostic result recommends DiD first/i);
     assert.equal((await page.locator(".lab-hero__diagnostic").textContent()).trim(), "Retake diagnostic");
     assert.deepEqual(await page.evaluate(() => window.IEWTStorage.progress()), {}, "placement seeded course completion");
@@ -1456,17 +1462,8 @@ try {
     const page = await context.newPage();
     await page.goto(BASE + "/lab/", { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
-    const metrics = await page.evaluate(() => {
-      const widths = [...document.querySelectorAll(".pill a")].map((link) => Math.round(link.getBoundingClientRect().width));
-      const indicator = document.querySelector(".pill__ind").getBoundingClientRect();
-      const current = document.querySelector(".pill a.is-current").getBoundingClientRect();
-      return {
-        equal: new Set(widths).size === 1,
-        aligned: Math.abs(indicator.left - current.left) < 2 && Math.abs(indicator.width - current.width) < 2,
-        transition: getComputedStyle(document.querySelector(".pill__ind")).transitionProperty,
-      };
-    });
-    assert(metrics.equal && metrics.aligned && metrics.transition === "transform", `pill metrics: ${JSON.stringify(metrics)}`);
+    const rooms = await page.evaluate(() => [...document.querySelectorAll(".pill a")].map((link) => [link.textContent.trim(), link.getAttribute("aria-current"), link.getBoundingClientRect().height >= 32]));
+    assert.deepEqual(rooms, [["Home", null, true], ["Lab", "page", true], ["Flows", null, true], ["Articles", null, true]], `rooms of the bar: ${JSON.stringify(rooms)}`);
     await context.close();
   }
 
