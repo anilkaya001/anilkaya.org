@@ -2385,7 +2385,7 @@ The client freshness helper (`FlowsUI.freshFrom`, `heartbeat`); every key a hear
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-fresh.js` |  | docs, flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d and 7 more |
+| `assets/js/flows-fresh.js` |  | docs, flows-design2-render, flows-focus-ring-sweep, flows-freshness, flows-layout-sweep, flows-layout-sweep-b and 2 more |
 
 ### `assets/js/flows-link.js`, `tests/flows-link.mjs`
 
