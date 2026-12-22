@@ -318,7 +318,7 @@ async function judgeReplay(browser, opts = {}) {
   await settle(page);
   say((await state(page)).minute === null && (await bar()).clock === "23:16 TRT", "replay: Now returns to the last read");
   await installClock(page);
-  const go = (ms) => page.evaluate((v) => window.__vc.advance(v, 50), ms);
+  const go = (ms) => page.evaluate((v) => window.__vc.advance(v, 100), ms);
   await page.evaluate(() => document.getElementById("fldPlay").click());
   await go(600);
   const s0 = await state(page), flares = [];
@@ -332,9 +332,14 @@ async function judgeReplay(browser, opts = {}) {
   await restoreClock(page);
   if (errors.length) faults.push("replay: page error " + errors[0]);
   await context.close();
-  const short = await openField(browser, { world: WORLD, dress: (html) => html.replace('id="fld" ', 'id="fld" data-half="2026-11-27 ' + DAY + '" '), ...opts }), last = await short.page.evaluate(() => [[...document.querySelectorAll("#fldHours span")].map((s) => s.textContent).pop(), document.getElementById("fldAt").max, document.getElementById("fldClock").textContent]);
-  say(last.join() === "21:00,210,21:00 TRT", "replay: on a half day the bar ends at 21:00: " + last);
-  await short.context.close();
+  return faults;
+}
+
+async function judgeHalf(browser, opts = {}) {
+  const { page, context, errors } = await openField(browser, { world: WORLD, dress: (html) => html.replace('id="fld" ', 'id="fld" data-half="2026-11-27 ' + DAY + '" '), ...opts }), faults = [], last = await page.evaluate(() => [[...document.querySelectorAll("#fldHours span")].map((s) => s.textContent).pop(), document.getElementById("fldAt").max, document.getElementById("fldClock").textContent]);
+  if (last.join() !== "21:00,210,21:00 TRT") faults.push("half day: the bar ends at 21:00: " + last);
+  if (errors.length) faults.push("half day: page error " + errors[0]);
+  await context.close();
   return faults;
 }
 
@@ -605,6 +610,7 @@ const browser = await launch();
 try {
   if (mine(1)) {
     for (const [W, H, o] of [[2560, 1440, {}], [1920, 1080, {}], [1440, 900, {}], [1440, 820, {}], [1024, 768, {}], [390, 844, { touch: true, dpr: 2 }], [360, 740, { touch: true, dpr: 2 }]]) {
+      if (!wanted("WINDOW " + W + "x" + H)) continue;
       const { page, context, errors } = await openField(browser, { world: WORLD, width: W, height: H, ...o }), left = await page.evaluate(() => { const v = window.FlowsUI.field.view(); return [v.W, v.H]; }), size = { W: left[0], H: left[1], touch: Boolean(o.touch) };
       eq(await judgePlace(page, size), [], W + " by " + H + ": the lights");
       eq((await judgeLabels(page, { ...size, far: true, name: " at " + W })).faults, [], W + " by " + H + ": the labels");
@@ -626,8 +632,8 @@ try {
       eq(errors, [], W + " by " + H + ": no page error");
       await context.close();
     }
-    const soft = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-    try {
+    const soft = wanted("PAINTERS") ? await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }) : null;
+    if (soft) try {
       const { page, context, errors } = await openField(soft, { world: WORLD, width: 1200, height: 760 });
       const compare = async (where) => {
         const L = await lights(page), size = await page.evaluate(() => { const v = window.FlowsUI.field.view(); return [v.W, v.H]; }), spots = [];
@@ -657,7 +663,7 @@ try {
   }
 
   if (mine(2) || mine(3)) {
-    const touchable = [["THE KEYBOARD", judgeKeys], ["THE POINTER", judgeHands], ["THE NAMES", judgeNames], ["THE LINES", judgeLines], ["THE COLUMN", judgeColumn], ["THE ADDRESS", judgeAddress], ["THE LEGEND AS A FILTER", judgeRange], ["THE LIST", judgeList]], timed = [["THE REPLAY", judgeReplay], ["AT REST", judgeStill], ["THE OPENING", judgeOpening], ["REDUCED MOTION", judgeCalm], ["THE PHONE", judgePhone], ["THE STATES", judgeStates], ["THE LIVE RAIL", judgeRail]];
+    const touchable = [["THE KEYBOARD", judgeKeys], ["THE POINTER", judgeHands], ["THE NAMES", judgeNames], ["THE LINES", judgeLines], ["THE COLUMN", judgeColumn], ["THE ADDRESS", judgeAddress], ["THE LEGEND AS A FILTER", judgeRange], ["THE LIST", judgeList]], timed = [["THE REPLAY", judgeReplay], ["A HALF DAY", judgeHalf], ["AT REST", judgeStill], ["THE OPENING", judgeOpening], ["REDUCED MOTION", judgeCalm], ["THE PHONE", judgePhone], ["THE STATES", judgeStates], ["THE LIVE RAIL", judgeRail]];
     for (const [name, judge] of [...(mine(2) ? touchable : []), ...(mine(3) ? timed : [])]) if (wanted(name)) { const t0 = Date.now(); eq(await judge(browser), [], name); console.log("  " + name.toLowerCase() + ": " + ((Date.now() - t0) / 1000).toFixed(1) + " s"); }
     if (mine(2) && wanted("AXE")) {
       const few = fieldWorld({ n: 200, seed: 9 }), one = "s=" + few.roster[3];
@@ -703,7 +709,7 @@ try {
       ["the counter for the whole session", "flows-field.js", [["tally: M.tally(S.session, to === null ? S.session.end : to) });\n    if (flip", "tally: M.tally(S.session, S.session.end) });\n    if (flip"]], by(judgeReplay), /counter/],
       ["a replay twice as fast", "flows-field.js", [["PLAY_S = 25", "PLAY_S = 12"]], by(judgeReplay), /25 seconds/],
       ["lines that cross the view at full strength", "flows-field.js", [["l.fade = fade;", "l.fade = 0;"]], by(judgeLines), /only passes through/],
-      ["a half day with a whole day's bar", "flows-field.js", [["HALF.has(day) ? 210 : 390", "390"]], by(judgeReplay), /half day/],
+      ["a half day with a whole day's bar", "flows-field.js", [["HALF.has(day) ? 210 : 390", "390"]], by(judgeHalf), /half day/],
       ["a loop that never rests", "flows-field.js", [["if (jobs.size) wake();\n  }", "wake();\n  }"]], by(judgeStill), /rest/],
       ["motion for a reader who asked for none", "flows-field.js", [["const still = () => UI.reduced();", "const still = () => false;"]], by(judgeCalm), /calm/],
       ["a sheet over the light it names", "flows-field.js", [["return S.small ? { x: S.W / 2, y: (r.top - p.top + 110) / 2 }", "return S.small ? { x: S.W / 2, y: S.H - 60 }"]], by(judgePhone), /phone/],
