@@ -129,7 +129,7 @@ const CHECKS = {
   async words({ patch } = {}) {
     const out = [], say = (page, want, name) => texts(page, "academyTitle", "skyNote", "skySay", "dashboardSummary", "heroPrimaryCta", "skyAside", "figLessons", "figSkills", "figDays", "figPoints").then((got) => { checks++; if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`${name}: ${JSON.stringify(got)}`); });
     const fresh = await open("fresh", { patch });
-    await say(fresh.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Begin with Foundations, lesson 1. Python runs in the page.", "Start Foundations · lesson 1", "Find your level", `0 of ${ALL.lessons}`, `0 of ${ALL.skills}`, "0", "0"], "a new reader");
+    await say(fresh.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Begin with Foundations, lesson 1. Python runs in the page.", "Start Foundations · lesson 1", "Find your level", "", "", "", ""], "a new reader, who meets no row of zeros");
     out.push(...fresh.errors);
     await fresh.ctx.close();
     const some = await open("some", { patch });
@@ -146,7 +146,7 @@ const CHECKS = {
     await say(whole.page, ["Econometrics Lab", null, "Every star is lit.", "Recall keeps them lit.", "Review OLS", null, `${ALL.lessons} of ${ALL.lessons}`, `${ALL.skills} of ${ALL.skills}`, "40", pointsOf("whole")], "a reader who has done it all");
     await whole.ctx.close();
     const placed = await open("fresh", { patch, extra: { placement: { band: "applied", score: 9, total: 15, completedDay: "2026-07-15", recommendedTopic: "did" } } });
-    await say(placed.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Your applied diagnostic result recommends DiD first.", "Start DiD · lesson 1", "Retake diagnostic", `0 of ${ALL.lessons}`, `0 of ${ALL.skills}`, "0", "0"], "a reader who took the diagnostic");
+    await say(placed.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Your applied diagnostic result recommends DiD first.", "Start DiD · lesson 1", "Retake diagnostic", "", "", "", ""], "a reader who took the diagnostic");
     await placed.ctx.close();
     return out;
   },
@@ -510,7 +510,7 @@ const CHECKS = {
     free();
     await late.page.waitForFunction(() => window.Auth.status() === "ready" && window.Auth.isSignedIn());
     await settled(late.page);
-    await late.page.waitForFunction(() => /^Next/.test(document.querySelector("#skySay").textContent), null, { timeout: 5000 }).catch(() => {});
+    await late.page.waitForFunction(() => /^Next/.test(document.querySelector("#skySay").textContent) && !/Synchronizing/.test(document.querySelector("#account").textContent), null, { timeout: 8000 }).catch(() => {});
     const ready = await state();
     if (ready.words !== "visible" || ready.say !== next("ols", 2)[0] || !/^A Reader Progress syncs across your devices\. Sign out Reset progress$/.test(ready.account)) out.push(`then the page is the reader's: ${JSON.stringify(ready)}`);
     out.push(...late.errors);
@@ -546,12 +546,12 @@ const WRONG = [
   ["arrows that lose the row", "keys", { [SKY]: [['if (e.key === "ArrowDown") to = beside(1)[Math.min(i, beside(1).length - 1)]', 'if (e.key === "ArrowDown") to = beside(1)[0]']] }],
   ["Escape that leaves the reader in a course", "keys", { [UI]: [['event.key === "Escape" && !document', 'event.key === "Esc" && !document']] }],
   ["a twin without its first course", "twin", { [UI]: [["root.replaceChildren(...ORDERED.map((topic) => {\n      const skills", "root.replaceChildren(...ORDERED.slice(1).map((topic) => {\n      const skills"]] }],
-  ["a keyboard that jumps up on a phone", "twin", { "lab/index.html": [['tabindex="-1" autofocus>84 skills', 'tabindex="-1">84 skills']] }],
+  ["a keyboard that jumps up on a phone", "twin", { "lab/index.html": [[' tabindex="-1" autofocus>', '>']] }],
   ["a path that is forgotten", "ways", { [UI]: [["    if (path) choosePath(path);\n", ""]] }],
   ["a path without its line", "ways", { [SKY]: [["if (from < end) beam(line.slice(from, Math.min(end, s.from)), 0.9 * big, 0.5, 0.62, \"ice\");", ""]] }],
   ["pictures begun again", "library", { [UI]: [["if (!ideas.size) mountIdeas(grid);", "for (const s of grid.querySelectorAll(\".lb-still\")) s.replaceWith(s.cloneNode()); mountIdeas(grid);"]] }],
-  ["a constellation behind the words", "room", { [UI]: [["keep: () => { const e = edge(); return tall() ? null : {", "keep: () => { const e = edge(); return true ? null : {"]] }, { sizes: ["t", "q"], worlds: ["long"] }],
-  ["names under each other on a phone", "room", { [SKY]: [["forecast: [0.505, 0.35, 104]", "forecast: [0.36, 0.35, 104]"]] }, { sizes: ["m"], worlds: ["some"] }],
+  ["a constellation behind the words", "room", { [UI]: [["keep: () => { const e = edge(); return tall() ? null : {", "keep: () => { const e = edge(); return true ? null : {"]] }, { sizes: ["q", "t"], worlds: ["some"] }],
+  ["names under each other on a phone", "room", { [SKY]: [["forecast: [0.505, 0.35, 104]", "forecast: [0.2, 0.35, 104]"]] }, { sizes: ["m"], worlds: ["some"] }],
   ["a sky that seats twelve", "soon", { [SKY]: [["if (ids.every((id) => sky.at[id])) return sky.at;", "return { ...Object.fromEntries(ids.map((id) => [id, [0.5, 0.5, 100]])), ...sky.at };"]] }, { sizes: ["d"] }],
   ["Play without a film", "soon", { [UI]: [["const on = filmed(topic);", "const on = true;"]] }, { sizes: ["d"] }],
   ["totals written by hand", "soon", { [UI]: [["META.reduce((sum, topic) => sum + topic.stages, 0)", "365"]] }, { sizes: ["m"] }],
