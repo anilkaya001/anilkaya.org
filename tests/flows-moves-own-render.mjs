@@ -8,6 +8,7 @@ import { formatFixed } from "../shared/flows-display-round.js";
 import { phaseAt } from "../shared/flows-freshness.js";
 import { earningsState } from "../shared/flows-horizon.js";
 import { phaseView } from "../shared/flows-live-worker.js";
+import { memberShell } from "../shared/flows-member-shell.js";
 import * as PAGES from "../shared/flows-pages.js";
 import { launch } from "./lib/browser.mjs";
 import * as FX from "./lib/moves-fixture.mjs";
@@ -24,7 +25,7 @@ const once = (src, from, to) => { const n = src.split(from).length - 1; if (n !=
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], dayOf = (d) => MONTHS[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10);
 const pct = (v, dp) => formatFixed(v, { dp, shift: 2, suffix: "%", plus: true }), signed = (v) => formatFixed(v, { dp: 1, plus: true }), DASH = "\u2014";
 const words = (t) => String(t).split(/(?<=[.!?;]) /).every((x) => x.trim().split(/\s+/).length <= 14);
-const HTML = PAGES.designShell(PAGES.movesPage({ username: "test" }), true);
+const HTML = PAGES.designShell(memberShell(PAGES.movesPage({ username: "test" }), { slug: "moves", on: true, exportOpen: true, exportsOn: true }), true);
 
 const LIST = FX.names(150), BODY = FX.universe(LIST), KNOWN = new Map(FX.decoded(BODY).map((k) => [k.t, k])), MARKET = "SPY", N = 251;
 const year = new Array(2 * (ATTRIB.YEAR_EDGE / ATTRIB.YEAR_STEP) + 2).fill(0);
@@ -136,7 +137,7 @@ const read = (w) => w.page.evaluate(() => {
     title: flat(id("mvHeroT")), count: flat(id("mvCount")), legend: flat(id("mvHeroM")), label: id("mvField").getAttribute("aria-label"), tails: [...document.querySelectorAll("#mvField .mv-tail")].map((g) => [...g.querySelectorAll("text")].map(flat)), note: flat(document.querySelector("#mvField .mv-priced")), line, H: last ? last.viewBox.baseVal.height : 0,
     head: flat(id("mvNowH")), cols: [...document.querySelectorAll("#mvNow .lx-th [data-k], #mvNow .lx-tb [role=columnheader]")].map(flat), rows: [...document.querySelectorAll("#mvNow .lx-tb .lx-tr")].filter((r) => r.getClientRects().length).map((r) => { const g = (k) => flat(r.querySelector('[data-k="' + k + '"]')); return { t: flat(r.querySelector(".lx-tk")), chg: g("chg"), own: g("own"), m: g("m"), how: g("how"), ev: g("ev"), sp: g("im"), td: g("td"), tone: (r.querySelector('[data-k="m"]') || { dataset: {} }).dataset.tone || null, label: r.querySelector(".lx-go").getAttribute("aria-label"), h: r.getBoundingClientRect().height }; }),
     card: { t: flat(id("mvCardT")), days: [...document.querySelectorAll(".mv-dn .lx-pair")].map(flat), parts: [...document.querySelectorAll(".mv-pt")].map((e) => [...e.children].map(flat)), kv: Object.fromEntries([...document.querySelectorAll(".mv-kvs .kv")].map((r) => [flat(r.querySelector("dt")), flat(r.querySelector("dd"))])), say: flat(document.querySelector('[data-k="say"]')), sig: flat(document.querySelector('[data-k="sig"]')) },
-    foot: flat(id("mvFnote")), side: se.scrollWidth - innerWidth, down: se.scrollHeight - innerHeight, cut,
+    panes: [...document.querySelectorAll("#mv .ui-mod")].filter((e) => e.getClientRects().length).length, foot: flat(id("mvFnote")), side: se.scrollWidth - innerWidth, down: se.scrollHeight - innerHeight, cut,
   };
 });
 
@@ -228,7 +229,10 @@ const WORLDS = {
     const w = await go({ own: () => ({ body: { status: "pending" } }) });
     await w.until(() => /nightly run/.test(document.getElementById("mvSay").textContent));
     const g = await read(w);
-    rule("A NIGHT WITH NO SPLIT YET says when it comes, and draws no name at zero", g.say === "The split of every name appears after the next nightly run." && g.retry.length === 0 && g.rows.length === 0 && g.tails.length === 0 && g.facts.length === 0 || (g.say === "The split of every name appears after the next nightly run." && g.rows.length === 0 && g.tails.length === 0));
+    rule("A NIGHT WITH NO SPLIT YET says when it comes, once, beside no empty frame and no name at zero", g.say === "The split of every name appears after the next nightly run." && g.retry.length === 0 && g.rows.length === 0 && g.tails.length === 0 && g.facts.length === 0 && g.panes === 0);
+    await w.page.click("#mvView .ui-seg-i:nth-of-type(1)");
+    await w.until(() => document.getElementById("mv").dataset.view === "field");
+    rule("and the other pictures stand as they did", (await read(w)).panes === 3);
     return w;
   },
   async failed(go, rule) {
@@ -236,7 +240,7 @@ const WORLDS = {
     const w = await go({ own: () => (down ? { status: 500, body: { error: { code: "x" } } } : { body: NIGHT }) });
     await w.until(() => /could not be read/.test(document.getElementById("mvSay").textContent));
     const g = await read(w);
-    rule("A READ THAT FAILED says so and offers another", g.say === "The split of every name could not be read. Retry" && g.retry.join() === "Retry");
+    rule("A READ THAT FAILED says so once and offers another", g.say === "The split of every name could not be read. Retry" && g.retry.join() === "Retry" && g.panes === 0);
     down = false;
     await w.page.evaluate(() => [...document.querySelectorAll("#mvSay button, #mvSay a")][0].click());
     if (!(await drawn(w))) { rule("a retry draws the view", false); return w; }
@@ -265,24 +269,25 @@ const WORLDS = {
     if (!(await drawn(w))) { rule("the view is drawn", false); return w; }
     await w.run(500);
     const g = await read(w), seg = () => w.page.evaluate(() => {
-      const s = document.querySelector("#mvView .ui-seg"), r = s.getBoundingClientRect(), tools = [...document.querySelectorAll(".mv-title .mv-tools button")].map((e) => e.getBoundingClientRect()).filter((q) => q.width);
+      const s = document.querySelector("#mvView .ui-seg"), r = s.getBoundingClientRect(), tools = [...document.querySelectorAll(".mv-title .mv-tools :is(button, summary)")].map((e) => e.getBoundingClientRect()).filter((q) => q.width), stamp = document.getElementById("mvStamp"), of = stamp.getBoundingClientRect();
       const all = [...s.querySelectorAll(".ui-seg-i")].map((b) => ({ q: b.getBoundingClientRect(), fits: b.scrollWidth <= b.clientWidth + 1 }));
       return {
         side: s.scrollWidth - s.clientWidth, wide: all.map((b) => Math.round(b.q.width * 10) / 10),
         all: all.map((b) => b.fits && b.q.left >= r.left - 1 && b.q.right <= r.right + 1 && b.q.width >= 43.5),
-        clear: r.left >= 0 && r.right <= innerWidth && tools.length > 1 && tools.every((q) => q.right <= innerWidth && (q.left >= r.right || q.top >= r.bottom || q.bottom <= r.top)),
+        stamp: [...stamp.querySelectorAll("span")].map((e) => ({ t: e.textContent, q: e.getBoundingClientRect() })).filter((e) => e.q.width && e.q.bottom <= of.bottom + 1).map((e) => ({ t: e.t, free: e.q.right <= of.right + 1 && tools.every((q) => e.q.right <= q.left + 4) })),
+        clear: r.left >= 0 && r.right <= innerWidth && tools.length === 3 && tools.every((q) => q.right <= innerWidth && (q.left >= r.right || q.top >= r.bottom || q.bottom <= r.top)),
       };
-    }), stands = (q) => q.side <= 0 && q.all.length === 4 && q.all.every(Boolean) && q.clear;
+    }), told = "Session " + dayOf(NIGHT.day), stands = (q, all = true) => q.side <= 0 && q.all.length === 4 && q.all.every(Boolean) && q.clear && q.stamp.length > 0 && q.stamp[0].t === told && q.stamp.every((e) => e.free) && (!all || q.stamp.length === 2);
     viewRules(rule, g, NIGHT, "on a phone: ");
     const first = await seg();
     if (SHOW && !stands(first)) console.log(390, JSON.stringify(first));
-    rule("ON A PHONE all four pictures stand in the switch, whole and a thumb wide, over rows a thumb tall", stands(first) && g.rows.every((r) => r.h >= 43.5));
+    rule("ON A PHONE all four pictures stand in the switch, whole and a thumb wide, the session's time beside the tools, over rows a thumb tall", stands(first) && g.rows.every((r) => r.h >= 43.5));
     for (const [width, height] of [[375, 667], [360, 740], [320, 568]]) {
       await w.page.setViewportSize({ width, height });
       await w.run(500);
       const q = await seg();
-      if (SHOW && !stands(q)) console.log(width, JSON.stringify(q));
-      rule("and on one " + width + " wide", stands(q) && (await read(w)).side <= 0);
+      if (SHOW && !stands(q, width >= 360)) console.log(width, JSON.stringify(q));
+      rule("and on one " + width + " wide", stands(q, width >= 360) && (await read(w)).side <= 0);
     }
     return w;
   },
@@ -301,7 +306,9 @@ const PLANTS = [
   ["last night's day on live rows", ["live"], { [MOVES]: (s) => once(s, '(b.live ? " \u00b7 " + F.time(b.readAt) : " \u00b7 at the close")', '" \u00b7 at the close"') }],
   ["a failed read with no way back", ["failed"], { [MOVES]: (s) => once(s, "S.ownRetry = true;", "") }],
   ["a night with no split drawn at zero", ["pending"], { [OWN]: (s) => once(s, 'const lack = (body) => (body && body.status === "ok" && Array.isArray(body.t) ? null :', 'const lack = (body) => (body && Array.isArray(body.t) ? null : body && body.status === "pending" ? "" :') }],
-  ["a view button narrower than a thumb", ["phone"], { [CSS]: (s) => once(s, "  .flows-body .mv .mv-view .ui-seg button { min-width: 44px; }\n", "") }],
+  ["a night with no split shown as three empty frames", ["pending"], { [CSS]: (s) => once(s, ", .mv[data-bare] > :not(.mv-title, .mv-lead)", "") }],
+  ["A SWITCH SQUEEZED BESIDE THE TOOLS, its words over one another", ["phone"], { [CSS]: (s) => once(s, "  .mv-view { flex: 1 0 100%; }\n", "") }],
+  ["a phone that never says which session it shows", ["phone"], { [CSS]: (s) => once(s, "  .mv .mv-stamp { display: block; flex: 1 1 0; height: 44px; line-height: 44px; white-space: normal; }\n", "") }],
   ["reports mixed into the list of the day", ["night"], { [MOVES]: (s) => once(s, "return { now: S.earn ? ev : ok.filter((x) => !x.event).sort(byA)", "return { now: S.earn ? ev : ok.slice().sort(byA)") }],
 ];
 for (const [name, , patch] of PLANTS) for (const [f, build] of Object.entries(patch)) ok(build(file(f)) !== file(f), `PLANTED, ${name}: the build applies`);

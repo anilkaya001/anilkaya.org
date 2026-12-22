@@ -180,7 +180,7 @@ const READ = (rgbOf) => {
     near: all(".dy-near").map((b) => ({ day: b.querySelector("b").firstChild.textContent, report: flat(b.querySelector("em")), far: flat(b.querySelector("span")), move: flat(b.querySelector("i")), on: b.getAttribute("aria-pressed"), counted: b.dataset.counted, h: b.getBoundingClientRect().height })),
     table: all(".dy-out tbody tr").map((t) => { const track = t.querySelector(".dy-track").getBoundingClientRect(), c = t.querySelector(".dy-chance").getBoundingClientRect(), a = t.querySelector(".dy-at").getBoundingClientRect(); return { cells: [...t.children].map(flat), tone: t.querySelector("b").dataset.tone || null, from: (c.left - track.left) / track.width, to: (c.right - track.left) / track.width, at: (a.left + a.width / 2 - track.left) / track.width }; }), find: flat(m.querySelector(".dy-find")), named: Boolean(m.querySelector('.dy-find[data-named="1"]')),
     sizes: all(".dy-fill .visually-hidden tbody tr").map((t) => [...t.children].map(flat)),
-    state: { days: all(".dy-state thead th").map(flat), rows: all(".dy-state tbody tr").map((t) => { const track = t.querySelector(".dy-track").getBoundingClientRect(), at = (s) => { const n = t.querySelector(s); if (!n) return null; const b = n.getBoundingClientRect(); return (b.left + b.width / 2 - track.left) / track.width; }; return { name: flat(t.querySelector("th")), now: flat(t.children[2]), then: flat(t.children[3]), a: at(".dy-at"), b: at(".dy-then") }; }), note: flat(m.querySelector(".dy-state .ls-key")), again: Boolean(m.querySelector(".dy-state .ui-btn")) },
+    state: { days: all(".dy-state thead th").map(flat), rows: all(".dy-state tbody tr").map((t) => { const track = t.querySelector(".dy-track").getBoundingClientRect(), at = (s) => { const n = t.querySelector(s); if (!n) return null; const b = n.getBoundingClientRect(); return (b.left + b.width / 2 - track.left) / track.width; }; return { name: flat(t.querySelector("th")), now: flat(t.children[2]), then: flat(t.children[3]), a: at(".dy-at"), b: at(".dy-then") }; }), note: flat(m.querySelector(".dy-state .ls-key")), again: Boolean(m.querySelector(".dy-state .ui-more")) },
     win: win && !win.hidden && line ? { head: flat(win.querySelector("h3")), sub: flat(win.querySelector(".ls-ph span")), W: line.viewBox.baseVal.width, H: line.viewBox.baseVal.height, texts: text(line), band: [num(line.querySelector(".dy-band"), "y"), num(line.querySelector(".dy-band"), "height")], line: all(".dy-in", line).flatMap((p) => [...p.getAttribute("d").matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map((q) => [Number(q[1]), Number(q[2])])), held: all(".dy-held", line).length } : null,
     down: scroller ? scroller.scrollHeight - scroller.clientHeight : 0, side: Math.max(box.scrollWidth - box.clientWidth, scroller ? scroller.scrollWidth - scroller.clientWidth : 0, document.documentElement.scrollWidth - innerWidth),
     out: inks.filter((n) => { const b = n.getBoundingClientRect(); return b.width && (b.left < r.left - 0.6 || b.right > r.right + 0.6); }).map((n) => flat(n).slice(0, 40)), cut: all("*").filter((n) => vis(n) && !n.closest("svg") && n.scrollWidth > n.clientWidth + 1 && /hidden|clip/.test(getComputedStyle(n).overflowX) && !n.matches(".ui-seg, .ls-tools")).map((n) => (n.className || n.tagName) + ": " + flat(n).slice(0, 40)),
@@ -365,7 +365,7 @@ const WORLDS = {
     sheetRules(rule, g, x, "its history failed: ", { fits: true });
     rule("A HISTORY THAT COULD NOT BE READ is not called missing, and can be asked for again", /^Its options history could not be read, so prices alone are compared\. ?Retry$/.test(g.state.note) && g.state.again);
     down = false;
-    await w.page.locator(".dy-state .ui-btn").click();
+    await w.page.locator(".dy-state .ui-more").click();
     await w.until(() => document.querySelectorAll(".dy-state tbody tr").length === 8);
     await w.run(900, 150);
     g = await read(w);
@@ -463,15 +463,22 @@ const WORLDS = {
     const w = await go({ size: "tablet", api: api() });
     if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
     sheetRules(rule, await read(w), X, "at 1024: ", { fits: true, short: true, bareLine: true });
+    await w.page.setViewportSize({ width: 900, height: 768 });
+    await w.run(600, 100);
+    const line = await w.page.evaluate(() => { const n = document.querySelector("#m-days .ls-say"); return { t: n.textContent, over: n.scrollWidth - n.clientWidth }; }), e = X.priced.reduce((b, p) => (Math.abs(p.sessions - 5) < Math.abs(b.sessions - 5) ? p : b)), figs = line.t.match(/^Priced \u00b1([\d.]+%) to (\w+ \d+); the year held (\d+%)\.$/);
+    if (SHOW) console.log("  at 900: " + JSON.stringify(line));
+    rule("WITH LESS ROOM THE FIRST LINE SAYS BOTH HALVES IN FEWER WORDS, and is never cut", line.over <= 0 && figs !== null && tells(figs[1], e.sd, 1) && figs[2] === dayOf(e.expiry) && figs[3] === pct(X.windows(e.sessions).filter((v) => Math.abs(v.move) <= e.sd).length / X.windows(e.sessions).length, 0));
     return w;
   },
   async wide(go, rule) {
-    const w = await go({ size: "wide", api: api() });
+    const w = await go({ size: "wide", api: api(), init: () => { window.__drawn = []; new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) { const c = m.target.closest && m.target.closest(".ftg-card"); if (String(n.nodeName).toLowerCase() === "svg" && c && /Days like this/.test(c.textContent)) window.__drawn.push([Number(n.getAttribute("height")), m.target.clientHeight, c.querySelectorAll(".lx-cells > *").length]); } }).observe(document, { childList: true, subtree: true }); } });
     await w.until(() => { const c = [...document.querySelectorAll(".ftg-card")].find((n) => /Days like this/.test(n.textContent)); return Boolean(c && c.querySelector("svg .dy-band")); });
     await w.run(600, 150);
     const c = await w.page.evaluate(() => { const n = [...document.querySelectorAll(".ftg-card")].find((k) => /Days like this/.test(k.textContent)); if (!n) return null; const flat = (q) => { const e = n.querySelector(q); return e ? e.textContent.replace(/\s+/g, " ").trim() : null; }; return { sub: flat(".ftg-sub"), fig: flat(".ftg-f"), unit: flat(".ftg-u"), foot: flat(".ftg-foot"), cells: [...n.querySelectorAll(".lx-cells > *")].map((e) => [...e.children].map((k) => k.textContent.trim())), line: [...n.querySelectorAll(".dy-in")].flatMap((p) => [...p.getAttribute("d").matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)]).length }; });
     const e = X.priced.reduce((b, p) => (Math.abs(p.sessions - 5) < Math.abs(b.sessions - 5) ? p : b)), list = X.windows(e.sessions), into = list.filter((v) => Math.abs(v.move) <= e.sd), held = list.filter((v) => v.report);
     rule("ON A LARGE SCREEN THE YEAR HAS ITS OWN CARD among the others, with the sheet's own figures", c !== null && c.sub === "the year against " + dayOf(e.expiry) && c.fig === pct(into.length / list.length, 0) && c.unit === "of " + e.sessions + "-session windows inside" && c.line === list.length && c.cells.length === 3 && tells(c.cells[0][1].slice(1), e.sd, 1) && c.cells[1][1] === String(Math.floor(list.length / e.sessions)) && c.cells[2][1] === held.filter((v) => Math.abs(v.move) <= e.sd).length + " of " + held.length);
+    const drawn = await w.page.evaluate(() => window.__drawn);
+    rule("THE CARD'S PICTURE IS DRAWN AFTER ITS FIGURES, at the height they leave it, so nothing is printed over them", drawn.length > 0 && drawn.every(([tall, box, cells]) => Math.abs(tall - box) <= 1 && cells === 3));
     if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
     sheetRules(rule, await read(w), X, "at 2560: ", { fits: true });
     return w;
@@ -516,13 +523,14 @@ const PLANTS = [
   ["a report due before the expiry left unsaid", ["due"], { [SCRIPT]: (s) => once(s, "const soon = R.next !== null && R.next <= e.sessions,", "const soon = false,") }],
   ["a gap where the year's line belongs", ["page"], { [SHEET]: (s) => once(s, "#ftGrid .dy-win { min-height: 156px; }", "#ftGrid .dy-win { max-height: 48px; }") }],
   ["a link that lands above the sheet", ["page"], { "/assets/js/flows-ticker.js": (s) => once(s, "    grown.observe(gridEl);\n", "") }],
-  ["the first line cut to its first half at 1024", ["tablet"], { [SCRIPT]: (s) => once(s, ' + " of the time.", "Priced \\u00b1" + F.pct(e.sd, 1) + " to " + F.day(e.expiry) + "; the year held " + F.pct(w.share, 0) + "."]', ' + " of the time."]') }],
+  ["the first line cut where there is less room", ["tablet"], { [SCRIPT]: (s) => once(s, ' + " of the time.", "Priced \\u00b1" + F.pct(e.sd, 1) + " to " + F.day(e.expiry) + "; the year held " + F.pct(w.share, 0) + "."]', ' + " of the time."]') }],
   ["a phone's sessions too short to press", ["phone"], { [SHEET]: (s) => once(s, "  .dy-near { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; }\n", "  .dy-near { grid-template-columns: minmax(0, 1fr) auto; min-height: 0; padding-block: 0; }\n") }],
   ["the large card counts another horizon", ["wide"], { [SCRIPT]: (s) => once(s, "i = R ? opening(R.priced) : -1", "i = R ? R.priced.length - 1 : -1") }],
+  ["the card's picture drawn before its figures, and over them", ["wide"], { [NAME]: (s) => once(once(s, "      v.draw(el);\n", ""), '      put1(".ftg-foot", v.foot);\n', '      v.draw(el);\n      put1(".ftg-foot", v.foot);\n') }],
   ["marks lost in forced colours", ["forced"], { [SHEET]: (s) => once(s, "  .dy-track .dy-chance, .dy-k.is-year i { background: GrayText; }\n", "  .dy-track .dy-chance { background: CanvasText; }\n") }],
 ];
 for (const [name, , patch] of PLANTS) for (const [f, build] of Object.entries(patch)) ok(build(file(f)) !== file(f), `PLANTED, ${name}: the build applies`);
-void NAME; void CLOSED;
+void CLOSED;
 
 const need = Object.keys(WORLDS).filter((n) => !ONLY || ONLY.test(n));
 const browser = need.length || (ONLY && ONLY.test("plants")) ? await launch() : null;

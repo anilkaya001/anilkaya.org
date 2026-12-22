@@ -314,7 +314,7 @@
     n.dataset.info = UI.info(() => {
       const c = n.lnc || {}, info = n.parentNode && n.parentNode.lnInfo, own = info && typeof info[id] === "function" ? info[id]() || {} : {};
       if (c.split && c.split.info) return c.split.info(c);
-      const again = c.again ? h("button", { class: "ui-btn", type: "button", onclick: (e) => { e.currentTarget.disabled = true; c.again(); } }, "Retry") : null;
+      const again = c.again ? h("button", { class: "ui-more", type: "button", onclick: (e) => { e.currentTarget.disabled = true; c.again(); } }, "Retry") : null;
       return { node: again, asOf: c.live && NOW.row ? F.time(NOW.row.at) : null, title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || [c.lack, c.lead].filter(Boolean).join(" ") || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
     });
     return n;
@@ -698,7 +698,7 @@
   function days(c, cd, X) {
     const el = h("div", { class: "lx-plot lx-bleed lx-cardplot" }, h("p", { class: "ln-wait" }, "Reading the year."));
     Promise.all([UI.defer("sheets"), UI.defer("days", { el, label: "The year of windows" })]).then(() => window.FlowsUI.daysLike && window.FlowsUI.daysLike.ready).then(() => {
-      const box = el.closest(".ftg-card"), D = window.FlowsUI.daysLike, v = box && D ? D.card(el, { card: cd, cardX: X, eng: cd.engine, hist: null }) : null;
+      const box = el.closest(".ftg-card"), D = window.FlowsUI.daysLike, v = box && D ? D.card({ card: cd, cardX: X, eng: cd.engine, hist: null }) : null;
       if (!box) return;
       const put1 = (q, t) => { const n = box.querySelector(q); if (n) n.textContent = t; };
       put1(".ftg-sub", v ? v.sub : "");
@@ -709,6 +709,7 @@
       put1(":scope > .visually-hidden", c.title + ", " + v.sub + ". " + v.fig + " " + v.unit + ". " + v.foot);
       const row = box.querySelector(".lx-cells");
       if (row) row.replaceChildren(...v.cells.map((x) => cell(...x)));
+      v.draw(el);
     });
     return el;
   }

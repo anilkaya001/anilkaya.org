@@ -328,7 +328,7 @@
             return h("tr", { title: q.left.includes(id) ? "Left out: on record for too few sessions." : null }, h("th", { scope: "row" }, label), h("td", null, h("span", { class: "dy-track is-state", "aria-hidden": "true" }, fin(w) ? h("i", { class: "dy-then", style: { "--a": String(place(w)) } }) : null, fin(z) ? h("i", { class: "dy-at", style: { "--a": String(place(z)) } }) : null)),
               h("td", null, figure(id, now, R.input, F) || DASH), h("td", { class: "ls-dim" }, (c && figure(id, c, R.input, F)) || DASH));
           }))),
-        ...(bare ? [h("p", { class: "ls-key" }, bare.text, bare.again ? h("button", { type: "button", class: "ui-btn", onclick: again }, "Retry") : null)] : []));
+        ...(bare ? [h("p", { class: "ls-key" }, bare.text, bare.again ? h("button", { type: "button", class: "ui-more", onclick: again }, "Retry") : null)] : []));
     }
 
     function again() {
@@ -349,12 +349,12 @@
     return true;
   }
 
-  function card(el, x) {
+  function card(x) {
     const R = readOf(x), i = R ? opening(R.priced) : -1, e = i < 0 ? null : R.priced[i], w = e ? inside(R, e) : null;
     if (!w || w.share === null) return null;
     const n = many(e.sessions, "session");
-    stage(el, (host, W, H) => drawYear(host, W, H, windowsAt(R, e), e.sd, { card: true, label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside" }));
-    return { sub: "the year against " + F.day(e.expiry), fig: F.pct(w.share, 0), unit: "of " + e.sessions + "-session windows inside", cells: [["Priced", "\u00b1" + F.pct(e.sd, 1)], ["Separate", String(w.separate)], ["On a report", w.held ? w.heldInside + " of " + w.held : DASH]], foot: "Options price \u00b1" + F.pct(e.sd, 1) + " over " + n + "; " + w.inside + " of " + w.windows + " windows stayed inside" };
+    const draw = (el) => stage(el, (host, W, H) => drawYear(host, W, H, windowsAt(R, e), e.sd, { card: true, label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside" }));
+    return { draw, sub: "the year against " + F.day(e.expiry), fig: F.pct(w.share, 0), unit: "of " + e.sessions + "-session windows inside", cells: [["Priced", "\u00b1" + F.pct(e.sd, 1)], ["Separate", String(w.separate)], ["On a report", w.held ? w.heldInside + " of " + w.held : DASH]], foot: "Options price \u00b1" + F.pct(e.sd, 1) + " over " + n + "; " + w.inside + " of " + w.windows + " windows stayed inside" };
   }
 
   const info = () => ({ title: "Days like this", lead: "The sessions most like the last one this past year, and what followed.", sections: [

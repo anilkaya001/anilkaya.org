@@ -354,7 +354,7 @@
     const read = readAt && F.trtDay(readAt) ? fday(F.trtDay(readAt)) + " " + F.time(readAt) : DASH;
     const text = (S.view === "own" ? stampOwn(M.own) : M.live ? "Live roster, session " + fday(M.live.session) : "Session " + (S.day ? fday(S.day) : DASH) + " · read " + read) + (S.frozen ? " · Frozen at " + F.time(S.frozenAt) : "");
     const stamp = $("mvStamp");
-    if (stamp.textContent !== text) stamp.textContent = text;
+    if (stamp.textContent !== text) stamp.replaceChildren(...text.split(/(?= · )/).map((t) => el("span", "", t)));
     stamp.title = S.frozen ? FROZEN_LINE : "";
     statusEl.textContent = M.all.length ? "Measured " + M.all.length + " names." + (S.frozen ? " " + FROZEN_LINE : "") : "No name could be measured.";
   }
@@ -421,6 +421,7 @@
   function paintHero(M) {
     const v = S.view;
     $("mv").dataset.view = v;
+    $("mv").toggleAttribute("data-bare", v === "own" && !M.own && Boolean(S.ownWhy));
     for (const [id, on] of [["mvField", v === "own" ? "own" : "field"], ["mvPlot", "scales"], ["mvSecBox", "sectors"]]) $(id).hidden = v !== on;
     $("mvHeroT").textContent = v === "own" ? "On its own" : v === "scales" ? "Two scales" : v === "sectors" ? "Sectors" : "Every name";
     readField(null);

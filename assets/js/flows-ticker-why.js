@@ -53,7 +53,7 @@
   }
 
   const LACK = Object.freeze({
-    market: (t) => t + " is the market here: every other name is split against it.", absent: () => "Not in tonight\u2019s relations.", short: () => "Its split needs 120 sessions on record.", thin: () => "Tonight\u2019s relations could not be read.",
+    market: (t) => t + " is the market here: every other name is split against it.", absent: () => "Not in tonight\u2019s relations.", short: () => "Its split needs 120 sessions on record.", thin: () => "Tonight\u2019s split has too few sessions.",
     unreadable: () => "Tonight\u2019s relations could not be read.", pending: () => "The split appears after the next nightly run.", unsplit: () => "The split appears after the next nightly run.", unpriced: () => "No close for this session, so nothing to split.", failed: () => "The split could not be read.",
   });
   function lackOf(body, sessions) {
@@ -117,7 +117,7 @@
     const name = (id) => (id === "market" ? "The market" : id === "group" ? label : id === "own" ? own : "Beyond the market" + after);
     const row = (p, i) => h("div", { class: "wy-row", "data-part": p.id }, h("dt", null, name(p.id)), h("dd", { class: "wy-fig" }, h("b", { "data-tone": p.sure === false ? null : tone(p.v) }, pct(p.v)), p.span === null ? null : h("span", null, "\u00b1 " + F.px(p.span / 100, 2))),
       h("dd", { class: "wy-track", "aria-hidden": "true", style: { "--z": String(fall.zero) } }, h("i", { "data-tone": tone(p.v), "data-sure": p.sure === false ? "0" : "1", style: { "--a": String(fall.steps[i].a), "--b": String(fall.steps[i].b) } }), p.span === null ? null : h("u", { style: { "--a": String(fall.steps[i].lo), "--b": String(fall.steps[i].hi) } })),
-      ...((lines) => (lines.length ? [h("dd", { class: "wy-how" }, lines.join(" "))] : []))([p.id === "own" || p.id === "rest" ? priced(ctx.report, F) : null, how[i]].filter(Boolean)));
+      ...((lines) => (lines.length ? [h("dd", { class: "wy-how" }, ...lines.flatMap((t, i) => (i ? [" ", h("span", null, t)] : [h("span", null, t)])))] : []))([p.id === "own" || p.id === "rest" ? priced(ctx.report, F) : null, how[i]].filter(Boolean)));
     const list = h("dl", { class: "wy-fall" }, s.parts.map(row), h("div", { class: "wy-row is-total" }, h("dt", null, ticker), h("dd", { class: "wy-fig" }, h("b", { "data-tone": tone(s.move) }, pct(s.move)), ctx.size ? h("span", null, ctx.size) : null),
       h("dd", { class: "wy-track", "aria-hidden": "true", style: { "--z": String(fall.zero) } }, h("i", { "data-tone": tone(s.move), "data-sure": "1", style: { "--a": String(fall.total.a), "--b": String(fall.total.b) } }))));
     const open = s.parts.some((p) => p.sure === false), says = told(s, ticker, F), late = s.live && ctx.open && Date.now() - Date.parse(s.readAt) > WHY.LATE_MS;

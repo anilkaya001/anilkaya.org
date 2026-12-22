@@ -41,11 +41,12 @@ export const strips = (rows, readAt, session = DAY) => ({
   rows: Object.fromEntries(Object.entries(rows).map(([t, [px, prev]]) => [t, STRIP_FIELDS.map(([n]) => (n === "px" ? px : n === "prev" ? prev : n === "chg" ? px / prev - 1 : null))])),
 });
 
-export async function openName(browser, { size = "desk", now = CLOSED, api = () => null, patch = {}, gone = [], ticker = T, hash = "", html = PAGE, media = {}, hold = {} } = {}) {
+export async function openName(browser, { size = "desk", now = CLOSED, api = () => null, patch = {}, gone = [], ticker = T, hash = "", html = PAGE, media = {}, hold = {}, init = null } = {}) {
   const [width, height] = SIZE[size] || size, touch = size === "phone";
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: "reduce", ...media }), page = await ctx.newPage();
   const W = { page, errors: [], asked: [], now: () => now + (W.gone || 0), close: () => ctx.close() };
   page.setDefaultTimeout(30000);
+  if (init) await page.addInitScript(init);
   page.on("pageerror", (e) => W.errors.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|WebSocket connection/.test(m.text())) W.errors.push(m.text()); });
   await page.route("**/*", async (route) => {

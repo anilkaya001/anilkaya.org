@@ -65,7 +65,7 @@ function battery(W) {
   rule("rows are asked for again a minute after the next are due, and never more than once a minute", W.due(live(6), now, true) === 10 * 6e4 && W.due(live(15.5), now, true) === 6e4 && W.due(live(300), now, true) === 6e4);
   rule("in the session a night's split is asked again in five minutes, and nothing is asked once the market is closed", W.due({ live: false }, now, true) === 5 * 6e4 && W.due(null, now, true) === 5 * 6e4 && W.due(live(300), now, false) === null);
 
-  const TOLD = { market: "SPY is the market here: every other name is split against it.", absent: "Not in tonight\u2019s relations.", thin: "Tonight\u2019s relations could not be read.", unreadable: "Tonight\u2019s relations could not be read.", pending: "The split appears after the next nightly run." };
+  const TOLD = { market: "SPY is the market here: every other name is split against it.", absent: "Not in tonight\u2019s relations.", thin: "Tonight\u2019s split has too few sessions.", unreadable: "Tonight\u2019s relations could not be read.", pending: "The split appears after the next nightly run." };
   rule("EACH ABSENCE HAS ITS OWN SENTENCE", Object.entries(TOLD).every(([k, v]) => W.LACK[W.lackOf({ status: k, split: null }, 251)]("SPY") === v));
   rule("the hundred and twenty sessions are named only for a name that is short of them", W.lackOf({ status: "absent" }, 120) === "short" && W.lackOf({ status: "absent" }, 121) === "absent" && /120 sessions/.test(W.LACK.short("X")));
   rule("a night with no split, a name with no close and a failed read are three things", W.lackOf({ status: "ok", split: null }, 251) === "unsplit" && W.lackOf({ status: "ok", split: { status: "unpriced" } }, 251) === "unpriced" && W.lackOf(null, 251) === "failed" && W.lackOf({ status: "constructor" }, 251) === "failed" && W.lackOf({ status: "ok", split: { status: "ok" } }, 251) === null);
@@ -130,7 +130,7 @@ const pop = (page) => page.evaluate((rgbOf) => {
   const rgb = new Function("return " + rgbOf)(), q = (s) => [...p.querySelectorAll(s)], flat = (n) => n.textContent.replace(/\s+/g, " ").trim(), r = p.getBoundingClientRect(), lum = (c) => c.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
   const under = getComputedStyle(p).backgroundColor, ground = lum(rgb(under)), faint = q(".wy-pop :is(dt, dd, b, span, p, h4, th, td, li, a, button)").filter((n) => [...n.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim()) && !n.closest(".visually-hidden")).map((n) => [flat(n).slice(0, 30), (lum(rgb(getComputedStyle(n).color, under)) + 0.05) / (ground + 0.05)]).filter((x) => x[1] < 4.5);
   return {
-    title: p.querySelector("h3").textContent, when: q(".ui-pill").map(flat).join(), lead: q(".ui-lead").map(flat).join(" "), retry: q(".ui-btn").map(flat), faint,
+    title: p.querySelector("h3").textContent, when: q(".ui-pill").map(flat).join(), lead: q(".ui-lead").map(flat).join(" "), retry: q(".ui-more").map(flat), faint,
     rows: q(".wy-row").map((n) => { const track = n.querySelector(".wy-track"), t = track.getBoundingClientRect(), i = track.querySelector("i"), b = i.getBoundingClientRect(), u = track.querySelector("u"), s = u && u.getBoundingClientRect(), how = n.querySelector(".wy-how"); return { name: n.querySelector("dt").textContent, said: n.querySelector(".wy-fig b").textContent, tone: n.querySelector(".wy-fig b").dataset.tone || null, side: n.querySelector(".wy-fig span") ? n.querySelector(".wy-fig span").textContent : null, how: how ? flat(how) : null, sure: i.dataset.sure, hollow: getComputedStyle(i).backgroundImage === "none" && getComputedStyle(i).backgroundColor === "rgba(0, 0, 0, 0)", a: (b.left - t.left) / t.width, b: (b.right - t.left) / t.width, lo: s ? (s.left - t.left) / t.width : null, hi: s ? (s.right - t.left) / t.width : null, total: n.classList.contains("is-total") }; }),
     says: q(".wy-say").map(flat), keys: q(".wy-key").map(flat), shares: q(".wy-usual li").map(flat), widths: q(".wy-share i").map((n) => n.getBoundingClientRect().width), head: q(".wy-h").map(flat),
     names: q(".wy-tb tbody tr").map((n) => [n.querySelector("a").textContent, n.children[1].textContent, n.querySelector("td b").textContent, n.querySelector("a").getAttribute("href"), n.querySelector("a").getBoundingClientRect().height]), go: q(".wy-go > *").map((n) => [flat(n), n.getAttribute("href"), n.getBoundingClientRect().height]),
@@ -244,6 +244,8 @@ const WORLDS = {
     if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
     const p = await press(w), own = p && p.rows.find((r) => /^Its own/.test(r.name));
     rule("ON THE DAY A NAME ANSWERS ITS REPORT the own part says so, with the date and the move options priced", s.split.reacted === true && Boolean(own) && own.name === "Its own, after the report of Aug 21" && own.how.startsWith("Reported after the close; options priced \u00b15.9%."));
+    const parts = await w.page.evaluate(() => { const n = [...document.querySelectorAll(".wy-row")].find((r) => /^Its own/.test(r.textContent)); return [...n.querySelectorAll(".wy-how span")].map((e) => e.getClientRects().length); });
+    rule("its two sentences break between them and not inside one", parts.length === 2 && parts.every((k) => k === 1));
     const c = await cell(w.page), top = s.split.parts.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0].id;
     rule("and so do the cell's own words, whole", c !== null && c.whole && (top !== "own" || /report$/.test(c.words)));
     return w;
@@ -265,7 +267,7 @@ const WORLDS = {
   },
   async states(open, rule) {
     const errors = [];
-    for (const [name, body, says] of [["absent", { status: "absent" }, "Not in tonight\u2019s relations."], ["thin", { status: "thin" }, "Tonight\u2019s relations could not be read."], ["unreadable", { status: "unreadable" }, "Tonight\u2019s relations could not be read."], ["pending", { status: "pending" }, "The split appears after the next nightly run."], ["market", { status: "market" }, T + " is the market here: every other name is split against it."]]) {
+    for (const [name, body, says] of [["absent", { status: "absent" }, "Not in tonight\u2019s relations."], ["thin", { status: "thin" }, "Tonight\u2019s split has too few sessions."], ["unreadable", { status: "unreadable" }, "Tonight\u2019s relations could not be read."], ["pending", { status: "pending" }, "The split appears after the next nightly run."], ["market", { status: "market" }, T + " is the market here: every other name is split against it."]]) {
       const w = await open({ api: night({ ...body, ticker: T, split: null }) });
       await calm(w);
       await w.run(1500);
@@ -284,7 +286,7 @@ const WORLDS = {
     const p = await press(w);
     rule("A READ THAT FAILED says so and offers another", p !== null && p.lead.startsWith("The split could not be read.") && p.retry.join() === "Retry");
     fail = false;
-    await w.page.evaluate(() => document.querySelector("#fxPop .ui-btn").click());
+    await w.page.evaluate(() => document.querySelector("#fxPop .ui-more").click());
     await drawn(w);
     await w.run(600);
     panel(rule, await pop(w.page), NIGHT.split, "after a retry, in the popover still open: ");
@@ -339,6 +341,7 @@ const WORLDS = {
 };
 
 const PLANTS = [
+  ["two sentences run together and broken anywhere", ["report"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-how span { display: inline-block; }\n', "") }],
   ["every bar drawn upward", ["night"], { [NAME]: (s) => once(s, "y: f1((m.v >= 0 ? mid - len : mid)", "y: f1((mid - len)") }],
   ["an undecided sign drawn as firmly as any", ["mixed"], { [SCRIPT]: (s) => once(s, 'sure: p.sure !== false, tone: tone(p.v)', "sure: true, tone: tone(p.v)") }],
   ["AN UNDECIDED PART WITH A SOLID BAR IN THE SPLIT", ["mixed"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-track i[data-sure="0"] { border: 1px solid var(--label-3); background: none; }\n', "") }],
