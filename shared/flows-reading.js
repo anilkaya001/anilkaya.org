@@ -284,9 +284,11 @@ function bookAgainstFlip(v) {
 
 function signUnsettled(v) {
   const side = bookAgainstFlip(v);
-  return side === null ? null : {
+  if (side === null) return null;
+  const [summed, here] = side === "above" ? ["short", "long"] : ["long", "short"];
+  return {
     evidence: ["options.engine.gex.book", "options.engine.level.flip", "price.last"],
-    sentence: "Dealer gamma has no settled sign: the strikes sum to " + v.show("options.engine.gex.book") + ". Yet price is " + side + " the flip at " + v.show("options.engine.level.flip") + ", the " + (side === "above" ? "long" : "short") + " side.",
+    sentence: "Dealer gamma has no settled sign: " + summed + " summed by strike, " + here + " at this price. Strikes sum to " + v.show("options.engine.gex.book") + "; price is " + side + " the flip at " + v.show("options.engine.level.flip") + ".",
   };
 }
 

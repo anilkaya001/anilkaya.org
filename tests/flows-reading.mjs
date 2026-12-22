@@ -868,12 +868,12 @@ const repairBattery = (Rx) => {
 {
   const m = BASES.momentum, short = ["options.engine.gex.book", { v: -1.76e6, unit: "usd", display: "−$1.76M per 1% move" }], long = ["options.engine.gex.book", { v: 1.76e6, unit: "usd", display: "$1.76M per 1% move" }], over = ["options.engine.level.flip", { v: 131, display: "$131.00" }];
   const state = (v) => ["options.state", { v }], CITES = ["options.engine.gex.book", "options.engine.level.flip", "price.last"];
-  const ABOVE = "Dealer gamma has no settled sign: the strikes sum to −$1.76M per 1% move. Yet price is above the flip at $124.00, the long side.";
-  const BELOW = "Dealer gamma has no settled sign: the strikes sum to $1.76M per 1% move. Yet price is below the flip at $131.00, the short side.";
+  const ABOVE = "Dealer gamma has no settled sign: short summed by strike, long at this price. Strikes sum to −$1.76M per 1% move; price is above the flip at $124.00.";
+  const BELOW = "Dealer gamma has no settled sign: long summed by strike, short at this price. Strikes sum to $1.76M per 1% move; price is below the flip at $131.00.";
   const battery = (M) => {
     const bad = [], want = (c, name) => { if (!c && !bad.includes(name)) bad.push(name); };
     const read = (d) => { const tags = M.heldTags(d), fb = M.readingFallback(d, tags); return { tags, fb, all: ["now"].map(() => ["now", fb.now]).concat(...["drivers", "tensions", "watch"].map((k) => fb[k].map((x) => [k, x]))).filter(([, x]) => x) }; };
-    const signs = (r) => r.all.filter(([, x]) => /net short gamma|net long gamma|strikes sum|settled sign/.test(x.text));
+    const signs = (r) => r.all.filter(([, x]) => /net short gamma|net long gamma|strikes sum|settled sign/i.test(x.text));
     for (const [name, d, code, text] of [
       ["a squeeze over a short book, price above the flip", withFacts(m, [state("squeeze"), short]), "dealer-short-gamma", ABOVE],
       ["a transitional state over a short book, price above the flip", withFacts(m, [state("transitional"), short]), "dealer-short-gamma", ABOVE],
@@ -884,6 +884,7 @@ const repairBattery = (Rx) => {
       want(said.length > 0 && said[0][0] === "drivers" && said[0][1].tag === code && said[0][1].text === text && tag && tag.sentence === text, "it leads with the disagreement and names both readings");
       want(said.length > 0 && said[0][1].cites.join() === CITES.join(), "it cites the sum, the flip and the price");
       want(said.every(([, x]) => x.text.split(/(?<=\.) /).every((q) => q.split(/\s+/).length <= 14)), "fourteen words a sentence");
+      want(said.length > 0 && /^[^.]*settled sign: (?:short|long) [^.]*, (?:long|short) [^.]*\. /.test(said[0][1].text), "its first sentence, all a short rail keeps, holds both signs");
       const prompt = M.promptForReading(d, r.tags);
       want(prompt.user.includes(text) && !/net short gamma|net long gamma/.test(prompt.user), "the model is handed the same claim and no settled one");
       const v = M.vetReading(JSON.stringify({ now: r.fb.now, drivers: r.fb.drivers, tensions: r.fb.tensions, watch: r.fb.watch, unknown: r.fb.unknown, tags: r.fb.tags }), d, r.tags, { shown: new Set([...prompt.shown, ...r.all.flatMap(([, x]) => x.cites)]) });
@@ -904,7 +905,7 @@ const repairBattery = (Rx) => {
     ["the book called net short whatever the flip says", "      if (!bySate && !byBook) return null;\n      if (split !== null) return split;\n", "      if (!bySate && !byBook) return null;\n", "it leads with the disagreement and names both readings"],
     ["a pinned state that keeps its long book", "(gex !== null && gex < 0)) return null;\n      if (split !== null) return split;\n", "(gex !== null && gex < 0)) return null;\n", "it leads with the disagreement and names both readings"],
     ["the disagreement said twice", "const split = has(\"dealer-short-gamma\") || has(\"dealer-pinned\") ? null : signUnsettled(v);", "const split = signUnsettled(v);", "one claim"],
-    ["the sides changed over", "(side === \"above\" ? \"long\" : \"short\")", "(side === \"above\" ? \"short\" : \"long\")", "it leads with the disagreement and names both readings"],
+    ["the signs changed over", "side === \"above\" ? [\"short\", \"long\"] : [\"long\", \"short\"]", "side === \"above\" ? [\"long\", \"short\"] : [\"short\", \"long\"]", "it leads with the disagreement and names both readings"],
     ["the price left out of the evidence", "evidence: [\"options.engine.gex.book\", \"options.engine.level.flip\", \"price.last\"],", "evidence: [\"options.engine.gex.book\", \"options.engine.level.flip\"],", "it cites the sum, the flip and the price"],
     ["the disagreement lost where no dealer situation is held", "if (split !== null) add(split.sentence, split.evidence);", "", "with no dealer situation held it is said once, among the tensions"],
     ["every flip a disagreement", "book > 0 === px > flip) return null;", "false) return null;", "where both readings agree the book keeps its sign and the flip its line"],

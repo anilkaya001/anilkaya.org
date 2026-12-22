@@ -288,8 +288,12 @@ async function surfaceView(size, o = {}) {
     await settle(p.page, "#ftGTabs");
     await p.page.locator("#ftGTabs button", { hasText: "Surface" }).first().click();
     await settle(p.page, ".ftsf .ftsf-cv > canvas[data-labels]");
+    const early = await lookSurface(p.page);
+    await p.page.waitForFunction(() => document.querySelector(".ftsf-touch") && !document.querySelector(".ftsf-touch[aria-busy]"), null, { timeout: 90000 }).catch(() => early.push("the chances of touching a wall never arrive"));
+    for (let i = 0; i < 6; i++) { await p.page.clock.runFor(100); await p.page.waitForTimeout(40); }
+    if (!(await p.page.evaluate(() => document.querySelectorAll(".ftsf-touch-g .ftsf-touch-r").length))) early.push("the table of touching a wall has no row: " + await p.page.evaluate(() => (document.querySelector(".ftsf-touch") || { textContent: "none" }).textContent.slice(0, 90)));
     await shot(p.page, "surface-" + size);
-    const bad = await lookSurface(p.page), open1 = p.page.locator(".ftsf-ctl button[aria-haspopup='dialog']");
+    const bad = [...new Set(early.concat(await lookSurface(p.page)))], open1 = p.page.locator(".ftsf-ctl button[aria-haspopup='dialog']");
     if (await open1.count() !== 1) return bad.concat("the Surface view opens its figures", p.errors);
     await open1.click();
     const seen = await p.page.evaluate(() => { const d = document.querySelector("dialog[open]"); return d ? d.querySelectorAll("table tbody tr").length : -1; });
