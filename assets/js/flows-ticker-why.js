@@ -82,8 +82,8 @@
 
   function lines(s, o) {
     const words = wordings(s), late = s.live && o.open && o.now - Date.parse(s.readAt) > WHY.CADENCE_MS + WHY.SLACK_MS, day = s.day === o.day ? null : o.short(s.day);
-    if (day) return words.map((w) => day + ": " + w);
-    if (late) return words.map((w) => o.clock(s.readAt) + ": " + w);
+    const dated = day || (late ? o.clock(s.readAt) : null);
+    if (dated) return words.map((w) => dated + ": " + w).concat(dated);
     return s.live ? words.map((w) => w + " \u00b7 " + o.clock(s.readAt)).concat(words) : words;
   }
 
