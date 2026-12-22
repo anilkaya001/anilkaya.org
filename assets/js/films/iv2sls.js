@@ -154,7 +154,7 @@
       through(p, s, box, f, s.g.mx, s.g.my, s.b, { tone: "ice", w: thick(box), core: 2 * (1 - wrong), glow: 1 - wrong, heat: 0.7 });
       p.me(f.X(mix(s.x[s.mine], s.z[s.mine] ? s.g.x1 : s.g.x0, q)), f.Y(mix(s.y[s.mine], s.z[s.mine] ? s.g.y1 : s.g.y0, q)));
       p.label("lost", f.X(s.g.x0) - (box.small ? 14 : 20), f.Y(s.g.y0) - 12, "lost", { align: "r", up: true, hot: true, k: q }).label("won", f.X(s.g.x1) + (box.small ? 10 : 14), f.Y(s.g.y1) + 12, "won", { hot: true, k: q });
-      p.label("slope", e[0] - 6, e[1] - 8, (wrong > 0.5 ? "line " : "two stages ") + signed(s.b, 2), { align: "r", up: true, hot: true, tone: wrong > 0.5 ? "amber" : "ice" });
+      p.label("slope", e[0] - 6, e[1] - 8, (s.fold > 0.995 ? "two stages " : "line ") + signed(s.b, 2), { align: "r", up: true, hot: true, tone: wrong > 0.5 ? "amber" : "ice" });
     },
     touch: {
       key: "fold", min: 0, max: 1, step: 0.05, back: true, after: 1500, label: "How far the lights are gathered", hint: "Take our light: let it out, gather it",
