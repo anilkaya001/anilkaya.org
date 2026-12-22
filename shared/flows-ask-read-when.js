@@ -97,7 +97,7 @@ export function whensIn(toks, today, taken = () => false) {
     if (wk >= 0 && dated(i + 1)) continue;
     if (wk >= 0) {
       const last = i > 0 && w[i - 1] === "last" && free(i - 1, i), next = i > 0 && w[i - 1] === "next" && free(i - 1, i), ahead = ((wk - wd + 7) % 7) || (past ? 0 : 7), week = (wd + 6) % 7;
-      const d = last || past ? iso(now - (((wd - wk + 7) % 7) || 7) * DAY) : next ? iso(now + (7 - week + ((wk + 6) % 7)) * DAY) : iso(now + ahead * DAY);
+      const d = last || past ? iso(now - (((wd - wk + 7) % 7) || (last ? 7 : 0)) * DAY) : next ? iso(now + (7 - week + ((wk + 6) % 7)) * DAY) : iso(now + ahead * DAY);
       if (last) used.add(i - 1);
       add(last ? i - 1 : i, i + 1, { ...day(d, weekdayText(d, today)), ...(last || past ? { past: true, how: null } : {}) });
       continue;
@@ -139,9 +139,14 @@ export function whensIn(toks, today, taken = () => false) {
 export const whenSaid = (when, { bare = false, day = "by" } = {}) => {
   if (!when) return "";
   if (bare || when.kind === "today" || when.how === null && !/^(?:day|month|quarter|year)$/.test(when.kind) || when.past) return when.text;
-  if (/^(?:tomorrow|yesterday|this |next |last )/.test(when.text)) return when.text;
+  if (/^(?:tomorrow|yesterday|this |next |last |expiring )/.test(when.text)) return when.text;
   return (when.how || (when.kind === "day" ? day : "in")) + " " + when.text;
 };
+
+export function weekBefore(when, today) {
+  const d = iso(Date.parse(when.from + "T00:00:00Z") - 7 * DAY);
+  return { ...when, from: d, to: d, aim: d, text: weekdayText(d, today), past: true, how: null };
+}
 
 export function soFar(when, today) {
   if (!when || when.past || when.kind === "today") return when;

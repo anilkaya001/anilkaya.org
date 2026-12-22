@@ -16,7 +16,7 @@ export function unionCalls(lists, most = PLAN.calls) {
 }
 
 const window = (q) => (!q.when ? q : /^(?:odds|contract|smile)$/.test(q.kind) ? { ...q, when: expiryWindow(q.when, q.today) } : /^(?:report|reports|events)$/.test(q.kind) && q.when.how === "by" && q.today ? { ...q, when: { ...q.when, from: q.today } } : q);
-const whenOf = (q) => (q.when ? { when: { kind: q.when.kind, from: q.when.from, to: q.when.to, aim: q.when.aim, text: q.when.text, ...(q.when.how ? { how: q.when.how } : {}) } } : {});
+const whenOf = (q) => (q.when ? { when: { kind: q.when.kind, from: q.when.from, to: q.when.to, aim: q.when.aim, text: q.when.text, ...(q.when.how ? { how: q.when.how } : {}), ...(q.when.due ? { due: true } : {}) } } : {});
 const levelOf = (q) => ({ ...(q.central !== undefined ? { central: q.central } : q.range ? { range: q.range } : q.add !== undefined ? { add: q.add, dir: q.add > 0 ? "above" : "below" } : q.move !== undefined ? { move: q.move, dir: q.dir } : q.at ? { at: q.at, dir: q.dir === undefined ? null : q.dir } : { price: q.price, dir: q.dir === undefined ? null : q.dir }), ...(q.move === 0 && q.when && q.when.kind === "today" ? { base: "close" } : {}), ...(q.touch ? { touch: true } : {}), ...(q.stay ? { stay: true } : {}) });
 const tickerOf = (q) => (q.names.length ? q.names[0].t : null);
 const flaggedOf = (t = "", right = null, sector = null) => ({ name: "flagged", ticker: t || "", right: right || "both", ...(!t && sector ? { sector } : {}) });
@@ -48,7 +48,7 @@ const LEAD = {
   board: (q) => (q.names.length ? (q.side ? [q.side] : ["up", "down"]).map((side) => ({ name: "board", side, ticker: tickerOf(q) })) : [{ name: "board", side: q.side }]),
   tide: (q) => [{ name: "tide", ...whenOf(q) }],
   market: (q) => (q.when && q.when.past ? [{ name: "name", ticker: PLAN.market, ...whenOf(q) }] : [{ name: "compare", tickers: INDEX_FUNDS.slice(), by: "chg", market: true }, { name: "tide", ...whenOf(q) }]),
-  sectors: (q) => [{ name: "sectors", sector: q.sector || null, ...whenOf(q) }],
+  sectors: (q) => [{ name: "sectors", sector: q.sector || null, ...(q.by ? { by: q.by, order: q.order } : {}), ...whenOf(q) }],
   define: (q) => [{ name: "define", key: q.key, ticker: tickerOf(q) || "" }],
   notes: () => [{ name: "neuron" }],
 };

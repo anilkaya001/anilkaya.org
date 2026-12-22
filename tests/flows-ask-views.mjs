@@ -313,6 +313,9 @@ function marketRules(T) {
     same([due.of, due.figures[0].value, new Set(due.rows.map((r) => r[3])).size, mineDue.of], [dueRows.length, dueRows.reduce((n, r) => n + r.prem, 0), 1, ofA.length], "A DATE AHEAD ON FLAGGED FLOW IS AN EXPIRY: only the windows that expire then are counted");
     check(due.line.startsWith("Of ") && due.line.includes(" are expiring Jan 15. ") && mineDue.line.includes(" " + A + " expiring Jan 15. ") && !/not stored/.test(due.line + mineDue.line) && / expiring Mar 19(?: is held)?\.$/.test(never.silence || ""), "and the sentence says the expiry (" + mineDue.line + " / " + never.silence + ")");
     check(/^Flagged flow of Dec 4 is not stored; this is Dec 8's\. /.test(look({ name: "flagged", ticker: "", right: "both", when: { from: "2026-12-04", to: "2026-12-04" } }).view.line), "a day that is not stored is said so");
+    const ahead = { from: TODAY, to: exp, due: true }, soon = rec.rows.filter((r) => r && typeof r.t === "string" && r.prem > 0 && "CP".includes(r.cp) && r.exp >= TODAY && r.exp <= exp), first = look({ name: "flagged", ticker: "", right: "both", when: ahead }).view, none = look({ name: "flagged", ticker: "", right: "calls", when: { from: TODAY, to: TODAY, due: true } });
+    check(soon.length > 0 && soon.length < rec.rows.length && first.of === soon.length && first.line.includes(" expiring Dec 8\u2013Jan 15. "), "A SPAN OF EXPIRIES THAT BEGINS TODAY COUNTS ONLY WHAT EXPIRES INSIDE IT (" + first.of + " of " + rec.rows.length + ": " + first.line + ")");
+    check(none.view === undefined && / in calls expiring Dec 8(?: is held)?\.$/.test(none.silence || "") && !/held .* is held/.test(none.silence || ""), "and where none does it says so once (" + none.silence + ")");
   });
 
   step("moves", () => {
@@ -456,6 +459,19 @@ function dayRules(T) {
     check(w.points.length === net.length - 3 && w.points.every((p, i) => !i || p[0] > w.points[i - 1][0]) && fig(w, "tide") === net[end], "a reading with a figure missing is left out, never taken for zero, and the rest stand in order of time");
     check(tide(W.market({ n: 400 })).view.points.length <= 91, "a long session is thinned before it is sent");
     for (const doc of [null, {}, { tide: { status: "pending" } }, W.market({ n: 1 })]) check(tide(doc).view === undefined && tide(doc).silence.length > 10, "with no tide stored it says so");
+  });
+
+  step("sectors by price", () => {
+    const FUND = { XLK: "Technology", XLC: "Communication Services", XLY: "Consumer Cyclical", XLP: "Consumer Defensive", XLF: "Financial Services", XLV: "Healthcare", XLI: "Industrials", XLE: "Energy", XLB: "Basic Materials", XLU: "Utilities", XLRE: "Real Estate" };
+    const want = D.sectors.rows.filter((x) => FUND[x.etf] && Number.isFinite(x.chg)).sort((a, b) => b.chg - a.chg || (a.etf < b.etf ? -1 : 1)), top = want[0], low = want[want.length - 1], call = { name: "sectors", sector: null, by: "chg" }, v = look({ ...call, order: "high" }).view, worst = look({ ...call, order: "low" }).view, end = (x, verb, tail = "") => FUND[x.etf] + " " + verb + tail + ", " + x.etf + " " + KIT.pct(x.chg, 2, true) + ".";
+    check(want.length === 11 && top.chg > low.chg, "the fixture holds eleven funds that moved apart");
+    same(v.rows.map((r) => [r[0], r[2], r[4]]), want.map((x) => [FUND[x.etf], x.etf, x.chg]), "ASKED WHICH SECTOR IS UP THE MOST, the sectors stand in the order of their funds' own move");
+    same(v.line, end(top, "leads", " so far today") + " " + end(low, "trails"), "and the sentence says the two ends in price, not in premium");
+    same([worst.line, worst.rows.map((r) => r[2])], [end(low, "trails", " so far today") + " " + end(top, "leads"), want.map((x) => x.etf).reverse()], "asked for the worst it begins there");
+    same([v.figures[0].label, v.figures[0].value, v.figures[0].on, v.figures[2].value, v.by, v.mark], [FUND[top.etf], top.chg, true, want.filter((x) => x.chg > 0).length + " of 11", "chg", FUND[top.etf]], "the first figure is the one asked for");
+    check(look({ ...call, order: "high", when: { from: "2026-12-01", to: TODAY } }).view.line.startsWith("Of those days only Dec 8 is stored. "), "A MONTH IS NOT PASSED OFF AS A DAY");
+    same(look({ ...call, order: "high" }, DATA({ now: NEXT })).view.line, "On Dec 8 " + end(top, "led") + " " + end(low, "trailed"), "after the session it is told as past");
+    check(look({ ...call, order: "high" }, DATA({ market: null })).view.title === "Premium by sector", "with no price stored the premium answers, and is called that");
   });
 
   step("sectors", () => {
@@ -683,6 +699,10 @@ const PLANTS = [
   [dayRules, f("day"), "a fund's move of another session beside this one's premium", [["funds = new Map(same ? fundRows(market)", "funds = new Map(true ? fundRows(market)"]]],
   [dayRules, f("day"), "the last sector called the first", [["mine === n - 1 ? \"the lowest of \"", "mine === n - 1 ? \"the highest of \""]]],
   [dayRules, f("day"), "puts added to the tide", [["n: r.c - r.p", "n: r.c + r.p"]]],
+  [dayRules, f("day"), "sectors by price ranked by premium", [["filter((r) => r.chg !== null).sort((a, b) => b.chg - a.chg || (a.t < b.t ? -1 : 1)), day", "filter((r) => r.chg !== null).sort((a, b) => b.net - a.net || (a.t < b.t ? -1 : 1)), day"]]],
+  [dayRules, f("day"), "a month of sector prices told as a day", [["other = notKept(\"The sector funds' move\", when, day)", "other = null"]]],
+  [dayRules, f("day"), "the worst sector asked for and the best named", [["told = order === \"low\" ? [ends[1], ends[0]] : ends;\n  const facts = [\n    fact(\"sectors/moved\"", "told = ends;\n  const facts = [\n    fact(\"sectors/moved\""]]],
+  [marketRules, f("clock"), "a span of expiries that begins today is dropped", [["(from > day || when.due === true && to >= day)", "from > day"]]],
   [dayRules, f("day"), "the tide's side since the open", [["while (k > 0 && Math.sign(rows[k - 1].n) === side) k--;", "k = 0;"]]],
   [dayRules, f("day"), "half an hour called the last hour", [["const HOUR = 36e5,", "const HOUR = 18e5,"]]],
   [dayRules, f("day"), "a missing reading taken for zero", [["c: fin(T.ncp[i]), p: fin(T.npp[i])", "c: fin(T.ncp[i]) ?? 0, p: fin(T.npp[i]) ?? 0"]]],

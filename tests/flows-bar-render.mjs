@@ -48,6 +48,22 @@ async function cold(browser, S, t, { width = 1440, height = 900 } = {}) {
   await close();
 }
 
+async function hasty(browser, S, t) {
+  S.ask = async (body, res, { object }) => object(res, B.answerOf(B.viewsOf("vol", "smile")));
+  for (const [keys, typed, done] of [["Control+Enter", "is " + A + " vol rich", () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelectorAll("#fxPalA .qb-v").length > 0], ["Enter", "moves", () => location.pathname !== "/flows/long/"]]) {
+    S.hold(/flows-bar|flows-nn\.css/);
+    const { page, errors, close } = await B.open(browser, S);
+    await page.keyboard.press("/");
+    await until(page, () => document.getElementById("fxPal").open);
+    await page.keyboard.type(typed);
+    await page.keyboard.press(keys);
+    S.release();
+    t.ok(await page.waitForFunction(done, null, { timeout: 8000 }).then(() => true, () => false), "A PRESS MADE BEFORE THE BAR'S FILES ARE HERE IS KEPT, and answered when they land (" + typed + ", " + keys + ")");
+    t.eq(errors, [], "no error");
+    await close();
+  }
+}
+
 async function find(browser, S, t) {
   const { page, errors, close } = await B.open(browser, S);
   await page.evaluate(() => { const n = [...document.querySelectorAll("#flowsMain a[href], #flowsMain button")].find((x) => x.getBoundingClientRect().height > 0); if (n) n.focus(); });
@@ -229,7 +245,7 @@ async function hostile(browser, S, t) {
   await close();
 }
 
-const FINDER = [["cold", cold], ["cold on a phone", (b, S, t) => cold(b, S, t, { width: 390, height: 844 })], ["find", find], ["two readings", readings], ["picks", picks], ["speed", speed], ["phone", phone], ["manners", manners], ["hostile", hostile]];
+const FINDER = [["cold", cold], ["cold on a phone", (b, S, t) => cold(b, S, t, { width: 390, height: 844 })], ["hasty", hasty], ["find", find], ["two readings", readings], ["picks", picks], ["speed", speed], ["phone", phone], ["manners", manners], ["hostile", hostile]];
 
 const until2 = async (f, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return null; await new Promise((r) => setTimeout(r, 40)); } };
 const cards = (page) => page.evaluate(() => [...document.querySelectorAll("#fxPalA .qb-v")].map((n) => { const r = n.getBoundingClientRect(); return { kind: n.dataset.kind, title: n.querySelector("h3").textContent, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }));
@@ -308,9 +324,9 @@ async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS }
   await close();
 }
 
-async function led(browser, S, t, { sizes = [[1440, 900], [390, 844], [2560, 1440]], sets = ["odds", "compare", "vol", "rank"] } = {}) {
+async function led(browser, S, t, { sizes = [[1440, 900], [390, 844], [2560, 1440]], sets = ["odds", "compare", "vol", "rank", "move"] } = {}) {
   for (const [width, height] of sizes) for (const set of sets) {
-    const views = set === "odds" ? B.viewsOf("odds", "name", "smile") : set === "vol" ? B.viewsOf("vol", "smile") : set === "rank" ? B.viewsOf("rank", "moves") : B.viewsOf("compare", "name").map((v) => (v.kind === "compare" ? { ...v, line: "On Dec 7 " + v.names[0] + "'s volatility was 45.1%, " + v.names[1] + "'s 62.3%.", rows: v.rows.map((r) => (r.key === "iv30" ? { ...r, v: [0.4512, 0.6231] } : r)) } : v)), at = width + " px, " + set + ": ";
+    const views = set === "odds" ? B.viewsOf("odds", "name", "smile") : set === "vol" ? B.viewsOf("vol", "smile") : set === "rank" ? B.viewsOf("rank", "moves") : set === "move" ? B.viewsOf("move", "vol") : B.viewsOf("compare", "name").map((v) => (v.kind === "compare" ? { ...v, line: "On Dec 7 " + v.names[0] + "'s volatility was 45.1%, " + v.names[1] + "'s 62.3%.", rows: v.rows.map((r) => (r.key === "iv30" ? { ...r, v: [0.4512, 0.6231] } : r)) } : v)), at = width + " px, " + set + ": ";
     S.ask = async (body, res, { object }) => object(res, B.answerOf(views));
     const { page, errors, close } = await B.open(browser, S, { width, height });
     await askFor(page, "is " + A + " vol rich");
@@ -323,7 +339,7 @@ async function led(browser, S, t, { sizes = [[1440, 900], [390, 844], [2560, 144
     });
     t.ok(got.shown && got.mute === "true" && got.figs.length === (set === "compare" ? 2 : 1) && got.size >= (width < 768 ? 42 : 42) && got.whole, at + "THE FIGURE A QUESTION ASKS FOR STANDS AT ITS OWN SIZE, whole, and is read once by a screen reader (" + JSON.stringify([got.figs, got.size]) + ")");
     if (set === "vol") t.ok(["Rich", "Cheap", "Mixed", "Ordinary"].includes(got.figs[0]) && got.said.includes(got.figs[0].toLowerCase()), at + "a verdict is the word the sentence says (" + got.figs[0] + " / " + got.said + ")");
-    else t.ok(got.figs.every((x) => got.said.includes(x)), at + "IT IS A FIGURE THE SENTENCE SAYS (" + got.figs + " / " + got.said + ")");
+    else t.ok(got.figs.every((x) => got.said.includes(set === "move" ? x.replace(/^\u00b1/, "") : x)), at + "IT IS A FIGURE THE SENTENCE SAYS (" + got.figs + " / " + got.said + ")");
     if (set === "rank") t.ok(got.names.length === 1 && got.names[0] === views[0].rows[0][0] && got.said.includes(got.names[0]), at + "THE NAME A RANKING FOUND STANDS OVER ITS OWN FIGURE (" + got.names + " " + got.figs + ")");
     if (set === "odds") t.ok(!got.first.includes(got.figs[0]) && got.first.length > 0, at + "AND IT IS NOT PRINTED AGAIN beside its own curve (" + got.first + ")");
     if (set === "compare") {
@@ -618,10 +634,12 @@ const PLANTS = [
   ["lines passed without the fixture check", guarded, { "flows-ui.js": [["if (byLine(r)) return FIXTURE.host || !r.ok ? r : sifted(r);", "if (byLine(r)) return r;"]] }],
   ["the names written as markup", hostile, { "flows-bar.js": [["h(\"span\", { class: \"qb-s\" }, r.nm || (r.open ? \"Open this name\" : \"\"))", "(() => { const n = h(\"span\", { class: \"qb-s\" }); n.innerHTML = r.nm || \"\"; return n; })()"]] }],
   ["the field on top on a phone", phone, { "flows.css": [["  .flows-body dialog.ui-pal.qb[open] { flex-direction: column-reverse; }", ""]] }],
+  ["a press lost before the files land", hasty, { "flows-bar.js": [["if (sent && typed) onKey(sent);", ""]] }],
   ["a box that jumps when its files land", cold, { "flows-bar.css": [[".qb-send { display: none; }", ".qb-send { display: none; } .flows-body dialog.ui-pal.qb { height: 560px; }"]] }],
   ["the closing key that loses the answer", onward, { "flows-bar.js": [["const returned = () => S.mode === \"find\"", "const returned = () => S.mode === \"never\""]] }],
   ["a silence said as often as it was met", steps, { "flows-bar-ask.js": [["if (x && x.say && !S.quiet.includes(x.say)) S.quiet.push(x.say);", "if (x && x.say) S.quiet.push(x.say);"], ["quiet = [...new Set(S.quiet)].filter(", "quiet = S.quiet.filter("]] }],
   ["the figure printed twice", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["odds"] }), { "flows-bar-views.js": [["i !== skip && (!only", "i >= 0 && (!only"]] }],
+  ["the size of a move left out of its column", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["move"] }), { "flows-bar-views.js": [["bare = (x) => x.replace(/^\\u00b1/, \"\")", "bare = (x) => x"]] }],
   ["a large figure the sentence does not say", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["odds"] }), { "flows-bar-views.js": [["const quoted = (line, said) => new RegExp(", "const quoted = (line, said) => !new RegExp("]] }],
   ["one name's figure over the other", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["compare"] }), { "flows-bar-views.js": [["const said = say(r.unit, r.v[i], r), to", "const said = say(r.unit, r.v[1 - i], r), to"]] }],
   ["the second name over the first one's figure", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["rank"] }), { "flows-bar-views.js": [["h(\"small\", null, r[0]), h(\"b\"", "h(\"small\", null, list(v.rows)[1][0]), h(\"b\""]] }],

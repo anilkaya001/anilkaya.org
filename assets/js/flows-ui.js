@@ -1271,6 +1271,7 @@
     if (!d || !q) return;
     if (typeof text === "string") q.value = text;
     if (!d.open) d.showModal();
+    if (!window.FlowsUI.bar) q.onkeydown = (e) => { if (d.sent = e.key === "Enter" && !e.isComposing ? e : null) e.preventDefault(); };
     q.focus();
     d.dispatchEvent(new CustomEvent("fx:open", { detail: { text: typeof text === "string" ? text : null } }));
     loadBar("now");

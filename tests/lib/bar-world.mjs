@@ -25,7 +25,7 @@ const DATA = { universe: RAW, strips: null, alerts: W.alerts({ u: RAW }), relati
 
 export const CALLS = Object.freeze({
   flagged: { name: "flagged", ticker: "", right: "both" }, mine: { name: "flagged", ticker: W.A, right: "both" }, moves: { name: "moves", k: 2, side: "both" }, rank: { name: "rank", column: "iv30", order: "high", sector: null }, board: { name: "board", side: "up" }, reports: { name: "reports", days: 5 }, partners: { name: "relations", ticker: W.A }, events: { name: "events", ticker: "", days: 5 },
-  ledger: { name: "ledger" }, tide: { name: "tide" }, sectors: { name: "sectors", sector: "Technology" }, name: { name: "name", ticker: W.A }, vol: { name: "vol", ticker: W.A }, smile: { name: "smile", ticker: W.A }, gamma: { name: "gamma", ticker: W.A }, odds: { name: "odds", ticker: W.A, price: 230, dir: "above" }, compare: { name: "compare", tickers: [W.A, W.B] },
+  ledger: { name: "ledger" }, tide: { name: "tide" }, sectors: { name: "sectors", sector: "Technology" }, name: { name: "name", ticker: W.A }, vol: { name: "vol", ticker: W.A }, smile: { name: "smile", ticker: W.A }, gamma: { name: "gamma", ticker: W.A }, odds: { name: "odds", ticker: W.A, price: 230, dir: "above" }, compare: { name: "compare", tickers: [W.A, W.B] }, move: { name: "move", ticker: W.A, sessions: 5 },
 });
 export const viewsOf = (...keys) => recast(runTools(keys.map((k) => CALLS[k]), DATA).views);
 export const viewsLive = (...keys) => recast(runTools(keys.map((k) => CALLS[k]), { ...DATA, strips: W.strips(RAW) }).views);

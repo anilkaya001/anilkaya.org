@@ -78,7 +78,7 @@ function saidOfCall(c) {
   if (c.name === "board") return c.ticker ? [c.ticker] : [c.side === "down" ? "Bearish board" : "Bullish board"];
   if (c.name === "reports") return c.ticker ? [c.ticker, ...when] : ["reports", ...(c.sector ? ["in " + c.sector] : []), ...(c.time ? [{ bmo: "before the open", amc: "after the close" }[c.time]] : []), ...when];
   if (c.name === "events" || c.name === "tide") return when;
-  if (c.name === "sectors") return [...(c.sector ? ["in " + c.sector] : []), ...when];
+  if (c.name === "sectors") return [...(c.sector ? ["in " + c.sector] : []), ...(c.by === "chg" ? ["day change"] : []), ...when];
   if (c.ticker) return [c.ticker];
   return [];
 }
@@ -334,6 +334,15 @@ const PLANTS = [
   ["another figure's date passes", "say", [["x.date ? (own.dates || []).includes(x.date) :", "x.date ? true :"]], ["replies"]],
   ["the expiry is the date of the price", "say", [["return EXPIRES.test(x.p) ? (own ? [own] : []) : told.filter((d) => d !== own);", "return own ? [own] : told;"]], ["replies"]],
   ["a second name with no figure passes", "say", [["  if (stray) return no(", "  if (false) return no("]], ["replies"]],
+  ["a month asked of the tide begins today", "read", [["ahead(w) ? weekBefore(w, today) : w && today ? soFar(w, today) : w; };", "ahead(w) ? weekBefore(w, today) : w; };"]], ["spans"]],
+  ["a tide of Friday is next Friday's", "read", [["ahead(w) ? weekBefore(w, today) : w && today", "w && today"]], ["keyed"]],
+  ["a ranking on Friday loses its day", "read", [["|| today1() || ago1();", "|| today1();"]], ["keyed"]],
+  ["Monday's gainers are last Monday's", "read-when", [["|| (last ? 7 : 0)) * DAY)", "|| 7) * DAY)"]], ["keyed"]],
+  ["the best sector is ranked by premium", "read", [["{ sector: true, by: byPrice }) : () => false, sectorFlow", "{ sector: true }) : () => false, sectorFlow"]], ["keyed"]],
+  ["the ranking by price does not reach the call", "plan", [["...(q.by ? { by: q.by, order: q.order } : {}), ...whenOf(q) }],\n  define", "...whenOf(q) }],\n  define"]], ["carried"]],
+  ["the best stocks to buy are answered", "read", [["&& !range(a, b).some((k) => WISHED.test(word(k)))", ""]], ["keyed"]],
+  ["the worst names are not a ranking", "read", [["asked = crowd || is(\"moved\")", "asked = is(\"moved\")"]], ["keyed"]],
+  ["flow expiring today is struck", "read", [["due = dte || range(a, b)", "due = range(a, b)"], ["const seen = dte ? {", "const seen = false ? {"], ["    if (dte) eat(dte);\n", ""]], ["keyed"]],
   ["any wall stands for the level asked", "say", [["    if (level && (asked && asked.v === level.v ||", "    if (level && (true ||"]], ["replies"]],
   ["the skew turned round passes", "say", [["if (put < 0 || call < put) return no(", "if (false) return no("]], ["replies"]],
 

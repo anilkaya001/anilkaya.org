@@ -77,7 +77,7 @@ export function chipsOf(q) {
     case "board": return [...q.names.map(nameChip), chip("board", BOARD_SAID(q))];
     case "tide": return [chip("topic", "market tide"), ...dated(q, null, { bare: true })];
     case "market": return [chip("topic", "the market"), chip("by", q.when && q.when.past ? "SPY" : "SPY and QQQ", "assumed"), ...dated(q, null, { bare: true })];
-    case "sectors": return [chip("topic", q.sector ? "sectors" : ALL_SECTORS), ...(q.sector ? [scope(q)] : []), ...dated(q, null, { bare: true })];
+    case "sectors": return [chip("topic", q.sector ? "sectors" : ALL_SECTORS), ...(q.by ? [chip("measure", MEASURE_SAID[q.by])] : []), ...(q.sector ? [scope(q)] : []), ...dated(q, null, { bare: true })];
     case "define": return [chip("term", q.said || q.key), chip("topic", "what it is"), ...(q.names.length ? [chip("name", "on " + q.names[0].t, q.names[0].state, { at: 0 })] : [])];
     case "notes": return [chip("topic", "the Neuron's notes")];
     default: return [];
@@ -143,7 +143,7 @@ export function sayAsk(q) {
     case "board": return (q.names.length ? "is " + who(q) + " on the " : "") + (q.names.length && !q.side ? "boards" : q.side === "down" ? "Bearish board" : "Bullish board");
     case "tide": return "market tide" + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "market": return (q.when && q.when.past ? "how was the market" : "the market") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
-    case "sectors": return "sectors" + inSector(q) + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
+    case "sectors": return (q.by ? (q.order === "low" ? "worst" : "best") + " performing sectors" : "sectors" + inSector(q)) + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "define": return "what is " + (q.said || q.key) + (q.names.length ? " on " + tick(q.names[0].t) : "");
     case "notes": return "the Neuron's notes";
     default: return "";

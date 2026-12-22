@@ -282,7 +282,7 @@ export function flaggedFacts(record, { ticker = "", right = "both", sector = nul
   const at = record && typeof record.readAt === "string" ? record.readAt : null, st = standing("alerts", { session, at }, now), sofar = st.running ? " so far" : "";
   const scope = ticker ? ticker : sector ? sector + " names" : "the market", from = held.capped ? "the " + formatFixed(held.n, { dp: 0, group: true }) + " largest flagged windows held" : null, other = due ? null : notKept("Flagged flow", when, session), dated = due ? due.said : "", more = other ? [fact("flagged/day", other, "flowalerts", at)] : [];
   if (!rows.length) {
-    return { facts: [fact("flagged/none/" + (ticker || sector || "all"), (from ? "None of " + from : "No flagged window") + (ticker || sector ? (from ? " is on " : " on ") + scope : "") + (right !== "both" ? " in " + right : "") + dated + (from && (ticker || sector) ? "" : " is held") + " for the session" + (day ? " of " + day : "") + sofar + ".", "flowalerts", at, [ticker]), ...more], used: 0 };
+    return { facts: [fact("flagged/none/" + (ticker || sector || "all"), (from ? "None of " + from : "No flagged window") + (ticker || sector ? (from ? " is on " : " on ") + scope : from && (dated || right !== "both") ? " is" : "") + (right !== "both" ? " in " + right : "") + dated + (from && (ticker || sector || dated || right !== "both") ? "" : " is held") + " for the session" + (day ? " of " + day : "") + sofar + ".", "flowalerts", at, [ticker]), ...more], used: 0 };
   }
   const total = rows.reduce((n, r) => n + r.prem, 0);
   const calls = rows.reduce((n, r) => n + (r.cp === "C" ? r.prem : 0), 0), part = right === "both" ? pctOf(calls, total) : null, own = ticker || null;

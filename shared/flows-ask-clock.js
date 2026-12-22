@@ -39,5 +39,5 @@ export function notKept(what, when, day) {
 
 export function expiring(when, day) {
   const from = dayOf(when && when.from), to = dayOf(when && when.to);
-  return from && to && day && from > day ? { from, to, said: " expiring " + (from === to ? shortDay(to) : shortDay(from) + "\u2013" + shortDay(to)), holds: (d) => Boolean(dayOf(d)) && d >= from && d <= to } : null;
+  return from && to && day && (from > day || when.due === true && to >= day) ? { from, to, said: " expiring " + (from === to ? shortDay(to) : shortDay(from) + "\u2013" + shortDay(to)), holds: (d) => Boolean(dayOf(d)) && d >= from && d <= to } : null;
 }

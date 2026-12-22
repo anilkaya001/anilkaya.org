@@ -443,6 +443,11 @@
   if (UI.asset) { const has = UI.asset.rows && UI.asset.rows().size; if (has) reindex(); }
   Promise.all(styles).then(() => {
     S.styled = true;
-    if (dlg.open) { const typed = input.value; opened(typed || null); }
+    const sent = dlg.sent;
+    input.onkeydown = dlg.sent = null;
+    if (!dlg.open) return;
+    const typed = input.value;
+    opened(typed || null);
+    if (sent && typed) onKey(sent);
   });
 })();

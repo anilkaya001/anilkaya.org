@@ -107,7 +107,7 @@ function battery(T, deck = DECK, C = CHANCE) {
       const r = s0({ price: K, touch: true }), v = r.views[0], fin = K > S ? at(K) : 1 - at(K), t = said(r, A + ".touch"), f = said(r, A + ".odds");
       check(v.p > fin * 1.35 && v.p < fin * 2.6 && v.p <= 1, "A TOUCH IS NOT A FINISH: near twice as likely (" + K + ": " + v.p + " against " + fin.toFixed(4) + ")");
       check(t.said === share(v.p) && f.said === share(fin) && f.side === (K > S ? "above" : "below") && / touches /.test(v.line) && / Finishing (above|below) it is /.test(v.line), "the two are printed side by side (" + v.line + ")");
-      check([v.note, ...v.more].some((n) => /^Touching .*finishing is read from it\.$/.test(n || "")), "and one line says how they differ");
+      check([v.note, ...v.more].some((n) => /^Touching is solved along the same curves, day by day\.$/.test(n || "")), "and one line says how the first is worked out");
     }
     const k = 236, hold = s0({ price: k, touch: true, stay: true, dir: "below" }).views[0], met = s0({ price: k, touch: true }).views[0];
     check(near(hold.p + met.p, 1, 1e-7) && / stays below 236 /.test(hold.line), "staying below is not touching (" + hold.line + ")");

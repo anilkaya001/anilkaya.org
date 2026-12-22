@@ -455,9 +455,9 @@
   }
 
   function sectorsBody(v) {
-    const rows = list(v.rows), funds = v.funds === true, of = (r) => (funds ? r[3] : r[1]), big = Math.max(...rows.map((r) => Math.abs(num(of(r)) ?? 0)), funds ? 0.01 : 1), thin = (r) => num(r[5]) !== null && num(r[5]) < (num(v.floor) ?? 0);
-    return [h("p", { class: "qv-th is-sec", "aria-hidden": "true" }, h("span", null, "Sector"), h("span", { class: "qv-ways" }, h("span", null, "Bearish"), h("span", null, "Bullish")), h("span", null, funds ? "" : "Net"), h("span", null, "Fund"), h("span", null, "Its options"), h("span", null, "Its day")),
-      h("ol", { class: "qv-rows is-sec" }, rows.map((r) => h("li", { "data-on": v.mark && (v.mark === r[0] || v.mark === r[2]) ? "1" : null }, h("b", null, r[0]), signed(of(r), big, funds && thin(r)), h("b", { class: "qv-n", "data-ask": "sectorNet", "data-tone": num(r[1]) === null ? null : tone(r[1]) }, funds ? "" : num(r[1]) === null ? DASH : F.money(r[1], true)), h("span", { class: "qv-k" }, r[2]), h("span", { class: "qv-n", "data-ask": "sector", "data-thin": thin(r) ? "1" : null, "data-tone": num(r[3]) === null || thin(r) ? null : tone(r[3]), title: num(r[5]) === null ? null : "On " + F.money(r[5]) + " of premium" }, num(r[3]) === null ? DASH : F.pct(r[3], 1, true)), day(r[4]))))];
+    const rows = list(v.rows), moved = v.by === "chg", funds = v.funds === true, of = (r) => (moved ? r[4] : funds ? r[3] : r[1]), big = Math.max(...rows.map((r) => Math.abs(num(of(r)) ?? 0)), moved ? 0.001 : funds ? 0.01 : 1), thin = (r) => num(r[5]) !== null && num(r[5]) < (num(v.floor) ?? 0);
+    return [h("p", { class: "qv-th is-sec", "aria-hidden": "true" }, h("span", null, "Sector"), h("span", { class: "qv-ways" }, h("span", null, moved ? "Down" : "Bearish"), h("span", null, moved ? "Up" : "Bullish")), h("span", null, funds ? "" : "Net"), h("span", null, "Fund"), h("span", null, "Its options"), h("span", null, "Its day")),
+      h("ol", { class: "qv-rows is-sec" }, rows.map((r) => h("li", { "data-on": v.mark && (v.mark === r[0] || v.mark === r[2]) ? "1" : null }, h("b", null, r[0]), signed(of(r), big, funds && !moved && thin(r)), h("b", { class: "qv-n", "data-ask": "sectorNet", "data-tone": num(r[1]) === null ? null : tone(r[1]) }, funds ? "" : num(r[1]) === null ? DASH : F.money(r[1], true)), h("span", { class: "qv-k" }, r[2]), h("span", { class: "qv-n", "data-ask": "sector", "data-thin": thin(r) ? "1" : null, "data-tone": num(r[3]) === null || thin(r) ? null : tone(r[3]), title: num(r[5]) === null ? null : "On " + F.money(r[5]) + " of premium" }, num(r[3]) === null ? DASH : F.pct(r[3], 1, true)), day(r[4]))))];
   }
 
   function flaggedBody(v, host, o) {
@@ -599,7 +599,7 @@
     if (v.kind === "compare") return duo(v, line);
     if (v.kind === "screen" || v.kind === "moves") return ranked(v, line);
     if (v.kind === "vol" && v.word) return verdict(v, line);
-    const all = list(v.figures).map((f) => say(f.unit, f.value, f)), at = [list(v.figures).findIndex((f, i) => f.on && quoted(line, all[i])), all.findIndex((x) => /\d/.test(x) && x.length <= 14 && quoted(line, x))].find((i) => i >= 0);
+    const all = list(v.figures).map((f) => say(f.unit, f.value, f)), bare = (x) => x.replace(/^\u00b1/, ""), at = [list(v.figures).findIndex((f, i) => f.on && quoted(line, bare(all[i]))), all.findIndex((x) => /\d/.test(x) && x.length <= 14 && quoted(line, bare(x)))].find((i) => i >= 0);
     if (at === undefined) return null;
     const f = v.figures[at], t = toneOf(f), share = shareOf(v, f);
     return { at, nodes: [h("b", { "data-tone": t, "data-long": all[at].length > 7 ? "1" : null }, X ? X.fig(all[at], { size: "xl", tone: t }) : all[at]), share === null ? null : gauge(share, "ice")].filter(Boolean) };
