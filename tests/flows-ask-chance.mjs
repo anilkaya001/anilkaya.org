@@ -304,7 +304,7 @@ const PLANTS = [
   ["today's move given to a report of two days ago", X, [["bars.findIndex((b) => b[0] === d)", "bars.length - 1"]]],
   ["a contract called cheap on a curve that misses its quotes", X, [[": rough ? \"The curve holds \"", ": false ? \"The curve holds \""]]],
   ["a contract judged against a curve of another read", X, [["!two ? unquoted : !same ? ", "!two ? unquoted : false ? "]]],
-  ["past reports by their median beside a deviation", X, [["dev = pastDeviation(past.map((r) => r[1]), ordinaryVariance(card))", "dev = mid"]]],
+  ["past reports by their median beside a deviation", X, [["dev = pastDeviation(before.map((r) => r[1]), ordinaryVariance(card))", "dev = mid"]]],
   ["an ordinary day left in the past reports", X, [["/ moves.length - usual;", "/ moves.length;"]]],
   ["a chance of an older read spoken as now", N, [["const old = past(q.session, now), s = picked.s", "const old = null, s = picked.s"]]],
   ["quotes of the day before told as today's", N, [["leads = loose && w !== null && w.day === null", "leads = loose && w !== null"]]],
