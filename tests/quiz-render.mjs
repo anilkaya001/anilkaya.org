@@ -158,7 +158,7 @@ const PLANTED = [
   ["the answers are sent", "marks", { "placement.js": [["      if (!last) {\n        session.index += 1;", "      void fetch(\"/api/placement\", { method: \"POST\", body: JSON.stringify(session.responses) });\n      if (!last) {\n        session.index += 1;"]] }],
   ["the answers are kept", "marks", { "placement.js": [["      if (!last) {\n        session.index += 1;", "      localStorage.setItem(\"iewt:draft\", JSON.stringify(session.questions.map((q) => q.id)));\n      if (!last) {\n        session.index += 1;"]] }],
   ["a sky that is always full", "marks", { "placement.js": [["Math.round(own.length * stats.correct / stats.total)", "own.length"]] }],
-  ["typesetting that loses a letter", "marks", { "quiz.js": [["const i = el(\"i\", r.hat ? \"q-hat\" : null, r.c);", "const i = el(\"i\", r.hat ? \"q-hat\" : null, r.c === \"x\" ? \"\" : r.c);"]] }],
+  ["typesetting that loses a letter", "marks", { "quiz.js": [["? \"q-mean\" : \"q-hat\") : null, r.c);", "? \"q-mean\" : \"q-hat\") : null, r.c === \"x\" ? \"\" : r.c);"]] }],
   ["a wrong try shows the answer", "review", { "lab-review.js": [["state.missed.add(item.id);", "state.missed.add(item.id); rightRows(item).forEach((i) => chosen[i] && chosen[i].classList.add(\"is-right\"));"]] }],
   ["a missed question looks like a clean one", "review", { "lab-review.js": [["(state.missed.has(item.id) ? \"off\" : \"on\")", "\"on\""]] }],
   ["a phone keeps every row", "review", { "site-quiz.css": [[".is-marked .q-row:not(.is-right, .is-miss) { display: none; }", ""]] }],
@@ -166,7 +166,7 @@ const PLANTED = [
   ["a row wider than a phone", "layout", { "site-quiz.css": [[".q-rows { min-width: 0;", ".q-rows { min-width: 460px;"]] }],
   ["a picture that gives way to the words", "layout", { "site-quiz.css": [[".q-pic { flex: 1 1 auto; min-height: 132px;", ".q-pic { flex: 0 1 auto; min-height: 0; max-height: 90px;"]] }],
   ["motion for a reader who asked for none", "still", { "site-quiz.css": [["@media (prefers-reduced-motion: no-preference) {\n  .q-ask.is-new", "@keyframes q-turn { to { rotate: 360deg; } }\n.q-you::after { animation: q-turn 9s linear infinite !important; animation-duration: 9s !important; }\n@media (prefers-reduced-motion: no-preference) {\n  .q-ask.is-new"]] }],
-  ["a placement that needs its pictures", "bare", { "placement.js": [["    if (film) film.show(quiz.art.specFor(question));\n    next.classList", "    film.show(quiz.art.specFor(question));\n    next.classList"]] }],
+  ["a placement that needs its pictures", "bare", { "placement.js": [["if (quiz && app) {", "if (app) {"]] }],
 ];
 
 const only = process.env.QUIZ_ONLY;

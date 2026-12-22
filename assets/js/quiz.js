@@ -2,24 +2,25 @@
   "use strict";
 
   const N = 1240;
-  const LETTER = /(?<![\p{L}\p{M}'’])(\d*)([b-zB-DF-HJ-Z]|[\u03b1-\u03c9])(\u0302?)(?![\p{L}\p{M}'’]|\/|\.[a-z])/gu;
-  const RAISED = { "\u1d40": "T", "\u1d62": "i", "\u209c": "t" };
+  const LETTER = /(?<![A-Za-z\u00c0-\u024f\p{M}'’]|[A-Za-z]\.)(\d*)([b-zB-DF-HJ-Z](?![\u0302\u0304]?(?!\u0233)[A-Za-z\u00c0-\u024f])|[\u03b1-\u03c9](?![\u0302\u0304]?[A-Za-z]{2}))([\u0302\u0304]?)(?![\p{M}'’]|\/|\.[A-Za-z])/gu;
+  const SMALL = { "\u1d40": ["up", "T"], "\u02b0": ["up", "h"], "\u1d62": ["lo", "i"], "\u209c": ["lo", "t"], "\u208b": ["lo", "\u2212"], "\u1e21": ["bar", "g"], "\u0233": ["bar", "y"] };
   function runs(text) {
     const src = String(text), out = [];
     let at = 0;
     const plain = (s) => {
       let from = 0;
       for (let i = 0; i < s.length; i++) {
-        const c = RAISED[s[i]];
+        const c = SMALL[s[i]];
         if (!c) continue;
         if (i > from) out.push({ s: s.slice(from, i) });
-        out.push({ s: s[i], as: c === "T" ? "up" : "lo", c });
+        out.push({ s: s[i], as: c[0], c: c[1] });
         from = i + 1;
       }
       if (from < s.length) out.push({ s: s.slice(from) });
     };
     for (const m of src.matchAll(LETTER)) {
       if (m[1] && /[a-z]/.test(m[2]) && /^(s|n|t|r|d)$/.test(m[2]) && !/[=+\-−*/]\s*\d*[a-z]$/.test(src.slice(0, m.index + m[0].length))) continue;
+      if ((m[2] === "S" && /^-(shape|curve)/.test(src.slice(m.index + m[0].length))) || (m[2] === "P" && src[m.index + m[0].length] === "(")) continue;
       plain(src.slice(at, m.index) + m[1]);
       out.push({ s: m[2] + m[3], as: "var", c: m[2], hat: m[3] });
       at = m.index + m[0].length;
@@ -68,8 +69,8 @@
   function typeset(host, text) {
     host.replaceChildren(...runs(text).map((r) => {
       if (!r.as) return r.s;
-      if (r.as !== "var") { const n = el("span", "q-" + r.as); n.dataset.c = r.c; n.append(el("b", null, r.s)); return n; }
-      const i = el("i", r.hat ? "q-hat" : null, r.c);
+      if (r.as !== "var") { const n = el("span", r.as === "bar" ? "q-of q-mean" : "q-" + r.as); n.dataset.c = r.c; n.append(el("b", null, r.s)); return n; }
+      const i = el("i", r.hat ? (r.hat === "\u0304" ? "q-mean" : "q-hat") : null, r.c);
       if (r.hat) i.append(el("b", null, r.hat));
       return i;
     }));

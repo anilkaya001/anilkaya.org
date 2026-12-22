@@ -81,16 +81,18 @@ body { --lx-void: black; }
 .q-line.is-lone { font-size: 23px; line-height: 30px; }
 .q-lead { margin-top: 8px; color: var(--label-2); font: var(--t-15); text-wrap: pretty; }
 .q-pic { flex: 1 1 auto; min-height: 132px; margin: 14px 0 10px; }
-.q-hat { position: relative; }
-.q-hat > b, .q-up > b, .q-lo > b { position: absolute; width: 0; overflow: hidden; font-size: 0; }
+.q-hat, .q-mean { position: relative; }
+.q-hat > b, .q-mean > b, .q-up > b, .q-lo > b { position: absolute; width: 0; overflow: hidden; font-size: 0; }
 .q-hat::before { content: ""; position: absolute; left: 50%; top: 0.02em; width: 0.26em; height: 0.26em; margin-left: -0.05em; border: solid currentColor; border-width: 0.075em 0 0 0.075em; transform: scaleY(0.62) rotate(45deg); }
+.q-of::before { content: attr(data-c); font-style: italic; }
+.q-mean::after { content: ""; position: absolute; left: 0.1em; right: 0.02em; top: 0.3em; height: 0.055em; background: currentColor; }
 .q-up::before, .q-lo::before { content: attr(data-c); font-size: 0.6em; line-height: 0; position: relative; top: -0.62em; }
 .q-lo::before { top: 0.28em; font-style: italic; }
 
 .q-rows { min-width: 0; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--sep); }
 .q-row { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 0; align-items: center; min-height: 58px; padding: 12px 0; border-top: 1px solid var(--sep); color: var(--lx-ink-2); font: 400 16px / 22px var(--font-text); transition: color 200ms linear, opacity 320ms linear; }
-.q-row input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; border-radius: 10px; -webkit-appearance: none; appearance: none; background: none; cursor: pointer; }
-.q-row input:focus-visible { outline-offset: -2px; border-radius: 10px; }
+.q-row input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; border-radius: 0; -webkit-appearance: none; appearance: none; background: none; cursor: pointer; }
+.q-row input:focus-visible { outline: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--white-hot), 0 14px 18px -16px var(--white); }
 .q-row::before { content: ""; position: absolute; inset: 0 -24px; opacity: 0; background: radial-gradient(min(520px, 90%) 130% at 28px 50%, color-mix(in srgb, var(--white) 17%, transparent), color-mix(in srgb, var(--white) 6%, transparent) 46%, transparent 76%); transition: opacity 260ms linear; pointer-events: none; }
 .q-row::after { content: ""; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--white-hot); box-shadow: 0 0 10px 1px color-mix(in srgb, var(--white) 55%, transparent); transform: scaleX(0); transform-origin: 0 50%; opacity: 0; }
 .q-at { width: 6px; height: 6px; border-radius: 50%; background: var(--label-3); transition: background-color 200ms linear, box-shadow 200ms linear; }
@@ -348,6 +350,7 @@ body[data-story="on"] { padding-bottom: 0; }
 body[data-story="on"] .q-status:not(.placement-status--error) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) { body, .q-film, .q-film *, .q-film ::before, .q-film ::after { transition-property: none !important; } }
 @media (forced-colors: active) {
+  .q-row input:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
   .q-at, .q-you::after, .q-shot i, .q-bar::before, .q-bar i { forced-color-adjust: none; background: CanvasText; }
   .q-row.is-on .q-at, .is-marked .q-row.is-right .q-at, .q-shot.is-on i, .q-bar[data-on="now"]::before { background: Highlight; }
   .q-row.is-on, .is-marked .q-row.is-right { outline: 1px solid Highlight; outline-offset: -1px; }

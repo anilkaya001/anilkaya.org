@@ -238,7 +238,7 @@ const FRAMES = {
     for (const t of texts) { assert.equal(q.runs(t).map((r) => r.s).join(""), t, "typesetting changed a text: " + t.slice(0, 80)); assert(q.runs(t).every((r) => r.s.length && (!r.as || r.c))); }
     const set = (t) => q.runs(t).filter((r) => r.as).map((r) => [r.as, r.c, r.hat ? 1 : 0].join(""));
     assert.deepEqual(set("A fitted model is y = 2 + 0.5x."), ["vary0", "varx0"]); assert.deepEqual(set("the slope β̂ and xᵀx"), ["varβ1", "varx0", "upT", "varx0"].slice(0, 1).concat(set("the slope β̂ and xᵀx").slice(1)));
-    assert.deepEqual(set("don't take a word as a letter, it's A I"), []); assert.deepEqual(set("the 1990s and the 3rd"), []);
+    assert.deepEqual(set("ḡ′Sḡ and x̄ₜ₋₁"), ["barg0", "varS0", "barg0", "varx1", "lot0", "lo−0"]); assert.deepEqual(set("don't take a word as a letter, it's A I"), []); assert.deepEqual(set("the 1990s and the 3rd, e.g. a t-test, i.e. the U.S. case"), ["vart0"]); assert.deepEqual(set("yᵢₜ = αᵢ + βxᵢₜ"), ["vary0", "loi0", "lot0", "varα0", "loi0", "varβ0", "varx0", "loi0", "lot0"]); assert.deepEqual(set("an S-shaped curve of P(y=1), S = ḡḡ′"), ["vary0", "varS0", "barg0", "barg0"]); assert.deepEqual(set("(XᵀX)⁻¹Xᵀy"), ["varX0", "upT0", "varX0", "varX0", "upT0", "vary0"]);
   },
   figures(q) {
     let shown = 0;
@@ -295,7 +295,7 @@ const PLANTED = [
 ];
 const BROKEN = [
   ["typesetting that drops the hat", "words", [["out.push({ s: m[2] + m[3], as: \"var\"", "out.push({ s: m[2], as: \"var\""]]],
-  ["the article set as a variable", "words", [["([b-zB-DF-HJ-Z]|[\\u03b1-\\u03c9])", "([a-zA-Z]|[\\u03b1-\\u03c9])"]]],
+  ["the article set as a variable", "words", [["([b-zB-DF-HJ-Z](?!", "([a-zA-Z](?!"]]],
   ["a sentence set as a formula", "figures", [["!/[a-z]{4,}|^P\\(/i.test(m) &&", ""]]],
   ["a formula with an open bracket", "figures", [[" && (m.match(/[([]/g) || []).length === (m.match(/[)\\]]/g) || []).length", ""]]],
   ["a reason cut at a decimal point", "reasons", [["[.!?])\\s+(?=[A-ZΑ-Ω“\"'β(])", "[.!?])\\s*(?=[A-ZΑ-Ω“\"'β(0-9])"]]],

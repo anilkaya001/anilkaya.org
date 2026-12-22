@@ -74,14 +74,14 @@
   }
 
   const pdf = (x) => Math.exp(-0.5 * x * x) / Math.sqrt(TAU);
-  function cdf(x) {
-    if (x < 0) return 1 - cdf(-x);
-    if (x > 38) return 1;
-    if (x < 4) { let t = x, s = x; for (let k = 3; t > 1e-18 * s; k += 2) { t *= x * x / k; s += t; } return 0.5 + pdf(x) * s; }
+  function tail(x) {
+    if (x < 0) return 1 - tail(-x);
+    if (x < 3) { let t = x, s = x; for (let k = 3; t > 1e-18 * s; k += 2) { t *= x * x / k; s += t; } return 0.5 - pdf(x) * s; }
     let c = x;
-    for (let k = 90; k > 0; k--) c = x + k / c;
-    return 1 - pdf(x) / c;
+    for (let k = 160; k > 0; k--) c = x + k / c;
+    return pdf(x) / c;
   }
+  const cdf = (x) => (x < 0 ? tail(-x) : 1 - tail(x));
   function tIn(t, df) {
     const u = Math.atan(Math.abs(t) / Math.sqrt(df)), c = Math.cos(u), s = Math.sin(u), odd = df % 2;
     let term = odd ? c : 1, sum = df === 1 ? 0 : term;
@@ -101,7 +101,7 @@
     if (k % 2 === 0) { term = 1; sum = 1; for (let j = 1; j < k / 2; j++) { term *= h / j; sum += term; } return Math.exp(-h) * sum; }
     term = Math.sqrt(h) / (Math.sqrt(Math.PI) / 2); sum = k > 1 ? term : 0;
     for (let j = 1; j < (k - 1) / 2; j++) { term *= h / (j + 0.5); sum += term; }
-    return 2 * (1 - cdf(Math.sqrt(x))) + Math.exp(-h) * sum;
+    return 2 * tail(Math.sqrt(x)) + Math.exp(-h) * sum;
   }
 
   const width = (v) => { const s = sorted(v), q = (quantile(s, 0.75, true) - quantile(s, 0.25, true)) / 1.34, d = sd(v); return 0.9 * (q > 0 ? Math.min(q, d) : d) * v.length ** -0.2; };
@@ -184,8 +184,8 @@
   const NONE = Object.freeze({});
 
   class Pen extends Buf {
-    constructor() { super(); this.groups = new Map(); this.tags = []; this.box = null; this.g = null; }
-    start(box) { this.box = box; this.n = 0; this.groups.clear(); this.tags = []; return this.as("ink"); }
+    constructor() { super(); this.groups = new Map(); this.tags = []; this.box = null; this.g = null; this.z = 1; }
+    start(box) { this.box = box; this.z = box && box.W > 1440 ? Math.min(1.7, box.W / 1440) : 1; this.n = 0; this.groups.clear(); this.tags = []; return this.as("ink"); }
     as(name, o) {
       let g = this.groups.get(name);
       if (!g) { g = { id: idOf(name), name, at: [], from: undefined, lag: 0, by: "scatter", curl: 0 }; this.groups.set(name, g); }
@@ -203,11 +203,11 @@
     }
     lit(x0, y0, x1, y1, w, o) {
       const k = o.k === undefined ? 0.6 : clamp(o.k, 0, 1);
-      return this.mark(x0, y0, x1, y1, w, o.core === undefined ? coreOf(k) : o.core, o.glow === undefined ? glowOf(k) : o.glow, o.heat === undefined ? 0.85 * k * k : o.heat, typeof o.tone === "number" ? o.tone : TONE[o.tone] || 0, o.d || 0);
+      return this.mark(x0, y0, x1, y1, w * this.z, o.core === undefined ? coreOf(k) : o.core, o.glow === undefined ? glowOf(k) : o.glow, o.heat === undefined ? 0.85 * k * k : o.heat, typeof o.tone === "number" ? o.tone : TONE[o.tone] || 0, o.d || 0);
     }
     point(x, y, o = NONE) { return this.lit(x, y, x, y, o.r === undefined ? 2.2 : o.r, o); }
     beam(x0, y0, x1, y1, o = NONE) { return this.lit(x0, y0, x1, y1, o.w === undefined ? 1 : o.w, o); }
-    me(x, y, o = NONE) { this.as("me"); return this.mark(x, y, x, y, o.r === undefined ? (this.box && this.box.phone ? 3 : 4.2) : o.r, o.core === undefined ? 3 : o.core, o.glow === undefined ? 4 : o.glow, 1, TONE[o.tone] || 0, 0); }
+    me(x, y, o = NONE) { this.as("me"); return this.mark(x, y, x, y, (o.r === undefined ? (this.box && this.box.phone ? 3 : 4.2) : o.r) * this.z, o.core === undefined ? 3 : o.core, o.glow === undefined ? 4 : o.glow, 1, TONE[o.tone] || 0, 0); }
     hairline(x0, y0, x1, y1, o = NONE) { return this.mark(x0, y0, x1, y1, 0.5, o.k === undefined ? 0.17 : o.k, 0, 0, TONE[o.tone] || 0, o.d || 0); }
     path(pts, o = NONE) {
       const flat = typeof pts[0] === "number", n = flat ? pts.length / 2 : pts.length, X = flat ? (i) => pts[2 * i] : (i) => pts[i][0], Y = flat ? (i) => pts[2 * i + 1] : (i) => pts[i][1];
@@ -378,7 +378,7 @@
     return s;
   }
 
-  const MATH = Object.freeze({ mean, variance, sd, sorted, quantile, line, solve, fit, pdf, cdf, tIn, tOut, chi2, width, density, pile, smooth });
+  const MATH = Object.freeze({ mean, variance, sd, sorted, quantile, line, solve, fit, pdf, cdf, tail, tIn, tOut, chi2, width, density, pile, smooth });
   const KIT = Object.freeze({ TONES, TONE, clamp, mix, ease, along, scatter, rng, math: MATH, eye, fixed, signed, pct });
 
   const IDEAS = Object.freeze([["foundations", "statistical-foundations-simulation-asymptotics", "Foundations"], ["ols", "ordinary-least-squares", "Ordinary least squares"], ["iv2sls", "instrumental-variables-2sls", "Instrumental variables"], ["did", "difference-in-differences", "Difference in differences"], ["panel", "panel-fixed-random-effects", "Panel data"], ["logit", "logit-probit", "Logit and probit"], ["gmm", "generalized-method-of-moments", "Method of moments"], ["mle", "maximum-likelihood-numerical-econometrics", "Maximum likelihood"], ["forecast", "univariate-time-series-forecasting", "Forecasting"], ["var", "vector-autoregression", "Vector autoregression"], ["coint", "cointegration-vecm-state-space", "Cointegration"], ["financial", "financial-econometrics-risk-factor-models", "Financial econometrics"]].map(([id, slug, title]) => Object.freeze({ id, slug, title, href: "/lab/" + slug + "/" })));
@@ -465,7 +465,7 @@ void main() {
 in vec2 vD; flat in vec4 vG; flat in vec3 vC; uniform vec4 uS; out vec4 o;` + LAW + `
 void main() {
   float hw = vG.y, ext = max(0.0, hw - 0.5 * vG.x), r = length(vec2(max(max(-vD.x, vD.x - vG.x), 0.0), vD.y));
-  float e = vG.z * hw * lamp(vD.x + ext, vD.y, vG.x + 2.0 * ext, ${LAMP}.0) * smoothstep(uS.w, uS.w * 0.55, r);
+  float e = vG.z * hw * lamp(vD.x + ext, vD.y, vG.x + 2.0 * ext, uS.w / ${REACH}) * smoothstep(uS.w, uS.w * 0.55, r);
   o = vec4(vC * e * 0.05, 1.0);
 }`;
   const FULL = HEAD + `
@@ -563,7 +563,7 @@ void main() {
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(prog.p);
-      gl.uniform4f(prog.s, W, H, 0.5 / scale, LAMP * REACH);
+      gl.uniform4f(prog.s, W, H, 0.5 / scale, LAMP * REACH * (W > 1600 ? Math.min(1.6, W / 1600) : W < 700 ? 0.9 : 1));
       gl.uniform4f(prog.t, moving ? 1 : 0, halo ? 1 : 0, 0, 0);
       gl.uniform3fv(prog.ink, ink.flat());
       gl.uniform3fv(prog.hot, hot.flat());
@@ -847,10 +847,11 @@ void main() {
   }
 
   const said = (v) => (v && typeof v === "object" ? v : { text: v === null || v === undefined ? "" : String(v), tone: "" });
-  const lineOf = (pic, s) => ({ kind: typeof pic.kind === "function" ? pic.kind(s) : pic.kind || "", figure: said(pic.figure ? pic.figure(s) : ""), say: pic.say ? pic.say(s) : "", note: typeof pic.note === "function" ? pic.note(s) : pic.note || "" });
+  const told = (v, s) => (typeof v === "function" ? v(s) : v || "");
+  const lineOf = (pic, s) => ({ kind: told(pic.kind, s), figure: said(told(pic.figure, s)), say: told(pic.say, s), note: told(pic.note, s) });
 
   const icon = { pause: "M6 4.2v9.6M12 4.2v9.6", play: "M6 4l8 5-8 5z", close: "M4.5 4.5l9 9M13.5 4.5l-9 9", text: "M3.5 5h11M3.5 9h11M3.5 13h7" };
-  const HOLD_MS = 220, SWIPE = 72, SLIP = 10, STAY = 5200;
+  const HOLD_MS = 220, SWIPE = 72, SLIP = 10, GO_ON = "Tap to go on";
   const S = { on: false, el: null };
 
   function button(cls, name, node, run) { const b = h("button", { type: "button", class: "fm-b " + cls, "aria-label": name, title: name }, node); b.addEventListener("click", (e) => { e.stopPropagation(); run(); }); return b; }
@@ -930,10 +931,11 @@ void main() {
 
   function go(i, how) {
     const list = listOf(S.film), n = clamp(i, 0, list.length - 1), pic = list[n], last = pic.id === "end";
-    S.i = n; S.pic = pic; S.ms = 0; S.said = false; S.grab = false;
+    S.i = n; S.pic = pic; S.ms = 0; S.said = false; S.grab = false; S.stay = false;
     S.el.last.hidden = !last; S.el.words.hidden = last;
     if (!last) {
-      const fin = S.run.finish(n, S.box || Object.assign(placed(), {}), null), l = speak(pic, fin.s);
+      const fin = S.run.finish(n, S.box || placed(), null), l = speak(pic, fin.s);
+      S.el.words.dataset.long = l.figure.text.length > 10 ? "1" : "0";
       S.el.words.dataset.on = "0"; S.el.words.dataset.said = "0";
       void S.el.words.offsetWidth;
       S.el.words.dataset.on = "1";
@@ -972,18 +974,18 @@ void main() {
   function tick(at) {
     S.raf = 0;
     if (!S.on || S.hidden) return;
-    const dt = Math.min(50, at - (S.last || at)), stand = S.held || S.paused || S.grab, T = S.run.T;
+    const dt = Math.min(50, at - (S.last || at)), stand = S.held || S.paused || S.grab || S.stay, T = S.run.T;
     S.last = at; S.now += dt;
     if (!stand && !calm()) S.ms += dt;
     const sprung = S.run.spring(dt);
-    if (S.dirty || sprung || (S.flying && !(stand && !S.grab))) paint();
+    if (S.dirty || sprung || (S.flying && (!stand || S.grab || S.stay))) paint();
     if (!stand && !calm()) {
       if (S.fills[S.i]) S.fills[S.i].style.transform = "scaleX(" + Math.min(1, S.ms / T) + ")";
       if (!S.said && S.ms >= (S.pic.after === undefined ? 500 : S.pic.after)) { S.said = true; S.el.words.dataset.said = "1"; }
       if (S.ms >= T) { go(S.i + 1); return; }
     }
     if (calm() ? !(S.dirty || S.run.back) : !Number.isFinite(T) && !S.flying && !S.dirty) return;
-    if (stand && !S.grab && !S.run.back && !S.dirty) return;
+    if (stand && !S.grab && !S.run.back && !S.dirty && !(S.stay && S.flying)) return;
     wake();
   }
   const wake = () => { if (!S.raf && S.on && !S.hidden) S.raf = requestAnimationFrame(tick); };
@@ -991,7 +993,7 @@ void main() {
   function grabbed(what) {
     if (what === "take") { S.grab = true; S.el.dlg.dataset.grab = "1"; }
     if (what === "drop") { S.grab = false; S.last = 0; S.el.dlg.dataset.grab = "0"; }
-    if (what === "drop" || what === "key") { if (Number.isFinite(S.run.T) && !calm()) S.ms = Math.min(S.ms, Math.max(S.run.until, S.run.enter, S.run.T - STAY)); }
+    if (what === "drop" || what === "key") { S.stay = true; if (!calm()) S.ms = Math.max(S.ms, S.run.until, S.run.enter); write(S.el.hint, GO_ON); }
     S.said = true; S.el.words.dataset.said = "1";
     S.dirty = true;
     wake();
@@ -999,6 +1001,7 @@ void main() {
 
   function toggle(v) {
     S.paused = v === undefined ? !S.paused : v;
+    if (!S.paused && S.stay) { S.stay = false; write(S.el.hint, S.pic.touch ? S.pic.touch.hint || S.pic.touch.label : ""); }
     const name = S.paused ? "Play" : "Pause";
     S.el.pause.setAttribute("aria-label", name); S.el.pause.title = name;
     S.el.pause.replaceChildren(draws(S.paused ? icon.play : icon.pause, S.paused));
@@ -1107,7 +1110,7 @@ void main() {
 
   function seek(i, ms, own) {
     if (!S.on || !S.run) return null;
-    S.paused = true;
+    S.paused = true; S.el.dlg.dataset.seek = "1";
     if (S.i !== i || S.ms > ms) { S.box = null; const film = S.film; if (i > 0 && !calm()) { S.i = i - 1; S.box = placed(); S.run.open(i - 1, S.box, "cut"); S.run.frame(S.run.T, 0); } go(i, i > 0 && !calm() ? "fly" : "cut"); S.film = film; }
     if (own) S.run.hold(own);
     if (calm()) ms = S.run.T;

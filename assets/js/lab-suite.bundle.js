@@ -519,6 +519,7 @@
     preferencesPrefix: "iewt:preferences:v3:",
     projectsPrefix: "iewt:projects:v3:",
     flowsWatchlistPrefix: "iewt:flows-watchlist:v1:",
+    skySeenPrefix: "iewt:sky-seen:v1:",
     activeOwner: "iewt:activeOwner",
     guideWidth: "iewt:guideW",
     legacyGuideWidth: "iewt:splitW",
@@ -592,12 +593,13 @@
       kind === "skillOutbox" ? KEYS.skillOutboxPrefix :
       kind === "preferences" ? KEYS.preferencesPrefix :
       kind === "projects" ? KEYS.projectsPrefix :
-      kind === "flowsWatchlist" ? KEYS.flowsWatchlistPrefix : KEYS.syncPrefix;
+      kind === "flowsWatchlist" ? KEYS.flowsWatchlistPrefix :
+      kind === "skySeen" ? KEYS.skySeenPrefix : KEYS.syncPrefix;
     return prefix + encodeURIComponent(owner);
   }
 
   const v3Kind = (kind) => ["stableProgress", "skillMastery", "skillOutbox", "preferences", "projects"].includes(kind);
-  const envelopeVersion = (kind) => kind === "flowsWatchlist" ? 1 : v3Kind(kind) ? 3 : FORMAT_VERSION;
+  const envelopeVersion = (kind) => kind === "flowsWatchlist" || kind === "skySeen" ? 1 : v3Kind(kind) ? 3 : FORMAT_VERSION;
 
   function cleanGeneration(value, fallback = null) {
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
@@ -792,7 +794,21 @@
     return { names: names.sort(), at: source.at == null ? null : safeInteger(source.at, null) };
   }
 
+  function cleanSkySeen(value) {
+    if (!plainObject(value) || !plainObject(value.done) || !plainObject(value.level)) return null;
+    const done = {};
+    const level = {};
+    for (const [courseId, marks] of Object.entries(value.done)) {
+      if (topicLimit(courseId) && typeof marks === "string" && /^[01]{1,64}$/.test(marks)) done[courseId] = marks;
+    }
+    for (const [skillId, held] of Object.entries(value.level).slice(0, 200)) {
+      if (validItemId(skillId) && Number.isInteger(held) && held >= 1 && held <= 5) level[skillId] = held;
+    }
+    return { done, level };
+  }
+
   function cleanFor(kind, value) {
+    if (kind === "skySeen") return cleanSkySeen(value);
     if (kind === "flowsWatchlist") return cleanFlowsWatchlist(value);
     if (kind === "progress") return cleanProgress(value);
     if (kind === "stableProgress") return cleanStableProgress(value);
@@ -808,7 +824,7 @@
   function emptyFor(kind) {
     if (["progress", "stableProgress", "mastery", "skillMastery", "projects"].includes(kind)) return {};
     if (kind === "masteryOutbox" || kind === "skillOutbox") return [];
-    if (kind === "placement") return null;
+    if (kind === "placement" || kind === "skySeen") return null;
     if (kind === "preferences") return cleanPreferences({});
     if (kind === "flowsWatchlist") return { names: [], at: null };
     return { points: 0, streak: 0, last: null };
@@ -822,7 +838,7 @@
 
     const legacy = owner === ANONYMOUS && (kind === "progress" || kind === "gamify") ? parseRaw(KEYS[kind]) : null;
     const value = cleanFor(kind, legacy ?? emptyFor(kind));
-    if (kind !== "flowsWatchlist") writeScoped(kind, value, owner);
+    if (kind !== "flowsWatchlist" && kind !== "skySeen") writeScoped(kind, value, owner);
     return value;
   }
 
@@ -881,6 +897,7 @@
       const anonymousSkillOutbox = readScoped("skillOutbox", ANONYMOUS);
       const anonymousProjects = readScoped("projects", ANONYMOUS);
       const anonymousPreferences = readScoped("preferences", ANONYMOUS);
+      const anonymousSky = readScoped("skySeen", ANONYMOUS);
       if (hasLearningState(anonymousProgress, anonymousGamify, anonymousMastery, anonymousMasteryOutbox, anonymousPlacement, anonymousStableProgress, anonymousSkillMastery, anonymousSkillOutbox, anonymousProjects)) {
         writeScoped("progress", anonymousProgress, next);
         writeScoped("gamify", anonymousGamify, next);
@@ -892,6 +909,7 @@
         writeScoped("skillOutbox", anonymousSkillOutbox, next);
         writeScoped("projects", anonymousProjects, next);
         writeScoped("preferences", anonymousPreferences, next);
+        if (anonymousSky) writeScoped("skySeen", anonymousSky, next);
         removeScoped("progress", ANONYMOUS);
         removeScoped("gamify", ANONYMOUS);
         removeScoped("mastery", ANONYMOUS);
@@ -902,6 +920,7 @@
         removeScoped("skillOutbox", ANONYMOUS);
         removeScoped("projects", ANONYMOUS);
         removeScoped("preferences", ANONYMOUS);
+        removeScoped("skySeen", ANONYMOUS);
       }
     }
 
@@ -1047,6 +1066,14 @@
     return writeScoped("projects", value);
   }
 
+  function skySeen() {
+    return readScoped("skySeen");
+  }
+
+  function setSkySeen(value) {
+    return writeScoped("skySeen", value);
+  }
+
   function placement() {
     const clean = readScoped("placement");
     return writeScoped("placement", clean);
@@ -1119,6 +1146,7 @@
     removeScoped("skillMastery", owner);
     removeScoped("skillOutbox", owner);
     removeScoped("projects", owner);
+    removeScoped("skySeen", owner);
 
     const cleanProgress = writeScoped("progress", {}, owner);
     const cleanGamify = writeScoped("gamify", emptyFor("gamify"), owner);
@@ -1230,6 +1258,8 @@
     onFlowsWatchlist,
     placement,
     setPlacement,
+    skySeen,
+    setSkySeen,
     syncGeneration,
     setSyncGeneration,
     resetLearning,

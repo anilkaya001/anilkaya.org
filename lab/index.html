@@ -33,6 +33,7 @@
   <script src="/assets/js/site.js?v=546" defer></script>
   <script src="/assets/js/lab-suite.bundle.js?v=546" defer></script>
   <script src="/assets/js/review-catalog.js?v=546" defer></script>
+  <script src="/assets/js/light.js?v=546" defer></script>
   <script src="/assets/js/lab-sky.js?v=546" defer></script>
   <script src="/assets/js/lab-ui.js?v=546" defer></script>
 
@@ -253,15 +254,15 @@
       <div class="lb-w" id="skyWords">
         <h1 class="eye" id="academyTitle" tabindex="-1">Econometrics Lab</h1>
         <p class="lb-note" id="skyNote" hidden></p>
-        <p class="lb-say" id="skySay">Twelve ideas you can run.</p>
-        <p class="lb-next" id="dashboardSummary">Begin with Foundations, lesson 1.</p>
+        <p class="lb-say" id="skySay">Nothing is lit yet.</p>
+        <p class="lb-next" id="dashboardSummary">Begin with Foundations, lesson 1. Python runs in the page.</p>
         <div class="btns lb-do">
           <a class="btn" id="heroPrimaryCta" href="/lab/statistical-foundations-simulation-asymptotics/">Start learning</a>
-          <a class="btn btn--quiet" id="skyPlay" data-play href="/lab/statistical-foundations-simulation-asymptotics/#play" hidden>Play the idea</a>
+          <a class="btn btn--quiet" id="skyPlay" data-play="foundations" href="/lab/statistical-foundations-simulation-asymptotics/#play">Play the idea</a>
           <a class="btn btn--quiet lab-hero__diagnostic" id="skyAside" href="/lab/placement/">Find your level</a>
           <button class="btn btn--quiet" id="skyBack" type="button" data-plain hidden>Whole sky</button>
         </div>
-        <dl class="lb-fig" id="dashboardGrid">
+        <dl class="lb-fig is-zero" id="dashboardGrid">
           <div><dt>lessons</dt><dd id="figLessons">0 <i>of 365</i></dd></div>
           <div><dt>skills lit</dt><dd id="figSkills">0 <i>of 84</i></dd></div>
           <div><dt>days in a row</dt><dd id="figDays">0</dd></div>
@@ -278,27 +279,30 @@
     <section class="lb-ideas" id="courseLibrary" aria-labelledby="coursesTitle">
       <div class="lb-h">
         <h2 id="coursesTitle">Twelve ideas</h2>
-        <output id="courseResults" for="courseSearch levelFilter statusFilter">12 courses</output>
+        <output class="visually-hidden" id="courseResults" for="courseSearch levelFilter statusFilter">12 courses</output>
         <div class="lb-tools" role="search">
           <label class="lb-find"><span class="visually-hidden">Search courses and skills</span><input id="courseSearch" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search"></label>
+          <button id="filterMore" type="button" aria-expanded="false" aria-controls="filterBox">Filter</button>
+          <div class="lb-filter" id="filterBox">
           <label class="lb-pick"><span class="visually-hidden">Level</span><select id="levelFilter"><option value="all">Every level</option><option value="Beginner">Beginner</option><option value="Intermediate">Intermediate</option><option value="Advanced">Advanced</option><option value="Expert">Expert</option></select></label>
           <label class="lb-pick"><span class="visually-hidden">Status</span><select id="statusFilter"><option value="all">Any status</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select></label>
+          </div>
         </div>
       </div>
       <div class="lb-hits" id="skillHits" hidden></div>
       <div class="lb-posters" id="labGrid">
-        <div class="lb-idea"><a class="model-card" href="/lab/ordinary-least-squares/"><h3>Ordinary Least Squares</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>20 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/instrumental-variables-2sls/"><h3>Instrumental Variables &amp; 2SLS</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>31 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/difference-in-differences/"><h3>Difference-in-Differences</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>29 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/vector-autoregression/"><h3>Vector Autoregression (VAR)</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/panel-fixed-random-effects/"><h3>Panel Data: Fixed &amp; Random Effects</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/logit-probit/"><h3>Logit &amp; Probit (Binary Outcomes)</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/generalized-method-of-moments/"><h3>Generalized Method of Moments (GMM)</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>33 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/statistical-foundations-simulation-asymptotics/"><h3>Statistical Foundations, Simulation &amp; Asymptotics</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>32 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/maximum-likelihood-numerical-econometrics/"><h3>Maximum Likelihood &amp; Numerical Econometrics</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/univariate-time-series-forecasting/"><h3>Univariate Time Series &amp; Forecasting</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/cointegration-vecm-state-space/"><h3>Cointegration, VECM &amp; State-Space Models</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>32 lessons</span></p></a></div>
-        <div class="lb-idea"><a class="model-card" href="/lab/financial-econometrics-risk-factor-models/"><h3>Financial Econometrics, Risk &amp; Factor Models</h3><p class="lb-meta"><span class="model-card__badge">Expert</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="ols"><a class="lb-play" href="/lab/ordinary-least-squares/#play" data-play="ols" aria-label="Play the idea of Ordinary least squares"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/ordinary-least-squares/"><h3>Ordinary least squares</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>20 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="iv2sls"><a class="lb-play" href="/lab/instrumental-variables-2sls/#play" data-play="iv2sls" aria-label="Play the idea of Instrumental variables"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/instrumental-variables-2sls/"><h3>Instrumental variables</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>31 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="did"><a class="lb-play" href="/lab/difference-in-differences/#play" data-play="did" aria-label="Play the idea of Difference in differences"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/difference-in-differences/"><h3>Difference in differences</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>29 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="var"><a class="lb-play" href="/lab/vector-autoregression/#play" data-play="var" aria-label="Play the idea of Vector autoregression"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/vector-autoregression/"><h3>Vector autoregression</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="panel"><a class="lb-play" href="/lab/panel-fixed-random-effects/#play" data-play="panel" aria-label="Play the idea of Panel data"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/panel-fixed-random-effects/"><h3>Panel data</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="logit"><a class="lb-play" href="/lab/logit-probit/#play" data-play="logit" aria-label="Play the idea of Logit and probit"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/logit-probit/"><h3>Logit and probit</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="gmm"><a class="lb-play" href="/lab/generalized-method-of-moments/#play" data-play="gmm" aria-label="Play the idea of Method of moments"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/generalized-method-of-moments/"><h3>Method of moments</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>33 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="foundations"><a class="lb-play" href="/lab/statistical-foundations-simulation-asymptotics/#play" data-play="foundations" aria-label="Play the idea of Foundations"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/statistical-foundations-simulation-asymptotics/"><h3>Foundations</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="mle"><a class="lb-play" href="/lab/maximum-likelihood-numerical-econometrics/#play" data-play="mle" aria-label="Play the idea of Maximum likelihood"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/maximum-likelihood-numerical-econometrics/"><h3>Maximum likelihood</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="forecast"><a class="lb-play" href="/lab/univariate-time-series-forecasting/#play" data-play="forecast" aria-label="Play the idea of Forecasting"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/univariate-time-series-forecasting/"><h3>Forecasting</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="coint"><a class="lb-play" href="/lab/cointegration-vecm-state-space/#play" data-play="coint" aria-label="Play the idea of Cointegration"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/cointegration-vecm-state-space/"><h3>Cointegration</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="financial"><a class="lb-play" href="/lab/financial-econometrics-risk-factor-models/#play" data-play="financial" aria-label="Play the idea of Financial econometrics"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/financial-econometrics-risk-factor-models/"><h3>Financial econometrics</h3><p class="lb-meta"><span class="model-card__badge">Expert</span> <span>32 lessons</span></p></a></div>
       </div>
       <p class="lb-none" id="courseEmptyState" hidden>No course matches. Try a broader word.</p>
     </section>
@@ -339,7 +343,7 @@
   </footer>
 
   <dialog class="sheet lb-skills" id="skillsDialog" aria-labelledby="skillsTitle">
-    <div class="sheet__h"><h2 id="skillsTitle">84 skills</h2><label class="lb-find"><span class="visually-hidden">Search skills</span><input id="globalSearch" type="search" placeholder="Search" autocomplete="off"></label><button class="iconbtn iconbtn--close" id="skillsClose" type="button" aria-label="Close"></button></div>
+    <div class="sheet__h"><h2 id="skillsTitle" tabindex="-1" autofocus>84 skills</h2><label class="lb-find"><span class="visually-hidden">Search skills</span><input id="globalSearch" type="search" placeholder="Search" autocomplete="off"></label><button class="iconbtn iconbtn--close" id="skillsClose" type="button" aria-label="Close"></button></div>
     <div class="sheet__b" id="skillMap"></div>
   </dialog>
 
