@@ -194,7 +194,7 @@ function spans(M) {
   return BACK.flatMap(([q, from, to]) => { const c = M.planOfRead(M.read(q)).lead[0]; return c && c.name === "name" && c.when && c.when.from === from && c.when.to === to ? [] : ["\u201c" + q + "\u201d looks back over " + JSON.stringify(c && c.when) + ", meant " + from + " to " + to]; });
 }
 
-const LED = [["flow in spy vs qqq", "flagged SPY, flagged QQQ"], ["gex for spy and nvda", "gamma SPY, gamma NVDA"], ["nvda vs amd", "compare chg"], ["correlation between nvda and amd", "pair, compare, relations NVDA"], ["beta of nvda to amd", "pair, compare, relations NVDA"], ["who's down the most", "rank chg low, rank rvol high"], ["biggest winner today", "rank chg high, rank rvol high"], ["unusual volume", "rank rvol high, rank chg high"]];
+const LED = [["nvda or amd whose vol is richer", "compare ivp"], ["nvda vs amd vrp", "compare vrp"], ["flow in spy vs qqq", "flagged SPY, flagged QQQ"], ["gex for spy and nvda", "gamma SPY, gamma NVDA"], ["nvda vs amd", "compare chg"], ["correlation between nvda and amd", "pair, compare, relations NVDA"], ["beta of nvda to amd", "pair, compare, relations NVDA"], ["who's down the most", "rank chg low, rank rvol high"], ["biggest winner today", "rank chg high, rank rvol high"], ["unusual volume", "rank rvol high, rank chg high"]];
 function led(M) {
   return LED.flatMap(([q, want]) => { const got = M.planOfRead(M.read(q)).calls.map((c) => [c.name, c.ticker, c.by, c.column, c.order].filter(Boolean).join(" ")).join(", "); return got.startsWith(want) ? [] : ["\u201c" + q + "\u201d is answered by " + got + ", meant " + want + " first"]; });
 }
@@ -212,6 +212,10 @@ for (const [name, run] of Object.entries(BATTERIES)) { const t = Date.now(), bad
 const honest = edits;
 
 const PLANTS = [
+  ["whose volatility is richer is answered by its level", "plan", [["q.about || q.judged ? { by: q.about || \"ivp\" } : ", ""]], ["led"]],
+  ["the measure named for two names is thrown away", "read", [["...(about ? { about } : {}), ...(judged ? { judged } : {}), right:", "right:"]], ["keyed"]],
+  ["a range of nine in ten is a move of ninety percent", "read-toks", [["if (m && !m[1] && Number(m[2]) >= 50 && CENTRAL.test(next))", "if (false)"]], ["keyed"]],
+  ["the hours of the market are its tide", "read", [["const steps = [hours, contract,", "const steps = [contract,"]], ["keyed"]],
   ["a loss of a percent is a hold inside it", "read", [["lost = Boolean(m) && /^los(?:es?|ing)$/.test(m.text)", "lost = false"]], ["keyed"]],
   ["a band across the price is its nearer side", "read", [["join === \"and\" && (between || outside)", "join === \"never\""]], ["keyed"]],
   ["the far end of a percent range is dropped", "read-toks", [["if (end && (end[2] || spelt)", "if (false && (end[2] || spelt)"]], ["keyed"]],
@@ -280,7 +284,7 @@ const PLANTS = [
   ["the second level is dropped", "read", [["if (two) eat(y); eatNeg();", "if (y) eat(y); eatNeg();"], ["...(two ? { also: y.v } : {})", ""]], ["keyed"]],
   ["low goes to the farthest measure", "read", [[".sort((p, q) => dist(p) - dist(q))[0];", ".sort((p, q) => dist(q) - dist(p))[0];"]], ["keyed"]],
   ["the date of a calendar question is dropped", "plan", [['reports: (q) => [{ name: "reports", days: 5, ...(q.sector ? { sector: q.sector } : {}), ...(q.time ? { time: q.time } : {}), ...whenOf(q) }]', 'reports: (q) => [{ name: "reports", days: 5 }]']], ["carried"], true],
-  ["a contract is a name", "read", [["const steps = [contract, ", "const steps = ["]], ["keyed"]],
+  ["a contract is a name", "read", [["const steps = [hours, contract, ", "const steps = [hours, "]], ["keyed"]],
   ["a put is a call", "read", [['right === "C" ? "call" : "put")[0]', 'right === "C" ? "call" : "put")[0]'], ['return { num: c, strike: c.v, right: c.right };', 'return { num: c, strike: c.v, right: "C" };']], ["keyed"]],
   ["what is vanna draws SPY", "read", [["    const hit = keyOf(text), key", "    const hit = null, key"]], ["keyed"]],
   ["nothing says above for you", "read", [["      return { price: x.v, dir: turn(side) };", "      return { price: x.v, dir: turn(side) || \"above\" };"]], ["keyed", "carried"]],

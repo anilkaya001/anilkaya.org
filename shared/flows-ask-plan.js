@@ -22,7 +22,7 @@ const flaggedOf = (t = "", right = null, sector = null) => ({ name: "flagged", t
 
 const VOL_LEAD = (q) => ({ ts: "term", rv20: "rv", vrp: "vrp" }[q.about] || (q.judged || q.about || q.guess === "topic" ? null : "iv"));
 const PAIR = (q) => q.names.length === 2 && /^(?:partners|beta)$/.test(q.topic || "");
-const sideBySide = (q) => ({ name: "compare", tickers: q.names.map((n) => n.t), ...(q.by ? { by: q.by } : q.topic === "partners" && q.names.length > 2 ? { by: "partners" } : q.topic ? {} : { by: "chg" }) });
+const sideBySide = (q) => ({ name: "compare", tickers: q.names.map((n) => n.t), ...(q.by ? { by: q.by } : q.about || q.judged ? { by: q.about || "ivp" } : q.topic === "partners" && q.names.length > 2 ? { by: "partners" } : q.topic ? {} : { by: "chg" }) });
 const each = (q) => (q.names.length !== 2 ? null : q.topic === "gamma" ? q.names.map((n) => ({ name: "gamma", ticker: n.t })) : q.topic === "flow" ? q.names.map((n) => flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null)) : null);
 
 const LEAD = {
