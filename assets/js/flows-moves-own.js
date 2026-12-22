@@ -53,10 +53,10 @@
   const INFO = Object.freeze([
     "On its own: the move less its market part and its group part.",
     "The market part is the name\u2019s beta times SPY. The group part is its loading times the others\u2019 mean.",
-    "A usual day is 1.48 times the median distance of its own part from its median.",
+    "A usual day is 1.48 times the middle distance from the middle day.",
     "The curve is every name\u2019s own days over the fitted year, not a bell.",
     "How often counts its own days that large, up or down.",
-    "A name whose group has too few prices is not split, so it is not drawn.",
+    "A name whose group has too few prices is not split or drawn.",
   ]);
 
   const model = Object.freeze({ rowsOf, rarity, why, whyShort, sig, usual, curve, lack, due, INFO, BELOW });

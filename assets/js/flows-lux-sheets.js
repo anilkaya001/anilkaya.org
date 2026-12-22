@@ -216,7 +216,7 @@
       if (say.textContent === all[0]) say.removeAttribute("title"); else say.title = all[0];
     };
     new ResizeObserver(fit).observe(say);
-    return { body, info: (b) => m.querySelector(".ls-tools").append(b), say: (t) => { said = t || o.say || ""; say.toggleAttribute("data-on", !!t); fit(); } };
+    return { body, info: (b) => m.querySelector(".ls-tools").append(b), say: (t) => { said = t || o.say || ""; say.toggleAttribute("data-on", !!t); fit(); }, rest: (t) => { o.say = said = t; say.removeAttribute("data-on"); fit(); } };
   }
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const dayName = (iso) => { const t = Date.parse(iso + "T00:00:00Z"); return Number.isFinite(t) ? DAYS[new Date(t).getUTCDay()] : "The session"; };

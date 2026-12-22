@@ -91,7 +91,8 @@
   .dy-track { width: 64px; }
 }
 @media (forced-colors: active) {
-  .dy-track i, .dy-track::before, .dy-track::after, .dy-k i { forced-color-adjust: none; background: CanvasText; }
-  .dy-track .dy-chance { background: GrayText; }
+  .dy-track i, .dy-track::before, .dy-track::after, .dy-k i { forced-color-adjust: none; }
+  .dy-track::before, .dy-track::after, .dy-track .dy-at, .dy-track .dy-at[data-tone], .dy-k i { background: CanvasText; }
+  .dy-track .dy-chance, .dy-k.is-year i { background: GrayText; }
   .dy-track .dy-then, .dy-k.is-far i, .dy-k.is-jaw i { border-color: CanvasText; background: Canvas; }
 }

@@ -640,7 +640,7 @@
     &.flows-body[data-lux="1"] .orc-pref-b { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .orc-badge { corner-shape: round; border-radius: 8px; }
-    &.flows-body[data-lux="1"] .ls-key .dy-rep { corner-shape: superellipse(1.6); border-radius: 1px; }
+    &.flows-body[data-lux="1"] .dy-win .dy-rep { corner-shape: superellipse(1.6); border-radius: 1px; }
     &.flows-body[data-lux="1"] .wy-pop .wy-track i { corner-shape: superellipse(1.6); border-radius: 2px; }
     &.flows-body[data-lux="1"] .wy-pop .wy-key i { corner-shape: superellipse(1.6); border-radius: 2px; }
     &.flows-body[data-lux="1"] .wy-pop .wy-share i { corner-shape: superellipse(1.6); border-radius: 2px; }
@@ -1454,7 +1454,7 @@
     &.flows-body[data-lux="1"] .orc-pref-b { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-badge { border-radius: 8px; --g2-k: initial; --g2-f: initial; }
-    &.flows-body[data-lux="1"] .ls-key .dy-rep { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .dy-win .dy-rep { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .wy-pop .wy-track i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .wy-pop .wy-key i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .wy-pop .wy-share i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
@@ -1623,6 +1623,7 @@
       .orc-pill { clip-path: inset(0 0 0 calc(100% - 44px) round 22px) !important; }
       .orc.has-pill .orc-pill { clip-path: inset(0 0 0 0 round 22px) !important; }
     }
+    .dy-k.is-rep i { --g2-k: initial !important; --g2-f: initial !important; }
     .vm-table caption { clip-path: inset(50%) !important; }
     .vm-desc { clip-path: inset(50%) !important; }
     &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-selected="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-pressed="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-checked="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-current] { --g2-k: initial !important; --g2-f: initial !important; }

@@ -264,9 +264,9 @@
     const told = verdict(q, F), key = "days:" + ticker, list = R.priced, keep = list.findIndex((e) => e.expiry === KEPT.get(key));
     let i = keep >= 0 ? keep : opening(list), tonight = null;
     const windows = () => (i < 0 ? null : inside(R, list[i])), headline = () => { const w = windows(); return w && w.share !== null ? sayPriced(list[i], w) : told.head; };
-    const seg = list.length > 1 ? UI.segmented("Expiry", list.slice(0, 8).map((e) => ({ label: F.day(e.expiry), title: many(e.sessions, "session") })), (k) => { i = k; KEPT.set(key, list[k].expiry); figs(); f.say(null); }, i) : null;
-    const top = h("div", { class: "dy-top" }), pic = h("div", { class: "lx-plot dy-pic" }), sizes = h("table", { class: "visually-hidden" }), row = h("div", { class: "dy-three" }), out = h("section", { class: "ls-p dy-what" }), state = h("section", { class: "ls-p dy-state" }), wh = h("header", { class: "ls-ph" }), wpic = h("div", { class: "lx-plot dy-wpic" }), win = h("section", { class: "dy-win", hidden: "" }, h("div", { class: "ls-p dy-win-in" }, wh, wpic));
-    const f = K.frame(m, { title, say: headline(), tools: seg, body: q.year ? [h("div", { class: "ls-c dy-l" }, h("section", { class: "ls-p dy-fill" }, h("header", { class: "ls-ph" }, h("h3", null, told.head.replace(/\.$/, "")), h("span", null, told.lines.join(" "))), pic, sizes, h("p", { class: "ls-key dy-keys" }, key3())), row), h("div", { class: "ls-c dy-r" }, top, win, out, state)]
+    const seg = list.length > 1 ? UI.segmented("Expiry", list.slice(0, 8).map((e) => ({ label: F.day(e.expiry), title: many(e.sessions, "session") })), (k) => { i = k; KEPT.set(key, list[k].expiry); figs(); f.rest(headline()); }, i) : null;
+    const top = h("div", { class: "dy-top" }), pic = h("div", { class: "lx-plot dy-pic" }), sizes = h("table", null), row = h("div", { class: "dy-three" }), out = h("section", { class: "ls-p dy-what" }), state = h("section", { class: "ls-p dy-state" }), wh = h("header", { class: "ls-ph" }), wpic = h("div", { class: "lx-plot dy-wpic" }), win = h("section", { class: "dy-win", hidden: "" }, h("div", { class: "ls-p dy-win-in" }, wh, wpic));
+    const f = K.frame(m, { title, say: headline(), tools: seg, body: q.year ? [h("div", { class: "ls-c dy-l" }, h("section", { class: "ls-p dy-fill" }, h("header", { class: "ls-ph" }, h("h3", null, told.head.replace(/\.$/, "")), h("span", null, told.lines.join(" "))), pic, h("div", { class: "visually-hidden" }, sizes), h("p", { class: "ls-key dy-keys" }, key3())), row), h("div", { class: "ls-c dy-r" }, top, win, out, state)]
       : [h("div", { class: "ls-c dy-l is-bare" }, top, win, h("p", { class: "ls-none" }, [told.head].concat(told.lines).join(" ")))] });
 
     function key3() {
@@ -290,7 +290,7 @@
       if (q.status !== "ok") { out.replaceChildren(); return; }
       const g = finding(q, tonight, F);
       out.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "Against an ordinary session"), h("span", null, "how often the nearest did better")),
-        h("table", { class: "ls-tb dy-out" }, h("caption", { class: "visually-hidden" }, "How often the nearest sessions beat an ordinary one, and how often chance alone does"),
+        h("table", { class: "ls-tb dy-out" }, h("caption", { class: "visually-hidden" }, "How often the nearest sessions beat an ordinary one, and how often chance does"),
           h("thead", null, h("tr", null, [["Sessions on"], ["Did better", "Half is no better and no worse. The grey band is what chance alone fills."], ["Chance alone", "Where nineteen in twenty orders of the same year fall"], ["Separate cases", "What they are worth once shared sessions are counted once"]].map(([t, d]) => h("th", { scope: "col", title: d || null }, t)))),
           h("tbody", null, HORIZONS.map((n, j) => {
             const [a, b] = q.band[j], on = Boolean(g && g.named && g.horizon === n);
@@ -357,7 +357,7 @@
     return { sub: "the year against " + F.day(e.expiry), fig: F.pct(w.share, 0), unit: "of " + e.sessions + "-session windows inside", cells: [["Priced", "\u00b1" + F.pct(e.sd, 1)], ["Separate", String(w.separate)], ["On a report", w.held ? w.heldInside + " of " + w.held : DASH]], foot: "Options price \u00b1" + F.pct(e.sd, 1) + " over " + n + "; " + w.inside + " of " + w.windows + " windows stayed inside" };
   }
 
-  const info = () => ({ title: "Days like this", lead: "The sessions of the past year most like the last one, and what followed them.", sections: [
+  const info = () => ({ title: "Days like this", lead: "The sessions most like the last one this past year, and what followed.", sections: [
     { title: "What counts as alike", lines: ["Eight measures, each known at that session\u2019s own close.", "Moves are in typical days: 1.48 times the middle distance from the middle day.", "Distance allows for measures that rise and fall together.", "At most 12 count, at least six sessions apart, none far off."] },
     { title: "Priced against the year", lines: ["The priced move is one standard deviation, from that expiry\u2019s own smile.", "A window is the same number of sessions, close to close.", "A normal law, a bell, holds 68% of moves inside one deviation."] },
     { title: "How it is judged", lines: ["Every session\u2019s next 1, 5 and 10 are ranked together.", "The year is cut into 30-session blocks and laid out in every order.", "A name is called different only when all names are read together.", "A true drift of 0.6 typical days daily is found once in six.", "One of 1.4 is found four times in ten.", "Read with a whole night\u2019s names, almost never.", "False finds lean against the last month\u2019s trend."] },

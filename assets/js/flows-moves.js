@@ -55,6 +55,7 @@
   const ivDays = (chg, iv) => (num(chg) === null || num(iv) === null || !(iv > 0) ? null : chg / (iv / SQRT_YEAR));
   const logMove = (chg) => (num(chg) !== null && chg > -1 ? Math.log1p(chg) : null);
   const signed = (m) => (m < 0 ? MINUS : m > 0 ? "+" : "") + Math.abs(m).toFixed(1);
+  const usual = (m) => F.signed(m, 1);
   const dirOf = (m) => (m > 0 ? "up" : m < 0 ? "dn" : "fl");
   const toneOf = (d) => (d === "up" ? "up" : d === "dn" ? "down" : "mut");
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -370,7 +371,7 @@
     const rows = M.own ? [
       [M.own.market.t, pct(M.own.market.chg / 1e4), "The market\u2019s move over the same time"],
       ["Beyond three", F.int(d.three.up + d.three.down) + (d.three.want < 1 ? "" : ", usual " + F.int(d.three.want)), "Names more than three usual days from flat on their own, against an ordinary day of their year"],
-      ["Median", signed(d.median), "The middle name\u2019s own part, in its own usual days"],
+      ["Median", usual(d.median), "The middle name\u2019s own part, in its own usual days"],
       ["Rose", F.int(d.up), "Names up on their own"],
       ["Fell", F.int(d.down), "Names down on their own"],
     ] : [
@@ -405,7 +406,7 @@
   }
 
   const howOf = (x) => { const r = rarityParts(x); return r ? r.short : null; };
-  const lightSaid = (x) => x.own !== undefined ? x.t + " " + SHAPE[dirOf(x.m)] + " " + F.pct(x.own, 2, true) + " on its own · " + signed(x.m) + " usual days" + (howOf(x) ? " · " + howOf(x) + " sessions" : "") + (x.event ? " · " + tagShort(x) : "") : x.t + " " + SHAPE[dirOf(x.m)] + " " + pct(x.chg) + " · " + signed(x.m) + " implied days" + (howOf(x) ? " · " + howOf(x) + " sessions" : "") + (x.event ? " · " + tagShort(x) : "");
+  const lightSaid = (x) => x.own !== undefined ? x.t + " " + SHAPE[dirOf(x.m)] + " " + F.pct(x.own, 2, true) + " on its own · " + usual(x.m) + " usual days" + (howOf(x) ? " · " + howOf(x) + " sessions" : "") + (x.event ? " · " + tagShort(x) : "") : x.t + " " + SHAPE[dirOf(x.m)] + " " + pct(x.chg) + " · " + signed(x.m) + " implied days" + (howOf(x) ? " · " + howOf(x) + " sessions" : "") + (x.event ? " · " + tagShort(x) : "");
 
   let field = null;
   const makeField = () => SCENE.field($("mvField"), { read: readField, pick: (id) => select(id, { now: true, open: true }) });
@@ -443,7 +444,7 @@
     if (!SCENE) return;
     $("mvField").setAttribute("aria-label", "Every name along one axis of its own usual days, after its market and group parts. Arrow keys move from name to name, Enter reads one.");
     if (!field) field = makeField();
-    field.set(M.all.map((x) => ({ id: x.t, cap: x.cap, z: x.m, lit: match(x), event: x.event === true, move: F.pct(x.own, 1, true), mult: signed(x.m) + "×", how: howOf(x) || signed(x.m) + "×" })), M.day, { curve: M.own ? OWN().curve(M.own.year) : null, note: "their year\u2019s own days", want: "usually ", grow: true });
+    field.set(M.all.map((x) => ({ id: x.t, cap: x.cap, z: x.m, lit: match(x), event: x.event === true, move: F.pct(x.own, 1, true), mult: usual(x.m) + "×", how: howOf(x) || usual(x.m) + "×" })), M.day, { curve: M.own ? OWN().curve(M.own.year) : null, note: "their year\u2019s own days", want: "usually ", grow: true });
     field.select(S.sel);
   }
 
@@ -562,21 +563,21 @@
 
   const nameSaid = (x) => {
     const dir = dirOf(x.m), rr = rarityParts(x);
-    if (x.own !== undefined) return x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + signed(x.m) + " usual days on its own, " + F.pct(x.own, 2, true) + " of " + F.pct(x.chg, 2, true) + " on the day. " + (rr ? rr.text.charAt(0).toUpperCase() + rr.text.slice(1) + "." : rarityWhy(x)) + (x.event ? " " + tagText(x) + "." : "");
+    if (x.own !== undefined) return x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + usual(x.m) + " usual days on its own, " + F.pct(x.own, 2, true) + " of " + F.pct(x.chg, 2, true) + " on the day. " + (rr ? rr.text.charAt(0).toUpperCase() + rr.text.slice(1) + "." : rarityWhy(x)) + (x.event ? " " + tagText(x) + "." : "");
     return x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + signed(x.m) + " implied days, " + pct(x.chg) + " on the day. " + (rr ? "Days like this: " + rr.text + "." : rarityWhy(x)) + (x.event ? " " + tagText(x) + "." : "");
   };
   const lineOf = (t) => { const c = closes.get(t); return c && c.c ? { values: c.c.slice(-42) } : null; };
 
   const nameCols = (all) => (w) => {
     const { cell, put, why } = T, own = S.view === "own";
-    const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : signed(v), v === null ? null : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
+    const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : (o.print || signed)(v), v === null ? null : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
     return [
       { k: "i", t: "", min: all ? 32 : 20, w: all ? "32px" : "20px", p: 6, f: (n, r, c) => put(n, String(c.i + 1)) },
       w < 290 ? cell.name({ min: 76, fr: 1.7, firm: false }) : cell.name({ min: 132, fr: 1.7 }),
       all ? null : cell.spark((r) => lineOf(r.t), { t: "42 sessions", p: 5, min: 84, fr: 1 }),
       { k: "chg", t: "Day", min: 58, p: own ? 2 : 0, by: (r) => num(r.chg), f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) },
       own ? { k: "own", t: "On its own", min: 74, by: (r) => Math.abs(r.own), f: (n, r) => put(n, F.pct(r.own, 2, true), toneOf(dirOf(r.own))), said: "The move less its market part and its group part" } : cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)", lim: 5 }),
-      own ? { ...sided("m", "Usual days", 66, 0, (r) => r.m), said: "The own part over the name\u2019s usual day on its own" } : { ...sided("m", "Implied days", 66, 0, (r) => r.m), said: "The move over the move options priced for one day" },
+      own ? { ...sided("m", "Usual days", 66, 0, (r) => r.m, { print: usual }), said: "The own part over the name\u2019s usual day on its own" } : { ...sided("m", "Implied days", 66, 0, (r) => r.m), said: "The move over the move options priced for one day" },
       own ? null : sided("td", "Typical days", 66, 4, (r) => r.z, { none: "No typical day is published for this name.", said: "The move over the name's own ordinary daily move" }),
       { k: "how", t: "How often", min: 102, p: 1, by: (r) => { const q = rarityParts(r); return q ? q.hits : null; }, first: "asc", said: "Sessions like this in the last year, for this name", f: (n, r) => { const q = rarityParts(r); put(n, q ? q.short : DASH + " " + whyShort(r)); n.classList.toggle("is-none", !q); why(n, q ? q.text : rarityWhy(r)); } },
       { k: "ev", t: "Report", min: 84, p: 2, by: (r) => (r.away === null ? null : r.away), first: "asc", f: (n, r) => { put(n, tagShort(r) || "clear"); n.classList.toggle("is-none", r.event !== true); why(n, r.event === true ? tagText(r) : W ? "No report within " + W.n + " sessions" : NO_HORIZON); } },
@@ -884,7 +885,7 @@
     const lead = el("div", "mv-dl"), n = el("span", "mv-ds");
     n.append(L ? L.fig(pct(x.chg), { size: "l", tone: tone === "mut" ? null : tone }) : el("b", "", pct(x.chg)));
     const mine = x.own !== undefined, both = el("span", "mv-dn"), imp = el("span", "lx-pair"), typ = el("span", "lx-pair"), parts = mine ? ownBox(x) : partsBox(peerParts(M.rows, x.t));
-    imp.append(el("b", "", signed(x.m)), mine ? " usual days on its own" : " implied days");
+    imp.append(el("b", "", (mine ? usual : signed)(x.m)), mine ? " usual days on its own" : " implied days");
     if (!mine) typ.append(el("b", "", x.z !== null ? signed(x.z) : DASH), x.z !== null ? " typical days" : " no typical day");
     both.append(...(mine ? [imp] : [imp, typ]));
     lead.append(n, both);
