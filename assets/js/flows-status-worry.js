@@ -36,7 +36,7 @@
     return list.sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1));
   }
 
-  const lineOf = (text) => { const t = String(text).replace(/^\s*(?:WARNING|FAIL(?:URE|ED)?|NOTE)\s*:\s*/i, ""), at = t.indexOf(": "); const own = (x) => x.charAt(0).toUpperCase() + x.slice(1) + (/[.!?]$/.test(x) ? "" : "."); return at > 0 && at < 40 ? [t.charAt(0).toUpperCase() + t.slice(1, at), own(t.slice(at + 2))] : ["Nightly", own(t)]; };
+  const lineOf = (text) => { const t = String(text).replace(/^\s*(?:WARNING|FAIL(?:URE|ED)?|NOTE)\s*:\s*/i, "").replace(/\s*\[[^\]]*\]/g, ""), at = t.indexOf(": "); const own = (x) => x.charAt(0).toUpperCase() + x.slice(1) + (/[.!?]$/.test(x) ? "" : "."); return at > 0 && at < 40 ? [t.charAt(0).toUpperCase() + t.slice(1, at), own(t.slice(at + 2))] : ["Nightly", own(t)]; };
   const joined = (list, n = 4) => list.slice(0, n).join(", ") + (list.length > n ? " and " + (list.length - n) + " more" : "");
 
   function needs(D, names, badOf, F) {
@@ -110,7 +110,7 @@
 
   const stages = T.table($("hNight"), { label: "Nightly stages, the longest first", key: (s) => s.id, fill: [22, 26],
     cols: () => [
-      T.cell.text((s) => s.id, { k: "nm", t: "Stage", l: true, min: 96, w: "minmax(96px, 1fr)", p: 0 }),
+      T.cell.text((s) => titled(s.id), { k: "nm", t: "Stage", l: true, min: 96, w: "minmax(96px, 1fr)", p: 0 }),
       T.cell.bar((s) => ({ v: s.share, text: span(s.ms), why: "The run recorded no time for this stage" }), { k: "tm", t: "Time", min: 120, w: "minmax(120px, 1.6fr)", p: 0, room: 52 }),
       T.cell.text((s) => whole(s.calls), { k: "cl", t: "Calls", min: 50, p: 1 }),
     ],
@@ -126,19 +126,19 @@
       return;
     }
     const all2 = (Array.isArray(m.stages) ? m.stages : []).filter((s) => s && num(s.ms) !== null), total = all2.reduce((a, s) => a + num(s.ms), 0), longest = Math.max(...all2.map((s) => num(s.ms)), 1), wide = at.strip.clientWidth, rate = Math.max(...all2.map((s) => (num(s.calls) || 0) / Math.max(1000, num(s.ms))), 1e-9);
-    const landed = (m.sessionDate ? F.day(m.sessionDate) + ", " : "") + "landed " + trt(m.generatedAt, now), ran = total ? ", ran " + span(total) : "";
+    const landed = (m.sessionDate ? F.day(m.sessionDate) + ", " : "") + kit.landedSaid(now), ran = total ? ", ran " + span(total) : "";
     if (at.nmeta.textContent !== landed + ran) at.nmeta.replaceChildren(landed, h("span", { class: "sw-ran" }, ran));
-    kit.fill(at.strip, ...all2.map((s) => h("i", { style: { "--w": String(num(s.ms)), "--b": String(Math.round((0.2 + 0.8 * Math.sqrt((num(s.calls) || 0) / Math.max(1000, num(s.ms)) / rate)) * 100) / 100) }, "data-s": s.status === "ok" || s.status === "skipped" ? null : "bad", title: s.id + ", " + span(s.ms) + ", " + whole(s.calls) + " calls" }, num(s.ms) / total * wide > String(s.id).length * 6.4 + 4 ? h("span", null, s.id) : null)));
+    kit.fill(at.strip, ...all2.map((s) => h("i", { style: { "--w": String(num(s.ms)), "--b": String(Math.round((0.2 + 0.8 * Math.sqrt((num(s.calls) || 0) / Math.max(1000, num(s.ms)) / rate)) * 100) / 100) }, "data-s": s.status === "ok" || s.status === "skipped" ? null : "bad", title: titled(s.id) + ", " + span(s.ms) + ", " + whole(s.calls) + " calls" }, num(s.ms) / total * wide > String(s.id).length * 6.4 + 4 ? h("span", null, titled(s.id)) : null)));
     const cards = kit.cardsOf(m), fact = (v, word, bad) => h("span", { "data-s": bad ? "bad" : null }, h("b", null, v), " " + word);
     kit.fill(at.facts, fact(whole(m.universe), "names"), fact(cards.total === null ? kit.DASH : whole(cards.total), "cards"), fact(whole(m.cardsFailed), "failed", num(m.cardsFailed) > 0), fact(whole(m.apiCalls), "feed calls"));
     stages.set(all2.slice().sort((a, b) => num(b.ms) - num(a.ms)).map((s) => ({ id: String(s.id), ms: num(s.ms), share: num(s.ms) / longest, calls: s.calls })));
   }
 
-  const DAY_ROWS = [["Tier 1 writes", (d) => d.tier1 && d.tier1.ok, whole], ["Focus writes", (d) => d.focus && d.focus.ok, whole], ["Tier 2 passes", (d) => d.tier2 && d.tier2.passes, whole], ["Longest gap", (d) => d.tier1 && d.tier1.okGapMs, span, 1], ["Failed reads", (d) => (d.tier1 ? (num(d.tier1.fail) || 0) + (num(d.focus && d.focus.fail) || 0) + (num(d.tier2 && d.tier2.failedCalls) || 0) : null), whole, 1], ["Feed calls", (d) => d.vendor && d.vendor.dailyMax, F.num]];
+  const DAY_ROWS = [["Tier 1 writes", (d) => d.tier1 && d.tier1.ok, whole], ["Focus writes", (d) => d.focus && d.focus.ok, whole], ["Tier 2 passes", (d) => d.tier2 && d.tier2.passes, whole], ["Longest gap", (d) => d.tier1 && d.tier1.okGapMs, span, 1], ["Failed reads", (d) => (d.tier1 ? (num(d.tier1.fail) || 0) + (num(d.focus && d.focus.fail) || 0) + (num(d.tier2 && d.tier2.failedCalls) || 0) : null), whole, 1], ["Feed calls by the close", (d) => d.vendor && d.vendor.dailyMax, F.num]];
   const days = T.table(at.days, { label: "The last sessions, engine by engine", key: (r) => r.name, fill: [24, 34],
     cols: () => [
-      T.cell.text((r) => r.name, { k: "nm", t: "Engine", l: true, min: 92, w: "minmax(92px, 0.8fr)", p: 0 }),
-      { k: "dy", t: "Sessions", l: true, min: 90, w: "minmax(90px, 1.6fr)", p: 0, f(n, r) { if (n.swK === r.sig) return; n.swK = r.sig; n.replaceChildren(h("i", { class: "sw-days", "aria-hidden": "true" }, ...r.list.map((x, i) => h("i", { style: { "--h": String(x.v === null ? 0 : Math.round((x.v / r.top) * 100) / 100) }, "data-on": i === r.list.length - 1 ? "" : null, "data-none": x.v === null ? "" : null, title: x.day + ", " + r.say(x.v) })))); } },
+      T.cell.text((r) => r.name, { k: "nm", t: "Engine", l: true, min: 132, w: "minmax(132px, 1fr)", p: 0, why: (r) => (r.name === "Feed calls by the close" ? "The feed's own counter at the last live tick; the night's run comes after it" : null) }),
+      { k: "dy", t: "Sessions", l: true, min: 90, w: "minmax(90px, 1fr)", p: 0, f(n, r) { if (n.swK === r.sig) return; n.swK = r.sig; n.replaceChildren(h("i", { class: "sw-days", "aria-hidden": "true" }, ...r.list.map((x, i) => h("i", { style: { "--h": String(x.v === null ? 0 : Math.round((x.v / r.top) * 100) / 100) }, "data-on": i === r.list.length - 1 ? "" : null, "data-none": x.v === null ? "" : null, title: x.day + ", " + r.say(x.v) })))); } },
       T.cell.text((r) => r.say(r.last), { k: "nw", t: "Today", min: 56, p: 0 }),
       T.cell.text((r) => r.say(r.mid), { k: "md", t: "Median", min: 56, p: 1, said: "Median of the earlier sessions shown" }),
     ] });
@@ -153,8 +153,8 @@
     const D = kit.state().D;
     wants = needs(D, kit.names, kit.badOf, F);
     all = measures(D, now);
-    const told = verdict(all, wants, (v) => F.pct(v, 0));
-    const parts = Object.keys(D).length ? told.parts : [["Reading\u2026"]], next = parts.map((p) => p[0]).join("");
+    const view = kit.state().tab, own = kit.panels[view + "Told"], told = view === "health" || !own ? verdict(all, wants, (v) => F.pct(v, 0)).parts : own(now);
+    const parts = !Object.keys(D).length || (view !== "health" && !own) ? [["Reading\u2026"]] : told || [["This view could not be read."]], next = parts.map((p) => p[0]).join("");
     if (next === saidNow) return;
     saidNow = next;
     at.say.replaceChildren(...parts.map(([t, strong]) => (strong ? h("b", null, t) : t)));
@@ -167,5 +167,5 @@
     paintNight(now);
     paintDays();
   }
-  kit.attach({ health: paint, say });
+  kit.attach({ health: paint, say, titled, feedName: (key) => FEEDS[String(key).replace(/^live:/, "")] || titled(key), keyName: (key) => STORED[key] || titled(key) });
 })();
