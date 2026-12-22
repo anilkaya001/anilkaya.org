@@ -127,7 +127,8 @@
     const direct = (k, tone, d) => strip("d", curve(b.phone ? 34 : 56, arc), z.fine * 1.2, k, k * 0.2, tone, { d, run: 0.8, dash: true, heat: 0.2 });
     const base = () => [...seats, ...bundle("p", A, B, n1, sag, 0.5, 0.15), ...bundle("q", B, C, 9, sag * 0.62, 0.42, 0.45)];
     const top = arc(0.5);
-    const cut = strip("d", curve(b.phone ? 34 : 56, arc).filter((_, i, all) => i < all.length * 0.36 || i > all.length * 0.64), z.fine, 0.22, 0, "white", { d: 0.5, run: 0.7, dash: true });
+    const all = curve(b.phone ? 34 : 56, arc), third = Math.round(all.length * 0.36);
+    const cut = [all.slice(0, third), all.slice(all.length - third)].flatMap((part, i) => strip("d" + i + "_", part, z.fine, 0.3, 0.02, "white", { d: 0.5, run: 0.7, dash: true }));
     const ask = { marks: [...base(), ...(o.only ? cut : direct(0.42, "white", 0.6))], tags: [...names, o.only ? null : { x: top[0], y: top[1] - 12, text: "?", align: "c", up: true, cls: "fig", wait: 900 }].filter(Boolean) };
     const still = base().map((m) => ({ ...m, from: undefined, d: 0, dur: 0.5 }));
     const done = o.only
@@ -156,7 +157,7 @@
     const c = range(T, (t) => 8 + 0.42 * t + 0.16 * r.normal()), shift = 3, w = range(T, (t) => 8 + shift + 0.42 * t + 0.16 * r.normal()), y = w.map((v, t) => v + grow(t)), lo = Math.min(...c) - 0.6, hi = Math.max(...y) + 0.5, Y = (v) => b.y + b.h - (v - lo) / (hi - lo) * b.h;
     const path = (key, v, tone, d, flow) => strip(key, range(T, (t) => [X(t), Y(v[t])]), z.beam, 1.6, 0.36, tone, { d, run: 0.9, flow });
     const beads = (key, v, tone) => v.map((q, t) => dot(key + t, X(t), Y(q), z.dot, 1.5, 0.4, tone, { d: 0.1 + 0.07 * t, dur: 0.6, heat: 0.5 }));
-    const wall = rail("law", X(law), b.y + b.h, X(law), b.y, 0.3), tags = [{ x: X(law) + 8, y: b.y, text: "treatment", align: "l" }, { x: X(T - 1), y: Y(y[T - 1]) - 14, text: "treated", align: "r", up: true }, { x: X(T - 1), y: Y(c[T - 1]) + 12, text: "control", align: "r", tone: "ice" }];
+    const wall = rail("law", X(law), b.y + b.h, X(law), b.y, 0.3), tags = [{ x: X(law) + 8, y: b.y, text: "treatment", align: "l" }, { x: X(T - 1), y: Y(y[T - 1]) - 14, text: "treated", align: "r", up: true }, { x: X(T - 1), y: Y(c[T - 1]) + (b.phone ? 16 : 26), text: "control", align: "r", tone: "ice" }];
     const all = (flow) => [wall, ...path("t", y, "white", 0.1, flow), ...path("c", c, "ice", 0.2, flow), ...beads("a", y, "white"), ...beads("b", c, "ice")];
     const off = Math.floor(law), would = range(T - off, (i) => [X(off + i), Y(w[off + i])]);
     const done = { marks: [...all(true), ...strip("w", range(41, (i) => { const u = i / 40 * (T - 1 - off), j = Math.min(T - 2, off + Math.floor(u)), f = u - (j - off); return [X(off + u), Y(lerp(w[j], w[j + 1], f))]; }), z.fine * 1.2, 0.95, 0.12, "ice", { d: 0.1, run: 0.7, dash: true }), ...range(T - off - 1, (i) => line("e" + i, X(off + 1 + i), Y(w[off + 1 + i]), X(off + 1 + i), Y(y[off + 1 + i]), z.fine * 1.5, 1.1, 0.24, "white", { from: [would[i + 1][0], would[i + 1][1], would[i + 1][0], would[i + 1][1]], d: 0.6 + 0.06 * i, dur: 0.5 }))], tags: [...tags, { x: X(T - 1), y: Y(w[T - 1]) + 10, text: "untreated path", align: "r", tone: "ice", wait: 700 }] };
@@ -180,7 +181,7 @@
     const fit = strip("f", curve(40, (u) => { const v = lerp(-reach, reach, u); return [WX(v), WY(within.slope * v)]; }), z.beam, 1.8, 0.42, "white", { d: 0.9, run: 0.6 });
     const cross = [rail("cx", b.x, WY(0), b.x + b.w, WY(0), 0.14), rail("cy", WX(0), b.y, WX(0), b.y + b.h, 0.14)];
     const at = reach * 0.62;
-    return { ask: { marks: [...seen, ...bars], tags: units.map((u, g) => ({ x: g === G - 1 ? X(Math.min(...u.x)) - 14 : X(Math.max(...u.x)) + 14, y: Y(u.my), text: "unit " + (g + 1), align: g === G - 1 ? "r" : "l", mid: true, wait: 500 + 80 * g })) }, done: { marks: [...cross, ...home, ...fit], tags: [{ x: WX(0) + 8, y: b.y, text: "each unit's own mean, at zero", align: "l", wait: 900 }] }, on: [WX(at), WY(within.slope * at)], off: [WX(at), WY(within.slope * at) - b.h * 0.24], foot: [WX(at), WY(within.slope * at)], rest: [X(units[0].x[0]), Y(units[0].y[0])], within: within.slope, pooled: pooled.slope, mx, my };
+    return { ask: { marks: [...seen, ...bars], tags: units.map((u, g) => ({ x: g === G - 1 ? X(Math.min(...u.x)) - 14 : X(Math.max(...u.x)) + 14, y: Y(u.my), text: "unit " + (g + 1), align: g === G - 1 ? "r" : "l", mid: true, wait: 500 + 80 * g })) }, done: { marks: [...cross, ...home, ...fit], tags: [{ x: WX(0) + 8, y: b.y, text: "each unit's own mean, at zero", align: "l", wait: 900 }] }, on: [WX(at), WY(within.slope * at)], off: [WX(at), WY(within.slope * at) - b.h * 0.24], foot: [WX(at), WY(within.slope * at)], slip: { off: [X(units[2].mx) + b.w * 0.16, Y(units[2].my) - b.h * 0.2], foot: [X(units[2].mx) + b.w * 0.16, Y(units[2].my)] }, rest: [X(units[0].x[0]), Y(units[0].y[0])], within: within.slope, pooled: pooled.slope, mx, my };
   }
 
   const VA = [[0.86, -0.42], [0.36, 0.72]], VS = [[1, 0.55], [0.55, 1]];
@@ -193,15 +194,15 @@
     const roots = ev.map(([a, i], j) => dot("ev" + j, cx + R * a, cy - R * i, z.dot * 2, 2.2, 1.5, "white", { d: 0.7, dur: 0.8, heat: 0.9 }));
     const cross = [rail("cx", cx - R * 1.12, cy, cx + R * 1.12, cy, 0.15), rail("cy", cx, cy - R * 1.12, cx, cy + R * 1.12, 0.15)];
     const last = Math.round(n * 0.7);
-    return { ask: { marks: [...zero, ...one(0, "white", 0.1), ...one(1, "ice", 0.2)], tags: [{ x: b.x, y: Y(0, top) - 2, text: "y₁", align: "l", i: true }, { x: b.x, y: Y(1, top) - 2, text: "y₂", align: "l", i: true, tone: "ice" }] }, done: { marks: [...cross, ...ring, ...roots], tags: [{ x: cx + R * 0.72, y: cy - R * 0.72 - 10, text: "1", align: "l", up: true, tone: "ice" }, { x: cx + R * ev[0][0] + 14, y: cy - R * ev[0][1], text: "root " + Math.hypot(ev[0][0], ev[0][1]).toFixed(2), align: "l", mid: true, wait: 900 }] }, on: [X(last), Y(0, y[last][0])], off: [X(last), Y(0, y[last][0]) + (y[last][0] > 0 ? 1 : -1) * half * 0.34], foot: [X(last), Y(0, y[last][0])], rest: [X(n - 1), Y(0, y[n - 1][0])], eigen: ev };
+    return { ask: { marks: [...zero, ...one(0, "white", 0.1), ...one(1, "ice", 0.2)], tags: [{ x: b.x, y: Y(0, top) - 2, text: "y₁", align: "l", i: true }, { x: b.x, y: Y(1, top) - 2, text: "y₂", align: "l", i: true, tone: "ice" }] }, done: { marks: [...cross, ...ring, ...roots], tags: [{ x: cx + R * 0.72, y: cy - R * 0.72 - 10, text: "1", align: "l", up: true, tone: "ice" }, { x: cx + R * ev[0][0] + 14, y: cy - R * ev[0][1], text: "root " + Math.hypot(ev[0][0], ev[0][1]).toFixed(2), align: "l", mid: true, wait: 900 }] }, on: [cx + R * ev[0][0], cy - R * ev[0][1]], off: [cx + R * 0.98, cy - R * 0.86], foot: [cx + R * Math.cos(0.7205), cy - R * Math.sin(0.7205)], slip: { off: [X(last), Y(0, y[last][0]) + (y[last][0] > 0 ? 1 : -1) * half * 0.34], foot: [X(last), Y(0, y[last][0])] }, rest: [X(n - 1), Y(0, y[n - 1][0])], eigen: ev };
   }
 
   function response(b, o) {
     const z = size(b), h = 16, one = irf(VA, VS, 0, h).map((m) => m[1][0]), two = irf(VA, VS, 1, h).map((m) => m[1][0]), top = Math.max(...one, ...two), lo = Math.min(0, ...one, ...two), Y = (v) => b.y + b.h - (v - lo * 1.15) / (top * 1.12 - lo * 1.15) * b.h, X = (t) => b.x + t / h * b.w;
     const run = (key, v, tone, k, d, flow) => [...strip(key, range(h + 1, (t) => [X(t), Y(v[t])]), z.beam, 1.6 * k, 0.4 * k, tone, { d, run: 0.9, flow }), ...v.map((q, t) => line(key + "v" + t, X(t), Y(0), X(t), Y(q), z.fine, 0.34 * k, 0.03, tone, flow ? {} : { from: [X(t), Y(0), X(t), Y(0)], d: d + 0.9 * t / h, dur: 0.4 }))];
-    const base = rail("ax", b.x, Y(0), b.x + b.w, Y(0), 0.24), name = [{ x: X(0) + 10, y: Y(one[0]) - 6, text: "first, then second", align: "l", up: true }, { x: b.x + b.w, y: b.foot, text: "16 periods", align: "r" }, { x: b.x, y: b.foot, text: "shock", align: "l" }];
+    const base = rail("ax", b.x, Y(0), b.x + b.w, Y(0), 0.24), name = [{ x: X(4) + (b.phone ? 10 : 18), y: Y(one[4]) - (b.phone ? 10 : 24), text: "first, then second", align: "l", up: true }, { x: b.x + b.w, y: b.foot, text: "16 periods", align: "r" }, { x: b.x, y: b.foot, text: "shock", align: "l" }];
     const at = 5;
-    return { ask: { marks: [base, ...run("a", one, "white", 1, 0.1)], tags: name }, done: { marks: [base, ...run("a", one, "white", 0.75, 0, true), ...run("b", two, "ice", 1, 0.2)], tags: [...name, { x: X(1) + 12, y: Y(two[1]) + 14, text: "second, then first", align: "l", tone: "ice", wait: 900 }] }, on: [X(at), Y(one[at])], off: [X(at), Y(one[at]) - b.h * 0.24], foot: [X(at), Y(one[at])], rest: [X(0), Y(one[0])], one, two };
+    return { ask: { marks: [base, ...run("a", one, "white", 1, 0.1)], tags: name }, done: { marks: [base, ...run("a", one, "white", 0.75, 0, true), ...run("b", two, "ice", 1, 0.2)], tags: [...name, { x: X(12), y: Y(two[12]) + (b.phone ? 12 : 22), text: "second, then first", align: "c", tone: "ice", wait: 900 }] }, on: [X(at), Y(one[at])], off: [X(at), Y(one[at]) - b.h * 0.24], foot: [X(at), Y(one[at])], rest: [X(0), Y(one[0])], one, two };
   }
 
   function sCurve(b, o) {
@@ -232,8 +233,8 @@
   }
 
   function bars(b, o) {
-    const z = size(b), m = o.m, k = o.k, gap = b.w / m, X = (i) => b.x + gap * (i + 0.5), top = b.y + b.h * 0.06, base = b.y + b.h, hw = clamp(gap * 0.075, 2, 7), cut = b.phone ? 8 : 14;
-    const tall = (i, s, tone, d) => range(cut, (j) => line("b" + i + "_" + j, X(i), lerp(base, top, s * j / cut), X(i), lerp(base, top, s * (j + 1) / cut), hw, tone === "flat" ? 0.5 : 1.35, tone === "flat" ? 0.02 : 0.24, tone, { d, dur: 0.8, heat: tone === "flat" ? 0 : 0.35 }));
+    const z = size(b), m = o.m, k = o.k, gap = b.w / m, X = (i) => b.x + gap * (i + 0.5), top = b.y + b.h * 0.1, base = b.y + b.h, hw = b.phone ? 1.3 : b.wide ? 3.2 : 2, cut = b.phone ? 8 : 14;
+    const tall = (i, s, tone, d) => range(cut, (j) => line("b" + i + "_" + j, X(i), lerp(base, top, s * j / cut), X(i), lerp(base, top, s * (j + 1) / cut), hw, tone === "flat" ? 0.5 : 1.9, tone === "flat" ? 0.02 : 0.4, tone, { d, dur: 0.8, heat: tone === "flat" ? 0 : 0.35 }));
     const floor = rail("ax", b.x, base + 1, b.x + b.w, base + 1, 0.2);
     const ask = { marks: [floor, ...range(m, (i) => tall(i, 1, "white", 0.05 * i)).flat()], tags: range(m, (i) => ({ x: X(i), y: b.foot, text: String(i + 1), align: "c", wait: 200 + 50 * i })) };
     const done = { marks: [floor, ...range(m, (i) => tall(i, i < k ? 0.04 : 1, i < k ? "flat" : "white", 0.06 * (i < k ? i : 0))).flat()], tags: [{ x: (X(0) + X(k - 1)) / 2, y: b.foot, text: k + " spent on parameters", align: "c", wait: 500 }, { x: (X(k) + X(m - 1)) / 2, y: b.foot, text: String(m - k) + " left to test", align: "c", hot: true, wait: 700 }] };
@@ -252,12 +253,12 @@
   }
 
   function thousand(b, o) {
-    const r = rng(o.seed), z = size(b), lit = Math.round(o.p * 1000), wide = b.w > b.h * 1.25, cols = wide ? 40 : 25, rows = 1000 / cols, step = Math.min(b.w / cols, b.h / rows), x0 = b.x + (b.w - step * cols) / 2 + step / 2, y0 = b.y + (b.h - step * rows) / 2 + step / 2, pick = new Set();
-    while (pick.size < lit) pick.add(Math.floor(r.uniform() * 1000));
-    const at = (i) => [x0 + (i % cols) * step, y0 + Math.floor(i / cols) * step], rad = clamp(step * 0.16, 1, 3.2), first = [...pick][0];
-    const seen = (dim) => range(1000, (i) => { const [x, y] = at(i), hot = pick.has(i); return dot("o" + i, x, y, hot ? rad * 1.9 : rad, hot ? 2.4 : dim, hot ? 2.2 : 0.008, "white", { d: 0.55 * r.uniform(), dur: 0.9, heat: hot ? 1 : 0 }); });
-    const tags = [{ x: b.x + b.w, y: b.foot, text: lit + " in 1,000", align: "r" }];
-    return { ask: { marks: seen(0.34), tags }, done: { marks: seen(0.2), tags }, on: at(first), off: [at(first)[0], at(first)[1] - b.h * 0.2], foot: at(first), rest: at(first), lit };
+    const r = rng(o.seed), z = size(b), lit = Math.round(o.p * 1000), R = Math.min(b.w, b.h) * 0.5, cx = b.x + b.w / 2, cy = b.y + b.h / 2, turn = Math.PI * (3 - Math.sqrt(5)), pick = new Set();
+    while (pick.size < lit) pick.add(Math.floor(80 + r.uniform() * 860));
+    const at = (i) => { const q = R * Math.sqrt((i + 0.5) / 1000); return [cx + q * Math.cos(i * turn), cy + q * Math.sin(i * turn)]; }, rad = clamp(R / 172, 0.9, 3.4), list = [...pick], first = list[0], far = at(list[list.length - 1]);
+    const seen = (dim) => range(1000, (i) => { const [x, y] = at(i), hot = pick.has(i); return dot("o" + i, x, y, hot ? rad * 2 : rad, hot ? 2.4 : dim, hot ? 2.2 : 0.008, "white", { d: 0.7 * i / 1000, dur: 0.9, heat: hot ? 1 : 0 }); });
+    const tags = [{ x: cx, y: b.foot, text: lit + " in 1,000", align: "c" }];
+    return { ask: { marks: seen(0.36), tags }, done: { marks: seen(0.2), tags }, on: at(first), off: [at(first)[0], at(first)[1] - b.h * 0.2], foot: at(first), rest: at(first), lit, far };
   }
 
   function bell(b, o) {
@@ -321,37 +322,13 @@
     return { ask: { marks: [...lines, ...way, ...drops, ...dots], tags: [] }, done: null, rest: first ? seat(first) : null };
   }
 
-  const LEVELS = [["foundations", "ols"], ["did", "logit", "iv2sls", "mle", "forecast"], ["panel", "var", "gmm", "coint"], ["financial"]];
-  const SHAPE = Object.freeze({
-    foundations: [[0, 0.95], [0.18, 0.72], [0.34, 0.3], [0.5, 0.08], [0.66, 0.3], [0.82, 0.72], [1, 0.95]],
-    ols: [[0, 0.92], [0.16, 0.66], [0.34, 0.74], [0.5, 0.48], [0.68, 0.42], [0.84, 0.2], [1, 0.08]],
-    iv2sls: [[0, 0.7], [0.2, 0.6], [0.42, 0.7], [0.58, 0.32], [0.74, 0.5], [0.88, 0.3], [1, 0.36]],
-    did: [[0, 0.8], [0.24, 0.72], [0.48, 0.64], [0.74, 0.34], [1, 0.08], [0.74, 0.58], [1, 0.52]],
-    panel: [[0, 0.3], [0.3, 0.14], [0.62, 0.26], [1, 0.1], [0.92, 0.78], [0.5, 0.9], [0.1, 0.74]],
-    var: [[0, 0.5], [0.16, 0.12], [0.34, 0.62], [0.52, 0.86], [0.68, 0.44], [0.84, 0.36], [1, 0.54]],
-    logit: [[0, 0.94], [0.2, 0.9], [0.38, 0.74], [0.5, 0.5], [0.62, 0.26], [0.8, 0.1], [1, 0.06]],
-    gmm: [[0.06, 0.12], [0.3, 0.42], [0.5, 0.52], [0.94, 0.2], [0.72, 0.7], [0.4, 0.94], [0.1, 0.72]],
-    mle: [[0, 0.9], [0.18, 0.62], [0.34, 0.34], [0.48, 0.12], [0.62, 0.2], [0.8, 0.46], [1, 0.8]],
-    forecast: [[0, 0.44], [0.16, 0.66], [0.34, 0.34], [0.52, 0.52], [1, 0.52], [0.98, 0.12], [0.98, 0.9]],
-    coint: [[0, 0.6], [0.3, 0.3], [0.64, 0.42], [1, 0.12], [0.94, 0.5], [0.58, 0.8], [0.18, 0.92]],
-    financial: [[0, 0.5], [0.14, 0.3], [0.28, 0.72], [0.44, 0.04], [0.6, 0.96], [0.8, 0.4], [1, 0.54]],
-  });
-  function sky(b, o) {
-    const z = size(b), rows = LEVELS.length, cellH = b.h / rows, at = {}, r = rng(11);
-    LEVELS.forEach((list, k) => list.forEach((id, i) => { const n = list.length, cw = b.w / n, w = Math.min(cw * 0.66, cellH * 1.25, b.phone ? 60 : 190), h = Math.min(cellH * 0.5, w * 0.62), cx = b.x + cw * (i + 0.5) + (n < 5 ? 0 : 0) + (r.uniform() - 0.5) * cw * 0.12, cy = b.y + b.h - cellH * (k + 0.5) + (r.uniform() - 0.5) * cellH * 0.22; at[id] = { stars: SHAPE[id].map(([u, v]) => [cx + (u - 0.5) * w, cy + (v - 0.5) * h]), cx, cy, w, h }; }));
-    const marks = [], tags = [], route = o.route || [];
-    for (const [id, c] of Object.entries(at)) {
-      const share = o.shares && id in o.shares ? o.shares[id] : null, k = share === null ? 0.1 : 0.16 + 1.5 * share, on = route.includes(id);
-      c.stars.forEach(([x, y], i) => { const lum = o.level ? o.level(id, i) : null, q = lum === null ? k : 0.12 + 1.7 * lum; marks.push(dot(id + i, x, y, z.dot * (0.62 + 0.5 * Math.min(1, q)), q, 0.5 * q * q, "white", { d: 0.5 * r.uniform(), dur: 1.1, curl: 0.25 * (r.uniform() - 0.5), heat: Math.min(1, q) })); if (i) { const p = c.stars[i - 1]; marks.push(line(id + "l" + i, p[0], p[1], x, y, 0.5, 0.1 + 0.26 * Math.min(1, q), 0.01, "white", { from: [p[0], p[1], p[0], p[1]], d: 0.7 + 0.05 * i, dur: 0.5 })); } });
-      if (on || (o.named && o.named.includes(id))) tags.push({ x: clamp(c.cx, b.x + (b.phone ? 34 : 60), b.x + b.w - (b.phone ? 34 : 60)), y: c.cy + c.h / 2 + (b.phone ? 8 : 16), text: o.names ? o.names[id] : id, align: "c", hot: on && route[0] === id, wait: 900 });
-    }
-    if (route.length) {
-      const pts = route.map((id) => at[id].stars[0]), way = [];
-      for (let i = pts.length - 1; i > 0; i--) { const p = pts[i], q = pts[i - 1], bow = 0.18 * (i % 2 ? 1 : -1); for (const [x, y] of curve(26, (u) => { const s = Math.sin(Math.PI * u) * bow; return [lerp(p[0], q[0], u) - (q[1] - p[1]) * s, lerp(p[1], q[1], u) + (q[0] - p[0]) * s]; })) way.push([x, y]); }
-      marks.push(...strip("way", way, z.beam, (u) => 0.5 + 1.1 * u, (u) => 0.1 + 0.3 * u, "white", { d: 1.1, run: 1.1, heat: 0.7 }));
-    }
-    const first = route.length ? at[route[0]].stars[0] : null;
-    return { ask: { marks, tags }, done: null, rest: first, at };
+  function horizon(b, o) {
+    const z = size(b), base = b.y + b.h * 0.72, days = o.days, one = (d) => { const [y, m, q] = d.split("-").map(Number); return Date.UTC(y, m - 1, q) / 864e5; }, t0 = one(o.today), gap = days.map((d) => one(d.day || d[0]) - t0), span = Math.max(7, ...gap) + 1, X = (g) => b.x + Math.sqrt(g / span) * b.w, most = Math.max(1, ...days.map((d) => d[1]));
+    const axis = strip("ax", curve(30, (u) => [b.x + u * b.w, base]), z.fine, (u) => 0.75 - 0.6 * u, 0.04, "white", { d: 0.05, run: 0.8 }), ticks = range(Math.min(60, span), (i) => line("t" + i, X(i), base, X(i), base + (i % 7 ? 4 : 9), 0.5, 0.3, 0, "white", { from: [X(i), base, X(i), base], d: 0.2 + 0.02 * i, dur: 0.4 }));
+    const beams = days.map(([day, n], i) => { const h = b.h * (0.14 + 0.42 * n / most); return [line("b" + i, X(gap[i]), base, X(gap[i]), base - h, z.beam, 1.2, 0.3, "white", { from: [X(gap[i]), base, X(gap[i]), base], d: 0.4 + 0.08 * i, dur: 0.7, heat: 0.5 }), dot("d" + i, X(gap[i]), base - h, z.dot * 1.4, 2, 1, "white", { from: [X(gap[i]), base, X(gap[i]), base], d: 0.4 + 0.08 * i, dur: 0.7, heat: 0.8 })]; }).flat();
+    const seen = [], tags = [{ x: b.x, y: base + 16, text: "today", align: "l", hot: true }];
+    for (let i = 0; i < days.length; i++) { const x = X(gap[i]); if (x - b.x < 56 || seen.some((q) => Math.abs(q - x) < 64) || x > b.x + b.w - 12) continue; seen.push(x); tags.push({ x, y: base + 16, text: "in " + gap[i] + (gap[i] === 1 ? " day" : " days"), align: "c", wait: 500 + 80 * i }); }
+    return { ask: { marks: [...axis, ...ticks, ...beams], tags }, done: null, rest: [b.x, base] };
   }
 
   const MAKE = { cloud, nodes, did, paths, panel, series, response, sCurve, beams, bars, ellipse, thousand, bell, hill, fan, walks, returns };
@@ -402,7 +379,7 @@
     return made;
   }
 
-  const art = Object.freeze({ plate, map, sky, specFor, seedOf, rng, OWN, COURSE, curve, strip, line, dot, clamp, lerp, stats: Object.freeze({ ols, eigen2, irf, agree, logistic, phi, VA, VS }) });
+  const art = Object.freeze({ plate, map, horizon, specFor, seedOf, rng, OWN, COURSE, curve, strip, line, dot, clamp, lerp, stats: Object.freeze({ ols, eigen2, irf, agree, logistic, phi, VA, VS }) });
   if (typeof document === "undefined") { globalThis.__QuizArtTest = art; return; }
   if (!window.FlowsUI) window.FlowsUI = Object.freeze({});
   const me = document.getElementById("quizArt");

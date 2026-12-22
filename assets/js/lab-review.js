@@ -16,6 +16,10 @@
   let state = null;
 
   const byId = (id) => document.getElementById(id);
+  const quiz = byId("quizFrame") && byId("quizFrame").frame;
+  let film = null;
+  let bars = null;
+  let act = null;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -23,6 +27,8 @@
     if (text != null) node.textContent = String(text);
     return node;
   }
+  function said(node, text) { if (quiz) quiz.typeset(node, text); else node.textContent = text; return node; }
+  function mode(on) { document.body.dataset.story = on ? "on" : "off"; scrollTo(0, 0); }
 
   function localDay(date = new Date()) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -152,40 +158,60 @@
     return Object.values(progress).some((entry) => Array.isArray(entry && entry.done) && entry.done.length > 0);
   }
 
+  function returning() {
+    const days = new Map();
+    for (const record of Object.values(readMastery())) if (record && record.dueDay) days.set(record.dueDay, (days.get(record.dueDay) || 0) + 1);
+    return [...days].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  }
+
+  function dayName(day, today) {
+    const [y, m, d] = day.split("-").map(Number), at = new Date(y, m - 1, d, 12), [ty, tm, td] = today.split("-").map(Number), gap = Math.round((at - new Date(ty, tm - 1, td, 12)) / 864e5);
+    if (gap === 1) return "tomorrow";
+    return gap > 1 && gap < 7 ? `on ${at.toLocaleDateString("en", { weekday: "long" })}` : `on ${at.toLocaleDateString("en", { month: "long", day: "numeric" })}`;
+  }
+
   function renderEmpty(progress) {
-    const wrap = el("div", "review-empty");
-    wrap.append(el("p", "review-eyebrow", "Daily mastery"));
-    const heading = el("h2", "", hasCompletedWork(progress) ? "You are caught up for today." : "Complete an assessment to unlock review.");
+    const some = hasCompletedWork(progress), today = localDay(), ahead = returning().filter(([day]) => day > today), wrap = el("div", "q-end review-empty"), words = el("div", "q-end__say");
+    const heading = el("h2", "", some ? "You are caught up for today." : "Complete an assessment to unlock review.");
     heading.id = "reviewEmptyTitle";
-    wrap.append(heading);
-    wrap.append(el("p", "", hasCompletedWork(progress) ?
-      "Nothing eligible is due right now. Concepts return here as their review dates arrive, so your next session stays focused instead of repetitive." :
-      "Daily review only draws from quiz and short-answer stages you have already completed. Start a course, solve an assessment, and it will enter your mastery schedule."));
-    const actions = el("div", "review-empty__actions");
-    const library = el("a", "btn btn--gold", hasCompletedWork(progress) ? "Continue learning" : "Choose a course");
+    words.append(heading, el("p", "q-end__line", some ?
+      (ahead.length ? `Nothing is due. ${ahead[0][1] === 1 ? "One question returns" : `${ahead[0][1]} questions return`} ${dayName(ahead[0][0], today)}.` : "Nothing is due. Questions return here on their review dates.") :
+      "Review draws on questions you have answered in a lesson. Answer one and it returns here."));
+    const actions = el("div", "btns review-empty__actions"), library = el("a", "btn btn--big", some ? "Continue learning" : "Choose a course");
     library.href = "/lab/";
     actions.append(library);
-    wrap.append(actions);
+    words.append(actions);
+    const picture = el("div", "q-pic q-pic--sky");
+    picture.setAttribute("aria-hidden", "true");
+    wrap.append(words, picture);
     revealLive(wrap);
+    byId("reviewApp").dataset.view = "end";
+    act = null;
+    mode(false);
+    if (film) film.show((box) => quiz.art.horizon(box, { today, days: ahead }));
   }
 
   function createSessionHeader() {
-    const head = el("header", "review-session__head");
-    const label = el("div", "review-session__label");
-    const position = el("span", "review-session__position", `Question 1 of ${state.items.length}`);
+    const top = el("header", "q-top review-session__head"), head = el("div", "q-head"), position = el("span", "q-pos", `Question 1 of ${state.items.length}`);
     position.id = "reviewPosition";
-    const sessionLabel = el("span", "", "Daily mastery review");
-    label.append(position, sessionLabel);
-    const mode = el("span", "review-save-mode", saveMode());
-    mode.dataset.reviewSaveMode = "";
+    const course = el("p");
+    course.id = "reviewCourse";
+    const save = el("span", "q-save review-save-mode", saveMode());
+    save.dataset.reviewSaveMode = "";
     const progress = document.createElement("progress");
-    progress.className = "review-session__progress";
+    progress.className = "visually-hidden";
     progress.id = "reviewProgress";
     progress.max = state.items.length;
     progress.value = 0;
     progress.setAttribute("aria-label", "Questions completed");
-    head.append(label, mode, progress);
-    return head;
+    const out = el("a", "iconbtn iconbtn--close");
+    out.href = "/lab/";
+    out.setAttribute("aria-label", "Leave the review");
+    head.append(position, course, save, out);
+    bars = quiz ? quiz.bars(state.items.length) : null;
+    if (bars) top.append(bars.host);
+    top.append(progress, head);
+    return top;
   }
 
   function updateSessionHeader(completed = state.index) {
@@ -193,65 +219,60 @@
     const progress = byId("reviewProgress");
     if (position) position.textContent = `Question ${Math.min(state.index + 1, state.items.length)} of ${state.items.length}`;
     if (progress) progress.value = Math.max(0, Math.min(state.items.length, completed));
+    if (bars) bars.set(state.index, state.items.map((item, i) => (i < completed ? (state.missed.has(item.id) ? "off" : "on") : state.missed.has(item.id) ? "miss" : "")));
   }
 
   function makeChoiceField(item, name, sessionKey) {
-    const fieldset = el("fieldset", `review-options${item.type === "truefalse" ? " review-options--truefalse" : ""}`);
-    const legend = el("legend", "visually-hidden", item.type === "multi" ? "Select every correct answer" : "Choose one answer");
-    fieldset.append(legend);
+    const fieldset = el("fieldset", `q-rows review-options${item.type === "truefalse" ? " q-rows--two" : ""}`);
+    fieldset.append(el("legend", "visually-hidden", item.type === "multi" ? "Select every correct answer" : "Choose one answer"));
     const choices = item.type === "truefalse" ? ["True", "False"] : item.choices;
     choices.forEach((choice, index) => {
       const id = `review-${sessionKey}-${state.index}-${index}`;
-      const label = el("label", "review-option");
+      const label = el("label", "q-row review-option");
       label.htmlFor = id;
+      label.style.setProperty("--i", String(4 + index));
       const input = document.createElement("input");
       input.id = id;
       input.name = name;
       input.type = item.type === "multi" ? "checkbox" : "radio";
       input.value = item.type === "truefalse" ? String(index === 0) : String(index);
-      const text = el("span", "", choice);
-      label.append(input, text);
+      const dot = el("i", "q-at"), key = el("span", "q-key", String(index + 1));
+      dot.setAttribute("aria-hidden", "true");
+      key.setAttribute("aria-hidden", "true");
+      label.append(input, dot, said(el("span", "q-txt"), choice), key);
       fieldset.append(label);
     });
     return fieldset;
   }
 
-  function makeWrittenField(item, sessionKey) {
-    const wrap = el("div", "review-written");
-    const id = `review-written-${sessionKey}-${state.index}`;
+  function makeWritten(item, sessionKey) {
     const input = document.createElement("input");
-    input.id = id;
+    input.id = `review-written-${sessionKey}-${state.index}`;
     input.name = "review-answer";
-    input.className = "review-input";
     input.type = "text";
     input.autocomplete = "off";
     input.setAttribute("aria-label", item.type === "numeric" ? "Numeric answer" : "Answer for the blank");
-
     if (item.type === "numeric") {
+      const wrap = el("div", "q-write review-written"), dot = el("i", "q-at");
+      input.className = "q-input review-input";
       input.inputMode = "decimal";
-      const label = el("label", "visually-hidden", "Numeric answer");
-      label.htmlFor = id;
-      wrap.append(label, input);
-      if (hasText(item.unit)) wrap.append(el("span", "review-input__unit", item.unit.trim()));
-      return wrap;
+      input.placeholder = "?";
+      dot.setAttribute("aria-hidden", "true");
+      wrap.append(dot, input);
+      if (hasText(item.unit)) wrap.append(el("span", "q-unit review-input__unit", item.unit.trim()));
+      return { wrap, input };
     }
-
+    input.className = "q-blank review-input";
     input.spellcheck = false;
     input.setAttribute("autocapitalize", "none");
-    const prompt = el("p", "review-written__prompt");
-    const marker = item.prompt.indexOf("___");
-    if (marker >= 0) {
-      prompt.append(document.createTextNode(item.prompt.slice(0, marker)), input,
-        document.createTextNode(item.prompt.slice(marker + 3)));
-    } else {
-      const label = el("label", "", item.prompt);
-      label.htmlFor = id;
-      prompt.append(label);
-      wrap.append(prompt, input);
-      return wrap;
-    }
-    wrap.append(prompt);
-    return wrap;
+    return { wrap: null, input };
+  }
+
+  function promptLine(item, blank) {
+    const prompt = el("p", "q-line review-question__prompt"), marker = blank ? item.prompt.indexOf("___") : -1;
+    if (marker < 0) { said(prompt, item.prompt); if (blank) prompt.append(" ", blank); return prompt; }
+    prompt.append(said(el("span"), item.prompt.slice(0, marker)), blank, said(el("span"), item.prompt.slice(marker + 3)));
+    return prompt;
   }
 
   function normalizedText(value) {
@@ -312,12 +333,17 @@
   }
 
   function setFeedback(feedback, kind, title, paragraphs = [], saveText = "") {
-    feedback.className = `review-feedback${kind ? ` is-${kind}` : ""}`;
+    feedback.className = `q-why review-feedback is-new${kind ? ` is-${kind}` : ""}`;
     feedback.replaceChildren(el("strong", "", title));
-    paragraphs.filter(hasText).forEach((paragraph) => feedback.append(el("p", "", paragraph)));
-    if (saveText) feedback.append(el("p", "review-feedback__save", saveText));
+    paragraphs.filter(hasText).forEach((paragraph, i) => {
+      const parts = i === 0 && quiz ? quiz.first(paragraph) : [paragraph, ""];
+      parts.filter(Boolean).forEach((part) => feedback.append(said(el("p"), part)));
+    });
+    if (saveText) feedback.append(el("p", "q-note review-feedback__save", saveText));
     feedback.hidden = false;
     feedback.focus({ preventScroll: true });
+    const box = feedback.getBoundingClientRect(), room = innerHeight - (document.querySelector(".q-acts")?.offsetHeight || 0);
+    if (box.bottom > room) scrollBy({ top: Math.min(box.bottom - room + 12, box.top - 80), behavior: quiz && quiz.reduced() ? "auto" : "smooth" });
   }
 
   function resultSaveText(result) {
@@ -338,36 +364,55 @@
     });
   }
 
+  function spot(form, item) {
+    if (!film) return;
+    if (item.type === "numeric" || item.type === "fillblank") {
+      const input = form.elements.namedItem("review-answer"), wrap = form.querySelector(".q-write"), filled = !!input.value.trim();
+      if (wrap) { wrap.classList.toggle("is-on", filled); film.sit(filled ? wrap.querySelector(".q-at") : null); }
+      return;
+    }
+    const rows = [...form.querySelectorAll(".q-row")], on = rows.filter((row) => row.querySelector("input").checked);
+    rows.forEach((row) => row.classList.toggle("is-on", on.includes(row)));
+    const last = on.find((row) => row.contains(document.activeElement)) || on[on.length - 1];
+    film.sit(last ? last.querySelector(".q-at") : null);
+  }
+
+  function rightRows(item) {
+    if (item.type === "multi") return item.answers;
+    if (item.type === "truefalse") return [item.answer ? 0 : 1];
+    return item.type === "quiz" ? [item.answer] : [];
+  }
+
   function renderQuestion() {
     const item = state.items[state.index];
     const host = byId("reviewQuestionHost");
     if (!item || !host) return;
 
     updateSessionHeader(state.index);
-    const article = el("article", "review-question");
-    const meta = el("p", "review-question__meta");
-    const course = courseMeta(item);
-    const courseLink = el("a", "review-question__course", course.title);
-    courseLink.href = course.href;
-    const moduleName = hasText(item.moduleTitle) ? item.moduleTitle.trim() : `Lesson ${item.stageIndex + 1}`;
-    meta.append(courseLink, el("span", "", moduleName), el("span", "", TYPE_LABELS[item.type]));
-
-    const title = el("h2", "", item.title);
+    const course = courseMeta(item), spot0 = byId("reviewCourse");
+    if (spot0) { const link = el("a", "review-question__course", course.title); link.href = course.href; spot0.replaceChildren(link); }
+    const form = el("form", "q-ask review-form is-new");
+    form.noValidate = true;
+    form.setAttribute("aria-labelledby", "reviewQuestionTitle");
+    const words = el("div", "q-say"), title = el("h2", `q-name${/^check$/i.test(item.title.trim()) ? " visually-hidden" : ""}`, item.title);
     title.id = "reviewQuestionTitle";
     title.tabIndex = -1;
-    article.setAttribute("aria-labelledby", title.id);
-    article.append(meta, title);
-    if (item.type !== "fillblank") article.append(el("p", "review-question__prompt", item.prompt));
-    if (hasText(item.lead)) article.append(el("p", "review-question__lead", item.lead.trim()));
+    const sessionKey = state.sessionKey, rows = item.type === "quiz" || item.type === "truefalse" || item.type === "multi";
+    const written = rows ? null : makeWritten(item, sessionKey), figure = quiz ? quiz.figure(item.prompt) : "";
+    words.append(title);
+    if (figure) { const big = said(el("p", "q-fig"), figure); big.setAttribute("aria-hidden", "true"); words.prepend(big); }
+    const prompt = promptLine(item, item.type === "fillblank" ? written.input : null);
+    prompt.classList.toggle("is-lone", !figure && item.prompt.length < 150);
+    words.append(prompt);
+    if (hasText(item.lead)) words.append(said(el("p", "q-lead review-question__lead"), item.lead.trim()));
+    const picture = el("div", "q-pic");
+    picture.setAttribute("aria-hidden", "true");
+    const answers = el("div", "q-ans");
+    if (rows) answers.append(makeChoiceField(item, "review-answer", sessionKey));
+    else if (written.wrap) answers.append(written.wrap);
 
-    const form = el("form", "review-form");
-    form.noValidate = true;
-    const sessionKey = state.sessionKey;
-    form.append(item.type === "quiz" || item.type === "truefalse" || item.type === "multi" ?
-      makeChoiceField(item, "review-answer", sessionKey) : makeWrittenField(item, sessionKey));
-
-    const actions = el("div", "review-form__actions");
-    const submit = el("button", "btn btn--gold", "Check answer");
+    const actions = el("div", "q-acts review-form__actions");
+    const submit = el("button", "btn btn--soft", "Check answer");
     submit.type = "submit";
     actions.append(submit);
 
@@ -375,11 +420,12 @@
     let hint = null;
     let hinted = false;
     if (hasText(item.hint)) {
-      hintButton = el("button", "btn btn--ghost", "Show hint");
+      hintButton = el("button", "btn btn--quiet", "Show hint");
       hintButton.type = "button";
+      hintButton.dataset.plain = "";
       hintButton.setAttribute("aria-expanded", "false");
       hintButton.setAttribute("aria-controls", "reviewHint");
-      hint = el("p", "review-hint", item.hint.trim());
+      hint = said(el("p", "q-hint review-hint"), item.hint.trim());
       hint.id = "reviewHint";
       hint.hidden = true;
       hintButton.addEventListener("click", () => {
@@ -395,21 +441,28 @@
       actions.append(hintButton);
     }
 
-    const feedback = el("div", "review-feedback");
+    const feedback = el("div", "q-why review-feedback");
     feedback.hidden = true;
     feedback.tabIndex = -1;
     feedback.setAttribute("role", "status");
     feedback.setAttribute("aria-live", "polite");
     feedback.setAttribute("aria-atomic", "true");
-    if (hint) form.append(hint);
-    form.append(feedback, actions);
-    article.append(form);
-    host.replaceChildren(article);
+    if (hint) answers.append(hint);
+    answers.append(feedback);
+    form.append(words, picture, answers, actions);
+    host.replaceChildren(form);
+    scrollTo(0, 0);
+    if (film) film.show(quiz.art.specFor(item));
     title.focus({ preventScroll: true });
 
     const controls = [...form.querySelectorAll("input")];
     let pending = null;
     let busy = false;
+    let settled = false;
+    const lit = () => { if (settled) return; submit.classList.toggle("btn--soft", !readAnswer(form, item).answered); spot(form, item); };
+    form.addEventListener("input", lit);
+    form.addEventListener("change", lit);
+    act = { form, go: () => { const next = actions.querySelector("[data-next]"); if (next) next.click(); else form.requestSubmit(); } };
 
     function disableInputs(disabled) {
       controls.forEach((control) => { control.disabled = disabled; });
@@ -437,16 +490,24 @@
         state.attemptsByItem.set(item.id, itemAttempts);
         const savedPending = pending;
         pending = null;
+        const chosen = form.querySelectorAll(".q-row");
 
         if (savedPending.correct) {
+          settled = true;
           state.solved += 1;
           if (itemAttempts === 1 && !state.hintedItems.has(item.id)) state.firstTry += 1;
           updateSessionHeader(state.index + 1);
-          setFeedback(feedback, "correct", "Correct.", explanationFor(item), resultSaveText(result));
+          form.classList.remove("is-new");
+          form.classList.add("is-marked");
+          rightRows(item).forEach((i) => chosen[i] && chosen[i].classList.add("is-right"));
+          if (hint) hint.hidden = true;
+          if (film) film.verdict(true);
+          setFeedback(feedback, "correct", "On the line", explanationFor(item), resultSaveText(result));
           submit.hidden = true;
-          if (hintButton) hintButton.disabled = true;
-          const next = el("button", "btn btn--gold", state.index === state.items.length - 1 ? "See session summary" : "Next question");
+          if (hintButton) hintButton.hidden = true;
+          const next = el("button", "btn", state.index === state.items.length - 1 ? "See session summary" : "Next question");
           next.type = "button";
+          next.dataset.next = "";
           next.addEventListener("click", () => {
             if (state.index === state.items.length - 1) finishSession();
             else {
@@ -454,13 +515,18 @@
               renderQuestion();
             }
           }, { once: true });
-          actions.append(next);
+          actions.prepend(next);
         } else {
-          const chosen = Number(savedPending.answer);
-          const nudge = Array.isArray(item.why) && Number.isInteger(chosen) && hasText(item.why[chosen]) ? [item.why[chosen].trim()] : [];
-          setFeedback(feedback, "wrong", "Not yet — adjust your answer and try again.", itemAttempts >= 2 ? [...nudge, ...explanationFor(item)] : nudge, resultSaveText(result));
+          const at = Number(savedPending.answer);
+          const nudge = Array.isArray(item.why) && Number.isInteger(at) && hasText(item.why[at]) ? [item.why[at].trim()] : [];
+          state.missed.add(item.id);
+          updateSessionHeader(state.index);
+          if (film) film.verdict(false, { state: "ask" });
+          setFeedback(feedback, "wrong", "Off the line. Adjust your answer and try again.", itemAttempts >= 2 ? [...nudge, ...explanationFor(item)] : nudge, resultSaveText(result));
           disableInputs(false);
+          controls.forEach((control) => { const row = control.closest(".q-row"); if (row) { row.classList.toggle("is-tried", item.type !== "multi" && control.checked || row.classList.contains("is-tried")); row.classList.remove("is-on"); } if (control.type !== "text") control.checked = false; });
           submit.disabled = false;
+          submit.classList.add("btn--soft");
           submit.textContent = "Try again";
         }
       } catch {
@@ -476,7 +542,7 @@
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (busy) return;
+      if (busy || settled) return;
       if (pending) {
         void persistPending();
         return;
@@ -500,12 +566,16 @@
     const session = el("section", "review-session");
     session.setAttribute("aria-label", "Daily mastery review session");
     session.append(createSessionHeader());
-    const host = el("div", "");
+    const host = el("div", "q-host");
     host.id = "reviewQuestionHost";
     session.append(host);
+    byId("reviewApp").dataset.view = "ask";
+    mode(true);
     revealLive(session);
     renderQuestion();
   }
+
+  function skillsOf(item) { return (item.skillIds || []).filter((id) => window.SKILL_BY_ID && window.SKILL_BY_ID[id]); }
 
   function finishSession() {
     if (!state || state.solved !== state.items.length) return;
@@ -515,40 +585,60 @@
       catch {   }
     }
 
-    const wrap = el("div", "review-summary");
-    wrap.append(el("p", "review-eyebrow", "Session complete"));
+    act = null;
+    byId("reviewApp").dataset.view = "end";
+    const wrap = el("div", "q-end review-summary"), words = el("div", "q-end__say");
     const heading = el("h2", "", "Today’s retrieval work is done.");
     heading.id = "reviewSummaryTitle";
     heading.tabIndex = -1;
-    wrap.append(heading);
-    wrap.append(el("p", "review-summary__intro", state.firstTry === state.items.length ?
-      "Every concept came back cleanly on the first attempt. The mastery scheduler will give those ideas more space before they return." :
-      "You strengthened the concepts that needed another pass. Their next review timing now reflects today’s answers and hint use."));
+    words.append(heading, el("p", "q-end__line review-summary__intro", state.firstTry === state.items.length ?
+      "Every concept came back at the first try. Each now rests longer before it returns." :
+      "What needed another try returns sooner. The rest rests longer."));
 
-    const stats = el("div", "review-summary__stats");
-    const values = [
-      [state.solved, "Concepts reviewed"],
-      [state.firstTry, "First-try recall"],
-      [state.hintedItems.size, "Hints opened"],
-    ];
-    values.forEach(([value, label]) => {
-      const card = el("div", "review-summary__stat");
-      card.append(el("strong", "", value), el("span", "", label));
-      stats.append(card);
+    const back = el("ul", "q-back-on");
+    back.setAttribute("aria-label", "When each question returns");
+    state.items.forEach((item) => {
+      const row = document.createElement("li"), record = state.mastery[item.id], skill = skillsOf(item).map((id) => window.SKILL_BY_ID[id].title)[0] || courseMeta(item).title;
+      row.append(el("span", "", skill), el("small", "", record && record.dueDay ? `returns ${dayName(record.dueDay, state.today)}` : ""));
+      back.append(row);
     });
-    wrap.append(stats);
-    wrap.append(el("p", "review-summary__note", `${state.totalAttempts} answer attempt${state.totalAttempts === 1 ? "" : "s"} saved. Course points were not changed; this session only updates mastery timing.`));
+    words.append(back);
 
-    const actions = el("div", "review-summary__actions");
-    const more = el("button", "btn btn--gold", "Review more concepts");
+    const stats = el("dl", "q-stats review-summary__stats");
+    [[state.solved, "Concepts reviewed"], [state.firstTry, "First-try recall"], [state.hintedItems.size, "Hints opened"]].forEach(([value, label]) => {
+      const cell = el("div");
+      cell.append(el("dt", "", value), el("dd", "", label));
+      stats.append(cell);
+    });
+    words.append(stats);
+
+    const actions = el("div", "btns review-summary__actions");
+    const more = el("button", "btn btn--big", "Review more concepts");
     more.type = "button";
     more.addEventListener("click", () => { void startSession(); });
-    const academy = el("a", "btn btn--ghost", "Return to the academy");
+    const academy = el("a", "btn btn--quiet", "Return to the Lab");
     academy.href = "/lab/";
     actions.append(more, academy);
-    wrap.append(actions);
+    words.append(actions, el("p", "note review-summary__note", `${state.totalAttempts} answer${state.totalAttempts === 1 ? "" : "s"} saved. Course points stay as they were.`));
+    const picture = el("div", "q-pic q-pic--sky");
+    picture.setAttribute("aria-hidden", "true");
+    wrap.append(words, picture);
     revealLive(wrap);
+    mode(false);
+    if (film) film.sky(picture, {
+      before: skyLevels(state.before),
+      after: skyLevels(state.mastery),
+      stars: [...new Set(state.items.flatMap(skillsOf))],
+      progress: state.progress,
+      today: state.today,
+    });
     heading.focus({ preventScroll: true });
+  }
+
+  function skyLevels(records) {
+    const levels = { ...(typeof window.IEWTStorage.skillMastery === "function" ? window.IEWTStorage.skillMastery() : {}) };
+    state.items.forEach((item) => { const record = records[item.id]; if (record) skillsOf(item).forEach((id) => { const held = levels[id]; levels[id] = { level: Math.max(held ? held.level : 0, record.level || 0), dueDay: null, attempts: 1 }; }); });
+    return levels;
   }
 
   function dependenciesReady() {
@@ -593,6 +683,8 @@
         totalAttempts: 0,
         attemptsByItem: new Map(),
         hintedItems: new Set(),
+        missed: new Set(),
+        before: { ...mastery },
         sessionKey: attemptId().replace(/[^a-z0-9-]/gi, "").slice(0, 36),
       };
       renderSession();
@@ -605,6 +697,16 @@
   function init() {
     if (initialized || !byId("reviewApp")) return;
     initialized = true;
+    if (quiz) {
+      const app = byId("reviewApp");
+      film = quiz.stage(app);
+      quiz.hands(app, {
+        live: () => !!act && document.body.dataset.story === "on",
+        go: () => act.go(),
+        pick: (n) => quiz.pick(act.form, n),
+        walk: (step, target) => quiz.walk(act.form, step, target),
+      });
+    }
     document.addEventListener("iewt:auth-state", refreshSaveMode);
     document.addEventListener("iewt:synced", refreshSaveMode);
     document.addEventListener("iewt:owner-changed", () => { void startSession(); });

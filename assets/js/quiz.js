@@ -180,7 +180,7 @@
     }
 
     function show(spec, o = {}) {
-      S.spec = spec; S.state = o.state || "ask"; S.extra = null; S.seat = null;
+      S.spec = spec; S.state = o.state || "ask"; S.extra = null; S.seat = null; S.where = null;
       draw(o);
       if (S.plate && S.plate.rest) fly(S.plate.rest[0], S.plate.rest[1], { cut: o.cut, ms: 900, bow: 0.22 });
     }
@@ -194,20 +194,20 @@
       if (!S.plate || !S.box) return;
       S.seat = null;
       S.state = o.state || "done";
-      const fresh = ART.plate(S.spec, S.box), to = right ? fresh.on : fresh.off;
-      const drop = right ? null : (p, b) => ART.strip("res", ART.curve(b.phone ? 12 : 18, (u) => [ART.lerp(p.off[0], p.foot[0], u), ART.lerp(p.off[1], p.foot[1], u)]), b.phone ? 0.7 : 0.9, 1, 0.16, "white", { d: 0.55, run: 0.35, dash: true });
-      S.extra = drop;
+      const slip = (p) => (S.state === "ask" && p.slip ? p.slip : p);
+      S.extra = right ? null : (p, b) => { const q = slip(p); return ART.strip("res", ART.curve(b.phone ? 12 : 18, (u) => [ART.lerp(q.off[0], q.foot[0], u), ART.lerp(q.off[1], q.foot[1], u)]), b.phone ? 0.7 : 0.9, 1, 0.16, "white", { d: 0.55, run: 0.35, dash: true }); };
+      S.where = right ? (p) => p.on : (p) => slip(p).off;
       draw({ cut: o.cut });
-      S.held = right ? "on" : "off";
+      const to = S.where(S.plate);
       fly(to[0], to[1], { cut: o.cut, ms: 820, bow: 0.2 });
     }
 
     function lay() {
       if (!film.isConnected) return;
-      const seat = S.seat, held = S.held && S.state !== "ask" ? S.held : null;
+      const seat = S.seat;
       draw({ cut: true });
       if (seat && seat.isConnected) put(...centre(seat));
-      else if (S.plate) { const q = held ? S.plate[held] : S.plate.rest; if (q && S.spot) put(q[0], q[1]); }
+      else if (S.plate) { const q = S.where ? S.where(S.plate) : S.plate.rest; if (q && S.spot) put(q[0], q[1]); }
     }
     let wait = 0;
     const seen = new ResizeObserver(() => { const w = Math.round(film.getBoundingClientRect().width), h = Math.round(cv.getBoundingClientRect().height); if (w === S.W && h === S.H) return; clearTimeout(wait); wait = setTimeout(lay, 90); });
@@ -271,10 +271,16 @@
     return true;
   }
 
+  const MATH = /(?:[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2\u00b9\u207b()[\]|\u2032'⁄√Σ·.\d]+(?:\s*[=∝≠≈><≤≥]\s*))[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2\u00b9\u207b()[\]|\u2032'⁄√Σ·.\d]+(?:\s*[+\-−·*/]\s*[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2()[\]|\u2032'⁄√Σ·.\d]+)*/gu;
+  function figure(prompt) {
+    const seen = [...String(prompt).matchAll(MATH)].map((m) => m[0].replace(/[.,;]+$/, "").trim()).filter((m) => m.length <= 26 && !/[a-z]{4,}/i.test(m) && (m.match(/[([]/g) || []).length === (m.match(/[)\]]/g) || []).length);
+    return seen.sort((a, b) => b.length - a.length)[0] || "";
+  }
+
   function first(text) {
     const s = String(text).trim(), cut = s.search(/(?<=[a-z0-9)\]’'%²⁾₁ᵢ][.!?])\s+(?=[A-ZΑ-Ω“"'β(])/u);
     return cut < 0 ? [s, ""] : [s.slice(0, cut), s.slice(cut).trim()];
   }
 
-  me.frame = Object.freeze({ stage, bars, typeset, hands, pick, walk, first, art: ART, reach: REACH, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
+  me.frame = Object.freeze({ stage, bars, typeset, figure, hands, pick, walk, first, art: ART, reach: REACH, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
 })();
