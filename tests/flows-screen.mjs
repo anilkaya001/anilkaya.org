@@ -146,6 +146,7 @@ function battery(E, B, { rounds = 14, sample = SAMPLE } = {}) {
       if (!held.length) { must(p.median === null && p.z === null, c.k + " profile of nobody"); continue; }
       const pcs = held.map((i) => Math.round(100 * shareAtOrBelow(col, col[i]))).sort((a, b) => a - b);
       must(p.median === pcs[Math.ceil(pcs.length / 2) - 1], c.k + " median percentile");
+      must(E.middleOf(c, some, some.length, p) === held.map((i) => col[i]).sort((a, b) => a - b)[Math.ceil(held.length / 2) - 1], c.k + " median value");
       const values = col.filter((v) => v !== null), N = values.length;
       const mid = (v) => values.filter((x) => x < v).length + (values.filter((x) => x === v).length + 1) / 2, mean = (N + 1) / 2;
       const spread = values.reduce((a, v) => a + (mid(v) - mean) ** 2, 0) / N, k = held.length;
@@ -232,6 +233,8 @@ const PLANTS = [
   ["a drag lands on ragged figures", { "flows-screen-bins.js": [["return Math.round(c / step) * step + 0;", "return Math.round(c + 0.37 * step) + 0;"]] }],
   ["the set's distance ignores that it is part of the whole", { "flows-screen.js": [["Math.sqrt((c.var / n) * ((c.n - n) / (c.n - 1)))", "Math.sqrt(c.var / n)"]] }],
   ["the median percentile is the upper middle", { "flows-screen.js": [["while (run * 2 < n) run += seen[++at];", "while (run * 2 <= n && at < 100) run += seen[++at];"]] }],
+  ["the median value is the next one up", { "flows-screen.js": [["let nth = (n + 1) >> 1;", "let nth = (n >> 1) + 1;"]] }],
+  ["the median value forgets the names below its percentile", { "flows-screen.js": [["if (p < median) nth--; else if", "if"]] }],
   ["a run forgets that a filter was not applied", { "flows-screen.js": [["  for (let w = 0; w < words; w++) out[base + w] = full[w];\n  return false;\n}", "  for (let w = 0; w < words; w++) out[base + w] = full[w];\n  return true;\n}"]] }],
   ["the last word of names is cut", { "flows-screen.js": [["for (let w = 0, i = 0; i < n; w++) {", "for (let w = 0, i = 0; i + 1 < n; w++) {"]] }],
 ];
@@ -253,7 +256,7 @@ const u = universeOf(99, 850), S = ENGINE.openScreen(u), links = ENGINE.linkScre
 const drag = (i) => [{ kind: "range", k: "ivp", lo: i % 60, hi: (i % 60) + 30, loOpen: false, hiOpen: false }, { kind: "range", k: "ed", lo: 21, hi: null, loOpen: true, hiOpen: false },
   { kind: "sector", in: ["Technology", "Energy", "Healthcare", "Industrials"] }, { kind: "top", k: "vrp", side: "top", p: 60 }];
 let tick = 0;
-const step = () => { ENGINE.runScreen(S, drag(tick++), run, links); ENGINE.profileOf(S, run.rows, run.n); };
+const step = () => { ENGINE.runScreen(S, drag(tick++), run, links); const shape = ENGINE.profileOf(S, run.rows, run.n); for (const c of S.cols) if (shape[c.at] && shape[c.at].n) ENGINE.middleOf(c, run.rows, run.n, shape[c.at]); };
 const took = compare(step, { windows: 24, perWindow: 40, warmup: 300 });
 assertBudget(took, { median: 0.1, worst: 0.3 }, "a brush step");
 checks++;
@@ -261,4 +264,4 @@ const t0 = cpuNow();
 for (let i = 0; i < 20; i++) ENGINE.openScreen(u);
 const open = (cpuNow() - t0) / 20;
 
-console.log(`✓ flows-screen: ${checks} assertions, ${PLANTS.length} planted wrong builds each failed; a brush step over ${u.n} names and ${S.cols.length} measures, every histogram and the set's profile included, took ${took.subject.median.toFixed(3)} ms of ${CPU_CLOCK} at the median (${took.subject.p95.toFixed(3)} at the 95th percentile), ${took.ratio.median.toFixed(4)} of the reference; opening the universe took ${open.toFixed(1)} ms`);
+console.log(`✓ flows-screen: ${checks} assertions, ${PLANTS.length} planted wrong builds each failed; a brush step over ${u.n} names and ${S.cols.length} measures, every histogram, the set's profile and its medians included, took ${took.subject.median.toFixed(3)} ms of ${CPU_CLOCK} at the median (${took.subject.p95.toFixed(3)} at the 95th percentile), ${took.ratio.median.toFixed(4)} of the reference; opening the universe took ${open.toFixed(1)} ms`);

@@ -282,3 +282,10 @@ export function profileOf(S, rows, k = rows.length) {
     return { n, median: at, z: spread > 0 ? (sum / n - (c.n + 1) / 2) / spread : 0 };
   });
 }
+
+export function middleOf(c, rows, k, { n, median }) {
+  const held = [];
+  let nth = (n + 1) >> 1;
+  for (let j = 0; j < k; j++) { const i = rows[j], p = c.pc[i]; if (p < median) nth--; else if (p === median) held.push(c.cells[i]); }
+  return held.sort((a, b) => a - b)[nth - 1];
+}

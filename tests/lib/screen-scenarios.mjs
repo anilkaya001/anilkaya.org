@@ -2,7 +2,7 @@ import { faultsOf, GUTTER, MODULES, wideRead } from "./wide-audit.mjs";
 import { openScreen, worldOf, freshHeaders } from "./screen-page.mjs";
 import { truthOf, answer, compareBy, shareAtOrBelow } from "./screen-oracle.mjs";
 import { parseQuery, printFilter, printQuery } from "../../shared/flows-screen-query.js";
-import { MEASURES, MEASURE_AT, measureOf } from "../../shared/flows-screen-measures.js";
+import { KIN, MEASURES, MEASURE_AT, measureOf } from "../../shared/flows-screen-measures.js";
 import { NAMED_SCREENS } from "../../shared/flows-screen-named.js";
 import * as ENGINE from "../../shared/flows-screen.js";
 
@@ -466,18 +466,115 @@ async function table(browser, o) {
   return finish(b, s, { silent: true });
 }
 
-async function peek(browser, o) {
-  const b = book(), filter = "Technology or Energy or Healthcare, IV percentile under 80", s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=" + encodeURIComponent(filter) }), { page } = s, want = namesOf(filter);
-  await page.waitForFunction(() => document.querySelector("#scPkT"), null, { timeout: patience.ms });
-  const pass = answer(TRUTH, filtersOf(filter)).pass;
+const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const pcOf = (k, i) => Math.round(100 * shareAtOrBelow(TRUTH.cells[k], TRUTH.cells[k][i]));
+const lower = (list) => (list.length ? list.sort((x, y) => x - y)[Math.ceil(list.length / 2) - 1] : null);
+const LEAN = (() => {
+  const world = worldOf({ seed: 31, n: 300 }), { u } = world, at = u.sectors.indexOf("Energy");
+  ["si", "rvol", "ivp", "gexAdv", "dex"].forEach((k, j) => { const top = Math.max(...u.cols[k].filter((v) => v !== null)); u.t.forEach((_, i) => { if (u.sec[i] === at && i % (j + 3)) u.cols[k][i] = top - (i % 7); }); });
+  return { world, truth: { u, rel: world.rel, cells: truthOf(u) } };
+})();
+function findingsOf(text, truth = TRUTH) {
+  const { cells } = truth, stands = (k, i) => Math.round(100 * shareAtOrBelow(cells[k], cells[k][i])), filters = filtersOf(text), set = answer(truth, filters).pass, held = new Set(filters.flatMap((f) => (f.k ? [f.k, ...KIN[f.k]] : []))), all = [], out = [], seen = new Set();
+  for (const m of OPEN) {
+    const col = cells[m.k], every = col.filter((v) => v !== null), mine = set.filter((i) => col[i] !== null), N = every.length, n = mine.length;
+    if (n < 8 || held.has(m.k)) continue;
+    const mid = (v) => every.filter((x) => x < v).length + (every.filter((x) => x === v).length + 1) / 2, mean = (N + 1) / 2, spread = every.reduce((a, v) => a + (mid(v) - mean) ** 2, 0) / N;
+    const z = n < N && spread ? (mine.reduce((a, i) => a + mid(col[i]), 0) / n - mean) / Math.sqrt((spread / n) * ((N - n) / (N - 1))) : 0, at = lower(mine.map((i) => stands(m.k, i)));
+    if (Math.abs(z) >= 4 && Math.abs(at - 50) >= 12) all.push({ k: m.k, z: Math.abs(z), text: `${m.label} ${at > 50 ? "high" : "low"} median ${nth(at)}` });
+  }
+  for (const f of all.sort((x, y) => y.z - x.z)) { if (seen.has(f.k) || out.length === 3) continue; out.push(f.text); for (const k of [f.k, ...KIN[f.k]]) seen.add(k); }
+  return out;
+}
+const toldOf = (page) => page.evaluate(() => [...document.querySelectorAll("#scPeek .sc-same .sc-sm, #scPeek .sc-same .sc-pn")].map((x) => (x.children.length ? [...x.children].map((y) => y.textContent).join(" ") : x.textContent)));
+const NOTHING = "No other measure stands out.";
+const firstLine = (page) => page.evaluate(() => Math.round(2 * document.querySelector("#scPeek .sc-p").getBoundingClientRect().top) / 2);
+
+async function peek(browser, o, { pick = null } = {}) {
+  const b = book(), wants = (name) => !pick || pick.includes(name), filter = "Technology or Energy or Healthcare, IV percentile under 80", want = namesOf(filter);
+  let stood = null;
+  if (wants("name") || wants("still")) {
+    const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=" + encodeURIComponent(filter) }), { page } = s;
+    await page.waitForFunction(() => document.querySelector("#scPkT"), null, { timeout: patience.ms });
+    stood = await firstLine(page);
+    if (wants("still")) {
+      const many = new Set(), still = [], kinds = new Set();
+      for (const text of ["market cap under 2B", "IV percentile under 20", filter]) {
+        await page.evaluate((q) => { location.hash = "q=" + encodeURIComponent(q); }, text);
+        await counted(page, namesOf(text).length, b.bad);
+        await quiet(page);
+        const found = findingsOf(text);
+        many.add(found.length);
+        b.same(await toldOf(page), found.length ? found : [NOTHING], `what else is true of ${text}`);
+        b.same(await firstLine(page), stood, `the lines stand where they stood under ${text}`);
+      }
+      b.must(many.has(0) && many.size > 1, `sets with and without a finding were read, not ${[...many]}`);
+      await page.focus("#scT");
+      await page.keyboard.press("ArrowDown");
+      await until(page, () => document.querySelector("#scPeek .sc-pm > .sc-pn"), null, "a word on the live price", b.bad);
+      await page.keyboard.press("Home");
+      for (let i = 0; i < 14; i++) {
+        await page.keyboard.press("ArrowDown");
+        await quiet(page);
+        still.push(await firstLine(page));
+        kinds.add(await page.evaluate(() => `${document.querySelectorAll(".sc-kb").length ? "with" : "without"} partners, ${document.querySelector(".sc-live") ? "live" : "not live"}`));
+      }
+      b.must(kinds.size > 2, `names of several kinds were walked, not ${[...kinds]}`);
+      b.same([...new Set(still)].length, 1, `the lines stay put from name to name, not ${[...new Set(still)]}`);
+      await page.keyboard.press("Escape");
+      await quiet(page);
+    }
+    if (wants("name")) await looked(b, page, filter, want);
+    await finish(b, s);
+  }
+  if (wants("sheet")) {
+    const s = await openScreen(browser, { ...o, world: WORLD, size: [1024, 768] }), { page } = s, all = namesOf("");
+    b.must(await page.evaluate(() => !document.getElementById("scPeek").offsetWidth), "under a wide screen the pane is away");
+    await page.focus("#scT");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press(" ");
+    await quiet(page);
+    let v = await stateOf(page);
+    b.same([v.sheet, v.peek, v.focus], [true, all[0], "scSheet"], "Space peeks in a sheet that takes the focus");
+    await page.keyboard.press("ArrowDown");
+    await quiet(page);
+    b.same((await stateOf(page)).peek, all[1], "the arrows walk the rows while it is open");
+    await page.keyboard.press("Escape");
+    await quiet(page);
+    v = await stateOf(page);
+    b.same([v.sheet, v.focus], [false, "scT"], "Escape closes it and gives the focus back");
+    await finish(b, s);
+  }
+  if (wants("late")) {
+    let release = null;
+    const found = findingsOf("Energy", LEAN.truth), later = () => new Promise((done) => { release = () => done({ contentType: "application/json", body: JSON.stringify(LEAN.world.rel) }); });
+    const s = await openScreen(browser, { ...o, world: LEAN.world, size: DESK, hash: "q=Energy", before: (p) => p.addInitScript(() => { window.requestIdleCallback = () => 0; }), answers: { "/api/flows/relations": later } }), { page } = s;
+    b.same(found.length, 3, "the leaning set has three findings");
+    b.same(await toldOf(page), found, "the three strongest are told, and none that repeats another");
+    if (stood !== null) b.same(await firstLine(page), stood, "in the room that none would take");
+    b.must(!s.asked.includes("/api/flows/relations"), "related names are not asked for before they are needed");
+    await page.focus("#scT");
+    await page.keyboard.press("ArrowDown");
+    await until(page, () => /Loading related names/.test((document.querySelector(".sc-kin") || {}).textContent), null, "the word that related names are loading", b.bad);
+    const early = await firstLine(page);
+    b.must(s.asked.includes("/api/flows/relations") && Boolean(release), "opening a name asks for its related names");
+    if (release) release();
+    await until(page, () => document.querySelector(".sc-kin") && !/Loading/.test(document.querySelector(".sc-kin").textContent), null, "the related names", b.bad);
+    b.same(await firstLine(page), early, "and their arrival moves nothing");
+    await finish(b, s);
+  }
+  return b;
+}
+
+async function looked(b, page, filter, want) {
+  const { pass, sets } = answer(TRUTH, filtersOf(filter));
   const lines = () => page.evaluate(() => [...document.querySelectorAll("#scPeek .sc-p")].map((p) => ({ n: p.querySelector(".n").textContent, v: p.querySelector(".v").textContent, dot: p.querySelector(".dt").hidden ? null : Number(p.querySelector(".dt").style.getPropertyValue("--p")), set: p.querySelector(".md").hidden ? null : Number(p.querySelector(".md").style.getPropertyValue("--p")), gone: p.hasAttribute("data-gone"), why: p.title, said: p.querySelector(".visually-hidden").textContent, tr: p.querySelector(".tr").getBoundingClientRect().width })));
   const spot = (pc) => Math.min(1, Math.max(0, (pc - 5) / 90));
-  const pcOf = (k, i) => Math.round(100 * shareAtOrBelow(TRUTH.cells[k], TRUTH.cells[k][i]));
-  const middle = (k) => { const l = pass.filter((i) => TRUTH.cells[k][i] !== null).map((i) => pcOf(k, i)).sort((x, y) => x - y); return l.length ? l[Math.ceil(l.length / 2) - 1] : null; };
-  const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  const valued = (k) => pass.filter((i) => TRUTH.cells[k][i] !== null), middle = (k) => lower(valued(k).map((i) => pcOf(k, i)));
   const group = await lines();
   b.same(group.map((l) => l.n), OPEN.map((m) => m.label), "the pane holds every measure");
-  b.same(group.map((l) => l.v), OPEN.map((m) => nth(middle(m.k))), "for a set each reads the median percentile of its names");
+  b.same(group.map((l) => l.v), OPEN.map((m) => whole(m.k, lower(valued(m.k).map((i) => TRUTH.cells[m.k][i])))), "for a set each reads the median of its names");
+  b.same(group.map((l) => l.said), OPEN.map((m) => `, the set's median, ${nth(middle(m.k))} percentile`), "and says where that median stands");
   b.must(group.every((l, i) => Math.abs(l.set - spot(middle(OPEN[i].k))) < 0.002 && l.dot === null), "and marks it on the track");
   await page.focus("#scT");
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
@@ -491,7 +588,7 @@ async function peek(browser, o) {
     else b.must(Math.abs(one[at].dot - spot(pcOf(m.k, i))) < 0.002, `${m.k}'s dot stands at its percentile, not at ${one[at].dot}`);
   });
   b.must(one.every((l) => l.tr > 40), "each measure has a track");
-  await until(page, () => document.querySelector(".sc-kin, .sc-pn"), null, "the related names", b.bad);
+  await until(page, () => document.querySelector(".sc-kin") && !/Loading/.test(document.querySelector(".sc-kin").textContent), null, "the related names", b.bad);
   const kin = await page.evaluate(() => [...document.querySelectorAll(".sc-kb")].map((k) => [k.firstChild.textContent, k.lastChild.textContent]));
   const at = WORLD.rel.t.indexOf(t), mine = new Map();
   WORLD.rel.p.forEach((l, a) => { for (let q = 0; q < l.length; q += 2) { const c = l[q], r = l[q + 1]; if (a === at || c === at) { const other = a === at ? c : a; if (!mine.has(other) || a === at) mine.set(other, Math.max(r, mine.get(other) || 0)); } } });
@@ -509,26 +606,8 @@ async function peek(browser, o) {
   await page.fill("#scQ", out);
   await page.keyboard.press("Enter");
   await until(page, (x) => document.getElementById("scPkT").textContent === x, out, "a name outside the set", b.bad);
-  const lost = await page.evaluate(() => (document.querySelector(".sc-lost") || {}).textContent || ""), j = WORLD.u.t.indexOf(out), ans = answer(TRUTH, filtersOf(filter));
-  b.same(lost, "Fails " + filtersOf(filter).filter((_, q) => !ans.sets[q].has(j)).map(printFilter).join("; "), "a name outside the set says which filters it fails");
-  await finish(b, s);
-
-  const side = await openScreen(browser, { ...o, world: WORLD, size: [1024, 768] }), p2 = side.page, all = namesOf("");
-  b.must(await p2.evaluate(() => !document.getElementById("scPeek").offsetWidth), "under a wide screen the pane is away");
-  await p2.focus("#scT");
-  await p2.keyboard.press("ArrowDown");
-  await p2.keyboard.press(" ");
-  await quiet(p2);
-  let v = await stateOf(p2);
-  b.same([v.sheet, v.peek, v.focus], [true, all[0], "scSheet"], "Space peeks in a sheet that takes the focus");
-  await p2.keyboard.press("ArrowDown");
-  await quiet(p2);
-  b.same((await stateOf(p2)).peek, all[1], "the arrows walk the rows while it is open");
-  await p2.keyboard.press("Escape");
-  await quiet(p2);
-  v = await stateOf(p2);
-  b.same([v.sheet, v.focus], [false, "scT"], "Escape closes it and gives the focus back");
-  return finish(b, side);
+  const lost = await page.evaluate(() => (document.querySelector(".sc-lost") || {}).textContent || ""), j = WORLD.u.t.indexOf(out);
+  b.same(lost, "Fails " + filtersOf(filter).filter((_, q) => !sets[q].has(j)).map(printFilter).join("; "), "a name outside the set says which filters it fails");
 }
 
 async function scatter(browser, o) {
@@ -709,6 +788,10 @@ async function states(browser, o, { pick = null } = {}) {
     const st = await stateOf(s.page);
     b.same(st.chips.map((c) => c.off), [true, false], "a filter whose data did not load is struck out");
     b.same(st.count, only, "and cuts nothing");
+    await s.page.focus("#scT");
+    await s.page.keyboard.press("ArrowDown");
+    await quiet(s.page);
+    b.same(await s.page.evaluate(() => (document.querySelector(".sc-kin .sc-pn") || {}).textContent || ""), "Related names did not load.", "and a name's quick look says so");
     await finish(b, s);
     s = await say({}, { hash: `q=Moves+with+${probe}` });
     await counted(s.page, namesOf(`Moves with ${probe}`).length, b.bad, "the names that move with one");

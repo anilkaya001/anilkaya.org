@@ -8,6 +8,7 @@
   const spot = (pc) => Math.min(1, Math.max(0, (pc - 5) / 90)).toFixed(3);
   const text = () => document.createTextNode("");
   const put = (node, said) => { if (node.data !== said) node.data = said; };
+  const tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : null);
   const hide = (el, off) => { if (el.hidden !== off) el.hidden = off; };
   const place = (el, name, v) => { if (el[name] !== v) { el[name] = v; el.style.setProperty(name, v); } };
 
@@ -39,28 +40,32 @@
     }).observe(list);
 
     const near = (i) => {
-      if (ctx.links === null) return ctx.linkState === "loading" ? h("p", { class: "sc-pn" }, "Loading related names\u2026") : null;
-      const kin = ctx.links.near[i];
-      if (!kin.length) return h("p", { class: "sc-pn" }, "No name moves with it beyond the market.");
-      return h("div", { class: "sc-kin" }, h("h3", { class: "sc-gt" }, "Moves with"),
-        h("div", { class: "sc-kl" }, ...kin.slice(0, 5).map(([j, r]) => {
+      const t = ctx.S.t[i], kin = ctx.links && ctx.links.near[i], some = Boolean(kin && kin.length);
+      return h("div", { class: "sc-kin" },
+        h("div", { class: "sc-kh" }, h("h3", { class: "sc-gt" }, "Moves with"),
+          some ? h("button", { type: "button", class: "sc-link", "aria-label": `Add as filter, names that move with ${t}`, title: `Show only names that move with ${t}`, onclick: () => ctx.add([{ kind: "near", t }]) }, "Add as filter") : null),
+        some ? h("div", { class: "sc-kl" }, ...kin.slice(0, 5).map(([j, r]) => {
           const b = h("button", { type: "button", class: "ui-tag sc-kb", title: (ctx.company(j) || ctx.S.t[j]) + ", correlation " + UI.F.px(r, 2) }, h("b", null, ctx.S.t[j]), h("span", null, UI.F.px(r, 2)));
           b.addEventListener("click", () => ctx.focus(j));
           return b;
-        })),
-        h("button", { type: "button", class: "sc-link", onclick: () => ctx.add([{ kind: "near", t: ctx.S.t[i] }]) }, `Show only names that move with ${ctx.S.t[i]}`));
+        })) : h("p", { class: "sc-pn" }, kin ? "No name moves with it beyond the market." : ctx.linkState === "failed" ? "Related names did not load." : "Loading related names\u2026"));
+    };
+    const later = (t) => {
+      const { now, said } = ctx.liveSaid(), live = ctx.liveOf(t);
+      if (!said) return null;
+      if (!live) return h("p", { class: "sc-pn" }, now ? "No live price for this name." : "No later price for this name.");
+      return h("p", { class: "sc-pn sc-live" }, now ? h("i", { class: "sc-dot", "aria-hidden": "true" }) : null, now ? "Live " : "Latest ", h("b", null, "$" + UI.F.px(live.px)), " ", h("span", { "data-tone": tone(live.chg) }, live.chg === null ? "" : UI.F.pct(live.chg, 2, true)), h("small", null, said));
     };
 
     function name(i) {
-      const { S } = ctx, t = S.t[i], day = K.columnOf(S, "chg").cells[i], live = ctx.liveOf(t), lost = K.failing(S, ctx.run, i).map((j) => K.printFilter(ctx.filters()[j]));
-      const tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : null);
+      const { S } = ctx, t = S.t[i], day = K.columnOf(S, "chg").cells[i], lost = K.failing(S, ctx.run, i).map((j) => K.printFilter(ctx.filters()[j]));
       top.replaceChildren(
         UI.asset ? UI.asset.mark(t, { size: 36 }) : "",
         h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, t), h("p", null, ctx.company(i) || ctx.sector(i) || "")),
         h("div", { class: "sc-pp" }, h("b", null, "$" + ctx.text("px", i)), h("span", { "data-tone": tone(day) }, ctx.text("chg", i))),
       );
       more.replaceChildren(...[
-        live ? h("p", { class: "sc-pn sc-live" }, ctx.liveSaid().now ? h("i", { class: "sc-dot", "aria-hidden": "true" }) : null, ctx.liveSaid().now ? "Live " : "Latest ", h("b", null, "$" + UI.F.px(live.px)), " ", h("span", { "data-tone": tone(live.chg) }, live.chg === null ? "" : UI.F.pct(live.chg, 2, true)), h("small", null, ctx.liveSaid().said)) : null,
+        later(t),
         lost.length ? h("p", { class: "sc-pn sc-lost" }, "Fails " + lost.join("; ")) : null,
         h("div", { class: "sc-do" }, h("a", { class: "fm-act sc-open", href: "/flows/ticker/?t=" + encodeURIComponent(t) }, `Open ${t}`, UI.glyph("next")),
           ctx.peekShown() ? h("button", { type: "button", class: "fm-act sc-back", "aria-label": "Back to the set", title: "Back to the set", onclick: () => ctx.focus(-1) }, UI.glyph("x")) : null),
@@ -73,24 +78,23 @@
       more.replaceChildren(h("div", { class: "sc-same" }, ...ctx.filters().map((f) => h("p", { class: "sc-sm" }, h("span", null, K.printFilter(f)), h("b", null, UI.F.int(ctx.alone(f)))))));
     }
 
-    const WAY = (m, up) => (m.signed || m.shape !== "sym" ? (up ? "high" : "low") : up ? "high" : "low");
     function group(shape) {
       const { S, run } = ctx, held = new Set(ctx.filters().flatMap((f) => (f.k ? [f.k, ...(ctx.kin[f.k] || [])] : [])));
       const common = shape.map((p, at) => ({ p, m: S.cols[at].m })).filter(({ p, m }) => p && p.n >= 8 && Math.abs(p.z) >= 4 && Math.abs(p.median - 50) >= 12 && !held.has(m.k)).sort((a, b) => Math.abs(b.p.z) - Math.abs(a.p.z));
       const seen = new Set(), pick = [];
-      for (const x of common) { if (seen.has(x.m.k)) continue; pick.push(x); for (const k of [x.m.k, ...(ctx.kin[x.m.k] || [])]) seen.add(k); if (pick.length === 4) break; }
+      for (const x of common) { if (seen.has(x.m.k)) continue; pick.push(x); for (const k of [x.m.k, ...(ctx.kin[x.m.k] || [])]) seen.add(k); if (pick.length === 3) break; }
       const screen = ctx.namedNow();
       if (!top.contains(set.h)) top.replaceChildren(set.el);
       put(set.h.firstChild, screen ? screen.name : UI.F.int(run.n) + (run.n === 1 ? " name" : " names"));
-      put(set.p.firstChild, screen ? screen.why : `Where they sit among all ${UI.F.int(S.n)} names.`);
+      put(set.p.firstChild, screen ? screen.why : `Medians, placed among all ${UI.F.int(S.n)} names.`);
       const key = pick.map(({ p, m }) => m.k + ":" + p.median).join();
-      if (key === set.key && (more.firstChild || !key)) return;
+      if (key === set.key && more.firstChild) return;
       set.key = key;
-      more.replaceChildren(...(pick.length ? [h("div", { class: "sc-same" }, h("h3", { class: "sc-gt" }, "Also true of them"), ...pick.map(({ p, m }) => {
-        const b = h("button", { type: "button", class: "sc-sm", title: m.def }, h("span", null, m.label), h("b", null, WAY(m, p.median > 50)), h("em", null, `median ${nth(p.median)}`));
+      more.replaceChildren(h("div", { class: "sc-same" }, h("h3", { class: "sc-gt" }, "Also true of them"), pick.length ? null : h("p", { class: "sc-pn" }, "No other measure stands out."), ...pick.map(({ p, m }) => {
+        const b = h("button", { type: "button", class: "sc-sm", title: m.def }, h("span", null, m.label), h("b", null, p.median > 50 ? "high" : "low"), h("em", null, `median ${nth(p.median)}`));
         b.addEventListener("click", () => { ctx.pin(m.k); ctx.reveal(m.k); });
         return b;
-      }))] : []));
+      })));
     }
 
     function screens() {
@@ -131,10 +135,11 @@
           place(line.span, "--z", spot((100 * upto) / col.n));
         }
         const gone = i >= 0 && !has, tip = gone ? ctx.why(m.k, i) : m.def;
-        put(line.v, i >= 0 ? (has ? ctx.text(m.k, i) : "\u2014") : p && p.median !== null ? nth(p.median) : "\u2014");
+        put(line.v, i >= 0 ? (has ? ctx.text(m.k, i) : "\u2014") : p && p.median !== null ? ctx.middle(m.k) : "\u2014");
         el.toggleAttribute("data-gone", gone);
         if (line.tip !== tip) el.title = line.tip = tip;
-        put(line.said, i >= 0 ? (has ? `, ${nth(pc)} percentile` : ", " + tip) : " percentile, the median of the set");
+        if (i < 0 && ctx.busy()) continue;
+        put(line.said, i >= 0 ? (has ? `, ${nth(pc)} percentile` : ", " + tip) : p && p.median !== null ? `, the set's median, ${nth(p.median)} percentile` : ", no name in the set has a value");
       }
     }
 

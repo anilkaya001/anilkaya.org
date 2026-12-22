@@ -33,6 +33,7 @@
     why, rangeText, brush, begin, commit, revert, drop, sortBy, pin, unpin, focus, peek, add, toggleSector, inPlay, reveal, namedNow, apply,
     named: () => K.NAMED_SCREENS.map((s) => ({ ...s, n: sizeOf(s) })),
     shape() { if (shapedAt !== ctx.stamp) { shapedAt = ctx.stamp; shaped = K.profileOf(ctx.S, ctx.run.rows, ctx.run.n); } return shaped; },
+    middle(k) { const c = K.columnOf(ctx.S, k); return printed(k, K.middleOf(c, ctx.run.rows, ctx.run.n, ctx.shape()[c.at]) / K.measureOf(k).per); },
     liveOf: (t) => (live && live.rows.get(t)) || null,
     liveCount: () => { if (!live) return 0; let n = 0; for (const i of live.at) if (K.holds(ctx.run.pass, i)) n++; return n; },
     liveSaid: () => live || QUIET,
@@ -47,8 +48,8 @@
     return list[i] || (list[i] = make(k, i));
   }
   const share = (v, dp, plus) => F.pct(v / 100, dp, plus);
-  function whole(k, i) {
-    const { kind, dp, per, signed } = K.measureOf(k), v = K.columnOf(ctx.S, k).cells[i] / per;
+  function printed(k, v) {
+    const { kind, dp, signed } = K.measureOf(k);
     if (kind === "usd") return F.px(v, dp);
     if (kind === "cap") return v > 0 ? F.money(v) : "<$50M";
     if (kind === "pct" || kind === "vol" || kind === "adv") return share(v, dp, signed);
@@ -57,9 +58,9 @@
     if (kind === "advx") return F.signed(v, dp) + "\u00d7";
     if (kind === "x" || kind === "rx") return F.px(v, dp) + "\u00d7";
     if (kind === "tday") return signed ? F.signed(v, dp) : F.px(v, dp);
-    if (k === "ed") return due(i, v);
     return F.int(v);
   }
+  function whole(k, i) { const v = K.columnOf(ctx.S, k).cells[i] / K.measureOf(k).per; return k === "ed" ? due(i, v) : printed(k, v); }
   function figure(k, i) { return whole(k, i).replace(/^([+\u2212]?)\$/, "$1").replace(/(?:%|\u00d7| pts| bp)$/, ""); }
   function due(i, v) {
     const later = universe.edUnstated && universe.edUnstated[ctx.S.t[i]], day = Array.isArray(universe.ahead) && v >= 1 ? universe.ahead[v - 1] : null;
@@ -252,6 +253,7 @@
 
   function focus(i) {
     state.focus = i;
+    if (i >= 0) related();
     pane.paint();
     table.paint();
     if (scatter) scatter.paint();
@@ -490,6 +492,7 @@
   $("fxTitle").after(UI.infoButton("the Screener", () => ({ title: "How to read it", sections: [
     { title: "Histograms", lines: ["Grey bars are every name; blue bars pass every other filter.", "Bar height follows the square root, so small groups stay visible.", "The end bars also hold values past the printed range.", "The outlined bar at the right counts names with no value."] },
     { title: "Table", lines: ["The line under a figure is its percentile among all names.", "Shift-click a second heading to sort by both."] },
+    { title: "Quick look", lines: ["Each track runs from the 5th to the 95th percentile.", "The blue mark is the set's median; the diamond is the name."] },
     { title: "Words", lines: ["Ranges, ranks, sectors and names, joined with commas.", "Words it does not know are named, never guessed."] },
     { title: "Keys", lines: ["Slash types, arrows move, Enter opens, Space peeks."] },
     { title: "Left out", lines: K.NOT_OFFERED.map(([name, reason]) => `${name}: ${reason}.`) },
@@ -550,7 +553,7 @@
     if (state.map) toggleMap(true, true);
     if (UI.freshness) UI.freshness({ sessionDate: u.sessionDate, generatedAt: u.generatedAt, source: "universe", primary: true });
     if (UI.asset) UI.asset.load().then(() => { ctx.nameMark++; sortTexts = K.withNames(ctx.S, ctx.S.t.map((t) => UI.asset.name(t))); table.refresh(); table.layout(); ask(true); });
-    const later = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+    const later = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 300);
     later(() => { related(); watch(); });
   }
 
