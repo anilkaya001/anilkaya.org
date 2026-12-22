@@ -137,3 +137,44 @@
 .lv-hand:focus-visible { outline-offset: -14px; border-radius: 50%; }
 output { font-variant-numeric: tabular-nums; }
 .prose output { color: var(--white-hot); font-weight: 500; }
+
+.ideas { position: relative; padding: calc(var(--bar-h) + var(--safe-t) + var(--s-24)) 0 var(--s-64); }
+.ideas__h, .ideas h2, .ideas h3, .ideas__more { padding: 0 var(--page-r) 0 var(--page-l); }
+.ideas__h .hero-t { font-size: clamp(48px, 13.4vw, 60px); }
+.ideas__h .lead { margin-top: var(--s-12); }
+.ideas h2 { margin-top: var(--s-48); font: 500 20px / 28px var(--font-text); letter-spacing: -0.015em; }
+.ideas__list { margin: var(--s-16) 0 0; padding: 0; list-style: none; }
+.ideas__list li { position: relative; }
+.ideas__list li + li { margin-top: var(--s-48); }
+.ideas__pic { height: 66vw; max-height: 60svh; }
+.ideas__pic .fm-room { aspect-ratio: auto; height: 100%; }
+.ideas__pic[data-film="none"] { display: none; }
+.ideas h3 { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: var(--s-8); font: 500 24px / 32px var(--font-text); letter-spacing: -0.02em; }
+.ideas__t { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--s-16); min-height: 44px; text-decoration: none; }
+.ideas__t::before { content: ""; position: absolute; inset: 0; }
+.ideas__t::after { content: ""; flex: none; width: 18px; height: 18px; background: var(--label-1); -webkit-mask: var(--g-play) center / contain no-repeat; mask: var(--g-play) center / contain no-repeat; }
+.ideas__more { display: none; }
+@media (min-width: 1024px) {
+  .ideas { --row: clamp(38px, 5.1svh, 64px); --stage: 39vw; display: flex; flex-direction: column; justify-content: space-between; min-height: max(640px, 100svh - 68px); padding: calc(var(--bar-h) + var(--safe-t) + var(--s-32)) 0 var(--s-16); }
+  .ideas__h, .ideas h2, .ideas h3 { width: var(--stage); padding-right: 0; }
+  .ideas__h .hero-t { font-size: clamp(52px, 5vw, 112px); }
+  .ideas__h .lead { margin-top: var(--s-16); }
+  .ideas h2 { margin-top: var(--s-32); color: var(--label-2); font: var(--t-15); letter-spacing: 0; }
+  .ideas__list { position: static; margin-top: var(--s-12); }
+  .ideas__list li { position: static; }
+  .ideas__list li + li { margin-top: 0; }
+  .ideas h3 { position: relative; min-height: 0; height: var(--row); margin: 0; font: 400 clamp(20px, 2.9svh, 34px) / 1 var(--font-text); }
+  .ideas__t { position: relative; flex: none; height: var(--row); min-height: 0; padding-right: var(--s-24); color: var(--label-3); transition: color 200ms linear, transform 420ms var(--ease); }
+  .ideas__t::before { inset: 0 -24px 0 -28px; }
+  .ideas__t::after { width: 6px; height: 6px; position: absolute; left: -4px; top: 50%; margin-top: -3px; border-radius: 50%; background: var(--white-hot); box-shadow: var(--halo); -webkit-mask: none; mask: none; opacity: 0; transform: translateX(-16px); transition: opacity 200ms linear, transform 420ms var(--ease); }
+  .is-on .ideas__t { color: var(--label-1); transform: translateX(20px); }
+  .is-on .ideas__t::after { opacity: 1; }
+  .ideas .ideas__pic { position: absolute; left: var(--stage); right: 0; top: 0; bottom: 76px; height: auto; max-height: none; visibility: hidden; opacity: 0; transition: opacity 260ms linear, visibility 0s 260ms; pointer-events: none; }
+  .ideas .is-on .ideas__pic { visibility: visible; opacity: 1; transition: opacity 420ms linear, visibility 0s; pointer-events: auto; }
+  .ideas__more { position: absolute; right: var(--page-r); left: var(--stage); bottom: var(--s-16); display: flex; align-items: center; justify-content: space-between; gap: var(--s-32); padding: 0; visibility: hidden; opacity: 0; }
+  .is-on .ideas__more { visibility: visible; opacity: 1; transition: opacity 420ms linear; }
+  .ideas__more > p:first-child { max-width: 32em; color: var(--label-2); font: var(--t-15); text-wrap: balance; }
+  .ideas__more .btns { flex-wrap: nowrap; }
+}
+@media (min-width: 1024px) and (max-height: 819.98px) { .ideas { --row: max(32px, 4.4svh); min-height: max(560px, 100svh - 68px); padding-top: calc(var(--bar-h) + var(--s-16)); } .ideas__h .hero-t { font-size: 44px; } .ideas__h .lead { margin-top: var(--s-8); } .ideas h2 { margin-top: var(--s-24); } }
+@media (min-width: 2000px) { .ideas__more > p:first-child { font-size: 17px; line-height: 26px; } }
