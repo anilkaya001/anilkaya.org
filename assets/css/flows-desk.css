@@ -186,7 +186,7 @@
 .dk-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
 .dk-t, .dk-k { position: relative; z-index: 1; margin-block: -5px; padding-block: 5px; color: var(--label-1); text-decoration: none; }
 .dk-t { font: 500 13px / 1.2 var(--font-text); }
-.dk-k { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dk-k { min-width: 24px; overflow: hidden; text-overflow: ellipsis; }
 .dk-k b { font: 500 13px / 1.2 var(--font-text); }
 .dk-k span { margin-left: 4px; color: var(--label-2); }
 .dk-t:hover, .dk-k:hover :is(b, span) { text-decoration: underline; text-underline-offset: 3px; }
