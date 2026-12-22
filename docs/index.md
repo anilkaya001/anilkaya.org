@@ -3534,7 +3534,7 @@ The Premium desk's client alone: its pure functions (the frontier against a brut
 
 | File | Exports | Suites |
 |---|---|---|
-| `tests/desk-fixtures.mjs` | `tests/desk-fixtures.mjs#NODE_Q`, `tests/desk-fixtures.mjs#NVDA_LINES`, `tests/desk-fixtures.mjs#REPO`, `tests/desk-fixtures.mjs#SYX_EXPIRIES`, `tests/desk-fixtures.mjs#SYX_STRIKE_STEPS`, `tests/desk-fixtures.mjs#bothChain`, `tests/desk-fixtures.mjs#callValue`, `tests/desk-fixtures.mjs#chain`, `tests/desk-fixtures.mjs#engineBlock`, `tests/desk-fixtures.mjs#nvdaAfter`, `tests/desk-fixtures.mjs#nvdaBefore`, `tests/desk-fixtures.mjs#openDesk`, `tests/desk-fixtures.mjs#optionSymbol`, `tests/desk-fixtures.mjs#sale`, `tests/desk-fixtures.mjs#showView`, `tests/desk-fixtures.mjs#syxChain` | flows-defaults-render, flows-design2-render, flows-desk, flows-desk-audit-render, flows-desk-calls, flows-desk-calls-render and 13 more |
+| `tests/desk-fixtures.mjs` | `tests/desk-fixtures.mjs#NODE_Q`, `tests/desk-fixtures.mjs#NVDA_LINES`, `tests/desk-fixtures.mjs#REPO`, `tests/desk-fixtures.mjs#SYX_EXPIRIES`, `tests/desk-fixtures.mjs#SYX_STRIKE_STEPS`, `tests/desk-fixtures.mjs#bothChain`, `tests/desk-fixtures.mjs#callValue`, `tests/desk-fixtures.mjs#chain`, `tests/desk-fixtures.mjs#engineBlock`, `tests/desk-fixtures.mjs#landed`, `tests/desk-fixtures.mjs#nvdaAfter`, `tests/desk-fixtures.mjs#nvdaBefore`, `tests/desk-fixtures.mjs#openDesk`, `tests/desk-fixtures.mjs#optionSymbol`, `tests/desk-fixtures.mjs#sale`, `tests/desk-fixtures.mjs#showView`, `tests/desk-fixtures.mjs#syxChain` | flows-defaults-render, flows-design2-render, flows-desk, flows-desk-audit-render, flows-desk-calls, flows-desk-calls-render and 13 more |
 | `tests/flows-desk-client.mjs` |  | flows-desk-client |
 
 ### `tests/flows-defaults-render.mjs`
