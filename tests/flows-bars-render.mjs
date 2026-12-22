@@ -471,7 +471,7 @@ const PLANTS = [
   ["the old price line still drawn under the candles", { [GLANCE_JS]: [["const pts = L.cdl ? [] : m.hist.map(", "const pts = m.hist.map("]] }],
   ["no way left to choose the expiry", { [GLANCE_JS]: [["      if (!c || !(c.L.stack || c.L.cdl) || !st.m.xp.rows.length) return;", "      if (!c || !c.L.stack || !st.m.xp.rows.length) return;"]] }],
   ["the old chart left as the opening view", { [TICKER_JS]: [['    if (opening && $("ftBars") && SURF.view === "price" && !/^(response|surface)$/.test(new URLSearchParams(location.search).get("chart") || "")) setView("bars");\n', ""]] }],
-  ["the reading rail hidden under the chart", { [TICKER_JS]: [['railEl.hidden = !STATE.glance || (view !== "price" && view !== "bars");', 'railEl.hidden = !STATE.glance || view !== "price";']] }],
+  ["the reading rail hidden under the chart", { [TICKER_JS]: [['STATE.glance && (view === "price" || view === "bars" || ', 'STATE.glance && (view === "price" || ']] }],
   ["the chart's controls kept out of the panel's header", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels, top: 26,', "levels, top: 26,"]] }],
   ["the card's levels not handed to the chart", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels, top: 26,', 'bar: $("ftGBarsCtl"), levels: [], top: 26,']] }],
   ["the chart given the whole row", { [TICKER_CSS]: [['.ft-gmain:is([data-view="surface"], [data-view="response"]) > .ft-rail { display: none; }', '.ft-gmain:is([data-view="surface"], [data-view="response"], [data-view="bars"]) > .ft-rail { display: none; }']] }],
