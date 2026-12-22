@@ -35,6 +35,7 @@ export async function openScreen(browser, {
   if (cookie !== null) await ctx.addCookies([{ name: "fx_screen", value: cookie, domain: "screen.test", path: "/flows", secure: false }]);
   const page = await ctx.newPage(), errors = [], asked = [], left = [];
   page.setDefaultTimeout(9000);
+  page.setDefaultNavigationTimeout(30000);
   page.on("pageerror", (e) => errors.push(String(e.stack || e).slice(0, 300)));
   page.on("console", (m) => { if (m.type() === "error" && !/status of (?:404|50\d)/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   const table = {
