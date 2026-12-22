@@ -4,8 +4,9 @@ import * as SERVER from "../server/market-read.js";
 import { flowsMarketReadRows } from "../server/routes/flows-market-read.js";
 import { buildMarketDossier } from "../shared/flows-market-dossier.js";
 import { heldThemes } from "../shared/flows-market-themes.js";
+import { stocksOf } from "../shared/flows-day-story.js";
 import { marketFallback } from "../shared/flows-market-reading.js";
-import { addSessions, nextSession } from "../shared/flows-calendar.js";
+import { SESSION_DAYS, addSessions, nextSession, sessionIndex } from "../shared/flows-calendar.js";
 import { WORLDS, WORLD_SESSION, SECTORS, marketWorld } from "./lib/market-worlds.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
@@ -16,15 +17,17 @@ const S = WORLD_SESSION, T = nextSession(S), BUILT = S + "T22:40:00.000Z", NIGHT
 const world = marketWorld(WORLDS["a broad rally"].spec), dossier = buildMarketDossier(world.input, { session: S, generatedAt: BUILT }), undated = buildMarketDossier(marketWorld({ ...WORLDS["a broad rally"].spec, drop: ["events"] }).input, { session: S, generatedAt: BUILT }), blank = buildMarketDossier(marketWorld({ index: 0.6, spy: 0.5, up: 0.55, iv: 0.1 }).input, { session: S, generatedAt: BUILT });
 const at = (iso) => Date.parse(iso);
 
-function liveRows(session) {
+function liveRows(session, end, bars = end) {
+  const fresh = { readAt: new Date(end).toISOString() };
   const rows = { SPY: [505, 0.012, 0.14, 0.15], QQQ: [606, 0.016, 0.2, 0.21], IWM: [201, 0.009, 0.22, 0.23] };
   for (let i = 0; i < 90; i++) rows["SYL" + (101 + i)] = [100, (i < 66 ? 1 : -1) * (0.003 + i / 8000), 0.3 + (i < 40 ? 0.01 : -0.006), 0.3];
-  const t = Array.from({ length: 20 }, (_, i) => new Date(Date.parse(session + "T14:30:00Z") + i * 300000).toISOString());
+  const from = Date.parse(session + "T14:30:00Z"), t = Array.from({ length: Math.floor((bars - from) / 300000) + 1 }, (_, i) => new Date(from + i * 300000).toISOString());
   return {
-    "live:strips": { session, fields: ["px", "chg", "iv30", "iv30p"], rows }, "live:vol": { session, index: { SPY: { status: "ok", date: session, v1: 0.12, v7: 0.13, v30: 0.14, v90: 0.16, v365: 0.18, rv: 0.13 } } },
-    "live:market": { session, tide: { status: "ok", date: session, t, net: t.map((_, i) => i * 1e7) }, sectors: { status: "ok", rows: [["XLB", 0.004], ["XLC", 0.012], ["XLY", 0.012], ["XLP", 0.001], ["XLE", 0.021], ["XLF", 0.013], ["XLK", 0.015]].map(([etf, chg]) => ({ etf, chg })) } },
-    "live:breadth": { session, sectors: { rows: Object.fromEntries(SECTORS.map((s) => [s, { status: "ok", net: [0, 1e7] }])) } },
-    "live:alerts": { session, sessionDate: session, rows: Array.from({ length: 60 }, (_, i) => ({ t: "SYL" + (101 + (i % 20)), prem: 1e6 + i, exp: session })) },
+    "live:strips": { session, fresh, fields: ["px", "chg", "iv30", "iv30p"], rows }, "live:vol": { session, fresh, index: { SPY: { status: "ok", date: session, v1: 0.12, v7: 0.13, v30: 0.14, v90: 0.16, v365: 0.18, rv: 0.13 } } },
+    "live:market": { session, fresh, tide: { status: "ok", date: session, t, net: t.map((_, i) => i * 1e7) }, sectors: { status: "ok", rows: [["XLB", 0.004], ["XLC", 0.012], ["XLY", 0.012], ["XLP", 0.001], ["XLE", 0.021], ["XLF", 0.013], ["XLK", 0.015]].map(([etf, chg]) => ({ etf, chg })) } },
+    "live:breadth": { session, fresh, sectors: { rows: Object.fromEntries(SECTORS.map((s) => [s, { status: "ok", net: [0, 1e7] }])) } },
+    "live:funds": { session, fresh, sweep: { v: 1, session, status: "ok", read: { truncated: false }, classes: Object.fromEntries(SECTORS.map((s) => ["stock:" + s, { cp: 3e8, pp: 2e8, bu: 2.5e8, be: 2.4e8 }])) } },
+    "live:alerts": { session, sessionDate: session, readAt: fresh.readAt, rows: Array.from({ length: 60 }, (_, i) => ({ t: "SYL" + (101 + (i % 20)), prem: 1e6 + i, exp: session })) },
   };
 }
 function store(payload = dossier, live = null) {
@@ -59,9 +62,10 @@ async function battery(X) {
   want(X.marketPlan({ ...stamp, session: T }, row(T + "|3|" + BUILT + "|aaaa"), CLOSE).why === "done", "a nightly that lands before the close slot leaves nothing to do");
 
   const f = store(), asked = [];
-  const say = async (d, held) => { asked.push(held.length); return { ok: true, reading: { ...marketFallback(d, held), by: "model", thesis: { ...marketFallback(d, held).thesis, text: "Model words." } }, model: "@cf/x/model", neurons: 41, guard: null, judged: true }; };
+  const decide = async (q) => ({ ok: true, answers: Object.fromEntries(Object.keys(q.questions).map((k) => [k, { p: 0.9 }])) });
+  const say = async (d, held, judge) => { asked.push([held.length, judge]); return { ok: true, reading: { ...marketFallback(d, held), by: "model", thesis: { ...marketFallback(d, held).thesis, text: "Model words." } }, model: "@cf/x/model", neurons: 41, guard: null, judged: true }; };
   let t0 = f.trips.length;
-  const r1 = await X.marketReadTick({ DB: f.D1, FLOWS_MARKET_READ: "rule" }, NIGHT, { say, now: () => NIGHT });
+  const r1 = await X.marketReadTick({ DB: f.D1, FLOWS_MARKET_READ: "rule" }, NIGHT, { say, judge: decide, now: () => NIGHT });
   want(r1.wrote && r1.slot === "night" && r1.theme === "broad-rise" && f.trips.length - t0 === 3 && !asked.length, "RULE MODE: the plan, the load and the write, and no model asked: " + JSON.stringify(r1) + " in " + (f.trips.length - t0));
   want(rowOf(f) && rowOf(f).llm === 0 && rowOf(f).guard === "rule-mode" && rowOf(f).summary === marketFallback(dossier).thesis.text && readingOf(f).by === "code", "the site's own reading is stored, its claim in the summary");
   t0 = f.trips.length;
@@ -69,38 +73,55 @@ async function battery(X) {
   want(r2.skipped === "done" && f.trips.length - t0 === 1, "the next firing reads the plan and stops");
 
   const g = store();
-  const m1 = await X.marketReadTick({ DB: g.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async (d, held) => { const first = readingOf(g); want(first && first.by === "code" && rowOf(g).guard === "code-first", "the site's reading stands while the model is asked"); return say(d, held); }, now: () => NIGHT });
+  const m1 = await X.marketReadTick({ DB: g.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async (d, held, judge) => { const first = readingOf(g); want(first && first.by === "code" && rowOf(g).guard === "code-first", "the site's reading stands while the model is asked"); return say(d, held, judge); }, judge: decide, now: () => NIGHT });
   want(m1.model === true && rowOf(g).llm === 1 && rowOf(g).model === "@cf/x/model" && readingOf(g).thesis.text === "Model words." && readingOf(g).neurons === 41 && readingOf(g).judged === true, "MODEL MODE: the reading that passed replaces it, with its cost");
-  await X.marketReadTick({ DB: g.D1, FLOWS_MARKET_READ: "model" }, NIGHT + 1800000, { say, now: () => NIGHT });
-  want(asked.length === 1, "one call a slot (" + asked.length + ")");
+  await X.marketReadTick({ DB: g.D1, FLOWS_MARKET_READ: "model" }, NIGHT + 1800000, { say, judge: decide, now: () => NIGHT });
+  want(asked.length === 1 && asked[0][1] === decide, "one call a slot, and the model's words are handed the judge (" + asked.length + ")");
+  const j = store(), m0 = await X.marketReadTick({ DB: j.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say, now: () => NIGHT });
+  want(m0.wrote && m0.model === false && asked.length === 1 && rowOf(j).guard === "no-judge" && readingOf(j).by === "code", "WITHOUT A JUDGE NO MODEL IS ASKED, and the row says why: " + JSON.stringify([m0, asked.length, rowOf(j) && rowOf(j).guard]));
 
   const h = store();
-  const m2 = await X.marketReadTick({ DB: h.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async () => ({ ok: false, guard: "market:refused", model: "@cf/x/model" }), now: () => NIGHT });
+  const m2 = await X.marketReadTick({ DB: h.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async () => ({ ok: false, guard: "market:refused", model: "@cf/x/model" }), judge: decide, now: () => NIGHT });
   want(m2.model === false && rowOf(h).llm === 0 && readingOf(h).by === "code" && rowOf(h, "gen:market").guard === "market:refused" && rowOf(h, "gen:market").model === "@cf/x/model", "a refused reply leaves the site's reading and its reason beside it");
   const b = store();
-  const m3 = await X.marketReadTick({ DB: b.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async () => { throw new Error("boom"); }, now: () => NIGHT });
+  const m3 = await X.marketReadTick({ DB: b.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async () => { throw new Error("boom"); }, judge: decide, now: () => NIGHT });
   want(m3.guard === "unreachable" && readingOf(b).by === "code", "a model that throws costs nothing");
   const n = store(blank);
   let called = 0;
-  const m4 = await X.marketReadTick({ DB: n.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async () => { called++; return { ok: false }; }, now: () => NIGHT });
+  const m4 = await X.marketReadTick({ DB: n.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async () => { called++; return { ok: false }; }, judge: decide, now: () => NIGHT });
   want(heldThemes(blank).length === 0 && m4.wrote && called === 0 && rowOf(n).guard === "no-theme", "NOTHING HELD, NO MODEL ASKED");
   const raced = store();
-  await X.marketReadTick({ DB: raced.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async (d, held) => { raced.db.prepare("UPDATE flows_neuron SET fingerprint = ?, summary = 'theirs' WHERE scope = 'market'").run(T + "|1|x|y"); return say(d, held); }, now: () => NIGHT });
+  await X.marketReadTick({ DB: raced.D1, FLOWS_MARKET_READ: "model" }, NIGHT, { say: async (d, held) => { raced.db.prepare("UPDATE flows_neuron SET fingerprint = ?, summary = 'theirs' WHERE scope = 'market'").run(T + "|1|x|y"); return say(d, held); }, judge: decide, now: () => NIGHT });
   want(rowOf(raced).summary === "theirs", "a newer row written while the model was asked is not overwritten");
 
-  const l = store(dossier, liveRows(T));
+  const l = store(dossier, liveRows(T, MID - 300000));
   t0 = l.trips.length;
   const mid = await X.marketReadTick({ DB: l.D1, FLOWS_MARKET_READ: "rule" }, MID, { now: () => MID });
-  want(mid.wrote && mid.slot === "mid" && mid.session === T && readingOf(l).slot === "mid" && readingOf(l).label === "QQQ" && l.trips.length - t0 === 3, "eight in the evening is read from the live rows: " + JSON.stringify(mid));
-  const dated = store(undated, liveRows(T));
+  want(mid.wrote && mid.slot === "mid" && mid.session === T && readingOf(l).slot === "mid" && readingOf(l).label === "Nasdaq 100" && l.trips.length - t0 === 3, "eight in the evening is read from the live rows: " + JSON.stringify(mid));
+  const liveSql = l.trips.slice(t0).flatMap((x) => x.sqls || [x.sql]).find((sql) => /flows_live/.test(sql)) || "";
+  want(["strips", "market", "vol", "breadth", "alerts", "funds"].every((name) => liveSql.includes("'live:" + name + "'")) && (liveSql.match(/'live:/g) || []).length === 6, "SIX LIVE ROWS, the sectors' own prints among them: " + liveSql);
+  const dated = store(undated, liveRows(T, MID - 300000));
   await X.marketReadTick({ DB: dated.D1, FLOWS_MARKET_READ: "rule" }, MID, { now: () => MID });
-  const own = readingOf(dated), last = Object.entries(own.facts).filter(([, f]) => f.session === S).map(([id]) => id.split(".")[0]);
-  want(last.length > 0 && last.every((k) => k === "dealers") && own.older && own.older.session === S && /^dealer gamma from \w+day's close$/.test(own.older.said) && readingOf(l).older === null, "a figure of last night's is named as last night's, and a reading that uses none names none: " + JSON.stringify([last, own.older, readingOf(l).older]));
+  const own = readingOf(dated), last = [...new Set(Object.entries(own.facts).filter(([, x]) => x.session === S).map(([id]) => id.split(".")[0]))].sort(), named = own.older ? [...own.older.kinds].sort() : [];
+  want(own.points.length >= 2 && JSON.stringify(last) === JSON.stringify(named) && (!last.length || own.older.session === S), "a figure of last night's is named as last night's, and a reading that uses none names none: " + JSON.stringify([last, own.older]));
+  const old = store(dossier, liveRows(T, CLOSE - 1500000, CLOSE - 3600000)), again = CLOSE + 3600000;
+  const wait = await X.marketReadTick({ DB: old.D1, FLOWS_MARKET_READ: "rule" }, CLOSE, { now: () => CLOSE });
+  want(wait.skipped === "late" && wait.late.join() === "tide" && !rowOf(old), "A CLOSE WHOSE LAST BARS ARE NOT IN WAITS FOR THE NEXT FIRING: " + JSON.stringify(wait));
+  const gave = await X.marketReadTick({ DB: old.D1, FLOWS_MARKET_READ: "rule" }, again, { now: () => again });
+  want(gave.wrote && gave.slot === "close" && readingOf(old).unknown.some((u) => u.kinds.includes("tide") && /last read at 23:30 TRT/.test(u.text)), "at the slot's last firing it is written, and says what it lacks: " + JSON.stringify([gave, rowOf(old) && readingOf(old).unknown]));
+  const came = store(dossier, liveRows(T, CLOSE - 1500000, CLOSE - 3600000));
+  await X.marketReadTick({ DB: came.D1, FLOWS_MARKET_READ: "rule" }, CLOSE, { now: () => CLOSE });
+  for (const [id, body2] of Object.entries(liveRows(T, CLOSE - 1500000))) came.db.prepare("UPDATE flows_live SET payload = ? WHERE id = ?").run(JSON.stringify(body2), id);
+  const whole = await X.marketReadTick({ DB: came.D1, FLOWS_MARKET_READ: "rule" }, CLOSE + 1800000, { now: () => CLOSE + 1800000 });
+  want(whole.wrote && whole.slot === "close" && !readingOf(came).unknown.some((u) => u.kinds.includes("tide")), "and written whole as soon as they are in");
+  for (const [id, body3] of Object.entries(liveRows(T, CLOSE - 1500000))) l.db.prepare("UPDATE flows_live SET payload = ? WHERE id = ?").run(JSON.stringify(body3), id);
   const close = await X.marketReadTick({ DB: l.D1, FLOWS_MARKET_READ: "rule" }, CLOSE, { now: () => CLOSE });
-  want(close.wrote && close.slot === "close" && rowOf(l).fingerprint.startsWith(T + "|2|"), "and the close replaces it");
-  const stale = store(dossier, liveRows(S));
+  want(close.wrote && close.slot === "close" && rowOf(l).fingerprint.startsWith(T + "|2|"), "and the close replaces eight in the evening: " + JSON.stringify(close));
+  const stale = store(dossier, liveRows(S, Date.parse(S + "T20:55:00Z")));
   const none = await X.marketReadTick({ DB: stale.D1, FLOWS_MARKET_READ: "rule" }, MID, {});
   want(none.skipped === "thin" && !rowOf(stale), "live rows of an earlier day write nothing");
+  const aged = store(dossier, liveRows(T, MID - 3600000));
+  want((await X.marketReadTick({ DB: aged.D1, FLOWS_MARKET_READ: "rule" }, MID, {})).skipped === "thin" && !rowOf(aged), "nor rows an hour old");
   const junk = store({ v: 9, session: S, generatedAt: BUILT, print: "x" });
   want((await X.marketReadTick({ DB: junk.D1, FLOWS_MARKET_READ: "rule" }, NIGHT, {})).skipped === "unreadable", "a dossier of another version is not read");
   const torn = store();
@@ -115,6 +136,12 @@ async function battery(X) {
   const body = X.marketBody({ ...rowOf(g), generated_at: new Date(NIGHT).toISOString() }, { mode: "model", label: (m) => "Label " + m });
   want(body.status === "ok" && body.at === NIGHT && body.reading.modelName === "Label @cf/x/model", "the body names the model by its label");
   want(X.marketBody({ ...rowOf(f), generated_at: "x" }, { mode: "rule" }).reading.modelName === null, "and no model where none wrote it");
+  const said = (o, iso) => (X.behindOf(o, at(iso)) || { text: "-" }).text, W = nextSession(T);
+  want(said({ slot: "night", session: S }, T + "T12:00:00Z") === "-" && said({ slot: "close", session: T }, W + "T01:00:00Z") === "-" && said({ slot: "mid", session: T }, T + "T18:00:00Z") === "-", "nothing is behind before the night run is due");
+  want(said({ slot: "night", session: S }, W + "T08:00:00Z") === "The night run of Monday has not finished. These are Friday's figures." && said({ slot: "close", session: T }, W + "T08:00:00Z") === "The night run of Monday has not finished; this was read live." && said({ slot: "night", session: T }, W + "T08:00:00Z") === "-", "A NIGHT RUN THAT DID NOT FINISH IS SAID, with whose figures these are: " + said({ slot: "night", session: S }, W + "T08:00:00Z"));
+  want(said({ slot: "night", session: addSessions(S, -9) }, W + "T08:00:00Z") === "The night run of Monday has not finished. These are the figures of Monday, Dec 7.", "an old reading is dated by its day: " + said({ slot: "night", session: addSessions(S, -9) }, W + "T08:00:00Z"));
+  const row0 = { ...rowOf(f), generated_at: new Date(NIGHT).toISOString() }, late = X.marketBody(row0, { mode: "rule", now: at(W + "T08:00:00Z") });
+  want(late.behind && late.behind.session === T && late.reading.session === S && !("behind" in X.marketBody(row0, { mode: "rule", now: at(T + "T12:00:00Z") })) && !("behind" in X.marketBody(row0, { mode: "rule" })), "the body carries it beside the reading");
   want(X.marketBody(null, { mode: "rule" }).status === "pending" && X.marketBody(rowOf(f), { mode: "off" }).status === "off" && X.marketBody({ ideas: "{" }, { mode: "rule" }).status === "pending", "pending before the first, off with the switch off");
 
   const held = heldThemes(dossier), verdict = { reading: marketFallback(dossier, held), refused: [] };
@@ -123,14 +150,16 @@ async function battery(X) {
   want(yes.ok && yes.judged && seen[0].surface === "truth" && Object.keys(seen[0].questions).length >= 4, "the judge is asked once, a question a sentence");
   const no = await X.judgeMarket(verdict, dossier, async (q) => ({ ok: true, answers: Object.fromEntries(Object.keys(q.questions).map((k) => [k, { p: 0.05 }])) }));
   want(no.ok === false, "a thesis the facts do not support is refused");
-  const mute = await X.judgeMarket(verdict, dossier, async () => { throw new Error("down"); }), bare = await X.judgeMarket(verdict, dossier, null);
-  want(mute.ok && !mute.judged && bare.ok && !bare.judged, "with no judge the reading says it was not judged");
+  for (const [name, decideBadly] of [["none", null], ["one that is down", async () => { throw new Error("down"); }], ["one that refuses", async () => ({ ok: false })], ["one that answers half", async (q) => ({ ok: true, answers: Object.fromEntries(Object.keys(q.questions).slice(1).map((k) => [k, { p: 0.9 }])) })]]) {
+    const mute = await X.judgeMarket(verdict, dossier, decideBadly);
+    want(mute.ok === false && mute.reading === null && !mute.judged && mute.refused[0].why === "unjudged", "WORDS NOBODY JUDGED ARE NOT PRINTED, with " + name + " for a judge");
+  }
   return bad;
 }
 {
   const bad = await battery(SERVER);
   ok(!bad.length, "THE TICK: " + bad.join("; "));
-  checks += 47;
+  checks += 60;
 }
 
 {
@@ -160,30 +189,35 @@ async function battery(X) {
 }
 
 {
-  const H = await import("./dossier-harness.mjs"), worker = (await import("../worker.js?market=" + Date.now())).default;
-  const f = store(), ai = { calls: 0, sent: null }, held = heldThemes(dossier);
-  const reply = { thesis: { text: "The rise was broad: most stocks rose with the index.", theme: "broad-rise", cites: ["index.day", "breadth.up"] }, points: [
+  const H = await import("./dossier-harness.mjs"), held = heldThemes(dossier);
+  const reply = { thesis: { text: "The rise was broad: most stocks rose with the Nasdaq 100.", theme: "broad-rise", cites: ["index.day", "breadth.up"] }, points: [
     { text: "The Nasdaq 100 rose {{index.day}}, and {{breadth.up}} of stocks rose with it.", cites: ["index.day", "breadth.up"] },
     { text: "Net option premium closed at {{tide.net}}, the {{tide.year}} of its year.", cites: ["tide.net", "tide.year"] },
-    { text: "Median implied volatility fell {{vol.median}} at the median.", cites: ["vol.median"] }], tension: null, watch: [{ text: "{{calendar.release}} is due {{calendar.releaseAt}}.", cites: ["calendar.release", "calendar.releaseAt"] }] };
-  const binding = { run: async (model, input) => { ai.calls++; ai.sent = { model, input }; return { choices: [{ message: { content: JSON.stringify(reply) }, finish_reason: "stop" }], response: JSON.stringify(reply), usage: { prompt_tokens: 2400, completion_tokens: 420 } }; } };
-  const restore = H.shiftClock(new Date(NIGHT).toISOString()), bg = [];
-  const env = { DB: f.D1, AI: binding, FLOWS_MARKET_READ: "model", FLOWS_READ_MODEL: "@cf/zai-org/glm-4.7-flash", FLOWS_ASK_MODEL: "@cf/zai-org/glm-4.7-flash", FLOWS_ASK_FALLBACK_MODEL: "", FLOWS_ASK_NEURONS: "5500,36400" };
-  const fire = async () => { await worker.scheduled({ cron: "*/30 * * * *", scheduledTime: NIGHT }, env, { waitUntil: (p) => bg.push(Promise.resolve(p).catch(() => {})) }); await Promise.all(bg); };
-  await fire();
-  const row = rowOf(f), r = readingOf(f);
-  ok(held[0].code === "broad-rise" && row && row.llm === 1 && r.by === "model" && r.thesis.text === "The rise was broad: most stocks rose with the index.", "THE WORKER'S FIRING asks the model once and stores what passed: " + JSON.stringify(row && { llm: row.llm, guard: row.guard, s: row.summary }));
-  ok(ai.calls === 1 && ai.sent && JSON.stringify(ai.sent.input).includes("broad-rise") && typeof r.neurons === "number" && r.neurons > 0, "through the site's own broker, with its cost: " + ai.calls + " " + (r && r.neurons));
-  const outcome = f.db.prepare("SELECT surface, outcome, n FROM flows_ai_outcome WHERE surface = 'market'").get();
+    { text: "Implied volatility changed by {{vol.median}} at the median stock.", cites: ["vol.median"] }], tension: null, watch: [{ text: "{{calendar.release}} is due {{calendar.releaseAt}}.", cites: ["calendar.release", "calendar.releaseAt"] }] };
+  const firing = async (worker, judge = null) => {
+    const f = store(), ai = { calls: 0, sent: null }, restore = H.shiftClock(new Date(NIGHT).toISOString()), bg = [];
+    const binding = { run: async (model, input) => { ai.calls++; ai.sent = { model, input }; return { choices: [{ message: { content: JSON.stringify(reply) }, finish_reason: "stop" }], response: JSON.stringify(reply), usage: { prompt_tokens: 2400, completion_tokens: 420 } }; } };
+    const env = { DB: f.D1, AI: binding, FLOWS_MARKET_READ: "model", FLOWS_READ_MODEL: "@cf/zai-org/glm-4.7-flash", FLOWS_ASK_MODEL: "@cf/zai-org/glm-4.7-flash", FLOWS_ASK_FALLBACK_MODEL: "", FLOWS_ASK_NEURONS: "5500,36400", MARKET_JUDGE: judge };
+    const fire = async () => { await worker.scheduled({ cron: "*/30 * * * *", scheduledTime: NIGHT }, env, { waitUntil: (p) => bg.push(Promise.resolve(p).catch(() => {})) }); await Promise.all(bg); };
+    try { await fire(); const once = ai.calls; await fire(); return { f, ai, once, twice: ai.calls }; } finally { restore(); }
+  };
+  const real = await firing((await import("../worker.js?market=" + Date.now())).default);
+  ok(real.twice === 0 && rowOf(real.f) && rowOf(real.f).guard === "no-judge" && readingOf(real.f).by === "code" && held[0].code === "broad-rise", "THE SITE HAS NO JUDGE YET, SO THE WORKER ASKS NO MODEL, whatever its switch says: " + JSON.stringify([real.twice, rowOf(real.f) && rowOf(real.f).guard]));
+  const { loadMutated: load } = await import("./truth/mutants.mjs"), wired = (await load("worker.js", [["return marketReadTick(env, at, { say: (dossier, held, judge) => marketSayFor(env, dossier, held, judge) });", "return marketReadTick(env, at, { say: (dossier, held, judge) => marketSayFor(env, dossier, held, judge), judge: env.MARKET_JUDGE });"]])).default;
+  const yes = async (q) => ({ ok: true, answers: Object.fromEntries(Object.keys(q.questions).map((k) => [k, { p: 0.9 }])) }), no = async (q) => ({ ok: true, answers: Object.fromEntries(Object.keys(q.questions).map((k) => [k, { p: 0.05 }])) });
+  const said = await firing(wired, yes), r = readingOf(said.f), row = rowOf(said.f);
+  ok(row && row.llm === 1 && r.by === "model" && r.judged === true && r.thesis.text === reply.thesis.text, "WITH ONE CONNECTED the firing stores what the model wrote and the judge passed: " + JSON.stringify(row && { llm: row.llm, guard: row.guard, s: row.summary, gen: rowOf(said.f, "gen:market") }));
+  ok(said.once === 1 && said.twice === 1 && JSON.stringify(said.ai.sent.input).includes("broad-rise") && typeof r.neurons === "number" && r.neurons > 0, "one call a slot through the site's own broker, with its cost: " + said.once + " " + said.twice + " " + r.neurons);
+  const outcome = said.f.db.prepare("SELECT surface, outcome, n FROM flows_ai_outcome WHERE surface = 'market'").get();
   ok(outcome && outcome.n === 1, "and its outcome counted on its own surface: " + JSON.stringify(outcome));
-  await fire();
-  ok(ai.calls === 1, "the next firing asks nothing");
-  restore();
+  const barred = await firing(wired, no);
+  ok(rowOf(barred.f).llm === 0 && readingOf(barred.f).by === "code" && rowOf(barred.f, "gen:market").guard === "market:unsupported", "and what the judge refuses is not printed: " + JSON.stringify(rowOf(barred.f, "gen:market")));
 }
 
 async function nightBattery(M) {
   const bad = [], want = (c, m) => { if (!c) bad.push(m); }, kept = new Map(), KEY = M.MARKET_DOSSIER_KEY, say = console.warn;
-  const names = { tide: "tide-daily", alerts: "flowalerts", track: "scoretrack", long: "board:long", short: "board:short", spy: "card:SPY", qqq: "card:QQQ", iwm: "card:IWM" }, wrote = (session) => Object.fromEntries(Object.entries(marketWorld({ ...WORLDS["a broad rally"].spec, session }).input).map(([k, v]) => [names[k] || k, v]));
+  const names = { tide: "tide-daily", alerts: "flowalerts", track: "scoretrack", long: "board:long", short: "board:short", watch: "board:watch", spy: "card:SPY", qqq: "card:QQQ", iwm: "card:IWM", press: "press:SPY" }, wrote = (session) => Object.fromEntries(Object.entries(marketWorld({ ...WORLDS["a broad rally"].spec, session }).input).filter(([k]) => k !== "year").map(([k, v]) => [names[k] || k, v]));
+  const cardsOf = (rows, session) => { const end = sessionIndex(session), days = SESSION_DAYS.slice(end - 255, end + 1), out = {}; stocksOf(rows.universe, session).forEach(({ t }, i) => { let px = 100, seed = i + 1; out["card:" + t] = out["card:" + t] || { sessionDate: session, panels: { context: { breaks: [], candles: days.map((d) => { seed = (seed * 16807) % 2147483647; px *= 1 + (seed / 2147483647 - 0.49) * 0.03; return [d, 1, 1, 1, px, 1]; }) } } }; }); return out; };
   const read = async (key) => (kept.has(key) ? { payload: JSON.parse(kept.get(key)), status: 200 } : { payload: null, absent: true, status: 200 }), put = async (key, body) => { kept.set(key, JSON.stringify(body)); };
   const night = (session, o = {}) => M.marketNight({ sessionDate: session, generatedAt: session + "T22:30:00.000Z" }, { store: wrote(session), read, put, ...o }).then((out) => out, (e) => ({ threw: e.message }));
   console.warn = () => {};
@@ -195,15 +229,21 @@ async function nightBattery(M) {
     want(/could not be read \(503\)/.test(torn.threw || "") && same(), "a ledger that cannot be read is never written over");
     want(!thin.built && /fewer than two/.test(thin.why || "") && same(), "a night with nothing in it writes nothing");
     want(!back.built && /later session/.test(back.why || "") && same(), "and a night run again after a later one replaces nothing");
+    const rows = wrote(S), asked = new Set(), whole = new Proxy({ ...cardsOf(rows, S), ...rows, focus: {}, "board:watch": { rows: [] } }, { get: (o, k) => { asked.add(k); return o[k]; } }), full = await night(S, { store: whole }), kept2 = JSON.parse(kept.get(KEY));
+    want(full.years && full.years[0] === 249 && kept2.yard && kept2.yard.spread.length === 21 && kept2.past.night.n === 249 && kept2.art.breadth.year.length === 21, "TONIGHT'S CARDS GIVE THE DOSSIER ITS YEAR: " + JSON.stringify([full.threw, full.years]));
+    want(["market", "tide-daily", "universe", "regime", "macro", "focus", "board:long", "board:watch", "press:SPY"].every((k) => asked.has(k)) && [...asked].filter((k) => typeof k === "string" && k.startsWith("hist:")).length >= 200, "from the keys the nightly writes, a name's premium with its card: " + [...asked].filter((k) => typeof k === "string" && k.startsWith("hist:")).length);
   } finally { console.warn = say; }
   return bad;
 }
 {
   const bad = await nightBattery(SECTION);
   ok(!bad.length, "THE NIGHTLY'S STEP: " + bad.join("; "));
-  checks += 3;
+  checks += 5;
 }
 const NIGHT_PLANTS = [
+  ["no card is read", "cardOf: (t) => store[\"card:\" + t]", "cardOf: () => null"],
+  ["a name's premium is not read", "histOf: (t) => store[\"hist:\" + t]", "histOf: () => null"],
+  ["the sectors' own prints are not read", "  market: \"market\", relations:", "  relations:"],
   ["the store's answer taken for the dossier", "prior: held.payload,", "prior: held,"],
   ["a failed read starts a new ledger", "if (!held || held.failed) throw", "if (!held) throw"],
   ["an older night over a newer one", "if (held.payload && held.payload.session > sessionDate)", "if (false)"],
@@ -220,12 +260,22 @@ const PLANTS = [
   ["an older reading replaces a newer one", "if (held && held.rank > rank) return { act: false, why: \"newer-held\" };", ""],
   ["the night does not outrank the close", "const ORDER = Object.freeze({ mid: 1, close: 2, night: 3 });", "const ORDER = Object.freeze({ mid: 2, close: 3, night: 1 });"],
   ["a rebuilt dossier is never read", "(held.built === next.built && held.print === next.print)", "true"],
-  ["the model is asked with nothing held", "if (mode !== \"model\" || !held.length || typeof say !== \"function\") return done;", "if (mode !== \"model\" || typeof say !== \"function\") return done;"],
-  ["rule mode asks", "if (mode !== \"model\" || !held.length", "if (!held.length"],
+  ["the model is asked with nothing held", "if (!asks || !held.length) return done;", "if (!asks) return done;"],
+  ["rule mode asks", "const asks = mode === \"model\" && typeof say", "const asks = typeof say"],
+  ["a model is asked with nobody to judge it", " && typeof judge === \"function\";", ";"],
   ["the write does not compare", "\"WHERE flows_neuron.fingerprint = ?\"", "\"WHERE ? IS NOT NULL\""],
   ["a failed attempt leaves no reason", "await db.prepare(MARKET_FAILED_SQL).bind(", "if (false) await db.prepare(MARKET_FAILED_SQL).bind("],
   ["the site's reading waits for the model", "const first = await write(code, {", "const first = mode === \"model\" ? { meta: { changes: 1 } } : await write(code, {"],
-  ["the judge's answer is not read", "return { ok: out.ok, reading: out.reading, refused: out.refused, judged: out.read > 0 };", "return { ...as, judged: out.read > 0 };"],
+  ["the judge's answer is not read", "? { ok: out.ok, reading: out.reading, refused: out.refused, judged: true } : mute;", "? { ok: true, reading: verdict.reading, refused: [], judged: true } : mute;"],
+  ["half an answer is an answer", "out.read === request.where.length", "out.read > 0"],
+  ["words nobody judged are printed", "if (typeof decide !== \"function\") return mute;", "if (typeof decide !== \"function\") return { ok: true, reading: verdict.reading, refused: [], judged: false };"],
+  ["a judge that is down lets everything through", "} catch { return mute; }\n  if (!said", "} catch { return { ok: true, reading: verdict.reading, refused: [], judged: false }; }\n  if (!said"],
+  ["a close is written before its last bars", "if (plan.slot === \"close\" && dossier.late && comesAgain(at)) return { skipped: \"late\", late: dossier.late };", ""],
+  ["a close waits for bars that never come", "dossier.late && comesAgain(at)", "dossier.late"],
+  ["the sectors' own prints are not read live", ", funds: \"live:funds\" });", " });"],
+  ["nobody is told the night run did not finish", "...(behind ? { behind } : {}), ", ""],
+  ["last night's own reading is behind", "|| (reading.session === due && reading.slot === \"night\")) return null;", ") return null;"],
+  ["an old reading is a weekday's", "return far !== null && far <= 4 ? weekdaySaid(day)", "return true ? weekdaySaid(day)"],
 ];
 for (const [name, a, b] of PLANTS) {
   const M = await loadMutated("server/market-read.js", [[a, b]]);

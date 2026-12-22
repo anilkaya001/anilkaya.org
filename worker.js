@@ -2029,7 +2029,7 @@ function marketSayDeps(env) {
   };
 }
 
-async function marketSayFor(env, dossier, held, { decide = null } = {}) {
+async function marketSayFor(env, dossier, held, decide = null) {
   const chain = readChain(env);
   if (!env.AI || !chain.length) return { ok: false, guard: "no-model" };
   const deps = marketSayDeps(env), prompt = FLOWS_MARKET_ASK.marketPrompt(dossier, held);
@@ -4354,7 +4354,7 @@ export default {
     guard("flows market reading failed", (async () => {
       if (marketMode(env) === "off") return;
       await ensureFlowsTables(env);
-      return marketReadTick(env, at, { say: (dossier, held) => marketSayFor(env, dossier, held) });
+      return marketReadTick(env, at, { say: (dossier, held, judge) => marketSayFor(env, dossier, held, judge) });
     })());
 
     guard("flows waterfall archive failed", (async () => {

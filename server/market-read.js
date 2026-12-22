@@ -1,21 +1,22 @@
 import { applyMarketTruth, marketTruth } from "../shared/flows-market-ask.js";
 import { MARKET_READING, marketFallback, storedMarket } from "../shared/flows-market-reading.js";
-import { marketReady } from "../shared/flows-market-dossier.js";
+import { dayOnSaid, marketReady } from "../shared/flows-market-dossier.js";
 import { heldThemes } from "../shared/flows-market-themes.js";
 import { liveMarket } from "../shared/flows-market-live.js";
 import { marketMode } from "../shared/flows-market-mount.js";
-import { isSession } from "../shared/flows-calendar.js";
-import { easternDay, sessionClose, sessionOpen } from "../shared/flows-freshness.js";
+import { isSession, sessionsBetween } from "../shared/flows-calendar.js";
+import { weekdaySaid } from "../shared/flows-day-story.js";
+import { easternDay, expectedNightlySession, sessionClose, sessionOpen } from "../shared/flows-freshness.js";
 import { MARKET_DOSSIER_SQL, MARKET_STAMP_SQL } from "./store.js";
 
 export { marketMode };
 export const MARKET_SHARE = 0.7;
-const MARKET_SLOTS = Object.freeze({ midMinute: 17 * 60, midWidth: 30, afterClose: 10, closeWidth: 90 });
+const MARKET_SLOTS = Object.freeze({ midMinute: 17 * 60, midWidth: 30, afterClose: 10, closeWidth: 90, every: 30 });
 
 const ORDER = Object.freeze({ mid: 1, close: 2, night: 3 });
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MINUTE = 60000;
-const LIVE_IDS = Object.freeze({ strips: "live:strips", market: "live:market", vol: "live:vol", breadth: "live:breadth", alerts: "live:alerts" });
+const LIVE_IDS = Object.freeze({ strips: "live:strips", market: "live:market", vol: "live:vol", breadth: "live:breadth", alerts: "live:alerts", funds: "live:funds" });
 
 const MARKET_ROW_SQL = "SELECT version, fingerprint, ideas, llm, model, guard, generated_at FROM flows_neuron WHERE scope = 'market'";
 export const readMarketRow = (env) => env.DB.prepare(MARKET_ROW_SQL).first();
@@ -54,6 +55,8 @@ export function slotAt(at) {
   return null;
 }
 
+const comesAgain = (at) => { const next = slotAt(at + MARKET_SLOTS.every * MINUTE); return next !== null && next.slot === "close"; };
+
 export const rankOf = (session, slot) => session + "|" + ORDER[slot];
 
 export function keyOf(fingerprint) {
@@ -75,7 +78,7 @@ function marketRecord(reading, { model = null, guard = null, at }) {
   return { summary: reading.thesis.text, ideas: JSON.stringify(reading), llm: reading.by === "model" ? 1 : 0, model, guard, generatedAt: new Date(at).toISOString() };
 }
 
-export async function marketReadTick(env, at, { say = null, now = Date.now } = {}) {
+export async function marketReadTick(env, at, { say = null, judge = null, now = Date.now } = {}) {
   const mode = marketMode(env);
   if (mode === "off") return { skipped: "off" };
   if (!env || !env.DB) return { skipped: "unconfigured" };
@@ -90,18 +93,20 @@ export async function marketReadTick(env, at, { say = null, now = Date.now } = {
     const by = new Map(rowsOf(liveRes).map((r) => [r.id, r.payload])), rows = Object.fromEntries(Object.entries(LIVE_IDS).map(([name, id]) => [name, parse(by.get(id))]));
     dossier = liveMarket(night, rows, { session: plan.session, slot: plan.slot, now: at, generatedAt: new Date(at).toISOString() });
     if (!dossier) return { skipped: "thin" };
+    if (plan.slot === "close" && dossier.late && comesAgain(at)) return { skipped: "late", late: dossier.late };
   } else if (night.session !== plan.session) return { skipped: "moved" };
   const held = heldThemes(dossier), code = marketFallback(dossier, held), fingerprint = [plan.rank, plan.slot === "night" ? plan.built : dossier.generatedAt, dossier.print].join("|");
   const write = (reading, extra, expect) => {
     const w = marketRecord(reading, { ...extra, at: now() });
     return db.prepare(MARKET_WRITE_SQL).bind(MARKET_READING.v, fingerprint, w.summary, w.ideas, w.llm, w.model, w.guard, w.generatedAt, expect).run();
   };
-  const first = await write(code, { guard: mode === "rule" ? "rule-mode" : held.length ? "code-first" : "no-theme" }, plan.expect);
+  const asks = mode === "model" && typeof say === "function" && typeof judge === "function";
+  const first = await write(code, { guard: mode === "rule" ? "rule-mode" : !held.length ? "no-theme" : asks ? "code-first" : "no-judge" }, plan.expect);
   if (first && first.meta && first.meta.changes === 0) return { skipped: "raced" };
   const done = { wrote: true, slot: plan.slot, session: plan.session, theme: code.thesis.theme, model: false };
-  if (mode !== "model" || !held.length || typeof say !== "function") return done;
+  if (!asks || !held.length) return done;
   let said = null;
-  try { said = await say(dossier, held); } catch { said = { ok: false, guard: "unreachable" }; }
+  try { said = await say(dossier, held, judge); } catch { said = { ok: false, guard: "unreachable" }; }
   if (!said || !said.ok || !said.reading) {
     await db.prepare(MARKET_FAILED_SQL).bind(MARKET_READING.v, fingerprint, (said && said.model) || null, (said && said.guard) || "unreachable", new Date(now()).toISOString()).run();
     return { ...done, guard: (said && said.guard) || "unreachable" };
@@ -111,21 +116,30 @@ export async function marketReadTick(env, at, { say = null, now = Date.now } = {
 }
 
 export async function judgeMarket(verdict, dossier, decide) {
-  const as = { ok: true, reading: verdict.reading, refused: [], judged: false };
-  if (typeof decide !== "function") return as;
+  const mute = { ok: false, reading: null, refused: [{ section: "reply", why: "unjudged", detail: "" }], judged: false };
+  if (typeof decide !== "function") return mute;
   const request = marketTruth(verdict.reading, dossier);
-  if (!request) return as;
+  if (!request) return mute;
   let said = null;
-  try { said = await decide({ surface: "truth", state: request.state, questions: request.questions }); } catch { return as; }
-  if (!said || said.ok !== true || !said.answers) return as;
+  try { said = await decide({ surface: "truth", state: request.state, questions: request.questions }); } catch { return mute; }
+  if (!said || said.ok !== true || !said.answers) return mute;
   const out = applyMarketTruth(verdict, request, said.answers, dossier);
-  return { ok: out.ok, reading: out.reading, refused: out.refused, judged: out.read > 0 };
+  return out.read === request.where.length ? { ok: out.ok, reading: out.reading, refused: out.refused, judged: true } : mute;
 }
 
-export function marketBody(row, { mode, label = (m) => m } = {}) {
+const figuresOf = (day, from) => { const far = sessionsBetween(day, from); return far !== null && far <= 4 ? weekdaySaid(day) + "'s figures" : "the figures of " + dayOnSaid(day); };
+
+export function behindOf(reading, at) {
+  const due = finite(at) ? expectedNightlySession(at) : null;
+  if (!due || reading.session > due || (reading.session === due && reading.slot === "night")) return null;
+  const night = "The night run of " + weekdaySaid(due) + " has not finished";
+  return { session: due, text: reading.session === due ? night + "; this was read live." : night + ". These are " + figuresOf(reading.session, due) + "." };
+}
+
+export function marketBody(row, { mode, label = (m) => m, now = null } = {}) {
   if (mode === "off") return { v: MARKET_READING.v, status: "off", reading: null };
   const reading = row ? storedMarket(parse(row.ideas)) : null;
   if (!reading) return { v: MARKET_READING.v, status: "pending", reading: null };
-  const model = reading.by === "model" && typeof row.model === "string" ? row.model : null, at = Date.parse(row.generated_at);
-  return { v: MARKET_READING.v, status: "ok", at: Number.isFinite(at) ? at : null, reading: { ...reading, model, modelName: model ? label(model) : null } };
+  const model = reading.by === "model" && typeof row.model === "string" ? row.model : null, at = Date.parse(row.generated_at), behind = behindOf(reading, now);
+  return { v: MARKET_READING.v, status: "ok", at: Number.isFinite(at) ? at : null, ...(behind ? { behind } : {}), reading: { ...reading, model, modelName: model ? label(model) : null } };
 }

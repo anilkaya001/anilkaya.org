@@ -96,7 +96,7 @@
     const hi = Math.max(...all), lo = Math.min(...all), pad = 4, X = (i) => (wall * (i + 0.5)) / n, Y = (v) => pad + ((hi - v) / (hi - lo || 1)) * (H - foot - 2 * pad), zero = Y(0), w = clamp((wall / n) * 0.62, 0.7, 4);
     if (o.usual) s("rect", { class: "mr-band", x: 0, y: f1(Y(o.usual)), width: f1(wall), height: f1(Y(-o.usual) - Y(o.usual)) }, svg);
     c.line("M0 " + f1(zero) + "H" + f1(wall));
-    s("path", { class: "mr-rest", "stroke-width": f1(w), d: values.slice(0, n - 1).map((v, i) => "M" + f1(X(i)) + " " + f1(zero) + "V" + f1(Y(v))).join("") }, svg);
+    for (const way of [1, -1]) s("path", { class: "mr-rest", stroke: LX.hue(toneOf(way)), "stroke-width": f1(w), d: values.slice(0, n - 1).map((v, i) => (v * way > 0 ? "M" + f1(X(i)) + " " + f1(zero) + "V" + f1(Y(v)) : "")).join("") }, svg);
     const at = spread(tags.map((t) => Y(t.v)), 13, 6, H - foot - 6);
     tags.forEach((t, i) => {
       const y = Y(t.v), g = c.mark(t.ids, X(n - 1), y);
@@ -123,7 +123,7 @@
       return !c.has(...ids) && !pair ? null : { ids: [...ids, "index.sizeGap", "index.sizeTimes"], v: day === null ? null : 1e4 * day, text: name + " " + (one || !c.said(ids[1]) ? c.said(ids[0]) : c.said(ids[1])) };
     };
     const t = year(c, [...bp.slice(0, -1), now], { usual, tags: [
-      { ids: ["index.day"], v: now, text: c.said("index.day") || " ", tone: toneOf(now), lead: true, k: clamp((times ?? 1) / 3, 0.3, 1) },
+      { ids: ["index.day"], v: now, text: art.index.label + (c.said("index.day") ? " " + c.said("index.day") : ""), tone: toneOf(now), lead: true, k: clamp((times ?? 1) / 3, 0.3, 1) },
       fund("spy", "SPY"), fund("small", "IWM"),
     ].filter(Boolean) });
     if (c.has("index.times") && usual) {
@@ -161,6 +161,14 @@
     s("text", { class: "lx-tx-1", x: f1(Math.min(at, c.W - w)), y: f1(y + 4), text }, g);
   }
 
+  function yearOf(c, id, rungs, v, text) {
+    if (!Array.isArray(rungs) || rungs.length < 3 || v === null) { portion(c, [id], c.v(id), text, c.H - 6, 0, c.W * 0.5); return; }
+    const y = c.H - 6, end = c.W * 0.5, lo = Math.min(rungs[0], v), hi = Math.max(last(rungs), v), X = (q) => 1 + ((q - lo) / (hi - lo || 1)) * (end - 2), g = c.mark([id], X(v), y);
+    c.line(rungs.map((q) => "M" + f1(X(q)) + " " + f1(y - 3.5) + "v7").join(""), "mr-year", g);
+    beam(g, "M" + f1(X(v)) + " " + f1(y - 5) + "v10", { tone: "white", w: 2, k: 1, cap: "butt" });
+    s("text", { class: "lx-tx-1", x: f1(end + 9), y: f1(y + 4), text }, g);
+  }
+
   P.path = (c, art) => {
     const { svg, W, H, slot } = c, pts = art.tide.path, net = c.v("tide.net"), end = net === null ? last(pts)[1] : net / 1e6, low = c.has("tide.low", "tide.lowAt", "tide.range", "tide.run", "tide.runTimes") ? c.v("tide.low") : null, high = c.has("tide.high", "tide.highAt", "tide.range", "tide.run", "tide.runTimes") ? c.v("tide.high") : null;
     const all = [0, end, ...pts.map((p) => p[1]), ...[low, high].filter((v) => v !== null).map((v) => v / 1e6)], hi = Math.max(...all), lo = Math.min(...all), most = Math.max(last(pts)[0], slot === "mid" ? 390 : 1);
@@ -189,7 +197,7 @@
   };
 
   function curve(c, pts, o) {
-    const { svg, W, H } = c, n = pts.length, edge = Math.max(1, Math.round(0.05 * (n - 1))), hi = Math.max(0, pts[n - 1 - edge], ...o.see), lo = Math.min(0, pts[edge], ...o.see);
+    const { svg, W } = c, H = c.H - (o.foot || 0), n = pts.length, edge = Math.max(1, Math.round(0.05 * (n - 1))), hi = Math.max(0, pts[n - 1 - edge], ...o.see), lo = Math.min(0, pts[edge], ...o.see);
     const zero = clamp(3 + (hi / (hi - lo || 1)) * (H - 6), 17, H - 18), unit = Math.min(hi > 0 ? (zero - 3) / hi : Infinity, lo < 0 ? (H - 3 - zero) / -lo : Infinity), X = (q) => q * W, Y = (v) => zero - v * (Number.isFinite(unit) ? unit : 1), line = pts.map((v, i) => [X(i / (n - 1)), Y(v)]), d = smooth(line);
     c.course.push(...line);
     for (const [tone, a, b] of [[o.tones[0], 0, zero], [o.tones[1], zero, H]]) {
@@ -198,9 +206,10 @@
       beam(svg, d, { tone, w: 1.4, k: 0.3, clip: box });
     }
     c.line("M0 " + f1(zero) + "H" + W);
+    c.keep(0, zero, W, zero);
     const at = (v) => { let i = 0; while (i < n - 2 && pts[i + 1] < v) i++; return clamp((i + (pts[i + 1] === pts[i] ? 0 : (v - pts[i]) / (pts[i + 1] - pts[i]))) / (n - 1), 0, 1); };
-    const side = (id, share, right, text) => {
-      const x0 = right ? X(1 - share) : 0, x1 = right ? W : X(share), g = c.mark([id], (x0 + x1) / 2, zero);
+    const side = (ids, share, right, text) => {
+      const x0 = right ? X(1 - share) : 0, x1 = right ? W : X(share), g = c.mark(ids, (x0 + x1) / 2, zero);
       beam(g, "M" + f1(x0) + " " + f1(zero) + "H" + f1(x1), { tone: o.tones[right ? 0 : 1], w: 2, k: clamp(2 * Math.abs(share - 0.5), 0.25, 1), cap: "butt" });
       c.tag(g, text, (x0 + x1) / 2, zero, right ? ["d", "u"] : ["u", "d"]);
     };
@@ -209,9 +218,9 @@
   }
 
   P.breadth = (c, art) => {
-    const a = art.breadth, own = [["breadth.equal", "average "], ["breadth.cap", "by value "], ["index.day", c.name("index.day") + " "]].filter(([id]) => c.has(id) || (id !== "index.day" && c.has("breadth.gap"))).map(([id, word]) => [id, c.v(id), word]).filter((r) => r[1] !== null), see = own.map((r) => 1e4 * r[1]);
-    const t = curve(c, a.bp, { tones: ["up", "down"], see });
-    const left = own.length > 0 && own.every((r) => r[1] >= 0), room = Math.max(0, ...own.map((r) => wide(r[2] + c.said(r[0])))) + 8, tip = t.line(left ? room / c.W : 1 - room / c.W), lo = left ? 6 : Math.max(t.zero + 8, tip + 8), hi = left ? Math.min(t.zero - 8, tip - 8) : c.H - 6, most = Math.max(0, 1 + Math.floor((hi - lo) / 13)), ys = spread(own.slice(0, most).map((r) => t.Y(1e4 * r[1])), 13, lo, hi);
+    const a = art.breadth, own = [["breadth.equal", "average "], ["breadth.cap", "by value "], ["index.day", c.name("index.day") + " "]].filter(([id]) => c.has(id) || (id !== "index.day" && c.has("breadth.gap"))).map(([id, word]) => [id, c.v(id), word]).filter((r) => r[1] !== null), see = own.map((r) => 1e4 * r[1]), foot = c.has("breadth.wider") ? 17 : 0;
+    const t = curve(c, a.bp, { tones: ["up", "down"], see, foot });
+    const left = own.length > 0 && own.every((r) => r[1] >= 0), room = Math.max(0, ...own.map((r) => wide(r[2] + c.said(r[0])))) + 8, tip = t.line(left ? room / c.W : 1 - room / c.W), lo = left ? 6 : Math.max(t.zero + 8, tip + 8), hi = left ? Math.min(t.zero - 8, tip - 8) : c.H - foot - 6, most = Math.max(0, 1 + Math.floor((hi - lo) / 13)), ys = spread(own.slice(0, most).map((r) => t.Y(1e4 * r[1])), 13, lo, hi);
     own.forEach(([id, v, word], i) => {
       const x = t.X(t.at(1e4 * v)), y = t.Y(1e4 * v), g = c.mark(id === "index.day" ? [id] : [id, "breadth.gap"], x, y), text = word + c.said(id), w = wide(text), x0 = left ? 2 : c.W - 2 - w;
       if (i < most && (left ? x - w > 14 : x0 - x > 8)) c.line(left ? "M" + f1(w + 6) + " " + f1(ys[i]) + "L" + f1(x) + " " + f1(y) : "M" + f1(x) + " " + f1(y) + "L" + f1(x0 - 4) + " " + f1(ys[i]), "mr-lead", g);
@@ -220,19 +229,23 @@
       c.held.push([x0, ys[i] - 6, x0 + w, ys[i] + 6]);
       s("text", { class: "lx-tx-1", x: f1(x0), y: f1(ys[i] + 4), text }, g);
     });
-    if (c.has("breadth.up")) t.side("breadth.up", c.v("breadth.up"), true, c.said("breadth.up") + " rose");
-    if (c.has("breadth.down")) t.side("breadth.down", c.v("breadth.down"), false, c.said("breadth.down") + " fell");
+    if (c.has("breadth.up")) t.side(["breadth.up", "breadth.since"], c.v("breadth.up"), true, c.said("breadth.up") + " rose");
+    if (c.has("breadth.down")) t.side(["breadth.down", "breadth.since"], c.v("breadth.down"), false, c.said("breadth.down") + " fell");
+    if (foot) yearOf(c, "breadth.wider", a.year, 1000 * a.up, "wider than " + c.said("breadth.wider") + " of days");
   };
 
   P.iv = (c, art) => {
-    const a = art.iv, mid = c.has("vol.median") ? c.v("vol.median") : null, t = curve(c, a.pts, { tones: ["ice", "flat"], see: mid === null ? [] : [10 * mid] });
-    if (c.has("vol.up")) t.side("vol.up", c.v("vol.up"), true, c.said("vol.up") + " rose");
-    if (c.has("vol.down")) t.side("vol.down", c.v("vol.down"), false, c.said("vol.down") + " fell");
-    if (mid === null) return;
-    const x = t.X(0.5), y = t.Y(10 * mid), g = c.mark(["vol.median"], x, y);
-    c.span(x, t.zero, y, g);
-    point(g, x, y, { tone: "white", r: 2.2, k: 0.7 });
-    if (Math.abs(y - t.zero) >= 17) c.tag(g, c.said("vol.median"), x, (y + t.zero) / 2, mid < 0 ? ["l", "r"] : ["r", "l"], "white", 7, 5); else c.tag(g, c.said("vol.median"), x, y, mid < 0 ? ["dr", "ul"] : ["ul", "dr"], "white", 7, 5);
+    const a = art.iv, mid = c.has("vol.median") ? c.v("vol.median") : null, usual = c.has("vol.usual") ? c.v("vol.usual") : null, t = curve(c, a.pts, { tones: ["ice", "flat"], see: [mid, usual].filter((v) => v !== null).map((v) => 10 * v) });
+    if (c.has("vol.up")) t.side(["vol.up"], c.v("vol.up"), true, c.said("vol.up") + " rose");
+    if (c.has("vol.down")) t.side(["vol.down"], c.v("vol.down"), false, c.said("vol.down") + " fell");
+    const x = t.X(0.5), at = mid ?? usual;
+    if (usual !== null) c.line("M" + f1(x - 13) + " " + f1(t.Y(10 * usual)) + "h26", "mr-tick", c.mark(["vol.usual"], x, t.Y(10 * usual)));
+    if (mid !== null) {
+      const g = c.mark(["vol.median"], x, t.Y(10 * mid));
+      c.span(x, t.zero, t.Y(10 * mid), g);
+      point(g, x, t.Y(10 * mid), { tone: "white", r: 2.2, k: 0.7 });
+    }
+    if (at !== null) c.tag(c.mark(["vol.median", "vol.usual"], x, t.Y(10 * at)), [mid === null ? "" : c.said("vol.median"), usual === null ? "" : "usual " + c.said("vol.usual").replace(mid === null ? "" : " points", "")].filter(Boolean).join(", "), x, t.Y(10 * at), at < 0 ? ["dr", "r", "d"] : ["ul", "l", "u"], "white", 7, 5);
   };
 
   function strip(c, y, h, rows, o) {
@@ -254,11 +267,13 @@
   const beside = (c, rows, text) => { const sum = rows.reduce((n, r) => n + r.share, 0); return (sum / Math.max(1, sum)) * c.W + 8 + wide(text) <= c.W; };
 
   P.five = (c, art) => {
-    const { way, rows } = art.five, H = c.H, side = way > 0 ? "gain" : "loss", lead = c.v("breadth.leadShare"), upper = (c.said("breadth.five") || F.pct(art.five.five, 0)) + " of the " + side;
-    const one = rows.map((r, i) => ({ t: r[0], share: i === 0 && lead !== null ? lead : r[1], ids: i === 0 ? ["breadth.lead", "breadth.leadShare", "breadth.leadDay"] : [] }));
-    const two = rows.map((r) => ({ t: r[0], share: r[2], ids: [] })), gap = beside(c, one, upper) ? 8 : 20, h = clamp((H - gap - 1) / 2, 10, 26), y = Math.max(0.5, (H - 2 * h - gap) / 2);
-    strip(c, y, h, one, { tone: toneOf(way), names: true, lit: true, ids: ["breadth.five"], said: upper });
-    strip(c, y + h + gap, h, two, { tone: "white", names: false, lit: false, ids: ["breadth.fiveCap"], said: (c.said("breadth.fiveCap") || F.pct(art.five.cap, 0)) + " of the value" });
+    const { way, rows, mid } = art.five, H = c.H, side = way > 0 ? "gain" : "loss", lead = c.v("breadth.leadShare"), alone = !c.has("breadth.five") && c.has("breadth.leadChance"), chance = alone ? c.v("breadth.leadChance") : c.v("breadth.fiveChance") ?? isNum(mid);
+    const one = rows.slice(0, alone ? 1 : 5).map((r, i) => ({ t: r[0], share: i === 0 && lead !== null ? lead : r[1], ids: i === 0 ? ["breadth.lead", "breadth.leadShare", "breadth.leadDay"] : [] }));
+    const upper = alone ? c.said("breadth.leadShare") + " of the " + side : (c.said("breadth.five") || F.pct(art.five.five, 0)) + " of the " + side, id = alone ? "breadth.leadChance" : "breadth.fiveChance";
+    const two = chance === null ? rows.map((r) => ({ t: r[0], share: r[2], ids: [] })) : [{ t: "", share: chance, ids: [] }], lower = chance === null ? (c.said("breadth.fiveCap") || F.pct(art.five.cap, 0)) + " of the value" : (c.said(id) || F.pct(chance, 0)) + " by chance";
+    const gap = beside(c, one, upper) ? 8 : 20, h = clamp((H - gap - 1) / 2, 10, 26), y = Math.max(0.5, (H - 2 * h - gap) / 2);
+    strip(c, y, h, one, { tone: toneOf(way), names: true, lit: true, ids: alone ? ["breadth.leadShare"] : ["breadth.five", "breadth.fivePlace"], said: upper });
+    strip(c, y + h + gap, h, two, { tone: "white", names: false, lit: false, ids: chance === null ? ["breadth.fiveCap"] : [id, "breadth.leadPlace"], said: lower });
   };
 
   P.flagged = (c, art) => {
@@ -269,23 +284,23 @@
   };
 
   P.funds = (c, art) => {
-    const { svg, W, H } = c, rows = art.funds.map(([t, z, sum]) => {
-      const key = "funds." + t.toLowerCase(), ids = ["Sum", "Place", "Day"].map((k) => key + k), place = c.v(ids[1]), usd = c.v(ids[0]);
-      return { t, ids, on: c.has(...ids), z: place ?? (z === null ? null : z / 100), tone: toneOf(usd ?? sum ?? 0), money: c.has(ids[0]) || !c.has(ids[2]) ? c.has(ids[0], ids[1]) && c.said(ids[0]) : c.said(ids[2]), sd: c.has(ids[1]) ? c.said(ids[1]) : null };
+    const { svg, W, H } = c, rows = art.funds.map(([t, at, sum]) => {
+      const key = "funds." + t.toLowerCase(), ids = ["Sum", "Place", "To", "Day"].map((k) => key + k), place = c.v(ids[1]), usd = c.v(ids[0]);
+      return { t, ids, on: c.has(...ids), p: place ?? (at === null ? null : at / 1000), tone: toneOf(usd ?? sum ?? 0), money: c.has(ids[0], ids[1], ids[2]) ? c.said(ids[0]) : c.has(ids[3]) ? c.said(ids[3]) : null, rank: c.has(ids[1]) ? c.said(ids[1]) : null };
     });
-    const name = Math.max(...rows.map((r) => wide(r.t))) + 10, paid = Math.max(0, ...rows.map((r) => (r.money ? wide(r.money) + 10 : 0))), far = Math.max(0, ...rows.map((r) => (r.sd ? wide(r.sd) + 10 : 0)));
-    const x1 = W - paid - far, most = Math.max(3, ...rows.map((r) => (r.z === null ? 0 : Math.ceil(Math.abs(r.z))))), X = (z) => name + ((z + most) / (2 * most)) * (x1 - name), step = H / rows.length;
-    s("rect", { class: "mr-band", x: f1(X(-1)), y: 0, width: f1(X(1) - X(-1)), height: H }, svg);
-    c.line("M" + f1(X(0)) + " 0V" + H, "lx-hair");
+    const name = Math.max(...rows.map((r) => wide(r.t))) + 10, paid = Math.max(0, ...rows.map((r) => (r.money ? wide(r.money) + 10 : 0))), tight = W < 330, said = (r) => (tight ? r.rank.replace(" percentile", "") : r.rank), far = Math.max(0, ...rows.map((r) => (r.rank ? wide(said(r)) + 10 : 0)));
+    const x1 = W - paid - far, X = (p) => name + p * (x1 - name), step = H / rows.length;
+    s("rect", { class: "mr-band", x: f1(X(0.25)), y: 0, width: f1(X(0.75) - X(0.25)), height: H }, svg);
+    c.line("M" + f1(X(0.5)) + " 0V" + H, "lx-hair");
     rows.forEach((r, i) => {
-      const y = step * (i + 0.5), x = r.z === null ? X(0) : X(r.z), g = r.on ? c.mark(r.ids, x, y) : svg, print = (text, x, cls, anchor) => s("text", { class: cls, x: f1(x), y: f1(y + 4), "text-anchor": anchor, text }, g);
+      const y = step * (i + 0.5), x = r.p === null ? X(0.5) : X(r.p), g = r.on ? c.mark(r.ids, x, y) : svg, print = (text, x, cls, anchor) => s("text", { class: cls, x: f1(x), y: f1(y + 4), "text-anchor": anchor, text }, g), k = r.p === null ? 0 : clamp(2 * Math.abs(r.p - 0.5), 0.25, 1);
       c.line("M" + name + " " + f1(y) + "H" + f1(x1), "mr-track", g);
       print(r.t, 0, r.on ? "lx-tx-1" : "lx-tx-3", null);
-      if (r.z !== null && r.on) {
-        beam(g, "M" + f1(X(0)) + " " + f1(y) + "H" + f1(x), { tone: r.tone, w: 2, k: clamp(Math.abs(r.z) / 3, 0.25, 1), cap: "butt" });
-        point(g, x, y, { tone: r.tone, r: 2.4, k: clamp(Math.abs(r.z) / 3, 0.3, 1) });
-      } else if (r.z !== null) s("circle", { class: "mr-dim", cx: f1(x), cy: f1(y), r: 2, fill: LX.hue("flat") }, g);
-      if (r.sd) print(r.sd, W - paid, "lx-tx-1", "end");
+      if (r.p !== null && r.on) {
+        beam(g, "M" + f1(X(0.5)) + " " + f1(y) + "H" + f1(x), { tone: r.tone, w: 2, k, cap: "butt" });
+        point(g, x, y, { tone: r.tone, r: 2.4, k: Math.max(0.3, k) });
+      } else if (r.p !== null) s("circle", { class: "mr-dim", cx: f1(x), cy: f1(y), r: 2, fill: LX.hue("flat") }, g);
+      if (r.rank) print(said(r), W - paid, "lx-tx-1", "end");
       if (r.money) print(r.money, W, inkOf(r.tone), "end");
     });
   };
@@ -349,6 +364,13 @@
       s("path", { class: "mr-flip", d: "M" + f1(X(flip)) + " " + f1(zero - 6) + "V" + f1(zero + 6) }, g);
       if (c.has(key + "Flip", key + "Gap")) c.tag(g, c.has(key + "Gap") ? c.said(key + "Gap") : c.said(key + "Flip"), X(flip), zero, gs[0] < 0 ? ["ul", "dr", "u", "d"] : ["dl", "ur", "d", "u"]);
     }
+    const was = isNum(row.was);
+    if (c.has(key + "Before") && was !== null && was > xs[0] && was < last(xs)) {
+      const x = X(was), v = c.v(key + "Before"), y = Y(v === null ? at(was) : v / 1e6), g = c.mark([key + "Before"], x, y);
+      c.line("M" + f1(x) + " " + f1(zero) + "V" + f1(y), "mr-dash", g);
+      point(g, x, y, { tone: "white", r: 1.9, k: 0.3 });
+      c.tag(g, c.said(key + "Before") + " before", x, y, y > zero ? ["dl", "dr", "d", "l", "r"] : ["ul", "ur", "u", "l", "r"], "dim", 7, 4);
+    }
     if (isNum(px) !== null && px > xs[0] && px < last(xs)) {
       const x = X(px), y = Y(at(px)), g = c.mark([key + "Gamma", "dealers.trade"], x, y);
       c.span(x, zero, y, g);
@@ -361,47 +383,68 @@
   P.gammaq = (c, art) => book(c, art, "QQQ");
 
   P.sectors = (c, art) => {
-    const { svg, W, H } = c, rows = art.sectors, n = rows.length, paired = c.has("sectors.turnNet", "sectors.turnShare", "sectors.against"), find = (id) => { const name = c.word(id); return name === null ? -1 : rows.findIndex((r) => r[0] === name); };
-    const b = c.has("sectors.best", "sectors.bestDay", "sectors.spread") ? 0 : -1, w = c.has("sectors.worst", "sectors.worstDay", "sectors.spread") ? n - 1 : -1, t = c.has("sectors.turn", "sectors.turnDay", "sectors.turnNet", "sectors.turnShare") ? find("sectors.turn") : -1;
-    const step = W / n, bar = clamp(step * (paired ? 0.24 : 0.42), 3, 22), top = 14, foot = 14, move = rows.map((r) => r[1]), nets = rows.map((r) => (r[2] === null ? 0 : r[2])), over = (xs) => Math.max(0, ...xs) / (Math.max(...xs.map(Math.abs)) || 1), under = (xs) => Math.max(0, ...xs.map((v) => -v)) / (Math.max(...xs.map(Math.abs)) || 1);
-    const up = Math.max(over(move), paired ? over(nets) : 0), down = Math.max(under(move), paired ? under(nets) : 0), unit = (H - top - foot) / (up + down || 1), zero = top + up * unit, scale = (xs) => { const m = Math.max(...xs.map(Math.abs)) || 1; return (v) => zero - (v / m) * unit; }, Y = scale(move), N = scale(nets);
-    const X = (i) => step * (i + 0.5) - (paired ? bar * 0.65 : 0), XN = (i) => step * (i + 0.5) + bar * 0.65, cell = (x, y, tone, g, lit) => s("path", { class: lit ? null : "mr-dimbar", d: "M" + f1(x) + " " + f1(zero) + "V" + f1(y), stroke: LX.hue(tone), "stroke-width": f1(bar), "stroke-opacity": lit ? 1 : 0.3, fill: "none" }, g);
-    const lit = new Set([b, w, t].filter((i) => i >= 0)), later = [];
-    rows.forEach((r, i) => { if (!lit.has(i)) { cell(X(i), Y(r[1]), toneOf(r[1]), svg, false); if (paired && r[2] !== null) cell(XN(i), N(r[2]), toneOf(r[2]), svg, false); } });
-    c.line("M0 " + f1(zero) + "H" + W);
-    const dayAt = (i) => { const v = c.v(i === t ? "sectors.turnDay" : i === b ? "sectors.bestDay" : "sectors.worstDay"); return Y(v === null ? rows[i][1] : 1e4 * v); }, netAt = () => { const v = c.v("sectors.turnNet"); return N(v === null ? rows[t][2] : v / 1e6); }, stand = (x, y) => c.keep(x - bar / 2, zero, x + bar / 2, y);
-    for (const i of lit) stand(X(i), dayAt(i));
-    if (paired && t >= 0 && rows[t][2] !== null) stand(XN(t), netAt());
+    const { svg, W } = c, rows = art.sectors, n = rows.length, paired = c.has("sectors.turnNet", "sectors.turnLean", "sectors.turnSame", "sectors.against") && rows.some((r) => r[2] !== null), find = (id) => { const name = c.word(id); return name === null ? -1 : rows.findIndex((r) => r[0] === name); };
+    const b = c.has("sectors.best", "sectors.bestDay", "sectors.spread", "sectors.wider") ? 0 : -1, w = c.has("sectors.worst", "sectors.worstDay", "sectors.spread", "sectors.wider") ? n - 1 : -1, t = c.has("sectors.turn", "sectors.turnDay", "sectors.turnNet", "sectors.turnLean") ? find("sectors.turn") : -1;
+    const foot = c.has("sectors.wider", "sectors.turnSame") ? 17 : 0, H = c.H - foot, mid = paired ? Math.round(H * 0.52) : H, step = W / n, bar = clamp(step * 0.42, 3, 22), X = (i) => step * (i + 0.5);
+    const lane = (from, to, values, over, under) => { const up = Math.max(0, ...values), down = Math.max(0, ...values.map((v) => -v)), unit = (to - from - over - under) / (up + down || 1), zero = from + over + up * unit; return { zero, Y: (v) => zero - v * unit }; };
+    const move = rows.map((r) => r[1]), nets = rows.map((r) => r[2] ?? 0), day = lane(0, mid, move, 14, paired ? 4 : 14), net = paired ? lane(mid + 2, H, nets, 14, nets.some((v) => v < 0) ? 13 : 3) : null;
+    const cell = (x, y, zero, tone, g) => s("path", { class: "mr-dimbar", d: "M" + f1(x) + " " + f1(zero) + "V" + f1(y), stroke: LX.hue(tone), "stroke-width": f1(bar), "stroke-opacity": 0.3, fill: "none" }, g), edge = (x, y, tone, g, k = 0.8) => beam(g, "M" + f1(x - bar / 2) + " " + f1(y) + "H" + f1(x + bar / 2), { tone, w: 2, k, cap: "butt" });
+    const lit = new Set([b, w, t].filter((i) => i >= 0)), later = [], dayAt = (i) => { const v = c.v(i === t ? "sectors.turnDay" : i === b ? "sectors.bestDay" : "sectors.worstDay"); return day.Y(v === null ? rows[i][1] : 1e4 * v); };
+    rows.forEach((r, i) => { if (!lit.has(i)) cell(X(i), day.Y(r[1]), day.zero, toneOf(r[1]), svg); if (net && i !== t && r[2] !== null) cell(X(i), net.Y(r[2]), net.zero, toneOf(r[2]), svg); });
+    c.line("M0 " + f1(day.zero) + "H" + W + (net ? "M0 " + f1(net.zero) + "H" + W : ""));
+    for (const i of lit) c.keep(X(i) - bar / 2, day.zero, X(i) + bar / 2, dayAt(i));
     const one = (i, ids, text, sides) => {
-      const v = c.v(ids[1]), q = v === null ? rows[i][1] : 1e4 * v, y = dayAt(i), tone = toneOf(q), g = c.mark(ids, X(i), y);
-      cell(X(i), y, tone, g, false);
-      beam(g, "M" + f1(X(i) - bar / 2) + " " + f1(y) + "H" + f1(X(i) + bar / 2), { tone, w: 2, k: 0.8, cap: "butt" });
+      const y = dayAt(i), v = c.v(ids[1]), tone = toneOf(v === null ? rows[i][1] : v), g = c.mark(ids, X(i), y);
+      cell(X(i), y, day.zero, tone, g);
+      edge(X(i), y, tone, g);
       c.tag(g, text, X(i) + (sides[0].endsWith("l") ? bar / 2 : -bar / 2), y, sides, tone, 4);
     };
-    const day = c.has("index.day") ? c.v("index.day") : null;
-    if (day !== null) {
-      const y = clamp(Y(1e4 * day), top - 4, H - foot + 4), g = c.mark(["index.day"], W / 2, y), said = c.name("index.day") + " " + c.said("index.day"), below = move.filter((v) => v < 0).length * 2 >= n;
+    const index = c.has("index.day") ? c.v("index.day") : null;
+    if (index !== null) {
+      const y = clamp(day.Y(1e4 * index), 10, mid - 10), g = c.mark(["index.day"], W / 2, y), said = c.name("index.day") + " " + c.said("index.day"), below = move.filter((v) => v < 0).length * 2 >= n;
       c.line("M0 " + f1(y) + "H" + W, "mr-dash", g);
-      const side = Math.min(Math.max(y, below ? 0 : zero), below ? zero : H);
+      const side = Math.min(Math.max(y, below ? 0 : day.zero), below ? day.zero : mid);
       later.push(() => void (below ? c.tag(g, said, W, side, ["ul"], "white", 5) || c.tag(g, said, 0, side, ["ur"], "white", 5) || c.tag(g, said, W, side, ["dl"], "white", 5) : c.tag(g, said, 0, side, ["dr"], "white", 5) || c.tag(g, said, W, side, ["dl"], "white", 5) || c.tag(g, said, 0, side, ["ur"], "white", 5)));
     }
     const text = (i, id) => short(rows[i][0]) + (c.said(id) ? " " + c.said(id) : "");
     const best = ["sectors.best", "sectors.bestDay", "sectors.spread"], worst = ["sectors.worst", "sectors.worstDay", "sectors.spread"];
     if (t >= 0) one(t, ["sectors.turn", "sectors.turnDay", ...(t === b ? best : []), ...(t === w ? worst : [])], text(t, "sectors.turnDay"), rows[t][1] >= 0 ? ["ur", "ul", "u"] : ["dr", "dl", "d"]);
-    if (b >= 0 && b !== t) one(b, best, text(b, "sectors.bestDay"), dayAt(b) <= zero ? ["ur", "u"] : ["dr", "d"]);
+    if (b >= 0 && b !== t) one(b, best, text(b, "sectors.bestDay"), dayAt(b) <= day.zero ? ["ur", "u"] : ["dr", "d"]);
     if (w >= 0 && w !== t) one(w, worst, text(w, "sectors.worstDay"), rows[w][1] < 0 ? ["dl", "d"] : ["ul", "u"]);
-    if (paired && t >= 0 && rows[t][2] !== null) {
-      const net = c.v("sectors.turnNet"), q = net === null ? rows[t][2] : net / 1e6, y = netAt(), g = c.mark(["sectors.turnNet", "sectors.turnShare"], XN(t), y);
-      cell(XN(t), y, toneOf(q), g, false);
-      beam(g, "M" + f1(XN(t) - bar / 2) + " " + f1(y) + "H" + f1(XN(t) + bar / 2), { tone: toneOf(q), w: 2, k: clamp(rows[t][3] === null ? 0.5 : 2 * rows[t][3], 0.3, 1), cap: "butt" });
-      c.tag(g, (c.has("sectors.turnNet") || !c.said("sectors.turnShare") ? c.said("sectors.turnNet") : c.said("sectors.turnShare")) + (c.has("sectors.turnNet") ? " premium" : " of all premium"), XN(t) - bar / 2, y, q < 0 ? ["dr", "dl", "d"] : ["ur", "ul", "u"], toneOf(q), 4);
+    if (net) {
+      if (t >= 0 && rows[t][2] !== null) {
+        const v = c.v("sectors.turnNet"), q = v === null ? rows[t][2] : v / 1e6, y = net.Y(q), g = c.mark(["sectors.turnNet", "sectors.turnLean"], X(t), y);
+        c.keep(X(t) - bar / 2, net.zero, X(t) + bar / 2, y);
+        cell(X(t), y, net.zero, toneOf(q), g);
+        edge(X(t), y, toneOf(q), g, clamp(rows[t][3] === null ? 0.5 : 6 * Math.abs(rows[t][3]), 0.3, 1));
+        c.tag(g, c.said("sectors.turnNet") || "", X(t) - bar / 2, y, q < 0 ? ["dr", "dl", "d"] : ["ur", "ul", "u"], toneOf(q), 4);
+      }
+      c.note("Net premium", W, mid + 11, "end") || c.note("Net premium", 0, mid + 11);
     }
     for (const put of later) put();
+    if (c.has("sectors.wider")) yearOf(c, "sectors.wider", art.gap, 10 * (rows[0][1] - rows[n - 1][1]), c.v("sectors.wider") >= 0.995 ? "the widest of a year" : "wider than " + c.said("sectors.wider") + " of days");
+    else if (c.has("sectors.turnSame")) portion(c, ["sectors.turnSame"], c.v("sectors.turnSame"), "same sign on " + c.said("sectors.turnSame") + " of days", c.H - 6, 0, W * 0.5);
     for (const [id, on] of [["sectors.fell", (r) => r[1] < 0], ["sectors.against", (r) => r[2] !== null && r[1] * r[2] < 0]]) {
       if (!c.has(id)) continue;
-      const g = c.mark([id], W / 2, zero);
-      rows.forEach((r, i) => { if (on(r)) s("circle", { class: "mr-dot", cx: f1(step * (i + 0.5)), cy: f1(zero), r: 1.8 }, g); });
+      const g = c.mark([id], W / 2, day.zero);
+      rows.forEach((r, i) => { if (on(r)) s("circle", { class: "mr-dot", cx: f1(X(i)), cy: f1(day.zero), r: 1.8 }, g); });
     }
+  };
+
+  const OUTSIDE = Object.freeze({ note: "10Y", bond: "30Y", crude: "Crude", gold: "Gold", euro: "Euro", yen: "Yen" });
+  P.rates = (c, art) => {
+    const { svg, W, H } = c, rows = art.rates.filter((r) => has(OUTSIDE, r[0]) && r[2] > 0).map(([k, bp, usual]) => { const v = c.v("rates." + k); return { k, ids: ["rates." + k, "rates." + k + "Times"], z: (v === null ? bp : 1e4 * v) / usual }; }), n = rows.length, step = W / n, bar = clamp(step * 0.36, 4, 24), X = (i) => step * (i + 0.5);
+    const up = Math.max(1, ...rows.map((r) => r.z)), down = Math.max(1, ...rows.map((r) => -r.z)), top = 14, foot = 28, unit = (H - top - foot) / (up + down), zero = top + up * unit, Y = (z) => zero - z * unit;
+    s("rect", { class: "mr-band", x: 0, y: f1(Y(1)), width: W, height: f1(2 * unit) }, svg);
+    c.line("M0 " + f1(zero) + "H" + W);
+    rows.forEach((r, i) => {
+      const on = c.has(...r.ids), y = Y(r.z), tone = toneOf(r.z), g = on ? c.mark(r.ids, X(i), y) : svg;
+      s("path", { class: on ? null : "mr-dimbar", d: "M" + f1(X(i)) + " " + f1(zero) + "V" + f1(y), stroke: LX.hue(tone), "stroke-width": f1(bar), "stroke-opacity": on ? 0.42 : 0.24, fill: "none" }, g);
+      s("text", { class: on ? "lx-tx-1" : "lx-tx-3", x: f1(X(i)), y: H - 2, "text-anchor": "middle", text: OUTSIDE[r.k] }, g);
+      if (!on) return;
+      beam(g, "M" + f1(X(i) - bar / 2) + " " + f1(y) + "H" + f1(X(i) + bar / 2), { tone, w: 2, k: clamp(Math.abs(r.z) / 2.5, 0.3, 1), cap: "butt" });
+      c.tag(g, c.said(r.ids[0]) || c.said(r.ids[1]), X(i), y, r.z > 0 ? ["u"] : ["d"], tone, 4);
+    });
   };
 
   P.groups = (c, art) => {
@@ -446,14 +489,15 @@
       if (d.r) {
         const x = cx - step * 0.18, g = own ? c.mark(["calendar.release", "calendar.releaseAt", "calendar.releaseIn"], x, mid) : svg;
         if (own) beam(g, "M" + f1(x) + " " + f1(base) + "V" + f1(mid), { tone: "white", w: 1.6, k: 0.8, cap: "butt" }); else c.line("M" + f1(x) + " " + f1(base) + "V" + f1(mid + 4), "mr-tick", g);
-        if (own) c.tag(g, due + (c.said("calendar.releaseAt") ? " " + (/\d\d:\d\d/.exec(c.said("calendar.releaseAt")) || [""])[0] : ""), x, mid, ["u", "ur", "ul"]);
+        if (own) c.tag(g, due[0].toUpperCase() + due.slice(1) + (c.said("calendar.releaseAt") ? " " + (/\d\d:\d\d/.exec(c.said("calendar.releaseAt")) || [""])[0] : ""), x, mid, ["u", "ur", "ul"]);
       }
       d.e.forEach((r, j) => {
         const x = cx + step * (0.1 + 0.13 * j), y = base - 5, size = clamp(1 + Math.log10(1 + r[3]) * 1.1, 1.4, 4.5), mine = i === rep && r[0] === who;
         if (!mine) { s("circle", { class: "mr-dim", cx: f1(x), cy: f1(y), r: f1(size), fill: LX.hue("amber") }, svg); return; }
         const g = c.mark(["calendar.report", "calendar.reportAt", "calendar.reportMove"], x, y);
         point(g, x, y, { tone: "amber", r: Math.max(2.4, size), k: 0.9 });
-        c.tag(g, who + (c.said("calendar.reportMove") ? " " + c.said("calendar.reportMove") : ""), x, y - 1, ["u", "ur", "ul"]);
+        const said = who + (c.said("calendar.reportMove") ? " " + c.said("calendar.reportMove") : "");
+        if (!c.tag(g, said, x, y - 1, ["u", "ur", "ul"]) && c.tag(g, said, x, y - 20, ["u", "ur", "ul"])) c.line("M" + f1(x) + " " + f1(y - 7) + "V" + f1(y - 24), "mr-lead", g);
       });
     });
   };
@@ -463,20 +507,31 @@
 
   const SAID = Object.freeze({
     index: "Each day of a year, the usual day shaded", tide: "Net option premium, each session of a year", path: "Net option premium through the session",
-    breadth: "Each name's day, worst to best", five: "Five names against all the rest", iv: "Each name's change in implied volatility",
-    term: "SPY's implied volatility by time to expiry", corr: "Correlation among the Nasdaq 100's members", gamma: "SPY's dealer gamma by price", gammaq: "QQQ's dealer gamma by price", sectors: "Eleven sectors, best to worst day",
-    flagged: "Flagged premium by name", funds: "Fund money over four weeks, against its own year", groups: "Groups that move together, by day", calendar: "The sessions ahead",
+    breadth: "Each name\u2019s day, worst to best", five: "What the largest movers made, against chance", iv: "Each name\u2019s change in implied volatility",
+    term: "SPY\u2019s implied volatility by time to expiry", corr: "Correlation among the Nasdaq 100\u2019s members", gamma: "SPY\u2019s dealer gamma by price", gammaq: "QQQ\u2019s dealer gamma by price", sectors: "Eleven sectors, best to worst day",
+    rates: "Six markets outside stocks, a usual day shaded", flagged: "Flagged premium by name", funds: "Fund money over four weeks, its place in its year", groups: "Groups that move together, by day", calendar: "The sessions ahead",
   });
   const books = (who) => (a) => Array.isArray(a.gamma) && a.gamma.some((r) => r.t === who);
   const NEEDS = Object.freeze({ path: (a) => a.tide && Array.isArray(a.tide.path) && a.tide.path.length > 1, corr: () => true, gamma: books("SPY"), gammaq: books("QQQ") });
   const KIND = [
-    [/^index\./, "index"], [/^breadth\.(?:five|fiveCap|lead|leadShare|leadDay)$/, "five"], [/^breadth\./, "breadth"], [/^funds\./, "funds"],
-    [/^tide\.(?:low|lowAt|high|highAt|range|run|runTimes)$/, "path"], [/^tide\./, "tide"], [/^vol\.(?:median|up|down)$/, "iv"], [/^vol\.corr/, "corr"], [/^vol\./, "term"],
-    [/^dealers\.(?:spy|trade)/, "gamma"], [/^dealers\.qqq/, "gammaq"], [/^sectors\./, "sectors"], [/^flagged\./, "flagged"], [/^groups\./, "groups"], [/^calendar\./, "calendar"],
+    [/^index\./, "index"], [/^breadth\.(?:five|fiveCap|fiveChance|fivePlace|lead|leadShare|leadDay|leadChance|leadPlace)$/, "five"], [/^breadth\./, "breadth"], [/^funds\./, "funds"],
+    [/^tide\.(?:low|lowAt|high|highAt|range|run|runTimes)$/, "path"], [/^tide\./, "tide"], [/^vol\.(?:median|up|down|usual|extra)$/, "iv"], [/^vol\.corr/, "corr"], [/^vol\./, "term"],
+    [/^dealers\.(?:spy|trade)/, "gamma"], [/^dealers\.qqq/, "gammaq"], [/^sectors\./, "sectors"], [/^rates\./, "rates"], [/^flagged\./, "flagged"], [/^groups\./, "groups"], [/^calendar\./, "calendar"],
   ];
   const has = (o, k) => typeof k === "string" && Object.hasOwn(o, k), holds = (kind, art) => Boolean(has(P, kind) && (has(NEEDS, kind) ? NEEDS[kind](art || {}) : art && art[kind]));
-  const ALSO = Object.freeze({ path: /^tide\.net$/, breadth: /^index\.day$/, sectors: /^index\.day$/ });
+  const ALSO = Object.freeze({ path: /^tide\.net$/, breadth: /^index\.day$/, sectors: /^index\.day$/, iv: /^breadth\.n$/ });
   const kindOf = (id, art, near = null) => { const hit = KIND.find(([re]) => re.test(id)), k = hit ? hit[1] : null; return has(ALSO, near) && ALSO[near].test(id) && holds(near, art) ? near : k && holds(k, art) ? k : null; };
+
+  const bitsOf = (hex) => [...String(hex || "")].flatMap((ch) => { const v = parseInt(ch, 16) || 0; return [v >> 3 & 1, v >> 2 & 1, v >> 1 & 1, v & 1]; });
+  function often(host, W, H, { on, over }) {
+    const lit = bitsOf(on), known = bitsOf(over), first = known.indexOf(1), end = known.lastIndexOf(1) + 1;
+    if (first < 0 || end - first < 2) return null;
+    const svg = LX.svgIn(host, W, H), step = (W - 5) / (end - first), X = (i) => step * (i - first + 0.5), held = lit.flatMap((v, i) => (v && known[i] ? [i] : []));
+    s("path", { class: "mr-year", "stroke-width": f1(clamp(step * 0.6, 0.6, 2)), d: known.map((v, i) => (v && !lit[i] ? "M" + f1(X(i)) + " " + f1(H / 2 - 1.5) + "v3" : "")).join("") }, svg);
+    if (held.length) beam(svg, held.map((i) => "M" + f1(X(i)) + " 1V" + f1(H - 1)).join(""), { tone: "white", w: clamp(step * 0.8, 1, 2.4), k: 0.35, cap: "butt" });
+    beam(svg, "M" + f1(W - 1.5) + " 0V" + H, { tone: "ice", w: 2, k: 1, cap: "butt" });
+    return { svg, held: held.length, n: known.filter(Boolean).length };
+  }
 
   function draw(host, W, H, { kind, art, facts, ids, slot, label = "" }) {
     const svg = LX.svgIn(host, W, H, label), c = ground(svg, W, H, facts, new Set(ids.filter((id) => facts[id])), slot);
@@ -484,5 +539,5 @@
     return { svg, marks: c.marks };
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { marketArt: Object.freeze({ draw, kindOf, holds, said: (kind) => SAID[kind] || "", kinds: Object.freeze(Object.keys(P)), wide }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { marketArt: Object.freeze({ draw, often, kindOf, holds, said: (kind) => SAID[kind] || "", kinds: Object.freeze(Object.keys(P)), wide }) }));
 })();

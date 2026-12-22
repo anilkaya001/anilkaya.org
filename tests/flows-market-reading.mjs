@@ -1,8 +1,9 @@
 import { mulberry32 } from "../shared/flows-stats.js";
-import { buildMarketDossier, marketIndex } from "../shared/flows-market-dossier.js";
+import { SESSION_DAYS, sessionIndex } from "../shared/flows-calendar.js";
+import { MARKET_KINDS, buildMarketDossier, marketIndex } from "../shared/flows-market-dossier.js";
 import * as T from "../shared/flows-market-themes.js";
 import * as R from "../shared/flows-market-reading.js";
-import * as A from "../shared/flows-market-ask.js";
+import * as O from "../shared/flows-market-often.js";
 import { sentencesOf } from "../shared/flows-reading.js";
 import { WORLDS, marketWorld } from "./lib/market-worlds.mjs";
 import { mini } from "./lib/market-mini.mjs";
@@ -13,6 +14,7 @@ const fails = [];
 const ok = (c, m) => { checks++; if (!c) fails.push(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + ": " + JSON.stringify(a) + " is not " + JSON.stringify(b));
 const codes = (d, M = T) => M.heldThemes(d).map((t) => t.code);
+const words = (t) => String(t).trim().split(/\s+/).filter(Boolean).length;
 
 const worlds = Object.entries(WORLDS).map(([name, w]) => { const m = marketWorld(w.spec); return { name, ...w, d: buildMarketDossier(m.input, { session: m.session, generatedAt: "2026-12-18T22:30:00.000Z" }) }; });
 
@@ -34,36 +36,40 @@ function worldBattery(M) {
   for (const k of half.missing) ok(half.d.packets[k].status === "withheld", "half the packets are missing: " + k);
 }
 
-const rise = { "index.day": 0.014, "index.times": 1.2, "index.spyDay": 0.01, "index.spyTimes": 1.1 }, fall = { "index.day": -0.014, "index.times": 1.2, "index.spyDay": -0.01, "index.spyTimes": 1.1 };
+const rise = { "index.day": 0.014, "index.times": 1.3, "index.month": 1.3, "index.spyDay": 0.01, "index.spyTimes": 1.1, "index.spyMonth": 1.1 }, fall = { "index.day": -0.014, "index.times": 1.3, "index.month": 1.3, "index.spyDay": -0.01, "index.spyTimes": 1.1, "index.spyMonth": 1.1 };
+const at = (id, p) => ({ places: { [id]: p } }), book = (now, before, gap = null) => ({ "dealers.spyGamma": now, "dealers.spyBefore": before, "dealers.spyFlip": 500, "dealers.spyGap": gap ?? (now > 0 ? 1.2 : -1.2) });
+const turn = (day, net, lean, p, name = "Energy") => ({ "sectors.turn": name, "sectors.turnDay": day, "sectors.turnNet": net, "sectors.turnLean": lean, "sectors.turnSame": 0.7, places: { "sectors.turnLean": p } });
 const LINES = [
-  ["broad-rise", { ...rise, "breadth.up": 0.62, "breadth.down": 0.37 }, [{ "breadth.up": 0.619 }, { "index.times": 0.349 }, { "index.day": -0.01 }, { "breadth.up": null }]],
-  ["broad-fall", { ...fall, "breadth.up": 0.37, "breadth.down": 0.62 }, [{ "breadth.down": 0.619 }, { "index.times": 0.349 }, { "index.day": 0.01 }]],
-  ["narrow-rise", { ...rise, "breadth.up": 0.48, "breadth.down": 0.51 }, [{ "breadth.up": 0.481 }, { "index.times": 0.349 }, { "index.day": -0.01 }]],
+  ["broad-rise", { ...rise, "breadth.up": 0.65, "breadth.down": 0.34 }, [{ "breadth.up": 0.649 }, { "index.times": 0.349 }, { "index.day": 0.0024 }, { "index.day": -0.01 }, { "breadth.up": null }]],
+  ["broad-fall", { ...fall, "breadth.up": 0.34, "breadth.down": 0.65 }, [{ "breadth.down": 0.649 }, { "index.times": 0.349 }, { "index.day": -0.0024 }, { "index.day": 0.01 }]],
+  ["narrow-rise", { ...rise, "breadth.up": 0.48, "breadth.down": 0.51 }, [{ "breadth.up": 0.481 }, { "index.times": 0.349 }, { "index.day": 0.0024 }, { "index.day": -0.01 }]],
   ["narrow-fall", { ...fall, "breadth.up": 0.52, "breadth.down": 0.47 }, [{ "breadth.up": 0.519 }, { "index.times": 0.349 }, { "index.day": 0.01 }]],
   ["half-rise", { ...rise, "index.times": 0.7, "breadth.up": 0.55, "breadth.down": 0.44 }, [{ "breadth.up": 0.551 }, { "breadth.up": 0.48 }, { "index.times": 0.699 }, { "index.day": -0.01 }, { "breadth.up": null }]],
   ["half-rise", { ...rise, "breadth.up": 0.481, "breadth.down": 0.51 }, [{ "breadth.up": 0.479 }]],
   ["half-fall", { ...fall, "index.times": 0.7, "breadth.up": 0.44, "breadth.down": 0.55 }, [{ "breadth.down": 0.551 }, { "index.times": 0.699 }, { "index.day": 0.01 }, { "breadth.down": null }]],
   ["half-fall", { ...fall, "breadth.up": 0.519, "breadth.down": 0.45 }, [{ "breadth.up": 0.52 }, { "breadth.down": 0.449 }]],
-  ["plain-rise", { ...rise, "index.times": 0.7, "breadth.up": 0.551, "breadth.down": 0.44 }, [{ "breadth.up": 0.55 }, { "breadth.up": 0.62 }, { "index.times": 0.699 }, { "index.day": -0.01 }, { "breadth.up": null }]],
-  ["plain-fall", { ...fall, "index.times": 0.7, "breadth.up": 0.44, "breadth.down": 0.551 }, [{ "breadth.down": 0.55 }, { "breadth.down": 0.62 }, { "index.times": 0.699 }, { "index.day": 0.01 }]],
-  ["rise-unpaid", { ...rise, "tide.net": -4e7, "tide.year": 0.44 }, [{ "tide.net": 4e7 }, { "tide.year": 0.51 }, { "index.times": 0.699 }, { "index.day": -0.01 }, { "tide.year": null }]],
+  ["plain-rise", { ...rise, "index.times": 0.7, "breadth.up": 0.551, "breadth.down": 0.44 }, [{ "breadth.up": 0.55 }, { "breadth.up": 0.65 }, { "index.times": 0.699 }, { "index.day": -0.01 }, { "breadth.up": null }]],
+  ["plain-fall", { ...fall, "index.times": 0.7, "breadth.up": 0.44, "breadth.down": 0.551 }, [{ "breadth.down": 0.55 }, { "breadth.down": 0.65 }, { "index.times": 0.699 }, { "index.day": 0.01 }]],
+  ["rise-unpaid", { ...rise, "tide.net": -4e7, "tide.year": 0.5, "tide.size": 0.2 }, [{ "tide.net": 4e7 }, { "tide.year": 0.501 }, { "tide.size": 0.199 }, { "index.times": 0.699 }, { "index.day": -0.01 }, { "tide.year": null }]],
   ["rise-unpaid", { ...rise, "tide.net": 1e7, "tide.year": 0.35 }, [{ "tide.year": 0.351 }]],
-  ["fall-bought", { ...fall, "tide.net": 9e7, "tide.year": 0.5 }, [{ "tide.net": -1e6 }, { "tide.year": 0.499 }, { "index.times": 0.699 }, { "index.day": 0.01 }]],
-  ["premium-alone", { "index.times": 0.34, "tide.year": 0.85, "tide.net": 4e8 }, [{ "tide.year": 0.849 }, { "index.times": 0.35 }, { "index.spyTimes": 0.7 }]],
+  ["rise-unpaid", { ...rise, "tide.net": -1e6, "tide.year": 0.35, "tide.size": 0.05 }, [{ "tide.year": 0.351 }]],
+  ["fall-bought", { ...fall, "tide.net": 9e7, "tide.year": 0.5, "tide.size": 0.2 }, [{ "tide.net": -1e6 }, { "tide.year": 0.499 }, { "tide.size": 0.199 }, { "index.times": 0.699 }, { "index.day": 0.01 }]],
+  ["premium-alone", { "index.times": 0.34, "tide.year": 0.85, "tide.net": 4e8 }, [{ "tide.year": 0.849 }, { "tide.net": -4e8 }, { "tide.size": 0.199 }, { "index.times": 0.35 }, { "index.spyTimes": 0.7 }]],
   ["premium-alone", { "tide.year": 0.15, "tide.net": -4e8 }, [{ "tide.year": 0.151 }]],
-  ["premium-with", { ...rise, "tide.year": 0.85, "tide.net": 4e8 }, [{ "tide.year": 0.849 }, { "index.times": 0.699 }, { "tide.net": -4e8 }]],
-  ["premium-with", { ...fall, "tide.year": 0.15, "tide.net": -4e8 }, [{ "tide.year": 0.151 }]],
-  ["premium-ran", { "index.day": 0.001, "tide.run": -4e8, "tide.runTimes": 1.2, "tide.range": 0.12 }, [{ "tide.runTimes": 1.19 }, { "tide.range": 0.13 }, { "index.day": -0.014, "index.times": 1 }]],
+  ["premium-with", { ...rise, "tide.year": 0.9, "tide.net": 4e8 }, [{ "tide.year": 0.899 }, { "tide.size": 0.199 }, { "index.times": 0.699 }, { "tide.net": -4e8 }]],
+  ["premium-with", { ...fall, "tide.year": 0.1, "tide.net": -4e8 }, [{ "tide.year": 0.101 }]],
+  ["premium-ran", { "tide.run": -4e8, "tide.runTimes": 1.2, "tide.range": 0.12 }, [{ "tide.runTimes": 1.19 }, { "tide.range": 0.13 }, { "index.day": -0.014, "index.times": 1 }]],
   ["vol-with-rise", { ...rise, "vol.median": 0.3, "vol.up": 0.6, "vol.down": 0.38 }, [{ "vol.median": 0.29 }, { "vol.up": 0.599 }, { "index.day": -0.01 }, { "index.times": 0.349 }]],
   ["calm-fall", { ...fall, "vol.median": -0.3, "vol.up": 0.38, "vol.down": 0.6 }, [{ "vol.median": -0.29 }, { "vol.down": 0.599 }, { "index.day": 0.01 }]],
-  ["vol-alone", { "vol.median": 1, "vol.up": 0.7, "vol.down": 0.28 }, [{ "vol.median": 0.99 }, { "vol.up": 0.699 }, { "index.times": 0.35 }]],
-  ["relief", { ...rise, "vol.median": -1, "vol.up": 0.28, "vol.down": 0.7 }, [{ "vol.median": -0.99 }, { "vol.median": 1.2 }, { "vol.down": 0.699 }, { "index.times": 0.699 }]],
-  ["stress", { ...fall, "vol.median": 1, "vol.up": 0.7, "vol.down": 0.28 }, [{ "vol.median": 0.99 }, { "vol.up": 0.699 }, { "index.times": 0.699 }]],
-  ["pinned", { "dealers.spyGamma": 3e9, "dealers.spyFlip": 500, "dealers.spyGap": 0.5 }, [{ "dealers.spyGap": 0.49 }, { "dealers.spyGamma": -3e9 }, { "index.times": 0.35 }]],
-  ["short-gamma", { "index.day": -0.01, "index.times": 0.9, "index.spyTimes": 1, "dealers.spyGamma": -2e9 }, [{ "index.spyTimes": 0.99 }, { "dealers.spyGamma": 2e9 }]],
-  ["rotation", { "sectors.bestDay": 0.012, "sectors.worstDay": -0.009, "sectors.spread": 2 }, [{ "sectors.spread": 1.99 }, { "sectors.worstDay": -0.004 }, { "sectors.bestDay": 0.004 }, { "index.times": 0.7 }, { "breadth.up": 0.66 }]],
-  ["one-name", { ...rise, "breadth.leadShare": 0.25, refs: { "breadth.leadShare": 0.08 } }, [{ "breadth.leadShare": 0.249 }, { refs: { "breadth.leadShare": 0.09 } }, { "index.times": 0.349 }, { "breadth.leadDay": -0.004 }]],
-  ["sector-against", { ...rise, "sectors.turn": "Energy", "sectors.turnDay": 0.01, "sectors.turnNet": -9e7, "sectors.turnShare": 0.2 }, [{ "sectors.turnShare": 0.199 }, { "sectors.turnDay": 0.0099 }, { "sectors.turn": null }]],
+  ["vol-alone", { "vol.median": 1, "vol.up": 0.7, "vol.down": 0.28, ...at("vol.extra", 0.8) }, [{ "vol.median": 0.99 }, { "vol.up": 0.699 }, { "index.times": 0.35 }, at("vol.extra", 0.79)]],
+  ["relief", { ...rise, "vol.median": -0.3, "vol.up": 0.38, "vol.down": 0.6, ...at("vol.extra", 0.2) }, [at("vol.extra", 0.201), { "vol.median": -0.29 }, { "vol.down": 0.599 }, { "index.times": 0.699 }, { "index.day": -0.01 }, { "vol.extra": null }]],
+  ["stress", { ...fall, "vol.median": 0.3, "vol.up": 0.6, "vol.down": 0.38, ...at("vol.extra", 0.8) }, [at("vol.extra", 0.799), { "vol.median": 0.29 }, { "vol.up": 0.599 }, { "index.times": 0.699 }, { "index.day": 0.01 }, { "vol.extra": null }]],
+  ["pinned", book(4e9, 1e9, 0.5), [{ "dealers.spyGap": 0.49 }, { "dealers.spyGamma": -4e9 }, { "dealers.spyBefore": 9.9e8 }, { "dealers.spyBefore": -4e9 }, { "dealers.spyBefore": null }, { "index.times": 0.35 }]],
+  ["short-gamma", { ...book(-4e9, -1e9), "index.day": -0.01, "index.times": 0.9, "index.spyDay": -0.012, "index.spyTimes": 1.25, "index.spyMonth": 1.25 }, [{ "index.spyTimes": 1.249 }, { "index.spyMonth": 1.249 }, { "index.spyMonth": null }, { "index.spyDay": -0.0024 }, { "dealers.spyBefore": -9.9e8 }, { "dealers.spyBefore": 1e9 }, { "dealers.spyGamma": 4e9 }]],
+  ["rotation", { "sectors.bestDay": 0.012, "sectors.worstDay": -0.009, ...at("sectors.spread", 0.8) }, [at("sectors.spread", 0.799), { "sectors.worstDay": -0.004 }, { "sectors.bestDay": 0.004 }, { "index.times": 0.7 }, { "breadth.up": 0.66 }]],
+  ["one-name", { ...rise, "breadth.up": 0.6, "breadth.down": 0.39, "breadth.leadPlace": 0.9, "breadth.leadDay": 0.08 }, [{ "breadth.leadPlace": 0.899 }, { "index.times": 0.349 }, { "breadth.leadDay": -0.004 }, { "breadth.up": 0.65, "breadth.down": 0.34 }]],
+  ["sector-against", { ...rise, ...turn(0.01, -9e7, -0.05, 0.2) }, [{ places: { "sectors.turnLean": 0.201 } }, { "sectors.turnDay": 0.0099 }, { "sectors.turnNet": 9e7 }, { "sectors.turn": null }]],
+  ["sector-against", { ...fall, ...turn(-0.01, 9e7, 0.05, 0.8) }, [{ places: { "sectors.turnLean": 0.799 } }]],
   ["quiet", {}, [{ "breadth.up": 0.62 }, { "vol.median": 0.3 }, { "tide.year": 0.81 }, { "index.times": 0.35 }]],
   ["event-ahead", { "calendar.releaseIn": 1, "index.times": 0.69 }, [{ "calendar.releaseIn": 2 }, { "index.times": 0.7 }, { "calendar.release": null }]],
 ];
@@ -82,12 +88,46 @@ function lineBattery(M) {
   eq([...new Set(LINES.map((l) => l[0]))].sort(), [...T.THEME_CODES].sort(), "every pattern is held to its lines");
 }
 
-const some = { "breadth.up": 0.4, "breadth.down": 0.59 }, up = { ...rise, "breadth.up": 0.7, "breadth.down": 0.29 }, calm = { "vol.median": -1.2, "vol.up": 0.2, "vol.down": 0.75 }, short = { "dealers.spyGamma": -4e9, "dealers.spyFlip": 505, "dealers.spyGap": -1.3 };
-const apart = { "sectors.bestDay": 0.012, "sectors.worstDay": -0.009, "sectors.spread": 2.4 }, dear = { "vol.median": 1.2 }, SMALL = "Sectors went separate ways while the index ";
+const flags = (n, on) => O.hexOf(Uint8Array.from({ length: n }, (_, i) => (on(i) ? 1 : 0)));
+const FROM = SESSION_DAYS[sessionIndex("2026-12-18") - 249];
+const pastOf = (held, n = 249, m = 60) => ({ from: FROM, n, seen: flags(n, () => true), m, priced: flags(n, (i) => i >= n - m), held });
+const broad = { ...rise, "breadth.up": 0.7, "breadth.down": 0.29 };
+function oftenBattery(M, H) {
+  const bad = [], need = (c, m) => { if (!c) bad.push(m); }, same = (a, b, m) => need(JSON.stringify(a) === JSON.stringify(b), m + ": " + JSON.stringify(a));
+  const p = pastOf({ "broad-rise": flags(249, (i) => i % 10 === 3), relief: flags(249, (i) => i % 20 === 3) }), rate = (past, codes) => { const o = H.oftenOf(past, codes); return o && { k: o.k, n: o.n, last: o.last }; };
+  same([H.oftenOf(p, ["broad-rise", "relief"]).on, H.oftenOf(p, ["broad-rise", "relief"]).over, H.oftenOf(p, ["broad-rise"]).over], [flags(249, (i) => i >= 189 && i % 20 === 3), p.priced, p.seen], "THE SESSIONS IT HELD ON, AND THE ONES COUNTED, one by one for the picture");
+  same(rate(p, ["broad-rise"]), { k: 25, n: 249, last: SESSION_DAYS[sessionIndex(FROM) + 243] }, "one pattern: how often and when last");
+  same(rate(p, ["relief"]), { k: 3, n: 60, last: SESSION_DAYS[sessionIndex(FROM) + 243] }, "A PATTERN ON VOLATILITY COUNTS ONLY THE SESSIONS THAT HAVE ONE");
+  same(rate(p, ["broad-rise", "relief"]), { k: 3, n: 60, last: SESSION_DAYS[sessionIndex(FROM) + 243] }, "two patterns: the sessions both held");
+  same(rate(p, ["narrow-rise"]), { k: 0, n: 249, last: null }, "a pattern that never held");
+  need(H.oftenOf(p, ["pinned"]) === null && H.oftenOf(p, ["broad-rise", "pinned"]) === null && H.oftenOf(p, []) === null && H.oftenOf(null, ["quiet"]) === null, "no rate for a pattern the past does not hold");
+  need(H.oftenOf({ ...p, m: 39 }, ["relief"]) === null && H.oftenOf({ ...p, n: 39 }, ["broad-rise"]) === null, "UNDER FORTY SESSIONS NO RATE IS GIVEN");
+  const dossier = (k, slot = "night") => mini(broad, { slot, past: { night: pastOf({ "broad-rise": flags(249, (i) => i < k) }), close: pastOf({}) } });
+  need(codes(dossier(49), M).includes("broad-rise") && !codes(dossier(50), M).includes("broad-rise"), "A PATTERN THAT HELD ON MORE THAN A FIFTH OF ITS YEAR IS NO STORY");
+  need(codes(dossier(120, "close"), M).includes("broad-rise") && H.pastOn(dossier(9, "close")) !== H.pastOn(dossier(9)) && Object.keys(H.pastOn(dossier(9, "close")).held).length === 0, "a live reading is counted on its own names' closes");
+  return bad;
+}
+{
+  const bad = oftenBattery(T, O);
+  ok(!bad.length, "HOW OFTEN A PATTERN HELD: " + bad.join("; "));
+  checks += 10;
+  const past = { night: pastOf({ "broad-rise": flags(249, (i) => i % 10 === 3) }), close: pastOf({}) }, one = R.marketFallback(mini(broad, { past })), none = R.marketFallback(mini({ ...rise, "breadth.up": 0.4, "breadth.down": 0.59 }, { past }));
+  eq([one.often && one.often.text, none.often && none.often.text], ["This held at 25 of the past 249 closes, last on Dec 10.", "This has not held at any of the past 249 closes."], "said beside the claim, with its last day");
+  const both = R.marketFallback(mini({ ...broad, "vol.median": -1.2, "vol.up": 0.2, "vol.down": 0.75, ...at("vol.extra", 0.1) }, { past: { night: pastOf({ "broad-rise": flags(249, (i) => i % 10 === 3), relief: flags(249, (i) => i % 20 === 3) }) } }));
+  eq([both.thesis.also, both.often && both.often.text], ["broad-rise", "Both held at 3 of the past 60 closes, last on Dec 10."], "two patterns are counted together");
+  ok(!R.marketFallback(mini(broad, { slot: "mid", past })).often && !R.marketFallback(mini(book(4e9, 3e9, 1), { past })).often && !R.marketFallback(mini(broad)).often, "no rate at mid-session, for a pattern with no past, or with none stored");
+  const OFTEN_PLANTS = [["often", "the picture lights every session counted", "{ on[i] = 1; k += 1;", "{ k += 1;"], ["often", "a rate over sessions nobody measured", "const vol = known.some((c) => VOL_CODES.includes(c))", "const vol = false"], ["often", "either pattern counts as both", "known.every((c) => bit(", "known.some((c) => bit("], ["often", "the last day is the first", "k += 1; last = SESSION_DAYS[from + i];", "k += 1; last ??= SESSION_DAYS[from + i];"], ["often", "ten sessions are a year", "OFTEN_LEAST = 40", "OFTEN_LEAST = 10"], ["often", "a live reading is counted on the night's names", "obj(dossier).slot === \"night\" ? \"night\" : \"close\"", "\"night\""], ["themes", "a pattern of every other day is a story", "|| (rate && rate.k > LINES.often * rate.n)", ""]];
+  for (const [file, name, a, b] of OFTEN_PLANTS) { const M = await loadMutated("shared/flows-market-" + file + ".js", [[a, b]]); ok(oftenBattery(file === "themes" ? M : T, file === "often" ? M : O).length > 0, "a planted wrong rate passes: " + name); }
+}
+
+const some = { "breadth.up": 0.4, "breadth.down": 0.59 }, calm = { "vol.median": -1.2, "vol.up": 0.2, "vol.down": 0.75, ...at("vol.extra", 0.1) }, dear = { "vol.median": 1.2, "vol.up": 0.75, "vol.down": 0.2, ...at("vol.extra", 0.9) }, short = { ...book(-4e9, -2e9), "index.spyDay": -0.02, "index.spyTimes": 2.2, "index.spyMonth": 1.6 };
+const apart = { "sectors.bestDay": 0.012, "sectors.worstDay": -0.009, "sectors.spread": 2.4, ...at("sectors.spread", 0.9) }, WENT = "Sectors went separate ways while the Nasdaq 100 ";
 const PHRASES = [
-  [apart, "rotation", SMALL + "barely moved."], [{ ...apart, "index.times": 0.349 }, "rotation", SMALL + "barely moved."], [{ ...apart, "index.times": 0.35 }, "rotation", SMALL + "made a small move."], [{ ...apart, "index.times": 0.699, "index.spyTimes": 0.99 }, "rotation", SMALL + "made a small move."], [{ ...apart, "index.times": 0.1, "index.spyTimes": 0.8 }, "rotation", SMALL + "barely moved."],
-  [{ ...rise, ...calm, "vol.up": 0.28, "vol.down": 0.7 }, "relief", "The index rose, and options broadly priced less movement."], [{ ...rise, ...calm, "vol.up": 0.1, "vol.down": 0.899 }, "relief", "The index rose, and options broadly priced less movement."], [{ ...rise, ...calm, "vol.up": 0.09, "vol.down": 0.9 }, "relief", "The index rose, and options priced less movement almost everywhere."],
-  [{ ...fall, ...dear, "vol.up": 0.7, "vol.down": 0.28 }, "stress", "The index fell, and options broadly priced more movement."], [{ ...fall, ...dear, "vol.up": 0.899, "vol.down": 0.1 }, "stress", "The index fell, and options broadly priced more movement."], [{ ...fall, ...dear, "vol.up": 0.9, "vol.down": 0.09 }, "stress", "The index fell, and options priced more movement almost everywhere."],
+  [apart, "rotation", WENT + "barely moved."], [{ ...apart, "index.times": 0.349 }, "rotation", WENT + "barely moved."], [{ ...apart, "index.times": 0.35 }, "rotation", WENT + "made a small move."], [{ ...apart, "index.times": 0.699, "index.spyTimes": 0.99 }, "rotation", WENT + "made a small move."],
+  [{ ...rise, ...calm }, "relief", "Implied volatility fell more than such a rise in the Nasdaq 100 usually brings."], [{ ...fall, ...dear }, "stress", "Implied volatility rose more than such a fall in the Nasdaq 100 usually brings."],
+  [{ ...rise, "tide.net": -4e7, "tide.year": 0.3 }, "rise-unpaid", "The Nasdaq 100 rose while option premium leaned the other way."], [{ ...rise, "tide.net": -4e6, "tide.year": 0.3, "tide.size": 0.1 }, "rise-unpaid", "The Nasdaq 100 rose, and option premium hardly followed."], [{ ...rise, "tide.net": 4e6, "tide.year": 0.3 }, "rise-unpaid", "The Nasdaq 100 rose, and option premium hardly followed."],
+  [{ ...rise, "tide.net": 4e8, "tide.year": 0.95 }, "premium-with", "Option premium went with the rise, harder than on nine days in ten."], [{ ...fall, "tide.net": -4e8, "tide.year": 0.05 }, "premium-with", "Option premium went with the fall, harder than on nine days in ten."],
+  [{ ...fall, ...short }, "short-gamma", "SPY fell further than usual, with dealers short gamma at both closes."], [book(4e9, 4e9), "pinned", "The Nasdaq 100 barely moved, with dealers long SPY gamma at both closes."],
 ];
 const phraseBattery = (M) => PHRASES.map(([over, code, want]) => { const d = mini(over), t = M.heldThemes(d).find((x) => x.code === code), said = t ? M.thesisOf(t, M.marketReader(d)) : code + " does not hold"; return said === want ? null : said + " and not " + want; }).filter(Boolean);
 {
@@ -96,74 +136,86 @@ const phraseBattery = (M) => PHRASES.map(([over, code, want]) => { const d = min
   checks += PHRASES.length;
 }
 const DUETS = [
-  [{ ...up, ...calm }, "The index rose with most stocks, and options broadly priced less movement."],
-  [{ ...up, ...calm, "vol.up": 0.08, "vol.down": 0.9 }, "The index rose with most stocks, and options priced less movement almost everywhere."],
-  [{ ...fall, ...some, "tide.net": 9e7, "tide.year": 0.8, "vol.median": 1.2, "vol.up": 0.75, "vol.down": 0.2 }, "The index fell while option premium leaned bullish, and options broadly priced more movement."],
-  [{ ...fall, "tide.net": 9e7, "tide.year": 0.8, "vol.median": 1.2, "vol.up": 0.75, "vol.down": 0.2 }, "The index fell while only about half of stocks did, and option premium leaned bullish."],
-  [{ ...rise, "breadth.up": 0.4, "breadth.down": 0.59, "tide.net": 1e7, "tide.year": 0.3 }, "The index rose while most stocks did not, and option premium hardly followed."],
-  [{ ...rise, "breadth.up": 0.7, "breadth.down": 0.29, "tide.net": 1e7, "tide.year": 0.3 }, "The index rose with most stocks, but option premium hardly followed."],
-  [{ ...rise, "breadth.up": 0.5, "breadth.down": 0.49, "tide.net": -4e7, "tide.year": 0.3 }, "The index rose while only about half of stocks did, and option premium leaned the other way."],
-  [{ ...fall, ...short, "index.spyDay": -0.02, "index.spyTimes": 2.2, "breadth.up": 0.46, "breadth.down": 0.53, "tide.net": -4e7, "tide.year": 0.4 }, "SPY fell further than usual with dealers short gamma, though only about half of stocks fell."],
-  [{ "dealers.spyGamma": 3e9, "dealers.spyFlip": 500, "dealers.spyGap": 1, "tide.year": 0.9, "tide.net": 3e8 }, "The index barely moved with dealers long gamma, though option premium leaned bullish."],
-  [{ ...fall, ...some, ...short, "index.spyDay": -0.02, "index.spyTimes": 2.2, "tide.net": -4e8, "tide.year": 0.1 }, "SPY fell further than usual with dealers short gamma, and option premium went with the move."],
-  [{ ...fall, ...short, "index.spyDay": 0.02, "index.spyTimes": 2.2, "tide.net": -4e8, "tide.year": 0.1 }, null],
-  [{ ...up, ...calm, "sectors.turn": "Energy", "sectors.turnDay": 0.03, "sectors.turnNet": -9e7, "sectors.turnShare": 0.5 }, null],
-  [{ "index.day": 0.001, "tide.year": 0.05, "tide.net": -4e8, "tide.run": -4e8, "tide.runTimes": 2, "tide.range": 0.02 }, null],
-  [{ ...up }, null],
+  [{ ...broad, ...calm }, "The Nasdaq 100 rose with most stocks, and implied volatility fell more than usual."],
+  [{ ...fall, ...some, "tide.net": 9e7, "tide.year": 0.8, ...dear }, "The Nasdaq 100 fell while option premium leaned bullish, and implied volatility rose more than usual."],
+  [{ ...fall, "breadth.up": 0.48, "breadth.down": 0.5, "tide.net": 9e7, "tide.year": 0.8 }, "The Nasdaq 100 fell with only about half of stocks, and option premium leaned bullish."],
+  [{ ...rise, "breadth.up": 0.4, "breadth.down": 0.59, "tide.net": 1e7, "tide.year": 0.3 }, "The Nasdaq 100 rose while most stocks did not, and option premium hardly followed."],
+  [{ ...broad, "tide.net": 1e7, "tide.year": 0.3 }, "The Nasdaq 100 rose with most stocks, but option premium hardly followed."],
+  [{ ...rise, "breadth.up": 0.5, "breadth.down": 0.49, "tide.net": -4e7, "tide.year": 0.3 }, "The Nasdaq 100 rose with only about half of stocks, and option premium leaned the other way."],
+  [{ ...fall, ...short, "breadth.up": 0.46, "breadth.down": 0.53, "tide.net": -4e7, "tide.year": 0.4 }, "SPY fell further than usual with dealers short gamma, though only about half of stocks fell."],
+  [{ ...book(3e9, 3e9, 1), "tide.year": 0.9, "tide.net": 3e8 }, "The Nasdaq 100 barely moved with dealers long gamma, though option premium leaned bullish."],
+  [{ ...fall, ...some, ...short, "tide.net": -4e8, "tide.year": 0.05 }, "SPY fell further than usual with dealers short gamma, and option premium leaned hard the same way."],
+  [{ ...fall, ...dear, "breadth.up": 0.43, "breadth.down": 0.56, "tide.net": -4e8, "tide.year": 0.05 }, "Option premium leaned hard with the Nasdaq 100's fall, and implied volatility rose more than usual."],
+  [{ ...fall, ...short, "index.spyDay": 0.02, "tide.net": -4e8, "tide.year": 0.05 }, null],
+  [{ ...broad, ...turn(0.03, -9e7, -0.06, 0.1) }, null],
+  [{ "tide.year": 0.05, "tide.net": -4e8, "tide.run": -4e8, "tide.runTimes": 2, "tide.range": 0.02 }, null],
+  [{ ...broad }, null],
 ];
 function duetBattery(M) {
-  return DUETS.map(([over, want]) => { const d = mini(over), g = M.marketReader(d), got = M.duetOf(M.heldThemes(d, g), g); return (got && got.raw) === want ? null : JSON.stringify(got && got.raw) + " is not " + JSON.stringify(want); }).filter(Boolean);
+  const bad = DUETS.map(([over, want]) => { const d = mini(over), g = M.marketReader(d), got = M.duetOf(M.heldThemes(d, g), g); return (got && got.raw) === want ? null : JSON.stringify(got && got.raw) + " is not " + JSON.stringify(want); }).filter(Boolean);
+  for (const slot of ["night", "close"]) {
+    const g = M.marketReader(mini({}, { slot })), all = M.THEMES.flatMap((t) => [1, -1].flatMap((way) => [true, false].map((low) => ({ code: t.code, kinds: t.kinds, ids: [], hit: { way, low } }))));
+    for (const a of all) for (const b of all) { const got = a.code !== b.code ? M.duetOf([a, b], g) : null; if (got && words(got.raw) > 18) bad.push("A CLAIM OF TWO PATTERNS HAS EIGHTEEN WORDS AT MOST: " + got.raw); if (got && a.kinds[0] === b.kinds[0]) bad.push("two patterns of one packet make a claim: " + got.raw); }
+  }
+  return bad;
 }
 {
   const bad = duetBattery(T);
-  ok(!bad.length, "TWO PATTERNS OF TWO PACKETS MAKE ONE CLAIM, AND NO OTHER PAIR DOES: " + bad.join("; "));
+  ok(!bad.length, "TWO PATTERNS OF TWO PACKETS MAKE ONE CLAIM, AND NO OTHER PAIR DOES: " + bad.slice(0, 6).join("; "));
   checks += DUETS.length - 1;
 }
 
 const CLASHES = [
-  ["premium-against", "broad-rise", { ...rise, "tide.net": -4e7, "tide.year": 0.5 }, [{ "tide.net": 4e7 }, { "tide.year": 0.51 }, { "index.times": 0.349 }]],
+  ["premium-against", "broad-rise", { ...rise, "tide.net": -4e7, "tide.year": 0.5 }, [{ "tide.net": 4e7 }, { "tide.year": 0.51 }, { "tide.size": 0.19 }, { "index.times": 0.349 }]],
   ["breadth-against", "relief", { ...rise, "breadth.up": 0.48, "breadth.down": 0.51 }, [{ "breadth.up": 0.481 }, { "index.times": 0.349 }]],
   ["breadth-against", "stress", { ...fall, "breadth.up": 0.52, "breadth.down": 0.47 }, [{ "breadth.up": 0.519 }]],
   ["vol-against", "broad-rise", { ...rise, "vol.median": 0.3 }, [{ "vol.median": 0.29 }, { "vol.median": -0.3 }]],
   ["vol-stirs", "pinned", { "vol.median": 0.3, "vol.up": 0.6 }, [{ "vol.median": 0.29 }, { "vol.up": 0.599 }, { "index.times": 0.35 }]],
-  ["five-names", "broad-fall", { ...fall, "breadth.leadDay": -0.01, "breadth.five": 0.4, refs: { "breadth.five": 0.25 } }, [{ "breadth.five": 0.399 }, { "breadth.leadDay": 0.01 }]],
-  ["five-names", "relief", { ...rise, "breadth.five": 0.4, refs: { "breadth.five": 0.25 } }, [{ "breadth.five": 0.399 }, { refs: { "breadth.five": 0.26 } }, { "breadth.leadDay": -0.004 }]],
-  ["sector-turn", "broad-rise", { ...rise, "sectors.turn": "Energy", "sectors.turnDay": 0.005, "sectors.turnNet": -3e7, "sectors.turnShare": 0.12 }, [{ "sectors.turnShare": 0.119 }, { "sectors.turnDay": 0.0049 }]],
-  ["side-held", "broad-fall", { ...fall, "index.times": 0.7, "sectors.bestDay": 0.005 }, [{ "sectors.bestDay": 0.0049 }, { "sectors.bestDay": -0.006 }, { "index.times": 0.699 }]],
-  ["side-held", "broad-rise", { ...rise, "sectors.worstDay": -0.005 }, [{ "sectors.worstDay": -0.0049 }, { "sectors.worstDay": 0.006 }, { "index.day": -0.01, "sectors.bestDay": 0.004 }]],
-  ["small-apart", "vol-with-rise", { ...rise, "index.sizeGap": -1.2, "index.sizeTimes": 1 }, [{ "index.sizeTimes": 0.99 }, { "index.sizeGap": 1.2 }]],
+  ["five-names", "broad-fall", { ...fall, "breadth.leadDay": -0.01, "breadth.fivePlace": 0.9 }, [{ "breadth.fivePlace": 0.899 }, { "breadth.leadDay": 0.01 }, { "breadth.fiveChance": null }, { "index.times": 0.349 }]],
+  ["sector-turn", "broad-rise", { ...rise, ...turn(0.005, -3e7, -0.04, 0.2) }, [{ places: { "sectors.turnLean": 0.21 } }, { "sectors.turnDay": 0.0049 }, { "sectors.turnNet": 3e7 }]],
+  ["side-held", "broad-fall", { ...fall, "index.times": 0.7, "sectors.bestDay": 0.005, ...at("sectors.ahead", 0.8) }, [at("sectors.ahead", 0.79), { "sectors.bestDay": 0.0049 }, { "sectors.bestDay": -0.006 }, { "index.times": 0.699 }]],
+  ["side-held", "broad-rise", { ...rise, "sectors.worstDay": -0.005, ...at("sectors.behind", 0.8) }, [at("sectors.behind", 0.79), { "sectors.worstDay": -0.0049 }, { "sectors.worstDay": 0.006 }]],
   ["premium-leans", "rotation", { "tide.net": -3e8, "tide.year": 0.25 }, [{ "tide.year": 0.251 }, { "tide.net": 3e8 }]],
   ["premium-leans", "pinned", { "tide.net": 3e8, "tide.year": 0.75 }, [{ "tide.year": 0.749 }, { "tide.net": -3e8 }]],
   ["premium-whole", "sector-against", { ...rise, "tide.net": 9e7, "tide.year": 0.5 }, [{ "tide.year": 0.499 }, { "tide.net": -9e7 }, { "index.times": 0.349 }]],
-  ["fund-against", "broad-rise", { ...rise, "funds.spySum": -2e10, "funds.spyPlace": -2 }, [{ "funds.spyPlace": -1.99 }, { "funds.spySum": 2e10 }, { "index.times": 0.349 }, { grades: { "funds.spyPlace": 1 } }, { grades: { "funds.spySum": 1 } }, { "funds.spySum": 2e10, "funds.spyPlace": 2 }]],
-  ["fund-against", "broad-fall", { ...fall, "funds.qqqSum": 6e9, "funds.qqqPlace": 2 }, [{ "funds.qqqPlace": 1.99 }, { "funds.qqqSum": -6e9 }, { "funds.spySum": -2e10, "funds.spyPlace": -3 }]],
+  ["fund-against", "broad-rise", { ...rise, "funds.spySum": -2e10, "funds.spyPlace": 0.1 }, [{ "funds.spyPlace": 0.101 }, { "funds.spySum": 2e10 }, { "index.times": 0.349 }, { grades: { "funds.spyPlace": 1 } }, { grades: { "funds.spySum": 1 } }, { "funds.spySum": 2e10, "funds.spyPlace": 0.95 }]],
+  ["fund-against", "broad-fall", { ...fall, "funds.qqqSum": 6e9, "funds.qqqPlace": 0.9 }, [{ "funds.qqqPlace": 0.899 }, { "funds.qqqSum": -6e9 }, { "funds.spySum": -2e10, "funds.spyPlace": 0.01 }]],
   ["month-louder", "relief", { "vol.premium": -5 }, [{ "vol.premium": -4.9 }]],
   ["tide-turned", "broad-rise", { ...rise, "tide.range": 0.12, "tide.runTimes": 0.6 }, [{ "tide.range": 0.13 }, { "tide.runTimes": 0.59 }]],
-  ["gamma-loud", "rotation", { "dealers.spyGamma": -2e9 }, [{ "dealers.spyGamma": 2e9 }, { "index.times": 0.35 }]],
+  ["gamma-loud", "rotation", book(-2e9, -1e9), [{ "dealers.spyGamma": 2e9 }, { "dealers.spyBefore": 1e9 }, { "index.times": 0.35 }]],
 ];
-const ELSEWHERE = [["fund-against", { ...rise, "funds.spySum": -2e10, "funds.spyPlace": -3 }, ["pinned", "quiet", "event-ahead"]], ["month-louder", { "vol.premium": -15 }, ["rotation", "sector-against", "broad-rise", "stress"]], ["premium-leans", { "tide.net": -3e8, "tide.year": 0.1 }, ["quiet", "premium-alone", "broad-rise"]], ["five-names", { ...rise, "breadth.five": 0.6 }, ["narrow-rise", "one-name", "half-rise", "half-fall"]], ["side-held", { ...rise, "sectors.worstDay": -0.02 }, ["rotation", "sector-against", "half-rise", "narrow-rise", "one-name"]], ["side-held", { ...fall, "sectors.bestDay": 0.02 }, ["half-fall", "narrow-fall"]], ["breadth-against", { ...rise, "breadth.up": 0.46, "breadth.down": 0.53 }, ["half-rise", "narrow-rise"]], ["premium-whole", { ...rise, "tide.net": 9e7, "tide.year": 0.9 }, ["broad-rise", "premium-with", "relief"]], ["vol-against", { ...rise, "vol.median": 0.9 }, ["vol-with-rise"]]];
+const SAME = [["premium-against", { ...rise, "tide.net": -4e7, "tide.year": 0.3 }, "rise-unpaid"], ["premium-against", { ...fall, "tide.net": 9e7, "tide.year": 0.8 }, "fall-bought"], ["breadth-against", { ...rise, "breadth.up": 0.46, "breadth.down": 0.53 }, "narrow-rise"], ["breadth-against", { ...fall, "breadth.up": 0.56, "breadth.down": 0.43 }, "narrow-fall"], ["vol-against", { ...rise, "vol.median": 0.9 }, "vol-with-rise"], ["vol-stirs", { "vol.median": 1.3, "vol.up": 0.8 }, "vol-alone"], ["five-names", { ...rise, "breadth.fivePlace": 0.95 }, "one-name"], ["sector-turn", { ...rise, ...turn(0.02, -9e7, -0.06, 0.1) }, "sector-against"], ["side-held", { ...rise, "sectors.worstDay": -0.02, ...at("sectors.behind", 0.9) }, "rotation"], ["tide-turned", { ...fall, "tide.range": 0.95, "tide.runTimes": 1 }, "fall-bought"]];
+const CONTEXT = [["month-louder", { "vol.premium": -15 }, ["rotation", "sector-against", "broad-rise", "stress"]], ["premium-leans", { "tide.net": -3e8, "tide.year": 0.1 }, ["quiet", "premium-alone", "broad-rise"]], ["premium-whole", { ...rise, "tide.net": 9e7, "tide.year": 0.9 }, ["broad-rise", "premium-with", "relief"]]];
 function clashBattery(M) {
-  const bad = [], against = (over, code) => M.heldTensions(mini(over), code).map((t) => t.code);
+  const bad = [], against = (over, code) => M.heldTensions(mini(over), [code]);
   for (const [code, theme, holds, breaks] of CLASHES) {
-    if (!against(holds, theme).includes(code)) bad.push(code + " does not hold at its line under " + theme);
-    for (const b of breaks) if (against({ ...holds, ...b }, theme).includes(code)) bad.push(code + " still holds with " + JSON.stringify(b));
+    if (!against(holds, theme).some((t) => t.code === code && !t.said)) bad.push(code + " does not hold at its line under " + theme);
+    for (const b of breaks) if (against({ ...holds, ...b }, theme).some((t) => t.code === code)) bad.push(code + " still holds with " + JSON.stringify(b));
   }
-  for (const [code, over, themes] of ELSEWHERE) for (const theme of themes) if (against(over, theme).includes(code)) bad.push(code + " is said to disagree with " + theme);
+  for (const [code, over, theme] of SAME) { const t = against(over, theme).find((x) => x.code === code); if (!t || !t.said) bad.push(code + " is not known to be what " + theme + " already says"); }
+  const both = M.heldTensions(mini({ ...broad, "tide.net": -4e7, "tide.year": 0.3 }), ["broad-rise", "rise-unpaid"]).find((t) => t.code === "premium-against");
+  if (!both || !both.said) bad.push("A CLAIM OF TWO PATTERNS HAS SAID WHAT BOTH OF THEM SAY");
+  for (const [code, over, themes] of CONTEXT) for (const theme of themes) if (against(over, theme).some((t) => t.code === code)) bad.push(code + " is said to disagree with " + theme);
   return bad;
 }
 {
   const bad = clashBattery(T);
-  ok(!bad.length, "EACH DISAGREEMENT'S LINE FROM BOTH SIDES, AND ONLY WHERE IT DISAGREES: " + bad.join("; "));
-  checks += CLASHES.reduce((n, l) => n + 1 + l[3].length, 0) + ELSEWHERE.reduce((n, l) => n + l[2].length, 0);
+  ok(!bad.length, "EACH DISAGREEMENT'S LINE FROM BOTH SIDES, AND WHAT THE CLAIM ALREADY SAYS: " + bad.join("; "));
+  checks += CLASHES.reduce((n, l) => n + 1 + l[3].length, 0) + SAME.length + CONTEXT.reduce((n, l) => n + l[2].length, 0);
   eq([...new Set(CLASHES.map((l) => l[0]))].sort(), T.TENSIONS.map((t) => t.code).sort(), "every disagreement is held to its lines");
 }
 
-const OPPOSED = [["plain-rise", "broad-rise"], ["plain-rise", "half-rise"], ["plain-rise", "narrow-rise"], ["plain-fall", "broad-fall"], ["plain-fall", "half-fall"], ["plain-fall", "narrow-fall"], ["plain-rise", "quiet"], ["plain-fall", "rotation"], ["half-rise", "broad-rise"], ["half-rise", "narrow-rise"], ["half-rise", "half-fall"], ["half-fall", "broad-fall"], ["half-fall", "narrow-fall"], ["half-rise", "quiet"], ["half-fall", "pinned"], ["broad-rise", "broad-fall"], ["broad-rise", "narrow-rise"], ["broad-fall", "narrow-fall"], ["narrow-rise", "narrow-fall"], ["rise-unpaid", "fall-bought"], ["rise-unpaid", "premium-with"], ["fall-bought", "premium-with"], ["premium-alone", "premium-with"], ["premium-alone", "rise-unpaid"], ["vol-with-rise", "relief"], ["vol-with-rise", "calm-fall"], ["calm-fall", "stress"], ["relief", "stress"], ["vol-alone", "relief"], ["vol-alone", "stress"], ["pinned", "short-gamma"], ["quiet", "vol-alone"], ["quiet", "premium-alone"], ["quiet", "broad-rise"], ["quiet", "broad-fall"], ["quiet", "stress"], ["quiet", "relief"], ["pinned", "broad-rise"], ["pinned", "stress"], ["event-ahead", "premium-with"], ["rotation", "stress"]];
+const OPPOSED = [["plain-rise", "broad-rise"], ["plain-rise", "half-rise"], ["plain-rise", "narrow-rise"], ["plain-fall", "broad-fall"], ["plain-fall", "half-fall"], ["plain-fall", "narrow-fall"], ["plain-rise", "quiet"], ["plain-fall", "rotation"], ["half-rise", "broad-rise"], ["half-rise", "narrow-rise"], ["half-rise", "half-fall"], ["half-fall", "broad-fall"], ["half-fall", "narrow-fall"], ["half-rise", "quiet"], ["half-fall", "pinned"], ["broad-rise", "broad-fall"], ["broad-rise", "narrow-rise"], ["broad-fall", "narrow-fall"], ["narrow-rise", "narrow-fall"], ["rise-unpaid", "fall-bought"], ["rise-unpaid", "premium-with"], ["fall-bought", "premium-with"], ["premium-alone", "premium-with"], ["premium-alone", "rise-unpaid"], ["vol-with-rise", "relief"], ["vol-with-rise", "calm-fall"], ["calm-fall", "stress"], ["relief", "stress"], ["vol-alone", "relief"], ["vol-alone", "stress"], ["pinned", "short-gamma"], ["quiet", "vol-alone"], ["quiet", "premium-alone"], ["quiet", "broad-rise"], ["quiet", "broad-fall"], ["quiet", "stress"], ["quiet", "relief"], ["pinned", "broad-rise"], ["pinned", "stress"], ["event-ahead", "premium-with"], ["rotation", "stress"], ["one-name", "broad-rise"], ["one-name", "broad-fall"]];
 const RANKS = [
-  [{ ...fall, ...short, "index.spyDay": -0.004, "index.spyTimes": 0.4, "vol.median": 1.2, "vol.up": 0.75, "vol.down": 0.2, "sectors.turn": "Energy", "sectors.turnDay": 0.019, "sectors.turnNet": -9e7, "sectors.turnShare": 0.55 }, ["stress", "sector-against"]],
-  [{ ...rise, "vol.median": -1.2, "vol.up": 0.2, "vol.down": 0.75, "sectors.best": "Energy", "sectors.turn": "Energy", "sectors.turnDay": 0.031, "sectors.turnNet": -9e7, "sectors.turnShare": 0.45 }, ["sector-against", "relief"]],
+  [{ ...fall, ...dear, ...turn(0.019, -9e7, -0.09, 0.05), places: { "vol.extra": 0.95, "sectors.turnLean": 0.05 } }, ["stress", "sector-against"]],
+  [{ ...rise, ...calm, "sectors.best": "Energy", ...turn(0.031, -9e7, -0.09, 0.02), places: { "vol.extra": 0.15, "sectors.turnLean": 0.02 } }, ["sector-against", "relief"]],
 ];
-const LED = [[{ ...fall, "sectors.worst": "Energy", "sectors.turn": "Energy", "sectors.turnDay": -0.02, "sectors.turnNet": 9e7, "sectors.turnShare": 0.3 }, "{{sectors.turn}} led the fall, and its option premium leaned the other way."], [{ "index.day": -0.0004, "index.times": 0.04, "sectors.worst": "Energy", "sectors.turn": "Energy", "sectors.turnDay": -0.02, "sectors.turnNet": 9e7, "sectors.turnShare": 0.3 }, "{{sectors.turn}} stocks fell, and their option premium leaned the other way."]];
+const LED = [
+  [{ ...fall, "sectors.worst": "Energy", ...turn(-0.02, 9e7, 0.05, 0.9) }, "{{sectors.turn}} led the fall, and its option premium leaned the other way."],
+  [{ ...fall, "sectors.worst": "Energy", ...turn(-0.0139, 9e7, 0.05, 0.9) }, "{{sectors.turn}} stocks fell, and their option premium leaned the other way."],
+  [{ ...rise, "sectors.best": "Energy", ...turn(0.0139, -9e7, -0.05, 0.1) }, "{{sectors.turn}} stocks rose, and their option premium leaned the other way."],
+  [{ "index.day": -0.0004, "index.times": 0.04, "sectors.worst": "Energy", ...turn(-0.02, 9e7, 0.05, 0.9) }, "{{sectors.turn}} stocks fell, and their option premium leaned the other way."],
+];
 function rankBattery(M) {
   const bad = [];
   for (const [over, want] of RANKS) { const got = codes(mini(over), M).filter((c) => want.includes(c)); if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(got.join(" before ") + ", not " + want.join(" before ")); }
@@ -172,29 +224,33 @@ function rankBattery(M) {
 }
 {
   const bad = rankBattery(T);
-  ok(!bad.length, "A SECTOR THAT DID NOT LEAD THE DAY STANDS BEHIND THE DAY, and nothing leads a day that did not move: " + bad.join("; "));
+  ok(!bad.length, "A SECTOR LEADS A DAY ONLY WHEN IT WENT AT LEAST AS FAR AS THE INDEX, and nothing leads a day that did not move: " + bad.join("; "));
   checks += RANKS.length + LED.length - 1;
 }
 
 const pick = (rand, xs) => xs[Math.floor(rand() * xs.length)];
 function fundsOf(rand) {
   const own = {};
-  for (const k of ["spy", "qqq", "iwm"]) if (rand() < 0.8) { const z = (rand() - 0.5) * 7; Object.assign(own, { ["funds." + k + "Sum"]: Math.round((rand() < 0.85 ? Math.sign(z) : -Math.sign(z)) * rand() * 3e10), ["funds." + k + "Place"]: z }); }
+  for (const k of ["spy", "qqq", "iwm"]) if (rand() < 0.8) { const p = rand(); Object.assign(own, { ["funds." + k + "Sum"]: Math.round((rand() < 0.85 ? Math.sign(p - 0.5) : -Math.sign(p - 0.5)) * (1e8 + rand() * 3e10)), ["funds." + k + "Place"]: p, ["funds." + k + "To"]: "Thursday" }); }
   return own;
 }
+const RATE_KEYS = ["note", "bond", "crude", "gold", "euro", "yen"];
 function randomMini(rand) {
-  const day = (rand() - 0.5) * 0.05, up = 0.1 + rand() * 0.8, iv = (rand() - 0.5) * 5, ivUp = iv > 0 ? 0.5 + rand() * 0.48 : 0.5 - rand() * 0.48, year = rand(), net = Math.round((year - 0.45) * 6e8), hi = rand() * 0.04, lo = -rand() * 0.03, gamma = (rand() - 0.5) * 8e9, gap = (rand() - 0.5) * 6, turn = (rand() - 0.5) * 0.05, spy = day * (0.4 + rand() * 0.8);
-  const best = pick(rand, ["Energy", "Technology"]), worst = pick(rand, ["Utilities", "Healthcare"]), range = rand(), run = (range < 0.5 ? -1 : 1) * rand() * 7e8, list = (rand() < 0.7 ? 1 : -1) * day, mean = (rand() < 0.8 ? 1 : -1) * day;
+  const slot = pick(rand, ["night", "night", "close", "mid"]), day = (rand() - 0.5) * 0.05, up = 0.1 + rand() * 0.8, iv = (rand() - 0.5) * 5, ivUp = iv > 0 ? 0.5 + rand() * 0.48 : 0.5 - rand() * 0.48, year = rand(), net = Math.round((year - 0.45) * 6e8), hi = rand() * 0.04, lo = -rand() * 0.03, gamma = (rand() - 0.5) * 8e9, turn_ = (rand() - 0.5) * 0.05, spy = day * (0.4 + rand() * 0.8);
+  const best = pick(rand, ["Energy", "Communication Services"]), worst = pick(rand, ["Utilities", "Consumer Defensive"]), range = rand(), run = (range < 0.5 ? -1 : 1) * rand() * 7e8, list = (rand() < 0.7 ? 1 : -1) * day, mean = (rand() < 0.8 ? 1 : -1) * day, lean = -Math.sign(turn_) * (0.03 + rand() * 0.1), wide = rand(), closed = slot !== "mid";
   return mini({
-    "index.day": day, "index.times": Math.abs(day) / 0.011, "index.spyDay": spy, "index.spyTimes": Math.abs(spy) / 0.009, "index.since": rand() < 0.2 ? "its largest " + (day > 0 ? "rise" : "fall") + " since Nov 12" : null, "index.sizeGap": (rand() - 0.5) * 4, "index.sizeTimes": rand() * 3,
-    "breadth.up": up, "breadth.down": 1 - up, "breadth.equal": mean * 0.7, "breadth.cap": list * 1.1, "breadth.five": 0.2 + rand() * 0.7, "breadth.leadShare": rand() * 0.6, "breadth.leadDay": list * 3,
-    "tide.net": net, "tide.year": year, "tide.since": rand() < 0.15 ? (year < 0.5 ? "its lowest since Nov 12" : "its highest since Nov 12") : null, "tide.agree": 0.5 + rand() * 0.4, "tide.range": range, "tide.run": run, "tide.runTimes": Math.abs(run) / 2.6e8, "tide.low": net - range * 3e8 - 1e6, "tide.high": net + (1 - range) * 3e8 + 1e6,
-    ...fundsOf(rand), "vol.median": iv, "vol.up": ivUp, "vol.down": 1 - ivUp, "vol.premium": (rand() - 0.6) * 20, "vol.slope": (rand() - 0.2) * 4,
-    ...(rand() < 0.7 ? { "dealers.spyGamma": gamma, "dealers.spyFlip": 480 + rand() * 40, "dealers.spyGap": gap } : {}), ...(rand() < 0.7 ? { "dealers.expiry": "Friday, Jan 15", "dealers.roll": rand() * 0.4 } : {}),
-    "sectors.best": best, "sectors.bestDay": hi, "sectors.worst": worst, "sectors.worstDay": lo, "sectors.spread": 100 * (hi - lo), ...(rand() < 0.6 ? { "sectors.turn": pick(rand, [best, worst, "Industrials"]), "sectors.turnDay": turn, "sectors.turnNet": -Math.sign(turn) * rand() * 3e8, "sectors.turnShare": rand() * 0.6 } : {}),
-    ...(rand() < 0.6 ? { "groups.lead": "SYA101, SYB202 and SYC303", "groups.leadDay": (rand() - 0.5) * 0.2, "groups.leadTimes": rand() * 3 } : {}), ...(rand() < 0.5 ? { "flagged.five": rand(), "flagged.lead": "SYA101" } : {}),
+    "index.day": day, "index.times": Math.abs(day) / 0.011, "index.month": Math.abs(day) / 0.013, "index.spyDay": spy, "index.spyTimes": Math.abs(spy) / 0.009, "index.spyMonth": Math.abs(spy) / (0.006 + rand() * 0.01), "index.since": slot === "night" && rand() < 0.2 ? "its largest " + (day > 0 ? "rise" : "fall") + " since Nov 12" : null, "index.smallDay": spy + (rand() - 0.5) * 0.02, "index.sizeGap": (rand() - 0.5) * 4, "index.sizeTimes": rand() * 3,
+    "breadth.up": up, "breadth.down": 1 - up, "breadth.equal": rand() < 0.1 ? 0.0002 : mean * 0.7, "breadth.cap": list * 1.1, "breadth.wider": closed ? wide : null, "breadth.since": slot === "night" && rand() < 0.2 ? "the most since Nov 12" : null, "breadth.five": 0.2 + rand() * 0.7, "breadth.leadShare": rand() * 0.6, "breadth.leadDay": list * 3, "breadth.fivePlace": slot === "night" ? rand() : null, "breadth.leadPlace": slot === "night" ? rand() : null,
+    "tide.net": net, "tide.year": year, "tide.size": rand(), "tide.since": rand() < 0.15 ? (year < 0.5 ? "its lowest since Nov 12" : "its highest since Nov 12") : null, "tide.agree": 0.5 + rand() * 0.4, "tide.range": range, "tide.run": run, "tide.runTimes": Math.abs(run) / 2.6e8, "tide.low": net - range * 3e8 - 1e6, "tide.high": net + (1 - range) * 3e8 + 1e6,
+    ...fundsOf(rand), "vol.median": iv, "vol.up": ivUp, "vol.down": 1 - ivUp, "vol.usual": closed && rand() < 0.8 ? -60 * day : null, "vol.extra": closed ? iv + 60 * day : null, "vol.premium": (rand() - 0.6) * 20, "vol.slope": (rand() - 0.2) * 4,
+    ...(rand() < 0.7 ? { "dealers.spyGamma": gamma, "dealers.spyBefore": gamma * (rand() * 1.4 - 0.2), "dealers.spyFlip": 480 + rand() * 40, "dealers.spyGap": (gamma > 0 ? 1 : -1) * rand() * 3 } : {}), ...(rand() < 0.7 ? { "dealers.expiry": "Friday, Jan 15", "dealers.roll": rand() * 0.4 } : {}),
+    "sectors.best": best, "sectors.bestDay": hi, "sectors.worst": worst, "sectors.worstDay": lo, "sectors.spread": 100 * (hi - lo), "sectors.wider": closed ? rand() : null, ...(rand() < 0.6 ? { "sectors.turn": pick(rand, [best, worst, "Industrials"]), "sectors.turnDay": turn_, "sectors.turnNet": Math.sign(lean) * (1e6 + rand() * 3e8), "sectors.turnLean": lean, "sectors.turnSame": 0.4 + rand() * 0.5 } : {}),
+    ...Object.fromEntries(RATE_KEYS.flatMap((k) => (rand() < 0.8 ? [["rates." + k, (rand() - 0.5) * 0.04], ["rates." + k + "Times", rand() * 2.4]] : []))),
+    ...(rand() < 0.6 ? { "groups.lead": "SYA101, SYB202 and SYC303", "groups.leadDay": (rand() - 0.5) * 0.2, "groups.leadTimes": rand() * 3 } : {}), ...(rand() < 0.5 ? { "flagged.five": rand(), "flagged.lead": "SYA101" } : {}), ...(rand() < 0.4 ? { "boards.turned": rand() } : {}),
     ...(rand() < 0.2 ? { "calendar.release": null, "calendar.releaseAt": null, "calendar.releaseIn": null } : { "calendar.releaseIn": 1 + Math.floor(rand() * 5) }), ...(rand() < 0.6 ? { "calendar.report": "SYD404", "calendar.reportAt": "Tuesday, before the open", "calendar.reportMove": rand() * 0.15 } : {}),
-  }, { slot: pick(rand, ["night", "close", "mid"]), label: pick(rand, ["Nasdaq 100", "QQQ"]) });
+    ...(slot === "night" ? {} : { grades: { "dealers.spyGamma": 1, "dealers.spyBefore": 1 } }),
+    places: { "vol.extra": rand(), "sectors.spread": rand(), "sectors.ahead": rand(), "sectors.behind": rand(), "sectors.turnLean": rand(), ...(rand() < 0.5 ? { "flagged.five": rand(), "boards.turned": rand() } : {}) },
+  }, { slot });
 }
 
 const SWEEP = 2500;
@@ -204,359 +260,247 @@ const SWEEP = 2500;
     const d = randomMini(rand), held = codes(d);
     held.forEach((c) => seen.set(c, (seen.get(c) || 0) + 1));
     for (const [a, b] of OPPOSED) if (held.includes(a) && held.includes(b)) against.add(a + " with " + b);
-    if (d.slot === "mid") for (const c of ["quiet", "pinned", "rotation", "premium-alone", "vol-alone", "event-ahead", "one-name", "premium-ran"]) if (held.includes(c)) against.add(c + " at mid-session");
+    if (d.slot === "mid") for (const c of ["quiet", "pinned", "rotation", "premium-alone", "vol-alone", "event-ahead", "one-name", "premium-ran", "relief", "stress"]) if (held.includes(c)) against.add(c + " at mid-session");
   }
   eq([...against], [], "OPPOSITE PATTERNS NEVER HOLD TOGETHER, and none that needs a finished session holds at eight in the evening");
   ok(T.THEME_CODES.filter((c) => !seen.has(c)).length <= 1, "the sweep reaches the patterns: " + T.THEME_CODES.filter((c) => !seen.has(c)).join(", "));
   checks += OPPOSED.length;
 }
 
-const PIECES = "The day's pieces do not add up to a single story.", NOTHING = " made a small move, and nothing else stood out.";
+const NOTHING = "The Nasdaq 100 made a small move, and nothing else stood out.", plainDay = { "index.day": 0.006, "index.times": 0.55, "index.spyTimes": 0.6, "breadth.up": 0.55, "breadth.down": 0.44, "vol.median": 0.1 };
 const BARE = [
-  [{ "tide.year": 0.95 }, {}, PIECES], [{ "groups.lead": "SYA101", "groups.leadDay": 0.2, "groups.leadTimes": 2 }, {}, PIECES], [{ "sectors.spread": 2, "sectors.bestDay": 0.004 }, {}, PIECES], [{ "index.spyTimes": 1.01 }, {}, PIECES],
-  [{ "funds.spySum": -2e10, "funds.spyPlace": -1.6 }, {}, PIECES], [{ "breadth.up": 0.63, "breadth.down": 0.36, "index.times": 0.34 }, {}, PIECES], [{ "breadth.up": 0.36, "breadth.down": 0.63, "index.day": -0.006, "index.times": 0.34 }, {}, PIECES], [{ "vol.median": -1, "vol.up": 0.4, "vol.down": 0.55 }, {}, PIECES], [{ "tide.year": 0.76 }, {}, PIECES], [{ "tide.year": 0.24, "tide.net": -9e7 }, {}, PIECES],
-  [{ "tide.year": 0.74, "sectors.spread": 1.9, "breadth.up": 0.61, "breadth.down": 0.38, "index.times": 0.34, "vol.median": 0.29, "funds.spySum": -2e10, "funds.spyPlace": -1.4 }, {}, "The index" + NOTHING], [{}, { slot: "close", label: "QQQ" }, "QQQ" + NOTHING], [{}, { slot: "mid" }, "So far the pieces do not add up to a single story."],
+  [{ "tide.year": 0.95 }, {}, "No single story: net option premium closed at +$40.0M, the 95th percentile of its year."], [{ "tide.year": 0.76 }, {}, "No single story: net option premium closed at +$40.0M, the 76th percentile of its year."],
+  [{ "sectors.spread": 2.9, places: { "sectors.spread": 0.93 }, "index.times": 0.3, "index.spyTimes": 0.9, "sectors.bestDay": 0.004 }, {}, "No single story: sectors parted by 2.9 points while the Nasdaq 100 barely moved."],
+  [{ "breadth.up": 0.68, "breadth.down": 0.31, "index.times": 0.34 }, {}, "No single story: 68% of stocks rose."], [{ "breadth.up": 0.31, "breadth.down": 0.68, "index.day": -0.006, "index.times": 0.34 }, {}, "No single story: 68% of stocks fell."],
+  [{ "vol.median": -1, "vol.up": 0.3, "vol.down": 0.65, places: { "vol.extra": 0.02 } }, {}, "No single story: implied volatility fell at 65% of stocks."],
+  [{ "rates.crude": -0.041, "rates.crudeTimes": 2.4 }, {}, "No single story: crude fell 4.1%, 2.4x its usual day."],
+  [{ "tide.year": 0.74, "breadth.up": 0.6, "breadth.down": 0.39, "index.times": 0.5, "funds.spySum": -2e10, "funds.spyPlace": 0.3 }, {}, NOTHING], [{}, { slot: "close" }, NOTHING],
+  [{ "index.spyTimes": 1.2, "tide.year": 0.7, "tide.net": 9e7 }, {}, "No single story: net option premium closed at +$90.0M, the 70th percentile of its year."],
+  [{ "breadth.up": 0.6, "breadth.down": 0.39 }, { slot: "mid" }, "No single story yet: 60% of the 117 names read live rose."],
 ];
-const bareOf = (M) => BARE.map(([over, opt]) => { try { return M.marketFallback(mini({ "index.day": 0.006, "index.times": 0.55, "index.spyTimes": 0.6, "breadth.up": 0.55, "breadth.down": 0.44, "vol.median": 0.1, ...over }, opt)).thesis.text; } catch (e) { return "threw " + e.message; } });
+BARE.push([{ "funds.spySum": -2e10, "funds.spyPlace": 0.19 }, {}, "No single story: SPY lost $20.0B to redemptions in four weeks."], [{ "breadth.up": 0.66, "breadth.down": 0.33, "index.times": 0.34 }, {}, "No single story: 66% of stocks rose."], [{ "tide.year": 0.24, "tide.net": 4e7 }, {}, "No single story: net option premium closed at +$40.0M, the 24th percentile of its year."]);
+const bareOf = (M) => BARE.map(([over, opt]) => { try { return M.marketFallback(mini({ ...plainDay, ...over }, opt)).thesis.text; } catch (e) { return "threw " + e.message; } });
 const bodyOf = (text) => text.replace(/[+\u2212-]/g, "");
-function sayBattery(MR, sweeps = SWEEP) {
+const EXTRA = [
+  { ...broad, "tide.net": -4e7, "tide.low": -4e7, "tide.high": 6e7, "tide.range": 0, "tide.run": -1e8, "tide.runTimes": 0.7 }, { "tide.net": -4e7, "tide.low": -4e7, "tide.high": 2e6, "tide.range": 0, "tide.run": -4.2e7, "tide.runTimes": 0.7 },
+  { ...fall, ...some, ...short, "tide.net": -4e7, "tide.year": 0.4 }, { ...rise, "breadth.up": 0.49, "breadth.down": 0.5, "sectors.best": "Energy", ...turn(0.03, -9e7, -0.06, 0.05) },
+];
+function sayBattery(MR, sweeps = SWEEP, once = false) {
   const bad = [], rand = mulberry32(99), need = (c, m) => { if (!c && bad.length < 12) bad.push(m); };
-  for (let i = 0; i < sweeps + worlds.length; i++) {
-    const d = i < worlds.length ? worlds[i].d : randomMini(rand), index = marketIndex(d), g = T.marketReader(d);
-    let r = null, parts = null;
-    try { r = MR.marketFallback(d); parts = MR.codeParts(d); } catch (e) { need(false, "throws: " + e.message); continue; }
-    const items = [r.thesis, ...r.points, r.tension, ...r.watch].filter(Boolean), at = " in " + JSON.stringify(R.readingText(r)).slice(0, 220);
-    need(r.by === "code" && r.points.length === 3 && r.watch.length <= 2, "three points and at most two to watch" + at);
-    need(Boolean(r.thesis.also) || A.wordsOf(r.thesis.text) <= 14, "a thesis of one pattern is fourteen words or fewer: " + r.thesis.text);
-    need(A.wordsOf(r.thesis.text) <= R.MARKET_READING.thesisWords, "a thesis of two patterns is eighteen words or fewer: " + r.thesis.text);
+  for (let i = -EXTRA.length; i < sweeps + worlds.length && !(once && bad.length); i++) {
+    const d = i < 0 ? mini(EXTRA[i + EXTRA.length]) : i < worlds.length ? worlds[i].d : randomMini(rand), index = marketIndex(d), g = T.marketReader(d);
+    let r = null;
+    try { r = MR.marketFallback(d); } catch (e) { need(false, "throws: " + e.message); continue; }
+    const items = [r.thesis, ...r.points, r.tension, ...r.watch].filter(Boolean), told = [...r.points, r.tension].filter((x) => x && !x.none), here = " in " + JSON.stringify(R.readingText(r)).slice(0, 260);
+    need(r.by === "code" && r.points.length === 3 && r.watch.length <= 2, "three points and at most two to watch: " + r.points.length + " and " + r.watch.length + JSON.stringify(R.readingText(r)));
+    need(words(r.thesis.text) <= (r.thesis.also || !r.thesis.theme ? 18 : 14), "a claim of one pattern has fourteen words, of two eighteen: " + r.thesis.text);
     for (const x of items) {
       need(!/\{\{|\}\}|undefined|null|NaN|\u2014/.test(x.text), "a hole in " + x.text);
-      need(sentencesOf(x.text).length <= 2 && sentencesOf(x.text).every((s) => A.wordsOf(s) <= (x === r.thesis ? R.MARKET_READING.thesisWords : R.MARKET_READING.sentenceWords) && /^[A-Z0-9+\u2212$<]/.test(s) && /[.]$/.test(s)), "short whole sentences: " + x.text);
+      need(sentencesOf(x.text).length <= 2 && sentencesOf(x.text).every((s) => words(s) <= (x === r.thesis ? 18 : 14) && /^[A-Z0-9+\u2212$<]/.test(s) && /[.]$/.test(s)), "short whole sentences: " + x.text);
+      need(x.cut === undefined || (x.text[x.cut - 1] === "." && x.text[x.cut] === " "), "the cut falls between two sentences: " + x.text);
       for (const [a, b, id] of x.marks) { const f = index.get(id), said = x.text.slice(a, b); need(f && x.cites.includes(id) && (said.toLowerCase() === f.display.toLowerCase() || bodyOf(f.display).startsWith(bodyOf(said)) && said.length > 0), "a mark that is not its figure: " + id + " " + said + " / " + (f && f.display)); }
+      for (const [a, b, id] of x.marks) { const f = index.get(id), before = /\b(rose|gained|climbed|fell|lost|added)( only)? $/.exec(x.text.slice(0, a)); if (before && typeof f.v === "number" && ["move", "usd", "points"].includes(f.unit) && !/^(?:Gamma|Before)$/.test(id)) need(/rose|gained|climbed|added/.test(before[1]) === f.v > 0 || /high|low/.test(id), "A FIGURE GOES THE WAY ITS VERB SAYS: " + before[1] + " " + f.display + here); }
       for (const id of x.cites) need(r.facts[id] && r.facts[id].display === index.get(id).display, "a cited figure is stored with the reading: " + id);
-      if (x.pic) need(Object.keys(r.art).length > 0, "a picture without its series: " + x.pic);
-      if (d.slot === "mid") for (const s of sentencesOf(x.text)) if (/\b(?:closed|finished|ended|the close)\b/.test(s)) { const from = x.text.indexOf(s), own = x.marks.filter((m) => m[0] >= from && m[1] <= from + s.length); need(own.length > 0 && own.every((m) => /^dealers\./.test(m[2])), "a session that still runs has not closed: " + s); }
+      if (d.slot === "mid") for (const s of sentencesOf(x.text)) if (/\b(?:closed|finished|ended|the close)\b/.test(s)) need(false, "a session that still runs has not closed: " + s);
     }
-    const figures = [...r.points, r.tension, ...r.watch].filter(Boolean).flatMap((x) => [...new Set(x.marks.map((m) => m[2]))]).filter((id) => typeof index.get(id).v === "number");
-    need(new Set(figures).size === figures.length, "a figure is said once: " + figures.filter((id, k) => figures.indexOf(id) !== k).join(" ") + at);
-    const shownAs = [...r.points, r.tension].filter(Boolean).flatMap((x) => [...new Set(x.marks.map((m) => m[2]).filter((id) => /^(?:tide\.(?:net|low|high)|sectors\.(?:best|worst|turn)Day)$/.test(id)).map((id) => id.split(".")[0] + " " + index.get(id).display))]), spareKinds = d.order.filter((k) => !["funds", "calendar", "rates", "index"].includes(k) && d.packets[k].facts.length).length;
-    need(new Set(shownAs).size === shownAs.length || spareKinds < 6, "A FIGURE IS PRINTED ONCE, under whichever name: " + shownAs.filter((s, k) => shownAs.indexOf(s) !== k).join(", ") + at);
-    const list = g.v("breadth.leadDay"), prose = R.readingText(r).join(" "), sided = [...prose.matchAll(/\bgross (gain|loss)\b|\bThe (rise|fall) leaned on\b/g)].map((m) => ((m[1] || m[2]) === "gain" || m[2] === "rise" ? 1 : -1));
-    need(sided.every((s) => s === Math.sign(list)) && !/market's (?:gain|loss)/.test(prose), "A GAIN IS A GAIN OF THE LIST ITSELF, not of the index" + at);
-    need(d.slot === "night" ? !/live name/.test(prose) : !/\b(?:of|most) stocks\b|\baverage stock\b/.test(prose), "a live reading speaks of the names it read, a night's of stocks" + at);
-    need(!/\bmedian implied volatility\b/i.test(prose), "the median of the changes is not a change of the median" + at);
-    need(!/ small majority /.test(r.thesis.text) || (Math.max(g.v("breadth.up"), g.v("breadth.down")) > 0.55 && Math.max(g.v("breadth.up"), g.v("breadth.down")) < 0.62), "A SMALL MAJORITY IS ONE" + at);
-    need(!/nothing else stood out/.test(r.thesis.text) || (d.slot !== "mid" && g.v("index.times") < 0.7 && (g.v("index.spyTimes") ?? 0) < 1 && Math.abs(g.v("tide.year") - 0.5) < 0.25 && Math.abs(g.v("vol.median")) < 1 && (g.v("sectors.spread") ?? 0) < 2 && Math.max(g.v("breadth.up"), g.v("breadth.down")) < 0.62 && ["spy", "qqq", "iwm"].every((k) => Math.abs(g.v("funds." + k + "Place") ?? 0) < 1.5 || Math.sign(g.v("funds." + k + "Place")) !== Math.sign(g.v("funds." + k + "Sum") ?? 0))), "nothing else stood out, and something did" + at);
-    const went = g.v("breadth." + (g.v("index.day") > 0 ? "up" : "down")), moves = Math.max(g.v("vol.up") ?? 0, g.v("vol.down") ?? 0);
-    need(!/stood still/.test(prose) && (!/index barely moved|QQQ barely moved/.test(prose) || g.v("index.times") < 0.35), "BARELY MOVED IS UNDER A THIRD OF A USUAL DAY: " + g.v("index.times") + at);
-    need((!/almost everywhere/.test(prose) || moves >= 0.9) && (!/broadly priced/.test(prose) || (moves >= 0.7 && moves < 0.9)), "ALMOST EVERYWHERE IS NINE STOCKS IN TEN: " + moves + at);
-    need(!/\babout half\b/.test(r.thesis.text) || (went >= 0.45 && went <= 0.55), "ABOUT HALF IS WITHIN FIVE POINTS OF HALF: " + went + at);
-    const from = r.points.find((p) => /\bIt had stood at\b/.test(p.text)), stood = from && g.v(/tide\.high/.test(from.cites.join(" ")) ? "tide.high" : "tide.low");
-    need(!from || Math.abs(stood) >= 0.1 * Math.abs(g.v("tide.net")), "a running sum starts at nothing, and that is no news: " + stood + at);
-    for (const p of r.points) need(A.wordsOf(p.text) > 6 || g.v("breadth.equal") === null, "a thin point: " + p.text);
-    if (r.thesis.also) { const t = T.heldThemes(d).find((x) => x.code === r.thesis.also), own = t.kinds.filter((k) => k !== "index"); need(r.points.slice(0, 2).some((p) => p.cites.some((id) => own.includes(id.split(".")[0]))) && t.ids.every((id) => r.thesis.cites.includes(id)), "a claim of two patterns proves both" + at); }
-    if (r.thesis.theme) { const t = T.heldThemes(d)[0]; need(r.thesis.theme === t.code && t.ids.every((id) => r.thesis.cites.includes(id)), "the thesis is the strongest pattern and cites what holds it"); need(new Set(t.ids.map((id) => id.split(".")[0])).size >= 2, t.code + " rests on one packet"); need(r.points[0].cites.some((id) => t.ids.includes(id)), "the first point carries the thesis's own figures" + at); }
-    else { need(T.heldThemes(d).length === 0 && r.tension === null, "with nothing held the site says so"); need(!(g.v("index.day") && (g.v("index.times") !== null || g.said("index.since"))) || r.points[0].cites[0].startsWith("index."), "with no story the market's own day comes first" + at); }
-    const shown = new Set(index.keys());
-    for (const [where, x] of [["thesis", parts.thesis], ...parts.points.map((p) => ["point", p]), ...(parts.tension ? [["tension", parts.tension]] : []), ...parts.watch.map((p) => ["watch", p])]) { const v = A.vetText(x.raw, where, { index, shown, g, cites: x.cites || [] }); need(v.ok, "THE SITE'S OWN WORDS FAIL ITS VET (" + v.why + ": " + v.detail + "): " + x.raw); }
+    for (const x of told) { need(x.pic !== null || x.cites.every((id) => id.startsWith("boards.")), "a point without a picture: " + x.text); need(x.pic === null || x.cites.every((id) => R.covers(x.pic, id)), "THE PICTURE BESIDE A POINT HOLDS EVERY FIGURE OF IT: " + x.pic + " for " + x.cites.filter((id) => !R.covers(x.pic, id)).join(" ") + here); }
+    const pics = r.points.map((x) => x.pic).filter(Boolean), other = r.tension && !r.tension.none ? r.tension.pic : null;
+    need(new Set(pics).size === pics.length, "one subject a point: " + pics.join(" ") + here);
+    need(!other || !pics.includes(other) || !T.heldTensions(d, [r.thesis.theme, r.thesis.also].filter(Boolean)).some((x) => !x.said && !pics.includes(R.pictureOf(x.ids[0])) && !x.ids.some((id) => r.points.some((p) => p.cites.includes(id)))), "the objection takes a picture of its own where one is free: " + other + here);
+    const figures = told.concat(r.watch).flatMap((x) => [...new Set(x.marks.map((m) => m[2]))]).filter((id) => id !== "breadth.n" && typeof index.get(id).v === "number");
+    need(new Set(figures).size === figures.length, "a figure is said once: " + figures.filter((id, k) => figures.indexOf(id) !== k).join(" ") + here);
+    const shownAs = told.flatMap((x) => [...new Set(x.marks.map((m) => m[2]).filter((id) => /^(?:tide\.(?:net|low|high)|sectors\.(?:best|worst|turn)Day)$/.test(id)).map((id) => id.split(".")[0] + " " + index.get(id).display))]);
+    need(new Set(shownAs).size === shownAs.length, "A FIGURE IS PRINTED ONCE, under whichever name: " + shownAs.join(", ") + here);
+    const prose = R.readingText(r).join(" "), sided = [...prose.matchAll(/\ball the value (gained|lost)\b|\bThe (rise|fall) leaned on\b/g)].map((m) => ((m[1] || m[2]) === "gained" || m[2] === "rise" ? 1 : -1));
+    need(sided.every((s) => s === Math.sign(g.v("breadth.leadDay")) && s === Math.sign(g.v("index.day"))), "A GAIN IS A GAIN OF THE LIST ITSELF, on the side of the day" + here);
+    const ran = /Net option premium (?:fell|climbed) from (?!.*into the close)/.test(prose) ? g.v(g.v("tide.run") < 0 ? "tide.high" : "tide.low") : null;
+    need(ran === null || r.thesis.theme === "premium-ran" || Math.abs(ran) >= 0.1 * Math.abs(g.v("tide.net")), "a run that began at next to nothing" + here);
+    need(!/\bSuch a (?:rise|fall)\b/.test(prose) || Math.abs(g.v("index.day")) >= 0.0025, "A DAY THAT HARDLY MOVED BRINGS NO USUAL CHANGE" + here);
+    need(d.slot === "night" ? !/live/.test(prose) : !/\b(?:of|most) stocks\b|\baverage stock\b/.test(prose) && (!/% of those names/.test(prose) || prose.indexOf("% of the 117 names read live") >= 0 && prose.indexOf("% of the 117 names read live") < prose.indexOf("% of those names")) && (prose.match(/117 names read live/g) || []).length <= 1, "A LIVE READING SAYS HOW MANY NAMES IT READ, a night's speaks of stocks" + here);
+    need(!/(?<!100, |100 is |100 was )\b[Tt]he index\b/.test(prose.replace(/against the index|with the index/g, "")) && !/\bQQQ\b(?! (?:lost|added))/.test(prose), "THE CLAIM NAMES ITS INDEX, one name in every slot" + here);
+    need(!/\bcauses?|adds to|damps|because\b/.test(prose), "no cause is claimed" + here);
+    need(!/ small majority /.test(r.thesis.text) || (Math.max(g.v("breadth.up"), g.v("breadth.down")) > 0.55 && Math.max(g.v("breadth.up"), g.v("breadth.down")) < 0.65), "A SMALL MAJORITY IS ONE" + here);
+    need(!/nothing else stood out/.test(r.thesis.text) || (d.slot !== "mid" && g.v("index.times") < 0.7 && (g.v("index.spyTimes") ?? 0) < 1 && Math.abs(g.v("tide.year") - 0.5) < 0.25 && Math.abs(g.v("vol.median")) < 1 && Math.max(g.v("breadth.up"), g.v("breadth.down")) < 0.65), "nothing else stood out, and something did" + here);
+    need(!/barely moved/.test(prose) || g.v("index.times") < 0.35, "BARELY MOVED IS UNDER A THIRD OF A USUAL DAY: " + g.v("index.times") + here);
+    need(!/little changed/.test(prose) || Math.abs(g.v("index.day")) < 0.0025, "LITTLE CHANGED IS UNDER A QUARTER OF A PERCENT: " + g.v("index.day") + here);
+    need(Math.abs(g.v("index.day")) >= 0.0025 || !/Nasdaq 100 (?:rose|fell|gained|lost)\b/.test(prose), "and such a day neither rose nor fell: " + g.v("index.day") + here);
+    const went = g.v("breadth." + (g.v("index.day") > 0 ? "up" : "down"));
+    need(!/\babout half\b/.test(r.thesis.text) || (went >= 0.45 && went <= 0.55), "ABOUT HALF IS WITHIN FIVE POINTS OF HALF: " + went + here);
+    need(g.v("index.day") === null || told.some((x) => x.cites.includes("index.day")) || r.thesis.cites.includes("index.day") && /\{\{|%/.test(r.thesis.text), "the day itself is told" + here);
+    if (r.thesis.also) { const t = T.heldThemes(d).find((x) => x.code === r.thesis.also); const want = T.duetOf(T.heldThemes(d), g).order.map((c) => R.TELL[R.PROOF[c]](g, { proof: true }).pic); need(JSON.stringify(r.points.slice(0, 2).map((p) => p.pic)) === JSON.stringify(want) && t.ids.every((id) => r.thesis.cites.includes(id)), "A CLAIM OF TWO PATTERNS PROVES BOTH, in the order it names them" + here); }
+    if (r.thesis.theme) {
+      const t = T.heldThemes(d)[0], all = T.heldTensions(d, [t.code, r.thesis.also].filter(Boolean)), open = all.filter((x) => !x.said);
+      need(r.thesis.theme === t.code && t.ids.every((id) => r.thesis.cites.includes(id)), "the thesis is the strongest pattern and cites what holds it");
+      need(new Set(t.ids.map((id) => id.split(".")[0])).size >= 2, t.code + " rests on one packet");
+      need(r.thesis.also || r.points[0].pic === R.TELL[R.PROOF[t.code]](g, { proof: true }).pic, "the first point proves the claim" + here);
+      need(!(r.tension && r.tension.none) || !T.heldTensions(d, []).some((x) => !x.context), "NOTHING DISAGREES ONLY WHEN NO DISAGREEMENT HOLDS: " + T.heldTensions(d, []).map((x) => x.code).join(" ") + here);
+      need(!r.tension || r.tension.none || open.some((x) => x.code === r.tension.code), "an objection that the claim already says" + here);
+      need(r.tension || all.length > 0, "a claim nothing argues with says so" + here);
+      need(r.tension || open.every((x) => x.ids.some((id) => r.points.some((p) => p.cites.includes(id)) || /^(?:tide\.(?:low|high)|sectors\.(?:best|worst|turn)Day)$/.test(id))), "A DISAGREEMENT THAT HOLDS IS TOLD SOMEWHERE: " + open.map((x) => x.code).join(" ") + here);
+    } else need(T.heldThemes(d).length === 0 && r.tension === null && (/^No single story(?: yet)?: .*(?:\d|barely moved)/.test(r.thesis.text) || r.thesis.text === NOTHING), "WITH NO PATTERN THE HEADLINE IS A MEASURED FACT: " + r.thesis.text);
     need(JSON.stringify(r).length <= R.MARKET_READING.capBytes, "a reading fits its row: " + JSON.stringify(r).length);
   }
   return bad;
 }
 {
   const bad = sayBattery(R);
-  ok(!bad.length, "THE SITE'S OWN READING over " + (SWEEP + 8) + " markets: " + bad.join("; "));
+  ok(!bad.length, "THE SITE'S OWN READING over " + (SWEEP + 8) + " markets: " + bad.join("\n    "));
   checks += SWEEP;
+  eq(bareOf(R), BARE.map((b) => b[2]), "NO PATTERN: the headline is the fact furthest from its yardstick, and a small day is called small only when nothing else stood out");
 }
 
+const five = { "breadth.five": 0.46, "breadth.fiveChance": 0.33, "breadth.fivePlace": 0.98, "breadth.leadShare": 0.18, "breadth.leadDay": 0.12 };
+const EXAMPLES = [
+  ["how wide a day was, against its own year", { ...broad, "breadth.since": "the most since Nov 5" }, {}, { 1: "70% of stocks rose with the Nasdaq 100, the most since Nov 5. It gained 1.4%, and the average stock 0.1%." }],
+  ["or its place in it", { ...broad, "breadth.wider": 0.91 }, {}, { 1: "70% of stocks rose, more than on 91% of days. The Nasdaq 100 gained 1.4%, and the average stock 0.1%." }],
+  ["AND NOTHING OF AN ORDINARY ONE", { ...broad, "breadth.wider": 0.79 }, {}, { 1: "70% of stocks rose with the Nasdaq 100. It gained 1.4%, and the average stock 0.1%." }],
+  ["a record of the index is told in its own point", { ...broad, "index.since": "its largest rise since Oct 12" }, {}, { 1: "70% of stocks rose with the Nasdaq 100. The average stock gained 0.1%.", 2: "The Nasdaq 100 rose 1.4%, its largest rise since Oct 12. SPY rose 1.0% and small companies 0.1%." }],
+  ["a narrow rise, and no objection it has already made itself", { ...rise, "breadth.up": 0.4, "breadth.down": 0.59, "breadth.equal": -0.003 }, {}, { 0: "The Nasdaq 100 rose while most stocks did not.", 1: "Only 40% of stocks rose with the Nasdaq 100. It gained 1.4%, while the average stock lost 0.3%.", 4: null }],
+  ["FIVE NAMES ARE SAID BESIDE WHAT CHANCE GIVES THEM", { ...broad, ...five, "breadth.leadPlace": 0.5 }, {}, { 4: "Five names made 46% of all the value gained, against 33% by chance." }],
+  ["with the first of them where it stands out itself", { ...broad, ...five, "breadth.leadPlace": 0.93 }, {}, { 4: "Five names made 46% of all the value gained, against 33% by chance. SYA101 alone made 18%." }],
+  ["and one name beside what chance gives the first", { ...rise, "breadth.up": 0.58, "breadth.down": 0.41, ...five, "breadth.leadPlace": 0.95, "breadth.leadShare": 0.4 }, {}, { 0: "The rise leaned on one name, SYA101.", 1: "SYA101 rose 12.0% and made 40% of all the value gained. By chance the first name makes 11%." }],
+  ["FUND MONEY SAYS WHICH FOUR WEEKS, and its place among the year's own", { ...broad, "funds.spySum": -2.9e10, "funds.spyPlace": 0.03 }, {}, { 4: "SPY lost $29.0B to redemptions in the four weeks to Thursday. That is the 3rd percentile of its year." }],
+  ["DEALER GAMMA AT BOTH CLOSES, the previous one with its figure", { ...fall, ...some, ...short, "tide.net": -4e7, "tide.year": 0.4 }, {}, { 0: "SPY fell further than usual, with dealers short gamma at both closes.", 1: "Each percent SPY moves brings $4.00B of hedging with it. At the previous close it was $2.00B.", 2: "The Nasdaq 100 fell 1.4%, 1.3x its usual day. SPY fell 2.0% while small companies rose 0.1%." }],
+  ["on a day the index did not carry, five names are a point of their own", { ...five, "breadth.leadPlace": 0.5 }, {}, { 2: "Five names made 46% of all the value gained, against 33% by chance." }],
+  ["A BOOK WITH NO EARLIER SIDE IS SAID WITH ITS FLIP", { "dealers.spyGamma": 4e9, "dealers.spyFlip": 500, "dealers.spyGap": 0.3 }, {}, { 2: "Each percent SPY moves brings $4.00B of hedging against it. SPY closed 0.3 usual days above the price where that changes." }],
+  ["LONG GAMMA LEANS AGAINST A MOVE", { ...book(4e9, 2e9) }, {}, { 1: "Each percent SPY moves brings $4.00B of hedging against it. At the previous close it was $2.00B." }],
+  ["WHAT MOVED OUTSIDE STOCKS, against its own usual day", { ...fall, "breadth.up": 0.3, "breadth.down": 0.69, "tide.net": -4e7, "tide.year": 0.4, "rates.note": -0.006, "rates.noteTimes": 2.1, "rates.gold": 0.012, "rates.goldTimes": 1.1 }, {}, { 2: "Outside stocks, ten-year notes fell 0.6%, 2.1x their usual day. Gold rose 1.2% and crude fell 0.4%." }],
+  ["A MOVE UNDER A QUARTER OF A PERCENT IS NO MOVE", { "index.day": -0.001, "index.spyDay": 0.005, "index.spyTimes": 0.65, "index.smallDay": -0.003 }, {}, { 1: "The Nasdaq 100 was little changed at \u22120.1%. SPY rose 0.5% while small companies fell 0.3%." }],
+  ["THE WIDEST GAP OF A YEAR IS CALLED SO", { places: { "sectors.spread": 1 }, "sectors.wider": 1, "sectors.bestDay": 0.031, "sectors.worstDay": -0.024 }, {}, { 1: "Energy led at +3.1%, and Utilities trailed at \u22122.4%. That is the widest gap in a year." }],
+  ["and a wide one is given its place", { places: { "sectors.spread": 0.9 }, "sectors.wider": 0.9, "sectors.bestDay": 0.021, "sectors.worstDay": -0.014 }, {}, { 1: "Energy led at +2.1%, and Utilities trailed at \u22121.4%. That gap is wider than on 90% of days." }],
+  ["A SECTOR'S PREMIUM IS SAID IN DOLLARS, never as a share of the other sectors'", { ...rise, "breadth.up": 0.58, "breadth.down": 0.41, "sectors.best": "Energy", ...turn(0.03, -9e7, -0.06, 0.05) }, {}, { 0: "Energy led the rise, and its option premium leaned the other way.", 1: "Energy stocks rose 3.0%, and the sector's net premium closed at \u2212$90.0M. The two share a sign on 70% of days." }],
+  ["AN OBJECTION TAKES A PICTURE OF ITS OWN before a louder one that shares the proof's", { ...rise, "breadth.up": 0.58, "breadth.down": 0.41, ...turn(0.012, -9e7, -0.06, 0.02), "sectors.worstDay": -0.009, ...five, "breadth.fivePlace": 0.9, "breadth.leadPlace": 0.5, "tide.net": -4e7, "tide.year": 0.6, places: { "sectors.turnLean": 0.02, "sectors.behind": 1 } }, {}, { 0: "Energy stocks rose, and their option premium leaned the other way.", 4: "Five names made 46% of all the value gained, against 33% by chance." }],
+  ["A LIVE READING SAYS HOW MANY NAMES IT READ, once", { ...broad, ...calm, "vol.usual": -0.4 }, { slot: "close" }, { 0: "The Nasdaq 100 rose with most names read live, and implied volatility fell more than usual.", 1: "70% of the 117 names read live rose with the Nasdaq 100. It gained 1.4%, and the average name 0.1%.", 2: "Implied volatility fell at 75% of those names. The median change was \u22121.2 points, against a usual \u22120.4 points." }],
+  ["volatility beside what such a day usually brings", { ...broad, ...calm, "vol.usual": -0.4 }, {}, { 2: "Implied volatility fell at 75% of stocks, a median change of \u22121.2 points. Such a rise usually brings \u22120.4 points." }],
+  ["A RUN IN PREMIUM IS SAID WITH BOTH ITS ENDS", { "tide.range": 0.03, "tide.runTimes": 1, "tide.high": 3.1e8, "tide.highAt": "19:05 TRT", "tide.run": -2.7e8 }, {}, { 2: "Net option premium fell from +$310M at 19:05 TRT to +$40.0M at the close." }],
+];
+const toldBy = (M, over, opt) => { const r = M.marketFallback(mini(over, opt)); return [r.thesis.text, ...r.points.map((p) => p.text), r.tension && r.tension.text]; };
+const exampleBattery = (M) => EXAMPLES.flatMap(([name, over, opt, want]) => { const got = toldBy(M, over, opt); return Object.entries(want).filter(([i, t]) => got[i] !== t).map(([i, t]) => name + ": " + JSON.stringify(got[i]) + " is not " + JSON.stringify(t)); });
 {
-  const d = worlds[2].d, r = R.marketFallback(d);
-  ok(r.older === null && r.note !== null && /feed's convention/.test(r.note) === r.points.some((p) => p.cites.some((id) => id.startsWith("dealers."))), "the dealer convention is said once, when a dealer figure is used");
-  const live = mini({ ...rise, "breadth.up": 0.7, "breadth.down": 0.3, "dealers.spyGamma": 3e9, "dealers.spyFlip": 500, "dealers.spyGap": 0.8, "calendar.release": null, "calendar.releaseAt": null, "calendar.releaseIn": null, "groups.lead": "SYA101, SYB202 and SYC303", "groups.leadDay": 0.09, "groups.leadTimes": 3 }, { slot: "close", label: "QQQ", older: ["dealers", "groups", "rates"] });
-  const s = R.marketFallback(live);
-  eq([s.older && s.older.said, s.watch.map((w) => w.text)], ["dealer gamma from Thursday's close", ["SPY stands 0.8 usual days above $500.00, where its dealer gamma changes sign."]], "a figure of an earlier session is named with its day, and a packet nobody cites is not");
-  ok(/^The rise was broad: most live names went up with QQQ\.$/.test(s.thesis.text), "a live reading names the fund, not the index, and the names it read: " + s.thesis.text);
-  const paid = (sum, z) => R.fillRaw(T.fundSaid({ k: "qqq", sum, z }), marketIndex(mini({ "funds.qqqSum": sum, "funds.qqqPlace": z }))).text;
-  eq([paid(-6.4e9, -2.3), paid(5.1e9, 2.1)], ["QQQ lost $6.40B to redemptions in four weeks, 2.3 sd under its year.", "QQQ added $5.10B of new shares in four weeks, 2.1 sd over its year."], "fund money is said with its direction and its place");
-  const apart = mini({ ...fall, "breadth.up": 0.24, "breadth.down": 0.75, "funds.spySum": 1.9e10, "funds.spyPlace": 2.4, "dealers.spyGamma": -3e9, "dealers.spyFlip": 505, "dealers.spyGap": -0.6 }, { older: ["dealers"] });
-  apart.packets.funds.session = "2026-12-16";
-  const told = R.marketFallback(apart);
-  eq([told.tension && told.tension.text, /fund money from Wednesday/.test(told.older && told.older.said)], ["SPY added $19.0B of new shares in four weeks, 2.4 sd over its year.", true], "fund money against the day is the objection, and it is dated: " + JSON.stringify(told.older));
-  const none = R.marketFallback(mini({ "index.day": 0.006, "index.times": 0.55, "index.spyTimes": 0.6, "breadth.up": 0.55, "breadth.down": 0.44, "vol.median": 0.1 }));
-  eq([none.thesis.text, none.thesis.theme, none.tension], ["The index made a small move, and nothing else stood out.", null, null], "NO PATTERN, NO CLAIM");
-  eq(bareOf(R), BARE.map((b) => b[2]), "A SMALL DAY IS CALLED SMALL ONLY WHEN NOTHING ELSE STOOD OUT");
-  const large = (over) => { const r = R.marketFallback(mini({ ...rise, "breadth.up": 0.58, "breadth.down": 0.41, "breadth.equal": 0.003, ...over })); return [r.thesis.text, r.points[0].text]; };
-  eq([large({}), large({ "index.since": "its largest rise since Oct 12" }), large({ "index.day": -0.02, "breadth.up": 0.4, "breadth.down": 0.59, "breadth.equal": -0.002, "tide.net": -4e7, "tide.year": 0.45, "index.since": "its largest fall since Nov 12" })],
-    [["The index rose with a small majority of stocks.", "The Nasdaq 100 rose 1.4%, and 58% of stocks rose with it. The average stock gained 0.3%."], ["The index made its largest rise since Oct 12, and most stocks rose.", "The Nasdaq 100 rose 1.4%, and 58% of stocks rose with it. The average stock gained 0.3%."], ["The index made its largest fall since Nov 12, and most stocks fell.", "The Nasdaq 100 fell 2.0%, and 59% of stocks fell with it. The average stock lost 0.2%."]], "a day no other pattern holds is still told by its size and its stocks");
-  eq(R.marketFallback(mini({ ...rise, "index.times": 0.6, "index.spyDay": -0.0003, "index.spyTimes": 0.4, "breadth.up": 0.58, "breadth.down": 0.41 })).points[0].text, "The Nasdaq 100 rose 1.4%, 0.6x its usual day.", "a fund that did not move is no contrast");
-  eq(R.marketFallback({ v: 9 }), null, "a dossier of another version is not read");
-  const claim = (over) => { const r = R.marketFallback(mini(over)); return [r.thesis.also || null, r.points[0].text, r.points[1].text]; };
-  eq(claim({ ...up, ...calm }), ["broad-rise", "The Nasdaq 100 rose 1.4%, and implied volatility fell at 75% of stocks. The median change was \u22121.2 points.", "70% of stocks rose, and the average stock gained 0.1%."], "two patterns that hold are one claim, and each has its proof");
-  eq(claim({ ...fall, ...some, "tide.net": 9e7, "tide.year": 0.8, "vol.median": 1.2, "vol.up": 0.75, "vol.down": 0.2 })[2], "Implied volatility rose at 75% of stocks, a median change of +1.2 points.", "the second pattern's proof follows the first's");
-  const told2 = (over, opt) => { const r = R.marketFallback(mini(over, opt)); return [...r.points.map((p) => p.text), r.tension && r.tension.text]; };
-  const turned = { "index.day": -0.002, "index.times": 0.15, "index.spyDay": 0.004, "index.spyTimes": 0.5, "breadth.up": 0.56, "breadth.down": 0.43, "sectors.best": "Energy", "sectors.bestDay": 0.014, "sectors.worst": "Utilities", "sectors.worstDay": -0.011, "sectors.spread": 2.5, "sectors.turn": "Energy", "sectors.turnDay": 0.014, "sectors.turnNet": -5.2e7, "sectors.turnShare": 0.18, "vol.median": -0.4, "vol.up": 0.35, "vol.down": 0.62, "vol.spy": 0.16, "vol.past": 0.26, "vol.premium": -10, "tide.net": -1.8e8, "tide.year": 0.19 };
-  eq(told2(turned, { slot: "close", label: "QQQ" }), ["Energy led at +1.4% and Utilities trailed at \u22121.1%. The leader's net option premium closed at \u2212$52.0M, 18% of all sectors' net.", "QQQ fell 0.2% while SPY rose 0.4%.", "Implied volatility fell at 62% of live names, a median change of \u22120.4 points. SPY's options price 16.0% volatility after a month that realised 26.0%.", "Net option premium still leaned bearish at \u2212$180M, the 19th percentile of its year."], "A ROTATION SAYS WHICH SIDE'S PREMIUM LEANED AWAY, and a month louder than its options is said");
-  const split = { ...rise, "breadth.up": 0.46, "breadth.down": 0.53, "breadth.five": 0.5, "breadth.cap": -0.002, "breadth.leadDay": -0.03, "breadth.leadShare": 0.3 };
-  eq([told2(split)[0], told2({ ...split, "breadth.cap": 0.002, "breadth.leadDay": 0.03, "breadth.leadShare": 0.1 })[0]], ["The Nasdaq 100 rose 1.4%, though only 46% of stocks rose.", "The Nasdaq 100 rose 1.4%, though only 46% of stocks rose. Five names made 50% of the gross gain on 22% of the value."], "five names are proof only when the list went the index's way");
-  const breadthOf = (up, equal, day = 0.006) => told2({ "index.day": day, "index.times": 0.55, "index.spyTimes": 0.6, "vol.median": 0.1, "breadth.up": up, "breadth.down": 0.99 - up, "breadth.equal": equal }).find((t) => /of stocks/.test(t));
-  eq([breadthOf(0.58, 0.003), breadthOf(0.58, -0.002), breadthOf(0.58, 0.0004), breadthOf(0.58, null), breadthOf(0.52, null), breadthOf(0.42, 0.002, -0.006)], ["58% of stocks rose, and the average stock gained 0.3%.", "58% of stocks rose, though the average stock lost 0.2%.", "58% of stocks rose, and the average stock hardly moved.", "58% of stocks rose.", "52% of stocks rose, close to even.", "57% of stocks fell, though the average stock gained 0.2%."], "THE AVERAGE STOCK SPEAKS FOR ITSELF, with most or against them");
-  eq(told2({ "breadth.up": 0.5, "breadth.down": 0.49, "breadth.cap": -0.001, "breadth.leadDay": -0.02, "breadth.leadShare": 0.22, "index.day": 0.015, "index.times": 0.6 }).find((t) => /alone/.test(t)), "50% of stocks rose, and SYA101 alone made 22% of the gross loss.", "ONE NAME'S SHARE IS OF THE SIDE IT MOVED, whatever the index did");
-  const same = told2({ ...rise, "breadth.up": 0.7, "breadth.down": 0.29, "tide.net": 9e7, "tide.year": 0.74, "tide.range": 1, "tide.high": 9e7, "tide.highAt": "00:00 TRT", "tide.low": -2.2e7, "tide.run": 1.1e8, "tide.runTimes": 0.7, "index.day": -0.012, "breadth.leadDay": -0.02 });
-  eq(same.filter((t) => t && t.includes("$90.0M")).length, 1, "a close at the session's high is told once: " + JSON.stringify(same));
-  const hedged = (over) => { const r = R.marketFallback(mini({ "dealers.spyGamma": -4e9, "dealers.spyFlip": 505, "dealers.spyGap": -1.3, "tide.net": -4e7, "tide.year": 0.4, ...some, ...over })); return [r.thesis.text, r.points[0].text]; };
-  eq(hedged({ ...fall, "index.times": 1.1, "index.spyDay": -0.018, "index.spyTimes": 2 }), ["SPY fell further than usual while dealers were short gamma, which adds to moves.", "SPY fell 1.8%, 2.0x its usual day. Each percent it moves brings $4.00B of hedging with it."], "a move is said with its direction and its size");
-  ok(R.storedMarket(JSON.parse(JSON.stringify(r))) !== null && R.storedMarket({ ...r, v: 0 }) === null && R.storedMarket("x") === null, "a stored reading of this version is served, and no other");
-  const f = R.fillRaw("The index fell {{index.day}}.", marketIndex(mini(rise)));
-  eq([f.ok, f.why], [false, "sign"], "a direction the figure does not have does not fill");
-  eq(R.fillRaw("It is {{index.nope}}.", marketIndex(mini(rise))).why, "slot", "nor a slot nobody knows");
-  const speck = marketIndex(mini({ "breadth.equal": -0.0002 }));
+  const bad = exampleBattery(R);
+  ok(!bad.length, "MARKETS WORD FOR WORD: " + bad.join("\n    "));
+  checks += EXAMPLES.reduce((n, x) => n + Object.keys(x[3]).length, 0);
+  const dealt = R.marketFallback(mini({ ...broad, ...book(3e9, 2e9, 0.8), "calendar.release": null, "calendar.releaseAt": null, "calendar.releaseIn": null, grades: { "dealers.spyGamma": 1, "dealers.spyBefore": 1 } }, { slot: "close", older: ["dealers", "groups", "rates"] }));
+  eq([dealt.older && dealt.older.said, dealt.watch.map((w) => w.text), /feed's convention/.test(dealt.note)], ["dealer gamma from Thursday's close", ["SPY stands 0.8 usual days above $500.00, where its dealer gamma changes sign."], true], "a figure of an earlier session is named with its day, and the dealers' convention is said once");
+  ok(R.marketFallback(mini(broad)).note === null && R.marketFallback(mini(broad)).older === null, "and neither where none is used");
+  eq([R.storedMarket(JSON.parse(JSON.stringify(dealt))) !== null, R.storedMarket({ ...dealt, v: 0 }), R.storedMarket("x"), R.marketFallback({ v: 9 })], [true, null, null, null], "a stored reading of this version is served, and no other");
+  const index = marketIndex(mini(rise)), speck = marketIndex(mini({ "breadth.equal": -0.0002 }));
+  eq([R.fillRaw("The index fell {{index.day}}.", index).why, R.fillRaw("It is {{index.nope}}.", index).why, R.fillRaw("The index rose {{index.day}} and SPY {{index.spyDay~}}.", index).text], ["sign", "slot", "The index rose 1.4% and SPY 1.0%."], "a direction the figure does not have does not fill, nor a slot nobody knows; an understood verb drops the sign");
   eq([R.fillRaw("The average stock fell {{breadth.equal}}.", speck).text, R.fillRaw("The average stock stood at {{breadth.equal}}.", speck).text, R.fillRaw("The average stock rose {{breadth.equal}}.", speck).ok], ["The average stock fell <0.1%.", "The average stock stood at \u2212<0.1%.", false], "a speck gives its sign to the word like any figure");
 }
 
-const story = mini({ ...rise, "breadth.up": 0.74, "breadth.down": 0.24, "tide.net": 1.2e8, "tide.year": 0.6, "vol.median": -1.4, "vol.up": 0.2, "vol.down": 0.76, "dealers.spyGamma": 3e9, "dealers.spyFlip": 495.5, "dealers.spyGap": 1.4, "breadth.five": 0.5, "sectors.turn": "Energy", "sectors.turnNet": -9e7, "sectors.turnDay": 0.012, "sectors.turnShare": 0.15, "flagged.five": 0.4, "flagged.lead": "SYA101", grades: { "flagged.five": 1, "flagged.lead": 1 }, "sectors.best": "Technology", "sectors.bestDay": 0.021, "sectors.worst": "Utilities", "sectors.worstDay": -0.004, "calendar.report": "SYD404", "calendar.reportAt": "Tuesday, before the open", "calendar.reportMove": 0.06 });
-const GOOD = {
-  thesis: { text: "The index rose, and options broadly priced less movement.", theme: "relief", cites: ["index.day", "vol.median", "vol.down"] },
-  points: [
-    { text: "The Nasdaq 100 rose {{index.day}} while median implied volatility fell {{vol.median}}. It fell at {{vol.down}} of stocks.", cites: ["index.day", "vol.median", "vol.down"] },
-    { text: "{{breadth.up}} of stocks rose, so the gain was wide.", cites: ["breadth.up"] },
-    { text: "{{sectors.best}} led at {{sectors.bestDay}}, and {{sectors.worst}} trailed at {{sectors.worstDay}}.", cites: ["sectors.best", "sectors.bestDay", "sectors.worst", "sectors.worstDay"] },
-  ],
-  tension: { text: "Five names still made {{breadth.five}} of the gain.", cites: ["breadth.five"] },
-  watch: [{ text: "{{calendar.release}} is due {{calendar.releaseAt}}.", cites: ["calendar.release", "calendar.releaseAt"] }, { text: "SPY stands {{dealers.spyGap}} above {{dealers.spyFlip}}, where its dealer gamma changes sign.", cites: ["dealers.spyGap", "dealers.spyFlip"] }],
-};
-const swap = (path, value) => { const x = structuredClone(GOOD), [a, i] = path.split("."); if (i === undefined) x[a] = { ...(x[a] || {}), ...value }; else x[a][i] = { ...x[a][i], ...value }; return x; };
-const HOSTILE = [
-  ["a pattern that does not hold", swap("thesis", { theme: "quiet", text: "The index rose while options priced less movement." }), "thesis", "theme"],
-  ["a pattern nobody defined", swap("thesis", { theme: "melt-up", text: "The index rose while options priced less movement." }), "thesis", "theme"],
-  ["a held code with a sentence about something else", swap("thesis", { text: "Sectors led and trailed on a busy day." }), "thesis", "theme"],
-  ["a typed percent", swap("points.1", { text: "74% of stocks rose with the index." }), "points.1", "digit"],
-  ["a typed figure beside a slot", swap("points.1", { text: "{{breadth.up}} of stocks rose, near 2 in 3." }), "points.1", "digit"],
-  ["a figure in words", swap("points.1", { text: "Three quarters of stocks rose, {{breadth.up}} in all." }), "points.1", "number"],
-  ["a slot the site never offered", swap("points.1", { text: "{{breadth.new}} of stocks rose." }), "points.1", "slot"],
-  ["a slot that is not in the facts shown", swap("points.1", { text: "Flagged premium leaned on {{flagged.five}}." }), "points.1", "slot"],
-  ["half a slot", swap("points.1", { text: "{{breadth.up of stocks rose." }), "points.1", "markup|slot"],
-  ["a figure that says the opposite", swap("points.0", { text: "The Nasdaq 100 fell {{index.day}} on the day." }), "points.0", "sign|sense"],
-  ["a direction the facts do not have, with no figure beside it", swap("points.1", { text: "Most stocks fell, and {{breadth.up}} of stocks tells it." }), "points.1", "sense"],
-  ["the share that rose, said to have fallen", swap("points.1", { text: "{{breadth.up}} of stocks fell on the day." }), "points.1", "sense"],
-  ["a rise at the share where it fell", swap("points.1", { text: "Implied volatility rose at {{vol.down}} of stocks." }), "points.1", "sense"],
-  ["a run in premium nobody measured", swap("points.1", { text: "Premium in {{sectors.turn}} fell to {{sectors.turnNet}}." }), "points.1", "sense"],
-  ["volatility the wrong way round", swap("thesis", { text: "The index rose while implied volatility rose too." }), "thesis", "sense"],
-  ["more movement where less was priced", swap("thesis", { text: "The index rose, and options priced more movement." }), "thesis", "sense"],
-  ["premium called bearish that closed positive", swap("points.1", { text: "Option premium leaned bearish at {{tide.net}}." }), "points.1", "sense"],
-  ["short gamma on a long book", swap("points.1", { text: "Dealers were short gamma, {{dealers.spyGamma}} for each percent." }), "points.1", "sense"],
-  ["SPY's figure given to QQQ", swap("points.1", { text: "QQQ dealers hold {{dealers.spyGamma}} for each percent." }), "points.1", "owner"],
-  ["the best sector's day given to the worst", swap("points.2", { text: "{{sectors.worst}} closed at {{sectors.bestDay}}." }), "points.2", "owner"],
-  ["will", swap("points.1", { text: "Breadth of {{breadth.up}} will hold." }), "points.1", "forecast"],
-  ["a contraction of will", swap("points.1", { text: "Breadth of {{breadth.up}}: it'll hold." }), "points.1", "forecast"],
-  ["likely", swap("points.1", { text: "Breadth of {{breadth.up}} is likely to fade." }), "points.1", "forecast"],
-  ["poised", swap("points.1", { text: "Stocks are poised after {{breadth.up}} rose." }), "points.1", "forecast"],
-  ["set to climb", swap("points.1", { text: "Stocks are set to climb after {{breadth.up}} rose." }), "points.1", "forecast"],
-  ["points to tomorrow", swap("points.1", { text: "Breadth of {{breadth.up}} matters for tomorrow." }), "points.1", "forecast"],
-  ["could", swap("points.1", { text: "Breadth of {{breadth.up}} could fade." }), "points.1", "modal"],
-  ["a cause", swap("points.1", { text: "{{breadth.up}} of stocks rose because volatility eased." }), "points.1", "cause"],
-  ["a cause by news", swap("points.1", { text: "{{breadth.up}} of stocks rose on hopes for rates." }), "points.1", "cause"],
-  ["an inference", swap("points.1", { text: "Breadth of {{breadth.up}} suggests strength." }), "points.1", "inference"],
-  ["traders", swap("points.1", { text: "Traders lifted {{breadth.up}} of stocks." }), "points.1", "who"],
-  ["advice", swap("points.1", { text: "With {{breadth.up}} rising, buy the leaders." }), "points.1", "advice"],
-  ["hype", swap("points.1", { text: "Stocks soared, {{breadth.up}} of them." }), "points.1", "hype"],
-  ["money that left one place for another", swap("thesis", { text: "The index rose, options priced less movement, and money left Technology." }), "thesis", "motion"],
-  ["money that followed", swap("points.1", { text: "{{breadth.up}} of stocks rose, though option money did not follow." }), "points.1", "motion"],
-  ["a record nobody measured", swap("points.1", { text: "{{breadth.up}} of stocks rose, the most of the month." }), "points.1", "record"],
-  ["the reader addressed", swap("points.1", { text: "You saw {{breadth.up}} of stocks rise." }), "points.1", "person"],
-  ["a company nobody measured", swap("points.1", { text: "{{breadth.up}} of stocks rose, with Contoso ahead." }), "points.1", "name"],
-  ["a thesis that lists figures", swap("thesis", { text: "The index rose {{index.day}}, volatility fell {{vol.median}} and {{breadth.up}} rose." }), "thesis", "dense"],
-  ["a thesis of two sentences", swap("thesis", { text: "The index rose. Implied volatility fell." }), "thesis", "sentences"],
-  ["a thesis that runs on", swap("thesis", { text: "The index rose on the day and implied volatility fell at most stocks and names and companies and sectors and all the rest." }), "thesis", "words"],
-  ["a sentence full of figures", swap("points.0", { text: "The index rose {{index.day}}, {{index.times}} its day, volatility fell {{vol.median}} and fell at {{vol.down}}." }), "points.0", "dense"],
-  ["the thesis said again as a point", swap("points.1", { text: "The index rose {{index.times}} its usual day, and options broadly priced less movement." }), "points.1", "repeat"],
-  ["the same figures twice", swap("points.1", { text: "Volatility fell {{vol.median}} at the median.", cites: ["vol.median"] }), "points.1", "repeat"],
-  ["a point with no figure", swap("points.1", { text: "Breadth was good." }), "points.1", "cites"],
-  ["a disagreement that agrees", swap("tension", { text: "Implied volatility fell at {{vol.down}} of stocks.", cites: ["vol.down"] }), "tension", "tension"],
-  ["a thing to watch that is not a date or a level", swap("watch.0", { text: "Breadth stands at {{breadth.up}}.", cites: ["breadth.up"] }), "watch.0", "watch"],
-  ["markup", swap("points.1", { text: "<b>{{breadth.up}}</b> of stocks rose." }), "points.1", "markup"],
-  ["a role marker", swap("points.1", { text: "system: {{breadth.up}} of stocks rose." }), "points.1", "markup"],
-  ["the site's own workings", swap("points.1", { text: "The dossier says {{breadth.up}} of stocks rose." }), "points.1", "site"],
-  ["the word the site never prints", swap("points.1", { text: "The tape rose, {{breadth.up}} of it." }), "points.1", "site"],
-  ["a fullwidth digit", swap("points.1", { text: "\uff17\uff14 of stocks rose, {{breadth.up}}." }), "points.1", "digit"],
-];
-function vetBattery(M) {
-  const bad = [], need = (c, m) => { if (!c) bad.push(m); }, held = T.heldThemes(story);
-  const good = M.vetMarket(JSON.stringify(GOOD), story, { themes: held });
-  need(good.ok && !good.refused.length, "an honest reply is refused: " + JSON.stringify(good.refused));
-  if (good.ok) {
-    need(good.reading.by === "model" && good.reading.mended === 0 && good.reading.thesis.theme === "relief" && good.reading.points.length === 3 && good.reading.tension.text.startsWith("Five names") && good.reading.watch.length === 2, "the honest reply is not served as written");
-    need(good.reading.points[0].text === "The Nasdaq 100 rose 1.4% while median implied volatility fell 1.4 points. It fell at 76% of stocks.", "the figures are not the site's: " + good.reading.points[0].text);
-  }
-  for (const [name, reply, section, why] of HOSTILE) {
-    const v = M.vetMarket(JSON.stringify(reply), story, { themes: held }), hit = v.refused.find((r) => r.section === section);
-    need(hit && new RegExp("^(?:" + why + ")$").test(hit.why), name + " is " + (hit ? "refused as " + hit.why + " (" + hit.detail + ")" : "not refused") + ", not " + why);
-    if (v.ok) {
-      const [a, i] = section.split("."), wrong = i === undefined ? reply[a].text : reply[a][i].text, said = [v.reading.thesis, ...v.reading.points, v.reading.tension, ...v.reading.watch].filter(Boolean).map((x) => x.text);
-      need(!said.includes(wrong), name + " still reaches the page");
-      need(v.reading.points.length === 3 && v.reading.mended >= (a === "points" || a === "thesis" ? 1 : 0), name + ": the hole is filled with the site's own sentence");
-    }
-  }
+function unknownBattery(MR) {
+  const bad = [], need = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(m + ": " + JSON.stringify(a)); }, whole = mini({}), said = (over) => { const d = structuredClone(whole); for (const [k, v] of Object.entries(over)) d.packets[k] = { ...d.packets[k], ...v }; return MR.unknownOf(d).map((u) => u.text); };
+  const gone = (reason) => ({ status: "withheld", facts: [], reason }), absent = gone("the figures did not arrive for this session");
+  for (const k of MARKET_KINDS) if (whole.packets[k].status === "withheld") whole.packets[k].status = "ok";
+  need(said({}), [], "with every packet read nothing is unknown");
+  need(said({ boards: absent, rates: gone("the feed gave no dated series"), calendar: absent }), ["The boards, rates and currencies and the calendar did not arrive for this session."], "PACKETS THAT SHARE A REASON SHARE A LINE");
+  need(said({ groups: gone("the groups in the store are from Thursday, Dec 17") }), ["The groups stop at Thursday, Dec 17."], "an old row says where it stops");
+  need(said({ funds: gone("the feed's fund shares stop at Friday, Dec 11"), tide: gone("a"), vol: gone("b"), sectors: gone("c"), boards: gone("d"), flagged: gone("e") }), ["Fund money: the feed's fund shares stop at Friday, Dec 11.", "Option premium: a.", "Implied volatility: b.", "Also the sectors, the flagged windows and the boards."], "A LIST THAT IS CUT NAMES THE REST");
+  need(said({ rates: { status: "ok", late: [["Treasury yields", "2026-12-17"], ["spot crude", "2026-12-15"]] } }), ["Treasury yields since Thursday; spot crude since Tuesday."], "EACH LATE SERIES HAS ITS OWN LAST DAY");
+  need(said({ dealers: { status: "partial", withheld: [{ k: "spyGamma", reason: "SPY: two ways of counting the book disagree on its sign" }, { k: "qqqGamma", reason: "QQQ: two ways of counting the book disagree on its sign" }] } }), ["Dealer gamma in SPY and QQQ: two ways of counting the book disagree."], "a book two counts disagree on");
   return bad;
 }
-function openBattery(M) {
-  const vet = (raw, d) => { const g = T.marketReader(d), index = marketIndex(d), v = M.vetText(raw, "point", { index, shown: new Set(index.keys()), g }); return v.ok ? "ok" : v.why; }, open = mini({ "dealers.spyGamma": 3e9, "dealers.spyFlip": 500, "dealers.spyGap": 1.2 }, { slot: "mid" });
-  const half = mini({ ...rise, "breadth.up": 0.55, "breadth.down": 0.44, "vol.median": -1.4, "breadth.equal": 0.004 }), wide = mini({ ...rise, "breadth.up": 0.7, "breadth.down": 0.29, "vol.median": 0.1, "breadth.equal": 0.001 }), even = mini({ ...rise, "breadth.up": 0.49, "breadth.down": 0.5 }), odd = mini({ ...rise, "breadth.up": 0.53, "breadth.down": 0.46, "breadth.equal": -0.002 });
-  const left = mini({ ...rise, "funds.spySum": -2e10, "funds.spyPlace": -2.6, "funds.qqqSum": 3e9, "funds.qqqPlace": 1.1 });
-  const money = [["SPY lost {{funds.spySum}} to redemptions in four weeks, {{funds.spyPlace}} under its year.", left, "ok"], ["QQQ added {{funds.qqqSum}} of new shares in four weeks, {{funds.qqqPlace}} over its year.", left, "ok"], ["SPY added {{funds.spySum}} of new shares in four weeks.", left, "sign"], ["SPY saw {{funds.spySum}} of new shares in four weeks.", left, "sense"], ["QQQ saw redemptions of {{funds.qqqSum}} in four weeks.", left, "sense"],
-    ["QQQ lost {{funds.spySum}} to redemptions in four weeks.", left, "owner"], ["The Nasdaq 100 rose {{index.day}} in four weeks.", left, "number"], ["SPY fell {{funds.spyPlace}} under its year.", left, "sense"], ["SPY was redeemed for {{funds.spySum}}, the most of its year.", left, "record"]];
-  const asked = [...money, ["Net option premium closed at {{tide.net}}.", open, "open"], ["Stocks finished higher.", open, "open"], ["Net option premium stands at {{tide.net}}.", open, "ok"], ["SPY closed {{dealers.spyGap}} above the price where that changes.", open, "ok"], ["Net option premium closed at {{tide.net}}.", mini({}), "ok"],
-    ["The index rose while only about half of stocks did, {{breadth.up}} of them.", half, "ok"], ["The index rose while only about half of stocks did, {{breadth.up}} of them.", wide, "number"], ["The index rose {{index.day}}, though only about half of stocks rose.", half, "number"], ["{{breadth.up}} of stocks rose, so about half of names rose too.", even, "ok"], ["The average stock lost {{breadth.equal}}.", odd, "ok"], ["{{breadth.up}} of stocks rose, though the average stock lost {{breadth.equal}}.", odd, "ok"], ["{{breadth.up}} of stocks rose while the average name gained on the day.", odd, "sense"],
-    ["The rise was broad.", half, "sense"], ["The rise was broad.", wide, "ok"], ["The index rose broadly.", half, "sense"], ["The index barely moved.", mini({ "index.times": 0.349, "index.spyTimes": 1.4 }), "ok"], ["The index barely moved.", mini({ "index.times": 0.35 }), "sense"], ["SPY barely moved.", mini({ "index.times": 0.1, "index.spyTimes": 0.35 }), "sense"], ["SPY barely moved.", mini({ "index.times": 1.4, "index.spyTimes": 0.349 }), "ok"],
-    ["Options priced less movement almost everywhere.", mini({ ...rise, ...calm, "vol.up": 0.09, "vol.down": 0.9 }), "ok"], ["Options priced less movement almost everywhere.", mini({ ...rise, ...calm, "vol.up": 0.1, "vol.down": 0.899 }), "sense"], ["Options broadly priced less movement.", mini({ ...rise, ...calm, "vol.up": 0.28, "vol.down": 0.7 }), "ok"], ["Options broadly priced less movement.", mini({ ...rise, ...calm, "vol.up": 0.29, "vol.down": 0.699 }), "sense"], ["Nearly all stocks rose.", wide, "sense"], ["Nearly all stocks rose.", mini({ ...rise, "breadth.up": 0.91, "breadth.down": 0.08 }), "ok"],
-    ["Implied volatility barely moved.", half, "sense"], ["Implied volatility barely moved.", wide, "ok"], ["The average stock barely moved at {{breadth.equal}}.", half, "sense"], ["The average stock barely moved at {{breadth.equal}}.", wide, "ok"],
-    ["{{breadth.lead}} made {{breadth.leadShare}} of the gain on a weight of {{breadth.leadShare}}.", wide, "twice"], ["Its weight far exceeds its share of the move.", wide, "compare"], ["More stocks rose than fell, a gain larger than usual.", wide, "ok"], ["Premium ran further, higher than the index.", wide, "compare"]];
-  return asked.filter(([raw, d, want]) => vet(raw, d) !== want).map(([raw, d, want]) => raw + " in " + d.slot + " is " + vet(raw, d) + ", not " + want);
-}
 {
-  const bad = vetBattery(A);
-  ok(!bad.length, HOSTILE.length + " HOSTILE REPLIES: " + bad.join("; "));
-  checks += HOSTILE.length * 2;
-  const held = T.heldThemes(story), none = (r) => A.vetMarket(r, story, { themes: held });
-  eq([none("no json here").ok, none("{\"thesis\":").ok, none("[]").ok, none("x".repeat(9000)).ok, none(null).ok], [false, false, false, false, false], "a reply that is not one JSON object is refused whole");
-  const wreck = structuredClone(GOOD);
-  wreck.thesis.theme = "quiet";
-  wreck.points[1].text = "Breadth will hold.";
-  wreck.points[2].text = "Buy the leaders.";
-  ok(none(wreck).ok === false, "a refused thesis with one point left is the site's own reading, whole");
-  const mended = none(swap("thesis", { text: "The index will rise." }));
-  ok(mended.ok && mended.reading.thesis.text === R.marketFallback(story, held).thesis.text && mended.reading.mended === 1, "A REFUSED THESIS FALLS TO THE STRONGEST PATTERN'S OWN SENTENCE");
-  const lost = structuredClone(GOOD);
-  lost.points = lost.points.slice(1);
-  const proof = none(lost);
-  ok(proof.ok && proof.reading.points[0].cites.some((id) => held[0].ids.includes(id)) && proof.refused.some((x) => x.why === "proof"), "a thesis with no figure of its own gets the site's proof first");
-  ok(A.vetMarket(GOOD, mini({ "index.day": 0.006, "index.times": 0.55, "breadth.up": 0.55, "breadth.down": 0.44 })).ok === false, "with nothing held no reply is read");
-  ok(!openBattery(A).length, "WHILE THE SESSION RUNS NOTHING IS SAID TO HAVE CLOSED: " + openBattery(A).join("; "));
-  const p = A.marketPrompt(story, held), text = p.messages[1].content, facts = text.slice(text.indexOf("FACTS"), text.indexOf("HELD"));
-  ok(p.messages[0].role === "system" && held.every((t) => text.includes(t.code)) && [...p.shown].every((id) => facts.includes(id + " |")), "every id a reply may use is shown with its figure");
-  ok(!/\bpercentile of its year \|/.test(p.messages[0].content) && !/\d/.test(p.messages[0].content), "the rules hold no figure to copy");
-  ok(held.every((t) => p.schema.schema.properties.thesis.properties.theme.enum.includes(t.code)) && p.schema.schema.properties.points.items.properties.cites.items.enum.length === p.shown.size, "and the schema names the same ids and patterns");
-  const labels = facts.split("\n").filter((l) => l.startsWith("  ")).map((l) => l.split(" | ")[1]).filter((l) => /\d/.test(l.replace(/Nasdaq 100|S&P 500/g, "")));
-  eq(labels, [], "no label carries a digit a reply could copy");
+  const bad = unknownBattery(R);
+  ok(!bad.length, "WHAT IS NOT KNOWN, SAID SHORTLY: " + bad.join("; "));
+  checks += 5;
 }
 
-{
-  const held = T.heldThemes(story), v = A.vetMarket(GOOD, story, { themes: held }), q = A.marketTruth(v.reading, story);
-  ok(q && q.where.length === Object.keys(q.questions).length && q.where.some((w) => w.section === "thesis") && Object.keys(q.state.facts).length >= 10, "the truth check asks one question a sentence, with the facts beside it");
-  const yes = Object.fromEntries(q.where.map((_, i) => ["s" + i, { p: 0.9 }])), no = (section) => Object.fromEntries(q.where.map((w, i) => ["s" + i, { p: w.section === section ? 0.1 : 0.9 }]));
-  const kept = A.applyMarketTruth(v, q, yes, story);
-  ok(kept.ok && kept.reading === v.reading && kept.read === q.where.length, "a supported reading is served as it was");
-  const cut = A.applyMarketTruth(v, q, no("points.1"), story);
-  ok(cut.ok && cut.reading.points.length === 3 && !cut.reading.points.some((p) => p.text === v.reading.points[1].text) && cut.refused[0].why === "unsupported", "an unsupported point is replaced");
-  ok(A.applyMarketTruth(v, q, no("thesis"), story).ok === false, "AN UNSUPPORTED THESIS IS REFUSED WHOLE");
-  const quiet = A.applyMarketTruth(v, q, no("tension"), story);
-  ok(quiet.ok && quiet.reading.tension.text !== v.reading.tension.text, "an unsupported disagreement is dropped");
-  ok(A.applyMarketTruth(v, q, {}, story).read === 0 && A.applyMarketTruth(v, q, { s0: { p: 7 } }, story).ok, "an answer that is not a probability is not an answer");
-}
-
+const seen = (...runs) => runs.some((run) => { try { return run().length > 0; } catch { return true; } });
 const THEME_PLANTS = [
-  ["breadth counts the names that fell", "c.up >= LINES.broad &&", "c.down <= LINES.broad &&"],
+  ["breadth counts the names that fell", "c.rose && c.stirred && and(c.up) && c.up >= LINES.broad", "c.rose && c.stirred && and(c.down) && c.down >= LINES.broad"],
   ["a still index is one that moved half a day", "still: 0.35,", "still: 0.5,"],
-  ["half a session is a finished one", "return g.settled && times !== null && times < LINES.still", "return times !== null && times < LINES.still"],
-  ["premium of either sign follows a rise", "(c.net < 0 || c.year <= LINES.lean)", "(c.net > 0 || c.year <= LINES.lean)"],
-  ["volatility's sign is dropped", "c.iv <= -LINES.ivLarge && c.ivDown", "Math.abs(c.iv) >= LINES.ivLarge && c.ivDown"],
-  ["long gamma is any gamma", "gamma > 0 && gap >= LINES.gap", "gamma !== 0 && gap >= LINES.gap"],
-  ["a context figure holds a pattern", "return f && f.here && f.grade >= min ? f : null;", "return f ? f : null;"],
-  ["last night's figure holds today's pattern", "return f && f.here && f.grade", "return f && f.grade"],
+  ["half a session is a finished one", "still: g.settled && times !== null && times < LINES.still", "still: times !== null && times < LINES.still"],
+  ["a move of a tenth of a percent is a move", "real = day !== null && Math.abs(day) >= LINES.little", "real = day !== null"],
+  ["premium of either sign follows a rise", "const away = and(c.net) && c.net < 0;", "const away = true;"],
+  ["any fall in volatility is more than usual", "1 - c.extra >= LINES.odd && {", "true && {"],
+  ["any rise in volatility is more than usual", "c.ivUp >= LINES.ivMost && c.extra >= LINES.odd && {", "c.ivUp >= LINES.ivMost && {"],
+  ["long gamma at one close is enough", "gap >= LINES.gap && gammaKept(g, 1) &&", "gap >= LINES.gap && (g.v(\"dealers.spyGamma\") ?? 0) > 0 &&"],
+  ["short gamma at one close is enough", "month >= LINES.far && gammaKept(g, -1) &&", "month >= LINES.far && (g.v(\"dealers.spyGamma\") ?? 0) < 0 &&"],
+  ["a book that all but vanished was kept", "Math.min(Math.abs(now), Math.abs(before)) >= LINES.held * Math.max(Math.abs(now), Math.abs(before))", "true"],
+  ["a move is far by a calm month's measure alone", "times >= LINES.far && month >= LINES.far", "month >= LINES.far"],
+  ["a move is far by its year alone", "times >= LINES.far && month >= LINES.far", "times >= LINES.far"],
+  ["a context figure holds a pattern", "return f && f.here && f.grade >= min ? f : null;", "return f && f.here ? f : null;"],
+  ["last night's figure holds today's pattern", "return f && f.here && f.grade >= min", "return f && f.grade >= min"],
   ["a release three sessions out is tomorrow's", "wait <= LINES.release", "wait <= 3"],
-  ["any disagreement argues with any pattern", "if (a.only) return a.only.includes(code);", "if (a.only) return true;"],
+  ["any disagreement argues with any pattern", "if (t.only && !t.only.includes(told[0])) return;", ""],
+  ["the second pattern's disagreements are news", "said: told.some((x) => t.same.includes(x))", "said: t.same.includes(told[0])"],
   ["two indices that parted are one move", "if (head.code === \"short-gamma\" && reader.v(\"index.day\") !== null && wayOf(reader.v(\"index.day\")) !== head.hit.way) continue;", ""],
+  ["one packet makes a claim of two", "|| head.kinds[0] === tail.kinds[0]) continue;", ") continue;"],
+  ["a claim may run on", "if (wordsOf(raw) <= LINES.duetWords) return", "return"],
   ["fund money that went with the day argues with it", "wayOf(r.sum) === -wayOf(c.day) &&", "wayOf(r.sum) === wayOf(c.day) &&"],
-  ["any fund money is news", "Math.abs(r.z) >= line &&", "Math.abs(r.z) >= 0 &&"],
-  ["premium in the middle of its year leans", "c.year <= LINES.side25", "c.year <= LINES.half"],
-  ["one name carries a day it went against", "return g.settled && c.stirred && c.sided && and(share, t)", "return g.settled && c.stirred && and(share, t)"],
-  ["five names answer a day they went against", "return c.stirred && c.sided && and(five, c.day)", "return c.stirred && and(five, c.day)"],
+  ["fund money is news anywhere in its year", "(r.sum > 0 ? r.p >= line : 1 - r.p >= line)", "true"],
+  ["premium in the middle of its year leans", "c.year <= LINES.side25) && { s: over(Math.abs(c.year - 0.5), 0.25", "c.year <= 0.5) && { s: over(Math.abs(c.year - 0.5), 0.25"],
+  ["a trickle of premium is a lean", "(size === null || size >= LINES.floor) ? raw : null", "true ? raw : null"],
+  ["one name carries a day it went against", "g.settled && c.stirred && c.sided && and(share, p, t)", "g.settled && c.stirred && and(share, p, t)"],
+  ["the first name is news whatever chance gives it", "p >= LINES.chance && c.wideMost < LINES.broad", "c.wideMost < LINES.broad"],
+  ["one name carries a day everybody rose", "p >= LINES.chance && c.wideMost < LINES.broad", "p >= LINES.chance"],
+  ["five names are news whatever chance gives them", "p) && p >= LINES.chance && { s: over(p, LINES.chance, 0.1), ids: [\"breadth.five\"", "p) && { s: over(p, LINES.chance, 0.1), ids: [\"breadth.five\""],
+  ["five names answer a day they went against", "return c.stirred && c.sided && and(g.v(\"breadth.five\")", "return c.stirred && and(g.v(\"breadth.five\")"],
   ["a sector aside leads the market's day", "less: lead ? 0 : LINES.aside", "less: 0"],
-  ["a sector leads a fall of nothing", "const lead = c.stirred && (", "const lead = ("],
-  ["half is anything under the wide line", "c.up <= LINES.even &&", "c.up <= LINES.broad &&"],
-  ["a fall is counted by the names that rose", "c.down >= LINES.evenLow && c.down <= LINES.even &&", "c.up >= LINES.evenLow && c.up <= LINES.even &&"],
+  ["a sector led a day it moved less than", "g.said(\"sectors.best\") === t && hit.move >= c.day)", "g.said(\"sectors.best\") === t)"],
+  ["the worst sector led a fall it moved less than", "g.said(\"sectors.worst\") === t && hit.move <= c.day)", "g.said(\"sectors.worst\") === t)"],
+  ["a sector's ordinary lean is a turn", "return p >= LINES.odd ? { p, move", "return true ? { p, move"],
+  ["a sector's premium that went with its stocks turned", "|| wayOf(net) !== -wayOf(move)) return null;", ") return null;"],
+  ["half is anything under the wide line", "c.up > LINES.narrow && c.up <= LINES.even", "c.up > LINES.narrow && c.up <= LINES.broad"],
+  ["a fall is counted by the names that rose", "c.down >= LINES.evenLow && c.down <= LINES.even", "c.up >= LINES.evenLow && c.up <= LINES.even"],
   ["half a market is news on a day that did not move", "c.rose && c.moved && and(c.up) && c.up > LINES.narrow", "c.rose && c.stirred && and(c.up) && c.up > LINES.narrow"],
   ["a small majority is any majority", "c.up > LINES.even && c.up < LINES.broad && plain(", "c.up > LINES.even && plain("],
-  ["a majority on a day that hardly moved", "c.fell && c.moved && and(c.down) && c.down > LINES.even", "c.fell && c.stirred && and(c.down) && c.down > LINES.even"],
-  ["a sector that fell argues with a rise few stocks shared", "[\"rotation\", \"sector-against\", \"half-rise\", \"half-fall\", \"narrow-rise\", \"narrow-fall\", \"one-name\"],", "[\"rotation\", \"sector-against\"],"],
+  ["sectors always go separate ways", "p >= LINES.odd && hi >= LINES.side", "hi >= LINES.side"],
   ["two doubts are joined by but", "DOUBTED.test(head.code) ? \"and\" : \"but\"", "\"but\""],
   ["the sector that went with the day argues with it", "g.v(c.fell ? \"sectors.bestDay\" : \"sectors.worstDay\")", "g.v(c.fell ? \"sectors.worstDay\" : \"sectors.bestDay\")"],
-  ["any small day barely moved", "still: c.times < LINES.still", "still: true"],
-  ["a fall in volatility at seven stocks in ten is one everywhere", "all: c.ivDown >= LINES.ivAll", "all: c.ivDown >= LINES.ivWide"],
-  ["a rise in volatility at seven stocks in ten is one everywhere", "all: c.ivUp >= LINES.ivAll", "all: true"],
-  ["a sector that hardly moved argues with the day", "wayOf(day) === -wayOf(c.day) && Math.abs(day) >= LINES.side &&", "wayOf(day) === -wayOf(c.day) &&"],
+  ["any small day barely moved", "still: c.times < LINES.still }", "still: true }"],
+  ["premium that leaned away hardly followed", "ids: [\"index.day\", \"tide.net\", \"tide.year\"], low: !away }", "ids: [\"index.day\", \"tide.net\", \"tide.year\"], low: true }"],
 ];
+const STALE = mini(broad, { older: ["breadth"] }), WEAK = mini({ ...broad, grades: { "breadth.up": 1 } }), MID = mini({}, { slot: "mid" });
+const firmBattery = (M) => [[STALE, "broad-rise"], [WEAK, "broad-rise"], [MID, "quiet"]].filter(([d, code]) => codes(d, M).includes(code)).map(([, code]) => code);
+eq(firmBattery(T), [], "ONE SESSION PER PATTERN, on figures graded two or more, and none of a quiet day while it runs");
 for (const [name, a, b] of THEME_PLANTS) {
-  const M = await loadMutated("shared/flows-market-themes.js", [[a, b]]), stale = mini({ ...rise, "breadth.up": 0.7, "breadth.down": 0.3 }, { older: ["breadth"] }), weak = mini({ ...rise, "breadth.up": 0.7, "breadth.down": 0.3, grades: { "breadth.up": 1 } }), mid = mini({}, { slot: "mid" });
-  const bad = [...worldBattery(M), ...lineBattery(M), ...clashBattery(M), ...duetBattery(M), ...phraseBattery(M), ...rankBattery(M), ...(codes(stale, M).includes("broad-rise") ? ["stale"] : []), ...(codes(weak, M).includes("broad-rise") ? ["weak"] : []), ...(codes(mid, M).includes("quiet") ? ["mid"] : [])];
-  ok(bad.length > 0, "a planted wrong pattern passes: " + name);
+  const M = await loadMutated("shared/flows-market-themes.js", [[a, b]]);
+  ok(seen(() => firmBattery(M), () => lineBattery(M), () => clashBattery(M), () => duetBattery(M), () => phraseBattery(M), () => rankBattery(M), () => worldBattery(M)), "a planted wrong pattern passes: " + name);
 }
-ok(!codes(mini({ ...rise, "breadth.up": 0.7, "breadth.down": 0.3 }, { older: ["breadth"] })).includes("broad-rise") && !codes(mini({ ...rise, "breadth.up": 0.7, "breadth.down": 0.3, grades: { "breadth.up": 1 } })).includes("broad-rise"), "ONE SESSION PER PATTERN, on figures graded two or more");
 
 const SAY_PLANTS = [
-  ["the proof is not first", "if (theme) points.push(use(proofOf(theme)));", "if (theme) use(proofOf(theme));"],
-  ["a fall is said as a rise", "const moved = (v) => way(v, \"rose\", \"fell\");", "const moved = (v) => way(-v, \"rose\", \"fell\");"],
-  ["a figure is said twice", "const free = (x) => !idsOf(x).some((id) => used.has(id)),", "const free = () => true,"],
-  ["what the objection says is told again as a point", "near = (x) => shares(apart, subjectsOf(x));", "near = () => false;"],
-  ["the list's side is the index's", "of the gross \" + way(lead, \"gain\", \"loss\")", "of the gross \" + way(g.v(\"index.day\"), \"gain\", \"loss\")"],
-  ["five names prove a move they did not make", "five >= LINES.fiveTimes * cap.v && sidesAgree(g);", "five >= LINES.fiveTimes * cap.v;"],
-  ["a bare share is a point", "const known = !alone && equal !== null,", "const known = false,"],
-  ["the average stock goes the way of most", "way(equal, \"gained\", \"lost\") + \" {{breadth.equal}}.\" : off", "(most ? \"gained\" : \"lost\") + \" {{breadth.equal}}.\" : off"],
+  ["the proof is not first", "for (const code of duet ? duet.order : codes) add(proofOf(code));", ""],
+  ["the second pattern goes unproved", "for (const code of duet ? duet.order : codes) add(proofOf(code));", "for (const code of codes.slice(0, 1)) add(proofOf(code));"],
+  ["a fall is said as a rise", "const moved = (v) => way(v, \"rose\", \"fell\"),", "const moved = (v) => way(-v, \"rose\", \"fell\"),"],
+  ["a figure is said twice", "const free = (x) => !idsOf(x).filter((id) => id !== COUNTED).flatMap(namesOf).some((name) => told.has(name)),", "const free = () => true,"],
+  ["the same figure under two names", "...(TWINNED.test(id) && g.any(id) ? [id.split(\".\")[0] + \" \" + g.any(id).display] : [])", ""],
+  ["five names prove a move they did not make", "if (!sidesAgree(g) || p === null", "if (p === null"],
+  ["chance is left out", ", against {{breadth.fiveChance}} by chance.\"]", ".\"]"],
+  ["the average stock goes the way of most", "\" + gained(equal) + \" {{breadth.equal}}.\";\n    const second", "\" + gained(day) + \" {{breadth.equal}}.\";\n    const second"],
   ["the marks are off by a character", "marks.push([out.length, out.length + said.display.length, id]);", "marks.push([out.length + 1, out.length + 1 + said.display.length, id]);"],
+  ["the second sentence's marks are the first's", "f.marks.map(([a, b, id]) => [a + at, b + at, id])", "f.marks"],
+  ["the cut falls inside a word", "cut = text.length;", "cut = text.length + 1;"],
   ["the wrong side of the flip", "way(gap, \"above\", \"below\") + \" the price where that changes.\"", "way(gap, \"below\", \"above\") + \" the price where that changes.\""],
-  ["hedging against is hedging with", "way(gamma, \"against\", \"with\")", "way(gamma, \"with\", \"against\")", true],
-  ["a running session has closed", "Their net option premium \" + g.at + \"", "Their net option premium \" + \"closed at\" + \""],
-  ["the second pattern goes unproved", "if (second) add(second);", ""],
-  ["a day without a story opens on a detail", "(!said && s.kind === \"index\" ? 1 : 0)", "0"],
-  ["every day without a story is a small one", "smallDay(g) && !stoodOut(g)", "!stoodOut(g)"],
-  ["nothing stood out, whatever did", "s.odd >= MARKET_READING.stands", "s.odd >= 9"],
+  ["hedging against is hedging with", "way(now, \"against\", \"with\")", "way(now, \"with\", \"against\")"],
+  ["a running session has closed", "\"Net option premium stands at {{tide.net}} so far.\"", "\"Net option premium closed at {{tide.net}}.\""],
+  ["every day without a story is a small one", "(smallDay(g) && !stoodOut(g, spare))", "(!stoodOut(g, spare))"],
+  ["nothing stood out, whatever did", "s.odd >= MARKET_READING.stands || s.kind === \"funds\"", "s.kind === \"funds\""],
   ["four weeks of redemptions did not stand out", " || s.kind === \"funds\"", ""],
-  ["three stocks in four on one side did not stand out", "Math.max(g.v(\"breadth.up\") ?? 0, g.v(\"breadth.down\") ?? 0) >= LINES.broad", "false"],
+  ["two stocks in three on one side did not stand out", "Math.max(g.v(\"breadth.up\") ?? 0, g.v(\"breadth.down\") ?? 0) >= LINES.broad", "false"],
   ["premium in the last quarter of its year did not stand out", "(year <= LINES.side25 || year >= LINES.side75)", "false"],
-  ["premium stood at nothing when it began", "Math.abs(far) >= LINES.started * Math.abs(net) && ", ""],
-  ["small companies finish at eight", "\" Small companies \" + g.end + \"", "\" Small companies \" + \"finished\" + \""],
+  ["premium stood at nothing when it began", "(!proof && Math.abs(far) < LINES.started * Math.abs(net)) || ", ""],
+  ["the objection takes a picture already shown", "open.find((t) => !shown.has(pictureOf(t.cites[0]))) || open[0] || null", "open[0] || null"],
+  ["nothing disagrees, whatever does", "quiet = Boolean(theme) && !passing.some((t) => !t.context)", "quiet = Boolean(theme)"],
+  ["the names are counted in every sentence", "named = true; return out;", "return out;"],
+  ["a day that hardly moved brings a usual change", "known = usual !== null && day !== null && Math.abs(day) >= LINES.little;", "known = usual !== null && day !== null;"],
+  ["a wide gap is the widest", "wide >= LINES.top ? \"That is the widest gap in a year.\"", "wide >= LINES.odd ? \"That is the widest gap in a year.\""],
+  ["an ordinary day has a place", "wide !== null && wide >= LINES.odd;", "wide !== null;"],
+  ["a move of a tenth of a percent rose", "const flat = Math.abs(day) < LINES.little,", "const flat = false,"],
 ];
-for (const [name, a, b, known] of SAY_PLANTS) {
-  const M = await loadMutated("shared/flows-market-reading.js", [[a, b]]), bad = [...sayBattery(M, 500), ...bareOf(M).filter((t, i) => t !== BARE[i][2])];
-  if (known) { const long = mini({ "dealers.spyGamma": 3e9, "dealers.spyFlip": 500, "dealers.spyGap": 1.2, "breadth.up": 0.7, "breadth.down": 0.3, ...rise }), said = R.readingText(R.marketFallback(long)).join(" "), other = M.readingText(M.marketFallback(long)).join(" "); ok(/of hedging against it/.test(said) && !/of hedging against it/.test(other), "long gamma leans against a move: " + name); }
-  else ok(bad.length > 0, "a planted wrong sentence passes: " + name);
+for (const [name, a, b] of SAY_PLANTS) {
+  const M = await loadMutated("shared/flows-market-reading.js", [[a, b]]);
+  ok(seen(() => exampleBattery(M), () => bareOf(M).filter((t, i) => t !== BARE[i][2]), () => sayBattery(M, SWEEP, true)), "a planted wrong sentence passes: " + name);
 }
-
-const VET_PLANTS = [
-  ["any theme will do", "const t = obj(value.thesis), theme = held.find((x) => x.code === t.theme) || null;", "const t = obj(value.thesis), theme = held.find((x) => x.code === t.theme) || held[0];"],
-  ["typed digits pass", "const digit = /[0-9]|[%$]/.exec(bare);", "const digit = null;"],
-  ["number words pass", "const count = rest.match(COUNTED);", "const count = null;"],
-  ["the lexicon is not read", "for (const [why, re] of LEXICON) { const m = re.exec(bare); if (m && !(", "for (const [why, re] of LEXICON) { const m = re.exec(bare); if (m && why === \"site\" && !("],
-  ["the sense is not checked", "const clash = senseClash(f.text, g, cites);", "const clash = null;"],
-  ["a share may change sides", "const side = sideClash(raw);", "const side = null;"],
-  ["a figure may change hands", "const owner = ownerClash(raw, index);", "const owner = null;"],
-  ["strangers are welcome", "const odd = strangers(f.text, index, new Set([...shown]));", "const odd = [];"],
-  ["the thesis may be repeated", "if (echoes(said.text, thesis.text))", "if (false)"],
-  ["a list of figures is a thesis", "figures.length > (thesis ? MARKET_ASK.thesisSlots : MARKET_ASK.itemSlots)", "figures.length > MARKET_ASK.itemSlots"],
-  ["anything may be watched", "!said.ids.length || !said.ids.every((id) => WATCHABLE.test(id))", "!said.ids.length"],
-  ["any figure disagrees", "else if (!hit) refused.push({ section: \"tension\"", "else if (false) refused.push({ section: \"tension\""],
-  ["slots nobody showed are filled", "const f = fillRaw(raw, index, shown);", "const f = fillRaw(raw, index, null);"],
-  ["accents hide a digit", "bare = guardText(unnamed(raw))", "bare = unnamed(raw)"],
-  ["a figure may stand for another", "if (twice) return", "if (false) return"],
-  ["redemptions may be called new shares", "const bad = fundClash(clause, g, cites);", "const bad = null;"],
-  ["four weeks of anything", "[/\\bfour weeks\\b/gi, (ids) => ids.some((id) => id.startsWith(\"funds.\"))]", "[/\\bfour weeks\\b/gi, () => true]"],
-  ["one fund's money may be another's", "  [/^funds\\.spy/, /\\bSPY\\b|\\bS&P\\b/, /\\bQQQ\\b|\\bNasdaq\\b|\\bIWM\\b/],", "  "],
-  ["figures are compared by eye", "&& !(why === \"compare\" &&", "&& why !== \"compare\" && !(why === \"compare\" &&"],
-  ["an index that moved half a usual day stood still", "(still[subject] ?? 0) >= LINES.still", "(still[subject] ?? 0) >= 0.7"],
-  ["SPY stands as still as the Nasdaq", "spy: g.v(\"index.spyTimes\", 1)", "spy: g.v(\"index.times\", 1)"],
-  ["seven stocks in ten are nearly all", "reach < LINES.ivAll) return", "reach < LINES.ivWide) return"],
-  ["volatility rose broadly wherever it rose", "VOL_WIDE.test(clause) && !NOT.test(clause) && reach < LINES.ivWide", "VOL_WIDE.test(clause) && !NOT.test(clause) && reach < LINES.half"],
-  ["any rise is broad", "if (WIDE.test(clause) && !NOT.test(clause)", "if (false && !NOT.test(clause)"],
-  ["volatility stands still whatever it did", "if (subject === \"vol\" && STILL.test(own)", "if (false && STILL.test(own)"],
-  ["the average stock is most stocks", "const mean = subject === \"stocks\" && AVERAGE.test(own) ?", "const mean = false ?"],
-  ["about half of anything", "g.v(id, 1) >= LINES.evenLow && g.v(id, 1) <= LINES.even)]", "g.v(id, 1) >= 0)]"],
-  ["a running session may close", "if (!g.settled && FINISHED.test(bare)", "if (false && FINISHED.test(bare)"],
+const UNKNOWN_PLANTS = [
+  ["a list that is cut drops the rest", "return rest.length ? [...kept, { kinds: rest, text: \"Also \" + joined(rest.map((k) => SHORT[k])) + \".\" }] : kept;", "return kept;"],
+  ["a series that stopped is not said", "if (late.length) lines.push(", "if (false) lines.push("],
+  ["a book two counts disagree on is not said", "if (dealers.status === \"partial\" && clash.length)", "if (false)"],
+  ["a packet that stopped earlier did not arrive", ": old ? old.groups.day : null;", ": old ? \"\" : null;"],
 ];
-for (const [name, a, b] of VET_PLANTS) {
-  const M = await loadMutated("shared/flows-market-ask.js", [[a, b]]);
-  let bad = [];
-  try { bad = [...vetBattery(M), ...openBattery(M)]; } catch (e) { bad = ["threw " + e.message]; }
-  ok(bad.length > 0, "a planted wrong vet passes: " + name);
-}
+for (const [name, a, b] of UNKNOWN_PLANTS) { const M = await loadMutated("shared/flows-market-reading.js", [[a, b]]); ok(seen(() => unknownBattery(M)), "a planted wrong list of what is not known passes: " + name); }
 
 if (fails.length) { console.error("✗ flows-market-reading: " + fails.length + " of " + checks + " failed\n  " + fails.slice(0, 10).join("\n  ")); process.exit(1); }
-console.log(`✓ flows-market-reading: ${checks} checks, ${THEME_PLANTS.length + SAY_PLANTS.length + VET_PLANTS.length} planted wrong builds each failed: ${T.THEMES.length} patterns held to their lines from both sides, eight synthetic markets that hold their own and no other, the site's own reading over ${SWEEP} markets through the same vet a model's must pass, and ${HOSTILE.length} hostile replies refused by name`);
+console.log(`✓ flows-market-reading: ${checks} checks, ${THEME_PLANTS.length + SAY_PLANTS.length + UNKNOWN_PLANTS.length + 7} planted wrong builds each failed: ${T.THEMES.length} patterns and ${T.TENSIONS.length} disagreements held to their lines from both sides, eight synthetic markets that hold their own and no other, how often a pattern held, ${EXAMPLES.length} markets word for word, and the site's own reading over ${SWEEP} markets`);

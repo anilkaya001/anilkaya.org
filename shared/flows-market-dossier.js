@@ -4,17 +4,20 @@ import { clock } from "./flows-time.js";
 import { ahead, nextSession, sessionsBetween } from "./flows-calendar.js";
 import { sessionClose, sessionOpen } from "./flows-freshness.js";
 import { fnv1a32 } from "./flows-rng.js";
+import { MARKET_YEAR, placeAt, rungsOf, sinceAt, volFit } from "./flows-market-year.js";
+import { carriedBy } from "./flows-market-deal.js";
 import { ordinal } from "./flows-reading-brief.js";
 import { DAY_STORY, aheadRead, breadthRead, daySaid, indexRead, stocksOf, tideRead, weekdaySaid } from "./flows-day-story.js";
 
 export const MARKET = Object.freeze({
-  v: 1, capBytes: 30000,
+  v: 1, capBytes: 36000,
   ledger: 60, place: 20, shed: 10,
   returnsMin: DAY_STORY.returnsMin, curve: 41,
-  sectorStocks: DAY_STORY.sectorStocks, sectorNet: 0.05, sectorMove: 0.0025,
+  month: 21, monthMin: 15,
+  sectorStocks: DAY_STORY.sectorStocks, sectorMove: 0.0025, sectorLean: 0.03, sectorPart: 0.1,
   flaggedMin: 40, groupMin: 5, groupSide: 0.8, farCap: 1e10,
   expiryShare: 0.1, expiryAhead: 10, reportCap: 1e10, turnBand: 1, turnMin: 60,
-  fundLag: 3, fundSums: 120,
+  fundLag: 3, fundSums: 120, yieldLag: 1, ratesMin: 40, gammaHeld: 0.25,
 });
 
 export const MARKET_KINDS = Object.freeze(["index", "breadth", "funds", "tide", "vol", "dealers", "sectors", "flagged", "groups", "boards", "rates", "calendar"]);
@@ -24,12 +27,11 @@ export const MARKET_TITLES = Object.freeze({
   flagged: "Flagged windows", groups: "Groups", boards: "Boards", rates: "Rates, dollar and crude", calendar: "Calendar",
 });
 
-export const GAMMA_FACTS = Object.freeze(["dealers.spyGamma", "dealers.qqqGamma", "dealers.spyFlip", "dealers.qqqFlip", "dealers.spyGap", "dealers.qqqGap", "dealers.trade"]);
+export const GAMMA_FACTS = Object.freeze(["dealers.spyGamma", "dealers.qqqGamma", "dealers.spyBefore", "dealers.qqqBefore", "dealers.spyFlip", "dealers.qqqFlip", "dealers.spyGap", "dealers.qqqGap", "dealers.trade"]);
 export const MARKET_DEALER_NOTE = "Dealer figures follow the feed's convention: dealers long calls, short puts.";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
-const TWINS = Object.freeze({ GOOG: "GOOGL", FOX: "FOXA", NWS: "NWSA", BRKA: "BRKB" });
 const FUNDS = Object.freeze({ SPY: "spy", QQQ: "qqq", IWM: "iwm" });
 const FUND_SAID = Object.freeze({ SPY: "the S&P 500 fund", QQQ: "the Nasdaq 100 fund", IWM: "the small-company fund" });
 
@@ -37,7 +39,7 @@ const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const whole = (v) => Number.isSafeInteger(v);
 const obj = (v) => (v !== null && typeof v === "object" && !Array.isArray(v) ? v : {});
 const list = (v) => (Array.isArray(v) ? v : []);
-const six = (v) => (Math.abs(v) >= 1e6 ? Math.round(v) : Math.round(v * 1e6) / 1e6);
+const six = (v) => (v === null ? null : Math.abs(v) >= 1e6 ? Math.round(v) : Math.round(v * 1e6) / 1e6);
 const wayOf = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
 const sum = (xs, f) => xs.reduce((n, x) => n + f(x), 0);
 const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -49,12 +51,14 @@ export const SAY = Object.freeze({
   share: (v) => formatFixed(100 * v, { dp: 0, suffix: "%" }),
   times: (v) => formatFixed(v, { dp: 1, suffix: "x" }),
   points: (v) => formatFixed(v, { dp: 1, suffix: " points", plus: true }),
+  gap: (v) => formatFixed(v, { dp: 1, suffix: " points" }),
   level: (v) => formatFixed(100 * v, { dp: 1, suffix: "%" }),
+  yield: (v) => formatFixed(100 * v, { dp: 2, suffix: "%" }),
+  bp: (v) => formatFixed(v, { dp: 0, suffix: " bp", plus: true }),
   usd: (v) => formatScaled(v, compactDp, "$", true),
   money: (v) => formatScaled(v, compactDp, "$"),
   price: (v) => formatFixed(v, { dp: 2, prefix: "$", group: true }),
   usual: (v) => formatFixed(v, { dp: 1, suffix: " usual days", plus: true }),
-  sd: (v) => formatFixed(v, { dp: 1, suffix: " sd", plus: true }),
   pctile: (v) => ordinal(wholePercent(v)) + " percentile",
   count: (v) => formatFixed(v, { dp: 0, group: true }),
   sessions: (v) => formatFixed(v, { dp: 0 }) + (v === 1 ? " session" : " sessions"),
@@ -64,10 +68,7 @@ export const SAY = Object.freeze({
   text: (v) => v,
 });
 
-const LEDGER = Object.freeze({
-  up: 1000, five: 1000, lead: 1000, iv: 100, ivUp: 1000, slope: 100, premium: 100, corr: 1000,
-  spread: 100, against: 1, flag5: 1000, flag1: 1000, flagDay: 1000, spyGap: 100, qqqGap: 100,
-});
+const LEDGER = Object.freeze({ slope: 100, premium: 100, corr: 1000, flag5: 1000, flag1: 1000, flagDay: 1000, spyGap: 100, qqqGap: 100, spyGamma: 1e-7, qqqGamma: 1e-7 });
 
 function ledgerOf(prior, session) {
   const h = obj(obj(prior).hist), days = list(h.d), keep = [];
@@ -84,7 +85,7 @@ export function placeOf(values, v) {
   return { p: Math.round((1000 * below) / seen.length) / 1000, n: seen.length };
 }
 
-const placeSaid = (at) => (at.p >= 0.5 ? "higher than on " + SAY.share(at.p) : "lower than on " + SAY.share(1 - at.p)) + " of the past " + at.n + " sessions";
+const placeSaid = (at, what = " of the past " + at.n + " sessions") => (at.p >= 0.5 ? "higher than on " + SAY.share(at.p) : "lower than on " + SAY.share(1 - at.p)) + what;
 export const curveOf = (values, scale, n = MARKET.curve) => { const xs = [...values].sort((a, b) => a - b); return Array.from({ length: n }, (_, i) => Math.round(scale * quantileSorted(xs, i / (n - 1)))); };
 const notes = (...parts) => parts.filter(Boolean).join("; ") || null;
 
@@ -97,13 +98,15 @@ export function factRecorder(hist = null, led = {}) {
       if (seen.has(k)) return null;
       const num = typeof v === "number";
       if (num ? !Number.isFinite(v) : typeof v !== "string" || !v) return hold(k, o.why || "the feed gave no value");
-      let grade = o.grade ?? 2, note = o.note || null, place = null;
+      let grade = o.grade ?? 2, note = o.note || null, place = num && o.place ? o.place : null;
+      if (place) { grade = o.grade ?? 3; note = notes(note, placeSaid(place)); }
       if (num && o.led) {
         const scaled = Math.round(v * LEDGER[o.led]);
         led[o.led] = scaled;
         place = hist ? placeOf(hist.cols[o.led], scaled) : null;
         if (place) { grade = 3; note = notes(note, placeSaid(place)); }
       }
+      grade = Math.min(o.cap ?? 3, grade);
       seen.add(k);
       const fact = { k, label, v: num ? six(v) : v, unit, display: o.display ?? SAY[unit](v), grade, note };
       if (o.ref) fact.ref = o.ref;
@@ -146,31 +149,44 @@ export function stepsOf(closes) {
 export function dayOf(closes, session) {
   const steps = stepsOf(closes), last = steps[steps.length - 1];
   if (!last || last.d !== session) return null;
-  const usual = usualOf(steps.slice(0, -1).map((s) => s.r));
-  return usual === null ? null : { move: Math.expm1(last.r), usual, times: Math.abs(last.r) / usual, n: steps.length - 1, close: closes[closes.length - 1].c, steps };
+  const before = steps.slice(0, -1).map((s) => s.r), usual = usualOf(before);
+  return usual === null ? null : { move: Math.expm1(last.r), usual, times: Math.abs(last.r) / usual, month: monthOf(before, last.r), n: before.length, close: closes[closes.length - 1].c, before: closes[closes.length - 2].c, steps };
 }
 
+export function monthUsual(returns) {
+  const late = returns.slice(-MARKET.month);
+  if (late.length < MARKET.monthMin) return null;
+  const mid = median(late), usual = 1.4826 * median(late.map((x) => Math.abs(x - mid)));
+  return usual > 0 ? usual : null;
+}
+
+export const monthOf = (before, r) => { const usual = monthUsual(before); return usual === null ? null : Math.abs(r) / usual; };
+
+const INDEX = "Nasdaq 100", INDEX_FROM = "Nasdaq 100, read from its fund QQQ";
+export const indexLabel = (tide) => (obj(obj(tide).index).symbol === "QQQ" ? INDEX_FROM : INDEX);
+
 function indexPacket(ctx) {
-  const { inp, session, art, base } = ctx, rec = ctx.rec();
-  const nd = indexRead(inp.tide, session), days = {};
+  const { inp, session, art, base } = ctx, rec = ctx.rec(), nd = indexRead(inp.tide, session), days = {};
   if (nd) {
-    const usual = Math.abs(Math.log(1 + nd.move)) / nd.ratio;
-    rec.put("day", nd.label, nd.move, "move", { grade: 3, note: finite(usual) ? "its usual day is " + SAY.level(usual) : null });
-    rec.put("times", nd.label + "'s move over its usual day", nd.ratio, "times", { grade: 3, ref: 1, note: "a usual day is one robust standard deviation of the past year's days" });
-    if (nd.since) rec.put("since", nd.label + ", when it last moved this far", nd.since, "text", { grade: 3 });
-    ctx.label = nd.label;
+    const usual = Math.abs(Math.log(1 + nd.move)) / nd.ratio, late = indexSteps(inp.tide, session), month = monthOf(late.slice(0, -1).map((x) => x.r), Math.log(1 + nd.move)), label = indexLabel(inp.tide);
+    rec.put("day", label, nd.move, "move", { grade: 3, note: finite(usual) ? "its usual day is " + SAY.level(usual) : null });
+    rec.put("times", "The " + nd.label + "'s move over a usual day of its year", nd.ratio, "times", { grade: 3, ref: 1, note: "a usual day is one robust standard deviation of the year" });
+    if (month !== null) rec.put("month", "The " + nd.label + "'s move over a usual day of its past month", month, "times", { grade: 3, ref: 1 });
+    if (nd.since) rec.put("since", "The " + nd.label + ", when it last moved this far", nd.since, "text", { grade: 3 });
+    ctx.day = nd.move;
   } else rec.hold("day", lateReason("the index's closes", obj(inp.tide).sessionDate, session));
   for (const [t, card] of [["SPY", inp.spy], ["QQQ", inp.qqq], ["IWM", inp.iwm]]) {
     const d = dayOf(closesOf(card, session), session);
     if (!d) continue;
     days[t] = d;
-    base[t] = { c: d.close, u: six(d.usual) };
+    base[t] = { c: d.close, u: six(usualOf(d.steps.map((s) => s.r))), m: six(monthUsual(d.steps.map((s) => s.r))) };
   }
   for (const [t, key] of [["SPY", "spy"], ["IWM", "small"]]) {
     const d = days[t];
     if (!d) { rec.hold(key + "Day", t + "'s closes did not arrive for this session"); continue; }
     rec.put(key + "Day", t + ", " + FUND_SAID[t], d.move, "move", { grade: 3, note: "its usual day is " + SAY.level(d.usual) });
-    rec.put(key + "Times", t + "'s move over its usual day", d.times, "times", { grade: 3, ref: 1 });
+    rec.put(key + "Times", t + "'s move over a usual day of its year", d.times, "times", { grade: 3, ref: 1 });
+    if (d.month !== null) rec.put(key + "Month", t + "'s move over a usual day of its past month", d.month, "times", { grade: 3, ref: 1 });
   }
   if (days.SPY && days.IWM) {
     const large = new Map(days.SPY.steps.map((s) => [s.d, s.r])), gaps = days.IWM.steps.filter((s) => large.has(s.d)).map((s) => s.r - large.get(s.d));
@@ -187,43 +203,47 @@ function indexPacket(ctx) {
   return packet("index", rec, session, { asOf: obj(inp.tide).generatedAt });
 }
 
-function yearMoves(tide, session) {
+export function indexSteps(tide, session) {
   const t = obj(tide), cols = list(t.cols), d = cols.indexOf("d"), c = cols.indexOf("close");
   if (d < 0 || c < 0) return [];
-  const closes = list(t.days).filter((r) => Array.isArray(r) && isDay(r[d]) && r[d] <= session && r[c] > 0).map((r) => ({ d: r[d], c: r[c] })).sort((a, b) => byName(a.d, b.d));
-  return stepsOf(closes).map((s) => Math.round(1e4 * Math.expm1(s.r)));
+  return stepsOf(list(t.days).filter((r) => Array.isArray(r) && isDay(r[d]) && r[d] <= session && r[c] > 0).map((r) => ({ d: r[d], c: r[c] })).sort((a, b) => byName(a.d, b.d)));
 }
 
-function carriedBy(stocks) {
-  const held = new Set(stocks.map((s) => s.t)), rows = stocks.filter((s) => !(TWINS[s.t] && held.has(TWINS[s.t])));
-  const total = sum(rows, (s) => s.cap), day = sum(rows, (s) => s.cap * s.chg) / total, way = wayOf(day);
-  const side = rows.filter((s) => wayOf(s.chg) === way && way !== 0).map((s) => ({ t: s.t, part: Math.abs(s.cap * s.chg), cap: s.cap, chg: s.chg }))
-    .sort((a, b) => b.part - a.part || byName(a.t, b.t));
-  const gross = sum(side, (s) => s.part), five = side.slice(0, 5);
-  if (!(gross > 0) || five.length < 5) return null;
-  return { day, way, total, five: sum(five, (s) => s.part) / gross, fiveCap: sum(five, (s) => s.cap) / total, names: five.map((s) => [s.t, Math.round((1000 * s.part) / gross) / 1000, Math.round((1000 * s.cap) / total) / 1000]),
-    lead: { t: five[0].t, share: five[0].part / gross, cap: five[0].cap / total, day: five[0].chg } };
-}
+const yearMoves = (tide, session) => indexSteps(tide, session).map((s) => Math.round(1e4 * Math.expm1(s.r)));
+
+const sinceWords = (hit, what) => (hit === null ? null : hit.day !== null ? (hit.sessions >= MARKET_YEAR.sinceMin ? what + " since " + daySaid(hit.day) : null) : hit.sessions >= MARKET_YEAR.yearMin ? what + " in a year" : null);
 
 function breadthPacket(ctx) {
-  const { inp, session, art, stocks } = ctx, rec = ctx.rec(), b = breadthRead(stocks);
+  const { inp, session, art, stocks, year } = ctx, rec = ctx.rec(), b = breadthRead(stocks);
   if (!b) return gone("breadth", lateReason("the names' day changes", obj(inp.universe).sessionDate, session));
-  const equal = sum(stocks, (s) => s.chg) / stocks.length, carried = carriedBy(stocks);
-  rec.put("up", "Share of " + b.n + " stocks that rose", b.up, "share", { ref: 0.5, led: "up", note: "half is even" });
-  rec.put("down", "Share of " + b.n + " stocks that fell", b.down, "share", { ref: 0.5, note: "half is even" });
-  rec.put("equal", "The average stock, every name counted the same", equal, "move", {});
+  const equal = sum(stocks, (s) => s.chg) / stocks.length, carried = carriedBy(stocks, "market|" + session), up = year ? placeAt(year.up) : null, half = "half is even";
+  rec.put("up", "Share of " + b.n + " stocks that rose", b.up, "share", { ref: 0.5, place: up, note: half });
+  rec.put("down", "Share of " + b.n + " stocks that fell", b.down, "share", { ref: 0.5, place: up ? { p: Math.round(1000 * (1 - up.p)) / 1000, n: up.n } : null, note: half });
+  if (up) {
+    const most = b.up >= b.down, side = most ? up.p : 1 - up.p, since = sinceWords(sinceAt(most ? year.up : year.down, year.days, 1), "the most");
+    if (side >= 0.5) rec.put("wider", "Past sessions on which fewer stocks " + (most ? "rose" : "fell"), side, "share", { grade: 3, ref: 0.5, note: "over " + up.n + " sessions of " + year.names + " stocks" });
+    if (since) rec.put("since", "When as many stocks last " + (most ? "rose" : "fell"), since, "text", { grade: 3 });
+  }
+  rec.put("equal", "The average stock, every name counted the same", equal, "move", { place: year ? placeAt(year.equal) : null });
   if (carried) {
-    const up = carried.way > 0 ? "gained" : "lost", side = carried.way > 0 ? "gain" : "loss";
+    const rose = carried.way > 0, gained = rose ? "gained" : "lost", side = rose ? "gain" : "loss", chance = carried.chance, grade = chance ? 2 : 1;
     rec.put("cap", "The average stock, weighted by market value", carried.day, "move", { note: "the average stock moved " + SAY.move(equal) });
     rec.put("gap", "Value-weighted day less the average stock's", 100 * (carried.day - equal), "points", {});
-    rec.put("five", "Share of the value " + up + " that five names carried", carried.five, "share", { ref: carried.fiveCap, led: "five", note: "they hold " + SAY.share(carried.fiveCap) + " of the value" });
-    rec.put("fiveCap", "Market value held by the five names that carried most", carried.fiveCap, "share", { grade: 1 });
-    rec.put("lead", "The name that carried the most of the " + side, carried.lead.t, "name", {});
-    rec.put("leadShare", carried.lead.t + "'s share of the value " + up, carried.lead.share, "share", { ref: carried.lead.cap, led: "lead", note: "it holds " + SAY.share(carried.lead.cap) + " of the value" });
+    rec.put("five", "Share of the value " + gained + " that five names made", carried.five, "share", { grade, ref: chance ? chance.five.mid : carried.fiveCap, note: chance ? "above " + SAY.share(chance.five.p) + " of " + chance.five.n + " random deals of the day" : "they hold " + SAY.share(carried.fiveCap) + " of the value" });
+    rec.put("fiveCap", "Market value held by those five names", carried.fiveCap, "share", { grade: 1 });
+    rec.put("lead", "The name that made the most of the " + side, carried.lead.t, "name", {});
+    rec.put("leadShare", carried.lead.t + "'s share of the value " + gained, carried.lead.share, "share", { grade, ref: chance ? chance.lead.mid : carried.lead.cap, note: chance ? "above the first name in " + SAY.share(chance.lead.p) + " of " + chance.lead.n + " random deals" : "it holds " + SAY.share(carried.lead.cap) + " of the value" });
     rec.put("leadDay", carried.lead.t + "'s day", carried.lead.day, "move", {});
+    if (chance) {
+      const dealt = "with the day's moves dealt at random among the same names";
+      rec.put("fiveChance", "What five names make " + dealt, chance.five.mid, "share", { note: "the middle of " + chance.five.n + " deals" });
+      rec.put("leadChance", "What the first name makes " + dealt, chance.lead.mid, "share", { note: "the middle of " + chance.lead.n + " deals" });
+      rec.put("fivePlace", "Random deals in which five names made less", chance.five.p, "share", { ref: 0.5 });
+      rec.put("leadPlace", "Random deals in which the first name made less", chance.lead.p, "share", { ref: 0.5 });
+    }
   }
-  art.breadth = { n: b.n, up: six(b.up), bp: curveOf(stocks.map((s) => s.chg), 1e4) };
-  if (carried) art.five = { way: carried.way, five: six(carried.five), cap: six(carried.fiveCap), rows: carried.names };
+  art.breadth = { n: b.n, up: six(b.up), bp: curveOf(stocks.map((s) => s.chg), 1e4), ...(up ? { year: rungsOf(year.up) } : {}) };
+  if (carried) art.five = { way: carried.way, five: six(carried.five), cap: six(carried.fiveCap), ...(carried.chance ? { mid: Math.round(1000 * carried.chance.five.mid) / 1000 } : {}), rows: carried.names };
   return packet("breadth", rec, session, { asOf: obj(inp.universe).generatedAt });
 }
 
@@ -232,8 +252,8 @@ export function fundRows(regime, session) {
   return Object.keys(FUNDS).flatMap((t) => {
     const r = obj(by[t]), lag = r.status === "ok" && isDay(r.date) && r.date <= session ? sessionsBetween(r.date, session) : null;
     if (lag === null) return [];
-    const sum = finite(r.cum20Usd) ? r.cum20Usd : null;
-    return [{ t, day: r.date, lag, last: finite(r.changeUsd) ? r.changeUsd : null, sum, z: sum !== null && finite(r.z20) && whole(r.n) && r.n >= MARKET.fundSums ? r.z20 : null, n: whole(r.n) ? r.n : 0, over: whole(r.window) ? r.window : 20 }];
+    const sum = finite(r.cum20Usd) ? r.cum20Usd : null, n = whole(r.n) ? r.n : 0;
+    return [{ t, day: r.date, lag, last: finite(r.changeUsd) ? r.changeUsd : null, sum, place: sum !== null && finite(r.below20) && r.below20 >= 0 && r.below20 <= 1 && n >= MARKET.fundSums ? r.below20 : null, n, over: whole(r.window) ? r.window : 20 }];
   });
 }
 
@@ -241,14 +261,15 @@ function fundsPacket(ctx) {
   const { inp, session, art } = ctx, rec = ctx.rec(), all = fundRows(inp.regime, session), rows = all.filter((r) => r.lag <= MARKET.fundLag), latest = (xs) => xs.map((r) => r.day).sort().pop() || null, day = latest(rows);
   if (!rows.length) return gone("funds", all.length ? "the feed's fund shares stop at " + dayOnSaid(latest(all)) : "the feed gave no fund shares", latest(all));
   for (const r of rows) {
-    const k = FUNDS[r.t], own = r.day === day ? null : r.day, over = "over " + r.over + " sessions";
+    const k = FUNDS[r.t], own = r.day === day ? null : r.day, over = "over " + r.over + " sessions", grade = r.lag ? 2 : 3;
     if (r.last === null) rec.hold(k + "Day", r.t + ": the feed gave no change in shares"); else rec.put(k + "Day", r.t + " shares created or redeemed on the last day reported", r.last, "usd", { grade: 1, day: own, note: "below zero is redeemed" });
     if (r.sum === null) { rec.hold(k + "Sum", r.t + ": the feed gave no sum " + over); continue; }
-    rec.put(k + "Sum", r.t + " shares created or redeemed " + over, r.sum, "usd", { grade: r.z === null ? 1 : r.lag ? 2 : 3, day: own, note: "below zero is redeemed" });
-    if (r.z === null) rec.hold(k + "Place", r.t + ": fewer than " + MARKET.fundSums + " earlier sums to place it against");
-    else rec.put(k + "Place", r.t + "'s fund money " + over + ", against its own year", r.z, "sd", { grade: r.lag ? 2 : 3, day: own, note: "over the " + r.n + " sums before it" });
+    rec.put(k + "Sum", r.t + " shares created or redeemed " + over, r.sum, "usd", { grade: r.place === null ? 1 : grade, day: own, note: "below zero is redeemed" });
+    rec.put(k + "To", "The last day of " + r.t + "'s four weeks", weekdaySaid(r.day), "text", { grade, day: own });
+    if (r.place === null) rec.hold(k + "Place", r.t + ": fewer than " + MARKET.fundSums + " earlier sums to place it among");
+    else rec.put(k + "Place", r.t + "'s fund money " + over + ", among its own year's", r.place, "pctile", { grade, ref: 0.5, day: own, note: "over " + r.n + " overlapping sums" });
   }
-  if (rows.some((r) => r.sum !== null)) art.funds = rows.map((r) => [r.t, r.z === null ? null : Math.round(100 * r.z), r.sum === null ? null : Math.round(r.sum / 1e6)]);
+  if (rows.some((r) => r.sum !== null)) art.funds = rows.map((r) => [r.t, r.place === null ? null : Math.round(1000 * r.place), r.sum === null ? null : Math.round(r.sum / 1e6)]);
   return packet("funds", rec, day, { asOf: obj(inp.regime).generatedAt });
 }
 
@@ -287,6 +308,8 @@ function tidePacket(ctx) {
   rec.put("net", "Net option premium: calls less puts, by side of the quote", t.net, "usd", { grade: 3, note: placed + " of the past " + n + " sessions" });
   rec.put("year", "Net option premium against its past year", t.below, "pctile", { grade: 3, ref: 0.5, note: "over " + n + " sessions" });
   if (t.since) rec.put("since", "When net premium was last this far out", t.since, "text", { grade: 3 });
+  const size = year.slice(0, -1).filter((r) => Math.abs(r[k]) < Math.abs(t.net)).length / n;
+  rec.put("size", "Past sessions whose net premium was smaller, either way", size, "share", { grade: 3, ref: DAY_STORY.tideWeight, note: "over " + n + " sessions" });
   if (t.agree !== null) rec.put("agree", "Days net premium and the index had the same sign", t.agree, "share", { grade: 3, ref: 0.5, note: "over the past year, close to close" });
   const path = pathOf(inp.pulse, session);
   pathFacts(rec, path, t.net, 2, year.slice(0, -1).map((r) => r[k]));
@@ -297,13 +320,18 @@ function tidePacket(ctx) {
 const tenorOf = (row, days) => { const i = list(obj(row).tenors).indexOf(days), v = list(obj(row).iv)[i]; return i >= 0 && v > 0 ? v : null; };
 
 function volPacket(ctx) {
-  const { inp, session, art, stocks } = ctx, rec = ctx.rec();
+  const { inp, session, art, stocks, year } = ctx, rec = ctx.rec(), place = (col) => (year ? placeAt(col) : null);
   const d = list(stocks).filter((s) => s.iv > 0 && s.ivBefore > 0).map((s) => s.iv - s.ivBefore);
   if (d.length >= DAY_STORY.stocks) {
-    const up = d.filter((v) => v > 0).length / d.length, down = d.filter((v) => v < 0).length / d.length;
-    rec.put("median", "Median change in 30-day implied volatility", 100 * median(d), "points", { led: "iv", note: "over " + d.length + " stocks" });
-    rec.put("up", "Share of stocks whose implied volatility rose", up, "share", { ref: 0.5, led: "ivUp", note: "half is even" });
-    rec.put("down", "Share of stocks whose implied volatility fell", down, "share", { ref: 0.5, note: "half is even" });
+    const up = d.filter((v) => v > 0).length / d.length, down = d.filter((v) => v < 0).length / d.length, mid = 100 * median(d), fit = year && ctx.move ? volFit(year.iv, ctx.move) : null;
+    rec.put("median", "Median change in 30-day implied volatility", mid, "points", { place: year ? place(year.iv) : null, note: "over " + d.length + " stocks" });
+    rec.put("up", "Share of stocks whose implied volatility rose", up, "share", { ref: 0.5, place: year ? place(year.ivUp) : null, note: "half is even" });
+    rec.put("down", "Share of stocks whose implied volatility fell", down, "share", { ref: 0.5, place: year ? place(year.ivDown) : null, note: "half is even" });
+    if (fit && finite(ctx.day)) {
+      const usual = fit.base + fit.slope * 100 * ctx.day;
+      rec.put("usual", "The change such a day in the index usually brings", usual, "points", { grade: 3, note: "a line through " + fit.n + " sessions" });
+      rec.put("extra", "The change beyond what such a day usually brings", mid - usual, "points", { place: placeAt(fit.extra) });
+    }
     art.iv = { n: d.length, up: six(up), pts: curveOf(d, 1000) };
   } else rec.hold("median", "the names' implied volatilities did not arrive for this session");
   const by = obj(obj(obj(inp.regime).volCurve).byIndex), spy = obj(by.SPY), dated = spy.status === "ok" && spy.date === session;
@@ -332,19 +360,31 @@ export function gammaOf(card, session) {
   if (finite(book) && wayOf(book) !== 0 && wayOf(book) !== wayOf(z.atSpot)) return { why: "two ways of counting the book disagree on its sign" };
   const flip = finite(z.px) && z.px > 0 && z.count === 1 ? z.px : null;
   const p = obj(z.profile), x = list(p.x), g = list(p.g), field = x.length > 8 && x.length === g.length && x.every(finite) && g.every(finite) ? { x, g } : null;
-  return { gamma: z.atSpot, flip, field };
+  return { gamma: z.atSpot, grade: whole(z.g) ? Math.max(0, Math.min(2, z.g)) : 1, flip, field };
 }
+
+export function gammaAt(field, px) {
+  const { x, g } = obj(field);
+  if (!Array.isArray(x) || !(px >= x[0] && px <= x[x.length - 1])) return null;
+  let i = 1;
+  while (x[i] < px) i += 1;
+  return g[i - 1] + ((px - x[i - 1]) / (x[i] - x[i - 1])) * (g[i] - g[i - 1]);
+}
+
+const sideSaid = (g) => (g > 0 ? "long" : "short"), gammaNote = (g) => (g > 0 ? "long: hedging leans against moves" : "short: hedging goes with moves");
 
 function dealersPacket(ctx) {
   const { inp, session, art, days } = ctx, rec = ctx.rec();
   for (const [t, key, card] of [["SPY", "spy", inp.spy], ["QQQ", "qqq", inp.qqq]]) {
-    const g = gammaOf(card, session), d = days[t];
+    const g = gammaOf(card, session), d = days[t], cap = g.grade;
     if (g.why) { rec.hold(key + "Gamma", t + ": " + g.why); continue; }
-    rec.put(key + "Gamma", t + "'s dealers are " + (g.gamma > 0 ? "long" : "short") + " gamma: stock traded for each 1% it moves", g.gamma, "money", { display: SAY.money(Math.abs(g.gamma)), note: g.gamma > 0 ? "long: hedging leans against moves" : "short: hedging adds to moves" });
+    rec.put(key + "Gamma", t + "'s dealers closed " + sideSaid(g.gamma) + " gamma: stock traded for each 1% it moves", g.gamma, "money", { display: SAY.money(Math.abs(g.gamma)), note: gammaNote(g.gamma), led: key + "Gamma", cap });
+    const before = d && g.field ? gammaAt(g.field, d.before) : null;
+    if (before === null) rec.hold(key + "Before", t + ": the book does not reach the previous close"); else rec.put(key + "Before", "The same book at " + t + "'s previous close: dealers were " + sideSaid(before) + " gamma", before, "money", { display: SAY.money(Math.abs(before)), note: gammaNote(before), cap });
     if (g.flip === null) { rec.hold(key + "Flip", t + ": the book has no single price where gamma changes sign"); continue; }
-    rec.put(key + "Flip", t + "'s gamma flip: where dealer gamma changes sign", g.flip, "price", { grade: 2 });
-    if (d) rec.put(key + "Gap", t + "'s close against its gamma flip, in usual days", Math.log(d.close / g.flip) / d.usual, "usual", { grade: 2, led: key + "Gap" });
-    if (g.field) art.gamma = [...list(art.gamma), { t, px: d ? d.close : null, flip: g.flip, ...slimField(g.field, d ? d.close : g.flip) }];
+    rec.put(key + "Flip", t + "'s gamma flip: where dealer gamma changes sign", g.flip, "price", { cap });
+    if (d) rec.put(key + "Gap", t + "'s close against its gamma flip, in usual days", Math.log(d.close / g.flip) / d.usual, "usual", { led: key + "Gap", cap });
+    if (g.field) art.gamma = [...list(art.gamma), { t, px: d ? d.close : null, was: d ? d.before : null, flip: g.flip, ...slimField(g.field, d ? d.close : g.flip) }];
   }
   const trade = pressTrade(inp.press, session);
   if (trade !== null) rec.put("trade", "SPY stock dealers would trade on a 1% move into the next close", trade, "usd", {});
@@ -383,50 +423,98 @@ export function expiryOf(card, session) {
   return rows.find((r) => r.share >= MARKET.expiryShare) || rows.filter((r) => last && r.d <= last).sort((a, b) => b.share - a.share || byName(a.d, b.d))[0] || null;
 }
 
-export function sectorRows(regime, stocks, session) {
-  const r = obj(regime), moves = new Map();
+export function sweepSectors(source, session) {
+  const w = obj(obj(source).sweep), out = new Map();
+  if (w.status !== "ok" || w.session !== session || obj(w.read).truncated === true) return out;
+  let all = 0;
+  for (const [key, c] of Object.entries(obj(w.classes))) {
+    if (!key.startsWith("stock:") || !["cp", "pp", "bu", "be"].every((k) => finite(obj(c)[k]) && c[k] >= 0)) continue;
+    const gross = c.cp + c.pp;
+    all += gross;
+    if (gross > 0 && c.bu + c.be > 0) out.set(key.slice(6), { net: c.bu - c.be, gross, lean: (c.bu - c.be) / gross });
+  }
+  for (const v of out.values()) v.part = v.gross / all;
+  return out;
+}
+
+export const tidesOf = (regime, session) => {
+  const r = obj(regime);
+  return r.sessionDate === session ? new Map(list(obj(r.sectors).rows).filter((x) => x && x.status === "ok" && x.sameSession === true && finite(x.ncp) && finite(x.npp)).map((x) => [x.sector, x.ncp - x.npp])) : new Map();
+};
+
+export function withPremium(rows, sweep, tides, year = null) {
+  return rows.map(({ sector, move }) => {
+    const p = sweep.get(sector), tide = tides.get(sector), k = year ? year.sectors.indexOf(sector) : -1;
+    return { sector, move, net: p ? p.net : null, gross: p ? p.gross : null, lean: p ? p.lean : null, part: p ? p.part : null, sure: Boolean(p) && finite(tide) && wayOf(tide) === wayOf(p.net), ...(k >= 0 && p ? { place: placeIn(year.lean[k], p.lean), same: sameSide(year.lean[k], year.moves[k]) } : {}) };
+  }).sort((a, b) => b.move - a.move || byName(a.sector, b.sector));
+}
+
+function placeIn(col, v) {
+  const past = Float64Array.from(col);
+  past[past.length - 1] = v;
+  return placeAt(past);
+}
+
+function sameSide(lean, moves) {
+  let n = 0, k = 0;
+  for (let i = 0; i < lean.length - 1; i++) {
+    if (!finite(lean[i]) || !finite(moves[i]) || Math.abs(moves[i]) < MARKET.sectorMove || lean[i] === 0) continue;
+    n += 1;
+    if (wayOf(lean[i]) === wayOf(moves[i])) k += 1;
+  }
+  return n >= MARKET_YEAR.placed ? { share: k / n, n } : null;
+}
+
+export function sectorRows(stocks, sweep, tides, year = null) {
+  const moves = new Map();
   for (const s of stocks || []) {
     if (s.sector === null) continue;
     const m = moves.get(s.sector) || { n: 0, cap: 0, part: 0 };
     m.n += 1; m.cap += s.cap; m.part += s.cap * s.chg;
     moves.set(s.sector, m);
   }
-  const nets = r.sessionDate === session ? new Map(list(obj(r.sectors).rows).filter((x) => x && x.status === "ok" && x.sameSession === true && finite(x.ncp) && finite(x.npp)).map((x) => [x.sector, x.ncp - x.npp])) : new Map();
-  const total = sum([...nets.values()], Math.abs);
-  return [...moves].filter(([, m]) => m.n >= MARKET.sectorStocks).map(([sector, m]) => {
-    const net = nets.has(sector) ? nets.get(sector) : null;
-    return { sector, move: m.part / m.cap, net, share: net !== null && total > 0 ? Math.abs(net) / total : null };
-  }).sort((a, b) => b.move - a.move || byName(a.sector, b.sector));
+  return withPremium([...moves].filter(([, m]) => m.n >= MARKET.sectorStocks).map(([sector, m]) => ({ sector, move: m.part / m.cap })), sweep, tides, year);
 }
 
-const turnedAgainst = (r) => r.net !== null && r.share >= MARKET.sectorNet && Math.abs(r.move) >= MARKET.sectorMove && wayOf(r.net) !== 0 && wayOf(r.net) !== wayOf(r.move);
+export const turnedAgainst = (r, edge) => r.net !== null && r.sure && Math.abs(r.lean) >= MARKET.sectorLean && (r.part >= MARKET.sectorPart || edge) && Math.abs(r.move) >= MARKET.sectorMove && wayOf(r.net) === -wayOf(r.move);
 
 function sectorsPacket(ctx) {
-  const { inp, session, art, stocks } = ctx, rec = ctx.rec(), rows = sectorRows(inp.regime, stocks, session);
+  const { inp, session, art, stocks, year } = ctx, rec = ctx.rec(), rows = sectorRows(stocks, sweepSectors(obj(inp.market).funds, session), tidesOf(inp.regime, session), year);
   if (rows.length < 5) return gone("sectors", lateReason("the sectors' rows", obj(inp.regime).sessionDate, session));
-  sectorFacts(rec, rows);
-  art.sectors = rows.map((r) => [r.sector, Math.round(1e4 * r.move), r.net === null ? null : Math.round(r.net / 1e4) / 100, r.share === null ? null : Math.round(1000 * r.share) / 1000]);
+  const gaps = year ? gapsOf(year, ctx.move) : null, gap = year ? rungsOf(year.spread) : null;
+  sectorFacts(rec, rows, { day: finite(ctx.day) ? ctx.day : null, ...(gaps ? { spread: placeAt(year.spread), ahead: placeAt(gaps.ahead), behind: placeAt(gaps.behind) } : {}) });
+  art.sectors = sectorArt(rows);
+  if (gap) art.gap = gap;
   return packet("sectors", rec, session, { asOf: obj(inp.regime).generatedAt });
 }
 
-export function sectorFacts(rec, rows, led = true, by = "weighted by value") {
-  const best = rows[0], worst = rows[rows.length - 1], turned = rows.filter(turnedAgainst).sort((a, b) => b.share - a.share || byName(a.sector, b.sector)), top = turned[0];
+export const gapsOf = (year, move) => ({ ahead: year.hi.map((v, i) => 100 * v - move[i]), behind: year.lo.map((v, i) => move[i] - 100 * v) });
+
+export const sectorArt = (rows) => rows.map((r) => [r.sector, Math.round(1e4 * r.move), r.net === null ? null : Math.round(r.net / 1e4) / 100, r.lean === null ? null : Math.round(1e4 * r.lean) / 1e4]);
+
+export function sectorFacts(rec, rows, { spread = null, day = null, ahead = null, behind = null, by = "weighted by value" } = {}) {
+  const best = rows[0], worst = rows[rows.length - 1], turned = rows.filter((r) => turnedAgainst(r, r === best || r === worst)).sort((a, b) => b.part - a.part || byName(a.sector, b.sector)), top = turned[0];
   rec.put("best", "Best sector", best.sector, "name", {});
   rec.put("bestDay", best.sector + ", " + by, best.move, "move", {});
   rec.put("worst", "Worst sector", worst.sector, "name", {});
   rec.put("worstDay", worst.sector + ", " + by, worst.move, "move", {});
-  rec.put("spread", "Best sector less the worst", 100 * (best.move - worst.move), "points", led ? { led: "spread" } : {});
-  if (rows.some((r) => r.net !== null)) {
-    const down = rows.filter((r) => r.move < 0).length;
-    rec.put("fell", "Sectors that fell, of " + rows.length, down, "count", {});
-    rec.put("against", "Sectors whose option premium went against their stocks, of " + rows.length, turned.length, "count", led ? { led: "against" } : {});
-    if (top) {
-      rec.put("turn", "The largest sector whose premium went against its stocks", top.sector, "name", {});
-      rec.put("turnNet", ownOf(top.sector) + " net option premium", top.net, "usd", {});
-      rec.put("turnDay", ownOf(top.sector) + " stocks, " + by, top.move, "move", {});
-      rec.put("turnShare", ownOf(top.sector) + " share of all sectors' net premium", top.share, "share", { ref: 1 / rows.length, note: "an even share is " + SAY.share(1 / rows.length) });
-    }
-  } else rec.hold("against", "the sectors' option premium did not arrive for this session");
+  rec.put("spread", "Best sector less the worst", 100 * (best.move - worst.move), "gap", { place: spread });
+  if (spread) rec.put("wider", "Past sessions on which the gap between them was smaller", spread.p, "share", { grade: 3, ref: 0.5, note: "over " + spread.n + " sessions" });
+  if (day !== null) {
+    rec.put("ahead", "Best sector less the Nasdaq 100", 100 * (best.move - day), "points", { place: ahead });
+    rec.put("behind", "The Nasdaq 100 less the worst sector", 100 * (day - worst.move), "points", { place: behind });
+  }
+  rec.put("fell", "Sectors that fell, of " + rows.length, rows.filter((r) => r.move < 0).length, "count", {});
+  if (!rows.some((r) => r.net !== null)) { rec.hold("against", "the premium by sector did not arrive for this session"); return; }
+  rec.put("against", "Sectors whose option premium went against their stocks, of " + rows.length, turned.length, "count", {});
+  if (!top) return;
+  const own = ownOf(top.sector), placed = top.place || null;
+  rec.put("turn", "The largest sector whose premium went against its stocks", top.sector, "name", {});
+  rec.put("turnNet", own + " net option premium, by side of the quote", top.net, "usd", { grade: placed ? 2 : 1, note: SAY.level(Math.abs(top.lean)) + " of the " + SAY.money(top.gross) + " traded in it" });
+  rec.put("turnDay", own + " stocks, " + by, top.move, "move", {});
+  rec.put("turnLean", own + " net premium over all its premium", top.lean, "move", { grade: placed ? 3 : 1, place: placed });
+  rec.put("turnPart", own + " share of all premium in stocks", top.part, "share", { grade: 1 });
+  if (top.same) rec.put("turnSame", "Days " + own + " premium and stocks had the same sign", top.same.share, "share", { grade: 3, ref: 0.5, note: "over " + top.same.n + " sessions" });
 }
 
 export function flaggedRead(alerts, session) {
@@ -551,30 +639,49 @@ function boardsPacket(ctx) {
   return packet("boards", rec, session, { asOf: track.generatedAt });
 }
 
+const FUTURES = Object.freeze([["note", "ZN", "Ten-year Treasury note futures"], ["bond", "ZB", "Treasury bond futures"], ["crude", "CL", "Crude futures"], ["gold", "GC", "Gold futures"], ["euro", "6E", "Euro futures, against the dollar"], ["yen", "6J", "Yen futures, against the dollar"]]);
+
+export function futureDay(product, session) {
+  const p = obj(product), last = list(p.last);
+  if (p.status !== "ok" || last[0] !== session || !finite(p.chg1) || p.chg1 <= -1) return null;
+  const steps = stepsOf(list(p.spark).filter((r) => Array.isArray(r) && isDay(r[0]) && r[0] <= session && r[1] > 0).map((r) => ({ d: r[0], c: r[1] }))), before = steps.filter((s) => s.d < session).map((s) => s.r);
+  if (before.length < MARKET.ratesMin) return { move: p.chg1, usual: null, times: null, n: before.length };
+  const mid = median(before), usual = 1.4826 * median(before.map((r) => Math.abs(r - mid)));
+  return usual > 0 ? { move: p.chg1, usual, times: Math.abs(Math.log(1 + p.chg1)) / usual, n: before.length } : { move: p.chg1, usual: null, times: null, n: before.length };
+}
+
+function lateSeries(m, session) {
+  const curve = list(obj(m.rates).curve).filter((r) => Array.isArray(r) && isDay(r[2])).map((r) => r[2]), pairs = Object.values(obj(obj(m.fx).pairs)).map((p) => list(obj(p).last)[0]).filter(isDay), oil = list(obj(obj(m.commodities).wti).last)[0];
+  const mode = (xs) => { const n = new Map(); for (const x of xs) n.set(x, (n.get(x) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1] || byName(b[0], a[0]))[0]?.[0] || null; };
+  return [["Treasury yields", mode(curve)], ["spot currencies", mode(pairs)], ["spot crude", isDay(oil) ? oil : null]].filter(([, d]) => d && d < session);
+}
+
 function ratesPacket(ctx) {
-  const { inp, session } = ctx, rec = ctx.rec(), m = obj(inp.macro), curve = new Map(list(obj(m.rates).curve).filter((r) => Array.isArray(r) && isDay(r[2]) && finite(r[1])).map((r) => [r[0], r]));
-  const ten = curve.get("10year"), two = curve.get("2year"), seen = [];
-  if (ten) seen.push(ten[2]);
-  if (ten && ten[2] === session) {
-    rec.put("ten", "The ten-year Treasury yield", ten[1] / 100, "level", { grade: finite(ten[3]) ? 2 : 1, note: finite(ten[3]) ? "a month ago it was " + SAY.level(ten[3] / 100) : null });
-    if (finite(ten[3])) rec.put("tenMonth", "The ten-year yield against a month ago", ten[1] - ten[3], "points", {});
-    if (two && two[2] === session) rec.put("curve", "The ten-year yield less the two-year", ten[1] - two[1], "points", { note: "below zero is an inverted curve" });
+  const { inp, session, art } = ctx, rec = ctx.rec(), m = obj(inp.macro), products = obj(obj(m.futures).products), rows = [];
+  for (const [k, sym, label] of FUTURES) {
+    const d = futureDay(products[sym], session);
+    if (!d) { rec.hold(k, label.split(",")[0].toLowerCase() + " did not arrive for this session"); continue; }
+    rec.put(k, label, d.move, "move", { grade: d.times === null ? 1 : 2, note: d.usual === null ? null : "its usual day is " + SAY.level(d.usual) });
+    if (d.times === null) continue;
+    rec.put(k + "Times", label.split(",")[0] + ": the move over a usual day", d.times, "times", { grade: 2, ref: 1, note: "over the past " + d.n + " sessions" });
+    rows.push([k, Math.round(1e4 * d.move), Math.round(1e4 * d.usual)]);
   }
-  const pairs = Object.values(obj(obj(m.fx).pairs)).filter((p) => p && p.status === "ok" && Array.isArray(p.last) && isDay(p.last[0]) && finite(p.chg1)), dollar = [];
-  for (const [name, p] of Object.entries(obj(obj(m.fx).pairs))) {
-    if (!p || p.status !== "ok" || !Array.isArray(p.last) || !finite(p.chg1) || p.last[0] !== session) continue;
-    dollar.push(name.startsWith("USD") ? wayOf(p.chg1) : name.endsWith("USD") ? -wayOf(p.chg1) : 0);
+  const curve = new Map(list(obj(m.rates).curve).filter((r) => Array.isArray(r) && isDay(r[2]) && finite(r[1])).map((r) => [r[0], r])), ten = curve.get("10year"), two = curve.get("2year"), late = lateSeries(m, session);
+  const near = ten && ten[2] <= session ? sessionsBetween(ten[2], session) : null;
+  if (near !== null && near <= MARKET.yieldLag) {
+    const day = ten[2] === session ? null : ten[2], on = day ? " on " + weekdaySaid(day) : "";
+    rec.put("ten", "The ten-year Treasury yield" + on, ten[1] / 100, "yield", { grade: finite(ten[3]) ? 2 : 1, day, note: finite(ten[3]) ? "a month earlier it was " + SAY.yield(ten[3] / 100) : null });
+    if (finite(ten[3])) rec.put("tenMonth", "The ten-year yield" + on + " against a month earlier", 100 * (ten[1] - ten[3]), "bp", { day });
+    if (two && two[2] === ten[2]) rec.put("curve", "The ten-year yield less the two-year" + on, 100 * (ten[1] - two[1]), "bp", { day, note: "below zero is an inverted curve" });
   }
-  if (pairs.length) seen.push(pairs.map((p) => p.last[0]).sort()[0]);
-  if (dollar.length >= 5) rec.put("dollar", "Major currencies the dollar rose against, of " + dollar.length, dollar.filter((v) => v > 0).length / dollar.length, "share", { ref: 0.5 });
-  const oil = obj(obj(m.commodities).wti);
-  if (oil.status === "ok" && Array.isArray(oil.last) && isDay(oil.last[0])) {
-    seen.push(oil.last[0]);
-    if (oil.last[0] === session && finite(oil.chg1)) rec.put("crude", "WTI crude", oil.chg1, "move", { grade: 1 });
-  }
-  if (rec.facts.length) return packet("rates", rec, session, { asOf: m.generatedAt });
-  const stop = seen.sort().pop();
-  return gone("rates", stop ? "the feed's series stop at " + dayOnSaid(stop) : "the feed gave no dated series", stop || null);
+  if (!rec.facts.length) return { ...gone("rates", late.length ? lateSaid(late) : "the feed gave no dated series"), ...(late.length ? { late } : {}) };
+  if (rows.length) art.rates = rows;
+  return { ...packet("rates", rec, session, { asOf: m.generatedAt }), ...(late.length ? { late } : {}) };
+}
+
+export function lateSaid(late) {
+  const days = [...new Set(late.map(([, d]) => d))].sort().reverse();
+  return days.map((d) => joined(late.filter((x) => x[1] === d).map(([name]) => name)) + " since " + weekdaySaid(d)).join("; ");
 }
 
 const whenSaid = (day, when) => weekdaySaid(day) + (when === 0 ? ", before the open" : ", after the close");
@@ -619,17 +726,20 @@ const BUILDERS = Object.freeze({
   flagged: flaggedPacket, groups: groupsPacket, boards: boardsPacket, rates: ratesPacket, calendar: calendarPacket,
 });
 
-export function buildMarketDossier(inputs, { session, generatedAt = null } = {}) {
+export const alongDays = (steps, days) => { const at = new Map(steps.map((s) => [s.d, s.r])); return Float64Array.from(days, (d) => (at.has(d) ? 100 * Math.expm1(at.get(d)) : NaN)); };
+
+export function buildMarketDossier(inputs, { session, generatedAt = null, extend = null } = {}) {
   if (!isDay(session)) return null;
-  const inp = obj(inputs), hist = ledgerOf(inp.prior, session), led = {}, art = {}, base = {};
-  const ctx = { inp, session, art, base, days: {}, label: null, stocks: stocksOf(inp.universe, session), rec: () => factRecorder(hist, led) };
+  const inp = obj(inputs), hist = ledgerOf(inp.prior, session), led = {}, art = {}, base = {}, year = obj(inp.year).session === session ? inp.year : null;
+  const ctx = { inp, session, art, base, year, move: year ? alongDays(indexSteps(inp.tide, session), year.days) : null, day: null, days: {}, stocks: stocksOf(inp.universe, session), rec: () => factRecorder(hist, led) };
   const packets = {};
   for (const kind of MARKET_KINDS) {
     try { packets[kind] = BUILDERS[kind](ctx); } catch (error) { packets[kind] = gone(kind, "this packet could not be built"); if (typeof inp.log === "function") inp.log(kind, error); }
   }
   const cols = Object.fromEntries(Object.keys(LEDGER).map((k) => [k, [...hist.cols[k], whole(led[k]) ? led[k] : null].slice(-MARKET.ledger)]));
-  const out = { v: MARKET.v, status: "ok", session, sessionDate: session, slot: "night", generatedAt, order: MARKET_KINDS, label: ctx.label, packets, art, base, hist: { d: [...hist.d, session].slice(-MARKET.ledger), ...cols } };
-  return fitMarket({ ...out, print: marketPrint(out) });
+  const out = { v: MARKET.v, status: "ok", session, sessionDate: session, slot: "night", generatedAt, order: MARKET_KINDS, label: INDEX, packets, art, base, hist: { d: [...hist.d, session].slice(-MARKET.ledger), ...cols } };
+  const more = typeof extend === "function" ? extend(out, ctx) : null;
+  return fitMarket({ ...out, ...obj(more), print: marketPrint(out) });
 }
 
 const SHED = Object.freeze([

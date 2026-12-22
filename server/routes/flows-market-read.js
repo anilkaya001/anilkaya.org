@@ -17,7 +17,7 @@ export function flowsMarketReadRows(deps) {
       await ensureFlowsTables(env);
       row = await readMarketRow(env);
     } catch { throw HttpError.of("store_unreadable"); }
-    const text = JSON.stringify(marketBody(row, { mode, label: modelName }));
+    const text = JSON.stringify(marketBody(row, { mode, label: modelName, now: Date.now() }));
     keepAlive(ctx, edgeCache.put(key, new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=" + MARKET_READ_TTL_S } })));
     return new Response(text, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Reading-Cache": "miss" } });
   };

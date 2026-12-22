@@ -69,10 +69,10 @@ function universe(s, rows) {
 }
 
 function fundFlows(s) {
-  const own = { SPY: { sum: 1.1e9, z: 0.2, last: 2.4e8 }, QQQ: { sum: 6.2e8, z: 0.1, last: 0 }, IWM: { sum: -3.1e8, z: -0.3, last: -9.4e7 } }, byEtf = {};
+  const own = { SPY: { sum: 1.1e9, z: 0.2, below: 0.58, last: 2.4e8 }, QQQ: { sum: 6.2e8, z: 0.1, below: 0.54, last: 0 }, IWM: { sum: -3.1e8, z: -0.3, below: 0.38, last: -9.4e7 } }, byEtf = {};
   for (const [t, base] of Object.entries(own)) {
     const r = { ...base, late: 1, n: 231, ...((s.funds || {})[t] || {}) };
-    byEtf[t] = { status: "ok", date: r.day || addSessions(s.session, -r.late), sameSession: r.late === 0, changeShares: Math.round(r.last / 100), changeUsd: r.last, fomc: false, cum20Usd: r.sum, z20: r.z, n: r.n, reason: null, window: 20 };
+    byEtf[t] = { status: "ok", date: r.day || addSessions(s.session, -r.late), sameSession: r.late === 0, changeShares: Math.round(r.last / 100), changeUsd: r.last, fomc: false, cum20Usd: r.sum, z20: r.z, below20: r.below, n: r.n, reason: null, window: 20 };
   }
   return { status: "ok", byEtf };
 }
@@ -84,10 +84,51 @@ function regime(s, rows) {
     v: 1, sessionDate: s.session, generatedAt: stamp(s.session), ...(s.funds === null ? {} : { fundFlows: fundFlows(s) }), volCurve: { byIndex: { SPY: curve(1), QQQ: curve(1.3), IWM: curve(1.4) } },
     sectors: { rows: SECTORS.map((sector, i) => {
       const own = rows.filter((r) => SECTORS[r.sec] === sector), move = own.reduce((a, r) => a + r.cap * r.chg, 0) / own.reduce((a, r) => a + r.cap, 0), over = s.sectors && s.sectors[sector];
-      const net = over && Number.isFinite(over.net) ? over.net : Math.round((Math.sign(move) || 1) * (4e6 + i * 1e6));
+      const net = over && Number.isFinite(over.tide ?? over.net) ? over.tide ?? over.net : Math.round((Math.sign(move) || 1) * (4e6 + i * 1e6));
       return { sector, status: "ok", sameSession: true, date: s.session, ncp: Math.round(net * 0.7), npp: -Math.round(net * 0.3) };
     }) },
   };
+}
+
+const swept = (net, gross, sided = 0.9) => { const cp = Math.round(gross * 0.6), bu = Math.round((gross * sided + net) / 2); return { cp, pp: gross - cp, cv: 1e6, pv: 6e5, bu, be: bu - net, n: 30, sided: 30, vols: 30, badSides: 0, top: [] }; };
+
+function market(s, rows) {
+  if (s.sweep === null) return { v: 1, status: "ok", sessionDate: s.session, funds: { sweep: { v: 1, status: "failed", session: s.session } } };
+  const classes = { etfs: swept(3e7, 2.1e9), indices: swept(-2.2e8, 4.4e9) };
+  SECTORS.forEach((sector, i) => {
+    const own = rows.filter((r) => SECTORS[r.sec] === sector), move = own.reduce((a, r) => a + r.cap * r.chg, 0), over = (s.sectors && s.sectors[sector]) || {}, gross = over.gross ?? 2.4e8 + i * 3e7;
+    classes["stock:" + sector] = swept(Number.isFinite(over.net) ? over.net : Math.round((Math.sign(move) || 1) * gross * 0.02), gross);
+  });
+  return { v: 1, status: "ok", sessionDate: s.session, generatedAt: stamp(s.session), funds: { sweep: { v: 1, session: s.session, status: "ok", why: null, read: { pages: 12, truncated: false, ...(s.sweep || {}) }, classes } } };
+}
+
+const FUTURES = Object.freeze([["ZN", 0.0028, 108], ["ZB", 0.006, 112], ["CL", 0.02, 71], ["GC", 0.012, 2650], ["6E", 0.004, 1.05], ["6J", 0.005, 0.0066]]);
+function futures(rand, s) {
+  const days = SESSION_DAYS.slice(sessionIndex(s.session) - 62, sessionIndex(s.session) + 1);
+  return Object.fromEntries(FUTURES.map(([sym, usual, start], i) => {
+    const px = closes(rand, days.length, usual, (s.rates || {})[sym] ?? (i % 2 ? -0.4 : 0.3), start), n = px.length - 1;
+    return [sym, { status: "ok", sym: sym + "H7", label: "Mar 2027", last: [s.session, px[n]], chg1: px[n] / px[n - 1] - 1, rv21: 0.1, spark: days.map((d, k) => [d, px[k]]) }];
+  }));
+}
+
+export function yearOf(rand, s, rows, tide) {
+  if (s.year === null) return null;
+  const days = tide.days.slice(-250).map((r) => r[0]), px = tide.days.slice(-251).map((r) => r[4]), T = 250, col = () => new Float64Array(T), out = { session: s.session, names: rows.length, days, up: col(), down: col(), equal: col(), iv: col(), ivUp: col(), ivDown: col(), spread: col(), hi: col(), lo: col(), sectors: [...SECTORS], moves: SECTORS.map(col), lean: SECTORS.map(col) };
+  const clip = (v) => Math.max(0.03, Math.min(0.96, v)), last = T - 1, cap = rows.reduce((a, r) => a + r.cap, 0);
+  for (let i = 0; i < last; i++) {
+    const m = 100 * (px[i + 1] / px[i] - 1), up = clip(0.5 + 0.16 * m + 0.05 * normal(rand));
+    out.up[i] = up; out.down[i] = 0.99 - up; out.equal[i] = 0.009 * m + 0.001 * normal(rand);
+    out.iv[i] = i < T - (s.priced ?? 200) ? NaN : -0.9 * m + 0.5 * normal(rand); out.ivUp[i] = clip(0.5 + 0.2 * out.iv[i]); out.ivDown[i] = 0.98 - out.ivUp[i];
+    const moves = SECTORS.map(() => m / 100 + 0.006 * normal(rand));
+    moves.forEach((v, k) => { out.moves[k][i] = v; out.lean[k][i] = Math.sign(v) * 0.012 + 0.018 * normal(rand); });
+    out.hi[i] = Math.max(...moves); out.lo[i] = Math.min(...moves); out.spread[i] = 100 * (out.hi[i] - out.lo[i]);
+  }
+  const dv = rows.map((r) => r.iv - r.before).sort((a, b) => a - b), n = rows.length, sums = SECTORS.map((_, k) => rows.filter((r) => r.sec === k)).map((own) => own.reduce((a, r) => a + r.cap * r.chg, 0) / own.reduce((a, r) => a + r.cap, 0));
+  out.up[last] = rows.filter((r) => r.chg > 0).length / n; out.down[last] = rows.filter((r) => r.chg < 0).length / n; out.equal[last] = rows.reduce((a, r) => a + r.chg, 0) / n;
+  out.iv[last] = 100 * (n % 2 ? dv[(n - 1) / 2] : (dv[n / 2 - 1] + dv[n / 2]) / 2); out.ivUp[last] = dv.filter((v) => v > 0).length / n; out.ivDown[last] = dv.filter((v) => v < 0).length / n;
+  sums.forEach((v, k) => { out.moves[k][last] = v; out.lean[k][last] = 0; });
+  out.hi[last] = Math.max(...sums); out.lo[last] = Math.min(...sums); out.spread[last] = 100 * (out.hi[last] - out.lo[last]);
+  return cap > 0 ? out : null;
 }
 
 function alerts(rand, s, rows) {
@@ -126,7 +167,7 @@ function card(rand, s, ticker, days, usual, last, gamma) {
     v: 7, ticker, sessionDate: s.session, generatedAt: stamp(s.session), regime: { bookGamma: gamma ? gamma.book ?? gamma.at : null },
     panels: {
       context: { status: "ok", candles: days.map((d, i) => [d, px[i], px[i] * 1.004, px[i] * 0.996, px[i], 1e6]) },
-      levels: { zeroGamma: gamma ? { px: flip, count: 1, g: 2, coverage: 0.8, atSpot: gamma.at, profile: { x: xs, g: xs.map((x) => gamma.at * Math.tanh((x - flip) / (0.02 * close)) * Math.sign((close - flip) || 1)) } } : {} },
+      levels: { zeroGamma: gamma ? { px: flip, count: 1, g: gamma.grade ?? 2, coverage: 0.8, atSpot: gamma.at, profile: { x: xs, g: xs.map((x) => (gamma.at * Math.tanh((x - flip) / (0.02 * close))) / Math.tanh((close - flip) / (0.02 * close))) } } : {} },
       calendar: { status: "ok", schedule },
     },
   };
@@ -139,10 +180,11 @@ export function marketWorld(spec = {}) {
   const input = {
     tide, pulse: pulse(s, net), universe: universe(s, rows), regime: regime(s, rows), alerts: alerts(rand, s, rows), events: events(s), relations: relations(s, rows), track: track(rand, s, rows),
     dispersion: { v: 1, sessionDate: s.session, implied: { rho: s.corr ?? 0.3 }, realised: { 21: { rho: 0.34 }, 63: { rho: 0.33 } } },
-    macro: { v: 1, sessionDate: s.session, generatedAt: stamp(s.session), rates: { status: "ok", curve: [["2year", 4.1, s.session, 4.0, days[230]], ["10year", 4.4, s.session, 4.25, days[230]]] }, fx: { pairs: Object.fromEntries(["EURUSD", "USDJPY", "GBPUSD", "USDCAD", "AUDUSD", "USDCHF"].map((k, i) => [k, { status: "ok", last: [s.session, 1.1], chg1: (k.startsWith("USD") ? 1 : -1) * (i === 5 ? -0.001 : 0.002) }])) }, commodities: { wti: { status: "ok", last: [s.session, 70], chg1: -0.012 } } },
-    long: board(s, "long", rows), short: board(s, "short", rows),
+    macro: { v: 1, sessionDate: s.session, generatedAt: stamp(s.session), rates: { status: "ok", curve: [["2year", 4.1, s.session, 4.0, days[230]], ["10year", 4.4, s.session, 4.25, days[230]]] }, futures: { status: "ok", products: futures(rand, s) }, fx: { pairs: Object.fromEntries(["EURUSD", "USDJPY", "GBPUSD", "USDCAD", "AUDUSD", "USDCHF"].map((k, i) => [k, { status: "ok", last: [s.session, 1.1], chg1: (k.startsWith("USD") ? 1 : -1) * (i === 5 ? -0.001 : 0.002) }])) }, commodities: { wti: { status: "ok", last: [s.session, 70], chg1: -0.012 } } },
+    market: market(s, rows), long: board(s, "long", rows), short: board(s, "short", rows),
     spy: card(rand, s, "SPY", days, 0.009, s.spy ?? s.index, gamma.spy), qqq: card(rand, s, "QQQ", days, 0.012, s.index, gamma.qqq), iwm: card(rand, s, "IWM", days, 0.012, s.small ?? (s.spy ?? s.index) * 0.8, null),
   };
+  input.year = yearOf(mulberry32(s.seed + 7000), s, rows, tide);
   for (const key of s.drop || []) delete input[key];
   return { session: s.session, spec: s, input };
 }
