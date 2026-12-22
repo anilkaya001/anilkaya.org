@@ -32,7 +32,7 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   eq((html.match(/<h1[\s>]/g) || []).length, 1, `${name} has exactly one h1`);
   ok(!/Sign in<\/h1>|name="password"/.test(html), `${name} is not the sign-in form`);
   const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
-  eq(scripts.join(","), "/assets/js/nav.js", `${name} ships the site navigation script and nothing else`);
+  eq(scripts.join(","), "/assets/js/site.js", `${name} ships the site's own small script and nothing else`);
   ok(!/<script(?![^>]*src=)/.test(html), `${name} has no inline script`);
   ok(!/innerHTML|data-info|fetch\(/.test(html), `${name} makes no request and opens no popover`);
   const sheets = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]*href="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
