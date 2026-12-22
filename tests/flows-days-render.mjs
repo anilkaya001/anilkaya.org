@@ -504,7 +504,7 @@ const WORLDS = {
   async sideways(go, rule) {
     const w = await go({ size: [844, 390], api: api() });
     if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
-    for (const [size, where] of [[[844, 390], "a phone held sideways"], [[900, 700], "the narrowest two columns"]]) {
+    for (const [size, where] of [[[844, 390], "a phone held sideways"], [[900, 700], "a window of 900 px"]]) {
       await w.page.setViewportSize({ width: size[0], height: size[1] });
       await w.run(700, 150);
       const g = await read(w), wide = await w.page.evaluate(() => { const s = document.querySelector("#m-days"), r = s.getBoundingClientRect(); return [...s.querySelectorAll(".dy-out, .dy-state table, .ls-figs, .dy-pic, .dy-wpic, .dy-three")].filter((n) => { const b = n.getBoundingClientRect(); return b.width && b.right > r.right + 0.6; }).map((n) => String(n.className)); });
@@ -580,7 +580,8 @@ const PLANTS = [
   ["the year's move read at even odds, not the priced ones", ["quiet"], { [SCRIPT]: (s) => once(s, "rest = [...note.childNodes], even = sameOdds(all, e.hold);", "rest = [...note.childNodes], even = sameOdds(all, 0.5);") }],
   ["A SESSION TAPPED ON A PHONE ANSWERED OUT OF SIGHT", ["phone"], { [SCRIPT]: (s) => once(s, "const on = long !== null && NARROW.matches;", "const on = false;") }],
   ["the browser's white frame round a pressed picture", ["phone"], { [BASE]: (s) => once(s, '.flows-body[data-lux="1"] svg:focus:not(:focus-visible) { outline: 0; }\n', "") }],
-  ["two columns kept on a phone held sideways", ["sideways"], { [SHEET]: (s) => once(s, "@media (max-width: 899.98px) {", "@media (max-width: 767.98px) {") }],
+  ["two columns kept in a window of 900 px", ["sideways"], { [SHEET]: (s) => once(s, "@media (max-width: 1023.98px) {", "@media (max-width: 899.98px) {") }],
+  ["two columns kept on a phone held sideways", ["sideways"], { [SHEET]: (s) => once(s, "@media (max-width: 1023.98px) {", "@media (max-width: 767.98px) {") }],
   ["a sheet that jumps under the finger as its first line grows shorter", ["phone"], { [SCRIPT]: (s) => once(s, "f.say(NARROW.matches ? null : long);", "f.say(long);") }],
   ["a picture that jumps as two lines give way to one", ["narrow"], { [SCRIPT]: (s) => once(s, 'if (on && !n.classList.contains("is-read")) n.style.minHeight = n.getBoundingClientRect().height + "px";', "") }],
   ["a tapped window forgotten as the finger lifts", ["phone"], { [SCRIPT]: (s) => once(s, 'svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") go(null); });', 'svg.addEventListener("pointerleave", () => go(null));') }],
