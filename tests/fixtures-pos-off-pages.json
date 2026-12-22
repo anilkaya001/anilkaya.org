@@ -1,15 +1,15 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "release 2.74.0"
+  "base": "release 2.74.0 with Draw your view"
  },
  "pages": {
   "atlasPage:member": "dedab3965cf1811927f8c6c2590d823a156eee07b06b5ccc11658048df5104cd",
   "atlasPage:owner": "dedab3965cf1811927f8c6c2590d823a156eee07b06b5ccc11658048df5104cd",
   "loginPage:member": "25a3c0046686e92377e68406d466a13037319ed9680932c9517baa917c3616df",
   "loginPage:owner": "25a3c0046686e92377e68406d466a13037319ed9680932c9517baa917c3616df",
-  "aboutPage:member": "c1da5cfbba9e2d17654d4ccf35a8136c78483a07703c37deeb65ecb37051d1c4",
-  "aboutPage:owner": "c1da5cfbba9e2d17654d4ccf35a8136c78483a07703c37deeb65ecb37051d1c4",
+  "aboutPage:member": "ae82cc0d90a605afaf2e704cb15196e057635abdefd72028b678581b1a5525d1",
+  "aboutPage:owner": "ae82cc0d90a605afaf2e704cb15196e057635abdefd72028b678581b1a5525d1",
   "overviewPage:member": "7f53493192b5577b689e208b3e286750595fa8c6c1c1ffcd5cd967eab079cbc1",
   "overviewPage:owner": "7f53493192b5577b689e208b3e286750595fa8c6c1c1ffcd5cd967eab079cbc1",
   "sidePage:member": "6e005887a42d7156f02fca119df5493ad5a0e07f4b97bd30727c34053ded4e93",
@@ -44,8 +44,10 @@
   "statusPage:owner": "abfaa3bfe7606e03ac08592418e6fd78840241be19a32001fb54f897e3ce5e3c",
   "eventsPage:member": "fd38feba2348772b0bbdf02f9c0381a063fe21ddb39d636040abc94c79cadaa9",
   "eventsPage:owner": "fd38feba2348772b0bbdf02f9c0381a063fe21ddb39d636040abc94c79cadaa9",
-  "strategyPage:member": "968531ea852689c799489d82571339c2ad9ac4ca7581faac0027469c3b784152",
-  "strategyPage:owner": "968531ea852689c799489d82571339c2ad9ac4ca7581faac0027469c3b784152",
+  "strategyPage:member": "243f2dc648c3ad76c4b7fa9a616cf5dc152c8c236aa95ef74f42ee2c6ff3a979",
+  "strategyPage:owner": "243f2dc648c3ad76c4b7fa9a616cf5dc152c8c236aa95ef74f42ee2c6ff3a979",
+  "viewPage:member": "8a7b5380cf5a15b1fcfc082a01a8ead5b9cc4d5f2580e272c067d0f03d931f9a",
+  "viewPage:owner": "8a7b5380cf5a15b1fcfc082a01a8ead5b9cc4d5f2580e272c067d0f03d931f9a",
   "waterfallPage:member": "beced94536dc35a1791c606d3156abc69b750f5e7e116706a93e56f11070e842",
   "waterfallPage:owner": "beced94536dc35a1791c606d3156abc69b750f5e7e116706a93e56f11070e842"
  }

@@ -267,12 +267,12 @@ if (runs("sad")) {
   const none = { quotes: (u) => ({ status: "absent", ticker: NAME, expiry: u.searchParams.get("exp"), rows: [], expiries: [] }) };
   const m = await W.open({ api: none }), want = truth(DAYS.month, "site", { sketch: true });
   clean(await readsAs(m.page, want, "no quotes"), "NO QUOTES: the structure is found on the curve itself");
-  eq((await texts(m.page)).at, "priced on the curve, before costs", "and the card says so where the quotes' time would stand");
+  eq((await texts(m.page)).at, "on the curve, before costs", "and the card says so where the quotes' time would stand");
   ok((await m.page.getAttribute("#vwAt", "title")) === `No quotes are stored for ${NAME}.`, "with the reason");
   eq((await texts(m.page)).strip[1], "Costs " + usd(want.cards[0].cost) + " on the curve", "and so does the line under the structure's name on a phone");
   await m.ctx.close();
   const old = await W.open({ api: { quotes: (u) => ({ ...quotes(u.searchParams.get("exp")), sessionDate: "2026-12-17" }) } });
-  eq([(await texts(old.page)).at, await old.page.getAttribute("#vwAt", "title")], ["priced on the curve, before costs", "The stored quotes are of another session."], "QUOTES OF ANOTHER SESSION are not used");
+  eq([(await texts(old.page)).at, await old.page.getAttribute("#vwAt", "title")], ["on the curve, before costs", "The stored quotes are of another session."], "QUOTES OF ANOTHER SESSION are not used");
   await old.ctx.close();
   const kinked = await W.open({ api: { card: () => card({ kinked: true }) } }), k = await texts(kinked.page);
   eq([k.state, k.offText.startsWith("No sound curve for " + NAME), k.grips.every((g) => g.hidden)], ["off", true, true], "UNSOUND CURVES: a name with none says so and draws nothing");
@@ -366,7 +366,7 @@ if (runs("plants-a") || runs("plants-b")) {
   const chips = async (page) => { const c = (await texts(page)).chips.map((x) => x[0]); return c.filter((x) => GONE.includes(x)).map((x) => x + " is offered"); };
   const preset = (id, day = DAYS.month) => async (page) => { await after(page, () => page.click(`#vwPresets [data-p="${id}"]`)); return [...await readsAs(page, truth(day, id), id), ...await labelsClear(page, id)]; };
   const share = async (page) => { await after(page, () => page.click('#vwPresets [data-p="lower"]')); const q = new URLSearchParams((await texts(page)).url); return q.get("p") && q.get("e") ? [] : ["the address loses the view"]; };
-  const sketch = async (page) => ((await texts(page)).at === "priced on the curve, before costs" ? [] : ["the card does not say it has no quotes"]);
+  const sketch = async (page) => ((await texts(page)).at === "on the curve, before costs" ? [] : ["the card does not say it has no quotes"]);
   const PLANTS = [
     ["an expiry of today is offered", VIEWJS, [["if (!(days >= 1) ||", "if (!(days >= 0) ||"]], chips],
     ["a kinked curve is offered", VIEWJS, [["!V.smileGate(row.smile).sound || ", ""]], chips],
@@ -387,7 +387,7 @@ if (runs("plants-a") || runs("plants-b")) {
     ["Page Up moves one step", VIEWJS, [["PageUp: 10, PageDown: -10", "PageUp: 1, PageDown: -1"]], keyFaults],
     ["Home goes to the last price", VIEWJS, [["moveHandle(i, st.market[i]);", "moveHandle(i, st.card.engine.spot);"]], keyFaults],
     ["a handle does not say the market's price", VIEWJS, [["own + \", the market's is \" + F.px(st.market[i])", "own"]], keyFaults],
-    ["nothing says the quotes are missing", VIEWJS, [["put(el, \"priced on the curve, before costs\");", "put(el, \"at stored quotes\");"]], sketch, { api: { quotes: () => ({ status: "absent", rows: [], expiries: [] }) } }],
+    ["nothing says the quotes are missing", VIEWJS, [["put(el, \"on the curve, before costs\");", "put(el, \"at stored quotes\");"]], sketch, { api: { quotes: () => ({ status: "absent", rows: [], expiries: [] }) } }],
     ["the sentence calls wider narrower", VIEWJS, [["(d.width > 0 ? \" wider\" : \" narrower\")", "(d.width < 0 ? \" wider\" : \" narrower\")"]], opened],
     ["the page scrolls on a desk", CSS, [["height: 100dvh; min-height: 620px;", "height: 108dvh; min-height: 620px;"]], (page) => fits(page, "plant")],
     ["the header leans on the new design's sheet", CSS, [[".flows-body .flows-head.vw-head { display: flex; align-items: center; gap: 14px; padding: 0 0 10px; }", ""]], (page) => headFaults(page, false), { page: { design: false } }],

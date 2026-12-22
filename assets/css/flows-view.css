@@ -149,6 +149,7 @@
 @media (min-width: 900px) and (max-height: 859px) {
   .vw-flow { gap: 9px; padding: 12px 16px; }
   .vw-fit strong { font-size: 44px; }
+  .vw-legs { min-height: 75px; }
   .vw-legs li { min-height: 25px; font-size: 13px; }
   .vw-figs { gap: 7px 16px; padding-top: 9px; }
   .vw-figs dd { margin-top: 1px; font-size: 13px; }

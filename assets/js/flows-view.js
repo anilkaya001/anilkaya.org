@@ -162,7 +162,7 @@
     const el = $("vwAt");
     if (!st.sketch && st.quotes) { el.title = ""; put(el, "at stored quotes, " + F.time(st.quotes.generatedAt)); return; }
     el.title = { absent: "No quotes are stored for " + st.t + ".", session: "The stored quotes are of another session.", none: "No quotes are stored for this expiry.", failed: "The stored quotes could not be read." }[st.why] || "The stored quotes cannot be used.";
-    put(el, "priced on the curve, before costs");
+    put(el, "on the curve, before costs");
   }
 
   function drawn(v) {
