@@ -177,6 +177,7 @@ const ERRORS = [
   [TRACE("numpy.linalg.LinAlgError: Singular matrix", 3), "a\nb\nc", undefined, { kind: "LinAlgError", line: 3, say: "This matrix has no inverse. Two columns may say the same thing." }],
   [TRACE("AssertionError", 9), "a = 1\nb = 2", 2, { kind: "AssertionError", line: 0, say: "The check says the value is not right yet." }],
   [TRACE("TypeError: unsupported operand type(s) for -: 'ellipsis' and 'float'", 8), "mean = ...\nspread = mean - 1.0", 2, { kind: "TypeError", line: 1, say: "This line still holds three dots. Put your own calculation there." }],
+  [TRACE("TypeError: unsupported operand type(s) for +: 'ellipsis' and 'int'", 3), "def f(x):\n    return ...  # yours\nprint(f(1) + 1)", 3, { kind: "TypeError", line: 2, say: "This line still holds three dots. Put your own calculation there." }],
   [TRACE("ValueError: operands could not be broadcast together with shapes (3,) (4,)", 2, '  File "/lib/python3.12/site-packages/numpy/x.py", line 77, in f\n'), "a\nb", undefined, { kind: "ValueError", line: 2, say: "The arrays on this line have lengths that do not match." }],
   [TRACE("RuntimeError: the model did not converge", 1), "fit()", undefined, { kind: "RuntimeError", line: 1, say: "the model did not converge" }],
 ];

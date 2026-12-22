@@ -552,7 +552,7 @@ def _grab_figs():
     let line = 0;
     for (const m of text.matchAll(/File "<exec>", line (\d+)/g)) line = Number(m[1]);
     const mine = line > 0 && line <= own;
-    const source = String(code).split("\n"), open = source.slice(0, Number.isFinite(own) ? own : undefined).findIndex((row) => /=\s*\.\.\.\s*(?:#.*)?$/.test(row)) + 1;
+    const source = String(code).split("\n"), open = source.slice(0, Number.isFinite(own) ? own : undefined).findIndex((row) => /(?:^|=|\breturn)\s*\.\.\.\s*(?:#.*)?$/.test(row)) + 1;
     if (open) return { kind, last, line: open, say: "This line still holds three dots. Put your own calculation there.", text };
     const reason = REASONS.find(([re]) => re.test(last));
     return { kind, last, line: mine ? line : 0, say: reason ? reason[1](last.match(reason[0])) : last.replace(/^[\w.]+:\s*/, ""), text };
