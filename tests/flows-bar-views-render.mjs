@@ -151,8 +151,8 @@ const PLANTS = [
   ["five empty days above the answer", FILE, [["const grid = days.some((d) => d.n > 0) ||", "const grid = days.length > 0 ||"]], { sizes: [{ w: 374 }], keys: ["quiet"] }],
   ["the first six days whatever was asked", FILE, [["near = window9(all, on, 6);", "near = all.slice(0, 6);"]], { sizes: [{ w: 374 }], keys: ["late"] }],
   ["a column narrower than its own heading", SHEET, [["54px 30px 50px; gap: 0 5px; }", "54px 30px 46px; gap: 0 5px; }"]], { sizes: [{ w: 374 }], keys: ["sectors"] }],
-  ["a wide screen's rows counted at a laptop's height", FILE, [["(parseFloat(css.getPropertyValue(\"--qv-h\")) || 24)", "24"]], { sizes: [TALL], keys: ["moves"] }],
-  ["every row the view holds, room or not", FILE, [["return clamp(Math.floor((host.clientHeight - beside) / (parseFloat(css.getPropertyValue(\"--qv-h\")) || 24)), 3,", "return clamp(99, 3,"]], { sizes: [{ w: 495, h: 420 }], keys: ["moves", "rank", "flagged"] }],
+  ["a wide screen's rows counted at a laptop's height", FILE, [["(parseFloat(getComputedStyle(host).getPropertyValue(\"--qv-h\")) || 24)", "24"]], { sizes: [TALL], keys: ["moves"] }],
+  ["every row the view holds, room or not", FILE, [["return clamp(Math.floor((host.clientHeight - beside) / (parseFloat(getComputedStyle(host).getPropertyValue(\"--qv-h\")) || 24)), 3,", "return clamp(99, 3,"]], { sizes: [{ w: 495, h: 420 }], keys: ["moves", "rank", "flagged"] }],
   ["calls and puts in green and red figures", FILE, [["const FLAT = new Set([\"from\", \"netCalls\", \"netPuts\"]);", "const FLAT = new Set();"]], { sizes: [{ w: 495 }], keys: ["tide"] }],
   ["two figures of one size", SHEET, [[".qb-vf .is-lead dd b {", ".qb-vf .is-none dd b {"]], { sizes: [{ w: 495 }], keys: ["name", "vol"] }],
 ];
