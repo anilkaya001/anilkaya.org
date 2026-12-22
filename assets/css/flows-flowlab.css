@@ -141,7 +141,8 @@
   #flGreeksB > .fl-plot { flex: none; height: 220px; }
   #flLadderB > .fl-plot { flex: none; height: 420px; }
   .fl-host { flex: none; padding: 0; }
-  .fl .fl-list .ui-mod-h, .fl #flGreeks .ui-mod-h { flex-wrap: wrap; }
+  .flows-body .fl-panel .ui-mod-h { flex-wrap: wrap; }
+  .fl-panel .ui-mod-h > .lx-meta { overflow: visible; white-space: normal; }
   .fl-list .fl-right { flex: 1 1 100%; }
   .fl-sel { flex: 1; }
   .fl-sel select { width: 100%; max-width: none; height: 44px; font-size: 16px; }
