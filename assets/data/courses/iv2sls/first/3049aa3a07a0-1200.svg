@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 600" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="1156" height="527.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 553.8h1156"/><path d="m39.8 428.2h1156"/><path d="m39.8 302.6h1156"/><path d="m39.8 176.9h1156"/><path d="m39.8 51.3h1156"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="92.369" y="571.918">0.0</text><text x="325.9" y="571.918">0.2</text><text x="559.43" y="571.918">0.4</text><text x="792.96" y="571.918">0.6</text><text x="1026.491" y="571.918">0.8</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1195.8" y="590.532">correlation between x's noise and the error</text><text x="30.825" y="558.359">0.00</text><text x="30.825" y="432.74">0.25</text><text x="30.825" y="307.121">0.50</text><text x="30.825" y="181.502">0.75</text><text x="30.825" y="55.883">1.00</text></g>
+<defs><path id="b" d="m92.4 63.4 35 -.6 35 2.6 35.1 1.2 35 -.8 35 -.8 35 -2.4 35.1 7.4 35 -3.2 35 1.8 35.1 -1.4 35 4 35 -1 35.1 -1.4 35 2 35 -.8 35 .6 35.1 5.8 35 -2.4 35 -1.6 35.1 .4 35 3.2 35 -1 35 6.1 35.1 -4 35 4.2 35 -5.1 35.1 6.5 35 -.2 35 1.8 35.1 .6"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m92.4 74.6 35 54.1 35 174.5 35.1 149.9 35 82 35 17.5 35 1.2 35.1 0 35 0 35 0 35.1 0 35 0 35 0 35.1 0 35 0 35 0 35 0 35.1 0 35 0 35 0 35.1 0 35 0 35 0 35 0 35.1 0 35 0 35 0 35.1 0 35 0 35 0 35.1 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#9aa1b0;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#9aa1b0;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m92.4 84.9 35 50.6 35 166.7 35.1 135.4 35 64.9 35 4.9 35 -15.5 35.1 -12.5 35 -17.9 35 -22.1 35.1 -26.1 35 -26.5 35 -30.6 35.1 -39.4 35 -28.5 35 -46.4 35 -22.7 35.1 -36.8 35 -34.8 35 -26.9 35.1 -18.5 35 -12.9 35 -7.8 35 .8 35.1 -5 35 4.2 35 -5.3 35.1 6.5 35 -.2 35 1.8 35.1 .6"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m39.8 76.4h1156"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 553.8h1156"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">share of intervals that hold the truth</text>
+</svg>

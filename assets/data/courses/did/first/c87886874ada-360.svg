@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="331" height="163.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 159.6h331"/><path d="m20.8 110h331"/><path d="m20.8 60.3h331"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="20.825" y="207.918">2001</text><text x="87.693" y="207.918">2005</text><text x="171.279" y="207.918">2010</text><text x="254.864" y="207.918">2015</text><text x="338.449" y="207.918">2020</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="351.823" y="226.532">sloping lines: what the law adds in each wave</text><text x="11.825" y="164.192">0</text><text x="11.825" y="114.55">2</text><text x="11.825" y="64.907">4</text></g>
+<defs><path id="b" d="m71 152.2 16.7 -7.5 16.7 -7.4 16.7 -7.5 16.7 -7.4 16.8 -7.4 16.7 -7.5 16.7 -7.4 16.7 -7.5 16.7 -7.4 16.7 -7.5 16.8 -7.4 16.7 -7.5 16.7 -7.4 16.7 -7.5 16.7 -7.4 16.7 -7.5"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:16.8;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:7.68;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m188 152.2 16.7 -7.5 16.7 -7.4 16.7 -7.5 16.8 -7.4 16.7 -7.4 16.7 -7.5 16.7 -7.4 16.7 -7.5 16.7 -7.4"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.019;stroke:#f3f5f9;stroke-width:8.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.056;stroke:#f3f5f9;stroke-width:3.84;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:1.2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m20.8 159.6h331"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m20.8 102.3h331"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m20.8 169.9h331"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 189.8h331"/>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">staff a shop</text>
+</svg>

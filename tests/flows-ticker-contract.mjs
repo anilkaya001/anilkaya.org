@@ -56,6 +56,7 @@ const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/wof
 const PAGE_HTML = FLOWS_PAGES.tickerPage({ username: "test" });
 const WEEKS_LATER = 47 * 864e5;
 
+const after = (...want) => async (trace) => { for (let i = 0; i < 400 && !want.every(([k, ph]) => trace.some((x) => x[0] === k && x[1] === ph)); i++) await new Promise((r) => setTimeout(r, 25)); };
 async function mount(page, card, o = {}) {
   const ticker = o.ticker === undefined ? card && card.ticker : o.ticker;
   const api = {
@@ -88,7 +89,7 @@ async function mount(page, card, o = {}) {
       const key = u.pathname.slice("/api/flows/".length);
       requested.push(key + u.search);
       if (o.trace) o.trace.push([key, "asked", performance.now()]);
-      if (o.delay && o.delay[key]) await new Promise((r) => setTimeout(r, o.delay[key]));
+      if (o.delay && o.delay[key]) await o.delay[key](o.trace);
       let body = key === "board" ? (o.boards && o.boards[u.searchParams.get("side")]) || { status: "pending", rows: [] } : api[key];
       let headers = o.headers && o.headers[key];
       if (typeof body === "function") ({ body, headers } = body(requested.filter((k) => k.split("?")[0] === key).length));
@@ -107,6 +108,7 @@ async function mount(page, card, o = {}) {
   const query = o.query !== undefined ? o.query : ticker ? "?t=" + encodeURIComponent(ticker) : "";
   await page.goto("https://example.test/flows/ticker/" + query + (o.hash ? "#" + o.hash : ""));
   await page.waitForFunction(() => { const s = document.getElementById("ftStatus"); return s && s.textContent !== "Loading the name…"; }, null, { timeout: 15000 });
+  await page.waitForFunction(() => !document.querySelector("#m-vol[data-wait]"), null, { timeout: 15000 }).catch(() => {});
   await page.evaluate(() => document.fonts && document.fonts.ready);
   await page.waitForTimeout(o.settle || 250);
   if (!o.glance) {
@@ -193,8 +195,8 @@ const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow"
   const body = block.slice(0, block.indexOf("};"));
   const map = new Map([...body.matchAll(/([A-Za-z_][A-Za-z0-9_]*): "([a-zA-Z-]+)"/g)].map((m) => [m[1], m[2]]));
   const built = new Set([...TICKER_SRC.matchAll(/mod\(\{ id: "(m-[a-z]+)"/g)].map((m) => m[1]).filter((id) => id !== "m-ideas"));
-  eq([...built].sort().join(" "), [...MODULES, "m-screen", "m-private", "m-fin"].sort().join(" "),
-     "the page builds exactly the thirteen dossier modules this contract sweeps, plus the private-markets lens and the Financials module, each of which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
+  eq([...built].sort().join(" "), [...MODULES, "m-screen", "m-private", "m-fin", "m-days"].sort().join(" "),
+     "the page builds exactly the thirteen dossier modules this contract sweeps, plus the private-markets lens, the Financials module and Days like this, each of which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
   for (const p of TICKER_PANELS) {
     ok(map.has(p.key), `registry panel "${p.key}" is placed in a module by the page's panel map — a panel no module reads is a feed call nobody sees`);
     ok(built.has(map.get(p.key)) || map.get(p.key) === "ftHero", `and "${p.key}" is placed in ${map.get(p.key)}, a module the page actually builds`);
@@ -363,7 +365,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1071, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3)`);
+    ok(words < 1077, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3), and 1,076 once Days like this put its three-word name in the dock and in the section index (6)`);
     await page.close();
   }
 
@@ -613,13 +615,13 @@ try {
     const readMath = async (card) => { await mount(page, card); return { sig: (await modInfo(page, "m-signal")) || "", chip: (await infoText(page, "#ftChips .ui-gchip:nth-child(2)")) || "" }; };
     const good = await readMath(base);
     for (const said of [good.sig, good.chip]) {
-      ok(said.includes("Conviction " + base.conviction), "the arithmetic names the published composite");
+      ok(said.includes("Agreement " + base.conviction), "the arithmetic names the published composite");
       for (const [k, w] of Object.entries(base.conv.weights)) ok(said.includes(Math.round(w * 100) + "%"), `the ${k} weight is the payload's own (${Math.round(w * 100)}%)`);
       ok(/persistence/i.test(said), "and persistence, the third term, is in the stat list");
       ok(/COUNT/.test(said) && /steps/.test(said), "the note says agreement is a count that steps");
     }
     const mutate = (fn) => { const c = clone(base); fn(c); return c; };
-    const hasMath = (s) => /Conviction \d+ =/.test(s);
+    const hasMath = (s) => /Agreement \d+ =/.test(s);
     ok(hasMath(good.sig), "the reconstructed composite is written as arithmetic");
     ok(!hasMath((await readMath(mutate((c) => { c.conviction = c.conviction + 7; }))).sig), "a composite the terms do not reconstruct draws no arithmetic at all");
     ok(!hasMath((await readMath(mutate((c) => { c.conv.persistence = null; }))).sig), "nor does a card missing the third term");
@@ -1656,8 +1658,9 @@ try {
             await page.locator("#m-worlds .ui-seg-i", { hasText: new RegExp("^" + third + "$") }).evaluate((b) => b.click());
             await settleMotion(page);
             await open("m-hedge");
-            await open("m-worlds");
-            kept = { want: third, got: (await seen()).on };
+            const at = await page.evaluate(() => { document.querySelector('.ft-sheet-tab[data-mod="m-worlds"]').click(); return (document.querySelector("#m-worlds .ui-seg-i[aria-selected=true]") || {}).textContent; });
+            await settleMotion(page);
+            kept = { want: third, at, got: (await seen()).on };
           }
         }
         await page.close();
@@ -1668,7 +1671,7 @@ try {
       ok(good.fresh.on && good.fresh.on !== good.other, `a sheet opened with no page expiry picked starts on its own default horizon (${good.fresh.on})`);
       eq(good.jumped.on, good.other, `a sheet opened after the reader picked an expiry on the page starts on that expiry's horizon (${good.jumped.on})`);
       ok(good.jumped.svg, "and the chart is drawn for it");
-      eq(good.kept.got, good.kept.want, `a horizon the reader picks inside the sheet is kept when the sheet is left and opened again (${good.kept.got})`);
+      eq([good.kept.at, good.kept.got].join(), [good.kept.want, good.kept.want].join(), `a horizon the reader picks inside the sheet is kept when the sheet is left and opened again, as it opens and once it is still (${good.kept.at}, ${good.kept.got})`);
       eq(good.errors.length, 0, `the jump throws nothing (${good.errors.join("; ")})`);
       const outside = await run(null, "2031-01-17");
       eq(outside.jumped.on, outside.fresh.on, "an expiry that is not one of the kept horizons leaves the lead horizon selected");
@@ -1679,7 +1682,7 @@ try {
       for (const [why, patch, check] of [
         ["the sheet never asks Two worlds to follow the page", [[SEAT, ""]], (r) => r.jumped.on === r.other],
         ["the redraw that leaves the segmented knob where it was", [[GO, "show(i, true);"]], (r) => r.jumped.on === r.other],
-        ["a jump that overrides the reader's own horizon", [[PICK, ""]], (r) => r.kept && r.kept.got === r.kept.want],
+        ["a jump that overrides the reader's own horizon", [[PICK, ""]], (r) => r.kept && r.kept.at === r.kept.want && r.kept.got === r.kept.want],
       ]) {
         const r = await run(patch);
         ok(!check(r), `the planted build "${why}" fails the Two worlds assertions`);
@@ -2117,7 +2120,7 @@ try {
     ok(/^The greeks imply an? [a-z -]+ state/.test(got.line) && !/No read/.test(got.line), `and it is the implied-state reading the card carries, not a bare wait (${got.line})`);
     eq(got.vStates.filter((x) => x === "pending").length, 0, "with no pending pill on the verdict");
     ok(got.ideas > 0, `an index dossier draws the structures the engine priced for it while the Neuron words its verdict (${got.ideas})`);
-    ok(got.chips.length === 3 && !got.chips.some((c) => /Score|Conviction/.test(c)), `the hero strip carries no score or conviction chip (${got.chips.join(" | ")})`);
+    ok(got.chips.length === 3 && !got.chips.some((c) => /Score|Agreement/.test(c)), `the hero strip carries no score or conviction chip (${got.chips.join(" | ")})`);
     ok(!got.gamma.includes("1Y") && got.gamma.includes("Book"), `Gamma offers the book the engine now profiles for an index and no view the card cannot fill (${got.gamma.join(", ")})`);
     ok(!got.hedge.includes("Clock"), `nor does Hedging (${got.hedge.join(", ")})`);
     ok(!got.flow.includes("Tenor") && !got.flow.includes("Days"), `nor Flow (${got.flow.join(", ")})`);
@@ -2255,7 +2258,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await mount(page, full, { trace, delay: { card: 300, "card-x": 900, hist: 900 } });
+    await mount(page, full, { trace, delay: { card: after(["card-x", "asked"], ["hist", "asked"], ["summary", "asked"]), "card-x": after(["tape", "asked"]), hist: after(["tape", "asked"]) } });
     const when = (k, ph) => { const e = trace.find((x) => x[0] === k && x[1] === ph); return e ? e[2] : Infinity; };
     ok(["card", "card-x", "hist", "summary", "tape"].every((k) => when(k, "asked") < Infinity), `the full page asks for the card, its two companions, the Neuron summary and the tape (${trace.map((x) => x[0] + ":" + x[1]).join(" ")})`);
     ok(when("card-x", "asked") < when("card", "answered") && when("hist", "asked") < when("card", "answered") && when("summary", "asked") < when("card", "answered"),
@@ -2280,7 +2283,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await mount(page, lite, { neuron: { status: "unavailable" }, cardX: { status: "absent" }, hist: { status: "absent" }, tape, at, trace, delay: { "card-x": 600, hist: 600 } });
+    await mount(page, lite, { neuron: { status: "unavailable" }, cardX: { status: "absent" }, hist: { status: "absent" }, tape, at, trace, delay: { "card-x": after(["tape", "answered"]), hist: after(["tape", "answered"]) } });
     const when = (k, ph) => { const e = trace.find((x) => x[0] === k && x[1] === ph); return e ? e[2] : Infinity; };
     ok(when("tape", "asked") > when("card", "answered") && when("tape", "answered") < when("card-x", "answered"), "on a lite card the tape is asked after the card and answers before the companions do");
     const got = await page.evaluate(() => ({ mods: [...document.querySelectorAll("#ftGrid > section")].map((m) => m.id).filter((id) => id !== "m-ideas"), flows: document.querySelectorAll("#m-flow").length }));
@@ -2708,7 +2711,7 @@ try {
       ok(/IV 30d\s*\n?\s*32\.2%/.test(none.chip || "") && /32\.2%/.test(none.mod || ""), `with no cone both fall back to the screener's 32.2% (${(none.chip || "").replace(/\s+/g, " ").slice(0, 160)})`);
       const plant = await read(cxOf(coneOk), [["numOr((okOf((STATE.cardX || {}).cone) || {}).iv30, pm.iv30)", "pm.iv30"]]);
       ok(!/IV 30d\s*\n?\s*39\.0%/.test(plant.chip || ""), "the planted build that reads the screener's figure for the chip fails the assertion");
-      const tickerJs = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../assets/js/flows-ticker.js"), "utf8");
+      const tickerJs = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../assets/js/flows-ticker-vol.js"), "utf8");
       const popTakesCone = (src) => src.includes('facts: [["IV 30d", F.pct(iv30)]');
       ok(popTakesCone(tickerJs), "the Volatility module's information popover prints the same IV 30d as the module's own metric");
       ok(!popTakesCone(tickerJs.replace('facts: [["IV 30d", F.pct(iv30)]', 'facts: [["IV 30d", F.pct(pm.iv30)]')), "the planted build whose popover reads the screener's figure fails the check");

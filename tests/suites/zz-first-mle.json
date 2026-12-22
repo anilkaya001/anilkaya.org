@@ -1,0 +1,1 @@
+{"name": "zz-first-mle", "class": "N", "group": "shard", "timing": false, "medianS": 300, "timeoutS": 1380, "shard": 1, "command": "node --disable-warning=ExperimentalWarning zz-first.mjs mle ", "files": ["zz-first.mjs"], "covers": []}

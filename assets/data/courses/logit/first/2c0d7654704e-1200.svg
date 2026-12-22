@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 600" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="36.1" y="26.2" width="1159.7" height="547.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m36.1 573.8h1159.7"/><path d="m36.1 432.8h1159.7"/><path d="m36.1 291.9h1159.7"/><path d="m36.1 150.9h1159.7"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="199.768" y="591.918">TP</text><text x="477.214" y="591.918">TN</text><text x="754.661" y="591.918">FP</text><text x="1032.107" y="591.918">FN</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="27.075" y="578.359">0</text><text x="27.075" y="437.407">100</text><text x="27.075" y="296.454">200</text><text x="27.075" y="155.502">300</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m88.8 573.8h221.9v-353.8h-221.9z"/>
+<path clip-path="url(#a)" style="fill:#ffb35a;fill-opacity:.13" d="m366.2 573.8h222v-521.5h-222z"/>
+<path clip-path="url(#a)" style="fill:#9aa1b0;fill-opacity:.13" d="m643.7 573.8h221.9v-115.6h-221.9z"/>
+<path clip-path="url(#a)" style="fill:#f3f5f9;fill-opacity:.13" d="m921.1 573.8h222v-136.7h-222z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m88.8 220h221.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m88.8 220h221.9"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m88.8 220h221.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#ffb35a;stroke-width:15" d="m366.2 52.3h222"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:8" d="m366.2 52.3h222"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2.4" d="m366.2 52.3h222"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#9aa1b0;stroke-width:15" d="m643.7 458.2h221.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#9aa1b0;stroke-width:8" d="m643.7 458.2h221.9"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:2.4" d="m643.7 458.2h221.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m921.1 437.1h222"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m921.1 437.1h222"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m921.1 437.1h222"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m36.1 573.8h1159.7"/>
+<g style="fill:#f3f5f9;font-size:11px;text-anchor:middle"><text x="199.768" y="214.371">251</text><text x="477.214" y="46.638">370</text><text x="754.661" y="452.581">82</text><text x="1032.107" y="431.438">97</text></g>
+<text x="36.075" y="14.704" style="fill:#a4a9b4;font-size:12px">count</text>
+</svg>

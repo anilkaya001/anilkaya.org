@@ -26,7 +26,7 @@ export function contentRefusal(url, key, text) {
 }
 
 export function flowsIngestRows(deps) {
-  const { store, ensureFlowsTables, storeGone, passthrough } = deps;
+  const { store, ensureFlowsTables, storeGone, passthrough, sealsLeft = null } = deps;
   const door = createDoor({ store, ensureFlowsTables, storeGone, log: deps.log });
 
   const ingest = async ({ request, env, url }) => {
@@ -87,7 +87,7 @@ export function flowsIngestRows(deps) {
     if (key === "clock") {
       requireMethod(request, ["GET"]);
       await ensureFlowsTables(env);
-      return FLOWS_LIVE.serveIngestClock(env, { json, lab: tokenKind === "nightly" });
+      return FLOWS_LIVE.serveIngestClock(env, { json, lab: tokenKind === "nightly", sealsLeft });
     }
 
     if (key.startsWith("live:")) {

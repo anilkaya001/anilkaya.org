@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="314" height="163.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 189.8h314"/><path d="m28.5 150.4h314"/><path d="m28.5 110.9h314"/><path d="m28.5 71.5h314"/><path d="m28.5 32h314"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="28.45" y="207.918">0.00</text><text x="106.959" y="207.918">0.25</text><text x="185.469" y="207.918">0.50</text><text x="263.978" y="207.918">0.75</text><text x="342.488" y="207.918">1.00</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="342.488" y="226.532">p-value printed when nothing is there</text><text x="19.45" y="194.359">0</text><text x="19.45" y="154.914">10</text><text x="19.45" y="115.468">20</text><text x="19.45" y="76.023">30</text><text x="19.45" y="36.577">40</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;opacity:.75" d="m28.5 189.8v-155.8h15.7v61.5h15.7v35.1h15.7v19h15.7v17.7h15.7v13h15.7v2.8h15.7v3.9h15.7v2h15.7v-.4h15.7v.4h15.7v.4h15.7h15.7v.4h15.7h15.7h15.7h15.7h15.7h15.7h15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7h-15.7z"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linejoin:miter" d="m28.5 189.8v-16.2h15.7v1.2h15.7v-15h15.7v11.5h15.7v-7.5h15.7v8.2h15.7v-1.5h15.7v-1.2h15.7v-2h15.7v4.7h15.7v-7.4h15.7v7.8h15.7v-2.3h15.7v1.6h15.7v-2h15.7v-.8h15.7v-1.2h15.7v5.9h15.7v-.8h15.7v2.8h15.7v14.2"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 189.8h314"/>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">studies in 100</text>
+</svg>

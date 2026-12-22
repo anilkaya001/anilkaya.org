@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 460" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="42.2" y="26.2" width="753.6" height="387.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#9aa1b0;stroke:#9aa1b0" d="m-4.5 4.5 9 -9m-9 0 9 9"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m42.2 343.6h753.6"/><path d="m42.2 255.3h753.6"/><path d="m42.2 167.1h753.6"/><path d="m42.2 78.8h753.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="69.581" y="431.918">0</text><text x="184.144" y="431.918">10</text><text x="298.708" y="431.918">20</text><text x="413.272" y="431.918">30</text><text x="527.836" y="431.918">40</text><text x="642.399" y="431.918">50</text><text x="756.963" y="431.918">60</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="450.532">candidate</text><text x="33.2" y="348.124">−0.5</text><text x="33.2" y="259.869">0.0</text><text x="33.2" y="171.615">0.5</text><text x="33.2" y="83.36">1.0</text></g>
+<g clip-path="url(#a)" style="fill:#ffb35a;fill-opacity:.13"><path d="m76.5 255.3h9.1v-2.4h-9.1z"/><path d="m87.9 255.3h9.2v15h-9.2z"/><path d="m99.4 255.3h9.1v-2.1h-9.1z"/><path d="m110.8 255.3h9.2v-90.2h-9.2z"/><path d="m122.3 255.3h9.1v-1.3h-9.1z"/><path d="m133.7 255.3h9.2v35.5h-9.2z"/><path d="m145.2 255.3h9.2v-102.2h-9.2z"/><path d="m156.6 255.3h9.2v19.4h-9.2z"/><path d="m168.1 255.3h9.2v72.4h-9.2z"/><path d="m191 255.3h9.2v46.4h-9.2z"/><path d="m202.5 255.3h9.1v10.3h-9.1z"/><path d="m213.9 255.3h9.2v-65h-9.2z"/><path d="m225.4 255.3h9.2v88.2h-9.2z"/><path d="m236.8 255.3h9.2v-14.8h-9.2z"/><path d="m248.3 255.3h9.2v-103.4h-9.2z"/><path d="m259.8 255.3h9.1v-20h-9.1z"/><path d="m271.2 255.3h9.2v47.4h-9.2z"/><path d="m282.7 255.3h9.1v81.4h-9.1z"/><path d="m294.1 255.3h9.2v41.5h-9.2z"/><path d="m305.6 255.3h9.1v10h-9.1z"/><path d="m317 255.3h9.2v-61h-9.2z"/><path d="m328.5 255.3h9.2v2.5h-9.2z"/><path d="m340 255.3h9.1v-22.1h-9.1z"/><path d="m351.4 255.3h9.2v-72.2h-9.2z"/><path d="m362.9 255.3h9.1v-130.6h-9.1z"/><path d="m374.3 255.3h9.2v42.3h-9.2z"/><path d="m385.8 255.3h9.1v31.8h-9.1z"/><path d="m397.2 255.3h9.2v19.8h-9.2z"/><path d="m420.1 255.3h9.2v-13.1h-9.2z"/><path d="m431.6 255.3h9.2v22h-9.2z"/><path d="m443.1 255.3h9.1v10.1h-9.1z"/><path d="m454.5 255.3h9.2v-61.9h-9.2z"/><path d="m466 255.3h9.1v-139.5h-9.1z"/><path d="m477.4 255.3h9.2v-21.4h-9.2z"/><path d="m488.9 255.3h9.1v84.9h-9.1z"/><path d="m500.3 255.3h9.2v48.2h-9.2z"/><path d="m511.8 255.3h9.2v-57.3h-9.2z"/><path d="m523.3 255.3h9.1v9.7h-9.1z"/><path d="m534.7 255.3h9.2v-117.3h-9.2z"/><path d="m546.2 255.3h9.1v-11.6h-9.1z"/><path d="m557.6 255.3h9.2v34.5h-9.2z"/><path d="m569.1 255.3h9.1v-40.8h-9.1z"/><path d="m580.5 255.3h9.2v-45.1h-9.2z"/><path d="m592 255.3h9.2v-33.9h-9.2z"/><path d="m603.4 255.3h9.2v27.5h-9.2z"/><path d="m614.9 255.3h9.2v75.5h-9.2z"/><path d="m626.4 255.3h9.1v59.7h-9.1z"/><path d="m649.3 255.3h9.1v19h-9.1z"/><path d="m660.7 255.3h9.2v27.5h-9.2z"/><path d="m672.2 255.3h9.2v140.9h-9.2z"/><path d="m683.6 255.3h9.2v90.5h-9.2z"/><path d="m695.1 255.3h9.2v84.4h-9.2z"/><path d="m706.6 255.3h9.1v54.7h-9.1z"/><path d="m718 255.3h9.2v-38.8h-9.2z"/><path d="m729.5 255.3h9.1v-26.4h-9.1z"/><path d="m740.9 255.3h9.2v-13h-9.2z"/><path d="m752.4 255.3h9.1v-60.5h-9.1z"/></g>
+<g clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13"><path d="m179.6 255.3h9.1v-211.5h-9.1z"/><path d="m408.7 255.3h9.2v73.9h-9.2z"/><path d="m637.8 255.3h9.2v-137.1h-9.2z"/></g>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m76.5 252.9h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m76.5 252.9h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m87.9 270.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m87.9 270.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m99.4 253.2h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m99.4 253.2h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m110.8 165.1h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m110.8 165.1h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m122.3 254h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m122.3 254h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m133.7 290.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m133.7 290.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m145.2 153.1h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m145.2 153.1h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m156.6 274.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m156.6 274.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m168.1 327.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m168.1 327.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m191 301.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m191 301.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m202.5 265.6h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m202.5 265.6h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m213.9 190.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m213.9 190.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m225.4 343.5h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m225.4 343.5h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m236.8 240.5h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m236.8 240.5h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m248.3 151.9h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m248.3 151.9h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m259.8 235.3h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m259.8 235.3h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m271.2 302.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m271.2 302.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m282.7 336.7h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m282.7 336.7h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m294.1 296.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m294.1 296.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m305.6 265.3h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m305.6 265.3h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m317 194.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m317 194.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m328.5 257.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m328.5 257.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m340 233.2h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m340 233.2h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m351.4 183.1h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m351.4 183.1h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m362.9 124.7h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m362.9 124.7h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m374.3 297.6h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m374.3 297.6h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m385.8 287.1h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m385.8 287.1h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m397.2 275.1h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m397.2 275.1h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m420.1 242.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m420.1 242.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m431.6 277.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m431.6 277.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m443.1 265.4h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m443.1 265.4h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m454.5 193.4h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m454.5 193.4h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m466 115.8h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m466 115.8h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m477.4 233.9h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m477.4 233.9h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m488.9 340.2h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m488.9 340.2h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m500.3 303.5h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m500.3 303.5h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m511.8 198h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m511.8 198h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m523.3 265h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m523.3 265h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m534.7 138h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m534.7 138h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m546.2 243.7h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m546.2 243.7h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m557.6 289.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m557.6 289.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m569.1 214.5h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m569.1 214.5h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m580.5 210.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m580.5 210.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m592 221.4h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m592 221.4h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m603.4 282.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m603.4 282.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m614.9 330.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m614.9 330.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m626.4 315h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m626.4 315h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m649.3 274.3h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m649.3 274.3h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m660.7 282.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m660.7 282.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m672.2 396.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m672.2 396.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m683.6 345.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m683.6 345.8h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m695.1 339.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m695.1 339.7h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m706.6 310h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m706.6 310h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m718 216.5h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m718 216.5h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m729.5 228.9h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m729.5 228.9h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m740.9 242.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m740.9 242.3h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m752.4 194.8h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m752.4 194.8h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m179.6 43.8h9.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m179.6 43.8h9.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m408.7 329.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m408.7 329.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m637.8 118.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m637.8 118.2h9.2"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m184.1 78.8 229.2 300.1 229.1 -211.8"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m42.2 255.3h753.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m42.2 413.8h753.6"/>
+<text x="42.2" y="14.704" style="fill:#a4a9b4;font-size:12px">coefficient</text>
+</svg>

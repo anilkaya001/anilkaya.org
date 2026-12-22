@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   DEFAULT_DIR, TIMEOUT_FLOOR_S, SLOW_FACTOR, SLOW_MARGIN_S, overMedian, KILL_GRACE_MS, TAIL_LINES, TAIL_LINE_CHARS, REPEAT_WINDOW_MS, MAX_TIMER_MS,
   loadManifest, timeoutFor, timerDelayMs, exitCodeFor, interrupt, countAssertions, parseArgs, selectSuites, UsageError, tailCollector,
-  packShards, chooseSuites, needsBrowser, groupOf, CHROMIUM_SETUP_S, MAX_SHARDS,
+  packShards, seatBrowsers, chooseSuites, needsBrowser, groupOf, CHROMIUM_SETUP_S, MAX_SHARDS,
   CI_SHARDS, CI_JOBS, SHARD_BALANCE, SUITES_DIR, shardBalance, shardWall, formatSuite,
 } from "./run.mjs";
 import { checkQuarantine, readQuarantine, recordedFor, dayMs, MAX_QUARANTINE_DAYS } from "./lib/quarantine.mjs";
@@ -73,7 +73,7 @@ process.on("exit", () => {
   deep(checkRegistry({ root: REPO, manifest, pkg, tracked }), [], "the committed tests/suites/ agrees with the tree: every suite's files, class, group, timing flag and covers, and every helper reached by a suite");
   deep(syncRegistry({ root: REPO, manifest, pkg, tracked }).suites.map(formatSuite), readdirSync(path.join(HERE, SUITES_DIR)).sort().map((f) => readFileSync(path.join(HERE, SUITES_DIR, f), "utf8")), "syncing the committed registry changes nothing, so adding a suite is one file with a name and a sync");
   eq(manifest.version, 2, "the registry is version 2");
-  deep(manifest.suites.filter((s) => s.timing).map((s) => s.name).sort(), ["flows-ws-probe", "flows-premium-rank", "flows-rt", "flows-live", "flows-reads", "flows-verdict", "flows-dossier-reads", "flows-reading-worker", "flows-quant", "route-matrix", "flows-freshness"].sort(), "the eleven suites with in-process CPU or wall-clock gates carry the timing flag");
+  deep(manifest.suites.filter((s) => s.timing).map((s) => s.name).sort(), ["flows-ws-probe", "flows-premium-rank", "flows-rt", "flows-live", "flows-reads", "flows-verdict", "flows-dossier-reads", "flows-reading-worker", "flows-quant", "route-matrix", "flows-freshness", "flows-odds", "flows-screen", "flows-field-layout", "flows-quant-view"].sort(), "the fifteen suites with in-process CPU or wall-clock gates carry the timing flag");
   ok(manifest.suites.every((s) => ["fast", "shard"].includes(s.group)), "every suite names its group");
   deep(manifest.suites.filter((s) => s.group === "fast").map((s) => s.name), ["contracts", "run"], "only contracts and run are fast");
   const classes = manifest.suites.reduce((n, s) => ({ ...n, [s.class]: (n[s.class] || 0) + 1 }), {});
@@ -688,6 +688,11 @@ const clearMarks = (...names) => { for (const n of names) rmSync(mark(n), { forc
   ok(!fast.some((s) => s.class !== "N"), "the fast job holds no browser or workerd suite and installs no Chromium");
   ok(needsBrowser([{ class: "N", files: [["approval", "frames.mjs"].join("-")] }]), "a Node-class suite that launches Chromium through the launcher still makes its shard install it");
   ok(!needsBrowser([{ class: "N", files: [["flows", "time.mjs"].join("-")] }]), "a Node suite that never reaches the launcher does not");
+  {
+    const n = (name, medianS) => ({ name, medianS, class: "N", files: [["flows", "time.mjs"].join("-")] }), c = (name, medianS) => ({ name, medianS, class: "C", files: [] }), seat = (bins) => seatBrowsers(bins).map((b) => b.map((s) => s.name).join());
+    deep(seat([[n("a", 9)], [c("b", 5), c("d", 2), n("e", 1)], [c("f", 1)]]), ["a,d", "b,e", "f"], "a shard with no browser suite is given the shortest one of a shard that has two");
+    deep(seat([[n("a", 9)], [c("b", 5)]]), ["a", "b"], "and none is taken from a shard that has one alone");
+  }
   ok(fast.every((s) => s.class === "N"), "every fast suite is a Node suite");
 
   const wf = readFileSync(path.join(HERE, "..", ".github", "workflows", "regression.yml"), "utf8");
@@ -901,7 +906,7 @@ const clearRan = () => { for (const n of fx3Names) rmSync(mark(`ran-${n}`), { fo
   deep(live.problems, [], "tests/quarantine.json is a version 1 file with an entries list");
   deep(checkQuarantine(live.entries, { suites }), [], `the committed quarantine has no malformed, unregistered or expired entry (${live.entries.length} entries, checked against today's UTC date)`);
   const timing = suites.filter((s) => s.timing === true);
-  ok(timing.length === 11 && timing.every((s) => s.class === "N"), "the eleven timing suites are all Node suites");
+  ok(timing.length === 15 && timing.every((s) => s.class === "N"), "the fifteen timing suites are all Node suites");
   ok(timing.every((s) => retryAllowed(s, { CI: "true" })) && !timing.some((s) => retryAllowed(s, {})) && !timing.some((s) => retryAllowed(s, { CI: "false" })), "a timing suite is retryable in CI and only there");
   ok(!suites.filter((s) => s.timing !== true).some((s) => retryAllowed(s, { CI: "true" })), "and no other suite is retryable anywhere");
   ok(!retryAllowed({ name: "x", timing: true, class: "C" }, { CI: "true" }) && !retryAllowed({ name: "x", timing: true, class: "W" }, { CI: "true" }), "a Chromium or workerd suite is never retried, even if it were tagged");

@@ -9,7 +9,7 @@ let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
-const GENERATED = /(bundle|curriculum|lab-suite|stage-manifest|review-manifest|skill-manifest|course-points|course-seo|stage-catalog|review-catalog|course-catalog|skill-catalog|project-catalog|\.min\.)/;
+const GENERATED = /(bundle|curriculum|lab-suite|stage-manifest|review-manifest|skill-manifest|course-points|course-seo|stage-catalog|review-catalog|course-catalog|skill-catalog|skill-notes|project-catalog|\.min\.)/;
 const HOME = "shared/flows-horizon.js";
 
 const REASONS = {
@@ -24,19 +24,28 @@ const REASONS = {
   sql: "a number in the Worker's SQL",
   age: "an age or a filing window in calendar days (the failures-to-deliver window, a stored part's maximum age), not a count of sessions",
   bits: "a bit rotation of a seeded generator: a count of bits, not of sessions",
+  letters: "how many letters a name in a picture has before it is set smaller",
 };
 
 const ALLOWED = [
   ["assets/js/flows-ask.js", 1, "month"],
-  ["assets/js/flows-board.js", 1, "pace"],
-  ["assets/js/flows-macro.js", 1, "month"],
-  ["assets/js/flows-moves.js", 4, "chart"],
-  ["assets/js/flows-pos.js", 1, "age"],
+  ["assets/js/flows-field.js", 1, "month"],
+  ["assets/js/flows-book.js", 1, "month"],
+  ["assets/js/flows-lux-name.js", 4, "month"],
+  ["assets/js/flows-market-vol.js", 1, "month"],
+  ["assets/js/flows-macro.js", 6, "month"],
+  ["assets/js/flows-macro-views.js", 4, "month"],
+  ["assets/js/flows-rotation.js", 1, "month"],
   ["assets/js/flows-strategy.js", 1, "dte"],
+  ["assets/js/flows-ticker-days.js", 1, "month"],
   ["assets/js/flows-ticker-volmap.js", 2, "month"],
   ["assets/js/flows-ticker.js", 1, "chart"],
-  ["assets/js/flows-voldesk.js", 2, "month"],
+  ["assets/js/light.js", 1, "bits"],
   ["assets/js/mastery.js", 1, "repeat"],
+  ["assets/js/quiz-art.js", 1, "bits"],
+  ["assets/js/quiz.js", 1, "letters"],
+  ["assets/js/read-figure.js", 1, "bits"],
+  ["assets/js/site-field.js", 1, "bits"],
   ["assets/js/skill-mastery.js", 1, "repeat"],
   ["scripts/flows-legs/dispersion.mjs", 2, "month"],
   ["scripts/flows-legs/flow.mjs", 1, "month"],
@@ -49,6 +58,7 @@ const ALLOWED = [
   ["scripts/flows-nightly/rank.mjs", 2, "month"],
   ["scripts/flows-nightly/sections/record.mjs", 1, "record"],
   ["scripts/flows-quant-pipeline.mjs", 2, "month"],
+  ["shared/flows-book-sim.js", 2, "month"],
   ["shared/flows-card.js", 3, "month"],
   ["shared/flows-catalysts.js", 1, "clock"],
   ["shared/flows-dispersion.js", 1, "month"],
@@ -56,13 +66,17 @@ const ALLOWED = [
   ["shared/flows-fact-ids.js", 10, "month"],
   ["shared/flows-garch.js", 1, "month"],
   ["shared/flows-rotation.js", 1, "month"],
+  ["shared/flows-screen-measures.js", 2, "month"],
   ["shared/flows-rotation-flow.js", 1, "month"],
   ["shared/flows-live-worker.js", 1, "clock"],
   ["shared/flows-macro.js", 1, "month"],
   ["shared/flows-neuron-screen.js", 1, "month"],
   ["shared/flows-neuron.js", 6, "month"],
+  ["shared/flows-about-art.js", 4, "chart"],
+  ["shared/flows-atlas.js", 4, "chart"],
   ["shared/flows-pages.js", 1, "glyph"],
   ["shared/flows-pos-short.js", 2, "age"],
+  ["shared/flows-quant-analogue.js", 1, "month"],
   ["shared/flows-quant-structures.js", 13, "dte"],
   ["shared/flows-quant-world.js", 1, "month"],
   ["shared/flows-rng.js", 1, "bits"],
@@ -81,7 +95,6 @@ const ALLOWED = [
 ];
 
 const CONSTANTS = [
-  ["assets/js/flows-board.js", "EARNINGS_SOON_DAYS", 20, "the board's mark for a report close enough to leave it by the earnings gate, in calendar days; the gate itself is EARNINGS_GATE_DAYS"],
   ["scripts/flows-legs/market.mjs", "EARNINGS_WINDOW_SESSIONS", 10, "the sessions of the earnings calendar the market leg reads for the Events page, a read size and not a horizon"],
   ["scripts/flows-legs/market.mjs", "EARNINGS_WINDOW_CAP", 60, "the call budget of that read"],
   ["scripts/flows-nightly/sections/eventrisk.mjs", "PULSE_REPORT_SESSIONS", 2, "the names whose report is this close get the options-pulse read of the event-risk stage, a read size and not a horizon"],
@@ -148,9 +161,9 @@ const plant = (name, f, transform, expect) => {
   ok(problems.length > 0 && (!expect || problems.some((p) => expect.test(p))), `PLANTED WRONG BUILD CAUGHT: ${name} (${problems[0]})`);
 };
 
-plant("a horizon constant in a page", "assets/js/flows-skyline.js", (t) => t.replace("const MIN = 2;", "const MIN = 2;\n  const EVENT = 21;"), /literal 21/);
+plant("a horizon constant in a page", "assets/js/flows-boards.js", (t) => t.replace("const hz = model.hz", "const hz = 21").replace("hz = model.hz", "hz = 21"), /literal 21/);
 plant("a horizon constant in a leaf", "shared/flows-moves0.js", (t) => t.replace("export const EVENT_SESSIONS = HORIZON_SESSIONS;", "export const EVENT_SESSIONS = 21;"), /literal 21/);
-plant("the horizon in copy", "shared/flows-pages.js", (t) => t.replace("Earnings within ${HORIZON_SESSIONS} sessions", "Earnings within 21 sessions"), /literal 21/);
+plant("the horizon in copy", "shared/flows-pages.js", (t) => `${t}\nexport const SAID = "Earnings within 21 sessions";\n`, /literal 21/);
 plant("the horizon in a comparison", "shared/flows-oracle.js", (t) => t.replace("sessions <= HORIZON_SESSIONS", "sessions <= 21"), /literal 21/);
 plant("another window in a comparison", "shared/flows-oracle.js", (t) => t.replace("sessions <= HORIZON_SESSIONS", "sessions <= 30").replace("inWindow: fin(sessions) && 30", "inWindow: fin(sessions) && 30"), null);
 plant("a distance to a report compared with a number", "assets/js/flows-overview.js", (t) => `${t}\nconst late = v.ed <= 30;\n`, /compared with a number/);

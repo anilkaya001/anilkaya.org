@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 600" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="1156" height="547.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 573.8h1156"/><path d="m39.8 447.8h1156"/><path d="m39.8 321.7h1156"/><path d="m39.8 195.7h1156"/><path d="m39.8 69.7h1156"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="325.9" y="591.918">AR(1) rolling</text><text x="909.725" y="591.918">naive (RW)</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="30.825" y="578.359">0.00</text><text x="30.825" y="452.325">0.25</text><text x="30.825" y="326.291">0.50</text><text x="30.825" y="200.257">0.75</text><text x="30.825" y="74.223">1.00</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m92.4 573.8h467v-482.6h-467z"/>
+<path clip-path="url(#a)" style="fill:#f3f5f9;fill-opacity:.13" d="m676.2 573.8h467.1v-521.5h-467.1z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m92.4 91.2h467"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m92.4 91.2h467"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m92.4 91.2h467"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m676.2 52.3h467.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m676.2 52.3h467.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m676.2 52.3h467.1"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 573.8h1156"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">out-of-sample RMSE</text>
+</svg>

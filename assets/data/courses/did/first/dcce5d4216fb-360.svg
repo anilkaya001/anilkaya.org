@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="327.2" height="163.6"/></clipPath>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#9aa1b0;stroke:#9aa1b0" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 176.6h327.1"/><path d="m28.5 120h327.1"/><path d="m28.5 63.3h327.1"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="151.477" y="207.918">5</text><text x="286.671" y="207.918">10</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.62" y="226.532">quarter</text><text x="19.45" y="181.146">15</text><text x="19.45" y="124.509">20</text><text x="19.45" y="67.873">25</text></g>
+<defs><path id="b" d="m43.3 122.8 27.1 -12.4 27 9.8 27 -16.2 27.1 -6.3 27 7.1 27.1 -19.6 27 -22.8 27 1.7 27.1 -18.6 27 -11.9 27 6.9"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:16.8;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:7.68;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m43.3 182.4 27.1 -13.7 27 5.2 27 -9.8 27.1 -9.1 27 7.2 27.1 -4.1 27 -12.2 27 4.2 27.1 -10.6 27 -10.5 27 8.6"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.019;stroke:#f3f5f9;stroke-width:8.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.056;stroke:#f3f5f9;stroke-width:3.84;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:1.2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#8dbbff;stroke-width:2" d="m43.3 124.7 27.1 -13.8 27 5.3 27 -9.8 27.1 -9.2 27 7.3 27.1 -4.1 27 -12.2 27 4.2 27.1 -10.6 27 -10.5 27 8.6"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" marker-mid="url(#d)" marker-end="url(#d)" d="m205.6 97.6 27 -13.7 27 8.5 27.1 -14 27 -8.5 27 8"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m192 189.8v-163.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 189.8h327.1"/>
+<g style="fill:#f3f5f9;font-size:12px"><text x="346.157" y="43.857">A</text><text x="346.157" y="140.932">B</text></g>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">staff a shop</text>
+</svg>
