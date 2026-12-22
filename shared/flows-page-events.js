@@ -18,7 +18,7 @@ const panes = (eventrisk) => ({
 export function eventsBody({ eventrisk = false, halts = false, odds = false, sessions = [], past = [] } = {}) {
   const tabs = eventsTabs(eventrisk), own = panes(eventrisk);
   return `
-  <div class="bx" id="ev" data-risk="${eventrisk ? "on" : "off"}" data-halts="${halts ? "on" : "off"}" data-odds="${odds ? "on" : "off"}" data-view="ahead">
+  <div class="bx" id="ev" data-risk="${eventrisk ? "on" : "off"}" data-halts="${eventrisk && halts ? "on" : "off"}" data-odds="${odds ? "on" : "off"}" data-view="ahead">
     ${benchTop({ id: "ev", title: "Events", tabs, label: "Event views" })}
     ${benchSay("ev")}
     <div class="bx-stage">
