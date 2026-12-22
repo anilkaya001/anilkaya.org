@@ -207,6 +207,7 @@ try {
   {
     const count = (html) => (html.match(/data-minute/g) || []).length;
     assert.equal(count(PAGES.overviewPage({ username: "t", design: true, summary: { text: "The day closed. It was quiet." } })), 2, "a control in the title line and one in the Neuron's tile"); checks++;
+    assert.equal(count(PAGES.overviewPage({ username: "t", design: true })), 2, "and both where no summary is written yet"); checks++;
     assert.equal(count(PAGES.overviewPage({ username: "t" })), 0, "and none on the other"); checks++;
   }
   const names = only || (plant ? [] : Object.keys(STEPS));
