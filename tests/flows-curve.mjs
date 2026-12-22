@@ -119,6 +119,10 @@ function battery(M, stopAtFirst = false) {
     rule("A NEIGHBOUR THAT ASKS FOR MORE THAN A DENSITY CAN GIVE IS CROSSED BEFORE THE DENSITY TURNS NEGATIVE", !!s5 && dense(M, s5) >= -1e-6);
     const steep = quotesOf((k) => sd * sd * (1 - 0.35 * k / sd), T, zs(-2, 0.6, 20), sd, 0.003), f3 = M.fitCurve({ points: steep, T, base }), sp = f3.ok ? M.curveSpline(M.curveSlice(base, steep, f3.knots)) : null;
     rule("THE WINGS RISE OUTWARD OR LIE FLAT AND KEEP LEE'S BOUND", !!sp && sp.left <= 0 && sp.left >= -2 && sp.right >= 0 && sp.right <= 2);
+    const wild = 1.5, panic = quotesOf((k) => wild * wild + 2.6 * (Math.hypot(k, 0.2) - 0.2) * (k < 0 ? 1 : 0.4), 1, zs(-2, 1, 16), wild, 0.05), f6 = M.fitCurve({ points: panic, T: 1, base: flat(1, wild) }), s6 = f6.ok ? M.curveSlice(flat(1, wild), panic, f6.knots) : null;
+    rule("QUOTES THAT ASK FOR A STEEPER WING THAN LEE ALLOWS GET A CURVE AT THE BOUND, NOT A CURVE THAT IS THEN THROWN AWAY", !!s6 && s6.checks.ok === true && M.curveSpline(s6).left < -1.95 && M.curveSpline(s6).left >= -2);
+    const rising = { method: "essvi", T: 0.1, F: 100, D: 1, params: { a: 0.006, b: 0.03, rho: -0.1, m: 0, sigma: 0.1 } }, bump = (at, up) => M.curveSlice(rising, calm, M.codeOf(-13, Array.from({ length: 26 }, (_, i) => (i === at ? 1 + up : 1))));
+    rule("A DENSITY THAT IS NEGATIVE BETWEEN TWO KNOTS AND NOWHERE ELSE IS FOUND", [[9, 0.04], [10, 0.04], [10, 0.1], [13, 0.05], [13, 0.1]].every(([at, up]) => { const s = bump(at, up); return s.checks.ok === false && Math.abs(s.checks.butterfly.minG - dense(M, s)) < 0.05; }) && bump(10, 0.01).checks.ok === true);
     const crash = quotesOf((k) => sd * sd * (1 + 0.93 * k / sd), T, zs(-0.7, 0.4, 14), sd, 0.004), f4 = M.fitCurve({ points: crash, T, base }), s4 = f4.ok ? M.curveSlice(base, crash, f4.knots) : null;
     rule("NO KNOT BEYOND THE QUOTES FALLS UNDER A QUARTER OF ITS PRIOR", !!s4 && s4.knots.slice(1).every((d, i) => { const z = 2 * Math.sinh((s4.knots[0] + i) * 0.28 / 2); return (z >= -0.7 && z <= 0.4) || 1 + d * 2e-4 >= 0.25 - 2e-3; }));
   }
@@ -139,6 +143,11 @@ function battery(M, stopAtFirst = false) {
     rule(id + ": NO DENSITY IS NEGATIVE ON THE STORED FORM", final.every((s, i) => got[i].slice === null || dense(M, s) >= -1e-6));
     rule(id + ": AND NO EXPIRY LIES UNDER THE ONE BEFORE IT", final.every((s, i) => i === 0 || (got[i].slice === null && got[i - 1].slice === null) || lift(M, final[i - 1], s) >= 0));
     rule(id + ": A CURVE'S CODE IS AT MOST 150 BYTES OF 9 TO 33 WHOLE NUMBERS", got.every((g) => g.slice === null || (JSON.stringify(g.slice.knots).length <= 150 && g.slice.knots.length <= 33 && g.slice.knots.every(Number.isInteger))));
+    rule(id + ": EACH CURVE TELLS ITS MISS, ITS QUOTES AND ITS SHARE AS THEY ARE", taken.every((i) => {
+      let sum = 0, weight = 0;
+      for (const p of list[i].points) { sum += p.weight * (Math.sqrt(M.sliceTotalVariance(final[i], p.k) / final[i].T) - p.iv) ** 2; weight += p.weight; }
+      return Math.abs(final[i].rmseIvPts - 100 * Math.sqrt(sum / weight)) < 1e-9 && final[i].rmseIvPts > 0 && final[i].twoSided === quoted[i].n && Math.abs(final[i].fitInTwoSided * quoted[i].n - quoted[i].hit) < 1e-9;
+    }));
     rule(id + ": THE SLICE STAYS WITH ITS CURVE AS THE READER WILL HAVE IT, ROUNDED TO EIGHT PLACES", got.every((g, i) => g.slice === null || (g.slice.base === list[i].slice.method && Object.values(g.slice.params).every((v) => v === null || Math.abs(v * 1e8 - Math.round(v * 1e8)) < 1e-3))));
   }
   {
@@ -245,6 +254,9 @@ const PLANTS = [
   ["slices left to cross where neither takes a curve", { [CHAIN]: [["if (calendarRoom(chain[i - 1].slice, chain[i].slice) < 0) { bend(chain[i - 1]); bend(chain[i]); }", "if (false) { bend(chain[i - 1]); bend(chain[i]); }"], [" : clear(i, row.slice))) return false;", " : true)) return false;"]] }],
   ["slices bent whether they cross or not", { [CHAIN]: [["row.bends && !row.whole) {", "row.bends) {"], ["  chain.forEach((row, i) => { if (row.mode === \"wing\" && row.whole && clear(i, row.own)) drop(row); });\n", ""]] }],
   ["an inside slice never bends its wing", { [CHAIN]: [["return { ...row, score, bends: true,", "return { ...row, score, bends: false,"]] }],
+  ["a curve's miss stored ten times too small", { [FIT]: [["rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100,", "rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 10,"]] }],
+  ["the density looked at in forty-one places", { [FIT]: [["  DENSITY_POINTS: 2000,", "  DENSITY_POINTS: 40,"]] }],
+  ["the programme lets a wing be twice as steep as Lee allows", { [FIT]: [["  LEE: 1.98,", "  LEE: 4,"]] }],
   ["a bent wing not marked", { [CHAIN]: [["curveSlice(row.base, row.points, fit.knots, wing)", "curveSlice(row.base, row.points, fit.knots)"]] }],
   ["every curve marked as a bent wing", { [CHAIN]: [["curveSlice(row.base, row.points, fit.knots, wing)", "curveSlice(row.base, row.points, fit.knots, true)"]] }],
   ["a bent wing loses its slice's reason", { [FIT]: [["why: (bent && base.why) || null,", "why: null,"]] }],

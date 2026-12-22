@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { loadLinked } from "./lib/linked.mjs";
 
 const S = (name) => "shared/flows-" + name + ".js";
-const SMILE = S("quant-smile"), DENSITY = S("quant-density"), ENGINE = S("quant-engine"), CARD = S("quant-card"), DUPIRE = S("quant-dupire"), GATE = S("gate"), PREMIUM = S("premium"), BANDS = S("quant-bands");
+const SMILE = S("quant-smile"), DENSITY = S("quant-density"), ENGINE = S("quant-engine"), CARD = S("quant-card"), DUPIRE = S("quant-dupire"), GATE = S("gate"), PREMIUM = S("premium"), BANDS = S("quant-bands"), FIT = S("quant-curve-fit");
 const ROOTS = [SMILE, BANDS, S("quant-curve-chain"), DENSITY, ENGINE, CARD, DUPIRE, S("quant-lsv"), GATE, PREMIUM, S("volmap"), S("quant-time")];
 const FIX = JSON.parse(readFileSync(new URL("./fixtures-curve.json", import.meta.url), "utf8"));
 const WORLD = {
@@ -138,6 +138,8 @@ function battery(M, B, stopAtFirst = false) {
     const map = M.buildVolMap({ ticker: "SYA103", engine: sya.stored, panels: {} }, null, M);
     rule("THE VOLATILITY MAP DRAWS IT", map.rows.length === 8 && map.rows.every((r, i) => r.state === "sound" && r.iv.every((v, j) => v === null || Math.abs(v - Math.sqrt(refs[i].w(map.z[j] * r.sd) / list[i].T)) < 1e-9) && r.iv.filter((v) => v !== null).length >= 12));
     rule("THE GATE PASSES IT, AND THE ENGINE AND THE PAGE GIVE ONE VERDICT", list.every((e, i) => M.smileGate(e.smile).sound && M.sliceGate(sya.fits[i].slice) === M.smileGate(e.smile)));
+    const missing = (of) => { const s = sya.fits[3].slice, level = Math.sqrt(refs[3].w(0) / list[3].T); return { ...s, rmseIvPts: 100 * of * level, fitInTwoSided: 0.5, fitInSpread: 0.5 }; };
+    rule("A CURVE NINE PER CENT OF ITS LEVEL FROM ITS QUOTES IS WITHHELD BY THE ENGINE TOO, and no structure stands on it: at a seventh of volatility that is a point and a third", Math.sqrt(refs[3].w(0) / list[3].T) < 0.16 && M.sliceGate(missing(0.09)).state === "loose" && M.fitGrade(missing(0.09), true).g === 0 && M.sliceGate(missing(0.07)).sound && M.fitGrade(missing(0.07), true).g === 1);
     rule("AN IDEA MAY STAND ON IT WITH THE TOP FIT GRADE", sya.fits.every((f) => M.fitGrade(f.slice, true).g === 3) && B.SYA103.off.fits.some((f) => M.fitGrade(f.slice, true).g < 3));
     const graded = (twoSided, base = "essvi") => M.engineFacts({ built: [{ ...sya.fits[3], slice: { ...sya.fits[3].slice, base, twoSided } }], spot: sya.spot, asOfDay: WORLD.SYA103.from }).find((f) => f.id.startsWith("move.mad.")).g;
     rule("A FACT READ OFF A CURVE HAS THE TOP GRADE FROM EIGHT TWO-SIDED QUOTES, AND THE SECOND ON FEWER UNLESS THE SLICE BENEATH IS THE EXPIRY'S OWN", graded(8) === 3 && graded(7) === 2 && graded(7, "svi") === 3);
@@ -158,14 +160,17 @@ function battery(M, B, stopAtFirst = false) {
     rule("AND IS READ BACK FROM IT", max(grid(-0.3, 0.3, 61).map((k) => Math.abs(M.sliceTotalVariance(mix, k) / M.sliceTotalVariance(two, k) - 1))) < 1e-5);
   }
   {
-    let miss = 0;
+    let miss = 0, told = 0;
     for (const id of ["SYA101", "SYA103"]) B[id].on.stored.expiries.forEach((e, i) => {
       if (e.smile.method !== "curve") return;
       const r = own(e), f = B[id].on.fits[i], q = M.prepareQuotes({ F: f.forward.F, D: f.forward.D, T: f.T, rows: B[id].on.rows[i].rows }).points.filter((p) => p.ivBid > 0 && p.ivAsk > 0);
       const share = q.filter((p) => { const v = Math.sqrt(r.w(p.k) / e.T); return v >= p.ivBid - 1e-6 && v <= p.ivAsk + 1e-6; }).length / q.length;
-      miss = Math.max(miss, Math.abs(share - e.smile.fitInTwoSided));
+      miss = Math.max(miss, Math.abs(share - e.smile.fitInTwoSided), e.smile.twoSided === q.length ? 0 : 1);
+      const all = M.prepareQuotes({ F: f.forward.F, D: f.forward.D, T: f.T, rows: B[id].on.rows[i].rows }).points, weight = all.reduce((a, p) => a + p.weight, 0);
+      told = Math.max(told, Math.abs(100 * Math.sqrt(all.reduce((a, p) => a + p.weight * (Math.sqrt(r.w(p.k) / e.T) - p.iv) ** 2, 0) / weight) - e.smile.rmseIvPts));
     });
     rule("THE STORED CURVE, AT ITS STORED TIME, LIES INSIDE THE SHARE OF QUOTES THE CARD SAYS", miss <= 0.0125);
+    rule("AND MISSES THEIR MIDDLES BY AS MUCH AS IT SAYS, which is the figure the gate reads", told > 0 && told <= 1e-3);
   }
   {
     const e = list[3], broken = [null, [], "x", [-12, 1, 2], e.smile.knots.map((v) => v + 0.5), [e.smile.knots[0]].concat(e.smile.knots.slice(1).map(() => -9000))];
@@ -238,6 +243,8 @@ const PLANTS = [
   ["a bent wing counted as a curve", { [ENGINE]: [["taken.set(e.expiry, slice.bent === true);", "taken.set(e.expiry, false);"]] }],
   ["a bent wing graded as a curve", { [ENGINE]: [["  const method = judgedAs(slice);\n", "  const method = slice.method;\n"]] }],
   ["the engine's gate not told of the bent wing", { [ENGINE]: [["method: slice.method, base: slice.base, bent: slice.bent, params", "method: slice.method, params"]] }],
+  ["a curve's miss stored ten times too small", { [FIT]: [["rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100,", "rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 10,"]] }, true],
+  ["the engine's gate does not know the level", { [ENGINE]: [[", atmIv: rv(sliceVolK(slice, 0)),\n    });", ",\n    });"]] }],
   ["the gate does not know the curve", { [GATE]: [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7 }"]] }],
   ["the desk loses the expiries that hold a curve", { [PREMIUM]: [["const method = smile && smile.method === \"curve\" ? smile.base : smile && smile.method;", "const method = smile && smile.method;"]] }],
   ["a live contract finds no shape beside a curve", { [CARD]: [["if (!smile || !isRawSvi(shapeOf(smile)) || !smile.params) return null;", "if (!smile || !isRawSvi(smile.method) || !smile.params) return null;"]] }],
