@@ -111,10 +111,10 @@ One evening, two samples: the 140 names at hand while the curve was built, 60 of
 | | The 140 | The other 131 |
 |---|---|---|
 | Expiries | 971 | 769 |
-| Two-sided quotes on expiries of six or more | 14,516 | 9,606 |
-| Of those outside: slices, quotes read as European | 1,919 | 523 |
-| Of those outside: slices, less the right to exercise | 1,849 | 451 |
-| **Of those outside: as stored** | **30** | **23** |
+| Two-sided quotes on expiries of six or more: read as European, less the right to exercise | 14,531, 14,516 | 9,629, 9,606 |
+| Outside: slices, quotes read as European | 1,919 | 523 |
+| Outside: slices, quotes less the right to exercise | 1,849 | 451 |
+| **Outside: as stored** | **30** | **23** |
 | Expiries of 20 quotes or more that hold every one: slices, as stored | 119, 266 of 273 | 114, 153 of 159 |
 | Expiries that take a curve; keep a slice with a bent wing; are refused on left-out quotes | 261; 93; 17 | 131; 86; 14 |
 | Pairs that cross within six deviations: slices, as stored | 10, 0 of 831 | 11, 0 of 638 |
@@ -124,7 +124,7 @@ One evening, two samples: the 140 names at hand while the curve was built, 60 of
 
 No expiry holds fewer quotes than its slice did. The 53 quotes still outside stand on 33 expiries: 30 whose curve was refused on left-out quotes, two whose curve misses one quote by half its half-width at most, and one whose programme did not settle.
 
-Left out, every fifth quote in turn, from the whole path, so that slices and curves alike never saw it: the error on it in volatility points, median and 90th percentile over expiries, with the number of expiries. Those with fewer than eight quotes keep theirs and are not scored.
+Left out, every fifth quote in turn, from the whole path, so that slices and curves alike never saw it: the error on it in volatility points, median and 90th percentile over expiries, with the number of expiries. Those with fewer than eight quotes keep theirs and are not scored. The right to exercise was taken off once, with every quote in place.
 
 | Expiries | The 140: slice, as stored | The other 131: slice, as stored |
 |---|---|---|
