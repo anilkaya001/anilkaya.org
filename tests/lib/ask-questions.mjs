@@ -866,4 +866,8 @@ export const QUESTIONS = Object.freeze([
   ["how far could nvda move in two weeks", {}, "NVDA · expected move · over 10 sessions"],
   ["nvda expected move in the next 5 days", {}, "NVDA · expected move · over 5 sessions"],
   ["expected move for spy in 3 weeks", {}, "SPY · expected move · over 15 sessions"],
+  ["nvda expected move in the next 30 days", {}, "NVDA · expected move · over 19 sessions"],
+  ["nvda price tomorrow", {}, "NVDA · (expected move) · over 1 session"],
+  ["where will nvda be trading on jan 15", {}, "NVDA · (expected move) · over 17 sessions"],
+  ["is tech the best sector", {}, "sectors · in Technology"],
 ]);
