@@ -65,11 +65,11 @@ function battery(M, stopAtFirst = false) {
   {
     const shares = M.emptyShares(), smile = (method, twoSided, fitInTwoSided) => ({ smile: { method, twoSided, fitInTwoSided } });
     M.countShares(shares, { expiries: [smile("curve", 40, 1), smile("curve", 25, 0.96), smile("essvi", 20, 0.4), smile("svi", 19, 0.1), smile("flat", 3, 1), { smile: null }] });
-    M.countShares(shares, { expiries: [smile("essvi", 60, 0.2), smile("curve", 30, 0.9)] });
+    M.countShares(shares, { expiries: [smile("essvi", 60, 0.2), smile("curve", 30, 0.9), { smile: { ...smile("curve", 12, 1).smile, bent: true } }] });
     M.countShares(shares, null); M.countShares(shares, { status: "split" });
     const told = M.shareSummary(shares, { failed: 1, ms: 1234.6 });
-    rule("THE RUN RECORD SAYS HOW MANY TOOK A CURVE, and how much of twenty quotes or more lies inside", JSON.stringify(told) === JSON.stringify({ expiries: 7, curve: 3, quoted: 5, inside: [0.2, 0.4, 0.9], failed: 1, ms: 1235 }));
-    rule("AND THE LINE SAYS THE SAME", M.curveLine("on", told) === "  curves (on): 3 of 7 expiry smile(s) take the quoted curve; of 5 with 20 or more two-sided quotes the median has 90% of them inside and a tenth have under 20%; 1235ms of CPU, 1 chain(s) failed and kept their slices" &&
+    rule("THE RUN RECORD SAYS HOW MANY TOOK A CURVE, and how much of twenty quotes or more lies inside", JSON.stringify(told) === JSON.stringify({ expiries: 8, curve: 3, quoted: 5, inside: [0.2, 0.4, 0.9], failed: 1, ms: 1235 }));
+    rule("AND THE LINE SAYS THE SAME", M.curveLine("on", told) === "  curves (on): 3 of 8 expiry smile(s) take the quoted curve; of 5 with 20 or more two-sided quotes the median has 90% of them inside and a tenth have under 20%; 1235ms of CPU, 1 chain(s) failed and kept their slices" &&
       M.curveLine("off", M.shareSummary(M.emptyShares(), { failed: 0, ms: 0 })) === "  curves (off): 0 of 0 expiry smile(s) take the quoted curve; of 0 with 20 or more two-sided quotes the median has none of them inside and a tenth have under none");
   }
   {
@@ -114,6 +114,7 @@ const PLANTS = [
   ["a chain that fails stops the night", { [CURVES]: [["try { got = solve(list); } catch { tally.failed++; got = list.map(() => ({ slice: null, mode: \"slice\", why: \"solver\" })); }", "got = solve(list);"]] }],
   ["a failure not counted", { [CURVES]: [["catch { tally.failed++; got =", "catch { got ="]] }],
   ["the share counted from any expiry", { [CURVES]: [["if (s.twoSided >= 20 && ", "if ("]] }],
+  ["a slice with a bent wing counted as a curve", { [CURVES]: [["s.method === \"curve\" && s.bent !== true", "s.method === \"curve\""]] }],
   ["the worst tenth called the median", { [CURVES]: [["[0.1, 0.25, 0.5].map(", "[0.5, 0.25, 0.1].map("]] }],
   ["the quotes never given up", { [PIPE]: [["block.expiries.some((e) => e.bands)", "block.expiries.some((e) => !e)"]] }],
   ["the quotes given up on every card", { [PIPE]: [["  if (bytes > cap && Array.isArray(block.expiries)", "  if (Array.isArray(block.expiries)"]] }],

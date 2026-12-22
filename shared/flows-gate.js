@@ -23,6 +23,8 @@ const verdicts = Object.freeze(Object.fromEntries(GATE_STATES.map((state) => [st
 
 const fin = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
+export const judgedAs = (smile) => (smile && smile.method === "curve" && smile.bent === true ? smile.base : smile ? smile.method : null);
+
 export function kinkWidth(method, params) {
   const p = params && typeof params === "object" ? params : {};
   if (method === "svi" || method === "svi-repaired" || method === "essvi" || method === "essvi-interp" || method === "svi-af") return fin(p.sigma);
@@ -42,22 +44,22 @@ export function quoteGap(smile) {
 }
 
 function kinked(smile) {
-  const width = kinkWidth(smile.method, smile.params);
+  const method = judgedAs(smile), width = kinkWidth(method, smile.params);
   if (width === null) return false;
   const gap = quoteGap(smile);
-  return gap === null ? smile.method !== "ssvi" && width <= SMILE_GATE.SIGMA_EDGE : width < SMILE_GATE.KINK_OVER_SPACING * gap;
+  return gap === null ? method !== "ssvi" && width <= SMILE_GATE.SIGMA_EDGE : width < SMILE_GATE.KINK_OVER_SPACING * gap;
 }
 
 export const OWN_CURVE_QUOTES = 8;
 
 export function ownFit(smile) {
-  if (!smile) return false;
-  if (smile.method !== "curve") return smile.method === "svi";
+  const method = judgedAs(smile);
+  if (method !== "curve") return method === "svi";
   return smile.base === "svi" || (fin(smile.twoSided) >= OWN_CURVE_QUOTES && fin(smile.fitInTwoSided) >= SMILE_GATE.WIDE_IN_SPREAD);
 }
 
 export function missLine(smile) {
-  const level = smile && smile.method === "curve" ? fin(smile.atmIv) : null;
+  const level = judgedAs(smile) === "curve" ? fin(smile.atmIv) : null;
   return level !== null && level > 0 ? Math.min(SMILE_GATE.RMSE_PTS, 100 * SMILE_GATE.RMSE_OF_LEVEL * level) : SMILE_GATE.RMSE_PTS;
 }
 
@@ -69,7 +71,7 @@ export function insideWideQuotes(smile) {
 
 export function smileGate(smile) {
   if (!smile || typeof smile !== "object" || typeof smile.method !== "string") return verdicts.none;
-  const m = smile.method;
+  const m = judgedAs(smile);
   if (m === "flat") return verdicts.flat;
   const min = SMILE_GATE.MIN_QUOTES[m];
   if (min === undefined) return verdicts.none;

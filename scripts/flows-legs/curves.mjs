@@ -46,7 +46,7 @@ export function countShares(shares, block) {
     const s = e && e.smile;
     if (!s) continue;
     shares.expiries++;
-    if (s.method === "curve") shares.curve++;
+    if (s.method === "curve" && s.bent !== true) shares.curve++;
     if (s.twoSided >= 20 && typeof s.fitInTwoSided === "number") shares.share.push(s.fitInTwoSided);
   }
   return shares;

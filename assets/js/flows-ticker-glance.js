@@ -271,7 +271,7 @@
       const sm = e && e.smile && typeof e.smile === "object" ? e.smile : null;
       const gate = sm && q ? q.smileGate(sm) : null;
       const held = gate && !gate.sound ? HELD[gate.state] || HELD.none : null;
-      const st = held ? ["none", held] : sm && MSTATE[sm.method] ? MSTATE[sm.method] : ["none", "NO FIT"];
+      const kind = sm && sm.method === "curve" && sm.bent === true ? sm.base : sm && sm.method, st = held ? ["none", held] : MSTATE[kind] || ["none", "NO FIT"];
       const dte = e && num(e.dte) !== null ? e.dte : asOf ? daysBetween(asOf, d) : null;
       if (dte === null || dte <= 0) return;
       const sessions = e && num(e.sessions) !== null ? e.sessions : asOf ? sessionsBetween(asOf, d) : null;

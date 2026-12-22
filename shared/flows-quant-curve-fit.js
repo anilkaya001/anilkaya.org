@@ -313,11 +313,11 @@ export function fitCurve({ points, T, base, floor = null, cap = null, firm = 1, 
   return ratios.every(fin) ? { ok: true, why: null, knots: codeOf(j0, ratios), rounds: round } : fail("solver");
 }
 
-export function curveSlice(base, points, knots) {
-  const slice = { ...base, method: "curve", base: base.method, knots };
+export function curveSlice(base, points, knots, bent = false) {
+  const slice = { ...base, method: "curve", base: base.method, knots, ...(bent ? { bent } : {}) };
   if (!curveSpline(slice)) return null;
   const st = fitStatsOf((k) => sliceTotalVariance(slice, k), points, base.T), minG = lowestDensity(slice);
-  return { ...slice, why: null, fitInSpread: st.fitInSpread, ...twoSidedOf(st), rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100, checks: { ok: minG >= 0, butterfly: { ok: minG >= 0, minG }, calendar: null } };
+  return { ...slice, why: (bent && base.why) || null, fitInSpread: st.fitInSpread, ...twoSidedOf(st), rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100, checks: { ok: minG >= 0, butterfly: { ok: minG >= 0, minG }, calendar: null } };
 }
 
 export function quoteScore(slice, points) {

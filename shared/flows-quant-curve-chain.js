@@ -74,7 +74,7 @@ export function curveChain(list) {
   const drop = (row, why) => { if (row.mode === "curve") row.why = why; row.mode = "slice"; row.slice = row.own; row.bends = false; };
   const drawn = (row, floor, cap, firm) => {
     const wing = row.mode === "wing", fit = fitCurve({ points: row.points, T: row.base.T, base: row.base, floor, cap, firm, wing });
-    const slice = fit.ok ? curveSlice(row.base, row.points, fit.knots) : null, s = slice ? quoteScore(slice, row.points) : null;
+    const slice = fit.ok ? curveSlice(row.base, row.points, fit.knots, wing) : null, s = slice ? quoteScore(slice, row.points) : null;
     if (!s) return { why: "solver" };
     if (wing ? s.inside < row.score.inside : s.inside <= row.score.inside) return { why: "share" };
     return slice.checks.ok ? { why: null, slice, gain: s.inside - row.score.inside, floor, cap, firm, held: null } : { why: "density" };

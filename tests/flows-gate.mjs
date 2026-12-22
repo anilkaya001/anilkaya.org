@@ -61,6 +61,15 @@ function battery(G) {
   say(own({ fitInTwoSided: 0.8 }) === true && [0.799, null, undefined].every((fitInTwoSided) => own({ fitInTwoSided }) === false), "AND ONLY WHERE FOUR OF THEM IN FIVE LIE INSIDE: a slice whose wing alone was bent is no fit of its own where it missed its quotes before");
   say(own({ base: "svi", twoSided: 7, fitInTwoSided: 0.5 }) === true && G.ownFit(svi()) === true && ["essvi", "essvi-interp", "svi-af", "svi-repaired", "mixture", "flat"].every((method) => G.ownFit({ method, twoSided: 40 }) === false) && G.ownFit(null) === false, "as an SVI fitted to its quotes alone is, with a curve on it or without, and as no borrowed, repaired or mixed fit is");
   const quoted = (o = {}) => svi({ method: "curve", base: "essvi", ...o });
+  {
+    const kinds = ["svi", "svi-repaired", "ssvi", "mixture", "essvi", "essvi-interp", "svi-af", "flat"], odd = [];
+    for (const base of kinds) for (const n of [2, 3, 5, 6, 7, 20]) for (const rmseIvPts of [0.4, 2, 4]) for (const sigma of [0.004, 0.1]) for (const fitInTwoSided of [0.5, 0.9]) {
+      const own = base === "ssvi" ? ssvi(sigma < 0.01 ? -0.9999 : -0.5, { n, rmseIvPts, fitInTwoSided, twoSided: n, atmIv: 0.15 }) : svi({ method: base, n, rmseIvPts, fitInTwoSided, twoSided: n, atmIv: 0.15, params: { ...svi().params, sigma } });
+      if (G.smileGate({ ...own, method: "curve", base, bent: true }) !== G.smileGate(own) || G.ownFit({ ...own, method: "curve", base, bent: true }) !== G.ownFit(own)) odd.push([base, n, rmseIvPts, sigma]);
+    }
+    say(odd.length === 0, "A SLICE WHOSE UNQUOTED WING WAS BENT IS JUDGED AS THE SLICE IT IS: its kink, its count of quotes, its line and whether it is a fit of its own, though it is stored as a curve");
+    say(st(quoted({ n: 5 })) === "thin" && st(quoted({ n: 5, bent: true })) === "sound" && st(quoted({ n: 5, bent: "yes" })) === "thin" && st({ method: "curve", bent: true, n: 20 }) === "none", "only a true mark counts, and a bent slice that does not say what it was is none");
+  }
   const at = (level, rmse) => st(quoted({ atmIv: level, rmseIvPts: rmse }));
   say(at(0.6, 3) === "sound" && at(0.6, 3.001) === "loose" && st(svi({ rmseIvPts: 3 })) === "sound" && st(svi({ rmseIvPts: 3.001 })) === "loose", "a fit more than three volatility points from its quotes is loose");
   say(at(0.15, 1.2) === "sound" && at(0.15, 1.201) === "loose", "AND SO IS A CURVE THAT MISSES BY MORE THAN EIGHT PER CENT OF ITS LEVEL: at fifteen per cent of volatility the line is 1.2 points, where three would be a fifth of the level");
@@ -148,7 +157,7 @@ const PLANTS = [
   ["the kink line is a quarter of the spacing", [["KINK_OVER_SPACING: 0.45,", "KINK_OVER_SPACING: 0.25,"]]],
   ["the range over the quote count, not its gaps", [["(hi - lo) / (n - 1)", "(hi - lo) / n"]]],
   ["the stored spacing ignored", [["  if (dk !== null && dk > 0) return dk;\n", ""]]],
-  ["a card with no range passes any kink", [["return gap === null ? smile.method !== \"ssvi\" && width <= SMILE_GATE.SIGMA_EDGE :", "return gap === null ? false :"]]],
+  ["a card with no range passes any kink", [["return gap === null ? method !== \"ssvi\" && width <= SMILE_GATE.SIGMA_EDGE :", "return gap === null ? false :"]]],
   ["an SSVI fit is read as an SVI one", [["  if (method !== \"ssvi\") return null;\n", "  if (method !== \"ssvi\") return null;\n  if (true) return fin(p.sigma);\n"]]],
   ["the SSVI kink ignores phi", [["return phi > 0 ? Math.sqrt(Math.max(0, 1 - rho * rho)) / phi : null;", "return phi > 0 ? Math.sqrt(Math.max(0, 1 - rho * rho)) : null;"]]],
   ["an SSVI kink with no total variance is read as zero wide", [[" || !(theta > 0)) return null;", ") return null;"]]],
@@ -160,8 +169,12 @@ const PLANTS = [
   ["the wider of the two lines", [["? Math.min(SMILE_GATE.RMSE_PTS, 100", "? Math.max(SMILE_GATE.RMSE_PTS, 100"]]],
   ["the level read as points", [["100 * SMILE_GATE.RMSE_OF_LEVEL * level", "SMILE_GATE.RMSE_OF_LEVEL * level"]]],
   ["a level of zero withholds everything", [["level !== null && level > 0 ?", "level !== null ?"]]],
-  ["the curve's line asked of the slices too", [["  const level = smile && smile.method === \"curve\" ? fin(smile.atmIv) : null;", "  const level = fin(smile && smile.atmIv);"]]],
-  ["the curve's line asked of the calibrated slices alone", [["smile.method === \"curve\" ? fin(smile.atmIv) : null;", "smile.method !== \"svi\" ? fin(smile.atmIv) : null;"]]],
+  ["the curve's line asked of the slices too", [["  const level = judgedAs(smile) === \"curve\" ? fin(smile.atmIv) : null;", "  const level = fin(smile && smile.atmIv);"]]],
+  ["the curve's line asked of the calibrated slices alone", [["judgedAs(smile) === \"curve\" ? fin(smile.atmIv) : null;", "judgedAs(smile) !== \"svi\" ? fin(smile && smile.atmIv) : null;"]]],
+  ["a bent slice held to a curve's lines", [["(smile && smile.method === \"curve\" && smile.bent === true ? smile.base : smile ? smile.method : null)", "(smile ? smile.method : null)"]]],
+  ["a bent slice's count alone read as its base's", [["  const method = judgedAs(smile), width = kinkWidth(method, smile.params);", "  const method = smile.method, width = kinkWidth(method, smile.params);"]]],
+  ["any curve read as its base", [["smile.method === \"curve\" && smile.bent === true ?", "smile.method === \"curve\" ?"]]],
+  ["any mark at all bends a curve", [["smile.bent === true ?", "smile.bent ?"]]],
   ["a quoted curve on five quotes", [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7, curve: 5 }"]]],
   ["a curve on six quotes is the expiry's own fit", [["fin(smile.twoSided) >= OWN_CURVE_QUOTES", "fin(smile.twoSided) >= 6"]]],
   ["a curve that misses its quotes is the expiry's own fit", [[" && fin(smile.fitInTwoSided) >= SMILE_GATE.WIDE_IN_SPREAD);", ");"]]],

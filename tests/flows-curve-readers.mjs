@@ -141,6 +141,13 @@ function battery(M, B, stopAtFirst = false) {
     rule("AN IDEA MAY STAND ON IT WITH THE TOP FIT GRADE", sya.fits.every((f) => M.fitGrade(f.slice, true).g === 3) && B.SYA103.off.fits.some((f) => M.fitGrade(f.slice, true).g < 3));
     const graded = (twoSided, base = "essvi") => M.engineFacts({ built: [{ ...sya.fits[3], slice: { ...sya.fits[3].slice, base, twoSided } }], spot: sya.spot, asOfDay: WORLD.SYA103.from }).find((f) => f.id.startsWith("move.mad.")).g;
     rule("A FACT READ OFF A CURVE HAS THE TOP GRADE FROM EIGHT TWO-SIDED QUOTES, AND THE SECOND ON FEWER UNLESS THE SLICE BENEATH IS THE EXPIRY'S OWN", graded(8) === 3 && graded(7) === 2 && graded(7, "svi") === 3);
+    const grade = (o, wings = true) => { const { g, why } = M.fitGrade({ ...sya.fits[3].slice, base: "essvi", twoSided: 8, fitInTwoSided: 1, fitInSpread: 1, rmseIvPts: 0.2, ...o }, wings); return g + (why ? ":" + why : ""); };
+    rule("NOR HAS A STRUCTURE'S FIT: on six or seven two-sided quotes, or with one in five outside, the curve is drawn and the grade stops at two", grade({}) === "3" && grade({ twoSided: 7 }) === "2:fit.few-quotes" && grade({ twoSided: 6 }) === "2:fit.few-quotes" && grade({ twoSided: 7, base: "svi" }) === "3" && grade({ twoSided: 20, fitInTwoSided: 0.75, fitInSpread: 0.85 }) === "2:fit.in-spread");
+    const week = B.SYA102.on.stored, plain = B.SYA102.off.stored;
+    rule("A SLICE WHOSE WING ALONE WAS BENT SAYS SO ON THE CARD, and the surface counts it apart from the curves", week.expiries[0].smile.method === "curve" && week.expiries.every((e, i) => (e.smile.bent === undefined) === (i > 0)) && week.expiries[0].smile.bent === true && week.surface.curves === 4 && week.surface.bent === 1 && sya.stored.surface.bent === undefined);
+    rule("AND IS STILL READ AS WHAT IT WAS: its verdict, its fit and its facts are graded as its slice's are", M.smileGate(week.expiries[0].smile) === M.smileGate(plain.expiries[0].smile) && [0, 1].every((i) => { const on = B.SYA102.on.fits[i].slice, off = B.SYA102.off.fits[i].slice, as = { ...on, bent: true, fitInSpread: off.fitInSpread, rmseIvPts: off.rmseIvPts, fitInTwoSided: off.fitInTwoSided, twoSided: off.twoSided, why: off.why }; return JSON.stringify(M.fitGrade(as, true)) === JSON.stringify(M.fitGrade(off, true)); }) && grade({ bent: true, base: "mixture" }) === "2:fit.mixture" && grade({ bent: true, base: "essvi-interp" }) === "2:fit.essvi-interp" && grade({ bent: true, base: "svi-repaired" }) === "2:fit.repaired" && grade({ bent: true, base: "flat", params: { sigma: 0.2 } }) === "0:fit.withheld.flat" && grade({ bent: true, base: "flat", params: { sigma: 0.2 } }, false) === "2:fit.flat");
+    const factOf = (o) => M.engineFacts({ built: [{ ...sya.fits[3], slice: { ...sya.fits[3].slice, ...o } }], spot: sya.spot, asOfDay: WORLD.SYA103.from }).find((f) => f.id.startsWith("move.mad.")).g;
+    rule("a fact read off one too", factOf({ base: "essvi" }) === 3 && factOf({ base: "essvi", bent: true }) === 2 && factOf({ base: "svi", bent: true }) === 3);
     const two = B.SYA102.on.fits[1].slice, straddle = (on) => {
       const b = B.SYA102[on], expiry = b.stored.expiries[1].expiry, leg = (type) => ({ type, K: 180, side: 1, qty: 1, expiry });
       const setup = M.labSetup({ asOfMs: b.asOfMs, spot: 180, facts: [], state: null, pLaw: null, levels: null, event: { date: WORLD.SYA102.event, moves: [0.05, -0.04, 0.06, 0.03, -0.07, 0.02, 0.05, -0.03] }, books: [{ fit: b.fits[1], rows: b.rows[1].rows }] });
@@ -204,7 +211,7 @@ assert.deepEqual(battery(pristine, BLOCKS), [], "EVERY READER READS THE STORED C
 let rules = asked;
 
 const PLANTS = [
-  ["the card stores no knots", { [ENGINE]: [["...(slice.method === \"curve\" ? { base: slice.base, knots: slice.knots } : {}), ", ""]] }],
+  ["the card stores no knots", { [ENGINE]: [["...(slice.method === \"curve\" ? { base: slice.base, ...(slice.bent ? { bent: true } : {}), knots: slice.knots } : {}), ", ""]] }],
   ["the card stores its time to four places", { [ENGINE]: [["T: input.curve ? roundTo(e.T, 7) : rv(e.T),", "T: rv(e.T),"]] }],
   ["the card rounds the slice further than the curve was fitted to", { [ENGINE]: [["    params: storedParams(slice),\n", "    params: Object.fromEntries(Object.entries(storedParams(slice)).map(([k, v]) => [k, roundTo(v, 6)])),\n"]] }],
   ["the quotes stored with the switch off", { [ENGINE]: [["  const bands = curve ? packBands(", "  const bands = true ? packBands("]] }],
@@ -216,7 +223,7 @@ const PLANTS = [
   ["a band of negative width drawn", { [BANDS]: [["!(b[i] > 0) || !(w[i] >= 0) || ", "!(b[i] > 0) || "]] }],
   ["the engine takes the curves and prices on the slices", { [ENGINE]: [["return expiryFromFit({ ...e, slice });\n  });\n  if (!surface", "return e;\n  });\n  if (!surface"]] }],
   ["the curve taken without being asked", { [CARD]: [["rank: input.rank, curve: input.curve,", "rank: input.rank, curve: curveChain,"], ["export const QUANT_CARD_VERSION", "import { curveChain } from \"./flows-quant-curve-chain.js\";\nexport const QUANT_CARD_VERSION"]] }, true],
-  ["the engine's grade does not know the curve", { [ENGINE]: [[" || slice.method === \"curve\") {\n    if ((fis", ") {\n    if ((fis"]] }],
+  ["the engine's grade does not know the curve", { [ENGINE]: [[" || method === \"curve\") {\n    if ((fis", ") {\n    if ((fis"]] }],
   ["the reader takes the slice beneath the curve", { [CARD]: [["  return curveSpline(slice) ? slice : curveBase(slice);", "  return curveBase(slice);"]] }],
   ["the reader gives nothing for a code it cannot read", { [CARD]: [["  return curveSpline(slice) ? slice : curveBase(slice);", "  return curveSpline(slice) ? slice : null;"]] }],
   ["the density stands on the slice", { [DENSITY]: [["  const [w, w1, w2] = sliceAt(s, k, AT);", "  const [w, w1, w2] = sliceAt(curveBase(s) || s, k, AT);"], ["import { asSlice, sliceAt,", "import { asSlice, curveBase, sliceAt,"]] }],
@@ -225,13 +232,18 @@ const PLANTS = [
   ["the curve's slope is its slice's", { [SMILE]: [["  if (s.method === \"curve\") { const sp = curveSpline(s); return sp ? splineAt(sp, k, out) : null; }\n", "  if (s.method === \"curve\") { const sp = curveSpline(s); if (!sp) return null; splineAt(sp, k, out); const v = out[0], p = sliceSvi(curveBase(s)); if (p) sviAt(p, k, out); out[0] = v; return out; }\n"]] }],
   ["the local volatility with a slope of zero", { [DUPIRE]: [["{ w: v.w, w1: v.w1, w2: v.w2 }", "{ w: v.w, w1: 0, w2: v.w2 }"]] }],
   ["a fact on any curve has the top grade", { [CARD]: [["  if (ownFit(slice) && !slice.why &&", "  if ((slice.method === \"svi\" || slice.method === \"curve\") && !slice.why &&"]] }],
-  ["the curve's line asked of an index's slices", { [GATE]: [["smile && smile.method === \"curve\" ? fin(smile.atmIv) : null;", "fin(smile && smile.atmIv);"]] }],
+  ["the curve's line asked of an index's slices", { [GATE]: [["judgedAs(smile) === \"curve\" ? fin(smile.atmIv) : null;", "fin(smile && smile.atmIv);"]] }],
+  ["a curve on six or seven quotes has the top fit grade", { [ENGINE]: [["return method !== \"curve\" || ownFit(slice) ? { g: 3, why: null }", "return true ? { g: 3, why: null }"]] }],
+  ["a bent wing not marked on the card", { [ENGINE]: [["...(slice.bent ? { bent: true } : {}), knots: slice.knots", "knots: slice.knots"]] }],
+  ["a bent wing counted as a curve", { [ENGINE]: [["taken.set(e.expiry, slice.bent === true);", "taken.set(e.expiry, false);"]] }],
+  ["a bent wing graded as a curve", { [ENGINE]: [["  const method = judgedAs(slice);\n", "  const method = slice.method;\n"]] }],
+  ["the engine's gate not told of the bent wing", { [ENGINE]: [["method: slice.method, base: slice.base, bent: slice.bent, params", "method: slice.method, params"]] }],
   ["the gate does not know the curve", { [GATE]: [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7 }"]] }],
   ["the desk loses the expiries that hold a curve", { [PREMIUM]: [["const method = smile && smile.method === \"curve\" ? smile.base : smile && smile.method;", "const method = smile && smile.method;"]] }],
   ["a live contract finds no shape beside a curve", { [CARD]: [["if (!smile || !isRawSvi(shapeOf(smile)) || !smile.params) return null;", "if (!smile || !isRawSvi(smile.method) || !smile.params) return null;"]] }],
   ["the nearest smile skips the expiries that hold a curve", { [CARD]: [["!e.smile || !isRawSvi(shapeOf(e.smile))) continue;", "!e.smile || !isRawSvi(e.smile.method)) continue;"]] }],
   ["the event's shape lost under the curve", { [SMILE]: [["(slice.method === \"curve\" ? slice.base : slice.method)", "slice.method"]] }],
-  ["the surface does not say how many curves it holds", { [ENGINE]: [["flat: surface.flat.filter((x) => !taken.has(x)), curves: taken.size }", "flat: surface.flat.filter((x) => !taken.has(x)) }"]] }],
+  ["the surface does not say how many curves it holds", { [ENGINE]: [["flat: surface.flat.filter((x) => taken.get(x) !== false), curves: taken.size - bent,", "flat: surface.flat.filter((x) => taken.get(x) !== false),"]] }],
 ];
 {
   const M = await loadLinked(ROOTS, Object.fromEntries([ENGINE, SMILE, CARD, DENSITY, DUPIRE, GATE, PREMIUM, BANDS].map((file) => [file, []])), 900);

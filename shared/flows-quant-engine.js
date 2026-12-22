@@ -11,7 +11,7 @@ import {
 import { yearFraction, sessionsBetween, remainingSessions, calendarDays, isMonthly, etDayOf } from "./flows-quant-time.js";
 import { calibrateSurface, refineChain } from "./flows-quant-essvi.js";
 import { packBands } from "./flows-quant-bands.js";
-import { smileGate } from "./flows-gate.js";
+import { OWN_CURVE_QUOTES, judgedAs, ownFit, smileGate } from "./flows-gate.js";
 
 export const ENGINE_VERSION = "q1";
 export const LOT = 100;
@@ -404,7 +404,7 @@ export function sliceGate(slice) {
   let verdict = GATED.get(slice);
   if (!verdict) {
     verdict = smileGate({
-      method: slice.method, params: slice.params, n: slice.n || null, rmseIvPts: roundTo(slice.rmseIvPts, 3),
+      method: slice.method, base: slice.base, bent: slice.bent, params: slice.params, n: slice.n || null, rmseIvPts: roundTo(slice.rmseIvPts, 3),
       fitInTwoSided: rpr(slice.fitInTwoSided), twoSided: Number.isInteger(slice.twoSided) ? slice.twoSided : null,
       kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,
       dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null, atmIv: rv(sliceVolK(slice, 0)),
@@ -429,13 +429,16 @@ export function fitGrade(slice, dependsOnWings) {
   const verdict = sliceGate(slice);
   if (verdict.state === "flat" && !dependsOnWings) return { g: 2, why: "fit.flat" };
   if (!verdict.sound) return { g: 0, why: "fit.withheld." + verdict.state };
-  if (slice.method === "svi" || slice.method === "essvi" || slice.method === "svi-af" || slice.method === "curve") {
-    if ((fis === null || fis >= ENGINE_LINES.FIT_CLEAN_IN_SPREAD) && (rmse === null || rmse <= ENGINE_LINES.FIT_RMSE_PTS) && !slice.why) return { g: 3, why: null };
+  const method = judgedAs(slice);
+  if (method === "svi" || method === "essvi" || method === "svi-af" || method === "curve") {
+    if ((fis === null || fis >= ENGINE_LINES.FIT_CLEAN_IN_SPREAD) && (rmse === null || rmse <= ENGINE_LINES.FIT_RMSE_PTS) && !slice.why) {
+      return method !== "curve" || ownFit(slice) ? { g: 3, why: null } : { g: 2, why: slice.twoSided >= OWN_CURVE_QUOTES ? "fit.in-spread" : "fit.few-quotes" };
+    }
     if (fis !== null && fis >= ENGINE_LINES.FIT_FAIR_IN_SPREAD && !slice.why) return { g: 2, why: "fit.in-spread" };
     return { g: 1, why: slice.why || "fit.out-of-spread" };
   }
   if (fis !== null && fis !== undefined && fis < ENGINE_LINES.FIT_FAIR_IN_SPREAD) return { g: 1, why: "fit.out-of-spread" };
-  return { g: 2, why: "fit." + (slice.method === "svi-repaired" ? "repaired" : slice.method) };
+  return { g: 2, why: "fit." + (method === "svi-repaired" ? "repaired" : method) };
 }
 
 export function edgeGrade(evs, costGap) {
@@ -827,16 +830,16 @@ function settleSlices(list) {
 }
 
 function takeCurves({ list, surface, clean }, curve) {
-  const got = curve(list.map((e) => ({ slice: e.slice, points: e.points }))), taken = new Set();
+  const got = curve(list.map((e) => ({ slice: e.slice, points: e.points }))), taken = new Map();
   const next = list.map((e, i) => {
     const slice = got[i] && got[i].slice;
     if (!slice) return e;
-    taken.add(e.expiry);
+    taken.set(e.expiry, slice.bent === true);
     return expiryFromFit({ ...e, slice });
   });
   if (!surface || !taken.size) return { list: next, surface };
-  const violations = surface.violations.filter((v) => v.kind !== "event" || !(taken.has(v.from) || taken.has(v.to)));
-  return { list: next, surface: { ...surface, ok: clean && !violations.length, violations, flat: surface.flat.filter((x) => !taken.has(x)), curves: taken.size } };
+  const bent = [...taken.values()].filter(Boolean).length, violations = surface.violations.filter((v) => v.kind !== "event" || !(taken.has(v.from) || taken.has(v.to)));
+  return { list: next, surface: { ...surface, ok: clean && !violations.length, violations, flat: surface.flat.filter((x) => taken.get(x) !== false), curves: taken.size - bent, ...(bent ? { bent } : {}) } };
 }
 
 export function settleExpiries(list, { curve = null } = {}) {
@@ -1177,7 +1180,7 @@ function strikeFrom(slice, strikes, absDelta, type) {
 export function smileSummary(slice) {
   const sk = slice.method === "mixture" ? null : skewMetrics(slice);
   return {
-    method: slice.method, ...(slice.method === "curve" ? { base: slice.base, knots: slice.knots } : {}), n: slice.n || null, fitInSpread: rpr(slice.fitInSpread),
+    method: slice.method, ...(slice.method === "curve" ? { base: slice.base, ...(slice.bent ? { bent: true } : {}), knots: slice.knots } : {}), n: slice.n || null, fitInSpread: rpr(slice.fitInSpread),
     fitInTwoSided: rpr(slice.fitInTwoSided), twoSided: Number.isInteger(slice.twoSided) ? slice.twoSided : null, rmseIvPts: roundTo(slice.rmseIvPts, 3),
     atmIv: rv(sliceVolK(slice, 0)),
     params: storedParams(slice),

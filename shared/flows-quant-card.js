@@ -6,7 +6,7 @@ import {
   expiryFromFit, setupEngine, cardCarry, settleExpiries, rankModeOf, roundTo,
 } from "./flows-quant-engine.js";
 import { gammaProfile } from "./flows-quant-dealer.js";
-import { ownFit } from "./flows-gate.js";
+import { judgedAs, ownFit } from "./flows-gate.js";
 import { etDayOf, calendarDays, yearFraction, sessionsBetween, remainingSessions, isMonthly, shiftDay, SESSIONS_PER_YEAR } from "./flows-quant-time.js";
 
 export { rankModeOf };
@@ -260,7 +260,7 @@ export function constantMaturity(built, days, exEvent = null) {
 
 function fitGradeOf(slice) {
   if (!slice) return 0;
-  if (slice.method === "flat") return 1;
+  if (judgedAs(slice) === "flat") return 1;
   if (fin(slice.fitInSpread) && slice.fitInSpread < ENGINE_LINES.FIT_FAIR_IN_SPREAD) return 1;
   if (ownFit(slice) && !slice.why && (slice.fitInSpread === null || slice.fitInSpread >= ENGINE_LINES.FIT_CLEAN_IN_SPREAD)) return 3;
   return 2;
