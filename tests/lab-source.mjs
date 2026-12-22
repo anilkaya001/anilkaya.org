@@ -451,4 +451,4 @@ for (const [what, file, edits, battery] of PLANTED) {
   checks++;
   assert.ok(found.length > 0, `the planted build "${what}" passes everything`);
 }
-console.log(checks, Math.round(performance.now() - from), "ms");
+console.log(`✓ lab-source: ${checks} checks, ${PLANTED.length} planted wrong builds caught, ${today.report.courses} courses, ${today.report.stages} lessons, ${today.report.skills} skills, in ${Math.round(performance.now() - from)} ms`);
