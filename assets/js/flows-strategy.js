@@ -688,7 +688,7 @@
     const box = $("sgTiles"), key = [sig, box.clientWidth, box.clientHeight].join("|");
     if (el.tiles === key) return;
     el.tiles = key;
-    const at = box.scrollLeft, had = box.contains(document.activeElement), wide = window.matchMedia("(min-width: 2000px)").matches ? 172 : 116, high = (box.clientHeight + 4) / Math.ceil(list.length / Math.max(1, Math.floor((box.clientWidth + 4) / wide))) - 4;
+    const at = box.scrollLeft, had = box.contains(document.activeElement) ? document.activeElement.dataset.key : null, wide = window.matchMedia("(min-width: 2000px)").matches ? 172 : 116, high = (box.clientHeight + 4) / Math.ceil(list.length / Math.max(1, Math.floor((box.clientWidth + 4) / wide))) - 4;
     box.classList.toggle("is-strip", !NARROW.matches && high < 46);
     box.classList.toggle("is-low", !NARROW.matches && high >= 46 && high < 64);
     const made = list.map(tile);
@@ -696,9 +696,9 @@
     box.replaceChildren(...made.map((q) => q.b));
     for (const q of made) q.draw();
     box.scrollLeft = at;
-    const on = box.querySelector('[aria-checked="true"]');
+    const on = box.querySelector('[aria-checked="true"]'), back = had && ((made.find((q) => q.b.dataset.key === had) || {}).b || on);
     if (on && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, on.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2);
-    if (had && on) on.focus({ preventScroll: true });
+    if (back) back.focus({ preventScroll: true });
   }
 
   function roving(e, box) {

@@ -181,11 +181,12 @@
     if (!host) return;
     const macro = K.ans(K.R.strip), by = new Map(list(macro && macro.strip).filter((x) => x && known(x.v)).map((x) => [x.k, x])), funds = new Map(K.focusRows(FUNDS).filter((v) => v.px !== null).map((v) => [v.t, v]));
     const flat = innerHeight < 860 && innerWidth >= 1040, room = phone() ? STRIP.length : clamp(Math.floor(host.clientWidth / (flat ? 176 : 152)), 4, STRIP.length);
-    const shown = STRIP.filter((k) => funds.has(k) || by.has(k)).slice(0, room), bare = host.querySelector(".hx-none");
+    const all = STRIP.filter((k) => funds.has(k) || by.has(k)), shown = all.slice(0, room), bare = host.querySelector(".hx-none"), own = [...cells].find(([, c]) => c.root === document.activeElement);
+    if (own && all.includes(own[0]) && !shown.includes(own[0])) shown[shown.length - 1] = own[0];
     if (bare) bare.remove();
     if (!shown.length && asked("strip") && asked("lk")) none(host, missing(K.R.strip) || "unavailable", "The strip of markets");
     host.style.setProperty("--n", String(shown.length || 1));
-    const grew = cells.size, lost = [...cells].some(([k, c]) => !shown.includes(k) && c.root === document.activeElement);
+    const grew = cells.size, lost = own && !shown.includes(own[0]);
     for (const [k, c] of cells) if (!shown.includes(k)) { c.root.remove(); cells.delete(k); }
     shown.forEach((k, i) => {
       const fund = funds.get(k), m = by.get(k);

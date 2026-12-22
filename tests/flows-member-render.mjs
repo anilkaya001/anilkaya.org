@@ -175,7 +175,7 @@ if (wants("onescreen")) {
 }
 if ((only.length && !process.env.MEMBER_MUTANTS) || !wants("mutants")) await finish();
 
-const CSS_RM = ".fm-rm { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px;";
+const CSS_RM = '.flows-body[data-lux="1"] .fm-rm { width: 28px; height: 28px;';
 const MUTANTS = [
   ["a star named for its state", "flows-member.js", [['star.setAttribute("aria-label", "Star " + t);', 'star.setAttribute("aria-label", (listed ? "Unstar " : "Star ") + t);']], ["star"]],
   ["a failed star never rolled back", "flows-member.js", [["      pending.delete(t);\n      paint();\n      U.announce(", "      paint();\n      U.announce("]], ["starFail"]],
@@ -207,7 +207,7 @@ const MUTANTS = [
   ["focus not returned at all", "flows-member.js", [["if (current === d) { current = null; back(opener); }", "if (current === d) { current = null; }"]], ["detached"]],
   ["a dialog that is not modal", "flows-member.js", [["d.showModal();", "d.show();"]], ["list"]],
   ["a drag from the field closing the dialog", "flows-member.js", [["if (down === d && e.target === d) d.close(); down = null;", "if (e.target === d) d.close(); down = null;"]], ["dialogs"]],
-  ["a remove button of 20 px", "flows-member.css", [[CSS_RM, CSS_RM.replace("width: 44px; height: 44px;", "width: 20px; height: 20px;")]], ["dialogs"]],
+  ["a remove button of 20 px", "flows-member.css", [[CSS_RM, CSS_RM.replace("width: 28px; height: 28px;", "width: 20px; height: 20px;")]], ["dialogs"]],
   ["focus lost after a removal", "flows-member.js", [["(rows[index] || rows[index - 1] || input).focus();", ""]], ["remove"]],
   ["the dialog speaking through the page's region", "flows-member.js", [["timer = setTimeout(() => { live.textContent = text; }, 50);", "timer = setTimeout(() => { U.announce(text); }, 50);"]], ["add"]],
   ["a duplicate sent to the server", "flows-member.js", [["if (seen.has(n.name)) { if (had.has(n.name) && !skip.has(n.name))", "if (false) { if (had.has(n.name) && !skip.has(n.name))"]], ["dup"]],
