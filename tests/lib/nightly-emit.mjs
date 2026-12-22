@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { walkImports } from "./suite-registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -14,26 +15,22 @@ const memo = new Map();
 const owned = new Set();
 let hooked = false;
 
-function walk(dir, out) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(file, out);
-    else if (entry.isFile() && /\.(mjs|js|json)$/.test(entry.name)) out.push(file);
+export const ENTRY = "scripts/flows-pipeline.mjs";
+
+export function sourceFiles(root = ROOT) {
+  const modules = walkImports(root, [ENTRY]).files, out = new Set(modules);
+  for (const rel of modules) {
+    const at = path.join(root, rel);
+    for (const m of readFileSync(at, "utf8").matchAll(/["'`]([\w./-]+\.json)["'`]/g)) {
+      for (const f of [path.resolve(path.dirname(at), m[1]), path.join(root, m[1]), path.join(root, "tests", m[1])]) if (existsSync(f)) out.add(path.relative(root, f));
+    }
   }
+  return [...out].sort();
 }
 
 export function sourceFingerprint(root = ROOT) {
-  const files = [];
-  for (const sub of ["scripts", "shared"]) {
-    const dir = path.join(root, sub);
-    if (existsSync(dir)) walk(dir, files);
-  }
-  files.sort();
   const hash = createHash("sha256");
-  for (const file of files) {
-    const st = statSync(file);
-    hash.update(`${path.relative(root, file)}\0${st.size}\0${Math.floor(st.mtimeMs)}\n`);
-  }
+  for (const file of sourceFiles(root)) hash.update(file + "\0").update(readFileSync(path.join(root, file))).update("\0");
   hash.update(process.version);
   return hash.digest("hex").slice(0, 32);
 }
@@ -48,11 +45,12 @@ function hook() {
   });
 }
 
-export function nightlyEmit({ now = DRY_NOW, dir = process.env.FLOWS_EMIT_DIR || null, root = ROOT } = {}) {
-  const key = `${dir || ""}\0${now}`;
+export function nightlyEmit({ now = DRY_NOW, store = process.env.FLOWS_EMIT_STORE || null, dir = store ? null : process.env.FLOWS_EMIT_DIR || null, root = ROOT } = {}) {
+  const key = `${dir || store || ""}\0${now}\0${root}`;
   if (memo.has(key)) return memo.get(key);
   const finger = JSON.stringify({ now, source: sourceFingerprint(root) });
-  let target = dir;
+  let target = dir || (store ? path.join(store, createHash("sha256").update(finger).digest("hex").slice(0, 16)) : null);
+  if (store && !dir) { mkdirSync(store, { recursive: true }); prune(store); }
   if (!target) {
     target = mkdtempSync(path.join(os.tmpdir(), "flows-emit-"));
     owned.add(target);
@@ -84,6 +82,18 @@ export function nightlyEmit({ now = DRY_NOW, dir = process.env.FLOWS_EMIT_DIR ||
   }
   memo.set(key, target);
   return target;
+}
+
+export const STORE_KEEP_MS = 24 * 60 * 60 * 1000;
+
+export function prune(store, now = Date.now()) {
+  if (!existsSync(store)) return 0;
+  let gone = 0;
+  for (const name of readdirSync(store)) {
+    const at = path.join(store, name);
+    try { if (!name.endsWith(".lock") && now - statSync(path.join(at, EMIT_MARK)).mtimeMs > STORE_KEEP_MS) { rmSync(at, { recursive: true, force: true }); gone++; } } catch {}
+  }
+  return gone;
 }
 
 export const LOCK_POLL_MS = 200;
