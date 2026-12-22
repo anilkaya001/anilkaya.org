@@ -1079,7 +1079,7 @@ try {
     const nightMutants = [
       ["cards built read from the boards' count alone", (t, f) => (f === "flows-status-coverage.js" ? t.replace("const built = cards.total;", "const built = num(meta.cardsBuilt);") : t), "#kNight", /Cards built\s+500 \(75% of the universe\)/, "coverage"],
       ["the run's key count labelled as today's", (t, f) => (f === "flows-status-coverage.js" ? t.replace('const keyLabel = runToday ? "Feed calls, the key today" : "Feed calls, the key on the run\'s day";', 'const keyLabel = "Feed calls, the key today";') : t), "#kDeep", /the key on the run's day\s+31,200/, "coverage", true],
-      ["the session chart kept at a strip", (t, f) => (f === "flows-status-latency.js" ? t.replace("const height = Math.max(64, Math.min(360, room));", "const height = 88;") : t), "#stSession", null, "latency"],
+      ["the session chart kept at a strip", (t, f) => (f === "flows-status-latency.js" ? t.replace("const height = Math.max(64, Math.min(760, room));", "const height = 88;") : t), "#stSession", null, "latency"],
     ];
     for (const [name, mutate, sel, want, view, yesterday] of nightMutants) {
       const map = world();
