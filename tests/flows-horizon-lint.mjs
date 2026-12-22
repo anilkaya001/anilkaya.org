@@ -28,6 +28,7 @@ const REASONS = {
 
 const ALLOWED = [
   ["assets/js/flows-ask.js", 1, "month"],
+  ["assets/js/flows-book.js", 1, "month"],
   ["assets/js/flows-lux-name.js", 4, "month"],
   ["assets/js/flows-market-vol.js", 1, "month"],
   ["assets/js/flows-macro.js", 6, "month"],
@@ -49,6 +50,7 @@ const ALLOWED = [
   ["scripts/flows-nightly/rank.mjs", 2, "month"],
   ["scripts/flows-nightly/sections/record.mjs", 1, "record"],
   ["scripts/flows-quant-pipeline.mjs", 2, "month"],
+  ["shared/flows-book-sim.js", 2, "month"],
   ["shared/flows-card.js", 3, "month"],
   ["shared/flows-catalysts.js", 1, "clock"],
   ["shared/flows-dispersion.js", 1, "month"],
@@ -61,7 +63,7 @@ const ALLOWED = [
   ["shared/flows-macro.js", 1, "month"],
   ["shared/flows-neuron-screen.js", 1, "month"],
   ["shared/flows-neuron.js", 6, "month"],
-  ["shared/flows-about-art.js", 3, "chart"],
+  ["shared/flows-about-art.js", 4, "chart"],
   ["shared/flows-atlas.js", 4, "chart"],
   ["shared/flows-pages.js", 1, "glyph"],
   ["shared/flows-pos-short.js", 2, "age"],

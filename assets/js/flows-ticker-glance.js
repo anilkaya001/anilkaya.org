@@ -1438,6 +1438,7 @@
       apply();
       if (had !== null && !c.L.cdl) showCross(had);
       if (st.hook && !st.cdl.on) st.hook.drawn();
+      else if (st.hook && st.hook.placed) st.hook.placed();
     };
     const paintCards = () => {
       if (st.dead || !cardsHost) return;

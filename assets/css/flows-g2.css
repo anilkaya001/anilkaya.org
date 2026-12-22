@@ -107,6 +107,7 @@
     .ds-st[data-s="quota"] > i { corner-shape: superellipse(1.6); border-radius: 1.3px; }
     .ds-st[data-s="held"] > i { corner-shape: round; border-radius: 0px; }
     .ds-btn { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .bk-b[data-on] .bk-b-pick b::before { corner-shape: round; border-radius: 50%; }
     .dk-dot { corner-shape: round; border-radius: 50%; }
     .dk-go .ui-badge { corner-shape: superellipse(1.6); border-radius: 5.2px; }
     &.flows-body .fd-pill { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
@@ -406,6 +407,15 @@
     }
     &.flows-body[data-design="2"] #fxSideBtn { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .fx-pin { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .bk-box { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .bk-add { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .bk-try { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .bk-read { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .bk-near { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .bk-sel select { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .bk-card summary:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .bk-in { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .bk-area { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .dk-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .desk-chip { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .dk .dk-chip-t { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -766,6 +776,10 @@
     .ds-st[data-s="held"] > i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     .ds-btn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .ds-btn:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-flows-page="book"] .bk-field:has(.bk-plot:focus-visible) { --g2-o: 2px; }
+    .bk-sel select:focus-visible { --g2-o: 2px; }
+    .bk-b[data-on] .bk-b-pick b::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .bk-area:focus-visible { --g2-o: -2px; }
     .dk-find:has(input:focus-visible) { --g2-o: 0px; }
     .dk-dot { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .dk .dk-chip-t:focus-visible, .dk .dk-chip-x:focus-visible { --g2-o: -2px; }
@@ -1205,6 +1219,15 @@
     @media (max-width: 599.98px) {
       &.flows-body[data-design="2"] .fx-bar .ui-fresh { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
+    .bk-box { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .bk-add { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .bk-try { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .bk-read { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .bk-near { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .bk-sel select { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .bk-card summary:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .bk-in { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .bk-area { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .dk-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .desk-chip { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .dk .dk-chip-t { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
@@ -1432,6 +1455,7 @@
     &.flows-body[data-lux="1"] .orc-pref-b { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-badge { border-radius: 8px; --g2-k: initial; --g2-f: initial; }
+    .bk-card summary:focus-visible { --g2-o: 2px; }
     .dk .tl-scrub:focus-visible { --g2-o: -2px; }
     .dk .dk-step:focus-visible { --g2-o: -2px; }
     .fl-plot:focus-visible { --g2-o: 2px; }
@@ -1476,6 +1500,7 @@
     &.flows-body[data-lux="1"] .nb-tag:focus-visible { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { --g2-o: 2px; }
     &.flows-body[data-lux="1"] .lw-r:focus-visible, &.flows-body[data-lux="1"] .lw-ch:focus-visible, &.flows-body[data-lux="1"] .lw-more:focus-visible { --g2-o: -2px; }
+    &.flows-body[data-lux="1"] .bk-total .lx-ts:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row:focus-within { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .flows-auth__card .flows-submit:focus-visible { --g2-o: 3px; }
     &.flows-body[data-lux="1"] .fx-still:focus-visible { --g2-o: 1px; }
@@ -1518,6 +1543,20 @@
     .ds-btn { --g2-k: initial !important; --g2-f: initial !important; }
     .ds-sg[data-dir="up"] > i { clip-path: polygon(50% 0, 100% 100%, 0 100%) !important; }
     .ds-sg[data-dir="down"] > i { clip-path: polygon(0 0, 100% 0, 50% 100%) !important; }
+    .bk-drv-r i { --g2-k: initial !important; --g2-f: initial !important; }
+    .bk-drv-r em { --g2-k: initial !important; --g2-f: initial !important; }
+    .bk-drv-r em { --g2-k: initial !important; --g2-f: initial !important; }
+    .bk-drv-r i[data-off] em { --g2-k: initial !important; --g2-f: initial !important; }
+    .bk-moved i::after { --g2-k: initial !important; --g2-f: initial !important; }
+    @media (pointer: coarse) {
+      .bk-pick { --g2-k: initial !important; --g2-f: initial !important; }
+    }
+    @media (max-width: 899px) {
+      .bk-try, .bk-add { --g2-k: initial !important; --g2-f: initial !important; }
+    }
+    @media (max-width: 599px) {
+      .bk-long { clip-path: inset(50%) !important; }
+    }
     .dk .dk-risk { --g2-k: initial !important; --g2-f: initial !important; }
     .dk-bp-l { clip-path: inset(50%) !important; }
     .dk-earn-t { clip-path: inset(50%) !important; }

@@ -6,6 +6,7 @@ export const PAGES = Object.freeze([
   { id: "market", url: "/flows/market/", as: "member" },
   { id: "moves", url: "/flows/moves/", as: "member" },
   { id: "rotation", url: "/flows/rotation/", as: "member" },
+  { id: "book", url: "/flows/book/", as: "member" },
   { id: "unusual", url: "/flows/unusual/", as: "member" },
   { id: "flowlab", url: "/flows/flowlab/", as: "member" },
   { id: "ledger", url: "/flows/ledger/", as: "member" },

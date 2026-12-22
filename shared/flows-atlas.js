@@ -145,6 +145,13 @@ function status() {
   return line([[138, 4], [138, 86]], "h") + lines(share.map((_, i) => [[6, 10 + i * 11.6], [154, 10 + i * 11.6]]), "e") + share.map((v, i) => line([[6, 10 + i * 11.6], [6 + 136 * v, 10 + i * 11.6]], i ? "k" : "c")).join("") + dots(share.slice(1).map((v, i) => [6 + 136 * v, 21.6 + i * 11.6]), "d2") + dots([[6 + 136 * share[0], 10]], "d3");
 }
 
+function book() {
+  const next = dice(19), paths = range(9, () => { let v = 0; return range(9, (i) => { if (i) v += (next() + next() + next() - 1.5) * 13 + 0.5; return [40 + i * 10.4, 42 - v]; }); });
+  const past = walk(8, 6, 6, 40, 47, 8, -1).map(([x, y], i) => [x, i === 5 ? 42 : y]), bell = (y) => 26 * Math.exp(-(((y - 37) / 15) ** 2) / 2);
+  return level(42) + line([[40, 6], [40, 84]], "e") + line([[126, 6], [126, 84]], "h") + paths.map((p) => curve(p, "r")).join("") + curve(range(9, (i) => [40 + i * 10.4, 42 - 1.7 * Math.sqrt(i) * 1.2]), "c") + curve(range(9, (i) => [40 + i * 10.4, 42 + 11.4 * Math.sqrt(i)]), "b") + curve(past, "b")
+    + lines(range(20, (i) => { const y = 8 + i * 3.8; return [[127, y], [127 + bell(y), y]]; }).filter((l) => l[1][0] - l[0][0] > 1), "k") + curve(range(17, (i) => { const y = 6 + i * 4.8; return [127 + bell(y), y]; }), "b") + dots([[40, 42]], "d3");
+}
+
 const GROUPS = Object.freeze([
   ["Where is the money going?", [
     ["Market", "/flows/market/", "The tide, sectors and the floor", market],
@@ -173,6 +180,9 @@ const GROUPS = Object.freeze([
   ["How would I trade it?", [
     ["Strategy", "/flows/strategy/", "Structures against your view", strategy],
     ["Premium desk", "/flows/desk/", "What selling premium pays", desk],
+  ]],
+  ["What do I hold?", [
+    ["Book", "/flows/book/", "Your positions as one field", book, "hasBook"],
   ]],
   ["What does it add up to?", [
     ["Home", "/flows/", "The session on one screen, with the Neuron's brief", home],

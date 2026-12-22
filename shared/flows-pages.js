@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "545";
+export const ASSET_VERSION = "546";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -16,6 +16,7 @@ import { marketBody, MARKET_DESCRIPTION } from "./flows-page-market.js";
 import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-boards.js";
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
+import { bookBody, BOOK_DESCRIPTION, BOOK_STYLES, BOOK_SCRIPTS } from "./flows-page-book.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
@@ -127,6 +128,7 @@ const GLYPHS = {
   unusual: '<path d="M13.2 3 5.5 13.4h6L10.8 21l7.7-10.4h-6z"/>',
   flask: '<path d="M9.5 3.5h5M10.5 3.5v5.6L5.4 17.6A2 2 0 0 0 7.1 20.5h9.8a2 2 0 0 0 1.7-2.9l-5.1-8.5V3.5"/><path d="M7.6 14.5h8.8"/>',
   payoff: '<path d="M3 17.5h3.4l3.4-9h4.4l3.4 9H21"/>',
+  book: '<path d="M6.8 3.8H18.4V20.2H6.8A2.2 2.2 0 0 1 4.6 18V6A2.2 2.2 0 0 1 6.8 3.8z"/><path d="M4.6 17.4A2.2 2.2 0 0 1 6.8 15.4H18.4"/><path d="M8.6 8.4h6"/>',
   layers: '<path d="M12 4 3.5 8.4 12 12.8l8.5-4.4z"/><path d="M3.5 12.4 12 16.8l8.5-4.4"/><path d="M3.5 16.2 12 20.6l8.5-4.4"/>',
   bubble: '<path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.2l-4.3 3.4V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5z"/>',
   track: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
@@ -180,6 +182,7 @@ export const FLOWS_NAV = [
   { group: "Today", id: "railToday", items: [
     { key: "overview", href: "/flows/", label: "Home", glyph: "home", title: "Today" },
     { key: "watch", href: "/flows/watch/", label: "Watchlist", glyph: "star", count: true },
+    { key: "book", href: "/flows/book/", label: "Book", glyph: "book", switched: true },
     { key: "waterfall", href: "/flows/waterfall/", label: "Waterfall", glyph: "unusual", switched: true },
   ] },
   { group: "Boards", id: "railBoards", items: [
@@ -559,8 +562,8 @@ ${body}
 </body>
 </html>`;
 
-export function aboutPage({ positioning = false, waterfall = false } = {}) {
-  const shown = { positioning, waterfall };
+export function aboutPage({ positioning = false, waterfall = false, book = false } = {}) {
+  const shown = { positioning, waterfall, book };
   return doc("Flows — About", "What Flows is: options-flow research for US equities, what it promises about its figures, and what it is not.", `
 ${doorHero()}
   <section class="fx-tools" aria-labelledby="aWhat">
@@ -1447,6 +1450,19 @@ export function macroPage({ username = "", live = false } = {}) {
   });
 }
 
+export function bookPage({ username = "" } = {}) {
+  return flowsDocument({
+    title: "Book",
+    description: BOOK_DESCRIPTION,
+    active: "book",
+    username,
+    chrome: false,
+    styles: BOOK_STYLES,
+    scripts: BOOK_SCRIPTS,
+    body: bookBody(glyph, v),
+  });
+}
+
 export function positioningPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Positioning",
@@ -1831,6 +1847,7 @@ export function railShell(html, cookie) {
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
+const DESIGN_MOVE = "<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>\n";
 const DESIGN_WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n`;
 const LUX_CSS = Object.freeze({
@@ -1856,7 +1873,7 @@ const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, macro: LU
 
 export const DESIGN_PAGES = Object.freeze([
   "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
-  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "login", "doc",
+  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "book", "login", "doc",
 ]);
 
 export function designPageOf(html) {
@@ -1882,12 +1899,23 @@ export function designOpen(html) {
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
+  const marked = html.replace("</head>", () => DESIGN_MOVE + (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
     .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"');
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
   const open = designOpen(html), door = open || html.includes('class="fx-door"');
   const lit = marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (open ? "\n" + doorCanvas : "")).replace("</body>", () => (open ? DOOR_FOOT + "\n" : "") + DESIGN_BOOT);
   return door ? lit.replace("</head>", () => DOOR_SHEET).replace("</body>", () => DOOR_BOOT) : lit;
+}
+
+const SHEET_LINK = /<link rel="stylesheet" href="\/assets\/css\/[\w.-]+\.css\?v=\d+">\n?/g;
+
+export function sheetShell(html, on) {
+  if (on !== true || typeof html !== "string" || !html.includes(' data-lux="1"')) return html;
+  const page = designPageOf(html);
+  if (!DESIGN_PAGES.includes(page)) return html;
+  const held = new Set();
+  const one = html.replace(SHEET_LINK, (m) => { held.add(/href="([^"]+)"/.exec(m)[1]); return held.size > 1 ? "" : `<link rel="stylesheet" href="${v(`/assets/css/pages/${page}.css`)}">\n`; });
+  return one.replace(/ data-css="([^"]*)"/g, (m, list) => { const rest = list.split(" ").filter((x) => !held.has(x)); return rest.length ? ` data-css="${rest.join(" ")}"` : ""; });
 }
 
 const SNOW_GLYPH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75 2.4 11.25M8 3.9 6.5 2.6M8 3.9l1.5-1.3M8 12.1l-1.5 1.3M8 12.1l1.5 1.3"/></svg>';
@@ -1954,10 +1982,18 @@ export function fallNav(html, on, slug) {
   return html.replace(FALL_NAV_ANCHOR, () => "\n      " + FALL_NAV_ITEM + FALL_NAV_ANCHOR);
 }
 
+const BOOK_NAV_AFTER = /<a href="\/flows\/watch\/"[^>]*>[^]*?<\/a>/;
+const BOOK_NAV_ITEM = `<a href="/flows/book/" data-book-nav>${glyph("book")}<span class="rail-label">Book</span></a>`;
+
+export function bookNav(html, on, slug) {
+  if (typeof html !== "string" || on !== true || slug === "book" || html.includes("data-book-nav")) return html;
+  return html.replace(BOOK_NAV_AFTER, (m) => m + "\n      " + BOOK_NAV_ITEM);
+}
+
 export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, flowlabPage, ledgerPage, macroPage, bookPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
 };
 

@@ -26,6 +26,7 @@ export const SPECS = [
   { id: "events", fn: "eventsPage", url: "/flows/events/" },
   { id: "moves", fn: "movesPage", url: "/flows/moves/" },
   { id: "rotation", fn: "rotationPage", url: "/flows/rotation/" },
+  { id: "book", fn: "bookPage", url: "/flows/book/" },
   { id: "waterfall", fn: "waterfallPage", url: "/flows/waterfall/" },
   { id: "atlas", fn: "atlasPage", url: "/flows/atlas/" },
   { id: "political", fn: "politicalPage", url: "/flows/political/" },
@@ -41,7 +42,7 @@ export const SPECS = [
 ];
 
 
-export async function mount(page, html, url, patch = null, api = null) {
+export async function mount(page, html, url, patch = null, api = null, now = NOW) {
   const asked = [];
   let inflight = 0;
   await page.route("**/*", async (route) => {
@@ -61,12 +62,16 @@ export async function mount(page, html, url, patch = null, api = null) {
       const r = u.pathname.slice("/api/flows/".length);
       asked.push(r);
       const body = (api && api(r, u)) || answer(r, u) || { status: "pending" };
-      let headers = { "X-Server-Now": String(NOW) };
+      let headers = { "X-Server-Now": String(now) };
       if (body && body.generatedAt && body.sessionDate) {
         const meta = { readAt: Date.parse(body.generatedAt), session: body.sessionDate, cadenceS: 86400, source: "actions", klass: "nightly" };
-        try { headers = { ...headers, ...freshHeaders(meta, NOW, null).headers, "X-Payload-Updated": String(Date.parse(body.generatedAt)) }; } catch {}
+        try { headers = { ...headers, ...freshHeaders(meta, now, null).headers, "X-Payload-Updated": String(Date.parse(body.generatedAt)) }; } catch {}
       }
       return route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(body) });
+    }
+    if (u.pathname.startsWith("/api/me/")) {
+      const body = api && api(u.pathname.slice("/api/".length), u);
+      return route.fulfill(body ? { status: 200, contentType: "application/json", body: JSON.stringify(body) } : { status: 404, contentType: "application/json", body: '{"error":{"code":"not_found"}}' });
     }
     if (u.pathname.startsWith("/flows/") || u.pathname === "/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
     return route.fulfill({ status: 404, body: "" });
@@ -75,7 +80,7 @@ export async function mount(page, html, url, patch = null, api = null) {
   page.on("request", (r) => { r._d = 1; track(r); });
   page.on("requestfinished", (r) => { r._d = -1; track(r); });
   page.on("requestfailed", (r) => { r._d = -1; track(r); });
-  await page.clock.install({ time: new Date(NOW) });
+  await page.clock.install({ time: new Date(now) });
   await page.goto("https://example.test" + url, { waitUntil: "load" });
   await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }" });
   await page.waitForTimeout(400);

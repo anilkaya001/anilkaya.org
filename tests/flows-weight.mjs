@@ -15,7 +15,7 @@ const KINDS = Object.freeze({
   html: { over: [768, 384], under: [3072, 1024], said: "the page itself" },
 });
 const STUBS = Object.freeze(["/assets/js/flows-link.js", "/assets/js/flows-focus-keep.js"]);
-const LOADERS = Object.freeze({ "flows-dock.js": 1, "flows-ui.js": 1, "flows-snow.js": 2, "flows-glass.js": 1 });
+const LOADERS = Object.freeze({ "flows-dock.js": 1, "flows-ui.js": 1, "flows-snow.js": 2, "flows-glass.js": 1, "flows-book.js": 1 });
 const REASON_MIN = 40;
 
 let checks = 0;
@@ -152,7 +152,7 @@ const scripts = readdirSync(new URL("assets/js/", REPO)).filter((f) => /^flows.*
 {
   const found = {};
   for (const [f, text] of source) { const n = [...text.matchAll(/createElement\(\s*["']script["']\s*\)|\bh\(\s*["']script["']|\bimport\(|new\s+Worker\(|importScripts\(/g)].length; if (n) found[f.split("/").pop()] = n; }
-  eq(found, { ...LOADERS }, "ONE LOADER: only the kernel, the Ask panel and Safari's snow create a script element, and only the snow and the ground start a worker");
+  eq(found, { ...LOADERS }, "ONE LOADER: only the kernel, the Ask panel and Safari's snow create a script element, and only the snow, the ground and the Book's paths start a worker");
   for (const [slug, html] of first) {
     eq(PAGES.oracleShell(html, "off", slug), html, `${slug}: with the Neuron's switch off a page is untouched`);
     eq(PAGES.assetShell(html, false), html, `${slug}: with the names switch off a page is untouched`);

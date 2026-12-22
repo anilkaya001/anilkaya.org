@@ -64,7 +64,9 @@ import { fallDayDue } from "./shared/flows-fall-day.js";
 import { flowsMacroRows } from "./server/routes/flows-macro.js";
 import { buildLive, BOARD_FUTURES, BOARD_CRYPTO } from "./shared/flows-macro-live.js";
 import { FX_PAIRS } from "./shared/flows-macro.js";
-import { flowsMeRows } from "./server/routes/flows-me.js";
+import { flowsMeRows, memberGate } from "./server/routes/flows-me.js";
+import { flowsBookRows } from "./server/routes/flows-book.js";
+import { BOOK_VAULT } from "./server/books.js";
 import { createMemberStore } from "./server/member-store.js";
 import { flowsDispatchRows } from "./server/routes/flows-dispatch.js";
 import { flowsPipelineRows } from "./server/routes/flows-pipeline.js";
@@ -309,6 +311,14 @@ const MEMBER_STATE_SCHEMA_SQL = Object.freeze([
     ")",
   "CREATE INDEX IF NOT EXISTS member_export_by_member ON member_export (member_id, at_ms)",
   "CREATE INDEX IF NOT EXISTS member_export_by_at ON member_export (at_ms)",
+  "CREATE TABLE IF NOT EXISTS member_books ( " +
+    "member_id TEXT PRIMARY KEY NOT NULL CHECK (length(member_id) BETWEEN 3 AND 32 AND member_id NOT GLOB '*[^a-z0-9_.-]*'), " +
+    "kid INTEGER NOT NULL CHECK (typeof(kid) = 'integer' AND kid BETWEEN 0 AND 4294967295), " +
+    "iv TEXT NOT NULL CHECK (typeof(iv) = 'text' AND length(iv) = 16 AND iv NOT GLOB '*[^A-Za-z0-9_-]*'), " +
+    "ct TEXT NOT NULL CHECK (typeof(ct) = 'text' AND length(ct) = 65536 AND ct NOT GLOB '*[^A-Za-z0-9_-]*'), " +
+    "ver INTEGER NOT NULL CHECK (typeof(ver) = 'integer' AND ver >= 1), " +
+    "updated_ms INTEGER NOT NULL " +
+    ")",
 ]);
 
 const MARKET_SNAPSHOT_SCHEMA_SQL =
@@ -997,6 +1007,7 @@ function flowsLoginLimited(env) {
 const FLOWS_STORE = createFlowsStore({ ensureFlowsTables: (env) => ensureFlowsTables(env) });
 const readLedgerView = ledgerReader({ store: FLOWS_STORE, ensureFlowsTables: (env) => ensureFlowsTables(env), readLiveRows: (db, ids, at) => FLOWS_LIVE.readLiveRows(db, ids, at) });
 const MEMBER_STORE = createMemberStore({ schemaSql: MEMBER_STATE_SCHEMA_SQL });
+const memberSecrets = (env) => [env.MEMBER_STATE_KEY, env.MEMBER_STATE_KEY_PREV];
 const readFlowsPayload = (env, key, trace) => FLOWS_STORE.read(env, key, trace);
 
 function nightlyFreshHeaders(stored) {
@@ -3500,7 +3511,7 @@ flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, b
 flowsAiRows({ askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer,
   readFlowsPayload, briefWithLive, askFloodPeriodS: ASK_FLOOD_PERIOD_S, aiCap: FLOWS_READING.aiCapOf,
   neuronLive: (env, session) => readNowBody(env, { label: modelName, owner: rtIsOwner(rtSwitches(env), session && session.username) }) }),
-flowsIngestRows({ store: FLOWS_STORE, ensureFlowsTables, storeGone, passthrough }),
+flowsIngestRows({ store: FLOWS_STORE, ensureFlowsTables, storeGone, passthrough, sealsLeft: (env) => MEMBER_STORE.sealsLeft(env, memberSecrets(env)) }),
 flowsReadyRows({ store: FLOWS_STORE, ensureFlowsTables, readClock: FLOWS_LIVE.readClock, railReadiness,
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsPositioningRows({ readServed, passthrough, storeGone, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
@@ -3528,6 +3539,7 @@ flowsSkyRows({ store: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows }),
 flowsFallRows({ ensureFlowsTables, readRepeat: readFallRepeat, readDays: readFallDays, readDay: async (env, d) => withOutcomes(env, await readFallDayDoc(env, d)), readRecord: readFallRecord, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsPushRows({ isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
+flowsBookRows({ gate: memberGate((env, username) => rtIsOwner(rtSwitches(env), username)), vault: BOOK_VAULT, store: MEMBER_STORE, flowsStore: FLOWS_STORE }),
 flowsMacroRows({ readServed, passthrough, macroOn, macroLiveOn, serveCachedVendorRead, vendorGate, buildNow: buildMacroNow, nightlyFreshHeaders, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsIdentityRows({ readFlowsPayload, storeGone }),
 flowsFilmRows(),
@@ -4341,7 +4353,8 @@ export default {
         await pruneAiHolds(env, at);
         await pruneAttemptLedgers(env, at);
         await pruneLoginFailures(env, at);
-        await MEMBER_STORE.housekeeping(env, at, [env.MEMBER_STATE_KEY, env.MEMBER_STATE_KEY_PREV]);
+        const swept = await MEMBER_STORE.housekeeping(env, at, memberSecrets(env));
+        if (swept.remaining > 0) logFailure("warn", "member rows left under the old key", { route: "scheduled", code: "reseal_left", ...swept.left });
       }
     })());
   },

@@ -86,10 +86,10 @@ assert.deepEqual(judge(LIVE), []);
 ok(true, "every drawing");
 
 {
-  const html = aboutPage({ positioning: true, waterfall: true });
+  const html = aboutPage({ positioning: true, waterfall: true, book: true });
   ok((html.match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length, "ABOUT SHOWS EVERY TOOL AS A PICTURE");
   ok(/Drawings from stated formulas, not market data\./.test(html), "and says that the pictures are not market data");
-  ok((aboutPage({}).match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length - 2, "a page that is not open to members has no picture");
+  ok((aboutPage({}).match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length - 3, "a page that is not open to members has no picture");
   ok(html.length < 64000, `About weighs ${html.length} bytes before compression, under 64 KB`);
 }
 

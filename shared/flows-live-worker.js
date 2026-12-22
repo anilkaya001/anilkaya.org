@@ -1151,15 +1151,16 @@ export async function readLedgerRows(db) {
   }
 }
 
-export async function serveIngestClock(env, { json, lab = false }) {
+export async function serveIngestClock(env, { json, lab = false, sealsLeft = null }) {
   const db = env && env.DB;
-  const [clock, labActiveAt, ledgerRows] = await Promise.all([readClock(db), lab ? readLabActiveAt(db) : null,
-    lab ? readLedgerRows(db) : null]);
+  const [clock, labActiveAt, ledgerRows, seals] = await Promise.all([readClock(db), lab ? readLabActiveAt(db) : null,
+    lab ? readLedgerRows(db) : null, lab && sealsLeft ? sealsLeft(env) : null]);
   const body = { key: "clock", clock: ingestClockView(clock) };
   if (liveMode(env) === "worker") body.liveOwner = "worker";
   if (lab) {
     body.labActiveAt = labActiveAt;
     if (ledgerRows) body.ledger = ledgerView(ledgerRows);
+    if (seals) body.sealsLeft = seals;
   }
   return json(body);
 }

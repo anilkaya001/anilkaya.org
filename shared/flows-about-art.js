@@ -251,7 +251,19 @@ function waterfall() {
   return parts + strong.map((s) => { const y = s.y + 6 + 20 * s.score; return lit(`M${n1(s.x)} ${n1(s.y)}V${n1(y)}`, "u") + dot(s.x, y, 2.2, "u"); }).join("");
 }
 
-const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
+const BOOK_DAYS = 21;
+export function bookPaths(seed = 29, count = 11, days = BOOK_DAYS) {
+  const z = normals(seed);
+  return Array.from({ length: count }, () => { let v = 0; return [0, ...Array.from({ length: days }, () => (v += 0.06 + z()))]; });
+}
+function book() {
+  const paths = bookPaths(), x = (d) => 70 + d * 8.4, y = (v) => clamp(88 - v * 5.2, 8, 172), end = x(BOOK_DAYS), sd = Math.sqrt(BOOK_DAYS), mid = BOOK_DAYS * 0.06, bell = (v) => 52 * Math.exp(-(((v - mid) / sd) ** 2) / 2);
+  const line95 = (q) => line([0, 0.5, 1, 2, 4, 7, 11, 16, BOOK_DAYS].map((d) => [x(d), y(0.06 * d + q * Math.sqrt(d))])), side = (from, to) => { const steps = Array.from({ length: 15 }, (_, i) => from + (to - from) * i / 14); return line([[end, y(from)], ...steps.map((v) => [end + bell(v), y(v)]), [end, y(to)]]) + "z"; }, cut = mid - 1.645 * sd;
+  return path("ab-r", `M0 ${n1(y(0))}H${W}`) + path("ab-k", `M${n1(end)} 12V168M70 12V168`) + paths.map((p) => path("ab-t ab-dim", line(p.map((v, d) => [x(d), y(v)]).filter((_, d) => d % 3 === 0)))).join("") + path("ab-t", line(candleRun(7, 7).map((b, i, all) => [6 + i * 10.6, 88 - (b.c - all[6].c) * 5]))) +
+    path("ab-g ab-n", side(cut - 1.6 * sd, cut)) + path("ab-g ab-w", side(cut, mid + 3 * sd)) + lit(line95(-1.645), "n") + lit(line95(0)) + dot(70, 88, 2.8) + dot(end, y(cut), 2.6, "n");
+}
+
+const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, book, ask });
 
 export const TOOLS = Object.freeze([
   ["ticker", "Ticker", "One name: price, dealer gamma, volatility, flow and a written reading."],
@@ -269,6 +281,7 @@ export const TOOLS = Object.freeze([
   ["positioning", "Positioning", "How 13F filers moved between sectors, and where insiders and shorts stand."],
   ["strategy", "Strategy", "A structure priced on the name's own smile, over the density it implies."],
   ["desk", "Premium desk", "Every premium sale ranked by what it pays for its collateral."],
+  ["book", "Book", "Your own positions as one field of profit and loss, kept on your device."],
   ["ask", "Ask", "A question answered from the published figures, each one cited."],
 ].map((row) => Object.freeze(row)));
 
