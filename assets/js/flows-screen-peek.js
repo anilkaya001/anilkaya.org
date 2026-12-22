@@ -118,7 +118,7 @@
       if (i >= 0) name(i); else group(shape);
       const whole = ctx.run.n === ctx.S.n;
       for (const line of lines.values()) {
-        const { m, col, el } = line, p = shape[col.at], bound = ctx.boundOf(m.k), v = i >= 0 ? col.cells[i] : NaN, has = v === v, pc = has ? 100 * col.rank[i] : 0, some = !whole && p && p.median !== null;
+        const { m, col, el } = line, p = shape[col.at], bound = ctx.boundOf(m.k), v = i >= 0 ? col.cells[i] : NaN, has = v === v, pc = has ? (100 * (col.mid[i] - 0.5)) / col.n : 0, some = !whole && p && p.median !== null;
         hide(line.set, !some);
         if (some) place(line.set, "--p", spot(p.median));
         hide(line.dot, !has);

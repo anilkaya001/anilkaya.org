@@ -1,0 +1,588 @@
+import fs from "node:fs";
+import path from "node:path";
+import { boot, Ev } from "./page-dom.mjs";
+import { ORIGIN, ROOT, freshHeaders, pageHTML } from "./screen-page.mjs";
+import { LEAN, LIVE, OPEN, TRUTH, WORDY, WORLD, cellText, filtersOf, findingsOf, middleText, namesOf, place, said, sinceText } from "./screen-scenarios.mjs";
+import { answer, placeIn } from "./screen-oracle.mjs";
+import { printFilter, printQuery } from "../../shared/flows-screen-query.js";
+import { NAMED_SCREENS } from "../../shared/flows-screen-named.js";
+import { MEASURES } from "../../shared/flows-screen-measures.js";
+
+const U = TRUTH.u, N = U.n, CAP = [{ k: "mcap", d: -1 }], DASH = "\u2014";
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const reads = new Map();
+const source = (f) => { if (!reads.has(f)) { const p = path.join(ROOT, f); reads.set(f, fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null); } return reads.get(f); };
+
+export const patience = { ms: 6000 };
+let open = null;
+export const failedSoFar = () => (open ? open.bad : []);
+export const closeAll = () => { for (const p of pages.splice(0)) p.end(); };
+const pages = [];
+const book = () => {
+  const bad = [], count = { n: 0 }, must = (c, m) => { count.n++; if (!c) bad.push(m); return Boolean(c); };
+  const same = (a, b, m) => { const x = JSON.stringify(a), y = JSON.stringify(b); return must(x === y, `${m}: ${String(x).slice(0, 220)} is not ${String(y).slice(0, 220)}`); };
+  return (open = { bad, count, must, same });
+};
+
+export async function openPage({ files = {} } = {}, { size = [1440, 900], hash = "", cookie = "", answers = {}, touch = false, env = {}, world = WORLD, settle = true } = {}) {
+  const phone = size[0] < 900, desk = size[0] >= 1200, seen = {};
+  const layout = (e) => {
+    if (e.closest("#fxPop")) return [500, 400, 300, 300];
+    if (e.closest("#scSide") && !desk) return [0, 0, 0, 0];
+    if (e.closest("#scRail") && phone) return [0, 0, 0, 0];
+    if (e.id === "scRows") return [330, 160, phone ? 390 : desk ? size[0] - 820 : 700, phone ? 560 : 700];
+    if (e.classList.contains("sc-plot") || e.id === "scMapC") return [990, 120, 440, 380];
+    if (e.classList.contains("sc-h")) return [180, 200, 130, 26];
+    return [0, 0, 100, 24];
+  };
+  const body = (b, headers) => () => ({ body: b, headers });
+  const table = {
+    "/api/flows/universe": body(world.u), "/api/flows/universe-x": body(world.x), "/api/flows/universe-prev": body(world.prev), "/api/flows/names": body(world.names), "/api/flows/relations": body(world.rel),
+    "/api/flows/lk": () => ({ body: world.strips, headers: freshHeaders("live") }), "/api/flows/now": () => ({ body: { serverNow: Date.now(), phase: { phase: "closed", endsAt: null }, keys: {} } }),
+    "/api/flows/meta": body({ status: "ok", sessionDate: world.u.sessionDate, generatedAt: world.u.generatedAt }), ...answers,
+  };
+  const p = boot({
+    html: await pageHTML(env), url: `${ORIGIN}/flows/screen/${hash ? "#" + hash : ""}`, size, touch, cookie, layout,
+    files: (f) => (Object.hasOwn(files, f) ? files[f] : source(f)),
+    answers: async (u) => { const at = u.pathname; seen[at] = (seen[at] || 0) + 1; return table[at] ? table[at](u, seen[at]) : { status: 404, body: {} }; },
+  });
+  pages.push(p);
+  p.txt = (s) => { const e = p.$(s); return e ? e.textContent : null; };
+  p.count = () => p.txt("#scCount").replace(/\s+/g, " ").trim();
+  p.hash = () => { try { return decodeURIComponent(p.location.hash.replace(/\+/g, " ")); } catch { return p.location.hash; } };
+  p.chips = () => p.$$(".sc-chip").map((c) => ({ text: c.querySelector(".sc-ct").firstChild.data, more: c.querySelector("small").textContent, draft: c.hasAttribute("data-draft"), off: c.hasAttribute("data-off") }));
+  p.said = () => p.txt("#scSaid");
+  p.words = () => p.$("#scQ").value;
+  p.since = () => (p.$("#scSince").hidden ? null : p.txt("#scSince"));
+  p.heads = () => p.$$("#scHead th").map((t) => { const b = t.querySelector("[data-k]"); return b ? b.dataset.k : "live"; });
+  p.head = (k) => { const b = p.$(`#scHead [data-k="${k}"]`); return b ? b.firstChild.textContent : null; };
+  p.rows = () => p.$$("#scRows tr").filter((r) => r._i >= 0).sort((a, b) => a._at - b._at).map((r) => ({ t: r.querySelector(".sc-tk").textContent, cells: Object.fromEntries(r.children.filter((c) => c.dataset.k).map((c) => [c.dataset.k, c.textContent])), p: Object.fromEntries(r.children.filter((c) => c.dataset.k).map((c) => [c.dataset.k, Number(c.style.getPropertyValue("--p"))])), tone: Object.fromEntries(r.children.filter((c) => c.dataset.k).map((c) => [c.dataset.k, c.dataset.tone || ""])), nm: (r.querySelector(".c-nm, .sc-co") || { textContent: "" }).textContent }));
+  p.names = (n = 12) => p.rows().slice(0, n).map((r) => r.t);
+  p.peek = () => p.txt("#scPkT");
+  p.type = (t) => { const q = p.$("#scQ"); q.focus(); q.value = t; q.dispatchEvent(new Ev("input", { bubbles: true })); };
+  p.key = (key, s = "#scQ", o = {}) => (p.$(s) || p.doc.body).dispatchEvent(new Ev("keydown", { key, bubbles: true, ...o }));
+  p.press = (s) => { const e = typeof s === "string" ? p.$(s) : s; if (!e) throw new Error("nothing at " + s); const r = e.getBoundingClientRect(); e.dispatchEvent(new Ev("pointerdown", { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); e.click(); };
+  p.item = (words) => p.$$("#fxPop .sc-row").find((r) => r.querySelector("b").textContent === words || r.textContent.includes(words));
+  p.until = async (f, m, b) => { for (let at = Date.now(); Date.now() - at < patience.ms; await wait(6)) { let ok = false; try { ok = f(); } catch { ok = false; } if (ok) return true; } b.bad.push("never came: " + m); return false; };
+  p.still = () => wait(24);
+  p.go = async (text, b) => { p.location.hash = "q=" + encodeURIComponent(text); await p.until(() => p.count() === counted(text), `the count of ${text}`, b); };
+  p.asks = (at) => p.asked.filter((x) => x.split("?")[0] === "/api/flows/" + at).length;
+  if (settle) for (let at = Date.now(); Date.now() - at < patience.ms; await wait(6)) if (p.$("#sc").dataset.state !== "loading" && p.asks("lk") && p.$$('.sc-m[data-late="wait"]').length === 0 && p.asked.filter((x) => /relations/.test(x)).length) break;
+  await wait(30);
+  return p;
+}
+const counted = (text, truth = TRUTH) => { const f = filtersOf(text); return f.length ? `${namesOf(text, CAP, truth).length} of ${truth.u.n} names` : `${truth.u.n} names`; };
+const spoken = (p) => { const bad = []; for (const e of p.$$("#sc *, #fxPop *")) for (const c of e.childNodes) if (c.nodeType === 3 && /\b(?:null|undefined|NaN)\b|\[object/.test(c.data)) bad.push(e.className + ": " + c.data.slice(0, 40)); return bad; };
+const finish = (b, p) => { b.same(p.errors.map((x) => String(x).split("\n").slice(0, 2).join(" ").slice(0, 160)), [], "no error"); b.same(spoken(p), [], "no null, undefined or NaN is written"); p.end(); return b; };
+const J = (body, status = 200, headers = {}) => ({ status, body, headers });
+
+async function rest(o) {
+  const b = book(), p = await openPage(o, { size: [2560, 1440] }), want = namesOf("");
+  b.same([p.count(), p.hash(), p.since(), p.chips()], [`${N} names`, "", null, []], "at rest every name is counted and nothing else is said");
+  b.same(p.names(20), want.slice(0, 20), "the largest names lead");
+  b.must(p.rows().length < 60, `only the rows near the view are written: ${p.rows().length}`);
+  for (const r of p.rows().slice(0, 14)) {
+    const i = U.t.indexOf(r.t), v = TRUTH.cells.chg[i];
+    for (const [k, text] of Object.entries(r.cells)) b.same(text, cellText(k, TRUTH.cells[k][i]), `${r.t} prints its ${k}`);
+    for (const [k, at] of Object.entries(r.p)) if (TRUTH.cells[k][i] !== null) b.must(Math.abs(at - placeIn(TRUTH.cells[k], TRUTH.cells[k][i])) < 0.00051, `${r.t}'s ${k} line is its place, not ${at}`);
+    b.same(r.tone.chg, v > 0 ? "up" : v < 0 ? "down" : "", `${r.t}'s day has the tone of its sign`);
+  }
+  b.same(p.heads().filter((k) => !["nm", "sec", "live"].includes(k)).slice(0, 7), ["t", "iv30", "ivp", "vrp", "tilt", "chg", "mcap"], "the columns lead with volatility, then the tilt, the day and the size");
+  b.same(p.head("chg"), "Day, Aug 24", "the day's column names its session");
+  b.same(p.$$(".sc-m").filter((m) => !m.hidden).map((m) => m.dataset.k), OPEN.map((m) => m.k), "the rail shows every measure the two tables hold, group by group");
+  b.same(p.$$('.sc-m [role="slider"]').filter((t) => !t.closest(".sc-m").hidden).map((t) => [t.getAttribute("aria-label"), t.getAttribute("aria-valuetext")]), OPEN.flatMap((m) => [[`${m.label}, from`, "no lower limit"], [`${m.label}, to`, "no upper limit"]]), "each histogram is two sliders with names and words");
+  b.same(p.$$("#scPeek .sc-scr").map((x) => [x.querySelector("span").textContent, x.querySelector("em").textContent, x.title]), NAMED_SCREENS.map((s) => [s.name, String(namesOf(s.q).length), s.q]), "the pane lists the named screens with their counts");
+  b.same([p.asks("universe-prev"), p.asks("universe-x"), p.asks("universe"), p.asks("relations")], [0, 1, 1, 1], "the night before is not read, and the other tables once each");
+  b.must(/names, IV percentile along the foot and IV less realised up the side/.test(p.$("#scMapC").getAttribute("aria-label") || ""), "the scatter stands at rest, with nothing pressed");
+  await wait(2300);
+  b.same(p.asks("universe-prev"), 0, "and the night before is still not read after a rest");
+  return finish(b, p);
+}
+
+async function words(o) {
+  const b = book(), p = await openPage(o), text = "IV percentile under 40, No report within 21 sessions, Energy or Technology or Utilities", undated = answer(TRUTH, filtersOf(text)).pass.filter((i) => TRUTH.cells.ed[i] === null).length;
+  p.key("/", "body");
+  b.same([p.doc.activeElement.id, p.$$("#scSug li").map((l) => l.firstChild.textContent)], ["scQ", NAMED_SCREENS.map((s) => s.q)], "the slash key goes to the words, and an empty box offers the named screens' own");
+  p.type("iv percentile under 40, no report in 21, energy or tech or utilities");
+  await p.still();
+  b.same([p.chips().map((c) => [c.text, c.draft]), p.count(), p.hash()], [filtersOf(text).map((f) => [printFilter(f), true]), counted(text), ""], "words show as drafts, the count previews them and the address waits");
+  p.key("Enter");
+  await p.still();
+  b.same([p.words(), p.chips().map((c) => [c.text, c.draft]), p.hash()], ["", filtersOf(text).map((f) => [printFilter(f), false]), "#q=" + text], "Enter keeps them");
+  b.must(undated > 0 && p.chips()[1].more.endsWith(`, ${undated} undated`), `the chip counts the names it keeps without a next date: ${p.chips()[1].more}`);
+  const others = answer(TRUTH, filtersOf(text)).others.map((x) => x.length), n = namesOf(text).length;
+  p.chips().forEach((c, i) => b.must(c.more.startsWith(others[i] > n ? `+${others[i] - n}` : ""), `the chip says how many more pass without it: ${c.more}, for ${others[i] - n}`));
+  p.type("banana, si over 2");
+  p.key("Enter");
+  await p.still();
+  b.same([p.words(), p.said(), p.chips().length, p.count()], ["banana", "\u201cbanana\u201d is not understood.", 4, counted(text + ", short interest over 2%")], "what it does not know is named and left in the box, and the rest applies");
+  p.key("Escape");
+  for (const [odd, say] of [["volatility under 30", "Say 30-day IV or realised volatility."], ["volume over 2x", "Say relative volume or option volume."], ["not dealers short gamma", "Not works with sectors only, such as not tech."]]) {
+    p.type(odd);
+    await p.still();
+    b.same(p.chips().filter((c) => c.draft), [], `${odd}: a clause it cannot read whole sets nothing while it is typed`);
+    p.key("Enter");
+    await p.still();
+    b.must(p.chips().length === 4 && p.said().startsWith("\u201c") && p.said().endsWith(say) && p.words() === odd, `nor after Enter, and it says so: ${p.said()}, ${p.words()}`);
+    for (let i = 0; i < 2 && p.words(); i++) p.key("Escape");
+  }
+  p.type("iv p");
+  await p.still();
+  b.must(p.$$("#scSug li").some((l) => /IV percentile/i.test(l.textContent)) && p.said() === "", `an unfinished word is completed and not called unknown: ${p.said()}`);
+  p.key("Escape");
+  p.key("Escape");
+  const firm = WORLD.names.nm.find((x) => /^Quill /.test(x)).slice(0, 8), called = U.t.filter((t, i) => WORLD.names.nm[i].startsWith(firm));
+  p.type(firm.toLowerCase());
+  await p.still();
+  b.same(p.$$("#scSug li").map((l) => l.firstChild.textContent), called.slice(0, 3), "a company is found by its name");
+  p.key("Enter");
+  await p.until(() => p.peek() === called[0], "the quick look of a typed company", b);
+  p.press('.sc-chip[data-id="ivp"] .sc-ct');
+  await p.still();
+  b.same([p.words(), p.chips().filter((c) => c.draft).length], ["IV percentile under 40", 1], "a chip opens in words to be changed");
+  for (let i = 0; i < 2 && p.words(); i++) p.key("Escape");
+  await p.still();
+  b.must(p.chips().some((c) => c.text === "IV percentile under 40" && !c.draft) && p.words() === "", "Escape gives up the change and the chip stands as it stood");
+  p.press(".sc-clear");
+  await p.still();
+  b.same([p.count(), p.doc.activeElement.id, p.hash()], [`${N} names`, "scQ", ""], "Clear removes every filter and leaves the box ready");
+  p.type("change over 900%");
+  p.key("Enter");
+  await p.still();
+  b.same(p.count(), `0 of ${N} names`, "a filter no name passes");
+  p.$("#scNone button").focus();
+  p.press("#scNone button");
+  await p.still();
+  b.same([p.count(), p.doc.activeElement.id], [`${N} names`, "scT"], "the way back offered in its place gives the focus to the names");
+  p.type("bottom 10 by iv percentile");
+  p.key("Enter");
+  await p.still();
+  const tied = namesOf("Bottom 10 by IV percentile").length;
+  b.same([p.count(), p.chips()[0].text], [`${tied} of ${N} names`, tied > 10 ? `Bottom 10 by IV percentile, ${tied} with ties` : "Bottom 10 by IV percentile"], "a rank that ends in a tie says how many it holds");
+  return finish(b, p);
+}
+
+async function doors(o) {
+  const b = book(), text = "IV percentile under 60, Energy or Technology";
+  let release = null;
+  const early = await openPage(o, { settle: false, answers: { "/api/flows/universe": () => new Promise((done) => { release = () => done(J(WORLD.u)); }) } });
+  early.type("iv percentile under 60, energy or tech");
+  await early.until(() => release, "the question for the universe", b);
+  release();
+  await early.until(() => early.count() === counted(text), "the names of words typed while the page loaded", b);
+  b.same([early.words(), early.chips().map((c) => c.draft)], ["iv percentile under 60, energy or tech", [true, true]], "they stand in the box, still to be entered");
+  finish(b, early);
+  const p = await openPage(o, { hash: "q=" + encodeURIComponent(text) });
+  const whole = async (m) => { await p.still(); const now = printQuery(filtersOf(p.chips().filter((c) => !c.draft).map((c) => c.text).join(", "))); b.same([p.hash(), p.count()], [now ? "#q=" + now : "", counted(now)], m); };
+  p.press(".sc-chip .sc-ct");
+  p.type("");
+  p.$("#scT").focus();
+  await whole("a chip emptied and left: the address and the count say what the screen shows");
+  b.same(p.chips().length, 1, "and the filter is gone");
+  await p.go(text, b);
+  p.type("rsi over 50");
+  p.press("#scQx");
+  await whole("the cross in the box drops the words");
+  b.same([p.words(), p.chips().length], ["", 2], "and nothing of them is kept");
+  p.type("rsi over 50");
+  await p.still();
+  p.press('.sc-chip[data-id="ivp"] .sc-cx');
+  await whole("a chip's cross works at the first press, with words still in the box");
+  b.same(p.chips().map((c) => c.text), ["Energy or Technology", "RSI over 50"], "and the words are kept");
+  p.type("price over 20");
+  p.$("#scT").focus();
+  await whole("words left behind become filters");
+  b.same(p.chips().length, 3, "one more");
+  for (const k of ["rsi", "erq", "si"]) p.press(`.sc-m[data-k="${k}"] .sc-mn`);
+  await p.still();
+  b.must(/sort=si:-1&cols=rsi,erq,si/.test(p.hash()), `measures sorted by are pinned as columns: ${p.hash()}`);
+  p.press("#scNamed");
+  p.press(p.item(NAMED_SCREENS[2].name));
+  await p.still();
+  b.must(!/cols=/.test(p.hash()) && p.chips().length > 1, "a named screen starts with its own columns");
+  p.press(".sc-clear");
+  await p.still();
+  b.same(p.hash(), "", "and Clear leaves no filter, no sort and no column behind");
+  p.win.navigator.clipboard.writeText = () => Promise.reject(new Error("no"));
+  p.press("#scCopy");
+  p.press(p.item("Copy a link"));
+  await p.until(() => /refused to copy/.test(p.said()), "the word that the browser refused to copy", b);
+  b.must(!p.$("#scCopy").hasAttribute("data-done"), "and the button does not say it is done");
+  finish(b, p);
+  const w = await openPage(o, { world: WORDY });
+  b.must(WORDY.like.length > 3, "the test world holds names that are words");
+  for (const t of WORDY.like.slice(0, 5)) {
+    w.type(t.toLowerCase());
+    await w.still();
+    w.key("Enter");
+    await w.until(() => w.peek() === t, `the quick look of ${t}`, b);
+  }
+  finish(b, w);
+  const link = await openPage(o, { world: WORDY, hash: `q=Moves+with+${WORDY.like[0]}` });
+  b.same([link.chips().length, link.words(), link.hash(), link.chips()[0] && link.chips()[0].off], [1, "", `#q=Moves with ${WORDY.like[0]}`, false], "a link that names one is read whole");
+  finish(b, link);
+  const odd = await openPage(o, { hash: "x=sma50&y=ivp" });
+  b.same([odd.$("#scAxX").value, odd.$("#scAxY").value], ["ivp", "vrp"], "a link to a measure not published tonight opens the two the picture starts with");
+  finish(b, odd);
+  const down = await openPage(o, { size: [1024, 768], settle: false, answers: { "/api/flows/universe": () => J({}, 503) } });
+  await down.until(() => down.$("#sc").dataset.state === "failed", "the failed state", b);
+  down.press("#scMap");
+  down.press("#scSort");
+  down.press("#scCount");
+  await down.still();
+  return finish(b, down);
+}
+
+async function address(o) {
+  const b = book(), text = "Healthcare or Energy, IV percentile under 70", sort = [{ k: "si", d: -1 }, { k: "mcap", d: 1 }];
+  const p = await openPage(o, { size: [1920, 1080], hash: "q=Energy+or+Healthcare,+IV+percentile+under+70&sort=si:-1,mcap:1&cols=si,rvol&x=si&y=ivp" });
+  b.same([p.count(), p.names(10)], [counted(text), namesOf(text, sort).slice(0, 10)], "an address opens its filters and its sort");
+  b.must(["si", "rvol"].every((k) => p.heads().includes(k)), "its columns");
+  b.same([p.$("#scAxX").value, p.$("#scAxY").value], ["si", "ivp"], "and its scatter");
+  p.press(".sc-chip .sc-cx");
+  await p.still();
+  p.press('#scHead [data-k="chg"]');
+  await p.still();
+  p.history.back();
+  await p.until(() => /sort=si:-1,mcap:1/.test(p.hash()), "one step back", b);
+  await p.still();
+  b.same(p.names(10), namesOf("IV percentile under 70", sort).slice(0, 10), "Back undoes the sort alone");
+  p.history.back();
+  await p.until(() => p.count() === counted(text), "the first screen after Back", b);
+  p.history.forward();
+  await p.until(() => p.count() === counted("IV percentile under 70"), "the next one after Forward", b);
+  b.must(/fx_screen=/.test(p.jar()) && /IV\+percentile/.test(decodeURIComponent(p.jar())), "a cookie holds the last screen");
+  b.must(p.wrote.every((c) => /; Path=\/flows;/.test(c)), "kept under /flows alone");
+  const jar = p.jar();
+  finish(b, p);
+  const later = await openPage(o, { cookie: jar });
+  b.must(later.chips().length > 0 && later.hash().includes("IV percentile"), "a bare visit opens the last screen and writes its address");
+  finish(b, later);
+  const direct = await openPage(o, { cookie: jar, hash: "q=Utilities" });
+  b.same(direct.count(), counted("Utilities"), "an address wins over the cookie");
+  finish(b, direct);
+  const odd = await openPage(o, { hash: "q=%E0%A4%A,over+nine&sort=__proto__:1,constructor:-1&cols=toString,si,si&x=hasOwnProperty&y=ivp&on=maybe", cookie: "fx_screen=%E0%A4%A" });
+  b.same(odd.count(), `${N} names`, "a broken address and a broken cookie open the page at rest");
+  finish(b, odd);
+  return b;
+}
+
+async function sorting(o) {
+  const b = book(), p = await openPage(o, { size: [1920, 1080] }), same = async (sort, m) => { await p.still(); b.same(p.names(20), namesOf("", sort).slice(0, 20), m); };
+  p.press('#scHead [data-k="ivp"]');
+  await same([{ k: "ivp", d: -1 }], "a header sorts, high first, ties by size, absent last");
+  p.press('#scHead [data-k="ivp"]');
+  await same([{ k: "ivp", d: 1 }], "again turns it round");
+  p.press('#scHead [data-k="t"]');
+  p.$('#scHead [data-k="vrp"]').dispatchEvent(new Ev("click", { bubbles: true, shiftKey: true }));
+  await same([{ k: "t", d: 1 }, { k: "vrp", d: -1 }], "shift adds a second key");
+  p.press('.sc-m[data-k="erq"] .sc-mn');
+  await same([{ k: "erq", d: -1 }], "a measure's name sorts by it");
+  b.must(p.heads().includes("erq") && p.hash() === "#sort=erq:-1&cols=ivp,vrp,erq", `and adds its column: ${p.hash()}`);
+  p.press('.sc-m[data-k="spr"] .sc-mn');
+  await same([{ k: "spr", d: 1 }], "the option spread sorts from the tightest");
+  p.press(p.$$("#scHead th").find((t) => t.querySelector('[data-k="erq"]')).querySelector(".sc-off"));
+  await p.still();
+  b.same(p.hash(), "#sort=spr:1&cols=ivp,vrp,spr", "a column's cross takes it away");
+  return finish(b, p);
+}
+
+async function brush(o) {
+  const b = book(), p = await openPage(o), host = p.$('.sc-m[data-k="atr"] .sc-h'), at = (x, type = "pointermove", more = {}) => host.dispatchEvent(new Ev(type, { bubbles: true, pointerType: "mouse", clientX: 180 + x, clientY: 210, ...more })), first = [p.hash(), p.history.length];
+  at(40, "pointerdown");
+  at(41);
+  at(41, "pointerup");
+  await p.still();
+  b.same(p.chips(), [], "a press without a drag sets nothing");
+  at(42, "pointerdown");
+  at(60);
+  at(72);
+  await p.still();
+  const text = p.chips().map((c) => c.text).join(", "), names = namesOf(text), none = TRUTH.cells.atr.filter((v) => v === null).length;
+  b.must(p.chips().length === 1 && names.length > 0 && names.length < N, `a drag across a histogram makes one filter that cuts the set: ${text}`);
+  b.same([p.count(), p.names(12)], [counted(text), names.slice(0, 12)], "the count and the table answer while the button is still down");
+  b.same(p.txt('.sc-m[data-k="atr"] .sc-mu'), text.replace(/^True range /, "") + (none ? `, ${none} without a value` : ""), "the row prints the range its chip prints and how many names it cannot place");
+  b.same([p.hash(), p.history.length], first, "the address waits for the release");
+  at(72, "pointerup");
+  await p.still();
+  b.same([p.hash(), p.history.length], ["#q=" + printQuery(filtersOf(text)), first[1] + 1], "the release writes the words as one step of history");
+  at(110, "pointerdown");
+  at(80);
+  at(80, "pointercancel");
+  await p.still();
+  b.same(p.chips().map((c) => c.text), [text], "a cancelled drag puts the old limits back");
+  const lo = p.$('.sc-m[data-k="rsi"] [data-side="lo"]'), was = p.history.length;
+  for (let i = 0; i < 5; i++) lo.dispatchEvent(new Ev("keydown", { key: "ArrowRight", bubbles: true }));
+  await p.still();
+  b.same([p.history.length - was, p.chips().length, /RSI/.test(p.hash()), /RSI/.test(decodeURIComponent(p.jar()))], [1, 2, true, true], "five presses of an arrow are one step of history, in the address and the next visit");
+  b.same(p.count(), counted(p.chips().map((c) => c.text).join(", ")), "and the count is right");
+  at(128, "pointermove");
+  host.dispatchEvent(new Ev("dblclick", { bubbles: true }));
+  await p.still();
+  b.same(p.chips().length, 1, "a double click clears a histogram's filter");
+  const gone = p.$('.sc-m[data-k="rd"] .sc-h');
+  gone.dispatchEvent(new Ev("pointermove", { bubbles: true, pointerType: "mouse", clientX: 180 + 126, clientY: 210 }));
+  b.must(p.txt('.sc-m[data-k="rd"] .sc-mu').startsWith(`${TRUTH.cells.rd.filter((v) => v === null).length} names have no value, `), `the outlined bar reads the names without a value: ${p.txt('.sc-m[data-k="rd"] .sc-mu')}`);
+  return finish(b, p);
+}
+
+async function look(o) {
+  const b = book(), filter = "Technology or Energy or Healthcare, IV percentile under 80", p = await openPage(o, { hash: "q=" + encodeURIComponent(filter) }), want = namesOf(filter), { sets } = answer(TRUTH, filtersOf(filter));
+  const lines = () => p.$$("#scPeek .sc-pl:not(.sc-rest) .sc-p").map((x) => ({ n: x.querySelector(".n").textContent, v: x.querySelector(".v").textContent, dot: x.querySelector(".dt").hidden ? null : Number(x.querySelector(".dt").style.getPropertyValue("--p")), set: x.querySelector(".md").hidden ? null : Number(x.querySelector(".md").style.getPropertyValue("--p")), said: x.querySelector(".visually-hidden").textContent, tip: x.title }));
+  const pass = answer(TRUTH, filtersOf(filter)).pass, group = lines();
+  b.same(group.map((l) => [l.n, l.v, l.said]), OPEN.map((m) => { const [v, at] = middleText(m.k, pass); return [m.label, v, `, the median of the set, ${place(at)}`]; }), "for a set each line reads the median of its names and where it stands");
+  b.must(group.every((l, i) => Math.abs(l.set - middleText(OPEN[i].k, pass)[1]) < 0.0011 && l.dot === null), "and marks it on the track");
+  for (const text of ["market cap under 2B", "IV percentile under 20"]) {
+    await p.go(text, b);
+    await p.still();
+    b.same(p.$$("#scPeek .sc-same .sc-sm").map((x) => x.children.map((y) => y.textContent).join(" ")), findingsOf(text), `what else is true of ${text}, the value first and its place in words`);
+  }
+  await p.go(filter, b);
+  p.$("#scT").focus();
+  for (let i = 0; i < 4; i++) p.key("ArrowDown", "#scT");
+  await p.still();
+  const t = want[3], i = U.t.indexOf(t);
+  b.same(p.peek(), t, "the row in focus fills the pane");
+  lines().forEach((l, at) => {
+    const { k } = OPEN[at], v = TRUTH.cells[k][i];
+    b.same(l.v, cellText(k, v), `${t}'s ${k}`);
+    if (v === null) b.must(l.dot === null && l.said.length > 8, `${k} is a dash with its reason: ${l.said}`); else b.must(Math.abs(l.dot - placeIn(TRUTH.cells[k], v)) < 0.0011 && l.said === ", " + place(placeIn(TRUTH.cells[k], v)), `${k}'s light stands at its place: ${l.dot}, ${l.said}`);
+  });
+  b.must(lines().some((l, at) => OPEN[at].note && l.tip.includes(OPEN[at].note)), "a line whose measure rests on a convention carries it");
+  const undated = want.findIndex((x, q) => q > 3 && TRUTH.cells.ed[U.t.indexOf(x)] === null), last = TRUTH.cells.rd[U.t.indexOf(want[undated])];
+  for (let q = 3; q < undated; q++) p.key("ArrowDown", "#scT");
+  await p.still();
+  const line = lines()[OPEN.findIndex((m) => m.k === "ed")];
+  b.same([p.peek(), line.v, line.said], [want[undated], DASH, last === null ? ", no report date" : `, no next date yet, reported ${last} sessions ago`], "a missing next report says what is known");
+  const out = U.t.find((x) => !want.includes(x));
+  p.type(out);
+  await p.still();
+  p.key("Enter");
+  await p.until(() => p.peek() === out, "a name outside the set", b);
+  b.same(p.txt("#scPeek .sc-lost"), "Fails " + filtersOf(filter).filter((_, q) => !sets[q].has(U.t.indexOf(out))).map(printFilter).join("; "), "a name outside the set says which filters it fails");
+  finish(b, p);
+  const lean = await openPage(o, { world: LEAN.world, hash: "q=Energy" });
+  b.same(lean.$$("#scPeek .sc-same .sc-sm").map((x) => x.children.map((y) => y.textContent).join(" ")), findingsOf("Energy", LEAN.truth), "the three strongest are told, and none that repeats another");
+  return finish(b, lean);
+}
+
+async function since(o) {
+  const b = book(), text = "IV percentile under 40, Up at least 0.5%", want = sinceText(text), p = await openPage(o), named = NAMED_SCREENS.find((s) => s.id === "cheap");
+  p.type(text);
+  p.key("Enter");
+  const began = Date.now();
+  await wait(900);
+  b.same([p.asks("universe-prev"), p.since()], [0, null], "a screen just opened does not ask for the night before");
+  await p.until(() => p.since(), "the line under the count", b);
+  b.must(Date.now() - began >= 1900, "it waits for two seconds of the same question");
+  b.same([p.since(), p.asks("universe-prev")], [want.line, 1], "then says who came and who left, from one read");
+  p.press("#scSince");
+  const listed = {};
+  let under = "";
+  for (const e of p.$("#fxPop .sc-menu").children) if (e.localName === "h4") under = e.textContent; else if (e.classList.contains("sc-who")) listed[under] = e.children.map((x) => x.textContent);
+  b.same(listed, Object.fromEntries([["Came in", want.came], ["Left", want.left], ["Untold", want.blind]].filter((x) => x[1].length)), "a press names them");
+  b.must(want.came.length > 1 && want.left.length > 1 && want.blind.length > 0, "the two nights differ in every way there is");
+  p.press("#fxPop .sc-who button");
+  await p.until(() => p.peek() === want.came[0], "the quick look of a name that came in", b);
+  p.press("#scNamed");
+  await p.until(() => p.$$("#fxPop .sc-row small").length > NAMED_SCREENS.length, "the changes in the menu", b);
+  for (const s of NAMED_SCREENS) { const c = sinceText(s.q), row = p.item(s.name); b.same(row.querySelectorAll("small").map((x) => x.textContent), [s.why, ...(c.why ? [] : [c.line])], `${s.name}: its reason and the same line in the menu`); }
+  p.press(p.item(named.why));
+  await p.until(() => p.since() === sinceText(named.q).line, "the named screen's own line, at once", b);
+  finish(b, p);
+  for (const [q, line] of [["Option spread under 10%", "Option spread was not kept on Aug 21"], [`Moves with ${WORLD.rel.t[3]}`, "Names that move together have no read of Aug 21"]]) {
+    const s = await openPage(o, { hash: "q=" + encodeURIComponent(q) });
+    await s.until(() => s.since(), `a word on ${q}`, b);
+    b.same(s.since(), line, "a measure missing on either night says so, and no change is made up");
+    finish(b, s);
+  }
+  for (const [why, got] of [["was not kept", () => J({}, 404)], ["is the same night", () => J({ ...WORLD.prev, sessionDate: U.sessionDate })]]) {
+    const s = await openPage(o, { hash: "q=" + encodeURIComponent(named.q), answers: { "/api/flows/universe-prev": got } });
+    await s.until(() => s.asks("universe-prev"), "the question for the night before", b);
+    await wait(80);
+    b.same(s.since(), null, `a night before that ${why} leaves nothing to say`);
+    finish(b, s);
+  }
+  return b;
+}
+
+async function extras(o) {
+  const b = book(), X = "/api/flows/universe-x", text = "Option spread under 8%, Energy or Technology", hash = "q=" + encodeURIComponent(text), only = counted("Energy or Technology"), LATE = MEASURES.filter((m) => m.late).map((m) => m.k).sort();
+  const late = (p) => p.$$(".sc-m[data-late]").map((m) => [m.dataset.k, m.hidden]).sort();
+  let release = null;
+  const slow = await openPage(o, { hash, settle: false, answers: { [X]: () => new Promise((done) => { release = () => done(J(WORLD.x)); }) } });
+  await slow.until(() => release, "the question for the second table", b);
+  await slow.still();
+  b.same([slow.count(), slow.chips().map((c) => c.off), slow.said()], [only, [true, false], "Option spread is loading."], "a measure still on its way is struck out and says it is loading");
+  b.same(late(slow), LATE.map((k) => [k, false]), "its room is kept in the rail");
+  release();
+  await slow.until(() => slow.count() === counted(text), "the names once it has come", b);
+  b.same([slow.chips().map((c) => c.off), slow.said()], [[false, false], ""], "then the filter applies and the word goes");
+  finish(b, slow);
+  const fell = await openPage(o, { hash, settle: false, answers: { [X]: (u, n) => (n === 1 ? J({}, 503) : J(WORLD.x)) } });
+  await fell.until(() => /did not load/.test(fell.said()), "the word that it did not load", b);
+  b.same([fell.count(), fell.said(), late(fell).map((x) => x[1])], [only, "Option spread did not load, so its filter is not applied.Retry", LATE.map(() => true)], "a table that failed says what that costs, and its histograms are away");
+  fell.press("#scSaid .sc-link");
+  await fell.until(() => fell.count() === counted(text), "the names after Retry", b);
+  b.same(late(fell).map((x) => x[1]), LATE.map(() => false), "and the histograms are back");
+  finish(b, fell);
+  const other = await openPage(o, { hash, settle: false, answers: { [X]: () => J({ ...WORLD.x, sessionDate: "2026-08-21" }) } });
+  await other.until(() => other.said(), "the word on a table of another night", b);
+  await wait(60);
+  b.same([other.count(), /did not load/.test(other.said())], [only, true], "a table of another night is never joined to this one");
+  finish(b, other);
+  const p = await openPage(o), tight = NAMED_SCREENS.find((s) => s.id === "tight"), want = namesOf(tight.q, [{ k: "spr", d: 1 }]);
+  p.press(p.$$("#scPeek .sc-scr").find((x) => x.querySelector("span").textContent === tight.name));
+  await p.still();
+  b.same([p.count(), p.names(12), p.peek()], [counted(tight.q), want.slice(0, 12), tight.name], "cheap to its year and tight, from the tightest");
+  for (const r of p.rows().slice(0, 6)) b.same(r.cells.spr, said("spr", TRUTH.cells.spr[U.t.indexOf(r.t)]), `${r.t}'s spread`);
+  return finish(b, p);
+}
+
+async function live(o) {
+  const b = book(), size = [1920, 1080], text = "Up at least 0.5%", K = (body, state, more = {}) => J(body, 200, { ...freshHeaders(state), ...more }), LK = "/api/flows/lk";
+  const box = (p) => { const g = p.$("#scG-price .sc-on"); return g.hidden ? null : g.querySelectorAll("button").map((x) => [x.textContent, x.getAttribute("aria-pressed")]); };
+  const p = await openPage(o, { size });
+  await p.until(() => box(p), "the switch of prices", b);
+  b.same([box(p), /^Aug 24 close/.test(p.txt("#scStamp"))], [[["Close", "true"], ["Live", "false"]], true], "a page opens on the close, and offers the live prices");
+  await p.go(text, b);
+  b.same(p.chips()[0].text, text + ", Aug 24", "a filter on the day names its session");
+  p.press('#scG-price .sc-on [data-on="live"]');
+  await p.still();
+  const want = namesOf(text, CAP, LIVE);
+  b.same([p.count(), p.chips()[0].text, p.hash(), p.since()], [`${want.length} of ${LIVE.u.n} live names`, text + ", live", `#q=${text}&on=live`, null], "on Live only names with a live quote can pass, and the count, the filter and the address say so");
+  b.same([p.txt("#scStamp"), p.head("chg"), p.names(12)], ["Live, 21:41 TRT", "Day, live", want.slice(0, 12)], "the stamp and the column say live, and the names are the live ones");
+  for (const r of p.rows().slice(0, 8)) b.same(r.cells.chg, said("chg", LIVE.cells.chg[LIVE.u.t.indexOf(r.t)]), `${r.t}'s live change`);
+  p.press('#scG-price .sc-on [data-on="close"]');
+  await p.still();
+  b.same([p.count(), p.hash()], [counted(text), "#q=" + text], "on the close nothing has changed");
+  finish(b, p);
+  const shut = await openPage(o, { size, hash: "on=live", answers: { [LK]: () => K(WORLD.strips, "closed") } });
+  await shut.until(() => /live names/.test(shut.count()), "the later session's prices", b);
+  b.must(!/TRT/.test(shut.txt("#scStamp")), `a closed session is not given a running clock: ${shut.txt("#scStamp")}`);
+  finish(b, shut);
+  let n = 0;
+  const ends = await openPage(o, { size, hash: "q=Up+at+least+0.5%25&on=live", settle: false, answers: { [LK]: () => (n++ ? K({ status: "pending" }, "pending") : K(WORLD.strips, "live", { "X-Fresh-Stale-At": new Date(Date.now() + 1200).toISOString() })) } });
+  await ends.until(() => /live names/.test(ends.count()), "the live names of a link", b);
+  await ends.until(() => /This is the close\./.test(ends.said()), "the word that live prices stopped", b);
+  await ends.still();
+  b.same([ends.count(), box(ends), ends.hash()], [counted(text), null, "#q=" + text], "the close is in their place, the switch is away and the address no longer says live");
+  finish(b, ends);
+  for (const [why, body, state] of [["stale", WORLD.strips, "stale"], ["of the nightly's own session", { ...WORLD.strips, session: U.sessionDate }, "live"], ["pending", { status: "pending" }, "pending"]]) {
+    const s = await openPage(o, { size, hash: "on=live", answers: { [LK]: () => K(body, state) } });
+    await s.until(() => /No live prices now\. This is the close\./.test(s.said()), `the word on a ${why} row`, b);
+    b.same([box(s), s.count(), s.heads().includes("live")], [null, `${N} names`, false], `a ${why} row makes no switch, no column and no live name`);
+    finish(b, s);
+  }
+  return b;
+}
+
+async function states(o) {
+  const b = book(), UNI = "/api/flows/universe", REL = "/api/flows/relations", probe = WORLD.rel.t[3], only = counted("Energy");
+  const none = (p) => [p.$("#sc").dataset.state, p.txt("#scNone").replace(/\s+/g, " ").trim(), p.$("#scNone").hidden];
+  const at = async (answers, extra = {}) => { const p = await openPage(o, { answers, settle: false, ...extra }); await p.until(() => p.$("#sc").dataset.state !== "loading", "an answer", b); await wait(60); return p; };
+  let p = await at({ [UNI]: () => J({ status: "pending" }) });
+  b.same(none(p), ["pending", "The nightly universe has not been written yet.", false], "a night not written yet says so");
+  finish(b, p);
+  p = await at({ [UNI]: (u, n) => (n === 1 ? J({}, 503) : J(WORLD.u)) });
+  b.same(none(p), ["failed", "The nightly universe did not load.Retry", false], "a failed read says so and offers another");
+  p.press("#scNone button");
+  await p.until(() => p.count() === `${N} names`, "the names after Retry", b);
+  finish(b, p);
+  p = await at({ [REL]: (u, n) => (n === 1 ? J({}, 503) : J(WORLD.rel)) }, { hash: `q=Moves+with+${probe},+Energy` });
+  await p.until(() => /Related names did not load/.test(p.said()), "the word that related names did not load", b);
+  b.same([p.chips().map((c) => c.off), p.count()], [[true, false], only], "a filter whose data did not load is struck out and cuts nothing");
+  p.press("#scSaid .sc-link");
+  await p.until(() => p.count() === counted(`Moves with ${probe}, Energy`), "the names after Retry", b);
+  b.must(/group|closest/.test(p.chips()[0].text) && p.chips()[0].text.includes(probe), `the filter says what it keeps: ${p.chips()[0].text}`);
+  finish(b, p);
+  p = await openPage(o, { hash: "q=ADX+over+20,+Energy" });
+  b.same([p.chips()[0].off, p.said(), p.count()], [true, "ADX was not published tonight, so its filter is not applied.", only], "a measure the run shed is struck out with its reason");
+  finish(b, p);
+  const empty = "IV percentile under 5, Energy, Up more than 6%, Short interest over 25%", ans = answer(TRUTH, filtersOf(empty)), best = Math.max(...ans.others.map((x) => x.length));
+  p = await openPage(o, { hash: "q=" + encodeURIComponent(empty) });
+  b.must(ans.pass.length === 0 && none(p)[1].startsWith("No name passes every filter.") && none(p)[1].endsWith(best ? `, ${best} ${best === 1 ? "does" : "do"}` : "Clear every filter"), `an empty set names the filter that costs most: ${none(p)[1]}`);
+  b.same(p.$$("#scPeek .sc-sm b").map((x) => Number(x.textContent)), ans.sets.map((x) => x.size), "and the pane says what each leaves alone");
+  finish(b, p);
+  const bad = '<img src=x onerror="window.__hit=1">';
+  p = await openPage(o, { world: { ...WORLD, names: { ...WORLD.names, nm: WORLD.names.nm.map(() => bad) } }, size: [1920, 1080] });
+  await p.until(() => p.rows()[0].nm.includes("<img"), "the hostile names", b);
+  p.type(bad);
+  p.key("Enter");
+  await p.still();
+  b.same(p.$$("#sc img").filter((x) => x.getAttribute("src") === "x").length, 0, "a company's name and typed markup are written as text");
+  return finish(b, p);
+}
+
+async function menus(o) {
+  const b = book(), sort = [{ k: "si", d: -1 }], p = await openPage(o, { hash: "q=Energy&sort=si:-1", env: { FLOWS_MEMBER_STATE: "on" } }), list = namesOf("Energy", sort);
+  p.press("#scNamed");
+  b.same(p.$$("#fxPop .sc-row").map((r) => [r.querySelector("b").textContent, r.querySelector("em").textContent]), NAMED_SCREENS.map((s) => [s.name, String(namesOf(s.q).length)]), "Screens lists each named screen with its count");
+  p.press(p.item(NAMED_SCREENS[5].name));
+  await p.still();
+  b.same([p.count(), p.chips().map((c) => c.text)], [counted(NAMED_SCREENS[5].q), filtersOf(NAMED_SCREENS[5].q).map(printFilter)], "the one picked opens with its words as filters");
+  p.history.back();
+  await p.until(() => p.count() === counted("Energy"), "the screen before it", b);
+  for (const [item, text, say] of [["Copy a link", () => p.location.href, "The link is copied."], ["separated by commas", () => list.join(", "), "The tickers are copied."], ["Copy the question", () => "Energy", "The words are copied."]]) {
+    p.press("#scCopy");
+    p.press(p.item(item));
+    await p.until(() => p.said() === say, say, b);
+    b.same(p.win._clip, text(), item);
+  }
+  p.press("#scCopy");
+  b.same(p.$$("#fxPop .sc-row").map((r) => r.querySelector("b").textContent).slice(-2), ["Add these to My list", "Save a file"], "a set can be kept in My list or saved");
+  p.press(p.item("Save a file"));
+  await p.until(() => p.saved.length, "a saved file", b);
+  const file = p.saved.length ? (await p.saved[0].text()).replace(/^\ufeff/, "").split("\r\n") : [""];
+  b.must(/^Ticker,/.test(file[0]) && !/Price|Close|\bIV\b|Market cap/i.test(file[0]), `it holds the tickers and the site's own measures alone: ${file[0]}`);
+  b.same(file.slice(1, 1 + list.length).map((l) => l.split(",")[0]), list, "in the table's order");
+  p.press(".sc-id .ui-info");
+  b.must(p.txt("#fxPop").includes("Grey is every name") && p.txt("#fxPop").includes("dealers long calls, short puts"), "the info says how to read it, and which convention a dealer figure rests on");
+  return finish(b, p);
+}
+
+async function phone(o) {
+  const b = book(), p = await openPage(o, { size: [390, 844], touch: true }), sheet = () => p.$("#scSheet").open === true;
+  b.same(p.heads(), ["t", "mcap", "chg"], "a row holds the name, the sort measure and the change");
+  p.press("#scSort");
+  p.press(p.$$("#fxPop .sc-row").find((r) => r.querySelector("b").textContent === "Price"));
+  await p.still();
+  b.same([p.heads(), p.names(1)[0]], [["t", "px", "chg"], namesOf("", [{ k: "px", d: -1 }])[0]], "sorted by price, a row shows the price");
+  await p.go("IV percentile under 20", b);
+  b.same(p.heads(), ["t", "ivp", "chg"], "a row shows the measure that was asked about");
+  const long = p.history.length;
+  p.press("#scMeas");
+  b.must(sheet() && p.$("#scSheet").contains(p.$("#scMs")) && p.$("#scSheet .sc-on"), "Measures opens a sheet with the histograms and the switch of prices");
+  p.press('#scSheet .sc-sec[data-s="Energy"]');
+  await p.still();
+  const both = "IV percentile under 20, Energy";
+  b.same([p.count(), p.txt("#scSheetC")], [counted(both), counted(both)], "a filter set in it cuts the set, and the sheet says the count");
+  p.press('#scSheet .sc-sec[data-s="Utilities"]');
+  await p.still();
+  p.history.back();
+  await p.until(() => !sheet(), "Back closing the sheet", b);
+  await p.still();
+  b.same([p.count(), p.history.length - long, p.left], [counted("IV percentile under 20, Energy or Utilities"), 1, []], "Back closes it, keeps what was set in it as one step, and stays on the page");
+  b.must(p.$("#scRail").contains(p.$("#scMs")), "and the histograms go home");
+  p.press("#scRows tr .c-m");
+  await p.still();
+  b.must(sheet() && p.txt("#scSheetC") === "", "a tap on a row opens its quick look, with no count over the price");
+  p.press("#scSheetX");
+  await p.until(() => !sheet(), "the cross closing the sheet", b);
+  await wait(40);
+  b.same([p.count(), p.left], [counted("IV percentile under 20, Energy or Utilities"), []], "and the screen is as it was");
+  p.press("#scCount");
+  await p.still();
+  b.must(sheet() && p.$$("#scSheet .sc-p").length > 30, "the count opens the medians of the set where the pane is away");
+  finish(b, p);
+  const row = await openPage(o, { hash: "q=IV+percentile+under+60" }), nth = 6;
+  row.press(row.$$("#scRows tr").find((r) => r._at === nth).children[2]);
+  await row.still();
+  const t = row.peek();
+  row.$("#scRows").scrollTop = 84;
+  row.win.dispatchEvent(new Ev("pagehide"));
+  b.same(row.history.state, { sc: { top: 84, t } }, "leaving the page keeps the row in focus and the place in the list");
+  return finish(b, row);
+}
+
+export const WALKS = Object.freeze({ rest, words, doors, address, sorting, brush, look, since, extras, live, states, menus, phone });

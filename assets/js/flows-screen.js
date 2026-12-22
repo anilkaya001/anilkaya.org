@@ -55,7 +55,7 @@
     if (!list) { list = new Array(ctx.S.n); store.set(k, list); }
     return list[i] || (list[i] = make(k, i));
   }
-  const share = (v, dp, plus) => F.pct(v / 100, dp, plus);
+  const share = (v, dp, plus) => (plus ? F.signed(v, dp) : F.px(v, dp)) + "%";
   function printed(k, v) {
     const { kind, dp, signed } = K.measureOf(k);
     if (kind === "usd") return F.px(v, dp);
@@ -292,7 +292,6 @@
     const next = state.filters.slice();
     if (f && at >= 0) next[at] = f; else if (f) next.push(f); else if (at >= 0) next.splice(at, 1);
     state.filters = next;
-    write(false);
     ask(false);
   }
   function rested() { dragging = false; held = null; if (waiting) { const next = waiting; waiting = null; next(); } }
@@ -741,10 +740,11 @@
       if (live && ff.staleAt) lapse = setTimeout(() => setLive(null), Math.min(2e9, Math.max(0, ff.staleAt - ff.skewMs - Date.now())));
     }
     if (!live && !was) { if (state.on === "live" && body !== undefined) { state.on = "close"; write(false); note("No live prices now. This is the close."); } return; }
-    if (!live && state.on === "live") { state.on = "close"; write(false); note("Live prices stopped. This is the close."); }
+    const over = !live && state.on === "live";
+    if (over) { state.on = "close"; write(false); note("Live prices stopped. This is the close."); }
     ctx.liveMark++;
     seatPrices();
-    if (state.on === "live") ask(true); else { table.layout(); pane.paint(); }
+    if (over || state.on === "live") ask(true); else { table.layout(); pane.paint(); }
   }
 
   function stamp() {

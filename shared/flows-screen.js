@@ -50,7 +50,7 @@ function openColumn(m, at, u) {
   keys.sort();
   const order = new Uint16Array(count), sorted = new Float32Array(count);
   for (let j = 0; j < count; j++) { const c = Math.floor(keys[j] / pack); sorted[j] = c; order[j] = keys[j] - c * pack; }
-  const rank = new Float32Array(n).fill(NaN), mid = new Float32Array(n), pc = new Uint8Array(n).fill(NO_SECTOR);
+  const rank = new Float32Array(n).fill(NaN), mid = new Float32Array(n);
   let spread = 0;
   for (let a = 0; a < count;) {
     let b = a;
@@ -58,7 +58,7 @@ function openColumn(m, at, u) {
     const middle = (a + b + 1) / 2;
     spread += (b - a) * (middle - (count + 1) / 2) ** 2;
     const at = (middle - 0.5) / count;
-    for (let j = a; j < b; j++) { const i = order[j]; rank[i] = at; mid[i] = middle; pc[i] = Math.round(100 * at); }
+    for (let j = a; j < b; j++) { const i = order[j]; rank[i] = at; mid[i] = middle; }
     a = b;
   }
   const axis = makeAxis(startsOf(sorted, m), count ? sorted[0] : 0, count ? sorted[count - 1] : 0);
@@ -66,7 +66,7 @@ function openColumn(m, at, u) {
   for (const i of held) all[bin[i] = binAt(axis, cells[i])]++;
   let peak = 0;
   for (const c of all) if (c > peak) peak = c;
-  return Object.freeze({ m, k: m.k, at, cells, has, order, sorted, rank, mid, pc, axis, bin, all, peak, n: count, missing: n - count, open: count > 0, var: count ? spread / count : 0 });
+  return Object.freeze({ m, k: m.k, at, cells, has, order, sorted, rank, mid, axis, bin, all, peak, n: count, missing: n - count, open: count > 0, var: count ? spread / count : 0 });
 }
 
 const rankText = (list) => {

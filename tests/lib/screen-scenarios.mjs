@@ -302,9 +302,9 @@ async function words(browser, o) {
   b.same([lent.words, lent.count, lent.hash, lent.sug], [NAMED_SCREENS[0].q, `${namesOf(NAMED_SCREENS[0].q).length} of ${N} names`, "", []], "one that is picked is typed and previewed, and nothing is kept yet");
   await page.keyboard.press("Escape");
   b.same(await box(), "", "Escape lets it go");
-  await page.keyboard.type("iv percentile under 40, no report in 21, energy or tech");
+  await page.keyboard.type("iv percentile under 40, no report in 21, energy or tech or utilities");
   await quiet(page);
-  const typing = await stateOf(page), text = "IV percentile under 40, No report within 21 sessions, Energy or Technology", undated = answer(TRUTH, filtersOf(text)).pass.filter((i) => TRUTH.cells.ed[i] === null).length;
+  const typing = await stateOf(page), text = "IV percentile under 40, No report within 21 sessions, Energy or Technology or Utilities", undated = answer(TRUTH, filtersOf(text)).pass.filter((i) => TRUTH.cells.ed[i] === null).length;
   b.same(typing.chips.map((c) => [c.text, c.draft]), filtersOf(text).map((f) => [printFilter(f), true]), "the words show as drafts while they are typed");
   b.same(typing.count, `${namesOf(text).length} of ${N} names`, "and the count previews them");
   b.same(typing.hash, "", "the address waits");
@@ -552,6 +552,7 @@ function findingsOf(text, truth = TRUTH) {
   for (const f of all.sort((x, y) => y.z - x.z)) { if (seen.has(f.k) || out.length === 3) continue; out.push(f.text); for (const k of [f.k, ...KIN[f.k]]) seen.add(k); }
   return out;
 }
+const middleText = (k, set, truth = TRUTH) => { const v = medianOf(set.map((i) => truth.cells[k][i])); return [said(k, v), placeIn(truth.cells[k], v)]; };
 const toldOf = (page) => page.evaluate(() => [...document.querySelectorAll("#scPeek .sc-same .sc-sm")].map((x) => [...x.children].map((y) => y.textContent).join(" ")));
 const firstLine = (page) => page.evaluate(() => Math.round(2 * document.querySelector("#scPeek .sc-pl:not(.sc-rest) .sc-p").getBoundingClientRect().top) / 2);
 
@@ -1401,4 +1402,4 @@ async function access(browser, o, { axe, pick = null } = {}) {
 }
 
 export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, doors, sorting, address, table, peek, scatter, menus, phone, states, since, extras, live, hostile, fit, small, access });
-export { LEAN, LIVE, MEASURE_AT, OPEN, findingsOf, sinceText };
+export { LEAN, LIVE, MEASURE_AT, OPEN, WORDY, cellText, findingsOf, middleText, place, sinceText };
