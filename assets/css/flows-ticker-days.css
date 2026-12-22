@@ -7,7 +7,9 @@
 .flows-body[data-lux="1"] .dy-win { flex: 1 1 0; min-height: 0; container: dywin / size; }
 .flows-body[data-lux="1"] .dy-win-in { box-sizing: border-box; height: 100%; padding-top: 18px; }
 .flows-body[data-lux="1"] .dy-wpic { flex: 1 1 0; min-height: 0; }
-@container dywin (max-height: 127px) { .flows-body[data-lux="1"] .dy-win-in { display: none; } }
+@container dywin (max-height: 103px) { .flows-body[data-lux="1"] .dy-win-in { padding-top: 12px; } .flows-body[data-lux="1"] .dy-win-in .ls-ph { display: none; } }
+@container dywin (max-height: 59px) { .flows-body[data-lux="1"] .dy-win-in { display: none; } }
+@media (min-width: 768px) { .flows-body[data-lux="1"] #ftGrid .dy-win { min-height: 156px; } }
 .flows-body[data-lux="1"] [data-sheet="days"]:has(.is-bare) { grid-template-columns: minmax(0, 1fr); }
 .dy-band { fill: var(--ice); fill-opacity: 0.07; }
 .dy-edge { fill: none; stroke: var(--ice); stroke-width: 1; stroke-opacity: 0.7; }

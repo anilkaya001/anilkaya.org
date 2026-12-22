@@ -203,7 +203,7 @@
   }
 
   function frame(m, o) {
-    const was = m.querySelector(".ls-h .ui-info") || m.querySelector(".ui-mod-h .ui-info"), say = h("p", { class: "ls-say" }, o.say || "");
+    const was = m.querySelector(".ls-h .ui-info") || m.querySelector(".ui-mod-h .ui-info"), forms = (t) => (Array.isArray(t) ? t : shorter(t)), say = h("p", { class: "ls-say" }, forms(o.say || "")[0]);
     const body = h("div", { class: "ls-b", "data-sheet": m.id.slice(2) }, o.body);
     m.classList.add("ls");
     m.replaceChildren(h("header", { class: "ls-h" }, h("h2", { class: "ui-mod-t ls-t", id: m.id + "-t" }, o.title), say, h("span", { class: "ls-tools", "data-wide": o.tools ? "1" : null }, o.tools || null, was)), body);
@@ -211,8 +211,9 @@
     if (on) requestAnimationFrame(() => { seg.scrollLeft = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2; });
     let said = o.say || "";
     const fit = () => {
-      for (const t of phone.matches ? [said] : shorter(said)) { put(say, t); if (phone.matches || say.scrollWidth <= say.clientWidth) break; }
-      if (say.textContent === said) say.removeAttribute("title"); else say.title = said;
+      const all = forms(said);
+      for (const t of phone.matches ? all.slice(0, 1) : all) { put(say, t); if (phone.matches || say.scrollWidth <= say.clientWidth) break; }
+      if (say.textContent === all[0]) say.removeAttribute("title"); else say.title = all[0];
     };
     new ResizeObserver(fit).observe(say);
     return { body, info: (b) => m.querySelector(".ls-tools").append(b), say: (t) => { said = t || o.say || ""; say.toggleAttribute("data-on", !!t); fit(); } };
@@ -799,7 +800,7 @@
   }
 
   const skin = (m) => { m.classList.add("ls", "is-skin"); return true; };
-  const LAZY = { "m-movelab": ["movelab", "Move lab"], "m-network": ["network", "Flow network"], "m-days": ["days", "Days like this"] };
+  const LAZY = { "m-movelab": ["movelab", "Move lab"], "m-network": ["network", "Flow network"], "m-days": ["days", "Days like this", () => window.FlowsUI.daysLike.ready] };
   const days = (m, x) => window.FlowsUI.daysLike.sheet(m, x, { frame });
   const PAINT = { "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-days": days, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
   function paint(id, m, x) {
@@ -810,7 +811,7 @@
       const late = setTimeout(() => styled.then(() => { if (!m.hasAttribute("data-dressing")) return; frame(m, { title: lazy[1], say: "", tools: null, body: [slot] }); m.removeAttribute("data-dressing"); }), 240);
       group.then(() => clearTimeout(late));
     }
-    return Promise.all([styled, group]).then(() => { if (!m.isConnected && !m.parentNode) return false; try { return fn(m, x) !== false; } catch (e) { console.error("flows-lux-sheets: " + id + " failed", e); return false; } });
+    return Promise.all([styled, group]).then(() => (lazy && lazy[2] ? lazy[2]() : true)).then((dressed) => { if (!m.isConnected && !m.parentNode) return false; if (!dressed) { frame(m, { title: lazy[1], say: "", tools: null, body: [h("p", { class: "ls-none" }, "The styles of this view could not be read.")] }); return true; } try { return fn(m, x) !== false; } catch (e) { console.error("flows-lux-sheets: " + id + " failed", e); return false; } });
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxSheets: Object.freeze({ gamma, paint, has: (id) => Object.prototype.hasOwnProperty.call(PAINT, id), model }) }));

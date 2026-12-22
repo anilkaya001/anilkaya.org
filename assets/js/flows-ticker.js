@@ -2977,7 +2977,6 @@
     UI.defer("volmap", { when: "visible", el: host, label: "The volatility map" }).then(() => { const f = window.FlowsUI.volMap; if (f) f.mount(host, raw); });
   }
 
-
   function buildDays(card) {
     if (!UI.defer || !$("ftDays") || !document.querySelector('i[data-defer="sheets"]') || !candlesOf(card).length) return;
     mod({ id: "m-days", title: "Days like this", span: [12, 12], st: OK, body: [UI.silent(ST("quiet", "The comparison loads when this module comes into view.", "Loading"), "Days like this", 140)], index: 4,
@@ -3431,6 +3430,15 @@
     }, (sec + 2) * 1000);
   }
 
+  function landOn(target) {
+    const go = () => target.scrollIntoView({ block: "start", behavior: "instant" }), hands = ["wheel", "touchstart", "pointerdown", "keydown"];
+    go();
+    if (!window.ResizeObserver) return;
+    const grown = new ResizeObserver(go), stop = () => { clearTimeout(end); grown.disconnect(); for (const e of hands) window.removeEventListener(e, stop, true); }, end = setTimeout(stop, 5000);
+    grown.observe(gridEl);
+    for (const e of hands) window.addEventListener(e, stop, { capture: true, passive: true });
+  }
+
   function jumpToHash() {
     if (location.hash === "#ftGrid" && STATE.glance && !STATE.all) {
       closeSheet(true);
@@ -3452,7 +3460,7 @@
       paintDock();
     }
     target.setAttribute("tabindex", "-1");
-    requestAnimationFrame(() => { target.scrollIntoView({ block: "start", behavior: "instant" }); try { target.focus({ preventScroll: true }); } catch { target.focus(); } });
+    requestAnimationFrame(() => { landOn(target); try { target.focus({ preventScroll: true }); } catch { target.focus(); } });
   }
 
   function takeQuote(q) {

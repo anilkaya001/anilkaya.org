@@ -51,7 +51,7 @@
   function finding(q, night, F) {
     if (q.status !== "ok") return null;
     const read = night && night.day === q.today.day && night.read > 0 ? night : null, mine = read && Array.isArray(read.mine) ? read.mine : null;
-    const count = !read ? null : read.named === 0 ? "None of tonight\u2019s " + F.int(read.read) + " names carries one." : F.int(read.named) + " of tonight\u2019s " + F.int(read.read) + " names carr" + (read.named === 1 ? "ies" : "y") + " one" + (mine ? ", this one among them." : ".");
+    const count = !read ? null : read.named === 0 ? "None tonight among " + F.int(read.read) + " names." : F.int(read.named) + " tonight among " + F.int(read.read) + " names" + (mine ? ", this one included." : ".");
     if (mine) return { named: true, up: mine[1] === 1, horizon: mine[0], head: (mine[0] === 1 ? "The session" : "The " + mine[0] + " sessions") + " after ran " + (mine[1] === 1 ? "stronger" : "weaker") + " than an ordinary one.", count, p: "Chance alone does this " + F.pct(mine[2], 2) + " of the time." };
     if (q.finding) return { named: false, head: read ? "A difference by itself, not once " + F.int(read.read) + " names are read together." : "A difference by itself, not yet read against tonight\u2019s other names.", count, p: "Chance alone does this " + F.pct(q.p, 1) + " of the time." };
     return { named: false, head: "No difference this year can show.", count, p: null };
@@ -145,8 +145,8 @@
   const VIEWS = new WeakMap(), KEPT = new Map();
   const holder = document.querySelector('i[data-defer="days"][data-css]'), href = holder ? holder.getAttribute("data-css") : null;
   const styled = new Promise((done) => {
-    if (!href || document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(); return; }
-    document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: done, onerror: done }));
+    if (!href || document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(true); return; }
+    document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: () => done(true), onerror: () => done(false) }));
   });
   const getJSON = (path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => { if (!r.ok) throw new Error("status " + r.status); return r.json(); });
   const tonightOf = (t) => UI.defer("why").then(() => window.FlowsUI.tickerWhy.relations(t)).then((b) => (b && b.days) || null, () => null);
@@ -163,7 +163,7 @@
 
   const inside = (R, e) => R.Q.windowsInside({ ...R.input, reports: R.reports }, { sessions: e.sessions, move: e.sd });
   const windowsAt = (R, e) => R.Q.windowsOf({ ...R.input, reports: R.reports }, e.sessions);
-  const sayPriced = (e, w) => "Options price \u00b1" + F.pct(e.sd, 1) + " to " + F.day(e.expiry) + ". The year stayed inside " + F.pct(w.share, 0) + " of the time.";
+  const sayPriced = (e, w) => ["Options price \u00b1" + F.pct(e.sd, 1) + " to " + F.day(e.expiry) + ". The year stayed inside " + F.pct(w.share, 0) + " of the time.", "Priced \u00b1" + F.pct(e.sd, 1) + " to " + F.day(e.expiry) + "; the year held " + F.pct(w.share, 0) + "."];
 
   function draw(el, W, H, R, api) {
     const q = R.q, G = api.geo = halves(q, R.priced, { width: W, height: H }), svg = svgIn(el, W, H, api.label);
@@ -360,7 +360,7 @@
   const info = () => ({ title: "Days like this", lead: "The sessions of the past year most like the last one, and what followed them.", sections: [
     { title: "What counts as alike", lines: ["Eight measures, each known at that session\u2019s own close.", "Moves are in typical days: 1.48 times the middle distance from the middle day.", "Distance allows for measures that rise and fall together.", "At most 12 count, at least six sessions apart, none far off."] },
     { title: "Priced against the year", lines: ["The priced move is one standard deviation, from that expiry\u2019s own smile.", "A window is the same number of sessions, close to close.", "A normal law, a bell, holds 68% of moves inside one deviation."] },
-    { title: "How it is judged", lines: ["Every session\u2019s next 1, 5 and 10 are ranked together.", "The year is cut into 30-session blocks and laid out in every order.", "A name is called different only when all names are read together.", "In invented years a drift of 0.6 typical days a day was found in one name of six.", "One of 1.4 was found in four of ten; read among a night\u2019s names, in almost none.", "False finds lean against the last month\u2019s trend."] },
+    { title: "How it is judged", lines: ["Every session\u2019s next 1, 5 and 10 are ranked together.", "The year is cut into 30-session blocks and laid out in every order.", "A name is called different only when all names are read together.", "A true drift of 0.6 typical days daily is found once in six.", "One of 1.4 is found four times in ten.", "Read with a whole night\u2019s names, almost never.", "False finds lean against the last month\u2019s trend."] },
     { title: "What it leaves out", lines: ["News and reports, unless a window says it held one.", "It describes the past year and says nothing of the next session."] }] });
 
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { daysLike: Object.freeze({ ready: styled, sheet, card, info, readOf, of: (m) => VIEWS.get(m) || null, halves, finding, verdict, impliedAt }) }));

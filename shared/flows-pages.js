@@ -1525,7 +1525,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
       <div class="ft-px" id="ftPx"></div>
       <div class="ft-last" id="ftLast" hidden></div>
       <span class="ft-asof" id="ftAsOf"></span>
-      <div class="ft-ctx"><div class="ft-chips" id="ftChips"></div></div>
+      <div class="ft-chips" id="ftChips"></div>
     </div>
     <div class="ft-hc" id="ftHc"></div>
   </div></section>
