@@ -15,6 +15,7 @@
 
     function equalize() {
       links.forEach((l) => (l.style.width = ""));
+      if (getComputedStyle(ind).display === "none") return;
       let w = 0;
       for (const l of links) w = Math.max(w, Math.ceil(l.getBoundingClientRect().width));
       links.forEach((l) => (l.style.width = w + "px"));
