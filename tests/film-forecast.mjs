@@ -83,7 +83,7 @@ function judge(own, t) {
     t(bells.every((c) => Math.abs(c.area / bells[0].area - 1) < 1e-4), `${size}: every day's bell covers the same area`);
     t(bells.every((c) => Math.abs(c.wide / bells[0].wide - 1) < 1e-4), `${size}: is as wide as statsmodels' error of that day`);
     t(bells.every((c) => Math.abs(c.tall / bells[0].tall - 1) < 1e-4), `${size}: and as much lower as it is wider`);
-    t(bells.every((c, i) => { const k = line[i] * F; return Math.hypot(pen.f[k + 2] - c.top[0], pen.f[k + 3] - c.top[1]) < 0.02; }), `${size}: the forecast runs along the crest`);
+    t(bells.every((c, i) => { const k = line[4 * i] * F; return Math.hypot(pen.f[k + 2] - c.top[0], pen.f[k + 3] - c.top[1]) < 0.02; }), `${size}: the forecast runs along the crest`);
   }
   for (const size of Object.keys(SIZES)) for (let v = -5; v <= 5; v += 0.5) {
     const box = SIZES[size], pen = own.draw("fan", box, undefined, { today: v }), low = ["fan", "curve", "edge"].flatMap((g) => lit(pen, g, 1).concat(lit(pen, g, 3)));
@@ -152,7 +152,7 @@ prove(FILM, judge, [
   ["a finger on the second bar", "return [X(1), Y(s.mem.r[1])];", "return [X(1), Y(s.mem.r[2])];"],
   ["bells as wide at every distance", "return at(x, a.mean + z * a.sd, high(z, a.sd));", "return at(x, a.mean + z * one, high(z, a.sd));"],
   ["a ridge that does not sink", "high = (z, sd) => bell(z) * Math.min(1, one / sd);", "high = (z, sd) => bell(z);"],
-  ["a ridge under its own forecast", "at(X(T + h), a.mean, h ? high(0, a.sd) : 0));", "at(X(T + h), a.mean, 0));"],
+  ["a forecast drawn under its own ridge", "(i) => ridge(1 + i / 4, 0)), line", "(i) => { const [x, y] = ridge(1 + i / 4, 0); return [x, y + 6 * s.lift]; }), line"],
   ["a ridge that leaves its picture", "up: 0.5, low: 0.075, past: 1,", "up: 0.62, low: 0, past: 1,"],
   ["today printed as tomorrow", "figure: (s) => ({ text: signed(s.y[DAYS], 1), tone: s.inside", "figure: (s) => ({ text: signed(s.y[DAYS - 1], 1), tone: s.inside"],
   ["ranges drawn at one width", "const r = s.z * s.p.sd[i];", "const r = s.z * s.p.sd[0];"],

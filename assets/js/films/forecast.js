@@ -294,17 +294,16 @@
       p.beam(...was, ...now, { w, core: thin * clamp(s.open * (FAN + 3) - h, 0, 1), glow: 0, heat: 0 });
       was = now;
     }
-    const middle = day.map((a, h) => at(X(T + h), a.mean, h ? high(0, a.sd) : 0));
-    const line = { tone: "ice", k: 0.8 * s.open * dim, w: b.phone ? 1 : 1.4 };
-    p.as("curve").beam(...middle[0], ...middle[1], { ...line, k: line.k * mix(1, 0.3, lift) }).path(middle.slice(1), line);
+    const ridge = (h, z) => { const a = ahead(f, today, h); return at(X(T + h), a.mean + z * a.sd, high(z, a.sd) * Math.min(1, h)); };
+    const crest = each(FAN * 4 - 3, (i) => ridge(1 + i / 4, 0)), line = { tone: "ice", k: 0.8 * s.open * dim, w: b.phone ? 1 : 1.4 };
+    p.as("curve").beam(...at(x0, today), ...crest[0], { ...line, k: line.k * mix(1, 0.3, lift) }).path(crest, line);
     p.as("edge", { from: after ? undefined : null });
     for (const q of [-s.z95, s.z95]) {
-      const rim = each(49, (i) => { const h = i * FAN / 48, a = ahead(f, today, h); return at(X(T + h), a.mean + q * a.sd, h ? high(q, a.sd) : 0); });
-      p.path(rim, { tone: "ice", core: 0.42 * s.open * dim, glow: 0, heat: 0, w: 0.55 });
+      p.path(each(49, (i) => ridge(Math.max(lift, FAN * (i / 48) ** 2), q)), { tone: "ice", core: 0.42 * s.open * dim, glow: 0, heat: 0, w: 0.55 });
     }
     const [left, mean] = at(b.x, f.mu), [now, root] = at(x0, today), [last, floor] = at(X(T + FAN), day[FAN].mean);
-    p.label("mean", left, mean - 6, "average", { quiet: true, up: true, k: seen * (1 - lift) });
-    p.label("level", left - 8 * p.z, mean, "average", { quiet: true, align: "r", mid: true, k: b.small ? 0 : lift });
+    p.label("mean", left, mean - 6, "average", { quiet: true, up: true, k: seen * clamp(1 - 4 * lift, 0, 1) });
+    p.label("level", left - 8 * p.z, mean, "average", { quiet: true, align: "r", mid: true, k: b.small ? 0 : clamp(4 * lift - 3, 0, 1) });
     p.label("now", now, mix(b.foot, root + 16, lift), "today", { align: "c", hot: true });
     p.label("right", mix(b.x + b.w, last + 32, lift), mix(b.foot, floor + 16, lift), "in " + FAN + " days", { align: "r" });
     const rise = clamp(at(0, day[3].mean + s.z95 * day[3].sd)[1], b.y + 12, b.y + b.h - 12);
