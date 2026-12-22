@@ -102,8 +102,53 @@
           <p class="truth__held">All of them on the plane: R&sup2; <b id="truthR">1.000</b>.</p>
           <p class="truth__hint">Press and hold: they all fall on the plane.</p>
         </div>
+        <p class="you__me" id="youMe" aria-hidden="true">You</p>
         <div class="you__grip" id="youGrip" role="slider" tabindex="0" aria-label="Your observation" aria-valuemin="-1.95" aria-valuemax="1.95" aria-valuenow="1.12"></div>
       </div>
+      <section class="day" id="marketBoard" aria-label="Eight stock markets across one day, in İstanbul time">
+        <div class="day__top">
+          <p class="day__say"><b id="daySaid"></b> <span id="dayThen"></span></p>
+          <p class="day__zone">İstanbul time</p>
+          <details class="disclaimer" id="marketDisclaimer">
+            <summary class="disclaimer__summary">Data disclaimer</summary>
+            <div class="disclaimer__body">
+              <h2 class="disclaimer__title">Market data disclaimer</h2>
+              <p>The market figures and session times shown on this page are provided for general information and educational purposes only. They are obtained from third-party sources, are <strong>not real time</strong>, and may be delayed, interrupted, incomplete, or inaccurate.</p>
+              <p>Nothing on this page is investment, financial, legal, or tax advice, nor an offer, solicitation, or recommendation to buy or sell any security or other instrument. No warranty of any kind, express or implied, is given as to the accuracy, completeness, timeliness, or fitness for any purpose of this data.</p>
+              <p>Opening and closing times are the scheduled regular sessions and are shown for reference only: they exclude public holidays, intraday breaks, auctions, and ad-hoc changes, so a market shown as open may not be trading.</p>
+              <p>To the fullest extent permitted by law, Anıl Kaya and anilkaya.org accept no liability for any loss or damage, direct or indirect, arising from use of, or reliance on, this data. Verify every figure with the relevant exchange or your broker before acting on it. Index names and marks are the property of their respective owners.</p>
+            </div>
+          </details>
+        </div>
+        <div class="day__line" id="dayLine" aria-hidden="true"><span class="day__at" id="dayClock"></span></div>
+        <div class="day__marks" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+        <ol class="day__rows" id="dayRows"></ol>
+        <div class="day__foot" id="marketTicker"></div>
+      </section>
+    </section>
+    <section class="room room--lab" id="roomLab" aria-labelledby="roomLabT">
+      <div class="room__say">
+        <h2 class="room__t" id="roomLabT">The Lab</h2>
+        <p class="room__p">Twelve courses, 365 lessons, 84 skills. Each one you learn lights a star.</p>
+        <p class="btns"><a class="btn btn--quiet" href="/lab/">Open the Lab</a></p>
+      </div>
+      <div class="room__see"><canvas class="room__cv" id="roomSky" aria-hidden="true"></canvas></div>
+    </section>
+    <section class="room room--flows" id="roomFlows" aria-labelledby="roomFlowsT">
+      <div class="room__say">
+        <h2 class="room__t" id="roomFlowsT">Flows</h2>
+        <p class="room__p">A terminal for the options market, by invitation.</p>
+        <p class="btns"><a class="btn btn--quiet" href="/flows/">Enter Flows</a></p>
+      </div>
+      <div class="room__see"><canvas class="room__cv" id="roomSurface" aria-hidden="true"></canvas><p class="room__note">Drawn from a formula, not market data.</p></div>
+    </section>
+    <section class="room room--read" id="roomRead" aria-labelledby="roomReadT">
+      <div class="room__say">
+        <h2 class="room__t" id="roomReadT">Articles</h2>
+        <p class="room__p">Nothing is published yet. Until then: twelve ideas, a minute each.</p>
+        <p class="btns"><a class="btn btn--quiet" href="/articles/">Open Articles</a></p>
+      </div>
+      <div class="room__see" id="roomIdeas"></div>
     </section>
   </main>
   <footer class="site-footer">

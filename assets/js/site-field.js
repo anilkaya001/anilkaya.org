@@ -109,15 +109,17 @@
 
   const home = tall ? REST_TALL : REST;
   const S = {
-    W: 0, H: 0, dpr: 1, unit: 1, f: 1, cx: 0, cy: 0, foot: 0, age: 0, t: 0, yaw: 0, pitch: PITCH, dip: 0, dipTo: 0, dipV: 0,
-    me: home.slice(), goal: home.slice(), want: home.slice(), up: 0, dim: 1, k: 1, at: null, edge: EDGE_X, high: REACH_Y, deepest: -REACH_Y, pull: 0, grip: 0, spread: 1, spreadV: 0, held: false, touched: false, r2: 0, from: 0, to: 0, front: 9, on: false, live: null, frames: 0, zones: [], kept: false,
+    W: 0, H: 0, roll: 0, dpr: 1, unit: 1, f: 1, cx: 0, cy: 0, foot: 0, age: 0, t: 0, yaw: 0, pitch: PITCH, dip: 0, dipTo: 0, dipV: 0,
+    me: home.slice(), goal: home.slice(), want: home.slice(), up: 0, dim: 1, k: 1, at: null, edge: EDGE_X, high: REACH_Y, deepest: -REACH_Y, pull: 0, grip: 0, spread: 1, spreadV: 0, squash: 1, manual: false, held: false, touched: false, r2: 0, from: 0, to: 0, front: 9, on: false, live: null, frames: 0, zones: [], kept: false,
   };
   const cam = { c: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] };
   let qx = 0, qy = 0, qd = 1;
 
   function aimCamera() {
     const a = S.yaw, p = S.pitch, ca = Math.cos(a), sa = Math.sin(a), cp = Math.cos(p), sp = Math.sin(p);
-    cam.f = [sa * cp, -sp, ca * cp]; cam.r = [ca, 0, -sa]; cam.u = [sp * sa, cp, sp * ca];
+    const cr = Math.cos(S.roll), sr = Math.sin(S.roll), r = [ca, 0, -sa], u = [sp * sa, cp, sp * ca];
+    cam.f = [sa * cp, -sp, ca * cp];
+    cam.r = r.map((v, i) => v * cr + u[i] * sr); cam.u = u.map((v, i) => v * cr - r[i] * sr);
     cam.c = [-D0 * cam.f[0], -D0 * cam.f[1], -D0 * cam.f[2]];
   }
   function shot(x, y, z) {
@@ -155,12 +157,12 @@
   function geometry() {
     strokes = 0;
     const show = (x) => soft((S.front - x) / 0.5), low = varAt(inv, 0, 0), [x0, y0] = S.me, foot = D[0] + D[1] * x0, h = y0 - foot, tallLamp = 0.3 + Math.abs(h) * 0.6;
-    const here = S.pull, m = S.k;
+    const here = S.pull * S.dim, m = S.k, glow = S.dim;
     let px = 0, py = 0, gx = 0, gy = 0, lx = 0, ly = 0;
     for (let i = 0; i <= SEG; i++) {
       const x = -SHEET.x + 2 * SHEET.x * i / SEG, sure = low / varAt(inv, x, 0), lit = sure * S.r2 * 1.5 + here * 1.5 * (1 + (x - x0) * (x - x0) / (tallLamp * tallLamp)) ** -1.5;
       shot(x, D[0] + D[1] * x, 0);
-      if (i) rod(px, py, qx, qy, 1.15 * m, (0.12 + 1.7 * lit) * show(x), 0.3 * lit * show(x), 2);
+      if (i) rod(px, py, qx, qy, 1.15 * m, (0.12 + 1.7 * lit) * show(x) * glow, 0.3 * lit * show(x) * glow, 2);
       px = qx; py = qy;
       shot(x, F0[0] + F0[1] * x, 0);
       const seen = show(x) * Math.sqrt(sure) * here;
@@ -334,7 +336,7 @@ void main() {
     gl.bindBuffer(gl.ARRAY_BUFFER, obs.b[0]); gl.bufferData(gl.ARRAY_BUFFER, still, gl.STATIC_DRAW);
     const linear = (rgb) => rgb.map(toLinear);
     const white = linear(inkOf(["--white"], "#dfe6f5")), hot = linear(inkOf(["--white-hot"], "#ffffff")), ice = linear(inkOf(["--ice"], "#8dbbff")), iceHot = linear(inkOf(["--ice-hot"], "#d5e6ff")), dark = linear(inkOf(["--lx-void"], VOID));
-    const INK = new Float32Array([...white, ...hot, ...ice]), HOT = new Float32Array([...hot, ...hot, ...iceHot]);
+    const INK = new Float32Array([...white, ...white, ...ice]), HOT = new Float32Array([...hot, ...hot, ...iceHot]);
     let A = null, B = null, stale = true;
     const target = (w, h, format) => {
       const tex = gl.createTexture(), fb = gl.createFramebuffer();
@@ -540,7 +542,7 @@ void main() {
     return { kind: "2d", draw, resize() {}, moved() {} };
   }
 
-  const say = { box: document.getElementById("truth"), n: document.getElementById("truthN"), w: document.getElementById("truthW"), from: document.getElementById("truthFrom"), to: document.getElementById("truthTo"), r2: document.getElementById("truthR"), grip: document.getElementById("youGrip") };
+  const say = { box: document.getElementById("truth"), n: document.getElementById("truthN"), w: document.getElementById("truthW"), from: document.getElementById("truthFrom"), to: document.getElementById("truthTo"), r2: document.getElementById("truthR"), grip: document.getElementById("youGrip"), me: document.getElementById("youMe") };
   const minus = (v, d) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d);
   const count = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ",");
   const set = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
@@ -548,8 +550,10 @@ void main() {
     if (!say.box) return;
     set(say.n, count(N + 1)); set(say.w, count(W0));
     set(say.from, minus(S.from, 3)); set(say.to, minus(S.to, 3)); set(say.r2, minus(S.r2, 3));
-    const mode = S.held || S.spread < 0.5 ? "held" : "free";
+    const mode = S.held || (S.spread < 0.5 && S.squash > 0.5) ? "held" : "free";
+    if (S.pull > 0.5 && !say.box.dataset.on) say.box.dataset.on = "1";
     if (say.box.dataset.mode !== mode) say.box.dataset.mode = mode;
+    if (say.me && S.at) { const right = S.at[0] < S.W - 70, on = S.pull * (1 - soft(S.dip * 4)) * (S.touched ? 0 : 1); say.me.style.transform = "translate(" + (S.at[0] + (right ? 18 : -46)).toFixed(1) + "px," + (S.at[1] - 26).toFixed(1) + "px)"; say.me.style.opacity = on.toFixed(2); }
     if (say.grip && S.at) say.grip.style.transform = "translate(" + (S.at[0] - 22).toFixed(1) + "px," + (S.at[1] - 22).toFixed(1) + "px)";
   }
 
@@ -574,14 +578,17 @@ void main() {
 
   function advance(dt) {
     S.age += dt; S.t += dt;
-    const calm = STILL.matches;
-    const [dip, dipV] = calm ? [S.dipTo, 0] : spring(S.dip, S.dipV, S.dipTo, 9, 1, dt);
+    const calm = STILL.matches || S.kept;
+    const [dip, dipV] = calm ? [STILL.matches ? 0 : S.dipTo, 0] : spring(S.dip, S.dipV, S.dipTo, 9, 1, dt);
     S.dip = dip; S.dipV = dipV;
     const rest = tall ? PITCH_TALL : PITCH;
-    S.pitch = rest - S.dip * 2 * rest + (calm ? 0 : 0.012 * Math.sin(S.t * 0.53));
-    S.yaw = calm ? 0 : BREATH * Math.sin(S.t * 2 * Math.PI / BREATH_S);
-    S.cy = S.cyRest + (S.cyFold - S.cyRest) * S.dip;
-    S.dim = 1 - 0.72 * S.dip;
+    const way = soft(S.dip), alive = calm ? 0 : 1 - way;
+    S.pitch = rest + (-Math.atan(D[2]) - rest) * way + 0.012 * alive * Math.sin(S.t * 0.53);
+    S.yaw = BREATH * alive * Math.sin(S.t * 2 * Math.PI / BREATH_S);
+    S.roll = Math.atan(D[1]) * way;
+    S.cy = S.cyRest + (S.cyFold - S.cyRest) * way;
+    S.dim = 1 - soft((S.dip - 0.82) / 0.18);
+    S.squash = 1 - soft((S.dip - 0.12) / 0.6);
     aimCamera();
     S.front = -2.6 + 5.6 * soft((S.age - 0.2) / 0.95);
     S.pull = soft((S.age - 0.92) / 0.4);
@@ -593,8 +600,9 @@ void main() {
       const near = S.aim || S.keyed ? k : 1 - Math.exp(-dt * 5);
       S.want = [S.want[0] + (S.goal[0] - S.want[0]) * near, S.want[1] + (S.goal[1] - S.want[1]) * near];
     }
-    if (calm) { S.spread = S.held ? 0 : 1; S.spreadV = 0; }
-    else { const [s, v] = spring(S.spread, S.spreadV, S.held ? 0 : 1, S.held ? 11 : 9, S.held ? 0.9 : 0.5, dt); S.spread = Math.max(0, s); S.spreadV = v; }
+    const goal = S.held ? 0 : S.squash;
+    if (calm) { S.spread = goal; S.spreadV = 0; }
+    else { const [s, v] = spring(S.spread, S.spreadV, goal, S.held ? 11 : 9, S.held ? 0.9 : 0.5, dt); S.spread = Math.max(0, s); S.spreadV = v; }
     fit();
     let busy = 0;
     for (let i = 0; i < 3; i++) {
@@ -604,9 +612,8 @@ void main() {
       if (Math.abs(at - F[i]) < 2e-6 && Math.abs(v) < 2e-5) { D[i] = F[i]; V[i] = 0; } else busy = 1;
     }
     S.fresh = false;
-    if (S.held && Math.abs(S.spread) < 1e-4) S.spread = 0;
-    if (!S.held && Math.abs(S.spread - 1) < 1e-4 && Math.abs(S.spreadV) < 1e-3) { S.spread = 1; S.spreadV = 0; }
-    return busy || S.age < ARRIVED + 0.2 || S.spread !== (S.held ? 0 : 1) || Math.abs(S.dip - S.dipTo) > 1e-3 || (S.aim && S.grip < 1);
+    if (Math.abs(S.spread - goal) < 1e-4 && Math.abs(S.spreadV) < 1e-3) { S.spread = goal; S.spreadV = 0; }
+    return busy || S.age < ARRIVED + 0.2 || S.spread !== goal || Math.abs(S.dip - S.dipTo) > 1e-3 || (S.aim && S.grip < 1);
   }
 
   function paint() {
@@ -621,6 +628,13 @@ void main() {
   function place() {
     const W = pin.clientWidth, H = pin.clientHeight;
     if (!W || !H) return;
+    const under = scene.querySelector(".day"), words = pin.querySelector(".hero");
+    S.lift = 0;
+    if (under && words) {
+      const free = H - under.offsetHeight - (box(words, 0)[3] + 12);
+      S.lift = Math.max(0, Math.round(-free));
+      scene.style.setProperty("--lift", S.lift + "px");
+    }
     const dpr = Math.min(window.devicePixelRatio || 1, small ? 2.5 : 2, Math.sqrt((small ? 2.4e6 : 4.2e6) / (W * H)));
     S.W = W; S.H = H; S.dpr = Math.max(0.75, dpr);
     const cw = Math.round(W * S.dpr), ch = Math.round(H * S.dpr);
@@ -634,11 +648,12 @@ void main() {
     S.zones = zones.map((el) => ({ r: box(el), cap: Number(el.dataset.cap) }));
     const hero = pin.querySelector(".hero"), foot = say.box && !say.box.hidden ? box(say.box, 0)[1] : H * 0.86;
     S.cyRest = tall && hero ? (box(hero, 0)[3] + foot) / 2 + H * 0.01 : H * 0.575;
-    S.cyFold = H * 0.62;
+    const day = scene.querySelector(".day"), line = scene.querySelector(".day__line");
+    S.cyFold = day && line ? H - day.offsetHeight + line.offsetTop + line.offsetHeight / 2 + S.lift : H * 0.62;
   }
 
   let raf = 0, last = 0, due = 0;
-  const awake = () => S.on && !document.hidden && !STILL.matches && !S.kept;
+  const awake = () => S.on && !document.hidden && !STILL.matches && !S.kept && !S.manual;
   function tick(now) {
     raf = 0;
     if (!awake()) { last = 0; return; }
@@ -707,6 +722,7 @@ void main() {
   function scrolled() {
     const run = scene.offsetHeight - pin.offsetHeight, y = -scene.getBoundingClientRect().top;
     S.dipTo = run > 8 ? clamp(y / run, 0, 1) : 0;
+    pin.style.setProperty("--gone", soft(S.dipTo * 3.2).toFixed(3));
     if (awake()) wake();
   }
 
@@ -734,6 +750,7 @@ void main() {
     if ("IntersectionObserver" in window) new IntersectionObserver((es) => { S.on = es[es.length - 1].isIntersecting; if (S.on) wake(); }).observe(scene); else { S.on = true; wake(); }
     addEventListener("scroll", scrolled, { passive: true });
     document.addEventListener("visibilitychange", wake);
+    document.addEventListener("site:still", (e) => { S.kept = !!e.detail; if (S.kept) redraw(); else wake(); });
     STILL.addEventListener("change", () => { finish(); redraw(); wake(); });
     addEventListener("pageshow", (e) => { if (e.persisted) { place(); redraw(); } });
     cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; S.on = false; });
@@ -744,11 +761,11 @@ void main() {
   }
 
   cv.field = Object.freeze({
-    seek(sec) { S.kept = true; cancelAnimationFrame(raf); raf = 0; if (sec < S.age) { S.age = 0; S.fell = 0; D[0] = 0.3; D[1] = D[2] = 0; V.fill(0); } while (S.age < sec) advance(Math.min(1 / 60, sec - S.age)); paint(); return this.state(); },
+    seek(sec) { S.manual = true; cancelAnimationFrame(raf); raf = 0; if (sec < S.age) { S.age = 0; S.fell = 0; D[0] = 0.3; D[1] = D[2] = 0; V.fill(0); } while (S.age < sec) advance(Math.min(1 / 60, sec - S.age)); paint(); return this.state(); },
     aim(x, y) { S.aim = x === null ? null : [x, y]; S.grip = 1; },
     hold(on) { S.held = !!on; },
-    run(sec) { S.kept = true; for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60); paint(); return this.state(); },
-    free() { S.kept = false; wake(); },
+    run(sec) { S.manual = true; for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60); paint(); return this.state(); },
+    free() { S.manual = false; wake(); },
     rows: () => ({ xs, ys, zs, n: N, w: W0, me: S.want.slice(), drawn: S.me.slice() }),
     state: () => ({ light: S.light && S.light.kind, n: N, w: W0, age: S.age, from: S.from, to: S.to, r2: S.r2, plane: Array.from(D), fit: Array.from(F), bare: Array.from(F0), spread: S.spread, held: S.held, me: S.want.slice(), at: S.at && S.at.slice(), frames: S.frames, dip: S.dip, awake: awake(), size: [cv.width, cv.height, S.dpr], strokes, zones: S.zones.length, fault: cv.dataset.fault || null }),
   });
