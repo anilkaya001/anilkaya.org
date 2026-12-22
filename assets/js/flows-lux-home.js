@@ -40,6 +40,7 @@
     const about = row.major === true || (Array.isArray(row.tickers) && row.tickers.some((t) => names.has(t)));
     return !WIRES.includes(sourceKey(row.source)) ? (about ? 0 : 1) : NOTICE.test(row.headline) ? 4 : about ? 2 : 3;
   }
+  const tidy = (text) => String(text).replace(/\s+/g, " ").replace(/(?:\s+(?:https?:\/\/|www\.)\S*)+$/i, "").replace(/\s+[-\u2013\u2014|:]+$/, "").trim() || String(text).trim();
   const opening = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5).join(" ");
   function newsPick(rows, names, most) {
     const seen = new Set(), at = (r) => (known(r.createdAtMs) ? r.createdAtMs : -1);
@@ -49,7 +50,7 @@
       .map((x, i) => ({ r: x.r, i, tier: newsTier(x.r, names) })).sort((a, b) => a.tier - b.tier || a.i - b.i).slice(0, most).sort((a, b) => a.i - b.i);
   }
 
-  const pure = Object.freeze({ spreadOut, standing, nth, placeNames, newsTier, newsPick, WIRES, NOTICE });
+  const pure = Object.freeze({ spreadOut, standing, nth, placeNames, newsTier, newsPick, tidy, WIRES, NOTICE });
   if (typeof document === "undefined") { globalThis.__LuxHomeTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux, T = UI && UI.luxTable;
@@ -94,6 +95,7 @@
   const NONE = { unreadable: "could not be read", pending: "is not published yet", empty: "is empty this session", unavailable: "is not on this payload" };
   const none = (host, why, what) => host.replaceChildren(h("p", { class: "hx-none", role: "note", "data-state": why }, h("b", null, DASH), " " + what + " " + (NONE[why] || NONE.unavailable) + "."));
   const missing = (p) => (!p ? "unreadable" : p.status === "pending" ? "pending" : null);
+  const asked = (k) => k in K.R;
 
   const broken = (pts) => { let d = "", pen = false; for (const p of pts) { if (p[1] === null) { pen = false; continue; } d += (pen ? "L" : "M") + f1(p[0]) + " " + f1(p[1]); pen = true; } return d; };
   const lastOf = (a) => { for (let i = a.length - 1; i >= 0; i--) if (isNum(a[i]) !== null) return isNum(a[i]); return null; };
@@ -148,7 +150,9 @@
     if (!host) return;
     const macro = K.ans(K.R.strip), by = new Map(list(macro && macro.strip).filter((x) => x && known(x.v)).map((x) => [x.k, x])), funds = new Map(K.focusRows(FUNDS).filter((v) => v.px !== null).map((v) => [v.t, v]));
     const room = phone() ? STRIP.length : clamp(Math.floor(host.clientWidth / 152), 4, STRIP.length);
-    const shown = STRIP.filter((k) => funds.has(k) || by.has(k)).slice(0, room);
+    const shown = STRIP.filter((k) => funds.has(k) || by.has(k)).slice(0, room), bare = host.querySelector(".hx-none");
+    if (bare) bare.remove();
+    if (!shown.length && asked("strip") && asked("lk")) none(host, missing(K.R.strip) || "unavailable", "The strip of markets");
     host.style.setProperty("--n", String(shown.length || 1));
     const grew = cells.size;
     for (const [k, c] of cells) if (!shown.includes(k)) { c.root.remove(); cells.delete(k); }
@@ -219,6 +223,7 @@
     const st = K.heroState(t, K.S.boardsDay), state = st[0], slot = $("hmTideState");
     slot.replaceChildren(h("span", { class: "hx-stat", "data-state": state === "last" ? "closed" : state, title: st[1] }, state === "pending" ? "" : t && t.readAt && t.session === K.pageDay() ? F.time(t.readAt) : st[2] || st[1]));
     if (!t) {
+      box.dataset.tide = "none";
       put(v, null);
       v.dataset.tone = "silent";
       f1Host.replaceChildren();
@@ -397,6 +402,10 @@
 
   function kpis(o) {
     if (!$("hmKpiBias")) return;
+    for (const id of ["hmKpiBias", "hmKpiBreadth", "hmKpiPc"]) {
+      const why = $(id).dataset.empty, x = why && dial(id, id).x;
+      if (x) { $(id).querySelector(".hm-kpi-v").textContent = DASH; dial(id, id).d.replaceChildren(); x.replaceChildren(h("span", { class: "is-why" }, (NONE[why] || NONE.unavailable).replace(/^is /, ""))); }
+    }
     const tilts = nums(o.tilt), bias = dial("hmKpiBias", "bias"), br = dial("hmKpiBreadth", "breadth"), pc = dial("hmKpiPc", "pc"), big = roomy(), tall = big ? 34 : 16, rugTall = big ? 24 : 10;
     if (o.bias !== null) {
       const m = median(tilts);
@@ -410,7 +419,7 @@
     if (o.pc && isNum(o.pc.now) !== null) {
       const { now, mean, sd, z, run } = o.pc, seen = nums(run).concat(nums([now, mean]));
       const lo = Math.min(...seen, mean !== null && sd !== null ? mean - 2 * sd : Infinity), hi = Math.max(...seen, mean !== null && sd !== null ? mean + 2 * sd : -Infinity), pad = (hi - lo || 0.2) * 0.04;
-      rule(pc.d, { lo: lo - pad, hi: hi + pad, v: now, tone: z === null ? "white" : z > 1 ? "down" : z < -1 ? "up" : "white", k: 0.9, tall, band: mean !== null && sd !== null ? [mean - sd, mean + sd] : null, rug: nums(run).length ? nums(run) : null, rugTall, refs: mean === null ? [] : [{ v: mean, tall: big ? 14 : 7 }], label: "Put to call volume " + F.px(now) + (mean === null ? "" : " against a year's mean of " + F.px(mean)) });
+      rule(pc.d, { lo: lo - pad, hi: hi + pad, v: now, tone: "white", k: 0.9, tall, band: mean !== null && sd !== null ? [mean - sd, mean + sd] : null, rug: nums(run).length ? nums(run) : null, rugTall, refs: mean === null ? [] : [{ v: mean, tall: big ? 14 : 7 }], label: "Put to call volume " + F.px(now) + (mean === null ? "" : " against a year's mean of " + F.px(mean)) });
       words(pc.x, nums(run).length ? nums(run).length + " sessions" : "", z === null ? "" : F.signed(z, 1) + " sd");
     }
   }
@@ -467,7 +476,7 @@
   function boards() {
     for (const [id, p, side, word] of [["hmBull", K.R.lng, "long", "Bullish"], ["hmBear", K.R.sht, "short", "Bearish"]]) {
       const host = $(id + "B"), why = missing(p);
-      if (!host) continue;
+      if (!host || !asked(side === "long" ? "lng" : "sht")) continue;
       define(id, () => { const q = side === "long" ? K.R.lng : K.R.sht; return { title: word, lead: "Names past the dead band on the " + word.toLowerCase() + " board, in the board's rank order.",
         facts: [["Cleared", String(K.poolCount(q) ?? DASH)], ["Scored", isNum(q && q.scored) === null ? null : String(q.scored)], ["Session", q && q.sessionDate ? F.day(q.sessionDate) : DASH], ["Line", "Daily close, 42 sessions"]],
         notes: ["Last, Day and Net premium are read live where the name is on the live roster; a dimmed figure is the board's own session.", "Scores rank attention from \u2212100 to +100. They are not a forecast."] }; });
@@ -487,7 +496,7 @@
   const LD = { src: null };
   function leaders() {
     const host = $("hmLeadersB");
-    if (!host) return;
+    if (!host || !asked("focus")) return;
     const f = K.ans(K.FOCUS.focus), have = GROUPS.map(([id, label]) => [label, list((list(f && f.groups).find((g) => g && g.id === id) || {}).tickers)]).filter(([, tickers]) => tickers.length);
     if (!have.length) { delete tables.hmLeaders; none(host, missing(K.FOCUS.focus) || "unavailable", "The leaders list"); return; }
     const open = inSheet("hmLeaders"), slim = phone() && !open, rank = K.FOCUS.strips && K.FOCUS.strips.rows, at = rank ? K.FOCUS.strips.fields.indexOf("ivRank") : -1, seen = new Set();
@@ -516,7 +525,7 @@
 
   function metals() {
     const host = $("hmMetalsB");
-    if (!host) return;
+    if (!host || !asked("focus")) return;
     const f = K.ans(K.FOCUS.focus), groups = list(f && f.groups).filter((g) => g && g.kind === "metal" && list(g.tickers).length);
     if (!groups.length) { none(host, missing(K.FOCUS.focus) || "unavailable", "The metals list"); return; }
     define("hmMetals", () => ({ title: "Metals", lead: "The fund that leads each metal, read live during the session.", facts: groups.map((g) => [g.label, g.tickers.join(", ")]) }));
@@ -555,7 +564,7 @@
     const say = SE.by === 0 ? (v, tight) => F.signed(v / 1e6, tight || Math.abs(v) >= 9.95e7 ? 0 : 1) : SE.by === 2 ? (v) => F.signed(v / 1e3) : (v, tight) => pct(v, tight || Math.abs(v) >= 0.0995 ? 0 : 1);
     const long = SE.by === 0 ? usdS : SE.by === 2 ? (v) => F.int(v, true) + " contracts" : (v) => pct(v, 1);
     if (host.querySelector(".hx-none")) host.replaceChildren();
-    stage(host, (el, W, H) => ((W - 28) / rows.length < 26 && (H - 8) / rows.length >= 12.4 ? ladder : waterline)(el, W, H, rows, say, long));
+    stage(host, (el, W, H) => ((W - 28) / rows.length < 26 && (H - 8) / rows.length >= 12.4 ? ladder : waterline)(el, W, H, rows, say, long, SE.by === 0 ? usdS : null));
     meta("hmLean", SECT[SE.by][1] || null, SE.by === 0 ? day(b.session) : day(p && p.sessionDate), SE.by === 0 ? late(b) : null);
   }
 
@@ -567,16 +576,16 @@
     s("stop", { offset: 1, "stop-color": hue(tone), "stop-opacity": f3(0.14 + 0.34 * k) }, lg);
     return `url(#${id})`;
   }
-  function ladder(el, W, H, rows, say, long) {
+  function ladder(el, W, H, rows, say, long, unit) {
     const have = rows.filter((r) => r.v !== null), svg = svgIn(el, W, H, sectorSaid(rows, long)), hi = Math.max(0, ...have.map((r) => r.v)), lo = Math.min(0, ...have.map((r) => r.v)), top = Math.max(hi, -lo) || 1;
-    const x0 = 84, x1 = W - 50, zero = Math.round(x0 - lo / ((hi - lo) || 1) * (x1 - x0)) + 0.5, per = (x1 - x0) / ((hi - lo) || 1), pitch = (H - 8) / rows.length;
+    const x0 = 84, x1 = W - 66, zero = Math.round(x0 - lo / ((hi - lo) || 1) * (x1 - x0)) + 0.5, per = (x1 - x0) / ((hi - lo) || 1), pitch = (H - 8) / rows.length;
     s("path", { class: "lx-rule-l", d: `M${zero} 0V${f1(H - 8)}` }, svg);
     rows.forEach((r, i) => {
       const cy = pitch * (i + 0.5), g = s("g", null, svg), tone = toneOf(r.v), k = Math.abs(r.v) / top;
       s("title", { text: sectorTitle(r, long) }, g);
       s("rect", { x: 0, y: f1(cy - pitch / 2), width: W, height: f1(pitch), fill: "transparent" }, g);
       s("text", { class: "lx-tx-2", x: 14, y: f1(cy + 4), text: r.name }, g);
-      s("text", { class: "lx-tx-" + (r.v === null ? "3" : tone === "flat" ? "2" : tone), x: W - 14, y: f1(cy + 4), "text-anchor": "end", text: r.v === null ? DASH : say(r.v) }, g);
+      s("text", { class: "lx-tx-" + (r.v === null ? "3" : tone === "flat" ? "2" : tone), x: W - 14, y: f1(cy + 4), "text-anchor": "end", text: r.v === null ? DASH : unit ? unit(r.v) : say(r.v) }, g);
       if (r.v === null) return;
       const at = zero + r.v * per, tall = Math.min(8, pitch - 5);
       if (Math.abs(at - zero) > 1.5) s("rect", { x: f1(Math.min(at, zero)), y: f1(cy - tall / 2), width: f1(Math.abs(at - zero)), height: f1(tall), fill: glow(svg, tone, k, r.v, 0) }, g);
@@ -612,7 +621,7 @@
       return (a || b || []).filter((p) => p[1] !== null);
     };
     const rows = [["SPY", "white", 0.9], ["QQQ", "ice", 0.3], ["IWM", "flat", 0]].map(([t, tone, k]) => ({ t, tone, k, p: read(t) })).filter((r) => r.p.length > 2);
-    if (!rows.length) { none(host, live || night ? "unavailable" : "pending", "Index volatility"); return; }
+    if (!rows.length) { none(host, live || night ? "unavailable" : "unreadable", "Index volatility"); return; }
     const top = rows[0], iv = (top.p.find((p) => p[0] === 30) || top.p[0])[1], from = idx && idx[top.t] ? idx[top.t] : nightly && nightly[top.t], rv = from ? isNum(from.rv) ?? isNum(from.rv20) : null, rank = idx && idx[top.t] ? isNum(idx[top.t].ivRank) : null;
     define("hmVol", () => ({ title: "Volatility", lead: "Implied volatility by days to expiry for the three index funds.",
       facts: rows.map((r) => [r.t, F.pct((r.p.find((p) => p[0] === 30) || r.p[0])[1], 1) + " at 30 days"]).concat([[top.t + " rank in its year", rank === null ? null : F.pct(rank / 100, 0)], [top.t + " realised, a month", rv === null ? null : F.pct(rv, 1)]]) }));
@@ -648,7 +657,7 @@
   const CH = { flips: [] };
   function changed() {
     const host = $("hmChgB"), p = K.R.track, track = K.ans(p);
-    if (!host) return;
+    if (!host || !asked("track")) return;
     const pts = moved(track), c = track && track.change && typeof track.change === "object" ? track.change : null, cr = (c && c.crossings) || {};
     if (!pts.length) { none(host, missing(p) || "unavailable", "The score record"); meta("hmChg"); return; }
     const flips = pts.filter((q) => q.x === "flipped").sort((a, b) => Math.abs(b.now - b.was) - Math.abs(a.now - a.was));
@@ -661,7 +670,7 @@
     stage(plot, (el, W, H) => field(el, W, H, pts, flips));
     CH.flips = flips;
     sheets("hmChg", (open) => flipTable(host, open ? CH.flips : null));
-    meta("hmChg", flips.length + " of " + (isNum(c && c.comparable) === null ? pts.length : c.comparable), day(c && c.session));
+    meta("hmChg", String(isNum(cr.flipped) ?? flips.length), day(c && c.session));
   }
   function flipTable(host, flips) {
     const old = host.querySelector(".hx-flips");
@@ -702,7 +711,7 @@
   const EV = { today: null, slim: null };
   function reporting(today) {
     const host = $("hmEventsB"), p = K.R.events, ev = K.ans(p);
-    if (!host) return;
+    if (!host || !asked("events")) return;
     EV.today = today;
     const rows = list(ev && ev.rows).filter((r) => r && r.t && isNum(r.im) !== null), hist = (ev && ev.history) || {};
     if (!rows.length) { delete tables.hmEvents; none(host, missing(p) || "empty", "The report calendar"); meta("hmEvents"); return; }
@@ -712,7 +721,7 @@
       const first = !i || rows[i - 1].d !== r.d, row = { t: r.t, d: r.d, im: r.im, mv: isNum((hist[r.t] || {}).mv), first, near: r.d === today };
       return slim && first ? [{ band: when(r.d), t: "band:", d: r.d }, row] : [row];
     });
-    const past = cell.report((r) => ({ im: r.im, past: r.mv }), () => top, { t: "", min: 24, w: "minmax(24px, 1fr)", p: 1 }), said = cell.text((r) => "\u00b1" + F.pct(r.im, 1), { k: "v", t: slim ? "" : "Implied", said: "The move options imply either way", min: 42, w: "42px" });
+    const past = cell.report((r) => ({ im: r.im, past: r.mv }), () => top, { t: "", min: 14, w: "minmax(14px, 1fr)", p: 1 }), said = cell.text((r) => "\u00b1" + F.pct(r.im, 1), { k: "v", t: slim ? "" : "Implied", said: "The move options imply either way", min: 42, w: "42px" });
     const date = { k: "d", t: "", l: true, min: 38, w: "38px", f: (n, r) => { put(n, r.first ? when(r.d) : "\u2060"); attr(n, "data-near", r.near ? "1" : null); } };
     tableIn("hmEvents", { label: "Next reports with the move options imply", key: (r) => r.t + r.d, href: (r) => (r.band ? null : nameHref(r.t)), said: (r) => r.t + " reports " + F.day(r.d) + ", options imply " + F.pct(r.im, 1) + " either way" + (r.mv === null ? "" : ", past median " + F.pct(r.mv, 1)),
       fit: () => { if ((host.clientWidth < 158) !== EV.slim) requestAnimationFrame(() => reporting(EV.today)); },
@@ -722,7 +731,7 @@
 
   function near() {
     const host = $("hmWatchB"), p = K.R.watch, w = K.ans(p), track = K.ans(K.R.track);
-    if (!host) return;
+    if (!host || !asked("watch") || !asked("track")) return;
     const cur = track ? list(track.sessions).length - 1 : -1, all = list(track && track.names).filter((n) => n && known(n.last) && n.lastAt === cur), band = isNum(w && w.deadBand) ?? isNum(track && track.deadBand) ?? 0;
     if (missing(p) && !all.length) { none(host, missing(p), "The watch board"); meta("hmWatch"); return; }
     const inside = K.ranked(list(w && w.rows)).filter((r) => r && r.t).map((r) => ({ t: r.t, s: isNum(r.s), in: true })), names = new Set(inside.map((r) => r.t));
@@ -738,7 +747,7 @@
     fill();
     if (!box.hxRo) { box.hxRo = new ResizeObserver(() => box.hxFill()); box.hxRo.observe(box); }
     box.hxFill = fill;
-    meta("hmWatch", w ? inside.length + (all.length ? " of " + all.length : "") : null, day((w && w.sessionDate) || (track && track.sessionDate)));
+    meta("hmWatch", w ? String(inside.length) : null, day((w && w.sessionDate) || (track && track.sessionDate)));
   }
 
   function spread(el, W, H, scores, band) {
@@ -760,12 +769,12 @@
   function newsRow({ r, tier }) {
     const kind = KIND[tier], wire2 = KIND_SAID[kind];
     const names = K.FOCUS.names || new Set(), t = list(r.tickers).find((x) => names.has(x)) || list(r.tickers)[0] || null, at = known(r.createdAtMs) ? r.createdAtMs : null;
-    const inside = [h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at))), h("span", { class: "hx-n-h" }, r.headline), wire2 ? h("small", { class: "hx-n-s" }, wire2) : null, t ? h("span", { class: "hx-n-m", title: t }, mark(t, 20) || h("b", null, t)) : null];
+    const inside = [h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at))), h("span", { class: "hx-n-h", title: r.headline }, tidy(r.headline)), wire2 ? h("small", { class: "hx-n-s" }, wire2) : null, t ? h("span", { class: "hx-n-m", title: t }, mark(t, 20) || h("b", null, t)) : null];
     return h("li", { "data-kind": kind }, t ? h("a", { class: "hx-n", href: nameHref(t) }, inside) : h("div", { class: "hx-n" }, inside));
   }
   function news() {
     const host = $("hmNewsB"), p = K.R.news, body = K.ans(p);
-    if (!host) return;
+    if (!host || !asked("news")) return;
     const names = K.FOCUS.names || new Set();
     NW.all = newsPick(body && body.rows, names, 60);
     NW.rows = newsPick(body && body.rows, names, 24);

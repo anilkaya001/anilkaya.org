@@ -541,7 +541,7 @@
       },
     ];
     if (BENTO) {
-      kpi("hmKpiBias", defs[0]); kpi("hmKpiBreadth", defs[1]); kpi("hmKpiPc", defs[3]);
+      kpi("hmKpiBias", defs[0]); kpi("hmKpiBreadth", defs[1]); kpi("hmKpiPc", LX ? { ...defs[3], tone: null } : defs[3]);
       if (LX) {
         const hist = pulse && pulse.totalsHistory && pulse.totalsHistory.pcVolume, run = arr(pulse && pulse.totals && pulse.totals.rows).map((r) => (isNum(r && r.callVol) > 0 && isNum(r.putVol) !== null ? r.putVol / r.callVol : null));
         P.ivd.then((u) => {
@@ -596,7 +596,7 @@
 
   function titleFor() {
     const m = UI.freshness.market();
-    const word = (pageDay() || m.expected) === m.today ? "Today" : "Last session";
+    const word = (pageDay() || (LX && !DAY.read && m.open ? m.today : m.expected)) === m.today ? "Today" : "Last session";
     if (word !== DAY.word) {
       DAY.word = word;
       const t = $("fxTitle");
@@ -616,6 +616,10 @@
       el.setAttribute("datetime", day);
       el.textContent = dayLong(day);
       delete el.dataset.empty;
+    } else if (LX) {
+      el.removeAttribute("datetime");
+      el.append(quiet && quiet[0] === "pending" ? "Not published yet" : "Could not be read");
+      if (!quiet || quiet[0] !== "pending") el.append(h("button", { type: "button", class: "hx-again", onclick: () => location.reload() }, "Retry"));
     } else {
       el.removeAttribute("datetime");
       el.append("Session ", mark(quiet ? quiet[0] : "unavailable", "The session " + (quiet ? quiet[1] : "is unknown") + ".", "session"));
