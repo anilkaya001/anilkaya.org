@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { buildField } from "../shared/flows-field-layout.js";
+import { buildField, readField } from "../shared/flows-field-layout.js";
 import { DAY, NIGHT, afterBell, fieldWorld, landed } from "./lib/field-world.mjs";
 import { bootModules } from "./lib/ui-boot.mjs";
 import { applyTransforms } from "./truth/mutants.mjs";
@@ -10,6 +10,7 @@ const FILES = ["flows-field-model.js", "flows-field-read.js", "flows-field-ink.j
 const SOURCE = Object.fromEntries(FILES.map((f) => [f, fs.readFileSync(new URL("../assets/js/" + f, import.meta.url), "utf8")]));
 const boot = (patches = {}) => { const window = { FlowsUI: KERNEL }; for (const f of FILES) new Function("window", patches[f] ? applyTransforms(SOURCE[f], patches[f], f) : SOURCE[f])(window); return window.FlowsUI; };
 const WORLD = fieldWorld({ n: 420, seed: 5 }), SAME = landed(WORLD), LATE = afterBell(WORLD.alerts), PAYLOAD = buildField({ relations: WORLD.relations, universe: WORLD.universe }), PLACED = buildField({ relations: SAME.relations, universe: SAME.universe });
+const PAYLOAD_PAIRS = (() => { const L = readField(PAYLOAD); return PAYLOAD.t.map((_, i) => L.pairs.filter(([a, b]) => a === i || b === i).map(([a, b, r]) => [a === i ? b : a, r]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5).map((q) => q[0])); })();
 const near = (a, b, e = 1e-7) => (Number.isNaN(a) && Number.isNaN(b)) || a === b || Math.abs(a - b) <= e * Math.max(1, Math.abs(a), Math.abs(b));
 const zero = Date.parse(DAY + "T00:00:00Z"), minuteOf = (iso) => (Date.parse(iso) + 3 * 3600e3 - zero) / 60e3, words = (t) => String(t).split(/\s+/).filter(Boolean).length;
 const median = (v) => { const s = v.slice().sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
@@ -102,8 +103,9 @@ function inspect(UI) {
       if (lens.id === "reports") { const low = Math.min(...own.map((x) => x.v)), ties = own.filter((x) => x.v === low), when = low === 1 ? "in one session." : low === 0 ? "this session." : "in " + low + " sessions."; say(b.endsWith(when) && (ties.length > 2 ? b.startsWith(ties.length + " names are next") : ties.every((x) => b.includes(f.t[x.i]))), "headlines: " + at + ": the next to report, ties told: " + b); continue; }
       say(Q.standing(R, 99).length === judged.filter((g) => (lens.id === "vol" ? g.v : Math.abs(g.v)) >= line).length, "headlines: " + at + ": a group stands out only past the line a light must pass: " + Q.standing(R, 99).map((g) => g.v.toFixed(3)));
       if (!far) {
-        const some = judged.length + " groups" + (live ? " read" : ""), none = { move: lit === 0 ? "No name passed a typical day." : lit + " passed a typical day" + (judged.length ? "; of " + some + ", none did." : "."), flow: minute === null ? "Of " + some + ", none leans a tenth to one side." : (lit || "None") + (lit > 1 ? " have" : " has") + " reached a tenth of the day's premium.", dealers: "Of " + some + ", none stands past 3% of volume.", vol: "Of " + some + ", none stands in the upper half of its year.", premium: "Of " + some + ", none stands 20 points apart." }[lens.id];
-        say(b === none, "headlines: " + at + ": where no group passes the line none is named, and it says of how many: " + b + " | " + none);
+        const some = judged.length + " groups" + (live ? " read" : ""), top = own.slice().sort((p, q) => Math.abs(q.v) - Math.abs(p.v) || worth(world, f.t[q.i]) - worth(world, f.t[p.i]))[0], none = { move: lit === 0 ? "No name passed a typical day." : lit === 1 ? f.t[top.i] + " alone passed a typical day: " + sign(top.v, 1) + "." : lit + " passed a typical day; " + f.t[top.i] + " went furthest, " + sign(top.v, 1) + ".", flow: minute === null ? "Of " + some + ", none leans a tenth to one side." : (lit || "None") + (lit > 1 ? " have" : " has") + " reached a tenth of the day's premium.", dealers: "Of " + some + ", none stands past 3% of volume.", vol: "Of " + some + ", none stands in the upper half of its year.", premium: "Of " + some + ", none stands 20 points apart." }[lens.id];
+        say(b === none, "headlines: " + at + ": where no group passes the line none is named, and it says of how many, or which name went furthest: " + b + " | " + none);
+        say(Q.furthest(R) === (lens.id === "move" && lit ? top.i : -1), "headlines: " + at + ": the name the sentence gives is the one the map must name: " + Q.furthest(R));
         continue;
       }
       const lead = far.m.slice().sort((i, j) => worth(world, f.t[j]) - worth(world, f.t[i]) || i - j).slice(0, 2).map((i) => f.t[i]), said = { move: sign(far.v, 1) + " typical days", flow: sign(far.v * 100, 0) + "%" + (minute === null ? "" : " of the day's premium"), vol: "at " + Math.round(far.v), premium: sign(far.v, 0) + " points", dealers: sign(far.v * 100, 1) + "%" }[lens.id];
@@ -162,16 +164,16 @@ function inspect(UI) {
       say(swift ? /^Replay/.test(text) === (minute !== null) : text.endsWith(l.id === "reports" ? " names, counted from Dec 21" : " names, close of Dec 18"), "stamps: a figure of the night keeps its night in a replay, and sessions are counted from today: " + l.id + " at " + minute + ": " + text);
     }
     const rep = Q.reading(A.f, A.m, lens, A.s, 1170), read = Math.max(...WORLD.series.t.map((t) => Math.floor(minuteOf(t))).filter((m) => m <= 1170));
-    say(rep.at === read && Q.stamp(rep, A.m, null, 0).text === "Replay, read at " + tick(read) + " TRT", "stamps: a replayed minute carries the time of its read: " + Q.stamp(rep, A.m, null, 0).text);
+    say(rep.at === read && Q.stamp(rep, A.m, null, 0).text === "Replay of Dec 21, read at " + tick(read) + " TRT", "stamps: a replayed minute carries the day and the time of its read: " + Q.stamp(rep, A.m, null, 0).text);
     const hole = { ...WORLD.series, t: WORLD.series.t.filter((_, k) => k < 6 || k > 9), cols: { ...WORLD.series.cols, px: Object.fromEntries(Object.entries(WORLD.series.cols.px).map(([t, c]) => [t, c.filter((_, k) => k < 6 || k > 9)])), net: Object.fromEntries(Object.entries(WORLD.series.cols.net).map(([t, c]) => [t, c.filter((_, k) => k < 6 || k > 9)])) } }, s = M.sessionOf(DAY, A.w, hole, WORLD.alerts.readAt), sixth = Math.floor(minuteOf(hole.t[5])), soon = Q.reading(A.f, A.m, lens, s, sixth + 19), late = Q.reading(A.f, A.m, lens, s, sixth + 21);
-    say(!soon.late && late.late && Q.stamp(late, A.m, null, 0).text === "No read since " + tick(sixth) + " TRT", "stamps: past twenty minutes without a read it says so: " + Q.stamp(late, A.m, null, 0).text);
+    say(!soon.late && late.late && Q.stamp(late, A.m, null, 0).text === "Replay of Dec 21, no read since " + tick(sixth) + " TRT", "stamps: past twenty minutes without a read it says so: " + Q.stamp(late, A.m, null, 0).text);
   });
 
   attempt("windows in words", () => {
     const total = "$" + (A.w.rows.reduce((a, r) => a + r.p, 0) / 1e6).toFixed(1) + "M", n = A.w.rows.length, at = 1170, some = A.w.rows.filter((r) => r.m <= at);
     say(Q.windowsSaid(A.s, A.w, null) === total + " in the " + n + " largest of " + WORLD.alerts.seen + " flagged windows", "windows in words: the kept are said to be the largest of those seen: " + Q.windowsSaid(A.s, A.w, null));
     say(Q.windowsSaid(A.s, A.w, at) === "$" + (some.reduce((a, r) => a + r.p, 0) / 1e6).toFixed(1) + "M by " + tick(at) + ", in " + some.length + " of the day's " + n + " largest windows", "windows in words: and a minute says how many of them had come: " + Q.windowsSaid(A.s, A.w, at));
-    say(Q.windowsSaid(A.s, A.w, null, true) === total + " in the " + n + " largest of " + WORLD.alerts.seen + " windows" && Q.windowsSaid(A.s, A.w, at, true).endsWith(" by " + tick(at) + ", in " + some.length + " of " + n + " windows"), "windows in words: the phone says the same in one line: " + Q.windowsSaid(A.s, A.w, null, true) + " | " + Q.windowsSaid(A.s, A.w, at, true));
+    say(Q.windowsSaid(A.s, A.w, null, true) === total + " in the " + n + " largest of " + WORLD.alerts.seen + " windows" && Q.windowsSaid(A.s, A.w, at, true).endsWith("M in " + some.length + " of the " + n + " largest windows"), "windows in words: the phone says the same in one line: " + Q.windowsSaid(A.s, A.w, null, true) + " | " + Q.windowsSaid(A.s, A.w, at, true));
     for (const m of [null, 1170, 1300]) {
       const own = A.w.rows.filter((r) => m === null || r.m <= m), raw = new Map(WORLD.alerts.rows.map((r) => [r.oc + "|" + r.spanStart, r])), side = own.reduce((o, r) => { const q = raw.get(r.key), ask = q.askPrem || 0, bid = q.bidPrem || 0; return { up: o.up + (q.cp === "C" ? ask : bid), dn: o.dn + (q.cp === "C" ? bid : ask), all: o.all + q.prem }; }, { up: 0, dn: 0, all: 0 }), lean = Math.round(100 * side.up / (side.up + side.dn)) + "% bullish", base = ", of the " + Math.round(100 * (side.up + side.dn) / side.all) + "% with a side";
       say(Q.leanSaid(A.s, m) === lean + " by convention" + base && Q.leanSaid(A.s, m, true) === lean + base, "windows in words: a lean says of how much: " + Q.leanSaid(A.s, m) + " | " + lean + base);
@@ -188,9 +190,34 @@ function inspect(UI) {
   attempt("faults", () => {
     const own = (o) => Q.troubles(o).map((t) => t.id + (t.retry ? "!" : "")).join(" ");
     say(own({ windows: 5 }) === "" && own({ live: "failed", windows: 5 }) === "live!" && own({ map: "failed", windows: 5 }) === "map!" && own({ placed: "sector", windows: 5 }) === "sector" && own({ mapDay: NIGHT, night: DAY, windows: 5 }) === "days" && own({ windows: 0 }) === "windows", "faults: each says its own line, with a retry where one helps");
-    const lost = ["SYZ999", "SPY", "SPX"].map((t) => Q.troubles({ want: t, windows: 5 }));
-    say(lost.every((l) => l.length === 1 && !l[0].retry && words(l[0].text) <= 14) && lost.map((l) => l[0].text).join("|") === "SYZ999 has no light on this map.|SPY is read with the market, in the middle.|SPX is read with the market, in the middle." && lost.map((l) => l[0].open).join() === "SYZ999,SPY,SPX", "faults: an address for a name without a light says so, and where the name can be read: " + JSON.stringify(lost));
+    const lost = ["SYZ999", "SPY", "SPX"].map((t) => Q.troubles({ want: t, hub: ["SPY"], windows: 5 }));
+    say(lost.every((l) => l.length === 1 && !l[0].retry && words(l[0].text) <= 14) && lost.map((l) => l[0].text).join("|") === "SYZ999 has no light on this map.|SPY is read with the market, in the middle.|SPX has no light; its windows flare in the middle." && lost.map((l) => l[0].open).join() === "SYZ999,SPY,SPX", "faults: an address for a name without a light says so, and where the name can be read: " + JSON.stringify(lost));
     say(Q.troubles({ map: "failed", live: "failed", placed: "sector", mapDay: NIGHT, night: DAY, windows: 0 }).every((t) => words(t.text) <= 14 && /\.$/.test(t.text)), "faults: in plain sentences");
+  });
+
+  attempt("the furthest on either side", () => {
+    const f = A.f, lens = M.lensOf("move"), calm = f.groups.flatMap((g) => g.m), at = (way) => { const move = A.m.now.move.map((v, i) => (calm.includes(i) ? 0 : v * way)); return Q.reading(f, { ...A.m, now: { ...A.m.now, move } }, lens, null, null); }, seen = [1, -1].map(at), most = Array.from(seen[0].values, (v, i) => [Math.abs(v), i]).filter(([v]) => !Number.isNaN(v)).sort((a, b) => b[0] - a[0])[0][1];
+    say(seen.every((R) => Q.furthest(R) === most) && seen[0].values[most] === -seen[1].values[most] && seen.map((R) => Q.headline(R, null, 21)[1]).every((b, k) => b.endsWith(f.t[most] + " went furthest, " + sign(seen[k].values[most], 1) + ".")), "the furthest on either side: the same name whichever way it went: " + seen.map((R) => Q.headline(R, null, 21)[1]));
+  });
+
+  attempt("partners now", () => {
+    const f = A.f, heard = { few: 0, some: 0, all: 0, none: 0 };
+    for (const id of ["move", "flow", "premium", "reports"]) for (const minute of [null, 1170]) {
+      const lens = M.lensOf(id), R = Q.reading(f, A.m, lens, A.s, minute), want = truth(WORLD, f, id, minute), bad = [];
+      for (let i = 0; i < f.n; i++) {
+        const own = PAYLOAD_PAIRS[i], at = own.filter((j) => !Number.isNaN(want[j].now)), v = median(at.map((j) => want[j].now)), said = Q.kinSaid(R, i), enough = at.length * 2 >= own.length;
+        const should = own.length < 2 ? "" : !at.length ? "None of its partners has a figure now." : !enough ? at.length + " of its " + own.length + " partners " + (at.length === 1 ? "is" : "are") + " read, too few for a median." : "Its partners' median is " + lens.say(v) + (at.length < own.length ? ", " + at.length + " of " + own.length + " read." : ".");
+        heard[own.length < 2 || !at.length ? "none" : !enough ? "few" : at.length < own.length ? "some" : "all"]++;
+        if (said !== should || words(said) > 14) bad.push(f.t[i] + ": " + said + " | " + should);
+      }
+      say(bad.length === 0, "partners now: " + id + " at " + minute + ": the median of the partners that have a figure, half of them at least, and how many: " + bad.slice(0, 2));
+    }
+    say(Object.values(heard).every((n) => n > 5), "partners now: the trial meets every case: " + JSON.stringify(heard));
+  });
+
+  attempt("what grey is", () => {
+    const live = Q.reading(A.f, A.m, M.lensOf("move"), A.s, null), night = Q.reading(B.f, B.m, M.lensOf("move"), B.s, null), old = truth(WORLD, A.f, "move", null).filter((w) => Number.isNaN(w.now) && !Number.isNaN(w.old)).length;
+    say(Q.restSaid(live, true) === whole(old) + " in grey, of Dec 18" && Q.restSaid(live, false) === whole(A.f.n - live.count.read) + " others dim" && Q.restSaid(night, true) === "" && Q.restSaid(night, false) === "", "what grey is: a list says how many of its figures are older, and of which day: " + Q.restSaid(live, true));
   });
 
   attempt("which read", () => {
@@ -245,7 +272,7 @@ const wrong = [
   ["a refresh that waits for silence", { [READ]: [["return () => { if (due) return; due = true; later(() => { due = false; run(); }, ms); };", "let turn = 0; return () => { const own = ++turn; later(() => { if (own === turn) run(); }, ms); };"]] }, /drawn at least every second/],
   ["the streamed read kept after the rail falls", { [READ]: [["readOf(streamed) > readOf(polled) ? streamed : polled", "true ? streamed : polled"]] }, /newer one stands/],
   ["an old read replayed as a fresh one", { [READ]: [["minute - at > GAP_MIN", "false"]] }, /past twenty minutes/],
-  ["the replay's minute given as the read's", { [READ]: [['"Replay, read at " + F.tick(R.at)', '"Replay, read at " + F.tick(R.minute)']] }, /time of its read/],
+  ["the replay's minute given as the read's", { [READ]: [['"read at " + F.tick(R.at)', '"read at " + F.tick(R.minute)']] }, /time of its read/],
   ["near zero counted on a side", { [MODEL]: [["line: 0.1, flat: 0.005, near: 0.05,", "line: 0.1, flat: 0.005, near: 0,"]] }, /count is its own|counts are/],
   ["a figure in the other side's colour", { [INK]: [["v > 0 ? S.ink.coolInk : S.ink.warmInk", "(v > 0) === (lens.kind === \"gamma\") ? S.ink.coolInk : S.ink.warmInk"]] }, /colour of its lights/],
   ["a stamp that counts more names than the sentence", { [READ]: [["{ text: names(R.count.read) + \" live, \" + F.time(at), kind: \"live\" }", "{ text: names(m.liveN + 1) + \" live, \" + F.time(at), kind: \"live\" }"]] }, /own verdict/],
@@ -260,7 +287,15 @@ const wrong = [
   ["a group inside the line called the furthest", { [READ]: [["judged(R).filter((g) => past(R, g.v))", "judged(R)"]] }, /past the line a light must pass/],
   ["a lean without its base", { [READ]: [["(sided > 0.995 ?", "(true ?"]] }, /of how much/],
   ["an address for a name off the map left unanswered", { [READ]: [["if (o.want) out.push", "if (o.wants) out.push"]] }, /without a light says so/],
-  ["the market's own funds called missing", { [READ]: [["M.HUB_NAMES.includes(o.want) ?", "o.want === null ?"]] }, /without a light says so/],
+  ["the market's own funds called missing", { [READ]: [["(o.hub || []).includes(o.want) ?", "o.want === null ?"]] }, /without a light says so/],
+  ["an index said to be read that is not", { [READ]: [["(o.hub || []).includes(o.want) ?", "M.HUB_NAMES.includes(o.want) ?"]] }, /without a light says so/],
+  ["the furthest name by its sign", { [READ]: [["Math.abs(v) - Math.abs(R.values[a]) ||", "v - R.values[a] ||"]] }, /whichever way it went/],
+  ["a name given and not asked of the map", { [READ]: [["!R.values.some((v) => past(R, v)) ? -1 : utmost(R)", "true ? -1 : utmost(R)"]] }, /whichever way it went/],
+  ["a median from two partners of five", { [READ]: [["own.length > 1 && at.length * 2 >= own.length", "own.length > 1 && at.length > 0"]] }, /half of them at least/],
+  ["partners' older figures in tonight's median", { [READ]: [["at = own.filter((j) => R.state[j] === READ);\n    return { of", "at = own.filter((j) => R.state[j] !== NONE);\n    return { of"], ["M.middle(at.map((j) => R.values[j])) : null", "M.middle(at.map((j) => (R.state[j] === READ ? R.values[j] : R.past[j]))) : null"]] }, /partners that have a figure/],
+  ["the largest windows called the day's on a phone", { [READ]: [['(cut ? " largest windows" : " flagged windows"); }', '(brief ? " windows" : cut ? " largest windows" : " flagged windows"); }']] }, /phone says the same/],
+  ["a replay without its day", { [READ]: [['"Replay of " + F.day(R.rep.day || m.day || "") + ", "', '"Replay, "']] }, /the day and the time of its read/],
+  ["a list that never says what its grey is", { [READ]: [['asList ? (held ?', 'asList ? (false ?']] }, /what grey is/],
   ["the end of the replay a view of its own", { [READ]: [["minute < session.end ? M.replayAt", "minute <= session.end ? M.replayAt"]] }, /resting view/],
 ];
 for (const [name, patches, expect] of wrong) {

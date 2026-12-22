@@ -14,8 +14,8 @@
 
   const S = {
     READ, field: null, uni: null, env: null, night: null, streamed: null, clock: null, cols: null, live: null, m: null, windows: null, session: null, series: null, lead: null,
-    lens: "move", lensNow: M.lensOf("move"), view: "map", filter: null, sel: -1, hover: -1, trace: -1, rest: -1, want: null, minute: null, mark: "now", playing: false, zGoal: 1,
-    reads: new Map(), ranks: new Map(), R: null, packs: [], packAt: [], sectorAt: [], hub: [], hubDay: "", tops: new Set(), stay: new Set(), placed: [],
+    lens: "move", lensNow: M.lensOf("move"), view: "map", filter: null, sel: -1, hover: -1, trace: -1, rest: -1, want: null, due: null, minute: null, mark: "now", playing: false, zGoal: 1,
+    reads: new Map(), ranks: new Map(), R: null, packs: [], told: -1, packAt: [], sectorAt: [], hub: [], hubDay: "", tops: new Set(), stay: new Set(), placed: [],
     cam: { x: 0, y: 0, z: 1 }, fit: null, v: null, spot: null, shape: "", W: 0, H: 0, dpr: 1, min: 1.2, small: false, big: false, rects: [],
     look: null, sure: null, flow: null, seq: 0, ties: null, flares: [], embers: [], warm: [], arrivals: [], loud: Infinity, paints: 0, ink: null, inkX: null, sign: "", turn: 0, inks: 0, loudly: false, painter: null, faults: {},
   };
@@ -74,6 +74,7 @@
   function gather() {
     const R = S.R = readingOf(S.lens), lens = S.lensNow = R.lens;
     S.packs = S.filter ? [] : Q.standing(R, S.small ? 2 : PACKS).map((g) => ({ k: g.k, name: Q.pack(R, g), said: lens.say(g.v), part: Q.part(g, S.small), v: g.v }));
+    S.told = S.filter ? -1 : Q.furthest(R);
     S.hub = Q.hubSaid(R);
     S.hubDay = R.live ? "" : F.day(S.m.day || "");
     S.tops = new Set(M.standouts(lens, R.values, (i) => R.state[i] === READ && inside(i), S.field.r, (M.signedKind(lens) ? 2 : 4) / (S.small ? 2 : 1)).flat());
@@ -202,16 +203,13 @@
     const out = [], f = S.field, core = Math.min(f.hub * S.spot.A * S.v.s, f.hub * S.spot.B * S.v.s) * 1.02;
     out.push({ x: 0, y: 0, r: core, w: 1, rgb: S.ink.quiet, a: 0.3 });
     for (const e of S.embers) { const mid = e.i === f.n, r = flareR(e.p) * 1.9 + 4; out.push({ x: mid ? 0 : S.spot.x[e.i], y: mid ? 0 : S.spot.y[e.i], r: mid ? Math.max(core * 1.25, r) : r, w: 0, glow: true, ember: true, rgb: leanInk(e.lean), a: (mid ? 0.22 : 0.66) * e.heat * (S.sel >= 0 && e.i !== S.sel ? 0.4 : 1) }); }
-    S.flares = [];
-    const flare = (r, age) => {
-      if (r.i < 0 && !r.hub) return;
-      const mid = r.i < 0, x = mid ? 0 : S.spot.x[r.i], y = mid ? 0 : S.spot.y[r.i], top = flareR(r.p), k = 1 - Math.pow(1 - age, 3), lean = M.leanOf(r), rad = mid ? Math.sqrt(core * core + top * top * 4 * k) : top * (0.5 + 0.5 * k);
-      out.push({ x, y, r: rad, w: mid ? 2.2 : 1.6, rgb: leanInk(lean), a: Math.pow(1 - age, 1.4) });
-      if (!mid) out.push({ x, y, r: rad * 1.8, w: 0, glow: true, rgb: leanInk(lean), a: 0.9 * Math.pow(1 - age, 2) });
-      S.flares.push({ key: r.key, i: r.i, x, y, r: rad, age, lean, said: r.p >= S.loud ? r.t + " " + F.money(r.p, false, 1) : null });
-    };
-    if (S.minute !== null && S.session) for (const e of M.flaresAt(S.session, S.minute)) flare(e.r, e.age);
-    for (const a of S.arrivals) if (now >= a.t0) flare(a.r, clamp((now - a.t0) / 1900, 0, 1));
+    const live = [...(S.minute !== null && S.session ? M.flaresAt(S.session, S.minute) : []), ...S.arrivals.filter((a) => now >= a.t0).map((a) => ({ r: a.r, age: clamp((now - a.t0) / 1900, 0, 1) }))], hub = M.ringOf(live.filter((e) => e.r.i < 0 && e.r.hub)), round = hub ? Math.sqrt(core * core + flareR(hub.p) ** 2) : 0;
+    if (hub) out.push({ x: 0, y: 0, r: round, w: 2.2, rgb: leanInk(hub.lean), a: Math.pow(1 - hub.age, 1.4) });
+    S.flares = live.filter((e) => e.r.i >= 0 || e.r.hub).map(({ r, age }) => {
+      const mid = r.i < 0, x = mid ? 0 : S.spot.x[r.i], y = mid ? 0 : S.spot.y[r.i], lean = M.leanOf(r), rad = mid ? round : flareR(r.p) * (1 - 0.5 * Math.pow(1 - age, 3));
+      if (!mid) out.push({ x, y, r: rad, w: 1.6, rgb: leanInk(lean), a: Math.pow(1 - age, 1.4) }, { x, y, r: rad * 1.8, w: 0, glow: true, rgb: leanInk(lean), a: 0.9 * Math.pow(1 - age, 2) });
+      return { key: r.key, i: r.i, x, y, r: rad, age, lean, said: r.p >= S.loud ? r.t + " " + F.money(r.p, false, 1) : null };
+    });
     const ring = (i, pad, w, al) => { if (i >= 0) out.push({ x: S.spot.x[i], y: S.spot.y[i], r: Math.max(S.min, S.look.rad[i] * S.v.k) + pad, w, rgb: S.ink.white, a: al }); };
     if (S.hover !== S.sel) ring(S.hover, 4, 1.25, 0.75);
     ring(S.sel, 5, 1.75, 0.95);
@@ -294,7 +292,7 @@
     if (crown && S.R && !$("fldTop").hidden) crown.paint(S.R, inside);
     if (i < 0) { hand.paint(null); return; }
     const R = readingOf("move"), near = ([j, r], way) => ({ i: j, t: f.t[j], r: r * way });
-    hand.paint({ t: f.t[i], lens: S.lens, unit: S.lensNow.label, at: (j) => ({ ...readAs(j, S.lensNow), lens: S.lensNow }), px: R.px[i], chg: R.chg[i], place: placeOf(i), stamp: whenOf(i), of: (lens) => readAs(i, lens), partners: f.partners[i].map((p) => near(p, 1)), against: f.against[i].map((p) => near(p, -1)), near: Q.company(f, S.spot, i), night: nightly() });
+    hand.paint({ t: f.t[i], lens: S.lens, unit: S.lensNow.label, at: (j) => ({ ...readAs(j, S.lensNow), lens: S.lensNow }), px: R.px[i], chg: R.chg[i], place: placeOf(i), stamp: whenOf(i), of: (lens) => readAs(i, lens), partners: f.partners[i].map((p) => near(p, 1)), against: f.against[i].map((p) => near(p, -1)), kin: Q.kinSaid(S.R, i), near: Q.company(f, S.spot, i), night: nightly() });
   }
 
   const sizeSaid = () => (byFlow() ? "Area is the session's option premium." : S.field.size && S.field.size.floor > 0 ? "Area is market value; the smallest light is " + F.money(S.field.size.floor, false, 0) + " or less." : "Area is market value.");
@@ -306,15 +304,15 @@
     if (said.textContent !== a + (b ? " " + b : "")) said.replaceChildren(...rich(a), b ? h("span", null, " ", rich(b)) : "");
     if (!stamp.firstChild) stamp.append(h("span"), h("span", { class: "fld-rest" }));
     set(stamp.firstChild, st.text);
-    const rest = R.count.held + R.count.none;
-    set(stamp.lastChild, R.today && !R.late && rest ? ". " + F.int(rest) + " others dim" : "");
+    const rest = Q.restSaid(R, S.view === "list");
+    set(stamp.lastChild, rest ? ". " + rest : "");
     stamp.dataset.kind = st.kind;
     stamp.title = st.text;
     if (next) wake2 = setTimeout(words, Math.min(next - now + 250, 600000));
   }
   let told = null;
   function notes() {
-    const f = S.field, own = Q.troubles({ want: S.want, map: S.faults.map, live: S.faults.live, placed: f && f.truth && f.truth.pairs === 0 ? "sector" : null, mapDay: f ? f.day : null, night: S.m ? S.m.night : null, windows: S.lead && S.lead.status === "ok" && S.windows ? S.windows.rows.length : null }), text = own.map((o) => o.text).join(" ");
+    const f = S.field, own = Q.troubles({ want: S.want, hub: S.small ? M.HUB_FUNDS.slice(0, 1) : M.HUB_FUNDS, map: S.faults.map, live: S.faults.live, placed: f && f.truth && f.truth.pairs === 0 ? "sector" : null, mapDay: f ? f.day : null, night: S.m ? S.m.night : null, windows: S.lead && S.lead.status === "ok" && S.windows ? S.windows.rows.length : null }), text = own.map((o) => o.text).join(" ");
     if (text === told) return;
     told = text;
     const box = $("fldNotes");
@@ -360,7 +358,7 @@
   const tell = (lead) => { status.textContent = (lead || S.R.key + ". ") + $("fldSaid").textContent + (told ? " " + told : ""); };
 
   const markOf = (m) => { if (m === null) return "now"; const r = M.readAtMinute(S.session, m); return r ? r.m + (m - r.m > Q.GAP_MIN ? "l" : "") : "no" + Math.floor(m); };
-  const clock = () => { if (S.session) bar.paint({ minute: S.minute, playing: S.playing, said: Q.windowsSaid(S.session, S.windows, S.minute, BRIEF.matches), lean: Q.leanSaid(S.session, S.minute, BRIEF.matches) }); };
+  const clock = () => { if (S.session) bar.paint({ minute: S.minute, playing: S.playing, said: Q.windowsSaid(S.session, S.windows, S.minute, BRIEF.matches), lean: Q.leanSaid(S.session, S.minute, BRIEF.matches), day: F.day(S.session.day) }); };
   function setMinute(m, o = {}) {
     if (!S.session) return;
     const to = m === null || m >= S.session.end - 0.01 ? null : Math.max(m, S.session.open), mark = markOf(to), turn = mark !== S.mark || o.force;
@@ -408,7 +406,7 @@
     $("fldList").hidden = to !== "list";
     if (sides.index() !== (to === "list" ? 1 : 0)) sides.pick(to === "list" ? 1 : 0);
     $("fldViewB").setAttribute("aria-pressed", String(to === "list"));
-    if (to === "list") { play(false); cancelAnimationFrame(raf); raf = 0; jobs.clear(); if (S.m) { S.look = S.sure; table(); } }
+    if (to === "list") { play(false); cancelAnimationFrame(raf); raf = 0; jobs.clear(); if (S.m) { S.look = S.sure; table(); words(); } }
     else if (S.field && S.m) { measure(); redraw(0); refit(0); wake(); }
     keep();
   }
@@ -417,7 +415,7 @@
   function keep() {
     clearTimeout(kept);
     kept = setTimeout(() => {
-      const text = M.writeHash({ lens: S.lens, v: S.view, z: S.cam.z, c: [S.cam.x, S.cam.y], s: S.sel >= 0 ? S.field.t[S.sel] : S.want || null, m: S.minute, f: S.filter ? S.filter.map((q) => q * 100) : null }), url = location.pathname + location.search + text;
+      const text = M.writeHash({ lens: S.lens, v: S.view, z: S.cam.z, c: [S.cam.x, S.cam.y], s: S.sel >= 0 ? S.field.t[S.sel] : S.want || null, m: S.minute === null ? S.due : S.minute, f: S.filter ? S.filter.map((q) => q * 100) : null }), url = location.pathname + location.search + text;
       if (url !== location.pathname + location.search + location.hash) history.replaceState(null, "", url);
     }, 220);
   }
@@ -429,6 +427,7 @@
     const i = o.s ? S.field.at.get(o.s) : undefined;
     S.want = o.s && i === undefined ? o.s : null;
     notes();
+    S.due = S.session ? null : o.m;
     if (S.session && (o.m !== null || S.minute !== null)) setMinute(o.m, { ms: first ? 0 : 260 });
     redraw(first ? 0 : 260);
     select(i === undefined ? -1 : i);
@@ -666,7 +665,7 @@
       ].filter(Boolean)) : null,
       p("A line joins a name to its five closest partners."),
       head("The replay"),
-      p("A flare is a flagged window, its area the premium, five pixels at least. Its glow fades over a quarter of an hour. Index and index-fund windows flare at the centre."),
+      p("A flare is a flagged window, its area the premium, five pixels at least. Its glow fades over a quarter of an hour. Index and index-fund windows are one ring around the market."),
       w && w.rows.length ? p((w.full ? "It holds the day's " + F.int(w.rows.length) + " largest flagged windows, each " + F.money(w.floor, false, 1) + " or more." : "It holds every flagged window read so far, " + F.int(w.rows.length) + ".") + (w.off.length ? " " + Q.names(w.off.length) + " in them " + (w.off.length === 1 ? "is" : "are") + " not on the field: " + w.off.slice(0, 6).join(", ") + (w.off.length > 6 ? " and " + F.int(w.off.length - 6) + " more" : "") + "." : "")) : null,
     ), col(
       head("What the colour says"),
@@ -706,7 +705,7 @@
     record();
   }
   function record() {
-    const sent = UI.rt && typeof UI.rt.alerts === "function" && UI.rt.feeds("fl") ? UI.rt.alerts().rows || [] : [], windows = M.windowsOf(S.field, M.withSent(S.lead, sent, S.m.day)), day = windows.day || S.m.day, readAt = windows.readAt && S.readAt > windows.readAt ? S.readAt : windows.readAt || (sent.length ? S.readAt : null);
+    const sent = UI.rt && typeof UI.rt.alerts === "function" && UI.rt.feeds("fl") ? UI.rt.alerts().rows || [] : [], windows = M.windowsOf(S.field, M.withSent(S.lead, sent, S.m.day), S.m.day), day = windows.day || S.m.day, readAt = windows.readAt && S.readAt > windows.readAt ? S.readAt : windows.readAt || (sent.length ? S.readAt : null);
     S.windows = windows;
     S.session = day && windows.rows.length ? M.sessionOf(day, windows, S.series, readAt, HALF.has(day) ? 210 : 390, S.m.same) : null;
     const sorted = windows.rows.map((r) => r.p).sort((a, b) => b - a);
@@ -760,7 +759,7 @@
         if (env) S.env = env;
         if (night || !S.night) S.night = night;
         clearTimeout(soon);
-        if (first) begin(); else { join(); show(false); const m = M.readHash(location.hash).m; if (m !== null && S.minute === null && !again) setMinute(m, { ms: 0 }); tell(); }
+        if (first) begin(); else { const m = S.due; S.due = null; join(); show(false); if (m !== null && S.minute === null) setMinute(m, { ms: 0 }); else keep(); tell(); }
         follow();
       });
     });

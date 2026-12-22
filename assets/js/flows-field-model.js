@@ -170,10 +170,10 @@
   }
 
   const WINDOWS_HELD = 180;
-  function windowsOf(field, payload) {
+  function windowsOf(field, payload, since = null) {
     const day = payload && typeof payload.sessionDate === "string" ? payload.sessionDate : payload && typeof payload.session === "string" ? payload.session : null;
     const out = { day, rows: [], seen: payload && real(payload.seen) ? payload.seen : null, readAt: payload && payload.readAt ? payload.readAt : null, cap: payload && payload.cap > 0 ? payload.cap : WINDOWS_HELD, floor: null, full: false, off: [], dropped: 0 };
-    if (!day || !payload || !Array.isArray(payload.rows)) return out;
+    if (!day || !payload || !Array.isArray(payload.rows) || (since && day < since)) return out;
     const kept = new Map();
     for (const r of payload.rows) {
       const split = F.askSplit(r), m = r ? F.axis(r.spanStart, day) : null, call = r && String(r.cp || "").toUpperCase().startsWith("C"), put = r && String(r.cp || "").toUpperCase().startsWith("P");
@@ -254,7 +254,7 @@
       if (k >= 0 && Array.isArray(net) && real(net[k]) && m.prem[i] > 0) flow[i] = clamp(net[k] * (scale.net || 0) / m.prem[i], -1, 1);
     }
     for (const t of HUB_FUNDS) { const own = m.hub[t], now = priceAt(t), from = own ? lastClose(own.px, own.chg) : NaN; if (now > 0 && from > 0) hub[t] = { px: now, chg: now / from - 1 }; }
-    return { k, at: read ? read.m : null, px, chg, move, flow, hub };
+    return { k, day: session.day, at: read ? read.m : null, px, chg, move, flow, hub };
   }
 
   const FLARE_MIN = 10, EMBER_MIN = 15;
@@ -262,6 +262,13 @@
     const out = [];
     for (let k = upTo(session, minute) - 1; k >= 0 && minute - session.rows[k].m < FLARE_MIN; k--) out.push({ r: session.rows[k], age: (minute - session.rows[k].m) / FLARE_MIN });
     return out;
+  }
+
+  function ringOf(own) {
+    if (!own.length) return null;
+    const e = { p: 0, up: 0, dn: 0, age: 1 };
+    for (const { r, age } of own) { const left = 1 - age; e.p += r.p * left; e.up += r.up * left; e.dn += r.dn * left; e.age = Math.min(e.age, age); }
+    return { p: e.p, age: e.age, lean: leanOf(e) };
   }
 
   function embersAt(field, session, minute) {
@@ -374,7 +381,7 @@
       return false;
     };
     const put = (r) => each(r, (c) => { const own = grid.get(c); if (own) own.push(r); else grid.set(c, [r]); return false; });
-    const near = (r) => ({ x: r.x - WORD_GAP, y: r.y - gap, w: r.w + WORD_GAP * 2, h: r.h + gap * 2 }), touch = (r, o, it) => { const g = o.word && it.soft ? WORD_GAP : gap; return r.x < o.x + o.w + g && o.x < r.x + r.w + g && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap; };
+    const near = (r) => ({ x: r.x - WORD_GAP, y: r.y - gap, w: r.w + WORD_GAP * 2, h: r.h + gap * 2 }), touch = (r, o, it) => { const g = o.word && (it.soft || it.kind === "name") ? WORD_GAP : gap; return r.x < o.x + o.w + g && o.x < r.x + r.w + g && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap; };
     const hits = (r, it, over) => each(near(r), (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !over)) && touch(r, o, it)));
     const hidden = (r, it) => {
       const met = new Set();
@@ -392,7 +399,7 @@
         if (least === 0) break;
       }
       if (!best) return false;
-      put({ x: best.x, y: best.y, w: best.w, h: best.h, word: it.soft === true });
+      put({ x: best.x, y: best.y, w: best.w, h: best.h, word: it.soft === true || it.kind === "name" });
       out.push(best);
       return true;
     };
@@ -534,7 +541,7 @@
   window.FlowsUI = Object.freeze(Object.assign({}, UI, {
     fieldModel: Object.freeze({
       LENSES, LEAN, FLARE_MIN, EMBER_MIN, ZOOM_MAX, ZOOM_MIN, HUB_NAMES, HUB_FUNDS, lensOf, signedKind, swift, rising, strengthOf, heatOf, decode, unpackInts, unpackPairs, columns, liveRows, measures,
-      ranked, middle, windowsOf, withSent, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, nearestTo, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, coreOf, behind, frameOf, standouts, within,
+      ranked, middle, windowsOf, withSent, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, ringOf, embersAt, flowRadii, nudge, nearestTo, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, coreOf, behind, frameOf, standouts, within,
       readHash, writeHash, find, sectorName, clamp, mix, soft, real,
     }),
   }));

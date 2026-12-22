@@ -304,6 +304,22 @@ function inspect(UI) {
     say(seat({}) === 0 && seat({ dear: 4 }) === 1, "labels: a word that must lie over a light takes the dark one before the lit: " + [seat({}), seat({ dear: 4 })]);
   });
 
+  attempt("a morning before its first windows", () => {
+    const old = M.windowsOf(f, AL, "2026-12-22"), own = M.windowsOf(f, AL, DAY), later = M.windowsOf(f, AL, "2026-12-18");
+    say(old.rows.length === 0 && old.day === DAY && own.rows.length === W.rows.length && later.rows.length === W.rows.length, "a morning before its first windows: yesterday's are not replayed under today's prices: " + [old.rows.length, own.rows.length, later.rows.length]);
+  });
+
+  attempt("one ring at the market", () => {
+    const row = (p, up, dn, age) => ({ r: { p, up, dn }, age }), own = [row(8e6, 8e6, 0, 0.5), row(4e6, 0, 4e6, 0.25), row(1e6, 0, 0, 0.1)], ring = M.ringOf(own), left = 8e6 * 0.5 + 4e6 * 0.75 + 1e6 * 0.9;
+    say(near(ring.p, left) && ring.age === 0.1 && ring.lean === 0 && near(M.ringOf(own.slice().reverse()).p, left) && M.ringOf([]) === null, "one ring at the market: its premium is what is left of every window that flares: " + JSON.stringify(ring));
+    say(M.ringOf([row(9e6, 9e6, 0, 0.2), row(1e6, 0, 1e6, 0.2)]).lean === 1 && M.ringOf([row(9e6, 0, 9e6, 0.2), row(1e6, 1e6, 0, 0.2)]).lean === -1, "one ring at the market: and its colour the lean of the sum");
+  });
+
+  attempt("two names on one line", () => {
+    const at = (x) => [[x, 40]], a = { key: "ta", kind: "name", must: true, w: 40, h: 16, at: at(40) }, b = (x) => ({ key: "tb", kind: "name", w: 40, h: 16, at: [[x, 40], [x, 90]] }), seat = (x) => M.declutter([a, b(x)], [], 400, 200).find((o) => o.key === "tb").side;
+    say(seat(84) === 1 && seat(90) === 1 && seat(92) === 0, "two names on one line: they stand eleven pixels apart, or one goes to another line: " + [84, 90, 92].map(seat));
+  });
+
   attempt("address", () => {
     const full = { lens: "vol", v: "list", z: 3.25, c: [120, -44], s: "SYA101", m: 1201, f: [12.5, 80] }, text = M.writeHash(full);
     say(text === "#lens=vol&v=list&z=3.25&c=120,-44&s=SYA101&m=1201&f=12.5,80", "address: written: " + text);
@@ -362,7 +378,11 @@ const wrong = [
   ["an arrow that goes up for down", [["ArrowUp: [0, -1], ArrowDown: [0, 1]", "ArrowUp: [0, 1], ArrowDown: [0, -1]"]], /arrow|other way/],
   ["labels allowed to touch", [["r.x < o.x + o.w + g && o.x < r.x + r.w + g", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
   ["a sector's name among another's lights", [["190 * (1 - own / near)", "0"], ["price = far * (small ? 1.9 : 1.1 * Math.min(1, 0.9 / view.k))", "price = far * 0.2"]], /lights around a sector's name|stands by its own names/],
-  ["two labels read as one string", [["const g = o.word && it.soft ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
+  ["two labels read as one string", [["const g = o.word && (it.soft || it.kind === \"name\") ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
+  ["a partner's name run into the figure in hand", [["const g = o.word && (it.soft || it.kind === \"name\") ? WORD_GAP : gap;", "const g = o.word && it.soft ? WORD_GAP : gap;"]], /two names on one line/],
+  ["yesterday's windows under today's prices", [["|| (since && day < since)) return out;", ") return out;"]], /not replayed under today's/],
+  ["the largest index window for all of them", [["e.p += r.p * left;", "e.p = Math.max(e.p, r.p * left);"]], /one ring at the market/],
+  ["a ring that keeps what has faded", [["const left = 1 - age;", "const left = 1;"]], /one ring at the market/],
   ["labels off the edge", [["if (r.x < ex || r.y < ey || r.x + r.w > W - ex || r.y + r.h > H - ey || hits(r, it, over)) continue;", "if (hits(r, it, over)) continue;"]], /labels/],
   ["a name in the map's fading edge", [["if (r.x < ex || r.y < ey || r.x + r.w > W - ex || r.y + r.h > H - ey || hits", "if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits"]], /labels/],
   ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !over))", "(o.of !== undefined && o.of !== it.key && !over)"]], /labels/],

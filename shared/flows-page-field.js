@@ -73,7 +73,7 @@ export function fieldBody(glyph, now = Date.now()) {
     </div>
     <section class="ui-card fld-time" id="fldTime" aria-label="The session" hidden>
       <button type="button" class="fld-play" id="fldPlay" aria-label="Replay the session">${PLAY}</button>
-      <div class="fld-clock"><output id="fldClock" for="fldAt"></output><button type="button" class="ui-more" id="fldNow" hidden>Back to now</button></div>
+      <div class="fld-clock"><output id="fldClock" for="fldAt"></output><small id="fldDay"></small><button type="button" class="ui-more" id="fldNow" hidden>Back to now</button></div>
       <div class="fld-track" id="fldTrack"><div class="fld-bars" id="fldBars" aria-hidden="true"></div><input type="range" id="fldAt" min="0" max="390" step="1" value="390" aria-label="Minute of the session"><div class="fld-hours" id="fldHours" aria-hidden="true"></div></div>
       <p class="fld-sum"><span id="fldSum"></span><span id="fldLean"></span></p>
     </section>

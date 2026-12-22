@@ -83,7 +83,7 @@
         x.globalCompositeOperation = "source-over";
         x.globalAlpha = 1;
         x.clearRect(0, 0, v.W, v.H);
-        x.globalCompositeOperation = "lighter";
+        x.globalCompositeOperation = "screen";
         discs(sc.discs, v, true);
         for (let i = 0; i < n; i++) {
           const g = glow[i] * alpha[i];
@@ -240,7 +240,7 @@ void main(){
       gl.bindVertexArray(rings.vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, own.length);
     };
-    const add = () => gl.blendFunc(gl.ONE, gl.ONE), over = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const add = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR), over = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     return {
       kind: "gl",
       paint(sc) {

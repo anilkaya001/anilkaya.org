@@ -48,11 +48,24 @@
   const inside = (lens, filter, v) => { if (!filter) return true; const q = placeOf(lens, v); return real(q) && q >= filter[0] - 1e-9 && q <= filter[1] + 1e-9; };
 
   const QUIET = Object.freeze({ flow: "leans a tenth to one side", vol: "stands in the upper half of its year", premium: "stands 20 points apart", dealers: "stands past 3% of volume" });
+  const furthest = (R) => (R.lens.id !== "move" || standing(R, 1).length || !R.values.some((v) => past(R, v)) ? -1 : utmost(R));
+  const utmost = (R) => R.values.reduce((a, v, i) => { const gap = a < 0 ? 1 : Math.abs(v) - Math.abs(R.values[a]) || (R.cap[i] || 0) - (R.cap[a] || 0); return R.state[i] === READ && gap > 0 ? i : a; }, -1);
   function quiet(R) {
-    const n = judged(R).length, whole = R.today ? " read" : "", some = n === 1 ? "the one group" + whole : "of " + F.int(n) + " groups" + whole;
-    if (R.lens.id !== "move") return n ? (n === 1 ? "The one group" + whole + " does not reach the line." : "Of" + some.slice(2) + ", none " + QUIET[R.lens.id] + ".") : "";
-    const over = R.values.filter((v) => past(R, v)).length;
-    return over === 0 ? "No name passed a typical day." : F.int(over) + " passed a typical day" + (n ? "; " + some + (n === 1 ? " did not." : ", none did.") : ".");
+    const { lens } = R, n = judged(R).length, whole = R.today ? " read" : "";
+    if (lens.id !== "move") return n ? (n === 1 ? "The one group" + whole + " does not reach the line." : "Of " + F.int(n) + " groups" + whole + ", none " + QUIET[lens.id] + ".") : "";
+    const over = R.values.filter((v) => past(R, v)).length, far = utmost(R), who = R.field.t[far], said = lens.say(R.values[far]);
+    return over === 0 ? "No name passed a typical day." : over === 1 ? who + " alone passed a typical day: " + said + "." : F.int(over) + " passed a typical day; " + who + " went furthest, " + said + ".";
+  }
+
+  function kin(R, i) {
+    const own = R.field.partners[i].map(([j]) => j), at = own.filter((j) => R.state[j] === READ);
+    return { of: own.length, read: at.length, v: own.length > 1 && at.length * 2 >= own.length ? M.middle(at.map((j) => R.values[j])) : null };
+  }
+  function kinSaid(R, i) {
+    const { of, read, v } = kin(R, i);
+    if (of < 2) return "";
+    if (v === null) return read ? F.int(read) + " of its " + F.int(of) + " partners " + (read === 1 ? "is" : "are") + " read, too few for a median." : "None of its partners has a figure now.";
+    return "Its partners' median is " + R.lens.say(v) + (read < of ? ", " + F.int(read) + " of " + F.int(of) + " read." : ".");
   }
 
   function nextUp(R) {
@@ -92,7 +105,7 @@
 
   function stamp(R, m, fresh, now) {
     if (R.lens.id === "reports") return { text: names(R.count.read) + ", counted from " + F.day(m.day || ""), kind: "night" };
-    if (R.rep && R.live) return { text: R.late ? "No read since " + F.tick(R.at) + " TRT" : R.at === null ? "Replay, before the first read" : "Replay, read at " + F.tick(R.at) + " TRT", kind: "replay" };
+    if (R.rep && R.live) return { text: "Replay of " + F.day(R.rep.day || m.day || "") + ", " + (R.late ? "no read since " + F.tick(R.at) + " TRT" : R.at === null ? "before the first read" : "read at " + F.tick(R.at) + " TRT"), kind: "replay" };
     if (!R.live || !m.fresh) return { text: names(R.count.read) + ", close of " + F.day((R.live ? m.day : m.night) || ""), kind: "night" };
     const state = fresh ? fresh.stateAt(now) : "stale", at = m.readAt;
     return state === "live" ? { text: names(R.count.read) + " live, " + F.time(at), kind: "live" } : { text: names(R.count.read) + " read at " + F.time(at) + ", " + F.day(m.day || ""), kind: "read" };
@@ -101,7 +114,7 @@
   function windowsSaid(session, windows, minute, brief) {
     if (!session || !session.rows.length) return "";
     const all = session.rows.length, seen = real(windows.seen) && windows.seen > all ? windows.seen : null, cut = windows.full || seen !== null;
-    if (minute !== null && minute < session.end) { const t = M.tally(session, minute); if (!t.n) return "No flagged window by " + F.tick(minute); return F.money(t.all, false, 1) + " by " + F.tick(minute) + ", in " + F.int(t.n) + (brief ? " of " : " of the day's ") + F.int(all) + (brief ? " windows" : cut ? " largest windows" : " flagged windows"); }
+    if (minute !== null && minute < session.end) { const t = M.tally(session, minute); if (!t.n) return "No flagged window by " + F.tick(minute); return F.money(t.all, false, 1) + (brief ? " in " : " by " + F.tick(minute) + ", in ") + F.int(t.n) + (brief ? " of the " : " of the day's ") + F.int(all) + (cut ? " largest windows" : " flagged windows"); }
     const t = M.tally(session, session.end);
     return F.money(t.all, false, 1) + " in the " + F.int(all) + (seen !== null ? " largest of " + F.int(seen) + (brief ? " windows" : " flagged windows") : cut ? " largest flagged windows" : " flagged windows");
   }
@@ -113,13 +126,19 @@
 
   function troubles(o) {
     const out = [];
-    if (o.want) out.push({ id: "want", text: o.want + (M.HUB_NAMES.includes(o.want) ? " is read with the market, in the middle." : " has no light on this map."), retry: false, open: o.want });
+    if (o.want) out.push({ id: "want", text: o.want + ((o.hub || []).includes(o.want) ? " is read with the market, in the middle." : M.HUB_NAMES.includes(o.want) ? " has no light; its windows flare in the middle." : " has no light on this map."), retry: false, open: o.want });
     if (o.map === "failed") out.push({ id: "map", text: "Tonight's map could not be read.", retry: true });
     if (o.live === "failed") out.push({ id: "live", text: "Live prices could not be read.", retry: true });
     if (o.placed === "sector") out.push({ id: "sector", text: "Placed by sector: tonight's relations are missing.", retry: false });
     if (o.mapDay && o.night && o.mapDay !== o.night) out.push({ id: "days", text: "The map is of " + F.day(o.mapDay) + ", the figures of " + F.day(o.night) + ".", retry: false });
     if (o.windows === 0) out.push({ id: "windows", text: "No flagged windows to replay.", retry: false });
     return out;
+  }
+
+  function restSaid(R, asList) {
+    const { held, none } = R.count;
+    if (!R.today) return "";
+    return asList ? (held ? F.int(held) + " in grey, of " + F.day(R.night || "") : "") : held + none && !R.late ? F.int(held + none) + " others dim" : "";
   }
 
   const readOf = (body) => { const t = body && body.fresh && body.fresh.readAt ? Date.parse(body.fresh.readAt) : NaN; return Number.isFinite(t) ? t : -Infinity; };
@@ -142,6 +161,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, judged, past, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
+    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, judged, past, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, furthest, kin, kinSaid, restSaid, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
   }));
 })();

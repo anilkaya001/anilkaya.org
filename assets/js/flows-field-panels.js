@@ -71,7 +71,7 @@
         for (let i = 0; i < R.values.length; i++) if (R.state[i] === Q.READ && M.heatOf(lens, R.values[i], o.hz) > 0) lit++;
         const held = R.count.held > 0, rest = R.count.held + R.count.none, rows = [[PAST[lens.id][0] || (o.hz ? "Within " + o.hz + " sessions" : "Within the horizon"), lit], [PAST[lens.id][1], R.count.read - lit], [held ? "Figure of " + F.day(R.night || "") + (R.count.none ? ", or none" : "") : R.rep && R.live ? "No reading at this minute" : "No figure stored", rest]];
         kinds.forEach((x, k) => { x.text.textContent = rows[k][0]; put(x.n, F.int(rows[k][1])); x.el.hidden = k === 2 && !rest; });
-        note.textContent = o.size;
+        note.textContent = "Near lights move together. " + o.size;
         const W = box.clientWidth, H = box.clientHeight, n = Math.max(24, Math.round(W / 5)), bins = new Float64Array(n);
         for (let i = 0; i < R.values.length; i++) if (R.state[i] === Q.READ) bins[Math.min(n - 1, Math.floor(Q.placeOf(lens, R.values[i]) * n))]++;
         const top = Math.max(1, ...bins), c = canvas.getContext("2d"), w = W / n;
@@ -108,7 +108,7 @@
       paint(R, inside) {
         lens = R.lens;
         unit = R.unit;
-        const signed = M.signedKind(lens), tall = body.clientHeight || 300, step = tall > 640 ? 30 : 24, most = clamp(Math.floor(tall / step) - (signed ? 2 : 0), 4, 40), sets = M.standouts(lens, R.values, (i) => R.state[i] === Q.READ && inside(i), R.field.r, signed ? Math.floor(most / 2) : most);
+        const signed = M.signedKind(lens), tall = body.clientHeight || 300, step = tall > 640 ? 30 : 24, most = clamp(Math.floor(tall / step) - (signed ? 2 : 0), 4, 40), both = M.standouts(lens, R.values, (i) => R.state[i] === Q.READ && inside(i), R.field.r, most), first = signed ? Math.min(both[0].length, Math.max(most >> 1, most - both[1].length)) : most, sets = signed ? [both[0].slice(0, first), both[1].slice(0, most - first)] : both;
         title.textContent = signed ? "Furthest out" : ONE[lens.id][0];
         put(meta, signed ? unit : ONE[lens.id][1]);
         list().set(sets.flatMap((own, k) => (own.length ? [...(signed ? [{ band: ENDS[lens.id][k] }] : []), ...own.map((i) => row(R, i))] : [])));
@@ -151,20 +151,21 @@
   function peekPanel(host, on) {
     let made = null;
     const build = (o) => {
-      const t = o.t, link = h("a", { href: ticker(t) }, t), firm = h("p", { class: "fld-pk-n" }, h("span")), px = h("b", { class: "fld-pk-px" }), day = h("span", { class: "fld-pk-d" }), when = h("small"), near = h("p", { class: "fld-pk-s" }), more = o.partners.length || o.against.length ? h("div", { class: "fld-kin-t" }) : null;
+      const t = o.t, link = h("a", { href: ticker(t) }, t), firm = h("p", { class: "fld-pk-n" }, h("span")), px = h("b", { class: "fld-pk-px" }), day = h("span", { class: "fld-pk-d" }), when = h("small"), near = h("p", { class: "fld-pk-s" }, h("span", { class: "fld-pk-k" }), h("span", { class: "fld-pk-c" }), h("span")), more = o.partners.length || o.against.length ? h("div", { class: "fld-kin-t" }) : null;
       const measures = M.LENSES.map((lens) => {
         const v = h("b"), bar = h("i"), el = h("button", { type: "button", class: "fld-m", "data-lens": lens.id, onclick: () => on.lens(lens.id) }, h("span", null, lens.label), bar, v);
         return { lens, v, bar, el };
       });
       const kin = (rows, sign) => h("ul", { class: "fld-ps" }, rows.map((p) => h("li", null, h("a", { class: "fld-p", href: "#s=" + encodeURIComponent(p.t), "aria-label": p.t + ", correlation " + (p.r < 0 ? MINUS : "") + F.px(Math.abs(p.r), 2), onclick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); on.go(p.i); }, onpointerenter: () => on.point(p.i), onpointerleave: () => on.point(-1) }, h("b", null, p.t), h("span", null, sign + F.px(Math.abs(p.r), 2))))));
+      const kins = h("div", { class: "fld-kin" }, o.partners.length ? kin(o.partners, "") : null, o.against.length ? kin(o.against, MINUS) : null);
       host.replaceChildren(
         h("header", { class: "ui-mod-h fld-pk-h" }, mark(t, 22), h("h2", { class: "ui-mod-t", id: "fldPeekT" }, link), firm, h("span", { class: "ui-mod-sp" }), h("a", { class: "ui-more fld-open", href: ticker(t), "aria-label": "Open " + t }, "Open"), h("button", { type: "button", class: "lx-x", "aria-label": "Let go of " + t, onclick: on.close }, UI.glyph("x"))),
         h("p", { class: "fld-pk-p" }, px, day, when),
         h("ul", { class: "fld-ms" }, measures.map((m) => h("li", null, m.el))),
-        h("div", { class: "fld-kin" }, o.partners.length ? kin(o.partners, "") : null, o.against.length ? kin(o.against, MINUS) : null),
+        kins,
         ...[more, near].filter(Boolean),
       );
-      return { t, firm, px, day, when, near, measures, kin: more ? kinTable(more, on, o) : null };
+      return { t, kins, firm, px, day, when, near, measures, kin: more ? kinTable(more, on, o) : null };
     };
     return {
       paint(o) {
@@ -176,7 +177,9 @@
         put(m.px, real(o.px) ? F.px(o.px, 2) : DASH);
         put(m.day, moved || DASH, real(o.chg) ? (o.chg > 0 ? "up" : o.chg < 0 ? "down" : "flat") : "flat");
         m.when.textContent = o.stamp;
-        m.near.textContent = o.near + ([...o.partners, ...o.against].some((p) => o.at(p.i).old) ? " Figures in grey are of " + o.night + "." : "");
+        const told = [o.kin, o.near, [...o.partners, ...o.against].some((p) => o.at(p.i).old) ? "Figures in grey are of " + o.night + "." : ""];
+        [...m.near.children].forEach((el, k) => { const text = told[k] ? told[k] + " " : ""; if (el.textContent !== text) el.textContent = text; });
+        if (m.kins) m.kins.toggleAttribute("data-more", m.kins.scrollWidth > m.kins.clientWidth + 1);
         if (m.kin) m.kin(o);
         for (const x of m.measures) {
           const { v, old, rank, note, unit } = o.of(x.lens), has = real(v), said = has ? x.lens.say(v) : DASH;
@@ -193,7 +196,7 @@
   }
 
   function timePanel(on) {
-    const el = (id) => document.getElementById(id), host = el("fldTime"), play = el("fldPlay"), clock = el("fldClock"), now = el("fldNow"), track = el("fldTrack"), bars = el("fldBars"), input = el("fldAt"), hours = el("fldHours"), sum = el("fldSum"), lean = el("fldLean");
+    const el = (id) => document.getElementById(id), host = el("fldTime"), play = el("fldPlay"), clock = el("fldClock"), now = el("fldNow"), day = el("fldDay"), track = el("fldTrack"), bars = el("fldBars"), input = el("fldAt"), hours = el("fldHours"), sum = el("fldSum"), lean = el("fldLean");
     let session = null;
     play.addEventListener("click", () => on.play());
     now.addEventListener("click", () => on.now());
@@ -229,6 +232,8 @@
         input.value = String(Math.round(m - session.open));
         clock.textContent = F.tick(m) + " TRT";
         now.hidden = o.minute === null;
+        day.hidden = o.minute !== null;
+        day.textContent = o.day;
         play.toggleAttribute("data-on", o.playing);
         attr(play, "aria-label", o.playing ? "Pause" : "Replay the session");
         sum.textContent = o.said;
