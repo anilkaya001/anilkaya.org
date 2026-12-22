@@ -150,7 +150,7 @@
   if (!L || UI.daysLike) return;
   const { h, s, F, DASH } = UI;
   const { stage, svgIn, beam, point, smooth, pathOf, fade, clip, nextId, f1 } = L;
-  const VIEWS = new WeakMap(), KEPT = new Map(), NARROW = window.matchMedia("(max-width: 899.98px)");
+  const VIEWS = new WeakMap(), KEPT = new Map(), NARROW = window.matchMedia("(max-width: 1023.98px)");
   const holder = document.querySelector('i[data-defer="days"][data-css]'), href = holder ? holder.getAttribute("data-css") : null;
   const styled = new Promise((done) => {
     if (!href || document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(true); return; }
