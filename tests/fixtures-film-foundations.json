@@ -1,7 +1,7 @@
 {
  "provenance": {
   "generator": "tests/gen-films-a-fixtures.py foundations",
-  "generator_sha256": "9b9eeb831dad52d04faf5dc7f1ef6fd64df5c649cd5ab14af531f2d0ef446b72",
+  "generator_sha256": "ca51575c6c0174c6de46c9d47f48e299c33a97fd3d389a1028d89066f206739e",
   "numpy": "2.4.6",
   "scipy": "1.17.1",
   "statsmodels": "0.15.0",
@@ -13,6 +13,28 @@
   "boot": "422749ac1943699aaee09105a2769ade99fbb4244f8f78d8886652da8964fd6b"
  },
  "first": 11.843161634899765,
+ "longer": [
+  [
+   0.0,
+   1.0
+  ],
+  [
+   2.5,
+   0.6065306597126334
+  ],
+  [
+   8.0,
+   0.20189651799465538
+  ],
+  [
+   14.0,
+   0.06081006262521797
+  ],
+  [
+   25.0,
+   0.006737946999085467
+  ]
+ ],
  "average": 5.02339858690711,
  "median": 3.518068912500113,
  "long": 44,

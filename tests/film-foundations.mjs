@@ -20,6 +20,7 @@ function judge(own) {
   t(digest(d.boot) === w.data.boot, "each redrawn average is the average of the waits that were picked");
   t(w.exponential > 0.01, "the waits are exponential with mean five");
   t(d.wait[0] === w.first && own.text("one").figure === L.fixed(w.first, 1) + " min", "the first figure is our wait");
+  for (const [mark, longer] of w.longer) t(own.text("one", undefined, { mark }).say === `${L.pct(longer)} of all waits are longer than this one.` && own.text("one", undefined, { mark }).figure === L.fixed(mark, 1) + " min", `how many wait longer than ${mark} minutes`);
   t(near(d.average, w.average) && near(d.median, w.median) && d.long === w.long, "average, median and the long waits of nine thousand");
   t(own.text("many").note === `Of all 9,000: average ${L.fixed(w.average, 2)} minutes, median ${L.fixed(w.median, 2)}.` && own.text("many").figure === "9,000", "and they are printed");
   for (const [n, mid, sd, theory] of w.sizes) {
@@ -55,7 +56,7 @@ function judge(own) {
     const pen = own.draw("averages", box), at = pen.groups.get("mean").at, xs = at.map((i) => pen.f[i * F]), mid = xs.reduce((a, b) => a + b, 0) / xs.length, truth = box.x + 5 / 12 * box.w;
     t(at.length === 300 && Math.abs(mid - truth) < box.w * 0.012, `${size}: three hundred averages stand around five`);
     for (const n of [1, 3, 30]) { const q = own.draw("averages", box, undefined, { n }), seen = q.groups.get("mean").at.filter((i) => lit(q, i)).length, inside = d.ranked[n - 1].filter((v) => v < 12).length; t(Math.abs(seen - inside) <= 1, `${size}: with ${n} in each average the frame holds ${inside} (${seen})`); }
-    for (const [name, key, values] of [["averages", "n", [3, 11, 24]], ["funnel", "u", [0.25, 0.5, 0.75]], ["bootstrap", "far", [1.5, 9, 18]]]) for (const v of values) { const touch = own.pic(name).touch, s = own.at(name, undefined, { [key]: v }), [x, y] = touch.at(s, box); t(Math.abs(touch.of(x, y, s, box) - v) < (name === "averages" ? 1e-6 : 0.015), `${size}, ${name}: the finger gives back the number it was drawn from (${v}, ${touch.of(x, y, s, box)})`); }
+    for (const [name, key, values] of [["one", "mark", [3, 9, 21]], ["averages", "n", [3, 11, 24]], ["funnel", "u", [0.25, 0.5, 0.75]], ["bootstrap", "far", [1.5, 9, 18]]]) for (const v of values) { const touch = own.pic(name).touch, s = own.at(name, undefined, { [key]: v }), [x, y] = touch.at(s, box); t(Math.abs(touch.of(x, y, s, box) - v) < (name === "averages" ? 1e-6 : 0.015), `${size}, ${name}: the finger gives back the number it was drawn from (${v}, ${touch.of(x, y, s, box)})`); }
   }
   if (!bad.length) bad.push(...lint(own));
   checks++;
@@ -80,6 +81,7 @@ const PLANTS = [
   ["long waits not counted", "q + (v >= LONG ? 1 : 0)", "q + (v > 2 * LONG ? 1 : 0)"],
   ["amber for those inside", "out = Math.abs(v - MEAN) > s.half && v", "out = Math.abs(v - MEAN) <= s.half && v"],
   ["lights that land before they are counted", "s.count = clamp(Math.round(s.land - AIR), 1, N)", "s.count = clamp(Math.round(s.land * 1.2), 1, N)"],
+  ["shorter waits counted as longer", "`${pct(Math.exp(-s.mark / MEAN))} of all", "`${pct(1 - Math.exp(-s.mark / MEAN))} of all"],
   ["a finger that forgets the square", "line(box, 0, SPAN).back(x) - MEAN)) ** 2", "line(box, 0, SPAN).back(x) - MEAN)) ** 1"],
   ["averages beyond the frame heaped at its edge", "out = g.v[k] >= SPAN; if", "out = false; if"],
 ];

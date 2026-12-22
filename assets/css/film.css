@@ -135,7 +135,9 @@ dialog.fm:focus-visible { outline: none; }
 @media (max-height: 519px) {
   .fm-say .fm-fig { font-size: 48px; }
   .fm-say .fm-line { font-size: 17px; line-height: 22px; }
-  .fm-say { right: auto; width: 30%; }
+  .fm-say { right: auto; width: 32%; }
+  .fm-say .fm-note { font-size: 12px; line-height: 16px; }
+  .fm-hint { max-width: 32%; font-size: 13px; line-height: 17px; bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .fm[open], .fm-last, .fm-grip::before { animation: none; }

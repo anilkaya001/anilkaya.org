@@ -909,8 +909,8 @@ void main() {
 
   function placed() {
     const { W, H, phone, mx, top, split, unit } = S.c, r = S.el.words.getBoundingClientRect(), words = S.el.words.hidden ? 0 : r.bottom;
-    const least = split ? top : top + (phone ? 150 : Math.round(clamp(H * 0.24, 170, 330))), y = split ? top : Math.max(least, words + (phone ? 18 : 18)), bottom = H - (phone ? 92 : 104);
-    const box = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom, W, H, top, phone, small: phone, split, unit, words, bare: false };
+    const least = split ? top : top + (phone ? 150 : Math.round(clamp(H * 0.24, 170, 330))), y = split ? 86 : Math.max(least, words + 18), bottom = H - (split ? 40 : phone ? 92 : 104);
+    const box = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom, W, H, top, phone, small: phone || split, split, unit, words, bare: false };
     S.lens.room[0] = 0.5; S.lens.room[1] = 1 - (y + box.h * 0.5) / H;
     return box;
   }
