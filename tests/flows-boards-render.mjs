@@ -279,6 +279,12 @@ const arrived = async (page, t, v) => {
   t(moved.length === 0, "nothing shifts on the way", moved);
 };
 const boardsFirst = () => { const boards = [], own = gate(/^me\//); return { boards, go: own.go, test: (key) => own.test(key) || /^(board\?side=(long|short)|scoretrack)$/.test(key), until: (key) => (own.test(key) ? own.until : new Promise((go) => { boards.push([key, go]); })) }; };
+const owned = async (page, t, v) => {
+  v.gate.go();
+  await page.waitForFunction((n) => document.querySelectorAll("#bdBody .bd-strips .lx-tb .lx-tr").length === n, LIST.length, { timeout: 20000 }).catch(() => null);
+  const own = await page.evaluate(() => [...document.querySelectorAll("#bdBody .lx-tb .lx-tk")].map((n) => n.textContent).sort());
+  t(own.join() === LIST.slice().sort().join(), "the reader's own names stand once their list is read", own);
+};
 const whose = async (page, t, v) => {
   for (let i = 0; i < 200 && v.gate.boards.length < 3; i++) await page.waitForTimeout(50);
   for (const [key, go] of v.gate.boards) { const landed = page.waitForEvent("requestfinished", { predicate: (r) => r.url().endsWith(key), timeout: 20000 }).catch(() => null); go(); await landed; }
@@ -286,10 +292,14 @@ const whose = async (page, t, v) => {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 90)))));
   const held = await page.evaluate(() => [document.getElementById("bdHeroT").textContent, document.getElementById("bdBody").dataset.state]);
   t(held[0] === "Every scored name" && held[1] === "wait", "the page waits for the reader's own list before it shows a ready one", held);
-  v.gate.go();
-  await page.waitForFunction((n) => document.querySelectorAll("#bdBody .bd-strips .lx-tb .lx-tr").length === n, LIST.length, { timeout: 20000 }).catch(() => null);
-  const own = await page.evaluate(() => [...document.querySelectorAll("#bdBody .lx-tb .lx-tk")].map((n) => n.textContent).sort());
-  t(own.join() === LIST.slice().sort().join(), "the reader's own names stand once their list is read", own);
+  await owned(page, t, v);
+};
+const whoseTab = async (page, t, v) => {
+  const now = () => page.evaluate(() => [document.getElementById("bdHeroT").textContent, document.querySelectorAll("#bdBody .lx-tb .lx-tr").length, document.querySelectorAll("#bdBody .bd-strips").length]), was = await now();
+  await page.locator("#bdT-watch").click();
+  await page.waitForTimeout(700);
+  t((await now()).join() === was.join(), "a turn to the reader's list keeps the picture it leaves until that list is known", [was, await now()]);
+  await owned(page, t, v);
 };
 const FIRST = new Map(), either = (id, back) => async (page, t, v) => {
   const order = await v.gate.release(page);
@@ -319,6 +329,7 @@ const FAILS = { on: true }, mine = { over: { "me/state": mineState(LIST) } }, ST
   { id: "mine-one-phone", path: "/flows/watch/", o: { over: { "me/state": mineState(["SYA101"]) }, size: "phone" }, steps: [single, laws()] },
   { id: "mine-ready", path: "/flows/watch/", o: { fail: /^me\// }, steps: [alone] },
   { id: "mine-first", path: "/flows/watch/", o: () => ({ ...mine, hold: boardsFirst(), wait: false, patch: { "/assets/js/flows-boards.js": [["HOLD_MS = 1200", "HOLD_MS = 12000"]] } }), steps: [whose] },
+  { id: "mine-turn", path: "/flows/long/", o: () => ({ ...mine, hold: gate(/^me\//), patch: { "/assets/js/flows-boards.js": [["HOLD_MS = 1200", "HOLD_MS = 12000"]] } }), steps: [whoseTab] },
   { id: "arrival", ...later("/flows/long/") },
   { id: "arrival-wide", ...later("/flows/short/", { size: "wide" }) },
   { id: "arrival-phone", ...later("/flows/long/", { size: "phone" }) },
@@ -358,6 +369,7 @@ const PLANTED = [
   ["the thin level drawn like the rest", PK, "&& !(q.kind === \"max_pain\" && q.thin)", "", "/flows/long/", [glimpsed], /thin one is left out/],
   ["the field deaf to the premium that lands late", B, "D.uni && D.uni.generatedAt, ", "", "/flows/long/", [either("long", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(false), wait: false })],
   ["a ready list shown before the reader's own", B, 'S.view !== "watch" || S.told || !document.getElementById("fxMember")', "true", "/flows/watch/", [whose], /own list before it shows/, () => ({ ...mine, hold: boardsFirst(), wait: false })],
+  ["a turn that draws a ready list first", B, 'S.view !== "watch" || S.told || !document.getElementById("fxMember")', "true", "/flows/long/", [whoseTab], /keeps the picture it leaves/, () => ({ ...mine, hold: gate(/^me\//) })],
   ["a waiting list taller than the names it will hold", "/assets/css/flows-lux-board.css", "var(--names, 9) * 146px + 28px", "var(--names, 9) * 146px + 260px", "/flows/watch/", [arrived], /keeps its places/, () => ({ ...mine, size: "phone", hold: gate(/^(?!me\/)/), wait: false })],
   ["a focus ring cut by the list's edge", "/assets/css/flows-lux-board.css", ".bd-body .lx-ts:focus-visible { outline-offset: 0; }", ".bd-body .lx-ts:focus-visible { outline-offset: 2px; }", "/flows/long/", [laws()], /ring is drawn whole/],
   ["a failed page with no way back", B, 'h("button", { type: "button", class: "lx-btn", onclick: () => { for (const k of Object.keys(FEEDS)) { D[k] = undefined; take(k); } silent(); } }, "Try again")', "", "/flows/long/", [quiet("The boards could not be read.", true)], /asked for again/, { fail: /^(board|scoretrack)/, wait: false }],

@@ -456,10 +456,11 @@
     if (segHost.parentElement !== tools) tools.prepend(segHost);
   }
 
-  const told = () => { S.told = true; if (S.view !== "watch") return; if (bodyHost.dataset.state === "ready") paintAll(); else if (model) again(); else reserve(); };
+  const told = () => { S.told = true; if (S.view !== "watch") return; if (model) again(); else reserve(); };
   function member() {
     if (!document.getElementById("fxMember") || S.asked) return;
     S.asked = true;
+    setTimeout(() => { if (!S.told) told(); }, HOLD_MS);
     UI.defer("member", { when: "now", label: "Your list" }).then(() => {
       const kit = window.FlowsUI.memberKit;
       if (!kit) return;
@@ -484,7 +485,7 @@
   if (window.ResizeObserver) new ResizeObserver(measure).observe(tools);
   const edge = () => { bodyHost.classList.toggle("is-moved", bodyHost.scrollTop > 0); bodyHost.classList.toggle("has-more", !PHONE.matches && bodyHost.scrollTop + bodyHost.clientHeight < bodyHost.scrollHeight - 4); };
   function paintAll() {
-    if (!fills()) { if (model) silent(); return; }
+    if (!fills()) { if (model) rest(); return; }
     if (S.view === "watch") mine(); else if (segHost) segHost.remove();
     stand();
     tools.classList.toggle("is-few", few());
@@ -498,10 +499,11 @@
   }
 
   const listed = () => S.view !== "watch" || S.told || !document.getElementById("fxMember");
+  const rest = () => { if (listed() || bodyHost.dataset.state !== "ready") silent(); };
   const reserve = () => { const n = S.view !== "watch" ? 0 : (S.names || []).length || (S.mine && S.mine.names.length) || M.READY.seven.names.length; bodyHost.style.setProperty("--names", n > 1 && n <= 16 ? n : 9); };
   const LABELS = Object.freeze({ long: ["Median score", "Net premium", "Premium against the score", "Dealers short gamma"], watch: ["Bullish", "Bearish", "Median day", "Reports ahead"] });
   function silent() {
-    const wait = LEAD.some((k) => D[k] === undefined) || (!late && !listed()), bad = !wait && LEAD.some((k) => M.unread(D[k]));
+    const wait = LEAD.some((k) => D[k] === undefined) || !listed(), bad = !wait && LEAD.some((k) => M.unread(D[k]));
     const text = wait ? "Every scored name" : bad ? "The boards could not be read." : "The boards publish after the next close.";
     $("bdHeroT").textContent = text;
     if (!wait) $("bdStatus").textContent = text;
@@ -532,7 +534,7 @@
   const streams = () => Boolean(UI.rt && UI.rt.feeds("px"));
   const covered = () => { const own = streams() ? UI.rt.strips() : null; return Boolean(own && model && !model.scored.some((r) => !own.rows[r.t])); };
 
-  const fills = () => Boolean(model && (late || (listed() && LEAD.every((k) => D[k] !== undefined))) && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
+  const fills = () => Boolean(model && listed() && (late || LEAD.every((k) => D[k] !== undefined)) && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
   function paint() {
     raf = 0;
     quiet = null;
@@ -541,7 +543,7 @@
     model = M.collect(D);
     clearTimeout(hush);
     if (quiet !== null) hush = setTimeout(again, Math.max(250, quiet - Date.now() + 50));
-    if (!fills()) { silent(); return; }
+    if (!fills()) { rest(); return; }
     buildTools();
     meta();
     tally("long", model.pool.long);
@@ -581,7 +583,7 @@
   addEventListener("popstate", () => { const m = /\/flows\/(long|short|watch)\//.exec(location.pathname); if (m) show(m[1]); });
   PHONE.addEventListener("change", () => { shut(); if (model) paintAll(); });
 
-  function mineReads(again) { S.seen = Date.now(); for (const key of Object.keys(OWN)) if (again || D[key] === undefined) take(key); }
+  function mineReads(again) { S.seen = Date.now(); UI.defer("bd-mine", { when: "now", label: "Your names" }); for (const key of Object.keys(OWN)) if (again || D[key] === undefined) take(key); }
   if (location.search) history.replaceState(history.state, "", location.pathname + location.hash);
   silent();
   for (const key of Object.keys(FEEDS)) take(key);
