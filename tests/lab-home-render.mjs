@@ -129,7 +129,7 @@ const CHECKS = {
   async words({ patch } = {}) {
     const out = [], say = (page, want, name) => texts(page, "academyTitle", "skyNote", "skySay", "dashboardSummary", "heroPrimaryCta", "skyAside", "figLessons", "figSkills", "figDays", "figPoints").then((got) => { checks++; if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`${name}: ${JSON.stringify(got)}`); });
     const fresh = await open("fresh", { patch });
-    await say(fresh.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Begin with Foundations, lesson 1. Python runs in the page.", "Start Foundations · lesson 1", "Find your level", `0 of ${ALL.lessons}`, `0 of ${ALL.skills}`, "0", "0"], "a new reader");
+    await say(fresh.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Begin with Foundations, lesson 1. Python runs in the page.", "Start Foundations · lesson 1", "Find your level", "", "", "", ""], "a new reader, who meets no row of zeros");
     out.push(...fresh.errors);
     await fresh.ctx.close();
     const some = await open("some", { patch });
@@ -146,7 +146,7 @@ const CHECKS = {
     await say(whole.page, ["Econometrics Lab", null, "Every star is lit.", "Recall keeps them lit.", "Review OLS", null, `${ALL.lessons} of ${ALL.lessons}`, `${ALL.skills} of ${ALL.skills}`, "40", pointsOf("whole")], "a reader who has done it all");
     await whole.ctx.close();
     const placed = await open("fresh", { patch, extra: { placement: { band: "applied", score: 9, total: 15, completedDay: "2026-07-15", recommendedTopic: "did" } } });
-    await say(placed.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Your applied diagnostic result recommends DiD first.", "Start DiD · lesson 1", "Retake diagnostic", `0 of ${ALL.lessons}`, `0 of ${ALL.skills}`, "0", "0"], "a reader who took the diagnostic");
+    await say(placed.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Your applied diagnostic result recommends DiD first.", "Start DiD · lesson 1", "Retake diagnostic", "", "", "", ""], "a reader who took the diagnostic");
     await placed.ctx.close();
     return out;
   },
