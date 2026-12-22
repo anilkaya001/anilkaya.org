@@ -549,7 +549,7 @@
     const panes = [], o = F.open(x.card.sessionDate), clockOf = (mm) => (o === null ? DASH : F.tick(o + mm));
     if (tc && Array.isArray(tc.rows) && tc.rows.length) {
       const rows = tc.rows.filter((r) => num(r.vol) !== null), top = Math.max(...rows.map((r) => r.vol));
-      panes.push(pane("Busiest contracts", rows.length + " of " + F.int(tc.total || rows.length), sc(h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, ["Contract", "Volume", "Open", "Vol/OI", "IV", "Net at ask"].map((t) => h("th", { scope: "col" }, t)))),
+      panes.push(pane("Busiest contracts", rows.length + " of " + F.int(tc.total || rows.length), sc(h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, ["Contract", "Volume", "Open", "Vol/OI", "IV", "Ask less bid"].map((t) => h("th", { scope: "col" }, t)))),
         h("tbody", null, rows.map((r) => h("tr", null, contract(r.k, r.cp, r.expiry), h("td", null, bar(r.vol, top), F.num(r.vol)), h("td", null, num(r.oi) === null ? DASH : F.num(r.oi)), h("td", null, num(r.oi) > 0 ? F.px(r.vol / r.oi, r.vol / r.oi < 10 ? 1 : 0) + "\u00d7" : DASH), h("td", { class: "ls-ice" }, num(r.iv) === null || r.iv > 5 ? DASH : F.pct(r.iv, 0)), h("td", { "data-tone": toneOf(r.aggr) }, num(r.aggr) === null ? DASH : F.num(r.aggr, true)))))))));
     }
     if (oi && Array.isArray(oi.rows) && oi.rows.length) {
@@ -728,7 +728,7 @@
   function gamma(card, ticker) {
     const pr = profileOf(card), pic = h("div", { class: "lx-plot ls-gvp" }), side = h("aside", { class: "ls-c ls-gvs" }), say = h("p", { class: "ls-say" }), el = h("div", { class: "ls-gv" }, say, pic, side);
     if (!pr || pr.spot === null) return { el, has: false, repaint() {} };
-    const S = pr.spot, at = (v) => atOf(pr.pts, v), here = at(S), lo = pr.pts[0][0], hi = pr.pts[pr.pts.length - 1][0], zones = signs(pr.pts);
+    const S = pr.spot, at = (v) => atOf(pr.pts, v), here = at(S), all = window.FlowsUI.luxName && window.FlowsUI.luxName.total ? num(window.FlowsUI.luxName.total()) : null, lo = pr.pts[0][0], hi = pr.pts[pr.pts.length - 1][0], zones = signs(pr.pts);
     const c = card.panels.context || {}, keys = Array.isArray(c.candleKeys) ? c.candleKeys : ["date", "open", "high", "low", "close", "volume"], di = keys.indexOf("date"), ci = keys.indexOf("close"), vi = keys.indexOf("volume");
     const bars = (Array.isArray(c.candles) ? c.candles : []).filter((r) => Array.isArray(r) && num(r[ci]) > 0).map((r) => ({ d: r[di], c: r[ci], v: num(r[vi]) })), day = bars.slice(-20).filter((r) => r.v > 0), adv = day.length > 4 ? day.reduce((a, r) => a + r.c * r.v, 0) / day.length : null;
     let n = 15;
@@ -739,7 +739,7 @@
     const tell = (t) => { put(say, t || rest); say.toggleAttribute("data-on", !!t); };
     const gone = (v) => F.pct(v / S - 1, 1, true), rows = lines.map(([t, v]) => [t, v]).concat([0.9, 0.95, 1.05, 1.1].map((k) => [F.pct(k - 1, 0, true), S * k])).filter(([, v]) => v >= lo && v <= hi).concat([["Spot", S]]).sort((a, b) => b[1] - a[1]), top = Math.max(1, ...rows.map((r) => Math.abs(at(r[1]) || 0)));
     side.replaceChildren(h("div", { class: "ls-figs" },
-      h("div", null, h("span", null, "At spot, per 1%"), h("b", { "data-tone": here < 0 ? "amber" : "ice" }, F.money(here, true)), h("i", null, here < 0 ? "short gamma" : "long gamma")),
+      h("div", null, h("span", null, "At spot, per 1%"), h("b", { "data-tone": here < 0 ? "amber" : "ice" }, F.money(here, true)), h("i", null, (here < 0 ? "short" : "long") + (all === null ? " gamma" : ", feed total " + F.money(all, true)))),
       h("div", null, h("span", null, "Of a day\u2019s volume"), h("b", null, adv ? F.pct(Math.abs(here) / adv, 2) : DASH), h("i", null, adv ? F.money(adv) + " a day" : "no volume held")),
       h("div", null, h("span", null, "Flip"), h("b", null, pr.flip === null ? DASH : F.px(pr.flip)), h("i", null, pr.flip === null ? "no sign change held" : gone(pr.flip) + " from spot"))),
     h("section", { class: "ls-p" }, h("header", { class: "ls-ph" }, h("h3", null, "At each level"), h("span", null, "dealer gamma per 1%")),

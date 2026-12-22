@@ -142,6 +142,20 @@
 .flows-body[data-lux="1"] .ft-dock { gap: 0 2px; }
 .flows-body[data-lux="1"] .ft-dock:has(> .ft-dock-a[aria-expanded="true"]) > .ft-dock-b { display: none; }
 .flows-body[data-lux="1"] .ft-dive { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.flows-body[data-lux="1"] .fx-index { gap: 2px; margin-bottom: 8px; padding: 6px 0; background: var(--lx-void); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.flows-body[data-lux="1"] .fx-index a { min-height: 28px; padding: 0 9px; border-radius: var(--lx-r-cell); corner-shape: superellipse(1.6); background: none; color: var(--label-3); font: 400 12px / 1 var(--font-text); }
+.flows-body[data-lux="1"] .fx-index a:hover { background: var(--fill-4); color: var(--label-1); }
+.flows-body[data-lux="1"] .fx-index a[aria-current="location"] { background: var(--fill-2); box-shadow: none; color: var(--label-1); font-weight: 500; }
+.flows-body[data-lux="1"] .ft-m .ui-metrics { gap: 12px 16px; }
+.flows-body[data-lux="1"] .ft-m .ui-metric { gap: 5px; }
+.flows-body[data-lux="1"] .ft-m .ui-metric-l { color: var(--label-3); font: var(--lx-f-micro); }
+.flows-body[data-lux="1"] .ft-m .ui-metric-v { font: 400 20px / 1.05 var(--font-text); letter-spacing: -0.03em; }
+.flows-body[data-lux="1"] .ft-m .ui-metric-v small { font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .ft-m .ui-metric-s { font: var(--lx-f-micro); }
+.flows-body[data-lux="1"] .ft-m .ui-legend { color: var(--label-3); font: var(--lx-f-micro); }
+.flows-body[data-lux="1"] .ft-m .ft-meter { font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .ft-m .ui-meter { height: 3px; border-radius: 2px; }
+.flows-body[data-lux="1"] .ft-m .ui-row { min-height: 32px; font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .ft-grid { gap: 10px; grid-auto-flow: row dense; padding-bottom: 16px; }
 .flows-body[data-lux="1"] .ft-dock-l { display: none; }
 .flows-body[data-lux="1"] .ft-dock-b { height: 28px; padding: 0 11px; border-radius: var(--lx-r-ctl); background: none; box-shadow: none; color: var(--label-2); font: 400 13px / 1 var(--font-text); }
@@ -224,6 +238,7 @@
   .flows-body[data-lux="1"] .ftg-card .lx-cell:nth-child(2):nth-last-child(2) { display: none; }
 }
 @media (pointer: coarse) {
+  .flows-body[data-lux="1"] .fx-index a { min-height: 44px; }
   .flows-body[data-lux="1"] .ftsf-chip, .flows-body[data-lux="1"] .ftsf-vb { min-height: 44px; }
 }
 @media (max-width: 899px) {

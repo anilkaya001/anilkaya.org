@@ -220,7 +220,14 @@
     return null;
   }
 
-  const model = Object.freeze({ strip, place, placed, quant, realised, unpack, premium, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
+  function onCurve(pf, x) {
+    const pts = pf && Array.isArray(pf.x) && Array.isArray(pf.g) ? pf.x.map((v, i) => [num(v), num(pf.g[i])]).filter((p) => p[0] !== null && p[1] !== null).sort((a, b) => a[0] - b[0]) : [];
+    if (num(x) === null || pts.length < 2 || x < pts[0][0] || x > pts[pts.length - 1][0]) return null;
+    const i = Math.max(1, pts.findIndex((p) => p[0] >= x)), [xa, a] = pts[i - 1], [xb, b] = pts[i];
+    return xb === xa ? b : a + (b - a) * (x - xa) / (xb - xa);
+  }
+
+  const model = Object.freeze({ onCurve, strip, place, placed, quant, realised, unpack, premium, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -279,9 +286,11 @@
   }
   const follow = (wake) => { NOW.wake = wake; read(); };
 
+  const TOTAL = { v: null };
   function paintStrip(host, card, cardX, hist, info) {
     NOW.args = [host, card, cardX, hist, info];
-    const cells = strip(card, cardX, hist, F, now(card));
+    const cells = strip(card, cardX, hist, F, now(card)), gex = cells.find((c) => c.id === "gex");
+    TOTAL.v = gex ? num(gex.v) : null;
     let row = host.querySelector(":scope > .ln-strip");
     if (!row) { row = h("div", { class: "ln-strip", role: "group", "aria-label": "Today inside its own year" }); host.replaceChildren(row); }
     if (!row.lnSeen && window.ResizeObserver) { row.lnSeen = new ResizeObserver(() => fitLabels(row)); row.lnSeen.observe(row); }
@@ -541,7 +550,8 @@
     if (ex && num(ex.vrp) !== null && known(pr.x).length >= LEAST) out.push({ id: "premium", title: "Premium", sub: "implied less realised", fig: { text: signedPts(ex.vrp), tone: "flat" }, unit: "points", values: pr.x.slice(-252), mid: quant(pr.x, 0.5), from: F.day(pr.d[0]), to: F.day(pr.d[pr.d.length - 1]),
       said: "30-day implied less 21-session realised volatility over " + pr.x.length + " sessions, now " + signedPts(ex.vrp) + " points", cells: [["Sellers won", num(vr.hitRate) === null ? DASH : F.pct(vr.hitRate, 0)], ["z", num(ex.z) === null ? DASH : F.signed(ex.z, 1)]], foot: "Implied less realised " + signedPts(ex.vrp) + " points" });
     const zg = ok(cd.panels && cd.panels.levels) ? cd.panels.levels.zeroGamma : null, pf = zg && zg.profile, spot = num(cd.spot) !== null ? cd.spot : last(bars(cd).px);
-    if (pf && Array.isArray(pf.x) && Array.isArray(pf.g) && pf.x.length > 2 && num(zg.atSpot) !== null && spot) out.push({ id: "gamma", title: "Dealer gamma", sub: "by price", fig: { text: F.money(zg.atSpot, true), tone: zg.atSpot < 0 ? "warn" : "flat" }, unit: "per 1%", profile: pf, at: zg.atSpot, flip: num(zg.px), spot, cells: [["Flip", num(zg.px) === null ? DASH : F.px(zg.px)], ["From spot", num(zg.px) === null ? DASH : F.pct(zg.px / spot - 1, 1, true)]], foot: "Dealers long calls, short puts" });
+    const here = onCurve(pf, spot);
+    if (here !== null && pf.x.length > 2) out.push({ id: "gamma", title: "Dealer gamma", sub: "by price", fig: { text: F.money(here, true), tone: here < 0 ? "warn" : "flat" }, unit: "per 1%", profile: pf, at: here, flip: num(zg.px), spot, cells: [["Flip", num(zg.px) === null ? DASH : F.px(zg.px)], ["From spot", num(zg.px) === null ? DASH : F.pct(zg.px / spot - 1, 1, true)]], foot: "Dealers long calls, short puts" });
     const sk = ok(X.skew), rr = sk && sk.series ? sk.series.rr25 : null;
     if (sk && num(sk.rr25) !== null && known(rr).length >= LEAST) out.push({ id: "skew", title: "Skew", sub: "25\u0394 put less call", fig: { text: signedPts(sk.rr25), tone: "flat" }, unit: "points", values: rr, mid: quant(rr, 0.5), from: F.day(sk.series.d[0]), to: F.day(sk.series.d[sk.series.d.length - 1]), said: "The 25-delta risk reversal over " + rr.length + " sessions, now " + signedPts(sk.rr25) + " points", cells: [["10\u0394", signedPts(sk.rr10)], ["z", num(sk.z) === null ? DASH : F.signed(sk.z, 1)]], foot: "Put less call volatility " + signedPts(sk.rr25) + " points" });
     return out;
@@ -630,5 +640,5 @@
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ card, deck, strip: paintStrip, now, take, follow, beat: read, held, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, now, take, follow, beat: read, held, cited, runs, spans, fitReading, say, model }) }));
 })();
