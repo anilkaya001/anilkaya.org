@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { bootFilm, SIZES } from "./film-boot.mjs";
 
 const MAKER = "../gen-films-c-fixtures.py";
-const ONE = /\b1 (days|steps|samples|readings|others|crossed it days)\b/;
+const ONE = /(?<![\d.,])1 (days|steps|samples|readings|sources|years)\b/;
 
 export function answer(flags) {
   for (const [flag, make] of Object.entries(flags)) if (process.argv.includes(flag)) { writeFileSync(1, JSON.stringify(make())); process.exit(0); }
