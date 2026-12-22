@@ -71,7 +71,7 @@ function steepen(e) {
   e.smile.method = "svi";
   delete e.smile.q;
 }
-const sameOdds = ([label, fig, note], list, hold) => { const by = (k) => quantile(list.map((w) => Math.abs(w.move)), hold * k); return (label === "The year, same odds" || label === "The year") && [1 - 1e-4, 1, 1 + 1e-4].some((k) => fig === "\u00b1" + pct(by(k), 1)) && (note === undefined || [1 - 1e-4, 1, 1 + 1e-4].some((k) => note === pct(hold * k, 0) + " inside, as priced")); };
+const sameOdds = ([label, fig, note], list, hold) => { const by = (k) => quantile(list.map((w) => Math.abs(w.move)), hold * k); return (label === "The year, same odds" || label === "The year") && [1 - 1e-4, 1, 1 + 1e-4].some((k) => fig === "\u00b1" + pct(by(k), 1)) && (note === undefined || [1 - 1e-4, 1, 1 + 1e-4].some((k) => note === pct(hold * k, 0) + ", market-implied")); };
 const tells = (said, v, dp, sign = "") => [1 - 2e-4, 1, 1 + 2e-4].some((k) => said === sign + pct(v * k, dp));
 const horizonOf = (list, n) => { const l = list.slice().sort((a, b) => a.sessions - b.sessions); if (!l.length) return null; if (n <= l[0].sessions) return l[0].sd * Math.sqrt(n / l[0].sessions); for (let i = 1; i < l.length; i++) if (n <= l[i].sessions) { const a = l[i - 1], b = l[i], u = (n - a.sessions) / (b.sessions - a.sessions); return Math.sqrt(a.sd ** 2 + u * (b.sd ** 2 - a.sd ** 2)); } const e = l[l.length - 1]; return e.sd * Math.sqrt(n / e.sessions); };
 const shownOf = (q) => { const by = new Map(q.cases.map((c) => [c.i, { ...c, counted: true }])); for (const c of q.near) if (!by.has(c.i)) by.set(c.i, c); return [...by.values()].sort((a, b) => a.i - b.i); };
@@ -507,9 +507,9 @@ const WORLDS = {
     for (const [size, where] of [[[844, 390], "a phone held sideways"], [[900, 700], "a window of 900 px"]]) {
       await w.page.setViewportSize({ width: size[0], height: size[1] });
       await w.run(700, 150);
-      const g = await read(w), wide = await w.page.evaluate(() => { const s = document.querySelector("#m-days"), r = s.getBoundingClientRect(); return [...s.querySelectorAll(".dy-out, .dy-state table, .ls-figs, .dy-pic, .dy-wpic, .dy-three")].filter((n) => { const b = n.getBoundingClientRect(); return b.width && b.right > r.right + 0.6; }).map((n) => String(n.className)); });
-      if (SHOW) console.log("  " + where + ": " + JSON.stringify([g.side, g.out, g.cut, wide]));
-      rule("NO COLUMN OF A TABLE IS CUT on " + where, g.side <= 0 && g.out.length === 0 && wide.length === 0);
+      const g = await read(w), wide = await w.page.evaluate(() => { const s = document.querySelector("#m-days"), r = s.getBoundingClientRect(); return [...s.querySelectorAll(".dy-out, .dy-state table, .ls-figs, .dy-pic, .dy-wpic, .dy-three")].filter((n) => { const b = n.getBoundingClientRect(); return b.width && b.right > r.right + 0.6; }).map((n) => String(n.className)); }), broken = await w.page.evaluate(() => [...document.querySelectorAll("#m-days .ls-ph h3")].filter((n) => n.getBoundingClientRect().height > 26).map((n) => n.textContent));
+      if (SHOW) console.log("  " + where + ": " + JSON.stringify([g.side, g.out, g.cut, wide, broken]));
+      rule("NO COLUMN OF A TABLE IS CUT AND NO HEADING BROKEN on " + where, g.side <= 0 && g.out.length === 0 && wide.length === 0 && broken.length === 0);
     }
     return w;
   },
