@@ -131,10 +131,33 @@ def tremor(u):
     return u, np.interp(u, np.arange(8), np.concatenate([[0], RETURNS]))
 
 
+def cutoff(u):
+    p = np.array([[0, 0.62], [1, 0.42], [2, 0.21], [3, 0], [3, 1.24], [4, 1.03], [5, 0.82], [6, 0.62]])
+    k = np.arange(8)
+    return np.interp(u, k, p[:, 0]), np.interp(u, k, p[:, 1])
+
+
+PRIOR = stats.norm(0, 1.5)
+MODEL = sm.WLS([0, 2.6], [1, 1], weights=[1 / 1.5**2, 1 / 0.75**2])
+MEAN = float(MODEL.fit().params[0])
+DEVIATION = float(np.sqrt(1 / (1 / 1.5**2 + 1 / 0.75**2)))
+
+
+def belief(u):
+    x = -4 + 1.2 * u
+    return x, np.maximum(PRIOR.pdf(x), stats.norm.pdf(x, MEAN, DEVIATION))
+
+
+def smile(u):
+    k = -0.7 + 0.2 * u
+    return k, 0.02 + 0.4 * (-0.4 * (k - 0.08) + np.hypot(k - 0.08, 0.16))
+
+
 CURVES = {
     "foundations": (bell, 1.72, FINE), "ols": (fitted, 1.5, COARSE), "iv2sls": (letter, 1.14, COARSE), "did": (study, 1.75, COARSE),
     "var": (ripple, 1.95, FINE), "panel": (groups, 1.6, COARSE), "logit": (logistic, 1.55, FINE), "gmm": (criterion, 1.3, FINE),
     "mle": (likelihood, 1.55, FINE), "forecast": (fan, 1.55, FINE), "coint": (braid, 1.9, FINE), "financial": (tremor, 1.85, COARSE),
+    "design": (cutoff, 1.3, COARSE), "bayes": (belief, 1.6, FINE), "implied": (smile, 1.6, FINE),
 }
 
 
@@ -149,6 +172,9 @@ def placed(name):
     keep = np.arange(u.size).reshape(u.shape)[:, :: steps // 2].ravel()
     return {"steps": steps, "u": u.ravel()[keep].tolist(), "raw": np.stack([x, y], axis=1)[keep].tolist(), "points": put(x, y)[keep].tolist(), "stars": put(np.asarray(sx, dtype=float), np.asarray(sy, dtype=float)).tolist()}
 
+
+MORE = np.array([OBS[i % 7] + 3.6 * (i // 7) for i in range(13)])
+LONG = sm.OLS(MORE, sm.add_constant(np.arange(1, 14, dtype=float))).fit()
 
 pairs = np.repeat(np.arange(4), 2)
 gx, gy = groups(np.arange(8))
@@ -166,7 +192,8 @@ out = {
         "python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__, "statsmodels": statsmodels.__version__,
         "nature": "invented numbers and textbook formulas; no data of any market or person",
     },
-    "ols": {"params": FIT.params.tolist(), "resid": FIT.resid.tolist(), "ssr": float(FIT.ssr)},
+    "ols": {"params": FIT.params.tolist(), "resid": FIT.resid.tolist(), "ssr": float(FIT.ssr), "thirteen": LONG.params.tolist()},
+    "bayes": {"mean": MEAN, "deviation": DEVIATION},
     "var": {"ar": [float(a) for a in AR], "impulse": impulse.tolist()},
     "panel": {"within": float(within), "pooled": float(pooled)},
     "financial": {"returns": RETURNS.tolist(), "variance": VARIANCE.tolist()},

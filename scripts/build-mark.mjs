@@ -16,7 +16,7 @@ export const PEN = Object.freeze({
 export const BOX = 24;
 export const TALL = 18;
 export const KNOTS = 11;
-export const SHEETS = Object.freeze(["assets/css/base.css", "assets/css/flows-lux.css", "assets/css/site.css"]);
+export const SHEETS = Object.freeze(["assets/css/base.css", "assets/css/site.css"]);
 export const FAVICON = "assets/img/favicon.svg";
 
 const STEPS = 4096;

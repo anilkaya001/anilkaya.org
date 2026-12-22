@@ -92,9 +92,12 @@ export function printSheet(nodes) {
 
 const camel = (name) => name.replace(/-([a-z])/g, (m, c) => c.toUpperCase());
 
+export const PASSING = /const ACROSS = "[^"]*";/;
+
 export function vocabularyOf(texts, { page = "", fixed = {} } = {}) {
   const words = new Set(), prefixes = new Set(), suffixes = new Set(), props = new Set(), propPrefixes = new Set();
-  for (const text of texts) {
+  for (const raw of texts) {
+    const text = raw.replace(PASSING, "");
     for (const m of text.matchAll(/[A-Za-z_][\w-]*/g)) { words.add(m[0]); if (m[0].length > 2 && m[0].endsWith("-")) prefixes.add(m[0]); }
     for (const m of text.matchAll(/([A-Za-z_][\w-]*)(?:["'`]\s*\+|\$\{)/g)) prefixes.add(m[1]);
     for (const m of text.matchAll(/(?:["'`]|\})(-[\w-]+)/g)) if (m[1].length > 1) suffixes.add(m[1]);

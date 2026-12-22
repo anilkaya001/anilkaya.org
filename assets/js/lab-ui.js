@@ -18,6 +18,7 @@
   const $ = (id) => document.getElementById(id);
   const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
   const COUNT = Object.freeze(["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]);
+  const NUMBER = Object.freeze({ 12: "Twelve", 13: "Thirteen", 14: "Fourteen", 15: "Fifteen", 16: "Sixteen", 17: "Seventeen", 18: "Eighteen", 19: "Nineteen", 20: "Twenty" });
   const PROPER = /^(?:[A-Z]{2}|DiD|Law of|Central Limit|Monte Carlo|Engle|Johansen|Kalman|Granger|Gauss|Hausman|Value at|Expected S)/;
   const within = (title) => (PROPER.test(title) ? title : title.charAt(0).toLowerCase() + title.slice(1));
   const text = (id, value) => { const el = $(id); if (el && el.textContent !== value) el.textContent = value; };
@@ -47,16 +48,17 @@
     return `/lab/${encodeURIComponent(topic.slug)}/${index > 0 ? `#s${index}` : ""}`;
   }
 
-  const films = () => !!(window.Light && typeof window.Light.play === "function");
+  const filmed = (topic) => !!(window.Light && typeof window.Light.play === "function" && (window.Light.ideas || []).some((idea) => idea.id === topic.id));
   function playable(link, topic) {
-    link.href = `/lab/${topic.slug}/#play`;
-    link.dataset.play = topic.id;
-    link.setAttribute("aria-label", "Play the idea of " + topic.title);
+    const on = filmed(topic);
+    link.href = `/lab/${topic.slug}/${on ? "#play" : ""}`;
+    if (on) link.dataset.play = topic.id; else delete link.dataset.play;
+    link.setAttribute("aria-label", (on ? "Play the idea of " : "Open ") + topic.title);
     return link;
   }
 
-  const MINUTES = Object.freeze(window.Lab && window.Lab.sky && window.Lab.sky.MINUTES || {});
-  const minutesOf = (topic, index) => Number.parseInt((MINUTES[topic.id] || "")[index], 36) || 7;
+  const courseOf = (topic) => (window.Lab && window.Lab.sky && window.Lab.sky.book()[topic.id]) || { skills: [], lessons: [], minutes: [], name: topic.shortTitle || topic.title };
+  const minutesOf = (topic, index) => courseOf(topic).minutes[index] || 7;
 
   function focusSteps(states, active, minutes) {
     const start = Math.max(0, states.indexOf(active));
@@ -113,8 +115,8 @@
   }
 
   function lessonSkill(topic, index) {
-    const map = window.Lab && window.Lab.sky && window.Lab.sky.LESSONS[topic.id], order = map ? Number(map[index]) : 0;
-    return SKILLS.find((skill) => skill.courseId === topic.id && skill.order === order) || null;
+    const course = courseOf(topic);
+    return skillById[course.skills[course.lessons[index] - 1]] || null;
   }
 
   function read() {
@@ -172,7 +174,8 @@
     if (held && $(held)) $(held).focus();
   }
 
-  const nameOf = (topic) => (window.Lab && window.Lab.sky && window.Lab.sky.NAMES[topic.id]) || topic.shortTitle || topic.title;
+  const nameOf = (topic) => courseOf(topic).name;
+  const placeOf = (skill) => { const own = courseOf(byId[skill.courseId]).skills; return own.indexOf(skill.id) + 1 + " of " + own.length; };
   const verb = (state) => (state.status === "completed" ? "Review" : state.status === "not-started" ? "Start" : "Continue");
 
   function starWords(skill, star) {
@@ -183,7 +186,7 @@
   }
 
   function wayTo(m) {
-    const map = window.Lab.sky.LESSONS[m.active.topic.id], done = new Set(m.active.done), left = Array.from(map).filter((d, index) => Number(d) === m.next.order && !done.has(index)).length - 1;
+    const course = courseOf(m.active.topic), order = course.skills.indexOf(m.next.id) + 1, done = new Set(m.active.done), left = course.lessons.filter((d, index) => d === order && !done.has(index)).length - 1;
     const minutes = plural(minutesOf(m.active.topic, m.active.firstOpen), "minute");
     return left > 0 ? `${minutes}, then ${COUNT[left] || left} more ${left === 1 ? "lesson" : "lessons"} to its star.` : `${minutes}, the last step to its star.`;
   }
@@ -194,19 +197,19 @@
     const cta = $("heroPrimaryCta"), aside = $("skyAside"), back = $("skyBack"), note = $("skyNote"), play = $("skyPlay");
     const skill = view.skill && skillById[view.skill], path = !skill && view.path;
     const mode = skill ? "skill" : path ? "path" : fresh ? "news" : "next";
-    if (box.dataset.view !== mode || box.dataset.of !== (view.skill || "")) { box.dataset.view = mode; box.dataset.of = view.skill || ""; box.classList.remove("is-new"); void box.offsetWidth; box.classList.add("is-new"); }
+    if (box.dataset.view !== mode || box.dataset.of !== (view.skill || "")) { const first = !box.dataset.view; box.dataset.view = mode; box.dataset.of = view.skill || ""; box.classList.remove("is-new"); if (!first) { void box.offsetWidth; box.classList.add("is-new"); } }
     back.hidden = !skill && !path;
     note.hidden = !skill && !path && !fresh;
     aside.hidden = !!(skill || path);
     const topicOf = skill ? byId[skill.courseId] : path ? null : m.active.topic;
-    play.hidden = !topicOf || !films();
+    play.hidden = !topicOf || !filmed(topicOf);
     if (topicOf) playable(play, topicOf);
     if (skill) {
-      const topic = byId[skill.courseId], star = sky.light().stars[skill.id], own = sky.light().lessons[skill.courseId].filter((l) => l.skill === skill.order);
+      const topic = byId[skill.courseId], star = sky.light().stars[skill.id], own = sky.light().lessons[skill.courseId].filter((l) => l.skill === courseOf(topic).skills.indexOf(skill.id) + 1);
       const open = own.find((l) => !l.done) || own[0];
       text("skySay", skill.title);
       text("dashboardSummary", skill.practice);
-      note.replaceChildren(nameOf(topic) + ", " + skill.order + " of 7", el("span", star.due ? { "data-due": "1" } : null, starWords(skill, star)));
+      note.replaceChildren(nameOf(topic) + ", " + placeOf(skill) + " ", el("span", star.due ? { "data-due": "1" } : null, starWords(skill, star)));
       cta.href = star.due ? "/lab/challenge/" : hrefFor(topic, open.index);
       cta.textContent = star.due ? "Recall it now" : (own.every((l) => l.done) ? "Lesson " + (open.index + 1) + " again" : "Open lesson " + (open.index + 1));
       return;
@@ -217,7 +220,7 @@
       const next = states.find((state) => state.status === "in-progress") || states.find((state) => state.status !== "completed") || states[0];
       text("skySay", path.title);
       text("dashboardSummary", path.blurb);
-      note.replaceChildren(plural(path.courses.length, "course"), el("span", null, done + " of " + total + " lessons"));
+      note.replaceChildren(plural(path.courses.length, "course") + " ", el("span", null, done + " of " + total + " lessons"));
       cta.href = hrefFor(next.topic, next.firstOpen);
       cta.textContent = (done === 0 ? "Start with " : done === total ? "Review " : "Continue ") + nameOf(next.topic);
       return;
@@ -225,10 +228,10 @@
     const lit = Object.values(sky ? sky.light().stars : {}).filter((star) => star.lit).length, short = nameOf(m.active.topic), over = m.active.status === "completed";
     text("skySay", over ? (lit === SKILLS.length ? "Every star is lit." : "Every lesson is done.") : m.lessons && m.next ? "Next, " + within(m.next.title) + "." : "Nothing is lit yet.");
     text("dashboardSummary", m.placementGuided ? `Your ${m.placement.band} diagnostic result recommends ${short} first.`
-      : over ? "Recall keeps them lit." : m.lessons && m.next ? wayTo(m) : `Begin with ${short}, lesson ${m.active.firstOpen + 1}. Python runs in the page.`);
+      : over ? "Recall keeps them lit." : m.lessons && m.next ? wayTo(m) : `Begin with ${short}, lesson\u00a0${m.active.firstOpen + 1}. Python runs in the page.`);
     cta.href = hrefFor(m.active.topic, m.active.firstOpen);
     cta.textContent = `${verb(m.active)} ${short}${m.active.status === "completed" ? "" : ` · lesson ${m.active.firstOpen + 1}`}`;
-    if (fresh) note.replaceChildren("Since last time", ...fresh.map((part) => el("span", null, part)));
+    if (fresh) note.replaceChildren("Since last time", ...fresh.flatMap((part) => [" ", el("span", null, part)]));
     aside.hidden = !m.due.due && m.lessons > 0;
     if (m.due.due) {
       aside.textContent = plural(m.due.due, "skill") + " due today";
@@ -358,8 +361,12 @@
 
   const ideas = new Map();
   function mountIdeas(grid) {
+    const titles = Object.fromEntries(((window.Light && window.Light.ideas) || []).map((idea) => [idea.id, idea.title]));
+    for (const topic of ORDERED) if (!grid.querySelector(`[data-course="${topic.id}"]`)) grid.append(el("div", { class: "lb-idea", "data-course": topic.id }, playable(el("a", { class: "lb-play" }, el("span", { class: "lb-still", "aria-hidden": "true" }), el("span", { class: "lb-tri", "aria-hidden": "true" }, "Play")), topic),
+      el("a", { class: "model-card", href: hrefFor(topic) }, el("h3", null, titles[topic.id] || topic.title), el("p", { class: "lb-meta" }, el("span", { class: "model-card__badge" }, topic.level), " ", el("span", null, topic.stages + " lessons")))));
     for (const root of grid.querySelectorAll(".lb-idea")) {
       const topic = byId[root.dataset.course];
+      root.removeAttribute("style");
       if (!topic) continue;
       const card = root.querySelector(".model-card"), still = root.querySelector(".lb-still"), mark = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       mark.setAttribute("class", "lb-mark");
@@ -478,14 +485,25 @@
     const tall = () => getComputedStyle(hero).getPropertyValue("--sky").trim() === "tall";
     sky = window.Lab.sky(host, {
       wait: true,
-      name: "84 skills. Arrow keys move between them.",
+      name: SKILLS.length + " skills. Arrow keys move between them.",
       kind: () => (tall() ? "tall" : "wide"),
       box: (W, H) => { const e = edge(); return tall() ? { x: 10, y: 62, w: W - 20, h: Math.max(220, e.top - 86) } : { x: 0, y: 52, w: W, h: e.foot - 60 }; },
       keep: () => { const e = edge(); return tall() ? null : { right: e.right - 40, bottom: e.bottom + 30 }; },
       free: (W, H) => { const e = edge(); return tall() ? { x: 18, y: 64, w: W - 36, h: Math.max(200, e.top - 76) } : { x: Math.max(e.right + 48, W * 0.36), y: 84, w: W - Math.max(e.right + 48, W * 0.36) - 56, h: e.foot - 112 }; },
       pick,
-      say: (skill, star) => `${skill.title}. ${nameOf(byId[skill.courseId])}, ${skill.order} of 7. ${starWords(skill, star)}`,
+      say: (skill, star) => `${skill.title}. ${nameOf(byId[skill.courseId])}, ${placeOf(skill)}. ${starWords(skill, star)}`,
     });
+  }
+
+  function travel() {
+    const point = document.querySelector(".pill__here"), star = document.querySelector("#sky .sky-b-p");
+    if (!point || !star || !("onpageswap" in window)) return;
+    const wear = (on) => { point.style.viewTransitionName = on ? "none" : ""; star.style.viewTransitionName = on ? "site-here" : ""; star.style.opacity = on ? "1" : "0"; };
+    addEventListener("pageswap", (event) => {
+      const at = star.getBoundingClientRect();
+      if (event.viewTransition && at.width && at.top > 0 && at.bottom < innerHeight) wear(true);
+    });
+    addEventListener("pageshow", (event) => { if (event.persisted) wear(false); });
   }
 
   function renderAll() {
@@ -577,6 +595,9 @@
     if (initialized || !document.getElementById("account")) return;
     initialized = true;
     mountSky();
+    travel();
+    text("skyList", "All " + SKILLS.length + " skills");
+    text("coursesTitle", (NUMBER[META.length] || META.length) + " ideas");
     $("courseSearch")?.addEventListener("input", renderGrid);
     $("levelFilter")?.addEventListener("change", renderGrid);
     $("statusFilter")?.addEventListener("change", renderGrid);

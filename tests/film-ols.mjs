@@ -50,6 +50,13 @@ function judge(own) {
   t(own.text("intervals", 2000).figure === `${own.light.fixed(w.b, 2)} \u00b1 ${own.light.fixed(w.levels.find((q) => q[0] === 0.95)[2] * w.se, 2)}` && own.text("intervals", 2000).kind === "Our slope and its 95% interval", "first our own interval stands alone, and is printed");
   const sit = own.pic("intervals").touch, box = { x: 24, y: 272, w: 342, h: 458, foot: 752, W: 390, H: 844, phone: true };
   for (const level of [0.6, 0.8, 0.95]) { const s = own.at("intervals", undefined, { level }), [x, y] = sit.at(s, box); t(x >= 369.9 || near(sit.of(x, y, s, box), level, 1e-6), "the end of our interval gives the level it was drawn from"); }
+  const first = own.pic("sample").touch;
+  for (const [px, py] of [[-1.3, 2.2], [0.4, -0.7], [2.5, 4.1]]) {
+    const s = own.at("sample", undefined, { px, py }), back = first.of(...first.at(s, box), s, box), said = own.text("sample", undefined, { px, py }), tags = own.draw("sample", box, undefined, { px, py }).tags;
+    t(near(back.px, px, 1e-9) && near(back.py, py, 1e-9), "a light that is moved stays under the finger, both ways");
+    t(said.figure === `${own.light.fixed(px, 1)}, ${own.light.fixed(py, 1)}` && tags.some((q) => q.text === "x " + own.light.fixed(px, 2)) && tags.some((q) => q.text === "y " + own.light.fixed(py, 2)), `and its place is printed: ${said.figure}`);
+  }
+  { const s = own.at("sample"); t(s.px === d.x[d.mine] && s.py === d.y[d.mine] && own.text("sample").figure === "100", "left alone it is the observation of the sample"); }
   const line = own.pic("squares").touch;
   for (const tilt of [-1, -0.2, 0.5]) { const s = own.at("squares", undefined, { tilt }), [x, y] = line.at(s, box); t(near(line.of(x, y, s, box), tilt, 1e-9), "the finger on the line gives the tilt it was drawn from"); }
   const ball = own.pic("bowl").touch;
@@ -75,6 +82,7 @@ const PLANTS = [
   ["a regression without its mean", "const c = xe - means[g] * e1;", "const c = xe;"],
   ["a picture that ends before its line stands", "[3900, -0.24], [5000, 0]]", "[3900, -0.24], [5000, 0.1]]"],
   ["a finger that reads the wrong line", "return (q - s.best.my) / v - s.best.b;", "return (q - s.best.my) / v;"],
+  ["a light whose height reads the ground", "py: (c.base - y) / c.u - 3.6", "py: (c.base - y) / c.u - 3.05"],
   ["the ball beside its own height", "s.sum = s.best.ssr + s.bp * s.bp + s.ap * s.ap;", "s.sum = s.best.ssr + s.bp * s.bp;"],
   ["a sentence of eighteen words", "\"No other straight line leaves a smaller sum.\"", "\"No other straight line that you could draw through this cloud of lights would ever leave a smaller sum.\""],
 ];

@@ -127,11 +127,7 @@
     const topics = window.TOPIC_META || [];
     const meta = topics.find((topic) => topic.id === id);
     if (meta && Number.isInteger(meta.stages)) return meta.stages;
-    const curricula = window.CURRICULUM || {};
-    const course = Object.hasOwn(curricula, id) ? curricula[id] : null;
-    if (course) return course.modules.reduce((total, module) => total + module.stages.length, 0);
-
-    return !topics.length && !Object.keys(curricula).length && /^[a-z0-9_-]{1,64}$/.test(id) ? 10000 : 0;
+    return !topics.length && /^[a-z0-9_-]{1,64}$/.test(id) ? 10000 : 0;
   }
 
   function cleanProgress(value) {

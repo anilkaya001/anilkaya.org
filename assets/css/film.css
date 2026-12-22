@@ -138,16 +138,21 @@ dialog.fm:focus-visible { outline: none; }
   .fm-say .fm-line { font-size: 18px; line-height: 23px; }
   .fm-say .fm-note { font-size: 12px; line-height: 16px; }
 }
-@media (max-height: 519px) {
-  .fm-say .fm-fig { font-size: 48px; }
-  .fm-say .fm-line { font-size: 17px; line-height: 22px; }
+@media (max-height: 519px) and (min-aspect-ratio: 12 / 10) {
   .fm-say { right: auto; width: 32%; }
+  .fm-say .fm-eye { font-size: min(15px, 2.1vw); line-height: 22px; min-height: 22px; }
+  .fm-say .fm-fig, .fm-say[data-long="1"] .fm-fig { font-size: min(48px, 5.6vw); line-height: 51px; }
+  .fm-say .fm-line { font-size: min(17px, 2.3vw); line-height: 22px; }
+  .fm .fm-tag { font-size: 12px; }
+  .fm .fm-tag.is-fig { font-size: 14px; }
+  .fm-last { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); gap: 0; }
+  .fm-doors { flex-direction: row; }
   .fm-say .fm-note { font-size: 12px; line-height: 16px; }
-  .fm-hint { max-width: 32%; font-size: 13px; line-height: 17px; bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .fm-hint { max-width: 32%; font-size: 13px; line-height: 17px; text-wrap: balance; bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .fm[open], .fm-last, .fm-grip::before { animation: none; }
-  .fm-say > *, .fm-say[data-on="1"] > *, .fm-tag, .fm-tag.is-on, .fm-grip { transition: none; }
+  :is(.fm, .fm-fig-host) :is(.fm-say > *, .fm-tag, .fm-grip, .fm-top, .fm-hint) { transition: none !important; }
 }
 @media (forced-colors: active) {
   .fm-bar i { background: CanvasText; }

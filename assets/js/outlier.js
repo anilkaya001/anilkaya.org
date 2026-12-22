@@ -81,8 +81,15 @@
   label.title = path;
   you.prepend(label);
 
+  const first = items[0], last = items[items.length - 1], line = root.querySelector(".ol-line");
+  function lean() {
+    const a = first.getBoundingClientRect(), z = last.getBoundingClientRect();
+    if (z.left > a.left) line.style.setProperty("--turn", Math.atan2(z.top - a.top, z.left - a.left).toFixed(5) + "rad");
+  }
+
   function place() {
-    const room = fall.getBoundingClientRect().height, every = Math.max(1, Math.ceil(rest.length * 26 / Math.max(room, 1)));
+    lean();
+    const room = fall.getBoundingClientRect().height, every = Math.max(1, Math.ceil(rest.length * (window.innerWidth < 2000 ? 26 : 40) / Math.max(room, 1)));
     fall.replaceChildren(...rest.filter((c, n) => n % every === 0).map((c, k) => { const i = el("i", c === " " ? "\u2423" : c); i.style.setProperty("--n", k * every); if (!best.wrong.length && best.missing.length) i.dataset.miss = "1"; return i; }));
     label.style.left = "";
     const edge = parseFloat(getComputedStyle(root.querySelector(".ol-say")).paddingLeft), box = label.getBoundingClientRect(), over = box.right - (document.documentElement.clientWidth - edge);
@@ -98,7 +105,7 @@
   else { go.href = "/"; go.textContent = "Go home"; other.href = "/lab/"; other.textContent = "Open the Lab"; }
   root.dataset.set = "1";
 
-  const hand = you.querySelector("button");
+  const hand = you.querySelector("button"), pull = (v) => { for (const e of [fall, you]) e.style.setProperty("--pull", v); };
   let from = null;
   hand.addEventListener("pointerdown", (e) => {
     if (e.button) return;
@@ -109,17 +116,18 @@
   hand.addEventListener("pointermove", (e) => {
     if (!from) return;
     from.v = Math.max(-0.12, Math.min(1, (e.clientY - from.y) / Math.max(1, from.h)));
-    sky.style.setProperty("--pull", from.v.toFixed(4));
+    pull(from.v.toFixed(4));
   });
   const drop = () => {
     if (!from) return;
     const there = from.v >= OPEN;
     from = null;
-    if (there) { sky.style.setProperty("--pull", 1); location.assign(page.href); return; }
+    if (there) { pull(1); location.assign(page.href); return; }
     root.dataset.free = "1";
-    sky.style.setProperty("--pull", 0);
+    pull(0);
   };
+  hand.addEventListener("touchmove", (e) => { if (from) e.preventDefault(); }, { passive: false });
   hand.addEventListener("pointerup", drop);
   hand.addEventListener("pointercancel", drop);
-  addEventListener("pageshow", (e) => { if (e.persisted) sky.style.setProperty("--pull", 0); });
+  addEventListener("pageshow", (e) => { if (e.persisted) pull(0); });
 })();

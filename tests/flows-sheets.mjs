@@ -45,6 +45,7 @@ const RULES = [
   ["a registered property follows its variable", '@property --a { syntax: "*"; inherits: false; } @property --b { syntax: "*"; inherits: false; } b { margin: var(--a); }', "", '@property --a{syntax:"*";inherits:false;}b{margin:var(--a);}'],
   ["a font stays", '@font-face { font-family: "A"; src: url("/a.woff2"); }', "", '@font-face{font-family:"A";src:url("/a.woff2");}'],
   ["a picture in a line keeps its marks", 'i { background: url("data:image/svg+xml;base64,a,b;c{}") 0 0 / 1px, none; }', "", 'i{background:url("data:image/svg+xml;base64,a,b;c{}") 0 0 / 1px,none;}'],
+  ["a surface the kit only names in passing goes", ".seen { color: red; } .gone { color: blue; }", 'const ACROSS = ".gone, .seen"; <i class="seen">', ".seen{color:red;}"],
   ["a bare address keeps its marks", "i { background: url(data:image/png;base64,ab==); }", "", "i{background:url(data:image/png;base64,ab==);}"],
 ];
 
@@ -76,6 +77,7 @@ const pages = await B.pagesOf();
   eq([...lost].filter((w) => !OLD.test(w)).sort(), [], "every class the page modules write is seen in some state of some page");
 }
 
+ok(B.PASSING.test(readFileSync(path.join(ROOT, "assets/js/flows-lux.js"), "utf8")), "the kit still lists the surfaces a finger drags sideways");
 const { files, notes } = await B.buildSheets();
 {
   const dir = path.join(ROOT, B.SHEETS_DIR);
@@ -112,6 +114,7 @@ const { files, notes } = await B.buildSheets();
 const PLANTS = [
   ["a joined stem is forgotten", 'return words.has(name) || words.has(camel(name.slice(5))) || known(name);', "return words.has(name) || words.has(camel(name.slice(5)));", "for (const m of text.matchAll(/([A-Za-z_][\\w-]*)(?:[\"'`]\\s*\\+|\\$\\{)/g)) prefixes.add(m[1]);", ""],
   ["a joined tail is forgotten", "if (m[1].length > 1) suffixes.add(m[1]);", ""],
+  ["a surface named in passing stays", 'const text = raw.replace(PASSING, "");', "const text = raw;"],
   ["a stem of two letters names everything", "&& /^[\\dA-Z]/.test(name.slice(p.length))", ""],
   ["the first dead selector takes the whole rule", "const kept = splitTop(n.sel).filter((x) => canMatch(x, vocab));", "const kept = splitTop(n.sel).every((x) => canMatch(x, vocab)) ? splitTop(n.sel) : [];"],
   ["a list needs every member", "!splitTop(inner).some((x) => canMatch(x, vocab))) return false;\n        if (pseudo === \"has\"", "!splitTop(inner).every((x) => canMatch(x, vocab))) return false;\n        if (pseudo === \"has\""],

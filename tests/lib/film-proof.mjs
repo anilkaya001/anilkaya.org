@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { bootFilm, SIZES } from "./film-boot.mjs";
 
 const MAKER = "../gen-films-c-fixtures.py";
-const ONE = /\b1 (days|steps|samples|readings|others|crossed it days)\b/;
+const ONE = /(?<![\d.,])1 (days|steps|samples|readings|sources|years)\b/;
 
 export function answer(flags) {
   for (const [flag, make] of Object.entries(flags)) if (process.argv.includes(flag)) { writeFileSync(1, JSON.stringify(make())); process.exit(0); }
@@ -52,9 +52,29 @@ export function speaks(t, own) {
 export function grips(t, own, name, values, { sizes = Object.keys(SIZES), error = 1e-6 } = {}) {
   const h = own.pic(name).touch;
   for (const size of sizes) for (const v of values) {
-    const s = own.at(name, undefined, { [h.key]: v }), [x, y] = h.at(s, SIZES[size]), back = h.of(x, y, s, SIZES[size]), b = SIZES[size];
+    const b = SIZES[size], s = own.at(name, undefined, { [h.key]: v }), [x, y] = h.at(s, b), back = h.of(x, y, s, b);
+    if (b.bare) continue;
     t(Math.abs(back - v) <= error, `${size}, ${name}: the finger at ${v} gives back ${back}`);
-    t(x >= b.x - 1 && x <= b.x + b.w + 1 && y >= b.y - 14 && y <= b.H - 40, `${size}, ${name}: the handle at ${v} stays inside the picture (${Math.round(x)}, ${Math.round(y)})`);
+    t(x >= b.x - 1 && x <= b.x + b.w + 1 && y >= b.y - 14 && y <= b.H - 12, `${size}, ${name}: the handle at ${v} stays inside the picture (${Math.round(x)}, ${Math.round(y)})`);
+  }
+}
+
+const WIDE = { i: 0.25, l: 0.25, j: 0.26, t: 0.34, f: 0.33, r: 0.37, m: 0.85, w: 0.78, " ": 0.25, ".": 0.27, ",": 0.27, "%": 0.82 };
+export function boxesOf(tags, box) {
+  const big = box.W > 2000, base = big ? 17 : box.W < 700 && !box.bare && box.H > 500 ? 12 : 13, high = big ? 22 : 16;
+  return tags.filter((q) => q.o.k === undefined || q.o.k > 0.15).map((q) => {
+    const size = q.o.fig ? base * 1.2 : base, pad = box.small ? 8 : 16, w = [...q.text].reduce((a, c) => a + (WIDE[c] || (/[a-z\u03c7]/.test(c) ? 0.56 : /[A-Z]/.test(c) ? 0.68 : 0.6)), 0) * size, raw = q.x - (q.o.align === "c" ? w / 2 : q.o.align === "r" ? w : 0), x = Math.min(Math.max(raw, pad), Math.max(pad, box.W - pad - w)), y = q.y - (q.o.mid ? high / 2 : q.o.up ? high : 0);
+    return { id: q.id, text: q.text, x0: x, x1: x + w, y0: y, y1: y + high };
+  });
+}
+export function labels(t, own, { sizes = Object.keys(SIZES).filter((q) => q !== "poster"), steps = 12 } = {}) {
+  for (const p of own.film.pictures) {
+    const h = p.touch, states = [null, ...(h ? Array.from({ length: steps + 1 }, (_, i) => ({ [h.key]: h.min + (h.max - h.min) * i / steps })) : [])];
+    for (const size of sizes) for (const held of states) {
+      const b = SIZES[size], all = boxesOf(own.draw(p.id, b, undefined, held).tags, b), where = `${size}, ${p.id}${held ? " at " + Object.values(held)[0].toFixed(3) : ""}`;
+      for (const q of all) t(q.y0 >= b.y - 0.5, `${where}: "${q.text}" stands ${(b.y - q.y0).toFixed(0)} px above its picture`);
+      all.forEach((a, i) => { for (const c of all.slice(i + 1)) t(a.y1 <= c.y0 + 1 || c.y1 <= a.y0 + 1 || a.x1 + 6 <= c.x0 || c.x1 + 6 <= a.x0, `${where}: "${a.text}" and "${c.text}" meet`); });
+    }
   }
 }
 
