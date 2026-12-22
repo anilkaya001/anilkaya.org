@@ -106,7 +106,7 @@ export const DEFS = Object.freeze({
 
   odds: def("Market-implied chance", "The chance options price for finishing past a price.", "Read from the slope of the expiry's fitted curve, not a forecast.", ["market-implied", "implied chance", "options price", "the fitted curve"], { ask: "Chance {t} finishes higher?" }),
   oddsModel: def("The site's model chance", "The chance the site's own model gives the same finish.", "Its paths follow the name's own returns, not option prices.", ["model-implied", "site's model chance"], { ask: "Chance {t} finishes higher?" }),
-  touch: def("Chance of touching", "The chance the price reaches a level before the date.", "A reflection of the same curve, so it is never below finishing there.", ["touches it on the way", "never touches it"], { ask: "Chance {t} touches its call wall?" }),
+  touch: def("Chance of touching", "The chance the price reaches a level before the date.", "Solved along the same curves, so it is never below finishing there.", ["touches it on the way", "never touches it"], { ask: "Chance {t} touches its call wall?" }),
   quotes: def("What the quotes allow", "The range of chances the listed quotes allow, buying or selling.", "From call and put spreads at their bid and ask.", ["quotes allow"], { ask: "Chance {t} finishes higher?" }),
   quote: def("Bid and ask", "The prices at which the contract was quoted, for one share.", "Read about twenty minutes before the close.", ["bid and ask"], { ask: SMILE }),
   even: def("Breakeven", "The price at expiry where the option's cost is earned back.", "The strike plus its price for a call, less it for a put.", ["breakeven"], { ask: "Chance {t} finishes higher?" }),
@@ -138,11 +138,12 @@ export const TERMS = Object.freeze({
   charmT: term("Charm", "How an option's delta changes as a day passes.", "It makes dealers trade stock overnight with the price unchanged.", ["charm", "delta decay"], "charm", { ask: GAMMA }),
   smileT: term("Volatility smile", "Implied volatility drawn across the strikes of one expiry.", "It bends up where options cost more than one volatility allows.", ["smile", "volatility smile", "vol smile", "surface", "volatility surface"], "skew", { ask: SMILE }),
   moveT: term("Implied move", "The move options price over a stated horizon, either way.", "One standard deviation: about two thirds of outcomes fall inside it.", ["implied move", "expected move", "implied range", "expected range"], "move5", { ask: "What is the expected move for {t} over 5 sessions?" }),
-  zeroT: term("0DTE", "An option that expires today.", "Its premium is all time value for the hours left.", ["0dte", "zero dte", "zero day options", "0 dte"], null, { all: TODAY }),
+  zeroT: term("0DTE", "An option that expires today.", "Only hours of time value are left in its premium.", ["0dte", "zero dte", "zero day options", "0 dte"], null, { all: TODAY }),
   oiT: term("Open interest", "Contracts that are open, counted once a day.", "The exchange posts it each morning for the day before.", ["open interest", "oi"], null, { ask: GAMMA }),
   sweepT: term("Sweep", "One order filled across several exchanges at once.", "It pays for speed, so it is read as urgency.", ["sweep", "sweeps", "intermarket sweep"], null, { ask: FLOW, all: TODAY }),
-  wallT: term("Gamma wall", "A strike that holds much more gamma than its neighbours.", "The call wall is above the price, the put wall below it.", ["wall", "walls", "gamma wall", "gamma walls"], "callWall", { ask: GAMMA }),
-  contangoT: term("Contango", "Later options cost more volatility than near ones.", "The usual order; the reverse is called backwardation.", ["contango", "backwardation", "term structure"], "term", { ask: RICH }),
+  wallT: term("Gamma wall", "A strike that holds much more gamma than its neighbours.", "The call wall usually sits above the price, the put wall below it.", ["wall", "walls", "gamma wall", "gamma walls"], "callWall", { ask: GAMMA }),
+  contangoT: term("Contango", "Later options cost more volatility than near ones.", "The usual order; the reverse is called backwardation.", ["contango"], "term", { ask: RICH }),
+  backwardT: term("Backwardation", "Near options cost more volatility than later ones.", "Trouble is priced into the days just ahead; the usual order is contango.", ["backwardation", "inverted term structure"], "term", { ask: RICH, all: "Which names have an inverted term structure?" }),
   impliedT: term("Implied volatility", "The volatility that makes a model's price match the option's.", "It is quoted as a yearly rate, one standard deviation.", ["implied volatility", "implied vol", "iv", "vol", "volatility"], "iv30", { ask: RICH }),
 });
 

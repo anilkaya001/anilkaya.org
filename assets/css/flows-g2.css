@@ -448,7 +448,6 @@
     .wf .wf-rb, .wf-dlg .wf-rb { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     .wf .wf-nn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     .qv-c:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell, 6px); }
-    .qv-ask { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl, 8px); }
     &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { corner-shape: inherit; border-radius: inherit; }
     &.flows-body[data-lux="1"] .fx-bar .fx-iconbtn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -1254,7 +1253,6 @@
     .wf .wf-rb, .wf-dlg .wf-rb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .wf .wf-nn { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .qv-c:focus-visible { border-radius: var(--lx-r-cell, 6px); --g2-k: initial; --g2-f: initial; }
-    .qv-ask { border-radius: var(--lx-r-ctl, 8px); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-bar .fx-iconbtn { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }

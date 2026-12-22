@@ -91,11 +91,13 @@ export function sectorsLook(breadth, market, { sector = null, when = null, order
     other ? fact("sectors/other", other, "sectors", at) : null,
   ].filter(Boolean);
   const apart = first.net > 0 && low.net < 0, ends = [[first, apart ? ["leads", "led"] : ["stands highest", "stood highest"]], [low, apart ? ["trails", "trailed"] : ["stands lowest", "stood lowest"]]], told = order === "low" ? [ends[1], ends[0]] : ends;
+  const went = of && of.chg !== null ? pct(of.chg, 2, true) : null, rank = mine === 0 ? "the highest of " + n : mine === n - 1 ? "the lowest of " + n : "number " + (mine + 1) + " of " + n;
+  const alone = own ? (st.running ? "" : "On " + shortDay(day) + " ") + (went ? of.t + (st.running ? " is " + went + " so far today. " : " closed " + went + ". ") : "") + own.name + (own.name.endsWith("s") ? "' " : "'s ") + "net option premium " + (st.live ? "is " : "was ") + money(own.net, true) + ", " + rank + " sectors." : null;
   const pair = (st.running ? "" : "On " + shortDay(day) + " ") + told.map(([r, verb], i) => r.name + " " + verb[st.live ? 0 : 1] + ", " + money(r.net, true) + (i ? "." : " of net premium.")).join(" ");
   return { facts, used: n, view: envelope("sectors", "Premium by sector", { at, session: day, ...clocked(st), sub: "Every name's net option premium, " + shortDay(day), open: [["SECT", null], ["TIDE", null]],
-    figures: [figure("All " + n + " sectors", sum, "money", { k: "sectorNet", signed: true }), figure("Below zero", sold + " of " + n, "text", { k: "sectorSold" }), of ? figure(of.t + "'s own options", of.lean, "pct", { k: "sector", signed: true, note: of.gross === null ? null : "on " + money(of.gross) }) : null].filter(Boolean),
+    figures: [own ? figure(own.name, own.net, "money", { k: "sectorNet", signed: true, on: true, note: went ? of.t + " " + went + " on the day" : null }) : null, figure("All " + n + " sectors", sum, "money", { k: "sectorNet", signed: true }), figure("Below zero", sold + " of " + n, "text", { k: "sectorSold" }), of ? figure(of.t + "'s own options", of.lean, "pct", { k: "sector", signed: true, note: of.gross === null ? null : "on " + money(of.gross) }) : null].filter(Boolean),
     rows: rows.map((r) => { const f = funds.get(r.name); return [r.name, Math.round(r.net), r.fund, f ? round(f.lean, 6) : null, f ? kept(f.chg) : null, f ? f.gross : null]; }), mark: own ? own.name : null, floor: DAY_VIEW.floor,
     other, note: (funds.size ? "Fund columns read that fund's own options and its move." : "The funds were read in another session, so they are left out."),
-    line: own ? own.name + (st.live ? " names stand at " : " names stood at ") + money(own.net, true) + (st.running ? "" : " on " + shortDay(day)) + ", number " + (mine + 1) + " of " + n + "." : pair,
+    line: alone || pair,
   }) };
 }

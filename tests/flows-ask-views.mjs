@@ -181,7 +181,7 @@ function nameRules(T) {
     check(P.points.length === 126 && P.points.every((p, i) => near(p[1], xs[i], 6e-6) && near(p[2], ys[i], 6e-6)) && P.points[125][0] === DAY && near(P.r, r, 1e-7) && near(P.fit[1], sxy / sxx, 1e-7) && near(P.fit[0], my - (sxy / sxx) * mx, 1e-7) && near(P.rho, own, 1e-7), "A PAIR IS MEASURED ON ITS OWN DAILY MOVES: every session, the correlation, the line and what is left beyond the market (" + P.r + ", " + r + ")");
     const [lo, hi] = band(r, 126, 1), [lo2, hi2] = band(own, 126, 1.06), sure = Number(lo.replace("\u2212", "-")) > 0 || Number(hi.replace("\u2212", "-")) < 0;
     same([noteOf(P, "pairR"), noteOf(P, "rho")], ["95% between " + lo + " and " + hi, "95% between " + lo2 + " and " + hi2], "each with its 95% interval");
-    check(P.line === "Over 126 sessions " + A + " and " + B + (!sure ? " moved on their own" : r > 0 ? " moved together" : " moved against each other") + ", correlation " + two(r) + ". Beyond the market it was " + two(own) + ".", "THE SENTENCE IS THE CORRELATION OF THE TWO, and never another figure (" + P.line + ")");
+    check(P.line === "Over 126 sessions " + A + " and " + B + (!sure ? " moved on their own" : r > 0 ? " moved together" : " moved against each other") + ", correlation " + two(r) + ". Beyond the market, by ranks, it was " + two(own) + ".", "THE SENTENCE IS THE CORRELATION OF THE TWO, and never another figure (" + P.line + ")");
     const twin = W.card(B, { S: 88.2, seed: 23 }); twin.panels.context.candles = CARD.panels.context.candles.map((x) => [x[0], x[1], x[2], x[3], 50 * (x[4] / 100) ** 2, x[5]]);
     const joined = look({ name: "pair", tickers: [B, A] }, DATA({ cards: new Map([[A, { card: CARD }], [B, { card: twin }], ["SPY", { card: FUND }]]) })).view, inverse = structuredClone(twin); inverse.panels.context.candles = CARD.panels.context.candles.map((x) => [x[0], x[1], x[2], x[3], 9000 / x[4], x[5]]);
     const apart = look({ name: "pair", tickers: [B, A] }, DATA({ cards: new Map([[A, { card: CARD }], [B, { card: inverse }], ["SPY", { card: FUND }]]) })).view, sloped = look({ name: "pair", tickers: [B, A], beta: true }, DATA({ cards: new Map([[A, { card: CARD }], [B, { card: twin }], ["SPY", { card: FUND }]]) })).view;
@@ -464,7 +464,10 @@ function dayRules(T) {
     check(/^\S.* stands highest, \u2212\S+ of net premium\. .* stands lowest, \u2212/.test(sunk) && !/leads/.test(sunk), "where every sector is below zero none of them leads (" + sunk + ")");
     same([fig(v, "sectorNet"), fig(v, "Below zero")], [sums.reduce((a, x) => a + x[1], 0), sums.filter((x) => x[1] < 0).length + " of 11"], "with their sum and how many stand below zero");
     const one = look({ name: "sectors", sector: "Healthcare" }).view, i = sums.findIndex((x) => x[0] === "Healthcare");
-    check(one.mark === "Healthcare" && one.line === "Healthcare names stand at " + KIT.money(sums[i][1], true) + ", number " + (i + 1) + " of 11." && fig(one, "XLV's own options") === f.lean, "one asked about is spoken of first (" + one.line + ")");
+    const went = KIT.pct(f.chg, 2, true), ask = (sector, d) => look({ name: "sectors", sector }, d).view, place = (k) => (k === 0 ? "the highest of 11" : k === 10 ? "the lowest of 11" : "number " + (k + 1) + " of 11");
+    check(one.mark === "Healthcare" && one.line === "XLV is " + went + " so far today. Healthcare's net option premium is " + KIT.money(sums[i][1], true) + ", " + place(i) + " sectors." && one.figures[0].label === "Healthcare" && one.figures[0].value === sums[i][1] && one.figures[0].on === true && fig(one, "XLV's own options") === f.lean, "ONE ASKED ABOUT IS ITS FUND'S DAY, THEN WHAT ITS PREMIUM IS AND WHERE IT RANKS (" + one.line + ")");
+    check(ask(top[0]).line.endsWith(", the highest of 11 sectors.") && ask(low[0]).line.endsWith(", the lowest of 11 sectors.") && ask("Industrials").line.includes(" Industrials' net option premium is "), "the first and the last are called so (" + ask(low[0]).line + ")");
+    check(/^On Dec 8 XLV closed \S+%\. Healthcare's net option premium was /.test(ask("Healthcare", DATA({ now: NEXT })).line) && ask("Healthcare", DATA({ market: { ...D, session: DAY } })).line.startsWith("Healthcare's net option premium is "), "an older session is named and past, and a fund of another session is not spoken of (" + ask("Healthcare", DATA({ now: NEXT })).line + ")");
     const past = look({ name: "sectors", sector: null }, DATA({ now: NEXT })).view, other = look({ name: "sectors", sector: null }, DATA({ market: { ...D, session: DAY } })).view;
     check(past.live === false && new RegExp("^On Dec 8 " + top[0] + " (?:led|stood highest), ").test(past.line), "another session's is named and past (" + past.line + ")");
     check(other.rows.every((x) => x[3] === null && x[4] === null) && /another session/.test(other.note), "FUNDS READ IN ANOTHER SESSION ARE LEFT OUT, not set beside these");
@@ -614,6 +617,7 @@ const PLANTS = [
   [nameRules, f("beside"), "two sessions compared as one", [["if (r.key === \"chg\" && !one) return", "if (false) return"]]],
   [marketRules, f("market"), "a name with no typical day is not counted as risen", [["const priced = chg.filter((c) => fin(c) !== null && c > -1)", "const priced = all.map((x) => x[1])"]]],
   [nameRules, f("beside"), "short interest asked about and volatility answered", [["rows.some((r) => r.key === by) ? rowSaid(", "false ? rowSaid("]]],
+  [nameRules, f("beside"), "a rank correlation said as if it were the first one", [["\" Beyond the market, by ranks, it was \"", "\" Beyond the market it was \""]]],
   [nameRules, f("beside"), "a pair's correlation with the market left in", [["got = x && y ? rankCorr(x.e, y.e) : null", "got = x && y ? rankCorr(raw[0], raw[1]) : null"]]],
   [nameRules, f("beside"), "a pair that is not listed called unmeasured", [["own = by === \"partners\" ? pairOf(cards, a, b, session) : null, p", "own = null, p"]]],
   [nameRules, f("beside"), "a pair whose sentence is another figure", [["correlation \" + two(r) + \".\", beyond", "correlation \" + two(slope) + \".\", beyond"]]],
@@ -666,6 +670,9 @@ const PLANTS = [
   [calendarRules, f("calendar"), "the reading before given no name", [["\"Times are in TRT. Prev is the reading before.\"", "\"Times are in TRT.\""]]],
   [calendarRules, f("calendar"), "an unstated time passed as stated", [["!== null ? \"unst\" : \"\")", "!== null ? \"\" : \"\")"]]],
   [calendarRules, f("calendar"), "a drug date long past", [["(dayOf(r.tgt.to) || r.tgt.from) >= today)", "true)"]]],
+  [dayRules, f("day"), "a sector's dollars with no word of what they are", [["\"net option premium \" + ", ""]]],
+  [dayRules, f("day"), "a fund's move of another session beside this one's premium", [["funds = new Map(same ? fundRows(market)", "funds = new Map(true ? fundRows(market)"]]],
+  [dayRules, f("day"), "the last sector called the first", [["mine === n - 1 ? \"the lowest of \"", "mine === n - 1 ? \"the highest of \""]]],
   [dayRules, f("day"), "puts added to the tide", [["n: r.c - r.p", "n: r.c + r.p"]]],
   [dayRules, f("day"), "the tide's side since the open", [["while (k > 0 && Math.sign(rows[k - 1].n) === side) k--;", "k = 0;"]]],
   [dayRules, f("day"), "half an hour called the last hour", [["const HOUR = 36e5,", "const HOUR = 18e5,"]]],

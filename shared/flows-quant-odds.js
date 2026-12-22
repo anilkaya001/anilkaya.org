@@ -1,4 +1,4 @@
-import { normCdf, normPdf, touchProbability } from "./flows-quant-bs.js";
+import { normCdf, normInv, normPdf, touchProbability } from "./flows-quant-bs.js";
 import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi, mixtureComponents } from "./flows-quant-smile.js";
 import { parseDay, isSession, shiftDay, sessionsBetween, calendarDays, sessionFractionLeft, openUtcMs, etDayOf } from "./flows-quant-time.js";
 
@@ -402,13 +402,55 @@ export function inside(model, session, K) {
   return !!q && fin(K) && K >= q[0] * (1 - ODDS.SLACK) && K <= q[1] * (1 + ODDS.SLACK);
 }
 
+const PATH = { STEPS: 64, NODES: 220, SMALL: 0.05, FAR: 4.5, SOFT: 4, LEAPS: 64, LEAST: 0.05, MOST: 25 };
+
+const stretch = (model, session, s) => {
+  if (session === 0) return { lo: null, hi: closing(model, 0).p, from: 0, to: 1, leap: 0, fall: 0, lnF0: model.today.lnF, lnF1: model.today.lnF };
+  const j = model.seg[s], hi = model.knots[j], first = j ? model.knots[j - 1].s : 0, r = model.report, x = model.ex, from = s - 1 === first ? 0 : model.L[s - 1], leap = r && r.share && r.session === s ? r.share : 0, fall = x && x.session === s ? x.fall : 0;
+  return model.held[j] ? null : { lo: j ? model.knots[j - 1].p : null, hi: hi.p, from: from + leap, to: model.L[s], leap, fall, lnF0: model.lnF[s - 1] + fall, lnF1: model.lnF[s] };
+};
+
+function onTheWay(model, session, lnS, lnK, sd) {
+  const up = lnK > lnS, far = Math.abs(lnK - lnS), nb = Math.max(3, Math.round(far / (PATH.SMALL * sd))), h = Math.max(far / nb, (PATH.FAR * sd) / PATH.NODES), n = Math.ceil((far + PATH.FAR * sd) / h), way = up ? -1 : 1, y = (i) => lnK + way * i * h;
+  const u = new Float64Array(n + 1), next = new Float64Array(n + 1), c = new Float64Array(n + 1), sessions = Math.max(1, session), sub = Math.ceil(PATH.STEPS / sessions);
+  const at = (q) => { const z = way * (q - lnK) / h, i = Math.floor(z); return z <= 0 ? 1 : i >= n ? 0 : u[i] + (z - i) * (u[i + 1] - u[i]); };
+  u[0] = 1;
+  for (let s = sessions, done = 0; s >= 1; s--) {
+    const q = stretch(model, session, s);
+    if (!q) return null;
+    const { lo, hi } = q, dL = (q.to - q.from) / sub, drift = (q.lnF1 - q.lnF0) / sub, over = (k) => sviW(hi, k) - (lo ? sviW(lo, k) : 0), hv = hi.sigma * hi.sigma, lv = lo ? lo.sigma * lo.sigma : 0;
+    for (let j = sub - 1; j >= 0; j--, done++) {
+      const L = q.from + (j + 0.5) * dL, lnF = q.lnF0 + (j + 0.5) * drift, main = Math.max(1e-12, over(0) * dL), soft = done < PATH.SOFT ? 1 : 0.5;
+      c[0] = 0;
+      next[0] = 1;
+      for (let i = 1; i < n; i++) {
+        const k = y(i) - lnF, x = k - hi.m, r = Math.sqrt(x * x + hv), wide = hi.a + hi.b * (hi.rho * x + r);
+        let w = L * wide, w1 = L * hi.b * (hi.rho + x / r), w2 = (L * hi.b * hv) / (r * r * r), more = wide;
+        if (lo) { const z = k - lo.m, t = Math.sqrt(z * z + lv), near = lo.a + lo.b * (lo.rho * z + t), M = 1 - L; w += M * near; w1 += M * lo.b * (lo.rho + z / t); w2 += (M * lo.b * lv) / (t * t * t); more -= near; }
+        const v = Math.min(PATH.MOST * main, Math.max(main / PATH.MOST, (more * dL) / Math.max(PATH.LEAST, gatheralG(k, w, w1, w2)))), a = v / (2 * h * h), b = (way * (drift - v / 2)) / (2 * h), rest = 1 - soft;
+        const rhs = u[i] + rest * ((a - b) * u[i - 1] - 2 * a * u[i] + (a + b) * u[i + 1]), den = 1 + 2 * soft * a + soft * (b - a) * c[i - 1];
+        c[i] = (soft * (a + b)) / den;
+        next[i] = (rhs + soft * (a - b) * next[i - 1]) / den;
+      }
+      for (let i = n - 1; i >= 1; i--) u[i] = next[i] + c[i] * u[i + 1];
+    }
+    if (q.leap > 0 || q.fall) {
+      const leaps = Array.from({ length: PATH.LEAPS }, (_, i) => normInv((i + 0.5) / PATH.LEAPS));
+      for (let i = 1; i < n; i++) { const from = y(i) + q.fall, v = Math.max(0, q.leap * over(from - q.lnF0)), root = Math.sqrt(v); next[i] = v > 0 ? leaps.reduce((t, z) => t + at(from - v / 2 + root * z), 0) / PATH.LEAPS : at(from); }
+      for (let i = 1; i < n; i++) u[i] = next[i];
+    }
+  }
+  return at(lnS);
+}
+
 export function touch(model, session, K) {
   const c = sliceAt(model, session), S = model && (session === 0 ? c && Math.exp(c.lnF) : model.spot);
   if (!c || !fin(K) || !(K > 0) || !(S > 0)) return null;
   if (K === S) return 1;
-  const up = K > S, over = above(model, session, K), mid = above(model, session, Math.exp(c.lnF)), k = Math.log(K) - c.lnF, w = mix(c.lo, c.hi, c.L, sviW, k), beyond = up ? over : 1 - over;
-  const free = touchProbability({ S, level: K, vol: Math.sqrt(w), T: 1, r: c.lnF - Math.log(S), q: 0 }), kept = beyond / (up ? mid : 1 - mid);
-  return free ? Math.min(1, Math.max(beyond, (free.touch + Math.min(1, kept)) / 2)) : null;
+  const up = K > S, over = above(model, session, K), beyond = up ? over : 1 - over, way = onTheWay(model, session, Math.log(S), Math.log(K), Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0)));
+  if (way !== null) return Math.min(1, Math.max(beyond, way));
+  const mid = above(model, session, Math.exp(c.lnF)), free = touchProbability({ S, level: K, vol: Math.sqrt(mix(c.lo, c.hi, c.L, sviW, Math.log(K) - c.lnF)), T: 1, r: c.lnF - Math.log(S), q: 0 });
+  return free ? Math.min(1, Math.max(beyond, (free.touch + Math.min(1, beyond / (up ? mid : 1 - mid))) / 2)) : null;
 }
 
 export function rungs(model, session) {

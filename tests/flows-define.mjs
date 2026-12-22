@@ -26,6 +26,8 @@ const HERE = [["long", "In its year", "range52"], ["market", "In its year", "ivp
 const TYPED = [["0dte share", "odteShare"], ["whats 0dte net", "odte"], ["what is 0dte", "zeroT"], ["median iv", "ivmed"], ["market iv", "ivmed"], ["what is iv", "impliedT"], ["p/c ratio", "pc"], ["pcr", "pc"], ["put call ratio", "pc"], ["ivr", "ivrank"], ["what is historical volatility", "rv"], ["what does beta mean", "beta"], ["52 week range", "range52"], ["highest beta stocks", null], ["most shorted names by short interest", null], ["largest gamma strike", "gexPeak"], ["term structure", "term"], ["what's the gamma flip", "flip"], ["what is a sweep", "sweepT"], ["banana", null], ["", null]];
 const UNKEYED = ["Median", "Change", "Today", "SPY", "Implied, 5 days", "Implied, 9 sessions", "Bought, bid side", "Calls, last hour", "IV rank, 9 days"];
 
+const TRUE = [["what does backwardation mean", /^Near options cost more volatility than later ones\. .*usual order is contango\.$/], ["what is contango", /^Later options cost more volatility than near ones\. .*reverse is called backwardation\.$/], ["what is a gamma wall", /call wall usually sits above the price, the put wall below it\.$/], ["what is 0dte", /^An option that expires today\. Only hours of time value are left in its premium\.$/], ["chance of touching", /^The chance the price reaches a level before the date\. Solved along the same curves/], ["term structure", /^Whether near options cost more volatility than later ones\./]];
+
 function battery(D) {
   const fails = [], check = (c, m) => { if (!c) fails.push(m); }, same = (a, b, m) => { try { assert.deepEqual(a, b); } catch { fails.push(m + " (got " + JSON.stringify(a) + ", wanted " + JSON.stringify(b) + ")"); } };
   const all = Object.entries(D.DEFS), owner = new Map(), said = new Set();
@@ -51,6 +53,7 @@ function battery(D) {
   same([D.keyOfLabel("Weather"), D.keyOfLabel(""), D.keyOfLabel(null), D.keyOf("weather"), D.keyOf("__proto__"), D.askable("constructor"), D.askable("weather", W.A)], [null, null, null, null, null, null, null], "a label the site does not define is not explained");
   for (const [k, d] of all) if (d.col && !["chg", "ivdays"].includes(k)) check(D.keyOf(d.col) !== null, k + ": a view's column finds a definition (" + d.col + ")");
   for (const [k, d] of Object.entries(D.DEFS)) { const m = D.keyOfWords("what is " + d.title + "?"); same(m && m.key, k, "EVERY DEFINITION IS FOUND BY ITS OWN TITLE: " + d.title); }
+  for (const [q, re] of TRUE) { const m = D.keyOfWords(q), d = m && D.defOf(m.key); check(!!d && re.test(d.what + " " + d.how), "WHAT IS SAID OF A TERM IS TRUE OF THAT TERM AND OF EVERY CASE: " + q + " (" + (d && d.what + " " + d.how) + ")"); }
   for (const [q, k] of TYPED) { const m = D.keyOfWords(q); same(m && m.key, k, "typed as a person would: " + q); }
   same([D.askable("iv30", W.A), D.askable("iv30"), D.askable("tide", W.A)], ["Is " + W.A + " vol rich?", "Which names have the highest implied volatility?", "How is the tide today?"], "the question it offers is about the name it stands on, else about the market");
   for (const [selector, k] of D.PLACES) {
@@ -97,6 +100,9 @@ deep(battery(DEFINE), [], "EVERY FIGURE IS EXPLAINED ONCE: " + Object.keys(DEFIN
 checks += Object.keys(DEFINE.DEFS).length * 14 + PRINTED.length + 160;
 
 const PLANTS = [
+  ["one curve's name for its reverse", [["[\"contango\"], \"term\", { ask: RICH }", "[\"contango\", \"backwardation\"], \"term\", { ask: RICH }"], ["[\"backwardation\", \"inverted term structure\"]", "[\"inverted term structure\"]"]]],
+  ["a wall said to stand on one side always", [["The call wall usually sits above", "The call wall sits above"]]],
+  ["an option with intrinsic value called all time value", [["Only hours of time value are left in its premium.", "Its premium is all time value for the hours left."]]],
   ["one label for two figures", [['["max pain"], { ask: GAMMA }', '["max pain", "call wall"], { ask: GAMMA }']]],
   ["a definition of two sentences in one", [['"The strike that holds the most call gamma."', '"The strike that holds the most call gamma. It is a level."']]],
   ["a forecast in a definition", [['"The strike that holds the most put gamma."', '"The strike where the price will find support."']]],

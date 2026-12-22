@@ -539,7 +539,7 @@
   function defineBody(v) {
     const p = v.place, strip = h("div", { class: "qv-c is-hist" });
     if (p && p.dist) mount(strip, histogram({ dist: p.dist }, { label: "Where it sits among " + F.int(p.n) + " names", on: (m) => m <= p.v, color: () => "ice", marks: [{ v: p.v, text: v.t || "here", solid: true }] }));
-    return [h("p", { class: "qv-how" }, v.how), p && p.dist ? strip : null, v.next ? h("button", { type: "button", class: "qv-ask", onclick: () => { const A = window.FlowsUI.barAsk; if (A) A.ask(v.next); } }, h("span", null, v.next), glyph("next")) : null];
+    return [h("p", { class: "qv-how" }, v.how), p && p.dist ? strip : null];
   }
 
   const pp = (q) => (num(q) === null ? DASH : F.pct(q, 1));
@@ -583,8 +583,15 @@
     if (!r) return null;
     return { at: -1, nodes: [h("div", { class: "qb-duo" }, v.names.map((t, i) => { const said = say(r.unit, r.v[i], r), to = toneOf({ ...r, k: r.key, value: r.v[i] }); return h("div", null, h("small", null, h("i", { class: "qv-sw", style: { "--c": "var(" + token(SERIES[i]) + ")" } }), t), h("b", { "data-long": "1", "data-tone": to }, X ? X.fig(said, { size: "xl", tone: to }) : said)); }))] };
   }
+  const VERDICT = Object.freeze(["rich", "cheap", "mixed", "ordinary"]);
+  function verdict(v, line) {
+    if (!VERDICT.includes(v.word) || !line.includes(" " + v.word)) return null;
+    const own = list(v.figures).find((f) => f.k === "iv30"), share = own ? num(own.rail) : null;
+    return { at: -1, nodes: [h("b", { "data-long": v.word.length > 6 ? "1" : null }, cap(v.word)), share === null ? null : gauge(share, "ice")].filter(Boolean) };
+  }
   function hero(v, line) {
     if (v.kind === "compare") return duo(v, line);
+    if (v.kind === "vol" && v.word) return verdict(v, line);
     const all = list(v.figures).map((f) => say(f.unit, f.value, f)), at = [list(v.figures).findIndex((f, i) => f.on && quoted(line, all[i])), all.findIndex((x) => /\d/.test(x) && x.length <= 14 && quoted(line, x))].find((i) => i >= 0);
     if (at === undefined) return null;
     const f = v.figures[at], t = toneOf(f), share = shareOf(v, f);

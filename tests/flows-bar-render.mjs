@@ -285,13 +285,13 @@ async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS }
       return { kind: n.dataset.kind, title: n.querySelector("h3").textContent, sub: n.querySelector(".qb-vh p").textContent, broken: /\b(?:NaN|undefined|null|Infinity)\b|\[object/.test(text), out, href: a && a.getAttribute("href"), name: a && a.getAttribute("aria-label"), figs: n.querySelectorAll(".qb-vf > div").length, drawn: n.querySelectorAll("svg.lx-svg, .qb-vb ol > li, .qb-vb ul > li, table, .qv-c, .qv-pair, .qv-row").length, box: [own.left, own.top, own.width, own.height].map(Math.round) };
     }));
     t.eq(got.map((g) => g.kind), views.map((v) => v.kind), at + pair + ": each instrument is drawn");
-    const tiles = await page.evaluate(() => window.FlowsUI.barAsk.views().map((v) => window.FlowsUI.barViews.figures(v).length));
+    const tiles = await page.evaluate(() => { const V = window.FlowsUI.barViews, top = document.querySelector(".qb-hero"), v0 = window.FlowsUI.barAsk.views(), lent = top.hidden ? null : V.hero(v0[0], document.querySelector(".qb-sent").textContent); return v0.map((v, i) => V.figures(v, { skip: i === 0 && lent ? lent.at : -1 }).length); });
     got.forEach((g, i) => {
       const v = views[i], on = at + v.kind + ": ";
       t.ok(g.title === v.title && g.drawn > 0 && !g.broken, on + "its title, something drawn and no broken word (" + g.title + ")");
       t.ok(/close of|read \d\d:\d\d/.test(g.sub), on + "it says when it was read (" + g.sub + ")");
       t.eq(g.out, [], on + "nothing leaves its card");
-      t.eq(g.figs, tiles[i], on + "every figure its painter sets out is printed");
+      t.eq(g.figs, v.kind === "name" && i > 0 && views[0].kind === "compare" ? 2 : tiles[i], on + "every figure its painter sets out is printed, here or over the sentence");
       t.ok(g.href && g.href.startsWith("/flows/") && /^Open /.test(g.name) && v.open.some(([code, x]) => addressOf(codeOf(code), x) === g.href), on + "it leads into its own page (" + g.href + ")");
     });
     if (width > 900 && got.length === 2) t.ok(got[0].box[0] !== got[1].box[0] || got[0].box[2] > 900, at + pair + ": on a desk the two stand side by side or fill the width (" + got.map((g) => g.box).join(" / ") + ")");
@@ -306,6 +306,35 @@ async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS }
   }
   t.eq(errors, [], at + "no error");
   await close();
+}
+
+async function led(browser, S, t, { sizes = [[1440, 900], [390, 844], [2560, 1440]], sets = ["odds", "compare", "vol"] } = {}) {
+  for (const [width, height] of sizes) for (const set of sets) {
+    const views = set === "odds" ? B.viewsOf("odds", "name", "smile") : set === "vol" ? B.viewsOf("vol", "smile") : B.viewsOf("compare", "name").map((v) => (v.kind === "compare" ? { ...v, line: "On Dec 7 " + v.names[0] + "'s volatility was 45.1%, " + v.names[1] + "'s 62.3%.", rows: v.rows.map((r) => (r.key === "iv30" ? { ...r, v: [0.4512, 0.6231] } : r)) } : v)), at = width + " px, " + set + ": ";
+    S.ask = async (body, res, { object }) => object(res, B.answerOf(views));
+    const { page, errors, close } = await B.open(browser, S, { width, height });
+    await askFor(page, "is " + A + " vol rich");
+    await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelectorAll("#fxPalA .qb-v").length > 1);
+    await page.waitForTimeout(150);
+    await shot(page, "led-" + set + "-" + width);
+    const got = await page.evaluate(() => {
+      const top = document.querySelector(".qb-hero"), left = (n) => (n ? Math.round(n.getBoundingClientRect().left * 10) / 10 : null), input = document.getElementById("fxPalQ"), text = (n) => n.textContent.replace(/\s+/g, ""), cards = [...document.querySelectorAll("#fxPalA .qb-v")];
+      return { shown: !top.hidden, mute: top.getAttribute("aria-hidden"), figs: [...top.querySelectorAll("b")].map(text), names: [...top.querySelectorAll("small")].map((n) => n.textContent.trim()), size: Math.min(...[...top.querySelectorAll("b")].map((b) => parseFloat(getComputedStyle(b.querySelector(".lx-fig") || b).fontSize))), whole: [top, ...top.querySelectorAll("b")].every((n) => n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().right <= innerWidth), said: text(document.querySelector(".qb-sent")), first: [...cards[0].querySelectorAll(".qb-vf b")].map(text), labels: cards.slice(1).map((c) => [...c.querySelectorAll(".qb-vf dt")].map((n) => n.textContent)), edges: [left(input) + parseFloat(getComputedStyle(input).paddingLeft), left(document.querySelector(".qb-chips .qb-ch")), left(document.querySelector(".qb-sent p"))], open: document.querySelector(".qb-src").open, notes: [...document.querySelectorAll(".qb-vh p")].flatMap((p) => { const box = p.getBoundingClientRect(); return [...p.children].filter((s) => { const r = s.getBoundingClientRect(); return r.top < box.bottom - 2 && r.bottom > box.top + 2 && s.scrollWidth > s.clientWidth + 1 && /\d/.test(s.textContent); }).map((s) => s.textContent); }) };
+    });
+    t.ok(got.shown && got.mute === "true" && got.figs.length === (set === "compare" ? 2 : 1) && got.size >= (width < 768 ? 42 : 42) && got.whole, at + "THE FIGURE A QUESTION ASKS FOR STANDS AT ITS OWN SIZE, whole, and is read once by a screen reader (" + JSON.stringify([got.figs, got.size]) + ")");
+    if (set === "vol") t.ok(["Rich", "Cheap", "Mixed", "Ordinary"].includes(got.figs[0]) && got.said.includes(got.figs[0].toLowerCase()), at + "a verdict is the word the sentence says (" + got.figs[0] + " / " + got.said + ")");
+    else t.ok(got.figs.every((x) => got.said.includes(x)), at + "IT IS A FIGURE THE SENTENCE SAYS (" + got.figs + " / " + got.said + ")");
+    if (set === "odds") t.ok(!got.first.includes(got.figs[0]) && got.first.length > 0, at + "AND IT IS NOT PRINTED AGAIN beside its own curve (" + got.first + ")");
+    if (set === "compare") {
+      t.eq([got.names, got.figs], [views[0].names, ["45.1%", "62.3%"]], at + "TWO NAMES, EACH OVER ITS OWN FIGURE, in the order of the table");
+      t.ok(got.labels.every((x) => x.length === 2 && x[0] === "Price" && /^Next report/.test(x[1])), at + "beside a comparison a name's card keeps what the table does not hold (" + JSON.stringify(got.labels) + ")");
+    }
+    if (width >= 768) t.ok(Math.max(...got.edges) - Math.min(...got.edges) <= 2.5, at + "THE QUESTION, ITS CHIPS AND THE SENTENCE SHARE ONE EDGE (" + got.edges + ")");
+    if (width >= 768) t.eq(got.open, width >= 2000, at + "the facts are open where the screen is tall, and folded where it is not");
+    t.eq(got.notes, [], at + "A NOTE THAT HOLDS A FIGURE IS WHOLE OR ABSENT, never cut");
+    t.eq(errors, [], at + "no error");
+    await close();
+  }
 }
 
 async function dated(browser, S, t) {
@@ -591,6 +620,12 @@ const PLANTS = [
   ["a box that jumps when its files land", cold, { "flows-bar.css": [[".qb-send { display: none; }", ".qb-send { display: none; } .flows-body dialog.ui-pal.qb { height: 560px; }"]] }],
   ["the closing key that loses the answer", onward, { "flows-bar.js": [["const returned = () => S.mode === \"find\"", "const returned = () => S.mode === \"never\""]] }],
   ["a silence said as often as it was met", steps, { "flows-bar-ask.js": [["if (x && x.say && !S.quiet.includes(x.say)) S.quiet.push(x.say);", "if (x && x.say) S.quiet.push(x.say);"], ["quiet = [...new Set(S.quiet)].filter(", "quiet = S.quiet.filter("]] }],
+  ["the figure printed twice", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["odds"] }), { "flows-bar-views.js": [["i !== skip && (!only", "i >= 0 && (!only"]] }],
+  ["a large figure the sentence does not say", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["odds"] }), { "flows-bar-views.js": [["const quoted = (line, said) => new RegExp(", "const quoted = (line, said) => !new RegExp("]] }],
+  ["one name's figure over the other", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["compare"] }), { "flows-bar-views.js": [["const said = say(r.unit, r.v[i], r), to", "const said = say(r.unit, r.v[1 - i], r), to"]] }],
+  ["a comparison whose cards repeat its table", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["compare"] }), { "flows-bar-ask.js": [["first === \"compare\" ? BESIDE : null", "first === \"compare\" ? null : null"]] }],
+  ["three left edges in one column", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["odds"] }), { "flows-bar.css": [["padding: 8px var(--sp-6) 8px 60px;", "padding: 8px var(--sp-6) 8px 48px;"]] }],
+  ["a tall screen with its facts folded", (b, S, t) => led(b, S, t, { sizes: [[2560, 1440]], sets: ["odds"] }), { "flows-bar-ask.js": [["facts.length > 0 && TALL.matches", "facts.length < 0 && TALL.matches"]] }],
   ["a minus left alone at the end of its line", four, { "flows-bar-ask.js": [["kept.map((x) => h(\"p\", null, whole(x)))", "kept.map((x) => h(\"p\", null, x))"]] }],
   ["rows counted by the height of a smaller screen", four, { "flows-bar-views.js": [["parseFloat(getComputedStyle(host).getPropertyValue(\"--qv-h\")) || ", ""]] }],
   ["the follow-up sent without being asked", light, { "flows-bar-define.js": [["UI.shell.openPalette(q); }", "UI.shell.openPalette(q); window.FlowsUI.bar.ask(q); }"]] }],
@@ -601,7 +636,7 @@ const PLANTS = [
   ["the long press that also opens the row", press, { "flows-bar.js": [["if (P.held) { e.preventDefault(); e.stopPropagation(); return; }", ""]] }],
 ];
 
-const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated], ["four", four]]]], half = Math.ceil(PLANTS.length / 2);
+const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated], ["four", four], ["led", led]]]], half = Math.ceil(PLANTS.length / 2);
 const want = PART === 0 ? CASES.flatMap((x) => x[1]) : PART <= CASES.length ? CASES[PART - 1][1] : [], planted = PART === 0 ? PLANTS : PART === 5 ? PLANTS.slice(0, half) : PART === 6 ? PLANTS.slice(half) : [];
 const browser = await B.browserFor(), lost = [];
 try {

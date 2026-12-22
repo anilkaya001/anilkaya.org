@@ -8,6 +8,7 @@ import { smileGate } from "../shared/flows-gate.js";
 import { riskNeutralCdf } from "../shared/flows-quant-density.js";
 import { sliceFromSummary } from "../shared/flows-quant-card.js";
 import { normCdf } from "../shared/flows-quant-bs.js";
+import { mulberry32 } from "../shared/flows-stats.js";
 import { bootUI } from "./lib/ui-boot.mjs";
 import { buildQuantBundle, ODDS_BUNDLE_ENTRY, ODDS_BUNDLE_OUT, ODDS_GLOBAL } from "../scripts/build-flows-quant-bundle.mjs";
 
@@ -23,6 +24,27 @@ const sviAt = (p, k) => p.a + p.b * (p.rho * (k - p.m) + Math.sqrt((k - p.m) ** 
 const curve = (expiry, sessions, F, params, more = {}) => ({ expiry, sessions, forward: { F }, smile: { method: "essvi", params, n: 21, dk: 0.02, rmseIvPts: 0.4, kq: [-0.3, 0.25], ...more } });
 const LEVEL = { a: 0.002, b: 0.05, rho: -0.3, m: 0.01, sigma: 0.08 };
 const scaled = (p, by) => ({ ...p, a: p.a * by, b: p.b * by });
+const STEEP = { a: 0.0002, b: 0.012, rho: -0.5, m: 0.012, sigma: 0.02 };
+
+const walks = new Map();
+function walked(m, s, K, paths = 16000, per = 6) {
+  const key = JSON.stringify([m.spot, s, K, m.knots.map((q) => q.p), m.report && m.report.share]);
+  if (walks.has(key)) return walks.get(key);
+  const rnd = mulberry32(7), pull = () => { const r = Math.sqrt(-2 * Math.log(1 - rnd())), a = 2 * Math.PI * rnd(); return [r * Math.cos(a), r * Math.sin(a)]; };
+  const x = new Float64Array(paths).fill(Math.log(m.spot)), held = new Float64Array(paths).fill(1), B = Math.log(K), up = B > x[0], nodes = 181, reach = 0.9, v = new Float64Array(nodes);
+  for (let u = 1; u <= s; u++) {
+    const j = m.seg[u], hi = m.knots[j].p, lo = j ? m.knots[j - 1].p : null, L0 = u - 1 === (j ? m.knots[j - 1].s : 0) ? 0 : m.L[u - 1], leap = m.report && m.report.step && m.report.session === u ? m.report.share : 0, W = (L, k) => (lo ? (1 - L) * sviAt(lo, k) : 0) + L * sviAt(hi, k);
+    if (leap) for (let i = 0; i < paths; i += 2) { const z = pull()[0]; for (const [q, sign] of [[i, 1], [i + 1, -1]]) { const k = x[q] - m.lnF[u - 1], w = W(L0 + leap, k) - W(L0, k); x[q] += sign * z * Math.sqrt(w) - w / 2; if (up ? x[q] >= B : x[q] <= B) held[q] = 0; } }
+    for (let i = 0; i < per; i++) {
+      const at = (f) => L0 + leap + f * (m.L[u] - L0 - leap), a = at(i / per), b = at((i + 1) / per), mid = (a + b) / 2, F = m.lnF[u - 1] + ((i + 0.5) / per) * (m.lnF[u] - m.lnF[u - 1]), drift = (m.lnF[u] - m.lnF[u - 1]) / per, e = 5e-4;
+      for (let n = 0; n < nodes; n++) { const k = -reach + (2 * reach * n) / (nodes - 1), w = W(mid, k), d = (W(mid, k + e) - W(mid, k - e)) / (2 * e), c = (W(mid, k + e) - 2 * w + W(mid, k - e)) / (e * e); v[n] = (W(b, k) - W(a, k)) / Math.max(0.05, (1 - (k * d) / (2 * w)) ** 2 - ((d * d) / 4) * (1 / w + 0.25) + c / 2); }
+      for (let q = 0; q < paths; q += 2) { const z = pull()[0]; for (const [n, sign] of [[q, 1], [q + 1, -1]]) { const p = Math.min(nodes - 1.001, Math.max(0, ((x[n] - F + reach) / (2 * reach)) * (nodes - 1))), f = Math.floor(p), w = v[f] + (p - f) * (v[f + 1] - v[f]), to = x[n] + drift - w / 2 + sign * z * Math.sqrt(w), d0 = x[n] - B, d1 = to - B; held[n] *= d0 * d1 <= 0 ? 0 : 1 - Math.exp((-2 * d0 * d1) / w); x[n] = to; } }
+    }
+  }
+  const out = 1 - held.reduce((t, q) => t + q, 0) / paths;
+  walks.set(key, out);
+  return out;
+}
 
 ok(FIX.provenance.generatorSha256 === createHash("sha256").update(readFileSync(new URL("./gen-odds-fixtures.py", import.meta.url))).digest("hex"), "the fixture was written by the committed generator");
 ok(FIX.provenance.digits === 40 && /^\d+\.\d+/.test(FIX.provenance.mpmath), "the fixture names mpmath, its version and 40 digits");
@@ -322,7 +344,10 @@ function battery(M, bad = []) {
   {
     const even = model({ engine: { asOf: "2026-12-18", spot: 100, expiries: [curve("2027-01-15", 18, 100, { a: 0.01, b: 0, rho: 0, m: 0, sigma: 0.1 })] } }), sd = 0.1, far = [0.8, 0.9, 0.95, 0.99, 1.01, 1.05, 1.1, 1.2];
     const exact = (K) => { const d2 = Math.log(100 / K) / sd - sd / 2, d1 = d2 + sd; return K > 100 ? normCdf(d2) + (100 / K) * normCdf(d1) : normCdf(-d2) + (100 / K) * normCdf(-d1); };
-    rule("TOUCHING A PRICE ON THE WAY, ON A FLAT CURVE, IS THE REFLECTION OF A DRIFTLESS PATH WITHIN A POINT", far.every((u) => Math.abs(M.touch(even, 18, 100 * u) - exact(100 * u)) < 0.01));
+    rule("TOUCHING A PRICE ON THE WAY, ON A FLAT CURVE, IS THE REFLECTION OF A DRIFTLESS PATH WITHIN A TWENTIETH OF A POINT", far.every((u) => Math.abs(M.touch(even, 18, 100 * u) - exact(100 * u)) < 5e-4));
+    const steep = model({ engine: { asOf: "2026-12-18", spot: 700, expiries: [curve("2026-12-31", 8, 700.4, STEEP), curve("2027-01-15", 18, 701, { ...STEEP, a: 0.0005, b: 0.022, sigma: 0.03 })] } }), told = model(world("report")), wide = (q, n, z) => q.spot * Math.exp(z * M.spreadAt(q, n));
+    const apart = bad.length ? [] : [[steep, 8, -1.5], [steep, 8, 0.8], [steep, 18, -1.5], [told, 27, -1.2]].map(([q, n, z]) => Math.abs(M.touch(q, n, wide(q, n, z)) - walked(q, n, wide(q, n, z))));
+    rule("ON A STEEP CURVE, AND ACROSS A REPORT THAT IS A LEAP, IT IS WHAT WALKS ON THE CURVES' OWN LOCAL VOLATILITY DO (" + apart.map((q) => (100 * q).toFixed(1)).join(", ") + " points apart)", steep.ok && told.report.step && apart.every((q) => q < 0.013));
     const m = model(world("skew")), S = m.spot, up = Array.from({ length: 30 }, (_, i) => S * (1 + 0.01 * i)), down = Array.from({ length: 30 }, (_, i) => S * (1 - 0.01 * i));
     rule("IT IS CERTAIN AT THE PRICE AND FALLS WITH THE DISTANCE, EITHER WAY", [8, 13, 18, 41].every((s) => M.touch(m, s, S) === 1 && [up, down].every((side) => side.every((K, i) => i === 0 || (M.touch(m, s, K) <= M.touch(m, s, side[i - 1]) + 1e-12 && M.touch(m, s, K) > 0)))));
     rule("IT IS NEVER LESS THAN THE CHANCE OF FINISHING THERE", [8, 13, 18, 41].every((s) => up.slice(1).every((K) => M.touch(m, s, K) >= M.above(m, s, K)) && down.slice(1).every((K) => M.touch(m, s, K) >= 1 - M.above(m, s, K))));
@@ -438,8 +463,12 @@ const PLANTS = [
   ["what is left of today read with a whole session", [["c = w > 0 ? 1 - spent / w : 0;", "c = w > 0 ? 1 : 0;"]]],
   ["today read from the close before", [["lnF: q.lnF + move, share: c,", "lnF: q.lnF, share: c,"]]],
   ["the next expiry called today", [["w = q && q.s === s0 ? sviW(q.p, 0) : 0", "w = q ? sviW(q.p, 0) : 0"]]],
-  ["touching taken for finishing", [["return free ? Math.min(1, Math.max(beyond, (free.touch + Math.min(1, kept)) / 2)) : null;", "return free ? beyond : null;"]]],
-  ["touching taken for twice finishing", [["return free ? Math.min(1, Math.max(beyond, (free.touch + Math.min(1, kept)) / 2)) : null;", "return free ? Math.min(1, 2 * beyond) : null;"]]],
+  ["touching taken for finishing", [["if (way !== null) return Math.min(1, Math.max(beyond, way));", "if (way !== null) return beyond;"]]],
+  ["touching taken for twice finishing", [["if (way !== null) return Math.min(1, Math.max(beyond, way));", "if (way !== null) return Math.min(1, 2 * beyond);"]]],
+  ["touching taken for the mean of two closed forms", [["if (way !== null) return Math.min(1, Math.max(beyond, way));", ""]]],
+  ["touching walked at the money's volatility alone", [["(more * dL) / Math.max(PATH.LEAST, gatheralG(k, w, w1, w2))", "main"]]],
+  ["touching walked on the strike's own variance", [["(more * dL) / Math.max(PATH.LEAST, gatheralG(k, w, w1, w2))", "more * dL"]]],
+  ["a report walked instead of leapt", [["from: from + leap, to: model.L[s], leap, fall,", "from, to: model.L[s], leap: 0, fall,"]]],
   ["a fall read as a rise", [["const up = K > S, over", "const up = true, over"]]],
   ["the farthest expiry for the horizon", [["Math.abs(q.s - ODDS.TARGET) < Math.abs(best.s - ODDS.TARGET)", "Math.abs(q.s - ODDS.TARGET) > Math.abs(best.s - ODDS.TARGET)"]]],
   ["a session count off the calendar accepted", [[" || (fin(e.sessions) && e.sessions !== s)", ""]]],
