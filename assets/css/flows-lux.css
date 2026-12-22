@@ -400,7 +400,7 @@
 .flows-body[data-lux="1"] .lx-tc[aria-sort="descending"] .lx-ts::after { content: "\2193"; margin-left: 3px; }
 .flows-body[data-lux="1"] .lx-tc[aria-sort="ascending"] .lx-ts::after { content: "\2191"; margin-left: 3px; }
 .flows-body[data-lux="1"] .lx-band { display: flex; align-items: flex-end; height: var(--lx-row); color: var(--label-3); font: var(--lx-f-micro); }
-.flows-body[data-lux="1"] .lx-band-c { display: flex; gap: 8px; padding-bottom: 5px; }
+.flows-body[data-lux="1"] .lx-band-c { display: flex; gap: 8px; min-width: 0; padding-bottom: 5px; white-space: nowrap; }
 .flows-body[data-lux="1"] .lx-band-c b { color: var(--label-2); font-weight: 500; }
 .flows-body[data-lux="1"] .lx-tc[data-chg] { animation: 1s ease-out lx-tick; }
 .flows-body[data-lux="1"] .lx-tc[data-chg="b"] { animation-name: lx-tock; }

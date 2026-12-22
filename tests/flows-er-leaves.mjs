@@ -420,9 +420,9 @@ for (const [name, over, expectFail] of PLANTS) {
 
 const NEW = [
   "shared/flows-er-switch.js", "shared/flows-er-eps.js", "shared/flows-er-score.js", "shared/flows-er-calendar.js", "shared/flows-er-pulse.js",
-  "shared/flows-er-policy.js", "shared/flows-er-feed.js", "shared/flows-er-payload.js", "shared/flows-er-copy.js",
+  "shared/flows-er-policy.js", "shared/flows-er-feed.js", "shared/flows-er-payload.js", "shared/flows-page-events.js",
   "scripts/flows-legs/eventrisk.mjs", "scripts/flows-legs/eventrisk-fake.mjs", "scripts/flows-nightly/sections/eventrisk.mjs",
-  "server/routes/flows-eventrisk.js", "assets/js/flows-er.js", "assets/css/flows-er.css",
+  "server/routes/flows-eventrisk.js", "assets/js/flows-events-views.js",
   "tests/fixtures-eventrisk.json", "tests/fixtures-er.json",
 ];
 const BANNED = /\bta[p]e\b|ta[p]e_|vend[o]r/i;

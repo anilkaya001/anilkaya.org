@@ -55,15 +55,15 @@
     return [...fut("eq"), ...fut("bond"), ...fx, ...fut("cmd"), ...coin];
   }
 
-  function noteOf(g, rows) {
+  function noteOf(g, rows, brief) {
     const got = rows.filter((r) => known(r.day)), b = S.macro.fx && S.macro.fx.breadth;
-    const up = g === "fx" ? (b && b.n ? "dollar up on " + b.up + " of " + b.n + ", lira not counted" : "too few pairs to count the dollar") : got.length ? got.filter((r) => r.day > 0).length + " of " + got.length + " up" : "not read tonight";
+    const up = g === "fx" ? (b && b.n ? "dollar up on " + b.up + " of " + b.n + (brief ? "" : ", lira not counted") : "too few pairs to count the dollar") : got.length ? got.filter((r) => r.day > 0).length + " of " + got.length + " up" : "not read tonight";
     const live = rows.find((r) => r.at), days = [...new Set(rows.filter((r) => r.d).map((r) => r.d))].sort();
     const when = live ? "read " + F.time(live.at) : days.length ? F.day(days[0]) + (days.length > 1 ? " and " + F.day(days[days.length - 1]) : "") : "";
-    return [up, when].filter(Boolean).join(MID);
+    return (brief && g !== "fx" && got.length ? [when] : [up, when]).filter(Boolean).join(MID);
   }
 
-  const grouped = (rows) => GROUPS.flatMap(([g, title]) => { const own = rows.filter((r) => r.g === g); return own.length ? [{ band: title, note: noteOf(g, own), g }, ...own] : []; });
+  const grouped = (rows, brief) => GROUPS.flatMap(([g, title]) => { const own = rows.filter((r) => r.g === g); return own.length ? [{ band: title, note: noteOf(g, own, brief), g }, ...own] : []; });
 
   function nameCell(n, r, c) {
     const tight = c.w < 176, key = [r.k, r.name, tight ? "" : r.sub].join("|");
@@ -99,8 +99,8 @@
           clearTimeout(hover);
           hover = setTimeout(() => { S.lead = r && !r.none ? r.k : null; if (S.lead) S.group = r.g; paintCompare(); }, r ? 60 : 160);
         },
-        cols: (w, coarse) => (B.flow() || w < 520
-          ? [COL.name(112, 1), COL.path({ t: "63 sessions", min: 84, w: "84px" }), COL.two]
+        cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [COL.name(112, 1), COL.path({ t: "63 sessions", min: 84, w: "84px" }), COL.two]
+          : w < 520 ? [COL.name(100, 1), COL.last, COL.day, COL.path({ p: 1, min: 64 })]
           : [COL.name(150, 1.1), COL.last, COL.day, COL.typical({ p: 1 }), COL.m1(5), COL.q1(4), COL.rug({ p: 3 }), COL.vol(6), COL.path({ p: 2 })]),
       });
     }

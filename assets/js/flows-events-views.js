@@ -52,13 +52,13 @@
   const nameOf = (o) => cell.name(o);
   const reportSaid = (r) => r.t + ", " + B.dated(r.d) + " " + whenSaid(r) + ", " + (r.priced === null ? "no move priced" : "priced " + K.both(r.priced, 1)) + (mean(r) === null ? "" : ", past moves " + ofIt(mean(r)) + " of implied");
   const byDate = (r) => r.d + (r.when === "premarket" ? "a" : r.when === "postmarket" ? "c" : "b");
-  const reportCols = (w) => (w < 560 ? [
+  const reportCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
     nameOf({ min: 82, firm: false }),
     { k: "d", t: "Reports", min: 48, f: B.stacked((r) => ({ a: F.day(r.d), b: whenShort(r) || U.DASH })) },
     K.reportCell({ min: 88, w: "minmax(88px, 1fr)", t: "Last 12" }),
     { k: "p", t: "Priced", min: 62, f: B.stacked((r) => ({ a: r.priced === null ? U.DASH : K.both(r.priced, 1), b: mean(r) === null ? U.DASH : "past " + ofIt(mean(r)) })) },
   ] : [
-    nameOf({ min: w < 700 ? 140 : 172, fr: 1 }),
+    nameOf({ min: w < 560 ? 64 : w < 700 ? 140 : 172, fr: 1, firm: w >= 560 }),
     { k: "d", t: "Reports", l: true, min: 42, by: byDate, first: "asc", f: (n, r) => put(n, F.day(r.d)) },
     { k: "h", t: "When", l: true, min: 34, f: (n, r) => { put(n, whenShort(r)); why(n, whenSaid(r)[0].toUpperCase() + whenSaid(r).slice(1)); } },
     { k: "p", t: "Priced", min: 48, by: (r) => r.priced, f: (n, r) => { put(n, r.priced === null ? null : K.both(r.priced, 1)); why(n, K.reportSaid(r)); } },
@@ -334,13 +334,13 @@
       });
     },
   });
-  const fdaCols = (w) => (w < 560 ? [
+  const fdaCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
     nameOf({ min: 88, firm: false }),
     { k: "u", t: "What", l: true, min: 104, w: "minmax(104px, 1fr)", f: B.stacked((r) => ({ a: r.kind, b: r.drug || r.ind })) },
     { k: "d", t: "When", min: 58, f: (n, r) => put(n, tgtSaid(r.tgt)) },
     windowCell({ min: 70, w: "minmax(70px, 0.7fr)", p: 1 }),
   ] : [
-    nameOf({ min: 120, fr: 1 }),
+    nameOf({ min: w < 560 ? 72 : 120, fr: 1, firm: w >= 560 }),
     { k: "d", t: "When", l: true, min: 58, f: (n, r) => put(n, tgtSaid(r.tgt)) },
     { k: "c", t: "What", l: true, min: 112, f: (n, r) => { n.classList.add("bx-cut"); put(n, r.kind); why(n, r.st && r.st !== "Unknown" ? r.st.replace(/\s+/g, " ") : null); } },
     windowCell(),

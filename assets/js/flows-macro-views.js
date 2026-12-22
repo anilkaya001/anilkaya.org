@@ -16,10 +16,10 @@
       list = T.table(host, {
         label: "Instruments", key: (r) => (r.band ? "=" + r.band : r.k), fill: [22, 34], get scroll() { return B.flow(); }, said: K.said, on: (r) => r.k === S.pick,
         pick: (r) => { S.pick = r.k; K.tabs.set("i", r.k); span = "days"; paint("markets"); K.loadLive(K.needed().filter((p) => p !== "board")); if (B.flow()) $("mcOne").scrollIntoView({ block: "start" }); },
-        cols: (w) => (B.flow() || w < 380 ? [K.COL.name(112, 1), K.COL.path({ min: 84, w: "84px" }), K.COL.two] : [K.COL.name(130, 1.2), K.COL.last, K.COL.day, K.COL.typical({ p: 3 }), K.COL.q1(1), K.COL.rug({ p: 4 }), K.COL.path({ p: 2, min: 70, w: "minmax(70px, 0.7fr)" })]),
+        cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [K.COL.name(112, 1), K.COL.path({ min: 84, w: "84px" }), K.COL.two] : w < 380 ? [K.COL.name(130, 1), K.COL.last, K.COL.day] : [K.COL.name(130, 1.2), K.COL.last, K.COL.day, K.COL.typical({ p: 3 }), K.COL.q1(1), K.COL.rug({ p: 4 }), K.COL.path({ p: 2, min: 70, w: "minmax(70px, 0.7fr)" })]),
       });
     }
-    list.set(K.grouped(S.rows));
+    list.set(K.grouped(S.rows, host.clientWidth < 400));
     B.rest($("mcInsM"), "pick one");
   }
 
@@ -125,7 +125,7 @@
           { k: "t", t: "Name", l: true, min: 104, w: "minmax(104px, 1fr)", f: (n, r) => { put(n, r.name); T.why(n, r.none || (r.unit ? "In " + r.unit : null)); } },
           { k: "px", t: "Last", min: 62, f: (n, r) => { put(n, r.px); T.why(n, r.none || (r.unit ? "In " + r.unit : null)); } },
           { k: "c", t: "Change", min: 56, said: "Against the day or the month before", f: (n, r) => put(n, known(r.ch) ? F.pct(r.ch, 1, true) : null, L.toneOf(r.ch)) },
-          { k: "y", t: "63d, year", min: 56, said: "Daily series over 63 closes, monthly ones over 12 months", f: (n, r) => put(n, known(r.yr) ? F.pct(r.yr, 1, true) : null) },
+          { k: "y", t: "63d, year", min: 56, p: 3, said: "Daily series over 63 closes, monthly ones over 12 months", f: (n, r) => put(n, known(r.yr) ? F.pct(r.yr, 1, true) : null) },
           cell.rug((r) => ({ values: r.sp, why: r.none }), { k: "rg", t: "Low to high", min: 72, w: "minmax(72px, 0.8fr)", p: 2, of: "readings" }),
           cell.spark((r) => ({ values: r.sp, tone: L.toneOf(r.ch) }), { k: "sp", t: "Path", min: 60, w: "minmax(60px, 0.6fr)", p: 1 }),
         ],
@@ -169,7 +169,7 @@
     if (!plot) host.append(plot = h("div", { class: "lx-plot bx-fill" }));
     L.stage(plot, drawContracts(set));
     const days = [...new Set(set.flatMap((c) => c.pts.map((p) => p[3])).filter(Boolean))].sort();
-    B.rest($("mcCtrM"), "settled " + [...new Set([days[0], days[days.length - 1]])].map((d) => F.day(d)).join(" to ") + MID + "against the first contract");
+    B.rest($("mcCtrM"), "settled " + [...new Set([days[0], days[days.length - 1]])].map((d) => F.day(d)).join(" to ") + (host.clientWidth < 330 ? "" : MID + "against the first contract"));
   }
 
   let prints = null;

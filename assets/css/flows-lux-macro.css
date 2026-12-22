@@ -8,6 +8,7 @@
 .flows-body[data-lux="1"] .bx { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: none; font-variant-numeric: tabular-nums lining-nums; }
 .flows-body[data-lux="1"] .mc-top { display: flex; align-items: center; gap: 16px; }
 .flows-body[data-lux="1"] .mc-head { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; }
+.flows-body[data-lux="1"] .flows-main > .bx > .mc-top > .mc-head { padding: 0; }
 .flows-body[data-lux="1"] .mc-head h1 { margin: 0; }
 .flows-body[data-lux="1"] .mc-meta { min-width: 72px; margin: 0; overflow: hidden; color: var(--label-3); font: var(--lx-f-label); text-overflow: ellipsis; white-space: nowrap; }
 .flows-body[data-lux="1"] .mc-tabs { flex: none; }
