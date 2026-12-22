@@ -150,7 +150,7 @@
         p.as("fall", { from: null }).area(pts, box.y + box.h, { tone: "ice", core: 0.05, glow: 0.01 });
         p.label("flat", box.x, box.foot, "flat");
         p.label("step", box.x + box.w, box.foot, "a step", { align: "r" });
-        p.label("b", clamp(z.X(s.b), box.x + 60, box.x + box.w - 60), box.foot, "steepness " + fixed(s.b, 2), { align: "c", hot: true });
+        p.label("b", clamp(z.X(s.b), box.x + 92, box.x + box.w - 100), box.foot, "steepness " + fixed(s.b, 2), { align: "c", hot: true });
         p.me(z.X(s.b), z.Y(s.l));
       },
       touch: { key: "b", min: 0, max: STEEP, step: 0.05, label: "Steepness", hint: "Bend the curve", after: 5600, text: (s) => "steepness " + fixed(s.b, 2) + ", log-likelihood " + fixed(s.l, 1), at: (s, box) => { const z = pictures[3].strip(s, box); return [z.X(s.b), z.Y(s.l)]; }, of: (x, y, s, box) => (x - box.x) / box.w * STEEP },
@@ -168,12 +168,14 @@
         p.as("obs");
         s.rows.forEach((q, i) => { const m = s.q.slope(q.h), [x0, row, , n] = c.seat[i], x = x0 + (row - (n - 1) / 2) * c.lean; p.beam(x, base, x, V(m), { w, k: 0.14 + 0.36 * m / top }); });
         trace(p, s.q.at, c.X, c.Y, { k: 0.7 });
-        p.as("hill").path(Array.from({ length: SEG + 1 }, (_, i) => { const h = MOST * i / SEG; return [c.X(h), V(s.q.slope(h))]; }), { tone: "ice", k: 0.5, w: box.phone ? 0.9 : 1.1 });
+        const bell = Array.from({ length: SEG + 1 }, (_, i) => { const h = MOST * i / SEG; return [c.X(h), V(s.q.slope(h))]; });
+        p.as("hill").path(bell, { tone: "ice", k: 0.5, w: box.phone ? 0.9 : 1.1 });
+        p.as("fall").area(bell, base, { tone: "ice", core: 0.05, glow: 0.01 });
         p.as("mean", { from: null }).dash(box.x, V(s.q.mean), box.x + box.w, V(s.q.mean), { tone: "ice", k: 0.4 });
         p.label("mean", box.x, V(s.q.mean) - 5, "average " + fixed(100 * s.q.mean, 1), { up: true, tone: "ice" });
         const x = c.X(s.h), y = c.Y(s.v), far = box.phone ? 1.7 : 1.5, dx = far / MOST * box.w, dy = c.Y(s.v + s.m * far) - y;
         p.as("touch", { from: "curve" }).beam(x - dx, y - dy, x + dx, y + dy, { w: box.phone ? 1.2 : 1.6, k: 0.95 });
-        p.as("drop").beam(x, V(s.m), x, y, { w: 0.7, k: 0.3 });
+        p.as("drop", { from: null }).beam(x, V(s.m), x, y, { w: 0.7, k: 0.3 });
         p.me(x, y);
       },
       touch: { ...student("Slide along the curve"), after: 1500, text: (s) => clock(s.h) + ", " + fixed(100 * s.m, 1) + " points an hour", at: (s, box) => [box.x + s.h / MOST * box.w, box.y + (1.03 - s.v) / 1.06 * box.h * 0.64], of: reach },

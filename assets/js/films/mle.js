@@ -125,7 +125,7 @@
     p.as("axis").hairline(q.x, base, q.x + q.w, base, { k: 0.3 * k });
     p.as("obs"); for (let i = 0; i < N; i++) { const h = tall(s.x[i], m, w); o.k = k * (0.1 + 0.4 * h / top); p.beam(X(s.x[i]), base, X(s.x[i]), Y(h), o); }
     p.as("curve").path(Array.from({ length: SEG + 1 }, (_, i) => { const g = G0 + (G1 - G0) * i / SEG; return [X(g), Y(tall(g, m, w))]; }), { tone: "ice", w: box.phone ? 0.8 : 1.1, k: 0.8 * k });
-    if (k > 0.02) p.label("its", q.x, base + (box.phone ? 5 : 11), box.phone ? "its curve" : "its curve, a hundred bags", { k });
+    if (k > 0.02) p.label("its", q.x, base + (box.phone ? 5 : 11), box.phone ? "its curve" : "its curve, a hundred bags", { k: k * clamp((s.sweep === undefined ? 1 : s.sweep) * 4, 0, 1) });
   }
 
   const pictures = [

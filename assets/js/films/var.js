@@ -163,11 +163,11 @@
         const c = this.stand(s, box), r = box.phone ? 2.6 : 3.8, w = thick(box) * 1.15, end = c.from + c.n - 1, o = {}, x0 = c.X(s.t - 1), gap = c.X(s.t) - x0, bar = (i) => x0 + gap * (0.17 + 0.29 * i), wide0 = box.phone ? 6 : 13, came = s.leg === 7 ? s.part : 0;
         p.as("base0").hairline(box.x, c.Y(0), box.x + box.w, c.Y(0), { k: 0.24 });
         p.as("s0"); o.w = w * 0.8;
-        for (let t = 0; t < T - 1; t++) { const a = clamp(t, c.from, end), b = clamp(t + 1, c.from, end); o.k = t < c.from || t >= end || t === s.t - 1 ? 0 : t === s.t ? 0.36 * came : 0.36; p.beam(c.X(a), c.Y(s.rows[a][0]), c.X(b), c.Y(s.rows[b][0]), o); }
+        for (let t = 0; t < T - 1; t++) { o.k = t < c.from || t >= end || t === s.t - 1 ? 0 : t === s.t ? 0.36 * came : 0.36; p.beam(c.X(t), c.Y(s.rows[t][0]), c.X(t + 1), c.Y(s.rows[t + 1][0]), o); }
         p.as("miss0", { from: null });
         for (let t = c.from + 1; t <= end; t++) { const g = c.Y(next(s.est, s.y, t, 0)), me = t === s.t, u = me ? came : clamp(s.guess * 1.6 - (t - c.from) / c.n * 0.6, 0, 1); p.beam(c.X(t), g, c.X(t), mix(g, c.Y(s.rows[t][0]), u), { w: (me ? 1.9 : 1) * w, k: me ? 0.96 : 0.34 }); }
         p.as("ring0", { from: null }); for (let t = c.from + 1; t <= end; t++) p.ring(c.X(t), c.Y(next(s.est, s.y, t, 0)), r * 1.7 * wide(box), { n: 18, w: 0.7, tone: "ice", k: t === s.t ? 0.75 : 0.34 * s.guess });
-        p.as("at0", { from: "s0" }); for (let t = c.from; t <= end; t++) p.point(c.X(t), c.Y(s.rows[t][0]), { r, k: t === s.t ? 0.9 * came : 0.55 });
+        p.as("at0", { from: null }); for (let t = c.from; t <= end; t++) p.point(c.X(t), c.Y(s.rows[t][0]), { r, k: t === s.t ? 0.9 * came : 0.55 });
         for (let i = 0; i < 3; i++) {
           const u = s.leg > 2 * i + 1 ? 1 : s.leg === 2 * i + 1 ? s.part : 0, x = bar(i), ya = c.Y(s.sum[i]), yb = c.Y(mix(s.sum[i], s.sum[i + 1], u)), size = wide0 * wide(box), n = 13;
           p.as("part" + i, { from: null });
