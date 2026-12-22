@@ -391,7 +391,7 @@
 .flows-body[data-lux="1"] .lx-tc.is-pair > .lx-tv { order: 2; flex: none; min-width: 28px; }
 .flows-body[data-lux="1"] .lx-mk { display: block; flex: none; overflow: visible; }
 .flows-body[data-lux="1"] .lx-tc:has(> .lx-mk) { overflow: visible; }
-.flows-body[data-lux="1"] .lx-go { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: var(--lx-r-cell); background: none; cursor: pointer; }
+.flows-body[data-lux="1"] .lx-go { position: absolute; inset: 0 -8px; z-index: 1; padding: 0; border: 0; border-radius: var(--lx-r-cell); background: none; cursor: pointer; }
 .flows-body[data-lux="1"] .lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .flows-body[data-lux="1"] .lx-tb > .lx-tr:is(:hover, [data-on]):has(.lx-go) { background-color: var(--fill-4); box-shadow: -8px 0 0 var(--fill-4), 8px 0 0 var(--fill-4); }
 .flows-body[data-lux="1"] .lx-tb > .lx-tr[data-on] { background-color: var(--fill-3); box-shadow: -8px 0 0 var(--fill-3), 8px 0 0 var(--fill-3); }

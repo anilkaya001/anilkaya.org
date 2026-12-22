@@ -91,6 +91,7 @@
   .mk-plot.mk-bench { flex-grow: 1.12; }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
+  #mkP-volatility { grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr); }
   .lx-strip { height: 86px; }
   .lx-st { grid-template-rows: 40px minmax(0, 1fr); padding: 9px 11px 10px; }
   .lx-st-h { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; }

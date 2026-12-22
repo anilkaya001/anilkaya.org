@@ -100,15 +100,11 @@
       const pitch = Math.max(2, (x1 - 14) / rows.length), shown = rows.slice(-Math.floor((x1 - 14) / pitch)), bw = pitch >= 7 ? 4 : pitch >= 4.4 ? 3 : pitch >= 3 ? 2 : 1, x0 = x1 - shown.length * pitch, x = (i) => Math.round(x0 + i * pitch);
       const nets = rows.map((r) => r.net), hi = Math.max(0, ...nets), lo = Math.min(0, ...nets), y = (v) => Math.round(top + (hi - v) / ((hi - lo) || 1) * (H - foot - top)) + 0.5, zero = y(0);
       const strong = nets.map(Math.abs).sort((a, b) => a - b)[Math.floor(0.98 * (nets.length - 1))] || 1, bins = new Map();
-      let month = shown[0].d.slice(0, 7), lastX = -99;
+      const turns = shown.map((r, i) => [r.d.slice(0, 7), i]).filter((q, i, all) => i && q[0] !== all[i - 1][0]), every = Math.max(1, Math.ceil(44 / Math.max(1, turns.length > 1 ? (x(turns[turns.length - 1][1]) - x(turns[0][1])) / (turns.length - 1) : 99))), named = new Map(turns.filter((q, i) => (turns.length - 1 - i) % every === 0).map((q) => [q[1], q[0]]));
       shown.forEach((r, i) => {
         const k = Math.min(3, Math.floor(4 * Math.min(1, Math.abs(r.net) / strong))), key = (r.net >= 0 ? "up" : "down") + k, end = y(r.net);
         if (!r.run && r !== at) bins.set(key, (bins.get(key) || "") + `M${x(i) + bw / 2} ${zero}V${Math.abs(end - zero) < 1 ? zero + (r.net >= 0 ? -1 : 1) : end}`);
-        const mo = r.d.slice(0, 7);
-        if (mo === month) return;
-        month = mo;
-        if (x(i) - lastX < 44 || x(i) > x1 - 20 || x(i) < 16) return;
-        lastX = x(i);
+        if (!named.has(i) || x(i) > x1 - 12 || x(i) < 16) return;
         s("text", { class: "lx-tx-3", x: x(i), y: H - 5, "text-anchor": "middle", text: F.day(r.d).split(" ")[0] }, svg);
       });
       for (const [key, d] of bins) s("path", { d, fill: "none", stroke: key.endsWith("3") ? hot(key.slice(0, -1)) : hue(key.slice(0, -1)), "stroke-width": bw, "stroke-opacity": [0.3, 0.5, 0.74, 1][Number(key.slice(-1))] }, svg);

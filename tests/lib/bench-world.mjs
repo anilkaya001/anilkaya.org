@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { previousSession, addSessions, ahead } from "../../shared/flows-calendar.js";
 import { HORIZON_SESSIONS } from "../../shared/flows-horizon.js";
+import { createRouter } from "../../server/router.js";
+import { flowsPageRows } from "../../server/routes/flows-pages.js";
 import { nightlyFunds, liveFunds } from "./funds-fixtures.mjs";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -159,6 +161,33 @@ export function build({ seed = 1, session = "2026-12-08", open = "14:30", reads 
   };
 }
 
+const VARS = (() => {
+  const text = fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8"), out = {};
+  for (const line of text.slice(text.indexOf("[vars]") + 6).split(/\n\[/)[0].split("\n")) { const m = /^([A-Z][A-Z0-9_]*)\s*=\s*"([^"]*)"/.exec(line); if (m) out[m[1]] = m[2]; }
+  return out;
+})();
+const table = createRouter(flowsPageRows({
+  currentFlowsUser: async (request) => (request.headers.get("X-Test-User") ? { username: request.headers.get("X-Test-User") } : null),
+  readFlowsSummary: async () => null, isOwner: () => false, voldeskOn: () => true, scenesOn: () => true,
+}));
+export async function pageHtml(pathname, env = {}) {
+  const url = new URL(pathname, "https://bench.test");
+  const res = await table.handle({ request: new Request(url, { headers: { "X-Test-User": "test" } }), url, env: { ...VARS, FLOWS_SNOW: "off", FLOWS_ORACLE: "off", FLOWS_RT_MODE: "off", FLOWS_DESIGN: "2", ...env }, ctx: {} });
+  if (!res || res.status !== 200) throw new Error("no page at " + pathname + " (" + (res && res.status) + ")");
+  return res.text();
+}
+export const SIZE = Object.freeze({ desk: { width: 1440, height: 900 }, wide: { width: 2560, height: 1440 }, tablet: { width: 1024, height: 768 }, phone: { width: 390, height: 844 } });
+export async function openPage(browser, world, pathname, { size = "desk", reduced = true, ...rest } = {}) {
+  const phone = size === "phone", context = await browser.newContext({ viewport: SIZE[size], hasTouch: phone, isMobile: phone, reducedMotion: reduced ? "reduce" : "no-preference", timezoneId: "Asia/Tokyo" }), page = await context.newPage(), errors = [], seen = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.clock.install({ time: world.now });
+  const kept = new Map(), first = pathname.replace(/[?#].*$/, "");
+  await serve(page, world, async (u) => { if (!kept.has(u.pathname)) kept.set(u.pathname, await pageHtml(u.pathname)); return kept.get(u.pathname); }, { ...rest, seen });
+  kept.set(first, await pageHtml(first));
+  await page.goto("https://bench.test" + pathname, { waitUntil: "load" });
+  return { context, page, errors, seen, async done() { await context.close(); } };
+}
+
 export function answer(world, u, over = {}) {
   const route = u.pathname.replace("/api/flows/", ""), q = u.searchParams, has = (k) => Object.hasOwn(over, k);
   if (u.pathname === "/api/me/state") return has("me/state") ? over["me/state"] : { member: "test", version: 0, maxNames: 200, mode: "server", reason: null, watchlist: null, unreadable: false };
@@ -204,7 +233,7 @@ export async function serve(page, world, html, { over = {}, patch = null, hold =
       if (body === null) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "not_found", message: "none" } }) });
       return route.fulfill({ contentType: "application/json", headers: { "x-payload-updated": String(world.now) }, body: JSON.stringify(body) });
     }
-    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: typeof html === "function" ? html(u) : html });
+    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: typeof html === "function" ? await html(u) : html });
     return route.fulfill({ status: 404, body: "" });
   });
   return seen;

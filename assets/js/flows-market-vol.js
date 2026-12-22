@@ -309,7 +309,7 @@
       if (!m || !m.rows.length) { kit.gone(body, "universe", "Implied and realised volatility"); return; }
       if (!plot.isConnected) body.replaceChildren(plot);
       kit.say("Vol", cloudSaid(m));
-      kit.note("Vol", (m.day ? F.day(m.day) + " close, " : "") + "medians " + pct(m.iv, 1) + " and " + pct(m.rv, 1) + "; rings report within " + MONTH + " sessions");
+      kit.note("Vol", (m.day ? F.day(m.day) + " close, " : "") + "medians " + pct(m.iv, 1) + " and " + pct(m.rv, 1) + (kit.phone() ? "" : "; rings report within " + MONTH + " sessions"));
       drawn = cloud(plot, m, { read });
     }
 
