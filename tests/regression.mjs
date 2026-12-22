@@ -16,7 +16,7 @@ const TOTAL = Object.values(TOPICS).reduce((sum, count) => sum + count, 0);
 const SLUGS = Object.fromEntries(COURSE_TOPICS.map(({ id, slug }) => [id, slug]));
 const at = (topic, place) => `${place} / ${TOPICS[topic]}`;
 const worth = (topic, index) => COURSE_STAGE_POINTS[topic][index];
-const { packagesFor } = pageLab(), packages = (code) => Array.from(packagesFor(code));
+const packages = (code) => [...pageLab().packagesFor(code)];
 const courseRoute = (topic) => `/lab/${SLUGS[topic]}/`;
 const PAGES = ["/", "/lab/", "/lab/placement/", "/lab/review/", "/lab/challenge/", courseRoute("ols"), courseRoute("foundations"),
   "/lab/projects/macro-forecasting-desk/", "/lab/projects/fx-volatility-risk/", "/lab/projects/factor-pricing-lab/", "/articles/"];
