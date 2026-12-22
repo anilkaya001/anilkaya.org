@@ -18,8 +18,11 @@
 .flows-body[data-lux="1"] #m-days .ls-say { color: var(--label-1); font: var(--lx-f-s); }
 .flows-body[data-lux="1"] .dy-win .dy-rep { display: inline-block; width: 13px; height: 2px; margin: 0 5px 0 2px; border-radius: 1px; background: var(--warn); vertical-align: 3px; }
 .flows-body[data-lux="1"] .dy-top { display: grid; gap: 9px; }
+.dy-year { fill: none; stroke: var(--label-4); }
+.dy-year.is-out { stroke: var(--white); stroke-opacity: 0.58; }
 .dy-axis { fill: none; stroke: var(--sep-strong); stroke-width: 1; }
-.dy-usual { fill: none; stroke: var(--label-2); stroke-width: 1.4; }
+.dy-under { fill: none; stroke: var(--lx-void); stroke-width: 6; }
+.dy-usual { fill: none; stroke: var(--white); stroke-width: 1.6; }
 .dy-jaw { fill: none; stroke: var(--ice); stroke-width: 1.4; }
 .dy-dot { fill: var(--white-hot); }
 .dy-tx-ice { fill: var(--ice); font: var(--lx-f-micro); font-variant-numeric: tabular-nums; }
@@ -29,7 +32,7 @@
 .flows-body[data-lux="1"] .dy-keys { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .dy-k { display: inline-flex; align-items: center; gap: 6px; }
 .dy-k i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--white-hot); }
-.dy-k.is-year i { width: 14px; height: 9px; border-radius: 2px; background: color-mix(in srgb, var(--white) 26%, transparent); }
+.dy-k.is-year i { width: 14px; height: 10px; border-radius: 0; background: repeating-linear-gradient(to bottom, var(--label-3) 0 1px, transparent 1px 3px); }
 .dy-k.is-jaw i { width: 5px; height: 11px; border: solid var(--ice); border-width: 1.4px 1.4px 1.4px 0; border-radius: 0; background: none; }
 .dy-k.is-far i { border: 1.1px solid var(--label-2); background: none; }
 .dy-k.is-rep i { box-shadow: 0 0 0 1.5px var(--warn); }

@@ -280,13 +280,14 @@ export function analogue(input, { at = input.days.length - 1 } = {}) {
   if (!priced.length) return { ...base, status: "thin", eligible: 0 };
   if (priced[priced.length - 1] !== T) return { ...base, status: "unread", eligible: 0 };
 
-  const cols = [], used = [], left = [];
+  const cols = [], used = [], left = [], scale = [];
   X.forEach((c, j) => {
     const have = priced.filter((i) => c[i] !== null), v = Float64Array.from(have, (i) => c[i]).sort(), m = v.length ? medianSorted(v, v.length) : null;
     const s = v.length ? A.MAD * madSorted(v, v.length, m) : 0;
     const ok = j < PRICE_MEASURES || (c[T] !== null && have.length >= A.MIN_SHARE * priced.length);
     if (!ok || !(s > 0)) { left.push(MEASURES[j]); return; }
     used.push(j);
+    scale.push([m, s]);
     cols.push(c.map((x) => (x === null ? null : Math.max(-A.CLIP, Math.min(A.CLIP, (x - m) / s)))));
   });
   const rows = priced.filter((i) => cols.every((c) => c[i] !== null)), p = cols.length;
@@ -310,7 +311,7 @@ export function analogue(input, { at = input.days.length - 1 } = {}) {
   const all = el.map((i) => path(i, -A.MONTH, HMAX)), step = all[0].map((_, k) => Float64Array.from(all, (v) => v[k]).sort());
   const out = {
     ...some, shrink, from: S.days[el[0]], to: S.days[el[el.length - 1]],
-    today: { day: S.days[T], state: state(T), scaled: scaled(T), path: path(T, -A.MONTH, 0) },
+    today: { day: S.days[T], state: state(T), scaled: scaled(T), off: MEASURES.map((_, j) => { const k = used.indexOf(j); return k < 0 ? null : (X[j][T] - scale[k][0]) / scale[k][1]; }), path: path(T, -A.MONTH, 0) },
     fan: BANDS.map((q) => step.map((s) => quantileSorted(s, q))),
     cases: picks.map((e, k) => ({ ...told(e), weight: w[k] })),
     near: Array.from(d2, (_, e) => e).sort((a, b) => d2[a] - d2[b] || el[b] - el[a]).slice(0, A.NEAR).map((e) => { const counted = picks.includes(e); return { ...told(e), counted, why: counted ? null : d2[e] < bar && beside(e) ? "beside" : "far" }; }),
@@ -392,12 +393,13 @@ export function windowsInside(input, { sessions, move }) {
   if (!Number.isInteger(sessions) || sessions < 1 || !fin(move) || !(move > 0)) return null;
   const all = windowsOf(input, sessions), out = { sessions, windows: all.length, separate: 0, inside: 0, share: null, held: 0, heldInside: 0 };
   if (!all.length) return out;
+  let free = -1;
   for (const w of all) {
     const within = Math.abs(w.move) <= move;
+    if (w.at - sessions >= free) { out.separate++; free = w.at; }
     if (within) out.inside++;
     if (w.report) { out.held++; if (within) out.heldInside++; }
   }
   out.share = out.inside / out.windows;
-  out.separate = Math.max(1, Math.floor(out.windows / sessions));
   return out;
 }

@@ -2,7 +2,7 @@
   "use strict";
 
   const HORIZONS = Object.freeze([1, 5, 10]), GRID = 56, NEAR = 3, WANT = 5, LEAST = 3;
-  const GEO = Object.freeze({ TOP: 50, BOTTOM: 10, LEFT: 44, RIGHT: 6, DOT: 3.4, DOT_MOST: 5, HALF: 230, FOOT: 17, MONTH: 34, ROOM: 84 });
+  const GEO = Object.freeze({ TOP: 50, BOTTOM: 10, LEFT: 44, RIGHT: 6, DOT: 3.4, DOT_MOST: 5, HALF: 230, ALONE: 380, FOOT: 17, MONTH: 34, ROOM: 84 });
   const MEASURES = Object.freeze([
     ["r1", "1-session move", "its last session"], ["r5", "5-session move", "its last five sessions"], ["r21", "21-session move", "its last 21 sessions"], ["high", "From its 63-session high", "its distance from the high"],
     ["vol", "21-session volatility", "its volatility"], ["gamma", "Dealer gamma, place in its year", "dealer gamma"], ["premium", "Net premium", "net premium"], ["putcall", "Put to call volume", "put to call volume"],
@@ -35,8 +35,9 @@
   const opening = (list) => list.reduce((b, e, i) => (b < 0 || Math.abs(e.sessions - WANT) < Math.abs(list[b].sessions - WANT) ? i : b), -1);
 
   function furthest(q) {
+    const off = q.today.off;
     let best = null;
-    q.today.scaled.forEach((v, j) => { if (fin(v) && (best === null || Math.abs(v) > Math.abs(q.today.scaled[best]))) best = j; });
+    off.forEach((v, j) => { if (fin(v) && (best === null || Math.abs(v) > Math.abs(off[best]))) best = j; });
     return best === null ? null : MEASURES.find((m) => m[0] === ORDER[best]);
   }
 
@@ -45,7 +46,7 @@
     if (q.status === "unread" || !q.today) return { head: "This session cannot be compared.", lines: ["Its last 63 sessions hold a gap or a split."] };
     const day = F.day(q.today.day);
     if (q.status === "none") { const m = furthest(q); return { head: "No session since " + F.day(q.from) + " is close enough.", lines: [m ? "What sets " + day + " apart: " + m[2] + "." : null].filter(Boolean) }; }
-    return { head: "The " + many(q.cases.length, "nearest session") + " since " + F.day(q.from) + ".", lines: ["Six or more apart; moves at today\u2019s typical day, " + F.pct(Math.expm1(q.typical), 1) + "."] };
+    return { head: "The " + many(q.cases.length, "nearest session") + " since " + F.day(q.from) + ".", lines: ["To " + day + ", six or more apart; moves at its typical day, " + F.pct(Math.expm1(q.typical), 1) + "."] };
   }
 
   function finding(q, night, F) {
@@ -62,6 +63,11 @@
     const iqr = (at(0.75) - at(0.25)) / 1.349, h = 0.9 * Math.min(sd, iqr > 0 ? iqr : sd) * v.length ** -0.2 || 0.1, out = [];
     for (let i = 0; i <= n; i++) { const x = lo + (hi - lo) * i / n; let d = 0; for (const q of v) d += Math.exp(-0.5 * ((x - q) / h) ** 2); out.push([x, d / (v.length * h * Math.sqrt(2 * Math.PI))]); }
     return out;
+  }
+
+  function reach(d, v) {
+    const k = clamp((v - d[0][0]) / ((d[d.length - 1][0] - d[0][0]) || 1), 0, 1) * (d.length - 1), i = Math.min(d.length - 2, Math.floor(k));
+    return d[i][1] + (d[i + 1][1] - d[i][1]) * (k - i);
   }
 
   function swarm(points, r) {
@@ -83,14 +89,14 @@
 
   function halves(q, implied, { width, height }) {
     const t = q.typical, move = (v) => Math.expm1(v * t), shown = sessionsShown(q), years = q.year.map((v) => v.map(move)), near = shown.map((c) => c.ahead.map(move));
-    const x0 = GEO.LEFT, x1 = width - GEO.RIGHT, y0 = GEO.TOP, y1 = height - GEO.BOTTOM, wide = (x1 - x0) / HORIZONS.length, half = Math.min(wide * 0.42, GEO.HALF), dot = clamp(Math.min(wide / 70, (y1 - y0) / 140), GEO.DOT, GEO.DOT_MOST);
-    const jaws = HORIZONS.map((n) => impliedAt(implied, n)), all = [...years.flat(), ...near.flat(), ...jaws.flatMap((v) => (v === null ? [] : [v, -v]))], pad = (Math.max(...all) - Math.min(...all)) * 0.03, lo = Math.min(...all) - pad, hi = Math.max(...all) + pad;
+    const x0 = GEO.LEFT, x1 = width - GEO.RIGHT, y0 = GEO.TOP, y1 = height - GEO.BOTTOM, wide = (x1 - x0) / HORIZONS.length, half = q.cases.length ? Math.min(wide * 0.42, GEO.HALF) : Math.min(wide * 0.7, GEO.ALONE), dot = clamp(Math.min(wide / 70, (y1 - y0) / 140), GEO.DOT, GEO.DOT_MOST);
+    const lone = !q.cases.length, jaws = HORIZONS.map((n) => impliedAt(implied, n)), all = [...years.flat(), ...near.flat(), ...jaws.flatMap((v) => (v === null ? [] : [v, -v]))], pad = (Math.max(...all) - Math.min(...all)) * 0.03, lo = Math.min(...all) - pad, hi = Math.max(...all) + pad;
     const y = (v) => y1 - ((v - lo) / (hi - lo)) * (y1 - y0), step = niceStep((hi - lo) / Math.max(3, Math.floor((y1 - y0) / 46))), ticks = [];
     for (let k = Math.ceil(lo / step); k <= Math.floor(hi / step); k++) ticks.push(k === 0 ? 0 : k * step);
     const cols = HORIZONS.map((n, j) => {
-      const x = x0 + (j + 0.5) * wide, own = years[j], a = Math.min(...own), b = Math.max(...own), d = density(own, a, b), top = Math.max(...d.map((p) => p[1])), sorted = own.slice().sort((p, r) => p - r), m = sorted.length;
+      const x = x0 + (j + (lone ? 0.2 : 0.5)) * wide, own = years[j], a = Math.min(...own), b = Math.max(...own), d = density(own, a, b), top = Math.max(...d.map((p) => p[1])), sorted = own.slice().sort((p, r) => p - r), m = sorted.length;
       return {
-        n, x, half, implied: jaws[j], year: d.map(([v, w]) => [x + (w / top) * half, y(v)]), usual: m % 2 ? sorted[m >> 1] : (sorted[(m >> 1) - 1] + sorted[m >> 1]) / 2, middle: q.middle ? move(q.middle[n]) : null,
+        n, x, half, implied: jaws[j], year: d.map(([v, w]) => [x + (w / top) * half, y(v)]), each: own.map((v) => ({ v, y: y(v), w: (reach(d, v) / top) * half, out: jaws[j] !== null && Math.abs(v) > jaws[j] })), usual: m % 2 ? sorted[m >> 1] : (sorted[(m >> 1) - 1] + sorted[m >> 1]) / 2, middle: q.middle ? move(q.middle[n]) : null,
         dots: swarm(near.map((v, i) => ({ y: y(v[j]), v: v[j], k: i, counted: shown[i].counted, weight: shown[i].counted ? shown[i].weight : null, report: Boolean(shown[i].report && shown[i].report.after <= n) })), dot).map((p) => ({ ...p, x: x - 4.6 - dot - p.off })),
       };
     });
@@ -120,7 +126,6 @@
   }
 
   const LEFT = Object.freeze({ far: ", too far to count", beside: ", beside a counted one" });
-  const BELL = 0.6827;
   const aside = (c, F) => F.px(c.far, 2) + " \u00d7 the usual distance" + (c.counted ? "" : LEFT[c.why] || ", not counted");
   const marked = (list, days, reactions, ahead) => list.map((c) => ({ ...c, report: ahead(days, c.i, reactions) }));
   const window1 = (w, sd, F) => F.day(w.from) + " to " + F.day(w.to) + ": " + F.pct(w.move, 1, true) + ", " + (Math.abs(w.move) <= sd ? "inside" : "beyond") + (w.report ? ", with a report." : ".");
@@ -155,15 +160,15 @@
     const Q = window.FlowsQuant && window.FlowsQuant.analogue;
     if (!Q || !x.card) return null;
     const input = Q.sessionsOf(x.card, whole && x.hist && !x.hist.failed ? x.hist : null), world = window.FlowsUI.luxSheets && window.FlowsUI.luxSheets.model.world, FQ = window.FlowsQuant;
-    const priced = !world || !x.eng ? [] : (x.eng.expiries || []).map((e) => { const w = world(x.eng, e, FQ); return w && fin(w.sdQ) && e.sessions >= LEAST ? { expiry: e.expiry, sessions: e.sessions, sd: w.sdQ } : null; }).filter(Boolean);
+    const priced = !world || !x.eng ? [] : (x.eng.expiries || []).map((e) => { const w = world(x.eng, e, FQ); return w && fin(w.sdQ) && e.sessions >= LEAST ? { expiry: e.expiry, sessions: e.sessions, sd: w.sdQ, hold: w.q(w.S * (1 + w.sdQ)) - w.q(w.S * (1 - w.sdQ)) } : null; }).filter(Boolean);
     const E = x.cardX && x.cardX.earnings, moved = Q.reactionsOf(input.days, E && E.events), next = E && E.next && fin(E.next.sessions) ? E.next.sessions : null, q = whole ? Q.analogue(input) : null;
     if (q && q.near) { q.near = marked(q.near, input.days, moved, Q.reportAhead); q.cases = marked(q.cases, input.days, moved, Q.reportAhead); }
-    return { Q, input, q, priced, reports: moved.map((r) => r.on), next };
+    return { Q, input, q, priced, reports: moved.map((r) => r.on), next, from: input.days[input.days.length - 1] };
   }
 
   const inside = (R, e) => R.Q.windowsInside({ ...R.input, reports: R.reports }, { sessions: e.sessions, move: e.sd });
   const windowsAt = (R, e) => R.Q.windowsOf({ ...R.input, reports: R.reports }, e.sessions);
-  const sayPriced = (e, w) => ["Options price \u00b1" + F.pct(e.sd, 1) + " to " + F.day(e.expiry) + ". The year stayed inside " + F.pct(w.share, 0) + " of the time.", "Priced \u00b1" + F.pct(e.sd, 1) + " to " + F.day(e.expiry) + "; the year held " + F.pct(w.share, 0) + "."];
+  const sayPriced = (e, w, from) => ["Options price \u00b1" + F.pct(e.sd, 1) + " from " + F.day(from) + " to " + F.day(e.expiry) + ". The year stayed inside " + F.pct(w.share, 0) + " of the time.", "Priced \u00b1" + F.pct(e.sd, 1) + ", " + F.day(from) + " to " + F.day(e.expiry) + "; the year held " + F.pct(w.share, 0) + "."];
 
   function draw(el, W, H, R, api) {
     const q = R.q, G = api.geo = halves(q, R.priced, { width: W, height: H }), svg = svgIn(el, W, H, api.label);
@@ -171,10 +176,10 @@
     s("path", { class: "lx-hair", d: G.ticks.filter((v) => v !== 0).map((v) => "M" + G.x0 + " " + (Math.round(G.y(v)) + 0.5) + "H" + G.x1).join("") }, svg);
     s("path", { class: "lx-rule-l", d: "M" + G.x0 + " " + (Math.round(G.y(0)) + 0.5) + "H" + G.x1 }, svg);
     for (const v of G.ticks) txt(G.x0 - 8, G.y(v) + 4, F.pct(v, G.step < 0.01 ? 1 : 0, v !== 0), v === 0 ? "lx-tx-2" : "lx-tx-3", "end");
-    const grey = fade(svg, "white", 0.2, 0.07, nextId("d"));
+    const thin = window.devicePixelRatio >= 1.5 ? 0.5 : 1, rows = (list, x) => list.map((e) => "M" + f1(x) + " " + (Math.floor(e.y / thin) + 0.5) * thin + "h" + f1(Math.max(5, e.w))).join("");
     for (const c of G.cols) {
-      const first = c.year[0], end = c.year[c.year.length - 1];
-      s("path", { class: "dy-year", d: smooth(c.year) + "L" + f1(c.x) + " " + f1(end[1]) + "L" + f1(c.x) + " " + f1(first[1]) + "Z", fill: grey }, svg);
+      s("path", { class: "dy-year", "stroke-width": thin, d: rows(c.each.filter((e) => !e.out), c.x) }, svg);
+      s("path", { class: "dy-year is-out", "stroke-width": thin, d: rows(c.each.filter((e) => e.out), c.x) }, svg);
       s("path", { class: "dy-axis", d: "M" + f1(c.x) + " " + f1(G.y0 - 6) + "V" + G.y1 }, svg);
       txt(c.x, 13, "+" + many(c.n, "session"), "lx-tx-1", "middle");
       if (c.middle !== null) txt(c.x - 9, 31, F.pct(c.middle, 1, true), "lx-tx-1", "end");
@@ -184,7 +189,7 @@
         if (c.half >= GEO.ROOM) txt(x + 1, 31, "\u00b1" + F.pct(c.implied, 1), "dy-tx-ice", "end");
         s("path", { class: "dy-jaw", d: "M" + f1(x - 6) + " " + f1(a) + "h6V" + f1(b) + "h-6" }, svg);
       }
-      s("path", { class: "dy-usual", d: "M" + f1(c.x) + " " + f1(G.y(c.usual)) + "h" + f1(c.half * 0.92) }, svg);
+      for (const cls of ["dy-under", "dy-usual"]) s("path", { class: cls, d: "M" + f1(c.x) + " " + f1(G.y(c.usual)) + "h" + f1(c.half * 0.92) }, svg);
       if (c.middle !== null) beam(svg, "M" + f1(c.x - c.half * 0.92) + " " + f1(G.y(c.middle)) + "H" + f1(c.x), { w: 1.8, k: 0.8, cap: "butt" });
     }
     const dots = s("g", { class: "dy-dots" }, svg), light = s("g", { class: "dy-lit", "aria-hidden": "true" }, svg);
@@ -263,14 +268,14 @@
     VIEWS.set(m, api);
     const told = verdict(q, F), key = "days:" + ticker, list = R.priced, keep = list.findIndex((e) => e.expiry === KEPT.get(key));
     let i = keep >= 0 ? keep : opening(list), tonight = null;
-    const windows = () => (i < 0 ? null : inside(R, list[i])), headline = () => { const w = windows(); return w && w.share !== null ? sayPriced(list[i], w) : told.head; };
+    const windows = () => (i < 0 ? null : inside(R, list[i])), headline = () => { const w = windows(); return w && w.share !== null ? sayPriced(list[i], w, R.from) : told.head; };
     const seg = list.length > 1 ? UI.segmented("Expiry", list.slice(0, 8).map((e) => ({ label: F.day(e.expiry), title: many(e.sessions, "session") })), (k) => { i = k; KEPT.set(key, list[k].expiry); figs(); f.rest(headline()); }, i) : null;
     const top = h("div", { class: "dy-top" }), pic = h("div", { class: "lx-plot dy-pic" }), sizes = h("table", null), row = h("div", { class: "dy-three" }), out = h("section", { class: "ls-p dy-what" }), state = h("section", { class: "ls-p dy-state" }), wh = h("header", { class: "ls-ph" }), wpic = h("div", { class: "lx-plot dy-wpic" }), win = h("section", { class: "dy-win", hidden: "" }, h("div", { class: "ls-p dy-win-in" }, wh, wpic));
     const f = K.frame(m, { title, say: headline(), tools: seg, body: q.year ? [h("div", { class: "ls-c dy-l" }, h("section", { class: "ls-p dy-fill" }, h("header", { class: "ls-ph" }, h("h3", null, told.head.replace(/\.$/, "")), h("span", null, told.lines.join(" "))), pic, h("div", { class: "visually-hidden" }, sizes), h("p", { class: "ls-key dy-keys" }, key3())), row), h("div", { class: "ls-c dy-r" }, top, win, out, state)]
       : [h("div", { class: "ls-c dy-l is-bare" }, top, win, h("p", { class: "ls-none" }, [told.head].concat(told.lines).join(" ")))] });
 
     function key3() {
-      return [q.cases.length ? h("span", { class: "dy-k is-near" }, h("i", null), many(q.cases.length, "nearest session") + ", brighter when nearer") : null, h("span", { class: "dy-k is-year" }, h("i", null), "all " + q.eligible + " since " + F.day(q.from)), list.length ? h("span", { class: "dy-k is-jaw" }, h("i", null), "options, one standard deviation") : null, sessionsShown(q).some((c) => !c.counted) ? h("span", { class: "dy-k is-far" }, h("i", null), "near, not counted") : null, sessionsShown(q).some((c) => c.report) ? h("span", { class: "dy-k is-rep" }, h("i", null), "a report fell inside") : null];
+      return [q.cases.length ? h("span", { class: "dy-k is-near" }, h("i", null), q.cases.length + " nearest, brighter when nearer") : null, h("span", { class: "dy-k is-year" }, h("i", null), "all " + q.eligible + " since " + F.day(q.from)), list.length ? h("span", { class: "dy-k is-jaw" }, h("i", null), "priced move, lit beyond") : null, sessionsShown(q).some((c) => !c.counted) ? h("span", { class: "dy-k is-far" }, h("i", null), "near, not counted") : null, sessionsShown(q).some((c) => c.report) ? h("span", { class: "dy-k is-rep" }, h("i", null), "a report fell inside") : null];
     }
 
     function figs() {
@@ -282,7 +287,7 @@
       stage(wpic, (el, W, H) => drawYear(el, W, H, all, e.sd, { label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside", tell: (v) => f.say(v ? window1(v, e.sd, F) : null) }));
       top.replaceChildren(h("div", { class: "ls-figs" },
         h("div", null, h("span", null, "Windows inside"), h("b", null, w.inside + " of " + w.windows), h("i", null, F.int(w.separate) + " separate at most")),
-        h("div", null, h("span", null, "A bell would hold"), h("b", { "data-tone": "ice" }, F.pct(BELL, 0)), h("i", null, "the year held " + F.pct(w.share, 0))),
+        h("div", null, h("span", null, "Priced to hold"), h("b", { "data-tone": "ice" }, F.pct(e.hold, 0)), h("i", null, "the year held " + F.pct(w.share, 0))),
         h("div", null, h("span", null, "With a report"), h("b", null, w.held ? w.heldInside + " of " + w.held : DASH), h("i", soon ? { class: "dy-soon" } : null, soon ? "one before " + F.day(e.expiry) : w.held ? "stayed inside" : "none in the year"))));
     }
 
@@ -303,7 +308,7 @@
 
     function twin() {
       const pct = (v) => F.pct(Math.expm1(v * q.typical), 1, true);
-      sizes.replaceChildren(h("caption", null, "What followed, at today\u2019s typical day"), h("thead", null, h("tr", null, ["Sessions on", "Middle of the nearest", "Middle of every session", "Options, one standard deviation"].map((t) => h("th", { scope: "col" }, t)))),
+      sizes.replaceChildren(h("caption", null, "What followed, at the typical day of " + F.day(q.today.day)), h("thead", null, h("tr", null, ["Sessions on", "Middle of the nearest", "Middle of every session", "Options, one standard deviation"].map((t) => h("th", { scope: "col" }, t)))),
         h("tbody", null, HORIZONS.map((n, j) => { const im = impliedAt(list, n); return h("tr", null, h("th", { scope: "row" }, "+" + n), h("td", null, q.middle ? pct(q.middle[n]) : DASH), h("td", null, pct(q.usual[j])), h("td", null, im === null ? DASH : "\u00b1" + F.pct(im, 1))); })));
     }
 
@@ -354,12 +359,12 @@
     if (!w || w.share === null) return null;
     const n = many(e.sessions, "session");
     const draw = (el) => stage(el, (host, W, H) => drawYear(host, W, H, windowsAt(R, e), e.sd, { card: true, label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside" }));
-    return { draw, sub: "the year against " + F.day(e.expiry), fig: F.pct(w.share, 0), unit: "of " + e.sessions + "-session windows inside", cells: [["Priced", "\u00b1" + F.pct(e.sd, 1)], ["Separate", String(w.separate)], ["On a report", w.held ? w.heldInside + " of " + w.held : DASH]], foot: "Options price \u00b1" + F.pct(e.sd, 1) + " over " + n + "; " + w.inside + " of " + w.windows + " windows stayed inside" };
+    return { draw, sub: "the year against " + F.day(e.expiry), fig: F.pct(w.share, 0), unit: "of " + e.sessions + "-session windows inside", cells: [["Priced", "\u00b1" + F.pct(e.sd, 1)], ["To hold", F.pct(e.hold, 0)], ["On a report", w.held ? w.heldInside + " of " + w.held : DASH]], foot: "Options price \u00b1" + F.pct(e.sd, 1) + " over " + n + "; " + w.inside + " of " + w.windows + " windows stayed inside" };
   }
 
   const info = () => ({ title: "Days like this", lead: "The sessions most like the last one this past year, and what followed.", sections: [
     { title: "What counts as alike", lines: ["Eight measures, each known at that session\u2019s own close.", "Moves are in typical days: 1.48 times the middle distance from the middle day.", "Distance allows for measures that rise and fall together.", "At most 12 count, at least six sessions apart, none far off."] },
-    { title: "Priced against the year", lines: ["The priced move is one standard deviation, from that expiry\u2019s own smile.", "A window is the same number of sessions, close to close.", "A normal law, a bell, holds 68% of moves inside one deviation."] },
+    { title: "Priced against the year", lines: ["The priced move is half the gap between the smile\u2019s 16th and 84th percentiles.", "Priced to hold is the same smile\u2019s chance of ending inside it.", "A window is the same number of sessions, close to close."] },
     { title: "How it is judged", lines: ["Every session\u2019s next 1, 5 and 10 are ranked together.", "The year is cut into 30-session blocks and laid out in every order.", "A name is called different only when all names are read together.", "A true drift of 0.6 typical days daily is found once in six.", "One of 1.4 is found four times in ten.", "Read with a whole night\u2019s names, almost never.", "False finds lean against the last month\u2019s trend."] },
     { title: "What it leaves out", lines: ["News and reports, unless a window says it held one.", "It describes the past year and says nothing of the next session."] }] });
 
