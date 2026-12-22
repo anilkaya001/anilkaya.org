@@ -238,7 +238,7 @@
       if (d.pu) { const q = pts.find((p, i) => i && p[1] >= v1 && pts[i - 1][1] < v1) || null, out = q ? q[0] : d.hi, i = pts.findIndex((p) => p[0] === out), a = pts[Math.max(0, i - 1)], b = pts[i], x = a && b && b[1] > a[1] ? a[0] + ((v1 - a[1]) / (b[1] - a[1])) * (b[0] - a[0]) : out; const at = X(x); if (W - at > 110) put("no cap", at + 12, Y(v1) + 8, "start", "is-up"); else put("no cap", Math.max(40, at - 10), Y(v1) + 8, "end", "is-up"); }
       else if (finite(d.mp)) label(d.mp, whole(d.mp), "is-" + toneOf(d.mp), -8);
       if (d.lu) put("no floor", W - 2, Y(v0) - 6, "end", "is-down");
-      else if (finite(d.ml)) label(d.ml, whole(d.ml), "is-" + toneOf(d.ml), -8);
+      else if (finite(d.ml) && !narrow) label(d.ml, whole(d.ml), "is-" + toneOf(d.ml), 16);
       for (const v of grid) {
         const text = whole(v), q = { x0: W - 2 - wide(text), x1: W - 2, y0: Y(v) - 14, y1: Y(v) - 1 };
         if (tags.some((t) => q.x0 < t.x1 + 4 && t.x0 < q.x1 + 4 && q.y0 < t.y1 && t.y0 < q.y1)) continue;
@@ -255,11 +255,11 @@
         s("text", { class: "lx-tx-1 po-be", x: f1(x0 + w / 2), y: zero + 17, "text-anchor": "middle", text }, svg);
       }
       if (d.odds && dens) {
-        const at = sides(runs, d.lo, d.hi), gain = d.odds, y = base - hl + (narrow ? 26 : 34);
+        const at = sides(runs, d.lo, d.hi), gain = d.odds, y = base - hl + (narrow ? 18 : 34);
         for (const [side, text, under, cls] of [[at, gain.win, gain.winSaid, "is-up"], [at === "left" ? "right" : "left", gain.lose, gain.loseSaid, "is-down"]]) {
           const g = s("g", { class: "po-odds " + cls }, svg), x = side === "left" ? 2 : W - 2, anchor = side === "left" ? "start" : "end";
           s("text", { class: "po-n", x, y, "text-anchor": anchor, text }, g);
-          (narrow ? under.split(", ") : [under]).forEach((line, i) => s("text", { class: "lx-tx-3", x, y: y + 16 + 14 * i, "text-anchor": anchor, text: line }, g));
+          (narrow ? under.split(", ").slice(0, hl < 72 ? 1 : 2) : [under]).forEach((line, i) => s("text", { class: "lx-tx-3", x, y: y + 16 + 14 * i, "text-anchor": anchor, text: line }, g));
         }
       }
       if (pile && hl >= 92) for (const [n0, side] of [[pile.below, "left"], [pile.above, "right"]]) if (n0) {

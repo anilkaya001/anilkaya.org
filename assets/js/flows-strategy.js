@@ -991,7 +991,7 @@
     const rail = $("sgRail"), on = st.mode === "build" && el.X && shown && shown.kind === "build";
     rail.hidden = !on;
     if (!on) { rail.replaceChildren(); return; }
-    const have = new Map([...rail.children].map((n) => [n.dataset.leg, n])), keep = new Set(), lanes = [];
+    const have = new Map([...rail.children].map((n) => [n.dataset.leg, n])), keep = new Set(), now = isNum(shown.S) === null ? null : Math.max(34, Math.min(el.W - 34, el.X(shown.S))), lanes = now === null ? [] : [[[now - 34, now + 34]]];
     for (const o of st.legs.map((l, i) => ({ l, i })).filter((q) => q.l.type !== "S").sort((a, b) => a.l.K - b.l.K || a.i - b.i)) {
       const key = String(o.i), l = o.l, ks = strikesFor(l), txt = flagText(l);
       keep.add(key);
@@ -1011,8 +1011,8 @@
       const w = b.offsetWidth || txt.length * 7 + 16, at = Math.max(w / 2, Math.min(el.W - w / 2, el.X(l.K)));
       if (!(st.drag && st.drag.b === b)) b.style.setProperty("--x", at.toFixed(1) + "px");
       let lane = 0;
-      while (lanes[lane] !== undefined && at - w / 2 < lanes[lane] + 6) lane++;
-      lanes[lane] = at + w / 2;
+      while ((lanes[lane] || []).some((q) => at - w / 2 < q[1] + 6 && at + w / 2 > q[0] - 6)) lane++;
+      (lanes[lane] ||= []).push([at - w / 2, at + w / 2]);
       b.style.setProperty("--lane", String(lane));
     }
     for (const [k, n] of have) if (!keep.has(k)) n.remove();
@@ -1135,7 +1135,7 @@
     const g = P.greeks, p = P.prob || {}, c = st.mode === "build" ? st.ctx || {} : {}, beta = isNum(c.beta), idx = c.index ? isNum(c.index.spot) : null, sh = g && P.S ? g.delta$ / P.S : null, bw = sh !== null && beta !== null && idx > 0 ? sh * beta * (P.S / idx) : null, name = (c.index && c.index.symbol) || "the index", some = (v, f) => (isNum(v) === null ? DASH : f(v));
     sheet(P.t + " " + lower(P.id) + ", every figure", [
       h("h3", null, P.cost < 0 ? "Paid to you for a lot" : "Price of a lot"), pairs([["Mid", "mid"], ["Fill, mid plus a quarter of the spread", "fill"], ["Natural, ask on buys and bid on sales", "natural"], ["On the smile", "model"]].map(([k, v]) => [k, P.price ? some(P.price[v], (x) => usd(P.cost < 0 ? -x * LOT : x * LOT)) : DASH])),
-      h("h3", null, "Odds"), pairs([["In profit, model", some(P.popP, (v) => pct(v, 1))], ["In profit, options", some(P.popQ, (v) => pct(v, 1))], ["Reaches its most, model", P.pu ? "no cap" : some(p.pMaxProfitP, (v) => pct(v, 1))], ["Reaches its worst, model", P.lu ? "no floor" : some(p.pMaxLossP, (v) => pct(v, 1))], ["Short strike touched, options", (p.touchShortQ || []).filter((v) => isNum(v) !== null).map((v) => pct(v, 0)).join(", ") || DASH]]),
+      h("h3", null, "Odds"), pairs([["In profit, model", some(P.popP, (v) => pct(v, 1))], ["In profit, options", some(P.popQ, (v) => pct(v, 1))], ["Reaches its most, model", P.pu ? "no cap" : some(p.pMaxProfitP, (v) => pct(v, 1))], ["Reaches its worst, model", P.lu ? "no floor" : some(p.pMaxLossP, (v) => pct(v, 1))], ...((p.touchShortQ || []).some((v) => isNum(v) !== null) ? [["Short strike touched, options", p.touchShortQ.filter((v) => isNum(v) !== null).map((v) => pct(v, 0)).join(", ")]] : [])]),
       h("h3", null, "Average outcome of a lot"), pairs([["Under the model", some(P.evP, (v) => usd(v, true)), toneOf(P.evP)], ["Across the models tried", P.band ? usd(P.band[0], true) + " to " + usd(P.band[1], true) : DASH], ["Under the options' own odds", some(P.evQ, (v) => usd(v, true)), toneOf(P.evQ)], ["At the natural price", some(P.evNat, (v) => usd(v, true)), toneOf(P.evNat)], ["Mean of the worst 5%", P.tail ? some(P.tail.cvar5P, (v) => usd(v, true)) : DASH]]),
       h("h3", null, "How it moves"), pairs(g ? [["Delta", usd(g.delta$, true) + (sh === null ? "" : ", like " + sg(sh) + Math.abs(sh).toFixed(1) + " shares")], ["Beta-weighted delta", bw === null ? DASH : sg(bw) + Math.abs(bw).toFixed(1) + " " + name + " shares"], ["Gamma, for a 1% move", usd(g.gamma$1pct, true)], ["Vega, for a volatility point", usd(g.vegaPt, true)], ["Theta, for a day", usd(g.thetaDay, true)], ["Vanna, for a volatility point", usd(g.vannaPt$, true)], ["Charm, for a day", usd(g.charmDay$, true)]] : [["Greeks", DASH]]),
       ...(turning(P) || []),

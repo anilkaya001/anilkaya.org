@@ -298,6 +298,9 @@
   .flows-body .flows-main > .wf-cardd .wf-card::before { display: none; }
   .wf-cardd .wf-card .wf-detail { overflow: visible; }
 }
+@media (max-width: 359.98px) {
+  .wf-ss { display: none; }
+}
 @media (pointer: coarse) {
   .wf-list { --wf-row: 44px; }
   .wf-ibtn, .wf-dlg .link { min-width: 44px; min-height: 44px; }

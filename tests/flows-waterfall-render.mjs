@@ -414,7 +414,7 @@ const PLANTS = [
   { id: "arrivals-unmarked", why: "arrival", t: [["        S.born.set(r.id, at);\n", ""]] },
   { id: "lag-reversed", why: "lag", t: [["S.lag.push(change.at - r.ts);", "S.lag.push(r.ts - change.at);"]] },
   { id: "side-filter-ignored", why: "filters", t: [["    if (f.right && row.r !== f.right) return false;\n", ""]] },
-  { id: "sentence-counts-the-flagged", why: "sentence", t: [["strong = lv.strong ? F.int(lv.strong.n) : null", "strong = lv.flag ? F.int(lv.flag.n) : null"]] },
+  { id: "sentence-counts-the-flagged", why: "sentence", t: [["b((made ? F.int(made) : \"no\")", "b((made ? F.int(lv.flag.n) : \"no\")"]] },
   { id: "every-cluster-lit", why: "lights", t: [["cascade: cascadeOf(src), clusters: src.clusters.filter((c) => c.s >= STRONG_AT), none })", "cascade: cascadeOf(src), clusters: src.clusters.slice(1).filter((c) => c.s >= STRONG_AT), none })"]] },
   { id: "funnel-gate-dropped", why: "funnel", t: [["    [\"duplicate\", \"Seen before\"],\n", ""]] },
   { id: "flagged-without-strong", why: "strip", t: [["{ n: lv.flag.n + lv.strong.n, pc: lv.flag.pc + lv.strong.pc }", "{ n: lv.flag.n, pc: lv.flag.pc }"]] },

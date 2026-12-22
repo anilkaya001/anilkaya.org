@@ -986,7 +986,7 @@
 
   function openInfo() {
     $("mvInfoB").replaceChildren(...[
-      "Implied days, also written IV-days: the move divided by the implied day. The implied day is prior-close 30-day IV over the square root of 252.",
+      "Implied days, also written IV-days: the move divided by the implied day. The implied day is prior-close 30-day IV over the square root of 252. " + LINE,
       "The curve is the bell options would give if every move were one draw from its own implied day. Lights above it are more names than options priced. Names move together, so one day can sit far from the curve.",
       "Typical days: the move over the name's ordinary daily move. A typical day is the name's ordinary daily move over 252 sessions. It uses the median, so one wild day barely moves it.",
       X_LINE + " " + Y_LINE + " " + SIZE_LINE + " " + REF_LINE,
@@ -994,8 +994,7 @@
       "Names with earnings within " + sessionsText(S.hz) + ", or a report just made, are listed apart.",
       SIG_INFO_SENTENCES.join(" "),
       PARTS_SENTENCES.join(" "),
-      SECTORS_LINE,
-      LINE,
+      "Sectors: each one's median move in implied days, and its names past two.",
     ].map((t) => el("p", "", t)));
     $("mvInfoDlg").showModal();
     $("mvInfoX").focus();

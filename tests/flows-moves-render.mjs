@@ -558,7 +558,7 @@ async function fieldBlock(browser, js, P, same) {
   for (const [w, h, extra] of [[1440, 820, {}], [2560, 1440, {}], [390, 844, PHONE]]) {
     const tag = w + " wide", { ctx, page, errors } = await mount(browser, w, h, { context: extra, js, now: NOW });
     P((await txt(page, "mvSay")) === (day.over + day.under) + " of " + day.n + " names moved past two implied days; options priced " + Math.round(day.n * TWO) + ".", tag + ": the first line counts the names past two implied days against the bell's own count: " + await txt(page, "mvSay"));
-    same(await facts(page), { "Against priced": day.rms.toFixed(2) + "\u00d7", "Beyond three": day.far + (day.n * THREE < 1 ? "" : " of " + Math.round(day.n * THREE)), Median: sgn1(day.median), Rose: String(day.up), Fell: String(day.down) }, tag + ": the five figures are the day's own");
+    same(await facts(page), { "Against priced": day.rms.toFixed(2) + "\u00d7", "Beyond three": day.far + (day.n * THREE < 1 ? "" : ", priced " + Math.round(day.n * THREE)), Median: sgn1(day.median), Rose: String(day.up), Fell: String(day.down) }, tag + ": the five figures are the day's own");
     const g = await page.evaluate(() => {
       const f = window.__field.geo, host = document.getElementById("mvField"), b = host.getBoundingClientRect(), svg = host.querySelectorAll("svg"), fill = svg[0].querySelector('path[fill^="url"]');
       return { ...{ lim: f.lim, U: f.U, cx: f.cx, p: f.p, step: f.step, base: f.base, head: f.head, W: f.W, H: f.H, narrow: f.narrow, n: f.n }, lights: f.lights.map((l) => [l.id, l.x, l.y, l.q.z, l.q.event, l.q.lit]), box: [b.width, b.height],
@@ -1271,7 +1271,7 @@ const MUTANTS = [
   ["page", "the typical day defined as a robust scale", "A typical day is the name's ordinary daily move over 252 sessions. It uses the median, so one wild day barely moves it.", "A typical day is a robust one-day scale from the last 252 sessions."],
   ["field", "the first line counts one tail", 'F.int(d.two.up + d.two.down) + " of "', 'F.int(d.two.up) + " of "'],
   ["field", "the first line prices one tail", "b(F.int(d.two.want))", "b(F.int(d.two.want / 2))"],
-  ["field", "the priced count beside three left out", '(d.three.want < 1 ? "" : " of " + F.int(d.three.want))', '""'],
+  ["field", "the priced count beside three left out", '(d.three.want < 1 ? "" : ", priced " + F.int(d.three.want))', '""'],
   ["field", "the filter left out of the picture", "lit: match(x), move: pct(x.chg)", "lit: true, move: pct(x.chg)"],
   ["field", "the picture in typical days", "z: x.m, cap: x.cap, event: x.event === true, lit: match(x)", "z: x.z || 0, cap: x.cap, event: x.event === true, lit: match(x)"],
   ["field", "a light read without its name's day", "readField(id) {\n    const x = id && S.model ? S.model.by.get(id) : null", "readField(id) {\n    const x = null"],

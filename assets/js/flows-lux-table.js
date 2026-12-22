@@ -19,7 +19,7 @@
   }
 
   const rowsThatFit = (height, head, row, n) => clamp(Math.floor((height - head + 1) / row), 1, Math.max(1, n));
-  const rowHeight = (height, head, n, lo, hi) => (n > 0 ? clamp(Math.floor((height - head) / n), lo, hi) : lo);
+  const rowHeight = (height, head, n, lo, hi) => (n > 0 ? clamp(Math.floor((height - head) / Math.max(1, Math.min(n, Math.floor((height - head + 1) / lo)))), lo, hi) : lo);
 
   function sortRows(rows, get, first) {
     const up = first === "asc" ? 1 : -1, tag = rows.map((r, i) => [r, get(r), i]);

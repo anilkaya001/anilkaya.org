@@ -162,8 +162,6 @@ const BLOCKS = {
       const same = (tag, want, how, every) => { if (JSON.stringify(s.shown.map((r) => r.k).sort()) !== JSON.stringify(want)) bad.push(`${tag}: ${s.shown.length} lines are kept and ${want.length} sit inside`); if (JSON.stringify(s.rows.slice().sort()) !== JSON.stringify(want)) bad.push(`${tag}: the list holds ${s.rows.length}`); if (how && !s.count.endsWith(how)) bad.push(`${tag}: the count says ${s.count}`); const read = s.all.filter((r) => net(r) !== null).length; if (s.marks !== read || s.off !== (every ? 0 : read - want.length)) bad.push(`${tag}: ${s.off} of ${s.marks} lights are dimmed, ${every ? 0 : read - want.length} of ${read} are outside`); };
       if (s.all.length < 60) bad.push(`the world holds ${s.all.length} lines`);
       same("at .30", inside(0.3), `${inside(0.3).length} of ${s.all.length} at .30 delta or less`);
-      const later = s.all.map((r) => [net(r), r.k]).filter((q) => q[0] !== null && q[0] > 0.3 + 1e-9).sort((a, b) => a[0] - b[0]);
-      if (s.next.length < 2 || s.nextH !== "Next, past .30 delta" || s.next.some((k, i) => Math.abs(net(s.all.find((r) => r.k === k)) - later[i][0]) > 1e-12)) bad.push(`under the list stand ${s.next.length} lines headed "${s.nextH}", not the nearest past .30`);
       if (s.ends.length > 2) bad.push(`${s.ends.length} expiries are named over the lights at rest`);
       if (!s.slider || s.slider.text !== "accept .30" || s.slider.now !== "30" || s.slider.said !== ".30 delta or less") bad.push("the mark reads " + JSON.stringify(s.slider));
       if (s.risk !== "d30" && s.risk !== null) bad.push("the address says " + s.risk);
@@ -184,6 +182,12 @@ const BLOCKS = {
       await calm(page);
       s = await read(page);
       if (s.shown.length !== inside(0.01).length || !/^No line on the desk sits at \.01 delta or less\./.test(s.say) || Object.keys(s.pairs).length || Object.keys(s.facts).length) bad.push(`with nothing inside, the desk says "${s.say}" and keeps ${s.shown.length} lines`);
+      const few = Array.from({ length: 28 }, (_, i) => i + 2).find((v) => inside(v / 100).length > 0), past = "." + String(few).padStart(2, "0");
+      for (let i = 1; i < few; i++) await page.keyboard.press("ArrowRight");
+      await calm(page);
+      s = await read(page);
+      const later = s.all.map((r) => net(r)).filter((q) => q !== null && q > few / 100 + 1e-9).sort((a, b) => a - b);
+      if (s.next.length < 2 || s.nextH !== `Next, past ${past} delta` || s.next.some((q, i) => Math.abs(net(s.all.find((r) => r.k === q)) - later[i]) > 1e-12)) bad.push(`with ${s.shown.length} inside ${past}, under the list stand ${s.next.length} lines headed "${s.nextH}", not the nearest past it`);
       const from = await page.locator("#dkRisk").boundingBox(), to = await page.evaluate(() => { const t = [...document.querySelectorAll("#dkScatter svg text")].filter((n) => /^\.\d\d$/.test(n.textContent) && n.getAttribute("text-anchor") === "middle").map((n) => { const b = n.getBoundingClientRect(); return [Number(n.textContent), b.left + b.width / 2]; }), [a, b] = [t[0], t[t.length - 1]]; return a[1] + ((0.45 - a[0]) * (b[1] - a[1])) / (b[0] - a[0]); });
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await page.mouse.down();

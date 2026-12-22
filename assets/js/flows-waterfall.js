@@ -234,7 +234,8 @@
     if (fd) ct.append(fd);
     const sc = el("span", "wf-sc");
     sc.append(bar(row), el("b", "wf-sv", finite(row.s) ? String(row.s) : DASH), chip(row));
-    const sub = el("span", "wf-sub2", clock(row.ts) + " · " + (Number.isSafeInteger(row.d) ? row.d + "d · " : "") + F.int(row.sz) + " × $" + F.px(row.px) + (row.sw ? " · Sweep" : "") + (row.fd === 1 || row.fd === 2 ? " · FDA" : ""));
+    const at = clock(row.ts), sub = el("span", "wf-sub2", at.slice(0, 5));
+    sub.append(el("span", "wf-ss", at.slice(5)), " · " + (Number.isSafeInteger(row.d) ? row.d + "d · " : "") + F.int(row.sz) + " × $" + F.px(row.px) + (row.sw ? " · Sweep" : "") + (row.fd === 1 || row.fd === 2 ? " · FDA" : ""));
     sub.setAttribute("aria-hidden", "true");
     b.append(el("span", "wf-tm", clock(row.ts)), ct, el("span", "wf-pm n", moneyOf(row.pc)),
       el("span", "wf-sz n", F.int(row.sz) + " × $" + F.px(row.px)), el("span", "wf-vo n", ratioText(row.vol, row.oi)), sc, sub);
@@ -763,7 +764,7 @@
         f: (n, r) => { const v = r.out && finite(r.out[horizon]) ? r.out[horizon] : null; put(n, v === null ? null : F.signed(v, 2) + "×", L.toneOf(v)); why(n, v === null ? "No price or typical move for this name" : null); },
       }) : null,
       { ...cell.share((r) => ({ v: finite(r.s) ? r.s / 100 : null, mark: STRONG_AT / 100, text: String(r.s), said: "Score " + r.s + " of 100, strong from " + STRONG_AT }), { by: (r) => r.s }), k: "sc", t: "Score", p: 0, min: 84 },
-      { k: "tags", t: "", l: true, min: 130, p: 8, w: "minmax(130px, 1fr)", f: (n, r) => { const key = r.ck + "|" + [r.fd, r.ox, r.pf, r.na ? r.na.min : "", R.index ? 1 : 0].join(); if (n.lxK === key) return; n.lxK = key; n.replaceChildren(...tagList(r)); } },
+      { k: "tags", t: "Also", l: true, min: 130, p: 8, w: "minmax(130px, 1fr)", f: (n, r) => { const key = r.ck + "|" + [r.fd, r.ox, r.pf, r.na ? r.na.min : "", R.index ? 1 : 0].join(); if (n.lxK === key) return; n.lxK = key; n.replaceChildren(...tagList(r)); } },
     ].filter(Boolean);
   }
 

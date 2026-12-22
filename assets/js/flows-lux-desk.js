@@ -107,7 +107,7 @@
     const lit = L && inside ? L.clip(svg, inside[0], 0, inside[1], H) : null, dim = L && beyond ? L.clip(svg, beyond[0], 0, beyond[1], H) : null;
     if (o.guide && x(o.guide.v) < right) {
       s("line", { x1: x(o.guide.v), x2: x(o.guide.v), y1: EDGE.top, y2: base, class: "dk-floor", "data-at": String(o.guide.v) }, svg);
-      s("text", { x: x(o.guide.v) + 5, y: base - 8, text: o.guide.text, class: "lx-tx-3 dk-floor-l" }, svg);
+      s("text", { x: x(o.guide.v) + 5, y: EDGE.top + 10, text: o.guide.text, class: "lx-tx-3 dk-floor-l" }, svg);
     }
     if (L && inside) {
       const id = "dkv" + ++veils, g0 = s("linearGradient", { id, x1: low ? 1 : 0, x2: low ? 0 : 1, y1: 0, y2: 0 }, svg.querySelector("defs") || s("defs", null, svg));
