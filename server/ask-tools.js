@@ -78,8 +78,11 @@ const splitEngine = (card) => Boolean(card) && Boolean(card.engine) && card.engi
 async function readCards(env, ids, readMany) {
   const got = typeof readMany === "function" ? await readMany(env, ids).catch(() => null) : null;
   if (!got) return new Map();
-  const doc = (id) => { const row = got.get(id); return row ? parse(row.payload) : null; };
-  const cards = new Map(ids.filter((id) => id.startsWith("card:")).map((id) => { const t = id.slice(5); return [t, { card: doc(id), cardX: doc("card-x:" + t) }]; }));
+  const doc = (id) => { const row = got.get(id); return row ? parse(row.payload) : null; }, asked = new Set(ids), cards = new Map();
+  for (const id of ids) {
+    const t = id.slice(id.indexOf(":") + 1);
+    if (!cards.has(t)) cards.set(t, { ...(asked.has("card:" + t) ? { card: doc("card:" + t) } : {}), ...(asked.has("card-x:" + t) ? { cardX: doc("card-x:" + t) } : {}) });
+  }
   const owed = [...cards].filter(([, c]) => splitEngine(c.card) && !c.cardX).map(([t]) => "card-x:" + t);
   const more = owed.length ? await readMany(env, owed).catch(() => null) : null;
   for (const [t, c] of cards) {
@@ -90,14 +93,24 @@ async function readCards(env, ids, readMany) {
   return cards;
 }
 
+const QUOTES = "quotes:";
+
+async function readQuotes(env, ids, readMany) {
+  const got = typeof readMany === "function" ? await readMany(env, ids).catch(() => null) : null, out = new Map();
+  for (const id of ids) { const row = got ? got.get(id) : null, doc = row ? parse(row.payload) : null; if (doc) out.set(id.slice(QUOTES.length), doc); }
+  return out;
+}
+
 export async function askToolData(env, keys, { read, readMany = null, label, fallOpen = false, fallDay = null, ledger = null, names = null, now = Date.now() } = {}) {
   const want = new Set(Array.isArray(keys) ? keys : []);
   const jobs = [];
   const ids = [...want].filter((k) => k.startsWith("card:") || k.startsWith("card-x:"));
   if (ids.length) jobs.push(["cards", readCards(env, ids, readMany)]);
+  const quoted = [...want].filter((k) => k.startsWith(QUOTES));
+  if (quoted.length) jobs.push(["quotes", readQuotes(env, quoted, readMany)]);
   const boards = ["long", "short"].filter((side) => want.has("board:" + side));
   if (boards.length) jobs.push(["boards", Promise.all(boards.map((side) => read(env, "board:" + side).then((s) => [side, s ? parse(s.payload) : null], () => [side, null]))).then((all) => new Map(all))]);
-  for (const k of ["strips", "market"]) if (want.has(k)) jobs.push([k, env && env.DB ? readLive(env.DB, "live:" + k).then((s) => (s ? parse(s.payload) : null), () => null) : Promise.resolve(null)]);
+  for (const k of ["strips", "market", "breadth"]) if (want.has(k)) jobs.push([k, env && env.DB ? readLive(env.DB, "live:" + k).then((s) => (s ? parse(s.payload) : null), () => null) : Promise.resolve(null)]);
   if (want.has("alerts")) jobs.push(["alerts", alertsRecord(env, read)]);
   if (want.has("universe")) jobs.push(["universe", read(env, "universe").then((s) => (s ? parse(s.payload) : null), () => null)]);
   if (want.has("relations")) {
@@ -111,14 +124,19 @@ export async function askToolData(env, keys, { read, readMany = null, label, fal
   if (want.has("events")) jobs.push(["events", read(env, "events").then((s) => (s ? parse(s.payload) : null), () => null)]);
   if (want.has("ledger")) jobs.push(["ledger", typeof ledger === "function" ? Promise.resolve().then(() => ledger(env, now)).catch(() => null) : Promise.resolve(null)]);
   const vals = await Promise.all(jobs.map(([, p]) => p));
-  const out = Object.fromEntries(jobs.map(([k], i) => [k, vals[i]]));
-  if (want.has("events")) Object.assign(out, { now, today: easternDay(now) });
+  const out = { now, today: easternDay(now), ...Object.fromEntries(jobs.map(([k], i) => [k, vals[i]])) };
   if (names) out.names = names;
   return out;
 }
 
 const joined = (a, b, k) => (a[k] || b[k] ? { [k]: new Map([...(a[k] || []), ...(b[k] || [])]) } : {});
-const merged = (a, b) => ({ ...a, ...b, ...joined(a, b, "cards"), ...joined(a, b, "boards") });
+const byField = (a, b, k) => {
+  if (!a[k] || !b[k]) return a[k] || b[k] ? { [k]: a[k] || b[k] } : {};
+  const out = new Map(a[k]);
+  for (const [t, doc] of b[k]) out.set(t, { ...out.get(t), ...doc });
+  return { [k]: out };
+};
+export const merged = (a, b) => ({ ...a, ...b, ...byField(a, b, "cards"), ...joined(a, b, "boards"), ...joined(a, b, "quotes") });
 
 export async function lookUp({ question, parsed, known = null, subject = null, page = null, names, plan = null, gather, step = null }) {
   const allowed = (calls) => calls.filter((c) => names.includes(c.name)), own = page && page.sel ? { sure: false, calls: [] } : questionPlan(parsed, { waterfall: names.includes("waterfall") }), mine = allowed(fillCalls(own.calls, parsed, known));

@@ -615,11 +615,10 @@
   }
 
   function askBlock(t) {
-    var dock = document.getElementById("askDock"), tab = document.getElementById("askDockTab");
-    if (!dock || !tab) return null;
-    return h("button", { type: "button", class: "orc-ask", onclick: function () {
+    if (!document.getElementById("fxPal") || !U.shell) return null;
+    return h("button", { type: "button", class: "orc-ask", "aria-haspopup": "dialog", onclick: function () {
       setOpen(false);
-      if (!dock.classList.contains("is-open")) tab.click();
+      U.shell.openPalette(t ? t + " " : "");
     } }, spark(), h("span", null, t ? "Ask about " + t : "Ask about a name or the session"));
   }
 
