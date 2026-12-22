@@ -7,6 +7,7 @@ import { flowsPageRows } from "../server/routes/flows-pages.js";
 import { launch } from "./lib/browser.mjs";
 import { BELOW_NOW } from "./lib/below-fold.mjs";
 import { openHome } from "./lib/home-fixtures.mjs";
+import { takeRoom } from "./lib/beside.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;

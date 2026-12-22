@@ -1873,7 +1873,7 @@ a.ui-row:hover { background: var(--fill-4); }
 .qb-b { display: flex; flex: 1 1 auto; min-height: 0; }
 @media (min-width: 2000px) and (min-height: 1100px) { .flows-body dialog.ui-pal.qb { width: 1120px; height: 780px; } }
 @media (max-width: 767.98px) {
-  .flows-body dialog.ui-pal.qb { inset: var(--qb-t, 0px) 0 auto; width: 100%; max-width: none; height: var(--qb-h, 100dvh); margin: 0; border-radius: 0; border-image: none; }
+  .flows-body dialog.ui-pal.qb { inset: var(--qb-t, 0px) 0 auto; width: 100%; max-width: none; height: var(--qb-h, 100dvh); margin: 0; border-radius: 0; border-image: none; -webkit-backdrop-filter: var(--mat-blur-thick); backdrop-filter: var(--mat-blur-thick); }
   .flows-body dialog.ui-pal.qb[open] { flex-direction: column-reverse; }
   .qb-in { padding: 0 var(--sp-2) max(var(--sp-1), var(--safe-b)) var(--sp-5); border-top: 1px solid var(--sep); border-bottom: 0; }
 }
