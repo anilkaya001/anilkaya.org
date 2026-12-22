@@ -877,7 +877,7 @@
       }
       const set = [];
       for (const e of ends.sort((a, b) => a.p.x - b.p.x)) {
-        const half = e.t.length * 3, x = clamp(e.p.x, half + 2, o.w - half - 2);
+        const half = e.t.length * 3, x = clamp(e.p.x, Math.max(2, o.from) + half, o.w - half - 2);
         let y = Math.min(e.p.y, o.roof(x - half, x + half)) - 9;
         while (set.some((q) => Math.abs(q.x - x) < q.half + half + 5 && Math.abs(q.y - y) < 13)) y -= 1;
         set.push({ x, y, half });
@@ -1231,7 +1231,7 @@
         ctx.globalAlpha = 1;
       }
       const tips = [];
-      if (LX) onSheet(ctx, cam, lab, { X, Y, Z, bNow, loc, lo, hi, w, roof: (a, b) => { let y = 1e9; for (let o = 0; o < VN; o++) if (mb.ok[o] && mb.vx[o] >= a && mb.vx[o] <= b && mb.vy[o] < y) y = mb.vy[o]; return y; } });
+      if (LX) onSheet(ctx, cam, lab, { X, Y, Z, bNow, loc, lo, hi, w, from: cam(fr.left.x, yr, fr.left.z).x, roof: (a, b) => { let y = 1e9; for (let o = 0; o < VN; o++) if (mb.ok[o] && mb.vx[o] >= a && mb.vx[o] <= b && mb.vy[o] < y) y = mb.vy[o]; return y; } });
       for (const r of sm.fit) {
         const d = sm.depth(r), a = sm.rows.indexOf(r);
         const em = M.emph[a] === undefined ? (r.expiry === sel ? 1 : 0) : M.emph[a];

@@ -599,7 +599,7 @@ try {
     ok(r.first && r.moved, `in forced colours the selected module tab is the one Highlight-filled tab with HighlightText, and the mark moves with the arrow keys (${JSON.stringify(r)})`);
     await page.close();
     const bad = await newPage(1440, 820);
-    const css = (s) => s.replace('@media (forced-colors: active) { .ft-sheet-tab[aria-selected="true"] { background: Highlight; color: HighlightText; } }\n', "");
+    const css = (s) => s.replace('@media (forced-colors: active) { .ft-sheet-tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }\n', "");
     ok(css(SRC_CSS) !== SRC_CSS, "planted build \"the tab's forced-colours mark is missing\" changed the stylesheet");
     const rb = await forcedTab(bad, { css });
     ok(!(rb.first && rb.moved), "and it fails the forced-colours tab check");

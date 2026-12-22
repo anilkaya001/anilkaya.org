@@ -399,7 +399,7 @@ eq(await judged(LIVE_VIEW), [], "the live read is shared, slow and quiet when th
 
 const PLANTS = [
   ["the luck of an exact count and not of one as good", HOLD.seasons, { [VIEWS]: [["for (let i = n; i >= k; i--) { all += c; c = c * i / (n - i + 1); }", "for (let i = n; i >= k; i--) { all = c; c = c * i / (n - i + 1); }"]] }],
-  ["the spread printed without its unit", HOLD.curve, { [PAGE]: [['text: (slim ? "" : "2s10s ") + bp(d.s.v) + " bp" }', 'text: (slim ? "" : "2s10s ") + bp(d.s.v) }']] }],
+  ["the spread printed without its unit", HOLD.curve, { [PAGE]: [['text: (slim ? "" : "2s10s ") + bp(d.s.v) + (tiny ? "" : " bp") }', 'text: (slim ? "" : "2s10s ") + bp(d.s.v) }']] }],
   ["the curve's changes with no date they are measured from", HOLD.curve, { [PAGE]: [['put3(2, "bp, " + d.month,', 'put3(2, "bp, month",']] }],
   ["the 2s10s taken the wrong way round", HOLD.curve, { [PAGE]: [["Math.round((ten[q] - two[q]) * 100)", "Math.round((two[q] - ten[q]) * 100)"]] }],
   ["a missing value drawn as zero", HOLD.monitor, { [PAGE]: [["put(n, known(v) ? F.pct(v, dp, true) : null, o.tone ? L.toneOf(v) : undefined)", "put(n, F.pct(known(v) ? v : 0, dp, true), o.tone ? L.toneOf(v) : undefined)"]] }, { payload: withheld }],

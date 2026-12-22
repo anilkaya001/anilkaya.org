@@ -457,6 +457,8 @@ async function grown(browser, S, t) {
 
 const ANSWER = [["steps", steps], ["guarded", guarded], ["onward", onward], ["failing", failing], ["late", late], ["grown", grown], ["answer manners", answerManners]];
 
+const linked = (page, k) => page.evaluate((key) => { for (const c of document.querySelectorAll('#bdBody .lx-tc[data-k="' + key + '"]')) if (/\d/.test(c.textContent) && !c.querySelector("a") && !c.closest("a")) { const a = document.createElement("a"); a.href = "/flows/ticker/?t=QABAB"; a.style.cssText = "display:block;color:inherit;text-decoration:none"; a.append(...c.childNodes); c.append(a); } }, k);
+
 async function light(browser, S, t) {
   const night = B.U.cols.chg[1] / B.U.units.chg[1];
   S.api.board = { ...B.BOARD, rows: B.BOARD.rows.map((r, i) => (i === 1 ? { ...r, chg: night } : r)) };
@@ -466,6 +468,7 @@ async function light(browser, S, t) {
   page.on("download", (d) => gone.push("saved " + d.url()));
   page.on("framenavigated", (f) => gone.push("went to " + f.url()));
   await until(page, () => window.FlowsUI.bar);
+  await linked(page, "chg");
   await page.keyboard.down("Alt");
   t.ok(await until(page, () => document.querySelectorAll("[data-ask]").length > 8), "HOLDING ALT lights the figures that can be asked about");
   const lit = await page.evaluate(() => [...document.querySelectorAll("#flowsMain [data-ask]")].map((n) => n.dataset.ask));
@@ -477,7 +480,7 @@ async function light(browser, S, t) {
   t.ok(await until(page, () => document.querySelector("#fxPop:popover-open .qd")), "a click with it held explains the figure under it");
   await until(page, () => document.querySelector("#fxPop .qd-s"));
   await page.waitForTimeout(400);
-  t.eq(gone, [], "and the row's link is neither followed nor saved");
+  t.eq(gone, [], "and the link the figure stands in is neither followed nor saved");
   await shot(page, "explained");
   const pop = await page.evaluate(() => { const p = document.getElementById("fxPop"), r = p.getBoundingClientRect(); return { text: p.innerText, value: p.querySelector(".qd-h b").textContent, name: p.querySelector(".qd-h span:not(.ui-logo *)") && p.querySelector(".qd-h").innerText, q: p.querySelector(".qd-q").innerText.trim(), svg: p.querySelector(".qd-s").getAttribute("aria-label"), in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
   const col = B.U.cols.chg.map((v) => (v === null ? null : v)), v = col[0], have = col.filter((x) => x !== null), place = Math.round((100 * (have.filter((x) => x < v).length + have.filter((x) => x === v).length / 2)) / have.length);
@@ -531,13 +534,14 @@ async function press(browser, S, t) {
   await opened(page);
   await page.locator("#fxPalX").click();
   await until(page, () => window.FlowsUI.define);
+  await linked(page, "s");
   const at = await page.evaluate(() => { const n = [...document.querySelectorAll('#bdBody .lx-tc[data-k="s"]')].find((x) => { const r = x.getBoundingClientRect(); return /\d/.test(x.textContent) && r.width > 0 && r.top > 80 && r.bottom < 760; }), r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   const cdp = await ctx.newCDPSession(page), touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
   await touch("touchStart", [{ x: at[0], y: at[1] }]);
   await page.waitForTimeout(700);
   await touch("touchEnd", []);
   t.ok(await until(page, () => document.querySelector("#fxPop:popover-open .qd")), "ON A PHONE a long press explains the figure under the finger");
-  t.eq(new URL(page.url()).pathname, "/flows/long/", "and letting go does not open the row");
+  t.eq(new URL(page.url()).pathname, "/flows/long/", "and letting go does not follow the link it stands in");
   await shot(page, "phone-explained");
   const f = await page.evaluate(() => { const r = document.getElementById("fxPop").getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth + 0.5, r.bottom <= innerHeight + 0.5, [...document.querySelectorAll("#fxPop button")].filter((b) => b.getBoundingClientRect().height > 0 && b.getBoundingClientRect().height < 23.5).length]; });
   t.eq(f, [true, true, true, 0], "inside the screen, with buttons large enough to touch");
@@ -569,7 +573,7 @@ const pair = (...list) => (b, S, t) => kinds(b, S, t, { list: [list] });
 const PLANTS = [
   ["an instrument without its figures", pair("name", "vol"), { "flows-bar-ask.js": [["figs.length ? h(\"dl\", { class: \"qb-vf\" }, figs) : null", "null"]] }],
   ["a sheet that snaps to its new size", grown, { "flows-bar-ask.js": [["    if (from) grow(from);\n", ""]] }],
-  ["an opener that wears the answer's own class", grown, { "flows-bar-ask.css": [[".qb-flip, .qb-open { display: inline-flex;", ".qb-flip, .qb-open, .fx-search { display: inline-flex;"]] }],
+  ["an opener that wears the answer's own class", grown, { "flows-bar-ask.css": [[".qb-flip, .qb-open { display: inline-flex;", ".qb-flip, .qb-open, #fxSearch { display: inline-flex;"]] }],
   ["a way on that leads home", pair("name", "vol"), { "flows-bar-ask.js": [["codes.find((x) => x.code === code)", "codes.find((x) => x.code === \"HOME\")"]] }],
   ["two lists one under the other on a desk", pair("rank", "board"), { "flows-bar-ask.css": [["grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr);", "grid-template-columns: minmax(0, 860px); grid-auto-rows: minmax(min-content, 1fr);"]] }],
   ["the stream read whole before anything is drawn", steps, { "flows-bar-ask.js": [["for (const l of cut) if (l.trim()) take(JSON.parse(l));\n      if (done) return;", "held.push(...cut.filter((l) => l.trim()));\n      if (done) { for (const l of held) take(JSON.parse(l)); return; }"], ["let rest = \"\";\n    for (;;) {", "let rest = \"\"; const held = [];\n    for (;;) {"]] }],

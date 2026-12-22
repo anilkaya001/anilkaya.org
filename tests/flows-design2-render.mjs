@@ -14,7 +14,7 @@ import { census, censusFaults } from "./lib/optics-world.mjs";
 import * as G from "../shared/flows-g2.js";
 import { buildGlass, parseRules, spreadIs, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
-import { audit, focusAudit, pressTab, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
+import { audit, focusAudit, pressTab, PHONE, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
 import { measureText, low } from "./lib/glass-world.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
@@ -49,8 +49,9 @@ const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
 const SKY = [/\n<i class="fx-sky" id="fxSky"[^>]*><\/i>/, /<button type="button" class="fx-sky-b" id="fxSkyB"[\s\S]*?<\/button>\s*/, /\s*<div class="lx-line" id="fxSkyL"[\s\S]*?<\/div>/, /<i hidden data-defer="sky" data-src="[^"]+"><\/i>\n/];
 const PIECES = [/\n<script src="\/assets\/js\/flows-lux(?:-(?:table|home|name|macro))?\.js\?v=\d+" defer><\/script>/g, /<script src="\/assets\/js\/flows-(?:glass|door)\.js\?v=\d+" defer><\/script>\n/g, /<i hidden data-defer="(?:sheets|wall)" data-src="[^"]+" data-css="[^"]+"><\/i>\s*/g];
 const BAR_CHART = /<i hidden data-defer="bar-ask" data-src="\/assets\/js\/flows-chart\.js\?v=\d+"><\/i>\n/;
+const BAR_OPEN = /(<i hidden data-defer="bar" [^>]*data-open="[^"]*) design"/;
 const undo = (html) => {
-  let out = html.replace(BAR_CHART, "").replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
+  let out = html.replace(BAR_CHART, "").replace(BAR_OPEN, "$1\"").replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
   for (const re of [...PIECES, ...SKY]) out = out.replace(re, "");
   return PAGES.designOpen(html) ? out.replace(DOOR, "").replace(FOOT, "") : out;
 };
@@ -143,6 +144,7 @@ async function routeFailures(rows) {
         if ((all !== base) !== listed) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${listed ? "left a listed page in the current design" : "changed a page that is not listed"}`);
         const bento = all.includes(" data-bento");
         if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
+        if (all.includes('id="fxPal"') && BAR_OPEN.test(all) !== listed) fails.push(`${pathname} as ${user}: the finder ${listed ? "is not told that the design's own pages are open" : "is told of pages that are not"}`);
         const fin = FIN.test(all);
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
         if ((all.match(/\/assets\/js\/flows-chart\.js/g) || []).length !== 1 && all.includes('id="fxPal"')) fails.push(`${pathname} as ${user}: the chart file the bar draws with is not named exactly once`);
@@ -261,6 +263,7 @@ function layoutFaults(m, spec, width, errors) {
   if (m.h1 !== 1) bad.push(`${m.h1} h1 elements`);
   if (m.sw > m.iw) bad.push(`horizontal scroll of ${m.sw - m.iw}px`);
   if (!scrollsAt(spec.id, width) && m.sh > m.ih + 1) bad.push(`page scroll of ${m.sh - m.ih}px on a one-screen page`);
+  if (width < PHONE && m.rolls.length) bad.push(`a scroll inside the phone's one column: ${m.rolls.slice(0, 3).join(" | ")}`);
   if (m.clipped.length) bad.push(`clipped: ${m.clipped.slice(0, 3).join(" | ")}`);
   if (m.small.length) bad.push(`targets under 24px: ${m.small.slice(0, 4).join(" | ")}`);
   if (errors.length) bad.push(`page error: ${errors[0]}`);
@@ -270,15 +273,20 @@ function layoutFaults(m, spec, width, errors) {
 const UNCLIPPED = (await buildGlass()).report.unclipped;
 const FORCE = (tier) => ({ tier, owner1: G2W.TIER1_OWNER, owner2: G2W.TIER2_OWNER, flip: G2W.TIER2_FLIP, drop: G2W.TIER2_DROP });
 
+const told = new Map();
+const missed = [];
+const tellAll = (faults, at) => { for (const fault of faults) { if (!told.has(fault)) told.set(fault, new Set()); told.get(fault).add(at); } };
+
 async function curves(page) {
   const bad = [];
   let rounded = 0;
   for (const tier of [1, 2]) {
     await page.evaluate(G2W.forceTier, FORCE(tier));
-    const got = await page.evaluate(G2W.collect, { owner: tier === 1 ? G2W.TIER1_OWNER : G2W.TIER2_OWNER, exempt: UNCLIPPED });
+    const got = await page.evaluate(G2W.collect, { owner: tier === 1 ? G2W.TIER1_OWNER : G2W.TIER2_OWNER, exempt: UNCLIPPED, boxes: G2W.DESIGN_TEXT });
     if (!got.linked) bad.push(`tier ${tier}: the generated sheet is not on the page`);
     rounded += got.rounded;
     for (const rec of got.records) for (const fault of G2W.judge(rec, tier)) bad.push(`tier ${tier}: ${fault}`);
+    if (tier === 2) for (const rec of got.records) if (/^shape\(/.test(rec.clip)) soft.paths.set(rec.name, (soft.paths.get(rec.name) || 0) + rec.n);
     if (tier === 2) for (const fault of await page.evaluate(G2W.spill)) bad.push(`tier 2: ${fault}`);
   }
   await page.evaluate(G2W.forceTier, FORCE(1));
@@ -312,23 +320,26 @@ async function sweepTabs(page, spec, width, errors, g2) {
     if (!(await page.evaluate(pressTab, i))) continue;
     await page.waitForTimeout(500);
     const faults = layoutFaults(await settled(page), spec, width, errors);
-    if (g2) { const c = await curves(page); rounded += c.rounded; if (c.bad.length) faults.push(`curves: ${c.bad.slice(0, 3).join(" | ")}`); const g = await glass(page); if (g.length) faults.push(`glass: ${g.slice(0, 3).join(" | ")}`); }
+    if (g2) { const c = await curves(page), g = await glass(page); rounded += c.rounded; tellAll([...c.bad, ...g], `${spec.id}@${width}`); if (c.bad.length) faults.push(`curves: ${c.bad.slice(0, 3).join(" | ")}`); if (g.length) faults.push(`glass: ${g.slice(0, 3).join(" | ")}`); }
     if (faults.length) bad.push(`tab "${names[i]}": ${faults.join(" ;; ")}`);
   }
   return { bad, seen: Math.max(0, names.length - 1), rounded };
 }
+
+const CHROME = ".topbar, .fx-tabs, .fx-side";
 
 async function judge(page, spec, width, errors, { contrast = true, focus = true, tabs = false, g2 = false } = {}) {
   const m = await settled(page);
   const bad = layoutFaults(m, spec, width, errors);
   if (!(await page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 8000 }).then(() => true, () => false))) bad.push("the ground's canvas never came on, so the page stands on its first paint");
   let rounded = 0;
-  if (g2) { const c = await curves(page); rounded += c.rounded; if (c.bad.length) bad.push(`curves: ${c.bad.slice(0, 4).join(" | ")}`); const g = await glass(page); if (g.length) bad.push(`glass: ${g.slice(0, 4).join(" | ")}`); }
+  if (g2) { const c = await curves(page), g = await glass(page); rounded += c.rounded; tellAll([...c.bad, ...g], `${spec.id}@${width}`); if (c.bad.length) bad.push(`curves: ${c.bad.slice(0, 4).join(" | ")}`); if (g.length) bad.push(`glass: ${g.slice(0, 4).join(" | ")}`); }
   if (contrast) {
-    const lo = low(await measureText(page, { scrollSteps: 0 }));
-    if (scrollsAt(spec.id, width)) {
-      const chrome = await page.addStyleTag({ content: ".topbar, .fx-tabs, .fx-side { visibility: hidden !important; }" });
-      lo.push(...low(await measureText(page, { scrollSteps: 3 })));
+    const rolls = scrollsAt(spec.id, width);
+    const lo = low(await measureText(page, { scrollSteps: 0, within: rolls ? CHROME : null }));
+    if (rolls) {
+      const chrome = await page.addStyleTag({ content: `:is(${CHROME}) { visibility: hidden !important; }` });
+      lo.push(...low(await measureText(page, { scrollSteps: Math.min(12, Math.ceil(m.sh / m.ih)) })));
       await chrome.evaluate((node) => node.remove());
     }
     if (lo.length) bad.push(`contrast under 4.5:1: ${[...new Set(lo)].slice(0, 3).join(" | ")}`);
@@ -341,6 +352,7 @@ async function judge(page, spec, width, errors, { contrast = true, focus = true,
     if (g2) {
       const rings = await ringsOf(page);
       soft.rings += rings.seen; soft.ringsClipped += rings.clipped;
+      tellAll(rings.faults.map((fault) => "ring: " + fault), `${spec.id}@${width}`);
       if (rings.faults.length) bad.push(`focus rings in the path tier: ${rings.faults.slice(0, 3).join(" | ")}`);
     }
   }
@@ -357,7 +369,7 @@ async function judge(page, spec, width, errors, { contrast = true, focus = true,
 const browser = await launch();
 const started = Date.now();
 const failures = [];
-const soft = { cut: 0, under44: 0, marks: 0, tabs: 0, rounded: 0, rings: 0, ringsClipped: 0, pinned: 0 };
+const soft = { cut: 0, under44: 0, marks: 0, tabs: 0, rounded: 0, rings: 0, ringsClipped: 0, pinned: 0, paths: new Map() };
 const CURVED = [1440, 390];
 let swept = 0;
 try {
@@ -388,13 +400,18 @@ try {
     }
   };
   await Promise.all(Array.from({ length: JOBS }, worker));
+  console.log(`    swept ${swept}; ${soft.rounded} rounded boxes, ${soft.pinned} beside the pinned rail; rings: ${soft.rings} read, ${soft.ringsClipped} clipped; glass: ${glassSeen.rimmed} rims and ${glassSeen.lensed} lenses read; cut to a path: ${[...soft.paths].map(([name, n]) => name + " " + n).join(", ") || "nothing"}`);
+  if (failures.length) {
+    for (const line of failures) console.log("  " + line.slice(0, 900));
+    for (const [fault, at] of [...told].sort((a, b) => b[1].size - a[1].size)) console.log(`  ${at.size} at ${[...at].slice(0, 4).join(", ")}: ${fault}`);
+  }
   eq(failures, [], "WITH THE SWITCH ON, EVERY FLOWS PAGE AT 1440x820, 1024x768 AND 390x844: the body is marked, one h1, no horizontal scroll, no page scroll on a one-screen page, no text cut by a clipping ancestor, every target at least 24px or reachable over 24px, no page error, text at 4.5:1 over its own pixels, and a visible focus ring on every sampled control; then every further tab of the page's first tab list is pressed and held to the same layout checks. AT 1440x820 AND 390x844, IN EVERY ONE OF THOSE STATES, EVERY VISIBLE ELEMENT WITH A RADIUS CARRIES THE REGISTERED CURVE: natively its role's superellipse on a corner box of 1.3 radii, and, with corner-shape dropped by an injected rule, the generated path of the same curve for its size, control point for control point; a full circle stays a circle; nothing the design left square is rounded; and no clipped element keeps a part outside its box");
   if (!ONLY) ok(swept >= ALL.length * VIEWPORTS.length, `every page was swept at every viewport (${swept})`);
-  if (!ONLY) ok(soft.rounded > 13500, `the curve check read ${soft.rounded} rounded elements across both tiers, the rail at rest and so not among them`);
+  if (!ONLY) ok(soft.rounded > 9500, `the curve check read ${soft.rounded} rounded elements across both tiers, the rail at rest and so not among them; the new pages draw about 10,500, where the old ones drew a box round every chip`);
+  if (!ONLY) ok(soft.paths.size > 0 && [...soft.paths.keys()].every((name) => /\.nn-calc\b/.test(name)), `IN THE PATH TIER THE ONE BOX STILL CUT TO A PATH IS THE NEURON'S TILE, whose radius is a share of its own size: every other corner is the design's own arc or an older one under the floor (${[...soft.paths.keys()].join(", ") || "none was cut"})`);
   if (!ONLY) ok(soft.pinned > 40, `and with the rail pinned on a board its rounded boxes were read in both tiers too (${soft.pinned} on that page)`);
-  console.log(`    rings: ${soft.rings} read, ${soft.ringsClipped} clipped; glass: ${glassSeen.rimmed} rims and ${glassSeen.lensed} lenses read`);
-  if (!ONLY) ok(glassSeen.rimmed > 1000 && glassSeen.lensed > 100, `IN EVERY ONE OF THOSE STATES EVERY GLASS SURFACE WAS READ: ${glassSeen.rimmed} rims, each the registered one for its material and radius and none on a box smaller than two of its tiles, ${glassSeen.lensed} lenses, each a registered one for its radius, and no pane, knob, chrome or float of a registered radius left without its rim`);
-  if (!ONLY) ok(soft.rings > 1200 && soft.ringsClipped > 20, `IN THE PATH TIER ${soft.rings} FOCUSED CONTROLS WERE READ: the ${soft.ringsClipped} that are clipped to the path draw their ring inside it, and every other one keeps the offset it has natively`);
+  if (!ONLY) ok(glassSeen.rimmed > 640 && glassSeen.lensed > 100, `IN EVERY ONE OF THOSE STATES EVERY GLASS SURFACE WAS READ: ${glassSeen.rimmed} rims, where the new pages lay about 700 because a pane no longer stands inside a pane, each the registered one for its material and radius and none on a box smaller than two of its tiles, ${glassSeen.lensed} lenses, each a registered one for its radius, and no pane, knob, chrome or float of a registered radius left without its rim`);
+  if (!ONLY) ok(soft.rings > 1200 && soft.ringsClipped === 0, `IN THE PATH TIER ${soft.rings} FOCUSED CONTROLS WERE READ: the new pages cut none of them to a path (${soft.ringsClipped}), and every one keeps the ring offset it has natively`);
 
   if (!ONLY || ONLY.test("planted")) {
     const board = SPECS.find((s) => s.id === "long");
@@ -404,13 +421,13 @@ try {
     const wrong = [
       ["the page is served without the switch's attribute", board, VIEWPORTS[0], (html) => html.replace(' data-design="2"', ""), /data-design/],
       ["a second h1", board, VIEWPORTS[0], (html) => html.replace("<h1 ", "<h1>Boards</h1><h1 "), /h1 elements/],
-      ["a document wider than the phone", doc, VIEWPORTS[2], (html) => planted(html, `${P} .fx-doc { width: 640px; max-width: none; }`), /horizontal scroll/],
+      ["a document wider than the phone", doc, VIEWPORTS[2], (html) => planted(html, `${P} .fx-doc[data-doc][id] { width: 640px; max-width: none; }`), /horizontal scroll/],
       ["a one-screen page that grows past the viewport", board, VIEWPORTS[0], (html) => planted(html, `${P}[data-flows-page="long"] .flows-main { height: auto; overflow: visible; } ${P} .ui-card.bd-list { min-height: 1400px; }`), /page scroll/],
       ["board rows shorter than their own text", board, VIEWPORTS[0], (html) => planted(html, `${P} .bd-body .lx-tb > .lx-tr { height: 9px; min-height: 0; overflow: hidden; }`), /clipped/],
       ["a stat strip taller than its pane allows", board, VIEWPORTS[2], (html) => planted(html, `${P} .bd-facts { height: 30px; overflow: hidden; } ${P} .bd-fact { min-height: 60px; align-items: flex-end; }`), /clipped/],
       ["a view switch 14px tall", board, VIEWPORTS[0], (html) => planted(html, `${P} .bd-tabs { padding: 0; } ${P}[data-lux] .bd-tabs > a { min-height: 0; height: 14px; padding: 0 4px; font-size: 9px; } ${P} .bd-tabs > a::after { content: none; }`), /targets under 24px/],
       ["muted text at a fifth of full ink", board, VIEWPORTS[0], (html) => planted(html, `${P} { --label-2: var(--label-4); --label-3: var(--label-4); }`), /contrast under 4.5:1/],
-      ["a bright pane under white text", board, VIEWPORTS[0], (html) => planted(html, `${P} { --d2-pane: var(--label-2); }`), /contrast under 4.5:1/],
+      ["a bright pane under white text", board, VIEWPORTS[0], (html) => planted(html, `${P}[data-lux] { --d2-pane: var(--label-2); --lx-pane: var(--label-2); }`), /contrast under 4.5:1/],
       ["the view switch draws no focus ring", board, VIEWPORTS[0], (html) => planted(html, `${P}[data-lux] .bd-tabs > a:focus-visible { outline: 0; box-shadow: none; }`), /no visible focus ring/],
       ["no control draws a focus ring", board, VIEWPORTS[2], (html) => planted(html, `${P} :focus-visible, ${P} .bd-find:focus-within { outline: 0 !important; box-shadow: none !important; }`), /no visible focus ring/],
       ["a line of readings shorter than its text on a Market view that is not the first", market, VIEWPORTS[0], (html) => planted(html, `${P} .mk-facts { height: 7px; }`), /^tab ".*clipped/, { contrast: false, focus: false, tabs: true }],
@@ -421,11 +438,13 @@ try {
       const handle = await open(browser, spec, size, html);
       try {
         const { bad } = await judge(handle.page, spec, size[0], handle.errors, opts);
-        ok(bad.some((b) => want.test(b)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.join(" ;; ").slice(0, 200) || "nothing was reported"})`);
+        checks++;
+        if (!bad.some((b) => want.test(b))) missed.push(`${title}: ${bad.join(" ;; ").slice(0, 300) || "nothing was reported"}`);
       } finally {
         await handle.ctx.close();
       }
     }
+    eq(missed.splice(0), [], "EVERY PLANTED WRONG PAGE FAILS THE SWEEP FOR ITS OWN FAULT");
   }
 
   const board = ALL.find((s) => s.id === "long");
@@ -440,24 +459,35 @@ try {
   const UNIT = G.unitCorner(G.exponentOf(G.G2_ROLES.pane.k));
   const SCALE = G.G2_ROLES.pane.scale;
   const n4 = (v) => String(Number(v.toFixed(4)));
-  const CONTROL = (k) => `min(${n4(22 * SCALE * UNIT.p * k)}px, ${n4(50 * UNIT.p * k)}%)`;
-  async function silhouettes(size, patch, engine = null) {
+  const POINT = String(Number(UNIT.p.toFixed(6)));
+  const OWN_PANE = [/(&\.flows-body\[data-lux="1"\] \.ui-card, [^{}]*\{ corner-shape: superellipse\(1\.6\); )border-radius: var\(--lx-r\);/, /(&\.flows-body\[data-lux="1"\] \.ui-card, [^{}]*\{ )border-radius: var\(--lx-r\); --g2-k: initial;/];
+  const HOME = ALL.find((s) => s.id === "overview"), NAME = ALL.find((s) => s.id === "ticker");
+  const SHOWN = [[board, ["pane", "button"]], [NAME, ["pill"]]];
+  async function silhouettes(size, patch, engine = null, shown = SHOWN) {
+    const out = [];
+    for (const [spec, kinds] of shown) out.push(...await silhouettesOf(spec, kinds, size, patch, engine));
+    return out;
+  }
+  async function silhouettesOf(spec, kinds, size, patch, engine) {
     const coarse = size[0] < 600 && !engine;
     const ctx = await (engine || browser).newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 4, hasTouch: coarse, isMobile: coarse, reducedMotion: "reduce" });
     const page = await ctx.newPage();
     const out = [];
     try {
-      await mount(page, shelled(board), board.url, patch);
+      await mount(page, shelled(spec), spec.mount || spec.url, patch, spec.api || null);
       for (const tier of engine ? [2] : [1, 2]) {
+        const owner = tier === 1 || engine ? G2W.TIER1_OWNER : G2W.TIER2_OWNER;
         if (!engine) await page.evaluate(G2W.forceTier, FORCE(tier));
-        for (const kind of ["pane", "button", "pill"]) {
-          const t = await page.evaluate(G2W.pick, { kind, exempt: UNCLIPPED, owner: tier === 1 || engine ? G2W.TIER1_OWNER : G2W.TIER2_OWNER });
+        await page.evaluate(G2W.collect, { owner, exempt: UNCLIPPED, boxes: G2W.DESIGN_TEXT });
+        for (const kind of kinds) {
+          const t = await page.evaluate(G2W.pick, { kind, exempt: UNCLIPPED, owner });
           if (!t) { out.push({ tier, kind, missing: true }); continue; }
           const role = kind === "pill" ? G.G2_ROLES.pill : G.G2_ROLES.pane;
-          const n = G.exponentOf(role.k);
-          const rx = kind === "pill" ? Math.min(t.h / 2 * role.scale, t.w / 2) : Math.min(t.r * role.scale, t.w / 2);
-          const ry = kind === "pill" ? t.h / 2 : Math.min(t.r * role.rise, t.h / 2);
-          let worst = 0, exact = 0, used = 0;
+          const own = t.own && kind !== "pill", arc = own && tier === 2;
+          const n = arc ? 2 : G.exponentOf(role.k);
+          const rx = kind === "pill" ? Math.min(t.h / 2 * role.scale, t.w / 2) : Math.min(own ? t.r : t.r * role.scale, t.w / 2);
+          const ry = kind === "pill" ? t.h / 2 : Math.min(own ? t.r : t.r * role.rise, t.h / 2);
+          let worst = 0, exact = 0, used = 0, native = 0;
           for (const [flipX, flipY] of [[false, false], [true, false], [true, true], [false, true]]) {
             const pad = 2;
             const cw = Math.min(Math.ceil(rx) + 6, Math.floor(t.w / 2)) + pad, ch = Math.min(Math.ceil(ry) + 6, Math.floor(t.h / 2)) + pad;
@@ -466,10 +496,11 @@ try {
             const png = (await page.screenshot({ clip: { x: x0, y: y0, width: cw, height: ch }, type: "png", animations: "disabled" })).toString("base64");
             const found = await page.evaluate(G2W.cornerEdge, { png, scale: 4, padX, padY, flipX, flipY });
             const a = G2W.cornerError(found, { rx, ry, n });
-            const b = G2W.cornerError(found, { rx, ry, n, exact: true });
+            const b = arc ? a : G2W.cornerError(found, { rx, ry, n, exact: true });
+            if (arc) native = Math.max(native, G2W.cornerError(found, { rx: Math.min(t.r * role.scale, t.w / 2), ry: Math.min(t.r * role.rise, t.h / 2), n: G.exponentOf(role.k) }).worst);
             worst = Math.max(worst, a.worst); exact = Math.max(exact, b.worst); used += a.used;
           }
-          out.push({ tier, kind, name: t.name, w: t.w, h: t.h, rx, ry, worst, exact, used, clipped: t.clipped, shape: t.shape });
+          out.push({ tier, kind, own, arc, native, name: t.name, w: t.w, h: t.h, rx, ry, worst, exact, used, clipped: t.clipped, shape: t.shape });
           await page.evaluate(G2W.unpick);
         }
       }
@@ -483,13 +514,15 @@ try {
     for (const size of [VIEWPORTS[0], VIEWPORTS[2]]) {
       const found = await silhouettes(size, null);
       if (process.env.D2_DEBUG) console.log(JSON.stringify(found));
-      eq(found.filter((f) => f.missing).map((f) => `${f.kind} in tier ${f.tier}`), [], `${size[0]}x${size[1]}: the board shows a pane, a button and a pill to measure in both tiers`);
+      eq(found.filter((f) => f.missing).map((f) => `${f.kind} in tier ${f.tier}`), [], `${size[0]}x${size[1]}: the board shows a pane and a button, and a name's page a pill, to measure in both tiers`);
+      eq(found.filter((f) => !f.own && f.kind !== "pill").map((f) => f.name), [], `${size[0]}x${size[1]}: the pane and the button measured are the design's own`);
       for (const f of found) {
         ok(f.used >= 40, `${size[0]}x${size[1]} tier ${f.tier}, the ${f.kind} ${f.name} (${Math.round(f.w)}x${Math.round(f.h)}): ${f.used} edge points were read off its four corners at device scale 4`);
-        ok(f.worst <= 0.5, `${size[0]}x${size[1]} tier ${f.tier}, the ${f.kind}: THE RENDERED SILHOUETTE LIES WITHIN 0.5 PX OF ITS SUPERELLIPSE (${f.worst.toFixed(3)} px at the worst of ${f.used} points, corner box ${f.rx.toFixed(1)} by ${f.ry.toFixed(1)} px)`);
+        ok(f.worst <= 0.5, `${size[0]}x${size[1]} tier ${f.tier}, the ${f.kind}: THE RENDERED SILHOUETTE LIES WITHIN 0.5 PX OF ITS ${f.arc ? "ARC" : "SUPERELLIPSE"} (${f.worst.toFixed(3)} px at the worst of ${f.used} points, corner box ${f.rx.toFixed(1)} by ${f.ry.toFixed(1)} px)`);
+        if (f.arc) ok(f.native <= G2W.NARROW_LINE, `${size[0]}x${size[1]} tier 2, the ${f.kind}: and that arc lies within ${G2W.NARROW_LINE} px of the curve an engine with corner-shape draws (${f.native.toFixed(3)} px)`);
         if (f.tier === 2) {
-          const onPath = f.kind === "pane" || (f.kind === "pill" && f.h >= 2 * G.pathFloor(G.G2_ROLES.pill));
-          eq(f.clipped, onPath, `${size[0]}x${size[1]} tier 2, the ${f.kind}: ${onPath ? "it is drawn by the generated path" : "it is under the floor, so it is drawn by its hugging arc and is not clipped"}`);
+          const onPath = !f.own && (f.kind === "pane" || (f.kind === "pill" && f.h >= 2 * G.pathFloor(G.G2_ROLES.pill)));
+          eq(f.clipped, onPath, `${size[0]}x${size[1]} tier 2, the ${f.kind}: ${onPath ? "it is drawn by the generated path" : f.own ? "the design states its arc, so it is not clipped" : "it is under the floor, so it is drawn by its hugging arc and is not clipped"}`);
           if (onPath) ok(f.exact <= 0.5, `${size[0]}x${size[1]} tier 2, the ${f.kind}: and within 0.5 px of the two-cubic path itself (${f.exact.toFixed(3)} px)`);
         }
       }
@@ -519,7 +552,7 @@ try {
             await handle.page.waitForTimeout(400);
             const tier = await handle.page.evaluate((query) => [CSS.supports("corner-shape: superellipse(2)"), CSS.supports(query)], T2);
             if (tier[0] || !tier[1]) { bad.push(`${spec.id}: this build ${tier[0] ? "draws corner-shape itself" : "does not parse the path tier's shape()"}, so it does not take the path tier`); continue; }
-            const got = await handle.page.evaluate(G2W.collect, { owner: G2W.TIER1_OWNER, exempt: UNCLIPPED });
+            const got = await handle.page.evaluate(G2W.collect, { owner: G2W.TIER1_OWNER, exempt: UNCLIPPED, boxes: G2W.DESIGN_TEXT });
             if (!got.linked) bad.push(`${spec.id}: the generated sheet is not on the page`);
             rounded += got.rounded;
             clipped += got.records.filter((rec) => /^shape\(/.test(rec.clip)).reduce((n, rec) => n + rec.n, 0);
@@ -533,13 +566,13 @@ try {
             await handle.ctx.close();
           }
         }
-        eq(bad, [], `${name} ${version}, WHICH TAKES THE PATH TIER BY ITSELF, EVERY FLOWS PAGE AT 1440x820: every visible element with a radius is clipped to the generated path of its curve, control point for control point as that engine computes it, or sits under the floor on its hugging arc within ${G2W.ARC_LINE} px of the native outline; a full circle stays a circle; no clipped element keeps a part outside its box`);
-        ok(pages >= ALL.length - 1 && rounded > 1500 && clipped > 100, `${name}: ${pages} pages, ${rounded} rounded elements and ${clipped} clipped ones were read in it`);
+        eq(bad, [], `${name} ${version}, WHICH TAKES THE PATH TIER BY ITSELF, EVERY FLOWS PAGE AT 1440x820: every corner the design states is the plain arc of 14, 8 or 6 px, every older one is clipped to the generated path of its curve, control point for control point as that engine computes it, or sits under the floor on its hugging arc within ${G2W.ARC_LINE} px of the native outline; a full circle stays a circle; no clipped element keeps a part outside its box`);
+        ok(pages >= ALL.length - 1 && rounded > 1500 && clipped > 0, `${name}: ${pages} pages, ${rounded} rounded elements and ${clipped} clipped ones were read in it, the last of them the Neuron's tile`);
         const found = await silhouettes(VIEWPORTS[0], null, other);
-        eq(found.filter((f) => f.missing).map((f) => f.kind), [], `${name}: the board shows a pane, a button and a pill to measure`);
+        eq(found.filter((f) => f.missing).map((f) => f.kind), [], `${name}: the board shows a pane and a button, and a name's page a pill, to measure`);
         for (const f of found) {
-          ok(f.used >= 40 && f.worst <= 0.5, `${name} ${version}, the ${f.kind} ${f.name} (${Math.round(f.w)}x${Math.round(f.h)}): THE SILHOUETTE THAT ENGINE RENDERS LIES WITHIN 0.5 PX OF ITS SUPERELLIPSE (${f.worst.toFixed(3)} px at the worst of ${f.used} points read at device scale 4)`);
-          if (f.kind === "pane") ok(f.clipped && f.exact <= 0.5, `${name}: the pane is drawn by the generated path, within 0.5 px of the two-cubic path itself (${f.exact.toFixed(3)} px)`);
+          ok(f.used >= 40 && f.worst <= 0.5, `${name} ${version}, the ${f.kind} ${f.name} (${Math.round(f.w)}x${Math.round(f.h)}): THE SILHOUETTE THAT ENGINE RENDERS LIES WITHIN 0.5 PX OF ITS ${f.arc ? "ARC" : "SUPERELLIPSE"} (${f.worst.toFixed(3)} px at the worst of ${f.used} points read at device scale 4)`);
+          if (f.kind === "pane") ok(f.own && !f.clipped && f.native <= G2W.NARROW_LINE, `${name}: the pane is drawn by the design's own arc, unclipped, within ${G2W.NARROW_LINE} px of the curve an engine with corner-shape draws (${f.native.toFixed(3)} px)`);
         }
         engineLine.push(`${name} ${version}`);
         console.log(`    ${name} ${version}: ${pages} pages, ${rounded} rounded and ${clipped} clipped elements judged; silhouettes ${found.map((f) => `${f.kind} ${f.worst.toFixed(3)} px`).join(", ")}`);
@@ -551,20 +584,19 @@ try {
 
   if (!ONLY || ONLY.test("planted")) {
     const P = '.flows-body[data-design="2"]';
-    ok(PATHS_AT > 0 && CURVES.includes(CONTROL(1)) && CURVES.includes("corner-shape: superellipse(1.6); border-radius: 28.6px;"), "the generated sheet writes the pane's corner box and its control point where the planted builds change them");
-    const market = ALL.find((s) => s.id === "market");
+    ok(PATHS_AT > 0 && OWN_PANE[0].test(CURVES.slice(0, PATHS_AT)) && OWN_PANE[1].test(CURVES.slice(PATHS_AT)), "the generated sheet restates the design's pane in both tiers where the planted builds change it");
     const wrongCurve = [
-      ["border-radius alone: the corner box is scaled and an arc is drawn in it", native((t) => swap(t, "corner-shape: superellipse(1.6)", "corner-shape: round")), null, /tier 1: .*NOT THE REGISTERED SUPERELLIPSE/],
+      ["border-radius alone: an arc is drawn in the corner box", native((t) => swap(t, "corner-shape: superellipse(1.6)", "corner-shape: round")), null, /tier 1: .*NOT THE REGISTERED SUPERELLIPSE/],
       ["a wrong exponent: the squircle superellipse(2) for every corner", native((t) => swap(t, "corner-shape: superellipse(1.6);", "corner-shape: superellipse(2.0);")), null, /tier 1: .*NOT THE REGISTERED SUPERELLIPSE/],
-      ["a control point of the tier 2 path moved by 3 per cent", paths((t) => swap(t, CONTROL(1), CONTROL(1.03))), null, /tier 2: .*NOT THE REGISTERED ONE/],
-      ["the tier 2 path missing for one component, the pane", paths((t) => edit(t, /^( {4})(.+) \{ clip-path: var\(--g2-k\); \}$/m, (m, pad, list) => `${pad}${list.split(", ").filter((sel) => !/\.ui-card$/.test(sel)).join(", ")} { clip-path: var(--g2-k); }`)), null, /tier 2: section[^:]*: TIER 2 DRAWS NO PATH/],
-      ["a pill cap two thirds of the height", paths((t) => edit(t, /border-radius: (\d*\.?\d+)px \/ (\d*\.?\d+)px; --g2-k: initial;/g, (m, x, y) => `border-radius: ${x}px / ${n4(Number(y) * 2 / 3)}px; --g2-k: initial;`)), null, /tier 2: .*for a pill of this height/],
+      ["a control point of the tier 2 path moved by 3 per cent, on the one tile that is still cut to a path", paths((t) => swap(t, `* ${POINT})`, `* ${n4(UNIT.p * 1.03)})`)), null, /tier 2: .*NOT THE REGISTERED ONE/, HOME],
+      ["the design's pane cut to the older pane's path", paths((t) => edit(t, OWN_PANE[1], "$1border-radius: var(--lx-r); --g2-k: var(--g2-s2860);")), null, /tier 2: .*CLIPPED TO AN OLDER PATH/],
+      ["a pill cap two thirds of the height", paths((t) => edit(t, /border-radius: (\d*\.?\d+)px \/ (\d*\.?\d+)px; --g2-k: initial;/g, (m, x, y) => `border-radius: ${x}px / ${n4(Number(y) * 2 / 3)}px; --g2-k: initial;`)), null, /tier 2: .*for a pill of this height/, NAME],
       ["the radius scale left out", native((t) => edit(t, /corner-shape: superellipse\(1\.6\); border-radius: (\d*\.?\d+)px;/g, (m, v) => `corner-shape: superellipse(1.6); border-radius: ${n4(Number(v) / SCALE)}px;`)), null, /tier 1: .*REGISTERED 1\.3 TIMES/],
-      ["a mirror that rounds what the design left square: 6px for the board's flat header row", both((t) => t + `${P} .bd-head { border-radius: 6px !important; }\n`), null, /ROUNDED A CORNER THE DESIGN LEFT SQUARE/],
+      ["a mirror that rounds what the design left square: 6px for the board's flat header row", both((t) => t + `${P} .bd-body .lx-tr.lx-th { border-radius: 6px !important; }\n`), null, /ROUNDED A CORNER THE DESIGN LEFT SQUARE/],
       ["the avatar's circle given the corner role", native((t) => edit(t, /(\.fx-avatar) \{ corner-shape: round; border-radius: ([^;]+); \}/, (m, sel, v) => `${sel} { corner-shape: superellipse(1.6); border-radius: calc(${v} * ${SCALE}); }`)), null, /A FULL CIRCLE THE SHEET TURNED INTO A SUPERELLIPSE/, board, null, true],
-      ["a hit area clipped away: the segmented buttons clipped although their pseudo-element reaches outside", both((t) => t + `${P} .ui-seg-i { clip-path: shape(from 0 0, hline to 100%, vline to 100%, hline to 0, close) !important; }\n`), null, /tier 2: button\.ui-seg-i: ::after reaches/],
-      ["a stale mirror: 14px for the pane the design rounds 22px", native((t) => swap(t, ".ui-card { corner-shape: superellipse(1.6); border-radius: 28.6px; }", ".ui-card { corner-shape: superellipse(1.6); border-radius: 18.2px; }")), null, /tier 1: .*CORNER BOX IS 18\.2px, REGISTERED 1\.3 TIMES THE DESIGN RADIUS 22px/],
-      ["a pane left on its arc: every clip of the path tier cleared", paths((t) => edit(t, /--g2-k: var\(--g2-s\d+\);/g, "--g2-k: initial;")), null, /tier 2: .*TIER 2 DRAWS NO PATH FOR IT.*not under the 12\.55 px floor/],
+      ["a hit area clipped away: the segmented buttons clipped although their pseudo-element reaches outside", both((t) => t + `${P} .ui-seg-i { clip-path: shape(from 0 0, hline to 100%, vline to 100%, hline to 0, close) !important; }\n`), null, /tier 2: button\.ui-seg-i[^:]*: ::after reaches/, HOME],
+      ["the design's own corner box multiplied again", native((t) => edit(t, OWN_PANE[0], "$1border-radius: calc(var(--lx-r) * 1.3);")), null, /tier 1: .*CORNER IS 23\.66px WHERE THE DESIGN STATES 18\.2px/],
+      ["the corner box of the curve on a plain arc, where the design states the arc", paths((t) => edit(t, OWN_PANE[1], "$1border-radius: 18.2px; --g2-k: initial;")), null, /tier 2: .*CORNER IS 18\.2px WHERE THE DESIGN STATES 14px/],
       ["a rim arc that is the design radius, not the hugging arc", paths((t) => edit(t, /border-radius: (\d*\.?\d+)px; --g2-k: initial; --g2-f: initial;/g, (m, v) => `border-radius: ${n4(Number(v) / (SCALE * UNIT.hug))}px; --g2-k: initial; --g2-f: initial;`)), null, /tier 2: .*the hugging arc is/],
     ];
     for (const [title, patch, css, want, where = board, tab = null, pin = false] of wrongCurve) {
@@ -578,20 +610,23 @@ try {
           await handle.page.waitForTimeout(700);
         }
         const c = await curves(handle.page);
-        ok(c.bad.some((b) => want.test(b)), `PLANTED WRONG BUILD FAILS: ${title} (${c.bad.slice(0, 2).join(" ;; ").slice(0, 220) || "nothing was reported"})`);
+        checks++;
+        if (!c.bad.some((b) => want.test(b))) missed.push(`${title}: ${c.bad.slice(0, 2).join(" ;; ").slice(0, 300) || "nothing was reported"}`);
       } finally {
         await handle.ctx.close();
       }
     }
+    const SCOPE = '  @scope (.flows-body[data-design="2"]) to (svg > *) {';
     for (const [title, patch, want, size] of [
       ["the ring fallback dropped: a control that is not clipped loses the offset its own rule gave it", paths((t) => swap(t, "outline-offset: var(--g2-f, var(--g2-o)) !important;", "outline-offset: var(--g2-f) !important;")), /NOT CLIPPED AND ITS FOCUS RING MOVED/, VIEWPORTS[0]],
-      ["a clipped control left with its ring outside the clip", paths((t) => swap(t, "--g2-f: -2px;", "--g2-unused-f: 0;")), /CLIPPED TO THE PATH AND ITS FOCUS RING SITS OUTSIDE IT/, VIEWPORTS[2]],
+      ["a control cut to a path with its ring left outside the cut", paths((t) => swap(t, SCOPE, `  ${P} .bd-tabs > a { clip-path: shape(from 0 0, hline to 100%, vline to 100%, hline to 0, close) !important; }\n${SCOPE}`)), /CLIPPED TO THE PATH AND ITS FOCUS RING SITS OUTSIDE IT/, VIEWPORTS[0]],
     ]) {
       const handle = await open(browser, board, size, PAGES.railShell(shelled(board), "fn_rail=pin"), patch);
       try {
         await handle.page.keyboard.press("Tab");
         const rings = await ringsOf(handle.page);
-        ok(rings.faults.some((f) => want.test(f)), `PLANTED WRONG BUILD FAILS: ${title} (${rings.faults.slice(0, 2).join(" ;; ").slice(0, 220) || "nothing was reported"})`);
+        checks++;
+        if (!rings.faults.some((f) => want.test(f))) missed.push(`${title}: ${rings.faults.slice(0, 2).join(" ;; ").slice(0, 300) || "nothing was reported"}`);
       } finally {
         await handle.ctx.close();
       }
@@ -600,9 +635,11 @@ try {
       ["the silhouette of an arc in the scaled corner box", native((t) => swap(t, "corner-shape: superellipse(1.6)", "corner-shape: round")), 1],
       ["the silhouette of the squircle superellipse(2)", native((t) => swap(t, "corner-shape: superellipse(1.6);", "corner-shape: superellipse(2.0);")), 0.5],
     ]) {
-      const pane = (await silhouettes(VIEWPORTS[0], patch)).find((f) => f.tier === 1 && f.kind === "pane");
-      ok(pane && pane.worst > floor, `PLANTED WRONG BUILD FAILS: ${title} is ${pane ? pane.worst.toFixed(2) : "?"} px from the registered curve at the pane`);
+      const pane = (await silhouettes(VIEWPORTS[0], patch, null, [[board, ["pane"]]])).find((f) => f.tier === 1 && f.kind === "pane");
+      checks++;
+      if (!(pane && pane.worst > floor)) missed.push(`${title}: ${pane ? pane.worst.toFixed(2) : "?"} px from the registered curve at the pane`);
     }
+    eq(missed.splice(0), [], "EVERY PLANTED WRONG CURVE, RING AND SILHOUETTE FAILS FOR ITS OWN FAULT");
   }
 } finally {
   await browser.close();

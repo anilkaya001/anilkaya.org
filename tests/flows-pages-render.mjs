@@ -205,7 +205,7 @@ if (UPDATE) {
   console.log(`baseline written for ${Object.keys(next).length} page and width pairs`);
 } else {
   if (!ONLY) {
-    ok(Object.keys(measured).length === SPECS.length * WIDTHS.length, `every page rendered at every width (${Object.keys(measured).length})`);
+    ok(Object.keys(measured).length === SPECS.length * WIDTHS.length, `every page rendered at every width (${Object.keys(measured).length} of ${SPECS.length * WIDTHS.length})${failures.length ? ": " + failures.slice(0, 3).join(" | ") : ""}`);
     const extra = Object.keys(baseline).filter((k) => !(k in measured));
     ok(extra.length === 0, `the baseline names no page that was not rendered: ${extra.join(", ")}`);
   }

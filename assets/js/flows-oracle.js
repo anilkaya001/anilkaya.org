@@ -669,9 +669,25 @@
     Object.keys(prefBtns).forEach(function (k) { prefBtns[k].setAttribute("aria-pressed", S.pref === k ? "true" : "false"); });
   }
 
+  var homeSize = null;
+  function fitHome() {
+    var el = document.getElementById("orcHome"), had = document.activeElement;
+    if (!el) return;
+    var end = el.getBoundingClientRect().bottom - 1, items = Array.prototype.slice.call(el.querySelectorAll(".orc-home-i"));
+    items.forEach(function (a) { a.toggleAttribute("data-out", a.getBoundingClientRect().top >= end); });
+    if (items.indexOf(had) < 0 || !had.hasAttribute("data-out")) return;
+    var to = items.filter(function (a) { return !a.hasAttribute("data-out"); }).pop() || (el.parentNode && el.parentNode.querySelector("button"));
+    if (to) to.focus({ preventScroll: true });
+  }
+
   function paintHome() {
     var el = document.getElementById("orcHome");
     if (!el) return;
+    if (!homeSize && window.ResizeObserver) {
+      homeSize = new ResizeObserver(fitHome);
+      homeSize.observe(el);
+      if (document.fonts) document.fonts.addEventListener("loadingdone", fitHome);
+    }
     el.replaceChildren();
     var items = S.pref === "off" ? [] : S.top && Array.isArray(S.top.items) ? S.top.items.filter(function (i) { return !refuses(i.t); }).slice(0, 3) : [];
     el.setAttribute("data-state", S.pref === "off" ? "off" : items.length ? "ok" : S.route);
@@ -686,6 +702,7 @@
       var lean = it.stance && it.stance.lean ? it.stance.lean : "none";
       el.append(h("a", { class: "orc-home-i", href: "/flows/ticker/?t=" + encodeURIComponent(it.t) }, h("b", null, it.t), h("span", { "data-lean": lean }, h("i", { "aria-hidden": "true" }, W.LEAN_GLYPH[lean] || W.LEAN_GLYPH.none), it.topCall && it.topCall.head ? it.topCall.head : W.LEAN_WORD[lean])));
     });
+    fitHome();
   }
 
   function paintBand() {

@@ -314,18 +314,22 @@ const signIn = async (pg) => {
 
 const browser = revealBelow(await chromium.launch());
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  const reader = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  const page = await reader.newPage();
   const errors = [];
   const lk = await stubNewKeys(page);
 
   let allowFetchFailure = false;
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() !== "error") return;
-    const text = m.text();
-    if (allowFetchFailure && /Failed to load resource/.test(text)) return;
-    errors.push("console: " + text);
-  });
+  const listen = (pg) => {
+    pg.on("pageerror", (e) => errors.push(e.message));
+    pg.on("console", (m) => {
+      if (m.type() !== "error") return;
+      const text = m.text();
+      if (allowFetchFailure && /Failed to load resource/.test(text)) return;
+      errors.push("console: " + text);
+    });
+  };
+  listen(page);
 
   await signIn(page);
   await page.waitForSelector("#ccBull .hm-lrow", { timeout: 15000 });
@@ -1543,14 +1547,18 @@ try {
     ok(/^top 5 of 12 — /.test(onePop.bullLabel || ""), `in words to assistive tech (${onePop.bullLabel})`);
     eq(onePop.bearSub, "top 4 of 9", "on both sides");
 
-    await page.route(url("/flows/long/"), async (route) => {
+    const long = await reader.newPage(), asked = [];
+    listen(long);
+    await stubNewKeys(long);
+    await long.route(url("/flows/long/"), async (route) => {
       const got = await route.fetch();
       await route.fulfill({ response: got, body: designShell(await got.text(), true) });
     });
-    await page.route("**/api/flows/scoretrack*", (route) => route.fulfill({ contentType: "application/json", body: '{"status":"pending"}' }));
-    await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 5, null, { timeout: 15000 });
-    const onBoard = await page.evaluate(() => {
+    await long.route("**/api/flows/scoretrack*", (route) => route.fulfill({ contentType: "application/json", body: '{"status":"pending"}' }));
+    await long.routeWebSocket(/\/api\/rt\/ws/, (ws) => { asked.push(new URL(ws.url()).pathname); ws.close({ code: 4011, reason: "off" }); });
+    await long.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
+    await long.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 5, null, { timeout: 15000 });
+    const onBoard = await long.evaluate(() => {
       const el = document.querySelector('[data-rail-count="long"]');
       return {
         badge: el ? el.textContent.trim() : null,
@@ -1563,8 +1571,10 @@ try {
        "two are the pair the rail puts a link between");
     eq(onBoard.status, "The strongest 5 of 12 names that lean bullish.",
        "and the board's own title and status line reconcile that pool against the rows it drew");
-    await page.unroute(url("/flows/long/"));
-    await page.unroute("**/api/flows/scoretrack*");
+    await long.waitForLoadState("load");
+    for (let i = 0; i < 100 && !asked.length; i++) await long.waitForTimeout(100);
+    deep([...new Set(asked)], ["/api/rt/ws"], "the board asks the rail once it has loaded, and is answered here: the test serves this document itself, so to the browser it has no address on this machine and may not dial one");
+    await long.close();
 
     await post("board:long", board("long", bullRows, SESSION, { deep: 4 }));
     await post("board:short", board("short", bearRows, SESSION, { deep: 4 }));
@@ -1596,8 +1606,8 @@ try {
 
     const tabs = await page.evaluate(() => [...document.querySelectorAll(".fx-tabs a")]
       .map((a) => a.getAttribute("href")));
-    assert.deepEqual(tabs, ["/flows/", "/flows/long/", "/flows/ticker/", "/flows/market/"],
-      "at 390px the bottom tab bar carries Home, Boards, Search and Market"); checks++;
+    assert.deepEqual(tabs, ["/flows/", "/flows/long/", "/flows/ticker/", "/flows/market/", "/flows/watch/"],
+      "at 390px the bottom tab bar carries Home, Boards, Search, Market and Watch, which has the place the Ask tab left"); checks++;
     for (const dest of ["/flows/", "/flows/long/"]) {
       ok(await page.locator(`.fx-tabs a[href="${dest}"]`).isVisible(),
          `${dest} is one tap away in the tab bar at 390px`);

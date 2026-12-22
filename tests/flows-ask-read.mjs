@@ -54,16 +54,17 @@ const num = (v) => { const s = (Math.round(v * 100) / 100).toString(); return s;
 const ORDER = { gexAdv: ["most positive", "most negative"], chg: ["largest", "lowest"], mcap: ["largest", "smallest"] };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const banded = (r, p) => (r.lo < 0 && r.hi > 0 ? (r.out ? "outside \u2212" + p(r.lo) + " to +" : "between \u2212" + p(r.lo) + " and +") + p(r.hi) : r.lo > 0 ? "up " + p(r.lo) + " to " + p(r.hi) : "down " + p(r.hi) + " to " + p(r.lo));
+const WALLS = { call: "the call wall", put: "the put wall", flip: "the gamma flip", pain: "max pain", peak: "the largest strike" };
 function saidOfCall(c) {
   const when = c.when ? [c.when.text] : [];
   if (c.name === "odds") {
-    const p = (v) => num(Math.abs(v) * 100) + "%", at = c.at ? { call: "the call wall", put: "the put wall", flip: "the gamma flip", pain: "max pain" }[c.at] : num(c.price), side = c.range ? (c.range.unit === "price" ? (c.range.out ? "outside " + num(c.range.lo) + " to " + num(c.range.hi) : "between " + num(c.range.lo) + " and " + num(c.range.hi)) : c.range.lo + c.range.hi !== 0 ? banded(c.range, p) : c.range.out ? "more than " + p(c.range.hi) + " either way" : "within " + p(c.range.hi))
-      : c.add !== undefined ? (c.add > 0 ? "up $" : "down $") + num(Math.abs(c.add)) + " or more" : c.move === 0 ? (c.dir === "above" ? "higher" : "lower") : c.move !== undefined ? (c.move > 0 ? "up " : "down ") + p(c.move) + ((c.move > 0) === (c.dir === "above") ? " or more" : " or less")
+    const p = (v) => num(Math.abs(v) * 100) + "%", at = c.at ? WALLS[c.at] : num(c.price), side = c.range ? (c.range.unit === "price" ? (c.range.out ? "outside " + num(c.range.lo) + " to " + num(c.range.hi) : "between " + num(c.range.lo) + " and " + num(c.range.hi)) : c.range.lo + c.range.hi !== 0 ? banded(c.range, p) : c.range.out ? "more than " + p(c.range.hi) + " either way" : "within " + p(c.range.hi))
+      : c.add !== undefined ? (c.add > 0 ? "up $" : "down $") + num(Math.abs(c.add)) + " or more" : c.move === 0 ? (c.dir === null ? "higher or lower?" : c.dir === "above" ? "higher" : "lower") : c.move !== undefined ? (c.move > 0 ? "up " : "down ") + p(c.move) + ((c.move > 0) === (c.dir === "above") ? " or more" : " or less")
         : c.touch && !(c.stay && c.dir) ? at : c.dir ? c.dir + " " + at : "above or below " + at + "?";
     return [c.ticker, c.stay ? (c.dir ? "stays" : "never touches") : c.touch ? "touches" : "finishes", side, ...when];
   }
-  if (c.name === "contract") return [c.ticker, num(c.strike) + (c.right === "C" ? " call" : " put"), ...(c.greek ? [c.greek] : []), ...when];
-  if (c.name === "gamma") return [c.ticker, ...(c.level ? [{ call: "the call wall", put: "the put wall", flip: "the gamma flip", pain: "max pain" }[c.level]] : [])];
+  if (c.name === "contract") return [c.ticker, num(c.strike) + (c.right === "C" ? " call" : " put"), ...(c.greek ? [{ even: "breakeven", iv: "implied volatility" }[c.greek] || c.greek] : []), ...(c.judge ? ["rich or cheap?"] : []), ...when];
+  if (c.name === "gamma") return [c.ticker, ...(c.level ? [WALLS[c.level]] : [])];
   if (c.name === "smile") return [c.ticker, "smile", ...when];
   if (c.name === "rank" && !c.ticker) { const words = c.value ? ["richest", "cheapest"] : c.move ? ["largest", "smallest"] : ORDER[c.column] || ["highest", "lowest"]; return [words[c.order === "low" ? 1 : 0], c.sector ? "in " + c.sector : "every name", ...(c.move ? ["over " + c.move + (c.move === 1 ? " session" : " sessions")] : [])]; }
   if (c.name === "moves") return [{ up: "rose", down: "fell", both: "moved" }[c.side], "beyond " + c.k + " typical days", ...when];
@@ -89,6 +90,7 @@ function carried(M) {
     const chips = r.row.flatMap((c) => c.chips).filter((c) => c.state !== "unread"), texts = chips.map((c) => c.text.replace(/^(?:by|on|in) (?=[A-Z\u201c0-9])/, "")), said = plan.lead.flatMap(saidOfCall);
     for (const s of said) if (!texts.some((t) => t === s || t === s.replace(/^(?:by|on|in) /, "") || t.endsWith(" " + s) || t === "on " + s)) out.push("\u201c" + q + "\u201d: the call holds " + s + ", the row does not (" + r.line + ")");
     if (kept.length === 1 && EXACT.has(plan.lead[0].name) && plan.lead.length === 1) for (const c of chips) if (!(c.k === "date" && c.state === "assumed") && !["topic", "end", "scope"].includes(c.k) && !said.some((s) => c.text === s || c.text.endsWith(" " + s))) out.push("\u201c" + q + "\u201d: the row says " + c.text + ", the call does not hold it (" + JSON.stringify(plan.lead[0]) + ")");
+    for (const a of kept) if (a.when && !a.when.guess && !(a.when.kind === "today") && !plan.calls.some((c) => c.when && c.when.text === a.when.text)) out.push("\u201c" + q + "\u201d: the row says " + a.when.text + " and no lookup is told (" + r.line + ")");
     const fund = kept.flatMap((a) => a.names).find((n) => n.index);
     if (fund) for (const c of plan.calls) if (c.name === "contract" || c.price !== undefined || c.add !== undefined || c.range && c.range.unit === "price") out.push("\u201c" + q + "\u201d: a level of " + fund.index + " is laid on " + c.ticker);
   }
@@ -194,6 +196,25 @@ const PLANTS = [
   ["a loss of a percent is a hold inside it", "read", [["lost = Boolean(m) && /^los(?:es?|ing)$/.test(m.text)", "lost = false"]], ["keyed"]],
   ["a band across the price is its nearer side", "read", [["join === \"and\" && (between || outside)", "join === \"never\""]], ["keyed"]],
   ["the far end of a percent range is dropped", "read-toks", [["if (end && (end[2] || spelt)", "if (false && (end[2] || spelt)"]], ["keyed"]],
+  ["a date no lookup uses is shown as read", "read", [["asks.push(ask(\"name\", { names: [who], when: today1() }));", "asks.push(ask(\"name\", { names: [who], when: date({ past: true, nodte: true }) }));"]], ["keyed", "carried"], true],
+  ["up or down is up", "read", [["{ move: 0, dir: null }) : level()", "{ move: 0, dir: \"above\" }) : level()"]], ["keyed"]],
+  ["under twenty ranks the highest", "read", [["(near ? near.order : end || \"high\")", "(near ? near.order : \"high\")"]], ["keyed"]],
+  ["call buying loses its side", "read-words", [["E(\"flow\", 1, \"", "E(\"flow\", 1, \"call buying|put buying|call flow|put flow|put trades|call trades|"]], ["keyed"]],
+  ["a crash is merely lower", "read", [["return wild ? {", "return false ? {"]], ["keyed"]],
+  ["a name nobody knows is SPY", "read", [["(odd ? null : carried[0]", "(false ? null : carried[0]"]], ["keyed"]],
+  ["what a move would do is its chance", "read", [["supposed > a + 2) out.push([a, supposed + 1, \"cond\"]);", "supposed > a + 2) ;"]], ["keyed"]],
+  ["a word on a name's page is about the market", "read", [["if (mine && is(", "if (false && is("]], ["keyed"]],
+  ["two letters turned round are no name", "read-names", [["SLIPS.has(x) && ", "false && "]], ["keyed"]],
+  ["the money of a sector is its flagged windows", "read", [["!sector || right !== null || !is(\"flow\")", "true || right !== null || !is(\"flow\")"]], ["keyed"]],
+  ["the second strike is dropped", "read", [["twin ? [[s.strike, s.right], [twin.v, twin.right || s.right]] : [[s.strike, s.right]]", "[[s.strike, s.right]]"]], ["keyed"]],
+  ["volatility for January is the 30-day figure", "read", [["    if (on) { use(", "    if (false) { use("]], ["keyed"]],
+  ["Friday's moves are still to come", "read-when", [["wordSet(\"moves movers mover gainers losers was", "wordSet(\"was"]], ["keyed"]],
+  ["gainers and losers are the gainers", "read", [["if (ends.size === 2)", "if (false)"]], ["keyed"]],
+  ["a price that carries its side loses it", "read", [["side = sideOf(m) || x.side || null", "side = sideOf(m)"]], ["keyed"]],
+  ["five percent out of the money is a move of five percent", "read", [["&& !/^(?:otm|itm|out|in)$/.test(", "&& !/^(?:never)$/.test("]], ["keyed"]],
+  ["implied below realised is two lists", "read", [["    if (spread) { ms.forEach(eat);", "    if (false) { ms.forEach(eat);"]], ["keyed"]],
+  ["since is passed over", "read-words", [["E(\"cond\", 1, \"since|", "E(\"cond\", 1, \""]], ["keyed"]],
+  ["a rally has no market", "read", [["(chance || future) && !odd && !priced.length", "false && !odd && !priced.length"]], ["keyed"]],
   ["less than is read as above", "read-words", [['E("below", 1, "below|under|beneath|less than|', 'E("below", 1, "below|under|beneath|']], ["keyed", "grammar"]],
   ["at most is not a side", "read-words", [["smaller than|at most|", "smaller than|"]], ["grammar"]],
   ["a negation is passed over", "read", [["const flipped = negs.length % 2 === 1", "const flipped = false"]], ["keyed", "grammar"]],
@@ -213,9 +234,9 @@ const PLANTS = [
   ["except is passed over", "read", [['out.push([m.i, e, "exc"]);', ""]], ["keyed"]],
   ["an ordinary word is a typo of ours", "read-toks", [["a.length < 6 && b.length < 7) return 0;", "a.length < 3) return 0;"]], ["spelled"]],
   ["two letters off is still a typo", "read-toks", [["return d === 2 && a.length < 9 ? 0 : d;", "return d;"]], ["spelled"]],
-  ["lowest is a company", "read-names", [["COMMON.has(w[p]) || TAGGED.has(w[p]) ||", "COMMON.has(w[p]) ||"], ["ORDERS.has(w[p])", "false"]], ["keyed", "listings"]],
+  ["lowest is a company", "read-names", [["w[p].length < 5 || COMMON.has(w[p]) || TAGGED.has(w[p]) ||", "w[p].length < 5 || COMMON.has(w[p]) ||"], ["ORDERS.has(w[p])", "false"]], ["keyed", "listings"]],
   ["a name read and not used is dropped", "read", [["for (const k of range(n.i, n.j)) used.delete(k);", ";"]], ["keyed"]],
-  ["green says nothing", "read", [["&& !past || tint || overnight || swing;", "&& !past;"]], ["keyed"]],
+  ["green says nothing", "read", [["&& !past || tint || overnight || swing || ending;", "&& !past;"]], ["keyed"]],
   ["beta is always the company", "read", [["define, crushed, beta, expected,", "define, crushed, expected,"]], ["keyed"]],
   ["the flip asked for is lost", "plan", [["...(q.level ? { level: q.level } : {})", ""]], ["carried"]],
   ["the greek asked for is lost", "plan", [["...(q.greek ? { greek: q.greek } : {}),", ""]], ["carried"]],

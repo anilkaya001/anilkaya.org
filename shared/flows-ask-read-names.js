@@ -2,7 +2,7 @@ import { ALIASES, STAND_IN, fold, nearEdit } from "./flows-ask-alias.js";
 import { FLOOR_FUNDS } from "./flows-floor-funds.js";
 import { COMMON, SECTOR_WORDS, TAG_TEXT, wordSet } from "./flows-ask-read-words.js";
 
-export const BRANDS = Object.freeze(Object.fromEntries(("apple AAPL|amazon AMZN|microsoft MSFT|nvidia NVDA|tesla TSLA|google GOOGL|alphabet GOOGL|meta META|facebook META|netflix NFLX|disney DIS|exxon XOM|exxonmobil XOM|chevron CVX|jp morgan JPM|jpmorgan JPM|goldman GS|morgan stanley MS|citi C|citigroup C|bofa BAC|bank of america BAC|" +
+export const BRANDS = Object.freeze(Object.fromEntries(("apple AAPL|appl AAPL|amazon AMZN|microsoft MSFT|nvidia NVDA|tesla TSLA|google GOOGL|alphabet GOOGL|meta META|facebook META|netflix NFLX|disney DIS|exxon XOM|exxonmobil XOM|chevron CVX|jp morgan JPM|jpmorgan JPM|goldman GS|morgan stanley MS|citi C|citigroup C|bofa BAC|bank of america BAC|" +
   "alibaba BABA|intel INTC|broadcom AVGO|micron MU|qualcomm QCOM|oracle ORCL|palantir PLTR|coinbase COIN|microstrategy MSTR|robinhood HOOD|sofi SOFI|boeing BA|walmart WMT|costco COST|home depot HD|lowes LOW|nike NKE|starbucks SBUX|mcdonalds MCD|coca cola KO|pepsi PEP|pepsico PEP|" +
   "eli lilly LLY|lilly LLY|pfizer PFE|merck MRK|moderna MRNA|unitedhealth UNH|caterpillar CAT|deere DE|uber UBER|lyft LYFT|airbnb ABNB|supermicro SMCI|super micro SMCI|crowdstrike CRWD|salesforce CRM|adobe ADBE|paypal PYPL|mastercard MA|spotify SPOT|shopify SHOP|snowflake SNOW|" +
   "datadog DDOG|cloudflare NET|roblox RBLX|gamestop GME|rivian RIVN|fedex FDX|verizon VZ|comcast CMCSA|berkshire BRKB|visa V|ford F|general motors GM|wells fargo WFC|on semi ON|onsemi ON|on semiconductor ON|arm holdings ARM|johnson and johnson JNJ").split("|").map((x) => { const i = x.lastIndexOf(" "); return [x.slice(0, i), x.slice(i + 1)]; })));
@@ -53,12 +53,15 @@ const runOf = (list, w, p) => list.map((c) => { let n = 0; while (n < c.words.le
 const TOPIC_NEXT = wordSet("vol vols volatility iv ivs implied skew smile gamma gex options calls puts call put earnings report reports reporting results flow flows price chart walls levels premium surface short");
 const VERB_NEXT = wordSet("is are was finish finishes close closes closing end ends hit hits reach reaches touch touches fall falls drop drops rise rises rally rallies gain gains move moves moved report reports doing trading looking up down above below over under cheap rich expensive dear overpriced stays holds beat beats go goes get gets pump rip crash");
 const AFTER = wordSet("with about versus vs against");
-const NOT_A_NAME = wordSet(SECTOR_WORDS.flatMap((s) => s.list).join(" ") + " " + "it them this that there here they everything something anything nothing market markets stock stocks tech gamma vol volatility tide flow flows breadth premium sentiment skew option options people things today tomorrow life work everyone someone anyone names name companies company sector sectors dealers dealer macro inflation rates yields bonds fomc cpi ppi pce nfp gdp fed jobs payrolls opex beta theta vega expiry expiration holiday holidays");
-const NEVER = wordSet("jan january feb february mar march apr april may jun june jul july aug august sep sept september oct october nov november dec december monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun who what which when where why how is are was were do does did will would can could should the a an and or but if in on at by for from of to with than then not no yes so as my your our their its his her me us we you please thanks hello");
+const NOT_A_NAME = wordSet(SECTOR_WORDS.flatMap((s) => s.list).join(" ") + " " + "it them this that there here they everything something anything nothing market markets stock stocks tech gamma vol volatility tide flow flows breadth premium sentiment skew option options people things today tomorrow life work everyone someone anyone names name companies company sector sectors dealers dealer macro inflation rates yields bonds fomc cpi ppi pce nfp gdp fed jobs payrolls opex beta theta vega rsi peers expiry expiration holiday holidays");
+const NEVER = wordSet("whose whom jan january feb february mar march apr april may jun june jul july aug august sep sept september oct october nov november dec december monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun who what which when where why how is are was were do does did will would can could should the a an and or but if in on at by for from of to with than then not no yes so as my your our their its his her me us we you please thanks hello");
 const ORDERS = wordSet("low lowest high highest top best worst largest biggest smallest most least rich richest cheap cheapest expensive dearest big small short long call calls put puts net total average weekly monthly daily next last first new strong strongest weak weakest heavy light unusual bullish bearish negative positive");
 const BEFORE_WORD = wordSet("i we you they he she it a an the my your our their his her this that these those some any much many too so very no dont didnt lets let really even");
+const SURE = wordSet("amd spy avgo unh uso eem efa xle ibit etha iwm gdx");
 const NOUN_NEXT = wordSet("print prints dip rally drop selloff news position trade stock shares share ticker strike strikes expiry expiries contract contracts setup squeeze move moves");
 const WORDY = /^(?!aa|ii|uu)[^aeiouy]{0,2}(?:[aeiouy]{1,2}[^aeiouy]{0,2})+$/;
+const SLIPS = new Set([...Object.values(BRANDS), "AMD", "SPY", "QQQ", "IWM", "GLD", "SLV"].filter((t) => t.length >= 3).map((t) => t.toLowerCase()));
+const SURE_ENDS = /^(?:on|for|of|in|about|is|does|did|will|can|could|vs|versus|compare|and|or|with)$/;
 const TAGGED = new Set(TAG_TEXT.flatMap((x) => x.words));
 const LEVEL_NEXT = wordSet("above below over under at past hits touches reaches finishes closes");
 const VERDICT = wordSet("rich cheap expensive dear overpriced underpriced volatile");
@@ -107,20 +110,21 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
     const t = covered(up);
     if (cash) { if (t) claim(t, p, 1); else if (lost.length < CAP.lost) { lost.push({ t: "$" + up, i: p, j: p + 1 }); used.add(p); } return; }
     if (NOT_TICKERS.has(up)) return;
-    if (up.length === 1) { if (t && loud && up !== "I" && (n === 1 || (up !== "A" || p > 0) && slotted(w, p, 1, () => false))) claim(t, p, 1); return; }
+    if (up.length === 1) { if (t && !loud && !/^[aciprsuvxy]$/.test(tok.w) && !shouted && slotted(w, p, 1, () => false)) claim(t, p, 1); else if (t && loud && up !== "I" && (n === 1 || (up !== "A" || p > 0) && slotted(w, p, 1, () => false))) claim(t, p, 1); return; }
     if (loud) {
       if (t) claim(t, p, 1);
       else if (up.length >= 3 && !common && table.size > 0 && lost.length < CAP.lost) { lost.push({ t: up, i: p, j: p + 1 }); used.add(p); }
       return;
     }
     const L = w[p - 1] || "", R = w[p + 1] || "";
-    if (t && !common && WORDY.test(tok.w) && BEFORE_WORD.has(L) && !TOPIC_NEXT.has(R) && !VERB_NEXT.has(R) && !VERDICT.has(R) && !NOUN_NEXT.has(R)) return;
+    if (t && !common && !SURE.has(tok.w) && WORDY.test(tok.w) && BEFORE_WORD.has(L) && !/^\$?\d/.test(R) && !TOPIC_NEXT.has(R) && !VERB_NEXT.has(R) && !VERDICT.has(R) && !NOUN_NEXT.has(R)) return;
     if (t && !common && (table.size > 0 || t === subject || FUNDS.has(t))) claim(t, p, 1);
     else if (t && shouted && n === 1) claim(t, p, 1);
   });
   const sure = (i) => hits.some((h) => i >= h.i && i < h.j);
   for (let p = 0; p < n; p++) {
-    if (used.has(p) || taken(p) || NEVER.has(w[p]) || NOT_A_NAME.has(w[p]) || w[p].length < 3) continue;
+    if (used.has(p) || taken(p) || NEVER.has(w[p]) || NOT_A_NAME.has(w[p]) || w[p].length < 3 || n === 1 && TAGGED.has(w[p])) continue;
+    if (w[p] === "delta" && !VERB_NEXT.has(w[p + 1] || "") && (/^(?:whats|explain|define)$/.test(w[p - 1] || "") || w[p - 2] === "what" && /^(?:is|are|does)$/.test(w[p - 1]))) continue;
     const said = toks[p].cap && p > 0 && !titled && !shouted, own = table.first.get(w[p]) || [], more = said ? table.inside.get(w[p]) || [] : [], up = w[p].toUpperCase();
     const slot = slotted(w, p, 1, sure);
     const firm = p === 0 && LEVEL_NEXT.has(w[1] || "") && /^\$?\d/.test(w[2] || "") || p === 0 && /^(?:vs|versus)$/.test(w[1] || "") || p > 0 && p === n - 1 && /^(?:vs|versus)$/.test(w[p - 1]);
@@ -133,6 +137,11 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
     if (used.has(p) || taken(p) || w[p].length < 5 || COMMON.has(w[p]) || TAGGED.has(w[p]) || !/^[a-z]+$/.test(w[p])) continue;
     const near = Object.keys(BRANDS).filter((k) => !k.includes(" ") && k.length >= 5 && !COMMON.has(k)).map((k) => [nearEdit(w[p], k), k]).filter((x) => x[0] > 0).sort((x, y) => x[0] - y[0])[0];
     if (near && covered(BRANDS[near[1]])) claim(covered(BRANDS[near[1]]), p, 1, { word: near[1], typo: true, nm: named(BRANDS[near[1]]) });
+  }
+  if (table.size > 0) for (let p = 0; p < n; p++) {
+    if (used.has(p) || taken(p) || !/^[a-z]{3,5}$/.test(w[p]) || COMMON.has(w[p]) || TAGGED.has(w[p]) || NEVER.has(w[p]) || NOT_A_NAME.has(w[p]) || !(SURE_ENDS.test(w[p - 1] || "") || slotted(w, p, 1, sure) || TOPIC_NEXT.has(w[p + 1] || "") || TOPIC_NEXT.has(w[p - 1] || ""))) continue;
+    const turned = [...w[p]].slice(1).map((c, k) => w[p].slice(0, k) + c + w[p][k] + w[p].slice(k + 2)).find((x) => x !== w[p] && SLIPS.has(x) && covered(x.toUpperCase()));
+    if (turned) claim(covered(turned.toUpperCase()), p, 1, { word: turned.toUpperCase(), typo: true, nm: named(turned.toUpperCase()) });
   }
   hits.sort((a, b) => a.i - b.i);
   return { hits, lost };

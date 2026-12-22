@@ -1418,15 +1418,25 @@ export const SCENARIOS = {
 
   async dialogsMore(b) {
     const exports = [{ page: "moves", rows: 5, cols: ["a", "b"], atMs: Date.UTC(2026, 9, 24, 11, 5) }];
+    const audited = (p) => p.page.evaluate(async () => (await Promise.all(document.getAnimations().filter((x) => Number.isFinite(x.effect.getComputedTiming().endTime)).map((x) => x.finished.catch(() => null))), await window.axe.run(document.querySelector("dialog[open]"), { rules: { region: { enabled: false } }, resultTypes: ["violations"] })).violations.map((v) => v.id + ":" + v.nodes.map((n) => n.target.join(" ")).join("|")));
     for (const [w, h] of [[1440, 820], [390, 844]]) {
-      await using(b, "moves", { state: W.fakeMe({ names: ["SYA002", "SYA003"], universe: UNI, exports }), exportOpen: true, w, h, mobile: w < 500 }, async (p) => {
+      const mobile = w < 500, mine = (more = {}) => ({ state: W.fakeMe({ names: ["SYA002", "SYA003"], universe: UNI, exports }), w, h, mobile, ...more });
+      await using(b, mobile ? "overview" : "moves", mine(), async (p) => {
         await openDialog(p, "since");
         await until(p.page, () => document.querySelectorAll("#fmSince .fm-g").length > 0);
         await p.page.evaluate(AXE);
-        const run = () => p.page.evaluate(async () => (await Promise.all(document.getAnimations().filter((x) => Number.isFinite(x.effect.getComputedTiming().endTime)).map((x) => x.finished.catch(() => null))), await window.axe.run(document.querySelector("dialog[open]"), { rules: { region: { enabled: false } }, resultTypes: ["violations"] })).violations.map((v) => v.id + ":" + v.nodes.map((n) => n.target.join(" ")).join("|")));
-        eq(await run(), [], "axe finds nothing in the Since dialog at " + w);
+        eq(await audited(p), [], "axe finds nothing in the Since dialog at " + w);
         await p.page.keyboard.press("Escape");
         await until(p.page, () => document.querySelectorAll("dialog[open]").length === 0);
+      });
+      await using(b, "moves", mine({ exportOpen: true }), async (p) => {
+        eq(await p.page.locator('.fx-mem[data-member-open="since"]:visible').count(), mobile ? 0 : 1, "Since stands in the bar of every page on a desk, and of Home alone on a phone");
+        eq(await p.page.locator('.fx-mem[data-member-open="list"]:visible').count(), 1, "My list stands in the bar of every page at " + w);
+        const run = () => audited(p);
+        await openDialog(p, "list");
+        await p.page.keyboard.press("Escape");
+        await until(p.page, () => document.querySelectorAll("dialog[open]").length === 0);
+        await p.page.evaluate(AXE);
         await p.page.evaluate(() => window.FlowsUI.member.open("history", document.querySelector("details[data-member-export] > summary")));
         await p.page.waitForSelector("#fmHist table");
         eq(await run(), [], "and in the history dialog at " + w);

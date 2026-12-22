@@ -1,12 +1,13 @@
 import { EMPTY_TABLE, namesIn } from "./flows-ask-read-names.js";
-import { EVENT_SAID, GLUE, HORIZONS, MONTH_SESSIONS, wordSet, SECTOR_PARTS } from "./flows-ask-read-words.js";
+import { COMMON, EVENT_SAID, GLUE, HORIZONS, MONTH_SESSIONS, wordSet, SECTOR_PARTS } from "./flows-ask-read-words.js";
 import { marksIn, numbersIn, tokenize } from "./flows-ask-read-toks.js";
 import { whensIn } from "./flows-ask-read-when.js";
 import { rowOf } from "./flows-ask-row.js";
 import { addSessions, covered } from "./flows-calendar.js";
 
 export const MARKET = "SPY";
-const QUIET = wordSet("due anywhere lol lmao bro dude man mate yolo pls folk people folks date dates ahead upcoming coming soon scheduled happens happen happening done today's yet far big much many long kinds types please currently actually anything something thats theres stand stands number figure figures data info information update updates status detail situation picture question answer worth total side sides hows whose per each time day days session sessions trading trader traders investor investors compared next");
+const QUIET = wordSet("numbers comes out due anywhere lol lmao bro dude man mate yolo pls folk people folks date dates ahead upcoming coming soon scheduled happens happen happening done today's yet far big much many long kinds types please currently actually anything something thats theres stand stands number figure figures data info information update updates status detail situation picture question answer worth total side sides hows whose per each time day days session sessions trading trader traders investor investors compared next");
+const NAMING = /^(?:on|for|of|in|about|is|are|does|did|do|will|can|could|vs|versus|compare)$/;
 const STARTS = wordSet("what whats which who whos how hows is are where wheres will does do did when whens chance chances odds probability likelihood should can has have compare show tell give explain why are");
 const PRONOUN = wordSet("it its they them their he she that this these those");
 const FUTURE = wordSet("will gonna wont");
@@ -14,7 +15,8 @@ const WIDE_TERMS = wordSet("breadth pc pcPrem ivmed capTide bias tiltAll odteSha
 const SOFT_TAGS = wordSet("all define wide new option price strike");
 const THEME = Object.freeze({ oil: "Energy", "natural gas": "Energy", gold: "Basic Materials", silver: "Basic Materials", "gold miners": "Basic Materials", "junior gold miners": "Basic Materials", "silver miners": "Basic Materials", "copper miners": "Basic Materials" });
 const VOL_KEYS = wordSet("dIv1d ivp vrp rv20 ts");
-const SUPER = /(?:est|most|top|least|leaders?|heavily|heaviest|max|maximum|min|minimum|leading)$/;
+const SUPER = /(?:(?:^| )(?!interest)[a-z]+est|most|top|least|leaders?|heavily|heaviest|max|maximum|min|minimum|leading)$/;
+const WILD = /^(?:crash|collapse|plunge|crater|tank|moon|soar|skyrocket|explode)/;
 const clean = (s) => String(s).replace(/\s+/g, " ").trim();
 const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, k) => a + k);
 
@@ -22,13 +24,13 @@ function clausesOf(toks, items) {
   const cuts = [0], n = toks.length, content = (a, b) => items.some((x) => x.i >= a && x.j <= b && x.type !== "when");
   const named = (p) => items.find((x) => x.type === "name" && x.i === p), level = (a, b) => items.some((x) => x.type === "num" && x.i >= a && x.j <= b && /^(?:price|pct|span|pcts)$/.test(x.kind));
   for (let k = 1; k < n; k++) {
-    const last = cuts[cuts.length - 1], before = toks[k - 1], w = toks[k].w;
-    if (/[?;]|[.!](?!\d)/.test(before.stop) && content(last, k)) { cuts.push(k); continue; }
+    const last = cuts[cuts.length - 1], before = toks[k - 1], w = toks[k].w, told = /^(?:what|whats|explain|define|meaning)$/.test(toks[last].w) && k - last >= 2;
+    if (/[?;]|[.!](?!\d)/.test(before.stop) && (told || content(last, k))) { cuts.push(k); continue; }
     const link = /^(?:and|also|then|plus|but|or)$/.test(w), next = link ? k + 1 + (link && /^(?:also|then)$/.test(toks[k + 1] ? toks[k + 1].w : "") ? 1 : 0) : before.stop.includes(",") ? k : -1;
-    if (next < 0 || next >= n || !content(last, k)) continue;
+    if (next < 0 || next >= n || !(told || content(last, k))) continue;
     const start = STARTS.has(toks[next].w) && !(w === "or" && /^(?:is|are|do|does)$/.test(toks[next].w) === false && toks[next].w !== "what");
     const rest = n;
-    if (start && content(next, rest) && items.some((x) => x.i >= last && x.j <= k && x.type !== "name" && x.type !== "when")) { cuts.push(next); continue; }
+    if (start && content(next, rest) && (told || items.some((x) => x.i >= last && x.j <= k && x.type !== "name" && x.type !== "when"))) { cuts.push(next); continue; }
     if (named(next) && level(last, k) && level(next, rest)) cuts.push(next);
   }
   return cuts.map((a, i) => [a, i + 1 < cuts.length ? cuts[i + 1] : n]).filter(([a, b]) => b > a);
@@ -67,7 +69,8 @@ function topicCuts(toks, items, a, b) {
 }
 
 function struckRanges(toks, a, b, marks, whens) {
-  const out = [], has = (m, tag) => m.tags.some(([t]) => t === tag);
+  const out = [], has = (m, tag) => m.tags.some(([t]) => t === tag), supposed = range(a, b).find((k) => /^(?:do|does|mean|means|happen|happens)$/.test(toks[k].w) && k + 1 < b && /^(?:to|for)$/.test(toks[k + 1].w));
+  if (supposed !== undefined && /^(?:what|how)$/.test(toks[a].w) && /^(?:would|will|could|might|does|do|did|can)$/.test(toks[a + 1] ? toks[a + 1].w : "") && supposed > a + 2) out.push([a, supposed + 1, "cond"]);
   for (const m of marks) {
     if (out.some(([x, y]) => m.i >= x && m.i < y)) continue;
     if (has(m, "cond")) {
@@ -102,15 +105,19 @@ function frame(ctx, a, b, shared) {
   const theme = names.length === 1 && names[0].alias && Object.hasOwn(THEME, names[0].alias) && word(names[0].i - 1) === "in" && marks.some((m) => SUPER.test(m.text)) ? THEME[names[0].alias] : null;
   if (theme) names = [];
   const carried = shared.names.length ? shared.names.map((x) => ({ ...x, state: pronoun ? "read" : "assumed", i: undefined, j: undefined })) : subject ? [{ t: subject, state: "assumed" }] : [];
-  const one = (fallback = null) => names[0] || carried[0] || (fallback ? { t: fallback, state: "assumed" } : null);
+  const known = (k) => used.has(k) || GLUE.has(toks[k].w) || QUIET.has(toks[k].w) || COMMON.has(toks[k].w) || marks.some((m) => k >= m.i && k < m.j) || whens.some((w) => k >= w.i && k < w.j) || nums.some((x) => k >= x.i && k < x.j) || struck.some(([p, q]) => k >= p && k < q);
+  const beside = (k) => k === a || NAMING.test(word(k - 1)) || marks.some((m) => m.j === k || m.i === k + 1), odd = !names.length && !pronoun && range(a, b).some((k) => /^[a-z]{2,}$/.test(toks[k].w) && (toks[k].w.length <= 5 || toks[k].cap) && !known(k) && beside(k));
+  const one = (fallback = null) => names[0] || (odd ? null : carried[0] || (fallback ? { t: fallback, state: "assumed" } : null)), who1 = (fallback = null) => { const x = one(fallback); return x ? [x] : []; };
   const ask = (kind, o = {}) => ({ kind, names: [], when: null, ...o });
   const date = (o = {}) => { const w = rawWhen.find((x) => !used.has(x.j - 1) && (!x.when.past || o.past) && !(x.when.dte && o.nodte)); if (w) { eat(w); return w.when; } return null; };
   const today1 = () => { const w = whens.find((x) => x.when.kind === "today" && !x.when.dte && !used.has(x.j - 1)); if (w) { eat(w); return w.when; } return null; };
   const wide = is("wide", "gainers") || range(a, b).some((k) => /^(?:most|top)$/.test(toks[k].w));
   const sectorHit = names.length ? null : of("sector")[0] || null, sector = sectorHit ? val(sectorHit, "sector") : theme;
   const right = is("call") === is("put") ? null : is("call") ? "C" : "P";
-  const priced = nums.filter((x) => /^(?:price|span|strike)$/.test(x.kind)), pcts = nums.filter((x) => /^(?:pct|pcts)$/.test(x.kind)), future = range(a, b).some((k) => FUTURE.has(toks[k].w)) || /\bgoing to\b/.test(range(a, b).map(word).join(" ")) && is("up", "down"), past = /^(?:has|have|did|was|were|had)$/.test(word(a)) || is("cause");
+  const priced = nums.filter((x) => /^(?:price|span|strike)$/.test(x.kind)), pcts = nums.filter((x) => /^(?:pct|pcts)$/.test(x.kind) && !/^(?:otm|itm|out|in)$/.test(/^(?:out|in)$/.test(word(x.j)) && word(x.j + 2) !== "money" && word(x.j + 1) !== "money" && word(x.j + 3) !== "money" ? "" : word(x.j))), future = range(a, b).some((k) => FUTURE.has(toks[k].w)) || /\bgoing to\b/.test(range(a, b).map(word).join(" ")) && is("up", "down"), past = /^(?:has|have|did|was|were|had)$/.test(word(a)) || is("cause");
   const asks = [];
+  const mine = !names.length && !lost.length && !odd && carried.length > 0 && !shared.names.length && !wide && !sector && !is("market", "sectors", "tide", "board", "moved", "gainers", "macro", "event", "drug", "ledger", "notes", "define", "day") && !marks.some((m) => SUPER.test(m.text) || tagsOf(m).includes("high") || tagsOf(m).includes("low")) && b - a <= 4 && !STARTS.has(word(a)) && !whens.some((w) => w.when.kind !== "today");
+  if (mine && is("flow", "call", "put", "measure", "beta", "price", "report", "iv", "value", "gamma", "shortgamma", "smile", "partners", "expected")) names = [{ ...carried[0], state: "assumed" }];
   const nameless = !names.length && !lost.length;
 
   function strikeOf() {
@@ -125,16 +132,18 @@ function frame(ctx, a, b, shared) {
   }
 
   function contract() {
-    const s = strikeOf();
+    const s = strikeOf(), twin = s && s.num ? nums.find((x) => x !== s.num && x.i > s.num.i && (x.kind === "strike" || x.kind === "price" && right !== null && of("call", "put").some((m) => m.i === x.j)) && range(s.num.j, x.i).some((k) => /^(?:or|and|vs|versus)$/.test(toks[k].w))) : null;
     if (!s || is("struct")) return false;
     const who = one();
     if (s.num) eat(s.num);
     use("call", "put", "option", "strike", "worthless", "inmoney", "price", "chance", "finish");
     of("define").forEach(eat);
     const when = s.when || date();
-    const greek = of("greek")[0];
-    if (greek) eat(greek);
-    asks.push(ask("contract", { names: who ? [who] : [], strike: s.strike, right: s.right, when, ...(greek ? { greek: val(greek, "greek") } : {}), end: is("worthless") ? "worthless" : is("inmoney") ? "money" : null }));
+    const greek = of("greek")[0] || of("iv")[0], judged = is("value");
+    if (greek) eat(greek); if (judged) use("value"); if (twin) eat(twin);
+    use("iv");
+    if (twin) marks.filter((m) => m.j === twin.i && tagsOf(m).includes("compare")).forEach(eat);
+    for (const [strike, side] of twin ? [[s.strike, s.right], [twin.v, twin.right || s.right]] : [[s.strike, s.right]]) asks.push(ask("contract", { names: who ? [who] : [], strike, right: side, when, ...(greek ? { greek: val(greek, "greek") || "iv" } : {}), ...(judged ? { judged: true } : {}), end: is("worthless") ? "worthless" : is("inmoney") ? "money" : null }));
     return true;
   }
 
@@ -153,7 +162,7 @@ function frame(ctx, a, b, shared) {
       return { range: { lo, hi, unit: "price", out: flipped ? !far : far } };
     }
     if (prices.length) {
-      const x = prices.find((p) => before(p)) || prices[0], m = before(x) || after(x), side = sideOf(m), toward = word(x.i - 1) === "to" || word(x.i - 1) === "at" && is("touch");
+      const x = prices.find((p) => before(p)) || prices[0], m = before(x) || after(x), side = sideOf(m) || x.side || null, toward = word(x.i - 1) === "to" || word(x.i - 1) === "at" && is("touch");
       const near = up.concat(down).find((y) => y.j === x.i || y.j + 1 === x.i && /^(?:a|by|another|about)$/.test(word(y.j)));
       if ((x.cash || x.points) && near && (side === null || /^(?:or|and) (?:more|higher|better|greater|up)$/.test(m.text)) && !toward) { eat(x); eat(near); eat(m); eatNeg(); return { add: (tagsOf(near).includes("up") ? 1 : -1) * x.v }; }
       if (near && !x.cash && side === null && !toward && x.v < 100) { eat(x); eat(near); eatNeg(); return { move: (tagsOf(near).includes("up") ? 1 : -1) * x.v / 100, dir: tagsOf(near).includes("up") ? "above" : "below", guess: "level" }; }
@@ -186,8 +195,13 @@ function frame(ctx, a, b, shared) {
     const last = whens.find((x) => x.when.text === "yesterday" && !used.has(x.j - 1)), edge = last && marks.find((y) => y.j <= last.i && last.i - y.j <= 1 && sideOf(y));
     if (edge) { const at = sideOf(edge); eat(edge); eat(last); range(edge.j, last.j).forEach((k) => used.add(k)); eatNeg(); return { move: 0, dir: turn(at) }; }
     const dbl = of("double")[0], half = of("halve")[0];
-    if (dbl || half) { eat(dbl || half); eatNeg(); return { move: dbl ? 1 : -0.5, dir: turn(dbl ? "above" : "below") }; }
-    if (up.length !== down.length && (up.length === 0 || down.length === 0)) { up.concat(down).forEach(eat); eatNeg(); return { move: 0, dir: turn(up.length ? "above" : "below") }; }
+    const tri = of("triple")[0];
+    if (dbl || tri || half) { eat(dbl || tri || half); eatNeg(); return { move: tri ? 2 : dbl ? 1 : -0.5, dir: turn(half && !dbl && !tri ? "below" : "above") }; }
+    if (up.length !== down.length && (up.length === 0 || down.length === 0)) {
+      const wild = !flipped && up.concat(down).some((m) => WILD.test(m.text)), rise = up.length > 0;
+      up.concat(down).forEach(eat); eatNeg();
+      return wild ? { move: rise ? 0.1 : -0.1, dir: rise ? "above" : "below", guess: "level" } : { move: 0, dir: turn(rise ? "above" : "below") };
+    }
     return null;
   }
 
@@ -202,24 +216,25 @@ function frame(ctx, a, b, shared) {
   }
 
   function odds() {
-    const chance = is("chance"), sided = is("above", "below", "between", "outside", "within", "either"), walled = is("wall") && !priced.length && !pcts.length && (names.length > 0 || carried.length > 0) && !past && (chance || (future || is("finish")) && (sided || is("touch", "stay"))), measured = is("measure", "iv", "gamma", "shortgamma", "smile", "sig") && !chance && !walled, group = is("wide") && !chance && !names.length;
+    const chance = is("chance"), sided = is("above", "below", "between", "outside", "within", "either"), walled = is("wall") && !priced.length && !pcts.length && (names.length > 0 || carried.length > 0) && !past && (chance || (future || is("finish") || whens.some((w) => !w.when.past && w.when.kind !== "today")) && (sided || is("touch", "stay"))), measured = is("measure", "iv", "gamma", "shortgamma", "smile", "sig") && !chance && !walled, group = is("wide") && !chance && !names.length;
     if (measured || group || is("moved") && !chance) return false;
-    const price = priced.length > 0, pct = pcts.length > 0, market = is("market") && !names.length, who = names.length ? names : market ? [{ t: MARKET, state: "assumed" }] : carried.slice(0, 1);
+    const price = priced.length > 0, pct = pcts.length > 0, market = !names.length && !lost.length && (is("market") || (chance || future) && !odd && !priced.length && !carried.length && (is("up") !== is("down") || pcts.length > 0) && !is("measure", "iv", "flow", "wide", "gamma", "report", "event", "macro") && !sector), who = names.length ? names : market ? [{ t: MARKET, state: "assumed" }] : carried.slice(0, 1);
     const up2 = is("up"), down2 = is("down"), only = names.length === 1 && priced.length === 1 && priced[0].kind === "price" && marks.length === 0 && range(a, b).every((k) => used.has(k) || GLUE.has(toks[k].w) || k === priced[0].i || whens.some((w) => k >= w.i && k < w.j));
-    const level1 = price && (only || sided || is("touch", "stay", "finish", "up", "down") || chance || is("strike") || priced.some((x) => x.kind === "span" || word(x.i - 1) === "to")) || pct && (chance || sided || is("up", "down", "move", "double", "halve") || who.length);
+    const level1 = price && (only || sided || is("touch", "stay", "finish", "up", "down") || chance || is("strike") || priced.some((x) => x.side || x.kind === "span" || word(x.i - 1) === "to")) || pct && (chance || sided || is("up", "down", "move", "double", "triple", "halve") || who.length);
     const tint = names.length > 0 && !past && !/^(?:is|are|was|were|did|do|does|how|hows|why|what|whats)$/.test(word(a)) && of("up", "down").some((m) => /^(?:green|red)$/.test(m.text)) && !is("measure", "iv", "flow", "wide"), overnight = names.length > 0 && (future || chance || is("finish")) && sided && whens.some((x) => x.when.text === "yesterday");
-    const swing = names.length > 0 && !past && (future || chance || whens.some((x) => x.when.from > today)) && (of("either").some((m) => /up or down|down or up/.test(m.text)) || up2 && down2) && !is("measure", "iv", "flow", "wide", "report", "move");
-    const toward = (future || chance) && is("up", "down", "double", "halve") && !past || tint || overnight || swing;
+    const swing = names.length > 0 && !past && (future || chance || whens.some((x) => x.when.from > today)) && (of("either").some((m) => /^(?:up or down|down or up|higher or lower|lower or higher|green or red|red or green)$/.test(m.text)) || up2 && down2) && !is("measure", "iv", "flow", "wide", "report", "move");
+    const ending = names.length > 0 && is("finish") && is("up", "down") && !past && !/^(?:how|hows|why|what|whats|where)$/.test(word(a)) && !is("measure", "iv", "flow", "wide");
+    const toward = (future || chance) && is("up", "down", "double", "triple", "halve") && !past || tint || overnight || swing || ending;
     if (!level1 && !toward && !walled || past && !chance && !overnight) return false;
-    if (chance && !price && !pct && is("report", "event", "macro", "drug") && !is("up", "down", "double", "halve")) return false;
+    if (chance && !price && !pct && is("report", "event", "macro", "drug") && !is("up", "down", "double", "triple", "halve")) return false;
     if (is("report") && !chance && !price && !pct) return false;
-    const l = walled ? atWall() : swing && !price && !pct ? (use("either", "up", "down"), { move: 0, dir: "above" }) : level();
+    const l = walled ? atWall() : swing && !price && !pct ? (use("either", "up", "down"), { move: 0, dir: null }) : level();
     if (!l) return false;
     use("chance", "finish", "strike", "price", "option", "market", "day"); of("define").forEach(eat);
     const report = of("report")[0]; let when = date();
     const edge = report ? /^(?:its|their|the|next|her|his)$/.test(word(report.i - 1)) ? word(report.i - 2) : word(report.i - 1) : "", near = /^(?:before|into|until|till|ahead|pre)$/.test(edge) || edge === "of" && word(report.i - 3) === "ahead";
     if (!when && report && (near || /^(?:after|on|over|through|by|post)$/.test(edge))) { eat(report); when = { kind: "report", from: today, to: null, aim: null, text: near ? "its report" : "after its report", how: near ? "before" : null }; range(Math.max(a, report.i - 3), report.i).filter((k) => /^(?:its|their|the|next|her|his|before|into|until|till|ahead|pre|of|after|on|over|through|by|post)$/.test(toks[k].w)).forEach((k) => used.add(k)); }
-    if (!when && (tint || overnight)) when = { kind: "today", from: today, to: today, aim: today, text: "today", how: null, guess: true };
+    if (!when && (tint || overnight || ending && !future && !chance)) when = { kind: "today", from: today, to: today, aim: today, text: "today", how: null, guess: true };
     const verb = l.stay ? (l.dir ? "stays" : "never touches") : l.touch ? "touches" : "finishes", said = l.touch || is("finish"), { also, ...one } = l;
     for (const n of who.length ? who : [null]) for (const price of also === undefined ? [one.price] : [one.price, also]) asks.push(ask("odds", { names: n ? [n] : [], when, verb, verbSaid: Boolean(said), ...one, ...(price === undefined ? {} : { price }) }));
     return true;
@@ -252,14 +267,14 @@ function frame(ctx, a, b, shared) {
   }
 
   function expected() {
-    const e = is("expected"), rep = of("report")[0], r = Boolean(rep), through = r && names.length === 1 && /^(?:after|into|over|through|around|on)$/.test(word(rep.i - 1)) && !hits.some((h) => h.i === rep.i - 1) && !is("iv", "value", "flow", "measure", "gamma", "smile");
+    const wide1 = names.length === 1 && !nums.length && !is("finish", "above", "below", "chance", "price") ? of("between").find((m) => /range/.test(m.text)) : null, dev = names.length === 1 && !is("chance") ? range(a, b).find((k) => /^(?:sd|sigma|deviation)$/.test(word(k)) && !used.has(k)) : undefined, e = is("expected") || Boolean(wide1) || dev !== undefined, rep = of("report")[0], r = Boolean(rep), through = r && names.length === 1 && /^(?:after|into|over|through|around|on)$/.test(word(rep.i - 1)) && !hits.some((h) => h.i === rep.i - 1) && !is("iv", "value", "flow", "measure", "gamma", "smile");
     if (!e && !(is("move") && r && names.length === 1) && !through) return false;
     if (!names.length && (wide || is("high", "low"))) return false;
     if (names.length > 1) return false;
-    use("expected", "move", "iv", "define"); of("move").forEach(eat);
-    if (r) { use("report"); if (names.length) use("high", "low", "value", "price"); if (through) used.add(rep.i - 1); }
+    use("expected", "move", "iv", "define"); if (wide1) eat(wide1); if (e && names.length) use("up", "down"); if (dev !== undefined) { used.add(dev); if (word(dev - 1) === "standard") used.add(dev - 1); const lead = word(dev - 1) === "standard" ? dev - 2 : dev - 1; if (/^(?:1|one|a)$/.test(word(lead))) used.add(lead); }
+    if (r) { use("report"); if (names.length) use("high", "low", "value", "price"); range(Math.max(a, rep.i - 3), rep.i).filter((k) => /^(?:after|into|over|through|around|on|it|they|when)$/.test(word(k)) && !hits.some((x) => k >= x.i && k < x.j)).forEach((k) => used.add(k)); }
     const h = r ? null : horizon(true);
-    asks.push(ask("move", { names: [one(MARKET)], report: r, h: r ? null : h ? h.h : 5, guess: !r && !(h && h.exact) ? "h" : r && !e && !is("move") ? "topic" : null }));
+    asks.push(ask("move", { names: who1(MARKET), report: r, h: r ? null : h ? h.h : 5, guess: !r && !(h && h.exact) ? "h" : r && !e && !is("move") ? "topic" : null }));
     return true;
   }
 
@@ -281,16 +296,20 @@ function frame(ctx, a, b, shared) {
     const size = !ms.length && of("wide").find((m) => /^(?:companies|company|names|stocks)$/.test(m.text)), big = size && of("high", "low").find((m) => /^(?:largest|biggest|smallest)$/.test(m.text) && m.j === size.i);
     if (big) { eat(big); eat(size); if (sectorHit) eat(sectorHit); asks.push(ask("rank", { column: "mcap", order: big.text === "smallest" ? "low" : "high", value: false, sector })); return true; }
     if (is("smile") && !ms.some((m) => tagsOf(m).includes("measure"))) return false;
+    const spread = ms.length === 2 && tagsOf(ms[0]).includes("iv") && val(ms[1], "measure") === "rv20" ? marks.find((x) => x.i >= ms[0].j && x.j <= ms[1].i && tagsOf(x).some((t) => t === "above" || t === "below")) : null;
+    if (spread) { ms.forEach(eat); eat(spread); use("wide", "high", "low"); if (sectorHit) eat(sectorHit); asks.push(ask("rank", { column: "vrp", order: tagsOf(spread).includes("below") ? "low" : "high", value: false, sector })); return true; }
     const priceless = sector && is("value") && !ms.length && !is("option");
     if (priceless) { const near = of("value")[0], order = tagsOf(near).includes("low") ? "low" : "high"; eat(near); eat(sectorHit); use("wide", "high", "low"); asks.push(ask("rank", { column: "iv30", order, value: true, sector, guess: "measure" })); return true; }
-    const valued = is("value") && is("option") && !ms.length;
-    if (valued && (wide || of("value").some((m) => SUPER.test(m.text)) || !/^(?:is|are|do|does)$/.test(word(a)))) ms = [of("option")[0]];
-    ms = ms.filter((m, i) => !(tagsOf(m).includes("iv") && ms.some((y, k) => k !== i && tagsOf(y).includes("measure") && y.tags[0][1] === "ivp")));
+    const valued = is("value") && is("option", "call", "put") && !ms.length && (is("option") || wide), sided = valued && !is("option");
+    if (valued && (wide || of("value").some((m) => SUPER.test(m.text)) || !/^(?:is|are|do|does)$/.test(word(a)))) ms = [of("option", "call", "put")[0]];
+    const led = (m) => marks.some((x) => x.j === m.i && tagsOf(x).some((t) => /^(?:low|high|value)$/.test(t)));
+    ms = ms.filter((m, i) => led(m) || !(tagsOf(m).includes("iv") && ms.some((y, k) => k !== i && tagsOf(y).includes("measure") && y.tags[0][1] === "ivp")));
     if (!ms.length) return false;
-    const predicate = !wide && !sector && !of("low", "high").some((m) => SUPER.test(m.text)) && (/^(?:is|are|do|does|how|hows|was|whats|what)$/.test(word(a)) || word(a) === "where" && !is("value", "up", "down")), level2 = ms.every((m) => tagsOf(m).some((t) => t === "iv" || t === "option") || tagsOf(m).includes("measure") && VOL_KEYS.has(val(m, "measure")));
-    if (level2 && !wide && !sector && word(a) !== "where" && !(!predicate && ms.some((m) => tagsOf(m).includes("measure") && val(m, "measure") === "dIv1d")) && (predicate || !is("low", "high", "value"))) return false;
-    if (ms.every((m) => tagsOf(m).includes("gamma") && !tagsOf(m).includes("shortgamma")) && predicate && !is("wide")) return false;
-    const shift = (m) => (tagsOf(m).includes("iv") ? marks.find((x) => !x.done && (x.j === m.i || x.i === m.j || x.i === m.j + 1 && GLUE.has(word(m.j))) && (tagsOf(x).some((t) => t === "up" || t === "down") && !tagsOf(x).some((t) => t === "high" || t === "low") || /^change/.test(x.text))) : null);
+    const bound = marks.find((m) => tagsOf(m).some((t) => t === "above" || t === "below") && nums.some((x) => /^(?:price|pct|count)$/.test(x.kind) && x.i >= m.j && x.i - m.j <= 1)), end = bound ? (tagsOf(bound).includes("below") ? "low" : "high") : null;
+    const predicate = !wide && !sector && !bound && !of("low", "high").some((m) => SUPER.test(m.text)) && (/^(?:is|are|do|does|how|hows|was|whats|what)$/.test(word(a)) || word(a) === "where" && !is("value", "up", "down")), level2 = ms.every((m) => tagsOf(m).some((t) => t === "iv" || t === "option") || tagsOf(m).includes("measure") && VOL_KEYS.has(val(m, "measure")));
+    if (level2 && !wide && !sector && !bound && word(a) !== "where" && !(!predicate && ms.some((m) => tagsOf(m).includes("measure") && val(m, "measure") === "dIv1d")) && (predicate || !is("low", "high", "value"))) return false;
+    if (ms.every((m) => (tagsOf(m).includes("gamma") && !tagsOf(m).includes("shortgamma")) || tagsOf(m).includes("shortgamma") && is("market")) && predicate && !is("wide")) return false;
+    const shift = (m) => (tagsOf(m).includes("iv") ? marks.find((x) => !x.done && (x.j === m.i || x.i === m.j || x.i === m.j + 1 && GLUE.has(word(m.j)) || x.j === m.i - 1 && /^(?:in|of)$/.test(word(x.j))) && (tagsOf(x).some((t) => t === "up" || t === "down") && !tagsOf(x).some((t) => t === "high" || t === "low") || /^change/.test(x.text))) : null);
     const h = is("expected") && !is("measure") ? horizon() : null;
     const seen = new Set(), when = today1();
     for (const m of ms) {
@@ -304,10 +323,10 @@ function frame(ctx, a, b, shared) {
       }
       if (seen.has(column)) { eat(m); continue; }
       seen.add(column);
-      const same = ms.filter((x) => x === m || tagsOf(x).includes("measure") && tag.includes("measure") && val(x, "measure") === column).map((x) => x.text).join(" "), own = /oversold|put heavy|insiders? selling|inverted|backwardat|crush|falling|down$/.test(same) ? "low" : /overbought|call heavy|contango|heavily|insiders? buying|squeeze|rising|up$|spike|jump|pop$|movers/.test(same) ? "high" : null;
-      const order = short ? "low" : own || (near ? near.order : "high");
+      const same = ms.filter((x) => x === m || tagsOf(x).includes("measure") && tag.includes("measure") && val(x, "measure") === column).map((x) => x.text).join(" "), own = /oversold|put heavy|insiders? (?:selling|sellers|sales)|inverted|backwardat|crush|falling|down$/.test(same) ? "low" : /overbought|call heavy|contango|heavily|insiders? buying|squeeze|rising|up$|spike|jump|pop$|movers/.test(same) ? "high" : null;
+      const order = short ? "low" : own || (near ? near.order : end || "high");
       eat(m); if (near) eat(near.mark);
-      asks.push(ask("rank", { column, order, value: Boolean(near && near.value && column === "iv30" && !tag.includes("expected")), sector, when: null, ...(tag.includes("expected") ? { move: h ? h.h : 5, guess: h && h.exact ? null : "h" } : {}) }));
+      asks.push(ask("rank", { column, order, value: Boolean(near && near.value && column === "iv30" && !tag.includes("expected")), sector, when: null, ...(sided ? { guess: "measure" } : {}), ...(tag.includes("expected") ? { move: h ? h.h : 5, guess: h && h.exact ? null : "h" } : {}) }));
       if (asks.length >= 2) break;
     }
     if (when) asks.forEach((q) => { q.when = when; });
@@ -328,9 +347,11 @@ function frame(ctx, a, b, shared) {
     if (names.length || lost.length || is("sectors") && !sector || is("iv", "smile", "gamma", "shortgamma", "expected", "ledger", "tide", "event", "report")) return false;
     if (of("measure").some((m) => !/^(?:sig|chg)$/.test(val(m, "measure")))) return false;
     if (!is("moved") && is("move") && !is("up", "down", "high", "low", "measure") && whens.some((x) => x.when.past) && word(a) === "moves") { use("move"); asks.push(ask("moves", { side: "both", k: 2, guess: "k", when: date({ past: true, nodte: true }) })); return true; }
-    const sig = of("measure").some((m) => val(m, "measure") === "sig"), dirs = is("up") !== is("down") ? (is("up") ? "up" : "down") : "both", most = is("high") && !sig, asked = is("moved") || is("gainers") || sig && is("up", "down", "move") || is("up", "down") && (is("wide") || /^(?:what|which|who|whats)$/.test(word(a))) || is("measure") && of("measure").some((m) => val(m, "measure") === "chg");
+    const plural = of("move").some((m) => m.text === "moves") && !is("chance") && !future;
+    const sig = of("measure").some((m) => val(m, "measure") === "sig"), dirs = is("up") !== is("down") ? (is("up") ? "up" : "down") : "both", most = is("high") && !sig, asked = is("moved") || is("gainers") || plural || sig && is("up", "down", "move") || is("up", "down") && (is("wide") || /^(?:what|which|who|whats)$/.test(word(a))) || is("measure") && of("measure").some((m) => val(m, "measure") === "chg");
     if (!asked) return false;
-    const gain = of("gainers")[0];
+    const gain = of("gainers")[0], ends = new Set(of("gainers").map((m) => val(m, "gainers")));
+    if (ends.size === 2) { use("gainers", "wide", "high", "low"); if (sectorHit) eat(sectorHit); const when = today1(); for (const order of ["high", "low"]) asks.push(ask("rank", { column: "chg", order, sector, when })); return true; }
     if (gain || pcts.length || most && dirs !== "both" || sector || of("measure").some((m) => val(m, "measure") === "chg")) {
       const order = gain ? val(gain, "gainers") : dirs === "down" ? "low" : is("low") && !is("high") ? "low" : "high";
       use("gainers", "up", "down", "moved", "high", "low", "wide", "move"); of("measure").filter((m) => val(m, "measure") === "chg").forEach(eat); if (sectorHit) eat(sectorHit);
@@ -347,7 +368,7 @@ function frame(ctx, a, b, shared) {
     const list = names.length === 1 && is("compare") && pronoun && carried.length && carried[0].t !== names[0].t ? [carried[0], names[0]] : names.length === 1 && is("compare") && is("market") && names[0].t !== MARKET ? [names[0], { t: MARKET, state: "assumed" }] : names;
     if (list.length < 2) return false;
     const topic = is("gamma", "shortgamma") ? "gamma" : is("smile") ? "smile" : is("iv", "value") || of("measure").some((m) => VOL_KEYS.has(val(m, "measure"))) ? "vol" : is("report") ? "report" : is("flow", "call", "put") ? "flow" : is("partners") ? "partners" : null;
-    use("compare", "price", "all", "wide", "high", "low", "lead"); if (!nums.length) use("above", "below"); if (list !== names) use("market"); if (!nums.length) use("between");
+    use("compare", "price", "all", "wide", "high", "low", "lead"); of("measure").filter((m) => /^(?:si|mcap|chg|tilt)$/.test(val(m, "measure"))).forEach(eat); if (!nums.length) use("above", "below"); if (list !== names) use("market"); if (!nums.length) use("between");
     ({ gamma: () => use("gamma", "shortgamma"), smile: () => { use("smile", "steep"); }, vol: () => { use("iv", "value", "option"); if (!nums.length) use("up", "down"); of("measure").filter((m) => VOL_KEYS.has(val(m, "measure"))).forEach(eat); }, report: () => use("report"), flow: () => use("flow", "call", "put", "option"), partners: () => use("partners") }[topic] || (() => use("up", "down", "move")))();
     asks.push(ask("compare", { names: list, topic, right: topic === "flow" ? right : null, when: topic === "smile" ? date() : null }));
     return true;
@@ -355,16 +376,16 @@ function frame(ctx, a, b, shared) {
 
   function gamma() {
     if (!is("gamma", "shortgamma")) return false;
-    const who = one(MARKET), wall = of("wall")[0] || null;
+    const who = who1(MARKET), top = is("strike") && is("high") && !is("wall"), wall = of("wall")[0] || null; if (top) use("strike", "high");
     use("gamma", "shortgamma", "market"); if (is("wall") && !nums.length) use("above", "below", "touch", "stay", "price"); of("define").forEach(eat); of("high", "low").filter((m) => /^(?:long|short)/.test(m.text)).forEach(eat);
-    asks.push(ask("gamma", { names: [who], ...(wall ? { level: val(wall, "wall") } : {}) }));
+    asks.push(ask("gamma", { names: who, ...(wall ? { level: val(wall, "wall") } : top ? { level: "peak" } : {}) }));
     return true;
   }
 
   function smile() {
     if (!is("smile") || !names.length && !carried.length && is("high", "low", "wide") || sector) return false;
     use("smile", "steep", "iv", "option", "market"); of("define").forEach(eat); if (names.length) use("call", "put");
-    asks.push(ask("smile", { names: [one(MARKET)], when: date() }));
+    asks.push(ask("smile", { names: who1(MARKET), when: date() }));
     return true;
   }
 
@@ -373,7 +394,7 @@ function frame(ctx, a, b, shared) {
     else if (!is("partners")) return false;
     const who = one();
     if (!who) return false;
-    use("partners", "wide", "move");
+    use("partners", "wide", "move", "high");
     asks.push(ask("partners", { names: [who] }));
     return true;
   }
@@ -386,16 +407,25 @@ function frame(ctx, a, b, shared) {
       return true;
     }
     if (!is("iv", "value") && !own.length) return false;
+    const on = names.length === 1 && is("iv") && !own.length && !is("value", "high", "low", "compare") ? whens.find((w) => !w.when.past && !w.when.dte && !(w.when.kind === "today")) : null;
+    if (on) { use("iv", "option", "define"); asks.push(ask("smile", { names: [names[0]], when: date(), guess: "topic" })); return true; }
     if (!names.length && is("value") && !is("iv", "option") && !own.length && !carried.length && !is("market")) return false;
     const judged = is("value") || is("high", "low") && !own.length;
     const bare = !is("iv", "option") && !own.length;
     use("iv", "value", "option", "market"); own.forEach(eat); of("high", "low", "compare", "above", "define").forEach((m) => { if (!tagsOf(m).includes("compare") || own.length || is("iv")) eat(m); });
-    asks.push(ask("vol", { names: [one(MARKET)], judged, guess: bare ? "topic" : null }));
+    asks.push(ask("vol", { names: who1(MARKET), judged, guess: bare ? "topic" : null }));
+    return true;
+  }
+
+  function sectorFlow() {
+    if (names.length || lost.length || !sector || right !== null || !is("flow") || is("measure", "iv", "high", "low", "mood") || of("flow").some((m) => !/^(?:flow|flows|net premium|positioning|options flow|option flow)$/.test(m.text))) return false;
+    use("flow", "wide", "option", "market", "sectors"); eat(sectorHit);
+    asks.push(ask("sectors", { sector, when: date({ past: true, nodte: true }) }));
     return true;
   }
 
   function flagged() {
-    if (!is("flow") && !is("call", "put") || is("struct") && !names.length) return false;
+    if (!is("flow") && !is("call", "put") && !(names.length && is("mood") && is("option")) || is("struct") && !names.length) return false;
     const which = right === null ? null : right === "C" ? "calls" : "puts";
     use("flow", "option", "wide", "high", "define"); if (names.length) use("mood"); if (which || is("call") && is("put") && !range(a, b).some((k) => toks[k].w === "ratio")) use("call", "put"); if (sectorHit) eat(sectorHit);
     asks.push(ask("flagged", { names: names.slice(0, 1), right: which, sector, when: date({ past: true, nodte: true }) }));
@@ -404,8 +434,9 @@ function frame(ctx, a, b, shared) {
 
   function reports() {
     if (!is("report")) return false;
-    use("report", "define"); if (is("wide")) use("wide");
-    if (names.length || !wide && pronoun && carried.length) { asks.push(ask("report", { names: [one()], when: date({ nodte: true }) })); return true; }
+    const rep = of("report")[0], hinge = rep.i - 1;
+    use("report", "define"); if (is("wide")) use("wide"); if (names.length || carried.length) use("history"); if (/^(?:until|till|to)$/.test(word(hinge)) || names.length && /^(?:until|till)$/.test(word(hinge - 1))) { used.add(hinge); used.add(hinge - 1); } if (names.length && is("advice") && HINGE.test(word(hinge))) used.add(hinge);
+    if (names.length || !wide && carried.length && (pronoun || shared.names.length || mine)) { asks.push(ask("report", { names: [one()], when: date({ nodte: true }) })); return true; }
     const slot = of("slot")[0], night = !slot && range(a, b).some((k) => toks[k].w === "tonight");
     eat(slot); eat(sectorHit);
     asks.push(ask("reports", { sector, time: slot ? val(slot, "slot") : night ? "amc" : null, when: date({ past: true, nodte: true }) }));
@@ -460,7 +491,7 @@ function frame(ctx, a, b, shared) {
   const simple = (kind, tags, also, o = {}) => () => {
     if (names.length || lost.length || !is(...tags) || kind === "market" && subject && !is("market")) return false;
     use(...tags, ...also, "define", "wide", "all", "price"); if (o.sector && sectorHit) eat(sectorHit);
-    asks.push(ask(kind, { ...(o.sector ? { sector } : {}), when: o.when === false ? null : date({ past: true, nodte: true }) }));
+    asks.push(ask(kind, { ...(o.sector ? { sector } : {}), when: o.today ? today1() : date({ past: true, nodte: true }) }));
     return true;
   };
 
@@ -473,7 +504,7 @@ function frame(ctx, a, b, shared) {
     if (!key) return false;
     const on = names[0] && names[0].i > a && /^(?:on|for|in|of|at)$/.test(word(names[0].i - 1)) ? names[0] : null, own = /^(?:iv30|ivp|ivrank|vrp|skew|px|gex|move\w*|impliedT|gammaT|report|erImplied|tide|odds|si|flip|callWall|putWall|pain)$/.test(hit.key);
     if (names.length && !strong() && own) return false;
-    if (!names.length && !strong() && (whens.length || /^(?:tide|px)$/.test(hit.key) || is("high", "low", "value", "wide"))) return false;
+    if (!names.length && !strong() && (shared.names.length && own || whens.length || /^(?:tide|px)$/.test(hit.key) || is("high", "low", "value", "wide"))) return false;
     if (names.length && !on && !strong()) return false;
     marks.forEach((m) => { if (hit.words.some((w) => m.text.split(" ").includes(w))) eat(m); }); use("define", "all");
     range(a, b).forEach((k) => { if (hit.words.includes(toks[k].w)) used.add(k); });
@@ -484,8 +515,13 @@ function frame(ctx, a, b, shared) {
   function plain() {
     if (!names.length && !((pronoun || is("day")) && carried.length && !is("market", "sectors") && !sector)) return false;
     if (!names.length && marks.some((m) => m.tags.some(([t]) => /^(?:advice|struct|high|low|above|below)$/.test(t)))) return false;
-    use("price", "all", "up", "down", "either", "move", "mood", "day", "define", "moved", "market", "new"); of("high", "low").filter((m) => tagsOf(m).some((t) => t === "up" || t === "down")).forEach(eat);
-    asks.push(ask("name", { names: [one()], when: date({ past: true, nodte: true }) }));
+    const who = one(); if (!who) return false;
+    const claim = priced.length > 0 || pcts.length > 0 || is("double", "triple", "halve"), day = whens.find((w) => !w.when.past && w.when.kind !== "today" && !w.when.dte), asking = /^(?:how|hows|where|wheres|what|whats)$/.test(word(a));
+    const calm = (m) => !tagsOf(m).includes("cause") && !(claim && tagsOf(m).some((t) => t === "up" || t === "down")) && !WILD.test(m.text);
+    of("price", "all", "up", "down", "either", "move", "mood", "day", "define", "moved", "market", "new").filter(calm).forEach(eat); if (asking && !claim) use("finish", "stay"); use("history");
+    const rest = range(a, b).some((k) => !used.has(k) && !GLUE.has(toks[k].w) && !QUIET.has(toks[k].w) && !(day && k >= day.i && k < day.j));
+    if (day && !rest && !is("up", "down", "finish")) { const h = horizon(true); if (h && h.exact) { asks.push(ask("move", { names: [who], report: false, h: h.h, guess: "topic" })); return true; } }
+    asks.push(ask("name", { names: [who], when: today1() }));
     return true;
   }
 
@@ -499,7 +535,7 @@ function frame(ctx, a, b, shared) {
   const broken = negs.length > 0;
   let nothing = false;
   const last = () => { nothing = true; return termOnly(); };
-  const steps = [contract, structure, odds, termOnly, board, define, crushed, beta, expected, pair, moves, rank, simple("ledger", ["ledger"], ["flow", "call", "put", "high"]), partners, gamma, smile, names.length && is("report") && !is("iv", "value", "measure") ? reports : () => false, vol, names.length ? () => false : events, reports, simple("tide", ["tide"], ["market", "flow"]), is("sectors") && !names.length && !sector ? simple("sectors", ["sectors"], ["high", "low", "market", "up", "down", "flow", "mood", "lead", "gainers", "option"], { sector: true }) : () => false, flagged, names.length ? events : () => false, simple("notes", ["notes"], ["day"]), simple("sectors", ["sectors"], ["high", "low", "market", "up", "down", "flow", "mood", "lead", "gainers"], { sector: true }), sectorOnly, simple("market", ["market", "day"], ["mood", "up", "down", "new", "all", "move", "moved"]), plain, last];
+  const steps = [contract, structure, odds, termOnly, board, define, crushed, beta, expected, pair, moves, rank, simple("ledger", ["ledger"], ["flow", "call", "put", "high"], { today: true }), partners, gamma, smile, names.length && is("report") && !is("iv", "value", "measure") ? reports : () => false, vol, names.length ? () => false : events, reports, simple("tide", ["tide"], ["market", "flow"]), is("sectors") && !names.length && !sector ? simple("sectors", ["sectors"], ["high", "low", "market", "up", "down", "flow", "mood", "lead", "gainers", "option"], { sector: true }) : () => false, sectorFlow, flagged, names.length ? events : () => false, simple("notes", ["notes"], ["day"]), simple("sectors", ["sectors"], ["high", "low", "market", "up", "down", "flow", "mood", "lead", "gainers"], { sector: true }), sectorOnly, simple("market", ["market", "day"], ["mood", "up", "down", "new", "all", "move", "moved"]), plain, last];
   for (const step of steps) {
     const before = new Set(used), n = asks.length;
     if (broken && ![contract, structure, odds].includes(step)) continue;
@@ -508,7 +544,7 @@ function frame(ctx, a, b, shared) {
   }
   if (!asks.length) asks.push(ask("none", {}));
   if (names.length && names[0].i === a + 1 && word(a) === "open") used.add(a);
-  if (/^(?:rank|moves|board|flagged|reports|sectors)$/.test(asks[0].kind)) for (const x of nums) if (!used.has(x.i) && x.v <= 50 && Number.isInteger(x.v) && /^(?:top|best|worst|first|bottom|biggest|largest|highest|lowest|richest|cheapest)$/.test(word(x.i - 1))) eat(x);
+  if (/^(?:rank|moves|board|flagged|reports|sectors)$/.test(asks[0].kind)) for (const x of nums) if (!used.has(x.i) && x.v <= 50 && Number.isInteger(x.v) && /^(?:top|best|worst|first|bottom|biggest|largest|highest|lowest|richest|cheapest)$/.test(word(x.i - 1)) || marks.some((m) => m.i === x.j && tagsOf(m).some((t) => /^(?:high|low|value)$/.test(t)))) { eat(x); marks.filter((m) => m.j === x.i && /^(?:top|bottom|best|worst)$/.test(m.text)).forEach(eat); }
   if (sectorHit && SECTOR_PARTS.has(sectorHit.text)) for (const q of asks) if (q.sector === sector) q.part = sectorHit.text;
   const none = asks[0].kind === "none";
   for (const n of none ? [] : names) if (n.i !== undefined && !asks.some((q) => q.names.some((x) => x.t === n.t))) for (const k of range(n.i, n.j)) used.delete(k);
