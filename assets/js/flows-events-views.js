@@ -428,7 +428,7 @@
       host.classList.toggle("is-split", split > 0);
       pane.evT = [];
       const next = () => { const [a, b] = pane.evT; if (b) b.set(onwards(pane.evRows, a.shown)); };
-      for (let i = 0; i < (split || 1); i++) { const at = split ? h("div", { class: "bx-b" }) : host; if (split) host.append(at); pane.evT.push(T.table(at, { ...o, label, get fill() { return o.brief || split || B.flow() ? null : [24, wide ? 40 : 32]; }, get scroll() { return !!o.brief || B.flow(); }, fit: split && !i ? next : count })); }
+      for (let i = 0; i < (split || 1); i++) { const at = split ? h("div", { class: "bx-b" }) : host; if (split) host.append(at); pane.evT.push(T.table(at, { ...o, label, get fill() { return o.brief || B.flow() ? null : split ? (o.row ? [o.row(), o.row()] : null) : [24, wide ? 40 : 32]; }, get scroll() { return !!o.brief || B.flow(); }, fit: split && !i ? next : count })); }
     }
     pane.evT[0].set(cap ? rows.slice(0, cap) : rows);
   }
@@ -445,8 +445,9 @@
       due.addEventListener("click", (e) => { const r = under(e); if (r) location.assign(openName(r)); });
       host.replaceChildren(due, h("div", { class: "bx-b ev-due-l" }));
     }
-    const list = due.nextElementSibling, need = Math.ceil(S.model.fda.length / 2) * 26 + 28;
-    list.style.flex = B.WIDE.matches ? "0 0 " + Math.max(180, Math.min(need, host.clientHeight - 300)) + "px" : "";
+    const list = due.nextElementSibling, n = S.model.fda.length, lines = n < 25 ? n : Math.ceil(n / 2);
+    due.evRow = Math.floor(clamp((host.clientHeight * 0.46 - 28) / lines, 26, 34));
+    list.style.flex = B.WIDE.matches ? "0 0 " + Math.max(180, Math.min(lines * due.evRow + 28, host.clientHeight - 300)) + "px" : "";
     return list;
   }
   function drawDue(el, W, H) {
@@ -465,22 +466,25 @@
     }
     el.evAt = (x, y) => { let best = null, near = 13; for (const q of at) { const d = q.r.fixed ? Math.hypot(q.a - x, q.y - y) - 3 : Math.hypot(Math.max(q.a - x, 0, x - q.b), q.y - y); if (d < near) { near = d; best = q.r; } } return best; };
     for (const q of at) {
-      const drug = q.r.fixed && !slim && q.r.drug && q.r.drug.length < 22 ? "  " + q.r.drug : "", w = (q.r.t.length * 7.8 + drug.length * 5.9) * (slim ? 1.18 : 1), right = (q.r.fixed ? q.a : q.b) + 9, id = q.r.t + Math.round(q.y);
+      const full = !slim && q.r.drug && q.r.drug.length < 22 ? "  " + q.r.drug : "", right = (q.r.fixed ? q.a : q.b) + 9, id = q.r.t + Math.round(q.y);
       if (told.has(id)) continue;
-      const spots = [[right, q.y - 6], ...(q.r.fixed ? [[q.a - 9 - w, q.y - 6], [q.a - w / 2, q.y - 22], [q.a - w / 2, q.y + 9]] : [])], clear = (over) => spots.find(([x, y]) => x > x0 && x + w < x1 && y > 0 && y + 12 < y1 && !over.some((b) => x < b[2] && x + w > b[0] && y < b[3] && y + 12 > b[1])), hit = clear(taken.concat(lines)) || (q.r.fixed ? clear(taken) : null);
-      if (!hit) continue;
-      told.add(id);
-      taken.push([hit[0], hit[1], hit[0] + w, hit[1] + 12]);
-      const line = s("text", { class: q.r.fixed ? "bx-n1 is-over-line" : "lx-tx-3", x: f1(hit === spots[1] ? hit[0] + w : hit[0]), y: f1(hit[1] + 10), "text-anchor": hit === spots[1] ? "end" : null }, g);
-      line.append(q.r.t);
-      if (drug) s("tspan", { class: "lx-tx-3", dx: 6, text: drug.trim() }, line);
+      for (const drug of q.r.fixed ? [full] : full && W > 1000 ? [full, ""] : [""]) {
+        const w = (q.r.t.length * 7.8 + drug.length * 5.9) * (slim ? 1.18 : 1), spots = [[right, q.y - 6], ...(q.r.fixed ? [[q.a - 9 - w, q.y - 6], [q.a - w / 2, q.y - 22], [q.a - w / 2, q.y + 9]] : [])], clear = (over) => spots.find(([x, y]) => x > x0 && x + w < x1 && y > 0 && y + 12 < y1 && !over.some((b) => x < b[2] && x + w > b[0] && y < b[3] && y + 12 > b[1])), hit = clear(taken.concat(lines)) || (q.r.fixed ? clear(taken) : null);
+        if (!hit) continue;
+        told.add(id);
+        taken.push([hit[0], hit[1], hit[0] + w, hit[1] + 12]);
+        const line = s("text", { class: q.r.fixed ? "bx-n1 is-over-line" : "lx-tx-3", x: f1(hit === spots[1] ? hit[0] + w : hit[0]), y: f1(hit[1] + 10), "text-anchor": hit === spots[1] ? "end" : null }, g);
+        line.append(q.r.t);
+        if (drug) s("tspan", { class: "lx-tx-3", dx: 6, text: drug.trim() }, line);
+        break;
+      }
     }
   }
 
   function paintFda() {
     const f = S.events.fda || {}, rows = S.model.fda;
     if (!rows.length) { B.absent(hostOf("evFdaB"), f.status === "ok" ? "No FDA date falls in the window." : "The FDA calendar was not read tonight."); return; }
-    listOf("evFda", "FDA dates", rows, { key: (r) => r.key, cols: fdaCols, href: openName, said: fdaSaid, axis: fdaAxis, phone: 12, host: fdaHost });
+    listOf("evFda", "FDA dates", rows, { key: (r) => r.key, cols: fdaCols, href: openName, said: fdaSaid, axis: fdaAxis, phone: 12, host: fdaHost, row: () => due.evRow });
     L.stage(due, drawDue);
     $("evFda").evNote = "windows as the feed states them";
     B.rest($("evFdaM"), !B.roomy() ? "up: company value" : "up: company value; light: a named day; line: a stated window" + (known(f.noOptions) && f.noOptions ? MID + f.noOptions + " names without options left out" : ""));

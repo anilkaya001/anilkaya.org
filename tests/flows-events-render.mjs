@@ -256,7 +256,9 @@ async function after(o, w = W) {
   bad.is(rows.length + await leftOf(o.page, "#evJst"), want.length, "every one with a stored move has a row or is counted on the button");
   bad.is(await o.page.textContent("#evJstM"), "five sessions to " + day(SESSION) + (later.length > later.filter((r) => r.v !== null).length ? MID + later.filter((r) => r.v === null).length + " more reported without a stored close" : ""), "and the names left out are counted");
   rows.forEach((r, i) => {
-    const x = want[i], c = C[x.t] && C[x.t].c;
+    const x = want[i];
+    if (!x) return bad.that(false, "a row for a name nobody told of: " + r.t.text);
+    const c = C[x.t] && C[x.t].c;
     bad.is([r.d.text, r.v.text, r.i.text, r.q.text], [day(PAST[PAST.length - 1 - x.ago]), pct(x.v, 1, true), x.im === null ? DASH : both(x.im, 1), x.z === null ? DASH : px(x.z, 2) + "\u00d7"], x.t + " prints the session it reacted in, its move and what was implied");
     if (x.im === null) bad.is([r.i.title, r.q.title], x.ago ? [LATER, LATER] : ["The feed gave no implied move", "The feed gave no implied move"], x.t + " says why nothing was implied");
     if (r.z) bad.is(r.z.text, x.z === null ? DASH : pct(past.filter((q) => q < x.z).length / past.length, 0), x.t + " is placed among the past reports");
