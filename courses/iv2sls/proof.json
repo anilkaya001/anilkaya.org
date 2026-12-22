@@ -1,0 +1,11 @@
+{"v":1,"by":"Pyodide 0.26.4, Python 3.12.1, numpy 1.26.4, scipy 1.12.0, pandas 2.2.0, statsmodels 0.14.2, matplotlib 3.5.2","stages":{
+"iv2sls-2sls-03":{"h":"9500a22a8b5d4c0e5d99","out":"true beta1            = 2.000\nOLS    beta1_hat      = 2.846   SE 0.045  (biased up)\nmanual 2-stage beta1  = 2.145   (SE here is WRONG: 0.129)\nIV2SLS beta1_hat      = 2.145   SE 0.073  (consistent, correct SE)","ms":163,"figs":1,"fig":"8bb3fb305a09e55a46c8","figBytes":6674},
+"iv2sls-2sls-04":{"h":"65eb429033ebe9509b47","at":4,"out":"","ms":103,"figs":1,"fig":"389f03c453568adf55a2","figBytes":5080},
+"iv2sls-diagnostics-03":{"h":"549654789544158b289a","out":"   pi   first-F   2SLS b1      SE\n 0.05       7.0      3.65    0.67  <-- weak (F<10)\n 0.10       6.3      1.09    1.16  <-- weak (F<10)\n 0.30      45.2      2.43    0.30\n 0.80     318.1      1.98    0.12\n 1.50    1167.7      2.00    0.06","ms":274,"figs":1,"fig":"5c685a747e7533406059","figBytes":10014},
+"iv2sls-diagnostics-04":{"h":"bfd0feab095cdcba5d43","at":4,"out":"","ms":148,"figs":1,"fig":"e0e6572c4415ad7231fa","figBytes":5374},
+"iv2sls-diagnostics-05":{"h":"a822e3cd78176813dcdc","out":"2SLS beta1_hat = 2.022  (true 2)\nSargan J = 0.162  dof=1  p-value = 0.687\nlarge p-value -> no evidence against instrument validity (good)\n\nwith z2 invalid:  J = 170.84  p-value = 0.000  -> test REJECTS validity","ms":161},
+"iv2sls-instruments-03":{"h":"1a0320cea95dd594607c","out":"corr(z, x)  = 0.631  <- relevance: should be far from 0\ncorr(z, u)  = 0.054  <- exclusion: should be ~ 0\ncorr(x, u)  = 0.557  <- x IS endogenous (nonzero)","ms":213,"figs":1,"fig":"2f69ccfcd9917a9da9dd","figBytes":152101},
+"iv2sls-instruments-04":{"h":"1d317d39b138e0fb7738","at":4,"out":"","ms":39,"figs":1,"fig":"4126c7ac794b005179dc","figBytes":82233},
+"iv2sls-why-ols-fails-03":{"h":"896bf88ae35ee11466a6","out":"n=   50   OLS beta1_hat = 3.410   (true = 2.000)\nn=  100   OLS beta1_hat = 3.637   (true = 2.000)\nn=  200   OLS beta1_hat = 3.572   (true = 2.000)\nn=  500   OLS beta1_hat = 3.432   (true = 2.000)\nn= 1000   OLS beta1_hat = 3.487   (true = 2.000)\nn= 2000   OLS beta1_hat = 3.524   (true = 2.000)","ms":280,"figs":1,"fig":"d6b3620ac511aebe0870","figBytes":6915},
+"iv2sls-why-ols-fails-04":{"h":"7e74f742b7f6e2cb581d","at":4,"out":"","ms":428,"figs":1,"fig":"3f49707d9d3d67950318","figBytes":106526}
+}}

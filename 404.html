@@ -3,34 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>404 — In Econometrics We Trust</title>
+  <title>This page is an outlier | Anıl Kaya</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#0a0a08">
+  <meta name="theme-color" content="#07080b">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
+  <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=428" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/base.css?v=546">
-  <link rel="stylesheet" href="/assets/css/ground.css?v=546">
-  <style>
-    .center { min-height: 100svh; display: grid; place-items: center; text-align: center; padding: var(--pad); }
-    .center h1 {
-      font-size: clamp(4rem, 18vw, 11rem); line-height: 0.9; font-weight: 700;
-      background: linear-gradient(150deg, var(--gold-celadon), var(--gold-harvest), var(--gold-mystic));
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .center p { color: var(--ink-dim); margin-top: 1rem; }
-    .center a { margin-top: 1.6rem; display: inline-block; }
-  </style>
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <link rel="expect" href="#main" blocking="render">
+  <link rel="stylesheet" href="/assets/css/site.css?v=547">
+  <link rel="stylesheet" href="/assets/css/site-read.css?v=547">
+  <script src="/assets/js/site.js?v=547" defer></script>
+  <script src="/assets/js/outlier.js?v=547" defer></script>
 </head>
 <body>
-  <canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="/assets/js/flows-glass.js?v=546"></canvas>
-  <main class="center">
-    <div>
-      <h1>404</h1>
-      <p>This estimate did not converge — the page you wanted isn’t here.</p>
-      <a href="/">← Back to anilkaya.org</a>
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
+    <nav class="pill" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/lab/">Lab</a>
+      <a href="/flows/">Flows</a>
+      <a href="/articles/">Articles</a>
+    </nav>
+    <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="ol" id="outlier">
+      <div class="ol-say">
+        <h1 class="hero-t">This page is an outlier.</h1>
+        <p class="lead">Nothing stands at this address.</p>
+        <p class="btns"><a class="btn" href="/lab/">Open the Lab</a> <a class="btn btn--quiet" href="/">Go home</a></p>
+      </div>
+      <div class="ol-sky" style="--pages:23;--at:4;--d:6">
+        <div class="ol-line" aria-hidden="true"></div>
+        <ol class="ol-pages" aria-label="Every page that exists">
+          <li style="--i:0"><a href="/" data-also="index home main default"><span>Home</span></a></li>
+          <li style="--i:1"><a href="/articles/"><span>Articles</span></a></li>
+          <li style="--i:2"><a href="/flows/"><span>Flows</span></a></li>
+          <li style="--i:3"><a href="/flows/about/"><span>About Flows</span></a></li>
+          <li class="is-near" style="--i:4"><a href="/lab/" data-said="the Lab"><span>Lab</span></a></li>
+          <li style="--i:5"><a href="/lab/placement/" data-also="level test diagnostic"><span>Placement</span></a></li>
+          <li style="--i:6"><a href="/lab/statistical-foundations-simulation-asymptotics/" data-also="foundations statistics probability bootstrap"><span>Statistical Foundations</span></a></li>
+          <li style="--i:7"><a href="/lab/ordinary-least-squares/" data-also="ols regression"><span>Ordinary Least Squares</span></a></li>
+          <li style="--i:8"><a href="/lab/instrumental-variables-2sls/" data-also="iv 2sls iv2sls instruments"><span>Instrumental Variables</span></a></li>
+          <li style="--i:9"><a href="/lab/difference-in-differences/" data-also="did"><span>Difference-in-Differences</span></a></li>
+          <li style="--i:10"><a href="/lab/vector-autoregression/" data-also="var irf"><span>Vector Autoregression</span></a></li>
+          <li style="--i:11"><a href="/lab/panel-fixed-random-effects/" data-also="panel fe re"><span>Panel Data</span></a></li>
+          <li style="--i:12"><a href="/lab/logit-probit/" data-also="logit probit"><span>Logit and Probit</span></a></li>
+          <li style="--i:13"><a href="/lab/generalized-method-of-moments/" data-also="gmm moments"><span>GMM</span></a></li>
+          <li class="is-late" style="--i:14"><a href="/lab/maximum-likelihood-numerical-econometrics/" data-also="mle likelihood"><span>Maximum Likelihood</span></a></li>
+          <li class="is-late" style="--i:15"><a href="/lab/univariate-time-series-forecasting/" data-also="forecast forecasting arima arma"><span>Forecasting</span></a></li>
+          <li class="is-late" style="--i:16"><a href="/lab/cointegration-vecm-state-space/" data-also="coint cointegration vecm kalman"><span>Cointegration</span></a></li>
+          <li class="is-late" style="--i:17"><a href="/lab/financial-econometrics-risk-factor-models/" data-also="financial garch arch risk"><span>Financial Econometrics</span></a></li>
+          <li class="is-late" style="--i:18"><a href="/lab/review/" data-said="the daily review"><span>Daily review</span></a></li>
+          <li class="is-late" style="--i:19"><a href="/lab/challenge/" data-said="the challenge"><span>Challenge</span></a></li>
+          <li class="is-late" style="--i:20"><a href="/lab/projects/factor-pricing-lab/" data-also="projects project factor"><span>Factor pricing</span></a></li>
+          <li class="is-late" style="--i:21"><a href="/lab/projects/fx-volatility-risk/" data-also="fx"><span>FX volatility</span></a></li>
+          <li class="is-late" style="--i:22"><a href="/lab/projects/macro-forecasting-desk/" data-also="macro"><span>Macro forecasting</span></a></li>
+        </ol>
+        <div class="ol-fall" aria-hidden="true"></div>
+        <div class="ol-you" aria-hidden="true"><button type="button" tabindex="-1"></button><b></b></div>
+      </div>
     </div>
   </main>
-  <script src="/assets/js/flows-glass.js?v=546" defer></script>
+  <footer class="site-footer">
+    <p>&copy; Anıl Kaya</p>
+    <p>In Econometrics We Trust</p>
+  </footer>
 </body>
 </html>
