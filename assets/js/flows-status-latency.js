@@ -236,7 +236,7 @@
     if (!live) return null;
     const late = live.filter((l) => l.present === false || l.state === "stale"), typical = list ? median(list.map((p) => p.mid).filter((v) => v !== null)) : null;
     const head = late.length ? [[late.length + " of " + live.length, 1], [" stored feeds " + (late.length === 1 ? "is" : "are") + " late"]] : [["All " + live.length, 1], [" stored feeds are on time"]];
-    return [...head, ...(typical === null ? [] : [["; a price is typically "], [typical < 1 ? "under 1 s" : span(typical * 1000), 1], [" old"]]), ["."]];
+    return [...head, ...(typical === null ? [] : [["; a price is typically "], [(typical < 1 ? "under 1 s" : span(typical * 1000)).replace(/ (?=\S+$)/, "\u00a0"), 1], [" old"]]), ["."]];
   }
 
   function paintStored(now) {

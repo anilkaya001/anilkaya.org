@@ -77,6 +77,11 @@ const openDialog = async (page, id) => { await page.click('[data-dlg="' + id + '
 const fail = (map, p, status, code) => { map[p] = { status, body: { error: { code, message: code } } }; };
 
 async function screen(page) {
+  await page.evaluate(async () => {
+    const still = () => { for (const a of document.getAnimations()) try { a.finish(); } catch {} };
+    for (let i = 0; i < 3; i++) { still(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
+    still();
+  });
   return page.evaluate(() => {
     const de = document.documentElement;
     const main = document.querySelector(".flows-main");
@@ -92,6 +97,7 @@ async function screen(page) {
         if ([...c.querySelectorAll(".pw-host")].some((host) => seen(host) && [...host.querySelectorAll(".lx-tr, .lx-band")].some((r) => seen(r) && r.getBoundingClientRect().bottom > host.getBoundingClientRect().bottom + 1))) return true;
         return c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1;
       }).map((c) => c.id),
+      cut: cards.flatMap((c) => [...c.querySelectorAll("h2, .lx-meta, .lx-tc, .sw-kv dt, .sw-kv dd, button")].filter((n) => n.getClientRects().length && n.textContent.trim() && getComputedStyle(n).overflow !== "visible" && n.scrollWidth > n.clientWidth + 1).map((n) => c.id + ": " + n.textContent.trim().slice(0, 40))),
       visible: cards.map((c) => c.id),
       stacked: cards.filter((c, i) => { const a = i ? cards[i - 1].getBoundingClientRect() : null, b = c.getBoundingClientRect(); return a && (b.top < a.bottom - 0.5 || Math.abs(b.left - a.left) > 0.5 || Math.abs(b.width - a.width) > 0.5); }).map((c) => c.id),
       inner: [...document.querySelectorAll(".st-panel:not([hidden]) *")].filter((n) => !n.closest("dialog") && /auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1).map((n) => n.id || n.className),
@@ -212,6 +218,7 @@ try {
       else eq([s.stacked, s.inner], [[], []], "THE PANES FOLLOW ONE ANOTHER IN ONE COLUMN and none scrolls inside itself on " + tag);
       ok(s.across <= 0 && s.mainWide <= 0, "no horizontal scroll on " + tag);
       eq(s.clipped, [], "no card clips its own content on " + tag);
+      eq(s.cut, [], "and no title, caption, cell or figure is cut short on " + tag);
       eq(s.h1, 1, "one h1 on " + tag);
       eq(s.visible, SHOWN[view].map((id) => id + "Card"), "every card of the tab is on the page on " + tag);
       await page.close();
@@ -329,7 +336,7 @@ try {
 
   {
     const { page } = await open(browser, { view: "latency" });
-    eq(await text(page, "#stSay"), "All 12 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
+    eq(flat(await text(page, "#stSay")), "All 12 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
     eq((await rowsOf(page, "lFeeds")).map((r) => [r.nm, r.p5, r.p9]), [["Prices", "1.8 s", "4.9 s"], ["Flagged alerts", "2.3 s", "7.4 s"], ["Dealer gamma", "21.0 s", "50.0 s"], ["Market tide", "31.0 s", "58.0 s"], ["News", "40.0 s", "4 min"]], "the rail topic by topic, alerts and news against the item's own time");
     const rulers = await page.evaluate(() => [...document.querySelectorAll("#lFeeds .lx-tr")].map((n) => { const svg = n.querySelector("svg.lx-mk"); return svg ? svg.querySelectorAll("path").length : 0; }));
     ok(rulers.every((n) => n >= 3), "each with its lag drawn on the one log scale: " + rulers.join(" "));
@@ -360,7 +367,7 @@ try {
     const { page } = await open(browser, { view: "coverage" });
     const N = COVERAGE_KEYS.length, held = COVERAGE_ROWS.length;
     eq(await text(page, "#stSay"), held + " of " + N + " payloads are stored; 500 of 670 names have a card.", "COVERAGE OPENS WITH ITS OWN ANSWER");
-    eq(await text(page, "#kKeysMeta"), held + " of " + N + " stored, 495.9 KiB, " + (N - held) + " missing, 1 behind", "the store counted beside the title");
+    eq(await text(page, "#kKeysMeta"), held + " of " + N + " stored, 495.9 KiB, 1 behind", "the store counted beside the title");
     const keys = await rowsOf(page, "kKeys", "kRest"), row = (nm) => keys.find((r) => r.nm === nm);
     eq(keys.slice(0, N - held).map((r) => [r.sh, r.sz, r.wr]).flat().filter((v) => v !== "\u2014"), [], "THE MISSING STAND FIRST, each figure a dash and never zero bytes");
     eq(keys[N - held], { nm: "Political filingsfor Oct 8", sh: "25%", sz: "29.7 KiB", wr: "19:51" }, "then the one a session behind, said beside its name");

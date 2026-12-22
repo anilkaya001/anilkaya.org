@@ -152,9 +152,9 @@
       list.set([]);
     } else {
       if (!none.hidden) fill(none, h("p", { class: "st-miss" }, DASH + " The night cannot be drawn: " + (meta ? "no run has been published yet" : "the nightly record was not read, " + whyOf("meta")) + "."));
-      const present = c.keys.filter((k) => k.present), missing = c.keys.length - present.length, rows = keyRows(c, sessionDate, now), behind = rows.filter((x) => x.behind).length;
+      const present = c.keys.filter((k) => k.present), rows = keyRows(c, sessionDate, now), behind = rows.filter((x) => x.behind).length;
       $("kStoreMeta").textContent = meta && meta.generatedAt ? (sessionDate ? dayOf(sessionDate) + ", " : "") + landedSaid(now) : "";
-      $("kKeysMeta").textContent = present.length + " of " + c.keys.length + " stored, " + bytes(present.reduce((a, k) => a + (num(k.bytes) || 0), 0)) + (missing ? ", " + missing + " missing" : "") + (behind ? ", " + behind + " behind" : "");
+      $("kKeysMeta").textContent = present.length + " of " + c.keys.length + " stored" + (card.clientWidth > 480 ? ", " + bytes(present.reduce((a, k) => a + (num(k.bytes) || 0), 0)) : "") + (behind ? ", " + behind + " behind" : "");
       list.set(rows);
       const capOf = (k) => (num(k.capBytes) ? bytes(k.capBytes) : DASH + " no cap sent");
       fill(full,

@@ -289,6 +289,8 @@
   .flows-body[data-lux="1"] .st-title > :is(.ff-brand, .st-act) { order: 2; margin: 0 2px; }
   .flows-body[data-lux="1"] .st-title > .st-act { align-self: flex-end; margin-top: -32px; }
   .flows-body[data-lux="1"] .sw-kv { grid-template-columns: minmax(0, 1fr); }
+  .flows-body[data-lux="1"] .st .ui-mod-h:has(> .pw-read) { flex-wrap: wrap; row-gap: 2px; }
+  .flows-body[data-lux="1"] .st .ui-mod-h > .pw-read { order: 1; flex: 1 0 100%; white-space: normal; }
   .flows-body[data-lux="1"] .sw-lead .sw-facts { flex-basis: 100%; margin: 2px 0 0; }
   .flows-body[data-lux="1"] .st > .st-tabs .ui-seg { display: flex; width: 100%; }
   .flows-body[data-lux="1"] .st > .st-tabs .ui-seg button { flex: 1 1 0; min-height: 40px; padding: 0 4px; }
