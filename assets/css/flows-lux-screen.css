@@ -48,8 +48,8 @@
 .sc-sug .ui-exp-i[aria-selected="true"] { background: var(--fill-3); }
 .sc-tally { display: grid; flex: none; justify-items: end; align-content: center; gap: 1px; margin-left: auto; white-space: nowrap; }
 .sc :is(.sc-count, .sc-since) { position: relative; color: var(--label-3); font: var(--lx-f-label); }
-.sc .sc-count { height: 20px; }
-.sc-count::before { content: ""; position: absolute; inset: -5px 0 0; }
+.sc .sc-count { height: 24px; }
+.sc-count::before { content: ""; position: absolute; inset: -3px 0 0; }
 .sc-count b { color: var(--label-1); font: var(--lx-f-m); letter-spacing: -0.02em; }
 .sc :is(.sc-count, .sc-since):hover { color: var(--label-1); }
 .sc .sc-since { height: 14px; font: var(--lx-f-micro); }
@@ -136,7 +136,7 @@
 .sc-m:hover .sc-th { opacity: 0.4; }
 .sc-m[data-on] .sc-th { opacity: 0.86; }
 .sc-m[data-drag] .sc-th, .sc-th:focus-visible { --sc-hand: var(--ice); opacity: 1; }
-.sc-x { position: relative; grid-area: 2 / 2; height: 12px; margin-right: 10px; color: var(--label-3); font: var(--lx-f-micro); line-height: 12px; }
+.sc-x { position: relative; top: 1px; grid-area: 2 / 2; height: 12px; margin-right: 10px; color: var(--label-3); font: var(--lx-f-micro); line-height: 12px; }
 .sc-x span { position: absolute; left: calc(100% * var(--p)); translate: -50% 0; white-space: nowrap; }
 .sc-x span[data-end="l"] { left: 0; translate: none; }
 .sc-x span[data-end="r"] { right: -8px; left: auto; translate: none; }
