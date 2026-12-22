@@ -1,0 +1,280 @@
+(() => {
+  "use strict";
+
+  if (typeof document === "undefined") return;
+  const me = document.getElementById("quizFrame"), source = document.getElementById("quizArt");
+  if (!me || !source || !source.art) return;
+  const ART = source.art, { clamp } = ART;
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+  const TONE = { white: 0, up: 1, down: 2, ice: 3, amber: 4, flat: 5 };
+  const N = 1240, SWIPE = 64, REACH = 18;
+  const stages = [];
+  let accept = false;
+
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+  const LETTER = /(?<![\p{L}\p{M}'’])(\d*)([b-zB-DF-HJ-Z]|[\u03b1-\u03c9])(\u0302?)(?![\p{L}\p{M}'’]|\/|\.[a-z])/gu;
+  const RAISED = { "\u1d40": "T", "\u1d62": "i", "\u209c": "t" };
+  function typeset(host, text) {
+    const out = document.createDocumentFragment(), src = String(text);
+    let at = 0;
+    const plain = (s) => {
+      let from = 0;
+      for (let i = 0; i < s.length; i++) {
+        const c = RAISED[s[i]];
+        if (!c) continue;
+        if (i > from) out.append(s.slice(from, i));
+        const n = el("span", s[i] === "\u1d40" ? "q-up" : "q-lo");
+        n.dataset.c = c;
+        n.append(el("b", null, s[i]));
+        out.append(n);
+        from = i + 1;
+      }
+      if (from < s.length) out.append(s.slice(from));
+    };
+    for (const m of src.matchAll(LETTER)) {
+      if (m[1] && /[a-z]/.test(m[2]) && /^(s|n|t|r|d)$/.test(m[2]) && !/[=+\-−*/]\s*\d*[a-z]$/.test(src.slice(0, m.index + m[0].length))) continue;
+      plain(src.slice(at, m.index) + m[1]);
+      const i = el("i", m[3] ? "q-hat" : null, m[2]);
+      if (m[3]) i.append(el("b", null, m[3]));
+      out.append(i);
+      at = m.index + m[0].length;
+    }
+    plain(src.slice(at));
+    host.replaceChildren(out);
+    return host;
+  }
+
+  function bars(total, groups) {
+    const host = el("div", "q-bars");
+    host.setAttribute("aria-hidden", "true");
+    const cells = Array.from({ length: total }, (_, i) => { const c = el("span", "q-bar"); if (groups && groups[i]) c.dataset.gap = "1"; c.append(el("i")); host.append(c); return c; });
+    return { host, set(at, marks) { cells.forEach((c, i) => { c.dataset.on = marks[i] || (i === at ? "now" : ""); }); } };
+  }
+
+  function couple(olds, marks) {
+    const by = new Map(marks.map((m, j) => [m.key, j])), out = [], left = [], met = new Set();
+    olds.forEach((o, i) => { const j = by.get(o.key); if (j !== undefined) { out.push([i, j]); met.add(j); } else left.push(i); });
+    const want = marks.map((m, j) => j).filter((j) => !met.has(j) && !marks[j].from), mid = (p) => p[0] + p[2];
+    if (left.length && want.length) {
+      left.sort((a, b) => mid(olds[a].p) - mid(olds[b].p) || a - b);
+      want.sort((a, b) => mid(marks[a].p) - mid(marks[b].p) || a - b);
+      const n = Math.min(Math.max(left.length, want.length), N - out.length);
+      for (let i = 0; i < n; i++) { const j = want[Math.floor(i * want.length / n)]; out.push([left[Math.floor(i * left.length / n)], j]); met.add(j); }
+    } else for (const i of left) out.push([i, -1]);
+    marks.forEach((m, j) => { if (!met.has(j)) out.push([-1, j]); });
+    return out.slice(0, N);
+  }
+
+  const packed = (m, share) => [m.p[0], m.p[1], m.p[2], m.p[3], m.hw, m.k * share, m.e * share, TONE[m.tone]];
+  const ease = (x) => { const t = clamp(x, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };
+
+  function stage(film) {
+    let cv = el("canvas", "q-cv");
+    const tagHost = el("div", "q-tags"), you = el("i", "q-you");
+    for (const n of [cv, tagHost, you]) n.setAttribute("aria-hidden", "true");
+    film.prepend(cv, tagHost);
+    film.append(you);
+    const S = { marks: [], fil: null, until: 0, t0: 0, raf: 0, W: 0, H: 0, lamp: null, box: null, plate: null, spec: null, state: "ask", spot: null, seat: null, extra: null };
+
+    function lamp() {
+      const make = window.FlowsUI && window.FlowsUI.light;
+      if (!S.lamp && make) S.lamp = make(cv, { n: N, accept, keep: accept, lost: () => { S.lamp = null; } });
+      return S.lamp;
+    }
+
+    function measure() {
+      const f = film.getBoundingClientRect(), holder = film.querySelector(".q-pic");
+      S.W = Math.round(f.width); S.H = Math.round(cv.getBoundingClientRect().height);
+      if (!holder) { S.box = null; return; }
+      const r = holder.getBoundingClientRect(), phone = S.W < 760, foot = holder.dataset.foot === "0" ? 0 : phone ? 22 : 34;
+      S.box = { x: r.left - f.left, y: r.top - f.top, w: r.width, h: Math.max(60, r.height - foot), foot: r.bottom - f.top - (phone ? 14 : 20), phone, wide: S.W > 2000, W: S.W, H: S.H };
+    }
+
+    function current(now) {
+      if (!S.fil) return [];
+      if (now >= S.until) return S.marks.map((m) => ({ key: m.key, p: m.p, st: packed(m, 1), heat: m.heat || 0 }));
+      const out = [];
+      for (const f of S.fil) {
+        const p = ease((now - f.d) / f.dur), st = f.a.map((v, i) => (i === 7 ? (p < 0.5 ? f.a[7] : f.b[7]) : v + (f.b[i] - v) * p));
+        const dx = (f.b[0] + f.b[2] - f.a[0] - f.a[2]) / 2, dy = (f.b[1] + f.b[3] - f.a[1] - f.a[3]) / 2, k = f.curl * Math.sin(Math.PI * p);
+        st[0] -= dy * k; st[2] -= dy * k; st[1] += dx * k; st[3] += dx * k;
+        if (st[5] + st[6] > 1e-3) out.push({ key: f.key, p: st.slice(0, 4), st, heat: f.ha + (f.hb - f.ha) * p });
+      }
+      return out;
+    }
+
+    const clock = () => performance.now();
+    function beat(marks, cut) {
+      const L = lamp();
+      if (!L) return;
+      const olds = cut ? [] : current((clock() - S.t0) / 1000), list = couple(olds, marks), outs = new Map(), ins = new Map();
+      for (const [i, j] of list) { if (i >= 0) outs.set(i, (outs.get(i) || 0) + 1); if (j >= 0) ins.set(j, (ins.get(j) || 0) + 1); }
+      S.fil = []; S.until = 0;
+      list.forEach(([i, j], n) => {
+        const m = j >= 0 ? marks[j] : null, o = i >= 0 ? olds[i] : null, share = m ? 1 / ins.get(j) : 1;
+        let to = m ? packed(m, share) : null, from;
+        if (o) { from = o.st.slice(); from[5] /= outs.get(i); from[6] /= outs.get(i); } else { const q = m.from || m.p; from = [q[0], q[1], q[2], q[3], m.hw, 0, 0, TONE[m.tone]]; }
+        if (!to) { to = o.st.slice(); to[5] = to[6] = 0; }
+        const f = { key: m ? m.key : o.key, a: from, b: to, d: cut ? 0 : (m && m.d) || 0, dur: cut ? 0.001 : (m && m.dur) || 0.6, curl: cut ? 0 : (m && m.curl) || 0, ha: o ? o.heat : m.heat || 0, hb: m ? m.heat || 0 : 0 };
+        S.until = Math.max(S.until, f.d + f.dur);
+        S.fil.push(f);
+        L.put(n, f.a, f.b, f.d, f.dur, f.curl, f.ha, f.hb);
+      });
+      L.rest(list.length);
+      S.marks = marks;
+      S.t0 = clock();
+      if (cut) { L.draw(1e6, false); S.until = 0; } else if (!S.raf) S.raf = requestAnimationFrame(tick);
+    }
+
+    function tick() {
+      S.raf = 0;
+      if (!S.lamp) return;
+      const now = (clock() - S.t0) / 1000, on = now < S.until;
+      S.lamp.draw(on ? now : 1e6, on);
+      if (on && !document.hidden) S.raf = requestAnimationFrame(tick);
+    }
+
+    function tags(list, cut) {
+      for (const old of [...tagHost.children]) { if (cut) old.remove(); else { old.classList.remove("is-on"); setTimeout(() => old.remove(), 240); } }
+      for (const t of (list || []).filter(Boolean)) {
+        const n = el("span", "q-tag is-" + (t.align || "l") + (t.mid ? " is-mid" : "") + (t.up ? " is-up" : "") + (t.i ? " is-i" : "") + (t.hot ? " is-hot" : "") + (t.cls ? " is-" + t.cls : ""), t.text);
+        if (t.sub) n.append(el("small", null, t.sub));
+        if (t.tone) n.dataset.tone = t.tone;
+        n.style.left = t.x.toFixed(1) + "px";
+        n.style.top = t.y.toFixed(1) + "px";
+        tagHost.append(n);
+        if (cut || REDUCED.matches) n.classList.add("is-on");
+        else { n.style.transitionDelay = (t.wait === undefined ? 320 : t.wait) + "ms"; requestAnimationFrame(() => n.classList.add("is-on")); }
+      }
+    }
+
+    function put(x, y) { S.spot = [x, y]; you.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; }
+    function fly(x, y, o = {}) {
+      const from = S.spot, still = o.cut || REDUCED.matches || !from;
+      you.dataset.on = "1";
+      put(x, y);
+      if (still || !you.animate) return Promise.resolve();
+      const dx = x - from[0], dy = y - from[1], far = Math.hypot(dx, dy);
+      if (far < 1) return Promise.resolve();
+      const ms = o.ms || clamp(280 + far * 0.62, 320, 900), bow = (o.bow === undefined ? 0.16 : o.bow) * (dx < 0 ? -1 : 1), turn = Math.atan2(dy, dx), frames = [];
+      for (let i = 0; i <= 24; i++) {
+        const p = ease(i / 24), v = (ease(Math.min(1, i / 24 + 0.02)) - ease(Math.max(0, i / 24 - 0.02))) * far / 8, k = bow * Math.sin(Math.PI * p);
+        frames.push({ transform: "translate(" + (from[0] + dx * p - dy * k).toFixed(1) + "px," + (from[1] + dy * p + dx * k).toFixed(1) + "px) rotate(" + turn.toFixed(3) + "rad) scale(" + (1 + Math.min(5, v)).toFixed(3) + "," + (1 - Math.min(0.35, v * 0.08)).toFixed(3) + ")", offset: i / 24 });
+      }
+      return you.animate(frames, { duration: ms, delay: o.wait || 0, fill: "backwards", easing: "linear" }).finished.catch(() => {});
+    }
+    function hide() { delete you.dataset.on; S.spot = null; S.seat = null; }
+
+    const centre = (n) => { const f = film.getBoundingClientRect(), r = n.getBoundingClientRect(); return [r.left - f.left + r.width / 2, r.top - f.top + r.height / 2]; };
+
+    function draw(o = {}) {
+      measure();
+      const L = lamp();
+      if (L) { L.room[0] = S.box ? (S.box.x + S.box.w / 2) / S.W : 0.5; L.room[1] = S.box ? 1 - (S.box.y + S.box.h / 2) / S.H : 0.5; L.room[2] = 0.9; if (S.size !== S.W + "x" + S.H) { S.size = S.W + "x" + S.H; L.resize(S.W, S.H, devicePixelRatio || 1); } }
+      if (!S.spec || !S.box) return;
+      S.plate = typeof S.spec === "function" ? S.spec(S.box) : ART.plate(S.spec, S.box);
+      const part = S.plate[S.state] || S.plate.ask;
+      beat(S.extra ? [...part.marks, ...S.extra(S.plate, S.box)] : part.marks, o.cut || REDUCED.matches);
+      tags(part.tags, o.cut);
+    }
+
+    function show(spec, o = {}) {
+      S.spec = spec; S.state = o.state || "ask"; S.extra = null; S.seat = null;
+      draw(o);
+      if (S.plate && S.plate.rest) fly(S.plate.rest[0], S.plate.rest[1], { cut: o.cut, ms: 900, bow: 0.22 });
+    }
+
+    function sit(node) {
+      if (node) { S.seat = node; const [x, y] = centre(node); fly(x, y, { bow: 0.1 }); }
+      else if (S.seat && S.plate && S.plate.rest) { S.seat = null; fly(S.plate.rest[0], S.plate.rest[1]); }
+    }
+
+    function verdict(right, o = {}) {
+      if (!S.plate || !S.box) return;
+      S.seat = null;
+      S.state = o.state || "done";
+      const fresh = ART.plate(S.spec, S.box), to = right ? fresh.on : fresh.off;
+      const drop = right ? null : (p, b) => ART.strip("res", ART.curve(b.phone ? 12 : 18, (u) => [ART.lerp(p.off[0], p.foot[0], u), ART.lerp(p.off[1], p.foot[1], u)]), b.phone ? 0.7 : 0.9, 1, 0.16, "white", { d: 0.55, run: 0.35, dash: true });
+      S.extra = drop;
+      draw({ cut: o.cut });
+      S.held = right ? "on" : "off";
+      fly(to[0], to[1], { cut: o.cut, ms: 820, bow: 0.2 });
+    }
+
+    function lay() {
+      if (!film.isConnected) return;
+      const seat = S.seat, held = S.held && S.state !== "ask" ? S.held : null;
+      draw({ cut: true });
+      if (seat && seat.isConnected) put(...centre(seat));
+      else if (S.plate) { const q = held ? S.plate[held] : S.plate.rest; if (q && S.spot) put(q[0], q[1]); }
+    }
+    let wait = 0;
+    const seen = new ResizeObserver(() => { const w = Math.round(film.getBoundingClientRect().width), h = Math.round(cv.getBoundingClientRect().height); if (w === S.W && h === S.H) return; clearTimeout(wait); wait = setTimeout(lay, 90); });
+    seen.observe(cv);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && S.lamp && !S.raf) S.raf = requestAnimationFrame(tick); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.spec) lay(); });
+
+    const api = Object.freeze({
+      show, sit, verdict, lay, hide, fly, centre, tags,
+      clear() { S.spec = null; S.extra = null; tags([]); beat([], false); hide(); },
+      state: () => ({ marks: S.marks.length, moving: S.raf !== 0, spot: S.spot, plate: S.plate, box: S.box, live: !!(S.lamp && S.lamp.live) }),
+    });
+    stages.push(() => { if (S.lamp) S.lamp.end(); S.lamp = null; S.size = null; seen.unobserve(cv); const next = cv.cloneNode(false); cv.replaceWith(next); cv = next; seen.observe(cv); lay(); });
+    return api;
+  }
+
+  function hands(film, on) {
+    const typing = (t) => t && t.matches && t.matches("input[type='text'], textarea, select");
+    const pressing = (t) => t && t.closest && t.closest("button, a, summary");
+    document.addEventListener("keydown", (e) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !film.isConnected || !on.live()) return;
+      const t = e.target, k = e.key;
+      if (k === "Enter" && !pressing(t)) { e.preventDefault(); on.go(); return; }
+      if (typing(t)) return;
+      const open = film.querySelector(".q-input:not(:disabled), .q-blank:not(:disabled)");
+      if (open && k.length === 1 && k !== " " && !pressing(t)) { open.focus({ preventScroll: true }); return; }
+      if (/^[1-9]$/.test(k)) { if (on.pick(Number(k) - 1)) e.preventDefault(); return; }
+      if (k === "ArrowDown" || k === "ArrowUp") { if (on.walk(k === "ArrowDown" ? 1 : -1, t)) e.preventDefault(); return; }
+      if (t && t.matches && t.matches("input[type='radio']")) return;
+      if (k === "ArrowRight") { e.preventDefault(); on.go(); } else if (k === "ArrowLeft" && on.back) { e.preventDefault(); on.back(); }
+    });
+    let from = null;
+    film.addEventListener("pointerdown", (e) => { from = e.pointerType === "touch" && e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+    film.addEventListener("pointercancel", () => { from = null; });
+    film.addEventListener("pointerup", (e) => {
+      const p = from;
+      from = null;
+      if (!p || !on.live()) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      if (dx < 0) on.go(); else if (on.back) on.back();
+    });
+  }
+
+  function pick(form, n) {
+    const inputs = [...form.querySelectorAll(".q-row input:not(:disabled)")], input = inputs[n];
+    if (!input) return false;
+    input.focus({ preventScroll: true });
+    input.checked = input.type === "checkbox" ? !input.checked : true;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  }
+  function walk(form, step, target) {
+    const inputs = [...form.querySelectorAll(".q-row input:not(:disabled)")];
+    if (!inputs.length) return false;
+    const at = inputs.indexOf(target);
+    if (at >= 0 && target.type === "radio") return false;
+    const next = at < 0 ? (step > 0 ? 0 : inputs.length - 1) : clamp(at + step, 0, inputs.length - 1);
+    if (inputs[next].type === "radio") return pick(form, next);
+    inputs[next].focus({ preventScroll: true });
+    return true;
+  }
+
+  function first(text) {
+    const s = String(text).trim(), cut = s.search(/(?<=[a-z0-9)\]’'%²⁾₁ᵢ][.!?])\s+(?=[A-ZΑ-Ω“"'β(])/u);
+    return cut < 0 ? [s, ""] : [s.slice(0, cut), s.slice(cut).trim()];
+  }
+
+  me.frame = Object.freeze({ stage, bars, typeset, hands, pick, walk, first, art: ART, reach: REACH, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
+})();
