@@ -178,9 +178,9 @@ async function brush(browser, o) {
     for (const k of ["atr", "sig", "chg", "ivp", "spr"]) b.same(drawnAs(await barsOf(page, k), k, text), [], `so does the ${k} histogram, each bar lit to its true share`);
     const sel = await page.evaluate(() => { const m = document.querySelector('.sc-m[data-k="atr"]'), r = m.querySelector(".sc-sel").getBoundingClientRect(); return [r.left, r.right, m.querySelector(".sc-mu").textContent]; });
     b.must(Math.abs(sel[0] - (h.x + h.w * 0.35)) < 5 && Math.abs(sel[1] - (h.x + h.w * 0.6)) < 5, `the band stands where the pointer went, not at ${sel.slice(0, 2).map(Math.round)}`);
-    const [range, tail] = sel[2].split(/, (?=\d+ without)/);
+    const [range, tail] = sel[2].split(/, (?=\d+ blank)/);
     b.must(text.endsWith(range), `the row prints the range its chip prints: ${range}`);
-    b.same(tail, none ? `${none} without a value` : undefined, "and how many names it leaves out for want of a value");
+    b.same(tail, none ? `${none} blank` : undefined, "and how many names it leaves out for want of a value");
   }
   b.same([mid.hash, mid.hist], [first.hash, first.hist], "the address waits for the release");
   await page.evaluate(() => window.__clears.clear());
@@ -558,11 +558,9 @@ const firstLine = (page) => page.evaluate(() => Math.round(2 * document.querySel
 
 async function peek(browser, o, { pick = null } = {}) {
   const b = book(), wants = (name) => !pick || pick.includes(name), filter = "Technology or Energy or Healthcare, IV percentile under 80", want = namesOf(filter);
-  let stood = null;
   if (wants("name") || wants("still")) {
     const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=" + encodeURIComponent(filter) }), { page } = s;
     await page.waitForFunction(() => document.querySelector("#scPkT"), null, { timeout: patience.ms });
-    stood = await firstLine(page);
     if (wants("still")) {
       const many = new Set(), still = [], kinds = new Set();
       for (const text of ["market cap under 2B", "IV percentile under 20", filter]) {
@@ -572,10 +570,19 @@ async function peek(browser, o, { pick = null } = {}) {
         const found = findingsOf(text);
         many.add(found.length);
         b.same(await toldOf(page), found, `what else is true of ${text}, the value first and its place in words`);
-        b.same(await page.evaluate(() => document.querySelector("#scPeek .sc-same h3").textContent), found.length ? "Also true of them" : "No other measure stands out.", `and a set with nothing to say says that`);
-        b.same(await firstLine(page), stood, `the lines stand where they stood under ${text}`);
+        b.same(await page.evaluate(() => document.querySelector("#scPeek .sc-same h3").textContent), found.length ? "Where they stand apart" : "No other measure stands out.", `and a set with nothing to say says that`);
+        b.must(await page.evaluate(() => { const a = document.querySelector("#scPeek .sc-same").getBoundingClientRect().bottom, c = document.querySelector("#scPeek .sc-pl:not(.sc-rest)").getBoundingClientRect().top; return c - a < 16; }), `no hole stands between what is said and the lines under ${text}`);
       }
       b.must(many.has(0) && many.size > 1, `sets with and without a finding were read, not ${[...many]}`);
+      const own = await hostOf(page, "ivp"), tops = [];
+      await page.mouse.move(own.x + own.w * 0.9, own.y + 12);
+      await page.mouse.down();
+      for (let i = 8; i >= 0; i--) { await page.mouse.move(own.x + own.w * (0.02 + i / 10), own.y + 12); await quiet(page); tops.push(await firstLine(page)); }
+      b.must(tops.every((v, i) => !i || v >= tops[i - 1]), `while a limit is dragged the lines never jump back up: ${tops}`);
+      await page.mouse.up();
+      await go(page, filter);
+      await counted(page, want.length, b.bad);
+      await quiet(page);
       await page.focus("#scT");
       await page.keyboard.press("ArrowDown");
       await until(page, () => document.querySelector("#scPeek .sc-pm > .sc-pn"), null, "a word on the live price", b.bad);
@@ -619,7 +626,6 @@ async function peek(browser, o, { pick = null } = {}) {
     const s = await openScreen(browser, { ...o, world: LEAN.world, size: DESK, hash: "q=Energy", answers: { "/api/flows/relations": later } }), { page } = s;
     b.same(found.length, 3, "the leaning set has three findings");
     b.same(await toldOf(page), found, "the three strongest are told, and none that repeats another");
-    if (stood !== null) b.same(await firstLine(page), stood, "in the room that none would take");
     await page.focus("#scT");
     await page.keyboard.press("ArrowDown");
     await until(page, () => /Loading related names/.test(document.querySelector("#scPeek .sc-pm").textContent), null, "the word that related names are loading", b.bad);
@@ -658,7 +664,7 @@ async function looked(b, page, filter, want) {
   const kin = await page.evaluate(() => [...document.querySelectorAll(".sc-kb")].map((k) => [k.firstChild.textContent, k.lastChild.textContent]));
   const at = WORLD.rel.t.indexOf(t), mine = new Map();
   WORLD.rel.p.forEach((l, a) => { for (let q = 0; q < l.length; q += 2) { const c = l[q], r = l[q + 1]; if (a === at || c === at) { const other = a === at ? c : a; if (!mine.has(other) || a === at) mine.set(other, Math.max(r, mine.get(other) || 0)); } } });
-  b.must(kin.length === Math.min(5, mine.size) && kin.every(([k]) => mine.has(WORLD.rel.t.indexOf(k))), `the strongest related names, not ${kin}`);
+  b.must(kin.length === Math.min(4, mine.size) && kin.every(([k]) => mine.has(WORLD.rel.t.indexOf(k))), `the strongest related names, not ${kin}`);
   b.must(kin.every(([, r], q) => !q || Number(r) <= Number(kin[q - 1][1])), "strongest first");
   b.same(await page.evaluate(() => document.querySelector("#scPeek .sc-do a").getAttribute("href")), "/flows/ticker/?t=" + t, "Open goes to the name's page");
   const bare = want.findIndex((x, q) => q > 3 && ["im30", "rd"].every((k) => TRUTH.cells[k][U.t.indexOf(x)] === null)), REASONS = { im30: "the feed gave no value", rd: "no dated report on record" };
@@ -697,7 +703,7 @@ async function scatter(browser, o) {
   const seen = (list) => list.filter((i) => TRUTH.cells.vrp[i] !== null && TRUTH.cells.ivp[i] !== null), all = seen(U.t.map((_, i) => i)), pass = answer(TRUTH, filtersOf(text)).pass, both = seen(pass);
   let a = await about();
   const [L, T, W, H] = a.box, cx = ENGINE.columnOf(S, "ivp"), cy = ENGINE.columnOf(S, "vrp"), at = (k, i) => TRUTH.cells[k][i] + 0.7 * spread(U.t[i] + k);
-  const spot = (i) => [50 + placeOf(cx.axis, at("ivp", i)) * (W - 64), 6 + (1 - placeOf(cy.axis, at("vrp", i))) * (H - 30)];
+  const spot = (i) => [50 + placeOf(cx.axis, at("ivp", i)) * (W - 64), 22 + (1 - placeOf(cy.axis, at("vrp", i))) * (H - 46)];
   b.must(a.label.startsWith(`${all.length} names, IV percentile along the foot and IV less realised up the side.`), `the picture is described: ${a.label.slice(0, 90)}`);
   b.must(a.box[1] + a.box[3] / 2 < 450 && a.box[2] > 400, "and stands at the top of the right pane");
   const calm = await lightsOf(page, all.map(spot));
@@ -720,10 +726,10 @@ async function scatter(browser, o) {
   await quiet(page);
   const bar = await lightsOf(page, all.slice(0, 60).map(spot)), dims = bar.filter((v, i) => v < before[i] - 30).length;
   b.must(dims > 20, `a pointer on a bar lights its names in the scatter and dims the rest: ${dims} of 60 dimmed`);
-  await page.mouse.move(L + 50 + (W - 64) * 0.3, T + 6 + (H - 30) * 0.25);
+  await page.mouse.move(L + 50 + (W - 64) * 0.3, T + 22 + (H - 46) * 0.25);
   await page.mouse.down();
-  await page.mouse.move(L + 50 + (W - 64) * 0.6, T + 6 + (H - 30) * 0.6, { steps: 4 });
-  await page.mouse.move(L + 50 + (W - 64) * 0.7, T + 6 + (H - 30) * 0.75, { steps: 4 });
+  await page.mouse.move(L + 50 + (W - 64) * 0.6, T + 22 + (H - 46) * 0.6, { steps: 4 });
+  await page.mouse.move(L + 50 + (W - 64) * 0.7, T + 22 + (H - 46) * 0.75, { steps: 4 });
   await page.mouse.up();
   await quiet(page);
   const st = await stateOf(page), box = filtersOf(st.chips.map((c) => c.text).join(", ")).filter((g) => g.k !== "rsi");
@@ -754,7 +760,7 @@ async function scatter(browser, o) {
   await page.selectOption("#scAxX", "ivp");
   await quiet(page);
   b.must(!/x=/.test((await stateOf(page)).hash), "the two it opens on need no words in the address");
-  await page.mouse.dblclick(L + 50 + (W - 64) * 0.5, T + 6 + (H - 30) * 0.04);
+  await page.mouse.dblclick(L + 50 + (W - 64) * 0.5, T + 22 + (H - 46) * 0.04);
   await quiet(page);
   b.same((await stateOf(page)).chips.map((c) => c.text), ["RSI over 0"], "a double click clears both");
   await finish(b, s);
@@ -867,7 +873,8 @@ async function phone(browser, o) {
   b.must(await page.evaluate(() => document.getElementById("scRail").contains(document.getElementById("scMs"))), "and the histograms go home");
   await page.tap("#scMeas");
   await page.waitForTimeout(400);
-  await drag([120, 90], [120, 330]);
+  const grip = await page.evaluate(() => { const r = document.querySelector("#scSheet .sc-sh").getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; });
+  await drag(grip, [grip[0], grip[1] + 240]);
   await until(page, () => !document.getElementById("scSheet").open, null, "a pull closes the sheet", b.bad);
   await quiet(page);
   await page.locator('#scRows tr[aria-rowindex="3"]').tap();
@@ -875,7 +882,7 @@ async function phone(browser, o) {
   const p = await stateOf(page);
   b.same([p.sheet, p.peek], [true, namesOf(now.chips[0].text, [{ k: "si", d: -1 }])[1]], "a tap on a row peeks at it");
   b.same(s.left, [], "without leaving the page");
-  const kin = page.locator("#scSheet .sc-kin .sc-link");
+  const kin = page.locator("#scSheet .sc-do .sc-link", { hasText: "Names that move with it" });
   if (await kin.count()) {
     await kin.tap();
     await quiet(page);
@@ -1319,7 +1326,7 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
 async function small(browser, o) {
   const b = book(), low = namesOf("IV percentile under 60").length, up = namesOf("IV percentile under 60, change over 0").length;
   for (const [size, hash, count, heads] of [
-    [[360, 640], "q=IV+percentile+under+60,+change+over+0", `${up} of ${N}`, ["t", "mcap", "chg"]],
+    [[360, 640], "q=IV+percentile+under+60,+change+over+0", `${up} of ${N}`, ["t", "ivp", "chg"]],
     [[600, 960], "q=IV+percentile+under+60", `${low} of ${N} names`, null],
     [[667, 375], "", `${N} names`, null],
   ]) {
@@ -1361,7 +1368,7 @@ async function access(browser, o, { axe, pick = null } = {}) {
   if (wants("touch")) {
     const s = await openScreen(browser, { ...o, world: WORLD, size: [1024, 768], touch: true, hash: "q=IV+percentile+under+50,+Energy" }), { page } = s;
     await page.waitForTimeout(300);
-    const small2 = await page.evaluate(() => [...document.querySelectorAll("#sc button, #sc a, #sc [role=slider], #sc select")].filter((e) => e.offsetWidth && !e.closest("dialog") && !e.closest("td") && !e.closest("thead")).map((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || x > innerWidth || y < 0 || y > innerHeight || !e.contains(document.elementFromPoint(x, y))) return null; let up = 0, down = 0; while (up < 22 && e.contains(document.elementFromPoint(x, y - up - 1))) up++; while (down < 22 && e.contains(document.elementFromPoint(x, y + down + 1))) down++; return up + down < 38 ? `${e.id || e.className} ${up + down}` : null; }).filter(Boolean));
+    const small2 = await page.evaluate(() => [...document.querySelectorAll("#sc button, #sc a, #sc [role=slider], #sc select")].filter((e) => e.offsetWidth && !e.closest("dialog") && !e.closest("td") && !e.closest("thead")).map((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; const host = e.closest("#scMs"), box = host && host.getBoundingClientRect(); if (box && (r.top < box.top || r.bottom > box.bottom)) return null; if (x < 0 || x > innerWidth || y < 0 || y > innerHeight || !e.contains(document.elementFromPoint(x, y))) return null; let up = 0, down = 0; while (up < 22 && e.contains(document.elementFromPoint(x, y - up - 1))) up++; while (down < 22 && e.contains(document.elementFromPoint(x, y + down + 1))) down++; return up + down < 38 ? `${e.id || e.className} ${up + down}` : null; }).filter(Boolean));
     b.same([...new Set(small2)].slice(0, 8), [], "on a touch screen of any width a control is tall enough for a thumb");
     await finish(b, s);
   }

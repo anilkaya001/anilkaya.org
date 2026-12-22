@@ -91,7 +91,7 @@
   function rangeText(k) {
     const at = shown.findIndex((f) => f.k === k), f = shown[at], b = ctx.run.bounds[at], { per } = K.measureOf(k);
     if (!f || !b) return "";
-    const lost = lostOn(k), tail = lost ? `, ${F.int(lost)} without a value` : "";
+    const lost = lostOn(k), tail = lost ? `, ${F.int(lost)} blank` : "";
     if (f.kind === "top") return `${f.side === "bottom" ? "bottom" : "top"} ${f.n || F.px(f.p, f.p % 1 ? 1 : 0) + "%"}, ${f.side === "bottom" ? "to" : "from"} ${K.printValue((f.side === "bottom" ? b.hi : b.lo) / per, k)}${tail}`;
     if (f.lo !== null && f.hi !== null) return K.printRange(k, f.lo, f.hi) + tail;
     return (f.lo !== null ? `${f.loOpen ? "over" : "from"} ${K.printValue(f.lo, k)}` : `${f.hiOpen ? "under" : "to"} ${K.printValue(f.hi, k)}`) + tail;
@@ -199,7 +199,7 @@
     UI.openInfo(e.currentTarget, { title: `Since ${priorDay()}`, node: h("div", { class: "sc-menu" }, ...[...part("Came in", change.came), ...part("Left", change.left), ...part("Untold", change.blind, "A measure of the question had no value on one of the nights.")].filter(Boolean)) });
   });
 
-  let chipped = "", laid = "", known = [];
+  let chipped = "", laid = "", known = [], newest = null;
   const strip = $("scChips"), wipe = h("button", { type: "button", class: "sc-link sc-clear", hidden: "", onclick: () => clear() }, "Clear");
   strip.after(wipe);
   const edges = () => { const x = strip.scrollLeft, end = strip.scrollWidth - strip.clientWidth, more = (x > 1 ? "l" : "") + (x < end - 1 ? "r" : ""); if ((strip.dataset.more || "") === more) return; if (more) strip.dataset.more = more; else delete strip.dataset.more; };
@@ -229,6 +229,7 @@
     const lay = JSON.stringify([ids, [...draft], ctx.run.applied]);
     if (lay === laid && shown.length) {
       shown.forEach((f, j) => { const el = box.children[j]; put(el.firstChild, said[j]); put(el.firstChild.lastChild, more(j)); el.lastChild.setAttribute("aria-label", `Remove ${said[j]}`); });
+      if (draft.size) seek(ids);
       return;
     }
     laid = lay;
@@ -239,7 +240,7 @@
       const none = () => (TOUCH.matches ? [...box.querySelectorAll("button")].find((b) => b.offsetWidth) || $("scT") : $("scQ"));
       (to ? to.querySelector(was.part) : none()).focus({ preventScroll: true });
     };
-    const fresh = known.length ? ids.findIndex((id) => !known.includes(id)) : -1;
+    if (known.length) newest = ids.findLast((id) => !known.includes(id)) || newest;
     known = ids;
     wipe.hidden = !shown.length;
     requestAnimationFrame(edges);
@@ -251,8 +252,14 @@
       const x = h("button", { type: "button", class: "sc-cx", "aria-label": `Remove ${text}`, onclick: () => remove(ids[j]) }, UI.glyph("x"));
       return h("span", { class: "sc-chip", "data-id": ids[j], "data-draft": draft.has(ids[j]) ? "" : null, "data-off": on ? null : "" }, say, x);
     }));
-    if (fresh >= 0) { const far = box.children[fresh].getBoundingClientRect().right - box.getBoundingClientRect().right; if (far > 0) box.scrollLeft += far + 32; }
+    seek(ids);
     back();
+  }
+  function seek(ids) {
+    const j = newest === null ? -1 : ids.indexOf(newest);
+    if (j < 0) { newest = null; return; }
+    const far = strip.children[j].getBoundingClientRect().right - strip.getBoundingClientRect().right;
+    if (far > 0) strip.scrollLeft += far + 32;
   }
   function off(f) {
     if (f.kind === "near") return ctx.linkState === "loading" ? "Related names are loading." : !ctx.S.at.has(f.t) ? `${f.t} has no live price, so its filter is not applied.` : "Related names did not load, so their filter is not applied.";
@@ -564,7 +571,7 @@
   function grab(d) {
     let from = null;
     d.addEventListener("pointerdown", (e) => {
-      if (!SMALL.matches || e.button > 0 || !e.target.closest(".sc-gr, .sc-sh, .sc-ph") || e.target.closest("button, a")) return;
+      if (!SMALL.matches || e.button > 0 || !e.target.closest(".sc-sh, .sc-ph") || e.target.closest("button, a")) return;
       from = { id: e.pointerId, y: e.clientY, t: e.timeStamp };
       d.setPointerCapture(e.pointerId);
     });

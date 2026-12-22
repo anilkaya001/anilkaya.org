@@ -5,7 +5,7 @@
 
   const { h } = UI, { f3 } = UI.lux;
   const CONTEXT = ["iv30", "ivp", "vrp", "tilt", "chg", "mcap", "ed", "gexAdv", "zd", "si", "spr", "ovr", "rvol", "rv20", "skew", "dIv1w", "ts", "im30", "erq", "rsi", "secDiv", "insd", "oi"];
-  const WIDE = { who: 176, name: 96, nm: 150, some: 64, sec: 84, live: 126, m: 74, least: 66, ed: 88 };
+  const WIDE = { who: 164, name: 92, nm: 168, some: 96, sec: 84, live: 126, m: 74 }, SPAN = { pts: 66, tpts: 62, bp: 62, cash: 66, usd: 64, count: 58 };
   const EXPLAIN = "Its line is the place among all names.";
   const OVER = 5, PAD = 22;
 
@@ -22,19 +22,23 @@
     table.toggleAttribute("data-bare", !UI.asset);
     const unnamed = () => !UI.asset || ["pending", "unavailable"].includes(UI.asset.status());
 
+    const titleOf = (k) => (k === "chg" ? "Day, " + ctx.day() : k === "px" && ctx.onLive() ? "Last" : K.measureOf(k).head);
+    const spanOf = (k, roomy) => Math.max(roomy ? WIDE.m : 0, SPAN[K.measureOf(k).kind] || 56, Math.ceil(titleOf(k).length * 5.5) + 10 + (ctx.state.sort.some((x) => x.k === k) ? 12 : 0));
+
     function choose() {
       const play = ctx.inPlay(), W = wide, live = ctx.liveCount() > 0;
       if (phone) {
         const own = (k) => K.measureOf(k) && k !== "chg" && K.columnOf(ctx.S, k).open, asked = ctx.state.sort[0].k === "mcap" ? ctx.filters().map((f) => f.k).filter(Boolean) : [], lead = [...asked, ctx.state.sort[0].k, ...play].find(own) || "mcap";
-        const spare = Math.max(0, Math.floor((W - PAD - WIDE.who - 158) / WIDE.m)), rest = [...new Set([...play, ...CONTEXT])].filter((k) => k !== lead && own(k)).slice(0, spare);
-        return [{ id: "name", w: 0, grow: true }, { id: "m", k: lead, w: 88, play: true }, ...rest.map((k) => ({ id: "m", k, w: WIDE.m, play: play.includes(k) })), { id: "m", k: "chg", w: 70 }];
+        const day = spanOf("chg", false) + 6, spare = Math.max(0, Math.floor((W - PAD - WIDE.who - 88 - day) / WIDE.m)), rest = [...new Set([...play, ...CONTEXT])].filter((k) => k !== lead && own(k)).slice(0, spare);
+        return [{ id: "name", w: 0, grow: true }, { id: "m", k: lead, w: 88, play: true }, ...rest.map((k) => ({ id: "m", k, w: WIDE.m, play: play.includes(k) })), { id: "m", k: "chg", w: day }];
       }
       const [lead] = ctx.state.sort, idle = ctx.state.sort.length === 1 && lead.k === "mcap" && lead.d === -1 && !ctx.state.pins.includes("mcap") && !ctx.filters().some((f) => f.k === "mcap");
       const own = idle ? play.filter((k) => k !== "mcap") : play, rest = CONTEXT.filter((k) => !own.includes(k) && K.columnOf(ctx.S, k).open), first = rest.slice(0, 6), known = !unnamed();
-      const wideOf = (k, m) => (k === "ed" ? WIDE.ed : m), sum = (list, m) => list.reduce((at, k) => at + wideOf(k, m), 0), bare = W - PAD - WIDE.name;
-      const m = bare - sum([...own, ...first], WIDE.m) >= (known ? WIDE.nm : 0) ? WIDE.m : WIDE.least, tail = [];
+      const sum = (list, roomy) => list.reduce((at, k) => at + spanOf(k, roomy), 0), bare = W - PAD - WIDE.name;
+      const m = bare - sum([...own, ...first], true) >= (known ? WIDE.nm : 0), kept = new Set(), tail = [], wideOf = spanOf;
       let left = bare - sum(own, m);
-      for (const k of first) { if (left - wideOf(k, m) < (known ? WIDE.some : 0)) break; tail.push(k); left -= wideOf(k, m); }
+      for (const k of new Set([lead.k, "chg", ...first])) { if (!first.includes(k)) continue; if (left - wideOf(k, m) < (known ? WIDE.some : 0)) break; kept.add(k); left -= wideOf(k, m); }
+      tail.push(...first.filter((k) => kept.has(k)));
       const some = known && left >= WIDE.some, list = [{ id: "name", w: WIDE.name, grow: !some }];
       if (some) { const w = Math.min(WIDE.nm, left); list.push({ id: "nm", w, grow: true }); left -= w; }
       if (tail.length === first.length) {
@@ -52,7 +56,7 @@
     function heading(c) {
       const { sort } = ctx.state, key = c.id === "m" ? c.k : c.id === "name" ? "t" : c.id, at = sort.findIndex((x) => x.k === key), on = at >= 0 ? sort[at] : null;
       const m = c.id === "m" ? K.measureOf(c.k) : null;
-      const label = c.k === "chg" ? "Day, " + ctx.day() : m ? (c.k === "px" && ctx.onLive() ? "Last" : m.head) : c.id === "name" ? "Name" : c.id === "nm" ? "Company" : "Sector";
+      const label = m ? titleOf(c.k) : c.id === "name" ? "Name" : c.id === "nm" ? "Company" : "Sector";
       const th = h("th", { role: "columnheader", scope: "col", class: "c-" + (m ? "m" : c.id), "data-play": c.play ? "" : null, "aria-sort": on && at === 0 ? (on.d < 0 ? "descending" : "ascending") : null });
       if (c.id === "live") {
         const { now, said, text } = ctx.liveSaid();
@@ -248,6 +252,7 @@
       table.style.setProperty("--bar", body.offsetWidth - w + "px");
       if (small !== phone) { phone = small; marks.clear(); sig = ""; }
       tall = parseFloat(getComputedStyle(table).getPropertyValue("--row")) || 28;
+      table.style.setProperty("--rest", (phone ? 0 : Math.max(0, table.clientHeight - bar.offsetHeight - 6) % tall) + "px");
       tail = -1;
       for (const tr of pool) tr._at = -1;
       if (ctx.S) show(rows, true);

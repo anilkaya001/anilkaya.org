@@ -278,11 +278,11 @@ function parse(doc, html) {
 }
 
 export function boot({ html, url, answers, files, size = [1440, 900], touch = false, cookie = "", styles = {}, layout, skip = /flows-early|flows-glass|flows-dock/ }) {
-  const doc = new PageNode(null), win = new Target(), asked = [], errors = [], left = [], saved = [], wrote = [], timers = new Set();
+  const doc = new PageNode(null), win = new Target(), asked = [], errors = [], left = [], saved = [], wrote = [], timers = new Map();
   let ended = false, jar = cookie, context = null;
   const guard = (f) => (...a) => { if (ended) return; try { f(...a); } catch (e) { errors.push(e.stack || String(e)); } };
-  const later = (f, ms = 0, ...a) => { const t = setTimeout(guard(() => { timers.delete(t); f(...a); }), ms); timers.add(t); return t; };
-  const every = (f, ms) => { const t = setInterval(guard(f), ms); timers.add(t); return t; };
+  const later = (f, ms = 0, ...a) => { const t = setTimeout(guard(() => { timers.delete(t); f(...a); }), ms); timers.set(t, Date.now() + ms); return t; };
+  const every = (f, ms) => { const t = setInterval(guard(f), ms); timers.set(t, Infinity); return t; };
   const stop = (t) => { clearTimeout(t); timers.delete(t); };
   const run = (src) => {
     const at = new URL(src, url).pathname, text = files(at);
@@ -373,5 +373,5 @@ export function boot({ html, url, answers, files, size = [1440, 900], touch = fa
   doc.currentScript = null;
   doc.dispatchEvent(new Ev("DOMContentLoaded", { bubbles: true }));
   win.dispatchEvent(new Ev("load"));
-  return { win, doc, asked, errors, left, saved, wrote, history, location, jar: () => jar, $: (s) => doc.querySelector(s), $$: (s) => doc.querySelectorAll(s), end() { ended = true; for (const t of timers) clearTimeout(t); timers.clear(); } };
+  return { win, doc, asked, errors, left, saved, wrote, history, location, jar: () => jar, $: (s) => doc.querySelector(s), $$: (s) => doc.querySelectorAll(s), idle: () => [...timers.values()].every((due) => due > Date.now() + 40), end() { ended = true; for (const t of timers.keys()) clearTimeout(t); timers.clear(); } };
 }

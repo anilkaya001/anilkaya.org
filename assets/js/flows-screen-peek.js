@@ -11,7 +11,7 @@
   const tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : null);
   const hide = (el, off) => { if (el.hidden !== off) el.hidden = off; };
   const place = (el, name, v) => { if (el[name] !== v) { el[name] = v; el.style.setProperty(name, v); } };
-  const FAR = 12, MANY = 8, SURE = 4;
+  const FAR = 12, MANY = 8, SURE = 4, ROOM = window.matchMedia("(min-width: 1700px)");
 
   K.parts.peek = (ctx) => {
     const lines = new Map();
@@ -37,14 +37,15 @@
       }).filter(Boolean));
     }
 
+    const kinOf = (i) => { const kin = ctx.links && ctx.links.near[i]; return kin && kin.length ? kin : null; };
     const near = (i) => {
-      const t = ctx.S.t[i], kin = ctx.links && ctx.links.near[i], some = Boolean(kin && kin.length);
-      if (!some) return h("p", { class: "sc-pn sc-kin" }, kin ? "No name moves with it beyond the market." : ctx.linkState === "failed" ? "Related names did not load." : "Loading related names\u2026");
-      return h("div", { class: "sc-kin" }, h("span", null, "Moves with"), ...kin.slice(0, K.CLOSEST).map(([j, r]) => {
+      const kin = ctx.links && ctx.links.near[i];
+      if (!kinOf(i)) return h("p", { class: "sc-pn sc-kin" }, kin ? "No name moves with it beyond the market." : ctx.linkState === "failed" ? "Related names did not load." : "Loading related names\u2026");
+      return h("div", { class: "sc-kin" }, h("span", null, "Moves with"), ...kin.slice(0, ROOM.matches ? K.CLOSEST : 4).map(([j, r]) => {
         const b = h("button", { type: "button", class: "sc-kb", title: (ctx.company(j) || ctx.S.t[j]) + ", correlation " + UI.F.px(r, 2) }, h("b", null, ctx.S.t[j]), " " + UI.F.px(r, 2));
         b.addEventListener("click", () => ctx.focus(j));
         return b;
-      }), h("button", { type: "button", class: "sc-link", title: `Show only names that move with ${t}`, onclick: () => ctx.add([{ kind: "near", t }]) }, "Filter by them"));
+      }));
     };
     const later = (t) => {
       const { now, said } = ctx.liveSaid(), live = ctx.liveOf(t);
@@ -65,6 +66,7 @@
         lost.length ? h("p", { class: "sc-pn sc-lost" }, "Fails " + lost.join("; ")) : null,
         near(i),
         h("div", { class: "sc-do" }, h("a", { class: "lx-btn", href: "/flows/ticker/?t=" + encodeURIComponent(t) }, `Open ${t}`),
+          kinOf(i) ? h("button", { type: "button", class: "sc-link", title: `Show only names that move with ${t}`, onclick: () => ctx.add([{ kind: "near", t }]) }, "Names that move with it") : null,
           ctx.peekShown() ? h("button", { type: "button", class: "sc-link", onclick: () => ctx.focus(-1) }, "Back to the set") : null),
       ].filter(Boolean));
     }
@@ -84,13 +86,21 @@
       put(set.h.firstChild, screen ? screen.name : UI.F.int(run.n) + (run.n === 1 ? " name" : " names"));
       put(set.p.firstChild, screen ? screen.why : `Medians of the set, among all ${UI.F.int(S.n)} names.`);
       const key = pick.map(({ p, m }) => [m.k, p.value, p.median].join(":")).join();
-      if (key === set.key && more.firstChild) return;
+      if (key === set.key && more.firstChild) { hold(); return; }
       set.key = key;
-      more.replaceChildren(h("div", { class: "sc-same" }, h("h3", null, pick.length ? "Also true of them" : "No other measure stands out."), ...pick.map(({ p, m }) => {
+      more.replaceChildren(h("div", { class: "sc-same" }, h("h3", null, pick.length ? "Where they stand apart" : "No other measure stands out."), ...pick.map(({ p, m }) => {
         const b = h("button", { type: "button", class: "sc-sm", title: ctx.about(m) }, h("span", null, m.label), h("b", null, ctx.middle(m.k)), h("em", null, ctx.place(p.median)));
         b.addEventListener("click", () => { ctx.pin(m.k); ctx.reveal(m.k); });
         return b;
       })));
+      hold();
+    }
+    let held = 0;
+    function hold() {
+      const next = ctx.busy() ? Math.max(held, more.offsetHeight) : 0;
+      if (next === held) return;
+      held = next;
+      more.style.minHeight = held ? held + "px" : "";
     }
 
     function screens() {

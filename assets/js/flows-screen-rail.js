@@ -97,7 +97,9 @@
       r.said = key;
       r.el.removeAttribute("data-read");
       r.el.toggleAttribute("data-on", on);
+      r.el.toggleAttribute("data-long", on && said.length > (ctx.phone() ? 18 : 24));
       r.unit.textContent = said;
+      r.unit.title = lost ? `${UI.F.int(lost)} ${lost === 1 ? "name has" : "names have"} no value, so ${lost === 1 ? "it" : "they"} cannot pass.` : "";
       r.host.style.setProperty("--a", f3(a));
       r.host.style.setProperty("--z", f3(z));
       r.sel.hidden = !on;

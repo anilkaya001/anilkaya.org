@@ -82,7 +82,7 @@ export function screenBody(glyph, version = (path) => path) {
       </aside>
     </div>
     <p class="visually-hidden" id="scStatus" role="status"></p>
-    <dialog class="ui-card sc-sheet" id="scSheet" aria-labelledby="scSheetT" tabindex="-1"><div class="sc-gr" aria-hidden="true"></div><header class="sc-sh"><h2 id="scSheetT"></h2><span class="sc-shc" id="scSheetC"></span><button type="button" class="fx-iconbtn" id="scSheetX" aria-label="Close">${glyph("x")}</button></header><div class="sc-shb" id="scSheetB"></div></dialog>
+    <dialog class="ui-card sc-sheet" id="scSheet" aria-labelledby="scSheetT" tabindex="-1"><header class="sc-sh"><h2 id="scSheetT"></h2><span class="sc-shc" id="scSheetC"></span><button type="button" class="fx-iconbtn" id="scSheetX" aria-label="Close">${glyph("x")}</button></header><div class="sc-shb" id="scSheetB"></div></dialog>
 ${SCREEN_DEFER.map(([g, src]) => `    <i hidden data-defer="${g}" data-src="${version(src)}"></i>`).join("\n")}
   </div>
 `;

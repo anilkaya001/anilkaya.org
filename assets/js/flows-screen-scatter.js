@@ -4,7 +4,7 @@
   if (!K) return;
 
   const { h } = UI;
-  const LEFT = 50, FOOT = 24, TOP = 6, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13;
+  const IN = 14, LEFT = 50, FOOT = 24, TOP = 22, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13;
   const { clamp } = UI.lux;
 
   K.parts.scatter = (ctx) => {
@@ -106,7 +106,7 @@
       labels(g, X, Y, seen, inBar);
       if (drag) box(g, drag.x0, drag.y0, drag.x1, drag.y1);
       const rho = rankLink(run.rows.subarray(0, run.n), cx.cells, cy.cells), link = rho === null ? "" : `rank correlation ${UI.F.signed(rho.r, 2)}, ${UI.F.int(rho.n)} names`;
-      if (link) { g.font = `400 ${ink.font}`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = ink.dim; outlined(g, link, w - RIGHT, high - FOOT - 8); }
+      if (link) { g.font = `400 ${ink.font}`; g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillStyle = ink.dim; g.fillText(link, IN, 11); }
       const i = hover >= 0 ? hover : -1;
       said.replaceChildren(...(i >= 0 ? [h("b", null, S.t[i]), ` ${ctx.text(y, i)}, ${ctx.text(x, i)}`] : []));
       canvas.setAttribute("aria-label", `${UI.F.int(n)} names, ${cx.m.label} along the foot and ${cy.m.label} up the side.${link ? " Rank " + link.slice(5) + "." : ""} The histograms of both measures set the same limits from the keyboard.`);

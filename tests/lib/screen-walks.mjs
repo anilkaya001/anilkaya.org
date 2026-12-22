@@ -19,6 +19,7 @@ let open = null;
 export const failedSoFar = () => (open ? open.bad : []);
 export const closeAll = () => { for (const p of pages.splice(0)) p.end(); };
 const pages = [];
+process.on("unhandledRejection", (e) => { const p = pages.at(-1); if (!p) throw e; p.errors.push(String((e && e.stack) || e)); });
 const book = () => {
   const bad = [], count = { n: 0 }, must = (c, m) => { count.n++; if (!c) bad.push(m); return Boolean(c); };
   const same = (a, b, m) => { const x = JSON.stringify(a), y = JSON.stringify(b); return must(x === y, `${m}: ${String(x).slice(0, 220)} is not ${String(y).slice(0, 220)}`); };
@@ -65,7 +66,7 @@ export async function openPage({ files = {} } = {}, { size = [1440, 900], hash =
   p.press = (s) => { const e = typeof s === "string" ? p.$(s) : s; if (!e) throw new Error("nothing at " + s); const r = e.getBoundingClientRect(); e.dispatchEvent(new Ev("pointerdown", { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); e.click(); };
   p.item = (words) => p.$$("#fxPop .sc-row").find((r) => r.querySelector("b").textContent === words || r.textContent.includes(words));
   p.until = async (f, m, b) => { for (let at = Date.now(); Date.now() - at < patience.ms; await wait(6)) { let ok = false; try { ok = f(); } catch { ok = false; } if (ok) return true; } b.bad.push("never came: " + m); return false; };
-  p.still = () => wait(24);
+  p.still = async () => { for (let at = Date.now(), calm = 0; calm < 3 && Date.now() - at < patience.ms; await wait(3)) calm = p.idle() ? calm + 1 : 0; };
   p.go = async (text, b) => { p.location.hash = "q=" + encodeURIComponent(text); await p.until(() => p.count() === counted(text), `the count of ${text}`, b); };
   p.asks = (at) => p.asked.filter((x) => x.split("?")[0] === "/api/flows/" + at).length;
   if (settle) for (let at = Date.now(); Date.now() - at < patience.ms; await wait(6)) if (p.$("#sc").dataset.state !== "loading" && p.asks("lk") && p.$$('.sc-m[data-late="wait"]').length === 0 && p.asked.filter((x) => /relations/.test(x)).length) break;
@@ -110,6 +111,7 @@ async function words(o) {
   p.key("Enter");
   await p.still();
   b.same([p.words(), p.chips().map((c) => [c.text, c.draft]), p.hash()], ["", filtersOf(text).map((f) => [printFilter(f), false]), "#q=" + text], "Enter keeps them");
+  b.must(p.heads().includes("mcap"), `the column the list is sorted by is always there: ${p.heads()}`);
   b.must(undated > 0 && p.chips()[1].more.endsWith(`, ${undated} undated`), `the chip counts the names it keeps without a next date: ${p.chips()[1].more}`);
   const others = answer(TRUTH, filtersOf(text)).others.map((x) => x.length), n = namesOf(text).length;
   p.chips().forEach((c, i) => b.must(c.more.startsWith(others[i] > n ? `+${others[i] - n}` : ""), `the chip says how many more pass without it: ${c.more}, for ${others[i] - n}`));
@@ -303,7 +305,7 @@ async function brush(o) {
   const text = p.chips().map((c) => c.text).join(", "), names = namesOf(text), none = TRUTH.cells.atr.filter((v) => v === null).length;
   b.must(p.chips().length === 1 && names.length > 0 && names.length < N, `a drag across a histogram makes one filter that cuts the set: ${text}`);
   b.same([p.count(), p.names(12)], [counted(text), names.slice(0, 12)], "the count and the table answer while the button is still down");
-  b.same(p.txt('.sc-m[data-k="atr"] .sc-mu'), text.replace(/^True range /, "") + (none ? `, ${none} without a value` : ""), "the row prints the range its chip prints and how many names it cannot place");
+  b.same(p.txt('.sc-m[data-k="atr"] .sc-mu'), text.replace(/^True range /, "") + (none ? `, ${none} blank` : ""), "the row prints the range its chip prints and how many names it cannot place");
   b.same([p.hash(), p.history.length], first, "the address waits for the release");
   at(72, "pointerup");
   await p.still();
@@ -380,7 +382,8 @@ async function bars(o) {
   }
   await p.go(text, b);
   await p.still();
-  const [lim] = filtersOf(text);
+  const [lim] = filtersOf(text), row = p.$('.sc-m[data-k="ivp"]');
+  b.same([row.querySelector(".sc-mu").textContent, row.hasAttribute("data-on"), row.hasAttribute("data-long")], ["20 to 60, 4 blank", true, false], "a limited histogram says its limits, how many names it cannot place, and keeps its scale");
   for (const m of shown) {
     const c = col(m.k), own = m.k === "ivp", held = new Array(c.axis.count).fill(0), wrong = [];
     (own ? others : pass).forEach((i) => { if (c.bin[i] < c.axis.count) held[c.bin[i]]++; });
