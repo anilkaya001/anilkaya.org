@@ -92,6 +92,12 @@ function judgeName(N) {
   t(stood(100, null, 9e6, 3e6) === "Dealers are long gamma, with no flip on record." && stood(0, 103.5, 9e6, 3e6) === "Dealers are long gamma, with no flip on record.", "a book without a curve has no flip on record");
   t(stood(141.22, 129.03, 334e6, -135e6) === null && stood(141.22, 129.03, 334e6, -135e6, true) === "The reads of dealer gamma disagree; the flip is 8.6% below, at 129.03.", "a book whose reads disagree leaves the bar to the Neuron, and says so when the Neuron has nothing");
   t([[141.22, 129.03, null, null], [141.22, 129.03, 0, 0]].every((q) => stood(...q) === null && stood(...q, true) === null) && N.stand(null, 1, F) === "Dealers are long gamma, with no flip on record.", "the bar says nothing of a book it cannot place");
+  const divided = makeCard(), calm = makeCard(), HEDGE = "Next session, time alone moves dealer hedges to buy $3.27B of SYA101.", BOOK = "Dealer gamma across the open-interest book is short; total dealer gamma changes sign at 129.03.";
+  for (const c of [divided, calm]) { c.spot = 141.22; c.panels.levels.zeroGamma = { px: 129.03, profile: null }; c.regime.bookGamma = c === divided ? -135e6 : 135e6; }
+  const barOf = (c, text, own, w = 200) => N.bar(c, 334e6, F, text, own, (x) => x.length <= w);
+  t(barOf(calm, HEDGE, false) === "Dealers are long gamma; the flip is 8.6% below, at 129.03." && barOf(null, HEDGE, false) === HEDGE && barOf(calm, HEDGE, false, 20) === null, "the bar opens with the book, else with what the Neuron wrote, else with nothing");
+  t(barOf(divided, HEDGE, false) === HEDGE, "a book whose reads disagree gives the bar to the Neuron");
+  t([[BOOK, false], ["", false], [HEDGE, true]].every(([x, own]) => barOf(divided, x, own) === "The reads of dealer gamma disagree; the flip is 8.6% below, at 129.03."), "but never to a sentence that takes one side of them");
   const bareCard = makeCard(); delete bareCard.spot; bareCard.panels.levels.zeroGamma = { px: closes[251] * 0.95, profile: null };
   t(N.stand(bareCard, 334e6, F) === "Dealers are long gamma; the flip is 5.0% below, at " + F.px(closes[251] * 0.95) + ".", "a stored card carries no spot of its own, and the bar measures from its last close");
 
@@ -297,6 +303,7 @@ const WRONG = [
   [NAME, /where the book stands/, ['"Dealers are " + (g > 0 ? "long"', '"Dealers are " + (g < 0 ? "long"']],
   [NAME, /where the book stands/, ['(d < 0 ? " below, at " : " above, at ")', '(d > 0 ? " below, at " : " above, at ")']],
   [NAME, /no flip on record/, ['d === null ? ", with no flip on record."', 'd === null ? "."']],
+  [NAME, /takes one side of them/, ["own || !told || /gamma/i.test(told)", "own || !told"]],
   [NAME, /reads disagree/, ["if (!g || (r.split && !own)) return null;", "if (!g) return null;"]],
   [NAME, /carries no spot of its own/, ["spot = num(card && card.spot) ?? num(last(bars(card).px)), r = reads", "spot = num(card && card.spot), r = reads"]],
   [NAME, /implied by the previous close/, ["ivs.find((r) => r.date < card.sessionDate)", "ivs.find((r) => r.date <= card.sessionDate)"]],

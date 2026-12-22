@@ -267,6 +267,11 @@
     return null;
   }
 
+  function bar(card, feed, F, text, own, fits) {
+    const told = whole(text, fits), plain = card ? stand(card, feed, F, own || !told || /gamma/i.test(told)) : null;
+    return plain && fits(plain) ? plain : told;
+  }
+
   function choose(items, most) {
     const kinds = ["now", "drivers", "tensions", "watch"].map((k) => items.map((it, i) => (it[0] === k ? i : -1)).filter((i) => i >= 0)), out = [];
     for (let k = 0; out.length < most && kinds.some((q) => q.length > k); k++) for (const q of kinds) if (q.length > k && out.length < most) out.push(q[k]);
@@ -286,7 +291,7 @@
   const passed = (days, from, to) => new Set(days.filter((d) => d > from && d <= to)).size;
   const nearer = (unit, by) => String(unit).replace(/^in (\d+) sessions?$/, (all, n) => (n - by > 0 ? "in " + (n - by) + (n - by === 1 ? " session" : " sessions") : n - by === 0 ? "today" : ""));
 
-  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, stand, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, first, today, whenOf, sentences, stems, whole, runs, CELLS });
+  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, stand, bar, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, first, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -781,13 +786,12 @@
     const line = sayEl && sayEl.querySelector(".ft-strip-line");
     if (!line) return;
     const left = Math.round(a.right) + 28, room = Math.floor(g.right) - left - 24;
-    const plain = NOW.card ? stand(NOW.card, TOTAL.v, F, mine) : null, fits = (t) => { line.textContent = t; return line.scrollWidth <= room; };
     let one = null;
-    if (roomy.matches && fixed && (plain || body) && room > 260) {
+    if (roomy.matches && fixed && (NOW.card || body) && room > 260) {
       sayEl.style.setProperty("--say-l", left + "px");
       sayEl.style.setProperty("--say-w", room + "px");
       sayEl.dataset.say = "on";
-      one = plain && fits(plain) ? plain : whole(body, fits);
+      one = bar(NOW.card, TOTAL.v, F, body, mine, (t) => { line.textContent = t; return line.scrollWidth <= room; });
     }
     sayEl.dataset.say = one === null ? "off" : "on";
     line.textContent = one === null ? body : one;
