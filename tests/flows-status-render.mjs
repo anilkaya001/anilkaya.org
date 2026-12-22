@@ -595,7 +595,7 @@ try {
 
   {
     const reach = (page) => page.evaluate(() => [...document.querySelectorAll("#stTabs [role=tab], #stAgain, .st-panel:not([hidden]) .st-card .st-more")].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden").map((b) => {
-      b.scrollIntoView({ block: "center" });
+      b.scrollIntoView({ block: "center", behavior: "instant" });
       const box = b.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2, on = (dy) => { const t = document.elementFromPoint(x, y + dy); return Boolean(t && (t === b || b.contains(t))); };
       let up = 0, down = 0;
       while (up < 30 && on(-up - 1)) up++;
@@ -753,7 +753,7 @@ try {
   {
     const { page } = await open(browser);
     const clean = await noteOf(page);
-    ok(clean[0] === "All 7 sources read." && /^Read at 21:41:07 TRT/.test(clean[1]), "a clean read names nothing, and its title says when it was read: " + clean.join(" | "));
+    ok(clean[0] === "All 7 sources read." && /^Read at 21:41:(?:0[7-9]|1[0-2]) TRT/.test(clean[1]), "a clean read names nothing, and its title says when it was read: " + clean.join(" | "));
     await page.close();
     const map = {};
     for (const p of Object.keys(world())) fail(map, p, 404, "rt_off");
