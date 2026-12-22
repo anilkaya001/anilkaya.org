@@ -5,6 +5,7 @@
   const load = (file) => {
     if (!got.has(file)) got.set(file, new Promise((done, fail) => {
       const el = document.createElement("script");
+      el.async = false;
       el.src = "/assets/js/" + file + stamp;
       el.onload = done;
       el.onerror = () => { got.delete(file); el.remove(); fail(new Error(file)); };
@@ -12,12 +13,14 @@
     }));
     return got.get(file);
   };
-  const inTurn = (files) => files.reduce((p, f) => p.then(() => load(f)), Promise.resolve());
+  const stirred = new Promise((go) => { if (window.scrollY > 4) go(); else addEventListener("scroll", go, { once: true, passive: true }); });
   const soon = (el, run) => {
     if (!el) return;
-    if (!("IntersectionObserver" in window)) { run(); return; }
-    const eye = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { eye.disconnect(); run(); } }, { rootMargin: "25% 0px" });
-    eye.observe(el);
+    stirred.then(() => {
+      if (!("IntersectionObserver" in window)) { run(); return; }
+      const eye = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { eye.disconnect(); run(); } }, { rootMargin: "100% 0px" });
+      eye.observe(el);
+    });
   };
 
   const engine = () => load("light.js");
@@ -37,8 +40,8 @@
   else addEventListener("load", () => { const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200)); idle(() => engine().catch(() => {}), { timeout: 6000 }); }, { once: true });
 
   const sky = document.getElementById("roomSky");
-  soon(sky, () => inTurn(["course-catalog.js", "skill-catalog.js", "storage.js", "lab-sky.js"]).then(() => {
-    const S = window.IEWTStorage, courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], small = matchMedia("(max-width: 767.98px)"), view = window.Lab.sky(sky, { wait: true, kind: () => (small.matches ? "tall" : "wide"), box: (W, H) => (small.matches ? { x: 14, y: 20, w: W - 28, h: H - 28 } : { x: W * 0.03, y: H * 0.08, w: W * 0.94, h: H * 0.84 }) }), note = document.getElementById("roomSkyNote");
+  soon(sky, () => Promise.all(["course-catalog.js", "skill-catalog.js", "storage.js", "lab-sky.js"].map(load)).then(() => {
+    const S = window.IEWTStorage, courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], small = matchMedia("(max-width: 767.98px)"), view = window.Lab.sky(sky, { kind: () => (small.matches ? "tall" : "wide"), box: (W, H) => (small.matches ? { x: 14, y: 20, w: W - 28, h: H - 28 } : { x: W * 0.03, y: H * 0.08, w: W * 0.94, h: H * 0.84 }) }), note = document.getElementById("roomSkyNote");
     let progress = S ? S.progress() : {}, mastery = S && S.skillMastery ? S.skillMastery() : {};
     const now = new Date(), own = Object.values(progress).some((c) => c && c.done && c.done.length) || Object.values(mastery).some((m) => m && m.level > 0);
     if (!own) {
@@ -55,13 +58,13 @@
       offer(play, lab);
       if (!stars.length) return;
       view.update({ progress, mastery, today, next: stars[0] });
-      for (const [on, off] of [["pointerenter", "pointerleave"], ["focus", "blur"]]) { play.addEventListener(on, () => view.find(stars)); play.addEventListener(off, () => view.find(null)); }
+      const shows = (on) => view.find(on ? stars : null);
+      play.addEventListener("pointerenter", () => shows(true));
+      play.addEventListener("pointerleave", () => shows(false));
+      play.addEventListener("focus", () => shows(play.matches(":focus-visible")));
+      play.addEventListener("blur", () => shows(false));
       play.dataset.ready = "1";
     }).catch(() => {});
-    const arrive = () => view.arrive();
-    if (!("IntersectionObserver" in window)) { arrive(); return; }
-    const eye = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { eye.disconnect(); arrive(); } }, { threshold: 0.35 });
-    eye.observe(sky);
   }).catch(() => { sky.dataset.ready = "0"; }));
 
   const idea = document.getElementById("roomIdea"), go = document.getElementById("roomPlay");

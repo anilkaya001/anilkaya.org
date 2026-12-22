@@ -6,6 +6,7 @@
   const REST = Object.freeze([1.08, 1.02]), REST_TALL = Object.freeze([-0.62, 0.44]), REACH_Y = 1.7;
   const LAND = 0.62, FALL = 1.35, ARRIVED = 1.6;
   const D0 = 6, PITCH = 0.25, PITCH_TALL = 0.3, BREATH = 0.05, BREATH_S = 17, NOD = 0.6, NOD_AT = 2.2, NOD_S = 2;
+  const LOW = 0.6;
 
   function sfc32(seed) {
     let a = 0x9e3779b9 ^ seed, b = 0x243f6a88 + seed | 0, c = 0xb7e15162, d = 1;
@@ -601,7 +602,7 @@ void main() {
     S.roll = Math.atan(D[1]) * way;
     S.cy = S.cyRest + (S.cyFold - S.cyRest) * way;
     S.dim = 1 - soft((S.dip - 0.82) / 0.18);
-    S.squash = 1 - soft((S.dip - 0.12) / 0.6);
+    S.squash = 1 - soft(tall ? (S.dip - 0.12) / 0.6 : (S.dip - LOW - 0.02) / 0.3);
     aimCamera();
     S.front = -2.6 + 5.6 * soft((S.age - 0.2) / 0.95);
     S.pull = soft((S.age - 0.92) / 0.4);
@@ -649,6 +650,7 @@ void main() {
       const free = H - under.offsetHeight - (box(words, 0)[3] + 12);
       S.lift = Math.max(0, Math.round(-free));
       scene.style.setProperty("--lift", S.lift + "px");
+      scene.style.setProperty("--under", box(words, 0)[1] - S.lift < 60 ? "1" : "0");
     }
     const dpr = Math.min(window.devicePixelRatio || 1, small ? 2.5 : 2, S.most, Math.sqrt((small ? 2.4e6 : 4.2e6) / (W * H)));
     S.W = W; S.H = H; S.dpr = Math.max(0.75, dpr);
@@ -754,10 +756,10 @@ void main() {
     S.sea = line ? line.getBoundingClientRect().top - pin.getBoundingClientRect().top + 2 : S.H + 200;
   }
   function scrolled() {
-    const run = scene.offsetHeight - pin.offsetHeight, y = -scene.getBoundingClientRect().top;
-    S.dipTo = run > 8 ? clamp(y / run, 0, 1) : 0;
-    pin.style.setProperty("--gone", soft(S.dipTo * 5).toFixed(3));
-    scene.style.setProperty("--come", run > 8 ? soft(S.dipTo * 4).toFixed(3) : "1");
+    const run = scene.offsetHeight - pin.offsetHeight, y = -scene.getBoundingClientRect().top, part = run > 8 ? clamp(y / run, 0, 1) : 0, low = tall ? 1 : LOW;
+    S.dipTo = low * part + (1 - low) * (run > 8 ? clamp((y - run) / (0.6 * pin.offsetHeight), 0, 1) : 0);
+    pin.style.setProperty("--gone", soft(part * 5).toFixed(3));
+    scene.style.setProperty("--come", run > 8 ? soft(part * 4).toFixed(3) : "1");
     sea();
     if (S.kept && !STILL.matches) redraw();
     if (awake()) wake();

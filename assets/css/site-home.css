@@ -5,6 +5,7 @@
 .hero { position: absolute; left: var(--home-x); right: var(--home-x); top: calc(var(--safe-t) + clamp(84px, 13.5vh, 190px)); pointer-events: none; }
 .hero__title { width: fit-content; font: 400 clamp(44px, 3.4vw + 42px, 132px) / 1.02 var(--font-text); letter-spacing: -0.042em; text-wrap: nowrap; }
 .hero__title span { display: inline-block; }
+.hero__title { opacity: calc(1 - var(--gone, 0) * var(--under, 0)); }
 .hero__lede { width: fit-content; max-width: 27em; margin-top: clamp(14px, 2vh, 28px); color: #c3c9d6; font: 400 20px / 28px var(--font-text); text-wrap: balance; }
 .hero__act { width: fit-content; margin-top: clamp(20px, 3.2vh, 40px); }
 .hero__act > * { pointer-events: auto; }
@@ -70,7 +71,7 @@
 .disclaimer__body strong { color: var(--label-1); font-weight: 500; }
 
 .room { position: relative; scroll-margin-top: -72px; display: flex; align-items: center; min-height: 100vh; min-height: 100svh; padding: 0 var(--home-x); overflow: clip; }
-.room__say { position: relative; z-index: 1; flex: none; width: 30%; pointer-events: none; }
+.room__say { position: relative; z-index: 1; flex: none; width: max(30%, 372px); pointer-events: none; }
 .room__say a { pointer-events: auto; }
 .room__t { font: 400 clamp(44px, 2.6vw + 30px, 96px) / 1.04 var(--font-text); letter-spacing: -0.036em; }
 .room__p { max-width: 20em; margin-top: 16px; color: var(--grey); font: var(--t-20); text-wrap: balance; }
@@ -90,10 +91,21 @@
   .day__say { font-size: 18px; }
   .room__p { font-size: 26px; line-height: 36px; }
   .room__note { font-size: 18px; line-height: 27px; }
+  .home main .btn { min-height: 56px; padding: 0 29px; gap: 12px; font-size: 19px; }
+  .home main .btn--big { min-height: 66px; padding: 0 37px; font-size: 22px; }
+  .home main .btn--quiet { padding: 0; }
+  .home main .btn::before, .home main .btn::after { width: 18px; height: 18px; }
+  .you { --peek: 112px; }
+  .day__top { height: 48px; }
+  .day__zone, .disclaimer__summary, .day__foot, .market-ticker__toggle { font-size: 16px; line-height: 24px; }
+  .day__marks { font-size: 15px; line-height: 20px; }
+  .market { height: 42px; font-size: 17px; }
+  .market__text { height: 42px; gap: 0 18px; line-height: 42px; }
+  .market__city { font-size: 20px; line-height: 42px; }
 }
 @media (max-width: 1199.98px) {
   .day__rows { margin-top: 10px; }
-  .day__rows::before { opacity: 0.3; }
+  .day__rows::before { opacity: 0.2; }
   .market { height: 49px; }
   .market__text, .market[data-side] .market__text { position: static; display: flex; flex-flow: row wrap; justify-content: space-between; gap: 0; height: auto; line-height: 20px; }
   .market__text::after { content: ""; order: 2; flex-basis: 100%; }

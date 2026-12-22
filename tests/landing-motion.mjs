@@ -10,6 +10,7 @@ import { measure, referenceKernel } from "./lib/cpu-budget.mjs";
 const ROOT = new URL("../", import.meta.url).pathname, ORIGIN = "http://landing.test";
 const FIELD = readFileSync(join(ROOT, "assets/js/site-field.js"), "utf8");
 const HOME = readFileSync(join(ROOT, "assets/js/site-home.js"), "utf8");
+const SHEET = readFileSync(join(ROOT, "assets/css/site-home.css"), "utf8");
 const fieldTest = (src) => { const box = vm.createContext({}); vm.runInContext(src, box); return box.__FieldTest; };
 const plant = (src, pairs, what) => pairs.reduce((out, [from, to]) => {
   assert.equal(out.split(from).length - 1, 1, `${what}: the planted change needs exactly one ${JSON.stringify(from)} in the source`);
@@ -454,7 +455,7 @@ async function touch() {
 
 const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
 const WORDS = [["#youTitle span", 1], [".hero__lede", 1], [".hero__act .btn--quiet", 1], [".truth__who", 1], [".truth__free", 1], [".truth__hint", 1], [".day__say", 1], [".day__zone", 0], [".disclaimer__summary", 1]];
-async function legible(page, what) {
+async function legible(page, what, list = WORDS) {
   const spots = await page.evaluate((words) => {
     const out = [], c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
     const ink = (el) => { g.clearRect(0, 0, 1, 1); g.fillStyle = getComputedStyle(el).color; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };
@@ -469,7 +470,7 @@ async function legible(page, what) {
     s.id = "lmInk"; s.textContent = ".you, .you * { transition: none !important; } .you :is(h1, p, b, span, a, summary, li) { color: transparent !important; } .you a::after { opacity: 0 !important; } .btn--big { visibility: hidden !important; } .day__line, .day__marks { opacity: 0 !important; }";
     document.head.append(s);
     return out;
-  }, WORDS);
+  }, list);
   const png = (await page.screenshot({ type: "png" })).toString("base64");
   await page.evaluate(() => document.getElementById("lmInk").remove());
   const read = await page.evaluate(async ({ png, spots }) => {
@@ -530,6 +531,32 @@ async function words() {
     await failsWith(() => legible(page, "planted"), what);
     await context.close();
   }
+}
+
+const DAYWORDS = [["#youTitle span", 0], [".hero__lede", 1], [".hero__act .btn--quiet", 1], [".day__say", 1], [".day__zone", 0], [".disclaimer__summary", 1], [".day__marks span", 1], [".market__city", 1], [".market__status", 1], [".tk__price", 1]];
+async function day() {
+  let least = [99, ""];
+  for (const [size, touchy] of [[[1440, 900], false], [[2560, 1440], false], [[1024, 768], false], [[390, 844], true]]) {
+    const { page, close } = await open({ path: "?light=2d", size, touch: touchy });
+    await ready(page);
+    await CALM(page);
+    await drive(page, ["seek", 5]);
+    const to = (k) => page.evaluate((f) => { const m = document.getElementById("you"), p = m.querySelector(".you__pin"); scrollTo({ top: m.offsetTop + m.offsetHeight - p.offsetHeight + f * p.offsetHeight, behavior: "instant" }); }, k);
+    await to(0);
+    await page.waitForTimeout(500);
+    const { state } = await drive(page, ["run", 3]), low = touchy ? 1 : 0.6, what = `the day at ${size.join(" by ")}`;
+    ok(Math.abs(state.dip - low) < 0.01 && Math.abs(state.spread - (touchy ? 0 : 1)) < 0.02, `${what}: ${touchy ? "on a phone the sheet has folded into the day's line" : "the sheet rests low over the day's line, its observations still in the air"} (${state.dip.toFixed(2)}, ${state.spread.toFixed(2)})`);
+    const [r, sel] = await legible(page, what, DAYWORDS);
+    if (r < least[0]) least = [r, sel];
+    if (!touchy) {
+      await to(0.62);
+      await page.waitForTimeout(400);
+      const gone = (await drive(page, ["run", 3])).state;
+      ok(gone.dip > 0.98 && gone.spread < 0.05, `${what}: it has folded into the line when the scene leaves (${gone.dip.toFixed(2)}, ${gone.spread.toFixed(2)})`);
+    }
+    await close();
+  }
+  console.log(`  words over the folded light: the least contrast is ${least[0].toFixed(2)}:1, ${least[1]}`);
 }
 
 async function strip() {
@@ -657,6 +684,55 @@ async function dims(page) {
   assert.ok(one < 0.8 * full && one > 0.02 * full && again > 0.95 * full, `the sky keeps ${(one / full).toFixed(2)} of its light while the pointer rests on the Lab's play, ${(again / full).toFixed(2)} after it`);
   return one / full;
 }
+async function early(page) {
+  await page.evaluate(() => scrollTo({ top: 60, behavior: "instant" }));
+  const there = await until(page, () => document.getElementById("roomSky").dataset.ready === "1", null, 15000), at = await page.evaluate(() => {
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = 120; c.height = 75;
+    for (const v of document.querySelectorAll("#roomSky canvas")) g.drawImage(v, 0, 0, 120, 75);
+    const d = g.getImageData(0, 0, 120, 75).data;
+    let light = 0;
+    for (let i = 0; i < d.length; i += 4) light += d[i] * d[i + 3] / 255;
+    return { light, top: document.getElementById("roomLab").getBoundingClientRect().top, H: innerHeight };
+  });
+  assert.ok(there && at.top > at.H && at.light > 1e4, `the Lab's sky stands finished before a reader who has only begun to scroll sees the room (${Math.round(at.top - at.H)} px below the screen, light ${Math.round(at.light)})`);
+}
+const SAID = ".room__t, .room__p, .room__note, .room .btn--quiet";
+async function clear(page, id, what) {
+  await go(page, id);
+  await comes(page, { roomLab: "roomSky", roomFlows: "roomSurface", roomRead: "roomIdea" }[id]);
+  await page.waitForTimeout(900);
+  const spots = await page.evaluate(([i, sel]) => {
+    const out = [...document.querySelectorAll(sel)].filter((el) => el.closest("#" + i) && el.textContent.trim()).map((el) => { const r = document.createRange(); r.selectNodeContents(el); return { is: el.className, rects: [...r.getClientRects()].filter((q) => q.width > 2 && q.height > 2).map((q) => [q.left, q.top, q.width, q.height]) }; });
+    const s = document.createElement("style");
+    s.id = "lmInk"; s.textContent = ".room__say, .room__say * { transition: none !important; color: transparent !important; } .room .btn--quiet::after { opacity: 0 !important; } .topbar, .tabbar { visibility: hidden !important; }";
+    document.head.append(s);
+    return out;
+  }, [id, SAID]);
+  const png = (await page.screenshot({ type: "png" })).toString("base64");
+  await page.evaluate(() => document.getElementById("lmInk").remove());
+  const found = await page.evaluate(async ({ png, spots }) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + png;
+    await img.decode();
+    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }), k = img.width / innerWidth;
+    c.width = img.width; c.height = img.height; g.drawImage(img, 0, 0);
+    return spots.map((s) => {
+      let top = 0;
+      for (const [x, y, w, h] of s.rects) {
+        const X = Math.max(0, Math.floor(x * k)), Y = Math.max(0, Math.floor(y * k)), W = Math.min(c.width - X, Math.ceil(w * k)), H = Math.min(c.height - Y, Math.ceil(h * k));
+        if (W < 1 || H < 1) continue;
+        for (const v of g.getImageData(X, Y, W, H).data.filter((_, i) => i % 4 !== 3)) if (v > top) top = v;
+      }
+      return [s.is, top / 255];
+    });
+  }, { png, spots });
+  assert.ok(found.length >= 3, `${what}: the room's words are there`);
+  for (const [is, v] of found) assert.ok(v <= 0.15, `${what}: no light above 0.15 stands inside the words of ${is} (${v.toFixed(2)})`);
+  return Math.max(...found.map((f) => f[1]));
+}
+const PLACES = [[[320, 568], true], [[390, 844], true], [[430, 932], true], [[1024, 768], false], [[1440, 900], false]];
+async function still3(size, touchy, css = null) { const o = await open({ path: "?light=2d", motion: "reduce", size, touch: touchy, css }); await ready(o.page); return o; }
 async function rooms() {
   const { page, close, asked } = await open({ path: "?light=2d", size: [1440, 900] });
   await ready(page);
@@ -696,9 +772,27 @@ async function rooms() {
   eq(left.join(" | "), "The Lab /lab/ | Flows /flows/ | Articles /articles/", "a room whose picture does not come keeps its words and its door");
   await bare.context.close();
   checks++;
+  let most = 0;
+  for (const [size, touchy] of PLACES) {
+    const { page: at, context } = await still3(size, touchy);
+    for (const id of ["roomLab", "roomFlows", "roomRead"]) { most = Math.max(most, await clear(at, id, `${id} at ${size.join(" by ")}`)); checks++; }
+    await context.close();
+  }
+  console.log(`  words in the rooms: the most light inside a word's box is ${most.toFixed(2)}`);
+  const behind = await still3([390, 844], true, plant(SHEET, [["position: relative; inset: auto; flex: 1 1 0; min-height: 420px; margin: -28px calc(-1 * var(--home-x) - 30vw) var(--foot-room);", "inset: 200px -30% var(--foot-room) -30%;"]], "a summit behind the words"));
+  await failsWith(() => clear(behind.page, "roomFlows", "planted"), "a summit behind the words");
+  await behind.context.close();
+  {
+    const o = await open({ path: "?light=2d", size: [1440, 900] });
+    await ready(o.page);
+    await early(o.page);
+    checks++;
+    await o.context.close();
+  }
   for (const [what, pairs, judge] of [
     ["the Lab plays what Articles plays", [["all[(day + (n >> 1)) % n]", "all[day % n]"]], twoIdeas],
-    ["a play that leaves its sky as it is", [["() => view.find(stars)", "() => {}"]], dims],
+    ["a play that leaves its sky as it is", [["view.find(on ? stars : null)", "view.find(null)"]], dims],
+    ["a sky that is only drawn once the reader sees the room", [['rootMargin: "100% 0px"', 'rootMargin: "-20% 0px"']], early],
   ]) {
     const { page: wrong, context } = await open({ path: "?light=2d", size: [1440, 900], home: plant(HOME, pairs, what) });
     await ready(wrong);
@@ -751,7 +845,7 @@ async function cost() {
   await failsWith(() => dear(plant(FIELD, [["    fit();\n    let busy = 0;", "    for (let q = 0; q < 600; q++) fit();\n    let busy = 0;"]], "six hundred fits a frame"), "gl", true, 0.12), "six hundred fits a frame");
 }
 
-const PARTS = { live: async () => { await live("gl"); await live("2d"); }, wrongFigures, arrival, rest, still: async () => { await still("2d"); await still("gl"); }, light, keys, touch, words, strip, fits, rooms };
+const PARTS = { live: async () => { await live("gl"); await live("2d"); }, wrongFigures, arrival, rest, still: async () => { await still("2d"); await still("gl"); }, light, keys, touch, words, day, strip, fits, rooms };
 if (wanted("pure")) await pure();
 if (wanted("cost")) await cost();
 if (Object.keys(PARTS).some(wanted)) {
