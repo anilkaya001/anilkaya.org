@@ -95,8 +95,8 @@ def _table(f, warm):
     if warm:
         t.update({_GOLD: _ICE if few else _AMBER, _BRASS: _ICE})
     elif _GOLD in cloud:
-        drawn = any(c == _CREAM and solid for c, solid, w in curves)
-        t.update({_GOLD: _WHITE, _CREAM: _ICE if drawn else _GREY})
+        drawn = any(c == _CREAM and solid for c, solid, w in curves) or any(c == _CREAM and solid and w >= 1.5 for c, solid, w in flat)
+        t.update({_GOLD: _WHITE, _CREAM: _WHITE if _CREAM in cloud else _ICE if drawn else _GREY})
         if not drawn and not any(c == _OLIVE for c, solid, w in flat) and any(c == _OLIVE and solid and w >= 1.2 for c, solid, w in curves):
             t[_OLIVE] = _ICE
     bright = [c for c in used if c not in t and _family(c) != "grey"]
@@ -156,7 +156,8 @@ def _crown(ax):
         side = getattr(box, "orientation", "vertical") == "horizontal"
         ends = [ax.transData.transform([(r.get_x(), r.get_y()), (r.get_x() + r.get_width(), r.get_y() + r.get_height())]) for r in bars]
         thick = min(abs(e[1][1 if side else 0] - e[0][1 if side else 0]) for e in ends)
-        many = len(bars) > 11 and thick < 26
+        near = [(r.get_y(), r.get_height()) if side else (r.get_x(), r.get_width()) for r in bars]
+        many = len(bars) > 11 and all(abs(q[0] - p[0] - p[1]) < 0.06 * abs(p[1]) for p, q in zip(near, near[1:]))
         if thick < 5:
             for r in bars:
                 r.set_alpha(None)
@@ -173,9 +174,10 @@ def _crown(ax):
             if many:
                 path += top
                 continue
-            edge = _Line([p[0] for p in top], [p[1] for p in top], color=tone[:3], linewidth=2.4, solid_capstyle="butt", zorder=r.get_zorder() + 0.4)
+            slim = thick < 26
+            edge = _Line([p[0] for p in top], [p[1] for p in top], color=tone[:3], linewidth=1.8 if slim else 2.4, solid_capstyle="butt", zorder=r.get_zorder() + 0.4)
             ax.add_line(edge)
-            edge.set_path_effects([_pe.Stroke(linewidth=15, alpha=0.05), _pe.Stroke(linewidth=8, alpha=0.12), _pe.Normal()])
+            edge.set_path_effects([_pe.Stroke(linewidth=7, alpha=0.12), _pe.Normal()] if slim else [_pe.Stroke(linewidth=15, alpha=0.05), _pe.Stroke(linewidth=8, alpha=0.12), _pe.Normal()])
         if path:
             edge = _Line([p[0] for p in path], [p[1] for p in path], color=_mc.to_rgba(bars[0].get_facecolor())[:3], linewidth=1.3, solid_joinstyle="miter", zorder=bars[0].get_zorder() + 0.4)
             ax.add_line(edge)
@@ -473,6 +475,48 @@ def _grab_figs():
     return withDeps(want).filter((name) => unset(name, py));
   }
 
+  function estimates(text) {
+    const rows = [];
+    let level = 0;
+    for (const line of String(text).split("\n")) {
+      const head = line.match(/\bcoef\s+std err\b.*\[0\.(\d+)\s+0\.(\d+)\]/);
+      if (head) { level = Math.round((Number("0." + head[2]) - Number("0." + head[1])) * 1000) / 10; continue; }
+      if (!level) continue;
+      if (/^={5,}/.test(line)) { level = 0; continue; }
+      const m = line.match(/^\s*(\S.*?)\s+(-?\d[\d.]*(?:e[-+]?\d+)?)\s+(\d[\d.]*(?:e[-+]?\d+)?)\s+(-?\d[\d.]*(?:e[-+]?\d+)?)\s+(\d[\d.]*)\s+(-?\d[\d.]*(?:e[-+]?\d+)?)\s+(-?\d[\d.]*(?:e[-+]?\d+)?)\s*$/i);
+      if (!m) continue;
+      const [coef, se, t, p, lo, hi] = m.slice(2).map(Number);
+      if ([coef, se, t, p, lo, hi].every(Number.isFinite) && lo <= hi) rows.push({ name: m[1], said: m[2], coef, se, t, p, lo, hi, lows: m[6], highs: m[7], level });
+    }
+    return rows;
+  }
+
+  const minus = (text) => text.replace(/-/g, "\u2212");
+  function estimateBox(rows) {
+    const lo = Math.min(0, ...rows.map((row) => row.lo)), hi = Math.max(0, ...rows.map((row) => row.hi)), pad = (hi - lo || 1) * 0.04;
+    const at = (v) => (100 * (v - lo + pad) / (hi - lo + 2 * pad)).toFixed(2) + "%";
+    const box = document.createElement("div"); box.className = "est";
+    const list = document.createElement("ul");
+    for (const row of rows) {
+      const item = document.createElement("li"), open = row.lo <= 0 && row.hi >= 0;
+      if (open) item.className = "is-open";
+      const name = document.createElement("span"), track = document.createElement("i"), beam = document.createElement("b"), dot = document.createElement("u"), value = document.createElement("span"), reach = document.createElement("small");
+      name.className = "est__name"; name.textContent = row.name;
+      track.setAttribute("aria-hidden", "true"); track.style.setProperty("--zero", at(0));
+      beam.style.left = at(row.lo); beam.style.width = `calc(${at(row.hi)} - ${at(row.lo)})`; dot.style.left = at(row.coef);
+      track.append(beam, dot);
+      value.className = "est__value"; value.textContent = minus(row.said);
+      reach.textContent = `${minus(row.lows)} to ${minus(row.highs)}`;
+      value.append(reach);
+      item.append(name, track, value);
+      list.append(item);
+    }
+    const note = document.createElement("p"); note.className = "est__note";
+    note.textContent = `Each line is a ${rows[0].level}% interval. The upright line is zero.`;
+    box.append(list, note);
+    return box;
+  }
+
   const breath = () => new Promise((done) => {
     const late = setTimeout(done, 80);
     requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(late); done(); }));
@@ -545,7 +589,7 @@ def _grab_figs():
 
     const text = (s) => write(s.endsWith("\n") ? s : s + "\n");
     py.setStdout({ batched: text }); py.setStderr({ batched: text });
-    const print = () => { settle(); stream.innerHTML = colorize(buf.replace(/\n+$/, "")); stream.classList.toggle("is-table", /={20,}/.test(buf)); };
+    const print = () => { settle(); stream.innerHTML = colorize(buf.replace(/\n+$/, "")); stream.classList.toggle("is-table", /={20,}/.test(buf)); const found = estimates(buf); if (found.length) stream.before(estimateBox(found)); };
     try {
       try { await py.runPythonAsync(code); }
       catch (e) {
@@ -733,5 +777,5 @@ def _grab_figs():
     return { el: cell, run: doRun, getCode: () => editor.value };
   }
 
-  window.Lab = { run, makeCell, breath, explain, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
+  window.Lab = { run, makeCell, breath, explain, estimates, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
 })();

@@ -82,6 +82,9 @@
     read: "Reading", code: "Code", interactive: "Figure", conceptlab: "Figure", codechallenge: "Code challenge", case: "Decision", match: "Evidence map",
     quiz: "Question", truefalse: "True or false", multi: "Several answers", numeric: "Number", fillblank: "Missing word",
   });
+  const TOUCH = Object.freeze({
+    ols: ["squares", "bowl", "intervals", "bell"],
+  });
   const all = () => store.progress();
   const doneSet = () => new Set((all()[topic.id] || {}).done || []);
   const skillOf = (st) => (window.SKILL_BY_ID && (st.skillIds || []).map((id) => window.SKILL_BY_ID[id]).find(Boolean)) || null;
@@ -119,7 +122,7 @@
       '<header class="course-head">' +
         '<div class="course-head__line">' +
           "<h1>" + esc(topic.title) + "</h1>" +
-          '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play hidden>Play the idea</button>' +
+          (TOUCH[topic.id] ? '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play="' + esc(topic.id) + '">Play the idea</button>' : "") +
           '<span class="course-head__side"><span class="gamify" data-gamify></span>' +
           '<button class="course-list" id="cList" type="button" aria-haspopup="dialog"><span class="course-list__n" id="cPctL"></span>All lessons</button></span>' +
         "</div>" +
@@ -386,11 +389,13 @@
         const fb = box.querySelector(".quiz__feedback"); fb.className = "quiz__feedback " + (ok ? "ok" : "err"); fb.textContent = ok ? current.explain : "That action is not defensible here. Choose again.";
         if (!ok) { button.classList.add("is-out"); recordSkills(st, false, false); return; }
         settled = true;
+        const held = box.contains(document.activeElement);
         box.classList.add("is-solved"); button.classList.add("is-correct");
+        box.querySelectorAll("button").forEach((other) => { other.disabled = true; });
         setTimeout(() => {
           step++;
           box.classList.remove("is-solved");
-          if (step < st.steps.length) { renderStep(); const first = box.querySelector("button"); if (first && (document.activeElement === document.body || box.contains(document.activeElement))) first.focus({ preventScroll: true }); }
+          if (step < st.steps.length) { renderStep(); if (held && (document.activeElement === document.body || !document.activeElement)) box.querySelector("button").focus({ preventScroll: true }); }
           else { recordSkills(st, true, !clean); mark(i, button); box.innerHTML = '<div class="case-study__complete"><h3>Case resolved</h3><p>' + esc(current.explain) + "</p></div>"; }
         }, 620);
       }));
@@ -401,12 +406,12 @@
   function buildMatch(st, i) {
     const box = el("div", "match-lab");
     const rights = st.pairs.map((pair) => pair.right).slice().reverse();
-    box.innerHTML = '<div class="match-lab__rows">' + st.pairs.map((pair, index) => "<label><span>" + esc(pair.left) + '</span><select class="select" data-match="' + index + '"><option value="">Choose the evidence</option>' + rights.map((right) => '<option value="' + esc(right) + '">' + esc(right) + "</option>").join("") + '</select><em class="match-lab__said" aria-hidden="true"></em></label>').join("") + '</div><div class="quiz__actions"><button class="btn" type="button">Check map</button></div><div class="quiz__feedback" role="status"></div>';
+    box.innerHTML = '<div class="match-lab__rows">' + st.pairs.map((pair, index) => "<label><span>" + esc(pair.left) + '</span><em class="match-lab__said" aria-hidden="true">Choose the evidence</em><select data-match="' + index + '"><option value="">Choose the evidence</option>' + rights.map((right) => '<option value="' + esc(right) + '">' + esc(right) + "</option>").join("") + '</select></label>').join("") + '</div><div class="quiz__actions"><button class="btn" type="button">Check map</button></div><div class="quiz__feedback" role="status"></div>';
     const selects = [...box.querySelectorAll("select")];
     selects.forEach((select) => select.addEventListener("change", () => {
       const row = select.closest("label");
       row.classList.toggle("is-set", !!select.value); row.classList.remove("is-out");
-      row.querySelector(".match-lab__said").textContent = select.value;
+      row.querySelector(".match-lab__said").textContent = select.value || "Choose the evidence";
     }));
     box.querySelector("button").addEventListener("click", (event) => {
       const picks = selects.map((select) => select.value), fb = box.querySelector(".quiz__feedback");
@@ -437,7 +442,7 @@
       controls.appendChild(row);
     });
     const stand = el("div", "interactive__stand"); stand.append(figs, bar);
-    cell.append(stand, controls, out);
+    cell.append(controls, stand, out);
     const runBtn = bar.querySelector(".cell__run");
     let launched = false, running = false, pending = false;
     const render = () => st.template.replace(/\{\{(\w+)\}\}/g, (_, k) => params[k]);
@@ -539,7 +544,7 @@
     else q.querySelector(".quiz__hint").remove();
     q.querySelectorAll('input[type="text"]').forEach((inp) => {
       inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (q.classList.contains("is-solved")) nextBtn.click(); else checkBtn.click(); } });
-      const fit = () => { inp.style.width = "calc(" + Math.max(inp.classList.contains("q-num") ? 2 : 9, inp.value.length + 1) + "ch + 4px)"; };
+      const fit = () => { inp.style.width = inp.classList.contains("q-num") ? Math.max(1.4, inp.value.length + 0.15).toFixed(2) + "ch" : Math.max(9, inp.value.length + 1) + "ch"; };
       inp.addEventListener("input", fit); fit();
     });
     q.querySelectorAll('input[type="radio"], input[type="checkbox"]').forEach((inp) => inp.addEventListener("change", () => {
@@ -570,7 +575,7 @@
 
   function wireResize(splitEl, handle) {
     const saved = store.guideWidth();
-    let lastP = (saved >= 25 && saved <= 72) ? saved : 46;
+    let lastP = (saved >= 25 && saved <= 72) ? saved : splitEl.classList.contains("is-figure") ? 30 : 46;
     if (saved >= 25 && saved <= 72) splitEl.style.setProperty("--guideW", saved + "%");
     const persist = () => { if (lastP >= 25 && lastP <= 72) store.setGuideWidth(lastP); };
     const set = (p) => {
@@ -617,6 +622,7 @@
   let returnTo = null;
   const ready = (mi) => !modular || Boolean(topic.modules[mi]._loaded);
   const advanceable = () => shown >= 0 && (cur === shown || ready(stages[cur].mi));
+  let alive = null;
   let prefetchTimer = 0;
   let renderSeq = 0;
   let turnSeq = 0;
@@ -629,7 +635,7 @@
       ? (remaining > 0 ? (readPending ? "Complete & next unfinished" : "Next unfinished, " + remaining + " left") : (readPending ? "Complete & finish" : "Finish"))
       : (readPending ? "Complete & next" : "Next");
     nextBtn.classList.toggle("btn--soft", st.type !== "read" && !done.has(shown));
-    thenEl.textContent = last ? "" : stages[shown + 1].title;
+    thenEl.innerHTML = last ? "" : "<b>" + (shown + 2) + "</b> " + esc(stages[shown + 1].title);
   }
 
   function workFor(st, i) {
@@ -650,7 +656,7 @@
     stageEl.innerHTML = "";
     stageEl.dataset.kind = st.type;
     const kicker = el("div", "stage__kicker", '<span class="stage__mod">' + esc(st.mTitle) + "</span><span>Lesson " + (st.si + 1) + " of " + stages.filter((stage) => stage.mi === st.mi).length + "</span><span>" + KIND[st.type] + "</span>" + (st.estimatedMinutes ? "<span>" + st.estimatedMinutes + " min</span>" : ""));
-    const body = el("div", bench ? "stage__split" : work ? "stage__ask" : "stage__solo");
+    const body = el("div", bench ? "stage__split" + (st.type === "interactive" ? " is-figure" : "") : work ? "stage__ask" : "stage__solo");
     const guide = el("div", "stage__guide step--read");
     guide.append(kicker);
     guide.insertAdjacentHTML("beforeend", '<div class="stage__text">' + guideHTML(st) + "</div>");
@@ -667,7 +673,12 @@
         wireResize(body, handle);
       } else body.append(w);
     }
+    if (alive) { alive.end(); alive = null; }
+    const picture = st.type === "read" && window.Light && TOUCH[topic.id] && TOUCH[topic.id][st.mi];
+    const host = picture ? el("div", "stage__touch") : null;
+    if (host) { body.classList.add("has-touch"); body.append(host); }
     stageEl.appendChild(body);
+    if (host) alive = window.Light.touch(host, topic.id, picture);
     shown = i;
     seen = -1;
     requestAnimationFrame(() => requestAnimationFrame(() => { if (shown === i) seen = i; }));
