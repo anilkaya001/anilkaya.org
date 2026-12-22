@@ -226,6 +226,7 @@
   let film = null;
   let bars = null;
   let replay = null;
+  let methods = null;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -358,14 +359,11 @@
   }
 
   function methodMap() {
-    const host = byId("placementMethods");
-    if (host) return host;
-    const kept = el("div", "q-map");
-    kept.id = "placementMethods";
-    return kept;
+    methods = byId("placementMethods") || methods || el("div", "q-map");
+    return methods;
   }
 
-  function drawMap(cut) {
+  function drawMap(cut, fetchBank) {
     if (!film) return;
     const paint = (questions, still) => {
       const app = byId("placementApp");
@@ -373,7 +371,7 @@
       film.show((box) => quiz.art.map(box, { total: QUESTION_COUNT, topics: TOPIC_ORDER, marks: questions.map((question, i) => ({ i, topic: question.topic, state: "wait" })) }), { cut: still });
     };
     paint([], cut);
-    loadBank().then((questions) => paint(questions, false)).catch(() => {});
+    if (fetchBank || bankPromise) loadBank().then((questions) => paint(questions, false)).catch(() => {});
   }
 
   function clearButton() {
@@ -384,7 +382,7 @@
       clear.disabled = true;
       announce("Clearing the saved result…");
       if (await clearSavedResult()) {
-        renderIntro("Saved placement result cleared.");
+        renderIntro("Saved placement result cleared.", { cleared: true });
         announce("Saved placement result cleared.", "success");
       } else {
         clear.disabled = false;
@@ -407,38 +405,52 @@
     app.setAttribute("aria-describedby", "placementAppDescription");
 
     const saved = readSavedResult();
+    if (saved) {
+      renderSaved(saved, message, options);
+      return;
+    }
     const wrap = el("div", "q-cover placement-intro");
     const words = el("div", "q-cover__say");
-    const heading = el("h2", "lead", saved ? `${resultBandTitle(saved.band)} · ${saved.score}/${saved.total}` : "A diagnostic, not an exam.");
+    const heading = el("h2", "lead", "A diagnostic, not an exam.");
     heading.id = "placementAppTitle";
-    const description = el("p", "q-cover__more", saved ?
-      `Completed ${formatCompletedDay(saved.completedDay)}. Retake it when your coursework has moved on.` :
-      "Fifteen questions over seven methods find your first course.");
+    const description = el("p", "q-cover__more", "Fifteen questions over seven methods find your first course.");
     description.id = "placementAppDescription";
-    words.append(heading, description);
-
-    const actions = el("div", "btns placement-intro__actions");
-    const start = el("button", "btn btn--big placement-primary", saved ? "Retake diagnostic" : "Begin");
+    const actions = el("div", "btns placement-intro__actions"), start = el("button", "btn btn--big placement-primary", "Begin"), courses = el("a", "btn btn--quiet", "Browse courses");
     start.type = "button";
     start.addEventListener("click", () => { void startDiagnostic(start); });
-    if (saved) {
-      const first = COURSES[saved.recommendedTopic], go = el("a", "btn btn--big", `Start ${first.short}`);
-      go.href = first.href;
-      start.className = "btn btn--quiet placement-primary";
-      start.dataset.plain = "";
-      actions.append(go, start, clearButton());
-    } else {
-      const courses = el("a", "btn btn--quiet", "Browse courses");
-      courses.href = "/lab/";
-      actions.append(start, courses);
-    }
-    words.append(actions, privacy());
+    courses.href = "/lab/";
+    actions.append(start, courses);
+    words.append(heading, description, actions, privacy());
     wrap.append(words, methodMap());
-
     live.replaceChildren(wrap);
     mode(false);
-    drawMap(options.focus === false);
+    drawMap(options.focus === false, options.cleared !== true);
     announce(message || "");
+    if (options.focus !== false) focusHeading(heading);
+  }
+
+  function renderSaved(saved, message, options) {
+    const app = byId("placementApp"), course = COURSES[saved.recommendedTopic], route = courseRoute(saved.band, saved.recommendedTopic);
+    methodMap();
+    app.dataset.view = "end";
+    const wrap = el("div", "q-end placement-intro"), words = el("div", "q-end__say");
+    const heading = el("h2", "", `${resultBandTitle(saved.band)} · ${saved.score}/${saved.total}`);
+    heading.id = "placementAppTitle";
+    const description = el("p", "q-end__line", `Completed ${formatCompletedDay(saved.completedDay)}. Retake it when your coursework has moved on.`);
+    description.id = "placementAppDescription";
+    const actions = el("div", "btns placement-intro__actions"), go = startLink(course), start = el("button", "btn btn--quiet", "Retake diagnostic");
+    start.type = "button";
+    start.dataset.plain = "";
+    start.addEventListener("click", () => { void startDiagnostic(start); });
+    actions.append(go, start, clearButton());
+    words.append(heading, description, routeRows(saved.band, saved.recommendedTopic), actions);
+    const picture = el("div", "q-pic q-pic--sky");
+    picture.setAttribute("aria-hidden", "true");
+    wrap.append(words, picture);
+    byId("placementLive").replaceChildren(wrap);
+    mode(false);
+    announce(message || "");
+    if (film) film.sky(picture, (of) => ({ progress: window.IEWTStorage.progress(), after: window.IEWTStorage.skillMastery ? window.IEWTStorage.skillMastery() : {}, today: localDay(), route, first: of(route[0])[0] }));
     if (options.focus !== false) focusHeading(heading);
   }
 
@@ -753,18 +765,16 @@
   }
 
   function renderExplanations(outcome, result) {
-    const section = el("section", "q-below placement-explanations");
-    section.append(el("h2", "", "Your fifteen answers"));
-    const picture = el("div", "q-answers");
-    picture.setAttribute("aria-hidden", "true");
-    section.append(picture);
+    const section = el("section", "q-below placement-explanations"), title = el("h2", "", "Your fifteen answers");
+    title.id = "placementAnswers";
+    section.setAttribute("aria-labelledby", title.id);
+    section.append(title, renderTopicProfile(outcome, result));
     outcome.details.forEach((detail, index) => {
       const disclosure = document.createElement("details");
       disclosure.className = `placement-explanation ${detail.correct ? "is-correct" : "is-review"}`;
-      disclosure.open = !detail.correct;
       const summary = document.createElement("summary");
       summary.append(el("span", "placement-explanation__number", String(index + 1)),
-        el("span", "placement-explanation__topic", detail.question.topicTitle),
+        said(el("span", "placement-explanation__topic"), detail.question.prompt.replace(/___\.?/, "…")),
         el("strong", "", detail.correct ? "On the line" : "Off the line"));
       const body = el("div", "placement-explanation__body");
       body.append(said(el("p", "placement-explanation__prompt"), detail.question.prompt));
@@ -778,12 +788,24 @@
     return section;
   }
 
-  function renderTopicProfile(outcome) {
-    const list = el("ul", "q-profile placement-topic-profile");
+  function renderTopicProfile(outcome, result) {
+    const list = el("ul", "q-profile placement-topic-profile"), total = outcome.details.length;
     list.setAttribute("aria-label", "Correct answers by method");
     TOPIC_ORDER.forEach((topic) => {
-      const stats = outcome.topicStats[topic], item = document.createElement("li");
-      item.append(el("span", "", COURSES[topic].short), el("strong", "", `${stats.correct}/${stats.total}`));
+      const stats = outcome.topicStats[topic], item = document.createElement("li"), road = el("div", "q-road"), own = outcome.details.map((detail, i) => [detail, i]).filter(([detail]) => detail.question.topic === topic);
+      road.style.setProperty("--got", String(stats.correct / stats.total));
+      own.forEach(([detail, i], n) => {
+        const at = (i + 0.5) / total, from = n ? (own[n - 1][1] + i + 1) / 2 / total : 0, to = n < own.length - 1 ? (own[n + 1][1] + i + 1) / 2 / total : 1;
+        const open = el("button", `q-shot ${detail.correct ? "is-on" : "is-off"}`), dot = el("i");
+        open.type = "button";
+        open.setAttribute("aria-label", `Answer ${i + 1}, ${detail.correct ? "on the line" : "off the line"}. Read why.`);
+        open.style.cssText = `left:${(from * 100).toFixed(3)}%;width:${((to - from) * 100).toFixed(3)}%`;
+        dot.style.left = `${((at - from) / (to - from) * 100).toFixed(3)}%`;
+        open.append(dot);
+        open.addEventListener("click", () => openAnswers(outcome, result, outcome.details, i));
+        road.append(open);
+      });
+      item.append(el("span", "", COURSES[topic].short), road, el("strong", "", `${stats.correct}/${stats.total}`));
       list.append(item);
     });
     return list;
@@ -810,20 +832,23 @@
   }
 
   function coverageSentence(outcome) {
-    if (outcome.band === "foundation") return "OLS is the prerequisite base for every route. Build it first, then connect it to nonlinear outcomes and causal design.";
+    if (outcome.band === "foundation") return "Every route rests on least squares. Build it first, then binary outcomes and causal design.";
     const rate = (topic) => (outcome.topicStats[topic].total ? outcome.topicStats[topic].correct / outcome.topicStats[topic].total : 1);
     const lowest = Math.min(...TOPIC_ORDER.map(rate));
-    if (lowest === 1) return "Every method scored full marks, so the route starts at the most advanced course and moves toward synthesis.";
-    if (outcome.recommendedTopic !== outcome.weakestTopic) {
-      return `${COURSES[outcome.weakestTopic].short} showed your lowest coverage; ${COURSES[outcome.recommendedTopic].short} is its prerequisite, so it comes first.`;
-    }
+    if (lowest === 1) return "Full marks in every method. The route starts at the most advanced course.";
+    if (outcome.recommendedTopic !== outcome.weakestTopic) return `${COURSES[outcome.weakestTopic].short} is your weakest method. It rests on ${COURSES[outcome.recommendedTopic].short}, so that comes first.`;
     const tied = TOPIC_ORDER.filter((topic) => rate(topic) === lowest).map((topic) => COURSES[topic].short);
-    if (tied.length > 1) {
-      const others = tied.slice(1);
-      const list = others.length > 1 ? `${others.slice(0, -1).join(", ")} and ${others[others.length - 1]}` : others[0];
-      return `Your lowest coverage is shared with ${list}; the route starts with the earliest of them in the curriculum.`;
-    }
-    return "Your lowest relative coverage points here. Follow it with the two connected methods in your route.";
+    if (tied.length === 1) return `${tied[0]} is your weakest method, so the route starts there.`;
+    const others = tied.slice(1), list = others.length > 1 ? `${others.slice(0, -1).join(", ")} and ${others[others.length - 1]}` : others[0];
+    return `${tied[0]} shares your lowest score with ${list}. The earliest comes first.`;
+  }
+
+  function startLink(course) {
+    const link = el("a", "btn btn--big placement-primary"), text = el("span", "", `Start ${course.short}`);
+    link.href = course.href;
+    text.append(el("span", "q-wide", ", lesson 1"));
+    link.append(text);
+    return link;
   }
 
   function renderResults(outcome, result) {
@@ -846,9 +871,7 @@
     const course = COURSES[outcome.recommendedTopic];
     words.append(score, heading, el("p", "q-end__line", coverageSentence(outcome)), routeRows(outcome.band, outcome.recommendedTopic));
     const actions = el("div", "btns placement-results__actions");
-    const start = el("a", "btn btn--big placement-primary", `Start ${course.short}, lesson 1`);
-    start.href = course.href;
-    actions.append(start);
+    actions.append(startLink(course));
     const missed = outcome.details.filter((detail) => !detail.correct);
     const see = el("button", "btn btn--quiet", missed.length ? `See the ${missed.length === 1 ? "one" : missed.length} off the line` : "See all fifteen");
     see.type = "button";
@@ -868,16 +891,15 @@
     more.append(retake, clearButton(), lab);
 
     const answers = renderExplanations(outcome, result);
-    answers.prepend(more);
-    answers.querySelector(".q-answers").after(renderTopicProfile(outcome));
+    answers.append(more);
     answers.append(el("p", "note placement-results__no-points", "The result awards no points, completes no lesson and leaves the review queue as it is."));
     live.replaceChildren(wrap, answers);
     mode(false);
-    if (film) {
-      const route = courseRoute(outcome.band, outcome.recommendedTopic), lit = {};
-      TOPIC_ORDER.forEach((topic) => { const stats = outcome.topicStats[topic]; if (stats.total && stats.correct) (quiz.skills[topic] || []).slice(0, Math.round(7 * stats.correct / stats.total)).forEach((id) => { lit[id] = { level: 5, dueDay: null }; }); });
-      film.sky(picture, { after: lit, route, first: (quiz.skills[route[0]] || [])[0] });
-    }
+    if (film) film.sky(picture, (of) => {
+      const route = courseRoute(outcome.band, outcome.recommendedTopic), after = {};
+      TOPIC_ORDER.forEach((topic) => { const stats = outcome.topicStats[topic], own = of(topic); own.slice(0, Math.round(own.length * stats.correct / stats.total)).forEach((id) => { after[id] = { level: 3, dueDay: null }; }); });
+      return { after, route, first: of(route[0])[0] };
+    });
     focusHeading(heading);
   }
 

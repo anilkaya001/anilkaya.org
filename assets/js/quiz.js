@@ -93,10 +93,14 @@
     }
 
     function measure() {
-      const f = film.getBoundingClientRect(), holder = film.querySelector(".q-pic");
+      const holder = film.querySelector(".q-pic:not(.q-pic--sky)");
+      if (holder) holder.style.cssText = "";
+      const f = film.getBoundingClientRect();
       S.W = Math.round(f.width); S.H = Math.round(cv.getBoundingClientRect().height);
       if (!holder) { S.box = null; return; }
-      const r = holder.getBoundingClientRect(), phone = S.W < 760, foot = holder.dataset.foot === "0" ? 0 : phone ? 22 : 34;
+      const r = holder.getBoundingClientRect();
+      if (r.height && holder.dataset.free === undefined) holder.style.cssText = "flex:none;height:" + r.height.toFixed(2) + "px";
+      const phone = S.W < 760, foot = holder.dataset.foot === "0" ? 0 : phone ? 22 : 34;
       S.box = { x: r.left - f.left, y: r.top - f.top, w: r.width, h: Math.max(60, r.height - foot), foot: r.bottom - f.top - (phone ? 14 : 20), phone, wide: S.W > 2000, W: S.W, H: S.H };
     }
 
@@ -189,6 +193,7 @@
     }
 
     function show(spec, o = {}) {
+      lower();
       S.spec = spec; S.state = o.state || "ask"; S.extra = null; S.seat = null; S.where = null;
       draw(o);
       if (S.plate && S.plate.rest) fly(S.plate.rest[0], S.plate.rest[1], { cut: o.cut, ms: 900, bow: 0.22 });
@@ -213,7 +218,7 @@
 
     function lay() {
       if (!film.isConnected) return;
-      if (!S.spec) { draw({ cut: true }); if (S.sky && S.sky.host.isConnected && S.spot) { const p = S.sky.made.at(S.sky.id), f = film.getBoundingClientRect(), r = S.sky.host.getBoundingClientRect(); if (p) put(r.left - f.left + p[0], r.top - f.top + p[1]); } return; }
+      if (!S.spec) { draw({ cut: true }); const p = S.sky && S.sky.id && S.sky.seat(S.sky.id); if (p) put(p[0], p[1]); return; }
       const seat = S.seat;
       draw({ cut: true });
       if (seat && seat.isConnected) put(...centre(seat));
@@ -225,28 +230,53 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden && S.lamp && !S.raf) S.raf = requestAnimationFrame(tick); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.spec) lay(); });
 
-    async function sky(host, o) {
-      S.spec = null; S.extra = null; S.where = null; S.seat = null;
-      tags([]);
-      beat([], false);
-      try { await ready(); } catch { hide(); return null; }
-      if (!host.isConnected || !window.Lab || !window.Lab.sky) return null;
-      const inside = (W, H) => ({ x: W * 0.05, y: H * 0.05, w: W * 0.9, h: H * 0.86 });
-      const made = window.Lab.sky(host, { kind: (W, H) => (W > H * 1.15 ? "wide" : "tall"), box: inside, free: inside }), first = o.first || (o.stars && o.stars[0]) || null;
-      made.update({ progress: o.progress || {}, mastery: o.before || o.after || {}, today: o.today || "", next: first });
-      const still = REDUCED.matches;
-      const land = (id, ms) => { const p = id && made.at(id); if (!p) { hide(); return Promise.resolve(); } const f = film.getBoundingClientRect(), r = host.getBoundingClientRect(); return fly(r.left - f.left + p[0], r.top - f.top + p[1], { ms: ms || 1000, bow: 0.2, cut: still }); };
+    function lower() {
+      S.turn = (S.turn || 0) + 1;
+      if (S.sky) S.sky.made.end();
+      S.sky = null;
+    }
+
+    async function sky(host, ask) {
+      lower();
+      const turn = S.turn, still = REDUCED.matches, here = () => S.turn === turn && host.isConnected, rest = (ms) => new Promise((done) => setTimeout(done, still ? 0 : ms));
+      S.spec = S.extra = S.where = S.seat = S.plate = null;
+      tags([], still);
+      try { await ready(); } catch { if (here()) { beat([], still); hide(); } return null; }
+      if (!here() || !(window.Lab && window.Lab.sky)) return null;
+      const o = ask((course) => window.SKILL_CATALOG.filter((skill) => skill.courseId === course).map((skill) => skill.id));
+      const inside = (W, H) => ({ x: W * 0.04, y: H * 0.03, w: W * 0.92, h: H * 0.88 });
+      const made = window.Lab.sky(host, { kind: (W, H) => (W > H * 1.15 ? "wide" : "tall"), box: inside, free: inside }), stars = o.stars || [], held = { progress: o.progress || {}, mastery: { ...(o.before || o.after || {}) }, today: o.today || "" };
+      const seat = (id) => { const p = id && made.at(id); if (!p) return null; const f = film.getBoundingClientRect(), r = host.getBoundingClientRect(); return [r.left - f.left + p[0], r.top - f.top + p[1]]; };
+      S.sky = { made, id: null, seat };
+      made.update(held);
+      const canvas = host.querySelector("canvas"), lit = Object.keys(held.mastery).filter((id) => held.mastery[id] && held.mastery[id].level > 0);
+      const falls = still ? [] : lit.map((id, i) => { const q = seat(id); return q && ART.dot("s" + i, q[0], q[1], 1.7, 1.7, 0.6, "white", { d: 0.018 * (i % 28), dur: 0.95, curl: 0.14 }); }).filter(Boolean);
+      beat(S.marks.length ? falls : [], still);
+      if (!still && canvas && canvas.animate) canvas.animate([{ opacity: 0 }, { opacity: 0, offset: 0.42 }, { opacity: 1 }], { duration: 1700, easing: "ease-out" });
+      setTimeout(() => { if (here()) beat([], still); }, still ? 0 : 1500);
+      const land = (id, ms) => { const p = seat(id); S.sky.id = p ? id : null; if (!p) { hide(); return Promise.resolve(); } return fly(p[0], p[1], { ms, bow: 0.2, cut: still }); };
+      await rest(1250);
+      if (!here()) return made;
       if (o.route) made.path(o.route, still);
-      if (o.stars && o.stars.length) { made.find(o.stars); for (const id of o.stars) { if (!host.isConnected) return made; await land(id, 520); } }
-      if (o.after && o.before && host.isConnected) { made.update({ progress: o.progress || {}, mastery: o.after, today: o.today || "", next: first }); if (made.arrive) made.arrive({ lessons: [], stars: o.stars || [] }); }
-      if (o.route) await land(first, 1200);
-      S.sky = { made, host, id: o.route ? first : o.stars && o.stars[o.stars.length - 1] };
+      if (stars.length) made.find(stars);
+      for (const id of stars) {
+        await land(id, 700);
+        if (!here()) return made;
+        if (o.after && o.after[id]) { held.mastery = { ...held.mastery, [id]: o.after[id] }; made.update(held); }
+        await rest(160);
+        if (!here()) return made;
+      }
+      if (stars.length && !still) made.arrive({ lessons: [], stars });
+      if (o.route) {
+        await land(o.first, 1500);
+        if (here()) { made.update({ ...held, next: o.first }); delete you.dataset.on; }
+      }
       return made;
     }
 
     const api = Object.freeze({
       sky, show, sit, verdict, lay, hide, fly, centre, tags,
-      clear() { S.spec = null; S.extra = null; tags([]); beat([], false); hide(); },
+      clear() { lower(); S.spec = null; S.extra = null; tags([]); beat([], false); hide(); },
       state: () => ({ marks: S.marks.length, moving: S.raf !== 0, spot: S.spot, plate: S.plate, box: S.box, live: !!(S.lamp && S.lamp.live) }),
     });
     stages.push(() => { if (S.lamp) S.lamp.end(); S.lamp = null; S.size = null; seen.unobserve(cv); const next = cv.cloneNode(false); cv.replaceWith(next); cv = next; seen.observe(cv); lay(); });

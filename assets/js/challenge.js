@@ -128,12 +128,13 @@
       form.classList.remove("is-new");
       form.classList.add("is-marked");
       [...rows.querySelectorAll(".q-row")].forEach((row, index) => { row.classList.toggle("is-right", index === item.answer); row.classList.toggle("is-miss", index === Number(selected.value) && !correct); });
+      hint.hidden = true;
+      help.hidden = true;
+      why(feedback, correct ? "correct" : "incorrect", correct ? "On the line" : "Off the line", quiz ? quiz.first(item.explain) : [item.explain], "Saving…");
       if (film) film.verdict(correct);
       const result = window.Auth?.recordSkillAttempt ? await window.Auth.recordSkillAttempt(item.skillId, item.id, { correct, hinted }) : null;
       if (!form.isConnected) return;
-      hint.hidden = true;
-      help.hidden = true;
-      why(feedback, correct ? "correct" : "incorrect", correct ? "On the line" : "Off the line", quiz ? quiz.first(item.explain) : [item.explain], result?.synced ? "Saved to your account." : "Saved on this device.");
+      feedback.querySelector(".q-note").textContent = result?.synced ? "Saved to your account." : "Saved on this device.";
       submit.disabled = false;
       submit.textContent = state.index === state.items.length - 1 ? "See results" : "Next question";
     });
@@ -171,7 +172,7 @@
     if (film) {
       const before = { ...held };
       for (const id of Object.keys(state.before)) { if (state.before[id]) before[id] = state.before[id]; else delete before[id]; }
-      film.sky(picture, { before, after: held, stars: Object.keys(state.before), progress: window.IEWTStorage.progress(), today: day() });
+      film.sky(picture, () => ({ before, after: held, stars: Object.keys(state.before), progress: window.IEWTStorage.progress(), today: day() }));
     }
     title.focus({ preventScroll: true });
   }

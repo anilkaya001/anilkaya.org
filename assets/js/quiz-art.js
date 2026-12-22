@@ -194,7 +194,7 @@
     const roots = ev.map(([a, i], j) => dot("ev" + j, cx + R * a, cy - R * i, z.dot * 2, 2.2, 1.5, "white", { d: 0.7, dur: 0.8, heat: 0.9 }));
     const cross = [rail("cx", cx - R * 1.12, cy, cx + R * 1.12, cy, 0.15), rail("cy", cx, cy - R * 1.12, cx, cy + R * 1.12, 0.15)];
     const last = Math.round(n * 0.7);
-    return { ask: { marks: [...zero, ...one(0, "white", 0.1), ...one(1, "ice", 0.2)], tags: [{ x: b.x, y: Y(0, top) - 2, text: "y₁", align: "l", i: true }, { x: b.x, y: Y(1, top) - 2, text: "y₂", align: "l", i: true, tone: "ice" }] }, done: { marks: [...cross, ...ring, ...roots], tags: [{ x: cx + R * 0.72, y: cy - R * 0.72 - 10, text: "1", align: "l", up: true, tone: "ice" }, { x: cx + R * ev[0][0] + 14, y: cy - R * ev[0][1], text: "root " + Math.hypot(ev[0][0], ev[0][1]).toFixed(2), align: "l", mid: true, wait: 900 }] }, on: [cx + R * ev[0][0], cy - R * ev[0][1]], off: [cx + R * 0.98, cy - R * 0.86], foot: [cx + R * Math.cos(0.7205), cy - R * Math.sin(0.7205)], slip: { off: [X(last), Y(0, y[last][0]) + (y[last][0] > 0 ? 1 : -1) * half * 0.34], foot: [X(last), Y(0, y[last][0])] }, rest: [X(n - 1), Y(0, y[n - 1][0])], eigen: ev };
+    return { ask: { marks: [...zero, ...one(0, "white", 0.1), ...one(1, "ice", 0.2)], tags: [{ x: b.x, y: Y(0, top) - 2, text: "y₁", align: "l", i: true }, { x: b.x, y: Y(1, top) - 2, text: "y₂", align: "l", i: true, tone: "ice" }] }, done: { marks: [...cross, ...ring, ...roots], tags: [{ x: cx + R * 0.72, y: cy - R * 0.72 - 10, text: "1", align: "l", up: true, tone: "ice" }, { x: cx + R * ev[0][0] - (b.phone ? 12 : 18), y: cy - R * ev[0][1], text: "root " + Math.hypot(ev[0][0], ev[0][1]).toFixed(2), align: "r", mid: true, wait: 900 }] }, on: [cx + R * ev[0][0], cy - R * ev[0][1]], off: [cx + R * 0.98, cy - R * 0.86], foot: [cx + R * Math.cos(0.7205), cy - R * Math.sin(0.7205)], slip: { off: [X(last), Y(0, y[last][0]) + (y[last][0] > 0 ? 1 : -1) * half * 0.34], foot: [X(last), Y(0, y[last][0])] }, rest: [X(n - 1), Y(0, y[n - 1][0])], eigen: ev };
   }
 
   function response(b, o) {
@@ -314,12 +314,15 @@
   function map(b, o) {
     const z = size(b), n = o.total, rows = o.topics.length, gap = b.h / rows, X = (i) => b.x + (i + 0.5) / n * b.w, Y = (t) => b.y + (o.topics.indexOf(t) + 0.72) * gap, up = gap * 0.42;
     const lines = o.topics.map((t, j) => { const y = Y(t), own = o.marks.filter((m) => m.topic === t), got = own.length ? own.filter((m) => m.state === "on").length / own.length : 0; return strip("m" + t, curve(12, (u) => [b.x + u * b.w, y]), z.fine, 0.16 + 1.2 * got, 0.01 + 0.2 * got, "white", { d: 0.05 * j, run: 0.5, heat: got * 0.6 }); }).flat();
-    const seat = (m) => [X(m.i), m.state === "on" ? Y(m.topic) : Y(m.topic) - up];
-    const dots = o.marks.map((m) => { const [x, y] = seat(m), on = m.state === "on"; return dot("w" + m.i, x, y, z.dot * (on ? 1.3 : 1.15), on ? 2 : m.state === "off" ? 1.3 : 0.62, on ? 0.9 : m.state === "off" ? 0.4 : 0.06, "white", { d: 0.35 + 0.035 * m.i, dur: 0.7, heat: on ? 0.9 : 0.2 }); });
-    const drops = o.marks.filter((m) => m.state !== "on").map((m) => { const [x, y] = seat(m), foot = Y(m.topic); return line("r" + m.i, x, y + z.dot * 2.4, x, foot, 0.5, m.state === "off" ? 0.4 : 0.14, 0, "white", { from: [x, y, x, y], d: 0.6 + 0.035 * m.i, dur: 0.5 }); });
-    const way = o.marks.slice(1).map((m, i) => { const p = seat(o.marks[i]), q = seat(m); return line("k" + i, p[0], p[1], q[0], q[1], z.fine * 0.8, 0.11, 0.004, "white", { from: [p[0], p[1], p[0], p[1]], d: 0.5 + 0.05 * i, dur: 0.4 }); });
+    const seat = (m) => [X(m.i), Y(m.topic) - (m.state === "off" ? up : 0)];
+    const dots = o.marks.map((m) => { const [x, y] = seat(m), on = m.state === "on"; return dot("w" + m.i, x, y, z.dot * (on ? 1.3 : 1.15), on ? 2 : m.state === "off" ? 1.3 : 0.9, on ? 0.9 : m.state === "off" ? 0.4 : 0.14, "white", { d: 0.3 + 0.075 * m.i, dur: 0.5, heat: on ? 0.9 : 0.3 }); });
+    const drops = o.marks.filter((m) => m.state === "off").map((m) => { const [x, y] = seat(m); return line("r" + m.i, x, y + z.dot * 2.4, x, Y(m.topic), 0.5, 0.4, 0, "white", { from: [x, y, x, y], d: 0.6 + 0.035 * m.i, dur: 0.5 }); });
+    const seats = o.marks.map(seat), hops = seats.length - 1, high = (p, q) => Math.max(gap * 0.62, p[1] - q[1] > gap * 1.5 ? (p[1] - q[1]) * (b.phone ? 0.44 : 0.58) : 0);
+    const hop = (i, u) => { const p = seats[i], q = seats[i + 1]; return [lerp(p[0], q[0], u), lerp(p[1], q[1], u) - 4 * u * (1 - u) * high(p, q)]; };
+    const fall = (i) => 1 - i / Math.max(1, hops), way = range(Math.max(0, hops), (i) => strip("k" + i + "_", curve(p2(seats[i], seats[i + 1]) ? 34 : 14, (u) => hop(i, u)), z.beam * 0.86, 1.25 * fall(i) ** 1.7 + 0.16, 0.34 * fall(i) ** 2 + 0.004, "white", { d: 0.3 + 0.075 * i, run: 0.075, heat: 0.4 })).flat();
+    function p2(p, q) { return p[1] - q[1] > gap * 1.5; }
     const first = o.marks[0];
-    return { ask: { marks: [...lines, ...way, ...drops, ...dots], tags: [] }, done: null, rest: first ? seat(first) : null };
+    return { ask: { marks: [...lines, ...way, ...drops, ...dots], tags: [] }, done: null, rest: first ? seat(first) : null, hop, hops };
   }
 
   function horizon(b, o) {

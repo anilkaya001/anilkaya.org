@@ -501,7 +501,6 @@
           form.classList.add("is-marked");
           rightRows(item).forEach((i) => chosen[i] && chosen[i].classList.add("is-right"));
           if (hint) hint.hidden = true;
-          if (film) film.verdict(true);
           setFeedback(feedback, "correct", "On the line", explanationFor(item), resultSaveText(result));
           submit.hidden = true;
           if (hintButton) hintButton.hidden = true;
@@ -516,18 +515,19 @@
             }
           }, { once: true });
           actions.prepend(next);
+          if (film) film.verdict(true);
         } else {
           const at = Number(savedPending.answer);
           const nudge = Array.isArray(item.why) && Number.isInteger(at) && hasText(item.why[at]) ? [item.why[at].trim()] : [];
           state.missed.add(item.id);
           updateSessionHeader(state.index);
-          if (film) film.verdict(false, { state: "ask" });
           setFeedback(feedback, "wrong", "Off the line. Adjust your answer and try again.", itemAttempts >= 2 ? [...nudge, ...explanationFor(item)] : nudge, resultSaveText(result));
           disableInputs(false);
           controls.forEach((control) => { const row = control.closest(".q-row"); if (row) { row.classList.toggle("is-tried", item.type !== "multi" && control.checked || row.classList.contains("is-tried")); row.classList.remove("is-on"); } if (control.type !== "text") control.checked = false; });
           submit.disabled = false;
           submit.classList.add("btn--soft");
           submit.textContent = "Try again";
+          if (film) film.verdict(false, { state: "ask" });
         }
       } catch {
         setFeedback(feedback, "error", "Your answer was graded, but it could not be saved.", [
@@ -625,13 +625,8 @@
     wrap.append(words, picture);
     revealLive(wrap);
     mode(false);
-    if (film) film.sky(picture, {
-      before: skyLevels(state.before),
-      after: skyLevels(state.mastery),
-      stars: [...new Set(state.items.flatMap(skillsOf))],
-      progress: state.progress,
-      today: state.today,
-    });
+    const before = skyLevels(state.before), after = skyLevels(state.mastery), stars = [...new Set(state.items.flatMap(skillsOf))], progress = state.progress, today = state.today;
+    if (film) film.sky(picture, () => ({ before, after, stars, progress, today }));
     heading.focus({ preventScroll: true });
   }
 
