@@ -1,0 +1,75 @@
+{
+  "prerender": [
+    {
+      "tag": "page",
+      "where": {
+        "and": [
+          {
+            "href_matches": [
+              "/flows/",
+              "/flows/long/",
+              "/flows/short/",
+              "/flows/watch/",
+              "/flows/market/",
+              "/flows/macro/",
+              "/flows/events/",
+              "/flows/moves/",
+              "/flows/positioning/",
+              "/flows/political/",
+              "/flows/rotation/",
+              "/flows/ledger/"
+            ]
+          },
+          {
+            "not": {
+              "selector_matches": "[target], [download]"
+            }
+          }
+        ]
+      },
+      "eagerness": "moderate"
+    },
+    {
+      "tag": "name",
+      "where": {
+        "and": [
+          {
+            "href_matches": [
+              "/flows/ticker/*"
+            ]
+          },
+          {
+            "not": {
+              "selector_matches": "[target], [download]"
+            }
+          }
+        ]
+      },
+      "eagerness": "conservative"
+    }
+  ],
+  "prefetch": [
+    {
+      "tag": "document",
+      "where": {
+        "and": [
+          {
+            "href_matches": [
+              "/flows/ticker/*",
+              "/flows/strategy/*",
+              "/flows/desk/*",
+              "/flows/flowlab/*",
+              "/flows/waterfall/*"
+            ]
+          },
+          {
+            "not": {
+              "selector_matches": "[target], [download]"
+            }
+          }
+        ]
+      },
+      "eagerness": "moderate"
+    }
+  ]
+}

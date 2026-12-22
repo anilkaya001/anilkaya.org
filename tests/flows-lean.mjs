@@ -1,9 +1,10 @@
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { bootLux } from "./lib/lux-boot.mjs";
 
 const JS = new URL("../assets/js/", import.meta.url);
-const FILES = ["flows-ui.js", "flows-market-floor.js", "flows-market-river.js", "flows-relations.js", "flows-net.js"];
-const SRC = Object.fromEntries(FILES.map((f) => [f, readFileSync(new URL(f, JS), "utf8")]));
+const KIT = (win) => { win.FlowsUI = Object.freeze({ ...win.FlowsUI, marketKit: Object.freeze({ view() {}, pair: () => null, trace() {}, open: (t) => "/flows/ticker/?t=" + t, phone: () => false }) }); };
+const FILES = ["flows-lux-table.js", "flows-market-model.js", KIT, "flows-market-floor.js", "flows-market-flow.js", "flows-net.js"];
 const NOW_SRC = readFileSync(new URL("flows-now.js", JS), "utf8");
 const nowRule = (UI) => {
   const a = NOW_SRC.indexOf("  function sideOf(cp) {"), b = NOW_SRC.indexOf("  function shape(rows) {");
@@ -17,29 +18,7 @@ let checks = 0;
 const failures = [];
 const ok = (c, m) => { checks++; if (!c) failures.push(m); };
 const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
-
-function boot(patches = {}) {
-  const PX = new Proxy(function () {}, { get: () => PX, apply: () => PX });
-  const win = { matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }), addEventListener() {}, location: { pathname: "/flows/" } };
-  const ctx = {
-    window: win,
-    document: { getElementById: () => null, documentElement: {}, addEventListener() {}, styleSheets: [], createElement: () => ({ getContext: () => PX, style: {}, width: 0, height: 0 }) },
-    Intl, console, setTimeout, clearTimeout, requestAnimationFrame: (f) => f(), navigator: {}, performance: { now: () => 0 },
-    getComputedStyle: () => ({ getPropertyValue: () => "" }),
-  };
-  win.window = win;
-  Object.assign(win, ctx);
-  vm.createContext(ctx);
-  for (const f of FILES) {
-    let text = SRC[f];
-    for (const [from, to] of patches[f] || []) {
-      if (!text.includes(from)) throw new Error("mutant anchor missing in " + f + ": " + from.slice(0, 60));
-      text = text.replace(from, to);
-    }
-    vm.runInContext('"use strict";\n' + text, ctx);
-  }
-  return ctx.window.FlowsUI;
-}
+const boot = (patches = {}) => bootLux([], { files: FILES, more: patches }).UI;
 
 const stated = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 function refSplit(r) {
@@ -78,14 +57,12 @@ function suite(UI) {
     const floor = UI.floor.model(alerts, {});
     const tile = floor.tiles.find((t) => t.n === 1);
     ok(tile && ["up", "down", "nx"].every((k) => near(tile[k], want[k])) && near(tile.net, want.net), "Floor " + name + ": " + (tile && JSON.stringify([tile.up, tile.down, tile.nx, tile.net])) + " against " + JSON.stringify(want));
-    const river = UI.river.model(alerts, {});
-    const lane = river.lanes[0];
-    ok(lane && ["up", "down", "nx"].every((k) => near(lane[k], want[k])), "River lane " + name + ": " + (lane && JSON.stringify([lane.up, lane.down, lane.nx])) + " against " + JSON.stringify(want));
-    ok(river.windows[0].side === side, "River sphere " + name + ": " + river.windows[0].side + " against " + side);
+    const own = UI.marketFlow.windowsOf({ alerts }), w = own.rows[0], who = UI.marketFlow.namesOf(own)[0];
+    ok(near(w.up, want.up) && near(w.down, want.down) && near(w.none, want.nx) && near(w.net, want.net), "Flow window " + name + ": " + JSON.stringify([w.up, w.down, w.none, w.net]) + " against " + JSON.stringify(want));
+    ok(near(who.lean, want.net / r.prem) && near(who.lo, (want.net - want.nx) / r.prem) && near(who.hi, (want.net + want.nx) / r.prem), "Flow name " + name + ": its bracket holds the premium with no stated side: " + JSON.stringify([who.lo, who.lean, who.hi]));
+    ok(refWindow(r) === side, "the reference reads " + name + " as " + side);
     const net = UI.net.model([r], { names: 10 });
     ok(near(net.lean.bull, want.up) && near(net.lean.bear, want.down) && near(net.lean.nx, want.nx), "Network " + name + ": " + JSON.stringify(net.lean) + " against " + JSON.stringify(want));
-    const rel = UI.relations.model([r], { minWindows: 1, minBins: 1, minActive: 1 });
-    ok(rel.series.length === 1 && near(rel.series[0].L.reduce((x, y) => x + y, 0), want.net), "Relations " + name + ": lean series sums to " + (rel.series[0] && rel.series[0].L.reduce((x, y) => x + y, 0)) + " against " + want.net);
   }
   const tile = (net, prem, sided = prem) => {
     const rows = [row("SYX101", "C", prem, sided / 2 + net / 2, sided / 2 - net / 2)];
@@ -146,57 +123,22 @@ function crossModule(UI, rows) {
   }
   ok(["up", "down", "nx"].every((k) => near(fl[k], tot[k])), "Floor totals " + JSON.stringify(fl) + " against " + JSON.stringify(tot));
 
-  const river = UI.river.model(alerts, {});
-  const rv = { up: 0, down: 0, nx: 0 };
-  for (const l of river.lanes) for (const k of ["up", "down", "nx"]) rv[k] += l[k];
-  ok(["up", "down", "nx"].every((k) => near(rv[k], tot[k])), "River lane totals " + JSON.stringify(rv) + " against " + JSON.stringify(tot));
-  for (const w of river.windows) ok(w.side === refWindow(rows[w.i]), "River sphere " + w.i + " side " + w.side + " against " + refWindow(rows[w.i]));
+  const flow = UI.marketFlow.windowsOf({ alerts }), fw = { up: 0, down: 0, nx: 0 };
+  for (const w of flow.rows) { fw.up += w.up; fw.down += w.down; fw.nx += w.none; }
+  ok(["up", "down", "nx"].every((k) => near(fw[k], tot[k])), "Flow window totals " + JSON.stringify(fw) + " against " + JSON.stringify(tot));
+  for (const n of UI.marketFlow.namesOf(flow)) {
+    const e = ref.get(n.t);
+    ok(e && near(n.prem, e.prem) && near(n.net, e.net) && near(n.lo, (e.net - e.nx) / e.prem) && near(n.hi, (e.net + e.nx) / e.prem), "Flow name " + n.t + " nets " + Math.round(n.net) + " against " + (e && Math.round(e.net)));
+  }
 
   const now = nowRule(UI);
-  for (const w of river.windows) {
-    const k = now(rows[w.i]).key;
-    ok((k === "bullish" ? "up" : k === "bearish" ? "down" : "nx") === w.side, "River sphere " + w.i + " is " + w.side + " where the Now list says " + k);
-  }
+  rows.forEach((r, i) => {
+    const k = now(r).key;
+    ok((k === "bullish" ? "up" : k === "bearish" ? "down" : "nx") === refWindow(r), "the Now list says " + k + " of window " + i + " where the rule says " + refWindow(r));
+  });
 
   const net = UI.net.model(rows, { names: 24 });
   ok(near(net.lean.bull, tot.up) && near(net.lean.bear, tot.down) && near(net.lean.nx, tot.nx), "Network lean totals " + JSON.stringify(net.lean) + " against " + JSON.stringify(tot));
-
-  const rel = UI.relations.model(rows, { minWindows: 1, minBins: 1, minActive: 1, names: 24 });
-  for (const s of rel.series) {
-    const e = ref.get(s.t);
-    ok(e && near(s.L.reduce((a, b) => a + b, 0), e.net), "Relations lean series of " + s.t + " sums to " + s.L.reduce((a, b) => a + b, 0) + " against " + (e && e.net));
-  }
-  ok(rel.series.length >= 10, "Relations kept " + rel.series.length + " names");
-}
-
-function nullWorld(seedStart, K, B, phi) {
-  let s = seedStart >>> 0;
-  const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
-  const rows = [];
-  for (let k = 0; k < K; k++) {
-    let e = gauss();
-    for (let b = 0; b < B; b++) {
-      e = phi * e + Math.sqrt(1 - phi * phi) * gauss();
-      if (rnd() >= 0.8) continue;
-      const prem = Math.round(100000 * Math.exp(0.8 * e));
-      rows.push({ t: "SYX" + (100 + k), cp: rnd() < 0.5 ? "C" : "P", prem, askPrem: Math.round(prem * (0.3 + 0.4 * rnd())), bidPrem: Math.round(prem * 0.5 * rnd()), spanStart: new Date(Date.UTC(2026, 9, 16, 13, 30) + b * 600000 + 1000).toISOString() });
-    }
-  }
-  return rows;
-}
-
-function relationsNull(UI) {
-  for (const [K, phi] of [[6, 0], [12, 0], [12, 0.6], [24, 0]]) {
-    let sum = 0, n = 0, stable = 0;
-    const reps = K === 24 ? 25 : 60;
-    for (let rep = 0; rep < reps; rep++) {
-      const m = UI.relations.model(nullWorld(1000 * K + rep + Math.round(phi * 10), K, 39, phi), { minWindows: 1, minBins: 1, minActive: 1, names: K });
-      for (const p of m.pairs.P) { sum += p.r; n++; if (p.stable) stable++; }
-    }
-    ok(Math.abs(sum / n) < 0.02, "Beyond the market on K=" + K + " unrelated names (phi " + phi + ") averages r " + (sum / n).toFixed(3) + ", not 0; conditioning on a sum that contains the pair gives -1/(K-1)");
-    ok(stable / n <= 0.07, "and shows " + (100 * stable / n).toFixed(1) + "% of unrelated pairs as relations, against the 5% the page's sentence promises (the biased version showed 21% at K=6)");
-  }
 }
 
 function run(patches) {
@@ -204,7 +146,6 @@ function run(patches) {
   const UI = boot(patches);
   suite(UI);
   for (const seed of [1, 2, 3]) crossModule(UI, corpus(300, seed));
-  relationsNull(UI);
   return failures.slice();
 }
 
@@ -218,15 +159,11 @@ const MUTANTS = [
   ["Floor leans by the whole premium", { "flows-market-floor.js": [["const r = net / sided;", "const r = net / prem;"]] }],
   ["Floor puts a band back", { "flows-market-floor.js": [['cat: r > 0 ? "up" : r < 0 ? "down" : "level"', 'cat: r > 0.1 ? "up" : r < -0.1 ? "down" : "level"']] }],
   ["Floor leans a tile with no side", { "flows-market-floor.js": [["if (!isNum(net) || !isNum(sided) || !(sided > 0)) return null;", "if (!isNum(net) || !isNum(sided)) return null;"]] }],
-  ["River lanes put the whole window on its majority side", { "flows-market-river.js": [["l.up += w.split.up; l.down += w.split.down; l.nx += w.split.nx;", "l[w.side] += w.prem;"]] }],
-  ["River reads puts like calls", { "flows-market-river.js": [['up = r.cp === "C" ? sp.ask : r.cp === "P" ? sp.bid : 0', 'up = sp.ask']] }],
-  ["River sphere by bare majority", { "flows-market-river.js": [['const side = r.cp === "C" || r.cp === "P" ? UI.F.askShare([r]).side : null;', 'const x = UI.F.askSplit(r); const side = r.cp === "C" || r.cp === "P" ? (x.ask > x.bid ? "ask" : x.bid > x.ask ? "bid" : null) : null;']] }],
-  ["River sphere ignores a window half unsided", { "flows-ui.js": [['side: share === null || w(classified) < 50 ? "thin" :', 'side: share === null ? "thin" :']] }],
+  ["Flow puts the whole window on its majority side", { "flows-market-flow.js": [["prem: r.prem, up, down, none: Math.max(0, r.prem - up - down), net: up - down,", "prem: r.prem, up: up > down ? r.prem : 0, down: up > down ? 0 : r.prem, none: 0, net: up > down ? r.prem : -r.prem,"]] }],
+  ["Flow reads puts like calls", { "flows-market-flow.js": [['up = sp ? (r.cp === "C" ? sp.ask : sp.bid) : 0', "up = sp ? sp.ask : 0"]] }],
+  ["Flow draws a bracket with nothing in it", { "flows-market-flow.js": [["const un = Math.max(0, n.prem - n.up - n.down)", "const un = 0"]] }],
+  ["the Now list ignores a window half unsided", { "flows-ui.js": [['side: share === null || w(classified) < 50 ? "thin" :', 'side: share === null ? "thin" :']] }],
   ["sides past the premium not scaled back", { "flows-ui.js": [["k = a + b > p ? p / (a + b) : 1;", "k = 1;"]] }],
-  ["River sphere swaps puts", { "flows-market-river.js": [['side === "ask" ? (r.cp === "C" ? "up" : "down") : side === "bid" ? (r.cp === "C" ? "down" : "up") : "nx"', 'side === "ask" ? "up" : side === "bid" ? "down" : "nx"']] }],
-  ["Relations lean is the sign of the window", { "flows-relations.js": [['const lean = sp ? (r.cp === "C" ? sp.ask - sp.bid : sp.bid - sp.ask) : 0;', 'const lean = sp ? Math.sign(r.cp === "C" ? sp.ask - sp.bid : sp.bid - sp.ask) * prem : 0;']] }],
-  ["Relations conditions on a sum that contains the pair", { "flows-relations.js": [["const factor = cond ? sum.map((v, b) => v - zs[i][b] - zs[j][b]) : null;", "const factor = cond ? sum : null;"]] }],
-  ["Relations lean ignores puts", { "flows-relations.js": [['const lean = sp ? (r.cp === "C" ? sp.ask - sp.bid : sp.bid - sp.ask) : 0;', 'const lean = sp && r.cp === "C" ? sp.ask - sp.bid : 0;']] }],
 ];
 
 const TICKER_SRC = readFileSync(new URL("flows-ticker.js", JS), "utf8");

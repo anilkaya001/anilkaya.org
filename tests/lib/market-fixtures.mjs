@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import * as PAGES from "../../shared/flows-pages.js";
 import { liveEntry, phaseView } from "../../shared/flows-live-worker.js";
 import { phaseAt } from "../../shared/flows-freshness.js";
 import { nightlyEmit, emitRead } from "./nightly-emit.mjs";
 import { dropKeeper } from "./inert-keeper.mjs";
+import { pageHtml } from "./bench-world.mjs";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
@@ -112,7 +112,7 @@ export function richAnswer(dir, route, u) {
   }
 }
 
-export async function openMarket(browser, { rich = false, tweak = null, now = RICH_NOW, viewport = { width: 1440, height: 820 }, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, relations = undefined, relationsStatus = 200, scenes = true, owner = true, reduced = false, coarse = false, patch = null, hash = "", hold = false, voldesk = null, voldeskStatus = 200, funds = null, onRoute = null, clock = null, nokeep = false } = {}) {
+export async function openMarket(browser, { rich = false, tweak = null, now = RICH_NOW, viewport = { width: 1440, height: 820 }, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, reduced = false, coarse = false, patch = null, hash = "", hold = false, voldesk = null, voldeskStatus = 200, funds = null, onRoute = null, clock = null, nokeep = false } = {}) {
   let release = () => {};
   const gate = hold ? new Promise((r) => { release = r; }) : null;
   const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: coarse, isMobile: coarse });
@@ -125,7 +125,7 @@ export async function openMarket(browser, { rich = false, tweak = null, now = RI
   if (rich) await page.clock.install({ time: now });
   else if (funds && funds.now) await page.clock.install({ time: funds.now });
   else if (Number.isFinite(clock)) await page.clock.install({ time: clock });
-  const html = PAGES.marketPage({ username: "test", owner, scenes, voldesk: voldesk !== null, funds: Boolean(funds) });
+  const html = await pageHtml("/flows/market/");
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
@@ -149,8 +149,6 @@ export async function openMarket(browser, { rich = false, tweak = null, now = RI
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(alerts) });
     }
     if (u.pathname === "/api/flows/voldesk") {
-      page.vdRequests = page.vdRequests || [];
-      page.vdRequests.push(u.pathname + u.search);
       return route.fulfill({ status: voldeskStatus, contentType: "application/json", body: JSON.stringify(voldesk === null ? { status: "pending" } : voldesk) });
     }
     if (funds && u.pathname === "/api/flows/market") {
@@ -162,10 +160,6 @@ export async function openMarket(browser, { rich = false, tweak = null, now = RI
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(funds.live) });
     }
     if (u.pathname === "/api/flows/universe") return route.fulfill({ contentType: "application/json", body: JSON.stringify(universe) });
-    if (u.pathname === "/api/flows/relations") {
-      if (relationsStatus !== 200) return route.fulfill({ status: relationsStatus, contentType: "application/json", body: "{}" });
-      return route.fulfill({ contentType: "application/json", body: JSON.stringify(relations === undefined ? { status: "pending" } : relations) });
-    }
     if (u.pathname.startsWith("/api/flows/")) {
       if (rich) {
         const body = richAnswer(dir, u.pathname.slice("/api/flows/".length), u);
@@ -181,26 +175,4 @@ export async function openMarket(browser, { rich = false, tweak = null, now = RI
   });
   await page.goto("https://example.test/flows/market/" + hash);
   return { context, page, errors, release };
-}
-
-export const TABS = ["floor", "session", "tide", "sectors", "indices", "network", "extremes", "relations", "prints", "context"];
-
-export const TABS_VD = ["floor", "session", "tide", "sectors", "indices", "voldesk", "network", "extremes", "relations", "prints", "context"];
-
-export async function showTab(page, selector) {
-  const key = await page.evaluate((sel) => {
-    const el = document.querySelector(sel);
-    const panel = el && el.closest(".mk-panel");
-    return panel ? panel.dataset.panel : null;
-  }, selector);
-  if (!key) return;
-  if ((await page.evaluate(() => document.getElementById("mkStage").dataset.view)) !== key) await page.click("#mkT-" + key);
-  const sub = await page.evaluate((sel) => {
-    const el = document.querySelector(sel);
-    const mod = el && el.closest(".mk-mod");
-    const bar = document.getElementById("mkSub");
-    if (!mod || !bar || getComputedStyle(bar).display === "none" || bar.hidden) return -1;
-    return [...mod.parentElement.querySelectorAll(":scope > .mk-mod")].indexOf(mod);
-  }, selector);
-  if (sub >= 0) await page.locator("#mkSub button").nth(sub).click();
 }

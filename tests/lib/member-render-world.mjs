@@ -17,7 +17,7 @@ const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/wof
 
 export const PAGE_HTML = {
   overview: (u) => PAGES.overviewPage({ username: u }),
-  watch: (u) => PAGES.watchPage({ username: u }),
+  watch: (u) => PAGES.designShell(PAGES.watchPage({ username: u }), true),
   ticker: (u) => PAGES.tickerPage({ username: u }),
   moves: (u) => PAGES.movesPage({ username: u }),
   unusual: (u) => PAGES.unusualPage({ username: u }),

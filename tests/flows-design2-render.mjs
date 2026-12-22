@@ -401,15 +401,15 @@ try {
       ["the page is served without the switch's attribute", board, VIEWPORTS[0], (html) => html.replace(' data-design="2"', ""), /data-design/],
       ["a second h1", board, VIEWPORTS[0], (html) => html.replace("<h1 ", "<h1>Boards</h1><h1 "), /h1 elements/],
       ["a document wider than the phone", doc, VIEWPORTS[2], (html) => planted(html, `${P} .fx-doc { width: 640px; max-width: none; }`), /horizontal scroll/],
-      ["a one-screen page that grows past the viewport", board, VIEWPORTS[0], (html) => planted(html, `${P}[data-flows-page="long"] .flows-main { height: auto; overflow: visible; } ${P} .bd-mod { min-height: 1400px; }`), /page scroll/],
-      ["board rows shorter than their own text", board, VIEWPORTS[0], (html) => planted(html, `${P} .bd-body > .bd-row { height: 9px; min-height: 0; overflow: hidden; }`), /clipped/],
-      ["a stat strip taller than its pane allows", board, VIEWPORTS[2], (html) => planted(html, `${P} .bd-hero .ui-chips { height: 30px; overflow: hidden; } ${P} .bd-hero .ui-gchip { min-height: 60px; justify-content: flex-end; }`), /clipped/],
-      ["a view switch 14px tall", board, VIEWPORTS[0], (html) => planted(html, `${P} .bd-sides { padding: 0; } ${P} .bd-sides a { min-height: 0; height: 14px; font-size: 9px; }`), /targets under 24px/],
+      ["a one-screen page that grows past the viewport", board, VIEWPORTS[0], (html) => planted(html, `${P}[data-flows-page="long"] .flows-main { height: auto; overflow: visible; } ${P} .ui-card.bd-list { min-height: 1400px; }`), /page scroll/],
+      ["board rows shorter than their own text", board, VIEWPORTS[0], (html) => planted(html, `${P} .bd-body .lx-tb > .lx-tr { height: 9px; min-height: 0; overflow: hidden; }`), /clipped/],
+      ["a stat strip taller than its pane allows", board, VIEWPORTS[2], (html) => planted(html, `${P} .bd-facts { height: 30px; overflow: hidden; } ${P} .bd-fact { min-height: 60px; align-items: flex-end; }`), /clipped/],
+      ["a view switch 14px tall", board, VIEWPORTS[0], (html) => planted(html, `${P} .bd-tabs { padding: 0; } ${P}[data-lux] .bd-tabs > a { min-height: 0; height: 14px; padding: 0 4px; font-size: 9px; } ${P} .bd-tabs > a::after { content: none; }`), /targets under 24px/],
       ["muted text at a fifth of full ink", board, VIEWPORTS[0], (html) => planted(html, `${P} { --label-2: var(--label-4); --label-3: var(--label-4); }`), /contrast under 4.5:1/],
       ["a bright pane under white text", board, VIEWPORTS[0], (html) => planted(html, `${P} { --d2-pane: var(--label-2); }`), /contrast under 4.5:1/],
-      ["the view switch draws no focus ring", board, VIEWPORTS[0], (html) => planted(html, `${P} .bd-sides a:focus-visible { outline: 0; box-shadow: none; }`), /no visible focus ring/],
-      ["no control draws a focus ring", board, VIEWPORTS[2], (html) => planted(html, `${P} :focus-visible, ${P} .bd-body > .bd-row:has(.bd-open:focus-visible) { outline: 0 !important; box-shadow: none !important; }`), /no visible focus ring/],
-      ["the pane padding beats the Market fitter's tight fallback on a tab that is not the first", market, VIEWPORTS[2], (html) => planted(html, `${P} .mk-panel > .mk-mod[data-tight] { padding: 16px 14px; gap: 10px; } ${P} .mk-mod[data-tight] > .ui-mod-h { min-height: 32px; }`), /^tab ".*clipped/, { contrast: false, focus: false, tabs: true }],
+      ["the view switch draws no focus ring", board, VIEWPORTS[0], (html) => planted(html, `${P}[data-lux] .bd-tabs > a:focus-visible { outline: 0; box-shadow: none; }`), /no visible focus ring/],
+      ["no control draws a focus ring", board, VIEWPORTS[2], (html) => planted(html, `${P} :focus-visible, ${P} .bd-find:focus-within { outline: 0 !important; box-shadow: none !important; }`), /no visible focus ring/],
+      ["a line of readings shorter than its text on a Market view that is not the first", market, VIEWPORTS[0], (html) => planted(html, `${P} .mk-facts { height: 7px; }`), /^tab ".*clipped/, { contrast: false, focus: false, tabs: true }],
     ];
     for (const [title, spec, size, mutate, want, opts] of wrong) {
       const html = mutate(shelled(spec));
@@ -562,7 +562,6 @@ try {
       ["a stale mirror: 14px for the pane the design rounds 22px", native((t) => swap(t, ".ui-card { corner-shape: superellipse(1.6); border-radius: 28.6px; }", ".ui-card { corner-shape: superellipse(1.6); border-radius: 18.2px; }")), null, /tier 1: .*CORNER BOX IS 18\.2px, REGISTERED 1\.3 TIMES THE DESIGN RADIUS 22px/],
       ["a pane left on its arc: every clip of the path tier cleared", paths((t) => edit(t, /--g2-k: var\(--g2-s\d+\);/g, "--g2-k: initial;")), null, /tier 2: .*TIER 2 DRAWS NO PATH FOR IT.*not under the 12\.55 px floor/],
       ["a rim arc that is the design radius, not the hugging arc", paths((t) => edit(t, /border-radius: (\d*\.?\d+)px; --g2-k: initial; --g2-f: initial;/g, (m, v) => `border-radius: ${n4(Number(v) / (SCALE * UNIT.hug))}px; --g2-k: initial; --g2-f: initial;`)), null, /tier 2: .*the hugging arc is/],
-      ["a squeezed track left on the arc of its unsqueezed corner box", paths((t) => edit(t, /(\.mk-track \.mk-bar) \{ border-radius: \d*\.?\d+px;/, (m, sel) => `${sel} { border-radius: ${n4(9 * SCALE * UNIT.hug)}px;`)), null, /tier 2: i\.mk-bar[^:]*: LEFT ON ITS HUGGING ARC AND/, market, "Sectors"],
     ];
     for (const [title, patch, css, want, where = board, tab = null, pin = false] of wrongCurve) {
       const base = pin ? PAGES.railShell(shelled(where), "fn_rail=pin") : shelled(where);
