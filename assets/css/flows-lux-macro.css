@@ -127,10 +127,16 @@
 .flows-body[data-lux="1"] .bx-odds { display: grid; gap: 0; }
 .flows-body[data-lux="1"] .bx-market { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 0.5fr) auto; align-items: center; gap: 16px; min-height: 40px; }
 .flows-body[data-lux="1"] .bx-market p { display: grid; gap: 3px; margin: 0; min-width: 0; }
-.flows-body[data-lux="1"] .bx-market b { overflow: hidden; color: var(--label-1); font: var(--lx-f-row); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.flows-body[data-lux="1"] .bx-market b { color: var(--label-1); font: var(--lx-f-row); font-weight: 400; line-height: 17px; text-wrap: pretty; }
 .flows-body[data-lux="1"] .bx-market > .lx-plot { height: 16px; }
 @media (min-width: 2000px) {
   .flows-body[data-lux="1"] .bx-wide { display: flex; }
+  .flows-body[data-lux="1"] #mcOneB { flex-direction: column; gap: 14px; }
+  .flows-body[data-lux="1"] .bx-one-l { flex-direction: row; align-items: center; gap: 44px; width: auto; }
+  .flows-body[data-lux="1"] .bx-one-l > .bx-big { flex: none; width: 150px; }
+  .flows-body[data-lux="1"] .bx-one-l > .bx-facts { flex: 1; grid-template: auto auto / none; grid-auto-flow: column; justify-content: start; gap: 6px 34px; }
+  .flows-body[data-lux="1"] .bx-one-l > .bx-facts > .lx-fact-v { font-size: 15px; text-align: left; }
+  .flows-body[data-lux="1"] .bx-one-l > .bx-place { flex: none; width: 320px; margin-top: 0; }
   .flows-body[data-lux="1"] #mcV-overview { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 85fr) minmax(0, 17fr) minmax(0, 28fr); grid-template-areas: "mon mon crv crv" "mon mon cal eco" "cmp cmp cal eco"; }
   .flows-body[data-lux="1"] #mcV-markets { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 0.94fr); grid-template-rows: minmax(0, 66fr) minmax(0, 35fr) minmax(0, 29fr); grid-template-areas: "ins one one" "ins gds ctr" "prn gds ctr"; }
   .flows-body[data-lux="1"] #mcV-odds { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1.38fr) minmax(0, 1fr); grid-template-areas: "sea sea sea" "odd scr nxt"; }

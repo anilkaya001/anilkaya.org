@@ -158,7 +158,7 @@
   function drawCurve(d, big) {
     return (el, W, H) => {
       const svg = L.svgIn(el, W, H, curveSaid(d)), slim = W < 420, left = slim ? 74 : big ? 104 : 88, right = slim ? 46 : 62, line = big ? 20 : 17;
-      const X = (t) => left + Math.sqrt(t / 30) * (W - left - right), strips = big ? [["m", "Since " + d.month + ", bp"], ["y", "Since " + d.year + ", bp"]].filter(([q]) => d.rows.some((r) => known(r[q]))) : [];
+      const far = W - left - right, put = new Map(B.spread(d.rows.map((r) => ({ t: r.t, y: left + Math.sqrt(r.t / 30) * far })), slim ? 34 : 38, left, left + far).map((q) => [q.t, q.y])), X = (t) => put.get(t) ?? left + Math.sqrt(t / 30) * far, strips = big ? [["m", "Since " + d.month + ", bp"], ["y", "Since " + d.year + ", bp"]].filter(([q]) => d.rows.some((r) => known(r[q]))) : [];
       const tall = big ? clamp(H * 0.19, 74, 190) : 0, foot = big ? 24 + strips.length * tall : line * 4 + 4, base = H - foot;
       const all = d.rows.flatMap((r) => [r.v, r.m, r.y]).filter(known).concat(known(d.fund) ? [d.fund] : []), lo = Math.min(...all), hi = Math.max(...all);
       const Y = (v) => (big ? 26 : 12) + (hi - v) / ((hi - lo) || 1) * (base - (big ? 26 : 12) - 12), g = s("g", null, svg);
@@ -186,11 +186,11 @@
       const end = d.rows[d.rows.length - 1], tags = [["Now", end.v, 1], [d.month, end.m, 3], [d.year, end.y, 3]].filter((t) => known(t[1])).map(([t, v, n], o) => ({ t, n, o, y: Y(v) + 4 }));
       for (const t of B.spread(tags, 13, 10, base - 4)) s("text", { class: "lx-tx-" + t.n, x: f1(X(end.t) + 9), y: f1(t.y), text: slim ? t.t.replace(/ 20(\d{2})$/, " \u2019$1") : t.t }, g);
       if (big) return drawStrips(g, d, strips, { X, W, H, base, tall, Y, right, slim });
-      const cells = d.rows.filter((r) => r.k !== "7Y" || X(7) - X(5) > 34), at = (k) => base + 13 + k * line;
+      const at = (k) => base + 13 + k * line;
       s("path", { class: "lx-hair", d: `M0 ${Math.round(at(0) + 5) + 0.5}H${W}` }, g);
       const put3 = (k, label, get, cls, sum) => {
         s("text", { class: "lx-tx-3", x: 0, y: at(k), text: label }, g);
-        for (const r of cells) { const v = get(r); if (v !== null) s("text", { class: cls, x: f1(X(r.t)), y: at(k), "text-anchor": "middle", text: v }, g); }
+        for (const r of d.rows) { const v = get(r); if (v !== null) s("text", { class: cls, x: f1(X(r.t)), y: at(k), "text-anchor": "middle", text: v }, g); }
         if (sum !== null) s("text", { class: cls, x: W, y: at(k), "text-anchor": "end", text: sum }, g);
       };
       const diff = (r, q) => (known(r[q]) ? bp(Math.round((r.v - r[q]) * 100)) : U.DASH), sum = (q) => (known(d.s.v) && known(d.s[q]) ? bp(Math.round(d.s.v) - d.s[q]) : U.DASH);
@@ -202,8 +202,7 @@
   }
 
   function drawStrips(g, d, strips, o) {
-    const shown = d.rows.filter((r) => !(o.slim && r.k === "7Y"));
-    for (const r of shown) {
+    for (const r of d.rows) {
       const first = r === d.rows[0], last = r === d.rows[d.rows.length - 1];
       s("text", { class: "bx-n1", x: f1(o.X(r.t) - (first || last ? 9 : 0)), y: f1(o.Y(r.v) - (first ? 6 : 10)), "text-anchor": first || last ? "end" : "middle", text: F.px(r.v, 2) }, g);
       s("text", { class: "lx-tx-2", x: f1(o.X(r.t)), y: o.base + 15, "text-anchor": "middle", text: r.k }, g);
@@ -216,7 +215,7 @@
       s("path", { class: "lx-ref", d: `M${f1(o.X(0))} ${zero}H${f1(o.X(30) + 6)}` }, g);
       for (const x of vs) {
         if (x.v) beam(g, `M${f1(o.X(x.t))} ${zero}V${f1(Y(x.v))}`, { tone: "white", w: 3, k: Math.abs(x.v) / most, cap: "butt" });
-        if (!(o.slim && x.k === "7Y")) s("text", { class: "bx-n2", x: f1(o.X(x.t)), y: f1(x.v < 0 ? Y(x.v) + 14 : Y(x.v) - 7), "text-anchor": "middle", text: bp(x.v) }, g);
+        s("text", { class: "bx-n2", x: f1(o.X(x.t)), y: f1(x.v < 0 ? Y(x.v) + 14 : Y(x.v) - 7), "text-anchor": "middle", text: bp(x.v) }, g);
       }
       if (known(d.s.v) && known(d.s[q])) { s("text", { class: "lx-tx-3", x: o.W, y: top + 14, "text-anchor": "end", text: "2s10s" }, g); s("text", { class: "bx-n1", x: o.W, y: top + 31, "text-anchor": "end", text: bp(Math.round(d.s.v) - d.s[q]) }, g); }
     });

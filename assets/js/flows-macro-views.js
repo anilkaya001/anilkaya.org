@@ -33,7 +33,7 @@
     const days = !bars, v = days ? r.sp : bars.rows.map((b) => b[1]), n = v.length, when = days ? r.dates : bars.rows.map((b) => b[0]);
     const pct = (i) => (i > 0 && known(v[i]) && v[i - 1] ? v[i] / v[i - 1] - 1 : null), show = (x) => K.px(x, r.dp);
     return (el, W, H) => {
-      const ks = v.filter(known), lo = Math.min(...ks), hi = Math.max(...ks), tag = 62, x1 = W - tag, low = days && r.typ ? clamp(H * 0.26, 56, 150) : 0, foot = 16, base = H - low - foot;
+      const ks = v.filter(known), lo = Math.min(...ks), hi = Math.max(...ks), tag = Math.max(62, 14 + 5.7 * Math.max(("high " + show(hi)).length, ("low " + show(lo)).length)), x1 = W - tag, low = days && r.typ ? clamp(H * 0.26, 56, 150) : 0, foot = 16, base = H - low - foot;
       const X = (i) => i / (n - 1) * (x1 - 4), Y = (q) => 14 + (hi - q) / ((hi - lo) || 1) * (base - 30), svg = L.svgIn(el, W, H, ""), g = s("g", null, svg);
       if (days) B.months(g, when, X, H - low, x1);
       else { let held = ""; when.forEach((t, i) => { const hh = F.time(t, false).slice(0, 2); if (held && hh !== held && +hh % 3 === 0) { const x = Math.round(X(i)) + 0.5; s("path", { class: "lx-hair", d: `M${x} 0V${base + 12}` }, g); s("text", { class: "lx-tx-3", x: x + 5, y: base + 10, text: hh + ":00" }, g); } held = hh; }); }
@@ -218,7 +218,7 @@
           s("path", { class: "lx-hair", d: `M0 ${y}H${c.w}` }, svg);
           s("path", { class: "lx-rule-r", "stroke-opacity": 0.5, d: `M${Math.round(X(0.5)) + 0.5} ${y - c.h / 2 + 2}V${y + c.h / 2 - 2}` }, svg);
           if (off) return;
-          const told = d.lo > 0.5 || d.hi < 0.5, at = X(d.k / d.n);
+          const told = !o.plain && (d.lo > 0.5 || d.hi < 0.5), at = X(d.k / d.n);
           s("path", { d: `M${f1(X(d.lo))} ${y}H${f1(X(d.hi))}M${f1(X(d.lo))} ${y - 4}v8M${f1(X(d.hi))} ${y - 4}v8`, stroke: L.hue(told ? "white" : "flat"), "stroke-width": 1.4, fill: "none" }, svg);
           point(svg, at, y, { tone: told ? (d.lo > 0.5 ? "up" : "down") : "white", r: 3, k: told ? 1 : 0 });
         });
@@ -288,6 +288,11 @@
     B.rest($("mcOddM"), "times in TRT");
   }
 
+  function luck(n, k) {
+    let c = 1, all = 0;
+    for (let i = n; i >= k; i--) { all += c; c = c * i / (n - i + 1); }
+    return all / 2 ** n;
+  }
   const screens = new Map();
   function paintScreen(id, slot) {
     const host = $(id + "B"), q = S.macro && S.macro.seasonality, p = q && q.performers ? q.performers[slot] : null, month = monthName(slot === "this" ? q && q.month : q && q.next);
@@ -299,13 +304,14 @@
       host.append(list, foot);
       screens.set(id, { foot, t: T.table(list, {
         label: "Names the feed picked for the month", key: (r) => r[0], href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r[0]), get scroll() { return B.flow(); }, fill: [24, 46], said: (r) => r[0] + ": up in " + r[3] + " of " + r[2] + " years",
-        cols: () => [{ ...cell.name({ min: 72 }), f: (n, r) => T.cell.name({}).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96 }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
+        cols: (w) => [{ ...cell.name({ min: 72 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
       }) });
     }
     const own = screens.get(id);
     own.t.set(p.rows);
-    own.foot.textContent = "The feed picked these " + p.tested + " from every name, so luck remains.";
-    B.rest($(id + "M"), "the first " + p.rows.length + " of " + p.tested);
+    const least = p.rows.reduce((a, r) => { const q = luck(r[2], r[3]); return !a || q > a ? q : a; }, 0);
+    own.foot.textContent = "Among " + F.int(Math.ceil(p.rows.length / least)) + " names flipping coins, " + p.rows.length + " would do as well.";
+    B.rest($(id + "M"), "first " + p.rows.length + " of " + p.tested);
   }
 
   function paint(view) {
