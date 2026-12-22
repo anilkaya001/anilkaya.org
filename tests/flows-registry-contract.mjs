@@ -38,13 +38,13 @@ eq(GLOBAL_KEYS.filter((k) => !exact.includes(k)).sort(), ["board:long", "board:s
 eq(exact.filter((k) => !GLOBAL_KEYS.includes(k)), [], "and the door accepts no exact key the registry lacks");
 for (const key of GLOBAL_KEYS) ok(INGEST_VIEW_KEY_RE.test(key) && ingestKeyParts(key).valid, `${key}: the door accepts it`);
 const DAY = "2026-08-24";
-const SAMPLES = { "board:dated": [`board:long:${DAY}`, `board:short:${DAY}`], "scores:dated": [`scores:${DAY}`], "ideas:dated": [`ideas:${DAY}`, `ideas:${DAY}:r2`],
+const SAMPLES = { "board:dated": [`board:long:${DAY}`, `board:short:${DAY}`], "scores:dated": [`scores:${DAY}`], "odds-log:dated": [`odds-log:${DAY}`], "ideas:dated": [`ideas:${DAY}`, `ideas:${DAY}:r2`],
   "ideas-out:dated": [`ideas-out:${DAY}`, `ideas-out:${DAY}:r3`] };
 for (const p of PRODUCTS.filter((x) => x.family === "dated")) {
   for (const key of SAMPLES[p.id]) {
     ok(productOf(key) === p && INGEST_VIEW_KEY_RE.test(key), `${key}: the registry names ${p.id} and the door accepts it`);
     eq(PERMANENT_ARCHIVE_KEY_RE.test(key), p.permanent === true, `${key}: permanence agrees with the archive rule`);
-    eq(DATED_ARCHIVE_KEY_RE.test(key), /^(board|scores)/.test(key), `${key}: a dated write-once key is the one the store guards`);
+    eq(DATED_ARCHIVE_KEY_RE.test(key), /^(board|scores|odds-log)/.test(key), `${key}: a dated write-once key is the one the store guards`);
   }
 }
 ok(!productOf(`board:watch:${DAY}`) && !INGEST_VIEW_KEY_RE.test(`board:watch:${DAY}`), "a dated watch board is nobody's");

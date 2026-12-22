@@ -545,7 +545,8 @@
     const build = content !== undefined ? () => content : trigger && INFO.get(trigger.dataset.info);
     if (!build || !POPS) return;
     const d = build() || {};
-    const pop = ensurePop();
+    const pop = ensurePop(), host = (trigger && trigger.closest("dialog[open]")) || document.body;
+    if (pop.parentNode !== host) host.append(pop);
     if (anchor && anchor !== trigger) { anchor.style.removeProperty("anchor-name"); anchor.setAttribute("aria-expanded", "false"); }
     anchor = trigger || null;
     if (trigger) {
@@ -1128,8 +1129,24 @@
     showGate("off", name ? "This page was sent test data (" + name + "), so nothing on it is shown." : "This page was sent a payload marked as test data, so nothing on it is shown.");
     try { console.error("flows: fixture data refused" + (name ? " (" + name + ")" : "")); } catch {}
   }
+  const byLine = (r) => Boolean(r && r.body && typeof TransformStream === "function" && /ndjson/.test(r.headers.get("content-type") || ""));
+  function sifted(r) {
+    const dec = new TextDecoder(), enc = new TextEncoder();
+    let rest = "";
+    const pass = (lines, out) => {
+      for (const l of lines) {
+        const name = FIXTURE.nameIn(l);
+        if (name || FIXTURE.marked(l)) { quarantine(name); out.terminate(); return; }
+        out.enqueue(enc.encode(l + "\n"));
+      }
+    };
+    return new Response(r.body.pipeThrough(new TransformStream({
+      transform(chunk, out) { const a = (rest + dec.decode(chunk, { stream: true })).split("\n"); rest = a.pop(); pass(a, out); },
+      flush(out) { if (rest) pass([rest], out); },
+    })), r);
+  }
   function observe(url, res) {
-    if (!res || !res.ok || FRESH.explicit) return;
+    if (!res || !res.ok || FRESH.explicit || byLine(res)) return;
     let path = "";
     try { path = new URL(url, location.href).pathname.replace(/^\/api\/flows\//, ""); } catch { return; }
     const upd = Number(res.headers.get("X-Payload-Updated")) || null;
@@ -1236,6 +1253,7 @@
       return p.then(async (r) => {
         try { gate(r); } catch {}
         if (r.status === 401) { stop(); return HANG; }
+        if (byLine(r)) return FIXTURE.host || !r.ok ? r : sifted(r);
         if (!FIXTURE.host && r.ok) {
           const t = await bodyText(r).catch(() => "");
           const name = FIXTURE.nameIn(t);
@@ -1246,100 +1264,18 @@
     };
   }
 
-  const PAL = {};
-  const PAL_G = { focus: ["star", "Focus"], fund: ["stack", "ETF"], index: ["market", "Index"], board: ["boards", "Board"], cross: ["layers", "Card"] };
-  async function paletteRows() {
-    if (PAL.loading) return PAL.loading;
-    if (GATE.on === "out") return [];
-    const get = (u) => (nativeFetch ? nativeFetch(u, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null));
-    PAL.loading = Promise.all(["board?side=long", "board?side=short", "board?side=watch", "scoretrack", "roster", "lk?k=strips"].map((k) => get("/api/flows/" + k)))
-      .then((all) => {
-        const [L, S, W, T, R, V] = all;
-        if (!all.some(Boolean)) { PAL.loading = null; return []; }
-        const by = new Map();
-        const add = (r, side, session) => {
-          if (!r || typeof r.t !== "string") return;
-          const t = r.t.toUpperCase();
-          if (FIXTURE.refuses(t)) return;
-          if (!by.has(t)) by.set(t, { t, side, sector: r.sector || null, px: num(r.px), s: num(r.s), session });
-        };
-        for (const [p, side] of [[L, "Bullish"], [S, "Bearish"], [W, "Watch"]]) if (p && Array.isArray(p.rows)) for (const r of p.rows) add(r, side, p.sessionDate);
-        if (T && Array.isArray(T.names)) for (const n of T.names) add({ t: n.t, s: n.last }, "Score", T.sessionDate);
-        const D = (R && R.depth) || {};
-        for (const t in D) add({ t }, null, R.sessionDate);
-        const rows = [...by.values()];
-        const now = V && V.rows && Array.isArray(V.fields) && V.session >= ((L && L.sessionDate) || "") ? V : null;
-        const at = (r, k) => (now && now.rows[r.t] ? num(now.rows[r.t][now.fields.indexOf(k)]) : null);
-        for (const r of rows) {
-          r.d = PAL_G[D[r.t]];
-          if (at(r, "px") !== null) { r.px = at(r, "px"); r.chg = at(r, "chg"); r.session = null; }
-        }
-        return rows;
-      });
-    return PAL.loading;
-  }
-  let paletteSource = null;
   let drawerSide = null, drawerClose = null;
-  function ensurePalette() {
-    let d = $("fxPal");
-    if (d) return d;
-    d = h("dialog", { class: "ui-pal", id: "fxPal", "aria-label": "Find a name" },
-      h("div", { class: "ui-pal-in" }, glyph("search"),
-        h("input", { id: "fxPalQ", type: "search", placeholder: "Ticker or sector", autocomplete: "off", spellcheck: "false", autocapitalize: "characters", role: "combobox", "aria-expanded": "true", "aria-controls": "fxPalL", "aria-autocomplete": "list" }),
-        h("button", { class: "fx-iconbtn", type: "button", "aria-label": "Close", style: { "margin-left": "0" }, onclick: () => d.close() }, glyph("x"))),
-      h("ul", { class: "ui-pal-list", id: "fxPalL", role: "listbox", "aria-label": "Names" }));
-    document.body.append(d);
-    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
-    return d;
-  }
-  function openPalette() {
-    const d = ensurePalette();
-    const q = $("fxPalQ"), L = $("fxPalL");
-    const A = window.FlowsUI.asset, called = (t) => (A && A.short(t)) || "";
-    if (A) q.placeholder = "Ticker, company or sector";
-    let sel = 0, shown = [];
-    const go = (t) => { d.close(); location.href = "/flows/ticker/?t=" + encodeURIComponent(t); };
-    const render = (rows) => {
-      const t = q.value.trim().toUpperCase();
-      const rank = (r) => (!t ? 5 : r.t === t ? 0 : r.t.startsWith(t) ? 1 : r.t.includes(t) ? 2 : (" " + called(r.t).toUpperCase()).includes(" " + t) ? 3 : (r.sector || "").toUpperCase().includes(t) ? 4 : 9);
-      shown = rows.map((r) => [rank(r), r]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0] || !/,[FEI]/.test(a[1].d) - !/,[FEI]/.test(b[1].d) || Math.abs(b[1].s || 0) - Math.abs(a[1].s || 0)).map((x) => x[1]).slice(0, 40);
-      if (t && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t) && !shown.some((r) => r.t === t)) shown.push({ t, px: null, s: null, open: true });
-      sel = clamp(sel, 0, Math.max(0, shown.length - 1));
-      L.replaceChildren(...shown.map((r, i) => {
-        const opt = h("li", { class: "ui-pal-opt", role: "option", id: "fxPo" + i, "aria-selected": String(i === sel) },
-          h("b", null, r.t),
-          h("span", null, r.d ? glyph(r.d[0]) : null, r.open ? "Not screened, opens its quote" : [r.sector, r.side ? r.side + (r.s === null ? "" : " " + F.signed(r.s)) : r.d && r.d[1]].filter(Boolean).join(" " + MID + " ")),
-          h("span", { class: "ui-pal-px" }, r.px === null ? "" : F.px(r.px)),
-          h("span", { class: "ui-num", "data-tone": num(r.chg) === null ? null : tone(r.chg) }, num(r.chg) !== null ? F.pct(r.chg, 2, true) : r.px !== null && r.session ? WEEK[new Date(r.session + "T12:00Z").getUTCDay()] : ""),
-          h("span", { class: "ui-pal-n" }, called(r.t)), A ? A.mark(r.t, { size: 24 }) : null);
-        opt.addEventListener("click", () => go(r.t));
-        opt.addEventListener("pointermove", () => { if (sel !== i) { sel = i; paintSel(); } });
-        return opt;
-      }));
-      if (!shown.length) L.append(h("li", { class: "ui-pal-empty", role: "presentation" }, rows.length ? "No match" : loaded ? "No names" : "Loading names"));
-      paintSel();
-    };
-    const paintSel = () => {
-      [...L.children].forEach((n, i) => n.setAttribute && n.classList.contains("ui-pal-opt") && n.setAttribute("aria-selected", String(i === sel)));
-      q.setAttribute("aria-activedescendant", shown.length ? "fxPo" + sel : "");
-      const n = $("fxPo" + sel);
-      if (n) n.scrollIntoView({ block: "nearest" });
-    };
-    let rows = [], loaded = false;
-    q.oninput = () => { sel = 0; render(rows); };
-    q.onkeydown = (e) => {
-      if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(shown.length - 1, sel + 1); paintSel(); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, sel - 1); paintSel(); }
-      else if (e.key === "Enter" && shown[sel]) { e.preventDefault(); go(shown[sel].t); }
-      else if (e.key === "Escape") { e.preventDefault(); d.close(); }
-    };
-    q.value = "";
-    render(rows);
+  const typing = (n) => n instanceof Element && Boolean(n.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"));
+  function openPalette(text) {
+    const d = $("fxPal"), q = $("fxPalQ");
+    if (!d || !q) return;
+    if (typeof text === "string") q.value = text;
     if (!d.open) d.showModal();
     q.focus();
-    Promise.resolve(paletteSource ? paletteSource() : paletteRows()).catch(() => []).then((r) => { rows = Array.isArray(r) ? r : []; loaded = true; if (d.open) render(rows); });
-    if (A && A.status() !== "ok") A.load().then(() => { if (d.open) render(rows); });
+    d.dispatchEvent(new CustomEvent("fx:open", { detail: { text: typeof text === "string" ? text : null } }));
+    loadBar("now");
   }
+  const loadBar = (when) => { const el = $("fxPalB"); if (el) defer("bar", { when, el, label: "Search" }); };
   function initShell() {
     const body = document.body;
     const bar = $("fxBar");
@@ -1353,7 +1289,7 @@
     let sidePref = sideKeep();
     let peek = false;
     if (rest()) sidePref = null;
-    const behind = ["fxBar", "flowsMain", "fxTabs", "askDock"].map($).filter(Boolean);
+    const behind = ["fxBar", "flowsMain", "fxTabs"].map($).filter(Boolean);
     const sideOn = () => sidePref ?? wide();
     const sidePaint = () => {
       const on = sideOn(), drawer = on && !wide(), modal = drawer && !peek;
@@ -1410,8 +1346,13 @@
       openPalette();
     });
     onDoc("keydown", (e) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === "k") { e.preventDefault(); closeDrawer(false); openPalette(); }
+      const held = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === "k";
+      if (!held && (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !/^[/?]$/.test(e.key) || typing(e.target) || document.querySelector("dialog[open]"))) return;
+      e.preventDefault();
+      closeDrawer(false);
+      openPalette();
     });
+    loadBar("idle");
 
     if (!POPS) {
       const why = "This browser is older than Flows supports, so explanations cannot open in it. A newer browser or device shows them.";
@@ -1450,7 +1391,6 @@
   const shell = Object.freeze({
     init: initShell,
     openPalette,
-    paletteSource: (fn) => { paletteSource = typeof fn === "function" ? fn : null; },
     title: (text) => { const t = $("fxBarT"); if (t && text) t.textContent = String(text); },
     closeSidebar: () => { if (drawerClose) drawerClose(false); },
     side: (on, p) => { if (drawerSide) drawerSide(on, p); },
@@ -1464,27 +1404,30 @@
 
   const queued = new Map();
   function defer(group, o = {}) {
-    if (queued.has(group)) return queued.get(group);
+    const had = queued.get(group);
+    if (had) { if (o.when === "now") had.now(); return had.p; }
     const srcs = [...document.querySelectorAll('i[data-defer="' + group + '"]')].map((i) => i.dataset.src), slot = o.el, name = o.label || group;
-    let done, again;
-    const ask = (text, label, fn) => {
-      const q = h("p", { class: "ui-defer", role: "status" }, text, h("button", { type: "button", onclick: () => { slot.tabIndex = -1; slot.focus({ preventScroll: true }); q.remove(); again = 1; fn(); } }, label));
-      slot.prepend(q);
+    let done, again, going, note;
+    const ask = (text, label) => {
+      note = h("p", { class: "ui-defer", role: "status" }, text, h("button", { type: "button", onclick: () => { slot.tabIndex = -1; slot.focus({ preventScroll: true }); again = 1; go(); } }, label));
+      slot.prepend(note);
     };
     const go = async () => {
-      try { while (srcs.length) { await loadJs(srcs[0]); srcs.shift(); } done(); if (again) announce(name + " loaded."); } catch { if (slot) { ask(name + " is unavailable: its script did not load.", "Retry", go); if (again) announce(name + " did not load."); } }
+      going = 1;
+      if (note) note.remove();
+      try { while (srcs.length) { await loadJs(srcs[0]); srcs.shift(); } done(); if (again) announce(name + " loaded."); } catch { going = 0; if (slot) { ask(name + " is unavailable: its script did not load.", "Retry"); if (again) announce(name + " did not load."); } }
     };
-    const start = () => (slot && navigator.connection && navigator.connection.saveData ? ask("Data Saver is on.", "Load " + name.toLowerCase(), go) : go());
+    const start = () => going || note || (slot && navigator.connection && navigator.connection.saveData ? ask("Data Saver is on.", "Load " + name.toLowerCase()) : go());
     const idle = () => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: 1500 }) : setTimeout(start, 200));
     const see = () => {
-      if (o.when === "now") return start();
       if (o.when !== "visible" || !slot) return idle();
       const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); idle(); } }, { rootMargin: "200px" });
       io.observe(slot);
     };
-    queued.set(group, new Promise((r) => { done = r; }));
-    if (document.readyState === "complete") see(); else addEventListener("load", see, { once: true });
-    return queued.get(group);
+    const p = new Promise((r) => { done = r; });
+    queued.set(group, { p, now: () => going || go() });
+    if (o.when === "now") start(); else if (document.readyState === "complete") see(); else addEventListener("load", see, { once: true });
+    return p;
   }
 
   const link = (() => {
@@ -1528,7 +1471,7 @@
     ring, divRing, iconChip, gaugeChip, chips,
     segmented, tag, calibTag, capsule, key, legend, robustness,
     silent, dash, listRow, list, tile, split, moduleCard,
-    freshness, freshAggregate, freshAll, defer, nn, link, shell, depths: PAL_G,
+    freshness, freshAggregate, freshAll, defer, nn, link, shell,
     fixture: Object.freeze({ host: FIXTURE.host, nameIn: FIXTURE.nameIn, marked: FIXTURE.marked, isTicker: FIXTURE.isTicker, refuses: FIXTURE.refuses }),
   });
 

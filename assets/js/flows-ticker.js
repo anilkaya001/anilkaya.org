@@ -1288,7 +1288,7 @@
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
         const held = window.FlowsUI.luxName ? window.FlowsUI.luxName.held(STATE.card) : null;
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, state: STATE, expiry: () => (GLANCE.mount === glance ? glance.expiry() : null), onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
@@ -1356,7 +1356,7 @@
     const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [{ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: short ? "Price" : "Price & levels" }];
     if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: short ? "Surface" : "Surface & terrain", disabled: gated, title: why });
     if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Gamma" });
-    const asked = new URLSearchParams(location.search).get("chart"), linked = (asked === "response" && response) || (asked === "bars" && bars) ? asked : null;
+    const asked = new URLSearchParams(location.search).get("chart"), linked = (asked === "response" && response) || (asked === "bars" && bars) || (asked === "surface" && surface && !gated) ? asked : null;
     const start = Math.max(0, views.findIndex((it) => it.key === (linked || (bars && !asked && !GLANCE.ready ? "bars" : SURF.view))));
     const seg = UI.segmented("Chart view", views, (i) => setView(views[i].key), start);
     const btns = [...seg.querySelectorAll("button")];
@@ -1377,7 +1377,7 @@
     if (ONE && !ONE.onchange) ONE.onchange = () => { railEl.hidden = !railRoom(SURF.view); if (!railEl.hidden) fitClaims(); };
   }
 
-  const BEHIND = "body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs, #askDock";
+  const BEHIND = "body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs";
 
   function placeholderFor(m, id) {
     const keep = [...m.classList].filter((c) => /^ft-(lg|md)\d+$/.test(c));
@@ -3211,7 +3211,7 @@
     if (all.length > shown.length) return "Today’s board ranks " + NAMES(all.length) + " and this run built a card for " + shown.length + " of them, which are the rows below. A card costs feed calls the run cannot spend on every name, so the rest are ranked without one and are not listed: such a page would have nothing on it. " + tail;
     return "All " + NAMES(all.length) + " on today’s board, every one of which carries a card. " + tail;
   }
-  const DEPTH_G = { ...UI.depths, deep: ["list", "Deep read"] };
+  const DEPTH_G = { focus: ["star", "Focus"], fund: ["stack", "ETF"], index: ["market", "Index"], board: ["boards", "Board"], cross: ["layers", "Card"], deep: ["list", "Deep read"] };
   const ROSTER_NOTE = "Every name with a dossier this session: focus names, funds and indexes first.";
   async function rosterRows() {
     const r = await soft(getJSON("/api/flows/roster"));
