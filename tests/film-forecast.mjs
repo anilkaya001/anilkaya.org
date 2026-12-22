@@ -1,5 +1,5 @@
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
-import { answer, census, grips, kin, ordinary, prove, reach, reference, speaks } from "./lib/film-proof.mjs";
+import { answer, census, grips, kin, labels, ordinary, prove, reach, reference, speaks } from "./lib/film-proof.mjs";
 
 const FILM = "forecast";
 const NINE = 1.959964, EIGHT = 1.281552, HALF = 0.67449;
@@ -82,6 +82,7 @@ function judge(own, t) {
   grips(t, own, "promise", [0.3, 0.5, 0.8, 0.95]);
   reach(own, (p, h, v, l) => { if (p.id === "promise") t(l.s.kept >= 0 && l.s.kept <= 100, "a count of a hundred"); });
   kin(t, own);
+  labels(t, own);
   speaks(t, own);
   for (const line of lint(own)) t(false, line);
 }
@@ -107,6 +108,7 @@ prove(FILM, judge, [
   ["today printed as tomorrow", "figure: (s) => ({ text: signed(s.y[DAYS], 1), tone: s.inside", "figure: (s) => ({ text: signed(s.y[DAYS - 1], 1), tone: s.inside"],
   ["ranges drawn at one width", "const r = s.z * s.p.sd[i]; p.mark(", "const r = s.z * s.p.sd[0]; p.mark("],
   ["a finger that lifts today by half", "of: (x, y, s, b) => (b.y + b.h / 2 - y) / (b.h / 2) * s.top,", "of: (x, y, s, b) => (b.y + b.h / 2 - y) / b.h * s.top,"],
+  ["a word above its picture", "c.y, \"each day\");", "c.y - 2, \"each day\");"],
   ["a sample chosen by hand", "SEED = \"forecast-205\"", "SEED = \"forecast-3\""],
   ["a sentence of fifteen words", "\"The forecast fades to the average while the doubt opens.\"", "\"The forecast fades slowly back to the average of the series while the doubt opens wide.\""],
 ], "every figure of the forecasting film is the one statsmodels and scipy compute from the days on the screen");

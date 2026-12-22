@@ -20,6 +20,7 @@ function judge(own, whole = false) {
   t(near(d.d.m, w.centre) && near(d.d.s, w.width) && near(d.top, w.top), "centre, width and height of the summit are those of scipy");
   for (const [m, s, l, z] of w.levels) { const p = own.text("product", undefined, { m, w: s }), h = own.text("hill", undefined, { m, w: s }); t(near(hill(d.d, m, s), l, 1e-8) && h.figure === fixed(l, 1), `the log of the product under (${m.toFixed(1)}, ${s.toFixed(1)})`); t(zeros(d.d, m, s) === z && p.figure === `${z} zeros`, `and its zeros, counted from the product itself: ${z}`); }
   { const z = w.levels.find((q) => near(q[0], w.centre))[3], p = own.text("product"); t(p.figure === `${z} zeros` && p.say.includes(`${z} zeros before the first digit`) && w.levels.every((q) => q[3] >= z), "the best curve leaves the fewest zeros"); }
+  for (const ms of [0, 900, 1700, 2400]) { const p = own.pic("product"), l = own.text("product", ms), down = Array.from(d.x).slice(0, 100).filter((_, i) => p.down(l.s, i) >= 1), log = down.reduce((q, x) => q - Math.log10(Math.exp(-((x - l.s.m) ** 2) / (2 * l.s.w * l.s.w)) / (l.s.w * Math.sqrt(2 * Math.PI))), 0); t(down.length < 100 && l.s.k === down.length && l.figure === Math.floor(log) + (Math.floor(log) === 1 ? " zero" : " zeros") && l.kind.includes(String(down.length)), `the product of the ${down.length} heights that have landed`); }
   for (const [m, s] of [[504.1, 4], [500, 4], [496, 2.9]]) { const x = d.x[0], v = Math.exp(-((x - m) ** 2) / (2 * s * s)) / (s * Math.sqrt(2 * Math.PI)); t(near(tall(x, m, s), v) && own.text("one", undefined, { m, w: s }).figure === fixed(v, 3), `one bag under (${m}, ${s})`); }
   w.ways.forEach((way, k) => {
     let [m, s] = way[0];
@@ -67,6 +68,7 @@ const PLANTS = [
   ["an interval that holds the width still", "half: d.s * Math.sqrt(Math.exp(2 * CUT / d.n) - 1)", "half: d.s * Math.sqrt(2 * CUT / d.n) * 0.98"],
   ["a cut that floats beside the ridge", "deepness = (1 - (s.turn || 0)) / 3.6,", "deepness = 1 / 3.6,"],
   ["a ridge that keeps one width", "Math.log(1 + ((d.m - m) / d.s) ** 2)", "((d.m - m) / d.s) ** 2 * 1.4"],
+  ["the product of all hundred while they still fall", "s.z = zeros(landed ? sums(landed) : s.d, s.m, s.w);", "s.z = zeros(s.d, s.m, s.w);"],
   ["heights that forget the width", "/ (s * Math.sqrt(2 * Math.PI));", "/ (3.4 * Math.sqrt(2 * Math.PI));"],
   ["bags drawn from another seed", "SEED = \"mle 22\"", "SEED = \"mle 23\""],
   ["a hill kept from another number of bags", "s.mid, s.top0, s.wide, s.deep, s.near, s.turn, d.n].join();", "s.mid, s.wide, s.deep, s.near, s.turn].join();"],

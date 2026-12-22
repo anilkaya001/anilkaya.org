@@ -1,5 +1,5 @@
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
-import { answer, census, grips, kin, ordinary, prove, reference, speaks } from "./lib/film-proof.mjs";
+import { answer, census, grips, kin, labels, ordinary, prove, reference, speaks } from "./lib/film-proof.mjs";
 
 const FILM = "financial";
 const stats = (w, P) => ({ worst: -P.simple(w.end), deviation: w.p.sd, company: P.company(w, 0).count, shuffled: w.full.count, beyond3: P.beyond(w.r, w.p, 3), beyond4: P.beyond(w.r, w.p, 4), crossed1: P.crossed(w.r, w.sigma, 2.326348).length, crossed5: P.crossed(w.r, w.sigma, 1.644854).length });
@@ -84,6 +84,7 @@ function judge(own, t) {
   grips(t, own, "tail", [1, 2.5, 4, 6]);
   grips(t, own, "line", [0.001, 0.01, 0.05, 0.1], { error: 1e-6 });
   kin(t, own);
+  labels(t, own);
   speaks(t, own);
   for (const line of lint(own)) t(false, line);
 }
@@ -108,6 +109,7 @@ prove(FILM, judge, [
   ["a normal curve on another scale", "const d = E * (i / 90 - 1), c = DAYS * size * math.pdf(d);", "const d = E * (i / 90 - 1), c = 1.2 * DAYS * size * math.pdf(d);"],
   ["a band drawn lower than it is wide", "p.as(\"low\", { from: null }).path(edge(-1, s.sig), line);", "p.as(\"low\", { from: null }).path(edge(-0.9, s.sig), line);"],
   ["a finger that reads the level from the wrong day", "return 1 - math.cdf(Math.max(0, (y - zero) / u / s.sigma[DAYS - 1])); },", "return 1 - math.cdf(Math.max(0, (y - zero) / u / s.sigma[0])); },"],
+  ["two words on one spot", "p.label(\"worst\", X(w) + 13 * p.z, y, per(simple(s.end)), { mid: true,", "p.label(\"worst\", X(w), y + 9, per(simple(s.end)), { align: \"c\","],
   ["a sample chosen by hand", "SEED = \"financial-7\"", "SEED = \"financial-1\""],
   ["a sentence of fifteen words", "\"Two deviations. Each day\\u2019s band knows only the days before it.\"", "\"Two deviations. Each day\\u2019s band was made from nothing at all but the days that came before it.\""],
 ], "every figure of the financial film is the one numpy, scipy and an independent count give for the days on the screen");

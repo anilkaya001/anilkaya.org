@@ -51,7 +51,7 @@
 
   const dayX = (b) => (t) => b.x + t / (DAYS - 1) * b.w;
   const span = (...lists) => { let lo = Infinity, hi = -Infinity; for (const l of lists) for (const v of l) { if (v < lo) lo = v; if (v > hi) hi = v; } return [lo, hi]; };
-  const plane = (b, [lo, hi], room = 0.04) => { const pad = (hi - lo) * room; return (v) => b.y + (hi + pad - v) / (hi - lo + 2 * pad) * b.h; };
+  const head = (b) => (b.W > 2000 ? 34 : 25), plane = (b, [lo, hi], inset = head(b)) => (v) => b.y + inset + (hi - v) / (hi - lo) * (b.h - 2 * inset);
   const chars = (b) => (b.phone ? 6.2 : b.W > 2000 ? 8.4 : 6.6);
   const railBox = (b, left, right) => [b.x + left.length * chars(b) + 22, b.x + b.w - right.length * chars(b) - 22, b.foot + (b.W > 2000 ? 11 : 8)];
   function rail(p, b, left, right, at) {
@@ -70,9 +70,9 @@
     return best;
   }
   function ribbon(p, s, b, top, low, gap, big, o) {
-    const X = dayX(b), end = o.upto * (DAYS - 1), k = Math.floor(end), q = Math.min(DAYS - 1, k + 1), w = b.phone ? 0.95 : 1.25;
+    const X = dayX(b), end = o.upto * (DAYS - 1), k = Math.floor(end), q = Math.min(DAYS - 1, k + 1), w = b.phone ? 0.95 : 1.25, thin = clamp(b.w / DAYS / 3, 0.5, 1);
     p.as("gap");
-    for (let t = 0; t < DAYS; t++) { const g = Math.min(1, Math.abs(gap[t]) / big), on = t <= end; p.mark(X(t), top[t], X(t), low[t], o.w * p.z, on ? mix(0.1 + 0.3 * g, 0.16 + 0.7 * g, o.flat) * o.dim : 0, on ? mix(0.02 + 0.06 * g, 0.01 + 0.22 * g * g, o.flat) * o.dim : 0, 0.2 * g * o.flat, 0, 0); }
+    for (let t = 0; t < DAYS; t++) { const g = Math.min(1, Math.abs(gap[t]) / big), on = t <= end; p.mark(X(t), top[t], X(t), low[t], o.w * p.z, on ? mix(0.1 + 0.3 * g, 0.16 + 0.7 * g, o.flat) * o.dim * thin : 0, on ? mix(0.02 + 0.06 * g, 0.01 + 0.22 * g * g, o.flat) * o.dim : 0, 0.2 * g * o.flat, 0, 0); }
     p.as("lead").path(Array.from(top, (v, t) => [X(t), v]), { k: 0.74 * (0.55 + 0.45 * o.dim), w, upto: o.upto });
     p.as("follow").path(Array.from(low, (v, t) => [X(t), v]), { tone: "teal", k: 0.68 * (1 - 0.72 * o.flat), w, upto: o.upto });
     return { X, lead: [X(end), mix(top[k], top[q], end - k)], tail: [X(end), mix(low[k], low[q], end - k)] };
@@ -89,7 +89,7 @@
       const Y = plane(b, span(s.lead, s.free)), top = Array.from(s.lead, Y), low = Array.from(s.free, Y), g = Float64Array.from(s.lead, (v, t) => v - s.free[t]), q = ribbon(p, s, b, top, low, g, Math.max(...Array.from(g, Math.abs)), { upto: s.upto, flat: 0, dim: 1, w: b.phone ? 0.5 : 0.8 });
       p.as("two", { from: null }).point(q.tail[0], q.tail[1], { tone: "teal", r: b.phone ? 2.6 : 3.6, core: 2.4, glow: 2.2, heat: 0.8 });
       p.me(q.lead[0], q.lead[1]);
-      const up = s.lead[s.day] >= s.free[s.day], k = clamp(s.upto * 4 - 0.4, 0, 1), x = q.lead[0], long = b.W > 2000 ? 76 : 56, side = (list, y, over, far) => (over ? Math.max(b.y + 8, Math.min(clear(list, q.X, x - long, x, true), y - far) - 7) : Math.max(clear(list, q.X, x - long, x, false), y + far) + 7);
+      const up = s.lead[s.day] >= s.free[s.day], k = clamp(s.upto * 4 - 0.4, 0, 1), x = q.lead[0], long = b.W > 2000 ? 76 : 56, side = (list, y, over, far) => (over ? Math.min(clear(list, q.X, x - long, x, true), y - far) - 7 : Math.max(clear(list, q.X, x - long, x, false), y + far) + 7);
       p.label("lead", x, side(top, q.lead[1], up, 9), "leader", { align: "r", up, hot: true, k }).label("follow", x, side(low, q.tail[1], !up, 4), "follower", { align: "r", up: !up, k });
       ends(p, b);
     },
@@ -110,7 +110,7 @@
       p.label("free", end, clear(ghost, q.X, end - (b.W > 2000 ? 150 : 108), end, !under) + (under ? 7 : -7), "without the pull", { align: "r", up: !under, quiet: true, k: loose });
       p.as("wide", { from: "two" }).beam(x, y0, x, y1, { core: 2.2, glow: 0.8, heat: 0.6, w: b.phone ? 1.1 : 1.6 });
       p.me(q.lead[0], q.lead[1]);
-      p.label("wide", x, Math.min(y0, y1) - 10, fixed(s.apart, 1), { align: "c", up: true, fig: true });
+      p.label("wide", x, Math.min(y0, y1) - 7, fixed(s.apart, 1), { align: "c", up: true, fig: true });
       rail(p, b, "free", "tied");
     },
     touch: { ...onRail("tie", 0, 0.5, "free", "tied"), step: 0.02, after: 4000, label: "The pull", hint: "Loosen the tie, or tighten it", text: (s) => pc(s.tie) + " of the gap a day, widest " + tied.figure(s) },
@@ -123,15 +123,15 @@
     say: (s) => (s.home.half === null ? "This gap does not close: nothing brings it home." : "On average, half of a gap closes in " + fixed(s.home.half, 1) + " days."),
     note: (s) => "Estimated: a gap keeps " + fixed(s.home.rho, 2) + " of itself from one day to the next.",
     draw(p, s, b) {
-      const Y0 = plane(b, span(s.lead, s.free)), f = clamp(s.flat, 0, 1), mid = b.y + b.h / 2, Y1 = (v) => mid - v / (s.big * 1.1) * b.h / 2, X = dayX(b), top = Array.from(s.lead, (v, t) => mix(Y0(v), Y1(s.gap[t]), f)), low = Array.from(s.tied, (v) => mix(Y0(v), mid, f));
+      const Y0 = plane(b, span(s.lead, s.free)), f = clamp(s.flat, 0, 1), mid = b.y + b.h / 2, Y1 = (v) => mid - v / s.big * (b.h / 2 - head(b)), X = dayX(b), top = Array.from(s.lead, (v, t) => mix(Y0(v), Y1(s.gap[t]), f)), low = Array.from(s.tied, (v) => mix(Y0(v), mid, f));
       ribbon(p, s, b, top, low, s.gap, s.big, { upto: 1, flat: f, dim: s.dim, w: b.phone ? 0.55 : clamp(b.w / DAYS * 0.17, 0.8, 1.6) });
       const h = s.home.half, z0 = s.gap[s.far], C = (d) => [X(s.far + d), Y1(z0 * s.home.rho ** d)], m = C(s.fall), on = h === null ? 0 : clamp((s.fall - h) * 2, 0, 1), [hx, hy] = C(h || 0), up = z0 > 0, x0 = C(0)[0];
       p.as("fade", { from: null }).path(Array.from({ length: 41 }, (_, i) => C(AFTER * i / 40)), { tone: "ice", core: 2.4, glow: 1.5, heat: 0.8, w: b.phone ? 1.2 : 1.7, upto: clamp(s.fall / AFTER, 0.001, 1) });
       p.as("half", { from: null }).beam(hx, mid, hx, hy, { tone: "ice", k: 0.75 * on, w: 1 }).beam(x0, hy, hx, hy, { tone: "ice", k: 0.45 * on, w: 0.7 });
       p.me(mix(X(DAYS - 1), m[0], s.go), mix(top[DAYS - 1], m[1], s.go));
-      const side = x0 > b.x + b.w * 0.66, long = b.W > 2000 ? 160 : 118, from = side ? x0 - 10 : hx + 12, over = top.map((y, t) => Math.min(y, low[t]));
-      if (h !== null) p.label("half", from, up ? Math.max(b.y + 12, Math.min(hy + 8, clear(over, X, side ? from - long : from, side ? from : from + long, true) - 8)) : hy, "half after " + fixed(h, 1) + " days", { align: side ? "r" : "l", up, mid: !up, tone: "ice", k: on });
-      p.label("wide", x0, C(0)[1] + (up ? -10 : 10), fixed(Math.abs(z0), 1), { align: "c", up, fig: true, k: s.go });
+      const side = x0 > b.x + b.w * 0.66, long = b.W > 2000 ? 160 : 118, near = b.W > 2000 ? 28 : 22, from = side ? x0 - near : Math.max(hx + 12, x0 + near), over = top.map((y, t) => Math.min(y, low[t]));
+      if (h !== null) p.label("half", from, up ? Math.max(b.y + (b.W > 2000 ? 22 : 16), Math.min(hy + 8, clear(over, X, side ? from - long : from, side ? from : from + long, true) - 8)) : hy, "half after " + fixed(h, 1) + " days", { align: side ? "r" : "l", up, mid: !up, tone: "ice", k: on });
+      p.label("wide", x0, C(0)[1] + (up ? -7 : 7), fixed(Math.abs(z0), 1), { align: "c", up, fig: true, k: s.go });
       const calm = quiet(top, X, mid, b.W > 2000 ? 62 : 44);
       if (calm) p.label("zero", calm.x, mid + (calm.up ? -5 : 5), "no gap", { align: "c", up: calm.up, quiet: true, k: clamp(f * 4 - 3, 0, 1) });
       ends(p, b);
@@ -159,7 +159,7 @@
       p.as("step", { from: "half" }).beam(X(s.g), Y(0), X(s.g), Y(s.move), { tone: "ice", core: 2.4 * s.draw, glow: 1.2 * s.draw, heat: 0.8, w: b.phone ? 1.3 : 1.8 });
       p.me(X(s.g), Y(s.move));
       p.label("follow", X(top * 0.97), Y(a.follower * top * 0.97) - 10, "follower", { align: "r", up: true, tone: "ice", hot: true, k: s.draw }).label("lead", X(top * 0.97), Y(a.leader * top * 0.97) + 8, "leader", { align: "r", k: s.draw });
-      p.label("left", b.x, b.foot, "follower ahead").label("right", b.x + b.w, b.foot, "leader ahead", { align: "r" }).label("up", X(0) + 8, b.y - 2, b.phone ? "next step" : "its step the next day");
+      p.label("left", b.x, b.foot, "follower ahead").label("right", b.x + b.w, b.foot, "leader ahead", { align: "r" }).label("up", X(0) + 8, b.y, b.phone ? "next step" : "its step the next day");
     },
     touch: {
       key: "g", min: -6.5, max: 6.5, step: 0.25, after: 4200, label: "A gap", hint: "Take a gap and widen it",
@@ -169,7 +169,7 @@
   };
 
   function readings(p, s, b, k, dots) {
-    const X = dayX(b), Y = plane(b, span(s.lead, s.seen), 0.02);
+    const X = dayX(b), Y = plane(b, span(s.lead, s.seen), 8);
     p.as("lead").path(Array.from(s.lead, (v, t) => [X(t), Y(v)]), { core: mix(1.7, 0.34, k), glow: mix(0.6, 0, k), heat: 0, w: b.phone ? 0.85 : 1.1 });
     p.as("seen", { from: dots ? undefined : "follow", lag: 0.7 });
     for (let t = 0; t < DAYS; t++) p.point(X(t), Y(s.seen[t]), { r: b.phone ? 1.5 : 2.3, core: dots ? 0.5 : 1.15, glow: dots ? 0 : 0.1, heat: 0.2 });

@@ -108,7 +108,7 @@
       const w = s.worst, m = ease(clamp(s.drop * 1.3, 0, 1)), y = mix(P(s.log[w + 1]), mid - s.end * u, wave(w));
       p.me(mix(X(s.head), X(w), m), mix(P(s.log[s.head + 1]), y, m));
       ends(p, b, "day 1", "day " + fixed(DAYS));
-      p.label("worst", X(w), y + (b.phone ? 9 : 13), per(simple(s.end)), { align: "c", fig: true, k: clamp(s.zoom * 2 - 1, 0, 1) });
+      p.label("worst", X(w) + 13 * p.z, y, per(simple(s.end)), { mid: true, fig: true, k: clamp(s.zoom * 2 - 1, 0, 1) });
     },
   };
 
@@ -206,7 +206,7 @@
       p.me(C(s.worst), H(row[s.worst]));
       const mark = E > 7 ? 4 : 2;
       for (let d = -Math.floor(E / mark) * mark; d <= E; d += mark) p.label("x" + d, X(d), b.foot, d ? signed(d, 0) : "average", { align: "c" });
-      for (const c of [1, 10, 100]) if (c < most) p.label("c" + c, b.x + b.w, H(c) - 3, days(c), { align: "r", up: true, quiet: true, k: s.log });
+      for (const c of [1, 10, 100]) if (c < most) { const up = H(c) - b.y > (b.W > 2000 ? 26 : 20); p.label("c" + c, b.x + b.w, H(c) + (up ? -3 : 3), days(c), { align: "r", up, quiet: true, k: s.log }); }
       p.label("bell", X(-1.7) - (b.phone ? 6 : 10), H(DAYS * size * math.pdf(1.7)) - 4, "normal", { align: "r", tone: "ice", up: true, k: s.draw });
     },
     touch: {
@@ -240,7 +240,8 @@
       p.as("tally", { from: null });
       s.out.forEach((t, i) => { const d = ease(clamp(s.count * 1.7 - 0.7 * i / Math.max(1, n), 0, 1)), x = mix(X(t), at(i), d); p.mark(x, mix(zero, y, d), x, mix(Y(s.r[t]), y + tall, d), (b.phone ? 1.1 : 1.7) * p.z, d ? 1.7 : 0, d ? 0.5 : 0, 0.5, 4, 0); });
       p.me(X(s.worst), Y(s.end));
-      p.label("luck", b.x + (c + 0.1) * pitch + 8, low, "luck gives " + a + " to " + c, { mid: true, tone: "ice", k: s.count });
+      const side = b.x + (c + 0.1) * pitch, fits = b.x + b.w - side > (b.W > 2000 ? 170 : 128);
+      p.label("luck", fits ? side + 8 : side, fits ? low : low + 5, "luck gives " + a + " to " + c, { mid: fits, align: fits ? "l" : "r", tone: "ice", k: s.count });
       const room = Math.ceil((b.phone ? 66 : b.W > 2000 ? 112 : 82) / b.w * DAYS), spot = free(s, room, Math.ceil(24 / b.w * DAYS));
       p.label("line", X(spot), Y(-s.z * Math.max(...s.sigma.subarray(Math.max(0, spot - room), spot + 1))) + 7, "the " + levelText(s.level) + " line", { align: "r", tone: "ice", k: s.open });
       ends(p, b, "day 1", "day " + fixed(DAYS));

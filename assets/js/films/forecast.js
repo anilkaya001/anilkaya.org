@@ -106,7 +106,7 @@
     draw(p, s, b) {
       const [x, y, c] = cloud(p, s, b, 0), k = lagOf(s);
       p.me(x, y);
-      p.label("across", c.x + c.w, level(s, c)(s.f.mu) + 5, k === 1 ? "the day before" : k + " days before", { align: "r" }).label("up", c.x + c.w / 2 + s.f.mu / s.top * c.w / 2 + 8, c.y - 2, "each day");
+      p.label("across", c.x + c.w, level(s, c)(s.f.mu) + 5, k === 1 ? "the day before" : k + " days before", { align: "r" }).label("up", c.x + c.w / 2 + s.f.mu / s.top * c.w / 2 + 8, c.y, "each day");
       rail(p, b, BACK, FAR, Array.from({ length: LAGS }, (_, i) => i / (LAGS - 1)));
     },
     touch: { ...onRail("lag", 1, LAGS, BACK, FAR), step: 1, label: "Days back", hint: "Slide further back", text: (s) => days(lagOf(s)) + " back, " + past.figure(s) },
@@ -176,7 +176,8 @@
     p.label("mean", b.x, Y(f.mu) - 6, "average", { quiet: true, up: true });
     p.label("now", x0, b.foot, "today", { align: "c", hot: true }).label("right", b.x + b.w, b.foot, "in " + FAN + " days", { align: "r" });
     const e = ahead(f, today, 3);
-    p.label("edge", X(T + 3) - 9, clamp(Y(e.mean + s.z95 * e.sd), b.y + 4, b.y + b.h - 4), "95% range", { align: "r", mid: true, tone: "ice", k: s.open });
+    const high = clamp(Y(e.mean + s.z95 * e.sd), b.y + 12, b.y + b.h - 12);
+    p.label("edge", X(T + 3) - 9, high, "95% range", { align: "r", mid: true, tone: "ice", k: s.open * clamp((Y(today) - high - 20) / 12, 0, 1) });
     return { X, Y, x0, T };
   }
 
@@ -214,7 +215,7 @@
     },
   };
 
-  const PLAIN = 3;
+  const PLAIN = 3.4;
   const promise = {
     id: "promise", kind: "A hundred forecasts, one day ahead", enter: 1700, hold: 10400, after: 3300, start: { level: 0.95 },
     drive: { flat: [[2300, 0], [3700, 1]] },
@@ -233,7 +234,7 @@
       for (let i = 0; i < n; i++) p.point(X(i), Y(mid(i) + s.p.miss[i]), out(i) ? { tone: "amber", r: b.phone ? 2.3 : 3.4, core: 2.6, glow: 2.4, heat: 0.9 } : { r: b.phone ? 1.4 : 2.3, core: 1.4, glow: 0.12, heat: 0.4 });
       p.me(X(0), Y(mid(0) + s.p.miss[0]));
       p.label("left", b.x, b.foot, "tomorrow").label("right", b.x + b.w, b.foot, "day " + MORE, { align: "r" });
-      p.label("top", b.x + b.w, Y(mid(n - 1) + s.z * s.p.sd[n - 1]) - (b.phone ? 26 : 30), fixed(100 * s.level, 0) + "% range", { align: "r", up: true, tone: "ice", k: s.flat });
+      p.label("top", X(n - 1) - 24, Y(mid(n - 1) + s.z * s.p.sd[n - 1]) - 4, fixed(100 * s.level, 0) + "% range", { align: "r", up: true, tone: "ice", k: s.flat });
     },
     touch: {
       key: "level", min: 0.2, max: 0.99, step: 0.01, after: 3800, label: "The level promised", hint: "Promise less, or more",

@@ -39,18 +39,18 @@
   }
 
   const make = () => { const shops = world(); return { shops, q: study(shops) }; };
-  const LO = 9.2, HI = 33.4, DLO = -1.5, DHI = 4.6;
+  const LO = [9.2, 12.8], HI = [33.4, 31.2], DLO = -1.5, DHI = 4.6;
 
-  function plane(box, span = T) {
-    const X = (t) => box.x + (t + 0.5) / span * box.w, Y = (v) => box.y + (HI - v) / (HI - LO) * box.h, D = (v) => box.y + (DHI - v) / (DHI - DLO) * box.h;
-    return { X, Y, D, w: box.phone ? 1.2 : 1.7, r: box.phone ? 2 : 3.2, thread: box.phone ? 0.55 : 1, gap: box.phone ? 2.8 : 4.4 * (box.W > 1440 ? Math.min(1.7, box.W / 1440) : 1), on: box.phone ? 5 : box.W > 2000 ? 12 : 8 };
+  function plane(box, span = T, near = 0) {
+    const lo = mix(...LO, near), hi = mix(...HI, near), X = (t) => box.x + (t + 0.5) / span * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * box.h, D = (v) => box.y + (DHI - v) / (DHI - DLO) * box.h;
+    return { X, Y, D, V: (y) => hi - (y - box.y) / box.h * (hi - lo), top: box.y - 4, base: box.y + box.h, w: box.phone ? 1.2 : 1.7, r: box.phone ? 2 : 3.2, thread: box.phone ? 0.55 : 1, gap: box.phone ? 2.8 : 4.4 * (box.W > 1440 ? Math.min(1.7, box.W / 1440) : 1), on: box.phone ? 5 : box.W > 2000 ? 12 : 8 };
   }
   const run = (y, c, upto, up = 0) => { const pts = []; for (let t = 0; t <= Math.min(T - 1, Math.floor(upto)); t++) pts.push([c.X(t), c.Y(y[t] + up)]); const t = Math.floor(upto); if (t < T - 1 && upto > t) pts.push([mix(c.X(t), c.X(t + 1), upto - t), c.Y(mix(y[t], y[t + 1], upto - t) + up)]); return pts; };
   const at = (y, u) => { const t = Math.min(T - 1, Math.floor(u)); return t < T - 1 ? mix(y[t], y[t + 1], u - t) : y[t]; };
   function threads(p, s, c, upto, k, group, g) {
     p.as(group);
     const n = Math.ceil(upto);
-    s.shops.forEach((shop, i) => { if (shop.g !== g) return; for (let t = 0; t < n; t++) { const u = Math.min(1, upto - t); p.mark(c.X(t), c.Y(shop.y[t]), mix(c.X(t), c.X(t + 1), u), c.Y(mix(shop.y[t], shop.y[t + 1], u)), 0.5 * p.z, k * c.thread, 0, 0, 0, 0); } });
+    s.shops.forEach((shop, i) => { if (shop.g !== g) return; for (let t = 0; t < n; t++) { const u = Math.min(1, upto - t), y0 = c.Y(shop.y[t]), y1 = c.Y(mix(shop.y[t], shop.y[t + 1], u)), seen = Math.min(y0, y1) > c.top && Math.max(y0, y1) < c.base; p.mark(c.X(t), y0, mix(c.X(t), c.X(t + 1), u), y1, 0.5 * p.z, seen ? k * c.thread : 0, 0, 0, 0, 0); } });
   }
   function means(p, s, c, upto, o = {}) {
     const q = s.q, dots = (y, k, name) => { p.as(name); for (let t = 0; t <= upto + 1e-6; t++) p.point(c.X(t), c.Y(y[t]), { r: c.r * 0.72, k }); };
@@ -58,7 +58,7 @@
     if (o.b !== 0) { p.as("B").path(run(q.b, c, upto, o.lift || 0), { w: c.w * 0.85, k: 0.5 * (o.b === undefined ? 1 : o.b) }); p.as("dotB"); for (let t = 0; t <= upto + 1e-6; t++) p.point(c.X(t), c.Y(q.b[t] + (o.lift || 0)), { r: c.r * 0.6, k: 0.5 * (o.b === undefined ? 1 : o.b) }); }
   }
   function quartersAt(p, box, c, n = T, first = 0) { for (let t = first; t < n; t++) if (!box.phone || n === LAW || t % 2 === (n === T ? 1 : 0)) p.label("t" + t, c.X(t), box.foot, t === n - 1 && !box.phone ? "quarter " + (t + 1) : String(t + 1), { align: "c" }); }
-  const law = (p, box, x, k = 1, name = "the law", o = { from: null }) => { p.as("law", o).beam(x, box.y + box.h * (1 - k), x, box.y + box.h, { tone: "amber", w: box.phone ? 0.8 : 1, k: 0.62 }); if (k > 0.9) p.label("law", x + 9, box.y + 2, name, { tone: "amber", hot: true }); };
+  const law = (p, box, x, k = 1, name = "the law", o = { from: null }) => { p.as("law", o).beam(x, box.y + box.h * (1 - k), x, box.y + box.h, { tone: "amber", w: box.phone ? 0.8 : 1, k: 0.62 }); if (k > 0.9) p.label("law", x + 9, box.y + 2, name, { tone: "amber" }); };
   const less = (v, d = 1) => fixed(Math.abs(v), d);
 
   const pictures = [
@@ -81,7 +81,7 @@
         if (s.other > 0.5) { const side = !box.phone, x = c.X(LAW - 1) + (side ? 26 : 0); p.label("a", x, c.Y(q.a[LAW - 1]) - (side ? 0 : 14), "region A", { align: side ? "l" : "r", mid: side, up: !side, hot: true }); p.label("b", x, c.Y(q.b[LAW - 1] + up) + (side ? 0 : 12), "region B", { align: side ? "l" : "r", mid: side }); }
         p.me(c.X(s.walk), c.Y(mix(at(me, s.walk), at(q.a, s.walk), s.join)));
       },
-      touch: { key: "lift", min: 0, max: 8, step: 0.1, back: true, after: 5900, label: "Lift region B", hint: "Lift region B", text: (s) => "lifted by " + fixed(s.lift, 1), at: (s, box) => { const c = plane(box, LAW); return [c.X(LAW - 1), c.Y(s.q.b[LAW - 1] + s.lift)]; }, of: (x, y, s, box) => HI - (y - box.y) / box.h * (HI - LO) - s.q.b[LAW - 1] },
+      touch: { key: "lift", min: 0, max: 8, step: 0.1, back: true, after: 5900, label: "Lift region B", hint: "Lift region B", text: (s) => "lifted by " + fixed(s.lift, 1), at: (s, box) => { const c = plane(box, LAW); return [c.X(LAW - 1), c.Y(s.q.b[LAW - 1] + s.lift)]; }, of: (x, y, s, box) => plane(box, LAW).V(y) - s.q.b[LAW - 1] },
     },
     {
       id: "law", kind: "Region A, after less before",
@@ -107,13 +107,13 @@
     },
     {
       id: "path", kind: "The path nobody saw", hold: 9000,
-      start: { bend: 0 }, drive: { lift: [[500, 0], [2100, 1]], fill: [[2300, 0], [4200, 1]] },
+      start: { bend: 0 }, drive: { near: [[300, 0], [2100, 1]], lift: [[500, 0], [2100, 1]], fill: [[2300, 0], [4200, 1]] },
       at(s) { s.e = s.q.effect(s.bend); },
       figure: (s) => ({ text: signed(s.e, 1), tone: s.e > 0.05 ? "up" : s.e < -0.05 ? "down" : "" }),
       say: (s) => (!s.held || Math.abs(s.bend) < 0.05 ? "If A would have kept step with B, the law added " + fixed(s.e, 1) + "." : Math.abs(s.e) < 0.05 ? "Had A drifted up " + fixed(s.bend, 1) + " anyway, the law did nothing." : "Had A drifted " + (s.bend > 0 ? "up " : "down ") + less(s.bend) + " anyway, the law " + (s.e > 0 ? "added " : "took ") + less(s.e) + "."),
       note: (s) => signed(s.q.gainA, 1) + " less " + signed(s.q.gainB, 1) + ". No data can check the dashed path: it is an assumption.",
       draw(p, s, box) {
-        const c = plane(box), q = s.q, path = q.path(s.bend), up = q.gap * s.lift, y = (t) => (t < LAW ? q.b[t] + up : mix(q.b[t] + up, path[t], s.lift));
+        const c = plane(box, T, s.near), q = s.q, path = q.path(s.bend), up = q.gap * s.lift, y = (t) => (t < LAW ? q.b[t] + up : mix(q.b[t] + up, path[t], s.lift));
         quartersAt(p, box, c);
         threads(p, s, c, T - 1, 0.045, "threadA", 1); threads(p, s, c, T - 1, 0.035, "threadB", 0);
         law(p, box, (c.X(LAW - 1) + c.X(LAW)) / 2);
@@ -129,17 +129,17 @@
         if (s.lift > 0.9 && !s.held) p.label("ghost", c.X(T - 1), c.Y(y(T - 1)) + (box.phone ? 26 : 18), box.phone ? "without the law" : "region A without the law", { align: "r", tone: "ice" });
         p.me(c.X(T - 1), c.Y(q.a[T - 1]));
       },
-      touch: { key: "bend", min: -6, max: 7, step: 0.1, after: 2200, label: "Bend the path nobody saw", hint: "Bend the path nobody saw", text: (s) => "drift " + signed(s.bend, 1) + ", effect " + signed(s.e, 1), at: (s, box) => { const c = plane(box); return [c.X(T - 1), c.Y(s.q.path(s.bend)[T - 1])]; }, of: (x, y, s, box) => HI - (y - box.y) / box.h * (HI - LO) - s.q.path(0)[T - 1] },
+      touch: { key: "bend", min: -6, max: 7, step: 0.1, after: 2200, label: "Bend the path nobody saw", hint: "Bend the path nobody saw", text: (s) => "drift " + signed(s.bend, 1) + ", effect " + signed(s.e, 1), at: (s, box) => { const c = plane(box, T, 1); return [c.X(T - 1), c.Y(s.q.path(s.bend)[T - 1])]; }, of: (x, y, s, box) => plane(box, T, 1).V(y) - s.q.path(0)[T - 1] },
     },
     {
       id: "leads", kind: (s) => "Quarter " + (s.n + 1) + ", against quarter 6", hold: 9000,
       drive: { flat: [[300, 0], [2000, 1]], base: [[2100, 0], [2800, 1]], open: [[2700, 0], [4400, 1]] },
       at(s) { if (s.t === undefined) s.t = T - 1; s.n = Math.round(clamp(s.t, 0, T - 1)); s.e = s.q.quarters[s.n]; },
       figure: (s) => ({ text: signed(s.e.est, 1), tone: s.e.lo > 0 ? "up" : s.e.hi < 0 ? "down" : "" }),
-      say: (s) => (s.held ? (s.n === LAW - 1 ? "Quarter 6 is the yardstick: zero by construction." : s.e.lo <= 0 && s.e.hi >= 0 ? "Its interval holds zero, from " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + "." : "Its interval runs from " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + ", clear of zero.") : "Before the law " + (s.q.held === 5 ? "every interval holds" : s.q.held + " of 5 intervals hold") + " zero. The effect then " + (s.q.grows ? "grows to " : "reaches ") + fixed(s.q.quarters[T - 1].est, 1) + "."),
+      say: (s) => (s.held ? (s.n === LAW - 1 ? "Quarter 6 is the yardstick: zero by construction." : s.e.lo <= 0 && s.e.hi >= 0 ? "Its interval holds zero, from " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + "." : "Its interval runs from " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + ", clear of zero.") : (s.q.held === 5 ? "The early intervals hold" : s.q.held + " of 5 early intervals hold") + " zero. Then the effect " + (s.q.grows ? "grows to " : "reaches ") + fixed(s.q.quarters[T - 1].est, 1) + "."),
       note: () => "95% intervals over shops. Quiet quarters before the law support the assumption; they cannot settle it.",
       draw(p, s, box) {
-        const c = plane(box), q = s.q, zero = c.D(0), shift = (q.a[LAW - 1] - q.b[LAW - 1] - q.gap) * s.base, d = (t) => q.a[t] - q.b[t] - q.gap - shift, y = (t) => mix(c.Y(q.a[t]), c.D(d(t)), s.flat);
+        const c = plane(box, T, 1), q = s.q, zero = c.D(0), shift = (q.a[LAW - 1] - q.b[LAW - 1] - q.gap) * s.base, d = (t) => q.a[t] - q.b[t] - q.gap - shift, y = (t) => mix(c.Y(q.a[t]), c.D(d(t)), s.flat);
         quartersAt(p, box, c);
         law(p, box, (c.X(LAW - 1) + c.X(LAW)) / 2);
         p.as("ghost"); const g = (t) => mix(c.Y(q.b[t] + q.gap), zero, s.flat), dash = c.on; for (let t = 0; t < T - 1; t++) p.dash(c.X(t), g(t), c.X(t + 1), g(t + 1), { on: dash, off: dash * 0.75, w: box.phone ? 0.8 : 1.1, tone: "ice", k: 0.62 });

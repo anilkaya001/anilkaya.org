@@ -1,5 +1,5 @@
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
-import { answer, census, grips, kin, ordinary, prove, reference, speaks } from "./lib/film-proof.mjs";
+import { answer, census, grips, kin, labels, ordinary, prove, reference, speaks } from "./lib/film-proof.mjs";
 
 const FILM = "gmm";
 const stats = (w, P) => ({ A: w.means[0], AfromB: Math.abs(w.means[0] - w.means[1]), C: Math.abs(w.means[2] - P.TRUTH), stays: P.energy(w.three, [1, 1, 1], w.even), equal: P.missOf(P.answers(w, 0)), precise: P.missOf(P.answers(w, 0.5)), alone: P.missOf(P.answers(w, 1)), three: P.tension(w.three, w.thirds).J, four: P.fourth(w, P.BIAS).J, reached: P.reached(w.tests, 7.815) });
@@ -78,6 +78,7 @@ function judge(own, t) {
   grips(t, own, "fourth", [-0.75, -0.2, 0.6, 1.25]);
   grips(t, own, "test", [0.35, 0.6, 1], { error: 1e-4 });
   kin(t, own);
+  labels(t, own);
   speaks(t, own);
   for (const line of lint(own)) t(false, line);
 }
@@ -101,6 +102,7 @@ prove(FILM, judge, [
   ["a valley drawn for one source", "return [X(v), Y(energy(s.three, EVEN, v))];", "return [X(v), Y(3 * (v - s.even) ** 2)];"],
   ["lights in no order", "o.forEach((i, k) => { at[i] = k; });", "o.forEach((i, k) => { at[k] = i; });"],
   ["a finger that pulls the beam twice as far", "of: (x, y, s, b) => TRUTH + (x - b.x - b.w / 2) / (b.w / 2) * ONE,", "of: (x, y, s, b) => TRUTH + (x - b.x - b.w / 2) / (b.w / 4) * ONE,"],
+  ["a word above its picture", "b.y, two(s.theta), { hot: true", "b.y - 6, two(s.theta), { hot: true"],
   ["a sample chosen by hand", "SEED = \"gmm-264\"", "SEED = \"gmm-1\""],
   ["a sentence of fifteen words", "\"Each reading pulls toward itself. Here the pulls add to zero.\"", "\"Each reading pulls toward itself. Here all of the forty-eight pulls to the left and right add up to zero.\""],
 ], "every figure of the film on moments is the one numpy, scipy and statsmodels compute from the readings on the screen");
