@@ -64,7 +64,10 @@ const SLIPS = new Set([...Object.values(BRANDS), "AMD", "SPY", "QQQ", "IWM", "GL
 const SURE_ENDS = /^(?:on|for|of|in|about|is|does|did|will|can|could|vs|versus|compare|and|or|with)$/;
 const TAGGED = new Set(TAG_TEXT.flatMap((x) => x.words));
 const LEVEL_NEXT = wordSet("above below over under at past hits touches reaches finishes closes");
-const VERDICT = wordSet("rich cheap expensive dear overpriced underpriced volatile");
+const VERDICT = wordSet("rich cheap expensive dear overpriced underpriced volatile overvalued undervalued");
+const SPOKEN = wordSet("hood snow shop app ant iot wolf wen cat"), SPOKEN_FIRST = wordSet("hood snow shop app ant iot wolf wen cat cost gap snap cake deck team box lite fig de se es el");
+const SPOKEN_AFTER = /^(?:on|for|of|in|about|vs|versus|compare|and|or|with|to|buy|sell|own|is|does|did|has|will)$/, SPOKEN_BEFORE = /^(?:and|or|vs|versus|today|yesterday|tomorrow|this|last|now)$/;
+const onlyLetters = (raw) => raw.replace(/[^\p{L}]/gu, "");
 
 function slotted(w, p, n, sure) {
   const L = w[p - 1] || "", L2 = w[p - 2] || "", R = w[p + n] || "", end = p + n >= w.length, start = p === 0;
@@ -84,7 +87,8 @@ function slotted(w, p, n, sure) {
 export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () => false) {
   const covered = coveredBy(table, subject), w = toks.map((t) => t.w), n = toks.length, hits = [], lost = [], used = new Set();
   const letters = toks.filter((t) => /[a-z]/i.test(t.raw)), shouted = letters.length > 1 && letters.every((t) => t.raw === t.raw.toUpperCase()), capped = letters.filter((t) => /^[A-Z]/.test(t.raw)).length, titled = !shouted && letters.length >= 4 && capped / letters.length > 0.7;
-  const free = (p, k) => { for (let i = p; i < p + k; i++) if (used.has(i) || taken(i)) return false; return true; };
+  const alien = toks.map((t) => /[^\x00-\x7f]/.test(onlyLetters(t.raw))), abroad = alien.some(Boolean);
+  const free = (p, k) => { for (let i = p; i < p + k; i++) if (used.has(i) || taken(i) || alien[i]) return false; return true; };
   const claim = (t, p, k, o = {}) => { for (let i = p; i < p + k; i++) used.add(i); hits.push({ t, i: p, j: p + k, ...o }); };
   const named = (t) => table.said.get(t) || null;
   for (let p = 0; p < n; p++) {
@@ -122,23 +126,25 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
     }
     const L = w[p - 1] || "", R = w[p + 1] || "";
     if (t && !common && !SURE.has(tok.w) && WORDY.test(tok.w) && BEFORE_WORD.has(L) && !/^\$?\d/.test(R) && !TOPIC_NEXT.has(R) && !VERB_NEXT.has(R) && !VERDICT.has(R) && !NOUN_NEXT.has(R)) return;
+    if (abroad && tok.w.length <= 3 && !SURE.has(tok.w)) return;
     if (t && !common && (table.size > 0 || t === subject || FUNDS.has(t))) claim(t, p, 1);
     else if (t && shouted && n === 1) claim(t, p, 1);
   });
   const sure = (i) => hits.some((h) => i >= h.i && i < h.j);
   for (let p = 0; p < n; p++) {
-    if (used.has(p) || taken(p) || NEVER.has(w[p]) || NOT_A_NAME.has(w[p]) || w[p].length < 3 || n === 1 && TAGGED.has(w[p])) continue;
+    if (used.has(p) || taken(p) || alien[p] || NEVER.has(w[p]) || NOT_A_NAME.has(w[p]) || w[p].length < 3 && !SPOKEN_FIRST.has(w[p]) || n === 1 && TAGGED.has(w[p])) continue;
     if (w[p] === "delta" && !VERB_NEXT.has(w[p + 1] || "") && (/^(?:whats|explain|define)$/.test(w[p - 1] || "") || w[p - 2] === "what" && /^(?:is|are|does)$/.test(w[p - 1]))) continue;
     const said = toks[p].cap && p > 0 && !titled && !shouted, own = table.first.get(w[p]) || [], more = said ? table.inside.get(w[p]) || [] : [], up = w[p].toUpperCase();
     const slot = slotted(w, p, 1, sure);
     const firm = p === 0 && LEVEL_NEXT.has(w[1] || "") && /^\$?\d/.test(w[2] || "") || p === 0 && /^(?:vs|versus)$/.test(w[1] || "") || p > 0 && p === n - 1 && /^(?:vs|versus)$/.test(w[p - 1]);
-    if (!said && !slot && !firm) continue;
-    const alone = p === 0 && n === 1 || p === 2 && w[0] === "how" && /^(?:is|are|was|did|does)$/.test(w[1]) || p === 1 && w[0] === "hows", t = (alone || firm) && COMMON.has(w[p]) && !NOT_TICKERS.has(up) ? covered(up) : null, list = own.length ? runOf(own, w, p) : more.length ? more.map((c) => ({ t: c.t })) : [];
+    const spoken = SPOKEN.has(w[p]) && (slot || SPOKEN_AFTER.test(w[p - 1] || "") || p === 0 && (VERB_NEXT.has(w[1] || "") || SPOKEN_BEFORE.test(w[1] || "") || /^\$?\d/.test(w[1] || ""))) || SPOKEN_FIRST.has(w[p]) && (p === 0 && TOPIC_NEXT.has(w[1] || "") || /^(?:compare|vs|versus)$/.test(w[p - 1] || "") || /^(?:vs|versus)$/.test(w[p + 1] || ""));
+    if (!said && !slot && !firm && !spoken) continue;
+    const alone = p === 0 && n === 1 || p === 2 && w[0] === "how" && /^(?:is|are|was|did|does)$/.test(w[1]) || p === 1 && w[0] === "hows", t = (alone || firm || spoken) && COMMON.has(w[p]) && !NOT_TICKERS.has(up) ? covered(up) : null, list = own.length ? runOf(own, w, p) : more.length ? more.map((c) => ({ t: c.t })) : [];
     if (t && table.at.has(t)) claim(t, p, 1, { word: w[p], nm: named(t), rivals: list.map((x) => x.t).filter((x) => x !== t).slice(0, CAP.rivals) });
     else if (list.length) claim(list[0].t, p, 1, { word: w[p], nm: named(list[0].t), rivals: list.slice(1, 1 + CAP.rivals).map((x) => x.t) });
   }
   for (let p = 0; p < n; p++) {
-    if (used.has(p) || taken(p) || w[p].length < 5 || COMMON.has(w[p]) || TAGGED.has(w[p]) || !/^[a-z]+$/.test(w[p])) continue;
+    if (used.has(p) || taken(p) || alien[p] || w[p].length < 5 || COMMON.has(w[p]) || TAGGED.has(w[p]) || !/^[a-z]+$/.test(w[p])) continue;
     const near = Object.keys(BRANDS).filter((k) => !k.includes(" ") && k.length >= 5 && !COMMON.has(k)).map((k) => [nearEdit(w[p], k), k]).filter((x) => x[0] > 0).sort((x, y) => x[0] - y[0])[0];
     if (near && covered(BRANDS[near[1]])) claim(covered(BRANDS[near[1]]), p, 1, { word: near[1], typo: true, nm: named(BRANDS[near[1]]) });
   }

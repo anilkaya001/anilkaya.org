@@ -24,6 +24,7 @@ const TOUCHED = Object.freeze(["call", "put", "flip", "pain"]), GREEK_SAID = Obj
 const priceText = (q) => (q.at ? WALL_SAID[q.at] : levelText(q.price));
 
 export function sideText(q) {
+  if (q.central !== undefined) return "middle " + pctText(q.central);
   if (q.range) {
     const r = q.range;
     if (r.unit === "price") return (r.out ? "outside " + levelText(r.lo) + " to " : "between " + levelText(r.lo) + " and ") + levelText(r.hi);
@@ -53,7 +54,7 @@ const scope = (q) => chip("scope", q.sector ? "in " + q.sector : EVERY, q.sector
 
 export function chipsOf(q) {
   switch (q.kind) {
-    case "odds": return [...names(q), chip("verb", q.verb, q.verbSaid ? "read" : "assumed"), chip("side", sideText(q), q.guess === "level" ? "assumed" : (q.price !== undefined || q.move === 0) && !q.dir && !q.touch ? "open" : "read"), ...dated(q, "its own date")];
+    case "odds": return [...names(q), chip("verb", q.verb, q.verbSaid ? "read" : "assumed"), chip("side", sideText(q), q.guess === "level" ? "assumed" : q.central !== undefined ? "read" : (q.price !== undefined || q.move === 0) && !q.dir && !q.touch ? "open" : "read"), ...dated(q, "its own date")];
     case "contract": return [...names(q), chip("contract", levelText(q.strike) + (q.right === "C" ? " call" : " put")), ...dated(q, "its own date", { bare: true }), ...(q.greek ? [chip("greek", greekText(q.greek))] : []), ...(q.judged ? [chip("judge", "rich or cheap?")] : []), ...(q.end ? [chip("end", q.end === "worthless" ? "worthless?" : "in the money?")] : [])];
     case "move": return [...names(q), chip("topic", "expected move", q.guess === "topic" ? "assumed" : "read"), chip("horizon", q.report ? "through its report" : sessionsText(q.h), q.guess === "h" ? "assumed" : "read")];
     case "vol": return [...names(q), chip("topic", q.about ? MEASURE_SAID[q.about] : "implied volatility", q.guess === "topic" ? "assumed" : "read"), ...(q.judged ? [chip("judge", "rich or cheap?")] : [])];
@@ -116,6 +117,7 @@ const inSector = (q) => (q.sector ? " in " + q.sector : "");
 export function sayAsk(q) {
   switch (q.kind) {
     case "odds": {
+      if (q.central !== undefined) return "middle " + pctText(q.central) + " for " + who(q) + at(q);
       const lead = "chance " + who(q), s = q.range || q.move !== undefined || q.add !== undefined ? sideText(q).replace("?", "") : q.dir && !(q.touch && !q.stay) ? q.dir + " " + priceText(q) : priceText(q);
       return (lead + " " + (q.verb === "finishes" ? (q.verbSaid ? "finishes " : "") + s : q.verb + " " + (q.dir && q.stay && q.verb === "stays" ? q.dir + " " : "") + priceText(q)) + at(q)).replace(/ {2,}/g, " ");
     }
@@ -189,6 +191,7 @@ export function optionsOf(q, c, { today = null } = {}) {
     case "side": {
       if (q.kind === "moves") return mark([opt("moved", { side: "both" }), opt("rose", { side: "up" }), opt("fell", { side: "down" })]);
       const say = (set) => { const x = { ...q, ...set }; return opt(sideText(x), { ...set, guess: null }); }, none = { range: undefined, move: undefined, dir: undefined, price: undefined, add: undefined };
+      if (q.central !== undefined) return mark([0.5, 0.68, 0.8, 0.9, 0.95].map((central) => say({ central })));
       if (q.at) return mark(q.touch && !q.stay ? TOUCHED.map((at) => say({ at })) : ["above", "below"].map((dir) => say({ dir, ...(q.stay ? { verb: "stays", verbSaid: true } : {}) })));
       if (q.touch && !q.stay) return [];
       if (q.range && q.range.unit === "price") return mark([say({ range: { ...q.range, out: false } }), say({ range: { ...q.range, out: true } }), say({ ...none, price: q.range.hi, dir: "above" }), say({ ...none, price: q.range.lo, dir: "below" })]);
@@ -208,7 +211,7 @@ export function optionsOf(q, c, { today = null } = {}) {
     case "horizon": return mark(q.kind === "move" ? HORIZONS.map((h) => opt(sessionsText(h), { h, report: false, guess: null })).concat([opt("through its report", { report: true, guess: null })]) : HORIZONS.map((h) => opt(sessionsText(h), { move: h, guess: null })));
     case "topic": {
       if (q.kind === "events") return mark([["economic releases", null, "macro"], ["drug dates", null, "drug"], ["CPI", "cpi", "macro"], ["Fed meeting", "fomc", "macro"], ["payrolls", "payrolls", "macro"], ["PCE", "pce", "macro"], ["GDP", "gdp", "macro"]].map(([text, event, about]) => opt(text, { event, about, names: [] })));
-      if (q.kind === "compare") return mark([["side by side", null], ["implied volatility", "vol"], ["dealer gamma", "gamma"], ["smile", "smile"], ["flagged flow", "flow"], ["correlation", "partners"]].map(([text, topic]) => opt(text, { topic, by: undefined, about: undefined, judged: undefined, right: null, when: null })).concat(["ivp", "vrp"].map((about) => opt(MEASURE_SAID[about], { topic: "vol", by: undefined, about, judged: undefined, right: null, when: null })), ["si", "mcap", "chg"].map((by) => opt(MEASURE_SAID[by], { topic: null, by, about: undefined, judged: undefined, right: null, when: null }))));
+      if (q.kind === "compare") return mark([["side by side", null], ["implied volatility", "vol"], ["dealer gamma", "gamma"], ["smile", "smile"], ["flagged flow", "flow"], ["correlation", "partners"]].map(([text, topic]) => opt(text, { topic, by: undefined, about: undefined, judged: undefined, right: null, when: null })).concat(["ivp", "vrp"].map((about) => opt(MEASURE_SAID[about], { topic: "vol", by: undefined, about, judged: undefined, right: null, when: null })), ["si", "mcap", "chg", "sig"].map((by) => opt(MEASURE_SAID[by], { topic: null, by, about: undefined, judged: undefined, right: null, when: null }))));
       return q.names.length === 1 && NAMED.some(([, set]) => set.kind === q.kind) ? mark(NAMED.map(([text, set]) => opt(text, { ...set, when: null, guess: null }))) : [];
     }
     case "order": return mark(["high", "low"].map((order) => opt(orderWord({ ...q, order }), { order })));

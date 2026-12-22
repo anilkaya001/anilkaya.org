@@ -1,7 +1,7 @@
 import { VIEW, count, dayOf, envelope, fact, figure, fin, kept, money, moveOver, nothing, pct, points, price, put, round, rowOf, shortDay, str, stripOf, strikeOf } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { clock } from "./flows-time.js";
-import { addSessions } from "./flows-calendar.js";
+import { addSessions, isSession, previousSession } from "./flows-calendar.js";
 import { parseOsi } from "./flows-flowlab.js";
 import { black76, bsmGreeks, dollarGreeks, impliedVolB76 } from "./flows-quant-bs.js";
 import { sliceVolK } from "./flows-quant-smile.js";
@@ -33,7 +33,7 @@ function expiryOf(days, when, today) {
   if (!days.length) return null;
   if (!when) return null;
   if (when.kind === "today") return days.includes(today) ? today : null;
-  if (when.from === when.to) return days.includes(when.to) ? when.to : null;
+  if (when.from === when.to) { const d = isSession(when.to) === false ? previousSession(when.to) : when.to; return days.includes(d) ? d : null; }
   const inside = days.filter((d) => d >= when.from && d <= when.to), aim = when.aim || when.to;
   return inside.sort((a, b) => apart(a, aim) - apart(b, aim))[0] || null;
 }
@@ -54,7 +54,7 @@ export function contractLook(card, { ticker: t, right = "C", strike: K, when = n
   let exp = expiryOf(listedDays, when, today);
   if (!exp && when && when.kind !== "today" && listedDays.length) return nothing("No option of " + t + " is stored for " + (when.from === when.to ? shortDay(when.to) : "those dates") + ".");
   if (!exp) { const p = why ? null : pickDay(model, when, { t, today, report: reportOf(cardX) }); if (!p || p.why) return nothing(why || p.why, p && p.offer); exp = p.day; }
-  const lists = (d) => Boolean((chain.get(d) || new Map()).get(cp + K));
+  const shut = when && when.from && when.from === when.to && exp < when.to ? when.to : null, lists = (d) => Boolean((chain.get(d) || new Map()).get(cp + K));
   if (!when && !lists(exp)) exp = listedDays.filter((d) => lists(d) && (!today || d >= today)).sort((a, b) => apart(a, exp) - apart(b, exp))[0] || exp;
   const legs = chain.get(exp) || new Map(), strikes = [...legs.values()].filter((x) => x.cp === cp).map((x) => x.K).sort((a, b) => a - b), leg = legs.get(cp + K) || null, on = shortDay(exp);
   if (!leg && strikes.length) { const near = nextTo(strikes, K); return nothing("No " + strikeOf(K) + " " + word + " of " + t + " is stored for " + on + "; the nearest " + (near.length > 1 ? "are " + near.map(strikeOf).join(" and ") : "is " + strikeOf(near[0])) + "."); }
@@ -84,12 +84,12 @@ export function contractLook(card, { ticker: t, right = "C", strike: K, when = n
     exp, s, right: cp, k: K, bid, ask, mid: round(mid, 4), fair: round(fair, 4), within, even: round(even, 4), spot: round(S, 4), marks, hill, kq: range && range.map((x) => round(x, 4)), p: p ? kept(p[0]) : null, flow,
     greeks: g ? [["Delta", formatFixed(G.delta, { dp: 2 }), "for one dollar"], ["Gamma", formatFixed(G.gamma, { dp: 3 }), "delta for one dollar"], ["Vega", money(g.vegaPt, true), "a volatility point"], ["Theta", money(g.thetaDay, true), "a day"]] : [],
     read: { t, touch: false, dir: asked.side, lo: null, hi: null, unit: "price", k: K, right: cp, exp, today: exp === today, joined: null, dates: held.map((x) => ({ e: x.expiry, n: x.s })) },
-    note: !two ? "No two-sided quote is stored for it." : !same ? "The quote and the curve are of two reads." : curve === null ? "No sound curve reaches this strike." : "Delta and gamma per share; vega and theta per contract, at the quote's read.",
-    line: p && (end === "worthless" || end === "money") ? chanceLine(reads(p, end), "the " + name + " expires " + (end === "money" ? "in the money" : "worthless"), { loose: rough, old })
+    note: shut ? "The exchange is closed on " + shortDay(shut) + "; this is " + on + "." : !two ? "No two-sided quote is stored for it." : !same ? "The quote and the curve are of two reads." : curve === null ? "No sound curve reaches this strike." : "Delta and gamma per share; vega and theta per contract, at the quote's read.",
+    line: Object.hasOwn(GREEK, greek || "") && !g ? "No " + greek + " is stored for the " + name + ". " + (sound || slice ? "No sound curve reaches that strike." : "No sound curve is stored for that day.") : p && (end === "worthless" || end === "money") ? chanceLine(reads(p, end), "the " + name + " expires " + (end === "money" ? "in the money" : "worthless"), { loose: rough, old })
       : g && Object.hasOwn(GREEK, greek || "") ? name + ": " + GREEK[greek](G, g) + " on " + shortDay(card.sessionDate) + "."
         : greek === "even" ? (even === null ? unquoted : name + ": breaks even at " + price(even) + ", bought at its middle." + (pe ? " " + pricedSaid(pe, rough, old) + " of finishing past it." : ""))
           : greek === "iv" && (own !== null || curve !== null) ? name + ": an implied volatility of " + pct(own ?? curve) + " on " + shortDay(own !== null ? readDay : card.sessionDate) + (own === null ? ", read on the curve." : "." + (curve === null ? "" : " The curve read " + pct(curve) + "."))
-            : judge === true ? (two ? asQuoted : "") + judged() : [asQuoted, p ? chanceLine(p, event, { loose: rough, old: two && old === shortDay(readDay) ? null : old }) : null].filter(Boolean).join(two ? "" : " ") }) };
+            : judge === true ? (two ? asQuoted : "") + judged() : [asQuoted, p ? chanceLine(p, event, { loose: rough, old: two && old === shortDay(readDay) ? null : old }) : null].filter(Boolean).join(two ? "" : " ").trim() }) };
 }
 
 const NO_REPORT = Object.freeze({ far: "No two expiries stand close enough to its report to price it.", noisy: "The report's premium is within the noise of the quotes.", "no-premium": "The expiries around its report carry no extra premium." });

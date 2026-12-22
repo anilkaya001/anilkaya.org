@@ -6,7 +6,7 @@ export const PLAN = Object.freeze({ calls: 4, more: 2, market: "SPY" });
 export const PAIRED = Object.freeze({ vrp: "ivp", iv30: "ivp", ivp: "iv30", rv20: "vrp", dIv1d: "dIv1w", dIv1w: "dIv1d", ts: "iv30", sig: "iv30", erq: "iv30", chg: "rvol", rvol: "chg", si: "rvol", ins3m: "si", rsi: "chg", mcap: "chg", tilt: "dDelta", dDelta: "tilt", gexAdv: "gexAdv" });
 const flip = (order) => (order === "low" ? "high" : "low");
 
-const key = (c) => JSON.stringify([c.name, c.ticker || "", c.tickers || "", c.column || "", c.order || "", c.name === "sectors" ? "" : c.sector || "", c.right || "", c.name === "board" ? c.side : "", c.strike || "", c.name === "odds" ? [c.price, c.at, c.move, c.range, c.add, c.dir, c.touch, c.stay] : "", c.key || ""]);
+const key = (c) => JSON.stringify([c.name, c.ticker || "", c.tickers || "", c.column || "", c.order || "", c.name === "sectors" ? "" : c.sector || "", c.right || "", c.name === "board" ? c.side : "", c.strike || "", c.name === "odds" ? [c.central, c.price, c.at, c.move, c.range, c.add, c.dir, c.touch, c.stay] : "", c.key || ""]);
 
 export function unionCalls(lists, most = PLAN.calls) {
   const out = [], seen = new Set();
@@ -16,14 +16,14 @@ export function unionCalls(lists, most = PLAN.calls) {
 
 const window = (q) => (!q.when ? q : /^(?:odds|contract|smile)$/.test(q.kind) ? { ...q, when: expiryWindow(q.when, q.today) } : /^(?:report|reports|events)$/.test(q.kind) && q.when.how === "by" && q.today ? { ...q, when: { ...q.when, from: q.today } } : q);
 const whenOf = (q) => (q.when ? { when: { kind: q.when.kind, from: q.when.from, to: q.when.to, aim: q.when.aim, text: q.when.text, ...(q.when.how ? { how: q.when.how } : {}) } } : {});
-const levelOf = (q) => ({ ...(q.range ? { range: q.range } : q.add !== undefined ? { add: q.add, dir: q.add > 0 ? "above" : "below" } : q.move !== undefined ? { move: q.move, dir: q.dir } : q.at ? { at: q.at, dir: q.dir === undefined ? null : q.dir } : { price: q.price, dir: q.dir === undefined ? null : q.dir }), ...(q.move === 0 && q.when && q.when.kind === "today" ? { base: "close" } : {}), ...(q.touch ? { touch: true } : {}), ...(q.stay ? { stay: true } : {}) });
+const levelOf = (q) => ({ ...(q.central !== undefined ? { central: q.central } : q.range ? { range: q.range } : q.add !== undefined ? { add: q.add, dir: q.add > 0 ? "above" : "below" } : q.move !== undefined ? { move: q.move, dir: q.dir } : q.at ? { at: q.at, dir: q.dir === undefined ? null : q.dir } : { price: q.price, dir: q.dir === undefined ? null : q.dir }), ...(q.move === 0 && q.when && q.when.kind === "today" ? { base: "close" } : {}), ...(q.touch ? { touch: true } : {}), ...(q.stay ? { stay: true } : {}) });
 const tickerOf = (q) => (q.names.length ? q.names[0].t : null);
 const flaggedOf = (t = "", right = null, sector = null) => ({ name: "flagged", ticker: t || "", right: right || "both", ...(!t && sector ? { sector } : {}) });
 
 const VOL_LEAD = (q) => ({ ts: "term", rv20: "rv", vrp: "vrp" }[q.about] || (q.judged || q.about || q.guess === "topic" ? null : "iv"));
 const PAIR = (q) => q.names.length === 2 && /^(?:partners|beta)$/.test(q.topic || "");
 const sideBySide = (q) => ({ name: "compare", tickers: q.names.map((n) => n.t), ...(q.by ? { by: q.by } : q.about || q.judged ? { by: q.about || "ivp" } : q.topic === "partners" && q.names.length > 2 ? { by: "partners" } : q.topic ? {} : { by: "chg" }) });
-const each = (q) => (q.names.length !== 2 ? null : q.topic === "gamma" ? q.names.map((n) => ({ name: "gamma", ticker: n.t })) : q.topic === "flow" ? q.names.map((n) => flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null)) : null);
+const each = (q) => (q.topic === "report" ? q.names.map((n) => ({ name: "reports", ticker: n.t, ...whenOf(q) })) : q.topic === "smile" ? q.names.map((n) => ({ name: "smile", ticker: n.t, ...whenOf(q) })) : q.topic === "gamma" ? q.names.map((n) => ({ name: "gamma", ticker: n.t })) : q.topic === "flow" ? q.names.map((n) => flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null)) : null);
 
 const LEAD = {
   odds: (q) => [{ name: "odds", ticker: tickerOf(q), ...levelOf(q), ...whenOf(q) }],
@@ -65,7 +65,7 @@ const BESIDE = {
   figure: (q) => [{ name: "name", ticker: tickerOf(q) }],
   report: (q) => [{ name: "name", ticker: tickerOf(q) }, { name: "vol", ticker: tickerOf(q) }],
   name: (q) => [{ name: "vol", ticker: tickerOf(q) }, flaggedOf(tickerOf(q))],
-  compare: (q) => (PAIR(q) ? [sideBySide(q), { name: "relations", ticker: tickerOf(q), beside: q.names[1].t }] : each(q) ? [sideBySide(q)] : q.names.length > 2 ? [] : q.names.map((n) => (q.topic === "vol" ? { name: "vol", ticker: n.t } : q.topic === "gamma" ? { name: "gamma", ticker: n.t } : q.topic === "smile" ? { name: "smile", ticker: n.t, ...whenOf(q) } : q.topic === "flow" ? flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null) : { name: "name", ticker: n.t }))),
+  compare: (q) => (PAIR(q) ? [sideBySide(q), { name: "relations", ticker: tickerOf(q), beside: q.names[1].t }] : each(q) ? [sideBySide(q)] : q.names.length > 2 ? [] : q.names.map((n) => (q.topic === "vol" ? { name: "vol", ticker: n.t } : q.topic === "gamma" ? { name: "gamma", ticker: n.t } : q.topic === "flow" ? flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null) : { name: "name", ticker: n.t }))),
   flagged: (q) => (tickerOf(q) ? [{ name: "name", ticker: tickerOf(q) }, { name: "vol", ticker: tickerOf(q) }] : q.sector ? [{ name: "rank", column: "tilt", order: q.right === "puts" ? "low" : "high", sector: q.sector }] : [{ name: "moves", k: 2, side: "both" }, { name: "rank", column: "dIv1d", order: "high", sector: null }, { name: "neuron" }]),
   rank: (q) => { const other = PAIRED[q.column]; return Object.hasOwn(MEASURES, other || "") ? [{ name: "rank", column: other, order: other === q.column ? flip(q.order) : q.column === "rvol" || q.column === "mcap" || other === "rvol" ? "high" : q.order, sector: q.sector || null }] : []; },
   moves: () => [{ name: "rank", column: "rvol", order: "high", sector: null }],

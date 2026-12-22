@@ -8,6 +8,7 @@ const MONTH_DIGITS = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-
 const KEEP_S = wordSet("what how who where when why it that there here let she he");
 const DATED = wordSet("january february march april june july august september october november december monday tuesday wednesday thursday friday saturday sunday today tomorrow yesterday tonight session sessions weeks month months quarter christmas expiry expiration opex monthlies weeklies witching summer spring");
 const MENDS = wordSet("volatility volatile implied expected probability chance chances likely likelihood finish finishes close closes closing above below between under over touch touches reach reaches earnings report reports reporting premium premiums option options calls puts call contract contracts strike strikes expiry expiries expiration gamma skew smile cheap cheapest rich richest expensive overpriced highest lowest largest biggest smallest higher lower dealer dealers sector sectors energy technology healthcare financials utilities industrials market markets flow flows flagged unusual insider insiders buying selling bullish bearish oversold overbought interest short squeeze support resistance moves moved move movers moving gainers losers rally percent today tomorrow yesterday tonight week weeks weekly month months monthly january february march april august september october november december monday tuesday wednesday thursday friday inflation payrolls compare against versus correlated history straddle strangle spread condor butterfly breakeven delta theta names stocks stock price prices before after within outside double");
+const SLIPS = Object.freeze({ adn: "and", teh: "the", undr: "under", abv: "above", blw: "below", btwn: "between", wk: "week", mth: "month", mnth: "month", yr: "year" });
 const OTHER = wordSet("contrast intercept isolation closest corrected contradict contradicts squeezed recording marker markers marked selector selectors shocks spelling spellings reached touched doubled supported supports beta alpha theta rho vanna charm delta vega gamma veta color speed yolo hodl weather poem story joke recipe music movie football basketball bitcoin crypto dollar rates bonds yields dividend dividends buyback split splits ceo cfo cuts beats misses guidance revenue margin sales lawsuit merger deal tariffs election war president congress senate");
 
 export const PHRASES = (() => {
@@ -75,6 +76,7 @@ export function tokenize(input, table = null) {
     if (toks.length >= READ.tokens) break;
   }
   toks.length = Math.min(toks.length, READ.tokens);
+  toks.forEach((t, i) => { const to = Object.hasOwn(SLIPS, t.w) && !t.cap ? SLIPS[t.w] : t.w === "nxt" && !t.cap && i + 1 < toks.length && /^(?:week|wk|month|mth|year|yr|expiry|session|quarter|friday|fri)$/.test(toks[i + 1].w) ? "next" : null; if (to) { t.was = t.w; t.w = to; } });
   const listed = (w) => table !== null && (table.at.has(w.toUpperCase()) || table.first.has(w) || table.inside.has(w));
   for (const t of toks) {
     if (!/^[a-z]{4,}$/.test(t.w) || COMMON.has(t.w) || GLUE.has(t.w) || LEX.has(t.w) || OTHER.has(t.w) || BRAND_WORDS.has(t.w) || listed(t.w) || (t.raw === t.raw.toUpperCase() && t.raw.length <= 5)) continue;
@@ -122,6 +124,8 @@ function owned(toks, i, taken) {
 
 const CENTRAL = /^(?:range|interval|band|confidence|ci|cone|probability)$/;
 
+export const raresIn = (toks, taken = () => false) => toks.flatMap((t, i) => (t.raw === "1" && i + 2 < toks.length && toks[i + 1].w === "in" && /^\d[\d,]*$/.test(toks[i + 2].raw) && plainNum(toks[i + 2].raw) > 1 && ![i, i + 1, i + 2].some(taken) ? [{ i, j: i + 3 }] : []));
+
 export function numbersIn(toks, taken = () => false) {
   const out = [], n = toks.length;
   for (let i = 0; i < n; i++) {
@@ -132,7 +136,9 @@ export function numbersIn(toks, taken = () => false) {
     const end = m && /^(?:to|and)$/.test(next) && i + 2 < n && !taken(i + 2) ? /^(\d{1,3}(?:\.\d{1,2})?)(%?)$/.exec(toks[i + 2].raw) : null, spelt = end && !end[2] && i + 3 < n && /^(?:%|percent|pct|percents)$/.test(toks[i + 3].w);
     if (end && (end[2] || spelt) && Number(end[1]) > Number(m[1])) { put({ kind: "pcts", lo: Number(m[1]) / 100, hi: Number(end[1]) / 100 }, i + (spelt ? 4 : 3)); continue; }
     m = /^([+\-\u2212])?(\d{1,3}(?:\.\d{1,2})?)%$/.exec(raw);
-    if (m && !m[1] && Number(m[2]) >= 50 && CENTRAL.test(next)) { put({ kind: "central", v: Number(m[2]) / 100 }); continue; }
+    if (m && !m[1] && Number(m[2]) >= 50 && CENTRAL.test(next)) { put({ kind: "central", v: Number(m[2]) / 100 }, i + (i + 2 < n && /^(?:confidence|probability)$/.test(next) && CENTRAL.test(toks[i + 2].w) ? 3 : 2)); continue; }
+    if (m && !m[1] && /^(?:middle|central|inner)$/.test(prev)) { put({ kind: "central", v: Number(m[2]) / 100, lead: i - 1 }, i + (/^(?:of|range|band)$/.test(next) ? 2 : 1)); continue; }
+    if (raw === "50/50" && CENTRAL.test(next)) { put({ kind: "central", v: 0.5 }, i + 2); continue; }
     if (m) { put({ kind: "pct", v: Number(m[2]) / 100, sign: m[1] === "+" ? 1 : m[1] ? -1 : 0 }); continue; }
     m = /^([+\-\u2212])?(\d{1,3}(?:\.\d{1,2})?)$/.exec(raw);
     if (m && /^(?:%|percent|pct|percents)$/.test(next)) { put({ kind: "pct", v: Number(m[2]) / 100, sign: m[1] === "+" ? 1 : m[1] ? -1 : 0 }, i + 2); continue; }

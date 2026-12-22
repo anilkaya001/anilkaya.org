@@ -43,6 +43,8 @@ export function pickDay(model, when = null, { t = "the name", today = null, repo
   let s = 0;
   for (let i = 1; i <= model.last; i++) if (model.dates[i] <= when.to && model.dates[i] >= (asked ? model.dates[1] : when.from)) s = i;
   if (!s) return no("No session falls inside those dates.");
+  const own = all.find((q) => q.s === s);
+  if (own) return found(own);
   const hi = model.knots.find((q) => q.s >= s), lo = model.knots.filter((q) => q.s < s).pop() || null;
   if (above(model, s, model.spot) === null) return no("The curves on either side of " + shortDay(model.dates[s]) + " do not agree, so nothing is read there.", nearest(all, model.dates[s]));
   return { s, day: model.dates[s], joined: [lo ? lo.expiry : null, hi.expiry], today: false };
@@ -157,6 +159,12 @@ export const spotAt = (model, s) => (s === 0 && model.today ? Math.exp(model.tod
 export function hillOf(model, s, prices = []) {
   const near = prices.filter(ok), lo = Math.min(quantile(model, s, CHANCE.edge), ...near.map((x) => x * 0.985)), hi = Math.max(quantile(model, s, 1 - CHANCE.edge), ...near.map((x) => x * 1.015));
   return Array.from({ length: CHANCE.points }, (_, i) => { const K = lo * Math.pow(hi / lo, i / (CHANCE.points - 1)); return [round(K, 4), round(above(model, s, K), 5), round((density(model, s, K) || 0) * spotAt(model, s), 5)]; });
+}
+
+export function middleOf(model, s, share) {
+  if (!(share > 0 && share < 1)) return null;
+  const [lo, hi] = [(1 - share) / 2, (1 + share) / 2].map((u) => quantile(model, s, u));
+  return lo !== null && hi !== null && inside(model, s, lo) && inside(model, s, hi) ? { lo: round(lo, 2), hi: round(hi, 2) } : null;
 }
 
 export const bandOf = (model, s) => [0.05, 0.25, 0.5, 0.75, 0.95].map((u) => { const v = quantile(model, s, u); return v !== null && inside(model, s, v) ? round(v, 4) : null; });
