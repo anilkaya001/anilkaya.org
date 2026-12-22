@@ -6,7 +6,7 @@ const NINE = 1.959964, EIGHT = 1.281552, HALF = 0.67449;
 const stats = (w, P) => ({ memory: w.f.r, average: Math.abs(w.f.mu), shock: w.f.s, lost: P.lost(w.mem), today: Math.abs(w.end - w.f.mu), kept95: P.kept(w.p, NINE), kept80: P.kept(w.p, EIGHT), kept50: P.kept(w.p, HALF), tomorrow: Math.abs(w.p.miss[0] / w.p.sd[0]) });
 const fits = (w, P) => { for (let k = P.lost(w.mem); k < w.mem.r.length; k++) if (Math.abs(w.mem.r[k]) >= w.mem.band) return false; return true; };
 
-answer({ "--dump": () => ({ y: [...bootFilm(FILM).film.data.y] }), "--census": () => census(FILM, stats, fits) });
+answer({ "--dump": () => { const d = bootFilm(FILM).film.data; return { y: [...d.y], e: [...d.e] }; }, "--census": () => census(FILM, stats, fits) });
 
 const want = reference(FILM);
 
@@ -45,6 +45,17 @@ function judge(own, t) {
     t(curve.every((v, i) => Math.abs(v - w.rho ** (i + 2)) < 1e-3), "the curve is the estimate to the power of the days");
   }
 
+  for (const [keep, r, gone] of w.kept) {
+    const s = own.at("memory", undefined, { keep }), l = own.text("memory", undefined, { keep }), name = keep ? L.fixed(keep, 2) : "nothing";
+    t(r.every((v, i) => near(s.mem.r[i + 1], v, 1e-9)), `with ${keep} of a day kept every bar is the autocorrelation statsmodels finds in the same shocks`);
+    t(l.figure === (gone === 1 ? "1 day" : `${Math.min(gone, 24)} days`), `the first bar inside the noise is ${gone}, the film says ${l.figure}`);
+    t(l.say === (gone > 24 ? `Keep ${name} of each day: above the noise for all 24 days.` : `Keep ${name} of each day: lost in noise after ${l.figure}.`), `and the sentence says so: ${l.say}`);
+    t(gone <= 24 || r.every((v) => v >= w.band), "above the noise is said when every bar is");
+    const pen = own.draw("memory", SIZES.desk, undefined, { keep }), at = pen.groups.get("bars").at, base = pen.f[pen.groups.get("axis").at[0] * F + 1], rest = own.draw("memory", SIZES.desk), unit = (base - rest.f[rest.groups.get("bars").at[0] * F + 3]) / w.acf[1];
+    t(r.every((v, i) => Math.abs((base - pen.f[at[2 * i] * F + 3]) / unit - v) < 1e-3), "every bar is drawn as tall as it is, on the scale it had");
+    t(lit(pen, "days", 1).every((v) => v >= SIZES.desk.y - 1 && v <= SIZES.desk.y + SIZES.desk.h + 1), "and no day leaves the picture");
+  }
+
   for (const q of w.ahead) {
     const s = own.at("fan", undefined, { today: q.today }), l = own.text("fan", undefined, { today: q.today });
     t(q.mean.every((m, h) => { const a = P.ahead(d.f, q.today, h + 1); return near(a.mean, m, 1e-7) && near(a.sd, q.sd[h], 1e-7); }), `from ${q.today} the forecast and its error are those of statsmodels for all twenty-four days`);
@@ -78,6 +89,7 @@ function judge(own, t) {
   }
 
   grips(t, own, "past", [1, 6.5, 12, 24]);
+  grips(t, own, "memory", [0.05, 0.4, 0.8, 0.93]);
   grips(t, own, "fan", [-4, -1.2, 0, 2.4, 4]);
   grips(t, own, "promise", [0.3, 0.5, 0.8, 0.95]);
   reach(own, (p, h, v, l) => { if (p.id === "promise") t(l.s.kept >= 0 && l.s.kept <= 100, "a count of a hundred"); });
@@ -104,6 +116,8 @@ prove(FILM, judge, [
   ["points that move up when the axis changes", "p.point(X(on ? before(t) : mu), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2,", "p.point(X(on ? before(t) : mu), Y(s.y[t] * 0.97), { r: b.phone ? 1.5 : 2.2,"],
   ["a cloud over the wrong day", "before = (t) => mix(s.y[t - k], s.y[Math.max(0, t - k - 1)], fr)", "before = (t) => mix(s.y[Math.max(0, t - k - 1)], s.y[t - k], fr)"],
   ["a memory that stops before the last bar", "drive: { lag: [[1400, 1], [5000, LAGS, \"line\"]] }", "drive: { lag: [[1400, 1], [5000, LAGS - 1, \"line\"]] }"],
+  ["a hand that keeps less than it says", "s.y = walk(s.e, s.keep);", "s.y = walk(s.e, 0.9 * s.keep);"],
+  ["a finger on the second bar", "return [X(1), Y(s.mem.r[1])];", "return [X(1), Y(s.mem.r[2])];"],
   ["light as wide at every distance", "const y0 = Y(a.mean + z0 * a.sd), y1 = Y(a.mean + z1 * a.sd),", "const y0 = Y(a.mean + z0 * one), y1 = Y(a.mean + z1 * one),"],
   ["today printed as tomorrow", "figure: (s) => ({ text: signed(s.y[DAYS], 1), tone: s.inside", "figure: (s) => ({ text: signed(s.y[DAYS - 1], 1), tone: s.inside"],
   ["ranges drawn at one width", "const r = s.z * s.p.sd[i];", "const r = s.z * s.p.sd[0];"],

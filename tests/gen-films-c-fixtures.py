@@ -60,7 +60,8 @@ def write(name, body):
 
 
 def forecast():
-    y = np.array(ask("forecast", "--dump")["y"])
+    d = ask("forecast", "--dump")
+    y, e = np.array(d["y"]), np.array(d["e"])
     past = y[:160]
 
     def fit(v):
@@ -86,6 +87,12 @@ def forecast():
         n = 160 + i
         f = ahead(y[:n], fit(y[:n]), y[n - 1], 1)
         z.append((y[n] - f.predicted_mean[0]) / f.se_mean[0])
+    if not np.allclose(sg.lfilter([1.0], [1.0, -0.8], e), past, atol=1e-10):
+        raise SystemExit("the days are not the shocks with 0.8 of the day before")
+    kept = []
+    for v in range(0, 100, 5):
+        q = acf(sg.lfilter([1.0], [1.0, -v / 100], e), nlags=24, adjusted=False, fft=False)
+        kept.append([v / 100, q[1:].tolist(), int(next((k for k in range(1, 25) if abs(q[k]) < band), 25))])
     levels = []
     for v in range(20, 100):
         q = float(st.norm.ppf(0.5 + v / 200))
@@ -93,7 +100,7 @@ def forecast():
     write("forecast", {
         "y": digest(y), "mu": mu, "rho": rho, "sigma": sigma, "acf": r.tolist(), "band": band,
         "lost": int(next(k for k in range(1, 25) if abs(r[k]) < band)), "day160": float(past[-1]), "ahead": fan,
-        "tomorrow": float(y[160]), "inside": bool(fan[0]["lo"] <= y[160] <= fan[0]["hi"]), "levels": levels,
+        "tomorrow": float(y[160]), "inside": bool(fan[0]["lo"] <= y[160] <= fan[0]["hi"]), "levels": levels, "kept": kept,
     })
 
 

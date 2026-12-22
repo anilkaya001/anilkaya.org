@@ -271,8 +271,8 @@
       p.as("truth", { from: null }).dash(X(TRUTH), y, X(TRUTH), base + 4, { tone: "flat", core: 0.9, glow: 0, w: 0.6 });
       p.me(X(s.theta), curve(clamp(Math.round(spot(s.theta)), 0, n)));
       const [x0, x1, ry] = railBox(b), middle = (x0 + x1) / 2;
-      p.as("rail", { from: null }).hairline(x0, ry, x1, ry, { k: 0.28 });
-      p.hairline(middle, ry - 5 * p.z, middle, ry + 5 * p.z, { k: 0.6, tone: "ice" });
+      p.as("rail", { from: null }).hairline(x0, ry, x1, ry, { k: b.bare ? 0 : 0.28 });
+      p.hairline(middle, ry - 5 * p.z, middle, ry + 5 * p.z, { k: b.bare ? 0 : 0.6, tone: "ice" });
       p.label("truth", X(TRUTH) + 8, y - 2, "truth", { quiet: true });
       p.label("left", b.x, b.foot, "equal", { hot: s.trust < 0.25 });
       p.label("right", b.x + b.w, b.foot, b.phone ? "best" : "best alone", { align: "r", hot: s.trust > 0.75 });
@@ -381,7 +381,7 @@
     },
   };
 
-  const film = { title: "Generalized method of moments", poster: "one", make, pictures: [one, three, valley, focus, extra, test], pure };
+  const film = { title: "Generalized method of moments", poster: "valley", make, pictures: [one, three, valley, focus, extra, test], pure };
   if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("gmm", film);
 })();
