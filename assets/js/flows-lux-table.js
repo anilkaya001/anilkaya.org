@@ -10,7 +10,7 @@
     const keep = new Set();
     let used = -gap;
     for (const i of order) {
-      const need = least(cols[i]) + gap;
+      const need = (cols[i].min || 0) + gap;
       if ((cols[i].p || 0) > 0 && used + need > width) break;
       used += need;
       keep.add(i);

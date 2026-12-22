@@ -329,10 +329,6 @@
     .vm-key.is-long i { corner-shape: round; border-radius: 50%; }
     .vm-key.is-short i { corner-shape: round; border-radius: 50%; }
     .vm-svg { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .vw-say i { corner-shape: superellipse(1.6); border-radius: 1.3px; }
-    .vw-h::before { corner-shape: round; border-radius: 50%; }
-    .vw-h > i { corner-shape: round; border-radius: 50%; }
-    .vw-rep { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-design="2"] .fx-snow-b { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .fx-bar .ui-fresh { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .fx-bar .fx-iconbtn { corner-shape: superellipse(1.6); border-radius: 13px; }
@@ -442,10 +438,6 @@
     .wf-find input { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .wf .wf-rb, .wf-dlg .wf-rb { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     .wf .wf-nn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    .vw-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
-    .vw .vw-presets > button { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    .vw .vw-exp { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    .vw .vw-other { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { corner-shape: inherit; border-radius: inherit; }
     &.flows-body[data-lux="1"] .fx-bar .fx-iconbtn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -601,6 +593,15 @@
     @media (max-width: 899px) {
       &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card { corner-shape: round; border-radius: 0; }
     }
+    .vw-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .vw-say i { corner-shape: superellipse(1.6); border-radius: 1px; }
+    .vw .vw-presets > button { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .vw-h::before { corner-shape: round; border-radius: 50%; }
+    .vw-h > i { corner-shape: round; border-radius: 50%; }
+    .vw-names a { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .vw .vw-exp { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .vw-rep { corner-shape: round; border-radius: 50%; }
+    .vw .vw-other { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .lw-r { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .lw-more { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -1125,13 +1126,6 @@
     @media (pointer: coarse) {
       .vm .vm-tog { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
-    .vw-find:focus-within { --g2-o: 0px; }
-    .vw-say i { border-radius: 0.6979px; --g2-k: initial; --g2-f: initial; }
-    .vw :is(.vw-presets > button, .vw-exp, .vw-other):focus-visible { --g2-o: -2px; }
-    .vw-h::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .vw-h > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .vw .vw-h:focus-visible > i { --g2-o: 5px; }
-    .vw-rep { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .fx-snow-b { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .fx-snow-b:focus-visible { --g2-o: 2px; }
     &.flows-body[data-design="2"] .fx-bar .ui-fresh { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
@@ -1254,10 +1248,6 @@
     .wf-find input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .wf .wf-rb, .wf-dlg .wf-rb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .wf .wf-nn { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    .vw-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
-    .vw .vw-presets > button { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    .vw .vw-exp { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    .vw .vw-other { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-bar .fx-iconbtn { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
@@ -1413,6 +1403,15 @@
     @media (max-width: 899px) {
       &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card { border-radius: 0; --g2-k: initial; --g2-f: initial; }
     }
+    .vw-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .vw-say i { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    .vw .vw-presets > button { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .vw-h::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .vw-h > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .vw-names a { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .vw .vw-exp { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .vw-rep { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .vw .vw-other { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .lw-r { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .lw-more { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
@@ -1498,6 +1497,9 @@
     &.flows-body[data-lux="1"] .am-t:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .nb-tag:focus-visible { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { --g2-o: 2px; }
+    .vw-find:focus-within { --g2-o: 0px; }
+    .vw :is(.vw-presets > button, .vw-exp, .vw-other):focus-visible { --g2-o: -2px; }
+    .vw .vw-h:focus-visible > i { --g2-o: 5px; }
     &.flows-body[data-lux="1"] .lw-r:focus-visible, &.flows-body[data-lux="1"] .lw-ch:focus-visible, &.flows-body[data-lux="1"] .lw-more:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row:focus-within { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .flows-auth__card .flows-submit:focus-visible { --g2-o: 3px; }
@@ -1618,11 +1620,6 @@
     }
     .vm-table caption { clip-path: inset(50%) !important; }
     .vm-desc { clip-path: inset(50%) !important; }
-    .vw-h { --g2-k: initial !important; --g2-f: initial !important; }
-    .vw-h > i { --g2-k: initial !important; --g2-f: initial !important; }
-    @media (pointer: coarse) {
-      .vw .ui-more { --g2-k: initial !important; --g2-f: initial !important; }
-    }
     &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-selected="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-pressed="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-checked="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-current] { --g2-k: initial !important; --g2-f: initial !important; }
     @media (max-width: 899px) {
       &.flows-body[data-design="2"] .st-mt[data-what="engines"] thead { clip-path: inset(50%) !important; }

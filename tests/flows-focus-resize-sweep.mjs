@@ -24,7 +24,7 @@ assert.ok(chosen.every(Boolean), "an unknown part: " + part);
 
 const REBUILDS = {
   desk: ["desk", "flowlab", "market", "moves", "network", "now", "overview", "strategy", "ticker"],
-  phone: ["desk", "long", "market", "moves", "network", "short", "strategy", "ticker"],
+  phone: ["desk", "flowlab", "market", "moves", "network", "now", "rotation", "strategy", "ticker"],
 };
 
 let checks = 0;
@@ -154,7 +154,7 @@ async function sweep(spec, combo, patch = null) {
 }
 
 const PLANTS = [
-  ["a keeper that never repairs a lost focus", ["moves", "network"], { "/assets/js/flows-focus-keep.js": [['on("focusout", lost);', ""]] }],
+  ["a keeper that never repairs a lost focus", ["flowlab", "overview"], { "/assets/js/flows-focus-keep.js": [['on("focusout", lost);', ""]] }],
 ];
 
 const jobs = [];
