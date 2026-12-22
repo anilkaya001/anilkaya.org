@@ -34,6 +34,24 @@ async function home(o = {}) {
 }
 const loaded = (page) => page.evaluate(() => window.FlowsUI.defer("minute", { when: "now" }).then(() => { window.FlowsUI.minute.accept(true); }));
 const shown = (page) => page.waitForFunction(() => { const d = document.querySelector(".mn"); return d && d.dataset.state === "on"; }, null, { timeout: 60000 });
+const reach = (tile) => {
+  const seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible", bad = [];
+  const b = [...document.querySelectorAll("[data-minute]")].find(seen);
+  if (!b) return ["no control plays the day"];
+  const home = tile ? document.getElementById("hmVerdict") : document.getElementById("hmHead"), r = b.getBoundingClientRect(), z = home.getBoundingClientRect();
+  if (!home.contains(b)) bad.push("the control stands in the wrong place");
+  if (r.left < z.left || r.right > z.right + 0.5 || r.top < z.top - 0.5 || r.bottom > z.bottom + 0.5) bad.push("the control leaves its place");
+  if (r.top < 0 || r.bottom > innerHeight) bad.push("the control is off the screen");
+  const press = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  if (!press || press.closest("[data-minute]") !== b) bad.push("a press on the control does not reach it");
+  if (b.textContent !== "Play the day") bad.push("the control does not say what it plays");
+  const near = [...home.querySelectorAll("h1, time, .hm-live, .hm-verdict-by, .hm-verdict-g, .hm-more")].filter((e) => seen(e) && !b.contains(e));
+  for (const e of near) { const q = e.getBoundingClientRect(); if (q.width > 1 && Math.min(q.right, r.right) - Math.max(q.left, r.left) > -3 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 0) bad.push("the control meets " + (e.id || e.className || e.tagName.toLowerCase())); }
+  if (document.getElementById("fxTitle").getBoundingClientRect().top < 0) bad.push("the title is pushed off the screen");
+  const meta = document.querySelector("#hmHead .hm-meta");
+  if (meta && meta.scrollWidth > meta.clientWidth + 1) bad.push("the control cuts the date");
+  return bad;
+};
 const press = async (page) => { await page.evaluate(() => [...document.querySelectorAll("[data-minute]")].find((b) => b.getClientRects().length).focus()); await page.keyboard.press("Enter"); await shown(page); };
 const seek = (page, i, ms) => page.evaluate(([a, b]) => window.FlowsUI.minute.seek(a, b), [i, ms]);
 const state = (page) => page.evaluate(() => { const d = document.querySelector(".mn"); return d ? { scene: d.dataset.scene, paused: d.dataset.paused, open: d.open } : null; });
@@ -43,6 +61,14 @@ const STEPS = {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); };
     const { page, context, asks, errors } = await home(o);
     t((await page.evaluate(() => [...document.querySelectorAll("[data-minute]")].filter((b) => b.getClientRects().length).length)) === 1, "one control is shown at a time");
+    for (const [w, h] of o.patch ? [[390, 844]] : [[390, 844], [320, 568], [768, 1024], [900, 700], [1024, 768], [1440, 900]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(400);
+      for (const f of await page.evaluate(reach, w < 900)) t(false, `${w}x${h}: ${f}`);
+      checks++;
+    }
+    await page.setViewportSize({ width: SIZES.phone[0], height: SIZES.phone[1] });
+    await page.waitForTimeout(300);
     t(asks.filter((a) => /minute|light/.test(a)).join() === "flows-minute-boot.js", "nothing of the story is asked for before it is played");
     await loaded(page);
     await press(page);
@@ -183,7 +209,10 @@ try {
   await lanes(2, names.map((n) => async () => { found[n] = await STEPS[n]({}); }));
   for (const n of names) assert.deepEqual(found[n], [], n);
   const F = "/assets/js/flows-minute.js", A = "/assets/js/flows-minute-art.js", B = "/assets/js/flows-minute-boot.js";
+  const HOME_CSS = "/assets/css/flows-lux-home.css";
   const PLANTS = only ? [] : [
+    ["the control of a phone under its tile", "opening", { [HOME_CSS]: [["grid-area: play; position: relative;", "grid-area: 3 / 1; position: relative;"]] }],
+    ["no control on a phone", "opening", { [HOME_CSS]: [[".hm-play.is-tile { grid-area: play; position: relative; display: inline-flex;", ".hm-play.is-tile { grid-area: play; position: relative; display: none;"]] }],
     ["the focus lost on closing", "opening", { [F]: [["S.el.dlg.close();", ""], ["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", ""]] }],
     ["a dialog that is not modal", "opening", { [F]: [["S.el.dlg.showModal();", "S.el.dlg.show();"]] }],
     ["the sentence of the scene before", "opening", { [F]: [["el.say.textContent = sc.say;", "el.say.textContent = S.old || sc.say; S.old = sc.say;"]] }],
