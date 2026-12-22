@@ -56,7 +56,7 @@
   const rowSaid = (r) => r.t + ": " + amount(r.now.x) + (r.now.x >= 0 ? " above" : " below") + " its norm, " + (r.now.y >= 0 ? "gaining" : "losing") + " " + (flows() ? F.px(Math.abs(r.now.y), 2) : F.px(Math.abs(r.now.y), 1)) + " a week; " + r.now.held + " of " + r.now.of + " windows agree";
 
   const USUAL = 0.9;
-  function history() {
+  function everStood() {
     const D = lens(), key = [S.lens, S.norm, S.vel, D.asOf].join("|");
     if (S.past && S.past.key === key) return S.past;
     const pts = [];
@@ -74,7 +74,7 @@
   function drawPlane(el, W, H) {
     const D = lens(), k = at(), rows = rowsOf(), slim = W < 480, svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), foot = 18, x0 = 2, x1 = W - 2, y0 = 4, y1 = H - foot;
     const path = (r, n) => { const out = []; for (let i = k - n; i <= k; i += WEEK) { const p = pointOf(r.f.gap[S.norm], i, S.vel, D.warm); if (p) out.push(p); } return out; };
-    const tails = new Map(rows.map((r) => [r.t, path(r, TAIL)])), all = [...tails.values()].flat(), past = history(), mx = Math.max(flows() ? 1 : 4, past.mx, ...all.map((p) => Math.abs(p.x))) * 1.12, my = Math.max(flows() ? 0.2 : 1, past.my, ...all.map((p) => Math.abs(p.y))) * 1.12;
+    const tails = new Map(rows.map((r) => [r.t, path(r, TAIL)])), all = [...tails.values()].flat(), past = everStood(), mx = Math.max(flows() ? 1 : 4, past.mx, ...all.map((p) => Math.abs(p.x))) * 1.12, my = Math.max(flows() ? 0.2 : 1, past.my, ...all.map((p) => Math.abs(p.y))) * 1.12;
     const X = (v) => x0 + (v + mx) / (2 * mx) * (x1 - x0), Y = (v) => y0 + (my - v) / (2 * my) * (y1 - y0), zx = Math.round(X(0)) + 0.5, zy = Math.round(Y(0)) + 0.5;
     const wide = B.ticks(-mx, mx, slim ? 4 : 6);
     for (const v of wide.at) if (v) { const x = Math.round(X(v)) + 0.5; if (x < 20 || x > W - 20) continue; s("path", { class: "lx-hair", d: `M${x} ${y0}V${y1}` }, g); s("text", { class: "lx-tx-3", x, y: H - 4, "text-anchor": "middle", text: flows() ? F.signed(v, wide.by >= 1 ? 0 : 1) : F.pct(v / 100, 0, true) }, g); }
