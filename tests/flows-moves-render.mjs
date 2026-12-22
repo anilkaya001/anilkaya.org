@@ -1139,6 +1139,12 @@ async function shortBlock(browser, js, P) {
     P(room[0] >= 120 && room[1] >= 100, tag + ": the picture and the list keep their room: " + room.map(Math.round));
     await page.evaluate(() => document.querySelector("#mvNowNote .ui-more").scrollIntoView({ block: "center" }));
     P(await page.evaluate(() => { const b = document.querySelector("#mvNowNote .ui-more"), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === b; }), tag + ": the list's last line is not covered");
+    if (w === 390) {
+      await pickRow(page, ranked[2].t);
+      await page.waitForSelector("#mvCardDlg[open]", { timeout: 4000 }).catch(() => {});
+      const off = await page.evaluate(() => { const line = document.createRange(), x = document.getElementById("mvCardX").getBoundingClientRect(); line.selectNodeContents(document.getElementById("mvCardT")); const t = line.getBoundingClientRect(); return (x.top + x.bottom - t.top - t.bottom) / 2; });
+      P(Math.abs(off) < 2, tag + ": the card's title stands on the line of its cross: " + off.toFixed(1) + " px off");
+    }
     P(errors.length === 0, tag + ": no page error " + errors.join(" | "));
     await ctx.close();
   }
@@ -1343,6 +1349,7 @@ const SCENE_MUTANTS = [
 const CSS_MUTANTS = [
   ["a short window squeezes the panes", "min-height: 680px; overflow: hidden; }", "min-height: 0; overflow: hidden; }"],
   ["the picture has no height on a phone", "  .mv-field { flex: none; height: 296px; }\n", ""],
+  ["the strip of the pull takes the height of the card's head", "#mvCardH { min-height: 54px; ", "#mvCardH { "],
 ];
 const BASE_MUTANTS = [["the ground fades in for a reader who asked for no motion", ":root { --dur-fade-slow: 0ms; }", ""]];
 const only = process.env.MV_PLANT ? new RegExp(process.env.MV_PLANT) : null;

@@ -16,9 +16,9 @@ ok(SPECS.length >= 23 && new Set(SPECS.map((s) => s.id)).size === SPECS.length, 
 
 const SIZES = (process.env.SIZES || "1920x1080,1440x820,1024x768,390x844").split(",").map((s) => s.split("x").map(Number));
 const SMALL = process.env.SIZES ? null : [360, 780];
-const LISTS = ".bd-body";
+const LISTS = [".bd-body, #scMs, #scRows, .sc-pl, .fld-list-b", "#scRows"];
 
-const SWEEP = (lists) => {
+const SWEEP = ([lists, always]) => {
   const vis = (e) => {
     const r = e.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) return false;
@@ -40,7 +40,7 @@ const SWEEP = (lists) => {
     if (e.clientWidth <= 2 || e.clientHeight <= 2 || (e.parentElement && (e.parentElement.clientWidth <= 2 || e.parentElement.clientHeight <= 2))) continue;
     const clamped = (n) => { for (; n && n !== document.body; n = n.parentElement) { const c = getComputedStyle(n); if ((c.webkitLineClamp && c.webkitLineClamp !== "none") || (c.lineClamp !== undefined && c.lineClamp !== "none" && c.lineClamp !== "")) return true; } return false; };
     if (clamped(e)) continue;
-    if (!e.closest(".fx-side") && !(innerWidth >= 900 && e.matches(lists)) && /(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 0 && e !== d && e !== document.body) out.inner.push(name(e) + " " + e.scrollHeight + ">" + e.clientHeight);
+    if (!e.closest(".fx-side") && !(innerWidth >= 900 && e.matches(lists)) && !e.matches(always) && /(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 0 && e !== d && e !== document.body) out.inner.push(name(e) + " " + e.scrollHeight + ">" + e.clientHeight);
     if (/(hidden|clip)/.test(cs.overflowX) && cs.textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && e.children.length === 0 && (e.textContent || "").trim()) out.clipped.push(name(e) + " " + e.scrollWidth + ">" + e.clientWidth + " " + (e.textContent || "").trim().slice(0, 24));
     if (/(hidden|clip)/.test(cs.overflowY) && cs.textOverflow !== "ellipsis" && e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 0 && e.children.length === 0 && (e.textContent || "").trim()) out.clipped.push(name(e) + " v" + e.scrollHeight + ">" + e.clientHeight + " " + (e.textContent || "").trim().slice(0, 24));
     const p = e.parentElement;
