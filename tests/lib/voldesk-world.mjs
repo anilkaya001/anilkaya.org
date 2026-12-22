@@ -2,13 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as V from "../../shared/flows-voldesk.js";
-import { openMarket } from "./market-fixtures.mjs";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const FX = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures-voldesk.json"), "utf8"));
 export const SHAPES_REAL = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/flows-probe-shapes.json"), "utf8"));
 export const DRY_SESSION = "2026-08-24";
-export const VIEWPORTS = Object.freeze([[1920, 1080], [1440, 820], [1024, 768], [390, 844]]);
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -54,9 +52,4 @@ export function partsFor(kind, session = DRY_SESSION) {
 export function payloadFor(kind, session = DRY_SESSION) {
   const p = V.buildVoldesk(partsFor(kind, session), { session, generatedAt: session + "T21:45:00.000Z", test: true });
   return clone(p);
-}
-
-export function openVd(browser, { kind = "ok", payload = undefined, viewport = { width: 1440, height: 820 }, hash = "#view=voldesk", status = 200, ...rest } = {}) {
-  const body = payload !== undefined ? payload : kind === "pending" ? { status: "pending", why: "not_published" } : payloadFor(kind);
-  return openMarket(browser, { rich: true, voldesk: body, voldeskStatus: status, viewport, hash, ...rest });
 }

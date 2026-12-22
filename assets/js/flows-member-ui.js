@@ -1,5 +1,30 @@
 (() => {
   "use strict";
+  const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const finite = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  function foldQuotes(all, now) {
+    const out = new Map(), whole = all && all.cols && Array.isArray(all.t) ? all : null, live = now && now.rows && Array.isArray(now.fields) ? now : null;
+    const last = whole && /^\d{4}-\d\d-\d\d$/.test(whole.sessionDate || "") ? WEEKDAY[new Date(whole.sessionDate + "T12:00:00Z").getUTCDay()] : "";
+    const quote = (t, get, day) => { const px = get("px"), iv = get("iv30p"); if (px !== null) out.set(t, { px, chg: get("chg"), im: iv === null || iv <= 0 ? null : iv / Math.sqrt(252), day }); };
+    if (whole) whole.t.forEach((t, i) => quote(t, (k) => { const v = whole.cols[k] ? finite(whole.cols[k][i]) : null, u = whole.units && whole.units[k] ? finite(whole.units[k][1]) : null; return v === null || !u ? null : v / u; }, last));
+    if (live && (!whole || live.session >= whole.sessionDate)) for (const t of Object.keys(live.rows)) quote(t, (k) => finite(live.rows[t][live.fields.indexOf(k)]), "");
+    return whole || live ? out : null;
+  }
+  function splitLine(l, day) {
+    const rest = String(l.rest || "").replace(/\b20\d\d-\d\d-\d\d\b/g, day), bits = rest.split(" \u00b7 ");
+    const cell = (at, text, tone, title) => ({ at, text, tone: tone || null, title: title || null });
+    const lean = l.kind === "flow" && bits.length === 3 && /^(buyers|sellers) lean$|^lean/.exec(bits[2]);
+    if (lean) return [cell("n", bits[0]), cell("v", bits[1]), cell("l", lean[1] || "\u2014", null, bits[2])];
+    const z = l.kind === "move" && /^(\u2212?)([\d.]+) typical moves$/.exec(bits[0]);
+    if (z) return [cell("n", bits[1] ? "report near" : ""), cell("v", (z[1] || "+") + z[2] + "\u00d7", z[1] ? "down" : "up", "In its own typical daily moves")];
+    const board = /^(joined|flipped|fell out)\b.*?\b(bullish|bearish)(?: board)?$/.exec(rest);
+    if (board && ["cleared", "flipped", "faded"].includes(l.kind)) return [cell("n", { joined: "joined", flipped: "flipped to", "fell out": "left" }[board[1]]), cell("v", board[2] === "bullish" ? "Bullish" : "Bearish", board[1] === "fell out" ? null : board[2] === "bullish" ? "up" : "down")];
+    const ahead = l.kind === "entering" && /^reports in (.+)$/.exec(bits[0]);
+    if (ahead && bits[1]) return [cell("n", "in " + ahead[1]), cell("v", bits[1])];
+    if (l.kind === "soon" && bits.length === 2) return [cell("n", "time not stated"), cell("v", bits[0])];
+    return [cell("", rest)];
+  }
+  if (typeof document === "undefined") { globalThis.__FlowsMemberUiTest = Object.freeze({ foldQuotes, splitLine }); return; }
   const U = window.FlowsUI;
   const kit = U && U.memberKit;
   if (!kit || kit.ui || kit.v !== 1) return;
@@ -10,7 +35,6 @@
   const CHIP = { flow: "new flow", moves: "large move", entering: "report ahead", soon: "report soon" };
   const BOARD = { cleared: "score cleared", flipped: "score flipped", faded: "score faded" };
   const PAGE_NAME = { moves: "Moves", unusual: "Unusual", events: "Events", political: "Political" };
-  const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const trt = (ms) => new Date(ms + 10800000);
 
@@ -56,7 +80,7 @@
     },
     sinceStamp(ms) {
       const d = trt(ms);
-      return WEEKDAY[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONTH[d.getUTCMonth()] + ", " + F.time(ms);
+      return WEEKDAY[d.getUTCDay()] + " " + MONTH[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + F.time(ms);
     },
     chipOf: (id, line) => (id === "board" ? (line ? BOARD[line.kind] || "board change" : "board change") : CHIP[id]),
     yours(groups, names) {
@@ -189,6 +213,31 @@
   })();
 
   const coarse = () => !!window.matchMedia && matchMedia("(pointer: coarse)").matches;
+  const coOf = (name) => {
+    const { asset, luxTable } = window.FlowsUI, full = asset ? asset.name(name) : null;
+    return full && luxTable && luxTable.plainName ? luxTable.plainName(full) : full;
+  };
+  const quotes = (() => {
+    let at = 0, held = null;
+    return () => {
+      if (held && Date.now() - at < 60000) return held;
+      at = Date.now();
+      held = Promise.all([call("GET", "/api/flows/lk?k=strips"), call("GET", "/api/flows/universe?cols=chg,iv30p,px,t")])
+        .then(([l, u]) => { const q = foldQuotes(u.ok ? u.json : null, l.ok ? l.json : null); if (!q) at = 0; return q; });
+      return held;
+    };
+  })();
+  function quoteCells(q, asked) {
+    const T = window.FlowsUI.luxTable, cells = ["fm-z", "fm-px", "fm-chg"].map((c) => h("span", { class: "lx-tc " + c }));
+    if (!T || !asked) return cells;
+    if (!q) { for (const c of cells.slice(1)) { c.textContent = DASH; c.title = "No price in the stored screen"; } return cells; }
+    T.cell.implied((r) => ({ v: r.chg, im: r.im })).f(cells[0], q, { w: 72, h: 28 });
+    T.cell.price().f(cells[1], q);
+    T.cell.day().f(cells[2], q);
+    if (q.day) cells[1].prepend(h("i", null, q.day));
+    return cells;
+  }
+  const markOf = (name) => (window.FlowsUI.asset ? window.FlowsUI.asset.mark(name, { size: 20 }) : null);
   const nameLink = (name) => h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(name), class: "fm-t" }, name);
   const button = (label, onclick, cls) => h("button", { type: "button", class: "fm-btn" + (cls ? " " + cls : ""), onclick }, label);
 
@@ -205,7 +254,7 @@
     }
     universe();
     const count = h("p", { class: "fm-count" });
-    const input = h("input", { id: "fmAdd", type: "text", class: "fm-in", autocapitalize: "characters", autocomplete: "off", autocorrect: "off", spellcheck: "false", maxlength: "4000", enterkeyhint: "done", "aria-describedby": "fmHint fmErr" });
+    const input = h("input", { id: "fmAdd", type: "text", class: "fm-in", placeholder: "Add tickers", autocapitalize: "characters", autocomplete: "off", autocorrect: "off", spellcheck: "false", maxlength: "4000", enterkeyhint: "done", "aria-describedby": "fmHint fmErr" });
     const err = h("div", { class: "fm-err", id: "fmErr" });
     const form = h("form", { class: "fm-add", novalidate: true },
       h("label", { for: "fmAdd", class: "fm-lab" }, "Add tickers"), input, h("button", { type: "submit", class: "fm-btn fm-go" }, "Add"));
@@ -222,6 +271,10 @@
     const swNote = h("p", { class: "fm-note", id: "fmDevNote" });
     const disclose = h("ul", { class: "fm-disc", role: "list" });
     const del = h("div", { class: "fm-del" });
+    const kept = h("summary", null, "Where it is kept");
+    const cols = h("div", { class: "fm-lh" }, count, h("span", { class: "fm-z", "aria-hidden": "true" }, "Implied day"), h("span", { class: "fm-px", "aria-hidden": "true" }, "Last"), h("span", { class: "fm-chg", "aria-hidden": "true" }, "Day"));
+    const unpriced = h("p", { class: "fm-note", hidden: "" }, "Prices did not load. Open the list again to retry.");
+    let priced = null, asked = false;
 
     const showError = (text, retry) => {
       err.replaceChildren(...(text ? [h("span", { id: "fmErrT" }, text), retry ? button("Try again", () => { showError(""); retry(); }, "fm-quiet") : null] : []).filter(Boolean));
@@ -279,8 +332,10 @@
       }
       const known = S.universe;
       list.replaceChildren(...S.names.map((n, i) => h("li", { class: "fm-row" },
+        markOf(n),
         nameLink(n),
-        known && !known.has(n) ? h("span", { class: "fm-mut" }, "Not in today's universe.") : null,
+        h("span", { class: known && !known.has(n) ? "fm-mut" : "fm-co" }, known && !known.has(n) ? "Not in today's universe." : coOf(n) || ""),
+        ...quoteCells(priced && priced.get(n), priced !== null),
         h("button", { type: "button", class: "fm-rm", "aria-label": "Remove " + n, onclick: () => remove(n, i) }, glyph("x")))));
       sw.setAttribute("aria-checked", String(S.mode !== "server"));
       sw.setAttribute("aria-disabled", String(keyAbsent || block));
@@ -289,6 +344,9 @@
         ? ["Your list is stored encrypted on our server.", "We never send your list to our data feed or any AI model.", "Deleted data stays in the database restore history for up to 30 days.", "Your export history is kept for 90 days for export limits."]
         : ["Your list is stored only in this browser on this device.", "Clearing this site's data in your browser deletes it."]).map((t) => h("li", null, t)));
       copy.disabled = S.names.length === 0;
+      cols.classList.toggle("is-priced", priced !== null && S.names.length > 0);
+      unpriced.hidden = !(asked && priced === null && S.names.length);
+      kept.textContent = block ? "Where it is kept" : S.mode === "server" ? "Saved to your account" : "Saved in this browser";
     };
 
     async function remove(name, index) {
@@ -403,14 +461,23 @@
       idle().focus();
     });
 
-    body.append(count, form, hint, err, offer, fix, store, list, h("div", { class: "fm-actions" }, copy, data, hist), sw, swNote, disclose, del);
+    body.append(form, hint, err, offer, fix, store, cols, list, unpriced, h("details", { class: "fm-why fm-keep" }, kept, h("div", { class: "fm-keep-b" }, h("div", { class: "fm-actions" }, copy, data, hist), sw, swNote, disclose, del)));
     idle();
     paint();
     d._repaint = () => { if (d.isConnected) paint(); };
     listeners.add(d._repaint);
     universe().then(() => d.isConnected && paint());
+    quotes().then((q) => { priced = q; asked = true; if (d.isConnected) paint(); });
+    if (window.FlowsUI.asset) window.FlowsUI.asset.load().then(() => d.isConnected && paint(), () => {});
     if (coarse() || form.hidden) head.focus(); else input.focus();
   }
+
+  const dated = (text) => String(text || "").replace(/\b20\d\d-\d\d-\d\d\b/g, (d) => F.day(d));
+  const cellsOf = (l) => splitLine(l, (d) => F.day(d)).map((c) => (c.at ? h("span", { class: "fm-c is-" + c.at, "data-tone": c.tone, title: c.title }, c.text) : h("span", { class: "fm-rest" }, c.text)));
+  const lineOf = (t, cells, chips) => {
+    const co = coOf(t), whole = cells.some((c) => c.classList.contains("fm-c"));
+    return h("li", { class: whole ? "is-cells" : null }, markOf(t), nameLink(t), whole ? h("span", { class: "fm-co" }, co || "") : null, ...cells, chips || null);
+  };
 
   function lineList(all) {
     const ul = h("ul", { class: "fm-lines", role: "list" });
@@ -420,7 +487,7 @@
       const first = shown;
       for (; shown < Math.min(all.length, upto); shown += 1) {
         const l = all[shown];
-        ul.append(h("li", null, nameLink(l.t), l.rest ? h("span", { class: "fm-rest" }, l.rest) : null));
+        ul.append(lineOf(l.t, l.rest ? cellsOf(l) : []));
       }
       const left = all.length - shown;
       if (left <= 0) more.remove();
@@ -439,13 +506,13 @@
   function paintSince(body, status, m, d, opener) {
     const edit = () => button("Edit my list", () => { d.close(); openList(opener); }, "fm-quiet");
     if (m.state === "first" || m.state === "none" || m.state === "unavailable") {
-      status.textContent = m.status || "";
+      status.textContent = dated(m.status);
       body.replaceChildren(status, edit());
       return;
     }
     status.textContent = "Changes since " + model.sinceStamp(m.lastVisitMs) + ".";
     const kids = [status];
-    if (m.note) kids.push(h("p", { class: "fm-note" }, m.note));
+    if (m.note) kids.push(h("p", { class: "fm-note" }, dated(m.note)));
     const groups = Array.isArray(m.groups) ? m.groups : [];
     if (m.state === "quiet") kids.push(h("p", { class: "fm-note" }, m.quiet || ""));
     else {
@@ -459,8 +526,12 @@
         else {
           sec.append(h("ul", { class: "fm-lines", role: "list" }, rows.slice(0, SHOWN).map((r) => {
             const first = r.hits.find((x) => x.line);
-            const chips = r.hits.map((x, i) => [i ? h("span", { class: "visually-hidden" }, ", ") : null, h("span", { class: "fm-chip" }, x.chip)]);
-            return h("li", null, nameLink(r.t), h("span", { class: "fm-rest" }, first ? first.line.rest : DASH + " detail not kept (list cut)"), h("span", { class: "fm-chips" }, chips));
+            const cells = first ? cellsOf(first.line) : [h("span", { class: "fm-rest" }, DASH + " detail not kept (list cut)")], told = first && cells[0].classList.contains("fm-c");
+            const chips = r.hits.filter((x) => !(told && x === first)).map((x, i) => {
+              const more = told && x.line ? cellsOf(x.line).filter((c) => c.classList.contains("fm-c") && c.textContent) : [];
+              return [i ? h("span", { class: "visually-hidden" }, ", ") : null, h("span", { class: "fm-chip" }, more.length ? more.map((c, j) => [j ? " " : null, h("span", { "data-tone": c.getAttribute("data-tone") }, c.textContent)]) : x.chip)];
+            });
+            return lineOf(r.t, cells, chips.length ? h("span", { class: "fm-chips" }, chips) : null);
           })));
           if (rows.length > SHOWN) sec.append(h("p", { class: "fm-note" }, plural(rows.length - SHOWN, "more of your names is", "more of your names are") + " in the lists below."));
         }
@@ -472,7 +543,7 @@
       const sec = h("section", { class: "fm-g", "aria-labelledby": "fmG" + g.id }, h("h3", { id: "fmG" + g.id }, g.title));
       if (g.error) sec.append(h("p", { class: "fm-note" }, DASH + " " + g.summary));
       else {
-        if (g.summary) sec.append(h("p", { class: "fm-note" }, g.summary));
+        if (g.summary) sec.append(h("p", { class: "fm-note" }, dated(g.summary)));
         if (g.lines.length) sec.append(lineList(g.lines));
         if (g.more > 0) sec.append(h("p", { class: "fm-note" }, grouped(g.more) + " more on ", h("a", { href: g.href, class: "fm-pl" }, g.place), "."));
       }
