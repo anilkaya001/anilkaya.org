@@ -150,7 +150,7 @@
   if (!L || UI.daysLike) return;
   const { h, s, F, DASH } = UI;
   const { stage, svgIn, beam, point, smooth, pathOf, fade, clip, nextId, f1 } = L;
-  const VIEWS = new WeakMap(), KEPT = new Map(), NARROW = window.matchMedia("(max-width: 767.98px)");
+  const VIEWS = new WeakMap(), KEPT = new Map(), NARROW = window.matchMedia("(max-width: 899.98px)");
   const holder = document.querySelector('i[data-defer="days"][data-css]'), href = holder ? holder.getAttribute("data-css") : null;
   const styled = new Promise((done) => {
     if (!href || document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(true); return; }
@@ -274,7 +274,13 @@
     const windows = () => (i < 0 ? null : inside(R, list[i])), headline = () => { const w = windows(); return w && w.share !== null ? sayPriced(list[i], w, R.from) : told.head; };
     const seg = list.length > 1 ? UI.segmented("Expiry", list.slice(0, 8).map((e) => ({ label: F.day(e.expiry), title: many(e.sessions, "session") })), (k) => { i = k; KEPT.set(key, list[k].expiry); figs(); f.rest(headline()); }, i) : null;
     const top = h("div", { class: "dy-top" }), pic = h("div", { class: "lx-plot dy-pic" }), sizes = h("table", null), row = h("div", { class: "dy-three" }), out = h("section", { class: "ls-p dy-what" }), state = h("section", { class: "ls-p dy-state" }), wh = h("header", { class: "ls-ph" }), wpic = h("div", { class: "lx-plot dy-wpic" }), win = h("section", { class: "dy-win", hidden: "" }, h("div", { class: "ls-p dy-win-in" }, wh, wpic)), sub = h("span", null, told.lines.join(" "));
-    const beside = (n, t, rest) => { const on = t !== null && NARROW.matches; if (!on && !n.classList.contains("is-read")) return; n.classList.toggle("is-read", on); n.replaceChildren(...(on ? [t] : rest)); };
+    const reading = (n, long, short, rest) => {
+      const on = long !== null && NARROW.matches;
+      f.say(NARROW.matches ? null : long);
+      if (!on && !n.classList.contains("is-read")) return;
+      n.classList.toggle("is-read", on);
+      n.replaceChildren(...(on ? [short] : rest));
+    };
     const f = K.frame(m, { title, say: headline(), tools: seg, body: q.year ? [h("div", { class: "ls-c dy-l" }, h("section", { class: "ls-p dy-fill" }, h("header", { class: "ls-ph" }, h("h3", null, told.head.replace(/\.$/, "")), sub), pic, h("div", { class: "visually-hidden" }, sizes), h("p", { class: "ls-key dy-keys" }, key3())), row), h("div", { class: "ls-c dy-r" }, top, win, out, state)]
       : [h("div", { class: "ls-c dy-l is-bare" }, top, win, h("p", { class: "ls-none" }, [told.head].concat(told.lines).join(" ")))] });
 
@@ -289,7 +295,7 @@
       const soon = R.next !== null && R.next <= e.sessions, all = windowsAt(R, e);
       const note = h("span", null, "lit beyond \u00b1" + F.pct(e.sd, 1), w.held ? ", " : null, w.held ? h("i", { class: "dy-rep", "aria-hidden": "true" }) : null, w.held ? "a report inside" : null), rest = [...note.childNodes], even = sameOdds(all, e.hold);
       wh.replaceChildren(h("h3", null, "Every " + e.sessions + "-session window"), note);
-      stage(wpic, (el, W, H) => drawYear(el, W, H, all, e.sd, { label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside", tell: (v) => { f.say(v ? window1(v, e.sd, F) : null); beside(note, v ? brief1(v, F) : null, rest); } }));
+      stage(wpic, (el, W, H) => drawYear(el, W, H, all, e.sd, { label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside", tell: (v) => reading(note, v ? window1(v, e.sd, F) : null, v ? brief1(v, F) : null, rest) }));
       top.replaceChildren(h("div", { class: "ls-figs" },
         h("div", null, h("span", null, "Windows inside"), h("b", null, w.inside + " of " + w.windows), h("i", null, F.int(w.separate) + " separate at most")),
         h("div", null, h("span", null, "The year, same odds"), h("b", null, even === null ? DASH : "\u00b1" + F.pct(even, 1)), h("i", null, F.pct(e.hold, 0) + " inside, as priced")),
@@ -347,7 +353,7 @@
 
     api.set = (k) => { if (k === api.hover) return; api.hover = k; api.show(); };
     api.pick = (k) => { api.sel = k; api.hover = null; api.show(); };
-    api.show = () => { api.light(); known(); const k = api.hover !== null ? api.hover : api.sel, shown = sessionsShown(q); f.say(k === null ? null : spoken(shown[k], F)); beside(sub, k === null ? null : brief(shown[k], F), [told.lines.join(" ")]); [...row.children].forEach((b, n) => b.setAttribute("aria-pressed", String(api.sel !== null && shown[api.sel].day === q.near[n].day))); };
+    api.show = () => { api.light(); known(); const k = api.hover !== null ? api.hover : api.sel, shown = sessionsShown(q); reading(sub, k === null ? null : spoken(shown[k], F), k === null ? null : brief(shown[k], F), [told.lines.join(" ")]); [...row.children].forEach((b, n) => b.setAttribute("aria-pressed", String(api.sel !== null && shown[api.sel].day === q.near[n].day))); };
     figs();
     if (q.year) {
       twin();

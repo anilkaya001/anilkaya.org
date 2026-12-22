@@ -490,12 +490,25 @@ const WORLDS = {
     rule("A PRESSED PICTURE WEARS NO FRAME OF THE BROWSER'S OWN", now.ring === "none");
     await tap(at.x + at.width - 3, at.y + at.height - 3);
     rule("a tap beside the dots gives the words back", (await told()).near === was.near);
-    await w.page.evaluate(() => document.querySelector(".dy-wpic").scrollIntoView({ block: "center" }));
+    await w.page.evaluate(() => { document.querySelector(".ft-sheet-b").scrollTop = 0; });
     await w.run(300, 100);
     const e = X.priced.find((p) => dayOf(p.expiry) === g.on), line = await w.page.locator(".dy-wpic svg").boundingBox();
     await tap(line.x + line.width / 2, line.y + line.height / 2);
     const year = await told(), list = X.windows(e.sessions);
+    rule("the sheet stands still under the finger, its first line in view and unchanged", year.say > 0 && year.say < line.y && Math.abs(year.line - line.y) < 1 && /^Options price/.test((await read(w)).say));
     rule("A WINDOW TAPPED STAYS READ after the finger lifts, beside its picture", list.some((v) => year.year.startsWith(dayOf(v.from) + " to " + dayOf(v.to) + ": " + pct(v.move, 1, true))) && year.yearFar >= 0 && year.yearFar < 40 && Math.abs(year.line - line.y) < 1);
+    return w;
+  },
+  async sideways(go, rule) {
+    const w = await go({ size: [844, 390], api: api() });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    for (const [size, where] of [[[844, 390], "a phone held sideways"], [[900, 700], "the narrowest two columns"]]) {
+      await w.page.setViewportSize({ width: size[0], height: size[1] });
+      await w.run(700, 150);
+      const g = await read(w), wide = await w.page.evaluate(() => { const s = document.querySelector("#m-days"), r = s.getBoundingClientRect(); return [...s.querySelectorAll(".dy-out, .dy-state table, .ls-figs, .dy-pic, .dy-wpic, .dy-three")].filter((n) => { const b = n.getBoundingClientRect(); return b.width && b.right > r.right + 0.6; }).map((n) => String(n.className)); });
+      if (SHOW) console.log("  " + where + ": " + JSON.stringify([g.side, g.out, g.cut, wide]));
+      rule("NO COLUMN OF A TABLE IS CUT on " + where, g.side <= 0 && g.out.length === 0 && wide.length === 0);
+    }
     return w;
   },
   async tablet(go, rule) {
@@ -550,8 +563,10 @@ const PLANTS = [
   ["PRICED FROM THE CARD'S TEN-SESSION FIGURE", ["quiet"], { [SCRIPT]: (s) => once(s, "sd: w.sdQ, hold:", "sd: x.card.panels.pricedMove.impliedMove, hold:") }],
   ["A TEXTBOOK'S SHARE PRINTED AS WHAT OPTIONS PRICE", ["thin"], { [SCRIPT]: (s) => once(s, "hold: w.q(w.S * (1 + w.sdQ)) - w.q(w.S * (1 - w.sdQ)) }", "hold: 0.6827 }") }],
   ["the year's move read at even odds, not the priced ones", ["quiet"], { [SCRIPT]: (s) => once(s, "rest = [...note.childNodes], even = sameOdds(all, e.hold);", "rest = [...note.childNodes], even = sameOdds(all, 0.5);") }],
-  ["A SESSION TAPPED ON A PHONE ANSWERED OUT OF SIGHT", ["phone"], { [SCRIPT]: (s) => once(s, "const on = t !== null && NARROW.matches;", "const on = false;") }],
+  ["A SESSION TAPPED ON A PHONE ANSWERED OUT OF SIGHT", ["phone"], { [SCRIPT]: (s) => once(s, "const on = long !== null && NARROW.matches;", "const on = false;") }],
   ["the browser's white frame round a pressed picture", ["phone"], { [BASE]: (s) => once(s, '.flows-body[data-lux="1"] svg:focus:not(:focus-visible) { outline: 0; }\n', "") }],
+  ["two columns kept on a phone held sideways", ["sideways"], { [SHEET]: (s) => once(s, "@media (max-width: 899.98px) {", "@media (max-width: 767.98px) {") }],
+  ["a sheet that jumps under the finger as its first line grows shorter", ["phone"], { [SCRIPT]: (s) => once(s, "f.say(NARROW.matches ? null : long);", "f.say(long);") }],
   ["a tapped window forgotten as the finger lifts", ["phone"], { [SCRIPT]: (s) => once(s, 'svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") go(null); });', 'svg.addEventListener("pointerleave", () => go(null));') }],
   ["the first line without the close it was priced at", ["quiet"], { [SCRIPT]: (s) => once(s, 'F.pct(e.sd, 1) + " from " + F.day(from) + " to "', 'F.pct(e.sd, 1) + " to "') }],
   ["the year's lit lines drawn as quiet ones", ["quiet"], { [SCRIPT]: (s) => once(s, "d: rows(c.each.filter((e) => e.out), c.x)", "d: rows(c.each.filter((e) => !e.out), c.x)") }],
