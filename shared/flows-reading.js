@@ -923,6 +923,11 @@ export function vetReading(reply, dossier, tags, opts = {}) {
   const rooms = opts.rooms instanceof Map ? opts.rooms : null;
   const masks = opts.masks instanceof Map ? opts.masks : null;
   const exempt = nameTokens(clean);
+  const second = opts.flagged instanceof Map && opts.flagged.size ? opts.flagged : null;
+  const flaggedIn = (text) => {
+    const hit = second === null ? undefined : sentencesOf(text).find((s) => second.has(s));
+    return hit === undefined ? null : bad("forecast", second.get(hit) + ": " + hit.slice(0, 40));
+  };
   for (const name of exempt) vocab.add(lower(name));
   const vetItem = (item, where, base, o = {}) => {
     if (item === REMOVED) return null;
@@ -950,9 +955,9 @@ export function vetReading(reply, dossier, tags, opts = {}) {
     if (c.why) return refuse(where, c);
     if (c.dropped) refused.push({ section: where, ...c.first, cites: c.dropped });
     const facts = (ids) => ids.map((id) => index.get(id));
-    const run = (text, ids) => checkNumbers(masked(text), facts(ids), index) || checkEntities(text, vocab, ticker) || checkQuote(text, grams) ||
+    const run = (text, ids) => flaggedIn(text) || checkNumbers(masked(text), facts(ids), index) || checkEntities(text, vocab, ticker) || checkQuote(text, grams) ||
       (o.ground ? null : checkHouse(text, index)) || checkAttribution(text, ids, index) || (o.ground ? checkGrounding(text, ids, index) : null);
-    const sentenceFault = (s) => checkNumbers(masked(s), facts(c.ids), index) || checkEntities(s, vocab, ticker) || checkQuote(s, grams) ||
+    const sentenceFault = (s) => flaggedIn(s) || checkNumbers(masked(s), facts(c.ids), index) || checkEntities(s, vocab, ticker) || checkQuote(s, grams) ||
       (o.ground ? null : checkHouse(s, index));
     const failure = run(t.text, c.ids);
     if (failure && trim && TRIMMABLE.has(failure.why)) {

@@ -1,6 +1,6 @@
-import { askModels } from "../shared/flows-ai.js";
+import { askModels, decide } from "../shared/flows-ai.js";
 import {
-  AI_REJECT_SLOTS, AI_RETAIN_DAYS, guardOutcome, tokenOf, transportOutcome, foldCounters, isWordingFailure,
+  AI_REJECT_SLOTS, AI_RETAIN_DAYS, decisionOutcome, guardOutcome, tokenOf, transportOutcome, foldCounters, isWordingFailure,
 } from "../shared/flows-ai-broker.js";
 
 const OUTCOME_SQL =
@@ -65,6 +65,15 @@ export async function aiCall(env, deps, request) {
   const transport = transportOutcome(said);
   if (transport !== null) await finish(transport.outcome, transport.reason, "");
   return { ...said, call };
+}
+
+export async function aiDecide(env, deps, { surface, model, request, deadlineMs, keep }) {
+  const started = deps.now();
+  const said = await decide(deps.ai(), model, request, { deadlineMs, keep });
+  const call = { surface, model, ms: Math.max(0, Math.round(deps.now() - started)) };
+  const out = decisionOutcome(said);
+  await record(env, deps, call, out.outcome, out.reason, out.outcome === "unparsable" ? tokenOf(said.at) : "");
+  return said;
 }
 
 export async function readAiBlock(env, deps, { days = 1 } = {}) {

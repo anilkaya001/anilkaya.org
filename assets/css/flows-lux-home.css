@@ -237,8 +237,20 @@
 .flows-body[data-lux="1"] .hx-n-f { display: inline-block; white-space: pre; }
 .flows-body[data-lux="1"] .hx-n-a { grid-area: a; color: var(--label-3); font: var(--lx-f-label); line-height: 17px; font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .hx-n-w { display: contents; }
-.flows-body[data-lux="1"] .hx-n-s { display: none; color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .hx-n-s { display: none; gap: 8px; color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .hx-n-s > b { color: var(--label-2); font-weight: 500; }
+.flows-body[data-lux="1"] .hx-n:has(> .hx-n-l) { grid-template: "m h a" auto "m l l" auto / 20px minmax(0, 1fr) auto; }
+.flows-body[data-lux="1"] .hx-n-a > .hx-n-k { display: block; color: var(--label-3); font: var(--lx-f-micro); line-height: 17px; text-align: right; }
+.flows-body[data-lux="1"] .hx-n-a > time { display: block; text-align: right; }
+.flows-body[data-lux="1"] .hx-n-l { grid-area: l; display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 3px; color: var(--label-2); font: var(--lx-f-label); line-height: 16px; }
+.flows-body[data-lux="1"] .hx-n-ls { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flows-body[data-lux="1"] .hx-n-lt, .flows-body[data-lux="1"] .hx-n-lk { display: none; flex: none; color: var(--label-3); }
+.flows-body[data-lux="1"] .hx-n-lk > b { margin-right: 8px; color: var(--label-2); font-weight: 500; }
+.flows-body[data-lux="1"] .is-told { color: var(--label-3); font-weight: 400; }
+.flows-body[data-lux="1"] .hx-n-p { flex: none; width: 36px; height: 16px; }
+.flows-body[data-lux="1"] li:is([data-kind="story"], [data-kind="unread"]) .hx-n:not(.is-one) .hx-n-h { -webkit-line-clamp: 4; line-clamp: 4; }
+.flows-body[data-lux="1"] li[data-class="major"] .hx-n-h { font-weight: 500; }
+.flows-body[data-lux="1"] li[data-class="minor"] .hx-n-h { color: var(--label-2); }
 .flows-body[data-lux="1"] a.hx-n:hover .hx-n-h { text-decoration: underline; text-decoration-color: var(--label-4); text-underline-offset: 3px; }
 .flows-body[data-lux="1"] .hx-n:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--lx-r-cell); }
 
@@ -347,10 +359,16 @@
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-text { max-height: 100%; line-height: 20px; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict[data-lead] .hm-verdict-line { margin-bottom: 5px; font: var(--lx-f-m); line-height: 25px; letter-spacing: -0.01em; }
   .flows-body[data-lux="1"] .hx-n { grid-template: "m h a" 100% / 20px minmax(0, 1fr) 24px; align-items: center; gap: 0 12px; padding: 4px 0; min-height: 20px; }
+  .flows-body[data-lux="1"] .hx-n:has(> .hx-n-l) { grid-template: "m h a" 20px "m l l" 18px / 20px minmax(0, 1fr) 24px; }
+  .flows-body[data-lux="1"] .hx-n-a > .hx-n-k { display: none; }
+  .flows-body[data-lux="1"] .hx-n-l { margin-top: 0; }
+  .flows-body[data-lux="1"] .hx-n-p { width: 72px; }
+  .flows-body[data-lux="1"] .hx-n-lk { display: block; margin-left: 6px; }
+  .flows-body[data-lux="1"] .hx-n:has(> .hx-n-l) .hx-n-s { display: none; }
   .flows-body[data-lux="1"] .hx-n-w { grid-area: h; display: flex; flex-wrap: wrap; column-gap: 10px; height: 20px; min-width: 0; overflow: hidden; }
   .flows-body[data-lux="1"] .hx-nl > li:first-child .hx-n { padding-top: 4px; }
   .flows-body[data-lux="1"] .hx-n-h { display: block; min-width: 0; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
-  .flows-body[data-lux="1"] .hx-n-s { display: block; flex: none; line-height: 20px; white-space: nowrap; }
+  .flows-body[data-lux="1"] .hx-n-s { display: flex; flex: none; line-height: 20px; white-space: nowrap; }
   .flows-body[data-lux="1"] .hx-n-a { line-height: 20px; text-align: right; }
   .flows-body[data-lux="1"] .hx-n-m { margin: 0; }
   .flows-body[data-lux="1"] .hx-mt { grid-template: "b p v" auto "s p c" auto "x p c" auto / minmax(120px, auto) minmax(0, 1fr) auto; gap: 4px 18px; }
@@ -447,7 +465,7 @@
 .flows-body[data-lux="1"] .hm-sheet > [data-sheet]::before { content: none; }
 .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h { height: 44px; padding: 12px 84px 8px 16px; }
 @media (max-width: 767.98px) {
-  .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h { height: 40px; padding: 10px 52px 10px 16px; }
+  .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h { height: 54px; margin-top: -14px; padding: 24px 52px 10px 16px; touch-action: none; }
 }
 .flows-body[data-lux="1"] .hm-sheet > .hx .hx-to { pointer-events: none; }
 .flows-body[data-lux="1"] .hm-sheet > .hx .hx-to .ui-g { display: none; }
@@ -460,9 +478,17 @@
 .flows-body[data-lux="1"] .hm-sheet .hx-field { flex: none; height: min(320px, 44dvh); }
 .flows-body[data-lux="1"] .hm-sheet .hx-flips { flex: none; }
 .flows-body[data-lux="1"] .hm-sheet .hx-n { grid-template: "m h s a" auto / 20px minmax(0, 1fr) auto minmax(24px, auto); gap: 0 12px; padding: 10px 0; }
+.flows-body[data-lux="1"] .hm-sheet .hx-n:has(> .hx-n-l) { grid-template: "m h s a" auto "m l l l" auto / 20px minmax(0, 1fr) auto minmax(24px, auto); }
+.flows-body[data-lux="1"] .hm-sheet .hx-n-a > .hx-n-k { display: none; }
+.flows-body[data-lux="1"] .hm-sheet .hx-n-l { margin-top: 5px; }
+.flows-body[data-lux="1"] .hm-sheet .hx-n-p { width: 72px; height: 18px; }
+.flows-body[data-lux="1"] .hm-sheet .hx-n-lt { display: block; }
+.flows-body[data-lux="1"] .hm-sheet .hx-n-lk { display: none; }
+.flows-body[data-lux="1"] .hm-sheet .hx-n:has(> .hx-n-l) .hx-n-s { display: flex; }
 .flows-body[data-lux="1"] .hm-sheet .hx-n-w { display: contents; }
 .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h > .ui-mod-t { font: var(--lx-f-s); }
-.flows-body[data-lux="1"] .hm-sheet .hx-n-s { grid-area: s; display: block; line-height: 17px; }
+.flows-body[data-lux="1"] .hm-sheet .hx-n-s { grid-area: s; display: flex; line-height: 17px; }
+.flows-body[data-lux="1"] .hx-n-g { padding: 18px 0 6px; color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .hm-sheet .hx-n-h { display: block; line-height: 17px; white-space: normal; }
 .flows-body[data-lux="1"] .hm-sheet > .hm-verdict { display: block; padding: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .flows-body[data-lux="1"] .hm-sheet:has(> .hm-verdict) { width: min(620px, 92vw); }

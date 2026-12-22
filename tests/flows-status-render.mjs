@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, NOW, RAIL, META, world, serve, opsFor, opsDown, COVERAGE_ROWS } from "./lib/status-world.mjs";
 import { COVERAGE_KEYS, OPS_SWITCHES } from "../server/ops.js";
+import { LIVE_KEYS } from "../shared/flows-live.js";
 import { bootUI } from "./lib/ui-boot.mjs";
 import { KEEPER_PATH, INERT_SOURCE } from "./lib/inert-keeper.mjs";
 
@@ -125,6 +126,12 @@ async function core(page, asked) {
 }
 
 const WORRY = "assets/js/flows-status-worry.js";
+const unnamed = (src) => { const names = /const FEEDS = \{([^}]*)\}/.exec(src)[1]; return Object.keys(LIVE_KEYS).map((k) => k.slice(5)).filter((k) => !new RegExp('(?:^|[ "])' + k + '"?: "[A-Z]').test(names)); };
+{
+  const src = fs.readFileSync(path.join(ROOT, WORRY), "utf8");
+  eq(unnamed(src), [], "every stored feed has its own name on the page");
+  eq(unnamed(src.replace(' changes: "Day changes",', "")), ["changes"], "PLANTED WRONG BUILD: a feed added to the store without a name is found");
+}
 const HELD = { rail: "/api/rt/status", ops: "/api/flows/ops", cover: "/api/flows/ops?part=coverage", hb: "/api/flows/lk?k=heartbeat", meta: "/api/flows/meta", ready: "/api/flows/ready", ai: "/api/flows/ai-usage" };
 const SAID = { rail: "rail", ops: "ops view", cover: "coverage", hb: "heartbeat", meta: "nightly record", ready: "readiness", ai: "model spend" };
 const worryModule = (edits = []) => {
@@ -336,7 +343,7 @@ try {
 
   {
     const { page } = await open(browser, { view: "latency" });
-    eq(flat(await text(page, "#stSay")), "All 12 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
+    eq(flat(await text(page, "#stSay")), "All 13 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
     eq((await rowsOf(page, "lFeeds")).map((r) => [r.nm, r.p5, r.p9]), [["Prices", "1.8 s", "4.9 s"], ["Flagged alerts", "2.3 s", "7.4 s"], ["Dealer gamma", "21.0 s", "50.0 s"], ["Market tide", "31.0 s", "58.0 s"], ["News", "40.0 s", "4 min"]], "the rail topic by topic, alerts and news against the item's own time");
     const rulers = await page.evaluate(() => [...document.querySelectorAll("#lFeeds .lx-tb .lx-tr")].map((n) => { const svg = n.querySelector("svg.lx-mk"); return svg ? svg.querySelectorAll("path").length : 0; }));
     ok(rulers.every((n) => n >= 3), "each with its lag drawn against its own late line: " + rulers.join(" "));
@@ -346,7 +353,7 @@ try {
     ok(bars.length >= 6 && offLine(bars) < 0, "EACH STORED FEED IS A BAR TOWARDS ITS OWN LATE LINE, at its age's share of it: " + JSON.stringify([bars, due.slice(0, bars.length)]));
     const stored = await rowsOf(page, "lStored"), ages = await page.evaluate(() => [...document.querySelectorAll("#lStored .lx-tb .lx-tr")].length);
     ok(stored.length === ages && stored[0].nm === "Funds" && stored[0].ag === "4 min" && stored[0].la === "25 min" && stored[0].be === "5.0 s", "stored feeds, the nearest to late first: " + JSON.stringify(stored[0]));
-    eq(await text(page, "#lStoredMeta"), "all 12 on time", "counted beside the title");
+    eq(await text(page, "#lStoredMeta"), "all 13 on time", "counted beside the title");
     const time = await factsOf(page, "#lFeedsCard");
     eq([time["Last Tier 2 pass"], time["Feed socket"]], ["1 min, 44 calls, 1 failed", "connected, 412,000 messages"], "the last pass and the feed's socket");
     ok(/^(?:\d+ ms|\d+\.\d s) each$/.test(time["This page's reads"]) && /^[+\u2212](?:\d+ ms|\d+\.\d s)$/.test(time["Clock, site less browser"]), "this page's own reads, and the two clocks apart: " + JSON.stringify(time));
@@ -381,7 +388,9 @@ try {
     eq(row("Political filingsfor Oct 8"), { nm: "Political filingsfor Oct 8", sh: "25%", sz: "29.7 KiB", wr: "19:51" }, "one a session behind says so beside its name");
     eq([row("Events calendar"), row("Universe")].map((r) => [r.sh, r.sz]), [["97%", "116.9 KiB"], ["79%", "98.3 KiB"]], "then the fullest, each against its own cap: events against the size its fitter keeps under, the universe against its shedding budget");
     ok(!keys.some((r) => /1\d\d%/.test(r.sh)) && row("Unusual screenno session") !== undefined, "no key reads as over a budget it does not have, and one with no session of its own says so");
-    const shown = keys.length, more = await page.evaluate(() => { const m = document.getElementById("kKeysMore"); return m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0]); });
+    const TALLY = () => { const m = document.getElementById("kKeysMore"); return [document.querySelectorAll("#kKeys .lx-tb > *, #kRest .lx-tb > *").length, m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0])]; };
+    await page.waitForFunction(`(() => { const [a, b] = (${TALLY})(); return a + b === ${N}; })()`, null, { timeout: 5000 }).catch(() => null);
+    const [shown, more] = await page.evaluate(TALLY);
     eq(shown + more, N, "AND WHAT DOES NOT FIT IS COUNTED: " + shown + " shown, " + more + " more");
     eq(await page.evaluate(() => [...document.querySelectorAll("#kNames i")].map((n) => [n.title, n.dataset.s || null])), [["64 boards and focus", null], ["435 read in rotation", null], ["1 cross-section", null], ["2 failed", "bad"], ["168 no card", "none"]], "the universe as one strip, by how each name's card was built, the names with none among them");
     const names = await factsOf(page, "#kNight");
@@ -902,6 +911,19 @@ try {
     const [pn] = await noteOf(p.page);
     ok(/All 7 sources read\./.test(pn), "PLANTED WRONG BUILD, the store failure read as a good answer, shows the false 'All 7 sources read.' that the clean build refuses");
     await p.page.close();
+  }
+
+  {
+    const judgeOf = (page) => page.evaluate(() => { const e = [...document.querySelectorAll("#stEng .st-eng")].find((x) => x.querySelector(".st-eng-n").textContent === "Judge of headlines"); return e ? { chip: e.querySelector(".ds-st").textContent, lines: [...e.querySelectorAll("li")].map((l) => l.textContent) } : null; });
+    const run = async (judge, mutate) => { const r = await open(browser, { map: Object.assign(world(), { "/api/flows/ops": { body: opsFor({ judge }) } }), mutate }), out = { ...(await judgeOf(r.page)), needs: (await needsOf(r.page)).map((x) => x.join(" ")) }; await r.page.close(); return out; }, named = (list) => list.filter((x) => /Judge of headlines/.test(x));
+    const plain = await open(browser), none = await judgeOf(plain.page);
+    await plain.page.close();
+    const well = await run({ at: NOW - 60000, heard: NOW - 240000, left: 2, rows: { "1.a": "s", "2.b": "s", "3.c": "s" } }), silent = await run({ at: NOW - 60000, heard: NOW - 2 * 3600000, wait: NOW - 3600000, left: 9 });
+    eq(none, null, "a judge that is off has no card");
+    ok(well.chip === "answering" && /^Last answer \d\d:\d\d TRT, 4 min(?:utes)? ago$/.test(well.lines[0]) && well.lines[1] === "3 headlines read, 2 waiting" && well.lines.includes("Shown to the owner alone") && well.needs.length > 0 && !named(well.needs).length, "THE JUDGE OF HEADLINES says when it last answered: " + JSON.stringify(well.lines));
+    ok(silent.chip === "silent" && silent.lines.includes("Its marks have left the pages") && named(silent.needs).length === 1 && silent.needs.length === well.needs.length + 1 && named(silent.needs)[0] === "bad Judge of headlines No answer for an hour, so its marks left the pages.", "and one that has had no answer for an hour stands among what needs the owner: " + JSON.stringify([silent.lines, silent.needs]));
+    const planted = await run({ at: NOW - 60000, heard: NOW - 2 * 3600000, wait: NOW - 3600000, left: 9 }, (t, f) => (f === "flows-status-worry.js" ? t.replace('if (judge && judge.status === "stale")', "if (false)") : t));
+    ok(planted.needs.length === well.needs.length && !named(planted.needs).length, "PLANTED WRONG BUILD, a silent judge that nobody is told of, lacks the line the clean build has");
   }
 
   {

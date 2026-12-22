@@ -563,9 +563,9 @@
     const B = document.body, fine = matchMedia("(hover: hover) and (pointer: fine) and (min-width: 1025px)"), edge = document.createElement("i");
     const pinned = () => B.dataset.rail === "pin", has = (name) => B.classList.contains(name);
     const side = (on, p) => { const ui = window.FlowsUI; if (ui && ui.shell && ui.shell.side) ui.shell.side(on, p); };
-    let openT = 0, shutT = 0, spot = "";
-    const at = (e) => e.clientX + "," + e.clientY;
-    const want = (e) => { clearTimeout(openT); if (at(e) === spot) return; spot = ""; if (fine.matches && !pinned() && !has("has-side-open")) openT = setTimeout(() => side(true, true), 240); };
+    let openT = 0, shutT = 0, spot = null;
+    const at = (e) => spot && Math.abs(e.clientX - spot[0]) < 1 && Math.abs(e.clientY - spot[1]) < 1;
+    const want = (e) => { clearTimeout(openT); if (at(e)) return; spot = null; if (fine.matches && !pinned() && !has("has-side-open")) openT = setTimeout(() => side(true, true), 240); };
     const shut = () => {
       clearTimeout(openT);
       clearTimeout(shutT);
@@ -575,7 +575,7 @@
     edge.setAttribute("aria-hidden", "true");
     B.append(edge);
     for (const n of [railB, edge]) { n.addEventListener("pointerenter", want); n.addEventListener("pointerleave", shut); }
-    railB.addEventListener("click", (e) => { spot = at(e); });
+    railB.addEventListener("click", (e) => { spot = [e.clientX, e.clientY]; });
     railS.addEventListener("pointerenter", () => clearTimeout(shutT));
     railS.addEventListener("pointerleave", shut);
     railP.addEventListener("click", () => {
@@ -625,7 +625,7 @@
     const kinds = seek.slice(0, bar).split(" ").slice(0, take(1)[0]).map((id) => { const [r, t, lw] = take(3); return { url: urlOf(style.getPropertyValue("--gl-rim-" + id)), r, t, lw }; });
     const lamps = [0, 1, 2].map(() => take(7)), P = take(16), want = Array.from({ length: P[7] }, () => take(4));
     if (at !== L.length || kinds.some((k) => !k.url)) return null;
-    const SEEK = seek.slice(bar + 1), FLOATS = "dialog, [popover], .ak-dock-panel, .ft-sheet, .ui-pop, .ui-pal", OFF = [-1e6, -1e6, 1, 1], LIMIT = 600000, WAIT = 200, REST = 2000;
+    const SEEK = seek.slice(bar + 1), FLOATS = "dialog, [popover], .ft-sheet, .ui-pop, .ui-pal", OFF = [-1e6, -1e6, 1, 1], LIMIT = 600000, WAIT = 200, REST = 2000;
     const NATIVE = CSS.supports("corner-shape", "superellipse(2)");
     const NAMES = ["uAt", "uBox", "uCurve", "uLens", "uEta", "uTint", "uGrade", "uNestTint", "uNestGrade", "uView", "uBase", "uPool", "uGlow", "uLamp", "uShine", "uEave", "uYard", "uEaveAt", "uYardAt"];
     const BARE = "position:absolute!important;display:block!important;margin:0!important;padding:0!important;border:0!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;background:none!important;transform:none!important;pointer-events:none!important;";

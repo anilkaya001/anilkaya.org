@@ -106,7 +106,14 @@ const newestFirst = (a, b) => {
   return b.createdAtMs - a.createdAtMs;
 };
 
-export function shapeNews(raw, { cap = NEWS_ROWS, requested = NEWS_VENDOR_LIMIT, majorRaw = undefined, names = null } = {}) {
+export const NEWS_REST_CHARS = 320;
+
+export const newsRest = (shaped, rows) => {
+  const held = new Set(rows);
+  return shaped.filter((r) => !held.has(r) && r.createdAtMs !== null).map((r) => [r.createdAtMs, r.headline.slice(0, NEWS_REST_CHARS)]);
+};
+
+export function shapeNews(raw, { cap = NEWS_ROWS, requested = NEWS_VENDOR_LIMIT, majorRaw = undefined, names = null, rest = false } = {}) {
   const wire = unwrapVendorRows(raw);
   const ranked = majorRaw !== undefined || names !== null;
   const majorWire = majorRaw === undefined || majorRaw === null ? [] : unwrapVendorRows(majorRaw);
@@ -157,6 +164,7 @@ export function shapeNews(raw, { cap = NEWS_ROWS, requested = NEWS_VENDOR_LIMIT,
     ordered: true, orderedBy: "createdAt", orderedDesc: true,
 
     ...(ranked ? { keep: "tier-first", tiers, duplicates, sources } : {}),
+    ...(rest ? { rest: newsRest(shaped, rows) } : {}),
     ...(majorRaw !== undefined ? { majorRead: { returned: majorRaw === null ? null : majorWire.length } } : {}),
 
     status: rows.length ? "ok" : (arrived ? "unreadable" : "quiet"),

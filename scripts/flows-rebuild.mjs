@@ -1,5 +1,6 @@
 import { RELATIONS } from "../shared/flows-relations.js";
-import { cardBars, runRelations, universeNames } from "./flows-legs/relations.mjs";
+import { industriesOf } from "../shared/flows-attrib.js";
+import { SPLIT_FUNDS, cardBars, reactsOf, runRelations, universeNames } from "./flows-legs/relations.mjs";
 import { stampNow } from "./flows-legs/stamp.mjs";
 import { publish, readStored, targetRefusal } from "./flows-nightly/store.mjs";
 
@@ -23,7 +24,7 @@ export async function rebuildRelations({ read = readStored, write = publish, now
   if (day(meta) !== session) {
     throw new Error(`the stored universe is for ${session} and the run record for ${day(meta) || "no session"}: a nightly is in progress or did not finish, so nothing is rebuilt`);
   }
-  const names = universeNames(universe);
+  const names = universeNames(universe), stored = (await read("relations")).payload, prior = industriesOf(stored), days = stored && stored.days && stored.days.day === session ? stored.days : null;
   const wanted = [...new Set([RELATIONS.MARKET, ...names.map((n) => n.t)])];
   const bars = new Map();
   const cards = { session: 0, older: 0, absent: 0, failed: 0 };
@@ -37,9 +38,13 @@ export async function rebuildRelations({ read = readStored, write = publish, now
     else cards.older++;
   });
   if (cards.failed) throw new Error(`${cards.failed} of ${wanted.length} card read(s) failed, so nothing is rebuilt: a payload from part of the cards would call the rest unrelated`);
+  await pooled(SPLIT_FUNDS.map((f) => f.t).filter((t) => !wanted.includes(t)), width, async (t) => {
+    const held = cardBars((await read("card:" + t)).payload);
+    if (held && held.bars.length) bars.set(t, held);
+  });
   const built = await runRelations({
     sessionDate: session, generatedAt: now(), universe: names, publish: write,
-    barsFor: async (t) => bars.get(t) || null, fetchBars: null, cap: 0,
+    barsFor: async (t) => bars.get(t) || null, fetchBars: null, cap: 0, industryOf: (t) => prior.get(t) || null, reacts: reactsOf(universe), days,
   });
   return { ...built, session, cards, line: `${built.line}; cards: ${cards.session} of the session, ${cards.older} older, ${cards.absent} without bars` };
 }

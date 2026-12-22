@@ -178,7 +178,11 @@
       if (PHONE.matches) { own.all = true; fill(); return; }
       const { fit, fill: stretch, peek, on, ...rest } = opts;
       void fit; void stretch; void peek; void on;
-      kit.sheet(o.title, o.title, own.rows.length + " rows", (body) => T.table(body, { ...rest, scroll: true }).set(own.rows));
+      kit.sheet(o.title, o.title, own.rows.length + " rows", (body) => {
+        const whole = T.table(body, { ...rest, scroll: true });
+        whole.set(own.rows);
+        if (o.learn) o.learn().then((more) => { if (more && body.isConnected) whole.set(own.rows); });
+      });
     });
     return { root: host, nodes: [inner, more], t, set(rows) { own.rows = rows; fill(); }, paint: () => t.paint() };
   }

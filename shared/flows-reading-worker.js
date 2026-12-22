@@ -3,7 +3,7 @@ import {
 } from "./flows-ai.js";
 import {
   READING_VERSION, READING_MAX_TOKENS, READING_TEMPERATURE, heldTags, readingFallback, readingShape, absentShape, hasSubstance, renderForReading, promptForReading,
-  parseReading, askPick, ASK_QUOTE_RULE, SECTION_CAPS, readIndex, forReading,
+  parseReading, askPick, ASK_QUOTE_RULE, SECTION_CAPS, readIndex, forReading, sentencesOf,
 } from "./flows-reading.js";
 import { vetSlotted, readingSchema } from "./flows-reading-slots.js";
 import { truthRequest, applyTruth } from "./flows-reading-truth.js";
@@ -178,6 +178,17 @@ export function cutAtLength(said) {
 
 const flights = new Map();
 
+export function proseOf(sections) {
+  const list = (x) => (Array.isArray(x) ? x : x ? [x] : []);
+  return ["identity", "now", "drivers", "tensions", "watch"].flatMap((k) => list(sections[k])).filter((s) => s && typeof s.text === "string").flatMap((s) => sentencesOf(s.text));
+}
+
+async function secondLook(deps, sections) {
+  if (typeof deps.flag !== "function") return null;
+  const flagged = await deps.flag(proseOf(sections));
+  return flagged && flagged.size ? flagged : null;
+}
+
 async function checkSentences(deps, sections, dossier) {
   const plain = { ok: true, sections, refused: [], checked: null };
   if (typeof deps.decide !== "function") return plain;
@@ -230,7 +241,9 @@ async function generate({ env, deps, ticker, dossier, tags, fingerprint, started
   }
   const parsed = parseReading(said.text);
   if (parsed === null && cutAtLength(said)) {
-    const kept = salvageReading(said.text, dossier, tags, { shown: prompt.shown, rendered: prompt.user, slots: true });
+    let kept = salvageReading(said.text, dossier, tags, { shown: prompt.shown, rendered: prompt.user, slots: true });
+    const flagged = kept.ok && kept.salvaged ? await secondLook(deps, kept.sections) : null;
+    if (flagged) kept = salvageReading(said.text, dossier, tags, { shown: prompt.shown, rendered: prompt.user, slots: true, flagged });
     if (kept.ok && kept.salvaged && kept.guard) {
       const truth = await checkSentences(deps, kept.sections, dossier);
       if (!truth.ok) {
@@ -262,7 +275,9 @@ async function generate({ env, deps, ticker, dossier, tags, fingerprint, started
     await store("", null, false, said.model, "read:unparsable", []);
     return { stored: "failed", guard: "read:unparsable" };
   }
-  const vet = vetSlotted(parsed, dossier, tags, { shown: prompt.shown, rendered: prompt.user });
+  let vet = vetSlotted(parsed, dossier, tags, { shown: prompt.shown, rendered: prompt.user });
+  const flagged = vet.ok ? await secondLook(deps, vet.sections) : null;
+  if (flagged) vet = vetSlotted(parsed, dossier, tags, { shown: prompt.shown, rendered: prompt.user, flagged });
   if (!vet.ok) {
     const first = vet.refused[0];
     await said.call.settle({ llm: false, guard: "read:refused" }, first ? first.detail || first.why : "");

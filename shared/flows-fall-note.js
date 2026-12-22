@@ -412,7 +412,9 @@ export function fillNote(raw, facts) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function vetNote(text, facts) {
+export const flaggedAs = (flagged, s) => ({ ok: false, why: flagged.get(s), culprit: s.slice(0, 40) });
+
+export function vetNote(text, facts, { flagged = null } = {}) {
   const parsed = parseNote(text);
   const raw = slotKnown(parsed, facts);
   if (raw === null) return { ok: false, why: "unparsable", culprit: "", dropped: [] };
@@ -423,7 +425,7 @@ export function vetNote(text, facts) {
   const kept = [];
   const dropped = [];
   for (const s of sentences) {
-    const v = vetSentence(s, facts);
+    const v = flagged && flagged.has(s) ? flaggedAs(flagged, s) : vetSentence(s, facts);
     if (v.ok) kept.push({ s, used: v.used });
     else dropped.push({ why: v.why, culprit: v.culprit });
   }
@@ -441,7 +443,7 @@ export function vetNote(text, facts) {
   if (out.length > lim.raw) return { ok: false, why: "overlong", culprit: "", dropped };
   const filled = fillNote(out, facts);
   if (filled.length > FALL_NOTE.textMax) return { ok: false, why: "overlong", culprit: "", dropped };
-  return { ok: true, raw: out, text: filled, dropped: dropped.concat(kept.slice(chosen.length).map(() => ({ why: "extra", culprit: "" }))) };
+  return { ok: true, raw: out, text: filled, sentences: kept.map((k) => k.s), dropped: dropped.concat(kept.slice(chosen.length).map(() => ({ why: "extra", culprit: "" }))) };
 }
 
 const LEAD_SAID = Object.freeze({

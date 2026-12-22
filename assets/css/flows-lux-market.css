@@ -1,5 +1,6 @@
 .flows-body[data-flows-page="market"] .flows-main { display: flex; flex-direction: column; }
 .flows-body[data-flows-page="market"] .flows-main > * { max-width: none; }
+.flows-body[data-flows-page="market"] .ui-mod-h a.ui-more { line-height: 24px; text-decoration: none; }
 .mk { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .mk-top { display: flex; flex: none; min-width: 0; }
 .mk-head { display: flex; min-width: 0; }
@@ -164,6 +165,7 @@
 
 .mk-net { position: relative; flex: 1; min-height: 0; margin: 0 -4px -6px; }
 .mk-ct { font-variant-numeric: tabular-nums; }
+.mk-hl { display: block; overflow: hidden; color: var(--label-2); text-overflow: ellipsis; }
 .flows-body[data-lux="1"] .mk-panel .lx-tag { font-size: 13px; }
 .flows-body[data-lux="1"] .mk-panel .lx-tag.is-net { font-size: 20px; }
 .flows-body[data-lux="1"] .nb-tag::before { content: ""; position: absolute; inset: -5px 0; }

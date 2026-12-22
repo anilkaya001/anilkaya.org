@@ -55,8 +55,10 @@
   const ivDays = (chg, iv) => (num(chg) === null || num(iv) === null || !(iv > 0) ? null : chg / (iv / SQRT_YEAR));
   const logMove = (chg) => (num(chg) !== null && chg > -1 ? Math.log1p(chg) : null);
   const signed = (m) => (m < 0 ? MINUS : m > 0 ? "+" : "") + Math.abs(m).toFixed(1);
+  const usual = (m) => F.signed(m, 1);
   const dirOf = (m) => (m > 0 ? "up" : m < 0 ? "dn" : "fl");
   const toneOf = (d) => (d === "up" ? "up" : d === "dn" ? "down" : "mut");
+  const openSign = (x) => x.sure === false;
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const cardKey = (t) => String(t === null || t === undefined ? "" : t).toUpperCase().replace(/[.\-\s]/g, "");
   const tickerHref = (t) => "/flows/ticker/?t=" + encodeURIComponent(String(t).toUpperCase().replace(/[^A-Z0-9.\-]/g, ""));
@@ -69,7 +71,9 @@
     const w = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
     return { lo: Math.max(0, (c - w) / d), hi: Math.min(1, (c + w) / d) };
   }
+  const OWN = () => window.FlowsUI.movesOwn;
   function rarityParts(x) {
+    if (x.own !== undefined) return OWN().rarity(x);
     if (x.sig === null || !(x.sig > 0)) return null;
     const lm = logMove(x.chg);
     if (lm === null) return null;
@@ -88,8 +92,9 @@
     }
     return { level, hits, short, text: "a " + level + "x typical-day move: typical day " + pctText(x.sig) + "; " + how };
   }
-  const whyShort = (x) => { if (x.sig === null || !(x.sig > 0)) return "no typical day"; const lm = logMove(x.chg); return lm === null ? "no move" : Math.abs(lm) < 2 * x.sig ? "under 2x" : "no count"; };
+  const whyShort = (x) => { if (x.own !== undefined) return OWN().whyShort(x); if (x.sig === null || !(x.sig > 0)) return "no typical day"; const lm = logMove(x.chg); return lm === null ? "no move" : Math.abs(lm) < 2 * x.sig ? "under 2x" : "no count"; };
   function rarityWhy(x) {
+    if (x.own !== undefined) return OWN().why(x);
     if (x.sig === null || !(x.sig > 0)) return "No typical day is published for this name.";
     const lm = logMove(x.chg);
     if (lm === null) return "No usable move is published for this name.";
@@ -111,8 +116,8 @@
     if (!Number.isInteger(hits) || hits < 0 || hits > SESSIONS) return { t: x.t, state: "nocount", z, level, hits: null, p: null };
     return { t: x.t, state: "tested", z, level, hits, p: (hits + 1) / (SESSIONS + 1) };
   }
-  function sigRun(rows, q) {
-    const items = rows.map(sigOf);
+  function sigRun(rows, q, of = sigOf) {
+    const items = rows.map((r) => of(r));
     const idx = [];
     items.forEach((it, i) => { if (it.p !== null) idx.push(i); });
     const m = idx.length;
@@ -256,8 +261,8 @@
     return b;
   };
 
-  const VIEWS = Object.freeze(["field", "scales", "sectors"]);
-  const S = { rows: null, known: new Map(), day: null, generatedAt: null, live: null, frozen: false, frozenAt: null, held: [], listHeld: false, dirty: false, model: null, sel: null, view: "field", dir: null, earn: false, sector: "", hit: [], geo: null, hz: null, ahead: null, rdOn: false };
+  const VIEWS = Object.freeze(["field", "scales", "own", "sectors"]);
+  const S = { rows: null, known: new Map(), day: null, generatedAt: null, live: null, frozen: false, frozenAt: null, held: [], listHeld: false, dirty: false, model: null, sel: null, view: "field", dir: null, earn: false, sector: "", hit: [], geo: null, hz: null, ahead: null, rdOn: false, own: null, ownWhy: null, ownRetry: false, ownTimer: 0, ownAsked: 0 };
   const EARN_EVENT = Object.freeze({ reaction: true, unstated: true, after: true, ahead: true, clear: false, undated: false });
   const earn = (r, hz, j) => {
     const st = hz == null || !Number.isInteger(j) ? null : F.earn(r, hz, j);
@@ -313,7 +318,16 @@
   const byA = (a, b) => b.a - a.a || cmp(a.t, b.t);
   const match = (x) => !(S.dir === "up" && !(x.m > 0)) && !(S.dir === "down" && !(x.m < 0)) && !(S.earn && x.event !== true) && !(S.sector && (x.sector || "__none") !== S.sector);
 
+  function ownModel() {
+    const O = OWN(), b = O && S.own, j = !b ? null : b.day === S.day ? 0 : S.hz === null ? null : F.elapsed(S.day, S.ahead, b.day);
+    const all = b ? O.rowsOf(b, S.known, (k) => { const e = earn(k, S.hz, j), ed = num(k.ed); return { ...e, away: e.state === "ahead" && ed !== null ? ed - j : null }; }) : [], sg = sigRun(all, SIG_Q, O ? O.sig : sigOf);
+    all.forEach((x, i) => { x.sg = sg.items[i]; });
+    return { own: b || null, live: null, j, sg, rows: all, sectors: [], all, by: new Map(all.map((x) => [x.t, x])), plotted: all, pins: [], dom: { xmax: 3, ymax: 3 }, day: b && SCENE ? O.usual(all, SCENE.reading) : null, capMax: 0 };
+  }
+
+  const shown = () => (S.view === "own" && !S.own && S.ownWhy ? "field" : S.view);
   function model() {
+    if (shown() === "own") return ownModel();
     const live = S.live;
     const rows = live ? live.rows : S.rows;
     const j = live ? live.j : 0;
@@ -336,26 +350,33 @@
   const filtered = () => Boolean(S.dir || S.earn || S.sector);
   const secName = (k) => (k === "__none" ? NO_SECTOR : k);
 
+  const stampOwn = (b) => (b ? "Session " + fday(b.day) + (b.live ? " · " + F.time(b.readAt) : " · at the close") : "Session " + (S.day ? fday(S.day) : DASH));
   function paintHead(M) {
     const readAt = S.generatedAt;
     const read = readAt && F.trtDay(readAt) ? fday(F.trtDay(readAt)) + " " + F.time(readAt) : DASH;
-    const text = (M.live ? "Live roster, session " + fday(M.live.session) : "Session " + (S.day ? fday(S.day) : DASH) + " · read " + read) + (S.frozen ? " · Frozen at " + F.time(S.frozenAt) : "");
+    const text = (shown() === "own" ? stampOwn(M.own) : M.live ? "Live roster, session " + fday(M.live.session) : "Session " + (S.day ? fday(S.day) : DASH) + " · read " + read) + (S.frozen ? " · Frozen at " + F.time(S.frozenAt) : "");
     const stamp = $("mvStamp");
-    if (stamp.textContent !== text) stamp.textContent = text;
+    if (stamp.textContent !== text) stamp.replaceChildren(...text.split(/(?= · )/).map((t) => el("span", "", t)));
     stamp.title = S.frozen ? FROZEN_LINE : "";
     statusEl.textContent = M.all.length ? "Measured " + M.all.length + " names." + (S.frozen ? " " + FROZEN_LINE : "") : "No name could be measured.";
   }
 
   function paintLead(M) {
     const d = M.day, say = $("mvSay"), b = (t) => el("b", "", t);
-    const bits = !d ? ["No name could be measured."]
-      : [b(F.int(d.two.up + d.two.down) + " of " + F.int(d.n) + " names"), " moved past two implied days; options priced ", b(F.int(d.two.want)), "."];
+    const mine = shown() === "own", none = S.view === "own" && !mine, bits = none ? [S.ownWhy, ...(S.ownRetry ? [" ", link("Retry", null, () => loadOwn(true))] : []), ...(d ? [" Below, every move in its implied day."] : [])] : !d ? [mine ? "Reading the split of every name." : "No name could be measured."]
+      : [b(F.int(d.two.up + d.two.down) + " of " + F.int(d.n) + " names"), mine ? " moved past two usual days on their own; an ordinary day has " : " moved past two implied days; options priced ", b(F.int(d.two.want)), "."];
     const text = bits.map((x) => (typeof x === "string" ? x : x.textContent)).join("");
     if (say.textContent !== text) say.replaceChildren(...bits);
     const box = $("mvFacts");
     box.hidden = !d;
     if (!d) return;
-    const rows = [
+    const rows = M.own ? [
+      [M.own.market.t, pct(M.own.market.chg / 1e4), "The market\u2019s move over the same time"],
+      ["Beyond three", F.int(d.three.up + d.three.down) + (d.three.want < 1 ? "" : ", usual " + F.int(d.three.want)), "Names more than three usual days from flat on their own, against an ordinary day of their year"],
+      ["Median", usual(d.median), "The middle name\u2019s own part, in its own usual days"],
+      ["Rose", F.int(d.up), "Names up on their own"],
+      ["Fell", F.int(d.down), "Names down on their own"],
+    ] : [
       ["Against priced", F.px(d.rms, 2) + "×", "Root mean square of every move in implied days; 1.00 is what options priced"],
       ["Beyond three", F.int(d.three.up + d.three.down) + (d.three.want < 1 ? "" : ", priced " + F.int(d.three.want)), "Names more than three implied days from flat, against the count options priced"],
       ["Median", signed(d.median), "The middle name, in implied days"],
@@ -387,28 +408,31 @@
   }
 
   const howOf = (x) => { const r = rarityParts(x); return r ? r.short : null; };
-  const lightSaid = (x) => x.t + " " + SHAPE[dirOf(x.m)] + " " + pct(x.chg) + " · " + signed(x.m) + " implied days" + (howOf(x) ? " · " + howOf(x) + " sessions" : "") + (x.event ? " · " + tagShort(x) : "");
+  const lightSaid = (x) => x.own !== undefined ? x.t + " " + SHAPE[dirOf(x.m)] + " " + F.pct(x.own, 2, true) + " on its own" + (openSign(x) ? ", sign not decided" : "") + " · " + usual(x.m) + " usual days" + (howOf(x) ? " · " + howOf(x) + " sessions" : "") + (x.event ? " · " + tagShort(x) : "") : x.t + " " + SHAPE[dirOf(x.m)] + " " + pct(x.chg) + " · " + signed(x.m) + " implied days" + (howOf(x) ? " · " + howOf(x) + " sessions" : "") + (x.event ? " · " + tagShort(x) : "");
 
   let field = null;
+  const makeField = () => SCENE.field($("mvField"), { read: readField, pick: (id) => select(id, { now: true, open: true }) });
   function readField(id) {
     const x = id && S.model ? S.model.by.get(id) : null, m = $("mvHeroM"), text = x ? lightSaid(x) : LEGEND();
     if (m.textContent !== text) m.textContent = text;
     m.classList.toggle("is-read", Boolean(x));
     if (x && document.activeElement === $("mvField")) $("mvFieldSaid").textContent = text;
   }
-  const LEGEND = () => (NARROW.matches ? (S.view === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "a light a name; hollow ones report soon and are not counted" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
+  const LEGEND = () => shown() === "own" ? (NARROW.matches ? "curve: their year\u2019s own days" : "each move less its market and group parts" + (W ? "; hollow, a report within " + W.n + " sessions" : "") + "; grey, no sign decided") : (NARROW.matches ? (shown() === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "a light a name; hollow ones report soon and are not counted" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
 
   function paintHero(M) {
-    const v = S.view;
+    const v = shown();
     $("mv").dataset.view = v;
-    for (const [id, on] of [["mvField", "field"], ["mvPlot", "scales"], ["mvSecBox", "sectors"]]) $(id).hidden = v !== on;
-    $("mvHeroT").textContent = v === "scales" ? "Two scales" : v === "sectors" ? "Sectors" : "Every name";
+    for (const [id, on] of [["mvField", v === "own" ? "own" : "field"], ["mvPlot", "scales"], ["mvSecBox", "sectors"]]) $(id).hidden = v !== on;
+    $("mvHeroT").textContent = v === "own" ? "On its own" : v === "scales" ? "Two scales" : v === "sectors" ? "Sectors" : "Every name";
     readField(null);
     const lit = filtered() ? M.all.filter(match).length : M.all.length, one = S.sector && v !== "scales" ? M.sectors.find((r) => r.key === S.sector) : null;
     $("mvCount").textContent = v === "scales" ? M.plotted.filter(match).length + " of " + M.plotted.length + " shown" : filtered() ? F.int(lit) + " of " + plural(M.all.length, "name", "names") + " lit" + (one && one.median !== null ? " · median " + signed(flatten(one.median)) : "") : plural(M.all.length, "name", "names");
-    if (v === "field") {
+    if (v === "own") paintOwn(M);
+    else if (v === "field") {
       if (!SCENE) return;
-      if (!field) field = SCENE.field($("mvField"), { read: readField, pick: (id) => select(id, { now: true, open: true }) });
+      $("mvField").setAttribute("aria-label", FIELD_SAID);
+      if (!field) field = makeField();
       field.set(M.all.map((x) => ({ id: x.t, z: x.m, cap: x.cap, event: x.event === true, lit: match(x), move: pct(x.chg), mult: signed(x.m) + "×", how: howOf(x) || signed(x.m) + "×" })), M.day);
       field.select(S.sel);
     } else if (v === "scales") drawPlot();
@@ -417,19 +441,29 @@
     paintFoot(M);
   }
 
+  const FIELD_SAID = $("mvField").getAttribute("aria-label");
+  function paintOwn(M) {
+    if (!SCENE) return;
+    $("mvField").setAttribute("aria-label", "Every name along one axis of its own usual days, after its market and group parts. Arrow keys move from name to name, Enter reads one.");
+    if (!field) field = makeField();
+    field.set(M.all.map((x) => ({ id: x.t, cap: x.cap, z: x.m, sure: x.sure, lit: match(x), event: x.event === true, move: F.pct(x.own, 1, true), mult: usual(x.m) + "×", how: howOf(x) || usual(x.m) + "×" })), M.day, { curve: M.own ? OWN().curve(M.own.year) : null, note: "their year\u2019s own days", want: "usually ", grow: true });
+    field.select(S.sel);
+  }
+
   function paintFoot(M) {
     const off = M.all.length - M.plotted.length, notes = [];
+    if (M.own) { const few = M.own.t.length - M.all.length; if (few > 0) notes.push(plural(few, "name is", "names are") + " not split: too few of the group priced, or no price."); }
     if (S.view === "scales") {
       const { xmax, ymax } = M.dom, clipped = M.plotted.filter((x) => Math.abs(x.z) > xmax || x.a > ymax).length;
       if (off > 0) notes.push(plural(off, "name has", "names have") + " no typical day and " + (off === 1 ? "is" : "are") + " listed only.");
       if (clipped > 0) notes.push(plural(clipped, "name is", "names are") + " beyond the axis, drawn at the edge.");
       if (!(M.capMax > 0)) notes.push("No market cap is published, so every dot is the smallest size.");
     }
-    if (S.held.length) notes.push(plural(S.held.length, "name is", "names are") + " left out for a doubtful previous-close IV: " + S.held.slice(0, 5).join(", ") + (S.held.length > 5 ? " and " + (S.held.length - 5) + " more" : "") + ".");
+    if (S.held.length && !M.own) notes.push(plural(S.held.length, "name is", "names are") + " left out for a doubtful previous-close IV: " + S.held.slice(0, 5).join(", ") + (S.held.length > 5 ? " and " + (S.held.length - 5) + " more" : "") + ".");
     if (S.hz === null) notes.push(NO_HORIZON);
     else if (M.j === null) notes.push(STALE_HORIZON);
     else if (!S.rdOn) notes.push(NO_RD);
-    notes.push(M.sg.m ? "Corrected for " + F.int(M.sg.m) + " names, " + M.sg.flagged + " of " + plural(M.sg.tested, "large move", "large moves") + (M.sg.flagged === 1 ? " stands out." : " stand out.") : SIG_FOOT_NONE);
+    notes.push(M.own && M.sg.m && !M.sg.tested ? "Outside a report, no name moved two usual days." : M.sg.m ? "Corrected for " + F.int(M.sg.m) + " names, " + M.sg.flagged + " of " + plural(M.sg.tested, "large move", "large moves") + (M.sg.flagged === 1 ? " stands out." : " stand out.") : SIG_FOOT_NONE);
     const f = $("mvFnote"), text = notes.join(" ");
     if (f.textContent !== text) f.textContent = text;
   }
@@ -531,22 +565,25 @@
 
   const nameSaid = (x) => {
     const dir = dirOf(x.m), rr = rarityParts(x);
+    if (x.own !== undefined) return x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + usual(x.m) + " usual days on its own, " + F.pct(x.own, 2, true) + " in a day of " + F.pct(x.chg, 2, true) + ". " + (openSign(x) ? "Its sign is not decided. " : "") + (rr ? rr.text.charAt(0).toUpperCase() + rr.text.slice(1) + "." : rarityWhy(x)) + (x.event ? " " + tagText(x) + "." : "");
     return x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + signed(x.m) + " implied days, " + pct(x.chg) + " on the day. " + (rr ? "Days like this: " + rr.text + "." : rarityWhy(x)) + (x.event ? " " + tagText(x) + "." : "");
   };
   const lineOf = (t) => { const c = closes.get(t); return c && c.c ? { values: c.c.slice(-42) } : null; };
 
-  const nameCols = (all) => (w) => {
-    const { cell, put, why } = T;
-    const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : signed(v), v === null ? null : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
+  const counted = (rows) => shown() !== "own" || rows.some((r) => rarityParts(r) !== null);
+  const nameCols = (all, often = true) => (w) => {
+    const { cell, put, why } = T, own = shown() === "own";
+    const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : (o.print || signed)(v), v === null ? null : openSign(r) ? "mut" : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
     return [
       { k: "i", t: "", min: all ? 32 : 20, w: all ? "32px" : "20px", p: 6, f: (n, r, c) => put(n, String(c.i + 1)) },
       w < 290 ? cell.name({ min: 76, fr: 1.7, firm: false }) : cell.name({ min: 132, fr: 1.7 }),
       all ? null : cell.spark((r) => lineOf(r.t), { t: "42 sessions", p: 5, min: 84, fr: 1 }),
-      { k: "chg", t: "Day", min: 58, by: (r) => num(r.chg), f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) },
-      cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)", lim: 5 }),
-      { ...sided("m", "Implied days", 66, 0, (r) => r.m), said: "The move over the move options priced for one day" },
-      sided("td", "Typical days", 66, 4, (r) => r.z, { none: "No typical day is published for this name.", said: "The move over the name's own ordinary daily move" }),
-      { k: "how", t: "How often", min: 102, p: 1, by: (r) => { const q = rarityParts(r); return q ? q.hits : null; }, first: "asc", said: "Sessions like this in the last year, for this name", f: (n, r) => { const q = rarityParts(r); put(n, q ? q.short : DASH + " " + whyShort(r)); n.classList.toggle("is-none", !q); why(n, q ? q.text : rarityWhy(r)); } },
+      { k: "chg", t: "Day", min: 58, p: own ? 2 : 0, by: (r) => num(r.chg), f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) },
+      own ? { k: "own", t: "On its own", min: 74, by: (r) => Math.abs(r.own), f: (n, r) => { put(n, F.pct(r.own, 2, true), openSign(r) ? "mut" : toneOf(dirOf(r.own))); why(n, openSign(r) ? "Within \u00b1" + F.pct(r.span, 2) + ", so its sign is not decided." : null); }, said: "The move less its market part and its group part" } : cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)", lim: 5 }),
+      own ? { ...sided("m", "Usual days", 66, 0, (r) => r.m, { print: usual }), said: "The own part over the name\u2019s usual day on its own" } : { ...sided("m", "Implied days", 66, 0, (r) => r.m), said: "The move over the move options priced for one day" },
+      own ? null : sided("td", "Typical days", 66, 4, (r) => r.z, { none: "No typical day is published for this name.", said: "The move over the name's own ordinary daily move" }),
+      own ? { k: "rng", t: "Range", min: 62, p: often ? 6 : 1, by: (r) => num(r.span), f: (n, r) => put(n, r.span === null ? null : "\u00b1" + F.pct(r.span, 2), "mut"), said: "What the fitted beta and loading leave open, nineteen times in twenty" } : null,
+      !often ? null : { k: "how", t: "How often", min: 102, p: 1, by: (r) => { const q = rarityParts(r); return q ? q.hits : null; }, first: "asc", said: "Sessions like this in the last year, for this name", f: (n, r) => { const q = rarityParts(r); put(n, q ? q.short : DASH + " " + whyShort(r)); n.classList.toggle("is-none", !q); why(n, q ? q.text : rarityWhy(r)); } },
       { k: "ev", t: "Report", min: 84, p: 2, by: (r) => (r.away === null ? null : r.away), first: "asc", f: (n, r) => { put(n, tagShort(r) || "clear"); n.classList.toggle("is-none", r.event !== true); why(n, r.event === true ? tagText(r) : W ? "No report within " + W.n + " sessions" : NO_HORIZON); } },
       { k: "sec", t: "Sector", l: true, min: 150, p: 7, by: (r) => r.sector, first: "asc", f: (n, r) => put(n, r.sector || NO_SECTOR) },
     ].filter((c) => c && (c.k !== "ev" || S.earn));
@@ -562,9 +599,10 @@
   function paintNames() {
     const M = S.model, host = $("mvNow");
     if (!M) return;
-    const rows = lists(M).now, sig = [S.earn, WIDE.matches].join();
+    const rows = lists(M).now, own = shown() === "own", often = counted(rows), sig = [S.earn, WIDE.matches, own, often].join();
     $("mvNowH").textContent = S.earn ? "Around a report" : "Largest moves";
-    note(rows.length ? "" : S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.");
+    if (own && !S.earn) $("mvNowH").textContent = "On their own";
+    note(rows.length ? "" : own && !M.own ? "Reading the split of every name." : S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.");
     host.hidden = !rows.length;
     host.style.height = NARROW.matches && rows.length ? 24 + 44 * Math.min(rows.length, 8) + "px" : "";
     if (!T) {
@@ -575,8 +613,8 @@
       host.replaceChildren();
       made.sig = sig;
       made.table = T.table(host, {
-        label: "Largest moves in implied days", cols: nameCols(false), key: (r) => r.t, sorts: true, said: nameSaid, on: (r) => r.t === S.sel,
-        pick: (r) => select(r.t, { now: true, open: true }), peek: (r) => { if (field && S.view === "field") field.look(r ? r.t : null); },
+        label: own ? "Largest own moves in usual days" : "Largest moves in implied days", cols: nameCols(false, often), key: (r) => r.t, sorts: true, said: nameSaid, on: (r) => r.t === S.sel,
+        pick: (r) => select(r.t, { now: true, open: true }), peek: (r) => { if (field && (S.view === "field" || S.view === "own")) field.look(r ? r.t : null); },
         fit: footer,
       });
     }
@@ -605,7 +643,7 @@
     dlg.addEventListener("close", () => dlg.remove());
     document.querySelector(".flows-main").append(dlg);
     dlg.showModal();
-    T.table(host, { label: "Every name in this list", cols: nameCols(true), key: (r) => r.t, sorts: true, scroll: true, said: nameSaid, pick: (r) => { dlg.close(); select(r.t, { now: true, open: true }); } }).set(rows);
+    T.table(host, { label: "Every name in this list", cols: nameCols(true, counted(rows)), key: (r) => r.t, sorts: true, scroll: true, said: nameSaid, pick: (r) => { dlg.close(); select(r.t, { now: true, open: true }); } }).set(rows);
   }
 
   function wantCloses(rows) {
@@ -728,8 +766,8 @@
       cards.set(t, { state: "pending" });
       get("/api/flows/card?t=" + encodeURIComponent(cardKey(t))).then((body) => {
         if (!body) return;
-        const cf = cardFields(body);
-        cards.set(t, cf ? { state: "ok", cf } : { state: "absent" });
+        const cf = cardFields(body), judge = typeof body.judge === "object" ? body.judge : null;
+        cards.set(t, cf ? { state: "ok", cf, judge } : { state: "absent", page: body.lite === true, judge });
       }).catch((err) => cards.set(t, { state: "failed", reason: "The Flows card for " + t + " could not be read (" + (err && err.message ? err.message : "request failed") + "). The move above is unaffected." }))
         .then(() => { if (S.sel === t) renderSel(); });
     };
@@ -737,8 +775,8 @@
   }
 
   function yearPlot(host, x, cf) {
-    const c = cf.closes, vs = c.map((r) => r[1]), last = vs[vs.length - 1], prev = vs[vs.length - 2], day = x.iv / SQRT_YEAR, tone = toneOf(dirOf(x.m));
-    const own = S.live === null && cf.asOf === S.day, lo0 = own ? prev * (1 - day) : null, hi0 = own ? prev * (1 + day) : null;
+    const c = cf.closes, vs = c.map((r) => r[1]), last = vs[vs.length - 1], prev = vs[vs.length - 2], day = x.iv / SQRT_YEAR, tone = toneOf(dirOf(x.own === undefined ? x.m : last - prev));
+    const own = x.iv > 0 && S.live === null && cf.asOf === S.day, lo0 = own ? prev * (1 - day) : null, hi0 = own ? prev * (1 + day) : null;
     host.dataset.n = c.length;
     host.setAttribute("role", "img");
     host.setAttribute("aria-label", "Closes for " + x.t + " over " + c.length + " sessions, from " + F.px(vs[0]) + " to " + F.px(last) + (own ? "; options priced the last day from " + F.px(lo0) + " to " + F.px(hi0) : "") + ".");
@@ -782,11 +820,26 @@
     return box;
   }
 
+  function ownBox(x) {
+    const box = el("div", "mv-parts"), own = x.bp.own;
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Parts of the move");
+    for (const [k, label, v, extra] of [["market", "Market and group", x.bp.chg - own, ""], ["name", "Its own", own, x.span === null ? "" : "± " + F.px(x.span * 100, 2)]]) {
+      const c = el("span", "lx-cell mv-pt"), b = el("b", "", F.pct(v / 1e4, 2, true));
+      c.dataset.k = k;
+      b.dataset.tone = k === "name" && openSign(x) ? "mut" : toneOf(dirOf(v));
+      c.append(el("span", "", label), b);
+      if (extra) c.append(el("em", "", extra));
+      box.append(c);
+    }
+    return box;
+  }
+
   function sigLine(x) {
     const g = x.sg;
     if (g.state === "tested") return g.flag ? SIG_FLAGGED_LINE : SIG_PLAIN_LINE;
     if (g.state === "event") return x.state === "unstated" ? UNSTATED_UNTESTED : x.state === "reaction" || x.state === "after" ? REPORTED_UNTESTED : untestedText();
-    return SIG_REASONS[g.state];
+    return x.own !== undefined && g.state === "below" ? OWN().BELOW : SIG_REASONS[g.state];
   }
 
   function pairs(rows) {
@@ -825,20 +878,30 @@
     head.replaceChildren(...bits);
   }
 
+  const REPORTED = Object.freeze(["reaction", "after", "unstated"]);
+  function storyOf(x, e) {
+    const judge = e && e.judge;
+    if (!judge || !UI.defer || !document.querySelector('i[data-defer="story"]')) return null;
+    const T = window.FlowsUI.story;
+    if (T) return T.beside(judge, { session: S.live ? S.live.session : S.day, past: Math.abs(x.m) > 1, report: REPORTED.includes(x.state), href: e.state === "ok" || e.page ? tickerHref(x.t) + "#m-news" : null });
+    UI.defer("story").then(() => window.FlowsUI.story && window.FlowsUI.story.styled).then(() => { if (!window.FlowsUI.story || S.sel !== x.t) return; delete $("mvDetail").dataset.key; renderSel(); });
+    return null;
+  }
+
   function renderSel() {
     const box = $("mvDetail"), M = S.model, x = M && S.sel ? M.by.get(S.sel) : null;
     if (!x) { $("mvCardH").replaceChildren($("mvCardT")); $("mvCardT").textContent = "The name"; delete $("mvCardH").dataset.t; box.replaceChildren(el("p", "mv-empty", "Select a name to read its move.")); return; }
     const rr = rarityParts(x), iday = x.iv > 0 ? x.iv / SQRT_YEAR : null, e = cards.get(x.t), cf = e && e.state === "ok" ? e.cf : null, tone = toneOf(dirOf(x.m));
-    const key = JSON.stringify([x.t, x.chg, x.iv, x.sig, x.f2, x.f3, x.state, x.sg.state, x.sg.adj, x.sg.flag, e ? e.state : 0, S.live ? S.live.session : "", M.sg.m]);
+    const key = JSON.stringify([shown() === "own", x.own, x.t, x.chg, x.iv, x.sig, x.f2, x.f3, x.state, x.sg.state, x.sg.adj, x.sg.flag, e ? e.state : 0, S.live ? S.live.session : "", M.sg.m]);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     cardHead(x);
     const lead = el("div", "mv-dl"), n = el("span", "mv-ds");
     n.append(L ? L.fig(pct(x.chg), { size: "l", tone: tone === "mut" ? null : tone }) : el("b", "", pct(x.chg)));
-    const both = el("span", "mv-dn"), imp = el("span", "lx-pair"), typ = el("span", "lx-pair"), parts = partsBox(peerParts(M.rows, x.t));
-    imp.append(el("b", "", signed(x.m)), " implied days");
-    typ.append(el("b", "", x.z !== null ? signed(x.z) : DASH), x.z !== null ? " typical days" : " no typical day");
-    both.append(imp, typ);
+    const mine = x.own !== undefined, both = el("span", "mv-dn"), imp = el("span", "lx-pair"), typ = el("span", "lx-pair"), parts = mine ? ownBox(x) : partsBox(peerParts(M.rows, x.t));
+    imp.append(el("b", "", (mine ? usual : signed)(x.m)), mine ? " usual days on its own" : " implied days");
+    if (!mine) typ.append(el("b", "", x.z !== null ? signed(x.z) : DASH), x.z !== null ? " typical days" : " no typical day");
+    both.append(...(mine ? [imp] : [imp, typ]));
     lead.append(n, both);
     if (parts) lead.append(parts);
     const chart = el("div", "mv-year lx-plot"), out = [lead, chart];
@@ -847,10 +910,13 @@
     else if (e.state === "failed") { const p = el("p", "mv-wait", e.reason + " "), b = link("Retry", null, () => { cards.delete(x.t); loadCard(x.t, true); renderSel(); }); b.id = "mvRetry"; p.append(b); chart.append(p); }
     else if (e.state === "absent") chart.append(el("p", "mv-wait", x.t + " has no Flows card, so no closes or context are shown."));
     else if (cf.closes.length < 2) chart.append(el("p", "mv-wait", "The card holds fewer than two closes."));
+    const told = storyOf(x, e);
+    if (told) out.push(told);
     const none = !e || e.state === "pending" ? "reading" : e.state === "failed" ? "not read" : "no card";
     out.push(pairs([
+      mine ? ["Usual day alone", x.m ? F.pct(Math.abs(x.own / x.m), 2) : DASH, "1.4826 times the median distance of its own part from its median, over the fitted year", "usual"] : null,
       ["Implied day", iday !== null ? pctText(iday) : DASH, "Prior-close 30-day IV over the square root of 252. " + CAPTION],
-      ["Typical day", x.sig !== null ? pctText(x.sig) : dashWhy("none"), "1.4826 times the median distance of the year's daily moves from their median"],
+      mine ? null : ["Typical day", x.sig !== null ? pctText(x.sig) : dashWhy("none"), "1.4826 times the median distance of the year's daily moves from their median"],
       ["Agreement", cf ? (cf.conviction === null ? dashWhy("not ranked") : cf.conviction + " of 100") : dashWhy(none), "How far the score's families agree", "agr"],
       ["IV percentile", cf ? (cf.ivRank === null ? dashWhy("not published") : String(cf.ivRank)) : dashWhy(none), "Where the 30-day level stood in the past year"],
       ["Dealer γ book", cf ? cf.gammaBook || dashWhy("not published") : dashWhy(none), "On the feed's convention: dealers long calls, short puts", "book"],
@@ -933,9 +999,37 @@
   }
 
   function setView(v) {
+    const own = v === "own" || S.view === "own";
     S.view = v;
     keep({ view: v === "field" ? "" : v });
-    if (S.model) { paintFilters(S.model); paintHero(S.model); }
+    if (v === "own") loadOwn(false); else clearTimeout(S.ownTimer);
+    if (S.model && own) paint(); else if (S.model) { paintFilters(S.model); paintHero(S.model); }
+  }
+
+  function planOwn(wait) {
+    clearTimeout(S.ownTimer);
+    if (S.view !== "own" || document.hidden || !OWN()) return;
+    const w = wait || OWN().due(S.own, Date.now(), Boolean(UI.freshness.market().open));
+    if (w !== null) S.ownTimer = setTimeout(() => loadOwn(true), w);
+  }
+
+  function loadOwn(again) {
+    if (S.own && !again) { planOwn(); return; }
+    S.ownAsked = Date.now();
+    UI.defer("own", { when: "now" }).then(() => get("/api/flows/relations?own=1")).then((b) => {
+      if (!b) return;
+      const why = OWN().lack(b);
+      S.ownWhy = why;
+      S.ownRetry = false;
+      if (!why) S.own = b;
+      if (!why && b.live) UI.freshness({ readAt: b.readAt, live: true, source: "changes" });
+      if (S.view === "own") request();
+      planOwn();
+    }).catch(() => {
+      if (!S.own) { S.ownWhy = "The split of every name could not be read."; S.ownRetry = true; }
+      if (S.view === "own") request();
+      planOwn(60000);
+    });
   }
 
   function holding() { return S.frozen || S.listHeld; }
@@ -943,7 +1037,8 @@
   function paint() {
     S.model = model();
     const M = S.model;
-    if (!S.sel || !M.by.has(S.sel)) {
+    if (S.view === "own" && !S.own && !S.ownAsked) loadOwn(false);
+    if (shown() === "own" ? M.all.length && !M.by.has(S.sel) : !S.sel || !M.by.has(S.sel)) {
       const L = lists(M), top = L.now.find((x) => x.z !== null) || L.apart.find((x) => x.z !== null) || M.plotted[0] || L.now[0] || L.apart[0] || null;
       S.sel = top ? top.t : null;
     }
@@ -985,7 +1080,7 @@
   }
 
   function openInfo() {
-    $("mvInfoB").replaceChildren(...[
+    $("mvInfoB").replaceChildren(...(OWN() ? [OWN().INFO.join(" ")] : []).concat([
       "Implied days, also written IV-days: the move divided by the implied day. The implied day is prior-close 30-day IV over the square root of 252. " + LINE,
       "The curve is the bell options would give if every move were one draw from its own implied day. Lights above it are more names than options priced. Names move together, so one day can sit far from the curve.",
       "Typical days: the move over the name's ordinary daily move. A typical day is the name's ordinary daily move over 252 sessions. It uses the median, so one wild day barely moves it.",
@@ -995,7 +1090,7 @@
       SIG_INFO_SENTENCES.join(" "),
       PARTS_SENTENCES.join(" "),
       "Sectors: each one's median move in implied days, and its names past two.",
-    ].map((t) => el("p", "", t)));
+    ]).map((t) => el("p", "", t)));
     $("mvInfoDlg").showModal();
     $("mvInfoX").focus();
   }
@@ -1006,9 +1101,11 @@
     return b;
   }
 
+  document.addEventListener("visibilitychange", () => { if (S.view !== "own") return; if (document.hidden) { clearTimeout(S.ownTimer); return; } const w = OWN() ? OWN().due(S.own, Date.now(), Boolean(UI.freshness.market().open)) : null; if (w !== null && w <= 60000 && Date.now() - S.ownAsked > 60000) loadOwn(true); else planOwn(); });
+
   function wire() {
     S.seg = {
-      view: seg($("mvView"), "Picture", [{ label: "Field" }, { label: "Two scales" }, { label: "Sectors" }], 0, (i) => setView(VIEWS[i])),
+      view: seg($("mvView"), "Picture", [{ label: "Field" }, { label: "Two scales" }, { label: "On its own", title: "The move less its market and group parts" }, { label: "Sectors" }], 0, (i) => setView(VIEWS[i])),
       dir: seg($("mvDir"), "Direction", [{ label: "Both", title: "Up and down" }, { label: "▲", title: "Up only" }, { label: "▼", title: "Down only" }], 0, (i) => { S.dir = [null, "up", "down"][i]; redraw(); }),
       earn: seg($("mvEarn"), "Reports", [{ label: "No report", title: "Names with no report near" }, { label: "Report near", title: "Names with a report near, ranked apart" }], 0, (i) => { S.earn = i === 1; redraw(); }),
     };

@@ -46,6 +46,44 @@ export function nullAppends(text) {
   return hits;
 }
 
+const quotedTo = (t, i) => {
+  if (!"\"'`".includes(t[i])) return i;
+  for (let k = i + 1; k < t.length; k += 1) { if (t[k] === "\\") k += 1; else if (t[k] === t[i]) return k; }
+  return t.length;
+};
+
+function argumentsOf(text, open) {
+  const out = [];
+  for (let i = open, depth = 0, from = open + 1; i < text.length; i += 1) {
+    const end = quotedTo(text, i);
+    if (end !== i) { i = end; continue; }
+    if ("([{".includes(text[i])) depth += 1;
+    else if (")]}".includes(text[i])) { depth -= 1; if (depth === 0) return [...out, text.slice(from, i)]; } else if (text[i] === "," && depth === 1) { out.push(text.slice(from, i)); from = i + 1; }
+  }
+  return [];
+}
+
+function outerOf(arg) {
+  let out = "";
+  for (let i = 0, depth = 0; i < arg.length; i += 1) {
+    const end = quotedTo(arg, i);
+    if (end !== i) { out += depth ? "" : "''"; i = end; continue; }
+    if (")]}".includes(arg[i])) depth -= 1;
+    if (!depth) out += arg[i];
+    if ("([{".includes(arg[i])) depth += 1;
+  }
+  return out.trim();
+}
+
+export function printedNulls(text) {
+  const hits = [];
+  for (const m of text.matchAll(INSERTERS)) for (const arg of argumentsOf(text, m.index + m[0].length - 1)) {
+    const outer = outerOf(arg);
+    if (!/^(?:\.\.\.|\[)/.test(outer) && (/(?:^|[?:]\s*)(?:null|undefined)\s*(?:$|:)/.test(outer) || (outer.includes("&&") && !outer.includes("?")))) hits.push(text.slice(0, m.index).split("\n").length + ": " + m[0] + outer.slice(0, 80));
+  }
+  return hits;
+}
+
 export function nullGuardBattery(files) {
   for (const [rel, text] of files) eq(nullAppends(text), [], rel + ": no call that inserts nodes can be handed null or undefined");
   eq(nullAppends("x.append(a ? b : null)").length, 1, "the scan catches a ternary with null");

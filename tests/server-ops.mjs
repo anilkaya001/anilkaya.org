@@ -6,8 +6,10 @@ import { flowsOpsRows } from "../server/routes/flows-ops.js";
 import { opsBody, opsStatements, readOps, liveView, limitsOf, switchesOf, coverageView, rotationView, vendorWindow, vendorView, capBytesOf, COVERAGE_KEYS, OPS_SWITCHES, OPS_LEDGER_DAYS } from "../server/ops.js";
 import { UNIVERSE_BUDGET_BYTES } from "../shared/flows-cross.js";
 import { LIVE_KEYS } from "../shared/flows-live.js";
+import { emptyView, newsWindow } from "../shared/flows-judge-view.js";
 import { fakeD1 } from "./lib/d1-fake.mjs";
 import { workerSource, expect, moduleSource } from "./lib/source-scan.mjs";
+import { ALONE } from "./lib/alone-pages.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -255,6 +257,15 @@ function build(f, over = {}) {
 }
 
 {
+  const pages = readFileSync(new URL("../server/routes/flows-pages.js", import.meta.url), "utf8");
+  const gates = [...new Set([...[...pages.matchAll(/gateWord\(env, "([A-Z_]+)"\)|\bgate: "([A-Z_]+)"/g)].map((m) => m[1] || m[2]), ...ALONE.map((p) => p.gate)])];
+  const unlisted = (list) => gates.filter((name) => !list.includes(name));
+  ok(gates.length >= 6 && gates.includes("FLOWS_DRAW"), "the pages that open by a switch of their own are read from the route table (" + gates.join(", ") + ")");
+  eq(unlisted(OPS_SWITCHES), [], "EVERY PAGE THAT OPENS BY A SWITCH OF ITS OWN shows that switch to the owner");
+  eq(unlisted(OPS_SWITCHES.filter((name) => name !== "FLOWS_DRAW")), ["FLOWS_DRAW"], "PLANTED WRONG BUILD caught: a page whose switch the owner cannot see");
+}
+
+{
   const clock = { day: DAY, trading: 1, tier1At: NOW, tier1OkAt: NOW, tier1Why: "written" };
   const rows = [{ id: "live:market", read_at: NOW - 30000, session: DAY, cadence_s: 300, source: "worker", writer: "w", updated_at: NOW, vendor_at: new Date(NOW - 36000).toISOString() }];
   const v = liveView(rows, NOW, clock)[0];
@@ -345,7 +356,19 @@ function build(f, over = {}) {
     ok(m && mine && Number(m[1]) === mine.limit && Number(m[2]) === mine.periodS, r + " in the limits table equals wrangler.toml");
   }
   ok(/FLOWS_OPS = "on"/.test(toml), "wrangler.toml ships the switch on");
-  ok(Object.keys(LIVE_KEYS).length === 12, "twelve live keys, so the live read is at most twelve rows");
+  ok(Object.keys(LIVE_KEYS).length === 13, "thirteen live keys, so the live read is at most thirteen rows");
+}
+
+{
+  const f = fakeD1(), { table, rc } = build(f), w = newsWindow(NOW), ops = async (mode) => { const n = f.trips.length, body = (await (await table.find("/api/flows/ops").handler(rc("/api/flows/ops", { FLOWS_JUDGE: mode }, "owner.one"))).json()); return { ...body, sqls: f.trips[n].sqls.length, rows: f.rowsRead(n), trips: f.trips.length - n }; };
+  const put = (more) => f.db.prepare("INSERT OR REPLACE INTO flows_neuron (scope, version, fingerprint, summary, ideas, llm, model, guard, generated_at) VALUES ('headlines', 2, 'x', '', ?, 1, 'judge', NULL, 'x')").run(JSON.stringify({ ...emptyView(w), rows: { "1.a": "s", "2.b": "s" }, ...more }));
+  const none = await ops("owner");
+  eq([none.judge.status, none.judge.heard, none.trips], ["pending", null, 1], "THE JUDGE OF HEADLINES has a line of its own; before it has read anything it is pending");
+  put({ at: NOW - 60000, heard: NOW - 120000, left: 1 });
+  const on = await ops("owner"), off = await ops("off");
+  eq([on.judge, on.sqls - off.sqls, on.rows - off.rows, off.judge], [{ mode: "owner", status: "ok", session: DAY, at: NOW - 60000, heard: NOW - 120000, wait: null, left: 1, read: 2 }, 1, 1, { mode: "off" }], "with what it read, what waits and when it last answered, at one row in the same trip, and nothing when it is off");
+  put({ at: NOW - 60000, heard: NOW - 7200000, wait: NOW - 3600000, left: 9 });
+  eq((await ops("on")).judge.status, "stale", "a judge that has had no answer for an hour says so");
 }
 
 console.log(`server-ops: ${checks} checks`);

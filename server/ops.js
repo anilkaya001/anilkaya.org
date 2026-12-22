@@ -1,3 +1,4 @@
+import { ALONE } from "../shared/flows-alone.js";
 import { easternDay, easternClock, easternInstant, shiftDay, freshnessState, classOf, FRESH_CLASSES } from "../shared/flows-freshness.js";
 import { LIVE_KEYS, LIVE_BUDGET } from "../shared/flows-live.js";
 import { coverageSql } from "./store.js";
@@ -9,12 +10,14 @@ import { spendFrom, spendStatements } from "./ai-meter.js";
 import { aiCapOf } from "../shared/flows-reading-worker.js";
 import { RT_LIMITS } from "../shared/flows-rt.js";
 import { AI_REJECT_SLOTS, foldCounters } from "../shared/flows-ai-broker.js";
+import { judgeMode, readView, statusOf } from "../shared/flows-judge-view.js";
+import { VIEW_SQL } from "./judge.js";
 
 export const OPS_LEDGER_DAYS = 7;
 
 export const OPS_SWITCHES = Object.freeze([
-  "FLOWS_RT_MODE", "FLOWS_RT_AUDIENCE", "FLOWS_RT_UPSTREAM", "FLOWS_RT_SOCKET_HOURS", "FLOWS_FALL", "FLOWS_FALL_WATCH", "FLOWS_FALL_NOTE", "FLOWS_FALL_PUSH", "FLOWS_NOW_READ", "FLOWS_NIGHT_READ", "FLOWS_DAY_BRIEF", "FLOWS_SPECULATE", "FLOWS_ASK_TOOLS", "FLOWS_READ_MODE", "FLOWS_LIVE_MODE",
-  "FLOWS_PREMARKET_NEWS", "FLOWS_PRECLOSE_DISPATCH", "FLOWS_READY", "FLOWS_HEALTH", "FLOWS_SCENES", "FLOWS_FLOOR_FUNDS", "FLOWS_MOVES", "FLOWS_ROTATION", "FLOWS_DESIGN", "FLOWS_RESEARCH", "FLOWS_LEDGER", "FLOWS_HOME_NET", "FLOWS_FRONT_DOOR",
+  "FLOWS_RT_MODE", "FLOWS_RT_AUDIENCE", "FLOWS_RT_UPSTREAM", "FLOWS_RT_SOCKET_HOURS", "FLOWS_FALL", "FLOWS_FALL_WATCH", "FLOWS_FALL_NOTE", "FLOWS_FALL_PUSH", "FLOWS_NOW_READ", "FLOWS_NIGHT_READ", "FLOWS_DAY_BRIEF", "FLOWS_JUDGE", "FLOWS_GUARD", "FLOWS_SPECULATE", "FLOWS_SHEETS", "FLOWS_ASK_TOOLS", "FLOWS_READ_MODE", "FLOWS_LIVE_MODE",
+  "FLOWS_PREMARKET_NEWS", "FLOWS_PRECLOSE_DISPATCH", "FLOWS_READY", "FLOWS_HEALTH", "FLOWS_SCENES", "FLOWS_FLOOR_FUNDS", "FLOWS_MOVES", "FLOWS_ROTATION", ...ALONE.map((p) => p.gate), "FLOWS_DESIGN", "FLOWS_RESEARCH", "FLOWS_LEDGER", "FLOWS_HOME_NET", "FLOWS_FRONT_DOOR",
   "FLOWS_OPS", "FLOWS_FLOWLAB", "FLOWS_FLOWLAB_NIGHTLY", "FLOWS_FLOWLAB_ANALYTICS", "FLOWS_POSITIONING", "FLOWS_POSITIONING_NIGHTLY", "FLOWS_POSITIONING_CAP", "FLOWS_EVENTRISK", "FLOWS_EVENTRISK_NIGHTLY", "FLOWS_EVENTRISK_CAP", "FLOWS_EVENTRISK_HALTS",
 ]);
 
@@ -25,7 +28,7 @@ export const RATE_LIMITS = Object.freeze([
   Object.freeze({ name: "LAB_WRITE", limit: 30, periodS: 60 }),
 ]);
 
-export const COVERAGE_KEYS = Object.freeze([...new Set([...NOW_NIGHTLY_KEYS, "universe", "regime", "ideas", "roster", "calib", "dispersion", "relations", "tide-daily", "rotation-flow", "deepen", "eventrisk", "er-sectors"])]);
+export const COVERAGE_KEYS = Object.freeze([...new Set([...NOW_NIGHTLY_KEYS, "universe", "regime", "ideas", "roster", "calib", "dispersion", "relations", "universe-x", "field-map", "tide-daily", "rotation-flow", "deepen", "eventrisk", "er-sectors"])]);
 
 const LIVE_IDS = Object.freeze(Object.keys(LIVE_KEYS));
 
@@ -163,7 +166,15 @@ export function opsStatements(env, now, { part = null } = {}) {
   ];
   if (part === "ai") out.push(env.DB.prepare(COUNTERS_SQL).bind(aiDay, aiDay), env.DB.prepare(RING_SQL));
   if (part === "coverage") out.push(env.DB.prepare(COVERAGE_SQL));
+  if (judgeMode(env) !== "off") out.push(env.DB.prepare(VIEW_SQL));
   return out;
+}
+
+export function judgeView(mode, row, now, clock) {
+  if (mode === "off") return { mode };
+  const view = row ? readView(row.ideas) : null;
+  if (!view) return { mode, status: "pending", session: null, at: null, heard: null, wait: null, left: null, read: null };
+  return { mode, status: statusOf(view, now, clock), session: view.session, at: whole(view.at), heard: whole(view.heard), wait: whole(view.wait), left: whole(view.left), read: Object.keys(view.rows).length };
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -209,10 +220,10 @@ export function opsBody(env, now, results, { part = null, meter = null } = {}) {
   const base = { v: 1, now, owner: true, ...staticOps(env, now) };
   if (!Array.isArray(results)) {
     return { ...base, why: "store", ledger: null, clock: null, live: null, vendor: null,
-      ai: { spend: null, cap: aiCapOf(env), block: null }, coverage: null };
+      ai: { spend: null, cap: aiCapOf(env), block: null }, coverage: null, judge: null };
   }
   const [ledgerRes, clockRes, liveRes, usageRes, modelRes, meterRes, holdsRes, countersRes, ringRes] = results;
-  const coverageRes = part === "coverage" ? countersRes : null;
+  const coverageRes = part === "coverage" ? countersRes : null, mode = judgeMode(env);
   const ledgerRows = rowsOf(ledgerRes);
   const clock = normalizeClock(firstOf(clockRes));
   const clockView = clock ? ingestClockView(clock) : null;
@@ -233,6 +244,7 @@ export function opsBody(env, now, results, { part = null, meter = null } = {}) {
     vendor: vendorView(ledger, clockOut, meter, env, now),
     ai: { spend, cap: aiCapOf(env), block },
     coverage: part === "coverage" && coverageRes ? coverageView(rowsOf(coverageRes)) : null,
+    judge: judgeView(mode, mode === "off" ? null : firstOf(results[results.length - 1]), now, clock),
   };
 }
 
