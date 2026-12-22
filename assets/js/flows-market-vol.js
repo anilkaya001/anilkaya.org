@@ -327,9 +327,12 @@
     }
 
     kit.need("voldesk");
+    let aged = null;
     return {
       paint(changed) {
-        if (changed.has("universe") || changed.has("voldesk")) { paintCloud(); ranks(); pairs(); }
+        const night = changed.has("universe") || changed.has("voldesk"), day = M.dayOf(M.okFeed(D.strips));
+        if (night || day !== aged) { aged = day; paintCloud(); ranks(); }
+        if (night) pairs();
         if (changed.has("vol") || changed.has("voldesk")) paintTerm();
       },
       leave() { kit.read("Vol", null); kit.read("Term", null); if (drawn) drawn.mark(null); },
