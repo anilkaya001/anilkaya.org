@@ -143,7 +143,7 @@
       touch: { key: "lag", min: 0, max: 12, step: 1, after: 6000, label: "Quarters the rate is slid back", hint: "Slide the rate over output", text: (s) => s.k + " quarters, correlation " + fixed(s.echoes[s.k], 2), at: (s, box) => { const { y, K } = pictures[0].lane(s, box, 2); return [box.x + (T - 1 - s.lag) / (T - 1) * box.w, y - s.rows[T - 1][2] * K]; }, near: (x, y, s, box) => s.near > 0.9 && y > box.y && y < box.y + box.h * 0.66, of: (x, y, s, box) => (T - 1) * (1 - (x - box.x) / box.w) },
     },
     {
-      id: "surprise", kind: (s) => (s.ride < 7 ? "Promised by the quarter before" : "Output's surprise, quarter " + (s.t + 1)), hold: 10500,
+      id: "surprise", kind: (s) => (s.ride < 1 ? "Output, quarter " + s.t : s.ride < 7 ? "Promised by the quarter before" : "Output's surprise, quarter " + (s.t + 1)), hold: 10500,
       drive: { guess: [[400, 0], [1700, 1, "line"]], ride: [[1700, 0], [6900, 8, "line"]] },
       at(s) {
         if (s.q === undefined) s.q = s.spot;
@@ -151,7 +151,7 @@
         for (let i = 0; i < 3; i++) s.sum.push(s.sum[i] + s.est.A[0][i] * s.rows[s.t - 1][i]);
         s.miss = s.now - s.sum[3]; s.leg = Math.min(7, Math.floor(s.ride)); s.part = ease(s.ride - s.leg);
       },
-      figure: (s) => signed(s.ride >= 7 ? s.miss * s.part : s.leg % 2 ? mix(s.sum[(s.leg - 1) / 2], s.sum[(s.leg + 1) / 2], s.part) : s.leg ? s.sum[s.leg / 2] : mix(s.rows[s.t - 1][0], s.sum[0], s.part), 2),
+      figure: (s) => signed(s.ride >= 7 ? s.miss * s.part : s.leg % 2 ? mix(s.sum[(s.leg - 1) / 2], s.sum[(s.leg + 1) / 2], s.part) : s.leg ? s.sum[s.leg / 2] : s.rows[s.t - 1][0], 2),
       say: (s) => (s.ride < 7 ? "Last quarter's three values, each with its weight, add up to a forecast." : "The past promised " + fixed(s.sum[3], 2) + ". Output came in at " + fixed(s.now, 2) + "."),
       note: (s) => "Over the whole sample the past explains " + pct(s.known[0]) + " of output's variance. The rest arrives as surprises.",
       stand(s, box) {
@@ -160,7 +160,7 @@
         return { from, n, u, open, X: (t) => box.x + u * (0.4 + t - from + open * clamp(t - q + 1, 0, 1)), Y: (v) => box.y + head + (hi - v) / (hi - lo) * (box.h - head), of: (x) => clamp(from + (x - box.x) / u - 0.4 - open, from + 1, from + n - 1) };
       },
       draw(p, s, box) {
-        const c = this.stand(s, box), r = box.phone ? 2.6 : 3.8, w = thick(box) * 1.15, end = c.from + c.n - 1, o = {}, x0 = c.X(s.t - 1), gap = c.X(s.t) - x0, bar = (i) => x0 + gap * (0.2 + 0.26 * i), wide0 = box.phone ? 6 : 13, came = s.leg === 7 ? s.part : 0;
+        const c = this.stand(s, box), r = box.phone ? 2.6 : 3.8, w = thick(box) * 1.15, end = c.from + c.n - 1, o = {}, x0 = c.X(s.t - 1), gap = c.X(s.t) - x0, bar = (i) => x0 + gap * (0.17 + 0.29 * i), wide0 = box.phone ? 6 : 13, came = s.leg === 7 ? s.part : 0;
         p.as("base0").hairline(box.x, c.Y(0), box.x + box.w, c.Y(0), { k: 0.24 });
         p.as("s0"); o.w = w * 0.8;
         for (let t = 0; t < T - 1; t++) { const a = clamp(t, c.from, end), b = clamp(t + 1, c.from, end); o.k = t < c.from || t >= end || t === s.t - 1 ? 0 : t === s.t ? 0.36 * came : 0.36; p.beam(c.X(a), c.Y(s.rows[a][0]), c.X(b), c.Y(s.rows[b][0]), o); }
@@ -188,7 +188,7 @@
       start: { pull: 1 }, drive: { lift: [[500, 0], [1500, 1]], run: [[1600, 0], [6200, H, "line"]] },
       at(s) { s.v = [0, 1, 2].map((i) => Array.from({ length: H + 1 }, (_, h) => s.R[h * 9 + i * 3 + 2] * s.pull)); s.end = s.v[0][s.low]; },
       figure: (s) => { let v = 0; for (let h = 0; h <= Math.min(H, Math.floor(s.run)); h++) if (Math.abs(s.v[0][h]) > Math.abs(v)) v = s.v[0][h]; return { text: signed(v, 2), tone: v > 0.004 ? "up" : v < -0.004 ? "down" : "" }; },
-      say: (s) => "Pull the rate " + (s.pull < 0 ? "down" : "up") + " by " + fixed(Math.abs(s.v[2][0]), 2) + ". Output is " + (s.pull < 0 ? "highest " : "lowest ") + s.low + " quarters later.",
+      say: (s) => (Math.abs(s.pull) < 0.05 ? "No pull, no ripple." : "Pull the rate " + (s.pull < 0 ? "down" : "up") + " by " + fixed(Math.abs(s.v[2][0]), 2) + ". Output is " + (s.pull < 0 ? "highest " : "lowest ") + s.low + " quarters later."),
       note: (s) => (s.held ? "That is " + fixed(Math.abs(s.pull), 1) + " standard deviations. Twice the pull, twice the ripple." : "One standard deviation. The order output, prices, rate is an assumption."),
       draw(p, s, box) {
         const c = neck(box, Math.abs(s.R[8]) * 1.02), w = thick(box) * 1.15, gap = box.phone ? 3 : 5.5 * wide(box), run = s.run;
@@ -215,8 +215,8 @@
       drive: { go: [[700, -1], [1900, 0], [2900, 1], [3700, 2], [4500, 3], [5200, 4], [6000, 5]] },
       at(s) { s.m = clamp(Math.floor(s.go + 1e-6), -1, 5); s.n = s.m < 0 ? 0 : MARKS[s.m]; if (s.q === undefined) s.q = s.low; s.h = Math.round(clamp(s.q, 0, H)); const f = s.fan(5); s.lo = f[s.h * FAN]; s.hi = f[s.h * FAN + FAN - 1]; },
       figure: (s) => (s.held ? { text: signed(s.R[s.h * 9 + 2], 2), tone: s.hi < 0 ? "down" : s.lo > 0 ? "up" : "" } : fixed(s.n)),
-      say: (s) => (s.held ? "95% of the refits lie between " + fixed(s.lo, 2) + " and " + fixed(s.hi, 2) + "." : "For " + s.agree() + " quarters, 95% of the refits agree that output is lower."),
-      note: () => "Between two neighbouring lines lie 25 refits. They show how the method scatters, not where the truth is.",
+      say: (s) => (s.held ? "95% of the refits lie between " + fixed(s.lo, 2) + " and " + fixed(s.hi, 2) + "." : "For " + s.agree() + " quarters the whole 95% band stays below zero."),
+      note: (s) => (s.n === 1000 ? "Between two neighbouring lines lie 25 refits. " : "") + "They show how the method scatters, not where the truth is.",
       draw(p, s, box) {
         const c = neck(box, Math.abs(s.R[8]) * 1.02), a = s.go < 0 ? null : s.fan(clamp(Math.floor(s.go), 0, 5)), b = s.fan(clamp(Math.ceil(s.go), 0, 5)), u = s.go < 0 ? ease(s.go + 1) : ease(s.go - Math.floor(s.go)), w = box.phone ? 0.5 : 0.6;
         frets(p, box, c, (i) => 6 + Math.max(0, s.fan(5)[(i * (H + 1) + H) * FAN + FAN - 1], s.fan(5)[(i * (H + 1) + H - 2) * FAN + FAN - 1]) * c.K);

@@ -18,7 +18,7 @@ function judge(own, whole = false) {
   const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, { rows, q } = own.film.data, w = want, F = own.light.F, { fixed, pct } = own.light, N = own.film.N;
   t(digest(rows.map((r) => r.h), 1) + digest(rows.map((r) => r.y), 0) === w.data && rows.length === 140, "the students on the screen are the ones the reference was computed from");
   t(q.passed === w.passed && own.text("outcomes").figure === `${w.passed} of 140`, "how many passed");
-  t(near(q.line.a, w.line[0]) && near(q.line.b, w.line[1]) && q.over === w.over && own.text("line").note.includes(`${w.over} of 140`), "the straight line and the promises that leave 0 to 100%");
+  t(near(q.line.a, w.line[0]) && near(q.line.b, w.line[1]) && q.over === w.over && own.text("line").note.includes(`${w.over} of its 140`), "the straight line and the promises that leave 0 to 100%");
   t(near(q.logit.a, w.logit[0], 1e-8) && near(q.logit.b, w.logit[1], 1e-8) && near(q.logit.mid, w.mid, 1e-8), "the logit of statsmodels");
   t(near(q.probit.a, w.probit[0], 1e-7) && near(q.probit.b, w.probit[1], 1e-7), "the probit of statsmodels");
   t(near(q.top, w.top) && own.text("likelihood").figure === fixed(w.top, 1) && own.text("likelihood").note.includes(fixed(w.top, 1)), "the top of the hill is the log-likelihood of the fit");

@@ -97,8 +97,8 @@
       start: { turn: 1 }, drive: { turn: [[500, 0], [2600, 1]] },
       at(s) { if (s.h === undefined) s.h = s.rows[s.q.me].h; s.v = s.q.line.my + s.q.line.b * s.turn * (s.h - s.q.line.mx); },
       figure: (s) => ({ text: pct(s.v), tone: s.v > 1 || s.v < 0 ? "amber" : "ice" }),
-      say: (s) => (s.v > 1 ? "The line promises " + (s.held ? clock(s.h) : "this student") + " a " + pct(s.v) + " chance of passing." : s.v < 0 ? "At " + clock(s.h) + " the line falls below zero. No chance can." : "At " + clock(s.h) + " the line promises " + pct(s.v) + "."),
-      note: (s) => "Least squares on zeros and ones. " + s.q.over + " of " + N + " promises leave 0 to 100%.",
+      say: (s) => (s.v > 1 ? (s.held ? "After " + clock(s.h) + " the line promises" : "The line promises this student") + " a " + pct(s.v) + " chance of passing." : s.v < 0 ? "At " + clock(s.h) + " the line falls below zero. No chance can." : "At " + clock(s.h) + " the line promises " + pct(s.v) + "."),
+      note: (s) => "Least squares on zeros and ones. " + s.q.over + " of its " + N + " promises lie outside 0 to 100%.",
       draw(p, s, box) {
         const c = scene(p, s, box), f = (h) => s.q.line.my + s.q.line.b * s.turn * (h - s.q.line.mx), gap = box.phone ? 3 : 5;
         hours(p, box);

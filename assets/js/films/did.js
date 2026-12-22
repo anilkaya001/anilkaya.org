@@ -39,7 +39,7 @@
   }
 
   const make = () => { const shops = world(); return { shops, q: study(shops) }; };
-  const LO = 9.2, HI = 33.4, DLO = -1.5, DHI = 4.6, COUNT = ["No", "One", "Two", "Three", "Four", "Five"];
+  const LO = 9.2, HI = 33.4, DLO = -1.5, DHI = 4.6;
 
   function plane(box, span = T) {
     const X = (t) => box.x + (t + 0.5) / span * box.w, Y = (v) => box.y + (HI - v) / (HI - LO) * box.h, D = (v) => box.y + (DHI - v) / (DHI - DLO) * box.h;
@@ -69,7 +69,7 @@
       kind: (s) => (s.rung > 0 ? "Region A less region B" : "One shop"),
       figure: (s) => { if (!s.rung) return fixed(s.shops[0].y[Math.round(s.walk)], 1); const v = s.q.gap - s.lift; return s.held ? fixed(v, 1) : fixed(s.q.gap, 1); },
       say: (s) => (!s.rung ? "Its staff, quarter by quarter." : !s.held ? "The two regions walk in step: the gap barely moves." : Math.abs(s.q.gap - s.lift) < 0.05 ? "Lifted by " + fixed(s.lift, 1) + ", region B lies on region A." : "Now " + less(s.q.gap - s.lift) + " apart, and still in step."),
-      note: (s) => (s.held ? "Levels may differ. The method only asks for the same steps." : "For six quarters it stays within " + fixed(s.q.stray, 2) + " of its mean. Simulated: forty shops a region."),
+      note: (s) => (s.held ? "Levels may differ. The method only asks for the same steps." : s.rung ? "For six quarters the gap stays within " + fixed(s.q.stray, 2) + " of its mean." : "Simulated: forty shops in each of two regions, twelve quarters."),
       draw(p, s, box) {
         const c = plane(box, LAW), q = s.q, me = s.shops[0].y, up = s.lift;
         quartersAt(p, box, c, LAW);
@@ -87,7 +87,7 @@
       id: "law", kind: "Region A, after less before",
       drive: { span: [[200, LAW], [1500, T]], law: [[1100, 0], [1700, 1]], go: [[1600, LAW - 1], [4200, T - 1, "line"]], level: [[4100, 0], [5200, 1]] },
       figure: (s) => { const n = Math.floor(s.go + 1e-6), v = n < LAW ? 0 : mean(s.q.a.slice(LAW, n + 1)) - mean(s.q.a.slice(0, LAW)); return { text: signed(v, 1), tone: v > 0.05 ? "up" : "" }; },
-      say: (s) => "A law passes in region A. Its shops gain " + fixed(s.q.gainA, 1) + ".",
+      say: (s) => "A law passes in region A. Its shops gain " + fixed(s.q.gainA, 1) + " staff on average.",
       note: (s) => "Region B passed no law, and its shops gained " + fixed(s.q.gainB, 1) + " as well.",
       draw(p, s, box) {
         const c = plane(box, s.span), q = s.q;
@@ -110,7 +110,7 @@
       start: { bend: 0 }, drive: { lift: [[500, 0], [2100, 1]], fill: [[2300, 0], [4200, 1]] },
       at(s) { s.e = s.q.effect(s.bend); },
       figure: (s) => ({ text: signed(s.e, 1), tone: s.e > 0.05 ? "up" : s.e < -0.05 ? "down" : "" }),
-      say: (s) => (!s.held || Math.abs(s.bend) < 0.05 ? "If both would have kept step, the law added " + fixed(s.e, 1) + "." : Math.abs(s.e) < 0.05 ? "Had A drifted up " + fixed(s.bend, 1) + " anyway, the law did nothing." : "Had A drifted " + (s.bend > 0 ? "up " : "down ") + less(s.bend) + " anyway, the law " + (s.e > 0 ? "added " : "took ") + less(s.e) + "."),
+      say: (s) => (!s.held || Math.abs(s.bend) < 0.05 ? "If A would have kept step with B, the law added " + fixed(s.e, 1) + "." : Math.abs(s.e) < 0.05 ? "Had A drifted up " + fixed(s.bend, 1) + " anyway, the law did nothing." : "Had A drifted " + (s.bend > 0 ? "up " : "down ") + less(s.bend) + " anyway, the law " + (s.e > 0 ? "added " : "took ") + less(s.e) + "."),
       note: (s) => signed(s.q.gainA, 1) + " less " + signed(s.q.gainB, 1) + ". No data can check the dashed path: it is an assumption.",
       draw(p, s, box) {
         const c = plane(box), q = s.q, path = q.path(s.bend), up = q.gap * s.lift, y = (t) => (t < LAW ? q.b[t] + up : mix(q.b[t] + up, path[t], s.lift));
@@ -136,8 +136,8 @@
       drive: { flat: [[300, 0], [2000, 1]], base: [[2100, 0], [2800, 1]], open: [[2700, 0], [4400, 1]] },
       at(s) { if (s.t === undefined) s.t = T - 1; s.n = Math.round(clamp(s.t, 0, T - 1)); s.e = s.q.quarters[s.n]; },
       figure: (s) => ({ text: signed(s.e.est, 1), tone: s.e.lo > 0 ? "up" : s.e.hi < 0 ? "down" : "" }),
-      say: (s) => (s.held ? (s.n === LAW - 1 ? "Quarter 6 is the yardstick: zero by construction." : s.e.lo <= 0 && s.e.hi >= 0 ? "Its interval holds zero, from " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + "." : "Its interval runs from " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + ", clear of zero.") : (s.q.held === 5 ? "All five" : COUNT[s.q.held] + " of five") + " leads hold zero. The effect " + (s.q.grows ? "grows to " : "reaches ") + fixed(s.q.quarters[T - 1].est, 1) + "."),
-      note: () => "95% intervals over shops. Quiet leads support the assumption; they cannot settle it.",
+      say: (s) => (s.held ? (s.n === LAW - 1 ? "Quarter 6 is the yardstick: zero by construction." : s.e.lo <= 0 && s.e.hi >= 0 ? "Its interval holds zero, from " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + "." : "Its interval runs from " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + ", clear of zero.") : "Before the law " + (s.q.held === 5 ? "every interval holds" : s.q.held + " of 5 intervals hold") + " zero. The effect then " + (s.q.grows ? "grows to " : "reaches ") + fixed(s.q.quarters[T - 1].est, 1) + "."),
+      note: () => "95% intervals over shops. Quiet quarters before the law support the assumption; they cannot settle it.",
       draw(p, s, box) {
         const c = plane(box), q = s.q, zero = c.D(0), shift = (q.a[LAW - 1] - q.b[LAW - 1] - q.gap) * s.base, d = (t) => q.a[t] - q.b[t] - q.gap - shift, y = (t) => mix(c.Y(q.a[t]), c.D(d(t)), s.flat);
         quartersAt(p, box, c);
@@ -157,7 +157,7 @@
       at(s) { if (s.when === undefined) s.when = s.go; s.d = Math.round(clamp(s.when, 1, LAW)); s.e = s.q.dates[s.d]; },
       figure: (s) => ({ text: signed(s.e.est, 1), tone: s.e.lo > 0 ? "up" : s.e.hi < 0 ? "down" : "" }),
       say: (s) => (s.d === LAW ? "Only at the true date does the gap open." : s.e.lo <= 0 && s.e.hi >= 0 ? "Pretend the law came here, and nothing is found." : "Pretend the law came here, and something is found."),
-      note: (s) => "95% interval " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + (s.d === LAW ? ", from all twelve quarters." : ". Only the six quarters before the law are used."),
+      note: (s) => "95% interval " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + (s.d === LAW ? ". A shock to region A alone that day would look the same." : ". Only the six quarters before the law are used."),
       draw(p, s, box) {
         const c = plane(box), q = s.q, d = s.d, end = d === LAW ? T : LAW, base = mean(q.a.slice(0, d)) - mean(q.b.slice(0, d)), v = (t) => q.a[t] - q.b[t] - base, lit = clamp((s.when - 5) * 1, 0, 1);
         quartersAt(p, box, c);

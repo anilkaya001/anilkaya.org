@@ -152,8 +152,8 @@
       drive: { fall: [[300, 0], [2400, 1, "line"]], go: [[2400, 0], [4200, 1], [6200, 2]] },
       at(s) { if (s.m === undefined) { s.m = s.go < 1 ? mix(500, 505, s.go) : mix(505, s.d.m, s.go - 1); s.w = s.go < 1 ? mix(4, 2.9, s.go) : mix(2.9, s.d.s, s.go - 1); } s.z = zeros(s.d, s.m, s.w); s.best = zeros(s.d, s.d.m, s.d.s); },
       figure: (s) => s.z + " zeros",
-      say: (s) => (s.held && s.z !== s.best ? "come before its first digit. The best curve leaves " + s.best + "." : "Multiply all hundred heights: " + s.z + " zeros before the first digit."),
-      note: () => "Its size depends on the unit. It only ranks one curve against another.",
+      say: (s) => (s.held && s.z !== s.best ? "They come before the first digit. The best curve leaves " + s.best + "." : "Multiply all hundred heights: " + s.z + " zeros before the first digit."),
+      note: () => "The size of the product depends on the unit: it only ranks curves.",
       draw(p, s, box) {
         const c = flat(box), base = box.y + box.h, w = box.phone ? 0.8 : 1.15;
         grams(p, box);
@@ -217,7 +217,7 @@
       at(s) { if (s.n === undefined) s.n = N * 4 ** s.more; s.n = Math.round(clamp(s.n, LEAST, MOST)); s.b = s.by[s.n]; s.e = sure(s.b); s.yaw = -26 * (1 - s.turn); s.pitch = 24 * (1 - s.turn); s.mid = s.d.m; s.top0 = hill(s.b, s.b.m, s.b.s); s.deep = Math.exp(mix(Math.log(DEEP), Math.log(7), s.near)); s.wide = mix(WIDE, 2, s.near); },
       figure: (s) => "\u00b1" + fixed(s.e.half, 2) + " g",
       say: () => "Cut the hill 1.92 below its summit: the width is the interval.",
-      note: () => "Four times the bags, half the width. Of intervals cut like this, about 95 in 100 hold the truth.",
+      note: () => "Four times the bags, about half the width. Of intervals cut like this, about 95 in 100 hold the truth.",
       draw(p, s, box) {
         const c = view(s, box), a = c.spot(s.b.m, s.b.s, s.top0);
         surface(p, s, box, c, s.b, 1, mix(0.85, 0.5, s.near));
