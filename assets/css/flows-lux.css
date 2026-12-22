@@ -358,7 +358,7 @@
 @media (max-width: 479.98px) {
   .flows-body[data-lux="1"]:not([data-flows-page="overview"]) .fx-bar .fx-mem[data-member-open="since"] { display: none; }
   .flows-body[data-lux="1"][data-flows-page="ticker"] .ft-glance[data-glance="on"] .ft-name .ft-sub { display: block; max-width: min(118px, calc(100vw - 158px - var(--bar-end))); }
-  .flows-body[data-lux="1"]:not([data-flows-page="overview"], [data-flows-page="ticker"], [data-flows-page="strategy"]) > .flows-main :is(h1, .flows-head h1) { display: block; max-width: calc(100vw - 62px - var(--bar-end)); overflow: hidden; line-height: var(--bar-h); white-space: nowrap; text-overflow: ellipsis; }
+  .flows-body[data-lux="1"]:not([data-flows-page="overview"], [data-flows-page="ticker"]) > .flows-main :is(h1, .flows-head h1) { display: block; max-width: calc(100vw - 62px - var(--bar-end)); overflow: hidden; line-height: var(--bar-h); white-space: nowrap; text-overflow: ellipsis; }
 }
 .flows-body[data-lux="1"] [data-face][data-sheet] > .lx-face { display: none; }
 .flows-body[data-lux="1"] .lx-fam { display: flex; flex-direction: column; flex: 1; justify-content: space-between; margin-top: 8px; }

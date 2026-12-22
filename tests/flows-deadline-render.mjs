@@ -4,7 +4,8 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import * as PAGES from "../shared/flows-pages.js";
+import { createRouter } from "../server/router.js";
+import { flowsPageRows } from "../server/routes/flows-pages.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -13,6 +14,16 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
 
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
 const T0 = Date.parse("2026-09-29T13:30:00-04:00");
+
+const vars = Object.fromEntries([...fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8").matchAll(/^(FLOWS_[A-Z0-9_]+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
+const table = createRouter(flowsPageRows({
+  currentFlowsUser: async () => ({ username: "anilkaya" }), readFlowsSummary: async () => null, isOwner: () => true,
+  scenesOn: () => true, voldeskOn: () => true, macroOn: () => true, macroLiveOn: () => true, now: () => T0,
+}));
+const served = async (address) => {
+  const url = new URL(address, "https://example.test");
+  return (await table.handle({ request: new Request(url), url, env: { ...vars, FLOWS_SNOW: "off", FLOWS_RT_MODE: "off" }, ctx: {} })).text();
+};
 
 const SCAN_DIR = path.join(ROOT, "assets/js");
 for (const f of fs.readdirSync(SCAN_DIR)) {
@@ -101,22 +112,24 @@ const LOADING = () => {
 };
 
 const SUITE = [
-  { id: "home", fn: "overviewPage", url: "/flows/", ms: 15000, args: { username: "anilkaya" } },
-  { id: "board", fn: "sidePage", url: "/flows/long/", ms: 20000, args: { username: "anilkaya", side: "long" } },
-  { id: "market", fn: "marketPage", url: "/flows/market/", ms: 20000 },
-  { id: "events", fn: "eventsPage", url: "/flows/events/", ms: 20000 },
-  { id: "ticker", fn: "tickerPage", url: "/flows/ticker/?t=NVDA", ms: 20000 },
-  { id: "political", fn: "politicalPage", url: "/flows/political/", ms: 20000 },
-  { id: "unusual", fn: "unusualPage", url: "/flows/unusual/", ms: 20000 },
-  { id: "ledger", fn: "ledgerPage", url: "/flows/ledger/", ms: 20000 },
-  { id: "desk", fn: "deskPage", url: "/flows/desk/?t=NVDA", ms: 45000 },
-  { id: "strategy", fn: "strategyPage", url: "/flows/strategy/?t=NVDA", ms: 45000 },
+  { id: "home", url: "/flows/", ms: 15000 },
+  { id: "board", url: "/flows/long/", ms: 20000 },
+  { id: "market", url: "/flows/market/", ms: 20000 },
+  { id: "macro", url: "/flows/macro/", ms: 20000 },
+  { id: "moves", url: "/flows/moves/", ms: 20000 },
+  { id: "events", url: "/flows/events/", ms: 20000 },
+  { id: "ticker", url: "/flows/ticker/?t=NVDA", ms: 20000 },
+  { id: "political", url: "/flows/political/", ms: 20000 },
+  { id: "ledger", url: "/flows/ledger/", ms: 20000 },
+  { id: "desk", url: "/flows/desk/?t=NVDA", ms: 45000 },
+  { id: "strategy", url: "/flows/strategy/?t=NVDA", ms: 45000 },
 ];
+const ONLY = process.env.DEADLINE_ONLY ? new RegExp(process.env.DEADLINE_ONLY) : null;
 
 const browser = await chromium.launch();
 try {
-  for (const spec of SUITE) {
-    server.html = String(PAGES[spec.fn]({ username: "anilkaya", ...(spec.args || {}) }));
+  for (const spec of SUITE.filter((row) => !ONLY || ONLY.test(row.id))) {
+    server.html = await served(spec.url);
     server.mode = { api: "hang" };
     server.asked = [];
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -149,7 +162,7 @@ try {
     await ctx.close();
   }
   {
-    server.html = String(PAGES.marketPage({ username: "anilkaya" }));
+    server.html = await served("/flows/market/");
     server.mode = { api: "fast" };
     server.asked = [];
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });

@@ -193,6 +193,7 @@
     const { asset, luxTable } = window.FlowsUI, full = asset ? asset.name(name) : null;
     return full && luxTable && luxTable.plainName ? luxTable.plainName(full) : full;
   };
+  const markOf = (name) => (window.FlowsUI.asset ? window.FlowsUI.asset.mark(name, { size: 20 }) : null);
   const nameLink = (name) => h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(name), class: "fm-t" }, name);
   const button = (label, onclick, cls) => h("button", { type: "button", class: "fm-btn" + (cls ? " " + cls : ""), onclick }, label);
 
@@ -282,9 +283,8 @@
             })));
       }
       const known = S.universe;
-      const { asset } = window.FlowsUI;
       list.replaceChildren(...S.names.map((n, i) => h("li", { class: "fm-row" },
-        asset ? asset.mark(n, { size: 20 }) : null,
+        markOf(n),
         nameLink(n),
         known && !known.has(n) ? h("span", { class: "fm-mut" }, "Not in today's universe.") : coOf(n) ? h("span", { class: "fm-co" }, coOf(n)) : null,
         h("button", { type: "button", class: "fm-rm", "aria-label": "Remove " + n, onclick: () => remove(n, i) }, glyph("x")))));
@@ -427,7 +427,7 @@
       const first = shown;
       for (; shown < Math.min(all.length, upto); shown += 1) {
         const l = all[shown];
-        ul.append(h("li", null, nameLink(l.t), l.rest ? h("span", { class: "fm-rest" }, l.rest) : null));
+        ul.append(h("li", null, markOf(l.t), nameLink(l.t), l.rest ? h("span", { class: "fm-rest" }, l.rest) : null));
       }
       const left = all.length - shown;
       if (left <= 0) more.remove();
@@ -467,7 +467,7 @@
           sec.append(h("ul", { class: "fm-lines", role: "list" }, rows.slice(0, SHOWN).map((r) => {
             const first = r.hits.find((x) => x.line);
             const chips = r.hits.map((x, i) => [i ? h("span", { class: "visually-hidden" }, ", ") : null, h("span", { class: "fm-chip" }, x.chip)]);
-            return h("li", null, nameLink(r.t), h("span", { class: "fm-rest" }, first ? first.line.rest : DASH + " detail not kept (list cut)"), h("span", { class: "fm-chips" }, chips));
+            return h("li", null, markOf(r.t), nameLink(r.t), h("span", { class: "fm-rest" }, first ? first.line.rest : DASH + " detail not kept (list cut)"), h("span", { class: "fm-chips" }, chips));
           })));
           if (rows.length > SHOWN) sec.append(h("p", { class: "fm-note" }, plural(rows.length - SHOWN, "more of your names is", "more of your names are") + " in the lists below."));
         }
