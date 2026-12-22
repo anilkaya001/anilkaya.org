@@ -579,12 +579,12 @@ try {
     await ready(page, 1);
     const row = await page.evaluate(() => {
       const f = document.getElementById("dkFilters"), segs = [document.getElementById("deskStrategy"), document.getElementById("dkTenor")], last = [...document.querySelectorAll("#dkTenor .ui-seg-i")].pop();
-      const caps = [...f.querySelectorAll(":scope > .dk-cap")].filter((c) => c.getBoundingClientRect().width > 0).length, one = Math.abs(segs[0].getBoundingClientRect().top - segs[1].getBoundingClientRect().top) < 1, names = segs.map((n) => n.getAttribute("aria-label"));
-      f.scrollLeft = 9999;
+      const caps = [...f.querySelectorAll(":scope > .dk-cap")].filter((c) => c.getBoundingClientRect().width > 0).length, names = segs.map((n) => n.getAttribute("aria-label"));
+      const whole = segs.every((n) => n.scrollWidth <= n.clientWidth + 1) && f.scrollWidth <= f.clientWidth + 1, stacked = segs[1].getBoundingClientRect().top >= segs[0].getBoundingClientRect().bottom - 1;
       const r = last.getBoundingClientRect(), b = f.getBoundingClientRect();
-      return { caps, one, names, reached: r.right <= b.right + 1 && r.left >= b.left - 1, noX: document.documentElement.scrollWidth <= innerWidth };
+      return { caps, whole, stacked, names, reached: r.right <= b.right + 1 && r.left >= b.left - 1, noX: document.documentElement.scrollWidth <= innerWidth };
     });
-    same(row, { caps: 0, one: true, names: ["Sell", "Days to expiry"], reached: true, noX: true }, "on a phone both choices stand in one row a finger moves, each named for a screen reader, the last one reachable, with no dialog to open first and nothing that scrolls the page sideways");
+    same(row, { caps: 0, whole: true, stacked: true, names: ["Sell", "Days to expiry"], reached: true, noX: true }, "on a phone each choice stands whole on a row of its own, named for a screen reader, with nothing to slide, no dialog to open first and nothing that scrolls the page sideways");
     same(await page.locator("#dkTenor .ui-seg-i").allTextContents(), ["All", "≤ 2w", "2–6w", "> 6w"], "and the tenor buckets read as before");
     await page.close();
   }

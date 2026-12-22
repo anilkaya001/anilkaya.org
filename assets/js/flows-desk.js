@@ -778,8 +778,6 @@
     v.pick = choose(v);
     foot.textContent = footText(v, chosen);
     if (window.FlowsUI.deskCalls) window.FlowsUI.deskCalls.sync(side);
-    renderPlan(v.shown);
-    renderReport(v.shown);
     const off = basisLines(priceable.filter((s0) => mismatched(book.get(s0).payload)), true);
     if (!v.rows.length && off.length) mods.empty = off.join(" ");
     else if (!v.rows.length && priceable.length && v.screened > 0) {
@@ -787,6 +785,8 @@
       mods.empty = T("e-gate", { who: priceable.join(", "), n: v.screened, list: g.length ? ": " + g.join(", ") : "" });
     } else if (v.all.length && !v.shown.length) mods.empty = T("e-risk", { x: limitSaid() });
     else mods.empty = null;
+    renderPlan(v.shown);
+    renderReport(v.shown);
     renderList();
     paintLead();
     paintRead();
@@ -1018,7 +1018,7 @@
     if (buyingPower === null || !rows.length) {
       plan.hidden = true;
       plan.replaceChildren();
-      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !waiting() ? mods.empty || T(emptyKey()) : ""));
+      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !waiting() ? (view.all.length && mods.empty) || T(emptyKey()) : ""));
       if (buyingPower === null && view.pick) mods.best.append(ladder(view.pick.r));
       return;
     }
