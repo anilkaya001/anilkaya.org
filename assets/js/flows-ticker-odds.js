@@ -416,7 +416,7 @@
         lead: why || "Where option prices place each session's finish. Brighter is likelier. Between expiries it is interpolated. It is not a forecast.",
         sections: [
           { title: "Read", lines: ["Option prices of " + day(asOf) + (at === UI.DASH ? "" : ", " + at) + ", with the stock at " + money(spot) + "."].concat(money(spot) === money(model.spot) ? [] : "The curves are carried to the last price, " + money(model.spot) + ".") },
-          { title: "Quotes", lines: ["The range beside a chance is what call and put spreads allow at bid and ask. No model is used."] },
+          { title: "Quotes", lines: ["The range beside a chance is what the quotes of call and put spreads allow. No model is used."] },
           { title: "Curves used", lines: (r.used.length ? [list(r.used) + "."] : []).concat(r.joined.length ? "Joined from their neighbours: " + list(r.joined) + "." : []) },
           { title: "Left out", lines: r.left.map((q) => day(q.expiry) + ": " + q.why).concat(r.held.map((q) => day(q.from) + " to " + day(q.to) + ": " + q.why)) },
           { title: "Report", lines: its ? [its.on + its.est + its.when + (r.report.step ? ": its priced move, " + F.pct(r.report.move, 1) + ", is drawn as one step." : ": no separate move, because " + r.report.why + ".")] : [] },

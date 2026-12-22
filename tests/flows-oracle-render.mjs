@@ -523,25 +523,30 @@ async function sheetFit(mutate) {
 
 async function pillRoom(mutate) {
   const fails = [], need = (c, m) => { if (!c) fails.push(m); };
-  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }), records: {}, topBody: FX.top(), mutate });
+  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }), records: { SYO001: FX.record({ ticker: "SYO001" }) }, topBody: FX.top(), mutate });
   await waitOracle(w.page);
   await settle(w.page, 400);
   const seen = () => w.page.evaluate(() => { const o = document.getElementById("fxOracle"); return { room: parseFloat(document.body.style.getPropertyValue("--orc-pill-w")) || 0, drawn: o.classList.contains("has-pill") && o.dataset.room === "1", told: window.__told, wide: document.querySelector(".orc-pill").getBoundingClientRect().width }; });
   await w.page.evaluate(() => { window.__told = 0; document.addEventListener("oracle:pill", () => { window.__told += 1; }); });
-  need((await seen()).room === 0, "with no pill the page keeps its room");
+  const quiet = await seen();
+  need(quiet.drawn ? quiet.room >= quiet.wide : quiet.room === 0, `with no pill the page keeps its room (${JSON.stringify(quiet)})`);
+  const still = async () => { let was = ""; for (let i = 0; i < 24; i++) { const now = await seen(), line = JSON.stringify(now); if (line === was) return now; was = line; await sleep(160); } return seen(); };
   await flow(w.page, surgeRows("SYO001"));
-  await sleep(500);
-  const loud = await seen();
+  await w.page.waitForFunction(() => document.getElementById("fxOracle").classList.contains("has-pill"), null, { timeout: 9000 }).catch(() => {});
+  const loud = await still();
   need(loud.drawn && loud.room >= loud.wide && loud.told === 1, `a drawn pill tells the page once how wide it stands (${JSON.stringify(loud)})`);
   await w.page.setViewportSize({ width: 700, height: 820 });
-  await sleep(500);
-  const tight = await seen();
+  await sleep(300);
+  const tight = await still();
   need(tight.drawn ? tight.room > 0 : tight.room === 0, `and where the bar has no room for it, it takes none (${JSON.stringify(tight)})`);
   await w.page.setViewportSize({ width: 1440, height: 820 });
-  await sleep(500);
+  await sleep(300);
+  await still();
   await w.page.evaluate(() => window.FlowsUI.oracle.open());
-  await sleep(400);
-  need((await seen()).room === 0, "an open panel has no pill, so the room is given back");
+  await sleep(300);
+  need((await still()).room === 0, "an open panel has no pill, so the room is given back");
+  const told = await w.page.evaluate(() => { const c = document.querySelector(".orc-msg"); return c ? { say: c.querySelector(".orc-hl").textContent, figures: [...c.querySelectorAll(".orc-facts b")].map((b) => b.textContent) } : null; });
+  need(told && /\$\d/.test(told.say) && told.figures.every((f) => !/^\$|%$/.test(f) || !told.say.includes(f)), `a message says each of its figures once (${JSON.stringify(told)})`);
   await w.close();
   return fails;
 }
@@ -550,7 +555,8 @@ async function pillRoom(mutate) {
   eq(await pillRoom({}), [], "THE PILL ASKS THE PAGE FOR THE ROOM IT STANDS IN, SO A NAME'S SENTENCE NEVER LIES UNDER IT");
   for (const [name, from, to] of [
     ["a pill that tells nobody", 'document.dispatchEvent(new CustomEvent("oracle:pill"));', ""],
-    ["a pill that keeps its room when it is gone", 'S.pillW = showPill ? ', "S.pillW = hl ? "],
+    ["a pill that keeps its room when it is gone", '&& host.classList.contains("has-pill")', ""],
+    ["a message that says its figures twice", "return at >= 0 && ", "return false && "],
     ["a width short of the pill", 'Math.ceil(w) + 12 + "px"', '"40px"'],
   ]) {
     let hit = false;

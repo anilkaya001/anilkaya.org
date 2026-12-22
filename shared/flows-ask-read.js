@@ -1,12 +1,11 @@
 import { EMPTY_TABLE, namesIn } from "./flows-ask-read-names.js";
-import { EVENT_SAID, GLUE, wordSet, SECTOR_PARTS } from "./flows-ask-read-words.js";
+import { EVENT_SAID, GLUE, HORIZONS, MONTH_SESSIONS, wordSet, SECTOR_PARTS } from "./flows-ask-read-words.js";
 import { marksIn, numbersIn, tokenize } from "./flows-ask-read-toks.js";
 import { whensIn } from "./flows-ask-read-when.js";
 import { rowOf } from "./flows-ask-row.js";
 import { addSessions, covered } from "./flows-calendar.js";
 
 export const MARKET = "SPY";
-export const HORIZONS = Object.freeze([1, 5, 10, 21]);
 const QUIET = wordSet("due anywhere lol lmao bro dude man mate yolo pls folk people folks date dates ahead upcoming coming soon scheduled happens happen happening done today's yet far big much many long kinds types please currently actually anything something thats theres stand stands number figure figures data info information update updates status detail situation picture question answer worth total side sides hows whose per each time day days session sessions trading trader traders investor investors compared next");
 const STARTS = wordSet("what whats which who whos how hows is are where wheres will does do did when whens chance chances odds probability likelihood should can has have compare show tell give explain why are");
 const PRONOUN = wordSet("it its they them their he she that this these those");
@@ -35,7 +34,7 @@ function clausesOf(toks, items) {
   return cuts.map((a, i) => [a, i + 1 < cuts.length ? cuts[i + 1] : n]).filter(([a, b]) => b > a);
 }
 
-const BROAD = new Set(["event", "drug", "tide", "sectors", "moved", "board", "ledger", "notes"]), OWN = new Set(["wall", "gamma", "iv", "smile", "flow", "report", "partners", "measure", "beta", "expected"]);
+const BROAD = new Set(["event", "drug", "tide", "sectors", "moved", "board", "ledger", "notes", "market"]), OWN = new Set(["wall", "gamma", "iv", "smile", "flow", "report", "partners", "measure", "beta", "expected"]);
 const VOLS = new Set(["iv30", "ivp", "rv20", "vrp", "ts", "dIv1d", "dIv1w"]), HINGE = /^(?:after|before|into|through|around|during|until|till|post|pre|on)$/, LINK = /^(?:and|also|plus|then)$/;
 
 function topicOf(x) {
@@ -121,7 +120,8 @@ function frame(ctx, a, b, shared) {
     if (c) return { num: c, strike: c.v, right: c.right };
     if (right === null || is("struct")) return null;
     const m = of(right === "C" ? "call" : "put")[0], p = priced.find((x) => x.kind === "price" && (x.j === m.i || x.j + 1 === m.i && /^(?:strike|dollar|dollars|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/.test(word(x.j)) || m.j === x.i || m.j + 1 === x.i && /^(?:at|with|strike|struck|@)$/.test(word(m.j)) || whens.some((w) => x.j === w.i && w.j === m.i || m.j === w.i && w.j === x.i)));
-    return p ? { num: p, mark: m, strike: p.v, right } : null;
+    const far = p || is("above", "below", "chance", "finish", "touch") ? null : priced.find((x) => x.kind === "price" && x.j <= m.i && m.i - x.j <= 4 && of("strike").some((y) => y.i >= x.j && y.j <= m.i) && range(x.j, m.i).every((k) => /^(?:strike|dollar|dollars|the|on|for)$/.test(toks[k].w) || hits.some((h) => k >= h.i && k < h.j) || whens.some((w) => k >= w.i && k < w.j)));
+    return p || far ? { num: p || far, mark: m, strike: (p || far).v, right } : null;
   }
 
   function contract() {
@@ -233,8 +233,8 @@ function frame(ctx, a, b, shared) {
 
   const spanMark = () => {
     const n = nums.find((x) => x.kind === "count" && /^(?:day|days|session|sessions|week|weeks|month|months)$/.test(word(x.j))), spelled = marks.length && range(a, b).find((k) => /^(?:daily|weekly|monthly)$/.test(toks[k].w));
-    if (n) { const per = /^w/.test(word(n.j)) ? 5 : /^m/.test(word(n.j)) ? 21 : 1; eat(n); used.add(n.j); return n.v * per; }
-    if (spelled !== undefined && spelled !== false && spelled !== 0 || spelled === 0 && /^(?:daily|weekly|monthly)$/.test(word(0))) { used.add(spelled); return { daily: 1, weekly: 5, monthly: 21 }[toks[spelled].w]; }
+    if (n) { const per = /^w/.test(word(n.j)) ? 5 : /^m/.test(word(n.j)) ? MONTH_SESSIONS : 1; eat(n); used.add(n.j); return n.v * per; }
+    if (spelled !== undefined && spelled !== false && spelled !== 0 || spelled === 0 && /^(?:daily|weekly|monthly)$/.test(word(0))) { used.add(spelled); return { daily: 1, weekly: 5, monthly: MONTH_SESSIONS }[toks[spelled].w]; }
     return null;
   };
 
@@ -244,7 +244,7 @@ function frame(ctx, a, b, shared) {
     if (n !== null) { const h = near(n); return { h, exact: h === n }; }
     const w = rawWhen.find((x) => !x.when.past);
     if (!w) return null;
-    const k = w.when.unit === "session" ? w.when.n : w.when.kind === "today" || w.when.text === "tomorrow" ? 1 : /week$/.test(w.when.text) ? 5 : /month$/.test(w.when.text) ? 21 : today ? sessionsTo(today, w.when.aim) : null, h = k === null ? 5 : near(k);
+    const k = w.when.unit === "session" ? w.when.n : w.when.kind === "today" || w.when.text === "tomorrow" ? 1 : /week$/.test(w.when.text) ? 5 : /month$/.test(w.when.text) ? MONTH_SESSIONS : today ? sessionsTo(today, w.when.aim) : null, h = k === null ? 5 : near(k);
     if (h === k) { eat(w); return { h, exact: true }; }
     return { h, exact: false };
   }
@@ -505,6 +505,8 @@ function frame(ctx, a, b, shared) {
     used.clear(); before.forEach((k) => used.add(k)); marks.forEach((m) => { delete m.done; }); asks.length = n;
   }
   if (!asks.length) asks.push(ask("none", {}));
+  if (names.length && names[0].i === a + 1 && word(a) === "open") used.add(a);
+  if (/^(?:rank|moves|board|flagged|reports|sectors)$/.test(asks[0].kind)) for (const x of nums) if (!used.has(x.i) && x.v <= 50 && Number.isInteger(x.v) && /^(?:top|best|worst|first|bottom|biggest|largest|highest|lowest|richest|cheapest)$/.test(word(x.i - 1))) eat(x);
   if (sectorHit && SECTOR_PARTS.has(sectorHit.text)) for (const q of asks) if (q.sector === sector) q.part = sectorHit.text;
   const none = asks[0].kind === "none";
   for (const n of none ? [] : names) if (n.i !== undefined && !asks.some((q) => q.names.some((x) => x.t === n.t))) for (const k of range(n.i, n.j)) used.delete(k);

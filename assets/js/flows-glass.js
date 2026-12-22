@@ -591,7 +591,7 @@
   if (!c) return;
   const e = document.getElementById("fxEave"), y = document.getElementById("fxYard");
   const body = document.body;
-  const able = typeof Worker === "function" && typeof c.transferControlToOffscreen === "function";
+  const able = typeof Worker === "function" && typeof c.transferControlToOffscreen === "function" && !/^Apple/.test(navigator.vendor || "");
   const NONE = ["(prefers-reduced-transparency: reduce)", "(prefers-contrast: more)", "(forced-colors: active)"].map((q) => matchMedia(q));
   const STILL = matchMedia("(prefers-reduced-motion: reduce)");
   const LATE_MS = 140;

@@ -247,7 +247,7 @@
     const total = list[list.length - 1].from + list[list.length - 1].ms, peak = list.reduce((a, b) => (b.rate > a.rate ? b : a)), l = landing(), end = l && l.at !== null ? l.at : null, start = end === null ? null : end - total;
     const pad = { l: 14, r: 14, t: 22, b: 20 }, top = Math.max(peak.rate, line || 0, 1) * 1.08, X = (t) => pad.l + t / total * (W - pad.l - pad.r), Y = (r) => H - pad.b - r / top * (H - pad.t - pad.b), base = H - pad.b;
     const svg = L.svgIn(el, W, H, "The nightly run's average feed calls a minute, stage by stage. The most is " + whole(peak.rate) + " a minute in " + named({}, peak.id) + ". The table in Details holds every stage.");
-    for (const v of steps(0, top)) if (v > 0) { s("path", { class: "lx-hair", d: "M0 " + L.f1(Y(v)) + "H" + W }, svg); s("text", { class: "lx-tx-3", x: W - pad.r, y: L.f1(Y(v) - 4), "text-anchor": "end", text: whole(v) }, svg); }
+    for (const v of steps(0, top)) if (v > 0 && v !== line) { s("path", { class: "lx-hair", d: "M0 " + L.f1(Y(v)) + "H" + W }, svg); s("text", { class: "lx-tx-3", x: W - pad.r, y: L.f1(Y(v) - 4), "text-anchor": "end", text: whole(v) }, svg); }
     let edge = "M" + L.f1(X(0)) + " " + base;
     for (const q of list) edge += "V" + L.f1(Y(q.rate)) + "H" + L.f1(X(q.from + q.ms));
     s("path", { d: edge + "V" + base + "Z", fill: L.fade(svg, "white", 0.2, 0.02, L.nextId("ld")) }, svg);
@@ -318,10 +318,10 @@
     quietPane("cVendorCard", !ops);
     if (!ops) { unread(host, "The ops view", state().D.ops ? state().D.ops.reason : "no read yet"); callers.clear(); mixed.clear(); $("cVendorMeta").textContent = ""; return; }
     const line = (ops.lines || {})["uw.day"], reading = vendorReading(now), today = reading && reading.today ? num(reading.daily) : null, cap = line ? num(line.cap) : null, share = pct(today, cap);
-    const past = (ops.ledger && Array.isArray(ops.ledger.days) ? ops.ledger.days.slice(1) : []).map((d) => num(d && d.vendor && d.vendor.dailyMax)).filter((v) => v !== null), rail = okBody("rail"), calls = rail && rail.calls ? rail.calls : null;
+    const past = (ops.ledger && Array.isArray(ops.ledger.days) ? ops.ledger.days.slice(1) : []).map((d) => num(d && d.vendor && d.vendor.dailyMax)).filter((v) => v !== null), rail = okBody("rail"), calls = rail && rail.calls ? rail.calls : null, counted = Boolean(calls && num(calls.minuteTotal) !== null && num(calls.perMinute) !== null);
     const fact = (v, word, title) => h("span", { class: "lx-pair", title: title || null }, h("b", null, v), " " + word);
     fill(host, h("p", { class: "lx-lead sw-lead" }, L.fig(today === null ? DASH : whole(today), { size: "l" }), h("span", { class: "lx-lead-k" }, today === null ? (reading ? "last counted " + trt(reading.at, now) + ", in an earlier day of the feed" : "no engine has read the feed's counter yet") : "calls today, " + pctText(share) + " of the day's " + (cap === null ? DASH : whole(cap))),
-      h("span", { class: "lx-lead-r sw-facts" }, past.length ? fact(whole(median(past)), "median session", "The median of the counter at the close over the " + past.length + " sessions before") : null, fact(calls ? whole(calls.minuteTotal) + " of " + whole(calls.perMinute) : DASH, "rail, this minute", calls ? null : rail ? "The rail sent no call count" : "The rail was not read: " + whyOf("rail")))));
+      h("span", { class: "lx-lead-r sw-facts" }, past.length ? fact(whole(median(past)), "median session", "The median of the counter at the close over the " + past.length + " sessions before") : null, fact(counted ? whole(calls.minuteTotal) + " of " + whole(calls.perMinute) : DASH, "rail, this minute", counted ? null : rail ? "The rail sent no call count" : "The rail was not read: " + whyOf("rail")))));
     $("cVendorMeta").textContent = "the whole key" + (reading && today !== null ? ", read " + trt(reading.at, now) : "");
     const split = consumers(ops, now), rows = split.rows.filter((r) => r[0] !== "Nightly run" || num(r[1]) !== null), top = Math.max(1, ...rows.map((r) => num(r[1]) || 0));
     const meta = okBody("meta"), run = pace(meta && meta.stages).filter((q) => q.calls > 0).sort((a, b) => b.calls - a.calls), longest = Math.max(1, ...run.map((q) => q.calls));

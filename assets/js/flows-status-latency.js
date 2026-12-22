@@ -163,7 +163,7 @@
     aim(null);
   }
 
-  const LATE = 0.84, toLate = (v, line, w) => (num(v) === null || !(line > 0) ? null : Math.min(w - 1, Math.max(0, v) / line * Math.round(w * LATE)));
+  const LATE = 0.84, NEAR = 0.8, toLate = (v, line, w) => (num(v) === null || !(line > 0) ? null : Math.min(w - 1, Math.max(0, v) / line * Math.round(w * LATE)));
   const ruler = (get, o) => ({ k: "ru", l: true, min: 96, w: "minmax(96px, 1.7fr)", p: 0, ...o, f(n, r, c) {
     const d = get(r) || {}, line = num(d.stale), key = [c.w, c.h, d.v, d.hi, d.live, line].join("|"), y = Math.round(c.h / 2) + 0.5;
     T.attr(n, "title", d.said || null);
@@ -176,7 +176,7 @@
       s("path", { class: "lx-rule-r", d: "M" + (Math.round(c.w * LATE) + 0.5) + " 0V" + c.h }, svg);
       if (live !== null) s("path", { class: "lx-rule-r", d: "M" + Y0(live) + " " + (y - 4) + "V" + (y + 4) }, svg);
       if (at !== null) {
-        const tone = d.v >= line ? "down" : num(d.live) !== null && d.v > d.live ? "amber" : "white", end = Math.max(2, at);
+        const tone = d.v >= line ? "down" : d.v >= NEAR * line ? "amber" : "white", end = Math.max(2, at);
         if (far !== null && far > end + 1) L.beam(svg, "M" + L.f1(end) + " " + y + "H" + L.f1(far), { tone, w: 1.4, k: 0.35, cap: "butt" });
         L.beam(svg, "M0 " + y + "H" + L.f1(end), { tone, w: 2.4, k: 0.9, cap: "butt" });
       }

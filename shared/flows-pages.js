@@ -580,9 +580,9 @@ ${doorHero()}
   <section aria-labelledby="aFilm">
     <h2 id="aFilm">The walkthrough</h2>
     <figure class="fx-film">
-      <video controls preload="none" playsinline poster="/assets/img/flows-walkthrough-v2.jpg" width="1920" height="1080">
+      <video controls preload="none" playsinline poster="/assets/img/flows-walkthrough-v3.jpg" width="1920" height="1080">
         <source src="/flows/about/film.mp4" type="video/mp4">
-        <track kind="captions" srclang="en" label="English" src="/assets/img/flows-walkthrough-v2.vtt" default>
+        <track kind="captions" srclang="en" label="English" src="/assets/img/flows-walkthrough-v3.vtt">
       </video>
       <figcaption>Real pages, rendered from sample data. Figures are invented.</figcaption>
     </figure>
@@ -616,7 +616,7 @@ ${doorHero()}
     <h2 id="aKeys">Keyboard</h2>
     <ul>
       <li><kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>&#8984;</kbd> <kbd>K</kbd> on a Mac) or <kbd>/</kbd> opens the bar. Type a name, a code or a question.</li>
-      <li><kbd>?</kbd> explains the figure in focus. Hold <kbd>Alt</kbd> to see every figure you can click; on a phone, press and hold one.</li>
+      <li><kbd>?</kbd> explains the figure in focus. Hold <kbd>Alt</kbd> to light every figure you can ask about. On a phone, press and hold one.</li>
       <li><kbd>Esc</kbd> closes whatever is open.</li>
       <li>Tabs and switches take the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>.</li>
     </ul>

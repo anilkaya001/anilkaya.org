@@ -126,7 +126,11 @@
   .mv-stamp { display: none; }
   .mv-facts { gap: 16px; }
   .mv { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-  .mv-sel select { max-width: 108px; }
+  .mv-ctl { flex: none; gap: 6px; }
+  .flows-body[data-flows-page="moves"] .mv-ctl .ui-seg button { padding: 0 7px; }
+  .mv-sel select { max-width: 96px; }
+  .mv-names > .ui-mod-h, .mv-names .mv-ctl { position: static; }
+  .mv #mvClear { position: absolute; bottom: 21px; left: 50%; transform: translate(-50%, 50%); }
   .mv-kvs { grid-template-columns: repeat(4, auto); }
   .kv:is([data-k="agr"], [data-k="book"]) { display: none; }
   .mv-pt em { display: none; }
@@ -163,7 +167,7 @@
   .mv-sheet .mv-detail { overflow: visible; }
   .flows-body .mv-card .mv-year.lx-plot:not(.is-none) { flex: none; height: 148px; }
   .mv-sheet .mv-cs { display: none; }
-  .mv-sheet .mv-chead { flex-wrap: wrap; }
+  .mv-sheet .mv-chead { flex-wrap: wrap; padding-right: 36px; }
   .mv-dl { flex-wrap: wrap; }
   .mv-parts { flex: 1 1 100%; justify-content: space-between; margin: 0; }
   .mv-kvs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }

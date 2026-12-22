@@ -118,7 +118,7 @@ const fallWord = (env) => { const w = word(env.FLOWS_FALL); return w === "on" ||
 
 const gateTaken = (value, owner) => { const w = String(value || "owner").trim().toLowerCase(); return w === "on" || (w !== "off" && owner); };
 const BAR_SLUGS = ["overview", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", { moves: "FLOWS_MOVES" }, { rotation: "FLOWS_ROTATION" },
-  { waterfall: "FLOWS_FALL" }, { 2: "FLOWS_2" }, "flowlab", { ledger: "FLOWS_LEDGER" }, "events", "political", { positioning: "FLOWS_POSITIONING" }, "status", "atlas"];
+  { waterfall: "FLOWS_FALL" }, "flowlab", { ledger: "FLOWS_LEDGER" }, "events", "political", { positioning: "FLOWS_POSITIONING" }, "status", "atlas"];
 const barWords = (env, owner) => {
   const lab = word(env.FLOWS_FLOWLAB);
   const words = [];
@@ -140,7 +140,10 @@ const barWords = (env, owner) => {
 const withBarWords = (page, env, owner) => {
   const parts = page.split(/ data-open="[a-z0-9 ]*"/);
   assert.ok(parts.length <= 2, "a page names what the bar may open once");
-  return parts.length === 2 ? parts[0] + ` data-open="${barWords(env, owner).join(" ")}"` + parts[1] : page;
+  if (parts.length !== 2) return page;
+  const worded = parts[0] + ` data-open="${barWords(env, owner).join(" ")}"` + parts[1], own = worded.split("\n").filter((x) => x.includes("<script") && x.includes("/assets/js/flows-chart.js?v=")).length, later = worded.split("\n").filter((x) => x.startsWith('<i hidden data-defer="bar-ask"') && x.includes("/assets/js/flows-chart.js?v="));
+  assert.ok(own <= 1 && later.length === 1, "a page names the chart file once itself at most, and the bar names it once");
+  return own ? worded.split("\n").filter((x) => x !== later[0]).join("\n") : worded;
 };
 
 function oldChain(path, rc, d) {
@@ -464,7 +467,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     eq(FLOWS_TABS.map((t) => t.label), ["Home", "Boards", "Search", "Market", "Watch"], "the phone tab bar is five slots, the one bar for names, codes and questions in the middle");
     eq(FLOWS_TABS.filter((t) => t.search).map((t) => [t.label, t.glyph]), [["Search", "neuron"]], "and that one slot opens the bar");
     eq(FLOWS_TABS.find((t) => t.label === "Market").keys, groupOf("railMarket"), "the Market tab stands for exactly the sidebar's Market group, Positioning included");
-    eq(FLOWS_TABS.find((t) => t.label === "Boards").keys, [...groupOf("railBoards"), "watch"], "and the Boards tab for the Boards group and the reader's own list, the third view of the same page");
+    eq(FLOWS_TABS.find((t) => t.label === "Boards").keys, groupOf("railBoards"), "and the Boards tab for the Boards group, since the reader's own list has the fifth slot");
     for (const key of groupOf("railTools")) eq(tabOf(key), [], key + ": a Tools page has no tab, because the Tools group has none; the drawer is its way in");
     ok(!FLOWS_NAV.some((g) => g.items.some((i) => i.key === "fire")) && groupOf("railMarket").includes("positioning"), "Positioning is a Market page, and the retired Fire page is in no group");
     const lit = (html) => { const bar = html.slice(html.indexOf('<nav class="fx-tabs"'), html.indexOf("</nav>", html.indexOf('<nav class="fx-tabs"'))); return [...bar.matchAll(/<a href="([^"]+)"[^>]*aria-current="true"/g)].map((m) => m[1]); };

@@ -1,4 +1,4 @@
-import { EVENT_SAID, SECTOR_NAMES } from "./flows-ask-read-words.js";
+import { EVENT_SAID, HORIZONS, SECTOR_NAMES } from "./flows-ask-read-words.js";
 import { dayWhen, whenSaid } from "./flows-ask-read-when.js";
 import { formatFixed } from "./flows-display-round.js";
 
@@ -166,6 +166,7 @@ export function settle(row, views, more = []) {
     if (c.state === "assumed" && text) c.text = text;
     else if (exp && q.when && !(q.when.kind === "day" && q.when.from === exp) && q.when.kind !== "today") c.note = "the " + dayWhen(exp, row.today).text + " expiry";
     if (exp) c.exp = exp;
+    else if (typeof got.near === "string") c.near = got.near;
     if (dates.length) c.dates = dates;
     return { ...row.clauses[i], chips };
   });
@@ -201,7 +202,7 @@ export function optionsOf(q, c, { today = null } = {}) {
       return [];
     }
     case "contract": return mark([opt(levelText(q.strike) + " call", { right: "C" }), opt(levelText(q.strike) + " put", { right: "P" })]);
-    case "horizon": return mark(q.kind === "move" ? [1, 5, 10, 21].map((h) => opt(sessionsText(h), { h, report: false, guess: null })).concat([opt("through its report", { report: true, guess: null })]) : [1, 5, 10, 21].map((h) => opt(sessionsText(h), { move: h, guess: null })));
+    case "horizon": return mark(q.kind === "move" ? HORIZONS.map((h) => opt(sessionsText(h), { h, report: false, guess: null })).concat([opt("through its report", { report: true, guess: null })]) : HORIZONS.map((h) => opt(sessionsText(h), { move: h, guess: null })));
     case "topic": {
       if (q.kind === "events") return mark([["economic releases", null, "macro"], ["drug dates", null, "drug"], ["CPI", "cpi", "macro"], ["Fed meeting", "fomc", "macro"], ["payrolls", "payrolls", "macro"], ["PCE", "pce", "macro"], ["GDP", "gdp", "macro"]].map(([text, event, about]) => opt(text, { event, about, names: [] })));
       if (q.kind === "compare") return mark([["side by side", null], ["implied volatility", "vol"], ["dealer gamma", "gamma"], ["smile", "smile"], ["flagged flow", "flow"]].map(([text, topic]) => opt(text, { topic, right: null, when: null })));

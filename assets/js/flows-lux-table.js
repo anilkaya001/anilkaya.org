@@ -248,7 +248,11 @@
 
     const ask = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
     if (window.ResizeObserver) new ResizeObserver(ask).observe(host);
-    if (document.fonts && document.fonts.status === "loading") document.fonts.ready.then(() => { set = 1; ask(); });
+    if (document.fonts) {
+      const lettered = () => { set = 1; ask(); };
+      if (document.fonts.status === "loading") document.fonts.ready.then(lettered);
+      else if (!document.fonts.check("400 13px " + getComputedStyle(document.body).fontFamily)) document.fonts.addEventListener("loadingdone", lettered, { once: true });
+    }
     COARSE.addEventListener("change", ask);
     body.addEventListener("pointerenter", (e) => { over = e.pointerType === "mouse"; });
     body.addEventListener("pointerleave", () => { if (over) { over = false; ask(); } });
@@ -287,7 +291,8 @@
     }).catch(() => {});
   }
 
-  const ruler = document.createRange(), LONE = /^(?:Advanced|American|Applied|Bank|Canadian|Core|Digital|Direct|Eastern|Federal|First|General|Global|International|Johnson|Live|National|New|Northern|Royal|Southern|Space|Standard|Super|Texas|Union|United|Universal|Western|World)$/;
+  let held = null;
+  const ruler = () => held || (held = document.createRange()), LONE = /^(?:Advanced|American|Applied|Bank|Canadian|Core|Digital|Direct|Eastern|Federal|First|General|Global|International|Johnson|Live|National|New|Northern|Royal|Southern|Space|Standard|Super|Texas|Union|United|Universal|Western|World)$/;
   const shorter = (text) => text.split(" ").slice(0, -1).join(" ").replace(/(?:\s+(?:of|and|the|&|de))+$/i, "");
 
   function settle(nodes, width) {
@@ -297,7 +302,7 @@
       if (n.textContent !== n.lxF) n.textContent = n.lxF;
       if (plainName(n.lxF) !== n.lxF) long.push(n);
     }
-    const over = (list) => { const cut = list.map((n) => { ruler.selectNodeContents(n); return ruler.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.05; }); return list.filter((_, i) => cut[i]); };
+    const over = (list) => { const cut = list.map((n) => { const r = ruler(); r.selectNodeContents(n); return r.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.05; }); return list.filter((_, i) => cut[i]); };
     for (const n of over(long)) n.textContent = plainName(n.lxF);
     let open = due.map(([n]) => n).filter((n) => n.textContent.includes(" "));
     for (let pass = 0; pass < 5 && open.length; pass++) {

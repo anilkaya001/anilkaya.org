@@ -75,15 +75,15 @@ const ROWS = [
   row("money", "SHRT", "Short side", "short interest borrow fee rate failures deliver squeeze", MONEY + "short", null, { glyph: "short" }),
 
   row("macro", "MACRO", "Macro overview", "macro overview economy cross asset", "/flows/macro/", null, { glyph: "globe" }),
-  row("macro", "RATES", "Rates and the curve", "rates treasury yields curve 2s10s bonds", MACRO + "rates", null, { glyph: "globe" }),
+  row("macro", "RATES", "Rates and the curve", "rates treasury yields curve 2s10s bond bonds", MACRO + "rates", null, { glyph: "globe" }),
   row("macro", "FX", "Currencies", "fx currencies dollar euro yen lira", MACRO + "fx", null, { glyph: "globe" }),
   row("macro", "CMDT", "Commodities", "commodities oil gold copper gas", MACRO + "commod", null, { glyph: "globe" }),
-  row("macro", "CRYP", "Crypto", "crypto bitcoin ether", MACRO + "crypto", null, { glyph: "globe" }),
+  row("macro", "CRYP", "Crypto", "crypto bitcoin btc ether eth", MACRO + "crypto", null, { glyph: "globe" }),
   row("macro", "FUT", "Futures", "futures contracts front month", MACRO + "futures", null, { glyph: "globe" }),
   row("macro", "PRED", "Prediction markets", "prediction markets polls event contracts odds", MACRO + "odds", null, { glyph: "globe" }),
   row("macro", "SEAS", "Seasonality", "seasonality month history average", MACRO + "season", null, { glyph: "cal" }),
 
-  row("tools", "VIEW", "Strategy lab", "strategy view draw payoff structure price legs builder", "/flows/strategy/", "/flows/strategy/?t={t}", { glyph: "flask", namedTitle: "Price a structure" }),
+  row("tools", "VIEW", "Strategy lab", "strategy view draw payoff structure price legs builder chain", "/flows/strategy/", "/flows/strategy/?t={t}", { glyph: "flask", namedTitle: "Price a structure" }),
   row("tools", "DESK", "Premium desk", "premium desk sell puts covered calls income collateral yield", "/flows/desk/", "/flows/desk/?t={t}", { glyph: "layers", namedTitle: "Premium to sell" }),
 
   row("lab", "LAB", "Contract screen", "flow lab contract screen presets", LAB + "screen", LAB + "strikes&t={t}", { glyph: "flask", namedTitle: "Flow by strike" }),

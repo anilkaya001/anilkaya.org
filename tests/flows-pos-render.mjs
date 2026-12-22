@@ -109,7 +109,7 @@ async function named(o, t, blank = false) {
   bad.is([got.title, got.link], [t, "/flows/ticker/?t=" + t], "the pane is titled with its name and leads to its page");
   if (blank) { bad.is([got.none, got.bars, got.rules], [DASH + " Not read for this name yet.", 0, (f ? 1 : 0) + (v ? 1 : 0)], t + " has no stored history: it says so, and is placed among the forty"); bad.is(got.facts, [num(f.q), pct(f.share, 1), DASH, DASH, DASH, DASH], "what is not read is a dash"); return bad.list; }
   const rows = ps.parts.ftd.x.rows, days = ps.parts.svx.x.days, own = ps.parts.ibs.x.rows, s = v || null;
-  bad.is(got.facts, [num(f ? f.q : rows[0][1]), f ? pct(f.share, 1) : DASH, pct(days[0][1] / days[0][2], 0), pct(add(days, 1) / add(days, 2), 0), int(add(own, 1)), int(add(own, 2))], t + "'s last fail, its share of a day, its short sales pooled over ten days, its insiders");
+  bad.is(got.facts, [num(f ? f.q : rows[0][1]), f ? pct(f.share, 1) : "<" + pct(Math.min(...fails.map((r) => r.share)), 1), pct(days[0][1] / days[0][2], 0), pct(add(days, 1) / add(days, 2), 0), int(add(own, 1)), int(add(own, 2))], t + "'s last fail, its share of a day or the least a listed name has, its short sales pooled over ten days, its insiders");
   bad.is(got.note, `fails and price, ${day(rows[rows.length - 1][0])} to ${day(rows[0][0])}`, "with the span it covers");
   bad.is(got.bars, rows.length, "a bar for each settlement day");
   void s;
@@ -122,6 +122,7 @@ async function short(o) {
   if (across.length < 2 || up.length < 2) return bad.list;
   const line = (list) => { const a = list[0], b = list[list.length - 1], k = (b[1] - a[1]) / (b[0] - a[0]); return (v) => a[1] + (Math.log(v) - a[0]) * k; }, X = line(across), Y = line(up), drawn = fails.filter((r) => r.notional > 0);
   bad.is(S.dots.length, drawn.length, "a light for each name whose fail has a price");
+  bad.that(S.text.some((t) => t.s === `${fails[0].t} ${pct(fails[0].share, 0)}`), "the name the sentence tells of carries its share in the field: " + S.text.map((t) => t.s).filter((t) => t.startsWith(fails[0].t)).join());
   bad.that(drawn.every((r) => S.dots.some((d) => Math.abs(d[0] - X(r.notional)) < 1.6 && Math.abs(d[1] - Y(r.share)) < 1.6)), "each at its dollars and its share of a day, on scales of ratios");
   if (await o.page.evaluate(() => innerWidth >= 2000)) bad.is((await tableOf(o.page, "#poFtB .po-kin")).map((r) => [r.s.text, r.n.text, r.v.text]), W.shorts.ftd.sectors.slice().sort((x, y) => y.notional - x.notional).map((q) => [SHORT[q.s], `${q.heavy} of ${q.n}`, money(q.notional)]), "the sectors by the dollars that failed, over every name read");
   const a = await tableOf(o.page, "#poFnB"), b = await tableOf(o.page, "#poSvB");
@@ -247,6 +248,8 @@ const PLANTS = [
   ["the last day alone for ten days", HOLD.short, { [SIDE]: [["ten = days.length ? days.reduce((q, x) => q + x[1], 0) / days.reduce((q, x) => q + x[2], 0) : null", "ten = days.length ? day[1] / day[2] : null"]] }],
   ["the first name kept though nothing is stored for it", HOLD.short, { [SIDE]: [["S.one = list.find((t) => has(drill.get(t))) || list[0];", "S.one = list[0];"]] }],
   ["a fail with no price valued at zero", HOLD.short, { [SIDE]: [["put(n, known(r.notional) ? F.money(r.notional) : null); why(n,", "put(n, F.money(r.notional || 0)); why(n,"]] }],
+  ["a name under the list given the list's largest share", HOLD.short, { [SIDE]: [["Math.min(...a.map((r) => r.share).filter(known))", "Math.max(...a.map((r) => r.share).filter(known))"]] }],
+  ["the sentence's own name left unmarked in the field", HOLD.short, { [SIDE]: [["const said = d.i === 0 ? d.r.t + \" \" + F.pct(d.r.share, 0) : d.r.t,", "const said = d.r.t,"]] }],
   ["sectors in the order they were stored", HOLD.room, { [SIDE]: [[".sort((a, b) => b.notional - a.notional)", ""]] }],
   ["a failed read worded as unpublished", ["books", failed, "", whole(() => ({ httpStatus: 500, body: "{}" }))], { [PAGE]: [["S.bad = !r.body;", "S.bad = false;"]] }],
   ["an unpublished night worded as a failure", ["books", unpublished, "", whole(() => ({ status: "pending" }))], { [PAGE]: [["S.bad = !r.body;", "S.bad = !S.P;"]] }],

@@ -350,6 +350,20 @@ if (on("engines")) {
     }
     try {
       const w = await open(other, dress(LOGIN()), "/flows/login/", { wait: false });
+      if (name === "webkit") {
+        await w.page.waitForTimeout(3000);
+        eq(await w.page.evaluate(() => [navigator.vendor, document.body.dataset.ground || "sheet"]), ["Apple Computer, Inc.", "sheet"], "webkit: SAFARI'S ENGINE KEEPS THE GROUND ITS SHEET DRAWS: two background workers at once crashed its page in 3 of 48 visits, one never did in 48");
+        await w.page.addStyleTag({ content: "body > * { visibility: hidden !important; } #fxGround { display: none !important; }" });
+        const image = await shot(w.page);
+        let worst = 0;
+        for (let n = 0; n < 3000; n++) {
+          const i = Math.floor(O.hash(n * 2 + 5) * 1440), j = Math.floor(O.hash(n * 2 + 6) * 820), lin = O.sky((i + 0.5) / 1440, (j + 0.5) / 820, FIELD);
+          for (let c = 0; c < 3; c++) worst = Math.max(worst, Math.abs(image.rgba[(j * 1440 + i) * 4 + c] - 255 * O.encode(lin[c])));
+        }
+        ok(worst <= 4, `webkit: and that ground is the sky within ${worst.toFixed(1)} code values`);
+        await w.ctx.close();
+        continue;
+      }
       await w.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 60000 });
       await freeze(w.page, 0);
       await lone(w.page);

@@ -159,8 +159,7 @@
   .fl-tall { height: 220px; }
 }
 @media (pointer: coarse) {
-  .fl :is(.ui-more, .lx-ib) { position: relative; }
-  .fl :is(.ui-more, .lx-ib)::after { content: ""; position: absolute; inset: -10px -8px; }
+  .fl-half-foot { padding-bottom: 10px; }
 }
 :where(.dr-sheet) button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
 .dr-sheet { width: min(980px, calc(100vw - 24px)); max-width: calc(100vw - 24px); height: min(680px, calc(100dvh - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 0; border-radius: var(--r-lg); background: var(--surface-2, var(--surface-1)); color: var(--label-1); overflow: hidden; }
