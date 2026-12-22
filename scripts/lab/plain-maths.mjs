@@ -80,7 +80,7 @@ export function plainMaths(tex) {
   const script = (text, table, mark) => {
     const all = [...text.replace(/\s+/g, "")];
     if (all.length && all.every((c) => Object.hasOwn(table, c))) return all.map((c) => table[c]).join("");
-    return `${mark}${all.length === 1 || /^[\p{L}\p{N}]+$/u.test(text.trim()) ? text.trim() : `(${text.trim()})`}`;
+    return `${mark}${all.length === 1 || /^[A-Za-z]+$/.test(text.trim()) ? text.trim() : `(${text.trim()})`}`;
   };
   function row(stop) {
     let out = "";

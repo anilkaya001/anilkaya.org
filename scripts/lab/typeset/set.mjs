@@ -61,6 +61,7 @@ function flatten(svg, outlines) {
   let out = "", inDefs = false, frames = 0;
   for (const m of svg.matchAll(TOKEN)) {
     const [, close, tag, text, self, words] = m;
+    if (tag === "text") { if (!close) throw new Error(`the maths face has no glyph for "${/>([^<]*)</.exec(svg.slice(m.index))?.[1] || "?"}"`); continue; }
     if (words !== undefined) { if (words.trim()) throw new Error(`the maths face has no glyph for "${words.trim()}"`); continue; }
     if (tag === "defs") { inDefs = !close; continue; }
     const a = attrs(text || "");

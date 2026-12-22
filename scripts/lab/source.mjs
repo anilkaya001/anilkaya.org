@@ -99,8 +99,6 @@ function paramOf({ text, n }, say) {
   if (!(min < max)) say(n, `the slider runs from ${min} to ${max}: the first must be smaller`);
   if (!(step > 0)) say(n, "the step of a slider is above zero");
   if (value < min || value > max) say(n, `the slider starts at ${value}, outside ${min} to ${max}`);
-  const steps = (value - min) / step;
-  if (step > 0 && Math.abs(steps - Math.round(steps)) > 1e-6) say(n, `the slider starts at ${value}, which is no step from ${min} by ${step}`);
   return { name: parts[0], label: parts[1], min, max, step, value, n };
 }
 
