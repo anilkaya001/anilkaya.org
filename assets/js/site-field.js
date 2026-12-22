@@ -300,7 +300,7 @@ void main() {
     float m = smoothstep(uPix.w, 0.0, length(max(q, 0.0))), t = max(c.r, max(c.g, c.b)) / uK[i];
     c *= mix(1.0, pow(1.0 + t * t * t * t, -0.25), m);
   }
-  float under = smoothstep(uSea, uSea + 22.0, p.y), hold = 1.0 - smoothstep(uSea + 4.0, uSea + 84.0, p.y);
+  float under = smoothstep(uSea, uSea + 9.0, p.y), hold = 1.0 - smoothstep(uSea + 4.0, uSea + 84.0, p.y);
   c = max(c * (1.0 - 0.9 * under) + (ign(gl_FragCoord.xy) - 0.5) / 255.0, vec3(0.0));
   o = vec4(c * hold, hold);
 }`;
@@ -536,7 +536,7 @@ void main() {
       if (S.sea < S.H) {
         const deep = g.createLinearGradient(0, S.sea, 0, S.sea + 84);
         g.globalCompositeOperation = "destination-out";
-        deep.addColorStop(0, css(dark, 0)); deep.addColorStop(0.26, css(dark, 0.86)); deep.addColorStop(1, css(dark, 1));
+        deep.addColorStop(0, css(dark, 0)); deep.addColorStop(0.107, css(dark, 0.9)); deep.addColorStop(1, css(dark, 1));
         g.fillStyle = deep;
         g.fillRect(0, S.sea, S.W, S.H - S.sea);
       }

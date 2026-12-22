@@ -460,7 +460,9 @@ async function legible(page, what, list = WORDS) {
     const out = [], c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
     const ink = (el) => { g.clearRect(0, 0, 1, 1); g.fillStyle = getComputedStyle(el).color; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };
     for (const [sel, must] of words) for (const el of document.querySelectorAll(sel)) {
-      if (!el.getClientRects().length || getComputedStyle(el).visibility === "hidden") { if (must && !/truth/.test(sel)) out.push({ sel, missing: true }); continue; }
+      let shown = 1;
+      for (let n = el; n; n = n.parentElement) shown *= Number(getComputedStyle(n).opacity);
+      if (!el.getClientRects().length || getComputedStyle(el).visibility === "hidden" || shown < 0.05) { if (must && !/truth/.test(sel)) out.push({ sel, missing: true }); continue; }
       const r = document.createRange(); r.selectNodeContents(el);
       let mine = ink(el);
       for (const b of el.querySelectorAll("b, span")) { const q = ink(b); if (q[0] + q[1] + q[2] < mine[0] + mine[1] + mine[2]) mine = q; }
