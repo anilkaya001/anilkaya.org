@@ -83,6 +83,10 @@
 .room__surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(90deg, transparent 4%, var(--white) 38%), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 4%, var(--white) 38%), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); mask-composite: intersect; }
 .room__note { max-width: 24em; min-height: 44px; margin-top: 28px; color: var(--grey-2); font: var(--t-15); text-wrap: balance; }
 .room__idea { left: 36%; right: 0; top: 50%; max-width: 160vh; transform: translateY(-50%); mix-blend-mode: screen; }
+@media (max-width: 1399.98px) and (min-aspect-ratio: 1/1) {
+  .room__surface { inset: 0 -24% 0 24%; }
+  .room__surface canvas { -webkit-mask-image: linear-gradient(90deg, transparent calc(400px - 24vw), var(--white) calc(400px + 4vw)), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); mask-image: linear-gradient(90deg, transparent calc(400px - 24vw), var(--white) calc(400px + 4vw)), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); }
+}
 
 @media (min-width: 2000px) {
   .hero__lede { font-size: 26px; line-height: 36px; }
@@ -124,7 +128,7 @@
   .room__sky { position: relative; inset: auto; flex: 1 1 0; min-height: 420px; margin: 8px calc(-1 * var(--home-x)) calc(var(--foot-room) + 12px); }
   .room__surface { position: relative; inset: auto; flex: 1 1 0; min-height: 420px; margin: -28px calc(-1 * var(--home-x) - 30vw) var(--foot-room); }
   .room__surface canvas { -webkit-mask-image: linear-gradient(transparent, var(--white) 26%); mask-image: linear-gradient(transparent, var(--white) 26%); }
-  .room__idea { left: 0; right: 0; top: auto; bottom: calc(var(--foot-room) + 11vh); transform: none; }
+  .room__idea { position: relative; inset: auto; flex: none; margin: auto calc(-1 * var(--home-x)) calc(var(--foot-room) + 11vh); padding-top: 16px; transform: none; }
 }
 @media (max-width: 767.98px) {
   .hero { top: calc(var(--safe-t) + 72px); }
