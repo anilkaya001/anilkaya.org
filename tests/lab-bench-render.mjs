@@ -227,7 +227,7 @@ const LONG = () => {
   payload.module.glyphs = { mA: "M0 0H3000V700H0Z" };
   payload.module.refs = [{ key: "one", n: 1, authors: "A. Reader", year: 1999, title: "A first reference", where: "A Journal 1(1)", href: "https://doi.org/10.1000/1" }];
   stages[0].figure = "ols/nobody-drew-this";
-  stages[0].html = `<p id="line">Write it as ${inline(3)} with care <a class="cite" href="https://doi.org/10.1000/1" data-ref="one">[1]</a> and <a class="mx-ref" id="near" href="#eq-a" data-eq="a">(1)</a>.</p>${shown(21, "a")}<div class="tablewrap"><table><thead><tr><th scope="col">F</th><th scope="col">Centre of the estimate</th><th scope="col">Share of the bias left</th><th scope="col">Its interval covers the truth</th></tr></thead><tbody><tr><td>1</td><td>0.80</td><td>all of it</td><td>0 %</td></tr></tbody></table></div><section class="bk bk--statement"><h3 class="bk__t">Claim</h3><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>${"<p>Words that go on and on, line after line, until the formula has left the screen for good.</p>".repeat(24)}<p>Read <a class="mx-ref" id="far" href="#eq-a" data-eq="a">(1)</a> again.</p>`;
+  stages[0].html = `<p id="line">Write it as ${inline(3)} with care <a class="cite" href="https://doi.org/10.1000/1" data-ref="one">[1]</a> and <a class="mx-ref" id="near" href="#eq-a" data-eq="a">(1)</a>.</p><ul><li>and in a line ${inline(28)}.</li></ul>${shown(21, "a")}<div class="tablewrap"><table><thead><tr><th scope="col">F</th><th scope="col">Centre of the estimate</th><th scope="col">Share of the bias left</th><th scope="col">Its interval covers the truth</th></tr></thead><tbody><tr><td>1</td><td>0.80</td><td>all of it</td><td>0 %</td></tr></tbody></table></div><section class="bk bk--statement"><h3 class="bk__t">Claim</h3><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>${"<p>Words that go on and on, line after line, until the formula has left the screen for good.</p>".repeat(24)}<p>Read <a class="mx-ref" id="far" href="#eq-a" data-eq="a">(1)</a> again.</p>`;
   stages[1].proof = { out: "slope 0.84", figs: [] };
   stages[1].after = "<p>Now you know why.</p>";
   stages[3].why = stages[3].choices.map((_, k) => "Reason " + k + ".");
@@ -415,6 +415,7 @@ const PLANTED = [
   ["a formula is scaled with its number", "long", { [COURSE]: [["Math.floor(10000 * (have - rest) / (need - rest)) / 10000", "have / need"]] }],
   ["a decision disappears once it is made", "decisions", { [COURSE]: [["past.append(typeset(", "void (typeset("]] }],
   ["a wide formula pushes the page", "long", { [COURSE]: [['if (have && need > have + 1) box.style.setProperty', 'if (false) box.style.setProperty']] }],
+  ["a wide formula in a line pushes the page", "long", { [COURSE]: [["if (fits[i]) mx.style.fontSize", "if (false) mx.style.fontSize"]] }],
   ["a task leaves the figure alone", "project", { [DESK]: [["const picture = desk.shows[taskId];", "const picture = desk.shows[project.tasks[0].id];"]] }],
 ];
 if (!only || only === "planted") for (const [name, part, edits] of PLANTED) {

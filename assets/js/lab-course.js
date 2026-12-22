@@ -422,6 +422,13 @@
       const need = box.scrollWidth, have = box.clientWidth, number = box.querySelector(".mx__n"), rest = number ? number.offsetWidth + (parseFloat(getComputedStyle(box).columnGap) || 0) : 0;
       if (have && need > have + 1) box.style.setProperty("--fit", Math.max(0.72, Math.floor(10000 * (have - rest) / (need - rest)) / 10000).toFixed(4));
     });
+    const words = narrow.matches ? [...stageEl.querySelectorAll("span.mx")] : [];
+    for (const mx of words) mx.style.removeProperty("font-size");
+    const fits = words.map((mx) => {
+      const block = mx.closest("p, li, td, th, summary, .quiz__choice, .quiz__prompt, .bk__t") || mx.parentElement, s = getComputedStyle(block), have = block.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), need = (mx.closest(".mx-end") || mx).offsetWidth;
+      return have > 0 && need > have ? Math.max(0.6, Math.floor(1000 * have / need) / 1000) : 0;
+    });
+    words.forEach((mx, i) => { if (fits[i]) mx.style.fontSize = fits[i] + "em"; });
   }
 
   const QUESTION = { quiz: 1, truefalse: 1, multi: 1, numeric: 1, fillblank: 1 };
