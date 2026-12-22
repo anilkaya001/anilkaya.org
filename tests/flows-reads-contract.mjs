@@ -875,6 +875,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/eventrisk?part=sectors", EVENTRISK_ROW_CEILING, { owner: true }],
     ["/api/flows/eventrisk?t=NVDA", EVENTRISK_ROW_CEILING, { owner: true }],
     ["/api/flows/eventrisk?part=quote&t=NVDA", 0, { ownerVendor: true }],
+    ["/api/flows/odds?t=NVDA", 2],
     ["/api/flows/bars?t=NVDA&tf=1d", 0, { bars: true }],
     ["/api/flows/bars?t=NVDA&tf=5m", 0, { bars: true }],
     ["/api/flows/flowlab/screen?preset=premium", 0, { lab: true }],

@@ -1580,6 +1580,9 @@
     .wf-live[data-state="live"] .wf-live-at > i { --g2-k: initial !important; --g2-f: initial !important; }
     .ak-ask-go { --g2-k: initial !important; --g2-f: initial !important; }
     .fb-dlg { --g2-k: initial !important; --g2-f: initial !important; }
+    @container (max-width: 400px) {
+      .fb-unpin { --g2-k: initial !important; --g2-f: initial !important; }
+    }
     .fm-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     .orc[data-state="signal"] .orc-disc, .orc[data-state="conflict"] .orc-disc { --g2-k: initial !important; --g2-f: initial !important; }
     .orc-badge { --g2-k: initial !important; --g2-f: initial !important; }

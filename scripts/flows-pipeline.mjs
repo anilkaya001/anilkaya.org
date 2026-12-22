@@ -40,6 +40,7 @@ import { openTransport, runDeepenLedger, runDeepenPlan } from "./flows-nightly/s
 import { pathFor } from "../shared/flows-vendor-ops.js";
 import { processCpuMs, runCompute } from "./flows-nightly/sections/compute.mjs";
 import { runOraclePrep, runOraclePublish } from "./flows-nightly/sections/oracle.mjs";
+import { runOddsLog } from "./flows-nightly/sections/odds-log.mjs";
 import { runMacroStage, runPmNames, runPmSectors } from "./flows-nightly/sections/macro.mjs";
 import { runVolAuditSection, runVoldeskStage, volAuditFailed } from "./flows-nightly/sections/voldesk.mjs";
 import { voldeskBuildOn } from "../shared/flows-voldesk.js";
@@ -320,6 +321,7 @@ async function main() {
     await runEventRisk(ctx);
     await runRelationsStage(ctx);
     await runOraclePublish(ctx);
+    await runOddsLog(ctx);
     await runPmSectors(ctx);
     await runVoldeskStage(ctx);
     await stages.run("deepen-ledger", () => runDeepenLedger(ctx), (error) => {

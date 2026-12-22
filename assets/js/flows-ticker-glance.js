@@ -306,7 +306,14 @@
     const cap = mags.length ? mags[Math.min(mags.length - 1, Math.round(0.98 * (mags.length - 1)))] : null;
     return { rows, strikes, basis, cap, why, asOf, q, liveAt, spot: spotOf(card || {}), levels: levelsOf(card || {}) };
   }
+  const MONTH = typeof document !== "undefined" && document.querySelector('i[data-layer="odds"]') ? 30 : null;
+  const monthOut = (rows) => {
+    const list = MONTH === null ? [] : rows.filter((r) => r.sound === true && r.dte >= 7 && r.dte <= 60 && Number.isFinite(r.sessions) && Array.isArray(r.gamma) && r.gamma.some((g) => Number.isFinite(g) && g !== 0));
+    return list.length ? list.reduce((a, b) => (Math.abs(b.sessions - MONTH) < Math.abs(a.sessions - MONTH) ? b : a)).expiry : null;
+  };
   const defaultExpiry = (rows) => {
+    const month = monthOut(rows);
+    if (month) return month;
     const q = quant();
     const r = q && typeof q.openingExpiry === "function" ? q.openingExpiry(rows) : rows.find((x) => x.dte >= 7) || rows[rows.length - 1];
     return r ? r.expiry : null;
@@ -824,7 +831,7 @@
     const dot = s("circle", { r: 4, class: "ftg-cross-d" }, cross);
     const rl = L.rail ? s("line", { x1: L.cdl ? L.rail.g0 - 4 : XT, x2: L.cdl ? L.rail.ra : L.rail.s1, y1: 0, y2: 0, class: "ftg-cross-l ftg-cross-h", hidden: "" }, svg) : null;
     const rlt = L.cdl && L.rail ? s("g", { class: "ftg-xtag", hidden: "" }, svg) : null;
-    if (rlt) { s("rect", { x: L.rail.ra + 1, y: -8, width: L.rail.rw - 2, height: 16, rx: 2 }, rlt); s("text", { x: L.rail.ra + 6, y: 3.5, class: "ftg-tx" }, rlt); }
+    if (rlt) { for (let i = 0; i < 2; i++) s("rect", { x: L.rail.ra + 1, y: -8, width: L.rail.rw - 2, height: 16, rx: 2 }, rlt); s("text", { x: L.rail.ra + 6, y: 3.5, class: "ftg-tx" }, rlt); }
     return { svg, L, cross, dot, G, rail: info, rl, rlt, selRow, repaint: () => (L.rail ? paintRail(G, L, m, selRow(), "url(#" + id + "h)", st.pick) : null) };
   }
 
@@ -994,7 +1001,7 @@
     return out;
   }
 
-  function railReading(m, row, K) {
+  function railParts(m, row, K) {
     const xp = m.xp, q = xp.q;
     const i = nearestStrike(xp, K);
     const iv = smileAt(row, q, K);
@@ -1004,10 +1011,10 @@
     gaps.sort((a, b) => a - b);
     const step = gaps.length ? gaps[gaps.length >> 1] : null, near = i >= 0 && step !== null && Math.abs(K - xp.strikes[i]) <= 1.5 * step;
     const parts = ["Strike " + F.px(K), iv !== null ? "IV " + F.pct(iv, 1) : "IV " + DASH];
-    if (i >= 0 && row.gamma && !near) parts.push("gamma " + DASH + ", no strike near this price");
-    else if (i >= 0 && row.gamma) parts.push("gamma " + (g === null ? DASH + (row.live ? " (not in the live read)" : " (not returned)") : GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g)) + (row.live ? " live" : "")) + " at the " + F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) + " strike");
     if (m.S !== null) parts.push(F.pct(K / m.S - 1, 1, true) + " from spot");
-    return parts.join(MID);
+    if (i >= 0 && row.gamma && !near) parts.push("gamma " + DASH + ", no strike near");
+    else if (i >= 0 && row.gamma) parts.push("gamma " + (g === null ? DASH + (row.live ? " (not in the live read)" : " (not returned)") : GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g)) + (row.live ? " live" : "")) + " at the " + F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) + " strike");
+    return parts;
   }
 
   function railDescribe(m, row) {
@@ -1025,7 +1032,7 @@
 
   function strikeView(m, row) {
     const xp = m.xp, dom = domainOf(row, xp.q, m);
-    return { row, dom, lo: m.y0, hi: m.y1, spot: m.S, marks: m.levels, strikes: xp.strikes, axis: niceTicks(m.y0, m.y1, 4), traded: xp.basis === "traded", ticks: dom.lo === null ? [] : ivTicks(dom.lo, dom.hi, 3), day: F.day(row.expiry), say: railReading(m, row), why: xp.why, word: (v) => (xp.basis === "traded" ? F.num(v) : F.money(v, true)) };
+    return { row, dom, lo: m.y0, hi: m.y1, spot: m.S, marks: m.levels, strikes: xp.strikes, axis: niceTicks(m.y0, m.y1, 4), traded: xp.basis === "traded", ticks: dom.lo === null ? [] : ivTicks(dom.lo, dom.hi, 3), day: F.day(row.expiry), say: railParts(m, row).join(MID), why: xp.why, word: (v) => (xp.basis === "traded" ? F.num(v) : F.money(v, true)) };
   }
 
   function miniRail(m, row, W, o) {
@@ -1267,6 +1274,7 @@
     const cdlHost = h("div", { class: "ftg-cdl", hidden: "" });
     svgBox.append(cdlHost);
     const lrow = h("div", { class: "ftg-lrow" }, legendEl, readEl);
+    const readRail = (K) => readEl.replaceChildren(...[F.day(st.chart.selRow().expiry)].concat(railParts(st.m, st.chart.selRow(), K)).map((t, i) => h("span", null, (i ? MID : "") + t)));
     root.append(svgBox, railBox, lrow, descEl);
     if (chartHost) { chartHost.classList.add("ftg-host"); chartHost.replaceChildren(root); }
     const grid = h("div", { class: "ftg-cards-in" });
@@ -1321,7 +1329,7 @@
     const nearest = (px) => { const xs = st.chart.L.xs; let b = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - px) < Math.abs(xs[b] - px)) b = i; return b; };
 
     const emitExpiry = (iso, source) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source } }));
-    const chipRow = () => h("div", { class: "ftg-xchips", role: "group", "aria-label": "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false), onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) }, F.day(r.expiry), h("i", null, r.dte + "d"))));
+    const chipRow = () => h("div", { class: "ftg-xchips", role: "group", "aria-label": st.saidAs || "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", title: st.because ? st.because[r.expiry] : null, "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false), onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) }, F.day(r.expiry), h("i", null, st.said ? st.said[r.expiry] || UI.DASH : r.dte + "d"))));
     const paintStack = () => {
       const c = st.chart, was = railBox.querySelector(".ftg-xchips"), left = was ? was.scrollLeft : null;
       railBox.replaceChildren();
@@ -1374,6 +1382,14 @@
     st.pick = (iso, refocus) => setExpiry(iso, "chart", refocus);
     const onExpiry = (e) => { const d = e.detail || {}; if (d.source !== "chart" && typeof d.expiry === "string" && d.expiry !== st.expiry) setExpiry(d.expiry, null, false); };
     document.addEventListener("ft:expiry", onExpiry);
+    const onOdds = (e) => {
+      st.said = (e.detail && e.detail.said) || null;
+      st.because = (st.said && e.detail.because) || null;
+      st.saidAs = st.said && e.detail.label ? e.detail.label + ", by expiry" : null;
+      for (const g of railBox.querySelectorAll(".ftg-xchips")) g.setAttribute("aria-label", st.saidAs || "Expiry");
+      for (const b of railBox.querySelectorAll(".ftg-xchip")) { const r = st.m.xp.rows.find((x) => x.expiry === b.dataset.expiry); if (r) b.querySelector("i").textContent = st.said ? st.said[r.expiry] || UI.DASH : r.dte + "d"; if (st.because && st.because[b.dataset.expiry]) b.title = st.because[b.dataset.expiry]; else b.removeAttribute("title"); }
+    };
+    document.addEventListener("ft:odds", onOdds);
 
     const paintChart = () => {
       if (st.dead || !chartHost || chartHost.hidden) return;
@@ -1397,6 +1413,7 @@
       root.insertBefore(lrow, W < 520 ? railBox : descEl);
       cdlHost.hidden = !st.cdl.on;
       if (st.cdl.on) { cdlHost.style.width = c.L.cw + "px"; cdlHost.style.height = Hh + "px"; }
+      lrow.style.maxWidth = st.cdl.on && c.L.rail ? W - c.L.cw - 8 + "px" : "";
       if (!st.entered) { st.entered = true; animateRail(c.svg, null); }
       paintStack();
       legendEl.replaceChildren(...legend(st.m, c.L));
@@ -1423,7 +1440,7 @@
           c.rl.setAttribute("y2", py);
           if (c.rlt) { c.rlt.removeAttribute("hidden"); c.rlt.setAttribute("transform", "translate(0," + py + ")"); c.rlt.lastChild.textContent = F.px(K, st.m.y1 < 1 ? 4 : 2); }
           st.railHover = true;
-          readEl.textContent = railReading(st.m, c.selRow(), K);
+          readRail(K);
           return;
         }
         st.railHover = false;
@@ -1517,7 +1534,7 @@
         c.rl.setAttribute("y1", yy);
         c.rl.setAttribute("y2", yy);
         if (c.rlt) { c.rlt.removeAttribute("hidden"); c.rlt.setAttribute("transform", "translate(0," + yy + ")"); c.rlt.lastChild.textContent = F.px(px, st.m.y1 < 1 ? 4 : 2); }
-        readEl.textContent = railReading(st.m, c.selRow(), px);
+        readRail(px);
         st.linked = true;
       },
       attach(hook) { st.hook = hook; return { st, root, grid, desc: descEl, paintChart, paintCards, setClaims }; },
@@ -1537,6 +1554,7 @@
         st.dead = true;
         document.removeEventListener("ft:focus", focus);
         document.removeEventListener("ft:expiry", onExpiry);
+        document.removeEventListener("ft:odds", onOdds);
         if (ro) ro.disconnect();
         if (rc) rc.disconnect();
         cancelAnimationFrame(st.raf);
@@ -1548,6 +1566,6 @@
     };
   }
 
-  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, liveColumn, LIVE_GAMMA, levels: levelsOf, defaultExpiry, skew: skewOf, smileAt, railReading, miniRail, strikeView, quant, pathClock }) });
+  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, liveColumn, LIVE_GAMMA, levels: levelsOf, defaultExpiry, skew: skewOf, smileAt, railReading: (m, row, K) => railParts(m, row, K).join(MID), miniRail, strikeView, quant, pathClock }) });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { tickerGlance: glance }));
 })();
