@@ -80,7 +80,7 @@
 .qv-rows.is-pt > li, .qb-ans .qv-th.is-pt { grid-template-columns: 78px minmax(40px, 1fr) 36px 58px; }
 .qv-rows.is-more { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); column-gap: 24px; }
 .qv-rows.is-more > li { grid-template-columns: minmax(0, 1fr) auto; }
-.qv-rows.is-led > li, .qb-ans .qv-th.is-led { grid-template-columns: 140px minmax(40px, 1fr) 70px 58px; }
+.qv-rows.is-led > li, .qb-ans .qv-th.is-led { grid-template-columns: 140px minmax(24px, 1fr) 70px 58px; }
 .qv-rows.is-fl > li { grid-template-columns: 74px minmax(0, 1fr) 44px 58px; }
 .qv-rows.is-fda { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); column-gap: 32px; }
 .qv-rows.is-fda > li { grid-template-columns: 78px minmax(0, 1fr) auto; }

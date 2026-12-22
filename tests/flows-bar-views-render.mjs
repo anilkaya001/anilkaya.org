@@ -21,7 +21,7 @@ VIEW.live = recast(runTools([CALLS.vol], { ...DATA, strips: W.strips(RAW) }).vie
 const ivAt = (d) => VIEW.vol.tenors.find((t) => t.d === d).iv;
 VIEW.near = { ...VIEW.vol, rv: (ivAt(30) + ivAt(90)) / 2, model: ivAt(90) };
 VIEW.late = { ...VIEW.above, by: ["2026-12-11", "2026-12-14", "2026-12-16", "2026-12-18", "2026-12-24", "2026-12-31", "2027-01-08", VIEW.above.exp, "2027-01-22", "2027-02-19"].map((e, i) => ({ e, p: 0.05 + i * 0.03 })) };
-VIEW.sure = { ...VIEW.above, by: VIEW.late.by.slice(0, 6).map((b, i) => ({ ...b, p: [0, 0.007, 0.3, 0.6, 0.993, 1][i] })) };
+VIEW.sure = { ...VIEW.above, by: VIEW.late.by.slice(2, 8).map((b, i) => ({ ...b, p: [0, 0.007, 0.3, 0.6, 0.993, 1][i] })) };
 VIEW.apart = { ...VIEW.pair, points: VIEW.pair.points.map((p) => [p[0], p[1], -1.4 * p[1] + 0.1 * p[2]]), fit: [0, -1.4] };
 VIEW.quiet = { ...VIEW.reports, total: 0, days: VIEW.reports.days.map((d) => ({ ...d, n: 0, rows: [] })), later: VIEW.reports.days.flatMap((d) => d.rows.map((r) => [r[0], "2027-01-14", r[1], null])).slice(0, 8) };
 const ALL = Object.keys(VIEW), LISTS = ["flagged", "moves", "rank", "board", "partners", "ledger"];
