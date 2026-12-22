@@ -102,7 +102,7 @@ const STEPS = {
     await page.getByRole("heading", { name: "Applied practitioner", exact: true }).waitFor();
     assert.equal(await page.locator(".placement-score").getAttribute("aria-label"), "10 correct out of 15"); assert.equal(await page.locator(".q-shot.is-on").count(), 10); assert.equal(await page.locator(".q-shot.is-off").count(), 5);
     await page.locator(".q-pic--sky[data-lit]").waitFor(); const share = {}; PLACEMENT.forEach((q, i) => { const s = share[q.topic] = share[q.topic] || [0, 0]; s[1]++; if (right[i]) s[0]++; });
-    assert.equal(Number(await page.locator(".q-pic--sky").getAttribute("data-lit")), Object.values(share).reduce((n, [a, b]) => n + Math.round(7 * a / b), 0), "the sky does not light to the level that was found");
+    assert.equal(Number(await page.locator(".q-pic--sky").getAttribute("data-lit")), Object.values(share).reduce((n, [a, b]) => n + Math.round(7 * a / b), 0), "the sky does not light to the level that was found"); await page.waitForFunction(() => window.__film.state().marks === Number(document.querySelector(".q-pic--sky").dataset.lit));
     assert.equal(asked.filter((r) => r.path.endsWith("/lab-sky.js")).length, 1); assert(asked.findIndex((r) => r.path.endsWith("/lab-sky.js")) >= from, "the sky was loaded before it was needed");
     await page.waitForFunction(() => { const c = document.querySelector(".q-pic--sky canvas"); if (!c) return false; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 60) n++; return n > 200; });
     const sent = asked.slice(from); assert(sent.every((r) => r.method === "GET" && !r.body && !/answer|response/i.test(r.url)), "an answer left the page"); const kept = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
@@ -229,6 +229,7 @@ const PLANTED = [
   ["the answers are sent", "marks", { "placement.js": [["      if (!last) {\n        session.index += 1;", "      void fetch(\"/api/placement\", { method: \"POST\", body: JSON.stringify(session.responses) });\n      if (!last) {\n        session.index += 1;"]] }],
   ["the answers are kept", "marks", { "placement.js": [["      if (!last) {\n        session.index += 1;", "      localStorage.setItem(\"iewt:draft\", JSON.stringify(session.questions.map((q) => q.id)));\n      if (!last) {\n        session.index += 1;"]] }],
   ["a sky that is always full", "marks", { "placement.js": [["Math.round(own.length * stats.correct / stats.total)", "own.length"]] }],
+  ["skills that go out again", "marks", { "quiz.js": [["const now = Object.keys(held.mastery).filter(", "const now = [].filter("]] }],
   ["typesetting that loses a letter", "marks", { "quiz.js": [["? \"q-mean\" : \"q-hat\") : null, r.c);", "? \"q-mean\" : \"q-hat\") : null, r.c === \"x\" ? \"\" : r.c);"]] }],
   ["a wrong try shows the answer", "review", { "lab-review.js": [["state.missed.add(item.id);", "state.missed.add(item.id); rightRows(item).forEach((i) => chosen[i] && chosen[i].classList.add(\"is-right\"));"]] }],
   ["a missed question looks like a clean one", "review", { "lab-review.js": [["(state.missed.has(item.id) ? \"off\" : \"on\")", "\"on\""]] }],
