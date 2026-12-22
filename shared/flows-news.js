@@ -1,20 +1,34 @@
 import { rowsOf as unwrapVendorRows } from "./flows-rows.js";
+import { VENDOR_BASE_DEFAULT } from "./flows-vendor-core.js";
+import { headlineOf } from "./flows-headline.js";
 
 const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+export const newsSourceKey = (source) => (typeof source === "string" ? source.toLowerCase().replace(/[^a-z0-9]+/g, "") : "");
+
+export const NEWS_OWN_SOURCE = "The feed";
+
+const OWN_KEY = newsSourceKey(new URL(VENDOR_BASE_DEFAULT).hostname.split(".").slice(-2)[0]);
+
+export function newsSource(value) {
+  const source = text(value);
+  return source !== null && newsSourceKey(source).includes(OWN_KEY) ? NEWS_OWN_SOURCE : source;
+}
 
 const uniq = (list, f) =>
   (Array.isArray(list) ? [...new Set(list.filter((t) => typeof t === "string" && t.trim()).map(f))] : []);
 
 export function newsFields(row) {
   if (!row || typeof row !== "object") return null;
-  const headline = text(row.headline);
+  const said = headlineOf(row.headline);
+  const headline = said.text;
   if (headline === null) return null;
   const createdAt = text(row.created_at);
   const parsed = createdAt === null ? NaN : Date.parse(createdAt);
   const createdAtMs = Number.isFinite(parsed) ? parsed : null;
   return {
     headline,
-    source: text(row.source),
+    source: newsFromWire(row) ? newsSource(row.source) : said.outlet || newsSource(row.source),
     createdAt, createdAtMs,
     major: row.is_major === null || row.is_major === undefined ? null : Boolean(row.is_major),
     sentiment: text(row.sentiment),
@@ -53,8 +67,6 @@ export const NEWS_TIERS = Object.freeze([
 ]);
 
 export const NEWS_SOURCES_KEPT = 12;
-
-export const newsSourceKey = (source) => (typeof source === "string" ? source.toLowerCase().replace(/[^a-z0-9]+/g, "") : "");
 
 export function newsFromWire(row) {
   return Boolean(row && typeof row === "object") && NEWS_RELEASE_WIRES.includes(newsSourceKey(row.source));

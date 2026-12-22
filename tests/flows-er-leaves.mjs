@@ -366,6 +366,25 @@ function payloadBattery(m) {
     assert.ok(third.policy.posts.rows.every((r) => r.text.length <= 141 && r.cut === 1));
     assert.ok(third.risk.rows.every((r) => r.ev.length === 6), "the event lists are kept until the very last step");
   });
+  chk("own-move", () => {
+    const evs = Array.from({ length: 12 }, (_, k) => [`2025-0${1 + (k % 9)}-15`, "premarket", 0.05, k % 2 ? 0.04 : -0.06]);
+    const day = "2026-10-28";
+    const card = (em, next = day) => ({ earnings: { events: evs, next: { d: next, when: "premarket" }, impliedNext: em === null ? null : { em } } });
+    const events = {
+      sessionDate: SESSION, windowSessions: 21, rows: ["SYE201", "SYE202", "SYE203", "SYE204", "SYE205"].map((t) => ({ t, d: day, im: 0.11, sdte: 2 })),
+      earningsCalendar: { tonight: { rows: [] }, sessions: [{ date: day, premarket: { rows: [{ t: "SYE201", d: day, em: 0.055 }, { t: "SYE203", d: "2026-10-27", em: 0.033 }, { t: "SYE205", em: 0 }] }, afterhours: { rows: [] } }] },
+    };
+    const cards = { SYE201: card(0.09), SYE202: card(0.07), SYE203: card(null), SYE204: card(0.07, "2026-11-30"), SYE205: card(null) };
+    const out = m.payload.buildRisk({ events, cardX: (t) => cards[t], natr: null, pulse: null, sessionDate: SESSION });
+    const by = Object.fromEntries(out.rows.map((r) => [r.t, r]));
+    assert.equal(by.SYE201.emNow, 0.055, "the calendar's move for that report, and never the row's 30-day figure");
+    assert.equal(by.SYE202.emNow, 0.07, "else the record's own next report");
+    assert.equal(by.SYE203.emNow, null, "a calendar row of another day is another report");
+    assert.equal(by.SYE204.emNow, null, "a record whose next report is another day says nothing");
+    assert.equal(by.SYE205.emNow, null, "zero is no price");
+    assert.equal(by.SYE203.todayR, null, "and with no price there is no ratio to past moves");
+    assert.equal(by.SYE201.todayR, 1.1, "0.055 over a median past move of 0.05");
+  });
   chk("fit-final", () => {
     const out = m.payload.fitEventRisk(base, 1);
     assert.ok(out.basis.shed.includes("risk.rows"));
@@ -407,6 +426,9 @@ const PLANTS = [
   ["an annual statement row counted as a quarter", { eps: [['if (typeof r.report_type !== "string" || r.report_type.trim().toLowerCase() !== "quarterly") continue;\n    const fe = isoDay(typeof r.fiscal_date_ending === "string" ? r.fiscal_date_ending : "");\n    if (!fe) continue;\n    if (currency', 'const fe = isoDay(typeof r.fiscal_date_ending === "string" ? r.fiscal_date_ending : "");\n    if (!fe) continue;\n    if (currency']] }, "fin"],
   ["a weekend report given no pre-market impact", { cal: [["if (!day || isSession(day) === null) return null;", "if (!day || isSession(day) !== true) return null;"]] }, "impact"],
   ["the pooled interval from the normal", { score: [["const half = tCritical975(n - 1) * sampleSd(means) / Math.sqrt(n);", "const half = 1.96 * sampleSd(means) / Math.sqrt(n);"]] }, "pooled"],
+  ["the 30-day move set against report moves", { payload: [['const emNow = priced.get(r.t + " " + r.d) ?? (own !== null && own > 0 ? own : null);', "const emNow = vnum(r.im);"]] }, "own-move"],
+  ["a calendar move of another day's report", { payload: [['out.set(r.t + " " + d, em)', "out.set(r.t, em)"], ['priced.get(r.t + " " + r.d)', "priced.get(r.t)"]] }, "own-move"],
+  ["a record's move for a report on another day", { payload: [["const own = earnings && next && isObj(earnings.impliedNext)", "const own = earnings && isObj(earnings.impliedNext)"]] }, "own-move"],
   ["concordance counting flat as with", { score: [["if (m === 0 || s === 0) f++;\n    else if (Math.sign(m) === Math.sign(s)) w++;", "if (Math.sign(m) === Math.sign(s)) w++;\n    else if (m === 0 || s === 0) f++;"]] }, "concordance"],
 ];
 
@@ -420,9 +442,9 @@ for (const [name, over, expectFail] of PLANTS) {
 
 const NEW = [
   "shared/flows-er-switch.js", "shared/flows-er-eps.js", "shared/flows-er-score.js", "shared/flows-er-calendar.js", "shared/flows-er-pulse.js",
-  "shared/flows-er-policy.js", "shared/flows-er-feed.js", "shared/flows-er-payload.js", "shared/flows-er-copy.js",
+  "shared/flows-er-policy.js", "shared/flows-er-feed.js", "shared/flows-er-payload.js", "shared/flows-page-events.js",
   "scripts/flows-legs/eventrisk.mjs", "scripts/flows-legs/eventrisk-fake.mjs", "scripts/flows-nightly/sections/eventrisk.mjs",
-  "server/routes/flows-eventrisk.js", "assets/js/flows-er.js", "assets/css/flows-er.css",
+  "server/routes/flows-eventrisk.js", "assets/js/flows-events-views.js",
   "tests/fixtures-eventrisk.json", "tests/fixtures-er.json",
 ];
 const BANNED = /\bta[p]e\b|ta[p]e_|vend[o]r/i;

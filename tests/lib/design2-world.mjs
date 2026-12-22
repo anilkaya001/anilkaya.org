@@ -12,7 +12,7 @@ export const DESK_QUERY = "?t=SYX101,SYX102,SYX103&strategy=cc";
 const smileVol = (k) => Math.max(0.12, 0.3 - 0.14 * k + 0.5 * k * k);
 const cents = (x) => Math.round(x * 100) / 100;
 
-function strategyBook({ ticker, spot, asOf, expiry }) {
+export function strategyBook({ ticker, spot, asOf, expiry }) {
   const years = Math.max(1, Math.round((Date.parse(expiry) - Date.parse(asOf)) / DAY)) / 365;
   const forward = spot * Math.exp(RATE * years), discount = Math.exp(-RATE * years);
   const rows = { C: [], P: [] };

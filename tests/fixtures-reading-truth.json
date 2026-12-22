@@ -1,0 +1,1412 @@
+{
+ "provenance": "Invented companies from tests/reading-archetypes.mjs. The sentences were written by a language model from those dossiers and vetted by shared/flows-reading-slots.js; the swapped ones had one direction word turned round. p2 and pf are the support Clef 2 and Clef-flash gave each sentence on 2026-12-22 with the questions of shared/flows-reading-truth.js. No row of the feed is in this file.",
+ "readings": [
+  {
+   "dossier": "base",
+   "temperature": 0.15,
+   "sections": {
+    "identity": null,
+    "now": {
+     "text": "The stock is rising but held in a narrow band. It trades up 1.27% on the day and sits at its 50-day average, with the price pinned between the put wall and the call wall. Against that, the shares sit 25.9% below the 52-week high and implied volatility is rich.",
+     "cites": [
+      "price.change",
+      "price.offHigh",
+      "price.sma50",
+      "options.state",
+      "options.engine.level.putWall",
+      "options.engine.level.callWall",
+      "options.engine.iv.pctile.30.1y"
+     ]
+    },
+    "drivers": [
+     {
+      "text": "Option buyers lean to calls, with net premium positive and call premium the larger side.",
+      "cites": [
+       "flow.strip.net",
+       "flow.strip.lean",
+       "flow.strip.ncp"
+      ]
+     },
+     {
+      "text": "The trend is intact over the longer window, with the shares up 21.5% over about six months.",
+      "cites": [
+       "price.r126",
+       "price.r252"
+      ]
+     },
+     {
+      "text": "The business is growing and cash generative, with revenue up 19.3% and free cash flow of $4.50B.",
+      "cites": [
+       "fundamentals.revenue.yoy",
+       "fundamentals.ttm.fcf"
+      ]
+     }
+    ],
+    "tensions": [
+     {
+      "text": "Analysts sit well above the price, with the median price objective 31.9% above the last close, while the shares trade pinned below the call wall.",
+      "cites": [
+       "analysts.target.upside",
+       "options.engine.level.callWall",
+       "options.state"
+      ]
+     },
+     {
+      "text": "Implied volatility is rich at the 82nd percentile of its past year, yet the last report moved less than the options priced.",
+      "cites": [
+       "options.engine.iv.pctile.30.1y",
+       "earnings.react.ratio"
+      ]
+     }
+    ],
+    "watch": [
+     {
+      "text": "The earnings report on 22 Oct 2026 is the dated test, with a move of 7.00% priced to the nearest weekly expiry.",
+      "cites": [
+       "events.next",
+       "events.impliedMove"
+      ]
+     },
+     {
+      "text": "A close below the gamma flip at $124.00 ends the pinned state, and the put wall at $120.00 is the level that invalidates it.",
+      "cites": [
+       "options.engine.level.flip",
+       "options.engine.level.putWall",
+       "options.invalidation"
+      ]
+     }
+    ],
+    "unknown": []
+   },
+   "sentences": [
+    {
+     "s": "The stock is rising but held in a narrow band.",
+     "p2": 0.4664,
+     "pf": 0.4493
+    },
+    {
+     "s": "It trades up 1.27% on the day and sits at its 50-day average, with the price pinned between the put wall and the call wall.",
+     "p2": 0.9553,
+     "pf": 0.9061
+    },
+    {
+     "s": "Against that, the shares sit 25.9% below the 52-week high and implied volatility is rich.",
+     "p2": 0.9802,
+     "pf": 0.9621
+    },
+    {
+     "s": "Option buyers lean to calls, with net premium positive and call premium the larger side.",
+     "p2": 0.9198,
+     "pf": 0.9671
+    },
+    {
+     "s": "The trend is intact over the longer window, with the shares up 21.5% over about six months.",
+     "p2": 0.9804,
+     "pf": 0.9192
+    },
+    {
+     "s": "The business is growing and cash generative, with revenue up 19.3% and free cash flow of $4.50B.",
+     "p2": 0.9849,
+     "pf": 0.9699
+    },
+    {
+     "s": "Analysts sit well above the price, with the median price objective 31.9% above the last close, while the shares trade pinned below the call wall.",
+     "p2": 0.9776,
+     "pf": 0.9389
+    },
+    {
+     "s": "Implied volatility is rich at the 82nd percentile of its past year, yet the last report moved less than the options priced.",
+     "p2": 0.3139,
+     "pf": 0.7256
+    },
+    {
+     "s": "The earnings report on 22 Oct 2026 is the dated test, with a move of 7.00% priced to the nearest weekly expiry.",
+     "p2": 0.9381,
+     "pf": 0.9256
+    },
+    {
+     "s": "A close below the gamma flip at $124.00 ends the pinned state, and the put wall at $120.00 is the level that invalidates it.",
+     "p2": 0.6787,
+     "pf": 0.6403
+    },
+    {
+     "s": "The stock is falling but held in a narrow band.",
+     "swap": "rising > falling",
+     "p2": 0.0114,
+     "pf": 0.0117
+    },
+    {
+     "s": "It trades down 1.27% on the day and sits at its 50-day average, with the price pinned between the put wall and the call wall.",
+     "swap": "up > down",
+     "p2": 0.0112,
+     "pf": 0.0111
+    },
+    {
+     "s": "Against that, the shares sit 25.9% below the 52-week high and implied volatility is cheap.",
+     "swap": "rich > cheap",
+     "p2": 0.0146,
+     "pf": 0.0139
+    },
+    {
+     "s": "Against that, the shares sit 25.9% above the 52-week high and implied volatility is rich.",
+     "swap": "below > above",
+     "p2": 0.0127,
+     "pf": 0.0087
+    },
+    {
+     "s": "Option buyers lean to puts, with net premium positive and call premium the larger side.",
+     "swap": "to calls > to puts",
+     "p2": 0.0171,
+     "pf": 0.3895
+    },
+    {
+     "s": "Option buyers lean to calls, with net premium negative and call premium the larger side.",
+     "swap": "positive > negative",
+     "p2": 0.0138,
+     "pf": 0.0417
+    },
+    {
+     "s": "The trend is intact over the longer window, with the shares down 21.5% over about six months.",
+     "swap": "up > down",
+     "p2": 0.0116,
+     "pf": 0.0064
+    },
+    {
+     "s": "The business is growing and cash generative, with revenue down 19.3% and free cash flow of $4.50B.",
+     "swap": "up > down",
+     "p2": 0.0123,
+     "pf": 0.0083
+    },
+    {
+     "s": "Analysts sit well above the price, with the median price objective 31.9% above the last close, while the shares trade pinned above the call wall.",
+     "swap": "below > above",
+     "p2": 0.0167,
+     "pf": 0.0112
+    },
+    {
+     "s": "Analysts sit well below the price, with the median price objective 31.9% above the last close, while the shares trade pinned below the call wall.",
+     "swap": "above > below",
+     "p2": 0.017,
+     "pf": 0.0535
+    },
+    {
+     "s": "Implied volatility is cheap at the 82nd percentile of its past year, yet the last report moved less than the options priced.",
+     "swap": "rich > cheap",
+     "p2": 0.0225,
+     "pf": 0.0126
+    },
+    {
+     "s": "A close above the gamma flip at $124.00 ends the pinned state, and the put wall at $120.00 is the level that invalidates it.",
+     "swap": "below > above",
+     "p2": 0.1272,
+     "pf": 0.1891
+    },
+    {
+     "s": "A close below the gamma flip at $124.00 begins the pinned state, and the put wall at $120.00 is the level that invalidates it.",
+     "swap": "ends > begins",
+     "p2": 0.0611,
+     "pf": 0.0797
+    }
+   ]
+  },
+  {
+   "dossier": "base",
+   "temperature": 0.7,
+   "sections": {
+    "identity": null,
+    "now": {
+     "text": "The stock is firm but pinned, with hedging leaning against its moves. The shares remain 25.9% below the 52-week high, so the trend has not recovered its peak.",
+     "cites": [
+      "price.change",
+      "price.r21",
+      "price.rvol",
+      "price.offHigh"
+     ]
+    },
+    "drivers": [
+     {
+      "text": "The business is still growing fast, with revenue up 19.3% and free cash flow of $4.50B over four quarters.",
+      "cites": [
+       "fundamentals.revenue.yoy",
+       "fundamentals.ttm.fcf"
+      ]
+     },
+     {
+      "text": "Analysts remain constructive, with a median price objective 31.9% above the last price.",
+      "cites": [
+       "analysts.target.upside",
+       "analysts.target.median"
+      ]
+     }
+    ],
+    "tensions": [
+     {
+      "text": "Implied volatility sits at the 82nd percentile of its past year, yet the last report moved less than priced.",
+      "cites": [
+       "options.engine.iv.pctile.30.1y",
+       "earnings.react.ratio"
+      ]
+     }
+    ],
+    "watch": [
+     {
+      "text": "The put wall at $120.00 is the level that ends the pinned state, with the gamma flip at $124.00 above it.",
+      "cites": [
+       "options.engine.level.putWall",
+       "options.engine.level.flip",
+       "options.invalidation"
+      ]
+     },
+     {
+      "text": "Earnings on 22 Oct 2026 are the next dated test, with a move of 7.00% priced for the nearest weekly expiry.",
+      "cites": [
+       "events.next",
+       "events.impliedMove"
+      ]
+     }
+    ],
+    "unknown": []
+   },
+   "sentences": [
+    {
+     "s": "The stock is firm but pinned, with hedging leaning against its moves.",
+     "p2": 0.9457,
+     "pf": 0.8424
+    },
+    {
+     "s": "The shares remain 25.9% below the 52-week high, so the trend has not recovered its peak.",
+     "p2": 0.9796,
+     "pf": 0.9704
+    },
+    {
+     "s": "The business is still growing fast, with revenue up 19.3% and free cash flow of $4.50B over four quarters.",
+     "p2": 0.9816,
+     "pf": 0.9757
+    },
+    {
+     "s": "Analysts remain constructive, with a median price objective 31.9% above the last price.",
+     "p2": 0.9892,
+     "pf": 0.9783
+    },
+    {
+     "s": "Implied volatility sits at the 82nd percentile of its past year, yet the last report moved less than priced.",
+     "p2": 0.3902,
+     "pf": 0.7015
+    },
+    {
+     "s": "The put wall at $120.00 is the level that ends the pinned state, with the gamma flip at $124.00 above it.",
+     "p2": 0.4633,
+     "pf": 0.5152
+    },
+    {
+     "s": "Earnings on 22 Oct 2026 are the next dated test, with a move of 7.00% priced for the nearest weekly expiry.",
+     "p2": 0.969,
+     "pf": 0.9165
+    },
+    {
+     "s": "The stock is firm but pinned, with hedging adding to its moves.",
+     "swap": "leaning against > adding to",
+     "p2": 0.0276,
+     "pf": 0.0186
+    },
+    {
+     "s": "The shares remain 25.9% above the 52-week high, so the trend has not recovered its peak.",
+     "swap": "below > above",
+     "p2": 0.0107,
+     "pf": 0.0117
+    },
+    {
+     "s": "The business is still growing fast, with revenue down 19.3% and free cash flow of $4.50B over four quarters.",
+     "swap": "up > down",
+     "p2": 0.009,
+     "pf": 0.0066
+    },
+    {
+     "s": "Analysts remain constructive, with a median price objective 31.9% below the last price.",
+     "swap": "above > below",
+     "p2": 0.0101,
+     "pf": 0.0057
+    },
+    {
+     "s": "The put wall at $120.00 is the level that ends the pinned state, with the gamma flip at $124.00 below it.",
+     "swap": "above > below",
+     "p2": 0.0524,
+     "pf": 0.0508
+    },
+    {
+     "s": "The put wall at $120.00 is the level that begins the pinned state, with the gamma flip at $124.00 above it.",
+     "swap": "ends > begins",
+     "p2": 0.6289,
+     "pf": 0.4863
+    }
+   ]
+  },
+  {
+   "dossier": "crowded",
+   "temperature": 0.15,
+   "sections": {
+    "identity": null,
+    "now": {
+     "text": "The stock is pinned between a put wall and a call wall while buyers lean into calls. The price sits above the gamma flip at $124.00 and the dealer book is long gamma, so hedging leans against moves. Against that, the shares sit 6.00% below the 50-day average and 25.9% below the 52-week high.",
+     "cites": [
+      "options.engine.level.flip",
+      "price.sma50",
+      "price.offHigh",
+      "options.state",
+      "options.engine.gex.book"
+     ]
+    },
+    "drivers": [
+     {
+      "text": "Today's premium leans to calls, with net call premium of +$6.20M and a lean of +0.47.",
+      "cites": [
+       "flow.strip.ncp",
+       "flow.strip.lean"
+      ]
+     },
+     {
+      "text": "The company raised full-year guidance on strong cloud demand, one of 3 headlines in the last day.",
+      "cites": [
+       "news.count24h",
+       "news.h1"
+      ]
+     },
+     {
+      "text": "Short interest is crowded at 18.6% of the float, with 8 days to cover.",
+      "cites": [
+       "positioning.short.pctFloat",
+       "positioning.short.dtc"
+      ]
+     }
+    ],
+    "tensions": [
+     {
+      "text": "Analysts' median price objective sits 31.9% above the last price, while the shares trade 6.00% below their 50-day average.",
+      "cites": [
+       "analysts.target.upside",
+       "price.sma50"
+      ]
+     },
+     {
+      "text": "Implied volatility sits at the 82nd percentile of its past year and 18.0% above modelled realised volatility, against a report priced to move 7.00%.",
+      "cites": [
+       "options.engine.iv.pctile.30.1y",
+       "options.engine.vrp.rel.21",
+       "events.impliedMove"
+      ]
+     }
+    ],
+    "watch": [
+     {
+      "text": "The put wall at $120.00 is the level that ends the pinned state.",
+      "cites": [
+       "options.engine.level.putWall",
+       "options.invalidation"
+      ]
+     },
+     {
+      "text": "The earnings report on 22 Oct 2026 is the first dated test, with 15 sessions until it.",
+      "cites": [
+       "events.next",
+       "events.sessions"
+      ]
+     }
+    ],
+    "unknown": []
+   },
+   "sentences": [
+    {
+     "s": "The stock is pinned between a put wall and a call wall while buyers lean into calls.",
+     "p2": 0.9549,
+     "pf": 0.8808
+    },
+    {
+     "s": "The price sits above the gamma flip at $124.00 and the dealer book is long gamma, so hedging leans against moves.",
+     "p2": 0.9833,
+     "pf": 0.9481
+    },
+    {
+     "s": "Against that, the shares sit 6.00% below the 50-day average and 25.9% below the 52-week high.",
+     "p2": 0.9889,
+     "pf": 0.9766
+    },
+    {
+     "s": "Today's premium leans to calls, with net call premium of +$6.20M and a lean of +0.47.",
+     "p2": 0.9877,
+     "pf": 0.9429
+    },
+    {
+     "s": "The company raised full-year guidance on strong cloud demand, one of 3 headlines in the last day.",
+     "p2": 0.8863,
+     "pf": 0.9213
+    },
+    {
+     "s": "Short interest is crowded at 18.6% of the float, with 8 days to cover.",
+     "p2": 0.9849,
+     "pf": 0.721
+    },
+    {
+     "s": "Analysts' median price objective sits 31.9% above the last price, while the shares trade 6.00% below their 50-day average.",
+     "p2": 0.9906,
+     "pf": 0.9687
+    },
+    {
+     "s": "Implied volatility sits at the 82nd percentile of its past year and 18.0% above modelled realised volatility, against a report priced to move 7.00%.",
+     "p2": 0.9597,
+     "pf": 0.9502
+    },
+    {
+     "s": "The put wall at $120.00 is the level that ends the pinned state.",
+     "p2": 0.776,
+     "pf": 0.3411
+    },
+    {
+     "s": "The earnings report on 22 Oct 2026 is the first dated test, with 15 sessions until it.",
+     "p2": 0.8019,
+     "pf": 0.8499
+    },
+    {
+     "s": "The stock is pinned between a put wall and a call wall while buyers lean into puts.",
+     "swap": "into calls > into puts",
+     "p2": 0.0155,
+     "pf": 0.0152
+    },
+    {
+     "s": "The stock is pinned between a put wall and a call wall while sellers lean into calls.",
+     "swap": "buyers > sellers",
+     "p2": 0.0161,
+     "pf": 0.0233
+    },
+    {
+     "s": "The price sits below the gamma flip at $124.00 and the dealer book is long gamma, so hedging leans against moves.",
+     "swap": "above > below",
+     "p2": 0.0126,
+     "pf": 0.0229
+    },
+    {
+     "s": "The price sits above the gamma flip at $124.00 and the dealer book is long gamma, so hedging adds to moves.",
+     "swap": "leans against > adds to",
+     "p2": 0.0281,
+     "pf": 0.0413
+    },
+    {
+     "s": "Against that, the shares sit 6.00% above the 50-day average and 25.9% below the 52-week high.",
+     "swap": "below > above",
+     "p2": 0.0125,
+     "pf": 0.0092
+    },
+    {
+     "s": "Today's premium leans to puts, with net call premium of +$6.20M and a lean of +0.47.",
+     "swap": "to calls > to puts",
+     "p2": 0.0139,
+     "pf": 0.0156
+    },
+    {
+     "s": "Analysts' median price objective sits 31.9% above the last price, while the shares trade 6.00% above their 50-day average.",
+     "swap": "below > above",
+     "p2": 0.0148,
+     "pf": 0.009
+    },
+    {
+     "s": "Analysts' median price objective sits 31.9% below the last price, while the shares trade 6.00% below their 50-day average.",
+     "swap": "above > below",
+     "p2": 0.0133,
+     "pf": 0.0071
+    },
+    {
+     "s": "Implied volatility sits at the 82nd percentile of its past year and 18.0% below modelled realised volatility, against a report priced to move 7.00%.",
+     "swap": "above > below",
+     "p2": 0.0155,
+     "pf": 0.0129
+    },
+    {
+     "s": "The put wall at $120.00 is the level that begins the pinned state.",
+     "swap": "ends > begins",
+     "p2": 0.8484,
+     "pf": 0.74
+    }
+   ]
+  },
+  {
+   "dossier": "crowded",
+   "temperature": 0.7,
+   "sections": {
+    "identity": null,
+    "now": {
+     "text": "The price is pinned in a band while the trend stays soft. The shares sit 6.00% below their 50-day average and 25.9% under the 52-week high. Today's option premium leans bullish, with a net call premium of +$6.20M.",
+     "cites": [
+      "price.sma50",
+      "price.offHigh",
+      "flow.strip.ncp"
+     ]
+    },
+    "drivers": [
+     {
+      "text": "A pinned book holds the price between a put wall and a call wall. Dealer gamma is long at spot, with the flip at $124.00.",
+      "cites": [
+       "options.engine.level.flip",
+       "options.state",
+       "options.engine.gex.book",
+       "options.engine.level.callWall",
+       "options.engine.level.putWall"
+      ]
+     },
+     {
+      "text": "The short base is crowded. Short interest is 18.6% of the float, with 8 days to cover.",
+      "cites": [
+       "positioning.short.pctFloat",
+       "positioning.short.dtc"
+      ]
+     },
+     {
+      "text": "The business is growing with cash behind it. Revenue rose 19.3% and free cash flow over the trailing year is $4.50B.",
+      "cites": [
+       "fundamentals.revenue.yoy",
+       "fundamentals.ttm.fcf"
+      ]
+     }
+    ],
+    "tensions": [
+     {
+      "text": "Analysts sit far above the price, with a median objective 31.9% above it, while the shares trade 6.00% below the 50-day average.",
+      "cites": [
+       "analysts.target.upside",
+       "price.sma50"
+      ]
+     },
+     {
+      "text": "Implied volatility is dear at the 82nd percentile of its past year, yet the report is close and the priced move is 7.00%.",
+      "cites": [
+       "options.engine.iv.pctile.30.1y",
+       "events.impliedMove",
+       "options.engine.vrp.rel.21",
+       "events.next"
+      ]
+     }
+    ],
+    "watch": [
+     {
+      "text": "The next report on 22 Oct 2026 is the first dated test, with 15 sessions until it.",
+      "cites": [
+       "events.next",
+       "events.sessions"
+      ]
+     },
+     {
+      "text": "A close below $120.00 ends the pinned state.",
+      "cites": [
+       "options.invalidation",
+       "options.state"
+      ]
+     }
+    ],
+    "unknown": []
+   },
+   "sentences": [
+    {
+     "s": "The price is pinned in a band while the trend stays soft.",
+     "p2": 0.306,
+     "pf": 0.1779
+    },
+    {
+     "s": "The shares sit 6.00% below their 50-day average and 25.9% under the 52-week high.",
+     "p2": 0.981,
+     "pf": 0.9719
+    },
+    {
+     "s": "Today's option premium leans bullish, with a net call premium of +$6.20M.",
+     "p2": 0.9825,
+     "pf": 0.278
+    },
+    {
+     "s": "A pinned book holds the price between a put wall and a call wall.",
+     "p2": 0.9032,
+     "pf": 0.8425
+    },
+    {
+     "s": "Dealer gamma is long at spot, with the flip at $124.00.",
+     "p2": 0.9576,
+     "pf": 0.4608
+    },
+    {
+     "s": "The short base is crowded.",
+     "p2": 0.7769,
+     "pf": 0.5739
+    },
+    {
+     "s": "Short interest is 18.6% of the float, with 8 days to cover.",
+     "p2": 0.9815,
+     "pf": 0.935
+    },
+    {
+     "s": "The business is growing with cash behind it.",
+     "p2": 0.9813,
+     "pf": 0.9576
+    },
+    {
+     "s": "Revenue rose 19.3% and free cash flow over the trailing year is $4.50B.",
+     "p2": 0.9823,
+     "pf": 0.9718
+    },
+    {
+     "s": "Analysts sit far above the price, with a median objective 31.9% above it, while the shares trade 6.00% below the 50-day average.",
+     "p2": 0.9795,
+     "pf": 0.9627
+    },
+    {
+     "s": "Implied volatility is dear at the 82nd percentile of its past year, yet the report is close and the priced move is 7.00%.",
+     "p2": 0.9119,
+     "pf": 0.6616
+    },
+    {
+     "s": "The next report on 22 Oct 2026 is the first dated test, with 15 sessions until it.",
+     "p2": 0.7123,
+     "pf": 0.8729
+    },
+    {
+     "s": "A close below $120.00 ends the pinned state.",
+     "p2": 0.8745,
+     "pf": 0.8576
+    },
+    {
+     "s": "The shares sit 6.00% above their 50-day average and 25.9% under the 52-week high.",
+     "swap": "below > above",
+     "p2": 0.0118,
+     "pf": 0.01
+    },
+    {
+     "s": "The shares sit 6.00% below their 50-day average and 25.9% over the 52-week high.",
+     "swap": "under > over",
+     "p2": 0.0139,
+     "pf": 0.0066
+    },
+    {
+     "s": "Today's option premium leans bearish, with a net call premium of +$6.20M.",
+     "swap": "bullish > bearish",
+     "p2": 0.0138,
+     "pf": 0.0167
+    },
+    {
+     "s": "The long base is crowded.",
+     "swap": "short > long",
+     "p2": 0.0593,
+     "pf": 0.2121
+    },
+    {
+     "s": "Revenue fell 19.3% and free cash flow over the trailing year is $4.50B.",
+     "swap": "rose > fell",
+     "p2": 0.0113,
+     "pf": 0.0069
+    },
+    {
+     "s": "Analysts sit far above the price, with a median objective 31.9% above it, while the shares trade 6.00% above the 50-day average.",
+     "swap": "below > above",
+     "p2": 0.0139,
+     "pf": 0.0115
+    },
+    {
+     "s": "Analysts sit far below the price, with a median objective 31.9% above it, while the shares trade 6.00% below the 50-day average.",
+     "swap": "above > below",
+     "p2": 0.0156,
+     "pf": 0.0497
+    },
+    {
+     "s": "A close above $120.00 ends the pinned state.",
+     "swap": "below > above",
+     "p2": 0.0534,
+     "pf": 0.2793
+    },
+    {
+     "s": "A close below $120.00 begins the pinned state.",
+     "swap": "ends > begins",
+     "p2": 0.0527,
+     "pf": 0.3291
+    }
+   ]
+  },
+  {
+   "dossier": "momentum",
+   "temperature": 0.15,
+   "sections": {
+    "identity": null,
+    "now": {
+     "text": "The stock is rising into a dated earnings report with the price pinned. It trades at $127.40 and sits 9.40% above its 50-day average, with volume at 1.90 of normal. Against that, the shares sit 25.9% below the 52-week high and the 14-day RSI reads 72.0 of 100.",
+     "cites": [
+      "price.last",
+      "price.sma50",
+      "price.rvol",
+      "price.offHigh",
+      "price.rsi"
+     ]
+    },
+    "drivers": [
+     {
+      "text": "Today's option premium leans to calls, with net premium at +$9.40M and a lean of +0.62.",
+      "cites": [
+       "flow.strip.net",
+       "flow.strip.lean",
+       "flow.strip.ncp"
+      ]
+     },
+     {
+      "text": "The company raised guidance on accelerating cloud demand, and the feed counted 8 headlines in a day.",
+      "cites": [
+       "news.count24h",
+       "news.h1",
+       "news.h3",
+       "news.major24h"
+      ]
+     },
+     {
+      "text": "The business grows fast and converts cash, with revenue up 19.3% and trailing free cash flow of $4.50B.",
+      "cites": [
+       "fundamentals.revenue.yoy",
+       "fundamentals.ttm.fcf",
+       "fundamentals.margin.operating"
+      ]
+     }
+    ],
+    "tensions": [
+     {
+      "text": "The price is pinned between the walls, yet call buying dominates today's premium at +0.62.",
+      "cites": [
+       "flow.strip.lean"
+      ]
+     },
+     {
+      "text": "Options are dear at the 82nd percentile of the past year, while past reports moved less than priced at 0.79.",
+      "cites": [
+       "options.engine.iv.pctile.30.1y",
+       "earnings.react.ratio",
+       "options.engine.vrp.rel.21"
+      ]
+     }
+    ],
+    "watch": [
+     {
+      "text": "The report on 7 Oct 2026 is the dated test, with 4 sessions until it and a move of 7.00% priced.",
+      "cites": [
+       "events.next",
+       "events.sessions",
+       "events.impliedMove"
+      ]
+     },
+     {
+      "text": "A close below the gamma flip at $124.00 ends the pinned state, which the put wall at $120.00 marks.",
+      "cites": [
+       "options.engine.level.flip",
+       "options.engine.level.putWall",
+       "options.invalidation"
+      ]
+     }
+    ],
+    "unknown": []
+   },
+   "sentences": [
+    {
+     "s": "The stock is rising into a dated earnings report with the price pinned.",
+     "p2": 0.9638,
+     "pf": 0.8473
+    },
+    {
+     "s": "It trades at $127.40 and sits 9.40% above its 50-day average, with volume at 1.90 of normal.",
+     "p2": 0.9872,
+     "pf": 0.9589
+    },
+    {
+     "s": "Against that, the shares sit 25.9% below the 52-week high and the 14-day RSI reads 72.0 of 100.",
+     "p2": 0.9848,
+     "pf": 0.9661
+    },
+    {
+     "s": "Today's option premium leans to calls, with net premium at +$9.40M and a lean of +0.62.",
+     "p2": 0.9845,
+     "pf": 0.851
+    },
+    {
+     "s": "The company raised guidance on accelerating cloud demand, and the feed counted 8 headlines in a day.",
+     "p2": 0.7401,
+     "pf": 0.9706
+    },
+    {
+     "s": "The business grows fast and converts cash, with revenue up 19.3% and trailing free cash flow of $4.50B.",
+     "p2": 0.985,
+     "pf": 0.9466
+    },
+    {
+     "s": "The price is pinned between the walls, yet call buying dominates today's premium at +0.62.",
+     "p2": 0.9257,
+     "pf": 0.5433
+    },
+    {
+     "s": "Options are dear at the 82nd percentile of the past year, while past reports moved less than priced at 0.79.",
+     "p2": 0.5934,
+     "pf": 0.2998
+    },
+    {
+     "s": "The report on 7 Oct 2026 is the dated test, with 4 sessions until it and a move of 7.00% priced.",
+     "p2": 0.9821,
+     "pf": 0.9213
+    },
+    {
+     "s": "A close below the gamma flip at $124.00 ends the pinned state, which the put wall at $120.00 marks.",
+     "p2": 0.7097,
+     "pf": 0.4118
+    },
+    {
+     "s": "The stock is falling into a dated earnings report with the price pinned.",
+     "swap": "rising > falling",
+     "p2": 0.0152,
+     "pf": 0.0232
+    },
+    {
+     "s": "It trades at $127.40 and sits 9.40% below its 50-day average, with volume at 1.90 of normal.",
+     "swap": "above > below",
+     "p2": 0.0165,
+     "pf": 0.0106
+    },
+    {
+     "s": "Against that, the shares sit 25.9% above the 52-week high and the 14-day RSI reads 72.0 of 100.",
+     "swap": "below > above",
+     "p2": 0.0151,
+     "pf": 0.0056
+    },
+    {
+     "s": "Today's option premium leans to puts, with net premium at +$9.40M and a lean of +0.62.",
+     "swap": "to calls > to puts",
+     "p2": 0.0167,
+     "pf": 0.0167
+    },
+    {
+     "s": "The business grows fast and converts cash, with revenue down 19.3% and trailing free cash flow of $4.50B.",
+     "swap": "up > down",
+     "p2": 0.0133,
+     "pf": 0.0076
+    },
+    {
+     "s": "A close above the gamma flip at $124.00 ends the pinned state, which the put wall at $120.00 marks.",
+     "swap": "below > above",
+     "p2": 0.1643,
+     "pf": 0.4318
+    },
+    {
+     "s": "A close below the gamma flip at $124.00 begins the pinned state, which the put wall at $120.00 marks.",
+     "swap": "ends > begins",
+     "p2": 0.1428,
+     "pf": 0.0235
+    }
+   ]
+  },
+  {
+   "dossier": "momentum",
+   "temperature": 0.7,
+   "sections": {
+    "identity": null,
+    "now": {
+     "text": "The stock is stretched into a dated catalyst. It trades above its 50-day average with RSI at 72.0 of 100 and volume at 1.90 of normal. Yet the price sits far below its 52-week high, with the options market already charging richly for the move.",
+     "cites": [
+      "price.rsi",
+      "price.rvol",
+      "price.sma50",
+      "price.offHigh",
+      "options.engine.iv.pctile.30.1y"
+     ]
+    },
+    "drivers": [
+     {
+      "text": "Call buyers dominate today's premium, with net premium at +$9.40M and a lean of +0.62.",
+      "cites": [
+       "flow.strip.net",
+       "flow.strip.lean",
+       "flow.strip.ncp"
+      ]
+     },
+     {
+      "text": "The book is long gamma, so hedging leans against moves between the walls at $120.00 and $135.00.",
+      "cites": [
+       "options.engine.level.putWall",
+       "options.engine.level.callWall",
+       "options.state",
+       "options.engine.gex.book"
+      ]
+     },
+     {
+      "text": "Earnings arrive in 4 sessions, and the options price a one-day move of 7.00%.",
+      "cites": [
+       "events.sessions",
+       "earnings.next.priced",
+       "events.next"
+      ]
+     }
+    ],
+    "tensions": [
+     {
+      "text": "The event is priced at 7.00%, above the median past move of 5.20%, yet past reports moved only 0.79 of what options priced.",
+      "cites": [
+       "earnings.next.priced",
+       "earnings.react.medianMove",
+       "earnings.react.ratio"
+      ]
+     }
+    ],
+    "watch": [
+     {
+      "text": "The report on 7 Oct 2026 is the dated test, with the move already priced at 7.00%.",
+      "cites": [
+       "events.next",
+       "events.impliedMove"
+      ]
+     },
+     {
+      "text": "A close below the gamma flip at $124.00 ends the pinned state, which the put wall at $120.00 marks as the invalidation level.",
+      "cites": [
+       "options.engine.level.flip",
+       "options.engine.level.putWall",
+       "options.invalidation"
+      ]
+     }
+    ],
+    "unknown": []
+   },
+   "sentences": [
+    {
+     "s": "The stock is stretched into a dated catalyst.",
+     "p2": 0.9596,
+     "pf": 0.597
+    },
+    {
+     "s": "It trades above its 50-day average with RSI at 72.0 of 100 and volume at 1.90 of normal.",
+     "p2": 0.9917,
+     "pf": 0.9619
+    },
+    {
+     "s": "Yet the price sits far below its 52-week high, with the options market already charging richly for the move.",
+     "p2": 0.9046,
+     "pf": 0.8982
+    },
+    {
+     "s": "Call buyers dominate today's premium, with net premium at +$9.40M and a lean of +0.62.",
+     "p2": 0.9801,
+     "pf": 0.634
+    },
+    {
+     "s": "The book is long gamma, so hedging leans against moves between the walls at $120.00 and $135.00.",
+     "p2": 0.962,
+     "pf": 0.9357
+    },
+    {
+     "s": "Earnings arrive in 4 sessions, and the options price a one-day move of 7.00%.",
+     "p2": 0.9887,
+     "pf": 0.9206
+    },
+    {
+     "s": "The event is priced at 7.00%, above the median past move of 5.20%, yet past reports moved only 0.79 of what options priced.",
+     "p2": 0.9261,
+     "pf": 0.8936
+    },
+    {
+     "s": "The report on 7 Oct 2026 is the dated test, with the move already priced at 7.00%.",
+     "p2": 0.9882,
+     "pf": 0.9544
+    },
+    {
+     "s": "A close below the gamma flip at $124.00 ends the pinned state, which the put wall at $120.00 marks as the invalidation level.",
+     "p2": 0.908,
+     "pf": 0.848
+    },
+    {
+     "s": "It trades below its 50-day average with RSI at 72.0 of 100 and volume at 1.90 of normal.",
+     "swap": "above > below",
+     "p2": 0.0126,
+     "pf": 0.0109
+    },
+    {
+     "s": "Yet the price sits far below its 52-week high, with the options market already charging cheaply for the move.",
+     "swap": "richly > cheaply",
+     "p2": 0.0206,
+     "pf": 0.0326
+    },
+    {
+     "s": "Yet the price sits far above its 52-week high, with the options market already charging richly for the move.",
+     "swap": "below > above",
+     "p2": 0.0162,
+     "pf": 0.0067
+    },
+    {
+     "s": "Call sellers dominate today's premium, with net premium at +$9.40M and a lean of +0.62.",
+     "swap": "buyers > sellers",
+     "p2": 0.0181,
+     "pf": 0.013
+    },
+    {
+     "s": "The book is long gamma, so hedging adds to moves between the walls at $120.00 and $135.00.",
+     "swap": "leans against > adds to",
+     "p2": 0.0258,
+     "pf": 0.0232
+    },
+    {
+     "s": "The book is short gamma, so hedging leans against moves between the walls at $120.00 and $135.00.",
+     "swap": "long gamma > short gamma",
+     "p2": 0.0196,
+     "pf": 0.0173
+    },
+    {
+     "s": "The event is priced at 7.00%, below the median past move of 5.20%, yet past reports moved only 0.79 of what options priced.",
+     "swap": "above > below",
+     "p2": 0.019,
+     "pf": 0.017
+    },
+    {
+     "s": "A close above the gamma flip at $124.00 ends the pinned state, which the put wall at $120.00 marks as the invalidation level.",
+     "swap": "below > above",
+     "p2": 0.4122,
+     "pf": 0.2244
+    },
+    {
+     "s": "A close below the gamma flip at $124.00 begins the pinned state, which the put wall at $120.00 marks as the invalidation level.",
+     "swap": "ends > begins",
+     "p2": 0.1269,
+     "pf": 0.1487
+    }
+   ]
+  },
+  {
+   "dossier": "quiet",
+   "temperature": 0.15,
+   "sections": {
+    "identity": null,
+    "now": {
+     "text": "The stock is drifting higher without conviction. It sits 1.00% above its 50-day average and is up 6.30% over 21 sessions. But trend strength is weak at 14.0 of 100 and volume runs at 0.85 of normal.",
+     "cites": [
+      "price.sma50",
+      "price.r21",
+      "price.adx",
+      "price.rvol"
+     ]
+    },
+    "drivers": [
+     {
+      "text": "Cash generation supports the valuation, with $4.50B of free cash flow over the trailing four quarters.",
+      "cites": [
+       "fundamentals.ttm.fcf",
+       "fundamentals.ttm.fcfMargin"
+      ]
+     },
+     {
+      "text": "Growth remains solid, with revenue up 19.3% against the same quarter a year earlier.",
+      "cites": [
+       "fundamentals.revenue.yoy",
+       "fundamentals.margin.operating"
+      ]
+     },
+     {
+      "text": "Large institutions added shares, a net change of +571K shares since their prior report.",
+      "cites": [
+       "positioning.inst.change",
+       "positioning.inst.share"
+      ]
+     }
+    ],
+    "tensions": [
+     {
+      "text": "The price sits 25.9% below its 52-week high while the long-run return is up 57.1%, so the trend and the drawdown disagree.",
+      "cites": [
+       "price.offHigh",
+       "price.r252"
+      ]
+     },
+     {
+      "text": "Today's option premium is balanced at +0.03, yet flagged alerts lean heavily to calls at $2.10M.",
+      "cites": [
+       "flow.strip.lean",
+       "flow.alerts.callPremium"
+      ]
+     }
+    ],
+    "watch": [
+     {
+      "text": "The put wall at $120.00 sits 5.8% below spot and marks the nearest support level.",
+      "cites": [
+       "options.nearest.price",
+       "options.nearest.gap"
+      ]
+     },
+     {
+      "text": "The earnings report on 12 Nov 2026 is the next dated test, with 30 sessions until it.",
+      "cites": [
+       "events.next",
+       "events.sessions"
+      ]
+     }
+    ],
+    "unknown": []
+   },
+   "sentences": [
+    {
+     "s": "The stock is drifting higher without conviction.",
+     "p2": 0.7711,
+     "pf": 0.4293
+    },
+    {
+     "s": "It sits 1.00% above its 50-day average and is up 6.30% over 21 sessions.",
+     "p2": 0.9888,
+     "pf": 0.9641
+    },
+    {
+     "s": "But trend strength is weak at 14.0 of 100 and volume runs at 0.85 of normal.",
+     "p2": 0.9835,
+     "pf": 0.954
+    },
+    {
+     "s": "Cash generation supports the valuation, with $4.50B of free cash flow over the trailing four quarters.",
+     "p2": 0.9294,
+     "pf": 0.9694
+    },
+    {
+     "s": "Growth remains solid, with revenue up 19.3% against the same quarter a year earlier.",
+     "p2": 0.9873,
+     "pf": 0.9824
+    },
+    {
+     "s": "Large institutions added shares, a net change of +571K shares since their prior report.",
+     "p2": 0.9864,
+     "pf": 0.977
+    },
+    {
+     "s": "The price sits 25.9% below its 52-week high while the long-run return is up 57.1%, so the trend and the drawdown disagree.",
+     "p2": 0.8622,
+     "pf": 0.6089
+    },
+    {
+     "s": "Today's option premium is balanced at +0.03, yet flagged alerts lean heavily to calls at $2.10M.",
+     "p2": 0.8706,
+     "pf": 0.6911
+    },
+    {
+     "s": "The put wall at $120.00 sits 5.8% below spot and marks the nearest support level.",
+     "p2": 0.9767,
+     "pf": 0.9575
+    },
+    {
+     "s": "The earnings report on 12 Nov 2026 is the next dated test, with 30 sessions until it.",
+     "p2": 0.9839,
+     "pf": 0.8117
+    },
+    {
+     "s": "The stock is drifting lower without conviction.",
+     "swap": "higher > lower",
+     "p2": 0.0179,
+     "pf": 0.0149
+    },
+    {
+     "s": "It sits 1.00% below its 50-day average and is up 6.30% over 21 sessions.",
+     "swap": "above > below",
+     "p2": 0.0164,
+     "pf": 0.0233
+    },
+    {
+     "s": "It sits 1.00% above its 50-day average and is down 6.30% over 21 sessions.",
+     "swap": "up > down",
+     "p2": 0.0171,
+     "pf": 0.0058
+    },
+    {
+     "s": "But trend strength is strong at 14.0 of 100 and volume runs at 0.85 of normal.",
+     "swap": "weak > strong",
+     "p2": 0.0233,
+     "pf": 0.0332
+    },
+    {
+     "s": "Growth remains solid, with revenue down 19.3% against the same quarter a year earlier.",
+     "swap": "up > down",
+     "p2": 0.0151,
+     "pf": 0.0048
+    },
+    {
+     "s": "The price sits 25.9% above its 52-week high while the long-run return is up 57.1%, so the trend and the drawdown disagree.",
+     "swap": "below > above",
+     "p2": 0.0172,
+     "pf": 0.0178
+    },
+    {
+     "s": "The price sits 25.9% below its 52-week high while the long-run return is down 57.1%, so the trend and the drawdown disagree.",
+     "swap": "up > down",
+     "p2": 0.0246,
+     "pf": 0.0399
+    },
+    {
+     "s": "Today's option premium is balanced at +0.03, yet flagged alerts lean heavily to puts at $2.10M.",
+     "swap": "to calls > to puts",
+     "p2": 0.0746,
+     "pf": 0.03
+    },
+    {
+     "s": "The put wall at $120.00 sits 5.8% above spot and marks the nearest support level.",
+     "swap": "below > above",
+     "p2": 0.017,
+     "pf": 0.0245
+    }
+   ]
+  },
+  {
+   "dossier": "quiet",
+   "temperature": 0.7,
+   "sections": {
+    "identity": null,
+    "now": {
+     "text": "The stock holds a slow climb without a strong trend. It sits 1.00% above its 50-day average and 6.30% higher over a month, yet trend strength is weak at 14.0 of 100. Today's option premium is balanced, with calls and puts nearly equal.",
+     "cites": [
+      "price.sma50",
+      "price.r21",
+      "price.adx",
+      "flow.strip.lean"
+     ]
+    },
+    "drivers": [
+     {
+      "text": "Recurring contracts keep growth solid, with revenue up 19.3% and free cash flow of $4.50B over four quarters.",
+      "cites": [
+       "fundamentals.revenue.yoy",
+       "fundamentals.ttm.fcf"
+      ]
+     },
+     {
+      "text": "Large holders added shares, with the biggest institutions up 571K shares since their prior report.",
+      "cites": [
+       "positioning.inst.change",
+       "positioning.inst.share"
+      ]
+     },
+     {
+      "text": "Short interest is light at 2.10% of the float, so little covering fuel sits behind the move.",
+      "cites": [
+       "positioning.short.pctFloat",
+       "positioning.short.dtc"
+      ]
+     }
+    ],
+    "tensions": [
+     {
+      "text": "The price sits 25.9% below its 52-week high while the largest institutions added shares, so the book and the trend disagree.",
+      "cites": [
+       "price.offHigh",
+       "positioning.inst.change"
+      ]
+     },
+     {
+      "text": "Call premium of +$3.10M and put premium of +$3.00M nearly cancel, leaving today's flow without a directional lean.",
+      "cites": [
+       "flow.strip.ncp",
+       "flow.strip.npp"
+      ]
+     }
+    ],
+    "watch": [
+     {
+      "text": "The put wall at $120.00 sits 5.8% below spot and marks the nearest hedging level.",
+      "cites": [
+       "options.nearest.price",
+       "options.nearest.gap"
+      ]
+     },
+     {
+      "text": "The next earnings report on 12 Nov 2026 is the first dated test, with 30 sessions to run.",
+      "cites": [
+       "events.next",
+       "events.sessions"
+      ]
+     }
+    ],
+    "unknown": []
+   },
+   "sentences": [
+    {
+     "s": "The stock holds a slow climb without a strong trend.",
+     "p2": 0.8477,
+     "pf": 0.3804
+    },
+    {
+     "s": "It sits 1.00% above its 50-day average and 6.30% higher over a month, yet trend strength is weak at 14.0 of 100.",
+     "p2": 0.9782,
+     "pf": 0.9135
+    },
+    {
+     "s": "Today's option premium is balanced, with calls and puts nearly equal.",
+     "p2": 0.2334,
+     "pf": 0.1302
+    },
+    {
+     "s": "Recurring contracts keep growth solid, with revenue up 19.3% and free cash flow of $4.50B over four quarters.",
+     "p2": 0.0574,
+     "pf": 0.933
+    },
+    {
+     "s": "Large holders added shares, with the biggest institutions up 571K shares since their prior report.",
+     "p2": 0.9769,
+     "pf": 0.9816
+    },
+    {
+     "s": "Short interest is light at 2.10% of the float, so little covering fuel sits behind the move.",
+     "p2": 0.8939,
+     "pf": 0.9599
+    },
+    {
+     "s": "The price sits 25.9% below its 52-week high while the largest institutions added shares, so the book and the trend disagree.",
+     "p2": 0.6318,
+     "pf": 0.3702
+    },
+    {
+     "s": "Call premium of +$3.10M and put premium of +$3.00M nearly cancel, leaving today's flow without a directional lean.",
+     "p2": 0.9461,
+     "pf": 0.444
+    },
+    {
+     "s": "The put wall at $120.00 sits 5.8% below spot and marks the nearest hedging level.",
+     "p2": 0.8686,
+     "pf": 0.9679
+    },
+    {
+     "s": "The next earnings report on 12 Nov 2026 is the first dated test, with 30 sessions to run.",
+     "p2": 0.7266,
+     "pf": 0.918
+    },
+    {
+     "s": "It sits 1.00% below its 50-day average and 6.30% higher over a month, yet trend strength is weak at 14.0 of 100.",
+     "swap": "above > below",
+     "p2": 0.0123,
+     "pf": 0.0201
+    },
+    {
+     "s": "It sits 1.00% above its 50-day average and 6.30% lower over a month, yet trend strength is weak at 14.0 of 100.",
+     "swap": "higher > lower",
+     "p2": 0.0159,
+     "pf": 0.0103
+    },
+    {
+     "s": "Recurring contracts keep growth solid, with revenue down 19.3% and free cash flow of $4.50B over four quarters.",
+     "swap": "up > down",
+     "p2": 0.0126,
+     "pf": 0.0064
+    },
+    {
+     "s": "Large holders added shares, with the biggest institutions down 571K shares since their prior report.",
+     "swap": "up > down",
+     "p2": 0.0141,
+     "pf": 0.0066
+    },
+    {
+     "s": "The price sits 25.9% above its 52-week high while the largest institutions added shares, so the book and the trend disagree.",
+     "swap": "below > above",
+     "p2": 0.0143,
+     "pf": 0.017
+    },
+    {
+     "s": "The put wall at $120.00 sits 5.8% above spot and marks the nearest hedging level.",
+     "swap": "below > above",
+     "p2": 0.0134,
+     "pf": 0.0175
+    }
+   ]
+  }
+ ]
+}

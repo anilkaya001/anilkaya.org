@@ -341,7 +341,12 @@
     stamp: (v) => { const d = trt(v); return d ? ymd(d) + " " + hhmm(d) + " TRT" : null; },
     trtDay: (v) => { const d = trt(v); return d ? ymd(d) : null; },
     etDay: (v) => { const t = instant(v); return t === null ? null : nyClock(new Date(t)).date; },
-    when: (v, now) => { const d = trt(v), n = trt(now); return d ? (n && ymd(n) === ymd(d) ? "" : ymd(d) + " ") + hhmm(d) + " TRT" : null; },
+    when: (v, now) => {
+      const d = trt(v), n = trt(now);
+      if (!d) return null;
+      const a = ymd(d), b = n ? ymd(n) : "", short = typeof document === "object" && document.body?.dataset?.lux && a.slice(0, 4) === b.slice(0, 4);
+      return (a === b ? "" : (short ? F.day(a) : a) + " ") + hhmm(d) + " TRT";
+    },
     axis: (v, day) => { const t = instant(v), b = dayAt(day); return t === null || b === null ? null : Math.floor((t + TRT_MS - b) / 6e4); },
     tick: (m) => { if (typeof m !== "number" || !Number.isFinite(m)) return null; const n = ((Math.floor(m) % 1440) + 1440) % 1440; return two(Math.floor(n / 60)) + ":" + two(n % 60); },
     open: (day) => (dayAt(day) === null ? null : 1470 - nyClock(new Date(day + "T12:00:00Z")).mins),
@@ -870,7 +875,7 @@
     if (hb) SRV.hbAt = SRV.at;
     if (isoDay(b.expected)) { SRV.day = b.expected.slice(0, 10); SRV.local = localExpected(nyClock(new Date())); }
     const t = b.phase ? Date.parse(b.phase.endsAt) : NaN;
-    if (t > 0) { SRV.ph = b.phase.phase; SRV.until = t; SRV.next = Date.parse(b.phase.nextOpen) || 0; }
+    if (t > 0) { SRV.ph = b.phase.phase; SRV.until = t; SRV.next = Date.parse(b.phase.nextOpen) || 0; SRV.from = Date.parse(b.phase.open) || 0; SRV.to = Date.parse(b.phase.close) || 0; }
   }
   const pendingNow = () => Date.now() - SRV.hbAt < 39e4 || SRV.busy > 0 || (!SRV.at && Date.now() - T0 < 2e4 && !!window.FlowsUI.heartbeat);
   function watchNow(p, hb) {
@@ -1037,7 +1042,7 @@
     document.body.dataset.fxFresh = b.dataset.state = state;
     b.dataset.label = label;
     b.dataset.feed = feed;
-    b.replaceChildren(glyph(def.g), h("span", { class: "fx-fresh-l" }, label));
+    b.replaceChildren(glyph(def.g), h("span", { class: "fx-fresh-l", "data-short": label.split(" " + MID + " ").pop() }, label));
     b.setAttribute("aria-label", "Freshness: " + (age !== null ? label : def.word) + (S ? ", session " + S : "") + (feed ? ", feed " + feed : ""));
     if (feed) b.title = (age !== null ? label : def.word) + " · " + feed;
     else if (b.title) b.title = "";
@@ -1082,6 +1087,14 @@
   };
   freshness.state = () => freshState().state;
   freshness.details = freshDetails;
+  freshness.model = () => {
+    const { state, market: m, S } = freshState(), t = Date.now();
+    return {
+      state, session: S, expected: m.expected, open: m.open, said: marketSaid(m.open), until: SRV.until, next: SRV.next, from: SRV.from, to: SRV.to, built: FRESH.generatedAt, feed: FRESH.transport,
+      days: [...FRESH.sources].map(([k, d]) => [named(k), d]),
+      reads: entries().map((e) => ({ name: named(e.k), state: e.state, primary: e.primary, klass: e.f.klass, age: e.f.readAt == null ? null : Math.max(0, (t + (e.f.skewMs || 0) - e.f.readAt) / 1000) })),
+    };
+  };
   freshness.market = market;
   freshness.pulse = () => ({ beats: FRESH.beats, beatAt: FRESH.beatAt, source: FRESH.beatSource });
 
@@ -1276,20 +1289,23 @@
   function openPalette() {
     const d = ensurePalette();
     const q = $("fxPalQ"), L = $("fxPalL");
+    const A = window.FlowsUI.asset, called = (t) => (A && A.short(t)) || "";
+    if (A) q.placeholder = "Ticker, company or sector";
     let sel = 0, shown = [];
     const go = (t) => { d.close(); location.href = "/flows/ticker/?t=" + encodeURIComponent(t); };
     const render = (rows) => {
       const t = q.value.trim().toUpperCase();
-      const rank = (r) => (!t ? 5 : r.t === t ? 0 : r.t.startsWith(t) ? 1 : r.t.includes(t) ? 2 : (r.sector || "").toUpperCase().includes(t) ? 3 : 9);
+      const rank = (r) => (!t ? 5 : r.t === t ? 0 : r.t.startsWith(t) ? 1 : r.t.includes(t) ? 2 : (" " + called(r.t).toUpperCase()).includes(" " + t) ? 3 : (r.sector || "").toUpperCase().includes(t) ? 4 : 9);
       shown = rows.map((r) => [rank(r), r]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0] || !/,[FEI]/.test(a[1].d) - !/,[FEI]/.test(b[1].d) || Math.abs(b[1].s || 0) - Math.abs(a[1].s || 0)).map((x) => x[1]).slice(0, 40);
       if (t && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t) && !shown.some((r) => r.t === t)) shown.push({ t, px: null, s: null, open: true });
       sel = clamp(sel, 0, Math.max(0, shown.length - 1));
       L.replaceChildren(...shown.map((r, i) => {
         const opt = h("li", { class: "ui-pal-opt", role: "option", id: "fxPo" + i, "aria-selected": String(i === sel) },
           h("b", null, r.t),
-          h("span", null, r.d ? glyph(r.d[0]) : null, r.open ? "Open this name" : [r.sector, r.side || (r.d && r.d[1]), r.session ? F.day(r.session) : null].filter(Boolean).join(" " + MID + " ")),
+          h("span", null, r.d ? glyph(r.d[0]) : null, r.open ? "Open this name" : [r.sector, r.side || (r.d && r.d[1])].filter(Boolean).join(" " + MID + " "), r.session ? h("i", null, " " + MID + " " + F.day(r.session)) : null),
           h("span", { class: "ui-pal-px" }, r.px === null ? "" : F.px(r.px)),
-          h("span", { class: "ui-num", "data-tone": r.s === null ? null : tone(r.s) }, r.s === null ? "" : F.signed(r.s)));
+          h("span", { class: "ui-num", "data-tone": r.s === null ? null : tone(r.s) }, r.s === null ? "" : F.signed(r.s)),
+          h("span", { class: "ui-pal-n" }, called(r.t)), A ? A.mark(r.t, { size: 24 }) : null);
         opt.addEventListener("click", () => go(r.t));
         opt.addEventListener("pointermove", () => { if (sel !== i) { sel = i; paintSel(); } });
         return opt;
@@ -1316,6 +1332,7 @@
     if (!d.open) d.showModal();
     q.focus();
     Promise.resolve(paletteSource ? paletteSource() : paletteRows()).catch(() => []).then((r) => { rows = Array.isArray(r) ? r : []; loaded = true; if (d.open) render(rows); });
+    if (A && A.status() !== "ok") A.load().then(() => { if (d.open) render(rows); });
   }
   function initShell() {
     const body = document.body;
@@ -1329,7 +1346,7 @@
     const wide = () => WIDE.matches && !rest();
     let sidePref = sideKeep();
     let peek = false;
-    if (rest() && WIDE.matches) sidePref = null;
+    if (rest()) sidePref = null;
     const behind = ["fxBar", "flowsMain", "fxTabs", "askDock"].map($).filter(Boolean);
     const sideOn = () => sidePref ?? wide();
     const sidePaint = () => {
@@ -1340,7 +1357,7 @@
       if (modal !== body.fxDrawer) for (const n of behind) n.inert = body.fxDrawer = modal;
       if (btn) btn.setAttribute("aria-expanded", on);
     };
-    const sideSet = (on, kept) => { sidePref = on === wide() ? null : on; if (!on) peek = false; if (kept && !(rest() && WIDE.matches)) sideKeep(sidePref); sidePaint(); };
+    const sideSet = (on, kept) => { sidePref = on === wide() ? null : on; if (!on) peek = false; if (kept && !rest()) sideKeep(sidePref); sidePaint(); };
     const sideFocus = () => { const a = side.querySelector(".flows-rail a.is-on") || side.querySelector("a"); if (a) a.focus({ preventScroll: true }); };
     const closeDrawer = (focus, kept) => { if (wide() || !sideOn()) return; sideSet(false, kept); if (focus && btn) btn.focus(); };
     drawerClose = closeDrawer;
@@ -1348,6 +1365,7 @@
       drawerSide = (on, p) => { peek = Boolean(on && p); sideSet(Boolean(on), false); };
       btn.addEventListener("click", () => { const on = peek || !sideOn(); peek = false; sideSet(on, true); if (on && !wide()) setTimeout(sideFocus, 30); });
       if (scrim) scrim.addEventListener("click", () => closeDrawer(true, true));
+      side.addEventListener("click", (e) => { if (rest() && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.target.closest("a[href]")) closeDrawer(); });
       onDoc("keydown", (e) => { if (e.key === "Escape") closeDrawer(true, true); });
       WIDE.addEventListener("change", sidePaint);
       sidePaint();
@@ -1399,7 +1417,8 @@
       fresh.addEventListener("click", (e) => {
         e.preventDefault();
         if (anchor === fresh && popOpen()) { closeInfo(); return; }
-        openInfo(fresh, freshDetails());
+        const sky = window.FlowsUI.sky;
+        openInfo(fresh, sky ? sky.session(freshness.model()) : freshDetails());
       });
       setTimeout(() => { if (!FRESH.meta && !FRESH.sessionDate && nativeFetch && !GATE.on) takeMeta(nativeFetch("/api/flows/meta", { credentials: "same-origin" })); }, 800);
       setTimeout(() => { FRESH.settled = true; paintFresh(); }, 6000);

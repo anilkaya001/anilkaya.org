@@ -68,7 +68,7 @@ export const PANEL_LINES = Object.freeze({
 export const NOT_BUILT = Object.freeze([
   "Open interest: not built. Flows are not split into opening and closing.",
   "Individual trades: not built. Figures are window totals from the feed.",
-  "Earlier sessions: not built. Nothing is compared with past days.",
+  "Earlier sessions: not built. Daily ledgers are not archived, so nothing is compared with past days.",
   "Beta: not built. Figures are not market-adjusted.",
   "Dividends: not built. Deltas assume no dividend.",
 ]);
@@ -98,8 +98,9 @@ export const INFO = Object.freeze([
   "Delta-dollars are taker contracts times 100 times delta times the stock price.",
   "Tilt is set against market-cap share, not against usual options activity.",
   "Index & ETF and No sector have no benchmark, so they carry no verdict.",
-  "The top bar shows takers' share of held premium as a range.",
+  "The beam is all held premium. Takers paid the left part and received the right.",
   "The hatched span is side unknown, drawn as a range, not a bucket.",
+  "Every smaller beam reads the same way. Its thickness is that row's premium.",
   "Every range is rounded outward, so it never claims more than the figures prove.",
   "A triangle beside a net means its sign holds for any side-unknown split. Calls and puts share that one total.",
   "A hollow diamond means the sign is undecided. Side unknown is at least as large as the net.",
@@ -159,7 +160,7 @@ export const CHECKS = Object.freeze({
     label: "Same session",
     pass: (date, tideAt, windowsAt) => `Windows and tide are both from ${date}. Tide at ${tideAt}, windows at ${windowsAt}.`,
     fail: (date) => `Sector tide is from ${date}; outside rows withheld.`,
-    absent: "— · no sector tide in this scope",
+    absent: "— · No sector tide in this scope.",
     hover: "Outside rows need the tide and the windows from one session.",
   }),
   stock: Object.freeze({
@@ -168,6 +169,8 @@ export const CHECKS = Object.freeze({
     hover: "Opening less closing trades equals the change in open interest.",
   }),
 });
+
+export const CHECKS_PENDING = "7 checks, not run yet";
 
 export const CHECKS_HEAD = Object.freeze({ label: "Internal checks", hover: "They test that the figures agree, not that the feed's data is right." });
 
@@ -178,7 +181,7 @@ export const WITHHELD = Object.freeze({
 
 export const NOTES = Object.freeze({
   held: Object.freeze({
-    text: (h, t) => (t === null ? `${h} windows held; the record does not say how many were shed.` : `${h} of ${t} windows held, ${t - h} shed.`),
+    text: (h, t) => (t === null ? `${h} windows held; the record does not say how many were shed.` : `${h} of ${grouped(t)} windows held, ${grouped(t - h)} shed.`),
     hover: "The live record keeps held windows only; smaller ones are shed.",
   }),
   tide: Object.freeze({
@@ -208,9 +211,22 @@ export const EMPTY = Object.freeze({
 export const OVERFLOW = "Total too large to sum exactly.";
 
 export const SCOPE_LINE = Object.freeze({
-  all: (money, held, shed, total) => (total === null || shed === 0 ? `${money} traded in ${held} held flagged windows.` : `${money} traded in ${held} held flagged windows. ${shed} of ${total} were shed and are not counted.`),
-  sector: (money, n, sector, shed) => `${money} traded in ${n} held flagged ${sector} windows.${shed ? ` ${shed} were shed across all sectors.` : ""}`,
-  name: (money, n, name, shed) => `${money} traded in ${n} held flagged ${name} windows.${shed ? ` ${shed} were shed across all names.` : ""}`,
+  all: (money, held, shed, total) => (total === null || shed === 0 ? `${money} traded in ${held} held flagged windows.` : `${money} traded in ${held} held flagged windows. ${grouped(shed)} of ${grouped(total)} were shed and are not counted.`),
+  sector: (money, n, sector, shed) => `${money} traded in ${n} held flagged ${sector} windows.${shed ? ` ${grouped(shed)} were shed across all sectors.` : ""}`,
+  name: (money, n, name, shed) => `${money} traded in ${n} held flagged ${name} windows.${shed ? ` ${grouped(shed)} were shed across all names.` : ""}`,
+});
+
+export const SHED_LINE = (shed) => `${grouped(shed)} windows were shed; their premium is not in these figures.`;
+
+export const VIEWS = Object.freeze({ label: "Views", paid: "Who paid", books: "The books" });
+
+export const PAID = Object.freeze({
+  exact: ({ paid, unknown, received }) => `Paid ${paid}, side unknown ${unknown}, received ${received}`,
+  sectors: "Sectors",
+  names: "Names",
+  order: "By tilt",
+  orderHover: "Most above its market-cap share first; funds and names with no sector follow.",
+  thick: "Thickness is premium",
 });
 
 export const FLOW_LINES = Object.freeze({
@@ -238,7 +254,7 @@ export const TILT_LINES = Object.freeze({
   total: (n) => `The total covers flagged windows in the ${n} weighted ${n === 1 ? "sector" : "sectors"} only.`,
   reading: "Above share means more long delta than that share; below means less.",
   funds: "Index and fund options are shown but not in the total.",
-  shed: (s) => `${s} smaller windows were shed and are outside the tilt.`,
+  shed: (s) => `${grouped(s)} smaller windows were shed and are outside the tilt.`,
   unweighted: "— · no market-cap weight",
   coverageLow: (pct) => `— · delta for ${pct}% of sided premium, under 80%`,
   noWeight: "— · no sector has a market-cap weight",
@@ -257,9 +273,12 @@ export const HERO = Object.freeze({
     head: "Taker share",
     tail: " of held premium",
     pending: "Waiting for the first held window.",
-    ask: "Ask side",
-    bid: "Bid side",
+    ask: "Paid by takers",
+    bid: "Received by takers",
     unknown: "Side unknown",
+    askHover: "Premium that traded on the ask side: takers bought.",
+    bidHover: "Premium that traded on the bid side: takers sold.",
+    unknownHover: "Premium whose side is unknown. It belongs to neither end.",
     tick: (pct) => `Tick: ${pct}% of premium with a stated side.`,
     noTick: (reason) => `No tick: ${reason}`,
     bar: (say) => `Takers bought ${say} of held premium.`,
@@ -272,7 +291,7 @@ export const HERO = Object.freeze({
       smallClassified: Object.freeze({ short: "Undecided: under $250k has a side.", long: "Undecided: under $250k of premium has a stated side." }),
     }),
     basis: "Sides come from matching trades to quotes.",
-    held: Object.freeze({ shed: (n) => `${n} windows shed from the held set are not counted.`, unrecorded: "The shed count is not recorded." }),
+    held: Object.freeze({ shed: (n) => `${grouped(n)} windows shed from the held set are not counted.`, unrecorded: "The shed count is not recorded." }),
   }),
   cells: Object.freeze({
     held: Object.freeze({ label: "Held premium", line1: (n) => `${n} windows`, line2: (money) => `${money} expires at the session close` }),

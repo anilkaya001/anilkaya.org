@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import * as R from "../shared/flows-rotation.js";
 import { loadMutated } from "./truth/mutants.mjs";
-import { rotationSeries, rotationCard } from "./lib/rotation-fixture.mjs";
+import { rotationSeries, rotationCard, rotationFlow } from "./lib/rotation-fixture.mjs";
+import zlib from "node:zlib";
+import { rotationBody } from "../server/routes/flows-rotation.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -9,24 +11,19 @@ const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const same = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const near = (a, b, m) => { assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${m}: ${a} against ${b}`); checks++; };
 
-function reference(series, tickers, norm, vel, k) {
-  const n = series[tickers[0]].d.length;
-  const s = (t, j) => {
-    let m = 0;
-    for (const u of tickers) m += Math.log(series[u].c[j]);
-    return Math.log(series[t].c[j]) - m / tickers.length;
-  };
+function reference(series, tickers, norm) {
+  const n = series[tickers[0]].d.length, mean = Array.from({ length: n }, (_, j) => tickers.reduce((a, u) => a + Math.log(series[u].c[j]), 0) / tickers.length);
+  const lam = 1 - 2 ** (-1 / norm), weight = Array.from({ length: n }, (_, i) => lam * (1 - lam) ** i);
   const gap = (t, j) => {
-    const lam = 1 - 2 ** (-1 / norm);
     let num = 0, den = 0;
     for (let i = 0; i < j; i++) {
-      const w = lam * (1 - lam) ** (j - 1 - i);
-      num += w * s(t, i);
+      const w = weight[j - 1 - i];
+      num += w * (Math.log(series[t].c[i]) - mean[i]);
       den += w;
     }
-    return 100 * (s(t, j) - num / den);
+    return 100 * (Math.log(series[t].c[j]) - mean[j] - num / den);
   };
-  return (t) => ({ x: gap(t, k), y: (gap(t, k) - gap(t, k - vel)) * (5 / vel), n });
+  return { gap, at: (t, k, vel) => ({ x: gap(t, k), y: (gap(t, k) - gap(t, k - vel)) * (5 / vel) }) };
 }
 
 const detect = (m) => {
@@ -36,13 +33,22 @@ const detect = (m) => {
   if (P.status !== "ok" || P.funds.length !== 12) return "PLANE: twelve funds with full history did not all reach the plane";
   const last = S.SPY.d.length - 1;
   if (P.asOf !== S.SPY.d[last]) return "AS OF: the plane is not dated by its last close";
+  const refs = { 126: reference(S, tickers, 126), 63: reference(S, tickers, 63) };
   for (const c of m.conventions()) {
-    const ref = reference(S, tickers, c.norm, c.vel, last);
     for (const f of P.funds) {
       const got = f.tails[c.norm + "|" + c.vel][P.weeks.length - 1];
-      const want = ref(f.t);
+      const want = refs[c.norm].at(f.t, last, c.vel);
       if (Math.abs(got.x - want.x) > 1e-9) return `GAP: ${f.t} at norm ${c.norm} is ${got.x}, the direct weighted sum gives ${want.x}`;
       if (Math.abs(got.y - want.y) > 1e-9) return `VELOCITY: ${f.t} at ${c.norm}|${c.vel} is ${got.y}, the direct difference gives ${want.y}`;
+    }
+  }
+  if (P.days[P.days.length - 1] !== P.asOf || P.days[P.warm] !== S.SPY.d[126] || P.warm !== 21) return "DAYS: the days of the series are not the last sessions, 21 of them before the first point";
+  for (const norm of [126, 63]) for (const f of P.funds) {
+    const g = f.gap[norm];
+    if (!g || g.length !== P.days.length) return `SERIES: ${f.t} has no gap for each day at norm ${norm}`;
+    for (let i = 0; i < g.length; i++) {
+      const want = refs[norm].gap(f.t, S.SPY.d.indexOf(P.days[i]));
+      if (Math.abs(g[i] - want) > 1e-9) return `SERIES: ${f.t}'s gap on ${P.days[i]} at norm ${norm} is ${g[i]}, the direct weighted sum gives ${want}`;
     }
   }
   let sum = 0;
@@ -87,8 +93,8 @@ eq(detect(R), null, "THE CORRECT BUILD PASSES EVERY CHECK OF THE DETECTOR");
   const drift = R.plane(rotationSeries({ drift: { GLD: 0.004 } }));
   const gld = drift.funds.find((f) => f.t === "GLD");
   ok(gld.quads[0] === 0 && gld.robust, "a fund that outruns the others every session is above its norm and gaining under every window");
-  const P = R.plane(S);
-  ok(JSON.stringify(P).length < 48 * 1024, "the plane of twelve funds stays under 48 KiB");
+  const body = JSON.stringify(rotationBody(new Map(Object.entries(S).map(([t, s]) => [t, rotationCard(s)])), rotationFlow()));
+  ok(body.length < 56 * 1024 && zlib.gzipSync(body).length < 20 * 1024, `the answer of twelve funds and their flow stays under 56 KiB, 20 compressed: ${body.length}, ${zlib.gzipSync(body).length}`);
   ok(Object.keys(R.ROTATION_WHY).every((k) => R.ROTATION_WHY[k].endsWith(".")), "every absence reason is a sentence");
 }
 
@@ -97,6 +103,9 @@ const MUTANTS = [
   ["norm-sees-today", [["    num = (1 - lam) * num + lam * s[k - 1];\n", "    num = (1 - lam) * num + lam * s[k];\n"]], /GAP/],
   ["no-bias-correction", [["    out[k] = 100 * (s[k] - num / den);\n", "    out[k] = 100 * (s[k] - num);\n"]], /GAP/],
   ["velocity-not-per-week", [["(gap[k] - gap[k - vel]) * (ROTATION_WEEK / vel)", "(gap[k] - gap[k - vel])"]], /VELOCITY/],
+  ["series-a-day-late", [["[norm, gap.slice(ROTATION_FIRST)]", "[norm, gap.slice(ROTATION_FIRST - 1, -1)]"]], /SERIES/],
+  ["one-norm-for-both", [["[norm, gapSeries(s[t], norm)]", "[norm, gapSeries(s[t], 126)]"]], /GAP|SERIES/],
+  ["days-from-the-first-point", [["days: dates.slice(ROTATION_FIRST)", "days: dates.slice(ROTATION_WARMUP)"]], /DAYS/],
   ["quadrants-swapped", [["(p.y >= 0 ? 3 : 2)", "(p.y >= 0 ? 2 : 3)"]], /QUADRANT/],
   ["named-on-default-only", [["lastQuads[0] !== null && held === convs.length", "lastQuads[0] !== null"]], /ROBUST/],
   ["short-fund-drawn", [["if (s.d.length < ROTATION_MIN_CLOSES) { absent[f.t] = \"short\"; continue; }", ""]], /ABSENT|ALIGN|PLANE|GAP/],

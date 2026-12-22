@@ -177,7 +177,7 @@ async function battery(browser, served = {}) {
   const lv = w.meta.levels;
   const n = (x) => x.toLocaleString("en-US");
   want(v.read === n(read_), "strip");
-  want(v.pass === n(fun.pass), "strip");
+  want(v.pass.startsWith(n(fun.pass) + " · $"), "strip");
   want(v.flag.startsWith(n(lv.flag.n + lv.strong.n) + " · "), "strip");
   want(v.strong.startsWith(n(lv.strong.n) + " · "), "strip");
 
@@ -189,27 +189,41 @@ async function battery(browser, served = {}) {
   want(shown.every((x, i) => x.label.includes(wnotes[i].text)), "notes");
   want(await tap("#wfNotes .wf-nn"), "notes");
   await page.waitForTimeout(200);
-  const opened = await page.evaluate(() => ({ find: document.getElementById("wfFind").value, note: (document.querySelector("#wfDetail .wf-dnnt") || {}).textContent || "" }));
-  want(opened.find === wnotes[0].t && opened.note === wnotes[0].text, "notes");
+  const opened = await page.evaluate(() => ({ title: document.getElementById("wfCardT").textContent, prints: !document.getElementById("wfPrints").hidden, note: (document.querySelector("#wfDetail .wf-dnnt") || {}).textContent || "" }));
+  want(opened.title === wnotes[0].t + " " + (wnotes[0].r === "c" ? "calls" : "puts") && !opened.prints && opened.note.length > 0 && wnotes[0].text.startsWith(opened.note), "notes");
   await fill("#wfFind", "");
   await tap("#wfRight .ui-seg-i:nth-of-type(1)");
   await W.settle(page);
-  await tap("#wfTabs .ui-seg-i:nth-of-type(2)");
+  await tap("#wfView .ui-seg-i:nth-of-type(1)");
   await W.settle(page);
-  const marked = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].filter((b) => b.querySelector(".wf-nm")).length);
-  want(marked >= 1 && marked <= wnotes.length, "notes");
-  const cl = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => [b.querySelector(".wf-cn b").textContent, b.querySelector(".wf-cl").textContent]));
   const listed = w.meta.clusters.filter((c) => Number.isFinite(c.s));
-  const cf = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => { const c = b.querySelector(".wf-sw.is-fda"); return c ? [c.textContent, c.title] : null; }));
+  const drawn = await page.evaluate(() => ({ keys: [...document.querySelectorAll("#wfClusters .lx-tb .lx-tr")].length, foot: document.getElementById("wfFoot").textContent, title: document.getElementById("wfCardT").textContent, on: document.querySelectorAll("#wfClusters .lx-tr[data-on]").length, fits: (() => { const h = document.getElementById("wfClusters").getBoundingClientRect(); return [...document.querySelectorAll("#wfClusters .lx-tb .lx-tr")].every((r) => r.getBoundingClientRect().bottom <= h.bottom + 0.5); })() }));
+  want(drawn.keys > 3 && drawn.fits && drawn.foot.includes("Showing " + drawn.keys + " of " + listed.length), "clusters");
+  want(drawn.on === 1 && drawn.title === listed[0].t + " " + (listed[0].r === "c" ? "calls" : "puts"), "clusters");
+  const scene = await page.evaluate(() => ({ gates: [...document.querySelectorAll("#wfScene .wf-n")].map((t) => t.textContent), names: [...document.querySelectorAll("#wfScene [data-ck]")].map((m) => m.dataset.ck), say: document.getElementById("wfSay").textContent, days: document.querySelectorAll(".wf-day").length }));
+  const left = [];
+  FALL_FUNNEL.reduce((sum, k) => { if (k !== "pass") sum -= fun[k] || 0; left.push([k, sum]); return sum; }, Object.values(fun).reduce((s, x) => s + x, 0));
+  const rest = (k) => n(left.find(([q]) => q === k)[1]);
+  want(JSON.stringify(scene.gates) === JSON.stringify([n(read_), rest("extended"), rest("fund"), rest("small"), rest("not-bought"), rest("not-otm"), rest("tenor"), rest("seasoned"), n(fun.pass), n(lv.flag.n + lv.strong.n), n(lv.strong.n)]), "cascade");
+  want(scene.names.length > 0 && JSON.stringify([...scene.names].sort()) === JSON.stringify(listed.filter((c) => c.s >= FALL_RULE.strongAt).map((c) => c.ck).sort()), "lights");
+  want(scene.say === n(read_) + " prints read so far; " + n(fun.pass) + " passed every gate and " + n(lv.strong.n) + " scored strong.", "sentence");
+  want(await tap("#wfFoot .wf-more"), "clusters");
+  await page.waitForSelector("dialog.wf-every[open] .lx-tb .lx-tr", { timeout: 4000 }).catch(() => {});
+  const ROWS = "dialog.wf-every .lx-tb .lx-tr";
+  const cl = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((r) => [r.querySelector(".lx-tk").textContent, (r.querySelector('[data-k="z"]') || {}).textContent, r.querySelector('[data-k="side"]').textContent, r.querySelector('[data-k="sc"] .lx-tv').textContent, r.querySelector('[data-k="pc"]').textContent, r.querySelector(".lx-go").getAttribute("aria-label")]), ROWS);
+  const cMoney = await page.evaluate((xs) => xs.map((v) => window.FlowsUI.F.money(v / 100)), listed.map((c) => c.pc));
+  want(cl.length === listed.length && cl.every(([t, , side, score, pc], i) => t === listed[i].t && side.includes(listed[i].r === "c" ? "Call" : "Put") && score === String(listed[i].s) && pc === cMoney[i]), "clusters");
+  want(wnotes.every((n) => { const i = listed.findIndex((c) => c.ck === n.ck); return i >= 0 && cl[i] && cl[i][5].endsWith("Neuron note: " + n.text); }) && cl.filter((r) => / Neuron note: /.test(r[5])).length === wnotes.length, "notes");
+  const cf = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((b) => { const c = b.querySelector(".wf-sw.is-fda"); return c ? [c.textContent, c.title] : null; }), ROWS);
   const cfWant = (c) => (c.fd === 1 && c.t === W.NAMES[6] ? FDA_WITHIN : c.fd === 2 && c.t === W.NAMES[2] ? FDA_OVERLAP : null);
-  const cn = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => { const c = b.querySelector(".wf-sw.is-news"); return c ? [c.textContent, c.title] : null; }));
+  const cn = await page.evaluate(() => [...document.querySelectorAll("dialog.wf-every .lx-tb .lx-tr")].map((b) => { const c = b.querySelector(".wf-sw.is-news"); return c ? [c.textContent, c.title] : null; }));
   want(cn.length > 0 && cn.some((x) => x) && listed.some((c, i) => i < cn.length && c.na && newsLate(c) === null) && cn.every((x, i) => listed[i] && (newsTitle(listed[i]) === null ? x === null : x && x[0] === "News" && x[1] === newsTitle(listed[i]))), "news");
   want(cf.length > 0 && cf.some((x) => x) && cf.every((x, i) => listed[i] && (cfWant(listed[i]) === null ? x === null : x && x[0] === "FDA" && x[1] === cfWant(listed[i]))), "fda");
-  const cm = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => { const c = b.querySelector(".wf-sw.is-more"); return c ? [c.textContent, c.title, b.getAttribute("aria-label")] : null; }));
+  const cm = await page.evaluate(() => [...document.querySelectorAll("dialog.wf-every .lx-tb .lx-tr")].map((b) => { const c = b.querySelector(".wf-sw.is-more"); return c ? [c.textContent, c.title, b.querySelector(".lx-go").getAttribute("aria-label")] : null; }));
   const moreMoney = await page.evaluate((xs) => xs.map((c) => window.FlowsUI.F.money(c.oxp / 100)), listed.slice(0, cm.length));
   const moreWant = (c, i) => (c.ox > 0 ? ["+" + c.ox + " exp", (c.oxf === 1 ? "At least " : "") + c.ox + (c.ox === 1 ? " other expiry" : " other expiries") + " of " + c.t + " " + (c.r === "c" ? "calls" : "puts") + " also scored " + FALL_RULE.flagAt + " or more, " + (c.oxf === 1 ? "at least " : "") + moreMoney[i] + " of premium."] : null);
   want(cm.length > 0 && cm.some((x) => x) && cm.some((x) => !x) && cm.every((x, i) => { const m = listed[i] && moreWant(listed[i], i); return !listed[i] ? false : m === null ? x === null : x && x[0] === m[0] && x[1] === m[1] && x[2].includes(m[1]); }), "more");
-  const cp = await page.evaluate(() => [...document.querySelectorAll("#wfClusters .wf-cr")].map((b) => { const c = b.querySelector(".wf-sw.is-peer"); return [c ? c.textContent : null, c ? c.title : null, b.getAttribute("aria-label")]; }));
+  const cp = await page.evaluate(() => [...document.querySelectorAll("dialog.wf-every .lx-tb .lx-tr")].map((b) => { const c = b.querySelector(".wf-sw.is-peer"); return [c ? c.textContent : null, c ? c.title : null, b.querySelector(".lx-go").getAttribute("aria-label")]; }));
   want(cp.length > 0 && cp.some((x, i) => listed[i] && listed[i].pf > 0) && cp.some((x, i) => listed[i] && listed[i].pf === 0 && peersSaid(listed[i])) && cp.some((x, i) => listed[i] && listed[i].pf === 0 && listed[i].pk > 0 && !peersSaid(listed[i])) && cp.every((x, i) => {
     const c = listed[i];
     if (!c) return false;
@@ -217,15 +231,14 @@ async function battery(browser, served = {}) {
     const chip = said && c.pf > 0 ? (c.oxf === 1 ? "\u2265" : "") + c.pf + "/" + c.pk + " peers" : null;
     return x[0] === chip && (chip === null || x[1] === said) && (said ? x[2].includes(said) : !/move most with/.test(x[2]));
   }), "peers");
-  const reachOfRow = (c) => (Number.isFinite(c.z) && c.z >= 0.05 ? " · " + fixedHalfUp(c.z, 1) + " typical moves out · " : null);
-  want(cl.length > 0 && cl.some((x, i) => reachOfRow(listed[i])) && cl.some((x, i) => !reachOfRow(listed[i])) && cl.every(([t, line], i) => listed[i] && t === listed[i].t && (reachOfRow(listed[i]) ? line.includes(reachOfRow(listed[i])) : !line.includes("typical moves"))), "norms");
-  await tap("#wfTabs .ui-seg-i:nth-of-type(3)");
-  await W.settle(page);
+  const reachOfRow = (c) => (Number.isFinite(c.z) ? (c.z > 0 && fixedHalfUp(c.z, 1) === "0.0" ? "<0.1" : fixedHalfUp(c.z, 1)) + "\u00d7" : "\u2014");
+  want(cl.length > 0 && cl.some((x, i) => Number.isFinite(listed[i].z)) && cl.some((x, i) => !Number.isFinite(listed[i].z)) && cl.every((x, i) => x[1] === reachOfRow(listed[i])), "norms");
+  await page.keyboard.press("Escape");
   const funnel = await page.evaluate(() => [...document.querySelectorAll("#wfFunnel .wf-fr")].map((r) => [r.querySelector(".wf-fl").textContent, r.querySelectorAll(".n")[0].textContent]));
   want(funnel.length === FALL_FUNNEL.length, "funnel");
   want(funnel.reduce((s, [, x]) => s + Number(x.replaceAll(",", "")), 0) === read_, "funnel");
   want(FALL_FUNNEL.every((k, i) => funnel[i] && Number(funnel[i][1].replaceAll(",", "")) === fun[k]), "funnel");
-  await tap("#wfTabs .ui-seg-i:nth-of-type(1)");
+  await tap("#wfView .ui-seg-i:nth-of-type(2)");
   await W.settle(page);
 
   want(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("#wfLevel .ui-seg-i")].map((b) => b.textContent))) === JSON.stringify(["Flag " + FALL_RULE.flagAt + "+", "Strong " + FALL_RULE.strongAt + "+"]), "filters");
@@ -252,7 +265,7 @@ async function battery(browser, served = {}) {
   await page.waitForTimeout(150);
 
   const tools = await page.evaluate(() => [...document.querySelectorAll(".wf-ibtn")].map((b) => [b.id, b.getAttribute("aria-label"), b.getAttribute("title")]));
-  want(tools.length >= 2 && tools.every(([, name, title]) => !!name && title === name), "icons");
+  want(tools.length >= 1 && tools.every(([, name, title]) => !!name && title === name), "icons");
   await page.click("#wfInfoBtn");
   const lead = await page.evaluate(() => [...document.querySelectorAll("#wfInfoB p")].map((p) => p.textContent));
   want(lead[0].includes("from 0 to 100.") && lead[0].includes("Flag from " + FALL_RULE.flagAt + ", strong from " + FALL_RULE.strongAt + ".") && lead[0].split(" ").length < 45 && !lead.slice(1).some((t) => t.includes("Flag from ")), "info");
@@ -277,7 +290,7 @@ async function battery(browser, served = {}) {
   const ks = await askSel();
   want(typeof known.ck === "string" && ks.sel === known.ck && ks.label === await askLabel(known), "asksel");
   const factsOf = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#wfDetail .wf-fact")].map((f) => { const k = f.querySelector("i").textContent; return [k, f.textContent.slice(k.length + 1)]; })));
-  const reachText = (z) => fixedHalfUp(z, 1) + " typical moves out";
+  const reachText = (z) => fixedHalfUp(z, 1) + " typical moves";
   const gapText = (g) => (g < 0 ? "\u2212" : "+") + fixedHalfUp(Math.abs(g), 1) + " pts";
   const fk = await factsOf();
   want(Number.isFinite(known.z) && known.z > 0 && fk["Distance"] === reachText(known.z) && Number.isFinite(known.ivg) && fk["IV vs 30-day"] === gapText(known.ivg) && Number.isFinite(known.ivp) && fk["IV percentile"] === String(known.ivp), "norms");
@@ -323,7 +336,7 @@ async function battery(browser, served = {}) {
   } else want(false, "norms");
 
   want(!(await page.$("#wfFreeze")), "freeze");
-  await page.hover("#wfList");
+  await page.hover("#wfList", { timeout: 6000 }).catch(() => want(false, "freeze"));
   R.now = LATE + 5000;
   const frozen = W.printOf({ id: "late-2", t: W.NAMES[3], at: LATE + 4500, right: "c", strike: 120, spot: 100, oi: 150, size: 2000, price: 0.9, vol: 2600, dte: 9, delta: 0.3, sweep: true, bid: 0.8, ask: 0.9, iv: 0.5 });
   const held = w.book.add(frozen);
@@ -352,9 +365,11 @@ async function battery(browser, served = {}) {
   await closed.ctx.close();
 
   const quiet = await W.openWaterfall(browser, { rows: [], meta: w.meta, served });
-  await quiet.page.waitForTimeout(800);
+  await quiet.page.waitForFunction(() => !document.getElementById("wfClusters").hidden && document.querySelectorAll("#wfClusters .lx-tb .lx-tr").length > 0, null, { timeout: 8000 }).catch(() => want(false, "quiet"));
+  try { await quiet.page.click("#wfView .ui-seg-i:nth-of-type(2)", { timeout: 9000 }); } catch { want(false, "quiet"); }
+  await W.settle(quiet.page);
   v = await read(quiet.page);
-  want(Number(v.pass.replaceAll(",", "")) > 0 && v.empty === "No print has scored " + FALL_RULE.flagAt + " yet. " + v.pass + " passed every gate.", "quiet");
+  want(v.empty === "No print has scored " + FALL_RULE.flagAt + " yet. " + n(fun.pass) + " passed every gate.", "quiet");
   want((await quiet.page.evaluate(() => document.getElementById("wfDetail").textContent)) === v.empty, "quiet");
   const qt = await tiles(quiet.page);
   const LAGWHY = "Timed only on prints that arrive while this page is open.";
@@ -370,14 +385,16 @@ async function battery(browser, served = {}) {
   await off.ctx.close();
 
   const linked = await W.openWaterfall(browser, { rows: w.rows, meta: w.meta, served, hash: "#ck=" + encodeURIComponent(known.ck) });
-  await linked.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 }).catch(() => {});
+  await linked.page.waitForFunction(() => document.querySelectorAll("#wfClusters .lx-tb .lx-tr").length > 0, null, { timeout: 15000 }).catch(() => {});
   await linked.page.waitForTimeout(300);
-  const lk = await linked.page.evaluate(() => {
-    const sel = document.querySelector("#wfList .wf-r.is-sel");
-    return { find: document.getElementById("wfFind").value, sel: sel ? sel.dataset.id : null, names: [...document.querySelectorAll("#wfList .wf-r .wf-t")].map((n) => n.textContent), sides: [...document.querySelectorAll("#wfList .wf-r .wf-side")].map((n) => n.textContent) };
-  });
+  const card = () => linked.page.evaluate(() => ({ title: document.getElementById("wfCardT").textContent, ask: document.body.getAttribute("data-ask-sel"), prints: !document.getElementById("wfPrints").hidden, names: [...document.querySelectorAll("#wfList .wf-r .wf-t")].map((n) => n.textContent), sides: [...document.querySelectorAll("#wfList .wf-r .wf-side")].map((n) => n.textContent), sel: (document.querySelector("#wfList .wf-r.is-sel") || { dataset: {} }).dataset.id || null }));
+  let lk = await card();
+  want(lk.title === known.t + " calls" && lk.ask === known.ck && !lk.prints, "link");
+  try { await linked.page.click("#wfCardH .wf-go button", { timeout: 9000 }); } catch { want(false, "link"); }
+  await W.settle(linked.page);
+  lk = await card();
   const members = new Set(w.rows.filter((r) => r.ck === known.ck && r.s >= FALL_RULE.flagAt).map((r) => r.id));
-  want(lk.find === known.t && lk.names.length > 0 && lk.names.every((t) => t === known.t) && lk.sides.every((x) => x.includes("Call")) && members.has(lk.sel), "link");
+  want(lk.prints && lk.names.length > 0 && lk.names.every((t) => t === known.t) && lk.sides.every((x) => x.includes("Call")) && members.has(lk.sel), "link");
   await linked.ctx.close();
   return bad;
 }
@@ -396,38 +413,40 @@ const PLANTS = [
   { id: "arrivals-unmarked", why: "arrival", t: [["        S.born.set(r.id, at);\n", ""]] },
   { id: "lag-reversed", why: "lag", t: [["S.lag.push(change.at - r.ts);", "S.lag.push(r.ts - change.at);"]] },
   { id: "side-filter-ignored", why: "filters", t: [["    if (f.right && row.r !== f.right) return false;\n", ""]] },
+  { id: "sentence-counts-the-flagged", why: "sentence", t: [["strong = lv.strong ? F.int(lv.strong.n) : null", "strong = lv.flag ? F.int(lv.flag.n) : null"]] },
+  { id: "every-cluster-lit", why: "lights", t: [["cascade: cascadeOf(src), clusters: src.clusters.filter((c) => c.s >= STRONG_AT), none })", "cascade: cascadeOf(src), clusters: src.clusters.slice(1).filter((c) => c.s >= STRONG_AT), none })"]] },
   { id: "funnel-gate-dropped", why: "funnel", t: [["    [\"duplicate\", \"Seen before\"],\n", ""]] },
   { id: "flagged-without-strong", why: "strip", t: [["{ n: lv.flag.n + lv.strong.n, pc: lv.flag.pc + lv.strong.pc }", "{ n: lv.flag.n, pc: lv.flag.pc }"]] },
   { id: "headline-as-markup", why: "text", t: [["const note = (t) => { const n = el(\"p\", \"\", t); n.title = t; return n; };", "const note = (t) => { const n = el(\"p\", \"\"); n.innerHTML = t; n.title = t; return n; };"]] },
   { id: "rail-off-silent", why: "off", t: [["railOff() ? \"The live rail is not open to this account.\" : ", ""]] },
   { id: "closed-read-as-live", why: "closed", t: [[": fr && fr.state === \"closed\" ? \"closed\"", ": fr && fr.state === \"closed\" ? \"live\""]] },
-  { id: "notes-not-painted", why: "notes", t: [["    if (S.aside === \"notes\") paintNotes(); else if", "    if (false) paintNotes(); else if"]] },
-  { id: "note-left-off-the-card", why: "notes", t: [["    const nn = noteOf(row.ck);\n    if (nn) {", "    const nn = null;\n    if (nn) {"]] },
+  { id: "notes-not-painted", why: "notes", t: [["    paintNotes(src);\n", ""]] },
+  { id: "note-left-off-the-card", why: "notes", t: [["    const nn = seen;\n", "    const nn = null;\n"]] },
   { id: "notes-oldest-first", why: "notes", t: [["    return all.filter((n) => n && typeof n.ck === \"string\"", "    return all.slice().reverse().filter((n) => n && typeof n.ck === \"string\""]] },
   { id: "note-as-markup", why: "text", t: [["    b.append(h, el(\"span\", \"wf-nnt\", n.text));", "    const tt = el(\"span\", \"wf-nnt\"); tt.innerHTML = n.text; b.append(h, tt);"]] },
   { id: "new-note-silent", why: "announce", t: [["      if (S.primed) fresh.push(n);", "      if (false) fresh.push(n);"]] },
   { id: "rule-wording-called-model", why: "notes", t: [["const byText = (n) => (n.by === \"model\" ? \"Model wording\"", "const byText = (n) => (n.by !== \"never\" ? \"Model wording\""]] },
   { id: "link-ignored", why: "link", t: [["  S.want = hashCluster();\n  window.addEventListener", "  window.addEventListener"]] },
-  { id: "distance-as-a-percent", why: "norms", t: [["  const reachOf = (z) => (finite(z) && z >= 0.05 ? F.px(z, 1) + \" typical moves out\" : null);", "  const reachOf = (z) => (finite(z) && z >= 0.05 ? F.px(z * 100, 1) + \" typical moves out\" : null);"]] },
+  { id: "distance-as-a-percent", why: "norms", t: [["  const movesOf = (z) => (finite(z) && z >= 0.05 ? F.px(z, 1) + \" typical moves\" : null);", "  const movesOf = (z) => (finite(z) && z >= 0.05 ? F.px(z * 100, 1) + \" typical moves\" : null);"]] },
   { id: "volatility-gap-unsigned", why: "norms", t: [["finite(row.ivg) ? F.signed(row.ivg, 1) + \" pts\" : null", "finite(row.ivg) ? F.px(Math.abs(row.ivg), 1) + \" pts\" : null"]] },
-  { id: "norms-zero-for-a-name-without", why: "norms", t: [["factLine(\"Distance\", distanceOf(row.z),", "factLine(\"Distance\", distanceOf(row.z) || \"0.0 typical moves out\","]] },
+  { id: "norms-zero-for-a-name-without", why: "norms", t: [["factLine(\"Distance\", distanceOf(row.z),", "factLine(\"Distance\", distanceOf(row.z) || \"0.0 typical moves\","]] },
   { id: "percentile-left-off", why: "norms", t: [["finite(row.ivp) ? F.int(row.ivp) : null", "null"]] },
-  { id: "cluster-reach-from-the-score", why: "norms", t: [["const reach = reachOf(c.z);", "const reach = reachOf(c.s / 10);"]] },
+  { id: "cluster-reach-from-the-score", why: "norms", t: [["num(\"z\", \"Out\", 40, 6, (r) => r.z,", "num(\"z\", \"Out\", 40, 6, (r) => r.s / 10,"]] },
   { id: "news-chip-for-a-headline-before-strong", why: "news", t: [["return after && finite(c.ss) && after.ts > c.ss ? Math.max(0, Math.round((after.ts - c.ss) / 60000)) : null;", "return after ? Math.max(0, Math.round((after.ts - (finite(c.ss) ? Math.min(c.ss, after.ts) : after.ts)) / 60000)) : null;"]] },
-  { id: "news-chip-left-off", why: "news", t: [["      if (nw) nm.append(nw);\n", ""]] },
+  { id: "news-chip-left-off", why: "news", t: [["[fdaChip(c), newsChip(c), othersChip(c),", "[fdaChip(c), othersChip(c),"]] },
   { id: "news-minutes-from-the-first-print", why: "news", t: [["\" min after this cluster turned strong, \" + c.na.min", "\" min after this cluster turned strong, \" + late"]] },
   { id: "news-sentence-left-off-the-detail", why: "news", t: [["    return b + a + (late === null ? \"\" : \" It came \" + late + \" min after the cluster turned strong.\");", "    return b + a;"]] },
   { id: "fda-chip-for-a-clear-name", why: "fda", t: [["    if (x.fd === 1) return \"The FDA calendar dates", "    if (x.fd === 1 || x.fd === 0) return \"The FDA calendar dates"]] },
   { id: "fda-overlap-said-as-within", why: "fda", t: [["    if (x.fd === 2) return \"The FDA calendar's window", "    if (x.fd === 2) return \"The FDA calendar dates a drug catalyst for \" + x.t + \" within this expiry's life.\";\n    if (x.fd === 9) return \"The FDA calendar's window"]] },
   { id: "fda-left-off-the-detail", why: "fda", t: [["    if (fda) notes.append(note(fda));\n", ""]] },
-  { id: "fda-left-off-the-cluster-rows", why: "fda", t: [["      if (fd) nm.append(fd);\n", ""]] },
+  { id: "fda-left-off-the-cluster-rows", why: "fda", t: [["[fdaChip(c), newsChip(c),", "[newsChip(c),"]] },
   { id: "fda-days-unformatted", why: "fda", t: [["return w ? (w.length === 1 ? F.day(w[0]) : F.day(w[0]) + \" to \" + F.day(w[1])) : null;", "return w ? w.join(\" to \") : null;"]] },
-  { id: "selection-not-marked-for-the-dock", why: "asksel", t: [["    paintDetail();\n    markAsk();\n", "    paintDetail();\n"]] },
+  { id: "selection-not-marked-for-the-dock", why: "asksel", t: [["    markAsk(src, view);\n", ""]] },
   { id: "first-selection-marked-for-good", why: "asksel", t: [["    if (!b || ck === S.asked) return;", "    if (!b || S.asked !== null) return;"]] },
-  { id: "other-expiries-chip-left-off", why: "more", t: [["      if (ox) nm.append(ox);\n", ""]] },
+  { id: "other-expiries-chip-left-off", why: "more", t: [["newsChip(c), othersChip(c), peersChip(c)", "newsChip(c), peersChip(c)"]] },
   { id: "other-expiries-floor-unsaid-on-the-page", why: "more", t: [["    const floor = c.oxf === 1 ? \"at least \" : \"\";", "    const floor = \"\";"]] },
   { id: "peers-chip-on-a-cluster-none-of-whose-peers-is-flagged", why: "peers", t: [["    if (!said || !(c.pf > 0)) return null;", "    if (!said) return null;"]] },
-  { id: "peers-chip-left-off", why: "peers", t: [["      if (pr) nm.append(pr);\n", ""]] },
+  { id: "peers-chip-left-off", why: "peers", t: [["othersChip(c), peersChip(c), againChip(c)]", "othersChip(c), againChip(c)]"]] },
   { id: "peers-floor-unsaid-on-the-page", why: "peers", t: [["    return (c.oxf === 1 ? \"At least \" : \"\") + F.int(c.pf)", "    return F.int(c.pf)"]] },
   { id: "none-said-from-a-full-book-on-the-page", why: "peers", t: [["    if (c.pf === 0) return c.oxf === 1 ? null : c.pk === 1", "    if (c.pf === 0) return c.pk === 1"]] },
   { id: "peers-left-off-the-detail", why: "peers", t: [[" + (othersText(c) ? \" \" + othersText(c) : \"\") + (peersText(c) ? \" \" + peersText(c) : \"\")));", " + (othersText(c) ? \" \" + othersText(c) : \"\")));"]] },
@@ -442,37 +461,35 @@ const PLANTS = [
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 
-const mine = PLANTS.filter((_, k) => k % PART.n === PART.i - 1);
+const only = process.env.WF_PLANT ? new RegExp(process.env.WF_PLANT) : null;
+const mine = PLANTS.filter((p, k) => k % PART.n === PART.i - 1 && (!only || only.test(p.id)));
+const still = (page) => page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
-  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, keys, closed, off and link");
+  if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, keys, closed, off and link");
 
-  for (const [width, height] of PART.i === 1 ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
+  for (const [width, height] of PART.i === 1 && !only ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();
     const o = await W.openWaterfall(browser, { viewport: { width, height }, rows: w.rows, meta: w.meta });
     await o.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 });
     await o.page.waitForTimeout(400);
-    const views = width < 900 ? ["prints", "session", "detail"] : ["all"];
-    for (const view of views) {
-      if (view !== "all") { await o.page.click(`#wfSeg3 .ui-seg-i:nth-of-type(${["prints", "session", "detail"].indexOf(view) + 1})`); await W.settle(o.page); }
-      const a = await o.page.evaluate(audit, null);
-      eq(a.h1, 1, `one heading at ${width}x${height} ${view}`);
-      const sub = await o.page.evaluate(() => {
-        const e = document.querySelector(".wf-sub");
-        if (!e) return null;
-        const r = e.getBoundingClientRect();
-        const st = document.getElementById("wfStamp").getBoundingClientRect();
-        const order = [...document.querySelector(".wf-title").children].map((c) => c.id || c.className);
-        return { text: e.textContent, w: r.width, cut: e.scrollWidth > e.clientWidth, above: r.top < st.top, order, yields: Number(getComputedStyle(e).flexShrink) > Number(getComputedStyle(document.getElementById("wfStamp")).flexShrink) };
-      });
-      ok(sub && sub.text === "Option prints scored as they print" && sub.w > 0 && !sub.cut, `the title row says what the page is, uncut, at ${width}x${height} ${view} (${JSON.stringify(sub)})`);
-      ok(sub && sub.yields, `the subtitle gives up width before the live stamp does at ${width}x${height} ${view}`);
-      const order = (sub && sub.order) || [];
-      eq(order.indexOf("fxTitle") < order.indexOf("wf-sub") && order.indexOf("wf-sub") < order.indexOf("wfStamp"), true, `after the heading and before the stamp at ${width}x${height} ${view}`);
-      if (width < 900) ok(sub && sub.above, `and on its own line above the stamp at ${width}x${height} ${view}`);
-      ok(a.sh <= a.ih + 1 && a.sw <= a.iw + 1, `no page scroll at ${width}x${height} ${view} (${a.sw}x${a.sh} in ${a.iw}x${a.ih})`);
-      eq(a.clipped, [], `nothing cut at ${width}x${height} ${view}`);
-      eq(a.small, [], `no target under 24 px at ${width}x${height} ${view}`);
+    const a = await o.page.evaluate(audit, null);
+    eq(a.h1, 1, `one heading at ${width}x${height}`);
+    ok(a.sw <= a.iw + 1, `nothing runs sideways at ${width}x${height} (${a.sw} in ${a.iw})`);
+    if (width >= 1200) ok(a.sh <= a.ih + 1, `no page scroll at ${width}x${height} (${a.sh} in ${a.ih})`);
+    eq(a.clipped, [], `nothing cut at ${width}x${height}`);
+    eq(a.small, [], `no target under 24 px at ${width}x${height}`);
+    const tall = await o.page.evaluate(() => { const h = document.getElementById("wfScene"), r = h.getBoundingClientRect(); return { tall: h.dataset.tall, gates: h.querySelectorAll(".wf-n").length, seen: r.height > 200, out: [...h.querySelectorAll("text")].filter((t) => { const q = t.getBoundingClientRect(); return q.left < r.left - 0.5 || q.right > r.right + 0.5 || q.bottom > r.bottom + 0.5; }).map((t) => t.textContent) }; });
+    eq([tall.tall, tall.gates, tall.seen, tall.out], [width < 900 ? "1" : "0", 11, true, []], `eleven gates are drawn inside the picture, falling down the screen on a phone, at ${width}x${height}`);
+    if (width < 900) {
+      await o.page.click("#wfList .wf-rb");
+      await o.page.waitForSelector("#wfCardDlg[open] .wf-comp", { timeout: 4000 });
+      await still(o.page);
+      const card = await o.page.evaluate(() => { const r = document.getElementById("wfCardDlg").getBoundingClientRect(); return { inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && Math.abs(r.bottom - innerHeight) < 1.5, comps: document.querySelectorAll("#wfCardDlg .wf-comp").length }; });
+      eq(card, { inside: true, comps: 5 }, `a tap on a print opens its card from the bottom at ${width}x${height}`);
+      await o.page.click("#wfCardX");
+      ok(await o.page.waitForFunction(() => document.getElementById("wfCard").parentElement.id === "wf", null, { timeout: 4000 }).then(() => true, () => false), "and closing it puts the card back");
     }
     eq(o.R.errors, [], `no page error at ${width}x${height}`);
     await o.ctx.close();
@@ -482,8 +499,8 @@ try {
     const w = world();
     const o = await W.openWaterfall(browser, { viewport: { width: 390, height: 844 }, rows: w.rows, meta: w.meta, touch: true });
     await o.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 });
-    const h = await o.page.evaluate(() => ["#wfSeg3", "#wfLevel", "#wfRight"].map((s) => [...document.querySelectorAll(s + " .ui-seg-i")].map((b) => Math.round(b.getBoundingClientRect().height))));
-    ok(h.every((r) => r.length > 0 && r.every((x) => x >= 44)), "a coarse pointer: the panel switch and the filter tabs are 44 px tall (" + JSON.stringify(h) + ")");
+    const h = await o.page.evaluate(() => ["#wfView", "#wfLevel", "#wfRight"].map((s) => [...document.querySelectorAll(s + " .ui-seg-i")].map((b) => Math.round(b.getBoundingClientRect().height))));
+    ok(h.every((r) => r.length > 0 && r.every((x) => x >= 44)), "a coarse pointer: the view switch and the filters are 44 px tall (" + JSON.stringify(h) + ")");
     await o.ctx.close();
   }
 
@@ -501,17 +518,20 @@ try {
     await o.ctx.close();
   }
 
+  const missed = [];
   for (const p of mine) {
     let body = SRC;
     for (const [a, b] of p.t) {
       assert.equal(body.split(a).length, 2, `planted ${p.id}: its anchor is in the page script exactly once`);
       body = body.replace(a, b);
     }
-    const bad = await battery(browser, { [SERVED]: body });
-    ok(bad.includes(p.why), `PLANTED WRONG BUILD ${p.id} is caught by the ${p.why} probe (failed: ${bad.join(", ") || "none"})`);
+    const bad = await battery(browser, { [SERVED]: body }).catch((e) => ["threw: " + String(e && e.message).split("\n")[0]]);
+    checks++;
+    if (!bad.includes(p.why)) missed.push(`${p.id} slips past the ${p.why} probe (failed: ${bad.join(", ") || "none"})`);
   }
+  eq(missed, [], "EVERY PLANTED WRONG BUILD is caught by its own probe");
 } finally {
   await browser.close();
 }
 
-console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the Neuron's notes newest first with their wording named, opening their cluster and its card, marked on the cluster rows, a new one announced and printed as text, the level, side and ticker filters, the detail's weights with a missing component left out, each print's distance in typical moves, its volatility against the name's 30-day and the IV percentile, with a dash and its reason for a name the nightly universe does not carry, the cluster rows' best strike, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, Freeze holding the list and counting arrivals, arrow keys, the closed and rail-off states, one screen with nothing cut at four sizes and every phone panel, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);
+console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the Neuron's notes newest first with their wording named, opening their cluster and its card, marked on the cluster rows, a new one announced and printed as text, the level, side and ticker filters, the detail's weights with a missing component left out, each print's distance in typical moves, its volatility against the name's 30-day and the IV percentile, with a dash and its reason for a name the nightly universe does not carry, the cluster rows' best strike, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, a pointer holding the list and counting arrivals, arrow keys, the closed and rail-off states, the eleven ledges of the cascade equal to the funnel's running remainder and the flagged and strong counts, a light for each strong cluster and no other, the answer sentence, one screen on a desk and nothing cut or sideways at four sizes, the phone's card from the bottom, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);

@@ -1,3 +1,4 @@
+import { moveSpan, spanSaid } from "./flows-event-variance.js";
 export const CARD_SCHEMA_VERSION = 3;
 
 import {
@@ -473,6 +474,7 @@ export function buildPricedMove({
   if ((m === null || !(m > 0)) && impliedH === null) return unavailable("no implied volatility");
 
   const quoted = m !== null && m > 0;
+  const span = quoted ? moveSpan(m, iv) : null;
 
   const wings = impliedH === null ? null : skewWings(skew, iv);
   const scale = Math.sqrt(sessions / 252);
@@ -537,7 +539,7 @@ export function buildPricedMove({
     const lo = Number((s * (1 - m)).toFixed(2));
     const hi = Number((s * (1 + m)).toFixed(2));
     return panelLead(
-      `The feed's end-of-week figure: ±${pct(m)}% to the nearest end-of-week expiry, ` +
+      `The feed's own figure: ±${pct(m)}% over a span it does not state, ` +
       `about 0.85 of the at-the-money straddle, a band the market prices to hold about half the time ` +
       `— ${lo.toFixed(2)} to ${hi.toFixed(2)}. Not a forecast and not a one-day move. No interpolated implied ` +
       `volatility, so no fixed-horizon band to compare across names.`,
@@ -555,7 +557,8 @@ export function buildPricedMove({
     low: quoted ? Number((s * (1 - m)).toFixed(2)) : null,
     high: quoted ? Number((s * (1 + m)).toFixed(2)) : null,
 
-    horizonRule: quoted ? "the nearest end-of-week expiry" : null,
+    horizonRule: spanSaid(span),
+    horizonDays: span,
 
     sessions,
     impliedMove: impliedH === null ? null : Number(impliedH.toFixed(5)),

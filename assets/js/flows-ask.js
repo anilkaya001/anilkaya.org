@@ -28,7 +28,7 @@
   const status = document.getElementById("askStatus") || app.appendChild(h("p", { class: "visually-hidden", id: "askStatus", role: "status" }));
 
   const KEY_LABEL = {
-    score: "Score", convictionOf100: "Conviction", conviction: "Conviction", netPremiumUsd: "Net premium",
+    score: "Score", convictionOf100: "Agreement", conviction: "Agreement", netPremiumUsd: "Net premium",
     impliedMoveFraction: "Priced move", realizedMoveFraction: "Realized move", ivRank1yPct: "IV rank",
     spotPx: "Spot", gammaFlipPx: "Flip", callWallPx: "Call wall", putWallPx: "Put wall", persistenceRatio: "Persistence",
     boardRank: "Board rank", entered: "New to a side", incumbents: "Incumbents", count: "Names", flagged: "Flagged windows",
@@ -84,7 +84,7 @@
     const b = /^brief:[a-z]+\//.test(id) ? t : id.indexOf("/") === -1 ? id : null;
     if (b === "top:bullish" || b === "top:bearish") {
       const bull = b === "top:bullish";
-      return { ...out, value: isNum(n.score) === null ? DASH : F.signed(n.score), tone: isNum(n.score) === null ? null : UI.tone(n.score), label: bull ? "Leads bullish" : "Leads bearish", sub: isNum(n.conviction) === null ? null : "conviction " + n.conviction };
+      return { ...out, value: isNum(n.score) === null ? DASH : F.signed(n.score), tone: isNum(n.score) === null ? null : UI.tone(n.score), label: bull ? "Leads bullish" : "Leads bearish", sub: isNum(n.conviction) === null ? null : "agreement " + n.conviction };
     }
     if (b === "tilt" && isNum(n.bullish) !== null && isNum(n.bearish) !== null) {
       return { ...out, value: n.bullish + " / " + n.bearish, label: "Bullish / bearish", sub: isNum(n.scored) === null ? null : "of " + n.scored + " scored", split: [n.bullish, n.bearish, isNum(n.neutral) || 0] };
@@ -108,7 +108,7 @@
       const nf = { ...out, label: NEURON_LABEL[t] || (m ? m[1].split(" — ")[0] : human(t)), robustness: isNum(n.robustness) };
       const sgn = (v, d) => (isNum(v) === null ? DASH : F.signed(v, d));
       const cases = {
-        standing: () => ({ value: sgn(n.score), tone: UI.tone(n.score), sub: isNum(n.conviction) === null ? null : "conviction " + n.conviction }),
+        standing: () => ({ value: sgn(n.score), tone: UI.tone(n.score), sub: isNum(n.conviction) === null ? null : "agreement " + n.conviction }),
         variation: () => {
           const c = isNum(n.charmPerSession);
           return { value: c === null ? DASH : (c < 0 ? "Buy " : c > 0 ? "Sell " : "") + F.money(Math.abs(c)), tone: c === null || c === 0 ? null : c < 0 ? "up" : "down", sub: "next session" };
@@ -160,10 +160,18 @@
     });
   }
 
+  const YEAR = String(new Date().getUTCFullYear());
+  const dated = (s) => s.replace(/\b(20\d\d)-\d\d-\d\d\b/g, (d, y) => F.day(d) + (y === YEAR ? "" : ", " + y));
+  function sentence(say) {
+    const said = dated(say), cut = said.indexOf(": ");
+    return cut > 0 && cut <= 72 ? [h("b", null, said.slice(0, cut)), said.charAt(cut + 2).toUpperCase() + said.slice(cut + 3)] : [said];
+  }
+
   function factChip(fact, fallbackSource, fallbackAt, i, focus) {
     const f = figureOf(fact);
     if (focus && f.ticker === focus) f.ticker = null;
-    const unread = text(fact && fact.say) === null;
+    const unread = text(fact && fact.say) === null, told = !unread && f.value === DASH && !f.sub;
+    if (told) return h("button", { type: "button", class: "ak-fact is-told", "data-fact": fact.id ? String(fact.id) : null, ...infoAttrs(factInfo(fact, fallbackSource, fallbackAt)) }, h("span", { class: "ak-fact-w" }, sentence(fact.say)));
     return h("button", {
       type: "button", class: "ak-fact" + (unread ? " is-unread" : ""), "data-fact": fact && fact.id ? String(fact.id) : null,
       "data-empty": unread ? "unreadable" : null, style: { "--i": String(i || 0) }, ...infoAttrs(factInfo(fact, fallbackSource, fallbackAt)),
@@ -423,14 +431,14 @@
   guarantee.classList.add("ak-guarantee");
   const greetHost = h("div", { class: "ak-greet", id: "askGreet" });
   const foot = h("div", { class: "ak-foot" }, meterHost, h("span", { class: "ak-foot-sp" }), DOCKED ? guarantee : null);
-  if (DOCKED) box.append(exampleHost, onPageHost, selHost, form, foot);
+  if (DOCKED) box.append(form, exampleHost, onPageHost, selHost);
   else box.append(greetHost, form, onPageHost, exampleHost, foot);
   const answerHost = h("div", { class: "ak-answer", id: "askAnswer", "aria-live": "polite" });
   const briefHost = h("div", { class: "ak-brief ui-grid", id: "askBrief" });
   const checksHost = h("div", { class: "ak-checks-slot", id: "askChecksSlot" });
   const aboutBtn0 = DOCKED ? null : document.getElementById("askAbout");
   if (aboutBtn0) aboutBtn0.dataset.info = UI.info({ title: "Ask", lead: GUARANTEE });
-  if (DOCKED) app.append(box, answerHost);
+  if (DOCKED) app.append(box, answerHost, foot);
   else {
     app.classList.add("ui-grid");
     box.classList.add("ui-span-8");
@@ -528,7 +536,7 @@
     const chips = [];
     const opener = (f) => (f ? factInfo(f, null, null) : null);
     if (st && isNum(n(st).score) !== null) chips.push(UI.gaugeChip({ diverging: n(st).score, value: F.signed(n(st).score), label: "Score", tone: UI.tone(n(st).score), info: opener(st) }));
-    if (st && isNum(n(st).convictionOf100) !== null) chips.push(UI.gaugeChip({ ring: n(st).convictionOf100 / 100, color: "--label-1", value: String(n(st).convictionOf100), label: "Conviction", info: opener(st) }));
+    if (st && isNum(n(st).convictionOf100) !== null) chips.push(UI.gaugeChip({ ring: n(st).convictionOf100 / 100, color: "--label-1", value: String(n(st).convictionOf100), label: "Agreement", info: opener(st) }));
     if (st && text(n(st).regime)) chips.push(UI.gaugeChip({ icon: "gamma", color: n(st).regime === "long" ? "--g-long-ink" : "--g-short-ink", value: n(st).regime === "long" ? "Long" : n(st).regime === "short" ? "Short" : UI.cap(n(st).regime).replace(/\.$/, ""), label: "Dealer γ", tone: n(st).regime === "long" ? "long" : n(st).regime === "short" ? "short" : null, info: opener(gm || st) }));
     if (mv && isNum(n(mv).impliedMoveFraction) !== null) chips.push(UI.gaugeChip({ icon: "levels", color: "--accent-soft", value: "±" + F.pct(n(mv).impliedMoveFraction, 1), label: (isNum(n(mv).sessions) || "") + "d move", info: opener(mv) }));
     if (ivr && isNum(n(ivr).ivRank1yPct) !== null) chips.push(UI.gaugeChip({ ring: n(ivr).ivRank1yPct / 100, color: "--s-blue", value: String(Math.round(n(ivr).ivRank1yPct)), label: "IV rank", info: opener(ivr) }));
@@ -670,6 +678,13 @@
       const grid = h("div", { class: "ak-facts", role: "list", "aria-label": facts.length + (facts.length === 1 ? " fact" : " facts") + " behind this answer" },
         shown.map((f, i) => h("div", { role: "listitem", class: "ak-fact-li" }, factChip(f, origin.source, origin.at, i, strip ? focus : null))));
       if (shown.length) card.append(grid);
+      const late = [...grid.children].filter((r) => r.querySelector(".is-told")).slice(5);
+      if (late.length) {
+        const rest = h("button", { type: "button", class: "ui-disclose ak-rest" }, "+" + late.length + " more");
+        for (const r of late) r.hidden = true;
+        rest.addEventListener("click", () => { for (const r of late) r.hidden = false; rest.remove(); late[0].firstChild.focus(); });
+        card.append(rest);
+      }
     }
     const sil = silenceTags(silenceList(payload.silences));
     if (sil) card.append(sil);

@@ -190,10 +190,10 @@ try {
       eq(side.status, 200, `${route} renders for an authenticated session`);
       const sideHtml = await side.text();
       ok(sideHtml.includes(BOARD_MARKER), `${route} is a gated page`);
-      ok(sideHtml.includes("/assets/js/flows-board.js"), `${route} loads the board controller`);
-      ok(sideHtml.includes('id="flowsBody"'), `${route} carries the results table's body`);
-      ok(sideHtml.includes('role="table"'), `${route} announces that body's list as a table`);
-      ok(sideHtml.includes("/assets/css/flows-boards.css"), `${route} carries the boards stylesheet`);
+      ok(sideHtml.includes("/assets/js/flows-boards-model.js") && sideHtml.includes("/assets/js/flows-boards.js"), `${route} loads the boards model and its controller`);
+      ok(sideHtml.includes('id="bdField"') && sideHtml.includes('id="bdBody"'), `${route} carries the score field and the list's body`);
+      eq((/<a role="tab"[^>]*aria-selected="true"[^>]*>([^<]+)<\/a>/.exec(sideHtml) || [])[1], route === "/flows/long/" ? "Bullish" : "Bearish", `${route} opens the boards on its own view`);
+      ok(sideHtml.includes("/assets/css/flows-lux-board.css"), `${route} carries the boards stylesheet`);
       ok(/aria-current="page"/.test(sideHtml), `${route} marks itself current in the rail`);
 
       const anon = await get(route);
@@ -622,17 +622,13 @@ try {
       eq(ev.status, 200, "/flows/events/ renders for an authenticated session");
       const evHtml = await ev.text();
       ok(evHtml.includes("/assets/js/flows-events.js"), "the events page loads its own controller");
-      ok(evHtml.includes('id="evEarn"'), "and carries the earnings list's host");
-      ok(evHtml.includes('id="evWeek"'), "and the week-ahead calendar's host");
-      ok(evHtml.includes('id="evAbout"'), "and the page's own account of its clocks and its gate");
-
-      ok(/FORBIDDEN/i.test(evHtml),
-         "the page states that a gated name was forbidden from being scored, " +
-         "rather than leaving it to read as a low score");
+      ok(evHtml.includes('id="evHzB"'), "and carries the horizon's host");
+      ok(evHtml.includes('id="evAgB"'), "the day's list");
+      ok(evHtml.includes('id="evRepB"') && evHtml.includes('id="evReaB"'), "and the hosts of the reports and of the reactions");
 
       const anonEv = await get("/flows/events/");
       eq(anonEv.status, 200, "/flows/events/ serves a page to an anonymous visitor");
-      ok(!(await anonEv.text()).includes('id="evEarn"'),
+      ok(!(await anonEv.text()).includes('id="evHzB"'),
          "/flows/events/ leaks nothing to an anonymous visitor");
 
       const bareEv = await get("/flows/events");

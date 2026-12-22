@@ -1,560 +1,273 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
-import * as PAGES from "../shared/flows-pages.js";
-import * as R from "../shared/flows-rotation.js";
-import { rotationBody, rotationMode, rotationOpen, flowsRotationRows, ROTATION_ROW_CEILING } from "../server/routes/flows-rotation.js";
-import { rotationSeries, rotationCard, rotationFlow } from "./lib/rotation-fixture.mjs";
-import { dropKeeper } from "./lib/inert-keeper.mjs";
+import { rotationCard, rotationFlow, rotationSeries } from "./lib/rotation-fixture.mjs";
+import { DASH, MINUS, crowdFaults, day, layoutFaults, openBench, pct, px, signed, still, tableOf, wordFaults } from "./lib/bench-rig.mjs";
+import { rotationPage } from "../shared/flows-pages.js";
+import { rotationBody } from "../server/routes/flows-rotation.js";
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
-const ok = (c, m) => { assert.ok(c, m); checks++; };
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const misses = [];
+const ok = (c, m) => { checks++; if (!c) misses.push(m); };
+const eq = (a, b, m) => { checks++; try { assert.deepEqual(a, b, m); } catch (e) { misses.push(e.message); } };
+process.on("exit", () => { if (misses.length) { console.error(misses.join("\n\n") + `\n\n${misses.length} of ${checks} assertions failed`); process.exitCode = 1; } });
+const PAGE = "/assets/js/flows-rotation.js", HELP = "/assets/js/flows-lux-macro.js", CSS = "/assets/css/flows-lux-macro.css", UI = "/assets/js/flows-ui.js";
+const NEVER = /\b(will|should|buy now|sell now|rotate into|expect)\b/i;
 
-const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
-const HTML = PAGES.FLOWS_PAGES.rotationPage({ username: "test" });
-const JS = fs.readFileSync(path.join(ROOT, "assets/js/flows-rotation.js"), "utf8");
-const CSS = fs.readFileSync(path.join(ROOT, "assets/css/flows-rotation.css"), "utf8");
-const MINUS = "−", DASH = "—";
-const COLOUR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|oklch)\(/;
-const FORBID = /\b(buy|sell|will rise|will fall|tape|vendor)\b/i;
+const series = rotationSeries({ drift: { COPX: 0.0022, SIL: 0.0011, GLD: -0.0009, SPY: 0.0004, CPER: -0.0016 } });
+series.IAU = { d: series.IAU.d.slice(-120), c: series.IAU.c.slice(-120) };
+const cards = new Map(Object.entries(series).map(([t, q]) => [t, rotationCard(q)]));
+const flow = rotationFlow({ tilt: { COPX: 0.05, CPER: -0.06 } });
+flow.read.SILJ = "failed";
+delete flow.g.SILJ;
+delete flow.n.SILJ;
+const BODY = rotationBody(cards, flow), NOFLOW = rotationBody(cards, null);
+eq([BODY.v, BODY.status, BODY.flow.status], [2, "ok", "ok"], "the fixture's year of closes and of flow answers in both lenses");
 
-const cardsOf = (S) => new Map(Object.entries(S).map(([t, s]) => [t, rotationCard(s)]));
-const SERIES = rotationSeries({ drift: { GLD: 0.002, COPX: -0.002 } });
-const FLOW = rotationFlow({ tilt: { GLD: 0.04, COPX: -0.04 } });
-const BODY = rotationBody(cardsOf(SERIES), FLOW);
-const SHORT = (() => { const S = rotationSeries(); S.SIL = { d: S.SIL.d.slice(-150), c: S.SIL.c.slice(-150) }; delete S.IAU; return rotationBody(cardsOf(S)); })();
-
-{
-  eq(BODY.status, "ok", "ROUTE BODY: twelve stored cards make a plane");
-  eq(BODY.funds.length, 12, "of twelve funds");
-  const P = R.plane(SERIES);
-  for (const f of BODY.funds) {
-    const g = P.funds.find((x) => x.t === f.t);
-    for (const k of Object.keys(f.tails)) f.tails[k].forEach((pt, i) => {
-      assert.ok(Math.abs(pt[0] - g.tails[k][i].x) <= 5.1e-5 && Math.abs(pt[1] - g.tails[k][i].y) <= 5.1e-5, "the route rounds the leaf's point to four places and no further");
-    });
-    checks++;
-  }
-  eq(SHORT.absent.map((a) => a.t).sort(), ["IAU", "SIL"], "a fund with no card and one with too few closes are set aside");
-  eq(SHORT.absent.find((a) => a.t === "IAU").say, R.ROTATION_WHY.no_card, "each with the leaf's own sentence");
-  ok(JSON.stringify(BODY).length < 40 * 1024, "the answer stays under 40 KiB");
-  eq(ROTATION_ROW_CEILING, 13, "the route reads at most thirteen rows: the twelve cards and the stored flow");
-  eq([BODY.flow.status, BODY.flow.funds.length, SHORT.flow.status], ["ok", 12, "pending"], "the body carries the flow plane, or says it is pending when none is stored");
-  eq([rotationMode({}), rotationMode({ FLOWS_ROTATION: "on" }), rotationMode({ FLOWS_ROTATION: "ON " }), rotationMode({ FLOWS_ROTATION: "off" }), rotationMode({ FLOWS_ROTATION: "onn" })], ["owner", "on", "on", "off", "owner"], "SWITCH: unset or misspelt is owner only");
-  ok(rotationOpen({ FLOWS_ROTATION: "on" }, false) && !rotationOpen({ FLOWS_ROTATION: "onn" }, false) && rotationOpen({}, true) && !rotationOpen({ FLOWS_ROTATION: "off" }, true), "and a member is admitted only by the exact word on");
-  let trips = 0, asked = null;
-  const store = { readMany: async (env, keys) => { trips++; asked = keys; return new Map([...Object.entries(SERIES).map(([t, s]) => ["card:" + t, { payload: JSON.stringify(rotationCard(s)) }]), ["rotation-flow", { payload: JSON.stringify(FLOW) }]]); } };
-  const [row] = flowsRotationRows({ store, isOwner: () => false });
-  eq([row.path, row.methods, row.auth], ["/api/flows/rotation", ["GET"], "flows"], "ROUTE: one GET row behind the Flows session");
-  const res = await row.handler({ env: { FLOWS_ROTATION: "on" }, ctx: null, session: { username: "m" } });
-  eq(await res.json(), JSON.parse(JSON.stringify(BODY)), "the handler answers the plane of the stored cards");
-  eq([trips, asked.length, asked[0], asked[12]], [1, 13, "card:SPY", "rotation-flow"], "in one trip of thirteen primary keys");
-  let refused = null;
-  try { await row.handler({ env: { FLOWS_ROTATION: "off" }, ctx: null, session: { username: "m" } }); } catch (e) { refused = e; }
-  ok(refused && refused.status === 404 && trips === 1, "switched off it is a 404 before any read");
-  let gone = null;
-  try { await flowsRotationRows({ store: { readMany: async () => null } })[0].handler({ env: { FLOWS_ROTATION: "on" }, ctx: null, session: { username: "m" } }); } catch (e) { gone = e; }
-  ok(gone && gone.status === 503, "an unreadable store is a 503, never an empty plane");
-}
-
-{
-  const text = HTML.slice(HTML.indexOf('<div class="rt" id="rt">'), HTML.indexOf("</dialog>", HTML.indexOf('id="rtInfoDlg"'))).replace(/<[^>]+>/g, " ");
-  eq((HTML.match(/<h1[ >]/g) || []).length, 1, "PAGE: one h1");
-  ok(/<h1 id="fxTitle">Rotation<\/h1>/.test(HTML) && /data-flows-page="rotation"/.test(HTML), "the heading says Rotation and the page owns the one-screen hook");
-  ok(/href="\/flows\/rotation\/"[^>]*aria-current="page"/.test(HTML), "the rail marks Rotation on its own page");
-  ok(/href="\/flows\/rotation\/"/.test(PAGES.FLOWS_PAGES.marketPage({ username: "t" })), "and every other page links it");
-  ok(/\/assets\/js\/flows-rotation\.js\?v=\d+/.test(HTML) && /\/assets\/css\/flows-rotation\.css\?v=\d+/.test(HTML), "script and sheet are versioned");
-  ok(/data-lens="flows"[^>]*disabled[^>]*title="Flows: loading the stored flow"/.test(HTML), "the Flows lens waits for the page's data before it can be pressed");
-  ok(!COLOUR.test(JS) && !COLOUR.test(CSS), "no colour literal in the script or the sheet");
-  ok(!/\/\/ |\/\*/.test(JS) && !/\/\*/.test(CSS), "no comment in either");
-  ok(!/localStorage|sessionStorage|innerHTML/.test(JS), "no browser storage and no innerHTML");
-  ok(!FORBID.test(text) && !/\b(buy|sell|tape|vendor)\b/i.test(JS), "no advice, provider or banned word in the copy");
-  ok(/^FLOWS_ROTATION = "on"$/m.test(fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8")), "the switch ships on");
-  const c = {};
-  vm.createContext(c);
-  vm.runInContext(JS, c);
-  const T = c.__RotationTest;
-  eq([...T.QUADS], [...R.ROTATION_QUADRANTS], "the page's quadrant names are the leaf's");
-  for (const [x, y] of [[1, 1], [1, -1], [-1, -1], [-1, 1], [0, 0], [0, -1], [-0.0001, 0]]) eq(T.quadOf([x, y]), R.quadOf({ x, y }), `the page's quadrant rule is the leaf's at ${x}, ${y}`);
-}
-
-const browser = await launch();
-async function mount(w, h, o = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce", hasTouch: Boolean(o.touch) });
-  const page = await ctx.newPage();
-  const errors = [], asked = [];
-  let hits = 0;
-  page.on("pageerror", (e) => errors.push(String(e)));
-  await page.route("**/*", async (r) => {
-    const u = new URL(r.request().url());
-    if (u.pathname === "/assets/js/flows-rotation.js" && o.js) return r.fulfill({ contentType: "text/javascript", body: o.js });
-    if (u.pathname === "/assets/css/flows-rotation.css" && o.css) return r.fulfill({ contentType: "text/css", body: o.css });
-    if (await dropKeeper(r, u.pathname, o.nokeep)) return;
-    if (u.pathname.startsWith("/assets/")) {
-      const f = path.join(ROOT, u.pathname);
-      return fs.existsSync(f) ? r.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" }) : r.fulfill({ status: 404, body: "" });
-    }
-    if (u.pathname.startsWith("/api/")) asked.push(u.pathname + u.search);
-    if (u.pathname === "/api/flows/rotation") {
-      hits++;
-      if (o.failOnce && hits === 1) return r.fulfill({ status: 503, contentType: "application/json", body: "{}" });
-      return r.fulfill({ status: o.status || 200, contentType: "application/json", body: JSON.stringify(o.body || BODY) });
-    }
-    if (u.pathname.startsWith("/api/")) return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });
-    return r.fulfill({ contentType: "text/html; charset=utf-8", body: o.html || HTML });
+function priceTruth() {
+  const own = Object.keys(series).filter((t) => t !== "IAU"), days = series.SPY.d, n = days.length, logs = own.map((t) => series[t].c.map(Math.log)), mean = days.map((_, k) => logs.reduce((a, q) => a + q[k], 0) / own.length), out = {};
+  own.forEach((t, i) => {
+    const s = logs[i].map((v, k) => v - mean[k]);
+    out[t] = Object.fromEntries([126, 63].map((half) => [half, s.map((v, k) => {
+      if (!k) return null;
+      let top = 0, all = 0;
+      for (let j = 0; j < k; j++) { const w = 2 ** (-(k - 1 - j) / half); top += w * s[j]; all += w; }
+      return 100 * (v - top / all);
+    })]));
   });
-  await page.goto("https://example.test/flows/rotation/");
-  await page.waitForSelector("#rt[data-ready]", { timeout: 15000 });
-  await page.waitForTimeout(300);
-  return { ctx, page, errors, asked };
+  return { days, gap: out, n };
+}
+const TRUTH = priceTruth();
+const NAMES = Object.fromEntries(BODY.funds.concat(BODY.absent).map((f) => [f.t, f.group]));
+const QUADS = ["Above its norm, gaining", "Above its norm, losing", "Below its norm, losing", "Below its norm, gaining"];
+const cornerOf = (x, y) => (x >= 0 ? (y >= 0 ? 0 : 1) : y >= 0 ? 3 : 2);
+
+function wanted({ lens = "prices", norm = 126, vel = 10, on = null } = {}) {
+  const D = lens === "flows" ? BODY.flow : BODY, days = D.days, k = on === null ? days.length - 1 : days.indexOf(on);
+  const gapOf = lens === "flows" ? (t, half, i) => D.funds.find((f) => f.t === t).gap[half][i] : (t, half, i) => Number(TRUTH.gap[t][half][TRUTH.days.indexOf(days[i])].toFixed(2));
+  const rows = D.funds.map((f) => {
+    const x = gapOf(f.t, norm, k), y = (x - gapOf(f.t, norm, k - vel)) * 5 / vel;
+    const held = [126, 63].flatMap((h) => [10, 5, 21].map((v) => cornerOf(gapOf(f.t, h, k), gapOf(f.t, h, k) - gapOf(f.t, h, k - v)))).filter((q) => q === cornerOf(x, y)).length;
+    return { t: f.t, x, y, held };
+  }).sort((a, b) => b.x - a.x);
+  return { D, k, rows, day: days[k], last: k === days.length - 1 };
 }
 
-async function resizeKeepsDot(page) {
-  const size = page.viewportSize();
-  await page.focus('.rt-dot[data-t="SPY"]');
-  const held = [];
-  for (const width of [size.width - 80, size.width]) {
-    await page.evaluate(() => { window.__plotSvg = document.querySelector("#rtPlot svg"); });
-    await page.setViewportSize({ width, height: size.height });
-    await page.waitForFunction(() => document.querySelector("#rtPlot svg") !== window.__plotSvg, null, { timeout: 5000 });
-    held.push(await page.evaluate(() => (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.t || null : null)));
-  }
-  return held;
+class Bad {
+  constructor() { this.list = []; }
+  is(got, want, what) { checks++; if (JSON.stringify(got) !== JSON.stringify(want)) this.list.push(`${what}: ${JSON.stringify(got)} for ${JSON.stringify(want)}`.slice(0, 420)); }
+  that(cond, what) { checks++; if (!cond) this.list.push(what); }
 }
+const amount = (v, flows) => (v > 0 ? "+" : v < 0 ? MINUS : "") + (flows ? px(Math.abs(v), 2) : pct(Math.abs(v) / 100, 1));
 
-const read = (page) => page.evaluate(() => {
-  const svg = document.querySelector("#rtPlot svg");
-  const num = (e, a) => Number(e.getAttribute(a));
-  const ax = [...svg.querySelectorAll(".rt-ax")];
-  const v = ax.find((l) => l.getAttribute("x1") === l.getAttribute("x2")), h = ax.find((l) => l.getAttribute("y1") === l.getAttribute("y2"));
-  const ticksX = [...svg.querySelectorAll(".rt-tick[text-anchor=middle]")].map((t) => ({ x: num(t, "x"), s: t.textContent }));
-  const ticksY = [...svg.querySelectorAll(".rt-tick[text-anchor=end]")].map((t) => ({ y: num(t, "y") - 4, s: t.textContent }));
-  const dots = [...svg.querySelectorAll(".rt-dot")].map((g) => ({ t: g.dataset.t, q: g.dataset.q, robust: g.dataset.robust, x: num(g.firstChild, "cx"), y: num(g.firstChild, "cy"), label: g.getAttribute("aria-label"), fill: getComputedStyle(g.firstChild).fill }));
-  const labs = [...svg.querySelectorAll(".rt-lab")].map((t) => { const b = t.getBBox(); return { t: t.dataset.t, x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height }; });
-  const rows = [...document.querySelectorAll("#rtList button.rt-row")].map((b) => ({ t: b.dataset.t, cells: [...b.children].map((c) => c.textContent), pressed: b.getAttribute("aria-pressed") }));
-  const abs = [...document.querySelectorAll("#rtList .rt-row.abs")].map((b) => b.textContent);
-  return { x0: num(v, "x1"), y0: num(h, "y1"), ticksX, ticksY, dots, labs, rows, abs, tails: svg.querySelectorAll(".rt-tail").length,
-    state: (document.getElementById("rtState") || {}).textContent || null, kv: [...document.querySelectorAll("#rtCard dd")].map((d) => d.textContent),
-    card: (document.querySelector("#rtCard h2") || {}).textContent || null, stamp: document.getElementById("rtStamp").textContent, week: document.getElementById("rtWkT").textContent,
-    status: document.getElementById("rtStatus").textContent, quads: [...svg.querySelectorAll(".rt-qn")].map((t) => t.textContent),
-    norms: [...document.querySelectorAll("#rtNorm button")].map((b) => b.dataset.v), vels: [...document.querySelectorAll("#rtVel button")].map((b) => b.dataset.v), valuetext: document.getElementById("rtWeek").getAttribute("aria-valuetext"),
-    note: (document.querySelector("#rtList .rt-lh .note") || {}).textContent, untitled: [...document.querySelectorAll("#rtList button.rt-row .q")].filter((q) => q.title !== q.textContent).length };
+const plotOf = (page) => page.evaluate(() => {
+  const svg = document.querySelector("#rtPlB svg.lx-svg"), num = (e, k) => Number(e.getAttribute(k));
+  if (!svg) return null;
+  return {
+    w: num(svg, "width"), h: num(svg, "height"), text: [...svg.querySelectorAll("text")].map((t) => ({ s: t.textContent, x: num(t, "x"), y: num(t, "y"), c: t.getAttribute("class"), a: t.getAttribute("text-anchor") })),
+    zero: svg.querySelector(".rt-zero").getAttribute("d"), dots: [...svg.querySelectorAll("circle")].filter((c) => !/lx-halo|po-ring|rt-week/.test(c.getAttribute("class") || "")).map((c) => ({ x: num(c, "cx"), y: num(c, "cy"), r: num(c, "r"), hollow: c.hasAttribute("stroke"), up: [window.FlowsUI.lux.hue("up"), window.FlowsUI.lux.hot("up")].includes(c.getAttribute("stroke") || c.getAttribute("fill")) })),
+    ring: svg.querySelectorAll(".po-ring").length, weeks: svg.querySelectorAll(".rt-week").length,
+  };
 });
 
-const colsOk = async (page, w, label) => {
-  const cols = await page.evaluate(() => getComputedStyle(document.querySelector("#rtList .rt-row.h")).gridTemplateColumns.split(" "));
-  const want = w >= 900 && w <= 1180 ? ["40px", "48px", "48px"] : ["52px", "64px", "64px"];
-  assert.deepEqual([cols[0], cols[2], cols[3]], want, `${label}: the list's fixed columns at ${w} px`);
-  checks++;
-};
-const qcut = (page) => page.evaluate(() => [...document.querySelectorAll("#rtList button.rt-row .q")].filter((q) => q.scrollWidth > q.clientWidth + 0.5).map((q) => q.textContent));
-const DD = (iso) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+iso.slice(5, 7) - 1] + " " + +iso.slice(8, 10);
-const LONG = (iso) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(iso + "T00:00:00Z").getUTCDay()] + " " + DD(iso).split(" ").reverse().join(" ") + " " + iso.slice(0, 4);
-
-const DROPPED = [0, 1, 5];
-const GAPPED = (() => {
-  const keep = BODY.flow.weeks.map((_, i) => i).filter((i) => !DROPPED.includes(i));
-  const thin = (tails) => Object.fromEntries(Object.entries(tails).map(([k, v]) => [k, keep.map((i) => v[i])]));
-  return { ...BODY, flow: { ...BODY.flow, weeks: keep.map((i) => BODY.flow.weeks[i]), funds: BODY.flow.funds.map((f) => ({ ...f, tails: thin(f.tails) })) } };
-})();
-const FLOW_WEEK_FOR = [0, 0, 0, 1, 2, 2, 3, 4];
-async function lensWeeks(page) {
-  const seen = [];
-  for (let p = 0; p < BODY.weeks.length; p++) {
-    await page.click('#rtLens button[data-lens="prices"]');
-    await page.fill("#rtWeek", String(p));
-    await page.dispatchEvent("#rtWeek", "input");
-    await page.click('#rtLens button[data-lens="flows"]');
-    const want = LONG(GAPPED.flow.weeks[FLOW_WEEK_FOR[p]]);
-    const got = (await read(page)).week;
-    assert.equal(got, want, `price week ${p} (${BODY.weeks[p]}) lands on the flow week ${FLOW_WEEK_FOR[p]}: ${got} against ${want}`);
-    seen.push(got);
+async function plane(o, view = {}) {
+  const bad = new Bad(), W = wanted(view), flows = view.lens === "flows", S = await plotOf(o.page), z = /^M([\d.]+) .*M[\d.]+ ([\d.]+)H/.exec(S.zero), zx = Number(z[1]), zy = Number(z[2]);
+  const read = (t) => Number(t.s.replace(MINUS, "-").replace(/%| a week/g, "")), across = S.text.filter((t) => t.y === S.h - 4 && t.s !== "its norm").map((t) => [read(t), t.x]), up = S.text.filter((t) => t.x === 4 && /^[+\u2212][\d.]+( a week)?$/.test(t.s)).map((t) => [read(t), t.y + 4]);
+  bad.that(across.length >= 2 && up.length >= 2, "both scales are labelled: " + across.length + " and " + up.length);
+  if (across.length < 2 || up.length < 2) return bad.list;
+  const kx = across.map(([v, x]) => (x - zx) / v), ky = up.map(([v, y]) => (zy - y) / v), X = (v) => zx + v * kx[0], Y = (v) => zy - v * ky[0];
+  bad.that(kx.every((k) => Math.abs(k / kx[0] - 1) < 0.03) && ky.every((k) => Math.abs(k / ky[0] - 1) < 0.03), "each scale is one straight scale through the norm");
+  bad.that(kx[0] > 0 && ky[0] > 0, "above the norm lies to the right and gaining lies up");
+  const dots = S.dots.filter((d) => d.r >= 3.6);
+  bad.is(dots.length, W.rows.length, "a light for each fund that is not set aside");
+  for (const r of W.rows) {
+    const d = dots.slice().sort((a, b) => Math.hypot(a.x - X(r.x), a.y - Y(r.y)) - Math.hypot(b.x - X(r.x), b.y - Y(r.y)))[0];
+    bad.that(Boolean(d) && Math.abs(d.x - X(r.x)) < 2.2 && Math.abs(d.y - Y(r.y)) < 2.2, `${r.t} stands at its gap and its speed: ${d && [d.x, d.y]} for ${[X(r.x).toFixed(1), Y(r.y).toFixed(1)]}`);
+    if (d) bad.is([d.hollow, d.up], [r.held < 6, r.y >= 0], r.t + " is hollow where the windows disagree, green where it gains");
+    const name = S.text.filter((t) => t.s.split(", ").includes(r.t));
+    bad.that(name.length <= 1 && (!name.length || Math.hypot(name[0].x - X(r.x), name[0].y - Y(r.y)) < 90), r.t + " is named once, beside its light");
   }
-  return seen;
+  bad.that(S.text.filter((t) => W.rows.some((r) => t.s.split(", ").includes(r.t))).flatMap((t) => t.s.split(", ")).length >= W.rows.length - 2, "nearly every light is named");
+  const slim = S.w < 480;
+  bad.is(S.text.filter((t) => t.c === "lx-tx-2").map((t) => [t.s, t.x > zx, t.y < zy]).sort(), QUADS.map((q, i) => [slim ? q.replace(" its norm", "") : q, i < 2, i === 0 || i === 3]).sort(), "each corner says what it means, in its own corner");
+  bad.is(await o.page.textContent("#rtPlB .rt-when"), day(W.day), "the slider names the session shown");
+  if (flows) bad.that(across.every(([, x]) => x > 0) && !S.text.some((t) => /%/.test(t.s)), "flows are counted in typical days and never as a percentage");
+  return bad.list;
 }
 
-const fits = (page) => page.evaluate(() => {
-  const se = document.scrollingElement;
-  const out = [];
-  const vis = (el) => { const s = getComputedStyle(el), r = el.getBoundingClientRect(); return s.display !== "none" && s.visibility !== "hidden" && r.width > 0 && r.height > 0; };
-  for (const panel of document.querySelectorAll(".rt-panel")) {
-    if (!vis(panel)) continue;
-    const pr = panel.getBoundingClientRect();
-    if (pr.bottom > innerHeight + 0.5 || pr.right > innerWidth + 0.5) out.push("panel off screen: " + panel.id);
-    for (const el of panel.querySelectorAll("*")) {
-      if (!vis(el)) continue;
-      const r = el.getBoundingClientRect();
-      if (r.left < pr.left - 1 || r.right > pr.right + 1 || r.top < pr.top - 1 || r.bottom > pr.bottom + 1) out.push(panel.id + " clips " + (el.className.baseVal !== undefined ? el.className.baseVal : el.className) + " " + (el.textContent || "").slice(0, 20));
-    }
+async function list(o, view = {}) {
+  const bad = new Bad(), W = wanted(view), flows = view.lens === "flows", rows = await tableOf(o.page, "#rtBaB");
+  bad.is(rows.map((r) => r.t.parts.filter(Boolean)[0]), [...W.rows.map((r) => r.t), ...W.D.absent.map((a) => a.t)], "the funds stand by their gap, those set aside last");
+  bad.is(rows.every((r) => r.h), await o.page.evaluate(() => innerWidth >= 1200), "the count of windows leaves first where the row is narrow");
+  rows.slice(0, W.rows.length).forEach((r, i) => {
+    const q = W.rows[i], tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : null);
+    bad.is([r.g.text, r.y.text, r.h ? r.h.text : q.held + " of 6"], [amount(q.x, flows), signed(q.y, flows ? 2 : 1), q.held + " of 6"], q.t + " prints its gap, its speed and how many windows agree");
+    bad.is([r.g.tone, r.y.tone], [tone(Number(q.x.toFixed(flows ? 3 : 2))), tone(q.y)], q.t + "'s tones follow the signs");
+    bad.is(r.t.parts.filter(Boolean)[1], NAMES[q.t], q.t + " says what it holds");
+    bad.is(r.b.marks, 1, q.t + " draws its gap by session");
+  });
+  rows.slice(W.rows.length).forEach((r, i) => bad.is([r.g.text, r.y.text, r.h ? r.h.text : DASH], [DASH, DASH, DASH], W.D.absent[i].t + " is set aside with dashes, never zeros"));
+  const said = await o.page.$$eval("#rtBaB .lx-mk text", (a) => a.map((t) => t.textContent));
+  bad.is(said.filter((t) => W.D.absent.some((a) => a.say === t)), W.D.absent.map((a) => a.say), "with the reason in its row");
+  return bad.list;
+}
+
+async function bands(o, view = {}) {
+  const bad = new Bad(), W = wanted(view), norm = view.norm || 126, top = Math.max(...W.D.funds.flatMap((f) => f.gap[norm].slice(W.D.warm).map(Math.abs)));
+  const got = await o.page.$$eval("#rtBaB .lx-tr:not(.lx-th)", (rows) => rows.map((r) => { const svg = r.querySelector('[data-k="b"] svg'), p = svg && [...svg.querySelectorAll("path")].find((x) => x.getAttribute("stroke") === "var(--label-2)"); return { t: r.querySelector(".lx-tk").textContent, h: svg ? Number(svg.getAttribute("height")) : 0, w: svg ? Number(svg.getAttribute("width")) : 0, d: p ? p.getAttribute("d") : null }; }));
+  for (const g of got.slice(0, W.rows.length)) {
+    const pts = [...g.d.matchAll(/([\d.]+)[ ,]([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]), v = W.D.funds.find((f) => f.t === g.t).gap[norm].slice(W.D.warm), mid = g.h / 2;
+    bad.is(pts.length, v.length, g.t + " has a point for each session since the norm is warm");
+    if (pts.length === v.length) bad.that(pts.every((p, i) => Math.abs(p[1] - (mid - v[i] / top * (mid - 3))) < 0.12), g.t + " is drawn on the one scale of all funds");
   }
-  return { v: se.scrollHeight <= innerHeight, h: se.scrollWidth <= innerWidth, out: out.slice(0, 6) };
-});
+  return bad.list;
+}
 
-const fmt = (v) => { const cents = Math.floor(Math.round(Math.abs(v) * 10000) / 100 + 0.5); return (cents === 0 ? "" : v < 0 ? MINUS : "+") + Math.floor(cents / 100) + "." + String(cents % 100).padStart(2, "0"); };
-const scaleOf = (ticks, key) => {
-  const pts = ticks.map((t) => ({ p: t[key], v: Number(t.s.replace(MINUS, "-").replace("+", "")) }));
-  const a = pts[0], b = pts[pts.length - 1];
-  return (v) => a.p + ((v - a.v) / (b.v - a.v)) * (b.p - a.p);
-};
+async function said(o, view = {}) {
+  const bad = new Bad(), W = wanted(view), a = W.rows[0], b = W.rows[W.rows.length - 1], go = (r) => (r.y >= 0 ? "gaining" : "losing"), lead = W.last ? "" : day(W.day) + ": ";
+  bad.is((await o.page.textContent("#rtSay .bx-say-t")).replaceAll("\u00a0", " "), lead + (view.lens === "flows" ? `${a.t} buying ${W.last ? "runs" : "ran"} ${px(a.x, 1)} typical days above its norm; ${b.t} ${px(Math.abs(b.x), 1)} below.` : `${a.t} ${W.last ? "stands" : "stood"} ${pct(a.x / 100, 0)} above its norm, ${go(a)}; ${b.t} ${pct(Math.abs(b.x) / 100, 0)} below, ${go(b)}.`), "the sentence names both ends");
+  bad.that((await o.page.textContent("#rtSay .bx-say-r")).includes(String(W.D.funds.length - 1)), "and says how many others each is measured against");
+  return bad.list;
+}
 
-async function audit(page, body, norm, vel, week, label) {
-  const d = await read(page);
-  const X = scaleOf(d.ticksX, "x"), Y = scaleOf(d.ticksY, "y");
-  ok(Math.abs(X(0) - d.x0) < 0.6 && Math.abs(Y(0) - d.y0) < 0.6, `${label}: the axes cross at zero on the ticks' own scale`);
-  ok(Y(1) < Y(-1) && X(1) > X(-1), `${label}: a larger change is higher on the screen and a wider gap is further right`);
-  const key = norm + "|" + vel;
-  for (const f of body.funds) {
-    const p = f.tails[key][week];
-    const dot = d.dots.find((o) => o.t === f.t);
-    assert.ok(dot, `${label}: ${f.t} is drawn`);
-    assert.ok(Math.abs(dot.x - X(p[0])) < 0.75 && Math.abs(dot.y - Y(p[1])) < 0.75, `${label}: ${f.t} sits at its gap and change (${dot.x}, ${dot.y}) against (${X(p[0])}, ${Y(p[1])})`);
-    const quads = body.conventions.map((c) => R.quadOf({ x: f.tails[c.norm + "|" + c.vel][week][0], y: f.tails[c.norm + "|" + c.vel][week][1] }));
-    const robust = quads.every((q) => q === quads[0]);
-    const q = R.quadOf({ x: p[0], y: p[1] });
-    assert.equal(dot.q, String(q), `${label}: ${f.t} carries its quadrant`);
-    assert.equal(dot.robust, robust ? "1" : "0", `${label}: ${f.t} is filled only when all six windows agree`);
-    const row = d.rows.find((r) => r.t === f.t);
-    assert.deepEqual(row.cells, [f.t, robust ? R.ROTATION_QUADRANTS[quads[0]] : "Window-dependent", fmt(p[0]), fmt(p[1])], `${label}: ${f.t}'s row prints its state, gap and change`);
-    assert.ok(dot.label.includes(fmt(p[0])) && dot.label.includes(robust ? R.ROTATION_QUADRANTS[q] : "window-dependent"), `${label}: ${f.t}'s spoken label says the same`);
-    checks += 5;
+const browser = await launch(), html = rotationPage({ username: "t" }), SIZES = { d: false, w: false, t: true, m: true };
+ok(!/<table|Loading\.\.\.|undefined/.test(html) && /id="rtPlB"/.test(html) && /id="rtBaB"/.test(html), "the served page holds both panes and nothing broken");
+async function open({ size = "d", hash = "", body = BODY, patch = {}, api = null, touch = null } = {}) {
+  const o = await openBench(browser, { html, url: "/flows/rotation/" + hash, size, patch, touch, api: api || ((u) => (u.pathname === "/api/flows/rotation" ? body : undefined)) });
+  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 15000 });
+  await still(o.page);
+  return o;
+}
+const all = async (o, view = {}) => [...await plane(o, view), ...await list(o, view), ...await bands(o, view), ...await said(o, view)];
+
+for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZES)) for (const lens of ["prices", "flows"]) {
+  const o = await open({ size, hash: lens === "flows" ? "#lens=flows" : "" });
+  eq(o.errors, [], size + " " + lens + ": no script failed");
+  eq(await layoutFaults(o.page, { scrolls }), [], `${size} ${lens}: nothing is cut, nothing overlaps, no pane is empty and every target is reachable`);
+  eq(await wordFaults(o.page, { never: NEVER }), [], `${size} ${lens}: sentences are short, in TRT, and claim nothing`);
+  if (size !== "m") eq(await all(o, { lens }), [], `${size} ${lens}: every figure and every light is the stored series'`);
+  else {
+    eq([...await plane(o, { lens }), ...await said(o, { lens })], [], `m ${lens}: the plane and the sentence are the stored series'`);
+    const rows = await tableOf(o.page, "#rtBaB"), W = wanted({ lens });
+    eq(rows.slice(0, W.rows.length).map((r) => r.g.parts), W.rows.map((r) => [amount(r.x, lens === "flows"), signed(r.y, lens === "flows" ? 2 : 1) + " a week"]), `m ${lens}: a row says its gap over its speed`);
   }
-  eq(d.vels, ["5", "10", "21"], `${label}: the Velocity buttons run in order`);
-  eq(d.norms, ["63", "126"], `${label}: and the Norm buttons run the same way`);
-  eq(d.valuetext, d.week, `${label}: the week slider announces the date, not its index`);
-  ok(/ · figures in (log %|typical days)$/.test(d.note), `${label}: the list head names the unit of its figures`);
-  eq(d.untitled, 0, `${label}: every State cell carries its full text as its title`);
-  const order = d.rows.map((r) => Number(r.cells[2].replace(MINUS, "-")));
-  ok(order.every((v, i) => i === 0 || v <= order[i - 1]), `${label}: the list runs from the widest gap above its norm down`);
-  for (let i = 0; i < d.labs.length; i++) for (let j = i + 1; j < d.labs.length; j++) {
-    const a = d.labs[i], b = d.labs[j];
-    assert.ok(!(a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0), `${label}: labels ${a.t} and ${b.t} overlap`);
-  }
-  checks++;
-  eq(d.quads, [...R.ROTATION_QUADRANTS], `${label}: the four corners carry the leaf's names`);
-  return d;
+  eq(o.requests.filter((r) => r.startsWith("/api/flows/")).filter((r) => !/names|rotation|now|sky|meta/.test(r)), [], size + " " + lens + ": it reads one route of its own");
+  await o.close();
 }
 
-{
-  const m = await mount(1440, 820);
-  eq(m.errors, [], "DESKTOP: no page error");
-  eq(m.asked, ["/api/flows/rotation"], "one request, to the rotation route, and no other");
-  const last = BODY.weeks.length - 1;
-  const d = await audit(m.page, BODY, 126, 10, last, "default");
-  ok(d.stamp.includes("Fri 6 Nov 2026") && d.stamp.includes("251 sessions") && d.stamp.includes("12 funds"), "the stamp names the last close, the sessions and the funds");
-  const chipOf = (page) => page.evaluate(() => { const c = document.querySelector(".rt-chip"), r = c.getBoundingClientRect(); return { text: c.textContent, w: r.width, h: r.height }; });
-  const chip = await chipOf(m.page);
-  ok(chip.text === "Funds vs each other \u00b7 not a forecast" && chip.text.split(/\s+/).length <= 14 && !/States/.test(chip.text) && chip.w > 0, `THE TITLE ROW'S CHIP SAYS WHAT THE PAGE COMPARES AND THAT IT IS NOT A FORECAST (${chip.text})`);
-  const old = await mount(1440, 820, { html: HTML.replace("Funds vs each other \u00b7 not a forecast", "States, not a forecast") });
-  ok((await chipOf(old.page)).text !== chip.text, "THE PLANTED WRONG BUILD THAT KEEPS THE OLD CHIP WORDS FAILS THE CHIP CHECK");
-  await old.ctx.close();
-  eq(d.dots.length, 12, "twelve dots");
-  ok(/ · figures in log %$/.test(d.note), "the list head names the unit of its figures on the Prices lens");
-  eq(await m.page.getAttribute('#rtVel button[data-v="10"]', "aria-pressed"), "true", "the default velocity span is 10 sessions");
-  eq(d.tails, 12, "each with its weekly path");
-  const far = BODY.funds.slice().sort((a, b) => Math.abs(b.tails["126|10"][last][0]) - Math.abs(a.tails["126|10"][last][0]))[0];
-  eq(d.card, far.t, "the fund farthest from its norm is selected at rest");
-  const gld = BODY.funds.find((f) => f.t === d.card);
-  eq(d.kv[0], fmt(gld.tails["126|10"][last][0]) + " log %", "the card prints its gap");
-  eq(d.kv[3], gld.close.toFixed(2), "and its last stored close");
-  const up = d.dots.find((o) => o.q === "0" && o.robust === "1"), hollow = d.dots.find((o) => o.robust === "0");
-  ok(up && hollow && up.fill !== hollow.fill && /rgba?\(0, 0, 0, 0\)|transparent/.test(hollow.fill), "a window-dependent dot is hollow and an agreed one is filled");
-  eq(await fits(m.page), { v: true, h: true, out: [] }, "no page scroll and nothing clipped at 1440x820");
-  await wdPrices(m.page, hollow.t, "default");
-
-  await m.page.click('#rtNorm button[data-v="63"]');
-  await m.page.click('#rtVel button[data-v="21"]');
-  await audit(m.page, BODY, 63, 21, last, "norm 63, velocity 21");
-  eq(await m.page.getAttribute('#rtNorm button[data-v="63"]', "aria-pressed"), "true", "the pressed window is marked");
-  await m.page.click("#rtPrev");
-  await m.page.click("#rtPrev");
-  const back = await audit(m.page, BODY, 63, 21, last - 2, "two weeks back");
-  eq(back.week, "Fri 23 Oct 2026", "the week label is that week's last session");
-  eq(back.tails, 12, "paths end at the chosen week");
-  ok(await m.page.isDisabled("#rtNext") === false && !(await m.page.isDisabled('#rtLens button[data-lens="flows"]')), "the Flows lens can be pressed once the flow is stored");
-  ok(BODY.flow.weeks.includes(BODY.weeks[last - 2]), "the two lenses share the week the test steps back to");
-  await m.page.click('#rtLens button[data-lens="flows"]');
-  eq([(await read(m.page)).week, await m.page.isDisabled("#rtNext")], [back.week, false], "LENS: the Flows lens keeps the week the reader chose");
-  await m.page.click('#rtLens button[data-lens="prices"]');
-  eq([(await read(m.page)).week, await m.page.isDisabled("#rtNext")], [back.week, false], "and the Prices lens keeps it too");
-  await m.page.fill("#rtWeek", "0");
-  await m.page.dispatchEvent("#rtWeek", "input");
-  const first = await audit(m.page, BODY, 63, 21, 0, "first week");
-  eq(first.tails, 0, "the first week has no path behind it");
-  ok(await m.page.isDisabled("#rtPrev"), "and no earlier week to step to");
-
-  await m.page.focus('.rt-dot[data-t="SPY"]');
-  await m.page.keyboard.press("Enter");
-  const sel = await read(m.page);
-  eq([sel.card, sel.rows.find((r) => r.t === "SPY").pressed], ["SPY", "true"], "KEYBOARD: Enter on a dot selects its fund, in the card and the list");
-  await m.page.waitForFunction(() => document.activeElement && document.activeElement.dataset && document.activeElement.dataset.t === "SPY", null, { timeout: 5000 });
-  eq(await m.page.evaluate(() => document.activeElement.dataset.t), "SPY", "and focus stays on that dot");
-  eq(await resizeKeepsDot(m.page), ["SPY", "SPY"], "a repaint after the plot resizes keeps focus on the dot the reader was on");
-  await m.page.click('#rtList button[data-t="COPX"]');
-  eq((await read(m.page)).card, "COPX", "a list row selects too");
-  eq(await m.page.getAttribute("#rtCard a.link", "href"), "/flows/ticker/?t=COPX", "the card links the fund's page");
-  await m.page.fill("#rtWeek", String(last));
-  await m.page.dispatchEvent("#rtWeek", "input");
-  await m.page.click('#rtLens button[data-lens="flows"]');
-  const fl = await auditFlow(m.page, BODY.flow, "flows lens", 63, 21);
-  eq(await m.page.getAttribute('#rtLens button[data-lens="flows"]', "aria-pressed"), "true", "the Flows lens is marked pressed");
-  await m.page.click('#rtLens button[data-lens="prices"]');
-  await audit(m.page, BODY, 63, 21, BODY.weeks.length - 1, "back to prices");
-  ok(fl.stamp.startsWith("Option flow through"), "the flow lens's stamp names the option flow");
-  await m.page.click("#rtInfoBtn");
-  ok(await m.page.evaluate(() => document.getElementById("rtInfoDlg").open && /states, not a forecast/.test(document.getElementById("rtInfoB").textContent)), "the info dialog opens and says what the page is not");
-  const info = await m.page.evaluate(() => document.getElementById("rtInfoB").textContent);
-  ok(info.includes("measured over the Velocity span") && !info.includes("changed over five sessions"), "the dialog says the change is measured over the Velocity span");
-  ok(/Lean is that as a share of the fund's total option premium/.test(info) && /premium times its lean above all funds' lean/.test(info) && /In dollars, the excesses add to zero each session\./.test(info) && !/share of the group's/.test(info), "and defines lean and the excess identity in short sentences");
-  ok(/A hollow dot is window-dependent\./.test(info) && !/depends on the window/.test(info), "and names the hollow dot with the one phrase the page uses everywhere");
-  await m.page.keyboard.press("Escape");
-  await m.ctx.close();
+for (const view of [{ norm: 63 }, { vel: 21 }, { norm: 63, vel: 5, lens: "flows" }, { on: BODY.days[60] }]) {
+  const q = new URLSearchParams();
+  if (view.lens) q.set("lens", view.lens);
+  if (view.norm) q.set("norm", view.norm);
+  if (view.vel) q.set("speed", view.vel);
+  if (view.on) q.set("d", view.on);
+  const o = await open({ hash: "#" + q });
+  eq(await all(o, view), [], "an address opens its norm, its speed and its session: " + q);
+  await o.close();
 }
 
-{
-  eq(GAPPED.flow.weeks.length, BODY.weeks.length - 3, "LENS WEEKS: the stored flow has three weeks fewer than the prices");
-  eq([GAPPED.flow.weeks.includes(BODY.weeks[5]), GAPPED.flow.weeks.includes(BODY.weeks[0]), GAPPED.flow.weeks.includes(BODY.weeks[7])], [false, false, true], "one price week has no flow week and two precede the first flow week");
-  const m = await mount(1440, 820, { body: GAPPED });
-  const seen = await lensWeeks(m.page);
-  eq(seen.length, 8, "LENS WEEKS: every price week lands on the flow week that held that date, the nearest earlier one, or the first");
-  eq(m.errors, [], "and nothing throws");
-  await m.ctx.close();
+async function steering(o) {
+  const bad = new Bad(), { page } = o, W = wanted(), state = () => page.evaluate(() => [location.hash, (document.querySelector("#rtBaB [data-on] .lx-tk") || {}).textContent || null]);
+  await page.focus("#rtPlB .ev-hero");
+  await page.keyboard.press("Home");
+  bad.is(await state(), ["#t=" + W.rows[0].t, W.rows[0].t], "Home chooses the fund furthest above its norm");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  bad.is(await state(), ["#t=" + W.rows[1].t, W.rows[1].t], "the arrow keys go through the funds");
+  const S = await plotOf(page);
+  bad.is([S.ring, S.weeks], [1, 8], "the chosen fund is ringed and its last eight weeks are marked");
+  await page.click(`#rtBaB .lx-tr:has(.lx-tk:text-is("${W.rows[4].t}")) .lx-go`);
+  bad.is(await state(), ["#t=" + W.rows[4].t, W.rows[4].t], "a row chooses its fund");
+  await page.click(`#rtBaB .lx-tr:has(.lx-tk:text-is("${W.rows[4].t}")) .lx-go`);
+  bad.is(await state(), ["", null], "and a second press lets it go");
+  await page.click('#rtPl .ui-seg button:text-is("Flows")');
+  bad.list.push(...await all(o, { lens: "flows" }));
+  await page.click('#rtPl .ui-seg button:text-is("Fast norm")');
+  await page.selectOption("#rtVel", "21");
+  bad.list.push(...await all(o, { lens: "flows", norm: 63, vel: 21 }));
+  bad.is((await state())[0], "#lens=flows&norm=63&speed=21", "the address keeps the three choices");
+  await page.focus("#rtDay");
+  await page.keyboard.press("ArrowLeft");
+  bad.list.push(...await all(o, { lens: "flows", norm: 63, vel: 21, on: BODY.flow.days[BODY.flow.days.length - 2] }));
+  return bad.list;
+}
+{ const o = await open(); eq(await steering(o), [], "the plane is steered by key, by row and by its controls"); await o.close(); }
+
+if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 3000] }); eq(await crowdFaults(o.page), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
+
+const CROWD = "2026-09-25", FUNDS = BODY.funds.map((f) => f.t).sort();
+for (const size of ["d", "m"]) {
+  const o = await open({ size, hash: "#d=" + CROWD });
+  eq(await layoutFaults(o.page, { scrolls: SIZES[size] }), [], size + ": the names stay apart on the session that crowds them most");
+  eq(await o.page.evaluate((all) => { const said = [...document.querySelectorAll("#rtPl svg text")].flatMap((t) => t.textContent.split(", ")); return all.filter((t) => !said.includes(t)); }, FUNDS), [], size + ": and every fund is still named");
+  await o.close();
 }
 
-for (const [w, h] of [[1280, 720], [1024, 768], [390, 844], [320, 640]]) {
-  const m = await mount(w, h, { touch: w < 500 });
-  eq(m.errors, [], `${w}x${h}: no page error`);
-  await audit(m.page, BODY, 126, 10, BODY.weeks.length - 1, `${w}x${h}`);
-  if (w >= 900) { eq(await qcut(m.page), [], `${w}x${h}: no State text is cut in the list`); await colsOk(m.page, w, `${w}x${h}`); }
-  eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: no page scroll and nothing clipped on the plane`);
-  if (w < 900) eq(await m.page.evaluate(() => { const r = document.querySelector(".rt-chip").getBoundingClientRect(); return r.width * r.height; }), 0, `${w}x${h}: the chip is not drawn under 900 px, so the info button holds the only explanation there`);
-  await m.page.click('#rtLens button[data-lens="flows"]');
-  await audit(m.page, BODY.flow, 126, 10, BODY.flow.weeks.length - 1, `${w}x${h} flows`);
-  if (w >= 900) eq(await qcut(m.page), [], `${w}x${h} flows: no State text is cut in the list`);
-  eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: the flow plane fits too`);
-  if (w >= 900) await auditFlow(m.page, BODY.flow, `${w}x${h} flow card`);
-  if (w < 900) {
-    await m.page.click('#rtSeg3 button[data-v="funds"]');
-    await colsOk(m.page, w, `${w}x${h} funds tab`);
-    ok(/ · figures in typical days$/.test(await m.page.textContent("#rtList .rt-lh .note")) && await m.page.isVisible("#rtList .rt-lh .note"), `${w}x${h}: the Funds tab states the unit of its figures`);
-    eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: the Funds panel fits`);
-    await m.page.click('#rtList button[data-t="QQQ"]');
-    eq(await m.page.getAttribute("#rtStage", "data-view"), "detail", "a tapped row opens Detail on a phone");
-    eq(await fits(m.page), { v: true, h: true, out: [] }, `${w}x${h}: the Detail panel fits`);
-    const small = await m.page.evaluate(() => [...document.querySelectorAll(".rt-seg3 button, .rt-seg button, .rt-step")].filter((b) => b.offsetParent && (b.getBoundingClientRect().height < 43.5)).length);
-    eq(small, 0, "touch targets are 44 px tall");
-  }
-  await m.ctx.close();
+const lines = (page) => page.evaluate(() => ({ say: document.querySelector("#rtSay .bx-say-t").textContent, panes: [...document.querySelectorAll("#rtV .bx-b")].map((b) => (b.querySelector(".bx-none") || b).textContent.trim()), retry: Boolean(document.getElementById("rtRetry")) }));
+const FAILED = "The stored closes could not be read just now.";
+for (const [name, body, want] of [
+  ["a failed read", { httpStatus: 503, body: "{}" }, { say: FAILED, panes: [DASH + " not read", DASH + " not read"], retry: true }], ["a dropped read", "abort", { say: FAILED, panes: [DASH + " not read", DASH + " not read"], retry: true }],
+  ["too few funds", { v: 2, status: "unavailable", why: "too_few", funds: [], absent: [], flow: { status: "pending" } }, { say: "Too few funds hold a year of closes.", panes: Array(2).fill(DASH + " Fewer than three funds hold 200 closes."), retry: false }],
+]) { const o = await open({ body }); eq(await lines(o.page), want, name + " is said in words"); eq(o.errors, [], name + " breaks nothing"); await o.close(); }
+async function noflow(o) { return (await lines(o.page)); }
+{ const o = await open({ hash: "#lens=flows", body: NOFLOW }); eq(await noflow(o), { say: "No year of option flow is stored for these funds yet.", panes: Array(2).fill(DASH + " The flow of these funds is not stored yet."), retry: false }, "flows that are not stored say so and the switch stays"); eq(await o.page.locator("#rtPl .ui-seg").count(), 2, "with the way back to prices"); await o.close(); }
+async function retried(patch = {}) {
+  const bad = new Bad();
+  let n = 0;
+  const o = await open({ patch, api: (u) => (u.pathname === "/api/flows/rotation" ? (n++ ? BODY : { httpStatus: 500, body: "{}" }) : undefined) });
+  if (!(await lines(o.page)).retry) { await o.close(); throw new Error("the failed page offers no Retry"); }
+  await o.page.click("#rtRetry");
+  await o.page.waitForTimeout(900);
+  bad.is([n, (await lines(o.page)).retry], [2, false], "Retry reads again and goes away");
+  if (n === 2) bad.list.push(...await all(o));
+  await o.close();
+  return bad.list;
 }
+eq(await retried(), [], "a failed read is one press from the page");
 
-{
-  const m = await mount(1440, 820, { body: SHORT });
-  const d = await read(m.page);
-  eq(d.dots.length, 10, "ABSENT: ten funds drawn when two are set aside");
-  ok(d.abs.length === 2 && d.abs.some((t) => t.includes("IAU") && t.includes(DASH) && t.includes(R.ROTATION_WHY.no_card)) && d.abs.some((t) => t.includes("SIL") && t.includes(R.ROTATION_WHY.short)), "each listed with a dash and its reason, never a zero");
-  eq(d.note, "10 drawn, 2 set aside · figures in log %", "and the list head says how many are drawn and the unit");
-  eq(await fits(m.page), { v: true, h: true, out: [] }, "and the list still fits");
-  await m.ctx.close();
-  const pend = await mount(1440, 820, { body: SHORT });
-  ok(await pend.page.isDisabled('#rtLens button[data-lens="flows"]') && (await pend.page.getAttribute('#rtLens button[data-lens="flows"]', "title")) === "Flows: stored from the next nightly", "PENDING: with no stored flow the Flows lens is disabled and says when it comes");
-  ok((await pend.page.evaluate(() => document.getElementById("rtFoot").textContent)).includes("Flows lens: " + DASH + " stored from the next nightly."), "and the legend says so with a dash");
-  await pend.ctx.close();
-  const none = await mount(1440, 820, { body: { v: 1, status: "unavailable", why: "too_few", funds: [], absent: [], dates: [], weeks: [] } });
-  ok(/Too few funds have stored closes/.test((await read0(none.page)).plot) && (await none.page.$$(".rt-dot")).length === 0, "UNAVAILABLE: too few funds says so and draws nothing");
-  const poke = () => none.page.evaluate(() => { for (const b of document.querySelectorAll("#rtLens button, #rtPrev, #rtNext")) b.click(); const w = document.getElementById("rtWeek"); w.value = "0"; w.dispatchEvent(new Event("input", { bubbles: true })); });
-  await poke();
-  eq(none.errors, [], "UNAVAILABLE: the lens, week buttons and slider do nothing and throw nothing");
-  ok(await none.page.evaluate(() => ["#rtLens", "#rtWeek", "#rtPrev", "#rtNext"].every((q) => getComputedStyle(document.querySelector(q).closest(".rt-ctl")).display === "none")), "and the lens and week controls are not drawn when there is no plane");
-  await none.ctx.close();
-  const off = await mount(1440, 820, { status: 404 });
-  ok(/switched off/.test((await read0(off.page)).plot), "OFF: a 404 says the page is switched off");
-  await off.ctx.close();
-  const fail = await mount(1440, 820, { failOnce: true });
-  ok(/could not be read/.test((await read0(fail.page)).plot) && (await fail.page.$(".rt-retry")) !== null, "FAILED: a 503 says so and offers Retry");
-  await fail.page.click(".rt-retry");
-  await fail.page.waitForSelector('#rt[data-ready="ok"]');
-  eq((await read(fail.page)).dots.length, 12, "and Retry draws the plane");
-  await fail.ctx.close();
+async function settles(size, patch = {}) {
+  let go = null;
+  const held = new Promise((done) => { go = done; }), o = await openBench(browser, { html, url: "/flows/rotation/", size, patch, api: (u) => (u.pathname === "/api/flows/rotation" ? held.then(() => BODY) : undefined) });
+  const boxes = () => o.page.evaluate((phone) => ["#fxTitle", "#rtSay", "#rtPl", "#rtBa"].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(b.left), Math.round(b.top), Math.round(b.width), phone && q === "#rtBa" ? 0 : Math.round(b.height)]; }), size === "m");
+  await o.page.evaluate(() => document.fonts.ready);
+  await o.page.waitForTimeout(400);
+  await still(o.page);
+  const was = await boxes();
+  go();
+  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 15000 });
+  await still(o.page);
+  const now = await boxes();
+  await o.close();
+  return now.filter((b, i) => JSON.stringify(b) !== JSON.stringify(was[i])).map((b) => b.join(" "));
 }
+for (const size of ["d", "w", "m"]) eq(await settles(size), [], size + ": nothing on the page moves when the closes land");
 
-async function auditFlow(page, body, label, norm = 126, vel = 10) {
-  const last = body.weeks.length - 1;
-  const d = await audit(page, body, norm, vel, last, label);
-  const axes = await page.evaluate(() => [...document.querySelectorAll("#rtPlot .rt-at")].map((t) => t.textContent));
-  ok(axes.length === 2 && axes.every((t) => t.endsWith(", typical days")) && axes[0].startsWith("Excess against its norm"), `${label}: both axes say the flow is in typical days`);
-  const pos = body.funds.find((f) => f.last.x > 0);
-  await page.click(`#rtList button[data-t="${pos.t}"]`);
-  const c = await read(page);
-  eq(c.card, pos.t, `${label}: a row selects its fund`);
-  const p = pos.tails[norm + "|" + vel][last];
-  eq(c.kv[0], fmt(p[0]) + " typical days", `${label}: the card prints the excess against its norm in typical days`);
-  eq(c.kv[1], fmt(p[1]) + " typical days", `${label}: and its change per five sessions`);
-  ok(/^\+\$[\d.]+[KMB]? of \$[\d.]+[KMB]? premium$/.test(c.kv[2]) && /^[+−]\$/.test(c.kv[3]), `${label}: the last session's excess of its premium and the 21-session excess are signed dollars (${c.kv[2]}, ${c.kv[3]})`);
-  const lean = (n, g) => (g > 0 ? (n / g * 100 >= 0 ? "+" : MINUS) + Math.abs(Math.round(n / g * 1000) / 10).toFixed(1) + "%" : DASH);
-  eq(c.kv[4], lean(pos.last.n, pos.last.g) + " · " + lean(body.group.n, body.group.g), `${label}: the fund's lean beside the group's`);
-  eq(c.kv.length, 5, `${label}: five figures in the card`);
-  const dts = () => page.evaluate(() => [...document.querySelectorAll("#rtCard dt")].map((t) => t.textContent));
-  const wantDts = ["Excess, " + DD(body.asOf), "Excess, " + body.group.stockSessions + " sessions to " + DD(body.asOf), "Lean " + DD(body.asOf) + ", fund · all funds"];
-  eq((await dts()).slice(2), wantDts, `${label}: the excess and lean rows name the session they describe`);
-  await page.click("#rtPrev");
-  eq([(await dts()).slice(2), await page.evaluate(() => document.querySelector("#rtCard .sub").textContent.includes("week ending " + document.getElementById("rtWkT").textContent)), (await read(page)).week === LONG(body.weeks[last - 1])], [wantDts, true, true], `${label}: on an earlier week the header moves and the dated rows do not claim it`);
-  await page.click("#rtNext");
-  const wd = body.funds.find((f) => !f.robust);
-  ok(wd, `${label}: the fixture holds a window-dependent fund`);
-  await page.click(`#rtList button[data-t="${wd.t}"]`);
-  const w = await read(page);
-  ok(/^Window-dependent: (Above|Below) norm, (gaining|losing) in [1-5] of 6 windows\.$/.test(w.state), `${label}: a window-dependent fund's state reads in one phrase (${w.state})`);
-  eq(await fits(page), { v: true, h: true, out: [] }, `${label}: nothing clipped with the flow card open`);
-  const foot = await page.evaluate(() => document.getElementById("rtFoot").textContent);
-  ok(foot.includes("In dollars the funds' excess flows add to zero each session."), `${label}: the legend says the excesses add to zero`);
-  return { ...c, axes };
-}
-
-async function wdPrices(page, t, label) {
-  await page.click(`#rtList button[data-t="${t}"]`);
-  const d = await read(page);
-  ok(/^Window-dependent: (Above|Below) norm, (gaining|losing) in [1-5] of 6 windows\.$/.test(d.state), `${label}: the card names the state in one phrase (${d.state})`);
-  eq(d.rows.find((r) => r.t === t).cells[1], "Window-dependent", `${label}: the list says the same`);
-  ok(d.dots.find((o) => o.t === t).label.includes(", window-dependent,"), `${label}: and the dot's spoken label`);
-  const foot = await page.evaluate(() => document.getElementById("rtFoot").textContent);
-  ok(foot.includes("Window-dependent") && !foot.includes("Depends on the window"), `${label}: and the legend`);
-}
-
-async function read0(page) { return page.evaluate(() => ({ plot: document.getElementById("rtPlot").textContent })); }
-
-const FLOW_MUTANTS = [
-  ["flow-lens-reads-prices", [["const cur = () => (flows() ? S.data.flow : S.data);", "const cur = () => S.data;"]]],
-  ["flow-unit-dropped", [['const unit = flows() ? "typical days" : "log %";', 'const unit = "log %";']]],
-  ["flow-excess-unsigned", [["F.money(L.x, true)", "F.money(L.x)"]]],
-  ["flow-lean-undated", [["Lean ${F.day(d.asOf)}, fund · all funds", "Its lean, the group's"]]],
-  ["flow-lean-unnamed", [["Lean ${F.day(d.asOf)}, fund · all funds", "Lean ${F.day(d.asOf)}, it · all funds"]]],
-  ["flow-base-unnamed", [[' + " premium" : ""', ' : ""']]],
-  ["flow-sessions-undated", [["Excess, ${G.stockSessions || DASH} sessions to ${F.day(d.asOf)}", "Excess, last ${G.stockSessions || DASH} sessions"]]],
-  ["flow-state-long", [["`Window-dependent: ${QUADS[q]} in ${agree(st, q)} of ${d.conventions.length} windows.`", "`Depends on the window: ${QUADS[q]} here, under ${agree(st, q)} of ${d.conventions.length} windows.`"]]],
-  ["lens-resets-week", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = d.weeks.length - 1;"]]],
+const cornersOf = (f, k) => [126, 63].flatMap((h) => [10, 5, 21].map((v) => cornerOf(f.gap[h][k], f.gap[h][k] - f.gap[h][k - v])));
+const SPLIT = BODY.days.find((d, k) => k >= BODY.warm + 21 && BODY.funds.some((f) => { const q = cornersOf(f, k), n = (c) => q.filter((x) => x === c).length; return n(q[0]) !== n(q[3]); }));
+ok(SPLIT, "the fixture holds a session on which the two norms count different windows for a fund");
+const HOLD = { split: [{ hash: "#d=" + SPLIT }, list, { on: SPLIT }], plane: [{}, plane, {}], list: [{}, list, {}], bands: [{}, bands, {}], said: [{}, said, {}], flows: [{ hash: "#lens=flows" }, all, { lens: "flows" }], early: [{ hash: "#d=" + BODY.days[60] }, all, { on: BODY.days[60] }], fast: [{ hash: "#norm=63&speed=21" }, all, { norm: 63, vel: 21 }] };
+const PLANTS = [
+  ["the speed not brought to a week", HOLD.fast, { [PAGE]: [["(gap[k] - gap[k - vel]) * WEEK / vel", "(gap[k] - gap[k - vel])"]] }],
+  ["the slow norm whatever is chosen", HOLD.fast, { [PAGE]: [["const p = pointOf(fund.gap[norm], k, vel, warm);", "const p = pointOf(fund.gap[126], k, vel, warm);"]] }],
+  ["gaining told by the gap and not by its speed", HOLD.plane, { [PAGE]: [["const tone = (r) => L.toneOf(r.now.y);", "const tone = (r) => L.toneOf(r.now.x);"]] }],
+  ["a light filled where the windows disagree", HOLD.plane, { [PAGE]: [["if (d.r.now.firm) point(", "if (d) point("]] }],
+  ["the plane upside down", HOLD.plane, { [PAGE]: [["Y = (v) => y0 + (my - v) / (2 * my) * (y1 - y0)", "Y = (v) => y0 + (my + v) / (2 * my) * (y1 - y0)"]] }],
+  ["the windows counted against the other norm", HOLD.split, { [PAGE]: [["held = all.filter((o) => o && quadOf(o) === q).length", "held = all.filter((o) => o && quadOf(o) === quadOf(all[3])).length"]] }],
+  ["a fund set aside printed as zero", HOLD.list, { [PAGE]: [["put(n, r.now ? gapSaid(r.now.x) : null, r.now", "put(n, r.now ? gapSaid(r.now.x) : gapSaid(0), r.now"]] }],
+  ["a scale of its own for each fund", HOLD.bands, { [PAGE]: [["Y = (q) => y0 - q / S.band * (y0 - 3)", "Y = (q) => y0 - q / Math.max(...v.map(Math.abs)) * (y0 - 3)"]] }],
+  ["flows printed as a percentage", HOLD.flows, { [PAGE]: [["(flows() ? F.px(Math.abs(v), 2) : F.pct(Math.abs(v) / 100, 1));", "F.pct(Math.abs(v) / 100, 1);"]] }],
+  ["an early session told as the last", HOLD.early, { [PAGE]: [["(last ? \" stands \" : \" stood \")", "\" stands \""]] }],
+  ["the last session shown under another date", HOLD.early, { [PAGE]: [["const D = lens(), k = at();\n    return D.funds", "const D = lens(), k = D.days.length - 1;\n    return D.funds"]] }],
+  ["the ends of the sentence swapped", HOLD.said, { [PAGE]: [["a = rows[0], b = rows[rows.length - 1], last", "b = rows[0], a = rows[rows.length - 1], last"]] }],
 ];
-for (const [name, transforms] of FLOW_MUTANTS) {
-  let js = JS;
-  for (const [a, b] of transforms) { assert.equal(js.split(a).length, 2, `mutant ${name} applies once`); js = js.replace(a, () => b); }
-  let why = null;
-  const m = await mount(1440, 820, { js });
-  try {
-    await m.page.click("#rtPrev");
-    const chosen = (await read(m.page)).week;
-    await m.page.click('#rtLens button[data-lens="flows"]');
-    assert.equal((await read(m.page)).week, chosen, "the lens press keeps the chosen week");
-    await m.page.click("#rtNext");
-    await auditFlow(m.page, BODY.flow, name);
-  } catch (e) { why = String(e.message).slice(0, 110); }
-  await m.ctx.close();
-  console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
-  ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
-}
-
-const LENS_MUTANTS = [
-  ["lens-keeps-index", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = Math.min(S.week, d.weeks.length - 1);"]]],
-  ["lens-exact-date-only", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = Math.max(0, d.weeks.indexOf(was));"]]],
-  ["lens-no-first-week-floor", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = d.weeks.filter((w) => w <= was).length - 1;"]]],
-  ["lens-strictly-earlier", [["S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);", "S.week = Math.max(0, d.weeks.filter((w) => w < was).length - 1);"]]],
-];
-for (const [name, transforms] of LENS_MUTANTS) {
-  let js = JS;
-  for (const [a, b] of transforms) { assert.equal(js.split(a).length, 2, `mutant ${name} applies once`); js = js.replace(a, () => b); }
-  let why = null;
-  const m = await mount(1440, 820, { js, body: GAPPED });
-  try { await lensWeeks(m.page); } catch (e) { why = String(e.message).slice(0, 110); }
-  await m.ctx.close();
-  console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
-  ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
-}
-
-const CSS_MUTANTS = [
-  ["flow-card-fixed-row", [["minmax(236px, auto)", "236px"]], 1280, 720, "flows"],
-  ["state-narrow-columns-dropped", [["  .rt-row { grid-template-columns: 40px minmax(0, 1fr) 48px 48px; gap: 6px; }\n", ""]], 1024, 768, "prices"],
-  ["narrow-columns-on-phones", [["}\n@media (min-width: 900px) and (max-width: 1180px) {\n", ""]], 390, 844, "phone-cols"],
-];
-for (const [name, transforms, w, h, lensName] of CSS_MUTANTS) {
-  let css = CSS;
-  for (const [a, b] of transforms) { assert.equal(css.split(a).length, 2, `mutant ${name} applies once`); css = css.replace(a, () => b); }
-  let why = null;
-  const m = await mount(w, h, { css });
-  try {
-    if (lensName === "flows") {
-      await m.page.click('#rtLens button[data-lens="flows"]');
-      await auditFlow(m.page, BODY.flow, name);
-    } else if (lensName === "phone-cols") {
-      await m.page.click('#rtSeg3 button[data-v="funds"]');
-      await colsOk(m.page, w, name);
-    } else {
-      assert.deepEqual(await qcut(m.page), [], "no State text is cut in the list");
-    }
-  } catch (e) { why = String(e.message).slice(0, 110); }
-  await m.ctx.close();
-  console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
-  ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
-}
-
-const MUTANTS = [
-  ["state-title-dropped", [["qc.title = say;", ""]]],
-  ["velocity-unsorted", [[".map((c) => c.vel))].sort((a, b) => a - b);", ".map((c) => c.vel))];"]]],
-  ["week-valuetext-dropped", [['r.setAttribute("aria-valuetext", $("rtWkT").textContent);', ""]]],
-  ["unit-note-dropped", [[' + " · figures in " + (flows() ? "typical days" : "log %")', ""]]],
-  ["dot-label-long", [['QUADS[q] : "window-dependent"', 'QUADS[q] : "depends on the window"']]],
-  ["card-state-long", [["`Window-dependent: ${QUADS[q]} in ${agree(st, q)} of ${d.conventions.length} windows.`", "`Depends on the window: ${QUADS[q]} here, under ${agree(st, q)} of ${d.conventions.length} windows.`"]]],
-  ["legend-state-long", [['k("h", "Window-dependent")', 'k("h", "Depends on the window")']]],
-  ["norm-unsorted", [[".map((c) => c.norm))].sort((a, b) => a - b)", ".map((c) => c.norm))]"]]],
-  ["info-hollow-old", [["A hollow dot is window-dependent.", "A hollow dot depends on the window."]]],
-  ["info-excess-ambiguous", [["A fund's excess is its premium times its lean above all funds' lean.", "Each session a fund's excess is its premium times its lean less all funds' lean."]]],
-  ["wrong-convention-read", [['const key = () => S.norm + "|" + S.vel;', 'const key = () => S.norm + "|10";']]],
-  ["y-axis-upside-down", [["((ry.max - v) / (2 * ry.max))", "((v + ry.max) / (2 * ry.max))"]]],
-  ["robust-from-default", [["robust: quads[0] !== null && quads.every((q) => q === quads[0])", "robust: quads[0] !== null"]]],
-  ["quadrant-swapped", [["(p[1] >= 0 ? 3 : 2)", "(p[1] >= 0 ? 2 : 3)"]]],
-  ["week-ignored", [["const pointOf = (f) => f.tails[key()][S.week];", "const pointOf = (f) => f.tails[key()][f.tails[key()].length - 1];"]]],
-  ["sign-dropped", [["Number.isFinite(v) ? F.signed(v, dp) : DASH", "Number.isFinite(v) ? F.px(v, dp) : DASH"]]],
-  ["absent-as-zero", [['r.append(el("b", "", a.t), el("span", "q", DASH + " " + a.say));', 'r.append(el("b", "", a.t), el("span", "q", "0.00"));']]],
-  ["list-unsorted", [["return (pb ? pb[0] : -Infinity) - (pa ? pa[0] : -Infinity);", "return 0;"]]],
-  ["lens-unguarded", [["if (!S.data || (v === \"flows\" && !flowOk())) return;", "if (v === \"flows\" && !flowOk()) return;"]]],
-  ["labels-pile-up", [["if (placed.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;", ""]]],
-  ["resize-repaint-drops-focus", [["const again = heldT ? plot.querySelector", "const again = false ? plot.querySelector"]]],
-];
-for (const [name, transforms] of MUTANTS) {
-  let js = JS;
-  for (const [a, b] of transforms) { assert.equal(js.split(a).length, 2, `mutant ${name} applies once`); js = js.replace(a, () => b); }
-  let why = null;
-  const m = await mount(1440, 820, { js, body: name === "absent-as-zero" ? SHORT : BODY, nokeep: name === "resize-repaint-drops-focus" });
-  try {
-    if (name === "lens-unguarded") {
-      const n = await mount(1440, 820, { js, body: { v: 1, status: "unavailable", why: "too_few", funds: [], absent: [], dates: [], weeks: [] } });
-      await n.page.evaluate(() => document.querySelector('#rtLens button[data-lens="prices"]').click());
-      assert.deepEqual(n.errors, [], "a lens click with no plane throws nothing");
-      await n.ctx.close();
-    } else if (name.startsWith("info-")) {
-      await m.page.click("#rtInfoBtn");
-      const info = await m.page.evaluate(() => document.getElementById("rtInfoB").textContent);
-      assert.ok(/premium times its lean above all funds' lean/.test(info) && /A hollow dot is window-dependent\./.test(info), "the info dialog's wording");
-    } else if (name === "card-state-long" || name === "legend-state-long") {
-      const hollow = (await read(m.page)).dots.find((o) => o.robust === "0");
-      await wdPrices(m.page, hollow.t, name);
-    } else if (name === "resize-repaint-drops-focus") {
-      assert.deepEqual(await resizeKeepsDot(m.page), ["SPY", "SPY"], "a repaint after the plot resizes keeps focus on the dot the reader was on");
-    } else if (name === "absent-as-zero") {
-      const d = await read(m.page);
-      assert.ok(d.abs.every((t) => t.includes(DASH)), "an absent fund shows a dash");
-    } else {
-      await m.page.click('#rtNorm button[data-v="63"]');
-      await m.page.click('#rtVel button[data-v="21"]');
-      await m.page.click("#rtPrev");
-      await audit(m.page, BODY, 63, 21, BODY.weeks.length - 2, name);
-    }
-  } catch (e) { why = String(e.message).slice(0, 110); }
-  await m.ctx.close();
-  console.log(`  planted ${name}: ${why || "NOT CAUGHT"}`);
-  ok(why !== null, `THE PLANTED WRONG BUILD "${name}" FAILS`);
-}
+for (const [name, [opts, judge, view], patch] of PLANTS) { const o = await open({ ...opts, patch }); const bad = await judge(o, view).catch((e) => [String(e)]); await o.close(); ok(bad.length > 0, "PLANTED WRONG BUILD caught: " + name); }
+{ const o = await open({ patch: { [PAGE]: [["if (S.pick && !rows.some((r) => r.t === S.pick)) S.pick = null;", "S.pick = null;"]] } }); ok((await steering(o).catch((e) => [String(e)])).length > 0, "PLANTED WRONG BUILD caught: a choice that is forgotten"); await o.close(); }
+ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refocus = true; load(); }", "function retry() { if (S.pending) return; S.refocus = true; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a Retry that reads nothing");
+ok((await settles("m", { [CSS]: [[".bx-b[data-wait] { min-height: var(--bx-wait, 544px); }", ".bx-b[data-wait] { min-height: 40px; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a phone page that moves when its closes land");
+for (const [name, patch, size, hash] of [
+  ["a page taller than the screen", { [CSS]: [[".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 12px; overflow: hidden; }", ".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 130dvh; }"]] }, "d"],
+  ["names written over each other", { [PAGE]: [["const hit = spots.find(([x, y]) => free([x, y, x + w, y + 12]));", "const hit = spots[0];"], ["for (const d of groups(dots.slice().sort((a, b) => b.on - a.on), 9)) {", "for (const d of dots) {"]] }, "m", "#d=" + CROWD],
+  ["a sentence of fifteen words", { [PAGE]: [["    const D = lens();\n    if (!D) return flows()", "    if (S.P) return \"One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen.\";\n    const D = lens();\n    if (!D) return flows()"]] }, "d"],
+]) { const o = await open({ size, patch, hash }); ok([...await layoutFaults(o.page, { scrolls: SIZES[size] }), ...await wordFaults(o.page, { never: NEVER })].length > 0, "PLANTED WRONG BUILD caught: " + name); await o.close(); }
 
 await browser.close();
-console.log(`flows-rotation-render: ${checks} checks passed`);
+if (!misses.length) console.log(`\u2713 flows-rotation-render: ${checks} assertions: Rotation in both lenses at four sizes, every light, row and band against its own sum of the closes, its controls, its keys and its states, ${PLANTS.length + 6} planted wrong builds caught`);

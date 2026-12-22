@@ -72,37 +72,24 @@ await page.fill("#u", FLOWS_TEST_USER);
 await page.fill("#p", FLOWS_PASSWORD);
 await Promise.all([page.waitForNavigation({ waitUntil: "networkidle" }), page.click(".flows-submit")]);
 
-const ROW = "#flowsBody .bd-row[data-flip]";
-await page.goto(url("/flows/long/"), { waitUntil: "networkidle" });
-await page.waitForSelector(ROW);
-
-const glyph = await page.evaluate(() => ({
-  label: "families are drawn on the card, not on the board",
-  famGlyphs: document.querySelectorAll(".fb-fam").length,
-  purityCells: document.querySelectorAll('[data-col="purity"]').length,
-  zeros: [...document.querySelectorAll("#flowsBody [role=cell]")].filter((c) => /^[+\u2212]?0$/.test(c.textContent.trim())).length,
+const ROW = "#bdBody .lx-tb .lx-tr";
+const boardRows = () => page.evaluate(() => [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")].map((tr) => {
+  const at = (k) => { const c = tr.querySelector('.lx-tc[data-k="' + k + '"]'); return c ? { text: c.innerText.replace(/\s+/g, " ").trim(), title: c.title } : null; }, go = tr.querySelector(".lx-go");
+  return { t: tr.querySelector(".lx-tk").textContent, link: go.tagName === "A" ? go.getAttribute("href") : null, aria: go.getAttribute("aria-label"), fm: at("fm"), ag: at("ag"), mv: at("mv"), cells: [...tr.querySelectorAll(".lx-tc")].map((c) => c.innerText.replace(/\s+/g, " ").trim()) };
 }));
+const boardWords = () => page.evaluate(() => ({ title: document.getElementById("bdHeroT").textContent, status: document.getElementById("bdStatus").textContent, badge: (document.querySelector('[data-rail-count="long"]') || { textContent: "" }).textContent, all: document.getElementById("bd").innerText }));
+const openBoard = async (query = "") => { await page.goto(url("/flows/long/" + query), { waitUntil: "networkidle" }); await page.waitForSelector(ROW); };
 
-const legacyConv = await page.evaluate(() => {
-  const td = document.querySelector('#flowsBody .bd-row [data-col="cnv"] .bd-conv');
-  return {
-    cellText: td.textContent.trim(),
-    cellTitled: td.hasAttribute("title"),
-    aria: (document.querySelector("#flowsBody .bd-open") || { getAttribute: () => "" })
-      .getAttribute("aria-label") || "",
-  };
-});
+await openBoard();
+const v1Rows = await boardRows();
+await page.setViewportSize({ width: 2560, height: 1440 });
+await page.waitForSelector('#bdBody .lx-tb [data-k="ag"]');
+const v1Wide = await boardRows();
+const v1Words = await boardWords();
+await page.setViewportSize({ width: 1280, height: 1000 });
 
-await page.goto(url("/flows/long/?sort=purity&dir=desc"), { waitUntil: "networkidle" });
-await page.waitForSelector(ROW);
-const withheldSort = await page.evaluate(() => ({
-  announced: [...document.querySelectorAll("#bdHead [role=columnheader]")]
-    .map((th) => th.getAttribute("aria-sort"))
-    .filter((v) => v === "ascending" || v === "descending").length,
-  purityAria: !!document.querySelector('#bdHead [data-col="purity"]'),
-  kept: new URL(location.href).searchParams.get("sort"),
-  firstTicker: document.querySelector("#flowsBody .bd-open").textContent.trim(),
-}));
+await openBoard("?sort=purity&dir=desc&view=map");
+const oldLink = { rows: await boardRows(), search: await page.evaluate(() => location.search), sorted: await page.evaluate(() => [...document.querySelectorAll("#bdBody [role=columnheader]")].filter((th) => th.hasAttribute("aria-sort")).length) };
 
 const readFams = () => page.evaluate(() => [...document.querySelectorAll("#m-signal .ft-fam")].map((row) => {
   const v = row.querySelector(".ft-fam-v").textContent.trim();
@@ -162,199 +149,44 @@ const legacyNoteOnV2 = notesOnV2.includes(V_O_NOTE);
 
 const qualityNoteOnV2 = notesOnV2.includes(QUALITY_NOTE);
 
-await page.goto(url("/flows/long/"), { waitUntil: "networkidle" });
-await page.waitForSelector(ROW);
-
-await page.evaluate(() => window.scrollTo(0, 0));
-
-const preDeep = JSON.parse(JSON.stringify(currentBoard));
-preDeep.rows = [{ ...currentBoard.rows[0], t: "OLDB" }];
-delete preDeep.deep;
-await post("board:long", preDeep);
-await page.reload({ waitUntil: "networkidle" });
-await page.waitForSelector(ROW);
-const preDeepClickable = await page.evaluate(() => {
-  const cards = [...document.querySelectorAll("#flowsBody .bd-open")]
-    .filter((el) => (el.getAttribute("aria-label") || "").startsWith("OLDB"));
-  return cards.length === 1 && cards[0].tagName === "A" &&
-    cards[0].getAttribute("href") === "/flows/ticker/?t=OLDB&s=signal&from=long";
-});
-
 const withDeep = JSON.parse(JSON.stringify(currentBoard));
 withDeep.deep = 1;
-withDeep.deepRule = "the names furthest from neutral carry a chain and a detail card";
 withDeep.rows = [
-  { ...currentBoard.rows[0], t: "DEEPR", dp: 1 },
-  { ...currentBoard.rows[0], t: "FLATR" },
+  { ...currentBoard.rows[0], t: "DEEPR", dp: 1, nw: true, dr: null },
+  { ...currentBoard.rows[0], t: "FLATR", nw: false, dr: 3 },
 ];
 await post("board:long", withDeep);
-await page.reload({ waitUntil: "networkidle" });
-await page.waitForSelector(ROW);
-const deepSplit = await page.evaluate(() => {
-  const byName = (t) => [...document.querySelectorAll("#flowsBody .bd-open")]
-    .find((el) => (el.getAttribute("aria-label") || "").startsWith(t));
-  const deep = byName("DEEPR");
-  const flat = byName("FLATR");
-  return {
+await openBoard();
+const v2Rows = await boardRows(), v2Words = await boardWords();
 
-    deepIsAnchor: !!deep && deep.tagName === "A",
-    deepHref: deep ? deep.getAttribute("href") : null,
-    flatExists: !!flat,
-    flatIsAnchor: !!flat && flat.tagName === "A",
-    flatHasHref: !!flat && flat.hasAttribute("href"),
-    flatSaysWhy: !!flat && /No detail card/i.test(flat.getAttribute("aria-label") || ""),
-  };
-});
-
-const v2Purity = await page.evaluate(() => document.querySelectorAll('[data-col="purity"]').length);
-
-const v2Status = await page.evaluate(() => ({
-  text: (document.getElementById("flowsStatus") || { textContent: "" }).textContent,
-  rendered: document.querySelectorAll("#flowsBody .bd-row[data-flip]").length,
-}));
-const v2Conv = await page.evaluate(() => {
-  const td = document.querySelector('#flowsBody .bd-row [data-col="cnv"] .bd-conv');
-  return {
-    cellTitle: td.getAttribute("title") || "",
-    aria: (document.querySelector("#flowsBody .bd-open") || { getAttribute: () => "" })
-      .getAttribute("aria-label") || "",
-  };
-});
-
-const coldBase = JSON.parse(JSON.stringify(currentBoard));
-coldBase.deep = 1;
-coldBase.rows = [{ ...currentBoard.rows[0], t: "COLDR", nw: null, r0: null, dr: null }];
-
-const SAME_SESSION_NOTE =
-  "The board published for this session was written by this run, so it is this run's own " +
-  "output rather than a previous session: no name here claims to be new and no rank move " +
-  "is drawn.";
-
-const readNote = async () => {
-  const mark = await page.evaluate(() => {
-    const el = document.getElementById("bdMem");
-    return el ? { empty: el.dataset.empty || null, status: el.dataset.memory || null } : { empty: null, status: null };
-  });
-  await page.click("#bdMem");
-  await page.waitForSelector("#fxPop:popover-open");
-  const text = await page.$eval("#fxPop .ui-lead", (el) => el.textContent.trim()).catch(() => "");
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => !document.querySelector("#fxPop:popover-open"));
-  return { text, ...mark };
-};
-
-const preMemory = JSON.parse(JSON.stringify(coldBase));
-preMemory.rows = [{ ...currentBoard.rows[0], t: "PREMR" }];
-delete preMemory.rows[0].nw;
-delete preMemory.memory;
-await post("board:long", preMemory);
-await page.goto(url("/flows/long/"), { waitUntil: "networkidle" });
-await page.waitForSelector("#bdMem[data-memory]");
-const preMemoryNote = await readNote();
-
-const coldUnstated = JSON.parse(JSON.stringify(coldBase));
-delete coldUnstated.memory;
-await post("board:long", coldUnstated);
-await page.reload({ waitUntil: "networkidle" });
-await page.waitForSelector("#bdMem[data-memory]");
-const unstatedNote = await readNote();
-
-const coldSameSession = JSON.parse(JSON.stringify(coldBase));
-coldSameSession.memory = {
-  status: "same-session", sessionDate: coldBase.sessionDate,
-  named: 36, incumbents: 0, note: SAME_SESSION_NOTE,
-};
-await post("board:long", coldSameSession);
-await page.reload({ waitUntil: "networkidle" });
-await page.waitForSelector("#bdMem[data-memory]");
-const sameSessionNote = await readNote();
-
-const coldQuiet = JSON.parse(JSON.stringify(coldBase));
-coldQuiet.memory = {
-  status: "quiet", sessionDate: "2026-08-24", named: 0, incumbents: 0,
-  note: "The previously published board was read and named no rows, so there was nothing " +
-        "to hold this session's names against.",
-};
-await post("board:long", coldQuiet);
-await page.reload({ waitUntil: "networkidle" });
-await page.waitForSelector("#bdMem[data-memory]");
-const quietNote = await readNote();
-
-const coldEmptyNote = JSON.parse(JSON.stringify(coldBase));
-coldEmptyNote.memory = {
-  status: "unavailable", sessionDate: null, named: null, incumbents: 0, note: "   ",
-};
-await post("board:long", coldEmptyNote);
-await page.reload({ waitUntil: "networkidle" });
-await page.waitForSelector("#bdMem[data-memory]");
-const emptyNote = await readNote();
+const cold = JSON.parse(JSON.stringify(currentBoard));
+cold.rows = [{ ...currentBoard.rows[0], t: "COLDR", nw: null, r0: null, dr: null }];
+await post("board:long", cold);
+await openBoard();
+const coldRows = await boardRows();
 
 const assertions = [
 
-  [preMemoryNote.status === "pre-memory" && preMemoryNote.empty === "unavailable",
-   `a board whose rows never carried the fields is its own status and an absence ` +
-   `(got status=${preMemoryNote.status} empty=${preMemoryNote.empty})`],
-  [unstatedNote.status === "unstated" && unstatedNote.empty === "unavailable",
-   `a board carrying null fields and no explanation is a DIFFERENT status from one that ` +
-   `never carried them (got status=${unstatedNote.status})`],
-  [unstatedNote.text !== preMemoryNote.text && unstatedNote.text !== SAME_SESSION_NOTE,
-   "and is handed neither of the other sentences — an unexplained cold board described as " +
-   "a re-run sends a reader hunting a cause the payload never claimed"],
-  [sameSessionNote.text === SAME_SESSION_NOTE && sameSessionNote.status === "same-session",
-   `a same-session refusal draws the PUBLISHER'S sentence verbatim, because only the ` +
-   `publisher saw the prior payload (got "${sameSessionNote.text.slice(0, 60)}...")`],
-  [quietNote.empty === "quiet" && quietNote.status === "quiet",
-   `a prior board READ that named no rows is a MEASURED emptiness, tagged quiet rather ` +
-   `than unavailable — three different facts must not share one word (got ${quietNote.empty})`],
-  [emptyNote.text.trim().length > 0 && emptyNote.text !== SAME_SESSION_NOTE,
-   `a status whose note is blank still draws a real sentence rather than an empty ` +
-   `paragraph (got "${emptyNote.text.slice(0, 50)}...")`],
-
-  [new Set([preMemoryNote.text, unstatedNote.text,
-            sameSessionNote.text, quietNote.text]).size === 4,
-   "the four cases the page has distinct knowledge about say four distinct things"],
-  [new Set([preMemoryNote.status, unstatedNote.status, sameSessionNote.status,
-            quietNote.status, emptyNote.status]).size === 5,
-   "and all five carry a distinct status, so the one collapse in the prose is still " +
-   "recoverable by a stylesheet or a test without parsing a sentence"],
-
-  [preDeepClickable,
-   "a board written BEFORE `deep` existed keeps every card linked, at the reader's own " +
-   "address — the deploy window between new assets and the next pipeline run must not dark " +
-   "the per-name reader"],
-  [deepSplit.deepIsAnchor,
-   "on a board that publishes `deep`, a stamped row is an anchor"],
-  [deepSplit.deepHref === "/flows/ticker/?t=DEEPR&s=signal&from=long",
-   `and its href names that row's own reader (${deepSplit.deepHref}) — the card dialog it ` +
-   "used to open had no address at all"],
-  [deepSplit.flatExists,
-   "an unstamped row on that same board still RENDERS — it is a real row with real numbers, " +
-   "not a hidden one"],
-  [!deepSplit.flatIsAnchor,
-   "but it is not an anchor, so it cannot be followed to a reader with nothing to read"],
-  [!deepSplit.flatHasHref,
-   "and it carries no href at all, which is what makes the absence structural rather than a " +
-   "class name two files have to agree about"],
-  [deepSplit.flatSaysWhy,
-   "and it tells a screen reader WHY there is nothing to open"],
+  [v2Rows.length === 2 && v2Rows.every((r) => r.link === "/flows/ticker/?t=" + r.t),
+   `every row opens its name's own page, stamped or not: each name has one (${v2Rows.map((r) => r.link).join(" ")})`],
+  [v2Rows[0].mv && v2Rows[0].mv.text === "New" && v2Rows[1].mv.text === "\u25b23" && /Moved 3 places up/.test(v2Rows[1].mv.title),
+   `a board that knows the session before marks a new name and a moved one (${v2Rows.map((r) => r.mv && r.mv.text).join(" ")})`],
+  [coldRows.length === 1 && coldRows[0].mv === null,
+   "a board with no earlier one to compare draws no mark and no column for one"],
   [fam.find((f) => f.k === "V").v === "—", "V is withheld on a v1 card"],
   [fam.find((f) => f.k === "O").v === "—", "O is withheld on a v1 card"],
   [fam.find((f) => f.k === "F").v === "−73", "F still renders, because its meaning did not change"],
   [legacyNote, "and the card says why, in the V/O note specifically"],
   [bad.length === 0, "no negative bar widths"],
-  [glyph.famGlyphs === 0 && glyph.purityCells === 0,
-   "the board draws neither the family glyph nor purity any more, on a v1 payload or a v2 one — the V and O " +
-   "gauges and purity whose meaning moved between versions live on the card, where the assertions above hold " +
-   "them to withholding, so the board cannot print a moved field as a number"],
-  [glyph.zeros === 0, "and no cell on the v1 board prints a bare zero where a field is absent"],
-  [withheldSort.announced === 0,
-    "a ?sort= deep link to the withheld column announces no sorted header"],
-  [!withheldSort.purityAria,
-    "and there is no purity header to carry an aria-sort — 'none' would claim it is sortable"],
-  [withheldSort.kept === null,
-    "and the dead ?sort= is dropped from the address rather than kept to be shared onward"],
-  [withheldSort.firstTicker === "INTC",
-    `while the rows stay in the published order (first row ${withheldSort.firstTicker})`],
+  [v1Rows.every((r) => /Quality not scored, Volatility not scored$/.test(r.fm.title)) && /^Flow \u221273, Positioning \u221278, Path \u221269,/.test(v1Rows[0].fm.title),
+   `a v1 board keeps the three measures whose meaning held and withholds the two that moved (${v1Rows[0].fm.title})`],
+  [/Quality 71, Volatility 59$/.test(v2Rows[0].fm.title), `a v2 board says all five (${v2Rows[0].fm.title})`],
+  [v1Rows.every((r) => !r.cells.some((c) => /^[+\u2212]?0(?:\.0+)?%?$/.test(c))), "and no cell on the v1 board prints a bare zero where a field is absent"],
+  [v1Wide[0].ag.text === "79", `a v1 board still prints its agreement on a wide screen (got "${v1Wide[0].ag.text}")`],
+  [v1Rows.concat(v1Wide, v2Rows, coldRows).every((r) => !/undefined|null|NaN|purity|conviction/i.test(r.aria + r.cells.join(" "))) && !/undefined|null|NaN|purity|conviction/i.test(v1Words.all + v2Words.all),
+   "no row, label or heading names a retired measure or prints a value it was never given"],
+  [oldLink.search === "" && oldLink.sorted === 0 && oldLink.rows.map((r) => r.t).join() === "INTC,GOOG",
+   `a link that names a retired column opens the board in its published order, marks no heading, and is dropped from the address (${oldLink.rows.map((r) => r.t).join()} "${oldLink.search}")`],
 
   [v2("V").v === "59" && v2("O").v === "71", "a v2 card publishes both gauges"],
   [v2("V").gauge && v2("O").gauge, "and draws them as gauges, not signed axes"],
@@ -365,35 +197,10 @@ const assertions = [
     "while a field NEWER than this fixture is named as unpublished rather than " +
     "drawn as zero: zero is the best possible reading of both quality axes once " +
     "oriented, so imputing it would reward a name for having no data"],
-  [v2Purity === 0,
-    "a v2 board draws no purity column either: the board is a scan, and purity reads on the name's card"],
   [v2("F").v === "−73", "signed axes are unaffected by the version"],
 
-  [legacyConv.cellText === "79",
-   `a v1 board still prints its conviction (got "${legacyConv.cellText}")`],
-  [!legacyConv.cellTitled,
-   "but the table cell carries NO title: the agreement counts are not on this " +
-   "payload, and a title composed from undefined would explain a number with a " +
-   "blank where its reason goes"],
-
-  [!/signed axes/.test(legacyConv.aria),
-   "and the screen-reader label claims no agreement count it was never given"],
-  [/\b2 of 3\b/.test(v2Conv.cellTitle),
-   `a board carrying the counts explains its conviction with them (got "${v2Conv.cellTitle}")`],
-
-  [/2 of 3 signed axes agreeing/.test(v2Conv.aria),
-   `and a screen reader is told the same fact, not left with the composite alone`],
-  [!/0\.45|45%|0\.35|0\.2\b/.test(v2Conv.cellTitle),
-   "while the board names no WEIGHT: the blend is stated once, on the card, from the " +
-   "payload's own numbers — a second copy here is how a page ends up describing " +
-   "arithmetic the pipeline stopped doing"],
-
-  [/4 more cleared the band and did not fit/.test(v2Status.text),
-   `the board says how many scored names past the threshold it could not hold ` +
-   `(status line: "${v2Status.text}")`],
-  [new RegExp(`\\b${v2Status.rendered} of 5 shown\\b`).test(v2Status.text),
-   `with both halves of the fraction — the rows actually drawn (${v2Status.rendered}) ` +
-   `over the pool that cleared the band (5) — so the reader is not left to subtract`],
+  [v2Words.title === "The strongest 2 of 5 names that lean bullish." && v2Words.badge === "5" && v2Words.status === v2Words.title,
+   `the board says how many names past the threshold it could not hold, and the rail counts them all ("${v2Words.title}", ${v2Words.badge})`],
   [errors.length === 0, "no page errors: " + errors.join(" | ")],
 ];
 let failed = 0;
@@ -404,7 +211,6 @@ for (const [passed, msg] of assertions) {
     console.error("  families rendered: " +
       fam.map((f) => `${f.k}=${f.v}(${f.width})`).join(" ") +
       "  |  v2: " + famV2.map((f) => `${f.k}=${f.v}(${f.width})`).join(" "));
-    console.error("  table glyph: " + glyph.label);
   }
 }
 console.log(failed
