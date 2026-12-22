@@ -116,7 +116,7 @@
     const box = $(id + "Say");
     if (!box) return;
     box.classList.toggle("is-again", !!again);
-    box.firstChild.textContent = text || "\u2060";
+    box.firstChild.textContent = text ? text.replace(/\b([A-Z][a-z]{2}) (\d{1,2})\b/g, "$1\u00a0$2") : "\u2060";
     box.lastChild.replaceChildren(...(Array.isArray(right) ? right : right ? [right] : []));
   }
 
@@ -264,6 +264,7 @@
       const d = get(r) || {};
       if (!n.bxA) { n.bxA = h("b"); n.bxB = h("small"); n.replaceChildren(n.bxA, n.bxB); n.classList.add("is-two"); if (n.classList.contains("is-l")) n.classList.add("is-first"); }
       T.put(n.bxA, d.a);
+      n.bxB.hidden = d.b === "";
       T.put(n.bxB, d.b, d.tone);
     };
   }

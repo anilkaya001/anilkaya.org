@@ -170,7 +170,9 @@
       const sorted = inOrder(), hh = head.offsetHeight;
       if (o.fill && rows.length && !coarse) root.style.setProperty("--lx-row", rowHeight(H, hh, Math.min(rows.length, o.most || rows.length), o.fill[0], o.fill[1]) + "px");
       const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
-      const n = o.scroll ? sorted.length : Math.min(o.most || Infinity, rowsThatFit(H, hh, rh, sorted.length)), list = sorted.slice(0, n);
+      let n = o.scroll ? sorted.length : Math.min(o.most || Infinity, rowsThatFit(H, hh, rh, sorted.length));
+      while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;
+      const list = sorted.slice(0, n);
       const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
       const keep = new Set(list.map(o.key));
       for (const [k, m] of made) if (!keep.has(k)) { m.el.remove(); made.delete(k); }
