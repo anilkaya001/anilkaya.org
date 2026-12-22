@@ -328,8 +328,8 @@ const BLOCKS = {
       if (!s.say.startsWith(`SYX101 ${s.strike} short call earns ${pct(s.tv / s.one, 2)} on its collateral in `)) bad.push(`the sentence says "${s.say}"`);
       if (s.be.length !== 1 || Math.abs(Number(s.be[0]) - (s.strike + s.bid)) > 0.0051) bad.push(`the picture breaks even at ${s.be.join()} and the call at ${(s.strike + s.bid).toFixed(2)}`);
       if (!s.tags.includes("no floor")) bad.push("an uncovered call's loss has a floor: " + s.tags.join(" "));
-      const sd = Math.log((s.strike + s.bid) / s.spot) / (s.iv * Math.sqrt(s.T)), far = /([\d.]+) SD away/.exec(s.pair.find((t) => t.startsWith("Breakeven")) || "");
-      if (!far || Math.abs(Number(far[1]) - sd) > 0.0101) bad.push(`its breakeven is ${sd.toFixed(2)} standard deviations away and the desk says ${far && far[1]}`);
+      const sd = Math.log((s.strike + s.bid) / s.spot) / (s.iv * Math.sqrt(s.T)), far = /^Breakeven[\d,]+\.\d\d(\d+\.\d\d) SD away$/.exec(s.pair.find((t) => t.startsWith("Breakeven")) || "");
+      if (!far || !(Math.abs(Number(far[1]) - sd) <= 0.0101)) bad.push(`its breakeven is ${sd.toFixed(2)} standard deviations away and the desk says ${far && far[1]}`);
     } catch (e) { bad.push("stopped: " + String(e.message).split("\n")[0]); }
     await page.close();
     return bad;

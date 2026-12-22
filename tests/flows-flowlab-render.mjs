@@ -248,6 +248,11 @@ CHECKS["field"] = async (browser, mutate) => {
     const want = at.dots[l.c].x + ((lg(r.ratios.voi) - lg(l.ratios.voi)) / (lg(h.ratios.voi) - lg(l.ratios.voi))) * (at.dots[h.c].x - at.dots[l.c].x);
     if (!near(at.dots[r.c].x, want)) bad.push(r.c + " stands at " + at.dots[r.c].x + " not " + want + " on a logarithmic axis");
   }
+  const prem = shown.slice().sort((a, b) => a.premC - b.premC), [low, top] = [prem[0], prem[prem.length - 1]];
+  for (const r of prem) {
+    const want = at.dots[low.c].y + ((lg(r.premC) - lg(low.premC)) / (lg(top.premC) - lg(low.premC))) * (at.dots[top.c].y - at.dots[low.c].y);
+    if (!near(at.dots[r.c].y, want)) bad.push(r.c + " stands at the height " + at.dots[r.c].y + " not " + want + " by its premium");
+  }
   const past = rows.filter((r) => r.oi !== null && r.vol !== null && r.vol > r.oi).length;
   for (const want of [rows.length - past + " " + HEADS.within, past + " " + HEADS.past]) if (!at.text.includes(want)) bad.push("the field does not count " + want + ": " + at.text.join("|"));
   await s.page.focus("#flField");
@@ -368,7 +373,7 @@ CHECKS["recent-net"] = async (browser, mutate) => {
     const g = got[q.e];
     if (!g) { bad.push("expiry " + q.e + " is not listed"); continue; }
     if (q.netC === null) {
-      if (g.sg || g.text !== "—" || !g.title) bad.push("a row with no net draws " + JSON.stringify(g));
+      if (g.dir !== "none" || g.sg || g.text !== "—" || !g.title) bad.push("a row with no net draws " + JSON.stringify(g));
       continue;
     }
     const want = !q.decided ? "und" : q.netC > 0 ? "up" : "down";

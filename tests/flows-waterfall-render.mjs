@@ -501,10 +501,10 @@ try {
     const o = await W.openWaterfall(browser, { viewport: { width: 390, height: 844 }, rows: w.rows, meta: w.meta, touch: true });
     await o.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 });
     const h = await o.page.evaluate(() => {
-      const reach = (b) => { b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; let n = 0; for (let d = -30; d <= 30; d++) { const e = document.elementFromPoint(x, y + d); if (e && b.contains(e)) n++; } return n; };
+      const reach = (b) => { const a = getComputedStyle(b, "::after"); return Math.round(Math.max(b.getBoundingClientRect().height, a.content !== "none" && a.position === "absolute" && a.pointerEvents !== "none" ? parseFloat(a.height) || 0 : 0)); };
       return ["#wfView", "#wfLevel", "#wfRight"].map((s) => [...document.querySelectorAll(s + " .ui-seg-i")].map(reach));
     });
-    ok(h.every((r) => r.length > 0 && r.every((x) => x >= 43)), "a coarse pointer: a finger reaches the view switch and the filters over 44 px (" + JSON.stringify(h) + ")");
+    ok(h.every((r) => r.length > 0 && r.every((x) => x >= 44)), "a coarse pointer: a finger reaches the view switch and the filters over 44 px (" + JSON.stringify(h) + ")");
     await o.ctx.close();
   }
 
