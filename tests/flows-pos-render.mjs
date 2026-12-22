@@ -260,7 +260,7 @@ ok((await moves("books", "d", { [PAGE]: [["status.textContent = S.P ? \"Filings 
 for (const [name, patch, size, view] of [
   ["a page taller than the screen", { [CSS]: [[".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 12px; overflow: hidden; }", ".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 130dvh; }"]] }, "d", "books"],
   ["names written over each other", { [SIDE]: [[".find((b) => !hit(b, d.i));", "[0];"]] }, "d", "short"],
-  ["a phone row wider than its pane", { [PAGE]: [["beamsCell({ min: w < 560 ? 90 : 150 }),", "beamsCell({ min: 190 }),"]] }, "m", "insiders"],
+  ["a phone row wider than its pane", { [PAGE]: [["beamsCell({ min: w < 560 ? 90 : 150, lo: 56 }),", "beamsCell({ min: 190 }),"]] }, "m", "insiders"],
 ]) { const o = await settled(await openPos(browser, { size, patch, hash: "#view=" + view }), view); ok([...await layoutFaults(o.page, { scrolls: SIZES[size] }), ...await wordFaults(o.page, { never: NEVER })].length > 0, "PLANTED WRONG BUILD caught: " + name); await o.close(); }
 
 await browser.close();

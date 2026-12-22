@@ -430,11 +430,11 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc .sc-sm { min-height: 40px; }
 }
 @media (pointer: coarse) {
-  .sc-p .n { text-decoration: underline dotted 1px var(--label-4); text-underline-offset: 2px; }
   .sc-th { width: 44px; margin-left: -22px; opacity: 0.32; }
   .sc-th::before { left: 21.5px; }
   .sc-th::after { top: calc(50% - 11px); left: 18.5px; width: 7px; height: 22px; border-radius: 3.5px; }
   .sc-m[data-on] .sc-th { opacity: 0.86; }
+  .sc-p .n { text-decoration: underline dotted 1px var(--label-4); text-underline-offset: 2px; }
 }
 @media (pointer: coarse) and (min-width: 900px) {
   .sc { --rh: 56px; }
