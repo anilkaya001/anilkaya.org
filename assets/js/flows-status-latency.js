@@ -17,7 +17,7 @@
     return el;
   };
   const FEEDS = ["px", "fl", "gx", "mk", "nw"];
-  const VENDOR_SOCKET_NOTE = "Flagged alerts on the feed's own socket ran 5.9 s p50 and 7.1 s p95 on 2026-10-05.";
+  const VENDOR_SOCKET_NOTE = "Flagged alerts on the feed's own socket ran 5.9 s p50 and 7.1 s p95 on Oct 5.";
 
   function rangeBar(lag, win, name) {
     const W = 220;
@@ -253,7 +253,6 @@
     fill(host, facts([
       ["Connection", sock.connected ? "connected" : sock.connecting ? "connecting" : "not connected"],
       ["Since", sock.since ? trt(sock.since, now, true) : DASH],
-      ["Host", sock.host ? String(sock.host) : DASH],
       ["Hours window", sock.hours ? String(sock.hours) : DASH],
       ["Channels", whole(sock.channels) + " wanted, " + whole(sock.joined) + " joined, " + whole(sock.acked) + " acknowledged, " + refused.length + " refused"],
       ["Refused", refused.length ? refused.map(([k, v]) => k + " (" + v + ")").join(", ") : "none"],

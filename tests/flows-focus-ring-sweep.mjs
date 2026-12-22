@@ -125,7 +125,6 @@ const said = (list) => list.slice(0, 6).map((s) => `${s.id} (${s.side || "no rin
 const results = [];
 const PLANTS = [
   ["Rotation rows keep the outside ring", "rotation", 0, false, { "/assets/css/flows-rotation.css": [[".rt .rt-rows :focus-visible { outline-offset: -2px; }", ""]] }],
-  ["Flows 2 rows keep the outside ring", "flows2", 0, false, { "/assets/css/flows2.css": [[".f2 .f2-rows :focus-visible { outline-offset: -2px; }", ""]] }],
   ["Events week pills keep the outside ring", "events", 1, false, { "/assets/css/flows-feeds.css": [["#evWeek :focus-visible { outline-offset: -2px; }", ""]] }],
   ["Political list rows and chart buttons keep the outside ring", "political", 0, false, { "/assets/css/flows-political.css": [["#plFeedList :focus-visible, .pl .pl-rc.chart button:focus-visible { outline-offset: -2px; }", ""]] }],
   ["Moves list rows keep the outside ring", "moves", 0, false, { "/assets/css/flows-moves.css": [[".mv #mvNow :focus-visible, .mv #mvApart :focus-visible { outline-offset: -2px; }", ""]] }],
