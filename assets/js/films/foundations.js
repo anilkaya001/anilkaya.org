@@ -150,7 +150,7 @@
         p.point(g.x(k), g.y(k), o);
       }
       const law = lawOf(s.size), exact = shape(box, c, g.top, law), peak = Math.max(...exact.map((q) => c.base - q[1])), normal = [];
-      for (let i = 0; i <= 90; i++) {
+      for (let i = 0; i < 90; i++) {
         const v = c.hi * i / 90, on = i % 2 === 0 && i / 90 <= s.grow;
         normal.push(on ? [c.X(v), c.base - cap(math.pdf((v - MEAN) / g.sd) / g.sd * g.top), c.X(v + c.hi / 90 * 0.9), c.base - cap(math.pdf((v + c.hi / 90 * 0.9 - MEAN) / g.sd) / g.sd * g.top)] : null);
       }
