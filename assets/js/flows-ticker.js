@@ -1402,7 +1402,7 @@
     tab.scrollIntoView({ inline: "center", block: "nearest" });
     s.body.setAttribute("aria-labelledby", tab.id);
     s.shell.setAttribute("aria-label", s.tabs.find((t) => t.dataset.mod === id).textContent);
-    for (const b of dockEl.querySelectorAll(".ft-dock-b")) b.setAttribute("aria-pressed", String(b.dataset.mod === id));
+    for (const b of dockEl.querySelectorAll(".ft-dock-b[data-mod]")) b.setAttribute("aria-pressed", String(b.dataset.mod === id));
     s.body.scrollTop = 0;
     if (id === "m-worlds" && GLANCE.worlds && GLANCE.expiry) GLANCE.worlds(GLANCE.expiry);
     dress(id);
@@ -1435,7 +1435,7 @@
     s.shell.remove();
     s.scrim.remove();
     for (const n of s.behind) n.inert = false;
-    for (const b of dockEl.querySelectorAll(".ft-dock-b")) b.setAttribute("aria-pressed", "false");
+    for (const b of dockEl.querySelectorAll(".ft-dock-b[data-mod]")) b.setAttribute("aria-pressed", "false");
     document.removeEventListener("keydown", s.key, true);
     if (quiet) return;
     const o = s.opener && s.opener.isConnected && s.opener.getClientRects().length ? s.opener : dockEl.querySelector(".ft-dock-b");
@@ -1515,7 +1515,7 @@
     dockEl.replaceChildren(h("span", { class: "ft-dock-l" }, "Open in place"),
       ...mods.map(([m, label]) => { const b = h("button", { class: "ft-dock-b", type: "button", "data-mod": m, "aria-pressed": "false" }, label); b.addEventListener("click", () => openSheet(m, b)); return b; }),
       ...gone.map(([m, label]) => { const why = DOCK_WHY[m] || "Not built for this name."; return h("button", { class: "ft-dock-b", type: "button", "aria-disabled": "true", "data-mod": m, title: why, "aria-label": label + ": " + why, onclick: () => { const w = dockEl.querySelector(".ft-dock-why"); if (w) w.textContent = label + ": " + why; } }, label); }),
-      ...(drawHref() ? [h("a", { class: "ft-dock-go", href: drawHref(), "aria-label": "Draw your view" }, "Draw", h("span", null, "\u00a0your view"))] : []),
+      ...(drawHref() ? [h("a", { class: "ft-dock-b ft-dock-go", href: drawHref(), "aria-label": "Draw your view" }, "Draw", h("span", null, "\u00a0your view"))] : []),
       h("span", { class: "ft-dock-why", role: "status" }),
       h("span", { class: "ft-dock-sp" }),
       h("a", { class: "ft-dock-a", href: "#ftGrid", "aria-expanded": String(!!STATE.all), onclick: (e) => { e.preventDefault(); closeSheet(true); STATE.all = !STATE.all; showGrid(); paintDock(); if (STATE.all) enterGrid(); else window.scrollTo({ top: 0, behavior: "instant" }); } }, STATE.all ? "Back to one screen" : "Every module, as one page"));

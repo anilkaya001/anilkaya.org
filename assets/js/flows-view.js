@@ -391,7 +391,7 @@
   }
 
   const WHY = Object.freeze({
-    same: { why: "Your view is the market's.", hints: ["Drag the curve to move it.", "Drag an end to widen or lean it.", "Scroll or pinch to widen both ends."] },
+    same: { why: "Your view is the market's.", hints: ["Drag the curve to move it.", "Drag an end to widen or lean it.", matchMedia("(pointer: coarse)").matches ? "Pinch to widen both ends." : "Scroll or pinch to widen both ends."] },
     costs: { why: "At these quotes nothing listed gains on this view.", hints: ["Move further from the market.", "Or pick another expiry."] },
     strikes: { why: "Too few strikes are quoted at this expiry.", hints: ["Pick another expiry."] },
   });

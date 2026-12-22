@@ -548,9 +548,6 @@
     &.flows-body[data-lux="1"] .ft-range-d { corner-shape: superellipse(1.6); border-radius: 1px; }
     &.flows-body[data-lux="1"] .ft-ret { corner-shape: round; border-radius: 0; }
     &.flows-body[data-lux="1"] .ft-dock-b { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
-    @media (min-width: 900px) {
-      &.flows-body[data-lux="1"] .ft-dock-go { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
-    }
     &.flows-body[data-lux="1"] .ftsf-chip { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ftsf-vb { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ftsf-ctl .ftsf-mode { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -1353,9 +1350,6 @@
     &.flows-body[data-lux="1"] .ft-range-d { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ft-ret { border-radius: 0; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ft-dock-b { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
-    @media (min-width: 900px) {
-      &.flows-body[data-lux="1"] .ft-dock-go { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
-    }
     &.flows-body[data-lux="1"] .ftsf-chip { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ftsf-vb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ftsf-ctl .ftsf-mode { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }

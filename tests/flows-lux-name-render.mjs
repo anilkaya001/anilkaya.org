@@ -12,7 +12,7 @@ const ONLY = process.env.NAME_ONLY ? new RegExp(process.env.NAME_ONLY) : null, S
 const EMIT = nightlyEmit(), NOW = Date.parse("2026-08-25T14:30:00.000Z"), at = (min) => new Date(NOW - min * 6e4).toISOString();
 const rd = (key) => { const f = path.join(EMIT, "-" + key + ".json"); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
-const HTML = PAGES.designShell(PAGES.tickerPage({ username: "test", scenes: true, privateLens: true, research: true, design: true, bars: true }), true);
+const HTML = PAGES.drawNav(PAGES.designShell(PAGES.tickerPage({ username: "test", scenes: true, privateLens: true, research: true, design: true, bars: true }), true), true, "ticker");
 const SIZE = { desk: [1440, 900], wide: [2560, 1440], tablet: [1024, 768], narrow: [900, 820], upright: [820, 1180], phone: [390, 844] };
 
 const cite = (id, label, display) => ({ id, label, display, asOf: at(10), kind: id.split(".")[0], grade: 2 });
@@ -91,6 +91,9 @@ const lookFirst = (page) => page.evaluate(() => {
   t(document.documentElement.scrollWidth <= W, "the page moves sideways");
   const last = document.querySelector("#ftDock");
   if (!stacked) t(document.scrollingElement.scrollHeight <= H + 1 && shown(last) && box(last).bottom <= H + 1, "a desk page runs past its window: " + Math.max(document.scrollingElement.scrollHeight, Math.round(box(last).bottom)) + " of " + H);
+  const go = all("#ftDock .ft-dock-go"), kin = all("#ftDock .ft-dock-b[data-mod]:not([aria-disabled])").find(shown);
+  t(go.length === 1 && shown(go[0]) && go[0].getAttribute("href") === "/flows/draw/?t=AAPL" && go[0].getAttribute("aria-label") === "Draw your view" && !go[0].hasAttribute("aria-pressed"), "the dock leads to Draw your view, with this name");
+  t(go.length && kin && getComputedStyle(go[0]).color === getComputedStyle(kin).color && Math.abs(box(go[0]).height - box(kin).height) <= 1, "the way to Draw stands among the modules in their ink");
 
   const bar = document.querySelector(".ft-strip-line");
   if (W >= 1800) t(shown(bar) && whole(bar) && bar.textContent.trim().endsWith(".") && !/strike-sum|ladder|open-interest book|greeks imply/.test(bar.textContent), "the bar says one thing in the reader's words, not " + JSON.stringify(bar && bar.textContent));
@@ -149,7 +152,7 @@ const lookSheet = (page) => page.evaluate(() => {
 });
 
 async function sheets(page, { most = 99, keys = false, only = null } = {}) {
-  const bad = [], ids = await page.evaluate(() => [...document.querySelectorAll(".ft-dock-b:not([aria-disabled])")].map((b) => b.dataset.mod));
+  const bad = [], ids = await page.evaluate(() => [...document.querySelectorAll(".ft-dock-b[data-mod]:not([aria-disabled])")].map((b) => b.dataset.mod));
   if (ids.length < 6) bad.push("the dock holds " + ids.length + " modules");
   for (const id of only ? [only] : ids.slice(0, most)) {
     const b = page.locator('.ft-dock-b[data-mod="' + id + '"]');
@@ -369,6 +372,9 @@ const WRONG = [
   ["nothing stands where the chart will be", /place is empty/, TICKER, "if (UI.luxName) UI.luxName.trace(host, STATE.card);", "", (o) => wait("desk", o)],
   ["the phone's bar sizes have no place kept", /moves by/, CSS, "grid-template-rows: auto minmax(32px, auto); ", "", (o) => wait("phone", o)],
   ["Escape loses the reader's place", /returns to the button/, TICKER, "if (o) o.focus({ preventScroll: true });\n  }\n\n  function openSheet", "}\n\n  function openSheet", (o) => dock("desk", { ...o, most: 1 })],
+  ["the way to Draw takes the dock a second row", /past its window/, CSS, "@media (min-width: 900px) and (max-width: 999.98px) { .flows-body[data-lux=\"1\"] .ft-dock-go span { display: none; } }\n", "", (o) => first("narrow", o)],
+  ["the way to Draw names no stock", /leads to Draw/, TICKER, "\"/flows/draw/?t=\" + encodeURIComponent(STATE.card.ticker)", "\"/flows/draw/\"", (o) => first("desk", o)],
+  ["the way to Draw looks like the module that is open", /in their ink/, CSS, ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; }", ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; color: var(--label-1); }", (o) => first("desk", o)],
   ["the page behind a sheet can still be reached", /out of reach/, TICKER, "for (const n of behind) n.inert = true;", "", (o) => dock("desk", { ...o, most: 1 })],
   ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? [said] : shorter(said)", "[said]", (o) => dock("tablet", { ...o, only: "m-network" })],
   ["the Gamma table keeps every step on a short window", /Gamma view runs past/, "flows-lux-sheets.css", ".ls-gvs tr[data-step] { display: none; }", ".ls-gvs tr[data-step] { display: table-row; }", (o) => gammaView("tablet", o)],

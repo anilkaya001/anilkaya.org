@@ -423,6 +423,8 @@ if (runs("fit")) {
     ok(d.trade && d.trade[0] === c.name && d.trade[1].startsWith("costs " + money(crossed(c.legs) * 100, false) + ", fit ") && near(Number(/fit (\d+)%$/.exec(d.trade[1])[1]), fit * 100, 0.55), `PHONE ${w}x${h}: the first screen names the trade: ${d.trade}`);
     clean(await numbers(m.page, t, "site", `${w}x${h}`, { slim: true }), `PHONE ${w}x${h}: and every figure is the one a desk prints`);
     for (const id of ["quiet", "wild", "lower"]) { await press(m.page, id); clean([...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await clear(m.page, `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
+    await press(m.page, "market");
+    eq((await texts(m.page)).guide, ["Drag the curve to move it.", "Drag an end to widen or lean it.", "Pinch to widen both ends."], `PHONE ${w}x${h}: the guide names what a thumb can do, not a wheel`);
     await m.ctx.close();
   }
   const still = await W.open();
@@ -483,6 +485,7 @@ if (runs("fit")) {
     ["the table's words are cut short", swap(VIEWJS, [["const headed = () => \"chance below, and \"", "const headed = () => \"the chance of a price below each one, and \""]]), stand({ scrolls: true }), { ...phone, width: 320, height: 568 }],
     ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],
     ["the card is cut at 1024 by 768", swap(CSS, [[".vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }", ".vw-stake { flex: none; display: flex; flex-direction: column; min-height: 420px; }"]]), stand({}, "quiet"), small],
+    ["a phone is told to scroll", swap(VIEWJS, [["matchMedia(\"(pointer: coarse)\").matches ? \"Pinch to widen both ends.\" : \"Scroll or pinch to widen both ends.\"", "\"Scroll or pinch to widen both ends.\""]]), async (m) => { await press(m.page, "market"); return (await texts(m.page)).guide.filter((x) => /scroll/i.test(x)); }, phone],
     ["a phone does not name the trade first", swap(CSS, [[".vw-trade:not([hidden]) { display: flex;", ".vw-trade:not([hidden]) { display: none;"]]), async (m) => ((await texts(m.page)).trade ? [] : ["no trade is named"]), phone],
     ["a changed size leaves the picture empty until the next frame", swap(VIEWJS, [["goals(); paintCard(); ease(0); paint(); last = 0; wake();", "goals(); paintCard(); last = 0; wake();"]]), (m) => resized(m.page)],
     ["a grip's price stands on the options' curve", swap(STAGE, [["past(market, o.labels, () => {", "past(market, [], () => {"]]), (m) => broken(m.page)],

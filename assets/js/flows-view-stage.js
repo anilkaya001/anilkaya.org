@@ -171,9 +171,9 @@
           put({ text: o.unit(v), x: L.W, y: y - 4, anchor: "end", cls: "lx-tx-3", id: "dollar" }, both, [{}, { y: y + 12 }]);
         }
         if (o.ideal > 0.5) {
-          const spots = [], inline = [], name = { text: "ideal payoff", cls: "lx-tx-2", id: "ideal" }, held = (q) => ({ ...q, x: clamp(q.x, 34, L.W - 34) });
-          for (const [up, down] of [[8, 16], [14, 22], [22, 30]]) for (const u of [0.14, 0.86, 0.22, 0.78, 0.3, 0.7, 0.38, 0.62, 0.06, 0.94]) { const x = u * L.W, y = at(ideal, x); if (y < L.payTop + 6 || y > L.payBot) continue; for (const v of [y - up, y + down]) if (v > L.payTop + 6 && v < L.payBot + 5) spots.push({ x, y: v }); if (up === 8) inline.push({ x, y: y + 4 }); }
-          if (!put(name, both, spots.map(held))) put(name, o.shown > 0.5 ? [pay] : null, inline.map(held));
+          const spots = [], beside = [], inline = [], name = (text) => ({ text, cls: "lx-tx-2", id: "ideal" }), near = () => spots.map(held).concat(beside), held = (q) => ({ ...q, x: clamp(q.x, 34, L.W - 34) });
+          for (const [up, down] of [[8, 16], [14, 22], [22, 30]]) for (const u of [0.14, 0.86, 0.22, 0.78, 0.3, 0.7, 0.38, 0.62, 0.06, 0.94]) { const x = u * L.W, y = at(ideal, x); if (y < L.payTop + 6 || y > L.payBot) continue; for (const v of [y - up, y + down]) if (v > L.payTop + 6 && v < L.payBot + 5) spots.push({ x, y: v }); if (up === 8) { inline.push({ x, y: y + 4 }); beside.push({ x: x - 9, y: y + 4, anchor: "end" }, { x: x + 9, y: y + 4, anchor: "start" }); } }
+          put(name("ideal payoff"), both, near()) || put(name("ideal"), both, near()) || put(name("ideal payoff"), o.shown > 0.5 ? [pay] : null, inline.map(held));
         }
       }
       for (const [side, count] of [["left", o.set.below], ["right", o.set.above]]) {
