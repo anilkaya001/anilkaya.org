@@ -1,10 +1,8 @@
 import { normCdf, normPdf, black76, black76ImpliedVol, impliedVolB76 } from "./flows-quant-bs.js";
 import { eventTerms } from "./flows-event-variance.js";
-import { curveFrom, splineAt } from "./flows-quant-curve.js";
 
 export const RAW_SVI_METHODS = Object.freeze(["svi", "svi-repaired", "essvi", "essvi-interp", "svi-af"]);
 export const isRawSvi = (method) => RAW_SVI_METHODS.includes(method);
-export const shapeOf = (slice) => (slice ? (slice.method === "curve" ? slice.base : slice.method) : null);
 
 export const SMILE_LINES = Object.freeze({
   TICK: 0.05,
@@ -50,14 +48,6 @@ export function sviW1(p, k) {
 export function sviW2(p, k) {
   const x = k - p.m, s2 = p.sigma * p.sigma, r = x * x + s2;
   return p.b * s2 / (r * Math.sqrt(r));
-}
-
-export function sviAt(p, k, out) {
-  const x = k - p.m, s2 = p.sigma * p.sigma, r = x * x + s2, q = Math.sqrt(r);
-  out[0] = p.a + p.b * (p.rho * x + q);
-  out[1] = p.b * (p.rho + x / q);
-  out[2] = p.b * s2 / (r * q);
-  return out;
 }
 
 export function gatheralG(k, w, w1, w2) {
@@ -207,7 +197,7 @@ export function sliceSvi(slice) {
     return p;
   }
   if (slice.method === "ssvi") return slice.raw || ssviToSvi(slice.params);
-  if (slice.method === "mixture" || slice.method === "curve") return null;
+  if (slice.method === "mixture") return null;
   return slice.params || slice.svi || null;
 }
 
@@ -219,48 +209,6 @@ function asSlice(input) {
 }
 
 export { asSlice };
-
-const BASES = new WeakMap();
-const SPLINES = new WeakMap();
-const AT = new Float64Array(3);
-
-export function curveBase(slice) {
-  if (!slice || slice.method !== "curve" || typeof slice.base !== "string" || slice.base === "curve" || !slice.params) return null;
-  let base = BASES.get(slice);
-  if (!base) { base = { method: slice.base, T: slice.T, F: slice.F, D: slice.D, params: slice.params }; BASES.set(slice, base); }
-  return base;
-}
-
-export function curveSpline(slice) {
-  if (!SPLINES.has(slice)) {
-    const base = curveBase(slice);
-    SPLINES.set(slice, base ? curveFrom(slice.knots, (k) => sliceTotalVariance(base, k)) : null);
-  }
-  return SPLINES.get(slice);
-}
-
-export function sliceAt(input, k, out = new Float64Array(3)) {
-  const s = asSlice(input);
-  if (!s) return null;
-  if (s.method === "curve") { const sp = curveSpline(s); return sp ? splineAt(sp, k, out) : null; }
-  const p = sliceSvi(s);
-  return p ? sviAt(p, k, out) : null;
-}
-
-export function sliceCurve(input) {
-  const s = asSlice(input);
-  const wOf = (k) => sliceTotalVariance(s, k);
-  if (!s || s.method === "mixture") return wOf;
-  wOf.at = (k) => { const v = sliceAt(s, k); return v ? { w: v[0], w1: v[1], w2: v[2] } : null; };
-  return wOf;
-}
-
-function varianceOf(s, k) {
-  if (s.method === "curve") { const v = sliceAt(s, k, AT); return v ? v[0] : null; }
-  const p = sliceSvi(s);
-  return p ? sviW(p, k) : null;
-}
-const volOf = (s, k) => Math.sqrt(Math.max(varianceOf(s, k), 0) / s.T);
 
 export function mixtureComponents(slice) {
   const p = slice.params;
@@ -277,7 +225,9 @@ export function sliceCallU(slice, K) {
     for (const c of mixtureComponents(s)) v += c.w * black76(s.F * c.f, 1, K, s.params.sigmaD, s.T, "C");
     return v;
   }
-  return black76(s.F, 1, K, volOf(s, Math.log(K / s.F)), s.T, "C");
+  const k = Math.log(K / s.F);
+  const w = sviW(sliceSvi(s), k);
+  return black76(s.F, 1, K, Math.sqrt(Math.max(w, 0) / s.T), s.T, "C");
 }
 
 export function slicePutU(slice, K) {
@@ -287,7 +237,9 @@ export function slicePutU(slice, K) {
     for (const c of mixtureComponents(s)) v += c.w * black76(s.F * c.f, 1, K, s.params.sigmaD, s.T, "P");
     return v;
   }
-  return black76(s.F, 1, K, volOf(s, Math.log(K / s.F)), s.T, "P");
+  const k = Math.log(K / s.F);
+  const w = sviW(sliceSvi(s), k);
+  return black76(s.F, 1, K, Math.sqrt(Math.max(w, 0) / s.T), s.T, "P");
 }
 
 export function sliceTotalVariance(slice, k) {
@@ -298,7 +250,7 @@ export function sliceTotalVariance(slice, k) {
     const iv = black76ImpliedVol({ F: s.F, D: 1, K, T: s.T, price, type: k >= 0 ? "C" : "P" });
     return iv === null ? null : iv * iv * s.T;
   }
-  return varianceOf(s, k);
+  return sviW(sliceSvi(s), k);
 }
 
 export function sliceVol(slice, K) {
@@ -315,8 +267,11 @@ export function sliceVolK(slice, k) {
 
 export function sliceSkewSlope(slice, k) {
   const s = asSlice(slice);
-  const v = sliceAt(s, k, AT);
-  if (v) return v[1] / (2 * Math.sqrt(v[0] * s.T));
+  const p = sliceSvi(s);
+  if (p) {
+    const w = sviW(p, k), w1 = sviW1(p, k);
+    return w1 / (2 * Math.sqrt(w * s.T));
+  }
   const h = 1e-4;
   const a = sliceVolK(s, k - h), b = sliceVolK(s, k + h);
   return a === null || b === null ? 0 : (b - a) / (2 * h);
@@ -691,13 +646,9 @@ function outsideSpread(params, points, T) {
 }
 
 export function fitStats(params, points, T) {
-  return fitStatsOf((k) => sviW(params, k), points, T);
-}
-
-export function fitStatsOf(varianceAt, points, T) {
   let sw = 0, sw2 = 0, siv = 0, n = 0, inSpread = 0, wsum = 0, two = 0, inTwo = 0;
   for (const p of points) {
-    const w = varianceAt(p.k);
+    const w = sviW(params, p.k);
     const target = fin(p.w) ? p.w : p.iv * p.iv * T;
     sw2 += (w - target) * (w - target); n++;
     const ivFit = w > 0 ? Math.sqrt(w / T) : 0;
@@ -713,14 +664,6 @@ export function fitStatsOf(varianceAt, points, T) {
     n, rmseW: n ? Math.sqrt(sw2 / n) : null, rmseIv: wsum > 0 ? Math.sqrt(siv / wsum) : null,
     fitInSpread: sw ? inSpread / sw : null, twoSided: two, fitInTwoSided: two ? inTwo / two : null,
   };
-}
-
-const PARAM_PLACES = 8;
-const place = (v) => { const f = Math.pow(10, PARAM_PLACES), a = Math.abs(v) * f, r = Math.floor(a + 0.5 + a * 1e-12) / f; return r === 0 ? 0 : v < 0 ? -r : r; };
-
-export function storedParams(slice) {
-  const keys = isRawSvi(shapeOf(slice)) ? ["a", "b", "rho", "m", "sigma"] : Object.keys(slice.params).sort();
-  return Object.fromEntries(keys.map((k) => [k, fin(slice.params[k]) ? place(slice.params[k]) : null]));
 }
 
 export function twoSidedOf(stats) {
@@ -1061,13 +1004,12 @@ export function skewMetrics(input) {
   const p10 = sliceDeltaStrike(s, -0.10, "P"), c10 = sliceDeltaStrike(s, 0.10, "C");
   const atm = sliceDnsStrike(s);
   if (!p25 || !c25 || !p10 || !c10 || !atm) return null;
-  const mid = sliceAt(s, 0);
   return {
     strikes: { put25: p25.K, call25: c25.K, put10: p10.K, call10: c10.K, atmDns: atm.K },
     vols: { put25: p25.vol, call25: c25.vol, put10: p10.vol, call10: c10.vol, atm: atm.vol },
     rr25: p25.vol - c25.vol, bf25: (p25.vol + c25.vol) / 2 - atm.vol,
     rr10: p10.vol - c10.vol, bf10: (p10.vol + c10.vol) / 2 - atm.vol,
-    psi: mid ? mid[1] / (2 * Math.sqrt(mid[0])) : null,
+    psi: sliceSvi(s) ? sviW1(sliceSvi(s), 0) / (2 * Math.sqrt(sviW(sliceSvi(s), 0))) : null,
   };
 }
 

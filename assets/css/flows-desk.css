@@ -374,9 +374,6 @@
   .dk-all-dlg .dk-row .dk-earn { display: grid; grid-area: 2 / 2; justify-self: end; }
   .dk-pairs { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 767.98px) {
-  .dk-all-h:has(#dkAllT) { margin-top: -24px; padding-top: 26px; touch-action: none; }
-}
 @media (max-width: 374.98px) {
   .dk-away { display: none; }
 }
