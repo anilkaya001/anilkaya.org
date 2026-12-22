@@ -393,12 +393,13 @@
       if (!m) return null;
       const bit = (text, cls) => h("span", { class: cls || "fb-ohlc" }, text), out = [bit(day(m.iso), "fb-t"), bit(span(m.n), "fb-ohlc fb-wide fb-soft")];
       if (m.p !== null) {
-        out.push(h("b", { class: "fb-hot" + (own ? "" : " fb-wide") }, money(m.v)), h("span", null, h("b", { class: "fb-hot" }, share(m.p)), h("span", { class: "fb-soft" }, " finish at or above" + beside(m))), bit(rest(m.p) + " below", "fb-ohlc fb-wide fb-soft"));
+        out.push(h("b", { class: "fb-hot" + (own ? "" : " fb-wide") }, money(m.v)), h("span", null, h("b", { class: "fb-hot" }, share(m.p)), h("span", { class: "fb-soft" }, " finish at or above" + beside(m))));
       } else if (!m.drawn) out.push(bit("no sound curve on this date"));
       else if (m.v !== null) out.push(h("b", { class: "fb-hot" }, money(m.v)), bit("past the last quoted strike"));
       else { const j = own ? at - S.b.n : cut; if (fan[1][j] !== null && fan[3][j] !== null) out.push(h("span", null, "half within ", h("b", { class: "fb-hot" }, money(fan[3][j]) + " to " + money(fan[1][j])))); }
       if (own && at - S.b.n === rep) out.push(bit((weekly() ? "report week" : filed().after ? "after the report" : "report day") + [].concat(lone()).map((t) => ", " + t).join(""), "fb-ohlc fb-soft"));
       if (own && at - S.b.n === paid) out.push(bit(weekly() ? "ex-dividend week" : "ex-dividend", "fb-ohlc fb-soft"));
+      if (own && m.p !== null && ![rep, paid].includes(at - S.b.n)) out.push(bit(rest(m.p) + " below", "fb-ohlc fb-wide fb-soft"));
       if (!own) out.push(h("button", { class: "fb-x fb-unpin", type: "button", "aria-label": "Clear the pinned price", onclick: () => { setPin(null); canvas.focus(); } }, "×"));
       return out;
     }

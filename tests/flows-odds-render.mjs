@@ -19,8 +19,8 @@ const pct = (p) => (p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : Math.floor(100 * p + 
 let checks = 0, planted = 0;
 
 const [BASE, BASE_X] = ["card", "card-x"].map((k) => JSON.parse(fs.readFileSync(path.join(nightlyEmit(), "-" + k + "-AAPL.json"), "utf8")));
-function setting(name = "report") {
-  const w = world(name), card = copy(BASE);
+function setting(name = "report", more = {}) {
+  const w = world(name, more), card = copy(BASE);
   Object.assign(card, { ticker: NAME, sessionDate: "2026-12-18", generatedAt: "2026-12-18T21:40:00.000Z", engine: w.card.engine });
   card.panels = { ...card.panels, context: { ...(card.panels || {}).context, candles: w.card.panels.context.candles } };
   const cardX = { ...copy(BASE_X), ticker: NAME, vx: undefined, earnings: undefined, term: { ...copy(BASE_X).term, ...w.cardX.term } };
@@ -76,6 +76,7 @@ async function swipe(page, x, y, by) {
   await page.waitForTimeout(250);
   await cdp.detach();
 }
+const cross = (page) => page.evaluate(() => { const b = document.querySelector(".fb-unpin"), r = b.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2; let n = 0; for (let d = -30; d <= 30; d++) { const e = document.elementFromPoint(x, y + d); if (e && e.closest(".fb-unpin")) n++; } return n; });
 const beat = async (page, n = 4) => { for (let i = 0; i < n; i++) { await page.clock.runFor(100); await page.waitForTimeout(30); } };
 
 const facts = (page, points = []) => page.evaluate((pts) => {
@@ -132,6 +133,8 @@ async function battery(patch = {}, only = null) {
     const read = m.knots.find((k) => g.read.startsWith(day(k.expiry))), head = g.texts[g.texts.findIndex((t) => t.t === "Implied finish at or above") - 1];
     rule(size + ": AND THE READING SAYS THAT PRICE'S CHANCE ON THE DATE OVER THE COLUMN, WITH WHAT THE QUOTES ALLOW", !!read && !!head && head.t === day(read.expiry) && g.read.includes(pct(above(m, read.s, pin)) + " finish at or above, quotes ") && /quotes \d+( to \d+)?/.test(g.read), g.read + " | " + (head && head.t));
     if (size === "phone") {
+      const tall = await cross(w.page);
+      rule("phone: THE CROSS THAT LETS A PIN GO TAKES A FINGER", tall >= 24, tall + " px");
       const was = await address(w.page);
       await swipe(w.page, x, y, 170); await beat(w.page, 3);
       const now = await address(w.page);
@@ -171,6 +174,23 @@ async function battery(patch = {}, only = null) {
       rule(size + ": FOUR INDICATORS LEAVE THE COLUMN'S HEADING FREE", !!head && chips.length === 4 && chips.every((c) => c.r <= f.canvas.x + head.l - 3 || c.b <= f.canvas.y + head.y - 6 || c.t >= f.canvas.y + head.y + 6), JSON.stringify([head, f.canvas, chips]));
       await w.close();
     }
+  });
+
+  await run("dear", async () => {
+    const w = await open("desk", { patch, use: setting("report", { times: 10, step: 50 }) });
+    const line = () => w.page.evaluate(() => { const e = document.querySelector(".fb-read"), at = e.getBoundingClientRect(), c = document.querySelector(".fb-canvas").getBoundingClientRect(), head = window.__ink.find((t) => t.t === "Implied finish at or above"), all = [...e.children].map((n) => ({ t: n.textContent, b: n.getBoundingClientRect() })), own = all.filter((n) => n.b.width && n.b.top < at.top + 8); return { free: c.left + head.l, said: own.map((n) => n.t), right: Math.max(...own.map((n) => n.b.right)), lost: all.filter((n) => n.b.width && !own.includes(n)).length, out: all.filter((n) => !own.includes(n)).every((n) => { const hit = document.elementFromPoint((n.b.left + n.b.right) / 2, (n.b.top + n.b.bottom) / 2); return !hit || !e.contains(hit); }) }; });
+    const bar = await line();
+    if (SHOTS) await w.page.screenshot({ path: path.join(SHOTS, "dear.png") });
+    rule("dear: FOUR FIGURES BEFORE THE POINT DO NOT RUN THE LAST BAR'S READING INTO THE COLUMN'S HEADING", bar.right <= bar.free - 3 && bar.out && bar.said.length >= 6 && /^C1[34]\d\d\./.test(bar.said[4]) && /%\)$/.test(bar.said[5]), JSON.stringify(bar));
+    const f = await facts(w.page), c = f.canvas, X = (s) => c.x + f.X0 + (s - 0.5) * ((f.plot - f.X0) / (f.view.to - 260)), y = c.y + 0.3 * c.h;
+    await w.page.mouse.move(X(w.use.model.report.session), y); await beat(w.page, 4);
+    const over = await line();
+    rule("dear: NOR DOES A READING IN THE LIGHT, AND THE REPORT'S DAY IS STILL NAMED", over.right <= over.free - 3 && over.lost === 0 && over.said.some((t) => /finish at or above/.test(t)) && /^(report day|after the report)/.test(over.said.at(-1)), JSON.stringify(over));
+    await w.page.mouse.click(X(6), y); await w.page.mouse.move(4, 4); await beat(w.page, 6);
+    const held = await line();
+    rule("dear: NOR A PINNED ONE, AND ITS CROSS STAYS IN REACH", held.right <= held.free - 3 && held.lost === 0 && held.said.at(-1) === "×" && (await cross(w.page)) >= 24, JSON.stringify(held));
+    rule("dear: NOTHING FAILED", w.errors.length === 0, w.errors[0]);
+    await w.close();
   });
 
   await run("lack", async () => {
@@ -213,7 +233,7 @@ checks++;
 if (!ONLY) for (const [name, group, patch] of [
   ["the switch over Data on a phone", "phone", { "flows-lux-name.css": [["#ftGBarsCtl > .fb-picks { grid-row: 2; grid-column: 3 / -1; justify-self: end; }", "#ftGBarsCtl > .fb-picks { grid-row: 1; grid-column: 4; justify-self: end; }"]] }],
   ["a switch too small for a thumb", "phone", { "flows-lux-name.css": [["#ftGBarsCtl .fb-pick::after { inset: -4px 0 -8px; }", "#ftGBarsCtl .fb-pick::after { inset: 4px 0; }"]] }],
-  ["labels measured with another pen", "desk", { [PAGE]: [["own = canvas.getContext(\"2d\");", "own = document.createElement(\"canvas\").getContext(\"2d\");"], ["need = most(0) + 10 + most(1)", "need = most(0) + most(1)"], ["edge - most(1) - 10", "edge - most(1)"]] }],
+  ["labels measured with another pen", "desk", { [PAGE]: [["own = canvas.getContext(\"2d\");", "own = document.createElement(\"canvas\").getContext(\"2d\");"], ["Math.max(...names.map(wide)) + 10 + wing", "Math.max(...names.map(wide)) + wing"], ["edge - wing - 10", "edge - wing"]] }],
   ["a header that moves when the picture arrives", "late", { "flows-bars.css": [["justify-content: center; min-width: 22px; }", "justify-content: center; }"]] }],
   ["pressed and not pressed alike", "tablet", { "flows-lux-name.css": [[".ft-gbtn[aria-pressed=\"true\"] { background: var(--fill-2); color: var(--label-1); }", ".ft-gbtn[aria-pressed=\"true\"] { background: none; }"]] }],
   ["columns with dark between them", "desk", { [PAGE]: [["img.data[k + 3] = ", "img.data[k + 3] = c % 3 === 0 ? 0 : "]] }],
@@ -223,7 +243,10 @@ if (!ONLY) for (const [name, group, patch] of [
   ["a dim switch that says nothing to a finger", "lack", { "flows-bars.js": [["if (more) more.click(); else UI.announce(b.title);", "UI.announce(b.title);"]] }],
   ["a scroll taken for a tap", "phone", { "flows-bars.js": [["cut = e.type === \"pointercancel\"", "cut = false"]] }],
   ["a crosshair left where a finger pinned", "phone", { "flows-bars.js": [["S.cross = own ? null : {", "S.cross = {"]] }],
-  ["indicators under the column's heading", "legend", { "flows-bars.css": [["max-width: calc(100% - 172px);", ""]] }],
+  ["indicators under the column's heading", "legend", { "flows-bars.css": [[".fb-legend { max-width: calc(100% - 172px); }", ".fb-legend { }"]] }],
+  ["a long reading run into the column's heading", "dear", { "flows-bars.css": [["height: 1lh; row-gap: 14px; clip-path: inset(-6px -4px); max-width: calc(100% - 172px);", ""]] }],
+  ["what does not fit left standing on the chips", "dear", { "flows-bars.css": [["height: 1lh; row-gap: 14px; clip-path: inset(-6px -4px); max-width", "height: 1lh; max-width"]] }],
+  ["a cross cut to the height of its line", "phone", { "flows-lux-name.css": [["height: 1lh; clip-path: inset(-6px -4px); white-space: nowrap;", "height: 1lh; overflow: hidden; white-space: nowrap;"]] }],
   ["a record the first opening leaves out", "info", { [PAGE]: [["if (since && info.getAttribute(\"aria-expanded\") === \"true\") UI.openInfo(info);", ""]] }],
   ["a rail that reads without its date", "tablet", { "flows-ticker-glance.js": [["[F.day(st.chart.selRow().expiry)].concat(railParts(st.m, st.chart.selRow(), K))", "railParts(st.m, st.chart.selRow(), K)"]] }],
   ["the candles held back by a late file", "late", { "flows-bars.js": [["Promise.race([bring(first), new Promise((done) => setTimeout(done, GEO.WAIT))])", "bring(first)"]] }],
@@ -234,4 +257,4 @@ if (!ONLY) for (const [name, group, patch] of [
   assert.ok(found.length > 0, "PLANTED WRONG BUILD, " + name + ": no rule failed");
 }
 await browser.close();
-console.log(`✓ flows-odds-render: ${checks} battery over ${Object.keys(SIZE).length} sizes and six groups, ${planted} planted wrong builds each failed`);
+console.log(`✓ flows-odds-render: ${checks} battery over ${Object.keys(SIZE).length} sizes and seven groups, ${planted} planted wrong builds each failed`);

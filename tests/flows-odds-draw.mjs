@@ -214,7 +214,7 @@ async function battery(files = {}, only = null) {
     rule("ONE WITH NO CURVE IS NAMED, AND THE FIELD KEEPS ITS OWN", () => seen(r).when === day(horizonOf(m, null).expiry) && seen(r).all.includes("Dec 24: no sound curve") && r.events.filter((e) => e[0] === "ft:expiry").length === 3);
     const p = await open(w, { expiry: "2027-01-15", hash: "#l=A:t=SYA101;pin=150" }), said = () => p.events.filter((e) => e[0] === "ft:odds").at(-1)[1];
     await p.settle(30);
-    rule("A PRICE PINNED IN THE ADDRESS IS READ AT ONCE, WITH THE QUOTES' RANGE", () => { const g = wholeRange(rangeAt(w.bounds, "2027-01-15", 150 * Math.exp(-m.read.move), w.card.engine.expiries[1].forward.D)); return p.read() === `Jan 1518 sessions150.00${pct(above(m, 18, 150))} finish at or above, quotes ${g.lo} to ${g.hi}${100 - parseInt(pct(above(m, 18, 150)), 10)}% below×`; });
+    rule("A PRICE PINNED IN THE ADDRESS IS READ AT ONCE, WITH THE QUOTES' RANGE", () => { const g = wholeRange(rangeAt(w.bounds, "2027-01-15", 150 * Math.exp(-m.read.move), w.card.engine.expiries[1].forward.D)); return p.read() === `Jan 1518 sessions150.00${pct(above(m, 18, 150))} finish at or above, quotes ${g.lo} to ${g.hi}×`; });
     rule("AND EVERY EXPIRY'S CHIP TAKES ITS CHANCE", () => said().price === 150 && said().label === "Finish at or above 150.00" && JSON.stringify(said().said) === JSON.stringify({ "2026-12-31": chance(m, 8, 150), "2027-01-15": chance(m, 18, 150), "2027-02-19": chance(m, 41, 150) }));
     p.host.querySelector(".fb-unpin").fire("click"); await p.settle(20);
     rule("CLEARED, THE CHIPS GET THEIR DAYS BACK AND THE REST OF THE ADDRESS STAYS", () => said() === null && p.hash() === "#l=A:t=SYA101" && /^Dec 18, 2026O/.test(p.read()));
@@ -235,7 +235,7 @@ async function battery(files = {}, only = null) {
     rule("A PIN PAST THE LAST QUOTED STRIKE HAS NO CHANCE ANYWHERE", () => /past the last quoted strike×$/.test(far.read()) && far.events.filter((e) => e[0] === "ft:odds").at(-1)[1].said["2027-01-15"] === "—" && !/\d%/.test(far.read()));
     const other = world("skew"); other.bounds.at = "2026-12-18T20:39:00.000Z";
     const o = await open(other, { expiry: "2027-01-15", hash: "#pin=150" }); await o.settle(30);
-    rule("QUOTES OF ANOTHER MINUTE ARE NOT SET BESIDE THESE CURVES", () => /finish at or above\d+% below×$/.test(o.read()));
+    rule("QUOTES OF ANOTHER MINUTE ARE NOT SET BESIDE THESE CURVES", () => /finish at or above×$/.test(o.read()));
     const part = world("skew", { change: (c) => { c.engine.expiries[0].smile.kq = [-0.004, 0.004]; } }), mp = truth(part), t = await open(part, { expiry: "2027-01-15", hash: "#pin=150" }), told = () => t.events.filter((e) => e[0] === "ft:odds").at(-1)[1];
     rule("A CHIP WITH NO CHANCE HAS ITS REASON", () => told().said["2026-12-31"] === undefined && told().because["2026-12-31"] === "Its quotes do not reach across its own middle half." && told().because["2027-01-15"] === undefined && far.events.filter((e) => e[0] === "ft:odds").at(-1)[1].because["2027-01-15"] === "Past the last quoted strike.");
     await t.point(x(t, 8), 200); const over8 = t.read(); await t.point(x(t, 7), 200); const over7 = t.read();
