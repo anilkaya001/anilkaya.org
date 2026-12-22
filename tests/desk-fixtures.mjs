@@ -184,6 +184,11 @@ export async function openDesk(browser, { root = REPO, payloads = {}, query = ""
   return Object.assign(page, { asked });
 }
 
+export async function landed(page, selector) {
+  await page.waitForSelector(selector);
+  await page.evaluate((s) => Promise.all(document.querySelector(s).getAnimations().map((a) => a.finished.catch(() => null))), selector);
+}
+
 export async function showView(page, name) {
   const view = name === "smile" ? "smile" : "frontier";
   await page.evaluate((v) => { location.hash = "view=" + v; }, view);
