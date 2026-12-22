@@ -13,7 +13,7 @@ const EMIT = nightlyEmit(), NOW = Date.parse("2026-08-25T14:30:00.000Z"), at = (
 const rd = (key) => { const f = path.join(EMIT, "-" + key + ".json"); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
 const HTML = PAGES.designShell(PAGES.tickerPage({ username: "test", scenes: true, privateLens: true, research: true, design: true, bars: true }), true);
-const SIZE = { desk: [1440, 900], wide: [2560, 1440], tablet: [1024, 768], phone: [390, 844] };
+const SIZE = { desk: [1440, 900], wide: [2560, 1440], tablet: [1024, 768], narrow: [900, 820], phone: [390, 844] };
 
 const cite = (id, label, display) => ({ id, label, display, asOf: at(10), kind: id.split(".")[0], grade: 2 });
 const C = {
@@ -118,6 +118,14 @@ const lookFirst = (page) => page.evaluate(() => {
   const cards = all(".ftg-card").filter(shown);
   t(cards.length === (W >= 2000 ? 8 : 6), cards.length + " cards are drawn");
   for (const c of cards) { const n = c.querySelector("h3").textContent; t(c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth + 1, "the card " + n + " is cut"); t(c.querySelector("svg, .lx-fam"), "the card " + n + " has no picture"); }
+  for (const c of cards) {
+    const n = c.querySelector("h3").textContent, o = box(c), words = all("svg text", c).filter(shown).map((x) => [x.textContent, box(x)]);
+    for (const [w, b] of words) t(b.left >= o.left - 0.5 && b.right <= o.right + 0.5, "a label of the card " + n + " is cut: " + w);
+    words.forEach(([w, a], i) => { for (const [v, b] of words.slice(i + 1)) t(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 3 || b.bottom <= a.top + 3, "two labels of the card " + n + " meet: " + w + " and " + v); });
+  }
+  const me = box(document.querySelector(".ft-id")), tools = all("#fxBar > *:not(.fx-bar-sp)").filter(shown).map(box).filter((b) => b.left > me.left + 60), heads = all(".ftg-rh").filter(shown).map(box);
+  if (!phone) t(tools.length > 2 && tools.every((b) => b.left >= me.right), "the name's line runs under the toolbar by " + Math.round(me.right - Math.min(...tools.map((b) => b.left))) + " px");
+  t(heads.every((a, i) => heads.slice(i + 1).every((b) => a.right + 4 <= b.left || b.right + 4 <= a.left)), "the two headings of the strike rail meet");
   t(!/\bundefined\b|\bNaN\b|\bnull\b|Infinity|\[object/.test(document.body.innerText), "a broken value is printed");
   return bad;
 });
@@ -225,6 +233,7 @@ const clean = async (name, run) => { if (ONLY && !ONLY.test(name)) return; asser
 await clean("first screen, desk", () => first("desk"));
 await clean("first screen, wide", () => first("wide"));
 await clean("first screen, tablet", () => first("tablet"));
+await clean("first screen, narrow", () => first("narrow"));
 await clean("first screen, phone", () => first("phone"));
 await clean("every sheet, desk", () => dock("desk", { keys: true }));
 await clean("every sheet, tablet", () => dock("tablet"));
@@ -241,6 +250,9 @@ await clean("an expiry on a phone", () => expiry("phone"));
 const NAME = "flows-lux-name.js", SHEETS = "flows-lux-sheets.js", WALLJS = "flows-lux-wall.js", TICKER = "flows-ticker.js", GLANCE = "flows-ticker-glance.js", CSS = "flows-lux-name.css";
 const WRONG = [
   ["labels of the strip are never shortened", /word of the strip is cut/, NAME, "for (let k = -1; open.length && k < 2; k++) {", "for (let k = 2; open.length && k < 2; k++) {", (o) => first("tablet", o)],
+  ["the name's line is not fitted to its bar", /under the toolbar/, NAME, "for (const k of [\"1\", \"2\", \"3\"]) {", "for (const k of []) {", (o) => first("narrow", o)],
+  ["the rail says its date twice whatever its room", /headings of the strike rail meet/, GLANCE, "meet ? \"Gamma\" : gHead", "gHead", (o) => first("narrow", o)],
+  ["the year's two ends are named whatever their room", /labels of the card Range meet/, NAME, "if (x1 - 6 - 22 > IN + 42 + 8) text(", "if (true) text(", (o) => first("narrow", o)],
   ["the reading is not fitted to its rail", /past its rail/, NAME, "if (over()) {\n      says.forEach(", "if (false) {\n      says.forEach(", (o) => first("desk", o)],
   ["figures are cited by number", /by letters/, TICKER, "UI.luxName ? UI.luxName.runs(list) : list.join(\" \")", "list.join(\" \")", (o) => first("desk", o)],
   ["a claim is made twice", /said twice/, NAME, "choose(once(items),", "choose(items,", (o) => first("wide", o)],

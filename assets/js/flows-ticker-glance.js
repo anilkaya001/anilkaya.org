@@ -905,8 +905,9 @@
     const out = { cx, far, up: null, dn: null };
     if (!L.cdl) s("line", { x1: cx, x2: cx, y1: top, y2: plotB, class: "ftg-xc" }, G.cur);
     const gHead = (R.gW >= 120 ? "Gamma by strike" : "Gamma") + MID + F.day(row.expiry);
-    s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", "data-live": row.live ? "1" : null, text: row.live && textW(gHead + MID + "live") <= R.gW ? gHead + MID + "live" : gHead }, G.rail);
-    s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) }, G.rail);
+    const sHead = (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry), meet = (textW(gHead) + textW(sHead)) / 2 + 8 > (R.s0 + R.s1 - R.g0 - R.g1) / 2;
+    s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", "data-live": row.live ? "1" : null, text: row.live && textW(gHead + MID + "live") <= R.gW ? gHead + MID + "live" : meet ? "Gamma" : gHead }, G.rail);
+    s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: sHead }, G.rail);
     if (row.sd !== null && S !== null) {
       const up = S * Math.exp(row.sd), dn = S * Math.exp(-row.sd);
       out.up = up; out.dn = dn;

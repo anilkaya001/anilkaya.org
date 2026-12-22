@@ -455,6 +455,14 @@
     return list;
   };
 
+  const seats = (list, W) => {
+    list.sort((a, b) => a.x - b.x);
+    for (const g of list) { g.w = g.t.length * 6; g.at = bound(g.x - g.w / 2, IN, W - IN - g.w); }
+    for (let i = 1; i < list.length; i++) list[i].at = Math.min(Math.max(list[i].at, list[i - 1].at + list[i - 1].w + 8), W - IN - list[i].w);
+    for (let i = list.length - 2; i >= 0; i--) list[i].at = Math.min(list[i].at, list[i + 1].at - 8 - list[i].w);
+    return list;
+  };
+
   function berth(pts, y, w, W, H) {
     let best = null;
     for (const off of [-15, 4, 18, -29, 32]) for (const x of [IN, (W - w) / 2, W - IN - w]) {
@@ -602,7 +610,7 @@
       point(svg, e[0], e[1], { r: 2.2, k: 1 });
       for (const g of apart([{ y: Y(hi) + 4, t: F.px(hi, hi < 20 ? 1 : 0), c: "lx-tx-3" }, { y: Y(now) + 4, t: F.px(now, now < 20 ? 1 : 0), c: "lx-tx-1" }, { y: Y(lo) + 4, t: F.px(lo, lo < 20 ? 1 : 0), c: "lx-tx-3" }], 13, 10, H - FOOT)) text(svg, W - IN, g.y, g.t, g.c, "end");
       const { day } = bars(card), from = day.slice(-cs.length)[0];
-      if (from) { text(svg, IN, H - 4, F.day(from).slice(0, 3) + " \u2019" + String(from).slice(2, 4)); text(svg, x1 - 6, H - 4, F.day(card.sessionDate).slice(0, 3), null, "end"); }
+      if (from) { text(svg, IN, H - 4, F.day(from).slice(0, 3) + " \u2019" + String(from).slice(2, 4)); if (x1 - 6 - 22 > IN + 42 + 8) text(svg, x1 - 6, H - 4, F.day(card.sessionDate).slice(0, 3), null, "end"); }
     });
   }
 
@@ -625,9 +633,7 @@
       point(svg, x, Y(c.at), { r: 2.4, k: 1 });
       const list = [{ x, t: F.px(c.spot, c.spot < 20 ? 2 : 0), c: "lx-tx-1" }];
       if (num(c.flip) !== null && c.flip > p.x[0] && c.flip < p.x[p.x.length - 1]) { const fx = X(c.flip); s("path", { class: "ln-flip", d: `M${f1(fx)} ${zero - 5}V${zero + 5}` }, svg); list.push({ x: fx, t: "flip " + F.px(c.flip, c.flip < 20 ? 2 : 0), c: "ln-tx-flip" }); }
-      list.sort((a, b) => a.x - b.x);
-      const tight = list.length > 1 && list[1].x - list[0].x < 66;
-      list.forEach((g, i) => text(svg, bound(g.x, IN, W - IN), H - 4, g.t, g.c, list.length === 1 ? "middle" : tight ? (i ? "start" : "end") : g.x < 40 ? "start" : g.x > W - 40 ? "end" : "middle"));
+      for (const g of seats(list, W)) text(svg, g.at, H - 4, g.t, g.c);
     });
   }
 
@@ -759,7 +765,7 @@
     if (!idEl || !gap) return;
     delete idEl.dataset.tight;
     const g = gap.getBoundingClientRect(), fixed = getComputedStyle(idEl).position === "fixed", was = parseFloat(gap.style.marginLeft) || 0;
-    if (fixed && idEl.getBoundingClientRect().right + 12 > g.right) idEl.dataset.tight = "";
+    if (fixed) for (const k of ["1", "2", "3"]) { if (idEl.getBoundingClientRect().right + 12 <= g.right) break; idEl.dataset.tight = k; }
     const a = idEl.getBoundingClientRect();
     const want = fixed ? bound(Math.round(a.right + 16 - g.left + was), 0, Math.floor(g.right - g.left + was)) : 0;
     if (want !== was) gap.style.marginLeft = want ? want + "px" : "";
