@@ -113,6 +113,7 @@ function formulas(press, course, maths) {
   }
   for (const [key, f] of Object.entries(maths.formulas)) {
     if (!used.has(key)) wrong.push(`nobody uses the formula ${key}`);
+    if (!press.nested(f.svg)) wrong.push(`the drawing of ${key} is not well nested: a browser drops what follows`);
     const own = press.glyphsIn(f.svg);
     for (const id of own) { glyphs.add(id); if (!maths.glyphs[id]) wrong.push(`${key} draws with ${id}, which has no outline`); }
     if ((f.svg.match(/<use /g) || []).length === 1 && !/ (?:x|y|transform)="/.test(f.svg.replace(/^<g transform="scale\(1 -1\)">/, "")) && own.length === 1 && !/<path/.test(f.svg)) {
@@ -145,6 +146,14 @@ for (const course of COURSES) clean(spoiled(P, [...stagesOf(course), ...course.s
   clean(formulas(P, course, P.loadMaths(path.join(dir, "maths.json"))), "its formulas stand");
   clean([...P.stale(dir, stages).map((stage) => stage.id), ...P.unseen(course, P.loadProof(dir)).map((ref) => ref.key)], "its python ran and its references were looked up");
 }
+function crossed(press) {
+  const wrong = [], { dir, files } = madeUp(), { course } = press.readCourse(files, dir), text = files[path.join(dir, "maths.json")], bent = text.replaceAll("</svg></g>", "</g></svg>");
+  if (bent === text || formulas(press, course, press.readMaths(text)).length) wrong.push("the made-up course has no stretched arrow, or its formulas do not stand");
+  if (!formulas(press, course, JSON.parse(bent)).some((row) => /not well nested/.test(row))) wrong.push("a drawing whose frames are crossed passes, and a browser drops what follows them");
+  if (press.writeMaths(press.readMaths(bent.replace(", frames 2", ""))) !== text) wrong.push("a file of the press that crossed its frames is not put right when it is read");
+  return wrong;
+}
+clean(crossed(P), "every drawing is well nested, and an older file is put right when it is read");
 
 const COMPOSED = [
   ["A **mean** is *one* number and `y < 3`.", "<p>A <strong>mean</strong> is <em>one</em> number and <code>y &lt; 3</code>.</p>", "A mean is one number and y < 3."],
@@ -382,7 +391,7 @@ clean(pins(P), "an old lesson cannot go, move, change its type, its points or it
   const at = path.join(scratch("check"), "madeup"), run = (...args) => { const got = spawnSync(process.execPath, [path.join(ROOT, "scripts/lab/check.mjs"), at, ...args], { encoding: "utf8", env: { ...process.env, LAB_PYTHON: "" } }); return { status: got.status, out: got.stdout + got.stderr }; };
   cpSync(path.join(FIXTURES, "madeup"), at, { recursive: true });
   const kept = readFileSync(path.join(at, "maths.json"), "utf8"), right = run();
-  same([right.status, /nothing to repair: 2 modules, 12 stages, 42 formulas/.test(right.out)], [0, true], `check.mjs is silent about a course that is right: ${right.out}`);
+  same([right.status, /nothing to repair: 2 modules, 12 stages, 43 formulas/.test(right.out)], [0, true], `check.mjs is silent about a course that is right: ${right.out}`);
   same(readFileSync(path.join(at, "maths.json"), "utf8"), kept, "and leaves its formulas as they were");
   ok(/no python here|LAB_PYTHON/.test(run("--run", "--all").out), "without the lab's Python it says what is missing and where it is looked for");
   const file = path.join(at, "01-madeup-mean.md");
@@ -468,6 +477,8 @@ const PLANTED = [
   ["a lesson leads to the star beside its own", "build.mjs", [["skillById.get(e.skillIds[0]).order)", "skillById.get(e.skillIds[0]).order + 1)"]], grows],
   ["a check block may change unseen", "prove.mjs", [["stage.solution?.v, checks,", "stage.solution?.v,"]], proofs],
   ["the reach of a dial may change unseen", "prove.mjs", [["[name, min, max, step, value]", "[name]"]], proofs],
+  ["a crossed frame passes", "maths-file.mjs", [["if (open.pop() !== m[2]) return false;", "open.pop();"]], crossed],
+  ["an older file stays crossed", "maths-file.mjs", [['if (!nested(f.svg)) f.svg =', "if (false) f.svg ="]], crossed],
   ["a torn proof takes the last side", "prove.mjs", [["if (own) proof.stages[stage.id] = own;", ""]], mended],
   ["a torn maths.json keeps its outlines alone", "maths-file.mjs", [['formulas: Object.fromEntries(rows.filter(([, value]) => typeof value === "object"))', "formulas: {}"]], mended],
   ["any title will do", "refs.mjs", [['else if (same === "other") wrong.push(', 'else if (same === "never") wrong.push(']], looked],

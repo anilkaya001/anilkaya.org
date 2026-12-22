@@ -47,7 +47,7 @@ const all = [...stages, ...course.skills.flatMap((s) => s.variants)];
 const wanted = all.flatMap((stage) => formulasOf(stage).map((f) => ({ ...f, file: stage.file })));
 const set = await setMissing(maths, wanted, (f, text) => problems.push({ file: f.file, line: f.n, text }));
 if (set.waiting) notes.push(`${set.waiting} formulas wait to be set: npm ci --prefix scripts/lab/typeset`);
-for (const stage of picked) problems.push(...formulaWidths(stage, maths, mathsKey));
+for (const stage of picked) { const got = formulaWidths(stage, maths, mathsKey); problems.push(...got.problems); if (!isMoved(course.id, stage)) advice.push(...got.advice); }
 if (!problems.some((p) => /never closes|does not open/.test(p.text))) {
   const keep = new Set(wanted.map((f) => mathsKey(f.tex, f.display)));
   for (const key of Object.keys(maths.formulas)) if (!keep.has(key)) delete maths.formulas[key];

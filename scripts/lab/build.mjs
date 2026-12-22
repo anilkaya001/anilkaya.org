@@ -127,7 +127,7 @@ export function build({ courses, paths, scripts, pages = {}, ideas = [], cap = M
     return at === undefined ? `/lab/${m[1]}/` : `/lab/${m[1]}/#s${at}`;
   };
 
-  const skills = courses.flatMap((c) => c.skills.map((s, i) => ({ id: s.id, courseId: c.id, order: i + 1, title: s.title, practice: s.practice, diagnostic: s.diagnostic, risk: s.risk })));
+  const skills = courses.flatMap((c) => c.skills.map((s, i) => ({ id: s.id, courseId: c.id, order: i + 1, title: s.title, practice: s.practice, diagnostic: s.diagnostic, risk: s.risk, ...(s.after && String(s.after) !== String(i ? c.skills[i - 1].id : "") ? { after: s.after } : {}) })));
   const skillById = new Map(skills.map((s) => [s.id, s]));
   const graph = skillGraph(courses, skills);
   files.set("assets/data/skill-graph.json", json({ schemaVersion: 1, skills: graph }));
