@@ -156,7 +156,7 @@ const readBack = (t, picked, model, asked) => ({ t, touch: Boolean(asked && aske
 
 export function smileLook(card, { ticker: t, when = null } = {}, { cardX = null, strips = null, quotes = null, now = null, today = null } = {}) {
   if (!card || !card.engine) return missing(t);
-  const at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: quoteOf(card, strips, t, { bars: 2, now }), now }), picked = why ? { why } : pickDay(model, when, { t, today });
+  const at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: quoteOf(card, strips, t, { bars: 2, now }), now }), picked = why ? { why } : pickDay(model, when, { t, today, report: reportOf(cardX) });
   if (picked.why) return nothing(picked.why);
   if (picked.joined) return nothing("No option of " + t + " expires on " + shortDay(picked.day) + ", so no smile is drawn for it.");
   const e = engineAt(card, picked.day), slice = e && sliceFromSummary(e), kq = e && Array.isArray(e.smile.kq) && fin(e.smile.kq[0]) !== null && fin(e.smile.kq[1]) !== null ? e.smile.kq : null;
@@ -171,6 +171,8 @@ export function smileLook(card, { ticker: t, when = null } = {}, { cardX = null,
     line: steep ? "A 25-delta put carries " + points(Math.abs(rr)) + " volatility points " + (rr >= 0 ? "more" : "less") + " than the call." : t + "'s " + on + " volatility was " + pct(atm) + " at the money." }) };
 }
 
+export const reportOf = (cardX) => (cardX && cardX.earnings && cardX.earnings.next) || null;
+
 const sidesOf = { above: "above", below: "below", between: "between", outside: "outside", touch: "touch" };
 
 export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes = null, now = null, today = null } = {}) {
@@ -178,7 +180,7 @@ export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes 
   if (!card || !card.engine) return missing(t);
   const q = quoteOf(card, strips, t, { bars: 2, now }), at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: q, now });
   if (why) return nothing(why + " No chance is read for " + t + ".");
-  const picked = pickDay(model, call.when || null, { t, today });
+  const picked = pickDay(model, call.when || null, { t, today, report: reportOf(cardX) });
   if (picked.why) return nothing(picked.why);
   const s = picked.s, S = spotAt(model, s), asked = askedOf(call, S, q.chg > -1 ? q.px / (1 + q.chg) : null), day = dayOf(card.sessionDate), on = shortDay(picked.day);
   if (!asked) return nothing("That price could not be read for " + t + ".");
@@ -194,7 +196,8 @@ export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes 
       : chanceLine(p, event, on, loose || asked.kind === "touch", leads ? range : null);
   const second = leads ? " The fitted curve says " + text + "." : asked.kind === "touch" && finish && !asked.stay ? " Finishing " + (asked.k > S ? "above" : "below") + " it is " + chanceText(finish) + "." : "";
   const beyond = Boolean(kq) && marks.some((x) => x < kq[0] * 0.995 || x > kq[1] * 1.005), end = beyond ? strikeOf(round(marks.some((x) => x > kq[1]) ? kq[1] : kq[0], 0)) : null;
-  const notes = [beyond ? "Quotes for that day end near " + end + ", so the chance is a bound." : null, picked.joined ? "No option expires that day; it is read between " + (picked.joined[0] ? shortDay(picked.joined[0]) + " and " + shortDay(picked.joined[1]) : "now and " + shortDay(picked.joined[1])) + "." : null, asked.kind === "touch" ? "Touching is a reflection of the same curve; finishing is read from it." : null].filter(Boolean);
+  const rep = call.when && call.when.kind === "report" ? reportOf(cardX) : null;
+  const notes = [rep && dayOf(rep.d) ? "Its report is dated " + shortDay(rep.d) + "; this is the " + (call.when.how === "before" ? "last curve before it." : "first curve past it.") : null, beyond ? "Quotes for that day end near " + end + ", so the chance is a bound." : null, picked.joined ? "No option expires that day; it is read between " + (picked.joined[0] ? shortDay(picked.joined[0]) + " and " + shortDay(picked.joined[1]) : "now and " + shortDay(picked.joined[1])) + "." : null, asked.kind === "touch" ? "Touching is a reflection of the same curve; finishing is read from it." : null].filter(Boolean);
   const carried = Math.abs(model.ok ? model.read.move : 1) < 5e-5 ? "" : ", carried from the " + shortDay(day) + " curves to " + price(S), facts = [], place = asked.kind === "either" ? "odds.above" : asked.kind === "touch" ? "touch" : "odds";
   if (p) facts.push(fact(id + "/" + (marks.join("-") || "where") + "/" + asked.kind, "The market-implied chance that " + event + (asked.pct && asked.lo !== null ? ", " + (asked.kind === "between" ? "from " : "outside ") + strikeOf(round(asked.lo, 2)) + " to " + strikeOf(round(asked.hi, 2)) + "," : "") + " is " + text + (asked.kind === "either" ? ", and below it " + rest(p[0]) : "") + carried + ".", "card", at, [t], [put(t, place, text, asked.kind === "touch" ? "chance of touching it on the way" : "market-implied chance", { v: exact ? (p[0] + p[1]) / 2 : null, side: asked.stay ? null : asked.kind === "either" ? "above" : sidesOf[asked.kind] }), asked.kind === "either" ? put(t, "odds.below", rest(p[0]), "market-implied chance of finishing below", { v: 1 - p[0], side: "below" }) : null, K === null ? null : put(t, "asked", K, "the price asked about", { v: asked.k }), asked.lo === null ? null : put(t, "asked.lo", strikeOf(round(asked.lo, 2)), "the lower price asked about", { v: asked.lo }), asked.hi === null ? null : put(t, "asked.hi", strikeOf(round(asked.hi, 2)), "the upper price asked about", { v: asked.hi })]));
   if (finish && !asked.stay) facts.push(fact(id + "/finish", "The chance of finishing " + (asked.k > S ? "above " : "below ") + K + " is " + chanceText(finish) + "; touching on the way is likelier than finishing there.", "card", at, [t], [put(t, "odds", chanceText(finish), "chance of finishing past it", { v: finish[0], side: asked.k > S ? "above" : "below" })]));

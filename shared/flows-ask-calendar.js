@@ -15,36 +15,47 @@ function slotsOf(events) {
 const spanOf = (when) => { const from = dayOf(when && when.from), to = dayOf(when && when.to); return from && to ? { from, to } : null; };
 export const spanSaid = (s) => (s.from === s.to ? "on " + shortDay(s.to) : "from " + shortDay(s.from) + " to " + shortDay(s.to));
 
-export function reportRows(universe, { days = 5, when = null } = {}) {
-  const ed = universeOk(universe) ? columnOf(universe, "ed") : null, mcap = universeOk(universe) ? columnOf(universe, "mcap") : null, base = dayOf(universe && universe.sessionDate), span = spanOf(when), out = [], dates = new Map();
+export function reportRows(universe, { days = 5, when = null, sector = null } = {}) {
+  const ed = universeOk(universe) ? columnOf(universe, "ed") : null, mcap = universeOk(universe) ? columnOf(universe, "mcap") : null, base = dayOf(universe && universe.sessionDate), span = spanOf(when), out = [], dates = new Map(), si = sector && universe && Array.isArray(universe.sectors) ? universe.sectors.indexOf(sector) : -1;
   if (!ed || !base) return null;
   const dateOf = (n) => { if (!dates.has(n)) dates.set(n, n === 0 ? base : addSessions(base, n)); return dates.get(n); };
   for (let i = 0; i < universe.t.length; i++) {
     const n = ed[i];
-    if (!Number.isInteger(n) || n < 0 || (!span && n > days)) continue;
+    if (!Number.isInteger(n) || n < 0 || (!span && n > days) || (sector && (si < 0 || !Array.isArray(universe.sec) || universe.sec[i] !== si))) continue;
     const d = dateOf(n);
     if (d && (!span || (d >= span.from && d <= span.to))) out.push({ t: universe.t[i], n, d, m: mcap ? fin(mcap[i]) : null });
   }
   return { base, span, rows: out.sort((a, b) => ((b.m ?? -1) - (a.m ?? -1)) || (a.t < b.t ? -1 : 1)) };
 }
 
-export function reportsView(universe, { days = 5, when = null } = {}, { events = null } = {}) {
-  const got = reportRows(universe, { days, when });
+const slotOf = (universe, slots, x, base) => { const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, x.t, x.n), ahead = Array.isArray(universe.ahead) ? universe.ahead : [], before = x.n === 0 ? null : x.n === 1 ? base : dayOf(ahead[x.n - 2]); return later !== null ? "unst" : slots.get(x.t + "|" + x.d) === "bmo" ? "bmo" : before && slots.get(x.t + "|" + before) === "amc" ? "amc" : ""; };
+
+export function timedRows(universe, call, events) {
+  const got = reportRows(universe, call);
+  if (!got || (call.time !== "bmo" && call.time !== "amc")) return got;
+  const slots = slotsOf(events);
+  return { ...got, all: got.rows.length, rows: got.rows.filter((x) => slotOf(universe, slots, x, got.base) === call.time) };
+}
+
+const TIMED = Object.freeze({ bmo: " before the open", amc: " after the close" });
+
+export function reportsView(universe, { days = 5, when = null, sector = null, time = null } = {}, { events = null } = {}) {
+  const got = timedRows(universe, { days, when, sector, time }, events);
   if (!got) return null;
   const { base, span, rows } = got, ahead = Array.isArray(universe.ahead) ? universe.ahead.map(dayOf) : [], slots = slotsOf(events), near = [];
-  const slot = (x) => { const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, x.t, x.n), before = x.n === 0 ? null : x.n === 1 ? base : ahead[x.n - 2]; return later !== null ? "unst" : slots.get(x.t + "|" + x.d) === "bmo" ? "bmo" : before && slots.get(x.t + "|" + before) === "amc" ? "amc" : ""; };
+  const slot = (x) => slotOf(universe, slots, x, base), of = (sector ? " in " + sector : "") + (TIMED[time] || "");
   const row = (x) => [x.t, x.m === null ? null : Math.round(x.m), null, slot(x)];
   for (let n = 0; n <= Math.min(span ? ahead.length : days, ahead.length); n++) {
     const d = n === 0 ? base : ahead[n - 1], names = rows.filter((x) => x.n === n);
     if (!d || (n === 0 && !names.length) || (span && (d < span.from || d > span.to))) continue;
     near.push({ d, n: names.length, rows: names.slice(0, VIEW.perDay).map(row) });
   }
-  const held = new Set(near.map((c) => c.d)), beyond = (span ? rows : rows.length < 12 ? reportRows(universe, { days: Number.isInteger(universe.hz) ? universe.hz : HORIZON_SESSIONS }).rows : []).filter((x) => !held.has(x.d) && x.m !== null).slice(0, span && !near.length ? VIEW.rank : 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, x.d, Math.round(x.m), null]);
+  const held = new Set(near.map((c) => c.d)), beyond = (span ? rows : rows.length < 12 && !TIMED[time] ? reportRows(universe, { sector, days: Number.isInteger(universe.hz) ? universe.hz : HORIZON_SESSIONS }).rows : []).filter((x) => !held.has(x.d) && x.m !== null).slice(0, span && !near.length ? VIEW.rank : 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, x.d, Math.round(x.m), null]);
   const first = rows[0], n = rows.length;
   if (!near.length && !beyond.length && !span) return null;
-  return envelope("reports", span ? "Reports trading " + spanSaid(span) : "Reports trading in the next " + count(days, "session"), { at: str(universe.generatedAt), session: base, sub: count(n, "name") + ", largest first", open: [["EARN", null]],
-    days: near, total: n, later: beyond, span, note: "Each name sits on the session that trades its report.",
-    line: first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : "No screened name trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session")) + "." });
+  return envelope("reports", (sector ? sector + " reports" : "Reports") + (TIMED[time] || "") + ", " + (span ? spanSaid(span) : "next " + count(days, "session")), { at: str(universe.generatedAt), session: base, sub: count(n, "name") + ", largest first", open: [["EARN", null]],
+    days: near, total: n, later: beyond, span, note: TIMED[time] ? "Names whose time is not stated are left out." : "Each name sits on the session that trades its report.",
+    line: first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session")) + "." });
 }
 
 const RELEASE = Object.freeze({
