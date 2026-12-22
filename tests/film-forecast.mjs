@@ -58,7 +58,7 @@ function judge(own, t) {
     for (const [x, c] of by) { const h = (x - x0) / pitch, a = P.ahead(d.f, d.end, h), m = c[1] / c[0], sd = Math.sqrt(c[2] / c[0] - m * m); if (Math.round(h * 8) % 24 === 0) t(Math.abs(m - a.mean) < 0.02 && Math.abs(sd / a.sd - 0.99) < 0.03, `${size}: the light ${h.toFixed(1)} days ahead is brightest at the forecast and as wide as its error`); }
   }
   {
-    const n = P.MAY, wide = P.FAN + 1, ends = Array.from({ length: n }, (_, i) => d.may[i * wide + P.FAN]), sd = P.ahead(d.f, 0, P.FAN).sd, m = ends.reduce((a, v) => a + v, 0) / n, s = Math.sqrt(ends.reduce((a, v) => a + (v - m) ** 2, 0) / (n - 1));
+    const n = P.MAY, ends = d.may.map((path) => path[P.FAN]), sd = P.ahead(d.f, 0, P.FAN).sd, m = ends.reduce((a, v) => a + v, 0) / n, s = Math.sqrt(ends.reduce((a, v) => a + (v - m) ** 2, 0) / (n - 1));
     t(Math.abs(m) < 3 * sd / Math.sqrt(n) && s > 0.65 * sd && s < 1.4 * sd, "the thirty-six futures spread as the model says");
   }
 
@@ -89,7 +89,7 @@ function judge(own, t) {
 
 prove(FILM, judge, [
   ["autocorrelation without the average taken out", "s += (y[t] - mu) * (y[t - k] - mu);", "s += y[t] * y[t - k];"],
-  ["each autocovariance over its own count", "c[k] = s / n; }", "c[k] = s / (n - k); }"],
+  ["each autocovariance over its own count", "c[k] = s / n;", "c[k] = s / (n - k);"],
   ["a forecast that has seen the day it forecasts", "ahead(fit(y, n), y[n - 1], 1)", "ahead(fit(y, n + 1), y[n - 1], 1)"],
   ["a forecast made from the day itself", "ahead(fit(y, n), y[n - 1], 1)", "ahead(fit(y, n), y[n], 1)"],
   ["one fit for all hundred days", "ahead(fit(y, n), y[n - 1], 1)", "ahead(fit(y, DAYS), y[n - 1], 1)"],
@@ -106,7 +106,7 @@ prove(FILM, judge, [
   ["a memory that stops before the last bar", "drive: { lag: [[1400, 1], [5000, LAGS, \"line\"]] }", "drive: { lag: [[1400, 1], [5000, LAGS - 1, \"line\"]] }"],
   ["light as wide at every distance", "const y0 = Y(a.mean + z0 * a.sd), y1 = Y(a.mean + z1 * a.sd),", "const y0 = Y(a.mean + z0 * one), y1 = Y(a.mean + z1 * one),"],
   ["today printed as tomorrow", "figure: (s) => ({ text: signed(s.y[DAYS], 1), tone: s.inside", "figure: (s) => ({ text: signed(s.y[DAYS - 1], 1), tone: s.inside"],
-  ["ranges drawn at one width", "const r = s.z * s.p.sd[i]; p.mark(", "const r = s.z * s.p.sd[0]; p.mark("],
+  ["ranges drawn at one width", "const r = s.z * s.p.sd[i];", "const r = s.z * s.p.sd[0];"],
   ["a finger that lifts today by half", "of: (x, y, s, b) => (b.y + b.h / 2 - y) / (b.h / 2) * s.top,", "of: (x, y, s, b) => (b.y + b.h / 2 - y) / b.h * s.top,"],
   ["a word above its picture", "c.y, \"each day\");", "c.y - 2, \"each day\");"],
   ["a sample chosen by hand", "SEED = \"forecast-205\"", "SEED = \"forecast-3\""],

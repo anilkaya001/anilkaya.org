@@ -130,6 +130,29 @@ async function editor(edits) {
   } finally { await close(); }
 }
 
+async function result(edits) {
+  const desk = await open(course("foundations", 2), { edits });
+  try {
+    ok(await desk.page.locator(".stage__guide .stage__out").count() === 1 && await desk.page.locator(".cell .cell__out").count() === 0, "a lesson that only prints has its result on the reader's page, not under the editor");
+    await desk.page.locator(".cell__editor").fill('print("one")'); await desk.page.locator(".cell__run").click();
+    await desk.page.waitForFunction(() => document.querySelector(".stage__out .cell__stream")?.textContent.trim() === "one");
+    ok(await desk.page.evaluate(() => { const r = document.querySelector(".stage__out").getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }), "and it is on the screen when the run ends");
+    await desk.page.locator(".cell__editor").fill("a = 1"); await desk.page.locator(".cell__run").click();
+    await desk.page.waitForFunction(() => /printed nothing/.test(document.querySelector(".stage__out").textContent));
+    ok(true, "a run without output says so");
+    same(desk.errors, [], "a result raises no error");
+  } finally { await desk.close(); }
+  const phone = await open(course("ols", 1), { edits, width: 390, height: 844, touch: true });
+  try {
+    await phone.page.locator(".cell__editor").fill('print("one")\n' + "a = 1\n".repeat(40)); await phone.page.locator(".cell__run").click();
+    await phone.page.locator(".cell__way").waitFor();
+    await phone.page.locator(".cell__way").click();
+    await phone.page.waitForFunction(() => { const r = document.querySelector(".cell__stream").getBoundingClientRect(); return r.top > 40 && r.top < innerHeight - 80; });
+    same(await phone.page.locator(".cell__way").count(), 0, "one button leads to a result below the fold, and goes when it is there");
+    same(phone.errors, [], "the way to a result raises no error");
+  } finally { await phone.close(); }
+}
+
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 50" onload="window.__bad=1"><script>window.__bad=2</script><defs><path id="dot" d="M0 0L1 1"/><path id="spare" d="M0 0"/></defs><foreignObject><div>x</div></foreignObject><a href="javascript:window.__bad=3"><path d="M0 0L5 5"/></a><path d="M0 0L9 9" style="stroke: #8dbbff; background: url(https://evil.test/x)" onclick="window.__bad=4"/><path d="M1 1L2 2" style="fill: none; stroke: #8dbbff"/><use xlink:href="#dot" x="3" y="4"/><use xlink:href="https://evil.test/a.svg#b"/><image xlink:href="https://evil.test/p.png"/></svg>';
 async function figures(edits) {
   const { page, errors, close } = await open(course("ols", 1), { edits });
@@ -221,9 +244,11 @@ async function long(edits) {
     await page.locator("#cNext").click(); await at(page, "2 / 20");
     ok(/slope 0\.84/.test(await page.locator(".cell__stream").innerText()) && await page.evaluate(() => window.__runs.length) === 0, "a first result stands before Python has started");
     ok(await page.locator(".stage__after").isHidden(), "the words after a run wait for the run");
+    await page.getByLabel("Your guess, before you run it").fill("about <b>one</b>");
     await page.locator(".cell__editor").fill('print("x")'); await page.locator(".cell__run").click();
     await page.locator(".stage__after").waitFor();
     ok(/Now you know why/.test(await page.locator(".stage__after").innerText()), "and come once it has ended");
+    same([await page.locator(".guess__said").innerText().then((text) => text.replace(/[\u201c\u201d"]/g, "")), await page.locator(".guess").count()], ["You said: about <b>one</b>", 0], "with what the reader expected, as text");
     await page.goto(HOST + course("ols", 3)); await page.reload(); await at(page, "4 / 20");
     await page.locator(".quiz__hint").click(); await page.locator(".quiz__hint").click();
     same(await page.locator(".quiz__feedback").innerText(), "Second.", "hints come one by one");
@@ -236,10 +261,17 @@ async function long(edits) {
   } finally { await close(); }
 }
 
+const TALL = () => { const payload = JSON.parse(read("assets/data/courses/var/var-from-ar1-to-var.json")); payload.module.stages[0].html += "<p>Words that go on and on, line after line.</p>".repeat(40); return payload; };
 async function figure(edits) {
-  const { page, errors, close } = await open(course("var", 0), { edits });
+  const { page, errors, close } = await open(course("var", 0), { edits, mocks: { "assets/data/courses/var/var-from-ar1-to-var.json": TALL() } });
   try {
     await page.waitForFunction(() => document.querySelector(".stage__touch")?.dataset.film === "on" && document.querySelector(".fm-figline span")?.textContent);
+    const stand = () => page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect(), f = box(".stage__touch"); return { gap: Math.round(f.top - box(".stage__guide").top), top: Math.round(f.top), free: Math.round(box(".course-foot").top - f.bottom) }; });
+    const rest = await stand();
+    ok(Math.abs(rest.gap) <= 1 && rest.free >= 0, `the figure begins beside the first line and ends above the foot: ${JSON.stringify(rest)}`);
+    await page.evaluate(() => scrollTo(0, 700)); await page.waitForTimeout(80);
+    same((await stand()).top, 80, "it stays in sight while the words go by");
+    await page.evaluate(() => scrollTo(0, 0));
     const first = await page.evaluate(() => { document.querySelector(".stage__touch").dataset.me = "kept"; return document.querySelector(".fm-figline span").textContent; });
     await page.locator("#cNext").click(); await at(page, "2 / 30");
     ok(await page.locator('.stage__touch[data-me="kept"]').count() === 1, "between two readings the figure stays and only its picture turns");
@@ -265,6 +297,36 @@ async function decisions(edits) {
   } finally { await close(); }
 }
 
+async function flick(edits) {
+  const { page, errors, close } = await open(course("ols", 1), { edits, width: 1024, height: 768, touch: true });
+  try {
+    const cdp = await page.context().newCDPSession(page), send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const r = await page.locator(".stage__handle").boundingBox(), n = await page.locator("#cNext").boundingBox(), x = r.x + r.width / 2;
+    await send("touchStart", x, r.y + 140);
+    for (let k = 1; k <= 6; k++) await send("touchMove", x + 16 * k, r.y + 140);
+    await send("touchEnd");
+    await page.waitForTimeout(90);
+    ok((await page.locator(".stage__handle").boundingBox()).x > r.x + 40, "a finger moves the divider");
+    await send("touchStart", n.x + n.width / 2, n.y + n.height / 2); await send("touchEnd");
+    await at(page, "3 / 20");
+    ok(true, "and the tap that follows a quick drag counts");
+    same(errors, [], "a quick drag raises no error");
+  } finally { await close(); }
+}
+
+async function phone(edits) {
+  const { page, errors, close } = await open("/lab/projects/macro-forecasting-desk/", { edits, width: 390, height: 844, touch: true });
+  try {
+    await page.waitForFunction(() => /2024/.test(document.querySelector(".fm-figline")?.textContent || ""));
+    const stand = () => page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect(); return { under: Math.round(box(".project-tasks").top - Math.max(box(".desk__see").bottom, box(".fm-figline span").bottom)), over: Math.round(box(".desk__see").top - box(".project-head").bottom), top: Math.round(box(".desk__see").top), ground: getComputedStyle(document.querySelector(".desk__see"), "::before").opacity }; });
+    const rest = await stand();
+    ok(rest.under >= 0 && rest.over <= 8 && rest.ground === "0", `on a phone the figure stands between the name and the tasks and covers neither: ${JSON.stringify(rest)}`);
+    await page.evaluate(() => scrollTo(0, 420)); await page.waitForFunction(() => getComputedStyle(document.querySelector(".desk__see"), "::before").opacity === "1");
+    same((await stand()).top, 48, "and stays while the tasks go by");
+    same(errors, [], "a project on a phone raises no error");
+  } finally { await close(); }
+}
+
 async function project(edits) {
   const { page, errors, close } = await open("/lab/projects/fx-volatility-risk/", { edits });
   try {
@@ -275,7 +337,8 @@ async function project(edits) {
     const grip = page.locator(".fm-grip"); await grip.focus();
     const before = await page.locator(".fm-figline b").innerText();
     for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowLeft");
-    ok(await page.locator(".fm-figline b").innerText() !== before && /^\d+ of 539$/.test(await page.locator(".fm-figline b").innerText()), "the line can be moved with the keyboard, and the count follows");
+    await page.waitForFunction((was) => document.querySelector(".fm-figline b").textContent !== was, before);
+    ok(/^\d+ of 539$/.test(await page.locator(".fm-figline b").innerText()), "the line can be moved with the keyboard, and the count follows");
     await page.locator('[data-task="build-returns"] input').check();
     ok(await page.locator('[data-task="build-returns"].is-done').count() === 1 && /1 of 6 done/.test(await page.locator("#projectProgressText").innerText()), "a task that is done is lit and counted");
     same(await page.evaluate(() => window.IEWTStorage.projects()["fx-volatility-risk"]), { mode: "guided", done: ["build-returns"] }, "and kept");
@@ -302,7 +365,7 @@ async function fits() {
   }
 }
 
-const PARTS = { spine, keys, editor, figures, wires, long, figure, decisions, project };
+const PARTS = { spine, keys, editor, result, figures, wires, long, figure, flick, decisions, project, phone };
 const only = process.env.LAB_ONLY;
 for (const [name, run] of Object.entries(PARTS)) if (!only || only === name) await run({});
 if (!only || only === "fits") await fits();
@@ -314,6 +377,8 @@ const PLANTED = [
   ["Enter goes on without a check", "keys", { [COURSE]: [["if (check) check.click(); else nextBtn.click();", "nextBtn.click();"]] }],
   ["a bare arrow turns the page", "keys", { [COURSE]: [["if (e.altKey && !field) {", "if (!field) {"]] }],
   ["printed lines run together", "editor", { [CORE]: [['write(s.endsWith("\\n") ? s : s + "\\n")', "write(s)"]] }],
+  ["a printed result stands under the editor", "result", { [COURSE]: [["const outEl = figsEl && !draws && st.type", "const outEl = false && st.type"]] }],
+  ["a result below the fold is not announced", "result", { [CORE]: [["      lead([figs, out]);\n", ""]] }],
   ["the editor keeps the keyboard", "editor", { [CORE]: [['if (e.key === "Escape") { free = true; return; }', 'if (e.key === "Escape") return;']] }],
   ["a handler rides in on a figure", "figures", { [CORE]: [["if (/^on/i.test(name)) node.removeAttribute(name);", "if (false) node.removeAttribute(name);"]] }],
   ["figures share their ids", "figures", { [CORE]: [['const mark = "f" + (++drawn) + "-"', 'const mark = "f-"']] }],
@@ -323,8 +388,13 @@ const PLANTED = [
   ["the shared outlines are never put on the page", "long", { [COURSE]: [["      ink(payload.module.glyphs);\n", ""]] }],
   ["a numbered formula cannot be called back", "long", { [COURSE]: [["else unfold(link, box.outerHTML);", "else return true;"]] }],
   ["the explanation comes before the run", "long", { [COURSE]: [["words.hidden = !doneSet().has(i);", "words.hidden = false;"]] }],
+  ["a guess is lost", "long", { [COURSE]: [["if (words.told) words.told(); ", ""]] }],
   ["the reasons stay unsaid", "long", { [COURSE]: [["markCorrect(st, q, name); reasons(", "markCorrect(st, q, name); void ("]] }],
   ["every reading builds its figure anew", "figure", { [COURSE]: [["alive.film === film[0] && alive.host.dataset.film", "false && alive.host.dataset.film"]] }],
+  ["the film's own sheet lets the figure go", "figure", { [CSS]: [[".bench .stage__touch { position: sticky;", ".stage__touch { position: sticky;"]] }],
+  ["a project's figure lies on its tasks", "phone", { [CSS]: [[".bench .desk__see { position: sticky;", ".desk__see { position: sticky;"]] }],
+  ["a quick drag eats the next tap", "flick", { [COURSE]: [["    steady(handle, () => dragging);\n", ""]] }],
+  ["a formula is scaled with its number", "long", { [COURSE]: [["Math.floor(10000 * (have - rest) / (need - rest)) / 10000", "have / need"]] }],
   ["a decision disappears once it is made", "decisions", { [COURSE]: [["past.append(typeset(", "void (typeset("]] }],
   ["a wide formula pushes the page", "long", { [COURSE]: [['if (have && need > have + 1) box.style.setProperty', 'if (false) box.style.setProperty']] }],
   ["a task leaves the figure alone", "project", { [DESK]: [["const picture = desk.shows[taskId];", "const picture = desk.shows[project.tasks[0].id];"]] }],

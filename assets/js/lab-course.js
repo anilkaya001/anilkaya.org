@@ -5,14 +5,19 @@
   const LOW = { "\u208a": "+", "\u208b": "\u2212", "\u208d": "(", "\u208e": ")", "\u1d62": "i", "\u2c7c": "j", "\u209c": "t", "\u2096": "k", "\u2099": "n", "\u209a": "p" };
   const HIGH = { "\u2070": "0", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u207a": "+", "\u207b": "\u2212", "\u207d": "(", "\u207e": ")", "\u1d40": "T", "\u1d56": "p", "\u02b0": "h", "\u207f": "n", "\u1d4f": "k", "\u1d57": "t" };
   const lower = (c) => LOW[c] || String.fromCharCode(c.charCodeAt(0) - 0x2080 + 48), higher = (c) => HIGH[c] || String.fromCharCode(c.charCodeAt(0) - 0x2070 + 48);
-  const TYPE = /([\u2080-\u2089\u208a\u208b\u208d\u208e\u1d62\u2c7c\u209c\u2096\u2099\u209a]+)|([\u2070\u00b9\u00b2\u00b3\u2074-\u207b\u207d-\u207f\u1d40\u1d56\u02b0\u1d4f\u1d57]+)|_(FE|RE|\u03b5|\u03b1)(?![A-Za-z(])|\^([-\u2212]?\([^()]*\)|[-\u2212]?\d+(?:\.\d+)?|[A-Za-z\u03b1-\u03c9])|([\u0391-\u03c9])([\u0302\u0304])?|([A-Za-z]+)([\u0302\u0304])?|([\u0233\u1e21])/gu;
+  const TYPE = /(\[\[[^\[\]]*\](?:,\s*\[[^\[\]]*\])+\])|([\u2080-\u2089\u208a\u208b\u208d\u208e\u1d62\u2c7c\u209c\u2096\u2099\u209a]+)|([\u2070\u00b9\u00b2\u00b3\u2074-\u207b\u207d-\u207f\u1d40\u1d56\u02b0\u1d4f\u1d57]+)|_(FE|RE|\u03b5|\u03b1)(?![A-Za-z(])|\^([-\u2212]?\([^()]*\)|[-\u2212]?\d+(?:\.\d+)?|[A-Za-z\u03b1-\u03c9])|([\u0391-\u03c9])([\u0302\u0304])?|([A-Za-z]+)([\u0302\u0304])?|([\u0233\u1e21])/gu;
+  function matrix(text, inner) {
+    const rows = text.slice(2, -2).split(/\],\s*\[/).map((row) => row.split(",").map((cell) => cell.trim()));
+    return '<span class="mat" role="img" aria-label="a matrix with rows ' + esc(rows.map((row) => row.join(", ")).join("; ")) + '">' + rows.map((row) => '<span class="mat__r">' + row.map((cell) => "<span>" + inner(cell) + "</span>").join("") + "</span>").join("") + "</span>";
+  }
   function setting(text, math) {
     let out = "", at = 0;
     const inner = (v) => setting(v, math), index = (v) => esc(v).replace(/[a-z]+/g, "<i>$&</i>");
     for (const m of text.matchAll(TYPE)) {
-      const [all, low, high, tag, power, greek, over, word, accent, barred] = m, before = text[m.index - 1] || "";
+      const [all, table, low, high, tag, power, greek, over, word, accent, barred] = m, before = text[m.index - 1] || "";
       let put = esc(all);
-      if (low) put = "<sub>" + index([...low].map(lower).join("")) + "</sub>";
+      if (table) put = matrix(table, inner);
+      else if (low) put = "<sub>" + index([...low].map(lower).join("")) + "</sub>";
       else if (high) put = "<sup>" + index([...high].map(higher).join("")) + "</sup>";
       else if (tag) put = /[\s_]|^$/.test(before) ? put : "<sub>" + inner(tag) + "</sub>";
       else if (power) put = /\s|^$/.test(before) ? put : "<sup>" + inner(power.replace(/^\((.*)\)$/, "$1").replace("-", "\u2212")) + "</sup>";
@@ -21,7 +26,8 @@
         put = slant ? "<i" + (hat ? ' class="' + hat + '"' : "") + ">" + greek + "</i>" : hat ? '<span class="' + hat + '">' + greek + "</span>" : greek;
       } else if (barred) put = (math ? "<i>" : "") + (barred === "\u0233" ? "y\u0304" : "g\u0304") + (math ? "</i>" : "");
       else if (word && math && word.length === 1 && !(/[EP]/.test(word) && /^[[(]/.test(text.slice(m.index + all.length)))) put = "<i>" + word + (accent || "") + "</i>";
-      out += esc(text.slice(at, m.index)) + put;
+      const plain = esc(text.slice(at, m.index));
+      out += (table ? plain.replace(/ = $/, "\u00a0=\u00a0") : plain) + put;
       at = m.index + all.length;
     }
     return out + esc(text.slice(at));
@@ -29,9 +35,11 @@
   const spoken = (t) => (/~|"|\.\w+\(|\w\.\w/.test(t) ? false : /[\u0370-\u03ff\u1d00-\u1dbf\u2070-\u209f\u2200-\u22ff\u0300-\u036f\u00b2\u00b3\u00b9\u2212\u2032]/.test(t) || /^[A-Za-z]\d?(?: = \d)?$|^(?:Cov|Var|E|P)\(|\u00b7/.test(t));
   if (typeof document === "undefined") { globalThis.__CourseTest = Object.freeze({ setting, spoken }); return; }
 
+  let pressed = false;
+  const named1 = /^[A-Za-z]\d?(?: = \d)?$/;
   function typeset(root) {
     for (const block of root.querySelectorAll(".katexish")) if (/\.\w+\(/.test(block.textContent)) block.classList.add("is-code");
-    for (const code of root.querySelectorAll("code")) if (!code.closest("pre, .is-code") && spoken(code.textContent)) code.classList.add("is-math");
+    for (const code of root.querySelectorAll("code")) if (!code.closest("pre, .is-code") && spoken(code.textContent) && !(pressed && named1.test(code.textContent))) code.classList.add("is-math");
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
     while (walk.nextNode()) nodes.push(walk.currentNode);
     for (const node of nodes) {
@@ -39,10 +47,20 @@
       const code = node.parentElement.closest("pre, code, textarea, option, .is-code");
       if (code && !code.classList.contains("is-math")) continue;
       const math = Boolean(code || node.parentElement.closest(".katexish"));
-      if (!math && !/[\u0302\u0304\u0233\u1e21\u2070-\u209f\u1d40-\u1dbf\u2c7c\u02b0\u00b9\u00b2\u00b3^]|_(?:FE|RE|\u03b5|\u03b1)/.test(node.data)) continue;
+      if (!math && !/\[\[|[\u0302\u0304\u0233\u1e21\u2070-\u209f\u1d40-\u1dbf\u2c7c\u02b0\u00b9\u00b2\u00b3^]|_(?:FE|RE|\u03b5|\u03b1)/.test(node.data)) continue;
       const box = document.createElement("template");
       box.innerHTML = setting(node.data, math);
       node.replaceWith(box.content);
+    }
+    for (const mx of root.querySelectorAll("span.mx")) {
+      if (mx.closest(".mx--d, .mx-end")) continue;
+      const next = mx.nextSibling, last = mx.previousSibling, close = next && next.nodeType === 3 && /^[.,;:!?)\]\u2019\u201d%]+/.exec(next.data), open = last && last.nodeType === 3 && /[(\[\u2018\u201c]+$/.exec(last.data);
+      if (!close && !open) continue;
+      const box = el("span", "mx-end");
+      mx.before(box);
+      if (open) { last.data = last.data.slice(0, -open[0].length); box.append(open[0]); }
+      box.append(mx);
+      if (close) { next.data = next.data.slice(close[0].length); box.append(close[0]); }
     }
     return root;
   }
@@ -315,6 +333,7 @@
       setTimeout(() => { scrubbed = false; }, 60);
       if (land && seg) go(+seg.dataset.i);
     };
+    steady(navEl, () => Boolean(drag && drag.on));
     navEl.addEventListener("pointerup", (e) => drop(e, true));
     navEl.addEventListener("pointercancel", (e) => drop(e, false));
   }
@@ -395,8 +414,8 @@
   function fitMaths() {
     stageEl.querySelectorAll(".mx--d").forEach((box) => {
       box.style.removeProperty("--fit");
-      const need = box.scrollWidth, have = box.clientWidth;
-      if (have && need > have + 1) box.style.setProperty("--fit", Math.max(0.72, have / need).toFixed(4));
+      const need = box.scrollWidth, have = box.clientWidth, number = box.querySelector(".mx__n"), rest = number ? number.offsetWidth + (parseFloat(getComputedStyle(box).columnGap) || 0) : 0;
+      if (have && need > have + 1) box.style.setProperty("--fit", Math.max(0.72, Math.floor(10000 * (have - rest) / (need - rest)) / 10000).toFixed(4));
     });
   }
 
@@ -419,7 +438,13 @@
     words.hidden = !doneSet().has(i);
     return words;
   }
-  function arrive(words) { if (words && words.hidden) { words.hidden = false; words.classList.add("is-new"); fitMaths(); } }
+  function arrive(words) { if (words && words.hidden) { if (words.told) words.told(); words.hidden = false; words.classList.add("is-new"); fitMaths(); } }
+  function guessFor(words) {
+    const box = el("label", "guess", '<span class="visually-hidden">Your guess, before you run it</span><input type="text" maxlength="160" autocomplete="off" placeholder="Your guess, before you run it">'), input = box.lastElementChild;
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); stageEl.querySelector(".cell__run").click(); } });
+    words.told = () => { const said = input.value.trim(); box.remove(); if (said) words.prepend(el("p", "guess__said", "You said: <q>" + esc(said) + "</q>")); };
+    return box;
+  }
   function dress(node) {
     typeset(node);
     node.querySelectorAll("pre.py > code").forEach((code) => { code.innerHTML = window.Lab.highlight(code.textContent); });
@@ -430,17 +455,15 @@
     rows.forEach((row, k) => { const html = rich(st, "why", k); if (html) row.append(typeset(el("span", "quiz__why", html))); });
   }
 
-  function buildWork(st, i, figsEl) {
+  function buildWork(st, i, { figsEl, outEl, side, tail }) {
     if (st.type === "code") {
       const words = wordsAfter(st, i);
-      const cell = window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.proof || null, onRun: (node) => { mark(i, node); arrive(words); }, figsEl }).el;
-      if (!words) return cell;
-      const both = el("div", "told"); both.append(cell, words);
-      return both;
+      if (words) { tail.push(words); if (words.hidden) side.push(guessFor(words)); }
+      return window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.proof || null, onRun: (node) => { mark(i, node); arrive(words); }, figsEl, outEl }).el;
     }
     if (st.type === "interactive") return buildInteractive(st, i, figsEl);
     if (st.type === "conceptlab") return buildConceptLab(st, i);
-    if (st.type === "codechallenge") return buildCodeChallenge(st, i, figsEl);
+    if (st.type === "codechallenge") return buildCodeChallenge(st, i, figsEl, outEl, side);
     if (st.type === "case") return buildCase(st, i);
     if (st.type === "match") return buildMatch(st, i);
     if (QUESTION[st.type]) return buildQuestion(st, i);
@@ -452,7 +475,7 @@
     for (const skillId of st.skillIds || []) void window.Auth.recordSkillAttempt(skillId, topic.id + ":" + st.id, { correct, hinted });
   }
 
-  function buildCodeChallenge(st, i, figsEl) {
+  function buildCodeChallenge(st, i, figsEl, outEl, side) {
     const wrap = el("div", "challenge-cell");
     const feedback = el("div", "quiz__feedback"); feedback.setAttribute("role", "status");
     const hint = el("button", "btn btn--quiet quiz__hint", "Reveal hint 1"); hint.type = "button"; hint.dataset.plain = "";
@@ -467,7 +490,7 @@
     const cell = window.Lab.makeCell({
       code: st.starter,
       title: "graded_challenge.py",
-      figsEl,
+      figsEl, outEl,
       prepareCode: (code) => `${code}\n\n# Deterministic local grader\n${st.tests}`,
       onResult: (ok, button) => {
         recordSkills(st, ok, hinted);
@@ -487,7 +510,7 @@
       if (hintIndex >= hints.length) hint.disabled = true;
     });
     const row = el("div", "quiz__actions"); row.append(hint); if (ask) row.append(ask);
-    wrap.append(cell.el, row, feedback); if (answer) wrap.append(answer);
+    side.push(row, feedback); wrap.append(cell.el); if (answer) wrap.append(answer);
     return wrap;
   }
 
@@ -597,6 +620,8 @@
     });
     box.addEventListener("pointermove", (e) => { if (!armed) return; const over = under(e); armed.at = over && over.side !== armed.side ? pin(over.side === "left" ? rowOf(over.index) : ends[over.index]) : where(e); paint(); });
     box.addEventListener("pointerup", (e) => { if (!armed || !armed.pulled) return; armed.pulled = false; meet(armed, under(e)); });
+    box.addEventListener("pointercancel", () => { if (armed && armed.pulled) { armed = null; paint(); } });
+    steady(field, () => Boolean(armed && armed.pulled));
     box.addEventListener("keydown", (e) => { if (e.key === "Escape" && armed) { armed = null; paint(); } });
     new ResizeObserver(paint).observe(field);
     box.querySelector("button").addEventListener("click", (event) => {
@@ -765,6 +790,8 @@
     return q;
   }
 
+  const steady = (node, held) => node.addEventListener("touchmove", (e) => { if (held() && e.cancelable) e.preventDefault(); }, { passive: false });
+
   let pinned = null;
   function pin(node) {
     if (pinned) pinned.end();
@@ -777,7 +804,7 @@
 
   function wireResize(splitEl, handle) {
     const saved = store.guideWidth();
-    let lastP = (saved >= 25 && saved <= 72) ? saved : splitEl.classList.contains("is-figure") ? 30 : 46;
+    let lastP = (saved >= 25 && saved <= 72) ? saved : splitEl.classList.contains("is-figure") ? 30 : matchMedia("(min-width: 1200px)").matches ? 36 : 46;
     if (saved >= 25 && saved <= 72) splitEl.style.setProperty("--guideW", saved + "%");
     const persist = () => { if (lastP >= 25 && lastP <= 72) store.setGuideWidth(lastP); };
     const set = (p) => {
@@ -808,6 +835,7 @@
     const move = (e) => { if (!dragging) return; lastX = e.clientX; if (!raf) raf = requestAnimationFrame(apply); };
     handle.addEventListener("pointerdown", (e) => { dragging = true; handle.classList.add("drag"); handle.setPointerCapture(e.pointerId); e.preventDefault(); });
     handle.addEventListener("pointermove", move);
+    steady(handle, () => dragging);
     const endDrag = (e) => {
       dragging = false; handle.classList.remove("drag");
       persist();
@@ -842,8 +870,10 @@
 
   function workFor(st, i) {
     const figsEl = st.type === "code" || st.type === "codechallenge" ? el("div", "stage__figs") : st.type === "interactive" ? el("div", "stage__figs stage__figs--live") : null;
-    if (figsEl && /\bplt\.|\.plot\(/.test(st.code || "")) figsEl.dataset.draws = "1";
-    return { figsEl, work: st.type === "read" ? null : buildWork(st, i, figsEl) };
+    const draws = /\bplt\.|\.plot\(/.test(st.code || st.starter || st.template || ""), side = [], tail = [];
+    if (figsEl && draws && st.type !== "interactive") figsEl.dataset.draws = "1";
+    const outEl = figsEl && !draws && st.type !== "interactive" ? el("div", "stage__out") : null;
+    return { figsEl, outEl, side, tail, work: st.type === "read" ? null : buildWork(st, i, { figsEl, outEl, side, tail }) };
   }
 
   async function render(i) {
@@ -852,9 +882,11 @@
     if (!ready(stages[i].mi)) await ensureModule(stages[i].mi);
     if (seq !== renderSeq) return false;
     cur = i;
-    const st = stages[i], { figsEl, work } = workFor(st, i);
+    pressed = Boolean(topic.modules[stages[i].mi].glyphs);
+    const st = stages[i], { figsEl, outEl, side, tail, work } = workFor(st, i);
     const bench = st.type === "code" || st.type === "codechallenge" || st.type === "interactive";
 
+    window.Lab.hush();
     stageEl.innerHTML = "";
     stageEl.dataset.kind = st.type;
     const kicker = el("div", "stage__kicker", "<span>Lesson " + (st.si + 1) + " of " + stages.filter((stage) => stage.mi === st.mi).length + "</span><span>" + KIND[st.type] + "</span>" + (st.estimatedMinutes ? "<span>" + st.estimatedMinutes + " min</span>" : ""));
@@ -863,7 +895,9 @@
     guide.append(kicker);
     guide.insertAdjacentHTML("beforeend", '<div class="stage__text">' + guideHTML(st) + "</div>");
     dress(guide.lastElementChild);
-    if (figsEl && st.type !== "interactive") guide.appendChild(figsEl);
+    guide.append(...side); if (outEl) guide.append(outEl);
+    if (figsEl && st.type !== "interactive") guide.append(figsEl);
+    guide.append(...tail);
     body.appendChild(guide);
     if (work) {
       if (!bench) typeset(work);
@@ -997,7 +1031,7 @@
     if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && (link.matches(".cite") ? cite(link) : recall(link))) e.preventDefault();
   });
   let fitting = 0;
-  addEventListener("resize", () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(fitMaths); });
+  addEventListener("resize", () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(() => { fitMaths(); stageEl.querySelectorAll(".cell__stream").forEach(window.Lab.snug); }); });
 
   const hashMatch = location.hash.match(/^#s(\d+)/);
   const firstOpen = stages.findIndex((_, index) => !doneSet().has(index));

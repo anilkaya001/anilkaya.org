@@ -65,7 +65,7 @@ const PLANTS = [
   ["a lifted B whose rungs stay", "y0 = c.Y(q.b[t] + up), y1 = c.Y(q.a[t]);", "y0 = c.Y(q.b[t]), y1 = c.Y(q.a[t]);"],
   ["leads that all hold zero whatever they are", "held: leads.filter((q) => q.lo <= 0 && q.hi >= 0).length", "held: 4"],
   ["a shop drawn from another seed", "SEED = \"did 40\"", "SEED = \"did 41\""],
-  ["a finger that forgets the drift's start", ".V(y) - s.q.path(0)[T - 1] }", ".V(y) - s.q.b[T - 1] }"],
+  ["a finger that forgets the drift's start", ".V(y) - s.q.path(0)[T - 1]", ".V(y) - s.q.b[T - 1]"],
 ];
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }

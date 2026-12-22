@@ -221,7 +221,7 @@
           p.as("axis", { from: null }).hairline(box.x, mid, box.x + box.w, mid, { k: 0.1 });
           p.as("price", { from: null }).path(Array.from(s.price, (v, i) => [X(i), Y(v)]), { upto: seen / s.n, w: 1.1, k: 0.82, glow: 0.05 });
           p.as("day", { from: null });
-          for (let i = 0; i < s.n; i++) { o.k = i < seen ? (i + 1 === s.i ? 1 : 0.2 + 0.4 * Math.abs(s.r[i]) / s.most) : 0; p.beam(X(i + 1), mid, X(i + 1), mid - s.r[i] * u, o); }
+          for (let i = 0; i < s.n; i++) { o.k = i < seen ? (i + 1 === s.i ? 1 : 0.2 + 0.4 * Math.abs(s.r[i]) / s.most) : 0; o.glow = i < seen ? 0.01 : 0; p.beam(X(i + 1), mid, X(i + 1), mid - s.r[i] * u, o); }
           p.as("now", { from: null }).hairline(X(s.i), box.y, X(s.i), box.y + box.h, { k: 0.08 });
           p.me(X(s.i), Y(s.price[s.i]));
           tag(p, "price", X, Y, s.price, s.i, fixed(s.price[s.i], 4));
@@ -447,6 +447,8 @@
     '<aside class="desk__take"><h2>Take it with you</h2><p class="desk__links"><a class="btn btn--quiet" data-plain href="' + project.dataset + '" download>Dataset CSV</a><button class="btn btn--quiet" data-plain id="exportNotebook" type="button">Export .ipynb</button><button class="btn btn--quiet" data-plain id="exportReport" type="button">Export HTML report</button></p>' +
     '<p class="desk__from">' + esc(provenance ? `Synthetic data: ${provenance.rowCount} rows, ${provenance.frequency}, version ${provenance.version}.` : "The provenance record did not load.") + (provenance ? '<code title="SHA-256 of the data file">' + esc(provenance.sha256) + "</code>" : "") + "</p></aside></div>";
   const list = root.querySelector("#projectTasks"), see = root.querySelector("#projectSee");
+  const head = document.querySelector(".project-head");
+  if (head) new IntersectionObserver((seenAt) => see.classList.toggle("is-stuck", !seenAt[seenAt.length - 1].isIntersecting), { rootMargin: "-48px 0px 0px" }).observe(head);
   codeCell = window.Lab.makeCell({ code: project.code, title: id.replace(/-/g, "_") + ".py", said: "" });
   root.querySelector("#projectCode").append(codeCell.el);
 
