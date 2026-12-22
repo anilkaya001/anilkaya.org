@@ -11,33 +11,187 @@
 import matplotlib
 matplotlib.use("AGG")
 import matplotlib.pyplot as plt
+import base64 as _b64, io as _io, json as _json, warnings as _warnings, colorsys as _hue
+from matplotlib import colors as _mc, patheffects as _pe, ticker as _tk
+from matplotlib.collections import Collection as _Collection, PathCollection as _Points
+from matplotlib.lines import Line2D as _Line
+from matplotlib.patches import Patch as _Patch, Rectangle as _Bar
+from matplotlib.text import Text as _Text
+
+_WHITE, _ICE, _AMBER, _UP, _DOWN, _VIOLET, _TEAL, _GREY = "#f3f5f9", "#8dbbff", "#ffb35a", "#3ddc9a", "#ff6f66", "#b9a3ff", "#63d3d6", "#9aa1b0"
+_INK2, _HAIR, _GRID = "#a4a9b4", (0.878, 0.902, 0.953, 0.2), (0.878, 0.902, 0.953, 0.075)
+_NAMED = {
+    "#da9100": _ICE, "#c9c6ac": _WHITE, "#af983f": _AMBER, "#6f6b57": _GREY, "#8a8a8a": _GREY, "#888888": _GREY,
+    "#4f8fba": _TEAL, "#3b6ea5": _TEAL, "#5a7d9a": _TEAL, "#8888aa": _VIOLET, "#8fa3b0": _GREY, "#1f6feb": _TEAL,
+    "#2b2b2b": _GREY, "#000000": _WHITE, "#ff0000": _DOWN, "#008000": _UP, "#0000ff": _ICE,
+}
+_WARM = {**_NAMED, "#da9100": _AMBER, "#af983f": _ICE}
+
 plt.rcParams.update({
-    "figure.facecolor": "#0a0a08", "axes.facecolor": "#0a0a08",
-    "savefig.facecolor": "#0a0a08", "savefig.edgecolor": "#0a0a08",
-    "text.color": "#ece8d8", "axes.labelcolor": "#ece8d8",
-    "axes.titlecolor": "#ece8d8", "xtick.color": "#b7b298",
-    "ytick.color": "#b7b298", "axes.edgecolor": "#6f6b57",
-    "axes.grid": False,
-    "axes.spines.top": False, "axes.spines.right": False,
-    "axes.linewidth": 0.8,
-    "font.family": "serif",
-    "font.serif": ["CMU Serif", "Latin Modern Roman", "cmr10", "DejaVu Serif"],
-    "mathtext.fontset": "cm", "axes.unicode_minus": False,
-    "axes.formatter.use_mathtext": True,
-    "font.size": 12, "axes.titlesize": 13, "axes.labelsize": 12,
-    "legend.fontsize": 10.5, "legend.frameon": False,
-    "figure.dpi": 130, "figure.figsize": (7.0, 4.2),
-    "lines.linewidth": 1.9, "lines.markersize": 5,
-    "patch.linewidth": 0.8,
+    "figure.facecolor": "none", "axes.facecolor": "none", "savefig.facecolor": "none", "savefig.edgecolor": "none",
+    "text.color": _WHITE, "axes.labelcolor": _INK2, "axes.titlecolor": _WHITE, "xtick.color": _INK2, "ytick.color": _INK2,
+    "axes.edgecolor": _HAIR, "axes.linewidth": 1, "axes.axisbelow": True,
+    "axes.grid": True, "axes.grid.axis": "y", "grid.color": _GRID, "grid.linewidth": 1, "grid.linestyle": "-",
+    "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
+    "xtick.major.size": 0, "ytick.major.size": 0, "xtick.minor.size": 0, "ytick.minor.size": 0, "xtick.major.pad": 9, "ytick.major.pad": 9,
+    "font.family": "sans-serif", "font.sans-serif": ["DejaVu Sans"], "mathtext.fontset": "dejavusans",
+    "font.size": 12, "axes.titlesize": 13, "axes.labelsize": 12, "xtick.labelsize": 12, "ytick.labelsize": 12, "legend.fontsize": 12,
+    "axes.titlelocation": "left", "axes.titleweight": "normal", "axes.titlepad": 14,
+    "axes.unicode_minus": True, "axes.formatter.use_mathtext": False,
+    "legend.frameon": False, "legend.handlelength": 1.4, "legend.borderaxespad": 0.2,
+    "figure.dpi": 72, "savefig.dpi": 72, "figure.figsize": (7.0, 4.2), "svg.fonttype": "none",
+    "lines.linewidth": 2, "lines.markersize": 5, "lines.solid_capstyle": "round", "patch.linewidth": 0,
+    "axes.prop_cycle": matplotlib.cycler(color=[_ICE, _WHITE, _AMBER, _VIOLET, _TEAL, _UP, _DOWN, _GREY]),
 })
-import io as _io, base64 as _b64
+
+def _room():
+    try:
+        import js
+        sheet = js.Lab.sheet
+        return max(260.0, float(sheet.width)), bool(sheet.warm)
+    except Exception:
+        return 620.0, False
+
+def _lit(color, table):
+    r, g, b, a = _mc.to_rgba(color)
+    key = _mc.to_hex((r, g, b))
+    if key in table:
+        return _mc.to_rgba(table[key], a)
+    if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3:
+        return (r, g, b, a)
+    h, light, s = _hue.rgb_to_hls(r, g, b)
+    if s < 0.2:
+        return _mc.to_rgba(_GREY, a)
+    h *= 360
+    tone = _DOWN if h < 18 or h >= 338 else _AMBER if h < 68 else _UP if h < 168 else _TEAL if h < 200 else _ICE if h < 256 else _VIOLET
+    return _mc.to_rgba(tone, a)
+
+def _dress(o, table):
+    if isinstance(o, _Line):
+        o.set_color(_lit(o.get_color(), table))
+        for part in ("facecolor", "edgecolor"):
+            held = getattr(o, "_marker" + part, "auto")
+            if not isinstance(held, str) or held not in ("auto", "none"):
+                getattr(o, "set_marker" + part)(_lit(held, table))
+    elif isinstance(o, _Patch):
+        if o.get_fill():
+            o.set_facecolor(_lit(o.get_facecolor(), table))
+        o.set_edgecolor(_lit(o.get_edgecolor(), table))
+    elif isinstance(o, _Collection) and o.get_array() is None:
+        for part in ("facecolor", "edgecolor"):
+            held = getattr(o, "get_" + part)()
+            if len(held):
+                getattr(o, "set_" + part)([_lit(c, table) for c in held])
+    elif isinstance(o, _Text):
+        o.set_color(_lit(o.get_color(), table))
+        if o.get_size() < 11:
+            o.set_size(11)
+
+def _beam(line):
+    n, w = len(line.get_xdata()), line.get_linewidth()
+    if line.get_linestyle() != "-" or n < 3 or n > 2400 or w < 1.2 or line.get_marker() not in ("None", "none", None, "", " "):
+        return
+    k = min(1.0, (w - 0.6) / 1.4)
+    line.set_path_effects([_pe.Stroke(linewidth=w * 7, alpha=0.045 * k), _pe.Stroke(linewidth=w * 3.2, alpha=0.13 * k), _pe.Normal()])
+
+def _key(h):
+    if isinstance(h, _Line):
+        kind = "dot" if h.get_linestyle() in ("None", "none", "", " ") else "line" if h.get_linestyle() == "-" else "dash"
+        return kind, _mc.to_hex(h.get_color())
+    if isinstance(h, _Points):
+        face = h.get_facecolor()
+        return "dot", _mc.to_hex(face[0]) if len(face) else _GREY
+    if isinstance(h, _Collection):
+        edge = h.get_edgecolor()
+        return "line", _mc.to_hex(edge[0]) if len(edge) else _GREY
+    face = h.get_facecolor()
+    return "bar", _mc.to_hex(face if h.get_fill() and _mc.to_rgba(face)[3] > 0 else h.get_edgecolor())
+
+def _keys(ax):
+    box = ax.get_legend()
+    if box is None:
+        return []
+    out = [[t.get_text(), *_key(h)] for h, t in zip(box.legendHandles, box.get_texts()) if t.get_text()]
+    box.remove()
+    return out
+
+def _axis(ax, wide):
+    for axis, n in ((ax.xaxis, max(3, min(8, int(wide / 78)))), (ax.yaxis, 5)):
+        loc = axis.get_major_locator()
+        if isinstance(loc, _tk.MaxNLocator):
+            loc.set_params(nbins=n)
+    if not ax.axison:
+        return
+    up = ax.get_ylabel()
+    if up:
+        ax.set_ylabel("")
+        ax.annotate(up, (0, 1), (0, 9), xycoords="axes fraction", textcoords="offset points", ha="left", va="bottom", color=_INK2, fontsize=12, annotation_clip=False)
+        if ax.get_title(loc="left") or ax.get_title():
+            ax.set_title(ax.get_title(loc="left") or ax.get_title(), loc="left", pad=30)
+    if ax.get_xlabel():
+        ax.xaxis.set_label_coords(1, -0.02)
+        ax.xaxis.label.set(ha="right", va="top")
+        ax.xaxis.labelpad = 0
+
+def _stack(f, axs):
+    grids = {a.get_subplotspec().get_gridspec() for a in axs if a.get_subplotspec() is not None}
+    if len(grids) != 1:
+        return 1
+    rows, cols = next(iter(grids)).get_geometry()
+    if cols < 2 or len(axs) != rows * cols:
+        return rows
+    tall = f.add_gridspec(rows * cols, 1)
+    for a in axs:
+        a.set_subplotspec(tall[a.get_subplotspec().num1])
+    return rows * cols
+
+def _vector(f, W, warm):
+    table = _WARM if warm else _NAMED
+    wide, high = f.get_size_inches()
+    for o in f.findobj():
+        _dress(o, table)
+    axs = [a for a in f.axes if a.get_visible()]
+    title, keys, rows = "", [], 1
+    top = getattr(f, "_suptitle", None)
+    if top is not None and top.get_text():
+        title = top.get_text()
+        top.set_text("")
+    if len(axs) == 1:
+        title = title or axs[0].get_title() or axs[0].get_title(loc="left")
+        for loc in ("center", "left", "right"):
+            axs[0].set_title("", loc=loc)
+        keys = _keys(axs[0])
+    elif W < 540:
+        rows = _stack(f, axs)
+    said = {"title": title, "keys": keys, "x": " / ".join(dict.fromkeys(a.get_xlabel() for a in axs if a.get_xlabel())), "y": " / ".join(dict.fromkeys(a.get_ylabel() for a in axs if a.get_ylabel()))}
+    for a in axs:
+        for line in a.lines:
+            _beam(line)
+        for loc in ("center", "right"):
+            if a.get_title(loc=loc):
+                a.set_title(a.get_title(loc=loc), loc="left")
+                a.set_title("", loc=loc)
+        _axis(a, W if rows > 1 or len(axs) == 1 else W / max(1, len(axs)))
+    H = rows * 210 if rows > 1 else max(236.0, min(W * high / wide, 520.0))
+    f.set_size_inches(W / 72, H / 72)
+    f.tight_layout(pad=0.35, h_pad=2.2, w_pad=2.4)
+    b = _io.BytesIO()
+    f.savefig(b, format="svg", metadata={"Date": None, "Creator": None, "Format": None, "Type": None})
+    return _json.dumps({"svg": b.getvalue().decode(), "w": W, "h": H, **said})
+
 def _grab_figs():
+    W, warm = _room()
     out = []
     for n in plt.get_fignums():
         f = plt.figure(n)
-        b = _io.BytesIO()
-        f.savefig(b, format="png", bbox_inches="tight", pad_inches=0.28)
-        out.append(_b64.b64encode(b.getvalue()).decode("ascii"))
+        with _warnings.catch_warnings():
+            _warnings.simplefilter("ignore")
+            try:
+                out.append(_vector(f, W, warm))
+            except Exception:
+                b = _io.BytesIO()
+                f.savefig(b, format="png", dpi=160, bbox_inches="tight", pad_inches=0.1)
+                out.append(_b64.b64encode(b.getvalue()).decode("ascii"))
     plt.close("all")
     return out
 `,
@@ -259,17 +413,76 @@ def _grab_figs():
     } finally { py.setStdout(); py.setStderr(); t.end(); if (holding) { running--; show(); } }
   }
 
-  function renderFigs(figs, arr) {
-    const mk = (b64) => { const img = document.createElement("img"); img.loading = "lazy"; img.alt = "Model output figure"; img.src = "data:image/png;base64," + b64; return img; };
-    const live = figs.classList && figs.classList.contains("stage__figs--live");
-    if (live && arr.length === 1 && window.FX && window.FX.swap) { window.FX.swap(figs, mk(arr[0])); return; }
-    figs.innerHTML = "";
-    arr.forEach((b64, k) => {
-      const img = mk(b64); figs.appendChild(img);
-      if (!live && window.FX && window.FX.reveal) {
-        (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => window.FX.reveal(img, { stagger: k }));
+  const DRAWN = new Set(["svg", "g", "path", "defs", "use", "text", "tspan", "clipPath", "rect", "image", "circle", "line", "polygon", "polyline"]);
+  const TOKENS = { "#f3f5f9": "--label-1", "#8dbbff": "--ice", "#ffb35a": "--warn", "#3ddc9a": "--up", "#ff6f66": "--down", "#b9a3ff": "--violet", "#63d3d6": "--teal", "#9aa1b0": "--label-3", "#a4a9b4": "--label-2" };
+  const inked = (text) => text.replace(/#[0-9a-f]{6}\b/gi, (hex) => { const name = TOKENS[hex.toLowerCase()]; return name ? `var(${name}, ${hex.toLowerCase()})` : hex; });
+  const HREF = "http://www.w3.org/1999/xlink";
+  let drawn = 0;
+
+  function vector(text) {
+    const doc = new DOMParser().parseFromString(text, "image/svg+xml"), svg = doc.documentElement;
+    if (!svg || svg.nodeName !== "svg" || doc.querySelector("parsererror")) return null;
+    const mark = "f" + (++drawn) + "-", used = new Set();
+    const nodes = [svg, ...svg.querySelectorAll("*")];
+    for (const node of nodes) {
+      if (!DRAWN.has(node.localName)) { node.remove(); continue; }
+      for (const { name, value } of [...node.attributes]) {
+        if (/^on/i.test(name)) node.removeAttribute(name);
+        else if (name === "xlink:href" || name === "href") {
+          if (value[0] === "#") { used.add(value.slice(1)); node.setAttributeNS(HREF, "xlink:href", "#" + mark + value.slice(1)); }
+          else if (!/^data:image\/(?:png|jpeg);base64,/i.test(value)) node.removeAttribute(name);
+        } else if (name === "clip-path") {
+          const m = /^url\(#([\w-]+)\)$/.exec(value);
+          if (m) { used.add(m[1]); node.setAttribute(name, `url(#${mark}${m[1]})`); } else node.removeAttribute(name);
+        } else if (name === "style") {
+          if (/url\(|expression|import/i.test(value)) { node.removeAttribute(name); continue; }
+          const size = /font:[^;]*?([\d.]+)px[^;]*/.exec(value);
+          node.setAttribute(name, inked(size ? value.replace(/font:[^;]*/, `font-size: ${size[1]}px`) : value));
+        }
       }
-    });
+    }
+    for (const node of [svg, ...svg.querySelectorAll("[id]")]) {
+      const id = node.getAttribute("id");
+      if (id && used.has(id)) node.setAttribute("id", mark + id); else node.removeAttribute("id");
+    }
+    const live = document.importNode(svg, true);
+    live.removeAttribute("width"); live.removeAttribute("height"); live.removeAttribute("version");
+    live.setAttribute("class", "fig__plot");
+    return live;
+  }
+
+  function figure(item) {
+    const box = document.createElement("figure"); box.className = "fig";
+    const picture = (src) => { const img = document.createElement("img"); img.className = "fig__plot"; img.alt = "Model output figure"; img.src = "data:image/png;base64," + src; return img; };
+    let made = null;
+    if (typeof item === "string" && item[0] === "{") { try { made = JSON.parse(item); } catch { made = null; } }
+    if (!made) { box.append(picture(String(item))); return box; }
+    const svg = vector(made.svg);
+    if (!svg) return null;
+    if (made.title || made.keys.length) {
+      const cap = document.createElement("figcaption"); cap.className = "fig__cap";
+      if (made.title) { const p = document.createElement("p"); p.className = "fig__title"; p.textContent = made.title; cap.append(p); }
+      if (made.keys.length) {
+        const row = document.createElement("p"); row.className = "fig__keys";
+        for (const [name, kind, hex] of made.keys) {
+          const key = document.createElement("span"); key.className = "fig__key is-" + kind; key.style.setProperty("--tone", inked(hex)); key.textContent = name; row.append(key);
+        }
+        cap.append(row);
+      }
+      box.append(cap);
+    }
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", ["Model output figure", made.title, made.x && "across: " + made.x, made.y && "up: " + made.y, made.keys.length && "shown: " + made.keys.map((key) => key[0]).join(", ")].filter(Boolean).join(". "));
+    box.append(svg);
+    return box;
+  }
+
+  function renderFigs(figs, arr) {
+    const live = figs.classList && figs.classList.contains("stage__figs--live");
+    const made = arr.map(figure).filter(Boolean);
+    if (live && made.length === 1 && window.FX && window.FX.swap) { window.FX.swap(figs, made[0]); return; }
+    figs.replaceChildren(...made);
+    if (!live && window.FX && window.FX.reveal) made.forEach((box, k) => window.FX.reveal(box, { stagger: k }));
   }
 
   function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, figsEl = null } = {}) {
@@ -328,5 +541,5 @@ def _grab_figs():
     return { el: cell, run: doRun, getCode: () => editor.value };
   }
 
-  window.Lab = { run, makeCell, ready: getPyodide, packagesFor, highlight, colorize, version: PYODIDE_VERSION };
+  window.Lab = { run, makeCell, ready: getPyodide, packagesFor, highlight, colorize, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
 })();
