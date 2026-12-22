@@ -2,7 +2,7 @@ export const ASSET_VERSION = "544";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
-import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
+import { atlasBody } from "./flows-atlas.js";
 import { RESET_SAID } from "./flows-ai.js";
 import { clock as trtClock, stamp as trtStamp } from "./flows-time.js";
 import { etDayOf, isSession, shiftDay } from "./flows-quant-time.js";
@@ -2042,12 +2042,11 @@ ${scripts.map((src) => `<script src="${v(String(src))}" defer></script>`).join("
 export function atlasPage({ username = "", access = {} } = {}) {
   return flowsDocument({
     title: "All pages",
-    description: "Find current market, options, and research tools in Flows.",
+    description: "Every page of Flows as a small drawing of what it shows, set under the question it answers.",
     active: "atlas",
     username,
     chrome: false,
-    styles: ["/assets/css/flows-v2-atlas.css"],
-    body: flowsV2AtlasBody(access),
+    body: atlasBody(access),
   });
 }
 
