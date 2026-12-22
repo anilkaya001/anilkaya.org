@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { freshHeaders } from "../../shared/flows-freshness.js";
 import { nightlyEmit } from "./nightly-emit.mjs";
 import { NOW, answersFrom } from "./page-answers.mjs";
-import { ALONE } from "./alone-pages.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
@@ -19,15 +18,16 @@ export const SPECS = [
   { id: "long", fn: "sidePage", args: { side: "long" }, url: "/flows/long/" },
   { id: "short", fn: "sidePage", args: { side: "short" }, url: "/flows/short/" },
   { id: "watch", fn: "watchPage", url: "/flows/watch/" },
-  { id: "market", fn: "marketPage", args: { voldesk: true, field: true }, url: "/flows/market/" },
+  { id: "market", fn: "marketPage", args: { voldesk: true }, url: "/flows/market/" },
   { id: "network", fn: "networkPage", url: "/flows/network/" },
   { id: "now", fn: "nowPage", url: "/flows/now/" },
 
   { id: "unusual", fn: "unusualPage", url: "/flows/unusual/" },
   { id: "events", fn: "eventsPage", url: "/flows/events/" },
   { id: "moves", fn: "movesPage", url: "/flows/moves/" },
+  { id: "field", fn: "fieldPage", url: "/flows/field/" },
   { id: "rotation", fn: "rotationPage", url: "/flows/rotation/" },
-  ...ALONE.map((p) => ({ id: p.key, fn: p.page, url: p.path })),
+  { id: "screen", fn: "screenPage", url: "/flows/screen/" },
   { id: "waterfall", fn: "waterfallPage", url: "/flows/waterfall/" },
   { id: "atlas", fn: "atlasPage", url: "/flows/atlas/" },
   { id: "political", fn: "politicalPage", url: "/flows/political/" },
@@ -43,7 +43,7 @@ export const SPECS = [
 ];
 
 
-export async function mount(page, html, url, patch = null, api = null, now = NOW) {
+export async function mount(page, html, url, patch = null, api = null) {
   const asked = [];
   let inflight = 0;
   await page.route("**/*", async (route) => {
@@ -63,16 +63,12 @@ export async function mount(page, html, url, patch = null, api = null, now = NOW
       const r = u.pathname.slice("/api/flows/".length);
       asked.push(r);
       const body = (api && api(r, u)) || answer(r, u) || { status: "pending" };
-      let headers = { "X-Server-Now": String(now) };
+      let headers = { "X-Server-Now": String(NOW) };
       if (body && body.generatedAt && body.sessionDate) {
         const meta = { readAt: Date.parse(body.generatedAt), session: body.sessionDate, cadenceS: 86400, source: "actions", klass: "nightly" };
-        try { headers = { ...headers, ...freshHeaders(meta, now, null).headers, "X-Payload-Updated": String(Date.parse(body.generatedAt)) }; } catch {}
+        try { headers = { ...headers, ...freshHeaders(meta, NOW, null).headers, "X-Payload-Updated": String(Date.parse(body.generatedAt)) }; } catch {}
       }
       return route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(body) });
-    }
-    if (u.pathname.startsWith("/api/me/")) {
-      const body = api && api(u.pathname.slice("/api/".length), u);
-      return route.fulfill(body ? { status: 200, contentType: "application/json", body: JSON.stringify(body) } : { status: 404, contentType: "application/json", body: '{"error":{"code":"not_found"}}' });
     }
     if (u.pathname.startsWith("/flows/") || u.pathname === "/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
     return route.fulfill({ status: 404, body: "" });
@@ -81,7 +77,7 @@ export async function mount(page, html, url, patch = null, api = null, now = NOW
   page.on("request", (r) => { r._d = 1; track(r); });
   page.on("requestfinished", (r) => { r._d = -1; track(r); });
   page.on("requestfailed", (r) => { r._d = -1; track(r); });
-  await page.clock.install({ time: new Date(now) });
+  await page.clock.install({ time: new Date(NOW) });
   await page.goto("https://example.test" + url, { waitUntil: "load" });
   await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }" });
   await page.waitForTimeout(400);
