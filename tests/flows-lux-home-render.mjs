@@ -15,7 +15,7 @@ const DESK = { viewport: { width: 1672, height: 941 } };
 
 function wanted({ night, live }) {
   const strips = live.strips, field = (t, k) => { const r = strips.rows[t], i = strips.fields.indexOf(k); return r && known(r[i]) ? r[i] : null; };
-  const side = (key) => { const p = night["board?side=" + key]; return p.rows.slice().sort((a, b) => a.r - b.r).map((r) => { const on2 = Boolean(strips.rows[r.t]); return { t: r.t, live: on2, px: field(r.t, "px") ?? r.px, chg: field(r.t, "chg") ?? r.chg, net: field(r.t, "net") ?? r.netPrem, s: r.s }; }); };
+  const side = (key) => { const p = night["board?side=" + key]; return p.rows.slice().sort((a, b) => a.r - b.r).map((r) => { const on2 = Boolean(strips.rows[r.t]); return { t: r.t, live: on2, px: field(r.t, "px") ?? r.px, chg: field(r.t, "chg") ?? r.chg, net: field(r.t, "net") ?? r.netPrem, s: r.s, rank: known(field(r.t, "ivRank")) ? field(r.t, "ivRank") / 100 : r.ivr }; }); };
   const groups = night.focus.groups, group = (id) => groups.find((g) => g.id === id).tickers, lead = [...new Set([...group("mag7"), ...group("ndx10")])];
   const track = night.scoretrack, points = track.names.filter((n) => n.d1 && known(n.last) && known(n.d1.v)).map((n) => ({ t: n.t, was: n.last - n.d1.v, now: n.last, flip: n.d1.cross === "flipped" }));
   const last = (a) => a.filter(known).pop() ?? null, tide = live.market.tide, led = night["tide-daily"], iN = led.cols.indexOf("net"), nets = led.days.map((r) => r[iN]).filter(known), now = last(tide.net);
@@ -25,10 +25,10 @@ function wanted({ night, live }) {
   const reports = ev.rows.filter((r) => r.d >= MON).map((r) => ({ t: r.t, d: r.d, em: priced.get(r.t + "@" + r.d) ?? null, im: r.im, mv: ev.history[r.t] && known(ev.history[r.t].mv) ? ev.history[r.t].mv : null })), days = [...new Set(reports.map((r) => r.d))].sort();
   return {
     boards: { hmBull: side("long"), hmBear: side("short") }, cleared: { hmBull: night["board?side=long"].cleared ?? night["board?side=long"].rows.length, hmBear: night["board?side=short"].cleared ?? night["board?side=short"].rows.length },
-    leaders: lead.map((t) => ({ t, px: field(t, "px"), chg: field(t, "chg"), net: field(t, "net"), iv: field(t, "iv30") })),
+    leaders: lead.map((t) => ({ t, px: field(t, "px"), chg: field(t, "chg"), net: field(t, "net"), iv: field(t, "iv30"), rank: known(field(t, "ivRank")) ? field(t, "ivRank") / 100 : null })),
     metals: groups.filter((g) => g.kind === "metal").map((g) => ({ label: g.label, t: g.lead, px: field(g.lead, "px"), chg: field(g.lead, "chg") })),
     funds: ["SPY", "QQQ", "IWM"].map((t) => ({ t, px: field(t, "px"), chg: field(t, "chg") })), strip: night["macro?part=strip"].strip,
-    sectors: Object.entries(live.breadth.sectors.rows).map(([name, r]) => ({ name, etf: r.etf, v: r.status === "ok" ? last(r.net) : null })).sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity)),
+    sectors: Object.entries(live.breadth.sectors.rows).map(([name, r]) => ({ name, etf: r.etf, v: r.status === "ok" ? last(r.net) : null, run: r.net.filter(known), day: (live.market.sectors.rows.find((q) => q.etf === r.etf) || { chg: null }).chg })).sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity)),
     ratios: night["sector-premium"].sectors.map((r) => ({ etf: r.etf, v: r.leanRatio })), vol: live.vol.index, points, flips: points.filter((p) => p.flip).sort((a, b) => Math.abs(b.now - b.was) - Math.abs(a.now - a.was)), crossings: track.change.crossings,
     reports: days.flatMap((d) => { const of = reports.filter((r) => r.d === d); return of.filter((r) => r.em !== null).sort((a, b) => b.em - a.em).concat(of.filter((r) => r.em === null)); }), scores: scored.map((n) => n.last), near: inside.concat(scored.filter((n) => !held.has(n.t)).sort((a, b) => Math.abs(a.last) - Math.abs(b.last)).map((n) => ({ t: n.t, s: n.last, word: "just past" }))),
     tide: { now, call: last(tide.ncp), put: last(tide.npp), below: nets.filter((v) => v < now).length / nets.length, prev: nets[nets.length - 1], share: led.follow.sameSign.share, index: led.index.symbol, zero: last(live.breadth.dte.zero.net), cap: live.breadth.cap.value },
@@ -52,7 +52,7 @@ const judge = (page, want) => page.evaluate((w) => {
       t(q.live ? c.chg.tone === tone(q.chg) : true, `${q.t} moved ${q.chg} and is toned ${c.chg.tone}`);
     });
     const m = $(id + "M");
-    t([...m.querySelectorAll(".hx-w > *")].map((e) => e.textContent).reverse().join() === w.cleared[id] + ",Fri" && m.getAttribute("aria-label").endsWith(", " + w.cleared[id] + ", Fri"), `${id}'s heading says ${m.getAttribute("aria-label")}`);
+    t([...m.querySelectorAll(".hx-w > *")].map((e) => e.textContent).reverse().join() === w.cleared[id] + " names,Fri" && m.getAttribute("aria-label").endsWith(", " + w.cleared[id] + " names, Fri"), `${id}'s heading says ${m.getAttribute("aria-label")}`);
   }
   table("hmLeaders").forEach((r, i) => { const q = w.leaders[i], c = r.cells; t(c.t.text === q.t && c.px.text === said(q.px, (v) => F.px(v)) && c.chg.text === said(q.chg, pct) && c.net.text === said(q.net, (v) => F.money(v, true)) && c.iv.text === said(q.iv, (v) => F.pct(v, 1)), `leader ${i + 1} reads ${c.t.text} ${c.px.text} ${c.chg.text} ${c.net.text} ${c.iv.text} for ${JSON.stringify(q)}`); });
   document.querySelectorAll("#hmMetalsB .hx-mt").forEach((a, i) => { const q = w.metals[i]; t(a.dataset.t === q.t && a.querySelector("b").textContent === q.label && a.querySelector(".hx-mt-v").textContent === said(q.px, (v) => F.px(v)) && a.querySelector(".hx-mt-c").textContent === said(q.chg, pct), `${q.label} reads ${a.textContent}`); });
@@ -67,10 +67,11 @@ const judge = (page, want) => page.evaluate((w) => {
     if (q.k === "10Y") t(s.c.startsWith((q.v < q.was ? "\u2212" : "+") + Math.abs(Math.round((q.v - q.was) * 100)) + " bp") && s.tone === null, `the ten-year's month reads ${s.c}`);
   }
 
-  const bars = [...document.querySelectorAll("#hmLeanB svg g")].map((g) => ({ name: g.querySelector("title").textContent, at: Number(/M\S+ ([\d.-]+)H/.exec(g.querySelector("path").getAttribute("d"))[1]), text: [...g.querySelectorAll("text")].map((x) => x.textContent) })), base = Number(/M\d+ ([\d.]+)H/.exec(document.querySelector("#hmLeanB svg > .lx-rule-l").getAttribute("d"))[1]);
-  t(bars.length === w.sectors.length && bars.every((b, i) => b.name.includes("(" + w.sectors[i].etf + ")") && b.name.endsWith(usd(w.sectors[i].v))), "sectors run from the most bought to the most sold, each with its own dollars: " + bars.map((b) => b.name).join("; "));
-  const per = Math.max(...bars.map((b) => Math.abs(base - b.at))) / Math.max(...w.sectors.map((r) => Math.abs(r.v)));
-  t(bars.every((b, i) => Math.abs((base - b.at) - w.sectors[i].v * per) <= 1.2), "a sector's bar is not its dollars on one scale from the waterline");
+  const bars = [...document.querySelectorAll("#hmLeanB svg > g")].map((g) => ({ name: g.querySelector("title").textContent, run: [...g.querySelector("path").getAttribute("d").matchAll(/L[\d.-]+ ([\d.-]+)/g)].map((m) => Number(m[1])).slice(0, -1), text: [...g.querySelectorAll("text:not([data-fund])")].map((x) => x.textContent), fund: (g.querySelector("[data-fund]") || g.querySelector("title")).textContent })), base = Number(/M\d+ ([\d.]+)H/.exec(document.querySelector("#hmLeanB svg > .lx-rule-l").getAttribute("d"))[1]);
+  t(bars.length === w.sectors.length && bars.every((b, i) => b.name.startsWith(w.sectors[i].name + " (" + w.sectors[i].etf + "): " + usd(w.sectors[i].v))), "sectors run from the most bought to the most sold, each with its own dollars: " + bars.map((b) => b.name).join("; "));
+  const per = Math.max(...bars.flatMap((b) => b.run.map((y) => Math.abs(base - y)))) / Math.max(...w.sectors.flatMap((r) => r.run.map(Math.abs)));
+  t(bars.every((b, i) => b.run.length === w.sectors[i].run.length && b.run.every((y, j) => Math.abs((base - y) - w.sectors[i].run[j] * per) <= 1.2)), "a sector's session is not its dollars, read by read, on one scale from the waterline");
+  t(bars.every((b, i) => [1, 2].some((dp) => b.fund === said(w.sectors[i].day, (v) => (Math.abs(v) < 0.5 * 10 ** -(dp + 2) ? "flat" : F.pct(v, dp, true))))), "a sector's fund moved otherwise: " + bars.map((b) => b.fund).join(" "));
   t(bars.every((b, i) => Math.abs(Number(b.text[1].replace("\u2212", "-").replace("+", "")) - w.sectors[i].v / 1e6) <= 0.51), "a sector's figure is not its millions");
 
   const spy = w.vol.SPY, vh = document.querySelector("#hmVolB .hx-vol-h").textContent;
@@ -80,10 +81,10 @@ const judge = (page, want) => page.evaluate((w) => {
   const all = vols.flatMap((k) => days.map((d) => w.vol[k]["v" + d])), hi = Math.max(...all), lo = Math.min(...all), dots = days.map((d, i) => scr.at(i).dots.map((q) => q.y)), top = Math.min(...dots.flat()), foot = Math.max(...dots.flat());
   t(days.every((d, i) => vols.every((k, j) => Math.abs(dots[i][j] - (top + (hi - w.vol[k]["v" + d]) / (hi - lo) * (foot - top))) < 0.6)), "a curve leaves its scale");
 
-  const plot = document.querySelector("#hmChgB .hx-field"), W = plot.clientWidth, H = plot.clientHeight, lights = [...plot.querySelectorAll("svg > g")].map((g) => ({ said: g.querySelector("title").textContent, x: Number(g.querySelector("circle:last-of-type").getAttribute("cx")), y: Number(g.querySelector("circle:last-of-type").getAttribute("cy")) }));
+  const plot = document.querySelector("#hmChgB .hx-field"), W = plot.clientWidth, H = plot.clientHeight, lights = [...plot.querySelectorAll("svg > g")].filter((g) => g.querySelector("title")).map((g) => ({ said: g.querySelector("title").textContent, x: Number(g.querySelector("circle:last-of-type").getAttribute("cx")), y: Number(g.querySelector("circle:last-of-type").getAttribute("cy")) }));
   t(lights.length === w.flips.length && w.flips.every((p) => lights.some((l) => l.said === `${p.t} ${FlowsUI.fmtSigned(p.was)} to ${FlowsUI.fmtSigned(p.now)}` && Math.abs(l.x - (p.was + 100) / 200 * W) < 2.5 && Math.abs(l.y - (1 - (p.now + 100) / 200) * H) < 2.5)), "a name that changed side is not lit at its score before, across, and its score now, up: " + JSON.stringify(lights));
   t(plot.querySelectorAll(".hx-calm").length === 1 && plot.querySelector(".hx-calm").getAttribute("d").split("M").length - 1 === w.points.length - w.flips.length, "every other name is a quiet point");
-  t($("hmChgM").getAttribute("aria-label").includes(", " + w.crossings.flipped + ", Fri"), "What changed counts " + $("hmChgM").getAttribute("aria-label"));
+  t($("hmChgM").getAttribute("aria-label").includes(", " + w.crossings.flipped + " names, Fri"), "What changed counts " + $("hmChgM").getAttribute("aria-label"));
 
   table("hmEvents").forEach((r, i) => { const q = w.reports[i], c = r.cells; t(c.t.text === q.t && c.v.text === (q.em !== null ? "\u00b1" + F.pct(q.em, 1) : q.mv !== null ? "past " + F.pct(q.mv, 1) : DASH) && c.v.old === (q.em === null) && (i && w.reports[i - 1].d === q.d ? c.d.text === "\u2060" : c.d.text === F.day(q.d)), `report ${i + 1} reads ${c.d.text} ${c.t.text} ${c.v.text} for ${q.d} ${q.t} ${q.em} ${q.mv}`); });
   const heaps = [...document.querySelectorAll("#hmWatchB .hx-near-p svg path")].filter((p) => p.getAttribute("stroke-opacity") === "0.72").map((p) => ({ n: p.getAttribute("d").split("M").length - 1, x: [...p.getAttribute("d").matchAll(/M([\d.]+) /g)].map((m) => Number(m[1])) })), half = document.querySelector("#hmWatchB .hx-near-p").clientWidth / 2;
@@ -100,6 +101,16 @@ const judge = (page, want) => page.evaluate((w) => {
   t($("fxTitle").textContent === "Today" && $("ccMetaDate").textContent === "Monday, Aug 24", "the page is dated " + $("ccMetaDate").textContent);
   return bad;
 }, want);
+
+const ranksOf = (w) => {
+  const bad = [], F = FlowsUI.F, rows = (id, k) => [...document.querySelectorAll(`#${id}B .lx-tb .lx-tr`)].map((r) => [r.querySelector(".lx-tk").textContent, (r.querySelector(`[data-k="${k}"]`) || { textContent: null }).textContent]), said = (v) => (typeof v === "number" && Number.isFinite(v) ? F.pct(v, 0) : "\u2014");
+  for (const [id, k, list] of [["hmBull", "iv", w.boards.hmBull], ["hmBear", "iv", w.boards.hmBear], ["hmLeaders", "ir", w.leaders]]) {
+    const got = rows(id, k);
+    if (got.length < 5) bad.push(id + " shows " + got.length + " rows");
+    got.forEach(([t, text], i) => { if (t !== list[i].t || text !== said(list[i].rank)) bad.push(`${t} on ${id} ranks ${text}, not ${said(list[i].rank)}`); });
+  }
+  return bad;
+};
 
 const sheetOf = async (browser, [opener, id], size, patch = null) => {
   const w = await openLuxHome(browser, WORLD, { ...size, patch }), bad = [], { page } = w;
@@ -145,6 +156,12 @@ try {
     ok(ratio[0].includes("(" + first.etf + ")") && ratio[0].endsWith((first.v < 0 ? "\u2212" : "+") + (Math.abs(first.v) * 100).toFixed(1) + "%") && await page.evaluate(() => document.getElementById("hmLeanM").textContent.includes("Fri")), "the ratio is the nightly funds' own, dated Friday: " + ratio[0]);
     eq(errors, [], "no page error");
     await context.close();
+    const big = await openLuxHome(browser, WORLD, { viewport: { width: 2560, height: 1440 } });
+    await drawn(big.page);
+    await settled(big.page);
+    eq(await big.page.evaluate(ranksOf, WANT), [], "AN IV RANK IS READ WHERE ITS OWN ROW'S PRICE IS: live beside a live price, Friday's beside Friday's");
+    eq(big.errors, [], "no page error at 2560");
+    await big.context.close();
   }
   if (on("sheets")) {
     const { page, context, errors } = await openLuxHome(browser, WORLD, DESK);
@@ -185,6 +202,40 @@ try {
       ["a tile returned to the end of the page", [["ph.replaceWith(mod);", "ph.remove(); mod.parentNode && $(\"hmStage\").append(mod);"]], /after the sheet/],
     ]) {
       const bad = await sheetOf(browser, OPENERS[1], DESK, { [PAGE]: edits });
+      ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
+    }
+  }
+  const linkedOf = async (patch = null) => {
+    const w = await openLuxHome(browser, WORLD, { ...DESK, patch }), { page } = w, bad = [];
+    await drawn(page);
+    await settled(page);
+    const seen = () => page.evaluate(() => { const rows = [...document.querySelectorAll("#hmStage :is(.lx-tb .lx-tr, .hx-near-r, .hx-mt)")], name = (r) => (r.querySelector(".lx-tk") || r.querySelector("b")).textContent, lit = rows.filter((r) => r.hasAttribute("data-lit")); return { lit: lit.map((r) => r.dataset.t || name(r)), all: rows.map((r) => r.dataset.t || name(r)), ring: document.querySelectorAll("#hmChgB .hx-cross circle").length, read: [...document.querySelectorAll("#hmChgR > *")].map((e) => e.textContent).join(" ") }; });
+    const q = WANT.boards.hmBull.slice(0, 5).find((r) => WANT.points.some((p) => p.t === r.t)), p = WANT.points.find((x) => x.t === q.t), sign = (v) => (v < 0 ? "\u2212" + -v : v > 0 ? "+" + v : "0");
+    const one = page.locator("#hmBullB .lx-tr", { has: page.locator(".lx-tk", { hasText: new RegExp("^" + q.t + "$") }) });
+    await one.hover();
+    let s = await seen();
+    if (!s.lit.length || s.lit.some((t) => t !== q.t) || s.lit.length !== s.all.filter((t) => t === q.t).length) bad.push(`pointing at ${q.t} lights ${s.lit.join(" ") || "nothing"}`);
+    if (s.ring !== 1 || s.read !== `${q.t} ${sign(p.was)} to ${sign(p.now)}`) bad.push(`and What changed reads "${s.read}" with ${s.ring} ring`);
+    await page.mouse.move(2, 2);
+    s = await seen();
+    if (s.lit.length || s.ring) bad.push("a name stays lit after the pointer has left: " + s.lit.join(" "));
+    await one.locator("a").first().focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    s = await seen();
+    if (!s.lit.includes(q.t)) bad.push("the keyboard lights nothing");
+    bad.push(...w.errors);
+    await w.context.close();
+    return bad;
+  };
+  if (on("linked")) {
+    eq(await linkedOf(), [], "A NAME POINTED AT IN ONE PANE IS LIT IN EVERY OTHER, by the pointer and by the keyboard, and goes out with it");
+    for (const [title, edits, want] of [
+      ["a light that stays on", [['st.addEventListener("pointerleave", () => light(null));', ""]], /stays lit/],
+      ["one pane that does not hear the others", [["if (field && field.hxLit && from !== \"field\") field.hxLit(t);", ""]], /What changed reads/],
+      ["every row lit for one name", [["t !== null && rowName(r) === t", "t !== null"]], /lights/],
+    ]) {
+      const bad = await linkedOf({ [PAINT]: edits });
       ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
     }
   }
@@ -310,7 +361,9 @@ try {
       ["every figure drawn as Friday's", [["old: past && !live", "old: past"]], /drawn as Friday's/],
       ["the board's own figure where a live one is held", [["chg: live && v.chg !== null ? v.chg : isNum(r.chg)", "chg: isNum(r.chg)"]], /on hmBull reads|on hmBear reads/],
       ["the net of the calls alone", [['net: live && v.net !== null ? v.net : isNum(r.netPrem)', 'net: live && v.net !== null ? v.ncp ?? 0 : isNum(r.netPrem)']], /on hmB\w+ reads/],
-      ["a sector under the wrong sky", [["y = zero - r.v * per, k = Math.abs(r.v) / top, up = r.v >= 0;", "y = zero + r.v * per, k = Math.abs(r.v) / top, up = r.v >= 0;"]], /one scale from the waterline/],
+      ["a sector under the wrong sky", [["v === null ? null : o.zero - v * o.per", "v === null ? null : o.zero + v * o.per"]], /one scale from the waterline/],
+      ["one fund's move under every sector", [["day: funds.get(r && r.etf) ?? null", "day: funds.get(\"XLK\") ?? null"]], /fund moved otherwise/],
+      ["a fund's fall drawn as nothing", [["v === null ? DASH : Math.abs(v) < 0.5", "v === null ? DASH : v < 0.5"]], /fund moved otherwise/],
       ["sectors in the order they arrive", [[".sort((x, y) => (y.v ?? -Infinity) - (x.v ?? -Infinity))", ""]], /from the most bought/],
       ["volatility of the week called the month's", [["iv = (top.p.find((p) => p[0] === 30) || top.p[0])[1]", "iv = (top.p.find((p) => p[0] === 7) || top.p[0])[1]"]], /volatility reads/],
       ["the field with its axes changed over", [["point(g, X(p.was), Y(p.now)", "point(g, X(p.now), Y(p.was)"]], /is not lit at its score before/],
@@ -321,7 +374,7 @@ try {
       ["scores dropped from the line", [["for (const v of scores) bins", "for (const v of scores.slice(3)) bins"]], /every score once/],
       ["zero counted as sold", [["bins[clamp(Math.floor((v + 100) / 200 * n), 0, n - 1)]++", "bins[clamp(Math.ceil((v + 100) / 200 * n) - 1, 0, n - 1)]++"]], /wrong side of zero/],
       ["calls less nothing", [["const net = lastOf(t.net), past", "const net = lastOf(t.call), past"]], /the tide reads/],
-      ["the day lost from the heading", [["meta(id, String(K.poolCount(p) ?? ranked.length), day(p.sessionDate));", "meta(id, String(K.poolCount(p) ?? ranked.length));"]], /heading says/],
+      ["the day lost from the heading", [["meta(id, counted(K.poolCount(p) ?? ranked.length, \"name\", \"names\"), day(p.sessionDate));", "meta(id, counted(K.poolCount(p) ?? ranked.length, \"name\", \"names\"));"]], /heading says/],
       ["a yield's month in percent", [['F.signed(Math.round((m.v - m.was) * 100)) + " bp in a month"', 'F.signed(Math.round((m.v - m.was) * 10)) + " bp in a month"']], /ten-year's month/],
     ]) {
       const w = await openLuxHome(browser, WORLD, { ...DESK, patch: { [PAINT]: edits } });
@@ -331,6 +384,12 @@ try {
       ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
       await w.context.close();
     }
+    const still = await openLuxHome(browser, WORLD, { viewport: { width: 2560, height: 1440 }, patch: { [PAINT]: [["ivr: (live ? rankOf(String(r.t)) : null) ?? isNum(r.ivr)", "ivr: isNum(r.ivr)"]] } });
+    await drawn(still.page);
+    await settled(still.page);
+    const ranks = await still.page.evaluate(ranksOf, WANT);
+    ok(ranks.some((q) => /on hmB\w+ ranks/.test(q)), `PLANTED WRONG BUILD FAILS: Friday's rank beside a live price (${ranks.slice(0, 2).join(" | ") || "nothing found"})`);
+    await still.context.close();
     const none = await openLuxHome(browser, WORLD, { ...DESK, mode: "fail", patch: { [PAINT]: [['    $("hmLeanS").hidden = !live && !night.length;\n', ""]] } });
     await none.page.waitForFunction(() => document.querySelector("#hmLean .hx-none"), null, { timeout: 20000 });
     eq(await idle(none.page), ["hmLean"], "PLANTED WRONG BUILD FAILS: a switch over a pane that could not be read");
@@ -369,4 +428,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, twelve sizes under the design's audit and thirty-three planted wrong builds`);
+console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, twelve sizes under the design's audit and names linked across the panes and thirty-nine planted wrong builds`);

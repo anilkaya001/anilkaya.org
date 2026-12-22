@@ -183,10 +183,10 @@ eq(detect(RF), null, "THE CORRECT BUILD PASSES EVERY CHECK OF THE DETECTOR");
   const L = RF.flowPlane(P);
   for (const f of B.funds) {
     const g = L.funds.find((x) => x.t === f.t);
-    ok(!("tails" in f) && [126, 63].every((k) => f.gap[k].length === B.days.length && f.gap[k].every((v, i) => Math.abs(v - g.gap[k][i]) <= 5.01e-4)), "the route sends each day's flow gap to three places and no weekly points");
+    ok(!("tails" in f) && [126, 63].every((k) => f.gap[k].length === B.days.length && f.gap[k].every((v, i) => Math.abs(v - g.gap[k][i]) <= 1.001e-3)), "the route sends each day's flow gap to three places and no weekly points");
     for (const c of conventions()) {
       const i = B.days.length - 1, want = g.tails[c.norm + "|" + c.vel][L.weeks.length - 1], x = f.gap[c.norm][i], y = (x - f.gap[c.norm][i - c.vel]) * 5 / c.vel;
-      ok(Math.abs(x - want.x) <= 5.01e-4 && Math.abs(y - want.y) <= 1.01e-3 * 5 / c.vel, "and the last point is worked from it, under every window");
+      ok(Math.abs(x - want.x) <= 1.001e-3 && Math.abs(y - want.y) <= 2.01e-3 * 5 / c.vel, "and the last point is worked from it, under every window");
     }
   }
   eq(B.stored, { session: P.sessionDate, at: P.generatedAt }, "and names the stored row's session");

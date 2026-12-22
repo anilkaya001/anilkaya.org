@@ -48,12 +48,14 @@
   });
   const DRIVERS = [["F", "Flow", true], ["P", "Positioning", true], ["D", "Path", true], ["O", "Quality", false], ["V", "Volatility", false]];
 
+  const drivers = () => h("span", { class: "bd-drv" }, h("span", { class: "visually-hidden" }, "Drivers"), [..."FPDQV"].map((x) => h("i", { "aria-hidden": "true" }, x)));
+
   const wing = (n, r, c) => {
-    if (n.bdK === r.t + "|" + r.dr + "|" + r.isNew) return;
-    n.bdK = r.t + "|" + r.dr + "|" + r.isNew;
-    const d = r.dr, say = r.isNew ? "New" : d ? (d > 0 ? "\u25b2" : "\u25bc") + Math.abs(d) : BLANK;
-    n.replaceChildren(h("i", { class: "bd-mv", "data-new": r.isNew ? "1" : null }, say));
-    n.title = r.isNew ? "Not on this board at the last session" : d > 0 ? "Moved " + times(d, "place") + " up" : d < 0 ? "Moved " + times(-d, "place") + " down" : "";
+    const d = r.dr, fresh = r.isNew && r.run === null, key = r.t + "|" + d + "|" + fresh;
+    if (n.bdK === key) return;
+    n.bdK = key;
+    n.replaceChildren(h("i", { class: "bd-mv" }, fresh ? "New" : d ? (d > 0 ? "\u25b2" : "\u25bc") + Math.abs(d) : BLANK));
+    n.title = fresh ? "Not on this board at the last session" : d > 0 ? "Moved " + times(d, "place") + " up" : d < 0 ? "Moved " + times(-d, "place") + " down" : "";
   };
 
   const bare = (n, w, H, why) => { T.why(n, why); T.box(n, w, H, "none" + w + "|" + H, (svg) => s("path", { class: "lx-hair", d: `M0 ${Math.round(H / 2) + 0.5}H${w}` }, svg)); };
@@ -92,11 +94,11 @@
   }
 
   function gamma(n, r) {
-    const key = r.t + "|" + r.regime + "|" + r.flip;
+    const key = r.t + "|" + r.regime;
     if (n.bdK === key) return;
     n.bdK = key;
-    n.replaceChildren(h("i", { class: "bd-g", "data-side": r.regime }, r.regime === "short" ? MINUS + "\u03b3" : r.regime === "long" ? "+\u03b3" : DASH), r.flip === null ? "" : h("span", null, F.pct(r.flip, 1, true)));
-    n.title = r.regime ? "Dealers " + r.regime + " gamma" + (r.flip === null ? "" : "; their book turns " + F.pct(Math.abs(r.flip), 1) + (r.flip > 0 ? " above" : " below")) : "No dealer book for this name";
+    n.replaceChildren(h("i", { class: "bd-g", "data-side": r.regime }, r.regime === "short" ? MINUS + "\u03b3" : r.regime === "long" ? "+\u03b3" : DASH));
+    n.title = r.regime === "short" ? "Dealers short gamma: their hedges follow a move" : r.regime === "long" ? "Dealers long gamma: their hedges lean against a move" : "No dealer book for this name";
   }
 
   function idea(n, r) {
@@ -129,8 +131,8 @@
       wide ? plain("sec", "Sector", 104, (r) => (r.sector ? M.short(r.sector) : BLANK), { l: true, p: 12, by: (r) => r.sector, first: "asc" }) : null,
       T.cell.bar((r) => ({ v: r.s === null ? null : Math.abs(r.s) / 100, tone: r.side > 0 ? "up" : r.side < 0 ? "down" : "white", text: r.s === null ? null : F.signed(Math.round(r.s)), why: "Not scored tonight" }), { k: "s", t: "Score", min: 104, w: wide ? "150px" : "104px", room: 34, by: (r) => (r.s === null ? null : mine ? r.s : Math.abs(r.s)) }),
       { k: "hs", t: "42 sessions", l: true, min: 86, w: wide ? "130px" : "86px", p: 2, said: "The score at each of the last 42 sessions", f: trail },
-      wide ? plain("rn", "Run", 34, (r) => (r.run === null ? null : String(r.run)), { p: 11, by: (r) => r.run, said: "Sessions in a row on this side" }) : null,
-      { k: "fm", t: "Drivers", l: true, min: 66, w: "66px", p: 3, said: "Flow, positioning, path, quality, volatility", f: family },
+      plain("rn", "Run", 30, (r) => (r.run === null ? null : String(r.run)), { p: 4, by: (r) => r.run, said: "Sessions in a row on this side", why: (r) => (r.run === null ? null : r.run === 1 ? "On this side for the first session" : times(r.run, "session") + " in a row on this side") }),
+      { k: "fm", t: drivers(), l: true, min: 66, w: "66px", p: 3, said: "Drivers of the score: flow, positioning, path, quality, volatility", f: family },
       wide ? plain("ag", "Agree", 40, (r) => (r.agree === null ? null : String(Math.round(r.agree))), { p: 10, by: (r) => r.agree, said: "How far the measures agree, 0 to 100" }) : null,
       wide ? T.cell.spark((r) => ({ packed: r.spark, tone: toneOf(r.chg) }), { k: "sp", t: "Closes, 42 sessions", l: true, min: 150, w: "minmax(150px, 0.9fr)", p: 9 }) : null,
       { k: "px", t: "Last", min: 54, p: 1, by: (r) => r.px, f(n, r) { T.put(n, r.px === null ? null : F.px(r.px, 2)); T.attr(n, "data-held", r.lit || !live ? null : "1"); T.why(n, r.lit || !live ? null : "At the last close"); } },
@@ -140,11 +142,11 @@
       flows ? T.cell.money((r) => r.today, { k: "td", t: "Today", min: 66, p: 4, said: "Net premium so far today, the feed's running total where it streams the name" }) : null,
       wide ? T.cell.range((r) => ({ v: r.share, why: "No premium share for this name" }), { k: "sh", t: "Of its premium", min: 96, w: "96px", half: 0.5, p: 9 }) : null,
       plain("hm", "Implied", 48, (r) => (r.hm === null ? null : "\u00b1" + F.pct(r.hm, 1)), { p: 6, by: (r) => r.hm, said: "The move options imply over " + ((model && model.horizon) || 10) + " sessions" }),
-      { k: "g", t: "To flip", min: 72, w: "72px", p: 5, said: "Dealer gamma, and how far price is from where their book turns", by: (r) => r.flip, f: gamma },
+      { k: "g", t: "Dealers", min: 48, w: "48px", p: 5, said: "The sign of the dealers' gamma, on the feed's convention", by: (r) => (r.regime === "short" ? 1 : r.regime === "long" ? 0 : null), f: gamma },
       T.cell.share((r) => ({ v: r.ivr === null ? r.ivp : r.ivr, text: r.ivr === null && r.ivp === null ? undefined : centile(r.ivr === null ? r.ivp : r.ivr), why: "No year of implied volatility" }), { k: "iv", t: "IV rank", l: true, min: 70, w: wide ? "100px" : "70px", room: 28, p: 7 }),
       plain("si", "Short int.", 48, (r) => centile(r.si), { p: 8, by: (r) => r.si, said: "Short interest, percentile across every name" }),
       wide ? T.cell.share((r) => ({ v: r.w52, why: "No 52-week range for this name" }), { k: "yr", t: "In its year", l: true, min: 90, w: "90px", room: 30, p: 10 }) : null,
-      plain("ed", "Report in", 52, (r) => (r.ahead !== null ? (r.ahead ? r.ahead + " ses" : "today") : r.report && r.days >= 0 ? F.day(r.report) : null), { p: 4, by: (r) => (r.ahead !== null ? r.ahead : r.report && r.days >= 0 ? r.days * 5 / 7 : null), first: "asc", said: "Trading sessions to the next report", why: (r) => (r.ahead === null && !(r.report && r.days >= 0) ? "No dated report" : [r.report ? "Reports " + F.day(r.report) : null, r.ahead === null ? null : times(r.ahead, "trading session") + " away"].filter(Boolean).join(", ")) }),
+      plain("ed", "Report, ses.", 60, (r) => (r.ahead !== null ? (r.ahead ? String(r.ahead) : "today") : r.report && r.days >= 0 ? F.day(r.report) : null), { p: 4, by: (r) => (r.ahead !== null ? r.ahead : r.report && r.days >= 0 ? r.days * 5 / 7 : null), first: "asc", said: "Trading sessions to the next report", why: (r) => (r.ahead === null && !(r.report && r.days >= 0) ? "No dated report" : [r.report ? "Reports " + F.day(r.report) : null, r.ahead === null ? null : times(r.ahead, "trading session") + " away"].filter(Boolean).join(", ")) }),
       { k: "id", t: "Idea", l: true, min: 34, w: "34px", p: 8, f: idea },
     ];
   }
@@ -178,6 +180,8 @@
       for (let v = -Math.floor(lim / 20) * 20; v <= lim; v += W < 560 ? 40 : 20) { const px = Math.round(X(v)) + 0.5; s("path", { class: "lx-hair", d: `M${px} 6V${H - foot}` }, under); if (!map || px < W - 56) s("text", { class: "lx-tx-3", x: px, y: H - 4, "text-anchor": "middle", text: v === 0 ? "0" : F.signed(v) }, under); }
       s("path", { class: "lx-rule-l", d: `M${pad} ${mid}H${W - pad}` }, under);
       s("rect", { class: "lx-rule-b", x: f1(X(-m.band)), y: 6, width: f1(Math.max(2, X(m.band) - X(-m.band))), height: H - foot - 6 }, under);
+      const far = side < 0, notes = [[14, "\u25b2 net " + (W < 560 ? "bought" : "premium bought, as a share of its own")], [H - foot - 5, "\u25bc net sold; " + (W < 560 ? "lines from the last score" : "lines lead from the last session's score")]];
+      const kept = notes.map(([y, text]) => { s("text", { class: "bd-nm", x: far ? W - pad : pad, y, "text-anchor": far ? "end" : null, text }, svg); const w = 6 * text.length; return far ? [W - pad - w, y - 10, W - pad, y + 3] : [pad, y - 10, pad + w, y + 3]; });
       const by = new Map(), spots = [];
       for (const r of all) { const k = Math.round(r.s); if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
       for (const [, list] of by) { list.sort((a, b) => (b.share || 0) - (a.share || 0)); const step = Math.min(4, Math.max(1.6, cell / list.length)); list.forEach((r, i) => spots.push({ r, x: X(r.s) + (i - (list.length - 1) / 2) * step })); }
@@ -199,21 +203,21 @@
           }
         }
       }
-      const boxes = [], tip = (p) => (p.y === undefined ? mid : p.y), lits = spots.filter((p) => p.on), hit = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) || b[0] < 2 || b[2] > W - 2 || b[1] < -1 || b[3] > H - foot;
+      const boxes = kept.slice(), tip = (p) => (p.y === undefined ? mid : p.y), lits = spots.filter((p) => p.on), hit = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) || b[0] < 2 || b[2] > W - 2 || b[1] < -1 || b[3] > H - foot;
       const covers = (b) => lits.some((q) => q.x > b[0] && q.x < b[2] && tip(q) > b[1] - 1 && tip(q) < b[3] + 1), cuts = (b, p) => lits.some((q) => q !== p && q.x > b[0] + 1 && q.x < b[2] - 1 && Math.min(mid, tip(q)) < b[3] && Math.max(mid, tip(q)) > b[1]);
       const said2 = spots.filter((p) => p.on), rank = (p) => (mine ? 1 : 0) + Math.abs(p.r.s) / 100 + 1.4 * Math.abs(p.r.share || 0) + (Math.abs(p.r.s) <= 4 ? 0.9 : 0) + (p.r.rank !== null && p.r.rank < 4 ? 2 : 0);
       let left = mine ? 60 : Math.floor(W / (W < 560 ? 46 : 58));
-      for (const p of (mine ? [] : spots.filter((q) => q.r.side === 0)).concat(said2.sort((a, b) => rank(b) - rank(a)))) {
+      for (const p of said2.sort((a, b) => rank(b) - rank(a))) {
         if (left <= 0) break;
         const w = 7 * p.r.t.length + 2, up = p.dir >= 0, y0 = tip(p), box = (x, y) => [x - w / 2 - 2, y - 9, x + w / 2 + 2, y + 2], over = clamp(p.x, w / 2 + 2, W - w / 2 - 2);
         const ways = [0, 1, 2, 3].map((i) => [over, up ? y0 - 5 - 12 * i : y0 + 13 + 12 * i, i]);
-        const free = (list, loose) => list.find(([x, y]) => { const b = box(x, y); return !hit(b) && !covers(b) && (loose || !cuts(b, p)); }), at = p.on ? free(ways) || (mine ? free([[over, up ? mid + 13 : mid - 5, 0]]) || free(ways, true) : null) : hit(box(ways[0][0], ways[0][1])) ? null : ways[0];
+        const free = (list, loose) => list.find(([x, y]) => { const b = box(x, y); return !hit(b) && !covers(b) && (loose || !cuts(b, p)); }), at = free(ways) || (mine ? free([[over, up ? mid + 13 : mid - 5, 0]]) || free(ways, true) : null);
         if (!at) continue;
-        const [x, y, far] = at;
+        const [x, y, step] = at;
         boxes.push(box(x, y));
         left -= 1;
-        if (far) s("path", { class: "bd-lead", d: `M${f1(p.x)} ${f1(up ? y0 - 4 : y0 + 4)}V${f1(up ? y + 3 : y - 10)}` }, svg);
-        s("text", { class: p.on ? "lx-tx-1" : "lx-tx-3", x: f1(x), y: f1(y), "text-anchor": "middle", text: p.r.t }, svg);
+        if (step) s("path", { class: "bd-lead", d: `M${f1(p.x)} ${f1(up ? y0 - 4 : y0 + 4)}V${f1(up ? y + 3 : y - 10)}` }, svg);
+        s("text", { class: "lx-tx-1", x: f1(x), y: f1(y), "text-anchor": "middle", text: p.r.t }, svg);
       }
       if (S.range) { const a = X(S.range[0]), b = X(S.range[1]); s("path", { class: "bd-edge", d: `M${f1(a)} 5V${H - foot}M${f1(b)} 5V${H - foot}` }, svg); }
       const sel = s("rect", { class: "bd-sel", x: 0, y: 5, width: 0, height: H - foot - 5 }, svg), ring = s("g", { "aria-hidden": "true" }, svg);
@@ -280,7 +284,7 @@
 
   function paintFacts() {
     const rows = S.view === "watch" ? mineFacts() : M.facts(model, S.view);
-    factHost.replaceChildren(...rows.map((f) => h("span", { class: "bd-fact", title: f.v === null ? f.why || null : null }, h("span", { class: "bd-fact-k" }, f.k), h("span", { class: "bd-fact-v" }, h("b", { "data-tone": f.tone !== undefined && f.tone !== null && toneOf(f.tone) !== "flat" ? toneOf(f.tone) : null }, f.v === null ? DASH : f.v), f.of ? h("i", null, " " + f.of) : null))));
+    factHost.replaceChildren(...rows.map((f) => h("span", { class: "bd-fact", title: (f.v === null ? f.why : f.said) || null }, h("span", { class: "bd-fact-k" }, f.k), h("span", { class: "bd-fact-v" }, h("b", { "data-tone": f.tone !== undefined && f.tone !== null && toneOf(f.tone) !== "flat" ? toneOf(f.tone) : null }, f.v === null ? DASH : f.v), f.of ? h("i", null, " " + f.of) : null))));
   }
 
   const ways = {
@@ -292,7 +296,7 @@
   const KEPT = /(?:^|;\s*)fx_board=([a-z]+)\.(asc|desc)/.exec(document.cookie);
   const keepOrder = (key, first) => { document.cookie = "fx_board=" + (key ? key + "." + first : "") + "; Path=/flows; SameSite=Lax; Max-Age=" + (key ? 31536000 : 0); };
   const grid = T.table(bodyHost, {
-    label: "Names", key: (r) => r.t, href: (r) => href(r.t), scroll: true, sorts: true, sort: KEPT ? KEPT[1] : null, first: KEPT ? KEPT[2] : null, sorted: keepOrder, cols: columns, ...ways,
+    label: "Names", key: (r) => r.t, href: (r) => href(r.t), scroll: true, rove: true, sorts: true, sort: KEPT ? KEPT[1] : null, first: KEPT ? KEPT[2] : null, sorted: keepOrder, cols: columns, ...ways,
     said: (r) => [r.t, r.s === null ? "not scored" : "score " + F.signed(Math.round(r.s)), r.chg === null ? null : F.pct(r.chg, 2, true) + " today"].filter(Boolean).join(", ") + ". Open its page.",
   });
 
@@ -307,7 +311,7 @@
     const B = window.FlowsUI.boardMine;
     if (own || !B) return own;
     own = B.create({
-      host: bodyHost, phone: () => PHONE.matches, href, firm, read: readOut, pair, lines: linesOf, paint: { history: trail, family, gamma }, ...ways,
+      host: bodyHost, phone: () => PHONE.matches, href, firm, read: readOut, pair, lines: linesOf, paint: { history: trail, family, gamma, drivers }, ...ways,
       today: isToday, at: (i) => (D.series && D.series.t ? D.series.t[i] : null),
       head: news,
     });
@@ -318,7 +322,8 @@
   const face = () => (few() && own ? own.grid : grid), panes = root.querySelector(".bd-panes"), hero = $("bdHero");
   function stand() {
     const last = PHONE.matches && S.view === "watch";
-    if (last !== (panes.lastElementChild === hero)) { if (last) panes.append(hero); else panes.prepend(hero); }
+    if (last !== (panes.lastElementChild === hero)) { if (last) panes.append(hero); else $("bdLede").after(hero); }
+    return last;
   }
   function paintRows() {
     const rows = S.rows = M.pick(model, S.view, { range: S.range, q: S.q, names: S.names, firm: called }), B = window.FlowsUI.boardMine;
@@ -333,7 +338,7 @@
     if (few()) {
       own.set(rows, B.paths(D.series, D.strips));
       settle(rows);
-    } else { T.attr(grid.root, "data-fresh", rows.filter((r) => r.isNew).length * 4 <= rows.length ? "few" : null); grid.set(rows); }
+    } else grid.set(rows);
     const count = $("bdCount"), whole = S.view === "watch" ? (S.names || []).length : (S.view === "long" ? model.up : model.down).length;
     if (count) {
       count.hidden = !S.range && !S.q;
@@ -487,10 +492,12 @@
   function paintAll() {
     if (!fills()) { if (model) rest(); return; }
     if (S.view === "watch") mine(); else if (segHost) segHost.remove();
-    stand();
+    const apart = stand();
     tools.classList.toggle("is-few", few());
     const said = S.view === "watch" ? mineSaid() : M.said(model, S.view);
-    $("bdHeroT").textContent = said || "Every scored name";
+    S.said = said || "Every scored name";
+    $("bdLede").textContent = apart ? S.said : "";
+    $("bdHeroT").textContent = apart ? "Your names among every scored name." : S.said;
     field();
     paintFacts();
     paintRows();
@@ -552,7 +559,7 @@
     const b = M.ok(D[S.view === "short" ? "short" : "long"]) || M.ok(D.track);
     if (b) UI.freshness({ sessionDate: b.sessionDate, generatedAt: b.generatedAt, updatedAt: b.__updatedAt, source: "board" });
     if (model.liveAt) UI.freshness({ readAt: model.liveAt, live: true, source: "strips" });
-    $("bdStatus").textContent = $("bdHeroT").textContent;
+    $("bdStatus").textContent = S.said;
   }
 
   const tabs = [...document.querySelectorAll("#bdTabs [role=tab]")];

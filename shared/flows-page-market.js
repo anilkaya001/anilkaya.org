@@ -28,9 +28,9 @@ const seg = (key) => `<div class="mk-seg" id="mk${key}S"></div>`;
 
 const PANELS = Object.freeze({
   floor: () => pane("Floor", "Trading floor", { seg: seg("Floor"), rest: "floor" }),
-  tide: () => pane("Tide", "Net tide", { seg: seg("Tide"), rest: "plot" }) + pane("Breadth", "Breadth") + pane("Books", "Tide by book") + pane("Names", "Largest net premium", { cls: "is-wide" }),
+  tide: () => pane("Tide", "Net tide", { seg: seg("Tide"), rest: "plot" }) + pane("Breadth", "Breadth") + pane("Books", "Tide by book") + pane("Funds", "Fund shares created and redeemed") + pane("Names", "Largest net premium", { cls: "is-wide" }),
   sectors: () => pane("Sectors", "Net premium by sector", { seg: seg("Sectors"), rest: "plot" }),
-  volatility: () => pane("Vol", "Implied against realised", { seg: seg("Vol"), rest: "plot" }) + pane("Term", "Term structure", { rest: "plot" }) + pane("Dear", "Furthest from realised", { seg: seg("Dear") }) + pane("Corr", "Correlation", { seg: seg("Corr"), cls: "is-wide" }),
+  volatility: () => pane("Vol", "Implied against realised", { seg: seg("Vol"), rest: "plot" }) + pane("Term", "Term structure", { rest: "plot" }) + pane("Dear", "Furthest from realised", { seg: seg("Dear") }) + pane("Corr", "Correlation", { seg: seg("Corr") }),
   flow: () => pane("Net", "Flow network", { seg: seg("Net"), rest: "plot" }) + pane("Big", "Largest names") + pane("Win", "Largest windows") + pane("Days", "Against the implied day") + pane("Oi", "Open interest added"),
 });
 

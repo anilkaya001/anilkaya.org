@@ -168,6 +168,18 @@
       all[to].focus();
     }
 
+    function rove(at) {
+      if (!o.rove) return;
+      const all = [...body.children], own = at || all.find((el) => el.contains(document.activeElement)) || all.find((el) => el.lxOn) || all[0];
+      for (const el of all) {
+        const on = el === own, set = el.querySelectorAll("a, button");
+        if (el.lxOn === on && el.lxC === set.length) continue;
+        el.lxOn = on;
+        el.lxC = set.length;
+        for (const b of set) b.tabIndex = on ? 0 : -1;
+      }
+    }
+
     function places(list) {
       if (CALM.matches || !made.size) return null;
       const at = new Map(list.map(o.key).filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
@@ -228,6 +240,7 @@
       });
       settle([...body.querySelectorAll(".lx-tf")], () => wide.get("t") || 0);
       if (from) glide(list, from, H);
+      rove();
       shown = list.length;
       if (born === null && shown) born = performance.now();
       if (o.fit) o.fit(shown, sorted.length);
@@ -240,6 +253,7 @@
     body.addEventListener("pointerenter", (e) => { over = e.pointerType === "mouse"; });
     body.addEventListener("pointerleave", () => { if (over) { over = false; ask(); } });
     body.addEventListener("focusout", ask);
+    body.addEventListener("focusin", (e) => { const row = e.target instanceof Element ? e.target.closest(".lx-tr") : null; if (row && row.parentNode === body) rove(row); });
     return Object.freeze({
       root, set(next) { rows = Array.isArray(next) ? next : []; paint(); }, paint, ask,
       get shown() { return shown; }, get rows() { return inOrder(); }, order: () => ({ ...order }),
@@ -273,6 +287,7 @@
     }).catch(() => {});
   }
 
+  const ruler = document.createRange(), LONE = /^(?:Advanced|American|Applied|Bank|Canadian|Core|Digital|Direct|Eastern|Federal|First|General|Global|International|Johnson|Live|National|New|Northern|Royal|Southern|Space|Standard|Super|Texas|Union|United|Universal|Western|World)$/;
   const shorter = (text) => text.split(" ").slice(0, -1).join(" ").replace(/(?:\s+(?:of|and|the|&|de))+$/i, "");
 
   function settle(nodes, width) {
@@ -282,11 +297,11 @@
       if (n.textContent !== n.lxF) n.textContent = n.lxF;
       if (plainName(n.lxF) !== n.lxF) long.push(n);
     }
-    const over = (list) => { const cut = list.map((n) => n.scrollWidth > n.clientWidth); return list.filter((_, i) => cut[i]); };
+    const over = (list) => { const cut = list.map((n) => { ruler.selectNodeContents(n); return ruler.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.05; }); return list.filter((_, i) => cut[i]); };
     for (const n of over(long)) n.textContent = plainName(n.lxF);
     let open = due.map(([n]) => n).filter((n) => n.textContent.includes(" "));
     for (let pass = 0; pass < 5 && open.length; pass++) {
-      open = over(open).filter((n) => n.textContent.includes(" "));
+      open = over(open).filter((n) => n.textContent.includes(" ") && !LONE.test(shorter(n.textContent)));
       for (const n of open) n.textContent = shorter(n.textContent);
     }
   }

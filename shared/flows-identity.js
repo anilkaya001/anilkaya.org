@@ -141,7 +141,7 @@ const OWN = Object.freeze({
   MRVL: ["Marvell Technology, Inc."], NEE: ["NextEra Energy, Inc."], NEM: ["Newmont Corporation"], NEXT: ["NextDecade Corporation"], OLLI: ["Ollie's Bargain Outlet Holdings, Inc."],
   PATH: ["UiPath Inc."], PFSI: ["PennyMac Financial Services, Inc."], PSKY: ["Paramount Skydance Corporation"], RKLB: ["Rocket Lab Corporation"], SGHC: ["Super Group (SGHC) Limited", "Super Group"],
   SILJ: ["Amplify Junior Silver Miners ETF"], SITM: ["SiTime Corporation"], STRC: ["Strategy Series A Perpetual Stretch Preferred", "Strategy Stretch Preferred"], WIX: ["Wix.com Ltd."],
-  WULF: ["TeraWulf Inc."], XP: ["XP Inc."],
+  SPCX: ["Space Exploration Technologies Corp.", "SpaceX"], WULF: ["TeraWulf Inc."], XP: ["XP Inc."],
 });
 
 const SECURITY = "(?:(?:common|ordinary|(?:american\\s+)?depositary|subordinate voting)\\s+(?:stocks?|shares?|units?)|common|adrs?|ads)";
