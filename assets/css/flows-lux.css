@@ -253,6 +253,7 @@
 .flows-body[data-lux="1"] .fx-side-f .fx-site { gap: 14px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .flows-body[data-lux="1"] .fx-side-f .fx-site a { flex: none; justify-content: flex-start; min-width: 24px; min-height: 24px; border-radius: 0; border-image: none; background: none; box-shadow: none; color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .fx-side-f .fx-site a:hover { color: var(--label-1); }
+.flows-body[data-lux="1"]:is([data-flows-page="overview"], [data-flows-page="market"]) .flows-rail [data-rail-count="market"] { display: none; }
 .flows-body[data-lux="1"] .fx-side-f .fx-site a[aria-current] { display: none; }
 .flows-body[data-lux="1"] .fx-side-f .ff-brand { justify-self: start; min-height: 28px; color: var(--label-3); font: var(--lx-f-label); letter-spacing: 0; }
 .flows-body[data-lux="1"] .fx-side-f a.ff-brand:hover { color: var(--label-1); }

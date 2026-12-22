@@ -544,6 +544,8 @@ async function pillRoom(mutate) {
   await w.page.evaluate(() => window.FlowsUI.oracle.open());
   await sleep(300);
   need((await still()).room === 0, "an open panel has no pill, so the room is given back");
+  const told = await w.page.evaluate(() => { const c = document.querySelector(".orc-msg"); return c ? { say: c.querySelector(".orc-hl").textContent, figures: [...c.querySelectorAll(".orc-facts b")].map((b) => b.textContent) } : null; });
+  need(told && /\$\d/.test(told.say) && told.figures.every((f) => !/^\$|%$/.test(f) || !told.say.includes(f)), `a message says each of its figures once (${JSON.stringify(told)})`);
   await w.close();
   return fails;
 }
@@ -553,6 +555,7 @@ async function pillRoom(mutate) {
   for (const [name, from, to] of [
     ["a pill that tells nobody", 'document.dispatchEvent(new CustomEvent("oracle:pill"));', ""],
     ["a pill that keeps its room when it is gone", '&& host.classList.contains("has-pill")', ""],
+    ["a message that says its figures twice", "return at >= 0 && ", "return false && "],
     ["a width short of the pill", 'Math.ceil(w) + 12 + "px"', '"40px"'],
   ]) {
     let hit = false;

@@ -561,16 +561,22 @@
     return box;
   }
 
+  function saidIn(text, fig) {
+    var line = String(text || ""), at = /^\$|%$/.test(fig) ? line.indexOf(fig) : -1;
+    return at >= 0 && !/[\d.]/.test(line.charAt(at - 1));
+  }
+
   function msgCard(m) {
     var link = m.kind === "fall" && m.ck
       ? h("a", { class: "orc-open", href: "/flows/waterfall/#ck=" + encodeURIComponent(m.ck) }, "Open in the Waterfall")
       : h("a", { class: "orc-open", href: "/flows/ticker/?t=" + encodeURIComponent(m.ticker) }, "Open " + m.ticker);
+    var rest = (m.facts || []).filter(function (f) { return !saidIn(m.say, f.display); });
     var pips = h("span", { class: "orc-pips", role: "img", "aria-label": "Strength " + m.strength + " of 3" }, [1, 2, 3].map(function (n) { return h("i", { class: n <= m.strength ? "on" : "" }); }));
     var card = h("article", { class: "orc-card orc-msg", tabindex: "0", "data-kind": m.kind },
       h("div", { class: "orc-card-h" }, h("span", { class: "orc-kind" }, KIND_LABEL[m.kind] || "Flow"), pips, h("time", { class: "orc-time" }, K.trt(m.at))),
       h("p", { class: "orc-hl" }, m.say || DASH),
       m.note ? h("p", { class: "orc-note", "data-by": m.note.by }, h("span", { class: "orc-note-by" }, NOTE_BY[m.note.by]), m.note.text) : null,
-      h("ul", { class: "orc-facts" }, (m.facts || []).map(function (f) { return h("li", null, h("span", null, f.label), h("b", null, f.display)); })),
+      rest.length ? h("ul", { class: "orc-facts" }, rest.map(function (f) { return h("li", null, h("span", null, f.label), h("b", null, f.display)); })) : null,
       link);
     card.addEventListener("click", function (e) {
       if (e.target.closest("a")) return;
