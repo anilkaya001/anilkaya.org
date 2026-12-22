@@ -3,17 +3,18 @@
 .lb-sky::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(74% 84% at 60% 47%, color-mix(in srgb, var(--white) 5%, transparent), color-mix(in srgb, var(--white) 1.4%, transparent) 60%, transparent); -webkit-mask: linear-gradient(black 72%, transparent); mask: linear-gradient(black 72%, transparent); }
 .lb-f { position: absolute; inset: 0; }
 
-.lb-w { position: absolute; left: var(--page-l); top: clamp(92px, 15vh, 220px); width: min(36vw, 640px); }
+.lb-w { position: absolute; left: var(--page-l); top: clamp(88px, 15vh, 220px); width: min(38vw, 640px); }
+.lb-w.is-held { visibility: hidden; }
 .lb-say { margin-top: 2px; font: 400 var(--lb-say) / 1.03 var(--font-text); letter-spacing: var(--track-hero); text-wrap: balance; }
 .lb-next { margin-top: var(--s-16); max-width: 26em; font: var(--t-17); color: var(--label-1); text-wrap: pretty; }
 .lb-note { font: var(--t-15); color: var(--label-2); }
 .lb-note span::before { content: ""; display: inline-block; width: 3px; height: 3px; margin: 0 9px 3px; border-radius: 50%; background: currentColor; }
 .lb-note [data-due] { color: var(--warn); }
 .lb-w:is([data-view="skill"], [data-view="path"]) { --lb-say: clamp(30px, 2.9vw, 60px); }
-.lb-w:is([data-view="skill"], [data-view="path"]) .eye { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.lb-w:not([data-view="next"])[data-view] .eye { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .lb-do { margin-top: var(--s-24); }
 .lb-do [data-due] { color: var(--warn); }
-.lb-fig { display: flex; gap: var(--s-32); margin-top: var(--s-48); }
+.lb-fig { display: flex; gap: var(--s-32); margin-top: clamp(20px, 5vh, 56px); }
 .lb-fig div { display: flex; flex-direction: column-reverse; }
 .lb-fig dt, .lb-fig i { font: var(--t-12); color: var(--label-3); }
 .lb-fig dd { font: 500 17px / 24px var(--font-text); white-space: nowrap; }
@@ -28,6 +29,7 @@
 .lb-foot { position: absolute; left: var(--page-l); right: var(--page-r); bottom: var(--s-4); display: flex; align-items: center; justify-content: space-between; gap: var(--s-24); }
 .lb-path { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0 var(--s-24); }
 .lb-path::-webkit-scrollbar { display: none; }
+.lb-path { -webkit-mask: linear-gradient(90deg, black calc(100% - 28px), transparent); mask: linear-gradient(90deg, black calc(100% - 28px), transparent); padding-right: var(--s-24); }
 .lb-foot button { flex: none; min-height: 44px; font: var(--t-13); white-space: nowrap; }
 .lb-foot button:focus-visible { outline-offset: -3px; }
 .lb-path [aria-pressed="true"] { color: var(--ice); }
@@ -52,6 +54,10 @@
 .lb-tri { position: absolute; left: 14px; bottom: 12px; display: inline-flex; align-items: center; gap: 8px; color: var(--label-2); font: var(--t-13); transition: color 160ms linear; }
 .lb-tri::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--g-play) center / contain no-repeat; mask: var(--g-play) center / contain no-repeat; }
 .lb-play:hover .lb-tri { color: var(--white-hot); }
+.lb-still[data-film="on"] .sky-still, .lb-still[data-film="none"] .fm-room { display: none; }
+.lb-still .fm-room { position: absolute; inset: 0; height: 100%; }
+.lb-filter { display: contents; }
+#filterMore { display: none; }
 .model-card { display: block; padding-top: var(--s-12); text-decoration: none; }
 .model-card h3 { font: 500 17px / 24px var(--font-text); letter-spacing: -0.01em; }
 .lb-meta { margin-top: 2px; font: var(--t-13); color: var(--label-3); }
@@ -100,7 +106,7 @@
 
 @media (max-width: 767.98px), (max-aspect-ratio: 1 / 1) {
   .lb { --lb-say: clamp(38px, 11.4vw, 72px); }
-  .lb-sky { --sky: tall; min-height: max(600px, calc(100vh - 60px)); min-height: max(600px, calc(100svh - 60px)); }
+  .lb-sky { --sky: tall; min-height: max(660px, calc(100vh - 60px)); min-height: max(660px, calc(100svh - 60px)); }
   .lb-w { left: var(--page-l); right: var(--page-r); top: auto; bottom: 58px; width: auto; }
   .lb-w:is([data-view="skill"], [data-view="path"]) { --lb-say: clamp(28px, 7.6vw, 48px); }
   .lb-w:is([data-view="skill"], [data-view="path"]) .lb-fig { display: none; }
@@ -112,7 +118,11 @@
   .lb-posters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-32) var(--s-12); }
   .lb-tri { left: 10px; bottom: 8px; }
   .model-card h3 { font: 500 15px / 20px var(--font-text); }
-  .lb-tools { width: 100%; margin-left: 0; gap: var(--s-16); }
+  .lb-tools { width: 100%; flex-wrap: wrap; margin-left: 0; gap: 0 var(--s-24); }
+  #filterMore { display: block; min-height: 44px; padding: 0; border: 0; background: none; color: var(--label-2); font: 400 16px / 20px var(--font-text); }
+  #filterMore[data-on="1"], #filterMore[aria-expanded="true"] { color: var(--label-1); }
+  .lb-filter { display: none; }
+  .lb-filter.is-open { display: flex; width: 100%; gap: var(--s-32); }
   .lb-find { flex: 1; }
   .lb-find input { width: 100%; }
   .lb-more { margin-top: var(--s-64); gap: var(--s-48); }
