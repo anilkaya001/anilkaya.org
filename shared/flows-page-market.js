@@ -29,16 +29,16 @@ const seg = (key) => `<div class="mk-seg" id="mk${key}S"></div>`;
 const PANELS = Object.freeze({
   floor: () => pane("Floor", "Trading floor", { seg: seg("Floor"), rest: "floor" }),
   tide: () => pane("Tide", "Net tide", { seg: seg("Tide"), rest: "plot" }) + pane("Breadth", "Breadth") + pane("Books", "Tide by book") + pane("Funds", "Fund shares created and redeemed") + pane("Names", "Largest net premium", { cls: "is-wide" }),
-  sectors: ({ field }) => pane("Sectors", "Net premium by sector", { seg: (field ? '<a class="ui-more" href="/flows/field/">Open the Field</a>' : "") + seg("Sectors"), rest: "plot" }),
+  sectors: () => pane("Sectors", "Net premium by sector", { seg: seg("Sectors"), rest: "plot" }),
   volatility: () => pane("Vol", "Implied against realised", { seg: seg("Vol"), rest: "plot" }) + pane("Term", "Term structure", { rest: "plot" }) + pane("Dear", "Furthest from realised", { seg: seg("Dear") }) + pane("Corr", "Correlation", { seg: seg("Corr") }),
   flow: () => pane("Net", "Flow network", { seg: seg("Net"), rest: "plot" }) + pane("Big", "Largest names") + pane("Win", "Largest windows") + pane("Days", "Against the implied day") + pane("Oi", "Open interest added"),
 });
 
-export function marketBody(v, { funds = false, field = false } = {}) {
+export function marketBody(v, { funds = false } = {}) {
   const tabs = MARKET_VIEWS.map(([key, label], i) =>
     `<button type="button" role="tab" id="mkT-${key}" aria-controls="mkP-${key}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${key}">${label}</button>`).join("");
   const panels = MARKET_VIEWS.map(([key], i) =>
-    `<div class="mk-panel" role="tabpanel" id="mkP-${key}" aria-labelledby="mkT-${key}" data-panel="${key}"${i === 0 ? "" : " hidden"}>${PANELS[key]({ field })}
+    `<div class="mk-panel" role="tabpanel" id="mkP-${key}" aria-labelledby="mkT-${key}" data-panel="${key}"${i === 0 ? "" : " hidden"}>${PANELS[key]()}
     </div>`).join("\n    ");
   const groups = Object.entries(MARKET_GROUPS).flatMap(([key, files]) => files.map((file) => `<i hidden data-defer="mk-${key}" data-src="${v(file)}"></i>`)).join("\n  ");
   return `

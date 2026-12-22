@@ -1,7 +1,7 @@
 import { LIVE_BUDGET, VERDICT, isoSec, timeMs } from "../../shared/flows-live.js";
 import { easternInstant, prevTradingDay, phaseAt } from "../../shared/flows-freshness.js";
 import { liveWindow, runLive, universeReader } from "../../shared/flows-live-pass.js";
-import { fakeLiveVendor, fakeBoards, fakeRelations, fakeUniverse } from "./live-fake.mjs";
+import { fakeLiveVendor, fakeBoards, fakeUniverse } from "./live-fake.mjs";
 
 export { boardPlan, FOCUS_FALLBACK, focusStripNames, LIVE_READ_PACE_MS, LIVE_WRITER,
   liveWindow, passOutcome, runLive, universeReader } from "../../shared/flows-live-pass.js";
@@ -389,7 +389,7 @@ export async function dryLiveTicks({ publish, store, shapeNews, log = console.lo
   const boards = fakeBoards({ sessionDate: prevTradingDay(session, null), session });
   const readStored = async (key) => {
     if (key.startsWith("board:")) return { payload: boards[key.slice(6)] || null };
-    const payload = store[key] || (key === "universe" ? fakeUniverse({ boards }) : key === "relations" ? fakeRelations({ universe: fakeUniverse({ boards }) }) : null);
+    const payload = store[key] || (key === "universe" ? fakeUniverse({ boards }) : null);
     return payload ? { payload } : { payload: null, absent: true };
   };
   const universe = universeReader(readStored);

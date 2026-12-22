@@ -342,19 +342,6 @@ export function fakeUniverse({ boards = null, extra = 150, sessionDate = null } 
   };
 }
 
-export function fakeRelations({ universe = null, names = 120, sessionDate = null } = {}) {
-  touch("fakeRelations");
-  const u = universe || fakeUniverse(), t = u.t.slice(0, names), all = t.length + 2, day = sessionDate || u.sessionDate || "2026-01-02", fill = (v, n = t.length) => new Array(n).fill(v);
-  return {
-    v: 1, sessionDate: day, status: "ok", reason: null, basis: { market: "SPY", window: 126, from: day, to: day, names: t.length },
-    t, sectors: ["Technology"], sec: fill(0), bm: fill(110), r2: fill(30), n: fill(126), g: fill(-1), p: t.map(() => []), groups: [], pairs: [], cross: [],
-    split: {
-      m: 10, inds: ["Software"], ind: fill(0), by: fill(3).concat(4, 4), gl: fill(90, all), ls: fill(80, all), gs: fill(20, all), os: fill(1200, all), o2: fill(9, all), o3: fill(2, all), bs: fill(120, all), lr: fill(12, all),
-      gi: [], cg: [], ci: [300], cs: [300], cf: [990], rx: [[], [], []], more: { t: ["GLD", "SYX801"], in: [0, 0], sets: ["Gold"], holds: [1], bm: [10, 10], r2: [1, 1] },
-    },
-  };
-}
-
 export function fakeLiveVendor({ now, session, nullPrev = false, aheadS = 0 }) {
   touch("fakeLiveVendor");
   const calls = [];

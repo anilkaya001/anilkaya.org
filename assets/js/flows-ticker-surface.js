@@ -94,7 +94,7 @@
       if (!(w > 0) || !(T > 0)) return null;
       return { w, T, iv: Math.sqrt(w / T), d: out.sqMax > out.sqMin ? (Math.sqrt(T) - out.sqMin) / (out.sqMax - out.sqMin) : 0.5 };
     };
-    const wFn = (r) => FQ.sliceCurve(r.slice);
+    const wFn = (r) => (k) => { try { return num(FQ.sliceTotalVariance(r.slice, k)); } catch (e) { return null; } };
     out.slicesTo = (row) => out.fit.filter((r) => r.Tx <= row.Tx + 1e-12).map((r) => ({ T: r.Tx, F: r.F * lift, w: wFn(r), q: r.q && typeof r.q === "object" ? r.q : null }));
     const canLocal = !!(FQ && typeof FQ.localVolBetween === "function");
     const dOf = (T) => (out.sqMax > out.sqMin ? (Math.sqrt(T) - out.sqMin) / (out.sqMax - out.sqMin) : 0.5);
@@ -125,7 +125,7 @@
       localSum = { n, shown: vals.length, why, lo, hi: hi !== null && hi <= lo ? lo + 0.01 : hi };
       return localSum;
     };
-    out.hurst = FQ && typeof FQ.skewHurst === "function" ? FQ.skewHurst(rows.filter((r) => r.q && r.shape !== "essvi-interp" && r.Tx > 0).map((r) => ({ T: r.Tx, q: r.q }))) : null;
+    out.hurst = FQ && typeof FQ.skewHurst === "function" ? FQ.skewHurst(rows.filter((r) => r.q && r.method !== "essvi-interp" && r.Tx > 0).map((r) => ({ T: r.Tx, q: r.q }))) : null;
     const ks = (n) => Array.from({ length: n }, (_, i) => K0 + ((K1 - K0) * i) / (n - 1));
     const body = [];
     for (const r of out.fit) for (const K of ks(23)) { const v = out.ivAt(r, K); if (v !== null) body.push(v); }
@@ -682,8 +682,8 @@
     };
     const onExpiry = (e) => { const d = e.detail || {}; if (d.source !== "surface" && typeof d.expiry === "string" && d.expiry !== sel && sm.rows.some((r) => r.expiry === d.expiry)) { sel = d.expiry; startRise(); paintChips(); paintSmile(); paintCanvases(); } };
     document.addEventListener("ft:expiry", onExpiry);
-    let said = null, because = {};
-    const onOdds = (e) => { said = (e.detail && e.detail.said) || null; because = (said && e.detail.because) || {}; chipsEl.setAttribute("aria-label", said && e.detail.label ? e.detail.label + ", by expiry" : "Expiry"); paintChips(); };
+    let said = null;
+    const onOdds = (e) => { said = (e.detail && e.detail.said) || null; paintChips(); };
     document.addEventListener("ft:odds", onOdds);
 
     const nowMs = () => performance.now();
@@ -737,7 +737,7 @@
 
     function paintChips() {
       chipsEl.replaceChildren(...sm.rows.map((r) => {
-        const b = h("button", { class: "ftsf-chip", type: "button", "aria-pressed": String(r.expiry === sel), "data-expiry": r.expiry, "data-state": r.state, title: because[r.expiry] || r.dte + " days" + (r.atm !== null ? ", at the money " + F.pct(r.atm, 1) : "") },
+        const b = h("button", { class: "ftsf-chip", type: "button", "aria-pressed": String(r.expiry === sel), "data-expiry": r.expiry, "data-state": r.state, title: r.dte + " days" + (r.atm !== null ? ", at the money " + F.pct(r.atm, 1) : "") },
           h("b", null, F.day(r.expiry)), h("span", { class: "ftsf-fit" }, r.label), said ? h("i", { class: "ftsf-odds" }, said[r.expiry] || UI.DASH) : null);
         b.addEventListener("click", () => select(r.expiry, false));
         b.addEventListener("keydown", (e) => {

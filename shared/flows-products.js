@@ -37,8 +37,6 @@ const global = (key, over = {}) => product(key, "global", { key, ...over });
 
 const GLOBALS = [
   global("universe", { level: "L0", capBytes: 124 * 1024, required: ["n", "t", "cols", "units"] }),
-  global("universe-prev", { level: "L0", cadence: "previous", capBytes: 124 * 1024, targetByMin: null, dueByMin: null, required: ["sessionDate", "n", "t", "cols", "units"] }),
-  global("universe-x", { capBytes: 90 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "n", "of", "t", "cols", "units", "counts"] }),
   global("roster", { level: "L0", required: ["depth", "session", "sessionDate"] }),
   global("meta", { level: "L0", required: ["sessionDate", "stages"] }),
   global("board:long", { required: ["rows", "sessionDate", "side"] }),
@@ -53,7 +51,6 @@ const GLOBALS = [
   global("calib"),
   global("dispersion"),
   global("relations", { capBytes: 112 * 1024, required: ["v", "sessionDate", "status", "basis", "t"] }),
-  global("field-map", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "t", "wide", "tall"] }),
   global("tide-daily", { capBytes: 32 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "cols", "days"] }),
   global("rotation-flow", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "d", "g", "n"] }),
   global("macro", { capBytes: 96 * 1024, required: ["v", "session"] }),
@@ -108,7 +105,6 @@ const NAMES = [
 const UNLISTED_NAMES = [
   named("oracle", { population: "carded", capBytes: 6 * 1024, required: ["v", "ticker", "sessionDate", "generatedAt", "state", "calls"] }),
   named("quotes", { population: "universe", cadence: "session", capBytes: 96 * 1024, targetByMin: null, dueByMin: null, required: ["v", "ticker", "sessionDate", "generatedAt", "px", "q"] }),
-  named("quotes-prev", { population: "universe", cadence: "session", exec: "store", capBytes: 96 * 1024, targetByMin: null, dueByMin: null, required: ["v", "ticker", "sessionDate", "generatedAt", "px", "q"] }),
   named("logo", { population: "universe", cadence: "weekly", capBytes: 32 * 1024, targetByMin: null, dueByMin: null, required: ["v", "ticker", "sessionDate", "generatedAt", "type", "n", "ver", "b64"] }),
 ];
 

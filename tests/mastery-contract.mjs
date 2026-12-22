@@ -15,22 +15,20 @@ import {
   selectSession,
 } from "../shared/mastery.js";
 import { REVIEW_ITEM_BY_ID, REVIEW_ITEMS } from "../shared/review-manifest.js";
-import { COURSE_TOPICS } from "../shared/course-seo.js";
-import { readBank } from "./lib/banks.mjs";
 
 const rootUrl = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, rootUrl), "utf8");
-const bank = readBank("review");
+const bank = JSON.parse(read("assets/data/review-bank.json"));
 
 assert.equal(bank.schemaVersion, 2);
-assert.ok(bank.items.length >= 106, `the review bank holds ${bank.items.length} questions, no fewer than 106`);
+assert.equal(bank.items.length, 106);
 assert.equal(new Set(bank.items.map((item) => item.id)).size, bank.items.length);
 assert.deepEqual(Object.keys(REVIEW_ITEM_BY_ID), bank.items.map((item) => item.id));
 assert.equal(REVIEW_ITEMS.length, bank.items.length);
 assert.ok(Object.isFrozen(REVIEW_ITEM_BY_ID));
 assert.ok(Object.isFrozen(REVIEW_ITEMS));
 for (const item of bank.items) {
-  assert.match(item.id, /^[a-z][a-z0-9]*:[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/);
+  assert.match(item.id, /^[a-z0-9_-]+:[a-z0-9-]+(?:-\d{2}|-checkpoint)$/);
   assert.equal(REVIEW_ITEM_BY_ID[item.id].stageIndex, item.stageIndex);
   assert.ok(Object.isFrozen(REVIEW_ITEM_BY_ID[item.id]));
 }
@@ -216,16 +214,16 @@ assert.throws(() => applyMastery(null, { correct: true, today: "2026-07-15", att
   const stored = (attemptId) => db.prepare("SELECT item_id FROM skill_attempts WHERE user_id=? AND attempt_id=?").get(user, attemptId);
 
   const graded = new Map();
-  for (const { id: file } of COURSE_TOPICS) {
+  for (const file of ["ols", "iv2sls", "did", "var", "panel", "logit", "gmm", "foundations", "mle", "forecast", "coint", "financial"]) {
     const course = JSON.parse(read(`assets/data/courses/${file}.json`));
     for (const module of course.modules) for (const stage of module.stages) {
       if (typeof stage.variantId === "string") graded.set(`${course.id}:${stage.id}`, { variantId: stage.variantId, skillIds: stage.skillIds });
     }
   }
   const pairs = [...graded.entries()].flatMap(([key, stage]) => stage.skillIds.map((skillId) => ({ key, skillId, variantId: stage.variantId })));
-  assert.ok(graded.size >= 181, `the courses carry ${graded.size} graded variants, no fewer than 181`);
-  assert.ok(pairs.length >= 191, `and ${pairs.length} graded (skill, stage) pairs, no fewer than 191`);
-  assert.equal(Object.keys(COURSE_STAGE_BY_VARIANT).length, graded.size, "the generated variant map has an entry for each variant");
+  assert.equal(graded.size, 181, "the authored curricula carry 181 graded variants");
+  assert.equal(pairs.length, 191, "and 191 graded (skill, stage) pairs");
+  assert.equal(Object.keys(COURSE_STAGE_BY_VARIANT).length, 181, "the generated variant map has an entry for each variant");
   assert.ok(Object.isFrozen(COURSE_STAGE_BY_VARIANT), "and is frozen");
   for (const [key, stage] of graded) {
     assert.equal(COURSE_STAGE_BY_VARIANT[stage.variantId], key, `${stage.variantId} maps to ${key}`);
@@ -240,7 +238,7 @@ assert.throws(() => applyMastery(null, { correct: true, today: "2026-07-15", att
     else assert.fail(`the id the course player sends (${key}) for ${skillId} was refused: ${r.status} ${JSON.stringify(r.body)}`);
     assert.equal(stored(r.attemptId).item_id, key, "and is stored as sent");
   }
-  assert.equal(accepted, pairs.length, "every pair the course player sends is accepted");
+  assert.equal(accepted, 191, "191 of 191 pairs the course player sends are accepted");
 
   let aliased = 0;
   for (const { key, skillId, variantId } of pairs) {
@@ -249,7 +247,7 @@ assert.throws(() => applyMastery(null, { correct: true, today: "2026-07-15", att
     else assert.fail(`the variant id ${variantId} for ${skillId} was refused: ${r.status} ${JSON.stringify(r.body)}`);
     assert.equal(stored(r.attemptId).item_id, key, "a variant id is stored as its course:stage id");
   }
-  assert.equal(aliased, pairs.length, "every queued variant event is accepted too");
+  assert.equal(aliased, 191, "every queued variant event is accepted too: 181 variants over their 191 skill pairs");
 
   const first = pairs[0];
   const base = await put(first.skillId, first.variantId, "same-attempt");

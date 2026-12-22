@@ -776,7 +776,7 @@ const cronMinutes = (cron) => {
   ok(!writes.test(sched) && !/refreshFlowsIntraday/.test(worker), "and the scheduled handler writes no nightly row either");
   const puts = [...leg.matchAll(/put\("([^"]+)"/g)].map((m) => m[1]);
   deep([...puts].sort(), Object.keys(L.LIVE_KEYS).filter((k) => L.LIVE_KEYS[k].writer === "actions").sort(), "the live leg puts exactly the registry's Actions keys");
-  ok(puts.length === 10 && puts.every((k) => /^live:/.test(k)), `the live leg publishes only live:* keys (${puts.join(", ")})`);
+  ok(puts.length === 9 && puts.every((k) => /^live:/.test(k)), `the live leg publishes only live:* keys (${puts.join(", ")})`);
   ok(!puts.includes("live:funds") && /note\(fundsNote\(await readStored\("live:funds"\)\)\)/.test(leg),
     "live:funds is the Worker's now: the pass reads the held row back through the door and writes a witness note, with no feed call of its own");
   ok(/if \(LIVE_MODE && !\/\^live:\[a-z\]\+\(\?::\[a-z\]\+\)\?\$\/\.test\(key\)\) \{\s*throw/.test(pipeline),
@@ -1107,8 +1107,8 @@ const cronMinutes = (cron) => {
         `${key} carries the fresh envelope of the Actions writer`);
       ok(text.length <= L.LIVE_KEYS[key].maxBytes, `${key} (${text.length} bytes) is inside its cap`);
     }
-    deep(keys.sort(), ["live:alerts", "live:alerts:head", "live:breadth", "live:changes", "live:heartbeat", "live:movers", "live:news", "live:strips", "live:strips:series", "live:vol"],
-      "and that is ten keys: live:changes is the tenth, live:funds is the Worker's Tier 1 key now, and live:gex and live:tape are no longer written");
+    deep(keys.sort(), ["live:alerts", "live:alerts:head", "live:breadth", "live:heartbeat", "live:movers", "live:news", "live:strips", "live:strips:series", "live:vol"],
+      "and that is nine keys: live:alerts:head is the ninth, live:funds is the Worker's Tier 1 key now, and live:gex and live:tape are no longer written");
     const calls = [...out.matchAll(/live: (\d+) call\(s\)/g)].map((m) => Number(m[1]));
     const chunks = [...out.matchAll(/cap tide over (\d+) universe name\(s\) in (\d+) screener call\(s\)/g)].map((m) => [Number(m[1]), Number(m[2])]);
     ok(chunks.length === 2 && chunks.every(([n, k]) => n >= 150 && k === Math.ceil(n / L.LIVE_BUDGET.capChunk) && k <= L.LIVE_BUDGET.capCalls),
@@ -2674,7 +2674,7 @@ const cronMinutes = (cron) => {
     const ingestSrc = moduleSource("server/routes/flows-ingest.js");
     expect(ingestSrc, 'if (!tokenKind) throw new HttpError(401', { min: 1, max: 1, why: "the ingest route's credential check" });
     expect(ingestSrc, 'if (key === "clock")', { min: 1, max: 1, why: "the ingest route's clock key" });
-    ok(/if \(key === "clock"\) \{\s*requireMethod\(request, \["GET"\]\);\s*await ensureFlowsTables\(env\);\s*return FLOWS_LIVE\.serveIngestClock\(env, \{ json, lab: tokenKind === "nightly", sealsLeft \}\);/
+    ok(/if \(key === "clock"\) \{\s*requireMethod\(request, \["GET"\]\);\s*await ensureFlowsTables\(env\);\s*return FLOWS_LIVE\.serveIngestClock\(env, \{ json, lab: tokenKind === "nightly" \}\);/
       .test(ingestSrc) && ingestSrc.indexOf('if (key === "clock")') > ingestSrc.indexOf('if (!tokenKind) throw new HttpError(401'),
     "the ingest route serves the clock to a verified credential only, and to GET only");
     eq(resetPublishRetryBudget(), 0, "the publish retry budget can be reset, and a fresh process has spent none of it");
@@ -3849,8 +3849,8 @@ const cronMinutes = (cron) => {
   deep(calls[0], { path: "/api/screener/stocks", params: { ticker: names.join(","), limit: 500 } },
     "the screener read the Actions strip makes, for the focus names only");
   ok(read("shared/flows-live-pass.js").includes(
-    `read(pathFor("screener-stocks"), { ticker: plan.names.concat(spare).join(","), limit: ${W.FOCUS_READ.limit} })`),
-  "the same operation and parameters as the live leg's strip read, character for character, whose list also asks for the names of the relations no other read of the pass holds");
+    `read(pathFor("screener-stocks"), { ticker: plan.names.join(","), limit: ${W.FOCUS_READ.limit} })`),
+  "the same operation and parameters as the live leg's strip read, character for character");
   eq(W.FOCUS_READ.path, pathFor("screener-stocks"), "and the same registry path");
   const w = writes(db);
   eq(w.length, 1, "one write");

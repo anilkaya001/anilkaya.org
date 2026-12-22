@@ -1,113 +1,81 @@
 <!doctype html>
+
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>What one point does to a line | Anıl Kaya</title>
-  <meta name="description" content="A sample article: it shows what a page here can hold.">
-  <meta name="robots" content="noindex">
+
+  <title>Article title — In Econometrics We Trust</title>
+  <meta name="description" content="One-sentence summary of the article.">
+  <meta name="theme-color" content="#0a0a08">
+  <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://anilkaya.org/articles/_template/">
+
   <meta property="og:type" content="article">
-  <meta property="og:title" content="What one point does to a line">
-  <meta property="og:description" content="A sample article: it shows what a page here can hold.">
+  <meta property="og:title" content="Article title">
+  <meta property="og:description" content="One-sentence summary of the article.">
   <meta property="og:url" content="https://anilkaya.org/articles/_template/">
   <meta property="og:site_name" content="Anıl Kaya">
-  <meta name="theme-color" content="#07080b">
-  <meta name="color-scheme" content="dark">
+
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
-  <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=428" as="font" type="font/woff2" crossorigin>
-  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
-  <link rel="expect" href="#main" blocking="render">
-  <link rel="stylesheet" href="/assets/css/site.css?v=552">
-  <link rel="stylesheet" href="/assets/css/site-read.css?v=552">
-  <script src="/assets/js/site.js?v=552" defer></script>
-  <script src="/assets/js/read.js?v=552" defer></script>
-  <script src="/assets/js/read-figure.js?v=552" defer></script>
+  <link rel="stylesheet" href="/assets/css/base.css?v=545">
+  <link rel="stylesheet" href="/assets/css/article.css?v=545">
+  <link rel="stylesheet" href="/assets/css/ground.css?v=545">
+  <script src="/assets/js/nav.js?v=545" defer></script>
+  <script src="/assets/js/year.js?v=545" defer></script>
 </head>
+
 <body>
-  <a class="skip" href="#main">Skip to the article</a>
+  <canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="/assets/js/flows-glass.js?v=545"></canvas>
   <header class="topbar">
-    <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
+    <a class="topbar__brand" href="/" aria-label="Home">&#949;</a>
     <nav class="pill" aria-label="Primary">
       <a href="/">Home</a>
-      <a href="/lab/">Lab</a>
+      <a href="/articles/" class="is-active" aria-current="page">Articles</a>
+      <a href="/lab/"><span class="lab-full">Econometrics&nbsp;Lab</span><span class="lab-short">Lab</span></a>
       <a href="/flows/">Flows</a>
-      <a href="/articles/" class="is-active" aria-current="page">Articles<i class="pill__here" aria-hidden="true"></i></a>
     </nav>
-    <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
+    <a class="topbar__social social-btn" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#c9c6ac"/><stop offset=".55" stop-color="#da9100"/><stop offset="1" stop-color="#af983f"/>
+        </linearGradient></defs>
+        <path fill="url(#lkg)" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/>
+      </svg>
+    </a>
   </header>
-  <main id="main" tabindex="-1" class="read">
-    <i class="read__bar" aria-hidden="true"></i>
-    <ol class="read__toc" aria-label="Sections"></ol>
+
+  <main class="prose">
     <article>
-      <header class="read__h">
-        <p class="eye">Sample article</p>
-        <h1 class="hero-t">What one point does to a line</h1>
-        <p class="lead">Every word here is a placeholder. It shows what a page can hold.</p>
-        <p class="note"><time datetime="2026-01-01">1 January 2026</time>, by Anıl Kaya</p>
-      </header>
-      <div class="prose">
-        <figure class="wide" data-figure="leverage">
-          <figcaption>Forty simulated observations, and one that you can move.</figcaption>
-        </figure>
-
-        <p>Least squares gives every observation a vote, and the votes are not equal.<a class="ref" href="#n-leverage" aria-label="Note on leverage"></a> A point near the middle of the data can move the line up or down but hardly turn it. A point far to one side holds a long lever, and the line follows it.</p>
-        <aside class="side" id="n-leverage">
-          <p><b>Leverage</b> depends on x alone. It is the share of a point’s own value in its fitted value.</p>
-        </aside>
-        <p>The bright point above is such a point. Without it the slope is <output data-out="without"></output>. With it the slope is <output data-out="with"></output>. Take the point and move it: these two sentences follow.</p>
-
-        <h2>The length of the lever</h2>
-        <p>For a line through n points the leverage of observation i has a short form. It grows with the square of the distance from the mean of x, and it never asks about y.</p>
-        <p class="eq" data-n="1">h<sub>i</sub> = 1 ⁄ n + (x<sub>i</sub> − x̄)<sup>2</sup> ⁄ Σ (x<sub>j</sub> − x̄)<sup>2</sup></p>
-        <p>The bright point has a leverage of <output data-out="leverage"></output>. The mean over all forty-one is <output data-out="mean"></output>, because the leverages of a line always add up to two.<a class="ref" href="#n-trace" aria-label="Note on the sum of leverages"></a></p>
-        <aside class="side" id="n-trace">
-          <p>Two, because a line has two coefficients. In general the sum is the number of columns of X.</p>
-        </aside>
-
-        <h2>The change in the slope</h2>
-        <p>There is no need to fit the line again to know what it would be without the point. One fit holds the answer for every observation at once.</p>
-        <p class="eq" data-n="2"><span class="hat">β</span> − <span class="hat">β</span><sub>(i)</sub> = (X′X)<sup>−1</sup> x<sub>i</sub> e<sub>i</sub> ⁄ (1 − h<sub>i</sub>)</p>
-        <p>In Python the same numbers come from the fitted model.</p>
-        <pre><code><b>import</b> statsmodels.api <b>as</b> sm
-
-fit = sm.OLS(y, sm.add_constant(x)).fit()
-influence = fit.get_influence()
-
-<b>print</b>(influence.hat_matrix_diag[-1])   <i># leverage</i>
-<b>print</b>(influence.cooks_distance[0][-1])  <i># Cook’s distance</i></code></pre>
-        <samp><output data-out="leverage"></output>
-<output data-out="cook"></output></samp>
-
-        <h2>Four questions about one point</h2>
-        <table>
-          <caption>The bright point, as it stands in the figure now.</caption>
-          <thead><tr><th scope="col">Measure</th><th scope="col">What it asks</th><th scope="col" class="num">Now</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Leverage</th><td>How far out is it in x?</td><td class="num"><output data-out="leverage"></output></td></tr>
-            <tr><th scope="row">Studentized residual</th><td>How far off is it in y?</td><td class="num"><output data-out="student"></output></td></tr>
-            <tr><th scope="row">Cook’s distance</th><td>How far do all fitted values move?</td><td class="num"><output data-out="cook"></output></td></tr>
-            <tr><th scope="row">Change in the slope</th><td>How far does the line turn?</td><td class="num"><output data-out="change"></output></td></tr>
-          </tbody>
-        </table>
-        <blockquote>A quotation stands like this, one size up and in italics.</blockquote>
-        <p>A list keeps its marks quiet:</p>
-        <ul>
-          <li>look at the point before the statistic,</li>
-          <li>fit the line with it and without it,</li>
-          <li>report both when they differ.</li>
-        </ul>
-        <hr>
-        <p>The sample ends here.</p>
+      <div class="article-head">
+        <p class="article-head__kicker">Econometrics</p>
+        <h1>Article title</h1>
+        <p class="article-head__meta">
+          <time datetime="2026-01-01">1 January 2026</time> · by Anıl Kaya
+        </p>
       </div>
+
+      <p>Opening paragraph. Replace this with your writing. Body copy is set in
+      Google Sans at a comfortable measure for sustained reading.</p>
+
+      <h2>A section heading</h2>
+      <p>Use <strong>strong</strong> and <em>emphasis</em> as needed. Inline code
+      looks like <code>y = Xβ + ε</code>, and block code is supported:</p>
+
+      <pre><code>import statsmodels.api as sm
+model = sm.OLS(y, sm.add_constant(X)).fit()
+print(model.summary())</code></pre>
+
+      <blockquote>A pull-quote or notable remark.</blockquote>
+
+      <p>Continue with figures, tables, and further sections as the piece requires.</p>
     </article>
-    <p class="read__end btns"><a class="btn btn--quiet" href="/articles/">All articles</a></p>
   </main>
+
   <footer class="site-footer">
-    <p>&copy; Anıl Kaya</p>
-    <p>In Econometrics We Trust</p>
+    <p>© <span id="y">2026</span> Anıl Kaya · <a href="/">anilkaya.org</a></p>
   </footer>
+  <script src="/assets/js/flows-glass.js?v=545" defer></script>
 </body>
 </html>

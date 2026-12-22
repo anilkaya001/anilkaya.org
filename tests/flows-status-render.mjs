@@ -336,7 +336,7 @@ try {
 
   {
     const { page } = await open(browser, { view: "latency" });
-    eq(flat(await text(page, "#stSay")), "All 13 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
+    eq(flat(await text(page, "#stSay")), "All 12 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
     eq((await rowsOf(page, "lFeeds")).map((r) => [r.nm, r.p5, r.p9]), [["Prices", "1.8 s", "4.9 s"], ["Flagged alerts", "2.3 s", "7.4 s"], ["Dealer gamma", "21.0 s", "50.0 s"], ["Market tide", "31.0 s", "58.0 s"], ["News", "40.0 s", "4 min"]], "the rail topic by topic, alerts and news against the item's own time");
     const rulers = await page.evaluate(() => [...document.querySelectorAll("#lFeeds .lx-tb .lx-tr")].map((n) => { const svg = n.querySelector("svg.lx-mk"); return svg ? svg.querySelectorAll("path").length : 0; }));
     ok(rulers.every((n) => n >= 3), "each with its lag drawn against its own late line: " + rulers.join(" "));
@@ -346,7 +346,7 @@ try {
     ok(bars.length >= 6 && offLine(bars) < 0, "EACH STORED FEED IS A BAR TOWARDS ITS OWN LATE LINE, at its age's share of it: " + JSON.stringify([bars, due.slice(0, bars.length)]));
     const stored = await rowsOf(page, "lStored"), ages = await page.evaluate(() => [...document.querySelectorAll("#lStored .lx-tb .lx-tr")].length);
     ok(stored.length === ages && stored[0].nm === "Funds" && stored[0].ag === "4 min" && stored[0].la === "25 min" && stored[0].be === "5.0 s", "stored feeds, the nearest to late first: " + JSON.stringify(stored[0]));
-    eq(await text(page, "#lStoredMeta"), "all 13 on time", "counted beside the title");
+    eq(await text(page, "#lStoredMeta"), "all 12 on time", "counted beside the title");
     const time = await factsOf(page, "#lFeedsCard");
     eq([time["Last Tier 2 pass"], time["Feed socket"]], ["1 min, 44 calls, 1 failed", "connected, 412,000 messages"], "the last pass and the feed's socket");
     ok(/^(?:\d+ ms|\d+\.\d s) each$/.test(time["This page's reads"]) && /^[+\u2212](?:\d+ ms|\d+\.\d s)$/.test(time["Clock, site less browser"]), "this page's own reads, and the two clocks apart: " + JSON.stringify(time));
@@ -381,9 +381,7 @@ try {
     eq(row("Political filingsfor Oct 8"), { nm: "Political filingsfor Oct 8", sh: "25%", sz: "29.7 KiB", wr: "19:51" }, "one a session behind says so beside its name");
     eq([row("Events calendar"), row("Universe")].map((r) => [r.sh, r.sz]), [["97%", "116.9 KiB"], ["79%", "98.3 KiB"]], "then the fullest, each against its own cap: events against the size its fitter keeps under, the universe against its shedding budget");
     ok(!keys.some((r) => /1\d\d%/.test(r.sh)) && row("Unusual screenno session") !== undefined, "no key reads as over a budget it does not have, and one with no session of its own says so");
-    const TALLY = () => { const m = document.getElementById("kKeysMore"); return [document.querySelectorAll("#kKeys .lx-tb > *, #kRest .lx-tb > *").length, m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0])]; };
-    await page.waitForFunction(`(() => { const [a, b] = (${TALLY})(); return a + b === ${N}; })()`, null, { timeout: 5000 }).catch(() => null);
-    const [shown, more] = await page.evaluate(TALLY);
+    const shown = keys.length, more = await page.evaluate(() => { const m = document.getElementById("kKeysMore"); return m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0]); });
     eq(shown + more, N, "AND WHAT DOES NOT FIT IS COUNTED: " + shown + " shown, " + more + " more");
     eq(await page.evaluate(() => [...document.querySelectorAll("#kNames i")].map((n) => [n.title, n.dataset.s || null])), [["64 boards and focus", null], ["435 read in rotation", null], ["1 cross-section", null], ["2 failed", "bad"], ["168 no card", "none"]], "the universe as one strip, by how each name's card was built, the names with none among them");
     const names = await factsOf(page, "#kNight");

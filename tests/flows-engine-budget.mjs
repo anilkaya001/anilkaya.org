@@ -162,10 +162,8 @@ const bump = (job, trips, read, written) => {
     const worker = (await import("../worker.js?budget=sim")).default;
     const env = { DB: f.D1, UW_API_KEY: "k" };
     const json = (b, st = 200) => ({ status: st, body: b });
-    const related = { status: "ok", t: boards.long.rows.map((r) => r.ticker || r.t).filter(Boolean), basis: { to: "2026-09-21", market: "SPY" }, split: { by: [], bs: [], rx: [], more: { t: ["QQQ", "IWM"], sets: [] } } };
     const readStored = async (key) => {
       if (key.startsWith("board:")) return { payload: boards[key.slice(6)] };
-      if (key === "relations") return { payload: related };
       const row = f.db.prepare("SELECT payload FROM flows_live WHERE id = ?").get(key);
       return { payload: row ? JSON.parse(row.payload) : null };
     };
@@ -217,8 +215,6 @@ const bump = (job, trips, read, written) => {
     console.log(`  ${job}: ${a.n} firings, ${a.read} rows read, ${a.written} rows written, ${a.trips} trips; worst firing ${a.maxRead} read, ${a.maxWritten} written, ${a.maxTrips} trips`);
   }
   const t2 = stats.tier2;
-  const changes = f.db.prepare("SELECT payload FROM flows_live WHERE id = 'live:changes'").get();
-  ok(Boolean(changes) && JSON.parse(changes.payload).n > 0, "tier 2: the day's changes were written on a night that holds a split, so the pass is priced with every key it writes");
   eq(t2.n, 30, "tier 2: the simulated session ran 30 fifteen-minute passes, 09:07 to 16:22");
   ok(t2.maxTrips <= TIER2.pass.trips && t2.maxWritten <= TIER2.pass.written && t2.maxRead <= TIER2.pass.read,
     `tier 2: a pass is ${t2.maxTrips} trips and ${t2.maxWritten} rows written, under its ceiling (${TIER2.pass.trips}, ${TIER2.pass.written})`);

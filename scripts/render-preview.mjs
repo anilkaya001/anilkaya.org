@@ -39,8 +39,7 @@ function inline(html, scripts) {
     out = out.replace(new RegExp(`<script src="[^"]*${f.replace(".", "\\.")}[^"]*"[^>]*></script>`),
       `<script>${js(f)}</script>`);
   }
-
-  return out.replace(/<script src="[^"]*flows-dock\.js[^"]*"[^>]*><\/script>/, "");
+  return out;
 }
 
 const RIBBON = '<div id="fixtureRibbon" style="position:fixed;right:8px;bottom:8px;z-index:2147483647;padding:3px 10px;border-radius:10px;' +
@@ -130,7 +129,7 @@ async function shot(name, html, { width = 1440, height = 1400, settle = 2500, pr
 await shot("overview",
   inline(stubFetch(FIX.overview) +
     pages.FLOWS_PAGES.overviewPage({ username: "preview", summary: FIX.summary }),
-    ["flows-ui.js", "flows-chart.js", "flows-overview.js"]),
+    ["nav.js", "flows-ui.js", "flows-chart.js", "flows-overview.js"]),
   { height: 1600, probe: () => {
       const r = [...document.querySelectorAll(".cc-region")];
       return { regions: r.length,
@@ -172,7 +171,7 @@ for (const [name, width] of [["overview-1000", 1000], ["overview-600", 600]]) {
   await shot(name,
     inline(stubFetch(FIX.overview) +
       pages.FLOWS_PAGES.overviewPage({ username: "preview", summary: FIX.summary }),
-      ["flows-ui.js", "flows-chart.js", "flows-overview.js"]),
+      ["nav.js", "flows-ui.js", "flows-chart.js", "flows-overview.js"]),
     { width, height: 1600, probe: () => ({
         tiles: document.querySelectorAll(".cc-tile").length,
         tileValueLines: new Set([...document.querySelectorAll(".cc-tile-v")]

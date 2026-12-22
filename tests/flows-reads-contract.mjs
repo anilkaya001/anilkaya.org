@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { WORK_ROW_CEILING } from "../server/work-views.js";
 import { FLOWS_COOKIE, sessionEpoch, signFlowsSession } from "../shared/flows-auth.js";
 import { FIXTURE_ROSTER } from "./lib/fixture-roster.mjs";
 import * as W from "../shared/flows-live-worker.js";
@@ -24,8 +25,6 @@ import { flowsPositioningRows } from "../server/routes/flows-positioning.js";
 import { flowsEventRiskRows, EVENTRISK_ROW_CEILING } from "../server/routes/flows-eventrisk.js";
 import { flowsFlowlabRows } from "../server/routes/flows-flowlab.js";
 import { flowsBarsRows } from "../server/routes/flows-bars.js";
-import { flowsFieldRows, FIELD_ROW_CEILING } from "../server/routes/flows-field.js";
-import { flowsBookRows, BOOK_ROW_CEILING, EXAMPLE_ROW_CEILING } from "../server/routes/flows-book.js";
 import { createRouter } from "../server/router.js";
 import { flowsPayoffsRows, PAYOFFS_ROW_CEILING } from "../server/routes/flows-payoffs.js";
 import { flowsFallRows, FALL_DAYS_ROW_CEILING, FALL_DAY_ROW_CEILING, FALL_RECORD_ROW_CEILING, FALL_REPEAT_ROW_CEILING } from "../server/routes/flows-fall.js";
@@ -805,11 +804,10 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const get = await client(f.D1);
   await get("/api/flows/meta");
   W.memoClock({ day: SESSION, closedDays: [] }, Date.now());
-  for (const key of ["ideas", "movers", "political", "unusual", "record", "sector:trix", "calib", "dispersion", "relations", "tide-daily", "universe-prev", "universe-x"]) f.put(key, { ...NIGHTLY, rows: [], state: { pending: [] } });
+  for (const key of ["ideas", "movers", "political", "unusual", "record", "sector:trix", "calib", "dispersion", "relations", "tide-daily"]) f.put(key, { ...NIGHTLY, rows: [], state: { pending: [] } });
   f.put("political", { ...NIGHTLY, window: { from: "2026-06-27", to: "2026-09-25" }, assets: { status: "ok", rows: Array.from({ length: TRAIL.namesMax + 20 }, (_, i) => ({ t: "PAD" + i, buys: 3, sells: 1, filers: 2 })) } });
   f.put("card-x:NVDA", { ...NIGHTLY, ticker: "NVDA", engine: { v: 1 }, ps: { v: 1, status: "ok", parts: { ftd: { at: 1, rv: 1, x: { rows: [["2026-10-01", 100, 1000]] } } } } });
   f.put("positioning", { v: 1, ...NIGHTLY, rotation: { status: "quiet" } });
-  for (const [key, session] of [["quotes:NVDA", "2026-12-18"], ["quotes-prev:NVDA", SESSION]]) f.put(key, { v: 1, ticker: "NVDA", sessionDate: session, generatedAt: session + "T19:45:00.000Z", px: 100, n: 1, twoSided: 1, q: [["NVDA261016C00100000", 1, 1.1]] });
   f.put("brief", { v: 1, ...NIGHTLY, facts: [], silences: { pending: [], unreadable: [], quiet: [], unavailable: [] } });
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
@@ -830,12 +828,10 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const getPos = await client(f.D1, { FLOWS_POSITIONING: "on" });
   const getBars = await client(f.D1, { FLOWS_BARS: "on", UW_API_KEY: "stub-uw-key", UW_BASE: "http://vendor.test" });
   const getTools = await client(f.D1, { FLOWS_ASK_TOOLS: "rule" });
-  const getField = await client(f.D1, { FLOWS_FIELD: "on" });
-  const getOwn = await client(f.D1, { FLOWS_BOOK: "on" });
   const getOwnerVendor = await client(f.D1, { UW_API_KEY: "stub-uw-key", UW_BASE: "http://vendor.test", FLOWS_RT_USERS: FIXTURE_ROSTER[0] });
-  const cost = async (path, { init, vendor = false, owner = false, coverage = false, book = false, lab = false, labOpen = false, labShut = false, labCorr = false, funds = false, pos = false, ownerVendor = false, bars = false, tools = false, field = false, own = false } = {}) => {
+  const cost = async (path, { init, vendor = false, owner = false, coverage = false, book = false, lab = false, labOpen = false, labShut = false, labCorr = false, funds = false, pos = false, ownerVendor = false, bars = false, tools = false } = {}) => {
     const n = f.trips.length;
-    const r = await (field ? getField : own ? getOwn : tools ? getTools : bars ? getBars : ownerVendor ? getOwnerVendor : pos ? getPos : funds ? getFunds : labCorr ? getLabCorr : labOpen ? getLabOpen : labShut ? getLabShut : lab ? getLab : book ? getBook : coverage ? getCoverage : owner ? getOwner : vendor ? getVendor : get)(path, init);
+    const r = await (tools ? getTools : bars ? getBars : ownerVendor ? getOwnerVendor : pos ? getPos : funds ? getFunds : labCorr ? getLabCorr : labOpen ? getLabOpen : labShut ? getLabShut : lab ? getLab : book ? getBook : coverage ? getCoverage : owner ? getOwner : vendor ? getVendor : get)(path, init);
     return { rows: f.rowsRead(n), trips: f.trips.length - n, status: r.res.status };
   };
   const CEILING = [
@@ -844,16 +840,19 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/pulse", 3], ["/api/flows/regime", 1], ["/api/flows/focus", 1], [HOME_LIVE, 6],
     ["/api/flows/now?n=board:long,board:short,meta,focus", 4], ["/api/flows/lk?k=market", 1], ["/api/flows/lk?k=funds", 3, { funds: true }],
     ["/api/flows/card?t=NVDA", 2], ["/api/flows/hist?t=IDX", 3], ["/api/flows/summary?t=NVDA", 20], ["/api/flows/summary?t=LITE", names.length + 70], ["/api/flows/summary?t=ZZZZ", names.length + 70],
-    ["/api/flows/meta", 1], ["/api/flows/universe", 1], ["/api/flows/universe-prev", 1], ["/api/flows/universe-x", 1], ["/api/flows/universe?cols=t,sec,chg,iv30p,ed", 1], ["/api/flows/roster", 1], ["/api/flows/ideas", 3], ["/api/flows/movers", 1],
-    ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/political?part=trail", 1 + TRAIL.namesMax], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 2], ["/api/flows/relations?own=1", 2], ["/api/flows/tide-daily", 1],
-    ["/api/flows/quotes?t=NVDA&exp=2026-10-16", 1], [`/api/flows/quotes?t=NVDA&exp=2026-10-16&session=${SESSION}`, 2], ["/api/flows/quotes?t=ZZZZ&exp=2026-10-16", 1],
+    ["/api/flows/meta", 1], ["/api/flows/universe", 1], ["/api/flows/universe?cols=t,sec,chg,iv30p,ed", 1], ["/api/flows/roster", 1], ["/api/flows/ideas", 3], ["/api/flows/movers", 1],
+    ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/political?part=trail", 1 + TRAIL.namesMax], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 1], ["/api/flows/tide-daily", 1],
     ["/api/flows/card-x?t=NVDA", 2], ["/api/flows/card-x?t=ZZZZ", 3], ["/api/flows/brief", 7], ["/api/flows/ai-usage", 4], ["/api/flows/neuron-live", 2],
-    ["/api/flows/ask", 9, { init: ASK({ question: "what is the market doing" }) }],
+    ["/api/flows/ask", 10, { init: ASK({ question: "what is the market doing" }) }],
     ["/api/flows/ask", 28, { init: ASK({ question: "what about NVDA", subject: "NVDA" }) }],
-    ["/api/flows/ask", 9 + 4, { tools: true, init: ASK({ question: "what flow is flagged today, which names moved and who reports" }) }],
+    ["/api/flows/ask", 10 + 5, { tools: true, init: ASK({ question: "what flow is flagged today, which names moved and who reports" }) }],
+    ["/api/flows/ask", 29, { tools: true, init: ASK({ question: "correlation between NVDA and AMD" }) }],
     ["/api/flows/ask", 28 + 4, { tools: true, init: ASK({ question: "which names move together with NVDA and what has the neuron read", subject: "NVDA" }) }],
     ["/api/flows/ask", 9 + 1 + LEDGER_ROW_CEILING, { tools: true, init: ASK({ question: "what macro data is due and what did takers buy in the ledger" }) }],
     ["/api/flows/ask", 9 + 1 + LEDGER_ROW_CEILING, { tools: true, init: ASK({ question: "explain this", page: "ledger", view: "flow" }) }],
+    ["/api/flows/views", 10, { owner: true, init: ASK({ panes: ["TIDE", "SECT", "MOVES", "FLAG", "NVDA.PRICE", "NVDA.GEX"] }) }],
+    ["/api/flows/views", WORK_ROW_CEILING + 2, { owner: true, init: ASK({ panes: ["LEDG", "BULL", "BEAR", "ECON", "EARN", "RATES", "CROSS", "RANK.RICH", "VS.NVDA.AMD.LITE.MU", "NVDA.ODDS", "NVDA.PEERS", "NVDA.FDA"] }) }],
+    ["/api/flows/layout", 12, { owner: true, init: ASK({ text: "NVDA into earnings" }) }],
     ["/api/flows/live?t=NVDA", 2, { vendor: true }],
     ["/api/flows/chain?t=NVDA", 3, { vendor: true, status: 404 }],
     ["/api/flows/strategy?t=NVDA", 3, { vendor: true, status: 502 }],
@@ -872,7 +871,6 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/ahead", AHEAD_ROW_CEILING],
     ["/api/flows/ledger", LEDGER_ROW_CEILING],
     ["/api/flows/sky", SKY_ROW_CEILING],
-    ["/api/flows/field", FIELD_ROW_CEILING, { field: true }],
     ["/api/flows/ledger?part=book&v=1", LEDGER_ROW_CEILING, { book: true }],
     ["/api/flows/ledger?scope=sector%3AEnergy&period=session", LEDGER_ROW_CEILING],
     ["/api/flows/positioning", 1, { pos: true }],
@@ -900,9 +898,6 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/flowlab/nightly?k=venues", 1, { labShut: true }],
     ["/api/flows/flowlab/name?t=NVDA&view=strikes", 0, { lab: true }],
     ["/api/flows/flowlab/name?t=NVDA&view=recent", 0, { lab: true }],
-    ["/api/flows/book/pack", BOOK_ROW_CEILING, { own: true, init: ASK({ t: ["NVDA", "LITE"] }) }],
-    ["/api/flows/book/quotes", 1, { own: true, init: ASK({ t: "NVDA" }) }],
-    ["/api/flows/book/example", EXAMPLE_ROW_CEILING, { own: true }],
   ];
   let home = 0;
   for (const [path, ceiling, opts = {}] of CEILING) {
@@ -932,7 +927,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const source = workerSource();
   expect(source, /path === "(\/api\/flows\/[a-z-]+)"/, { min: 3, why: "the Flows routes not yet in the table are declared in the Worker chain" });
   const stub = new Proxy({}, { get: () => () => null });
-  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsSkyRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBookRows(stub), flowsBarsRows(stub), flowsFieldRows(stub), flowsAheadRows(stub), flowsFallRows(stub), flowsPayoffsRows(stub))
+  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsSkyRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBarsRows(stub), flowsAheadRows(stub), flowsFallRows(stub), flowsPayoffsRows(stub))
     .rows.map((r) => r.path).filter((path) => path.startsWith("/api/flows/"));
   ok(routerPaths.length >= 24 && routerPaths.every((path) => /^\/api\/flows\/[a-z-]+(?:\/[a-z-]+)?$/.test(path)), "the router table holds the flows-read, flows-desk, flows-ai, ingest, ready and ops families: " + routerPaths.length + " rows");
   ok(routerPaths.includes("/api/flows/ready") && routerPaths.includes("/api/flows/ops"), "and the ready and ops routes are among them, so neither can escape the enumeration");

@@ -262,11 +262,10 @@
     const onScale = opts && typeof opts.onScale === "function" ? opts.onScale : null;
     const onCross = opts && typeof opts.onCross === "function" ? opts.onCross : null;
     const padTop = opts && Number.isFinite(opts.top) ? Math.max(6, Math.min(60, Math.round(opts.top))) : 6;
-    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, pick: pref.pick, raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: true, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, span: 0, seq: 0, asked: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
+    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, pick: pref.pick, raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: true, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, span: 0, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const width = () => (S.L ? S.L.x1 - S.L.x0 : Math.max(200, plot.clientWidth - GEO.AXIS));
-    const beyond = () => !!S.far && S.far.t.length > 0;
-    const openView = (n) => (beyond() ? aheadView(n, S.far.t.length, width(), S.tf === "1w") : pure.openView(n, S.span));
-    const pad = () => (beyond() ? 0 : GEO.RIGHT);
+    const openView = (n) => (S.far ? aheadView(n, S.far.t.length, width(), S.tf === "1w") : pure.openView(n, S.span));
+    const pad = () => (S.far ? 0 : GEO.RIGHT);
     const pan = (v, by) => { S.home = false; return panView(v, S.t.length, by, pad()); };
     const zoom = (v, f, at) => { S.home = false; return zoomView(v, S.t.length, f, at, pad()); };
     const fitted = () => { if (S.b) { S.home = true; S.ydom = null; S.view = openView(S.b.n); paint(); } };
@@ -287,14 +286,12 @@
     const fitBtn = h("button", { class: "ft-gbtn fb-fit", type: "button", hidden: "", title: "Back to the latest bars with the price scale fitted to them", onclick: fitted }, "Fit chart");
     const slots = LAYERS.map(() => h("span", { class: "fb-about" }));
     const picks = LAYERS.map((l) => h("button", { class: "ft-gbtn fb-pick", type: "button", "data-layer": l.name, "aria-pressed": "false", onclick: () => flip(l) }, l.label));
-    const group = LAYERS.length ? [h("span", { class: "fb-picks", role: "group", "aria-label": "Pictures over the chart" }, ...picks.flatMap((b, k) => [b, slots[k]]))] : [];
     const indN = h("b", { class: "fb-n" });
     const indBtn = h("button", { class: "ft-gbtn", type: "button", "aria-haspopup": "dialog", onclick: () => openInd(null) }, "Indicators", indN);
     const dataBtn = h("button", { class: "ft-gbtn", type: "button", "aria-haspopup": "dialog", onclick: openData }, "Data");
     const read = h("div", { class: "fb-read" });
     const legend = h("div", { class: "fb-legend" });
-    const HINT = "Arrow keys move across bars, Shift moves ten. Plus and minus zoom, zero resets, Home and End jump, Escape clears. Drag to move the chart, drag the price scale to stretch it, double-click to fit.";
-    const hint = h("span", { class: "visually-hidden", id: id + "h" }, HINT);
+    const hint = h("span", { class: "visually-hidden", id: id + "h" }, "Arrow keys move across bars, Shift moves ten. Plus and minus zoom, zero resets, Home and End jump, Escape clears. Drag to move the chart, drag the price scale to stretch it, double-click to fit.");
     const canvas = h("canvas", { class: "fb-canvas", tabindex: "0", role: "img", "aria-describedby": id + "h" });
     const stateEl = h("div", { class: "fb-state", hidden: true });
     const over = h("div", { class: "fb-over" }, read, legend);
@@ -302,8 +299,8 @@
     const note = h("p", { class: "fb-note" });
     const indDlg = h("dialog", { class: "fb-dlg", "aria-labelledby": id + "it" });
     const dataDlg = h("dialog", { class: "fb-dlg", "aria-labelledby": id + "dt" });
-    const root = h("div", { class: "fb", "data-tf": S.tf }, barHost ? null : h("div", { class: "fb-bar" }, seg, extBtn, h("span", { class: "fb-sp" }), fitBtn, ...group, indBtn, dataBtn), plot, note, hint, indDlg, dataDlg);
-    if (barHost) barHost.replaceChildren(seg, extBtn, fitBtn, ...group, indBtn, dataBtn);
+    const root = h("div", { class: "fb", "data-tf": S.tf }, barHost ? null : h("div", { class: "fb-bar" }, seg, extBtn, h("span", { class: "fb-sp" }), fitBtn, ...picks.flatMap((b, k) => [b, slots[k]]), indBtn, dataBtn), plot, note, hint, indDlg, dataDlg);
+    if (barHost) barHost.replaceChildren(seg, extBtn, fitBtn, ...picks.flatMap((b, k) => [b, slots[k]]), indBtn, dataBtn);
     host.replaceChildren(root);
     const ctx = canvas.getContext("2d");
 
@@ -340,7 +337,6 @@
       const hit = cache.get(tf);
       if (hit && Date.now() - hit.at < 60000) { S.failed = null; take(hit.p, false); return; }
       if (!S.b || !S.raw || S.raw.tf !== tf) { if (held && held.tf === tf) take(held, false); else showState("pending", "Reading the bars."); }
-      S.asked = Date.now();
       fetch("/api/flows/bars?t=" + encodeURIComponent(ticker) + "&tf=" + tf, { headers: { Accept: "application/json" } })
         .then((r) => r.json().then((j) => ({ r, j }), () => ({ r, j: null })))
         .then(({ r, j }) => {
@@ -383,19 +379,16 @@
     }
 
     function ahead() {
-      const l = chosen(S), on = l && suits(l, S.tf) ? l : null, was = lay;
-      if (on && !on.met) bring(on);
-      lay = (on && on.lay) || null;
-      if (was && was !== lay) was.off();
-      S.far = lay ? lay.ahead() : null;
+      const l = chosen(S);
+      if (l && suits(l, S.tf) && !l.met) bring(l);
+      lay = l && l.lay ? l.lay : null;
+      S.far = lay && suits(l, S.tf) ? lay.ahead() : null;
       S.t = S.far ? S.b.t.concat(S.far.t) : S.b.t;
-      root.toggleAttribute("data-ahead", beyond());
-      hint.textContent = HINT + (beyond() && lay.hint ? " " + lay.hint : "");
       mark();
     }
 
     function bring(l) {
-      const late = setTimeout(() => { if (!l.lay && !S.dead) { l.why = l.lost; mark(); chrome(); } }, GEO.LOST);
+      const late = setTimeout(() => { if (!l.lay && !S.dead) { l.why = l.lost; mark(); } }, GEO.LOST);
       for (const el of document.querySelectorAll('i[data-defer="' + l.group + '"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "script", href: el.dataset.src }));
       l.met = UI.defer(l.group, { when: "now" }).then(() => window.FlowsUI[l.name].attach({ S, opts: opts || {}, plot, canvas, redo, paint, reach: width })).then((made) => {
         if (S.dead) { made.destroy(); return; }
@@ -406,20 +399,19 @@
       return l.met;
     }
 
-    const missing = (l) => l.why || (l.lay && suits(l, S.tf) ? l.lay.why() : null);
     function mark() {
       const on = chosen(S);
       LAYERS.forEach((l, k) => {
-        const b = picks[k], why = !suits(l, S.tf) ? "Daily and weekly sizes only." : missing(l), live = l === on && !!S.far && !why;
+        const b = picks[k], why = !suits(l, S.tf) ? "Daily and weekly sizes only." : l.why || (l.lay ? l.lay.why() : null), live = l === on && !!S.far;
         b.setAttribute("aria-pressed", String(live));
         if (why) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
-        b.title = why || (l !== on ? "Show the " : l.lay ? "Hide the " : "Loading the ") + l.label.toLowerCase();
+        b.title = why || (l === on ? "Hide the " : "Show the ") + l.label.toLowerCase();
       });
     }
 
     function flip(l) {
-      const k = LAYERS.indexOf(l), b = picks[k], more = slots[k].querySelector("button");
-      if (b.getAttribute("aria-disabled") === "true") { if (more) more.click(); else UI.announce(b.title); return; }
+      const b = picks[LAYERS.indexOf(l)];
+      if (b.getAttribute("aria-disabled") === "true") { UI.announce(b.title); return; }
       S.pick = l === chosen(S) ? "0" : l === LAYERS[0] ? null : l.name;
       writePref(S);
       S.home = true; S.ydom = null; S.cross = null;
@@ -434,7 +426,6 @@
       root.dataset.tf = tf;
       S.view = null; S.ydom = null; S.cross = null; S.keyed = false;
       writePref(S);
-      mark();
       load();
     }
 
@@ -456,8 +447,6 @@
       return bits;
     }
 
-    const lacking = () => { const l = chosen(S); return (l && missing(l)) || null; };
-
     function chrome() {
       const intraday = !S.raw || S.raw.unit === "bar";
       extBtn.hidden = !intraday;
@@ -471,8 +460,6 @@
           h("b", { class: "fb-chip-v" }, off ? "intraday only" : hid ? "no room" : ""),
           h("button", { class: "fb-x", type: "button", "aria-label": "Remove " + title, onclick: () => setList(S.list.filter((_, j) => j !== k)) }, "×"));
       }));
-      const lack = lacking();
-      if (lack) legend.append(h("span", { class: "fb-lack" }, chosen(S).label + ": " + lack.charAt(0).toLowerCase() + lack.slice(1)));
       const bits = LUX ? [] : about();
       if (S.failed && S.b) bits.unshift("Last read failed: " + S.failed);
       note.textContent = bits.join(" · ");
@@ -485,7 +472,7 @@
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       const own = S.inds.filter((x) => x.spec.pane === "own" && x.data).length;
       const dropped = S.L ? S.L.dropped : 0;
-      S.L = layout(r.width, r.height, own, padTop + (S.far && S.far.top ? S.far.top(r.width) : r.width < 600 && lacking() ? 18 : 0), S.far ? S.far.axis(r.width) : 0);
+      S.L = layout(r.width, r.height, own, padTop, S.far ? S.far.axis(r.width) : 0);
       S.off = r.top - host.getBoundingClientRect().top;
       const W = Math.round(S.L.W * dpr), H = Math.round(S.L.H * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; S.font = "11px " + (getComputedStyle(canvas).fontFamily || "sans-serif"); }
@@ -503,7 +490,7 @@
     function edgeTags(fr, L, bottom) {
       const list = fr.levels.map((lv) => ({ y: lv.y, px: lv.px, k: lv.label, v: F.px(lv.px, fr.dp), c: UI.cssVar(LEVELS[lv.kind]) }));
       if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) list.push({ y: fr.last.y, px: fr.last.v, last: true, up: fr.last.up, v: F.px(fr.last.v, fr.dp) });
-      return stackTags(S.G ? lay.tags(list, S.G) : list, S.G ? lay.foot(S.G).top : 0, bottom);
+      return stackTags(S.G ? lay.tags(list, S.G) : list, S.G ? L.price.y0 - 8 : 0, bottom);
     }
 
     function drawTags(list, L, C, font) {
@@ -543,13 +530,12 @@
       if (!fr) return;
       const C = { ink: UI.cssVar("--label-1"), soft: UI.cssVar("--label-2"), faint: UI.cssVar("--label-3"), sep: UI.cssVar("--sep"), strong: UI.cssVar("--sep-strong"), up: UI.cssVar("--up-mark"), down: UI.cssVar("--down-mark"), upFill: UI.cssVar("--up-fill"), downFill: UI.cssVar("--down-fill"), ground: UI.cssVar("--surface-1") };
       const font = S.font;
-      const bottom = L.foot.y0, now = L.x0 + (b.n - S.view.from) * fr.px, upTo = beyond() ? Math.max(L.x0, Math.min(L.x1, now)) : L.x1;
+      const bottom = L.foot.y0, now = L.x0 + (b.n - S.view.from) * fr.px, upTo = S.far ? Math.max(L.x0, Math.min(L.x1, now)) : L.x1;
       const G = S.far ? { L, fr, C, font, n: b.n, end: S.t.length, now, bottom, X: (i) => L.x0 + (i + 0.5 - S.view.from) * fr.px, Y: (v) => L.price.y0 + ((fr.dom[1] - v) / (fr.dom[1] - fr.dom[0])) * (L.price.y1 - L.price.y0), V: (y) => fr.dom[1] - ((y - L.price.y0) / (L.price.y1 - L.price.y0)) * (fr.dom[1] - fr.dom[0]) } : null;
       S.G = G;
       const line = (x0, y0, x1, y1, color, dash) => { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); };
       const path = (segs, color, width) => { ctx.beginPath(); ctx.lineWidth = width || 1.4; ctx.strokeStyle = color; ctx.lineJoin = "round"; for (const s of segs) s.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.lineWidth = 1; };
-      const plate = (x, y, w, h, fill) => { for (const c of [C.ground, fill]) { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x, y, w, h, LUX ? 5 : 0); ctx.fill(); } };
-      const tag = (text, y, fill, ink, more) => { ctx.font = font; plate(L.x1 + 1, y - 9, L.W - L.x1 - 1, 18, fill); ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, L.x1 + (LUX ? 10 : 6), y + 0.5); if (more) { ctx.textAlign = "right"; ctx.fillText(more, L.W - 1, y + 0.5); } };
+      const tag = (text, y, fill, ink) => { ctx.font = font; ctx.fillStyle = fill; ctx.fillRect(L.x1 + 1, y - 8, L.W - L.x1 - 1, 16); ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, L.x1 + 6, y + 0.5); };
       ctx.save();
       ctx.beginPath(); ctx.rect(L.x0, 0, L.x1 - L.x0, bottom); ctx.clip();
       ctx.lineWidth = 1;
@@ -592,10 +578,7 @@
       if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) line(L.x0, Math.round(fr.last.y) + 0.5, upTo, Math.round(fr.last.y) + 0.5, fr.last.up ? C.up : C.down, LUX ? [1, 3] : [3, 3]);
       ctx.font = font; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
       let beside = null;
-      if (LUX) {
-        for (const [a, z, alpha] of [[L.x0, upTo, 0.6], [upTo, L.x1, 0.42]]) if (z > a) { ctx.globalAlpha = alpha; for (const lv of fr.levels) line(a, Math.round(lv.y) + 0.5, z, Math.round(lv.y) + 0.5, UI.cssVar(LEVELS[lv.kind]), [1, 4]); }
-        ctx.globalAlpha = 1;
-      }
+      if (LUX) { ctx.globalAlpha = 0.6; for (const lv of fr.levels) line(L.x0, Math.round(lv.y) + 0.5, L.x1, Math.round(lv.y) + 0.5, UI.cssVar(LEVELS[lv.kind]), [1, 4]); ctx.globalAlpha = 1; }
       else for (const lv of fr.levels.slice().sort((p, q) => p.y - q.y)) {
         const color = UI.cssVar(LEVELS[lv.kind]), y = Math.round(lv.y) + 0.5, text = lv.label + " " + F.px(lv.px, fr.dp);
         const x = beside && y - beside.y < 13 ? beside.x - beside.w - 12 : L.x1 - 6;
@@ -616,25 +599,14 @@
       if (!LUX) { line(L.x1 + 0.5, 0, L.x1 + 0.5, bottom, C.sep); line(0, bottom + 0.5, L.W, bottom + 0.5, C.sep); }
       const at = S.cross && S.cross.i >= fr.i0 && S.cross.i < Math.min(S.t.length, Math.ceil(S.view.to)) ? S.cross.i : null;
       if (G) lay.over(ctx, G, at);
-      const aim = at !== null && !S.keyed && S.cross.y !== null && S.cross.y >= L.price.y0 && S.cross.y <= L.price.y1 ? S.cross.y : null;
       const tags = LUX ? edgeTags(fr, L, bottom) : [];
       ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillStyle = C.soft;
       if (LUX) ctx.fillStyle = C.faint;
-      const foot = G ? lay.foot(G) : null;
-      let date = null;
-      if (at !== null) {
-        const text = b.unit === "day" ? dayText(S.t[at]) : F.time(b.t[at] * 1000, false) || "", w = ctx.measureText(text).width + 12;
-        date = { text, w, x: Math.min(L.x1 - w / 2, Math.max(w / 2, Math.round(L.x0 + (at + 0.5 - S.view.from) * fr.px) + 0.5)) };
-      }
-      const bare = (x, label) => !date || Math.abs(x - date.x) > (date.w + ctx.measureText(label).width) / 2 + 4;
-      for (const t of fr.yTicks) if (!(foot && t.y < foot.top) && !tags.some((q) => Math.abs(q.at - t.y) < 14) && (aim === null || Math.abs(aim - t.y) > 15)) ctx.fillText(F.px(t.v, fr.dp), L.x1 + (LUX ? 10 : 6), t.y + 0.5);
+      for (const t of fr.yTicks) if (!tags.some((q) => Math.abs(q.at - t.y) < 14)) ctx.fillText(F.px(t.v, fr.dp), L.x1 + (LUX ? 10 : 6), t.y + 0.5);
       ctx.textAlign = "center";
-      if (foot && foot.shown) { const x = Math.min(L.x1 - 14, foot.x); ctx.fillStyle = C.ink; if (bare(x, foot.text)) ctx.fillText(foot.text, x, bottom + GEO.FOOT / 2 + 1); }
-      for (const t of fr.xTicks) {
-        const x = Math.min(L.x1 - 14, Math.max(14, t.x));
-        if ((foot && foot.shown && Math.abs(t.x - foot.x) <= GEO.GAP) || !bare(x, t.label)) continue;
-        ctx.fillStyle = LUX ? (t.strong ? C.soft : C.faint) : t.strong ? C.ink : C.soft; ctx.fillText(t.label, x, bottom + GEO.FOOT / 2 + 1);
-      }
+      const foot = G ? lay.foot(G) : null;
+      if (foot) { ctx.fillStyle = C.ink; ctx.fillText(foot.text, Math.min(L.x1 - 14, foot.x), bottom + GEO.FOOT / 2 + 1); }
+      for (const t of fr.xTicks) if (!foot || Math.abs(t.x - foot.x) > GEO.GAP) { ctx.fillStyle = LUX ? (t.strong ? C.soft : C.faint) : t.strong ? C.ink : C.soft; ctx.fillText(t.label, Math.min(L.x1 - 14, Math.max(14, t.x)), bottom + GEO.FOOT / 2 + 1); }
       const shownAt = at === null ? b.n - 1 : at;
       for (const P of fr.panes) {
         const it = S.inds.find((x) => x.key === P.key);
@@ -644,23 +616,23 @@
         if (P.band.length) for (const g of P.band) ctx.fillText(F.px(g.v, 0), L.x1 + 6, g.y + 0.5);
         else if (!P.empty) { ctx.fillText(F.px(P.hi, 2), L.x1 + 6, P.y0 + 20); ctx.fillText(F.px(P.lo, 2), L.x1 + 6, P.y1 - 8); }
       }
-      if (LUX) drawTags(aim === null ? tags : tags.filter((q) => Math.abs(q.at - aim) > 16), L, C, font);
+      if (LUX) drawTags(tags, L, C, font);
       else if (fr.last && fr.last.y >= L.price.y0 && fr.last.y <= L.vol.y1) tag(F.px(fr.last.v, fr.dp), fr.last.y, fr.last.up ? C.up : C.down, C.ground);
       let cp = null;
       if (at !== null) {
         const x = Math.round(L.x0 + (at + 0.5 - S.view.from) * fr.px) + 0.5;
-        const low = G && at >= b.n ? G.low : 0;
-        line(x, G ? L.price.y0 : 0, x, low ? L.price.y1 : bottom, C.soft, [4, 4]);
-        if (low) line(x, low, x, bottom, C.soft, [4, 4]);
-        if (aim !== null) {
+        line(x, 0, x, bottom, C.soft, [4, 4]);
+        if (!S.keyed && S.cross.y !== null && S.cross.y >= L.price.y0 && S.cross.y <= L.price.y1) {
           const v = fr.dom[1] - ((S.cross.y - L.price.y0) / (L.price.y1 - L.price.y0)) * (fr.dom[1] - fr.dom[0]);
           cp = v;
           line(L.x0, Math.round(S.cross.y) + 0.5, L.x1, Math.round(S.cross.y) + 0.5, C.soft, [4, 4]);
-          tag(F.px(v, fr.dp), S.cross.y, C.soft, C.ground, G ? lay.chance(v) : "");
+          tag(F.px(v, fr.dp) + (G ? lay.chance(v) : ""), S.cross.y, C.soft, C.ground);
         }
+        const text = b.unit === "day" ? dayText(S.t[at]) : F.time(b.t[at] * 1000, false) || "";
         ctx.font = font;
-        plate(date.x - date.w / 2, bottom + 2, date.w, GEO.FOOT - 4, C.soft);
-        ctx.fillStyle = C.ground; ctx.textAlign = "center"; ctx.fillText(date.text, date.x, bottom + GEO.FOOT / 2 + 1);
+        const tw = ctx.measureText(text).width + 12, tx = Math.min(L.x1 - tw / 2, Math.max(tw / 2, x));
+        ctx.fillStyle = C.soft; ctx.fillRect(tx - tw / 2, bottom + 2, tw, GEO.FOOT - 4);
+        ctx.fillStyle = C.ground; ctx.textAlign = "center"; ctx.fillText(text, tx, bottom + GEO.FOOT / 2 + 1);
       }
       readout(shownAt, at);
       if (cp !== S.crossPx) { S.crossPx = cp; if (onCross) try { onCross(cp); } catch (e) { console.error("flows-bars: cross listener failed", e); } }
@@ -766,10 +738,9 @@
     function onUp(e) {
       const had = pts.get(e.pointerId);
       pts.delete(e.pointerId);
-      const cut = e.type === "pointercancel", tapped = !cut && drag && !drag.moved && had && S.b && S.L, own = tapped && !!S.G && lay.holds(had);
-      if (cut && drag && drag.free && S.cross) { S.cross = null; paint(); }
-      if (tapped && e.pointerType !== "mouse") { S.cross = own ? null : { i: barAt(S.view, S.L, S.t.length, had.x), y: had.y }; S.keyed = false; paint(); }
-      if (own) lay.tap(had);
+      const tapped = drag && !drag.moved && had && S.b && S.L;
+      if (tapped && e.pointerType !== "mouse") { S.cross = { i: barAt(S.view, S.L, S.t.length, had.x), y: had.y }; S.keyed = false; paint(); }
+      if (tapped && S.G && lay.holds(had)) lay.tap(had);
       if (!pts.size) { if (drag && drag.mouse) cursor("crosshair"); drag = null; }
       else { const all = [...pts.values()]; drag = { view: S.view, x: all[0].x, moved: true, gap: 0, mid: all[0].x }; }
     }
@@ -842,12 +813,11 @@
     canvas.addEventListener("wheel", onWheel, { passive: false });
     const ro = new ResizeObserver(() => { if (S.b && !canvas.hidden) paint(); });
     ro.observe(plot);
-    const running = () => (S.raw.unit === "bar" ? Date.now() / 1000 - S.raw.t[S.raw.n - 1] < SECONDS[S.raw.tf] + 1800 : UI.freshness.market().open);
     const fresh = () => {
-      if (S.dead || document.visibilityState !== "visible" || !S.raw || !S.raw.n || !plot.getClientRects().length || legend.contains(document.activeElement)) return;
-      if (Date.now() - S.asked < Math.min(300, Math.max(60, SECONDS[S.raw.tf] / 5)) * 1000 || !running()) return;
-      cache.delete(S.raw.tf);
-      load();
+      if (S.dead || document.visibilityState !== "visible" || !S.raw || S.raw.unit !== "bar" || !S.raw.n || !plot.getClientRects().length) return;
+      const hit = cache.get(S.raw.tf), every = Math.min(300, Math.max(60, SECONDS[S.raw.tf] / 5)) * 1000;
+      if (hit && Date.now() - hit.at < every) return;
+      if (Date.now() / 1000 - S.raw.t[S.raw.n - 1] < SECONDS[S.raw.tf] + 1800) { cache.delete(S.raw.tf); load(); }
     };
     timer = setInterval(fresh, 30000);
     document.addEventListener("visibilitychange", fresh);

@@ -10,7 +10,6 @@ import { COURSE_TOPICS, SITE_ORIGIN } from "../shared/course-seo.js";
 import { cookie, getCookie, signSession, verifySession } from "../shared/session.js";
 import { workerSource, expect } from "./lib/source-scan.mjs";
 import { servedFiles } from "./lib/served-tree.mjs";
-import { MODULE_CAP } from "../scripts/lab/build.mjs";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(TEST_DIR, "..");
@@ -32,15 +31,14 @@ function filesUnder(directory, predicate = () => true) {
 
 const context = { window: {}, console };
 vm.createContext(context);
-for (const file of ["assets/js/course-catalog.js", "assets/js/skill-catalog.js", "assets/js/stage-catalog.js"]) {
+for (const file of ["assets/js/course-catalog.js", "assets/js/skill-catalog.js", "assets/js/curriculum.js", "assets/js/curriculum-data.js", "assets/js/curriculum-academy.js", "assets/js/curriculum-questions.js", "assets/js/stage-catalog.js"]) {
   vm.runInContext(read(file), context, { filename: file });
 }
 
 const legacyTopicIds = ["ols", "iv2sls", "did", "var", "panel", "logit", "gmm"];
-const firstTopicIds = [...legacyTopicIds, "foundations", "mle", "forecast", "coint", "financial"];
-const topicIds = [...context.window.TOPIC_META.map((topic) => topic.id)];
-assert.deepEqual(topicIds.slice(0, firstTopicIds.length), firstTopicIds, "the twelve first courses keep their ids and their order: a new course only follows them");
-assert.deepEqual(filesUnder("courses", (file) => path.basename(file) === "course.md").map((file) => file.split(path.sep)[1]).sort(), [...topicIds].sort(), "every folder in courses/ is a course of the catalogue");
+const topicIds = [...legacyTopicIds, "foundations", "mle", "forecast", "coint", "financial"];
+assert.deepEqual([...context.window.TOPIC_META.map((topic) => topic.id)], topicIds, "topic ids drifted");
+assert.deepEqual(Object.keys(context.window.CURRICULUM), topicIds, "curriculum ids drifted");
 assert.deepEqual(COURSE_TOPICS.map((topic) => topic.id), topicIds, "SEO course ids drifted");
 assert.equal(new Set(COURSE_TOPICS.map((topic) => topic.slug)).size, topicIds.length, "course slugs must be unique");
 
@@ -50,7 +48,7 @@ const defaults = { read: 5, code: 10, interactive: 10, conceptlab: 10, codechall
 const knownTypes = new Set(Object.keys(defaults));
 
 for (const meta of context.window.TOPIC_META) {
-  const course = JSON.parse(read(`assets/data/courses/${meta.id}.json`));
+  const course = context.window.CURRICULUM[meta.id];
   const seo = seoById[meta.id];
   assert(seo, `${meta.id}: missing search metadata`);
   assert.equal(meta.slug, seo.slug, `${meta.id}: browser slug drifted`);
@@ -96,7 +94,7 @@ for (const meta of context.window.TOPIC_META) {
     if (stage.type === "codechallenge") {
       assert(typeof stage.starter === "string" && stage.starter.trim(), `${label}: starter code missing`);
       assert(typeof stage.tests === "string" && /assert\b/.test(stage.tests), `${label}: deterministic grader missing`);
-      assert(Array.isArray(stage.hints) && stage.hints.length >= 1 && stage.hints.length <= 3, `${label}: one to three hints, each a bigger push`);
+      assert(Array.isArray(stage.hints) && stage.hints.length >= 2, `${label}: staged hints missing`);
     }
     if (stage.type === "case") assert(Array.isArray(stage.steps) && stage.steps.length >= 2, `${label}: case decisions missing`);
     if (stage.type === "match") assert(Array.isArray(stage.pairs) && stage.pairs.length >= 3, `${label}: match pairs missing`);
@@ -151,11 +149,10 @@ for (const meta of context.window.TOPIC_META) {
   assert.deepEqual(seoById[meta.id].modules.map((module) => module.id), manifest.modules.map((module) => module.id), `${meta.id}: Worker module ids drifted from the manifest the page fetches`);
   for (const module of manifest.modules) {
     const moduleSource = read(`assets/data/courses/${meta.id}/${module.id}.json`);
-    assert(gzipSync(moduleSource).byteLength <= MODULE_CAP, `${meta.id}/${module.id}: module exceeds its budget of ${MODULE_CAP} bytes compressed`);
+    assert(gzipSync(moduleSource).byteLength <= 6_144, `${meta.id}/${module.id}: module exceeds 6 KB gzip budget`);
   }
 }
-const stageTotal = context.window.TOPIC_META.reduce((sum, topic) => sum + topic.stages, 0);
-assert(stageTotal >= 365, `the academy holds ${stageTotal} stages, no fewer than 365`);
+assert.equal(context.window.TOPIC_META.reduce((sum, topic) => sum + topic.stages, 0), 365, "academy must contain 365 stages");
 
 {
   const lab = { window: {} };
@@ -179,7 +176,7 @@ assert(stageTotal >= 365, `the academy holds ${stageTotal} stages, no fewer than
     }
   }
   for (const project of lab.window.PROJECT_CATALOG) executables.push([project.id, project.code]);
-  assert(executables.length >= 139, `the lazy-loader scan found ${executables.length} executable cells, fewer than the 136 stages and 3 projects it began with`);
+  assert.equal(executables.length, 139, `the lazy-loader scan found ${executables.length} executable cells, not the 136 stages and 3 projects`);
   const stdlib = new Set("math random warnings re itertools io json collections functools typing statistics sys time datetime textwrap".split(" "));
   const owner = { numpy: "numpy", pandas: "pandas", scipy: "scipy", statsmodels: "statsmodels", patsy: "patsy", matplotlib: "matplotlib", mpl_toolkits: "matplotlib", pylab: "matplotlib" };
   const order = ["numpy", "pandas", "scipy", "statsmodels", "patsy", "matplotlib"];
@@ -214,8 +211,10 @@ assert(stageTotal >= 365, `the academy holds ${stageTotal} stages, no fewer than
   assert.deepEqual(packagesFor("# note: import scipy later\nx = 1  # then: import statsmodels"), ["numpy"], "an import inside a comment must not load anything");
   assert.deepEqual(packagesFor("import math\nimport warnings, itertools"), ["numpy"], "standard-library imports must not load a package");
 }
-assert(context.window.SKILL_CATALOG.length >= 84, `the academy holds ${context.window.SKILL_CATALOG.length} skills, no fewer than 84`);
-assert.equal(new Set(context.window.SKILL_CATALOG.map((skill) => skill.id)).size, context.window.SKILL_CATALOG.length, "skill ids must be unique");
+assert.equal(context.window.SKILL_CATALOG.length, 84, "academy must contain 84 durable skills");
+assert.equal(new Set(context.window.SKILL_CATALOG.map((skill) => skill.id)).size, 84, "skill ids must be unique");
+const stableMap = JSON.parse(read("assets/data/stage-id-map-v2.json"));
+assert.equal(stableMap.frozenStageCount, 205, "legacy stage freeze must remain immutable at 205 stages");
 
 const placementBank = JSON.parse(read("assets/data/placement-bank.json"));
 assert.equal(placementBank.schemaVersion, 1, "placement bank schema version drifted");
@@ -310,7 +309,7 @@ assert(labCourse.includes("/assets/js/lab-suite.bundle.js"), "Course shell must 
 for (const asset of ["lab-suite.bundle.js", "lab-review.js"]) {
   assert(labReview.includes(`/assets/js/${asset}`), `Daily review must load ${asset}`);
 }
-for (const heavyweight of ["lab-core.js", "pyodide.js"]) {
+for (const heavyweight of ["lab-core.js", "pyodide.js", "curriculum.js", "curriculum-data.js", "curriculum-questions.js"]) {
   assert(!labReview.includes(`/assets/js/${heavyweight}`), `Daily review must not load ${heavyweight}`);
   assert(!labPlacement.includes(`/assets/js/${heavyweight}`), `Placement diagnostic must not load ${heavyweight}`);
 }
@@ -319,7 +318,10 @@ for (const asset of ["storage.js", "auth.js", "placement.js"]) {
 }
 assert(labPlacement.includes('href="https://anilkaya.org/lab/placement/"'), "Placement diagnostic canonical drifted");
 assert(labPlacement.includes('href="/lab/"'), "Placement diagnostic must retain a crawlable Lab fallback");
-for (const page of [labIndex, labCourse, labReview, labPlacement]) assert(!/\/(?:courses|scripts\/lab)\/[\w-]+\/?[\w.-]*\.(?:md|json)/.test(page.replace(/\/assets\/data\/courses\//g, "")), "no page loads the lessons' source: it loads what the generator writes");
+for (const heavyweight of ["curriculum.js", "curriculum-data.js", "curriculum-questions.js"]) {
+  assert(!labIndex.includes(`/assets/js/${heavyweight}`), `Lab catalogue must not load ${heavyweight}`);
+  assert(!labCourse.includes(`/assets/js/${heavyweight}`), `Course shell must not load ${heavyweight}`);
+}
 
 for (const file of ["index.html", "articles/index.html", "lab/index.html", "lab/course.html", "lab/review/index.html", "lab/placement/index.html"]) {
   assert(read(file).includes('<meta property="og:site_name" content="Anıl Kaya">'), `${file}: site name signal drifted`);
@@ -343,7 +345,7 @@ assert.equal(labCourse.match(/<html[^>]+data-asset-version="(\d+)"/)?.[1], versi
 assert.equal(labReview.match(/<html[^>]+data-asset-version="(\d+)"/)?.[1], version, "review payload version must match asset version");
 assert.equal(labPlacement.match(/<html[^>]+data-asset-version="(\d+)"/)?.[1], version, "placement payload version must match asset version");
 const documents = [...filesUnder("articles", (file) => file.endsWith(".html")), ...filesUnder("lab", (file) => file.endsWith(".html")), "index.html", "404.html"];
-const referenceFiles = [...documents, "assets/css/base.css", "assets/css/site.css"];
+const referenceFiles = [...documents, "assets/css/base.css"];
 let referenceCount = 0;
 let fontReferenceCount = 0;
 for (const file of referenceFiles) {
@@ -408,6 +410,7 @@ function clientHarness(seed = {}, fetchImpl = async () => { throw new Error("une
   const window = {
     ...windowEvents,
     TOPIC_META: [{ id: "ols", stages: 4 }],
+    CURRICULUM: {},
   };
   const localStorage = {
     getItem(key) { return values.has(key) ? values.get(key) : null; },
@@ -1105,7 +1108,7 @@ function fontsVersionAt(revision) {
 
 const isBrowserAsset = (file) => /^assets\/(?:css|js|data)\//.test(file);
 const isFontAsset = (file) => /^assets\/fonts\/(?!.*\.(?:md|txt)$)/.test(file);
-for (const file of ["assets/css/base.css", "assets/js/site.js", "assets/data/review-bank.json"]) {
+for (const file of ["assets/css/base.css", "assets/js/nav.js", "assets/data/review-bank.json"]) {
   assert(isBrowserAsset(file) && !isFontAsset(file), `${file} is versioned by assets/version.txt`);
 }
 for (const file of ["assets/fonts/GoogleSans-latin.woff2", "assets/fonts/GoogleSans-italic-latin.woff2"]) {
@@ -1239,7 +1242,8 @@ if (diffBase) {
 
 const assetIgnore = read(".assetsignore");
 for (const entry of [
-  ".*", ".wrangler/", "articles/_template/", ".dev.vars*", ".env*", "CNAME", "scripts/", "docs/", "server/", "/courses/",
+  ".*", ".wrangler/", "articles/_template/", ".dev.vars*", ".env*", "CNAME", "scripts/", "docs/", "server/",
+  "assets/js/curriculum.js", "assets/js/curriculum-data.js", "assets/js/curriculum-questions.js",
 ]) {
   assert(assetIgnore.split(/\r?\n/).includes(entry), `.assetsignore must exclude ${entry}`);
 }
@@ -1261,15 +1265,12 @@ const SERVED_ASSET_DIRS = ["assets/css/", "assets/js/", "assets/data/", "assets/
     "the pages and root files in the static bundle must equal the declared list: a new top-level file, directory or page is either declared here or excluded in .assetsignore");
   const stray = served.filter(isAsset).filter((file) => !SERVED_ASSET_TOKENS.includes(file) && !SERVED_ASSET_DIRS.some((dir) => file.startsWith(dir)));
   assert.deepEqual(stray, [], "every served asset sits under css, js, data, fonts or img, or is one of the two version tokens");
-  for (const dir of ["docs/", "server/", "shared/", "scripts/", "tests/", "migrations/", "courses/"]) {
+  for (const dir of ["docs/", "server/", "shared/", "scripts/", "tests/", "migrations/"]) {
     assert(!served.some((file) => file.startsWith(dir)), `${dir} must not be in the static bundle`);
   }
   assert(!served.includes("docs/uw-openapi.yaml"), "the 1 MB feed specification must not be uploaded or served");
   for (const token of SERVED_ASSET_TOKENS) assert(served.includes(token), `${token} must be served`);
   assert(served.some((file) => file.startsWith("assets/data/projects/")), "assets/data/projects is served by design");
-  const payloads = filesUnder("assets/data/courses", (file) => file.endsWith(".json"));
-  assert(payloads.length >= 77, `${payloads.length} course payloads stand in assets/data/courses`);
-  assert.deepEqual(payloads.filter((file) => !served.includes(file)), [], "every course payload is served: an ignore line for the source folder that is not tied to the root (/courses/) hides them all");
 }
 
 const secret = "contract-test-secret-abcdefghijklmnopqrstuvwxyz";
@@ -1306,7 +1307,7 @@ assert(cookie("session", "a.b", { maxAge: 10 }).includes("Max-Age=10"), "cookie 
 }
 
 {
-  const DOC_KEY = /document\.addEventListener\(\s*["'`]key(?:down|press|up)["'`]/;
+  const DOC_KEY = /(?:document\.addEventListener|onDoc)\(\s*["'`]key(?:down|press|up)["'`]/;
 
   const BARE = /\.key\s*[!=]==\s*"([ -~])"/g;
   const jsFiles = execFileSync("git", ["ls-files", "-z", "--", "assets/js/*.js"],
@@ -1314,37 +1315,39 @@ assert(cookie("session", "a.b", { maxAge: 10 }).includes("Max-Age=10"), "cookie 
   const htmlFiles = execFileSync("git", ["ls-files", "-z", "--", "*.html"],
     { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
   const SHELL = "shared/flows-pages.js";
+  const BAR = "assets/js/flows-bar.js";
+  const OWNERS = ["assets/js/flows-ui.js", BAR];
   const shell = read(SHELL);
-  assert(shell.includes("assets/js/flows-dock.js"),
-    `${SHELL} no longer emits the dock. Either it moved, and this scan is now reading the ` +
-    `wrong file, or the dock is gone and flows-dock.js's header should go with it.`);
+  assert(shell.includes(BAR),
+    `${SHELL} no longer emits the bar. Either it moved, and this scan is now reading the ` +
+    `wrong file, or the bar is gone and the keys it owns with it.`);
   const documents = [
     { where: SHELL, loads: (file) => shell.includes(file) },
     ...htmlFiles
-      .filter((page) => read(page).includes("assets/js/flows-dock.js"))
+      .filter((page) => read(page).includes(BAR))
       .map((page) => ({ where: page, loads: (file) => read(page).includes(file) })),
   ];
   const listeners = jsFiles.filter((file) => DOC_KEY.test(read(file)));
-  assert(listeners.includes("assets/js/flows-dock.js"),
-    "the scan found no document-level key listener in flows-dock.js, so it is not reading " +
-    "what that file's header claims to have surveyed and would pass by seeing nothing");
+  assert(OWNERS.every((file) => listeners.includes(file)),
+    "the scan found no document-level key listener in the kernel or in the bar, so it is not reading " +
+    "the two files that own the slash and the question mark and would pass by seeing nothing");
   const contested = [];
   for (const file of listeners) {
-    if (file === "assets/js/flows-dock.js") continue;
+    if (OWNERS.includes(file)) continue;
     const keys = [...read(file).matchAll(BARE)].map((m) => m[1]);
     if (!keys.length) continue;
     const shared = documents.filter((doc) => doc.loads(file)).map((doc) => doc.where);
-    if (shared.length) contested.push(`${file} binds ${keys.join(", ")} — shared with the dock by ${shared.join(", ")}`);
+    if (shared.length) contested.push(`${file} binds ${keys.join(", ")} — shared with the bar by ${shared.join(", ")}`);
   }
   assert.deepEqual(contested, [],
-    `a file sharing a document with the dock binds a bare printable key: ${contested.join("; ")}. ` +
-    `flows-dock.js's header says "?" is free on the routes it mounts on; either that key is now ` +
-    `contested — two handlers, one keystroke, no error — or the header must stop saying so.`);
+    `a file sharing a document with the bar binds a bare printable key: ${contested.join("; ")}. ` +
+    `The slash and the question mark belong to the bar on every Flows page, so a second handler ` +
+    `would answer the same keystroke with no error.`);
 }
 
 {
   const flowsJs = readdirSync(path.join(ROOT, "assets/js"))
-    .filter((f) => f.startsWith("flows-") && f.endsWith(".js"))
+    .filter((f) => f.startsWith("flows-") && f.endsWith(".js") && !f.endsWith(".bundle.js"))
     .map((f) => path.join("assets/js", f));
 
   const LEAD = /el\("strong",\s*null,([\s\S]{0,240}?)\)\s*\)/g;
@@ -1399,11 +1402,14 @@ assert(cookie("session", "a.b", { maxAge: 10 }).includes("Max-Age=10"), "cookie 
 
 let globalCount = 0;
 {
-  const handbook = read("docs/handbook.md");
-  const paragraph = handbook.match(/production globals are\s+deliberate:([\s\S]*?)The rail's browser/);
-  assert(paragraph, "docs/handbook.md no longer states the production global allowlist where this check reads it");
+  const agents = read("AGENTS.md");
+  const paragraph = agents.match(/production globals are\s+deliberate:([\s\S]*?)The rail's browser/);
+  assert(paragraph, "AGENTS.md no longer states the production global allowlist where this check reads it");
   const allowed = new Set([...paragraph[1].matchAll(/`([A-Za-z_$][\w$]*)`/g)].map((m) => m[1]));
-  assert(allowed.size >= 14, `the allowlist read from docs/handbook.md has ${allowed.size} names, so the pattern has drifted`);
+  assert(allowed.size >= 14, `the allowlist read from AGENTS.md has ${allowed.size} names, so the pattern has drifted`);
+  const authoring = agents.match(/`([A-Za-z_$][\w$]*)` is an authoring\/generator input/);
+  assert(authoring, "AGENTS.md no longer names the authoring-only global");
+  allowed.add(authoring[1]);
   const UI_FILE = path.join("assets", "js", "flows-ui.js");
   const REGEX_BEFORE = /[(,=:[!&|?{};+\-*%<>~^]/;
   const BEFORE_OPERAND = /^(return|typeof|case|do|else|in|instanceof|new|of|throw|void|delete|yield|await)$/;
@@ -1568,11 +1574,11 @@ let globalCount = 0;
     }
   }
   assert.deepEqual(offenders, [],
-    `every global a script under assets/js creates is on the handbook's allowlist (Design and accessibility ` +
+    `every global a script under assets/js creates is on the AGENTS.md allowlist (Design and accessibility ` +
     `invariants); list a deliberate one there or keep it inside the script's IIFE: ${offenders.join("; ")}`);
   const stale = [...allowed].filter((name) => !seen.has(name));
   assert.deepEqual(stale, [],
-    `every name on the handbook's allowlist is still created by a script, so the list is not a budget for a ` +
+    `every name on the AGENTS.md allowlist is still created by a script, so the list is not a budget for a ` +
     `global that is gone: ${stale.join(", ")}`);
   assert(hooks >= 2, `the scan saw ${hooks} document-free test hooks; it should see the desk's and the placement's`);
   const elsewhere = path.join("assets", "js", "x.js");
@@ -1601,7 +1607,7 @@ let globalCount = 0;
   ]) assert(flagged(elsewhere, src) > 0, `the global scan misses ${JSON.stringify(src)}`);
   for (const src of [
     "(function () { const Foo = 1; window.Lab = {}; })();", "x = function Foo() {};",
-    "for (let Foo = 0; Foo < 1; Foo++) {}", "Object.assign(window.FlowsUI, { Foo: 1 });",
+    "for (let Foo = 0; Foo < 1; Foo++) {}", "Object.assign(window.CURRICULUM, { Foo: 1 });",
     "window.FlowsUI ||= {};",
     "(function () { return /[(]/.test(x); })();", "(function () { return /\"/.test(x); })();",
     "(function () { if (a) return /[{]/; else return /[\\]]/; })();",
@@ -1610,7 +1616,7 @@ let globalCount = 0;
     "(function () { return f(a) / 2; })();", "(function () { return (a + b) / 2; })();", "(function () { return i++ / 2; })();",
     "(function () { return --i / 2; })();", "(function () { window.FlowsUI.count++; return window.FlowsUI.n--; })();",
     "(function () { window.FlowsUI\n++x; })();", "(function () { const t = x ++ ; return t; })();",
-    "(function () { Reflect.set(window.FlowsUI, \"Foo\", 1); })();", "x.var = 1; x.const = 2;",
+    "(function () { Reflect.set(window.CURRICULUM, \"Foo\", 1); })();", "x.var = 1; x.const = 2;",
     "(function () { const s = `${typeof /[(]/}`; return s; })();",
     "(function () { const a = b / c / d; return a; })();", "(function () { return x.of / 2; })();",
     "if (typeof document === \"undefined\") {\n  globalThis.__FooTest = 1;\n}",

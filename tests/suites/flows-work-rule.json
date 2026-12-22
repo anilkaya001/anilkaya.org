@@ -1,0 +1,1 @@
+{"name": "flows-work-rule", "class": "N", "group": "shard", "timing": false, "medianS": 3, "shard": 9, "command": "node flows-work-rule.mjs", "files": ["flows-work-rule.mjs"], "covers": ["shared/flows-evt.js","shared/flows-garch.js","tests/fixtures-truth.json","tests/truth/reference.mjs","tests/truth/runner.mjs"]}

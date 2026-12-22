@@ -25,7 +25,6 @@ const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll("#bdB
 }));
 
 async function frame(page, t, v) {
-  await page.waitForFunction(() => document.getElementById("bdMeta").textContent !== "", null, { timeout: 15000 }).catch(() => null);
   const g = await page.evaluate(() => ({ h1: [...document.querySelectorAll("h1")].map((n) => n.textContent), tabs: [...document.querySelectorAll("#bdTabs [role=tab]")].map((n) => [n.textContent, n.getAttribute("aria-selected"), n.getAttribute("href")]), sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth, title: document.getElementById("bdHeroT").textContent, meta: document.getElementById("bdMeta").textContent, facts: [...document.querySelectorAll(".bd-fact")].map((n) => n.innerText.replace(/\s+/g, " ").trim()) }));
   t(g.h1.join() === "Boards", "the page has one first heading", g.h1);
   t(g.tabs.map((x) => x[0]).join() === "Bullish,Bearish,Mine" && g.tabs.filter((x) => x[1] === "true").length === 1, "three views, one of them selected", g.tabs);
@@ -229,8 +228,8 @@ async function many(page, t) {
   t(turned.length >= 3 && turned.every((r) => { const q = T.name.get(r.t); return new RegExp("^Turned " + (q.score > 0 ? "bullish" : "bearish") + " on [A-Z][a-z]+, ").test(r.what) && r.what.endsWith(", " + signed(q.prev) + " to " + signed(q.score)) && r.tone === (q.score > 0 ? "up" : "down"); }), "a name that crossed says from where to where", turned.slice(0, 3));
 }
 const cornered = async (page, t) => {
-  const g = await page.evaluate(() => { const a = document.querySelector("#bdTools > .bd-map"), q = a && a.getBoundingClientRect(), row = document.getElementById("bdTools").getBoundingClientRect(), find = document.querySelector("#bdTools .bd-find").getBoundingClientRect(), hit = a && document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return a && { href: a.getAttribute("href"), text: a.textContent, count: document.querySelectorAll(".bd-map").length, inside: q.left >= row.left && q.right <= row.right + 1 && q.top >= row.top - 1 && q.bottom <= row.bottom + 1, level: Math.abs((q.top + q.bottom) / 2 - (find.top + find.bottom) / 2) <= 1, clear: q.left >= find.right, reach: hit === a, tall: q.height }; });
-  t(Boolean(g) && g.href === "/flows/field/" && g.text === "Field" && g.count === 1 && g.inside && g.level && g.clear && g.reach && g.tall >= 24, "where the rail has the Field page, the board's tools lead to it", g);
+  const g = await page.evaluate(() => { const a = document.querySelector(".bd-map"), q = a && a.getBoundingClientRect(), f = document.getElementById("bdField").getBoundingClientRect(); return a && { href: a.getAttribute("href"), text: a.textContent, inside: q.left >= f.left && q.right <= f.right + 1 && q.top >= f.top && q.bottom <= f.bottom + 9, over: [...document.querySelectorAll("#bdField text")].filter((n) => { const b = n.getBoundingClientRect(); return b.width && b.left < q.right && b.right > q.left && b.top < q.bottom && b.bottom > q.top; }).map((n) => n.textContent) }; });
+  t(Boolean(g) && g.href === "/flows/field/" && g.text === "Field" && g.inside && g.over.length === 0, "where the rail has the Field page, the field's corner leads to it", g);
 };
 
 async function visited(page, t) {

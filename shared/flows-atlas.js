@@ -1,4 +1,3 @@
-import { ALONE } from "./flows-alone.js";
 import { fixedHalfUp } from "./flows-display-round.js";
 
 const W = 160, H = 90;
@@ -96,21 +95,6 @@ function moves() {
   return level(82) + line([[80, 5], [80, 82]], "e") + line([[40, 5], [40, 82]], "h") + line([[120, 5], [120, 82]], "h") + dots(all.filter((p) => Math.abs(p[0] - 80) < 24), "d1") + dots(all.filter((p) => { const a = Math.abs(p[0] - 80); return a >= 24 && a < 40; }), "d2") + dots(all.filter((p) => Math.abs(p[0] - 80) >= 40), "d3");
 }
 
-function screen() {
-  const next = dice(19), bars = (y, h, peak, wide) => range(18, (i) => { const u = (i - peak) / wide; return [6 + i * 2.6, y, h * Math.exp(-u * u / 2) * (0.75 + 0.35 * next())]; });
-  const own = [bars(24, 17, 5, 4), bars(49, 17, 11, 4.4), bars(74, 17, 8, 3.2)], held = [[2, 8], [11, 17], [0, 9]];
-  const all = range(96, () => { const u = next(), v = next() + next() + next() - 1.5; return [66 + 88 * u, 44 - (u - 0.45) * 26 + v * 26]; });
-  const inside = (p) => p[0] < 104 && p[1] < 40;
-  return own.map((list, k) => lines(list.filter((_, i) => i < held[k][0] || i > held[k][1]).map(([x, y, h]) => [[x, y], [x, y - h]]), "r") + lines(list.filter((_, i) => i >= held[k][0] && i <= held[k][1]).map(([x, y, h]) => [[x, y], [x, y - h]]), "c") + level(list[0][1] + 1.5, "e", 4, 53)).join("")
-    + line([[60, 6], [60, 84]], "e") + dots(all.filter((p) => !inside(p)), "d1") + dots(all.filter(inside), "d3") + lines([[[64, 6], [104, 6]], [[104, 6], [104, 40]], [[104, 40], [64, 40]]], "h");
-}
-
-function field() {
-  const next = dice(29), near = () => (next() + next() + next() - 1.5) / 1.5, seat = range(11, (i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 11; return [80 + 56 * Math.cos(a), 45 + 31 * Math.sin(a)]; });
-  const all = seat.flatMap(([x, y]) => range(15, () => [x + 17 * near(), Math.min(86, Math.max(4, y + 12 * near()))])), hub = [118, 27], own = range(5, (i) => { const a = 0.5 + i * 1.26; return [hub[0] + 15 * Math.cos(a), hub[1] + 10 * Math.sin(a)]; });
-  return lines(own.map((p) => [hub, p]), "b") + dots(all.filter((_, i) => i % 5), "d1") + dots(all.filter((_, i) => i % 5 === 0), "d2") + dots([...own, [34, 62], [78, 78], [48, 20]], "d2") + dots([hub, [36, 60], [80, 80]], "d3");
-}
-
 function name() {
   const close = [70, 66, 69, 61, 55, 58, 50, 53, 46, 39, 43, 35, 38, 30, 34, 41, 37, 44, 40, 34, 37].map((y, i) => [6 + i * 4.1, y]), next = dice(14), last = close[20];
   const body = [], wick = [];
@@ -140,11 +124,6 @@ function political() {
   return lines(range(6, (i) => [[4, 10 + i * 14], [156, 10 + i * 14]]), "e") + lines(rows.map(([a, b], i) => [[a, 10 + i * 14], [b, 10 + i * 14]]), "b") + dots(rows.map(([a], i) => [a, 10 + i * 14]), "d2") + dots(rows.map(([, b], i) => [b, 10 + i * 14]), "d3");
 }
 
-function draw() {
-  const hill = (m, l, r, h) => (x) => 80 - h * Math.exp(-(((x - m) / (x < m ? l : r)) ** 2) / 2), own = hill(88, 22, 30, 58), theirs = hill(64, 19, 19, 68), on = (f) => range(38, (i) => [6 + i * 4, f(6 + i * 4)]);
-  return level(80) + lines(on(own).slice(3).map(([x, y]) => [[x, 80], [x, y]]), "r") + curve(on(theirs), "b") + curve(on(own), "c") + dots([[62, own(62)], [124, own(124)]], "d2") + dots([[90, own(90)]], "d3");
-}
-
 function strategy() {
   const bell = range(17, (i) => { const u = (i - 8) / 3.1; return [6 + i * 9.25, 82 - 46 * Math.exp(-u * u / 2)]; });
   return level(50) + lines(bell.map(([x, y]) => [[x, 82], [x, y]]), "r") + curve(bell, "b") + line([[4, 66], [46, 66], [74, 20], [98, 20], [126, 66], [156, 66]], "c") + dots([[55.7, 50], [116.3, 50]], "d2") + line([[86, 6], [86, 82]], "h");
@@ -166,16 +145,13 @@ function status() {
   return line([[138, 4], [138, 86]], "h") + lines(share.map((_, i) => [[6, 10 + i * 11.6], [154, 10 + i * 11.6]]), "e") + share.map((v, i) => line([[6, 10 + i * 11.6], [6 + 136 * v, 10 + i * 11.6]], i ? "k" : "c")).join("") + dots(share.slice(1).map((v, i) => [6 + 136 * v, 21.6 + i * 11.6]), "d2") + dots([[6 + 136 * share[0], 10]], "d3");
 }
 
-function book() {
-  const next = dice(19), paths = range(9, () => { let v = 0; return range(9, (i) => { if (i) v += (next() + next() + next() - 1.5) * 13 + 0.5; return [40 + i * 10.4, 42 - v]; }); });
-  const past = walk(8, 6, 6, 40, 47, 8, -1).map(([x, y], i) => [x, i === 5 ? 42 : y]), bell = (y) => 26 * Math.exp(-(((y - 37) / 15) ** 2) / 2);
-  return level(42) + line([[40, 6], [40, 84]], "e") + line([[126, 6], [126, 84]], "h") + paths.map((p) => curve(p, "r")).join("") + curve(range(9, (i) => [40 + i * 10.4, 42 - 1.7 * Math.sqrt(i) * 1.2]), "c") + curve(range(9, (i) => [40 + i * 10.4, 42 + 11.4 * Math.sqrt(i)]), "b") + curve(past, "b")
-    + lines(range(20, (i) => { const y = 8 + i * 3.8; return [[127, y], [127 + bell(y), y]]; }).filter((l) => l[1][0] - l[0][0] > 1), "k") + curve(range(17, (i) => { const y = 6 + i * 4.8; return [127 + bell(y), y]; }), "b") + dots([[40, 42]], "d3");
+function work(w) {
+  const x = Math.round(w * 0.56), r = w - 4, m = Math.round((x + r) / 2), next = dice(17), tide = walk(9, 20, 12, x - 16, 30, 9, 0.5).map(([a, b]) => [a, Math.min(60, Math.max(14, b))]);
+  return line([[4, 4], [r, 4], [r, 86], [4, 86], [4, 4]], "e") + lines([[[x, 4], [x, 86]], [[x, 42], [r, 42]], [[m, 42], [m, 86]], [[4, 68], [x, 68]]], "e") + curve(tide, "c") + dots([tide[tide.length - 1]], "d3")
+    + lines(range(7, (i) => { const at = x + 8 + (i * (r - x - 16)) / 6; return [[at, 36], [at, 36 - 5 - 20 * next()]]; }), "b") + lines(range(4, (i) => [[x + 6, 52 + i * 9], [x + 6 + (m - x - 14) * (0.95 - i * 0.2), 52 + i * 9]]), "k") + dots(range(5, () => [m + 8 + (r - m - 16) * next(), 50 + 28 * next()]), "d2") + lines(range(5, (i) => [[12 + (i * (x - 24)) / 4.4, 77], [12 + ((i + 0.6) * (x - 24)) / 4.4, 77]]), "k");
 }
 
-const OWN = Object.freeze({ field, screen, draw, book });
-
-const ASKED = Object.freeze([
+const GROUPS = Object.freeze([
   ["Where is the money going?", [
     ["Market", "/flows/market/", "The tide, sectors and the floor", market],
     ["Flagged now", "/flows/now/", "Every window as it arrives", flagged],
@@ -201,24 +177,19 @@ const ASKED = Object.freeze([
     ["Political", "/flows/political/", "What Congress disclosed", political],
   ]],
   ["How would I trade it?", [
-    ["Strategy", "/flows/strategy/", "Structures for your view", strategy],
+    ["Strategy", "/flows/strategy/", "Structures against your view", strategy],
     ["Premium desk", "/flows/desk/", "What selling premium pays", desk],
   ]],
-  ["What do I hold?", []],
   ["What does it add up to?", [
     ["Home", "/flows/", "The session on one screen, with the Neuron's brief", home],
+    ["Workspace", "/flows/work/", "A screen you lay out yourself", work, "hasWork"],
   ], "rest"],
   ["Is it working?", [
     ["Status", "/flows/status/", "Freshness and limits", status, "owner"],
   ]],
 ]);
 
-const GROUPS = Object.freeze(ASKED.map(([ask, tools, rest]) => {
-  const own = ALONE.filter((p) => p.ask === ask).map((p) => [p.label, p.path, p.line, OWN[p.key], p.key]);
-  return [ask, rest ? [...tools, ...own] : [...own, ...tools], rest];
-}));
-
-const COLUMNS = 8;
+const COLUMNS = 7;
 
 export function atlasGroups(access = {}) {
   const open = GROUPS.map(([ask, tools, rest]) => ({ ask, rest: rest === "rest", tools: tools.filter((t) => !t[4] || access[t[4]] === true) })).filter((g) => g.tools.length);
@@ -234,7 +205,7 @@ export function atlasGroups(access = {}) {
 }
 
 function tool([label, href, line2, draw], span) {
-  const w = W * span + (span - 1) * 12;
+  const w = Math.round(W * span + (span - 1) * 12);
   return `
         <li><a class="am-t" href="${href}"><svg viewBox="0 0 ${w} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${draw(w)}</svg><b>${label}</b><span>${line2}</span></a></li>`;
 }
@@ -249,7 +220,7 @@ export function atlasBody(access = {}) {
     <nav class="am-map" aria-label="Every page, by question">${groups.map((g, i) => `
       <section class="ui-card ui-mod am-q" data-n="${g.tools.length}" data-span="${g.span}" aria-labelledby="am-q${i}">
         <h2 id="am-q${i}">${g.ask}</h2>
-        <ul>${g.tools.map((t, k) => tool(t, g.rest && !k ? g.span - g.tools.length + 1 : 1)).join("")}
+        <ul>${g.tools.map((t) => tool(t, g.rest ? g.span / g.tools.length : 1)).join("")}
         </ul>
       </section>`).join("")}
     </nav>

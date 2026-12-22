@@ -1,12 +1,11 @@
 import { nightlyFreshMeta, TICKER_RE } from "../shared/flows-live.js";
-import { NIGHTLY_ROW_SQL, nightlyLedger, batchWithLedger } from "../shared/flows-live-worker.js";
+import { NIGHTLY_ROW_SQL, nightlyLedger, batchWithClock, batchWithLedger } from "../shared/flows-live-worker.js";
 import { DOOR_LIMITS } from "../shared/flows-door.js";
-import { quotesPrevKey } from "../shared/flows-preclose.js";
 import { errorText } from "../shared/flows-log.js";
 
 export const DATED_ARCHIVE_KEY_RE = /^(board:(long|short)|scores|odds-log):\d{4}-\d{2}-\d{2}$/;
 
-export const INGEST_VIEW_KEY_RE = /^board:(long|short|watch)$|^board:(long|short):\d{4}-\d{2}-\d{2}$|^(scores|odds-log):\d{4}-\d{2}-\d{2}$|^scoretrack$|^calib$|^dispersion$|^relations$|^field-map$|^tide-daily$|^rotation-flow$|^voldesk$|^voldesk-stance$|^deepen$|^reports$|^oracle-top$|^oracle-norm$|^flowlab-roots$|^flowlab-venues$|^flowlab-screen$|^flowlab-groups$|^flowlab-corr$|^eventrisk$|^er-sectors$|^flowalerts$|^pulse$|^political$|^positioning$|^record$|^movers$|^market$|^unusual$|^events$|^macro$|^pm$|^sector:trix$|^sector:premium$|^news$|^brief$|^meta$|^universe-prev$|^universe-x$|^universe$|^regime$|^ideas$|^ideas(-out)?:\d{4}-\d{2}-\d{2}(:r\d+)?$|^focus$|^roster$|^names$/;
+export const INGEST_VIEW_KEY_RE = /^board:(long|short|watch)$|^board:(long|short):\d{4}-\d{2}-\d{2}$|^(scores|odds-log):\d{4}-\d{2}-\d{2}$|^scoretrack$|^calib$|^dispersion$|^relations$|^tide-daily$|^rotation-flow$|^voldesk$|^voldesk-stance$|^deepen$|^reports$|^oracle-top$|^oracle-norm$|^flowlab-roots$|^flowlab-venues$|^flowlab-screen$|^flowlab-groups$|^flowlab-corr$|^eventrisk$|^er-sectors$|^flowalerts$|^pulse$|^political$|^positioning$|^record$|^movers$|^market$|^unusual$|^events$|^macro$|^pm$|^sector:trix$|^sector:premium$|^news$|^brief$|^meta$|^universe$|^regime$|^ideas$|^ideas(-out)?:\d{4}-\d{2}-\d{2}(:r\d+)?$|^focus$|^roster$|^names$/;
 
 export const INGEST_META_KEYS_MAX = 96;
 export const INGEST_LIST_KINDS = Object.freeze(["card", "card-x", "hist", "oracle", "quotes", "logo"]);
@@ -32,15 +31,6 @@ const UPSERT_SQL =
 
 const DELETE_SQL = "DELETE FROM flows_payload WHERE id = ?";
 
-const DELETE_QUOTES_SQL = "DELETE FROM flows_payload WHERE id IN (?, ?)";
-
-export const KEEP_PREVIOUS_SQL =
-  "INSERT INTO flows_payload (id, payload, updated_at, chash, session, quality, epoch, asof, rev) " +
-  "SELECT ?2, payload, updated_at, chash, session, quality, epoch, asof, 1 FROM flows_payload " +
-  "WHERE id = ?1 AND json_valid(payload) AND json_extract(payload, '$.sessionDate') < ?3 " +
-  "ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at, chash = excluded.chash, " +
-  "session = excluded.session, quality = excluded.quality, epoch = excluded.epoch, asof = excluded.asof, rev = flows_payload.rev + 1";
-
 const DOOR_UPSERT_SQL =
   "INSERT INTO flows_payload (id, payload, updated_at, chash, session, quality, epoch, asof, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1) " +
   "ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at, chash = excluded.chash, " +
@@ -60,6 +50,14 @@ const PICKED = Object.freeze({ expiries: "$.engine.expiries", event: "$.engine.e
 const pickSql = (path, n) =>
   "SELECT id, CASE WHEN json_valid(payload) THEN json_extract(payload, '$.sessionDate') END AS session, " +
   "CASE WHEN json_valid(payload) THEN json_extract(payload, '" + path + "') END AS part FROM flows_payload WHERE id IN (" + marks(n) + ")";
+
+export const DESK_IDS_MAX = 99;
+
+const DESK_NIGHTLY_SQL =
+  "SELECT id, payload, updated_at, NULL AS read_at, session, NULL AS cadence_s, NULL AS source, NULL AS writer FROM flows_payload WHERE id IN (";
+
+const DESK_LIVE_SQL =
+  "SELECT id, payload, updated_at, read_at, session, cadence_s, source, writer FROM flows_live WHERE id IN (";
 
 const FIRST_ID_SQL = "SELECT id FROM flows_payload WHERE id >= ? AND id < ? ORDER BY id LIMIT 1";
 
@@ -89,25 +87,6 @@ const RING_CLEAR_SQL =
 const TRANSIENT_RE = /quota|exceeded|overload|time[ds]? ?out|temporar|unavailable|network|connection|reset|locked|busy|internal error|\b7500\b|too many requests/i;
 
 const marks = (n) => Array.from({ length: n }, () => "?").join(", ");
-
-const quotesTicker = (key) => { const m = /^quotes:(.+)$/.exec(key); return m ? m[1] : null; };
-
-function keepPrevious(env, key, payload) {
-  const ticker = quotesTicker(key), session = ticker ? /"sessionDate":"(\d{4}-\d{2}-\d{2})"/.exec(payload.slice(0, 400)) : null;
-  return session ? env.DB.prepare(KEEP_PREVIOUS_SQL).bind(key, quotesPrevKey(ticker), session[1]) : null;
-}
-
-const batches = (prepared, most) => {
-  const out = [];
-  let held = most;
-  for (const g of prepared) {
-    const n = g.kept ? 2 : 1;
-    if (held + n > most) { out.push([]); held = 0; }
-    out[out.length - 1].push(g);
-    held += n;
-  }
-  return out;
-};
 
 const chunks = (list, size) => {
   const out = [];
@@ -180,14 +159,6 @@ export function ingestMetadata(asked, rows) {
   return keys;
 }
 
-export function partsSql(kinds, n) {
-  const arms = Object.entries(kinds).map(([head, paths]) => {
-    if (!/^[a-z-]+:?$/.test(head) || !paths.every((p) => /^\$\.[A-Za-z0-9_.]+$/.test(p))) throw new Error("a part is named by a plain path");
-    return `WHEN id ${head.endsWith(":") ? `GLOB '${head}*'` : `= '${head}'`} THEN json_extract(payload, ${paths.map((p) => `'${p}'`).join(", ")})`;
-  });
-  return `SELECT id, updated_at, CASE ${arms.join(" ")} END AS part FROM flows_payload WHERE id IN (${marks(n)})`;
-}
-
 export const storedFrom = (row) => (row && row.payload
   ? { payload: row.payload, updatedAt: row.updated_at, fresh: nightlyFreshMeta(row) }
   : null);
@@ -211,6 +182,19 @@ export function createFlowsStore({ ensureFlowsTables }) {
       return new Map((rows.results || []).map((r) => [r.id, storedFrom(r)]));
     },
 
+    async readDesk(env, nightly, live, now = Date.now()) {
+      if (!env.DB) return null;
+      await ensureFlowsTables(env);
+      const parts = [], ids = [];
+      if (nightly.length) { parts.push(DESK_NIGHTLY_SQL + marks(nightly.length) + ")"); ids.push(...nightly); }
+      if (live.length) { parts.push(DESK_LIVE_SQL + marks(live.length) + ")"); ids.push(...live); }
+      if (!parts.length) return { rows: new Map(), clock: null };
+      if (ids.length > DESK_IDS_MAX) throw new RangeError("a desk reads at most " + DESK_IDS_MAX + " rows");
+      const { results, clock } = await batchWithClock(env.DB, [env.DB.prepare(parts.join(" UNION ALL ")).bind(...ids)], now);
+      if (!results) return null;
+      return { rows: new Map(((results[0] && results[0].results) || []).map((r) => [r.id, r])), clock };
+    },
+
     async readWithFirst(env, key, family) {
       if (!env.DB) return null;
       await ensureFlowsTables(env);
@@ -229,14 +213,6 @@ export function createFlowsStore({ ensureFlowsTables }) {
       const results = await env.DB.batch(statements).catch(() => null);
       if (!results) return null;
       return new Map(results.flatMap((r) => (r && r.results) || []).map((r) => [r.id, { session: r.session || null, part: r.part === undefined ? null : r.part }]));
-    },
-
-    async readParts(env, ids, kinds) {
-      if (!env.DB) return null;
-      await ensureFlowsTables(env);
-      const statements = chunks(ids, NAME_LIST_CHUNK).map((g) => env.DB.prepare(partsSql(kinds, g.length)).bind(...g));
-      const results = await env.DB.batch(statements).catch(() => null);
-      return results ? results.flatMap((r) => (r && r.results) || []) : null;
     },
 
     async metadata(env, asked) {
@@ -260,8 +236,7 @@ export function createFlowsStore({ ensureFlowsTables }) {
     },
 
     async remove(env, key) {
-      const ticker = quotesTicker(key);
-      const result = await (ticker ? env.DB.prepare(DELETE_QUOTES_SQL).bind(key, quotesPrevKey(ticker)) : env.DB.prepare(DELETE_SQL).bind(key)).run();
+      const result = await env.DB.prepare(DELETE_SQL).bind(key).run();
       return result && result.meta ? Number(result.meta.changes) || 0 : 0;
     },
 
@@ -272,9 +247,8 @@ export function createFlowsStore({ ensureFlowsTables }) {
 
     async write(env, key, payload, at) {
       const upsert = env.DB.prepare(UPSERT_SQL).bind(key, payload, at);
-      const landing = key === "meta" ? nightlyLedger(env.DB, JSON.parse(payload), at) : null, kept = keepPrevious(env, key, payload);
+      const landing = key === "meta" ? nightlyLedger(env.DB, JSON.parse(payload), at) : null;
       if (landing) await batchWithLedger(env.DB, [upsert], landing);
-      else if (kept) await env.DB.batch([kept, upsert]);
       else await upsert.run();
     },
 
@@ -298,9 +272,9 @@ export function createFlowsStore({ ensureFlowsTables }) {
     async doorWrite(env, key, payload, at, m, { enforce = false } = {}) {
       const upsert = env.DB.prepare(DOOR_UPSERT_SQL + (enforce ? DOOR_CAS_SQL : ""))
         .bind(key, payload, at, m.chash, m.session, m.quality, m.epoch, m.asof);
-      const landing = key === "meta" ? nightlyLedger(env.DB, JSON.parse(payload), at) : null, kept = keepPrevious(env, key, payload);
-      const done = landing ? await batchWithLedger(env.DB, [upsert], landing) : kept ? await env.DB.batch([kept, upsert]) : await upsert.run();
-      const first = Array.isArray(done) ? done[kept && !landing ? 1 : 0] : done;
+      const landing = key === "meta" ? nightlyLedger(env.DB, JSON.parse(payload), at) : null;
+      const done = landing ? await batchWithLedger(env.DB, [upsert], landing) : await upsert.run();
+      const first = Array.isArray(done) ? done[0] : done;
       return first && first.meta ? Number(first.meta.changes) || 0 : 0;
     },
 
@@ -308,7 +282,6 @@ export function createFlowsStore({ ensureFlowsTables }) {
       const out = new Array(items.length);
       const prepared = items.map((it, index) => ({
         index,
-        kept: keepPrevious(env, it.key, it.payload),
         stmt: env.DB.prepare(DOOR_UPSERT_SQL + (enforce ? DOOR_CAS_SQL : ""))
           .bind(it.key, it.payload, at, it.m.chash, it.m.session, it.m.quality, it.m.epoch, it.m.asof),
       }));
@@ -317,9 +290,8 @@ export function createFlowsStore({ ensureFlowsTables }) {
       const commit = async (group) => {
         trips++;
         try {
-          const done = await env.DB.batch(group.flatMap((g) => (g.kept ? [g.kept, g.stmt] : [g.stmt])));
-          let i = 0;
-          for (const g of group) { if (g.kept) i++; const own = done && done[i++]; out[g.index] = { ok: true, changed: own && own.meta ? Number(own.meta.changes) || 0 : 0 }; }
+          const done = await env.DB.batch(group.map((g) => g.stmt));
+          group.forEach((g, i) => { out[g.index] = { ok: true, changed: done && done[i] && done[i].meta ? Number(done[i].meta.changes) || 0 : 0 }; });
         } catch (error) {
           const message = errorText(error);
           failed++;
@@ -330,7 +302,7 @@ export function createFlowsStore({ ensureFlowsTables }) {
           await commit(group.slice(mid));
         }
       };
-      for (const group of batches(prepared, DOOR_LIMITS.statementsPerBatch)) await commit(group);
+      for (const group of chunks(prepared, DOOR_LIMITS.statementsPerBatch)) await commit(group);
       return { results: out, trips };
     },
 

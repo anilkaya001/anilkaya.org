@@ -48,7 +48,7 @@ function battery({ B, K }) {
   let rules = 0;
   const rule = (name, fn) => { rules++; let pass = false; try { pass = fn() === true; } catch { pass = false; } if (!pass) bad.push(name); };
   const G = B.GEO;
-  rule("the stated measures: the axis, the volume share, the margin, the least and the opening width", () => JSON.stringify(plain(G)) === JSON.stringify({ AXIS: 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: 0.18, PAD: 0.06, MIN: 20, OPEN: 130, RIGHT: 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200, BACK: 26, WEEKS: 14, SLOT: 18, WEEK: 24, NEAR: 1.9, FAR: 2.5, WIDE: 900, WAIT: 600, LOST: 8000 }) && B.DEFAULTS === "sma:20,sma:50" && B.PALETTE.length === K.MAX);
+  rule("the stated measures: the axis, the volume share, the margin, the least and the opening width", () => JSON.stringify(plain(G)) === JSON.stringify({ AXIS: 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: 0.18, PAD: 0.06, MIN: 20, OPEN: 130, RIGHT: 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200 }) && B.DEFAULTS === "sma:20,sma:50" && B.PALETTE.length === K.MAX);
 
   const P = { unit: "bar", n: 6, t: [1, 2, 3, 4, 5, 6], o: [1, 2, 3, 4, 5, 6], h: [1, 2, 3, 4, 5, 6], l: [1, 2, 3, 4, 5, 6], c: [1, 2, 3, 4, 5, 6], vol: [9, 8, null, 6, 5, 4], m: [1, 0, 0, 3, 2, 2] };
   rule("with extended hours off, regular bars and bars of no stated phase stay and the rest are counted", () => { const s = plain(B.shown(P, false)); return s.n === 3 && s.hidden === 3 && JSON.stringify(s.c) === "[2,3,4]" && JSON.stringify(s.v) === "[8,null,6]" && JSON.stringify(s.m) === "[0,0,3]"; });
@@ -224,8 +224,8 @@ const PLANTS = [
   ["a session cut at midnight UTC", ["const SESSION = 14400;", "const SESSION = 0;"]],
   ["a view allowed past the margin", ["    if (from + span > most) from = most - span;\n", ""]],
   ["a view with no least width", ["const span = Math.min(Math.max(v.to - v.from, Math.min(GEO.MIN, most)), most);", "const span = Math.min(Math.max(v.to - v.from, 1), most);"]],
-  ["a zoom about the view's left edge", ["clampView({ from: at - (at - v.from) * factor, to: at + (v.to - at) * factor }, n, pad);", "clampView({ from: v.from, to: v.from + (v.to - v.from) * factor }, n, pad);"]],
-  ["a pan that stretches the view at the edge", ["const panView = (v, n, by, pad) => clampView({ from: v.from + by, to: v.to + by }, n, pad);", "const panView = (v, n, by, pad) => clampView({ from: Math.max(0, v.from + by), to: v.to + by }, n, pad);"]],
+  ["a zoom about the view's left edge", ["clampView({ from: at - (at - v.from) * factor, to: at + (v.to - at) * factor }, n);", "clampView({ from: v.from, to: v.from + (v.to - v.from) * factor }, n);"]],
+  ["a pan that stretches the view at the edge", ["const panView = (v, n, by) => clampView({ from: v.from + by, to: v.to + by }, n);", "const panView = (v, n, by) => clampView({ from: Math.max(0, v.from + by), to: v.to + by }, n);"]],
   ["panes squeezed in whatever the room", ["const fit = Math.min(own, Math.max(0, Math.floor((body - GEO.KEEP) / GEO.SLIM)));", "const fit = own;"]],
   ["volume given a third of the price pane", ["VOL: 0.18,", "VOL: 0.33,"]],
   ["a scale that ignores the lines over the price", ["for (const line of lines) for (let i = i0; i < i1; i++) { const v = line[i]; if (fin(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } }\n    if (!(hi >= lo)) return null;\n    const pad = hi > lo ? (hi - lo) * GEO.PAD", "if (!(hi >= lo)) return null;\n    const pad = hi > lo ? (hi - lo) * GEO.PAD"]],
@@ -253,7 +253,7 @@ const PLANTS = [
   ["a histogram whose scale leaves zero out", ["if (it.data.bars) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }", "if (it.data.bars) { lo = Math.min(lo, lo); }"]],
   ["an indicator drawn though it has no pane", ["const own = inds.filter((it) => it.spec.pane === \"own\" && it.data).slice(0, L.panes.length);", "const own = inds.filter((it) => it.spec.pane === \"own\" && it.data);"]],
   ["the bar under a point taken by rounding", ["Math.floor(view.from + ((x - L.x0) / (L.x1 - L.x0)) * (view.to - view.from))", "Math.round(view.from + ((x - L.x0) / (L.x1 - L.x0)) * (view.to - view.from))"]],
-  ["an emptied list filled with the defaults again", ["list: decode(text ? parts[2] || \"\" : DEFAULTS), pick", "list: decode(parts[2] || DEFAULTS), pick"]],
+  ["an emptied list filled with the defaults again", ["list: decode(text ? parts[2] || \"\" : DEFAULTS) };", "list: decode(parts[2] || DEFAULTS) };"]],
   ["a level drawn though it is outside the prices in view", [".filter((l) => l.y >= L.price.y0 && l.y <= L.price.y1),", ".filter((l) => l.y === l.y),"]],
   ["a level of no known kind drawn", ["Object.prototype.hasOwnProperty.call(LEVELS, l.kind) && fin(l.px)", "fin(l.px)"]],
   ["candles kept wide however little room", ["thin = px < GEO.THIN;", "thin = false;"]],

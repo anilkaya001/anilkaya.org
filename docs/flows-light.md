@@ -63,7 +63,7 @@ evidence    the table, the second picture, the exceptions
 
 A picture arrives once, in the direction of its own axis. A refresh moves the marks from their old place to the new one and lights the figures that changed. Nothing moves at rest, except the snow and the day in a minute, which a reader starts. With reduced motion nothing moves and a changed figure is underlined for two seconds.
 
-Between pages the pressed name travels to the title of the next page, and a browser that supports it prepares that page while the pointer rests on its link (`shared/flows-speculate.js`). The leave to do so stands in the page's own head (`DESIGN_MOVE` in `shared/flows-pages.js`), never in a linked sheet: Chromium reads it when the body opens, and with the rule in a sheet still on its way it dropped most changes on a phone and one in fourteen on a desk.
+Between pages the pressed name travels to the title of the next page, and a browser that supports it prepares that page while the pointer rests on its link (`shared/flows-speculate.js`).
 
 ## The display modes
 

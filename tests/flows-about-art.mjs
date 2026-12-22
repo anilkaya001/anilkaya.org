@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import * as LIVE from "../shared/flows-about-art.js";
 import { aboutPage } from "../shared/flows-pages.js";
 import { loadMutated } from "./truth/mutants.mjs";
-import { ALL_OPEN, ALONE } from "./lib/alone-pages.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -75,12 +74,10 @@ function judge(A) {
   need(A.boardRows().every((r) => r.walk.length === 26 && r.walk.every(Number.isFinite)), "a board row has no walk");
   need(A.candleRun().every((b) => b.h >= Math.max(b.o, b.c) && b.l <= Math.min(b.o, b.c)), "a bar's range does not hold its open and close");
   need(A.fallStreaks().every((s) => s.score > 0 && s.score <= 1), "a print's score leaves its scale");
-  const asked = A.screenCloud().filter((d) => d.a < A.SCREEN_ASK.a && d.b > A.SCREEN_ASK.b).length;
-  for (const key of ["a", "b"]) { const bins = A.screenBins(key); need(bins.reduce((s, b) => s + b.all, 0) === 90 && bins.reduce((s, b) => s + b.held, 0) === asked && asked > 12 && bins.every((b) => b.held <= b.all), "the Screener's histogram does not count its own cloud"); }
-  const own = A.viewLights(), V = A.VIEW, tall = V.lights * V.pitch * V.pitch, half = (x) => { let s = 0; for (let i = 0; i <= 320; i++) if (i < x) s += A.ownView(i); return s; };
-  need(own.length > V.lights * 0.9 && own.length <= V.lights, "Draw's lights are not one outcome each");
-  need(own.every((d) => V.base - d.y - V.pitch / 2 <= A.ownView(d.x) * tall + V.pitch), "a light of Draw's stands over its curve");
-  need(Math.abs(own.filter((d) => d.x < 178).length / V.lights - half(178)) < 0.03, "Draw's lights do not split as its curve does");
+  const panes = A.workPanes(), area = panes.reduce((a, q) => a + q.w * q.h, 0);
+  need(near(area, 300 * 160, 1e-6) && panes.every((q) => q.x >= 10 - 1e-9 && q.y >= 10 - 1e-9 && q.x + q.w <= 310 + 1e-9 && q.y + q.h <= 170 + 1e-9), "the workspace's panes do not fill their frame");
+  need(panes.every((q) => near((q.w * q.h) / area, q.share, 1e-9)), "a pane of the workspace is not its share of the frame");
+  need(panes.every((q, i) => panes.slice(i + 1).every((o) => Math.min(q.x + q.w, o.x + o.w) - Math.max(q.x, o.x) <= 1e-9 || Math.min(q.y + q.h, o.y + o.h) - Math.max(q.y, o.y) <= 1e-9)), "two panes of the workspace overlap");
   need([...A.SECTORS].every((v, i, all) => !i || v < all[i - 1]), "the sectors are not in order");
 
   const all = A.toolPlates(() => true), none = A.toolPlates(() => false), one = A.toolPlates((id) => id === "macro");
@@ -93,15 +90,15 @@ assert.deepEqual(judge(LIVE), []);
 ok(true, "every drawing");
 
 {
-  const html = aboutPage({ positioning: true, waterfall: true, ...ALL_OPEN });
+  const html = aboutPage({ positioning: true, waterfall: true, work: true });
   ok((html.match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length, "ABOUT SHOWS EVERY TOOL AS A PICTURE");
   ok(/Drawings from stated formulas, not market data\./.test(html), "and says that the pictures are not market data");
-  ok((aboutPage({}).match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length - 2 - ALONE.length, "a page that is not open to members has no picture");
-  const most = 10000 + 3400 * LIVE.TOOLS.length;
-  ok(html.length < most, `About weighs ${html.length} bytes before compression, under ${most}: 10 KB of words and 3.4 KB a picture`);
+  ok((aboutPage({}).match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length - 3, "a page that is not open to members has no picture");
+  ok(html.length < 64000, `About weighs ${html.length} bytes before compression, under 64 KB`);
 }
 
 const PLANTS = [
+  ["the workspace's panes are of equal height", [["const tall = (h * sum) / heavy", "const tall = (h * 1) / 2 + 0 * sum / heavy"]]],
   ["a ledger row that does not foot", [["row[2] = rows[i] - row[0] - row[1];", "row[2] = rows[i] - row[0];"]]],
   ["a column total that is not the sum of its flows", [["cells.reduce((s, row) => s + row[j], 0)", "cells.reduce((s, row) => s + row[j], 1)"]]],
   ["tiles of equal area", [["let left = weights.map((v) => v / total * w * h);", "let left = weights.map(() => w * h / weights.length);"]]],
@@ -116,8 +113,6 @@ const PLANTS = [
   ["a picture that changes on every request", [["let a = seed >>> 0;", "let a = (seed + performance.now() * 1000) >>> 0;"]]],
   ["a drawing with a hole in its data", [["const run = candleRun(), last", "const run = [...candleRun(), {}], last"]]],
   ["a fan cut by its frame", [["reach = fan(20, 1.15, 1.64) + 1.5", "reach = 0"]]],
-  ["a histogram that lights names it did not ask for", [["if (asked(d)) bin.held++;", "bin.held++;"]]],
-  ["a light of Draw's in the wrong column", [["Math.round(sum * lights)", "Math.round(Math.sqrt(sum) * lights)"]]],
   ["a hidden page's plate shown", [["TOOLS.filter(([id]) => shown(id))", "TOOLS.filter(([id]) => shown(id) || true)"]]],
   ["a picture read aloud", [[' aria-hidden="true" focusable="false">${body}', ' focusable="false">${body}']]],
   ["a colour written into a drawing", [['`<path class="${cls}" d="${d}"/>`', '`<path class="${cls}" fill="#fff" d="${d}"/>`']]],

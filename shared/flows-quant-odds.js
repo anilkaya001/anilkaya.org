@@ -1,13 +1,11 @@
-import { normCdf, normPdf } from "./flows-quant-bs.js";
-import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi, mixtureComponents, curveSpline } from "./flows-quant-smile.js";
-import { splineAt } from "./flows-quant-curve.js";
+import { normCdf, normInv, normPdf, touchProbability } from "./flows-quant-bs.js";
+import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi, mixtureComponents } from "./flows-quant-smile.js";
 import { parseDay, isSession, shiftDay, sessionsBetween, calendarDays, sessionFractionLeft, openUtcMs, etDayOf } from "./flows-quant-time.js";
 
 export const ODDS = Object.freeze({
   VERSION: 2,
   LINES: Object.freeze([0.05, 0.25, 0.5, 0.75, 0.95]),
   TARGET: 30,
-  PAST: 0.3, CLOSE: 0.02,
   BODY: 0.25,
   MISS: 0.08,
   INSIDE: 0.5,
@@ -22,6 +20,7 @@ export const ODDS = Object.freeze({
   W_TOL: 1e-12,
   MAX_SESSIONS: 400,
   FAR: 4,
+  LEAST: 1e-3,
 });
 
 export const ODDS_WHY = Object.freeze({
@@ -50,7 +49,7 @@ export const ODDS_WHY = Object.freeze({
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const dayOf = (v) => (typeof v === "string" && parseDay(v) ? v.slice(0, 10) : null);
-const refuse = (why, left = []) => Object.freeze({ ok: false, why, knots: [], twos: [], left, dates: [], last: 0, report: null, ex: null });
+const refuse = (why, left = []) => Object.freeze({ ok: false, why, knots: [], twos: [], left, dates: [], last: 0, report: null, ex: null, today: null });
 const sessionOf = (from, day) => sessionsBetween(from, day) + (isSession(day) ? 0 : 1);
 
 export function sessionDays(from, to) {
@@ -58,17 +57,6 @@ export function sessionDays(from, to) {
   if (!parseDay(from) || !parseDay(to)) return out;
   for (let d = shiftDay(from, 1), n = 0; d && d <= to && n < 4000; d = shiftDay(d, 1), n++) if (isSession(d)) out.push(d);
   return out;
-}
-
-const AT = new Float64Array(3), BLEND = new Float64Array(3);
-const varAt = (p, k) => (p.sp ? p.c * splineAt(p.sp, k, AT)[0] : sviW(p, k));
-const slopeAt = (p, k) => (p.sp ? p.c * splineAt(p.sp, k, AT)[1] : sviW1(p, k));
-const bendAt = (p, k) => (p.sp ? p.c * splineAt(p.sp, k, AT)[2] : sviW2(p, k));
-const scaledBy = (p, c) => (p.sp ? { sp: p.sp, c: p.c * c } : { ...p, a: p.a * c, b: p.b * c });
-
-function curveParams({ smile, T }) {
-  const { base, knots, params } = smile, sp = curveSpline({ method: "curve", base, knots, params, T, F: 1, D: 1 });
-  return sp ? { sp, c: 1 } : rawParams({ method: base, params });
 }
 
 function rawParams(smile) {
@@ -87,32 +75,29 @@ function survival(k, w, d) {
   return normCdf(z) - (normPdf(z) * d) / (2 * s);
 }
 
-const leastVariance = (p) => (p.sp ? p.c * Math.min(...p.sp.y) : p.a + p.b * p.sigma * Math.sqrt(1 - p.rho * p.rho));
+const leastVariance = (p) => p.a + p.b * p.sigma * Math.sqrt(1 - p.rho * p.rho);
 
 function probesOf(lo, hi) {
-  const s = Math.sqrt(varAt(hi, 0)), out = [];
+  const s = Math.sqrt(sviW(hi, 0)), out = [];
   for (let i = 0; i < ODDS.PROBES; i++) out.push(s * ODDS.REACH * ((2 * i) / (ODDS.PROBES - 1) - 1));
-  for (const p of lo ? [lo, hi] : [hi]) {
-    if (p.sp) p.sp.x.forEach((x, i, xs) => { out.push(x); if (i) out.push((x + xs[i - 1]) / 2); });
-    else for (let i = 0; i <= ODDS.VERTEX; i++) out.push(p.m + p.sigma * Math.sinh(3 * ((2 * i) / ODDS.VERTEX - 1)));
-  }
+  for (const p of lo ? [lo, hi] : [hi]) for (let i = 0; i <= ODDS.VERTEX; i++) out.push(p.m + p.sigma * Math.sinh(3 * ((2 * i) / ODDS.VERTEX - 1)));
   return out;
 }
 
 function sliceFault(lo, hi, L, probes) {
   for (const k of probes) {
-    const w = mix(lo, hi, L, varAt, k), d = mix(lo, hi, L, slopeAt, k);
+    const w = mix(lo, hi, L, sviW, k), d = mix(lo, hi, L, sviW1, k);
     if (!(w > 0)) return "density";
     const p = survival(k, w, d);
     if (p < ODDS.TAIL || p > 1 - ODDS.TAIL) continue;
-    if (gatheralG(k, w, d, mix(lo, hi, L, bendAt, k)) < -ODDS.G_TOL) return "density";
+    if (gatheralG(k, w, d, mix(lo, hi, L, sviW2, k)) < -ODDS.G_TOL) return "density";
   }
   return null;
 }
 
 function crosses(lo, hi, probes) {
   for (const k of probes) {
-    const a = varAt(lo, k), b = varAt(hi, k), p = survival(k, b, slopeAt(hi, k));
+    const a = sviW(lo, k), b = sviW(hi, k), p = survival(k, b, sviW1(hi, k));
     if (p >= ODDS.TAIL && p <= 1 - ODDS.TAIL && b - a < -ODDS.W_TOL) return true;
   }
   return false;
@@ -124,7 +109,7 @@ export function strikeNear(px) {
 }
 
 const missed = (m) => fin(m.rmseIvPts) && fin(m.atmIv) && m.atmIv > 0 && fin(m.fitInTwoSided) && m.fitInTwoSided < ODDS.INSIDE && m.rmseIvPts / (100 * m.atmIv) > ODDS.MISS;
-const reaches = (q) => !!q.kq && survival(q.kq[0], varAt(q.p, q.kq[0]), slopeAt(q.p, q.kq[0])) >= 1 - ODDS.BODY && survival(q.kq[1], varAt(q.p, q.kq[1]), slopeAt(q.p, q.kq[1])) <= ODDS.BODY;
+const reaches = (q) => !!q.kq && survival(q.kq[0], sviW(q.p, q.kq[0]), sviW1(q.p, q.kq[0])) >= 1 - ODDS.BODY && survival(q.kq[1], sviW(q.p, q.kq[1]), sviW1(q.p, q.kq[1])) <= ODDS.BODY;
 
 function twoOf(e, base) {
   const { params } = e.smile, sd = params && params.sigmaD * Math.sqrt(e.T);
@@ -149,8 +134,8 @@ function knotsOf(engine, asOf, gate) {
     if (e.smile.method === "mixture") { const two = early || !(F > 0) ? null : twoOf(e, base); if (two) twos.push(two); out("mixture"); continue; }
     if (early) { out("clock"); continue; }
     if (missed(e.smile)) { out("misses"); continue; }
-    const p = e.smile.method === "curve" ? curveParams(e) : rawParams(e.smile);
-    if (!p || !fin(F) || !(F > 0) || !(varAt(p, 0) > 0)) { out("shape"); continue; }
+    const p = rawParams(e.smile);
+    if (!p || !fin(F) || !(F > 0) || !(sviW(p, 0) > 0)) { out("shape"); continue; }
     if (!(leastVariance(p) > 0) || sliceFault(null, p, 1, probesOf(null, p))) { out("density"); continue; }
     knots.push({ ...base, p, method: e.smile.method, joined: e.smile.method === "essvi-interp" });
   }
@@ -187,13 +172,13 @@ function reportOf(engine, term, asOf, knots, usual) {
     const code = term.silent && term.silent.eventMove;
     return { ...base, code: Object.prototype.hasOwnProperty.call(ODDS_WHY, code) ? code : "unpublished" };
   }
-  const whole = varAt(hi.p, 0) - (lo ? varAt(lo.p, 0) : 0), shareOf = (m) => (m * m) / whole;
+  const whole = sviW(hi.p, 0) - (lo ? sviW(lo.p, 0) : 0), shareOf = (m) => (m * m) / whole;
   const why = (m) => { const x = shareOf(m); return x > 0 && x < 1 ? (x * n > 1 ? null : "small") : "exceeds"; };
   const code = why(sd), move = code === "exceeds" && fin(ev.jq) && ev.jq > 0 && why(ev.jq) === null ? ev.jq : sd;
   return why(move) ? { ...base, move, code } : { ...base, step: true, move, share: shareOf(move) };
 }
 
-const atm = (m, t) => (t > 0 ? mix(m.seg[t] ? m.knots[m.seg[t] - 1].p : null, m.knots[m.seg[t]].p, m.L[t], varAt, 0) : 0);
+const atm = (m, t) => (t > 0 ? mix(m.seg[t] ? m.knots[m.seg[t] - 1].p : null, m.knots[m.seg[t]].p, m.L[t], sviW, 0) : 0);
 
 function faults(knots, L) {
   return knots.map((hi, j) => {
@@ -213,20 +198,28 @@ function spentBy(base, s0, at) {
   return before + jump + (1 - left) * (today - jump);
 }
 
+function dayLeft(base, s0, move, spent) {
+  const q = s0 ? base.knots[base.seg[s0]] : null, w = q && q.s === s0 ? sviW(q.p, 0) : 0, c = w > 0 ? 1 - spent / w : 0;
+  if (!(c > ODDS.LEAST)) return null;
+  return { expiry: q.expiry, D: q.D, lnF: q.lnF + move, share: c, p: { ...q.p, a: q.p.a * c, b: q.p.b * c }, kq: q.kq && [q.kq[0] + Math.max(0, -move), q.kq[1] + Math.min(0, -move)] };
+}
+
 function carry(base, now) {
   const day = now ? dayOf(now.day) : null;
   if (!day || day < base.asOf || !fin(now.px) || !(now.px > 0)) return base;
   const s0 = sessionsBetween(base.asOf, day), last = base.last - s0;
-  if (last < 1) return refuse("past", base.left);
+  if (last < 0) return refuse("past", base.left);
   const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);
+  const today = dayLeft(base, s0, move, spent);
+  if (last < 1) return Object.freeze({ ...refuse("past", base.left), today });
   if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse("moved", base.left);
   const gone = calendarDays(base.asOf, base.dates[s0]), whole = atm(base, base.knots[j0].s) - spent, was = atm(base, base.knots[j0].s) - (j0 ? atm(base, base.knots[j0 - 1].s) : 0);
   const near = (kq) => kq && [kq[0] + Math.max(0, -move), kq[1] + Math.min(0, -move)], open = s0 && fin(now.at) ? sessionFractionLeft(now.at, base.dates[s0]) : 0;
   const knots = base.knots.slice(j0).map((q) => {
-    const c = 1 - spent / varAt(q.p, 0);
-    return { ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, p: scaledBy(q.p, c), kq: near(q.kq) };
+    const c = 1 - spent / sviW(q.p, 0);
+    return { ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, p: { ...q.p, a: q.p.a * c, b: q.p.b * c }, kq: near(q.kq) };
   });
-  if (knots.some((q) => !(varAt(q.p, 0) > 0))) return refuse("cross", base.left);
+  if (knots.some((q) => !(sviW(q.p, 0) > 0))) return refuse("cross", base.left);
   const seg = new Int32Array(last + 1), L = new Float64Array(last + 1), lnF = new Float64Array(last + 1), r = base.report;
   lnF[0] = Math.log(now.px);
   for (let t = 1; t <= last; t++) {
@@ -237,7 +230,7 @@ function carry(base, now) {
   }
   const twos = base.twos.filter((q) => q.s > s0).map((q) => ({ ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, sd: q.sd * Math.sqrt((q.s - s0 + open) / q.s), kq: near(q.kq) }));
   const report = r && r.session > s0 ? { ...r, session: r.session - s0, share: r.share && base.seg[r.session] === j0 ? (r.share * was) / whole : r.share } : null, ex = base.ex && base.ex.session > s0 ? { ...base.ex, session: base.ex.session - s0 } : null;
-  return { ...base, asOf: base.dates[s0], spot: now.px, knots, twos, dates: base.dates.slice(s0), last, seg, L, lnF, report, ex, read: { ...base.read, move } };
+  return { ...base, today, asOf: base.dates[s0], spot: now.px, knots, twos, dates: base.dates.slice(s0), last, seg, L, lnF, report, ex, read: { ...base.read, move } };
 }
 
 export function readsOf(cardX) {
@@ -278,14 +271,18 @@ export function oddsModel(card, readers = {}) {
       lnF[t] = i === n ? hi.lnF : fall < 0 ? f0 + (hi.r * gone) / 365 + (t >= x ? fall : 0) : f0 + (gone / over) * total;
     }
   });
-  const m = carry({ asOf, spot, knots, twos, left, dates, last, seg, L, lnF, report, ex, read: { asOf, spot, move: 0 } }, readers.now);
+  const m = carry({ asOf, spot, knots, twos, left, dates, last, seg, L, lnF, report, ex, today: null, read: { asOf, spot, move: 0 } }, readers.now);
   return m.why ? m : Object.freeze({ ok: true, why: null, ...m, held: faults(m.knots, m.L) });
 }
 
 const whole = (model, session) => !!model && model.ok && Number.isInteger(session) && session >= 1 && session <= model.last;
 const twoAt = (model, session) => (model && model.ok && model.twos.find((q) => q.s === session)) || null;
 
+const closing = (model, session) => (session === 0 && model && model.today ? model.today : null);
+
 function sliceAt(model, session) {
+  const now = closing(model, session);
+  if (now) return { lo: null, hi: now.p, L: 1, lnF: now.lnF };
   if (!whole(model, session)) return null;
   const j = model.seg[session], hi = model.knots[j], L = model.L[session];
   if (session !== hi.s && model.held[j]) return null;
@@ -311,7 +308,7 @@ export function above(model, session, K) {
   if (!c || !fin(K)) return null;
   if (!(K > 0)) return 1;
   const k = Math.log(K) - c.lnF;
-  return Math.min(1, Math.max(0, q ? pairAbove(q, k) : survival(k, mix(c.lo, c.hi, c.L, varAt, k), mix(c.lo, c.hi, c.L, slopeAt, k))));
+  return Math.min(1, Math.max(0, q ? pairAbove(q, k) : survival(k, mix(c.lo, c.hi, c.L, sviW, k), mix(c.lo, c.hi, c.L, sviW1, k))));
 }
 
 export function density(model, session, K) {
@@ -319,8 +316,8 @@ export function density(model, session, K) {
   if (!c || !fin(K) || !(K > 0)) return null;
   const k = Math.log(K) - c.lnF;
   if (q) return pairDensity(q, k) / K;
-  const w = mix(c.lo, c.hi, c.L, varAt, k), s = Math.sqrt(w);
-  return (gatheralG(k, w, mix(c.lo, c.hi, c.L, slopeAt, k), mix(c.lo, c.hi, c.L, bendAt, k)) * normPdf(-k / s - s / 2)) / (s * K);
+  const w = mix(c.lo, c.hi, c.L, sviW, k), s = Math.sqrt(w);
+  return (gatheralG(k, w, mix(c.lo, c.hi, c.L, sviW1, k), mix(c.lo, c.hi, c.L, sviW2, k)) * normPdf(-k / s - s / 2)) / (s * K);
 }
 
 function rootOf(at, step) {
@@ -346,36 +343,15 @@ export function quantile(model, session, p) {
   if (!c || !(p > 0 && p < 1)) return null;
   if (q) return Math.exp(rootOf((k) => ({ miss: 1 - p - pairAbove(q, k), slope: pairDensity(q, k) }), q.sd) + q.lnF);
   return Math.exp(rootOf((k) => {
-    const w = mix(c.lo, c.hi, c.L, varAt, k), d = mix(c.lo, c.hi, c.L, slopeAt, k), s = Math.sqrt(w), z = -k / s - s / 2, n = normPdf(z);
-    return { miss: 1 - p - normCdf(z) + (n * d) / (2 * s), slope: (gatheralG(k, w, d, mix(c.lo, c.hi, c.L, bendAt, k)) * n) / s };
-  }, Math.sqrt(mix(c.lo, c.hi, c.L, varAt, 0))) + c.lnF);
+    const w = mix(c.lo, c.hi, c.L, sviW, k), d = mix(c.lo, c.hi, c.L, sviW1, k), s = Math.sqrt(w), z = -k / s - s / 2, n = normPdf(z);
+    return { miss: 1 - p - normCdf(z) + (n * d) / (2 * s), slope: (gatheralG(k, w, d, mix(c.lo, c.hi, c.L, sviW2, k)) * n) / s };
+  }, Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0))) + c.lnF);
 }
-
-const curved = (c) => !!(c.hi.sp || (c.lo && c.lo.sp));
-
-function blendAt(c, k) {
-  BLEND.fill(0);
-  for (const [p, m] of [[c.hi, c.L], [c.lo, c.lo ? 1 - c.L : 0]]) {
-    if (!(m > 0)) continue;
-    if (p.sp) { splineAt(p.sp, k, AT); for (let i = 0; i < 3; i++) BLEND[i] += m * p.c * AT[i]; continue; }
-    const x = k - p.m, v = p.sigma * p.sigma, r = Math.sqrt(x * x + v);
-    BLEND[0] += m * (p.a + p.b * (p.rho * x + r));
-    BLEND[1] += m * p.b * (p.rho + x / r);
-    BLEND[2] += (m * p.b * v) / (r * r * r);
-  }
-  return BLEND;
-}
-
-const lightOf = (k, w, d, e) => { const s = Math.sqrt(w), z = k / s + s / 2, h = 1 - (k * d) / (2 * w); return Math.max(0, ((h * h - d * d * (0.25 / w + 0.0625) + 0.5 * e) * normPdf(z)) / s); };
 
 export function column(model, session, prices, out) {
   const q = twoAt(model, session), c = sliceAt(model, session), n = prices.length;
   if (q) { for (let i = 0; i < n; i++) out[i] = above(model, session, prices[i]); return out; }
   if (!c) { for (let i = 0; i < n; i++) out[i] = NaN; return out; }
-  if (curved(c)) {
-    for (let i = 0; i < n; i++) { const k = Math.log(prices[i]) - c.lnF, B = prices[i] > 0 ? blendAt(c, k) : null; out[i] = B ? Math.min(1, Math.max(0, survival(k, B[0], B[1]))) : 1; }
-    return out;
-  }
   const { a, b, rho, m, sigma } = c.hi, L = c.L, M = c.lo ? 1 - L : 0, lnF = c.lnF, v = sigma * sigma;
   const g = c.lo || c.hi, ga = g.a, gb = g.b, gr = g.rho, gm = g.m, gv = g.sigma * g.sigma;
   for (let i = 0; i < n; i++) {
@@ -391,22 +367,10 @@ export function column(model, session, prices, out) {
 }
 
 export function glow(model, t, prices, out) {
-  const s = Math.ceil(t), q = whole(model, s) && t > 0 ? twoAt(model, s) : null, c = sliceWithin(model, t), n = prices.length;
-  if (c) shine(c, prices, out); else for (let i = 0; i < n; i++) out[i] = NaN;
-  if (!q) return out;
-  const own = c ? t - (s - 1) : 1;
-  for (let i = 0; i < n; i++) out[i] = (own < 1 ? (1 - own) * out[i] : 0) + (prices[i] > 0 ? own * pairDensity(q, Math.log(prices[i]) - q.lnF) : 0);
-  return out;
-}
-
-function shine(c, prices, out) {
-  const n = prices.length;
-  if (curved(c)) {
-    for (let i = 0; i < n; i++) { const k = Math.log(prices[i]) - c.lnF, B = prices[i] > 0 ? blendAt(c, k) : null; out[i] = B ? lightOf(k, B[0], B[1], B[2]) : 0; }
-    return;
-  }
+  const c = sliceWithin(model, t), n = prices.length;
+  if (!c) { for (let i = 0; i < n; i++) out[i] = NaN; return out; }
   const { a, b, rho, m, sigma } = c.hi, L = c.L, M = c.lo ? 1 - L : 0, lnF = c.lnF, v = sigma * sigma;
-  const g = c.lo || c.hi, ga = g.a, gb = g.b, gr = g.rho, gm = g.m, gv = g.sigma * g.sigma, root = normPdf(0);
+  const g = c.lo || c.hi, ga = g.a, gb = g.b, gr = g.rho, gm = g.m, gv = g.sigma * g.sigma, root = 0.3989422804014327;
   for (let i = 0; i < n; i++) {
     const K = prices[i];
     if (!(K > 0)) { out[i] = 0; continue; }
@@ -416,13 +380,15 @@ function shine(c, prices, out) {
     const s = Math.sqrt(w), z = k / s + s / 2, h = 1 - (k * d) / (2 * w), f = ((h * h - ((d * d) / 4) * (1 / w + 0.25) + e / 2) * root * Math.exp((-z * z) / 2)) / s;
     out[i] = f > 0 ? f : 0;
   }
+  return out;
 }
 
-export const spreadAt = (model, session) => { const c = sliceAt(model, session); return c ? Math.sqrt(mix(c.lo, c.hi, c.L, varAt, 0)) : null; };
+export const spreadAt = (model, session) => { const c = sliceAt(model, session); return c ? Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0)) : null; };
 
 export function quoted(model, session) {
   const q = twoAt(model, session);
-  if (q) return q.kq ? [Math.exp(q.kq[0] + q.lnF), Math.exp(q.kq[1] + q.lnF)] : null;
+  const at = q || closing(model, session);
+  if (at) return at.kq && at.kq[1] >= at.kq[0] ? [Math.exp(at.kq[0] + at.lnF), Math.exp(at.kq[1] + at.lnF)] : null;
   const c = sliceAt(model, session);
   if (!c) return null;
   const j = model.seg[session], hi = model.knots[j], lo = session !== hi.s && j ? model.knots[j - 1] : null;
@@ -436,6 +402,57 @@ export function inside(model, session, K) {
   return !!q && fin(K) && K >= q[0] * (1 - ODDS.SLACK) && K <= q[1] * (1 + ODDS.SLACK);
 }
 
+const PATH = { STEPS: 64, NODES: 220, SMALL: 0.05, FAR: 4.5, SOFT: 4, LEAPS: 64, LEAST: 0.05, MOST: 25 };
+
+const stretch = (model, session, s) => {
+  if (session === 0) return { lo: null, hi: closing(model, 0).p, from: 0, to: 1, leap: 0, fall: 0, lnF0: model.today.lnF, lnF1: model.today.lnF };
+  const j = model.seg[s], hi = model.knots[j], first = j ? model.knots[j - 1].s : 0, r = model.report, x = model.ex, from = s - 1 === first ? 0 : model.L[s - 1], leap = r && r.share && r.session === s ? r.share : 0, fall = x && x.session === s ? x.fall : 0;
+  return model.held[j] ? null : { lo: j ? model.knots[j - 1].p : null, hi: hi.p, from: from + leap, to: model.L[s], leap, fall, lnF0: model.lnF[s - 1] + fall, lnF1: model.lnF[s] };
+};
+
+function onTheWay(model, session, lnS, lnK, sd) {
+  const up = lnK > lnS, far = Math.abs(lnK - lnS), nb = Math.max(3, Math.round(far / (PATH.SMALL * sd))), h = Math.max(far / nb, (PATH.FAR * sd) / PATH.NODES), n = Math.ceil((far + PATH.FAR * sd) / h), way = up ? -1 : 1, y = (i) => lnK + way * i * h;
+  const u = new Float64Array(n + 1), next = new Float64Array(n + 1), c = new Float64Array(n + 1), sessions = Math.max(1, session), sub = Math.ceil(PATH.STEPS / sessions);
+  const at = (q) => { const z = way * (q - lnK) / h, i = Math.floor(z); return z <= 0 ? 1 : i >= n ? 0 : u[i] + (z - i) * (u[i + 1] - u[i]); };
+  u[0] = 1;
+  for (let s = sessions, done = 0; s >= 1; s--) {
+    const q = stretch(model, session, s);
+    if (!q) return null;
+    const { lo, hi } = q, dL = (q.to - q.from) / sub, drift = (q.lnF1 - q.lnF0) / sub, over = (k) => sviW(hi, k) - (lo ? sviW(lo, k) : 0), hv = hi.sigma * hi.sigma, lv = lo ? lo.sigma * lo.sigma : 0;
+    for (let j = sub - 1; j >= 0; j--, done++) {
+      const L = q.from + (j + 0.5) * dL, lnF = q.lnF0 + (j + 0.5) * drift, main = Math.max(1e-12, over(0) * dL), soft = done < PATH.SOFT ? 1 : 0.5;
+      c[0] = 0;
+      next[0] = 1;
+      for (let i = 1; i < n; i++) {
+        const k = y(i) - lnF, x = k - hi.m, r = Math.sqrt(x * x + hv), wide = hi.a + hi.b * (hi.rho * x + r);
+        let w = L * wide, w1 = L * hi.b * (hi.rho + x / r), w2 = (L * hi.b * hv) / (r * r * r), more = wide;
+        if (lo) { const z = k - lo.m, t = Math.sqrt(z * z + lv), near = lo.a + lo.b * (lo.rho * z + t), M = 1 - L; w += M * near; w1 += M * lo.b * (lo.rho + z / t); w2 += (M * lo.b * lv) / (t * t * t); more -= near; }
+        const v = Math.min(PATH.MOST * main, Math.max(main / PATH.MOST, (more * dL) / Math.max(PATH.LEAST, gatheralG(k, w, w1, w2)))), a = v / (2 * h * h), b = (way * (drift - v / 2)) / (2 * h), rest = 1 - soft;
+        const rhs = u[i] + rest * ((a - b) * u[i - 1] - 2 * a * u[i] + (a + b) * u[i + 1]), den = 1 + 2 * soft * a + soft * (b - a) * c[i - 1];
+        c[i] = (soft * (a + b)) / den;
+        next[i] = (rhs + soft * (a - b) * next[i - 1]) / den;
+      }
+      for (let i = n - 1; i >= 1; i--) u[i] = next[i] + c[i] * u[i + 1];
+    }
+    if (q.leap > 0 || q.fall) {
+      const leaps = Array.from({ length: PATH.LEAPS }, (_, i) => normInv((i + 0.5) / PATH.LEAPS));
+      for (let i = 1; i < n; i++) { const from = y(i) + q.fall, v = Math.max(0, q.leap * over(from - q.lnF0)), root = Math.sqrt(v); next[i] = v > 0 ? leaps.reduce((t, z) => t + at(from - v / 2 + root * z), 0) / PATH.LEAPS : at(from); }
+      for (let i = 1; i < n; i++) u[i] = next[i];
+    }
+  }
+  return at(lnS);
+}
+
+export function touch(model, session, K) {
+  const c = sliceAt(model, session), S = model && (session === 0 ? c && Math.exp(c.lnF) : model.spot);
+  if (!c || !fin(K) || !(K > 0) || !(S > 0)) return null;
+  if (K === S) return 1;
+  const up = K > S, over = above(model, session, K), beyond = up ? over : 1 - over, way = onTheWay(model, session, Math.log(S), Math.log(K), Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0)));
+  if (way !== null) return Math.min(1, Math.max(beyond, way));
+  const mid = above(model, session, Math.exp(c.lnF)), free = touchProbability({ S, level: K, vol: Math.sqrt(mix(c.lo, c.hi, c.L, sviW, Math.log(K) - c.lnF)), T: 1, r: c.lnF - Math.log(S), q: 0 });
+  return free ? Math.min(1, Math.max(beyond, (free.touch + Math.min(1, beyond / (up ? mid : 1 - mid))) / 2)) : null;
+}
+
 export function rungs(model, session) {
   const q = quoted(model, session), out = [];
   if (!q) return out;
@@ -446,7 +463,7 @@ export function rungs(model, session) {
     const px = v > q[1] ? ends[1] : ends[0];
     if (!out.some((r) => r.px === px)) out.push({ line, p: above(model, session, px), px, last: true });
   }
-  return out.filter((r) => r.last || !out.some((x) => x.last && Math.abs(x.p - r.p) < ODDS.CLOSE));
+  return out;
 }
 
 export const atRead = (model, K) => (model && model.ok && model.asOf === model.read.asOf && fin(K) && K > 0 ? K * Math.exp(-model.read.move) : null);
@@ -462,7 +479,8 @@ export function horizonOf(model, chosen) {
 export function reachOf(model, at) {
   const far = horizonOf(model, null);
   if (!far) return 0;
-  return Math.max(far.s, at ? Math.min(model.last, Math.round(at.s * (1 + ODDS.PAST))) : 0);
+  const next = at ? model.knots.find((q) => q.s >= at.s) : null;
+  return Math.max(far.s, next ? next.s : 0);
 }
 
 export function reasons(model) {

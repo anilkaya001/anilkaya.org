@@ -4,17 +4,14 @@ import { flowsPageRows, FLOWS_PAGE_SLUGS } from "../server/routes/flows-pages.js
 import { FLOWS_NAV } from "../shared/flows-pages.js";
 import * as ATLAS from "../shared/flows-atlas.js";
 import { loadMutated } from "./truth/mutants.mjs";
-import { ALONE } from "./lib/alone-pages.mjs";
 
 let checks = 0, planted = 0;
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 
-const FILE = "shared/flows-atlas.js", COLUMNS = 8;
-const GATES = { owner: "/flows/status/", hasMacro: "/flows/macro/", hasFlowLab: "/flows/flowlab/", hasMoves: "/flows/moves/", hasRotation: "/flows/rotation/", hasLedger: "/flows/ledger/", hasPositioning: "/flows/positioning/", hasWaterfall: "/flows/waterfall/", ...Object.fromEntries(ALONE.map((p) => [p.key, p.path])) };
-const KEYS = Object.keys(GATES), OPEN = Object.fromEntries(KEYS.map((k) => [k, true])), DRAWN = 400;
-const dice = (() => { let a = 280; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
-const SETS = [KEYS, [], ...KEYS.map((k) => [k]), ...KEYS.flatMap((a, i) => [KEYS.filter((k) => k !== a), ...KEYS.slice(i + 1).map((b) => KEYS.filter((k) => k !== a && k !== b))]), ...Array.from({ length: DRAWN }, () => { const share = dice(); return KEYS.filter(() => dice() < share); })];
+const FILE = "shared/flows-atlas.js", COLUMNS = 7;
+const GATES = { owner: "/flows/status/", hasMacro: "/flows/macro/", hasFlowLab: "/flows/flowlab/", hasMoves: "/flows/moves/", hasRotation: "/flows/rotation/", hasLedger: "/flows/ledger/", hasPositioning: "/flows/positioning/", hasWaterfall: "/flows/waterfall/", hasWork: "/flows/work/" };
+const KEYS = Object.keys(GATES), OPEN = Object.fromEntries(KEYS.map((k) => [k, true]));
 const table = createRouter(flowsPageRows({ currentFlowsUser: async () => null, readFlowsSummary: async () => null, isOwner: () => false }));
 const links = (html) => [...html.matchAll(/<a class="am-t" href="([^"]+)"/g)].map((m) => m[1]);
 const words = (s) => s.trim().split(/\s+/).length;
@@ -25,8 +22,8 @@ function problems(M) {
   say(JSON.stringify([...all].sort()) === JSON.stringify([...want].sort()), "the map holds every page of the site once and no other: " + want.filter((h) => !all.includes(h)).concat(all.filter((h) => !want.includes(h))).join(", "));
   say(all.every((h) => { const row = table.find(h); return row && row.methods.includes("GET"); }), "every tool on the map has a route");
   say(FLOWS_NAV.flatMap((g) => g.items).every((it) => all.includes(it.href)), "every page the sidebar links is on the map");
-  for (const set of SETS) {
-    const access = Object.fromEntries(KEYS.map((k) => [k, set.includes(k)])), shut = KEYS.filter((k) => !access[k]).map((k) => GATES[k]), page = M.atlasBody(access), got = links(page);
+  for (let bits = 0; bits < 1 << KEYS.length; bits++) {
+    const access = Object.fromEntries(KEYS.map((k, i) => [k, Boolean(bits & (1 << i))])), shut = KEYS.filter((k) => !access[k]).map((k) => GATES[k]), page = M.atlasBody(access), got = links(page);
     if (got.some((h) => shut.includes(h)) || got.length !== want.length - shut.length) { bad.push("a closed tool is on the map, or an open one is not: " + shut.join(", ")); break; }
     if (!page.includes(">" + got.length + " tools, by the question each one answers<")) { bad.push("the count does not say " + got.length + " tools"); break; }
     let at = 0;
@@ -60,4 +57,4 @@ const PLANTS = [
   ["a coordinate is not a number", [["fixedHalfUp(Math.abs(v), 1).replace(/\\.0$/, \"\")", "String(v * undefined)"]]],
 ];
 for (const [name, edits] of PLANTS) { ok(problems(await loadMutated(FILE, edits)).length > 0, "a planted wrong build is caught: " + name); planted++; }
-console.log(`flows-atlas: ${checks} checks over ${SETS.length} sets of open tools (every one shut alone, open alone, and every pair shut), ${planted} planted wrong builds caught`);
+console.log(`flows-atlas: ${checks} checks over ${1 << KEYS.length} sets of open tools, ${planted} planted wrong builds caught`);

@@ -7,8 +7,21 @@ import { FALL_RULE, fdaWindowOk } from "./flows-fall.js";
 import { validDebrief } from "./flows-fall-debrief.js";
 import { addSessions } from "./flows-calendar.js";
 import { cleanLabel } from "./flows-dossier.js";
+import { MEASURES, columnOf, overlayLive, pct, put, shortDay, signOf } from "./flows-ask-kit.js";
+import { nameLook, oddsLook, smileLook, volLook } from "./flows-ask-names.js";
+import { gammaLook } from "./flows-ask-gamma.js";
+import { compareLook, pairLook } from "./flows-ask-beside.js";
+import { contractLook, moveLook } from "./flows-ask-contract.js";
+import { MARKET_OWN, defineLook } from "./flows-ask-define.js";
+import { SECTOR_FUND, sectorsLook, tideLook } from "./flows-ask-day.js";
+import { crossLook, ratesLook } from "./flows-ask-macro.js";
+import { boardLook, flaggedView, heldOf, ledgerView, movesView, partnersView, rankLook } from "./flows-ask-market.js";
+import { RELEASE_SAID, drugsAhead, eventsView, macroEnd, macroRows, reachOf, reportsView, spanSaid, timedRows } from "./flows-ask-calendar.js";
+import { expiring, notKept, ofPrices, otherDay, standing } from "./flows-ask-clock.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
+
+export const pointsAtPage = (question) => DEICTIC.test(String(question || ""));
 
 export const askToolsMode = (env) => {
   const v = String((env && env[ASK_TOOLS_SWITCH]) ?? "").trim().toLowerCase();
@@ -42,6 +55,20 @@ export const ASK_TOOLS = Object.freeze({
   waterfall: "the Waterfall's clusters of option prints that scored strong in the session, for one ticker or for the whole market: premium, prints, strikes, sweeps, when each turned strong and the Neuron's note on it",
   events: "the macro releases and the drug catalysts on the FDA calendar dated in the next few sessions, for the whole market or one ticker",
   ledger: "the session's Premium ledger: the premium in the held flagged windows, the share takers bought with its bounds, net call and net put premium, and the sectors above or below their share",
+  name: "one name's price, walls, priced move and next report",
+  vol: "one name's implied volatility against its year, realised and the site's model",
+  smile: "one name's implied volatility by strike, with its skew",
+  gamma: "one name's dealer gamma by strike",
+  odds: "the market-implied probability that one name finishes past a price by a date; the site reads both from the question",
+  compare: "two to four names side by side; every ticker in the ticker field",
+  pair: "two names' daily moves against each other: their correlation, what is left beyond the market, and one's beta to the other",
+  rank: "every name ranked by any column, in one sector or in all",
+  tide: "the market tide: net call and net put option premium through the session, its high, its low and its last hour",
+  sectors: "the eleven sectors by the net option premium of every name in them, with each sector fund's own options and its move on the day",
+  board: "the site's Bullish or Bearish board: the names on it, their scores, which are new and which moved in rank; side up is Bullish, down is Bearish",
+  contract: "one listed option: its quote against the site's curve, its greeks, its breakeven, the chance it finishes in the money and the chance its strike is touched",
+  move: "the size of an ordinary move options imply for one name over 1, 5, 10 or 21 sessions, or for its next report alone",
+  define: "what one word or figure of the site means, with the name's own figure beside it",
 });
 
 export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS).filter((n) => n !== "waterfall"));
@@ -55,6 +82,8 @@ export const SCREEN_COLUMNS = Object.freeze({
   mcap: "market value",
 });
 
+export const SECTORS = Object.freeze(["Technology", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Financial Services", "Healthcare", "Industrials", "Energy", "Basic Materials", "Utilities", "Real Estate"]);
+
 const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
 const ARGS = Object.freeze({
   ticker: (v) => (typeof v === "string" && TICKER.test(v.trim().toUpperCase()) ? v.trim().toUpperCase() : ""),
@@ -64,11 +93,14 @@ const ARGS = Object.freeze({
   column: (v) => (Object.prototype.hasOwnProperty.call(SCREEN_COLUMNS, v) ? v : "chg"),
   order: (v) => (v === "low" ? "low" : "high"),
   days: (v) => (Number.isInteger(v) && v >= 1 && v <= 5 ? v : 5),
+  sector: (v) => (SECTORS.includes(v) ? v : null),
 });
 const NEEDS = Object.freeze({
   flagged: ["ticker", "right"], moves: ["k", "side"], screen: ["column", "order"], reports: ["days"], relations: ["ticker"], neuron: [], waterfall: ["ticker"],
-  events: ["ticker", "days"], ledger: [],
+  events: ["ticker", "days"], ledger: [], name: ["ticker"], vol: ["ticker"], smile: ["ticker"], gamma: ["ticker"], odds: ["ticker"], compare: ["ticker"], rank: ["column", "order", "sector"], board: ["side"], tide: [], sectors: ["sector"], move: ["ticker"],
 });
+const OF_ONE = Object.freeze(["relations", "name", "vol", "smile", "gamma", "odds", "move"]);
+const plannable = (names) => allowedOf(names).filter((n) => Object.hasOwn(NEEDS, n));
 
 export const ASK_PAGES = Object.freeze({
   overview: "Home, the day at a glance",
@@ -92,9 +124,11 @@ export const ASK_PAGES = Object.freeze({
 
 export const PAGE_TOOLS = Object.freeze({
   overview: Object.freeze(["neuron", "flagged"]),
+  long: Object.freeze(["board"]),
+  short: Object.freeze(["board"]),
   waterfall: Object.freeze(["waterfall"]),
   ticker: Object.freeze(["flagged", "relations"]),
-  market: Object.freeze(["flagged", "neuron"]),
+  market: Object.freeze(["tide", "sectors", "flagged"]),
   moves: Object.freeze(["moves"]),
   ledger: Object.freeze(["ledger"]),
   events: Object.freeze(["events", "reports"]),
@@ -138,7 +172,7 @@ const pageLine = (page, allowed) => {
 };
 
 export function planSchema(names) {
-  const allowed = allowedOf(names);
+  const allowed = plannable(names);
   const item = {
     type: "object",
     additionalProperties: false,
@@ -148,11 +182,12 @@ export function planSchema(names) {
       right: { type: "string", enum: ["calls", "puts", "both"] },
       k: { type: "integer", enum: [2, 3, 4] },
       side: { type: "string", enum: ["up", "down", "both"] },
-      column: { type: "string", enum: Object.keys(SCREEN_COLUMNS) },
+      column: { type: "string", enum: Object.keys(MEASURES) },
       order: { type: "string", enum: ["high", "low"] },
       days: { type: "integer", enum: [1, 2, 3, 4, 5] },
+      sector: { type: "string", enum: ["all", ...SECTORS] },
     },
-    required: ["name", "ticker", "right", "k", "side", "column", "order", "days"],
+    required: ["name", "ticker", "right", "k", "side", "column", "order", "days", "sector"],
   };
   return { name: "lookups", schema: { type: "object", additionalProperties: false, properties: { tools: { type: "array", items: item, maxItems: ASK_TOOL.max } }, required: ["tools"] } };
 }
@@ -168,10 +203,11 @@ export const PLAN_SYSTEM = [
 ].join("\n");
 
 export function planPrompt(question, subject, names, page = null) {
-  const allowed = allowedOf(names);
+  const allowed = plannable(names);
   const lines = ["Lookups:"];
   for (const [name, about] of Object.entries(ASK_TOOLS).filter(([n]) => allowed.includes(n))) lines.push("- " + name + ": " + about + (NEEDS[name].length ? " (fields used: " + NEEDS[name].join(", ") + ")" : ""));
   lines.push("Columns for screen: " + Object.entries(SCREEN_COLUMNS).map(([k, v]) => k + " (" + v + ")").join(", ") + ".");
+  lines.push("More columns for rank: " + Object.keys(MEASURES).filter((k) => !Object.hasOwn(SCREEN_COLUMNS, k)).map((k) => k + " (" + MEASURES[k].label + ")").join(", ") + ".");
   lines.push("");
   lines.push("Page ticker: " + (typeof subject === "string" && subject ? subject : "none"));
   lines.push(pageLine(page, allowed));
@@ -179,14 +215,22 @@ export function planPrompt(question, subject, names, page = null) {
   return { system: PLAN_SYSTEM, user: lines.join("\n") };
 }
 
+const tickersIn = (text) => [...new Set(String(text || "").split(/[\s,;/&]+/).map((t) => ARGS.ticker(t)).filter(Boolean))].slice(0, 4);
+
 export function normalizeCall(raw, names) {
-  if (!raw || typeof raw !== "object" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;
-  const call = { name: raw.name };
-  for (const key of NEEDS[raw.name]) call[key] = ARGS[key](raw[key]);
-  if (raw.name === "relations" && !call.ticker) return null;
+  if (!raw || typeof raw !== "object" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !plannable(names).includes(raw.name)) return null;
+  if (raw.name === "compare") {
+    const tickers = tickersIn(Array.isArray(raw.tickers) ? raw.tickers.join(",") : raw.ticker);
+    return tickers.length >= 2 ? { name: "compare", tickers } : null;
+  }
+  const call = { name: raw.name === "screen" && !Object.hasOwn(SCREEN_COLUMNS, raw.column) && Object.hasOwn(MEASURES, raw.column) ? "rank" : raw.name };
+  for (const key of NEEDS[call.name]) call[key] = key === "column" && call.name === "rank" ? (Object.hasOwn(MEASURES, raw.column) ? raw.column : "chg") : ARGS[key](raw[key]);
+  if (OF_ONE.includes(call.name) && !call.ticker) return null;
+  if (call.name === "events" && !call.ticker && ABOUT.includes(raw.about)) call.about = raw.about;
   return call;
 }
 
+const ABOUT = Object.freeze(["macro", "drug"]);
 const callKey = (c) => JSON.stringify(c);
 
 export function planOf(calls, names) {
@@ -213,28 +257,11 @@ export function parsePlan(text, names) {
 
 const DEICTIC = /\b(this page|this view|this tab|this chart|this screen|on here|here|what am i looking at|what (?:does|do) (?:this|these|it) show|explain (?:this|these|it)|what is this|what are these)\b/i;
 
-export function rulePlan(question, subject, names, page = null) {
-  const q = String(question || "");
-  const ticker = ARGS.ticker(subject);
-  const calls = [];
-  if (allowedOf(names).includes("waterfall") && /\b(insider\w*|informed|waterfall|suspicious|strong cluster\w*|before (?:the )?news|ahead of (?:the )?news)\b/i.test(q)) calls.push({ name: "waterfall", ticker });
-  if (/\b(flag\w*|unusual|sweep\w*|block\w*|whale\w*|insider\w*|premium|flow\w*|order\w*|bought|buying|sold|selling|calls?|puts?)\b/i.test(q)) {
-    calls.push({ name: "flagged", ticker, right: /\bputs?\b/i.test(q) && !/\bcalls?\b/i.test(q) ? "puts" : /\bcalls?\b/i.test(q) && !/\bputs?\b/i.test(q) ? "calls" : "both" });
-  }
-  if (/\b(mov\w*|jump\w*|drop\w*|fell|fall\w*|rose|rall\w*|gain\w*|los\w*|biggest|outlier\w*)\b/i.test(q)) {
-    calls.push({ name: "moves", k: /\bthree|3\b/i.test(q) ? 3 : 2, side: /\b(drop\w*|fell|fall\w*|los\w*|down)\b/i.test(q) ? "down" : /\b(jump\w*|rose|rall\w*|gain\w*|up)\b/i.test(q) ? "up" : "both" });
-  }
-  if (/\b(earning\w*|report\w*)\b/i.test(q)) calls.push({ name: "reports", days: 5 });
-  if (ticker && /\b(relat\w*|correl\w*|together|peer\w*|similar|track\w*)\b/i.test(q)) calls.push({ name: "relations", ticker });
-  if (/\b(implied vol\w*|\biv\b|volatil\w*)\b/i.test(q)) calls.push({ name: "screen", column: "iv30", order: /\b(low\w*|cheap\w*|least)\b/i.test(q) ? "low" : "high" });
-  if (/\b(neuron|live read|right now|so far|this session|today)\b/i.test(q)) calls.push({ name: "neuron" });
-  if (/\b(macro|cpi|inflation|payroll\w*|jobs report|jobless|fomc|fed|economic|data release\w*|fda|drug\w*|catalyst\w*|trial\w*|calendar)\b/i.test(q)) calls.push({ name: "events", ticker, days: 5 });
-  if (/\b(ledger|takers?|sector shares?|(?:above|below) (?:its|their) share)\b/i.test(q)) calls.push({ name: "ledger" });
-  const own = page && PAGE_TOOLS[page.page] ? PAGE_TOOLS[page.page].map((name) => ({ name, ticker, right: "both", k: 2, side: "both", days: 5 })) : [];
-  if (own.length && page.sel) return planOf(own.concat([{ name: "flagged", ticker, right: "both" }], calls), names);
-  if (own.length && DEICTIC.test(q)) return planOf(own.concat(calls), names);
-  if (own.length && !planOf(calls, names).length) return planOf(own, names);
-  return planOf(calls, names);
+export function pagePlan(question, subject, names, page = null) {
+  const own = page && PAGE_TOOLS[page.page] ? PAGE_TOOLS[page.page] : [], ticker = ARGS.ticker(subject), calls = own.map((name) => ({ name, ticker, right: "both", k: 2, side: page.page === "long" ? "up" : page.page === "short" ? "down" : "both", days: 5 }));
+  if (!calls.length) return [];
+  if (page.sel) return planOf(calls.concat([{ name: "flagged", ticker, right: "both" }]), names);
+  return DEICTIC.test(String(question || "")) ? planOf(calls, names) : [];
 }
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -244,25 +271,28 @@ const signedPct = (f, dp = 2) => (finite(f) ? formatFixed(100 * f, { dp, plus: t
 const rightOf = (cp) => (cp === "C" ? "call" : cp === "P" ? "put" : null);
 const strike = (k) => (finite(k) && k > 0 ? formatFixed(k, { dp: Number.isInteger(k) ? 0 : 2, prefix: "$", group: true }) : null);
 const sessionOf = (doc) => (doc && typeof doc.sessionDate === "string" ? doc.sessionDate : doc && typeof doc.session === "string" ? doc.session : null);
-const fact = (id, say, source, at, tickers = []) => ({ id: "tool:" + id, topic: ["tool", ...new Set(tickers.filter((t) => typeof t === "string" && t))], say, source, at: typeof at === "string" ? at : null, grade: 2 });
+const fact = (id, say, source, at, tickers = [], places = []) => ({ id: "tool:" + id, topic: ["tool", ...new Set(tickers.filter((t) => typeof t === "string" && t))], say, source, at: typeof at === "string" ? at : null, grade: 2, put: places.filter(Boolean) });
 
-export function flaggedFacts(record, { ticker = "", right = "both" } = {}) {
-  const rows = (record && Array.isArray(record.rows) ? record.rows : [])
+export function flaggedFacts(record, { ticker = "", right = "both", sector = null, when = null } = {}, { now = null } = {}) {
+  const due = expiring(when, sessionOf(record)), rows = (record && Array.isArray(record.rows) ? record.rows : [])
     .filter((r) => r && typeof r.t === "string" && finite(r.prem) && r.prem > 0)
     .filter((r) => !ticker || r.t === ticker)
-    .filter((r) => right === "both" || (right === "calls" ? r.cp === "C" : r.cp === "P"));
-  const session = sessionOf(record);
-  const at = record && typeof record.readAt === "string" ? record.readAt : null;
-  const scope = ticker ? ticker : "the market";
+    .filter((r) => right === "both" || (right === "calls" ? r.cp === "C" : r.cp === "P"))
+    .filter((r) => !due || due.holds(r.exp));
+  const session = sessionOf(record), day = session ? shortDay(session) : null, held = heldOf(record);
+  const at = record && typeof record.readAt === "string" ? record.readAt : null, st = standing("alerts", { session, at }, now), sofar = st.running ? " so far" : "";
+  const scope = ticker ? ticker : sector ? sector + " names" : "the market", from = held.capped ? "the " + formatFixed(held.n, { dp: 0, group: true }) + " largest flagged windows held" : null, other = due ? null : notKept("Flagged flow", when, session), dated = due ? due.said : "", more = other ? [fact("flagged/day", other, "flowalerts", at)] : [];
   if (!rows.length) {
-    return { facts: [fact("flagged/none/" + (ticker || "all"), "No flagged window" + (ticker ? " on " + ticker : "") + (right !== "both" ? " in " + right : "") + " is held for the session" + (session ? " of " + session : "") + " so far.", "flowalerts", at, [ticker])], used: 0 };
+    return { facts: [fact("flagged/none/" + (ticker || sector || "all"), (from ? "None of " + from : "No flagged window") + (ticker || sector ? (from ? " is on " : " on ") + scope : from && (dated || right !== "both") ? " is" : "") + (right !== "both" ? " in " + right : "") + dated + (from && (ticker || sector || dated || right !== "both") ? "" : " is held") + " for the session" + (day ? " of " + day : "") + sofar + ".", "flowalerts", at, [ticker]), ...more], used: 0 };
   }
   const total = rows.reduce((n, r) => n + r.prem, 0);
-  const calls = rows.reduce((n, r) => n + (r.cp === "C" ? r.prem : 0), 0);
-  const facts = [fact("flagged/sum/" + (ticker || "all") + "/" + right,
-    rows.length + " flagged windows on " + scope + (right !== "both" ? " in " + right : "") + " are held for the session" + (session ? " of " + session : "") + " so far, " + money(total) + " of premium" +
-      (right === "both" && pctOf(calls, total) ? ", " + pctOf(calls, total) + " of it in calls" : "") + ".", "flowalerts", at, [ticker])];
-  const top = rows.slice().sort((a, b) => (b.prem - a.prem) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).slice(0, ASK_TOOL.flagged);
+  const calls = rows.reduce((n, r) => n + (r.cp === "C" ? r.prem : 0), 0), part = right === "both" ? pctOf(calls, total) : null, own = ticker || null;
+  const facts = [fact("flagged/sum/" + (ticker || sector || "all") + "/" + right,
+    (from && rows.length === held.n ? "T" + from.slice(1) + " for the session" + (day ? " of " + day : "") + sofar + " come"
+      : from ? "Of " + from + " for the session" + (day ? " of " + day : "") + sofar + ", " + rows.length + (rows.length === 1 ? " is" : " are") + (ticker || sector ? " on " + scope : "") + (right !== "both" ? " in " + right : "") + dated
+      : rows.length + (rows.length === 1 ? " flagged window" : " flagged windows") + " on " + scope + (right !== "both" ? " in " + right : "") + dated + (rows.length === 1 ? " is" : " are") + " held for the session" + (day ? " of " + day : "") + sofar) + (from && rows.length === held.n ? " to " : ", with ") + money(total) + " of premium" + (part ? ", " + part + " of it in calls" : "") + ".", "flowalerts", at, [ticker],
+    [put(own, "flagged", money(total), "premium in the held flagged windows", { v: total }), put(own, "flagged.n", String(rows.length), "held flagged windows", { v: rows.length }), part ? put(own, "flagged.calls", part, "share of that premium in calls", { v: calls / total }) : null]), ...more];
+  const top = rows.slice().sort((a, b) => (b.prem - a.prem) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).slice(0, ASK_TOOL.flagged), seenOf = new Map();
   for (const r of top) {
     const e = windowEntry(r);
     const sides = e.ok && e.stated && e.A + e.B > 0 ? ", " + pctOf(e.A, e.T) + " of it on the ask side and " + pctOf(e.B, e.T) + " on the bid side" : ", no side stated";
@@ -272,7 +302,9 @@ export function flaggedFacts(record, { ticker = "", right = "both" } = {}) {
     const parts = [r.t + " " + (rightOf(r.cp) || "contract") + (strike(r.k) ? " at the " + strike(r.k) + " strike" : "") + (typeof r.exp === "string" ? " expiring " + r.exp : "") + ": a flagged window of " + money(r.prem) + " premium" + when + sides];
     if (r.sweep === true) parts.push("a sweep");
     if (r.opening === true) parts.push("opening positions only");
-    facts.push(fact("flagged/" + (r.oc || r.t + "/" + r.k + "/" + r.exp + "/" + r.cp), parts.join(", ") + ".", "flowalerts", at, [r.t]));
+    const nth = (seenOf.get(r.t) || 0) + 1;
+    seenOf.set(r.t, nth);
+    facts.push(fact("flagged/" + (r.oc || r.t + "/" + r.k + "/" + r.exp + "/" + r.cp), parts.join(", ") + ".", "flowalerts", at, [r.t], [put(r.t, "window" + (nth > 1 ? nth : ""), money(r.prem), "premium of its " + (nth > 1 ? "number " + nth + " " : "largest ") + "flagged window, in " + (r.cp === "C" ? "calls" : "puts"), { v: r.prem })]));
   }
   return { facts, used: top.length };
 }
@@ -286,26 +318,28 @@ function column(universe, key) {
 
 const universeReady = (u) => Boolean(u) && u.status === "ok" && Array.isArray(u.t);
 
-export function movesFacts(universe, { k = 2, side = "both" } = {}) {
+const soFar = (universe, now) => (ofPrices(universe, now).running ? " by " + clock(universe.generatedAt) : "");
+
+export function movesFacts(universe, { k = 2, side = "both", when = null } = {}, { now = null } = {}) {
   if (!universeReady(universe)) return { facts: [], used: 0, silence: "The nightly universe is not published, so no move was measured." };
   const chg = column(universe, "chg"), sig = column(universe, "sig");
   if (!chg || !sig) return { facts: [], used: 0, silence: "The universe carries no move or typical move." };
-  const session = sessionOf(universe);
-  const hits = [];
+  const session = sessionOf(universe), day = (session ? " of " + shortDay(session) : "") + soFar(universe, now), all = [];
   for (let i = 0; i < universe.t.length; i++) {
     const c = chg[i], s = sig[i];
     if (!finite(c) || !finite(s) || s <= 0 || c <= -1) continue;
     const z = Math.log(1 + c) / s;
-    if (Math.abs(z) < k || (side === "up" && z <= 0) || (side === "down" && z >= 0)) continue;
-    hits.push({ t: universe.t[i], c, z });
+    if ((side === "up" && z <= 0) || (side === "down" && z >= 0)) continue;
+    all.push({ t: universe.t[i], c, z });
   }
-  hits.sort((a, b) => (Math.abs(b.z) - Math.abs(a.z)) || (a.t < b.t ? -1 : 1));
-  const at = typeof universe.generatedAt === "string" ? universe.generatedAt : null;
-  const facts = [fact("moves/sum/" + k + "/" + side, hits.length + " names moved " + (side === "up" ? "up " : side === "down" ? "down " : "") + "at least " + k + " of their own typical daily moves in the session" + (session ? " of " + session : "") + ".", "universe", at)];
-  for (const h of hits.slice(0, ASK_TOOL.moves)) {
-    facts.push(fact("moves/" + h.t, h.t + " moved " + signedPct(h.c) + " in the session" + (session ? " of " + session : "") + ", " + formatFixed(Math.abs(h.z), { dp: 1 }) + " of its typical daily moves.", "universe", at, [h.t]));
+  all.sort((a, b) => (Math.abs(b.z) - Math.abs(a.z)) || (a.t < b.t ? -1 : 1));
+  const hits = all.filter((h) => Math.abs(h.z) >= k), shown = hits.length ? hits.slice(0, ASK_TOOL.moves) : all.slice(0, 3);
+  const at = typeof universe.generatedAt === "string" ? universe.generatedAt : null, other = notKept("The move", when, session), n = universe.live ? " of the " + universe.live + " names with a live price" : "";
+  const facts = [fact("moves/sum/" + k + "/" + side, (hits.length ? hits.length : "None") + (n || (hits.length === 1 ? " name" : hits.length ? " names" : " of the names")) + " moved " + (side === "up" ? "up " : side === "down" ? "down " : "") + "at least " + k + " of " + (hits.length === 1 ? "its" : "their") + " own typical daily moves in the session" + day + ".", "universe", at, [], [put(null, "moves.n", String(hits.length), "names beyond " + k + " typical days", { v: hits.length })]), ...(other ? [fact("moves/day", other, "universe", at)] : [])];
+  for (const h of shown) {
+    facts.push(fact("moves/" + h.t, h.t + " moved " + signedPct(h.c) + " in the session" + day + ", " + formatFixed(Math.abs(h.z), { dp: 1 }) + " of its typical daily moves.", "universe", at, [h.t], [put(h.t, "day", signedPct(h.c), "its change on the day", { v: h.c, side: signOf(h.c) }), put(h.t, "days", formatFixed(Math.abs(h.z), { dp: 1 }), "the day's move in its typical days", { v: Math.abs(h.z) })]));
   }
-  return { facts, used: Math.min(hits.length, ASK_TOOL.moves) };
+  return { facts, used: shown.length };
 }
 
 const COLUMN_SAY = Object.freeze({
@@ -315,7 +349,9 @@ const COLUMN_SAY = Object.freeze({
   mcap: (v) => "has a market value of " + money(v),
 });
 
-export function screenFacts(universe, { column: key = "chg", order = "high" } = {}) {
+const COLUMN_SAID = Object.freeze({ chg: (v) => signedPct(v), iv30: (v) => formatFixed(100 * v, { dp: 1, suffix: "%" }), dIv1d: (v) => formatFixed(100 * v, { dp: 1, plus: true }) + " points", mcap: (v) => money(v) });
+
+export function screenFacts(universe, { column: key = "chg", order = "high" } = {}, { now = null } = {}) {
   if (!universeReady(universe)) return { facts: [], used: 0, silence: "The nightly universe is not published, so nothing was ranked." };
   const vals = column(universe, key);
   if (!vals) return { facts: [], used: 0, silence: "The universe does not carry " + SCREEN_COLUMNS[key] + "." };
@@ -325,31 +361,21 @@ export function screenFacts(universe, { column: key = "chg", order = "high" } = 
   rows.sort((a, b) => (order === "low" ? a.v - b.v : b.v - a.v) || (a.t < b.t ? -1 : 1));
   const at = typeof universe.generatedAt === "string" ? universe.generatedAt : null;
   const facts = rows.slice(0, ASK_TOOL.screen).map((r, i) => fact("screen/" + key + "/" + r.t,
-    r.t + " " + COLUMN_SAY[key](r.v) + " in the session" + (session ? " of " + session : "") + ", " + (order === "low" ? "lowest" : "highest") + " number " + (i + 1) + " of " + rows.length + " names by " + SCREEN_COLUMNS[key] + ".", "universe", at, [r.t]));
+    r.t + " " + COLUMN_SAY[key](r.v) + " in the session" + (session ? " of " + shortDay(session) : "") + soFar(universe, now) + ", " + (order === "low" ? "lowest" : "highest") + " number " + (i + 1) + " of " + rows.length + " names by " + SCREEN_COLUMNS[key] + ".", "universe", at, [r.t], [put(r.t, key === "chg" ? "day" : key, COLUMN_SAID[key](r.v), SCREEN_COLUMNS[key], { v: r.v, side: key === "chg" || key === "dIv1d" ? signOf(r.v) : null }), put(r.t, key + ".rank", String(i + 1), "its place by " + SCREEN_COLUMNS[key], { v: i + 1 })]));
   return { facts, used: facts.length };
 }
 
-export function reportsFacts(universe, { days = 5 } = {}) {
+export function reportsFacts(universe, { days = 5, when = null, sector = null, time = null } = {}, { events = null } = {}) {
   if (!universeReady(universe)) return { facts: [], used: 0, silence: "The nightly universe is not published, so no report date was read." };
-  const ed = column(universe, "ed");
-  if (!ed) return { facts: [], used: 0, silence: "The universe carries no report dates." };
-  const mcap = column(universe, "mcap");
-  const session = sessionOf(universe);
-  const rows = [];
-  for (let i = 0; i < universe.t.length; i++) if (finite(ed[i]) && ed[i] >= 0 && ed[i] <= days) rows.push({ t: universe.t[i], ed: ed[i], m: mcap && finite(mcap[i]) ? mcap[i] : -1 });
-  rows.sort((a, b) => (a.ed - b.ed) || (b.m - a.m) || (a.t < b.t ? -1 : 1));
-  const at = typeof universe.generatedAt === "string" ? universe.generatedAt : null;
-  const facts = [fact("reports/sum/" + days, rows.length + " names have a next earnings reaction session within " + days + " sessions of the session" + (session ? " of " + session : "") + ".", "universe", at)];
+  const got = timedRows(universe, { days, when, sector, time }, events);
+  if (!got) return { facts: [], used: 0, silence: "The universe carries no report dates." };
+  const { base, span, rows } = got, at = typeof universe.generatedAt === "string" ? universe.generatedAt : null, window = span ? spanSaid(span) : "within " + days + " sessions of the session of " + shortDay(base);
+  const facts = [fact("reports/sum/" + (span ? span.from + "/" + span.to : days), rows.length + (rows.length === 1 ? " screened name" : " screened names") + (sector ? " in " + sector : "") + (rows.length && rows.every((r) => r.gone) ? " traded " + (rows.length === 1 ? "its last report " : "their last reports ") : rows.some((r) => r.time === "amc") ? (rows.length === 1 ? " has its next report " : " have their next reports ") : rows.length === 1 ? " trades its next report " : " trade their next reports ") + window + (got.timeless ? "" : time === "bmo" ? ", before the open" : time === "amc" ? ", after a close" : "") + ".", "universe", at, [], [put(null, "reports.n", String(rows.length), "names with a report in that window", { v: rows.length })])];
   for (const r of rows.slice(0, ASK_TOOL.reports)) {
-    const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.ed);
-    const listed = Boolean(universe.edUnstated && typeof universe.edUnstated === "object" && Number.isInteger(universe.edUnstated[r.t]));
-    const base = session ? "the session of " + session : "the universe's session";
-    const count = (n) => n + (n === 1 ? " session" : " sessions") + " after it";
-    const first = r.ed === 0 ? base + " itself" : r.ed + (r.ed === 1 ? " session" : " sessions") + " after " + base;
-    const said = later === null ? first
-      : listed ? first + " or " + count(later) + ", its report time not stated"
-      : first + ", or " + count(later) + " if its report time is not stated";
-    facts.push(fact("reports/" + r.t, r.t + "'s next earnings reaction session is " + said + ".", "universe", at, [r.t]));
+    if (r.gone) { facts.push(fact("reports/" + r.t, r.t + "'s last report traded on " + shortDay(r.d) + (r.late ? " or the session before, its time not stated" : "") + (r.c === null ? "" : ", and the stock moved " + pct(r.c, 2, true) + " that session") + ".", "universe", at, [r.t], [put(r.t, "report", shortDay(r.d), "the session that traded its last report"), r.c === null ? null : put(r.t, "day", pct(r.c, 2, true), "its move in the session that traded the report", { v: r.c, side: signOf(r.c) })])); continue; }
+    if (r.time === "amc") { facts.push(fact("reports/" + r.t, r.t + "'s next report comes after the close of " + shortDay(r.d) + ", " + r.n + (r.n === 1 ? " session" : " sessions") + " after " + shortDay(base) + "; the session after trades it.", "universe", at, [r.t], [put(r.t, "report", shortDay(r.d), "the day of its next report, after the close")])); continue; }
+    const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.ed), next = later === null ? null : addSessions(base, later);
+    facts.push(fact("reports/" + r.t, r.t + "'s next report trades on " + shortDay(r.d) + (next ? " or " + shortDay(next) + ", its time not stated" : "") + ", " + r.n + (r.n === 1 ? " session" : " sessions") + " after " + shortDay(base) + ".", "universe", at, [r.t], [put(r.t, "report", shortDay(r.d), "the session that trades its next report")]));
   }
   return { facts, used: Math.min(rows.length, ASK_TOOL.reports) };
 }
@@ -363,13 +389,14 @@ export function relationsFacts(view) {
   const partners = (Array.isArray(v.partners) ? v.partners : []).slice(0, ASK_TOOL.partners).filter((p) => p && typeof p.t === "string" && finite(p.r));
   const facts = [];
   if (partners.length) {
-    facts.push(fact("relations/" + t, t + "'s daily moves beyond the market track " + partners.map((p) => p.t + " (rank correlation " + formatFixed(p.r, { dp: 2 }) + ")").join(", ") + (finite(v.n) ? ", over " + v.n + " sessions" : "") + ".", "relations", at, [t, ...partners.map((p) => p.t)]));
+    facts.push(fact("relations/" + t, t + "'s daily moves beyond the market track " + partners.map((p) => p.t + " (rank correlation " + formatFixed(p.r, { dp: 2 }) + ")").join(", ") + (finite(v.n) ? ", over " + v.n + " sessions" : "") + ".", "relations", at, [t, ...partners.map((p) => p.t)], partners.map((p) => put(p.t, "r", formatFixed(p.r, { dp: 2 }), "its rank correlation with " + t + " beyond the market", { v: p.r }))));
   } else {
     facts.push(fact("relations/" + t, "No name's daily moves track " + t + "'s beyond the market at the site's false discovery line.", "relations", at, [t]));
   }
   if (v.group && Array.isArray(v.group.members) && v.group.members.length) {
     facts.push(fact("relations/group/" + t, t + " belongs to a group of " + v.group.members.length + " names whose moves track each other beyond the market" + (v.group.sector ? ", mostly " + v.group.sector : "") + (finite(v.group.r) ? ", mean rank correlation " + formatFixed(v.group.r, { dp: 2 }) : "") + ".", "relations", at, [t]));
   }
+  if (finite(v.beta)) facts.push(fact("relations/beta/" + t, t + "'s beta to the market is " + formatFixed(v.beta, { dp: 2 }) + (finite(v.n) ? " over " + v.n + " sessions" : "") + (finite(v.r2) ? ", and the market explains " + formatFixed(100 * v.r2, { dp: 0 }) + "% of its moves" : "") + ".", "relations", at, [t], [put(t, "beta", formatFixed(v.beta, { dp: 2 }), "its beta to the market", { v: v.beta })]));
   return { facts, used: facts.length };
 }
 
@@ -495,51 +522,41 @@ export function waterfallFacts(body, { ticker = "" } = {}, sel = null) {
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const PCT_RAW = /^[+\u2212-]?\d{1,6}(?:\.\d{1,4})?%$/;
 const PRECISION = Object.freeze({ month: "the month", quarter: "the quarter", half: "the half-year", early: "the early part of the year", mid: "the middle of the year", late: "the late part of the year", year: "the year" });
 
-const macroKey = (r) => r.at + "|" + r.event + "|" + (r.period || "");
-
-export function eventsFacts(payload, { ticker = "", days = 5 } = {}, { today = null, now = null } = {}) {
+export function eventsFacts(payload, { ticker = "", days = 5, about = null, when = null, event = null } = {}, { today = null, now = null } = {}) {
   const doc = payload && typeof payload === "object" ? payload : null;
   if (!doc) return { facts: [], used: 0, silence: "The events calendar is not published." };
   if (typeof today !== "string" || !ISO_DAY.test(today) || !finite(now)) return { facts: [], used: 0, silence: "The session's date could not be read, so no event was placed." };
-  const end = addSessions(today, days);
-  if (end === null) return { facts: [], used: 0, silence: "The exchange calendar does not reach the next " + days + " sessions." };
-  const at = typeof doc.generatedAt === "string" ? doc.generatedAt : null;
+  const reach = reachOf(today, days, when);
+  if (reach === null) return { facts: [], used: 0, silence: "The exchange calendar does not reach the next " + days + " sessions." };
+  const at = typeof doc.generatedAt === "string" ? doc.generatedAt : null, window = spanSaid({ from: reach.from, to: reach.to });
   const facts = [];
   const silences = [];
-  if (!ticker) {
+  if (!ticker && about !== "drug") {
     const macro = doc.macro && typeof doc.macro === "object" ? doc.macro : null;
     if (!macro || macro.status !== "ok" || !Array.isArray(macro.rows)) silences.push("The macro calendar was not read for the session.");
     else {
-      const seen = new Set();
-      const rows = [];
-      for (const r of macro.rows) {
-        if (!r || typeof r.at !== "string" || typeof r.day !== "string" || !ISO_DAY.test(r.day)) continue;
-        const ms = Date.parse(r.at);
-        const event = cleanLabel(r.event, 60);
-        if (!event || !Number.isFinite(ms) || ms <= now || r.day < today || r.day > end) continue;
-        const row = { at: r.at, ms, day: r.day, event, period: cleanLabel(r.period, 24), prev: typeof r.prevRaw === "string" && PCT_RAW.test(r.prevRaw.trim()) ? r.prevRaw.trim() : null };
-        if (seen.has(macroKey(row))) continue;
-        seen.add(macroKey(row));
-        rows.push(row);
-      }
-      rows.sort((a, b) => (a.ms - b.ms) || (a.event < b.event ? -1 : a.event > b.event ? 1 : 0));
-      facts.push(fact("events/macro/" + today + "/" + days, rows.length + (rows.length === 1 ? " macro release is" : " macro releases are") + " dated from " + today + " to " + end + ", the next " + days + " sessions.", "events", at));
+      const rows = macroRows(doc, reach, { now, event }), end = macroEnd(doc);
+      if (!rows.length && (event || when)) silences.push(end && end < reach.to ? "The stored calendar ends on " + shortDay(end) + " and holds no " + (event ? RELEASE_SAID[event] + " release" : "macro release") + (when ? " " + window : "") + "." : "No " + (event ? RELEASE_SAID[event] + " release" : "macro release") + " is dated " + window + ".");
+      else facts.push(fact("events/macro/" + reach.from + "/" + reach.to, rows.length + (rows.length === 1 ? " macro release is" : " macro releases are") + " dated " + window + ".", "events", at, [], [put(null, "releases.n", String(rows.length), "macro releases in that window", { v: rows.length })]));
       for (const r of rows.slice(0, ASK_TOOL.macro)) {
-        facts.push(fact("events/macro/" + r.at + "/" + r.event, r.event + (r.period ? " for " + r.period : "") + " is due on " + r.day + " at " + clock(r.ms) + (r.prev ? ", its previous reading " + r.prev : "") + ".", "events", at));
+        facts.push(fact("events/macro/" + r.at + "/" + r.name, r.name + (r.period ? " for " + r.period : "") + " is due on " + shortDay(r.day) + " at " + clock(r.ms) + (r.prev && /[%KMB]$/.test(r.prev) ? ", the reading before it " + r.prev : "") + ".", "events", at));
       }
     }
   }
+  if (event) return { facts, used: facts.length, silence: silences.length ? silences.join(" ") : undefined };
   const fda = doc.fda && typeof doc.fda === "object" ? doc.fda : null;
+  if (about === "macro") return { facts, used: facts.length, silence: silences.length ? silences.join(" ") : undefined };
   if (!fda || fda.status !== "ok" || !Array.isArray(fda.rows)) silences.push("The FDA calendar was not read for the session.");
   else {
     const rows = fda.rows.filter((r) => r && typeof r.t === "string" && r.tgt && typeof r.tgt.from === "string" && ISO_DAY.test(r.tgt.from))
-      .filter((r) => (ticker ? r.t === ticker : r.tgt.p === "day" && r.tgt.from >= today && r.tgt.from <= end));
-    const where = ticker ? " names " + ticker : " is dated from " + today + " to " + end;
-    facts.push(fact("events/fda/" + (ticker || today + "/" + days), rows.length + (rows.length === 1 ? " drug catalyst on the FDA calendar" : " drug catalysts on the FDA calendar") + where + (ticker && finite(fda.horizonDays) ? " in its next " + fda.horizonDays + " days" : "") + ".", "events", at, [ticker]));
-    for (const r of rows.slice(0, ASK_TOOL.fda)) {
+      .filter((r) => (ticker ? r.t === ticker : r.tgt.p === "day" && r.tgt.from >= reach.from && r.tgt.from <= reach.to));
+    const where = ticker ? (rows.length === 1 ? " names " : " name ") + ticker : (rows.length === 1 ? " is" : " are") + " dated " + window;
+    if (rows.length || ticker) facts.push(fact("events/fda/" + (ticker || reach.from + "/" + reach.to), (rows.length || "No") + (rows.length === 1 || !rows.length ? " drug catalyst on the FDA calendar" : " drug catalysts on the FDA calendar") + (rows.length ? where : " names " + ticker) + (ticker && finite(fda.horizonDays) ? " in its next " + fda.horizonDays + " days" : "") + ".", "events", at, [ticker], [put(ticker || null, "drugs.n", String(rows.length), "drug catalysts in that window", { v: rows.length })]));
+    else facts.push(fact("events/fda/" + reach.from + "/" + reach.to, "No drug catalyst on the FDA calendar is dated to a day " + window + ".", "events", at));
+    const next = about === "drug" ? drugsAhead(fda.rows, reach.from).filter((r) => typeof r.t === "string" && !rows.includes(r) && (!reach.span || r.tgt.from <= reach.to)) : [];
+    for (const r of rows.concat(next).slice(0, ASK_TOOL.fda)) {
       const what = cleanLabel(r.cat, 40), drug = cleanLabel(r.drug, 60), ind = cleanLabel(r.ind, 60), stage = cleanLabel(r.st, 24);
       const when = r.tgt.p === "day" ? "dated " + r.tgt.from : PRECISION[r.tgt.p] && typeof r.tgt.to === "string" ? "dated within " + PRECISION[r.tgt.p] + " from " + r.tgt.from + " to " + r.tgt.to : null;
       if (!when) continue;
@@ -569,43 +586,106 @@ export function ledgerFacts(view) {
   return { facts, used: facts.length };
 }
 
+const CARDS = (t) => ["card:" + t, "card-x:" + t];
+const PRICED = (t) => [...CARDS(t), "strips", "universe"];
+
+const KEYS = Object.freeze({
+  flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), rank: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], tide: () => ["market"], sectors: () => ["breadth", "market"], reports: (c) => (c.ticker ? PRICED(c.ticker) : ["events", "universe"]), relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
+  name: (c) => (Object.hasOwn(SECTOR_FUND, c.ticker) ? [...PRICED(c.ticker), ...KEYS.sectors()] : PRICED(c.ticker)), vol: (c) => PRICED(c.ticker), move: (c) => PRICED(c.ticker), gamma: (c) => ["card:" + c.ticker, "strips"],
+  smile: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], odds: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], contract: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips", "alerts"],
+  rates: () => ["macro"], cross: () => ["macro", "strips", "card:SPY", "card:QQQ", "card:IWM"],
+  define: (c) => (c.ticker ? PRICED(c.ticker) : Object.hasOwn(MARKET_OWN, c.key || "") ? ["night"] : ["universe"]), compare: (c) => [...new Set([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])])].map((t) => "card:" + t).concat("relations", "strips", "universe"), pair: (c) => [...new Set([...c.tickers.slice(0, 2), "SPY"])].map((t) => "card:" + t),
+});
+
 export function toolKeys(plan) {
-  const keys = new Set();
-  for (const c of Array.isArray(plan) ? plan : []) {
-    if (c.name === "flagged") keys.add("alerts");
-    else if (c.name === "moves" || c.name === "screen" || c.name === "reports") keys.add("universe");
-    else if (c.name === "relations") keys.add("relations");
-    else if (c.name === "neuron") keys.add("neuron");
-    else if (c.name === "waterfall") keys.add("waterfall");
-    else if (c.name === "events") keys.add("events");
-    else if (c.name === "ledger") keys.add("ledger");
-  }
-  return [...keys].sort();
+  return [...new Set((Array.isArray(plan) ? plan : []).flatMap((c) => (c && Object.hasOwn(KEYS, c.name) ? KEYS[c.name](c) : [])))].sort();
 }
+
+const newest = (d) => overlayLive(d.universe, d.strips);
+
+function movesLook(d, c) {
+  const u = newest(d), live = u && u !== d.universe && !otherDay(c.when, sessionOf(u)) ? u : d.universe;
+  return { ...movesFacts(live, c, d), view: movesView(live, c, d) };
+}
+
+const THEME = Object.freeze({ GDX: "gold", GDXJ: "gold", GLD: "gold", IAU: "gold", SLV: "silver", SIL: "silver", SILJ: "silver", COPX: "copper", CPER: "copper" });
+
+export function standIn(ticker, { relations, universe, names = null }) {
+  const word = Object.hasOwn(THEME, ticker) ? THEME[ticker] : null, sector = Object.hasOwn(SECTOR_FUND, ticker) ? SECTOR_FUND[ticker] : null;
+  if (typeof relations !== "function" || !universe || !Array.isArray(universe.t) || (!word && !sector)) return null;
+  const mcap = columnOf(universe, "mcap") || [], size = new Map(universe.t.map((t, i) => [t, finite(mcap[i]) ? mcap[i] : 0])), largest = (list) => list.reduce((b, t) => (b === null || (size.get(t) || 0) > (size.get(b) || 0) ? t : b), null);
+  const read = (t) => { const r = relations(t); return r && r.status === "ok" ? r : null; };
+  if (sector) {
+    const si = Array.isArray(universe.sectors) ? universe.sectors.indexOf(sector) : -1, t = largest(universe.t.filter((x, i) => si >= 0 && Array.isArray(universe.sec) && universe.sec[i] === si && read(x)));
+    return t ? { ticker: t, asked: { t: ticker, word: sector } } : null;
+  }
+  const said = names && names.said instanceof Map ? names.said : new Map(), re = new RegExp(word, "i"), groups = new Map();
+  for (const t of universe.t) {
+    const r = re.test(said.get(t) || "") ? read(t) : null, id = r && r.group && r.group.members[0];
+    if (id) groups.set(id, (groups.get(id) || []).concat(t));
+  }
+  const best = [...groups.values()].reduce((b, g) => (!b || g.length > b.length ? g : b), null);
+  return best ? { ticker: largest(best), asked: { t: ticker, word } } : null;
+}
+
+function relationsLook(d, c) {
+  if (!d.relations) return { ...relationsFacts(null) };
+  const own = d.relations(c.ticker), sub = own && own.status === "absent" ? standIn(c.ticker, d) : null, rel = sub ? d.relations(sub.ticker) : own, out = relationsFacts(rel);
+  if (!sub) return { ...out, view: partnersView(rel, { ...d, beta: c.beta === true, beside: ARGS.ticker(c.beside) || null }) };
+  const say = c.ticker + " has no stored relations of its own, so " + sub.ticker + ", the largest " + sub.asked.word + " name that has them, was read.";
+  return { ...out, silence: undefined, facts: [fact("relations/for/" + c.ticker, say, "relations", rel.generatedAt, [c.ticker, sub.ticker]), ...out.facts], view: partnersView(rel, { ...d, asked: sub.asked, beta: c.beta === true }) };
+}
+
+const cardOf = (d, t) => (d.cards && d.cards.get(t)) || {};
+const ofCard = (look) => (d, c) => { const { card = null, cardX = null } = cardOf(d, c.ticker); return look(card, c, { universe: d.universe || null, strips: d.strips || null, quotes: d.quotes || null, alerts: d.alerts || null, night: d.night || null, now: finite(d.now) ? d.now : null, today: d.today || null, cardX }); };
+
+const orNone = (out) => (out.view || out.silence || !/^No(?:ne of| flagged window) /.test((out.facts[0] || {}).say || "") ? out : { ...out, silence: out.facts[0].say.replace(/ (?:for|in) the session of .*$/, ".") });
+
+function flaggedLook(d, c) {
+  if (!d.alerts) return { facts: [], used: 0, silence: "The session's flagged windows could not be read." };
+  if (!c.sector) return orNone({ ...flaggedFacts(d.alerts, c, d), view: flaggedView(d.alerts, c, d) });
+  const u = universeReady(d.universe) ? d.universe : null, si = u && Array.isArray(u.sectors) ? u.sectors.indexOf(c.sector) : -1;
+  if (si < 0) return { facts: [], used: 0, silence: "The nightly universe is not published, so no sector was read." };
+  const inside = new Set(u.t.filter((_, i) => u.sec[i] === si)), all = Array.isArray(d.alerts.rows) ? d.alerts.rows : [], record = { ...d.alerts, held: all.length, rows: all.filter((r) => r && inside.has(r.t)) };
+  return orNone({ ...flaggedFacts(record, c, d), view: flaggedView(record, c, d) });
+}
+
+const ranked = (d, c) => { const u = c.column === "chg" ? newest(d) : d.universe; return u && u !== d.universe && otherDay(c.when, sessionOf(u)) ? d.universe : u; };
+
+const RUN = Object.freeze({
+  flagged: flaggedLook,
+  moves: movesLook,
+  screen: (d, c) => ({ ...screenFacts(ranked(d, c), c, d), view: rankLook(ranked(d, c), c, d).view }),
+  rank: (d, c) => rankLook(ranked(d, c), c, { mark: c.ticker || null, now: d.now }),
+  tide: (d, c) => tideLook(d.market, c, d),
+  sectors: (d, c) => sectorsLook(d.breadth, d.market, c, d),
+  board: (d, c) => boardLook((d.boards && d.boards.get(c.side === "down" ? "short" : "long")) || null, c, d),
+  reports: (d, c) => (c.ticker ? ofCard(moveLook)(d, { ...c, report: true, dated: true }) : { ...reportsFacts(d.universe, c, { events: d.events || null }), view: reportsView(d.universe, c, { events: d.events || null, later: d.later }) }),
+  relations: relationsLook,
+  neuron: (d) => neuronFacts(d.neuron),
+  waterfall: (d, c) => waterfallFacts(d.waterfall, c, d.sel || null),
+  events: (d, c) => ({ ...eventsFacts(d.events, c, { today: d.today, now: d.now }), view: eventsView(d.events, c, { today: d.today, now: d.now }) }),
+  ledger: (d, c) => ({ ...ledgerFacts(d.ledger), view: ledgerView(d.ledger, c, d) }),
+  name: (d, c) => { const own = ofCard(nameLook)(d, c), sector = own.view || !Object.hasOwn(SECTOR_FUND, c.ticker) ? null : SECTOR_FUND[c.ticker], of = sector && sectorsLook(d.breadth, d.market, { sector, when: c.when || null }, d); return of && of.view ? of : own; }, vol: ofCard(volLook), smile: ofCard(smileLook), gamma: ofCard(gammaLook), odds: ofCard(oddsLook), contract: ofCard(contractLook), move: ofCard(moveLook), define: ofCard(defineLook),
+  rates: (d) => ratesLook(d.macro || null), cross: (d) => crossLook(d.macro || null, { cards: d.cards || null, strips: d.strips || null, now: finite(d.now) ? d.now : null }),
+  pair: (d, c) => pairLook(new Map([...c.tickers.slice(0, 2), "SPY"].map((t) => [t, cardOf(d, t).card || null])), c, d),
+  compare: (d, c) => compareLook(new Map([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])].map((t) => [t, cardOf(d, t).card || null])), c, d),
+});
 
 export function runTools(plan, data) {
   const d = data && typeof data === "object" ? data : {};
-  const facts = [];
-  const silences = [];
-  const ran = [];
+  const facts = [], silences = [], ran = [], views = [], seen = new Set(), ids = new Map();
+  const own = (id) => { const n = (ids.get(id) || 0) + 1; ids.set(id, n); return n < 2 ? id : id + "~" + n; };
   for (const c of Array.isArray(plan) ? plan : []) {
+    if (!c || !Object.hasOwn(RUN, c.name)) continue;
     let out;
-    if (c.name === "flagged") out = d.alerts ? flaggedFacts(d.alerts, c) : { facts: [], used: 0, silence: "The session's flagged windows could not be read." };
-    else if (c.name === "moves") out = movesFacts(d.universe, c);
-    else if (c.name === "screen") out = screenFacts(d.universe, c);
-    else if (c.name === "reports") out = reportsFacts(d.universe, c);
-    else if (c.name === "relations") out = relationsFacts(d.relations ? d.relations(c.ticker) : null);
-    else if (c.name === "neuron") out = neuronFacts(d.neuron);
-    else if (c.name === "waterfall") out = waterfallFacts(d.waterfall, c, d.sel || null);
-    else if (c.name === "events") out = eventsFacts(d.events, c, { today: d.today, now: d.now });
-    else if (c.name === "ledger") out = ledgerFacts(d.ledger);
-    else continue;
-    const seen = new Set(facts.map((f) => f.id));
-    for (const f of out.facts) if (!seen.has(f.id)) facts.push(f);
-    if (out.silence) silences.push({ tool: c.name, say: out.silence });
-    ran.push({ ...c, facts: out.facts.length });
+    try { out = RUN[c.name](d, c); } catch { out = { facts: [], silence: "A stored row was broken, so that part was not read.", broken: true }; }
+    for (const f of out.facts) if (!seen.has(f.id)) { seen.add(f.id); facts.push(f); }
+    if (out.silence && !silences.some((s) => s.say === out.silence)) silences.push({ tool: c.name, say: out.silence, ...(out.read ? { read: out.read } : {}) });
+    if (out.view) views.push({ ...out.view, id: own(c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : c.sector ? ":" + c.sector : c.name === "board" ? ":" + c.side : "")) });
+    ran.push({ ...c, facts: out.facts.length, ...(out.broken ? { broken: true } : {}) });
   }
-  return { facts, silences, ran };
+  return { facts, silences, ran, views };
 }
 
 const SESSION_RE = /\b(20\d{2})-(\d{2})-(\d{2})\b/;

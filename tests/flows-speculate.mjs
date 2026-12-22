@@ -38,7 +38,7 @@ const audit = (L) => {
     need(w && w[1].not && /\[target\]/.test(w[1].not.selector_matches) && /\[download\]/.test(w[1].not.selector_matches), `${kind} ${r.tag}: leaves a link to another window and a download alone`);
     need(["moderate", "conservative"].includes(r.eagerness), `${kind} ${r.tag}: waits for the reader's hand`);
     for (const p of w ? w[0].href_matches : []) {
-      need(p.startsWith("/flows/") || (kind === "prefetch" && ["/", "/lab/*", "/articles/*"].includes(p)), `${p}: inside Flows, or a page of the site whose document alone is fetched`);
+      need(p.startsWith("/flows/"), `${p}: inside Flows`);
       need(!NEVER.some((n) => n.startsWith(bare(p)) && p.endsWith("*") ? true : n === p), `${p}: not a page that must be asked for`);
     }
   }
@@ -50,8 +50,6 @@ const audit = (L) => {
   need(of("prefetch", "document").eagerness === "moderate", "its document alone is fetched on the hover");
   need(SPENDS.every((p) => of("prefetch", "document").where.and[0].href_matches.includes(p + "*")), "every spending page has its document fetched");
   need(!of("prefetch", "document").where.and[0].href_matches.some((p) => pages.includes(bare(p))), "no page is under both");
-  need(["/", "/lab/*", "/articles/*"].every((p) => of("prefetch", "document").where.and[0].href_matches.includes(p)), "the front page, the Lab and the articles have their documents fetched, from Flows as well");
-  need(["/", "/lab/", "/lab/ordinary-least-squares/", "/lab/review/", "/articles/"].every(L.siteAhead) && ["/flows/", "/flows/about/", "/api/me", "/auth/google", "/labs/", "/lab", "/assets/js/site.js", "/index.html"].every((p) => !L.siteAhead(p)), "the site's own pages carry the rules, and nothing else does");
   need(L.speculationHeader("545") === '"/assets/data/flows-speculation.json?v=545"', "the header is a quoted address");
   need(L.speculateOn({ FLOWS_SPECULATE: "on" }) === true && ["off", "", "yes", undefined, "o n"].every((v) => L.speculateOn({ FLOWS_SPECULATE: v }) === false) && L.speculateOn(null) === false, "one word turns it on");
   need(JSON.stringify(JSON.parse(L.speculationText())) === JSON.stringify(R) && L.speculationText().endsWith("}\n"), "the file is the rules");
@@ -65,7 +63,7 @@ for (const p of LEAF.PREPARED) {
   const r = await get(p);
   ok(r && r.status === 200 && r.headers.get("Speculation-Rules") === `"${LEAF.SPECULATION_FILE}?v=${ASSET_VERSION}"`, `${p}: a member's page exists and carries the rules`);
 }
-for (const p of LEAF.FETCHED.filter((x) => !LEAF.SITE.includes(x))) ok((await get(bare(p), { owner: true })).status === 200, `${p}: exists`);
+for (const p of LEAF.FETCHED) ok((await get(bare(p), { owner: true })).status === 200, `${p}: exists`);
 const none = async (address, o, msg) => { const r = await get(address, o); ok(r && r.headers.get("Speculation-Rules") === null, msg); };
 await none("/flows/", { user: null }, "the sign-in page carries no rules");
 await none("/flows/about/", {}, "nor does a public page");
@@ -74,13 +72,6 @@ await none("/flows/", { env: { FLOWS_SPECULATE: "off" } }, "nor any page with th
 await none("/flows/", { env: { FLOWS_SPECULATE: undefined } }, "nor with the switch unset");
 await none("/flows/", { env: { FLOWS_DESIGN: "1" } }, "nor the old design, which has no guard for a changed sidebar");
 ok(Object.keys(FIRST_READS).length >= 6 && !Object.values(FIRST_READS).flat().some((a) => /\/(chain|strategy|live|tape|dossier|now)\b/.test(String(a))), "a prepared page's first reads spend nothing on the feed");
-
-const WORKER = (await import("../worker.js")).default;
-const site = async (address, { env = {}, type = "text/html; charset=utf-8", status = 200, method = "GET" } = {}) => WORKER.fetch(new Request(new URL(address, "https://anilkaya.org"), { method }), { ...vars, ...env, ASSETS: { fetch: async () => new Response(method === "HEAD" ? null : "<!doctype html><title>x</title>", { status, headers: { "Content-Type": type } }) } }, { waitUntil() {}, passThroughOnException() {} });
-const told = async (address, o) => (await site(address, o)).headers.get("Speculation-Rules");
-for (const p of ["/", "/lab/", "/lab/placement/", "/lab/projects/factor-pricing-lab/", "/articles/"]) eq(await told(p), LEAF.speculationHeader(ASSET_VERSION), `${p}: the Worker sends the rules with a page of the site`);
-eq(await told("/lab/", { method: "HEAD" }), LEAF.speculationHeader(ASSET_VERSION), "a HEAD says what the GET says");
-for (const [address, o, msg] of [["/nothing-here/", { status: 404 }, "a missing address carries none"], ["/lab/nothing-here/", { status: 404 }, "nor one under the Lab"], ["/robots.txt", { type: "text/plain" }, "nor a file that is no page"], ["/lab/", { env: { FLOWS_SPECULATE: "off" } }, "nor any page with the switch off"], ["/lab/", { env: { FLOWS_SPECULATE: undefined } }, "nor with the switch unset"], ["/lab/course?m=ols", {}, "nor a redirect"]]) eq(await told(address, o), null, msg);
 
 const KIT = read("assets/js/flows-lux.js");
 const guardOf = (src) => { const i = src.indexOf("if (document.prerendering) {"), j = src.indexOf("\n  }\n", i); assert.ok(i > 0 && j > i, "the kit holds the guard"); return src.slice(i, j + 4); };
@@ -112,12 +103,10 @@ for (const [name, from, to] of [
   ["any word turns it on", '=== "on"', '!== "off"'],
   ["all of Flows prepared", '  "/flows/", "/flows/long/"', '  "/flows/*", "/flows/long/"'],
   ["the desk's document not fetched", '"/flows/desk/*", ', ""],
-  ["the Lab's documents not fetched", '["/", "/lab/*", "/articles/*"]', '["/", "/articles/*"]'],
-  ["the whole site named, Flows' sign-in and all", '["/", "/lab/*", "/articles/*"]', '["/*"]'],
 ]) ok(audit(await loadMutated(file, [[from, to]])).length > 0, `planted: ${name}`);
 for (const [name, from, to] of [
   ["a pinned rail forgotten", "fn_rail|", ""], ["always loaded again", "kept() !== then", "true"], ["never loaded again", "kept() !== then", "false"],
   ["any cookie loads the page again", "/^(fn_rail|fx_side|fx_snow)=/.test(c)", "true"], ["order read as a change", ".sort()", ""],
 ]) { assert.ok(GUARD.split(from).length === 2, `the plant applies: ${name}`); ok(guard(GUARD.replace(from, () => to)).length > 0, `planted: ${name}`); }
 
-console.log(`✓ flows-speculate: ${checks} assertions — which pages a browser may prepare and when, the file against its module, the header on a member's page and on the site's own pages, and the guard for a changed shell, with 15 planted wrong builds`);
+console.log(`✓ flows-speculate: ${checks} assertions — which pages a browser may prepare and when, the file against its module, the header on a member's page alone, and the guard for a changed shell, with 13 planted wrong builds`);

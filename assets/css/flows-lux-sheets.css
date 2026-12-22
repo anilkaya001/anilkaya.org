@@ -17,7 +17,7 @@
 .flows-body[data-lux="1"] .ls-ph h3 { margin: 0; color: var(--label-1); font: var(--lx-f-title); font-size: 13px; }
 .flows-body[data-lux="1"] .ls-ph > span { color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .ls-ph > .ui-seg { margin-left: auto; }
-.flows-body[data-lux="1"] .ls-none, .flows-body[data-lux="1"] .ls-wait, .flows-body[data-lux="1"] .ls-key { margin: 0; color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .ls-none, .flows-body[data-lux="1"] .ls-key { margin: 0; color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .ls svg:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--lx-r-cell); }
 .flows-body[data-lux="1"] .ls-cross { fill: none; stroke: var(--label-2); stroke-width: 1; stroke-dasharray: 1 3; }
 .flows-body[data-lux="1"] .ls-spot { fill: none; stroke: var(--white-hot); stroke-width: 1; stroke-opacity: 0.55; }
@@ -141,9 +141,7 @@
 .flows-body[data-lux="1"] .ls-kin a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .flows-body[data-lux="1"] .ls-kin i { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--white) calc(var(--w) * 100%), var(--fill-1) 0); }
 .flows-body[data-lux="1"] .ls-kin b { color: var(--label-2); font: var(--lx-f-label); text-align: right; font-variant-numeric: tabular-nums; }
-.flows-body[data-lux="1"] .ls-none .ui-more { margin-left: 10px; }
-.flows-body[data-lux="1"] .ls-load { min-height: 200px; }
-.flows-body[data-lux="1"] .ls-load .ui-defer ~ .ls-wait { display: none; }
+.flows-body[data-lux="1"] .ls-none .ui-btn { margin-left: 10px; }
 
 .flows-body[data-lux="1"] .ls-net { position: relative; height: calc(var(--sr) - 262px); min-height: 280px; }
 .flows-body[data-lux="1"] .ls-net[data-list] { display: grid; gap: 14px; height: auto; min-height: 0; }
@@ -214,10 +212,6 @@
 .flows-body[data-lux="1"] .vm-ramp:not(.is-skew) i { background: linear-gradient(90deg, var(--vm-cool), var(--vol-3), var(--vm-warm)); }
 .flows-body[data-lux="1"] .vm[data-ink="level"] .vm-c { fill: color-mix(in oklab, var(--vm-warm) clamp(0%, calc((var(--t) - 0.5) * 200%), 100%), color-mix(in oklab, var(--vol-3) clamp(0%, calc(var(--t) * 200%), 100%), var(--vm-cool))); }
 .flows-body[data-lux="1"] .vm-h-now { fill: var(--white-hot); }
-.flows-body[data-lux="1"] .vm-wk { stroke: var(--white-hot); stroke-opacity: 0.5; }
-.flows-body[data-lux="1"] .vm-smile-c { stroke: var(--white-hot); stroke-width: 1.5; }
-.flows-body[data-lux="1"] .vm-svg .vm-smile-t { fill: var(--label-2); }
-.flows-body[data-lux="1"] .vm-key.is-quote i { background: var(--white-hot); opacity: 0.5; }
 .flows-body[data-lux="1"] .vm-tiles { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0 18px; padding-top: 8px; box-shadow: inset 0 1px 0 var(--sep); }
 .flows-body[data-lux="1"] .vm-tile { gap: 4px; padding: 0; border: 0; border-radius: 0; }
 .flows-body[data-lux="1"] .vm-tile dt { font: var(--lx-f-micro); letter-spacing: 0; }

@@ -6,8 +6,7 @@ export const PREPARED = Object.freeze([
   "/flows/moves/", "/flows/positioning/", "/flows/political/", "/flows/rotation/", "/flows/ledger/",
 ]);
 export const NAMED = Object.freeze(["/flows/ticker/*"]);
-export const SITE = Object.freeze(["/", "/lab/*", "/articles/*"]);
-export const FETCHED = Object.freeze(["/flows/ticker/*", "/flows/strategy/*", "/flows/desk/*", "/flows/flowlab/*", "/flows/waterfall/*", ...SITE]);
+export const FETCHED = Object.freeze(["/flows/ticker/*", "/flows/strategy/*", "/flows/desk/*", "/flows/flowlab/*", "/flows/waterfall/*"]);
 
 const where = (paths) => ({ and: [{ href_matches: [...paths] }, { not: { selector_matches: "[target], [download]" } }] });
 
@@ -21,5 +20,4 @@ export const speculationRules = () => ({
 
 export const speculationText = () => JSON.stringify(speculationRules(), null, 2) + "\n";
 export const speculateOn = (env) => String((env && env.FLOWS_SPECULATE) || "").trim().toLowerCase() === "on";
-export const siteAhead = (path) => SITE.some((p) => (p.endsWith("*") ? path.startsWith(p.slice(0, -1)) : path === p));
 export const speculationHeader = (version) => `"${SPECULATION_FILE}?v=${version}"`;

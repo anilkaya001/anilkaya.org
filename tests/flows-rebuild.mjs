@@ -4,8 +4,7 @@ import { readFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { buildRelations, RELATIONS } from "../shared/flows-relations.js";
-import { buildSplit, splitOf } from "../shared/flows-attrib.js";
-import { SPLIT_FUNDS, cardBars, cardIndustry, universeNames } from "../scripts/flows-legs/relations.mjs";
+import { cardBars, universeNames } from "../scripts/flows-legs/relations.mjs";
 import { REBUILD_PRODUCTS, REBUILD_WIDTH, rebuild, rebuildRelations } from "../scripts/flows-rebuild.mjs";
 import { makeWorld, SESSION } from "./lib/relations-world.mjs";
 import { loadMutated, ROOT } from "./truth/mutants.mjs";
@@ -54,8 +53,7 @@ const expected = (world, { drop = [], session = SESSION } = {}) => {
   const out = buildRelations({ sessionDate: session, generatedAt: NOW, market: world.input.market, universe: world.input.names.length + 1, names: world.input.names.map((n) => (drop.includes(n.t) ? { ...n, bars: [], breaks: [] } : n)) });
   return { out, names };
 };
-const strip = (payload) => { const { split, ...rest } = payload, { reads, ...basis } = payload.basis; return { ...rest, basis }; };
-const FUNDS = SPLIT_FUNDS.map((f) => f.t);
+const strip = (payload) => { const { reads, ...basis } = payload.basis; return { ...payload, basis }; };
 
 const realFetch = globalThis.fetch;
 let fetched = 0;
@@ -74,33 +72,13 @@ globalThis.fetch = async () => { fetched++; throw new Error("the rebuild must no
   eq(h.wrote[0][1].basis.reads, { inHand: WORLD.input.names.length + 1, read: 0, failed: 0, left: 0 }, "every name's bars were in hand and none was read from the feed");
   eq(h.wrote[0][1].generatedAt, NOW, "the payload is stamped by the injected clock");
   eq(h.wrote[0][1].sessionDate, SESSION, "and dated by the stored universe's session");
-  const wantKeys = ["universe", "meta", "relations", "card:" + RELATIONS.MARKET, ...WORLD.input.names.map((n) => "card:" + n.t)];
-  eq([...h.seen].sort(), [...wantKeys, ...FUNDS.map((t) => "card:" + t)].sort(), "THE READS ARE the universe, the run record, the last relations row and one card a name, the market fund's and the metals and index funds' among them, each once");
-  eq(h.seen.slice(0, 3), ["universe", "meta", "relations"], "the universe, the run record and the last row are read before any card");
+  const wantKeys = ["universe", "meta", "card:" + RELATIONS.MARKET, ...WORLD.input.names.map((n) => "card:" + n.t)];
+  eq([...h.seen].sort(), [...wantKeys].sort(), "THE READS ARE the universe, the run record and one card a name, the market fund's among them, each once");
+  eq(h.seen.slice(0, 2), ["universe", "meta"], "the universe and the run record are read before any card");
   ok(h.peak() <= REBUILD_WIDTH && h.peak() > 1, `at most ${REBUILD_WIDTH} reads are in flight at once (${h.peak()})`);
-  eq(got.cards, { session: wantKeys.length - 3, older: 0, absent: 0, failed: 0 }, "the card tally counts every name's card as the session's, and no fund's");
-  eq(h.wrote[0][1].split, buildSplit({ payload: want, market: WORLD.input.market, names: WORLD.input.names }), "the split is the attribution leaf's own on the same bars");
-  ok(h.wrote[0][1].split.by.filter((v) => v === 1).length === want.groups.filter((g) => g.m.length > 3).reduce((a, g) => a + g.m.length, 0) && h.wrote[0][1].split.more.t.length === 0, "every grouped name is split against its group, and with no fund's card there is no fund in it");
+  eq(got.cards, { session: wantKeys.length - 2, older: 0, absent: 0, failed: 0 }, "the card tally counts every card as the session's");
   ok(/cards: \d+ of the session, 0 older, 0 without bars$/.test(got.line) && /pair\(s\) held of/.test(got.line), `the line says what was related and from which cards: ${got.line.trim()}`);
   eq(fetched, 0, "no connection is opened: the feed is never read");
-}
-
-{
-  const rows = storeOf(WORLD), first = harness(rows), member = WORLD.input.names[0].t;
-  await rebuildRelations(first.deps);
-  const last = first.wrote[0][1], line = last.t.map((t) => (t.startsWith("SYG0") ? 0 : -1));
-  rows.set("relations", { ...last, split: { ...last.split, inds: ["Semiconductors"], ind: line } });
-  for (const [k, f] of SPLIT_FUNDS.entries()) rows.set("card:" + f.t, cardOf(f.t, WORLD.input.names[k].bars.map((b, i) => ({ d: b.d, c: b.c * (1 + 0.004 * ((i * (k + 3)) % 7)) }))));
-  const h = harness(rows);
-  await rebuildRelations(h.deps);
-  const got = h.wrote[0][1], view = splitOf(got, member);
-  ok(got.split.inds.join() === "Semiconductors" && view.by === "group" && view.label === "Semiconductors", "A NAME KEEPS ITS LINE OF BUSINESS: a rebuild reads no companion record, so it takes the lines the last row holds");
-  eq(got.split.more.t, FUNDS, "the metals and index funds are fitted from their own cards");
-  ok(!got.t.some((t) => FUNDS.includes(t)) && got.basis.names === last.basis.names, "and enter no pair and no group");
-  eq(strip(got), strip(last), "so nothing else in the payload moves");
-  const broken = harness(rows, { fail: new Set(["relations", "card:GLD"]) });
-  eq((await rebuildRelations(broken.deps)).state, "published", "a last row or a fund's card that cannot be read does not stop the rebuild");
-  ok(broken.wrote[0][1].split.inds.length === 0 && !broken.wrote[0][1].split.more.t.includes("GLD") && broken.wrote[0][1].split.more.t.length === FUNDS.length - 1, "it is written without the lines and without that fund");
 }
 
 {
@@ -108,7 +86,7 @@ globalThis.fetch = async () => { fetched++; throw new Error("the rebuild must no
   const h = harness(rows);
   await assert.rejects(rebuildRelations(h.deps), /universe is for 2026-11-27 and the run record for 2026-11-26: a nightly is in progress or did not finish/, "a universe newer than the run record refuses"); checks++;
   eq(h.wrote, [], "and writes nothing");
-  eq(h.seen, ["universe", "meta"], "and reads nothing else");
+  eq(h.seen, ["universe", "meta"], "and reads no card");
 }
 
 for (const [name, mutate, re] of [
@@ -184,9 +162,8 @@ for (const [name, mutate, re] of [
   eq(universeNames({ t: ["AA", "", "BB", 7, "CC"], sectors: ["One", "Two"], sec: [1, 0, -1, 0, 9] }), [{ t: "AA", sector: "Two" }, { t: "BB", sector: null }, { t: "CC", sector: null }],
     "a universe row is its name and its sector by index; no index, or one past the list, is no sector");
   eq(universeNames(null), [], "an unreadable universe names nobody");
-  eq([{ dx: { parts: { profile: { x: { industry: "BANKS - DIVERSIFIED" } } } } }, { dx: { parts: { profile: { x: { ok: false } } } } }, { dx: null }, null].map(cardIndustry), ["Banks", null, null, null], "a line of business is read off the companion record's profile, or is absent");
   const stage = text("scripts/flows-nightly/sections/relations.mjs");
-  ok(/import \{ cardBars, cardIndustry, reactsOf, runRelations \} from "\.\.\/\.\.\/flows-legs\/relations\.mjs";/.test(stage) && !/function cardBars/.test(stage), "THE NIGHTLY STAGE AND THE REBUILD READ A CARD'S BARS THROUGH ONE FUNCTION");
+  ok(/import \{ cardBars, runRelations \} from "\.\.\/\.\.\/flows-legs\/relations\.mjs";/.test(stage) && !/function cardBars/.test(stage), "THE NIGHTLY STAGE AND THE REBUILD READ A CARD'S BARS THROUGH ONE FUNCTION");
 }
 
 {
@@ -304,7 +281,7 @@ globalThis.fetch = realFetch;
     eq(posted.map((p) => p[0]), ["relations"], "it posts one key through the store's own door");
     eq(posted[0][1].status, "ok", "an ok payload");
     eq(posted[0][1].basis.names, expected(WORLD).out.basis.names, "relating the names the leaf relates");
-    eq(asked.length, WORLD.input.names.length + 4 + FUNDS.length, "after one GET for the universe, the run record, the last row, each name's card and each fund's");
+    eq(asked.length, WORLD.input.names.length + 3, "after one GET for the universe, the run record and each card");
     ok(/relations: \d+ of \d+ name\(s\)/.test(good.out), "and prints the stage's own line");
     const before = posted.length;
     const bad = await run(["cards"]);

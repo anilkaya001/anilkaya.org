@@ -1,5 +1,3 @@
-import { ALONE } from "../lib/alone-pages.mjs";
-
 export const PAGES = Object.freeze([
   { id: "home", url: "/flows/", as: "member" },
   { id: "bullish", url: "/flows/long/", as: "member" },
@@ -8,6 +6,7 @@ export const PAGES = Object.freeze([
   { id: "market", url: "/flows/market/", as: "member" },
   { id: "moves", url: "/flows/moves/", as: "member" },
   { id: "rotation", url: "/flows/rotation/", as: "member" },
+  { id: "work", url: "/flows/work/", as: "member" },
   { id: "unusual", url: "/flows/unusual/", as: "member" },
   { id: "flowlab", url: "/flows/flowlab/", as: "member" },
   { id: "ledger", url: "/flows/ledger/", as: "member" },
@@ -18,7 +17,6 @@ export const PAGES = Object.freeze([
   { id: "ticker", url: "/flows/ticker/?t=AAPL", as: "member" },
   { id: "atlas", url: "/flows/atlas/", as: "member" },
   { id: "strategy", url: "/flows/strategy/?t=AAPL", as: "member", feed: true },
-  ...ALONE.map((p) => ({ id: p.key, url: p.path + (p.asks ? "?t=NVDA" : ""), as: "member" })),
   { id: "desk", url: "/flows/desk/", as: "member", feed: true },
   { id: "status", url: "/flows/status/", as: "owner" },
   { id: "about", url: "/flows/about/", as: null },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { ORIGIN, SIZES, SKY, carriesPages, openShell, quiet, NO_SKY } from "./lib/shell-world.mjs";
-import { barFaults, barRead, dialogFaults, dialogRead, popFaults, popRead, stripFaults, stripRead } from "./lib/shell-audit.mjs";
+import { barFaults, barRead, dialogFaults, dialogRead, popFaults, popRead } from "./lib/shell-audit.mjs";
 import { low, measureText } from "./lib/glass-world.mjs";
 import { launch, walking } from "./lib/browser.mjs";
 
@@ -38,17 +38,6 @@ const OVER = [
   { id: "a pane's info button", on: "dwt", path: "/flows/", at: 'main button.lx-meta[aria-controls="fxPop"]:not([data-bare])', pop: true },
 ];
 
-const markRead = () => {
-  const ink = (e) => { const r = e.getBoundingClientRect(), b = parseFloat(getComputedStyle(e, "::before").width), l = r.left + (r.width - b) / 2; return { l: l + b * 0.27, r: l + b * 0.733, y: (r.top + r.bottom) / 2 }; };
-  const btn = document.getElementById("fxSideBtn"), cs = getComputedStyle(btn), be = getComputedStyle(btn, "::before"), t = document.createRange(), side = document.querySelector(".fx-side-h .fx-mark");
-  t.selectNodeContents(document.querySelector("h1"));
-  return {
-    bare: cs.backgroundColor === "rgba(0, 0, 0, 0)" && cs.backgroundImage === "none" && cs.boxShadow === "none" && cs.borderTopWidth === "0px",
-    drawn: /^url\("data:image\/svg\+xml/.test(be.maskImage) && be.backgroundImage.includes("gradient"),
-    mark: ink(btn), title: t.getBoundingClientRect().left, line: Math.abs((t.getBoundingClientRect().top + t.getBoundingClientRect().bottom) / 2 - ink(btn).y) < 12, gutter: parseFloat(getComputedStyle(document.body).getPropertyValue("--gutter")), side: side && side.getClientRects().length ? ink(side) : null,
-  };
-};
-
 async function overlays(browser, size, { patch = null, only = null } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };
   const touch = size === "m" || size === "t";
@@ -62,15 +51,11 @@ async function overlays(browser, size, { patch = null, only = null } = {}) {
       const { page } = h;
       const say = (m) => `${o.id} at ${size}: ${m}`;
       let from = null;
-      const m = o.rail ? await page.evaluate(markRead) : null;
       try { from = await press(page, o.at, touch); } catch (e) { need(false, say("it cannot be pressed: " + String(e.message).split("\n")[0])); continue; }
       if (o.rail) {
         need(await until(page, () => document.body.classList.contains("has-side-open") && document.querySelector(".fx-side").getBoundingClientRect().left > -1), say("it does not open"));
         const r = await page.evaluate(() => { const q = document.querySelector(".fx-side").getBoundingClientRect(), m = document.getElementById("flowsMain"); return { l: q.left, r: q.right, t: q.top, b: q.bottom, vw: innerWidth, vh: innerHeight, inert: Boolean(m.closest("[inert]") || m.inert), here: document.querySelectorAll('.flows-rail a[aria-current="page"]').length }; });
         need(size === "m" ? Math.abs(r.l) < 1 && Math.abs(r.r - r.vw) < 1 && Math.abs(r.b - r.vh) < 1 : r.l >= -1 && r.l <= 9 && r.t <= 9 && r.b >= r.vh - 9, say(`it does not stand on its edge (${JSON.stringify(r)})`));
-        need(m.bare && m.drawn, say("the mark stands in a box, or is not drawn"));
-        need(Math.abs(m.mark.l - m.gutter) < 1 && (m.line ? m.title - m.mark.r >= 12 && m.title - m.mark.r <= 18 : Math.abs(m.title - m.gutter) < 1), say(`the mark is off the page's edge or its title (${JSON.stringify(m)})`));
-        if (size !== "m") { const s = await page.evaluate(markRead); need(s.side && Math.abs(s.side.l - m.mark.l) < 1 && Math.abs(s.side.y - m.mark.y) < 1, say(`the mark moves as the rail opens (${JSON.stringify(s.side)} against ${JSON.stringify(m.mark)})`)); }
         need(r.inert, say("the page behind still answers"));
         need(r.here === 1, say(`${r.here} entries say they are this page`));
         need(await focusIn(page, ".fx-side"), say("the keyboard is left outside"));
@@ -176,7 +161,6 @@ async function dialogs(browser, size, { patch = null, list = DIALOGS } = {}) {
     if (!(await until(page, () => Boolean(document.querySelector("dialog[open]"))))) { need(false, say("no dialog opens")); continue; }
     opened++;
     for (const f of await calm(page, dialogRead, dialogFaults)) need(false, say(f));
-    if (size === "m") for (const f of stripFaults(await page.evaluate(stripRead, ["dialog[open]"]))) need(false, say(f));
     for (const f of await faint(page, "dialog[open]")) need(false, say(f));
     need(true, "");
     const ring = await page.evaluate(() => { const a = document.activeElement, s = a && getComputedStyle(a); return s && s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0 ? a.tagName + "." + a.className : ""; });
@@ -218,7 +202,7 @@ const WATCH = `(() => {
 
 const LEAVES = { d: "/flows/long/", m: "/flows/#page=names" };
 
-async function travel(browser, size, { patch = null, motion = true, tries = 2 } = {}) {
+async function travel(browser, size, { patch = null, motion = true, tries = size === "m" ? 12 : 3 } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(`from a row to its page at ${size}: ${msg}`); };
   const { page, ctx, errors } = await openShell(browser, LEAVES[size], { size, patch, motion, wait: false, mobile: false });
   try {
@@ -333,11 +317,8 @@ const WRONG = {
     ["a strip of page beside the phone's sheet", "m", PILL, { [LUX]: [[":is(.ui-pop, .ui-pop:has(.lx-panel)) { inset: auto 0 0; width: 100%;", ".ui-pop { inset: auto 0 0; width: 100%;"]] }],
     ["a popover's words at a fifth of full ink", "d", PILL, { [LUX]: [[".ui-pop { width: min(348px, calc(100vw - 24px));", ".ui-pop { --label-1: var(--label-4); --label-2: var(--label-4); --label-3: var(--label-4); width: min(348px, calc(100vw - 24px));"]] }],
     ["the keyboard lost when a popover closes", "d", PILL, { [UI]: [["if (lost && a.isConnected)", "if (false)"]] }],
-    ["the mark in its tile again", "d", RAIL, { [LUX]: [["border-radius: var(--lx-r-ctl); background: none; box-shadow: none; -webkit-backdrop-filter: none;", "border-radius: var(--lx-r-ctl); background: var(--lx-tile); box-shadow: inset 0 0 0 1px var(--sep-strong); -webkit-backdrop-filter: none;"]] }],
-    ["the mark away from the page's edge", "d", RAIL, { [LUX]: [["#fxSideBtn { margin-left: calc((var(--eps-box) - var(--eps-at, 32px)) / 2 - var(--eps-box) * 0.27); }", "#fxSideBtn { margin-left: 0; }"]] }],
-    ["the rail's mark in another place", "d", RAIL, { [LUX]: [["margin-inline: calc(var(--eps-box) * -0.27) -6px; }", "margin-inline: 0 -6px; }"]] }],
     ["the page behind the rail still answers", "d", RAIL, { [UI]: [["for (const n of behind) n.inert = body.fxDrawer = modal;", "body.fxDrawer = modal;"]] }],
-    ["the rail opens again under a still pointer", "d", RAIL, { [GLASS]: [["if (at(e)) return;", ""]] }],
+    ["the rail opens again under a still pointer", "d", RAIL, { [GLASS]: [["if (at(e) === spot) return;", ""]] }],
     ["Escape leaves the rail open", "m", RAIL, { [UI]: [['if (e.key === "Escape") closeDrawer(true, true);', ""]] }],
     ["the cross off the title's line", "d", LIST, { [MEMBERS]: [[".fm-h { gap: 10px; min-height: 20px; padding: var(--dg-t) var(--dg-x) 10px; border: 0; }", ".fm-h { gap: 10px; min-height: 20px; padding: var(--dg-t) var(--dg-x) 10px; border: 0; align-items: flex-start; } .flows-body[data-lux=\"1\"] .fm-h > :last-child { position: relative; top: 12px; }"]] }],
     ["a cross too small for a finger", "t", LIST, { [MEMBERS]: [[".fm-x { width: 44px; height: 44px; margin: -12px -12px -12px 0; }", ".fm-x { width: 28px; height: 28px; margin: -4px -7px -4px 0; }"]] }],
@@ -353,10 +334,9 @@ const WRONG = {
     ["the bar's room is taken as a fixed 120 px", ["/flows/market/", "/flows/moves/"], ["d"], { [LUX]: [["{ --bar-end: 436px;", "{ --bar-end: 120px;"]], [KIT]: [["if (end > 0 && end !== held)", "if (false)"]] }],
     ["Status's tabs over the bar's controls", ["/flows/status/"], ["d"], { [LUX]: [["margin: 6px var(--bar-r) 0 0; }", "margin: 6px 0 0; }"]] }],
     ["the bar's controls too small for a finger", ["/flows/long/"], ["m"], { [LUX]: [["::after { content: \"\"; position: absolute; inset: calc((100% - 44px) / 2) -2px; }", "::after { content: none; } .flows-body[data-lux=\"1\"][data-flows-page] .fx-bar.fx-bar > :is(.fx-search, .ui-fresh) { height: 30px; min-height: 0; }"]] }],
-    ["a long title over the phone's controls", ["/flows/ledger/"], ["m"], { [LUX]: [['.fx-mem[data-member-open="since"] { display: none; }', '.fx-mem[data-member-open="since"] { display: flex; }'], ["max-width: calc(100vw - max(var(--gutter), var(--safe-l)) - var(--eps-w) - var(--bar-end)); overflow: hidden;", "max-width: none; overflow: visible;"]] }],
+    ["a long title over the phone's controls", ["/flows/ledger/"], ["m"], { [LUX]: [['.fx-mem[data-member-open="since"] { display: none; }', '.fx-mem[data-member-open="since"] { display: flex; }'], ["max-width: calc(100vw - 62px - var(--bar-end)); overflow: hidden;", "max-width: none; overflow: visible;"]] }],
   ],
   travel: [
-    ["the leave to move is left to a sheet that arrives late", { html: [["{ @view-transition { navigation: auto; } }", "{ }"]] }],
     ["no row is named", { [KIT]: [['    opened.dataset.lxOpen = "1";', ""]] }],
     ["the bar takes part in the cross-fade", { [LUX]: [["{ view-transition-name: lx-bar; }", "{ view-transition-name: none; }"]] }],
   ],

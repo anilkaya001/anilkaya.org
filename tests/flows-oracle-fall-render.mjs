@@ -40,7 +40,7 @@ const SAY = "1 call print on SYO001 for Dec 19 drew $40K, bought on the ask side
 const NOTE = "One call print on SYO001 drew $40.0K, bought on the ask side; the prints alone do not show whether the buyer holds the stock.";
 
 const docOf = () => PAGES.flowsDocument({ title: "Unusual", description: "x", active: "unusual", username: "test", body: BODY, chrome: false, scripts: ["/fx/fake-rt.js"] });
-const pageOf = ({ link = true } = {}) => PAGES.oracleShell(link ? PAGES.railNav(docOf(), { waterfall: true }, "unusual") : docOf(), "on", "unusual");
+const pageOf = ({ link = true } = {}) => PAGES.oracleShell(link ? PAGES.fallNav(docOf(), true, "unusual") : docOf(), "on", "unusual");
 
 const stateOf = (page) => page.evaluate(() => ({
   connects: window.__connects, signals: window.__signals.length, said: document.querySelector("#fxOracle [role=status]").textContent,

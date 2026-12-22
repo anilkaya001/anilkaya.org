@@ -50,8 +50,6 @@ for (const p of PRODUCTS.filter((x) => x.family === "dated")) {
 ok(!productOf(`board:watch:${DAY}`) && !INGEST_VIEW_KEY_RE.test(`board:watch:${DAY}`), "a dated watch board is nobody's");
 eq([...NAME_KINDS, "oracle", "quotes", "logo"], INGEST_LIST_KINDS.slice(), "the door lists the name products, the Oracle rows that follow a name's card, the quotes read before the close and the stored logos");
 ok(productOf("quotes:NVDA") === productById("quotes") && tickerOfKey("quotes:NVDA") === "NVDA" && ingestKeyParts("quotes:NVDA").valid && productById("quotes").targetByMin === null, "the pre-close quotes are keyed by a ticker the door accepts and are due before the close, not after it");
-ok(productOf("quotes-prev:NVDA") === productById("quotes-prev") && tickerOfKey("quotes-prev:NVDA") === "NVDA" && productById("quotes-prev").exec === "store" && productById("quotes-prev").capBytes === productById("quotes").capBytes &&
-  !ingestKeyParts("quotes-prev:NVDA").valid && !INGEST_LIST_KINDS.includes("quotes-prev"), "the session before is a registered copy that only the store writes: the door refuses the key and lists none");
 ok(NAME_KINDS.every((k) => productOf(k + ":NVDA") === productById(k) && tickerOfKey(k + ":NVDA") === "NVDA" && ingestKeyParts(k + ":NVDA").valid), "and each is keyed by a ticker the door accepts");
 ok(productOf("card:nvda") === null && productOf("card:") === null && productOf("card:TOOLONGTICKER") === null && tickerOfKey("meta") === null, "a key with no valid ticker is nobody's");
 ok(READY_KEYS.every((k) => GLOBAL_KEYS.includes(k)), "every key readiness reads is a registered global");
@@ -77,13 +75,11 @@ eq(NIGHTLY_SWITCHED.filter((k) => GLOBAL_KEYS.includes(k)), NIGHTLY_SWITCHED, "t
 eq(NIGHTLY_SWITCHED.filter((k) => keys.has(k)), [], "the shared emit runs with FLOWS_EVENTRISK_NIGHTLY off and writes no event-risk key; flows-er-nightly holds the on run");
 const OWN_LEG = ["names"];
 eq(OWN_LEG.filter((k) => GLOBAL_KEYS.includes(k) && productById(k).cadence === "weekly" && !keys.has(k)), OWN_LEG, "the list of names is a registered weekly global that the nightly never writes: the identity leg does, and flows-identity holds its dry run");
-const KEPT = ["universe-prev"];
-eq(KEPT.filter((k) => GLOBAL_KEYS.includes(k) && productById(k).cadence === "previous" && !keys.has(k)), KEPT, "the universe of the night before is what the store held, so a dry run over an empty store writes none; flows-screen-night holds the keeping");
-eq(GLOBAL_KEYS.filter((k) => !keys.has(k) && !NIGHTLY_SWITCHED.includes(k) && !OWN_LEG.includes(k) && !KEPT.includes(k)), [], "AND EVERY OTHER REGISTERED GLOBAL IS WRITTEN BY IT");
+eq(GLOBAL_KEYS.filter((k) => !keys.has(k) && !NIGHTLY_SWITCHED.includes(k) && !OWN_LEG.includes(k)), [], "AND EVERY OTHER REGISTERED GLOBAL IS WRITTEN BY IT");
 for (const k of emitted) ok(productOf(k) !== null, `${k}: registered`);
 const byFamily = { global: 0, dated: 0, name: 0, live: 0 };
 for (const k of emitted) byFamily[productOf(k).family]++;
-ok(byFamily.global === GLOBAL_KEYS.length - NIGHTLY_SWITCHED.length - OWN_LEG.length - KEPT.length && byFamily.dated >= 4 && byFamily.name >= 400 && byFamily.live >= 8, "the families are all present in it: " + JSON.stringify(byFamily));
+ok(byFamily.global === GLOBAL_KEYS.length - NIGHTLY_SWITCHED.length - OWN_LEG.length && byFamily.dated >= 4 && byFamily.name >= 400 && byFamily.live >= 8, "the families are all present in it: " + JSON.stringify(byFamily));
 for (const k of emitted.filter((x) => productOf(x).family !== "live")) {
   const bytes = Buffer.byteLength(JSON.stringify(keys.get(k)));
   ok(bytes <= FLOWS_MAX_PAYLOAD_BYTES, `${k}: ${bytes} bytes, inside the door's cap`);

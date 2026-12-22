@@ -261,14 +261,6 @@ function tideRules(payload, structural) {
   if (at >= 0) structural.push({ code: CODES.badShape, path: "days[" + at + "]" });
 }
 
-function fieldMapRules(payload, structural) {
-  const n = Array.isArray(payload.t) ? payload.t.length : 0;
-  if (!Number.isInteger(payload.v) || payload.v < 2) structural.push({ code: CODES.schemaVersion, path: "v" });
-  if (!n || payload.t.some((t, i) => i > 0 && !(payload.t[i - 1] < t))) structural.push({ code: CODES.badShape, path: "t" });
-  for (const k of ["wide", "tall"]) if (typeof payload[k] !== "string" || payload[k].length !== n * 4) structural.push({ code: CODES.badShape, path: k });
-  for (const k of ["s", "g", "r"]) if (!Array.isArray(payload[k]) || payload[k].length !== n) structural.push({ code: CODES.badShape, path: k });
-}
-
 function rotationFlowRules(payload, structural) {
   if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
   const d = payload.d;
@@ -358,7 +350,7 @@ export function validate(key, payload, ctx = {}) {
     if (p.family === "name") {
       if (payload.ticker !== t && p.id !== "card") structural.push({ code: CODES.tickerMismatch, path: "ticker" });
       if (p.id === "oracle") oracleRules(payload, structural);
-      if (p.id === "quotes" || p.id === "quotes-prev") quotesRules(payload, structural);
+      if (p.id === "quotes") quotesRules(payload, structural);
       if (p.id === "logo") logoRules(payload, structural);
       if (p.id === "card") {
         const read = cardRules(key, payload, structural, flags, ctx);
@@ -368,7 +360,6 @@ export function validate(key, payload, ctx = {}) {
     } else if (p.id.startsWith("flowlab-")) flowlabRules(p.id, payload, structural);
     else if (p.id === "names") namesRules(payload, structural);
     else if (p.id === "tide-daily") tideRules(payload, structural);
-    else if (p.id === "field-map") fieldMapRules(payload, structural);
     else if (p.id === "rotation-flow") rotationFlowRules(payload, structural);
     else if (p.id === "universe") universeRules(payload, structural, flags);
     else if (p.id === "roster") rosterRules(payload, structural);

@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import * as PAGES from "../shared/flows-pages.js";
 import { nightlyEmit, emitRead } from "./lib/nightly-emit.mjs";
 import { launch } from "./lib/browser.mjs";
-import { ALONE } from "./lib/alone-pages.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGIN = "https://example.test";
@@ -30,7 +29,6 @@ const KINDS = {
   market: { url: "/flows/market/", html: () => served(P.marketPage({ username: "test", scenes: true })), reads: FIRST.market },
   moves: { url: "/flows/moves/", html: () => served(P.movesPage({ username: "test" })), reads: FIRST.moves },
   strategy: { url: "/flows/strategy/", html: () => served(P.strategyPage({ username: "test" })), reads: FIRST.strategy },
-  ...Object.fromEntries(ALONE.filter((p) => FIRST[p.key]).map((p) => [p.key, { url: p.path + (p.asks ? "?t=AAPL" : ""), html: () => served(PAGES.assetShell(P[p.page]({ username: "test" }), p.key === "screen")), reads: FIRST[p.key].map((u) => u.replace("{t}", "AAPL")) }])),
   ticker: { url: "/flows/ticker/?t=AAPL", html: () => served(P.tickerPage({ username: "test", design: true })), reads: FIRST.ticker.map((u) => u.replace("{t}", "AAPL")) },
 };
 

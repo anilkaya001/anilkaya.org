@@ -1,1 +1,0 @@
-{"name": "film-ols", "class": "N", "group": "shard", "timing": false, "medianS": 4.8, "shard": 16, "command": "node film-ols.mjs", "files": ["film-ols.mjs"], "covers": ["assets/js/films/ols.js","assets/js/light.js","tests/fixtures-film-ols.json","tests/gen-films-a-fixtures.py","tests/gen-films-c-fixtures.py"]}

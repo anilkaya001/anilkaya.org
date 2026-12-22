@@ -16,9 +16,14 @@ const HTML = PAGES.flowsDocument({
   body: '<button id="btn" type="button">focus</button><div id="table"></div><div id="chart"></div><div id="scene"></div><div id="b1"></div><div id="b2"></div><div id="solo"></div>',
 });
 
-async function serve(context) {
+async function serve(context, edits = null) {
   await context.route("**/*", async (route) => {
     const u = new URL(route.request().url());
+    if (edits && u.pathname === "/assets/js/flows-link.js") {
+      let body = fs.readFileSync(path.join(ROOT, u.pathname), "utf8");
+      for (const [from, to] of edits) { assert.equal(body.split(from).length, 2, "the planted build applies once: " + from); body = body.replace(from, () => to); }
+      return route.fulfill({ contentType: "text/javascript", body });
+    }
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
@@ -387,6 +392,30 @@ try {
     eq(errs.length, 0, `nothing threw (${errs.join("; ")})`);
     await win.close();
   }
+
+  const LAID = "#w=A:NVDA.PRICE+A:NVDA.ODDS+B:AMD.GEX";
+  async function desk(edits) {
+    const own = await browser.newContext({ viewport: { width: 1000, height: 700 } }), out = [];
+    await serve(own, edits);
+    const page = await own.newPage(), held = (c, m) => { if (!c) out.push(m); };
+    page.on("pageerror", (e) => out.push(String(e)));
+    await page.goto(URL0 + LAID);
+    await page.evaluate(() => { for (const [name, channel] of [["table", "A"], ["chart", "A"], ["scene", "B"]]) window.__mk(name, { channel, kinds: ["ticker", "strike", "expiry"] }); });
+    await attached(page);
+    for (const [kind, value] of [["ticker", "MU"], ["strike", 142.5], ["expiry", "2027-01-15"]]) {
+      await page.evaluate(([k, v]) => { window.FlowsUI.link.emit("table", { kind: k, value: v, source: "list" }); }, [kind, value]);
+      await page.waitForFunction((v) => document.getElementById("chart").dataset.lit === String(v), value, { timeout: 4000 }).catch(() => held(false, kind + " did not reach the other view of its letter"));
+    }
+    const seen = await page.evaluate(() => ({ hash: location.hash, own: window.__v.table.calls.length, chart: window.__v.chart.calls.map((c) => c.channel + c.kind), scene: window.__v.scene.calls.length }));
+    held(seen.hash === LAID, "an address that says a layout was written over: " + seen.hash);
+    held(seen.own === 0 && seen.scene === 0, "the view that spoke, or another letter, was told");
+    held(seen.chart.join() === "Aticker,Astrike,Aexpiry", "a name, a strike and an expiry did not each arrive once: " + seen.chart.join());
+    await own.close();
+    return out;
+  }
+  eq(await desk(null), [], "ON A PAGE WHOSE ADDRESS IS A LAYOUT a name, a strike and an expiry travel to the views of their letter alone, and the address stands");
+  ok((await desk([["    if (now && !/^l=/.test(now)) return;\n", ""]])).length > 0, "PLANTED WRONG BUILD caught: a link that writes its own state over the layout");
+  ok((await desk([["listens(m, c) && m.owner !== by", "listens(m, c)"], ["if (!s || s.owner === m.owner ||", "if (!s ||"]])).length > 0, "PLANTED WRONG BUILD caught: a view that hears itself");
 
 } finally {
   await browser.close();

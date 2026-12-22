@@ -217,19 +217,14 @@
     if (!row) return;
     let a = row.querySelector(".ftg-live"), g = row.querySelector(".ftg-gx");
     if (!a) { a = h("span", { class: "ftg-live", "aria-hidden": "true", hidden: true }); g = h("span", { class: "ftg-gx", "aria-hidden": "true", hidden: true }); row.append(a, g); }
-    const lv = S.live, within = !!(kit.st.cdl && kit.st.cdl.on), over = within ? kit.root.querySelector(".ftg-rh, .ln-gh") : null, slim = !!over && over.matches(".ln-gh");
-    if (a.hidden !== (!lv || within)) a.hidden = !lv || within;
+    const lv = S.live;
+    if (a.hidden !== !lv) a.hidden = !lv;
     say(a, lv ? "Last " + F.px(lv.px) + MID + F.time(lv.at) : "");
     const mv = lv && kit.st.m && num(kit.st.m.S) > 0 ? lv.px / kit.st.m.S - 1 : null;
     put(a, "title", lv ? "Last price " + F.px(lv.px) + (mv === null ? "" : ", " + F.pct(mv, 2, true) + " on the card close of " + F.px(kit.st.m.S)) + ". The ranges stay anchored at the card close." : "");
     const gx = S.gx;
-    if (g.hidden !== (!gx || (within && !over))) g.hidden = !gx || (within && !over);
-    say(g, !gx ? "" : slim ? "now " + F.money(gx.gOi, true) : (over && !/^Gamma by/.test(over.textContent) ? "γ now " : "Dealer γ now ") + F.money(gx.gOi, true) + " per 1%");
-    if (gx && over) {
-      const at = row.getBoundingClientRect(), b = over.getBoundingClientRect(), own = g.getBoundingClientRect(), x = slim ? b.right + 8 : (b.left + b.right - own.width) / 2;
-      g.style.right = Math.round(at.right - x - own.width) + "px";
-      g.style.top = Math.round((slim ? (b.top + b.bottom - own.height) / 2 : b.bottom + 6) - at.top) + "px";
-    }
+    if (g.hidden !== !gx) g.hidden = !gx;
+    say(g, gx ? "Dealer γ now " + F.money(gx.gOi, true) + " per 1%" : "");
     put(g, "data-side", gx ? (gx.gOi < 0 ? "short" : gx.gOi > 0 ? "long" : "flat") : "flat");
     put(g, "title", gx ? "Dealer gamma now, the open-interest book " + CLAUSE + (gx.lagS === null ? "" : ", read " + f1(gx.lagS) + " s after the feed stamped it") + ". The gamma drawn on the chart is the nightly book." : "");
   }
@@ -387,7 +382,7 @@
     if (!mount || typeof mount.attach !== "function") return null;
     if (S.kit && S.kit.mount === mount) return S.kit;
     const kit = { mount, on: false };
-    Object.assign(kit, mount.attach({ input: () => input(kit), gamma: () => S.gs, drawn: () => drawn(kit), placed: () => stamp(kit), cards: () => footOnly(kit), said: () => said(kit), update: (next) => update(kit, next) }));
+    Object.assign(kit, mount.attach({ input: () => input(kit), gamma: () => S.gs, drawn: () => drawn(kit), cards: () => footOnly(kit), said: () => said(kit), update: (next) => update(kit, next) }));
     S.kit = kit;
     footOnly(kit);
     return kit;

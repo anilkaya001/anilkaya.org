@@ -193,7 +193,7 @@ try {
       ok(sideHtml.includes("/assets/js/flows-boards-model.js") && sideHtml.includes("/assets/js/flows-boards.js"), `${route} loads the boards model and its controller`);
       ok(sideHtml.includes('id="bdField"') && sideHtml.includes('id="bdBody"'), `${route} carries the score field and the list's body`);
       eq((/<a role="tab"[^>]*aria-selected="true"[^>]*>([^<]+)<\/a>/.exec(sideHtml) || [])[1], route === "/flows/long/" ? "Bullish" : "Bearish", `${route} opens the boards on its own view`);
-      ok(sideHtml.includes("/assets/css/pages/" + route.split("/")[2] + ".css") && !sideHtml.includes("/assets/css/flows-lux-board.css"), `${route} carries its one compiled stylesheet, which holds the boards rules`);
+      ok(sideHtml.includes("/assets/css/flows-lux-board.css"), `${route} carries the boards stylesheet`);
       ok(/aria-current="page"/.test(sideHtml), `${route} marks itself current in the rail`);
 
       const anon = await get(route);
@@ -217,7 +217,7 @@ try {
          "with the Depth primitives, the chart library, the freshness layer and the pricing bundle FIRST — the controller builds every module out of FlowsUI and fails closed without it");
       ok(!tickHtml.includes("/assets/js/flows-panels.js") && !tickHtml.includes("/assets/js/flows-drawers.js"),
          "and no longer the retired panel library or its deferred drawers");
-      ok(tickHtml.includes("/assets/css/pages/ticker.css") && !tickHtml.includes("/assets/css/flows-ticker.css"), "with its one compiled stylesheet, which holds the route's own rules");
+      ok(tickHtml.includes("/assets/css/flows-ticker.css"), "with the route stylesheet linked through the per-route hook");
       ok(/<div class="ft-grid" id="ftGrid" hidden><\/div>/.test(tickHtml),
          "the ticker page carries the module grid, served hidden and empty: its modules are built from the card, so nothing reads as a finding before one lands");
       ok(!tickHtml.includes('id="ftZoom"'), "and no enlarge dialog: every chart is drawn in its module at full width");

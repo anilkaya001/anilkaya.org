@@ -6,7 +6,6 @@ import { buildFlowAlerts, mergeAlerts } from "./flows-alerts.js";
 import { rowsOf } from "./flows-rows.js";
 import { pathFor } from "./flows-vendor-ops.js";
 import { capTide } from "./flows-cap-tide.js";
-import { bpOf } from "./flows-attrib.js";
 import { SWEEP_READ } from "./flows-sweep.js";
 
 export const LIVE_KEY_RE = /^live:[a-z]+(?::[a-z]+)?$/;
@@ -25,7 +24,6 @@ export const LIVE_KEYS = Object.freeze({
   "live:alerts:head": spec("breadth", "actions", 8 * 1024, 0),
   "live:vol": spec("breadth", "actions", 8 * 1024, 0),
   "live:movers": spec("breadth", "actions", 8 * 1024, 0),
-  "live:changes": spec("breadth", "actions", 8 * 1024, 0),
   "live:news": spec("breadth", "actions", 32 * 1024, 1),
   "live:heartbeat": spec("breadth", "actions", 8 * 1024, 0),
   "live:funds": spec("market", "worker", 16 * 1024, 1),
@@ -588,38 +586,6 @@ export function capChunks(names, { size = LIVE_BUDGET.capChunk, max = LIVE_BUDGE
 }
 
 const CAP_ROW = Object.freeze(["marketcap", "net_call_premium", "net_put_premium", "call_premium", "put_premium"]);
-
-export function shapeChanges(raws, { at, session, index = null, universe = null, writer, fill = null } = {}) {
-  if (!index || !Array.isArray(index.names) || !index.names.length) return null;
-  const close = fill && typeof fill === "object" ? fill : {}, dated = typeof session === "string" && DAY_RE.test(session), rows = new Map(), days = new Map();
-  for (const raw of Array.isArray(raws) ? raws : []) {
-    if (raw === undefined || raw === null || failed(raw)) continue;
-    for (const r of rowsOf(raw)) {
-      const t = r && typeof r.ticker === "string" ? upperTicker(r.ticker) : "";
-      if (!t || rows.has(t)) continue;
-      const d = typeof r.date === "string" && DAY_RE.test(r.date) ? r.date : null;
-      if (d) days.set(d, (days.get(d) || 0) + 1);
-      rows.set(t, { r, d });
-    }
-  }
-  const mode = [...days].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))[0];
-  if (!rows.size || (mode && dated && mode[0] < session)) return null;
-  const of = (t) => {
-    const e = rows.get(t);
-    if (!e || (dated && e.d && e.d < session)) return null;
-    const px = vnum(e.r.close), said = vnum(e.r.prev_close), prev = said === null && close[t] > 0 ? close[t] : said;
-    return px > 0 && prev > 0 ? bpOf(px / prev - 1) : null;
-  };
-  const m = of(index.market), c = index.names.map(of), x = {}, held = new Set(index.names);
-  if (m === null) return null;
-  for (const t of universe && Array.isArray(universe.names) ? universe.names : []) if (t !== index.market && !held.has(t)) { const v = of(t); if (v !== null) x[t] = v; }
-  return {
-    v: 1, key: "live:changes", session,
-    fresh: freshEnvelope({ readAt: at, source: "actions", cadenceS: LIVE_KEYS["live:changes"].cadenceS, session, writer }),
-    basis: "last price over the previous close, in basis points, for every name of the stored relations in their order (c), the market fund (m) and the names outside them (x)",
-    of: index.of, m, c, x, n: c.filter((v) => v !== null).length,
-  };
-}
 
 export function shapeCapTide(raws, { at, session, universe = null } = {}) {
   const atMs = typeof at === "number" ? at : timeMs(at);

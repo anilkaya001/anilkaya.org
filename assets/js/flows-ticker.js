@@ -67,7 +67,7 @@
   const behind = (card) => isoOk(card.sessionDate) && card.sessionDate < UI.freshness.market().expected;
   const etDay = (t) => { const d = new Date(t || NaN); return isNaN(d) ? null : d.toLocaleDateString("en-CA", { timeZone: "America/New_York" }); };
   function joined(x, card) {
-    if (!x || typeof x !== "object") return { status: "absent", failed: true };
+    if (!x || typeof x !== "object") return { status: "absent" };
     if (!isoOk(x.sessionDate) || !isoOk(card.sessionDate) || x.sessionDate === card.sessionDate) return x;
     return x.sessionDate < card.sessionDate ? { ...x, off: x.sessionDate } : { status: "absent", off: x.sessionDate, earnings: x.earnings };
   }
@@ -425,20 +425,7 @@
     heroIdentity(card, sub);
     renderFlags(card);
     paintPrice(card, true);
-    seatWhy(card);
     renderChips(card, pm);
-  }
-
-  const SPLIT = { api: null, card: null };
-  function seatWhy(card) {
-    if (!UI.defer || SPLIT.card === card || !document.querySelector('i[data-defer="why"]')) return;
-    SPLIT.card = card;
-    if (SPLIT.api) SPLIT.api.stop();
-    SPLIT.api = null;
-    UI.defer("why").then(() => {
-      const W = window.FlowsUI.tickerWhy;
-      if (W && SPLIT.card === card) SPLIT.api = W.mount({ card, cardX: () => STATE.cardX, sessions: candlesOf(card).length, days: () => { if ($("m-days")) openSheet("m-days", document.querySelector('#ftChips [data-cell="day"]')); } });
-    });
   }
 
   function kindTag(card) {
@@ -761,8 +748,7 @@
           h("span", { class: "ft-slot-v", "data-tone": evP === null ? "silent" : tone(evP), "aria-label": evP === null ? null : "Expected P&L in the real world " + (evP > 0 ? "+" : "") + usd0(evP) },
             h("i", { class: "ft-k is-p", "aria-hidden": "true" }), evP === null ? UI.dash(noFig("real-world expected P&L"), "EV") : (evP > 0 ? "+" : "") + usd0(evP))),
         slot("Risk",
-          h("span", { class: "ft-slot-v", "data-tone": !st.lossUnbounded && num(st.maxLoss) === null ? "silent" : null }, st.lossUnbounded ? "Unbounded" : num(st.maxLoss) === null ? UI.dash(noFig("maximum loss"), "Risk") : usd0(st.maxLoss)))),
-      window.FlowsUI.bookPut ? window.FlowsUI.bookPut.idea(card.ticker, st) : null);
+          h("span", { class: "ft-slot-v", "data-tone": !st.lossUnbounded && num(st.maxLoss) === null ? "silent" : null }, st.lossUnbounded ? "Unbounded" : num(st.maxLoss) === null ? UI.dash(noFig("maximum loss"), "Risk") : usd0(st.maxLoss)))));
     const fmtPl = (v) => (v > 0 ? "+" : "") + usd0(v);
     requestAnimationFrame(() => {
       if (!pay || pay.points.length < 2) { chartHost.append(mute(NA("The engine published no expiry curve for this structure."), "Payoff", 96)); return; }
@@ -1065,7 +1051,7 @@
   }
 
   document.addEventListener("ft:focus", (e) => { const d = e.detail || {}; setRailFocus(d.id === null || d.id === undefined ? null : String(d.id)); });
-  document.addEventListener("ft:expiry", (e) => { const d = e.detail || {}; if (typeof d.expiry === "string") { GLANCE.expiry = d.expiry; if (d.source !== "odds") GLANCE.chosen = d.expiry; } });
+  document.addEventListener("ft:expiry", (e) => { const d = e.detail || {}; if (typeof d.expiry === "string") GLANCE.expiry = d.expiry; });
 
   let fitRaf = 0;
   const scheduleFit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitClaims); };
@@ -1196,7 +1182,7 @@
     nnSync();
   }
 
-  const DOCK = [["m-ideas", "Ideas"], ["m-hedge", "Hedging grid"], ["m-worlds", "Two worlds"], ["m-volmap", "Volatility map"], ["m-tape", "Prints"], ["m-movelab", "Move lab"], ["m-days", "Days like this"], ["m-network", "Flow network"]].concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : []);
+  const DOCK = [["m-ideas", "Ideas"], ["m-hedge", "Hedging grid"], ["m-worlds", "Two worlds"], ["m-volmap", "Volatility map"], ["m-tape", "Prints"], ["m-movelab", "Move lab"], ["m-network", "Flow network"]].concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : []);
 
   function glanceOpts() {
     const n = STATE.neuron || null;
@@ -1302,7 +1288,7 @@
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
         const held = window.FlowsUI.luxName ? window.FlowsUI.luxName.held(STATE.card) : null;
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, state: STATE, expiry: () => (GLANCE.mount === glance ? glance.expiry() : null), chosen: () => GLANCE.chosen || null, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, state: STATE, expiry: () => (GLANCE.mount === glance ? glance.expiry() : null), onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
@@ -1370,7 +1356,7 @@
     const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [{ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: short ? "Price" : "Price & levels" }];
     if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: short ? "Surface" : "Surface & terrain", disabled: gated, title: why });
     if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Gamma" });
-    const asked = new URLSearchParams(location.search).get("chart"), linked = (asked === "response" && response) || (asked === "bars" && bars) ? asked : null;
+    const asked = new URLSearchParams(location.search).get("chart"), linked = (asked === "response" && response) || (asked === "bars" && bars) || (asked === "surface" && surface && !gated) ? asked : null;
     const start = Math.max(0, views.findIndex((it) => it.key === (linked || (bars && !asked && !GLANCE.ready ? "bars" : SURF.view))));
     const seg = UI.segmented("Chart view", views, (i) => setView(views[i].key), start);
     const btns = [...seg.querySelectorAll("button")];
@@ -1391,7 +1377,7 @@
     if (ONE && !ONE.onchange) ONE.onchange = () => { railEl.hidden = !railRoom(SURF.view); if (!railEl.hidden) fitClaims(); };
   }
 
-  const BEHIND = "body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs, #askDock";
+  const BEHIND = "body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs";
 
   function placeholderFor(m, id) {
     const keep = [...m.classList].filter((c) => /^ft-(lg|md)\d+$/.test(c));
@@ -1416,14 +1402,14 @@
     tab.scrollIntoView({ inline: "center", block: "nearest" });
     s.body.setAttribute("aria-labelledby", tab.id);
     s.shell.setAttribute("aria-label", s.tabs.find((t) => t.dataset.mod === id).textContent);
-    for (const b of dockEl.querySelectorAll(".ft-dock-b[data-mod]")) b.setAttribute("aria-pressed", String(b.dataset.mod === id));
+    for (const b of dockEl.querySelectorAll(".ft-dock-b")) b.setAttribute("aria-pressed", String(b.dataset.mod === id));
     s.body.scrollTop = 0;
     if (id === "m-worlds" && GLANCE.worlds && GLANCE.expiry) GLANCE.worlds(GLANCE.expiry);
     dress(id);
     return true;
   }
 
-  const DRESSED = ["m-ideas", "m-worlds", "m-hedge", "m-tape", "m-movelab", "m-days", "m-network", "m-volmap", "m-fin", "m-private"];
+  const DRESSED = ["m-ideas", "m-worlds", "m-hedge", "m-tape", "m-movelab", "m-network", "m-volmap", "m-fin", "m-private"];
   function sheetOf(card) {
     const eng = engineOf(card), entries = shownIdeas(card, STATE.neuron).filter((e) => e.kind === "engine");
     return { card, eng, cardX: STATE.cardX || {}, hist: STATE.hist || {}, tape: STATE.tape || null, spot: spotOf(card), closes: candlesOf(card).map((r) => [r.d, r.c]), ideas: entries, levels: levelsOf(card), expiry: GLANCE.expiry || null, quotes: eng ? quotesSaid(eng) : "", grade: vettedGrade, copy: T };
@@ -1449,7 +1435,7 @@
     s.shell.remove();
     s.scrim.remove();
     for (const n of s.behind) n.inert = false;
-    for (const b of dockEl.querySelectorAll(".ft-dock-b[data-mod]")) b.setAttribute("aria-pressed", "false");
+    for (const b of dockEl.querySelectorAll(".ft-dock-b")) b.setAttribute("aria-pressed", "false");
     document.removeEventListener("keydown", s.key, true);
     if (quiet) return;
     const o = s.opener && s.opener.isConnected && s.opener.getClientRects().length ? s.opener : dockEl.querySelector(".ft-dock-b");
@@ -1511,9 +1497,7 @@
     if (on) on.focus();
   }
 
-  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": UI.luxName ? "Not on this card: no flagged windows read." : "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-days": "Not on this card: no daily candles to compare.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
-
-  const drawHref = () => (UI.luxName && document.querySelector('.fx-side a[href="/flows/draw/"]') && STATE.card && STATE.card.engine ? "/flows/draw/?t=" + encodeURIComponent(STATE.card.ticker) : null);
+  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": UI.luxName ? "Not on this card: no flagged windows read." : "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
 
   function paintDock() {
     if (!dockEl) return;
@@ -1529,7 +1513,6 @@
     dockEl.replaceChildren(h("span", { class: "ft-dock-l" }, "Open in place"),
       ...mods.map(([m, label]) => { const b = h("button", { class: "ft-dock-b", type: "button", "data-mod": m, "aria-pressed": "false" }, label); b.addEventListener("click", () => openSheet(m, b)); return b; }),
       ...gone.map(([m, label]) => { const why = DOCK_WHY[m] || "Not built for this name."; return h("button", { class: "ft-dock-b", type: "button", "aria-disabled": "true", "data-mod": m, title: why, "aria-label": label + ": " + why, onclick: () => { const w = dockEl.querySelector(".ft-dock-why"); if (w) w.textContent = label + ": " + why; } }, label); }),
-      ...(drawHref() ? [h("a", { class: "ft-dock-b ft-dock-go", href: drawHref(), "aria-label": "Draw your view" }, "Draw", h("span", null, "\u00a0your view"))] : []),
       h("span", { class: "ft-dock-why", role: "status" }),
       h("span", { class: "ft-dock-sp" }),
       h("a", { class: "ft-dock-a", href: "#ftGrid", "aria-expanded": String(!!STATE.all), onclick: (e) => { e.preventDefault(); closeSheet(true); STATE.all = !STATE.all; showGrid(); paintDock(); if (STATE.all) enterGrid(); else window.scrollTo({ top: 0, behavior: "instant" }); } }, STATE.all ? "Back to one screen" : "Every module, as one page"));
@@ -1795,7 +1778,7 @@
         return {
           title: "Two worlds", asOf: eng.asOf || null,
           lead: "The market's price of the future against the future this name's own history implies, on one price axis at the " + e.expiry + " expiry (" + e.dte + " days, " + e.sessions + " sessions).",
-          facts: [["Implied (Q)", (e.smile.method === "flat" ? "a lognormal density at the one volatility published for this expiry" : "the risk-neutral density of " + (e.smile.method === "curve" && !e.smile.bent ? "the quoted curve" : "the fitted " + (e.smile.base || e.smile.method || "smile").toUpperCase() + " smile")) + ", forward " + F.px(e.forward.F)],
+          facts: [["Implied (Q)", (e.smile.method === "flat" ? "a lognormal density at the one volatility published for this expiry" : "the risk-neutral density of the fitted " + (e.smile.method || "smile").toUpperCase() + " smile") + ", forward " + F.px(e.forward.F)],
             ["Real world (P)", eng.pLaw ? "the engine's " + (eng.pLaw.model || "real-world").toUpperCase() + " law at " + e.sessions + " sessions, drift-neutral to the forward" : null],
             ["Implied 68% range", d.qBand ? F.px(d.qBand[0]) + " – " + F.px(d.qBand[1]) : null], ["Real-world 68% range", d.pBand ? F.px(d.pBand[0]) + " – " + F.px(d.pBand[1]) : null],
             ["Smile fit", e.smile ? "RMSE " + fx(e.smile.rmseIvPts, 3) + " vol pts" + SEP + e.smile.n + " strikes" : null], ["Law grade", eng.pLaw ? String(eng.pLaw.grade) + " of 3" : null],
@@ -2981,12 +2964,6 @@
     UI.defer("volmap", { when: "visible", el: host, label: "The volatility map" }).then(() => { const f = window.FlowsUI.volMap; if (f) f.mount(host, raw); });
   }
 
-  function buildDays(card) {
-    if (!UI.defer || !$("ftDays") || !document.querySelector('i[data-defer="sheets"]') || !candlesOf(card).length) return;
-    mod({ id: "m-days", title: "Days like this", span: [12, 12], st: OK, body: [UI.silent(ST("quiet", "This loads when it comes into view.", "Loading"), "Days like this", 140)], index: 4,
-      info: () => { const f = window.FlowsUI.daysLike; return f ? f.info() : { lead: "The comparison loads when this module comes into view." }; } });
-  }
-
   const VERDICT_HOME = { parent: verdictEl.parentNode, before: verdictEl.nextSibling };
 
   function parkVerdict() {
@@ -3022,7 +2999,7 @@
     showGrid();
     parkVerdict();
     for (const node of [...gridEl.children]) node.remove();
-    const builders = [buildIdeas, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildDays, buildVolMap, buildNetwork, buildPrivate, buildFinancials];
+    const builders = [buildIdeas, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildVolMap, buildNetwork, buildPrivate, buildFinancials];
     for (const b of builders) {
       try { b(card); } catch (e) { console.error("flows-ticker: " + b.name + " failed", e); }
     }
@@ -3152,7 +3129,6 @@
       info("this name", () => ({ title: card.ticker + (card.nm ? SEP + card.nm : ""), asOf: "Session " + card.sessionDate, lead: card.depth === "quote" ? "One read of the feed\u2019s screener row for this name." : "No option chain was read for this name this session.",
         facts: [["Sector", card.sector], ["Type", card.type], ["Size", card.rank ? "#" + card.rank + " of " + card.n : null], ["No card because", card.why === "gated" ? "the earnings gate" : card.why === "pending" ? "it publishes with tonight\u2019s run" : "outside this session\u2019s coverage"]] })));
     paintPrice(card, true);
-    seatWhy(card);
     parkVerdict();
     gridEl.hidden = true;
     if (dockEl) dockEl.hidden = true;
@@ -3183,7 +3159,6 @@
       info("this name", () => ({ title: card.ticker + (card.nm ? SEP + card.nm : ""), asOf: "Session " + card.sessionDate,
         facts: [["Sector", card.sector], ["Type", card.type], ["Size", card.rank ? "#" + card.rank + " of " + card.n : null]] })));
     paintPrice(card, true);
-    seatWhy(card);
     $("ftChips").replaceChildren(UI.chips(liteChips(card), "Signal"));
     liteRanks(card);
     gridEl.hidden = false;
@@ -3236,7 +3211,7 @@
     if (all.length > shown.length) return "Today’s board ranks " + NAMES(all.length) + " and this run built a card for " + shown.length + " of them, which are the rows below. A card costs feed calls the run cannot spend on every name, so the rest are ranked without one and are not listed: such a page would have nothing on it. " + tail;
     return "All " + NAMES(all.length) + " on today’s board, every one of which carries a card. " + tail;
   }
-  const DEPTH_G = { ...UI.depths, deep: ["list", "Deep read"] };
+  const DEPTH_G = { focus: ["star", "Focus"], fund: ["stack", "ETF"], index: ["market", "Index"], board: ["boards", "Board"], cross: ["layers", "Card"], deep: ["list", "Deep read"] };
   const ROSTER_NOTE = "Every name with a dossier this session: focus names, funds and indexes first.";
   async function rosterRows() {
     const r = await soft(getJSON("/api/flows/roster"));
@@ -3434,15 +3409,6 @@
     }, (sec + 2) * 1000);
   }
 
-  function landOn(target) {
-    const go = () => target.scrollIntoView({ block: "start", behavior: "instant" }), hands = ["wheel", "touchstart", "pointerdown", "keydown"];
-    go();
-    if (!window.ResizeObserver) return;
-    const grown = new ResizeObserver(go), stop = () => { clearTimeout(end); grown.disconnect(); for (const e of hands) window.removeEventListener(e, stop, true); }, end = setTimeout(stop, 5000);
-    grown.observe(gridEl);
-    for (const e of hands) window.addEventListener(e, stop, { capture: true, passive: true });
-  }
-
   function jumpToHash() {
     if (location.hash === "#ftGrid" && STATE.glance && !STATE.all) {
       closeSheet(true);
@@ -3464,7 +3430,7 @@
       paintDock();
     }
     target.setAttribute("tabindex", "-1");
-    requestAnimationFrame(() => { landOn(target); try { target.focus({ preventScroll: true }); } catch { target.focus(); } });
+    requestAnimationFrame(() => { target.scrollIntoView({ block: "start", behavior: "instant" }); try { target.focus({ preventScroll: true }); } catch { target.focus(); } });
   }
 
   function takeQuote(q) {
