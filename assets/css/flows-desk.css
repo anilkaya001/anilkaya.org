@@ -272,7 +272,7 @@
 }
 @container dk-list (max-width: 860px) {
   .dk-list.is-sc :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(90px, 1fr) minmax(130px, 1fr) minmax(146px, 1.1fr) minmax(46px, 0.6fr) minmax(52px, 0.7fr) minmax(62px, 0.8fr) 16px 20px; }
-  .dk-list.is-sc :is(.dk-prem, .dk-collat, [data-c="Premium"], [data-c="Collateral"]) { display: none; }
+  .dk-list.is-sc :is(.dk-prem, .dk-collat, .dk-k span, [data-c="Premium"], [data-c="Collateral"]) { display: none; }
   .dk-less { display: none; }
   .dk-list:not(.is-sc) :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(100px, 1fr) minmax(138px, 1fr) minmax(150px, 1.1fr) minmax(40px, 0.6fr) minmax(64px, 0.8fr) 20px 24px; gap: 0 10px; }
   .dk-list.has-col :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(92px, 1fr) minmax(138px, 1fr) minmax(146px, 1.1fr) minmax(36px, 0.5fr) minmax(62px, 0.7fr) minmax(80px, 0.9fr) 16px 20px; gap: 0 10px; }
