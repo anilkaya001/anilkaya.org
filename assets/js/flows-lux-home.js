@@ -54,7 +54,13 @@
 
   function nextReports(events, today, most) {
     const cal = (events && events.earningsCalendar) || {}, own = new Map(), days = new Set(), hist = (events && events.history) || {};
-    const put = (part, day) => { for (const r of part && Array.isArray(part.rows) ? part.rows : []) if (r && typeof r.t === "string") own.set(r.t + " " + (r.d || day), { em: known(r.em) && r.em > 0 ? r.em : null, at: r.when === "premarket" || r.when === "postmarket" ? r.when : null }); };
+    const put = (part, day) => {
+      for (const r of part && Array.isArray(part.rows) ? part.rows : []) {
+        const key = r && typeof r.t === "string" ? r.t + " " + (r.d || day) : null, em = r && known(r.em) && r.em > 0 ? r.em : null;
+        if (key && (em !== null || !own.has(key))) own.set(key, { em, at: r.when === "premarket" || r.when === "postmarket" ? r.when : null });
+      }
+    };
+    if (cal.tonight) days.add(events.sessionDate);
     put(cal.tonight, events && events.sessionDate);
     for (const s of Array.isArray(cal.sessions) ? cal.sessions : []) if (s) { days.add(s.date); put(s.premarket, s.date); put(s.afterhours, s.date); }
     return (events && Array.isArray(events.rows) ? events.rows : []).filter((r) => r && typeof r.t === "string" && typeof r.d === "string" && !(today && r.d < today))
@@ -82,7 +88,7 @@
   function called(a, t) {
     const A = window.FlowsUI.asset;
     if (!a || !A || (a.hxT === t && a.title)) return;
-    const say = () => attr(a, "title", T.plainName(A.short ? A.short(t) : A.name(t)) || null);
+    const say = () => attr(a, "title", T.firm(t) || null);
     a.hxT = t;
     if (A.name(t)) say(); else { attr(a, "title", null); A.load().then(() => { if (a.hxT === t) say(); }).catch(() => {}); }
   }

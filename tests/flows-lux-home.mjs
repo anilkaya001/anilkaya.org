@@ -95,20 +95,23 @@ function judge(T) {
       history: r() < 0.2 ? null : Object.fromEntries(T0.slice(0, 4).map((x) => [x, { mv: move() }])), earningsCalendar: r() < 0.1 ? null : { tonight: part(DAY(0)), sessions: Array.from({ length: 5 }, (_, i) => ({ date: DAY(i + 1), premarket: part(DAY(i + 1)), afterhours: part(DAY(i + 1)) })) } };
     const own = pricedReports(events), most = 1 + Math.floor(18 * r()), got = plain(T.nextReports(events, today, most)), coming = events.rows.filter((q) => today === null || q.d >= today), last = new Map();
     const cal = events.earningsCalendar, parts = cal ? [[DAY(0), cal.tonight], ...cal.sessions.flatMap((s) => [[s.date, s.premarket], [s.date, s.afterhours]])] : [];
-    for (const [day, p] of parts) for (const q of p ? p.rows : []) last.set(q.t + " " + (q.d || day), q);
+    for (const [day, p] of parts) for (const q of p ? p.rows : []) { const key = q.t + " " + (q.d || day), held = last.get(key); if (!held || q.em > 0) last.set(key, q); }
     const want = [];
     for (const day of [...new Set(coming.map((q) => q.d))].sort()) {
-      const of = coming.filter((q) => q.d === day).map((q) => ({ q, l: last.get(q.t + " " + q.d) })), em = (x) => (x.l && x.l.em > 0 ? x.l.em : null);
+      const of = coming.filter((q) => q.d === day).map((q) => ({ q, l: last.get(q.t + " " + q.d) })), em = (x) => own.get(x.q.t + " " + x.q.d) ?? null;
       want.push(...of.filter((x) => em(x) !== null).sort((a, b) => em(b) - em(a)), ...of.filter((x) => em(x) === null));
     }
     const line = got.length === Math.min(most, want.length) && got.every((q, i) => q.t === want[i].q.t && q.d === want[i].q.d);
     t(line, "reports run by date, the priced ones first within a day, none of a day that has passed");
     if (!line) continue;
-    t(got.every((q, i) => q.em === (want[i].l && want[i].l.em > 0 ? want[i].l.em : null)), "a report is priced by the calendar's own move for that name and that date, or by nothing");
-    if (parts.every(([, p]) => !p || p.rows.every((q, i, all) => all.findIndex((z) => z.t === q.t) === i))) t(got.every((q) => q.em === null || own.get(q.t + " " + q.d) > 0), "and never where the shared leaf states none");
+    t(got.every((q) => q.em === (own.get(q.t + " " + q.d) ?? null)), "a report is priced as the shared leaf prices it: the calendar's own move for that name and that date, or nothing");
     t(got.every((q, i) => q.at === (want[i].l && ["premarket", "postmarket"].includes(want[i].l.when) ? want[i].l.when : null)), "before the open and after the close are said only when the calendar says so");
-    t(got.every((q) => q.mv === ((events.history || {})[q.t] ? events.history[q.t].mv : null)) && got.every((q) => q.soon === (cal ? cal.sessions.some((s) => s.date === q.d) : false)), "the past move is the name's own and the near sessions are the calendar's");
+    t(got.every((q) => q.mv === ((events.history || {})[q.t] ? events.history[q.t].mv : null)) && got.every((q) => q.soon === parts.some(([day, p], i) => day === q.d && (i > 0 || p !== null))), "the past move is the name's own and the near sessions are the calendar's, tonight's among them");
   }
+  const twice = (a, b) => T.nextReports({ sessionDate: "2026-12-01", rows: [{ t: "ORBL", d: "2026-12-02" }, { t: "VNTR", d: "2026-12-01" }], earningsCalendar: { tonight: { rows: [{ t: "VNTR", when: "postmarket", em: null }] }, sessions: [{ date: "2026-12-02", premarket: { rows: a }, afterhours: { rows: b } }] } }, "2026-12-01", 9);
+  const [tonight, first] = twice([{ t: "ORBL", when: "premarket", em: 0.07 }], [{ t: "ORBL", when: "postmarket", em: null }]), [, second] = twice([{ t: "ORBL", when: "premarket", em: null }], [{ t: "ORBL", when: "postmarket", em: 0.05 }]);
+  t(first.em === 0.07 && first.at === "premarket" && second.em === 0.05 && second.at === "postmarket", "a report listed twice keeps the listing that prices it, and its hour");
+  t(tonight.t === "VNTR" && tonight.em === null && tonight.soon === true, "a report tonight that is not priced is one the calendar states no move for");
   t(T.nextReports(null, null, 5).length === 0 && T.nextReports({ rows: [null, { t: "ORBL" }, { d: "2026-12-01" }] }, null, 5).length === 0, "a row with no name or no date is no report");
 
   for (const [text, want] of [
@@ -148,8 +151,10 @@ const WRONG = [
   ["a hyphen read as a credit", [["(\\s[-\\u2013\\u2014]\\s\\S.{0,23})$", "([-\\u2013\\u2014]\\S.{0,23})$"]]],
   ["half a sentence read as a credit", [["m && m[2].trim().split(/\\s+/).length <= 4 ?", "m ?"], ["\\S.{0,23})$/", "\\S.{0,60})$/"]]],
   ["the feed's 30-day move beside a report", [["em: null, at: null, ...own.get(r.t + \" \" + r.d)", "at: null, em: r.im"]]],
-  ["a report priced by the name alone", [["own.set(r.t + \" \" + (r.d || day), {", "own.set(r.t, {"], ["...own.get(r.t + \" \" + r.d)", "...own.get(r.t)"]]],
-  ["a move of nothing read as a price", [["em: known(r.em) && r.em > 0 ? r.em : null", "em: known(r.em) ? r.em : null"]]],
+  ["a report priced by the name alone", [["typeof r.t === \"string\" ? r.t + \" \" + (r.d || day) : null", "typeof r.t === \"string\" ? r.t : null"], ["...own.get(r.t + \" \" + r.d)", "...own.get(r.t)"]]],
+  ["a move of nothing read as a price", [["em = r && known(r.em) && r.em > 0 ? r.em : null", "em = r && known(r.em) ? r.em : null"]]],
+  ["an unpriced second listing that erases the price", [["if (key && (em !== null || !own.has(key)))", "if (key)"]]],
+  ["tonight counted among the far sessions", [["    if (cal.tonight) days.add(events.sessionDate);\n", ""]]],
   ["a report of yesterday called next", [["&& !(today && r.d < today)", ""]]],
   ["tonight's reports left out", [["    put(cal.tonight, events && events.sessionDate);\n", ""]]],
   ["the priced reports lost among the rest", [["(b.em ?? -1) - (a.em ?? -1) || a.i - b.i", "a.i - b.i"]]],

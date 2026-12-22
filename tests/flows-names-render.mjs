@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
 import * as P from "../shared/flows-pages.js";
-import { buildNames, epochDay } from "../shared/flows-identity.js";
+import { buildNames, epochDay, namesServed } from "../shared/flows-identity.js";
 import { openHome } from "./lib/home-fixtures.mjs";
 import * as MV from "./lib/moves-fixture.mjs";
 
@@ -127,7 +127,7 @@ const sectors = new Map(BOARD.rows.map((r) => [r.t, r.sector]));
 
 const HOME_T = [...FIX.overview["board?side=long"].rows, ...FIX.overview["board?side=short"].rows].map((r) => r.t);
 const HOME_NAMED = new Map(HOME_T.filter((t, k) => k % 2 === 0).map((t, k) => [t, { nm: "Example Lantern " + (k + 1) + " Holdings Incorporated", lg: 0 }]));
-const homeNames = buildNames({ at: NOW, session: "2026-08-24", names: HOME_T, updates: new Map([...HOME_NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload;
+const homeNames = JSON.parse(namesServed(JSON.stringify(buildNames({ at: NOW, session: "2026-08-24", names: HOME_T, updates: new Map([...HOME_NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload)));
 const home = (viewport, patch = null) => openHome(browser, { shell: true, design: true, reduced: true, viewport, overrides: { names: homeNames }, patch });
 const homeRows = (page) => page.evaluate(() => {
   const seen = (n) => n && n.getClientRects().length > 0 && getComputedStyle(n).display !== "none";
@@ -141,6 +141,7 @@ const homeRows = (page) => page.evaluate(() => {
 });
 const homeReady = (page) => page.waitForFunction(() => document.querySelectorAll("#hmBull .lx-tb .lx-tr .ui-logo").length >= 3 && [...document.querySelectorAll("#hmBull .lx-go")].some((n) => n.title), null, { timeout: 20000 });
 const nameOf = (t) => { const i = homeNames.t.indexOf(t); return i < 0 || !homeNames.nm[i] ? null : homeNames.nm[i].replace(" Holdings Incorporated", ""); };
+ok(homeNames.sn.filter(Boolean).length >= 3 && homeNames.t.every((t, i) => homeNames.sn[i] === nameOf(t)), "the names route serves the short form these rows print");
 
 {
   const w = await home({ width: 1672, height: 941 });

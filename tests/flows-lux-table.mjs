@@ -66,6 +66,7 @@ async function mount(o = {}) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}</style><body class="flows-body" data-design="2" data-lux="1"><main id="flowsMain" style="padding:20px"><div id="host" style="width:${o.w || 900}px;height:${o.h || 420}px"></div></main></body>`);
   for (const text of [UI, LUX, planted(TABLE, o.patch || [])]) await page.addScriptTag({ content: text });
+  if (o.served) await page.evaluate((served) => { let at = false; const read = (k) => (t) => (at && served[t] ? served[t][k] : null); window.FlowsUI = Object.freeze({ ...window.FlowsUI, asset: { name: read(0), short: read(1), mark: () => null, load: () => Promise.resolve().then(() => { at = true; }) } }); }, o.served);
   await page.evaluate(([rows, how]) => {
     const { table, cell: C } = window.FlowsUI.luxTable;
     window.said = [];
@@ -152,6 +153,13 @@ async function judgePage(o = {}) {
     t((await page.evaluate(() => { const c = document.querySelector('[data-k="px"]'); c.dataset.chg = "a"; return getComputedStyle(c).animationName; })) === "none", "nothing moves when the reader asked for stillness");
     await context.close();
   }
+  {
+    const row = { px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 }, { page, context } = await mount({ ...o, w: 900, rows: [{ t: "SYT100", ...row }, { t: "SYT101", name: "Orbel International Inc", ...row }, { t: "SYT102", ...row }], served: { SYT100: ["Vale Group, Inc.", "Vale Group"], SYT101: ["Orbel Inc.", "Orbel Works"] }, calm: true });
+    await page.waitForFunction(() => document.querySelector(".lx-tf").textContent).catch(() => {});
+    t((await page.evaluate(() => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|"))) === "Vale Group|Orbel|", "a name the list serves is printed as it is served, a row's own is made plain, and an unknown one is left out");
+    t((await page.evaluate(() => window.FlowsUI.luxTable.firm("SYT100") + "|" + window.FlowsUI.luxTable.firm("SYT102"))) === "Vale Group|", "and a page that asks reads the same name");
+    await context.close();
+  }
   return bad;
 }
 
@@ -176,6 +184,7 @@ const PAGE = [
   ["the marker on the wrong side", [["at: clamp(c + z * u, 1, w - 2)", "at: clamp(c - z * u, 1, w - 2)"]]],
   ["no words for an absent implied day", [['d.why || "No implied volatility for this name"', '""']]],
   ["the arrow keys unheard", [['go.addEventListener("keydown", (e) => step(e, go));', ""]]],
+  ["a served name cut a second time", [["n.textContent = firm(n.dataset.t);", "n.textContent = plainName(firm(n.dataset.t));"]]],
   ["columns that never adapt", [["const key = next.map((c) => c.k + \":\" + (c.w || c.min)).join(\"|\")", "const key = \"one\""]]],
 ];
 
