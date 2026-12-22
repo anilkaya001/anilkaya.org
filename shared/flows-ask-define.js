@@ -14,6 +14,7 @@ const OWN = Object.freeze({
   vanna: channel("vanna", "perSigma", -1), charm: channel("charm", "hedge", 1), gammaSd: channel("gamma", "perSigma", -1),
   skew: shown(smileLook, "skew"), atm: shown(smileLook, "atm"), fly: shown(smileLook, "fly"), rv: shown(volLook, "rv"), vrp: shown(volLook, "vrp"), model: shown(volLook, "model"), px: (card, c, d) => { const o = nameLook(card, { ticker: c.ticker }, d); return o.view ? { v: o.view.px, text: price(o.view.px) } : null; }, days: shown(nameLook, "days"),
   score: scored("score"), agr: scored("conviction"),
+  ivrank: (card) => { const v = fin(card.panels.pricedMove && card.panels.pricedMove.ivRank); return v === null ? null : { v: 100 * v, text: formatFixed(100 * v, { dp: 0 }) + " of 100", rail: 100 * v }; },
 });
 
 export function defineLook(card, { ticker: t = "", key = "" } = {}, { universe = null, strips = null, cardX = null, quotes = null, now = null, today = null } = {}) {
@@ -24,6 +25,6 @@ export function defineLook(card, { ticker: t = "", key = "" } = {}, { universe =
   if (t && has) facts.push(fact("define/" + key + "/" + t, t + "'s " + about.toLowerCase() + " was " + text + " in the session of " + shortDay(day) + (p && !own && p.pct !== null ? ", above " + p.pct + "% of " + p.n + " names" : "") + ".", own ? "card" : "universe", at, [t], [put(t, "own", text, about.toLowerCase(), { v, side: signOf(v) })]));
   const place = p && p.dist && p.pct !== null ? { pct: p.pct, n: p.n, dist: p.dist, v: kept(p.value) } : null;
   return { facts, used: facts.length, view: envelope("define", d.title, { at, session: day, live: false, t: t || null, sub: null, open: [], key, what: d.what, how: d.how,
-    figures: t && has ? [figure(t + ", " + about.toLowerCase(), text, "text", { k: Object.hasOwn(measured, "see") ? null : see, note: p && p.year !== null && p.year !== undefined && !own ? ofYear(p.year) : place ? "above " + place.pct + "% of " + place.n + " names" : null })] : [],
+    figures: t && has ? [figure(t + ", " + about.toLowerCase(), text, "text", { k: Object.hasOwn(measured, "see") ? null : see, note: p && p.year !== null && p.year !== undefined && !own ? ofYear(p.year) : place ? "above " + place.pct + "% of " + place.n + " names" : null, rail: own ? own.rail ?? null : p && p.year !== null && p.year !== undefined ? p.year : place ? place.pct : null })] : [],
     place, next: askable(key, t || null), note: t && !has && ready ? "No figure of its own is stored for " + t + "." : null, line: d.what }) };
 }

@@ -5,7 +5,7 @@
   const { h, s, glyph, F, MID, clamp } = UI;
   const $ = (id) => document.getElementById(id);
   const ROOT = "#flowsMain, #fxPalA", ROW = "a, button, tr, [role=row], [data-ask-row], dl, .ui-metrics, .ftg-card, .hm-qrow";
-  const FIGURE = /^[+\-\u2212\u00b1<>\u2265$~]*\d[\d,.]*\s?(?:%|[KMBT]|x|\u00d7|pts|bp|d|s|h|\/1%|\/100)?$/;
+  const FIGURE = /^[+\-\u2212\u00b1<>\u2265~]*(?:\$\d[\d,.]*\s?[KMBT]?|\d[\d,.]*\s?(?:%|x|\u00d7|pts|points|bp|d|s|h|\/1%|\/100)?)$/;
   const reads = new Map();
 
   const LEAVE = "svg, .ui-info, sup, .ftg-badges, .ft-claim-n, th, [role=columnheader], .hm-rk, .bd-rank, .mv-rk, .qb-i", ROWS = "a, li, tr, [role=row], .ui-row, section, article";
@@ -67,12 +67,13 @@
     if (!(from instanceof Element) || !from.closest(ROOT) || (from.closest(LEAVE) && !from.closest("[data-ask]"))) return null;
     const el = rolled(from), own = el.closest("[data-ask]");
     let k = own && kit.keyOf(own.dataset.ask), box = own, label = null;
+    if (own && !k) return null;
     if (!k) {
       const at = kit.PLACES.find(([q]) => el.closest(q)), col = at ? null : columnOf(el), near = at || col ? null : labelNear(el);
       if (at) { k = at[1]; box = el.closest(at[0]); } else if (col) ({ k, box } = col); else if (near) ({ k, box, label } = near); else return null;
     }
     const d = kit.DEFS[k], fig = figureIn(box, el);
-    return { k, el: fig, t: k === "fundTide" && label ? label : d.ask ? tickerOf(el) : null };
+    return { k, el: fig, label, t: k === "fundTide" && /^[A-Z]{2,5}$/.test(label || "") ? label : d.ask ? tickerOf(el) : null };
   }
 
   function beside(hit, from) {
@@ -162,5 +163,5 @@
     return lit.length;
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { define: Object.freeze({ at, from, light, resolve, under, key: (el) => { const x = resolve(el); return x ? x.k : null; } }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { define: Object.freeze({ at, from, light, figures, printed, resolve, under, key: (el) => { const x = resolve(el); return x ? x.k : null; } }) }));
 })();

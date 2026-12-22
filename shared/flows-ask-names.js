@@ -65,7 +65,8 @@ const impliedFacts = (id, t, iv, own, n, day, source, at) => [
   n ? fact(id + "/now", t + "'s 30-day implied volatility read " + pct(n.v) + (n.running ? " at " + clock(n.at) : " at the end of " + shortDay(n.session)) + (iv === null ? "" : ", " + gapSaid(n.v - iv, "the close before")) + ".", "strips", n.at, [t], [put(t, "iv30.now", pct(n.v), "30-day implied volatility at " + ivWhen(n), { v: n.v })]) : null,
 ].filter(Boolean);
 
-const moveFigure = (iv, n) => (moveOver(iv, n) === null ? null : figure("One deviation, " + count(n, "session"), moveOver(iv, n), "pm", { k: "move" + n }));
+const moveFigure = (iv, n, o = {}) => (moveOver(iv, n) === null ? null : figure("One deviation, " + count(n, "session"), moveOver(iv, n), "pm", { k: "move" + n, ...o }));
+const priceFigures = (q, z) => [figure("Price", q.px, "num", { k: "px", dp: 2 }), q.chg === null ? null : figure("Day", q.chg, "pct", { k: "chg", signed: true, dp: 2, note: z === null ? null : formatFixed(Math.abs(z), { dp: 1 }) + " typical days" })];
 const moveFact = (id, t, iv, n, q, source, at) => { const m = moveOver(iv, n); return m === null || !(q.px > 0) ? null : fact(id, "One standard deviation of " + t + "'s stored volatility over " + count(n, "session") + " is " + pct(m) + ", from " + price(q.px * Math.exp(-m)) + " to " + price(q.px * Math.exp(m)) + ".", source, at, [t], [put(t, "move" + n, pct(m), "one standard deviation over " + count(n, "session"), { v: m })]); };
 const typicalOf = (chg, sig) => (sig > 0 && chg !== null && chg > -1 ? Math.log(1 + chg) / sig : null);
 
@@ -75,7 +76,7 @@ function nameFromRow(t, row, universe, strips, { beside, now }) {
   const z = typicalOf(q.chg, row("sig")), line = priceSaid(t, q), facts = [fact("name/" + t, line, q.src, q.at, [t], pricePuts(t, q)), ...impliedFacts("name/" + t + "/iv", t, iv, own, n, day, "universe", at)];
   if (!beside) facts.push(moveFact("name/" + t + "/move", t, base, 10, q, "universe", at));
   return { facts: facts.filter(Boolean), used: facts.length, view: envelope("name", t + ", price and key figures", { ...dated(q, day), t, open: [["PRICE", t]], px: round(q.px, 4), chg: kept(q.chg), closes: [], first: null, last: null, gaps: null, levels: {}, asked: null, band: null, note: "No card is stored, so no price line is drawn.",
-    figures: [iv === null && !n ? null : impliedFigure(iv, own, n, day), beside ? null : moveFigure(base, 10), z === null ? null : figure("Move, in typical days", z, "num", { k: "days", signed: true, dp: 1 }), ed === null || !day ? null : figure("Next report trades", shortDay(addSessions(day, ed)), "text", { k: "report", note: count(ed, "session") + " after " + shortDay(day) })].filter(Boolean), line }) };
+    figures: [...priceFigures(q, z), iv === null && !n ? null : impliedFigure(iv, own, n, day), beside ? null : moveFigure(base, 10), ed === null || !day ? null : figure("Next report trades", shortDay(addSessions(day, ed)), "text", { k: "report", note: count(ed, "session") + " after " + shortDay(day) }), z === null ? null : figure("Move, in typical days", z, "num", { k: "days", signed: true, dp: 1, spare: true })].filter(Boolean), line }) };
 }
 
 export function nameLook(card, { ticker: t, price: asked = null, beside = false } = {}, { universe = null, strips = null, cardX = null, now = null } = {}) {
@@ -85,11 +86,12 @@ export function nameLook(card, { ticker: t, price: asked = null, beside = false 
   const next = cardX && cardX.earnings && cardX.earnings.next, iv = fin(vol && vol.iv30), own = yearShare(universe, t, fin(vol && vol.iv30Pct)), base = n ? n.v : iv, z = typicalOf(q.chg, row ? row("sig") : null), m = beside ? null : moveOver(base, 10);
   const gamma = fin(P.levels && P.levels.zeroGamma && P.levels.zeroGamma.atSpot), days = next && Number.isInteger(next.sessions) && dayOf(next.d) ? next.sessions : null, sure = next && next.confirmed === true;
   const figures = [
+    ...priceFigures(q, z),
     iv === null && !n ? null : impliedFigure(iv, own, n, day),
-    beside ? null : moveFigure(base, 10),
-    z === null ? null : figure("Move, in typical days", z, "num", { k: "days", signed: true, dp: 1 }),
     gamma === null ? null : figure("Dealer gamma, all expiries", gamma, "money", { k: "gex", signed: true, hue: "gamma" }),
     days === null ? null : figure("Next report" + (sure ? "" : ", not confirmed"), shortDay(next.d), "text", { k: "report", note: count(days, "session") + " after " + shortDay(day) }),
+    z === null ? null : figure("Move, in typical days", z, "num", { k: "days", signed: true, dp: 1, spare: true }),
+    beside ? null : moveFigure(base, 10, { spare: true }),
   ].filter(Boolean);
   const walls = levelSaid(lv), facts = [fact("name/" + t, priceSaid(t, q), q.src, q.at || at, [t], pricePuts(t, q)), ...impliedFacts("name/" + t + "/iv", t, iv, own, n, day, "card", at)];
   if (m !== null) facts.push(moveFact("name/" + t + "/move", t, base, 10, q, "card", at));
@@ -209,7 +211,7 @@ export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes 
   const title = asked.kind === "where" ? t + ", where it finishes " + (s === 0 ? "today" : "on " + on) : asked.kind === "either" ? t + ", above or below " + K + (s === 0 ? " today" : " on " + on) : event, head = asked.kind === "touch" ? (asked.stay ? "Never touches it" : "Touches it on the way") : asked.kind === "either" ? "Finishes above " + K : "Options price";
   return { facts, used: facts.length, view: envelope("odds", title.length <= 64 ? title : t + " on " + on, {
     at: q.at || at, session: q.session, live: q.live, base: q.src === "strips" && day !== q.session ? day : null, t, sub: [fitSaid(fit), s === 0 ? "what is left of today" : count(s, "session") + " out"].filter(Boolean).join(", "), open: [["ODDS", t], ["SURF", t]],
-    figures: [p ? (leads ? figure("Quotes allow", range, "text", { k: "quotes" }) : figure(head, text, "text", { k: "odds" })) : null, leads ? figure("The fitted curve", text, "text", { k: "odds" }) : null, asked.kind === "either" ? figure("Finishes below", rest(p[0]), "text", { k: "odds" }) : null, finish && !asked.stay ? figure("Finishes past it", chanceText(finish), "text", { k: "odds" }) : null, range && !leads ? figure("Quotes allow", range, "text", { k: "quotes" }) : null, m === null ? null : figure("Site's model", share(m), "text", { k: "oddsModel" }), asked.k !== null && !asked.flat ? figure("From the price", asked.k / S - 1, "pct", { k: "from", signed: true }) : null, half ? figure("Half finish inside", half, "text", { k: "half" }) : null].filter(Boolean).slice(0, 5),
+    figures: [p ? (leads ? figure("Quotes allow", range, "text", { k: "quotes" }) : figure(head, text, "text", { k: "odds" })) : null, leads ? figure("The fitted curve", text, "text", { k: "odds" }) : null, asked.kind === "either" ? figure("Finishes below", rest(p[0]), "text", { k: "odds" }) : null, finish && !asked.stay ? figure("Finishes past it", chanceText(finish), "text", { k: "odds" }) : null, range && !leads ? figure("Quotes allow", range, "text", { k: "quotes" }) : null, m === null ? null : figure("Site's model", share(m), "text", { k: "oddsModel" }), asked.k !== null && !asked.flat && Math.abs(asked.k / S - 1) >= 5e-4 ? figure("From the price", asked.k / S - 1, "pct", { k: "from", signed: true, spare: true }) : null, half ? figure("Half finish inside", half, "text", { k: "half", spare: asked.kind !== "where" }) : null].filter(Boolean).slice(0, 5),
     exp: picked.day, s, kind2: asked.kind, k: asked.k === null ? null : round(asked.k, 4), marks, p: p ? kept(p[0]) : null, spot: round(S, 4), kq: kq && kq.map((x) => round(x, 4)), beyond, band, by, hill, own: own ? hill.map((x) => round(own(x[0]), 5)) : null, fit, read: readBack(t, picked, model, asked), note: notes[0] || null, more: notes.slice(1), line: says + second,
   }) };
 }
