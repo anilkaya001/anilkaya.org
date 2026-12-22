@@ -8,7 +8,7 @@
   const COLS = "t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", LIVE = "strips,strips:series,alerts", PLAY_S = 36, STEP_MS = 700, PULSE_MS = 900, PACKS = 3, FLARE_PX = 5, SIDE_HOT = 0.35, HUB_ROOM = 1.05;
   const plane = $("fldPlane"), cursor = $("fldCur"), status = $("fldStatus"), tabs = [...$("fldLens").querySelectorAll('[role="tab"]')], inkC = h("canvas", { class: "fld-c fld-ink", "aria-hidden": "true" });
   plane.insertBefore(inkC, cursor);
-  const HALF = new Set((root.dataset.half || "").split(" ").filter(Boolean)), FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)"), PHONE = matchMedia("(max-width: 899.98px)"), BRIEF = matchMedia("(max-width: 1199.98px)"), ROOMY = matchMedia("(min-width: 1200px) and (min-height: 1200px)");
+  const HALF = new Set((root.dataset.half || "").split(" ").filter(Boolean)), lengthOf = (day) => (HALF.has(day) ? 210 : 390), FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)"), PHONE = matchMedia("(max-width: 899.98px)"), BRIEF = matchMedia("(max-width: 1199.98px)"), ROOMY = matchMedia("(min-width: 1200px) and (min-height: 1200px)");
   const still = () => UI.reduced(), set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const get = (url) => fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
 
@@ -301,7 +301,7 @@
   function words() {
     if (!S.m || !S.R) return;
     clearTimeout(wake2);
-    const R = S.R, now = Date.now(), [a, b] = Q.headline(R, S.filter, S.m.hz), st = Q.stamp(R, S.m, UI.rt && typeof UI.rt.feeds === "function" && UI.rt.feeds("px") ? S.clock : null, now), said = $("fldSaid"), stamp = $("fldStamp"), next = S.clock && st.kind === "live" ? S.clock.nextAt(now) : null;
+    const R = S.R, now = Date.now(), [a, b] = Q.headline(R, S.filter, S.m.hz), st = Q.stamp(R, S.m, UI.rt && typeof UI.rt.feeds === "function" && UI.rt.feeds("px") ? S.clock : null, now, S.m.day ? F.open(S.m.day) + lengthOf(S.m.day) : null), said = $("fldSaid"), stamp = $("fldStamp"), next = S.clock && st.kind === "live" ? S.clock.nextAt(now) : null;
     if (said.textContent !== a + (b ? " " + b : "")) said.replaceChildren(...rich(a), b ? h("span", null, " ", rich(b)) : "");
     if (!stamp.firstChild) stamp.append(h("span"), h("span", { class: "fld-rest" }));
     set(stamp.firstChild, st.text);
@@ -709,7 +709,7 @@
   function record() {
     const sent = UI.rt && typeof UI.rt.alerts === "function" && UI.rt.feeds("fl") ? UI.rt.alerts().rows || [] : [], windows = M.windowsOf(S.field, M.withSent(S.lead, sent, S.m.day), S.m.day), day = windows.day || S.m.day, readAt = windows.readAt && S.readAt > windows.readAt ? S.readAt : windows.readAt || (sent.length ? S.readAt : null);
     S.windows = windows;
-    S.session = day && windows.rows.length ? M.sessionOf(day, windows, S.series, readAt, HALF.has(day) ? 210 : 390, S.m.same) : null;
+    S.session = day && windows.rows.length ? M.sessionOf(day, windows, S.series, readAt, lengthOf(day), S.m.same) : null;
     const sorted = windows.rows.map((r) => r.p).sort((a, b) => b - a);
     S.loud = sorted.length ? sorted[Math.min(sorted.length - 1, S.small ? 14 : 34)] : Infinity;
     bar.load(S.session);

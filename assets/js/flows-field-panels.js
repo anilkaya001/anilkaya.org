@@ -240,11 +240,11 @@
       size() { if (session) drawBars(); },
       paint(o) {
         if (!session) return;
-        const m = o.minute === null ? session.end : o.minute, span = session.stop - session.open;
+        const m = o.minute === null ? session.end : o.minute, span = session.stop - session.open, at = o.minute === null && session.end >= session.close ? "Close" : F.tick(m) + " TRT";
         track.style.setProperty("--at", F.pct((m - session.open) / span, 3));
         track.style.setProperty("--lit", F.pct(m >= session.end ? 1 : (m - session.open) / span, 3));
         input.value = String(Math.round(m - session.open));
-        clock.textContent = F.tick(m) + " TRT";
+        clock.textContent = at;
         now.hidden = o.minute === null;
         day.hidden = o.minute !== null;
         day.textContent = o.day;
@@ -252,7 +252,7 @@
         attr(play, "aria-label", o.playing ? "Pause" : "Replay the session");
         sum.textContent = o.said;
         lean.textContent = o.lean;
-        attr(input, "aria-valuetext", F.tick(m) + " TRT, " + o.said + (o.lean ? ", " + o.lean : ""));
+        attr(input, "aria-valuetext", at + ", " + o.said + (o.lean ? ", " + o.lean : ""));
       },
     };
   }

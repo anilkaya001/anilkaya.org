@@ -272,6 +272,7 @@ async function judgeNight(browser, opts = {}) {
   say(rows.length === 3 && /^No reading/.test(rows[2][0]) && rows[2][1] === L.filter((l) => l.value === null || Number.isNaN(l.value)).length, "night: and they are counted in words: " + JSON.stringify(rows));
   await page.click("#fldNow");
   await settle(page);
+  say((await text(page, "fldClock")) === "Close" && (await text(page, "fldDay")) === "Dec 21" && (await page.getAttribute("#fldAt", "aria-valuetext")).startsWith("Close, "), "night: a session that is over stands at its close, not at a time of the next day: " + (await text(page, "fldClock")) + " " + (await text(page, "fldDay")));
   say((await lights(page)).filter((l) => typeof l.value === "number" && !Number.isNaN(l.value)).length > LIVE.size * 4 && / names closed up\./.test(await text(page, "fldSaid")), "night: at rest every name has the close's own move: " + (await text(page, "fldSaid")));
   if (errors.length) faults.push("night: page error " + errors[0]);
   await context.close();
@@ -480,12 +481,12 @@ async function judgeNote(browser, opts = {}) {
 
 async function judgeSectors(browser, opts = {}) {
   const { page, context, errors } = await openField(browser, { world: WORLD, ...opts }), faults = [], seen = [];
-  for (const z of [1, 1.9, 2.1, 2.3, 2.4, 2.5]) {
+  for (const z of [1, 1.9, 2.05, 2.2, 2.3, 2.4, 2.5]) {
     if (z > 1) await goHash(page, "#z=" + z);
     const own = (await page.evaluate(() => window.FlowsUI.field.labels())).filter((l) => l.kind === "sector"), at = await shotOf(page);
     seen.push([z, own.length, own.length ? median(own.map((l) => { let most = 0; for (let x = l.x; x < l.x + l.w; x += 1) for (let y = l.y; y < l.y + l.h; y += 1) most = Math.max(most, lum(at(x, y, 0.5))); return most; })) : 0]);
   }
-  if (seen[0][1] !== 11 || seen.some(([, n, b]) => n > 0 && b < seen[0][2] * 0.42)) faults.push("sectors: a sector's name is drawn to be read, or not at all: " + seen.map(([z, n, b]) => z + ":" + n + ":" + b.toFixed(0)));
+  if (seen[0][1] !== 11 || seen.some(([, n, b]) => n > 0 && b < seen[0][2] * 0.5)) faults.push("sectors: a sector's name is drawn to be read, or not at all: " + seen.map(([z, n, b]) => z + ":" + n + ":" + b.toFixed(0)));
   if (errors.length) faults.push("sectors: page error " + errors[0]);
   await context.close();
   return faults;
@@ -667,7 +668,7 @@ try {
       ["red for up", "flows-field.js", [["(v > 0 ? S.ink.up : S.ink.down)", "(v > 0 ? S.ink.down : S.ink.up)"]], move, /side of zero/],
       ["two hundred lights at once", "flows-field-model.js", [["lo: -3, hi: 3, line: 1,", "lo: -3, hi: 3, line: 0.05,"]], move, /key counts|far brighter/],
       ["a count of names not read", "flows-field-read.js", [["if (state[i] !== READ) { count[state[i] === HELD ? \"held\" : \"none\"]++; continue; }", "if (state[i] === NONE) { count.none++; continue; }"]], move, /sentence counts|key counts/],
-      ["a read of minutes ago called live", "flows-field.js", [["UI.rt.feeds(\"px\") ? S.clock : null, now)", "UI.rt.feeds(\"px\") ? S.clock : S.clock, now)"]], move, /stamp says/],
+      ["a read of minutes ago called live", "flows-field.js", [["UI.rt.feeds(\"px\") ? S.clock : null, now, ", "UI.rt.feeds(\"px\") ? S.clock : S.clock, now, "]], move, /stamp says/],
       ["a map that shifts under the choice", "flows-field.js", [["    peek();\n    if (i >= 0) { S.want", "    peek();\n    S.fit = { ...S.fit, ox: S.fit.ox - (i >= 0 ? 60 : 0) };\n    if (i >= 0) { S.want"]], hand, /moves nothing/],
       ["the hand laid over the map", "flows-field.css", [[".flows-body[data-lux=\"1\"] .fld-lane { grid-area: lane;", ".flows-body[data-lux=\"1\"] .fld-lane { grid-area: map; z-index: 5; width: 300px; justify-self: end;"]], hand, /lane of its own|moves nothing/],
       ["the names it moves against left out", "flows-field.js", [["against: f.against[i].map((p) => near(p, -1))", "against: []"]], hand, /moves against/],
@@ -683,7 +684,7 @@ try {
       ["the partners' move left off the phone", "flows-field.css", [[".fld-pk-s > :not(.fld-pk-k)) { display: none; }", ".fld-pk-s) { display: none; }"]], phone, /how its partners moved/],
       ["the furthest name left off the map", "flows-field.js", [["S.told = S.filter ? -1 : Q.furthest(R);", "S.told = -1;"]], judgeTold, /in a crowd too/],
       ["a note laid bare over the lights", "flows-field.css", [[" background: color-mix(in srgb, var(--ground-base) 88%, transparent); color: var(--label-2);", " color: var(--label-2);"]], judgeNote, /read over any light/],
-      ["a sector's name left as a ghost", "flows-field-ink.js", [["GHOST = 0.35", "GHOST = 0.02"]], judgeSectors, /to be read, or not at all/],
+      ["a sector's name left as a ghost", "flows-field-ink.js", [["GHOST = 0.6", "GHOST = 0.02"]], judgeSectors, /to be read, or not at all/],
       ["groups in the order of the map", "flows-field-read.js", [["const listed = (R) => judged(R).sort(order(R.lens));", "const listed = (R) => judged(R);"]], judgeGroups, /furthest median first/],
       ["a group's press that shows another place", "flows-field.js", [["if (to) fly(to); cursor.focus", "cursor.focus"]], judgeGroups, /group whole on the map/],
       ["a bar without its day", "flows-field.js", [["day: F.day(S.session.day) }", "day: \"\" }"]], judgeReplay, /which day it holds/],
@@ -698,6 +699,7 @@ try {
       ["a failed refresh that wipes the map", "flows-field.js", [["if (again) { S.faults.map = \"failed\"; notes(); return; }", ""]], judgeRefresh, /leaves the map/],
       ["a failed read left silent", "flows-field.js", [["box.hidden = !own.length;\n    if (S.fit)", "box.hidden = true;\n    if (S.fit)"]], judgeRefresh, /says so/],
       ["the close shown in the night's replay", "flows-field-read.js", [["own = rep ? (on ? rep : null)", "own = rep ? (on ? rep : m.past)"]], judgeNight, /no figure and no colour/],
+      ["a finished session given a time of the next day", "flows-field-panels.js", [["o.minute === null && session.end >= session.close ? \"Close\" : F.tick(m) + \" TRT\"", "F.tick(m) + \" TRT\""]], judgeNight, /stands at its close/],
       ["a bar that ends at the bell", "flows-field-model.js", [["stop = Math.max(close, window),", "stop = close,"]], judgeNight, /past the bell/],
       ["a counter ahead of the clock", "flows-field.js", [["said: Q.windowsSaid(S.session, S.windows, S.minute, BRIEF.matches)", "said: Q.windowsSaid(S.session, S.windows, null, BRIEF.matches)"]], judgeReplay, /so far/],
       ["a replay that ends on its last read", "flows-field.js", [["const to = m === null || m >= S.session.end - 0.01 ? null : Math.max(m, S.session.open)", "const to = m === null ? null : Math.max(Math.min(m, S.session.end - 0.02), S.session.open)"]], judgeReplay, /resting view/],

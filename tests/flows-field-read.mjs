@@ -159,6 +159,8 @@ function inspect(UI) {
     say(live.text === held + " names live, " + at && live.kind === "live", "stamps: live is said by the read's own verdict: " + live.text);
     say(old.every((o) => o.text === held + " names read at " + at + ", Dec 21" && !/live/.test(o.text)) && !/live/.test(Q.stamp(R, A.m, null, 0).text), "stamps: and a read past its time is a read with its time and day: " + old[0].text);
     say(Q.stamp(Q.reading(A.f, A.m, M.lensOf("vol"), A.s, null), A.m, verdict("live"), 0).text.endsWith("names, close of Dec 18") && Q.stamp(Q.reading(B.f, B.m, lens, B.s, null), B.m, verdict("live"), 0).text.endsWith("names, close of Dec 21"), "stamps: a nightly figure carries its night");
+    const past = (iso) => Q.stamp(R, { ...A.m, readAt: iso }, verdict("closed"), 0, 1440).text;
+    say(past(DAY + "T20:59:30Z") === held + " names read at 23:59 TRT, Dec 21" && [DAY + "T21:00:20Z", DAY + "T21:36:00Z"].every((iso) => past(iso) === held + " names, close of Dec 21"), "stamps: a read past midnight in Istanbul is the session's close, never a time of the day before: " + past(DAY + "T21:36:00Z"));
     for (const l of M.LENSES) for (const minute of [null, 1170]) {
       const text = Q.stamp(Q.reading(A.f, A.m, l, A.s, minute), A.m, verdict("live"), 0).text, swift = l.id === "move" || l.id === "flow";
       say(swift ? /^Replay/.test(text) === (minute !== null) : text.endsWith(l.id === "reports" ? " names, counted from Dec 21" : " names, close of Dec 18"), "stamps: a figure of the night keeps its night in a replay, and sessions are counted from today: " + l.id + " at " + minute + ": " + text);
@@ -275,6 +277,7 @@ const wrong = [
   ["the replay's minute given as the read's", { [READ]: [['"read at " + F.tick(R.at)', '"read at " + F.tick(R.minute)']] }, /time of its read/],
   ["near zero counted on a side", { [MODEL]: [["line: 0.1, flat: 0.005, near: 0.05,", "line: 0.1, flat: 0.005, near: 0,"]] }, /count is its own|counts are/],
   ["a figure in the other side's colour", { [INK]: [["v > 0 ? S.ink.coolInk : S.ink.warmInk", "(v > 0) === (lens.kind === \"gamma\") ? S.ink.coolInk : S.ink.warmInk"]] }, /colour of its lights/],
+  ["a read after midnight dated a day early", { [READ]: [["if (close !== null && F.axis(at, m.day) >= close) return", "if (false) return"]] }, /never a time of the day before/],
   ["a stamp that counts more names than the sentence", { [READ]: [["{ text: names(R.count.read) + \" live, \" + F.time(at), kind: \"live\" }", "{ text: names(m.liveN + 1) + \" live, \" + F.time(at), kind: \"live\" }"]] }, /own verdict/],
   ["ties to report dropped", { [READ]: [["if (v === first) next.push(i);", "if (v === first && !next.length) next.push(i);"]] }, /ties told/],
   ["partners said to be near that are not", { [READ]: [["near = new Set(M.nearestTo(spot, i, k))", "near = new Set(own)"]] }, /stand near it/],
