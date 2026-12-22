@@ -1289,20 +1289,23 @@
   function openPalette() {
     const d = ensurePalette();
     const q = $("fxPalQ"), L = $("fxPalL");
+    const A = window.FlowsUI.asset, called = (t) => (A && A.short(t)) || "";
+    if (A) q.placeholder = "Ticker, company or sector";
     let sel = 0, shown = [];
     const go = (t) => { d.close(); location.href = "/flows/ticker/?t=" + encodeURIComponent(t); };
     const render = (rows) => {
       const t = q.value.trim().toUpperCase();
-      const rank = (r) => (!t ? 5 : r.t === t ? 0 : r.t.startsWith(t) ? 1 : r.t.includes(t) ? 2 : (r.sector || "").toUpperCase().includes(t) ? 3 : 9);
+      const rank = (r) => (!t ? 5 : r.t === t ? 0 : r.t.startsWith(t) ? 1 : r.t.includes(t) ? 2 : (" " + called(r.t).toUpperCase()).includes(" " + t) ? 3 : (r.sector || "").toUpperCase().includes(t) ? 4 : 9);
       shown = rows.map((r) => [rank(r), r]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0] || !/,[FEI]/.test(a[1].d) - !/,[FEI]/.test(b[1].d) || Math.abs(b[1].s || 0) - Math.abs(a[1].s || 0)).map((x) => x[1]).slice(0, 40);
       if (t && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t) && !shown.some((r) => r.t === t)) shown.push({ t, px: null, s: null, open: true });
       sel = clamp(sel, 0, Math.max(0, shown.length - 1));
       L.replaceChildren(...shown.map((r, i) => {
         const opt = h("li", { class: "ui-pal-opt", role: "option", id: "fxPo" + i, "aria-selected": String(i === sel) },
           h("b", null, r.t),
-          h("span", null, r.d ? glyph(r.d[0]) : null, r.open ? "Open this name" : [r.sector, r.side || (r.d && r.d[1]), r.session ? F.day(r.session) : null].filter(Boolean).join(" " + MID + " ")),
+          h("span", null, r.d ? glyph(r.d[0]) : null, r.open ? "Open this name" : [r.sector, r.side || (r.d && r.d[1])].filter(Boolean).join(" " + MID + " "), r.session ? h("i", null, " " + MID + " " + F.day(r.session)) : null),
           h("span", { class: "ui-pal-px" }, r.px === null ? "" : F.px(r.px)),
-          h("span", { class: "ui-num", "data-tone": r.s === null ? null : tone(r.s) }, r.s === null ? "" : F.signed(r.s)));
+          h("span", { class: "ui-num", "data-tone": r.s === null ? null : tone(r.s) }, r.s === null ? "" : F.signed(r.s)),
+          h("span", { class: "ui-pal-n" }, called(r.t)), A ? A.mark(r.t, { size: 24 }) : null);
         opt.addEventListener("click", () => go(r.t));
         opt.addEventListener("pointermove", () => { if (sel !== i) { sel = i; paintSel(); } });
         return opt;
@@ -1329,6 +1332,7 @@
     if (!d.open) d.showModal();
     q.focus();
     Promise.resolve(paletteSource ? paletteSource() : paletteRows()).catch(() => []).then((r) => { rows = Array.isArray(r) ? r : []; loaded = true; if (d.open) render(rows); });
+    if (A && A.status() !== "ok") A.load().then(() => { if (d.open) render(rows); });
   }
   function initShell() {
     const body = document.body;

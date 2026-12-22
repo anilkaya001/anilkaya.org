@@ -160,10 +160,18 @@
     });
   }
 
+  const YEAR = String(new Date().getUTCFullYear());
+  const dated = (s) => s.replace(/\b(20\d\d)-\d\d-\d\d\b/g, (d, y) => F.day(d) + (y === YEAR ? "" : ", " + y));
+  function sentence(say) {
+    const said = dated(say), cut = said.indexOf(": ");
+    return cut > 0 && cut <= 72 ? [h("b", null, said.slice(0, cut)), said.charAt(cut + 2).toUpperCase() + said.slice(cut + 3)] : [said];
+  }
+
   function factChip(fact, fallbackSource, fallbackAt, i, focus) {
     const f = figureOf(fact);
     if (focus && f.ticker === focus) f.ticker = null;
-    const unread = text(fact && fact.say) === null;
+    const unread = text(fact && fact.say) === null, told = !unread && f.value === DASH && !f.sub;
+    if (told) return h("button", { type: "button", class: "ak-fact is-told", "data-fact": fact.id ? String(fact.id) : null, ...infoAttrs(factInfo(fact, fallbackSource, fallbackAt)) }, h("span", { class: "ak-fact-w" }, sentence(fact.say)));
     return h("button", {
       type: "button", class: "ak-fact" + (unread ? " is-unread" : ""), "data-fact": fact && fact.id ? String(fact.id) : null,
       "data-empty": unread ? "unreadable" : null, style: { "--i": String(i || 0) }, ...infoAttrs(factInfo(fact, fallbackSource, fallbackAt)),
@@ -423,14 +431,14 @@
   guarantee.classList.add("ak-guarantee");
   const greetHost = h("div", { class: "ak-greet", id: "askGreet" });
   const foot = h("div", { class: "ak-foot" }, meterHost, h("span", { class: "ak-foot-sp" }), DOCKED ? guarantee : null);
-  if (DOCKED) box.append(exampleHost, onPageHost, selHost, form, foot);
+  if (DOCKED) box.append(form, exampleHost, onPageHost, selHost);
   else box.append(greetHost, form, onPageHost, exampleHost, foot);
   const answerHost = h("div", { class: "ak-answer", id: "askAnswer", "aria-live": "polite" });
   const briefHost = h("div", { class: "ak-brief ui-grid", id: "askBrief" });
   const checksHost = h("div", { class: "ak-checks-slot", id: "askChecksSlot" });
   const aboutBtn0 = DOCKED ? null : document.getElementById("askAbout");
   if (aboutBtn0) aboutBtn0.dataset.info = UI.info({ title: "Ask", lead: GUARANTEE });
-  if (DOCKED) app.append(box, answerHost);
+  if (DOCKED) app.append(box, answerHost, foot);
   else {
     app.classList.add("ui-grid");
     box.classList.add("ui-span-8");
@@ -670,6 +678,13 @@
       const grid = h("div", { class: "ak-facts", role: "list", "aria-label": facts.length + (facts.length === 1 ? " fact" : " facts") + " behind this answer" },
         shown.map((f, i) => h("div", { role: "listitem", class: "ak-fact-li" }, factChip(f, origin.source, origin.at, i, strip ? focus : null))));
       if (shown.length) card.append(grid);
+      const late = [...grid.children].filter((r) => r.querySelector(".is-told")).slice(5);
+      if (late.length) {
+        const rest = h("button", { type: "button", class: "ui-disclose ak-rest" }, "+" + late.length + " more");
+        for (const r of late) r.hidden = true;
+        rest.addEventListener("click", () => { for (const r of late) r.hidden = false; rest.remove(); late[0].firstChild.focus(); });
+        card.append(rest);
+      }
     }
     const sil = silenceTags(silenceList(payload.silences));
     if (sil) card.append(sil);

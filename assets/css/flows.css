@@ -1989,6 +1989,8 @@ a.ui-row:hover { background: var(--fill-4); }
 .ui-pal-opt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-2); font: var(--t-footnote); }
 .ui-pal-opt .ui-num { text-align: right; font: var(--t-callout); font-weight: 600; }
 .ui-pal-opt .ui-pal-px { text-align: right; color: var(--label-2); font: var(--t-footnote); }
+.ui-pal-opt i { font-style: normal; }
+.ui-pal-opt > :is(.ui-pal-n, .ui-logo) { display: none; }
 .ui-pal-empty { padding: var(--sp-6) var(--sp-5); color: var(--label-3); font: var(--t-footnote); text-align: center; }
 @media (max-width: 599.98px) {
   .ui-pal { margin: calc(8px + var(--safe-t)) auto auto; max-height: calc(100dvh - 16px - var(--safe-t)); }
