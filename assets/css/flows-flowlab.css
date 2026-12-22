@@ -102,6 +102,9 @@
   .fl-panel[data-view="lit"] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr); }
   .fl-hero { grid-column: 1 / -1; }
 }
+@media (min-width: 900px) {
+  :is(.fl-panel[data-alone], .fl:not([data-one]) .fl-panel[data-view="routing"]) > .fl-mod:has(.fl-state:not([data-code="loading"])) { align-self: start; }
+}
 @media (min-width: 900px) and (max-width: 1199.98px) {
   .flows-body[data-flows-page="flowlab"] .flows-main { min-height: 764px; }
   .fl-title { min-height: 32px; margin-bottom: 8px; }
