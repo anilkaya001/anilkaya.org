@@ -481,6 +481,16 @@ async function judgeNote(browser, opts = {}) {
   return faults;
 }
 
+async function judgeBell(browser, opts = {}) {
+  const late = "2026-12-21T21:16:00Z", world = { ...WORLD, strips: { ...WORLD.strips, fresh: { ...WORLD.strips.fresh, readAt: late, vendorAt: late } } }, faults = [], { page, context, errors } = await openField(browser, { world, hash: "#s=" + WORLD.roster[3], ...opts });
+  await settle(page);
+  const got = [await text(page, "fldStamp"), await text(page, "fldClock"), await text(page, "fldDay"), await page.evaluate(() => document.querySelector("#fldPeek .fld-pk-p small").textContent)];
+  if (!/^\d+ names read after the close of Dec 21/.test(got[0]) || got[1] !== "Close" || got[2] !== "Dec 21" || got[3] !== "after the close") faults.push("bell: a read after the bell is said so in the stamp, the bar and the hand, never with a time of the next day: " + JSON.stringify(got));
+  if (errors.length) faults.push("bell: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
 async function judgeSectors(browser, opts = {}) {
   const { page, context, errors } = await openField(browser, { world: WORLD, ...opts }), faults = [], seen = [];
   for (const z of [1, 1.9, 2.05, 2.2, 2.3, 2.4, 2.5]) {
@@ -645,6 +655,7 @@ try {
     await rule("GLOW", () => judgeGlow(browser));
     await rule("TOLD", () => judgeTold(browser));
     await rule("NOTE", () => judgeNote(browser));
+    await rule("BELL", () => judgeBell(browser));
     await rule("SECTORS", () => judgeSectors(browser));
     await rule("NIGHT", () => judgeNight(browser));
     await rule("STILL", () => judgeStill(browser));
@@ -725,6 +736,8 @@ try {
       ["a failed refresh that wipes the map", "flows-field.js", [["if (again) { S.faults.map = \"failed\"; notes(); return; }", ""]], judgeRefresh, /leaves the map/],
       ["a failed read left silent", "flows-field.js", [["box.hidden = !own.length;\n    if (S.fit)", "box.hidden = true;\n    if (S.fit)"]], judgeRefresh, /says so/],
       ["the close shown in the night's replay", "flows-field-read.js", [["own = rep ? (on ? rep : null)", "own = rep ? (on ? rep : m.past)"]], judgeNight, /no figure and no colour/],
+      ["a hand that gives a time of the next day", "flows-field.js", [["(Q.rung(S.m, bell()) ? \"after the close\" : F.time(S.m.readAt))", "F.time(S.m.readAt)"]], judgeBell, /after the bell/],
+      ["a stamp that is not told the close", "flows-field.js", [["now, bell()), said =", "now), said ="]], judgeBell, /after the bell/],
       ["a finished session given a time of the next day", "flows-field-panels.js", [["o.minute === null && session.end >= session.close ? \"Close\" : F.tick(m) + \" TRT\"", "F.tick(m) + \" TRT\""]], judgeNight, /stands at its close/],
       ["a bar that ends at the bell", "flows-field-model.js", [["stop = Math.max(close, window),", "stop = close,"]], judgeNight, /past the bell/],
       ["a counter ahead of the clock", "flows-field.js", [["said: Q.windowsSaid(S.session, S.windows, S.minute, BRIEF.matches)", "said: Q.windowsSaid(S.session, S.windows, null, BRIEF.matches)"]], judgeReplay, /so far/],

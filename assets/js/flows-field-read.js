@@ -105,13 +105,14 @@
     return [hz ? names(soon) + (soon === 1 ? " reports" : " report") + " within " + hz + " sessions." : names(c.read) + " have a dated report.", nextUp(R)];
   }
 
+  const rung = (m, close) => close !== null && Boolean(m.fresh) && F.axis(m.readAt, m.day) >= close;
   function stamp(R, m, fresh, now, close = null) {
     if (R.lens.id === "reports") return { text: names(R.count.read) + ", counted from " + F.day(m.day || ""), kind: "night" };
     if (R.rep && R.live) return { text: "Replay of " + F.day(R.rep.day || m.day || "") + ", " + (R.late ? "no read since " + F.tick(R.at) + " TRT" : R.at === null ? "before the first read" : "read at " + F.tick(R.at) + " TRT"), kind: "replay" };
     if (!R.live || !m.fresh) return { text: names(R.count.read) + ", close of " + F.day((R.live ? m.day : m.night) || ""), kind: "night" };
     const state = fresh ? fresh.stateAt(now) : "stale", at = m.readAt;
-    if (close !== null && F.axis(at, m.day) >= close) return { text: names(R.count.read) + ", close of " + F.day(m.day || ""), kind: "read" };
-    return state === "live" ? { text: names(R.count.read) + " live, " + F.time(at), kind: "live" } : { text: names(R.count.read) + " read at " + F.time(at) + ", " + F.day(m.day || ""), kind: "read" };
+    if (state === "live") return { text: names(R.count.read) + " live, " + F.time(at), kind: "live" };
+    return rung(m, close) ? { text: names(R.count.read) + " read after the close of " + F.day(m.day || ""), kind: "read" } : { text: names(R.count.read) + " read at " + F.time(at) + ", " + F.day(m.day || ""), kind: "read" };
   }
 
   function windowsSaid(session, windows, minute, brief) {
@@ -164,6 +165,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, judged, past, listed, groupSaid, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, furthest, kin, kinSaid, restSaid, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
+    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, judged, past, listed, groupSaid, rung, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, furthest, kin, kinSaid, restSaid, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
   }));
 })();

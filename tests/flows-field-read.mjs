@@ -160,7 +160,9 @@ function inspect(UI) {
     say(old.every((o) => o.text === held + " names read at " + at + ", Dec 21" && !/live/.test(o.text)) && !/live/.test(Q.stamp(R, A.m, null, 0).text), "stamps: and a read past its time is a read with its time and day: " + old[0].text);
     say(Q.stamp(Q.reading(A.f, A.m, M.lensOf("vol"), A.s, null), A.m, verdict("live"), 0).text.endsWith("names, close of Dec 18") && Q.stamp(Q.reading(B.f, B.m, lens, B.s, null), B.m, verdict("live"), 0).text.endsWith("names, close of Dec 21"), "stamps: a nightly figure carries its night");
     const past = (iso) => Q.stamp(R, { ...A.m, readAt: iso }, verdict("closed"), 0, 1440).text;
-    say(past(DAY + "T20:59:30Z") === held + " names read at 23:59 TRT, Dec 21" && [DAY + "T21:00:20Z", DAY + "T21:36:00Z"].every((iso) => past(iso) === held + " names, close of Dec 21"), "stamps: a read past midnight in Istanbul is the session's close, never a time of the day before: " + past(DAY + "T21:36:00Z"));
+    say(past(DAY + "T20:59:30Z") === held + " names read at 23:59 TRT, Dec 21" && [DAY + "T21:00:20Z", DAY + "T21:36:00Z"].every((iso) => past(iso) === held + " names read after the close of Dec 21"), "stamps: a read past midnight in Istanbul is one after the session's close, never a time of the day before: " + past(DAY + "T21:36:00Z"));
+    const night = Q.stamp(R, { ...A.m, readAt: DAY + "T21:16:00Z" }, verdict("live"), 0, 1440);
+    say(night.text === held + " names live, 00:16 TRT" && night.kind === "live", "stamps: a read that is live after the bell is live: " + night.text);
     for (const l of M.LENSES) for (const minute of [null, 1170]) {
       const text = Q.stamp(Q.reading(A.f, A.m, l, A.s, minute), A.m, verdict("live"), 0).text, swift = l.id === "move" || l.id === "flow";
       say(swift ? /^Replay/.test(text) === (minute !== null) : text.endsWith(l.id === "reports" ? " names, counted from Dec 21" : " names, close of Dec 18"), "stamps: a figure of the night keeps its night in a replay, and sessions are counted from today: " + l.id + " at " + minute + ": " + text);
@@ -265,7 +267,7 @@ const wrong = [
   ["the bar ending at the close", { [MODEL]: [["stop = Math.max(close, window)", "stop = close"]] }, /holds every window kept/],
   ["changes counted from the first read", { [MODEL]: [["from = lastClose(m.now.px[i], m.now.chg[i])", "from = s && s.base[t]"]] }, /set apart|rounding/],
   ["the market counted from the first read", { [MODEL]: [["from = own ? lastClose(own.px, own.chg) : NaN", "from = own && s ? s.base[t] : NaN"]] }, /rounding/],
-  ["live said of a read of any age", { [READ]: [['return state === "live" ? {', "return state ? {"]] }, /past its time/],
+  ["live said of a read of any age", { [READ]: [["if (state === \"live\") return {", "if (state !== null) return {"]] }, /past its time/],
   ["a percentile that counts the name itself", { [MODEL]: [["if (s[mid] < v) lo = mid + 1;", "if (s[mid] <= v) lo = mid + 1;"]] }, /strictly above/],
   ["a sector called by two names", { [READ]: [["M.sectorName(per[0].name) + (", "per[0].name + ("]] }, /the word the map uses/],
   ["a filter's clamped end printed as a bound", { [READ]: [["low = filter[0] <= 0.0005", "low = false"]] }, /says what it holds/],
@@ -277,8 +279,9 @@ const wrong = [
   ["the replay's minute given as the read's", { [READ]: [['"read at " + F.tick(R.at)', '"read at " + F.tick(R.minute)']] }, /time of its read/],
   ["near zero counted on a side", { [MODEL]: [["line: 0.1, flat: 0.005, near: 0.05,", "line: 0.1, flat: 0.005, near: 0,"]] }, /count is its own|counts are/],
   ["a figure in the other side's colour", { [INK]: [["v > 0 ? S.ink.coolInk : S.ink.warmInk", "(v > 0) === (lens.kind === \"gamma\") ? S.ink.coolInk : S.ink.warmInk"]] }, /colour of its lights/],
-  ["a read after midnight dated a day early", { [READ]: [["if (close !== null && F.axis(at, m.day) >= close) return", "if (false) return"]] }, /never a time of the day before/],
-  ["a stamp that counts more names than the sentence", { [READ]: [["{ text: names(R.count.read) + \" live, \" + F.time(at), kind: \"live\" }", "{ text: names(m.liveN + 1) + \" live, \" + F.time(at), kind: \"live\" }"]] }, /own verdict/],
+  ["a read after midnight dated a day early", { [READ]: [["return rung(m, close) ? {", "return false ? {"]] }, /never a time of the day before/],
+  ["a live read after the bell called the close", { [READ]: [["if (state === \"live\") return", "if (state === \"live\" && !rung(m, close)) return"]] }, /live after the bell is live/],
+  ["a stamp that counts more names than the sentence", { [READ]: [["return { text: names(R.count.read) + \" live, \"", "return { text: names(m.liveN + 1) + \" live, \""]] }, /own verdict/],
   ["ties to report dropped", { [READ]: [["if (v === first) next.push(i);", "if (v === first && !next.length) next.push(i);"]] }, /ties told/],
   ["partners said to be near that are not", { [READ]: [["near = new Set(M.nearestTo(spot, i, k))", "near = new Set(own)"]] }, /stand near it/],
   ["a night's figure replayed as a read", { [READ]: [["if (R.rep && R.live) return {", "if (R.rep) return {"]] }, /keeps its night/],

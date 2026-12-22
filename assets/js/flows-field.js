@@ -250,7 +250,8 @@
     if (id === "reports") return "No dated report.";
     return id === "flow" ? "No premium has been read." : "No figure for this name.";
   }
-  const whenOf = (i) => { const R = readingOf("move"); return R.priced[i] === READ ? (R.rep ? F.tick(R.at) + " TRT" : S.m.fresh ? F.time(S.m.readAt) : nightly() + " close") : R.priced[i] === HELD ? nightly() + " close" : ""; };
+  const bell = () => (S.m.day ? F.open(S.m.day) + lengthOf(S.m.day) : null);
+  const whenOf = (i) => { const R = readingOf("move"); return R.priced[i] === READ ? (R.rep ? F.tick(R.at) + " TRT" : S.m.fresh ? (Q.rung(S.m, bell()) ? "after the close" : F.time(S.m.readAt)) : nightly() + " close") : R.priced[i] === HELD ? nightly() + " close" : ""; };
   const placeOf = (i) => (S.field.sec[i] >= 0 ? M.sectorName(S.field.sectors[S.field.sec[i]]) : "");
   function say(i) {
     const f = S.field, lens = S.lensNow, x = readAs(i, lens), R = readingOf("move"), name = UI.asset ? UI.asset.name(f.t[i]) : null;
@@ -304,7 +305,7 @@
   function words() {
     if (!S.m || !S.R) return;
     clearTimeout(wake2);
-    const R = S.R, now = Date.now(), [a, b] = Q.headline(R, S.filter, S.m.hz), st = Q.stamp(R, S.m, UI.rt && typeof UI.rt.feeds === "function" && UI.rt.feeds("px") ? S.clock : null, now, S.m.day ? F.open(S.m.day) + lengthOf(S.m.day) : null), said = $("fldSaid"), stamp = $("fldStamp"), next = S.clock && st.kind === "live" ? S.clock.nextAt(now) : null;
+    const R = S.R, now = Date.now(), [a, b] = Q.headline(R, S.filter, S.m.hz), st = Q.stamp(R, S.m, UI.rt && typeof UI.rt.feeds === "function" && UI.rt.feeds("px") ? S.clock : null, now, bell()), said = $("fldSaid"), stamp = $("fldStamp"), next = S.clock && st.kind === "live" ? S.clock.nextAt(now) : null;
     if (said.textContent !== a + (b ? " " + b : "")) said.replaceChildren(...rich(a), b ? h("span", null, " ", rich(b)) : "");
     if (!stamp.firstChild) stamp.append(h("span"), h("span", { class: "fld-rest" }));
     set(stamp.firstChild, st.text);
