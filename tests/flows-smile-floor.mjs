@@ -169,7 +169,7 @@ const ENGINE_PLANTS = [
   ["a withheld curve graded 1", [["return { g: 0, why: \"fit.withheld.\" + verdict.state };", "return { g: 1, why: \"fit.withheld.\" + verdict.state };"]]],
   ["the straddle loses the one volatility it needs", [["  if (verdict.state === \"flat\" && !dependsOnWings) return { g: 2, why: \"fit.flat\" };\n", ""]]],
   ["one volatility kept for a structure that reads the wings", [["if (verdict.state === \"flat\" && !dependsOnWings)", "if (verdict.state === \"flat\")"]]],
-  ["the gate reads no spacing", [["      kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,\n      dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null,\n    });", "      kq: null,\n      dk: null,\n    });"]]],
+  ["the gate reads no spacing", [["      kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,\n      dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null, atmIv: rv(sliceVolK(slice, 0)),\n    });", "      kq: null,\n      dk: null, atmIv: rv(sliceVolK(slice, 0)),\n    });"]]],
   ["the gate reads no quote count", [["method: slice.method, params: slice.params, n: slice.n || null, rmseIvPts", "method: slice.method, params: slice.params, n: null, rmseIvPts"]]],
   ["the gate reads no error", [["n: slice.n || null, rmseIvPts: roundTo(slice.rmseIvPts, 3),", "n: slice.n || null, rmseIvPts: null,"]]],
 ];

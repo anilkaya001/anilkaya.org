@@ -3407,7 +3407,7 @@ The approval render set of the Frontier programme (F-02): six placements (the Ho
 
 ### `scripts/build-flows-quant-bundle.mjs`
 
-Builds the three `FlowsQuant` bundles with esbuild from `tests/node_modules`: the full engine, the read bundle and the deferred touch-chance model, which attaches to the existing global as `FlowsQuant.lsv`; `--check` exits 1 on drift.
+Builds the three `FlowsQuant` bundles with esbuild from `tests/node_modules`: the full engine, the read bundle and the deferred touch-chance model, which attaches to the existing global as `FlowsQuant.lsv`; `--check` exits 1 on drift. Every module under `shared/` is resolved as free of side effects, so a build holds what its entry reads and nothing else (the read bundle left the engine's structure tables behind and fell from 25,335 to 19,644 bytes).
 
 | File | Exports | Suites |
 |---|---|---|
