@@ -15,7 +15,7 @@ const PLACEMENT = data("placement-bank").questions, CHALLENGE = bankOf("challeng
 const split = (items, schemaVersion, name) => { const ids = [...new Set(items.map((i) => i.courseId))]; return { [name]: { schemaVersion, courses: ids }, ...Object.fromEntries(ids.map((id) => [name + "/" + id, { schemaVersion, items: items.filter((i) => i.courseId === id) }])) }; };
 const TYPES = { ".css": "text/css", ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".png": "image/png" };
 const SIGNED_OUT = JSON.stringify({ user: null });
-const PHONE = [390, 844], SMALL = [320, 640], TABLET = [1024, 768], DESK = [1440, 900], LARGE = [2560, 1440];
+const PHONE = [390, 844], SIDE = [844, 390], SMALL = [320, 640], TABLET = [1024, 768], DESK = [1440, 900], LARGE = [2560, 1440];
 const REVIEW = [
   { type: "quiz", title: "Coefficient interpretation", prompt: "Which answer is correct for y = 2 + 0.5x?", choices: ["The first answer", "The second answer", "The third answer"], answer: 1, hint: "Look at the second answer.", explain: "A coefficient holds the included regressors fixed. The rest follows.", skillIds: ["ols.least-squares-geometry"] },
   { type: "truefalse", title: "Exogeneity", prompt: "Zero conditional mean is an exogeneity condition.", answer: true, explain: "It restricts the conditional expectation of the disturbance.", skillIds: ["ols.least-squares-geometry"] },
@@ -139,8 +139,8 @@ const STEPS = {
     await page.keyboard.press("1"); await page.keyboard.press("Enter"); await page.waitForFunction(`document.querySelector("#challengeFeedback:not([hidden])") && !${press}.disabled`);
     const saved = () => page.evaluate(() => { const note = document.querySelector("#challengeFeedback .q-note"), head = document.querySelector(".q-save"), stands = (n) => n.getBoundingClientRect().width > 2; return [note.textContent, stands(note), head.textContent, stands(head)]; });
     assert.deepEqual(await saved(), ["Saved on this device.", false, "Saved on this device", true], "a large screen says twice where an answer was saved"); await page.setViewportSize({ width: PHONE[0], height: PHONE[1] }); assert.deepEqual(await saved(), ["Saved on this device.", true, "Saved on this device", false], "a phone does not say where an answer was saved");
-    const now = await page.evaluate(`(() => { ${press}.click(); const old = document.querySelector(".q-ghost"); return { stands: document.querySelector("#challengePosition").textContent, forms: document.querySelectorAll(".review-form").length, taken: document.querySelectorAll(".review-form input:checked").length, old: old && [old.inert, old.getAttribute("aria-hidden"), old.querySelectorAll("[id], [name]").length, old.textContent.length > 20] }; })()`);
-    assert.deepEqual(now, { stands: "Question 2 of 6", forms: 1, taken: 0, old: [true, "true", 0, true] }, "the next question does not stand at once"); await page.waitForFunction(() => !document.querySelector(".q-ghost")); await page.keyboard.press("2"); assert.deepEqual((await film(page)).checked, ["1"]);
+    const now = await page.evaluate(`(() => { ${press}.click(); const old = document.querySelector(".q-ghost"); return { stands: document.querySelector("#challengePosition").textContent, forms: document.querySelectorAll(".review-form").length, taken: document.querySelectorAll(".review-form input:checked").length, clear: Number(getComputedStyle(document.querySelector(".review-form .q-name")).opacity) < 0.1, old: old && [old.inert, old.getAttribute("aria-hidden"), old.querySelectorAll("[id], [name]").length, old.textContent.length > 20] }; })()`);
+    assert.deepEqual(now, { stands: "Question 2 of 6", forms: 1, taken: 0, clear: true, old: [true, "true", 0, true] }, "the next question does not stand at once"); await page.waitForFunction(() => !document.querySelector(".q-ghost")); await page.keyboard.press("2"); assert.deepEqual((await film(page)).checked, ["1"]);
     assert.deepEqual(errors, []); await close();
   },
   async reasons(edits) {
@@ -177,7 +177,7 @@ const STEPS = {
     const none = await open("/lab/review/", { edits, banks: split(REVIEWS, 2, "review-bank") }); await none.page.locator("#reviewEmptyTitle").waitFor(); assert.equal(await none.page.locator("#reviewEmptyTitle").textContent(), "Complete an assessment to unlock review."); assert.deepEqual(parts(none.asked, "review-bank"), [""]); assert.deepEqual(none.errors, []); await none.close();
   },
   async layout(edits) {
-    for (const size of [SMALL, PHONE, TABLET, DESK, LARGE]) {
+    for (const size of [SMALL, PHONE, SIDE, TABLET, DESK, LARGE]) {
       const { page, errors, close } = await open("/lab/placement/", { size, edits }), at = size.join("x"), fits = async (what) => { assert((await film(page)).wide <= 0, `${what} is wider than the page at ${at}`); const cut = await page.evaluate(() => [...document.querySelectorAll(".q-film :is(h1, h2, p, a, button, .q-row, .q-txt, .q-write, .q-pic, .q-bars)")].filter((n) => { const r = n.getBoundingClientRect(); return r.width > 1 && r.height > 1 && (r.right > innerWidth + 1 || r.left < -1) && getComputedStyle(n).clipPath === "none"; }).map((n) => n.className || n.tagName)); assert.deepEqual(cut, [], `${what} runs over the edge at ${at}`); };
       assert.equal(await page.locator("h1").count(), 1); await fits("the cover"); await begin(page);
       for (const i of [0, 2, 3, 4]) {
@@ -235,6 +235,7 @@ const PLANTED = [
   ["a phone keeps every row", "review", { "site-quiz.css": [[".is-marked .q-row:not(.is-right, .is-miss) { display: none; }", ""]] }],
   ["a challenge that marks the chosen row right", "challenge", { "challenge.js": [["row.classList.toggle(\"is-right\", index === item.answer);", "row.classList.toggle(\"is-right\", index === Number(selected.value));"]] }],
   ["a question that waits for the old one to leave", "turn", { "challenge.js": [["{ state.index++; render(); }", "{ state.index++; setTimeout(render, 120); }"]] }],
+  ["two titles on top of each other", "turn", { "site-quiz.css": [[".q-ask.is-new .q-name.is-big { animation:", ".q-ask.is-never .q-name.is-big { animation:"]] }],
   ["an old question that keeps its names", "turn", { "quiz.js": [["for (const name of [\"id\", \"name\", ", "for (const name of ["]] }],
   ["where it was saved, said twice", "turn", { "site-quiz.css": [[".q-why .q-note.is-said { position: absolute;", ".q-why .q-note.is-never { position: absolute;"]] }],
   ["a question written into the page as it comes", "reasons", { "quiz.js": [["    copy(made.content, host);", "    host.innerHTML = html;"]] }],
@@ -245,7 +246,7 @@ const PLANTED = [
   ["a wrong try that hears why the right one is right", "nudge", { "lab-review.js": [["const nudge = reasons(item, taken, -1);", "const nudge = reasons(item, taken, item.answer);"]] }],
   ["every course for one course", "courses", { "challenge.js": [["whole.courses.filter((id) => wanted.has(id))", "whole.courses"]] }],
   ["a review that fetches all it might ever ask", "courses", { "lab-review.js": [["if (due) met = met.filter((id) => due.has(id));", "void due;"]] }],
-  ["a field without a name", "clean", { "placement.js": [["    input.setAttribute(\"aria-label\", question.type === \"numeric\" ? \"Numeric answer\" : \"Answer for the blank\");\n", ""]] }],
+  ["a way out without a name", "clean", { "placement.js": [["    out.setAttribute(\"aria-label\", leave[0]);\n", ""]] }],
   ["a comma that falls off its formula", "reasons", { "quiz.js": [["      if (!tail) continue;", "      if (tail || !tail) continue;"]] }],
   ["no picture without WebGL2", "light", { "quiz.js": [["      if (!S.lamp) return null;", "      if (!S.lamp || !S.lamp.live) return null;"]] }],
   ["a lost light that never returns", "light", { "quiz.js": [["setTimeout(renew, 0); } });", "void renew; } });"]] }],
@@ -268,4 +269,4 @@ try {
     for (const context of browser.contexts()) await context.close();
   }
 } finally { await browser.close(); }
-console.log(`Quiz render OK: three stories by keys, thumbs and voice of the page, at five sizes, ${caught} planted wrong builds caught.`);
+console.log(`Quiz render OK: three stories by keys, thumbs and voice of the page, at six sizes, ${caught} planted wrong builds caught.`);

@@ -244,7 +244,7 @@
       if (!holder) { S.box = null; return; }
       const r = holder.getBoundingClientRect();
       if (r.height && holder.dataset.free === undefined) holder.style.cssText = "flex:none;height:" + r.height.toFixed(2) + "px";
-      const phone = S.W < 760, foot = holder.dataset.foot === "0" ? 0 : phone ? 22 : 34;
+      const phone = S.W < 760 || (S.W < 1000 && innerHeight <= 480), foot = holder.dataset.foot === "0" ? 0 : phone ? 22 : 34;
       S.box = { x: r.left - f.left, y: r.top - f.top, w: r.width, h: Math.max(60, r.height - foot), foot: r.bottom - f.top - (phone ? 14 : 20), phone, wide: S.W > 2000, W: S.W, H: S.H };
     }
 
@@ -399,7 +399,7 @@
       if (!here() || !(window.Lab && window.Lab.sky)) return null;
       const o = ask((course) => window.SKILL_CATALOG.filter((skill) => skill.courseId === course).map((skill) => skill.id));
       const inside = (W, H) => ({ x: W * 0.04, y: H * 0.03, w: W * 0.92, h: H * 0.88 });
-      const made = window.Lab.sky(host, { kind: (W, H) => (W > H * 1.15 ? "wide" : "tall"), box: inside, free: inside }), stars = o.stars || [], held = { progress: o.progress || {}, mastery: { ...(o.before || o.after || {}) }, today: o.today || "" };
+      const made = window.Lab.sky(host, { kind: (W, H) => (W > H * 1.9 ? "wide" : "tall"), box: inside, free: inside }), stars = o.stars || [], held = { progress: o.progress || {}, mastery: { ...(o.before || o.after || {}) }, today: o.today || "" };
       const seat = (id) => { const p = id && made.at(id); if (!p) return null; const f = film.getBoundingClientRect(), r = host.getBoundingClientRect(); return [r.left - f.left + p[0], r.top - f.top + p[1]]; };
       S.sky = { made, id: null, seat };
       measure();
