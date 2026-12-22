@@ -90,7 +90,7 @@
     say: (s) => (s.size === EACH ? "Average thirty waits at a time: the lopsided shape stands up as a bell." : s.size === 1 ? "One at a time, the waits are as lopsided as ever." : `With ${s.size} in each average, some of the tilt is left.`),
     note: (s) => `Theory: a spread of ${fixed(MEAN / Math.sqrt(s.size), 2)} minutes. Dashed is the normal curve, solid the exact law.`,
     draw(p, s, box) {
-      const g = bell(s, box), { c } = g, o = { r: Math.min(g.pw, Math.max(4, g.dy)) * 0.34, k: 0.5, glow: 0.015 }, phone = box.small, cap = (q) => Math.min(box.h * 1.03, q);
+      const g = bell(s, box), { c } = g, o = { r: Math.min(g.pw, Math.max(4, g.dy)) * 0.34 / p.z, k: 0.5, glow: 0.015 }, phone = box.small, cap = (q) => Math.min(box.h * 1.03, q);
       p.as("axis").hairline(box.x, c.base + 1, box.x + box.w, c.base + 1, { k: 0.2 });
       p.as("mean", { from: "draw", lag: 1, curl: 0.12 });
       let beyond = 0;
