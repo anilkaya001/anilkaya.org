@@ -287,7 +287,7 @@
   .flows-body[data-lux="1"] .st > .st-title { display: contents; }
   .flows-body[data-lux="1"] .st > .st-stage { order: 1; }
   .flows-body[data-lux="1"] .st-title > :is(.ff-brand, .st-act) { order: 2; margin: 0 2px; }
-  .flows-body[data-lux="1"] .st-title > .st-act { align-self: flex-end; margin-top: -32px; }
+  .flows-body[data-lux="1"] .st-title > .st-act { align-self: flex-end; margin: -32px 2px 8px; }
   .flows-body[data-lux="1"] .sw-kv { grid-template-columns: minmax(0, 1fr); }
   .flows-body[data-lux="1"] .st .ui-mod-h:has(> .pw-read) { flex-wrap: wrap; row-gap: 2px; }
   .flows-body[data-lux="1"] .st .ui-mod-h > .pw-read { order: 1; flex: 1 0 100%; white-space: normal; }

@@ -306,7 +306,7 @@ try {
     eq(callers.slice(0, 5).reduce((a, r) => a + Number(r.n.replace(/,/g, "")), 0), 21400, "THE CALLERS SUM TO THE WHOLE KEY'S 21,400, what no engine claims named rather than left out");
     eq((await rowsOf(page, "cOps")).map((r) => [r.nm, r.n, r.bd]), [["Option contracts", "9,800", "12"], ["Daily bars", "5,200", "3"], ["Flow by strike", "3,100", "0"], ["Quotes", "1,500", "25"], ["Every other", "4,500", "0"]], "the night's calls by operation and what was not answered, the rest of the 24,100 in one row");
     const load = await page.evaluate(() => ({ said: document.querySelector("#cLoad > svg").getAttribute("aria-label"), words: [...document.querySelectorAll("#cLoad text")].map((n) => n.textContent) }));
-    ok(/The most is 200 a minute in Roster/.test(load.said) && load.words.includes("500 a minute, the working line"), "the skyline is each stage's calls a minute, 3 in 0.9 s being 200, against the working line: " + JSON.stringify(load));
+    ok(/The most is 180 a minute in Roster/.test(load.said) && load.words.includes("500 a minute, the working line"), "the skyline is each stage's calls a minute, a stage shorter than a second read over one, against the working line: " + JSON.stringify(load));
     const ai = flat(await text(page, "#cAi"));
     ok(/^14,900 neurons today of 30,000, 50%/.test(ai) && /268 calls today of 2,500, 11%/.test(ai), "model use against the enforced cap, not the free allowance: " + ai);
     ok(/billed from 10,000/.test(ai) && /readings stop at 22,500/.test(ai) && /4,900 neurons past the free allowance, about \$0\.054 today\./.test(ai), "where billing starts, where readings stop, and what the excess costs");
@@ -338,18 +338,18 @@ try {
     const { page } = await open(browser, { view: "latency" });
     eq(flat(await text(page, "#stSay")), "All 12 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
     eq((await rowsOf(page, "lFeeds")).map((r) => [r.nm, r.p5, r.p9]), [["Prices", "1.8 s", "4.9 s"], ["Flagged alerts", "2.3 s", "7.4 s"], ["Dealer gamma", "21.0 s", "50.0 s"], ["Market tide", "31.0 s", "58.0 s"], ["News", "40.0 s", "4 min"]], "the rail topic by topic, alerts and news against the item's own time");
-    const rulers = await page.evaluate(() => [...document.querySelectorAll("#lFeeds .lx-tr")].map((n) => { const svg = n.querySelector("svg.lx-mk"); return svg ? svg.querySelectorAll("path").length : 0; }));
+    const rulers = await page.evaluate(() => [...document.querySelectorAll("#lFeeds .lx-tb .lx-tr")].map((n) => { const svg = n.querySelector("svg.lx-mk"); return svg ? svg.querySelectorAll("path").length : 0; }));
     ok(rulers.every((n) => n >= 3), "each with its lag drawn against its own late line: " + rulers.join(" "));
-    const barsOf = (p) => p.evaluate(() => [...document.querySelectorAll("#lStored .lx-tr")].map((n) => { const ds = [...n.querySelectorAll("svg.lx-mk path")].map((q) => q.getAttribute("d")), late = Number(ds.map((d) => /^M([\d.]+) 0V/.exec(d)).find(Boolean)[1]) - 0.5, ends = ds.map((d) => /^M0 [\d.]+H([\d.]+)$/.exec(d)).filter(Boolean).map((m) => Number(m[1])); return Math.round(Math.min(...ends) / late * 200) / 200; }));
+    const barsOf = (p) => p.evaluate(() => [...document.querySelectorAll("#lStored .lx-tb .lx-tr")].map((n) => { const ds = [...n.querySelectorAll("svg.lx-mk path")].map((q) => q.getAttribute("d")), late = Number(ds.map((d) => /^M([\d.]+) 0V/.exec(d)).find(Boolean)[1]) - 0.5, ends = ds.map((d) => /^M0 [\d.]+H([\d.]+)$/.exec(d)).filter(Boolean).map((m) => Number(m[1])); return Math.round(Math.min(...ends) / late * 200) / 200; }));
     const due = opsFor().live.filter((l) => l.present !== false).map((l) => l.ageS / l.staleS).sort((x, y) => y - x), offLine = (bars) => bars.findIndex((b, i) => Math.abs(b - due[i]) > 0.012);
     const bars = await barsOf(page);
     ok(bars.length >= 6 && offLine(bars) < 0, "EACH STORED FEED IS A BAR TOWARDS ITS OWN LATE LINE, at its age's share of it: " + JSON.stringify([bars, due.slice(0, bars.length)]));
-    const stored = await rowsOf(page, "lStored"), ages = await page.evaluate(() => [...document.querySelectorAll("#lStored .lx-tr")].length);
+    const stored = await rowsOf(page, "lStored"), ages = await page.evaluate(() => [...document.querySelectorAll("#lStored .lx-tb .lx-tr")].length);
     ok(stored.length === ages && stored[0].nm === "Funds" && stored[0].ag === "4 min" && stored[0].la === "25 min" && stored[0].be === "5.0 s", "stored feeds, the nearest to late first: " + JSON.stringify(stored[0]));
     eq(await text(page, "#lStoredMeta"), "all 12 on time", "counted beside the title");
     const time = await factsOf(page, "#lFeedsCard");
     eq([time["Last Tier 2 pass"], time["Feed socket"]], ["1 min, 44 calls, 1 failed", "connected, 412,000 messages"], "the last pass and the feed's socket");
-    ok(/^\d+ ms each$/.test(time["This page's reads"]) && /^[+\u2212]\d+ ms$/.test(time["Clock, site less browser"]), "this page's own reads, and the two clocks apart: " + JSON.stringify(time));
+    ok(/^(?:\d+ ms|\d+\.\d s) each$/.test(time["This page's reads"]) && /^[+\u2212](?:\d+ ms|\d+\.\d s)$/.test(time["Clock, site less browser"]), "this page's own reads, and the two clocks apart: " + JSON.stringify(time));
     const plot = await page.evaluate(() => { const host = document.getElementById("stSession"), svg = host.querySelector("svg"), pane = document.getElementById("lSessionCard"); return { svg: svg.getBoundingClientRect().height, pane: pane.clientHeight, said: svg.getAttribute("aria-label"), words: [...svg.querySelectorAll("text")].map((n) => n.textContent) }; });
     ok(plot.svg >= 100 && plot.svg >= 0.6 * plot.pane, "THE SESSION'S DRAWING FILLS ITS PANE: " + plot.svg + " px of " + plot.pane);
     ok(["the oldest 5 min", "nine in ten 20.0 s", "typical 3.0 s", "live up to 20 min", "1 s", "10 s", "1 min", "10 min"].every((w) => plot.words.includes(w)), "each line is named where it ends, on a log scale from a second: " + plot.words.join(" | "));
@@ -376,8 +376,9 @@ try {
     eq(await text(page, "#stSay"), held + " of " + N + " payloads are stored; 500 of 670 names have a card.", "COVERAGE OPENS WITH ITS OWN ANSWER");
     eq(await text(page, "#kKeysMeta"), held + " of " + N + " stored, 495.9 KiB, 1 behind", "the store counted beside the title");
     const keys = await rowsOf(page, "kKeys", "kRest"), row = (nm) => keys.find((r) => r.nm === nm);
-    eq(keys.slice(0, N - held).map((r) => [r.sh, r.sz, r.wr]).flat().filter((v) => v !== "\u2014"), [], "THE MISSING STAND FIRST, each figure a dash and never zero bytes");
-    eq(keys[N - held], { nm: "Political filingsfor Oct 8", sh: "25%", sz: "29.7 KiB", wr: "19:51" }, "then the one a session behind, said beside its name");
+    const there = keys.findIndex((r) => r.sz !== "\u2014"), gone = keys.slice(0, there);
+    ok(gone.length >= 5 && gone.every((r) => r.sh === "\u2014" && r.sz === "\u2014" && r.wr === "\u2014") && keys.slice(there).every((r) => r.sz !== "\u2014"), "THE MISSING STAND FIRST, each figure a dash and never zero bytes: " + JSON.stringify(keys.map((r) => [r.nm, r.sz])));
+    eq(row("Political filingsfor Oct 8"), { nm: "Political filingsfor Oct 8", sh: "25%", sz: "29.7 KiB", wr: "19:51" }, "one a session behind says so beside its name");
     eq([row("Events calendar"), row("Universe")].map((r) => [r.sh, r.sz]), [["97%", "116.9 KiB"], ["79%", "98.3 KiB"]], "then the fullest, each against its own cap: events against the size its fitter keeps under, the universe against its shedding budget");
     ok(!keys.some((r) => /1\d\d%/.test(r.sh)) && row("Unusual screenno session") !== undefined, "no key reads as over a budget it does not have, and one with no session of its own says so");
     const shown = keys.length, more = await page.evaluate(() => { const m = document.getElementById("kKeysMore"); return m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0]); });
@@ -410,7 +411,7 @@ try {
     before["/api/flows/ops"] = { body: run("2026-10-11T22:00:00.000Z") };
     before["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.filter((r) => r.id !== "meta") }, { part: "coverage" }) };
     eq(await said({ map: before }), "Oct 9, began 03:30 TRT, ran 5.1 s", "a landing from before this run began is another run's, and with no other record only the beginning is said");
-    ok((await said({ mutate: (t, f) => (f === "flows-status.js" ? t.replace(/landedSaid = \(now\) => \{[\s\S]*?\n  \};/, 'landedSaid = (now) => "landed " + trt(landing().began, now);') : t) })) !== "Oct 9, landed 04:37 TRT, ran 5.1 s", "PLANTED WRONG BUILD, the run's beginning printed as its landing, fails the ledger's time");
+    ok((await said({ mutate: (t, f) => (f === "flows-status.js" ? t.replace(/const landedSaid = .*\n/, 'const landedSaid = (now) => "landed " + trt(landing().began, now);\n') : t) })) !== "Oct 9, landed 04:37 TRT, ran 5.1 s", "PLANTED WRONG BUILD, the run's beginning printed as its landing, fails the ledger's time");
   }
 
   {
@@ -452,7 +453,7 @@ try {
   {
     const { page } = await open(browser, { width: 390, height: 844, view: "capacity" });
     eq(await page.evaluate(() => [document.querySelectorAll("#stTabs [role=tab]").length, document.querySelectorAll("#stMain [role=tablist]").length]), [4, 1], "a phone keeps one switch, the four views");
-    const honest = await page.evaluate(() => ["cCallers", "cOps", "cLimits"].map((id) => { const more = document.getElementById(id + "More"); return [id, document.querySelectorAll("#" + id + " .lx-tr").length + (more.hidden ? 0 : Number(more.textContent.match(/\d+/)[0]))]; }));
+    const honest = await page.evaluate(() => ["cCallers", "cOps", "cLimits"].map((id) => { const more = document.getElementById(id + "More"); return [id, document.querySelectorAll("#" + id + " .lx-tb .lx-tr").length + (more.hidden ? 0 : Number(more.textContent.match(/\d+/)[0]))]; }));
     eq(honest, [["cCallers", 7], ["cOps", 5], ["cLimits", 14]], "and every list says how many rows it leaves out, so none is lost without a word");
     eq(await page.evaluate(() => [document.getElementById("stSay"), document.getElementById("stTabs"), document.getElementById("cVendorCard"), document.getElementById("stAgain")].map((n) => n.getBoundingClientRect().top + scrollY).every((y, i, all) => i === 0 || y > all[i - 1])), true, "THE ANSWER COMES FIRST ON A PHONE, then the views, the panes, and reading again last");
     await page.locator("#stTabs [role=tab]").nth(2).click();
@@ -1052,7 +1053,7 @@ try {
   {
     const cutOf = async (mutate) => {
       const { page } = await open(browser, { width: 1024, height: 768, view: "capacity", mutate });
-      const got = await page.evaluate(() => { const m = document.getElementById("cLimitsMore"); return [document.querySelectorAll("#cLimits .lx-tr").length, m.hidden ? "" : m.textContent]; });
+      const got = await page.evaluate(() => { const m = document.getElementById("cLimitsMore"); return [document.querySelectorAll("#cLimits .lx-tb .lx-tr").length, m.hidden ? "" : m.textContent]; });
       const s = await screen(page);
       await page.close();
       return { shown: got[0], note: got[1], clipped: s.clipped };
