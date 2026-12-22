@@ -263,9 +263,9 @@
       s("path", { d: d + "V" + L.f1(G.B(0)) + "Z", fill: L.hue(tone), "fill-opacity": 0.12 }, top);
       L.beam(top, d, { tone: "white", w: 1.4, k: 0.5 });
       L.point(top, end.x, end.y, { tone, r: 2.4, k: 1 });
-      const beside = W - end.x > 130, x = beside ? end.x + 10 : W - 14, yy = clamp(beside ? end.y : end.y - G.B(0) > 24 ? end.y - 12 : end.y + 18, H - G.pad.b - G.low + 12, H - G.pad.b - 6);
-      s("text", { class: "lx-tx-3", x: 14, y: L.f1(H - G.pad.b - G.low - 5), text: "Running balance" }, top);
-      s("text", { class: "lx-tx-" + (tone === "flat" ? "2" : tone), x: L.f1(x), y: L.f1(yy), "text-anchor": beside ? "start" : "end", text: F.money(end.v, true) }, top);
+      const beside = W - end.x > 130, head = H - G.pad.b - G.low - 5, x = beside ? end.x + 10 : 20 + textWide("Running balance", 11), yy = beside ? clamp(end.y, H - G.pad.b - G.low + 12, H - G.pad.b - 6) : head;
+      s("text", { class: "lx-tx-3", x: 14, y: L.f1(head), text: "Running balance" }, top);
+      s("text", { class: "lx-tx-" + (tone === "flat" ? "2" : tone), x: L.f1(x), y: L.f1(yy), text: F.money(end.v, true) }, top);
     }
     for (const q of labels(S.want === null ? G.marks : G.marks.filter((m) => lit(m.r)), W - G.pad.r + 8, (t) => textWide(t, 11), W > 1600 ? 14 : W > 700 ? 9 : 4)) s("text", { class: "lx-tx-2", x: L.f1(q.x), y: L.f1(q.y), text: q.m.r.t }, top);
     over = s("g", null, top);
