@@ -373,6 +373,7 @@
     });
     return { kind: "bench", W, H, cam, xr, z: G.z, line, near: G.near, far: G.far, sin, tiles, order: tiles.slice().sort((a, b) => b.pz - a.pz), heads };
   }
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { floor: Object.freeze({ ...window.FlowsUI.floor, bench }) }));
 
   const glows = new Map();
   function glow(c) {
@@ -670,7 +671,8 @@
       if (S.sel && !tileOf(S.sel)) S.sel = null;
       kit.say("Floor", answer(model3, S.measure, past, when));
       const sess = model3.basis === "session", f = model3.funds, day = sess ? f.session : model3.session, at = sess ? f.readAt : base.readAt(alerts) || (alerts && alerts.generatedAt);
-      kit.note("Floor", (day ? F.day(day) : "") + (at && F.time(at) !== DASH ? ", " + F.time(at) : ""));
+      const stamp = (day ? F.day(day) : "") + (at && F.time(at) !== DASH ? ", " + F.time(at) : "");
+      kit.note("Floor", S.measure === "lean" ? [stamp + "; every print with a stated side, not the feed's tide", stamp + "; every sided print", stamp] : stamp);
       cv.setAttribute("aria-label", "The trading floor: one block for each class, height by " + kind().noun + ". The table beside it holds the same figures.");
       SC = null;
       refresh();

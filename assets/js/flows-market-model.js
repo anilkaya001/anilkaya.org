@@ -144,6 +144,22 @@
     return { t, net: at("net"), px: at("px"), chg: at("chg"), call: at("ncp"), put: at("npp"), iv: at("iv30"), day: dayOf(S), path, year };
   }
 
+  function created(D) {
+    const R = okFeed(D.regime), by = R && R.fundFlows && R.fundFlows.byEtf && typeof R.fundFlows.byEtf === "object" ? R.fundFlows.byEtf : {};
+    return FUNDS.map((t) => {
+      const q = by[t] && by[t].status === "ok" ? by[t] : null, f = fund(D, t);
+      return { t, day: q && isDay(q.date) ? q.date : null, usd: q ? num(q.changeUsd) : null, sum: q ? num(q.cum20Usd) : null, z: q ? num(q.z20) : null, n: q ? num(q.n) : null, over: q ? num(q.window) : null, net: f.net, netDay: f.day };
+    }).filter((r) => r.usd !== null);
+  }
+
+  function createdSaid(rows) {
+    const moved = rows.filter((r) => r.usd !== 0).sort((a, b) => Math.abs(b.usd) - Math.abs(a.usd)), word = (r) => (r.usd > 0 ? "created" : "redeemed");
+    if (!rows.length) return null;
+    if (!moved.length) return "No fund shares were created or redeemed.";
+    const [a, b] = moved;
+    return usd(Math.abs(a.usd)) + " of " + a.t + " was " + word(a) + (b ? ", " + usd(Math.abs(b.usd)) + " of " + b.t + (word(a) === word(b) ? "" : " " + word(b)) : "") + ".";
+  }
+
   function roundUp(v) {
     const e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e;
     return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e;
@@ -208,9 +224,9 @@
 
     const v = m && m.vol ? m.vol : null, iv = v ? num(v.iv30dMedian) : null, ivp = median(column(U, "ivp"));
     out.push(iv === null ? { k: "iv", name: "Median IV", none: awaits(D.market, "Not measured") } : {
-      k: "iv", name: "Median IV", v: F.pct(iv, 1), tone: null, day: old(m.sessionDate), go: "volatility", left: ivp === null ? F.int(num(v.iv30dQuoted)) + " names" : nth(Math.round(ivp)) + " percentile", right: ivp === null ? null : F.int(num(v.iv30dQuoted)) + " names",
+      k: "iv", name: "Median IV", v: F.pct(iv, 1), tone: null, day: old(m.sessionDate), go: "volatility", left: ivp === null ? F.int(num(v.iv30dQuoted)) + " names" : nth(Math.round(ivp)) + " in its year", right: ivp === null ? null : F.int(num(v.iv30dQuoted)) + " names",
       inst: ["emission", { values: column(U, "iv30"), v: iv }], title: "Median implied volatility", lead: "The middle name's 30-day implied volatility among those screened.",
-      facts: [["Median", F.pct(iv, 1)], ["Median percentile in its year", ivp === null ? DASH : nth(Math.round(ivp))], ["Names", F.int(num(v.iv30dQuoted))]],
+      facts: [["Median", F.pct(iv, 1)], ["The middle name's percentile in its own year", ivp === null ? DASH : nth(Math.round(ivp))], ["Names", F.int(num(v.iv30dQuoted))]],
     });
     return { cells: out, newest };
   }
@@ -280,7 +296,7 @@
   }
 
   const model = Object.freeze({
-    num, nums, known, lastOf, unread, pending, okFeed, isDay, usd, usdS, toneOf, SHORT, short, ROOTS, root, weekday, nth, times, column, median, standing, readAt, dayOf, lateAt, behind, books, ledger, booksSaid, tideNow, placed, tideSaid, capTide, CAP_COPY, CAP_WHY, fund, roundUp, putCall, awaits, strip, sectorBreadth, breadthSaid, ticks, spread, hourTicks,
+    num, nums, known, lastOf, unread, pending, okFeed, isDay, usd, usdS, toneOf, SHORT, short, ROOTS, root, weekday, nth, times, column, median, standing, readAt, dayOf, lateAt, behind, books, ledger, booksSaid, tideNow, placed, tideSaid, capTide, CAP_COPY, CAP_WHY, fund, created, createdSaid, roundUp, putCall, awaits, strip, sectorBreadth, breadthSaid, ticks, spread, hourTicks,
   });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { marketModel: model }));
 })();

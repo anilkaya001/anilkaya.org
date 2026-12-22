@@ -1075,7 +1075,7 @@
     &.flows-body[data-lux="1"] .ev-hero:focus-visible { --g2-o: 2px; }
     .mk [role="group"]:focus-visible { --g2-o: -2px; }
     .lx-st:focus-visible { --g2-o: -3px; }
-    &.flows-body[data-lux="1"] .mk-more:focus-visible, &.flows-body[data-lux="1"] .mk-basis:focus-visible { --g2-o: -2px; }
+    &.flows-body[data-lux="1"] .mk-more:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .ft-sheet-tab:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .am-t:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { --g2-o: 2px; }

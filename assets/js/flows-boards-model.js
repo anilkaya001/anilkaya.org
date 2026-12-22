@@ -88,7 +88,7 @@
         lit: px !== null, px: px !== null ? px : row && num(row.px) !== null ? row.px : U.at(t, "px"), chg,
         im, z: chg === null || im === null || (live && px === null) ? null : chg / im, today: flow !== null ? flow : on ? S.get(t, "net") : null, flowing: flow !== null, net: row ? num(row.netPrem) : null, share: U.day === day ? U.at(t, "tilt") : null,
         fam: row && row.fam && typeof row.fam === "object" ? (early.has(t) ? { F: row.fam.F, P: row.fam.P, D: row.fam.D } : row.fam) : null, agree: row ? num(row.cnv) : null, breadth: row ? num(row.bth) : null,
-        hm: row ? num(row.hm) : null, hr: row ? num(row.hr) : null, regime: row && (row.gRegime === "short" || row.gRegime === "long") ? row.gRegime : null, flip: row ? num(row.gFlipDist) : null,
+        hm: row ? num(row.hm) : null, hr: row ? num(row.hr) : null, regime: row && (row.gRegime === "short" || row.gRegime === "long") ? row.gRegime : null,
         ivr: row && num(row.ivr) !== null ? row.ivr : null, ivp: U.at(t, "ivp") === null ? null : U.at(t, "ivp") / 100, si: U.pct(t, "si"), siRaw: U.at(t, "si"), vrp: U.pct(t, "vrp"),
         days: row && num(row.edte) !== null ? row.edte : null, report: row && isDay(row.ed) ? row.ed : null, ed, ahead: ed === null || gone === null || ed < gone ? null : ed - gone,
         spark: row && typeof row.spark === "string" ? row.spark : null, w52: row ? num(row.w52) : null, idea: idea ? (typeof idea === "string" ? idea : idea.structure || null) : null,

@@ -34,6 +34,7 @@
 .mk-rd i { margin-right: 5px; font-style: normal; }
 .mk-rd b { color: var(--tone, var(--label-1)); font-weight: 500; }
 .ui-mod-h[data-read] > .ui-mod-t, .ui-mod-h[data-read] > .lx-meta { visibility: hidden; }
+.mk-over { paint-order: stroke; stroke: var(--lx-void); stroke-width: 3px; stroke-linejoin: round; }
 .mk-xl { stroke: var(--label-3); stroke-width: 1; fill: none; }
 .mk-xd { stroke: var(--lx-void); stroke-width: 1.5; }
 .mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--lx-r-cell); }
@@ -61,13 +62,14 @@
   .flows-body[data-flows-page="market"] .flows-main { height: 100dvh; padding-bottom: 12px; overflow: hidden; }
   .mk-stage { position: relative; }
   .mk-panel { position: absolute; inset: 0; }
-  #mkP-tide { grid-template: minmax(0, 1.42fr) minmax(0, 1fr) / minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: "tide breadth" "tide books"; }
-  #mkP-volatility { grid-template: minmax(0, 0.84fr) minmax(0, 1fr) / minmax(0, 1.36fr) minmax(0, 1fr); grid-template-areas: "vol term" "vol dear"; }
+  #mkP-tide { grid-template: minmax(0, 1.7fr) minmax(0, 1fr) 146px / minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: "tide breadth" "tide books" "tide funds"; }
+  #mkP-volatility { grid-template: minmax(0, 1.2fr) minmax(0, 1fr) 108px / minmax(0, 1.36fr) minmax(0, 1fr); grid-template-areas: "vol term" "vol dear" "corr dear"; }
   #mkP-flow { grid-template: minmax(0, 1.3fr) minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); grid-template-areas: "net net net net" "big win days oi"; }
 }
 #mkTide { grid-area: tide; }
 #mkBreadth { grid-area: breadth; }
 #mkBooks { grid-area: books; }
+#mkFunds { grid-area: funds; }
 #mkNames { grid-area: names; }
 #mkVol { grid-area: vol; }
 #mkTerm { grid-area: term; }
@@ -79,9 +81,14 @@
 #mkDays { grid-area: days; }
 #mkOi { grid-area: oi; }
 .mk-pane.is-wide { display: none; }
+.mk-corr { position: relative; flex: none; height: 58px; }
+.mk-corr[hidden] { display: none; }
+@media (min-width: 900px) and (max-width: 1999.98px) {
+  #mkCorrS, #mkCorrB > .mk-plot, #mkCorrB > .mk-list, #mkCorrB > .mk-more { display: none; }
+}
 @media (min-width: 2000px) {
   .mk-pane.is-wide { display: flex; }
-  #mkP-tide { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr) minmax(0, 0.86fr); grid-template-areas: "tide breadth names" "tide books names"; }
+  #mkP-tide { grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr) 176px; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr) minmax(0, 0.86fr); grid-template-areas: "tide breadth names" "tide books names" "tide funds names"; }
   #mkP-volatility { grid-template: minmax(0, 0.72fr) minmax(0, 1fr) / minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.54fr); grid-template-areas: "vol term term" "vol dear corr"; }
 }
 
@@ -105,8 +112,8 @@
   .mk-plot.mk-bench { flex-grow: 1.12; }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
-  #mkP-volatility { grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr); }
-  #mkP-tide { grid-template-rows: minmax(0, 1.76fr) minmax(0, 1fr); }
+  #mkP-volatility { grid-template-rows: minmax(0, 1.9fr) minmax(0, 1fr) 108px; }
+  #mkP-tide { grid-template-rows: minmax(0, 1fr) 54px 146px; grid-template-areas: "tide breadth" "tide books" "funds books"; }
   .lx-strip { height: 86px; }
   .lx-st { grid-template-rows: 40px minmax(0, 1fr); padding: 9px 11px 10px; }
   .lx-st-h { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; }
@@ -224,7 +231,8 @@
   .mk-net { flex: none; height: 440px; margin: 0 -8px; }
   #mkCorr { display: flex; }
   .mk-more { min-height: 44px; margin: 0; }
-  .mk-facts { height: auto; }
+  .mk-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 14px; height: auto; }
+  .mk-facts b { display: block; }
   #mkFloorB { flex-direction: column; gap: 6px; }
   .mk-plot.mk-bench { flex: none; height: 150px; margin: 0 -12px; }
   .mk-fl-foot { display: none; }

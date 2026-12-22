@@ -73,7 +73,6 @@
     if (r.today !== null && r.net !== null && Math.sign(r.today) === -Math.sign(r.net) && Math.min(Math.abs(r.today), Math.abs(r.net)) >= 1e6) say("net", "Net premium " + usdS(r.today) + " after " + usdS(r.net), toneOf(r.today));
     if (v.entering) say("report", cap(v.entering.replace(/\s*\u00b7.*$/, "")));
     else if (x.ahead !== null && x.ahead !== undefined && x.ahead >= 0 && x.ahead <= 5) say("report", (x.ahead === 0 ? "Reports today" : "Reports in " + times(x.ahead, "session")) + (r.report ? ", " + F.day(r.report) : ""));
-    if (r.flip !== null && Math.abs(r.flip) <= 0.01) say("flip", F.pct(Math.abs(r.flip), 1) + (r.flip > 0 ? " below" : " above") + " the dealers' flip");
     if (!out.length) say("none", now !== null ? (was === null ? "Score " + F.signed(now) : "Steady at " + F.signed(now)) : num(r.z) === null ? "Not scored tonight" : "Moved " + F.px(Math.abs(r.z), 1) + " of its implied day");
     return out;
   }
@@ -180,7 +179,7 @@
         { k: "s", t: "Score", min: 56, w: "56px", p: 1, by: (r) => r.s, f: score },
         { k: "hs", t: "42 sessions", l: true, min: 88, w: wide ? "168px" : "88px", p: 2, said: "The score at each of the last 42 sessions", f: o.paint.history },
         { k: "fm", t: "Drivers", l: true, min: 66, w: "66px", p: 5, said: "Flow, positioning, path, quality, volatility", f: o.paint.family },
-        wide ? { k: "g", t: "To flip", min: 84, w: "84px", p: 6, said: "Dealer gamma, and how far price is from where their book turns", by: (r) => r.flip, f: o.paint.gamma } : null,
+        wide ? { k: "g", t: "Dealers", min: 56, w: "56px", p: 6, said: "The sign of the dealers' gamma, on the feed's convention", f: o.paint.gamma } : null,
         wide ? T.cell.share((r) => ({ v: r.ivr === null ? r.ivp : r.ivr, text: r.ivr === null && r.ivp === null ? undefined : String(Math.round((r.ivr === null ? r.ivp : r.ivr) * 100)), why: "No year of implied volatility" }), { k: "iv", t: "IV rank", l: true, min: 100, w: "100px", room: 28, p: 7 }) : null,
         { k: "wh", t: o.head(), l: true, min: 226, w: "minmax(226px, 1.05fr)", p: 0, f: (n, r, c) => news(n, r, c, clamp(Math.floor((c.h - 8) / 18), 1, 4)) },
       ];
@@ -188,7 +187,7 @@
 
     const room = (n) => { const left = o.host.clientHeight - 54 - 104 * n; return !phone() && n > 0 && left >= 240 ? Math.min(460, left - 4) : 0; };
     const grid = T.table(o.host, {
-      label: "Your names", key: (r) => r.t, href: (r) => o.href(r.t), scroll: true, sorts: true, sort: "z", fill: { 0: 52, get 1() { return room(count) ? 104 : 200; } }, spare: 28, cols: columns,
+      label: "Your names", key: (r) => r.t, href: (r) => o.href(r.t), scroll: true, rove: true, sorts: true, sort: "z", fill: { 0: 52, get 1() { return room(count) ? 104 : 200; } }, spare: 28, cols: columns,
       said: (r) => [r.t, r.s === null ? "not scored" : "score " + F.signed(Math.round(r.s)), r.chg === null ? null : F.pct(r.chg, 2, true) + " today"].concat(o.lines(r).slice(0, 2).map((q) => q.text)).filter(Boolean).join(", ") + ". Open its page.",
       on: o.on, peek: o.peek, pick: o.pick, mark: o.mark, fit: () => axis(),
     });
