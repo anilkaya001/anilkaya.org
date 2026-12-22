@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { nameTable } from "../shared/flows-ask-read-names.js";
 import { planOfRead } from "../shared/flows-ask-plan.js";
 import { readQuestion } from "../shared/flows-ask-read.js";
-import { rowOut } from "../shared/flows-ask-row.js";
+import { rowOut, settle } from "../shared/flows-ask-row.js";
 import { defOf, keyOfWords } from "../shared/flows-define.js";
 import * as B from "./lib/bar-world.mjs";
 
@@ -155,6 +155,27 @@ async function struck(browser, S, t) {
   await close();
 }
 
+async function nearest(browser, S, t) {
+  const day = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10), say = "The curve of that day did not pass its checks.";
+  S.ask = async (body, res, { lines }) => {
+    const put = lines(), read = readOf(body.question), row = settle(rowOut(read), [{ kind: "odds", line: "", read: { t: A, dates: [{ e: day, n: 6 }], near: day } }]), views = B.viewsOf("name");
+    put({ step: "read", row: rowOut(read) });
+    put({ step: "views", views, ran: [], silences: [{ tool: "odds", say }], lead: [say], row });
+    put({ ...B.answerOf(views, { answer: "", llm: false }), row, lead: [say], views: 1 });
+    res.end();
+  };
+  const { page, errors, close } = await B.open(browser, S);
+  await ask(page, Q);
+  await done(page);
+  const got = await page.evaluate(() => [document.querySelector(".qb-sent").textContent, [...document.querySelectorAll(".qb-doors button")].map((b) => b.textContent)]);
+  t.ok(got[0] === say && got[1].length === 1 && /^Read it for /.test(got[1][0]), "A DAY THAT CANNOT BE READ is said, and the last one that can is offered (" + JSON.stringify(got) + ")");
+  await page.locator(".qb-doors button").first().click();
+  await until2(async () => S.asks.length === 2);
+  t.eq([S.asks[1].site, planOfRead(readOf(S.asks[1].question)).lead[0].when.from], [true, day], "one press asks for it (" + (S.asks[1] || {}).question + ")");
+  t.eq(errors, [], "no error");
+  await close();
+}
+
 async function left(browser, S, t) {
   answers(S, { slow: 4000 });
   const { page, errors, close } = await B.open(browser, S);
@@ -260,7 +281,7 @@ async function held(browser, S, t) {
   }
 }
 
-const CASES = [["typed", typed], ["turned", turned], ["named", named], ["two", two], ["struck", struck], ["left", left], ["names", names], ["lamp", lamp], ["thumb", thumb], ["manners", manners], ["held", held]];
+const CASES = [["typed", typed], ["turned", turned], ["named", named], ["two", two], ["struck", struck], ["nearest", nearest], ["left", left], ["names", names], ["lamp", lamp], ["thumb", thumb], ["manners", manners], ["held", held]];
 const PLANTS = [
   ["a changed chip asks the model", turned, { "flows-bar-ask.js": [["ask(said2, { site: true, row: next2 })", "ask(said2, { row: next2 })"]] }],
   ["a menu that ghosts what is under it takes no press", turned, { "flows-bar.css": [[".qb-mn { position: absolute;", ".qb-mn { pointer-events: none; position: absolute;"]] }],
@@ -271,6 +292,7 @@ const PLANTS = [
   ["chips too low for a thumb", thumb, { "flows-bar.css": [[".qb-ch { min-height: 44px; padding: 0 13px;", ".qb-ch { min-height: 30px; padding: 0 13px;"]] }],
   ["Alt lights the page at once", lamp, { "flows-bar.js": [["const LAMP_MS = 150;", "const LAMP_MS = 0;"]] }],
   ["the second answer in small print", two, { "flows-bar-ask.css": [[".qb-sent[data-n] p {", ".qb-sent[data-never] p {"]] }],
+  ["the readable day is not offered", nearest, { "flows-bar-ask.js": [["(near ? [h(\"button\"", "(false ? [h(\"button\""]] }],
   ["no page for a word it cannot read", struck, { "flows-bar-ask.js": [["      if (hit) put(hit.c, t);\n", ""]] }],
 ];
 

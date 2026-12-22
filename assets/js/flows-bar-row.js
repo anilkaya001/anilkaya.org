@@ -68,6 +68,8 @@
     return [...new Set(struck.concat(bar.recents()))].filter((t) => x.at.has(t) && !have.has(t)).slice(0, 5).map((t) => ({ text: t, on: false, nm: x.nm[x.at.get(t)] || "", set: named(q, c, t) }));
   }
 
+  const nearest = () => { for (const [i, c] of (S.row && !S.live ? S.row.clauses : []).entries()) for (const x of c.chips) if (x.k === "date" && x.near) { const o = choices(i, x).find((y) => y.set.when && y.set.when.from === x.near); if (o) return { day: x.near, take: () => apply(i, o.set) }; } return null; };
+
   function toggle(chip, i, c) {
     if (S.chip === chip) { shut(true); return; }
     shut();
@@ -110,5 +112,5 @@
   dlg.addEventListener("cancel", (e) => { if (S.menu) { e.preventDefault(); e.stopImmediatePropagation(); shut(true); } }, true);
   dlg.addEventListener("close", () => shut());
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { barRow: Object.freeze({ read, paint, clear, settle: R.settle, onchange: (f) => { S.change = f; }, menu: () => Boolean(S.menu), row: () => S.row }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { barRow: Object.freeze({ read, paint, clear, settle: R.settle, nearest, onchange: (f) => { S.change = f; }, menu: () => Boolean(S.menu), row: () => S.row }) }));
 })();

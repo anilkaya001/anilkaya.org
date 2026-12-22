@@ -118,11 +118,11 @@
   }
 
   function voice(b) {
-    const model = b.llm === true && typeof b.answer === "string" ? b.answer.trim() : "", lead = b.stop && b.stop.say ? [b.stop.say] : headline(), list = ways();
+    const model = b.llm === true && typeof b.answer === "string" ? b.answer.trim() : "", lead = b.stop && b.stop.say ? [b.stop.say] : headline(), list = ways(), R = window.FlowsUI.barRow, near = R && !b.stop ? R.nearest() : null;
     speak(...(lead[0] ? lead : [S.cards.length ? "" : "Nothing in that question matches what the site stores."]), model && !lead.includes(model) ? model : "");
     by.replaceChildren(...(model ? [h("span", { title: b.model ? String(b.model).split("/").pop() : null }, "Second sentence by the Neuron")] : []));
-    doors.hidden = !list.length && !(b.stop && b.stop.fund);
-    doors.replaceChildren(...(b.stop && b.stop.fund ? [h("button", { type: "button", onclick: () => instead(b.stop) }, "Ask in " + b.stop.fund + " dollars")] : []), ...list.map((x) => h("a", { href: x.href }, h("span", null, x.title), h("span", { class: "qb-key" }, x.code))));
+    doors.hidden = !list.length && !near && !(b.stop && b.stop.fund);
+    doors.replaceChildren(...(b.stop && b.stop.fund ? [h("button", { type: "button", onclick: () => instead(b.stop) }, "Ask in " + b.stop.fund + " dollars")] : []), ...(near ? [h("button", { type: "button", onclick: () => near.take() }, "Read it for " + F.day(near.day))] : []), ...list.map((x) => h("a", { href: x.href }, h("span", null, x.title), h("span", { class: "qb-key" }, x.code))));
     return model !== "";
   }
 

@@ -40,7 +40,7 @@ export function askBar({ question, site = false, ctx = null, read, look, speak, 
     let row = rowOut(asked.read);
     step({ step: "read", row });
     if (signal.aborted) return {};
-    const tools = await look(asked, { site, signal, step: (o) => { views.push(...o.views); row = settle(rowOut(asked.read), views); step({ ...o, row }); } });
+    const tools = await look(asked, { site, signal, step: (o) => { views.push(...o.views, ...o.silences.filter((x) => x && x.read).map((x) => ({ kind: x.tool, line: "", read: { t: x.read.t, dates: x.read.dates, near: x.read.exp } }))); row = settle(rowOut(asked.read), views); step({ ...o, row }); } });
     if (tools.also && tools.also.length) row = settle(rowOut(asked.read), views, askedBy(tools.also));
     const stop = asked.read.stop ? { ...asked.read.stop, say: stopSaid(asked.read.stop) } : null, line = lineOf(row.clauses), tickers = asked.read.asks.flatMap((q) => q.names.map((n) => n.t)).filter(Boolean);
     const lead = tools.lead || [], said = site || stop || !speak || lead.length > 1 || signal.aborted ? null : await sentence({ question, line, facts: tools.facts, table: asked.table, tickers, told: lead[0] || views.map((v) => v.line).filter(Boolean)[0] || "", speak, signal });

@@ -166,6 +166,7 @@ export function settle(row, views, more = []) {
     if (c.state === "assumed" && text) c.text = text;
     else if (exp && q.when && !(q.when.kind === "day" && q.when.from === exp) && q.when.kind !== "today") c.note = "the " + dayWhen(exp, row.today).text + " expiry";
     if (exp) c.exp = exp;
+    else if (typeof got.near === "string") c.near = got.near;
     if (dates.length) c.dates = dates;
     return { ...row.clauses[i], chips };
   });
