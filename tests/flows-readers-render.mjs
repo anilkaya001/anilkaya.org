@@ -639,7 +639,7 @@ try {
       await page.setViewportSize({ width: 1100, height: 900 });
       let back = await state(page);
       for (let i = 0; i < 20 && lostFrom(before, back).length; i++) { await page.waitForTimeout(100); back = await state(page); }
-      eq(lostFrom(before, back), [], "and gives the page back: at the width it was opened at, all that the keyboard reached it reaches again");
+      eq(lostFrom(before, back).join(), "", "and gives the page back: at the width it was opened at, all that the keyboard reached it reaches again");
       eq(errors.length, 0, `nothing threw (${errors.join("; ")})`);
       await page.close();
     }
