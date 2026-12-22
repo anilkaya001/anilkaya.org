@@ -141,7 +141,7 @@
 @media (max-width: 899px) {
   .flows-body[data-lux="1"] { --d2-h1: 500 20px / 1.1 var(--font-text); }
 }
-.flows-body[data-lux="1"] { background: none; }
+.flows-body[data-lux="1"] { background: none; -webkit-tap-highlight-color: transparent; }
 .flows-body[data-lux="1"] ::selection { background: var(--fill-1); }
 .flows-body[data-lux="1"] .ui-card, .flows-body[data-lux="1"] :is(.ft-rail, .ft-gchart, .ft-strip, .f2-pane, .mv-panel, .pl-panel, .rt-panel, .ffx-panel, .ffx-ib-panel, .fv2-destination) {
   corner-shape: superellipse(1.6);
