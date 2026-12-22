@@ -20,7 +20,9 @@
 .flows-body[data-lux="1"] .pw-read { min-width: 0; overflow: hidden; }
 .flows-body[data-lux="1"] .pw-read[data-on] { color: var(--label-2); }
 .flows-body[data-lux="1"] .pw-read b { color: var(--label-1); font-weight: 500; }
-.flows-body[data-lux="1"] .pw-host { flex: 1; min-height: 0; overflow: hidden; }
+.flows-body[data-lux="1"] .pw-host { flex: 1; min-height: 0; margin-inline: -10px; padding-inline: 10px; overflow: hidden; }
+.flows-body[data-lux="1"] .pw-host .lx-ts { margin-inline: -4px; padding-inline: 4px; }
+.flows-body[data-lux="1"] .pw-host .lx-ts:focus-visible { outline-offset: -2px; }
 .flows-body[data-lux="1"] .pw-more { flex: none; align-self: flex-start; margin: 6px 0 -4px; cursor: pointer; }
 .flows-body[data-lux="1"] .lx-tb .lx-tc[data-k="ct"] { color: var(--label-2); }
 .flows-body[data-lux="1"] .lx-tc[data-k="ct"] small { margin-left: 6px; color: var(--label-3); font: var(--lx-f-micro); line-height: 1; }
