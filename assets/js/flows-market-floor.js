@@ -629,7 +629,7 @@
       T.cell.range((r) => ({ v: r.lean, lo: r.b && r.b[0], hi: r.b && r.b[1], why: r.why }), { t: "Lean, \u00b150%", min: 92, w: "minmax(92px, 1.1fr)", p: 3, half: 0.5, said: "Bullish less bearish premium over all premium, by convention; the bracket allows for premium with no stated side" }),
       T.cell.text((r) => (isNum(r.lean) ? F.pct(r.lean, 0, true) : r.child ? "" : null), { k: "ln", t: w < 420 ? "Lean" : "", min: 40, p: 1, by: (r) => r.lean, tone: true }),
       T.cell.money((r) => r.net, { k: "nt", t: "Net lean", min: 66, p: 5, said: "Bullish less bearish premium, by convention. The tide's net is calls less puts." }),
-      T.cell.text((r) => (isNum(r.vol) ? F.num(r.vol) : r.child ? "" : null), { k: "vl", t: "Contracts", min: 62, p: 6, by: (r) => r.vol }),
+      T.cell.text((r) => (isNum(r.vol) ? F.num(r.vol) : r.child ? "\u2060" : null), { k: "vl", t: "Contracts", min: 62, p: 6, by: (r) => r.vol }),
       { k: "wh", t: "Largest names", min: 190, w: "minmax(190px, 1.1fr)", l: true, p: 7, f(n, r, c) { const all = r.who ? r.who.split(/\s+/) : [], out = []; let left = c.w; for (const t of all) { left -= 8 * t.length + 8; if (left < 0) break; out.push(t); } T.put(n, out.length ? out.join("  ") : "\u2060"); T.why(n, all.length > out.length ? all.join(", ") : null); } },
     ];
     table = kit.list(side, {
