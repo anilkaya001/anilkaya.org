@@ -294,6 +294,7 @@ const WRONG = {
   bars: [
     ["the bar's room is taken as a fixed 120 px", ["/flows/market/", "/flows/moves/"], ["d"], { [LUX]: [["{ --bar-end: 436px;", "{ --bar-end: 120px;"]], [KIT]: [["if (end > 0 && end !== held)", "if (false)"]] }],
     ["Status's tabs over the bar's controls", ["/flows/status/"], ["d"], { [LUX]: [["margin: 6px var(--bar-r) 0 0; }", "margin: 6px 0 0; }"]] }],
+    ["the bar's controls too small for a finger", ["/flows/long/"], ["m"], { [LUX]: [["::after { content: \"\"; position: absolute; inset: calc((100% - 44px) / 2) -2px; }", "::after { content: none; }"]] }],
     ["a long title over the phone's controls", ["/flows/ledger/"], ["m"], { [LUX]: [['.fx-mem[data-member-open="since"] { display: none; }', '.fx-mem[data-member-open="since"] { display: flex; }'], ["max-width: calc(100vw - 58px - var(--bar-end)); overflow: hidden;", "max-width: none; overflow: visible;"]] }],
   ],
   travel: [

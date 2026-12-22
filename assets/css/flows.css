@@ -1986,7 +1986,7 @@ a.ui-row:hover { background: var(--fill-4); }
 }
 .ui-pal-opt[aria-selected="true"] { background: var(--accent-fill); }
 .ui-pal-opt b { font: var(--t-headline); }
-.ui-pal-opt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-2); font: var(--t-footnote); }
+.ui-pal-opt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-2); font: var(--t-footnote); }
 .ui-pal-opt .ui-num { text-align: right; font: var(--t-callout); font-weight: 600; }
 .ui-pal-opt .ui-pal-px { text-align: right; color: var(--label-2); font: var(--t-footnote); }
 .ui-pal-opt i { font-style: normal; }

@@ -282,7 +282,9 @@
             })));
       }
       const known = S.universe;
+      const { asset } = window.FlowsUI;
       list.replaceChildren(...S.names.map((n, i) => h("li", { class: "fm-row" },
+        asset ? asset.mark(n, { size: 20 }) : null,
         nameLink(n),
         known && !known.has(n) ? h("span", { class: "fm-mut" }, "Not in today's universe.") : coOf(n) ? h("span", { class: "fm-co" }, coOf(n)) : null,
         h("button", { type: "button", class: "fm-rm", "aria-label": "Remove " + n, onclick: () => remove(n, i) }, glyph("x")))));
