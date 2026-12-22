@@ -64,12 +64,13 @@
   const at = (y, u) => { const t = Math.min(T - 1, Math.floor(u)); return t < T - 1 ? mix(y[t], y[t + 1], u - t) : y[t]; };
   function threads(p, s, c, upto, k, group, g) {
     p.as(group);
-    const n = Math.ceil(upto);
+    const n = Math.ceil(upto), soft = 0.09 * (c.base - c.top);
     s.shops.forEach((shop, i) => {
       if (shop.g !== g) return;
       for (let t = 0; t < n; t++) {
-        const u = Math.min(1, upto - t), y0 = c.Y(shop.y[t]), y1 = c.Y(mix(shop.y[t], shop.y[t + 1], u)), seen = Math.min(y0, y1) > c.top && Math.max(y0, y1) < c.base;
-        p.mark(c.X(t), y0, mix(c.X(t), c.X(t + 1), u), y1, 0.5 * p.z, seen ? k * c.thread : 0, 0, 0, 0, 0);
+        const u = Math.min(1, upto - t), y0 = c.Y(shop.y[t]), y1 = c.Y(mix(shop.y[t], shop.y[t + 1], u)),
+          seen = clamp((Math.min(y0, y1) - c.top) / soft, 0, 1) * clamp((c.base - Math.max(y0, y1)) / soft, 0, 1);
+        p.mark(c.X(t), y0, mix(c.X(t), c.X(t + 1), u), y1, 0.5 * p.z, seen * k * c.thread, 0, 0, 0, 0);
       }
     });
   }

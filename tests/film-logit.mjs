@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { apart } from "./lib/film-apart.mjs";
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
 
 const FILM = "logit";
@@ -80,4 +81,5 @@ const PLANTS = [
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }
 assert.deepEqual(alive, [], "planted wrong builds that passed");
-console.log(`\u2713 film-logit: ${checks} assertions \u2014 every figure of the film is the one statsmodels computes from the students on the screen, ${PLANTS.length} planted wrong builds caught`);
+const rooms = apart(FILM, [["every third hour on a phone", "small(box) ? [0, 6, 12] : [0, 3, 6, 9, 12]", "[0, 3, 6, 9, 12]"]]);
+console.log(`\u2713 film-logit: ${checks} assertions \u2014 every figure of the film is the one statsmodels computes from the students on the screen, ${PLANTS.length + 1} planted wrong builds caught, no word meets another in ${rooms} rooms`);
