@@ -1254,6 +1254,10 @@ async function hostile(browser, o) {
   await page.keyboard.press("ArrowDown");
   await quiet(page);
   b.same(await page.evaluate(() => [window.__hit === undefined, document.querySelectorAll("#sc img[src=x]").length]), [true, 0], "a company's name is written as text");
+  const asked2 = await openScreen(browser, { ...o, world: WORLD, size: PHONE, touch: true, hash: FILTERED });
+  await until(asked2.page, () => !document.getElementById("scSince").hidden, null, "the line on who came and who left, on a phone", b.bad);
+  b.same(await asked2.page.evaluate(() => ["#sc .sc-id .ui-info", "#scSince"].map((q) => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return r.width >= 40 && r.height >= 44 && [0.2, 0.5, 0.8].every((k) => e.contains(document.elementFromPoint(r.left + r.width * k, r.top + r.height / 2))); })), [true, true], "with a question standing, the help and the line on who left can both be pressed");
+  await finish(b, asked2);
   return finish(b, s);
 }
 

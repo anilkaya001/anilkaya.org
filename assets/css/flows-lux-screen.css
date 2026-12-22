@@ -344,9 +344,11 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-tally { display: contents; }
   .sc .sc-count { grid-area: 2 / 2; align-self: center; height: 28px; }
   .sc-count::before { inset: -8px 0; }
-  .sc .sc-since { grid-area: 2 / 1; justify-self: start; height: 44px; line-height: 15px; text-align: left; white-space: normal; }
+  .sc .sc-since { grid-area: 2 / 1; justify-self: start; height: 44px; margin-right: 40px; line-height: 15px; text-align: left; text-wrap: balance; white-space: normal; }
   .sc-since::before { inset: 0; }
-  .sc-top:has(.sc-since:not([hidden])) .sc-id > :not(h1) { visibility: hidden; }
+  .sc-top:has(.sc-since:not([hidden])) .sc-id { justify-content: flex-end; }
+  .sc-top:has(.sc-since:not([hidden])) .sc-stamp { display: none; }
+  .sc-top:has(.sc-since:not([hidden])) .sc-id .ui-info { margin-right: -4px; }
   .flows-body[data-lux="1"] .sc-named.lx-btn { grid-area: 2 / 3; min-height: 44px; }
   .sc-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 0; height: auto; margin: 0 calc(-1 * max(var(--gutter), var(--safe-l))) 6px; }
   .sc-chips { height: 44px; margin: 0; padding: 0 max(var(--gutter), var(--safe-l)); }
@@ -370,13 +372,12 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-act .ui-g { font-size: 18px; }
   .sc-off { display: none; }
   .sc-t { --row: 52px; --end: 12px; font-size: 15px; }
-  .sc-t thead tr { height: 42px; }
-  .sc-hb { height: 41px; }
+  .sc-t thead tr { height: 45px; }
+  .sc-hb { height: 44px; }
   .sc-t td.c-name { position: relative; display: grid; grid-template-rows: 1fr 1fr; grid-template-columns: 30px minmax(0, 1fr); gap: 3px 11px; padding-right: 10px; }
-  .sc-mk { grid-row: 1 / 3; align-self: center; width: 30px; height: 30px; }
-  .sc-tk { align-self: end; line-height: 1.2; }
-  .sc-tk::after { content: ""; position: absolute; inset: 0; }
-  .sc-co { align-self: start; overflow: hidden; color: var(--label-3); font: var(--lx-f-label); text-overflow: ellipsis; }
+  .sc-mk { grid-area: 1 / 1 / 3 / 2; align-self: center; width: 30px; height: 30px; }
+  .sc-tk { position: absolute; inset: 0; padding: 7px 0 0 41px; line-height: 18px; }
+  .sc-co { grid-area: 2 / 2; align-self: start; overflow: hidden; color: var(--label-3); font: var(--lx-f-label); text-overflow: ellipsis; }
   .sc-t td.c-m[data-play] { background-position: right 8px bottom 10px; }
   .sc-map { flex: 0 0 46%; border-bottom: 1px solid var(--sep); }
   .sc-mh { height: 52px; padding-top: 4px; }

@@ -125,6 +125,7 @@ const PLANTS = [
   ["a phone on its side shows no names", "sheet", [["  .sc { flex: none; height: 440px; }", "  .sc { flex: 1; }"]], "small"],
   ["a wider phone leaves its room empty", "table", [[".slice(0, spare)", ".slice(0, 0)"]], "small"],
   ["the line on who left is too thin for a thumb", "sheet", [["  .sc .sc-since { order: -1; height: 44px; }\n  .sc-since::before { inset: 0; }\n", ""]], "access", { pick: ["touch"] }],
+  ["the help goes away while a question stands", "sheet", [["  .sc-top:has(.sc-since:not([hidden])) .sc-stamp { display: none; }\n", "  .sc-top:has(.sc-since:not([hidden])) .sc-id > :not(h1) { visibility: hidden; }\n"]], "phone"],
   ["one screen takes every tap", "sheet", [["  .sc-hold { position: relative;", "  .sc-hold {"]], "phone"],
   ["the scatter's menus do not say which way they run", "sheet", [["left: 0; display: block; color: var(--label-3); font: var(--lx-f-micro); pointer-events: none;", "left: 0; display: none;"]], "phone"],
   ["focus cannot be seen", "sheet", [["\n.sc-top { display: flex;", "\n.flows-body .sc :focus-visible { outline: none; }\n.sc-top { display: flex;"]], "access", { pick: ["keys"] }],
