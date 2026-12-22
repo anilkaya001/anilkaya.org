@@ -129,7 +129,7 @@
       p.label("ours", f.X(s.gx[s.own] + REACH), f.Y(s.gy[s.own] + s.lift + REACH * s.within) - 8, "our firm", { up: true, hot: true, align: "c" });
     },
     touch: {
-      key: "lift", min: -2.4, max: 4.6, step: 0.2, back: true, after: 2600, label: "Level of our firm", hint: "Take our firm and move it up or down",
+      key: "lift", min: -2.4, max: 2, step: 0.2, back: true, after: 2600, label: "Level of our firm", hint: "Take our firm and move it up or down",
       at(s, box) { const f = frame(s, box); return [f.X(s.gx[s.own]), f.Y(s.gy[s.own] + s.lift)]; },
       of(x, y, s, box) { const f = frame(s, box); return f.y0 + (box.y + box.h - y) / box.h * (f.y1 - f.y0) - s.gy[s.own]; },
       text: (s) => `level moved by ${signed(s.lift, 1)}, pooled slope ${signed(s.wrong, 2)}, slope inside firms ${signed(s.within, 2)}`,
@@ -167,7 +167,7 @@
       crowd(p, s, f, l, 1, { lit: true });
       const lean = Math.max(0, s.b) * (f.Y(0) - f.Y(1)) / (f.X(1) - f.X(0)), room = box.W >= 2000 ? 34 : 26,
         aside = s.b < 0 ? 4 : clamp(room / Math.max(lean, 0.01), 16, 64);
-      p.label("slope", e[0] - aside, s.b < 0 ? e[1] + 14 : Math.min(e[1], e[1] + aside * lean - room), "slope " + signed(s.b, 2), { align: "r", hot: true, tone: turn > 0.5 ? "ice" : "amber" });
+      p.label("slope", e[0] - aside, s.b < 0 ? e[1] + 14 : Math.max(box.y, Math.min(e[1], e[1] + aside * lean - room)), "slope " + signed(s.b, 2), { align: "r", hot: true, tone: turn > 0.5 ? "ice" : "amber" });
     },
     touch: {
       key: "pull", min: 0, max: 1, step: 0.05, back: true, label: "Share of each firm\u2019s average taken away", hint: "Take our firm: push it out, pull it in",
@@ -271,7 +271,7 @@
       for (const [name, u, v] of marks) {
         const x = g.X(u), y = g.Y(v), on = s.near === name;
         p.point(x, y, { r: box.small ? 2.6 : 3.4, k: on ? 0.9 : 0.55, tone: "ice" });
-        p.label(name, name === "random" ? x + 28 : x, name === "within" ? y - 10 : name === "random" ? y - 4 : y + 16, (name === "random" ? "random effects" : name) + " " + signed(v, 2), { align: u === 1 ? "r" : u === 0.5 ? "c" : "l", up: name === "within", mid: name === "random", hot: on, tone: on ? "white" : "" });
+        p.label(name, name === "random" ? x + 28 : x, name === "within" ? Math.max(y - 10, box.y + 18) : name === "random" ? y - 4 : y + 16, (name === "random" ? "random effects" : name) + " " + signed(v, 2), { align: u === 1 ? "r" : u === 0.5 ? "c" : "l", up: name === "within", mid: name === "random", hot: on, tone: on ? "white" : "" });
       }
       p.label("truth", box.x + box.w * (phone ? 0.46 : 0.6), g.Y(TRUE_B) + 6, box.small ? "truth " + signed(TRUE_B, 2) : "true effect " + signed(TRUE_B, 2), { align: "r" });
       p.label("zero", box.x + box.w, g.Y(0) - 5, "slope 0", { align: "r", up: true })

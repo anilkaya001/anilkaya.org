@@ -1451,7 +1451,7 @@ void main() {
         write(line.lastChild, l.say);
         line.firstChild.dataset.tone = l.figure.tone || "";
       }
-      if (grip && T.run.pic.touch) grip.place(T.ms >= T.run.enter);
+      if (grip && T.run.pic.touch) grip.place(T.ms >= Math.min(T.run.until, T.run.pic.touch.after === undefined ? T.run.enter : T.run.pic.touch.after));
       T.dirty = false;
     };
     const tick = (at) => {

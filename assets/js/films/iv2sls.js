@@ -212,8 +212,8 @@
     while (skip < REPS && s.sorted[skip] < LO) skip++;
     const phone = box.phone, iw = phone ? box.w * 0.34 : Math.min(box.w * 0.24, 380), ih = phone ? box.h * 0.3 : Math.min(box.h * 0.5, 300),
       inset = { x: box.x + box.w - iw, y: phone ? box.y + 6 : box.y - Math.min(110, box.y - box.top - 44), w: iw, h: ih };
-    const lift = (v) => inset.y + inset.h - 8 - v / 2.6 * (inset.h - 16);
-    return { X, ppu, high, base, pw, dy, pile, skip, inside, count: inside.length, inset, lift, top: inside.length * pw / ppu * dy };
+    const span = ih - (phone ? 38 : 16), lift = (v) => inset.y + ih - 8 - v / 2.6 * span;
+    return { X, ppu, high, base, pw, dy, pile, skip, inside, count: inside.length, inset, span, lift, top: inside.length * pw / ppu * dy };
   }
   const weak = {
     id: "weak", kind: "Median of a thousand estimates", enter: 1700, hold: 12400, after: 900,
@@ -267,12 +267,12 @@
         .label("years", q.x + q.w, g.lift(s.pi) - (small ? 20 : 12), signed(s.pi, 1) + " years", { align: "r", up: true, hot: true });
       p.label("truth", g.X(TRUE_B), box.foot, "truth " + signed(TRUE_B, 2), { align: small ? "r" : "c", hot: true })
         .label("lie", g.X(s.lie) + (near ? -6 : 6), crown, small || near ? "plain line" : "where the plain line goes", { align: near ? "r" : "l", tone: "amber" });
-      for (const v of small ? [-0.5, 1, 1.5] : [-0.5, 0, 0.5, 1, 1.5]) p.label("t" + v, g.X(v), box.foot, fixed(v, 1), { align: "c" });
+      for (const v of small ? [-0.5, 1, 1.5] : [-0.5, 0, 0.5, 1, 1.5]) if (Math.abs(v - TRUE_B) * g.ppu > 58) p.label("t" + v, g.X(v), box.foot, fixed(v, 1), { align: "c" });
     },
     touch: {
       key: "pi", min: 0, max: 2.6, step: 0.1, after: 3400, label: "Years of school that winning adds", hint: "Take the winners\u2019 bar and move it",
       at(s, box) { const g = spread(s, box); return [g.inset.x + g.inset.w * 0.68, g.lift(s.pi)]; },
-      of(x, y, s, box) { const g = spread(s, box); return (g.inset.y + g.inset.h - 8 - y) / (g.inset.h - 16) * 2.6; },
+      of(x, y, s, box) { const g = spread(s, box); return (g.inset.y + g.inset.h - 8 - y) / g.span * 2.6; },
       text: (s) => `winning adds ${fixed(s.pi, 1)} years, median estimate ${signed(s.median, 2)}, F ${fixed(s.nowF, 1)}`,
     },
   };
