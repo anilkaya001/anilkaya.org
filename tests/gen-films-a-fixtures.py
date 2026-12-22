@@ -177,7 +177,7 @@ def foundations():
         fars.append([far, float(b.std(ddof=1)), float(q.mean()), float(q.std(ddof=1) / np.sqrt(30))])
     write("foundations", {
         "data": {"wait": digest(wait), "ghosts": digest(running[:, at - 1].ravel()), "boot": digest(boot)},
-        "first": float(wait[0]), "average": float(wait.mean()), "median": float(np.median(wait)), "long": int(np.sum(wait >= 28)),
+        "first": float(wait[0]), "longer": [[q, float(st.expon.sf(q, scale=5))] for q in (0.0, 2.5, 8.0, 14.0, 25.0)], "average": float(wait.mean()), "median": float(np.median(wait)), "long": int(np.sum(wait >= 28)),
         "exponential": float(st.kstest(wait, "expon", args=(0, 5)).pvalue),
         "sizes": sizes, "laws": laws, "stops": stops, "critical": float(st.norm.ppf(0.975)),
         "boot": float(boot.std(ddof=1)), "boot30": float(boot[:30].std(ddof=1)), "formula": float(own.std(ddof=1) / np.sqrt(30)), "truth": float(5 / np.sqrt(30)), "ours": float(own.mean()),

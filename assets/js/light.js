@@ -36,7 +36,10 @@
   function variance(v, m = mean(v)) { let s = 0; for (let i = 0; i < v.length; i++) s += (v[i] - m) ** 2; return s / (v.length - 1); }
   const sd = (v, m) => Math.sqrt(variance(v, m));
   const sorted = (v) => Float64Array.from(v).sort();
-  function quantile(v, p, ready) { const s = ready ? v : sorted(v), at = (s.length - 1) * p, i = Math.floor(at); return i + 1 < s.length ? s[i] + (at - i) * (s[i + 1] - s[i]) : s[i]; }
+  function quantile(v, p, ready) {
+    const s = ready ? v : sorted(v), at = (s.length - 1) * p, i = Math.floor(at);
+    return i + 1 < s.length ? s[i] + (at - i) * (s[i + 1] - s[i]) : s[i];
+  }
 
   function line(x, y) {
     const n = x.length, mx = mean(x), my = mean(y);
@@ -63,7 +66,13 @@
 
   function fit(cols, y) {
     const k = cols.length, n = y.length, A = [], c = [];
-    for (let i = 0; i < k; i++) { A.push([]); for (let j = 0; j < k; j++) { let s = 0; for (let t = 0; t < n; t++) s += cols[i][t] * cols[j][t]; A[i].push(s); } let s = 0; for (let t = 0; t < n; t++) s += cols[i][t] * y[t]; c.push(s); }
+    for (let i = 0; i < k; i++) {
+      A.push([]);
+      for (let j = 0; j < k; j++) { let s = 0; for (let t = 0; t < n; t++) s += cols[i][t] * cols[j][t]; A[i].push(s); }
+      let s = 0;
+      for (let t = 0; t < n; t++) s += cols[i][t] * y[t];
+      c.push(s);
+    }
     const b = solve(A, c);
     if (!b) return null;
     let ssr = 0;
@@ -104,17 +113,31 @@
     return 2 * tail(Math.sqrt(x)) + Math.exp(-h) * sum;
   }
 
-  const width = (v) => { const s = sorted(v), q = (quantile(s, 0.75, true) - quantile(s, 0.25, true)) / 1.34, d = sd(v); return 0.9 * (q > 0 ? Math.min(q, d) : d) * v.length ** -0.2; };
+  const width = (v) => {
+    const s = sorted(v), q = (quantile(s, 0.75, true) - quantile(s, 0.25, true)) / 1.34, d = sd(v);
+    return 0.9 * (q > 0 ? Math.min(q, d) : d) * v.length ** -0.2;
+  };
   function density(v, lo, hi, n = 160, bw = width(v)) {
-    const out = new Float64Array(n + 1), step = (hi - lo) / n;
-    for (let i = 0; i < v.length; i++) { const from = Math.max(0, Math.ceil((v[i] - 6 * bw - lo) / step)), to = Math.min(n, Math.floor((v[i] + 6 * bw - lo) / step)); for (let j = from; j <= to; j++) out[j] += pdf((lo + j * step - v[i]) / bw); }
-    for (let j = 0; j <= n; j++) out[j] /= v.length * bw;
+    const out = new Float64Array(n + 1), step = (hi - lo) / n, u = step / bw, turn = Math.exp(-u * u);
+    for (let i = 0; i < v.length; i++) {
+      const from = Math.max(0, Math.ceil((v[i] - 6 * bw - lo) / step)), to = Math.min(n, Math.floor((v[i] + 6 * bw - lo) / step)),
+        z = (lo + from * step - v[i]) / bw;
+      let g = Math.exp(-0.5 * z * z), r = Math.exp(-u * (z + 0.5 * u));
+      for (let j = from; j <= to; j++) { out[j] += g; g *= r; r *= turn; }
+    }
+    for (let j = 0; j <= n; j++) out[j] /= v.length * bw * Math.sqrt(TAU);
     return out;
   }
   function pile(v, lo, hi, cols) {
     const n = v.length, col = new Uint16Array(n), row = new Uint16Array(n), full = new Uint16Array(cols);
     let most = 0, out = 0;
-    for (let i = 0; i < n; i++) { if (v[i] < lo || v[i] >= hi) out++; const c = clamp(Math.floor((v[i] - lo) / (hi - lo) * cols), 0, cols - 1); col[i] = c; row[i] = full[c]++; if (full[c] > most) most = full[c]; }
+    for (let i = 0; i < n; i++) {
+      if (v[i] < lo || v[i] >= hi) out++;
+      const c = clamp(Math.floor((v[i] - lo) / (hi - lo) * cols), 0, cols - 1);
+      col[i] = c;
+      row[i] = full[c]++;
+      if (full[c] > most) most = full[c];
+    }
     return { col, row, full, most, out };
   }
 
@@ -124,7 +147,9 @@
     const dx = [], s = [], t = [], out = [];
     for (let i = 0; i < m - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0] || 1e-9; s[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
     t[0] = s[0]; t[m - 1] = s[m - 2];
-    for (let i = 1; i < m - 1; i++) { const a = 2 * dx[i] + dx[i - 1], b = dx[i] + 2 * dx[i - 1]; t[i] = s[i - 1] * s[i] <= 0 ? 0 : (a + b) / (a / s[i - 1] + b / s[i]); }
+    for (let i = 1; i < m - 1; i++) {
+      const a = 2 * dx[i] + dx[i - 1], b = dx[i] + 2 * dx[i - 1]; t[i] = s[i - 1] * s[i] <= 0 ? 0 : (a + b) / (a / s[i - 1] + b / s[i]);
+    }
     for (let j = 0, i = 0; j <= n; j++) {
       const x = pts[0][0] + (pts[m - 1][0] - pts[0][0]) * j / n;
       while (i < m - 2 && x > pts[i + 1][0]) i++;
@@ -160,7 +185,9 @@
     if (ms <= frames[0][0]) return frames[0][1];
     for (let i = 1; i < frames.length; i++) {
       const [b, v, how] = frames[i];
-      if (ms < b) { const [a, u] = frames[i - 1], p = (ms - a) / (b - a); return mix(u, v, how === "line" ? p : how === "out" ? 1 - (1 - p) ** 3 : ease(p)); }
+      if (ms < b) {
+        const [a, u] = frames[i - 1], p = (ms - a) / (b - a); return mix(u, v, how === "line" ? p : how === "out" ? 1 - (1 - p) ** 3 : ease(p));
+      }
     }
     return frames[frames.length - 1][1];
   }
@@ -185,7 +212,14 @@
 
   class Pen extends Buf {
     constructor() { super(); this.groups = new Map(); this.tags = []; this.box = null; this.g = null; this.z = 1; }
-    start(box) { this.box = box; this.z = box && box.W > 1440 ? Math.min(1.7, box.W / 1440) : 1; this.n = 0; this.groups.clear(); this.tags = []; return this.as("ink"); }
+    start(box) {
+      this.box = box;
+      this.z = box && box.W > 1440 ? Math.min(1.7, box.W / 1440) : 1;
+      this.n = 0;
+      this.groups.clear();
+      this.tags = [];
+      return this.as("ink");
+    }
     as(name, o) {
       let g = this.groups.get(name);
       if (!g) { g = { id: idOf(name), name, at: [], from: undefined, lag: 0, by: "scatter", curl: 0 }; this.groups.set(name, g); }
@@ -196,7 +230,16 @@
     mark(x0, y0, x1, y1, w, core, glow, heat, tone, d) {
       this.need(this.n + 1);
       const i = this.n++, j = i * F, f = this.f, g = this.g;
-      f[j] = x0; f[j + 1] = y0; f[j + 2] = x1; f[j + 3] = y1; f[j + 4] = w; f[j + 5] = core; f[j + 6] = glow; f[j + 7] = heat; f[j + 8] = tone; f[j + 9] = d;
+      f[j] = x0;
+      f[j + 1] = y0;
+      f[j + 2] = x1;
+      f[j + 3] = y1;
+      f[j + 4] = w;
+      f[j + 5] = core;
+      f[j + 6] = glow;
+      f[j + 7] = heat;
+      f[j + 8] = tone;
+      f[j + 9] = d;
       this.key[i] = g.id * ROOM + g.at.length;
       g.at.push(i);
       return this;
@@ -207,11 +250,16 @@
     }
     point(x, y, o = NONE) { return this.lit(x, y, x, y, o.r === undefined ? 2.2 : o.r, o); }
     beam(x0, y0, x1, y1, o = NONE) { return this.lit(x0, y0, x1, y1, o.w === undefined ? 1 : o.w, o); }
-    me(x, y, o = NONE) { this.as("me"); return this.mark(x, y, x, y, (o.r === undefined ? (this.box && this.box.small ? 3 : 4.2) : o.r) * this.z, o.core === undefined ? 3 : o.core, o.glow === undefined ? 4 : o.glow, 1, TONE[o.tone] || 0, 0); }
+    me(x, y, o = NONE) {
+      this.as("me");
+      return this.mark(x, y, x, y, (o.r === undefined ? (this.box && this.box.small ? 3 : 4.2) : o.r) * this.z, o.core === undefined ? 3 : o.core, o.glow === undefined ? 4 : o.glow, 1, TONE[o.tone] || 0, 0);
+    }
     hairline(x0, y0, x1, y1, o = NONE) { return this.mark(x0, y0, x1, y1, 0.5, o.k === undefined ? 0.17 : o.k, 0, 0, TONE[o.tone] || 0, o.d || 0); }
     path(pts, o = NONE) {
-      const flat = typeof pts[0] === "number", n = flat ? pts.length / 2 : pts.length, X = flat ? (i) => pts[2 * i] : (i) => pts[i][0], Y = flat ? (i) => pts[2 * i + 1] : (i) => pts[i][1];
-      const end = (n - 1) * (o.upto === undefined ? 1 : clamp(o.upto, 0, 1)), w = o.w === undefined ? 1 : o.w, each = typeof o.k === "function" ? { ...o } : o;
+      const flat = typeof pts[0] === "number", n = flat ? pts.length / 2 : pts.length, X = flat ? (i) => pts[2 * i] : (i) => pts[i][0],
+        Y = flat ? (i) => pts[2 * i + 1] : (i) => pts[i][1];
+      const end = (n - 1) * (o.upto === undefined ? 1 : clamp(o.upto, 0, 1)), w = o.w === undefined ? 1 : o.w,
+        each = typeof o.k === "function" ? { ...o } : o;
       for (let i = 0; i < n - 1 && i < end; i++) {
         const u = Math.min(1, end - i), x0 = X(i), y0 = Y(i), x1 = X(i + 1), y1 = Y(i + 1);
         if (!Number.isFinite(y0) || !Number.isFinite(y1)) continue;
@@ -221,7 +269,9 @@
       return this;
     }
     area(pts, y0, o = NONE) {
-      const gap = o.gap || (this.box && this.box.small ? 2.6 : 4), n = pts.length, a = pts[0][0], b = a + (pts[n - 1][0] - a) * (o.upto === undefined ? 1 : clamp(o.upto, 0, 1)), m = Math.max(1, Math.floor((pts[n - 1][0] - a) / gap)), core = o.core === undefined ? 0.1 : o.core, glow = o.glow === undefined ? 0.03 : o.glow, tone = TONE[o.tone] || 0;
+      const gap = o.gap || (this.box && this.box.small ? 2.6 : 4), n = pts.length, a = pts[0][0],
+        b = a + (pts[n - 1][0] - a) * (o.upto === undefined ? 1 : clamp(o.upto, 0, 1)), m = Math.max(1, Math.floor((pts[n - 1][0] - a) / gap)),
+        core = o.core === undefined ? 0.1 : o.core, glow = o.glow === undefined ? 0.03 : o.glow, tone = TONE[o.tone] || 0;
       for (let j = 0, i = 0; j <= m; j++) {
         const x = a + (pts[n - 1][0] - a) * j / m;
         if (x > b + 1e-6) break;
@@ -232,19 +282,31 @@
       return this;
     }
     dash(x0, y0, x1, y1, o = NONE) {
-      const L = Math.hypot(x1 - x0, y1 - y0), on = o.on || 6, off = o.off || 6, n = Math.max(1, Math.floor((L + off) / (on + off))), ux = (x1 - x0) / (L || 1), uy = (y1 - y0) / (L || 1);
-      for (let i = 0; i < n; i++) { const s = i * (on + off), e = Math.min(L, s + on); this.lit(x0 + ux * s, y0 + uy * s, x0 + ux * e, y0 + uy * e, o.w || 0.6, o); }
+      const L = Math.hypot(x1 - x0, y1 - y0), on = o.on || 6, off = o.off || 6, n = Math.max(1, Math.floor((L + off) / (on + off))),
+        ux = (x1 - x0) / (L || 1), uy = (y1 - y0) / (L || 1);
+      for (let i = 0; i < n; i++) {
+        const s = i * (on + off), e = Math.min(L, s + on); this.lit(x0 + ux * s, y0 + uy * s, x0 + ux * e, y0 + uy * e, o.w || 0.6, o);
+      }
       return this;
     }
     ring(cx, cy, r, o = NONE) {
       const n = o.n || Math.max(16, Math.min(72, Math.round(r * 1.2))), to = TAU * (o.upto === undefined ? 1 : o.upto), a0 = o.start || 0;
-      for (let i = 0; i < n; i++) { const a = a0 + to * i / n, b = a0 + to * (i + 1) / n; this.lit(cx + r * Math.cos(a), cy + r * Math.sin(a), cx + r * Math.cos(b), cy + r * Math.sin(b), o.w || 1, o); }
+      for (let i = 0; i < n; i++) {
+        const a = a0 + to * i / n, b = a0 + to * (i + 1) / n;
+        this.lit(cx + r * Math.cos(a), cy + r * Math.sin(a), cx + r * Math.cos(b), cy + r * Math.sin(b), o.w || 1, o);
+      }
       return this;
     }
     square(x, y, w, h, o = NONE) {
       const x1 = x + w, y1 = y + h;
-      this.lit(x, y, x1, y, o.w || 0.7, o); this.lit(x1, y, x1, y1, o.w || 0.7, o); this.lit(x1, y1, x, y1, o.w || 0.7, o); this.lit(x, y1, x, y, o.w || 0.7, o);
-      if (o.fill) { const gap = o.gap || 4, m = Math.max(1, Math.floor(Math.abs(w) / gap)); for (let i = 1; i < m; i++) this.mark(x + w * i / m, y, x + w * i / m, y1, 0.6, o.fill, o.fill * 0.25, 0, TONE[o.tone] || 0, o.d || 0); }
+      this.lit(x, y, x1, y, o.w || 0.7, o);
+      this.lit(x1, y, x1, y1, o.w || 0.7, o);
+      this.lit(x1, y1, x, y1, o.w || 0.7, o);
+      this.lit(x, y1, x, y, o.w || 0.7, o);
+      if (o.fill) {
+        const gap = o.gap || 4, m = Math.max(1, Math.floor(Math.abs(w) / gap));
+        for (let i = 1; i < m; i++) this.mark(x + w * i / m, y, x + w * i / m, y1, 0.6, o.fill, o.fill * 0.25, 0, TONE[o.tone] || 0, o.d || 0);
+      }
       return this;
     }
     halo(x, y, r, o = NONE) { return this.mark(x, y, x, y, r, 0, o.glow === undefined ? 1 : o.glow, 0, TONE[o.tone] || 0, 0); }
@@ -255,16 +317,22 @@
       return this;
     }
     density(v, o) {
-      const n = o.n || 160, d = density(v, o.lo, o.hi, n, o.bw), top = o.top || Math.max(...d), X = o.X || ((q) => this.box.x + (q - o.lo) / (o.hi - o.lo) * this.box.w), base = o.base === undefined ? this.box.y + this.box.h : o.base, h = o.h || this.box.h, pts = Array.from(d, (q, i) => [X(o.lo + (o.hi - o.lo) * i / n), base - q / top * h]);
+      const n = o.n || 160, d = density(v, o.lo, o.hi, n, o.bw), top = o.top || Math.max(...d),
+        X = o.X || ((q) => this.box.x + (q - o.lo) / (o.hi - o.lo) * this.box.w), base = o.base === undefined ? this.box.y + this.box.h : o.base,
+        h = o.h || this.box.h, pts = Array.from(d, (q, i) => [X(o.lo + (o.hi - o.lo) * i / n), base - q / top * h]);
       if (o.area !== false) this.area(pts, base, o);
       return this.path(pts, o);
     }
-    label(id, x, y, text, o = NONE) { if (text !== null && text !== undefined && text !== "") this.tags.push({ id: String(id), x, y, text: String(text), o }); return this; }
+    label(id, x, y, text, o = NONE) {
+      if (text !== null && text !== undefined && text !== "") this.tags.push({ id: String(id), x, y, text: String(text), o }); return this;
+    }
   }
 
   function plan(old, fin) {
     const claims = new Map(), mates = new Map(), orphans = [], want = [], pool = [];
-    for (const g of fin.groups.values()) if (g.from !== null) { const src = typeof g.from === "string" ? g.from : g.name; if (old.groups.has(src)) claims.set(src, g); }
+    for (const g of fin.groups.values()) if (g.from !== null) {
+      const src = typeof g.from === "string" ? g.from : g.name; if (old.groups.has(src)) claims.set(src, g);
+    }
     const lit = (i) => old.f[i * F + 5] + old.f[i * F + 6] > 1e-3, mid = (f, i) => f[i * F] + f[i * F + 2];
     for (const [name, at] of old.groups) if (!claims.has(name)) for (const i of at) if (lit(i)) pool.push(i);
     for (const g of fin.groups.values()) {
@@ -277,13 +345,20 @@
       if (same) for (let q = 0; q < size; q++) { m.at[q] = L[q % L.length]; if (q >= L.length) m.k[q] = 0; }
       else for (let q = 0; q < size; q++) { m.at[q] = L[Math.floor((q + 0.5) * L.length / size)]; m.k[q] = stays ? 0 : Math.min(1, L.length / size); }
       if (same) for (let q = size; q < L.length; q++) orphans.push([L[q], null, -1]);
-      else if (!stays && L.length > size) { const hit = new Set(m.at); L.forEach((i, q) => { if (!hit.has(i)) orphans.push([i, g, Math.floor(q * size / L.length)]); }); }
+      else if (!stays && L.length > size) {
+        const hit = new Set(m.at); L.forEach((i, q) => { if (!hit.has(i)) orphans.push([i, g, Math.floor(q * size / L.length)]); });
+      }
     }
     pool.sort((a, b) => mid(old.f, a) - mid(old.f, b) || a - b);
     if (want.length && pool.length) {
       want.sort((a, b) => mid(fin.f, a[0].at[a[1]]) - mid(fin.f, b[0].at[b[1]]));
       const hit = new Set();
-      want.forEach(([g, q], w) => { const i = pool[Math.floor((w + 0.5) * pool.length / want.length)], m = mates.get(g.id); m.at[q] = i; m.k[q] = Math.min(1, pool.length / want.length); hit.add(i); });
+      want.forEach(([g, q], w) => {
+        const i = pool[Math.floor((w + 0.5) * pool.length / want.length)], m = mates.get(g.id);
+        m.at[q] = i;
+        m.k[q] = Math.min(1, pool.length / want.length);
+        hit.add(i);
+      });
       pool.forEach((i, w) => { if (!hit.has(i)) { const [g, q] = want[Math.floor(w * want.length / pool.length)]; orphans.push([i, g, q]); } });
     } else for (const i of pool) orphans.push([i, null, -1]);
     return { old, mates, orphans };
@@ -293,7 +368,13 @@
 
   class Air extends Buf {
     constructor() { super(2048); this.last = new Float32Array(4096); this.lastKey = new Uint32Array(2048); this.lastN = 0; this.tail = []; }
-    slot(f, j, tone, i) { f[j + 8] = tone; f[j + 9] = 0; const q = i < this.lastN && this.lastKey[i] === this.key[i]; f[j + 10] = q ? this.last[2 * i] : f[j]; f[j + 11] = q ? this.last[2 * i + 1] : f[j + 1]; }
+    slot(f, j, tone, i) {
+      f[j + 8] = tone;
+      f[j + 9] = 0;
+      const q = i < this.lastN && this.lastKey[i] === this.key[i];
+      f[j + 10] = q ? this.last[2 * i] : f[j];
+      f[j + 11] = q ? this.last[2 * i + 1] : f[j + 1];
+    }
     take(pen, hand, s, dur, now) {
       const f0 = pen.f, box = pen.box;
       this.need(pen.n + (hand ? hand.orphans.length : 0) + TAIL);
@@ -314,8 +395,11 @@
           for (let k = 0; k < 8; k++) f[j + k] = f0[a + k];
           let tone = f0[a + 8] * 10, blend = 0;
           if (p < 1 && mate >= 0) {
-            const b = mate * F, bend = g.curl * (scatter(q * 7 + 3) * 2 - 1) * Math.sin(Math.PI * p), dx = (f[j] + f[j + 2] - old[b] - old[b + 2]) / 2, dy = (f[j + 1] + f[j + 3] - old[b + 1] - old[b + 3]) / 2;
-            for (let k = 0; k < 8; k++) { const from = k === 5 || k === 6 ? old[b + k] * share : old[b + k]; f[j + k] = from + (f[j + k] - from) * p; }
+            const b = mate * F, bend = g.curl * (scatter(q * 7 + 3) * 2 - 1) * Math.sin(Math.PI * p),
+              dx = (f[j] + f[j + 2] - old[b] - old[b + 2]) / 2, dy = (f[j + 1] + f[j + 3] - old[b + 1] - old[b + 3]) / 2;
+            for (let k = 0; k < 8; k++) {
+              const from = k === 5 || k === 6 ? old[b + k] * share : old[b + k]; f[j + k] = from + (f[j + k] - from) * p;
+            }
             f[j] -= dy * bend; f[j + 2] -= dy * bend; f[j + 1] += dx * bend; f[j + 3] += dx * bend;
             const was = old[b + 9] > 0.5 ? (old[b + 8] / 9) | 0 : old[b + 8] % 9;
             if (was !== f0[a + 8]) { tone = was + 9 * f0[a + 8]; blend = p; }
@@ -355,7 +439,14 @@
       for (let i = 0; i < t.length - 1; i++) {
         const [x0, y0, at, r] = t[i], [x1, y1] = t[i + 1], a = clamp(1 - (now - at) / (TAIL_S * 1000), 0, 1), j = this.n * F;
         this.key[this.n] = OFF * ROOM + 40000 + i;
-        f[j] = x0; f[j + 1] = y0; f[j + 2] = x1; f[j + 3] = y1; f[j + 4] = Math.max(0.4, r * 0.62 * a); f[j + 5] = 1.7 * a * a; f[j + 6] = 0.7 * a * a; f[j + 7] = 0.6 * a;
+        f[j] = x0;
+        f[j + 1] = y0;
+        f[j + 2] = x1;
+        f[j + 3] = y1;
+        f[j + 4] = Math.max(0.4, r * 0.62 * a);
+        f[j + 5] = 1.7 * a * a;
+        f[j + 6] = 0.7 * a * a;
+        f[j + 7] = 0.6 * a;
         this.slot(f, j, 0, this.n);
         this.n++;
       }
@@ -363,7 +454,13 @@
     }
     keep() {
       const groups = new Map();
-      for (let i = 0; i < this.n; i++) { const g = Math.floor(this.key[i] / ROOM); if (g === OFF) continue; const name = names[g]; if (!groups.has(name)) groups.set(name, []); groups.get(name).push(i); }
+      for (let i = 0; i < this.n; i++) {
+        const g = Math.floor(this.key[i] / ROOM);
+        if (g === OFF) continue;
+        const name = names[g];
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(i);
+      }
       return { f: this.f.slice(0, this.n * F), n: this.n, groups };
     }
     clear() { this.lastN = 0; this.tail.length = 0; }
@@ -381,7 +478,12 @@
   const STROKE = Object.freeze({ start: 138, length: 45, tall: 18, turns: [[222, 9.4, 4.6], [-184, 20.4, 1.55], [220, 33, 6]] });
   function letter(n = 260) {
     const X = [0], Y = [0], ds = STROKE.length / n, rad = Math.PI / 180;
-    for (let i = 0; i < n; i++) { let a = STROKE.start; for (const [by, at, wide] of STROKE.turns) a += by * cdf(((i + 0.5) * ds - at) / wide); X.push(X[i] + ds * Math.cos(a * rad)); Y.push(Y[i] - ds * Math.sin(a * rad)); }
+    for (let i = 0; i < n; i++) {
+      let a = STROKE.start;
+      for (const [by, at, wide] of STROKE.turns) a += by * cdf(((i + 0.5) * ds - at) / wide);
+      X.push(X[i] + ds * Math.cos(a * rad));
+      Y.push(Y[i] - ds * Math.sin(a * rad));
+    }
     const x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), k = STROKE.tall / (y1 - y0);
     return X.map((x, i) => [(x - (x0 + x1) / 2) * k, (Y[i] - (y0 + y1) / 2) * k]);
   }
@@ -390,7 +492,8 @@
     id: "end", kind: "End", enter: 1700, hold: Infinity,
     draw(p, s, box) {
       if (!mark) mark = letter();
-      const k = Math.min(box.W * 0.62, box.H * 0.38, 420) / 24, cx = box.W / 2, cy = box.H * (box.phone ? 0.38 : 0.36), pts = mark.map(([x, y]) => [cx + x * k, cy + y * k]), e = pts[pts.length - 1];
+      const k = Math.min(box.W * 0.62, box.H * 0.38, 420) / 24, cx = box.W / 2, cy = box.H * (box.phone ? 0.38 : 0.36),
+        pts = mark.map(([x, y]) => [cx + x * k, cy + y * k]), e = pts[pts.length - 1];
       p.as("letter", { lag: 0.5, curl: 0.5 }).path(pts, { w: Math.max(1.6, k * 0.26), core: 1.9, glow: 0.9, heat: 0.8 });
       p.me(e[0], e[1], { r: Math.max(2.4, k * 0.42), glow: 2.4 });
     },
@@ -406,10 +509,17 @@
   const listOf = (film) => film.list || (film.list = [...film.pictures, film.closing || END]);
 
   class Run {
-    constructor(film) { this.film = film; this.pen = new Pen(); this.air = new Air(); this.i = -1; this.own = null; this.back = null; this.hand = null; this.s = null; }
+    constructor(film) {
+      this.film = film; this.pen = new Pen(); this.air = new Air(); this.i = -1; this.own = null; this.back = null; this.hand = null; this.s = null;
+    }
     get T() { return this.pic.hold === undefined ? 8000 : this.pic.hold; }
     get enter() { return this.pic.enter === undefined ? 1200 : this.pic.enter; }
-    finish(i, box, own) { const pic = listOf(this.film)[i], p = new Pen(), s = settle(this.film, pic, dataOf(this.film), pic.hold === undefined ? 8000 : pic.hold, own); p.start(box); pic.draw(p, s, box); return { pen: p, s }; }
+    finish(i, box, own) {
+      const pic = listOf(this.film)[i], p = new Pen(), s = settle(this.film, pic, dataOf(this.film), pic.hold === undefined ? 8000 : pic.hold, own);
+      p.start(box);
+      pic.draw(p, s, box);
+      return { pen: p, s };
+    }
     open(i, box, how) {
       const old = how === "fly" && this.i >= 0 ? this.air.keep() : EMPTY;
       this.pic = listOf(this.film)[i]; this.i = i; this.box = box; this.own = null; this.back = null;
@@ -425,8 +535,19 @@
       if (this.hand && !live && ms >= this.enter) this.hand = null;
       return live || story < this.until;
     }
-    hold(v) { const t = this.pic.touch, next = typeof v === "object" ? v : { [t.key]: v }; this.own = Object.assign({}, this.own); for (const k of Object.keys(next)) { const lim = t.limits ? t.limits[k] : [t.min, t.max]; this.own[k] = lim ? clamp(next[k], lim[0], lim[1]) : next[k]; } this.back = null; }
-    free(ms) { if (!this.own) return; const story = settle(this.film, this.pic, dataOf(this.film), ms, null); this.back = Object.keys(this.own).map((k) => [k, story[k], 0]); }
+    hold(v) {
+      const t = this.pic.touch, next = typeof v === "object" ? v : { [t.key]: v };
+      this.own = Object.assign({}, this.own);
+      for (const k of Object.keys(next)) {
+        const lim = t.limits ? t.limits[k] : [t.min, t.max]; this.own[k] = lim ? clamp(next[k], lim[0], lim[1]) : next[k];
+      }
+      this.back = null;
+    }
+    free(ms) {
+      if (!this.own) return;
+      const story = settle(this.film, this.pic, dataOf(this.film), ms, null);
+      this.back = Object.keys(this.own).map((k) => [k, story[k], 0]);
+    }
     spring(dt) {
       if (!this.back || !this.own) return false;
       const n = Math.max(1, Math.round(dt / 4)), step = Math.max(0.001, dt / 1000 / n);
@@ -444,19 +565,21 @@
   }
 
   if (typeof document === "undefined") {
-    globalThis.__LightTest = Object.freeze({ ...KIT, F, ROOM, Pen, Air, plan, settle, letter, END, Run, IDEAS, KIT });
+    globalThis.__LightTest = Object.freeze({ ...KIT, F, ROOM, Pen, Air, plan, settle, STROKE, letter, END, Run, IDEAS, KIT });
     return;
   }
 
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
   const SRC = document.currentScript && document.currentScript.src ? document.currentScript.src : new URL("/assets/js/light.js", location.href).href;
   const beside = (path) => { const u = new URL(path, SRC); u.search = new URL(SRC).search; return u.href; };
-  const LAMP = 15, REACH = 4.4, CELL = 3, MAX_PX = 5.2e6;
+  const LAMP = 15, REACH = 4.4, CELL = 3, MAX_PX = 5.2e6, FIRM = Object.freeze({ passive: false });
   let accepted = false;
 
   const h = (tag, props, ...kids) => {
     const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(props || {})) { if (v === null || v === undefined || v === false) continue; if (k === "class") el.className = v; else el.setAttribute(k, v === true ? "" : v); }
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v === null || v === undefined || v === false) continue; if (k === "class") el.className = v; else el.setAttribute(k, v === true ? "" : v);
+    }
     el.append(...kids.filter((c) => c !== null && c !== undefined));
     return el;
   };
@@ -544,7 +667,7 @@ void main() {
   vec2 d = (vU - uRoom.xy) * vec2(uRoom.z, 1.0);
   bool bare = uRoom.w < 0.0;
   vec2 q = min(vU, 1.0 - vU);
-  float soft = bare ? smoothstep(0.0, 0.1, q.x) * smoothstep(0.0, 0.1, q.y) : 1.0, edge = bare ? smoothstep(0.0, 0.02, min(q.x, q.y)) : 1.0;
+  float soft = bare ? smoothstep(0.0, 0.1, q.x) * smoothstep(0.0, 0.1, q.y) : smoothstep(0.0, 22.0 / (float(textureSize(uGlow, 0).x) * ${CELL}.0), q.x), edge = bare ? smoothstep(0.0, 0.02, min(q.x, q.y)) : 1.0;
   vec3 wall = bare ? vec3(0.0) : uVoid * (0.55 + 1.5 * pow(1.0 + dot(d, d) / 0.32, -1.5) * uRoom.w);
   vec3 c = 1.0 - (1.0 - texture(uCore, vU).rgb * edge) * exp(-glow(vU) * soft - wall);
   c = mix(12.92 * c, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
@@ -574,10 +697,13 @@ void main() {
       if (!gl) return false;
       try {
         const core = program(VERT, CORE), halo = program(VERT, HALO), blend = program(FULL, BLEND);
-        const deep = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float")), vao = gl.createVertexArray(), buf = gl.createBuffer();
+        const deep = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float")), vao = gl.createVertexArray(),
+          buf = gl.createBuffer();
         gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, F * 4, i * 16); gl.vertexAttribDivisor(i, 1); }
+        for (let i = 0; i < 3; i++) {
+          gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, F * 4, i * 16); gl.vertexAttribDivisor(i, 1);
+        }
         gl.bindVertexArray(null);
         R = { core, halo, blend, deep, vao, buf, bare: gl.createVertexArray(), a: null, b: null };
       } catch (e) { R = null; gl = null; if (o.fault) o.fault(String(e && e.message)); return false; }
@@ -626,7 +752,7 @@ void main() {
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(prog.p);
-      gl.uniform4f(prog.s, W, H, 0.5 / scale, LAMP * REACH * (W > 1600 ? Math.min(1.6, W / 1600) : W < 700 ? 0.9 : 1));
+      gl.uniform4f(prog.s, W, H, 0.5 / scale, REACH * lampOf(W));
       gl.uniform4f(prog.t, moving ? 1 : 0, halo ? 1 : 0, 0, 0);
       gl.uniform3fv(prog.ink, ink.flat());
       gl.uniform3fv(prog.hot, hot.flat());
@@ -662,9 +788,7 @@ void main() {
     function plain(air) {
       const g = canvas.getContext("2d");
       if (!g) return false;
-      if (room[2] < 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.fillStyle = "#000"; g.fillRect(0, 0, canvas.width, canvas.height); }
-      else { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.fillStyle = shade(dark, 1); g.fillRect(0, 0, canvas.width, canvas.height); }
-      sketch(g, air, scale, ink, hot);
+      sketch(g, air, [W, H, scale], ink, hot, { room, dark });
       return true;
     }
 
@@ -675,23 +799,69 @@ void main() {
       canvas, live, room, resize, inks, draw,
       size: () => [W, H, scale],
       frames: () => drawn,
-      end() { if (ended) return; ended = true; canvas.removeEventListener("webglcontextlost", lost); if (gl) { const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } R = null; },
+      end() {
+        if (ended) return;
+        ended = true;
+        canvas.removeEventListener("webglcontextlost", lost);
+        if (gl) { const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
+        R = null;
+      },
     });
   }
 
-  const shade = (c, a) => "rgba(" + c.map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))).join(",") + "," + clamp(a, 0, 1) + ")";
-  function sketch(g, air, scale, ink, hot) {
+  const lampOf = (W) => LAMP * (W > 1600 ? Math.min(1.6, W / 1600) : W < 700 ? 0.9 : 1);
+  const toCode = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  const steps = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  function toneOf(f, j, ink) {
+    const a = ink[f[j + 8] % 9], b = ink[(f[j + 8] / 9) | 0], q = f[j + 9];
+    return q < 0.01 ? a : a.map((v, k) => mix(v, b[k], q));
+  }
+
+  const GRAIN = 4;
+  function haze(air, W, H, ink, wall) {
+    const w = Math.ceil(W / GRAIN), hh = Math.ceil(H / GRAIN), sum = new Float32Array(w * hh * 3), f = air.f, h0 = lampOf(W), far = REACH * h0, bare = !wall || wall.room[2] < 0;
+    for (let i = 0; i < air.n; i++) {
+      const j = i * F, hw = f[j + 4];
+      if (f[j + 6] < 0.004) continue;
+      const ax = f[j], ay = f[j + 1], bx = f[j + 2], by = f[j + 3], len = Math.hypot(bx - ax, by - ay), ux = len > 1e-3 ? (bx - ax) / len : 1, uy = len > 1e-3 ? (by - ay) / len : 0,
+        ext = Math.max(0, hw - len / 2), c = toneOf(f, j, ink), e = 0.05 * f[j + 6] * hw,
+        x0 = Math.max(0, Math.floor((Math.min(ax, bx) - far) / GRAIN)), x1 = Math.min(w - 1, Math.ceil((Math.max(ax, bx) + far) / GRAIN)),
+        y0 = Math.max(0, Math.floor((Math.min(ay, by) - far) / GRAIN)), y1 = Math.min(hh - 1, Math.ceil((Math.max(ay, by) + far) / GRAIN));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const dx = (x + 0.5) * GRAIN - ax, dy = (y + 0.5) * GRAIN - ay, along = dx * ux + dy * uy, off = dy * ux - dx * uy, r = Math.hypot(Math.max(-along, along - len, 0), off);
+        if (r >= far) continue;
+        const a2 = 1 + off * off / (h0 * h0), s1 = (along + ext) / h0, s0 = (along - ext - len) / h0,
+          v = e * (s1 / Math.sqrt(a2 + s1 * s1) - s0 / Math.sqrt(a2 + s0 * s0)) / a2 * steps(far, far * 0.55, r), k = 3 * (y * w + x);
+        sum[k] += v * c[0]; sum[k + 1] += v * c[1]; sum[k + 2] += v * c[2];
+      }
+    }
+    const cv = document.createElement("canvas"), g = cv.getContext("2d"), px = g.createImageData(w, hh);
+    cv.width = w; cv.height = hh;
+    for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w, v = (y + 0.5) / hh, qx = Math.min(u, 1 - u), qy = Math.min(v, 1 - v), k = y * w + x, grain = (52.9829189 * ((x * 0.06711056 + y * 0.00583715) % 1)) % 1 - 0.5,
+        soft = !wall ? 1 : bare ? steps(0, 0.1, qx) * steps(0, 0.1, qy) : steps(0, 22, qx * W),
+        lit = bare ? 0 : 0.55 + 1.5 * (1 + (((u - wall.room[0]) * W / H) ** 2 + (1 - v - wall.room[1]) ** 2) / 0.32) ** -1.5 * wall.room[2];
+      for (let q = 0; q < 3; q++) { const c = toCode(1 - Math.exp(-sum[3 * k + q] * soft - (bare ? 0 : wall.dark[q] * lit))); px.data[4 * k + q] = c > 0.02 ? c + grain : 0; }
+      px.data[4 * k + 3] = 255;
+    }
+    g.putImageData(px, 0, 0);
+    return cv;
+  }
+
+  function sketch(g, air, [W, H, scale], ink, hot, wall) {
     const f = air.f;
     g.setTransform(scale, 0, 0, scale, 0, 0);
-    g.globalCompositeOperation = "lighter";
+    g.globalCompositeOperation = wall ? "copy" : "screen";
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.drawImage(haze(air, W, H, ink, wall), 0, 0, W, H);
+    g.globalCompositeOperation = "screen";
     for (let i = 0; i < air.n; i++) {
-      const j = i * F, core = f[j + 5], glow = f[j + 6];
+      const j = i * F, core = f[j + 5], glow = f[j + 6], heat = f[j + 7], a = toneOf(f, j, ink), b = toneOf(f, j, hot), dot = Math.hypot(f[j + 2] - f[j], f[j + 3] - f[j + 1]) < 0.5;
       if (core + glow < 1e-3) continue;
-      const tone = f[j + 9] > 0.5 ? (f[j + 8] / 9) | 0 : f[j + 8] % 9, dot = Math.hypot(f[j + 2] - f[j], f[j + 3] - f[j + 1]) < 0.5, w = 2 * f[j + 4];
       g.lineCap = dot ? "round" : "butt";
-      for (const [m, a, hotter] of glow > 0.02 ? [[7, 0.05 * glow, 0], [3, 0.13 * glow, 0], [1, 1 - Math.exp(-1.2 * core), 1]] : [[1, 1 - Math.exp(-1.2 * core), 1]]) {
-        g.strokeStyle = shade((hotter && f[j + 7] > 0.5 ? hot : ink)[tone], a);
-        g.lineWidth = Math.max(w * m, 0.8 / scale);
+      for (const [wide, k] of glow > 0.02 ? [[5, 0.05 * glow], [2.2, 0.07 * glow], [0, core]] : [[0, core]]) {
+        g.strokeStyle = "rgb(" + a.map((v, q) => Math.round(toCode(1 - Math.exp(-k * mix(v, b[q], heat))))).join(",") + ")";
+        g.lineWidth = Math.max(2 * f[j + 4] + wide, 0.8 / scale);
         g.beginPath(); g.moveTo(f[j], f[j + 1]); g.lineTo(f[j + 2] + (dot ? 0.01 : 0), f[j + 3]); g.stroke();
       }
     }
@@ -714,14 +884,21 @@ void main() {
     g.globalCompositeOperation = "source-over";
   }
 
-  const boxOf = (W, H) => { const phone = W < 700; return { x: 0, y: 0, w: W, h: H, W, H, foot: H, phone, small: phone, unit: phone ? 3.4 : W > 2000 ? 6 : 4.6, bare: false }; };
+  const boxOf = (W, H) => {
+    const phone = W < 700; return { x: 0, y: 0, w: W, h: H, W, H, foot: H, phone, small: phone, unit: phone ? 3.4 : W > 2000 ? 6 : 4.6, bare: false };
+  };
 
   function pen(ctx, box) {
     if (ctx instanceof Pen) return ctx;
-    const p = new Pen(), air = new Air(), at = getComputedStyle(ctx.canvas && ctx.canvas.isConnected ? ctx.canvas : document.body), read = (n) => at.getPropertyValue(n).trim();
-    const ink = TONES.map((t) => inkOf(INKS[t].map(read).find(Boolean) || SPARE[t])), hot = TONES.map((t, i) => { const v = HOTS[t] ? read(HOTS[t]) : ""; return v ? inkOf(v) : ink[i]; });
+    const p = new Pen(), air = new Air(), at = getComputedStyle(ctx.canvas && ctx.canvas.isConnected ? ctx.canvas : document.body),
+      read = (n) => at.getPropertyValue(n).trim();
+    const ink = TONES.map((t) => inkOf(INKS[t].map(read).find(Boolean) || SPARE[t])), hot = TONES.map((t, i) => {
+      const v = HOTS[t] ? read(HOTS[t]) : ""; return v ? inkOf(v) : ink[i];
+    });
     p.start(box);
-    p.done = () => { air.take(p, null, 0, 1, 0); const m = ctx.getTransform(); sketch(ctx, air, m.a || 1, ink, hot); ctx.setTransform(m); p.start(box); return p; };
+    p.done = () => {
+      air.take(p, null, 0, 1, 0); const m = ctx.getTransform(); sketch(ctx, air, [box.W, box.H, m.a || 1], ink, hot, null); ctx.setTransform(m); p.start(box); return p;
+    };
     return p;
   }
 
@@ -729,9 +906,18 @@ void main() {
     const eyeOf = lens(canvas, { ground: o.ground, lost: () => { if (o.lost) o.lost(); } }), p = new Pen(), air = new Air();
     let box = boxOf(1, 1), raf = 0, t = 0, last = 0, seen = true, awake = true, ended = false;
     const words = o.labels ? new Words(o.labels) : null;
-    const paint = (at, moving, f = o.draw) => { p.start(box); const go = f(p, at, box); air.take(p, null, 0, 1, at * 1000); eyeOf.draw(air, moving); if (words) words.put(p.tags, box, 0); return go; };
+    const paint = (at, moving, f = o.draw) => {
+      p.start(box);
+      const go = f(p, at, box);
+      air.take(p, null, 0, 1, at * 1000);
+      eyeOf.draw(air, moving);
+      if (words) words.put(p.tags, box, 0);
+      return go;
+    };
     const calm = () => REDUCED.matches;
-    const quiet = () => { if (ended) return; if (typeof o.still === "function") paint(0, false, (a, _, b) => o.still(a, b)); else paint(Infinity, false); };
+    const quiet = () => {
+      if (ended) return; if (typeof o.still === "function") paint(0, false, (a, _, b) => o.still(a, b)); else paint(Infinity, false);
+    };
     const tick = (ms) => {
       raf = 0;
       if (ended || !awake || !seen || document.hidden) { last = 0; return; }
@@ -740,16 +926,28 @@ void main() {
       if (paint(t, true) === false) { awake = false; last = 0; return; }
       raf = requestAnimationFrame(tick);
     };
-    const wake = () => { if (ended) return; if (calm()) { quiet(); return; } awake = true; if (!raf && seen && !document.hidden) raf = requestAnimationFrame(tick); };
-    const size = () => { const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return; box = Object.assign(boxOf(Math.round(r.width), Math.round(r.height)), o.box ? o.box(Math.round(r.width), Math.round(r.height)) : null); eyeOf.resize(box.W, box.H, window.devicePixelRatio || 1); if (calm() || !raf) { if (calm()) quiet(); else { paint(t, false); wake(); } } };
-    const ro = new ResizeObserver(size), io = new IntersectionObserver((list) => { seen = list[list.length - 1].isIntersecting; if (seen && awake) wake(); });
+    const wake = () => {
+      if (ended) return; if (calm()) { quiet(); return; } awake = true; if (!raf && seen && !document.hidden) raf = requestAnimationFrame(tick);
+    };
+    const size = () => {
+      const r = canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      box = Object.assign(boxOf(Math.round(r.width), Math.round(r.height)), o.box ? o.box(Math.round(r.width), Math.round(r.height)) : null);
+      eyeOf.resize(box.W, box.H, window.devicePixelRatio || 1);
+      if (calm() || !raf) { if (calm()) quiet(); else { paint(t, false); wake(); } }
+    };
+    const ro = new ResizeObserver(size), io = new IntersectionObserver((list) => {
+      seen = list[list.length - 1].isIntersecting; if (seen && awake) wake();
+    });
     const see = () => { if (!document.hidden && awake) wake(); };
     ro.observe(canvas); io.observe(canvas);
     document.addEventListener("visibilitychange", see);
     return Object.freeze({
       get box() { return box; }, get t() { return t; }, live: eyeOf.live, room: eyeOf.room, wake, paint: () => (calm() ? quiet() : paint(t, false)),
       rest() { awake = false; cancelAnimationFrame(raf); raf = 0; last = 0; },
-      end() { ended = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", see); eyeOf.end(); },
+      end() {
+        ended = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", see); eyeOf.end();
+      },
     });
   }
 
@@ -774,12 +972,20 @@ void main() {
         const tone = o.tone || "";
         if (tone !== e.tone) { if (tone) e.el.dataset.tone = tone; else delete e.el.dataset.tone; e.tone = tone; }
         if (!e.w) { e.w = e.el.offsetWidth; e.h = e.el.offsetHeight; }
-        const pad = box.small ? 8 : 16, left = clamp(x - (o.align === "c" ? e.w / 2 : o.align === "r" ? e.w : 0), pad, Math.max(pad, box.W - pad - e.w)), top = y - (o.mid ? e.h / 2 : o.up ? e.h : 0), at = "translate(" + Math.round(left * 4) / 4 + "px," + Math.round(top * 4) / 4 + "px)";
+        const pad = box.small ? 8 : 16,
+          left = clamp(x - (o.align === "c" ? e.w / 2 : o.align === "r" ? e.w : 0), pad, Math.max(pad, box.W - pad - e.w)),
+          top = y - (o.mid ? e.h / 2 : o.up ? e.h : 0), at = "translate(" + Math.round(left * 4) / 4 + "px," + Math.round(top * 4) / 4 + "px)";
         if (at !== e.at) e.el.style.transform = e.at = at;
         const k = o.k === undefined ? 1 : Math.round(clamp(o.k, 0, 1) * 50) / 50;
         if (k !== e.k) { e.el.style.setProperty("--k", k); e.k = k; }
       }
-      for (const [id, e] of this.held) if (!seen.has(id)) { this.held.delete(id); e.el.dataset.gone = "1"; e.el.style.transitionDelay = "0ms"; e.el.classList.remove("is-on"); setTimeout(() => e.el.remove(), 260); }
+      for (const [id, e] of this.held) if (!seen.has(id)) {
+        this.held.delete(id);
+        e.el.dataset.gone = "1";
+        e.el.style.transitionDelay = "0ms";
+        e.el.classList.remove("is-on");
+        setTimeout(() => e.el.remove(), 260);
+      }
     }
     clear() { for (const e of this.held.values()) e.el.remove(); this.held.clear(); }
   }
@@ -795,7 +1001,16 @@ void main() {
       this.el.addEventListener("keydown", (e) => this.key(e));
       this.el.addEventListener("click", (e) => e.stopPropagation());
     }
-    set(run) { this.run = run; const t = run.pic && run.pic.touch; this.el.hidden = !t; this.el.classList.remove("is-on"); this.at = ""; if (!t) return; this.el.setAttribute("aria-label", t.label); if (t.min !== undefined) { this.el.setAttribute("aria-valuemin", t.min); this.el.setAttribute("aria-valuemax", t.max); } }
+    set(run) {
+      this.run = run;
+      const t = run.pic && run.pic.touch;
+      this.el.hidden = !t;
+      this.el.classList.remove("is-on");
+      this.at = "";
+      if (!t) return;
+      this.el.setAttribute("aria-label", t.label);
+      if (t.min !== undefined) { this.el.setAttribute("aria-valuemin", t.min); this.el.setAttribute("aria-valuemax", t.max); }
+    }
     place(on) {
       const t = this.run.pic.touch;
       if (!t) return;
@@ -805,9 +1020,17 @@ void main() {
       if (on && !this.el.classList.contains("is-on")) this.el.classList.add("is-on");
       const text = t.text(this.run.s);
       if (text !== this.said) { this.el.setAttribute("aria-valuetext", text); this.said = text; }
-      if (t.key) { const v = this.run.s[t.key]; if (typeof v === "number" && v !== this.now) { this.el.setAttribute("aria-valuenow", Math.round(v * 1e4) / 1e4); this.now = v; } }
+      if (t.key) {
+        const v = this.run.s[t.key];
+        if (typeof v === "number" && v !== this.now) { this.el.setAttribute("aria-valuenow", Math.round(v * 1e4) / 1e4); this.now = v; }
+      }
     }
-    near(e) { const t = this.run.pic && this.run.pic.touch; if (!t || !this.run.s || !this.el.classList.contains("is-on")) return false; const [x, y] = this.spot(e); return Math.hypot(x - this.x, y - this.y) < 40 || !!(t.near && t.near(x, y, this.run.s, this.run.box)); }
+    near(e) {
+      const t = this.run.pic && this.run.pic.touch;
+      if (!t || !this.run.s || !this.el.classList.contains("is-on")) return false;
+      const [x, y] = this.spot(e);
+      return Math.hypot(x - this.x, y - this.y) < 40 || !!(t.near && t.near(x, y, this.run.s, this.run.box));
+    }
     spot(e) { const r = this.el.parentNode.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
     take(e) {
       const [x, y] = this.spot(e);
@@ -822,14 +1045,22 @@ void main() {
       this.run.hold(this.run.pic.touch.of(x - this.off[0], y - this.off[1], this.run.s, this.run.box));
       this.on("move");
     }
-    drop() { this.live = false; delete this.el.dataset.live; if (this.run.pic.touch && this.run.pic.touch.back) this.run.free(this.run.pic.hold || 8000); this.on("drop"); }
+    drop() {
+      this.live = false;
+      delete this.el.dataset.live;
+      if (this.run.pic.touch && this.run.pic.touch.back) this.run.free(this.run.pic.hold || 8000);
+      this.on("drop");
+    }
     key(e) {
-      const t = this.run.pic.touch, k = e.key, dx = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0, dy = k === "ArrowUp" ? 1 : k === "ArrowDown" ? -1 : 0;
+      const t = this.run.pic.touch, k = e.key, dx = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0,
+        dy = k === "ArrowUp" ? 1 : k === "ArrowDown" ? -1 : 0;
       if (!t || !this.run.s || e.altKey || e.ctrlKey || e.metaKey) return;
+      const now = { ...this.run.s, ...this.run.own };
       if (k === "Home" || k === "End") this.run.hold(k === "Home" ? t.min : t.max);
       else if (!dx && !dy) return;
-      else if (t.step2 && dy) this.run.hold({ [t.key]: this.run.s[t.key], [t.key2]: this.run.s[t.key2] + dy * t.step2 });
-      else this.run.hold(t.key2 ? { [t.key]: this.run.s[t.key] + (dx || dy) * t.step, [t.key2]: this.run.s[t.key2] } : this.run.s[t.key] + (dx || dy) * t.step);
+      else if (t.step2 && dy) this.run.hold({ [t.key]: now[t.key], [t.key2]: now[t.key2] + dy * t.step2 });
+      else if (t.key2) this.run.hold({ [t.key]: now[t.key] + (dx || dy) * t.step, [t.key2]: now[t.key2] });
+      else this.run.hold(now[t.key] + (dx || dy) * t.step);
       e.preventDefault(); e.stopPropagation();
       this.el.dataset.used = "1";
       this.run.air.lastN = 0;
@@ -851,7 +1082,12 @@ void main() {
   }
   let dress = null;
   function sheet() {
-    if (!dress) dress = document.querySelector("link[data-film]") ? Promise.resolve() : new Promise((ok) => { const el = h("link", { rel: "stylesheet", href: beside("../css/film.css"), "data-film": true }); el.addEventListener("load", ok); el.addEventListener("error", ok); document.head.append(el); });
+    if (!dress) dress = document.querySelector("link[data-film]") ? Promise.resolve() : new Promise((ok) => {
+      const el = h("link", { rel: "stylesheet", href: beside("../css/film.css"), "data-film": true });
+      el.addEventListener("load", ok);
+      el.addEventListener("error", ok);
+      document.head.append(el);
+    });
     return dress;
   }
 
@@ -863,7 +1099,11 @@ void main() {
   const HOLD_MS = 220, SWIPE = 72, SLIP = 10, GO_ON = "Tap to go on";
   const S = { on: false, el: null };
 
-  function button(cls, name, node, run) { const b = h("button", { type: "button", class: "fm-b " + cls, "aria-label": name, title: name }, node); b.addEventListener("click", (e) => { e.stopPropagation(); run(); }); return b; }
+  function button(cls, name, node, run) {
+    const b = h("button", { type: "button", class: "fm-b " + cls, "aria-label": name, title: name }, node);
+    b.addEventListener("click", (e) => { e.stopPropagation(); run(); });
+    return b;
+  }
 
   function build() {
     const el = {};
@@ -883,20 +1123,22 @@ void main() {
     el.text = h("div", { class: "fm-text" }); el.text.hidden = true;
     el.live = h("p", { class: "fm-sr", role: "status" });
     el.doors = h("div", { class: "fm-doors" });
-    el.last = h("div", { class: "fm-last" }, el.doors, button("fm-again", "Play again", h("span", null, "Play again"), () => go(0))); el.last.hidden = true;
+    el.last = h("div", { class: "fm-last" }, el.doors, button("fm-again", "Play again", h("span", null, "Play again"), () => go(0)));
+    el.last.hidden = true;
     el.top = h("div", { class: "fm-top" }, el.bars, h("div", { class: "fm-row" }, el.name, h("div", { class: "fm-ctl" }, el.read, el.pause, el.close)));
     el.dlg = h("dialog", { class: "fm", tabindex: "-1", autofocus: true }, el.cv, el.tags, el.words, el.hint, el.last, el.text, el.top, el.live);
     document.body.append(el.dlg);
     el.dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
     el.dlg.addEventListener("keydown", keys);
     for (const [type, f] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", cancel]]) el.dlg.addEventListener(type, f);
+    for (const type of ["touchmove", "wheel"]) el.dlg.addEventListener(type, (e) => { if (!e.target.closest(".fm-text")) e.preventDefault(); }, FIRM);
     return el;
   }
 
   function frameUp() {
-    const W = S.el.dlg.clientWidth, H = S.el.dlg.clientHeight, phone = W < 700, low = H < 520;
-    const mx = phone ? 24 : Math.round(Math.max(56, W * 0.055)), top = low ? 64 : phone ? (H < 640 ? 68 : 78) : Math.round(Math.max(84, H * 0.1));
-    S.c = { W, H, phone, mx, top, split: !phone && low, unit: phone ? 3.4 : W > 2000 ? 6 : 4.6 };
+    const W = S.el.dlg.clientWidth, H = S.el.dlg.clientHeight, low = H < 520, split = low && W > 1.2 * H, phone = W < 700 && !split;
+    const mx = phone ? 24 : Math.round(Math.max(split ? 24 : 56, W * 0.055)), top = low ? 70 : phone ? (H < 640 ? 68 : 78) : Math.round(Math.max(84, H * 0.1));
+    S.c = { W, H, phone, mx, top, split, unit: phone || split ? 3.4 : W > 2000 ? 6 : 4.6 };
     S.el.dlg.style.setProperty("--fm-x", mx + "px");
     S.el.dlg.style.setProperty("--fm-y", top + "px");
     S.lens.resize(W, H, window.devicePixelRatio || 1);
@@ -904,8 +1146,9 @@ void main() {
 
   function placed() {
     const { W, H, phone, mx, top, split, unit } = S.c, r = S.el.words.getBoundingClientRect(), words = S.el.words.hidden ? 0 : r.bottom;
-    const least = split ? top : top + (phone ? 150 : Math.round(clamp(H * 0.24, 170, 330))), y = split ? top : Math.max(least, words + (phone ? 18 : 18)), bottom = H - (phone ? 92 : 104);
-    const box = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom, W, H, top, phone, small: phone, split, unit, words, bare: false };
+    const least = split ? top : top + (phone ? 150 : Math.round(clamp(H * 0.24, 170, 330))), y = split ? 86 : Math.max(least, words + 18),
+      bottom = H - (split ? 40 : phone ? 92 : 104);
+    const box = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom, W, H, top, phone, small: phone || split, split, unit, words, bare: false };
     S.lens.room[0] = 0.5; S.lens.room[1] = 1 - (y + box.h * 0.5) / H;
     return box;
   }
@@ -921,18 +1164,27 @@ void main() {
 
   function barsUp() {
     const n = S.film.pictures.length;
-    S.el.bars.replaceChildren(...S.film.pictures.map((pic, i) => { const b = h("button", { type: "button", class: "fm-bar", "aria-label": (i + 1) + " of " + n + (typeof pic.kind === "string" ? ", " + pic.kind : "") }, h("i")); b.addEventListener("click", (e) => { e.stopPropagation(); go(i); }); return b; }));
+    S.el.bars.replaceChildren(...S.film.pictures.map((pic, i) => {
+      const b = h("button", { type: "button", class: "fm-bar", "aria-label": (i + 1) + " of " + n + (typeof pic.kind === "string" ? ", " + pic.kind : "") }, h("i"));
+      b.addEventListener("click", (e) => { e.stopPropagation(); go(i); });
+      return b;
+    }));
     S.fills = [...S.el.bars.querySelectorAll("i")];
   }
 
   function doorsUp() {
-    const f = S.film, at = IDEAS.findIndex((q) => q.id === f.id), idea = at >= 0 ? IDEAS[at] : null, next = idea ? IDEAS[(at + 1) % IDEAS.length] : null, out = [];
+    const f = S.film, at = IDEAS.findIndex((q) => q.id === f.id), idea = at >= 0 ? IDEAS[at] : null,
+      next = idea ? IDEAS[(at + 1) % IDEAS.length] : null, out = [];
     for (const d of f.doors || (idea ? [{ text: "Start lesson 1", href: idea.href }] : [])) {
       const a = h("a", { class: out.length ? "fm-quiet" : "fm-door", href: d.href }, d.text);
       a.addEventListener("click", (e) => { if (new URL(a.href).pathname === location.pathname && !e.metaKey && !e.ctrlKey) { e.preventDefault(); close(); } });
       out.push(a);
     }
-    if (next && !f.doors) { const b = h("button", { type: "button", class: "fm-quiet" }, "Next idea: " + next.title); b.addEventListener("click", (e) => { e.stopPropagation(); load(next.id).then((q) => change(q), () => { location.href = next.href; }); }); out.push(b); }
+    if (next && !f.doors) {
+      const b = h("button", { type: "button", class: "fm-quiet" }, "Next idea: " + next.title);
+      b.addEventListener("click", (e) => { e.stopPropagation(); load(next.id).then((q) => change(q), () => { location.href = next.href; }); });
+      out.push(b);
+    }
     S.el.doors.replaceChildren(...out);
   }
 
@@ -953,7 +1205,9 @@ void main() {
     S.box = placed();
     S.el.dlg.dataset.scene = pic.id;
     S.el.hint.textContent = pic.touch ? pic.touch.hint || pic.touch.label : "";
-    S.fills.forEach((f, k) => { f.style.transform = "scaleX(" + (k < n ? 1 : 0) + ")"; S.el.bars.children[k].setAttribute("aria-current", k === n ? "true" : "false"); });
+    S.fills.forEach((f, k) => {
+      f.style.transform = "scaleX(" + (k < n ? 1 : 0) + ")"; S.el.bars.children[k].setAttribute("aria-current", k === n ? "true" : "false");
+    });
     if (calm()) { rest(); return; }
     S.run.open(n, S.box, how || (S.run.i < 0 ? "born" : "fly"));
     S.grip.set(S.run);
@@ -1026,7 +1280,12 @@ void main() {
     if (!on) return;
     if (!S.paused) toggle(true);
     S.text = true;
-    S.el.text.replaceChildren(h("h2", null, S.film.title), h("ol", null, ...S.film.pictures.map((pic, i) => { const l = lineOf(pic, S.run.finish(i, S.box, null).s), b = h("button", { type: "button", class: "fm-text-r" }, h("span", null, l.kind), h("b", { "data-tone": l.figure.tone || null }, l.figure.text), h("p", null, l.say + " " + l.note)); b.addEventListener("click", (e) => { e.stopPropagation(); toggle(false); go(i); }); return h("li", null, b); })));
+    S.el.text.replaceChildren(h("h2", null, S.film.title), h("ol", null, ...S.film.pictures.map((pic, i) => {
+      const l = lineOf(pic, S.run.finish(i, S.box, null).s),
+        b = h("button", { type: "button", class: "fm-text-r" }, h("span", null, l.kind), h("b", { "data-tone": l.figure.tone || null }, l.figure.text), h("p", null, l.say + " " + l.note));
+      b.addEventListener("click", (e) => { e.stopPropagation(); toggle(false); go(i); });
+      return h("li", null, b);
+    })));
   }
 
   const inside = (e) => !(e.target.closest && e.target.closest("button, a, .fm-text, .fm-grip"));
@@ -1056,12 +1315,15 @@ void main() {
     if (k === "ArrowRight") go(S.i + 1);
     else if (k === "ArrowLeft") go(S.i - 1);
     else if (k === " " && !on) toggle();
-    else return;
+    else if (S.text || !/^(Arrow(Up|Down)|Page(Up|Down)|Home|End)$/.test(k)) return;
     e.preventDefault();
   }
 
   let sized = 0;
-  const onSize = () => { clearTimeout(sized); sized = setTimeout(() => { if (!S.on || !S.film) return; frameUp(); S.box = placed(); const own = S.run.own, ms = S.ms; S.run.open(S.i, S.box, "cut"); S.run.own = own; S.ms = ms; S.grip.set(S.run); paint(); }, 120); };
+  const onSize = () => {
+    clearTimeout(sized);
+    sized = setTimeout(() => { if (!S.on || !S.film) return; frameUp(); S.box = placed(); const own = S.run.own, ms = S.ms; S.run.open(S.i, S.box, "cut"); S.run.own = own; S.ms = ms; S.grip.set(S.run); paint(); }, 120);
+  };
   const onSee = () => { S.hidden = document.hidden; S.last = 0; if (!S.hidden) wake(); };
 
   function change(f) {
@@ -1120,7 +1382,13 @@ void main() {
   function seek(i, ms, own) {
     if (!S.on || !S.run) return null;
     S.paused = true; S.el.dlg.dataset.seek = "1";
-    if (S.i !== i || S.ms > ms) { S.box = null; const film = S.film; if (i > 0 && !calm()) { S.i = i - 1; S.box = placed(); S.run.open(i - 1, S.box, "cut"); S.run.frame(S.run.T, 0); } go(i, i > 0 && !calm() ? "fly" : "cut"); S.film = film; }
+    if (S.i !== i || S.ms > ms) {
+      S.box = null;
+      const film = S.film;
+      if (i > 0 && !calm()) { S.i = i - 1; S.box = placed(); S.run.open(i - 1, S.box, "cut"); S.run.frame(S.run.T, 0); }
+      go(i, i > 0 && !calm() ? "fly" : "cut");
+      S.film = film;
+    }
     if (own) S.run.hold(own);
     if (calm()) ms = S.run.T;
     while (S.ms < ms) { const d = Math.min(16, ms - S.ms); S.ms += d; S.now += d; S.flying = S.run.frame(S.ms, S.now); }
@@ -1128,18 +1396,30 @@ void main() {
     paint(); paint();
     for (const e of S.el.tags.children) if (!e.dataset.gone) { e.style.transitionDelay = "0ms"; e.classList.add("is-on"); }
     if (S.fills[i]) S.fills[i].style.transform = "scaleX(" + Math.min(1, ms / S.run.T) + ")";
-    let box = [1e9, 1e9, -1e9, -1e9];
-    const f = S.run.air.f;
-    for (let k = 0; k < S.run.air.n; k++) { const j = k * F; if (f[j + 5] + f[j + 6] < 1e-3) continue; box = [Math.min(box[0], f[j], f[j + 2]), Math.min(box[1], f[j + 1], f[j + 3]), Math.max(box[2], f[j], f[j + 2]), Math.max(box[3], f[j + 1], f[j + 3])]; }
-    return { scene: S.pic.id, marks: S.run.air.n, live: S.lens.live, box, frames: S.lens.frames(), figure: S.el.fig.textContent, say: S.el.say.textContent, note: S.el.note.textContent };
+    let box = [1e9, 1e9, -1e9, -1e9], under = 0;
+    const f = S.run.air.f, said = S.el.words.hidden ? [] : [...S.el.words.children].flatMap((e) => { const q = document.createRange(); q.selectNodeContents(e); return [...q.getClientRects()]; });
+    for (let k = 0; k < S.run.air.n; k++) {
+      const j = k * F;
+      if (f[j + 5] + f[j + 6] < 1e-3) continue;
+      box = [Math.min(box[0], f[j], f[j + 2]), Math.min(box[1], f[j + 1], f[j + 3]), Math.max(box[2], f[j], f[j + 2]), Math.max(box[3], f[j + 1], f[j + 3])];
+      if (f[j + 5] > 0.05 && [0, 0.25, 0.5, 0.75, 1].some((q) => { const x = mix(f[j], f[j + 2], q), y = mix(f[j + 1], f[j + 3], q); return said.some((r) => x > r.left && x < r.right && y > r.top + 3 && y < r.bottom - 3); })) under += 1;
+    }
+    return { scene: S.pic.id, marks: S.run.air.n, live: S.lens.live, box, under, frames: S.lens.frames(), figure: S.el.fig.textContent, say: S.el.say.textContent, note: S.el.note.textContent };
   }
 
-  const settleBox = (W, H, bare) => { const phone = W < 1.3 * H, small = W < 520, px = Math.round(W * (bare ? 0.07 : 0.05)) + 4, top = bare ? Math.round(H * 0.1) : 18, foot = bare ? Math.round(H * 0.1) : 34; return { x: px, y: top, w: W - 2 * px, h: H - top - foot, foot: H - foot + 10, W, H, top, phone, small, split: false, unit: small ? 3.4 : 4.6, words: 0, bare }; };
+  const settleBox = (W, H, bare) => {
+    const phone = W < 1.3 * H, small = W < 520, px = Math.round(W * (bare ? 0.07 : 0.05)) + 4, top = bare ? Math.round(H * 0.1) : 18,
+      foot = bare ? Math.round(H * 0.1) : 42;
+    return { x: px, y: top, w: W - 2 * px, h: H - top - foot, foot: H - foot + 10, W, H, top, phone, small, split: false, unit: small ? 3.4 : 4.6, words: 0, bare };
+  };
   const POSTER = 480;
 
   function alive(host, id, which, o) {
-    const cv = h("canvas", { class: "fm-still", "aria-hidden": "true" }), tags = o.bare ? null : h("div", { class: "fm-tags", "aria-hidden": "true" }), line = o.bare ? null : h("p", { class: "fm-figline" }, h("b"), h("span"));
-    const T = { run: null, box: null, at: 0, k: 1, W: 0, H: 0, ms: 0, now: 0, last: 0, raf: 0, seen: false, dirty: false, flying: false, grab: false, over: false, ended: false }, words = tags ? new Words(tags) : null;
+    const cv = h("canvas", { class: "fm-still", "aria-hidden": "true" }),
+      tags = o.bare ? null : h("div", { class: "fm-tags", "aria-hidden": "true" }),
+      line = o.bare ? null : h("p", { class: "fm-figline" }, h("b"), h("span"));
+    const T = { run: null, box: null, at: 0, k: 1, W: 0, H: 0, ms: 0, now: 0, last: 0, raf: 0, seen: false, dirty: false, flying: false, grab: false, over: false, ended: false },
+      words = tags ? new Words(tags) : null;
     const room = h("div", { class: "fm-room" }, cv, tags);
     host.classList.add(o.bare ? "fm-poster" : "fm-fig-host");
     host.prepend(room);
@@ -1149,7 +1429,12 @@ void main() {
       T.flying = T.run.frame(T.ms, T.now, o.bare ? T.run.T : T.ms);
       still(cv, T.box.W, T.box.H, (window.devicePixelRatio || 1) * T.k, T.run.air, true);
       if (words) words.put(T.run.pen.tags, T.box, 0);
-      if (line) { const l = lineOf(T.run.pic, T.run.s); write(line.firstChild, l.figure.text); write(line.lastChild, l.say); line.firstChild.dataset.tone = l.figure.tone || ""; }
+      if (line) {
+        const l = lineOf(T.run.pic, T.run.s);
+        write(line.firstChild, l.figure.text);
+        write(line.lastChild, l.say);
+        line.firstChild.dataset.tone = l.figure.tone || "";
+      }
       if (grip && T.run.pic.touch) grip.place(T.ms >= T.run.enter);
       T.dirty = false;
     };
@@ -1197,7 +1482,11 @@ void main() {
         if (T.ended) return;
         T.at = placeOf(f, which === undefined ? f.poster || 0 : which);
         T.run = new Run(f);
-        if (!o.bare) { grip = new Grip(room, T.run, (what) => { T.grab = what === "take" ? true : what === "drop" ? false : T.grab; T.dirty = true; wake(); }); room.addEventListener("pointerdown", (e) => { if (!e.button && !e.target.closest(".fm-grip") && grip.near(e)) grip.take(e); }); }
+        if (!o.bare) {
+          grip = new Grip(room, T.run, (what) => { T.grab = what === "take" ? true : what === "drop" ? false : T.grab; T.dirty = true; wake(); });
+          room.addEventListener("pointerdown", (e) => { if (!e.button && !e.target.closest(".fm-grip") && grip.near(e)) grip.take(e); });
+          room.addEventListener("touchmove", (e) => { if (grip.live) e.preventDefault(); }, FIRM);
+        }
         ro.observe(room); size();
         host.dataset.film = "on";
       }, () => { host.dataset.film = "none"; });
@@ -1222,7 +1511,12 @@ void main() {
   const poster = (host, id, o = {}) => alive(host, id, o.picture, { ...o, bare: true });
   const touch = (host, id, picture, o = {}) => alive(host, id, picture, { ...o, bare: false });
 
-  const own = () => { const d = document.body && document.body.dataset.course; if (d) return d; const i = IDEAS.find((q) => location.pathname === q.href); return i ? i.id : "site"; };
+  const own = () => {
+    const d = document.body && document.body.dataset.course;
+    if (d) return d;
+    const i = IDEAS.find((q) => location.pathname === q.href);
+    return i ? i.id : "site";
+  };
   function ask() {
     const m = /^#play(?:=([a-z][a-z0-9]*)?\.?(\d+)?)?$/.exec(location.hash);
     if (m) play(m[1] || own(), { at: m[2] });
