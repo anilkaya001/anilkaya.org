@@ -14,7 +14,6 @@ export const PAGES = Object.freeze([
   { id: "political", url: "/flows/political/", as: "member" },
   { id: "positioning", url: "/flows/positioning/", as: "member" },
   { id: "ticker", url: "/flows/ticker/?t=AAPL", as: "member" },
-  { id: "flows2", url: "/flows/2/", as: "member" },
   { id: "atlas", url: "/flows/atlas/", as: "member" },
   { id: "strategy", url: "/flows/strategy/?t=AAPL", as: "member", feed: true },
   { id: "desk", url: "/flows/desk/", as: "member", feed: true },

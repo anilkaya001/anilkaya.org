@@ -127,18 +127,6 @@ async function shot(name, html, { width = 1440, height = 1400, settle = 2500, pr
   report.push({ name, file, errors: errs.slice(0, 3), ...seen });
 }
 
-await shot("board-long",
-  inline(stubFetch({ "board?side=long": FIX.boardLong }) +
-    pages.FLOWS_PAGES.sidePage({ username: "preview", side: "long" }),
-    ["nav.js", "flows-ui.js", "flows-chart.js", "flows-board.js"]),
-  { probe: () => {
-      const c = [...document.querySelectorAll(".fd-card")];
-      return { cards: c.length,
-        heights: [...new Set(c.map((x) => Math.round(x.getBoundingClientRect().height)))].length,
-        lines: [...document.querySelectorAll(".fd-sparkline")].length,
-        sectors: [...document.querySelectorAll(".fd-sect")].length };
-    } });
-
 await shot("overview",
   inline(stubFetch(FIX.overview) +
     pages.FLOWS_PAGES.overviewPage({ username: "preview", summary: FIX.summary }),
@@ -195,44 +183,6 @@ for (const [name, width] of [["overview-1000", 1000], ["overview-600", 600]]) {
 
         docScroll: document.documentElement.scrollWidth <= window.innerWidth,
       }) });
-}
-
-const marketProbe = () => {
-  const sizes = (sel) => {
-    const kids = [...document.querySelectorAll(sel)].flatMap((g) => [...g.children]);
-    const rect = (k) => k.getBoundingClientRect();
-
-    const rows = new Map();
-    for (const k of kids) {
-      const r = rect(k), top = Math.round(r.top);
-      if (!rows.has(top)) rows.set(top, []);
-      rows.get(top).push(r);
-    }
-    const spreads = [...rows.values()].map((rs) => ({
-      kinds: new Set(rs.map((r) => Math.round(r.height))).size,
-      gap: Math.round(Math.max(...rs.map((r) => r.height)) - Math.min(...rs.map((r) => r.height))),
-    }));
-    return { children: kids.length, rows: rows.size,
-      widths: new Set(kids.map((k) => Math.round(rect(k).width))).size,
-      heights: new Set(kids.map((k) => Math.round(rect(k).height))).size,
-      worstRowKinds: Math.max(...spreads.map((x) => x.kinds)),
-      worstRowGapPx: Math.max(...spreads.map((x) => x.gap)) };
-  };
-
-  return { pulse: sizes(".mk-pulse-grid"), movers: sizes("#mktMovers .mk-movers-grid"),
-
-    pulseDrawn: [...document.querySelectorAll(".mk-pulse-grid > *")]
-      .filter((c) => c.querySelector(".flows-table, .mk-tide, .mk-sea, .mk-movers")).length,
-    docScroll: document.documentElement.scrollWidth <= window.innerWidth };
-};
-
-for (const [name, width, height] of
-     [["market", 1440, 5600], ["market-1000", 1000, 6500], ["market-600", 600, 7400]]) {
-  await shot(name,
-    inline(stubFetch(FIX.market) + pages.FLOWS_PAGES.marketPage({ username: "preview" }),
-
-      ["nav.js", "flows-market.js"]),
-    { width, height, probe: marketProbe });
 }
 
 if (CARDS && existsSync(CARDS)) {

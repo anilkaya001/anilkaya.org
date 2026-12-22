@@ -8,6 +8,7 @@ import * as POST from "../shared/flows-push-post.js";
 import * as FALL from "../shared/flows-fall.js";
 import * as ROUTES from "../server/routes/flows-push.js";
 import * as PAGES from "../shared/flows-pages.js";
+import { flowsPageRows } from "../server/routes/flows-pages.js";
 import { easternInstant } from "../shared/flows-freshness.js";
 import { createFakeVendor, fetchFor, createFakeVendorSocket, createVirtualTimers, socketNews } from "./rt-fixtures.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
@@ -604,9 +605,21 @@ async function swBattery(source) {
 
 const MANIFEST_PATH = "assets/data/flows-app.webmanifest";
 const MANIFEST_TEXT = readFileSync(new URL("../" + MANIFEST_PATH, import.meta.url), "utf8");
+const LUX_CSS = readFileSync(new URL("../assets/css/flows-lux.css", import.meta.url), "utf8");
 const CONTROL_SOURCE = readFileSync(new URL("../assets/js/flows-waterfall-push.js", import.meta.url), "utf8");
 const fileAt = (p) => { try { return readFileSync(new URL(".." + p, import.meta.url)); } catch { return null; } };
 const pngSize = (buf) => (buf && buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47 && buf.toString("ascii", 12, 16) === "IHDR" ? buf.readUInt32BE(16) + "x" + buf.readUInt32BE(20) : null);
+
+const PAGE_PATHS = new Set(flowsPageRows({}).filter((r) => r.path.endsWith("/")).map((r) => r.path));
+const APP_PAGES = [
+  ["Home", (P) => P.overviewPage({ username: "u" })],
+  ["the Waterfall", (P) => P.waterfallPage({ username: "u" })],
+  ["the Waterfall with notifications", (P) => P.waterfallPage({ username: "u", push: true })],
+  ["Market", (P) => P.marketPage({ username: "u" })],
+  ["a name", (P) => P.tickerPage({ username: "u" })],
+  ["the sign-in page", (P) => P.loginPage({})],
+  ["About", (P) => P.aboutPage()],
+];
 
 function appBattery(P, text) {
   const bad = [];
@@ -616,38 +629,47 @@ function appBattery(P, text) {
   const inScope = (u) => typeof u === "string" && typeof m.scope === "string" && u.startsWith(m.scope);
   want(m.display === "standalone", "APP: the manifest opens standalone, which an iPhone needs before a page may receive a push");
   want(m.scope === "/flows/" && CONTROL_SOURCE.includes('const SCOPE = "' + m.scope + '";') && ROUTES.PUSH_SW_PATH.startsWith(m.scope), "its scope is the service worker's, /flows/, so the app and its worker cover the same pages");
-  want(m.start_url === "/flows/waterfall/" && inScope(m.start_url) && inScope(m.id), "it starts at the Waterfall, inside that scope");
+  want(m.start_url === "/flows/" && m.id === "/flows/" && inScope(m.start_url), "it starts at Home and is one app for all of Flows");
   want(typeof m.short_name === "string" && m.short_name.length > 0 && m.short_name.length <= 12, "its short name fits under an iPhone icon whole");
   const icons = Array.isArray(m.icons) ? m.icons : [];
   const sizes = icons.map((ic) => ic && ic.sizes);
   want(sizes.includes("192x192") && sizes.includes("512x512"), "it lists the 192 and 512 px icons a browser asks for");
-  for (const ic of icons) want(ic && ic.type === "image/png" && pngSize(fileAt(ic.src)) === ic.sizes, `icon ${ic && ic.src} is a PNG of the size it states (${pngSize(fileAt(ic && ic.src))})`);
-  const on = P.waterfallPage({ username: "u", push: true });
-  const off = P.waterfallPage({ username: "u" });
-  const man = /<link rel="manifest" href="([^"?]+)\?v=\d+">/.exec(on);
-  const ico = /<link rel="apple-touch-icon" href="([^"?]+)\?v=\d+">/.exec(on);
-  want(man && man[1] === "/" + MANIFEST_PATH, "HEAD: the Waterfall links this manifest when notifications are open to the reader");
-  want(ico && pngSize(fileAt(ico[1])) === "180x180", "and a 180 px touch icon");
-  want(on.includes('<meta name="theme-color" content="' + m.theme_color + '">') && on.includes('<meta name="apple-mobile-web-app-title" content="' + m.short_name + '">'), "with the manifest's colour and short name");
-  want(!/rel="manifest"|apple-touch-icon/.test(off), "and neither when notifications are not open to the reader");
-  want(!/rel="manifest"|apple-touch-icon/.test(P.overviewPage({ username: "u" })), "nor on another Flows page");
+  want(icons.some((ic) => ic && ic.purpose === "maskable" && ic.sizes === "512x512"), "and a 512 px one a launcher may cut to its own shape");
+  const cuts = Array.isArray(m.shortcuts) ? m.shortcuts : [];
+  want(cuts.length >= 2 && cuts.length <= 4 && new Set(cuts.map((c) => c.url)).size === cuts.length, "it offers two to four shortcuts, each to its own page");
+  for (const c of cuts) want(inScope(c.url) && c.url !== m.start_url && PAGE_PATHS.has(c.url) && typeof c.name === "string" && c.name.length <= 12, `shortcut ${c.name} opens a page of Flows (${c.url})`);
+  for (const ic of [...icons, ...cuts.flatMap((c) => c.icons || [])]) want(ic && ic.type === "image/png" && pngSize(fileAt(ic.src)) === ic.sizes, `icon ${ic && ic.src} is a PNG of the size it states (${pngSize(fileAt(ic && ic.src))})`);
+  for (const [name, of] of APP_PAGES) {
+    const html = of(P);
+    const man = [...html.matchAll(/<link rel="manifest" href="([^"?]+)\?v=\d+">/g)];
+    const ico = [...html.matchAll(/<link rel="apple-touch-icon" href="([^"?]+)\?v=\d+">/g)];
+    want(man.length === 1 && man[0][1] === "/" + MANIFEST_PATH, `HEAD: ${name} links this manifest once`);
+    want(ico.length === 1 && pngSize(fileAt(ico[0][1])) === "180x180", `and ${name} a 180 px touch icon`);
+    want(html.includes('<meta name="theme-color" content="' + m.theme_color + '">') && html.includes('<meta name="apple-mobile-web-app-title" content="' + m.short_name + '">'), `${name} states the manifest's colour and short name`);
+    want(html.includes('<meta name="apple-mobile-web-app-capable" content="yes">') && html.includes('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">') && /name="viewport" content="[^"]*viewport-fit=cover/.test(html), `${name} draws under the phone's status bar, inside the safe areas`);
+  }
+  want(m.background_color === m.theme_color && LUX_CSS.includes("--ground-base: " + m.theme_color + ";"), "the app opens on the design's own ground colour");
   return bad;
 }
 
-deep(appBattery(PAGES, MANIFEST_TEXT), [], "the Waterfall installs as a Home Screen app with its own manifest and icons, the only way an iPhone receives its notifications");
+deep(appBattery(PAGES, MANIFEST_TEXT), [], "Flows installs as one Home Screen app from any of its pages, with its own manifest, icons and shortcuts, the only way an iPhone receives its notifications");
 
 {
   const MANIFEST_PLANTS = [
     { id: "app-in-a-browser-tab", from: '"display": "standalone"', to: '"display": "browser"' },
     { id: "app-over-the-whole-site", from: '"scope": "/flows/"', to: '"scope": "/"' },
-    { id: "app-starting-outside-flows", from: '"start_url": "/flows/waterfall/"', to: '"start_url": "/lab/"' },
-    { id: "small-icon-pointing-at-the-large", from: '"src": "/assets/img/flows-icon-192.png"', to: '"src": "/assets/img/flows-icon-512.png"' },
-    { id: "short-name-cut-under-the-icon", from: '"short_name": "Waterfall"', to: '"short_name": "Flows Waterfall"' },
+    { id: "app-starting-outside-flows", from: '"start_url": "/flows/"', to: '"start_url": "/lab/"' },
+    { id: "app-of-one-page", from: '"id": "/flows/"', to: '"id": "/flows/waterfall/"' },
+    { id: "small-icon-pointing-at-the-large", from: '{ "src": "/assets/img/flows-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }', to: '{ "src": "/assets/img/flows-icon-512.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }' },
+    { id: "no-maskable-icon", from: '"purpose": "maskable"', to: '"purpose": "any"' },
+    { id: "short-name-cut-under-the-icon", from: '"short_name": "Flows"', to: '"short_name": "Flows by the site"' },
+    { id: "shortcut-to-no-page", from: '"url": "/flows/watch/"', to: '"url": "/flows/list/"' },
+    { id: "another-ground", from: '"theme_color": "#07080b"', to: '"theme_color": "#07090e"' },
   ];
   const PAGE_PLANTS = [
-    { id: "app-links-on-every-waterfall", transforms: [['${app === true ? APP_HEAD() : ""}', "${APP_HEAD()}"]] },
-    { id: "app-links-never", transforms: [['${app === true ? APP_HEAD() : ""}', ""]] },
+    { id: "app-links-never", transforms: [['${APP_HEAD()}', ""]] },
     { id: "touch-icon-at-the-large-size", transforms: [['<link rel="apple-touch-icon" href="${v("/assets/img/flows-icon-180.png")}">', '<link rel="apple-touch-icon" href="${v("/assets/img/flows-icon-512.png")}">']] },
+    { id: "status-bar-over-its-own-strip", transforms: [['content="black-translucent"', 'content="default"']] },
   ];
   let killed = 0;
   for (const p of MANIFEST_PLANTS) {
