@@ -99,7 +99,7 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --ground-base: #07090e;
-  --ground-sky: url("/assets/img/atmosphere.svg?v=544") center / cover no-repeat;
+  --ground-sky: url("/assets/img/atmosphere.svg?v=546") center / cover no-repeat;
   --aur-1: rgba(64, 120, 255, 0.16);
   --aur-2: rgba(150, 100, 255, 0.11);
   --aur-3: rgba(60, 200, 240, 0.07);
@@ -134,6 +134,7 @@ html {
   tab-size: 2;
 }
 @media (prefers-reduced-motion: reduce) {
+  :root { --dur-fade-slow: 0ms; }
   html { scroll-behavior: auto; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

@@ -392,6 +392,14 @@ async function battery(R, B) {
     const fb = await harness(R, B, { feed: () => { throw upstream(503); }, readServed: storedAt("2026-10-22", { groups: {} }) });
     const fbo = await fb.call("nightly", "k=groups");
     need(fbo.status === 200 && fbo.headers.get("X-Flowlab-Held") === "chain_upstream", "nightly: a failed read falls back to the stored copy and says so");
+    for (const k of ["groups", "venues"]) {
+      const bare = await harness(R, B, { feed: () => ({ data: [] }), readServed: storedAt("2026-10-22", { [k]: k === "groups" ? {} : [] }) });
+      const kept = await bare.call("nightly", "k=" + k);
+      need(kept.status === 200 && kept.body.key === "flowlab-" + k && kept.headers.get("X-Flowlab-Held") === "quiet", "nightly: an empty live read of " + k + " falls back to the stored night and says it was empty");
+      const lone = await harness(R, B, { feed: () => ({ data: [] }), readServed: async () => null });
+      const empty = await lone.call("nightly", "k=" + k);
+      need(empty.status === 200 && empty.headers.get("X-Flowlab-Held") === null && empty.body.key === undefined, "nightly: an empty live read of " + k + " with nothing stored is served as it came");
+    }
 
     const vu = await harness(R, B);
     const vo = await vu.call("nightly", "k=venues");
@@ -420,7 +428,7 @@ const PLANTS = [
   [26, "owner mode admits a member", "server/routes/flows-flowlab.js", [["flowlabMode(env, isOwner(env, session.username)) !== \"on\"", "flowlabMode(env, true) !== \"on\""]], "owner mode refuses a member"],
   [27, "misspelled switch admits the owner", "server/routes/flows-flowlab.js", [["flowlabMode(env, isOwner(env, session.username)) !== \"on\"", "!String(env.FLOWS_FLOWLAB || \"\").trim().toLowerCase().startsWith(\"o\")"]], "misspelled switch is off"],
   ["28a", "nightly route builds while a same-session key is stored", "server/routes/flows-flowlab.js", [["if (held && held.fresh && held.fresh.session === clock.day) return passthrough(held);", ""]], "tonight's key reads it and calls nothing"],
-  ["28b", "nightly route builds outside the gate", "server/routes/flows-flowlab.js", [["return await serve(rc, clock, `od/${k}/${clock.day}`, nightlyTtlFor(clock, k), build);", "return await serveCachedVendorRead({ env, ctx: rc.ctx, cacheKey: internalKey(\"flowlab\", `od/${k}/${clock.day}`), wantsRefresh: false, gate: null, ttlSeconds: nightlyTtlFor(clock, k), build });"]], "one member token"],
+  ["28b", "nightly route builds outside the gate", "server/routes/flows-flowlab.js", [["const live = await serve(rc, clock, `od/${k}/${clock.day}`, nightlyTtlFor(clock, k), build);", "const live = await serveCachedVendorRead({ env, ctx: rc.ctx, cacheKey: internalKey(\"flowlab\", `od/${k}/${clock.day}`), wantsRefresh: false, gate: null, ttlSeconds: nightlyTtlFor(clock, k), build });"]], "one member token"],
   [46, "chain_too_large filed as failed", "server/flowlab.js", [["if (code === \"chain_too_large\" || kind === \"too_large\") return \"too_large\";", ""]], "never chain_upstream"],
   [47, "details dropped when the error is rebuilt", "server/flowlab.js", [["return HttpError.of(code, undefined, undefined, read ? { read } : undefined);", "return HttpError.of(code);"]], "carries its read"],
   [48, "a url key added to read", "server/flowlab.js", [["return { op: id, class: cls,", "return { op: id, url: \"/api/stock/\" + id, class: cls,"]], "carries its read, whose keys"],
@@ -436,7 +444,10 @@ const PLANTS = [
   [59, "venues universe at the nightly's size with codes", "server/flowlab.js", [["{ limit: VENUES_UNIVERSE_LIMIT }", "{ limit: 500, by_trade_code: \"true\" }"]], "limit 100"],
   [60, "relations off read from the store", "server/routes/flows-flowlab.js", [["if (k === \"corr\" && !analyticsOn(env)) return plain({ status: \"off\" });", ""]], "relations off"],
   [61, "lit asks the default page", "server/flowlab.js", [["{ date: session, limit: LIT_LIMIT, min_premium: String(LIT_MIN_PREMIUM) }", "{ date: session, limit: 100 }"]], "newest 200 over"],
-  [62, "a fallback that does not say so", "server/routes/flows-flowlab.js", [["out.headers.set(\"X-Flowlab-Held\", error.code);", ""]], "says so"],
+  [62, "a fallback that does not say so", "server/routes/flows-flowlab.js", [["out.headers.set(\"X-Flowlab-Held\", code);", ""]], "says so"],
+  [162, "an empty night served while a stored one stands", "server/routes/flows-flowlab.js", [["      return kept ? earlierAs(kept, \"quiet\") : live;", "      return live;"]], "says it was empty"],
+  [163, "groups that all came back quiet counted as rows", "server/routes/flows-flowlab.js", [["some((g) => g && g.status === \"ok\")", "some((g) => g)"]], "says it was empty"],
+  [164, "an empty night that drops the answer it had", "server/routes/flows-flowlab.js", [["      return kept ? earlierAs(kept, \"quiet\") : live;", "      return earlierAs(kept || { payload: \"{}\" }, \"quiet\");"]], "served as it came"],
   [63, "refused groups called whole", "server/flowlab.js", [["const partial = statuses.some((q) => q === \"limited\" || q === \"timeout\" || q === \"failed\" || q === \"cap\");", "const partial = false;"]], "partial copy that lives 60 s"],
   [64, "a 404 reported as a failure", "server/flowlab.js", [["if (r.class !== \"empty\") report(r);", "report(r);"]], "is not reported"],
 ];
