@@ -49,6 +49,27 @@ function clusterOf(c, notes) {
   };
 }
 
+const plain = (v) => {
+  if (typeof v !== "string") return v;
+  try { return JSON.parse(v); } catch { return null; }
+};
+
+function gatesOf(rawFunnel, rawLevels) {
+  const funnel = {};
+  for (const [k, v] of Object.entries(rawFunnel && typeof rawFunnel === "object" ? rawFunnel : {})) if (/^[a-z][a-zA-Z-]{0,23}$/.test(k) && whole(v)) funnel[k] = v;
+  const levels = {};
+  for (const k of LEVELS) {
+    const l = rawLevels && rawLevels[k];
+    levels[k] = l && whole(l.n) && whole(l.pc) ? { n: l.n, pc: l.pc } : null;
+  }
+  return { funnel, levels };
+}
+
+export function fallDayGates(funnel, levels) {
+  const g = gatesOf(plain(funnel), plain(levels));
+  return { funnel: Object.keys(g.funnel).length ? g.funnel : null, levels: LEVELS.some((k) => g.levels[k]) ? g.levels : null };
+}
+
 export function fallDayDoc(src, session, at) {
   if (!realDay(session) || !finite(at) || !src || typeof src !== "object" || src.session !== session || !Array.isArray(src.alerts)) return null;
   const notes = new Map();
@@ -66,13 +87,7 @@ export function fallDayDoc(src, session, at) {
     clusters.push(row);
   }
   clusters.sort((a, b) => (b.s - a.s) || (b.pc - a.pc) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const funnel = {};
-  for (const [k, v] of Object.entries(src.funnel && typeof src.funnel === "object" ? src.funnel : {})) if (/^[a-z][a-zA-Z-]{0,23}$/.test(k) && whole(v)) funnel[k] = v;
-  const levels = {};
-  for (const k of LEVELS) {
-    const l = src.levels && src.levels[k];
-    levels[k] = l && whole(l.n) && whole(l.pc) ? { n: l.n, pc: l.pc } : null;
-  }
+  const { funnel, levels } = gatesOf(src.funnel, src.levels);
   const kept = clusters.slice(0, FALL_DAY.rowsMax);
   return {
     v: FALL_DAY.v, session, rule: typeof src.rule === "string" && src.rule ? src.rule : FALL_RULE.name,

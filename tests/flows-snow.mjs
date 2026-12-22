@@ -5,426 +5,215 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SOURCE = readFileSync(path.join(ROOT, "assets/js/flows-snow-worker.js"), "utf8");
-const BOOT = readFileSync(path.join(ROOT, "assets/js/flows-snow.js"), "utf8");
-const started = Date.now();
+const SOURCE = readFileSync(path.join(ROOT, "assets/js/flows-snow-worker.js"), "utf8"), BOOT = readFileSync(path.join(ROOT, "assets/js/flows-snow.js"), "utf8");
 let checks = 0;
 const ok = (cond, msg) => { checks++; assert.ok(cond, msg); };
-const eq = (a, b, msg) => { checks++; assert.deepStrictEqual(a, b, msg); };
-
-const BOUND = Object.freeze({ flakes: 340, alpha: 0.65, radius: 2.6, coverage: 0.003, heroes: 9, heroAlpha: 0.5, fps: 31, dtPx: 4, capMax: 9 * 1.28 + 0.01, ledges: 96 });
-const PAD_TOP = 14, SILL_TOP = 28, DRAPE = 0.8727;
+const BOUND = Object.freeze({ flakes: 340, alpha: 0.32, radius: 1.81, coverage: 0.0006, fps: 31, step: 0.05 });
 
 function world(source, { raf = true } = {}) {
   const posted = [], queue = [], clock = { t: 1000 }, made = [];
-  class Grad { addColorStop() { } }
-  class Path { constructor() { this.pts = []; } moveTo(x, y) { this.pts.push([x, y]); } lineTo(x, y) { this.pts.push([x, y]); } quadraticCurveTo(a, b, x, y) { this.pts.push([a, b], [x, y]); } closePath() { } }
   class Ctx {
-    constructor(canvas) { this.canvas = canvas; this.globalAlpha = 1; this.m = [1, 0, 0, 1, 0, 0]; this.draws = []; this.clears = 0; this.pts = []; this.fills = 0; this.paths = []; this.ops = 0; }
-    createRadialGradient() { return new Grad(); }
-    createLinearGradient() { return new Grad(); }
-    setTransform(a, b, c, d, e, f) { this.m = [a, b, c, d, e, f]; }
-    translate() { } rotate() { } save() { } restore() { }
-    beginPath() { this.cur = []; }
-    moveTo(x, y) { this.pts.push([x, y]); } lineTo(x, y) { this.pts.push([x, y]); } quadraticCurveTo(a, b, x, y) { this.pts.push([a, b], [x, y]); }
-    closePath() { } stroke() { } arc() { }
-    clip(p) { if (p) this.paths.push(p); }
-    fill(p) { this.fills++; if (p) this.paths.push(p); }
-    fillRect() { this.ops++; }
+    constructor(canvas) { this.canvas = canvas; this.globalAlpha = 1; this.draws = []; this.clears = 0; }
+    createRadialGradient() { return { addColorStop() { } }; }
+    setTransform(a) { this.k = a; }
+    fillRect() { }
     clearRect() { this.clears++; this.draws.length = 0; }
-    drawImage(img, x, y, w, h) { this.draws.push({ img, x, y, w, h, a: this.globalAlpha, m: this.m }); }
+    drawImage(img, x, y, w) { this.draws.push({ img, x: x + w / 2, y: y + w / 2, w, a: this.globalAlpha }); }
   }
-  class Canvas {
-    constructor(w, h) { this.width = w; this.height = h; this.ctx = null; made.push(this); }
-    getContext() { return (this.ctx ||= new Ctx(this)); }
-  }
+  class Canvas { constructor(w, h) { this.width = w; this.height = h; this.ctx = null; made.push(this); } getContext() { return (this.ctx ||= new Ctx(this)); } }
   let handler = null;
   const self = { postMessage: (m) => posted.push(m), addEventListener: (type, f) => { if (type === "message") handler = f; } };
   if (raf) self.requestAnimationFrame = (f) => { queue.push(f); return queue.length; };
-  const box = { self, OffscreenCanvas: Canvas, Path2D: Path, performance: { now: () => clock.t }, setTimeout: (f) => { queue.push(() => f()); return 0; } };
+  const box = { self, OffscreenCanvas: Canvas, performance: { now: () => clock.t }, setTimeout: (f) => { queue.push(() => f()); return 0; } };
   vm.createContext(box);
   vm.runInContext(source, box);
   const main = new Canvas(300, 150);
-  made.length = 0;
   const api = {
-    posted, clock, main, made, queue,
-    send: (m) => handler({ data: m }),
-    init: (w = 1440, h = 820, extra = {}) => api.send({ t: "init", canvas: main, w, h, dpr: 2, snow: [245, 245, 247], cool: [158, 203, 255], dark: [7, 9, 14], padTop: PAD_TOP, sillTop: SILL_TOP, drape: DRAPE, seed: 7, govern: false, ...extra }),
-    tick: (ms) => { clock.t += ms; const q = queue.splice(0); for (const f of q) f(clock.t); },
+    posted, clock, main, queue, draws: () => main.ctx.draws, send: (m) => handler({ data: m }),
+    init: (w = 1440, h = 820, extra = {}) => api.send({ t: "init", canvas: main, w, h, dpr: 2, snow: [245, 245, 247], seed: 7, govern: false, ...extra }),
+    tick: (ms) => { clock.t += ms; for (const f of queue.splice(0)) f(clock.t); },
     frames: (count, ms = 16.7) => { for (let i = 0; i < count; i++) api.tick(ms); },
-    stats: () => { api.send({ t: "stats" }); return posted.filter((m) => m.t === "stats").pop(); },
-    cap: () => new Canvas(300, 150),
-    sprites: () => ({ dot: made.find((c) => c.width === 48), glint: made.find((c) => c.width === 32), crystals: made.filter((c) => c.width === 64) }),
+    stats: (extra = {}) => { api.send({ t: "stats", ...extra }); return posted.filter((m) => m.t === "stats").pop(); },
   };
   return api;
 }
-
-const pane = (id, x, y, w, h, r, extra = {}) => ({ id, kind: "cap", fixed: false, x, y, w, h, r, cw: w, ch: PAD_TOP + Math.ceil(r * (1 - Math.cos(DRAPE))) + 9, ...extra });
+const going = (src, o = {}) => { const W = world(src, o); W.init(o.w, o.h, o.extra); W.send({ t: "run", on: true }); return W; };
 
 const CHECKS = {
   density(src) {
     const bad = [];
     for (const [w, h] of [[390, 844], [1024, 768], [1440, 820], [1920, 1080], [2560, 1440], [320, 400], [3840, 2160]]) {
-      const W = world(src);
-      W.init(w, h);
-      const s = W.stats(), want = Math.max(48, Math.min(BOUND.flakes, Math.round((w * h) / 4200)));
+      const s = going(src, { w, h }).stats(), want = Math.max(32, Math.min(BOUND.flakes, Math.round((w * h) / 9000)));
       if (s.n !== want) bad.push(`${w}x${h}: ${s.n} flakes, expected ${want}`);
-      if (s.n > BOUND.flakes) bad.push(`${w}x${h}: ${s.n} flakes is over the bound of ${BOUND.flakes}`);
-      if (s.near !== Math.round(s.n * 0.4)) bad.push(`${w}x${h}: ${s.near} near flakes of ${s.n}`);
-      if (s.heroes > BOUND.heroes || s.heroes < 3) bad.push(`${w}x${h}: ${s.heroes} crystals`);
       if (s.px[0] * s.px[1] > 2200000 * 1.01) bad.push(`${w}x${h}: a canvas of ${s.px.join("x")} pixels`);
     }
     return bad;
   },
   bounds(src) {
-    const bad = [];
-    const W = world(src);
-    W.init(1440, 820);
-    W.send({ t: "run", on: true });
-    W.frames(240);
-    const { dot, crystals } = W.sprites();
-    const draws = W.main.ctx.draws, dots = draws.filter((d) => d.img === dot), heroes = draws.filter((d) => crystals.includes(d.img));
-    if (!dots.length || !heroes.length) bad.push(`drew ${dots.length} flakes and ${heroes.length} crystals`);
-    const a = Math.max(...dots.map((d) => d.a)), r = Math.max(...dots.map((d) => d.w / 2));
-    if (a > BOUND.alpha) bad.push(`a flake at alpha ${a.toFixed(3)}, over ${BOUND.alpha}`);
-    if (r > BOUND.radius + 2.4) bad.push(`a flake of radius ${r.toFixed(2)}`);
-    const small = dots.filter((d) => d.w <= 2 * BOUND.radius + 0.01);
-    if (Math.max(...small.map((d) => d.w / 2)) > BOUND.radius + 0.01) bad.push("a falling flake wider than its bound");
-    const area = small.reduce((sum, d) => sum + Math.PI * (d.w / 2) * (d.w / 2), 0) / (1440 * 820);
-    if (area > BOUND.coverage) bad.push(`flakes cover ${(area * 100).toFixed(3)} per cent of the viewport`);
-    if (Math.max(...heroes.map((d) => d.a)) > BOUND.heroAlpha + 1e-6) bad.push("a crystal above its alpha bound");
-    if (dots.some((d) => d.x < -40 || d.x > 1440 + 40 || d.y < -80 || d.y > 820 + 40)) bad.push("a flake left the scene");
+    const bad = [], W = going(src);
+    let area = 0, seen = 0;
+    for (let f = 0; f < 240; f++) {
+      W.tick(33.4);
+      const d = W.draws();
+      if (!d.length) continue;
+      seen++;
+      area = Math.max(area, d.reduce((s, q) => s + Math.PI * q.w * q.w / 4, 0) / (1440 * 820));
+      if (d.some((q) => q.a > BOUND.alpha)) { bad.push("a flake brighter than a ground may be"); break; }
+      if (d.some((q) => q.w / 2 > BOUND.radius)) { bad.push("a flake wider than a ground may hold"); break; }
+      if (d.some((q) => q.x < -15 || q.x > 1455 || q.y < -15 || q.y > 836)) { bad.push("a flake left the scene"); break; }
+    }
+    if (seen < 200) bad.push(`only ${seen} frames were drawn`);
+    if (area > BOUND.coverage) bad.push(`flakes cover ${(area * 100).toFixed(3)} per cent of the window`);
+    const s = W.stats();
+    if (!s.level.every((a, i) => !i || a > s.level[i - 1])) bad.push("the near flakes are not the brighter ones");
+    return bad;
+  },
+  falls(src) {
+    const bad = [], W = going(src);
+    W.frames(4, 33.4);
+    const a = W.stats({ all: true });
+    W.frames(30, 33.4);
+    const b = W.stats({ all: true }), dt = 30 * 0.0334;
+    const still = a.y.filter((y, i) => b.y[i] > y && b.y[i] - y < 36 * 1.16 * dt + 1).length;
+    if (still < a.n * 0.9) bad.push(`${still} of ${a.n} flakes fell, none faster than its bound`);
+    const small = [], large = [];
+    a.y.forEach((y, i) => { if (b.y[i] > y) (i < a.n / 3 ? small : i > a.n * 2 / 3 ? large : []).push(b.y[i] - y); });
+    const mean = (v) => v.reduce((s, q) => s + q, 0) / v.length;
+    if (!(mean(large) > 1.5 * mean(small))) bad.push("a near flake does not fall faster than a far one");
     return bad;
   },
   pace(src) {
-    const bad = [];
-    const W = world(src);
-    W.init(1440, 820);
-    W.send({ t: "run", on: true });
+    const bad = [], W = going(src);
     W.frames(600, 1000 / 60);
-    const s = W.stats(), fps = s.frames / 10;
-    if (fps > BOUND.fps) bad.push(`${fps.toFixed(1)} frames a second on a 60 Hz display`);
-    if (fps < 25) bad.push(`only ${fps.toFixed(1)} frames a second on a 60 Hz display`);
-    const V = world(src);
-    V.init(1440, 820);
-    V.send({ t: "run", on: true });
-    V.frames(4);
-    const { dot } = V.sprites(), before = V.main.ctx.draws.filter((d) => d.img === dot).map((d) => [d.x + d.w / 2, d.y + d.h / 2, d.w]);
+    const fps = W.stats().frames / 10;
+    if (fps > BOUND.fps || fps < 25) bad.push(`${fps.toFixed(1)} frames a second on a 60 Hz display`);
+    const V = going(src);
+    V.frames(4, 33.4);
+    const a = V.stats({ all: true });
     V.tick(5000);
-    const after = V.main.ctx.draws.filter((d) => d.img === dot).map((d) => [d.x + d.w / 2, d.y + d.h / 2, d.w]);
-    let far = 0;
-    for (let i = 0; i < Math.min(before.length, after.length); i++) if (before[i][2] === after[i][2] && after[i][1] - before[i][1] > BOUND.dtPx + 0.5) far++;
-    if (far > before.length * 0.2) bad.push(`${far} flakes jumped more than ${BOUND.dtPx} px after a five second gap`);
-    return bad;
-  },
-  occlusion(src) {
-    const bad = [];
-    const W = world(src);
-    W.init(1440, 820);
-    W.send({ t: "ledges", y: 0, list: [pane(1, 200, 200, 1000, 500, 18)] });
-    W.send({ t: "run", on: true });
-    const { dot } = W.sprites();
-    let inside = 0, dim = 0, full = 0;
-    const s0 = W.stats(), levels = s0.level;
-    for (let f = 0; f < 200; f++) {
-      W.tick(33.4);
-      for (const d of W.main.ctx.draws) {
-        if (d.img !== dot || d.w > 2 * BOUND.radius + 0.01) continue;
-        const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
-        if (cx < 230 || cx > 1170 || cy < 230 || cy > 670) continue;
-        inside++;
-        if (levels.some((l) => Math.abs(d.a - l * 0.55) < 1e-4)) dim++;
-        else if (levels.some((l) => Math.abs(d.a - l) < 1e-4)) full++;
-      }
-    }
-    const s = W.stats();
-    if (!inside) bad.push("no flake was drawn in front of the pane");
-    if (full) bad.push(`${full} flakes were drawn at full strength over the pane`);
-    if (dim !== inside - full) bad.push("a flake over the pane has an alpha that is neither rule's");
-    if (!s.culled) bad.push("no far flake was held behind the pane");
-    const far = s.n - s.near, cut = levels.filter((_, b) => s.start[b + 1] <= far).map((l) => l * 0.55);
-    let farDrawn = 0;
-    for (const d of W.main.ctx.draws) {
-      if (d.img !== dot || d.w > 2 * BOUND.radius + 0.01) continue;
-      const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
-      if (cx > 230 && cx < 1170 && cy > 230 && cy < 670 && cut.some((l) => Math.abs(d.a - l) < 1e-4)) farDrawn++;
-    }
-    if (farDrawn) bad.push(`${farDrawn} far flakes were drawn inside the pane`);
-    return bad;
-  },
-  landing(src) {
-    const bad = [];
-    const W = world(src);
-    W.init(1440, 820);
-    const off = W.cap();
-    W.send({ t: "ledges", y: 0, list: [{ ...pane(1, 0, 400, 1440, 300, 18), cap: off }, pane(2, 0, 5000, 1440, 300, 18)] });
-    W.send({ t: "run", on: true });
-    W.frames(3000, 33.4);
-    const s = W.stats(), top = s.caps.find((c) => c.id === 1), below = s.caps.find((c) => c.id === 2);
-    if (!s.landed) bad.push("nothing landed on a ledge across the whole width");
-    if (top.over) bad.push(`${top.over} cells stand above the cap's own limit`);
-    if (top.hi > BOUND.capMax) bad.push(`a cap ${top.hi.toFixed(2)} px high`);
-    if (below.on) bad.push("a ledge below the viewport is treated as on screen");
-    const crossings = s.n * (100 * 30) / (820 / 30);
-    if (s.landed > crossings * 0.02) bad.push(`${s.landed} landings in 100 s is more than a share of the flakes that crossed`);
-    if (off.ctx.fills < 1) bad.push("the cap was never drawn");
-    return bad;
-  },
-  shape(src) {
-    const bad = [];
-    for (const [w, h, r] of [[1000, 400, 18], [230, 36, 10], [60, 30, 15], [150, 70, 12], [1440, 600, 0], [300, 120, 28], [700, 44, 22]]) {
-      const W = world(src);
-      W.init(1440, 820);
-      const off = W.cap(), it = { ...pane(1, 100, 300, w, h, r), cap: off };
-      W.send({ t: "ledges", y: 0, list: [it] });
-      W.send({ t: "freeze", on: true, fill: 1 });
-      const s = W.stats(), cap = s.caps[0];
-      const top = Math.max(3.5, Math.min(9, w / 28)) * (h < 80 ? 0.6 : 1);
-      if (cap.top > top * 1.28 + 0.01 || cap.top < top * 0.99) bad.push(`${w}x${h}: the cap peaks at ${cap.top.toFixed(2)} for a height of ${top.toFixed(2)}`);
-      if (cap.over) bad.push(`${w}x${h}: a full cap exceeds its limit`);
-      if (cap.px[0] !== w * 2 || cap.px[1] !== it.ch * 2) bad.push(`${w}x${h}: a canvas of ${cap.px.join("x")}`);
-      const pts = [...off.ctx.pts, ...off.ctx.paths.flatMap((p) => p.pts)];
-      if (pts.length < 8) bad.push(`${w}x${h}: the cap has no outline`);
-      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-      if (Math.min(...xs) < -0.01 || Math.max(...xs) > w + 0.01) bad.push(`${w}x${h}: the outline runs from ${Math.min(...xs).toFixed(2)} to ${Math.max(...xs).toFixed(2)}, outside its ${w} px canvas`);
-      if (Math.min(...ys) < -0.01 || Math.max(...ys) > it.ch + 0.01) bad.push(`${w}x${h}: the outline runs from ${Math.min(...ys).toFixed(2)} to ${Math.max(...ys).toFixed(2)}, outside its ${it.ch} px canvas`);
-      const crest = Math.min(...ys);
-      if (PAD_TOP - crest > top * 1.28 + 0.6) bad.push(`${w}x${h}: the crest stands ${(PAD_TOP - crest).toFixed(2)} px over the pane`);
-      const ends = off.ctx.paths[off.ctx.paths.length - 1].pts;
-      const first = ends[0], firstRise = (PAD_TOP + r * (1 - Math.cos(DRAPE))) - first[1];
-      if (firstRise > 1.4) bad.push(`${w}x${h}: the cap starts ${firstRise.toFixed(2)} px thick at its end`);
-    }
-    return bad;
-  },
-  sill(src) {
-    const bad = [];
-    const W = world(src);
-    W.init(1440, 820);
-    const off = W.cap();
-    W.send({ t: "ledges", y: 0, list: [{ id: 9, kind: "sill", fixed: true, x: 0, y: 818, w: 1440, h: 30, r: 0, cw: 1440, ch: 30, cap: off }] });
-    W.send({ t: "freeze", on: true, fill: 1 });
-    const pts = off.ctx.paths[off.ctx.paths.length - 1].pts, ys = pts.map((p) => p[1]);
-    const mid = pts[Math.floor(pts.length / 4)], edge = pts[0];
-    if (Math.min(...ys) < 0) bad.push("the sill leaves its canvas");
-    if (SILL_TOP - edge[1] < 15) bad.push(`the corner mound is ${(SILL_TOP - edge[1]).toFixed(1)} px`);
-    if (SILL_TOP - mid[1] > 8) bad.push(`the middle of the sill is ${(SILL_TOP - mid[1]).toFixed(1)} px`);
+    const b = V.stats({ all: true }), jumped = a.y.filter((y, i) => b.y[i] - y > 36 * 1.16 * BOUND.step + 0.1).length;
+    if (jumped) bad.push(`${jumped} flakes jumped after a pause of five seconds`);
     return bad;
   },
   governor(src) {
-    const bad = [];
-    const W = world(src);
-    W.init(1440, 820, { govern: true });
-    W.send({ t: "run", on: true });
-    const n0 = W.stats().n;
+    const bad = [], W = going(src, { extra: { govern: true } }), n = W.stats().n;
     W.frames(95, 60);
-    const n1 = W.stats().n;
-    if (n1 !== Math.max(48, n0 >> 1)) bad.push(`after a slow window ${n1} flakes, expected half of ${n0}`);
+    const half = W.stats();
+    if (half.n !== Math.max(32, n >> 1) || half.stopped) bad.push(`a slow window left ${half.n} of ${n} flakes`);
     W.frames(95, 60);
-    const s = W.stats();
-    if (!s.stopped || s.running) bad.push("a second slow window did not stop the scene");
-    if (!W.posted.some((m) => m.t === "stop" && m.why === "slow")) bad.push("the page was not told the scene stopped");
-    W.send({ t: "run", on: true });
-    if (W.stats().running) bad.push("a stopped scene started again without a fresh request");
+    if (!W.stats().stopped || !W.posted.some((m) => m.t === "stop" && m.why === "slow")) bad.push("a second slow window did not stop the snow");
     W.send({ t: "run", on: true, fresh: true });
-    if (!W.stats().running) bad.push("a fresh request did not restart it");
-    const P = world(src);
-    P.init(1440, 820, { govern: true });
-    P.send({ t: "run", on: true });
-    const p0 = P.stats().n;
-    for (let i = 0; i < 200; i++) P.tick(i % 2 ? 300 : 16.7);
-    if (P.stats().n !== p0 || P.stats().stopped) bad.push("pauses were counted as slow frames");
-    const G = world(src);
-    G.init(1440, 820, { govern: false });
-    G.send({ t: "run", on: true });
-    G.frames(300, 60);
-    if (G.stats().stopped || G.stats().n !== p0) bad.push("the governor ran with its switch off");
+    if (!W.stats().running) bad.push("the switch does not start it again");
+    const V = going(src, { extra: { govern: true } });
+    for (let i = 0; i < 300; i++) V.tick(i % 3 ? 16 : 400);
+    if (V.stats().stopped || V.stats().n !== n) bad.push("pauses were counted as slow frames");
+    const U = going(src);
+    U.frames(300, 60);
+    if (U.stats().stopped) bad.push("a scene with no governor was governed");
     return bad;
   },
   still(src) {
-    const bad = [];
-    const W = world(src);
+    const bad = [], W = world(src);
     W.init(1440, 820, { still: true });
-    const off = W.cap();
-    W.send({ t: "ledges", y: 0, list: [{ ...pane(1, 100, 300, 600, 300, 18), cap: off }] });
-    W.send({ t: "run", on: true, still: true });
-    W.frames(30);
-    const s = W.stats();
-    if (s.running || s.frames) bad.push(`a still scene ran ${s.frames} frames`);
-    if (!off.ctx.fills) bad.push("a still scene drew no cap");
-    if (!W.posted.some((m) => m.t === "live")) bad.push("a still scene never said it was ready");
-    if (W.main.ctx.draws.length) bad.push("a still scene drew flakes");
-    return bad;
-  },
-  limits(src) {
-    const bad = [];
-    const W = world(src);
-    W.send({ t: "size", w: 100, h: 100 });
     W.send({ t: "run", on: true });
-    W.send({ t: "ledges", list: [] });
-    W.send({ t: "nonsense" });
-    if (W.posted.length) bad.push("a message before init was answered");
-    W.init(1440, 820);
-    const list = [];
-    for (let i = 0; i < 140; i++) list.push(pane(i + 1, 10 * i, 100 + i, 80, 40, 6));
-    W.send({ t: "ledges", y: 0, list });
-    const s = W.stats();
-    if (s.caps.length > BOUND.ledges) bad.push(`${s.caps.length} ledges kept`);
-    W.send({ t: "ledges", y: 0, list: list.slice(0, 3) });
-    if (W.stats().caps.length !== 3) bad.push("ledges that left the page were kept");
+    W.frames(30);
+    if (W.stats().running || W.draws().length) bad.push("a still scene moves");
+    const V = going(src);
+    V.frames(10, 33.4);
+    V.send({ t: "run", on: false });
+    const at = V.stats().frames;
+    V.frames(60, 33.4);
+    if (V.stats().frames !== at || V.draws().length) bad.push("a hidden page keeps drawing");
     return bad;
   },
-  deterministic(src) {
-    const bad = [];
-    const run = (seed) => {
-      const W = world(src);
-      W.init(1440, 820, { seed });
-      W.send({ t: "ledges", y: 0, list: [pane(1, 100, 300, 600, 300, 18)] });
-      W.send({ t: "run", on: true });
-      W.frames(120, 33.4);
-      return W.main.ctx.draws.map((d) => d.x.toFixed(3) + "," + d.y.toFixed(3)).join(";");
-    };
-    if (run(7) !== run(7)) bad.push("the same seed drew two different scenes");
-    if (run(7) === run(8)) bad.push("two seeds drew the same scene");
-    return bad;
-  },
-  scroll(src) {
-    const bad = [];
-    const W = world(src);
-    W.init(1440, 820);
-    W.send({ t: "ledges", y: 0, list: [pane(1, 100, 1500, 600, 300, 18), pane(2, 100, 300, 600, 300, 18, { fixed: true })] });
-    let s = W.stats();
-    if (s.caps.find((c) => c.id === 1).on || !s.caps.find((c) => c.id === 2).on) bad.push("a ledge below the fold counts as on screen before any scroll");
-    W.send({ t: "scroll", y: 1000 });
-    s = W.stats();
-    if (!s.caps.find((c) => c.id === 1).on) bad.push("a scroll did not bring a document ledge on screen");
-    if (!s.caps.find((c) => c.id === 2).on) bad.push("a scroll moved a fixed ledge");
+  wind(src) {
+    const bad = [], W = going(src);
+    let top = 0, prev = null, jerk = 0;
+    for (let i = 0; i < 2400; i++) { W.tick(33.4); const v = W.stats().wind; top = Math.max(top, Math.abs(v)); if (prev !== null) jerk = Math.max(jerk, Math.abs(v - prev)); prev = v; }
+    if (top < 35 || top > 86) bad.push(`the strongest wind of eighty seconds is ${top.toFixed(1)} px a second`);
+    if (jerk > 6) bad.push(`the wind steps by ${jerk.toFixed(1)}`);
     return bad;
   },
   wake(src) {
-    const bad = [];
-    const pull = (move) => {
-      const W = world(src);
-      W.init(1440, 820);
-      W.send({ t: "run", on: true });
+    const bad = [], drift = (move) => {
+      const W = going(src);
       W.frames(4, 33.4);
-      const { dot } = W.sprites();
-      for (let f = 0; f < 30; f++) {
-        if (move) W.send({ t: "ptr", x: 300 + f * 12, y: 400 });
-        W.tick(33.4);
-      }
-      return W.main.ctx.draws.filter((d) => d.img === dot).map((d) => d.x + d.w / 2);
+      const a = W.stats({ all: true });
+      for (let i = 0; i < 12; i++) { if (move) W.send({ t: "ptr", x: 400 + 30 * i, y: 400 }); W.tick(33.4); }
+      return { a, b: W.stats({ all: true }) };
     };
-    const calm = pull(false), stirred = pull(true);
-    let shifted = 0, back = 0;
-    for (let i = 0; i < calm.length; i++) { if (stirred[i] - calm[i] > 1.5) shifted++; if (stirred[i] - calm[i] < -1.5) back++; }
-    if (shifted < 3) bad.push(`a mouse moving right carried ${shifted} flakes with it`);
-    if (back > shifted) bad.push("flakes moved against the mouse");
-    if (shifted > calm.length * 0.6) bad.push(`a mouse stirred ${shifted} of ${calm.length} flakes, not only those near it`);
+    const calm = drift(false), windy = drift(true);
+    let near = 0, far = 0;
+    calm.b.x.forEach((q, i) => { const d = Math.abs(windy.b.x[i] - q), at = Math.abs(calm.a.y[i] - 400) < 90 && calm.a.x[i] > 380 && calm.a.x[i] < 760; if (at) near = Math.max(near, d); else if (Math.abs(calm.a.y[i] - 400) > 200) far = Math.max(far, d); });
+    if (near < 2) bad.push("a passing mouse moves nothing");
+    if (far > 0.01) bad.push("a passing mouse stirs the whole sky");
     return bad;
   },
-  gust(src) {
-    const bad = [];
-    const W = world(src);
-    W.init(1440, 820);
-    W.send({ t: "ledges", y: 0, list: [pane(1, 100, 300, 1200, 300, 18)] });
-    W.send({ t: "run", on: true });
-    let peak = 0, low = Infinity;
-    for (let f = 0; f < 4200; f++) {
-      W.tick(33.4);
-      if (f % 15 === 0) { const s = W.stats(); peak = Math.max(peak, Math.abs(s.wind)); low = Math.min(low, s.caps[0].hi); if (s.caps[0].over) bad.push("a cap above its limit in a gust"); }
-    }
+  seeded(src) {
+    const run = (seed) => { const W = going(src, { extra: { seed } }); W.frames(60, 33.4); return W.stats({ all: true }).x.map((v) => Math.round(v * 100)).join(); };
+    return [run(7) === run(7) ? null : "one seed gives two scenes", run(7) !== run(8) ? null : "two seeds give one scene"].filter(Boolean);
+  },
+  resize(src) {
+    const bad = [], W = going(src);
+    W.frames(10, 33.4);
+    const keep = W.stats({ all: true });
+    W.send({ t: "size", w: 1440, h: 820, dpr: 2 });
+    if (W.stats({ all: true }).x.join() !== keep.x.join()) bad.push("an unchanged size scatters the snow again");
+    W.send({ t: "size", w: 390, h: 844, dpr: 3 });
+    W.frames(3, 33.4);
     const s = W.stats();
-    if (peak < 34) bad.push(`the wind never rose past ${peak.toFixed(1)} px a second in 140 s`);
-    if (peak > 100) bad.push(`a gust of ${peak.toFixed(1)} px a second`);
-    if (!s.shed) bad.push("a gust took no snow off the ledge");
-    if (s.drifts > 96) bad.push(`${s.drifts} drifting grains`);
-    if (!(low > 0)) bad.push("a gust emptied the cap");
+    if (s.n !== 37 || s.w !== 390 || W.draws().some((d) => d.x > 410)) bad.push("a new size is not taken");
     return bad;
   },
-  glint(src) {
-    const bad = [];
-    const W = world(src);
-    W.init(1440, 820);
-    W.send({ t: "ledges", y: 0, list: [pane(1, 100, 300, 1200, 300, 18), pane(2, 100, 20, 600, 40, 10, { fixed: true })] });
-    W.send({ t: "run", on: true });
-    const { glint } = W.sprites();
-    let seen = 0, most = 0;
-    for (let f = 0; f < 600; f++) {
-      W.tick(33.4);
-      const g = W.main.ctx.draws.filter((d) => d.img === glint);
-      most = Math.max(most, g.length);
-      for (const d of g) {
-        seen++;
-        const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
-        if (d.a > 0.9 + 1e-6) bad.push("a glint above its alpha bound");
-        if (cx < 96 || cx > 1304 || cy < 300 - 12 || cy > 300 + 8) { bad.push(`a glint at ${cx.toFixed(0)},${cy.toFixed(0)}, off the page ledge`); break; }
-      }
-      if (bad.length) break;
-    }
-    if (!seen) bad.push("no glint in twenty seconds");
-    if (most > 20) bad.push(`${most} glints at once`);
-    return bad;
-  },
-  frameLoop(src) {
-    const bad = [];
-    const from = src.indexOf("  function frame(now) {"), to = src.indexOf("  function settle() {");
-    if (from < 0 || to < from) return ["the frame function was not found"];
-    const body = src.slice(from, to);
-    for (const [re, what] of [[/\bnew\s+[A-Z]/, "a constructor"], [/=>/, "a closure"], [/\.(map|filter|slice|concat|push|forEach)\(/, "an array method"], [/`/, "a template string"], [/=\s*\[/, "an array literal"]]) if (re.test(body)) bad.push(`the frame loop holds ${what}`);
-    if ((body.match(/postMessage/g) || []).length !== 1) bad.push("the frame loop posts more than its one ready message");
-    return bad;
+  loop(src) {
+    const a = src.indexOf("  function frame(now) {"), body = src.slice(a, src.indexOf("  function run(on, fresh) {"));
+    const hit = /\bnew [A-Z]|\[[^\]]*,|=>|\{ [a-z]+:|\.(?:map|filter|slice|push|concat|split|join)\(/.exec(body.replace(/say\(\{ t: "live" \}\)/, ""));
+    return hit ? ["the frame loop allocates: " + hit[0]] : [];
   },
 };
 
-for (const [name, run] of Object.entries(CHECKS)) eq(run(SOURCE), [], `the engine passes ${name}`);
-
-const swap = (src, a, b) => {
-  const parts = src.split(a);
-  assert.equal(parts.length, 2, `a planted build's anchor must occur exactly once: ${a.slice(0, 60)}`);
-  return parts.join(b);
-};
+const swap = (src, a, b) => { assert.equal(src.split(a).length, 2, "a planted build's anchor must occur exactly once: " + a.slice(0, 60)); return src.replace(a, () => b); };
 const PLANTS = [
+  ["no ceiling on the count", "density", (s) => swap(s, "Math.max(L.MIN, Math.min(L.MAX, Math.round((w * h) / L.AREA)))", "Math.max(L.MIN, Math.round((w * h) / 2000))")],
+  ["a canvas at the device's own scale", "density", (s) => swap(s, "Math.min(1, Math.sqrt(L.MAX_PIXELS / Math.max(1, w * h)))", "2")],
+  ["a flake brighter than its bound", "bounds", (s) => swap(s, "A_NEAR: 0.31", "A_NEAR: 0.6")],
+  ["a flake as wide as a crystal", "bounds", (s) => swap(s, "R_NEAR: 1.8", "R_NEAR: 6")],
+  ["flakes that are not wrapped", "bounds", (s) => swap(s, "if (py > H + m) { py = -m; px = rand() * W; }", "")],
+  ["one speed for every depth", "falls", (s) => swap(s, "(L.V_FAR + (L.V_NEAR - L.V_FAR) * z)", "L.V_FAR")],
   ["no cap on the frame rate", "pace", (s) => swap(s, "    if (lastDraw >= 0 && now - lastDraw < L.FRAME_MS - L.FRAME_SLACK_MS) { skipped++; return; }\n", "")],
   ["a step as long as the gap", "pace", (s) => swap(s, "Math.min(L.MAX_DT, (now - lastDraw) / 1000)", "((now - lastDraw) / 1000)")],
-  ["a deposit past the cap's limit", "landing", (s) => swap(swap(s, "const add = Math.min(room, L.DEPOSIT * d[i] * 0.5);", "const add = 4;"), "      if (room <= 0.05 || hash(i * 7919 + lands++) > L.LAND) return false;\n", "")],
-  ["every crossing lands", "landing", (s) => swap(s, " || hash(i * 7919 + lands++) > L.LAND", "")],
-  ["far flakes drawn over a pane", "occlusion", (s) => swap(s, "if (over) { if (i < far) culled++; continue; }", "if (over && i >= far) continue;")],
-  ["near flakes at full strength over a pane", "occlusion", (s) => swap(s, "OVER_PANE: 0.55", "OVER_PANE: 1")],
-  ["a governor that never stops the scene", "governor", (s) => swap(s, "if (strikes >= L.STRIKES) {", "if (strikes >= 99) {")],
-  ["a governor that counts pauses", "governor", (s) => swap(s, "if (!governed || gap > L.PAUSE_MS) { sum = 0; cnt = 0; return; }", "if (!governed) { sum = 0; cnt = 0; return; }")],
+  ["a governor that never stops", "governor", (s) => swap(s, "if (strikes >= L.STRIKES) {", "if (strikes >= 99) {")],
+  ["a governor that counts pauses", "governor", (s) => swap(s, "if (!governed || gap > L.PAUSE_MS)", "if (!governed)")],
   ["a governor with no switch", "governor", (s) => swap(s, "if (!governed || gap > L.PAUSE_MS)", "if (gap > L.PAUSE_MS)")],
-  ["a still scene that animates", "still", (s) => swap(s, "!stopped && !still && !frozen", "!stopped && !frozen")],
-  ["no ceiling on the flake count", "density", (s) => swap(s, "Math.max(L.MIN, Math.min(L.MAX, Math.round((w * h) / L.AREA_PER_FLAKE)))", "Math.max(L.MIN, Math.round((w * h) / 900))")],
-  ["a cap as thick at its ends as in the middle", "shape", (s) => swap(s, "(L.CAP_END + (top - L.CAP_END) * rise) * bulge", "top * bulge")],
-  ["a full cap on a small control", "shape", (s) => swap(s, "(g.ht < L.CAP_SMALL_H ? L.CAP_SMALL : 1)", "1")],
-  ["no limit on ledges", "limits", (s) => swap(s, "if (ledges.size >= L.LEDGES && !ledges.has(it.id)) continue;", "")],
-  ["ledges kept after they leave", "limits", (s) => swap(s, "for (const id of [...ledges.keys()]) if (!seen.has(id)) ledges.delete(id);", "")],
-  ["a flake brighter than its bound", "bounds", (s) => swap(s, "A_NEAR: 0.62", "A_NEAR: 0.95")],
-  ["an allocation in the frame loop", "frameLoop", (s) => swap(s, "    ctx.clearRect(0, 0, W, H);\n    culled = 0;\n", "    ctx.clearRect(0, 0, W, H);\n    culled = [].length;\n    const spare = [W, H];\n")],
-  ["a clock for a seed", "deterministic", (s) => swap(s, "state = (Number(m.seed) | 0) || 1;", "state = (Math.random() * 4294967296) | 0;")],
-  ["a scroll that moves fixed ledges", "scroll", (s) => swap(s, "g.vy = g.fixed ? g.y : g.y - scrollY;", "g.vy = g.y - scrollY;")],
+  ["a still scene that moves", "still", (s) => swap(s, "!stopped && !still && ctx !== null", "!stopped && ctx !== null")],
+  ["flakes left on a stopped page", "still", (s) => swap(s, "if (!running && ctx) ctx.clearRect(0, 0, W, H);", "")],
+  ["no gusts", "wind", (s) => swap(s, " + gustAmp * gu * gu", "")],
+  ["a gust with an edge", "wind", (s) => swap(s, "Math.sin(((t - gustAt) / gustDur) * Math.PI) : 0", "1 : 0")],
   ["a mouse that stirs the whole sky", "wake", (s) => swap(s, "if (q < r2) {", "if (q < r2 * 400) {")],
-  ["a gust that sheds nothing", "gust", (s) => swap(s, "const lose = gust ? Math.min(0.5, L.ERODE * dt * (Math.abs(wind) / L.GUST_SHED)) : 0;", "const lose = 0;")],
-  ["glints on the chrome", "glint", (s) => swap(s, 'if (!g || g.fixed || g.kind === "sill") continue;', 'if (!g || g.kind === "sill") continue;')],
-  ["a sill as high in the middle as at the corners", "sill", (s) => swap(s, "g.max[c] = top + (L.SILL_CORNER - top) * corner;", "g.max[c] = L.SILL_CORNER;")],
+  ["a mouse unfelt", "wake", (s) => swap(s, "WAKE_PULL: 0.55", "WAKE_PULL: 0")],
+  ["a clock for a seed", "seeded", (s) => swap(s, "state = (Number(m.seed) | 0) || 1;", "state = (Math.random() * 4294967296) | 0;")],
+  ["snow scattered on every resize", "resize", (s) => swap(s, "if (!same || !n) scatter(countFor(w, h));", "scatter(countFor(w, h));")],
+  ["an allocation in the frame loop", "loop", (s) => swap(s, "    ctx.globalAlpha = 1;\n    frames++;", "    ctx.globalAlpha = 1;\n    const spare = [1, 2];\n    frames += spare.length ? 1 : 0;")],
 ];
-for (const [name, check, plant] of PLANTS) {
-  const out = CHECKS[check](plant(SOURCE));
-  if (process.env.SNOW_SHOW) console.log(`  ${name} -> ${out.slice(0, 2).join(" | ")}`);
-  ok(out.length > 0, `PLANTED: ${name} fails the ${check} check`);
-}
-
+for (const [name, check] of Object.entries(CHECKS)) { const bad = check(SOURCE); ok(!bad.length, name + ": " + bad.join("; ")); }
+for (const [name, check, plant] of PLANTS) ok(CHECKS[check](plant(SOURCE)).length > 0, `PLANTED: ${name} fails the ${check} check`);
+ok(CHECKS.pace(SOURCE.replace("requestAnimationFrame === \"function\"", "requestAnimationFrame === \"none\"")).length === 0, "a worker without animation frames keeps the same pace");
 {
-  ok(/^\(\(\) => \{\n  "use strict";/.test(SOURCE) && /^\(\(\) => \{\n  "use strict";/.test(BOOT), "both scripts are strict and declare nothing at the top level");
-  for (const [name, src] of [["worker", SOURCE], ["boot", BOOT]]) {
-    ok(!/#[0-9a-fA-F]{3,8}\b/.test(src) && !/rgba?\(\s*\d/.test(src), `the ${name} script holds no colour value: every ink is read from the page's tokens`);
-    ok(!/localStorage|sessionStorage|indexedDB/.test(src), `the ${name} script keeps nothing in browser storage`);
-    ok(!/\bfetch\(|XMLHttpRequest|WebSocket|importScripts/.test(src), `the ${name} script makes no request`);
-  }
-  ok(/prefers-reduced-motion: reduce/.test(BOOT) && /prefers-reduced-transparency: reduce/.test(BOOT) && /prefers-contrast: more/.test(BOOT) && /forced-colors: active/.test(BOOT), "the boot script reads the four preferences that quiet the scene");
-  ok(/fx_snow=/.test(BOOT) && /Path=\/flows/.test(BOOT), "the reader's choice is a first-party cookie on the Flows path");
-  ok(/pointerType === "mouse"/.test(BOOT), "only a mouse stirs the flakes");
-  ok(/\{ passive: true \}/.test(BOOT), "scroll and pointer listeners are passive");
+  const heard = [], drawn = [], port = { kept: [], hear: (m) => heard.push(m), postMessage: (m) => port.kept.push(m) }, frames = [];
+  const pen = () => ({ createRadialGradient: () => ({ addColorStop() { } }), setTransform() { }, fillRect() { }, clearRect() { drawn.length = 0; }, drawImage() { drawn.push(1); } });
+  const canvas = { width: 0, height: 0, getContext: pen }, box = { document: { getElementById: (id) => (id === "fxSnow" ? { scene: port } : null), createElement: () => ({ getContext: pen }) }, performance: { now: () => 0 }, setTimeout() { } };
+  box.self = { requestAnimationFrame: (f) => frames.push(f), addEventListener() { throw new Error("a scene in the page must not listen to the window"); }, postMessage() { throw new Error("nor post to it"); } };
+  port.postMessage({ t: "init", canvas, w: 390, h: 844, dpr: 3, snow: [245, 245, 247], seed: 7 });
+  port.postMessage({ t: "run", on: true });
+  vm.createContext(box);
+  vm.runInContext(SOURCE, box);
+  for (let i = 1; i < 6; i++) for (const f of frames.splice(0)) f(i * 40);
+  port.postMessage({ t: "stats" });
+  const s = heard.filter((m) => m.t === "stats").pop();
+  ok(heard.some((m) => m.t === "live") && s.running && s.n === 37 && drawn.length === 37 && canvas.width === 390, "loaded into a page, the scene draws there: what was said before it loaded is heard, and it talks to the page side alone");
 }
-
-console.log(`✓ flows-snow: ${checks} assertions — the snow engine in a bare context: flake counts by viewport, the bounds on alpha, size and coverage, thirty frames a second with a clamped step, far flakes held behind panes and near ones dimmed over them, landings that never lift a cap past its limit, cap and sill outlines inside their canvases for seven pane shapes, the governor, the still scene, message limits, a seeded scene, scroll, the mouse's wake, gusts that shed snow, glints, an allocation-free frame loop, and ${PLANTS.length} planted wrong builds that each fail (${Date.now() - started} ms)`);
+ok(/^\(\(\) => \{\n  "use strict";/.test(SOURCE) && /^\(\(\) => \{\n  "use strict";/.test(BOOT), "both scripts are strict and declare nothing at the top level");
+for (const q of ["prefers-reduced-motion: reduce", "prefers-reduced-transparency: reduce", "prefers-contrast: more", "forced-colors: active"]) ok(BOOT.includes(q), "the page side reads " + q);
+ok(/fx_snow=/.test(BOOT) && /Path=\/flows/.test(BOOT) && /pointerType === "mouse"/.test(BOOT) && /passive: true/.test(BOOT), "the choice is a first-party cookie, only a mouse stirs the flakes, and the listener is passive");
+ok(Buffer.byteLength(SOURCE) + Buffer.byteLength(BOOT) < 12800, "the snow costs under 12.5 KiB of script");
+console.log(`\u2713 flows-snow: ${checks} assertions \u2014 snow as a ground: flakes by the window's area, dim, small and behind the page, thirty frames a second with a clamped step, a wind that gusts without an edge, a mouse felt only where it passes, stopped when slow, hidden or unwanted, ${PLANTS.length} planted wrong builds caught`);

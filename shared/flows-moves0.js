@@ -281,7 +281,7 @@ export function sectorStats(rows) {
       why: n ? null : b.measured === 0 ? WHY_NO_IV : WHY_ALL_EVENT,
     };
   });
-  return out.sort((a, b) => (a.median === null) - (b.median === null) || (b.median ?? 0) - (a.median ?? 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return out.sort((a, b) => (a.name === NO_SECTOR) - (b.name === NO_SECTOR) || (a.median === null) - (b.median === null) || (b.median ?? 0) - (a.median ?? 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 export function shareText(beyond, n) {

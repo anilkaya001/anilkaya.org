@@ -12,6 +12,7 @@ import { runFundsLeg } from "../scripts/flows-legs/funds.mjs";
 import { fakeFundsRead, FUNDS_FAKE_SCREENER_GAPS, FUNDS_FAKE_EMPTY_ROOT } from "../scripts/flows-legs/funds-fake.mjs";
 import { CALL_COST } from "../scripts/flows-nightly/vendor-params.mjs";
 import { STAGES } from "../scripts/flows-nightly/stages.mjs";
+import { marketPage } from "../shared/flows-pages.js";
 import { loadMutated } from "./truth/mutants.mjs";
 import { nightlyEmit, emitFiles, emitRead } from "./lib/nightly-emit.mjs";
 import { nightlyFunds, liveFunds, screenerBody, FUNDS_SESSION } from "./lib/funds-fixtures.mjs";
@@ -361,8 +362,8 @@ const asked = (cases) => {
   same(reads, [], "NO CALL SITE SPELLS A FUND PATH: the registry is the only place");
   const worker = fs.readFileSync(path.join(ROOT, "server/routes/flows-pages.js"), "utf8");
   ok(/floorFundsMode\(env\)/.test(worker) && /funds: floorFundsOn\(env, owner\)/.test(worker), "THE ROUTE passes the switch to the market page");
-  const pages = fs.readFileSync(path.join(ROOT, "shared/flows-pages.js"), "utf8");
-  ok(/data-funds="on"/.test(pages), "and the page carries it as data-funds");
+  const [withFunds, without] = [marketPage({ username: "t", funds: true }), marketPage({ username: "t" })].map(String);
+  ok(/<div class="mk" id="mk" data-funds="on"/.test(withFunds) && !/data-funds/.test(without), "and the page carries it as data-funds, and carries nothing with the switch off");
   const toml = fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8");
   ok(/^FLOWS_FLOOR_FUNDS = "on"$/m.test(toml), "wrangler.toml ships the switch on");
   const ops = fs.readFileSync(path.join(ROOT, "server/ops.js"), "utf8");
