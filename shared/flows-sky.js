@@ -125,8 +125,8 @@ export function skyOf(rows) {
 export function lightOf(sky) {
   if (!sky || sky.status !== "ok") return null;
   return {
-    tau: Math.round(sky.tide.tau * 100),
-    reach: sky.reach ? Math.round(sky.reach.share * 100) : null,
+    tau: Math.round(100 * sky.tide.tau),
+    reach: sky.reach ? Math.round(100 * sky.reach.share) : null,
     calm: sky.calm ? Math.round(sky.calm.rank) : null,
     session: sky.session,
   };

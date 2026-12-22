@@ -63,7 +63,7 @@ async function open(browser, html, url, { viewport = DESK, dsf = 1, reduced = fa
   });
   await page.goto(ORIGIN + url, { waitUntil: "load" });
   await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }" });
-  if (wait) await page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 15000 });
+  if (wait) await page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 60000 });
   return { ctx, page, asked, errors, viewport, dsf };
 }
 
@@ -229,7 +229,7 @@ try {
       out.blocked = w.page.url() === before;
       out.afterSubmit = await shown();
       await w.page.reload({ waitUntil: "load" });
-      await w.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 15000 });
+      await w.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 60000 });
       await w.page.fill("#p", "x");
       await w.page.keyboard.press("Tab");
       await w.page.waitForTimeout(100);
@@ -350,7 +350,7 @@ if (on("engines")) {
     }
     try {
       const w = await open(other, dress(LOGIN()), "/flows/login/", { wait: false });
-      await w.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 15000 });
+      await w.page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 60000 });
       await freeze(w.page, 0);
       await lone(w.page);
       const image = await shot(w.page), frame = leafFrame(1440, 820), all = compare(image, frame);

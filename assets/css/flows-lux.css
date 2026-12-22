@@ -514,6 +514,7 @@
 .flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet) { border: 0; border-radius: var(--lx-r); corner-shape: superellipse(1.6); border-image: var(--gl-rim-pane-14, none); background: var(--lx-float); box-shadow: var(--d2-edge), var(--lx-lift); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: var(--label-1); font: var(--lx-f-body); }
 .flows-body[data-lux="1"] :focus-visible { outline-color: var(--ice); }
 .flows-body[data-lux="1"] .hm-stage :focus-visible { outline-offset: -2px; }
+.flows-body[data-lux="1"] .hm-stage .hm-mlead:focus-visible { outline-offset: -3px; }
 .flows-body[data-lux="1"] dialog::backdrop { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .flows-body[data-lux="1"] .lx-x, .flows-body[data-lux="1"] .ui-pop-x { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; margin: -4px -7px -4px auto; padding: 0; border: 0; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); background: none; color: var(--label-3); cursor: pointer; }
 .flows-body[data-lux="1"] .lx-x:hover, .flows-body[data-lux="1"] .ui-pop-x:hover { background: var(--fill-3); color: var(--label-1); }

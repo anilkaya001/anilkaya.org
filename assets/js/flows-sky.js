@@ -126,9 +126,9 @@
     const tau = r.tide.tau, hue = hueOf(tau) * Math.sign(tau);
     return { tau, hue, power: powerOf(tau), reach: r.reach ? r.reach.share : null, calm: r.calm ? r.calm.rank / 100 : null };
   };
-  const pct = (v) => Math.round(v * 100) + "%";
+  const pct = (v) => Math.round(100 * v) + "%";
   function dress(l, session) {
-    const two = (v) => String(Math.round(v * 100) / 100);
+    const two = (v) => String(Math.round(100 * v) / 100);
     const own = { "--sky-down": l.hue < 0 ? pct(-l.hue) : "0%", "--sky-up": l.hue > 0 ? pct(l.hue) : "0%", "--sky-x": pct(l.reach || 0), "--sky-t": two(l.tau), "--sky-k": two(l.power), "--sky-w": two(l.calm || 0) };
     for (const el of [band, btn, told]) {
       if (!el) continue;
@@ -138,7 +138,7 @@
   }
   function keep(r) {
     const n = (v) => (v === null ? "x" : String(v));
-    const light = [n(Math.round(r.tide.tau * 100)), n(r.reach ? Math.round(r.reach.share * 100) : null), n(r.calm ? Math.round(r.calm.rank) : null), r.session.replaceAll("-", "")].join(".");
+    const light = [n(Math.round(100 * r.tide.tau)), n(r.reach ? Math.round(100 * r.reach.share) : null), n(r.calm ? Math.round(r.calm.rank) : null), r.session.replaceAll("-", "")].join(".");
     document.cookie = "fx_sky=" + light + "; Path=/flows; Max-Age=345600; SameSite=Lax";
   }
   function take(r) {
@@ -170,14 +170,14 @@
   const toneOf = (tau) => (tau < -0.12 ? "down" : tau > 0.12 ? "up" : "white");
   function rows(r) {
     if (!r || r.status !== "ok") return [];
-    const t = r.tide, below = Math.round((1 - t.rank) * 100), so = r.basis === "live" ? " so far" : "";
+    const t = r.tide, low = t.rank <= 0.5, so = r.basis === "live" ? " so far" : "";
     const top = Math.max(1, ...t.year.map(Math.abs), Math.abs(t.net) / 1e6);
     return [
-      { k: "Net tide" + so, v: F.money(t.net, false, 1), tone: toneOf(t.tau), n: below >= 50 ? "below " + below + "% of " + t.of + " sessions" : "above " + (100 - below) + "% of " + t.of + " sessions",
+      { k: "Net tide" + so, v: F.money(t.net, false, 1), tone: toneOf(t.tau), n: (low ? "below " : "above ") + F.pct(low ? 1 - t.rank : t.rank, 0) + " of " + t.of + " sessions",
         rule: { lo: -top, hi: top, v: t.net / 1e6, tone: toneOf(t.tau), rug: t.year, rugTall: 10, tall: 16, refs: [{ v: 0, tall: 12 }] } },
-      r.reach ? { k: "With the tide", v: Math.round(r.reach.share * 100) + "%", n: r.reach.k + " of " + r.reach.of + " names", rule: { lo: 0, hi: 100, from: 0, v: r.reach.share * 100, refs: [{ v: 50, tall: 10 }] } }
+      r.reach ? { k: "With the tide", v: F.pct(r.reach.share, 0), n: r.reach.k + " of " + r.reach.of + " names", rule: { lo: 0, hi: 100, from: 0, v: r.reach.share * 100, refs: [{ v: 50, tall: 10 }] } }
         : { k: "With the tide", v: null, n: r.reachWhy === "no-side" ? "The tide is exactly level." : "Too few names are read this session." },
-      r.calm ? { k: "Median IV rank", v: String(Math.round(r.calm.rank)), n: "of 100, " + r.calm.of + " names", rule: { lo: 0, hi: 100, from: 0, v: r.calm.rank, refs: [{ v: K.LOW, tall: 8 }, { v: K.HIGH, tall: 8 }] } }
+      r.calm ? { k: "Median IV rank", v: F.num(r.calm.rank, false, 0), n: "of 100, " + r.calm.of + " names", rule: { lo: 0, hi: 100, from: 0, v: r.calm.rank, refs: [{ v: K.LOW, tall: 8 }, { v: K.HIGH, tall: 8 }] } }
         : { k: "Median IV rank", v: null, n: "Too few names carry an IV rank." },
     ];
   }
@@ -232,7 +232,7 @@
     if (!told || !r) return;
     told.hidden = r.status !== "ok";
     if (told.hidden) return;
-    const [year, side, calm] = rows(r), short = [nth(Math.max(1, Math.min(99, Math.round(r.tide.rank * 100)))), side.v || UI.DASH, calm.v || UI.DASH];
+    const [year, side, calm] = rows(r), short = [nth(Math.max(1, Math.min(99, Number(F.num(100 * r.tide.rank, false, 0)) || 0))), side.v || UI.DASH, calm.v || UI.DASH];
     told.querySelector(".lx-line-w").textContent = r.said;
     told.querySelectorAll(".lx-line-i").forEach((el, i) => {
       el.title = [year.v + " net, " + year.n, side.n, calm.n][i];
@@ -245,12 +245,13 @@
   for (const el of [btn, told && told.querySelector(".lx-line-w")]) if (el) el.dataset.info = UI.info(details);
   const pill = document.getElementById("fxFresh");
   if (pill && pill.getAttribute("aria-expanded") === "true") UI.openInfo(pill, session(UI.freshness.model()));
-  const ask = () => fetch("/api/flows/sky", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {});
+  let asked = 0;
+  const ask = () => (asked = Date.now()) && fetch("/api/flows/sky", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {});
   window.FlowsUI = Object.freeze({ ...window.FlowsUI, sky: Object.freeze({ get: () => report, on(f) { heard.push(f); if (report) f(report); }, details, rows, session }) });
   wake();
   ask();
   setInterval(() => { if (!document.hidden) ask(); }, K.POLL_MS);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (Date.now() - asked >= K.POLL_MS) ask(); wake(); });
   for (const m of [...plain, still]) m.addEventListener("change", wake);
   if (window.ResizeObserver) new ResizeObserver(() => { if (canvas) requestAnimationFrame(() => draw()); }).observe(band);
   if (window.MutationObserver) new MutationObserver(wake).observe(body, { attributes: true, attributeFilter: ["data-snow"] });

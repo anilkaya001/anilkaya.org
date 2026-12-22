@@ -1,7 +1,7 @@
 export const ART = Object.freeze({ W: 320, H: 180 });
 
 const { W, H } = ART;
-const n1 = (v) => String(Math.round(v * 10) / 10);
+const n1 = (v) => String(Math.round(10 * v) / 10);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function rng(seed) {
