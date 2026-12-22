@@ -279,12 +279,15 @@ function inspect(UI) {
     const row = (n, soft) => Array.from({ length: n }, (_, k) => ({ key: (soft ? "t" : "h") + k, soft, w: 30, h: 12, at: [[10 + (k % 12) * 60, (soft ? 200 : 20) + Math.floor(k / 12) * 30]] })), capped = M.declutter([...row(30, true), ...row(9, false)], [{ x: 0, y: 195, w: 200, h: 20 }], 900, 560, 3, 7);
     say(capped.filter((o) => o.soft).length === 7 && capped.filter((o) => !o.soft).length === 9 && capped[0].key === "t4", "labels: the count of names is of those that found a place, and holds nothing else back: " + capped.length);
     for (const [w, h, spot, small] of [[1440, 900, f.wide, false], [2560, 1440, f.wide, false], [390, 844, f.tall, true]]) {
-      const fit = M.fitView(spot, w, h, { l: 16, r: 16, t: small ? 116 : 104, b: small ? 190 : 96 }), v = M.viewOf(fit, { x: 0, y: 0, z: 1 }), blocked = [{ x: 0, y: 0, w, h: 58 }, { x: w - 300, y: h - 90, w: 290, h: 80 }], got = M.sectorSpots(f, spot, v, f.sectors.map(() => ({ w: small ? 84 : 150, h: small ? 29 : 37 })), blocked, null, small), box = got.map((q) => ({ s: q.s, x: v.toX(q.x) - q.w / 2, y: v.toY(q.y) - q.h / 2, w: q.w, h: q.h }));
+      const fit = M.fitView(spot, w, h, { l: 16, r: 16, t: small ? 116 : 104, b: small ? 190 : 96 }), v = M.viewOf(fit, { x: 0, y: 0, z: 1 }), blocked = [{ x: 0, y: 0, w, h: 58 }, { x: w - 300, y: h - 90, w: 290, h: 80 }], got = M.sectorSpots(f, spot, v, f.sectors.map(() => ({ w: small ? 84 : 150, h: small ? 29 : 37 })), blocked, small), box = got.map((q) => ({ s: q.s, x: v.toX(q.x) - q.w / 2, y: v.toY(q.y) - q.h / 2, w: q.w, h: q.h }));
       const has = f.sectors.map((_, s) => f.sec.some((q) => q === s)).filter(Boolean).length;
       let bad = 0;
       box.forEach((a, i) => { if (a.x < 9.9 || a.y < 9.9 || a.x + a.w > w - 9.9 || a.y + a.h > h - 9.9 || blocked.some((b) => cross(a, b)) || box.slice(i + 1).some((b) => cross(a, b))) bad++; });
       const away = box.filter((a) => { const own = f.t.map((_, i) => i).filter((i) => f.sec[i] === a.s), xs = own.map((i) => v.toX(spot.x[i])).sort((p, q) => p - q), ys = own.map((i) => v.toY(spot.y[i])).sort((p, q) => p - q); return Math.hypot(a.x + a.w / 2 - xs[own.length >> 1], a.y + a.h / 2 - ys[own.length >> 1]) > Math.min(w, h) * 0.32; }).length;
       say(got.length === has && bad === 0 && away === 0, "labels: at " + w + " by " + h + " each sector's name stands by its own names, clear of the rest: " + [got.length, bad, away]);
+      const L = f.t.map((_, i) => [v.toX(spot.x[i]), v.toY(spot.y[i]), f.sec[i]]), kin = box.map((a) => L.map(([x, y, s]) => [Math.hypot(Math.max(0, a.x - x, x - a.x - a.w), Math.max(0, a.y - y, y - a.y - a.h)), s]).sort((p, q) => p[0] - q[0]).slice(0, 8).filter((q) => q[1] === a.s).length);
+      const big = box.map((a) => f.sec.filter((s) => s === a.s).length >= 24);
+      say(kin.every((c, k) => !big[k] || c >= 5) && kin.reduce((a, b) => a + b, 0) >= kin.length * 6.8, "labels: at " + w + " by " + h + " the lights around a sector's name are its own: " + kin);
     }
   });
 
@@ -356,6 +359,7 @@ const wrong = [
   ["an arrow that goes up for down", [["ArrowUp: [0, -1], ArrowDown: [0, 1]", "ArrowUp: [0, 1], ArrowDown: [0, -1]"]], /arrow|other way/],
   ["a half day drawn as a whole one", [["close = open + length;", "close = open + 390;"]], /half day/],
   ["labels allowed to touch", [["r.x < o.x + o.w + g && o.x < r.x + r.w + g", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
+  ["a sector's name among another's lights", [["190 * (1 - own / near)", "0"], ["price = far * (small ? 1.9 : 1.1 * Math.min(1, 0.9 / view.k))", "price = far * 0.2"]], /lights around a sector's name|stands by its own names/],
   ["two labels read as one string", [["const g = o.word ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
   ["labels off the edge", [["if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "if (hits(r, it, over)) continue;"]], /labels/],
   ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !over))", "(o.of !== undefined && o.of !== it.key && !over)"]], /labels/],
@@ -372,7 +376,7 @@ const wrong = [
   ["names out of view counted in it", [["x - r <= box.x + box.w && y - r <= box.y + box.h", "true"]], /in view/],
   ["a light's size left out of the box", [["r = radii ? radii[i] * view.k : 0", "r = 0"]], /reaches into the box/],
   ["long lines as strong as short ones", [["* (0.15 + 0.85 / (1 + (len / 150) * (len / 150)))", ""]], /fades with its length/],
-  ["sector names put anywhere clear", [["return c + (near > 0 ? 190 * (1 - own / near) : 110);", "return c;"], ["price = far * (small ? 1.9 : 1.1)", "price = -far * 4"]], /own names/],
+  ["sector names put anywhere clear", [["return c + (near > 0 ? 190 * (1 - own / near) : 110);", "return c;"], ["price = far * (small ? 1.9 : 1.1 * Math.min(1, 0.9 / view.k))", "price = -far * 4"]], /own names/],
   ["the address forgets the minute", [["if (real(o.m)) out.push(\"m=\" + short(o.m, 0));", ""]], /address/],
   ["a filter upside down accepted", [["f && Number(f[1]) < Number(f[2])", "f"]], /address/],
   ["any text taken for a ticker", [["s: RECORD.test(s) ? s : null", "s: s || null"]], /address/],

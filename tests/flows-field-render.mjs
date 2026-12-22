@@ -404,6 +404,8 @@ async function judgeNames(browser, opts = {}) {
   say(kin.length > 0 && deep.cam.z >= 2.99 && deep.cam.z <= 7.01 && kin.filter((i) => G[i].x > 0 && G[i].x < view.W && G[i].y > 50 && G[i].y < view.H - 40).length >= kin.length * 0.8, "names: and a press on a group flies to the group: " + JSON.stringify([deep.cam.z, kin.length]));
   if (errors.length) faults.push("names: page error " + errors[0]);
   await context.close();
+  const homes = async (hash) => { const o = await openField(browser, { world: WORLD, hash, ...opts }), out = await o.page.evaluate(() => Object.fromEntries(window.FlowsUI.field.labels().filter((l) => l.kind === "sector").map((l) => [l.key, [l.x, l.y]]))); await o.context.close(); return out; }, one = await homes(""), two = await homes("#lens=dealers"), moved = Object.keys(one).filter((k) => !two[k] || Math.hypot(one[k][0] - two[k][0], one[k][1] - two[k][1]) > 26);
+  say(Object.keys(one).length === 11 && moved.length === 0, "names: a sector's name has one home, whichever lens the page opens with: " + moved);
   return faults;
 }
 
@@ -491,6 +493,9 @@ async function judgePhone(browser, opts = {}) {
   const level = await page.evaluate(() => document.getElementById("fld").dataset.level), lit = await footLight(page, ".fld-head h1");
   say(level === "mid", "phone: the view is inside the field when the title is read again: " + level);
   say(calm > 200 && lit >= calm - 4, "phone: the title is as bright inside the field as over all of it: " + [calm, lit]);
+  await goHash(page, "#lens=premium");
+  const burnt = await page.evaluate(() => { const c = [...document.querySelectorAll("#fldPlane canvas")].find((q) => !q.classList.contains("fld-ink")), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let hot = 0, on = 0; for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; if (a > 0.25) on++; if (Math.min(d[i], d[i + 1], d[i + 2]) * a > 200) hot++; } return hot / on; });
+  say(burnt < 0.0025, "phone: a crowd of bright names is not burnt to white: " + (burnt * 100).toFixed(2) + "%");
   await goHash(page, "");
   const wheel = await page.evaluate(() => { const s = document.querySelector(".fld-strip"), tabs = document.querySelector(".fx-tabs, .fx-tabbar, #fxTabs"); return { shown: s.checkVisibility(), bottom: s.getBoundingClientRect().bottom, bar: tabs && tabs.checkVisibility() ? tabs.getBoundingClientRect().top : 844 }; });
   say(wheel.shown && wheel.bottom <= wheel.bar + 1, "phone: the lenses run along the bottom, above the tab bar: " + JSON.stringify(wheel));
@@ -713,12 +718,14 @@ try {
       ["a loop that never rests", "flows-field.js", [["if (jobs.size) wake();\n  }", "wake();\n  }"]], by(judgeStill), /rest/],
       ["motion for a reader who asked for none", "flows-field.js", [["const still = () => UI.reduced();", "const still = () => false;"]], by(judgeCalm), /calm/],
       ["a sheet over the light it names", "flows-field.js", [["return S.small ? { x: S.W / 2, y: (r.top - p.top + 110) / 2 }", "return S.small ? { x: S.W / 2, y: S.H - 60 }"]], by(judgePhone), /phone/],
+      ["halos that burn a small window out", "flows-field.js", [["36 * Math.max(1, 0.9 / (S.fit ? S.fit.s0 : 0.9))", "36"]], by(judgePhone), /burnt to white/],
       ["the headline's plate laid over the title", "flows-field.css", [[".flows-body .fld-head { position: absolute; z-index: 4;", ".flows-body .fld-head { position: absolute; z-index: 3;"]], by(judgePhone), /title is as bright/],
       ["a failed read left silent", "flows-field.js", [["wait(field && field.status === \"pending\" ? \"The field is drawn after the first nightly run.\" : \"The field could not be read.\", !(field && field.status === \"pending\"));", "wait(null);"]], by(judgeStates), /states/],
       ["an arrival that shows nothing", "flows-field.js", [["if (S.view === \"list\") table(); else wake();\n        arrive(more);", "if (S.view === \"list\") table(); else wake();"]], by(judgeRail), /flares/],
       ["an arrival that is not counted", "flows-field.js", [["const sent = UI.rt && typeof UI.rt.alerts === \"function\" && UI.rt.feeds(\"fl\") ? UI.rt.alerts().rows || [] : [],", "const sent = [],"]], by(judgeRail), /joins the session|flares/],
       ["a price that moves the view", "flows-field.js", [["if (ink) { if (far())", "{ if (far())"]], by(judgeRail), /leaves the view/],
       ["a ticker that cannot be pressed", "flows-field.js", [["(q.i >= 0 || q.kind === \"sector\" || q.kind === \"group\") && over(q, x, y)", "(q.kind === \"sector\" || q.kind === \"group\") && over(q, x, y)"]], by(judgeNames), /press on a ticker/],
+      ["sector names that move with the lens", "flows-field.js", [["S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes,", "S.sectorAt = M.sectorSpots(S.field, S.spot, v, S.lens === \"dealers\" ? sizes.map((q) => ({ w: q.w * 2.4, h: q.h * 2.4 })) : sizes,"]], by(judgeNames), /one home/],
       ["a sector that leads nowhere", "flows-field.js", [["      if (to) fly(to);\n    };", "    };"]], by(judgeNames), /flies to it/],
       ["partners shown only after a press", "flows-field.js", [["S.trace = S.hover; tie(200);", ""]], by(judgeNames), /draws its partners/],
       ["the whole field's headline inside a view", "flows-field.js", [["if (near) use = seen;", ""]], by(judgeNames), /names in view/],

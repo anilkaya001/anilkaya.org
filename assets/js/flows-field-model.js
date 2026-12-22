@@ -415,7 +415,7 @@
     return out;
   }
 
-  function sectorSpots(field, spot, view, sizes, blocked, lit, small) {
+  function sectorSpots(field, spot, view, sizes, blocked, small) {
     const n = field.n, by = field.sectors.map(() => []), X = new Float64Array(n), Y = new Float64Array(n), R = new Float64Array(n), cell = 56, wide = Math.ceil(view.W / cell) + 1, tall = Math.ceil(view.H / cell) + 1, cells = Array.from({ length: wide * tall }, () => []);
     for (let i = 0; i < n; i++) {
       if (by[field.sec[i]]) by[field.sec[i]].push(i);
@@ -430,7 +430,7 @@
       const x0 = clamp(Math.floor((x - span) / cell), 0, wide - 1), x1 = clamp(Math.floor((x + w + span) / cell), 0, wide - 1), y0 = clamp(Math.floor((y - span) / cell), 0, tall - 1), y1 = clamp(Math.floor((y + h + span) / cell), 0, tall - 1);
       for (let q = y0; q <= y1; q++) for (let p = x0; p <= x1; p++) for (const i of cells[q * wide + p]) {
         const dx = Math.max(0, Math.abs(X[i] - mx) - w / 2), dy = Math.max(0, Math.abs(Y[i] - my) - h / 2);
-        if (dx < R[i] && dy < R[i]) c += (small ? 3 : 18) + R[i] * 2 + (lit ? lit[i] : 0) * 420;
+        if (dx < R[i] && dy < R[i]) c += (small ? 3 : 18) + R[i] * 2;
         const d = Math.sqrt(dx * dx + dy * dy);
         if (d < reach) { const t = (1 - d / reach) * (1 + R[i] / 6); near += t; if (field.sec[i] === s) own += t; }
       }
@@ -444,7 +444,7 @@
       const attempt = (dx, dy) => {
         const x = cx + dx - w / 2, y = cy + dy - h / 2;
         if (x < 10 || y < 10 || x + w > view.W - 10 || y + h > view.H - 10) return false;
-        const far = Math.sqrt(dx * dx + dy * dy), price = far * (small ? 1.9 : 1.1) - (far ? (dx * ox + dy * oy) / (away * far) * 26 : 0);
+        const far = Math.sqrt(dx * dx + dy * dy), price = far * (small ? 1.9 : 1.1 * Math.min(1, 0.9 / view.k)) - (far ? (dx * ox + dy * oy) / (away * far) * 26 : 0);
         if (best && price >= best.price) return false;
         const total = price + cost(x, y, w, h, s);
         if (best && total >= best.price) return false;

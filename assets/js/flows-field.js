@@ -133,7 +133,7 @@
       t.rad[i] = rad[i];
       t.ring[i] = held || !has || (live && !(S.m.prem[i] > 0)) ? 1 : 0;
     }
-    t.halo = M.hush(S.spot, t.glow);
+    t.halo = M.hush(S.spot, t.glow, 36 * Math.max(1, 0.9 / (S.fit ? S.fit.s0 : 0.9)));
     return t;
   }
 
@@ -241,8 +241,8 @@
     S.goal = to;
     S.rects = boxes();
     const settle = () => {
-      const sizes = N.sectorSizes(S.inkX, S, S.small), v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), lit = S.sure ? S.sure.glow : null, hx = S.field.hub * S.spot.A * v.s, hy = S.field.hub * S.spot.B * v.s;
-      S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, [...rects, { x: v.toX(0) - hx, y: v.toY(0) - hy, w: hx * 2, h: hy * 2 }], lit, S.small);
+      const sizes = N.sectorSizes(S.inkX, S, S.small), v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), hx = S.field.hub * S.spot.A * v.s, hy = S.field.hub * S.spot.B * v.s;
+      S.sectorAt = M.sectorSpots(S.field, S.spot, v, sizes, [...rects, { x: v.toX(0) - hx, y: v.toY(0) - hy, w: hx * 2, h: hy * 2 }], S.small);
     };
     if (!from || !(ms > 0) || from.W !== to.W || from.H !== to.H) { S.fit = to; S.v = M.viewOf(S.fit, S.cam); settle(); wake(); return; }
     settle();
