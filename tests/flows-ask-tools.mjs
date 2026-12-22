@@ -60,7 +60,7 @@ const RELATIONS_OK = Object.freeze({ status: "ok", ticker: "SYX101", generatedAt
   partners: [["SYX202", 0.61], ["SYX303", 0.44], ["SYX404", 0.41], ["SYX505", 0.38], ["SYX606", 0.35], ["SYX707", 0.33], ["SYX808", 0.31]].map(([t, r]) => ({ t, r })),
   group: { size: 4, r: 0.55, sector: "Technology", members: ["SYX101", "SYX202", "SYX303", "SYX404"] } });
 const ALL = ["flagged", "moves", "screen", "reports", "relations", "neuron", "waterfall", "events", "ledger", "name", "vol", "smile", "gamma", "odds", "compare", "pair", "rank", "tide", "sectors", "board", "contract", "move", "define"];
-const PLANNED = ALL.filter((n) => n !== "contract" && n !== "define");
+const PLANNED = ALL.filter((n) => !["contract", "define", "pair"].includes(n));
 const NOW = Date.parse("2026-12-08T13:00:00Z");
 const MAC = (o) => ({ at: "2026-12-09T15:00:00.000Z", day: "2026-12-09", sd: 2, event: "Existing Home Sales", type: "report", tag: null, prev: null, prevRaw: null, forecast: null, forecastRaw: null, period: "November", ...o });
 const FDA = (o) => ({ t: "SYX101", drug: "Synthexol", ind: "Plaque psoriasis", cat: "PDUFA", st: "Phase 3", tgt: { from: "2026-12-10", to: "2026-12-10", p: "day", raw: "2026-12-10" }, mcap: 1e9, carded: true, ...o });
@@ -126,7 +126,7 @@ function leafBattery(M) {
     same(item.properties.name.enum, PLANNED.filter((n) => n !== "waterfall"), "a member's schema names every open lookup a plan can fill and not the Waterfall");
     same(M.planSchema(ALL).schema.properties.tools.items.properties.name.enum, PLANNED, "an owner's names the Waterfall too");
     same(M.OPEN_TOOLS, ALL.filter((n) => n !== "waterfall"), "the Waterfall is the one lookup not open to every member");
-    same(ALL.filter((n) => !PLANNED.includes(n)).sort(), ["contract", "define"], "a contract and a definition are read by the site alone: a plan has no strike and no term");
+    same(ALL.filter((n) => !PLANNED.includes(n)).sort(), ["contract", "define", "pair"], "a pair, a contract and a definition are read by the site alone: a plan has one ticker, no strike and no term");
     same(item.required.slice().sort(), Object.keys(item.properties).sort(), "a strict schema requires every field");
     same([s.schema.additionalProperties, item.additionalProperties, s.schema.properties.tools.maxItems], [false, false, M.ASK_TOOL.max], "no extra field, at most three lookups");
     same(item.properties.column.enum, Object.keys(MEASURES), "the columns are the site's own measures");
