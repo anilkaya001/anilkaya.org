@@ -408,7 +408,7 @@
     const seg = UI.segmented("Expiry", list.map((e) => ({ label: F.day(e.expiry), title: e.dte + " days" })), (k) => { i = k; KEPT.set("exp:" + x.card.ticker, list[k].expiry); paint(); }, i);
     const pic = h("div", { class: "lx-plot ls-world" }), top = h("div", { class: "ls-c" }), every = h("div", { class: "lx-plot ls-every" }), side = h("div", { class: "ls-c ls-wc" }, top, list.length > 2 ? h("section", { class: "ls-p ls-fill" }, h("header", { class: "ls-ph" }, h("h3", null, "Every expiry"), h("span", null, "one standard deviation, each world")), every) : null);
     const wide = list.map((e) => { const w = world(eng, e, FQ); return { e, q: w.sdQ, p: w.sdP }; });
-    const f = frame(m, { title: "Two worlds", say: "Options against the name\u2019s own history.", tools: seg, body: [pic, side] });
+    const f = frame(m, { title: "Two worlds", say: "Options against the name\u2019s own history. Quotes " + x.quotes.split(" \u00b7 ")[0] + ".", tools: seg, body: [pic, side] });
     function paint() {
       const w = world(eng, list[i], FQ), lv = levelsOf(x), rows = odds(w, lv), gap = w.sdP ? w.sdQ / w.sdP - 1 : null;
       top.replaceChildren(h("div", { class: "ls-figs" },

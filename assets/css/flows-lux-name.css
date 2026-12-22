@@ -148,7 +148,7 @@
 .flows-body[data-lux="1"] .ftg-foot { color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .ft-scrim { top: calc(var(--bar-h) + var(--ft-strip-h) + 6px); background: var(--lx-dim); }
 .flows-body[data-lux="1"] .ft-sheet { top: calc(var(--bar-h) + var(--ft-strip-h) + 10px); bottom: auto; gap: 6px; height: auto; max-height: calc(100dvh - var(--bar-h) - var(--ft-strip-h) - 22px); padding: 9px var(--lx-in) 14px; border-radius: var(--lx-r); corner-shape: superellipse(1.6); border-image: var(--gl-rim-pane-14, none); background: var(--lx-face), var(--surface-1); box-shadow: var(--d2-edge), 0 30px 80px var(--lx-void); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.flows-body[data-lux="1"] .ft-sheet-top { min-height: 30px; }
+.flows-body[data-lux="1"] .ft-sheet-top { min-height: 30px; overflow: visible; }
 .flows-body[data-lux="1"] .ft-sheet-h { gap: 2px; }
 .flows-body[data-lux="1"] .ft-sheet-tab { height: 28px; padding: 0 10px; border-radius: var(--lx-r-cell); color: var(--label-2); font: 400 13px / 1 var(--font-text); }
 .flows-body[data-lux="1"] .ft-sheet-tab:focus-visible { outline-offset: -2px; }

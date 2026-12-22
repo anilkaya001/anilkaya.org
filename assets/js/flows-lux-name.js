@@ -170,10 +170,10 @@
           lead: dense ? "Each line is one session of the past year, at 30 days." : "The box is the middle half of its own year at 30 days; the line is the whole year.", facts: [["Median", F.pct(box.median, 1)], ["Middle half", F.pct(box.q1, 1) + " to " + F.pct(box.q3, 1)], ["Lowest", F.pct(box.min, 1)], ["Highest", F.pct(box.max, 1)], ["Sessions", String(box.samples)]] } : near.length >= LEAST ? { ...span(near, iv), rug: near, k: 0.35 + 0.65 * far(place(near, iv)), note: placed(place(near, iv)), lead: "Each line is one of the card\u2019s last sessions.", ...spread(near, (q) => F.pct(q, 1)) } : {}) });
     }
 
-    const rv = realised(px, 21), rvNow = num(rv[rv.length - 1]);
+    const rv = realised(px, 21), rvNow = num(rv[rv.length - 1]), rvHeld = ok(X.rv) ? num(X.rv.cc21) : null;
     if (rvNow !== null && known(rv).length >= LEAST) {
       const r = place(rv, rvNow);
-      add("rv", { fig: F.pct(rvNow, 1), v: rvNow, k: 0.35 + 0.65 * far(r), ...span(rv, rvNow), rug: rv, note: placed(r), lead: "Each line is a 21-session window of this card\u2019s closes, annualised.", ...spread(rv, (v) => F.pct(v, 1)) });
+      add("rv", { fig: F.pct(rvHeld !== null && Math.abs(rvHeld - rvNow) < 0.002 ? rvHeld : rvNow, 1), v: rvNow, k: 0.35 + 0.65 * far(r), ...span(rv, rvNow), rug: rv, note: placed(r), lead: "Each line is a 21-session window of this card\u2019s closes, annualised.", ...spread(rv, (v) => F.pct(v, 1)) });
     }
 
     const V = (H && H.volume) || {}, on = daysOf(H), at = new Map(day.map((d, i) => [d, px[i]])), live = H && !H.off;
@@ -774,7 +774,7 @@
   let soon = 0;
   const ask = () => { cancelAnimationFrame(soon); soon = requestAnimationFrame(measure); };
   function say(t) { body = String(t || "").trim(); ask(); }
-  if (idEl && window.ResizeObserver) new ResizeObserver(ask).observe(idEl);
+  if (idEl && gap && window.ResizeObserver) { const o = new ResizeObserver(ask); o.observe(idEl); o.observe(gap); }
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 

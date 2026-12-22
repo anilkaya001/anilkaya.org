@@ -3346,7 +3346,7 @@
     const worn = sheet("bars");
     UI.defer("bars", { when: "now", el: box, label: "The price chart" }).then(() => worn).then(() => {
       if (BARS.host !== box || !box.isConnected) return;
-      try { BARS.api = window.FlowsUI.bars.mount(box, { ticker: card.ticker, held: null, bar: ctl, levels: [], top: 26 }); }
+      try { BARS.api = window.FlowsUI.bars.mount(box, { ticker: card.ticker, held: null, bar: ctl, levels: [], top: 26, onNone: (el) => UI.defer("wall", { when: "now", el, label: "The names" }).then(() => window.FlowsUI.luxWall.among(el, card.ticker)) }); }
       catch (e) { console.error("flows-ticker: chart mount failed", e); box.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140)); }
     });
   }
