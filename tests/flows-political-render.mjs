@@ -213,15 +213,15 @@ for (const size of ["d", "w", "m"]) eq(await moves(size), [], size + ": nothing 
 const HOLD = { trail: [{}, trail], first: [{}, first], newest: [{}, newest], asked: [{ hash: "#t=" + KEPT }, asked], unknown: [{ answer: () => UNTOLD }, unknown], failed: [{ answer: () => ({ httpStatus: 500, body: "{}" }) }, failed] };
 const PLANTS = [
   ["a streak that ends a fixed way after the trade", HOLD.trail, [["comet(svg, g, X(x[3]), X(x[4]), y, tall,", "comet(svg, g, X(x[3]), X(x[3]) + 40, y, tall,"]]],
-  ["a sale drawn as a purchase", HOLD.trail, [["y, tall, way > 0 ? \"up\" : \"down\",", "y, tall, way > 0 ? \"down\" : \"up\","]]],
+  ["a sale drawn as a purchase", HOLD.trail, [["y, tall, L.toneOf(way),", "y, tall, L.toneOf(-way),"]]],
   ["purchases under the line", HOLD.trail, [["const y = mid - way * (", "const y = mid + way * ("]]],
   ["the shade at the wrong end", HOLD.trail, [["x: f1(2 + (b - P.delay - a) / (b - a) * (w - 9)), y: 0,", "x: f1(2 + P.delay / (b - a) * (w - 9)), y: 0,"]]],
   ["the net drawn on a scale of its own", HOLD.trail, [["wide(v, S.top) * (c.w / 2 - 3)", "wide(v, Math.max(Math.abs(r.lo), Math.abs(r.hi))) * (c.w / 2 - 3)"]]],
   ["an open range coloured as if it were closed", HOLD.trail, [["(r.open || r.lo === null ? null : r.lo > 0", "(r.lo === null ? null : r.lo > 0"]]],
   ["the sentence given to the stock with the most filings", HOLD.trail, [["P.rows.reduce((a, r) => (!a || r.f > a.f ? r : a), null)", "P.rows[0]"]]],
   ["dates that are not stored said as none filed", HOLD.trail, [["r.read ? \"none filed in the window\" : \"its dates are not stored\"", "\"none filed in the window\""]]],
-  ["a range collapsed to its middle", HOLD.first, [["usd(lo - (lo % 1000 === 1 ? 1 : 0)) + \" to \" + usd(hi)", "usd((lo + hi) / 2)"]]],
-  ["an open range printed as a figure", HOLD.newest, [["\"over \" + usd(", "usd("]]],
+  ["a range collapsed to its middle", HOLD.first, [["edge(lo - (lo % 1000 === 1 ? 1 : 0)) + \" to \" + edge(hi)", "edge((lo + hi) / 2)"]]],
+  ["an open range printed as a figure", HOLD.newest, [["\"over \" + edge(", "edge("]]],
   ["the price a session early", HOLD.first, [["CAL.slice(Math.max(0, i + 1 - n), i + 1)", "CAL.slice(Math.max(0, i - n), i)"]]],
   ["days counted from the filing to the end", HOLD.first, [["const days = (x) => Math.round(at(x[4]) - at(x[3]))", "const days = (x) => Math.round(at(S.P.window.to) - at(x[3]))"]]],
   ["an address that is not read", HOLD.asked, [["S.P.rows.find((r) => r.t === asked) || ", ""]]],
