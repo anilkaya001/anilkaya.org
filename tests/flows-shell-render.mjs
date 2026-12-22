@@ -27,7 +27,8 @@ const press = async (page, sel, touch) => {
 
 const OVER = [
   { id: "the session's pill", on: "dwtm", at: "#fxFresh", pop: true, holds: /Newest read|Closed|Open|session/i },
-  { id: "the sky's three rules", on: "dwt", at: "#fxSkyB", pop: true, holds: /Net tide/ },
+  { id: "the light, from the session's pill", on: "dtm", at: "#fxFresh", pop: true, holds: /Net tide/ },
+  { id: "the sky's three rules", on: "w", at: "#fxSkyB", pop: true, holds: /Net tide/ },
   { id: "My list", on: "dwtm", at: '.fx-bar .fx-mem[data-member-open="list"]' },
   { id: "Since your last visit", on: "dwt", at: '.fx-bar .fx-mem[data-member-open="since"]' },
   { id: "the search", on: "dwt", at: "#fxSearch", find: true },

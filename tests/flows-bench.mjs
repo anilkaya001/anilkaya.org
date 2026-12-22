@@ -58,6 +58,11 @@ function faults(patch) {
     t(JSON.stringify(out.map((q) => q.o)) === JSON.stringify(order), "labels keep the order of their lines");
     const easy = was.every((q) => q.y >= top && q.y <= floor) && was.slice().sort((a, b) => a.y - b.y).every((q, j, all) => !j || q.y - all[j - 1].y >= gap);
     if (easy) t(out.every((q) => q.y === was.find((w) => w.o === q.o).y), "labels that do not touch are not moved");
+    const cost = (ys) => ys.reduce((a, y, j) => a + (y - was.find((w) => w.o === out[j].o).y) ** 2, 0), least = cost(out.map((q) => q.y));
+    for (let k = 0; k < 12 && n; k++) {
+      const from = Math.floor(n * r()), to = from + Math.floor((n - from) * r()), by = (r() - 0.5) * 4, ys = out.map((q, j) => (j >= from && j <= to ? q.y + by : q.y));
+      if (ys.every((y, j) => y >= top && y <= floor && (!j || y - ys[j - 1] >= gap))) t(cost(ys) >= least - 1e-6, "no other placing stands nearer to the lines");
+    }
   }
   for (let i = 0; i < 400; i++) {
     const v = Array.from({ length: 3 + Math.floor(20 * r()) }, () => (r() < 0.2 ? null : 5 + 100 * r())), base = v.find((x) => x !== null), out = B.rebase(v);
@@ -77,9 +82,10 @@ const PLANTS = [
   ["a step rounded up", [["m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10", "m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10"]]],
   ["the last tick lost", [["i * by <= hi + by * 1e-9", "i * by < hi - by * 0.5"]]],
   ["a tick at minus zero", [["at.push(i === 0 ? 0 : i * by)", "at.push(-0 + -(-i * by) * 1.0000001)"]]],
-  ["labels that overlap", [["t[i].y = Math.max(t[i].y, t[i - 1].y + gap);", "t[i].y = Math.max(t[i].y, t[i - 1].y + gap / 2);"]]],
-  ["labels that leave the box", [["if (t[t.length - 1].y > floor)", "if (false)"]]],
-  ["labels in the order they were given", [["const t = tags.slice().sort((a, b) => a.y - b.y || (a.o || 0) - (b.o || 0));", "const t = tags.slice();"]]],
+  ["labels that overlap", [["clampTo(z, top, last) + gap * i;", "clampTo(z, top, last) + gap / 2 * i;"]]],
+  ["labels that leave the box", [["clampTo(z, top, last) + gap * i;", "z + gap * i;"]]],
+  ["labels in the order they were given", [["const t = tags.slice().sort((a, b) => a.y - b.y || (a.o || 0) - (b.o || 0)),", "const t = tags.slice(),"]]],
+  ["labels pushed down from the first", [["[(a * m + b * n) / (m + n), m + n]", "[a, m + n]"]]],
   ["a gap rebased to minus one hundred per cent", [["(known(x) && b ? x / b - 1 : null)", "((x || 0) / b - 1)"]]],
   ["a line rebased on its last close", [["const b = v.find(known);", "const b = v.filter(known).pop();"]]],
   ["a uniform curve in place of the centripetal one", [["Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1e-3", "1"]]],

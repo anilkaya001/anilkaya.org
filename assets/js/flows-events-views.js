@@ -251,6 +251,47 @@
     }
     B.rest($("evReaM"), !past.length ? B.dated(day) : B.flow() ? past.length + " past reports" : "a dot is one of " + past.length + " past reports, the line their smoothed count; the lights reacted on " + B.dated(day));
     paintAfter(rows, day, past);
+    paintSplit();
+  }
+
+  const SECTOR = Object.freeze({ "Basic Materials": "Materials", "Communication Services": "Communication", "Consumer Cyclical": "Cyclical", "Consumer Defensive": "Defensive", "Financial Services": "Financials", Healthcare: "Health care", "Real Estate": "Real estate" }), LEAST = 24;
+  function splits() {
+    const all = K.pastRows(), whole = K.often(all), ims = all.map((q) => q.im).sort((a, b) => a - b), cut = [0.25, 0.5, 0.75].map((q) => ims[Math.floor(q * ims.length)]), at = (v) => F.pct(v, 1);
+    if (!whole || whole.n < 4 * LEAST) return null;
+    const by = (key) => { const m = new Map(); for (const q of all) { const k = key(q); if (k) m.set(k, (m.get(k) || []).concat(q)); } return m; };
+    const group = (band, list) => { const own = list.filter(([, q]) => q.length >= LEAST).map(([name, q]) => ({ key: band + name, name, ...K.often(q) })); return own.length > 1 ? [{ band, key: "=" + band }, ...own] : []; };
+    const years = [...by((q) => q.d.slice(0, 4))].sort((a, b) => (a[0] < b[0] ? 1 : -1)), sectors = [...by((q) => (q.sec ? SECTOR[q.sec] || q.sec : null))].sort((a, b) => b[1].filter((q) => q.ratio > 1).length / b[1].length - a[1].filter((q) => q.ratio > 1).length / a[1].length);
+    const sizes = ["under " + at(cut[0]), at(cut[0]) + " to " + at(cut[1]), at(cut[1]) + " to " + at(cut[2]), "over " + at(cut[2])].map((name, i) => [name, all.filter((q) => cut.filter((c) => q.im >= c).length === i)]);
+    const rows = [{ key: "all", name: "All of them", ...whole, whole: true }, ...group("By implied move", sizes), ...group("By direction", [["Moved up", all.filter((q) => q.v > 0)], ["Moved down", all.filter((q) => q.v < 0)]]), ...group("By year", years), ...group("By sector", sectors)];
+    return { rows, whole, told: rows.filter((r) => known(r.p) && !r.whole && (r.lo > whole.p || r.hi < whole.p)).length, of: rows.filter((r) => known(r.p) && !r.whole).length };
+  }
+  const splitSaid = (r) => (r.band ? r.band : r.name + ": " + r.k + " of " + r.n + " moved more than implied; 95% interval " + F.pct(r.lo, 0) + " to " + F.pct(r.hi, 0) + ", counted by " + r.names + " names");
+  let split = null, cutAt = null;
+  function paintSplit() {
+    const host = hostOf("evSpl" + "B");
+    if (!host || !B.WIDE.matches) return;
+    cutAt = splits();
+    if (!cutAt) { split = null; host.replaceChildren(); return B.absent(host, "Too few past reports are stored to split."); }
+    if (!split) split = T.table(host, {
+      label: "Share of past reports that moved more than implied, by group", key: (r) => r.key, fill: [22, 44], said: splitSaid,
+      cols: () => [
+        { k: "s", t: "Group", l: true, min: 116, w: "minmax(116px, 0.5fr)", f: (n, r) => put(n, r.name) },
+        { k: "n", t: "Reports", min: 48, f: (n, r) => put(n, F.int(r.n)) },
+        { k: "p", t: "Beat it", min: 44, f: (n, r) => put(n, F.pct(r.p, 0)) },
+        { k: "g", t: "95% interval; the line is all of them", min: 150, w: "minmax(150px, 1fr)", f(n, r, c) {
+          why(n, splitSaid(r));
+          box(n, c.w, c.h, [c.w, c.h, r.lo, r.hi, r.p, cutAt.whole.p].join("|"), (svg) => {
+            const X = (v) => 3 + clamp(v / 0.75, 0, 1) * (c.w - 6), y = Math.round(c.h / 2) + 0.5, told = !r.whole && (r.lo > cutAt.whole.p || r.hi < cutAt.whole.p);
+            s("path", { class: "lx-hair", d: `M0 ${y}H${c.w}` }, svg);
+            s("path", { class: "lx-ref", d: `M${Math.round(X(cutAt.whole.p)) + 0.5} 0V${c.h}` }, svg);
+            s("path", { d: `M${f1(X(r.lo))} ${y}H${f1(X(r.hi))}M${f1(X(r.lo))} ${y - 4}v8M${f1(X(r.hi))} ${y - 4}v8`, stroke: L.hue(told || r.whole ? "white" : "flat"), "stroke-width": 1.4, fill: "none" }, svg);
+            point(svg, X(r.p), y, { tone: "white", r: 2.8, k: told || r.whole ? 1 : 0 });
+          });
+        } },
+      ],
+    });
+    split.set(cutAt.rows);
+    B.rest($("evSplM"), cutAt.told ? cutAt.told + " of " + cutAt.of + " groups differ from the whole" : "no group can be told from the whole");
   }
 
   function pathCell(o) {
@@ -318,7 +359,9 @@
     B.json("/api/flows/closes?t=" + encodeURIComponent(names)).then((r) => { closes = r.body && r.body.names ? r.body : false; show(); });
   }
 
-  const tgtSaid = (g) => (!g ? null : g.p === "day" ? F.day(g.from) : g.p === "quarter" ? "Q" + (Math.floor((+g.from.slice(5, 7) - 1) / 3) + 1) + " " + g.from.slice(0, 4) : g.p === "half" ? (+g.from.slice(5, 7) < 7 ? "H1 " : "H2 ") + g.from.slice(0, 4) : F.day(g.from) + " to " + F.day(g.to));
+  const whole = (g) => g.from.slice(8) === "01" && new Date(Date.parse(g.to + "T00:00:00Z") + 864e5).getUTCDate() === 1, mon = (d) => F.day(d).slice(0, 3);
+  const tgtSaid = (g) => (!g ? null : g.p === "day" ? F.day(g.from) : g.p === "quarter" ? "Q" + (Math.floor((+g.from.slice(5, 7) - 1) / 3) + 1) + " " + g.from.slice(0, 4) : g.p === "half" ? (+g.from.slice(5, 7) < 7 ? "H1 " : "H2 ") + g.from.slice(0, 4) : whole(g) ? (g.from.slice(0, 7) === g.to.slice(0, 7) ? mon(g.from) + " " + g.from.slice(0, 4) : mon(g.from) + " to " + mon(g.to)) : F.day(g.from) + " to " + F.day(g.to));
+  const whenWide = () => Math.max(58, ...S.model.fda.map((r) => Math.ceil((tgtSaid(r.tgt) || "").length * 6.2)));
   const DAY = 864e5, atDay = (d) => Date.parse(d + "T00:00:00Z") / DAY;
   const horizon = () => { const E = S.events, a = atDay(E.sessionDate), n = (E.fda && E.fda.horizonDays) || 120; return { a, n, x: (w) => (d) => clamp((d - a) / n, 0, 1) * (w - 6) + 3 }; };
   function monthsOf(z) { const out = [], d = new Date((z.a + 1) * DAY); d.setUTCDate(1); for (let i = 0; i < 8; i++) { d.setUTCMonth(d.getUTCMonth() + 1); const t = d.getTime() / DAY; if (t >= z.a + z.n) break; out.push([t, F.day(new Date(t * DAY).toISOString().slice(0, 10)).slice(0, 3)]); } return out; }
@@ -342,11 +385,11 @@
   const fdaCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
     nameOf({ min: 88, firm: false }),
     { k: "u", t: "What", l: true, min: 104, w: "minmax(104px, 1fr)", f: B.stacked((r) => ({ a: r.kind, b: r.drug || r.ind })) },
-    { k: "d", t: "When", min: 58, f: (n, r) => put(n, tgtSaid(r.tgt)) },
+    { k: "d", t: "When", min: whenWide(), f: (n, r) => put(n, tgtSaid(r.tgt)) },
     windowCell({ min: 70, w: "minmax(70px, 0.7fr)", p: 1 }),
   ] : [
     nameOf({ min: w < 560 ? 72 : 120, fr: 1, firm: w >= 560 }),
-    { k: "d", t: "When", l: true, min: 58, f: (n, r) => put(n, tgtSaid(r.tgt)) },
+    { k: "d", t: "When", l: true, min: whenWide(), f: (n, r) => put(n, tgtSaid(r.tgt)) },
     { k: "c", t: "What", l: true, min: 112, f: (n, r) => { n.classList.add("bx-cut"); put(n, r.kind); why(n, r.st && r.st !== "Unknown" ? r.st.replace(/\s+/g, " ") : null); } },
     windowCell(),
     { k: "u", t: "Drug", l: true, min: 90, w: "minmax(90px, 0.8fr)", p: 1, f: (n, r) => { n.classList.add("bx-cut"); put(n, r.drug); why(n, [r.drug, r.ind].filter(Boolean).join(", ") || null); } },

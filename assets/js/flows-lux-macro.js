@@ -17,11 +17,16 @@
   }
 
   function spread(tags, gap, top, floor) {
-    const t = tags.slice().sort((a, b) => a.y - b.y || (a.o || 0) - (b.o || 0));
-    if (!t.length) return t;
-    t[0].y = Math.max(top, t[0].y);
-    for (let i = 1; i < t.length; i++) t[i].y = Math.max(t[i].y, t[i - 1].y + gap);
-    if (t[t.length - 1].y > floor) for (let i = t.length - 1; i >= 0; i--) t[i].y = Math.min(t[i].y, floor - gap * (t.length - 1 - i));
+    const t = tags.slice().sort((a, b) => a.y - b.y || (a.o || 0) - (b.o || 0)), last = Math.max(top, floor - gap * (t.length - 1)), pools = [];
+    t.forEach((q, i) => {
+      pools.push([q.y - gap * i, 1]);
+      for (let k = pools.length - 1; k > 0 && pools[k - 1][0] > pools[k][0]; k--) {
+        const [a, m] = pools[k - 1], [b, n] = pools[k];
+        pools.splice(k - 1, 2, [(a * m + b * n) / (m + n), m + n]);
+      }
+    });
+    let i = 0;
+    for (const [z, n] of pools) for (let k = 0; k < n; k++, i++) if (n > 1 || z < top || z > last) t[i].y = clampTo(z, top, last) + gap * i;
     return t;
   }
 

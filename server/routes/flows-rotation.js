@@ -60,7 +60,7 @@ export function flowsRotationRows(deps) {
 
   const rotation = async ({ env, ctx, session }) => {
     if (!rotationOpen(env, isOwner(env, session && session.username))) throw HttpError.of("rotation_off");
-    const key = internalKey("rotation", "plane");
+    const key = internalKey("rotation", "plane/" + ROTATION_BODY);
     const hit = await edgeCache.get(key);
     if (hit) return new Response(hit.body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Rotation-Cache": "hit" } });
     const stored = await store.readMany(env, [...ROTATION_FUNDS.map((f) => "card:" + f.t), ROTATION_FLOW_KEY]);
