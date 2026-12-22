@@ -199,7 +199,7 @@ export function chooseRate({ parity = null, treasury = null } = {}) {
   return { r: ENGINE_LINES.RATE_FALLBACK, method: "constant", n: 0 };
 }
 
-export function buildSlices(expiries, { spot, asOfMs, rate, event = null, curve = null } = {}) {
+export function buildSlices(expiries, { spot, asOfMs, rate, event = null, curve = null, exercise = null } = {}) {
   const L = QUANT_CARD_LINES;
   const asOfDay = etDayOf(asOfMs);
   const eligible = (expiries || [])
@@ -209,15 +209,16 @@ export function buildSlices(expiries, { spot, asOfMs, rate, event = null, curve 
     .slice(0, L.MAX_EXPIRIES);
   const firstAfter = event && event.date ? (eligible.find((e) => e.expiry >= event.date) || null) : null;
   const built = [];
-  let prev = null;
+  let prev = null, first = null;
   for (const e of eligible) {
     const ex = buildExpiry({
-      expiry: e.expiry, rows: e.rows, spot, asOfMs, rate, prev,
+      expiry: e.expiry, rows: e.rows, spot, asOfMs, rate, prev, first, exercise,
       event: firstAfter && firstAfter.expiry === e.expiry ? { firstAfter: true, sigmaD: null } : null,
     });
     if (!ex) continue;
     built.push(ex);
     prev = ex.slice;
+    first = first || ex;
   }
   const settled = settleExpiries(built, { curve });
   return { built: settled.list, input: eligible, surface: settled.surface };
@@ -596,7 +597,7 @@ export function runCardEngine(input) {
     rateMethod: input.rate && typeof input.rate.method === "string" ? input.rate.method : "fallback",
     expiries: input.expiries, facts: factMap(input.facts), state: engineState(input.state), pLaw: input.pLaw || null,
     levels: input.levels || null, event: input.event || null, stale: !!input.stale, curves: false,
-    topFamilies: input.topFamilies, fits: !!input.fits, rank: input.rank, curve: input.curve,
+    topFamilies: input.topFamilies, fits: !!input.fits, rank: input.rank, curve: input.curve, exercise: input.exercise,
   });
   const block = compactEngine(out, {
     atr: input.atr, rate: input.rate, facts: input.facts, state: engineState(input.state), levels: input.levels,

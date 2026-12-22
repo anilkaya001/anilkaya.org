@@ -9,6 +9,7 @@ import * as QP from "../../flows-quant-pipeline.mjs";
 import { attachVol, coneThinOf } from "../../flows-legs/vol.mjs";
 import { runDispersion } from "../../flows-legs/dispersion.mjs";
 import { countShares, curveLine, curveMode, emptyShares, shareSummary } from "../../flows-legs/curves.mjs";
+import { exerciseLine } from "../../flows-legs/exercise.mjs";
 import { DRY_RUN } from "../flags.mjs";
 import { DEADLINE_MS, IV_RANK_PARAMS } from "../vendor-params.mjs";
 import { foldCardOutcomes, poolWidth, runPooled, stats, uw } from "../vendor.mjs";
@@ -330,6 +331,7 @@ export async function runCards(ctx) {
       (quantStats.failed ? `, ${quantStats.failed} failed` : "") + `; largest card ${(big / 1024).toFixed(1)}KB`);
     const shares = shareSummary(quantStats.shares);
     console.log(curveLine(process.env.FLOWS_CURVE, shares));
+    console.log(exerciseLine(process.env.FLOWS_EXERCISE));
     if (curveMode(process.env.FLOWS_CURVE) === "on") ctx.curves = shares;
   }
   if (quantStats.built) {

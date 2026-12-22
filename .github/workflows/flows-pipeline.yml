@@ -110,6 +110,7 @@ jobs:
           FLOWS_FLOWLAB_ANALYTICS: ${{ vars.FLOWS_FLOWLAB_ANALYTICS || 'on' }}
           FLOWS_PRECLOSE: ${{ vars.FLOWS_PRECLOSE || 'cards' }}
           FLOWS_CURVE: ${{ vars.FLOWS_CURVE || 'on' }}
+          FLOWS_EXERCISE: ${{ vars.FLOWS_EXERCISE || 'on' }}
           FLOWS_UW_PLAN: advanced
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/flows-pipeline.mjs

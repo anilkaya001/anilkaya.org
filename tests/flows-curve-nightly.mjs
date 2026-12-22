@@ -6,7 +6,7 @@ import { ROOT, closure } from "./lib/source-scan.mjs";
 
 const CURVES = "scripts/flows-legs/curves.mjs", PIPE = "scripts/flows-quant-pipeline.mjs";
 const ROOTS = [CURVES, PIPE, "shared/flows-quant-card.js", "shared/flows-quant-bands.js", "shared/flows-quant-time.js"];
-const SOLVERS = ["shared/flows-quant-qp.js", "shared/flows-quant-curve-fit.js", "shared/flows-quant-curve-chain.js", CURVES];
+const SOLVERS = ["shared/flows-quant-qp.js", "shared/flows-quant-curve-fit.js", "shared/flows-quant-curve-chain.js", "shared/flows-quant-exercise.js", CURVES, "scripts/flows-legs/exercise.mjs"];
 const FIX = JSON.parse(readFileSync(new URL("./fixtures-curve.json", import.meta.url), "utf8"));
 const NIGHT = { SYA103: { from: "2026-11-03", spot: 600 }, SYA101: { from: "2026-11-03", spot: 250 } };
 const RATE = { r: 0.04, method: "given", n: 1 }, STATE = { state: "trending", direction: "bullish", g: 3 };
@@ -89,7 +89,7 @@ function battery(M, stopAtFirst = false) {
 }
 
 const text = (file) => readFileSync(path.join(ROOT, file), "utf8");
-const switched = (yml) => /^\s{10}FLOWS_CURVE: \$\{\{ vars\.FLOWS_CURVE \|\| 'on' \}\}$/m.test(yml);
+const switched = (yml, word = "FLOWS_CURVE") => yml.split("\n").includes(`          ${word}: \${{ vars.${word} || 'on' }}`);
 const kept = (files) => files.filter((f) => SOLVERS.includes(f));
 
 const loadFresh = (plants, salt) => loadLinked(ROOTS, { [CURVES]: [], ...plants }, salt);
@@ -99,6 +99,7 @@ assert.deepEqual(battery(await loadFresh({ [PIPE]: [] }, 900)), [], "an unchange
 const hold = (pass, name) => { assert.ok(pass, name); rules++; };
 const workflow = text(".github/workflows/flows-pipeline.yml");
 hold(switched(workflow), "the workflow turns it on, and a repository variable turns it off");
+hold(switched(workflow, "FLOWS_EXERCISE") && !switched(workflow.replace("vars.FLOWS_EXERCISE || 'on'", "vars.FLOWS_EXERCISE || 'off'"), "FLOWS_EXERCISE"), "and so it does the reading of American quotes, by a word of its own");
 hold(!switched(workflow.replace("vars.FLOWS_CURVE || 'on'", "vars.FLOWS_CURVE || 'off'")) && !switched(workflow.replace(/^.*FLOWS_CURVE:.*\n/m, "")), "PLANTED: a workflow that leaves it off, or out, is caught");
 const worker = closure("worker.js"), night0 = closure("scripts/flows-pipeline.mjs");
 hold(kept(worker).length === 0 && worker.includes("shared/flows-quant-engine.js"), "NO REQUEST OF THE WORKER CAN REACH THE SOLVER: it is the nightly's alone");
@@ -108,7 +109,7 @@ for (const [entry, bundle] of [["shared/flows-quant-browser.js", "flows-quant.bu
 const PLANTS = [
   ["any word but off turns it on", { [CURVES]: [["value.trim().toLowerCase() === \"on\" ? \"on\" : \"off\"", "value.trim().toLowerCase() !== \"off\" ? \"on\" : \"off\""]] }],
   ["the switch not read", { [CURVES]: [["(curveMode(mode) === \"on\" ? KEEPER.chain : null)", "(curveMode(mode) === \"on\" ? KEEPER.chain : KEEPER.chain)"]] }],
-  ["the facts read from the slices", { [PIPE]: [["rate: rate.r, event, curve: curveSolver(process.env.FLOWS_CURVE) });", "rate: rate.r, event });"]] }],
+  ["the facts read from the slices", { [PIPE]: [["rate: rate.r, event, curve: curveSolver(process.env.FLOWS_CURVE), exercise:", "rate: rate.r, event, exercise:"]] }],
   ["the structures priced on the slices", { [PIPE]: [["rank: rankModeOf(process.env.FLOWS_RANK), curve: curveSolver(process.env.FLOWS_CURVE),", "rank: rankModeOf(process.env.FLOWS_RANK),"]] }],
   ["each fit solves again", { [CURVES]: [["      held.set(key, got);\n", ""]] }],
   ["a chain known without its bids", { [CURVES]: [["quoted(p.iv), quoted(p.ivBid), quoted(p.ivAsk)", "quoted(p.iv), quoted(p.ivAsk)"]] }],

@@ -10,6 +10,7 @@ import { median } from "../shared/flows-stats.js";
 import { skewMetrics } from "../shared/flows-quant-smile.js";
 import { closeUtcMs, isSession, parseDay, isoDay } from "../shared/flows-quant-time.js";
 import { curveSolver } from "./flows-legs/curves.mjs";
+import { exerciseSolver } from "./flows-legs/exercise.mjs";
 
 export const PARITY_SYMBOLS = QUANT_CARD_LINES.PARITY_SYMBOLS;
 
@@ -163,7 +164,7 @@ export function preparePass({ rowsByTicker, sessionDate, rate, spotOf, atrOf, ex
     const chain = chainRowsByExpiry(rowsByTicker.get(ticker), { ticker, sessionDate });
     if (!chain.expiries.length) continue;
     const event = eventOf(ticker);
-    const { built, input } = buildSlices(chain.expiries, { spot, asOfMs, rate: rate.r, event, curve: curveSolver(process.env.FLOWS_CURVE) });
+    const { built, input } = buildSlices(chain.expiries, { spot, asOfMs, rate: rate.r, event, curve: curveSolver(process.env.FLOWS_CURVE), exercise: exerciseSolver(process.env.FLOWS_EXERCISE, ticker) });
     if (!built.length) continue;
     const book = openInterestGammaBook(expiriesOf(ticker) || [], { asOf: sessionDate });
     const zero = zeroGammaOf(built, { spot, atr: atrOf(ticker), vendorGross: vendorGrossPer1pct(book.gross, spot, gammaUnit) });
@@ -205,7 +206,7 @@ export function engineBlock({ ticker, sessionDate, spot, atr, card, prep, rate, 
   return runCardEngine({
     ticker, asOfMs: prep.asOfMs, spot, rate, expiries: prep.input, facts, state, pLaw: law, levels,
     event: engineEvent(event, jump, facts), zeroGamma: prep.zero ? { px: prep.zero.px, count: prep.zero.count, coverage: prep.zero.coverage, g: prep.zero.g } : null,
-    atr, stale: false, rank: rankModeOf(process.env.FLOWS_RANK), curve: curveSolver(process.env.FLOWS_CURVE),
+    atr, stale: false, rank: rankModeOf(process.env.FLOWS_RANK), curve: curveSolver(process.env.FLOWS_CURVE), exercise: exerciseSolver(process.env.FLOWS_EXERCISE, ticker),
   });
 }
 

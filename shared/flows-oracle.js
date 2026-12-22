@@ -102,7 +102,7 @@ function callFrom(s, block, ctx) {
   const verdict = VERDICT_OF_SIDE[sideKey];
   const action = ACTION_OF_SIDE[sideKey];
   if (!verdict || !(edge > 0)) return { skip: "no-edge" };
-  const fairPrice = l.model + l.side * edge / LOT;
+  const fairPrice = l.model - (l.eep > 0 ? l.eep : 0) + l.side * edge / LOT;
   const fairIv = impliedVolB76(ex.forward.F, ex.forward.D, l.k, ex.T, fairPrice, l.type, l.iv);
   if (!fin(fairIv)) return { skip: "fair-iv" };
   const edgeVol = l.iv - fairIv;

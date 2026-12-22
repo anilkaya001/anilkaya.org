@@ -1,4 +1,4 @@
-import { black76, impliedVolB76, bsmGreeks, forwardOf, parityForward, touchProbability } from "./flows-quant-bs.js";
+import { asEuropean, black76, impliedVolB76, bsmGreeks, forwardOf, parityForward, touchProbability } from "./flows-quant-bs.js";
 import { asSlice, sliceVolK, sliceTotalVariance, sliceSkewSlope, prepareQuotes, fitSlice, skewMetrics, shapeOf, storedParams } from "./flows-quant-smile.js";
 import {
   lawFromSlice, lawLognormal, lawBinned, lawPdf, lawHinge, lawMean, lawQuantile, lawProb,
@@ -564,12 +564,12 @@ function priceCandidate(cand, ctx) {
     const qt = e.quoteOf(l.type, l.K);
     const k = Math.log(l.K / e.slice.F);
     const iv = sliceVolK(e.slice, k);
-    const model = black76(e.slice.F, e.slice.D, l.K, iv, T, l.type);
+    const model = black76(e.slice.F, e.slice.D, l.K, iv, T, l.type) + (qt ? qt.eep : 0);
     const dSigmaDS = -sliceSkewSlope(e.slice, k) / S;
     return {
       ...l, T, expiry: e.expiry, sym: qt ? qt.sym : null, bid: qt ? qt.bid : null, ask: qt ? qt.ask : null,
       mid: qt ? (qt.bid + qt.ask) / 2 : null, model, iv, ivBid: qt ? qt.ivBid : null, ivAsk: qt ? qt.ivAsk : null,
-      delta: forwardDeltaOnSlice(e.slice, l.K, l.type), oi: qt ? qt.oi : null, vol: qt ? qt.volume : null,
+      delta: forwardDeltaOnSlice(e.slice, l.K, l.type), oi: qt ? qt.oi : null, vol: qt ? qt.volume : null, eep: qt ? qt.eep : 0,
       spreadRel: qt && qt.bid > 0 ? (qt.ask - qt.bid) / ((qt.bid + qt.ask) / 2) : null, dSigmaDS,
       gate: legGate(qt, l.side),
     };
@@ -580,7 +580,7 @@ function priceCandidate(cand, ctx) {
   const natural = sum((l) => (l.side > 0 ? l.ask : l.bid));
   const fill = mid + ENGINE_LINES.FILL_SHARE * (natural - mid);
   const cost = cand.basis === "mid" ? mid : cand.basis === "natural" ? natural : fill;
-  const model = sum((l) => l.model);
+  const model = sum((l) => l.model), early = sum((l) => l.eep || 0);
   const Ts = [...new Set(legs.filter((l) => l.type !== "S").map((l) => l.T))].sort((a, b) => a - b);
   const multi = Ts.length > 1;
   const front = ctx.expiries.get(legs.filter((l) => l.type !== "S").sort((a, b) => a.T - b.T)[0].expiry);
@@ -603,11 +603,11 @@ function priceCandidate(cand, ctx) {
     eQ = lawIntegrate(qLaw, fn, brk);
     ePs = [laws.main, ...laws.alts].map((law) => (law ? lawIntegrate(law, fn, brk) : null));
   }
-  const evQ = (D * eQ - cost) * LOT;
-  const evPs = ePs.map((e) => (e === null ? null : (D * e - cost) * LOT));
+  const evQ = (D * eQ - cost + early) * LOT;
+  const evPs = ePs.map((e) => (e === null ? null : (D * e - cost + early) * LOT));
   const evP = evPs[0];
   const edges = ePs.map((e) => (e === null ? null : D * (e - eQ) * LOT));
-  const pNatural = ePs[0] === null ? null : (D * ePs[0] - natural) * LOT;
+  const pNatural = ePs[0] === null ? null : (D * ePs[0] - natural + early) * LOT;
   const pBandVals = evPs.filter((v) => v !== null);
   const popQ = lawIntervalsProb(qLaw, prof.profitIntervals);
   const popP = laws.main ? lawIntervalsProb(laws.main, prof.profitIntervals) : null;
@@ -651,7 +651,7 @@ function priceCandidate(cand, ctx) {
     family: cand.family, risk: fam.risk, dir: cand.dir || fam.dir, expiry: exp.expiry, dte: exp.dte, sessions: exp.sessions, hSessions: rp(exp.hSessions), T: rv(exp.T),
     legs: legs.map((l) => ({
       sym: l.sym || null, type: l.type, k: l.type === "S" ? null : l.K, expiry: l.expiry, side: l.side, qty: l.qty,
-      bid: rp(l.bid), ask: rp(l.ask), mid: rp(l.mid), model: rp(l.model), iv: l.type === "S" ? null : rv(l.iv),
+      bid: rp(l.bid), ask: rp(l.ask), mid: rp(l.mid), model: rp(l.model), ...(l.eep > 0 ? { eep: rp(l.eep) } : {}), iv: l.type === "S" ? null : rv(l.iv),
       ivBid: rv(l.ivBid), ivAsk: rv(l.ivAsk), delta: l.type === "S" ? 1 : rpr(l.delta), oi: fin(l.oi) ? l.oi : null,
       vol: fin(l.vol) ? l.vol : null, spreadRel: rpr(l.spreadRel),
       intrinsic: l.type === "S" ? null : rp(Math.max(0, l.type === "C" ? S - l.K : l.K - S)),
@@ -763,19 +763,19 @@ export function buildExpiry(input) {
   const r0 = fin(rate) ? rate : ENGINE_LINES.RATE_FALLBACK;
   const rateMethod = typeof input.rateMethod === "string" ? input.rateMethod : fin(rate) ? "given" : "fallback";
   const sigmaSeed = seedVol(clean, S);
-  const pin = parityInput(clean, S, T);
-  let fwd = parityForward({ ...pin, sigmaSeed, D: Math.exp(-r0 * T) });
-  if (!fwd) {
+  const forward = (list) => {
     const carry = fin(input.q) ? input.q : 0;
-    fwd = { F: forwardOf(S, r0, carry, T), D: Math.exp(-r0 * T), r: r0, q: carry, pairs: 0, method: "rate-only", carry: fin(input.q) ? "card" : "none" };
-  }
-  fwd = { ...fwd, rateMethod };
-  const prepared = prepareQuotes({ F: fwd.F, D: fwd.D, T, rows: clean });
+    return parityForward({ ...parityInput(list.map(asEuropean), S, T), sigmaSeed, D: Math.exp(-r0 * T) })
+      || { F: forwardOf(S, r0, carry, T), D: Math.exp(-r0 * T), r: r0, q: carry, pairs: 0, method: "rate-only", carry: fin(input.q) ? "card" : "none" };
+  };
+  const traded = typeof input.exercise === "function" ? input.exercise(clean, { S, T, r: r0, forward, first: input.first || null }) : clean;
+  const fwd = { ...forward(traded), rateMethod };
+  const prepared = prepareQuotes({ F: fwd.F, D: fwd.D, T, rows: traded.map(asEuropean) });
   const slice = fitSlice({ F: fwd.F, D: fwd.D, T, points: prepared.points, prev: prev || null, event: input.event || null });
   if (!slice) return null;
   return expiryFromFit({
     expiry, T, dte: calendarDays(asOfDay, expiry), sessions: sessionsBetween(asOfDay, expiry), hSessions: remainingSessions(asOfMs, expiry),
-    monthly: isMonthly(expiry), forward: fwd, slice, points: prepared.points, rows: clean, firstAfter: !!(input.event && input.event.firstAfter),
+    monthly: isMonthly(expiry), forward: fwd, slice, points: prepared.points, rows: traded, firstAfter: !!(input.event && input.event.firstAfter),
   });
 }
 
@@ -879,7 +879,8 @@ export function expiryFromFit(input) {
       let q = null;
       if (row) {
         const iv = (price) => (fin(price) && price > 0 ? impliedFromSlice(slice, K, type, price) : null);
-        q = { bid: row.bid, ask: row.ask, oi: row.oi, volume: row.volume, sym: row.sym || null, ivBid: iv(row.bid), ivAsk: iv(row.ask) };
+        const held = asEuropean(row);
+        q = { bid: row.bid, ask: row.ask, oi: row.oi, volume: row.volume, sym: row.sym || null, ivBid: iv(held.bid), ivAsk: iv(held.ask), eep: row.eep > 0 ? row.eep : 0 };
       }
       quoteCache.set(key, q);
       return q;
@@ -1059,18 +1060,19 @@ export function runEngine(input) {
   const S = input.spot;
   const evIn = input.event && input.event.date ? input.event : null;
   let list = [];
-  let prev = null;
+  let prev = null, first = null;
   const raw = (input.expiries || []).filter((e) => e && typeof e.expiry === "string").slice().sort((a, b) => (a.expiry < b.expiry ? -1 : a.expiry > b.expiry ? 1 : 0));
   let firstAfter = null;
   if (evIn) firstAfter = raw.find((e) => e.expiry >= evIn.date) || null;
   for (const e of raw) {
     const ex = buildExpiry({
-      expiry: e.expiry, rows: e.rows, spot: S, asOfMs, rate: input.rate, rateMethod: input.rateMethod, q: cardCarry(input.facts), prev,
+      expiry: e.expiry, rows: e.rows, spot: S, asOfMs, rate: input.rate, rateMethod: input.rateMethod, q: cardCarry(input.facts), prev, first, exercise: input.exercise,
       event: evIn && firstAfter && firstAfter.expiry === e.expiry ? { firstAfter: true, sigmaD: null } : null,
     });
     if (!ex) continue;
     list.push(ex);
     prev = ex.slice;
+    first = first || ex;
   }
   const settled = settleExpiries(list, { curve: input.curve });
   list = settled.list;
