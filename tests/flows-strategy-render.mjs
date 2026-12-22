@@ -71,10 +71,11 @@ for (const [name, from, to] of PURE_PLANTS) { ok(PIC.split(from).length === 2, "
 
 const night = nightWorld(), rowsOf = night.body.rows, by = new Map(rowsOf.map((r) => [r.t, r])), LEAD = rowsOf[0].t;
 const usd = (v) => (Math.abs(v) >= 1e5 ? null : (v < 0 ? MINUS : v > 0 ? "+" : "") + (v !== 0 && Math.round(Math.abs(v)) === 0 ? "<$1" : "$" + Math.round(Math.abs(v)).toLocaleString("en-US")));
-const cash = (v) => (Math.abs(v) < 10 ? "$" + Math.abs(v).toFixed(2) : "$" + Math.abs(Math.round(v)).toLocaleString("en-US"));
+const cash = (v) => (Math.abs(v) < 10 ? "$" + Math.abs(v).toFixed(2) : "$" + Math.round(Math.abs(v)).toLocaleString("en-US"));
+const perDollar = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + (v !== 0 && Math.abs(v) < 0.005 ? "<$0.01" : "$" + Math.abs(v).toFixed(2));
 const NAME = { "long-call": "long call", "put-debit-spread": "put debit spread", "iron-condor": "iron condor", "long-calendar": "calendar", "short-put": "short put", "covered-call": "covered call" };
-const sentence = (r) => r.t + " " + NAME[r.id] + (r.ev === null ? (r.cost < 0 ? " pays " : " costs ") + "$" + Math.abs(Math.round(r.cost * LOT)).toLocaleString("en-US") + " a lot at the fill." : " averages " + usd(r.ev) + " a lot, within " + usd(r.lo) + " to " + usd(r.hi) + ".");
-const wantFacts = (r) => [[r.cost < 0 ? "Pays you" : "Costs", cash(r.cost * LOT)], ["Most it makes", r.pu ? "no cap" : usd(r.mp)], ["Most it loses", r.lu ? "no floor" : usd(r.ml)], ["Per dollar at risk", r.score === null ? DASH : (r.score < 0 ? MINUS : "+") + "$" + Math.abs(r.score).toFixed(2)], ["Grade", r.g + " of 3"]];
+const sentence = (r) => r.t + " " + NAME[r.id] + (r.ev === null ? (r.cost < 0 ? " pays " : " costs ") + "$" + Math.round(Math.abs(r.cost * LOT)).toLocaleString("en-US") + " a lot at the fill." : " averages " + usd(r.ev) + " a lot, within " + usd(r.lo) + " to " + usd(r.hi) + ".");
+const wantFacts = (r) => [[r.cost < 0 ? "Pays you" : "Costs", cash(r.cost * LOT)], ["Most it makes", r.pu ? "no cap" : usd(r.mp)], ["Most it loses", r.lu ? "no floor" : usd(r.ml)], ["Per dollar at risk", r.score === null ? DASH : perDollar(r.score)], ["Grade", r.g + " of 3"]];
 const chance = (v) => Math.round(v * 100) + "%";
 
 const TAPS = [["if (!el.scene) el.scene = PS.scene(", "if (!el.scene) el.scene = window.__scene = PS.scene("], ["    el.scene.set(d);", "    window.__d = d; el.scene.set(d);"]];
@@ -136,7 +137,7 @@ async function nightBlock(o, P, same) {
   same([await txt(page, "sgSay"), await facts(page)], [sentence(rowsOf[0]), wantFacts(rowsOf[0])], "the first line and its figures are the stored ones");
   same(await txt(page, "sgStamp"), "Session Aug 24, priced 01:00 TRT", "the session and the time of the quotes");
   const rows = await table(page);
-  same(rows.map((r) => [r.t, r.st.toLowerCase(), r.x, r.c, r.p, r.ev, r.band, r.g]), rowsOf.map((r) => [r.t, NAME[r.id], "Sep 18", r.cost < 0 ? "pays " + cash(r.cost * LOT) : cash(r.cost * LOT), chance(r.p === null ? r.q : r.p), r.ev === null ? DASH : usd(r.ev), r.score === null ? DASH : (r.score < 0 ? MINUS : "+") + "$" + Math.abs(r.score).toFixed(2), r.g + " of 3"]), "the ideas stand in the stated order with the body's figures");
+  same(rows.map((r) => [r.t, r.st.toLowerCase(), r.x, r.c, r.p, r.ev, r.band, r.g]), rowsOf.map((r) => [r.t, NAME[r.id], "Sep 18", r.cost < 0 ? "pays " + cash(r.cost * LOT) : cash(r.cost * LOT), chance(r.p === null ? r.q : r.p), r.ev === null ? DASH : usd(r.ev), r.score === null ? DASH : perDollar(r.score), r.g + " of 3"]), "the ideas stand in the stated order with the body's figures");
   P(rows.every((r) => r.drawn) && rows.filter((r) => r.on).map((r) => r.t).join() === LEAD, "each with its payoff in small, the chosen one marked");
   P((await txt(page, "sgPickM")) === PAYOFFS_RULE, "under the rule that orders them");
   for (const r of rowsOf) {
@@ -152,7 +153,7 @@ async function nightBlock(o, P, same) {
     same([d.spot, d.be.length, d.rings], [r.px, r.be.filter((b) => b >= d.lo && b <= d.hi).length, d.be.length], tag + ": the price now and a ring at each breakeven");
     const w = r.p === null ? r.q : r.p;
     same([d.win, d.lose], [[chance(w)], [100 - Math.round(w * 100) + "%"]], tag + ": the two corners hold the chance of profit and the rest");
-    P(d.under.some((t) => (r.p === null ? /by the options' odds/ : new RegExp("options say " + chance(r.q))).test(t)), tag + ": with the options' own chance beside it: " + d.under.join(" | "));
+    P(d.under.some((t) => (r.p === null ? /market-implied/ : new RegExp("options say " + chance(r.q))).test(t)), tag + ": with the options' own chance beside it: " + d.under.join(" | "));
     const left = r.id.startsWith("put") || r.id === "short-put" ? r.id !== "short-put" : r.id === "covered-call" ? false : false;
     same(d.winSide, left ? "start" : "end", tag + ": the gain on the side it lies");
     if (r.p === null) { P(d.pile.lights.length === 0 && d.q > 100, tag + ": with no model no light is drawn, only what options priced"); }
@@ -270,7 +271,7 @@ function priced(family, expiry, legs, basis) {
 }
 const legsRead = (page) => page.evaluate(() => Array.from(document.querySelectorAll(".sg-leg"), (r) => [r.querySelector(".sg-side").textContent, r.querySelector(".sg-step b").textContent, r.querySelector(".sg-strike b").textContent, r.querySelector(".sg-kind").textContent]));
 const wantLegs = (legs, day = "Sep 18") => legs.map((l) => [l.side > 0 ? "Buy" : "Sell", String(l.qty), String(l.K), (l.type === "C" ? "call" : "put") + ", " + day]);
-const wantLab = (r, basis = "fill") => { const c = r.price[basis] * LOT; return [[c < 0 ? "Pays you" : "Costs", cash(c)], ["Most it makes", r.profitUnbounded ? "no cap" : usd(r.maxProfit)], ["Most it loses", r.lossUnbounded ? "no floor" : usd(r.maxLoss)], ["Per dollar at risk", (r.score < 0 ? MINUS : "+") + "$" + Math.abs(r.score).toFixed(2)], ["Grade", r.grade + " of 3"]]; };
+const wantLab = (r, basis = "fill") => { const c = r.price[basis] * LOT; return [[c < 0 ? "Pays you" : "Costs", cash(c)], ["Most it makes", r.profitUnbounded ? "no cap" : usd(r.maxProfit)], ["Most it loses", r.lossUnbounded ? "no floor" : usd(r.maxLoss)], ["Per dollar at risk", perDollar(r.score)], ["Grade", r.grade + " of 3"]]; };
 const label = (page) => page.evaluate(() => Array.from(document.querySelectorAll("#sgRail .sg-handle"), (b) => [b.textContent, b.getAttribute("aria-valuenow"), b.getAttribute("role")]));
 
 async function labBlock(o, P, same) {

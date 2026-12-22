@@ -149,8 +149,8 @@ try {
     ok(early.every((x) => x.outcome === "open"), `${spec.id}: nothing has been abandoned at 3 s`);
     const lead = await page.evaluate(LOADING);
     await page.clock.runFor(spec.ms - 3000 - 1500);
-    const before = (await reads()).filter((x) => x.outcome === "aborted").length;
-    eq(before, 0, `${spec.id}: no request is abandoned before ${spec.ms} ms`);
+    const before = (await reads()).filter((x) => x.outcome === "aborted").map((x) => x.url + " after " + (x.t1 - x.t0) + " ms");
+    eq(before.length, 0, `${spec.id}: no request is abandoned before ${spec.ms} ms (${before.join(", ")})`);
     await page.clock.runFor(2500);
     const after = await reads();
     const waits = after.filter((x) => x.outcome === "aborted").map((x) => x.t1 - x.t0);

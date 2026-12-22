@@ -4,13 +4,13 @@
   const UI = window.FlowsUI;
   const kit = UI && UI.statusKit;
   if (!kit) return;
-  const { h, DASH, num, whole, count, cardsOf, trt, clock, clockSec, ago, span, bytes, table, fill, unread, chip, okBody, whyOf, state, sameDay, dayOf, landing, landedSaid } = kit;
-  const { s, lux: L, luxTable: T } = UI;
+  const { h, DASH, num, whole, count, cardsOf, trt, clock, clockSec, ago, span, bytes, table, fill, unread, chip, okBody, whyOf, state, sameDay, dayOf, landing, landedSaid, everyOf } = kit;
+  const { s, F, lux: L, luxTable: T } = UI;
   if (!L || !T) return;
   const $ = (id) => document.getElementById(id);
   const NEAR = 0.8, SLACK_MS = 12e4;
 
-  const pctOf = (p) => (num(p) === null ? DASH : (p * 100 < 10 ? (p * 100).toFixed(1) : Math.round(p * 100)) + "%");
+  const pctOf = (p) => (num(p) === null ? DASH : F.pct(p, Math.abs(p) < 0.1 ? 1 : 0));
   const named = (key) => (kit.panels.keyName ? kit.panels.keyName(key) : key);
   const stageName = (id) => (kit.panels.titled ? kit.panels.titled(id) : id);
 
@@ -46,7 +46,7 @@
       const name = stageName(x.id);
       if (b - a > name.length * 6.1 + 6) s("text", { class: "lx-tx-3", x: L.f1(a), y: base + 25, text: name }, svg);
     }
-    const every = n.end - n.start > 24e5 ? (W > 520 ? 6e5 : 12e5) : Math.max(6e4, Math.ceil((n.end - n.start) / 4 / 6e4) * 6e4);
+    const every = everyOf(n.end - n.start, W);
     for (let t = Math.ceil(n.start / every) * every; t <= n.end; t += every) if (X(t) > 20 && X(t) < W - 18) s("text", { class: "lx-tx-3", x: L.f1(X(t)), y: H - 5, "text-anchor": "middle", text: clock(t).slice(0, 5) }, svg);
     const marks = n.lights.map((k) => ({ k, x: X(k.at), y: Y(k.share === null ? 0 : k.share), tone: k.share !== null && k.share >= 1 ? "down" : k.share !== null && k.share >= NEAR ? "amber" : "white" })).sort((a, b) => a.y - b.y);
     for (const m of marks) { L.halo(svg, "M" + L.f1(m.x) + " " + base + "V" + L.f1(m.y), { tone: m.tone, w: 1, k: 0.15 * (m.k.share || 0) }); s("path", { d: "M" + L.f1(m.x) + " " + base + "V" + L.f1(m.y), stroke: m.tone === "white" ? "var(--label-3)" : L.hue(m.tone), "stroke-width": 1, "stroke-opacity": 0.6, fill: "none" }, svg); }
@@ -54,11 +54,12 @@
     for (const m of marks) {
       L.point(svg, m.x, m.y, { tone: m.tone, r: 1.8 + 1.4 * (m.k.share || 0), k: 0.3 + 0.7 * (m.k.share || 0) });
       const text = named(m.k.key), w = text.length * 6.1;
+      const under = Math.abs(m.y - Y(1)) < 10 ? Y(1) - m.y + 14 : 4;
       for (const x of [m.x + 8, m.x - 8 - w]) {
-        const box = [x - 2, m.y - 8, x + w + 2, m.y + 7];
+        const box = [x - 2, m.y + under - 12, x + w + 2, m.y + under + 3];
         if (box[0] < 46 || box[2] > W - 6 || boxes.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]) || marks.some((q) => q !== m && q.x > box[0] - 3 && q.x < box[2] + 3 && q.y < box[3])) continue;
         boxes.push(box);
-        s("text", { class: "lx-tx-2", x: L.f1(x), y: L.f1(m.y + 4), text }, svg);
+        s("text", { class: "lx-tx-2", x: L.f1(x), y: L.f1(m.y + under), text }, svg);
         break;
       }
     }
@@ -86,22 +87,33 @@
   $("kStore").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") aim(null); });
   $("kStore").addEventListener("click", (e) => aim(near(e)));
 
-  const keysHost = $("kKeys");
-  const list = T.table(keysHost, { label: "Every payload the nightly keeps", key: (r) => r.key, sorts: true, fill: [24, 28],
+  const card = $("kKeysCard"), left = [0, 0];
+  const cut = () => { const more = $("kKeysMore"), n = left[0] + left[1]; more.hidden = n <= 0; if (n > 0) more.textContent = "+" + n + " more"; };
+  const tables = ["kKeys", "kRest"].map((id, i) => T.table($(id), { label: i ? "The rest of the payloads" : "Every payload the nightly keeps, the fullest first", key: (r) => r.key, fill: [24, 28],
     cols: () => [
-      { k: "nm", t: "Payload", l: true, lead: true, min: 112, w: "minmax(112px, 1.2fr)", p: 0, by: (r) => r.name, first: "asc", f(n, r) { T.put(n, r.name); T.attr(n, "title", r.key); } },
-      T.cell.text((r) => r.forDay, { k: "ss", t: "Session", min: 62, p: 1, by: (r) => r.session, tone: false, why: (r) => r.dayWhy }),
-      T.cell.bar((r) => ({ v: r.share, text: r.share === null ? null : pctOf(r.share), tone: r.share >= 1 ? "down" : r.share >= NEAR ? "amber" : null, why: "No row is stored", said: r.share === null ? null : bytes(r.bytes) + " of " + r.cap }), { k: "sh", t: "Of its cap", min: 96, w: "minmax(96px, 1fr)", p: 0, room: 40, by: (r) => r.share }),
-      T.cell.text((r) => (r.bytes === null ? null : bytes(r.bytes)), { k: "sz", t: "Size", min: 62, p: 2, by: (r) => r.bytes, why: (r) => (r.bytes === null ? "No row is stored" : null) }),
-      T.cell.text((r) => r.when, { k: "wr", t: "Written", min: 116, p: 0, by: (r) => r.at, why: (r) => (r.at === null ? "It has never been written" : null) }),
+      { k: "nm", t: "Payload", l: true, lead: true, min: 124, w: "minmax(124px, 1.3fr)", p: 0, f(n, r) { const key = r.name + "|" + r.odd; if (n.oddK !== key) { n.oddK = key; n.replaceChildren(r.name, ...(r.odd ? [h("small", { "data-tone": r.behind ? "amber" : null }, r.odd)] : [])); } T.attr(n, "title", r.key + (r.dayWhy ? ". " + r.dayWhy : "")); } },
+      T.cell.bar((r) => ({ v: r.share, text: r.share === null ? null : pctOf(r.share), tone: r.share >= 1 ? "down" : r.share >= NEAR ? "amber" : null, why: "No row is stored", said: r.share === null ? null : bytes(r.bytes) + " of " + r.cap }), { k: "sh", t: "Of its cap", min: 96, w: "minmax(96px, 1fr)", p: 0, room: 40 }),
+      T.cell.text((r) => (r.bytes === null ? null : bytes(r.bytes)), { k: "sz", t: "Size", min: 62, p: 2, why: (r) => (r.bytes === null ? "No row is stored" : null) }),
+      T.cell.text((r) => r.when, { k: "wr", t: "Written", min: 86, p: 0, why: (r) => (r.at === null ? "It has never been written" : null) }),
     ],
-    mark(el, r) { const n = el.querySelector('[data-k="ss"]'); if (n) T.attr(n, "data-tone", r.behind ? "amber" : null); },
-    fit(shown, total) { const more = $("kKeysMore"); more.hidden = total <= shown; if (total > shown) more.textContent = "+" + (total - shown) + " more"; } });
+    fit(shown, total) { left[i] = total - shown; cut(); } }));
+  let kept = [], two = null;
+  function deal() {
+    two = card.clientWidth > 780;
+    card.toggleAttribute("data-two", two);
+    const half = two ? Math.ceil(kept.length / 2) : kept.length;
+    card.style.setProperty("--n", String(half));
+    tables[0].set(kept.slice(0, half));
+    tables[1].set(kept.slice(half));
+  }
+  const list = { set(rows) { kept = rows; deal(); } };
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (kept.length && card.clientWidth > 0 && card.clientWidth > 780 !== two) deal(); }).observe(card);
 
   function keyRows(c, sessionDate, now) {
+    const l = landing(), at = (ms) => (l && l.at !== null && ms >= l.began - SLACK_MS && ms <= l.at + SLACK_MS ? clock(ms).slice(0, 5) : trt(ms, now).replace(" TRT", ""));
     const rank = (k) => (!k.present ? 0 : k.session && sessionDate && k.session < sessionDate ? 1 : 2);
-    return c.keys.slice().sort((a, b) => rank(a) - rank(b) || (b.share || 0) - (a.share || 0)).map((k) => ({ key: k.key, name: named(k.key), session: k.session || null, forDay: k.present ? (k.session ? dayOf(k.session) : "unstamped") : null, dayWhy: k.present ? (k.session ? null : "This payload carries no session of its own") : "No row is stored",
-      behind: Boolean(k.present && k.session && sessionDate && k.session < sessionDate), share: k.present ? num(k.share) : null, bytes: k.present ? num(k.bytes) : null, cap: num(k.capBytes) ? bytes(k.capBytes) : "no cap sent", at: k.present ? num(k.updatedAt) : null, when: k.present && k.updatedAt ? trt(k.updatedAt, now) : null }));
+    return c.keys.slice().sort((a, b) => rank(a) - rank(b) || (b.share || 0) - (a.share || 0)).map((k) => ({ key: k.key, name: named(k.key), odd: !k.present ? "" : !k.session ? "no session" : sessionDate && k.session < sessionDate ? "for " + dayOf(k.session) : "", dayWhy: k.present ? (k.session ? "Session " + dayOf(k.session) : "This payload carries no session of its own") : "No row is stored",
+      behind: Boolean(k.present && k.session && sessionDate && k.session < sessionDate), share: k.present ? num(k.share) : null, bytes: k.present ? num(k.bytes) : null, cap: num(k.capBytes) ? bytes(k.capBytes) : "no cap sent", at: k.present ? num(k.updatedAt) : null, when: k.present && k.updatedAt ? at(k.updatedAt) : null }));
   }
 
   function rotation(now) {
@@ -140,11 +152,10 @@
       list.set([]);
     } else {
       if (!none.hidden) fill(none, h("p", { class: "st-miss" }, DASH + " The night cannot be drawn: " + (meta ? "no run has been published yet" : "the nightly record was not read, " + whyOf("meta")) + "."));
-      const present = c.keys.filter((k) => k.present), missing = c.keys.length - present.length, rows = keyRows(c, sessionDate, now), behind = rows.filter((x) => x.behind).length;
+      const present = c.keys.filter((k) => k.present), rows = keyRows(c, sessionDate, now), behind = rows.filter((x) => x.behind).length;
       $("kStoreMeta").textContent = meta && meta.generatedAt ? (sessionDate ? dayOf(sessionDate) + ", " : "") + landedSaid(now) : "";
-      $("kKeysMeta").textContent = present.length + " of " + c.keys.length + " stored, " + bytes(present.reduce((a, k) => a + (num(k.bytes) || 0), 0)) + (missing ? ", " + missing + " missing" : "") + (behind ? ", " + behind + " behind" : "");
+      $("kKeysMeta").textContent = present.length + " of " + c.keys.length + " stored" + (card.clientWidth > 480 ? ", " + bytes(present.reduce((a, k) => a + (num(k.bytes) || 0), 0)) : "") + (behind ? ", " + behind + " behind" : "");
       list.set(rows);
-      keysHost.style.setProperty("--n", String(rows.length));
       const capOf = (k) => (num(k.capBytes) ? bytes(k.capBytes) : DASH + " no cap sent");
       fill(full,
         table("Every stored key", ["Key", "Session", "Size", "Cap", "Of its cap", "Written", "Age"], c.keys.map((k) => [k.key, verdict(k, sessionDate),

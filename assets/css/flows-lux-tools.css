@@ -28,3 +28,6 @@
   .flows-body[data-lux="1"] .flows-main .ui-more { position: relative; }
   .flows-body[data-lux="1"] .flows-main .ui-more::after { content: ""; position: absolute; inset: -10px -8px; }
 }
+@media (min-width: 900px) {
+  .flows-body[data-lux="1"] :is(.mv-view, .sg-views) .ui-seg button, .flows-body[data-lux="1"] .dk-tabs > button { min-height: 28px; padding: 0 12px; font-size: 13px; }
+}

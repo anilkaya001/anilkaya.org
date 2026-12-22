@@ -61,6 +61,18 @@ function pureFaults(D) {
   want(D.reach([0.3, 0.8], 0, 0.3) === 0.3 && D.reach([], 0, 0.3) === 0.3 && D.reach([null, NaN], 1, 0.7) === 0.7 && D.reach([0.1, 0.7], 1, 0.7) === 0.7, "a limit that holds a line, or a desk with none to read, stays where it is");
   want(D.reach(net, 0, 0.3) === 0.7 && D.reach([0.42, 0.44], 0, 0.3) === 0.45 && D.reach([0.35], 0, 0.3) === 0.35 && D.reach([0.999, 0.98], 0, 0.3) === 0.99, "with none inside, the limit is the first step of .05 that holds eight lines, or all of them");
   want(D.reach([0.2, 0.35, 0.41, 0.05], 1, 0.7) === 0.05 && D.reach([0.62, 0.66], 1, 0.7) === 0.6 && D.reach(net.map((v) => (v > 0.6 ? null : v)), 1, 0.7) === 0.4, "and a chance steps down the same way");
+  const names = [{ id: 0, top: 0.02 }, { id: 1, top: 0.09 }, { id: 2, top: 0.05 }, { id: 3, top: 0.09 }, { id: 4, top: 0.01 }];
+  want(JSON.stringify(D.leaders(names, 2).map((q) => q.id)) === "[1,3]" && JSON.stringify(D.leaders(names, 3).map((q) => q.id)) === "[1,2,3]" && D.leaders(names, 9).length === 5 && D.leaders([], 2).length === 0, "the expiries named are the ones that pay the most, in the order they came: " + JSON.stringify(D.leaders(names, 2)));
+  const read = [0.31, 0.12, null, 0.5, 0.3, 0.301, NaN, 0.31], ids = (lim) => D.past(read.map((x, id) => ({ x, id })), lim, (r) => r.x).map((r) => r.id).join();
+  want(ids(low) === "5,0,7,3" && ids({ any: false, axis: 1, at: 0.4 }) === "0,7,5,4,1" && ids({ any: true, axis: 0, at: 0.3 }) === "", "the lines past the risk start with the nearest, keep their order on a tie and leave out a line without a reading: " + ids(low) + " and " + ids({ any: false, axis: 1, at: 0.4 }));
+  const room = { left: 40, right: 440, top: 26, base: 260 }, spot = (cx, cy, marks) => plain(D.clearest(cx, cy, 100, room, marks));
+  const bare = spot(200, 140, []), crowd = spot(200, 140, [[230, 130], [260, 128], [160, 150]]), edge = spot(420, 140, []), left = spot(60, 140, [[120, 130]]);
+  want(!bare.flip && bare.y === 132 && crowd.flip && crowd.y === 130 && edge.flip && !left.flip && left.y === 160, "the chosen line's label stands where it covers the fewest lights and inside the picture: " + JSON.stringify([bare, crowd, edge, left].map((q) => [q.flip, q.x, q.y])));
+  for (let k = 0; k < 200; k++) {
+    const cx = 45 + rnd() * 390, cy = 45 + rnd() * 200, marks = Array.from({ length: 30 }, () => [40 + rnd() * 400, 30 + rnd() * 230]), q = spot(cx, cy, marks), on = marks.filter(([x, y]) => x > q.box[0] && x < q.box[2] && y > q.box[1] && y < q.box[3]).length;
+    want(q.box[0] >= 39.9 && q.box[2] <= 440.1, "a label runs out of the picture");
+    want(on <= 6, "a label covers " + on + " lights of 30");
+  }
   const f = D.linear(0, 0.8, 40, 440);
   want(f(0) === 40 && f(0.8) === 440 && Math.abs(f.inv(240) - 0.4) < 1e-12 && D.linear(1, 1, 5, 9)(3) === 5, "the scale and its inverse");
   return bad;
@@ -78,6 +90,11 @@ if (at === 1) {
     ["a limit that reaches past eight lines to the last", [["const at = v[Math.min(few, v.length) - 1];", "const at = v[v.length - 1];"]]],
     ["a limit that stops short of the line it was moved for", [["Math.ceil(at * 20 - 1e-9) / 20", "Math.floor(at * 20 + 1e-9) / 20"]]],
     ["a delta of nought accepted", [["n >= 1 && n <= 99", "n >= 0 && n <= 100"]]],
+    ["the expiries that pay the least named", [["sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, most)", "sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, most)"]]],
+    ["the lines past the risk listed farthest first", [["filter((q) => q[0] !== null).sort((a, b) => a[0] - b[0]", "filter((q) => q[0] !== null).sort((a, b) => b[0] - a[0]"]]],
+    ["a line inside the risk listed as past it", [["&& !within(v, limit) ? Math.abs", "? Math.abs"]]],
+    ["a label that stays over the lights", [["fits.map((q, i) => [cost(q), i, q])", "fits.map((q, i) => [0, i, q])"]]],
+    ["a label that leaves the picture", [["fits = spots.filter(inside);", "fits = spots;"]]],
   ]) { const bad = pureFaults(load(patched(SCENE, edits, name))); ok(bad.length > 0, `PLANTED WRONG BUILD IS CAUGHT: ${name}`); planted++; }
 }
 
@@ -85,7 +102,7 @@ const FACTS = [{ id: "carry.implied", v: 0.08, u: "frac", g: 3 }];
 const world = () => ({ SYX101: bothChain("SYX101", { spot: 100, facts: FACTS }), SYX102: bothChain("SYX102", { spot: 52.5, start: 30 }) });
 const Q = "?t=SYX101,SYX102&strategy=both";
 const DASH = "\u2014", MINUS = "\u2212";
-const whole = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + Math.abs(Math.round(v)).toLocaleString("en-US");
+const whole = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US");
 
 const read = (page) => page.evaluate(() => {
   const K = window.FlowsUI.deskKit, st = K.st(), v = st.view, line = (r) => ({ k: K.keyOf(r), sym: r.ticker, strike: r.strike, type: r.type, strategy: r.strategy, bid: r.bid, spot: r.__spot, days: r.days, legs: r.__eng ? r.__eng.legs.map((l) => ({ type: l.type, side: l.side, qty: l.qty, delta: l.delta })) : null, popQ: r.__eng ? r.__eng.prob.popQ : null, popP: r.__eng ? r.__eng.prob.popP : null, ev: r.__eng ? r.__eng.ev.p : null, y: r.yieldOnCollateral, ann: r.annualized, collateral: r.collateral, extrinsic: r.extrinsic, grade: r.__eng ? r.__eng.grade : null, held: !!(r.__band && r.__band.band === "dash") });
@@ -95,6 +112,7 @@ const read = (page) => page.evaluate(() => {
     all: v.all.map(line), shown: v.shown.map(line), pick: v.pick ? { k: K.keyOf(v.pick.r), how: v.pick.how } : null,
     say: flat(document.getElementById("dkSay")), facts: Object.fromEntries([...document.querySelectorAll("#dkFacts > div")].map((d) => [flat(d.querySelector("dt")), flat(d.querySelector("dd"))])),
     pairs: Object.fromEntries([...document.querySelectorAll("#dkPairs > div")].map((d) => [flat(d.querySelector("dt")), flat(d.querySelector("dd"))])),
+    next: [...document.querySelectorAll("#dkNext .dk-row")].filter((r) => r.getClientRects().length > 0).map((r) => r.dataset.key), nextH: flat(document.querySelector("#dkNext:not([hidden]) .dk-next-h")),
     count: flat(document.getElementById("dkLinesS")), rows: [...document.querySelectorAll("#dkList .dk-row")].map((r) => r.dataset.key), on: [...document.querySelectorAll("#dkList .dk-row[data-on]")].map((r) => r.dataset.key),
     marks: lit.length, off: lit.filter((n) => n.hasAttribute("data-off")).length, front: lit.filter((n) => n.hasAttribute("data-front")).length,
     slider: seg && !seg.hidden ? { text: flat(seg), now: seg.getAttribute("aria-valuenow"), said: seg.getAttribute("aria-valuetext"), box: box(seg) } : null,
@@ -110,9 +128,11 @@ const pct = (v, d) => { const [i, f = ""] = String(+(Math.round(v * 1e9) / 1e7).
 function lineFaults(s, r, tag) {
   const bad = [], cc = r.strategy === "cc", word = `${r.sym} ${r.strike} ${cc ? "covered call" : "put"}`, be = cc ? r.spot - r.bid : r.strike - r.bid;
   const win = r.popP === null ? r.popQ : r.popP;
-  const want = `${word} earns ${pct(r.y, 2)} on ${cc ? "the shares" : "its cash"} in ${r.days} days, ${Math.round(win * 100)}% in profit.`;
+  const want = `${word} earns ${pct(r.y, 2)} on ${cc ? "shares" : "its cash"} in ${r.days} days, ${r.popP === null ? "market" : "model"}-implied win ${Math.round(win * 100)}%.`;
   if (s.say !== want) bad.push(`${tag}: the sentence says "${s.say}" and the line is "${want}"`);
-  const facts = { Premium: "$" + (r.bid * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), Average: whole(r.ev), Grade: r.grade + " of 3" };
+  const deep = Math.max(0, cc ? r.spot - r.strike : r.strike - r.spot) > 0.005, paid = deep ? r.extrinsic : r.bid;
+  if (deep ? "Premium" in s.facts : "Time value" in s.facts) bad.push(`${tag}: a line ${deep ? "in" : "out of"} the money names its figure ${Object.keys(s.facts)[0]}`);
+  const facts = { [deep ? "Time value" : "Premium"]: "$" + (paid * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), Average: whole(r.ev), Grade: r.grade + " of 3" };
   for (const [k, v] of Object.entries(facts)) if (s.facts[k] !== v) bad.push(`${tag}: ${k} is ${s.facts[k]}, the line's is ${v}`);
   if (Number(s.facts.Collateral.replace(/[$,]/g, "")) !== Math.round((cc ? r.spot : r.strike) * 1e4) / 100) bad.push(`${tag}: Collateral is ${s.facts.Collateral}`);
   if (!s.pairs.Breakeven.startsWith(be.toFixed(2))) bad.push(`${tag}: Breakeven is ${s.pairs.Breakeven}, the line's is ${be.toFixed(2)}`);
@@ -142,6 +162,7 @@ const BLOCKS = {
       const same = (tag, want, how, every) => { if (JSON.stringify(s.shown.map((r) => r.k).sort()) !== JSON.stringify(want)) bad.push(`${tag}: ${s.shown.length} lines are kept and ${want.length} sit inside`); if (JSON.stringify(s.rows.slice().sort()) !== JSON.stringify(want)) bad.push(`${tag}: the list holds ${s.rows.length}`); if (how && !s.count.endsWith(how)) bad.push(`${tag}: the count says ${s.count}`); const read = s.all.filter((r) => net(r) !== null).length; if (s.marks !== read || s.off !== (every ? 0 : read - want.length)) bad.push(`${tag}: ${s.off} of ${s.marks} lights are dimmed, ${every ? 0 : read - want.length} of ${read} are outside`); };
       if (s.all.length < 60) bad.push(`the world holds ${s.all.length} lines`);
       same("at .30", inside(0.3), `${inside(0.3).length} of ${s.all.length} at .30 delta or less`);
+      if (s.ends.length > 2) bad.push(`${s.ends.length} expiries are named over the lights at rest`);
       if (!s.slider || s.slider.text !== "accept .30" || s.slider.now !== "30" || s.slider.said !== ".30 delta or less") bad.push("the mark reads " + JSON.stringify(s.slider));
       if (s.risk !== "d30" && s.risk !== null) bad.push("the address says " + s.risk);
       const seen = s.ends.filter(([, b]) => b[2] > b[0]);
@@ -160,7 +181,13 @@ const BLOCKS = {
       await page.keyboard.press("Home");
       await calm(page);
       s = await read(page);
-      if (s.shown.length !== inside(0.01).length || !/^No line on the desk sits at \.01 delta or less\./.test(s.say) || s.pairs.Breakeven !== DASH || Object.keys(s.facts).length) bad.push(`with nothing inside, the desk says "${s.say}" and keeps ${s.shown.length} lines`);
+      if (s.shown.length !== inside(0.01).length || !/^No line on the desk sits at \.01 delta or less\./.test(s.say) || Object.keys(s.pairs).length || Object.keys(s.facts).length) bad.push(`with nothing inside, the desk says "${s.say}" and keeps ${s.shown.length} lines`);
+      const few = Array.from({ length: 28 }, (_, i) => i + 2).find((v) => inside(v / 100).length > 0), past = "." + String(few).padStart(2, "0");
+      for (let i = 1; i < few; i++) await page.keyboard.press("ArrowRight");
+      await calm(page);
+      s = await read(page);
+      const later = s.all.map((r) => net(r)).filter((q) => q !== null && q > few / 100 + 1e-9).sort((a, b) => a - b);
+      if (s.next.length < 2 || s.nextH !== `Next, past ${past} delta` || s.next.some((q, i) => Math.abs(net(s.all.find((r) => r.k === q)) - later[i]) > 1e-12)) bad.push(`with ${s.shown.length} inside ${past}, under the list stand ${s.next.length} lines headed "${s.nextH}", not the nearest past it`);
       const from = await page.locator("#dkRisk").boundingBox(), to = await page.evaluate(() => { const t = [...document.querySelectorAll("#dkScatter svg text")].filter((n) => /^\.\d\d$/.test(n.textContent) && n.getAttribute("text-anchor") === "middle").map((n) => { const b = n.getBoundingClientRect(); return [Number(n.textContent), b.left + b.width / 2]; }), [a, b] = [t[0], t[t.length - 1]]; return a[1] + ((0.45 - a[0]) * (b[1] - a[1])) / (b[0] - a[0]); });
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await page.mouse.down();
@@ -295,12 +322,14 @@ const BLOCKS = {
     try {
       await page.waitForFunction(() => document.querySelectorAll("#dkList .dk-row[data-strategy='sc']").length > 0, null, { timeout: 30000 });
       await calm(page);
-      const s = await page.evaluate(() => { const K = window.FlowsUI.deskKit, v = K.st().view, r = v.pick.r, sc = r.__sc; return { all: v.all.map((x) => (x.__sc && x.__sc.eng ? Math.abs(x.__sc.netDelta) : null)), shown: v.shown.length, say: document.getElementById("dkSay").textContent, bid: r.bid, strike: r.strike, one: sc.m1C, tv: sc.tvC, be: [...document.querySelectorAll("#dkPay .po-be")].map((n) => n.textContent), tags: [...document.querySelectorAll("#dkPay .po-tag")].map((n) => n.textContent), pair: [...document.querySelectorAll("#dkPairs > div")].map((d) => d.textContent) }; });
+      const s = await page.evaluate(() => { const K = window.FlowsUI.deskKit, v = K.st().view, r = v.pick.r, sc = r.__sc; return { all: v.all.map((x) => (x.__sc && x.__sc.eng ? Math.abs(x.__sc.netDelta) : null)), shown: v.shown.length, say: document.getElementById("dkSay").textContent, bid: r.bid, strike: r.strike, one: sc.m1C, tv: sc.tvC, be: [...document.querySelectorAll("#dkPay .po-be")].map((n) => n.textContent), tags: [...document.querySelectorAll("#dkPay .po-tag")].map((n) => n.textContent), pair: [...document.querySelectorAll("#dkPairs > div")].map((d) => d.textContent), spot: r.__spot, iv: sc.eng.legs[0].iv, T: sc.eng.T }; });
       const kept = s.all.filter((d) => d !== null && d <= 0.3 + 1e-9).length;
       if (s.shown !== kept || kept === 0 || kept === s.all.length) bad.push(`${s.shown} short calls are kept and ${kept} of ${s.all.length} sit inside`);
       if (!s.say.startsWith(`SYX101 ${s.strike} short call earns ${pct(s.tv / s.one, 2)} on its collateral in `)) bad.push(`the sentence says "${s.say}"`);
       if (s.be.length !== 1 || Math.abs(Number(s.be[0]) - (s.strike + s.bid)) > 0.0051) bad.push(`the picture breaks even at ${s.be.join()} and the call at ${(s.strike + s.bid).toFixed(2)}`);
       if (!s.tags.includes("no floor")) bad.push("an uncovered call's loss has a floor: " + s.tags.join(" "));
+      const sd = Math.log((s.strike + s.bid) / s.spot) / (s.iv * Math.sqrt(s.T)), far = /([\d.]+) SD away/.exec(s.pair.find((t) => t.startsWith("Breakeven")) || "");
+      if (!far || Math.abs(Number(far[1]) - sd) > 0.0101) bad.push(`its breakeven is ${sd.toFixed(2)} standard deviations away and the desk says ${far && far[1]}`);
     } catch (e) { bad.push("stopped: " + String(e.message).split("\n")[0]); }
     await page.close();
     return bad;
@@ -312,6 +341,10 @@ const MUT = [
   ["risk", "a drag that is never written down", DESK, [["n.classList.remove(\"is-drag\"); setRisk(from(e), true); };", "n.classList.remove(\"is-drag\"); setRisk(from(e), false); };"]]],
   ["risk", "lights outside the risk left at full strength", SCENE, [["      if (off) m.setAttribute(\"data-off\", \"\");\n", ""]]],
   ["risk", "a win chance read off the model instead of the options", DESK, [["return dc ? dc.risk(r, axis) : axis === 0 ? netOf(r) : popQ(r); };", "return dc ? dc.risk(r, axis) : axis === 0 ? netOf(r) : popP(r); };"]]],
+  ["risk", "the lines inside the risk repeated under the list", DESK, [["DS.past(view.all, limitNow(), riskX)", "view.shown"]]],
+  ["risk", "every expiry named over the lights", SCENE, [["> 1), 2), 15,", "> 1), 99), 15,"]]],
+  ["short", "a short call's distance measured to a covered call's breakeven", "assets/js/flows-desk-calls.js", [["terms.cv === \"shares\" ? isNum(r.cushionSigmas) : upside(", "true ? isNum(r.cushionSigmas) : upside("]]],
+  ["choice", "an in-the-money bid called income", DESK, [["itm > 0 ? [\"Time value\"", "false ? [\"Time value\""]]],
   ["unset", "a desk that opens on nothing when no line is inside the usual limit", DESK, [["    if (!ownRisk) limit[axis] = DS.reach(v.all.map(riskX), axis, LIMIT[axis]);\n", ""]]],
   ["unset", "a limit that moves although the reader set it", DESK, [["    if (!ownRisk) limit[axis] =", "    limit[axis] ="]]],
   ["choice", "a sentence that counts in-the-money value as income", DESK, [["return { y: isNum(r.yieldOnCollateral), win: popQ(r)", "return { y: pc.premiumC / pc.collateralC, win: popQ(r)"]]],

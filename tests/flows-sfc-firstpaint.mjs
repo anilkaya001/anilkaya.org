@@ -288,6 +288,8 @@ const plants = [
   const planted = [
     ["no table in the served page: it appears only with the data", BOOKS.replace(/<div class="sf-mat" id="sfMatrix">[\s\S]*?<\/table><\/div>/, '<div class="sf-mat" id="sfMatrix"></div>'), (frames) => frames.length === 0 || frames.filter((f) => f.state !== "ok").length < 3],
     ["the hero is drawn only when the data arrives", HTML, (frames) => frames.length === 0 || drift(frames[0].boxes, frames[frames.length - 1].boxes) > 1, [".sf-readbox { display: grid;", ".sf[data-state=\"loading\"] .sf-hero { display: none; }\n.sf-readbox { display: grid;"]],
+    ["the stamp stands before the switches and pushes them when it speaks", HTML, (frames) => frames.length === 0 || drift(frames[0].boxes, frames[frames.length - 1].boxes) > 1, [".sf-title .sf-stamp { order: 4; }", ".sf-title .sf-stamp { order: 0; }"]],
+    ["the foot's strip is as wide as its words", HTML, (frames) => frames.length === 0 || drift(frames[0].boxes, frames[frames.length - 1].boxes) > 1, ["display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; gap: 4px 24px;", "display: flex; justify-content: space-between; align-items: center; gap: 4px 24px;"]],
     ["the sector table is a stub with one row", BOOKS.replace(/(<table class="sf-t sf-st"[\s\S]*?<tbody>)[\s\S]*?(<\/tbody>)/, '$1<tr data-k="x"><th scope="row">x</th><td>—</td></tr>$2'), (frames) => frames.length === 0 || drift(frames[0].sectors, frames[frames.length - 1].sectors) > 1],
   ];
   for (const [title, html, caught, sheet] of planted) {
