@@ -28,6 +28,7 @@
 },
 "raises":[
 {"on":"2.76.0","why":"Status says in a sentence what each of its switches does; twenty-four printed a bare dash.","pages":{"status":{"js":[1726,483],"css":[369,65],"later":[78,17],"html":[-330,-82]}}},
-{"on":"2.76.0","why":"The sheet that Flagged now, the Flow network, Status and All pages share gained Status's one column under 900 px and the phone's touch areas.","pages":{"network":{"css":[1087,169],"later":[22,3]},"now":{"css":[1087,169],"later":[22,3]},"atlas":{"css":[1087,169],"later":[22,3]}}}
+{"on":"2.76.0","why":"The sheet that Flagged now, the Flow network, Status and All pages share gained Status's one column under 900 px and the phone's touch areas.","pages":{"network":{"css":[1087,169],"later":[22,3]},"now":{"css":[1087,169],"later":[22,3]},"atlas":{"css":[1087,169],"later":[22,3]}}},
+{"on":"2.76.0","why":"Status, Flagged now, the Flow network and All pages are drawn on the light kit: one more drawing a view, its own sheet, and lists that say what they leave out","pages":{"network":{"js":[9137,4107],"css":[5425,783],"later":[3337,1106],"laterCss":[1928,221],"html":[0,1]},"now":{"js":[13826,5663],"css":[5425,783],"later":[3337,1106],"laterCss":[1928,221],"html":[0,1]},"atlas":{"js":[9032,4088],"css":[5425,783],"later":[3337,1106],"laterCss":[1928,221],"html":[1529,530]},"status":{"js":[9525,4420],"css":[2400,217],"later":[-17026,-2271],"laterCss":[1928,221],"html":[1661,274]}}}
 ]
 }
