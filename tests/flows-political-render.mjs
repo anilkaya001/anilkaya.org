@@ -66,7 +66,7 @@ async function trail(o) {
     const q = RANK[i], own = W.own.get(q.t), n = net(q), m = marks[i], bar = bars[i];
     bad.is([r.f.text, r.n ? r.n.text : String(q.buys + q.sells), r.g ? r.g.text : half(q.medianLagDays ?? 0)], [String(q.filers), String(q.buys + q.sells), r.g ? (q.medianLagDays === null ? DASH : half(q.medianLagDays)) : half(q.medianLagDays ?? 0)], q.t + " counts its filers, its filings and their median delay");
     if (r.nt) bad.is(r.nt.text, n ? usd(n[0]) + " to " + usd(n[1]) : DASH, q.t + " prints the least and the most its ranges allow");
-    if (!own.trades.length) bad.is([m.tails.length, m.note], [0, [own.read ? "none filed in the window" : "its dates are not stored"]], q.t + " says why it has no streak");
+    if (!own.trades.length) bad.is([m.tails.length, m.note], [0, [own.read ? "none filed in the window" : `${q.buys} bought, ${q.sells} sold; dates not stored`]], q.t + " says why it has no streak, and how many filings it had");
     else band(bad, q.t, m, m.w, m.h / 2);
     if (!n) { bad.is([bar.d, /No range is stated/.test(bar.title)], [null, true], q.t + " with no range draws none"); return; }
     const sure = !q.openBands, X = (v) => bar.w / 2 + Math.sign(v) * Math.min(1, Math.asinh(Math.abs(v) / 5e3) / Math.asinh(top / 5e3)) * (bar.w / 2 - 3), g = /^M([\d.]+) [\d.]+H([\d.]+)/.exec(bar.d).slice(1).map(Number);
@@ -103,7 +103,8 @@ async function pane(o, t) {
   bad.that(plot.text.includes(px(c[c.length - 1], 2)), "and the last one is printed");
   return bad.list;
 }
-const FIRST = RANK.find((r) => W.own.get(r.t).trades.length > 1).t;
+const LEAD = RANK.reduce((a, r) => (!a || r.filers > a.filers ? r : a), null), FIRST = [LEAD, ...RANK].find((r) => W.own.get(r.t).trades.length > 1).t;
+ok(FIRST === LEAD.t && FIRST !== RANK[0].t, "the world's sentence names a stock that is not the first row");
 const first = (o) => pane(o, FIRST);
 
 async function newest(o) {
@@ -131,7 +132,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
 if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 3000] }); eq(await crowdFaults(o.page), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
 
 async function choosing(o) {
-  const bad = new Bad(), { page } = o, to = RANK[2].t;
+  const bad = new Bad(), { page } = o, to = RANK[1].t;
   await page.click(`#plTrB .lx-tr:has(.lx-tk:text-is("${to}")) .lx-go`);
   await page.waitForTimeout(300);
   await still(page);
@@ -219,7 +220,8 @@ const PLANTS = [
   ["the net drawn on a scale of its own", HOLD.trail, [["wide(v, S.top) * (c.w / 2 - 3)", "wide(v, Math.max(Math.abs(r.lo), Math.abs(r.hi))) * (c.w / 2 - 3)"]]],
   ["an open range coloured as if it were closed", HOLD.trail, [["(r.open || r.lo === null ? null : r.lo > 0", "(r.lo === null ? null : r.lo > 0"]]],
   ["the sentence given to the stock with the most filings", HOLD.trail, [["P.rows.reduce((a, r) => (!a || r.f > a.f ? r : a), null)", "P.rows[0]"]]],
-  ["dates that are not stored said as none filed", HOLD.trail, [["r.read ? \"none filed in the window\" : \"its dates are not stored\"", "\"none filed in the window\""]]],
+  ["dates that are not stored said as none filed", HOLD.trail, [["r.read ? \"none filed in the window\" : F.int(r.b) + \" bought, \" + F.int(r.s) + \" sold; dates not stored\"", "\"none filed in the window\""]]],
+  ["a page that opens on another stock than its sentence", HOLD.first, [["[lead(S.P), ...S.P.rows].find((r) => r.x.length > 1)", "S.P.rows.find((r) => r.x.length > 1)"]]],
   ["a range collapsed to its middle", HOLD.first, [["edge(lo - (lo % 1000 === 1 ? 1 : 0)) + \" to \" + edge(hi)", "edge((lo + hi) / 2)"]]],
   ["an open range printed as a figure", HOLD.newest, [["\"over \" + edge(", "edge("]]],
   ["the price a session early", HOLD.first, [["CAL.slice(Math.max(0, i + 1 - n), i + 1)", "CAL.slice(Math.max(0, i - n), i)"]]],
