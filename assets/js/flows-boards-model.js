@@ -50,15 +50,26 @@
     return { get, day, has: (t) => Boolean(s && s.rows && Array.isArray(s.rows[t])), at: s && s.fresh ? s.fresh.readAt : null };
   }
 
+  const lapsed = (f) => Boolean(f && f.__ff && typeof f.__ff.stateAt === "function" && f.__ff.stateAt() === "stale");
+  function prices(stream, stored) {
+    const fit = (b) => { const own = ok(b); return own && !lapsed(own) && Array.isArray(own.fields) && own.rows && typeof own.rows === "object" ? own : null; }, a = fit(stream), b = fit(stored), day = (q) => q.session || q.sessionDate || "";
+    if (!a || !b) return a || b;
+    if (day(a) !== day(b)) return day(a) > day(b) ? a : b;
+    const at = a.fields.map((k) => b.fields.indexOf(k)), rows = Object.assign({}, a.rows);
+    for (const [t, r] of Object.entries(b.rows)) if (!Array.isArray(rows[t]) && Array.isArray(r)) rows[t] = at.map((i) => (i < 0 ? null : r[i]));
+    return Object.assign({}, a, { rows });
+  }
+
   const sideOf = (v, band) => (num(v) === null || Math.abs(v) <= band ? 0 : v > 0 ? 1 : -1);
 
   function collect(D) {
-    const books = ["long", "short", "watch"].map((k) => ok(D[k])).filter((b) => b && Array.isArray(b.rows)), T = ok(D.track), U = table(D.uni), S = strips(D);
-    const rows = new Map(), ideas = new Map();
-    for (const b of books) for (const r of b.rows) if (r && typeof r.t === "string" && !rows.has(r.t)) rows.set(r.t, r);
+    const all = ["long", "short", "watch"].map((k) => ok(D[k])).filter((b) => b && Array.isArray(b.rows)), T = ok(D.track), U = table(D.uni), S = strips(D);
+    const day = all.map((b) => b.sessionDate).filter(isDay).sort().pop() || (T && isDay(T.sessionDate) ? T.sessionDate : null), books = all.filter((b) => b.sessionDate === day);
+    const rows = new Map(), ideas = new Map(), early = new Set();
+    for (const b of books) for (const r of b.rows) if (r && typeof r.t === "string" && !rows.has(r.t)) { rows.set(r.t, r); if (!(num(b.v) >= 2)) early.add(r.t); }
     const I = ok(D.ideas);
-    for (const r of (I && Array.isArray(I.rows) ? I.rows : [])) if (r && r.t && !ideas.has(r.t)) ideas.set(r.t, r);
-    const first = books[0] || null, day = books.map((b) => b.sessionDate).filter(isDay).sort().pop() || (T && isDay(T.sessionDate) ? T.sessionDate : null);
+    for (const r of (I && I.sessionDate === day && Array.isArray(I.rows) ? I.rows : [])) if (r && r.t && !ideas.has(r.t)) ideas.set(r.t, r);
+    const first = books[0] || null;
     const band = first && num(first.deadBand) !== null ? first.deadBand : T && num(T.deadBand) !== null ? T.deadBand : 0;
     const track = new Map(), n = T && Array.isArray(T.sessions) ? T.sessions.length : 0, fits = Boolean(T && n && T.sessionDate === day);
     for (const x of (T && Array.isArray(T.names) ? T.names : [])) if (x && x.t) track.set(String(x.t).toUpperCase(), x);
@@ -76,7 +87,7 @@
         isNew: row ? row.nw === true : null, dr: row ? num(row.dr) : null,
         lit: px !== null, px: px !== null ? px : row && num(row.px) !== null ? row.px : U.at(t, "px"), chg,
         im, z: chg === null || im === null || (live && px === null) ? null : chg / im, today: flow !== null ? flow : on ? S.get(t, "net") : null, flowing: flow !== null, net: row ? num(row.netPrem) : null, share: U.day === day ? U.at(t, "tilt") : null,
-        fam: row && row.fam && typeof row.fam === "object" ? row.fam : null, agree: row ? num(row.cnv) : null, breadth: row ? num(row.bth) : null,
+        fam: row && row.fam && typeof row.fam === "object" ? (early.has(t) ? { F: row.fam.F, P: row.fam.P, D: row.fam.D } : row.fam) : null, agree: row ? num(row.cnv) : null, breadth: row ? num(row.bth) : null,
         hm: row ? num(row.hm) : null, hr: row ? num(row.hr) : null, regime: row && (row.gRegime === "short" || row.gRegime === "long") ? row.gRegime : null, flip: row ? num(row.gFlipDist) : null,
         ivr: row && num(row.ivr) !== null ? row.ivr : null, ivp: U.at(t, "ivp") === null ? null : U.at(t, "ivp") / 100, si: U.pct(t, "si"), siRaw: U.at(t, "si"), vrp: U.pct(t, "vrp"),
         days: row && num(row.edte) !== null ? row.edte : null, report: row && isDay(row.ed) ? row.ed : null, ed, ahead: ed === null || gone === null || ed < gone ? null : ed - gone,
@@ -89,7 +100,8 @@
     const up = scored.filter((r) => r.side > 0), down = scored.filter((r) => r.side < 0).sort((a, b) => a.s - b.s || order(a) - order(b) || (a.t < b.t ? -1 : 1));
     up.forEach((r, i) => { r.rank = i + 1; });
     down.forEach((r, i) => { r.rank = i + 1; });
-    return { day, band, flows: scored.some((r) => r.flowing), scored, up, down, inside: scored.filter((r) => r.side === 0), fits, sessions: n, prevDay: fits && n > 1 && T.sessions[n - 2] ? T.sessions[n - 2].d : null, live, liveDay: S.day, liveAt: S.at, horizon: first && num(first.horizonSessions), uni: U, build, at: first ? first.generatedAt : null, days: T && Array.isArray(T.sessions) ? T.sessions.map((q) => q.d) : [] };
+    const own = (k, f) => { const b = books.find((q) => q.side === k); return b ? num(b[f]) : null; }, shown = { long: up.length, short: down.length }, pool = Object.fromEntries(["long", "short"].map((k) => [k, fits ? shown[k] : Math.max(shown[k], own(k, "cleared") || 0)]));
+    return { day, band, pool, total: fits ? scored.length : Math.max(scored.length, own("long", "scored") || 0, own("short", "scored") || 0), flows: scored.some((r) => r.flowing), scored, up, down, moves: scored.some((r) => r.dr !== null || r.isNew === true), inside: scored.filter((r) => r.side === 0), fits, sessions: n, prevDay: fits && n > 1 && T.sessions[n - 2] ? T.sessions[n - 2].d : null, live, liveDay: S.day, liveAt: S.at, horizon: first && num(first.horizonSessions), hz: ok(D.uni) && Number.isInteger(D.uni.hz) ? D.uni.hz : null, uni: U, build, at: first ? first.generatedAt : null, days: T && Array.isArray(T.sessions) ? T.sessions.map((q) => q.d) : [] };
   }
   const order = (r) => (r.row && num(r.row.r) !== null ? r.row.r : 1e6);
 
@@ -102,9 +114,10 @@
   }
 
   function said(m, view) {
-    const own = view === "long" ? m.up : m.down, n = m.scored.length;
-    if (!n) return null;
+    const own = view === "long" ? m.up : m.down, n = m.total;
+    if (!m.scored.length) return null;
     if (!own.length) return "No name leans " + WORD[view] + " tonight.";
+    if (m.pool[view] > own.length) return "The strongest " + F.int(own.length) + " of " + F.int(m.pool[view]) + " names that lean " + WORD[view] + ".";
     const crossed = own.filter((r) => r.crossed).length;
     return F.int(own.length) + " of " + F.int(n) + " names lean " + WORD[view] + (m.fits && m.sessions > 1 ? "; " + (crossed ? F.int(crossed) + (crossed === 1 ? " was" : " were") + " not a session ago." : "all of them were a session ago.") : ".");
   }
@@ -135,5 +148,5 @@
   });
   const agreed = (m) => m.scored.filter((r) => r.agree !== null && r.side !== 0).sort((a, b) => b.agree - a.agree || Math.abs(b.s) - Math.abs(a.s)).slice(0, 12).map((r) => r.t);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { boardsModel: Object.freeze({ num, isDay, unread, ok, usdS, short, weekday, times, median, table, strips, sideOf, runOf, collect, said, facts, pick, READY, agreed, VIEWS, WORD }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { boardsModel: Object.freeze({ num, isDay, unread, ok, usdS, short, weekday, times, median, table, strips, lapsed, prices, sideOf, runOf, collect, said, facts, pick, READY, agreed, VIEWS, WORD }) }));
 })();

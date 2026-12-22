@@ -95,13 +95,14 @@
 .lx-tk.is-kid { color: var(--label-2); font-weight: 400; }
 .mk-basis { display: none; margin-left: 6px; }
 .mk-rd-t { color: var(--label-1); font: var(--lx-f-s); }
-.lx-tc[data-k="wh"] { color: var(--label-3); word-spacing: 5px; }
+.lx-tb .lx-tc[data-k="wh"] { color: var(--label-3); word-spacing: 5px; }
 @media (min-width: 2000px) {
   #mkFloorB { gap: 36px; }
   .mk-plot.mk-bench { flex-grow: 1.12; }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
   #mkP-volatility { grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr); }
+  #mkP-tide { grid-template-rows: minmax(0, 1.76fr) minmax(0, 1fr); }
   .lx-strip { height: 86px; }
   .lx-st { grid-template-rows: 40px minmax(0, 1fr); padding: 9px 11px 10px; }
   .lx-st-h { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; }
@@ -201,6 +202,7 @@
   .flows-body[data-lux="1"] .mk-panel .lx-tag.is-net { font-size: 15px; }
   .flows-body[data-lux="1"] .mk-meta { display: none; }
   .mk-basis { display: inline; min-height: 0; color: var(--label-2); }
+  .flows-body[data-lux="1"] .mk-out { display: none; }
   #mkFloorS > .ui-seg:first-child { display: none; }
   .mk-panel { display: flex; flex-direction: column; }
   .mk-body, .mk-list { flex: none; }

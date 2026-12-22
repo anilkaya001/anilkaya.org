@@ -180,6 +180,8 @@ export const SIZE = Object.freeze({ desk: { width: 1440, height: 900 }, wide: { 
 export async function openPage(browser, world, pathname, { size = "desk", reduced = true, ...rest } = {}) {
   const phone = size === "phone", context = await browser.newContext({ viewport: SIZE[size], hasTouch: phone, isMobile: phone, reducedMotion: reduced ? "reduce" : "no-preference", timezoneId: "Asia/Tokyo" }), page = await context.newPage(), errors = [], seen = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  page.asked = [];
+  page.on("request", (r) => page.asked.push(new URL(r.url()).pathname));
   await page.clock.install({ time: world.now });
   const kept = new Map(), first = pathname.replace(/[?#].*$/, "");
   await serve(page, world, async (u) => { if (!kept.has(u.pathname)) kept.set(u.pathname, await pageHtml(u.pathname)); return kept.get(u.pathname); }, { ...rest, seen });
@@ -210,6 +212,18 @@ export function answer(world, u, over = {}) {
   return world.body[key] === undefined ? null : world.body[key];
 }
 
+export function gate(test) {
+  let go;
+  const until = new Promise((r) => { go = r; });
+  return { test: (key) => test.test(key), until, go };
+}
+export const places = (page, ids) => page.evaluate((list) => Object.fromEntries(list.map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [id, [Math.round(r.top + scrollY), Math.round(r.left), Math.round(r.width)]]; })), ids);
+export const shifts = (page) => page.evaluate(() => new Promise((done) => {
+  const out = [], watch = new PerformanceObserver((l) => { for (const e of l.getEntries()) out.push([Math.round(e.value * 1e4) / 1e4, (e.sources || []).map((q) => (q.node ? q.node.id || q.node.className || q.node.nodeName : "?")).join("+").slice(0, 80)]); });
+  watch.observe({ type: "layout-shift", buffered: true });
+  setTimeout(() => { watch.disconnect(); done(out); }, 250);
+}));
+
 export async function serve(page, world, html, { over = {}, patch = null, hold = null, fail = null, seen = [] } = {}) {
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.route("**/*", async (route) => {
@@ -227,7 +241,7 @@ export async function serve(page, world, html, { over = {}, patch = null, hold =
     if (u.pathname.startsWith("/api/")) {
       const key = u.pathname.replace("/api/flows/", "").replace("/api/", "") + u.search;
       seen.push(key);
-      if (hold && hold.test(key)) return;
+      if (hold && hold.test(key)) { if (!hold.until) return; await hold.until; }
       if (fail && fail.test(key)) return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "internal", message: "x" } }) });
       const body = answer(world, u, over);
       if (body === null) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "not_found", message: "none" } }) });

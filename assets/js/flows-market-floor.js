@@ -298,7 +298,7 @@
   const L = window.FlowsUI.lux, T = window.FlowsUI.luxTable, K = window.FlowsUI.marketKit;
   if (!L || !T || !K) return;
   const { ink, rgba } = L;
-  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5;
+  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5, HEAD = 18;
   const ROWS = [["stocks"], ["index", "funds"], ["other", "rest"], ["etf"]];
   const FONT = "\"Google Sans\", system-ui, sans-serif";
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t].map(Math.round);
@@ -342,6 +342,8 @@
     let lo = 1, hi = 12;
     for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2, g = geo(mid); if (g.sh >= g.sw) lo = mid; else hi = mid; }
     const G = geo(lo), at = Math.min(G.sw, G.sh), cam = camera({ cx: m.l + (W - m.l - m.r) / 2 - (G.b.x0 + G.b.x1) / 2 * at, cy: m.t + (H - m.t - m.b) / 2 - (G.b.y0 + G.b.y1) / 2 * at, scale: at, pitch, dist });
+    const line = G.z.map((z) => Math.max(G.near, z - (LAB - 8) / (cam(0, 0, z).k * at * sin))), lid = SIDE / 2;
+    const tall = G.hm * Math.min(1, ...G.z.slice(1).map((z, i) => { const foot = cam(0, 0, z + lid).y; return (foot - cam(0, 0, line[i]).y - HEAD) / (foot - cam(0, G.hm, z + lid).y); }));
     const top = Math.max(1e-9, ...M.tiles.map((t) => t.share || 0)), tiles = [], heads = [];
     rows.forEach((segs, ri) => {
       const n = segs.reduce((a, g) => a + g.tiles.length, 0), step = COLS / (n + (segs.length - 1) * GAP);
@@ -349,13 +351,13 @@
       segs.forEach((g, k) => {
         heads.push({ id: g.id, ri, x: x0 + (k ? step * 0.1 : 0) });
         g.tiles.forEach((t, i) => {
-          const x = x0 + step * (i + 0.5), z = G.z[ri], v = valueOf(t, measure), h = R.part(v) * G.hm, b = cam(x, 0, z), q = cam(x, h, z), u = b.k * at, half = Math.max(16, step * u * 0.46);
+          const x = x0 + step * (i + 0.5), z = G.z[ri], v = valueOf(t, measure), h = R.part(v) * tall, b = cam(x, 0, z), q = cam(x, h, z), u = b.k * at, half = Math.max(16, step * u * 0.46);
           tiles.push({ id: t.id, group: g.id, label: t.label, x, z, v, h, k: (t.share || 0) / top, px: q.x, py: q.y, bx: b.x, by: b.y, pz: b.z, unit: u, room: step * u, box: [b.x - half, Math.min(q.y, b.y - 20) - 6, b.x + half, b.y + 36] });
         });
         x0 += step * g.tiles.length + step * GAP;
       });
     });
-    return { W, H, cam, xr, z: G.z, near: G.near, far: G.far, sin, lab: LAB, tiles, order: tiles.slice().sort((a, b) => b.pz - a.pz), heads };
+    return { W, H, cam, xr, z: G.z, line, near: G.near, far: G.far, sin, tiles, order: tiles.slice().sort((a, b) => b.pz - a.pz), heads };
   }
 
   const glows = new Map();
@@ -421,7 +423,7 @@
     line(B, C, rgba(white, 0.05));
     const f1 = "500 12px " + FONT, f2 = "400 11px " + FONT;
     SC.z.forEach((z, ri) => {
-      const p = cam(0, 0, z), zf = Math.max(SC.near, z - (SC.lab - 8) / (p.k * cam.at.scale * SC.sin)), end = cam(SC.xr, 0, zf), segs = SC.heads.filter((q) => q.ri === ri && q.id !== "rest");
+      const zf = SC.line[ri], end = cam(SC.xr, 0, zf), segs = SC.heads.filter((q) => q.ri === ri && q.id !== "rest");
       line(cam(-SC.xr, 0, z), cam(SC.xr, 0, z), rgba(white, 0.07));
       segs.forEach((q, i) => {
         const g = M.groups.find((x) => x.id === q.id), a = cam(q.x, 0, zf);

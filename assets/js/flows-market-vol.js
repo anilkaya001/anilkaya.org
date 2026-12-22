@@ -242,17 +242,18 @@
 
     const tbody = kit.body("Term"), lines = h("div", { class: "mk-plot" }), tgrid = h("div", { class: "mk-term-t" });
     tbody.append(lines, tgrid);
+    const who = T.cell.name({ firm: false });
     const funds = kit.list(tgrid, {
       label: "Index funds, implied volatility", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", 30-day implied " + pct(r.iv30, 1) + ". Open its page.", fill: [24, 30],
       cols: () => [
-        T.cell.name({ min: 58, firm: false }),
+        { ...who, min: 84, w: "minmax(84px, 1fr)", f(n, r, c) { who.f(n, r, c); const say = r.held ? M.weekday(r.day) + " close" : ""; if (n.mkL === say) return; n.mkL = say; const old = n.querySelector(".lx-tf"); if (old) old.remove(); if (say) n.append(h("small", { class: "lx-tf" }, say)); } },
         T.cell.text((r) => (r.iv30 === null ? null : pct(r.iv30, 1)), { k: "iv", t: "30 days", min: 46, by: (r) => r.iv30 }),
-        T.cell.text((r) => (r.was === null ? "\u2060" : pts(r.iv30 - r.was)), { k: "d", t: "Change", min: 46, p: 2, by: (r) => r.was, said: "Points since the last close" }),
+        T.cell.text((r) => (r.was === null ? null : pts(r.iv30 - r.was)), { k: "d", t: "Change", min: 46, p: 2, by: (r) => r.was, said: "Points since the last close", why: (r) => (r.was === null ? "No live curve for this fund" : null) }),
         T.cell.share((r) => ({ v: r.place, text: "\u2060", why: "No year of history", said: r.lo === null || r.hi === null ? null : "Between " + pct(r.lo, 1) + " and " + pct(r.hi, 1) + " over a year" }), { k: "yr", t: "In its year", l: true, min: 80, w: "minmax(80px, 1fr)", room: 0, p: 1 }),
         T.cell.text((r) => (r.iv90 === null || r.iv30 === null ? null : pts(r.iv90 - r.iv30)), { k: "sl", t: "90 less 30", min: 58, p: 1 }),
         T.cell.text((r) => (r.rv === null ? null : pct(r.rv, 1)), { k: "rv", t: "Realised", min: 52, p: 1, said: "Last 20 sessions, a year's rate" }),
       ],
-    });
+    }, { title: "Index funds", word: "more funds" });
 
     const large = kit.list(kit.body("Dear"), {
       label: "Implied against realised, by name", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", implied " + pct(r.iv) + " against " + pct(r.rv) + " realised. Open its page.", fill: [24, 28],
@@ -321,7 +322,7 @@
       kit.say("Term", curveSaid(cs) || "Implied volatility by expiry");
       kit.note("Term", c.now ? F.day(c.day) + (c.wasDay ? "; dotted, " + M.weekday(c.wasDay) : "") : c.day ? F.day(c.day) + " close" : "");
       curves(lines, cs);
-      funds.set(cs);
+      funds.set(cs.map((q) => ({ ...q, held: c.now && !q.now })));
     }
 
     kit.need("voldesk");

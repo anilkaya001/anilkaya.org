@@ -106,7 +106,7 @@
     }
 
     function price(n, w, H, r) {
-      const own = P.at(r.t), key = [w, H, r.t, top, own ? own.z.map((v) => (v === null ? "" : v.toFixed(3))).join() : "none"].join("|");
+      const own = P.at(r.t), key = [w, H, r.t, top, own ? own.z.map((v) => (v === null ? "" : Math.round(v * 1e3))).join() : "none"].join("|");
       T.why(n, own && own.im !== null ? null : own ? "No implied volatility to scale this path" : "No price path for this name today");
       T.box(n, w, H, key, (svg) => {
         const mid = Math.round(H / 2) + 0.5, half = H / 2 - 6, y = (v) => mid - clamp(v / top, -1, 1) * half;
@@ -180,7 +180,7 @@
         { k: "s", t: "Score", min: 56, w: "56px", p: 1, by: (r) => r.s, f: score },
         { k: "hs", t: "42 sessions", l: true, min: 88, w: wide ? "168px" : "88px", p: 2, said: "The score at each of the last 42 sessions", f: o.paint.history },
         { k: "fm", t: "F P D O V", l: true, min: 66, w: "66px", p: 5, said: "Flow, positioning, path, quality, volatility", f: o.paint.family },
-        wide ? { k: "g", t: "To flip", min: 72, w: "72px", p: 6, said: "Dealer gamma, and how far price is from where their book turns", by: (r) => r.flip, f: o.paint.gamma } : null,
+        wide ? { k: "g", t: "To flip", min: 84, w: "84px", p: 6, said: "Dealer gamma, and how far price is from where their book turns", by: (r) => r.flip, f: o.paint.gamma } : null,
         wide ? T.cell.share((r) => ({ v: r.ivr === null ? r.ivp : r.ivr, text: r.ivr === null && r.ivp === null ? undefined : String(Math.round((r.ivr === null ? r.ivp : r.ivr) * 100)), why: "No year of implied volatility" }), { k: "iv", t: "IV rank", l: true, min: 100, w: "100px", room: 28, p: 7 }) : null,
         { k: "wh", t: o.head(), l: true, min: 226, w: "minmax(226px, 1.05fr)", p: 0, f: (n, r, c) => news(n, r, c, clamp(Math.floor((c.h - 8) / 18), 1, 4)) },
       ];

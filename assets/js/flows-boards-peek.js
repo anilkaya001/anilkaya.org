@@ -82,7 +82,7 @@
       const head = h("header", { class: "bd-pk-h" }, UI.asset ? UI.asset.mark(r.t, { size: 26 }) : null, h("h3", null, r.t), h("span", { class: "bd-pk-n" }, o.firm(r.t)), h("b", { class: "bd-pk-s", "data-tone": toneOf(r.s) }, r.s === null ? "not scored" : F.signed(Math.round(r.s))));
       const said = state === "failed" ? "The card could not be read." : m && m.say ? m.say : state === "wait" ? "" : "No card is built for this name tonight; the score history stands in.";
       const go = h("a", { class: "lx-btn", "data-kind": "main", href: o.href(r.t) }, "Open " + r.t);
-      const plot = h("div", { class: "lx-plot bd-pk-c" }), fam = h("div", { class: "bd-pk-d" }, h("span", { class: "bd-pk-k" }, "What pulls the score"), own ? L.fam(rows, "What pulls the score") : h("p", { class: "bd-pk-0" }, "No breakdown is stored for this name."), h("span", { class: "bd-pk-k is-next" }, "42 sessions"), h("div", { class: "lx-plot bd-pk-m" }));
+      const plot = h("div", { class: "lx-plot bd-pk-c", "data-state": state === "wait" ? "wait" : null }), fam = h("div", { class: "bd-pk-d" }, h("span", { class: "bd-pk-k" }, "What pulls the score"), own ? L.fam(rows, "What pulls the score") : h("p", { class: "bd-pk-0" }, "No breakdown is stored for this name."), h("span", { class: "bd-pk-k is-next" }, "42 sessions"), h("div", { class: "lx-plot bd-pk-m" }));
       host.replaceChildren(h("div", { class: "bd-pk-l" }, head, h("p", { class: "bd-pk-t" }, said), facts, go), plot, fam);
       if (m && m.closes.length > 20) chart(plot, m, r); else if (state !== "wait") scores(plot, r);
       scores(fam.querySelector(".bd-pk-m"), r);

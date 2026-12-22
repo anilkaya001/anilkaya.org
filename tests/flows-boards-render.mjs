@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
-import { build, openPage, SEVEN } from "./lib/bench-world.mjs";
+import { build, openPage, SEVEN, gate, places, shifts } from "./lib/bench-world.mjs";
 import { luxRead, readWith, luxFaults, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
@@ -251,6 +251,18 @@ const quiet = (sentence, retry) => async (page, t) => {
   t(g.retry.join() === (retry ? "Try again" : ""), "a failed read can be asked for again", g.retry);
 };
 
+const arrived = async (page, t, v) => {
+  await page.waitForFunction(() => document.querySelectorAll("#bdField .lx-hair").length > 3, null, { timeout: 20000 });
+  await page.evaluate(() => document.fonts.ready);
+  const ids = ["bdHero", "bdField", "bdFacts", "bdPanel"], was = await places(page, ids);
+  v.gate.go();
+  await settle(page);
+  await page.waitForTimeout(500);
+  const now = await places(page, ids), moved = (await shifts(page)).filter((q) => q[0] >= 0.0005);
+  t(JSON.stringify(now) === JSON.stringify(was), "the page keeps its places when the figures arrive", [was, now]);
+  t(moved.length === 0, "nothing shifts on the way", moved);
+};
+const later = (path, o = {}) => ({ path, o: () => ({ ...o, hold: gate(/^(?!me\/)/), wait: false }), steps: [arrived] });
 const SINCE = { over: { "me/state": mineState(LIST), "me/since": { v: 1, state: "some", serverNow: W.now, lastVisitMs: W.now - 9e7, latestMs: W.now, session: W.last, base: null, missed: 1, status: "", groups: [{ id: "board", label: "Boards", lines: [{ t: "SYA101", rest: "crossed to bullish, +44" }], count: 1 }] } } };
 const FAILS = { on: true }, mine = { over: { "me/state": mineState(LIST) } }, STEPS = [
   { id: "long", path: "/flows/long/", steps: [frame, laws(), listed(1), drawn, keyed, dragged, found, sorted] },
@@ -264,13 +276,18 @@ const FAILS = { on: true }, mine = { over: { "me/state": mineState(LIST) } }, ST
   { id: "mine-one", path: "/flows/watch/", o: { over: { "me/state": mineState(["SYA101"]) } }, steps: [single, laws()] },
   { id: "mine-one-phone", path: "/flows/watch/", o: { over: { "me/state": mineState(["SYA101"]) }, size: "phone" }, steps: [single, laws()] },
   { id: "mine-ready", path: "/flows/watch/", o: { fail: /^me\// }, steps: [alone] },
+  { id: "arrival", ...later("/flows/long/") },
+  { id: "arrival-wide", ...later("/flows/short/", { size: "wide" }) },
+  { id: "arrival-phone", ...later("/flows/long/", { size: "phone" }) },
+  { id: "arrival-mine-phone", ...later("/flows/watch/", { size: "phone", over: { "me/state": mineState(LIST) } }) },
   { id: "loading", path: "/flows/long/", o: { hold: /^(board|scoretrack)/, wait: false }, steps: [quiet("Every scored name", false)] },
   { id: "pending", path: "/flows/long/", o: { over: { "board:long": null, "board:short": null, "board:watch": null, scoretrack: null }, wait: false }, steps: [quiet("The boards publish after the next close.", false)] },
   { id: "failed", path: "/flows/long/", o: { fail: { test: (k) => FAILS.on && /^(board|scoretrack)/.test(k) }, wait: false }, steps: [quiet("The boards could not be read.", true), async (page, t) => { FAILS.on = false; await page.locator("#bdTools button").click(); await settle(page); FAILS.on = true; t((await rowsOf(page)).length === onSide(1).length, "asking again fills the page"); }] },
 ];
 
 async function run(job, patch) {
-  const { wait, ...o } = job.o || {}, v = await openPage(browser, W, job.path, { ...o, patch }), bad = [];
+  const { wait, ...o } = (typeof job.o === "function" ? job.o() : job.o) || {}, v = await openPage(browser, W, job.path, { ...o, patch }), bad = [];
+  v.gate = o.hold;
   v.size = o.size || "desk";
   const t = (ok, why, got) => { checks++; if (!ok && !bad.some((x) => x.startsWith(why))) bad.push(why + (got === undefined ? "" : ": " + JSON.stringify(got).slice(0, 300))); };
   try { if (wait !== false) await settle(v.page); for (const step of job.steps) await step(v.page, t, v); } catch (e) { bad.push("THREW " + String(e.message).split("\n")[0]); }

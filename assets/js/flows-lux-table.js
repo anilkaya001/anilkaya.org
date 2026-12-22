@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const GAP = 12, HOLD_MS = 2500, FLASH_MS = 1000, STILL_MS = 2000;
+  const GAP = 12, HOLD_MS = 2500, FLASH_MS = 1000, STILL_MS = 2000, MOVE_MS = 320, EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const known = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -101,7 +101,8 @@
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
     const made = new Map(), order = { key: o.sort || null, first: o.first || null };
-    let rows = [], cols = [], sig = "", raf = 0, shown = 0;
+    let rows = [], cols = [], sig = "", said = "", raf = 0, shown = 0, held = null, over = false, born = null;
+    const still = () => born !== null && performance.now() - born > HOLD_MS && (over || Boolean(body.querySelector(":focus-visible")));
 
     const heads = () => cols.map((c) => {
       const cls = "lx-tc" + (c.l ? " is-l" : ""), sorts = o.sorts && c.by;
@@ -115,7 +116,7 @@
       if (order.key !== c.k) { order.key = c.k; order.first = first; }
       else if (order.first === first) order.first = first === "desc" ? "asc" : "desc";
       else { order.key = null; order.first = null; }
-      sig = "";
+      held = null;
       paint();
       const again = head.querySelector('[data-k="' + c.k + '"] button');
       if (again) again.focus();
@@ -124,7 +125,9 @@
 
     function inOrder() {
       const c = order.key && cols.concat(o.cols).find((x) => x && x.k === order.key && x.by);
-      return c ? sortRows(rows, c.by, order.first || c.first || "desc") : rows;
+      const now = c ? sortRows(rows, c.by, order.first || c.first || "desc") : rows, at = held && still() ? new Map(held.map((k, i) => [k, i])) : null;
+      if (!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length) { held = now.map(o.key); return now; }
+      return now.map((r, i) => [at.has(o.key(r)) ? at.get(o.key(r)) : held.length + i, r]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
     }
 
     function build(r) {
@@ -160,19 +163,36 @@
       all[to].focus();
     }
 
+    function places(list) {
+      if (CALM.matches || !made.size) return null;
+      const at = new Map(list.map(o.key).filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
+      let last = -1;
+      for (const el of body.children) if (at.has(el)) { if (at.get(el) < last) return new Map([...made].map(([k, m]) => [k, m.el.offsetTop])); last = at.get(el); }
+      return null;
+    }
+
+    function glide(list, from, reach) {
+      for (const r of list) {
+        const m = made.get(o.key(r)), was = from.get(o.key(r));
+        if (was === undefined) continue;
+        const d = Math.max(-reach, Math.min(reach, was - m.el.offsetTop));
+        if (d) m.el.animate([{ translate: "0 " + d + "px" }, { translate: "0 0" }], { duration: MOVE_MS, easing: EASE });
+      }
+    }
+
     function paint() {
       const W = root.clientWidth, H = host.clientHeight;
       if (!W) return;
       const coarse = COARSE.matches, next = fitColumns(typeof o.cols === "function" ? o.cols(W, coarse) : o.cols, W);
-      const key = next.map((c) => c.k + ":" + (c.w || c.min) + ":" + (c.t || "")).join("|") + (order.key || "") + (order.first || "");
+      const key = next.map((c) => c.k + ":" + (c.w || c.min) + ":" + (c.t || "")).join("|"), mark = key + (order.key || "") + (order.first || "");
       if (key !== sig) {
         sig = key;
         cols = next;
         root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" "));
-        head.replaceChildren(...heads());
         for (const m of made.values()) m.el.remove();
         made.clear();
       }
+      if (mark !== said) { said = mark; head.replaceChildren(...heads()); }
       const sorted = inOrder(), hh = head.offsetHeight;
       if (o.fill && rows.length && !coarse) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), o.fill[0], o.fill[1]) + "px");
       const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
@@ -180,6 +200,7 @@
       const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
       const keep = new Set(list.map(o.key));
       for (const [k, m] of made) if (!keep.has(k)) { m.el.remove(); made.delete(k); }
+      const from = places(list);
       list.forEach((r, i) => {
         const k = o.key(r);
         let m = made.get(k);
@@ -196,17 +217,22 @@
         }
         if (body.children[i] !== m.el) body.insertBefore(m.el, body.children[i] || null);
       });
+      if (from) glide(list, from, H);
       shown = list.length;
+      if (born === null && shown) born = performance.now();
       if (o.fit) o.fit(shown, sorted.length);
     }
 
     const ask = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
     if (window.ResizeObserver) new ResizeObserver(ask).observe(host);
     COARSE.addEventListener("change", ask);
+    body.addEventListener("pointerenter", (e) => { over = e.pointerType === "mouse"; });
+    body.addEventListener("pointerleave", () => { if (over) { over = false; ask(); } });
+    body.addEventListener("focusout", ask);
     return Object.freeze({
       root, set(next) { rows = Array.isArray(next) ? next : []; paint(); }, paint, ask,
       get shown() { return shown; }, get rows() { return rows; }, order: () => ({ ...order }),
-      sortBy(k, first) { order.key = k; order.first = first || null; sig = ""; paint(); },
+      sortBy(k, first) { order.key = k; order.first = first || null; held = null; paint(); },
     });
   }
 

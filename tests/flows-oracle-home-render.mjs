@@ -100,19 +100,20 @@ try {
   const board = { ...base, rows, cleared: 64 };
   for (const [width, height] of [[1920, 1080], [1440, 820], [390, 844]]) {
     for (const side of ["long", "short"]) {
-      const html = PAGES.oracleShell(PAGES.sidePage({ username: "test", side }), "on", side);
+      const html = PAGES.designShell(PAGES.oracleShell(PAGES.sidePage({ username: "test", side }), "on", side), true);
       const w = await open(browser, {
         width, height, url: `/flows/${side}/`, html, topBody: EMPTY_TOP, records: {}, reduced: true,
         extraRoutes: (route, u) => (u.pathname === "/api/flows/board" ? route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...board, side }) }) : false),
       });
       await waitOracle(w.page);
+      await w.page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length >= 3, null, { timeout: 15000 });
       await settle(w.page, 1200);
       await sleep(300);
       const g = await w.page.evaluate(() => {
         const orb = document.querySelector("#fxOracle .orc-orb").getBoundingClientRect();
         const hit = (b) => b.bottom > orb.top && b.top < orb.bottom && b.right > orb.left && b.left < orb.right;
-        const cells = [...document.querySelectorAll("#flowsBody .bd-row:not([hidden]) .bd-c")].filter((c) => c.offsetWidth > 0 && c.textContent.trim());
-        return { rows: document.querySelectorAll("#flowsBody .bd-row:not([hidden])").length, covered: cells.filter((c) => hit(c.getBoundingClientRect())).map((c) => c.textContent.trim().slice(0, 16)) };
+        const cells = [...document.querySelectorAll("#bdBody .lx-tb .lx-tr .lx-tc")].filter((c) => c.offsetWidth > 0 && c.textContent.trim());
+        return { rows: document.querySelectorAll("#bdBody .lx-tb .lx-tr").length, covered: cells.filter((c) => hit(c.getBoundingClientRect())).map((c) => c.textContent.trim().slice(0, 16)) };
       });
       ok(g.rows >= 3, `the ${side} board draws rows at ${width}x${height} (${g.rows})`);
       eq(g.covered, [], `THE ORB COVERS NO FIGURE OF A VISIBLE BOARD ROW at ${width}x${height} on ${side}`);

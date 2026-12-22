@@ -11,7 +11,7 @@
   const PHONE = matchMedia("(max-width: 899px)");
   const MINUS = "\u2212", BLANK = "\u2060";
   const FEEDS = Object.freeze({
-    long: "board?side=long", short: "board?side=short", track: "scoretrack", uni: "universe?cols=t,sec,px,chg,iv30p,ivp,si,vrp,tilt,ed", strips: "lk?k=strips", watch: "board?side=watch", ideas: "ideas",
+    long: "board?side=long", short: "board?side=short", track: "scoretrack", uni: "universe?cols=t,sec,px,chg,iv30p,ivp,si,vrp,tilt,ed", stored: "lk?k=strips", watch: "board?side=watch", ideas: "ideas",
   });
   const OWN = Object.freeze({ series: "lk?k=strips:series", flags: "flowalerts" });
   const D = {}, S = { view: root.dataset.view in M.VIEWS ? root.dataset.view : "long", range: null, q: "", mine: null, ready: null, open: null, since: null, auto: "", rows: [], seen: 0, at: null, anchor: null, held: false };
@@ -23,7 +23,8 @@
       if (r.status === 404) return { status: "pending" };
       if (!r.ok) throw new Error("HTTP " + r.status);
       const at = Number(r.headers.get("X-Payload-Updated"));
-      return r.json().then((b) => { if (b && typeof b === "object" && at > 0) b.__updatedAt = at; return b; });
+      const ff = typeof UI.freshFrom === "function" ? UI.freshFrom(r) : null;
+      return r.json().then((b) => { if (b && typeof b === "object") { if (at > 0) b.__updatedAt = at; if (ff) b.__ff = ff; } return b; });
     });
   }
   function land(key, body) {
@@ -35,7 +36,7 @@
 
   const href = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
   const firm = (t) => (UI.asset && UI.asset.name(t)) || "";
-  const cents = (v) => (v === null ? null : F.pct(v, 0));
+  const centile = (v) => (v === null ? null : F.int(v * 100));
 
   const SHAPES = Object.freeze({
     "long call": "M1 12H16L33 2", "long put": "M1 2L18 12H33", "call debit spread": "M1 12H13L22 3H33", "bull call spread": "M1 12H13L22 3H33", "put debit spread": "M1 3H12L21 12H33", "bear put spread": "M1 3H12L21 12H33",
@@ -120,7 +121,7 @@
     ];
     return [
       { k: "i", t: "", min: 20, w: "20px", f: (n, r) => T.put(n, r.rank === null ? BLANK : String(r.rank)) },
-      { k: "mv", t: "", min: 30, w: "30px", p: 5, l: true, f: wing },
+      model && !model.moves ? null : { k: "mv", t: "", min: 30, w: "30px", p: 5, l: true, f: wing },
       T.cell.name({ min: 150, fr: wide ? 1.6 : 2 }),
       wide ? plain("sec", "Sector", 104, (r) => (r.sector ? M.short(r.sector) : BLANK), { l: true, p: 12, by: (r) => r.sector, first: "asc" }) : null,
       T.cell.bar((r) => ({ v: r.s === null ? null : Math.abs(r.s) / 100, tone: r.side > 0 ? "up" : r.side < 0 ? "down" : "white", text: r.s === null ? null : F.signed(Math.round(r.s)), why: "Not scored tonight" }), { k: "s", t: "Score", min: 104, w: wide ? "150px" : "104px", room: 34, by: (r) => (r.s === null ? null : mine ? r.s : Math.abs(r.s)) }),
@@ -137,8 +138,8 @@
       wide ? T.cell.range((r) => ({ v: r.share, why: "No premium share for this name" }), { k: "sh", t: "Of its premium", min: 96, w: "96px", half: 0.5, p: 9 }) : null,
       plain("hm", "Implied", 48, (r) => (r.hm === null ? null : "\u00b1" + F.pct(r.hm, 1)), { p: 6, by: (r) => r.hm, said: "The move options imply over " + ((model && model.horizon) || 10) + " sessions" }),
       { k: "g", t: "To flip", min: 72, w: "72px", p: 5, said: "Dealer gamma, and how far price is from where their book turns", by: (r) => r.flip, f: gamma },
-      T.cell.share((r) => ({ v: r.ivr === null ? r.ivp : r.ivr, text: r.ivr === null && r.ivp === null ? undefined : String(Math.round((r.ivr === null ? r.ivp : r.ivr) * 100)), why: "No year of implied volatility" }), { k: "iv", t: "IV rank", l: true, min: 70, w: wide ? "100px" : "70px", room: 28, p: 7 }),
-      plain("si", "Short int.", 48, (r) => (r.si === null ? null : String(Math.round(r.si * 100))), { p: 8, by: (r) => r.si, said: "Short interest, percentile across every name" }),
+      T.cell.share((r) => ({ v: r.ivr === null ? r.ivp : r.ivr, text: r.ivr === null && r.ivp === null ? undefined : centile(r.ivr === null ? r.ivp : r.ivr), why: "No year of implied volatility" }), { k: "iv", t: "IV rank", l: true, min: 70, w: wide ? "100px" : "70px", room: 28, p: 7 }),
+      plain("si", "Short int.", 48, (r) => centile(r.si), { p: 8, by: (r) => r.si, said: "Short interest, percentile across every name" }),
       wide ? T.cell.share((r) => ({ v: r.w52, why: "No 52-week range for this name" }), { k: "yr", t: "In its year", l: true, min: 90, w: "90px", room: 30, p: 10 }) : null,
       plain("ed", "Report", 40, (r) => (r.days === null || r.days < 0 ? (r.ed === null ? null : r.ed + "s") : r.days + "d"), { p: 4, by: (r) => (r.days === null || r.days < 0 ? r.ed : r.days), first: "asc", why: (r) => (r.report ? "Reports " + F.day(r.report) : r.ed === null ? "No dated report" : times(r.ed, "session") + " away") }),
       { k: "id", t: "Idea", l: true, min: 34, w: "34px", p: 8, f: idea },
@@ -318,7 +319,7 @@
       visit = B.since(S.since);
       own.set(rows, B.paths(D.series, D.strips));
       settle(rows);
-    } else grid.set(rows);
+    } else { T.attr(grid.root, "data-fresh", rows.filter((r) => r.isNew).length * 4 <= rows.length ? "few" : null); grid.set(rows); }
     const count = $("bdCount"), whole = S.view === "watch" ? (S.names || []).length : (S.view === "long" ? model.up : model.down).length;
     if (count) {
       count.hidden = !S.range && !S.q;
@@ -347,6 +348,7 @@
     cols: [
       { label: "Rank", get: (p) => p.row.rank }, { label: "Ticker", get: (p) => p.row.t }, { label: "Sector", get: (p) => p.row.sector },
       ...[["Score", "points", "s"], ["Score at the previous session", "points", "prev"], ["Agreement", "points", "agree"], ["Net premium", "USD", "net"], ["Priced move", "fraction", "hm"], ["52-week position", "fraction", "w52"], ["IV rank", "fraction", "ivr"]].map(([label, unit, k]) => ({ label, unit, get: (p) => num(p.row[k]) })),
+      ...[["Volume surprise tilt", "ln ratio", "surpriseTilt"], ["Relative volume", "x", "relVolume"], ["Put/call volume", "ratio", "putCallRatio"]].map(([label, unit, k]) => ({ label, unit, get: (p) => (p.row.row ? num(p.row.row[k]) : null) })),
       { label: "Dealer gamma regime", get: (p) => p.row.regime },
     ],
   });
@@ -404,11 +406,11 @@
       { k: "Day", v: one.chg === null ? null : F.pct(one.chg, 2, true), tone: one.chg, of: one.z === null ? null : F.px(Math.abs(one.z), 1) + " implied days", why: "No price for this name" },
       { k: "Report", v: one.report ? F.day(one.report) : one.ahead === null ? null : times(one.ahead, "session"), of: one.report && one.ahead !== null ? "in " + times(one.ahead, "session") : null, why: "No dated report" },
     ];
-    const scored = rows.filter((r) => r.s !== null), up = scored.filter((r) => r.side > 0).length, down = scored.filter((r) => r.side < 0).length, soon = rows.filter((r) => r.ed !== null && r.ed <= 21).length, live = rows.filter((r) => r.lit && r.chg !== null);
+    const scored = rows.filter((r) => r.s !== null), up = scored.filter((r) => r.side > 0).length, down = scored.filter((r) => r.side < 0).length, hz = model.hz, soon = hz === null ? null : rows.filter((r) => r.ahead !== null && r.ahead <= hz).length, live = rows.filter((r) => r.lit && r.chg !== null);
     return [
       { k: "Bullish", v: F.int(up), of: "of " + F.int(rows.length) }, { k: "Bearish", v: F.int(down), of: "of " + F.int(rows.length) },
       { k: "Median day", v: live.length ? F.pct(M.median(live.map((r) => r.chg)), 2, true) : null, tone: live.length ? M.median(live.map((r) => r.chg)) : null, why: "No live price for these names" },
-      { k: "Report within 21 sessions", v: F.int(soon), of: "of " + F.int(rows.length) },
+      { k: "Reports ahead", v: soon === null ? null : F.int(soon), of: soon === null ? null : "of " + F.int(rows.length) + " in " + hz + " sessions", why: "No report window in this read" },
     ];
   }
 
@@ -480,7 +482,7 @@
     edge();
   }
 
-  const LABELS = Object.freeze({ long: ["Median score", "Net premium", "Premium against the score", "Dealers short gamma"], watch: ["Bullish", "Bearish", "Median day", "Report within 21 sessions"] });
+  const LABELS = Object.freeze({ long: ["Median score", "Net premium", "Premium against the score", "Dealers short gamma"], watch: ["Bullish", "Bearish", "Median day", "Reports ahead"] });
   function silent() {
     const keys = ["long", "short", "track"], wait = keys.some((k) => D[k] === undefined), bad = !wait && keys.some((k) => M.unread(D[k]));
     const text = wait ? "Every scored name" : bad ? "The boards could not be read." : "The boards publish after the next close.";
@@ -509,11 +511,15 @@
     return Math.round(n.net);
   };
   const again = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  const streams = () => Boolean(UI.rt && UI.rt.feeds("px"));
+  const covered = () => { const own = streams() ? UI.rt.strips() : null; return Boolean(own && model && !model.scored.some((r) => !own.rows[r.t])); };
 
   const fills = () => Boolean(model && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
   function paint() {
     raf = 0;
     quiet = null;
+    D.strips = M.prices(streams() ? UI.rt.strips() : null, D.stored);
+    if (D.strips && D.stored && D.stored.__ff) { const next = D.stored.__ff.nextAt(); if (next !== null) quiet = next; }
     model = M.collect(D);
     clearTimeout(hush);
     if (quiet !== null) hush = setTimeout(again, Math.max(250, quiet - Date.now() + 50));
@@ -521,8 +527,8 @@
     if (bodyHost.dataset.state !== "ready") bodyHost.dataset.state = "ready";
     buildTools();
     meta();
-    tally("long", model.up.length);
-    tally("short", model.down.length);
+    tally("long", model.pool.long);
+    tally("short", model.pool.short);
     paintAll();
     const b = M.ok(D[S.view === "short" ? "short" : "long"]) || M.ok(D.track);
     if (b) UI.freshness({ sessionDate: b.sessionDate, generatedAt: b.generatedAt, updatedAt: b.__updatedAt, source: "board" });
@@ -559,6 +565,7 @@
   PHONE.addEventListener("change", () => { shut(); if (model) paintAll(); });
 
   function mineReads(again) { S.seen = Date.now(); for (const key of Object.keys(OWN)) if (again || D[key] === undefined) take(key); }
+  if (location.search) history.replaceState(history.state, "", location.pathname + location.hash);
   silent();
   for (const key of Object.keys(FEEDS)) take(key);
   if (S.view === "watch") { member(); mineReads(); }
@@ -568,15 +575,16 @@
   if (typeof UI.heartbeat === "function") {
     UI.heartbeat({ keys: ["strips"], nightly: ["board"], page: S.view, onChange(changed) {
       const keys = Array.isArray(changed) ? changed.map(String) : [];
-      if (keys.includes("live:strips") && !(UI.rt && UI.rt.feeds("px"))) take("strips");
+      if (keys.includes("live:strips") && !covered()) take("stored");
       if (S.view === "watch" && Date.now() - S.seen > 3e5) mineReads(true);
       if (keys.includes("board")) for (const k of Object.keys(FEEDS)) take(k);
     } });
   }
   const rail = UI.rt && UI.rt.connect({ topics: ["px", "nf"] });
   if (rail) {
-    let due = 0;
-    rail.on("px", () => { const next = UI.rt.strips(); if (next && next.status === "ok") land("strips", next); });
+    let due = 0, watch = 0;
+    const listen = () => { clearTimeout(watch); watch = setTimeout(() => { if (streams()) { listen(); return; } take("stored"); again(); }, 21000); };
+    rail.on("px", () => { listen(); again(); });
     rail.on("nf", () => { if (!due) due = setTimeout(() => { due = 0; again(); }, 1000); });
   }
 })();

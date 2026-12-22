@@ -132,18 +132,18 @@
     let pick = "market", list = [];
 
     const books = kit.list(kit.body("Books"), {
-      label: "The session's tide by book", key: (r) => r.k, fill: [24, 42],
+      label: "The session's tide by book", key: (r) => r.k, fill: [24, 96],
       cols: (w, coarse) => [
         { k: "t", t: "Book", l: true, lead: true, min: 122, w: "minmax(122px, 1fr)", p: 0, f(n, r) { if (n.mkL === r.k) return; n.mkL = r.k; n.title = r.note; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, r.name)].filter(Boolean)); } },
-        T.cell.spark((r) => ({ values: r.b.net, ref: 0, tone: toneOf(r.net) }), { t: "Session", min: 70, w: "minmax(70px, 1.2fr)", p: coarse ? 1 : 2 }),
-        T.cell.money((r) => r.call, { k: "c", t: "Calls", min: 68, p: 3 }),
-        T.cell.money((r) => r.put, { k: "p", t: "Puts", min: 68, p: 3 }),
+        T.cell.spark((r) => ({ values: r.b.net, ref: 0, tone: toneOf(r.net) }), { t: "Session", l: true, min: 70, w: "minmax(70px, 1.2fr)", p: coarse ? 1 : 2 }),
+        T.cell.text((r) => usdS(r.call), { k: "c", t: "Calls", min: 68, p: 3, said: "Net premium in calls: bought less sold" }),
+        T.cell.text((r) => usdS(r.put), { k: "p", t: "Puts", min: 68, p: 3, said: "Net premium in puts: bought less sold" }),
         T.cell.money((r) => r.net, { k: "net", t: "Net", min: 70, p: 0 }),
       ],
       said: (r) => r.name + ", net " + usdS(r.net) + ". Draw its session.",
       on: (r) => r.k === pick,
       pick(r) { pick = r.k; paint(); if (kit.phone()) panel.scrollIntoView({ block: "start" }); return true; },
-    });
+    }, { title: "The session's tide by book", word: "more books" });
     const sectors = kit.list(kit.body("Breadth"), {
       label: "Breadth by sector", key: (r) => r.name, fill: [24, 40], sorts: true,
       cols: () => [
@@ -154,7 +154,7 @@
         T.cell.day((r) => r.day, { t: "Day", min: 52, p: 1, said: "The middle name's move on the day" }),
         T.cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 0)), { k: "iv", t: "IV", min: 32, p: 3, by: (r) => r.iv, said: "The middle name's 30-day implied volatility" }),
       ],
-    });
+    }, { title: "Breadth by sector", word: "more sectors" });
     const crowd = { p: h("div", { class: "lx-plot mk-crowd-p" }), h: h("div", { class: "mk-crowd-l" }), f: h("div", { class: "mk-crowd-l" }) };
     kit.body("Breadth").prepend(h("div", { class: "mk-crowd" }, crowd.h, crowd.p, crowd.f));
     const names = kit.list(kit.body("Names"), {
@@ -165,7 +165,7 @@
         T.cell.range((r) => ({ v: r.net / r.top, said: "Net premium against the largest in this list" }), { t: "", min: 80, w: "minmax(80px, 1fr)", half: 1, p: 3 }),
         T.cell.money((r) => r.net, { p: 0 }),
       ],
-    });
+    }, { title: "Net premium by name", word: "more names" });
 
     function nets() {
       const S = M.okFeed(D.strips), P = M.okFeed(D.pulse), out = [];

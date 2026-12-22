@@ -47,6 +47,9 @@
 
   const readAt = (f) => (f && f.fresh && typeof f.fresh.readAt === "string" ? f.fresh.readAt : f && typeof f.readAt === "string" ? f.readAt : null);
   const dayOf = (f) => (f ? f.session || f.sessionDate || null : null);
+  const lateAt = (f) => (f && f.__ff && typeof f.__ff.stateAt === "function" && f.__ff.stateAt() === "stale" ? readAt(f) : null);
+  const lastPoint = (f) => { const t = f && f.tide && Array.isArray(f.tide.t) ? f.tide.t : [], ms = t.length ? Date.parse(t[t.length - 1]) : NaN; return Number.isFinite(ms) ? ms : null; };
+  const behind = (next, held) => { const a = lastPoint(next), b = lastPoint(held); return Boolean(held && held.__rt && next && !next.__rt && dayOf(next) === dayOf(held) && b !== null && (a === null || a < b)); };
 
   function seriesOf(s, src, day, at) {
     if (!s || s.status !== "ok" || !Array.isArray(s.t) || !s.t.length) return null;
@@ -238,7 +241,7 @@
     const span = hi - lo;
     if (!(span > 0)) return [lo];
     const raw = span / Math.max(1, n), mag = Math.pow(10, Math.floor(Math.log10(raw))), err = raw / mag, step = (err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1) * mag, out = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Math.round(v * 1e10) / 1e10);
     return out;
   }
 
@@ -277,7 +280,7 @@
   }
 
   const model = Object.freeze({
-    num, nums, known, lastOf, unread, pending, okFeed, isDay, usd, usdS, toneOf, SHORT, short, ROOTS, root, weekday, nth, times, column, median, standing, readAt, dayOf, books, ledger, booksSaid, tideNow, placed, tideSaid, capTide, CAP_COPY, CAP_WHY, fund, roundUp, putCall, awaits, strip, sectorBreadth, breadthSaid, ticks, spread, hourTicks,
+    num, nums, known, lastOf, unread, pending, okFeed, isDay, usd, usdS, toneOf, SHORT, short, ROOTS, root, weekday, nth, times, column, median, standing, readAt, dayOf, lateAt, behind, books, ledger, booksSaid, tideNow, placed, tideSaid, capTide, CAP_COPY, CAP_WHY, fund, roundUp, putCall, awaits, strip, sectorBreadth, breadthSaid, ticks, spread, hourTicks,
   });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { marketModel: model }));
 })();

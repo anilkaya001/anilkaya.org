@@ -24,8 +24,8 @@
       if (r.status === 401) { location.replace("/flows/"); return null; }
       if (soon && r.status === 404) return { status: "pending" };
       if (!r.ok) throw new Error("HTTP " + r.status);
-      const at = Number(r.headers.get("X-Payload-Updated"));
-      return r.json().then((body) => { if (body && typeof body === "object" && at > 0) body.__updatedAt = at; return body; });
+      const at = Number(r.headers.get("X-Payload-Updated")), ff = typeof UI.freshFrom === "function" ? UI.freshFrom(r) : null;
+      return r.json().then((body) => { if (body && typeof body === "object") { if (at > 0) body.__updatedAt = at; if (ff) body.__ff = ff; } return body; });
     });
   }
   const failed = (path, error) => ({ __unreadable: true, __path: path, __reason: error && error.message ? error.message : String(error) });
@@ -33,6 +33,7 @@
   function land(key, body) {
     if (body === null) return;
     if (M.unread(body) && M.okFeed(D[key])) return;
+    if (key === "live" && M.behind(body, D.live)) return;
     D[key] = body;
     due.add(key);
     if (!raf) raf = requestAnimationFrame(paint);
@@ -133,10 +134,11 @@
     node.dataset.chg = node.dataset.chg === "a" ? "b" : "a";
   }
 
-  function paintHead(newest) {
+  let newest = null;
+  function paintHead() {
     const m = M.okFeed(D.market), u = M.okFeed(D.universe), n = m ? M.num(m.n) : null, meta = $("mkMeta"), status = $("mktStatus");
-    const run = M.dayOf(M.okFeed(D.live)) || M.dayOf(M.okFeed(D.strips)), now = newest && run === newest && (!m || newest > m.sessionDate);
-    meta.replaceChildren(...(newest ? [h("time", { datetime: newest }, M.weekday(newest) + ", " + F.day(newest)), now ? " so far" : " close", n === null ? "" : " " + MID + " " + F.int(n) + " names"] : []));
+    const run = M.dayOf(M.okFeed(D.live)) || M.dayOf(M.okFeed(D.strips)), now = newest && run === newest && (!m || newest > m.sessionDate), late = now ? M.lateAt(M.okFeed(D.live) || M.okFeed(D.strips)) : null;
+    meta.replaceChildren(...(newest ? [h("time", { datetime: newest }, M.weekday(newest) + ", " + F.day(newest)), now ? (late ? " to " + F.time(late) : " so far") : " close", n === null ? "" : " " + MID + " " + F.int(n) + " names"] : []));
     if (m) {
       UI.freshness({ sessionDate: m.sessionDate, generatedAt: m.generatedAt, updatedAt: m.__updatedAt, source: "market" });
       const verdict = typeof UI.staleness === "function" ? UI.staleness(m, Date.now(), { subject: "This market level" }) : null;
@@ -151,7 +153,8 @@
     raf = 0;
     const changed = new Set(due);
     due.clear();
-    paintHead(paintStrip().newest);
+    newest = paintStrip().newest;
+    paintHead();
     for (const key of views.keys()) if (key !== view) stale.set(key, new Set([...(stale.get(key) || []), ...changed]));
     const api = views.get(view);
     if (api) api.paint(changed);
@@ -166,7 +169,7 @@
     opts.fit = (shown) => {
       const rest = own.rows.length - shown;
       more.hidden = rest <= 0 || !o.title;
-      more.textContent = "+" + rest + " " + (o.word || "more");
+      more.textContent = "+" + rest + " " + (typeof o.word === "function" ? o.word() : o.word || "more");
       if (after) after(shown, own.rows.length);
     };
     const t = T.table(inner, opts), fill = () => { opts.scroll = PHONE.matches; t.set(PHONE.matches && !own.all && o.few ? own.rows.slice(0, o.few) : own.rows); };
@@ -348,7 +351,7 @@
   setInterval(() => { if (!document.hidden && (view === "floor" || view === "flow")) need("alerts", true); }, 60000);
 
   if (typeof UI.heartbeat === "function") {
-    UI.heartbeat({ keys: ["market", "breadth", "strips", "funds"], nightly: ["pulse"], page: "market", onChange(changed) {
+    UI.heartbeat({ keys: ["market", "breadth", "strips", "funds"], nightly: ["pulse"], page: "market", onBeat: () => { if (newest) paintHead(); }, onChange(changed) {
       const keys = Array.isArray(changed) ? changed.map(String) : [], hit = Object.keys(LIVE).filter((k) => asked.has(k) && keys.some((c) => c === "live:" + LIVE[k]));
       if (hit.includes("strips") && !hit.includes("series")) hit.push("series");
       if (hit.length) live(hit.filter((k) => !(k === "live" && UI.rt && UI.rt.feeds("mk"))));
@@ -356,5 +359,5 @@
     } });
   }
   const rail = UI.rt && UI.rt.connect({ topics: ["mk"] });
-  if (rail) rail.on("mk", () => { const next = UI.rt.feeds("mk") && M.okFeed(D.live) ? UI.rt.market(D.live) : null; if (next && next !== D.live) land("live", next); });
+  if (rail) rail.on("mk", () => { const next = UI.rt.feeds("mk") ? UI.rt.market(M.okFeed(D.live)) : null; if (next && next !== D.live) land("live", next); });
 })();

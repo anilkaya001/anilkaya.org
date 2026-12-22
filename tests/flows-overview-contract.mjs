@@ -1513,7 +1513,7 @@ try {
     eq(pooled.short, "9", "and nine on the bearish side, out of four published rows");
     eq(pooled.watch, "2",
        "while the watch badge is unchanged at its two rows: board:watch publishes `neutral` and " +
-       "no `cleared` at all (flows-pipeline.mjs:5824), and flows-board.js fills this same " +
+       "no `cleared` at all (flows-pipeline.mjs:5824), and the boards' page fills this same " +
        "slot from its own rows.length, so moving this one alone would open the split the two " +
        "board badges just closed");
 
@@ -1540,21 +1540,20 @@ try {
     eq(onePop.bearSub, "top 4 of 9", "on both sides");
 
     await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#flowsBody .bd-row[data-flip]", { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 5, null, { timeout: 15000 });
     const onBoard = await page.evaluate(() => {
       const el = document.querySelector('[data-rail-count="long"]');
       return {
         badge: el ? el.textContent.trim() : null,
-        status: document.getElementById("flowsStatus").textContent,
+        status: document.getElementById("bdStatus").textContent,
       };
     });
     eq(onBoard.badge, pooled.long,
        "/flows/long/ fills the same slot with the same number /flows/ did. Two routes wording " +
        "one quantity differently is how a reader concludes there are two quantities, and these " +
        "two are the pair the rail puts a link between");
-    ok(/\(5 of 12 shown\)/.test(onBoard.status),
-       `and the board's own status line reconciles that pool against the rows it drew ` +
-       `(${onBoard.status})`);
+    eq(onBoard.status, "The strongest 5 of 12 names that lean bullish.",
+       "and the board's own title and status line reconcile that pool against the rows it drew");
 
     await post("board:long", board("long", bullRows, SESSION, { deep: 4 }));
     await post("board:short", board("short", bearRows, SESSION, { deep: 4 }));

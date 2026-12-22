@@ -52,13 +52,18 @@
     return h % 12;
   }
 
-  function mono(el) {
+  function letters(el) {
     var m = document.createElement("span");
     m.className = "ui-logo-mono";
     m.textContent = monogram(el.dataset.t);
+    return m;
+  }
+
+  function mono(el) {
     el.dataset.state = "mono";
     delete el.dataset.fit;
-    el.replaceChildren(m);
+    delete el.dataset.wait;
+    el.replaceChildren(letters(el));
   }
 
   function fill(el) {
@@ -79,7 +84,12 @@
     el.dataset.v = String(v);
     if (fit) el.dataset.fit = fit;
     else delete el.dataset.fit;
-    el.replaceChildren(img);
+    delete el.dataset.wait;
+    if (img.complete && img.naturalWidth > 0) { el.replaceChildren(img); return; }
+    var under = letters(el), show = function () { if (img.parentNode !== el) return; delete el.dataset.wait; under.remove(); };
+    el.dataset.wait = "1";
+    img.addEventListener("load", function () { img.decode().then(show, show); }, { once: true });
+    el.replaceChildren(under, img);
   }
 
   function mark(t, o) {

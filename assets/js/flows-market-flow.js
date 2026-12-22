@@ -7,6 +7,7 @@
   const { num, usdS, short, times } = M;
   const PIN = new Set(["SPY", "QQQ", "IWM", "DIA"]), YEAR = Math.sqrt(252);
   const usd = (v) => F.money(v), count = (v) => F.num(v);
+  const REPORT = Object.freeze({ reaction: "in this move", after: "a session ago", unstated: "time not stated" }), PITCH = [24, 24];
   const kind = (cp) => (cp === "C" ? "calls" : cp === "P" ? "puts" : "contracts");
 
   function expiry(exp, from) {
@@ -36,24 +37,23 @@
     return [...by.values()].map((n) => { const un = Math.max(0, n.prem - n.up - n.down), net = n.up - n.down; return { ...n, net, lean: net / n.prem, lo: (net - un) / n.prem, hi: (net + un) / n.prem, sided: (n.up + n.down) / n.prem }; }).sort((a, b) => b.prem - a.prem);
   }
 
+  function reportsOf(u, day) {
+    const own = u && Array.isArray(u.t) ? u : null, ed = own ? M.column(own, "ed") : [], rd = own ? M.column(own, "rd") : [], old = own && own.rdBasis && own.rdBasis.unstated ? own.rdBasis.unstated : {}, eu = own && own.edUnstated && typeof own.edUnstated === "object" ? own.edUnstated : {};
+    const hz = own && F.horizon(own.hz) ? own.hz : null, j = hz === null ? null : F.elapsed(own.sessionDate, own.ahead || [], day), at = new Map(own ? own.t.map((t, i) => [t, i]) : []);
+    const row = (t) => { const i = at.get(t); return i === undefined ? null : { ed: num(ed[i]), rd: num(rd[i]), rdMax: num(old[t]), edMax: F.later(eu, own.edUnstatedThrough, t, num(ed[i])) }; };
+    return { hz, known: hz !== null && j !== null, of(t) { const r = row(t), state = r && j !== null ? F.earn(r, hz, j) : null; return { state, apart: Boolean(r && j !== null && F.earnIn(r, hz, j)), left: r && j !== null && r.ed !== null && r.ed > j ? r.ed - j : null }; } };
+  }
+
   function daysOf(D) {
-    const S = M.okFeed(D.strips), U = M.okFeed(D.universe), f = S && Array.isArray(S.fields) ? S.fields : [], i = (k) => f.indexOf(k), day = M.dayOf(S), out = [];
-    const col = U ? M.column(U, "ed") : [], back = U ? M.column(U, "rd") : [], ed = new Map(U && Array.isArray(U.t) ? U.t.map((t, j) => [t, { ed: num(col[j]), rd: num(back[j]) }]) : []);
-    const j = U && day && typeof F.elapsed === "function" ? F.elapsed(U.sessionDate, U.ahead || [], day) : null;
-    if (S && S.rows && i("chg") >= 0 && i("iv30p") >= 0) {
-      for (const [t, r] of Object.entries(S.rows)) {
-        if (!Array.isArray(r) || PIN.has(t)) continue;
-        const chg = num(r[i("chg")]), iv = num(r[i("iv30p")]);
-        if (chg === null || !(iv > 0)) continue;
-        const own = ed.get(t), state = own && j !== null && U.hz ? F.earn({ ed: own.ed, rd: own.rd }, U.hz, j) : null;
-        out.push({ t, chg, iv, im: iv / YEAR, z: chg / (iv / YEAR), px: i("px") < 0 ? null : num(r[i("px")]), net: i("net") < 0 ? null : num(r[i("net")]), event: state === "reaction" || state === "unstated" });
-      }
-      if (out.length) return { rows: out.sort((a, b) => Math.abs(b.z) - Math.abs(a.z)), day, live: true };
-    }
-    if (!U || !Array.isArray(U.t)) return null;
-    const px = M.column(U, "px"), chg = M.column(U, "chg"), iv = M.column(U, "iv30p");
-    U.t.forEach((t, q) => { const c = num(chg[q]), v = num(iv[q]); if (c === null || !(v > 0) || PIN.has(t)) return; const own = ed.get(t), state = own && U.hz ? F.earn({ ed: own.ed, rd: own.rd }, U.hz, 0) : null; out.push({ t, chg: c, iv: v, im: v / YEAR, z: c / (v / YEAR), px: num(px[q]), net: null, event: state === "reaction" || state === "unstated" }); });
-    return out.length ? { rows: out.sort((a, b) => Math.abs(b.z) - Math.abs(a.z)), day: U.sessionDate, live: false } : null;
+    const S = M.okFeed(D.strips), U = M.okFeed(D.universe), f = S && Array.isArray(S.fields) ? S.fields : [], i = (k) => f.indexOf(k), out = [];
+    const live = Boolean(S && S.rows && i("chg") >= 0 && i("iv30p") >= 0), list = [];
+    if (live) for (const [t, r] of Object.entries(S.rows)) if (Array.isArray(r)) list.push([t, num(r[i("chg")]), num(r[i("iv30p")]), i("px") < 0 ? null : num(r[i("px")]), i("net") < 0 ? null : num(r[i("net")])]);
+    if (!list.length && U && Array.isArray(U.t)) { const px = M.column(U, "px"), chg = M.column(U, "chg"), iv = M.column(U, "iv30p"); U.t.forEach((t, q) => list.push([t, num(chg[q]), num(iv[q]), num(px[q]), null])); }
+    const own = live && list.length, day = own ? M.dayOf(S) : U ? U.sessionDate : null, R = reportsOf(U, day);
+    for (const [t, chg, iv, px, net] of list) if (!PIN.has(t) && chg !== null && iv > 0) out.push({ t, chg, iv, im: iv / YEAR, z: chg / (iv / YEAR), px, net, ...R.of(t) });
+    if (!out.length) return null;
+    out.sort((a, b) => a.apart - b.apart || Math.abs(b.z) - Math.abs(a.z) || (a.t < b.t ? -1 : 1));
+    return { rows: out, clean: out.filter((r) => !r.apart).length, day, live: Boolean(own), hz: R.hz, known: R.known };
   }
 
   function addedOf(D) {
@@ -95,12 +95,19 @@
       });
     }
 
+    function popOut() {
+      const id = beam ? beam.selected() : null, link = LX.link, at = id && !id.endsWith(":~") ? id : null, node = at && beam.model() ? beam.model().layers.flat().find((n) => n.id === at) : null;
+      if (at && at.startsWith("n:")) link.emit("market", { kind: "ticker", value: at.slice(2), source: "network" });
+      else if (at && at.startsWith("s:") && node) link.emit("market", { kind: "sector", value: node.full || node.label, source: "network" });
+      link.popout("/flows/network/");
+    }
+
     const lean = (o = {}) => T.cell.range((r) => ({ v: r.lean, lo: r.lo, hi: r.hi }), { min: 62, w: "minmax(62px, 1fr)", half: 1, p: 1, said: "Bullish less bearish premium; the brackets hold premium with no stated side", ...o });
     const sided = (n, r) => { if (n.mkK === r.k) return; n.mkK = r.k; n.replaceChildren(h("span", { class: "mk-ct" }, r.what)); };
     const what = (w) => ({ k: "ct", t: "Contract", l: true, min: w > 440 ? 150 : 108, w: "minmax(108px, 1fr)", p: 0, f: sided });
 
     const big = kit.list(kit.body("Big"), {
-      label: "Largest flagged names", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + usd(r.prem) + " flagged in " + times(r.n, "window") + ". Open its page.", fill: [24, 28],
+      label: "Largest flagged names", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + usd(r.prem) + " flagged in " + times(r.n, "window") + ". Open its page.", fill: PITCH,
       cols: (w, coarse) => [
         T.cell.name({ min: w > 440 ? 150 : 78, fr: 1.2, firm: w > 440 || coarse }),
         T.cell.text((r) => usd(r.prem), { k: "pr", t: "Flagged", min: 56, by: (r) => r.prem }),
@@ -112,7 +119,7 @@
     }, { title: "Flagged premium by name", word: "more names", few: 6 });
 
     const win = kit.list(kit.body("Win"), {
-      label: "Largest flagged windows", key: (r) => r.k, href: (r) => kit.open(r.t), said: (r) => r.t + " " + r.what + ", " + usd(r.prem) + ". Open its page.", fill: [24, 28],
+      label: "Largest flagged windows", key: (r) => r.k, href: (r) => kit.open(r.t), said: (r) => r.t + " " + r.what + ", " + usd(r.prem) + ". Open its page.", fill: PITCH,
       cols: (w) => [
         T.cell.name({ min: 78, fr: 0.7, firm: false }), what(w),
         T.cell.text((r) => usd(r.prem), { k: "pr", t: "Premium", min: 50, by: (r) => r.prem }),
@@ -122,19 +129,22 @@
       ],
     }, { title: "Flagged windows", word: "more windows", few: 6 });
 
+    let apart = "more names";
     const days = kit.list(kit.body("Days"), {
-      label: "Moves against the implied day", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + F.px(Math.abs(r.z), 1) + " implied days. Open its page.", fill: [24, 28],
+      label: "Moves against the implied day", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + F.px(Math.abs(r.z), 1) + " implied days. Open its page.", fill: PITCH,
       cols: (w, coarse) => [
         T.cell.name({ min: w > 440 ? 150 : 78, fr: 1.2, firm: w > 440 || coarse }),
         w > 440 ? T.cell.price((r) => r.px, { p: 4 }) : null,
         T.cell.day((r) => r.chg, { p: 0 }),
         T.cell.implied((r) => ({ v: r.chg, im: r.im }), { l: true, t: "Implied day", min: 64, w: "minmax(64px, 1fr)", p: 1 }),
-        T.cell.text((r) => F.px(Math.abs(r.z), 1) + "\u00d7", { k: "zx", t: "", min: 34, p: 0, by: (r) => Math.abs(r.z), why: (r) => (r.event ? "Reported since the last close" : null) }),
+        T.cell.text((r) => F.px(Math.abs(r.z), 1) + "\u00d7", { k: "zx", t: "", min: 34, p: 0, by: (r) => Math.abs(r.z) }),
+        w > 440 ? T.cell.text((r) => REPORT[r.state] || (r.left === null ? null : String(r.left)), { k: "rp", t: "Report in", min: 88, p: 3, by: (r) => (REPORT[r.state] ? 0 : r.left), first: "asc", said: "Trading sessions to the next report", why: (r) => (REPORT[r.state] || r.left !== null ? null : "No dated report") }) : null,
       ],
-    }, { title: "Moves against the implied day", word: "more names", few: 6 });
+      mark: (el, r) => T.attr(el, "data-apart", r.apart ? "1" : null),
+    }, { title: "Moves against the implied day", word: () => apart, few: 6 });
 
     const oi = kit.list(kit.body("Oi"), {
-      label: "Open interest added", key: (r) => r.k, href: (r) => kit.open(r.t), said: (r) => r.t + " " + r.what + ", " + count(r.diff) + " contracts added. Open its page.", fill: [24, 28],
+      label: "Open interest added", key: (r) => r.k, href: (r) => kit.open(r.t), said: (r) => r.t + " " + r.what + ", " + count(r.diff) + " contracts added. Open its page.", fill: PITCH,
       cols: (w) => [
         T.cell.name({ min: 78, fr: 0.7, firm: false }), what(w),
         T.cell.text((r) => "+" + count(r.diff), { k: "df", t: "Added", min: 48, by: (r) => r.diff }),
@@ -145,7 +155,12 @@
     }, { title: "Open interest added", word: "more contracts", few: 6 });
 
     function network(st) {
-      if (!beam && LX.netBeam) beam = LX.netBeam.mount(host, { open: paths });
+      if (!beam && LX.netBeam) {
+        beam = LX.netBeam.mount(host, { open: paths });
+        const pop = h("button", { type: "button", class: "lx-ib mk-out", "aria-label": "Pop out the flow network", title: "Pop out", onclick: popOut }, UI.glyph("pop"));
+        for (const e of ["pointerenter", "focus"]) pop.addEventListener(e, () => LX.link.ready(), { once: true });
+        nbody.closest(".mk-pane").querySelector(".ui-mod-h").append(pop);
+      }
       if (!beam) return;
       const A = M.okFeed(D.alerts);
       beam.take(A, A ? null : { state: M.unread(D.alerts) ? "failed" : "pending", reason: M.unread(D.alerts) ? "The flagged windows could not be read." : D.alerts === undefined ? "Reading the flagged windows." : "No window has been published yet." });
@@ -174,9 +189,10 @@
       const m = daysOf(D);
       if (!m) { if (D.strips !== undefined && D.universe !== undefined) kit.gone(kit.body("Days"), M.unread(D.universe) ? "universe" : "strips", "The day's moves"); return; }
       kit.back(kit.body("Days"));
-      const a = m.rows[0];
+      const a = m.rows[0], near = m.rows.length - m.clean;
       kit.say("Days", a.t + (a.chg >= 0 ? " rose " : " fell ") + F.px(Math.abs(a.z), 1) + " implied days.");
-      kit.note("Days", F.int(m.rows.length) + " names, " + F.day(m.day));
+      kit.note("Days", F.int(m.clean || m.rows.length) + " names, " + F.day(m.day));
+      apart = near && m.known ? "more, " + F.int(near) + " near a report" : "more names";
       days.set(m.rows);
     }
 

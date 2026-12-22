@@ -245,6 +245,7 @@ async function focusFaults(page, id, viewport) {
 
 const browser = await launch();
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
+const KEEPER = "/assets/js/flows-focus-keep.js";
 const HOST = [['id="pnNetHost"', 'id="mkNet"'], ['$("pnNetHost")', '$("mkNet")']];
 
 async function openMap(browser, { viewport = { width: 1440, height: 820 }, coarse = false, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, patch = null } = {}) {
@@ -255,6 +256,7 @@ async function openMap(browser, { viewport = { width: 1440, height: 820 }, coars
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
+    if (u.pathname === KEEPER) return route.fulfill({ body: "", contentType: MIME[".js"] });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });

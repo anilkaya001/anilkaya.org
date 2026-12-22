@@ -145,7 +145,7 @@
           wide ? T.cell.text((r) => (r.b && r.b.iv !== null ? F.pct(r.b.iv, 0) : "\u2060"), { k: "iv", t: "IV", min: 34, w: "34px", p: 7, by: (r) => (r.b ? r.b.iv : null) }) : null,
         ];
       },
-    });
+    }, { title: "Net premium by sector", word: "more sectors" });
 
     const span = () => { const c = table.root.querySelector('.lx-th [data-k="heat"]'); if (!c || !c.offsetWidth || kit.phone()) return null; const a = plot.getBoundingClientRect(), b = c.getBoundingClientRect(); return [b.left - a.left, b.right - a.left]; };
     const mark = (x) => { cross.hidden = x === null; if (x !== null) cross.style.left = Math.round(x) + "px"; };

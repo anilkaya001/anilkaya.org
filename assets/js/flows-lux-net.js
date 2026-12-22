@@ -339,6 +339,7 @@
       },
       model: () => M,
       scene: () => G,
+      selected: () => sel,
       destroy() { dead = true; cancelAnimationFrame(raf); cancelAnimationFrame(at); if (ro) ro.disconnect(); HOSTS.delete(host); meta.remove(); segBox.remove(); if (open) open.remove(); host.replaceChildren(); },
     };
     HOSTS.set(host, api);

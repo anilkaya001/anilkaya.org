@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
-import { build, openPage, SECTORS } from "./lib/bench-world.mjs";
+import { build, openPage, SECTORS, gate, places, shifts } from "./lib/bench-world.mjs";
 import { luxRead, readWith, luxFaults, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
@@ -18,7 +18,7 @@ const browser = await launch();
 let checks = 0;
 const ready = (page, key) => page.waitForFunction((k) => { const p = document.getElementById("mkP-" + k); return p && !p.hidden && [...p.querySelectorAll(".mk-pane")].every((n) => getComputedStyle(n).display === "none" || !n.dataset.state) && [...document.querySelectorAll("#mkHero .lx-st-v")].every((n) => n.textContent); }, key, { timeout: 45000 });
 const walk = async (page, key) => { await page.locator("#mkTabs [aria-selected=true]").focus(); for (let i = 0; i < 5 && await page.locator("#mkT-" + key).getAttribute("aria-selected") !== "true"; i++) await page.keyboard.press("ArrowRight"); await ready(page, key); };
-const files = (page) => page.evaluate(() => performance.getEntriesByType("resource").map((e) => (/flows-(?:market|net|lux-net)[a-z-]*\.js/.exec(e.name) || [""])[0]).filter(Boolean));
+const files = async (page) => page.asked.map((p) => (/flows-(?:market|net|lux-net)[a-z-]*\.js/.exec(p) || [""])[0]).filter(Boolean);
 const tableOf = (page, host) => page.evaluate((id) => [...document.querySelectorAll("#" + id + " .lx-tb .lx-tr")].map((tr) => ({ name: (tr.querySelector(".lx-tk") || { textContent: "" }).textContent, href: (tr.querySelector("a.lx-go") || {}).href || null, cells: Object.fromEntries([...tr.querySelectorAll(".lx-tc")].map((c) => [c.dataset.k, c.innerText.replace(/\s+/g, " ").trim()])), tones: Object.fromEntries([...tr.querySelectorAll(".lx-tc")].map((c) => [c.dataset.k, c.dataset.tone || null])) })), host);
 const titleOf = (page, id) => page.locator("#mk" + id + "T").textContent();
 
@@ -188,6 +188,17 @@ const quiet = (state, sentence, retry) => async (page, t) => {
   t(g.cells.length === 8 && g.cells.every((c) => c[2] && !/\d/.test(c[0])) && g.cells.filter((c) => c[1]).length <= 1, "the strip rests, and says its reason once", g.cells);
   t(g.again === (retry ? 1 : 0), "one way to ask again, and only after a failure", g.again);
 };
+const arrived = async (page, t, v) => {
+  await page.waitForFunction(() => document.querySelectorAll("#mkHero .lx-st").length === 8 && window.FlowsUI && window.FlowsUI.marketModel, null, { timeout: 20000 });
+  await page.evaluate(() => document.fonts.ready);
+  const ids = ["mkHero", "mkStage", "mkFloor", "mkFloorB"], was = await places(page, ids);
+  v.gate.go();
+  await ready(page, "floor");
+  await page.waitForTimeout(500);
+  const now = await places(page, ids), moved = (await shifts(page)).filter((q) => q[0] >= 0.0005);
+  t(JSON.stringify(now) === JSON.stringify(was), "the page keeps its places when the figures arrive", [was, now]);
+  t(moved.length === 0, "nothing shifts on the way", moved);
+};
 const each = (size, keys = VIEWS) => async (page, t, v) => { for (const key of keys) { if (key !== "floor") await walk(page, key); await frame(page, t, v); await sentences(page, t); await laws(page, t); } };
 const STEPS = [
   { id: "desk", o: {}, steps: [each("desk")] },
@@ -202,13 +213,16 @@ const STEPS = [
   { id: "phone-floor", o: { size: "phone" }, steps: [read, floor] },
   { id: "phone-tide", hash: "#view=tide", view: "tide", o: { size: "phone" }, steps: [tide] },
   { id: "addresses", o: {}, steps: [sparing, moved, walked] },
+  { id: "arrival", o: () => ({ hold: gate(/./), wait: false }), steps: [arrived] },
+  { id: "arrival-phone", o: () => ({ size: "phone", hold: gate(/./), wait: false }), steps: [arrived] },
   { id: "loading", o: { hold: /./, wait: false }, steps: [quiet("wait", "Trading floor", false)] },
   { id: "pending", o: { over: Object.fromEntries(["market", "pulse", "regime", "universe", "tide-daily", "flowalerts", "voldesk", "lk:market", "lk:breadth", "lk:vol", "lk:strips", "lk:strips:series", "lk:funds"].map((k) => [k, null])), wait: false }, steps: [quiet("quiet", "No class has a figure yet.", false)] },
   { id: "failed", o: { fail: { test: () => FAILS.on }, wait: false }, steps: [quiet("quiet", "The flagged windows could not be read.", true), async (page, t) => { FAILS.on = false; await page.locator("#mkFloor .mk-again").click(); await ready(page, "floor").catch(() => null); FAILS.on = true; t(await drawnFloor(page) > 0.05 && await page.locator("#mkHero .lx-st-i svg").count() >= 6, "asking once heals the whole page"); }] },
 ];
 
 async function run(job, patch) {
-  const { wait, ...o } = job.o || {}, v = await openPage(browser, W, "/flows/market/" + (job.hash || ""), { ...o, patch }), bad = [];
+  const { wait, ...o } = (typeof job.o === "function" ? job.o() : job.o) || {}, v = await openPage(browser, W, "/flows/market/" + (job.hash || ""), { ...o, patch }), bad = [];
+  v.gate = o.hold;
   v.size = o.size || "desk";
   const t = (ok, why, got) => { checks++; if (!ok && !bad.some((x) => x.startsWith(why))) bad.push(why + (got === undefined ? "" : ": " + JSON.stringify(got).slice(0, 320))); };
   try { if (wait !== false) await ready(v.page, job.view || "floor"); for (const step of job.steps) await step(v.page, t, v); } catch (e) { bad.push("THREW " + String(e.message).split("\n")[0]); }

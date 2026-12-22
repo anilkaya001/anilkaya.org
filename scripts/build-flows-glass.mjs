@@ -26,9 +26,9 @@ export const G2_PILL_HEIGHTS = Object.freeze([
   Object.freeze({ selector: '.flows-body[data-design="2"] .fx-bar .ui-fresh', min: "44px", ctx: Object.freeze(["@media (max-width: 599.98px)"]) }),
 ]);
 
-export const G2_OWN_CLIP = Object.freeze([".mk-mt", ".mk-mt-b", ".mk-mt-d", ".mk-mt-f", ".mk-mt-u", ".mk-track", ".tl-pop-t", ".vd-bar", ".ftg-ft", ".ft-gchart"]);
+export const G2_OWN_CLIP = Object.freeze([".tl-pop-t", ".ftg-ft", ".ft-gchart"]);
 
-export const G2_TIGHT = Object.freeze([Object.freeze({ selector: ".mk-track .mk-bar", height: "18px" })]);
+export const G2_TIGHT = Object.freeze([]);
 
 const num = (n) => String(Number(n.toFixed(6)));
 const n4 = (n) => String(Number(n.toFixed(4)));

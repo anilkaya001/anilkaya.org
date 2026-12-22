@@ -57,6 +57,13 @@ function judge({ M, B, F }) {
     t(wet.flows === true && wet.up.every((q) => q.today === stream.get(q.t) && q.flowing) && wet.down.every((q) => !q.flowing && q.today === (w.truth.live.has(q.t) ? w.truth.live.get(q.t).net : null)), "the feed's running total stands for today where it streams, the last read elsewhere");
     t(M.facts(wet, "long")[1].k === "Net premium today" && near(M.facts(wet, "long")[1].tone, [...stream.values()].reduce((a, b) => a + b, 0), 1) && M.facts(wet, "short")[1].k === "Net premium", "a side sums today only when every name on it streams");
     t(part.flows === true && M.facts(part, "long")[1].k === "Net premium" && part.up.every((q) => q.net === w.truth.name.get(q.t).row?.netPrem || q.net === null), "one name streaming never mixes two sessions in one sum");
+    const held = D.strips, lots = Object.keys(held.rows), at = (b, x, k) => b.rows[x][b.fields.indexOf(k)], air = { status: "ok", session: held.session, fields: ["chg", "px", "own"], rows: Object.fromEntries(lots.filter((x, i) => i % 2).map((x, i) => [x, [0.001 * (i + 1), 500 + i, 9]])) }, both = M.prices(air, held), old = (b, state) => ({ ...b, __ff: { stateAt: () => state } });
+    t(lots.every((x) => (air.rows[x] ? both.rows[x] === air.rows[x] : at(both, x, "px") === at(held, x, "px") && at(both, x, "chg") === at(held, x, "chg") && at(both, x, "own") === null)), "a streamed price stands, a name off the stream keeps the stored read, field by field");
+    t(M.prices(null, held) === held && M.prices(air, null) === air && M.prices(null, null) === null && M.prices({ status: "pending" }, held) === held, "with one source alone that source stands");
+    t(M.prices({ ...air, session: w.last }, held) === held && M.prices(air, { ...held, session: w.last }) === air, "prices of two sessions are never mixed: the later session stands alone");
+    t(M.prices(null, old(held, "stale")) === null && M.prices(old(air, "stale"), held) === held && M.prices(null, old(held, "closed")).session === held.session && M.collect({ ...D, strips: M.prices(null, old(held, "stale")) }).live === false, "past its stale line a read is no price: the page goes back to the close");
+    const aged = (f) => ({ ...f, sessionDate: w.truth.days ? w.truth.days[w.truth.days.length - 2][0] : "2026-01-02" }), late = M.collect({ ...D, short: aged(D.short), watch: aged(D.watch), ideas: aged(D.ideas) });
+    t(late.day === m.day && late.down.every((q) => q.row === null || D.long.rows.includes(q.row)) && late.up.every((q) => q.idea === (q.row && q.row.idea ? (q.row.idea.structure || q.row.idea) : null)), "a board or a list of ideas of an older session is not joined to tonight's");
     const edge = m.up[m.up.length - 1];
     t(M.pick(m, "long", { range: [edge.s, edge.s] }).some((r) => r.t === edge.t), "a range of one score holds that score");
     t(M.pick(m, "watch", { names: ["NVDA", "GLD", "SYZ999"] }).map((r) => r.t).join() === "NVDA,GLD,SYZ999", "a list keeps its order and every name in it");
@@ -102,6 +109,12 @@ function judge({ M, B, F }) {
   t(calm.scored.every((r) => near(r.z, w.truth.name.get(r.t).chg / (w.truth.name.get(r.t).iv30p / Math.sqrt(252)), 1e-9)), "at the close a move is still measured in the implied day before it");
   const bare = M.collect({ track: D.track, uni: D.uni });
   t(bare.scored.length > 0 && bare.scored.every((r) => r.row === null && r.net === null), "with the boards unread the score history still fills the page");
+  const young = M.collect({ ...D, long: { ...D.long, v: 1 } }), kin = D.long.rows.find((q) => q.fam && typeof q.fam.V === "number"), famOf = (x) => x.scored.find((q) => q.t === kin.t).fam;
+  t(famOf(young).V === undefined && famOf(young).O === undefined && famOf(young).F === kin.fam.F && famOf(M.collect(D)).V === kin.fam.V, "a board from before the measures changed withholds the two whose meaning moved");
+  const cold = (b) => ({ ...b, rows: b.rows.map((q) => ({ ...q, nw: null, dr: null })) });
+  t(M.collect({ ...D, long: cold(D.long), short: cold(D.short), watch: cold(D.watch) }).moves === false && M.collect(D).moves === true, "a board with no earlier one to compare says nothing moved or came");
+  const few = M.collect({ ...D, track: { status: "pending" }, long: { ...D.long, rows: D.long.rows.slice(0, 5), cleared: 12, scored: 40 }, short: { ...D.short, cleared: D.short.rows.length, scored: 40 } }), kept = few.down.length;
+  t(M.said(few, "long") === "The strongest 5 of 12 names that lean bullish." && few.pool.long === 12 && M.said(few, "short") === `${kept} of 40 names lean bearish.` && few.pool.short === kept && M.collect(D).pool.long === M.collect(D).up.length, "without the score record the page says how many of the side it shows");
   t(M.collect({}).scored.length === 0 && M.said(M.collect({}), "long") === null, "with nothing read there is no sentence");
   const july = build({ seed: 2, session: "2026-07-14", open: "13:30" });
   t(B.paths(july.live["strips:series"], july.live.strips).open === 990 && B.openOf("2026-12-08") === 1050 && B.openOf("nonsense") === null, "the open moves with New York's clock change");
@@ -128,6 +141,15 @@ const PLANTED = [
   ["live premium for a name with no live row", { [MODEL]: [["today: flow !== null ? flow : on ? S.get(t, \"net\") : null", "today: flow !== null ? flow : on ? S.get(t, \"net\") : 0"]] }],
   ["a stream nobody listens to", { [MODEL]: [["today: flow !== null ? flow : on", "today: on"]] }],
   ["a sum over the names that happen to stream", { [MODEL]: [["run = own.length > 0 && own.every((r) => r.flowing)", "run = own.length > 0 && own.some((r) => r.flowing)"]] }],
+  ["a stored price over the stream's", { [MODEL]: [["if (!Array.isArray(rows[t]) && Array.isArray(r))", "if (Array.isArray(r))"]] }],
+  ["a stored row read in the stream's field order", { [MODEL]: [["rows[t] = at.map((i) => (i < 0 ? null : r[i]))", "rows[t] = r"]] }],
+  ["two sessions in one list of prices", { [MODEL]: [["if (day(a) !== day(b)) return day(a) > day(b) ? a : b;", ""]] }],
+  ["a price kept past its stale line", { [MODEL]: [["own && !lapsed(own) &&", "own &&"]] }],
+  ["last night's ideas beside tonight's board", { [MODEL]: [["I && I.sessionDate === day && Array.isArray(I.rows)", "I && Array.isArray(I.rows)"]] }],
+  ["two boards of two sessions in one list", { [MODEL]: [["books = all.filter((b) => b.sessionDate === day)", "books = all"]] }],
+  ["the published rows read as the whole side", { [MODEL]: [["Math.max(shown[k], own(k, \"cleared\") || 0)", "shown[k]"]] }],
+  ["an early board's quality read as today's", { [MODEL]: [["if (!(num(b.v) >= 2)) early.add(r.t);", ""]] }],
+  ["a missing rank move read as a move", { [MODEL]: [["scored.some((r) => r.dr !== null || r.isNew === true)", "scored.some((r) => r.dr !== 0)"]] }],
   ["a path without its base price", { [MINE]: [["base + v * (scale.px || 0.01)", "v * (scale.px || 0.01)"]] }],
   ["a path measured from the first read", { [MINE]: [["v / prev - 1", "v / base - 1"]] }],
   ["a missing read drawn as the base price", { [MINE]: [["px.map((v) => (num(v) === null ? null", "px.map((v) => (false ? null"]] }],
