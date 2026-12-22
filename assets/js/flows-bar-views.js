@@ -388,6 +388,7 @@
     };
   }
 
+  const LONG = 34;
   function room(host, o, beside, most) {
     const css = getComputedStyle(host);
     if (!css.contain.includes("size")) return Math.min(most, o.rows || 8);
@@ -399,7 +400,7 @@
   const day = (q, dp) => h("span", { class: "qv-n", "data-ask": "chg", "data-tone": num(q) === null ? null : tone(q) }, num(q) === null ? DASH : F.pct(q, dp === undefined ? 1 : dp, true));
 
   function movesBody(v, host, o) {
-    const n = room(host, o, v.dist ? 76 : 22, 20), rows = list(v.rows).slice(0, n), big = Math.max(...rows.map((r) => Math.abs(r[2])), v.k || 2) * 1.02, out = [];
+    const n = room(host, o, v.dist ? 76 : 22, LONG), rows = list(v.rows).slice(0, n), big = Math.max(...rows.map((r) => Math.abs(r[2])), v.k || 2) * 1.02, out = [];
     if (v.dist) { const strip = h("div", { class: "qv-c is-hist" }); mount(strip, histogram(v, { label: "Every name's move in typical days", on: (m) => Math.abs(m) >= v.k, color: (m) => tone(m) || "dim", marks: [{ v: -v.k, text: F.signed(-v.k, 0) }, { v: 0, text: "0 typical days" }, { v: v.k, text: F.signed(v.k, 0) }] })); out.push(strip); }
     out.push(rows.length ? h("ol", { class: "qv-rows is-mv" }, rows.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-k" }, r[3] ? "report" : ""), signed(r[2], big), h("b", { class: "qv-n", "data-ask": "days" }, F.px(Math.abs(r[2]), 1) + TIMES), day(r[1])))) : quiet(v.line));
     return out;
@@ -409,7 +410,7 @@
   const PRICED = /^(?:iv|move|value|vrp|dIv|ts)/;
 
   function screenBody(v, host, o) {
-    const value = v.column === "value", board = v.column === "score", beside = (v.dist ? 60 : 0) + (value ? 18 : 0) + (v.mark ? 26 : 0), rows = list(v.rows).slice(0, room(host, o, beside, 20)), vals = rows.map((r) => r[1]).concat(v.mark ? [v.mark.v] : []), lo = v.full ? v.full[0] : Math.min(0, ...vals), hi = v.full ? v.full[1] : Math.max(0, ...vals), at = (q) => (hi - lo ? (q - lo) / (hi - lo) : 0), f = { dp: v.dp, signed: v.signed }, k = value ? "ivp" : v.column, out = [];
+    const value = v.column === "value", board = v.column === "score", beside = (v.dist ? 60 : 0) + (value ? 18 : 0) + (v.mark ? 26 : 0), rows = list(v.rows).slice(0, room(host, o, beside, LONG)), vals = rows.map((r) => r[1]).concat(v.mark ? [v.mark.v] : []), lo = v.full ? v.full[0] : Math.min(0, ...vals), hi = v.full ? v.full[1] : Math.max(0, ...vals), at = (q) => (hi - lo ? (q - lo) / (hi - lo) : 0), f = { dp: v.dp, signed: v.signed }, k = value ? "ivp" : v.column, out = [];
     const line = (t, q, i, on, m) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qv-i" }, String(i)), nameLink(t), upto(at(Math.min(0, q)), at(Math.max(0, q)), v.dir ? tone(q) : PRICED.test(v.column) ? "ice" : null), board ? h("small", { class: "qv-mv", title: placesSaid(m) }, m === "new" ? "new" : num(m) ? [glyph(tone(m)), String(Math.abs(m)), h("span", { class: "visually-hidden" }, m > 0 ? " places higher" : " places lower")] : null) : null, h("b", { class: "qv-n", "data-ask": k, "data-tone": v.dir ? tone(q) : null }, say(v.unit, q, f)), value ? h("span", { class: "qv-n", "data-ask": "vrp" }, num(m) === null ? DASH : F.pts(m, 1) + " pts") : null);
     if (value) out.push(heads("is-va", ["", "", "Place in its year", "", "Less realised"]));
     out.push(h("ol", { class: "qv-rows " + (board ? "is-bd" : value ? "is-va" : "is-sc") }, rows.map((r, i) => line(r[0], r[1], i + 1, v.t === r[0], r[2])), v.mark ? line(v.mark.t, v.mark.v, v.mark.n, true, v.mark.gap) : null));
@@ -427,7 +428,7 @@
   const size = (q) => h("span", { class: "qv-n qv-k", "data-ask": "mcap" }, num(q) === null ? DASH : F.money(q));
 
   function reportsBody(v, host) {
-    const alone = list(v.days).length === 1, per = alone ? 20 : host.clientWidth && host.clientWidth < 700 ? 4 : 9, days = list(v.days).map((d) => ({ ...d, rows: list(d.rows).slice(0, per) })), moved = days.some((d) => d.rows.some((r) => num(r[2]) !== null)), big = Math.max(0.02, ...days.flatMap((d) => d.rows.map((r) => Math.abs(num(r[2]) ?? 0)))), later = list(v.later), rest = later.length ? h("ol", { class: "qv-rows is-later" }, later.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-n" }, F.day(r[1])), size(r[2])))) : null;
+    const alone = list(v.days).length === 1, per = alone ? (host.clientWidth >= 1200 ? LONG : 20) : host.clientWidth && host.clientWidth < 700 ? 4 : 9, days = list(v.days).map((d) => ({ ...d, rows: list(d.rows).slice(0, per) })), moved = days.some((d) => d.rows.some((r) => num(r[2]) !== null)), big = Math.max(0.02, ...days.flatMap((d) => d.rows.map((r) => Math.abs(num(r[2]) ?? 0)))), later = list(v.later), rest = later.length ? h("ol", { class: "qv-rows is-later" }, later.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-n" }, F.day(r[1])), size(r[2])))) : null;
     const grid = days.some((d) => d.n > 0) || days.length && !later.length, slot = (r) => h("small", { class: "qv-k", title: WHEN[r[3]] || null }, r[3] === "bmo" ? "open" : r[3] === "amc" ? "close" : ""), went = (r) => h("span", { class: "qv-n", "data-ask": "chg", "data-tone": num(r[2]) === null ? null : tone(r[2]) }, num(r[2]) === null ? DASH : F.pct(r[2], alone ? 2 : 1, true));
     return [grid ? h("ol", { class: "qv-cal" + (alone ? " is-alone" : ""), style: { "--n": days.length } }, days.map((d) => h("li", null, h("p", null, h("b", null, weekday(d.d)), h("span", null, F.day(d.d)), h("em", null, d.n ? String(d.n) : DASH)),
       h("ul", { class: "qv-rows " + (alone ? "is-one" : "is-rep"), "data-moved": alone && moved ? "1" : null, "data-few": alone && d.rows.length < 9 ? "1" : null }, d.rows.map((r) => h("li", null, nameLink(r[0]), slot(r), alone && moved ? signed(r[2], big) : null, alone && moved ? went(r) : null, !alone && num(r[2]) !== null ? went(r) : size(r[1])))), d.n > list(d.rows).length ? h("p", { class: "qv-k" }, "and " + (d.n - d.rows.length) + " more") : null))) : null,

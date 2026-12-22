@@ -213,13 +213,13 @@ function marketRules(T) {
       const vals = W.cellsOf(U, column), si = sector ? U.sectors.indexOf(sector) : -1, pool = U.t.map((t, i) => [t, vals[i], U.sec[i]]).filter((x) => x[1] !== null && (si < 0 || x[2] === si));
       pool.sort((x, y) => (order === "low" ? x[1] - y[1] : y[1] - x[1]) || x[0].localeCompare(y[0]));
       const r = rank({ column, order, sector }), v = r.view, at = column + " " + order + (sector ? " in " + sector : "") + ": ";
-      same(v.rows.map((x) => x[0]), pool.slice(0, 20).map((x) => x[0]), at + "the names in order");
+      same(v.rows.map((x) => x[0]), pool.slice(0, KIT.VIEW.rank).map((x) => x[0]), at + "the names in order");
       check(v.of === pool.length && v.rows.every((x, i) => near(x[1], pool[i][1], 1e-7 * Math.max(1, Math.abs(pool[i][1])))), at + "with their own figures, out of the names that carry it");
       if (v.dist) { const s = pool.map((x) => x[1]).sort((a, b) => a - b), mid = s.length / 2, med = s.length % 2 ? s[Math.floor(mid)] : (s[mid - 1] + s[mid]) / 2; check(near(v.dist.median, med, 1e-7 * Math.max(1, Math.abs(med))) && v.dist.counts.reduce((a, b) => a + b, 0) === s.length, at + "the median is the middle name and every name is in the strip"); }
       check(r.facts.length >= 8 && r.facts[0].put[0].p.startsWith(pool[0][0] + "."), at + "the first fact is the first name's");
     }
-    const vals = W.cellsOf(U, "si").map((x, i) => [U.t[i], x]).filter((x) => x[1] !== null).sort((x, y) => y[1] - x[1]), one = vals[30][0], got = rank({ column: "si", ticker: one }).view;
-    same([got.mark.t, got.mark.n, got.line.startsWith(one + "'s short interest")], [one, 31, true], "a name asked about is placed even when it is not among the first, and the line is about it");
+    const vals = W.cellsOf(U, "si").map((x, i) => [U.t[i], x]).filter((x) => x[1] !== null).sort((x, y) => y[1] - x[1]), one = vals[KIT.VIEW.rank + 6][0], got = rank({ column: "si", ticker: one }).view;
+    same([got.mark.t, got.mark.n, got.line.startsWith(one + "'s short interest")], [one, KIT.VIEW.rank + 7, true], "a name asked about is placed even when it is not among the first, and the line is about it");
     same([rank({ column: "ivp", order: "low" }).view.full, rank({ column: "si" }).view.full], [[0, 100], null], "A SHARE OF 100 IS DRAWN ON 0 TO 100");
     const day = rank({ column: "chg" }, DATA({ strips: LIVE })).view, night = rank({ column: "chg" }).view;
     const live = Object.entries(LIVE.rows).filter(([t, r]) => U.t.includes(t) && Array.isArray(r) && r[1] !== null).length;
@@ -370,7 +370,7 @@ function calendarRules(T) {
     same(who([[0, 2]], { when: { from: DAY, to: W.AHEAD[4] } }, [[1, 0], [2, 0]]), N(0) + " reports on " + D(2) + ". 2 names already traded theirs.", "and those that have traded are not said to be coming");
     same(who([[8, 7]], { when: { from: DAY, to: DAY } }, [[0, 0], [1, 0], [2, 0]]).replace(/, \S+ that day\.$/, "."), N(0) + ", " + N(1) + " and " + N(2) + " traded reports on Dec 7. " + N(0) + " is the largest.", "nor is a day gone by told without its names");
     const crowd = { ...U, cols: { ...U.cols, ed: ed.map((x, i) => (i % 3 ? 1 : x)) } }, busy = look({ name: "reports", days: 5, when: { from: TODAY, to: TODAY } }, DATA({ universe: crowd })).view, wide = look({ name: "reports", days: 5 }, DATA({ universe: crowd })).view;
-    same([busy.days[0].n > 20, busy.days[0].rows.length, Math.max(...wide.days.map((d) => d.rows.length))], [true, 20, 9], "ONE DAY ASKED ABOUT IS LISTED DEEPER than a week of them");
+    same([busy.days[0].n > KIT.VIEW.rank, busy.days[0].rows.length, Math.max(...wide.days.map((d) => d.rows.length))], [true, KIT.VIEW.rank, 9], "ONE DAY ASKED ABOUT IS LISTED DEEPER than a week of them");
     const none = look({ name: "reports", days: 5, when: { from: "2027-05-03", to: "2027-05-04" } }).view;
     check(none.total === 0 && /^No screened name trades a report from May 3 to May 4\.$/.test(none.line), "a window with none says so (" + none.line + ")");
     const tech = U.sectors.indexOf("Technology"), far = { ...U, cols: { ...U.cols, ed: U.cols.ed.map((e, i) => (U.sec[i] === tech && e !== null && e <= 5 ? 9 : e)) } }, next = U.t.map((t, i) => ({ t, n: far.cols.ed[i], m: cap[i], s: U.sec[i] })).filter((x) => x.s === tech && x.n > 5 && x.n <= 21 && x.m !== null).sort((a, b) => b.m - a.m).slice(0, 12).sort((a, b) => a.n - b.n || b.m - a.m)[0], later = look({ name: "reports", days: 5, sector: "Technology" }, DATA({ universe: far })).view;
