@@ -56,6 +56,7 @@ async function open(size, { use = setting(), patch = {}, hold = null, hash = "",
   });
   await page.addInitScript(() => {
     window.__ink = [];
+    window.__foot = (e) => { const s = getComputedStyle(e), cut = /inset\(([^)]+)\)/.exec(s.clipPath), v = cut && cut[1].split(" ").map(parseFloat), b = e.getBoundingClientRect().bottom; return v ? b - (v.length > 2 ? v[2] : v[0]) : s.overflowY === "visible" ? Infinity : b; };
     const P = CanvasRenderingContext2D.prototype, text = P.fillText, clear = P.clearRect, mine = (c) => c && c.classList && c.classList.contains("fb-canvas");
     P.fillText = function (t, x, y) { if (mine(this.canvas)) { const n = this.measureText(t).width, l = this.textAlign === "right" ? x - n : this.textAlign === "center" ? x - n / 2 : x; window.__ink.push({ t: String(t), l, r: l + n, y }); } return text.apply(this, arguments); };
     P.clearRect = function () { if (mine(this.canvas)) window.__ink = []; return clear.apply(this, arguments); };
@@ -209,7 +210,7 @@ async function battery(patch = {}, only = null) {
 
   await run("dear", async () => {
     const w = await open("desk", { patch, use: setting("report", { times: 10, step: 50 }) });
-    const line = () => w.page.evaluate(() => { const e = document.querySelector(".fb-read"), at = e.getBoundingClientRect(), c = document.querySelector(".fb-canvas").getBoundingClientRect(), head = window.__ink.find((t) => t.t === "Implied finish at or above"), all = [...e.children].map((n) => ({ t: n.textContent, b: n.getBoundingClientRect() })), own = all.filter((n) => n.b.width && n.b.top < at.top + 8); return { free: c.left + head.l, said: own.map((n) => n.t), right: Math.max(...own.map((n) => n.b.right)), lost: all.filter((n) => n.b.width && !own.includes(n)).length, out: all.filter((n) => !own.includes(n)).every((n) => { const hit = document.elementFromPoint((n.b.left + n.b.right) / 2, (n.b.top + n.b.bottom) / 2); return !hit || !e.contains(hit); }) }; });
+    const line = () => w.page.evaluate(() => { const e = document.querySelector(".fb-read"), at = e.getBoundingClientRect(), c = document.querySelector(".fb-canvas").getBoundingClientRect(), head = window.__ink.find((t) => t.t === "Implied finish at or above"), all = [...e.children].map((n) => ({ t: n.textContent, b: n.getBoundingClientRect() })), own = all.filter((n) => n.b.width && n.b.top < at.top + 8); return { free: c.left + head.l, said: own.map((n) => n.t), right: Math.max(...own.map((n) => n.b.right)), lost: all.filter((n) => n.b.width && !own.includes(n)).length, out: all.filter((n) => n.b.width && !own.includes(n)).every((n) => n.b.top >= window.__foot(e) - 0.5) }; });
     const bar = await line();
     if (SHOTS) await w.page.screenshot({ path: path.join(SHOTS, "dear.png") });
     rule("dear: FOUR FIGURES BEFORE THE POINT DO NOT RUN THE LAST BAR'S READING INTO THE COLUMN'S HEADING", bar.right <= bar.free - 3 && bar.out && bar.said.length >= 6 && /^C\d{4}\.\d\d$/.test(bar.said[4]) && /%\)$/.test(bar.said[5]), JSON.stringify(bar));
@@ -229,11 +230,11 @@ async function battery(patch = {}, only = null) {
     rule("dear: NOTHING FAILED", w.errors.length === 0, w.errors[0]);
     await w.close();
     for (const view of [[390, 844], [320, 640]]) {
-      const z = await open("phone", { patch, view, use: setting("report", { times: 10, step: 50 }) }), g = await facts(z.page), at = (n) => g.canvas.x + g.X0 + (n - 0.5) * ((g.plot - g.X0) / (g.view.to - 260)), read = () => z.page.evaluate(() => { const e = document.querySelector(".fb-read"), a = e.getBoundingClientRect(), all = [...e.children].map((n) => ({ t: n.textContent, b: n.getBoundingClientRect() })).filter((n) => n.b.width), own = all.filter((n) => n.b.top < a.top + 8); return { own: own.map((n) => n.t), right: Math.max(...own.map((n) => n.b.right)), edge: document.querySelector(".fb-canvas").getBoundingClientRect().right, all: all.map((n) => n.t) }; });
+      const z = await open("phone", { patch, view, use: setting("report", { times: 10, step: 50 }) }), g = await facts(z.page), at = (n) => g.canvas.x + g.X0 + (n - 0.5) * ((g.plot - g.X0) / (g.view.to - 260)), read = () => z.page.evaluate(() => { const e = document.querySelector(".fb-read"), a = e.getBoundingClientRect(), all = [...e.children].map((n) => ({ t: n.textContent, b: n.getBoundingClientRect() })).filter((n) => n.b.width), own = all.filter((n) => n.b.top < a.top + 8); return { own: own.map((n) => n.t), right: Math.max(...own.map((n) => n.b.right)), edge: document.querySelector(".fb-canvas").getBoundingClientRect().right, all: all.map((n) => n.t), out: all.filter((n) => !own.includes(n)).every((n) => n.b.top >= window.__foot(e) - 0.5) }; });
       const days = [z.use.model.report.session, z.use.model.knots[1].s, 9], seen = [];
       for (const n of days) { await finger(z.page, at(n), g.canvas.y + 0.35 * g.canvas.h); await beat(z.page, 5); seen.push(await read()); }
       if (SHOTS) await z.page.screenshot({ path: path.join(SHOTS, "dear-" + view[0] + ".png") });
-      rule("dear: UNDER A FINGER AT " + view[0] + " PIXELS THE DATE, THE PRICE AND ITS CHANCE STAY, WHATEVER ELSE HAS TO GO", seen.every((r, i) => r.own[0] === day(z.use.model.dates[days[i]]) && /^[\d,]{4,}\.\d\d$/.test(r.own[1]) && /% finish at or above$/.test(r.own[2]) && r.right <= r.edge + 0.5 && r.all.length > 3), JSON.stringify(seen));
+      rule("dear: UNDER A FINGER AT " + view[0] + " PIXELS THE DATE, THE PRICE AND ITS CHANCE STAY, WHATEVER ELSE HAS TO GO", seen.every((r, i) => r.own[0] === day(z.use.model.dates[days[i]]) && /^[\d,]{4,}\.\d\d$/.test(r.own[1]) && /% finish at or above$/.test(r.own[2]) && r.right <= r.edge + 0.5 && r.all.length > 3 && r.out), JSON.stringify(seen));
       await z.close();
     }
   });
