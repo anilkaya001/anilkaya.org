@@ -164,13 +164,22 @@
 .qb-stack .is-unk { background: repeating-linear-gradient(135deg, var(--fill-1) 0 4px, transparent 4px 8px); }
 .qb-half { position: absolute; top: 4px; bottom: 4px; left: 50%; width: 1px; background: var(--label-2); }
 
-.qb-tw { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
-.qb-tw:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.qb-tw {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fill-1) transparent;
+  -webkit-mask-image: linear-gradient(to top, transparent, var(--mask-on) 26px);
+  mask-image: linear-gradient(to top, transparent, var(--mask-on) 26px);
+}
+.qb-tw::after { content: ""; display: block; height: 22px; }
+.qb-tw:focus-visible { outline: var(--focus-ring); outline-offset: 2px; -webkit-mask-image: none; mask-image: none; }
 .qb-t { width: 100%; border-collapse: collapse; font: var(--t-footnote); font-variant-numeric: tabular-nums; }
 .qb-t :is(th, td) { padding: 4px var(--sp-4) 4px 0; border-bottom: 1px solid var(--sep); font-weight: 400; text-align: left; white-space: nowrap; }
 .qb-t :is(th, td).qb-n { text-align: right; }
 .qb-t :is(th, td):last-child { padding-right: 0; }
-.qb-t thead th { color: var(--label-3); font: var(--t-caption); }
+.qb-t thead th { position: sticky; top: 0; z-index: 1; color: var(--label-3); background: linear-gradient(var(--mat-thick), var(--mat-thick)), var(--ground-base); font: var(--t-caption); }
 .qb-t tbody th { color: var(--label-2); }
 .qb-t.is-cmp td.qb-n { color: var(--label-1); font-weight: 600; }
 .qb-t.is-cmp :is(th, td) { padding-right: var(--sp-3); }

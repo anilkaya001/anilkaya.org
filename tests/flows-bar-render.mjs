@@ -300,6 +300,8 @@ async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS }
       await flip.click();
       const table = await page.evaluate((k) => { const n = document.querySelectorAll("#fxPalA .qb-v")[k], w = n.querySelector("table"); return w ? { rows: w.tBodies[0].rows.length, caption: Boolean(w.caption), heads: [...w.tHead.rows[0].cells].every((c) => c.scope === "col"), bad: /\b(?:NaN|undefined|null)\b/.test(w.textContent), on: n.querySelector(".qb-flip").getAttribute("aria-pressed") } : null; }, i);
       t.ok(table && table.rows >= 2 && table.caption && table.heads && !table.bad && table.on === "true", at + got[i].kind + ": the same thing as a table, with a caption and headings (" + JSON.stringify(table) + ")");
+      const end = await page.evaluate((k) => { const box = document.querySelectorAll("#fxPalA .qb-v")[k].querySelector(".qb-tw"); if (!box) return null; box.style.flex = "none"; box.style.height = "96px"; box.scrollTop = 9999; const at = box.getBoundingClientRect(), head = box.querySelector("thead th").getBoundingClientRect(), last = [...box.querySelectorAll("tbody tr")].pop().getBoundingClientRect(); box.style.flex = ""; box.style.height = ""; return [Math.round(head.top - at.top), Math.round(at.bottom - last.bottom)]; }, i);
+      t.ok(end && Math.abs(end[0]) <= 1 && end[1] >= 18, at + got[i].kind + ": read to its end, its headings stay and its last row clears the soft edge (" + end + ")");
       await flip.click();
     }
   }
@@ -607,6 +609,7 @@ const PLANTS = [
   ["a sheet that snaps to its new size", grown, { "flows-bar-ask.js": [["    if (from) grow(from);\n", ""]] }],
   ["an opener that wears the answer's own class", grown, { "flows-bar-ask.css": [[".qb-flip, .qb-open { display: inline-flex;", ".qb-flip, .qb-open, .fx-search { display: inline-flex;"]] }],
   ["a way on that leads home", pair("name", "vol"), { "flows-bar-ask.js": [["codes.find((x) => x.code === code)", "codes.find((x) => x.code === \"HOME\")"]] }],
+  ["a table whose headings scroll away", pair("flagged", "moves"), { "flows-bar-ask.css": [[".qb-t thead th { position: sticky; top: 0; z-index: 1; ", ".qb-t thead th { "]] }],
   ["a table with no caption", pair("name", "gamma"), { "flows-bar-views.js": [["h(\"caption\", { class: \"visually-hidden\" }, v.title), ", ""]] }],
   ["dealer gamma in the hues of a rise", pair("name", "gamma"), { "flows-bar-views.js": [["f.hue === \"gamma\"", "f.hue === \"none\""]] }],
   ["two lists one under the other on a desk", pair("rank", "board"), { "flows-bar-ask.css": [["grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr);", "grid-template-columns: minmax(0, 860px); grid-auto-rows: minmax(min-content, 1fr);"]] }],
