@@ -234,14 +234,16 @@
   .flows-body[data-lux="1"] .am-t > span { min-height: 0; }
 }
 @media (pointer: coarse) {
-  .flows-body[data-lux="1"] .ow .ui-mod-h { position: relative; z-index: 1; }
+  .flows-body[data-lux="1"] .ow .ui-mod-h { position: relative; z-index: 3; }
+  .flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag::after { height: 44px; }
   .flows-body[data-lux="1"] .ow .ui-mod-h .ui-seg-i::after { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
   .flows-body[data-lux="1"] .ow :is(.ow-clear, .pw-more, .st-more, .st-again)::after { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
   .flows-body[data-lux="1"] .ow :is(.ow-clear, .pw-more, .st-more, .st-again) { position: relative; }
 }
 @media (max-width: 767.98px) and (pointer: coarse) {
   .flows-body[data-lux="1"]:is([data-flows-page="now"], [data-flows-page="network"]) > .flows-main { height: auto; }
-  .flows-body[data-lux="1"] .px { grid-template-rows: auto auto 470px auto; }
+  .flows-body[data-lux="1"] .px { grid-template-rows: auto auto 478px auto; }
+  .flows-body[data-lux="1"] .px-host { margin-top: 8px; }
   .flows-body[data-lux="1"] .px-list .pw-host { flex: none; height: calc(18px + 44px * 12); }
   .flows-body[data-lux="1"] .px-list[data-own] > #pnHost { height: calc(18px + 44px * var(--n)); }
   .flows-body[data-lux="1"] .px-list[data-own] #pnWinHost { height: calc(18px + 44px * var(--w)); }

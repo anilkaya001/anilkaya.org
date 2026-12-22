@@ -115,7 +115,7 @@
   const { h, s, F } = UI, L = UI.lux, T = UI.luxTable, OWNER = "now-popout";
   const at = { say: $("pwSay"), last: $("pwLast"), meta: $("pwMeta"), status: $("pwStatus"), sky: $("pwSky"), read: $("pwRead"), count: $("pwCount"), clear: $("pwClear"), seg: $("pwSeg"), more: $("pwMore"), names: $("pwNames"), nhost: $("pwNHost"), nmeta: $("pwNMeta"), nmore: $("pwNMore"), root: $("pw") };
   const popped = /(?:[#;=])w=[0-9a-f]{16}(?:;|$)/.test(location.hash || "");
-  const S = { base: null, live: new Map(), list: [], day: null, by: "new", top: 0, want: null, lift: null, hot: null, G: null, since: 0, state: "pending", arrived: new Map() };
+  const S = { base: null, live: new Map(), list: [], day: null, by: "new", top: 0, want: null, lift: null, hot: null, G: null, since: 0, state: "pending", why: null, arrived: new Map() };
   const coarse = matchMedia("(pointer: coarse)");
   const probe = document.createElement("canvas").getContext("2d");
   const textWide = (text, size) => { probe.font = "500 " + (size || 11) + "px " + (getComputedStyle(document.body).fontFamily || "sans-serif"); return probe.measureText(text).width; };
@@ -213,8 +213,9 @@
 
   let over = null;
   function drawSky(el, W, H) {
-    const G = S.G = S.day ? scene(S.list, W, H, S.day, F) : null;
+    const G = S.G = S.day && S.list.length ? scene(S.list, W, H, S.day, F) : null;
     over = null;
+    if (S.why) el.replaceChildren(h("p", { class: "pw-none", "data-empty": S.state }, S.why));
     if (!G) return;
     const total = sums(S.list), svg = L.svgIn(el, W, H, S.list.length + " flagged windows by start time and premium: " + F.money(total.up) + " bullish, " + F.money(total.down) + " bearish. The list holds every one.");
     for (const q of G.rungs) { s("path", { class: "lx-hair", d: "M0 " + L.f1(q.y) + "H" + W }, svg); s("text", { class: "lx-tx-3", x: 14, y: L.f1(q.y - 4), text: F.scaled(q.v, () => 0, "$") }, svg); }
@@ -313,6 +314,7 @@
     at.more.hidden = at.nmore.hidden = at.clear.hidden = true;
     if (table) { table.set([]); people.set([]); }
     S.G = null;
+    S.why = why;
     at.sky.replaceChildren(h("p", { class: "pw-none", "data-empty": state }, why));
     at.read.textContent = "";
   }
@@ -321,6 +323,7 @@
     gather();
     if (!S.list.length) { quiet("empty", "Nothing is flagged in this read.", "A quiet market, not a failure."); return; }
     S.state = "ok";
+    S.why = null;
     at.root.dataset.state = "ok";
     paint();
     const b = S.base || {}, last = Math.max(0, ...S.list.map((r) => r.at || 0)), far = last > 0 && F.trtDay(last) !== F.trtDay(b.readAt), when = F.when(b.readAt, far ? null : Date.now()), kept = carried();

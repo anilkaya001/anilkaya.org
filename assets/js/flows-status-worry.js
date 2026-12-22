@@ -121,15 +121,15 @@
     if (!m || !m.generatedAt) {
       at.nmeta.textContent = "";
       at.strip.replaceChildren();
-      at.facts.replaceChildren(h("p", { class: "st-miss" }, kit.DASH + " " + (m ? "No run has been published yet." : "The run record was not read: " + (r ? r.reason : "no read yet") + ".")));
+      kit.fill(at.facts, h("span", { class: "st-miss" }, kit.DASH + " " + (m ? "No run has been published yet." : "The run record was not read: " + (r ? r.reason : "no read yet") + ".")));
       stages.set([]);
       return;
     }
     const all2 = (Array.isArray(m.stages) ? m.stages : []).filter((s) => s && num(s.ms) !== null), total = all2.reduce((a, s) => a + num(s.ms), 0), longest = Math.max(...all2.map((s) => num(s.ms)), 1), wide = at.strip.clientWidth, rate = Math.max(...all2.map((s) => (num(s.calls) || 0) / Math.max(1000, num(s.ms))), 1e-9);
     at.nmeta.textContent = (m.sessionDate ? F.day(m.sessionDate) + ", " : "") + "landed " + trt(m.generatedAt, now) + (total ? ", ran " + span(total) : "");
-    at.strip.replaceChildren(...all2.map((s) => h("i", { style: { "--w": String(num(s.ms)), "--b": String(Math.round((0.2 + 0.8 * Math.sqrt((num(s.calls) || 0) / Math.max(1000, num(s.ms)) / rate)) * 100) / 100) }, "data-s": s.status === "ok" || s.status === "skipped" ? null : "bad", title: s.id + ", " + span(s.ms) + ", " + whole(s.calls) + " calls" }, num(s.ms) / total * wide > String(s.id).length * 6.4 + 4 ? h("span", null, s.id) : null)));
+    kit.fill(at.strip, ...all2.map((s) => h("i", { style: { "--w": String(num(s.ms)), "--b": String(Math.round((0.2 + 0.8 * Math.sqrt((num(s.calls) || 0) / Math.max(1000, num(s.ms)) / rate)) * 100) / 100) }, "data-s": s.status === "ok" || s.status === "skipped" ? null : "bad", title: s.id + ", " + span(s.ms) + ", " + whole(s.calls) + " calls" }, num(s.ms) / total * wide > String(s.id).length * 6.4 + 4 ? h("span", null, s.id) : null)));
     const cards = kit.cardsOf(m), fact = (v, word, bad) => h("span", { "data-s": bad ? "bad" : null }, h("b", null, v), " " + word);
-    at.facts.replaceChildren(fact(whole(m.universe), "names"), fact(cards.total === null ? kit.DASH : whole(cards.total), "cards"), fact(whole(m.cardsFailed), "failed", num(m.cardsFailed) > 0), fact(whole(m.apiCalls), "feed calls"));
+    kit.fill(at.facts, fact(whole(m.universe), "names"), fact(cards.total === null ? kit.DASH : whole(cards.total), "cards"), fact(whole(m.cardsFailed), "failed", num(m.cardsFailed) > 0), fact(whole(m.apiCalls), "feed calls"));
     stages.set(all2.slice().sort((a, b) => num(b.ms) - num(a.ms)).map((s) => ({ id: String(s.id), ms: num(s.ms), share: num(s.ms) / longest, calls: s.calls })));
   }
 
@@ -147,16 +147,19 @@
     days.set(held.length ? DAY_ROWS.map(([name, get, say]) => { const got = held.map((d) => ({ day: F.day(d.day), v: num(get(d)) })), v = got.map((x) => x.v); return { name, say: (x) => (x === null ? kit.DASH : say(x)), list: got, top: Math.max(1e-9, ...v.filter((x) => x !== null)), last: v[v.length - 1], mid: kit.median(v.slice(0, -1).filter((x) => x !== null)), sig: v.join() }; }) : []);
   }
 
-  let wants = [];
+  let wants = [], saidNow = "";
   function say(now) {
     const D = kit.state().D;
     wants = needs(D, kit.names, kit.badOf, F);
     all = measures(D, now);
     const told = verdict(all, wants, (v) => F.pct(v, 0));
-    at.say.replaceChildren(...(Object.keys(D).length ? told.parts.map(([t, strong]) => (strong ? h("b", null, t) : t)) : ["Reading\u2026"]));
+    const parts = Object.keys(D).length ? told.parts : [["Reading\u2026"]], next = parts.map((p) => p[0]).join("");
+    if (next === saidNow) return;
+    saidNow = next;
+    at.say.replaceChildren(...parts.map(([t, strong]) => (strong ? h("b", null, t) : t)));
   }
   function paint(now) {
-    at.needs.replaceChildren(...wants.map((w) => h("li", { "data-s": w.tone }, h("b", null, w.name), " ", h("span", null, w.text))));
+    kit.fill(at.needs, ...wants.map((w) => h("li", { "data-s": w.tone }, h("b", null, w.name), " ", h("span", null, w.text))));
     at.needs.hidden = !wants.length;
     at.meta.textContent = all.length ? all.length + " measures" : "";
     list.set(all);

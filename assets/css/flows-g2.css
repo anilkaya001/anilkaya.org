@@ -360,7 +360,6 @@
     .orc-home-i { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .orc-band-c { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .orc-restore { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .mk-pop { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .lv-b i { corner-shape: round; border-radius: 50%; }
     .fnw-warn { corner-shape: superellipse(1.6); border-radius: 13px; }
     .fnw .fnw-chip { corner-shape: superellipse(1.6); border-radius: 13px; }
@@ -416,7 +415,7 @@
     &.flows-body[data-design="2"] .fx-doc-actions a:not(.flows-submit) { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     &.flows-body[data-design="2"] .fx-doc:not(:has(> section, > .fx-doc-list)) { corner-shape: superellipse(1.6); border-radius: 28.6px; }
     @media (pointer: fine) {
-      &.flows-body[data-design="2"] .ds-btn, &.flows-body[data-design="2"] .ffx-btn, &.flows-body[data-design="2"] .ffx-dig-btn, &.flows-body[data-design="2"] .ffx-ib-btn, &.flows-body[data-design="2"] .st-again, &.flows-body[data-design="2"] .st-more, &.flows-body[data-design="2"] .mv-open, &.flows-body[data-design="2"] .pl-open, &.flows-body[data-design="2"] .ui-exp-b, &.flows-body[data-design="2"] .fn-btn, &.flows-body[data-design="2"] .mk-pop, &.flows-body[data-design="2"] .fl-more { corner-shape: superellipse(1.6); border-radius: 10.4px; }
+      &.flows-body[data-design="2"] .ds-btn, &.flows-body[data-design="2"] .ffx-btn, &.flows-body[data-design="2"] .ffx-dig-btn, &.flows-body[data-design="2"] .ffx-ib-btn, &.flows-body[data-design="2"] .st-again, &.flows-body[data-design="2"] .st-more, &.flows-body[data-design="2"] .mv-open, &.flows-body[data-design="2"] .pl-open, &.flows-body[data-design="2"] .ui-exp-b, &.flows-body[data-design="2"] .fn-btn, &.flows-body[data-design="2"] .fl-more { corner-shape: superellipse(1.6); border-radius: 10.4px; }
       &.flows-body[data-design="2"] .ffx-sel, &.flows-body[data-design="2"] .ffx-in { corner-shape: superellipse(1.6); border-radius: 10.4px; }
       &.flows-body[data-design="2"] .ffx-st, &.flows-body[data-design="2"] .ffx-rm, &.flows-body[data-design="2"] .ffx-bool { corner-shape: superellipse(1.6); border-radius: 10.4px; }
       &.flows-body[data-design="2"] .fl-ibtn, &.flows-body[data-design="2"] .pos-ibtn, &.flows-body[data-design="2"] .mc-ibtn { corner-shape: superellipse(1.6); border-radius: 10.4px; }
@@ -963,17 +962,6 @@
       .orc-restore { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
       .orc-pill, .orc-toast { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
-    .mk-pop { border-radius: 999px; --g2-k: initial; --g2-f: initial; }
-    @media (pointer: coarse) {
-      .mk-pop { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
-    }
-    @media (pointer: fine) {
-      .mk-pop { border-radius: 15.7091px / 12.0839px; --g2-k: initial; --g2-f: initial; }
-    }
-    .mk-pop:focus-visible { --g2-o: 2px; }
-    @media (pointer: coarse) {
-      .mk-pop { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
-    }
     .lv-b i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .fnw-warn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .fnw .fnw-chip { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
@@ -1044,7 +1032,7 @@
     &.flows-body[data-design="2"] .fx-doc-actions a:focus-visible { --g2-o: 2px; }
     &.flows-body[data-design="2"] .fx-doc:not(:has(> section, > .fx-doc-list)) { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     @media (pointer: fine) {
-      &.flows-body[data-design="2"] .ds-btn, &.flows-body[data-design="2"] .ffx-btn, &.flows-body[data-design="2"] .ffx-dig-btn, &.flows-body[data-design="2"] .ffx-ib-btn, &.flows-body[data-design="2"] .st-again, &.flows-body[data-design="2"] .st-more, &.flows-body[data-design="2"] .mv-open, &.flows-body[data-design="2"] .pl-open, &.flows-body[data-design="2"] .ui-exp-b, &.flows-body[data-design="2"] .fn-btn, &.flows-body[data-design="2"] .mk-pop, &.flows-body[data-design="2"] .fl-more { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-design="2"] .ds-btn, &.flows-body[data-design="2"] .ffx-btn, &.flows-body[data-design="2"] .ffx-dig-btn, &.flows-body[data-design="2"] .ffx-ib-btn, &.flows-body[data-design="2"] .st-again, &.flows-body[data-design="2"] .st-more, &.flows-body[data-design="2"] .mv-open, &.flows-body[data-design="2"] .pl-open, &.flows-body[data-design="2"] .ui-exp-b, &.flows-body[data-design="2"] .fn-btn, &.flows-body[data-design="2"] .fl-more { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
       &.flows-body[data-design="2"] .ffx-sel, &.flows-body[data-design="2"] .ffx-in { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
       &.flows-body[data-design="2"] .ffx-st, &.flows-body[data-design="2"] .ffx-rm, &.flows-body[data-design="2"] .ffx-bool { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
       &.flows-body[data-design="2"] .fl-ibtn, &.flows-body[data-design="2"] .pos-ibtn, &.flows-body[data-design="2"] .mc-ibtn { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
@@ -1270,7 +1258,7 @@
     .ft-gchart { --g2-k: initial !important; --g2-f: initial !important; }
   }
   @scope (.flows-body[data-design="2"]) to (svg > *) {
-    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .btn, .dr-sheet, .ds-mod, .fb-dlg, .fd-body:empty, .fd-dlg, .fl-dlg, .fl-tile, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .er-sheet, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .mk-pop, .mn-ask, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .sf-checks, .st-dlg, .st-tile, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog { clip-path: var(--g2-k); }
+    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .btn, .dr-sheet, .ds-mod, .fb-dlg, .fd-body:empty, .fd-dlg, .fl-dlg, .fl-tile, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .er-sheet, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .mn-ask, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .sf-checks, .st-dlg, .st-tile, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog { clip-path: var(--g2-k); }
     :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }
   }
 }

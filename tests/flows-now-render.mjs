@@ -183,6 +183,8 @@ async function stateProblems(files = {}) {
     const w = await openWindow(browser, "now", HTML, { ...opts, files });
     try {
       const got = await w.page.waitForFunction((s) => document.getElementById("pw").dataset.state === s, state, { timeout: 8000 }).then(() => true).catch(() => false);
+      await w.page.setViewportSize({ width: 1180, height: 760 });
+      await w.page.waitForTimeout(250);
       const v = await seen(w.page), why = await w.page.evaluate(() => (document.querySelector("#pwSky .pw-none") || { textContent: "" }).textContent);
       if (!got || !says.test(v.status) || !why || v.rows.length || v.more) bad.push(name + " is said as: " + v.status + " / " + why);
       if (w.errors.length) bad.push(name + ": page errors " + w.errors.join(" | "));
@@ -228,8 +230,9 @@ try {
     ["the peer's choice is echoed", linkProblems, [[FILE, '      S.want = sel.value;\n', '      K.emit(OWNER, { kind: "ticker", value: sel.value, source: "now" });\n      S.want = sel.value;\n']]],
     ["a popped row leaves the page", linkProblems, [[FILE, 'const press = (r) => { if (!popped) return false;', 'const press = (r) => { if (popped) return false;']]],
     ["a failed read is called quiet", stateProblems, [[FILE, 'quiet("unavailable", "The windows could not be read."', 'quiet("empty", "Nothing is flagged in this read."']]],
+    ["the reason is lost when the window is resized", stateProblems, [[FILE, '    if (S.why) el.replaceChildren(h("p", { class: "pw-none", "data-empty": S.state }, S.why));\n', '']]],
     ["the rail is not merged", railProblems, [[FILE, 'S.live.delete(k); S.live.set(k, row); }', 'S.live.delete(k); }']]],
-    ["an arrival is counted twice", railProblems, [[FILE, 'held.set(r.key, was ? { ...r, i: was.i } : { ...r, i: 1e6 + r.i });', 'held.set(r.key + since, { ...r, i: 1e6 + r.i });']]],
+    ["an arrival is counted twice", railProblems, [[FILE, 'if (!was || (r.prem || 0) > (was.prem || 0)) held.set(r.key, was ? { ...r, i: was.i } : { ...r, i: 1e6 + r.i });', 'held.set(was ? r.key + "+" : r.key, { ...r, i: 1e6 + r.i });']]],
   ];
   for (const [name, run, edits] of PLANTS) { const files = plant(edits), got = run === listProblems ? await listProblems({ files }) : await run(files).catch((e) => [String(e.message).slice(0, 80)]); ok(got.length > 0, "a planted wrong build is caught: " + name); PLANTED++; }
 } finally { await browser.close(); }
