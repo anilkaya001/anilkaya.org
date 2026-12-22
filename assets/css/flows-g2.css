@@ -361,16 +361,14 @@
     .vm-key.is-long i { corner-shape: round; border-radius: 50%; }
     .vm-key.is-short i { corner-shape: round; border-radius: 50%; }
     .vm-svg { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .vw-find, .vw-exp, .vw-presets button, .vw-other, .vw-acts .vw-lab, .vw-btn { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .vw-say :is([data-k="market"], [data-k="view"]) dt::before { corner-shape: superellipse(1.6); border-radius: 3.9px; }
+    .vw-find { corner-shape: superellipse(1.6); border-radius: 13.52px; }
+    .vw-say i { corner-shape: superellipse(1.6); border-radius: 1.3px; }
+    .vw .vw-presets > button { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     .vw-h::before { corner-shape: round; border-radius: 50%; }
-    .vw-h i { corner-shape: round; border-radius: 50%; }
-    .vw-h[data-h="1"] i { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .vw-h b { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .vw-dialog { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    @media (forced-colors: active) {
-      .vw .vw-say :is([data-k="market"], [data-k="view"]) dt::before { corner-shape: round; border-radius: 0px; }
-    }
+    .vw-h > i { corner-shape: round; border-radius: 50%; }
+    .vw .vw-exp { corner-shape: superellipse(1.6); border-radius: 10.14px; }
+    .vw-rep { corner-shape: round; border-radius: 50%; }
+    .vw .vw-other { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     &.flows-body[data-design="2"] .fx-snow-b { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .fx-bar .ui-fresh { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .fx-bar .fx-iconbtn { corner-shape: superellipse(1.6); border-radius: 13px; }
@@ -1163,21 +1161,17 @@
     @media (pointer: coarse) {
       .vm .vm-tog { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
-    .vw-find, .vw-exp, .vw-presets button, .vw-other, .vw-acts .vw-lab, .vw-btn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .vw-find:focus-within { --g2-o: 1px; }
-    .vw :is(.vw-exp, .vw-presets button, .vw-other, .vw-btn, .vw-lab):focus-visible, .vw-dialog .vw-btn:focus-visible, .vw-dialog .vw-rows:focus-visible { --g2-o: 2px; }
-    .vw-exps .vw-exp:focus-visible { --g2-o: -2px; }
-    .vw-say :is([data-k="market"], [data-k="view"]) dt::before { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
+    .vw-find { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
+    .vw-find:focus-within { --g2-o: 0px; }
+    .vw-say i { border-radius: 0.6979px; --g2-k: initial; --g2-f: initial; }
+    .vw .vw-presets > button { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
+    .vw :is(.vw-presets > button, .vw-exp, .vw-other):focus-visible { --g2-o: -2px; }
     .vw-h::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .vw-h i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .vw-h[data-h="1"] i { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .vw:not([data-input="pointer"]) .vw-h:focus-visible i { --g2-o: 5px; }
-    .vw-h b { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .vw-dialog { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    @media (forced-colors: active) {
-      .vw .vw-presets button[aria-pressed="true"], .vw .vw-exp[aria-checked="true"] { --g2-o: -2px; }
-      .vw .vw-say :is([data-k="market"], [data-k="view"]) dt::before { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
-    }
+    .vw-h > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .vw .vw-h:focus-visible > i { --g2-o: 5px; }
+    .vw .vw-exp { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
+    .vw-rep { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .vw .vw-other { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .fx-snow-b { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .fx-snow-b:focus-visible { --g2-o: 2px; }
     &.flows-body[data-design="2"] .fx-bar .ui-fresh { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
@@ -1430,13 +1424,11 @@
     }
     .vm-table caption { clip-path: inset(50%) !important; }
     .vm-desc { clip-path: inset(50%) !important; }
-    .vw-say [data-k="view"] dt::before { --g2-k: initial !important; --g2-f: initial !important; }
     .vw-h { --g2-k: initial !important; --g2-f: initial !important; }
-    .vw-h i { --g2-k: initial !important; --g2-f: initial !important; }
-    .vw-h[data-h="1"] i { --g2-k: initial !important; --g2-f: initial !important; }
-    .vw-h[data-h="1"] i { --g2-k: initial !important; --g2-f: initial !important; }
-    .vw-h[data-h="1"] i { --g2-k: initial !important; --g2-f: initial !important; }
-    .vw-legs li + li { --g2-k: initial !important; --g2-f: initial !important; }
+    .vw-h > i { --g2-k: initial !important; --g2-f: initial !important; }
+    @media (pointer: coarse) {
+      .vw .ui-more { --g2-k: initial !important; --g2-f: initial !important; }
+    }
     &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-selected="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-pressed="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-checked="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-current] { --g2-k: initial !important; --g2-f: initial !important; }
     @media (max-width: 899px) {
       &.flows-body[data-design="2"] .st-mt[data-what="engines"] thead { clip-path: inset(50%) !important; }
@@ -1453,7 +1445,7 @@
     .ft-gchart { --g2-k: initial !important; --g2-f: initial !important; }
   }
   @scope (.flows-body[data-design="2"]) to (svg > *) {
-    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .btn, .dr-sheet, .ds-mod, .fb-dlg, .fd-body:empty, .fd-dlg, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .er-sheet, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .mn-ask, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .sf-checks, .st-dlg, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog, .vw-dialog { clip-path: var(--g2-k); }
+    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .btn, .dr-sheet, .ds-mod, .fb-dlg, .fd-body:empty, .fd-dlg, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .er-sheet, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .mn-ask, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .sf-checks, .st-dlg, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog { clip-path: var(--g2-k); }
     :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }
   }
 }

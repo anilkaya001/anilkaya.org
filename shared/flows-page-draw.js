@@ -48,24 +48,24 @@ export function drawBody(glyph, name = "") {
     </div>
     <p class="vw-note" id="vwNote" hidden></p>
     <section class="ui-card ui-mod vw-stage" id="vwStage" aria-labelledby="vwStageT">
-      <header class="ui-mod-h" id="vwTop"><h2 class="ui-mod-t" id="vwStageT">Price by expiry</h2><p class="lx-meta vw-say" id="vwSay"><span data-k="market"><i></i>options <b>\u2014</b></span><span data-k="view"><i></i><em>you</em> <b>\u2014</b></span><span data-k="note">eight in ten outcomes</span></p><p class="lx-meta vw-read" id="vwRead" hidden></p>
+      <header class="ui-mod-h" id="vwTop"><h2 class="ui-mod-t" id="vwStageT">Price by expiry</h2><p class="lx-meta vw-say" id="vwSay"><span data-k="market"><i></i>options <b>\u2014</b></span><span data-k="view"><i></i><em>you</em> <b>\u2014</b></span><span data-k="note" title="Eight in ten outcomes lie between">eight in ten outcomes</span></p><p class="lx-meta vw-read" id="vwRead" hidden></p>
         <div class="vw-presets" id="vwPresets" role="group" aria-label="Views to try">${DRAW_PRESETS.map(([id, label, title]) => `<button type="button" data-p="${id}" aria-pressed="false" title="${esc(title)}">${esc(label)}</button>`).join("")}</div></header>
       <div class="vw-plot lx-plot" id="vwPlot">
         <canvas id="vwCanvas" role="img" aria-label="The market's distribution"></canvas>
         ${grip(0, "Your 10% price")}${grip(1, "Your middle price")}${grip(2, "Your 90% price")}
       </div>
-      <div class="vw-exps" id="vwExps" role="radiogroup" aria-label="Expiry"></div>
+      <div class="vw-foot"><div class="vw-exps" id="vwExps" role="radiogroup" aria-label="Expiry"></div><button type="button" class="ui-more" id="vwAll" aria-haspopup="dialog">Table</button></div>
     </section>
     <section class="ui-card ui-mod vw-card" id="vwCard" aria-labelledby="vwCardH" aria-busy="true">
-      <header class="ui-mod-h"><h2 class="ui-mod-t" id="vwCardH">Nearest structure</h2><span class="lx-meta" id="vwAt"></span><span class="vw-right"><a class="ui-more" id="vwLab" href="/flows/strategy/">Open in Strategy</a></span></header>
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="vwCardH">Nearest structure</h2><span class="vw-right"><a class="ui-more" id="vwLab" href="/flows/strategy/">Open in Strategy</a></span></header>
       <div class="vw-flow" id="vwFlow">
         <div class="vw-main"><p class="vw-name" id="vwTitle">\u2014</p><p class="vw-fit" id="vwFit" hidden><strong>\u2014</strong><span></span></p></div>
         <p class="vw-why" id="vwWhy" hidden></p>
         <ul class="vw-guide" id="vwGuide"></ul>
-        <table class="vw-legs" id="vwLegs"><caption class="visually-hidden">Legs at the stored quotes</caption><tbody></tbody></table>
-        <p class="vw-off" id="vwUsed" hidden></p>
+        <table class="vw-legs" id="vwLegs" hidden><caption class="visually-hidden">Legs at the stored quotes</caption><thead><tr><th scope="col" id="vwAt">Leg</th><th scope="col">Bid</th><th scope="col">Ask</th></tr></thead><tbody></tbody></table>
+        <p class="vw-used" id="vwUsed" hidden></p>
         <dl class="vw-figs" id="vwFigs"></dl>
-        <section class="vw-stake" id="vwStakeBox" aria-labelledby="vwStakeH" hidden><h3 id="vwStakeH">Growth by stake</h3><div class="vw-stake-p lx-plot" id="vwStake"></div><p class="vw-if" id="vwIf"></p></section>
+        <section class="vw-stake" id="vwStakeBox" aria-labelledby="vwStakeH" hidden><header><h3 id="vwStakeH">Growth-best stake</h3><b id="vwStakeV"></b></header><div class="vw-stake-p lx-plot" id="vwStake"></div><p class="vw-if" id="vwIf"></p></section>
         <div class="vw-others" id="vwOthers"></div>
       </div>
     </section>
@@ -75,17 +75,21 @@ export function drawBody(glyph, name = "") {
     </section>
   </div>
   <div id="vwCopy" hidden>
-    <p data-k="light">Each light is one outcome in {n} of the drawn curve, green where the structure gains and red where it loses.</p>
-    <p data-k="ring">A hollow light is an outcome options price that the drawn curve leaves out.</p>
     <p data-k="line">The pale blue curve is what options priced at this expiry. The white curve is the one you hold.</p>
+    <p data-k="light">Each light is one outcome in {n} of the white curve. Green gains with the structure, red loses.</p>
+    <p data-k="ring">A hollow light is an outcome options price that the white curve leaves out.</p>
+    <p data-k="end">Under or over marks an end beyond the strikes that were quoted.</p>
+    <p data-k="now">The price now moves; the curve and the trade stand at the quotes.</p>
     <p data-k="hand">Drag the curve to move it, an end to widen or lean it. Scroll or pinch to widen both ends.</p>
-    <p data-k="keys">With a grip focused, the arrow keys move it, plus and minus widen, Home returns it.</p>
+    <p data-k="mean">Widening keeps the mean where it is.</p>
+    <p data-k="keys">On a grip, arrow keys move it and Home returns it. Plus and minus widen.</p>
     <p data-k="ideal">The ideal payoff pays each outcome your odds over the market's. It grows wealth fastest if you are right.</p>
-    <p data-k="near">The nearest structure is the listed one of up to four legs that grows closest to that.</p>
-    <p data-k="cost">Legs are bought at the ask and sold at the bid of the stored quotes, before fees.</p>
-    <p data-k="rank">Structures are ranked at the worse of their quotes and the curve, so a stale quote cannot win.</p>
-    <p data-k="stake">The stake is the share of wealth that grows fastest if you are right, held to 25%.</p>
-    <p data-k="fit">Of your view is that growth over the most your view could earn.</p>
+    <p data-k="near">The nearest structure is the listed one whose growth comes closest to that. It has four legs at most.</p>
+    <p data-k="cost">Legs are bought at the stored ask and sold at the bid, before fees.</p>
+    <p data-k="rank">Ranking takes the dearer of the quotes and the curve. So a stale quote cannot win.</p>
+    <p data-k="stake">The stake grows wealth fastest if you are right, held to 25% of it.</p>
+    <p data-k="if">The blue curve under it is the same stake if the market is right.</p>
+    <p data-k="fit">The fit is that growth over what your whole view is worth.</p>
     <p data-k="not">All of it is arithmetic of the curve you drew. It is not advice.</p>
   </div>`;
 }

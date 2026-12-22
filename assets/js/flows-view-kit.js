@@ -3,22 +3,23 @@
   const UI = window.FlowsUI;
   if (!UI || UI.viewKit) return;
   const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/, DAY = /^\d{4}-\d{2}-\d{2}$/, LOT = 100;
+  const { F, clamp } = UI;
 
   function readAddress(search) {
     const q = new URLSearchParams(search || ""), t = String(q.get("t") || "").trim().toUpperCase(), e = String(q.get("e") || "");
     const p = String(q.get("p") || "").split(",").map((v) => (v.trim() === "" ? NaN : Number(v)));
     return { t: TICKER.test(t) ? t : null, e: DAY.test(e) ? e : null, p: p.length === 3 && p.every((v) => v > 0 && Number.isFinite(v)) && p[0] < p[1] && p[1] < p[2] ? p : null };
   }
-  const cents = (p) => String(Number(UI.F.px(p))), odds = (v) => (v >= 0.995 && v < 1 ? ">99%" : UI.F.pct(v, 0));
+  const cents = (p) => String(Number(F.px(p))), odds = (v) => (v >= 0.995 && v < 1 ? ">99%" : F.pct(v, 0));
   function writeAddress({ t, e = null, p = null }) {
     const q = ["t=" + encodeURIComponent(t)];
     if (e) q.push("e=" + e);
     if (p) q.push("p=" + p.map(cents).join(","));
     return "?" + q.join("&");
   }
-  function labHref(t, expiry, legs) {
-    const q = ["view=lab", "t=" + encodeURIComponent(t), "s=custom", "expiry=" + expiry];
-    if (legs && legs.length) q.push("legs=" + legs.map((l) => l.sym + "@" + l.qty).join(","));
+  function strategyHref(t, expiry = null, legs = null) {
+    const q = ["t=" + encodeURIComponent(t)];
+    if (expiry && legs && legs.length) q.push("s=custom", "expiry=" + expiry, "legs=" + legs.map((l) => l.sym + "@" + l.qty).join(","));
     return "/flows/strategy/?" + q.join("&");
   }
 
@@ -38,21 +39,35 @@
   const blend = (a, b, k) => ({ c: a.c + (b.c - a.c) * k, sL: Math.exp(Math.log(a.sL) + (Math.log(b.sL) - Math.log(a.sL)) * k), sR: Math.exp(Math.log(a.sR) + (Math.log(b.sR) - Math.log(a.sR)) * k) });
   const glide = (k) => 1 - Math.pow(1 - k, 3) * (1 + 1.6 * k * (1 - k));
 
-  function compare(market, mine) {
+  function compare(market, mine, move = 0) {
     const part = (p, i, j) => Math.log(p[j] / p[i]), up = part(mine, 1, 2) / part(market, 1, 2), low = part(mine, 0, 1) / part(market, 0, 1);
-    return { move: mine[1] / market[1] - 1, width: part(mine, 0, 2) / part(market, 0, 2) - 1, lean: Math.abs(Math.log(up / low)) < Math.log(1.06) ? 0 : up > low ? 1 : -1 };
+    return { move, width: part(mine, 0, 2) / part(market, 0, 2) - 1, lean: Math.abs(Math.log(up / low)) < Math.log(1.06) ? 0 : up > low ? 1 : -1 };
+  }
+
+  function sentence(kind, d, day) {
+    const wide = Math.abs(d.width) >= 5e-3 ? F.pct(Math.abs(d.width), 0) + (d.width > 0 ? " wider" : " narrower") : null;
+    if (kind === "market") return [["What options price for "], [day, 1], [". "], ["Drag the curve to draw your view."]];
+    if (kind === "site") return [["The site's law for "], [day, 1], [" is "], ...(wide ? [[wide, 1], [" than the market's. "]] : [["as wide as the market's. "]]), ["Drag the curve to draw yours."]];
+    const parts = [];
+    if (Math.abs(d.move) >= 5e-4) parts.push([F.pct(Math.abs(d.move), 1) + (d.move > 0 ? " higher" : " lower"), 1]);
+    if (wide) parts.push([wide, 1]);
+    if (!parts.length && !d.lean) return [["Your view is the market's."]];
+    const out = [["Your view: "]];
+    parts.forEach((p, i) => { if (i) out.push([" and "]); out.push(p); });
+    if (parts.length) out.push([" than the market's"]);
+    if (d.lean) out.push([(parts.length ? ", " : "as wide as the market's, ") + (d.lean > 0 ? "leaning up" : "leaning down")]);
+    return [...out, ["."]];
+  }
+
+  function reachSaid(prices, law = null) {
+    const low = law && law.left > 0.1, high = law && law.right > 0.1, at = (x) => F.px(law.F * Math.exp(x));
+    return (low ? "under " + at(law.lo) : F.px(prices[0])) + " to " + (high ? "over " + at(law.hi) : F.px(prices[2]));
   }
 
   const payAt = (card, S) => card.legs.reduce((v, l) => v + l.qty * (l.type === "C" ? Math.max(S - l.K, 0) : Math.max(l.K - S, 0)), 0) * LOT - card.cost;
-  const slopeAt = (card, S) => card.legs.reduce((v, l) => v + l.qty * (l.type === "C" ? (S > l.K ? 1 : 0) : S < l.K ? -1 : 0), 0);
   const strikesOf = (card) => [...new Set(card.legs.map((l) => l.K))].sort((x, y) => x - y);
-
-  function corners(card) {
-    const ks = strikesOf(card);
-    return ks.map((K, i) => {
-      const a = slopeAt(card, i ? (ks[i - 1] + K) / 2 : K - 1e-6), b = slopeAt(card, i < ks.length - 1 ? (K + ks[i + 1]) / 2 : K + 1e-6), to = Math.sign(a + b);
-      return { K, turn: Math.sign(b - a), over: b < a, dir: b > a ? to : -to || 0 };
-    }).filter((k) => k.turn !== 0);
+  function payPoints(card, a, b) {
+    return [...new Set([a, ...strikesOf(card), ...card.breakevens, b])].filter((x) => x >= a && x <= b).sort((x, y) => x - y).map((x) => [x, payAt(card, x)]);
   }
   function level(card, value, a, b) {
     const xs = [a, ...strikesOf(card).filter((K) => K > a && K < b), b], on = xs.map((x) => Math.abs(payAt(card, x) - value) < 0.5);
@@ -62,8 +77,20 @@
     const i = on.indexOf(true);
     return i < 0 ? null : [xs[i], xs[i]];
   }
-  const evens = (card) => card.breakevens.map((at) => ({ at, side: slopeAt(card, at) > 0 ? 1 : -1 }));
 
-  const viewKit = Object.freeze({ TICKER, DAY, LOT, readAddress, writeAddress, cents, odds, labHref, openingOf, strongestOf, blend, glide, compare, payAt, slopeAt, corners, level, evens });
+  function liveOf(body, t, after) {
+    const r = body && body.status === "ok" && body.rows ? body.rows[t] : null, at = body && body.fresh ? Date.parse(body.fresh.readAt) : NaN, i = body && Array.isArray(body.fields) ? body.fields.indexOf("px") : -1;
+    if (!Array.isArray(r) || i < 0 || !DAY.test(String(body.session)) || !(body.session > after) || !Number.isFinite(at) || !(r[i] > 0)) return null;
+    return { px: r[i], at, session: body.session };
+  }
+
+  function lattice({ W, p, count, mine, market }) {
+    const n = Math.ceil(W / p) + 1, x0 = W / 2 - Math.ceil(n / 2) * p, a = [], b = [], out = [];
+    for (let i = 0; i <= n + 1; i++) { const x = clamp(x0 + (i - 0.5) * p, 0, W); a.push(mine(x)); b.push(market(x)); }
+    for (let i = 0; i <= n; i++) { const x = x0 + i * p, has = count * Math.max(0, a[i + 1] - a[i]), had = count * Math.max(0, b[i + 1] - b[i]); if (x > -p && x < W + p && (has > 0.02 || had > 0.02)) out.push({ x, has, had }); }
+    return { cols: out, below: count * a[0], above: count * (1 - a[n + 1]) };
+  }
+
+  const viewKit = Object.freeze({ TICKER, DAY, LOT, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, payAt, payPoints, level, liveOf, lattice });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { viewKit }));
 })();
