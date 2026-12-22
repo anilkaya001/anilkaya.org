@@ -1,5 +1,7 @@
 # Flows design system v2
 
+Since release 2.77.0 the pages are built from `docs/flows-light.md`. What still holds here: the curves (`shared/flows-g2.js`), the glass optics (`shared/flows-optics.js`) and the falling snow. The tokens, the tiles, the garland, the firs and the snow caps describe earlier releases.
+
 This document is the contract for the tokens, the state set and the kit test
 that ship with `assets/css/flows.css` (P1-57). Nothing on an existing page
 changes until that page adopts a `ds-` class: every added rule is either a
