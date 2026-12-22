@@ -6,7 +6,9 @@ import { RESET_SAID } from "./flows-ai.js";
 import { clock as trtClock, stamp as trtStamp } from "./flows-time.js";
 import { etDayOf, isSession, shiftDay } from "./flows-quant-time.js";
 import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from "./flows-page-ledger.js";
-import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
+import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_SCRIPTS, POSITIONING_DEFER } from "./flows-page-positioning.js";
+import { politicalBody, POLITICAL_DESCRIPTION, POLITICAL_SCRIPTS } from "./flows-page-political.js";
+import { rotationPageBody, ROTATION_DESCRIPTION, ROTATION_SCRIPTS } from "./flows-page-rotation.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
@@ -1432,41 +1434,12 @@ export function flows2Page({ username = "" } = {}) {
 export function rotationPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Rotation",
-    description: "Each fund's price, or its option flow, against the other funds: how far it sits from its own norm and how fast that gap is moving.",
+    description: ROTATION_DESCRIPTION,
     active: "rotation",
     username,
     chrome: false,
-    styles: ["/assets/css/flows-rotation.css"],
-    scripts: ["/assets/js/flows-rotation.js"],
-    body: `
-  <p class="visually-hidden" id="rtStatus" role="status">Loading the stored closes\u2026</p>
-  <div class="rt" id="rt">
-    <div class="rt-title" data-fx-hero>
-      <h1 id="fxTitle">Rotation</h1>
-      <div class="rt-stamp" id="rtStamp"></div>
-      <div class="rt-chips"><span class="rt-chip">Funds vs each other \u00b7 not a forecast</span></div>
-      <button type="button" class="rt-ibtn" id="rtInfoBtn" aria-label="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
-    </div>
-    <div class="rt-seg3" role="tablist" aria-label="Panels" id="rtSeg3">
-      <button type="button" role="tab" aria-selected="true" aria-controls="rtMain" data-v="plane">Plane</button><button type="button" role="tab" aria-selected="false" aria-controls="rtList" data-v="funds">Funds</button><button type="button" role="tab" aria-selected="false" aria-controls="rtCard" data-v="detail">Detail</button>
-    </div>
-    <div class="rt-stage" id="rtStage" data-view="plane">
-      <section class="rt-panel rt-main" id="rtMain" aria-label="The plane">
-        <div class="rt-ph">
-          <div class="rt-ctl"><span id="rtLensL">Lens</span><div class="rt-seg" role="group" aria-labelledby="rtLensL" id="rtLens"><button type="button" data-lens="prices" aria-pressed="true">Prices</button><button type="button" data-lens="flows" aria-pressed="false" disabled title="Flows: loading the stored flow">Flows</button></div></div>
-          <div class="rt-ctl"><span id="rtNormL">Norm</span><div class="rt-seg" role="group" aria-labelledby="rtNormL" id="rtNorm"></div></div>
-          <div class="rt-ctl"><span id="rtVelL">Velocity</span><div class="rt-seg" role="group" aria-labelledby="rtVelL" id="rtVel"></div></div>
-          <div class="rt-ctl rt-wk"><span id="rtWkL">Week</span><button type="button" class="rt-step" id="rtPrev" aria-label="Earlier week">\u2039</button><input type="range" id="rtWeek" min="0" max="0" value="0" aria-labelledby="rtWkL"><button type="button" class="rt-step" id="rtNext" aria-label="Later week">\u203a</button><span class="rt-wkt" id="rtWkT"></span></div>
-        </div>
-        <div class="rt-plot" id="rtPlot"></div>
-        <div class="rt-foot" id="rtFoot"></div>
-      </section>
-      <section class="rt-panel rt-list" id="rtList" aria-label="Funds"></section>
-      <section class="rt-panel rt-card" id="rtCard" aria-label="Selected fund" aria-live="polite"></section>
-    </div>
-  </div>
-  <dialog class="rt-dlg" id="rtInfoDlg" aria-labelledby="rtInfoT"><div class="dg"><h2 id="rtInfoT">How to read this page</h2><div class="body" id="rtInfoB"></div><div class="x"><button type="button" class="link" id="rtInfoX">Close</button></div></div></dialog>
-`,
+    scripts: ROTATION_SCRIPTS,
+    body: rotationPageBody(),
   });
 }
 
@@ -1590,7 +1563,7 @@ export function macroPage({ username = "", live = false } = {}) {
   });
 }
 
-export function positioningPage({ username = "", now = Date.now() } = {}) {
+export function positioningPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Positioning",
     description: POSITIONING_DESCRIPTION,
@@ -1598,7 +1571,8 @@ export function positioningPage({ username = "", now = Date.now() } = {}) {
     username,
     chrome: false,
     scripts: POSITIONING_SCRIPTS,
-    body: positioningBody({ past: pastSessions(now) }),
+    body: positioningBody() + `
+  <i hidden data-defer="pos-short" data-src="${v(POSITIONING_DEFER)}"></i>`,
   });
 }
 
@@ -1738,59 +1712,18 @@ function escapeHTML(value) {
   })[c]);
 }
 
-export function politicalPage({ username = "", layers = false } = {}) {
+export function politicalPage({ username = "", now = Date.now() } = {}) {
   return flowsDocument({
     title: "Political",
-    description: "The stocks politicians disclosed buying and selling, with the range each filing stated, how many people filed, and the delay since the trade.",
+    description: POLITICAL_DESCRIPTION,
     active: "political",
     username,
     chrome: false,
-    styles: ["/assets/css/flows-political.css"],
-    scripts: ["/assets/js/flows-political.js"],
-    body: `
-  <p class="visually-hidden" id="plStatus" role="status">Loading the disclosure window\u2026</p>
-  <div class="pl" id="pl">
-    <div class="pl-title" data-fx-hero>
-      <h1 id="fxTitle">Political</h1>
-      <div class="pl-stamp" id="plStamp"></div>
-      <div class="pl-chips" id="plChips"><span class="pl-chip warn">Ranges, not amounts</span><span class="pl-chip mut opt"><span class="l">Not advice \u00b7 not positions</span><span class="s">Not advice</span></span><span class="pl-chip mut" title="The feed carries no party per filing, so no party split is shown or inferred.">No party in feed</span>${layers ? '<a class="pl-chip" id="plPosChip" href="/flows/positioning/">Positioning</a>' : ""}</div>
-      <button type="button" class="pl-ibtn" id="plInfoBtn" aria-label="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
-    </div>
-    <p class="pl-note" id="plNote" hidden></p>
-    <div class="pl-seg5" role="tablist" aria-label="Panels" id="plSeg5">
-      <button type="button" role="tab" aria-selected="true" aria-controls="plMain" data-v="stocks">Stocks</button><button type="button" role="tab" aria-selected="false" aria-controls="plFeed" data-v="feed">Filings</button><button type="button" role="tab" aria-selected="false" aria-controls="plRail" data-v="detail">Detail</button>
-    </div>
-    <div class="pl-stage" id="plStage" data-view="stocks">
-      <section class="pl-panel" id="plMain" aria-label="Stocks by disclosed net position">
-        <div class="pl-ph">
-          <div class="pl-seg" role="tablist" aria-label="Show stocks that are" id="plTabs"></div>
-          <div class="r">
-            <div class="pl-seg sm" role="group" aria-label="View" id="plViewSeg"><button type="button" data-view="map" aria-pressed="true">Map</button><button type="button" data-view="list" aria-pressed="false">List</button></div>
-            <div class="pl-seg sm" role="group" aria-label="Tile size" id="plSizeSeg"><button type="button" data-size="usd" aria-pressed="true">Dollars</button><button type="button" data-size="fil" aria-pressed="false">Filers</button></div>${layers ? '<div class="pl-seg sm" role="group" aria-label="Layer" id="plLayerSeg"><button type="button" data-layer="none" aria-pressed="true">None</button><button type="button" data-layer="late" aria-pressed="false">Late</button><button type="button" data-layer="unusual" aria-pressed="false">Unusual</button><button type="button" data-layer="money" aria-pressed="false">Money</button></div>' : ""}
-          </div>
-        </div>
-        <div class="pl-map" id="plMap" role="group" aria-label="Treemap of stocks. Arrow keys move, Enter opens the ticker page."></div>
-        <div class="pl-listview" id="plListView">
-          <div class="pl-bh pl-cols"><span aria-hidden="true">#</span><span aria-hidden="true">Stock</span><span aria-hidden="true" id="plAxis">Net, \u221a scale, low to high</span><button type="button" class="r" data-sort="net" aria-pressed="true">Net est.</button><button type="button" class="r" data-sort="filers" aria-pressed="false">Filers</button><span class="r hide-m hide-s" aria-hidden="true" style="text-align:right">B/S</span><button type="button" class="hide-m" data-sort="lag" aria-pressed="false">Still blind</button><span class="hide-m hide-s" aria-hidden="true">Flows card</span></div>
-          <div class="pl-listbox" id="plList" role="listbox" aria-label="Stocks"></div>
-        </div>
-        <button type="button" class="pl-selbar" id="plSelbar" aria-label="Open detail for the selected stock"></button>
-        <div class="pl-foot"><div class="pl-lg" id="plLegend"></div><span class="pl-fnote" id="plFnote"></span><span class="pl-acts"><button type="button" class="link q" id="plFundBtn" aria-pressed="false"></button><button type="button" class="link" id="plAllBtn" aria-haspopup="dialog"></button></span></div>
-      </section>
-      <section class="pl-panel" id="plFeed" aria-label="Newest filings">
-        <div class="pl-ph"><h2>Newest filings, all stocks</h2><span class="note" id="plFeedNote"></span></div>
-        <div class="pl-listbox" id="plFeedList" role="group" aria-label="Newest filings that name a stock"></div>
-        <div class="pl-foot"><span class="pl-fnote" id="plFeedFoot"></span><span class="pl-acts"><button type="button" class="link" id="plFeedAll" aria-haspopup="dialog"></button></span></div>
-      </section>
-      <section class="pl-panel pl-rail" id="plRail" aria-label="Selected stock"></section>
-    </div>
-  </div>
-  <dialog class="pl-dlg" id="plAllDlg" aria-labelledby="plAllT"><div class="dg"><h2 id="plAllT">All stocks</h2><p id="plAllP"></p><div class="pl-grid3" id="plAllG"></div><div class="x"><button type="button" class="link" id="plAllX">Close</button></div></div></dialog>
-  <dialog class="pl-dlg" id="plFeedDlg" aria-labelledby="plFeedT"><div class="dg"><h2 id="plFeedT">All filings</h2><p id="plFeedP"></p><ul class="pl-tl" id="plFeedL"></ul><div class="x"><button type="button" class="link" id="plFeedX">Close</button></div></div></dialog>
-  <dialog class="pl-dlg" id="plInfoDlg" aria-labelledby="plInfoT"><div class="dg"><h2 id="plInfoT">How to read this page</h2><div class="body" id="plInfoB"></div><div class="x"><button type="button" class="link" id="plInfoX">Close</button></div></div></dialog>
-`,
+    scripts: POLITICAL_SCRIPTS,
+    body: politicalBody({ past: pastSessions(now) }),
   });
 }
+
 export function strategyPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Strategy",

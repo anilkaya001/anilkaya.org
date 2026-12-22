@@ -4,15 +4,17 @@ export const POSITIONING_DESCRIPTION = "How a fixed set of large 13F filers move
 
 export const POSITIONING_SCRIPTS = Object.freeze(["/assets/js/flows-pos.js"]);
 
+export const POSITIONING_DEFER = "/assets/js/flows-pos-short.js";
+
 export const POSITIONING_TABS = Object.freeze([["books", "Books"], ["insiders", "Insiders"], ["short", "Short side"]]);
 
 const PANES = Object.freeze({
   books: [["poSl", "Weight in the books"], ["poFi", "Who moved"]],
-  insiders: [["poIn", "Buyers and sellers by filing day"], ["poDo", "In dollars, all sectors"]],
+  insiders: [["poIn", "Bought and sold by filing day"], ["poDo", "Buyers\u2019 share"]],
   short: [["poFt", "Fails against volume"], ["poOn", "One name"], ["poFn", "Failed to deliver"], ["poSv", "Short sales in volume"]],
 });
 
-export function positioningBody({ past = [] } = {}) {
+export function positioningBody() {
   return `
   <div class="bx" id="po" data-view="books">
     ${benchTop({ id: "po", title: "Positioning", tabs: POSITIONING_TABS, label: "Positioning views" })}
@@ -21,6 +23,5 @@ export function positioningBody({ past = [] } = {}) {
 ${POSITIONING_TABS.map(([key], i) => benchView("po", key, PANES[key].map(([id, title]) => benchPane(id, title)), i === 0)).join("\n")}
     </div>
     ${benchStatus("po", "Loading the filings\u2026")}
-    <i hidden id="poCal" data-past="${past.slice(-3).join(",")}"></i>
   </div>`;
 }

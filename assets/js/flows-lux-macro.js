@@ -251,6 +251,14 @@
   }
 
   const tall = (coarse) => coarse || flow();
+  function headScale(host, key, sig, draw) {
+    const c = host.querySelector('.lx-th [data-k="' + key + '"]'), w = c ? c.clientWidth : 0;
+    if (!w || c.bxSig === w + "|" + sig) return;
+    c.bxSig = w + "|" + sig;
+    const svg = s("svg", { class: "lx-mk", width: w, height: 14, viewBox: "0 0 " + w + " 14", "aria-hidden": "true", focusable: "false" });
+    draw(svg, w);
+    c.replaceChildren(svg);
+  }
   function stacked(get) {
     return (n, r) => {
       const d = get(r) || {};
@@ -296,5 +304,5 @@
   const upNext = (rows, now) => { const n = rows.find((r) => Date.parse(r.at) > now); return n ? [h("span", null, "Next"), h("b", null, n.name), h("span", null, F.day(n.day) + " " + F.time(n.at))] : null; };
 
   const flow = () => PHONE.matches;
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, more, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, weekday, dated, releases, markets, marketSaid, marketPx, upNext, flow, PHONE, WIDE }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, more, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, headScale, weekday, dated, releases, markets, marketSaid, marketPx, upNext, flow, PHONE, WIDE }) }));
 })();

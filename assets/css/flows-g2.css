@@ -130,7 +130,6 @@
     .ui-key > i.bd-areakey { corner-shape: superellipse(1.6); border-radius: 3.9px; }
     .bd-all { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .bd-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .er-chip { corner-shape: superellipse(1.6); border-radius: 18.2px; }
     &.flows-body .fd-pill { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .fd-body:empty { corner-shape: superellipse(1.6); border-radius: 18.2px; }
     .fu-toggle { corner-shape: superellipse(1.6); border-radius: 11.7px; }
@@ -143,35 +142,8 @@
     .fu-db-l { corner-shape: superellipse(1.6); border-radius: 1.3px; }
     .fu-db-d { corner-shape: round; border-radius: 50%; }
     .fu-db-d.is-p { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .fe-col:not(.fe-labels) { corner-shape: superellipse(1.6); border-radius: 18.2px; }
-    .fe-next { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .fe-chip { corner-shape: superellipse(1.6); border-radius: 10.4px; }
-    .fe-chip-bar { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .fe-when.is-am { corner-shape: round; border-radius: 50%; }
     &.flows-body .fe-more { corner-shape: superellipse(1.6); border-radius: 10.4px; }
-    &.flows-body .fe-pill { corner-shape: superellipse(1.6); border-radius: 10.4px; }
-    .fe-dot { corner-shape: round; border-radius: 50%; }
-    .fe-key-em { corner-shape: superellipse(1.6) !important; border-radius: 2.6px !important; }
-    .fe-pair > i { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .fe-dia { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .fe-span { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .fe-key-span { corner-shape: superellipse(1.6) !important; border-radius: 3.9px !important; }
-    .fe-dv > i { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .fe-dv > i.is-more { corner-shape: superellipse(1.6); border-radius: 0px 3.9px 3.9px 0px; }
-    .fe-dv > i.is-less { corner-shape: superellipse(1.6); border-radius: 3.9px 0px 0px 3.9px; }
     .pl-bar { corner-shape: superellipse(1.6); border-radius: 5.2px; }
-    .pl-bar-band { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .pl-bar-fill { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .pl-bar-fill::after { corner-shape: superellipse(1.6); border-radius: 1.3px; }
-    .pl-dots > i { corner-shape: round; border-radius: 50%; }
-    .pl-side { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .pl-lag { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .pl-lag-a { corner-shape: superellipse(1.6); border-radius: 3.9px 0px 0px 3.9px; }
-    .pl-lag-a:only-child { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .pl-lag-b { corner-shape: superellipse(1.6); border-radius: 0px 3.9px 3.9px 0px; }
-    .pl-key-fill { corner-shape: superellipse(1.6) !important; border-radius: 2.6px !important; }
-    .pl-key-band { corner-shape: superellipse(1.6) !important; border-radius: 3.9px !important; }
-    .pl-key-lag { corner-shape: superellipse(1.6) !important; border-radius: 3.9px !important; }
     .fd-tabs { corner-shape: superellipse(1.6); border-radius: 15.6px; }
     .fd-tabs button { corner-shape: superellipse(1.6); border-radius: 11.7px; }
     .fd-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
@@ -296,65 +268,8 @@
       .mv-seg5 { corner-shape: superellipse(1.6); border-radius: 13px; }
       .mv-seg5 button { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     }
-    .pl-chip { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .pl-ibtn { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .pl-panel { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .pl-seg { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .pl-seg button { corner-shape: superellipse(1.6); border-radius: 10.4px; }
-    .pl-tile { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .sw { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .pl .link, .pl-dlg .link { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .pl-tk i { corner-shape: round; border-radius: 50%; }
-    .pl-bar .b { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .pl-bl i { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .pl-mono { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .pl-mono b { corner-shape: round; border-radius: 50%; }
-    .pl-open { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .pl-st { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .pl-note { corner-shape: superellipse(1.6); border-radius: 18.2px; }
-    .pl-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .pl-grid3 button { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .pl-tl li { corner-shape: superellipse(1.6); border-radius: 13px; }
-    @container pl (max-width: 899.98px) {
-      .pl-seg5 { corner-shape: superellipse(1.6); border-radius: 13px; }
-      .pl-seg5 button { corner-shape: superellipse(1.6); border-radius: 10.4px; }
-      .pl-selbar { corner-shape: superellipse(1.6); border-radius: 13px; }
-    }
-    .pl-bdg { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .pl-seg-fill { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .pos-chip { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .pos-ibtn { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .pos-kpi { corner-shape: superellipse(1.6); border-radius: 18.2px; }
-    .pos-hf { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .pos-late { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .pos-cp { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .pos-hc { corner-shape: superellipse(1.6); border-radius: 1.3px; }
-    .pos-srow .tr { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .pos-srow .tr i { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .pos-mix { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .pos-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .pos-dlg .link, .pos .link { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .pos-dbars i { corner-shape: superellipse(1.6); border-radius: 1.3px 1.3px 0px 0px; }
-    @media (max-width: 767.98px) {
-      &.flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet { corner-shape: superellipse(1.6); border-radius: 28.6px 28.6px 0px 0px; }
-    }
     .fx-doc kbd { corner-shape: superellipse(1.6); border-radius: 6.5px; }
     .fx-film video { corner-shape: superellipse(1.6); border-radius: 15.6px; }
-    .rt-chip { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
-    .rt-ibtn { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .rt-panel { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .rt-seg { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .rt-seg button { corner-shape: superellipse(1.6); border-radius: 10.4px; }
-    .rt-step { corner-shape: superellipse(1.6); border-radius: 10.4px; }
-    .rt-foot i { corner-shape: round; border-radius: 50%; }
-    .rt-foot i.t { corner-shape: superellipse(1.6); border-radius: 1.3px; }
-    .rt-card a.link, .rt .link, .rt-dlg .link { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .rt-retry { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .rt-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    @media (max-width: 899px) {
-      .rt-seg3 { corner-shape: superellipse(1.6); border-radius: 13px; }
-      .rt-seg3 button { corner-shape: superellipse(1.6); border-radius: 10.4px; }
-    }
     .sf-ibtn { corner-shape: superellipse(1.6); border-radius: 13px; }
     .sf-seg { corner-shape: superellipse(1.6); border-radius: 13px; }
     .sf-seg button { corner-shape: superellipse(1.6); border-radius: 10.4px; }
@@ -566,16 +481,6 @@
     &.flows-body[data-lux="1"] .pill__ind { corner-shape: superellipse(1.6); border-radius: calc(var(--lx-r-cell) * 1.3); }
     &.flows-body[data-lux="1"] .fx-door-ctl { corner-shape: superellipse(1.6); border-radius: calc(var(--lx-r) * 1.3); }
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { corner-shape: superellipse(1.6); border-radius: calc(var(--lx-r-cell) * 1.3); }
-    .er-sk i { corner-shape: superellipse(1.6); border-radius: 6.5px; }
-    .er-v, .er-vc { corner-shape: superellipse(1.6); border-radius: 15.6px; }
-    .er-row { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .er-axis { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .er-dot { corner-shape: round; border-radius: 50%; }
-    .er-tag { corner-shape: superellipse(1.6); border-radius: 11.7px; }
-    .er-retry { corner-shape: superellipse(1.6); border-radius: 13px; }
-    @media (max-width: 767.98px) {
-      .er-sheet { corner-shape: superellipse(1.6); border-radius: 20.8px 20.8px 0px 0px; }
-    }
     .fm-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
     .fm-x { corner-shape: round; border-radius: var(--r-pill); }
     .fm-in { corner-shape: superellipse(1.6); border-radius: 13px; }
@@ -931,7 +836,6 @@
     .bd-all { border-radius: 15.7091px / 12.0839px; --g2-k: initial; --g2-f: initial; }
     .bd-all:focus-visible { --g2-o: 2px; }
     .bd-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .er-chip { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
     &.flows-body .fd-pill { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
     .fd-body:empty { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
     .fu-toggle { border-radius: 8.1649px; --g2-k: initial; --g2-f: initial; }
@@ -944,35 +848,8 @@
     .fu-db-l { border-radius: 0.6979px; --g2-k: initial; --g2-f: initial; }
     .fu-db-d { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .fu-db-d.is-p { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .fe-col:not(.fe-labels) { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
-    .fe-next { border-radius: 10.0987px / 7.7683px; --g2-k: initial; --g2-f: initial; }
-    .fe-chip { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
-    .fe-chip-bar { border-radius: 1.0468px; --g2-k: initial; --g2-f: initial; }
-    .fe-when.is-am { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     &.flows-body .fe-more { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
-    &.flows-body .fe-pill { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
-    .fe-dot { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .fe-key-em { border-radius: 1.0468px !important; --g2-k: initial !important; --g2-f: initial !important; }
-    .fe-pair > i { border-radius: 1.7446px; --g2-k: initial; --g2-f: initial; }
-    .fe-dia { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .fe-span { border-radius: 2.0936px; --g2-k: initial; --g2-f: initial; }
-    .fe-key-span { border-radius: 2.0936px !important; --g2-k: initial !important; --g2-f: initial !important; }
-    .fe-dv > i { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .fe-dv > i.is-more { border-radius: 0px 2.7216px 2.7216px 0px; --g2-k: initial; --g2-f: initial; }
-    .fe-dv > i.is-less { border-radius: 2.7216px 0px 0px 2.7216px; --g2-k: initial; --g2-f: initial; }
     .pl-bar { border-radius: 3.6288px; --g2-k: initial; --g2-f: initial; }
-    .pl-bar-band { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .pl-bar-fill { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .pl-bar-fill::after { border-radius: 0.9072px; --g2-k: initial; --g2-f: initial; }
-    .pl-dots > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .pl-side { border-radius: 10.0987px / 7.7683px; --g2-k: initial; --g2-f: initial; }
-    .pl-lag { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .pl-lag-a { border-radius: 2.7216px 0px 0px 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .pl-lag-a:only-child { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .pl-lag-b { border-radius: 0px 2.7216px 2.7216px 0px; --g2-k: initial; --g2-f: initial; }
-    .pl-key-fill { border-radius: 1.3957px !important; --g2-k: initial !important; --g2-f: initial !important; }
-    .pl-key-band { border-radius: 2.7216px !important; --g2-k: initial !important; --g2-f: initial !important; }
-    .pl-key-lag { border-radius: 2.0936px !important; --g2-k: initial !important; --g2-f: initial !important; }
     .fd-tabs { border-radius: 10.8865px; --g2-k: initial; --g2-f: initial; }
     .fd-tabs button { border-radius: 8.1649px; --g2-k: initial; --g2-f: initial; }
     .fd-tabs button:focus-visible { --g2-o: 2px; }
@@ -1136,86 +1013,8 @@
       .mv-seg5 { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
       .mv-seg5 button { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     }
-    .pl button:focus-visible, .pl a:focus-visible, .pl-dlg button:focus-visible { --g2-o: 2px; }
-    #plFeedList :focus-visible, .pl .pl-rc.chart button:focus-visible { --g2-o: -2px; }
-    .pl-chip { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
-    @container pl (max-width: 899.98px) {
-      .pl-chip { border-radius: 13.465px / 10.3577px; --g2-k: initial; --g2-f: initial; }
-    }
-    .pl-ibtn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .pl-panel { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .pl-seg { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .pl-seg button { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
-    .pl-tile { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .sw { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .pl .link, .pl-dlg .link { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .pl-row:focus-visible { --g2-o: -2px; }
-    .pl-tk i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .pl-bar .b { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .pl-bl i { border-radius: 1.3957px; --g2-k: initial; --g2-f: initial; }
-    .pl-mono { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
-    .pl-mono b { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .pl-open { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .pl-st { border-radius: 13.465px / 10.3577px; --g2-k: initial; --g2-f: initial; }
-    .pl-note { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
-    .pl-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .pl-grid3 button { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .pl-tl li { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    @container pl (max-width: 899.98px) {
-      .pl-chip { border-radius: 13.465px / 10.3577px; --g2-k: initial; --g2-f: initial; }
-      .pl-seg5 { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-      .pl-seg5 button { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
-      .pl-selbar { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    }
-    .pl-bdg { border-radius: 8.9766px / 6.9051px; --g2-k: initial; --g2-f: initial; }
-    .pl-seg-fill { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .pos button:focus-visible, .pos a:focus-visible, .pos-dlg button:focus-visible, .pos [tabindex]:focus-visible { --g2-o: 2px; }
-    .pos-chip { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
-    .pos-ibtn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .pos-kpi { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
-    .pos-hf { border-radius: 10.0987px / 7.7683px; --g2-k: initial; --g2-f: initial; }
-    .pos-late { border-radius: 10.0987px / 7.7683px; --g2-k: initial; --g2-f: initial; }
-    .pos-cp { border-radius: 13.465px / 10.3577px; --g2-k: initial; --g2-f: initial; }
-    @media (pointer: coarse) {
-      .pos-cp { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
-    }
-    .pos-hc { border-radius: 0.9072px; --g2-k: initial; --g2-f: initial; }
-    .pos-hc[data-cur] { --g2-o: -1px; }
-    .pos-heat:focus-visible { --g2-o: 2px; }
-    .pos-srow .tr { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .pos-srow .tr i { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .pos-mix { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .pos-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .pos-dlg .link, .pos .link { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .pos-dbars i { border-radius: 0.9072px 0.9072px 0px 0px; --g2-k: initial; --g2-f: initial; }
-    @media (max-width: 767.98px) {
-      &.flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet { border-radius: min(19.9585px, 34.8925%) min(19.9585px, 34.8925%) 0px 0px; --g2-k: shape(from 0 min(28.6px, 50%), curve to min(5.8457px, 10.2198%) min(5.8457px, 10.2198%) with 0 min(21.0556px, 36.8105%) / 0 min(11.6914px, 20.4396%), curve to min(28.6px, 50%) 0 with min(11.6914px, 20.4396%) 0 / min(21.0556px, 36.8105%) 0, hline to calc(100% - min(28.6px, 50%)), curve to calc(100% - min(5.8457px, 10.2198%)) min(5.8457px, 10.2198%) with calc(100% - min(21.0556px, 36.8105%)) 0 / calc(100% - min(11.6914px, 20.4396%)) 0, curve to 100% min(28.6px, 50%) with 100% min(11.6914px, 20.4396%) / 100% min(21.0556px, 36.8105%), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close); --g2-f: -2px; }
-    }
-    @media (pointer: coarse) {
-      .pos-cp { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
-    }
-    @media (forced-colors: active) {
-      .pos-hc[data-t]:not([data-cur]) { --g2-o: -1px; }
-    }
     .fx-doc kbd { border-radius: 4.536px; --g2-k: initial; --g2-f: initial; }
     .fx-film video { border-radius: 10.8865px; --g2-k: initial; --g2-f: initial; }
-    .rt button:focus-visible, .rt input:focus-visible, .rt-dlg button:focus-visible, .rt-dot:focus-visible { --g2-o: 2px; }
-    .rt .rt-rows :focus-visible { --g2-o: -2px; }
-    .rt-chip { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
-    .rt-ibtn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .rt-panel { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .rt-seg { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .rt-seg button { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
-    .rt-step { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
-    .rt-foot i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .rt-foot i.t { border-radius: 0.6979px; --g2-k: initial; --g2-f: initial; }
-    .rt-card a.link, .rt .link, .rt-dlg .link { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .rt-retry { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    .rt-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    @media (max-width: 899px) {
-      .rt-seg3 { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-      .rt-seg3 button { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
-    }
     .sf button:focus-visible, .sf a:focus-visible, .sf-dlg button:focus-visible, .sf td:focus-visible { --g2-o: 2px; }
     .sf th .sf-drill:focus-visible { --g2-o: -2px; }
     .sf-ibtn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
@@ -1525,18 +1324,6 @@
     &.flows-body[data-lux="1"] .fx-door-ctl { border-radius: calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.69785); --g2-k: shape(from 0 min(calc(var(--lx-r) * 1.3), 50%), curve to calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.204396) calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.204396) with 0 calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.73621) / 0 calc(min(calc(var(--lx-r) * 1.3), 50%) * 2 * 0.204396), curve to min(calc(var(--lx-r) * 1.3), 50%) 0 with calc(min(calc(var(--lx-r) * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(var(--lx-r) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.204396)) calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(var(--lx-r) * 1.3), 50%) with 100% calc(min(calc(var(--lx-r) * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.73621), vline to calc(100% - min(calc(var(--lx-r) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.204396)) calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.204396)) with 100% calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.73621)) / 100% calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 2 * 0.204396)), curve to calc(100% - min(calc(var(--lx-r) * 1.3), 50%)) 100% with calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 2 * 0.204396)) 100% / calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.73621)) 100%, hline to min(calc(var(--lx-r) * 1.3), 50%), curve to calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.204396)) with calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.73621) 100% / calc(min(calc(var(--lx-r) * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(var(--lx-r) * 1.3), 50%)) with 0 calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(var(--lx-r) * 1.3), 50%) * 0.73621)), close); --g2-f: -2px; }
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { border-radius: calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.69785); --g2-k: shape(from 0 min(calc(var(--lx-r-cell) * 1.3), 50%), curve to calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.204396) calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.204396) with 0 calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.73621) / 0 calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 2 * 0.204396), curve to min(calc(var(--lx-r-cell) * 1.3), 50%) 0 with calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(var(--lx-r-cell) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.204396)) calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(var(--lx-r-cell) * 1.3), 50%) with 100% calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.73621), vline to calc(100% - min(calc(var(--lx-r-cell) * 1.3), 50%)), curve to calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.204396)) calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.204396)) with 100% calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.73621)) / 100% calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 2 * 0.204396)), curve to calc(100% - min(calc(var(--lx-r-cell) * 1.3), 50%)) 100% with calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 2 * 0.204396)) 100% / calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.73621)) 100%, hline to min(calc(var(--lx-r-cell) * 1.3), 50%), curve to calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.204396)) with calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.73621) 100% / calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(var(--lx-r-cell) * 1.3), 50%)) with 0 calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(var(--lx-r-cell) * 1.3), 50%) * 0.73621)), close); --g2-f: -2px; }
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { --g2-o: 2px; }
-    .er-sk i { border-radius: 3.4893px; --g2-k: initial; --g2-f: initial; }
-    .er-v, .er-vc { border-radius: 10.8865px; --g2-k: initial; --g2-f: initial; }
-    .er-row { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .er-row:focus-visible { --g2-o: -2px; }
-    .er-tkb:focus-visible, .er-tk:focus-visible { --g2-o: 2px; }
-    .er-axis { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .er-dot { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .er-tag { border-radius: 8.1649px; --g2-k: initial; --g2-f: initial; }
-    .er-retry { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
-    @media (max-width: 767.98px) {
-      .er-sheet { border-radius: min(14.5153px, 34.8925%) min(14.5153px, 34.8925%) 0px 0px; --g2-k: shape(from 0 min(20.8px, 50%), curve to min(4.2514px, 10.2198%) min(4.2514px, 10.2198%) with 0 min(15.3132px, 36.8105%) / 0 min(8.5029px, 20.4396%), curve to min(20.8px, 50%) 0 with min(8.5029px, 20.4396%) 0 / min(15.3132px, 36.8105%) 0, hline to calc(100% - min(20.8px, 50%)), curve to calc(100% - min(4.2514px, 10.2198%)) min(4.2514px, 10.2198%) with calc(100% - min(15.3132px, 36.8105%)) 0 / calc(100% - min(8.5029px, 20.4396%)) 0, curve to 100% min(20.8px, 50%) with 100% min(8.5029px, 20.4396%) / 100% min(15.3132px, 36.8105%), vline to calc(100% - 0px), curve to calc(100% - calc(0px * 0.204396)) calc(100% - calc(0px * 0.204396)) with 100% calc(100% - calc(0px * 0.73621)) / 100% calc(100% - calc(0px * 2 * 0.204396)), curve to calc(100% - 0px) 100% with calc(100% - calc(0px * 2 * 0.204396)) 100% / calc(100% - calc(0px * 0.73621)) 100%, hline to 0px, curve to calc(0px * 0.204396) calc(100% - calc(0px * 0.204396)) with calc(0px * 0.73621) 100% / calc(0px * 2 * 0.204396) 100%, curve to 0 calc(100% - 0px) with 0 calc(100% - calc(0px * 2 * 0.204396)) / 0 calc(100% - calc(0px * 0.73621)), close); --g2-f: -2px; }
-    }
     .fm-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .fm-dlg button:focus-visible, .fm-dlg input:focus-visible, .fm-dlg a:focus-visible { --g2-o: 2px; }
     .fm-h h2:focus-visible { --g2-o: 2px; }
@@ -1750,7 +1537,7 @@
     &.flows-body[data-design="2"] .pill { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] :is(.pill a, .pill__ind) { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .tl-qty { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
-    &.flows-body[data-design="2"] .fe-next, &.flows-body[data-design="2"] .pos-hf, &.flows-body[data-design="2"] .pos-late, &.flows-body[data-design="2"] .pl-side, &.flows-body[data-design="2"] .cc-nw-sent, &.flows-body[data-design="2"] .fm-chip, &.flows-body[data-design="2"] .orc-badge-v, &.flows-body[data-design="2"] .orc-chip, &.flows-body[data-design="2"] .orc-moved, &.flows-body[data-design="2"] .vd-pill { border-radius: 10.0987px / 7.7683px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-design="2"] .cc-nw-sent, &.flows-body[data-design="2"] .fm-chip, &.flows-body[data-design="2"] .orc-badge-v, &.flows-body[data-design="2"] .orc-chip, &.flows-body[data-design="2"] .orc-moved, &.flows-body[data-design="2"] .vd-pill { border-radius: 10.0987px / 7.7683px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .vd-chip { border-radius: 12.3429px / 9.4945px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .fx-site { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .fx-site a { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
@@ -1840,9 +1627,6 @@
     .fd-pill { --g2-k: initial !important; --g2-f: initial !important; }
     .fu-toggle { --g2-k: initial !important; --g2-f: initial !important; }
     .fu-db-d { --g2-k: initial !important; --g2-f: initial !important; }
-    .fe-when.is-am { --g2-k: initial !important; --g2-f: initial !important; }
-    .pl-bar-fill { --g2-k: initial !important; --g2-f: initial !important; }
-    .pl-lag { --g2-k: initial !important; --g2-f: initial !important; }
     .fd-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     .fd-stage > .fd-mod[data-free] > .fn-host > .fn-lede, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-legend, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-paths { clip-path: inset(50%) !important; }
     .hm-pill { --g2-k: initial !important; --g2-f: initial !important; }
@@ -1867,12 +1651,6 @@
       .mv-pt .x { clip-path: inset(50%) !important; }
     }
     .mv-dlg { --g2-k: initial !important; --g2-f: initial !important; }
-    .pl-bar .w { --g2-k: initial !important; --g2-f: initial !important; }
-    .pl-dlg { --g2-k: initial !important; --g2-f: initial !important; }
-    @container pl (max-width: 899.98px) {
-      .pl-rc.chart .sub, .pl-rc.ctx .sub.c { clip-path: inset(50%) !important; }
-    }
-    .rt-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     .vh { clip-path: inset(50%) !important; }
     @container sfside (max-width: 719px) {
       .sf-st td.tl .vd em { clip-path: inset(50%) !important; }
@@ -1932,8 +1710,6 @@
     .f2-views button[aria-selected="true"] { --g2-k: initial !important; --g2-f: initial !important; }
     .ak-ask-go { --g2-k: initial !important; --g2-f: initial !important; }
     .fb-dlg { --g2-k: initial !important; --g2-f: initial !important; }
-    .er-dot.in-rth { --g2-k: initial !important; --g2-f: initial !important; }
-    .er-sheet { --g2-k: initial !important; --g2-f: initial !important; }
     .fm-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     .orc[data-state="signal"] .orc-disc, .orc[data-state="conflict"] .orc-disc { --g2-k: initial !important; --g2-f: initial !important; }
     .orc-badge { --g2-k: initial !important; --g2-f: initial !important; }
@@ -1981,7 +1757,7 @@
     .ft-gchart { --g2-k: initial !important; --g2-f: initial !important; }
   }
   @scope (.flows-body[data-design="2"]) to (svg > *) {
-    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .bd-dlg, .bd-map-plot, .btn, .dk-bp-f, .dk-sc-dialog, .dr-sheet, .ds-mod, .er-chip, .er-sheet, .f2-pane, .fb-dlg, .fd-body:empty, .fd-dlg, .fe-col:not(.fe-labels), .fl-dlg, .fl-tile, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fv2-destination, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .hm-kpi, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage[data-bento] > .hm-hero, .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, :where(:scope).flows-body[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, :where(:scope).flows-body[data-lux="1"] .flows-auth__card, :where(:scope).flows-body[data-lux="1"] .flows-auth__card .flows-alert, :where(:scope).flows-body[data-lux="1"] .flows-auth__card .flows-submit, :where(:scope).flows-body[data-lux="1"] .flows-form input, :where(:scope).flows-body[data-lux="1"] .fx-door-ctl, :where(:scope).flows-body[data-lux="1"] .fx-door-s input:focus-visible, :where(:scope).flows-body[data-lux="1"] .fx-still, :where(:scope).flows-body[data-lux="1"] .pill, :where(:scope).flows-body[data-lux="1"] .pill__ind, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .lv-b, .mk-fl-stage, .mk-gt, .mk-hero, .mk-pop, .mk-rv-stage, .mk-tm, .mv-dlg, .mv-note, .mv-panel, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .pl-dlg, .pl-note, .pl-panel, .pos-cp, .pos-dlg, .pos-kpi, .rt-dlg, .rt-panel, .sf-checks, .sf-dlg, .sf-note, .st-dlg, .st-tile, .tl .dk-suggest, .tl .tl-tile, .tl-find, .tl-stripw::before, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog, .wf-btn, .wf-dlg, .wf-dnn, .wf-go, .wf-k, .wf-live, .wf-lv1, .wf-more, .wf-nn, .wf-pc, .wf-pday { clip-path: var(--g2-k); }
+    .ak-a, .ak-ask-row, .ak-asked, .ak-compose.ui-card .ak-ask-row, .ak-dock-panel, .ak-example, .ak-fact, .ak-onpage-go, .ak-tile-b, .ak-tile:has(> .ak-tile-tags), .ak-typing, .bd-dlg, .bd-map-plot, .btn, .dk-bp-f, .dk-sc-dialog, .dr-sheet, .ds-mod, .f2-pane, .fb-dlg, .fd-body:empty, .fd-dlg, .fl-dlg, .fl-tile, .flows-auth__card, :where(:scope).flows-body .flows-auth__card, :where(:scope).flows-body .flows-form input, :where(:scope).flows-body .flows-submit, :where(:scope).flows-body.has-rail > .fx-side, .er-sheet, .ft-gchart, .ft-rail, .ft-sheet, .ft-strip, .ftg-card, .fv2-destination, .fx-bar .ui-fresh, .fx-doc > section, .fx-doc-term, .fx-doc:not(:has(> section, > .fx-doc-list)), .hm-kpi, .hm-stage .hm-hero-chips .ui-gchip, .hm-stage[data-bento] > .hm-hero, .pos-hero, .st-tiles, .ui-card, .ui-pop, :is(.bd-hero, .fd-chips) .ui-chips, dialog, :where(:scope):is(.flows-body[data-design="2"]).has-rail > .fx-side, :where(:scope):is(.flows-body[data-design="2"])[data-flows-page="positioning"] .flows-main > dialog.pos-sheet, :where(:scope).flows-body[data-lux="1"] .flows-auth__card, :where(:scope).flows-body[data-lux="1"] .flows-auth__card .flows-alert, :where(:scope).flows-body[data-lux="1"] .flows-auth__card .flows-submit, :where(:scope).flows-body[data-lux="1"] .flows-form input, :where(:scope).flows-body[data-lux="1"] .fx-door-ctl, :where(:scope).flows-body[data-lux="1"] .fx-door-s input:focus-visible, :where(:scope).flows-body[data-lux="1"] .fx-still, :where(:scope).flows-body[data-lux="1"] .pill, :where(:scope).flows-body[data-lux="1"] .pill__ind, .flows-signout, .fm-btn, .fm-dlg, .fn-slot, .fn-stage, .ft-claim, .ft-glance[data-glance="on"] .ft-chips .ui-gchip, .ft-idea, .ft-ml-row, .fx-index a, .fx-out button, .hm-ask, .hm-cell, .hm-mlead, .hm-news-open, .hm-sheet, .hm-sheet-x, .hm-stage .hm-hero-in::after, .hm-stage .hm-hero-in::before, .hm-stage .hm-hero-open, .hm-stage > .hm-mod, .hm-stage > .hm-verdict, .lv-b, .mk-fl-stage, .mk-gt, .mk-hero, .mk-pop, .mk-rv-stage, .mk-tm, .mv-dlg, .mv-note, .mv-panel, .nm-dlg, .nn-calc, .orc-band-c, .orc-card, .orc-home-i, .orc-pill, .orc-restore, .orc-sheet, .orc-toast, .sf-checks, .sf-dlg, .sf-note, .st-dlg, .st-tile, .tl .dk-suggest, .tl .tl-tile, .tl-find, .tl-stripw::before, .ui-chips, .ui-defer, .ui-fresh, .ui-logo, .ui-pal, .ui-silent, .ui-tile, .vm .vm-tog, .wf-btn, .wf-dlg, .wf-dnn, .wf-go, .wf-k, .wf-live, .wf-lv1, .wf-more, .wf-nn, .wf-pc, .wf-pday { clip-path: var(--g2-k); }
     :focus-visible { outline-offset: var(--g2-f, var(--g2-o)) !important; }
   }
 }

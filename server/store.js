@@ -45,7 +45,7 @@ const DOOR_TUPLE_SQL =
 
 const UNIVERSE_NAMES_SQL = "SELECT json_extract(payload, '$.t') AS names FROM flows_payload WHERE id = 'universe'";
 
-const PICKED = Object.freeze({ expiries: "$.engine.expiries", event: "$.engine.event" });
+const PICKED = Object.freeze({ expiries: "$.engine.expiries", event: "$.engine.event", congress: "$.panels.congress" });
 
 const pickSql = (path, n) =>
   "SELECT id, CASE WHEN json_valid(payload) THEN json_extract(payload, '$.sessionDate') END AS session, " +

@@ -3,7 +3,7 @@
 
   const U = window.FlowsUI, B = U && U.bench, V = U && U.events;
   if (!B || !V) return;
-  const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $, known } = B, { beam, point, f1, clamp } = L, K = V.kit;
+  const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $, known, headScale } = B, { beam, point, f1, clamp } = L, K = V.kit;
   const S = V.state(), MID = " \u00b7 ", BLANK = "\u2060";
   const few = () => (S.risk ? "Fewer than " + K.ENOUGH + " past reports with both moves" : "The past reports were not read");
 
@@ -14,15 +14,6 @@
   const beat = (r) => (known(r.hist.beat) && r.hist.n >= K.ENOUGH ? Math.round(r.hist.beat * r.hist.n) : null);
   const ofIt = (v) => F.px(v, 2) + "\u00d7";
   const hostOf = (id) => { const n = $(id); if (n) B.present(n); return n; };
-
-  function headScale(host, key, sig, draw) {
-    const c = host.querySelector('.lx-th [data-k="' + key + '"]'), w = c ? c.clientWidth : 0;
-    if (!w || c.evSig === w + "|" + sig) return;
-    c.evSig = w + "|" + sig;
-    const svg = s("svg", { class: "lx-mk", width: w, height: 14, viewBox: "0 0 " + w + " 14", "aria-hidden": "true", focusable: "false" });
-    draw(svg, w);
-    c.replaceChildren(svg);
-  }
 
   function ratioScale(rows) {
     const own = rows.filter(enough), lo = Math.min(0.5, ...own.map((r) => Math.exp(r.hist.lo))), hi = Math.max(1.6, ...own.map((r) => Math.exp(r.hist.hi)));
