@@ -45,7 +45,7 @@
 
   const rowsOf = (map, rail) => [...new Set([...(map ? map.strikes : []), ...(rail ? rail.strikes.map((q) => q.k) : [])])].sort((a, b) => b - a);
   const inkOf = (v, cap) => (known(v) && v !== 0 && cap > 0 ? 0.1 + 0.9 * Math.sqrt(hold(Math.abs(v) / cap, 0, 1)) : 0);
-  const triangle = (x, y, r, dir) => { const f = (v) => String(Math.round(v * 10) / 10), d = dir > 0 ? -1 : 1; return `M${f(x)} ${f(y + d * r)}L${f(x + r * 0.95)} ${f(y - d * r * 0.72)}H${f(x - r * 0.95)}Z`; };
+  const triangle = (x, y, r, dir) => { const f = (v) => String(Math.round(v * 8) / 8), d = dir > 0 ? -1 : 1; return `M${f(x)} ${f(y + d * r)}L${f(x + r * 0.95)} ${f(y - d * r * 0.72)}H${f(x - r * 0.95)}Z`; };
 
   function timeTicks(t0, t1, W, room = 62) {
     const out = [], every = [1, 2, 3].find((n) => (n * HOUR / Math.max(1, t1 - t0)) * W >= room) || 6;
@@ -59,7 +59,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.labScene) return;
   const { s, F } = UI;
-  const { f1, hue, hot, beam, stage, svgIn, sheet, light } = L;
+  const { f1, f3, hue, hot, beam, stage, svgIn, canvasIn, light } = L;
   const TONE = { up: "up", down: "down", open: "white", none: "flat", dot: "white" };
 
   const pen = document.createElement("canvas").getContext("2d");
@@ -109,7 +109,7 @@
       }
       const rOf = (q) => (narrow ? 2.6 : 3) + (narrow ? 3 : 5) * Math.sqrt(hold(q.size || 0, 0, 1));
       const spots = d.items.map((q) => ({ q, id: q.id, x: X(q.x), y: Y(q.y), r: rOf(q) }));
-      const g = sheet(el, W, H);
+      const g = canvasIn(el, W, H);
       for (const p of spots) light(g, p.x, p.y, p.r * 0.8, { tone: TONE[p.q.kind] === "flat" ? "white" : TONE[p.q.kind], k: p.q.kind === "none" ? 0.12 : 0.18 + 0.5 * hold(p.q.size || 0, 0, 1) });
       const svg = svgIn(el, W, H, "");
       for (const p of spots) glyph(s("g", { class: "fl-dot", "data-c": p.id }, svg), p.q, p.x, p.y, p.r);
@@ -214,7 +214,7 @@
           if (!known(v) || v === 0) return;
           const x = GUT + j * cw, y = TOP + r * rh;
           if (map.decided[i][j] !== true) { s("rect", { class: "und", x: f1(x + cw / 2 - 1.2), y: f1(y + rh / 2 - 1.2), width: 2.4, height: 2.4 }, cells); return; }
-          s("rect", { x: f1(x + 0.75), y: f1(y + 0.75), width: f1(Math.max(1, cw - 1.5)), height: f1(Math.max(1, rh - 1.5)), rx: 2, fill: hue(v > 0 ? "up" : "down"), "fill-opacity": inkOf(v, cap).toFixed(3) }, cells);
+          s("rect", { x: f1(x + 0.75), y: f1(y + 0.75), width: f1(Math.max(1, cw - 1.5)), height: f1(Math.max(1, rh - 1.5)), rx: 2, fill: hue(v > 0 ? "up" : "down"), "fill-opacity": f3(inkOf(v, cap)) }, cells);
         });
       });
       const stop = map.buckets[n - 1] + 15 * MINUTE;

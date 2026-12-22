@@ -134,7 +134,7 @@
     if (!many && P.cost !== null) exp = [...new Set([lo, hi, ...ks, ...(P.be || [])])].filter((x) => x >= lo && x <= hi).sort((a, b) => a - b).map((x) => [x, Q.payoffValue(norm, x) * LOT - P.cost]);
     else if (c) exp = c.x.map((x, i) => [x, c.expiry[i]]);
     if (!exp || exp.length < 2) return null;
-    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = finite(P.popP) ? P.popP : P.popQ, win = finite(w) ? Math.round(w * 100) : null, other = !o.brief && finite(P.popP) && finite(P.popQ) ? ", options say " + o.chance(P.popQ) : "";
+    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = finite(P.popP) ? P.popP : P.popQ, win = finite(w) ? Math.round(w / 0.01) : null, other = !o.brief && finite(P.popP) && finite(P.popQ) ? ", options say " + o.chance(P.popQ) : "";
     return {
       odds: win === null ? null : { win: o.chance(w), lose: win === 0 || win === 100 ? o.chance(1 - w) : 100 - win + "%", winSaid: (o.narrow ? "in profit" : "end in profit") + (finite(P.popP) ? (o.narrow ? other.replace("say ", "") : other) : ", by the options' odds"), loseSaid: o.narrow ? "at a loss" : "end at a loss" },
       lo, hi, exp, now: c ? c.x.map((x, i) => [x, c.t0[i]]) : null, q: laws ? bell(laws.q, past[0], past[1], 240) : null, p: laws && laws.p ? bell(laws.p, past[0], past[1], 240) : null,
@@ -148,9 +148,9 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.payoffScene) return;
   const { s, F } = UI;
-  const { f1, beam, point, stage, svgIn, fade, clip, nextId, canvasIn, light, hue, pathOf, smooth } = L;
-  const whole = (v) => (Math.abs(v) >= 1e5 ? F.money(v, true) : (v < 0 ? UI.MINUS : v > 0 ? "+" : "") + (v !== 0 && Math.abs(v) < 0.5 ? "<$1" : "$" + Math.round(Math.abs(v)).toLocaleString("en-US")));
-  const price = (v) => String(+(+v).toFixed(2));
+  const { f1, beam, point, stage, svgIn, fade, clip, nextId, canvasIn, light, hue, pathOf, smooth, toneOf } = L;
+  const whole = (v) => { const n = F.int(Math.abs(v)); return Math.abs(v) >= 1e5 ? F.money(v, true) : (v < 0 ? UI.MINUS : v > 0 ? "+" : "") + (n[0] === "<" ? "<$" + n.slice(1) : "$" + n); };
+  const price = (v) => (v > 0 ? F.strike(+v) : "0");
   const pen = document.createElement("canvas").getContext("2d");
   const wide = (text, weight = 400, size = 11) => { pen.font = weight + " " + size + "px " + getComputedStyle(document.body).fontFamily; return pen.measureText(text).width; };
 
@@ -240,9 +240,9 @@
         else put(text, (a + b) / 2, y, "middle", cls);
       };
       if (d.pu) { const q = pts.find((p, i) => i && p[1] >= v1 && pts[i - 1][1] < v1) || null, out = q ? q[0] : d.hi, i = pts.findIndex((p) => p[0] === out), a = pts[Math.max(0, i - 1)], b = pts[i], x = a && b && b[1] > a[1] ? a[0] + ((v1 - a[1]) / (b[1] - a[1])) * (b[0] - a[0]) : out; const at = X(x); if (W - at > 110) put("no cap", at + 12, Y(v1) + 8, "start", "is-up"); else put("no cap", Math.max(40, at - 10), Y(v1) + 8, "end", "is-up"); }
-      else if (finite(d.mp)) label(d.mp, whole(d.mp), d.mp > 0 ? "is-up" : "is-down", -8);
+      else if (finite(d.mp)) label(d.mp, whole(d.mp), "is-" + toneOf(d.mp), -8);
       if (d.lu) put("no floor", W - 2, Y(v0) - 6, "end", "is-down");
-      else if (finite(d.ml)) label(d.ml, whole(d.ml), d.ml < 0 ? "is-down" : "is-up", -8);
+      else if (finite(d.ml)) label(d.ml, whole(d.ml), "is-" + toneOf(d.ml), -8);
       const free = [];
       for (const b of d.be || []) {
         if (b < d.lo || b > d.hi) continue;

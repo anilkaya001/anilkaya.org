@@ -610,9 +610,9 @@
   function ray(svg, x0, x1, y, w, side, k) {
     if (x1 - x0 < 0.4) return;
     const x = K.f1(x0), width = K.f1(x1 - x0), glow = w + 24;
-    s("rect", { class: "lx-halo", x, width, y: K.f1(y - glow / 2), height: K.f1(glow), fill: "url(#sfG" + side + ")", opacity: (0.35 + 0.65 * k).toFixed(2) }, svg);
+    s("rect", { class: "lx-halo", x, width, y: K.f1(y - glow / 2), height: K.f1(glow), fill: "url(#sfG" + side + ")", opacity: K.f3(0.35 + 0.65 * k) }, svg);
     if (w >= 3) s("rect", { x, width, y: K.f1(y - w / 2), height: K.f1(w), fill: "url(#sfC" + side + ")" }, svg);
-    else s("path", { d: "M" + x + " " + K.f1(y) + "h" + width, stroke: K.hot(side === "a" ? "ice" : "amber"), "stroke-width": K.f1(w), "stroke-opacity": (0.55 + 0.45 * k).toFixed(2), fill: "none" }, svg);
+    else s("path", { d: "M" + x + " " + K.f1(y) + "h" + width, stroke: K.hot(side === "a" ? "ice" : "amber"), "stroke-width": K.f1(w), "stroke-opacity": K.f3(0.55 + 0.45 * k), fill: "none" }, svg);
   }
 
   function drawBeam(n, r, c, top, cap) {

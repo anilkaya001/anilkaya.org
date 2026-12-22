@@ -19,7 +19,7 @@
     return n >= 1 && n <= 99 ? { any: false, axis: m[1] === "d" ? 0 : 1, at: n / 100 } : null;
   }
 
-  const riskWord = (any, axis, at) => (any ? "any" : (axis === 0 ? "d" : "w") + Math.round(at * 100));
+  const riskWord = (any, axis, at) => (any ? "any" : (axis === 0 ? "d" : "w") + Math.round(at / 0.01));
 
   function within(x, { any, axis, at }) {
     if (any) return true;
@@ -94,8 +94,8 @@
         const d = C.pathOf(P.slice(0, stop));
         if (L && stop > 1) {
           L.halo(svg, d, { tone: "ice", w: 1.4, k, clip: lit });
-          s("path", { d, class: "dk-front", "data-expiry": fr[0].r.expiry, "stroke-opacity": (0.5 + 0.5 * k).toFixed(2), "clip-path": lit }, svg);
-          if (dim) { L.halo(svg, d, { tone: "ice", w: 1, k: 0.12 + 0.2 * k, clip: dim }); s("path", { d, class: "dk-front-x", "stroke-opacity": (0.24 + 0.3 * k).toFixed(2), "clip-path": dim }, svg); }
+          s("path", { d, class: "dk-front", "data-expiry": fr[0].r.expiry, "stroke-opacity": L.f3(0.5 + 0.5 * k), "clip-path": lit }, svg);
+          if (dim) { L.halo(svg, d, { tone: "ice", w: 1, k: 0.12 + 0.2 * k, clip: dim }); s("path", { d, class: "dk-front-x", "stroke-opacity": L.f3(0.24 + 0.3 * k), "clip-path": dim }, svg); }
         } else if (stop > 1) s("path", { d, class: "dk-front", "data-expiry": fr[0].r.expiry }, svg);
         if (stop < P.length) s("path", { d: C.pathOf(P.slice(stop - 1)), class: "dk-front is-off", "data-expiry": fr[0].r.expiry }, svg);
       }

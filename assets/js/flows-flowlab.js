@@ -4,7 +4,7 @@
   const UI = window.FlowsUI;
   const root = document.getElementById("flMain");
   if (!UI || !root || !UI.lux || !UI.luxTable || !UI.labScene) return;
-  const { h, s, DASH, F } = UI, { hue, hot, beam, f1, rule, fig, median } = UI.lux, { table: luxTable, cell, put, box } = UI.luxTable, SCENE = UI.labScene;
+  const { h, s, DASH, F } = UI, { hue, hot, beam, f1, f3, rule, fig, median } = UI.lux, { table: luxTable, cell, put, box } = UI.luxTable, SCENE = UI.labScene;
   const $ = (id) => document.getElementById(id);
   let COPY = {};
   try { COPY = JSON.parse($("flCopy").textContent); } catch { COPY = {}; }
@@ -643,7 +643,7 @@
     more("flLadder", 0, x.bins.length);
   }
 
-  const shareCol = (k, x, p) => ({ k, t: x, said: VENUE[x] || x, min: 40, w: "minmax(40px, 1fr)", p, f: (n, r) => { const v = r.at.get(x); n.style.setProperty("--k", v ? f1(Math.sqrt(v) * 100) + "%" : "0%"); n.classList.add("fl-heat"); put(n, v ? (v < 0.005 ? "<1" : String(Math.round(v * 100))) : null); } });
+  const shareCol = (k, x, p) => ({ k, t: x, said: VENUE[x] || x, min: 40, w: "minmax(40px, 1fr)", p, f: (n, r) => { const v = r.at.get(x); n.style.setProperty("--k", v ? f1(Math.sqrt(v) * 100) + "%" : "0%"); n.classList.add("fl-heat"); put(n, v ? F.pct(v, 0).replace("%", "") : null); } });
 
   function paintVenues(rec) {
     const names = rec.body.tickers.slice().sort((a, b) => b.total - a.total), total = new Map();
@@ -795,7 +795,7 @@
     box(n, c.w, c.h, r.g + "|" + c.w + "|" + c.h + "|" + v.join(), (svg) => {
       const y = Math.round(c.h / 2) + 0.5, cw = c.w / Math.max(1, v.length || 13);
       s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
-      if (top > 0) v.forEach((q, i) => { if (q) s("path", { d: `M${f1((i + 0.5) * cw)} ${y}V${f1(y - (q / top) * (c.h / 2 - 3))}`, stroke: hue("white"), "stroke-opacity": (0.3 + 0.6 * Math.abs(q) / top).toFixed(2), "stroke-width": f1(Math.min(5, cw * 0.4)), fill: "none" }, svg); });
+      if (top > 0) v.forEach((q, i) => { if (q) s("path", { d: `M${f1((i + 0.5) * cw)} ${y}V${f1(y - (q / top) * (c.h / 2 - 3))}`, stroke: hue("white"), "stroke-opacity": f3(0.3 + 0.6 * Math.abs(q) / top), "stroke-width": f1(Math.min(5, cw * 0.4)), fill: "none" }, svg); });
     });
   }
 

@@ -726,7 +726,8 @@
   const limitNow = () => ({ any: anyRisk, axis, at: limit[axis] });
   const inRisk = (r) => DS.within(riskX(r), limitNow());
   const keyOf = (r) => side + "|" + r.strategy + "|" + r.symbol;
-  const limitText = () => (axis === 0 ? limit[0].toFixed(2).replace(/^0/, "") : Math.round(limit[1] * 100) + "%");
+  const bare = (v) => F.px(v, 2).replace("0.", ".");
+  const limitText = () => (axis === 0 ? bare(limit[0]) : F.pct(limit[1], 0));
   const limitSaid = () => (anyRisk ? "any risk" : axis === 0 ? limitText() + " delta or less" : "a " + limitText() + " chance or more");
 
   function bestLine(rows) {
@@ -793,7 +794,7 @@
 
   const LONG = { csp: "put", cc: "covered call", sc: "short call" };
   const nameOf = (r) => r.ticker + " " + kf(r.strike) + " " + (calls() ? calls().word() : LONG[r.strategy] || "line");
-  const deltaText = (v) => (v === null ? DASH : (v < 0 ? MINUS : "") + Math.abs(v).toFixed(2).replace(/^0/, ""));
+  const deltaText = (v) => (v === null ? DASH : bare(v));
 
   function reading(r) {
     const dc = calls();
@@ -868,7 +869,7 @@
     const plain = Q.expiryProfile(legs.map(Q.normaliseLeg), cost / LOT), money = (v) => (v === null ? null : v * LOT);
     r.__payKey = key;
     r.__whole = e;
-    return (r.__pay = PS.picture(Q, { setup: got.setup, res: e, legs, expiry: r.expiry, S: r.__spot, cost, popP: q.winP, popQ: q.win, be: plain.breakevens, maxP: money(plain.maxProfit), maxL: money(plain.maxLoss), pu: plain.profitUnbounded, lu: plain.lossUnbounded }, { narrow: mods.pay.clientWidth < 640, brief: true, chance: chanceText, flag: (l) => (l.side > 0 ? "+" : MINUS) + kf(l.K) + (l.type === "C" ? " call" : " put") }));
+    return (r.__pay = PS.picture(Q, { setup: got.setup, res: e, legs, expiry: r.expiry, S: r.__spot, cost, popP: q.winP, popQ: q.win, be: plain.breakevens, maxP: money(plain.maxProfit), maxL: money(plain.maxLoss), pu: plain.profitUnbounded, lu: plain.lossUnbounded }, { narrow: mods.pay.clientWidth < 640, brief: true, chance: chanceText, flag: (l) => sg(l.side) + kf(l.K) + (l.type === "C" ? " call" : " put") }));
   }
 
   let paid = null;
@@ -889,10 +890,11 @@
   }
 
   let geo = null, dragging = false, frame = 0;
+  const notch = (v) => Math.min(0.99, Number(F.px(Math.max(0.01, v), 2)));
   function setRisk(v, final) {
     const top = geo ? geo.x.inv(geo.right) : 1;
-    if (axis === 0) { anyRisk = v >= Math.min(1, top) - 0.004; limit[0] = Math.max(0.01, Math.min(0.99, Math.round(v * 100) / 100)); }
-    else { anyRisk = v <= 0.01; limit[1] = Math.max(0.01, Math.min(0.99, Math.round(v * 100) / 100)); }
+    if (axis === 0) { anyRisk = v >= Math.min(1, top) - 0.004; limit[0] = notch(v); }
+    else { anyRisk = v <= 0.01; limit[1] = notch(v); }
     if (final) { cancelAnimationFrame(frame); frame = 0; writeURL(); render(); return; }
     if (!frame) frame = requestAnimationFrame(() => { frame = 0; view.shown = view.all.filter(inRisk); view.pick = choose(view); paintLead(); drawScatter(true); });
   }
@@ -919,7 +921,7 @@
     n.hidden = !geo;
     if (!geo) return;
     const v = anyRisk ? (axis === 0 ? geo.x.inv(geo.right) : geo.x.inv(geo.left)) : limit[axis], px = Math.max(geo.left, Math.min(geo.right, geo.x(v)));
-    n.style.setProperty("--x", px.toFixed(1) + "px");
+    n.style.setProperty("--x", px + "px");
     n.dataset.end = px > geo.right - 60 ? "right" : px < geo.left + 60 ? "left" : "";
     n.textContent = anyRisk ? "any risk" : (axis === 0 ? "accept " : "at least ") + limitText();
     n.setAttribute("aria-valuemin", "1");
@@ -1327,7 +1329,7 @@
     const H = host.clientHeight || 300;
     geo = DS.frontier(host, {
       w, H, ax, x0, x1, axis, said: o.said, limit: anyRisk ? null : limit[axis], guide: o.guide || null, fronts: frontiersOf(pts, axis === 1), key: T("fr-key"), read: o.read, take: pickLine,
-      xTicks: C.niceTicks(x0, x1, w < 600 ? 4 : 7).map((v) => ({ v, text: axis === 0 ? v.toFixed(2).replace(/^0/, "") : Math.round(v * 100) + "%" })),
+      xTicks: C.niceTicks(x0, x1, w < 600 ? 4 : 7).map((v) => ({ v, text: axis === 0 ? bare(v) : F.pct(v, 0) })),
       name: (r) => F.day(r.expiry),
       pts: pts.map((p) => ({ ...p, shape: o.shape(p.r), bind: o.bind ? o.bind(p.r) : null, color: many ? colorOf(p.r.__sym) : null, on: focused === p.r, chosen: Boolean(view.pick && view.pick.r === p.r) })),
       pick: view.pick ? (many ? view.pick.r.__sym + " " : "") + kf(view.pick.r.strike) + (view.pick.r.type === "P" ? " put" : " call") + ", " + F.day(view.pick.r.expiry) : "",
@@ -1637,9 +1639,10 @@
 
   function reportSentence(b, who) {
     if (b.kind === "dated") {
-      const o = { who, says: T(who.includes(",") ? "rb-many" : "rb-one"), md: F.day(b.date) };
-      if (!b.total) return T("rb-dated0", o);
-      return b.outside === b.total ? T(b.total === 1 ? "rb-after1" : "rb-after", o) : T("rb-dated", { ...o, parts: reportParts(b) });
+      const says = T(who.includes(",") ? "rb-many" : "rb-one"), md = F.day(b.date);
+      if (!b.total) return T("rb-dated0", { who, says, md });
+      if (b.outside < b.total) return T("rb-dated", { who, says, md, parts: reportParts(b) });
+      return b.total === 1 ? T("rb-after1", { who, says, md }) : T("rb-after", { who, says, md });
     }
     if (b.kind === "fund") return T("rb-fund", { who, issue: b.issue });
     return T("rb-unknown", { who, why: reportWhy(b.kind, b.date) });
