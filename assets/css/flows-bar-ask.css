@@ -7,6 +7,7 @@
 .qb-read { display: grid; grid-area: read; grid-template-columns: 28px minmax(0, 1fr); gap: var(--sp-4); min-width: 0; padding: var(--sp-6); border-right: 1px solid var(--sep); }
 .qb-more { display: flex; flex-direction: column; grid-area: more; gap: var(--sp-6); min-width: 0; min-height: 0; padding: 0 var(--sp-6) var(--sp-5); overflow: hidden auto; border-right: 1px solid var(--sep); scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
 .qb-sent p { color: var(--label-1); font: var(--t-title3); font-weight: 500; letter-spacing: var(--t-title3-track); text-wrap: pretty; }
+.qb-nb { white-space: nowrap; }
 .qb-sent p + p { margin-top: var(--sp-3); color: var(--label-2); font: var(--t-body); letter-spacing: var(--t-body-track); }
 .qb-sent[data-n] p { color: var(--label-1); font: var(--t-headline); font-weight: 500; letter-spacing: var(--t-headline-track); }
 .qb-sent[data-n] p + p { margin-top: var(--sp-4); }
