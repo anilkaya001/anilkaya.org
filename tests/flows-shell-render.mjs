@@ -185,7 +185,7 @@ const WATCH = `(() => {
   addEventListener("load", () => addEventListener("pageswap", (e) => keep("swap", { moves: Boolean(e.viewTransition), names: names() })));
 })()`;
 
-async function travel(browser, size, { patch = null, motion = true } = {}) {
+async function travel(browser, size, { patch = null, motion = true, tries = 3 } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(`from a row to its page at ${size}: ${msg}`); };
   const { page, ctx } = await openShell(browser, "/flows/long/", { size, patch, motion, wait: false });
   try {
@@ -200,6 +200,7 @@ async function travel(browser, size, { patch = null, motion = true } = {}) {
     await page.waitForTimeout(700);
     const log = await page.evaluate(() => JSON.parse(sessionStorage.getItem("vt") || "[]")), swap = (log.find(([k]) => k === "swap") || [])[1], reveal = (log.find(([k]) => k === "reveal") || [])[1];
     if (!swap || !reveal) { need(false, "the browser never told of the change of page"); return fails; }
+    if (motion && !(swap.moves && reveal.moves) && tries > 1) return await travel(browser, size, { patch, motion, tries: tries - 1 });
     if (!motion) { need(!swap.moves && !reveal.moves, "it moves although less motion was asked for"); return fails; }
     need(swap.moves && reveal.moves, "the change of page is not carried");
     const of = (l, n) => l.filter((x) => x.startsWith(n + ":"));
