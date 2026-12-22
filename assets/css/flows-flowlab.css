@@ -153,6 +153,7 @@
   .fl-sel { flex: 1; }
   .fl-sel select { width: 100%; max-width: none; height: 44px; font-size: 16px; }
   .fl-meter { grid-template-columns: 124px minmax(0, 1fr) 58px; }
+  .fl-body, .fl-half { flex: none; }
   .fl-half .fl-plot { flex: none; height: 96px; }
   .fl-tall { height: 220px; }
 }
