@@ -20,7 +20,7 @@
     return out;
   }
 
-  function groups(u, roster, focus) {
+  function groups(u, roster, focus, strips) {
     if (!u || u.status !== "ok" || !Array.isArray(u.t) || !Array.isArray(u.sec)) return [];
     const C = columns(u), at = (k, i) => (C[k] ? num(C[k][i]) : null), by = new Map(), seen = new Set(u.t);
     const put = (name, row) => { if (!by.has(name)) by.set(name, []); by.get(name).push(row); };
@@ -28,11 +28,12 @@
       const iv = at("iv30p", i), chg = at("chg", i);
       put((u.sectors || [])[u.sec[i]] || FUNDS, { t, chg, m: iv !== null && iv > 0 && chg !== null ? chg / (iv / YEAR) : null, cap: at("mcap", i), ed: at("ed", i) });
     });
-    const depth = (roster && roster.sessionDate === u.sessionDate && roster.depth) || {}, rows = (focus && focus.status === "ok" && focus.sessionDate === u.sessionDate && focus.rows) || {};
-    for (const t of Object.keys(depth)) if (!seen.has(t) && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t)) put(FUNDS, { t, chg: rows[t] ? num(rows[t].chg) : null, m: null, cap: null, ed: null });
+    const depth = (roster && roster.sessionDate === u.sessionDate && roster.depth) || {}, rows = (focus && focus.status === "ok" && focus.sessionDate === u.sessionDate && focus.rows) || {}, lit = (strips && strips.session === u.sessionDate && Array.isArray(strips.fields) && strips.rows) || {}, ci = strips && Array.isArray(strips.fields) ? strips.fields.indexOf("chg") : -1;
+    const day = (t) => (rows[t] ? num(rows[t].chg) : null) ?? (ci >= 0 && Array.isArray(lit[t]) ? num(lit[t][ci]) : null);
+    for (const t of Object.keys(depth)) if (!seen.has(t) && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t)) put(FUNDS, { t, chg: day(t), m: null, cap: null, ed: null });
     const out = [...by].map(([name, list]) => {
       const first = (r) => (name === FUNDS ? (LEAD.indexOf(r.t) + LEAD.length + 1) % (LEAD.length + 1) : 0);
-      list.sort((a, b) => first(a) - first(b) || (b.cap === null ? -1 : b.cap) - (a.cap === null ? -1 : a.cap) || (a.t < b.t ? -1 : 1));
+      list.sort((a, b) => (name === FUNDS ? (a.chg === null) - (b.chg === null) : 0) || first(a) - first(b) || (b.cap === null ? -1 : b.cap) - (a.cap === null ? -1 : a.cap) || (a.t < b.t ? -1 : 1));
       const moved = list.filter((r) => r.chg !== null);
       return { name, rows: list, cap: list.reduce((a, r) => a + (r.cap || 0), 0), up: moved.length ? moved.filter((r) => r.chg > 0).length / moved.length : null, mid: median(list.map((r) => r.m)) };
     });
@@ -141,8 +142,8 @@
   const pct = (v) => (num(v) === null ? DASH : F.pct(v, 2, true));
 
   async function wall(host, o) {
-    const [u, roster, focus] = await Promise.all([get("/api/flows/universe?cols=t,sec,chg,iv30p,mcap,ed"), get("/api/flows/roster"), get("/api/flows/focus"), UI.asset ? UI.asset.load().catch(() => null) : null, styled]);
-    const all = groups(u, roster, focus), total = all.reduce((a, g) => a + g.rows.length, 0), S = { open: null, all: new Set(), key: "", at: [0, 0] };
+    const [u, roster, focus, strips] = await Promise.all([get("/api/flows/universe?cols=t,sec,chg,iv30p,mcap,ed"), get("/api/flows/roster"), get("/api/flows/focus"), get("/api/flows/lk?k=strips"), UI.asset ? UI.asset.load().catch(() => null) : null, styled]);
+    const all = groups(u, roster, focus, strips), total = all.reduce((a, g) => a + g.rows.length, 0), S = { open: null, all: new Set(), key: "", at: [0, 0] };
     if (!total) return false;
     const day = new Date(u.sessionDate + "T00:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
     const rest = o.why || total + " names at " + day + "\u2019s close, largest first. Brighter is a larger move.";

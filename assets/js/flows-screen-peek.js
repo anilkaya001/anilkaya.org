@@ -4,7 +4,8 @@
   if (!K) return;
 
   const { h } = UI;
-  const spot = (pc) => Math.min(1, Math.max(0, pc / 100)).toFixed(3);
+  const { f3 } = UI.lux;
+  const spot = (pc) => f3(Math.min(1, Math.max(0, pc / 100)));
   const text = () => document.createTextNode("");
   const put = (node, said) => { if (node.data !== said) node.data = said; };
   const tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : null);

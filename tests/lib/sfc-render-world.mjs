@@ -74,7 +74,7 @@ export const SAMPLER = `(() => {
     for (const r of list) { const v = r.target.getAttribute("style") || ""; if (sized.test(v)) out.styled.push(r.target.tagName + "." + String(r.target.className) + " " + v); }
   }).observe(document, { attributes: true, attributeFilter: ["style"], subtree: true });
   const rect = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; };
-  const boxes = [".sf-title", ".sf-ctl", "#sfHero", ".sf-checkrow", "#sfStage", "#sfPaid", "#sfNames", "#sfLedger", "#sfSide", "#sfFlow", "#sfRead", "#sfStrip"];
+  const boxes = ["#sfTabs", "#sfPeriod", "#sfInfoBtn", ".sf-ctl", "#sfHero", ".sf-checkrow", "#sfStage", "#sfPaid", "#sfNames", "#sfLedger", "#sfSide", "#sfFlow", "#sfRead", "#sfStrip"];
   const tick = () => {
     const sf = document.getElementById("sf");
     const lt = document.querySelector("#sfMatrix table");

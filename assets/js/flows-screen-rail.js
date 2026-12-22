@@ -5,7 +5,7 @@
 
   const { h } = UI;
   const GONE = 10, HEAD = 2, EDGE = 2.5, APART = 36;
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const { clamp, f3 } = UI.lux;
 
   K.parts.rail = (ctx) => {
     const box = ctx.$("scMs"), index = ctx.$("scIdx"), rows = new Map(), near = new Set();
@@ -85,7 +85,7 @@
       const list = K.ticksOf(r.col.axis, r.m, APART / Math.max(APART, r.w - GONE));
       r.ticks.replaceChildren(...list.map((t) => {
         const s = h("span", { "data-end": t.p < 0.06 ? "l" : t.p > 0.94 ? "r" : null }, ctx.tick(r.k, t.c));
-        s.style.setProperty("--p", t.p.toPrecision(4));
+        s.style.setProperty("--p", f3(t.p));
         return s;
       }));
     }
@@ -98,8 +98,8 @@
       r.el.removeAttribute("data-read");
       r.el.toggleAttribute("data-on", on);
       r.unit.textContent = said;
-      r.host.style.setProperty("--a", a.toPrecision(5));
-      r.host.style.setProperty("--z", z.toPrecision(5));
+      r.host.style.setProperty("--a", f3(a));
+      r.host.style.setProperty("--z", f3(z));
       r.sel.hidden = !on;
       const { m, col } = r, least = col.sorted[0] / m.per, most = col.sorted[col.n - 1] / m.per;
       for (const [node, v, end, none] of [[r.lo, on && bound.lo > -Infinity ? bound.lo / m.per : null, least, "no lower limit"], [r.hi, on && bound.hi < Infinity ? bound.hi / m.per : null, most, "no upper limit"]]) {
@@ -128,7 +128,7 @@
         if (b.hidden !== at < 0) b.hidden = at < 0;
         if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
         b.toggleAttribute("data-off", Boolean(f) && !on);
-        const c = b.lastElementChild, text = UI.F.int(n), p = (n / top).toFixed(3), q = (at < 0 ? 0 : S.sectorAll[at] / top).toFixed(3);
+        const c = b.lastElementChild, text = UI.F.int(n), p = f3(n / top), q = f3(at < 0 ? 0 : S.sectorAll[at] / top);
         if (!c.firstChild) c.append(text); else if (c.firstChild.data !== text) c.firstChild.data = text;
         if (b._p !== p) { b._p = p; b.style.setProperty("--p", p); }
         if (b._q !== q) { b._q = q; b.style.setProperty("--q", q); }

@@ -264,7 +264,7 @@ async function legendFailures(o = {}) {
 }
 eq(await legendFailures(), [], "the gamma legend names its long and short swatches on the stacked chart as on the wide one");
 
-const GL = "/assets/js/flows-ticker-glance.js", TK = "/assets/js/flows-ticker.js";
+const GL = "/assets/js/flows-ticker-glance.js", TK = "/assets/js/flows-ticker.js", VOL = "/assets/js/flows-ticker-vol.js";
 const PLANTS = [
   ["a curve that failed the gate is drawn", GL, (s) => s.replace("const held = gate && !gate.sound ? HELD[gate.state] || HELD.none : null;", "const held = null;")],
   ["every withheld curve is called no fit", GL, (s) => s.replace("const held = gate && !gate.sound ? HELD[gate.state] || HELD.none : null;", "const held = gate && !gate.sound ? HELD.none : null;")],
@@ -277,7 +277,7 @@ const PLANTS = [
   ["the held label is drawn across its line", GL, (s) => s.replace("const tx = start ? Math.min(ax + 4, R.s1 - wd) : Math.max(ax - 4, R.s0 + wd);", "const tx = start ? ax - wd / 2 : ax + wd / 2;")],
   ["the description keeps the old sentence for a withheld curve", GL, (s) => s.replace("(row.heldWhy || \"No curve was fitted at this expiry.\")", "\"No fitted smile.\"")],
   ["Two worlds draws a density from a curve that failed", TK, (s) => s.replace("const drawable = (e) => { const g = curveOf(e); return g.sound || g.state === \"flat\"; };", "const drawable = () => true;")],
-  ["the Smile view draws curves that failed", TK, (s) => s.replace("const ex = eng.expiries.filter((e) => e.smile && e.forward && curveOf(e).sound);", "const ex = eng.expiries.filter((e) => e.smile && e.forward);")],
+  ["the Smile view draws curves that failed", VOL, (s) => s.replace("const ex = eng.expiries.filter((e) => e.smile && e.forward && curveOf(e).sound);", "const ex = eng.expiries.filter((e) => e.smile && e.forward);")],
   ["the flow path steps the start by the active minutes", TK, (s) => s.replace("const t = ck.at(i, ser.length); return t !== null ? F.time(t, false)", "const t = ck.at(i, ser.length); return t !== null ? F.time(t, false) : ck.start !== null ? F.time(ck.start + (i + 1) * (P.minutes / ser.length) * 60000, false)")],
 ];
 for (const [name, file, fn] of PLANTS) {

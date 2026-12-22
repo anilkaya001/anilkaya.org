@@ -3,7 +3,7 @@
   const UI = window.FlowsUI, K = UI && UI.screenKit;
   if (!K) return;
 
-  const { h } = UI;
+  const { h } = UI, { f3 } = UI.lux;
   const CONTEXT = ["iv30", "ivp", "vrp", "tilt", "chg", "mcap", "ed", "gexAdv", "zd", "si", "spr", "ovr", "rvol", "rv20", "skew", "dIv1w", "ts", "im30", "erq", "rsi", "secDiv", "insd", "oi"];
   const WIDE = { who: 176, name: 96, nm: 150, some: 64, sec: 84, live: 126, m: 74, least: 66, ed: 88 };
   const EXPLAIN = "Its line is the place among all names.";
@@ -109,7 +109,7 @@
         const c = cols[q], td = tr.children[q];
         if (td._tip) { td._tip = false; td.removeAttribute("title"); }
         if (c.id === "m") {
-          const col = S.cols[K.MEASURE_AT[c.k]], v = col.cells[i], gone = v !== v, p = gone ? "0" : col.rank[i].toFixed(2);
+          const col = S.cols[K.MEASURE_AT[c.k]], v = col.cells[i], gone = v !== v, p = gone ? "0" : f3(col.rank[i]);
           put(td._x, gone ? "\u2014" : ctx.text(c.k, i));
           const tone = gone || !col.m.tone || !(c.play || c.k === "chg") ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
           if (td._tone !== tone) { td._tone = tone; td.dataset.tone = tone; }

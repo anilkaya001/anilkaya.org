@@ -107,7 +107,7 @@
     if (o.version !== undefined) headers["If-Match"] = model.ifMatch(o.version);
     let res;
     try {
-      res = await fetch(url, { method, credentials: "same-origin", cache: "no-store", headers, body: o.body === undefined ? undefined : JSON.stringify(o.body), signal: AbortSignal.timeout?.(15000) });
+      res = await fetch(url, { method, credentials: "same-origin", cache: "no-store", headers, body: o.body === undefined ? undefined : JSON.stringify(o.body), signal: url.startsWith("/api/me/") ? AbortSignal.timeout?.(15000) : undefined });
     } catch {
       return { ok: false, status: 0, json: null, res: null };
     }

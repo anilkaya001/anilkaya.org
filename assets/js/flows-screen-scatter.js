@@ -5,7 +5,7 @@
 
   const { h } = UI;
   const LEFT = 50, FOOT = 24, TOP = 6, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13;
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const { clamp } = UI.lux;
 
   K.parts.scatter = (ctx) => {
     const host = ctx.$("scMapP"), places = new Map();
@@ -45,7 +45,7 @@
     function bulb() {
       if (lamp) return lamp;
       const n = 104, cv = h("canvas", { width: n, height: n }), g = cv.getContext("2d");
-      if (UI.lux) UI.lux.light(g, n / 2, n / 2, n / (2 * HALO)); else { g.fillStyle = ink.text; g.beginPath(); g.arc(n / 2, n / 2, n / (2 * HALO), 0, 6.2832); g.fill(); }
+      UI.lux.light(g, n / 2, n / 2, n / (2 * HALO));
       return (lamp = cv);
     }
     const radii = () => { if (!sizes) sizes = Float32Array.from(K.columnOf(ctx.S, "mcap").cells, (c) => clamp(0.95 * ((c === c ? c : 10) / 10) ** 0.21, 1.1, 5)); return sizes; };

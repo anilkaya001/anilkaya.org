@@ -55,7 +55,7 @@ export const STATES = Object.freeze({
   "reading-groups": "Reading the 25 flow groups from the feed.",
   earlier: "From the {date} session; the newer read is not in.",
   kept: "The latest read failed; showing the copy from {TRT}.",
-  stored: "From the stored {date} screen; the live read has no rows.",
+  stored: "From the stored {date} session; the live read has no rows.",
 });
 
 export const STATE_CHIPS = Object.freeze({
@@ -218,7 +218,7 @@ export const FACTS = Object.freeze({
   past: "Past open interest",
   pastPrem: "Premium in them",
   median: "Median ratio",
-  lean: "Lean up, down",
+  lean: "Lean",
   packages: "Partly in packages",
   sided: "Side known",
   clear: "Strikes clear of zero",

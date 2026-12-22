@@ -29,7 +29,7 @@ const PLANTS = [
   ["the slider says its old value", "rail", [['node.setAttribute("aria-valuenow", String(v === null ? end : clamp(v, least, most)));', 'if (!node.hasAttribute("aria-valuenow") || v === null) node.setAttribute("aria-valuenow", String(end));']], "thumbs"],
   ["every key press is a step of history", "rail", [["ctx.commit(true); };", "ctx.commit(); };"]], "thumbs"],
 
-  ["the line is upside down", "table", [["col.rank[i].toFixed(2)", "(1 - col.rank[i]).toFixed(2)"]], "rest"],
+  ["the line is upside down", "table", [["f3(col.rank[i])", "f3(1 - col.rank[i])"]], "rest"],
   ["an absent value prints a zero", "table", [['put(td._x, gone ? "\\u2014" : ctx.text(c.k, i));', 'put(td._x, gone ? "0" : ctx.text(c.k, i));']], "rest"],
   ["a fall is green", "table", [['v > 0 ? "up" : v < 0 ? "down" : ""', 'v < 0 ? "up" : v > 0 ? "down" : ""']], "rest"],
   ["every row is in the page", "table", [["Math.ceil(high / tall) + OVER * 2", "rows.length"]], "rest"],
