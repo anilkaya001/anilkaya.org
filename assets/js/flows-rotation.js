@@ -167,7 +167,7 @@
     const speed = h("select", { class: "rt-sel", id: "rtVel", "aria-label": "Speed measured over", onchange: (e) => pick("vel", +e.target.value) }, VELS.map((v) => h("option", { value: v, selected: v === S.vel || null }, wide ? "speed over " + v + " days" : v + " days")));
     segs = h("div", { class: "rt-ctl" },
       U.segmented("Measured by", [{ label: "Prices" }, { label: "Flows", title: "Option premium, bought less sold" }], (i) => pick("lens", i ? "flows" : "prices"), flows() ? 1 : 0),
-      U.segmented("Norm", [{ label: "Slow norm", title: "Half-life of 126 sessions" }, { label: wide ? "Fast norm" : "Fast", title: "Half-life of 63 sessions" }], (i) => pick("norm", NORMS[i]), NORMS.indexOf(S.norm)), speed);
+      U.segmented("Norm", [{ label: innerWidth < 386 ? "Slow" : "Slow norm", title: "Half-life of 126 sessions" }, { label: wide ? "Fast norm" : "Fast", title: "Half-life of 63 sessions" }], (i) => pick("norm", NORMS[i]), NORMS.indexOf(S.norm)), speed);
     head.append(segs);
   }
   function lay() {

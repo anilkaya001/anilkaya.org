@@ -324,6 +324,7 @@
 .flows-body[data-lux="1"] .ui-silent { gap: 4px; padding: 12px; border-radius: 0; background: none; box-shadow: none; }
 .flows-body[data-lux="1"] .ui-silent > .ui-g { display: none; }
 .flows-body[data-lux="1"] .ui-silent-t { color: var(--label-2); font: var(--lx-f-body); }
+@media (max-width: 340px) { .flows-body[data-lux="1"] .ui-seg button { padding: 0 5px; } }
 .flows-body[data-lux="1"] .ui-silent button { min-height: 24px; color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] select { padding-right: 22px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-position: right 12px center, right 8px center; background-size: 4px 4px; background-repeat: no-repeat; -webkit-appearance: none; appearance: none; }
 .flows-body[data-lux="1"] .ui-silent button:hover { background: none; color: var(--label-1); }
