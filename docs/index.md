@@ -4412,7 +4412,7 @@ The performance lab, a tool and not a suite: it gates nothing, because a wall-cl
 | File | Exports | Suites |
 |---|---|---|
 | `tests/perf/lab.mjs` |  |  |
-| `tests/perf/measure.mjs` | `tests/perf/measure.mjs#LONG_TASK_MS`, `tests/perf/measure.mjs#PROFILES`, `tests/perf/measure.mjs#SETTLE`, `tests/perf/measure.mjs#kindOf`, `tests/perf/measure.mjs#measurePage`, `tests/perf/measure.mjs#reduceRequests`, `tests/perf/measure.mjs#referenceMs`, `tests/perf/measure.mjs#tbtOf` |  |
+| `tests/perf/measure.mjs` | `tests/perf/measure.mjs#LONG_TASK_MS`, `tests/perf/measure.mjs#PROFILES`, `tests/perf/measure.mjs#SETTLE`, `tests/perf/measure.mjs#kindOf`, `tests/perf/measure.mjs#measurePage`, `tests/perf/measure.mjs#openOf`, `tests/perf/measure.mjs#reduceRequests`, `tests/perf/measure.mjs#referenceMs`, `tests/perf/measure.mjs#tbtOf` |  |
 | `tests/perf/pages.mjs` | `tests/perf/pages.mjs#PAGES` |  |
 | `tests/perf/report.mjs` | `tests/perf/report.mjs#BYTES_TOLERANCE`, `tests/perf/report.mjs#COLUMNS`, `tests/perf/report.mjs#TIMINGS`, `tests/perf/report.mjs#compare`, `tests/perf/report.mjs#median`, `tests/perf/report.mjs#spread`, `tests/perf/report.mjs#summarise`, `tests/perf/report.mjs#table` |  |
 | `tests/perf/trace.mjs` | `tests/perf/trace.mjs#FORCED`, `tests/perf/trace.mjs#frameOf`, `tests/perf/trace.mjs#reduceInvalidations`, `tests/perf/trace.mjs#reduceTrace` |  |
