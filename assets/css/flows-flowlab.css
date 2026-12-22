@@ -105,6 +105,9 @@
 @media (min-width: 900px) {
   :is(.fl-panel[data-alone], .fl:not([data-one]) .fl-panel[data-view="routing"]) > .fl-mod:has(.fl-state:not([data-code="loading"])) { align-self: start; }
 }
+@media (min-width: 1200px) and (max-height: 859.98px) {
+  .fl-pick .fl-words { display: none; }
+}
 @media (min-width: 900px) and (max-width: 1199.98px) {
   .flows-body[data-flows-page="flowlab"] .flows-main { min-height: 764px; }
   .fl-title { min-height: 32px; margin-bottom: 8px; }
