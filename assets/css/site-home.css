@@ -151,4 +151,5 @@
   .day { isolation: isolate; }
   .day::before { content: ""; position: absolute; inset: -40px 0 0; z-index: -1; background: linear-gradient(transparent, var(--lx-void) 44px); }
 }
+@media (prefers-reduced-motion: reduce) and (max-width: 767.98px) { .day::before { inset: -10px 0 0; background: linear-gradient(transparent, var(--lx-void) 12px); } }
 @media (forced-colors: active) { .day__line i, .market__done, .day__at::before { background: Highlight; forced-color-adjust: none; } .market__bar { background: CanvasText; } }
