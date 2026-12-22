@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import * as PAGES from "../shared/flows-pages.js";
 import { FLOWS_NAV } from "../shared/flows-pages.js";
 import { workerSource } from "./lib/source-scan.mjs";
+import { shellBar } from "./lib/site-shell.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -32,7 +33,7 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   eq((html.match(/<h1[\s>]/g) || []).length, 1, `${name} has exactly one h1`);
   ok(!/Sign in<\/h1>|name="password"/.test(html), `${name} is not the sign-in form`);
   const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
-  eq(scripts.join(","), "/assets/js/nav.js", `${name} ships the site navigation script and nothing else`);
+  eq(scripts.join(","), "/assets/js/site.js", `${name} ships the site's own small script and nothing else`);
   ok(!/<script(?![^>]*src=)/.test(html), `${name} has no inline script`);
   ok(!/innerHTML|data-info|fetch\(/.test(html), `${name} makes no request and opens no popover`);
   const sheets = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]*href="([^"]+)"/g)].map((m) => m[1].split("?")[0]);
@@ -216,6 +217,58 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   const css = readRepo("assets/css/flows.css");
   ok(/\.flows-skip\s*\{[^}]*top:-5rem/.test(css) && /\.flows-skip:focus\s*\{[^}]*top:1rem/.test(css), "the skip link is off screen until it is focused");
   ok(/\.flows-auth:focus, \.fx-doc:focus \{ outline: 0; \}/.test(css), "and the main it lands on draws no outline of its own");
+}
+
+{
+  const flat = (x) => x.replace(/\s+/g, " ").trim(), barOf = (html) => flat(/<header class="topbar">[\s\S]*?<\/header>/.exec(html)[0]);
+  eq(barOf(PAGES.aboutPage()), barOf(shellBar("flows")), "ONE BAR: a reader who is not signed in to Flows sees the bar of the rest of the site");
+  const rulesOf = (css, prefix = "") => {
+    const out = new Map();
+    const walk = (text, media) => {
+      for (let i = 0; i < text.length;) {
+        const j = text.indexOf("{", i);
+        if (j < 0) return;
+        let k = j, depth = 0, quote = "";
+        for (; k < text.length; k++) { const c = text[k]; if (quote) { if (c === quote) quote = ""; } else if (c === '"' || c === "'") quote = c; else if (c === "{") depth++; else if (c === "}" && --depth === 0) break; }
+        const head = flat(text.slice(i, j)), body = text.slice(j + 1, k);
+        i = k + 1;
+        if (/^@(media|supports)/.test(head)) { walk(body, head); continue; }
+        if (head.startsWith("@")) continue;
+        for (const one of head.split(/,\s*(?![^()]*\))/)) {
+          if (!one.startsWith(prefix)) continue;
+          const name = `${media}|${one.slice(prefix.length)}`, held = out.get(name) || new Map();
+          for (const d of body.split(/;(?![^"]*"[^"]*(?:"[^"]*"[^"]*)*$)/)) { const at = d.indexOf(":"); if (at > 0) held.set(flat(d.slice(0, at)) + (/^\s*content$/.test(d.slice(0, at)) ? flat(d.slice(at + 1)) : ""), flat(d.slice(at + 1))); }
+          out.set(name, held);
+        }
+      }
+    };
+    walk(css, "");
+    return out;
+  };
+  const site = rulesOf(readRepo("assets/css/site.css")), under = rulesOf(readRepo("assets/css/base.css")).get("|.topbar__brand::before") || new Map(), faults = (door) => {
+    const own = rulesOf(door, '.flows-body[data-lux="1"] '), out = [];
+    let held = 0;
+    for (const [name, want] of site) {
+      const sel = name.slice(name.indexOf("|") + 1);
+      if (!/^\.(topbar|pill)(?:__\w+)?(?![\w-])/.test(sel) || /^@media print/.test(name)) continue;
+      const got = own.get(name);
+      if (!got) { out.push(`${name} is missing`); continue; }
+      for (const [k, v] of want) { if (k === "border-radius") continue; held++; if (got.get(k) !== v) out.push(`${name}: ${k} is ${got.get(k)}, on the site ${v}`); }
+    }
+    const mark = own.get("|.topbar__brand::before") || new Map();
+    for (const side of ["width", "height"]) if (under.has(side) && mark.get(side) !== "auto") out.push(`base.css gives the mark a ${side} of ${under.get(side)}, which the door does not take back`);
+    if (held < 130) out.push(`only ${held} declarations are held`);
+    return out;
+  }, door = readRepo("assets/css/flows-door.css");
+  assert.deepEqual(faults(door), [], "ITS RULES ARE THE SITE'S, declaration by declaration, but for the radii, which Flows cuts by its own curve");
+  checks++;
+  const above = (css) => [/\.flows-auth \{ align-content: end; padding: 72px 16px calc\(64px \+ var\(--tab-h\)/, /\.fx-doc\[data-doc="card"\] \{ position: fixed; top: auto; bottom: calc\(72px \+ var\(--tab-h\)/, /> \.fx-door-f \{ bottom: calc\(var\(--tab-h\)/].filter((r) => !r.test(css)).length;
+  eq(above(door), 0, "on a phone the sign-in card, the not-found card and the line under them stand above the tab bar, one above the other");
+  ok(above(door.replace("bottom: calc(72px + var(--tab-h) + ", "bottom: calc(72px + ")) === 1, "PLANTED WRONG BUILD caught: a not-found card on top of the line under it");
+  for (const [title, a, b] of [["a bar two pixels lower", "height: calc(var(--bar-h) + var(--safe-t)); padding: var(--safe-t)", "height: calc(var(--bar-h) + var(--safe-t) + 2px); padding: var(--safe-t)"], ["a dimmer room", ".pill a.is-active { color: var(--white-hot);", ".pill a.is-active { color: var(--label-2);"], ["the mark in the size of base.css", "inset: 0; width: auto; height: auto;", "inset: 0;"], ["the name closer to the mark", "margin-left: 6.5px;", "margin-left: 2px;"], ["a mark set further in", "* -0.27); color", "* -0.2); color"], ["a tab bar of another height", "height: calc(var(--tab-h) + var(--safe-b)); margin: 0;", "height: calc(var(--tab-h) + var(--safe-b) + 6px); margin: 0;"]]) {
+    eq(door.split(a).length, 2, `the anchor of a planted build stands once: ${title}`);
+    ok(faults(door.replace(a, b)).length > 0, "PLANTED WRONG BUILD caught: " + title);
+  }
 }
 
 console.log(`✓ flows-public: ${checks} assertions — the front door answers a signed-out reader as a static, noindexed, headered page, moves to a 404 behind one switch and links in from the sign-in form; the Glossary and the Unusual page are permanent redirects`);
