@@ -10,7 +10,7 @@
     const g = canvas.getContext("2d"), svg = s("svg", { class: "vw-svg", "aria-hidden": "true", focusable: "false" });
     canvas.after(svg);
     const under = s("g", { class: "vw-lines" }, svg), over = s("g", { class: "vw-texts" }, svg);
-    let L = layout(320, 320), dpr = 1, part = 1, seen = [0, 0], n = 0, lo = 1, hi = 2, S = new Float64Array(0), sprites = null, last = null;
+    let L = layout(320, 320), dpr = 1, part = 1, drawn = [0, 0], n = 0, lo = 1, hi = 2, S = new Float64Array(0), sprites = null, last = null;
     let market = S, yours = S, pay = S, ideal = S, texts = [];
     const widths = new Map(), face = getComputedStyle(document.body).fontFamily, pen = document.createElement("canvas").getContext("2d");
     const wide = (text, font = "s") => { const key = font + text; if (!widths.has(key)) { pen.font = FONT[font] + face; widths.set(key, pen.measureText(text).width); } return widths.get(key); };
@@ -102,7 +102,7 @@
     const wider = (q, d) => ({ x0: q.x0 - d, x1: q.x1 + d, y0: q.y0 - d, y1: q.y1 + d });
     const meets = (q, t) => q.x0 < t.x1 + 5 && t.x0 < q.x1 + 5 && q.y0 < t.y1 + 1 && t.y0 < q.y1 + 1;
     const toll = (q, wall, said = []) => (q.x0 < -1 || q.x1 > L.W + 1 ? 16 : 0) + (said.some((t) => meets(q, boxOf(t))) ? 8 : 0) + (lineBox(yours, q) ? 4 : 0) + (lineBox(market, q) ? 2 : 0) + (wall !== null && wall > q.x0 - 3 && wall < q.x1 + 3 ? 1 : 0);
-    const lineBox = (ys, q) => { const a = Math.max(ys === ideal ? seen[0] : 0, Math.floor(q.x0 / L.W * n)), b = Math.min(ys === ideal ? seen[1] : n, Math.ceil(q.x1 / L.W * n)); for (let i = a; i <= b; i++) { const y = ys[i], z = ys[Math.min(n, i + 1)]; if (Math.max(y, z) > q.y0 && Math.min(y, z) < q.y1) return true; } return false; };
+    const lineBox = (ys, q) => { const a = Math.max(ys === ideal ? drawn[0] : 0, Math.floor(q.x0 / L.W * n)), b = Math.min(ys === ideal ? drawn[1] : n, Math.ceil(q.x1 / L.W * n)); for (let i = a; i <= b; i++) { const y = ys[i], z = ys[Math.min(n, i + 1)]; if (Math.max(y, z) > q.y0 && Math.min(y, z) < q.y1) return true; } return false; };
     const boxOf = (t) => { const w = t.w, x0 = t.anchor === "start" ? t.x : t.anchor === "end" ? t.x - w : t.x - w / 2, h = t.big || (t.font === "m" ? 13 : 11); return { x0, x1: x0 + w, y0: t.y - h + 1, y1: t.y + 3 }; };
     function chances(odds) {
       const size = L.phone ? 22 : 34, y = L.top + (L.phone ? 6 : 8);
@@ -171,8 +171,8 @@
           put({ text: o.unit(v), x: L.W, y: y - 4, anchor: "end", cls: "lx-tx-3", id: "dollar" }, both, [{}, { y: y + 12 }]);
         }
         if (o.ideal > 0.5) {
-          const spots = [], beside = [], inline = [], name = (text) => ({ text, cls: "lx-tx-2", id: "ideal" }), near = () => spots.map(held).concat(beside), held = (q) => ({ ...q, x: clamp(q.x, 34, L.W - 34) });
-          for (const [up, down] of [[8, 16], [14, 22], [22, 30]]) for (const u of [0.14, 0.86, 0.22, 0.78, 0.3, 0.7, 0.38, 0.62, 0.06, 0.94]) { const x = u * L.W, y = at(ideal, x); if (y < L.payTop + 6 || y > L.payBot) continue; for (const v of [y - up, y + down]) if (v > L.payTop + 6 && v < L.payBot + 5) spots.push({ x, y: v }); if (up === 8) { inline.push({ x, y: y + 4 }); beside.push({ x: x - 9, y: y + 4, anchor: "end" }, { x: x + 9, y: y + 4, anchor: "start" }); } }
+          const spots = [], beside = [], inline = [], name = (text) => ({ text, cls: "lx-tx-2", id: "ideal" }), near = () => spots.map(held).concat(beside), held = (q) => ({ ...q, x: clamp(q.x, 34, L.W - 34) }), [a, b] = drawn.map((i) => i / n * L.W);
+          for (const [up, down] of [[8, 16], [14, 22], [22, 30]]) for (const u of [0.14, 0.86, 0.22, 0.78, 0.3, 0.7, 0.38, 0.62, 0.06, 0.94]) { const x = a + (b - a) * u, y = at(ideal, x); if (y < L.payTop + 6 || y > L.payBot) continue; for (const v of [y - up, y + down]) if (v > L.payTop + 6 && v < L.payBot + 5) spots.push({ x, y: v }); if (up === 8) { inline.push({ x, y: y + 4 }); beside.push({ x: x - 9, y: y + 4, anchor: "end" }, { x: x + 9, y: y + 4, anchor: "start" }); } }
           put(name("ideal payoff"), both, near()) || put(name("ideal"), both, near()) || put(name("ideal payoff"), o.shown > 0.5 ? [pay] : null, inline.map(held));
         }
       }
@@ -223,7 +223,7 @@
         if (i1 > i0) beam(trace(market, i0, i1), "ice", 1.3, 0.5);
       });
       past(yours, o.labels, () => beam(trace(yours), "white", 1.8, 1, o.own));
-      seen = [i0, i1];
+      drawn = [i0, i1];
       words(o);
       payoff(o, i0, i1);
       if (o.hover !== null && o.shown > 0.5) { const x = xOf(o.hover), v = o.value(o.hover); g.save(); g.fillStyle = hot(toneOf(v)); g.beginPath(); g.arc(x, at(pay, x), 3, 0, 2 * Math.PI); g.fill(); g.restore(); }

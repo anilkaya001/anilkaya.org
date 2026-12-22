@@ -156,6 +156,11 @@ export const clear = (page, label) => page.evaluate((name) => {
   });
   if (!all.length) out.push(name + ": nothing is labelled");
   if (s.frame.ideal > 0.5 && !all.some((a) => a.id === "ideal")) out.push(name + ": the ideal's line has no name");
+  const own = all.find((a) => a.id === "ideal"), [q0, q1] = s.frame.quoted.map((p) => s.xOf(p));
+  if (s.frame.ideal > 0.5 && own) {
+    const xs = Array.from({ length: Math.ceil(Math.min(q1, L.W) - Math.max(q0, 0)) }, (_, i) => Math.max(q0, 0) + i), away = Math.min(...xs.map((x) => { const y = s.at(s.ideal, x); return Math.hypot(Math.max(own.x0 - x, 0, x - own.x1), Math.max(own.y0 - y, 0, y - own.y1)); }));
+    if (away > 26) out.push(`${name}: "${own.text}" stands ${Math.round(away)} px from the line it names`);
+  }
   const cv = document.getElementById("vwCanvas"), k = cv.width / L.W, img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data, one = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   const solid = (css, over) => { one.fillStyle = "rgb(" + over.join() + ")"; one.fillRect(0, 0, 1, 1); one.fillStyle = css; one.fillRect(0, 0, 1, 1); return [...one.getImageData(0, 0, 1, 1).data].slice(0, 3); }, lum = (c) => { const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   for (const e of [...document.querySelectorAll(".vw-h > b"), ...document.querySelectorAll(".vw-svg .vw-texts text")]) {

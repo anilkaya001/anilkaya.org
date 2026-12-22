@@ -124,6 +124,7 @@ if (runs("open")) {
 
   const lone = await W.open({ api: thin() });
   clean(await few(lone.page), "FEW STRIKES: past the last one that is quoted the page says what the quotes bound and nothing finer, in the card, the legend and the table");
+  clean(await clear(lone.page, "few strikes"), "FEW STRIKES: and the ideal's name stands at the short piece of line that is drawn");
   await lone.ctx.close();
 
   const rich = await W.open({ api: { quotes: (u) => quotes(u.searchParams.get("exp"), { off: 0.04 }) } });
@@ -152,6 +153,7 @@ if (runs("open")) {
     ["the lights that gain are red", swap(STAGE, [['v > 0 ? "up" : "down", k = v === null', 'v > 0 ? "down" : "up", k = v === null']]), site],
     ["the lights are the options' and not the view's", swap(STAGE, [["top = Math.ceil(c.has - 0.04);", "top = Math.ceil(c.had - 0.04);"], ["g.globalAlpha = k * clamp(c.has - r, 0, 1);", "g.globalAlpha = k * clamp(c.had - r, 0, 1) * 0;"]]), site],
     ["a chance past the quotes is printed as if it were priced", swap(KIT, [["x < law.lo ? most(law.left) : x > law.hi ? least(1 - law.right) : odds(law.cdf(x))", "odds(law.cdf(x))"]]), (m) => few(m.page), { api: thin() }],
+    ["the ideal's name stands where its line is not drawn", swap(STAGE, [["const x = a + (b - a) * u,", "const x = u * L.W,"]]), (m) => clear(m.page, "plant"), { api: thin() }],
     ["two in three are placed past the quotes", swap(KIT, [["const low = law.left > 0.16, high = law.right > 0.16;", "const low = false, high = false;"]]), (m) => few(m.page), { api: thin() }],
     ["a figure stands on another", swap(STAGE, [["const row = lanes.findIndex((r) => r.every(([a, b]) => left + w + 6 < a || left - 6 > b));", "const row = 0;"]]), (m) => clear(m.page, "plant"), { api: live, width: 390, height: 844, touch: true }],
     ["the time of the quotes is not theirs", swap(VIEWJS, [["F.time(body.generatedAt)", "F.time(Date.now())"]]), site],
@@ -484,9 +486,10 @@ if (runs("fit")) {
 
   const resized = async (page) => {
     await page.evaluate(() => { const c = document.getElementById("vwCanvas"), lit = () => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 8) n++; return n; }; window.lit = []; new ResizeObserver(() => window.lit.push(lit())).observe(document.getElementById("vwPlot")); });
+    await page.waitForFunction(() => window.lit.length === 1);
     await page.setViewportSize({ width: 1300, height: 820 });
     await page.waitForFunction(() => window.lit.length > 1);
-    const seen = await page.evaluate(() => window.lit);
+    const seen = await page.evaluate(() => window.lit.slice(1));
     return seen.some((n) => n < 500) ? [`in the step that changed its size the picture held ${Math.min(...seen)} lit points`] : [];
   };
   const broken = async (page) => {
