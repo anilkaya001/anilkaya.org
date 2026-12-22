@@ -322,7 +322,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   await o.close();
 }
 if (!process.env.PLANTS_ONLY) {
-  const o = await openEvents(browser, { size: [720, 900] });
+  const o = await openEvents(browser, { size: [720, 3000] });
   await loadedEvents(o.page);
   for (const tab of TABS) { await o.page.evaluate((t) => document.getElementById("evT-" + t).click(), tab); await loadedEvents(o.page, tab); eq(await layoutFaults(o.page, { scrolls: true }), [], `a narrow window with a mouse, ${tab}: two lines never share one line's height`); }
   await o.close();

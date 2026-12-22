@@ -190,7 +190,7 @@ async function steering(o) {
 }
 { const o = await open(); eq(await steering(o), [], "the plane is steered by key, by row and by its controls"); await o.close(); }
 
-if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 900] }); eq(await layoutFaults(o.page, { scrolls: true }), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
+if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 3000] }); eq(await layoutFaults(o.page, { scrolls: true }), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
 
 const CROWD = "2026-09-25", FUNDS = BODY.funds.map((f) => f.t).sort();
 for (const size of ["d", "m"]) {

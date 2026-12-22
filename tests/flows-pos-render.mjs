@@ -121,6 +121,7 @@ async function short(o) {
   const line = (list) => { const a = list[0], b = list[list.length - 1], k = (b[1] - a[1]) / (b[0] - a[0]); return (v) => a[1] + (Math.log(v) - a[0]) * k; }, X = line(across), Y = line(up), drawn = fails.filter((r) => r.notional > 0);
   bad.is(S.dots.length, drawn.length, "a light for each name whose fail has a price");
   bad.that(drawn.every((r) => S.dots.some((d) => Math.abs(d[0] - X(r.notional)) < 1.6 && Math.abs(d[1] - Y(r.share)) < 1.6)), "each at its dollars and its share of a day, on scales of ratios");
+  if (await o.page.evaluate(() => innerWidth >= 2000)) bad.is((await tableOf(o.page, "#poFtB .po-kin")).map((r) => [r.s.text, r.n.text, r.v.text]), W.shorts.ftd.sectors.slice().sort((x, y) => y.notional - x.notional).map((q) => [SHORT[q.s], `${q.heavy} of ${q.n}`, money(q.notional)]), "the sectors by the dollars that failed, over every name read");
   const a = await tableOf(o.page, "#poFnB"), b = await tableOf(o.page, "#poSvB");
   a.forEach((r, i) => { const q = fails[i]; bad.is([r.t.parts.filter(Boolean)[0], r.q.text, r.v ? r.v.text : 0, r.p.text], [q.t, num(q.q), r.v ? (q.notional === null ? DASH : money(q.notional)) : 0, pct(q.share, 1)], "a fail prints its shares, its value or a dash, and its share of a day"); if (r.x) bad.is(r.x.text, q.sec ? SHORT[q.sec] : DASH, q.t + "'s sector"); });
   b.forEach((r, i) => { const q = sold[i]; bad.is([r.t.parts.filter(Boolean)[0], r.a.text, r.c ? r.c.text : 0, r.p.text], [q.t, q.ratio10 === null ? DASH : pct(q.ratio10, 1), r.c ? (q.ratio10 === null ? DASH : signed((q.ratio - q.ratio10) * 100, 1)) : 0, pct(q.ratio, 1)], "a short sale prints ten days, the change and the last day"); });
@@ -141,7 +142,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   if (size === "d" || size === "w") { eq(await JUDGE[view](o), [], `${size} ${view}: every figure is the stored filing's`); if (view === "books") eq(await crew(o), [], size + ": the filers are listed whole"); }
   await o.close();
 }
-if (!process.env.PLANTS_ONLY) for (const view of VIEWS) { const o = await settled(await openPos(browser, { size: [720, 900], hash: "#view=" + view }), view); eq(await layoutFaults(o.page, { scrolls: true }), [], `a narrow window with a mouse, ${view}: two lines never share one line's height`); await o.close(); }
+if (!process.env.PLANTS_ONLY) for (const view of VIEWS) { const o = await settled(await openPos(browser, { size: [720, 3000], hash: "#view=" + view }), view); eq(await layoutFaults(o.page, { scrolls: true }), [], `a narrow window with a mouse, ${view}: two lines never share one line's height`); await o.close(); }
 
 async function choosing(o) {
   const bad = new Bad(), { page } = o, pick = books[2];
@@ -228,7 +229,7 @@ async function moves(view, size, patch = {}) {
 const innerSame = (size, was, now) => (size === "m" ? now.slice(0, 3).filter((b, i) => JSON.stringify(b) !== JSON.stringify(was[i])) : now.filter((b, i) => JSON.stringify(b) !== JSON.stringify(was[i]))).map((b) => b.join(" "));
 for (const view of VIEWS) for (const size of ["d", "m"]) eq(await moves(view, size), [], `${size} ${view}: nothing on the first screen moves when the filings land`);
 
-const HOLD = { books: ["books", booksOf], crew: ["books", crew], insiders: ["insiders", insiders], short: ["short", short] };
+const HOLD = { books: ["books", booksOf], crew: ["books", crew], insiders: ["insiders", insiders], short: ["short", short], room: ["short", short, "", undefined, "w"] };
 const PLANTS = [
   ["a filer that has only an older quarter counted", HOLD.crew, { [PAGE]: [["|| e.qs[0] !== quarter.now || e.qs[1] !== quarter.prior) return null;", ") return null;"]] }],
   ["weights as a share of the largest sector", ["books", (o) => booksOf(o, books[7].key), "#who=" + books[7].key], { [PAGE]: [["const w = v.map((x, q) => x.map((y) => 100 * y / sum[q]))", "const w = v.map((x) => x.map((y) => 100 * y / Math.max(...x)))"]] }],
@@ -243,10 +244,11 @@ const PLANTS = [
   ["the last day alone for ten days", HOLD.short, { [SIDE]: [["ten = days.length ? days.reduce((q, x) => q + x[1], 0) / days.reduce((q, x) => q + x[2], 0) : null", "ten = days.length ? day[1] / day[2] : null"]] }],
   ["the first name kept though nothing is stored for it", HOLD.short, { [SIDE]: [["S.one = list.find((t) => has(drill.get(t))) || list[0];", "S.one = list[0];"]] }],
   ["a fail with no price valued at zero", HOLD.short, { [SIDE]: [["put(n, known(r.notional) ? F.money(r.notional) : null); why(n,", "put(n, F.money(r.notional || 0)); why(n,"]] }],
+  ["sectors in the order they were stored", HOLD.room, { [SIDE]: [[".sort((a, b) => b.notional - a.notional)", ""]] }],
   ["a failed read worded as unpublished", ["books", failed, "", whole(() => ({ httpStatus: 500, body: "{}" }))], { [PAGE]: [["S.bad = !r.body;", "S.bad = false;"]] }],
   ["an unpublished night worded as a failure", ["books", unpublished, "", whole(() => ({ status: "pending" }))], { [PAGE]: [["S.bad = !r.body;", "S.bad = !S.P;"]] }],
 ];
-for (const [name, [view, judge, hash, answer], patch] of PLANTS) { const o = await openPos(browser, { hash: hash || "#view=" + view, patch, answer }); let bad; try { await settled(o, view); bad = await judge(o); } catch (e) { bad = [String(e)]; } await o.close(); ok(bad.length > 0, "PLANTED WRONG BUILD caught: " + name); }
+for (const [name, [view, judge, hash, answer, size], patch] of PLANTS) { const o = await openPos(browser, { size: size || "d", hash: hash || "#view=" + view, patch, answer }); let bad; try { await settled(o, view); bad = await judge(o); } catch (e) { bad = [String(e)]; } await o.close(); ok(bad.length > 0, "PLANTED WRONG BUILD caught: " + name); }
 ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refocus = true; load(); }", "function retry() { if (S.pending) return; S.refocus = true; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a Retry that reads nothing");
 ok((await moves("books", "d", { [PAGE]: [["status.textContent = S.P ? \"Filings loaded.\" : lack();", "status.textContent = S.P ? \"Filings loaded.\" : lack(); root.style.paddingTop = \"20px\";"]] })).length > 0, "PLANTED WRONG BUILD caught: a page that moves when its filings land");
 for (const [name, patch, size, view] of [

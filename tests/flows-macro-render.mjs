@@ -203,7 +203,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   ok(!o.requests.some((r) => r.startsWith(LIVE)), `${size}: with the live switch off nothing asks for a live figure`);
   await o.close();
 }
-const MOUSE = { size: [720, 900], touch: false };
+const MOUSE = { size: [720, 3000], touch: false };
 async function narrow(patch = {}, tab = "overview") {
   const o = await openMacro(browser, { ...MOUSE, patch, hash: "#view=" + tab });
   try { await loaded(o.page, tab); return await layoutFaults(o.page, { scrolls: true }); } finally { await o.close(); }

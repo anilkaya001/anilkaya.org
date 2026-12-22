@@ -6,7 +6,7 @@
   const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $, known } = B, { beam, point, f1, clamp } = L, K = V.kit;
   const S = V.state(), MID = " \u00b7 ", NAMES = 40;
   const drill = new Map();
-  let fails = null, sold = null, field = null, one = null, seeking = false;
+  let fails = null, sold = null, field = null, kin = null, one = null, seeking = false;
 
   const open = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
   const tops = () => { const X = S.P.shorts || {}; return { fails: (X.ftd && X.ftd.top) || [], sold: (X.venues && X.venues.top) || [], X }; };
@@ -39,12 +39,20 @@
   }
   const failSaid = (r) => r.t + ": " + F.num(r.q) + " shares failed, settled " + F.day(r.date) + (known(r.share) ? ", " + F.pct(r.share, 1) + " of a day" : "");
 
+  const bySector = () => ((tops().X.ftd && tops().X.ftd.sectors) || []).filter((r) => known(r.notional)).sort((a, b) => b.notional - a.notional);
+  const kinCols = () => [
+    { k: "s", t: "Sector", l: true, min: 104, w: "minmax(104px, 0.6fr)", f: (n, r) => put(n, K.short(r.s)) },
+    { k: "n", t: "Over 0.5% of a day", said: "Names whose fails passed half a percent of a day's volume, of all read", min: 104, f: (n, r) => put(n, r.heavy + " of " + r.n) },
+    cell.share((r) => ({ v: r.notional / bySector()[0].notional, text: F.money(r.notional), said: "Dollars of shares that failed, over every name read" }), { k: "v", t: "Dollars failed", min: 132, w: "minmax(132px, 1fr)", room: 58 }),
+  ];
   function paintField() {
     const host = K.ready("poFtB"), rows = tops().fails;
-    if (!rows.length) { field = null; return B.absent(host, K.WHY[(S.P.shorts || {}).why] || "No failure to deliver was read."); }
+    if (!rows.length) { field = kin = null; return B.absent(host, K.WHY[(S.P.shorts || {}).why] || "No failure to deliver was read."); }
     if (!field) {
       field = h("div", { class: "lx-plot bx-fill ev-hero", tabindex: "0", role: "group" });
-      host.replaceChildren(field);
+      const side = h("div", { class: "po-kin" });
+      host.replaceChildren(field, side);
+      kin = T.table(side, { label: "Fails by sector, in dollars", key: (r) => r.s, fill: [28, 64], cols: kinCols });
       const at = (e) => { const b = field.getBoundingClientRect(); return field.poAt ? field.poAt(e.clientX - b.left, e.clientY - b.top) : null; };
       field.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const r = at(e); B.read($("poFtM"), r ? failSaid(r) : null); });
       field.addEventListener("pointerleave", () => B.read($("poFtM"), null));
@@ -60,6 +68,7 @@
     }
     field.setAttribute("aria-label", "Fails against volume: the " + rows.length + " names with the largest share of a day. " + failSaid(rows[0]) + ". Arrow keys go through them.");
     L.stage(field, drawField);
+    kin.set(bySector());
     B.rest($("poFtM"), B.flow() ? "dollars across, share of a day up" : "across: dollars failed; up: share of an average day; the " + rows.length + " largest of " + F.int(S.P.shorts.ftd.names));
   }
 
