@@ -49,6 +49,13 @@ def _room():
     except Exception:
         return 620.0, False
 
+def _tall():
+    try:
+        import js
+        return min(520.0, max(236.0, float(js.Lab.sheet.tall)))
+    except Exception:
+        return 520.0
+
 def _hex(color):
     return _mc.to_hex(_mc.to_rgba(color)[:3])
 
@@ -271,7 +278,7 @@ def _vector(f, W, warm):
                 a.set_title(a.get_title(loc=loc), loc="left")
                 a.set_title("", loc=loc)
         _axis(a, W if rows > 1 or len(axs) == 1 else W / max(1, len(axs)))
-    H = rows * 210 if rows > 1 else max(236.0, min(W * high / wide, 520.0))
+    H = rows * 210 if rows > 1 else max(236.0, min(W * high / wide, _tall()))
     f.set_size_inches(W / 72, H / 72)
     f.tight_layout(pad=0.35, h_pad=2.2, w_pad=2.4)
     for a in axs:
@@ -634,7 +641,7 @@ def _grab_figs():
       print();
       if (figs && ready.has("matplotlib")) {
         const wide = figs.clientWidth || (figs.parentElement && figs.parentElement.clientWidth) || 620;
-        window.Lab.sheet = { width: Math.round(Math.min(wide, 1100)), warm: /\borange\b/i.test(els.said || "") };
+        window.Lab.sheet = { width: Math.round(Math.min(wide, 1100)), tall: innerHeight < 520 ? innerHeight - 150 : 520, warm: /\borange\b/i.test(els.said || "") };
         const proxy = await py.runPythonAsync("_grab_figs()");
         const arr = proxy.toJs(); proxy.destroy();
         renderFigs(figs, arr);

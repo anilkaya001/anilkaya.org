@@ -102,15 +102,16 @@ async function keys(edits) {
 }
 
 async function still(edits) {
-  const { page, errors, close } = await open(course("ols", 0), { edits });
+  const { page, errors, close } = await open(course("iv2sls", 0), { edits });
   try {
+    same(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter), "stable", "a long lesson takes no width for its scroll bar");
     const where = () => page.evaluate(() => [".course-head", "#cNav", ".course-foot", ".stage__kicker"].map((q, k) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, k < 3 ? Math.round(r.left) : 0, Math.round(r.top), Math.round(r.height)]; }));
     const first = await where();
-    for (let i = 1; i < 20; i++) {
-      await page.keyboard.press("Alt+ArrowRight"); await at(page, `${i + 1} / 20`);
+    for (let i = 1; i < 31; i++) {
+      await page.keyboard.press("Alt+ArrowRight"); await at(page, `${i + 1} / 31`);
       same(await where(), first, `lesson ${i + 1} stands where the one before it stood: the name, the spine, the first line and the foot`);
     }
-    same(errors, [], "twenty lessons raise no error");
+    same(errors, [], "thirty-one lessons raise no error");
   } finally { await close(); }
 }
 

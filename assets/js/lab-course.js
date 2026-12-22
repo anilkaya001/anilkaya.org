@@ -11,6 +11,7 @@
     return '<span class="mat" role="img" aria-label="a matrix with rows ' + esc(rows.map((row) => row.join(", ")).join("; ")) + '">' + rows.map((row) => '<span class="mat__r">' + row.map((cell) => "<span>" + inner(cell) + "</span>").join("") + "</span>").join("") + "</span>";
   }
   function setting(text, math) {
+    text = text.replace(/\u2044(?=\u221a)/g, "/");
     let out = "", at = 0;
     const inner = (v) => setting(v, math), index = (v) => esc(v).replace(/[a-z]+/g, "<i>$&</i>");
     for (const m of text.matchAll(TYPE)) {
@@ -209,7 +210,7 @@
       '<header class="course-head">' +
         '<div class="course-head__line">' +
           "<h1>" + esc(topic.title) + "</h1>" +
-          (TOUCH[topic.id] || (window.Light && window.Light.ideas || []).some((idea) => idea.id === topic.id) ? '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play="' + esc(topic.id) + '"><span>Play<i> the idea</i></span></button>' : "") +
+          ((window.Light && window.Light.ideas || []).some((idea) => idea.id === topic.id) ? '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play="' + esc(topic.id) + '"><span>Play<i> the idea</i></span></button>' : "") +
           '<span class="course-head__side"><span class="gamify" data-gamify></span>' +
           '<button class="course-list" id="cList" type="button" aria-haspopup="dialog"><span class="course-list__mod" id="cMod"></span><span class="course-list__n" id="cPctL"></span>All lessons</button></span>' +
         "</div>" +
@@ -258,7 +259,7 @@
       const mi = +node.dataset.mi;
       const idxs = stages.map((s, i) => (s.mi === mi ? i : -1)).filter((i) => i >= 0);
       const got = idxs.filter((i) => done.has(i)).length;
-      node.querySelector(".course-nav__count").textContent = got + " of " + idxs.length;
+      node.setAttribute("aria-label", node.title + ", " + got + " of " + idxs.length + " done");
       node.classList.toggle("is-done", got === idxs.length);
     });
   }
@@ -275,13 +276,17 @@
         const seg = el("button", "spine__seg", '<i aria-hidden="true"></i>'); seg.type = "button"; seg.dataset.i = i; seg.tabIndex = -1;
         segs.append(seg);
       }
-      const node = el("button", "course-nav__mod", '<span class="course-nav__name">' + esc(m.title) + '</span><span class="course-nav__count"></span>');
+      const node = el("button", "course-nav__mod", '<span class="course-nav__name">' + esc(m.title).replace(/^(\d+)(.*)$/s, "$1<span>$2</span>") + "</span>");
       node.type = "button"; node.dataset.mi = mi; node.title = m.title;
       node.addEventListener("click", () => { if (!scrubbed) go(firstIdx); scrubbed = false; });
       box.append(segs, node);
       navEl.append(box);
     });
     navEl.append(reading);
+    let wide = 0;
+    const names = [...navEl.querySelectorAll(".course-nav__name")], settle = () => { navEl.classList.remove("is-tight"); navEl.classList.toggle("is-tight", names.some((name) => name.scrollWidth > name.clientWidth + 1)); };
+    new ResizeObserver(() => { if (navEl.clientWidth !== wide) { wide = navEl.clientWidth; settle(); } }).observe(navEl);
+    document.fonts.ready.then(settle);
   }
 
   let scrubbed = false;

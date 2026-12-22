@@ -4,6 +4,7 @@
   --ink-code: rgba(236, 240, 248, 0.9);
 }
 .bench .lab { padding: calc(var(--bar-h) + var(--safe-t)) var(--page-r) 0 var(--page-l); }
+html:has(> .bench) { scrollbar-gutter: stable; }
 
 .course-main { display: flex; flex-direction: column; min-height: calc(100vh - var(--bar-h) - var(--safe-t) - var(--foot-room)); min-height: calc(100dvh - var(--bar-h) - var(--safe-t) - var(--foot-room)); }
 .course { min-height: calc(100vh - var(--bar-h) - var(--safe-t)); min-height: calc(100dvh - var(--bar-h) - var(--safe-t)); }
@@ -45,6 +46,9 @@
 .course-nav__mod:hover { color: var(--label-2); }
 .course-nav__mod.is-current { color: var(--label-1); }
 .course-nav__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-tight .course-nav__mod:not(.is-current) .course-nav__name > span { display: none; }
+.is-tight .is-current .course-nav__name { flex: none; overflow: visible; }
+.is-tight .spine__mod:nth-last-of-type(-n + 2) .is-current { justify-content: flex-end; }
 .course-nav__count { flex: none; color: var(--label-3); font: var(--t-12); }
 .spine__say { position: absolute; left: 0; top: 26px; pointer-events: none; opacity: 0; color: var(--label-1); font: var(--t-13); white-space: nowrap; transition: opacity 120ms linear; }
 .spine__say b { font-weight: 500; margin-right: 6px; }
@@ -568,12 +572,24 @@
   .task__open b { font-size: 19px; line-height: 27px; }
   .task__open small { font: var(--t-15); }
   .desk__see .fm-figline { font-size: 22px; line-height: 32px; }
+  .bench .fm-fig-host .fm-tag { font-size: 14px; line-height: 18px; }
   .desk__see .fm-figline b { font-size: 60px; line-height: 68px; }
 }
 @media (min-width: 1200px) {
   .course-foot { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
   .course-foot__then { display: block; grid-column: 4; max-width: 30rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-3); font: var(--t-13); }
   #cNext { grid-column: 5; }
+}
+@media (max-width: 899.98px) { .gamify { display: none; } }
+@media (min-width: 768px) { .cell__way { bottom: 96px; } }
+@media (max-height: 519.98px) and (min-width: 640px) {
+  .course-nav__mod { display: none; }
+  .course-head { padding-top: 0; }
+  .stage { padding-top: var(--s-16); }
+  .course-foot { position: static; min-height: 64px; border-top: 1px solid var(--sep); }
+  .course-foot::before, .stage[data-kind="read"] ~ .course-foot::after { display: none; }
+  .cell__way { bottom: var(--s-16); }
+  .stage__touch .fm-room { height: max(220px, calc(100dvh - 140px)); }
 }
 @media (max-width: 767.98px) {
   .course-head { padding-top: 4px; }
@@ -597,7 +613,7 @@
   .spine__seg::before, .spine__seg::after { top: 21px; }
   .spine__seg i::before { top: 19px; }
   .course-nav__mod { height: 44px; min-height: 44px; }
-  .course-nav__name, .course-nav__count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .course-nav__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .spine__say { top: 36px; max-width: 100%; }
   .stage { padding: var(--s-16) 0 var(--s-24); }
   .stage__text h2 { font-size: 28px; }
@@ -613,7 +629,7 @@
   .quiz__choice::before, .match-lab__left::before { left: -10px; }
   .cell { margin-inline: calc(-1 * var(--page-l)) calc(-1 * var(--page-r)); border-radius: 0; box-shadow: inset 0 1px 0 var(--lx-edge), inset 0 -1px 0 var(--lx-edge); }
   .cell--interactive { margin-inline: 0; box-shadow: none; }
-  .cell__bar { padding: 0 8px 0 16px; }
+  .cell__bar { padding: 0 16px; }
   .cell__editwrap { font: 400 16px / 25px var(--font-mono); }
   .cell__hl, .cell__editor { padding: 4px 12px 18px 42px; }
   .ln::before { left: -34px; width: 22px; font-size: 12px; }
@@ -626,7 +642,7 @@
   .course-foot { position: static; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 72px; gap: 0 var(--s-16); border-top: 1px solid var(--sep); }
   .course-foot::before, .stage[data-kind="read"] ~ .course-foot::after { display: none; }
   .cell__hint { display: none; }
-  .course-turn, .course-lit { grid-column: 1 / -1; grid-row: 2; padding-bottom: var(--s-12); }
+  .course-turn, .course-lit { grid-column: 1 / -1; grid-row: 2; padding-block: var(--s-8) var(--s-12); }
   .course-lit:empty { display: none; }
   #cNext { grid-column: 3; }
   .course-outline__module { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
