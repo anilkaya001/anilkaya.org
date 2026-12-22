@@ -81,7 +81,7 @@ function smileOf(e, row, slice, readers) {
   }
   const seen = quotes.map((q) => (q.lo + q.hi) / 2).concat(curve.map((p) => p[1]));
   const lo = Math.min(...seen), hi = Math.max(...seen), pad = Math.max(VOLMAP.SMILE_PAD * (hi - lo), VOLMAP.SMILE_MIN / 2 - (hi - lo) / 2);
-  return { quotes, curve, share: slice ? fin(e.smile.fitInTwoSided) : null, two: fin(e.smile.twoSided), lo: Math.max(0, lo - pad), hi: hi + pad };
+  return { quotes, curve, share: slice ? fin(e.smile.fitInTwoSided) : null, two: fin(e.smile.twoSided), kept: bands.length, lo: Math.max(0, lo - pad), hi: hi + pad };
 }
 
 function rowOf(e, readers, z, term, eventDay) {

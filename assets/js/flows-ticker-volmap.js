@@ -84,7 +84,7 @@
     }
     const seen = quotes.map((q) => (q.lo + q.hi) / 2).concat(curve.map((p) => p[1]));
     const lo = Math.min(...seen), hi = Math.max(...seen), pad = Math.max(VOLMAP.SMILE_PAD * (hi - lo), VOLMAP.SMILE_MIN / 2 - (hi - lo) / 2);
-    return { quotes, curve, share: slice ? fin(e.smile.fitInTwoSided) : null, two: fin(e.smile.twoSided), lo: Math.max(0, lo - pad), hi: hi + pad };
+    return { quotes, curve, share: slice ? fin(e.smile.fitInTwoSided) : null, two: fin(e.smile.twoSided), kept: bands.length, lo: Math.max(0, lo - pad), hi: hi + pad };
   }
 
   function rowOf(e, readers, z, term, eventDay) {
@@ -221,7 +221,7 @@
     return { expiry: row.expiry, dte: row.dte, z: z[j], strike: row.strike[j], iv, over: iv === null || row.atm === null ? null : iv - row.atm, why: iv === null ? (row.state === "sound" ? VOLMAP_WHY.quoted : row.why) : null };
   }
 
-  const GEO = Object.freeze({ ROW_MIN: 23, ROW_MAX: 36, ROW_TALL: 72, ROWS_PX: 250, WIDE: Object.freeze([[2000, 1.4], [1500, 1.2]]), GAP: 2, TOP: 22, FOOT: 24, LEFT: 98, LEFT_NARROW: 60, NARROW: 560, RAIL_FROM: 900, RAIL: Object.freeze([150, 104, 96]), RAIL_GAP: 16, PAD: 6, DOT_MIN: 1.8, DOT_MAX: 5.5, TICK_PX: 80, TICKS_MIN: 4, TICKS_MAX: 16, WORD: 76, WORD_W: 62, WORD_GAP: 8, STRIP: Object.freeze([72, 150]), STRIP_OF: 0.24, STRIP_HEAD: 20, STRIP_GAP: 6, WHISKER: 2.5 });
+  const GEO = Object.freeze({ ROW_MIN: 23, ROW_MAX: 36, ROW_TALL: 72, ROWS_PX: 250, WIDE: Object.freeze([[2000, 1.4], [1500, 1.2]]), GAP: 2, TOP: 22, FOOT: 24, LEFT: 98, LEFT_NARROW: 60, NARROW: 560, RAIL_FROM: 900, RAIL: Object.freeze([150, 104, 96]), RAIL_GAP: 16, PAD: 6, DOT_MIN: 1.8, DOT_MAX: 5.5, TICK_PX: 80, TICKS_MIN: 4, TICKS_MAX: 16, WORD: 76, WORD_W: 62, WORD_GAP: 8, STRIP: Object.freeze([72, 150]), STRIP_OF: 0.24, STRIP_HEAD: 20, STRIP_GAP: 6, COUNT: 340, WHISKER: 2.5, RING_UNDER: 4, RING: 2.4 });
   const HALF = VOLMAP.Z_STEP / 2;
   const SPAN = VOLMAP.Z_MAX + HALF;
 
@@ -318,8 +318,9 @@
       const Y = (v) => strip.y1 - clamp01((v - q.lo) / (q.hi - q.lo)) * plot;
       const marks = q.quotes.filter((b) => b.hi >= q.lo && b.lo <= q.hi).map((b) => {
         let a = Y(b.lo), c = Y(b.hi);
+        const tight = a - c < GEO.RING_UNDER;
         if (a - c < GEO.WHISKER) { const at = (a + c) / 2; a = at + GEO.WHISKER / 2; c = at - GEO.WHISKER / 2; }
-        return [xOf(r, b.z), a, c];
+        return [xOf(r, b.z), a, c, tight];
       });
       const step = niceStep((q.hi - q.lo) / 2.6), ticks = [];
       for (let v = Math.ceil(q.lo / step - 1e-9) * step; v <= q.hi + 1e-12; v += step) ticks.push([Y(v), v]);
@@ -497,14 +498,16 @@
       const g = s("g", { class: "vm-smile" }, svg), r = m.rows[i], R = L.rows[i], q = r && r.smile, P = L.strip;
       if (!r) return;
       if (!q) { s("text", { class: "vm-smile-t", x: L.x0, y: P.head, text: F.day(r.expiry) + " · " + (r.sd === null ? WORD.none.toLowerCase() : "no quote with a bid and an ask") }, g); return; }
-      const said = insideSaid(q);
+      const said = insideSaid(q), cut = q.two !== null && q.kept < q.two && L.x1 - L.x0 >= GEO.COUNT ? " · " + F.num(q.kept) + " of " + F.num(q.two) + " drawn" : "";
       for (const [y, v] of R.smile.ticks) {
         s("path", { class: "vm-smile-g", d: "M" + L.x0 + " " + y + "H" + L.x1 }, g);
         s("text", { class: "vm-smile-v", x: L.left - 10, y: Math.min(P.y1, Math.max(P.y0 + 8, y + 4)), "text-anchor": "end", text: F.pct(v, 0) }, g);
       }
       s("path", { class: "vm-wk", "data-n": R.smile.marks.length, d: R.smile.marks.map(([x, a, b]) => "M" + x + " " + a + "V" + b).join("") }, g);
       if (R.smile.line.length > 1) s("path", { class: "vm-smile-c", d: "M" + R.smile.line.map(([x, y]) => x + " " + y).join("L") }, g);
-      s("text", { class: "vm-smile-t", x: L.x0, y: P.head, text: F.day(r.expiry) + " · " + (said || (WORD[r.state] || WORD.none).toLowerCase() + ", no curve") }, g)
+      const rings = R.smile.marks.filter((k) => k[3]), o = GEO.RING;
+      if (rings.length) s("path", { class: "vm-wo", d: rings.map(([x, a, b]) => "M" + (x - o) + " " + (a + b) / 2 + "a" + o + " " + o + " 0 1 0 " + 2 * o + " 0a" + o + " " + o + " 0 1 0 " + -2 * o + " 0").join("") }, g);
+      s("text", { class: "vm-smile-t", x: L.x0, y: P.head, text: F.day(r.expiry) + " · " + (said || (WORD[r.state] || WORD.none).toLowerCase() + ", no curve") + cut }, g)
         .append(s("title", { text: F.num(R.smile.marks.length) + " of " + F.num(q.two === null ? q.quotes.length : q.two) + " two-sided quotes drawn, each from bid to ask" }));
     }
 
@@ -514,7 +517,7 @@
         : h("span", { class: "vm-key vm-ramp is-skew" }, h("i", { "aria-hidden": "true" }), "below and above at the money, to " + points(m.scale.gap) + " pts");
       const key = (cls, text, title) => h("span", { class: "vm-key " + cls, title: title || null }, h("i", { "aria-hidden": "true" }), text);
       keys.replaceChildren(...[
-        lv, m.rows.some((r) => r.smile) ? key("is-quote", "each quote, bid to ask") : null, key("is-sigma", "one standard deviation"), m.rows.some((r) => r.put25) ? key("is-delta", "25Δ strikes") : null,
+        lv, m.rows.some((r) => r.smile) ? key("is-quote", "quotes, bid to ask") : null, key("is-sigma", "one standard deviation"), m.rows.some((r) => r.put25) ? key("is-delta", "25Δ strikes") : null,
         S.gamma && m.gamma.dots.some((d) => d.v > 0) ? key("is-long", "dealers long gamma") : null, S.gamma && m.gamma.dots.some((d) => d.v < 0) ? key("is-short", m.gamma.dots.some((d) => d.v > 0) ? "short" : "dealers short gamma") : null,
         ...(S.levels ? m.levels.map((l) => key("is-level", l.label + " " + F.px(l.strike, 2), null)).map((el, i) => { el.dataset.level = m.levels[i].id; return el; }) : []),
         m.event.shown ? key("is-event", "earnings expiry") : null,

@@ -852,19 +852,21 @@
     if (hi - lo < 0.1) hi = lo + 0.1;
     return { pts, sk, lo: Math.max(0, lo), hi };
   }
-  const WHISKER = 2.5;
-  function whiskers(row, dm, lo, hi, at, put) {
-    let n = 0, d = "";
+  const WHISKER = 2.5, RING = Object.freeze({ under: 4, r: 2.4 });
+  const ringAt = ([x, y], r = RING.r) => "M" + f1(x - r) + "," + f1(y) + "a" + r + "," + r + " 0 1,0 " + 2 * r + ",0a" + r + "," + r + " 0 1,0 " + -2 * r + ",0";
+  function whiskers(row, dm, lo, hi, at, [put, spot]) {
+    let n = 0, d = "", rings = "";
     const ends = [];
     for (const b of row.bands || []) {
       if (!(b.K >= lo && b.K <= hi) || b.hi < dm.lo || b.lo > dm.hi) continue;
       let p = at(Math.max(b.lo, dm.lo)), r = at(Math.min(b.hi, dm.hi));
+      if (Math.abs(r - p) < RING.under) rings += ringAt(spot(b.K, (p + r) / 2));
       if (Math.abs(r - p) < WHISKER) { const c = (p + r) / 2, side = r < p ? -1 : 1; p = c - side * WHISKER / 2; r = c + side * WHISKER / 2; }
       d += put(b.K, f1(p), f1(r));
       ends.push([b.K, Math.min(p, r), Math.max(p, r)]);
       n++;
     }
-    return { n, d, ends };
+    return { n, d, ends, rings };
   }
   const insideSaid = (r) => (r.state === "none" || !r.slice || !(r.bands || []).length || r.share === null ? null : F.pct(Math.floor(100 * r.share + 1e-6) / 100, 0) + " of quotes inside");
   const segmentsOf = (pts) => pts.slice(1).map(([x, y], i) => [Math.min(x, pts[i][0]) - 5, Math.min(y, pts[i][1]) - 3, Math.max(x, pts[i][0]) + 5, Math.max(y, pts[i][1]) + 3]);
@@ -897,7 +899,8 @@
     s("title", { text: quotesSaid(row, n) }, el);
   }
   const insideLine = (r) => (insideSaid(r) ? "The curve passes inside " + insideSaid(r).replace(" of quotes inside", "") + " of its " + F.num(r.two) + " two-sided quotes." : "");
-  const upright = (X) => (K, a, b) => "M" + f1(X(K)) + "," + a + "V" + b;
+  const upright = (X) => [(K, a, b) => "M" + f1(X(K)) + "," + a + "V" + b, (K, c) => [X(K), c]];
+  const level = (Y) => [(K, a, b) => "M" + a + "," + f1(Y(K)) + "H" + b, (K, c) => [c, Y(K)]];
   const quotesSaid = (r, n) => F.num(n) + " of " + F.num(r.two) + " two-sided quotes drawn, each from bid to ask";
   function ivTicks(lo, hi, n) {
     const span = hi - lo;
@@ -1011,7 +1014,7 @@
         s("text", { x: sx(v), y: xty, "text-anchor": "middle", class: "ftg-tx ftg-xt-t", text: t }, G.rail);
       }
       const run = dm.pts.filter((p) => p[1] !== null), said = insideSaid(row);
-      const wk = whiskers(row, dm, m.y0, m.y1, sx, (K, a, b) => "M" + a + "," + f1(y(K)) + "H" + b);
+      const wk = whiskers(row, dm, m.y0, m.y1, sx, level(y));
       if (wk.n) s("path", { d: wk.d, class: "ftg-wk", "data-n": wk.n }, G.rail);
       if (LX && run.length > 1) for (const [w, a] of [[9, 0.05], [5, 0.09], [3, 0.16]]) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "lx-halo", fill: "none", stroke: UI.lux.hue("white"), "stroke-width": w, "stroke-opacity": a, "stroke-linejoin": "round" }, G.rail);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "ftg-sm" }, G.rail);
@@ -1026,6 +1029,7 @@
         const tx = start ? Math.min(ax + 4, R.s1 - wd) : Math.max(ax - 4, R.s0 + wd);
         lines.forEach((t, i) => s("text", { x: tx, y: top + 12 + i * 12, "text-anchor": start ? "start" : "end", class: "ftg-tx ftg-nf-t", text: t }, G.rail));
       }
+      if (wk.rings) s("path", { d: wk.rings, class: "ftg-wo" }, G.rail);
       if (!wk.n) for (const [K, v] of row.quotes) if (K >= m.y0 && K <= m.y1 && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(K), r: 2.3, class: "ftg-qd" }, G.rail);
       const sk = dm.sk, shut = segmentsOf(run.map((p) => [sx(p[1]), y(p[0])])).concat(wk.ends.map(([K, a, b]) => [a - 3, y(K) - 2, b + 3, y(K) + 2]));
       const past = (x, yy, dir) => wk.ends.filter(([K]) => Math.abs(y(K) - yy) < 7).reduce((v, [, a, b]) => (dir > 0 ? Math.max(v, b + 4) : Math.min(v, a - 4)), x + dir * 8);
@@ -1132,6 +1136,7 @@
       if (wk.n) s("path", { d: wk.d, class: "ftg-wk", "data-n": wk.n }, sv);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [X(p[0]), clamp(Y(p[1]), ST, SB)])), class: "ftg-sm" }, sv);
       else if (row.atm !== null) s("line", { x1: PL, x2: W - PR, y1: Y(row.atm), y2: Y(row.atm), class: "ftg-nf" }, sv);
+      if (wk.rings) s("path", { d: wk.rings, class: "ftg-wo" }, sv);
       if (!wk.n) for (const [K, v] of row.quotes) if (K >= lo && K <= hi && v >= dm.lo && v <= dm.hi) s("circle", { cx: X(K), cy: Y(v), r: 2.3, class: "ftg-qd" }, sv);
       if (said) {
         const inHead = o.titles !== false && textW(head) + textW(said) <= wd;

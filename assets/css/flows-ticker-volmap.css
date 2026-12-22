@@ -67,6 +67,7 @@
 .vm-rr.is-put { fill: var(--vm-over); }
 .vm-rr.is-call { fill: var(--vm-under); }
 .vm-wk { fill: none; stroke: var(--label-1); stroke-width: 1.5; stroke-opacity: 0.6; }
+.vm-wo { fill: none; stroke: var(--label-1); stroke-width: 1; stroke-opacity: 0.85; }
 .vm-smile-c { fill: none; stroke: var(--accent-ink); stroke-width: 1.8; stroke-linejoin: round; }
 .vm-smile-g { fill: none; stroke: var(--sep); }
 .vm-svg .vm-smile-t { fill: var(--label-1); }

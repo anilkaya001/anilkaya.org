@@ -214,7 +214,7 @@ function battery(M) {
       const from = -0.05 / a.sd, to = 0.06 / a.sd, c = a.smile.curve;
       return from > -2 && to < 2 && c.length === 61 && near(c[0][0], from) && near(c[60][0], to) && c.every(([z, iv], i) => near(z, from + (to - from) * i / 60) && near(iv, sviVol(P1, z * a.sd, 0.0185)));
     });
-    rule("the share inside and the count are the card's, of the quotes with a bid and an ask", () => a.smile.share === 0.9412 && a.smile.two === 17);
+    rule("the share inside and the count are the card's, of the quotes with a bid and an ask", () => a.smile.share === 0.9412 && a.smile.two === 17 && a.smile.kept === QUOTED.length);
     rule("an expiry with no curve keeps its quotes, and says no share", () => flat.state === "flat" && flat.smile.quotes.length === 3 && flat.smile.curve.length === 0 && flat.smile.share === null && flat.smile.two === 3);
     rule("the picture's scale holds every quote's middle and the whole curve, over four points at least", () => {
       const seen = a.smile.quotes.map((q) => (q.lo + q.hi) / 2).concat(a.smile.curve.map((p) => p[1])), lo = Math.min(...seen), hi = Math.max(...seen), pad = Math.max(0.08 * (hi - lo), (0.04 - hi + lo) / 2);
@@ -405,7 +405,7 @@ function pageBattery(T) {
     rule("a quote stands under its own strike and runs from its bid to its ask, never shorter than a mark", () => both.every(([L, , ], k) => { const r = Q.rows[0], q = r.smile, at = L.rows[0].smile.marks, Y = (v) => L.strip.y1 - Math.max(0, Math.min(1, (v - q.lo) / (q.hi - q.lo))) * (L.strip.y1 - L.strip.y0);
       const x = (z) => (k ? L.x0 + ((Math.log(r.F) + z * r.sd - L.domain[0]) / (L.domain[1] - L.domain[0])) * (L.x1 - L.x0) : L.x0 + ((z + 2.625) / 5.25) * (L.x1 - L.x0)), seen = q.quotes.filter((b) => b.hi >= q.lo && b.lo <= q.hi);
       let short = 0;
-      return at.length === seen.length && at.length >= 4 && at.every(([mx, a, b], i) => { const lo = Y(seen[i].lo), hi = Y(seen[i].hi), tiny = lo - hi < G.WHISKER; if (tiny) short++; return near(mx, x(seen[i].z), 1e-9) && (tiny ? near(a - b, G.WHISKER, 1e-9) && near((a + b) / 2, (lo + hi) / 2, 1e-9) : near(a, lo, 1e-9) && near(b, hi, 1e-9)); }) && short >= 1; }));
+      return at.length === seen.length && at.length >= 4 && at.every(([mx, a, b, ring], i) => { const lo = Y(seen[i].lo), hi = Y(seen[i].hi), tiny = lo - hi < G.WHISKER; if (tiny) short++; return ring === (lo - hi < G.RING_UNDER) && near(mx, x(seen[i].z), 1e-9) && (tiny ? near(a - b, G.WHISKER, 1e-9) && near((a + b) / 2, (lo + hi) / 2, 1e-9) : near(a, lo, 1e-9) && near(b, hi, 1e-9)); }) && short >= 1; }));
     rule("the curve runs through them on the same axes, with round volatilities ticked inside", () => both.every(([L]) => { const r = Q.rows[0], q = r.smile, R = L.rows[0].smile, Y = (v) => L.strip.y1 - (v - q.lo) / (q.hi - q.lo) * (L.strip.y1 - L.strip.y0);
       return R.line.length === 61 && R.line.every(([x, y], i) => near(y, Y(q.curve[i][1]), 1e-9) && (i === 0 || x > R.line[i - 1][0])) && R.ticks.length >= 1 && R.ticks.length <= 4 && R.ticks.every(([y, v]) => near(y, Y(v), 1e-9) && y >= L.strip.y0 - 1e-9 && y <= L.strip.y1 + 1e-9 && near(v * 200, Math.round(v * 200), 1e-9)); }));
     rule("an expiry with no curve has its quotes and no line, and one with no quotes has nothing", () => g.rows[2].smile.marks.length === 3 && g.rows[2].smile.line.length === 0 && g.rows[1].smile === null && g.rows[6].smile === null);
@@ -475,6 +475,7 @@ const LEAF_PLANTS = [
   ["an empty cell given no reason", [["why: iv === null ? (row.state === \"sound\" ? VOLMAP_WHY.quoted : row.why) : null };", "why: null };"]]],
   ["the companion called present when it is not", [["companion: x !== null,", "companion: true,"]]],
   ["a quote placed by its log price, not its standard deviations", [["z: zOf(b.K, row.F, row.sd), lo: b.lo", "z: Math.log(b.K / row.F), lo: b.lo"]]],
+  ["the quotes a card carries counted as all it had", [["kept: bands.length", "kept: fin(e.smile.twoSided)"]]],
   ["a quote drawn from its bid to its bid", [["lo: b.lo, hi: b.hi }))", "lo: b.lo, hi: b.lo }))"]]],
   ["quotes past the map kept", [[".filter((q) => Math.abs(q.z) <= reach);", ";"]]],
   ["the curve drawn past its quotes", [["const from = Math.max(-reach, row.zq[0]), to = Math.min(reach, row.zq[1]);", "const from = -reach, to = reach;"]]],
@@ -517,7 +518,9 @@ const PAGE_PLANTS = [
   ["a fixed count of price ticks", [["Math.max(GEO.TICKS_MIN, Math.min(GEO.TICKS_MAX, Math.floor(pw / GEO.TICK_PX)))", "6"]]],
   ["price ticks at uneven prices", [["for (let p = Math.ceil(pLo / step) * step; p <= pHi + 1e-9; p += step) ticks.push", "for (let p = Math.ceil(pLo / step) * step; p <= pHi + 1e-9; p += step * (ticks.length ? 1.5 : 1)) ticks.push"]]],
   ["the page counts the share its own way", [["share: slice ? fin(e.smile.fitInTwoSided) : null", "share: slice ? fin(e.smile.fitInSpread) : null"]]],
-  ["the quotes drawn on their own axis", [["        return [xOf(r, b.z), a, c];", "        return [x0 + ((b.z + SPAN) / (2 * SPAN)) * pw, a, c];"]]],
+  ["the quotes drawn on their own axis", [["        return [xOf(r, b.z), a, c, tight];", "        return [x0 + ((b.z + SPAN) / (2 * SPAN)) * pw, a, c];"]]],
+  ["a quote too tight to see not told apart", [["const tight = a - c < GEO.RING_UNDER;", "const tight = false;"]]],
+  ["every quote told too tight to see", [["const tight = a - c < GEO.RING_UNDER;", "const tight = true;"]]],
   ["a tight quote drawn too short to see", [["        if (a - c < GEO.WHISKER) {", "        if (a - c < 0) {"]]],
   ["the quotes drawn upside down", [["const Y = (v) => strip.y1 - clamp01((v - q.lo) / (q.hi - q.lo)) * plot;", "const Y = (v) => strip.y0 + clamp01((v - q.lo) / (q.hi - q.lo)) * plot;"]]],
   ["the picture drawn over the last row", [["const strip = open ? { head: foot + GEO.STRIP_HEAD - 6, y0: foot + GEO.STRIP_HEAD, y1: foot + GEO.STRIP_HEAD + plot } : null;", "const strip = open ? { head: foot - 6, y0: foot - rowH, y1: foot - rowH + plot } : null;"]]],

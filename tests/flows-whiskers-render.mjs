@@ -29,20 +29,21 @@ const byDay = (card, d) => card.engine.expiries.find((e) => e.expiry === d);
 function quoted(wings) {
   const card = JSON.parse(JSON.stringify(BASE));
   for (const e of card.engine.expiries) {
-    if (wings && e.expiry === OPEN) { const w = 0.16 * e.T, s = Math.sqrt(w); Object.assign(e.smile, { method: "svi", params: { a: 0.39 * w, b: 0.51 * s, rho: 0, m: 0, sigma: 1.2 * s }, atmIv: 0.4 }); }
-    const slice = sliceFromSummary(e), sd = e.smile.atmIv * Math.sqrt(e.T), F = e.forward.F, crowd = wings === "crowd" && e.expiry === OPEN, n = crowd ? 36 : 24, points = [];
+    if (wings && wings !== "fund" && e.expiry === OPEN) { const w = 0.16 * e.T, s = Math.sqrt(w); Object.assign(e.smile, { method: "svi", params: { a: 0.39 * w, b: 0.51 * s, rho: 0, m: 0, sigma: 1.2 * s }, atmIv: 0.4 }); }
+    const slice = sliceFromSummary(e), sd = e.smile.atmIv * Math.sqrt(e.T), F = e.forward.F, crowd = wings === "crowd" && e.expiry === OPEN, fund = wings === "fund", n = fund ? 48 : crowd ? 36 : 24, points = [];
     for (let i = 0; i < n; i++) {
-      const z = crowd ? -3.4 + 6.8 * i / (n - 1) : -2.2 + 4 * i / (n - 1), K = Math.round(F * Math.exp(z * sd) * 100) / 100, k = Math.log(K / F), iv = sliceVolK(slice, k), half = i === 9 ? 0.0004 : (crowd ? 15 : wings && e.expiry === OPEN ? 5 : 1) * (0.006 + 0.004 * Math.abs(z)), off = i === 14 ? 3 * half : i % 2 ? 0.4 * half : -0.3 * half;
+      const z = crowd ? -3.4 + 6.8 * i / (n - 1) : -2.2 + 4 * i / (n - 1), K = Math.round(F * Math.exp(z * sd) * 100) / 100, k = Math.log(K / F), iv = sliceVolK(slice, k), half = i === 9 || fund ? 0.0004 : (crowd ? 15 : wings && e.expiry === OPEN ? 5 : 1) * (0.006 + 0.004 * Math.abs(z)), off = i === 14 ? 3 * half : i % 2 ? 0.4 * half : -0.3 * half;
       points.push({ K, k, ivBid: iv + off - half, ivAsk: iv + off + half });
     }
-    e.bands = packBands(points, sd);
+    e.bands = packBands(points, sd, (p) => { const v = sliceVolK(slice, p.k); return v < p.ivBid || v > p.ivAsk; });
     Object.assign(e.smile, { twoSided: n, fitInTwoSided: Math.round(1e4 * points.filter((p) => { const v = sliceVolK(slice, p.k); return v >= p.ivBid && v <= p.ivAsk; }).length / n) / 1e4, kq: [points[0].k, points[n - 1].k] });
   }
   byDay(card, HELD).smile.n = 5;
   return card;
 }
-const CARD = quoted(false), WINGS = quoted(true), CROWD = quoted("crowd"), PLAIN = JSON.parse(JSON.stringify(BASE));
+const CARD = quoted(false), WINGS = quoted(true), CROWD = quoted("crowd"), FUND = quoted("fund"), PLAIN = JSON.parse(JSON.stringify(BASE));
 eq([byDay(CARD, OPEN).smile.fitInTwoSided, readBands(byDay(CARD, OPEN).bands).length], [0.9583, 24], "the synthetic card's opening expiry has twenty-three of its twenty-four quotes around the curve");
+eq([byDay(FUND, OPEN).smile.fitInTwoSided, readBands(byDay(FUND, OPEN).bands).length], [0.9792, 32], "the synthetic index fund's has forty-seven of its forty-eight, each eight hundredths of a point wide, and carries thirty-two");
 
 const HTML = FLOWS_PAGES.tickerPage({ username: "u", scenes: true });
 const NEW = FLOWS_PAGES.designShell(FLOWS_PAGES.tickerPage({ username: "u", scenes: true, design: true, bars: true }), true);
@@ -80,12 +81,13 @@ const smileFacts = (page, scope) => page.evaluate((scope) => {
   const root = document.querySelector(scope), svgs = root ? [root, ...root.querySelectorAll("svg")].filter((n) => n.tagName === "svg") : [], svg = svgs.find((n) => n.querySelector("path.ftg-wk, circle.ftg-qd, polyline.ftg-sm, .ftg-nf"));
   if (!svg) return null;
   const all = (q) => [...svg.querySelectorAll(q)], a = (n, k) => +n.getAttribute(k), box = (n) => { const b = n.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; };
-  const wk = svg.querySelector("path.ftg-wk"), sm = svg.querySelector("polyline.ftg-sm") || svg.querySelector('path[stroke-width="1.5"]:not([class])'), said = svg.querySelector("text.ftg-in"), sig = svg.querySelector(".ftg-sig"), order = [...(sm ? sm.parentNode : svg).children];
+  const wk = svg.querySelector("path.ftg-wk"), wo = svg.querySelector("path.ftg-wo"), sm = svg.querySelector("polyline.ftg-sm") || svg.querySelector('path[stroke-width="1.5"]:not([class])'), said = svg.querySelector("text.ftg-in"), sig = svg.querySelector(".ftg-sig"), order = [...(sm ? sm.parentNode : svg).children];
   const beam = (n) => { const len = n.getTotalLength(); return Array.from({ length: 241 }, (v, i) => { const q = n.getPointAtLength(len * i / 240); return [q.x, q.y]; }); };
   const band = (n) => { if (n.tagName === "rect") return { x: a(n, "x"), y: a(n, "y"), w: a(n, "width"), h: a(n, "height") }; const [x, y, r, b] = /^M(\S+) (\S+)H(\S+)V([^HVMZ]+)/.exec(n.getAttribute("d")).slice(1).map(Number); return { x, y, w: r - x, h: b - y }; };
   return {
     label: svg.getAttribute("aria-label") || "",
     d: wk ? wk.getAttribute("d") : null, n: wk ? +wk.dataset.n : 0, width: wk ? getComputedStyle(wk).strokeWidth : null, paint: wk ? getComputedStyle(wk).stroke : null, under: wk && sm ? order.indexOf(wk) < order.indexOf(sm) : null,
+    rings: wo ? [...wo.getAttribute("d").matchAll(/M(-?[\d.]+),(-?[\d.]+)a([\d.]+)/g)].map((m) => [+m[1] + +m[3], +m[2]]) : [], ringed: wo ? [getComputedStyle(wo).fill, getComputedStyle(wo).stroke, sm ? order.indexOf(wo) > order.indexOf(sm) : null] : null,
     dots: all("circle.ftg-qd").length, curve: !sm ? [] : sm.tagName === "path" ? beam(sm) : sm.getAttribute("points").trim().split(" ").map((p) => p.split(",").map(Number)),
     said: said ? [...said.querySelectorAll("tspan")].map((n) => n.textContent.trim()).join(" ") : null, title: said && said.querySelector("title") ? said.querySelector("title").textContent : null, saidBox: said ? box(said) : null, size: said ? parseFloat(getComputedStyle(said).fontSize) : null,
     pct: all("text").filter((n) => n !== said && /^\d+%$/.test(n.textContent)).map((n) => [parseInt(n.textContent, 10) / 100, a(n, "x"), a(n, "y")]), grid: all("path.ftg-grid").pop() ? all("path.ftg-grid").pop().getAttribute("d") : all("path.lx-hair").map((n) => n.getAttribute("d").replace(/M(\S+) (\S+)H/, "M$1,$2H")).join(""),
@@ -131,6 +133,9 @@ function judgeSmile(say, f, card, expiry, where, { across, strike, strikeAt, lo,
   });
   say(off < 1.2, `${where}: EACH MARK STANDS AT ITS STRIKE AND RUNS FROM ITS BID TO ITS ASK, on the drawing's own axes (${off.toFixed(2)} px out)`);
   say(tiny >= 1, `${where}: a quote tighter than a pixel is still a mark`);
+  const wide = (b) => Math.abs(vol(Math.min(b.hi, axis[1])) - vol(Math.max(b.lo, axis[0]))), spot = (b) => { const v = (vol(Math.max(b.lo, axis[0])) + vol(Math.min(b.hi, axis[1]))) / 2; return across === "H" ? [v, strike(b.K)] : [strike(b.K), v]; }, by = ([x, y], [u, v]) => Math.hypot(x - u, y - v) < 1.3;
+  say(seen.filter((b) => wide(b) < 3.6).every((b) => f.rings.some((r) => by(r, spot(b)))) && f.rings.every((r) => seen.some((b) => wide(b) < 4.4 && by(r, spot(b)))) && f.rings.length >= 1, `${where}: A QUOTE TOO TIGHT TO SEE IS A RING AT ITS MIDDLE, and no other is (${f.rings.length} rings, ${seen.filter((b) => wide(b) < 3.6).length} tight)`);
+  say(f.ringed && f.ringed[0] === "none" && !/none|, 0\)$/.test(f.ringed[1]) && f.ringed[2] !== false, `${where}: hollow, and drawn over the curve: ` + JSON.stringify(f.ringed));
   say(f.dots === 0 && f.width === "1.5px" && !/none|, 0\)$/.test(f.paint || "none"), `${where}: drawn 1.5 px wide in the page's light, with no dot beside it (${f.width}, ${f.dots} dots)`);
   return { crossed, want };
 }
@@ -264,12 +269,35 @@ WORLDS.valley = async (say, o) => {
   await page.context().close();
 };
 
+WORLDS.fund = async (say, o) => {
+  for (const [name, html, vp, scope, across] of [["fund", NEW, undefined, ".ftg-svg", "H"], ["fund, phone", HTML, { width: 390, height: 844 }, ".ftg-mini", "V"]]) {
+    const page = await boot(FUND, { ...o, html, vp, touch: !!vp }), f = await smileFacts(page, scope);
+    await shot(page, name.replace(/[^a-z]+/g, "-"));
+    say(f && f.n >= 12 && f.rings.length === f.n && f.said === "97% of quotes inside" && /^\d+ of 48 two-sided quotes drawn, each from bid to ask$/.test(f.title || ""), name + ": WHERE EVERY QUOTE IS TIGHTER THAN THE CURVE'S OWN LINE EACH ONE IS A RING ON IT: " + JSON.stringify(f && [f.n, f.rings.length, f.said, f.title]));
+    const near = f ? f.rings.filter(([x, y]) => f.curve.some(([u, v], i) => { const [a, b] = f.curve[Math.max(0, i - 1)]; for (let j = 0; j <= 8; j++) if (Math.hypot(a + (u - a) * j / 8 - x, b + (v - b) * j / 8 - y) < 1.5) return true; return false; })).length : 0;
+    say(f && near === f.rings.length, name + ": and the curve runs through every ring (" + near + ")");
+    say(clearWords(f, across), name + ": with the words clear of them: " + whereIs(f));
+    await page.context().close();
+  }
+  const page = await boot(FUND, { ...o, html: NEW });
+  await page.evaluate(() => { const a = document.querySelector('#ftDock [data-mod="m-volmap"]'); a.scrollIntoView(); a.click(); });
+  await page.waitForFunction(() => document.querySelector("#m-volmap .vm-svg .vm-band"), null, { timeout: 20000 }).catch(() => null);
+  await page.waitForTimeout(300);
+  const f = await mapFacts(page), marks = f && f.d ? segs(f.d.replace(/M(\S+) (\S+)V/g, "M$1,$2V"), "V") : [];
+  await shot(page, "fund-map");
+  say(f && f.n === 32 && f.rings.length === 32 && f.rings.every(([x, y], i) => Math.abs(x - marks[i].at) < 0.06 && Math.abs(y - (marks[i].p + marks[i].r) / 2) < 0.06) && f.ringed, "fund, map: each quote is a ring under the map too: " + JSON.stringify(f && [f.n, f.rings.length, f.ringed]));
+  say(f && f.said === day(OPEN) + " · 97% of quotes inside · 32 of 48 drawn" && f.title === "32 of 48 two-sided quotes drawn, each from bid to ask" && f.out.length === 0, "fund, map: AND WHERE NOT ALL OF THEM ARE DRAWN THE LINE SAYS HOW MANY: " + JSON.stringify(f && [f.said, f.title, f.out]));
+  await page.context().close();
+};
+
 const mapFacts = (page) => page.evaluate(() => {
   const vm = document.querySelector("#m-volmap .vm"), svg = vm && vm.querySelector(".vm-svg");
   if (!svg) return null;
   const api = window.FlowsUI.volMap.of(vm.parentNode), wk = svg.querySelector(".vm-wk"), t = svg.querySelector(".vm-smile-t"), c = svg.querySelector(".vm-smile-c"), vb = svg.viewBox.baseVal;
   const texts = [...svg.querySelectorAll("text")].map((n) => { const b = n.getBBox(); return [n.childNodes[0].nodeValue, b.x, b.y, b.x + b.width, b.y + b.height, parseFloat(getComputedStyle(n).fontSize)]; });
-  return { d: wk ? wk.getAttribute("d") : null, n: wk ? +wk.dataset.n : 0, width: wk ? getComputedStyle(wk).strokeWidth : null, curve: c ? c.getAttribute("d") : null, said: t ? t.childNodes[0].nodeValue : null, title: t && t.querySelector("title") ? t.querySelector("title").textContent : null,
+  const wo = svg.querySelector(".vm-wo"), all = [...(c ? c.parentNode : svg).children];
+  return { rings: wo ? [...wo.getAttribute("d").matchAll(/M(-?[\d.]+) (-?[\d.]+)a([\d.]+)/g)].map((m) => [+m[1] + +m[3], +m[2]]) : [], ringed: !!wo && getComputedStyle(wo).fill === "none" && !/none|, 0\)$/.test(getComputedStyle(wo).stroke) && all.indexOf(wo) > all.indexOf(c),
+    d: wk ? wk.getAttribute("d") : null, n: wk ? +wk.dataset.n : 0, width: wk ? getComputedStyle(wk).strokeWidth : null, curve: c ? c.getAttribute("d") : null, said: t ? t.childNodes[0].nodeValue : null, title: t && t.querySelector("title") ? t.querySelector("title").textContent : null,
     figs: [...svg.querySelectorAll(".vm-fig")].map((n) => n.textContent), strip: api.layout.strip, rows: api.layout.rows.map((r) => r.smile || null), expiries: api.model.rows.map((r) => r.expiry), read: vm.querySelector(".vm-read").textContent, keys: [...vm.querySelectorAll(".vm-key")].map((k) => k.textContent),
     out: texts.filter((q) => q[1] < -0.5 || q[3] > vb.width + 0.5 || q[2] < -0.5 || q[4] > vb.height + 0.5).map((q) => q[0]), sizes: [...new Set(texts.map((q) => q[5]))], desc: document.getElementById(svg.getAttribute("aria-describedby")).textContent,
     stage: [vm.querySelector(".vm-stage").clientHeight, svg.getBoundingClientRect().height] };
@@ -286,7 +314,7 @@ WORLDS.map = async (say, o) => {
     const i = f.expiries.indexOf(OPEN), marks = segs(f.d.replace(/M(\S+) (\S+)V/g, "M$1,$2V"), "V"), want = f.rows[i].marks;
     say(f.read.startsWith(day(OPEN)) && f.said === day(OPEN) + " · 95% of quotes inside", name + ": UNDER THE MAP STAND THE QUOTES OF THE EXPIRY THE LINE READS, with the share inside in words: " + f.said);
     say(marks.length === want.length && f.n === want.length && marks.length >= 20 && marks.every((m, j) => Math.abs(m.at - want[j][0]) < 0.06 && Math.abs(m.p - want[j][1]) < 0.06 && Math.abs(m.r - want[j][2]) < 0.06) && f.width === "1.5px" && f.curve !== null, name + ": each mark stands where the layout puts it, 1.5 px wide, with the curve through them (" + marks.length + ")");
-    say(/^\d+ of 24 two-sided quotes drawn, each from bid to ask$/.test(f.title || "") && f.keys.includes("each quote, bid to ask") && /one expiry's quotes are drawn from bid to ask/.test(f.desc), name + ": the title, the key and the description say what a mark is");
+    say(/^\d+ of 24 two-sided quotes drawn, each from bid to ask$/.test(f.title || "") && f.keys.includes("quotes, bid to ask") && /one expiry's quotes are drawn from bid to ask/.test(f.desc), name + ": the title, the key and the description say what a mark is");
     say(f.figs.includes("24 · 95%") && f.figs.includes("24"), name + ": the column beside the map counts the same quotes, and claims no share for a withheld curve: " + JSON.stringify(f.figs.filter((q) => /^\d+( · |$)/.test(q))));
     say(f.out.length === 0 && f.sizes.join() === "11", name + ": every label is 11 px and inside the drawing: " + f.out.join(" | "));
     const cell = await page.evaluate((i) => { const c = document.querySelector('#m-volmap .vm-c[data-i="' + i + '"]') || document.querySelectorAll("#m-volmap .vm-band")[i]; const b = c.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, f.expiries.indexOf(SPARE));
@@ -310,13 +338,22 @@ async function judge(names, o = {}) {
   return out;
 }
 const run = (names) => names.filter((n) => !ONLY || ONLY.test(n));
-eq(await judge(run(["rail", "dots", "phone", "design", "tablet", "crowd", "wings", "pocket", "surface", "valley", "map"])), [], "EACH QUOTE IS DRAWN FROM ITS BID TO ITS ASK, with the curve through them and the share inside in words");
+eq(await judge(run(["rail", "dots", "phone", "design", "tablet", "crowd", "wings", "pocket", "surface", "valley", "map", "fund"])), [], "EACH QUOTE IS DRAWN FROM ITS BID TO ITS ASK, with the curve through them and the share inside in words");
 
 const GL = "/assets/js/flows-ticker-glance.js", LN = "/assets/js/flows-lux-name.js", VM = "/assets/js/flows-ticker-volmap.js", CSS = "/assets/css/flows-ticker.css";
 const PLANTS = [
   ["the dots kept beside the quotes", "rail", GL, "      if (!wk.n) for (const [K, v] of row.quotes) if (K >= m.y0", "      for (const [K, v] of row.quotes) if (K >= m.y0"],
   ["a quote drawn from its middle to its ask", "rail", GL, "let p = at(Math.max(b.lo, dm.lo)), r", "let p = at(Math.max((b.lo + b.hi) / 2, dm.lo)), r"],
   ["a tight quote drawn thinner than a mark", "rail", GL, "if (Math.abs(r - p) < WHISKER) {", "if (Math.abs(r - p) < 0) {"],
+  ["a tight quote with no ring", "rail", GL, "if (Math.abs(r - p) < RING.under) rings +=", "if (false) rings +="],
+  ["every quote ringed", "rail", GL, "if (Math.abs(r - p) < RING.under) rings +=", "if (true) rings +="],
+  ["a ring at the bid", "rail", GL, "rings += ringAt(spot(b.K, (p + r) / 2));", "rings += ringAt(spot(b.K, p + 3));"],
+  ["the rings under the curve", "rail", GL, "if (wk.rings) s(\"path\", { d: wk.rings, class: \"ftg-wo\" }, G.rail);", "if (wk.rings) G.rail.prepend(s(\"path\", { d: wk.rings, class: \"ftg-wo\" }, null));"],
+  ["the rings filled in", "rail", CSS, ".ftg-wo { fill: none;", ".ftg-wo { fill: var(--label-1);"],
+  ["the phone's tight quotes with no ring", "phone", GL, "if (wk.rings) s(\"path\", { d: wk.rings, class: \"ftg-wo\" }, sv);", ""],
+  ["the new phone's tight quotes with no ring", "pocket", LN, "if (wk.rings) s(\"path\", { class: \"ftg-wo\", d: wk.rings }, svg);", ""],
+  ["the map's tight quotes with no ring", "fund", VM, "const tight = a - c < GEO.RING_UNDER;", "const tight = false;"],
+  ["the quotes left out not counted", "fund", VM, "q.two !== null && q.kept < q.two && ", "false && "],
   ["the share rounded up", "rail", GL, "F.pct(Math.floor(100 * r.share + 1e-6) / 100, 0) + \" of quotes inside\"", "F.pct(r.share, 0) + \" of quotes inside\""],
   ["a share claimed for a curve that is withheld", "rail", GL, "const insideSaid = (r) => (r.state === \"none\" || !r.slice || !(r.bands || []).length || r.share === null ? null", "const insideSaid = (r) => (!(r.bands || []).length || r.share === null ? null"],
   ["the words set down without looking", "wings", GL, "const free = (a) => shut.every((b) => a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3]);", "const free = () => true;"],
@@ -325,9 +362,9 @@ const PLANTS = [
   ["a delta label printed over the quote on its row", "wings", GL, "(dir > 0 ? Math.max(v, b + 4) : Math.min(v, a - 4))", "v"],
   ["the curve drawn under its quotes", "rail", GL, "if (wk.n) s(\"path\", { d: wk.d, class: \"ftg-wk\", \"data-n\": wk.n }, G.rail);", "if (wk.n) setTimeout(() => G.rail.append(s(\"path\", { d: wk.d, class: \"ftg-wk\", \"data-n\": wk.n }, null)), 0);"],
   ["the quotes three pixels wide", "rail", CSS, ".ftg-wk { fill: none; stroke: var(--label-1); stroke-width: 1.5;", ".ftg-wk { fill: none; stroke: var(--label-1); stroke-width: 3;"],
-  ["the phone's quotes at the wrong strikes", "phone", GL, "(K, a, b) => \"M\" + f1(X(K)) + \",\" + a + \"V\" + b", "(K, a, b) => \"M\" + f1(X(K) + 4) + \",\" + a + \"V\" + b"],
+  ["the phone's quotes at the wrong strikes", "phone", GL, "[(K, a, b) => \"M\" + f1(X(K)) + \",\" + a + \"V\" + b", "[(K, a, b) => \"M\" + f1(X(K) + 4) + \",\" + a + \"V\" + b"],
   ["the phone's share printed over its title", "phone", GL, "{ lines: [said], x: W - PR, y: 10, anchor: \"end\" }", "{ lines: [said], x: PL, y: 10, anchor: \"start\" }"],
-  ["the new phone's smile left with dots", "pocket", LN, "wk = d.quoted(X, Y);", "wk = { n: 0, d: \"\", ends: [] };"],
+  ["the new phone's smile left with dots", "pocket", LN, "wk = d.quoted(X, Y);", "wk = { n: 0, d: \"\", ends: [], rings: \"\" };"],
   ["the new phone's quotes at the wrong strikes", "pocket", LN, "wk = d.quoted(X, Y);", "wk = d.quoted((K) => X(K) + 4, Y);"],
   ["the new drawing's quotes over its curve", "pocket", LN, "if (wk.n) s(\"path\", { class: \"ftg-wk\", d: wk.d, \"data-n\": wk.n }, svg);", "if (wk.n) setTimeout(() => s(\"path\", { class: \"ftg-wk\", d: wk.d, \"data-n\": wk.n }, svg), 0);"],
   ["the Surface view's words set down without looking", "valley", LN, "shut: wk.ends.map(([K, a, b]) => [X(K) - 3, a - 3, X(K) + 3, b + 3]).concat(", "run: [], shut: [].concat("],

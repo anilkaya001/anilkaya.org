@@ -429,6 +429,7 @@
         if (run.length > 1) beam(svg, smooth(run), { tone: "white", w: 1.5, k: 0.45 });
         else if (num(row.atm) !== null) s("path", { class: "ftg-nf", d: "M0 " + f1(Y(row.atm)) + "H" + f1(R) }, svg);
         const shown = ([K, v]) => inside(K) && v >= dom.lo && v <= dom.hi, deltas = (dom.sk ? [[dom.sk.Kp, dom.sk.ivp, "ftg-d25p"], [dom.sk.Kc, dom.sk.ivc, "ftg-d25c"]] : []).filter(shown);
+        if (wk.rings) s("path", { class: "ftg-wo", d: wk.rings }, svg);
         if (!wk.n) for (const [K, v] of row.quotes.filter(shown)) s("circle", { class: "ftg-qd", cx: f1(X(K)), cy: f1(Y(v)), r: 1.8 }, svg);
         for (const [K, v, cls] of deltas) s("circle", { class: cls, cx: f1(X(K)), cy: f1(Y(v)), r: 3.6 }, svg);
         if (d.inside) d.inside(svg, { n: wk.n, head: head && head.getComputedTextLength(), end: R, run, box: [pad + 2, a0 + 1, R - 2, a1 - 2],

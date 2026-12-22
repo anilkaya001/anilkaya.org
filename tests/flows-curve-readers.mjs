@@ -78,9 +78,9 @@ function own(e) {
   return { w: (k) => at(k, 0), w1: (k) => at(k, 1), w2: (k) => at(k, 2), slice, x, sd };
 }
 
-function build(M, id, curve) {
-  const w = FIX.worlds.find((v) => v.id === id), at = WORLD[id], asOfMs = M.closeUtcMs(at.from);
-  const expiries = w.expiries.filter((e) => id !== "SYA104" || e.days < 100).map((e) => ({ expiry: later(at.from, e.days), rows: e.rows.map(([K, type, bid, ask]) => ({ K, type, bid, ask, oi: 500, volume: 100, sym: null, ivSeed: null })) }));
+function build(M, id, curve, stale = null) {
+  const w = FIX.worlds.find((v) => v.id === id), at = WORLD[id], asOfMs = M.closeUtcMs(at.from), dear = (K, v) => (stale && stale.includes(K) ? Math.round(125 * v) / 100 : v);
+  const expiries = w.expiries.filter((e) => id !== "SYA104" || e.days < 100).map((e) => ({ expiry: later(at.from, e.days), rows: e.rows.map(([K, type, bid, ask]) => ({ K, type, bid: dear(K, bid), ask: dear(K, ask), oi: 500, volume: 100, sym: null, ivSeed: null })) }));
   const state = { state: "trending", direction: "bullish", g: 3 };
   const block = M.runCardEngine({ ticker: id, asOfMs, spot: at.spot, rate: { r: 0.04, method: "given", n: 1 }, expiries, facts: [], state, pLaw: null, levels: null, event: at.event ? { date: at.event, sessions: 4 } : null, atr: null, stale: false, curve, fits: true });
   const fits = block.fits;
@@ -177,22 +177,27 @@ function battery(M, B, stopAtFirst = false) {
     rule("A CODE THAT CANNOT BE READ FALLS BACK TO THE SLICE BENEATH IT", broken.every((knots) => { const s = M.sliceFromSummary({ ...e, smile: { ...e.smile, knots } }); return s !== null && s.method === e.smile.base && Math.abs(M.sliceTotalVariance(s, -0.03) - refs[3].slice(-0.03)) < 1e-12; }) && M.sliceFromSummary({ ...e, smile: { ...e.smile, base: undefined } }) === null);
   }
   {
-    let off = 0, worst = 0, many = 0, uneven = 0, bytes = 0;
-    for (const { on } of Object.values(B)) on.stored.expiries.forEach((e, i) => {
-      const got = M.readBands(e.bands), { F, D } = e.forward, rows = on.rows[i].rows, f = on.fits[i], sd = e.smile.atmIv * Math.sqrt(e.T);
+    let off = 0, worst = 0, many = 0, uneven = 0, bytes = 0, lost = 0, kept = 0;
+    const dated = build(M, "SYA103", M.curveChain, [552, 588, 612]);
+    for (const on of [...Object.values(B).map((x) => x.on), dated]) on.stored.expiries.forEach((e, i) => {
+      const got = M.readBands(e.bands), rows = on.rows[i].rows, f = on.fits[i], { F, D } = f.forward, sd = e.smile.atmIv * Math.sqrt(e.T);
       const two = M.prepareQuotes({ F: f.forward.F, D: f.forward.D, T: f.T, rows }).points.filter((p) => p.ivBid > 0 && p.ivAsk > 0 && Math.abs(p.k) <= 4 * sd);
-      const at = got.map((b) => two.findIndex((p) => p.K === b.K)), gaps = at.slice(1).map((v, j) => v - at[j]), step = Math.ceil(two.length / 32);
+      const at = got.map((b) => two.findIndex((p) => p.K === b.K)), gaps = at.slice(1).map((v, j) => v - at[j]), out = two.map((p, j) => (Math.sqrt(M.sliceTotalVariance(f.slice, p.k) / f.T) >= p.ivBid - 1e-9 && Math.sqrt(M.sliceTotalVariance(f.slice, p.k) / f.T) <= p.ivAsk + 1e-9 ? -1 : j)).filter((j) => j >= 0);
       many = Math.max(many, got.length); bytes = Math.max(bytes, JSON.stringify(e.bands).length);
-      if (!got.length || at.includes(-1) || gaps.some((g) => g !== step) || at[0] >= step || at[at.length - 1] <= two.length - 1 - step) uneven++;
-      for (const [j, b] of got.entries()) {
+      if (two.length > 32 && out.length <= 30) { lost += out.length; kept += out.filter((j) => at.includes(j)).length; }
+      if (at.includes(-1) || got.length !== Math.min(32, two.length) || at[0] !== 0 || at[at.length - 1] !== two.length - 1 || gaps.some((g) => g < 1 || g > Math.max(1, Math.ceil((two.length - out.length - 1) / (31 - out.length))))) uneven++;
+      if (on !== dated) for (const [j, b] of got.entries()) {
         const sides = at[j] < 0 ? [] : rows.filter((r) => r.K === b.K && two[at[j]].types.includes(r.type) && r.bid > 0);
         if (!sides.length) { off++; continue; }
-        const mean = (f) => sides.reduce((a, r) => a + volOf(F, b.K, e.T, f(r) / D - Math.max(0, r.type === "P" ? b.K - F : F - b.K)), 0) / sides.length;
+        const mean = (f) => sides.reduce((a, r) => a + volOf(F, b.K, on.fits[i].T, f(r) / D - Math.max(0, r.type === "P" ? b.K - F : F - b.K)), 0) / sides.length;
         worst = Math.max(worst, Math.abs(b.lo - mean((r) => r.bid)), Math.abs(b.hi - mean((r) => r.ask)));
       }
     });
     rule("EACH EXPIRY CARRIES ITS QUOTES: the volatility of the bid and of the ask, to a hundredth of a point", off === 0 && worst < 6e-5);
-    rule("AT MOST THIRTY-TWO OF THEM, EVENLY CHOSEN FROM END TO END, IN UNDER 420 BYTES", many === 32 && uneven === 0 && bytes < 420);
+    rule("ALL OF THEM UP TO THIRTY-TWO, AND PAST THAT THIRTY-TWO EVENLY CHOSEN FROM END TO END, IN UNDER 420 BYTES", many === 32 && uneven === 0 && bytes < 420);
+    rule("AND EVERY QUOTE THE CURVE MISSES IS AMONG THEM, so what the words count can be seen", lost >= 9 && kept === lost);
+    const row = Array.from({ length: 101 }, (_, i) => ({ K: 50 + i, k: Math.log((50 + i) / 100), ivBid: 0.2, ivAsk: 0.21 })), seen = (missed) => M.readBands(M.packBands(row, 1, (p) => missed(p.K - 50))).map((b) => b.K - 50), four = seen((i) => [0, 7, 8, 41].includes(i)), most = seen((i) => i % 2 === 0);
+    rule("WHERE MOST ARE MISSED THE THIRTY-TWO ARE EVENLY CHOSEN AGAIN", [0, 7, 8, 41].every((i) => four.includes(i)) && [four, most].every((l) => l.length === 32 && new Set(l).size === 32 && l.every((i, j) => j === 0 || i > l[j - 1]) && l[31] === 100) && most.every((i, j) => i === Math.round(j * 100 / 31)));
     const code = list[3].bands, bad = [null, "x", {}, { ...code, b: code.b.slice(1) }, { ...code, w: code.w.map((v, i) => (i === 4 ? -1 : v)) }, { ...code, k: code.k.map((v, i) => (i === 4 ? 0 : v)) }, { k: [], b: [], w: [] }, { ...code, b: code.b.map((v, i) => (i === 2 ? null : v)) }];
     const p = (K, ivBid, ivAsk) => ({ K, k: Math.log(K / 100), ivBid, ivAsk }), few = M.readBands(M.packBands([p(95, null, 0.3), p(97.5, 0.21, null), p(100, 0, 0.3), p(102.5, 0.2, 0.25), p(105, 0.3, 0.2), p(900, 0.2, 0.3)], 0.1));
     rule("A QUOTE WITH NO VOLATILITY ON ONE SIDE HAS NO BAND, nor has a crossed one or one past four standard deviations", JSON.stringify(few.map((b) => [b.K, +b.lo.toFixed(4), +b.hi.toFixed(4)])) === "[[102.5,0.2,0.25]]");
@@ -220,9 +225,13 @@ const PLANTS = [
   ["the card stores its time to four places", { [ENGINE]: [["T: input.curve ? roundTo(e.T, 7) : rv(e.T),", "T: rv(e.T),"]] }],
   ["the card rounds the slice further than the curve was fitted to", { [ENGINE]: [["    params: storedParams(slice),\n", "    params: Object.fromEntries(Object.entries(storedParams(slice)).map(([k, v]) => [k, roundTo(v, 6)])),\n"]] }],
   ["the quotes stored with the switch off", { [ENGINE]: [["  const bands = curve ? packBands(", "  const bands = true ? packBands("]] }],
-  ["the ask stored as a level and read as a width", { [BANDS]: [["    out.w.push(Math.round(two[i].ivAsk / BANDS.UNIT) - bid);", "    out.w.push(Math.round(two[i].ivAsk / BANDS.UNIT));"]] }, true],
+  ["the ask stored as a level and read as a width", { [BANDS]: [["    out.w.push(Math.round(p.ivAsk / BANDS.UNIT) - bid);", "    out.w.push(Math.round(p.ivAsk / BANDS.UNIT));"]] }, true],
   ["a quote with no bid given a band", { [BANDS]: [["fin(p.ivBid) && p.ivBid > 0 && ", ""]] }, true],
-  ["the quotes nearest the lowest strike only", { [BANDS]: [["  const every = Math.ceil(two.length / BANDS.MAX), from = ((two.length - 1) % every) >> 1,", "  const every = 1, from = 0;\n  two.length = Math.min(two.length, BANDS.MAX);\n  const"]] }, true],
+  ["the quotes nearest the lowest strike only", { [BANDS]: [["  if (two.length <= BANDS.MAX) return two;\n", "  return two.slice(0, BANDS.MAX);\n"]] }, true],
+  ["the quotes chosen by a whole-number step", { [BANDS]: [["(_, i) => list[Math.round(i * (list.length - 1) / (room - 1))]);", "(_, i) => list[i * Math.ceil(list.length / room)]).filter(Boolean);"]] }, true],
+  ["the missed quotes left to chance", { [BANDS]: [["const out = two.filter(missed);", "const out = [];"]] }, true],
+  ["the engine names no quote its curve misses", { [ENGINE]: [["|| 0), missed) : null;", "|| 0)) : null;"]] }, true],
+  ["the missed quotes put before the others", { [BANDS]: [["BANDS.MAX - out.length)].sort((a, b) => a.k - b.k);", "BANDS.MAX - out.length)];"]] }, true],
   ["the quotes' volatilities rounded to a tenth of a point", { [BANDS]: [["UNIT: 1e-4", "UNIT: 1e-3"]] }, true],
   ["a strike read as the one before it", { [BANDS]: [["out.push({ K: at / BANDS.PLACES,", "out.push({ K: (at - Math.round(k[i] * BANDS.PLACES)) / BANDS.PLACES,"]] }],
   ["a band of negative width drawn", { [BANDS]: [["!(b[i] > 0) || !(w[i] >= 0) || ", "!(b[i] > 0) || "]] }],

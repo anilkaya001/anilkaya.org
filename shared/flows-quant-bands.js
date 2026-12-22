@@ -2,16 +2,25 @@ export const BANDS = Object.freeze({ MAX: 32, REACH: 4, UNIT: 1e-4, PLACES: 1e4 
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 
-export function packBands(points, sd) {
+const spread = (list, room) => Array.from({ length: room }, (_, i) => list[Math.round(i * (list.length - 1) / (room - 1))]);
+
+function chosen(two, missed) {
+  if (two.length <= BANDS.MAX) return two;
+  const out = two.filter(missed);
+  if (out.length > BANDS.MAX - 2) return spread(two, BANDS.MAX);
+  return [...out, ...spread(two.filter((p) => !missed(p)), BANDS.MAX - out.length)].sort((a, b) => a.k - b.k);
+}
+
+export function packBands(points, sd, missed = () => false) {
   const two = (Array.isArray(points) ? points : []).filter((p) => fin(p.K) && fin(p.k) && fin(p.ivBid) && p.ivBid > 0 && fin(p.ivAsk) && p.ivAsk >= p.ivBid && (!(sd > 0) || Math.abs(p.k) <= BANDS.REACH * sd));
   if (!two.length) return null;
-  const every = Math.ceil(two.length / BANDS.MAX), from = ((two.length - 1) % every) >> 1, out = { k: [], b: [], w: [] };
+  const out = { k: [], b: [], w: [] };
   let last = 0;
-  for (let i = from; i < two.length; i += every) {
-    const at = Math.round(two[i].K * BANDS.PLACES), bid = Math.round(two[i].ivBid / BANDS.UNIT);
+  for (const p of chosen(two, missed)) {
+    const at = Math.round(p.K * BANDS.PLACES), bid = Math.round(p.ivBid / BANDS.UNIT);
     out.k.push((at - last) / BANDS.PLACES);
     out.b.push(bid);
-    out.w.push(Math.round(two[i].ivAsk / BANDS.UNIT) - bid);
+    out.w.push(Math.round(p.ivAsk / BANDS.UNIT) - bid);
     last = at;
   }
   return out;
