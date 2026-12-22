@@ -95,7 +95,7 @@ try {
     await w.page.evaluate(() => { window.__flState = { state: "live" }; });
     await settle(w.page, 400);
     const live = await sheetText(w.page);
-    eq(live.now, "Watching flow live", "and a live feed is watched");
+    eq([live.now, live.live], ["Watching flow live, nothing past its bar", null], "and a live feed is watched, said once");
     await w.close();
   }
 

@@ -251,7 +251,7 @@
 .flows-body[data-lux="1"] .flows-rail .rail-count { color: var(--tone, var(--label-3)); font: var(--lx-f-label); font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .fx-side-f { grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 10px 10px 2px; }
 .flows-body[data-lux="1"] .fx-side-f .fx-site { gap: 14px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
-.flows-body[data-lux="1"] .fx-side-f .fx-site a { flex: none; min-height: 24px; border-radius: 0; border-image: none; background: none; box-shadow: none; color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .fx-side-f .fx-site a { flex: none; justify-content: flex-start; min-height: 24px; border-radius: 0; border-image: none; background: none; box-shadow: none; color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .fx-side-f .fx-site a:hover { color: var(--label-1); }
 .flows-body[data-lux="1"] .fx-side-f .fx-site a[aria-current] { display: none; }
 .flows-body[data-lux="1"] .fx-side-f .ff-brand { justify-self: start; min-height: 28px; color: var(--label-3); font: var(--lx-f-label); letter-spacing: 0; }

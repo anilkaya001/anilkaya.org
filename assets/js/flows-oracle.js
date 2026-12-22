@@ -546,7 +546,7 @@
     if (rec.state === "calm") box.append(h("p", { class: lit ? "orc-quiet" : "orc-line" }, CLEAR_TEXT));
     else if (why && rec.state !== "signal") box.append(h("p", { class: "orc-quiet" }, why));
     var usual = rec.context && rec.context.norm;
-    if (!calls.length && usual && usual.winN >= 20 && usual.premiumMedian > 0 && usual.premiumP90 > 0) box.append(h("dl", { class: "orc-usual" },
+    if (!calls.length && rec.state !== "building" && usual && usual.winN >= 20 && usual.premiumMedian > 0 && usual.premiumP90 > 0) box.append(h("dl", { class: "orc-usual" },
       h("div", null, h("dt", null, "A usual flagged window"), h("dd", null, U.F.money(usual.premiumMedian))),
       h("div", null, h("dt", null, "One in ten is above"), h("dd", null, U.F.money(usual.premiumP90))),
       h("div", null, h("dt", null, "Windows counted"), h("dd", null, U.F.num(usual.winN)))));
@@ -587,20 +587,13 @@
     var now = Date.now();
     var msgs = S.msgs.filter(function (m) { return now - m.at <= 60 * MIN; }).sort(function (a, b) { return b.at - a.at; }).slice(0, 6);
     if (msgs.length) { msgs.forEach(function (m) { box.append(msgCard(m)); }); if (S.liveState.quiet > 0) box.append(h("p", { class: "orc-prov" }, "+" + S.liveState.quiet + " more quiet ones")); return box; }
-    if (feedLive() || S.lastFlowAt) {
-      box.append(h("p", { class: "orc-quiet" }, feedLive() ? "Watching live. Nothing has cleared its bar." : "Quiet. The last flow was at " + K.trt(S.lastFlowAt) + "."));
-      return box;
-    }
-    if (fallLive()) {
-      box.append(h("p", { class: "orc-quiet" }, "Watching the Waterfall live. No cluster has turned strong in the last hour."));
-      return box;
-    }
     return null;
   }
 
   function watchText() {
-    if (feedLive()) return "Watching flow live";
-    if (fallLive()) return "Watching the Waterfall live";
+    var still = S.msgs.some(function (m) { return Date.now() - m.at <= 60 * MIN; }) ? "" : ", nothing past its bar";
+    if (feedLive()) return "Watching flow live" + still;
+    if (fallLive()) return "Watching the Waterfall live" + still;
     if (S.lastFlowAt) return "Last flow " + K.trt(S.lastFlowAt);
     var m = U.freshness && typeof U.freshness.market === "function" ? U.freshness.market() : null;
     if (m && !m.open) return "The session is closed";
