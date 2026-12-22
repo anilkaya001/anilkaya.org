@@ -57,7 +57,7 @@
   const U = window.FlowsUI, L = U && U.lux, T = U && U.luxTable;
   if (!L || !T || U.bench) return;
   const { h, s, F, DASH } = U, { beam, point, pathOf, smooth, runs, svgIn, stage, f1 } = L;
-  const PHONE = matchMedia("(max-width: 899.98px)"), WIDE = matchMedia("(min-width: 2000px)");
+  const PHONE = matchMedia("(max-width: 899.98px)"), WIDE = matchMedia("(min-width: 2000px)"), ROOM = matchMedia("(min-width: 1200px)"), roomy = () => ROOM.matches;
   const $ = (id) => document.getElementById(id);
 
   async function json(url) {
@@ -320,5 +320,5 @@
   const upNext = (rows, now) => { const n = rows.find((r) => Date.parse(r.at) > now); return n ? [h("span", null, "Next"), h("b", null, n.name), h("span", null, F.day(n.day) + " " + F.time(n.at))] : null; };
 
   const flow = () => PHONE.matches, few = (n) => (flow() ? n || 12 : undefined);
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, curved: (pts) => curved(pts, f1), $, known, json, views, sheet, shut, more, hang, whole, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, under, headScale, weekday, dated, releases, markets, marketSaid, marketPx, chance, upNext, flow, few, PHONE, WIDE }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, curved: (pts) => curved(pts, f1), $, known, json, views, sheet, shut, more, hang, whole, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, under, roomy, headScale, weekday, dated, releases, markets, marketSaid, marketPx, chance, upNext, flow, few, PHONE, WIDE }) }));
 })();

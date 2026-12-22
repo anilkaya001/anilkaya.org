@@ -260,10 +260,10 @@
     const all = K.pastRows(), whole = K.often(all), ims = all.map((q) => q.im).sort((a, b) => a - b), cut = [0.25, 0.5, 0.75].map((q) => ims[Math.floor(q * ims.length)]), at = (v) => F.pct(v, 1);
     if (!whole || whole.n < 4 * LEAST) return null;
     const by = (key) => { const m = new Map(); for (const q of all) { const k = key(q); if (k) m.set(k, (m.get(k) || []).concat(q)); } return m; };
-    const group = (band, list) => { const own = list.filter(([, q]) => q.length >= LEAST).map(([name, q]) => ({ key: band + name, name, ...K.often(q) })); return own.length > 1 ? [{ band, key: "=" + band }, ...own] : []; };
+    const group = (band, list) => { const own = list.filter(([, q]) => q.length >= LEAST).map(([name, q]) => ({ key: band + name, name, ...K.often(q), each: q.map((x) => x.ratio) })); return own.length > 1 ? [{ band, key: "=" + band }, ...own] : []; };
     const years = [...by((q) => q.d.slice(0, 4))].sort((a, b) => (a[0] < b[0] ? 1 : -1)), sectors = [...by((q) => (q.sec ? SECTOR[q.sec] || q.sec : null))].sort((a, b) => b[1].filter((q) => q.ratio > 1).length / b[1].length - a[1].filter((q) => q.ratio > 1).length / a[1].length);
     const sizes = ["under " + at(cut[0]), at(cut[0]) + " to " + at(cut[1]), at(cut[1]) + " to " + at(cut[2]), "over " + at(cut[2])].map((name, i) => [name, all.filter((q) => cut.filter((c) => q.im >= c).length === i)]);
-    const rows = [{ key: "all", name: "All of them", ...whole, whole: true }, ...group("By implied move", sizes), ...group("By direction", [["Moved up", all.filter((q) => q.v > 0)], ["Moved down", all.filter((q) => q.v < 0)]]), ...group("By year", years), ...group("By sector", sectors)];
+    const rows = [{ key: "all", name: "All of them", ...whole, each: all.map((x) => x.ratio), whole: true }, ...group("By implied move", sizes), ...group("By direction", [["Moved up", all.filter((q) => q.v > 0)], ["Moved down", all.filter((q) => q.v < 0)]]), ...group("By year", years), ...group("By sector", sectors)];
     return { rows, whole, told: rows.filter((r) => known(r.p) && !r.whole && (r.lo > whole.p || r.hi < whole.p)).length, of: rows.filter((r) => known(r.p) && !r.whole).length };
   }
   const splitSaid = (r) => (r.band ? r.band : r.name + ": " + r.k + " of " + r.n + " moved more than implied; 95% interval " + F.pct(r.lo, 0) + " to " + F.pct(r.hi, 0) + ", counted by " + r.names + " names");
@@ -279,6 +279,14 @@
         { k: "s", t: "Group", l: true, min: 116, w: "minmax(116px, 0.5fr)", f: (n, r) => put(n, r.name) },
         { k: "n", t: "Reports", min: 48, f: (n, r) => put(n, F.int(r.n)) },
         { k: "p", t: "Beat it", min: 44, f: (n, r) => put(n, F.pct(r.p, 0)) },
+        { k: "e", t: "Each report; the line is 1\u00d7", said: "Each past move over what was implied, from a tenth to four times", min: 190, w: "minmax(190px, 1.15fr)", f(n, r, c) {
+          box(n, c.w, c.h, [c.w, c.h, r.key, r.n, r.k].join("|"), (svg) => {
+            const X = (v) => 2 + Math.log(clamp(v, 0.1, 4) / 0.1) / Math.log(40) * (c.w - 4), y = f1(c.h / 2 - 6), draw = (list) => list.map((v) => `M${f1(X(v))} ${y}v12`).join("");
+            s("path", { class: "ev-each", d: draw(r.each.filter((v) => !(v > 1))) }, svg);
+            s("path", { class: "ev-each is-past", d: draw(r.each.filter((v) => v > 1)) }, svg);
+            s("path", { class: "lx-ref", d: `M${Math.round(X(1)) + 0.5} 0V${c.h}` }, svg);
+          });
+        } },
         { k: "g", t: "95% interval; the line is all of them", min: 150, w: "minmax(150px, 1fr)", f(n, r, c) {
           why(n, splitSaid(r));
           box(n, c.w, c.h, [c.w, c.h, r.lo, r.hi, r.p, cutAt.whole.p].join("|"), (svg) => {
@@ -465,7 +473,7 @@
     listOf("evFda", "FDA dates", rows, { key: (r) => r.key, cols: fdaCols, href: openName, said: fdaSaid, axis: fdaAxis, phone: 12, host: fdaHost });
     L.stage(due, drawDue);
     $("evFda").evNote = "windows as the feed states them";
-    B.rest($("evFdaM"), B.flow() ? "up: company value" : "up: company value; light: a named day; line: a stated window" + (known(f.noOptions) && f.noOptions ? MID + f.noOptions + " names without options left out" : ""));
+    B.rest($("evFdaM"), !B.roomy() ? "up: company value" : "up: company value; light: a named day; line: a stated window" + (known(f.noOptions) && f.noOptions ? MID + f.noOptions + " names without options left out" : ""));
   }
 
   const EVENT_WAIT = "The first event-risk read lands after tonight's run.", EVENT_BAD = "This part could not be read just now.";

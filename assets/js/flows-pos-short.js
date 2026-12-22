@@ -69,7 +69,7 @@
     field.setAttribute("aria-label", "Fails against volume: the " + rows.length + " names with the largest share of a day. " + failSaid(rows[0]) + ". Arrow keys go through them.");
     L.stage(field, drawField);
     kin.set(bySector());
-    B.rest($("poFtM"), B.flow() ? "dollars across, share of a day up" : "across: dollars failed; up: share of an average day; the " + rows.length + " largest of " + F.int(S.P.shorts.ftd.names));
+    B.rest($("poFtM"), !B.roomy() ? "dollars across, share of a day up" : "across: dollars failed; up: share of an average day; the " + rows.length + " largest of " + F.int(S.P.shorts.ftd.names));
   }
 
   const failCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [

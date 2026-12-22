@@ -197,7 +197,7 @@
     }
     L.stage(plot, drawContracts(set));
     const days = [...new Set(set.flatMap((c) => c.pts.map((p) => p[3])).filter(Boolean))].sort();
-    B.rest($("mcCtrM"), "settled " + [...new Set([days[0], days[days.length - 1]])].map((d) => F.day(d)).join(" to ") + MID + "against the first");
+    B.rest($("mcCtrM"), "settled " + [...new Set([days[0], days[days.length - 1]])].map((d) => F.day(d)).join(" to ") + (B.roomy() || B.flow() ? MID + "against the first" : ""));
   }
 
   let prints = null;
@@ -234,7 +234,7 @@
       prints = T.table(host, { label: "Large futures prints by contract", key: (r) => r.k, get scroll() { return B.flow(); }, get fill() { return B.flow() ? null : [24, 32]; }, cols: printCols, fit: (shown, n) => { all.textContent = shown < n ? "+" + (n - shown) + " more" : "All"; } });
     }
     prints.set(rows);
-    B.rest($("mcPrnM"), lg.window ? [...new Set(lg.window.map((t) => F.day(F.trtDay(t))))].join(" to ") : "");
+    B.rest($("mcPrnM"), lg.window ? [...new Set(lg.window.map((t) => F.day(F.trtDay(t))))].slice(B.roomy() || B.flow() ? 0 : -1).join(" to ") : "");
   }
 
   function interval(get, o) {

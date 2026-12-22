@@ -216,6 +216,8 @@
 .flows-body[data-lux="1"] .ev-one { stroke: var(--label-3); stroke-width: 1; stroke-dasharray: 2 2; fill: none; }
 .flows-body[data-lux="1"] .ev-line { stroke: var(--label-3); stroke-width: 1.1; fill: none; }
 .flows-body[data-lux="1"] .ev-line.is-on { stroke: var(--white); }
+.flows-body[data-lux="1"] .ev-each { fill: none; stroke: var(--label-3); stroke-width: 1; stroke-opacity: 0.6; }
+.flows-body[data-lux="1"] .ev-each.is-past { stroke: var(--label-1); stroke-opacity: 0.85; }
 .flows-body[data-lux="1"] .ev-due { flex: none; height: 236px; margin-bottom: 8px; }
 .flows-body[data-lux="1"] .ev-due-l { flex: 1; min-height: 0; }
 .flows-body[data-lux="1"] .ev-due-w { fill: none; stroke: var(--label-3); stroke-width: 1; stroke-opacity: 0.7; }

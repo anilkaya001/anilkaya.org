@@ -220,7 +220,7 @@
     slide.setAttribute("aria-valuetext", F.day(D.days[k]));
     when.textContent = F.day(D.days[k]);
     const p = rows.find((r) => r.t === S.pick);
-    B.rest(read, p ? rowSaid(p) + "; the line is its last eight weeks" : B.flow() ? "dust: every session since " + F.day(D.days[D.warm]) + MID + "hollow: not certain" : "tails are two weeks" + MID + "hollow where the windows disagree" + MID + "dust: every fund, each session since " + F.day(D.days[D.warm]));
+    B.rest(read, p ? rowSaid(p) + "; the line is its last eight weeks" : !ROOM.matches ? "dust: every session since " + F.day(D.days[D.warm]) + MID + "hollow: not certain" : "tails are two weeks" + MID + "hollow where the windows disagree" + MID + "dust: every fund, each session since " + F.day(D.days[D.warm]));
     if (!bands) bands = T.table($("rtBaB"), { label: "Each fund's gap from its own norm", key: (r) => r.key, get fill() { return B.flow() ? null : [28, 120]; }, sorts: true, cols, get scroll() { return B.flow(); }, said: (r) => (r.none ? r.t + ": " + r.none : rowSaid(r)), href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), on: (r) => r.t === S.pick, pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey || r.none) return false; choose(S.pick === r.t ? null : r.t, false); return true; }, fit: () => axis($("rtBaB")) });
     bands.set(rows.concat((D.absent || []).map((a) => ({ t: a.t, name: a.group, key: a.t, none: a.say || "Not stored." }))));
     B.rest($("rtBaM"), !ROOM.matches ? "one scale, since " + F.day(D.days[D.warm]) : (flows() ? "typical days of premium, " : "price against the others, ") + F.day(D.days[D.warm]) + " to " + F.day(D.days[n - 1]) + ", one scale");

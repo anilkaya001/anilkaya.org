@@ -278,6 +278,8 @@ async function split(o, w = W) {
   const want = (own) => { const g = oftenOf(own.map((x) => [x.t, x.q])); return [String(g.n), pct(g.k / g.n, 0), `${g.k} of ${g.n} moved more than implied; 95% interval ${pct(g.lo, 0)} to ${pct(g.hi, 0)}, counted by ${g.names} names`]; };
   const got = (name) => { const r = rows.find((q) => q.s && q.s.text === name); return r ? [r.n.text, r.p.text, r.g.title.replace(name + ": ", "")] : null; };
   bad.is(got("All of them"), want(all), "every past report is counted once, with an interval that knows a name's reports are not independent");
+  const each = await o.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#evSplB .lx-tb .lx-tr")].map((r) => [r.querySelector('[data-k="s"]').textContent, [...r.querySelectorAll(".ev-each")].map((p) => ((p.getAttribute("d") || "").match(/M/g) || []).length)])));
+  bad.is(rows.filter((r) => r.s && !r.band).map((r) => each[r.s.text]), rows.filter((r) => r.s && !r.band).map((r) => { const k = Number(/^(\d+) of/.exec(r.g.title.split(": ")[1])[1]); return [Number(r.n.text) - k, k]; }), "each group draws every one of its reports, those past the implied move apart");
   bad.is([got("Moved up"), got("Moved down")], [want(all.filter((x) => x.v > 0)), want(all.filter((x) => x.v < 0))], "the ups and the downs");
   for (const y of new Set(all.map((x) => x.d.slice(0, 4)))) { const own = all.filter((x) => x.d.startsWith(y)); if (own.length >= 24 && got(y)) bad.is(got(y), want(own), y + "'s own reports"); }
   const at = rows.findIndex((r) => r.band === "By implied move"), sizes = rows.slice(at + 1, at + 5), sum = (f) => sizes.reduce((a, r) => a + f(r), 0);
@@ -359,10 +361,10 @@ if (!process.env.PLANTS_ONLY) {
   await o.close();
 }
 
-async function resized(o, w = W) { await o.page.setViewportSize({ width: 1900, height: 1000 }); await o.page.waitForTimeout(300); await still(o.page); return reports(o, w); }
+async function resized(o, w = W) { await o.page.setViewportSize({ width: 1400, height: 1000 }); await o.page.waitForTimeout(300); await still(o.page); return reports(o, w); }
 const HOLD = {
   resized: [{}, "reports", resized], odds: [{ odds: true }, "ahead", odds], horizon: [{}, "ahead", horizon], agenda: [{}, "ahead", agenda], answers: [{}, "ahead", answers],
-  reports: [{}, "reports", reports], single: [{}, "reports", single], reaction: [{}, "reaction", reaction], after: [{}, "reaction", after], split: [{ size: "w" }, "reaction", split], rest: [{}, "more", rest], flows: [{ size: "w" }, "more", flows],
+  reports: [{}, "reports", reports], single: [{}, "reports", single], reaction: [{}, "reaction", reaction], after: [{ size: [1440, 1200] }, "reaction", after], split: [{ size: "w" }, "reaction", split], rest: [{}, "more", rest], flows: [{ size: "w" }, "more", flows],
 };
 async function judged([opts, view, judge], patch = {}, extra = {}) {
   const world = extra.world || opts.world || W, o = await openEvents(browser, { ...opts, ...extra, world, patch, hash: extra.hash || opts.hash || (view === "ahead" ? "" : "#view=" + view) });
@@ -649,7 +651,8 @@ const PLANTS = [
   ["two readings of one release on two rows", HOLD.agenda, { [HELP]: [['name = tidy(String(r.event).replace(RATE, ""))', "name = tidy(String(r.event))"]] }],
   ["an unpriced report printed as zero", HOLD.agenda, { [PAGE]: [["(r.priced !== null ? both(r.priced, 1) : r.past !== null", "(true ? both(r.priced ?? 0, 1) : r.past !== null"]] }],
   ["a past move printed as the priced one", HOLD.agenda, { [PAGE]: [['"past " + F.pct(r.past, 1)', "both(r.past, 1)"]] }],
-  ["a group's share over every report", HOLD.split, { [VIEWS]: [["{ key: band + name, name, ...K.often(q) }", "{ key: band + name, name, ...K.often(q), p: K.often(q).k / whole.n }"]] }],
+  ["a group's share over every report", HOLD.split, { [VIEWS]: [["...K.often(q), each: q.map((x) => x.ratio) }", "...K.often(q), p: K.often(q).k / whole.n, each: q.map((x) => x.ratio) }"]] }],
+  ["a report at its implied move or under drawn as past it", HOLD.split, { [VIEWS]: [["draw(r.each.filter((v) => v > 1))", "draw(r.each.filter((v) => v > 0.8))"]] }],
   ["ups counted as downs", HOLD.split, { [VIEWS]: [['["Moved up", all.filter((q) => q.v > 0)]', '["Moved up", all.filter((q) => q.v < 0)]']] }],
   ["a past move drawn without its sign", HOLD.agenda, { [PAGE]: [["d: `M${f1(X(m))} ${f1(y - tall + 1)}V${f1(y + tall - 1)}`", "d: `M${f1(X(Math.abs(m)))} ${f1(y - tall + 1)}V${f1(y + tall - 1)}`"]] }],
   ["the bracket drawn at half its size", HOLD.agenda, { [PAGE]: [["M${f1(X(-d.im) + 3)}", "M${f1(X(-d.im / 2) + 3)}"]] }],

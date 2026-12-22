@@ -252,6 +252,13 @@ eq(await judged(HOLD.economy, {}, { payload: old }), [], "a series last read yea
 eq(await judged(HOLD.economy, {}, { payload: points }), [], "a rate changes in points");
 eq(await judged(HOLD.markets, {}, { payload: cut }), [], "a contract stored with a two-digit year is written in full");
 eq(await judged(HOLD.seasons, {}, { payload: few }), [], "a fund with too few years shows no share");
+async function told(o) {
+  const bad = new Bad(), rows = (await tableOf(o.page, "#mcSeaB")).map((r) => r.t.parts.filter(Boolean));
+  bad.that(rows.length > 9 && rows.every((r) => r.length === 2 && r[1] !== r[0]), "each fund's name stands under its ticker: " + JSON.stringify(rows.filter((r) => r.length !== 2).slice(0, 3)));
+  bad.is(await o.page.evaluate(() => [...document.querySelectorAll("#mcSeaB .lx-tb .lx-tr")].every((r) => { const a = r.querySelector(".lx-tk").getBoundingClientRect(), b = r.querySelector(".lx-tf").getBoundingClientRect(), q = r.getBoundingClientRect(); return b.top >= a.bottom - 1 && b.bottom <= q.bottom && Math.abs(a.left - b.left) < 1; })), true, "in the row, on one edge with it");
+  return bad.list;
+}
+eq(await judged([{ size: "m" }, "odds", told]), [], "a phone names each fund");
 
 async function tabsHold(o) {
   const bad = new Bad(), { page } = o, at = () => page.evaluate(() => ({ on: document.querySelector('#mcTabs [aria-selected="true"]').dataset.v, focus: document.activeElement.dataset.v || null, hash: location.hash }));
@@ -402,6 +409,7 @@ const PLANTS = [
   ["the zone named Eastern", HOLD.calendar, { [UI]: [['(zone === false ? "" : " TRT")', '(zone === false ? "" : " ET")']] }],
   ["a release an hour off", HOLD.calendar, { [PAGE]: [['f: (n, r) => put(n, F.time(r.at, false)) },', 'f: (n, r) => put(n, F.time(Date.parse(r.at) - 36e5, false)) },']] }],
   ["two readings of one release on two rows", HOLD.calendar, { [HELP]: [['name = tidy(String(r.event).replace(RATE, ""))', "name = tidy(String(r.event))"]] }],
+  ["a phone's funds by ticker alone", [{ size: "m" }, "odds", told], { [HELP]: [["n.classList.add(\"is-over\"); T.cell.name(o).f(n, r, c);", "T.cell.name({ ...o, firm: false }).f(n, r, c);"]] }],
   ["the dollar's gain told as the other currency's", HOLD.markets, { [PAGE]: [["\"the dollar\" + went(r) + \" on \" + SAID[r.k].replace(\"Swiss \", \"\")", "SAID[r.k] + went(r)"]] }],
   ["a loss told as a gain", HOLD.markets, { [PAGE]: [["(r.q1 < 0 ? \" lost \" : \" gained \")", "(r.q1 < 1 ? \" gained \" : \" lost \")"]] }],
   ["a sentence about the yen when the euro moved most", HOLD.answer, { [PAGE]: [["Math.abs(y.z) - Math.abs(x.z))[0]", "Math.abs(x.z) - Math.abs(y.z))[0]"]] }],
