@@ -434,7 +434,11 @@ try {
       need(before.shown < 12 && before.foot.startsWith("Showing "), "the narrow foot is cut and carries the count line two lines tall: " + before.foot.slice(0, 50));
       await r.page.setViewportSize({ width: 1440, height: hi });
       await settled(r.page, SHOWN);
-      const after = (await cutRead(r.page)).vol;
+      let after = (await cutRead(r.page)).vol;
+      for (let i = 0; i < 40 && after.shown !== 12; i++) {
+        await r.page.waitForTimeout(100);
+        after = (await cutRead(r.page)).vol;
+      }
       need(after.shown === 12 && !after.foot.includes("Showing"), "a resize to the least height that holds every row shows every row, measured with the plain foot: " + after.shown + " of 12, " + after.foot.slice(0, 50));
       await r.ctx.close();
     }
