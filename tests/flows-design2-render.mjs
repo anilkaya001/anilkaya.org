@@ -270,6 +270,7 @@ const UNCLIPPED = (await buildGlass()).report.unclipped;
 const FORCE = (tier) => ({ tier, owner1: G2W.TIER1_OWNER, owner2: G2W.TIER2_OWNER, flip: G2W.TIER2_FLIP, drop: G2W.TIER2_DROP });
 
 const told = new Map();
+const missed = [];
 const tellAll = (faults, at) => { for (const fault of faults) { if (!told.has(fault)) told.set(fault, new Set()); told.get(fault).add(at); } };
 
 async function curves(page) {
@@ -281,6 +282,7 @@ async function curves(page) {
     if (!got.linked) bad.push(`tier ${tier}: the generated sheet is not on the page`);
     rounded += got.rounded;
     for (const rec of got.records) for (const fault of G2W.judge(rec, tier)) bad.push(`tier ${tier}: ${fault}`);
+    if (tier === 2) for (const rec of got.records) if (/^shape\(/.test(rec.clip)) soft.paths.set(rec.name, (soft.paths.get(rec.name) || 0) + rec.n);
     if (tier === 2) for (const fault of await page.evaluate(G2W.spill)) bad.push(`tier 2: ${fault}`);
   }
   await page.evaluate(G2W.forceTier, FORCE(1));
@@ -363,7 +365,7 @@ async function judge(page, spec, width, errors, { contrast = true, focus = true,
 const browser = await launch();
 const started = Date.now();
 const failures = [];
-const soft = { cut: 0, under44: 0, marks: 0, tabs: 0, rounded: 0, rings: 0, ringsClipped: 0, pinned: 0 };
+const soft = { cut: 0, under44: 0, marks: 0, tabs: 0, rounded: 0, rings: 0, ringsClipped: 0, pinned: 0, paths: new Map() };
 const CURVED = [1440, 390];
 let swept = 0;
 try {
@@ -394,7 +396,7 @@ try {
     }
   };
   await Promise.all(Array.from({ length: JOBS }, worker));
-  console.log(`    swept ${swept}; ${soft.rounded} rounded boxes, ${soft.pinned} beside the pinned rail; rings: ${soft.rings} read, ${soft.ringsClipped} clipped; glass: ${glassSeen.rimmed} rims and ${glassSeen.lensed} lenses read`);
+  console.log(`    swept ${swept}; ${soft.rounded} rounded boxes, ${soft.pinned} beside the pinned rail; rings: ${soft.rings} read, ${soft.ringsClipped} clipped; glass: ${glassSeen.rimmed} rims and ${glassSeen.lensed} lenses read; cut to a path: ${[...soft.paths].map(([name, n]) => name + " " + n).join(", ") || "nothing"}`);
   if (failures.length) {
     for (const line of failures) console.log("  " + line.slice(0, 900));
     for (const [fault, at] of [...told].sort((a, b) => b[1].size - a[1].size)) console.log(`  ${at.size} at ${[...at].slice(0, 4).join(", ")}: ${fault}`);
@@ -402,8 +404,9 @@ try {
   eq(failures, [], "WITH THE SWITCH ON, EVERY FLOWS PAGE AT 1440x820, 1024x768 AND 390x844: the body is marked, one h1, no horizontal scroll, no page scroll on a one-screen page, no text cut by a clipping ancestor, every target at least 24px or reachable over 24px, no page error, text at 4.5:1 over its own pixels, and a visible focus ring on every sampled control; then every further tab of the page's first tab list is pressed and held to the same layout checks. AT 1440x820 AND 390x844, IN EVERY ONE OF THOSE STATES, EVERY VISIBLE ELEMENT WITH A RADIUS CARRIES THE REGISTERED CURVE: natively its role's superellipse on a corner box of 1.3 radii, and, with corner-shape dropped by an injected rule, the generated path of the same curve for its size, control point for control point; a full circle stays a circle; nothing the design left square is rounded; and no clipped element keeps a part outside its box");
   if (!ONLY) ok(swept >= ALL.length * VIEWPORTS.length, `every page was swept at every viewport (${swept})`);
   if (!ONLY) ok(soft.rounded > 9500, `the curve check read ${soft.rounded} rounded elements across both tiers, the rail at rest and so not among them; the new pages draw about 10,500, where the old ones drew a box round every chip`);
+  if (!ONLY) ok(soft.paths.size > 0 && [...soft.paths.keys()].every((name) => /\.nn-calc\b/.test(name)), `IN THE PATH TIER THE ONE BOX STILL CUT TO A PATH IS THE NEURON'S TILE, whose radius is a share of its own size: every other corner is the design's own arc or an older one under the floor (${[...soft.paths.keys()].join(", ") || "none was cut"})`);
   if (!ONLY) ok(soft.pinned > 40, `and with the rail pinned on a board its rounded boxes were read in both tiers too (${soft.pinned} on that page)`);
-  if (!ONLY) ok(glassSeen.rimmed > 640 && glassSeen.lensed > 100, `IN EVERY ONE OF THOSE STATES EVERY GLASS SURFACE WAS READ: ${glassSeen.rimmed} rims, each the registered one for its material and radius and none on a box smaller than two of its tiles, ${glassSeen.lensed} lenses, each a registered one for its radius, and no pane, knob, chrome or float of a registered radius left without its rim`);
+  if (!ONLY) ok(glassSeen.rimmed > 640 && glassSeen.lensed > 100, `IN EVERY ONE OF THOSE STATES EVERY GLASS SURFACE WAS READ: ${glassSeen.rimmed} rims, where the new pages lay about 700 because a pane no longer stands inside a pane, each the registered one for its material and radius and none on a box smaller than two of its tiles, ${glassSeen.lensed} lenses, each a registered one for its radius, and no pane, knob, chrome or float of a registered radius left without its rim`);
   if (!ONLY) ok(soft.rings > 1200 && soft.ringsClipped === 0, `IN THE PATH TIER ${soft.rings} FOCUSED CONTROLS WERE READ: the new pages cut none of them to a path (${soft.ringsClipped}), and every one keeps the ring offset it has natively`);
 
   if (!ONLY || ONLY.test("planted")) {
@@ -414,13 +417,13 @@ try {
     const wrong = [
       ["the page is served without the switch's attribute", board, VIEWPORTS[0], (html) => html.replace(' data-design="2"', ""), /data-design/],
       ["a second h1", board, VIEWPORTS[0], (html) => html.replace("<h1 ", "<h1>Boards</h1><h1 "), /h1 elements/],
-      ["a document wider than the phone", doc, VIEWPORTS[2], (html) => planted(html, `${P} .fx-doc { width: 640px; max-width: none; }`), /horizontal scroll/],
+      ["a document wider than the phone", doc, VIEWPORTS[2], (html) => planted(html, `${P} .fx-doc[data-doc][id] { width: 640px; max-width: none; }`), /horizontal scroll/],
       ["a one-screen page that grows past the viewport", board, VIEWPORTS[0], (html) => planted(html, `${P}[data-flows-page="long"] .flows-main { height: auto; overflow: visible; } ${P} .ui-card.bd-list { min-height: 1400px; }`), /page scroll/],
       ["board rows shorter than their own text", board, VIEWPORTS[0], (html) => planted(html, `${P} .bd-body .lx-tb > .lx-tr { height: 9px; min-height: 0; overflow: hidden; }`), /clipped/],
       ["a stat strip taller than its pane allows", board, VIEWPORTS[2], (html) => planted(html, `${P} .bd-facts { height: 30px; overflow: hidden; } ${P} .bd-fact { min-height: 60px; align-items: flex-end; }`), /clipped/],
       ["a view switch 14px tall", board, VIEWPORTS[0], (html) => planted(html, `${P} .bd-tabs { padding: 0; } ${P}[data-lux] .bd-tabs > a { min-height: 0; height: 14px; padding: 0 4px; font-size: 9px; } ${P} .bd-tabs > a::after { content: none; }`), /targets under 24px/],
       ["muted text at a fifth of full ink", board, VIEWPORTS[0], (html) => planted(html, `${P} { --label-2: var(--label-4); --label-3: var(--label-4); }`), /contrast under 4.5:1/],
-      ["a bright pane under white text", board, VIEWPORTS[0], (html) => planted(html, `${P} { --d2-pane: var(--label-2); }`), /contrast under 4.5:1/],
+      ["a bright pane under white text", board, VIEWPORTS[0], (html) => planted(html, `${P}[data-lux] { --d2-pane: var(--label-2); --lx-pane: var(--label-2); }`), /contrast under 4.5:1/],
       ["the view switch draws no focus ring", board, VIEWPORTS[0], (html) => planted(html, `${P}[data-lux] .bd-tabs > a:focus-visible { outline: 0; box-shadow: none; }`), /no visible focus ring/],
       ["no control draws a focus ring", board, VIEWPORTS[2], (html) => planted(html, `${P} :focus-visible, ${P} .bd-find:focus-within { outline: 0 !important; box-shadow: none !important; }`), /no visible focus ring/],
       ["a line of readings shorter than its text on a Market view that is not the first", market, VIEWPORTS[0], (html) => planted(html, `${P} .mk-facts { height: 7px; }`), /^tab ".*clipped/, { contrast: false, focus: false, tabs: true }],
@@ -431,11 +434,13 @@ try {
       const handle = await open(browser, spec, size, html);
       try {
         const { bad } = await judge(handle.page, spec, size[0], handle.errors, opts);
-        ok(bad.some((b) => want.test(b)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.join(" ;; ").slice(0, 200) || "nothing was reported"})`);
+        checks++;
+        if (!bad.some((b) => want.test(b))) missed.push(`${title}: ${bad.join(" ;; ").slice(0, 300) || "nothing was reported"}`);
       } finally {
         await handle.ctx.close();
       }
     }
+    eq(missed.splice(0), [], "EVERY PLANTED WRONG PAGE FAILS THE SWEEP FOR ITS OWN FAULT");
   }
 
   const board = ALL.find((s) => s.id === "long");
@@ -558,7 +563,7 @@ try {
           }
         }
         eq(bad, [], `${name} ${version}, WHICH TAKES THE PATH TIER BY ITSELF, EVERY FLOWS PAGE AT 1440x820: every corner the design states is the plain arc of 14, 8 or 6 px, every older one is clipped to the generated path of its curve, control point for control point as that engine computes it, or sits under the floor on its hugging arc within ${G2W.ARC_LINE} px of the native outline; a full circle stays a circle; no clipped element keeps a part outside its box`);
-        ok(pages >= ALL.length - 1 && rounded > 1500, `${name}: ${pages} pages, ${rounded} rounded elements and ${clipped} clipped ones were read in it`);
+        ok(pages >= ALL.length - 1 && rounded > 1500 && clipped > 0, `${name}: ${pages} pages, ${rounded} rounded elements and ${clipped} clipped ones were read in it, the last of them the Neuron's tile`);
         const found = await silhouettes(VIEWPORTS[0], null, other);
         eq(found.filter((f) => f.missing).map((f) => f.kind), [], `${name}: the board shows a pane and a button, and a name's page a pill, to measure`);
         for (const f of found) {
@@ -601,7 +606,8 @@ try {
           await handle.page.waitForTimeout(700);
         }
         const c = await curves(handle.page);
-        ok(c.bad.some((b) => want.test(b)), `PLANTED WRONG BUILD FAILS: ${title} (${c.bad.slice(0, 2).join(" ;; ").slice(0, 220) || "nothing was reported"})`);
+        checks++;
+        if (!c.bad.some((b) => want.test(b))) missed.push(`${title}: ${c.bad.slice(0, 2).join(" ;; ").slice(0, 300) || "nothing was reported"}`);
       } finally {
         await handle.ctx.close();
       }
@@ -615,7 +621,8 @@ try {
       try {
         await handle.page.keyboard.press("Tab");
         const rings = await ringsOf(handle.page);
-        ok(rings.faults.some((f) => want.test(f)), `PLANTED WRONG BUILD FAILS: ${title} (${rings.faults.slice(0, 2).join(" ;; ").slice(0, 220) || "nothing was reported"})`);
+        checks++;
+        if (!rings.faults.some((f) => want.test(f))) missed.push(`${title}: ${rings.faults.slice(0, 2).join(" ;; ").slice(0, 300) || "nothing was reported"}`);
       } finally {
         await handle.ctx.close();
       }
@@ -625,8 +632,10 @@ try {
       ["the silhouette of the squircle superellipse(2)", native((t) => swap(t, "corner-shape: superellipse(1.6);", "corner-shape: superellipse(2.0);")), 0.5],
     ]) {
       const pane = (await silhouettes(VIEWPORTS[0], patch, null, [[board, ["pane"]]])).find((f) => f.tier === 1 && f.kind === "pane");
-      ok(pane && pane.worst > floor, `PLANTED WRONG BUILD FAILS: ${title} is ${pane ? pane.worst.toFixed(2) : "?"} px from the registered curve at the pane`);
+      checks++;
+      if (!(pane && pane.worst > floor)) missed.push(`${title}: ${pane ? pane.worst.toFixed(2) : "?"} px from the registered curve at the pane`);
     }
+    eq(missed.splice(0), [], "EVERY PLANTED WRONG CURVE, RING AND SILHOUETTE FAILS FOR ITS OWN FAULT");
   }
 } finally {
   await browser.close();
