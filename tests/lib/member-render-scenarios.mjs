@@ -1487,9 +1487,6 @@ export const SCENARIOS = {
         eq(targets, [], kind + ": every target on a coarse pointer is at least 44 px");
       });
     }
-    await using(b, "watch", { state: W.fakeMe({ universe: UNI }), w: 390, h: 844, mobile: true }, async (p) => {
-      eq(await p.page.evaluate(() => Math.round(document.querySelector(".fm-act").getBoundingClientRect().height) >= 44), true, "the Watch action is at least 44 px high on a coarse pointer");
-    });
     await using(b, "moves", { state: W.fakeMe({ universe: UNI }), exportOpen: true, w: 390, h: 844, mobile: true }, async (p) => {
       eq(await p.page.evaluate(() => matchMedia("(any-pointer: coarse)").matches), true, "the phone reports a coarse pointer to any-pointer too");
       await p.page.click("details[data-member-export] > summary");

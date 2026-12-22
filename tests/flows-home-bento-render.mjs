@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as PAGES from "../shared/flows-pages.js";
 import { launch } from "./lib/browser.mjs";
 import { openHome } from "./lib/home-fixtures.mjs";
@@ -32,7 +33,7 @@ const ORDER = ["hmHero", "hmKpis", "hmVerdict", "hmNews", "hmNet", "hmBull", "hm
 const SIZES = [[1672, 941], [1920, 1080], [2560, 1440]];
 const TOL = 0.01;
 const EDGES = ["left", "top", "right", "bottom"];
-const D2 = "/assets/css/flows-d2.css";
+const HOME = "/assets/css/flows-lux-home.css", PAINT = "/assets/js/flows-lux-home.js";
 
 const settle = async (page) => {
   await page.waitForFunction(() => Boolean(document.getElementById("hmStage") && document.getElementById("hmStage").dataset.fit), null, { timeout: 15000 });
@@ -83,6 +84,11 @@ if (on("static")) {
   eq(["hmKpiBias", "hmKpiBreadth", "hmKpiPc"].map((id) => page.split(` id="${id}"`).length - 1), [1, 1, 1], "three reading tiles, each once");
   ok(page.includes('<h1 id="fxTitle">') && page.indexOf('<h1 id="fxTitle">') < page.indexOf('id="flowsMain"'), "the page title is in the top bar");
   eq(page.split("<h1").length - 1, 1, "one h1");
+  const at2 = (iso, summary = null) => String(PAGES.overviewPage({ username: "test", summary, net: true, design: true, now: Date.parse(iso) }));
+  for (const [iso, word] of [["2026-12-21T18:00:00Z", "Today"], ["2026-12-21T22:30:00Z", "Today"], ["2026-12-21T12:00:00Z", "Last session"], ["2026-12-20T18:00:00Z", "Last session"], ["2026-11-26T18:00:00Z", "Last session"], ["2026-11-27T17:59:00Z", "Today"]])
+    ok(at2(iso).includes(`<h1 id="fxTitle">${word}</h1>`), `at ${iso} the served title says ${word}, the word the page will keep`);
+  const said = at2("2026-12-21T22:30:00Z", { text: "The 2026-12-18 session scored 151 names. The largest window expires 2027-12-17, not 2026-13-01.", llm: false, generatedAt: "2026-12-21T19:45:00.000Z" });
+  ok(said.includes("The Dec 18 session scored 151 names.") && said.includes("expires Dec 17, 2027, not 2026-13-01.") && />Dec 21 22:45 TRT<\/time>/.test(said), "THE SERVED NOTE WRITES ITS DAYS IN WORDS, a day of another year with its year, and leaves what is no date alone");
   const designed = PAGES.designShell(page, true);
   eq(PAGES.railShell(page, "fn_rail=pin"), page, "a page outside the design is left alone by the rail shell");
   const rest = PAGES.railShell(designed, "");
@@ -146,8 +152,8 @@ try {
     }
     const builds = [
       ["the N's height left to the SVG's default", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: 70%; block-size: 70%;"]] } }, /past the .* square|off the circle's centre/],
-      ["the N sized from --s while a rule shrinks the box (the build the owner saw)", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: calc(var(--s) * 0.7); block-size: calc(var(--s) * 0.7);"]], [D2]: [["> #hmVerdict .hm-verdict-g { --s: 28px; }", " .hm-verdict-g { --s: 28px; }"]] } }, /past the .* square/],
-      ["the bento's orb size losing the cascade to Home's own", { patch: { [D2]: [["> #hmVerdict .hm-verdict-g { --s: 28px; }", " .hm-verdict-g { --s: 28px; }"]] } }, /--s says/],
+      ["the N sized from --s while a rule shrinks the box (the build the owner saw)", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: calc(var(--s) * 0.7); block-size: calc(var(--s) * 0.7);"]], [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 4px; }", "> #hmVerdict .hm-verdict-g { --s: 44px; width: 22px; height: 22px; grid-area: g; margin-top: 4px; }"]] } }, /past the .* square/],
+      ["the bento's orb drawn at a size its --s does not say", { patch: { [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 4px; }", "> #hmVerdict .hm-verdict-g { --s: 30px; width: 22px; height: 22px; grid-area: g; margin-top: 4px; }"]] } }, /--s says/],
       ["the N off the circle's centre", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: 70%; block-size: auto; aspect-ratio: 1; left: 3px;"]] } }, /off the circle's centre/],
     ];
     for (const [title, opts, want] of builds) {
@@ -162,9 +168,10 @@ try {
   if (on("planted")) {
     const size = { width: 1672, height: 941 };
     const builds = [
-      ["two tiles swapped", { patch: { [D2]: [["> #hmBull { grid-area: 7 / 1 / 8 / 2; }", "> #hmBull { grid-area: 7 / 3 / 8 / 12; }"], ["> #hmBear { grid-area: 7 / 3 / 8 / 12; }", "> #hmBear { grid-area: 7 / 1 / 8 / 2; }"]] } }, /hmBull|hmBear/],
-      ["a wrong track", { patch: { [D2]: [["grid-template-columns: minmax(0, 493fr) var(--g) minmax(0, 75fr)", "grid-template-columns: minmax(0, 393fr) var(--g) minmax(0, 75fr)"]] } }, /hmBull right|hmLean right|hmBear left/],
-      ["the rows of another grid", { patch: { [D2]: [["minmax(0, 117.7fr) var(--g) minmax(0, 169.7fr)", "minmax(0, 169.7fr) var(--g) minmax(0, 117.7fr)"]] } }, /hmVerdict bottom|hmNews top/],
+      ["two tiles swapped", { patch: { [HOME]: [["> #hmBull { grid-area: 7 / 1 / 8 / 2; }", "> #hmBull { grid-area: 7 / 3 / 8 / 12; }"], ["> #hmBear { grid-area: 7 / 3 / 8 / 12; }", "> #hmBear { grid-area: 7 / 1 / 8 / 2; }"]] } }, /hmBull|hmBear/],
+      ["a wrong track", { patch: { [HOME]: [["grid-template-columns: minmax(0, 493fr) var(--g) minmax(0, 75fr)", "grid-template-columns: minmax(0, 393fr) var(--g) minmax(0, 75fr)"]] } }, /hmBull right|hmLean right|hmBear left/],
+      ["the rows of another grid", { patch: { [HOME]: [["minmax(0, 117.7fr) var(--g) minmax(0, 169.7fr)", "minmax(0, 169.7fr) var(--g) minmax(0, 117.7fr)"]] } }, /hmVerdict bottom|hmNews top/],
+      ["the strip of markets a line too tall", { patch: { [HOME]: [["height: calc(11.16vh - var(--bar-h) - var(--safe-t) - var(--sp-2)); min-height: 36px;", "height: calc(13.9vh - var(--bar-h) - var(--safe-t) - var(--sp-2)); min-height: 36px;"]] } }, /hmHero top/],
       ["a tile left on the page", { mutate: (html) => html.replace('<div class="hm-kpis"', () => '<section class="ui-mod ui-card hm-mod" id="hmAlerts" data-page="flow"><header class="ui-mod-h"><h2 class="ui-mod-t">Alerts</h2></header><div class="hm-body" id="ccAlerts"></div></section><div class="hm-kpis"') }, /the stage holds/],
     ];
     for (const [title, opts, want] of builds) {
@@ -176,9 +183,11 @@ try {
     }
   }
 
+  const shown = (page) => page.evaluate(() => [...document.querySelectorAll("#hmStage > [data-page]")].filter((e) => !e.inert && getComputedStyle(e).visibility !== "hidden").map((e) => e.id));
+
   if (on("fits")) {
-    for (const [width, height, fit] of [[1440, 820, "l"], [1024, 768, "m"], [390, 844, "s"]]) {
-      const { context, page, errors } = await bento(browser, { viewport: { width, height }, coarse: width < 600 });
+    for (const [width, height, fit] of [[1440, 900, "xl"], [1440, 820, "l"], [1366, 641, "l"], [1024, 768, "l"], [820, 1180, "m"], [390, 844, "s"], [320, 568, "s"]]) {
+      const { context, page, errors } = await bento(browser, { viewport: { width, height }, coarse: width < 1000 });
       await settle(page);
       const m = await read(page);
       eq(m.fit, fit, `${width}x${height}: the ${fit} fit`);
@@ -190,17 +199,27 @@ try {
         return b.width < 40 || b.height < 24 || b.left < s.left - 1 || b.right > s.right + 1 || b.top < s.top - 1 || b.bottom > s.bottom + 1;
       }).map((e) => e.id));
       eq(lost, [], `${width}x${height}: every shown tile has a box inside the stage`);
-      if (fit === "l") {
-        await page.waitForFunction(() => document.querySelector("#hmNet .nm-svg, #hmNet .nm-empty, #hmNet canvas"), null, { timeout: 15000 }).catch(() => null);
-        const caps = await page.evaluate(() => document.querySelectorAll("#hmNet .nm-svg .nm-cap").length);
-        const map = await page.evaluate(() => Boolean(document.querySelector("#hmNet .nm-svg")));
-        if (map) eq(caps, 4, "1440x820: the network tile draws all four layers, as the picture does");
-      }
-      if (fit === "s") {
-        const pager = await page.evaluate(() => [...document.querySelectorAll("#hmPager button")].map((b) => b.textContent));
-        eq(pager, ["Now", "Flow", "Names", "Glance"], "the phone keeps the pager");
-        const now = await page.evaluate(() => [...document.querySelectorAll("#hmStage > [data-page]")].filter((e) => !e.inert && getComputedStyle(e).visibility !== "hidden").map((e) => e.id));
-        eq(now, ["hmHero", "hmKpis", "hmVerdict", "hmNews"], "its first page is the picture's first column and the Neuron over Headlines");
+      const cross = await page.evaluate(() => { const b = [...document.querySelectorAll("#hmStage > [data-page]")].filter((e) => !e.inert && getComputedStyle(e).visibility !== "hidden").map((e) => [e.id, e.getBoundingClientRect()]); return b.flatMap(([x, p], i) => b.slice(i + 1).filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5).map(([y]) => x + "/" + y)); });
+      eq(cross, [], `${width}x${height}: no tile lies on another`);
+      if (fit !== "s") {
+        eq(await shown(page), ORDER, `${width}x${height}: every tile on one screen`);
+        await page.waitForFunction(() => document.querySelectorAll("#hmNet .nb-tag").length > 6, null, { timeout: 20000 });
+        const net = await page.evaluate(() => ({ caps: document.querySelectorAll("#hmNet .nb-caps span").length, layers: new Set([...document.querySelectorAll("#hmNet .nb-tag")].map((b) => b.dataset.i)).size }));
+        eq([net.caps, net.layers], [4, 4], `${width}x${height}: the network draws its four layers, as the picture does`);
+      } else {
+        eq(await page.evaluate(() => [...document.querySelectorAll("#hmPager button")].map((b) => b.textContent)), ["Now", "Flow", "Names", "Glance"], "the phone keeps the pager");
+        const foot = await page.evaluate(() => { const p = document.getElementById("hmPager").getBoundingClientRect(), s = document.getElementById("hmStage").getBoundingClientRect(), box = document.getElementById("hm").getBoundingClientRect(); return { under: Math.abs(p.bottom - box.bottom) <= 1.5 && (p.top >= s.bottom - 1 || s.bottom > box.bottom), tall: Math.min(...[...document.querySelectorAll("#hmPager button")].map((b) => b.getBoundingClientRect().height)) }; });
+        ok(foot.under && foot.tall >= 40, `${width}x${height}: the pager stands under the page, by the thumb (${JSON.stringify(foot)})`);
+        const want = { now: ["hmHero", "hmKpis", "hmVerdict", "hmNews"], flow: ["hmNet", "hmLean"], names: ["hmBull", "hmBear", "hmLeaders"], glance: ["hmMetals", "hmVol", "hmChg", "hmEvents", "hmWatch"] };
+        const seen = {};
+        for (const k of Object.keys(want)) {
+          await page.tap(`#hmPager button[data-page="${k}"]`);
+          await page.waitForFunction((x) => document.getElementById("hmStage").dataset.page === x, k);
+          seen[k] = await shown(page);
+          const box = await page.evaluate(() => { const s = document.getElementById("hmStage").getBoundingClientRect(), b = [...document.querySelectorAll("#hmStage > [data-page]")].filter((e) => !e.inert && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect()); return { top: Math.min(...b.map((q) => q.top)) - s.top, foot: s.bottom - Math.max(...b.map((q) => q.bottom)), out: b.some((q) => q.left < s.left - 1 || q.right > s.right + 1) }; });
+          ok(Math.abs(box.top) <= 1 && Math.abs(box.foot) <= 1 && !box.out, `${width}x${height}: the ${k} page fills the stage from top to foot (${JSON.stringify(box)})`);
+        }
+        eq(seen, want, `${width}x${height}: four pages, each tile on one of them`);
       }
       eq(errors, [], `${width}x${height}: no page error`);
       await context.close();
@@ -208,216 +227,195 @@ try {
   }
 
   if (on("short")) {
-    const RULE = '@container hm (max-height: 359.98px) {\n    .flows-body[data-design="2"] .hm-stage[data-bento] { grid-template-rows: repeat(6, minmax(36px, 1fr)) minmax(44px, 1fr) repeat(5, minmax(36px, 1fr)); overflow: hidden auto; overscroll-behavior: contain; }\n  }';
+    const RULE = '  .flows-body[data-lux="1"] .hm-stage[data-bento] { min-height: 300px; }\n', FLOW = '  .flows-body[data-lux="1"] .hm-stage[data-bento] { flex: 1 0 auto; }\n', BAR = 'position: sticky; bottom: 0; z-index: 3;';
     const boxes = (page) => page.evaluate(() => {
-      const st = document.getElementById("hmStage"), h = (id) => Math.round(document.getElementById(id).getBoundingClientRect().height * 10) / 10;
-      const news = document.getElementById("hmNews");
-      st.scrollTop = st.scrollHeight;
-      const reach = st.getBoundingClientRect().bottom - news.getBoundingClientRect().bottom;
-      st.scrollTop = 0;
-      return { kpi: ["hmKpiBias", "hmKpiBreadth", "hmKpiPc"].map(h), tiles: ["hmHero", "hmVerdict", "hmNews"].map(h), doc: document.scrollingElement.scrollHeight - innerHeight, scrolls: st.scrollHeight > st.clientHeight + 1, scroller: getComputedStyle(st).overflowY === "auto", reach, fit: st.dataset.fit };
+      const st = document.getElementById("hmStage"), hm = document.getElementById("hm"), h = (id) => Math.round(document.getElementById(id).getBoundingClientRect().height * 10) / 10;
+      const pager = () => { const p = document.getElementById("hmPager").getBoundingClientRect(), b = hm.getBoundingClientRect(); return Math.abs(p.bottom - b.bottom) <= 1.5; };
+      const first = pager(), news = document.getElementById("hmNews"), top0 = news.getBoundingClientRect().top;
+      hm.scrollTop = hm.scrollHeight;
+      const p = document.getElementById("hmPager").getBoundingClientRect(), reach = p.top - st.getBoundingClientRect().bottom, moved = top0 - news.getBoundingClientRect().top, last = pager();
+      hm.scrollTop = 0;
+      return { fit: st.dataset.fit, kpi: ["hmKpiBias", "hmKpiBreadth", "hmKpiPc"].map(h), tiles: ["hmHero", "hmVerdict", "hmNews"].map(h), doc: document.scrollingElement.scrollHeight - innerHeight, scrolls: hm.scrollHeight > hm.clientHeight + 1, reach, moved, held: first && last };
     });
-    const faultsOf = (b) => {
+    const faultsOf = (b, scrolls) => {
       const out = [];
       if (b.fit !== "s") out.push("the fit is " + b.fit);
       if (b.kpi.some((x) => x < 44)) out.push("a reading tile is " + b.kpi.join("/") + " px tall");
-      if (b.tiles.some((x) => x < 70)) out.push("a tile is " + b.tiles.join("/") + " px tall");
+      if (b.tiles.some((x) => x < 78)) out.push("a tile is " + b.tiles.join("/") + " px tall");
       if (b.doc > 1) out.push("the document scrolls by " + b.doc);
-      if (!b.scrolls) out.push("the stage holds its tiles with no scroll");
-      if (!b.scroller) out.push("the stage is not a scroller a wheel, a swipe or a key can move");
-      if (Math.abs(b.reach) > 1) out.push("the Headlines tile cannot be scrolled into view, " + b.reach + " px short");
+      if (b.scrolls !== scrolls) out.push(scrolls ? "the page does not scroll" : "the page scrolls");
+      if (!b.held) out.push("the pager leaves the foot of the page");
+      if (b.reach < -1) out.push("the last tile stops " + Math.round(-b.reach) + " px under the pager");
       return out;
     };
-    const sizes = [[844, 390], [667, 375], [740, 360]];
-    for (const [width, height] of sizes) {
+    for (const [width, height, scrolls] of [[844, 390, true], [667, 375, true], [740, 360, true], [390, 844, false], [375, 667, false], [320, 568, true]]) {
       const { context, page, errors } = await bento(browser, { viewport: { width, height }, coarse: true });
       await settle(page);
       const b = await boxes(page);
-      eq(faultsOf(b), [], `${width}x${height}: A SHORT LANDSCAPE PHONE KEEPS EVERY READING TILE LEGIBLE AND SCROLLS THE NOW PAGE INSIDE THE STAGE (${JSON.stringify(b)})`);
+      eq(faultsOf(b, scrolls), [], `${width}x${height}: A SHORT PHONE KEEPS EVERY TILE LEGIBLE, SCROLLS UNDER ITS PAGER AND NOTHING ELSE MOVES (${JSON.stringify(b)})`);
       eq(errors, [], `${width}x${height}: no page error`);
       await context.close();
     }
-    const heldHeights = {};
-    for (const [width, height] of [[375, 667], [320, 568]]) {
-      const { context, page } = await bento(browser, { viewport: { width, height }, coarse: true });
-      await settle(page);
-      const b = await boxes(page);
-      ok(!b.scrolls && b.doc <= 0, `${width}x${height}: a portrait phone does not scroll its stage (${JSON.stringify(b)})`);
-      heldHeights[width] = b.kpi.join();
-      await context.close();
-      const { context: c2, page: p2 } = await bento(browser, { viewport: { width, height }, coarse: true, patch: { [D2]: [[RULE, ""]] } });
-      await settle(p2);
-      eq((await boxes(p2)).kpi.join(), heldHeights[width], `${width}x${height}: and its reading tiles are the height they were without the short-screen rule`);
-      await c2.close();
-    }
     for (const [title, patch] of [
-      ["the short-screen block removed", { [D2]: [[RULE, ""]] }],
-      ["the floors set to nothing", { [D2]: [["repeat(6, minmax(36px, 1fr)) minmax(44px, 1fr) repeat(5, minmax(36px, 1fr))", "repeat(12, minmax(0, 1fr))"]] }],
-      ["the stage left to clip", { [D2]: [["overflow: hidden auto; overscroll-behavior: contain; }\n  }", "overflow: hidden; overscroll-behavior: contain; }\n  }"]] }],
+      ["the floor under a page on its side removed", { [HOME]: [[RULE, '  .flows-body[data-lux="1"] .hm-stage[data-bento] { min-height: 0; }\n']] }],
+      ["the stage free to shrink", { [HOME]: [[FLOW, '  .flows-body[data-lux="1"] .hm-stage[data-bento] { flex: 1 1 0; min-height: 0 !important; }\n']] }],
+      ["the pager left to scroll away", { [HOME]: [[BAR, "position: static;"]] }],
     ]) {
       const { context, page } = await bento(browser, { viewport: { width: 844, height: 390 }, coarse: true, patch });
       await settle(page);
-      const f = faultsOf(await boxes(page));
+      const f = faultsOf(await boxes(page), true);
       ok(f.length > 0, `THE PLANTED WRONG BUILD "${title}" FAILS (${f.join("; ")})`);
       await context.close();
     }
   }
 
   if (on("tiles")) {
+    const at = (iso) => ({ createdAt: iso, createdAtMs: Date.parse(iso) });
     const NEWS = {
       v: 2, generatedAt: "2026-08-24T21:45:00.000Z", sessionDate: "2026-08-24", readAt: "2026-08-24T21:45:00.000Z", returned: 4, requested: 100, rows: [
-        { headline: "A screened name raises its outlook", source: "Daily Ledger", createdAt: "2026-08-24T21:40:00.000Z", createdAtMs: Date.parse("2026-08-24T21:40:00.000Z"), major: true, sentiment: "positive", tickers: ["NVDA"], tags: [] },
-        { headline: "Rates hold as the committee meets", source: "Daily Ledger", createdAt: "2026-08-24T21:30:00.000Z", createdAtMs: Date.parse("2026-08-24T21:30:00.000Z"), major: true, sentiment: "neutral", tickers: [], tags: [] },
-        { headline: "A company announces a new facility", source: "PR Newswire", createdAt: "2026-08-24T21:20:00.000Z", createdAtMs: Date.parse("2026-08-24T21:20:00.000Z"), major: false, sentiment: "neutral", tickers: [], tags: [] },
-        { headline: "SHAREHOLDER ALERT: a law firm announces a class action lawsuit", source: "GlobeNewswire", createdAt: "2026-08-24T21:10:00.000Z", createdAtMs: Date.parse("2026-08-24T21:10:00.000Z"), major: false, sentiment: "negative", tickers: [], tags: [] },
-        ...Array.from({ length: 8 }, (_, i) => ({ headline: "SHAREHOLDER ALERT: a law firm files an older class action " + (i + 1), source: "GlobeNewswire", createdAt: new Date(Date.parse("2026-08-24T20:00:00.000Z") - i * 60000).toISOString(), createdAtMs: Date.parse("2026-08-24T20:00:00.000Z") - i * 60000, major: false, sentiment: "neutral", tickers: [], tags: [] })),
+        { headline: "A screened name raises its outlook", source: "Daily Ledger", ...at("2026-08-24T21:40:00.000Z"), major: true, sentiment: "positive", tickers: ["NVDA"], tags: [] },
+        { headline: "Rates hold as the committee meets", source: "Daily Ledger", ...at("2026-08-24T21:30:00.000Z"), major: true, sentiment: "neutral", tickers: [], tags: [] },
+        { headline: "A company announces a new facility", source: "PR Newswire", ...at("2026-08-24T21:20:00.000Z"), major: false, sentiment: "neutral", tickers: [], tags: [] },
+        { headline: "SHAREHOLDER ALERT: a law firm announces a class action lawsuit", source: "GlobeNewswire", ...at("2026-08-24T21:10:00.000Z"), major: false, sentiment: "negative", tickers: [], tags: [] },
+        ...Array.from({ length: 8 }, (_, i) => ({ headline: `Notice ${i + 1}: a law firm files an older class action`, source: "GlobeNewswire", ...at(new Date(Date.parse("2026-08-24T20:00:00.000Z") - i * 60000).toISOString()), major: false, sentiment: "neutral", tickers: [], tags: [] })),
       ],
     };
     const { context, page, errors } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { news: NEWS }, rich: false });
     await settle(page);
-    await page.waitForFunction(() => document.querySelectorAll("#ccNews .hm-nws-r").length >= 4, null, { timeout: 15000 });
-    const news = await page.evaluate(() => [...document.querySelectorAll("#ccNews .hm-nws-r")].map((li) => {
-      const t = li.querySelector(".hm-nws-t");
-      return { head: li.querySelector(".hm-nws-h").textContent, kind: t.dataset.kind, logo: t.querySelector(".ui-logo") ? t.querySelector(".ui-logo").dataset.t : null, glyph: Boolean(t.querySelector("svg")), img: t.querySelectorAll("img:not(.ui-logo img)").length, hidden: li.hidden };
-    }));
-    const kindOf = Object.fromEntries(news.map((r) => [r.head, r]));
-    eq(kindOf["A screened name raises its outlook"].kind, "mark", "A HEADLINE THAT NAMES A SCREENED ASSET CARRIES THAT ASSET'S MARK");
-    eq(kindOf["A screened name raises its outlook"].logo, "NVDA", "the mark is the helper's, for the first screened name");
-    eq([kindOf["Rates hold as the committee meets"].kind, kindOf["A company announces a new facility"].kind, kindOf["SHAREHOLDER ALERT: a law firm announces a class action lawsuit"].kind], ["news", "wire", "notice"], "a row that names none gets the drawn glyph of its kind");
-    ok(news.filter((r) => r.kind !== "mark").every((r) => r.glyph && !r.logo) && news.every((r) => r.img === 0), "no thumbnail is a photograph");
-    ok(news.filter((r) => !r.hidden).length >= 2 && news.filter((r) => !r.hidden).length <= 4, "the fitter decides how many rows show");
-    eq(news.length, 8, "the tile keeps eight headlines, as the picture does");
-    const nsub = await page.evaluate(() => ({ n: document.querySelectorAll("#ccNews .hm-nws-r:not([hidden])").length, text: document.getElementById("ccNewsSub").textContent, label: document.getElementById("ccNewsSub").getAttribute("aria-label") }));
-    eq(nsub.text, nsub.n + " of 12", "and its count says the rows the fitter leaves of the rows stored, not the eight it drew");
-    ok(nsub.n < 8 && nsub.label.startsWith(nsub.n + " of 12"), "and its spoken label says the same");
-    await page.evaluate(() => document.querySelector("#hmNews > .hm-open").click());
-    await page.waitForFunction(() => document.getElementById("ccNewsSub").textContent === "8 of 12", null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelectorAll("#hmNewsB li").length >= 3, null, { timeout: 15000 });
+    const rows = () => page.evaluate(() => [...document.querySelectorAll("#hmNewsB li")].map((li) => ({ head: li.querySelector(".hx-n-h").title, kind: li.dataset.kind, logo: li.querySelector(".ui-logo") ? li.querySelector(".ui-logo").dataset.t : null, word: (li.querySelector(".hx-n-s") || {}).textContent || null, img: li.querySelectorAll("img:not(.ui-logo img)").length, link: li.firstElementChild.getAttribute("href") })));
+    const news = await rows();
+    eq(news.map((r) => r.head), NEWS.rows.slice(0, news.length).map((r) => r.headline), "the tile's headlines are the stored ones, the newest first");
+    eq([news[0].kind, news[0].logo, news[0].link], ["newsroom", "NVDA", "/flows/ticker/?t=NVDA&s=signal&from=overview"], "A HEADLINE THAT NAMES A SCREENED ASSET CARRIES THAT ASSET'S MARK and opens its page");
+    ok(news.slice(1).every((r) => r.logo === null && r.link === null) && news.every((r) => r.img === 0), "a row that names none carries no mark, and no row a photograph");
+    const count = () => page.evaluate(() => document.getElementById("hmNewsM").textContent.trim());
+    ok(news.length >= 4 && news.length < 12, `the tile holds as many rows as it has room for (${news.length})`);
+    eq(await count(), news.length + " of 12", "and its count says the rows it shows of the rows stored");
+    const over = await page.evaluate(() => { const b = document.getElementById("hmNewsB"), u = b.querySelector("ul"); return u.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom; });
+    ok(over <= 1, "and no headline is cut by its tile");
+    await page.click("#hmNewsT button");
+    await page.waitForFunction(() => document.querySelectorAll("dialog[open] #hmNewsB li").length === 12, null, { timeout: 5000 });
+    const all = await rows();
+    eq([await count(), all.map((r) => r.kind).join()], ["12", "newsroom,newsroom,wire" + ",notice".repeat(9)], "the sheet holds all twelve and says what each row is");
+    eq([...new Set(all.map((r) => r.kind + ":" + r.word))], ["newsroom:null", "wire:release", "notice:notice"], "in a word beside the headline, and nothing beside a newsroom's");
     await page.keyboard.press("Escape");
-    await page.waitForFunction((n) => document.getElementById("ccNewsSub").textContent === n + " of 12", nsub.n, { timeout: 5000 });
-    ok(true, "the Show all sheet counts all eight and the tile returns to its own count when it closes");
-    const overflow = await page.evaluate(() => { const b = document.getElementById("ccNews"); return b.scrollHeight - b.clientHeight; });
-    ok(overflow <= 1, "and no headline row is cut by its tile");
-    const kpi = await page.evaluate(() => Object.fromEntries(["hmKpiBias", "hmKpiBreadth", "hmKpiPc"].map((id) => { const b = document.getElementById(id); return [id, { label: b.querySelector(".hm-kpi-k").textContent, value: b.querySelector(".hm-kpi-v").textContent.replace(/\s+/g, " ").trim(), tone: b.querySelector(".hm-kpi-v").dataset.tone, info: b.hasAttribute("data-info") }]; })));
+    await page.waitForFunction((n) => !document.querySelector("dialog[open]") && document.querySelectorAll("#hmNewsB li").length === n, news.length, { timeout: 5000 });
+    eq(await count(), news.length + " of 12", "Escape returns the tile and its own count");
+    eq(await page.evaluate(() => document.activeElement.closest("#hmNewsT") !== null), true, "and the focus to the title that opened it");
+
+    const kpis = (p = page) => p.evaluate(() => Object.fromEntries(["hmKpiBias", "hmKpiBreadth", "hmKpiPc"].map((id) => { const b = document.getElementById(id), v = b.querySelector(".hm-kpi-v"), x = b.querySelector(".hm-kpi-x"); return [id, { label: b.querySelector(".hm-kpi-k").textContent, value: (v.querySelector(".hm-v-full") || v).textContent.replace(/\s+/g, " ").trim(), tone: v.dataset.tone || null, info: b.hasAttribute("data-info"), words: [...x.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => c.textContent), drawn: b.querySelectorAll(".hm-kpi-i svg, .hm-kpi-i canvas").length, cut: [...b.querySelectorAll(".hm-kpi-k, .hm-kpi-v")].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline") }]; })));
+    const market = await page.evaluate(() => fetch("/api/flows/market").then((r) => r.json())), kpi = await kpis();
     eq([kpi.hmKpiBias.label, kpi.hmKpiBreadth.label, kpi.hmKpiPc.label], ["Flow bias", "Breadth", "Put/Call"], "the three reading tiles are named as the picture names them");
-    const market = await page.evaluate(() => fetch("/api/flows/market").then((r) => r.json()));
     eq(kpi.hmKpiBias.value, (market.premium.tilt < 0 ? "−" : "+") + (Math.abs(market.premium.tilt) * 100).toFixed(1) + "%", "Flow bias is the market payload's premium tilt");
     eq(kpi.hmKpiBias.tone, market.premium.tilt < 0 ? "down" : "up", "toned by its sign");
-    ok(kpi.hmKpiBreadth.value.includes(String(market.breadth.bull)) && kpi.hmKpiBreadth.value.includes(String(market.breadth.bear)), "Breadth is the names net bought against net sold");
-    ok(/^\d+\.\d\d$/.test(kpi.hmKpiPc.value) || kpi.hmKpiPc.value === "—", "Put/Call is a ratio to two places, or a dash");
-    ok(kpi.hmKpiBias.info && kpi.hmKpiBreadth.info && kpi.hmKpiPc.info, "each opens its disclosure");
-    const legs = await page.evaluate(() => [...document.querySelectorAll("#hmTideLegs .ui-metric-l")].map((e) => e.textContent.trim()));
-    eq(legs, ["Net calls", "Net puts", "0DTE"], "the tide tile keeps its three rows");
+    ok(kpi.hmKpiBreadth.value.replace(/\s/g, "").startsWith(market.breadth.bull + "/" + market.breadth.bear), "Breadth is the names net bought against net sold: " + kpi.hmKpiBreadth.value);
+    eq(kpi.hmKpiBreadth.words[0], Math.round(100 * market.breadth.bull / (market.breadth.bull + market.breadth.bear)) + "% bought", "and says their share in words");
+    ok(/^\d+\.\d\d$/.test(kpi.hmKpiPc.value) && kpi.hmKpiPc.tone !== "up" && kpi.hmKpiPc.tone !== "down", "Put/Call is a ratio to two places in plain ink, since no side of it is good");
+    ok(Object.values(kpi).every((k) => k.info && k.drawn === 1 && !k.cut && k.words.length === 2), "each opens its definition, draws one picture, says two things under it and cuts neither its name nor its figure " + JSON.stringify(kpi));
+    await page.click("#hmKpiPc");
+    ok(await page.evaluate(() => { const p = document.getElementById("fxPop"); return Boolean(p && !p.hidden && p.getClientRects().length && /put/i.test(p.textContent)); }), "pressing one opens its definition");
+    await page.keyboard.press("Escape");
     eq(errors, [], "no page error");
     await context.close();
+
+    const words = async (patch) => {
+      const w = await bento(browser, { viewport: { width: 1440, height: 900 }, patch, overrides: { market: { ...market, sessionDate: "2026-08-19" } } });
+      await settle(w.page);
+      await w.page.waitForTimeout(400);
+      const got = await w.page.evaluate(() => { const l = document.querySelector("#hmKpiBreadth .hm-kpi-l"), k = l.querySelector(".hm-kpi-k"), r = document.createRange(); r.selectNodeContents(k); return { whole: r.getBoundingClientRect().right <= l.getBoundingClientRect().right + 0.5, day: [...document.querySelectorAll("#hmKpiBreadth .hx-day")].some((e) => getComputedStyle(e).display !== "none" && e.textContent) }; });
+      await w.context.close();
+      return got;
+    };
+    eq(await words(null), { whole: true, day: true }, "A FIGURE OF ANOTHER DAY SAYS ITS DAY AND LEAVES ITS TITLE WHOLE");
+    const back = await words({ [HOME]: [['.hm-kpi-s { display: none; color', '.hm-kpi-s { display: inline; color'], ['.hm-kpi-l { grid-area: l; display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; height: 16px; overflow: hidden;', '.hm-kpi-l { grid-area: l; display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 0 30px; min-width: 0; height: 16px; overflow: hidden;']] });
+    ok(!back.whole, "THE PLANTED BUILD WITH THE DAY BACK IN THE TITLE'S LINE CUTS THE TITLE");
   }
 
   if (on("tide")) {
+    const pulse = JSON.parse(readFileSync(new URL("../scripts/render-preview.fixtures.json", import.meta.url), "utf8")).overview.pulse, SESSION = pulse.sessionDate;
     const days = [];
-    for (let i = 0, close = 21000; i < 64; i++) {
-      const d = new Date(Date.UTC(2026, 4, 4) + i * 864e5 * 1.4), net = Math.round(Math.sin(i * 1.7) * 5e8 + (i % 5 - 2) * 4e7);
-      close = Math.round(close * (1 + net / 9e10) * 100) / 100;
-      days.push([i === 9 ? null : close, d.toISOString().slice(0, 10), net, Math.round(net * 0.6), Math.round(-net * 0.4)]);
-    }
-    const uniq = days.filter((r, i) => i === 0 || r[1] !== days[i - 1][1]);
-    const BODY = { v: 1, status: "ok", generatedAt: "2026-08-24T21:45:00.000Z", sessionDate: uniq[uniq.length - 1][1], index: { symbol: "NDX", label: "Nasdaq-100" }, cols: ["close", "d", "net", "netCall", "netPut"], days: uniq,
-      follow: { basis: "session", n: 62, sameSign: { k: 38, n: 62, share: 0.6129, lo: 0.4885, hi: 0.7244 }, corr: { r: 0.4, n: 62, lo: 0.17, hi: 0.59 }, recent: null, said: "Same direction as the Nasdaq-100 on 38 of 62 days (61%, 49 to 72)" }, followDay: null, counts: { window: 252, held: uniq.length, absent: 0 } };
-    const TONES = uniq.map((r) => (r[2] > 0 ? "u" : r[2] < 0 ? "d" : "f")).join("");
-    const SAID = "Same direction as the Nasdaq-100 on 38 of 62 days (61%, 49 to 72).";
-    const OWN = "Net tide and Nasdaq-100: same direction on 38 of 62 days (61%; 95% interval 49% to 72%).";
-    const tide = (page) => page.evaluate(() => ({
-      view: document.getElementById("hmHero").dataset.tide, picked: [...document.querySelectorAll("#hmTideSeg [role=tab]")].map((b) => b.textContent + ":" + b.getAttribute("aria-selected")),
-      state: document.getElementById("hmTideD").dataset.state || null, bars: document.querySelectorAll("#hmTideD .hm-td-bar").length, tones: [...document.querySelectorAll("#hmTideD .hm-td-bar")].map((b) => b.dataset.tone[0]).join(""),
-      line: document.querySelectorAll("#hmTideD .hm-td-line").length, said: (document.querySelector("#hmTideD .hm-td-f") || {}).textContent || null, session: !document.getElementById("hmTide").hidden,
-      note: (document.querySelector("#hmTideD .hm-hush") || { getAttribute: () => null }).getAttribute("data-state"),
-    }));
-    const daily = (state) => (page) => page.waitForFunction((s) => document.getElementById("hmTideD").dataset.state === s, state, { timeout: 15000 });
-    {
-      const { context, page, errors } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": BODY } });
-      await settle(page);
-      await daily("ok")(page);
-      await page.waitForTimeout(300);
-      const t = await tide(page);
-      eq([t.view, t.picked, t.session], ["daily", ["Session:false", "Daily:true"], false], "WHEN THE LEDGER ANSWERS, THE TIDE TILE OPENS ON THE DAILY VIEW");
-      eq([t.bars, t.tones, t.line], [uniq.length, TONES, 1], "one bar a held day, toned by its sign, under the index's line, read by column name");
-      eq(t.said, SAID, "the line of how closely they move is printed as given, with its n and its interval");
-      await page.focus("#hmTideD .hm-td-plot");
+    for (let d = new Date(SESSION + "T12:00:00Z"), i = 0; days.length < 64; d = new Date(d - 864e5), i++) if (d.getUTCDay() % 6) days.unshift([days.length === 9 ? null : 20000 + Math.round(900 * Math.sin(i / 9)) + i, d.toISOString().slice(0, 10), days.length ? Math.round(Math.sin(i * 1.7) * 5e8 + (i % 5 - 2) * 4e7) : 987654321, 0, 0]);
+    const old = days.map((r) => [r[0], r[1].replace(/^2026-0[5-6]/, (m) => "2025-1" + (m.slice(-1) === "5" ? "1" : "2")), r[2], r[3], r[4]]).sort((a, b) => (a[1] < b[1] ? -1 : 1));
+    const BODY = { v: 1, status: "ok", generatedAt: "2026-08-24T21:45:00.000Z", sessionDate: SESSION, index: { symbol: "NDX", label: "Nasdaq-100" }, cols: ["close", "d", "net", "netCall", "netPut"], days: old,
+      follow: { basis: "session", n: 62, sameSign: { k: 38, n: 62, share: 0.6129, lo: 0.4885, hi: 0.7244 }, corr: { r: 0.4, n: 62, lo: 0.17, hi: 0.59 }, recent: null, said: "Same direction as the Nasdaq-100 on 38 of 62 days (61%, 49 to 72)" }, followDay: null, counts: { window: 252, held: old.length, absent: 0 } };
+    const CLOSED = Date.parse(SESSION + "T22:30:00Z"), size = { viewport: { width: 1672, height: 941 }, clock: CLOSED };
+    const facts = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#hmTideF .lx-fact-k")].map((k) => [k.textContent, k.nextElementSibling.textContent])));
+    const tide = (page) => page.evaluate(() => ({ view: document.getElementById("hmHero").dataset.tide, picked: [...document.querySelectorAll("#hmTideSeg [role=tab]")].map((b) => b.textContent + ":" + b.getAttribute("aria-selected")), session: document.getElementById("hmTide").getClientRects().length > 0, daily: document.getElementById("hmTideD").getClientRects().length > 0, note: (document.querySelector("#hmTideD .hx-none") || { textContent: null }).textContent, net: document.getElementById("hmTideV").textContent }));
+    const money = (page, list) => page.evaluate((vs) => { const f = FlowsUI.F.unit.of("moneyCompact", { dp: "short", signed: true }); return vs.map((v) => f(v)); }, list);
+    const day = (d) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(d.slice(5, 7)) - 1] + " " + Number(d.slice(8)) + (d.slice(0, 4) === SESSION.slice(0, 4) ? "" : ", " + d.slice(0, 4));
+    const nth = (n) => n + { one: "st", two: "nd", few: "rd", other: "th" }[new Intl.PluralRules("en", { type: "ordinal" }).select(n)];
+    const netOf = (p) => p.points.filter((q) => typeof q.callPrem === "number" && typeof q.putPrem === "number").map((q) => q.callPrem - q.putPrem).pop() ?? null;
+    const open = async (over, patch = null) => { const w = await bento(browser, { ...size, overrides: { "tide-daily": over }, patch }); await settle(w.page); await w.page.waitForFunction(() => document.getElementById("hmTideV").textContent !== "\u2014", null, { timeout: 15000 }); await w.page.waitForTimeout(300); return w; };
+
+    const judge = async (page) => {
+      const bad = [], t = (c, m) => { if (!c) bad.push(m); }, live = await page.evaluate(() => fetch("/api/flows/pulse").then((r) => r.json()).then((p) => p.tide || p)), now = netOf(live), past = old.filter((r) => r[1] < SESSION).map((r) => r[2]), f = await facts(page);
+      const below = past.filter((v) => v < now).length / past.length, sorted = past.slice().sort((a, b) => a - b), m = past.length >> 1, med = past.length % 2 ? sorted[m] : (sorted[m - 1] + sorted[m]) / 2, prev = old.filter((r) => r[1] < SESSION).pop(), [tNow, tPrev, tMed] = await money(page, [now, prev[2], med]);
+      const read = await tide(page);
+      t(read.net === tNow, `the figure ${read.net} is not the last read ${tNow}`);
+      t(f.Percentile === nth(Math.max(1, Math.round(100 * below))), `the percentile says ${f.Percentile} where ${nth(Math.max(1, Math.round(100 * below)))} is counted`);
+      t(f.Median === tMed, `the median says ${f.Median}, not ${tMed}`);
+      t(Object.entries(f).some(([k, v]) => !["Percentile", "Median", "0DTE", "Cap-weighted", "NDX agrees"].includes(k) && v === tPrev), "the session before is not named with its net " + JSON.stringify(f));
+      t(f["NDX agrees"] === "61%", "the share of days the ledger's own index agreed is " + JSON.stringify(f));
+      await page.focus("#hmTideD");
       await page.keyboard.press("End");
-      const last = uniq[uniq.length - 1];
-      const read1 = await page.evaluate(() => document.querySelector("#hmTideD .hm-td-f").textContent);
-      ok(read1.includes(String(Number(last[1].slice(8)))) && read1.includes("Nasdaq-100") && /net [+−]\$/.test(read1), "the keyboard reads a day: " + read1);
-      ok(read1.includes(", " + last[1].slice(0, 4) + " ·"), "and the day it reads carries its year: " + read1);
-      const label = await page.evaluate(() => document.querySelector("#hmTideD .hm-td-plot").getAttribute("aria-label"));
-      ok(label.includes(uniq[0][1].slice(0, 4)) && label.includes(last[1].slice(0, 4)) && /from [A-Z][a-z]{2} \d+, \d{4} to [A-Z][a-z]{2} \d+, \d{4}\./.test(label), "THE DAILY CHART'S NAME SAYS WHICH YEARS ITS SESSIONS SPAN: " + label);
+      const lines = [], want = await money(page, old.map((r) => r[2]));
+      for (let i = 0; i < old.length; i++) { lines.unshift(await page.evaluate(() => [...document.querySelectorAll("#hmHeroR > *")].map((e) => e.textContent).join(" | "))); await page.keyboard.press("ArrowLeft"); }
       await page.keyboard.press("Escape");
-      eq(await page.evaluate(() => document.querySelector("#hmTideD .hm-td-f").textContent), SAID, "and Escape returns the line");
-      await page.click("#hmTideSeg [role=tab]:first-of-type");
-      await page.waitForTimeout(250);
-      const back = await tide(page);
-      eq([back.view, back.session], ["session", true], "the session's tide is one press away");
-      eq(errors, [], "no page error");
-      await context.close();
+      const wrong = lines.findIndex((l, i) => !l.startsWith(day(old[i][1]) + " | net " + want[i]) || (old[i][0] === null ? /NDX|QQQ/.test(l) : !l.endsWith("NDX " + old[i][0].toLocaleString("en-US"))));
+      t(wrong < 0, `the keyboard reads "${lines[wrong]}" for ${old[Math.max(0, wrong)]}`);
+      const drawn = await page.evaluate(() => { const svg = document.querySelector("#hmTideD svg"), zero = Number(/V?([\d.]+)H/.exec([...svg.querySelectorAll(".lx-rule-l")].pop().getAttribute("d").replace(/^M\S+ /, "V"))[1]), segs = []; for (const p of svg.querySelectorAll("path[stroke-opacity]")) for (const g of p.getAttribute("d").matchAll(/M([\d.]+) ([\d.]+)V([\d.]+)/g)) if (p.getAttribute("fill") === "none" && Number(g[2]) === zero && !p.closest(".hx-cross")) segs.push({ x: Number(g[1]), up: zero - Number(g[3]), tone: p.getAttribute("stroke") }); return segs.sort((a, b) => a.x - b.x); });
+      const top = Math.max(...old.map((r) => Math.abs(r[2]))), per = Math.max(...drawn.map((q) => Math.abs(q.up))) / top;
+      t(drawn.length === old.length && drawn.every((q, i) => Math.abs(q.up - old[i][2] * per) <= 1.6 && (Math.abs(old[i][2] * per) < 1 || Math.sign(q.up) === Math.sign(old[i][2]))), `a bar is not its day's net on one scale (${drawn.length} bars of ${old.length} days)`);
+      const tones = new Map(drawn.map((q) => [q.up > 0, null]));
+      t([true, false].every((side) => tones.has(side)) && drawn.every((q) => drawn.filter((z) => z.up > 0 !== q.up > 0).every((z) => z.tone !== q.tone)), "days bought and days sold do not share a colour");
+      return bad;
+    };
+    {
+      const w = await open(BODY), first = await tide(w.page);
+      eq([first.view, first.picked, first.session, first.daily], ["daily", ["Session:false", "Daily:true"], false, true], "WITH THE SESSION CLOSED AND THE LEDGER HELD, THE TIDE OPENS ON ITS YEAR");
+      eq(await judge(w.page), [], "THE TIDE'S FACTS AND ITS YEAR ARE THE LEDGER'S: place, median, the session before, how often its index agreed, every day's net and the index's close by keyboard, every bar on one scale");
+      ok(/Net tide of the last \d+ sessions/.test(await w.page.evaluate(() => document.querySelector("#hmTideD svg").getAttribute("aria-label"))), "the drawing says what it holds");
+      await w.page.click("#hmTideSeg [role=tab]:first-of-type");
+      await w.page.waitForTimeout(250);
+      const back = await tide(w.page);
+      eq([back.view, back.session, back.daily], ["session", true, false], "the session is one press away");
+      eq(w.errors, [], "no page error");
+      await w.context.close();
     }
-    for (const [title, body, want] of [
-      ["a ledger not written yet", { v: 1, status: "pending" }, "pending"],
-      ["a ledger of one day", { ...BODY, days: BODY.days.slice(0, 1) }, "short"],
-      ["a body that is not the contract", { v: 1, status: "ok", cols: ["a"], days: [[1]] }, "unavailable"],
+    for (const [title, body, note] of [
+      ["a ledger not written yet", { v: 1, status: "pending" }, "\u2014 The daily tide is not published yet."],
+      ["a ledger of one day", { ...BODY, days: BODY.days.slice(0, 1) }, "\u2014 The daily tide is not on this payload."],
+      ["a body that is not the contract", { v: 1, status: "ok", cols: ["a"], days: [[1]] }, "\u2014 The daily tide is not on this payload."],
     ]) {
-      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": body } });
-      await settle(page);
-      await daily(want)(page);
-      const t = await tide(page);
-      eq([t.view, t.session, t.bars], ["session", true, 0], `${title}: the tile stays on the session's tide`);
-      await page.click("#hmTideSeg [role=tab]:nth-of-type(2)");
-      await page.waitForTimeout(250);
-      const shown = await tide(page);
-      eq([shown.view, shown.note], ["daily", want === "unavailable" ? "unavailable" : "pending"], `${title}: Daily says so and draws nothing`);
-      await context.close();
+      const w = await open(body);
+      if ((await tide(w.page)).view === "session") await w.page.click("#hmTideSeg [role=tab]:nth-of-type(2)");
+      await w.page.waitForTimeout(250);
+      const shown = await tide(w.page), f = await facts(w.page);
+      eq([shown.view, shown.note], ["daily", note], `${title}: Daily says so and draws nothing`);
+      ok(shown.net !== "\u2014" && f["NDX agrees"] === (title.includes("one day") ? "61%" : undefined) && (title.includes("one day") || f.Percentile === "\u2014"), `${title}: the figure stands and the place in the year is a dash ${JSON.stringify(f)}`);
+      await w.context.close();
     }
     {
-      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": { ...BODY, index: null, follow: { ...BODY.follow, sameSign: null } } } });
-      await settle(page);
-      await daily("ok")(page);
-      const t = await tide(page);
-      eq([t.bars, t.line, t.said], [uniq.length, 0, "The index was not read, so the tide is drawn alone."], "with no index the tide is drawn alone and says so");
-      await context.close();
+      const w = await open({ ...BODY, cols: ["d", "net"], days: old.map((r) => [r[1], r[2]]), index: null, follow: { ...BODY.follow, sameSign: null } });
+      await w.page.focus("#hmTideD");
+      await w.page.keyboard.press("End");
+      eq([await w.page.evaluate(() => document.getElementById("hmHeroR").children.length), Object.keys(await facts(w.page)).filter((k) => k.endsWith("agrees"))], [2, []], "without the index the year is the tide alone and claims nothing about one");
+      await w.context.close();
     }
-    {
-      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": { ...BODY, follow: { basis: "session", n: 12, sameSign: null, corr: null, said: null } } } });
-      await settle(page);
-      await daily("ok")(page);
-      eq((await tide(page)).said, "Net tide and Nasdaq-100: — too few days.", "under twenty usable days the line is a dash with its reason");
-      await context.close();
-    }
-    {
-      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": { ...BODY, follow: { ...BODY.follow, said: undefined } } } });
-      await settle(page);
-      await daily("ok")(page);
-      eq((await tide(page)).said, OWN, "a ledger that sends the counts without its sentence gets the page's own, with the count, the share and the interval");
-      await context.close();
-    }
-    {
-      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": BODY }, patch: { "/assets/js/flows-overview-tide.js": [['iN = cols.indexOf("net")', "iN = 4"]] } });
-      await settle(page);
-      await daily("ok")(page);
-      const t = await tide(page);
-      ok(t.bars === uniq.length && t.tones !== TONES, "THE PLANTED BUILD THAT READS A COLUMN BY A FIXED PLACE DRAWS OTHER BARS");
-      await context.close();
-    }
-    for (const [title, edits] of [
-      ["the range back to month and day", [['dayY(first.d) + " to " + dayY(last.d)', 'F.day(first.d) + " to " + F.day(last.d)']]],
-      ["the readout back to month and day", [['return dayY(x.d) + " · net "', 'return F.day(x.d) + " · net "']]],
+    for (const [title, edits, want] of [
+      ["the fund's name on the index's closes", [['shown[i].close === null ? null : says(indexName(), ', 'shown[i].close === null ? null : says("QQQ", ']], /the keyboard reads/],
+      ["a column read by its place", [['iN = at("net")', "iN = 3"]], /the median|the keyboard/],
+      ["a year left off an old day", [['h("time", null, dated(shown[i].d))', 'h("time", null, F.day(shown[i].d))']], /the keyboard reads/],
+      ["today counted in its own year", [["TD.led.rows.filter((r) => !t.session || r.d < t.session)", "TD.led.rows"]], /the session before|percentile/],
+      ["the first session taken for the one before", [["prev = past[past.length - 1] || null", "prev = past[0] || null"]], /the session before/],
+      ["the mean for the median", [["v: usdS(median(nets))", "v: usdS(nets.reduce((a, b) => a + b, 0) / nets.length)"]], /the median/],
+      ["the share above for the share below", [["Math.round(100 * place.below)", "Math.round(100 * (1 - place.below))"]], /the percentile/],
+      ["bars by size without their sign", [["const Y = (v) => top + (hi - v) / ((hi - lo) || 1) * (bottom - top), zero", "const Y = (v) => top + (hi - Math.abs(v)) / ((hi - lo) || 1) * (bottom - top), zero"]], /a bar is not/],
     ]) {
-      const { context, page } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { "tide-daily": BODY }, patch: { "/assets/js/flows-overview-tide.js": edits } });
-      await settle(page);
-      await daily("ok")(page);
-      await page.focus("#hmTideD .hm-td-plot");
-      await page.keyboard.press("End");
-      const bad = await page.evaluate(([y0, y1]) => {
-        const label = document.querySelector("#hmTideD .hm-td-plot").getAttribute("aria-label"), read = document.querySelector("#hmTideD .hm-td-f").textContent;
-        return !(label.includes(y0) && label.includes(y1) && /from [A-Z][a-z]{2} \d+, \d{4} to [A-Z][a-z]{2} \d+, \d{4}\./.test(label) && read.includes(", " + y1 + " ·"));
-      }, [uniq[0][1].slice(0, 4), uniq[uniq.length - 1][1].slice(0, 4)]);
-      ok(bad, `THE PLANTED WRONG BUILD "${title}" FAILS`);
-      await context.close();
+      const w = await open(BODY, { [PAINT]: edits });
+      const bad = await judge(w.page);
+      ok(bad.some((b) => want.test(b)), `THE PLANTED WRONG BUILD "${title}" FAILS (${bad.slice(0, 2).join("; ") || "nothing found"})`);
+      await w.context.close();
     }
   }
 
@@ -504,4 +502,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`✓ flows-home-bento-render: ${checks} assertions — Home under the design switch in the picture's placement at 1672x941, 1920x1080 and 2560x1440 within 1% of the frame, four planted wrong builds, the l, m and s fits, the three reading tiles, headline thumbnails, the daily tide against its contract and the rail hidden at rest, opened from the brand mark, closed by Escape and kept by its pin`);
+console.log(`✓ flows-home-bento-render: ${checks} assertions: Home in the owner's placement at 1672x941, 1920x1080 and 2560x1440 within 1% of the frame, seven sizes from 320 to 1440 with every tile whole, a short phone under its pager, the headlines and the three reading tiles against their payloads, the tide's facts and its year against the ledger by keyboard and by bar, the rail, and twenty-two planted wrong builds`);

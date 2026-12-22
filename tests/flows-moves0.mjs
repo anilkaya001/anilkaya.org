@@ -1,4 +1,3 @@
-import { showTab } from "./lib/market-fixtures.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -345,7 +344,6 @@ async function mount(page, { html, url, answer }) {
   page.on("requestfailed", done);
   await page.clock.install({ time: new Date(TUE_1330) });
   await page.goto("https://example.test" + url);
-  if (/flows\/market/.test(url)) await page.click("#mkT-extremes");
   await settle(page);
 }
 
@@ -354,7 +352,6 @@ const settle = async (page) => {
   for (let i = 0; i < 200 && page._inflight > 0; i++) await page.waitForTimeout(50);
   await page.waitForTimeout(150);
 };
-const tick = async (page, ms) => { NOW += ms; await page.clock.runFor(ms); await settle(page); };
 
 const FIELDS = ["px", "prev", "chg", "iv30", "iv30p", "im"];
 const ROSTER = [
@@ -372,230 +369,14 @@ const stripsOf = (rows, session = "2026-09-29") => ({
   rows: Object.fromEntries(rows.map((r) => [r.t, [100, 100 / (1 + r.chg), r.chg, r.iv30, r.iv30p, r.im]])),
   fresh: { readAt: iso(NOW - 60000), session, cadenceS: 900, source: "actions", writer: "flows-live" },
 });
-const universeOf = (rows, { day = "2026-09-28", iv = false } = {}) => ({
-  status: "ok", v: 1, sessionDate: day, generatedAt: iso(TUE_1330 - 20 * 3600000), n: rows.length, screened: rows.length,
-  hz: HORIZON_SESSIONS, ahead: aheadOf(day),
-  t: rows.map((r) => r.t),
-  cols: { chg: rows.map((r) => Math.round(r.chg * 1e4)), ed: rows.map((r) => r.ed), ...(rows.some((r) => r.rd !== undefined) ? { rd: rows.map((r) => (r.rd === undefined ? null : r.rd)) } : {}), ...(iv ? { iv30p: rows.map((r) => (r.iv30p === null || r.iv30p === undefined ? null : Math.round(r.iv30p * 1e3))) } : {}) },
-  units: { chg: ["fraction", 1e4], ed: ["sessions", 1], ...(rows.some((r) => r.rd !== undefined) ? { rd: ["sessions", 1] } : {}), ...(iv ? { iv30p: ["vol", 1e3] } : {}) },
-});
-const MOVERS = {
-  status: "ok", sessionDate: "2026-09-28", universe: 600, ranked: 590, priced: 500, unrankedChange: 10, unrankedPremium: 100,
-  risers: [{ t: "RAWUP", chg: 0.2 }, { t: "RAWUP2", chg: 0.1 }], fallers: [{ t: "RAWDN", chg: -0.2 }],
-  premium: { bullish: [{ t: "CALL", netPrem: 5e6 }], bearish: [{ t: "PUT", netPrem: -5e6 }] },
-};
 
-const NUM = (t) => t.replace(/−/g, "-");
-const forbidden = new RegExp("\\b(?:" + M.FORBIDDEN_WORDS.join("|") + ")", "i");
+const NUM = (t) => t.replace(/−/g, "-");const forbidden = new RegExp("\\b(?:" + M.FORBIDDEN_WORDS.join("|") + ")", "i");
 
-const marketAnswer = (state) => (key) => {
-  if (key.startsWith("movers")) return { body: MOVERS };
-  if (key === "universe") return { body: universeOf(state.universe || ROSTER, state.uniOpts || {}) };
-  if (key.startsWith("lk?k=")) {
-    const ks = key.slice(5).split(",");
-    if (ks.length === 1) return ks[0] === "strips" && state.strips ? { body: state.strips } : null;
-    return { body: { serverNow: NOW, phase: RTH, keys: Object.fromEntries(ks.map((k) => [k, k === "strips" && state.strips ? entry(state.strips, state.upd) : entry(null)])) } };
-  }
-  if (key.startsWith("now")) return { body: { serverNow: NOW, expected: "2026-09-28", phase: RTH, keys: { "live:strips": { state: "live", reason: "cadence", klass: "breadth", ...stamp(), updatedAt: state.upd } } } };
-  return null;
-};
 
-const readLists = (page) => page.evaluate(() => {
-  const cols = [...document.querySelectorAll("#mktMovers .mk-movers-col")];
-  const one = (c) => ({
-    head: (c.querySelector(".mk-movers-h") || {}).textContent,
-    clean: [...c.querySelectorAll(":scope > ul.mk-movers:not(.is-apart) li")].map((li) => [li.querySelector(".mk-mv-t").textContent, li.querySelector(".mk-mv-v").textContent]),
-    apart: [...c.querySelectorAll(":scope > ul.is-apart li")].map((li) => [li.querySelector(".mk-mv-t").textContent, li.querySelector(".mk-mv-v").textContent]),
-    apartCaption: (c.querySelector(".mk-apart") || {}).textContent || null,
-  });
-  const seg = [...document.querySelectorAll("#mktMovers .mk-lens .ui-seg-i")].map((b) => [b.textContent, b.getAttribute("aria-selected")]);
-  const notes = [...document.querySelectorAll("#mktMovers .mk-lens-note p")].map((p) => p.textContent);
-  return { cols: cols.map(one), seg, notes, text: document.getElementById("mktMovers").textContent };
-});
 
-const expectedLists = (rows) => {
-  const moves = rows.map((r) => ({ t: r.t, chg: r.chg, iv30p: r.iv30p, ed: r.ed }));
-  return { up: M.rankMoves(moves, "up"), down: M.rankMoves(moves, "down"), ctx: M.contextLine(M.context(moves)) };
-};
-const shape = (x) => x.map((m) => [m.t, NUM(M.signedIvDays(m.m))]);
 
 const browser = revealBelow(await chromium.launch());
 try {
-  {
-    const state = { strips: stripsOf(ROSTER), upd: 1 };
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-    const errors = [];
-    page.on("pageerror", (e) => errors.push(String(e)));
-    await mount(page, { html: PAGES.marketPage({ username: "test", owner: true }), url: "/flows/market/", answer: marketAnswer(state) });
-    const got = await readLists(page);
-    const want = expectedLists(ROSTER);
-    deep(got.seg, [["Raw change", "false"], ["In IV-days", "true"]], "THE OWNER'S ACCOUNT OPENS ON IV-DAYS");
-    deep(got.cols[0].clean.map((r) => [r[0], NUM(r[1])]), shape(want.up.clean), "Risers are the roster's rows ranked by the move against the prior-close IV");
-    deep(got.cols[1].clean.map((r) => [r[0], NUM(r[1])]), shape(want.down.clean), "Fallers likewise, in the leaf's order and to the leaf's digit");
-    deep(got.cols[1].clean.map((r) => r[0]), ["AAA", "CCC", "DDD"], "THE TIMING FIXTURE ON THE PAGE: the name whose IV rose 40% after the move ranks first, on the IV struck at the previous close");
-    deep(got.cols[0].clean.map((r) => r[0]), ["UUU", "VVV"], "Risers: only names with a prior-close IV");
-    ok(![...got.cols[0].clean, ...got.cols[1].clean, ...got.cols[0].apart, ...got.cols[1].apart].some((r) => ["NOIV", "ZERO"].includes(r[0])), "a name with iv30p null or zero is on no list, never a zero (NOIV, the largest raw riser, is absent)");
-    deep(got.cols[1].apart.map((r) => r[0]), ["EVT"], "a name with earnings inside 30 days is ranked apart");
-    ok(!got.cols[1].clean.some((r) => r[0] === "EVT"), "and never beside the clean names");
-    eq(got.cols[1].apartCaption, M.APART, "under the caption that says why");
-    eq(got.notes[0], want.ctx, "THE MEDIAN LINE is computed on the prior-close IV, by the leaf's arithmetic");
-    eq(got.notes[1], "Live roster, session 2026-09-29: 6 names.", "the source and the population are named");
-    eq(got.notes[2], M.CAPTION + " " + M.LINE, "and the caption names the IV and the line says it is a ranking, not a test");
-    eq(got.notes[3], M.GRADE_NOTE, "and the grade is said once: the IV is the 30-day IV, with no surface");
-    ok(page._asked.some((k) => /^now\?.*strips/.test(k)), "the owner's heartbeat reads the live rows from the first beat");
-    for (const n of got.notes) ok(!forbidden.test(n), `"${n}" uses none of the forbidden words`);
-    ok(M.wordCount(got.notes[0]) <= M.HEADER_WORDS_MAX, "and the context line is within 14 words");
-    ok(!forbidden.test(got.text.replace(/screened/g, "")), "the module's text uses none of unusual, alert, screen or rare");
-    ok(!/RAWUP|RAWDN/.test(got.cols[0].clean.concat(got.cols[1].clean).flat().join(" ")), "no raw-change name leaks into the IV-days lists");
-    ok(got.cols[2].head.includes("Calls") && got.cols[3].head.includes("Puts"), "Calls and Puts are untouched");
-
-await showTab(page, "#mktMovers");
-    await page.click("#mktMovers .mk-lens .ui-seg-i:nth-child(2)");
-    await page.waitForFunction(() => !document.querySelector("#mktMovers li[data-t]"), null, { timeout: 15000 });
-    await settle(page);
-    const raw = await readLists(page);
-    deep(raw.seg, [["Raw change", "true"], ["In IV-days", "false"]], "the switch goes back to raw change");
-    const rawNames = await page.evaluate(() => [...document.querySelectorAll("#mktMovers .mk-movers-col")].map((c) => [...c.querySelectorAll("li .mk-mv-t")].map((n) => n.textContent)));
-    deep(rawNames.slice(0, 2), [["RAWUP", "RAWUP2"], ["RAWDN"]], "MARKET'S EXTREMES KEEPS ITS RAW LISTS when the lens is off");
-    eq(raw.notes.length, 0, "and prints none of the IV-days copy");
-    eq(errors.length, 0, `nothing threw (${errors.join("; ")})`);
-    await page.close();
-  }
-
-  {
-    const state = { strips: stripsOf(ROSTER), upd: 1 };
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-    await mount(page, { html: PAGES.marketPage({ username: "member", owner: false }), url: "/flows/market/", answer: marketAnswer(state) });
-    const got = await readLists(page);
-    deep(got.seg, [["Raw change", "false"], ["In IV-days", "true"]], "EVERY MEMBER OPENS ON IV-DAYS, not the owner alone");
-    deep(got.cols[1].clean.map((r) => r[0]), ["AAA", "CCC", "DDD"], "and the member's lists are the same IV-days ranking");
-    ok(page._asked.some((k) => /^now\?.*strips/.test(k)), "THE MEMBER'S HEARTBEAT reads the live rows from the first beat, as the owner's does");
-await showTab(page, "#mktMovers");
-    await page.click("#mktMovers .mk-lens .ui-seg-i:nth-child(2)");
-    await page.waitForFunction(() => !document.querySelector("#mktMovers li[data-t]"), null, { timeout: 15000 });
-    await settle(page);
-    const raw = await readLists(page);
-    deep(raw.seg, [["Raw change", "true"], ["In IV-days", "false"]], "and a member can go back to raw change");
-    await page.close();
-  }
-
-  {
-    const state = { strips: stripsOf(ROSTER), upd: 1 };
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-    await mount(page, { html: PAGES.marketPage({ username: "test", owner: true }), url: "/flows/market/", answer: marketAnswer(state) });
-    const order = async () => (await readLists(page)).cols[1].clean.map((r) => r[0]);
-    deep(await order(), ["AAA", "CCC", "DDD"], "before the update");
-    const moved = ROSTER.map((r) => (r.t === "DDD" ? { ...r, chg: -0.3 } : r));
-    state.strips = stripsOf(moved);
-    state.upd = 2;
-    await page.hover("#mktMovers .mk-movers-col:nth-child(2) li");
-    await tick(page, 31000);
-    ok(page._asked.filter((k) => k === "lk?k=strips").length >= 1, "the heartbeat reads the changed live rows");
-    deep(await order(), ["AAA", "CCC", "DDD"], "THE ORDER IS HELD while the pointer is on the list, though DDD now leads");
-    await page.mouse.move(2, 2);
-    await settle(page);
-    deep(await order(), ["DDD", "AAA", "CCC"], "and it moves when the pointer leaves");
-    await page.close();
-  }
-
-  {
-    const state = { strips: null, upd: 1, uniOpts: { iv: false } };
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-    await mount(page, { html: PAGES.marketPage({ username: "test", owner: true }), url: "/flows/market/", answer: marketAnswer(state) });
-    await tick(page, 5000);
-    const got = await readLists(page);
-    eq(page._asked.filter((k) => /^lk\?k=.*strips/.test(k) && !k.includes("market")).length, 1, "WITH THE LIVE ROWS PENDING the lens asks for them once and does not loop on the answer");
-    ok(got.cols[0].clean.length === 0 && got.cols[1].clean.length === 0, "and ranks nothing");
-    eq(await page.evaluate(() => document.querySelectorAll("#mktMovers .mk-movers-col")[0].querySelectorAll(".ui-silent").length), 1, "saying so in place of the list, not a zero");
-    await page.close();
-  }
-
-  {
-    const EDGE = [
-      { t: "E21", chg: -0.1, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 21 },
-      { t: "E22", chg: -0.09, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 22 },
-      { t: "E0", chg: -0.08, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 0 },
-      { t: "U21", chg: 0.1, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 21 },
-      { t: "U22", chg: 0.09, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 22 },
-    ];
-    const state = { strips: stripsOf(EDGE, "2026-09-29"), upd: 1, universe: EDGE, uniOpts: { day: "2026-09-29", iv: true } };
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-    await mount(page, { html: PAGES.marketPage({ username: "test", owner: true }), url: "/flows/market/", answer: marketAnswer(state) });
-    const got = await readLists(page);
-    deep(got.cols[1].clean.map((r) => r[0]), ["E22"], "A NAME 22 SESSIONS FROM EARNINGS is among the clean names");
-    deep(got.cols[1].apart.map((r) => r[0]), ["E21", "E0"], "and one 21 sessions from them is ranked apart, as is one reporting today");
-    deep(got.cols[0].clean.map((r) => r[0]), ["U22"], "on the risers' side likewise");
-    deep(got.cols[0].apart.map((r) => r[0]), ["U21"], "ed 21 never ranks beside the clean names");
-    await page.close();
-  }
-
-  {
-    const LIVE = [
-      { t: "E21", chg: -0.1, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 21 },
-      { t: "E22", chg: -0.09, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 22 },
-      { t: "E23", chg: -0.085, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 23 },
-      { t: "E0", chg: -0.08, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 0 },
-      { t: "R0", chg: -0.07, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: null, rd: 0 },
-      { t: "R1", chg: -0.06, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: null, rd: 1 },
-      { t: "R2", chg: -0.05, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: null, rd: 2 },
-      { t: "U22", chg: 0.09, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 22 },
-      { t: "U23", chg: 0.08, iv30: 0.3, iv30p: 0.3, im: 0.1, ed: 23 },
-    ];
-    const state = { strips: stripsOf(LIVE), upd: 1, universe: LIVE };
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-    await mount(page, { html: PAGES.marketPage({ username: "test", owner: true }), url: "/flows/market/", answer: marketAnswer(state) });
-    const got = await readLists(page);
-    deep(got.cols[1].clean.map((r) => r[0]), ["E23", "R1", "R2"], "ONE SESSION AFTER THE NIGHTLY a report 23 sessions out is 22 away and clean, as are names that reacted two or more sessions ago, R1 having aged out of the window");
-    deep(got.cols[1].apart.map((r) => r[0]), ["E21", "E22", "E0"], "while 22 is now inside the window and a report due on the nightly's own session has reacted, the three largest being listed");
-    deep(got.cols[0].clean.map((r) => r[0]), ["U23"], "the risers' side moves the same way");
-    deep(got.cols[0].apart.map((r) => r[0]), ["U22"], "a rise 22 sessions out is ranked apart a session later");
-    deep(LIVE.filter((r) => M.eventInside(r, 21, 1)).map((r) => r.t).sort(), ["E0", "E21", "E22", "R0", "U22"], "which is the leaf's reading of the same rows one session on");
-    await page.close();
-  }
-
-  {
-    const TAIL = [
-      { t: "TA1", chg: -0.15, iv30p: 0.3, ed: 30 }, { t: "TA2", chg: 0.12, iv30p: 0.28, ed: null }, { t: "TA3", chg: -0.02, iv30p: 0.35, ed: 60 },
-      { t: "TA4", chg: 0.3, iv30p: 0.45, ed: 3 }, { t: "TA5", chg: 0.07, iv30p: null, ed: 50 },
-    ];
-    const ALL = ROSTER.concat(TAIL);
-    const state = { strips: stripsOf(ROSTER, "2026-09-29"), upd: 1, universe: ALL, uniOpts: { day: "2026-09-29", iv: true } };
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-    await mount(page, { html: PAGES.marketPage({ username: "test", owner: true }), url: "/flows/market/", answer: marketAnswer(state) });
-    const got = await readLists(page);
-    const want = expectedLists(ALL);
-    deep(got.cols[1].clean.map((r) => r[0]), want.down.clean.map((m) => m.t).slice(0, 8), "AFTER THE NIGHTLY LANDS the lens ranks the whole universe, names outside the roster included");
-    ok(got.cols[1].clean.some((r) => r[0] === "TA1") && got.cols[0].clean.some((r) => r[0] === "TA2"), "TA1 and TA2 are not roster names and rank");
-    deep(got.cols[0].apart.map((r) => r[0]), ["TA4"], "a tail name with earnings in 3 sessions is ranked apart");
-    ok(![...got.cols[0].clean, ...got.cols[1].clean].some((r) => r[0] === "TA5"), "and one with no prior-close IV is absent");
-    eq(got.notes[0], want.ctx, "the median line is over the whole population, on the prior-close IV");
-    eq(got.notes[1], "Nightly, session 2026-09-29: " + (ALL.length - 3) + " names.", "and names its source and population");
-    await page.close();
-  }
-
-  {
-    const TAIL = [{ t: "TA1", chg: -0.15, iv30p: 0.3, ed: 30 }];
-    const state = { strips: stripsOf(ROSTER, "2026-09-29"), upd: 1, universe: ROSTER.concat(TAIL), uniOpts: { day: "2026-09-28", iv: true } };
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-    await mount(page, { html: PAGES.marketPage({ username: "test", owner: true }), url: "/flows/market/", answer: marketAnswer(state) });
-    const got = await readLists(page);
-    ok(!got.cols[1].clean.some((r) => r[0] === "TA1"), "DURING THE SESSION yesterday's tail is never ranked beside today's roster");
-    eq(got.notes[1], "Live roster, session 2026-09-29: " + (ROSTER.length - 2) + " names.", "the live rows are ranked alone and the source is named");
-    await page.close();
-  }
-
-  {
-    const state = { strips: null, upd: 1, universe: ROSTER, uniOpts: { day: "2026-09-28", iv: true } };
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-    await mount(page, { html: PAGES.marketPage({ username: "test", owner: true }), url: "/flows/market/", answer: marketAnswer(state) });
-    await tick(page, 5000);
-    const got = await readLists(page);
-    deep(got.cols[1].clean.map((r) => r[0]), ["AAA", "CCC", "DDD"], "WITH THE LIVE ROWS UNAVAILABLE the nightly's rows are ranked and say so");
-    eq(got.notes[1], "Nightly, session 2026-09-28: " + (ROSTER.length - 2) + " names.", "under the nightly's session");
-    eq(page._asked.filter((k) => k === "lk?k=strips").length, 1, "and the live rows were asked for once");
-    await page.close();
-  }
-
   {
     const NIGHT = "2026-09-28";
     const focus = {

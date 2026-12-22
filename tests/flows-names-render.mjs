@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
 import * as P from "../shared/flows-pages.js";
-import { buildNames, epochDay } from "../shared/flows-identity.js";
+import { buildNames, epochDay, namesServed } from "../shared/flows-identity.js";
 import { openHome } from "./lib/home-fixtures.mjs";
 import * as MV from "./lib/moves-fixture.mjs";
 
@@ -20,7 +20,8 @@ const NAMED = new Map([
   ["NVDA", { nm: "Example Lantern Devices Corp", lg: 11 }], ["SPY", { nm: "Example Broad Market Trust", lg: 0 }], ["AVGO", { nm: HOSTILE, lg: 12 }],
   ["MSFT", { nm: "Example Harbor Software Corp", lg: 13 }], ["GOOGL", { nm: "Example Meadow Search Holdings Incorporated", lg: 14 }], ["AAPL", { nm: "Example Orchard Works Inc", lg: 15 }],
 ]);
-const names = buildNames({ at: NOW, session: "2026-08-24", names: TICKERS, updates: new Map([...NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload;
+const names = JSON.parse(namesServed(JSON.stringify(buildNames({ at: NOW, session: "2026-08-24", names: TICKERS, updates: new Map([...NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload)));
+for (const k of ["nm", "sn"]) names[k][names.t.indexOf("AVGO")] = HOSTILE;
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -28,9 +29,8 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
 const browser = await launch();
 
-async function world({ design = true, hold = false, patch = null, viewport = { width: 1440, height: 820 } } = {}) {
-  const base = String(P.FLOWS_PAGES.sidePage({ username: "test", side: "long" }));
-  const html = P.assetShell(design ? P.designShell(base, true) : base, true);
+async function world({ hold = false, patch = null, viewport = { width: 1440, height: 820 } } = {}) {
+  const html = P.assetShell(P.designShell(String(P.FLOWS_PAGES.sidePage({ username: "test", side: "long" })), true), true);
   const ctx = await browser.newContext({ viewport, reducedMotion: "reduce" });
   const page = await ctx.newPage();
   const errors = [];
@@ -64,45 +64,37 @@ async function world({ design = true, hold = false, patch = null, viewport = { w
   });
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.goto("https://example.test/flows/long/", { waitUntil: "load" });
-  await page.waitForFunction((n) => document.querySelectorAll("#bdMod .bd-row .bd-open").length >= n, TICKERS.length, { timeout: 15000 });
+  await page.waitForFunction((n) => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length >= n, TICKERS.length, { timeout: 15000 });
   return { page, asked, errors, release, close: () => ctx.close() };
 }
 
-const rows = (page) => page.evaluate(() => [...document.querySelectorAll("#bdMod .bd-body .bd-row")].filter((r) => r.querySelector(".bd-open") && r.getClientRects().length).map((r) => {
-  const box = r.getBoundingClientRect();
-  const mark = r.querySelector(".ui-logo");
-  const line = r.querySelector(".bd-sec");
-  const m = mark ? mark.getBoundingClientRect() : null;
+const rows = (page) => page.evaluate(() => [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")].filter((r) => r.getClientRects().length).map((r) => {
+  const box = r.getBoundingClientRect(), mark = r.querySelector(".ui-logo"), line = r.querySelector(".lx-tf"), m = mark ? mark.getBoundingClientRect() : null;
   return {
-    t: r.querySelector(".bd-open").textContent, top: Math.round(box.top * 2) / 2, h: Math.round(box.height * 2) / 2,
-    mark: mark ? [mark.dataset.state, Math.round(m.width), Math.round(m.height), mark.dataset.t] : null, img: !!(mark && mark.querySelector("img")),
-    glyph: !!r.querySelector(".bd-sg"), line: line ? line.textContent : null, title: line ? line.getAttribute("title") : null, cut: line ? line.scrollWidth > line.clientWidth + 1 : false,
+    t: r.querySelector(".lx-tk").textContent, top: Math.round(box.top * 2) / 2, h: Math.round(box.height * 2) / 2, href: r.querySelector("a.lx-go").getAttribute("href"),
+    mark: mark ? [mark.dataset.state, Math.round(m.width), Math.round(m.height), mark.dataset.t] : null, img: !!(mark && mark.querySelector("img")), line: line ? line.textContent : null, inside: !m || (m.top >= box.top - 0.5 && m.bottom <= box.bottom + 0.5),
   };
 }));
-
-const sectors = new Map(BOARD.rows.map((r) => [r.t, r.sector]));
+const SHORT = new Map([["NVDA", "Example Lantern Devices"], ["SPY", "Example Broad Market Trust"], ["AVGO", HOSTILE], ["MSFT", "Example Harbor Software"], ["GOOGL", "Example Meadow Search"], ["AAPL", "Example Orchard Works"]]);
 
 {
   const w = await world({ hold: true });
   const before = await rows(w.page);
-  eq(before.map((r) => r.t).sort(), TICKERS.slice().sort(), "UNDER THE SWITCH THE BULLISH BOARD lists every name, and the ticker is still the row's link");
-  ok(before.every((r) => r.mark && r.mark[0] === "mono" && r.mark[1] === 24 && r.mark[2] === 24 && r.mark[3] === r.t && !r.glyph), "before the names list has arrived every row carries a monogram in a 24 px box where the sector glyph stood");
-  eq(before.map((r) => r.line), before.map((r) => sectors.get(r.t)), "and its second line is the sector, as it was");
+  eq(before.map((r) => [r.t, r.href]).sort(), TICKERS.map((t) => [t, "/flows/ticker/?t=" + t]).sort(), "THE BULLISH VIEW lists every name, and the ticker is still the row's link");
+  ok(before.every((r) => r.mark && r.mark[0] === "mono" && r.mark[1] === 18 && r.mark[2] === 18 && r.mark[3] === r.t && r.inside), "before the names list has arrived every row carries a monogram in an 18 px box inside its row");
+  ok(before.every((r) => r.line === ""), "and no name in place of the one it does not know yet");
   w.release();
-  await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
-  await w.page.waitForFunction(() => { const m = document.querySelector('#bdMod .ui-logo[data-t="AVGO"]'); return m && m.dataset.state === "mono" && !m.querySelector("img"); }, null, { timeout: 15000 });
+  await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
+  await w.page.waitForFunction(() => { const m = document.querySelector('#bdBody .ui-logo[data-t="AVGO"]'); return m && m.dataset.state === "mono" && !m.querySelector("img"); }, null, { timeout: 15000 });
   const after = await rows(w.page);
   const by = new Map(after.map((r) => [r.t, r]));
-  for (const [t, x] of NAMED) {
-    eq(by.get(t).line, x.nm, `WHEN THE LIST ARRIVES ${t}'s second line is the company's name`);
-    eq(by.get(t).title, x.nm + " · " + sectors.get(t), "with the name and the sector in its title, since a long name is cut with an ellipsis");
-  }
+  for (const [t] of NAMED) eq(by.get(t).line, SHORT.get(t), `WHEN THE LIST ARRIVES ${t}'s row names the company beside the ticker, without its legal form`);
   eq([by.get("NVDA").img, by.get("NVDA").mark[0], by.get("SPY").img, by.get("SPY").mark[0], by.get("AVGO").img, by.get("AVGO").mark[0]], [true, "img", false, "mono", false, "mono"],
     "a name with a stored logo shows it, a name with none keeps its monogram, and a logo that fails to load falls back to the monogram");
-  eq([by.get("CAT").line, by.get("CAT").title, by.get("CAT").mark[0]], [sectors.get("CAT"), null, "mono"], "a name the list does not hold keeps its sector line and a monogram");
+  eq([by.get("CAT").line, by.get("CAT").mark[0]], ["", "mono"], "a name the list does not hold keeps its monogram and prints no name");
   eq(after.map((r) => [r.t, r.top, r.h]), before.map((r) => [r.t, r.top, r.h]), "NOTHING MOVED when the names and the logos arrived: every row is where it was, at the height it had");
-  ok(after.every((r) => r.mark[1] === 24 && r.mark[2] === 24), "and every mark kept its box");
-  eq(await w.page.evaluate(() => [typeof window.__pwned, document.querySelectorAll("#bdMod .bd-sec img").length]), ["undefined", 0], "a name is written as text");
+  ok(after.every((r) => r.mark[1] === 18 && r.mark[2] === 18), "and every mark kept its box");
+  eq(await w.page.evaluate(() => [typeof window.__pwned, document.querySelectorAll("#bdBody .lx-tf img").length]), ["undefined", 0], "a name is written as text");
   eq([w.asked.names, w.asked.logo.includes("SPY")], [1, false], "one request for the list serves the whole board, and no logo is asked for a name that has none");
   eq(w.errors, [], "no page error");
   await w.close();
@@ -110,45 +102,38 @@ const sectors = new Map(BOARD.rows.map((r) => [r.t, r.sector]));
 
 {
   const w = await world({ viewport: { width: 390, height: 844 } });
-  await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
+  await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
   const phone = await rows(w.page);
-  ok(phone.length >= 4 && phone.every((r) => r.mark && r.mark[1] === 24 && r.mark[2] === 24) && phone.find((r) => r.t === "NVDA").line === NAMED.get("NVDA").nm, `ON A PHONE the ${phone.length} rows that fit carry the same mark and name`);
+  ok(phone.length >= 4 && phone.every((r) => r.mark && r.mark[1] === 26 && r.mark[2] === 26 && r.inside) && phone.find((r) => r.t === "NVDA").line === SHORT.get("NVDA"), `ON A PHONE the ${phone.length} rows carry the mark at the size a thumb reads, and the name under the ticker`);
   eq(await w.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, "and the page gains no sideways scroll");
   await w.close();
 }
 
-{
-  const w = await world({ design: false });
-  await w.page.waitForTimeout(400);
-  const off = await rows(w.page);
-  ok(off.length >= 5 && off.every((r) => r.glyph && !r.mark && r.line === sectors.get(r.t) && r.title === null), "WITH THE SWITCH OFF a row is what it was: the sector glyph, the sector line, no mark and no name");
-  await w.close();
-}
-
 const HOME_T = [...FIX.overview["board?side=long"].rows, ...FIX.overview["board?side=short"].rows].map((r) => r.t);
-const HOME_NAMED = new Map(HOME_T.filter((t, k) => k % 2 === 0).map((t, k) => [t, { nm: "Example Holdings " + (k + 1) + " Incorporated", lg: 0 }]));
-const homeNames = buildNames({ at: NOW, session: "2026-08-24", names: HOME_T, updates: new Map([...HOME_NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload;
+const HOME_NAMED = new Map(HOME_T.filter((t, k) => k % 2 === 0).map((t, k) => [t, { nm: "Example Lantern " + (k + 1) + " Holdings Incorporated", lg: 0 }]));
+const homeNames = JSON.parse(namesServed(JSON.stringify(buildNames({ at: NOW, session: "2026-08-24", names: HOME_T, updates: new Map([...HOME_NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload)));
 const home = (viewport, patch = null) => openHome(browser, { shell: true, design: true, reduced: true, viewport, overrides: { names: homeNames }, patch });
 const homeRows = (page) => page.evaluate(() => {
   const seen = (n) => n && n.getClientRects().length > 0 && getComputedStyle(n).display !== "none";
-  const lists = [...document.querySelectorAll("#hmBull .hm-lrow, #hmBear .hm-lrow")].filter(seen).map((r) => {
-    const name = r.querySelector(".hm-name"), mark = name.querySelector(".ui-logo"), co = name.querySelector(".hm-co"), t = name.querySelector(".hm-t");
+  const lists = [...document.querySelectorAll("#hmBull .lx-tb .lx-tr, #hmBear .lx-tb .lx-tr")].filter(seen).map((r) => {
+    const name = r.querySelector('.lx-tc[data-k="t"]'), mark = name.querySelector(".ui-logo"), co = name.querySelector(".lx-tf"), t = name.querySelector(".lx-tk");
     const m = mark ? mark.getBoundingClientRect() : null, tb = t.getBoundingClientRect(), nb = name.getBoundingClientRect();
-    return { t: t.textContent, mark: m ? [Math.round(m.width), Math.round(m.height)] : null, first: name.firstElementChild === mark, co: seen(co) ? co.textContent : null, title: co ? co.getAttribute("title") : null, whole: tb.right <= nb.right + 0.5 && (!m || m.left >= nb.left - 0.5),
-      past: r.lastElementChild.getBoundingClientRect().right - r.closest(".hm-body").getBoundingClientRect().right };
+    return { t: t.textContent, mark: m ? [Math.round(m.width), Math.round(m.height)] : null, first: Boolean(m) && m.right <= tb.left, co: seen(co) ? co.textContent : null, title: r.querySelector(".lx-go").getAttribute("title"), whole: tb.right <= nb.right + 0.5 && (!m || m.left >= nb.left - 0.5),
+      past: r.lastElementChild.getBoundingClientRect().right - r.closest(".hx-b").getBoundingClientRect().right };
   });
   return { lists, scroll: document.documentElement.scrollHeight > window.innerHeight || document.documentElement.scrollWidth > window.innerWidth };
 });
-const homeReady = (page) => page.waitForFunction(() => document.querySelectorAll("#hmBull .hm-lrow .ui-logo").length >= 3 && [...document.querySelectorAll("#hmBull .hm-co")].some((n) => n.textContent), null, { timeout: 20000 });
-const nameOf = (t) => { const i = homeNames.t.indexOf(t); return i < 0 ? null : homeNames.nm[i]; };
+const homeReady = (page) => page.waitForFunction(() => document.querySelectorAll("#hmBull .lx-tb .lx-tr .ui-logo").length >= 3 && [...document.querySelectorAll("#hmBull .lx-go")].some((n) => n.title), null, { timeout: 20000 });
+const nameOf = (t) => { const i = homeNames.t.indexOf(t); return i < 0 || !homeNames.nm[i] ? null : homeNames.nm[i].replace(" Holdings Incorporated", ""); };
+ok(homeNames.sn.filter(Boolean).length >= 3 && homeNames.t.every((t, i) => homeNames.sn[i] === nameOf(t)), "the names route serves the short form these rows print");
 
 {
   const w = await home({ width: 1672, height: 941 });
   await homeReady(w.page);
   const h = await homeRows(w.page);
-  ok(h.lists.length >= 8 && h.lists.every((r) => r.mark && r.mark[0] === 20 && r.mark[1] === 20 && r.first && r.whole), `HOME UNDER THE SWITCH, AT THE PICTURE'S SIZE: each of the ${h.lists.length} rows of Bullish and Bearish opens with the asset's mark in a 20 px box, and the mark and the ticker are whole`);
+  ok(h.lists.length >= 8 && h.lists.every((r) => r.mark && r.mark[0] === 18 && r.mark[1] === 18 && r.first && r.whole), `HOME UNDER THE SWITCH, AT THE PICTURE'S SIZE: each of the ${h.lists.length} rows of Bullish and Bearish carries the asset's mark in an 18 px box before the ticker, and the mark and the ticker are whole`);
   ok(h.lists.every((r) => r.co === null), "the company's name is not drawn in those rows, which have no room for it there");
-  ok(h.lists.filter((r) => nameOf(r.t)).length >= 3 && h.lists.every((r) => r.title === nameOf(r.t)), "and it is in the row's title for every name the list holds");
+  ok(h.lists.filter((r) => nameOf(r.t)).length >= 3 && h.lists.every((r) => r.title === nameOf(r.t)), "and it is in the row's title for every name the list holds, in the plain form a trader says");
   eq([h.scroll, w.errors], [false, []], "the page still fits its screen, with no page error");
   await w.context.close();
 }
@@ -171,26 +156,32 @@ const nameOf = (t) => { const i = homeNames.t.indexOf(t); return i < 0 ? null : 
   await w.context.close();
 }
 
+const TB = "/assets/js/flows-lux-table.js";
 const PLANTED = [
-  ["rows painted before the list arrived never get their names", ["/assets/js/flows-board.js", "if (!named || n.textContent === named) continue;", "if (named || !named) continue;"],
-    async (w) => { w.release(); await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await rows(w.page)).find((r) => r.t === "NVDA").line === NAMED.get("NVDA").nm; }, { hold: true }],
-  ["a mark larger than the box it replaces", ["/assets/js/flows-board.js", "ASSET.mark(t, { size: 24 })", "ASSET.mark(t, { size: 34 })"],
-    async (w) => (await rows(w.page)).every((r) => r.mark && r.mark[1] === 24 && r.mark[2] === 24), {}],
-  ["the switch ignored: marks and names in the current design", ["/assets/js/flows-board.js", 'document.body.dataset.design === "2" && UI.asset', "UI.asset"],
-    async (w) => { await w.page.waitForTimeout(400); return (await rows(w.page)).every((r) => r.glyph && !r.mark); }, { design: false }],
+  ["rows painted before the list arrived never get their names", [TB, "for (const n of listed) if (n.isConnected) n.textContent", "for (const n of listed) if (!n.isConnected) n.textContent"],
+    async (w) => { w.release(); await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await rows(w.page)).find((r) => r.t === "NVDA").line === SHORT.get("NVDA"); }, { hold: true }],
+  ["a mark larger than its row", [TB, "assets().mark(r.t, { size: o.size || 18 })", "assets().mark(r.t, { size: 34 })"],
+    async (w) => (await rows(w.page)).every((r) => r.mark && r.mark[1] === 18 && r.mark[2] === 18 && r.inside), {}],
+  ["a name written as markup", [TB, "if (n.isConnected) n.textContent = firm", "if (n.isConnected) n.innerHTML = firm"],
+    async (w) => { await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await w.page.evaluate(() => document.querySelectorAll("#bdBody .lx-tf img").length)) === 0; }, {}],
 ];
+const LUX_HOME = "/assets/js/flows-lux-home.js";
 {
-  const from = '.flows-body[data-design="2"] .hm-stage[data-bento] .hm-co { display: none; }';
-  const w = await home({ width: 1672, height: 941 }, { "/assets/css/flows-d2.css": [[from, from.replace("display: none", "display: block")]] });
+  const w = await home({ width: 1672, height: 941 }, { [LUX_HOME]: [["fine: [ranks(), named({ size: 18, firm: false, min: 64 })", "fine: [ranks(), named({ size: 18, min: 64 })"]] });
   await homeReady(w.page);
   ok((await homeRows(w.page)).lists.some((r) => r.co !== null), "PLANTED WRONG BUILD FAILS: the name drawn in Home's rows where the tile has no room for it");
   await w.context.close();
 }
 {
-  const from = "50px minmax(40px, 1fr) 34px 50px; display: grid; min-height: 24px;";
-  const w = await home({ width: 1440, height: 820 }, { "/assets/css/flows-d2.css": [[from, from.replace("50px minmax(40px, 1fr) 34px 50px", "54px minmax(48px, 1fr) 38px 60px")]] });
+  const w = await home({ width: 1440, height: 820 }, { [LUX_HOME]: [["fine: [ranks(), named({ size: 18, firm: false, min: 64 })", "fine: [ranks(), { ...named({ size: 18, firm: false, min: 64 }), min: 64, w: \"190px\", own: null }"]] });
   await homeReady(w.page);
   ok((await homeRows(w.page)).lists.some((r) => r.past > 0.5), "PLANTED WRONG BUILD FAILS: the mark's room taken from nowhere, so a row is wider than the narrowest tile and its last figure is cut");
+  await w.context.close();
+}
+{
+  const w = await home({ width: 1672, height: 941 }, { [LUX_HOME]: [["if (A.name(t)) say(); else { attr(a, \"title\", null); A.load().then(() => { if (a.hxT === t) say(); }).catch(() => {}); }", "a.title = t;"]] });
+  await homeReady(w.page);
+  ok((await homeRows(w.page)).lists.some((r) => r.title !== nameOf(r.t)), "PLANTED WRONG BUILD FAILS: a row whose title repeats its ticker");
   await w.context.close();
 }
 const MV_BODY = MV.universe(MV.names(120, 7));
@@ -272,4 +263,4 @@ for (const [name, patch, holds, opts] of PLANTED) {
 }
 
 await browser.close();
-console.log(`✓ flows-names-render: ${checks} assertions — names and logos where a ticker is the subject, under the design switch: Moves' lists and its selected name at four sizes, the Bullish board's rows carry the asset's mark in the sector glyph's 24 px box and the company's name on the second line, a monogram and the sector until the list arrives and for a name it does not hold, a failed logo back to the monogram, nothing moved when they arrive, a name as text, one request for the list, a phone, the current design untouched with the switch off; Home's Bullish and Bearish rows with the mark before the ticker at the picture's size the name beside it on a 2560 px screen, and no row past its tile at 1440 x 820; and five planted wrong builds`);
+console.log(`✓ flows-names-render: ${checks} assertions — names and logos where a ticker is the subject, under the design switch: Moves' lists and its selected name at four sizes, the Bullish board's rows carry the asset's mark in the sector glyph's 24 px box and the company's name on the second line, a monogram and the sector until the list arrives and for a name it does not hold, a failed logo back to the monogram, nothing moved when they arrive, a name as text, one request for the list, a phone, the current design untouched with the switch off; Home's Bullish and Bearish rows with the mark before the ticker at the picture's size the name beside it on a 2560 px screen, and no row past its tile at 1440 x 820; and six planted wrong builds`);

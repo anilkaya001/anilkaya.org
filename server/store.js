@@ -45,6 +45,12 @@ const DOOR_TUPLE_SQL =
 
 const UNIVERSE_NAMES_SQL = "SELECT json_extract(payload, '$.t') AS names FROM flows_payload WHERE id = 'universe'";
 
+const PICKED = Object.freeze({ expiries: "$.engine.expiries", event: "$.engine.event", congress: "$.panels.congress" });
+
+const pickSql = (path, n) =>
+  "SELECT id, CASE WHEN json_valid(payload) THEN json_extract(payload, '$.sessionDate') END AS session, " +
+  "CASE WHEN json_valid(payload) THEN json_extract(payload, '" + path + "') END AS part FROM flows_payload WHERE id IN (" + marks(n) + ")";
+
 const HAVE_SQL = "SELECT id, chash FROM flows_payload WHERE id IN (";
 
 const PLAN_UPSERT_SQL =
@@ -164,6 +170,17 @@ export function createFlowsStore({ ensureFlowsTables }) {
       const rows = await env.DB.prepare(sql).bind(...keys).all().catch(() => null);
       if (!rows) return null;
       return new Map((rows.results || []).map((r) => [r.id, storedFrom(r)]));
+    },
+
+    async pick(env, keys, part) {
+      if (!env.DB) return null;
+      const path = PICKED[part];
+      if (!path) throw new RangeError("no such part of a card: " + part);
+      await ensureFlowsTables(env);
+      const statements = chunks(keys, NAME_LIST_CHUNK).map((g) => env.DB.prepare(pickSql(path, g.length)).bind(...g));
+      const results = await env.DB.batch(statements).catch(() => null);
+      if (!results) return null;
+      return new Map(results.flatMap((r) => (r && r.results) || []).map((r) => [r.id, { session: r.session || null, part: r.part === undefined ? null : r.part }]));
     },
 
     async metadata(env, asked) {
