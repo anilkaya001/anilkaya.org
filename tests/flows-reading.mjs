@@ -198,7 +198,7 @@ const held = (dossier) => codes(R.heldTags(dossier));
     eq(labelled.find((f) => f.k === "engine.iv.pct.30"), undefined, "P1-41: the dossier a card builds carries no iv.pct.30");
     eq(R.forReading(withFacts(BASES.momentum, [["options.engine.iv.rank.1y", { v: 0.6, unit: "fraction" }]])).packets.options.facts.find((f) => f.k === "engine.iv.rank.1y")?.label, "Implied volatility rank over one year", "and the rank is labelled a rank under its own id");
     eq(Object.hasOwn(R.ENGINE_LABELS, "iv.pct.30"), false, "and the retired id has no label left");
-    eq(R.READING_VERSION, 6, "the reading version moved with the second-generation reading (a claim first, the dealer convention once), so stored readings regenerate on their next read");
+    eq(R.READING_VERSION, 7, "the reading version moved with the claim that dealer gamma has no settled sign, so a stored reading that calls such a book net short regenerates on its next read");
   }
   const dead = clone(BASES.momentum);
   dead.packets.events.status = "withheld";
@@ -832,7 +832,7 @@ const repairBattery = (Rx) => {
 
 {
   const m = BASES.momentum;
-  const book = withFacts(m, [["options.state", { v: "transitional" }], ["options.engine.gex.book", { v: -1.76e6, unit: "usd", display: "−$1.76M per 1% move" }]]);
+  const book = withFacts(m, [["options.state", { v: "transitional" }], ["options.engine.gex.book", { v: -1.76e6, unit: "usd", display: "−$1.76M per 1% move" }], ["options.engine.level.flip", { v: 131, display: "$131.00" }]]);
   const tag = R.heldTags(book).find((t) => t.code === "dealer-short-gamma");
   ok(tag && tag.sentence.startsWith("Dealer book gamma is −$1.76M per 1% move:"), "A TRANSITIONAL STATE OVER NEGATIVE BOOK GAMMA: the short-gamma sentence names the book's gamma, not the state (" + (tag && tag.sentence) + ")");
   ok(tag && !tag.evidence.includes("options.state"), "and does not cite the state chip, which reads transitional");
@@ -844,7 +844,7 @@ const repairBattery = (Rx) => {
   const all = [fb.now, ...fb.drivers, ...fb.tensions, ...fb.watch].filter(Boolean);
   const r = R.vetReading(JSON.stringify({ now: fb.now, drivers: fb.drivers, tensions: fb.tensions, watch: fb.watch, unknown: fb.unknown, tags: fb.tags }), book, R.heldTags(book), { shown: new Set([...prompt.shown, ...all.flatMap((a) => a.cites)]) });
   same(r.refused, [], "and the reworded sentence passes the checks a model's wording must pass");
-  const amp = R.heldTags(withFacts(m, [["options.state", { v: "amplifying" }]])).find((t) => t.code === "dealer-short-gamma");
+  const amp = R.heldTags(withFacts(m, [["options.state", { v: "amplifying" }], ["options.engine.gex.book", { v: -1.76e6, unit: "usd" }], ["options.engine.level.flip", { v: 131 }]])).find((t) => t.code === "dealer-short-gamma");
   ok(amp && amp.sentence.startsWith("The implied dealer state is amplifying:") && amp.evidence.includes("options.state"), "an amplifying state still names the state and cites it");
 
   eq(R.firstSentence("T-Mobile US, Inc. is an American wireless network operator headquartered in Overland Park, Kansas. It sells plans."),
@@ -863,6 +863,65 @@ const repairBattery = (Rx) => {
   const now = R.readingFallback(closed, R.heldTags(closed)).now.text;
   ok(/^The last close is \S+, \S+ on the session(?: and \S+ over 21 sessions)?\./.test(now), "A LAST CLOSE IS CALLED A CLOSE, and its session change is not called a change from the previous close (" + now.slice(0, 60) + ")");
   ok(/^The last price is \S+, \S+ from the previous close(?: and \S+ over 21 sessions)?\./.test(R.readingFallback(m, R.heldTags(m)).now.text), "a live quote keeps its wording");
+}
+
+{
+  const m = BASES.momentum, short = ["options.engine.gex.book", { v: -1.76e6, unit: "usd", display: "−$1.76M per 1% move" }], long = ["options.engine.gex.book", { v: 1.76e6, unit: "usd", display: "$1.76M per 1% move" }], over = ["options.engine.level.flip", { v: 131, display: "$131.00" }];
+  const state = (v) => ["options.state", { v }], CITES = ["options.engine.gex.book", "options.engine.level.flip", "price.last"], turns = (v) => ["options.engine.level.flip.count", { v, display: String(v) }];
+  const ABOVE = "Dealer gamma has no settled sign: short summed by strike, long at this price. Strikes sum to −$1.76M per 1% move; price is above the flip at $124.00.";
+  const BELOW = "Dealer gamma has no settled sign: long summed by strike, short at this price. Strikes sum to $1.76M per 1% move; price is below the flip at $131.00.";
+  const battery = (M) => {
+    const bad = [], want = (c, name) => { if (!c && !bad.includes(name)) bad.push(name); };
+    const read = (d) => { const tags = M.heldTags(d), fb = M.readingFallback(d, tags); return { tags, fb, all: ["now"].map(() => ["now", fb.now]).concat(...["drivers", "tensions", "watch"].map((k) => fb[k].map((x) => [k, x]))).filter(([, x]) => x) }; };
+    const signs = (r) => r.all.filter(([, x]) => /net short gamma|net long gamma|strikes sum|settled sign/i.test(x.text));
+    for (const [name, d, code, text] of [
+      ["a squeeze over a short book, price above the flip", withFacts(m, [state("squeeze"), short]), "dealer-short-gamma", ABOVE],
+      ["a transitional state over a short book, price above the flip", withFacts(m, [state("transitional"), short]), "dealer-short-gamma", ABOVE],
+      ["a pinned state over a long book, price below the flip", withFacts(m, [state("pinned"), long, over]), "dealer-pinned", BELOW],
+    ]) {
+      const r = read(d), said = signs(r), tag = r.tags.find((t) => t.code === code);
+      want(said.length === 1, "one claim");
+      want(said.length > 0 && said[0][0] === "drivers" && said[0][1].tag === code && said[0][1].text === text && tag && tag.sentence === text, "it leads with the disagreement and names both readings");
+      want(said.length > 0 && said[0][1].cites.join() === CITES.join(), "it cites the sum, the flip and the price");
+      want(said.every(([, x]) => x.text.split(/(?<=\.) /).every((q) => q.split(/\s+/).length <= 14)), "fourteen words a sentence");
+      want(said.length > 0 && /^[^.]*settled sign: (?:short|long) [^.]*, (?:long|short) [^.]*\. /.test(said[0][1].text), "its first sentence, all a short rail keeps, holds both signs");
+      const prompt = M.promptForReading(d, r.tags);
+      want(prompt.user.includes(text) && !/net short gamma|net long gamma/.test(prompt.user), "the model is handed the same claim and no settled one");
+      want(tag && tag.label === "Dealer gamma unsettled" && prompt.user.includes("- " + code + " (Dealer gamma unsettled): ") && !/\((?:Dealers short gamma|Dealers pinning)\)/.test(prompt.user), "under a name that does not settle it either");
+      const v = M.vetReading(JSON.stringify({ now: r.fb.now, drivers: r.fb.drivers, tensions: r.fb.tensions, watch: r.fb.watch, unknown: r.fb.unknown, tags: r.fb.tags }), d, r.tags, { shown: new Set([...prompt.shown, ...r.all.flatMap(([, x]) => x.cites)]) });
+      want(v.refused.length === 0, "and passes the checks a model's wording must pass");
+      void name;
+    }
+    const weak = read(withFacts(m, [state("transitional"), [short[0], { ...short[1], grade: 1 }]]));
+    want(!weak.tags.some((t) => /^dealer-/.test(t.code)) && signs(weak).length === 1 && signs(weak)[0][0] === "tensions" && signs(weak)[0][1].text === ABOVE, "with no dealer situation held it is said once, among the tensions");
+    for (const d of [withFacts(m, [state("squeeze"), short, over]), withFacts(m, [state("pinned"), long])]) {
+      const r = read(d);
+      want(!r.all.some(([, x]) => /settled sign/.test(x.text)) && r.all.some(([, x]) => /^The implied dealer state is (?:squeeze|pinned): the book is net (?:short|long) gamma/.test(x.text)) && r.all.some(([k, x]) => k === "watch" && x.text.startsWith("Below the gamma flip at ")), "where both readings agree the book keeps its sign and the flip its line");
+    }
+    for (const [d, n] of [[withFacts(m, [state("squeeze"), short, turns(2)]), 2], [withFacts(m, [state("pinned"), long, over, turns(3)]), 3], [withFacts(m, [state("pinned"), long, turns(2)]), 2]]) {
+      const r = read(d);
+      want(M.readIndex(d).get("options.engine.level.flip.count").value === n, "the count of turns reaches the rules");
+      want(!r.all.some(([, x]) => /settled sign|at this price|^Below the gamma flip/.test(x.text)) && r.all.some(([, x]) => /^The implied dealer state is (?:squeeze|pinned): the book is net (?:short|long) gamma/.test(x.text)), "a gamma that changes sign more than once has no side named at this price or either side of one flip");
+    }
+    return bad;
+  };
+  same(battery(R), [], "WHERE THE STRIKES' SUM AND THE FLIP GIVE DEALER GAMMA OPPOSITE SIGNS THE READING MAKES ONE CLAIM, AND IT LEADS WITH THAT");
+  let salt = 900;
+  for (const [title, from, to, must] of [
+    ["the book called net short whatever the flip says", "      if (!bySate && !byBook) return null;\n      if (split !== null) return split;\n", "      if (!bySate && !byBook) return null;\n", "it leads with the disagreement and names both readings"],
+    ["a pinned state that keeps its long book", "(gex !== null && gex < 0)) return null;\n      if (split !== null) return split;\n", "(gex !== null && gex < 0)) return null;\n", "it leads with the disagreement and names both readings"],
+    ["the disagreement said twice", "const split = has(\"dealer-short-gamma\") || has(\"dealer-pinned\") ? null : signUnsettled(v);", "const split = signUnsettled(v);", "one claim"],
+    ["the signs changed over", "side === \"above\" ? [\"short\", \"long\"] : [\"long\", \"short\"]", "side === \"above\" ? [\"long\", \"short\"] : [\"short\", \"long\"]", "it leads with the disagreement and names both readings"],
+    ["the claim under the name of a settled sign", "label: hit.label || label,", "label,", "under a name that does not settle it either"],
+    ["the price left out of the evidence", "evidence: [\"options.engine.gex.book\", \"options.engine.level.flip\", \"price.last\"],", "evidence: [\"options.engine.gex.book\", \"options.engine.level.flip\"],", "it cites the sum, the flip and the price"],
+    ["the disagreement lost where no dealer situation is held", "if (split !== null) add(split.sentence, split.evidence);", "", "with no dealer situation held it is said once, among the tensions"],
+    ["every flip a disagreement", "book > 0 === px > flip) return null;", "false) return null;", "where both readings agree the book keeps its sign and the flip its line"],
+    ["a side named where the gamma turns twice", " || !oneFlip(v)", "", "a gamma that changes sign more than once has no side named at this price or either side of one flip"],
+    ["one flip's line kept where the gamma turns twice", " && oneFlip(v)", "", "a gamma that changes sign more than once has no side named at this price or either side of one flip"],
+  ]) {
+    const bad = battery(await loadMutated("shared/flows-reading.js", [[from, to]], { salt: salt++ }));
+    ok(bad.includes(must), "PLANTED BUILD (" + title + ") fails its check (" + must + "): " + bad.join(" | "));
+  }
 }
 
 console.log("flows-reading: " + checks + " checks");

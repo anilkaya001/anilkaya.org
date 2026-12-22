@@ -11,7 +11,10 @@ export const READ_BUNDLE_OUT = "assets/js/flows-quant-read.bundle.js";
 export const LSV_BUNDLE_ENTRY = "shared/flows-quant-lsv-browser.js";
 export const LSV_BUNDLE_OUT = "assets/js/flows-quant-lsv.bundle.js";
 export const LSV_GLOBAL = "FlowsQuant.lsv";
-export const BUNDLES = Object.freeze([[BUNDLE_ENTRY, BUNDLE_OUT], [READ_BUNDLE_ENTRY, READ_BUNDLE_OUT], [LSV_BUNDLE_ENTRY, LSV_BUNDLE_OUT, LSV_GLOBAL]]);
+export const ODDS_BUNDLE_ENTRY = "shared/flows-quant-odds-browser.js";
+export const ODDS_BUNDLE_OUT = "assets/js/flows-quant-odds.bundle.js";
+export const ODDS_GLOBAL = "FlowsQuant.odds";
+export const BUNDLES = Object.freeze([[BUNDLE_ENTRY, BUNDLE_OUT], [READ_BUNDLE_ENTRY, READ_BUNDLE_OUT], [LSV_BUNDLE_ENTRY, LSV_BUNDLE_OUT, LSV_GLOBAL], [ODDS_BUNDLE_ENTRY, ODDS_BUNDLE_OUT, ODDS_GLOBAL]]);
 
 export async function buildQuantBundle(entry = BUNDLE_ENTRY, globalName = "FlowsQuant") {
   const esbuild = createRequire(path.join(ROOT, "tests", "package.json"))("esbuild");

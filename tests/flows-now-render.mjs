@@ -1,580 +1,282 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { launch } from "./lib/browser.mjs";
+import { bootUI } from "./lib/ui-boot.mjs";
 import * as PAGES from "../shared/flows-pages.js";
-import { ROOT } from "./lib/market-fixtures.mjs";
-import { dropKeeper } from "./lib/inert-keeper.mjs";
+import { DAY, NOW, TOKEN, alertsOf, cutText, money, openWindow, peerOf, plant, split, trt, windowsOf } from "./lib/window-world.mjs";
 
-let checks = 0;
+let checks = 0, PLANTED = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
-const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
-const TOKEN = "0123456789abcdef";
-const DASH = "\u2014";
+const FILE = "assets/js/flows-now.js";
 const HTML = PAGES.nowPage({ username: "test" });
-const SCRIPT = (HTML.match(/\/assets\/js\/[^"'?\s]*now[^"'?\s]*\.js/) || [""])[0];
-ok(SCRIPT && fs.existsSync(path.join(ROOT, SCRIPT)), "nowPage loads its script from /assets/js/: " + SCRIPT);
-const T0 = 1767225600;
-const ROWS = [
-  ["NVDA", "C", 140, "2026-06-19", 4200000, 3400000, 800000],
-  ["TSLA", "P", 250, "2026-05-15", 900000, 700000, 200000],
-  ["AAPL", "C", 230, "2026-07-17", 3006268, 400000, 2200000],
-  ["NVDA", "P", 120, "2026-06-19", 3100000, 500000, 2600000],
-  ["SPY", "P", 540, "2026-04-17", 7800000, 6000000, 1800000],
-  ["MSFT", "C", 450, "2026-09-18", 2980960, 750000, 750000],
-  ["AMD", "P", 160, "2026-05-15", 640000, 100000, 150000],
-  ["META", "C", 600, "2026-08-21", 1150000, 1000000, 150000],
-  ["QQQ", "C", 480, "2026-04-17", 5300000, 1200000, 4100000],
-  ["AMZN", "P", 210, "2026-06-19", 380000, 300000, 80000],
-  ["GOOGL", "C", 190, "2026-12-18", 2050000, null, null],
-  ["IWM", "P", 220, "2026-05-15", null, 30000, 10000],
-].map(([t, cp, k, exp, prem, askPrem, bidPrem], i) => {
-  const r = { t, cp, k, exp, spanStart: T0 + i * 1500 + 37 };
-  if (prem !== null) r.prem = prem;
-  if (askPrem !== null) r.askPrem = askPrem;
-  if (bidPrem !== null) r.bidPrem = bidPrem;
-  return r;
-});
-const READ_AT = "2026-12-19T00:49:10.000Z";
-const ALERTS = { rows: ROWS, readAt: READ_AT, seen: 200, vendorTruncated: true };
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const pad = (n) => String(n).padStart(2, "0");
-const hhmm = (ms) => { const d = new Date(ms); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); };
-function leanWord(r) {
-  if (!(r.prem > 0)) return DASH;
-  const a = r.askPrem >= 0 ? r.askPrem : null;
-  const b = r.bidPrem >= 0 ? r.bidPrem : null;
-  if (a === null || b === null) return DASH;
-  const k = a + b > r.prem ? r.prem / (a + b) : 1;
-  const sided = (a + b) * k;
-  const share = sided ? (a * k) / sided : null;
-  if (share === null) return DASH;
-  const whole = (v) => +(v * 100).toFixed(0);
-  const at = whole(sided / r.prem) < 50 ? "" : whole(share) >= 65 ? "ask" : whole(share) <= 35 ? "bid" : "";
-  if (!at) return whole(sided / r.prem) < 50 ? "Thinly sided" : "Mixed";
-  const call = r.cp === "C";
-  return (call && at === "ask") || (!call && at === "bid") ? "Bullish" : "Bearish";
+const ROWS = windowsOf(120, 7);
+const sum = (list, f) => list.reduce((a, r) => a + f(r), 0);
+const newest = (list) => list.slice().sort((a, b) => Date.parse(b.spanStart) - Date.parse(a.spanStart));
+const largest = (list) => list.slice().sort((a, b) => b.prem - a.prem);
+const pct = (v) => Math.round(v * 100);
+function wordOf(r) {
+  const s = split(r);
+  if (!s.stated) return null;
+  const share = s.ask / (s.ask + s.bid);
+  if (pct((s.ask + s.bid) / r.prem) < 50) return "thin";
+  if (pct(share) < 65 && pct(share) > 35) return "mixed";
+  return (r.cp === "C") === (pct(share) >= 65) ? "bullish" : "bearish";
 }
-const NO_SPLIT = "The window carries no premium split into ask and bid, so it has no lean.";
-function leanTip(r) {
-  if (!(r.prem > 0)) return NO_SPLIT;
-  const a = r.askPrem >= 0 ? r.askPrem : null;
-  const b = r.bidPrem >= 0 ? r.bidPrem : null;
-  if (a === null || b === null) return NO_SPLIT;
-  const k = a + b > r.prem ? r.prem / (a + b) : 1;
-  const sided = (a + b) * k;
-  const whole = (v) => +(v * 100).toFixed(0);
-  return whole((a * k) / sided) + "% ask side \u00b7 " + whole(sided / r.prem) + "% sided";
+const SAID = { bullish: "\u25b2", bearish: "\u25bc", mixed: "\u25c6", thin: "\u25c7", null: "\u25c7" };
+
+{
+  const { readFileSync } = await import("node:fs");
+  const vm = await import("node:vm");
+  const F = bootUI().F;
+  const load = (src) => { const ctx = { console, Intl }; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(src, ctx); return ctx.__FlowsNowTest; };
+  const src = readFileSync(new URL("../" + FILE, import.meta.url), "utf8");
+  const problems = (text) => {
+    const N = load(text), bad = [], say = (cond, msg) => { if (!cond) bad.push(msg); };
+    const list = N.shape(ROWS, F), s = N.sums(list);
+    say(list.length === ROWS.length, "every window is shaped once");
+    const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
+    say(near(s.up, sum(ROWS, (r) => split(r).up)) && near(s.down, sum(ROWS, (r) => split(r).down)) && near(s.none, sum(ROWS, (r) => split(r).none)) && s.all === sum(ROWS, (r) => r.prem), "the premium that leans up, down and neither way is the independent split's");
+    say(list.every((r, i) => (r.word === null ? null : r.word) === wordOf(ROWS[i])), "each window's word is the ask-share rule's");
+    say(N.order(list, "new").map((r) => r.at).join() === newest(ROWS).map((r) => Date.parse(r.spanStart)).join(), "newest first is by the start of the window");
+    say(N.order(list, "large").map((r) => r.prem).join() === largest(ROWS).map((r) => r.prem).join(), "largest first is by premium");
+    const lift = N.order(list, "new", ROWS[5].t), own = list.filter((r) => r.t === ROWS[5].t).length;
+    say(lift.slice(0, own).every((r) => r.t === ROWS[5].t) && lift.length === list.length, "a chosen name comes first and nothing is lost");
+    const who = N.names(list), by = new Map(ROWS.map((r) => [r.t, 0]));
+    for (const r of ROWS) by.set(r.t, by.get(r.t) + r.prem);
+    say(who.length === by.size && who.every((n) => near(n.prem, by.get(n.t)) && n.lo <= n.lean + 1e-12 && n.lean <= n.hi + 1e-12) && who.every((n, i) => !i || who[i - 1].prem >= n.prem), "names are ranked by premium and each lean lies in its own bounds");
+    const twice = N.shape([ROWS[3], { ...ROWS[3], prem: ROWS[3].prem + 5000 }], F);
+    say(twice.length === 1 && twice[0].prem === ROWS[3].prem + 5000, "one window read twice is one row, with the larger premium");
+    const told = N.balance(list, F).map((p) => p[0]).join(""), up = sum(ROWS, (r) => split(r).up), down = sum(ROWS, (r) => split(r).down);
+    say(told === (up >= down ? money(up) + " bullish against " + money(down) + " bearish; " : money(down) + " bearish against " + money(up) + " bullish; ") + money(sum(ROWS, (r) => split(r).none)) + " has no stated side.", "the sentence is the three sums: " + told);
+    const lately = N.lately(list, NOW, F), last = ROWS.filter((r) => NOW - Date.parse(r.spanStart) <= 9e5);
+    say(lately && lately.map((p) => p[0]).join("") === "Last 15 minutes: " + last.length + (last.length === 1 ? " window, " : " windows, ") + money(sum(last, (r) => r.prem)) + ".", "the last quarter of an hour is counted from the clock");
+    say(N.lately(list, NOW + 864e5, F) === null, "and is not said about an old session");
+    const G = N.scene(list, 900, 260, DAY, F), at = new Map(G.marks.map((m) => [m.r.key, m]));
+    say(G.marks.length === list.length, "every window is a pin");
+    const t0 = Date.parse(DAY + "T13:30:00Z"), span = (r) => (r.at - t0) / 6e4, inner = 900 - 52 - 96;
+    say(list.every((r) => Math.abs(at.get(r.key).x - (52 + span(r) / 390 * inner)) <= inner / 390 + 0.01), "across is the minute of the session");
+    const pin = list.map((r, i) => ({ m: at.get(r.key), s: split(ROWS[i]), prem: ROWS[i].prem })), unit = (pin[0].m.y3 - pin[0].m.y0) / pin[0].prem;
+    say(unit > 0 && pin.every((q) => near((q.m.y3 - q.m.y0) / q.prem, unit)), "a pin is as long as its premium, on one scale for every window");
+    say(pin.every((q) => Math.abs(G.mid - q.m.y1 - q.s.up * unit) < 1e-6 && Math.abs(q.m.y2 - G.mid - q.s.down * unit) < 1e-6), "bullish premium stands above the line and bearish hangs below it");
+    say(pin.every((q) => Math.abs(q.m.y1 - q.m.y0 - q.s.none / 2 * unit) < 1e-6 && Math.abs(q.m.y3 - q.m.y2 - q.s.none / 2 * unit) < 1e-6), "and premium with no side is laid half on each side of it");
+    say(pin.every((q) => q.m.y0 >= G.pad.t - 1e-6 && q.m.y3 <= G.floor + 1e-6), "no pin leaves the field");
+    const run = ROWS.map((r) => ({ at: Date.parse(r.spanStart), net: split(r).up - split(r).down })).sort((a, b) => a.at - b.at), held = [];
+    let sofar = 0;
+    for (const q of run) held.push({ at: q.at, sum: sofar += q.net });
+    const side = Math.sign(sofar), turn = held.length - 1 - held.slice().reverse().findIndex((q) => Math.sign(q.sum) !== side);
+    say(near(G.run.sum, up - down) && G.run.steps.length === ROWS.length && G.run.side === side, "the running balance ends at bullish less bearish");
+    say(G.run.since === held[turn + 1 < held.length ? turn + 1 : 0].at, "and has leaned that way since its last turn: " + G.run.since + " " + held[turn + 1].at);
+    say(G.line.length === ROWS.length && near(G.line[G.line.length - 1].v, up - down) && G.line.every((q, i) => !i || (q.v > G.line[i - 1].v) === (q.y < G.line[i - 1].y) || q.v === G.line[i - 1].v), "its line rises when a bullish window arrives and falls when a bearish one does");
+    const tone = { bullish: "up", bearish: "down" };
+    say(list.every((r) => at.get(r.key).tone === (tone[r.word] || "white") && at.get(r.key).hollow === (r.word === null || r.word === "thin")), "a pin has its window's colour, and a ring where no side is stated");
+    const L = N.labels(G.marks, 900, (t) => t.length * 7, 8), box = L.map((q) => [q.x, q.y - 12, q.x + q.m.r.t.length * 7, q.y]);
+    say(L.length > 2 && new Set(L.map((q) => q.m.r.t)).size === L.length && box.every((a, i) => box.every((b, j) => i === j || a[0] >= b[2] || a[2] <= b[0] || a[1] >= b[3] || a[3] <= b[1])), "labels name different names and none covers another");
+    const pair = [["SYA101", 50, 9], ["SYB202", 56, 8]].map(([name, y, prem]) => ({ x: 100, y, y0: y, y3: y + 4, s: 2, r: { t: name, prem } })), one = N.labels(pair, 900, (s2) => s2.length * 7, 8);
+    say(one.length === 1 && one[0].m.r.t === "SYA101", "two names at one place: the larger keeps the label");
+    return bad;
+  };
+  eq(problems(src), [], "the pure half holds to independent sums, orders and places");
+  const PLANTS = [
+    ["a put read as a call", "up = cp === \"C\" ? ask : bid, down = cp === \"C\" ? bid : ask;", "up = ask, down = bid;"],
+    ["the premium with no side counted as bullish", "s.up += r.up; s.down += r.down;", "s.up += r.up + r.none; s.down += r.down;"],
+    ["the oldest first", "(b.at === null ? -1 : b.at) - (a.at === null ? -1 : a.at)", "(a.at === null ? -1 : a.at) - (b.at === null ? -1 : b.at)"],
+    ["a repeated window counted twice", "return [...at.values()];", "return rows.map((r) => at.get(keyOf(r)));"],
+    ["the smaller of two reads kept", "(w.prem || 0) >= (was.prem || 0)", "(w.prem || 0) <= (was.prem || 0)"],
+    ["a quarter of an hour that is an hour", "RECENT_MS = 15 * 6e4", "RECENT_MS = 36e5"],
+    ["pins placed by rank and not by time", "X = (m) => 52 + (m - from) / (to - from || 1)", "X = (m) => 52 + mins.filter((q) => q < m).length / mins.length"],
+    ["bullish premium hung below the line", "Y = (v) => mid - v * unit", "Y = (v) => mid + v * unit"],
+    ["a pin as long as the logarithm of its premium", "Y = (v) => mid - v * unit", "Y = (v) => mid - Math.sign(v) * Math.log1p(Math.abs(v)) * unit"],
+    ["premium with no side laid above the line alone", "above = (r) => r.up + r.none / 2, below = (r) => r.down + r.none / 2", "above = (r) => r.up + r.none, below = (r) => r.down"],
+    ["the running balance summed newest first", "sort((a, b) => a.at - b.at || a.i - b.i)", "sort((a, b) => b.at - a.at || a.i - b.i)"],
+    ["the balance adds what has no side", "sum += r.net;", "sum += r.net + r.none;"],
+    ["a turn that is never noticed", "if (now !== side) { side = now; since = now ? r.at : null; }", "if (since === null) { since = r.at; } side = now;"],
+    ["a window with no side drawn as a full light", "const hollow = r.word === null || r.word === \"thin\"", "const hollow = false"],
+    ["labels that cover each other", "if (at.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;", ""],
+  ];
+  for (const [name, from, to] of PLANTS) {
+    ok(src.split(from).length === 2, "the plant's anchor occurs once: " + name);
+    ok(problems(src.replace(from, () => to)).length > 0, "a planted wrong build is caught: " + name);
+    PLANTED++;
+  }
 }
-const usd = (p) => p >= 1e8 ? "$" + (Math.round(p / 1e5) / 10).toFixed(1) + "M" : p >= 1e6 ? "$" + (Math.round(p / 1e4) / 100).toFixed(2) + "M" : p >= 1e3 ? "$" + Math.round(p / 1e3) + "K" : "$" + Math.round(p);
-const expSaid = (iso, now = Date.now()) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  const here = new Date(now + 3 * 3600e3).getUTCFullYear();
-  return MON[m - 1] + " " + d + (y === here ? "" : " " + String(y).slice(2));
-};
-const SORTED = ROWS.map((r, i) => ({ r, i }))
-  .sort((a, b) => ((b.r.prem > 0 ? b.r.prem : -1) - (a.r.prem > 0 ? a.r.prem : -1)) || a.i - b.i)
-  .map(({ r }) => ({ key: [r.t, r.cp, r.k, r.exp, r.spanStart].join("|"), t: r.t, lean: leanWord(r), time: hhmm(r.spanStart * 1000 + 3 * 3600e3), utc: hhmm(r.spanStart * 1000), exp: r.exp, prem: r.prem > 0 ? usd(r.prem) : DASH, exact: r.prem > 0 ? "$" + r.prem.toLocaleString("en-US") : "The window carries no premium.", tip: leanTip(r) }));
-eq(SORTED.slice(0, 4).map((x) => x.t), ["SPY", "QQQ", "NVDA", "NVDA"], "the fixture's independent sort puts the largest premiums first");
-ok(new Set(SORTED.filter((x) => x.prem !== DASH).map((x) => x.prem)).size === SORTED.filter((x) => x.prem !== DASH).length, "every fixture premium reads differently, so one decimal of a million cannot pass");
-ok(["$3.01M", "$2.98M"].every((v) => SORTED.some((x) => x.prem === v)), "the two largest calls read $3.01M and $2.98M");
-eq(["Thinly sided", "Mixed"].map((w) => ROWS.filter((r) => leanWord(r) === w).length), [1, 1], "the fixture holds one thinly sided and one mixed window");
-ok(SORTED.every((x) => x.time !== x.utc), "every fixture window reads differently in TRT and UTC, so a UTC build cannot pass");
-const SIZES = [[1440, 820, false], [1024, 768, false], [390, 844, true]];
 
 const browser = await launch();
-
-async function open({ viewport = { width: 1440, height: 820 }, coarse = false, alerts = ALERTS, later = null, alertsStatus = 200, patch = null, hash = "", now = null } = {}) {
-  const context = await browser.newContext({ viewport, hasTouch: coarse, isMobile: coarse, reducedMotion: "reduce" });
-  if (now !== null) await context.clock.setFixedTime(now);
-  await context.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
-  let pulls = 0;
-  await context.route("**/*", async (route) => {
-    const u = new URL(route.request().url());
-    if (await dropKeeper(route, u.pathname, patch)) return;
-    if (u.pathname.startsWith("/assets/")) {
-      const f = path.join(ROOT, u.pathname);
-      if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
-      if (patch && patch[u.pathname]) {
-        let src = fs.readFileSync(f, "utf8");
-        for (const [from, to] of patch[u.pathname]) src = src.replaceAll(from, to);
-        return route.fulfill({ body: src, contentType: MIME[path.extname(f)] });
-      }
-      return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
-    }
-    if (u.pathname.startsWith("/api/rt/")) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "rt_off", message: "off" } }) });
-    if (u.pathname === "/api/flows/flowalerts") {
-      if (alertsStatus !== 200) return route.fulfill({ status: alertsStatus, contentType: "application/json", body: "{}" });
-      pulls += 1;
-      return route.fulfill({ contentType: "application/json", body: JSON.stringify(pulls > 1 && later ? later : alerts) });
-    }
-    if (u.pathname.startsWith("/api/flows/")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "pending", rows: [] }) });
-    if (u.pathname === "/peer.html") return route.fulfill({ contentType: "text/html; charset=utf-8", body: '<!doctype html><html lang="en"><title>peer</title></html>' });
-    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: HTML });
-    return route.fulfill({ status: 404, body: "" });
-  });
-  const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto("https://example.test/flows/now/" + hash);
-  return { context, page, errors };
-}
-
-function anchored(patch) {
-  for (const [file, edits] of Object.entries(patch)) {
-    const src = fs.readFileSync(path.join(ROOT, file), "utf8");
-    for (const [from] of edits) ok(src.includes(from), "the planted wrong build's anchor is in " + file + ": " + from.slice(0, 60));
-  }
-  return patch;
-}
-
-const drawn = (page) => page.waitForSelector("#pwHost tbody tr", { timeout: 20000 }).then(() => page.waitForTimeout(400)).then(() => true).catch(() => false);
-
-const layout = (page) => page.evaluate(() => {
-  const host = document.getElementById("pwHost");
-  const hr = host.getBoundingClientRect();
-  const de = document.documentElement;
-  const inHost = (r) => r.top >= hr.top - 1 && r.bottom <= hr.bottom + 1 && r.left >= hr.left - 1 && r.right <= hr.right + 1;
-  const off = [...document.body.querySelectorAll("*")].filter((e) => {
-    const r = e.getBoundingClientRect();
-    return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== "hidden" && (r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.left < -1 || r.top < -1);
-  }).filter((e) => !e.closest(".flows-skip, .visually-hidden")).map((e) => e.tagName + (e.id ? "#" + e.id : "")).slice(0, 4);
-  const more = host.querySelector(".pw-more");
-  const first = host.querySelector("tbody tr");
-  const back = [...document.querySelectorAll("a")].find((a) => /Back to Home/i.test(a.textContent));
+const ready = (page) => page.waitForFunction(() => document.getElementById("pw") && document.getElementById("pw").dataset.state === "ok" && document.querySelector("#pwHost .lx-tb .lx-tr"), null, { timeout: 20000 }).then(() => page.waitForTimeout(350));
+const seen = (page) => page.evaluate(() => {
+  const text = (el) => (el ? el.textContent.trim() : null), cell = (r, k) => text(r.querySelector('.lx-tc[data-k="' + k + '"]')), who = (r) => (/SY[A-Z]\d{3}/.exec(cell(r, "t") || "") || [""])[0];
   return {
-    sh: de.scrollHeight, ih: innerHeight, sw: de.scrollWidth, iw: innerWidth, off,
-    strays: [...host.querySelectorAll("tr, .pw-more, .pw-empty")].filter((e) => !inHost(e.getBoundingClientRect())).length,
-    over: Math.max(host.scrollHeight - host.clientHeight, host.scrollWidth - host.clientWidth),
-    gap: more ? hr.bottom - more.getBoundingClientRect().bottom : null, rowH: first ? first.getBoundingClientRect().height : 0,
-    heads: [...host.querySelectorAll("thead th")].map((th) => th.textContent.trim()),
-    rows: [...host.querySelectorAll("tbody tr")].map((tr) => ({ key: tr.dataset.key, cells: [...tr.cells].map((c) => c.textContent.trim()), titles: [...tr.cells].map((c) => c.title) })),
-    count: (document.getElementById("pwCount") || {}).textContent || "", countTitle: (document.getElementById("pwCount") || {}).title || "", status: (document.getElementById("pwStatus") || {}).textContent || "",
-    back: back ? back.getAttribute("href") : null,
+    say: text(document.getElementById("pwSay")), last: text(document.getElementById("pwLast")), meta: text(document.getElementById("pwMeta")), status: text(document.getElementById("pwStatus")), count: text(document.getElementById("pwCount")),
+    more: document.getElementById("pwMore").hidden ? null : text(document.getElementById("pwMore")), clear: document.getElementById("pwClear").hidden ? null : text(document.getElementById("pwClear")),
+    rows: [...document.querySelectorAll("#pwHost .lx-tb .lx-tr")].map((r) => ({ at: cell(r, "at"), nm: who(r), ct: cell(r, "ct"), pr: cell(r, "pr"), tone: getComputedStyle(r.querySelector('.lx-tc[data-k="pr"]')).color, href: (r.querySelector("a.lx-go") || { getAttribute: () => null }).getAttribute("href"), on: r.matches("[data-on], .is-on, [aria-selected=true]") })),
+    names: [...document.querySelectorAll("#pwNHost .lx-tb .lx-tr")].map((r) => [who(r), cell(r, "fl"), cell(r, "bu"), cell(r, "bd"), cell(r, "ns")]), light: document.querySelectorAll("#pwSky canvas").length, title: document.title,
+    page: [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth], h1: [...document.querySelectorAll("h1")].map((x) => x.textContent.trim()),
   };
 });
+const sameNames = (rows, want) => rows.map((r) => (r.nm || "").slice(0, 6)).join() === want.slice(0, rows.length).map((r) => r.t).join();
 
-function screenProblems(s, tag) {
-  const bad = [];
-  if (s.sh > s.ih + 1) bad.push(tag + ": the page scrolls (" + s.sh + " against " + s.ih + ")");
-  if (s.sw > s.iw + 1) bad.push(tag + ": the page scrolls sideways (" + s.sw + " against " + s.iw + ")");
-  if (s.off.length) bad.push(tag + ": elements leave the screen: " + s.off.join(" "));
-  if (s.strays) bad.push(tag + ": " + s.strays + " rows leave the list's module");
-  if (s.over > 1) bad.push(tag + ": the list scrolls inside its module");
-  return bad;
-}
-
-async function paintProblems({ viewport, coarse = false, patch = null, alerts = ALERTS, carried = "Carried 12 of at least 200 seen", read = /^12 flagged windows read (\d{4}-\d{2}-\d{2} )?03:49 TRT(, newest window from \d{4}-\d{2}-\d{2})?, largest premium first\.( Carried 12 of at least 200 seen\.)?$/ }) {
-  const bad = [];
-  const tag = viewport.width + "x" + viewport.height;
-  const { context, page, errors } = await open({ viewport, coarse, patch, alerts });
+async function listProblems(opts = {}) {
+  const bad = [], tag = (opts.size || [1440, 900]).join("x"), w = await openWindow(browser, "now", HTML, { alerts: alertsOf(ROWS), ...opts });
   try {
-    if (!(await drawn(page))) { bad.push(tag + ": no row was drawn from the fixture"); return bad; }
-    const s = await layout(page);
-    bad.push(...screenProblems(s, tag));
-    const n = s.rows.length;
-    if (JSON.stringify(s.heads) !== JSON.stringify(["Ticker", "Type", "Strike", "Expiry", "Premium", "Lean", "TRT"])) bad.push(tag + ": the column headings are " + s.heads.join(", ") + ", not Ticker, Type, Strike, Expiry, Premium, Lean, TRT");
-    const total = SORTED.length;
-    const want = SORTED.slice(0, n);
-    if (!n) bad.push(tag + ": no row fits");
-    if (JSON.stringify(s.rows.map((r) => r.key)) !== JSON.stringify(want.map((w) => w.key))) bad.push(tag + ": the rows are not the largest premiums first: " + s.rows.map((r) => r.cells[0]).join(" "));
-    s.rows.forEach((r, i) => {
-      if (r.cells[5] !== want[i].lean) bad.push(tag + ": row " + (i + 1) + " leans " + r.cells[5] + ", not " + want[i].lean);
-      if (r.cells[3] !== expSaid(want[i].exp)) bad.push(tag + ": row " + (i + 1) + " expires " + r.cells[3] + ", not " + expSaid(want[i].exp));
-      if (r.cells[4] !== want[i].prem) bad.push(tag + ": row " + (i + 1) + " premium reads " + r.cells[4] + ", not " + want[i].prem);
-      if (r.titles[4] !== want[i].exact) bad.push(tag + ": row " + (i + 1) + " premium title is " + r.titles[4] + ", not " + want[i].exact);
-      if (r.titles[5] !== want[i].tip) bad.push(tag + ": row " + (i + 1) + " lean title is " + r.titles[5] + ", not " + want[i].tip);
-      if (r.cells[6] !== want[i].time) bad.push(tag + ": row " + (i + 1) + " shows " + r.cells[6] + ", not TRT " + want[i].time + (r.cells[6] === want[i].utc ? " (it is UTC)" : ""));
+    await ready(w.page);
+    const v = await seen(w.page), want = newest(ROWS);
+    if (v.rows.length < 8) bad.push(tag + ": only " + v.rows.length + " rows");
+    if (!sameNames(v.rows, want)) bad.push(tag + ": the rows are not the newest windows in order");
+    v.rows.forEach((r, i) => {
+      const q = want[i];
+      if (r.at !== trt(Date.parse(q.spanStart))) bad.push(tag + ": row " + i + " says " + r.at + ", the window began " + trt(Date.parse(q.spanStart)) + " TRT");
+      if (!r.pr.includes(money(q.prem))) bad.push(tag + ": row " + i + " says " + r.pr + " for " + money(q.prem));
+      if (!r.ct.includes(String(q.k) + q.cp)) bad.push(tag + ": row " + i + " names another contract: " + r.ct);
+      if (r.pr.charAt(0) !== SAID[wordOf(q)]) bad.push(tag + ": row " + i + " leans " + r.pr.charAt(0) + ", not " + SAID[wordOf(q)]);
+      if (r.href !== "/flows/ticker/?t=" + q.t) bad.push(tag + ": row " + i + " leads to " + r.href);
     });
-    const said = n === total ? total + " windows" : n + " of " + total + " shown";
-    if (s.count !== said) bad.push(tag + ": the count says " + s.count + ", not " + said);
-    if (s.countTitle !== carried) bad.push(tag + ": the count's title is " + JSON.stringify(s.countTitle) + ", not " + JSON.stringify(carried));
-    if (!read.test(s.status)) bad.push(tag + ": the status line is " + JSON.stringify(s.status));
-    if (n < total && (s.gap === null || s.gap > s.rowH + 4)) bad.push(tag + ": another row would fit below the " + n + " shown");
-    if (s.back !== "/flows/") bad.push(tag + ": Back to Home points to " + s.back);
-    if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
-  return bad;
-}
-
-const tick = (m) => { const a = m && m.s ? Object.values(m.s).find((x) => x && x.kind === "ticker") : null; return a ? a.value : null; };
-
-async function linkProblems() {
-  const bad = [];
-  const { context, page, errors } = await open({ hash: "#l=w=" + TOKEN });
-  try {
-    if (!(await drawn(page))) { bad.push("no row was drawn"); return bad; }
-    const peer = await context.newPage();
-    await peer.goto("https://example.test/peer.html");
-    await peer.evaluate((token) => {
-      window.__got = [];
-      window.__bc = new BroadcastChannel("flows-link:" + token);
-      window.__bc.onmessage = (e) => window.__got.push(e.data);
-    }, TOKEN);
-    const T = "NVDA";
-    const expect = await page.evaluate((t) => document.querySelectorAll(`#pwHost tbody tr[data-t="${t}"]`).length, T);
-    if (expect !== 2) bad.push("the two " + T + " windows are not both shown: " + expect);
-    let lit = 0;
-    for (let i = 0; i < 60 && lit !== expect; i++) {
-      await peer.evaluate((t) => window.__bc.postMessage({ v: 1, id: "peer0001", s: { A: { kind: "ticker", value: t, source: "peer" } } }), T);
-      await page.waitForTimeout(250);
-      lit = await page.evaluate((t) => { const sel = [...document.querySelectorAll("#pwHost tbody tr.is-sel")]; return sel.every((tr) => tr.dataset.t === t) ? sel.length : -1; }, T);
+    const hues = new Map();
+    v.rows.forEach((r, i) => { const w = wordOf(want[i]), key = w === "bullish" || w === "bearish" ? w : "none"; hues.set(key, (hues.get(key) || new Set()).add(r.tone)); });
+    if ([...hues.values()].some((s) => s.size !== 1) || new Set([...hues.values()].map((s) => [...s][0])).size !== hues.size) bad.push(tag + ": a lean is not one colour of its own beside its sign: " + JSON.stringify([...hues].map(([k, s]) => [k, [...s]])));
+    const lead = sum(ROWS, (r) => split(r).up) >= sum(ROWS, (r) => split(r).down) ? "Bullish" : "Bearish";
+    if (!new RegExp("^" + lead + " since \\d\\d:\\d\\d\\. Last 15 minutes: ").test(v.last)) bad.push(tag + ": the aside does not say since when: " + v.last);
+    if (v.count !== v.rows.length + " of " + ROWS.length) bad.push(tag + ": the count says " + v.count);
+    if (v.more !== "+" + (ROWS.length - v.rows.length) + " more windows") bad.push(tag + ": the foot says " + v.more);
+    if (!/has no stated side\.$/.test(v.say) || !v.say.includes(money(sum(ROWS, (r) => split(r).up)))) bad.push(tag + ": the sentence is " + v.say);
+    if (!v.meta.includes("120 largest of at least 420")) bad.push(tag + ": the meta does not say the read was cut: " + v.meta);
+    if (JSON.stringify(v.h1) !== '["Flagged now"]') bad.push(tag + ": headings " + v.h1.join("|"));
+    if (v.page[1] > 1) bad.push(tag + ": the page scrolls sideways by " + v.page[1]);
+    if (!opts.coarse && v.page[0] > 1) bad.push(tag + ": the page scrolls by " + v.page[0]);
+    if (!v.light) bad.push(tag + ": no light was drawn");
+    const tags = await w.page.evaluate(() => [...document.querySelectorAll('#pwHost .lx-tc[data-k="ct"] small')].map((n) => { const a = n.getBoundingClientRect(), b = n.closest(".lx-tc").getBoundingClientRect(); return [n.textContent, a.left >= b.left && a.right <= b.right + 0.5]; }));
+    if (tags.some((q) => !q[1])) bad.push(tag + ": a sweep or floor mark runs out of its cell");
+    const marked = want.slice(0, v.rows.length).filter((q) => q.sweep || q.floor).length;
+    if ((opts.size || [1440])[0] >= 1000 && tags.length !== marked) bad.push(tag + ": " + tags.length + " of " + marked + " sweeps and floor trades are marked");
+    const cut = await w.page.evaluate(cutText, "#pw");
+    if (cut.length) bad.push(tag + ": cut text " + cut.slice(0, 4).join(" | "));
+    if ((opts.size || [1440])[0] >= 2000) {
+      const part = (n, f) => money(sum(ROWS.filter((r) => n.startsWith(r.t)), (r) => split(r)[f]));
+      if (v.names.length < 10 || v.names.some(([n, , bu, bd, ns]) => bu !== part(n, "up") || bd !== part(n, "down") || ns !== part(n, "none"))) bad.push(tag + ": a larger screen does not split each name's premium by side: " + JSON.stringify(v.names[0]));
+      if (v.rows.length < 40) bad.push(tag + ": a larger screen shows " + v.rows.length + " windows");
     }
-    if (lit !== expect) bad.push("a selection of " + T + " from the peer did not highlight its " + expect + " rows: " + lit);
-    await page.waitForTimeout(1200);
-    const echoed = await peer.evaluate(() => window.__got.length);
-    if (echoed) bad.push("the window sent the peer's selection back " + echoed + " time(s)");
-    const wait = async (v) => { for (let i = 0; i < 20; i++) { if ((await peer.evaluate(() => window.__got)).some((m) => tick(m) === v)) break; await page.waitForTimeout(250); } await page.waitForTimeout(800); };
-    await page.click('#pwHost tbody tr[data-t="SPY"] td:nth-child(2)');
-    await wait("SPY");
-    await page.focus('#pwHost tbody tr[data-t="QQQ"]');
-    await page.keyboard.press("Enter");
-    await wait("QQQ");
-    const got = (await peer.evaluate(() => window.__got)).map(tick);
-    if (got.filter((v) => v === "SPY").length !== 1) bad.push("a click on SPY reached the peer " + got.filter((v) => v === "SPY").length + " times, not once");
-    if (got.filter((v) => v === "QQQ").length !== 1) bad.push("Enter on QQQ reached the peer " + got.filter((v) => v === "QQQ").length + " times, not once");
-    if (got.length !== 2) bad.push("the window sent the peer more than the two picks: " + JSON.stringify(got));
-    if (errors.length) bad.push("page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
+    if (opts.coarse) { const small = await w.page.evaluate(() => [...document.querySelectorAll("#pwHost .lx-tb .lx-tr, #pwSeg [role=tab]")].filter((e) => { e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; return b.height < 43.5 && [y - 21.5, y + 21.5].some((q) => { const at = document.elementFromPoint(x, q); return !at || !(e === at || e.contains(at)); }); }).length); if (small) bad.push(tag + ": " + small + " rows or tabs under 44 px"); }
+    if (w.errors.length) bad.push(tag + ": page errors " + w.errors.join(" | "));
+    if (opts.deep) {
+      const joined = () => w.page.evaluate(() => ({ rings: document.querySelectorAll("#pwSky .pw-ring").length, read: document.getElementById("pwRead").textContent, rows: [...document.querySelectorAll("#pwHost .lx-tb .lx-tr")].map((r, i) => (r.hasAttribute("data-near") ? i : -1)).filter((i) => i >= 0), names: [...document.querySelectorAll("#pwNHost .lx-tb .lx-tr")].map((r, i) => (r.hasAttribute("data-near") ? i : -1)).filter((i) => i >= 0) }));
+      const first = v.names[0][0].slice(0, 6), mine = ROWS.filter((r) => r.t === first), seat = v.names.findIndex((n) => n[0].startsWith(want[2].t));
+      await w.page.hover("#pwNHost .lx-tb .lx-tr:nth-child(1)");
+      const led = await joined();
+      if (led.rings !== mine.length || !led.read.startsWith(first + " " + money(sum(mine, (r) => r.prem)) + " in " + mine.length + " window") || led.names.join() !== "0" || led.rows.join() !== want.slice(0, v.rows.length).map((r, i) => (r.t === first ? i : -1)).filter((i) => i >= 0).join()) bad.push(tag + ": a name pointed at does not light its own windows: " + JSON.stringify(led));
+      await w.page.hover("#pwHost .lx-tb .lx-tr:nth-child(3)");
+      const pin = await joined();
+      if (pin.rings !== 1 || !pin.read.startsWith(want[2].t + " ") || !pin.read.includes(money(want[2].prem)) || pin.rows.join() !== "2" || (seat >= 0 && pin.names.join() !== String(seat))) bad.push(tag + ": a window pointed at does not light its own pin: " + JSON.stringify(pin));
+      await w.page.mouse.move(2, 2);
+      const gone = await joined();
+      if (gone.rings || gone.rows.length || gone.names.length || !/^Above/.test(gone.read)) bad.push(tag + ": a light stays on after the pointer has left: " + JSON.stringify(gone));
+      await w.page.click("#pwSeg [role=tab]:nth-of-type(2)");
+      await w.page.waitForTimeout(250);
+      if (!sameNames((await seen(w.page)).rows, largest(ROWS))) bad.push(tag + ": Largest does not put the largest first");
+      await w.page.click("#pwMore");
+      await w.page.waitForSelector("dialog[open] .lx-tb .lx-tr");
+      const all = await w.page.evaluate(() => ({ n: document.querySelectorAll("dialog[open] .lx-tb .lx-tr").length, inert: document.querySelector("dialog[open]").matches(":modal") }));
+      if (all.n !== ROWS.length || !all.inert) bad.push(tag + ": the sheet holds " + all.n + " of " + ROWS.length + " windows");
+      await w.page.keyboard.press("Escape");
+      await w.page.waitForTimeout(200);
+      if (await w.page.evaluate(() => Boolean(document.querySelector("dialog[open]")) || document.activeElement.id !== "pwMore")) bad.push(tag + ": Escape does not close the sheet and return focus");
+      const who = (await seen(w.page)).names, by = new Map();
+      for (const r of ROWS) by.set(r.t, (by.get(r.t) || 0) + r.prem);
+      const rank = [...by].sort((a, b) => b[1] - a[1]);
+      if (who.length < 5 || who.some(([n, p], i) => !n.startsWith(rank[i][0]) || p !== money(rank[i][1]))) bad.push(tag + ": the names are not ranked by their flagged premium");
+    }
+  } finally { await w.context.close(); }
   return bad;
 }
 
-const STATES = [
-  ["a failed read", { alertsStatus: 500 }, "unavailable", [/Unavailable/, /HTTP 500/]],
-  ["an unpublished feed", { alerts: { status: "pending", rows: [] } }, "pending", [/Pending/, /not published/]],
-  ["an empty read", { alerts: { rows: [] } }, "empty", [/Nothing flagged/, /quiet market/]],
-];
+async function linkProblems(files = {}) {
+  const bad = [], w = await openWindow(browser, "now", HTML, { alerts: alertsOf(ROWS), hash: "#l=w=" + TOKEN, files });
+  try {
+    await ready(w.page);
+    const peer = await peerOf(w.context), T = newest(ROWS)[4].t, own = ROWS.filter((r) => r.t === T).length;
+    let landed = false;
+    for (let i = 0; i < 40 && !landed; i++) { await peer.send("A", { kind: "ticker", value: T, source: "peer" }); await w.page.waitForTimeout(200); landed = await w.page.evaluate((t) => !document.getElementById("pwClear").hidden && document.getElementById("pwClear").textContent.startsWith(t), T); }
+    if (!landed) return ["a name chosen in the peer never reached the list"];
+    const v = await seen(w.page), first = v.rows.slice(0, Math.min(own, v.rows.length));
+    if (!first.every((r) => r.nm.startsWith(T)) || v.names[0][0].slice(0, 6) !== T) bad.push("the chosen name is not first in both lists");
+    if (!v.clear.includes(own + (own === 1 ? " window" : " windows"))) bad.push("the chip says " + v.clear + " for " + own + " windows");
+    await w.page.waitForTimeout(700);
+    if ((await peer.got()).length) bad.push("the peer's own choice was sent back to it");
+    const U = v.rows.find((r) => !r.nm.startsWith(T)).nm.slice(0, 6);
+    await w.page.evaluate((t) => [...document.querySelectorAll("#pwHost .lx-tb .lx-tr")].find((r) => r.querySelector('.lx-tc[data-k="t"]').textContent.includes(t)).querySelector(".lx-go").click(), U);
+    await w.page.waitForTimeout(900);
+    const got = (await peer.got()).filter((m) => m && m.s);
+    if (got.length !== 1 || !got[0].s.A || got[0].s.A.value !== U) bad.push("a row pressed in a popped window reached the peer as " + JSON.stringify(got).slice(0, 160));
+    if (!w.page.url().includes("/flows/now/")) bad.push("a popped window left its own page");
+    await w.page.keyboard.press("Escape");
+    await w.page.waitForTimeout(200);
+    if ((await seen(w.page)).clear !== null) bad.push("Escape does not clear the choice");
+    if (w.errors.length) bad.push("page errors " + w.errors.join(" | "));
+  } finally { await w.context.close(); }
+  return bad;
+}
 
-async function stateProblems() {
+const STATES = [["a failed read", { status: 500 }, "unavailable", /could not be read.*HTTP 500/], ["a session not begun", { alerts: { status: "pending", rows: [] } }, "pending", /Nothing is published yet/], ["an empty read", { alerts: alertsOf([]) }, "empty", /Nothing is flagged.*quiet market/]];
+async function stateProblems(files = {}) {
   const bad = [];
   for (const [name, opts, state, says] of STATES) {
-    const { context, page, errors } = await open(opts);
+    const w = await openWindow(browser, "now", HTML, { ...opts, files });
     try {
-      const seen = await page.waitForFunction(([st, pats]) => {
-        const p = document.querySelector(`#pwHost .pw-empty[data-empty="${st}"]`);
-        return Boolean(p && pats.every((s) => new RegExp(s).test(p.textContent)));
-      }, [state, says.map((r) => r.source)], { timeout: 15000 }).then(() => true).catch(() => false);
-      if (!seen) { bad.push(name + " does not say what it is with its reason: " + (await page.evaluate(() => document.getElementById("pwHost").textContent)).slice(0, 120)); continue; }
-      const s = await layout(page);
-      if (!says.every((r) => r.test(s.status))) bad.push(name + ": the status line does not carry the reason: " + s.status);
-      if (s.count !== DASH) bad.push(name + ": the count shows " + s.count + ", not an em dash");
-      if (s.rows.length) bad.push(name + ": rows are drawn");
-      bad.push(...screenProblems(s, name));
-      if (errors.length) bad.push(name + ": page errors " + errors.join(" | "));
-    } finally {
-      await context.close();
-    }
+      const got = await w.page.waitForFunction((s) => document.getElementById("pw").dataset.state === s, state, { timeout: 8000 }).then(() => true).catch(() => false);
+      await w.page.setViewportSize({ width: 1180, height: 760 });
+      await w.page.waitForTimeout(250);
+      const v = await seen(w.page), why = await w.page.evaluate(() => (document.querySelector("#pwSky .pw-none") || { textContent: "" }).textContent);
+      if (!got || !says.test(v.status) || !why || v.rows.length || v.more) bad.push(name + " is said as: " + v.status + " / " + why);
+      if (w.errors.length) bad.push(name + ": page errors " + w.errors.join(" | "));
+    } finally { await w.context.close(); }
   }
   return bad;
 }
 
-const FIXED = Date.parse("2026-12-19T09:00:00.000Z");
-const SAME_DAY = { ...ALERTS, readAt: "2026-01-01T00:49:10.000Z" };
-const NEXT_DAY = { ...ALERTS, readAt: "2026-01-02T00:45:00.000Z" };
-
-async function statusProblems(patch = null) {
-  const bad = [];
-  const cases = [
-    ["windows of another day than the read, read on the read's day", { alerts: ALERTS, now: FIXED }, /^12 flagged windows read 2026-12-19 03:49 TRT, newest window from 2026-01-01, largest premium first\. Carried 12 of at least 200 seen\.$/],
-    ["a read and windows of one TRT day, read today", { alerts: SAME_DAY, now: Date.parse("2026-01-01T09:00:00Z") }, /^12 flagged windows read 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
-    ["a read and windows of one TRT day, read yesterday", { alerts: SAME_DAY, now: Date.parse("2026-01-01T09:00:00Z") + 86400e3 }, /^12 flagged windows read 2026-01-01 03:49 TRT, largest premium first\. Carried 12 of at least 200 seen\.$/],
-    ["a read after TRT midnight over the session's windows", { alerts: NEXT_DAY, now: Date.parse("2026-01-02T09:00:00Z") }, /^12 flagged windows read 2026-01-02 03:45 TRT, newest window from 2026-01-01, largest premium first\. Carried 12 of at least 200 seen\.$/],
-    ["a read with no time", { alerts: { rows: ROWS }, now: FIXED }, /^12 flagged windows, largest premium first\.$/],
-  ];
-  for (const [name, o, re] of cases) {
-    const { context, page, errors } = await open({ ...o, patch });
-    try {
-      if (!(await drawn(page))) { bad.push(name + ": no row was drawn"); continue; }
-      const s = await layout(page);
-      if (!re.test(s.status)) bad.push(name + ": the status line is " + JSON.stringify(s.status));
-      if (errors.length) bad.push(name + ": page errors " + errors.join(" | "));
-    } finally {
-      await context.close();
-    }
-  }
-  return bad;
-}
-
-async function carryProblems(patch = null) {
-  const bad = [];
-  const cases = [
-    ["seen equals carried", { ...ALERTS, seen: 12 }, ""],
-    ["seen below carried", { ...ALERTS, seen: 5 }, ""],
-    ["no seen count", { rows: ROWS, readAt: READ_AT }, ""],
-    ["seen more, read complete", { ...ALERTS, vendorTruncated: false }, "Carried 12 of 200 seen"],
-    ["seen more, read cut by the feed", { ...ALERTS, vendorTruncated: false, readTruncated: true }, "Carried 12 of at least 200 seen"],
-    ["seen more, feed limit reached", ALERTS, "Carried 12 of at least 200 seen"],
-  ];
-  for (const [name, alerts, title] of cases) {
-    const { context, page, errors } = await open({ alerts, patch });
-    try {
-      if (!(await drawn(page))) { bad.push(name + ": no row was drawn"); continue; }
-      const s = await layout(page);
-      if (s.countTitle !== title) bad.push(name + ": the count's title is " + JSON.stringify(s.countTitle) + ", not " + JSON.stringify(title));
-      const tailSaid = title ? "largest premium first. " + title + "." : "largest premium first.";
-      if (!s.status.endsWith(tailSaid)) bad.push(name + ": the status line is " + JSON.stringify(s.status) + ", which does not end " + JSON.stringify(tailSaid));
-      if (errors.length) bad.push(name + ": page errors " + errors.join(" | "));
-    } finally {
-      await context.close();
-    }
-  }
-  return bad;
-}
-
-async function popoverProblems({ viewport, coarse = false, alerts = ALERTS, lead = "Carried 12 of at least 200 seen. Largest premium first.", patch = null }) {
-  const bad = [];
-  const tag = viewport.width + "x" + viewport.height;
-  const { context, page, errors } = await open({ viewport, coarse, alerts, patch });
+async function railProblems(files = {}) {
+  const bad = [], late = { ...ROWS[0], t: "SYA999", k: 555, cp: "C", oc: "SYA999|live", spanStart: new Date(NOW - 20000).toISOString(), prem: 4321000, askPrem: 4200000, bidPrem: 50000 };
+  const frame = (sq, rows, more = {}) => JSON.stringify({ v: 1, k: "fl", ep: 1, sq, at: NOW + sq, fresh: { state: "live", readAt: new Date(NOW).toISOString() }, meta: {}, rows, ...more });
+  const w = await openWindow(browser, "now", HTML, { alerts: alertsOf(ROWS), files, rail: (ws) => ws.send(JSON.stringify({ v: 1, k: "ctl", t: "hello", ep: 1, sq: 0, at: NOW, topics: ["fl"], meta: {}, rows: [] })) });
   try {
-    if (!(await drawn(page))) { bad.push(tag + ": no row was drawn"); return bad; }
-    const s = await layout(page);
-    const total = SORTED.length;
-    const shown = s.rows.length;
-    if (shown >= total) { bad.push(tag + ": every row fits, so there is no Show all to open"); return bad; }
-    const more = await page.evaluate(() => { const m = document.querySelector(".pw-more"); return m ? { text: m.textContent, tag: m.tagName, popup: m.getAttribute("aria-haspopup"), type: m.getAttribute("type") } : null; });
-    if (!more) { bad.push(tag + ": no Show all button"); return bad; }
-    if (more.tag !== "BUTTON" || more.type !== "button") bad.push(tag + ": Show all is a " + more.tag + " of type " + more.type);
-    if (more.popup !== "dialog") bad.push(tag + ": Show all declares aria-haspopup " + more.popup);
-    if (more.text !== "Show all +" + (total - shown)) bad.push(tag + ": Show all reads " + JSON.stringify(more.text) + ", not Show all +" + (total - shown));
-    await page.click(".pw-more");
-    const opened = await page.waitForFunction(() => { const p = document.getElementById("fxPop"); return Boolean(p && p.matches(":popover-open")); }, null, { timeout: 5000 }).then(() => true).catch(() => false);
-    if (!opened) { bad.push(tag + ": Show all opens nothing"); return bad; }
-    const pop = await page.evaluate(() => {
-      const b = document.getElementById("fxPopB");
-      const rows = [...b.querySelectorAll("tbody tr")];
-      return {
-        title: document.getElementById("fxPopT").textContent,
-        lead: (b.querySelector(".ui-lead") || {}).textContent || "",
-        keys: rows.map((tr) => tr.dataset.key),
-        cells: rows.map((tr) => [...tr.cells].map((c) => c.textContent.trim())),
-        tabbable: rows.filter((tr) => tr.hasAttribute("tabindex")).length,
-        links: b.querySelectorAll("tbody a").length,
-        cut: [...b.querySelectorAll("th, td")].filter((c) => c.scrollWidth > c.clientWidth + 0.5).length,
-      };
-    });
-    if (pop.title !== "All " + total + " flagged windows") bad.push(tag + ": the popover title is " + JSON.stringify(pop.title));
-    if (pop.lead !== lead) bad.push(tag + ": the popover lead is " + JSON.stringify(pop.lead) + ", not " + JSON.stringify(lead));
-    if (JSON.stringify(pop.keys) !== JSON.stringify(SORTED.map((x) => x.key))) bad.push(tag + ": the popover holds " + pop.keys.length + " rows, not all " + total + " largest premium first");
-    if (pop.tabbable) bad.push(tag + ": " + pop.tabbable + " popover rows are tab stops");
-    if (pop.links !== total) bad.push(tag + ": the popover holds " + pop.links + " ticker links, not " + total);
-    if (JSON.stringify(pop.cells.map((c) => c[4])) !== JSON.stringify(SORTED.map((x) => x.prem))) bad.push(tag + ": the popover premiums differ from the list's");
-    if (JSON.stringify(pop.cells.map((c) => c[3])) !== JSON.stringify(SORTED.map((x) => expSaid(x.exp)))) bad.push(tag + ": the popover expiries differ from the list's");
-    if (JSON.stringify(pop.cells.map((c) => c[5])) !== JSON.stringify(SORTED.map((x) => x.lean))) bad.push(tag + ": the popover lean words differ from the list's");
-    if (pop.cut) bad.push(tag + ": " + pop.cut + " popover cells are cut short");
-    await page.keyboard.press("Escape");
-    const closed = await page.waitForFunction(() => { const p = document.getElementById("fxPop"); return Boolean(p && !p.matches(":popover-open")); }, null, { timeout: 5000 }).then(() => true).catch(() => false);
-    if (!closed) bad.push(tag + ": Escape leaves the popover open");
-    const back = await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains("pw-more"), null, { timeout: 3000 }).then(() => true).catch(() => false);
-    if (!back) bad.push(tag + ": focus does not return to Show all");
-    if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
+    await ready(w.page);
+    for (let i = 0; i < 100 && !w.socket(); i++) await w.page.waitForTimeout(100);
+    if (!w.socket()) return ["the page never opened the rail"];
+    w.socket().send(frame(1, [{ ...ROWS[2], id: "a", ts: NOW - 9e4 }], { snap: true }));
+    await w.page.waitForTimeout(600);
+    w.socket().send(frame(2, [{ ...late, id: "b", ts: NOW - 2e4 }]));
+    const came = await w.page.waitForFunction(() => /SYA999/.test((document.querySelector('#pwHost .lx-tb .lx-tr .lx-tc[data-k="t"]') || { textContent: "" }).textContent), null, { timeout: 8000 }).then(() => true).catch(() => false);
+    const v = await seen(w.page);
+    if (!came) bad.push("a print from the rail does not reach the top of the list");
+    if (!v.count.endsWith("of " + (ROWS.length + 1))) bad.push("the count does not take the arrival once: " + v.count);
+    if (!v.title.startsWith("SYA999 $4.32M")) bad.push("a large arrival does not reach the tab's title: " + v.title);
+    if (!v.meta.includes("and 1 since")) bad.push("the meta does not count the arrival: " + v.meta);
+    if (w.asked.filter((u) => u === "/api/flows/flowalerts").length !== 1) bad.push("an arrival made the page read the whole list again");
+    if (w.errors.length) bad.push("page errors " + w.errors.join(" | "));
+  } finally { await w.context.close(); }
   return bad;
 }
-
-const FOCUS_LAST = () => {
-  const links = document.querySelectorAll("#pwHost tbody tr a");
-  links[links.length - 1].focus();
-};
-const ringState = () => {
-  const host = document.getElementById("pwHost");
-  const m = document.activeElement;
-  if (!m || !m.classList.contains("pw-more")) return null;
-  const cs = getComputedStyle(m);
-  const r = m.getBoundingClientRect();
-  const h = host.getBoundingClientRect();
-  const reach = (cs.outlineStyle === "none" ? 0 : parseFloat(cs.outlineWidth)) + parseFloat(cs.outlineOffset);
-  return { visible: m.matches(":focus-visible"), style: cs.outlineStyle, width: parseFloat(cs.outlineWidth), reach, left: r.left - reach - h.left, top: r.top - reach - h.top, right: h.right - (r.right + reach), bottom: h.bottom - (r.bottom + reach) };
-};
-
-async function ringProblems({ viewport, coarse = false, patch = null }) {
-  const bad = [];
-  const tag = viewport.width + "x" + viewport.height;
-  const { context, page, errors } = await open({ viewport, coarse, patch });
-  try {
-    if (!(await drawn(page))) { bad.push(tag + ": no row was drawn"); return bad; }
-    await page.evaluate(FOCUS_LAST);
-    await page.keyboard.press("Tab");
-    const r = await page.evaluate(ringState);
-    if (!r) { bad.push(tag + ": Tab from the last row does not reach Show all"); return bad; }
-    if (!r.visible) bad.push(tag + ": Show all shows no keyboard focus");
-    if (r.style === "none" || !(r.width > 0)) bad.push(tag + ": Show all draws no focus ring");
-    for (const side of ["left", "top", "right", "bottom"]) if (r[side] < -0.5) bad.push(tag + ": the focus ring leaves the list's " + side + " edge by " + -r[side] + " px");
-    if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
-  return bad;
-}
-
-const NEW_ROW = { t: "SYA101", cp: "C", k: 100, exp: "2026-06-19", spanStart: T0 + 90000, prem: 9000000, askPrem: 8000000, bidPrem: 500000 };
-const NEW_KEY = [NEW_ROW.t, NEW_ROW.cp, NEW_ROW.k, NEW_ROW.exp, NEW_ROW.spanStart].join("|");
-const refresh = async (page) => {
-  await page.evaluate(() => {
-    window.__was = document.querySelector("#pwHost table");
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
-  await page.waitForFunction(() => { const t = document.querySelector("#pwHost table"); return t && t !== window.__was; }, null, { timeout: 8000 });
-};
-
-async function refreshProblems({ patch = null } = {}) {
-  const bad = [];
-  const later = { ...ALERTS, rows: [...ROWS, NEW_ROW] };
-  {
-    const { context, page, errors } = await open({ viewport: WIDE_SHORT, patch, later });
-    try {
-      if (!(await drawn(page))) { bad.push("focus: no row was drawn"); return bad; }
-      await page.evaluate(FOCUS_LAST);
-      await page.keyboard.press("Tab");
-      if (!(await page.evaluate(() => document.activeElement.classList.contains("pw-more")))) bad.push("focus: Tab does not reach Show all");
-      await refresh(page);
-      const s = await page.evaluate(() => ({ on: document.activeElement.classList.contains("pw-more"), attached: document.activeElement.isConnected, first: document.querySelector("#pwHost tbody tr").dataset.key }));
-      if (!s.on || !s.attached) bad.push("focus: a refresh while Show all has focus moves it away");
-      if (s.first !== NEW_KEY) bad.push("focus: the refresh did not carry the new window");
-      if (errors.length) bad.push("focus: page errors " + errors.join(" | "));
-    } finally {
-      await context.close();
-    }
-  }
-  {
-    const { context, page, errors } = await open({ viewport: WIDE_SHORT, patch, later });
-    try {
-      if (!(await drawn(page))) { bad.push("popover: no row was drawn"); return bad; }
-      await page.click(".pw-more");
-      await page.waitForFunction(() => { const p = document.getElementById("fxPop"); return Boolean(p && p.matches(":popover-open")); }, null, { timeout: 5000 });
-      await refresh(page);
-      const s = await page.evaluate(() => {
-        const p = document.getElementById("fxPop");
-        const m = document.querySelector("#pwHost .pw-more");
-        return {
-          open: p.matches(":popover-open"), title: document.getElementById("fxPopT").textContent,
-          first: (document.querySelector("#fxPopB tbody tr") || {}).dataset ? document.querySelector("#fxPopB tbody tr").dataset.key : null,
-          attached: Boolean(m && m.isConnected), expanded: m ? m.getAttribute("aria-expanded") : null, anchor: m ? m.style.getPropertyValue("anchor-name") : null,
-        };
-      });
-      if (!s.open) bad.push("popover: a refresh closes the popover");
-      if (!s.attached) bad.push("popover: Show all left the page");
-      if (s.expanded !== "true") bad.push("popover: Show all reads aria-expanded " + s.expanded);
-      if (s.anchor !== "--ui-anchor") bad.push("popover: the popover lost its anchor (" + s.anchor + ")");
-      if (s.title !== "All 13 flagged windows") bad.push("popover: the open list is stale: " + s.title);
-      if (s.first !== NEW_KEY) bad.push("popover: the open list does not lead with the new window");
-      await page.keyboard.press("Escape");
-      const back = await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains("pw-more"), null, { timeout: 3000 }).then(() => true).catch(() => false);
-      if (!back) bad.push("popover: focus does not return to Show all after a refresh");
-      if (errors.length) bad.push("popover: page errors " + errors.join(" | "));
-    } finally {
-      await context.close();
-    }
-  }
-  return bad;
-}
-
-async function fullProblems() {
-  const bad = [];
-  const { context, page, errors } = await open({ viewport: { width: 1440, height: 2200 } });
-  try {
-    if (!(await drawn(page))) { bad.push("no row was drawn"); return bad; }
-    const s = await layout(page);
-    if (s.rows.length !== SORTED.length) bad.push("only " + s.rows.length + " rows are shown in a tall window");
-    if (await page.evaluate(() => Boolean(document.querySelector(".pw-more")))) bad.push("a Show all button stands beside a list that shows everything");
-    if (s.count !== SORTED.length + " windows") bad.push("the count reads " + s.count);
-    if (errors.length) bad.push("page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
-  return bad;
-}
-
-async function tapProblems({ viewport, minWidth, patch = null }) {
-  const bad = [];
-  const tag = viewport.width + "x" + viewport.height;
-  const { context, page, errors } = await open({ viewport, coarse: true, patch });
-  try {
-    if (!(await drawn(page))) { bad.push(tag + ": no row was drawn"); return bad; }
-    const rows = await page.evaluate(() => [...document.querySelectorAll("#pwHost tbody tr")].slice(0, 5).map((tr) => {
-      const c = tr.cells[0];
-      const a = c.querySelector("a");
-      if (!a) return null;
-      const l = a.getBoundingClientRect(), cb = c.getBoundingClientRect(), r = tr.getBoundingClientRect();
-      return { lh: l.height, lw: l.width, rh: r.height, ch: cb.height, hit: document.elementFromPoint(cb.left + 8, cb.top + cb.height / 2) === a, hitBottom: document.elementFromPoint(cb.left + 8, cb.bottom - 2) === a };
-    }));
-    if (rows.length < 5 || rows.some((r) => !r)) bad.push(tag + ": fewer than five linked rows");
-    rows.filter(Boolean).forEach((r, i) => {
-      if (r.lh < 43.5) bad.push(tag + ": row " + (i + 1) + " link is " + r.lh + " px tall");
-      if (r.lw < minWidth) bad.push(tag + ": row " + (i + 1) + " link is " + r.lw + " px wide, under " + minWidth);
-      if (Math.abs(r.lh - r.rh) > 1) bad.push(tag + ": row " + (i + 1) + " link is " + r.lh + " px in a " + r.rh + " px row");
-      if (!r.hit || !r.hitBottom) bad.push(tag + ": the cell's edge is not the link on row " + (i + 1));
-    });
-    const more = await page.evaluate(() => {
-      const b = document.querySelector("#pwHost .pw-more");
-      return b ? b.getBoundingClientRect().height : null;
-    });
-    if (more === null) bad.push(tag + ": no Show all button to measure");
-    else if (more < 43.5) bad.push(tag + ": the Show all button is " + more + " px tall");
-    if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
-  return bad;
-}
-
-const WIDE = { width: 1440, height: 820 };
-const WIDE_SHORT = { width: 1440, height: 560 };
-const MUTANTS = [
-  ["the Type column is headed Side again", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [['["Type", "pw-c-s", ""]', '["Side", "pw-c-s", ""]']] }) })],
-  ["the rows are sorted smallest premium first", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [["return y.p - x.p;", "return x.p - y.p;"]] }) })],
-  ["the lean words are swapped", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [['? "bullish" : "bearish"', '? "bearish" : "bullish"']] }) })],
-  ["times are shown in UTC", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [['timeZone: "Europe/Istanbul", hour: "2-digit"', 'timeZone: "UTC", hour: "2-digit"']] }) })],
-  ["the status line prints the browser's clock", () => statusProblems(anchored({ [SCRIPT]: [["const at = F.when(a.readAt, far ? null : Date.now());", 'const at = CLOCK.format(Date.now()) + " TRT";']] }))],
-  ["the windows' day is never compared with the read's", () => statusProblems(anchored({ [SCRIPT]: [["const far = w > 0 && F.trtDay(w) !== F.trtDay(a.readAt);", "const far = false;"]] }))],
-  ["the clause names the read's day", () => statusProblems(anchored({ [SCRIPT]: [['", newest window from " + F.trtDay(w)', '", newest window from " + F.trtDay(a.readAt)']] }))],
-  ["the date is dropped when the windows are of another day", () => statusProblems(anchored({ [SCRIPT]: [["F.when(a.readAt, far ? null : Date.now())", "F.when(a.readAt, Date.now())"]] }))],
-  ["the premium goes back to one decimal of a million", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [["(i === 2 && n < 100 ? 2 : [0, 0, 1, 1, 1][i])", "[0, 0, 1, 1, 1][i]"]] }) })],
-  ["the premium cell carries no exact dollars", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [[': "$" + window.FlowsUI.F.int(w.prem));', ': "");']] }) })],
-  ["a mixed window is read as not stated", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [["key: x.side, why };", 'key: "nosd", why };']] }) })],
-  ["the lean cell has no title", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [["key: x.side, why };", 'key: x.side, why: "" };'], [': "bearish", why };', ': "bearish", why: "" };']] }) })],
-  ["the expiry is written day first", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [["const DAY = (d) => window.FlowsUI.F.day(d.toISOString().slice(0, 10));", 'const DAY = (d) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "2-digit", month: "short" }).format(d);']] }) })],
-  ["the count carries no carried sentence", () => paintProblems({ viewport: WIDE, patch: anchored({ [SCRIPT]: [['" shown", carry);', '" shown", "");']] }) })],
-  ["a cut read is called complete", () => carryProblems(anchored({ [SCRIPT]: [['(a.vendorTruncated === true || a.readTruncated === true ? "at least " : "")', '""']] }))],
-  ["Show all is not attached to the popover", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ [SCRIPT]: [['more.setAttribute("data-info", window.FlowsUI.info(() => everything(view)));', ""]] }) })],
-  ["the popover holds five windows", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ [SCRIPT]: [["for (const w of list) body.appendChild", "for (const w of list.slice(0, 5)) body.appendChild"]] }) })],
-  ["the popover lead drops the carried sentence", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ [SCRIPT]: [['lead: (carry ? carry + ". " : "") + "Largest premium first."', 'lead: "Largest premium first."']] }) })],
-  ["Show all has no inset focus ring", () => ringProblems({ viewport: WIDE_SHORT, patch: anchored({ "/assets/css/flows-now.css": [[".pw-host .pw-more:focus-visible {\n  outline-offset: -2px;\n}\n", ""]] }) })],
-  ["a refresh drops focus from Show all", () => refreshProblems({ patch: anchored({ [SCRIPT]: [["if (hadFocus) more.focus({ preventScroll: true });", ""]] }) })],
-  ["a refresh leaves the open popover stale", () => refreshProblems({ patch: anchored({ [SCRIPT]: [["if (popped) window.FlowsUI.openInfo(more);", ""]] }) })],
-  ["the popover table is cramped", () => popoverProblems({ viewport: WIDE_SHORT, patch: anchored({ "/assets/css/flows-now.css": [["  table-layout: auto;\n  width: max-content;\n  min-width: 100%;\n", ""], ["#fxPopB .pw-table th {\n  width: auto;\n}\n", ""]] }) })],
-  ["the status line drops the carried sentence", () => carryProblems(anchored({ [SCRIPT]: [['+ (carry ? " " + carry + "." : ""));', '+ "");']] }))],
-  ["the Show all button is small on a touch screen", () => tapProblems({ viewport: { width: 390, height: 844 }, minWidth: 44, patch: anchored({ "/assets/css/flows-now.css": [["  .pw-more {\n    min-height: 44px;\n    box-sizing: border-box;\n  }\n", ""]] }) })],
-  ["the ticker link is small on a touch screen", () => tapProblems({ viewport: { width: 390, height: 844 }, minWidth: 44, patch: anchored({ "/assets/css/flows-now.css": [["    display: block;\n    box-sizing: border-box;\n    width: 100%;\n    padding: 14px 0;", ""]] }) })],
-];
 
 try {
-  for (const [w, h, coarse] of SIZES) {
-    eq(await paintProblems({ viewport: { width: w, height: h }, coarse }), [], `${w}x${h}: THE FLAGGED WINDOWS FILL ONE SCREEN, LARGEST PREMIUM FIRST, LEAN BY CONVENTION, TIMES IN TRT, BACK TO MARKET ON THE NETWORK`);
-  }
-  eq(await statusProblems(), [], "THE STATUS LINE PRINTS THE PAYLOAD'S READ TIME IN TRT WITH ITS DATE WHEN IT IS NOT TODAY OR WHEN THE NEWEST WINDOW IS FROM ANOTHER TRT DAY, NAMES THAT DAY, AND HAS NO CLAUSE WHEN THE PAYLOAD HAS NONE");
-  eq(await carryProblems(), [], "THE COUNT'S TITLE SAYS HOW MANY WINDOWS THE LIST CARRIES OF HOW MANY THE FEED SAW, AND NOTHING WHEN IT CARRIES THEM ALL");
-  eq(await popoverProblems({ viewport: WIDE_SHORT }), [], "SHOW ALL OPENS A POPOVER WITH EVERY CARRIED WINDOW, LARGEST PREMIUM FIRST, AND ESCAPE RETURNS TO IT");
-  eq(await popoverProblems({ viewport: { width: 390, height: 844 }, coarse: true }), [], "SHOW ALL WORKS THE SAME ON A PHONE");
-  eq(await popoverProblems({ viewport: WIDE_SHORT, alerts: { ...ALERTS, seen: 12 }, lead: "Largest premium first." }), [], "THE POPOVER LEAD CARRIES NO SENTENCE WHEN THE LIST HOLDS EVERY WINDOW SEEN");
-  eq(await ringProblems({ viewport: WIDE_SHORT }), [], "THE KEYBOARD RING ON SHOW ALL LIES INSIDE THE LIST");
-  eq(await ringProblems({ viewport: { width: 390, height: 844 }, coarse: true }), [], "THE KEYBOARD RING ON SHOW ALL LIES INSIDE THE LIST ON A PHONE");
-  eq(await refreshProblems(), [], "A REFRESH KEEPS FOCUS ON SHOW ALL AND KEEPS AN OPEN POPOVER ANCHORED AND CURRENT");
-  eq(await fullProblems(), [], "A WINDOW TALL ENOUGH FOR EVERY ROW HAS NO SHOW ALL");
-  eq(await tapProblems({ viewport: { width: 390, height: 844 }, minWidth: 44 }), [], "THE TICKER LINK IS 44 PX TALL ON A TOUCH SCREEN AT 390 PX");
-  eq(await tapProblems({ viewport: { width: 320, height: 844 }, minWidth: 36 }), [], "THE TICKER LINK IS 44 PX TALL ON A TOUCH SCREEN AT 320 PX");
-  eq(await linkProblems(), [], "A TICKER FROM THE PEER HIGHLIGHTS ITS ROWS WITH NO ECHO, AND A CLICK OR ENTER ON A ROW REACHES THE PEER ONCE");
-  eq(await stateProblems(), [], "A FAILED, AN UNPUBLISHED AND AN EMPTY FEED EACH SAY WHAT THEY ARE WITH THEIR REASON AND NO ZERO COUNT");
-  for (const [name, run] of MUTANTS) ok((await run()).length > 0, `PLANTED WRONG BUILD FAILS: ${name}`);
-} finally {
-  await browser.close();
-}
-
-console.log(`flows-now-render: ${checks} checks, the flagged windows painted at 1440x820, 1024x768 and 390x844, linked to a peer window without echo, three feed states, and ${MUTANTS.length} planted wrong builds`);
+  for (const opts of [{ size: [1440, 900], deep: true }, { size: [2560, 1440] }, { size: [1024, 768] }, { size: [420, 900] }, { size: [390, 844], coarse: true }]) eq(await listProblems(opts), [], "the list, the sentence and the fit hold at " + opts.size.join("x"));
+  eq(await linkProblems(), [], "a choice travels between the windows once each way and never comes back");
+  eq(await stateProblems(), [], "a failed, a pending and an empty read are each said with their reason");
+  eq(await railProblems(), [], "a window that arrives is merged once, on top, with no second read");
+  const PLANTS = [
+    ["times in UTC", listProblems, [[FILE, 'cell.text((r) => (r.at === null ? null : F.time(r.at, false)), { k: "at"', 'cell.text((r) => (r.at === null ? null : new Date(r.at).toISOString().slice(11, 16)), { k: "at"']]],
+    ["the foot counts what is shown", listProblems, [[FILE, 'foot(at.more, total - shown, total - shown === 1 ? " more window"', 'foot(at.more, shown, total - shown === 1 ? " more window"']]],
+    ["the order switch does nothing", (f) => listProblems({ deep: true, files: f }), [[FILE, 'S.by = i ? "large" : "new";', 'S.by = "new";']]],
+    ["a name pointed at lights every window", (f) => listProblems({ deep: true, files: f }), [[FILE, "for (const m of S.G.marks) if (m.r.t === r.t) s(", "for (const m of S.G.marks) s("]]],
+    ["a window pointed at lights nothing", (f) => listProblems({ deep: true, files: f }), [[FILE, "S.G.marks.find((m) => m.r.key === r.key) || null : null); },", "null : null); },"]]],
+    ["a mark that does not fit is printed", (f) => listProblems({ size: [390, 844], coarse: true, files: f }), [[FILE, 'shown = tag && textWide(text, 13) + 8 + textWide(tag, 11) <= c.w', 'shown = Boolean(tag)']]],
+    ["the sign keeps the ink of the figure", listProblems, [["assets/css/flows-lux-own.css", '.lx-tb .lx-tc[data-k="pr"] { color: var(--tone, var(--label-1)); }', '.lx-tb .lx-tc[data-k="pr"] { color: var(--label-1); }']]],
+    ["bullish and bearish change places by name", (f) => listProblems({ size: [2560, 1440], files: f }), [[FILE, 'cell.text((r) => F.money(r.up), { k: "bu"', 'cell.text((r) => F.money(r.down), { k: "bu"']]],
+    ["sweeps are never marked", listProblems, [[FILE, 'r.sweep ? "sweep" : r.floor', 'r.floor']]],
+    ["the cut read is not said", listProblems, [[FILE, 'return seen !== null && seen > held ?', 'return seen !== null && seen < held ?']]],
+    ["the peer's choice is echoed", linkProblems, [[FILE, '      S.want = sel.value;\n', '      K.emit(OWNER, { kind: "ticker", value: sel.value, source: "now" });\n      S.want = sel.value;\n']]],
+    ["a popped row leaves the page", linkProblems, [[FILE, 'const press = (r) => { if (!popped) return false;', 'const press = (r) => { if (popped) return false;']]],
+    ["a failed read is called quiet", stateProblems, [[FILE, 'quiet("unavailable", "The windows could not be read."', 'quiet("empty", "Nothing is flagged in this read."']]],
+    ["the reason is lost when the window is resized", stateProblems, [[FILE, '    if (S.why) el.replaceChildren(h("p", { class: "pw-none", "data-empty": S.state }, S.why));\n', '']]],
+    ["the rail is not merged", railProblems, [[FILE, 'S.live.delete(k); S.live.set(k, row); }', 'S.live.delete(k); }']]],
+    ["an arrival is counted twice", railProblems, [[FILE, 'if (!was || (r.prem || 0) > (was.prem || 0)) held.set(r.key, was ? { ...r, i: was.i } : { ...r, i: 1e6 + r.i });', 'held.set(was ? r.key + "+" : r.key, { ...r, i: 1e6 + r.i });']]],
+  ];
+  for (const [name, run, edits] of PLANTS) { const files = plant(edits), got = run === listProblems ? await listProblems({ files }) : await run(files).catch((e) => [String(e.message).slice(0, 80)]); ok(got.length > 0, "a planted wrong build is caught: " + name); PLANTED++; }
+} finally { await browser.close(); }
+console.log(`flows-now-render: ${checks} checks, ${PLANTED} planted wrong builds caught`);
