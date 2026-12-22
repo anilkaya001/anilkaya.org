@@ -1239,9 +1239,10 @@
     const load = BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => {
       if (SURF.view !== "bars" || BARS.host !== host || !host.isConnected) return;
       try {
+        const gl = window.FlowsUI.tickerGlance;
         let levels = [];
-        try { levels = window.FlowsUI.tickerGlance.model(STATE.card, "1M", {}).levels; } catch (e) { void e; }
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, state: STATE, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
+        try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, state: STATE, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance) glance.cross?.(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(UI.silent(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));

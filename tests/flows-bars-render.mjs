@@ -463,7 +463,7 @@ const PLANTS = [
     ['const k = ["top", "bottom", "foot", "footH", "frame"];', 'const k = ["lo", "hi", "top", "bottom", "foot", "footH", "frame"];']] }],
   ["the rail's own scale left unlabelled", { [GLANCE_JS]: [['s("text", { x: R.ra + 6, y: y(v) + 3.5, class: "ftg-tx ftg-rax", text: F.px(v, dp) }, svg);', "void v;"]] }],
   ["the rail ending above the time axis", { [GLANCE_JS]: [["const plotB = ax ? (num(ax.foot) !== null && ax.foot > ax.top ? ax.foot : ax.bottom) :", "const plotB = ax ? ax.bottom :"]] }],
-  ["the crosshair not handed to the rail", { [TICKER_JS]: [[', onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });', " });"]] }],
+  ["the crosshair not handed to the rail", { [TICKER_JS]: [[', onCross: (px) => { if (GLANCE.mount === glance) glance.cross?.(px); } });', " });"]] }],
   ["a vertical drag that leaves the price scale alone", { [BARS_JS]: [["if (drag.mouse && drag.dom && (drag.vert || Math.abs(dy) > 12)) {", "if (false) {"]] }],
   ["the price scale not stretched from its axis", { [BARS_JS]: [["if (drag.moved && drag.axis && drag.dom) {", "if (false) {"]] }],
   ["a double click that keeps the dragged scale", { [BARS_JS]: [["const onDouble = () => { if (S.b) { S.view = openView(S.b.n); S.ydom = null; paint(); } };", "const onDouble = () => { if (S.b) { S.view = openView(S.b.n); paint(); } };"]] }],
