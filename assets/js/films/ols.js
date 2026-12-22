@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
+  const L = typeof document === "undefined" ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, rng, math, eye, fixed, TONE } = L;
   const N = 100, REPS = 1000, MOST = 400, TRUE_A = 1, TRUE_B = 0.8, SIGMA = 1, STEP = 5, LEAST = 40, SPAN = 0.56, RIM = 11, LEVEL = 0.95;
 
@@ -87,7 +87,7 @@
       axes(p, box, c, 0.8);
       let up = 0;
       for (let i = 0; i < N; i++) {
-        const e = s.y[i] - a - b * s.x[i], x = c.X(s.x[i]), y0 = c.Y(s.y[i]), y1 = c.Y(a + b * s.x[i]), side = Math.abs(y1 - y0), own = i === s.mine, far = Math.min(1, Math.abs(e) / 2.4), dir = e > 0 ? 1 : -1, top = Math.min(y0, y1);
+        const e = s.y[i] - a - b * s.x[i], x = c.X(s.x[i]), y0 = c.Y(s.y[i]), y1 = c.Y(a + b * s.x[i]), side = Math.abs(y1 - y0), own = i === s.mine, far = Math.min(1, Math.abs(e) / 2.4), dir = Math.abs(s.x[i]) > 1.1 ? -Math.sign(s.x[i]) : e > 0 ? 1 : -1, top = Math.min(y0, y1);
         p.as("squares", { from: "obs", lag: 0.5 }).square(x, top, dir * side, side, { tone: "amber", k: own ? 0.72 : (phone ? 0.08 : 0.13) + 0.42 * far * far, w: own ? 1 : 0.6, glow: own ? 0.2 : 0.012 });
         p.as("veil", { from: "obs", lag: 0.5 });
         for (let j = 1, m = Math.min(16, Math.max(1, Math.floor(side / gap))); j <= 16; j++) { const q = x + dir * side * (j < m ? j / m : 0); p.mark(q, top, q, top + side, 0.6, j < m ? (phone ? 0.022 : 0.03) + 0.055 * far * far + (own ? 0.07 : 0) : 0, 0, 0, TONE.amber, 0); }
@@ -244,6 +244,6 @@
   };
 
   const film = { title: "Ordinary least squares", poster: "squares", make, pictures: [sample, squares, bowl, bell, intervals], pure: { N, REPS, TRUE_A, TRUE_B, SIGMA, ssrAt } };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("ols", film);
 })();

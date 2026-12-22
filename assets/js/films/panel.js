@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
+  const L = typeof document === "undefined" ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, rng, math, fixed, signed, TONE } = L;
   const G = 8, T = 12, N = G * T, TRUE_B = 0.7, REACH = 1.3;
 
@@ -220,6 +220,6 @@
   };
 
   const film = { title: "Panel data", poster: "levels", make, pictures: [pooled, levels, slide, inner, dial], pure: { G, T, N, TRUE_B, sums, slopeAt, seen } };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("panel", film);
 })();
