@@ -71,16 +71,19 @@
     if (S.sel >= 0) items.push(ticker(S.sel));
     if (S.hover >= 0 && S.hover !== S.sel) items.push(ticker(S.hover));
     const tied = S.sel >= 0 ? S.sel : S.trace;
-    if (tied >= 0) for (const [j] of f.partners[tied]) if (within(j, 0) && j !== S.hover && j !== S.sel) items.push({ ...ticker(j), must: Math.hypot(X(j) - X(tied), Y(j) - Y(tied)) > R(tied) + (small ? 30 : 16) });
+    if (tied >= 0) for (const [j] of f.partners[tied]) if (within(j, 0) && j !== S.hover && j !== S.sel) {
+      const it = ticker(j), hx = X(tied), hy = Y(tied), away = ([x, y]) => Math.hypot(x + it.w / 2 - hx, y + it.h / 2 - hy);
+      items.push({ ...it, at: it.at.sort((a, b) => away(b) - away(a)), must: Math.hypot(X(j) - hx, Y(j) - hy) > R(tied) + (small ? 30 : 16) });
+    }
 
     for (const e of S.flares) {
       if (e.age > 0.75 || !e.said) continue;
       const head = S.font(500, small ? 11 : 12), w = width(c, head, e.said), x = v.toX(e.x), y = v.toY(e.y), g = e.r + 4;
-      items.push({ key: "f" + e.key, kind: "flare", i: e.i, text: e.said, w, h: 14, at: [[x + g, y - 7], [x - g - w, y - 7], [x - w / 2, y - g - 14], [x - w / 2, y + g]], paint: (o) => say(o.x, o.y + 11.5, e.said, head, e.lean > 0 ? S.ink.upInk : e.lean < 0 ? S.ink.downInk : S.ink.l1, 1 - soft(0.45, 0.75, e.age)) });
+      items.push({ key: "f" + e.key, kind: "flare", i: e.i, text: e.said, w, h: 14, at: [[x + g, y - 7], [x - g - w, y - 7], [x - w / 2, y - g - 14], [x - w / 2, y + g]], paint: (o) => { const a = 1 - soft(0.45, 0.75, e.age); say(o.x, o.y + 11.5, e.said, head, e.lean > 0 ? S.ink.upInk : e.lean < 0 ? S.ink.downInk : S.ink.l1, a, a < 1 ? 0 : 3); } });
     }
 
     const stars = kin || L.near > 0.5 ? [] : Array.from(look.glow, (g, i) => [g * R(i), i]).filter(([q, i]) => q > 0.6 && i !== S.hover && within(i, 0)).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i);
-    for (const i of stars) items.push(ticker(i));
+    stars.forEach((i, k) => items.push(k ? ticker(i) : { ...ticker(i), must: true }));
 
     if (L.near < 0.5) S.packs.forEach((p) => {
       const b = S.packAt[p.k], head = S.font(500, big ? 16 : small ? 12 : 13), sub = S.font(400, big ? 14 : 12), w1 = width(c, head, p.name), w2 = width(c, head, p.said), w3 = p.part ? width(c, sub, p.part) + 8 : 0, w = w1 + 7 + w2 + w3 + AIR * 2, x = v.toX(b.x), up = v.toY(b.y0) - 6 - b.r * v.k, dn = v.toY(b.y1) + 6 + b.r * v.k, h = big ? 20 : 17;

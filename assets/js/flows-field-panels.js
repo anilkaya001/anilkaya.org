@@ -90,7 +90,8 @@
     };
   }
 
-  const ENDS = Object.freeze({ move: ["Up most", "Down most"], flow: ["Most bullish", "Most bearish"], vol: ["Highest in its year"], premium: ["Implied above realised", "Implied below realised"], dealers: ["Long gamma", "Short gamma"], reports: ["Next to report"] });
+  const ENDS = Object.freeze({ move: ["Up most", "Down most"], flow: ["Most bullish", "Most bearish"], premium: ["Implied above realised", "Implied below realised"], dealers: ["Long gamma", "Short gamma"] });
+  const ONE = Object.freeze({ vol: ["Highest", "percentile of its year"], reports: ["Next to report", "in sessions"] });
   const row = (R, i) => ({ i, t: R.field.t[i], v: R.values[i] });
 
   function topPanel(host, on) {
@@ -105,9 +106,10 @@
     return {
       paint(R, inside) {
         lens = R.lens;
-        const signed = M.signedKind(lens), tall = body.clientHeight || 300, step = tall > 640 ? 30 : tall > 240 ? 24 : 22, most = clamp(Math.floor(tall / step) - (signed ? 2 : 1), 4, 40), sets = M.standouts(lens, R.values, (i) => R.state[i] === Q.READ && inside(i), R.field.r, signed ? Math.floor(most / 2) : most);
-        put(meta, lens.unit);
-        list().set(sets.flatMap((own, k) => (own.length ? [{ band: ENDS[lens.id][k] }, ...own.map((i) => row(R, i))] : [])));
+        const signed = M.signedKind(lens), tall = body.clientHeight || 300, step = tall > 640 ? 30 : tall > 240 ? 24 : 22, most = clamp(Math.floor(tall / step) - (signed ? 2 : 0), 4, 40), sets = M.standouts(lens, R.values, (i) => R.state[i] === Q.READ && inside(i), R.field.r, signed ? Math.floor(most / 2) : most);
+        title.textContent = signed ? "Furthest out" : ONE[lens.id][0];
+        put(meta, signed ? lens.unit : ONE[lens.id][1]);
+        list().set(sets.flatMap((own, k) => (own.length ? [...(signed ? [{ band: ENDS[lens.id][k] }] : []), ...own.map((i) => row(R, i))] : [])));
       },
     };
   }
@@ -251,7 +253,8 @@
     const cols = () => {
       const price = cell.price((r) => (real(o.px[r.i]) ? o.px[r.i] : null), { p: 3, min: 62 }), day = cell.day((r) => (real(o.chg[r.i]) ? o.chg[r.i] : null), { p: 1, by: (r) => (o.priced[r.i] === Q.READ ? o.chg[r.i] : null) }), old = day.f;
       day.f = (n, r, c) => { old(n, r, c); if (o.priced[r.i] !== Q.READ) { attr(n, "data-tone", null); why(n, real(o.chg[r.i]) ? "At the close of " + o.night : "No price at this minute."); } else why(n, null); };
-      return [cell.name({ size: 20, min: 92, fr: 1.4 }), cell.text((r) => r.place, { k: "place", t: "Sector", l: true, min: 104, p: 5, by: (r) => r.place, first: "asc" }), lensCol(o.lens, 0), price, day, ...M.LENSES.filter((l) => l.id !== o.lens.id).map((l, k) => lensCol(l, k < 2 ? 2 : 4)), { k: "cap", t: "Market value", min: 84, p: 5, by: (r) => (o.cap[r.i] > 0 ? o.cap[r.i] : null), f: (n, r) => put(n, o.cap[r.i] > 0 ? F.money(o.cap[r.i], false, 1) : null) }];
+      const own = [cell.name({ size: 20, min: 92, fr: 1.4 }), cell.text((r) => r.place, { k: "place", t: "Sector", l: true, min: 104, p: 5, by: (r) => r.place, first: "asc" }), lensCol(o.lens, 0), price, day, ...M.LENSES.filter((l) => l.id !== o.lens.id).map((l, k) => lensCol(l, k < 2 ? 2 : 4)), { k: "cap", t: "Market value", min: 84, p: 5, by: (r) => (o.cap[r.i] > 0 ? o.cap[r.i] : null), f: (n, r) => put(n, o.cap[r.i] > 0 ? F.money(o.cap[r.i], false, 1) : null) }];
+      return body.clientWidth > 1500 ? own.map((c) => (c.lead ? c : { ...c, w: `minmax(${c.min}px, 0.5fr)` })) : own;
     };
     return {
       show(next) {

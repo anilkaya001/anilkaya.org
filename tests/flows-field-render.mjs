@@ -91,6 +91,11 @@ async function judgeWords(page, id, minute = null) {
   say(minute !== null ? stamp.startsWith("Replay, read at " + by.slice(3, 8) + " TRT") : swift ? stamp.startsWith(whole(read.length) + " names read at 23:16 TRT, Dec 21") : stamp === whole(read.length) + " names, close of Dec 18", "words in " + id + ": the stamp says when it was read: " + stamp);
   const packs = await page.evaluate(() => window.FlowsUI.field.labels().filter((l) => l.kind === "group").map((l) => l.text)), lead = said.slice(first.length).trim();
   if (id !== "reports" && packs.length) say(packs.some((q) => lead.startsWith(q.split(/ [+\u2212\d]/)[0])), "words in " + id + ": the group the sentence names stands on the map: " + lead + " | " + packs);
+  const top = await page.evaluate(() => { const p = document.getElementById("fldTop"); return p && p.checkVisibility() ? { title: document.getElementById("fldTopT").textContent, bands: p.querySelectorAll(".lx-band").length, rows: [...p.querySelectorAll(".lx-tr:not(.lx-th)")].map((r) => r.querySelector(".lx-tk").textContent) } : null; });
+  if (top) {
+    const two = id !== "vol" && id !== "reports", order = (test, way) => P.t.map((t, i) => [t, want[i], LEAF.r[i], i]).filter((q) => !Number.isNaN(q[1]) && test(q[1])).sort((a, b) => (b[1] - a[1]) * way || b[2] - a[2] || a[3] - b[3]).map((q) => q[0]), sets = two ? [order((v) => v > 0, 1), order((v) => v < 0, -1)] : [order(() => true, id === "reports" ? -1 : 1), []], n = top.rows.length, cut = top.rows.findIndex((t) => !sets[0].includes(t)), k = cut < 0 ? n : cut;
+    say(n >= 4 && (!two || Math.abs(2 * k - n) <= 1) && top.rows.every((t, q) => t === (q < k ? sets[0][q] : sets[1][q - k])) && top.bands === (two ? 2 : 0) && (top.title === "Furthest out") === two, "words in " + id + ": the names that stand furthest are listed in order: " + top.title + " " + top.rows + " | " + sets.map((q) => q.slice(0, n)));
+  }
   return faults;
 }
 
@@ -353,6 +358,8 @@ async function judgePhone(browser, opts = {}) {
   const small = await page.evaluate(() => [...document.querySelectorAll("#fld button, #fld a[href]")].filter((b) => b.checkVisibility({ visibilityProperty: true }) && !b.closest("[inert]") && b.id !== "fldCur").map((b) => { const r = b.getBoundingClientRect(), y = r.top + r.height / 2, x = Math.min(innerWidth - 2, Math.max(2, r.left + r.width / 2)), hit = (dy) => { const el = document.elementFromPoint(x, y + dy); return el && (el === b || b.contains(el)); }; return [b.id || b.textContent.slice(0, 14), r.right > 4 && r.left < innerWidth - 4 && !(hit(-11) && hit(11))]; }).filter((q) => q[1]).map((q) => q[0]));
   say(small.length === 0, "phone: a target is under 24 px: " + small);
   say((await page.evaluate(() => { const m = document.getElementById("fldMap").getBoundingClientRect(); return m.height; })) > 330, "phone: the map keeps most of the screen");
+  await goHash(page, "#lens=vol");
+  faults.push(...(await judgeLabels(page)).map((f) => "in volatility, " + f));
   if (errors.length) faults.push("phone: page error " + errors[0]);
   await context.close();
   return faults;
@@ -447,6 +454,7 @@ try {
       ["the list in the order of its letters", "flows-field-panels.js", [["return p && q ? (y - x) * way || o.cap[b.i] - o.cap[a.i] || a.i - b.i :", "return p && q ? a.i - b.i :"]], judgeList, /largest figure first/],
       ["the address forgets the name", "flows-field.js", [["s: S.sel >= 0 ? S.field.t[S.sel] : S.want || null,", "s: null,"]], judgeAddress, /written as they were read/],
       ["a loop that never rests", "flows-field.js", [["if (jobs.size) wake();\n  }", "wake();\n  }"]], judgeStill, /nothing is painted/],
+      ["the ranking the wrong way round", "flows-field-model.js", [["(values[b] - values[a]) * way || size[b] - size[a]", "(values[a] - values[b]) * way || size[b] - size[a]"]], move, /listed in order/],
     ];
     let held = 0;
     const seat = (k) => [5, 4, 2, 5, 5][k % 5];
