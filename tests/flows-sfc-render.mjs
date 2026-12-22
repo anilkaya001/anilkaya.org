@@ -471,7 +471,7 @@ for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, n
   eq(await m.page.$$eval("#sfTabs button", (a) => a.map((b) => [b.dataset.v, b.getAttribute("aria-selected")])), [["balance", "true"], ["ledger", "false"]], "two views, who paid first");
   eq([await heroShown(), await panels()], [true, ["sfPaid", "sfNames"]], "the first view is the hero, the sectors and the names");
   eq(await audit(m.page), [], "with nothing cut and nothing outside its panel");
-  eq(await m.page.textContent("#sfLeanV"), COPY.HERO.lean.bar(expected(world, "/api/flows/ledger").hero.lean.bounds), "and it opens on the share of premium takers bought");
+  eq(await m.page.textContent("#sfLeanV"), expected(world, "/api/flows/ledger").hero.lean.bar, "and it opens on the share of premium takers bought");
   await m.page.click('#sfTabs [data-v="ledger"]');
   eq([await heroShown(), await panels()], [false, ["sfLedger", "sfSide", "sfRead"]], "the books are the ledger, the sectors and the reading, without the hero");
   eq(await m.page.$$eval("#sfGroups button", (a) => a.map((b) => [b.textContent, b.getAttribute("aria-pressed")])), [["Held", "true"], ["Side unknown", "false"], ["Outside", "false"]], "three column groups, Held pressed");
@@ -612,7 +612,7 @@ const heroDom = (page) => page.evaluate(() => {
     const { A, B, U, T, callsNet, putsNet } = heroCents(view);
     eq([view.hero.lean.A, view.hero.lean.B, view.hero.lean.U, view.hero.lean.T], [A, B, U, T], `${title}: the hero's totals are the flow view's own arrows`);
     const d = await heroDom(m.page);
-    eq(d.v, COPY.HERO.lean.bar(leanBounds(A, B, U).text), `${title}: the interval is A over T rounded down and (A + U) over T rounded up, written so it never contradicts the verdict`);
+    eq(d.v, COPY.HERO.lean.bar(leanBounds(A, B, U).say), `${title}: the interval is A over T rounded down and (A + U) over T rounded up, written so it never contradicts the verdict`);
     const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, msg + ` (${a.toFixed(3)} against ${b.toFixed(3)})`);
     near(d.a[1] / d.width, A / T, 0.002, `${title}: the ask segment is A over T of the bar`);
     near(d.u[1] / d.width, U / T, 0.002, `${title}: the hatched span is U over T`);
@@ -651,7 +651,7 @@ const heroDom = (page) => page.evaluate(() => {
   const nv = expected(BARE, "/api/flows/ledger?scope=all");
   const nd = await heroDom(none.page);
   eq([nv.hero.lean.A, nv.hero.lean.B], [0, 0], "a day with no stated side: nothing is booked to a side");
-  eq(nd.v, COPY.HERO.lean.bar("0–100%"), "its interval is the whole bar, not a guess");
+  eq(nd.v, COPY.HERO.lean.bar("0 to 100%"), "its interval is the whole bar, not a guess");
   eq(nd.tick, null, "it draws no stated-side tick");
   ok(nd.u[1] / nd.width > 0.99, "and the hatch covers the bar");
   eq(nd.verdict, COPY.HERO.lean.verdict.noSides.short, "and says every side is unknown");
@@ -735,7 +735,7 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
   ok(await phone.page.$$eval(".sf-drill", (a) => a.length >= 10 && a.every((b) => b.getAttribute("aria-label").includes(b.textContent))), "every drill button's accessible name contains its visible text, for voice control");
   eq(await cutRows(phone.page), 0, "a page that scrolls sets no row aside");
   await phone.ctx.close();
-  const desk = await booked(browser, 1024, 768);
+  const desk = await booked(browser, 1000, 540);
   ok(await desk.page.$eval('.sf-drill[data-scope="sector:Communication Services"]', (b) => b.getAttribute("aria-label").includes(b.textContent) && b.getAttribute("aria-label").endsWith("Communication Services")), "a long sector name keeps its full form in its accessible name");
   const hidden = await cutRows(desk.page);
   ok(hidden > 0 && await desk.page.$eval("#sfAll", (b) => !b.hidden && b.textContent === "Show all 13"), `rows that do not fit are set aside (${hidden}) and a button names all 13`);
@@ -782,7 +782,7 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["the sub-heading of the side-unknown rows left blank", "js", [["put(sub, L.groupRows.side.label);", 'put(sub, "");']], async (page) => (await page.$eval("tr.sub td", (e) => e.textContent)) === COPY.GROUP_ROWS.side.label],
     ["rows given padding they cannot fit, so the last ones are cut", "css", [[".sf-t th, .sf-t td { padding: 0 4px;", ".sf-t th, .sf-t td { padding: 12px 4px;"]], async (page) => (await audit(page)).length === 0],
     ["the row fitter switched off, so a long table is cut silently", "js", [["if (!table || !table.tBodies[0] || host.clientHeight === 0 || small()) {", "if (true) {"]], async (page) => (await audit(page)).length === 0, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
-    ["the total keeps its plain name when rows are set aside", "js", [["label(cut ? WORDS.totalAll : WORDS.total);", "label(WORDS.total);"]], async (page) => (await page.$eval(".sf-st tfoot th", (e) => e.textContent)) === COPY_TOTAL_ALL, "", { w: 1024, h: 768 }],
+    ["the total keeps its plain name when rows are set aside", "js", [["label(cut ? WORDS.totalAll : WORDS.total);", "label(WORDS.total);"]], async (page) => (await page.$eval(".sf-st tfoot th", (e) => e.textContent)) === COPY_TOTAL_ALL, "", { w: 1000, h: 540 }],
     ["the dialog holds only the rows that were shown", "js", [["$(\"sfAllBody\").innerHTML = S.sideHtml;", "$(\"sfAllBody\").innerHTML = $(\"sfBody\").innerHTML;"]], async (page) => { await page.click("#sfAll"); return (await page.$$eval("#sfAllBody .sf-st tbody tr", (a) => a.filter((r) => getComputedStyle(r).display !== "none").length)) === DEEP_ROWS; }, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
     ["the total tilt cell left unlabelled", "js", [['id === "tilt" ? " \u00b7 tilts sum to zero" : ""', '""']], async (page) => (await page.$eval(".sf-st tr.tot td.c-tilt", (e) => e.title)).endsWith("tilts sum to zero")],
     ["an absent check left without its reason", "js", [["put(row.children[2], i.text.replace(/^\u2014 \u00b7 /, \"\"));", "put(row.children[2], i.state === \"absent\" ? \"\" : i.text);"]], async (page) => (await page.$$eval("#sfChecks .sf-chk span", (a) => a.every((x) => x.textContent.length > 0)))],
