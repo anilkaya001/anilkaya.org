@@ -601,7 +601,7 @@ const CALENDAR_PLANTS = [
   ["reports past the window", [["(!span && n > days)", "false"]]],
   ["a past macro release listed", [["!Number.isFinite(ms) || ms <= now ||", "!Number.isFinite(ms) ||"]]],
   ["a macro release listed twice", [[" || seen.has(key)", ""]]],
-  ["a hostile event name passed through", [["name = cleanLabel(r && r.event, 60)", "name = r && typeof r.event === \"string\" ? r.event : null"]]],
+  ["a hostile event name passed through", [["name = tidied(cleanLabel(r && r.event, 60))", "name = r && typeof r.event === \"string\" ? r.event : null"]]],
   ["the window counted in calendar days", [["addSessions(today, days);", "new Date(Date.parse(today + \"T00:00:00Z\") + days * 86400000).toISOString().slice(0, 10);"]]],
 ];
 for (const [title, transforms] of CALENDAR_PLANTS) ok(leafBattery(await loadAsk("shared/flows-ask-calendar.js", transforms)).length > 0, "PLANTED (calendar): " + title + " must fail the leaf battery");
