@@ -11,7 +11,7 @@
   const tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : null);
   const hide = (el, off) => { if (el.hidden !== off) el.hidden = off; };
   const place = (el, name, v) => { if (el[name] !== v) { el[name] = v; el.style.setProperty(name, v); } };
-  const FAR = 12, MANY = 8, SURE = 4, ROOM = window.matchMedia("(min-width: 1700px)");
+  const FAR = 12, MANY = 8, SURE = 4, ROOM = window.matchMedia("(min-width: 1700px)"), WIDE = window.matchMedia("(min-width: 2200px)");
 
   K.parts.peek = (ctx) => {
     const lines = new Map();
@@ -33,7 +33,7 @@
           lines.set(m.k, line);
           return line.el;
         });
-        return h("section", { class: "sc-pg" }, h("h3", { class: "sc-gt" }, name), g === "deal" && notes[0] ? h("p", null, notes[0]) : null, h("div", { role: "list" }, ...items));
+        return h("section", { class: "sc-pg", "data-g": g }, h("h3", { class: "sc-gt" }, name), g === "deal" && notes[0] ? h("p", null, notes[0]) : null, h("div", { role: "list" }, ...items));
       }).filter(Boolean)));
     }
 
@@ -50,8 +50,8 @@
     const later = (t) => {
       const { now, said } = ctx.liveSaid(), live = ctx.liveOf(t);
       if (!said || ctx.onLive()) return null;
-      if (!live) return h("p", { class: "sc-pn" }, now ? "No live price for this name." : "No later price for this name.");
-      return h("p", { class: "sc-pn" }, (now ? "Live" : "Close") + " ", h("b", null, "$" + UI.F.px(live.px)), " ", h("span", { "data-tone": tone(live.chg) }, live.chg === null ? "" : UI.F.pct(live.chg, 2, true)), h("small", null, said));
+      if (!live) return h("p", { class: "sc-pn sc-lv" }, now ? "No live price" : "No later price");
+      return h("p", { class: "sc-pn sc-lv" }, (now ? "Live" : "Close") + " ", h("b", null, "$" + UI.F.px(live.px)), " ", h("span", { "data-tone": tone(live.chg) }, live.chg === null ? "" : UI.F.pct(live.chg, 2, true)), h("small", null, said));
     };
 
     function name(i) {
@@ -59,10 +59,9 @@
       top.replaceChildren(
         UI.asset ? UI.asset.mark(t, { size: 28 }) : "",
         h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, t), h("p", null, [ctx.company(i), ctx.sector(i)].filter(Boolean).join(", "))),
-        h("div", { class: "sc-pp" }, h("b", null, ctx.text("px", i) === "\u2014" ? "\u2014" : "$" + ctx.text("px", i)), h("span", { "data-tone": tone(day), title: "Day change, " + ctx.day() }, day === day ? ctx.text("chg", i) : "\u2014")),
+        h("div", { class: "sc-pp" }, h("p", null, h("b", null, ctx.text("px", i) === "\u2014" ? "\u2014" : "$" + ctx.text("px", i)), h("span", { "data-tone": tone(day), title: "Day change, " + ctx.day() }, day === day ? ctx.text("chg", i) : "\u2014")), later(t) || ""),
       );
       more.replaceChildren(...[
-        later(t),
         lost.length ? h("p", { class: "sc-pn sc-lost" }, "Fails " + lost.join("; ")) : null,
         near(i),
         h("div", { class: "sc-do" }, h("a", { class: "lx-btn", href: "/flows/ticker/?t=" + encodeURIComponent(t) }, `Open ${t}`),
@@ -109,7 +108,8 @@
       rest.replaceChildren(...ctx.named().map((s) => {
         const b = h("button", { type: "button", class: "sc-scr", title: s.q, "data-gone": s.n === null ? "" : null }, h("span", null, s.name), h("em", null, s.n === null ? "\u2014" : UI.F.int(s.n)), h("small", null, s.why));
         b.addEventListener("click", () => ctx.apply(s));
-        return b;
+        const lead = WIDE.matches ? ctx.leaders(s) : [];
+        return lead.length ? h("div", { class: "sc-sc" }, b, h("p", { class: "sc-ld" }, ...lead.map((i) => h("button", { type: "button", class: "sc-kb", title: ctx.company(i), onclick: () => { ctx.apply(s); ctx.show(i); } }, h("b", null, ctx.S.t[i]))))) : b;
       }));
     }
 
@@ -149,6 +149,7 @@
       }
     }
 
+    WIDE.addEventListener("change", () => { drawn = ""; paint(); });
     return { node, paint, reset() { lines.clear(); drawn = ""; set.key = null; } };
   };
 })();

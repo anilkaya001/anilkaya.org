@@ -59,7 +59,9 @@ const PLANTS = [
   ["the lines jump while a limit is dragged", "peek", [["const next = ctx.busy() ? Math.max(held, more.offsetHeight) : 0;", "const next = 0;"]], "peek", { pick: ["still"] }],
   ["a hole stands under one finding", "sheet", [[".sc-same { display: grid; align-content: start; gap: 1px; }", ".sc-same { display: grid; align-content: start; gap: 1px; min-height: 120px; }"]], "peek", { pick: ["still"] }],
   ["a name with no partner gives its room away", "sheet", [["gap: 0 10px; min-height: 24px;", "gap: 0 10px; min-height: 0;"]], "peek", { pick: ["still"] }],
-  ["a name off the live roster says nothing", "peek", [['if (!live) return h("p", { class: "sc-pn" }, now ? "No live price for this name." : "No later price for this name.");', "if (!live) return null;"]], "peek", { pick: ["still"] }],
+  ["a name off the live roster says nothing", "peek", [['if (!live) return h("p", { class: "sc-pn sc-lv" }, now ? "No live price" : "No later price");', "if (!live) return null;"]], "live"],
+  ["flow and dealers wait under a scroll", "sheet", [["  .sc-pg:is([data-g=\"vol\"], [data-g=\"own\"], [data-g=\"trade\"]) { float: left; clear: left; }\n", ""], ["  .sc-pg { float: right; clear: right; width: calc(50% - 12px); }\n", ""], ["  .sc-pg { width: calc(50% - 14px); }\n", ""]], "fit", D],
+  ["a wide pane ends before its last measures", "sheet", [["  .sc-side > .sc-map { height: 40%; }", "  .sc-side > .sc-map { height: 54%; }"]], "fit", { sizes: [[2560, 1440]] }],
 
   ["words write the address as they are typed", "page", [["    state.draft = got.filters;\n    offer(q, got);", "    state.filters = got.filters;\n    write(true);\n    offer(q, got);"]], "words"],
   ["an empty box offers nothing", "page", [["if (ctx.S && !$(\"scQ\").value && list.hidden) unfold(", "if (false) unfold("]], "words"],
@@ -111,6 +113,11 @@ const PLANTS = [
   ["a table that failed is still loading", "page", [['extras = { state: "failed", x: null }; rail.late(); ask(true); });', 'extras = { state: "loading", x: null }; rail.late(); ask(true); });']], "extras", { pick: ["failed"] }],
   ["Retry does not read the second table", "page", [['{ extras.state = "idle"; readExtras(); }', '{ }']], "extras", { pick: ["failed"] }],
 
+  ["the lights burn into a cloud", "scatter", [["(EACH * Math.max(1, n))), LEAST, 1);", "(EACH * Math.max(1, n))), 1, 1);"]], "lights"],
+  ["lights in a narrow band burn into it", "scatter", [["size = roomFor(run.n, share);", "size = roomFor(run.n, 1);"]], "lights"],
+  ["the ends of the picture pass for limits", "scatter", [["b.lo === -Infinity ? null : ", ""], ["b.hi === Infinity ? null : ", ""]], "lights"],
+  ["one limit is drawn as a whole box", "scatter", [["if ((bx || by) && !drag) limits(g, a, z, b, q2, line);", "if ((bx || by) && !drag) box(g, px(bx ? K.placeOf(cx.axis, bx.lo - 0.5) : 0), py(by ? K.placeOf(cy.axis, by.hi + 0.5) : 1), px(bx ? K.placeOf(cx.axis, bx.hi + 0.5) : 1), py(by ? K.placeOf(cy.axis, by.lo - 0.5) : 0));"]], "lights"],
+  ["the leaders of a screen are the largest names", "page", [["K.orderOf(ctx.S, parseSort(s.sort), sortTexts)", "K.orderOf(ctx.S, FIRST, sortTexts)"]], "rest"],
   ["the axes are crossed", "scatter", [["px(X[i]) - r, py(Y[i]) - r, 2 * r, 2 * r", "px(Y[i]) - r, py(X[i]) - r, 2 * r, 2 * r"]], "scatter"],
   ["the scatter waits for a press", "page", [["on = beside || state.map;", "on = state.map;"]], "scatter"],
   ["a filter dims nothing", "scatter", [["g.globalAlpha = DIM;", "g.globalAlpha = 1;"]], "scatter"],

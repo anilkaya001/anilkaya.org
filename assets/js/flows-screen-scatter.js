@@ -4,7 +4,7 @@
   if (!K) return;
 
   const { h } = UI;
-  const IN = 14, LEFT = 50, FOOT = 24, TOP = 22, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13, CELL = 6, CROWD = 3;
+  const IN = 14, LEFT = 50, FOOT = 24, TOP = 22, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13, CELL = 6, CROWD = 3, EACH = 420, LEAST = 0.6;
   const { clamp } = UI.lux;
 
   K.parts.scatter = (ctx) => {
@@ -48,6 +48,8 @@
       UI.lux.light(g, n / 2, n / 2, n / (2 * HALO));
       return (lamp = cv);
     }
+    const roomFor = (n, share) => clamp(Math.sqrt((share * (w - LEFT - RIGHT) * (high - TOP - FOOT)) / (EACH * Math.max(1, n))), LEAST, 1);
+    const ends = (b, c) => (b ? [b.lo === -Infinity ? null : K.placeOf(c.axis, b.lo - 0.5), b.hi === Infinity ? null : K.placeOf(c.axis, b.hi + 0.5)] : [null, null]), or = (v, w2) => (v === null ? w2 : v);
     const radii = () => { if (!sizes) sizes = Float32Array.from(K.columnOf(ctx.S, "mcap").cells, (c) => clamp(0.95 * ((c === c ? c : 10) / 10) ** 0.21, 1.1, 5)); return sizes; };
 
     function rankLink(rows, a, b) {
@@ -89,16 +91,16 @@
       if (cx.m.signed) { const at = Math.round(px(K.placeOf(cx.axis, 0))) + 0.5; line(at, TOP, at, high - FOOT); }
       g.setLineDash([]);
       const bx = ctx.boundOf(x), by = ctx.boundOf(y);
-      if ((bx || by) && !drag) {
-        const a = bx ? K.placeOf(cx.axis, bx.lo - 0.5) : 0, z = bx ? K.placeOf(cx.axis, bx.hi + 0.5) : 1, b = by ? K.placeOf(cy.axis, by.lo - 0.5) : 0, q = by ? K.placeOf(cy.axis, by.hi + 0.5) : 1;
-        box(g, px(a), py(q), px(z), py(b));
-      }
+      const [a, z] = ends(bx, cx), [b, q2] = ends(by, cy), share = (or(z, 1) - or(a, 0)) * (or(q2, 1) - or(b, 0));
+      if ((bx || by) && !drag) limits(g, a, z, b, q2, line);
       const seen = (i) => X[i] === X[i] && Y[i] === Y[i], image = bulb(), R = radii(), all = run.n === S.n, inBar = (i) => !lit || lit.col.bin[i] === lit.bin;
-      const dot = (i) => { const r = R[i] * HALO; g.drawImage(image, px(X[i]) - r, py(Y[i]) - r, 2 * r, 2 * r); };
+      let size = roomFor(S.n, 1);
+      const dot = (i) => { const r = R[i] * HALO * size; g.drawImage(image, px(X[i]) - r, py(Y[i]) - r, 2 * r, 2 * r); };
       g.globalCompositeOperation = "lighter";
       g.globalAlpha = DIM;
       for (let i = 0; i < S.n; i++) if (seen(i) && !(K.holds(run.pass, i) && inBar(i))) dot(i);
-      g.globalAlpha = all && !lit ? REST : 1;
+      size = roomFor(run.n, share);
+      g.globalAlpha = (all && !lit ? REST : 1) * size;
       let n = 0;
       for (let q = run.n - 1; q >= 0; q--) { const i = run.rows[q]; if (!seen(i)) continue; n++; if (inBar(i)) dot(i); }
       g.globalCompositeOperation = "source-over";
@@ -112,6 +114,18 @@
       canvas.setAttribute("aria-label", `${UI.F.int(n)} names, ${cx.m.label} along the foot and ${cy.m.label} up the side.${link ? " Rank " + link.slice(5) + "." : ""} The histograms of both measures set the same limits from the keyboard.`);
     }
     const outlined = (g, text, x, y) => { g.strokeStyle = ink.halo; g.lineWidth = 3; g.lineJoin = "round"; g.strokeText(text, x, y); g.lineWidth = 1; g.fillText(text, x, y); };
+
+    function limits(g, a, z, b, q, line) {
+      const l = px(or(a, 0)), r = px(or(z, 1)), t = py(or(q, 1)), f = py(or(b, 0));
+      g.globalAlpha = 0.34;
+      g.fillStyle = ink.wash;
+      g.fillRect(l, t, r - l, f - t);
+      g.globalAlpha = 0.6;
+      g.strokeStyle = ink.hand;
+      for (const [p, x0] of [[a, l], [z, r]]) if (p !== null) line(Math.round(x0) + 0.5, t, Math.round(x0) + 0.5, f);
+      for (const [p, y0] of [[q, t], [b, f]]) if (p !== null) line(l, Math.round(y0) + 0.5, r, Math.round(y0) + 0.5);
+      g.globalAlpha = 1;
+    }
 
     function box(g, x0, y0, x1, y1) {
       const l = Math.min(x0, x1), t = Math.min(y0, y1), bw = Math.abs(x1 - x0), bh = Math.abs(y1 - y0);

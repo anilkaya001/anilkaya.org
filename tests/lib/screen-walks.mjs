@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { boot, Ev } from "./page-dom.mjs";
-import { ORIGIN, ROOT, freshHeaders, pageHTML } from "./screen-page.mjs";
+import { ORIGIN, ROOT, freshHeaders, pageHTML, worldOf } from "./screen-page.mjs";
 import { LEAN, LIVE, OPEN, TRUTH, WORDY, WORLD, cellText, filtersOf, findingsOf, middleText, namesOf, place, said, sinceText } from "./screen-scenarios.mjs";
 import { answer, placeIn } from "./screen-oracle.mjs";
 import { printFilter, printQuery } from "../../shared/flows-screen-query.js";
@@ -26,14 +26,14 @@ const book = () => {
   return (open = { bad, count, must, same });
 };
 
-export async function openPage({ files = {} } = {}, { size = [1440, 900], hash = "", cookie = "", answers = {}, touch = false, env = {}, world = WORLD, settle = true } = {}) {
+export async function openPage({ files = {} } = {}, { size = [1440, 900], hash = "", cookie = "", answers = {}, touch = false, env = {}, world = WORLD, settle = true, plot = [440, 380] } = {}) {
   const phone = size[0] < 900, desk = size[0] >= 1200, seen = {};
   const layout = (e) => {
     if (e.closest("#fxPop")) return [500, 400, 300, 300];
     if (e.closest("#scSide") && !desk) return [0, 0, 0, 0];
     if (e.closest("#scRail") && phone) return [0, 0, 0, 0];
     if (e.id === "scRows") return [330, 160, phone ? size[0] : desk ? size[0] - 820 : 700, phone ? 560 : 700];
-    if (e.classList.contains("sc-plot") || e.id === "scMapC") return [990, 120, 440, 380];
+    if (e.classList.contains("sc-plot") || e.id === "scMapC") return [990, 120, ...plot];
     if (e.classList.contains("sc-h")) return [180, 200, 130, 26];
     return [0, 0, 100, 24];
   };
@@ -94,6 +94,7 @@ async function rest(o) {
   b.same(p.$$(".sc-m").filter((m) => !m.hidden).map((m) => m.dataset.k), OPEN.map((m) => m.k), "the rail shows every measure the two tables hold, group by group");
   b.same(p.$$('.sc-m [role="slider"]').filter((t) => !t.closest(".sc-m").hidden).map((t) => [t.getAttribute("aria-label"), t.getAttribute("aria-valuetext")]), OPEN.flatMap((m) => [[`${m.label}, from`, "no lower limit"], [`${m.label}, to`, "no upper limit"]]), "each histogram is two sliders with names and words");
   b.same(p.$$("#scPeek .sc-scr").map((x) => [x.querySelector("span").textContent, x.querySelector("em").textContent, x.title]), NAMED_SCREENS.map((s) => [s.name, String(namesOf(s.q).length), s.q]), "the pane lists the named screens with their counts");
+  b.same(p.$$("#scPeek .sc-rest .sc-ld").map((x) => x.children.map((y) => y.textContent)), NAMED_SCREENS.map((s) => namesOf(s.q, s.sort.split(",").map((x) => ({ k: x.split(":")[0], d: Number(x.split(":")[1]) }))).slice(0, 9)).filter((x) => x.length), "a wide pane names who leads each screen, in the screen's own order");
   b.same([p.asks("universe-prev"), p.asks("universe-x"), p.asks("universe"), p.asks("relations")], [0, 1, 1, 1], "the night before is not read, and the other tables once each");
   b.must(/names, IV percentile along the foot and IV less realised up the side/.test(p.$("#scMapC").getAttribute("aria-label") || ""), "the scatter stands at rest, with nothing pressed");
   await wait(2300);
@@ -602,7 +603,7 @@ async function live(o) {
   p.$("#scT").focus();
   for (let i = 0; i <= away; i++) p.key("ArrowDown", "#scT");
   await p.still();
-  b.must(p.peek() === list[away] && /No live price for this name\./.test(p.txt("#scPeek .sc-pm")), `a name off the live roster says so: ${p.txt("#scPeek .sc-pm")}`);
+  b.must(p.peek() === list[away] && /No live price$/.test(p.txt("#scPeek .sc-pp")), `a name off the live roster says so: ${p.txt("#scPeek .sc-pp")}`);
   p.key("Escape", "#scT");
   await p.go(text, b);
   b.same(p.chips()[0].text, text + ", Aug 24", "a filter on the day names its session");
@@ -771,4 +772,33 @@ async function hostile(o) {
   return finish(b, p);
 }
 
-export const WALKS = Object.freeze({ hostile, rest, words, doors, address, sorting, brush, keys, bars, table, look, since, extras, live, states, menus, phone });
+async function lights(o) {
+  const go2 = async (p, text) => { p.location.hash = "q=" + encodeURIComponent(text); await p.until(() => / of 800 names/.test(p.count()), `the count of ${text}`, b); await p.still(); };
+  const b = book(), many = worldOf({ seed: 29, n: 800 }), marks = (p) => p.$("#scMapC").getContext("2d").marks, over = (l, [w, h]) => l.reduce((c, m) => c + m.a * Math.PI * m.r * m.r, 0) / (w * h);
+  for (const plot of [[440, 330], [372, 300], [720, 520]]) {
+    const p = await openPage(o, { world: many, plot }), all = marks(p).filter((m) => m.kind === "light"), cover = over(all, plot);
+    b.must(all.length > 700 && cover < 0.26, `at rest ${all.length} lights on ${plot.join(" by ")} stay apart: laid side by side they would cover ${cover.toFixed(2)} of it`);
+    b.must(cover > 0.05 && Math.min(...all.map((m) => m.r)) > 1.8, "and none is too faint to see");
+    const [least, most] = [Math.min(...all.map((m) => m.r)), Math.max(...all.map((m) => m.r))];
+    b.must(most > 2.2 * least, `the largest company still outshines the smallest: ${most.toFixed(1)} to ${least.toFixed(1)}`);
+    await go2(p, "IV percentile under 10");
+    const band = marks(p).find((m) => m.kind === "line" && m.tone === "--sc-hand"), held = marks(p).filter((m) => m.kind === "light" && m.a > 0.2);
+    if (!b.must(band, "the limit is a line across the picture")) { finish(b, p); return b; }
+    const part = over(held, [band.at[0] - 50, plot[1] - 46]);
+    b.must(held.length > 40 && part < 0.75, `${held.length} names in a band ${(band.at[0] - 50).toFixed(0)} wide stay apart as well: ${part.toFixed(2)}`);
+    finish(b, p);
+  }
+  const p = await openPage(o, { size: [1440, 900] }), hand = () => marks(p).filter((m) => m.kind === "line" && m.tone === "--sc-hand").map((m) => (m.at[0] === m.at[2] ? "across" : "up")).sort().join(" ");
+  for (const [text, want] of [["IV percentile under 60", "across"], ["IV percentile 20 to 60", "across across"], ["IV less realised over 0 pts", "up"], ["IV percentile over 20, IV less realised \u221220 to 10 pts", "across up up"], ["RSI over 50", ""]]) {
+    await p.go(text, b);
+    await p.still();
+    b.same([hand(), marks(p).some((m) => m.kind === "box")], [want, false], `${text}: a line for each limit that was set, and none for the ends of the picture`);
+  }
+  await p.go("IV percentile under 60", b);
+  await p.still();
+  const lit = marks(p).filter((m) => m.kind === "light" && m.a > 0.5), dim = marks(p).filter((m) => m.kind === "light" && m.a <= 0.2), pass = answer(TRUTH, filtersOf("IV percentile under 60")).pass.filter((i) => TRUTH.cells.vrp[i] !== null);
+  b.same([lit.length, dim.length > 20], [pass.length, true], "the names that pass are lit and the others are dim");
+  return finish(b, p);
+}
+
+export const WALKS = Object.freeze({ hostile, rest, words, doors, address, sorting, brush, keys, bars, table, look, lights, since, extras, live, states, menus, phone });

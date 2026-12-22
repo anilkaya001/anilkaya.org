@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const { h, F } = UI;
   const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 899.98px)"), TOUCH = window.matchMedia("(pointer: coarse)"), TIGHT = window.matchMedia("(max-width: 379.98px)");
-  const FIRST = [{ k: "mcap", d: -1 }], AXES = Object.freeze({ x: "ivp", y: "vrp" }), OPEN_MS = 2000, KEY_MS = 1000;
+  const LEAD = 9, FIRST = [{ k: "mcap", d: -1 }], AXES = Object.freeze({ x: "ivp", y: "vrp" }), OPEN_MS = 2000, KEY_MS = 1000;
   const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
   const QUIET = { now: false, said: "", text: "" };
   const firm = (t) => (UI.luxTable ? UI.luxTable.firm(t) : null) || (UI.asset ? UI.asset.name(t) : null) || null;
@@ -35,7 +35,7 @@
     about: (m) => [m.def, m.note].filter(Boolean).join(" "),
     waitingFor: (k) => K.measureOf(k).late && ["idle", "loading"].includes(extras.state),
     why, rangeText, lostOn: (k) => lostOn(k), brush, begin, commit, revert, drop, sortBy, pin, unpin, focus, peek, add, toggleSector, inPlay, reveal, namedNow, apply,
-    named: () => K.NAMED_SCREENS.map((s) => ({ ...s, n: sizeOf(s), why: whyOf(s) })),
+    named: () => K.NAMED_SCREENS.map((s) => ({ ...s, n: sizeOf(s), why: whyOf(s) })), leaders,
     shape() { if (shapedAt !== ctx.stamp) { shapedAt = ctx.stamp; shaped = K.profileOf(ctx.S, ctx.run.pass, ctx.run.rows, ctx.run.n); } return shaped; },
     middle(k) { const c = K.columnOf(ctx.S, k); return printed(k, ctx.shape()[c.at].value / K.measureOf(k).per); },
     onLive: () => state.on === "live" && Boolean(live),
@@ -274,6 +274,10 @@
   function sizeOf(s) {
     if (!named.has(s.id)) { const run = K.runScreen(ctx.S, read(s.q).filters); named.set(s.id, run.applied.every(Boolean) ? run.n : null); }
     return named.get(s.id);
+  }
+  function leaders(s) {
+    const run = K.runScreen(ctx.S, read(s.q).filters);
+    return run.applied.every(Boolean) ? [...K.rowsOf(K.orderOf(ctx.S, parseSort(s.sort), sortTexts), run.pass).subarray(0, LEAD)] : [];
   }
   const sizeText = (s) => { const n = sizeOf(s); return n === null ? "\u2014" : F.int(n); };
   function whyOf(s) {

@@ -597,7 +597,7 @@ async function peek(browser, o, { pick = null } = {}) {
         await page.keyboard.press("ArrowDown");
         await quiet(page);
         still.push(await firstLine(page));
-        kinds.add(await page.evaluate(() => `${document.querySelectorAll(".sc-kb").length ? "with" : "without"} partners, ${/No live price/.test(document.querySelector("#scPeek .sc-pm").textContent) ? "not live" : "live"}`));
+        kinds.add(await page.evaluate(() => `${document.querySelectorAll(".sc-kb").length ? "with" : "without"} partners, ${/No live price/.test(document.querySelector("#scPeek .sc-ph").textContent) ? "not live" : "live"}`));
       }
       b.must(kinds.size > 2, `names of several kinds were walked, not ${[...kinds]}`);
       b.same([...new Set(still)].length, 1, `the lines stay put from name to name, not ${[...new Set(still)]}`);
@@ -1306,6 +1306,11 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
     if (size[0] >= 2000) b.same(faultsOf(await page.evaluate(wideRead, { modules: MODULES, gutter: GUTTER })), [], `${name}: the site's audit of a wide screen finds nothing`);
     const beside = () => page.evaluate(() => Boolean(document.getElementById("scSide").offsetWidth));
     b.same(await beside(), size[0] >= 1200, `${name}: the picture and the quick look stand beside the names from 1200 px`);
+    if (size[0] >= 1200) {
+      const lines = await page.evaluate(() => { const l = document.querySelector("#scPeek .sc-pl:not(.sc-rest)"), end = l.getBoundingClientRect().bottom - 16, all = [...l.querySelectorAll(".sc-p")]; return { all: all.length, seen: all.filter((e) => e.getBoundingClientRect().bottom <= end).map((e) => e.closest(".sc-pg").dataset.g) }; });
+      b.must(["vol", "flow", "deal"].every((g) => lines.seen.includes(g)), `${name}: volatility, flow and dealers are read together without a scroll, not ${[...new Set(lines.seen)].join()} in ${lines.seen.length} lines`);
+      if (size[0] >= 2000) b.same(lines.seen.length, lines.all, `${name}: a wide screen shows every measure of the pane at once`);
+    }
     if (hash && size[0] >= 1200) {
       await page.evaluate(() => document.body.classList.add("has-dock-open"));
       const due = size[0] >= 1900;

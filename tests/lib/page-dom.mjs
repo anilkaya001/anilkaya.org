@@ -169,10 +169,12 @@ function compile(selector) {
 }
 
 function ink() {
-  const log = [], none = () => undefined, wash = () => ({ addColorStop: none }), sheet = (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) });
+  const log = [], marks = [], none = () => undefined, wash = () => ({ addColorStop: none }), sheet = (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) });
   const own = {
     log, fillStyle: "", globalAlpha: 1, measureText: (s) => ({ width: 6 * String(s).length }), getImageData: (x, y, w, h) => sheet(w, h), createImageData: sheet,
-    clearRect: () => { log.length = 0; }, fillRect: (x, y, w, h) => { log.push({ x, y, w, h, tone: own.fillStyle, a: own.globalAlpha }); },
+    marks, moveTo: (x, y) => { own.from = [x, y]; }, lineTo: (x, y) => { own.to = [x, y]; }, stroke: () => { if (own.from && own.to) marks.push({ kind: "line", at: [...own.from, ...own.to], tone: own.strokeStyle }); own.from = own.to = null; },
+    strokeRect: (x, y, w, h) => { marks.push({ kind: "box", at: [x, y, w, h], tone: own.strokeStyle }); }, drawImage: (image, x, y, w) => { marks.push({ kind: "light", x: x + w / 2, y: y + w / 2, r: w / 2, a: own.globalAlpha }); },
+    clearRect: () => { log.length = 0; marks.length = 0; }, fillRect: (x, y, w, h) => { log.push({ x, y, w, h, tone: own.fillStyle, a: own.globalAlpha }); },
   };
   return new Proxy(own, { get: (o, k) => (k in o ? o[k] : /Gradient$|Pattern$/.test(String(k)) ? wash : none), set: (o, k, v) => { o[k] = v; return true; } });
 }
