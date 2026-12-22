@@ -23,6 +23,7 @@ export const ROTATION_MIN_FUNDS = 3;
 export const ROTATION_TAIL_WEEKS = 8;
 export const ROTATION_WEEK = 5;
 export const ROTATION_MAX_CLOSES = 260;
+export const ROTATION_FIRST = ROTATION_WARMUP - Math.max(...ROTATION_VELS);
 
 export const ROTATION_QUADRANTS = Object.freeze([
   "Above norm, gaining",
@@ -136,6 +137,8 @@ export function weekEnds(n) {
   return out;
 }
 
+export const sinceFirst = (gaps) => Object.fromEntries(Object.entries(gaps).map(([norm, gap]) => [norm, gap.slice(ROTATION_FIRST)]));
+
 export function plane(series) {
   const aligned = align(series);
   const { tickers, dates, absent } = aligned;
@@ -148,8 +151,9 @@ export function plane(series) {
   const funds = tickers.map((t) => {
     const by = {};
     const lastQuads = [];
+    const gaps = Object.fromEntries(ROTATION_NORMS.map((norm) => [norm, gapSeries(s[t], norm)]));
     for (const c of convs) {
-      const gap = gapSeries(s[t], c.norm);
+      const gap = gaps[c.norm];
       const tail = weeks.map((k) => pointAt(gap, k, c.vel));
       by[c.norm + "|" + c.vel] = tail;
       const p = pointAt(gap, last, c.vel);
@@ -157,10 +161,10 @@ export function plane(series) {
     }
     const held = lastQuads.filter((q) => q !== null && q === lastQuads[0]).length;
     const robust = lastQuads[0] !== null && held === convs.length;
-    return { t, group: ROTATION_FUNDS.find((f) => f.t === t).group, close: aligned.closes[t][last], tails: by, quads: lastQuads, held, robust };
+    return { t, group: ROTATION_FUNDS.find((f) => f.t === t).group, close: aligned.closes[t][last], gap: sinceFirst(gaps), tails: by, quads: lastQuads, held, robust };
   });
   return {
     v: ROTATION_VERSION, status: "ok", asOf: dates[last], sessions: dates.length, from: dates[0],
-    conventions: convs, weeks: weeks.map((k) => dates[k]), funds, absent,
+    conventions: convs, weeks: weeks.map((k) => dates[k]), days: dates.slice(ROTATION_FIRST), warm: ROTATION_WARMUP - ROTATION_FIRST, funds, absent,
   };
 }

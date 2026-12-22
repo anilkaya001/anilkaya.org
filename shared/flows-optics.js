@@ -253,6 +253,26 @@ export const FIELD = Object.freeze({
 
 export const LIGHTING = Object.freeze({ zenith: Math.PI / 3, size: 46 * Math.PI / 180, gain: 10, fill: 0.35 });
 
+const COOL = Object.freeze([222, 232, 255]);
+
+export const LAMP = Object.freeze({
+  ...FIELD,
+  base: Object.freeze([
+    Object.freeze({ at: 0, rgb: Object.freeze([9, 10, 13]) }),
+    Object.freeze({ at: 0.3, rgb: Object.freeze([7, 8, 11]) }),
+    Object.freeze({ at: 0.65, rgb: Object.freeze([6, 7, 9]) }),
+    Object.freeze({ at: 1, rgb: Object.freeze([5, 6, 8]) }),
+  ]),
+  emitters: Object.freeze([
+    EMITTER("key", -0.02, -0.02, 1.1, 1, COOL, 0.055),
+    EMITTER("right", 1.04, -0.04, 0.5, 0.4, COOL, 0.0005),
+    EMITTER("low", 1.04, 1.04, 0.7, 0.6, COOL, 0.0012),
+  ]),
+  stars: Object.freeze({ ...FIELD.stars, area: 26000, most: 120, high: 0.012 }),
+});
+
+export const LAMPLIGHT = Object.freeze({ zenith: Math.PI / 3, size: 34 * Math.PI / 180, gain: 17, fill: 0.35 });
+
 export function baseMean(field = FIELD) {
   const out = [0, 0, 0];
   for (let i = 1; i < field.base.length; i++) {

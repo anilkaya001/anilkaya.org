@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync, existsSync, copyFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync, existsSync, copyFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ import * as CPU from "./lib/cpu-budget.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
 import zlib from "node:zlib";
 import { createWireReader, summariseWire } from "./lib/ws-wire.mjs";
-import { nightlyEmit, emitFiles, emitRead, sourceFingerprint, EMIT_MARK, DRY_NOW } from "./lib/nightly-emit.mjs";
+import { nightlyEmit, emitFiles, emitRead, prune, sourceFingerprint, EMIT_MARK, DRY_NOW } from "./lib/nightly-emit.mjs";
 import { nightlyFiles, nightlySource, nightlySlice, nightlyExecution, treeFiles, NIGHTLY_ENTRY, NIGHTLY_DIR } from "./lib/source-scan.mjs";
 import { utimesSync, readdirSync as listDir } from "node:fs";
 import { plan as bumpPlan, referenceFiles } from "../scripts/bump-assets.mjs";
@@ -56,7 +56,7 @@ const notes = [];
   for (const f of ["worker.js", "wrangler.toml", "schema.sql", "AGENTS.md", "tests/contracts.mjs", "tests/lib/served-tree.mjs", "shared/flows-pages.js", "scripts/bump-assets.mjs", ".assetsignore", ".gitignore", "_headers", "CNAME", "articles/_template/index.html", "assets/js/curriculum.js"]) {
     ok(!set.has(f), `served tree: ${f} is not served`);
   }
-  for (const f of ["index.html", "404.html", "assets/css/base.css", "assets/js/nav.js", "assets/version.txt", "assets/fonts-version.txt", "lab/course.html", "robots.txt"]) {
+  for (const f of ["index.html", "404.html", "assets/css/base.css", "assets/js/site.js", "assets/version.txt", "assets/fonts-version.txt", "lab/course.html", "robots.txt"]) {
     ok(set.has(f), `served tree: ${f} is served`);
   }
   ok(!served.some((f) => f.endsWith(".md")), "served tree: no Markdown file is served");
@@ -237,9 +237,10 @@ const notes = [];
   const base = path.join(tree, "assets/css/base.css");
   writeFileSync(base, readFileSync(base, "utf8").replace(`GoogleSans-latin.woff2?v=${fv}`, `GoogleSans-latin.woff2?v=${v + 1}`));
   const lab = path.join(tree, "lab/index.html");
-  writeFileSync(lab, readFileSync(lab, "utf8").replace(`/assets/js/nav.js?v=${v + 1}`, `/assets/js/nav.js?v=${v}`));
+  const labText = readFileSync(lab, "utf8"), left = labText.match(/\/assets\/js\/([\w-]+\.js)\?v=/)[1];
+  writeFileSync(lab, labText.replace(`/assets/js/${left}?v=${v + 1}`, `/assets/js/${left}?v=${v}`));
   const stale = run("--check");
-  ok(stale.status === 1 && /GoogleSans-latin\.woff2 at \d+, expected/.test(stale.stderr) && /nav\.js at \d+, expected/.test(stale.stderr), "bump-assets --check: a font moved by a blanket rewrite and a reference left behind both fail it: " + stale.stderr.trim().split("\n").join(" | "));
+  ok(stale.status === 1 && /GoogleSans-latin\.woff2 at \d+, expected/.test(stale.stderr) && new RegExp(`${left.replace(".", "\\.")} at \\d+, expected`).test(stale.stderr), "bump-assets --check: a font moved by a blanket rewrite and a reference left behind both fail it: " + stale.stderr.trim().split("\n").join(" | "));
   const again = run();
   ok(again.status === 0 && /1 font reference\(s\) set back/.test(again.stdout), "bump-assets: the next bump sets the font back to its token and reports it");
   const settled = run("--check");
@@ -349,6 +350,8 @@ const notes = [];
   const runs = path.join(scratch, "emit-runs.txt");
   writeFileSync(path.join(root, "shared/leaf.js"), "export const x = 1;\n");
   writeFileSync(stub, `import { appendFileSync, writeFileSync } from "node:fs";
+import { x } from "../shared/leaf.js";
+const TABLE = "fixtures-table.json";
 const dir = process.argv[process.argv.indexOf("--emit") + 1];
 appendFileSync(${JSON.stringify(runs)}, (process.env.FLOWS_DRY_NOW || "unset") + " " + process.argv.includes("--dry-run") + "\\n");
 writeFileSync(dir + "-meta.json", JSON.stringify({ generatedAt: process.env.FLOWS_DRY_NOW }));
@@ -371,14 +374,31 @@ writeFileSync(dir + "-meta.json", JSON.stringify({ generatedAt: process.env.FLOW
   eq(sourceFingerprint(root), before, "nightly-emit: the source fingerprint is stable while the tree is");
   const later = new Date(Date.now() + 120000);
   utimesSync(path.join(root, "shared/leaf.js"), later, later);
-  ok(sourceFingerprint(root) !== before, "nightly-emit: touching a source file moves the fingerprint");
+  eq(sourceFingerprint(root), before, "nightly-emit: a file that only changed its date is the same source");
+  writeFileSync(path.join(root, "shared/page.js"), "export const y = 1;\n");
+  eq(sourceFingerprint(root), before, "nightly-emit: a module the pipeline does not import moves nothing");
+  mkdirSync(path.join(root, "tests"), { recursive: true });
+  writeFileSync(path.join(root, "tests/fixtures-table.json"), "[1]\n");
+  const tabled = sourceFingerprint(root);
+  ok(tabled !== before, "nightly-emit: a table the pipeline names is part of its source");
+  writeFileSync(path.join(root, "shared/leaf.js"), "export const x = 2;\n");
+  ok(sourceFingerprint(root) !== tabled, "nightly-emit: a changed module moves the fingerprint");
   const probe2 = spawnSync(process.execPath, ["--input-type=module", "-e",
     `import { nightlyEmit } from ${JSON.stringify(new URL("./lib/nightly-emit.mjs", import.meta.url).href)}; console.log(nightlyEmit({ root: ${JSON.stringify(root)}, dir: ${JSON.stringify(emitDir)} }));`], { encoding: "utf8" });
   ok(probe2.status === 0, "nightly-emit: a changed tree rebuilds: " + said(probe2));
   eq(readFileSync(runs, "utf8").split("\n").filter(Boolean).length, 2, "nightly-emit: the stale directory was rebuilt once");
   const other = nightlyEmit({ root, dir: path.join(scratch, "emit-out-2"), now: "2026-08-25T09:00:00Z" });
   deep(emitRead(other, "meta"), { generatedAt: "2026-08-25T09:00:00Z" }, "nightly-emit: another clock is another build");
-  const own = nightlyEmit({ root, dir: null });
+  const store = path.join(scratch, "emit-store"), held = readFileSync(runs, "utf8").split("\n").length;
+  const kept = nightlyEmit({ root, store, dir: null, now: "2026-08-26T09:00:00Z" });
+  ok(path.dirname(kept) === store && existsSync(path.join(kept, EMIT_MARK)), "nightly-emit: a store keeps an emit under the name of its source");
+  const twin = path.join(scratch, "twin");
+  cpSync(root, twin, { recursive: true });
+  eq(nightlyEmit({ root: twin, store, dir: null, now: "2026-08-26T09:00:00Z" }), kept, "nightly-emit: another tree with the same source takes the same emit");
+  eq(readFileSync(runs, "utf8").split("\n").length, held + 1, "nightly-emit: and builds nothing");
+  utimesSync(path.join(kept, EMIT_MARK), new Date(0), new Date(0));
+  eq([prune(store), existsSync(kept)].join(), "1,false", "nightly-emit: an emit older than a day leaves the store");
+  const own = nightlyEmit({ root, dir: null, store: null });
   ok(own.startsWith(tmpdir()) && existsSync(path.join(own, EMIT_MARK)), "nightly-emit: with no directory given the emit goes to a temporary one");
   ok(listDir(own).includes("-meta.json"), "nightly-emit: and holds the payload");
 }

@@ -1,0 +1,8 @@
+{"v":1,"by":"Pyodide 0.26.4, Python 3.12.1, numpy 1.26.4, scipy 1.12.0, pandas 2.2.0, statsmodels 0.14.2, matplotlib 3.5.2","refs":{
+"student1908":"01223aba754a"
+},"stages":{
+"madeup-mean-challenge":{"h":"06ec92f7e9796019e5e4","starts":"TypeError: ufunc 'isfinite' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''","out":"The mean is 25, and its error is 21.","ms":2},
+"madeup-mean-code":{"h":"9bd2afac380fee6fe31b","out":"mean 20.29\nse   0.42","ms":31,"checks":1},
+"madeup-mean-dial":{"h":"6099d294e230cdee48b0","at":4,"out":"mean 24.25   median 4.50","ms":233,"figs":1,"fig":"88070155b3fd5d22da89","figBytes":4135},
+"madeup-spread-numeric":{"h":"6645dc91bf37a0931a2c","checks":1,"answer":7}
+}}
