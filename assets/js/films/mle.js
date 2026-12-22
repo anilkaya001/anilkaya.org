@@ -368,7 +368,7 @@
       if (s.cut > 0) {
         const l = mix(xm, xl, s.cut), r = mix(xm, xh, s.cut);
         p.as("chord", { from: null }).beam(l, y, r, y, { w: small(box) ? 1.6 : 2.4, k: 0.95 }).beam(l, y, l, mix(y, base, s.cut), { w: 0.7, k: 0.34 }).beam(r, y, r, mix(y, base, s.cut), { w: 0.7, k: 0.34 });
-        const roomy = xh - xl > (small(box) ? 98 : 120), ly = roomy ? y + 12 : base - 26, out = roomy ? -9 : 9;
+        const roomy = xh - xl > (small(box) ? 110 : 120 * p.z), ly = roomy ? y + 12 : base - 26, out = roomy ? -9 : 9;
         p.label("lo", l - out, ly, fixed(lo, 1), { align: roomy ? "l" : "r", fig: true, k: s.cut });
         p.label("hi", r + out, ly, fixed(hi, 1), { align: roomy ? "r" : "l", fig: true, k: s.cut });
         p.label("cut", xm, (a[1] + y) / 2, "1.92", { align: "c", mid: true, k: s.cut });

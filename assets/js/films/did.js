@@ -114,9 +114,10 @@
         }
       }
       if (s.other > 0.5) {
-        const side = !small(box), x = c.X(LAW - 1) + (side ? 26 : 0);
-        p.label("a", x, c.Y(q.a[LAW - 1]) - (side ? 0 : 14), "region A", { align: side ? "l" : "r", mid: side, up: !side, hot: true });
-        p.label("b", x - (side ? 0 : 26), c.Y(q.b[LAW - 1] + up) + (side ? 0 : 12), "region B", { align: side ? "l" : "r", mid: side });
+        const side = !small(box), ya = c.Y(q.a[LAW - 1]), yb = c.Y(q.b[LAW - 1] + up), over = yb < ya ? -1 : 1, push = side ? Math.max(0, 11 * p.z - Math.abs(yb - ya) / 2) : 13,
+          tag = (id, y, way, x, name, hot) => p.label(id, x, y + way * push, name, { align: side ? "l" : "r", mid: side, up: !side && way < 0, hot });
+        tag("a", ya, -over, c.X(LAW - 1) + (side ? 26 : 0), "region A", true);
+        tag("b", yb, over, c.X(LAW - 1) + (side ? 26 : -26), "region B", false);
       }
       p.me(c.X(s.walk), c.Y(mix(at(me, s.walk), at(q.a, s.walk), s.join)));
     },

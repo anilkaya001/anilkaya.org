@@ -71,10 +71,10 @@
     return out;
   }
 
-  const frame = (box, tight) => (tight ? [1.03, -0.03] : [small(box) ? 1.55 : 1.48, -0.3]);
-  const spot = (h, v, box) => { const [hi, lo] = frame(box); return [box.x + h / MOST * box.w, box.y + (hi - v) / (hi - lo) * box.h]; };
+  const frame = (tight) => (tight ? [1.03, -0.03] : [1.55, -0.3]);
+  const spot = (h, v, box) => { const [hi, lo] = frame(); return [box.x + h / MOST * box.w, box.y + (hi - v) / (hi - lo) * box.h]; };
   function scene(p, s, box, tight) {
-    const [hi, lo] = frame(box, tight), H = box.h * (tight ? 0.64 : 1), X = (h) => box.x + h / MOST * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * H,
+    const [hi, lo] = frame(tight), H = box.h * (tight ? 0.64 : 1), X = (h) => box.x + h / MOST * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * H,
       deep = box.y + box.h;
     p.as("rail").hairline(box.x, Y(1), box.x + box.w, Y(1), { k: 0.3 }).hairline(box.x, Y(0), box.x + box.w, Y(0), { k: 0.3 });
     if (!tight) { p.label("one", box.x, Y(1) + (small(box) ? 7 : 9), "passed, 100%"); p.label("nil", box.x + box.w, Y(0) + (small(box) ? 7 : 9), "failed, 0%", { align: "r" }); }
@@ -211,7 +211,7 @@
       p.as("fall", { from: null }).area(pts, box.y + box.h, { tone: "ice", core: 0.05, glow: 0.01 });
       p.label("flat", box.x, box.foot, "flat");
       p.label("step", box.x + box.w, box.foot, "a step", { align: "r" });
-      p.label("b", clamp(z.X(s.b), box.x + 92, box.x + box.w - 100), box.foot, "steepness " + fixed(s.b, 2), { align: "c", hot: true });
+      p.label("b", clamp(z.X(s.b), box.x + 92 * p.z, box.x + box.w - 104 * p.z), box.foot, "steepness " + fixed(s.b, 2), { align: "c", hot: true });
       p.me(z.X(s.b), z.Y(s.l));
     },
     touch: {

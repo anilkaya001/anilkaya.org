@@ -208,7 +208,7 @@
     },
     draw(p, s, box) {
       const c = this.stand(s, box), r = small(box) ? 2.6 : 3.8, w = thick(box) * 1.15, end = c.from + c.n - 1, o = {}, x0 = c.X(s.t - 1), gap = c.X(s.t) - x0,
-        bar = (i) => x0 + gap * (0.17 + 0.29 * i), wide0 = small(box) ? 6 : 13, came = s.leg === 7 ? s.part : 0;
+        bar = (i) => x0 + gap * (0.17 + 0.29 * i), full = clamp(((gap / c.u - 1) / c.open - 0.75) * 4, 0, 1), wide0 = small(box) ? 6 : 13, came = s.leg === 7 ? s.part : 0;
       p.as("base0").hairline(box.x, c.Y(0), box.x + box.w, c.Y(0), { k: 0.24 });
       p.as("s0"); o.w = w * 0.8;
       for (let t = 0; t < T - 1; t++) {
@@ -232,9 +232,9 @@
         for (let j = 0; j < n; j++) p.mark(x + size * (2 * j / (n - 1) - 1), ya, x + size * (2 * j / (n - 1) - 1), yb, (small(box) ? 0.8 : 1) * p.z, u ? 0.5 : 0, u ? 0.05 : 0, 0, L.TONE[TONE[i]], 0);
         p.beam(x - size, yb, x + size, yb, { w: 1, k: u ? 0.9 : 0, tone: TONE[i] });
         p.hairline(x + size, yb, i < 2 ? bar(i + 1) - size : c.X(s.t) - r * 1.7 * wide(box), yb, { k: u === 1 ? 0.4 : 0 });
-        const at = x + (i - 1) * Math.max(0, 47 * wide(box) - gap * 0.29), row = box.y + (small(box) ? 18 : 28);
-        p.label("v" + i, at, row, signed(s.sum[i + 1] - s.sum[i], 2), { up: true, align: "c", fig: true, tone: TONE[i], k: u });
-        p.label("k" + i, at, row + 4, small(box) ? ["output", "prices", "rate"][i] : ["its own past", "past prices", "past rate"][i], { align: "c", tone: TONE[i], k: u });
+        const at = x + (i - 1) * Math.max(0, 50 * wide(box) - gap * 0.29), row = box.y + (small(box) ? 18 : 28);
+        p.label("v" + i, at, row, signed(s.sum[i + 1] - s.sum[i], 2), { up: true, align: "c", fig: true, tone: TONE[i], k: u * full });
+        p.label("k" + i, at, row + 4, small(box) ? ["output", "prices", "rate"][i] : ["its own past", "past prices", "past rate"][i], { align: "c", tone: TONE[i], k: u * full });
       }
       for (let t = c.from; t <= end; t++) if (!small(box) || t === s.t || t === c.from || (t === end && s.t < end - 1)) p.label("t" + t, c.X(t), box.foot, (t === s.t ? "quarter " : "") + (t + 1), { align: "c", hot: t === s.t });
       const legs = [[x0, c.Y(s.rows[s.t - 1][0])], [bar(0), c.Y(s.sum[0])], [bar(0), c.Y(s.sum[1])], [bar(1), c.Y(s.sum[1])], [bar(1), c.Y(s.sum[2])], [bar(2), c.Y(s.sum[2])], [bar(2), c.Y(s.sum[3])], [c.X(s.t), c.Y(s.sum[3])], [c.X(s.t), c.Y(s.now)]],
@@ -282,8 +282,8 @@
       }
       const x = c.X(0, 2), y0 = c.base(2), y1 = y0 - s.v[2][0] * s.lift * c.K;
       p.as("pluck", { from: null }).beam(x, y0, x, y1, { tone: "amber", w: small(box) ? 1.6 : 2.4, k: 0.95 });
-      const low = s.low, on = s.run >= low;
-      p.label("low", c.X(low, 0), c.base(0) - s.end * c.K + (s.end < 0 ? 8 : -8), signed(s.end, 2), { align: "c", up: s.end >= 0, fig: true, k: on ? 1 : 0 });
+      const low = s.low, on = s.run >= low, tip = c.base(0) - s.end * c.K, above = s.end >= 0 && tip - 26 * wide(box) > box.y;
+      p.label("low", c.X(low, 0), tip + (above ? -8 : 8), signed(s.end, 2), { align: "c", up: above, fig: true, k: on ? 1 : 0 });
       if (s.run <= 0) p.me(x, y1); else if (!s.held && s.run < H) p.me(c.X(run, 0), c.base(0) - wave(s.v[0], run) * c.K); else p.me(x, y1);
     },
     touch: {
