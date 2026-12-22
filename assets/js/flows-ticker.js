@@ -1278,6 +1278,7 @@
     if (BARS.api) { try { BARS.api.destroy(); } catch (e) { console.error("flows-ticker: chart destroy failed", e); } BARS.api = null; }
     BARS.host = host;
     host.replaceChildren(mute(ST("pending", "Loading the price chart."), "Price chart", 140));
+    if (UI.luxName) UI.luxName.trace(host, STATE.card);
     const worn = UI.luxName ? sheet("bars") : null;
     const load = BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => worn).then(() => {
       if (SURF.view !== "bars" || BARS.host !== host || !host.isConnected) return;

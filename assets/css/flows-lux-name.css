@@ -10,6 +10,7 @@
 .flows-body[data-lux="1"] .ls-figs i[data-tone="amber"] { color: var(--amber-hot); }
 .flows-body[data-lux="1"] .ln-mute { display: grid; flex: 1; place-items: center; min-height: var(--silent-h, 140px); padding: 0 24px; color: var(--label-3); font: var(--lx-f-label); text-align: center; }
 .flows-body[data-lux="1"] .ln-mute p { max-width: 52ch; margin: 0; }
+.flows-body[data-lux="1"] .ln-trace { fill: none; stroke: var(--label-3); stroke-width: 1.2; stroke-linejoin: round; opacity: 0.8; }
 .flows-body[data-lux="1"] .ft-rail-state { color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .ln-strip { display: grid; grid-template-columns: repeat(var(--n, 9), minmax(0, 1fr)); width: 100%; height: 100%; }
 .flows-body[data-lux="1"] .ln-cell { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 16px minmax(0, 1fr) 13px; gap: 5px 6px; min-width: 0; height: 100%; margin: 0; padding: 2px 11px; border: 0; background: none; color: var(--label-1); font: var(--lx-f-label); text-align: left; cursor: pointer; }
@@ -245,6 +246,7 @@
   .flows-body[data-lux="1"] .ft-gmain[data-both] .ft-gchart-h { grid-column: 1; }
   .flows-body[data-lux="1"] .ft-gmain[data-both] #ftGReset { display: none; }
   .flows-body[data-lux="1"] .ft-gmain[data-both] #ftGSurf { grid-row: 1 / span 2; grid-column: 2; }
+  .flows-body[data-lux="1"] .ft-gmain[data-both] #ftGSurf > .ln-mute:only-child { height: 100%; }
   .flows-body[data-lux="1"] .ft-gmain[data-both] .ftsf-cols { display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; overflow: visible; }
   .flows-body[data-lux="1"] .ft-gmain[data-both] .ftsf-cv { flex: 1 1 0; height: auto; }
   .flows-body[data-lux="1"] .ft-gmain[data-both] .ftsf-col-s > :is(h3, .ftsf-smile) { display: none; }
@@ -309,7 +311,7 @@
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] > .ft-glance-cards { order: 3; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] > .ft-dock { order: 4; }
   .flows-body[data-lux="1"] .ft-gmain { gap: 8px; }
-  .flows-body[data-lux="1"] .ft-gmain[data-view="bars"] .ft-gchart { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px 2px; padding: 8px 10px 10px; }
+  .flows-body[data-lux="1"] .ft-gmain[data-view="bars"] .ft-gchart { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto minmax(32px, auto); gap: 6px 2px; padding: 8px 10px 10px; }
   .flows-body[data-lux="1"] .ft-gmain[data-view="bars"] .ft-gchart > .ft-glance-chart { grid-row: 3; grid-column: 1 / -1; }
   .flows-body[data-lux="1"] .ft-gmain[data-view="bars"] :is(.ft-gchart-h, #ftGBarsCtl:not([hidden])) { display: contents; }
   .flows-body[data-lux="1"] .ft-gmain[data-view="bars"] #ftGTabs { grid-row: 1; grid-column: 1; }

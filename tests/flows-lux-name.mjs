@@ -55,6 +55,11 @@ function judgeName(N) {
     const q = N.place(xs, v), below = known.filter((x) => x <= v).length;
     t(known.length < 20 ? q === null : near(q.p, below / known.length) && q.n === known.length && q.top === (v === s[s.length - 1]) && q.low === (v === s[0]), "a place is the share of values at or below, and is not said of fewer than twenty");
   }
+  for (const [W, H, n] of [[338, 330, 252], [646, 400, 252], [1060, 830, 252], [646, 400, 61]]) {
+    const own = makeCard(), rows = own.panels.context.candles.slice(-n), b = N.held({ ...own, panels: { context: { ...own.panels.context, candles: rows } } }), pts = N.first(b, W, H), last = rows.slice(-(pts ? pts.length : 0)).map((q) => q[4]);
+    t(pts && pts.length === Math.min(n, Math.max(40, Math.min(130, Math.floor((W - 78) / 4.6)))) && pts.every((p, i) => p[0] > (i ? pts[i - 1][0] : 0) && p[0] < W - 78 && p[1] >= 26 && p[1] <= 0.82 * (H - 22) && last.every((v, j) => !(v > last[i]) || pts[j][1] < p[1])), "the first trace is the card\u2019s own closes, in order and inside the plot");
+  }
+  t(N.first(N.held(makeCard()), 220, 300) === null && N.first(null, 600, 400) === null, "a card with no bars, or no room, keeps the sentence");
   const said = (p, n) => N.placed({ p, n, top: p === 1, low: false });
   t(said(0.44, 252) === "44th pct of 252" && said(0.21, 60) === "21st pct of 60" && said(0.12, 60) === "12th pct of 60" && said(0.02, 60) === "2nd pct of 60" && said(0.93, 60) === "93rd pct of 60" && said(1, 252) === "highest of 252" && said(0.999, 252) === "99th pct of 252" && N.placed({ p: 0.004, n: 252, top: false, low: true }) === "lowest of 252" && N.placed(null) === "", "the words of a percentile");
 
@@ -298,6 +303,8 @@ const WRONG = [
   [NAME, /order they were written/, ["out.sort((a, b) => a - b)", "out"]],
   [NAME, /repeat the score/, ["for (const x of (rest ? stems(rest) : []).concat(stems(t)))", "for (const x of stems(t))"]],
   [NAME, /range/, ["j - i > 1 ?", "j - i > 9 ?"]],
+  [NAME, /own closes, in order/, ["(hi + pad - v) / (hi - lo + 2 * pad)", "(v - lo + pad) / (hi - lo + 2 * pad)"]],
+  [NAME, /own closes, in order/, ["return b.c.slice(at).map(", "return b.c.slice(0, n).map("]],
   [SHEETS, /hundred times/, ["Math.max(0, x - l.k)", "Math.max(0, l.k - x)"]],
   [SHEETS, /sign of its payoff|tile the range/, ["if (ya * yb < 0) cuts.push(a + (b - a) * ya / (ya - yb));", "if (ya * yb < 0) cuts.push(b);"]],
   [SHEETS, /two tails/, ["return 2 * a * w / 3", "return a * w / 3"]],

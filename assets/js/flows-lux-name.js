@@ -77,6 +77,14 @@
     return out.n ? out : null;
   }
 
+  function first(b, W, H) {
+    const x1 = W - 78, n = Math.min(b ? b.n : 0, Math.max(40, Math.min(130, Math.floor(x1 / 4.6))));
+    if (!b || b.n < 40 || !(x1 >= 160) || !(H >= 160)) return null;
+    const at = b.n - n, floor = H - 22, y0 = 26, y1 = Math.round(floor * 0.82) - 4, means = [20, 50].flatMap((k) => b.c.map((_, i) => (i < at || i + 1 < k ? null : b.c.slice(i + 1 - k, i + 1).reduce((p, q) => p + q, 0) / k)).filter((v) => v !== null));
+    const lo = Math.min(...b.l.slice(at), ...means), hi = Math.max(...b.h.slice(at), ...means), pad = (hi - lo) * 0.06 || hi * 0.01;
+    return b.c.slice(at).map((v, i) => [(i + 0.5) * x1 / (n + 3), y0 + (hi + pad - v) / (hi - lo + 2 * pad) * (y1 - y0)]);
+  }
+
   const vols = (card) => {
     const vc = ok(card && card.panels && card.panels.volContext), rk = vc && ok(vc.ivRank);
     return rk && Array.isArray(rk.rows) ? rk.rows.filter((r) => r && typeof r.date === "string" && num(r.vol) !== null).sort((a, b) => (a.date < b.date ? 1 : -1)) : [];
@@ -269,7 +277,7 @@
   const passed = (days, from, to) => new Set(days.filter((d) => d > from && d <= to)).size;
   const nearer = (unit, by) => String(unit).replace(/^in (\d+) sessions?$/, (all, n) => (n - by > 0 ? "in " + (n - by) + (n - by === 1 ? " session" : " sessions") : n - by === 0 ? "today" : ""));
 
-  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
+  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, first, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -602,7 +610,7 @@
       said: "30-day implied less 21-session realised volatility over " + pr.x.length + " sessions, now " + signedPts(ex.vrp) + " points", cells: [["Sellers won", num(vr.hitRate) === null ? DASH : F.pct(vr.hitRate, 0)], ["z", num(ex.z) === null ? DASH : F.signed(ex.z, 1)]], foot: "Implied less realised " + signedPts(ex.vrp) + " points" });
     const zg = ok(cd.panels && cd.panels.levels) ? cd.panels.levels.zeroGamma : null, pf = zg && zg.profile, spot = num(cd.spot) !== null ? cd.spot : last(bars(cd).px);
     const here = onCurve(pf, spot);
-    if (here !== null && pf.x.length > 2) out.push({ id: "gamma", title: "Dealer gamma", sub: reads(cd, null).split ? "signs disagree" : "by price", fig: { text: F.money(here, true), tone: here < 0 ? "warn" : "flat" }, unit: "per 1%", profile: pf, at: here, flip: num(zg.px), spot, cells: [["Flip", num(zg.px) === null ? DASH : F.px(zg.px)], ["From spot", num(zg.px) === null ? DASH : F.pct(zg.px / spot - 1, 1, true)]], foot: "Dealers long calls, short puts" });
+    if (here !== null && pf.x.length > 2) out.push({ id: "gamma", title: "Dealer gamma", sub: reads(cd, null).split ? "signs disagree" : "by price", fig: { text: F.money(here, true), tone: here < 0 ? "warn" : "flat" }, unit: "per 1%", profile: pf, at: here, flip: num(zg.px), spot, cells: [["Flip", num(zg.px) === null ? DASH : F.px(zg.px)], ["From spot", num(zg.px) === null ? DASH : F.pct(zg.px / spot - 1, 1, true)], num(TOTAL.v) === null ? null : ["Feed\u2019s total", F.money(TOTAL.v, true)]].filter(Boolean), foot: "Dealers long calls, short puts" });
     const sk = ok(X.skew), rr = sk && sk.series ? sk.series.rr25 : null;
     if (sk && num(sk.rr25) !== null && known(rr).length >= LEAST) out.push({ id: "skew", title: "Skew", sub: "25\u0394 put less call", fig: { text: signedPts(sk.rr25), tone: "flat" }, unit: "points", values: rr, mid: quant(rr, 0.5), from: F.day(sk.series.d[0]), to: F.day(sk.series.d[sk.series.d.length - 1]), said: "The 25-delta risk reversal over " + rr.length + " sessions, now " + signedPts(sk.rr25) + " points", cells: [["10\u0394", signedPts(sk.rr10)], ["z", num(sk.z) === null ? DASH : F.signed(sk.z, 1)]], foot: "Put less call volatility " + signedPts(sk.rr25) + " points" });
     return out;
@@ -618,6 +626,14 @@
       for (const c of out) if (c.id === "earnings") c.unit = nearer(c.unit, by); else c.sub = c.id === "flow" ? t.was : [c.sub, t.was].filter(Boolean).join(" \u00b7 ");
     }
     return out.length ? out : list;
+  }
+
+  function trace(host, cd) {
+    const r = host.getBoundingClientRect(), pts = first(held(cd), Math.floor(r.width), Math.floor(r.height));
+    if (!pts) return;
+    const wait = h("p", { class: "visually-hidden", role: "status" }, host.textContent);
+    host.replaceChildren(wait);
+    s("path", { class: "ln-trace", d: pathOf(pts) }, svgIn(host, Math.floor(r.width), Math.floor(r.height)));
   }
 
   const spans = (t) => sentences(t).map((x, i) => h("span", { class: "ln-s" }, (i ? " " : "") + x));
@@ -709,5 +725,5 @@
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, claims, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, claims, cited, runs, spans, fitReading, say, model }) }));
 })();
