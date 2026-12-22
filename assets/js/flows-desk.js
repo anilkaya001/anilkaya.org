@@ -1453,9 +1453,9 @@
     if (!sf) return;
     if (sf.status !== "ok") { host.append(h("p", { class: "dk-hint", "data-state": "unavailable" }, "No smile for " + surfaceSymbol + ": " + (sf.reason || "not available") + ".")); return; }
     const cols = sf.expiries, rows = sf.rows;
-    const labelW = 52, padR = 8, padT = 32, gapTerm = 18, termH = 46;
+    const labelW = 52, padR = 8, gapTerm = 18, termH = 46;
     const plotW = Math.max(60, w - labelW - padR);
-    const colW = plotW / cols.length;
+    const colW = plotW / cols.length, tight = colW < 54, padT = tight ? 44 : 32;
     const room = NARROW.matches ? 0 : mods.smileCard.clientHeight - 96 - padT - gapTerm - termH;
     const rowH = Math.max(11, Math.min(room > 0 ? 34 : 22, (room > 0 ? room : 300) / rows.length));
     const gridH = rows.length * rowH;
@@ -1473,7 +1473,8 @@
       const crosses = earn.has(e.expiry) ? earn.get(e.expiry) : undefined;
       const g = s("g", { class: "ivs-colhead" }, svg);
       s("title", { text: e.expiry + (e.days === null ? "" : ", " + e.days + " days") + ". " + T(crosses === true ? "sm-ex" : crosses === false ? "sm-ex0" : crosses === null ? "sm-exn" : "sm-exu") }, g);
-      s("text", { class: "ivs-exp" + (crosses === true ? " crosses-earnings" : ""), x, y: padT - 18, "text-anchor": "middle", text: F.day(e.expiry) + (crosses === true ? " ⚠" : "") }, g);
+      const word = F.day(e.expiry) + (crosses === true ? " ⚠" : ""), at = word.search(/\s/), name = s("text", { class: "ivs-exp" + (crosses === true ? " crosses-earnings" : ""), x, y: padT - 18, "text-anchor": "middle", text: tight ? "" : word }, g);
+      if (tight) { s("tspan", { x, y: padT - 30, text: word.slice(0, at) }, name); s("tspan", { x, y: padT - 18, text: word.slice(at + 1) }, name); }
       s("text", { class: "ivs-days", x, y: padT - 6, "text-anchor": "middle", text: e.days === null ? DASH : e.days + "d" }, g);
     });
     rows.forEach((r, i) => {
