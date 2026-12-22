@@ -35,15 +35,7 @@ const compare = async ({ probeSrc, css, sheets }) => {
   const turn = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
   const frame = () => new Promise((r) => { const t = setTimeout(r, 200); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
   const written = () => [...document.querySelectorAll("[style]")].map((e) => e.getAttribute("style")).join("\u0001");
-  const quiet = () => new Promise((r) => {
-    let last = performance.now();
-    const t0 = last, seen = new MutationObserver(() => { last = performance.now(); });
-    seen.observe(document.body, { childList: true, subtree: true });
-    const look = () => { const now = performance.now(); if (now - last > 260 || now - t0 > 5000) { seen.disconnect(); r(); } else setTimeout(look, 40); };
-    setTimeout(look, 40);
-  });
   const rest = async () => {
-    await quiet();
     await turn();
     await Promise.all([...document.fonts].map((f) => f.load().catch(() => null)));
     for (let i = 0, still = 0, last = null; i < 60 && still < 3; i++) { await frame(); await turn(); const now = written(); still = now === last ? still + 1 : 0; last = now; }
@@ -71,7 +63,7 @@ const compare = async ({ probeSrc, css, sheets }) => {
     if (a.out[i] !== again.out[k]) own.push(tell(i, again.out[k]));
     else if (a.out[i] !== b.out[j]) diffs.push(tell(i, b.out[j]));
   }
-  return { boxes: a.out.length, sheets: first.length, kept: kept.filter(Boolean).length, same: kept.filter(Boolean).length >= 0.5 * a.out.length, moved: own.length, own: own.slice(0, 6), count: diffs.length, diffs: diffs.slice(0, 6) };
+  return { boxes: a.out.length, sheets: first.length, same: kept.filter(Boolean).length >= 0.95 * Math.max(a.out.length, b.out.length, again.out.length), moved: own.length, own: own.slice(0, 6), count: diffs.length, diffs: diffs.slice(0, 6) };
 };
 
 const pages = await B.pagesOf(), { files } = await B.buildSheets();
@@ -96,7 +88,7 @@ for (const job of jobs) {
   let got = null;
   for (let i = 0; i < 4 && !(got && still(got)); i++) got = await at(job, files.get(`${B.SHEETS_DIR}/${job.page}.css`));
   ok(got.sheets === B.sheetsOf(job.html).length, `${said}: every source sheet was set aside (${got.sheets})`);
-  ok(got.same, `${said}: at least half of the boxes stayed while the page was read (${got.kept} of ${got.boxes})`);
+  ok(got.same, `${said}: nineteen boxes in twenty stayed while the page was read`);
   ok(got.moved < got.boxes * 0.02, `${said}: the page stood still (${got.moved} of ${got.boxes} moved)\n  ${got.own.join("\n  ")}`);
   ok(got.boxes > (/^(login|doc)$/.test(job.page) ? 60 : 300), `${said}: the page was drawn (${got.boxes} boxes)`);
   ok(got.count === 0, `${said}: ${got.count} of ${got.boxes} boxes look different under the page's own sheet\n  ${got.diffs.join("\n  ")}`);

@@ -1,1 +1,0 @@
-{"name": "lab-bench", "class": "N", "group": "shard", "timing": false, "medianS": 3.4, "shard": 9, "command": "node lab-bench.mjs", "files": ["lab-bench.mjs"], "covers": ["assets/js/lab-core.js","assets/js/lab-course.js","assets/js/project-catalog.js","assets/js/project.js","tests/fixtures-lab.json","tests/gen-lab-fixtures.py"]}

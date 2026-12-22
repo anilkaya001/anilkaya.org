@@ -7,7 +7,7 @@
   const known = (xs) => (Array.isArray(xs) ? xs.filter((v) => num(v) !== null) : []);
   const last = (xs) => { const v = known(xs); return v.length ? v[v.length - 1] : null; };
   const bound = (v, a, b) => Math.max(a, Math.min(b, v));
-  const YEAR = Math.sqrt(252), LEAST = 20, SHORTEST = 3;
+  const YEAR = Math.sqrt(252), LEAST = 20;
   const CELLS = Object.freeze({
     name: ["day", "iv", "rv", "np", "gex", "vol", "pc", "oi", "score"],
     fund: ["day", "iv", "rv", "vrp", "skew", "flow", "flip", "corr", "range"],
@@ -313,9 +313,7 @@
     n.append(n.lnl, n.lnv, n.lnr, n.lnn);
     n.dataset.info = UI.info(() => {
       const c = n.lnc || {}, info = n.parentNode && n.parentNode.lnInfo, own = info && typeof info[id] === "function" ? info[id]() || {} : {};
-      if (c.split && c.split.info) return c.split.info(c);
-      const again = c.again ? h("button", { class: "ui-more", type: "button", onclick: (e) => { e.currentTarget.disabled = true; c.again(); } }, "Retry") : null;
-      return { node: again, asOf: c.live && NOW.row ? F.time(NOW.row.at) : null, title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || [c.lack, c.lead].filter(Boolean).join(" ") || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
+      return { asOf: c.live && NOW.row ? F.time(NOW.row.at) : null, title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || c.lead || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
     });
     return n;
   }
@@ -327,15 +325,14 @@
       open = open.filter((n) => n.lnl.scrollWidth > n.lnl.clientWidth);
       for (const n of open) { const alt = SHORT[n.lnc.id] || []; put(n.lnu, ""); if (k >= 0) put(n.lnk, alt[Math.min(k, alt.length - 1)] || n.lnc.label); }
     }
-    for (const n of row.children) if (n.lnt && n.lnc && n.lnc.split) for (const t of n.lnc.split.lines) { put(n.lnt, t); if (n.lnn.scrollWidth <= n.lnn.clientWidth) break; }
-    const said = [...row.children].filter((n) => n.lnc && n.lnn && n.lnc.note && !n.lnt);
+    const said = [...row.children].filter((n) => n.lnc && n.lnn && n.lnc.note);
     for (const n of said) put(n.lnn, n.lnc.note);
     const over = () => said.filter((q) => q.lnn.scrollWidth > q.lnn.clientWidth);
     for (const n of over()) put(n.lnn, n.lnc.brief || n.lnc.note.replace(/ of \d+$/, ""));
     for (const n of over()) put(n.lnn, n.lnn.textContent.replace(/^\S+ \u00b7 /, ""));
   }
 
-  const NOW = { row: null, asked: 0, card: null, paint: null, wake: null };
+  const NOW = { row: null, asked: 0, busy: false, card: null, paint: null, wake: null };
   function now(card) {
     const r = NOW.row, m = UI.freshness.market();
     return r && card && r.ticker === card.ticker && r.session > card.sessionDate ? { ...r, going: m.open && m.today === r.session, was: whenOf(card.sessionDate, r.session, F) } : null;
@@ -358,28 +355,12 @@
     const m = UI.freshness.market(), card = NOW.card;
     if (!card || !m.weekday || !(m.today > card.sessionDate) || Date.now() - NOW.asked < 24e4) return;
     NOW.asked = Date.now();
-    fetch("/api/flows/lk?k=strips", { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {});
+    NOW.busy = true;
+    fetch("/api/flows/lk?k=strips", { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {}).finally(() => { NOW.busy = false; });
   }
   const follow = (wake, card) => { NOW.wake = wake; if (card && !NOW.card) NOW.card = card; read(); };
 
-  const TOTAL = { v: null }, SPLIT = { ticker: null, v: null, last: null };
-  function split(ticker, v) {
-    const was = SPLIT.v;
-    SPLIT.ticker = ticker;
-    SPLIT.v = v;
-    if (NOW.card) { if (NOW.paint && NOW.card.ticker === ticker) NOW.paint(); } else if (SPLIT.last && SPLIT.last[0].isConnected) paintCells(...SPLIT.last);
-    const open = document.querySelector('.ln-cell[data-cell="day"][aria-expanded="true"]');
-    if (open && (!v.marks || !was || was.say !== v.say)) UI.openInfo(open);
-  }
-  function marks(list) {
-    const W = 6, H = 13, mid = H / 2, svg = s("svg", { class: "ln-m", viewBox: "0 0 " + (list.length * W + 1) + " " + H, width: list.length * W + 1, height: H, "aria-hidden": "true" });
-    s("path", { class: "ln-m-0", d: "M0 " + mid + "H" + (list.length * W + 1) }, svg);
-    list.forEach((m, i) => {
-      const len = Math.max(1, Math.abs(m.v) * (mid - 0.5)), hollow = !m.sure && len > 2;
-      s("rect", { class: "ln-m-b", "data-tone": m.tone, "data-sure": m.sure ? "1" : "0", x: 1 + i * W + (hollow ? 0.5 : 0), y: f1((m.v >= 0 ? mid - len : mid) + (hollow ? 0.5 : 0)), width: W - 2 - (hollow ? 1 : 0), height: f1(len - (hollow ? 1 : 0)) }, svg);
-    });
-    return svg;
-  }
+  const TOTAL = { v: null };
   function paintStrip(host, card, cardX, hist, info) {
     NOW.card = card;
     NOW.paint = () => paintStrip(host, card, cardX, hist, info);
@@ -389,9 +370,6 @@
     ask();
   }
   function paintCells(host, cells, info, label) {
-    const day = SPLIT.v && (!NOW.card || NOW.card.ticker === SPLIT.ticker) ? cells.find((c) => c.id === "day") : null;
-    if (day) { day.split = SPLIT.v.marks ? SPLIT.v : null; day.lack = SPLIT.v.note || null; day.again = SPLIT.v.retry || null; }
-    SPLIT.last = [host, cells, info, label];
     let row = host.querySelector(":scope > .ln-strip");
     if (!row) { row = h("div", { class: "ln-strip", role: "group" }); host.replaceChildren(row); }
     row.setAttribute("aria-label", label);
@@ -406,10 +384,8 @@
       by.delete(c.id);
       n.lnc = c;
       if (row.children[i] !== n) row.insertBefore(n, row.children[i] || null);
-      put(n.lnv, c.fig || "");
-      if (c.split) { n.lnt = n.lnt || h("span", null); n.lnn.replaceChildren(marks(c.split.marks), n.lnt); put(n.lnt, c.split.lines[0]); } else { n.lnt = null; put(n.lnn, c.note || ""); }
-      n.toggleAttribute("data-split", !!c.split);
-      n.setAttribute("aria-label", [c.label + (c.unit ? " " + c.unit : ""), c.fig || "loading", c.split ? c.split.say : c.note].filter(Boolean).join(", "));
+      put(n.lnv, c.fig || ""); put(n.lnn, c.note || "");
+      n.setAttribute("aria-label", [c.label + (c.unit ? " " + c.unit : ""), c.fig || "loading", c.note].filter(Boolean).join(", "));
       n.toggleAttribute("data-wait", !!c.wait && !c.fig);
       n.toggleAttribute("data-was", !!c.was);
       n.lnv.dataset.tone = c.fig && c.tone !== "white" ? c.tone : "";
@@ -428,11 +404,6 @@
     for (const l of list) { const a = bound(l.x - l.w / 2, 0, room - l.w), b = a + l.w; if (l.x >= 0 && l.x <= room && kept.every((k) => b + 7 <= k.a || a >= k.b + 7)) kept.push({ ...l, a, b }); }
     return kept;
   }
-  let pen = null;
-  function wide(t) {
-    if (!pen) { pen = document.createElement("canvas").getContext("2d"); pen.font = "11px " + getComputedStyle(document.body).fontFamily; }
-    return pen.measureText(t).width;
-  }
   function strikes(d) {
     const el = h("div", { class: "lx-plot ln-strikes" }), { row, dom, lo, hi, spot, marks } = d;
     stage(el, (host, W, H) => {
@@ -444,21 +415,16 @@
       for (const m of lines) s("path", { class: "ftg-lv ftg-lv-" + m.kind, d: "M" + f1(X(m.px)) + " " + a0 + "V" + a1 + "M" + f1(X(m.px)) + " " + b0 + "V" + b1 }, svg);
       if (inside(spot)) s("path", { class: "ftg-spotline", d: "M" + f1(X(spot)) + " " + a0 + "V" + a1 + "M" + f1(X(spot)) + " " + b0 + "V" + b1 }, svg);
 
-      const head = solo ? null : text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held.toLowerCase() : ""), "lx-tx-2 ln-over");
+      if (!solo) text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held.toLowerCase() : ""), "lx-tx-2 ln-over");
       if (dom.lo === null) text(svg, R / 2, (a0 + a1) / 2, d.why.smile || "No smile at this expiry", "lx-tx-3", "middle");
       else {
         const Y = (v) => a1 - (bound(v, dom.lo, dom.hi) - dom.lo) / (dom.hi - dom.lo) * (a1 - a0);
         for (const v of d.ticks) { s("path", { class: "lx-hair", d: "M0 " + f1(Y(v)) + "H" + f1(R) }, svg); text(svg, W, Y(v) + 4, F.pct(v, 0), "lx-tx-3", "end"); }
-        const run = dom.pts.filter((p) => p[1] !== null).map((p) => [X(p[0]), Y(p[1])]), wk = d.quoted(X, Y);
-        if (wk.n) s("path", { class: "ftg-wk", d: wk.d, "data-n": wk.n }, svg);
+        const run = dom.pts.filter((p) => p[1] !== null).map((p) => [X(p[0]), Y(p[1])]);
         if (run.length > 1) beam(svg, smooth(run), { tone: "white", w: 1.5, k: 0.45 });
         else if (num(row.atm) !== null) s("path", { class: "ftg-nf", d: "M0 " + f1(Y(row.atm)) + "H" + f1(R) }, svg);
-        const shown = ([K, v]) => inside(K) && v >= dom.lo && v <= dom.hi, deltas = (dom.sk ? [[dom.sk.Kp, dom.sk.ivp, "ftg-d25p"], [dom.sk.Kc, dom.sk.ivc, "ftg-d25c"]] : []).filter(shown);
-        if (wk.rings) s("path", { class: "ftg-wo", d: wk.rings }, svg);
-        if (!wk.n) for (const [K, v] of row.quotes.filter(shown)) s("circle", { class: "ftg-qd", cx: f1(X(K)), cy: f1(Y(v)), r: 1.8 }, svg);
-        for (const [K, v, cls] of deltas) s("circle", { class: cls, cx: f1(X(K)), cy: f1(Y(v)), r: 3.6 }, svg);
-        if (d.inside) d.inside(svg, { n: wk.n, head: head && head.getComputedTextLength(), end: R, run, box: [pad + 2, a0 + 1, R - 2, a1 - 2],
-          shut: wk.ends.map(([K, a, b]) => [X(K) - 3, a - 3, X(K) + 3, b + 3]).concat(deltas.map(([K, v]) => [X(K) - 8, Y(v) - 8, X(K) + 8, Y(v) + 8]), lines.map((m) => m.px).concat(inside(spot) ? [spot] : []).map((K) => [X(K) - 2, a0, X(K) + 2, a1])) });
+        for (const [K, v] of row.quotes) if (inside(K) && v >= dom.lo && v <= dom.hi) s("circle", { class: "ftg-qd", cx: f1(X(K)), cy: f1(Y(v)), r: 1.8 }, svg);
+        for (const [K, v, cls] of dom.sk ? [[dom.sk.Kp, dom.sk.ivp, "ftg-d25p"], [dom.sk.Kc, dom.sk.ivc, "ftg-d25c"]] : []) if (inside(K) && v >= dom.lo && v <= dom.hi) s("circle", { class: cls, cx: f1(X(K)), cy: f1(Y(v)), r: 3.6 }, svg);
       }
 
       const seen = d.strikes.map((K, i) => [K, row.gamma ? row.gamma[i] : null]).filter(([K, g]) => inside(K) && g !== undefined), big = seen.filter(([, g]) => num(g) !== null && g !== 0).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
@@ -704,28 +670,8 @@
     return h("div", { class: "ln-sig" }, el, list);
   }
 
-  const yearly = (cd) => cd && cd.engine && Array.isArray(cd.engine.structures) && (cd.engine.expiries || []).some((e) => e.sessions >= SHORTEST) && bars(cd).px.length > 2 * LEAST && Boolean(document.querySelector('i[data-defer="days"]') && document.querySelector('i[data-defer="sheets"]'));
-  function days(c, cd, X) {
-    const el = h("div", { class: "lx-plot lx-bleed lx-cardplot" }, h("p", { class: "ln-wait" }, "Reading the year."));
-    Promise.all([UI.defer("sheets"), UI.defer("days", { el, label: "The year of windows" })]).then(() => window.FlowsUI.daysLike && window.FlowsUI.daysLike.ready).then(() => {
-      const box = el.closest(".ftg-card"), D = window.FlowsUI.daysLike, v = box && D ? D.card({ card: cd, cardX: X, eng: cd.engine, hist: null }) : null;
-      if (!box) return;
-      const put1 = (q, t) => { const n = box.querySelector(q); if (n) n.textContent = t; };
-      put1(".ftg-sub", v ? v.sub : "");
-      put1(".ftg-f", v ? v.fig : DASH);
-      put1(".ftg-u", v ? v.unit : "no fitted expiry to price");
-      if (!v) return;
-      put1(".ftg-foot", v.foot);
-      put1(":scope > .visually-hidden", c.title + ", " + v.sub + ". " + v.fig + " " + v.unit + ". " + v.foot);
-      const row = box.querySelector(".lx-cells");
-      if (row) row.replaceChildren(...v.cells.map((x) => cell(...x)));
-      v.draw(el);
-    });
-    return el;
-  }
-
   const BODY = {
-    signal, days, volatility: term, flow, earnings: reports, range, gamma: book,
+    signal, volatility: term, flow, earnings: reports, range, gamma: book,
     positioning: (c) => line((c.path || []).map((r) => r[1]), { label: "Short volume over " + (c.path || []).length + " sessions" + (num(c.mean) === null ? "" : " against a mean of " + F.pct(c.mean, 0)), refs: [{ v: c.mean, t: num(c.mean) === null ? "" : "mean " + F.pct(c.mean, 0) }], from: c.path && c.path.length ? F.day(c.path[0][0]) : "", to: c.path && c.path.length ? F.day(c.path[c.path.length - 1][0]) : "" }),
     premium: (c) => line(c.values, { label: c.said, refs: [{ v: 0 }, { v: c.mid, t: "median " + signedPts(c.mid) }], area: true, tone: "ice", smooth: false, from: c.from, to: c.to }),
     skew: (c) => line(c.values, { label: c.said, refs: [{ v: c.mid, t: "median " + signedPts(c.mid) }], tone: "ice", from: c.from, to: c.to }),
@@ -753,7 +699,6 @@
     const more = others(cd, x && x.cardX), out = [];
     for (const c of list) if (!c.missing) out.push(c); else if (more.length) out.push(more.shift());
     while (out.length < room && more.length) out.splice(Math.min(2, out.length), 0, more.shift());
-    if (room > 6 && out.length && yearly(cd)) out.push({ id: "days", title: "Days like this", sub: "", fig: { text: "", tone: "flat" }, unit: "", cells: [["Priced", ""], ["The year", ""], ["On a report", ""]], foot: "" });
     const t = now(cd);
     if (t) {
       const cal = document.getElementById("ftCal"), by = cal ? passed([cal.dataset.past, cal.dataset.sessions].join(",").split(","), cd.sessionDate, t.session) : 0;
@@ -866,5 +811,5 @@
   document.addEventListener("oracle:pill", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, split, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, wide, claims, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, waits: () => NOW.busy, beat: read, held, trace, strikes, claims, cited, runs, spans, fitReading, say, model }) }));
 })();

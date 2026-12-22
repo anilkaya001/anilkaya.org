@@ -309,7 +309,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .flows-body[data-lux="1"] .ui-pop:has(.sc-menu[data-of="scNamed"]) { width: 500px; max-height: calc(100% - 16px); }
 }
 @media (min-width: 1200px) {
-  .sc-top { position: relative; z-index: 101; box-sizing: border-box; height: 46px; margin: 0 var(--bar-r) 11px var(--eps-w); }
+  .sc-top { position: relative; z-index: 101; box-sizing: border-box; height: 46px; margin: 0 var(--bar-r) 11px 46px; }
   .sc-body { grid-template-columns: var(--rail) minmax(0, 1fr) var(--side); }
   .flows-body[data-lux="1"] .sc .sc-side { display: flex; }
   #scMap { display: none; }
@@ -362,7 +362,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .flows-body[data-flows-page="screen"] .flows-main { --sc-end: calc(var(--tab-h) + var(--safe-b) + 66px); }
   .sc { --rh: 60px; }
   .sc-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 8px; margin: 0; }
-  .sc-id h1 { position: fixed; top: var(--safe-t); left: calc(max(var(--gutter), var(--safe-l)) + var(--eps-w)); z-index: 101; display: flex; align-items: center; height: var(--bar-h); font: 500 20px / 1 var(--font-text); }
+  .sc-id h1 { position: fixed; top: var(--safe-t); left: calc(max(var(--gutter), var(--safe-l)) + 46px); z-index: 101; display: flex; align-items: center; height: var(--bar-h); font: 500 20px / 1 var(--font-text); }
   .sc-id { grid-area: 2 / 1; align-items: center; }
   .sc-id .ui-info { width: 44px; height: 44px; margin: 0 -12px; }
   .sc-ask { grid-area: 1 / 1 / 2 / 4; max-width: none; }
@@ -429,10 +429,6 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc .sc-kb, .sc-do :is(a, button), .sc .sc-do .sc-link, .sc-kin .sc-link { min-height: 44px; }
   .sc-on button { min-height: 40px; }
   .sc .sc-sm { min-height: 40px; }
-}
-@media (max-width: 767.98px) {
-  .sc-sh { min-height: 62px; margin-top: -14px; padding-top: 18px; }
-  .sc-sheet[data-kind="peek"] .sc-sh { top: 0; left: 0; height: 44px; min-height: 0; margin: 0; padding-top: 28px; }
 }
 @media (pointer: coarse) {
   .sc-th { width: 44px; margin-left: -22px; opacity: 0.32; }

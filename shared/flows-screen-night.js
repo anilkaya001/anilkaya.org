@@ -1,5 +1,3 @@
-import { ownColumns } from "./flows-attrib.js";
-
 export const EXTRAS_KEY = "universe-x";
 export const PREVIOUS_KEY = "universe-prev";
 export const EXTRAS_BYTES = 90 * 1024;
@@ -8,7 +6,7 @@ export const VOLUME_DAYS = 20;
 export const SKEW_DTE = Object.freeze([15, 45]);
 
 export const EXTRA_COLUMNS = Object.freeze([
-  ["own", "usual days", 100], ["ivr", "index100", 1], ["skew", "vol", 1000], ["vov", "vol", 100], ["spr", "fraction", 1000], ["ovr", "ratio", 100], ["oi", "contracts", 1],
+  ["ivr", "index100", 1], ["skew", "vol", 1000], ["vov", "vol", 100], ["spr", "fraction", 1000], ["ovr", "ratio", 100], ["oi", "contracts", 1],
 ].map(([k, unit, scale]) => Object.freeze({ k, unit, scale })));
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -26,13 +24,8 @@ function volumeRatio(today, volume, session) {
   return mean > 0 ? today / mean : null;
 }
 
-export function ownMoves(relations, session) {
-  const day = relations && relations.basis ? relations.basis.to : null, q = day === session ? ownColumns(relations) : null;
-  return new Map(q ? q.t.map((t, i) => [t, q.z[i]]).filter(([, z]) => fin(z)).map(([t, z]) => [t, z / 100]) : []);
-}
-
-export function extrasOf({ card = null, cardX = null, hist = null, own = null } = {}, session) {
-  const out = { ivr: null, skew: null, vov: null, spr: null, ovr: null, oi: null, own: fin(own) ? own : null };
+export function extrasOf({ card = null, cardX = null, hist = null } = {}, session) {
+  const out = { ivr: null, skew: null, vov: null, spr: null, ovr: null, oi: null };
   if (card && card.sessionDate === session) {
     const rows = card.panels && card.panels.volContext && card.panels.volContext.ivRank && card.panels.volContext.ivRank.rows, top = Array.isArray(rows) ? rows[0] : null;
     if (top && top.date === session && fin(top.rank1y) && top.rank1y >= 0 && top.rank1y <= 100) out.ivr = top.rank1y;
@@ -50,9 +43,9 @@ export function extrasOf({ card = null, cardX = null, hist = null, own = null } 
 }
 
 export function buildExtras({ sessionDate, generatedAt, names, stored }) {
-  const t = [], cols = Object.fromEntries(EXTRA_COLUMNS.map((c) => [c.k, []])), list = [...new Set(names)], own = ownMoves(stored("relations"), sessionDate);
+  const t = [], cols = Object.fromEntries(EXTRA_COLUMNS.map((c) => [c.k, []])), list = [...new Set(names)];
   for (const name of list) {
-    const v = extrasOf({ card: stored("card:" + name), cardX: stored("card-x:" + name), hist: stored("hist:" + name), own: own.get(name) }, sessionDate);
+    const v = extrasOf({ card: stored("card:" + name), cardX: stored("card-x:" + name), hist: stored("hist:" + name) }, sessionDate);
     if (EXTRA_COLUMNS.every((c) => v[c.k] === null)) continue;
     t.push(name);
     for (const { k, scale } of EXTRA_COLUMNS) cols[k].push(v[k] === null ? null : whole(v[k] * scale * TIE));

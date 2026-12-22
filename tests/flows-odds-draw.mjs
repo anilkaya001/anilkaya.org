@@ -267,8 +267,6 @@ async function battery(files = {}, only = null) {
   await run("panel", async () => {
     const w = world("skew"), r = await open(w, { expiry: "2026-12-24" }), m = truth(w);
     rule("A PANEL OPENED ON A DATE WITH NO CURVE MOVES ONCE TO THE FIELD'S OWN DATE", () => JSON.stringify(r.events.filter((e) => e[0] === "ft:expiry")) === JSON.stringify([["ft:expiry", { expiry: horizonOf(m, null).expiry, source: "odds" }]]) && seen(r).when === day(horizonOf(m, null).expiry));
-    const early = await open(w, { expiry: "2026-12-24", chosen: "2026-12-24" });
-    rule("A DATE THE READER CHOSE BEFORE THE FIELD CAME IS NOT TAKEN BACK", () => early.events.filter((e) => e[0] === "ft:expiry").length === 0 && seen(early).when === day(horizonOf(m, null).expiry) && seen(early).all.includes("Dec 24: no sound curve"));
     await r.say("ft:expiry", { expiry: "2026-12-31", source: "chart" });
     rule("A DATE CHOSEN IN THE PANEL IS THE DATE EVERY CHANCE IS READ ON", () => { const s = seen(r); return s.when === "Dec 31" && s.rungs[2].price === px(quantile(m, 8, 0.5)) && s.tags.find((t) => t.name === "Call").p === chance(m, 8, w.levels[0].px) && s.T.filter((t) => t.text === "Dec 31").length === 2; });
     await r.say("ft:expiry", { expiry: "2026-12-24", source: "chart" });
@@ -429,7 +427,6 @@ const PLANTS = [
   ["silent about a report with no separate move", PAGE, "report", [["? \"no separate move\" : waiting()", "? [] : waiting()"]]],
   ["a late companion ignored", PAGE, "report", [["JSON.stringify(reads()) === companion) return;", "true) return;"]]],
   ["a date with no curve taken in silence", PAGE, "panel", [["if (picked && picked !== H.expiry) { ctx.fillStyle", "if (false) { ctx.fillStyle"]]],
-  ["a date the reader chose taken back by a field that came late", PAGE, "panel", [["if (picked === null && typeof opts.chosen === \"function\") picked = opts.chosen();", ""]]],
   ["the panel left on a date the field cannot read", PAGE, "panel", [["if (panel && H.expiry !== panel && !picked)", "if (false)"]]],
   ["the chips' chances of the panel's date for all", PAGE, "panel", [["const p = chanceAt(q.s, pin); said", "const p = chanceAt(H.s, pin); said"]]],
   ["chips left with chances after the pin", PAGE, "panel", [["detail: on ? { price: pin, said, because, label: \"Finish at or above \" + money(pin) } : null", "detail: { price: pin, said, because, label: \"\" }"]]],

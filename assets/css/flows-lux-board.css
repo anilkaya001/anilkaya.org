@@ -44,6 +44,9 @@
 .bd-clear { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--label-2); font-size: 12px; cursor: pointer; }
 .bd-clear:hover { color: var(--label-1); }
 .bd-lists { display: flex; align-items: center; gap: 10px; }
+.flows-body[data-lux="1"] .bd-play { display: inline-flex; align-items: center; gap: 7px; height: 28px; margin: 0; padding: 0 12px 0 10px; border: 0; border-radius: var(--lx-r-ctl); background: var(--fill-3); color: var(--label-1); font: var(--lx-f-label); font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
+.flows-body[data-lux="1"] .bd-play:hover { background: var(--fill-2); }
+.flows-body[data-lux="1"] .bd-play svg { flex: none; }
 .flows-body[data-lux="1"] .ui-card.bd-list { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: 6px 0 0; overflow: hidden; }
 .flows-body[data-lux="1"] .bd-body .lx-table { --lx-row: 25px; height: auto; }
 .bd-drv { display: grid; grid-template-columns: repeat(5, 13.5px); margin-left: -0.75px; }
@@ -118,6 +121,10 @@
 .bd-tools.is-few .bd-find { display: none; }
 .flows-body[data-lux="1"] .bd-body[data-named] .lx-tb .lx-tc[data-k="t"]:has(> .lx-tf:empty) > .lx-tk { grid-row: 1 / 3; align-self: center; }
 @media (any-pointer: coarse) { .flows-body[data-lux="1"] .bd-lists > .ui-more { min-height: 44px; } }
+@media (any-pointer: coarse) and (min-width: 900px) {
+  .flows-body[data-lux="1"] .bd-play { position: relative; }
+  .flows-body[data-lux="1"] .bd-play::after { content: ""; position: absolute; inset: -8px 0; }
+}
 
 @media (min-width: 900px) {
   .flows-body[data-lux="1"] .bd-meta, .flows-body[data-lux="1"] .bd-meta:empty { display: block; min-width: 214px; }
@@ -150,12 +157,12 @@
   .bd-fact:nth-child(2) { border-top: 0; }
   .bd-tools { position: static; height: auto; min-height: 44px; flex-wrap: wrap; }
   .flows-body[data-flows-page="watch"] .bd-tools { min-height: 48px; }
-  .flows-body[data-lux="1"][data-flows-page="watch"] .bd-tools .bd-map { display: none; }
   .flows-body[data-lux="1"] .bd-lists > .ui-seg button { min-height: 44px; }
   .bd-find { flex: 1; height: 44px; font-size: 15px; }
   .bd-q { font-size: 16px; }
   .flows-body[data-lux="1"] .bd-tools :is(.ui-exp-b, .bd-map) { height: 44px; padding: 0 14px; background: var(--fill-4); }
   .bd-lists { flex: 1 1 100%; }
+  .flows-body[data-lux="1"] .bd-tools .bd-play { height: 44px; padding: 0 16px 0 14px; font-size: 15px; }
   .bd-body { padding: 0 12px 8px; }
   .bd-body .lx-tg { position: static; }
   .bd-more { display: none; }

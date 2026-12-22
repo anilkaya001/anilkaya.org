@@ -65,6 +65,17 @@ A picture arrives once, in the direction of its own axis. A refresh moves the ma
 
 Between pages the pressed name travels to the title of the next page, and a browser that supports it prepares that page while the pointer rests on its link (`shared/flows-speculate.js`). The leave to do so stands in the page's own head (`DESIGN_MOVE` in `shared/flows-pages.js`), never in a linked sheet: Chromium reads it when the body opens, and with the rule in a sheet still on its way it dropped most changes on a phone and one in fourteen on a desk.
 
+## Something to press play on
+
+One player tells every story of the site full screen: the market's day on Home, a name's day on its page, a list's on the Watchlist. `flows-minute.js` is handed a story and knows nothing of what it tells; the pictures are filaments of one light (`flows-light.js`), and a change of picture is a change of the axis under them, never a cut. A mark that means the same thing keeps its key, so it travels.
+
+- A story is a leaf that returns scenes (one figure, one sentence of at most fourteen words, one note, the page behind it), a set of plates that draw them, and a reader that uses what the page already holds. A scene without its data is not made.
+- A part is told as a part: a record that keeps the largest rows says so, and "the most" is said only where the rows that are missing could not change it. The sentence names the mark that is largest in the picture.
+- A figure that is a guess of the feed (a report's date) carries the word where it is read, in the picture and in the text.
+- Pictures that share a measure share its axis, frozen in the leaf. `level: true` keeps them in one box.
+- A plate may be read by a finger: `read(x, y, paint)` returns the words for that point and repaints the threads, `over` says where, `step` is the same for the arrow keys. What a finger can read stands in the text view as well.
+- With reduced motion each picture stands finished and nothing turns by itself.
+
 ## The display modes
 
 Reduced transparency and more contrast make every pane opaque and lift the three inks to 7:1. Forced colours replace the light with system colours and keep every sign in print.

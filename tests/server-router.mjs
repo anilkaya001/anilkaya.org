@@ -3,8 +3,6 @@ import * as K from "../server/http.js";
 import { createRouter } from "../server/router.js";
 import { flowsReadRows } from "../server/routes/flows-read.js";
 import { relationsOf } from "../shared/flows-relations.js";
-import { quotesOf } from "../shared/flows-quotes.js";
-import { ownNow, splitNow, splitOf } from "../shared/flows-attrib.js";
 import { flowsReadyRows } from "../server/routes/flows-ready.js";
 import * as FLOWS_ASK from "../shared/flows-ask.js";
 import * as FLOWS_LIVE from "../shared/flows-live-worker.js";
@@ -95,13 +93,13 @@ const STUB = new Proxy({}, { get: () => () => null });
 const table = createRouter(flowsReadRows(STUB));
 
 {
-  eq(table.rows.length, 30, "the flows-read family is 30 rows");
+  eq(table.rows.length, 29, "the flows-read family is 29 rows");
   ok(table.rows.every((r) => r.auth === "flows" && r.methods.length === 1 && r.methods[0] === "GET" && /^\/api\/flows\/[a-z-]+$/.test(r.path) && r.id === "flows." + r.path.slice("/api/flows/".length)),
     "every row is a GET behind the Flows session on /api/flows/<name> with the id flows.<name>");
-  eq(new Set(table.rows.map((r) => r.path)).size, 30, "and no path is twice");
+  eq(new Set(table.rows.map((r) => r.path)).size, 29, "and no path is twice");
   eq(table.rows.map((r) => r.path.slice("/api/flows/".length)).sort(), [
     "board", "brief", "calib", "card", "card-x", "dispersion", "events", "flowalerts", "focus", "hist", "ideas", "market", "meta", "movers", "news", "political",
-    "pulse", "quotes", "record", "regime", "relations", "roster", "scoretrack", "sector-premium", "sectors", "tide-daily", "universe", "universe-prev", "universe-x", "unusual"], "the names are the ones the chain served, relations, the daily tide, the stored quotes and the two tables of the Screener");
+    "pulse", "record", "regime", "relations", "roster", "scoretrack", "sector-premium", "sectors", "tide-daily", "universe", "universe-prev", "universe-x", "unusual"], "the names are the ones the chain served, relations, the daily tide and the two tables of the Screener");
 }
 
 class Ref extends Error {
@@ -163,20 +161,10 @@ async function reference(path, rc, d, s) {
     return passthrough(stored);
   }
   if (path === "/api/flows/relations") {
-    const whole = url.searchParams.get("own") === "1";
-    if (!whole && !url.searchParams.has("t")) {
+    if (!url.searchParams.has("t")) {
       const stored = await readServed(env, "relations");
       if (stored === null) return json({ status: "pending" });
       return passthrough(stored);
-    }
-    if (whole) {
-      const stored = await readServed(env, "relations");
-      if (stored === null) return json({ status: "pending" });
-      let payload = null;
-      try { payload = JSON.parse(stored.payload); } catch { payload = null; }
-      if (!payload || typeof payload !== "object") return json({ status: "unreadable" });
-      return new Response(JSON.stringify(ownNow(payload) || { status: payload.status === "ok" ? "unsplit" : payload.status || "pending" }), { status: 200, headers: {
-        "Content-Type": "application/json; charset=utf-8", "X-Payload-Updated": String(stored.updatedAt || 0), ...d.nightlyFreshHeaders({ fresh: stored.fresh }) } });
     }
     const ticker = K.requireTicker(url);
     const stored = await readServed(env, "relations");
@@ -184,18 +172,7 @@ async function reference(path, rc, d, s) {
     let payload = null;
     try { payload = JSON.parse(stored.payload); } catch { payload = null; }
     if (!payload || typeof payload !== "object") return json({ status: "unreadable", ticker });
-    return new Response(JSON.stringify({ ...relationsOf(payload, ticker), split: splitNow(payload, ticker), days: payload.days ? { day: payload.days.day, q: payload.days.q, names: payload.days.names, read: payload.days.read, chance: payload.days.chance, named: Object.keys(payload.days.named).length, mine: payload.days.named[ticker] || null } : null }), { status: 200, headers: {
-      "Content-Type": "application/json; charset=utf-8", "X-Payload-Updated": String(stored.updatedAt || 0), ...d.nightlyFreshHeaders({ fresh: stored.fresh }) } });
-  }
-  if (path === "/api/flows/quotes") {
-    const ticker = K.requireTicker(url), expiry = url.searchParams.get("exp") || "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || new Date(expiry + "T00:00:00Z").toISOString().slice(0, 10) !== expiry) throw new Ref(400, "invalid_expiry", "Expiry must be YYYY-MM-DD");
-    const stored = await readServed(env, "quotes:" + ticker);
-    if (stored === null) return json({ status: "absent", ticker, expiry, sessionDate: null });
-    let payload = null;
-    try { payload = JSON.parse(stored.payload); } catch { payload = null; }
-    if (!payload || typeof payload !== "object") return json({ status: "unreadable", ticker, expiry });
-    return new Response(JSON.stringify(quotesOf(payload, { ticker, expiry })), { status: 200, headers: {
+    return new Response(JSON.stringify(relationsOf(payload, ticker)), { status: 200, headers: {
       "Content-Type": "application/json; charset=utf-8", "X-Payload-Updated": String(stored.updatedAt || 0), ...d.nightlyFreshHeaders({ fresh: stored.fresh }) } });
   }
   if (path === "/api/flows/market") {
@@ -314,26 +291,18 @@ const NO_FRESH = { payload: '{"plain":true}', updatedAt: 0 };
 const SPLIT = { payload: '{"engine":{"status":"split","key":"card-x:NVDA"}}', updatedAt: 99, fresh: { session: "2026-09-24" } };
 const BRIEF_ROW = { payload: JSON.stringify({ sessionDate: "2026-09-24", generatedAt: "2026-09-24T21:00:00Z", refreshedAt: "2026-09-25T12:00:00Z", facts: [1] }), updatedAt: 55, fresh: { session: "2026-09-24" } };
 const KEYS = ["board:long", "board:short", "board:watch", "market", "events", "scoretrack", "meta", "political", "unusual", "movers", "sector:trix",
-  "sector:premium", "universe", "regime", "ideas", "focus", "roster", "record", "brief", "card:NVDA", "card-x:NVDA", "hist:NVDA", "flowalerts", "pulse", "news", "relations", "tide-daily", "universe-prev", "universe-x", "quotes:NVDA"];
-const QUOTES_ROW = { payload: JSON.stringify({ v: 1, ticker: "NVDA", sessionDate: "2026-09-24", generatedAt: "2026-09-24T19:40:00.000Z", px: 101, n: 2, twoSided: 2,
-  q: [["NVDA261016C00100000", 4.1, 4.2], ["NVDA261016P00100000", 3, 3.1]] }), updatedAt: 88, fresh: { session: "2026-09-24" } };
+  "sector:premium", "universe", "regime", "ideas", "focus", "roster", "record", "brief", "card:NVDA", "card-x:NVDA", "hist:NVDA", "flowalerts", "pulse", "news", "relations", "tide-daily", "universe-prev", "universe-x"];
 const RELATIONS_ROW = { payload: JSON.stringify({ v: 1, generatedAt: "2026-09-24T22:00:00Z", sessionDate: "2026-09-24", status: "ok", reason: null,
   basis: { market: "SPY", window: 126, from: "2026-03-25", to: "2026-09-24", q: 0.05, floor: 0.3, groupAt: 0.5, names: 3 },
   t: ["AMD", "NVDA", "TSM"], sectors: ["Technology"], sec: [0, 0, 0], bm: [171, 214, 122], r2: [48, 55, 31], n: [126, 126, 124], g: [0, 0, 0],
   p: [[1, 62, 2, 44], [0, 62, 2, 51], [1, 51, 0, 44]], groups: [{ m: [1, 0, 2], r: 52, sec: 0 }], pairs: [[0, 1, 62, 50, 72, 60, 64, 126]], cross: [] }), updatedAt: 77, fresh: { session: "2026-09-24" } };
-const SPLIT_ROW = { ...RELATIONS_ROW, payload: JSON.stringify({ ...JSON.parse(RELATIONS_ROW.payload), split: { m: 21, inds: ["Semiconductors"], ind: [0, 0, 0], by: [1, 1, 0], gl: [91, 77, 0], ls: [80, 70, 0], gs: [21, 12, 0], os: [1310, 1120, 990],
-  o2: [7, 6, 5], o3: [1, 1, 0], bs: [140, 150, 160], lr: [-52, 118, null], gi: [0], cg: [412], ci: [0], cs: [0], cf: [0], rx: [[], [0], []], more: { t: ["GLD"], in: [0], sets: ["Gold"], holds: [1], bm: [60], r2: [18] } },
-  days: { day: "2026-09-24", q: 0.1, names: 3, read: 2, chance: 1, named: { NVDA: [5, 1, 0.0009] } } }) };
-SPLIT_ROW.payload = (() => { const p = JSON.parse(SPLIT_ROW.payload); for (const k of ["ind", "by", "gl", "ls", "gs", "os", "o2", "o3", "bs", "lr"]) p.split[k].push(k === "by" || k === "gl" || k === "ls" || k === "gs" ? 0 : k === "ind" ? -1 : k === "lr" ? 40 : 100); return JSON.stringify(p); })();
-ok(splitOf(JSON.parse(SPLIT_ROW.payload), "NVDA").label === "Semiconductors" && splitOf(JSON.parse(RELATIONS_ROW.payload), "NVDA") === null, "one world stores a split and one does not");
 
 const CASES = [];
 for (const r of table.rows) {
   const name = r.path.slice("/api/flows/".length);
   const urls = name === "board" ? ["?side=long", "?side=short", "?side=watch", "?side=zz", ""]
     : ["card", "card-x", "hist"].includes(name) ? ["?t=NVDA", "?t=nvda", "?t=", "?t=NOT%20A%20TICKER", ""]
-      : name === "relations" ? ["", "?t=NVDA", "?t=nvda", "?t=ZZZZ", "?t=SPY", "?t=", "?t=NOT%20A%20TICKER", "?own=1", "?own=0"]
-        : name === "quotes" ? ["", "?t=NVDA", "?t=NVDA&exp=2026-10-16", "?t=nvda&exp=2026-10-16", "?t=NVDA&exp=2026-11-20", "?t=NVDA&exp=2026-02-30", "?exp=2026-10-16"] : [""];
+      : name === "relations" ? ["", "?t=NVDA", "?t=nvda", "?t=ZZZZ", "?t=SPY", "?t=", "?t=NOT%20A%20TICKER"] : [""];
   for (const q of urls) CASES.push([r.path, q]);
 }
 
@@ -348,9 +317,6 @@ for (const r of table.rows) {
     briefArray: () => ({ brief: { payload: "[1,2]", updatedAt: 4 } }),
     briefNull: () => ({ brief: { payload: "null", updatedAt: 4 } }),
     relations: () => ({ relations: RELATIONS_ROW }),
-    quotes: () => ({ "quotes:NVDA": QUOTES_ROW }),
-    quotesBad: () => ({ "quotes:NVDA": { payload: "not json", updatedAt: 5 } }),
-    relationsSplit: () => ({ relations: SPLIT_ROW }),
     relationsBad: () => ({ relations: { payload: "not json", updatedAt: 5 } }),
   };
   const tweaks = [

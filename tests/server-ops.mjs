@@ -8,7 +8,6 @@ import { UNIVERSE_BUDGET_BYTES } from "../shared/flows-cross.js";
 import { LIVE_KEYS } from "../shared/flows-live.js";
 import { fakeD1 } from "./lib/d1-fake.mjs";
 import { workerSource, expect, moduleSource } from "./lib/source-scan.mjs";
-import { ALONE } from "./lib/alone-pages.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -256,15 +255,6 @@ function build(f, over = {}) {
 }
 
 {
-  const pages = readFileSync(new URL("../server/routes/flows-pages.js", import.meta.url), "utf8");
-  const gates = [...new Set([...[...pages.matchAll(/gateWord\(env, "([A-Z_]+)"\)|\bgate: "([A-Z_]+)"/g)].map((m) => m[1] || m[2]), ...ALONE.map((p) => p.gate)])];
-  const unlisted = (list) => gates.filter((name) => !list.includes(name));
-  ok(gates.length >= 6 && gates.includes("FLOWS_DRAW"), "the pages that open by a switch of their own are read from the route table (" + gates.join(", ") + ")");
-  eq(unlisted(OPS_SWITCHES), [], "EVERY PAGE THAT OPENS BY A SWITCH OF ITS OWN shows that switch to the owner");
-  eq(unlisted(OPS_SWITCHES.filter((name) => name !== "FLOWS_DRAW")), ["FLOWS_DRAW"], "PLANTED WRONG BUILD caught: a page whose switch the owner cannot see");
-}
-
-{
   const clock = { day: DAY, trading: 1, tier1At: NOW, tier1OkAt: NOW, tier1Why: "written" };
   const rows = [{ id: "live:market", read_at: NOW - 30000, session: DAY, cadence_s: 300, source: "worker", writer: "w", updated_at: NOW, vendor_at: new Date(NOW - 36000).toISOString() }];
   const v = liveView(rows, NOW, clock)[0];
@@ -355,7 +345,7 @@ function build(f, over = {}) {
     ok(m && mine && Number(m[1]) === mine.limit && Number(m[2]) === mine.periodS, r + " in the limits table equals wrangler.toml");
   }
   ok(/FLOWS_OPS = "on"/.test(toml), "wrangler.toml ships the switch on");
-  ok(Object.keys(LIVE_KEYS).length === 13, "thirteen live keys, so the live read is at most thirteen rows");
+  ok(Object.keys(LIVE_KEYS).length === 12, "twelve live keys, so the live read is at most twelve rows");
 }
 
 console.log(`server-ops: ${checks} checks`);

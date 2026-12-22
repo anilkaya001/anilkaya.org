@@ -40,11 +40,11 @@ async function tickerAt({ now, snapshot }) {
     if (path === "/api/markets") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(snapshot) });
     if (path === "/assets/js/market-ticker.js") return route.fulfill({ status: 200, contentType: "text/javascript", body: SCRIPT });
     return route.fulfill({ status: 200, contentType: "text/html",
-      body: '<!doctype html><meta charset="utf-8"><title>ticker</title><div id="marketTicker"></div><script src="/assets/js/market-ticker.js"></script>' });
+      body: '<!doctype html><meta charset="utf-8"><title>ticker</title><div id="marketTicker" hidden></div><script src="/assets/js/market-ticker.js"></script>' });
   });
   await page.goto(`${ORIGIN}/`);
-  await page.waitForSelector("#marketTicker .tk:not(.tk--note)");
-  const items = await page.$$eval("#marketTicker .tk", (els) => els.map((el) => ({
+  await page.waitForSelector("#marketTicker:not([hidden]) .tk");
+  const items = await page.$$eval("#marketTicker .market-ticker__set:first-child .tk", (els) => els.map((el) => ({
     text: el.textContent, title: el.getAttribute("title"), dir: el.dataset.dir,
     name: (el.querySelector(".tk__name") || {}).textContent, chg: (el.querySelector(".tk__chg") || {}).textContent,
     asof: (el.querySelector(".tk__asof") || {}).textContent || null,

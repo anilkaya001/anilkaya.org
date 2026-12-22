@@ -1456,9 +1456,9 @@
     side: (on, p) => { if (drawerSide) drawerSide(on, p); },
   });
 
-  const loadJs = (src) => new Promise((ok, no) => {
+  const loadJs = (src, free) => new Promise((ok, no) => {
     const n = h("script", { src, onload: ok, onerror: () => { n.remove(); no(); } });
-    n.async = false;
+    n.async = !!free;
     document.head.append(n);
   });
 
@@ -1472,7 +1472,7 @@
       slot.prepend(q);
     };
     const go = async () => {
-      try { while (srcs.length) { await loadJs(srcs[0]); srcs.shift(); } done(); if (again) announce(name + " loaded."); } catch { if (slot) { ask(name + " is unavailable: its script did not load.", "Retry", go); if (again) announce(name + " did not load."); } }
+      try { while (srcs.length) { await loadJs(srcs[0], o.free); srcs.shift(); } done(); if (again) announce(name + " loaded."); } catch { if (slot) { ask(name + " is unavailable: its script did not load.", "Retry", go); if (again) announce(name + " did not load."); } }
     };
     const start = () => (slot && navigator.connection && navigator.connection.saveData ? ask("Data Saver is on.", "Load " + name.toLowerCase(), go) : go());
     const idle = () => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: 1500 }) : setTimeout(start, 200));

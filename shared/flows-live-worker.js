@@ -83,7 +83,7 @@ export function cronJob(cron, at) {
   return minute % 5 === 3 ? "focus" : minute % 5 === 2 ? "funds" : "rth";
 }
 
-export const NIGHTLY_READ_KEYS = Object.freeze(["board:long", "board:short", "board:watch", "meta", "focus", "universe", "relations"]);
+export const NIGHTLY_READ_KEYS = Object.freeze(["board:long", "board:short", "board:watch", "meta", "focus", "universe"]);
 
 export const NIGHTLY_MISSING_AFTER_MIN = FRESH_CLASSES.nightly.graceS / 60;
 
@@ -1151,16 +1151,15 @@ export async function readLedgerRows(db) {
   }
 }
 
-export async function serveIngestClock(env, { json, lab = false, sealsLeft = null }) {
+export async function serveIngestClock(env, { json, lab = false }) {
   const db = env && env.DB;
-  const [clock, labActiveAt, ledgerRows, seals] = await Promise.all([readClock(db), lab ? readLabActiveAt(db) : null,
-    lab ? readLedgerRows(db) : null, lab && sealsLeft ? sealsLeft(env) : null]);
+  const [clock, labActiveAt, ledgerRows] = await Promise.all([readClock(db), lab ? readLabActiveAt(db) : null,
+    lab ? readLedgerRows(db) : null]);
   const body = { key: "clock", clock: ingestClockView(clock) };
   if (liveMode(env) === "worker") body.liveOwner = "worker";
   if (lab) {
     body.labActiveAt = labActiveAt;
     if (ledgerRows) body.ledger = ledgerView(ledgerRows);
-    if (seals) body.sealsLeft = seals;
   }
   return json(body);
 }

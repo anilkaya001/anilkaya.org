@@ -18,8 +18,6 @@ async function boot(browser, o = {}) {
   const w = await open(browser, { url: "/flows/", slug: "overview", html: homeHtml(), records: {}, ...o });
   await waitOracle(w.page);
   await settle(w.page, 600);
-  const read = () => w.page.evaluate(() => { const el = document.getElementById("orcHome"); return !el || el.dataset.state !== "idle"; });
-  for (let i = 0; i < 40 && !(await read()); i++) await settle(w.page, 200);
   return w;
 }
 

@@ -35,7 +35,6 @@
   }
 
   const pricedAt = (z, g) => g.n * density(z) * (g.p / g.U) * g.step;
-  const heightAt = (z, g) => (g.curve ? g.n * g.curve(z) * (g.p / g.U) * g.step : pricedAt(z, g));
 
   function coreOf(cap, top, p) {
     if (!(cap > 0) || !(top > 1e9)) return 0.2 * p;
@@ -58,19 +57,18 @@
     return out;
   }
 
-  const toneOf = (q) => (q.sure === false ? "flat" : q.z > 0 ? "up" : q.z < 0 ? "down" : "flat");
-
-  const pure = Object.freeze({ BEYOND, LIM, LIM_TALL, density, reading, pile, pricedAt, heightAt, coreOf, toneOf, flags });
+  const pure = Object.freeze({ BEYOND, LIM, LIM_TALL, density, reading, pile, pricedAt, coreOf, flags });
   if (typeof document === "undefined") { globalThis.__MovesSceneTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.movesScene) return;
   const { h, s, F } = UI;
   const { f1, hue, beam, stage, svgIn, fade, nextId, canvasIn, light } = L;
+  const toneOf = (z) => (z > 0 ? "up" : z < 0 ? "down" : "flat");
   const minus = (v) => String(v).replace("-", "\u2212");
 
   function lights(g, list, base, p, top) {
-    for (const l of list) light(g, l.x, base - l.y, coreOf(l.q.cap, top, p), { tone: toneOf(l.q), hollow: l.q.event, k: (0.3 + 0.7 * Math.min(1, Math.abs(l.q.z) / 2.2)) * (l.q.lit === false ? 0.13 : 1) });
+    for (const l of list) light(g, l.x, base - l.y, coreOf(l.q.cap, top, p), { tone: toneOf(l.q.z), hollow: l.q.event, k: (0.3 + 0.7 * Math.min(1, Math.abs(l.q.z) / 2.2)) * (l.q.lit === false ? 0.13 : 1) });
   }
 
   const pen = document.createElement("canvas").getContext("2d");
@@ -90,8 +88,7 @@
   }
 
   function field(host, o) {
-    const PRICED = { curve: null, note: "what options priced", want: "options priced " };
-    const S = { rows: [], sel: null, at: null, geo: null, ends: null, how: PRICED };
+    const S = { rows: [], sel: null, at: null, geo: null, ends: null };
     let own = null, over = null, late = false;
 
     function paint(el, W, H) {
@@ -99,11 +96,10 @@
       S.geo = null;
       if (!S.rows.length) return;
       const foot = 24, head = narrow ? 20 : 12, base = H - foot, side = narrow ? 50 : Math.min(118, W * 0.075), lim = narrow ? LIM_TALL : LIM;
-      const G = pile(S.rows, W, base - head, { lim, side, max: (narrow ? 9 : Math.max(16, W / 118)) * (S.how.grow ? hold(Math.sqrt(240 / S.rows.length), 1, 1.8) : 1), min: narrow ? 2.5 : 4 });
-      G.curve = S.how.curve;
+      const G = pile(S.rows, W, base - head, { lim, side, max: narrow ? 9 : Math.max(16, W / 118), min: narrow ? 2.5 : 4 });
       const top = S.rows.reduce((m, q) => Math.max(m, q.cap || 0), 0), svgB = svgIn(el, W, H, "");
       const X = (z) => G.cx + hold(z, -lim, lim) * G.U, curve = [];
-      for (let x = 0; x <= W; x += 3) curve.push([x, base - heightAt((x - G.cx) / G.U, G)]);
+      for (let x = 0; x <= W; x += 3) curve.push([x, base - pricedAt((x - G.cx) / G.U, G)]);
       const line = "M" + curve.map((c) => f1(c[0]) + " " + f1(c[1])).join("L");
       for (const z of [-2, 2]) s("path", { class: "lx-hair", d: `M${Math.round(X(z)) + 0.5} ${head}V${base}` }, svgB);
       s("path", { d: line + `V${base}H0Z`, fill: fade(svgB, "ice", 0.13, 0.02, nextId("m")) }, svgB);
@@ -131,7 +127,7 @@
         const t = s("g", { class: "mv-tail" }, svg);
         s("text", { class: "mv-tail-n", x, y: g.narrow ? 38 : 33, "text-anchor": anchor, "data-tone": n ? tone : null, text: F.int(n) }, t);
         s("text", { class: "lx-tx-2", x, y: g.narrow ? 53 : 51, "text-anchor": anchor, text: word + " more than two" }, t);
-        s("text", { class: "lx-tx-3", x, y: g.narrow ? 67 : 66, "text-anchor": anchor, text: S.how === PRICED ? "options priced " + F.int(e.two.want / 2) : S.how.want + F.int(e.two.want / 2) }, t);
+        s("text", { class: "lx-tx-3", x, y: g.narrow ? 67 : 66, "text-anchor": anchor, text: "options priced " + F.int(e.two.want / 2) }, t);
         const w = g.narrow ? 112 : 126;
         keep.push({ x0: anchor === "start" ? x : x - w, x1: anchor === "start" ? x + w : x, y0: 0, y1: g.narrow ? 72 : 72 });
       };
@@ -142,9 +138,9 @@
 
     function priced(svg, g, taken) {
       if (g.narrow) return;
-      const text = S.how.note, w = widthOf(text, 400) + 10;
+      const text = "what options priced", w = widthOf(text, 400) + 10;
       const spots = [-1.28, 1.28, -1.05, 1.05, -0.85, 0.85].map((z) => {
-        const sgn = Math.sign(z), x = g.X(z) + sgn * 8, y = g.base - heightAt(z, g) - 7, a = sgn > 0 ? x : x - w, b = a + w;
+        const sgn = Math.sign(z), x = g.X(z) + sgn * 8, y = g.base - pricedAt(z, g) - 7, a = sgn > 0 ? x : x - w, b = a + w;
         let low = g.base;
         for (const [col] of g.tops) { const cx = g.cx + col * g.p; if (cx > a - g.p && cx < b + g.p) low = Math.min(low, g.topOf(col)); }
         const at = Math.min(y, low - 8), box = { x0: a, x1: b, y0: at - 12, y1: at + 4 };
@@ -159,11 +155,11 @@
         const want = g.lights.filter((l) => l.q.z * side > 2 && l.q.lit !== false).sort((a, b) => Math.abs(b.q.z) - Math.abs(a.q.z)).slice(0, g.narrow ? 7 : 60);
         const items = want.map((l) => {
           const off = Math.abs(l.q.z) > g.lim && l.q.mult, a = l.q.id, b = " " + (off ? l.q.mult : l.q.move), c = g.narrow ? "" : " " + (off ? l.q.move : l.q.how), one = widthOf(a, 500) + 8, two = one + widthOf(b, 500) + 1, r = coreOf(l.q.cap, 0, g.p) + 5;
-          return { id: l.id, x: l.x, y: Math.min(g.base - l.y - r, g.topOf(l.col) - 5), foot: g.base - l.y - r + 2, w: [two + (c ? widthOf(c, 400) + 2 : 0), two, one], a, b, c, off, tone: toneOf(l.q) };
+          return { id: l.id, x: l.x, y: Math.min(g.base - l.y - r, g.topOf(l.col) - 5), foot: g.base - l.y - r + 2, w: [two + (c ? widthOf(c, 400) + 2 : 0), two, one], a, b, c, off };
         });
         const placed = flags(items, { side, row: 14, top: g.narrow ? 74 : 4, x0: 0, x1: g.W, keep });
         for (const f of placed) {
-          const q = items.find((i) => i.id === f.id), tone = q.tone;
+          const q = items.find((i) => i.id === f.id), tone = toneOf(side);
           s("path", { d: `M${f1(f.x)} ${f1(f.foot)}V${f1(f.y - 9)}`, stroke: hue(tone), "stroke-opacity": 0.42, "stroke-width": 1, fill: "none" }, out);
           const t = s("text", { class: "lx-tx-1 mv-flag", x: f1(f.x + side * 4), y: f1(f.y - 1), "text-anchor": side > 0 ? "start" : "end", "data-t": f.id }, out);
           s("tspan", { text: q.a }, t);
@@ -235,14 +231,13 @@
     }
 
     return Object.freeze({
-      set(rows, ends, how = null) {
-        const key = (how ? how.note : "") + JSON.stringify(rows.map((q) => [q.id, q.z, q.lit === false ? 0 : 1, q.event ? 1 : 0, q.how, q.sure === false ? 0 : 1]));
+      set(rows, ends) {
+        const key = JSON.stringify(rows.map((q) => [q.id, q.z, q.lit === false ? 0 : 1, q.event ? 1 : 0, q.how]));
         if (key === S.key) return;
         const fresh = !S.key;
         S.key = key;
         S.rows = rows;
         S.ends = ends;
-        S.how = how || PRICED;
         if (!fresh && host.matches(":hover") && !document.activeElement.closest(".mv-names")) late = true;
         draw();
       },

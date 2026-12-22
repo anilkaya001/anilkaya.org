@@ -39,6 +39,7 @@ export function harness(text = STORAGE_TEXT, mode = "ok") {
   };
   const window = {
     TOPIC_META: [],
+    CURRICULUM: {},
     addEventListener(type, listener) {
       if (!windowListeners.has(type)) windowListeners.set(type, new Set());
       windowListeners.get(type).add(listener);
@@ -134,7 +135,7 @@ export const STORAGE_MUTANTS = [
   ["the saved check comparing bytes", [["return held !== null && kept !== null && held.length === kept.length && held.every((name, i) => name === kept[i]);", "return localStorage.getItem(key) === (memory.get(key) ?? null);"]]],
   ["the saved check always true", [["return held !== null && kept !== null && held.length === kept.length && held.every((name, i) => name === kept[i]);", "return true;"]]],
   ["a throwing store called saved", [["try { stored = localStorage.getItem(key); } catch { return false; }", "try { stored = localStorage.getItem(key); } catch { return true; }"]]],
-  ["a read that writes", [['if (kind !== "flowsWatchlist" && kind !== "skySeen") writeScoped(kind, value, owner);', "writeScoped(kind, value, owner);"]]],
+  ["a read that writes", [['if (kind !== "flowsWatchlist") writeScoped(kind, value, owner);', "writeScoped(kind, value, owner);"]]],
   ["an anonymous owner allowed", [['if (owner === ANONYMOUS) throw new TypeError("A watchlist belongs to a signed-in member");', ""]]],
   ["names not validated", [["if (!FLOWS_TICKER.test(name) || seen.has(name)) continue;", "if (seen.has(name)) continue;"]]],
   ["names not sorted", [["return { names: names.sort(), at:", "return { names, at:"]]],

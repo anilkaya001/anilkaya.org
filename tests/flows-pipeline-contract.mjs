@@ -4618,8 +4618,6 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   const related = meta.stages.find((r) => r.id === "relations");
   ok(related && related.status === "ok" && Number.isInteger(related.names) && Number.isInteger(related.groups) && Number.isInteger(related.read) && Number.isInteger(related.left) && related.keys === 1,
      "the relations stage runs after card-x, publishes its one key and records the names it related, its groups, the bars it read and the names left without bars");
-  ok(related.split > 0 && related.split <= related.names && related.days > 0 && related.days <= related.names,
-     "with the names whose day is split and those whose year could be read for days like this, all six counts inside the record's own limit (" + [related.split, related.days].join(", ") + ")");
   same(meta.health, { failures: 0, warnings: 0, first: [] }, "meta carries the gate's verdict: a clean dry run has none");
   const wrote = [...log.matchAll(/^ {2}\[dry-run\] (\S+): .*, \d+ bytes$/gm)].map((m) => m[1]);
   ok(wrote.length > 400, `the dry run printed ${wrote.length} writes`);
@@ -5362,7 +5360,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
       for (let i = 0; i < 400 && x.publishes.length; i++) wide.note(x.publishes[0].replace("*", "X"));
     }
     wide.finish();
-    ok(JSON.stringify(wide.records()).length < 4600, `production-sized numbers keep the records inside 4 KiB, the 128 bytes the pre-close stage's record took, the 84 the rotation-flow stage's takes, the 168 the Screener's two take, the 79 of the Field's map and the 78 of the odds' log (${JSON.stringify(wide.records()).length} bytes)`);
+    ok(JSON.stringify(wide.records()).length < 4540, `production-sized numbers keep the records inside 4 KiB, the 128 bytes the pre-close stage's record took, the 84 the rotation-flow stage's takes and the 160 the Screener's two take (${JSON.stringify(wide.records()).length} bytes)`);
   }
 
   {
@@ -5410,7 +5408,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
   const idle = await computeNames({ names, jobs: [], cpu, turn: noTurn });
   same([idle.names, idle.jobs, idle.stopped, idle.over, idle.failed], [0, 0, null, [], []], "compute: no job registered spends no name");
-  same(COMPUTE_JOBS.map((j) => j.id), ["oracle", "odds-log", "days"], "compute: the nightly registers the Oracle job, the odds record and the year against today, and no other");
+  same(COMPUTE_JOBS.map((j) => j.id), ["oracle", "odds-log"], "compute: the nightly registers the Oracle job and the odds record, and no other");
   ok(Object.isFrozen(COMPUTE_JOBS), "compute: the registry is frozen");
 
   used = 0;

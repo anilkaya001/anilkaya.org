@@ -66,11 +66,11 @@ export function relationsOf(seed, u, { groups = Math.max(1, Math.floor(u.n / 14)
   return { v: 1, status: "ok", sessionDate: u.sessionDate, t, g, p, groups: { m: Array.from({ length: groups }, () => 0), r: Array.from({ length: groups }, () => 60), sec: Array.from({ length: groups }, () => null) } };
 }
 
-export const EXTRA_UNITS = Object.freeze({ own: ["usual days", 100], ivr: ["index100", 1], skew: ["vol", 1000], vov: ["vol", 100], spr: ["fraction", 1000], ovr: ["ratio", 100], oi: ["contracts", 1] });
+export const EXTRA_UNITS = Object.freeze({ ivr: ["index100", 1], skew: ["vol", 1000], vov: ["vol", 100], spr: ["fraction", 1000], ovr: ["ratio", 100], oi: ["contracts", 1] });
 
 export function extrasOf(seed, u, { gaps = 0.05, without = 0.1 } = {}) {
   const d = drawer(seed ^ 0x33cc), t = u.t.filter(() => !d.chance(without)).sort(), cols = {}, counts = {};
-  const draw = { ivr: () => d.int(101), skew: () => Math.round(30 + 25 * d.t3()), vov: () => Math.round(90 * Math.exp(0.5 * d.z())), spr: () => Math.max(1, Math.round(80 * Math.exp(0.8 * d.z()))), ovr: () => Math.round(100 * Math.exp(0.6 * d.z())), oi: () => Math.round(60000 * Math.exp(1.6 * d.z())), own: () => Math.round(75 * d.t3()) };
+  const draw = { ivr: () => d.int(101), skew: () => Math.round(30 + 25 * d.t3()), vov: () => Math.round(90 * Math.exp(0.5 * d.z())), spr: () => Math.max(1, Math.round(80 * Math.exp(0.8 * d.z()))), ovr: () => Math.round(100 * Math.exp(0.6 * d.z())), oi: () => Math.round(60000 * Math.exp(1.6 * d.z())) };
   for (const k of Object.keys(EXTRA_UNITS)) { cols[k] = t.map(() => (d.chance(gaps) ? null : draw[k]() + 0)); counts[k] = cols[k].filter((v) => v !== null).length; }
   return { v: 1, status: "ok", generatedAt: u.generatedAt, sessionDate: u.sessionDate, n: t.length, t, units: EXTRA_UNITS, cols, counts };
 }

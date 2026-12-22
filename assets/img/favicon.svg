@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 20 20" role="img" aria-label="Anıl Kaya">
-  <style>path{fill:none;stroke:#101218;stroke-width:2.5;stroke-linecap:round}@media (prefers-color-scheme:dark){path{stroke:#fff}}</style>
-  <path d="M15.67 4.9C14.69 4.15 13.65 3.46 12.46 3.15 11.23 2.83 9.89 3.01 9.02 3.92 8.13 4.83 8.03 6.23 8.68 7.32 9.32 8.39 10.48 8.97 11.69 9.29 12.93 9.61 14.59 9.84 14.53 11.12 14.48 12.39 12.83 12.56 11.6 12.87 10.39 13.17 9.24 13.69 8.4 14.6 7.55 15.52 7.13 16.78 7.39 18 7.65 19.23 8.55 20.2 9.72 20.67 10.87 21.13 12.15 21.07 13.35 20.74 14.53 20.41 15.63 19.84 16.69 19.21"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="In Econometrics We Trust">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9c6ac"/>
+      <stop offset="0.5" stop-color="#da9100"/>
+      <stop offset="1" stop-color="#af983f"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0a0a08"/>
+  <text x="32" y="33" text-anchor="middle" dominant-baseline="central"
+        font-family="Georgia, 'Times New Roman', serif" font-style="italic"
+        font-size="46" font-weight="700" fill="url(#g)">&#949;</text>
 </svg>

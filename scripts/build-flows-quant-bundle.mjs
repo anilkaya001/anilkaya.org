@@ -14,21 +14,7 @@ export const LSV_GLOBAL = "FlowsQuant.lsv";
 export const ODDS_BUNDLE_ENTRY = "shared/flows-quant-odds-browser.js";
 export const ODDS_BUNDLE_OUT = "assets/js/flows-quant-odds.bundle.js";
 export const ODDS_GLOBAL = "FlowsQuant.odds";
-export const VIEW_BUNDLE_ENTRY = "shared/flows-quant-view-browser.js";
-export const VIEW_BUNDLE_OUT = "assets/js/flows-quant-view.bundle.js";
-export const VIEW_GLOBAL = "FlowsQuant.view";
-export const ANALOGUE_BUNDLE_ENTRY = "shared/flows-quant-analogue-browser.js";
-export const ANALOGUE_BUNDLE_OUT = "assets/js/flows-quant-analogue.bundle.js";
-export const ANALOGUE_GLOBAL = "FlowsQuant.analogue";
-export const BUNDLES = Object.freeze([
-  [BUNDLE_ENTRY, BUNDLE_OUT], [READ_BUNDLE_ENTRY, READ_BUNDLE_OUT], [LSV_BUNDLE_ENTRY, LSV_BUNDLE_OUT, LSV_GLOBAL], [ODDS_BUNDLE_ENTRY, ODDS_BUNDLE_OUT, ODDS_GLOBAL], [VIEW_BUNDLE_ENTRY, VIEW_BUNDLE_OUT, VIEW_GLOBAL],
-  [ANALOGUE_BUNDLE_ENTRY, ANALOGUE_BUNDLE_OUT, ANALOGUE_GLOBAL],
-]);
-
-const LEAVES = Object.freeze({
-  name: "leaves",
-  setup(build) { build.onResolve({ filter: /^\.\.?\// }, (a) => ({ path: path.resolve(a.resolveDir, a.path), sideEffects: false })); },
-});
+export const BUNDLES = Object.freeze([[BUNDLE_ENTRY, BUNDLE_OUT], [READ_BUNDLE_ENTRY, READ_BUNDLE_OUT], [LSV_BUNDLE_ENTRY, LSV_BUNDLE_OUT, LSV_GLOBAL], [ODDS_BUNDLE_ENTRY, ODDS_BUNDLE_OUT, ODDS_GLOBAL]]);
 
 export async function buildQuantBundle(entry = BUNDLE_ENTRY, globalName = "FlowsQuant") {
   const esbuild = createRequire(path.join(ROOT, "tests", "package.json"))("esbuild");
@@ -45,7 +31,6 @@ export async function buildQuantBundle(entry = BUNDLE_ENTRY, globalName = "Flows
     treeShaking: true,
     minify: true,
     pure: ["Object.freeze"],
-    plugins: [LEAVES],
     logLevel: "silent",
   });
   return result.outputFiles[0].text;

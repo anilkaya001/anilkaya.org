@@ -354,10 +354,10 @@ const REAL = { long: LONG, short: SHORT, watch: WATCH, events: EVENTS, alerts: A
      "named as the part held: '180 flagged windows in today's prints' sat beside 'holds 180 of the 226 alerts read' " +
      "and called the page count the prints");
   eq(union.n.seen, 226, "with the union pinned for the guard beside the page count");
-  const day = briefAlertsFact({ ...ALERTS, readAt: "2026-09-22T20:15:09.000Z", seen: 620, rows: Array.from({ length: 180 }, (_, i) => ({ t: "T" + i })), record: { date: "2026-09-22", reads: 51, union: 620, carried: 180, entered: 440, everEntered: 20400 } });
-  eq(day.say, "20,400 flagged windows in today's prints across 51 reads on 2026-09-22, 180 of them held on the page, the latest 2026-09-22 23:15 TRT.",
-     "THE DAY'S COUNT IS WHAT HAS ENTERED THE RECORD ALL DAY: seen is the 180 carried and the 440 of the last read, and it was said as the count across every read");
-  eq(day.n.seen, 20400, "and that count is the one pinned for the guard");
+  const day = briefAlertsFact({ ...ALERTS, readAt: "2026-09-22T20:15:09.000Z", seen: 943, rows: Array.from({ length: 180 }, (_, i) => ({ t: "T" + i })), record: { date: "2026-09-22", reads: 68, union: 943, carried: 180, entered: 763, everEntered: 37513 } });
+  eq(day.say, "37,513 flagged windows in today's prints across 68 reads on 2026-09-22, 180 of them held on the page, the latest 2026-09-22 23:15 TRT.",
+     "THE DAY'S COUNT IS WHAT HAS ENTERED THE RECORD ALL DAY: seen is the 180 carried and the 763 of the last read, and it was said as the count across every read");
+  eq(day.n.seen, 37513, "and that count is the one pinned for the guard");
   eq(union.n.flagged, 180, "and the page count kept under its old name");
   eq(briefAlertsFact({ ...ALERTS, seen: 200, rows: Array.from({ length: 60 }, (_, i) => ({ t: "T" + i })) }).say,
      "200 flagged windows in today's prints, 60 of them held on the page, read 2026-09-04 11:33 TRT.",

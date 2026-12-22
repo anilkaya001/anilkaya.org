@@ -105,33 +105,6 @@ export function popFaults(r, opener) {
   return bad;
 }
 
-export const stripRead = ([q, deep = 44]) => {
-  const d = [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length && e.checkVisibility({ visibilityProperty: true })).pop();
-  if (!d) return null;
-  const box = d.getBoundingClientRect(), PRESS = "button, a, input, select, textarea, summary", loose = new Set(), under = [];
-  const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/)[0] : "");
-  const kept = (e) => { for (let a = e; a; a = a.parentElement) { const c = getComputedStyle(a); if (c.touchAction === "none") return true; if (/auto|scroll/.test(c.overflowY)) return false; } return false; };
-  for (let y = 1; y < deep; y += 3) for (let x = 3; x < box.width; x += 8) {
-    if (y < 16 && Math.min(x, box.width - x) < 16) continue;
-    const e = document.elementFromPoint(box.left + x, box.top + y);
-    if (e && !(e.closest(PRESS) && d.contains(e.closest(PRESS))) && !kept(e)) loose.add(`${name(e)} at ${y}px`);
-  }
-  for (const c of d.querySelectorAll(PRESS)) {
-    const r = c.getBoundingClientRect(), x = r.left + r.width / 2;
-    if (!r.width || r.top > box.top + 60 || r.bottom < box.top || getComputedStyle(c).pointerEvents === "none" || !c.checkVisibility({ visibilityProperty: true })) continue;
-    let from = box.top;
-    for (let a = c.parentElement; a && a !== d; a = a.parentElement) if (getComputedStyle(a).overflowY !== "visible") from = Math.max(from, a.getBoundingClientRect().top);
-    if (r.bottom < from + 4) continue;
-    for (const y of [Math.max(from, r.top) + 2, (Math.max(from, r.top) + r.bottom) / 2]) { const e = document.elementFromPoint(x, y); if (!e || !(c.contains(e) || (e.closest(PRESS) && !c.contains(e.closest(PRESS))))) under.push(name(c)); }
-  }
-  return { loose: [...loose], under: [...new Set(under)] };
-};
-
-export function stripFaults(r) {
-  if (!r) return ["NO SHEET STANDS"];
-  return [...(r.loose.length ? [`THE TOP OF IT IS NOT ALL THE PULL'S (${r.loose.slice(0, 4).join(", ")})`] : []), ...(r.under.length ? [`A CONTROL LIES UNDER THE STRIP OF THE PULL (${r.under.slice(0, 4).join(", ")})`] : [])];
-}
-
 export const barRead = () => {
   const vw = document.documentElement.clientWidth, bar = document.getElementById("fxBar"), n = (v) => Math.round(v);
   if (!bar) return null;

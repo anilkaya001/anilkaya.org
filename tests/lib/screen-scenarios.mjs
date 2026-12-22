@@ -29,7 +29,7 @@ function big(v) {
   const scale = 10n ** BigInt(dp), n = upHalf(BigInt(Math.round(v)) * scale, BigInt(at[0])), s = String(n).padStart(dp + 1, "0");
   return (dp ? s.slice(0, -dp) + "." + s.slice(-dp) : s) + at[1];
 }
-const TAIL = { usd: "", cap: "", cash: "", count: "", pct: "%", vol: "%", adv: "%", pts: " pts", tpts: " pts", bp: " bp", advx: "\u00d7", x: "\u00d7", rx: "\u00d7", pctl: "", idx: "", sess: "", days: "", tday: "", uday: "" };
+const TAIL = { usd: "", cap: "", cash: "", count: "", pct: "%", vol: "%", adv: "%", pts: " pts", tpts: " pts", bp: " bp", advx: "\u00d7", x: "\u00d7", rx: "\u00d7", pctl: "", idx: "", sess: "", days: "", tday: "" };
 export function said(k, cell) {
   if (cell === null) return DASH;
   const m = measureOf(k), twice = BigInt(Math.round(Math.abs(cell) * 2)), sign = cell < 0 ? MINUS : m.signed && cell > 0 ? "+" : "";
@@ -898,7 +898,7 @@ async function phone(browser, o) {
   await drag(grip, [grip[0], grip[1] + 240]);
   await until(page, () => !document.getElementById("scSheet").open, null, "a pull closes the sheet", b.bad);
   await until(page, () => window.__heard.some((x) => / popstate /.test(x)), null, "and takes its own step of history back", b.bad);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(120);
   await quiet(page);
   await page.locator('#scRows tr[aria-rowindex="3"]').tap();
   await quiet(page);
@@ -1362,7 +1362,7 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
       if (size[0] >= 2000) b.same(lines.seen.length, lines.all, `${name}: a wide screen shows every measure of the pane at once`);
     }
     if (hash && size[0] >= 1200) {
-      await page.evaluate(() => { document.body.classList.add("has-dock-open"); document.querySelector("#fxFresh .fx-fresh-l").textContent = "Closed \u00b7 Aug 25"; });
+      await page.evaluate(() => document.body.classList.add("has-dock-open"));
       const due = size[0] >= 1900;
       await until(page, (want) => Boolean(document.getElementById("scSide").offsetWidth) === want, due, `${name}: the page making room for the dock`, b.bad);
       await page.waitForTimeout(300);

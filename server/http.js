@@ -101,7 +101,7 @@ export async function readBounded(request, maxBytes, message) {
   return bytes;
 }
 
-export async function readJSON(request, maxBytes = MAX_JSON_BYTES) {
+export async function readJSON(request) {
   const contentType = request.headers.get("Content-Type") || "";
   const mediaType = contentType.split(";", 1)[0].trim().toLowerCase();
   if (mediaType !== "application/json") {
@@ -110,7 +110,7 @@ export async function readJSON(request, maxBytes = MAX_JSON_BYTES) {
 
   if (!request.body) throw HttpError.of("invalid_json", "A JSON body is required");
 
-  const bytes = await readBounded(request, maxBytes, "JSON body is too large");
+  const bytes = await readBounded(request, MAX_JSON_BYTES, "JSON body is too large");
   try {
     const value = JSON.parse(new TextDecoder().decode(bytes));
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("object required");
