@@ -34,7 +34,26 @@ const whole = (page) => page.$$eval(".sf-st tbody th", (a) => a.length > 0 && a.
   range.selectNodeContents(th);
   return range.getBoundingClientRect().right <= th.getBoundingClientRect().right + 0.5;
 }));
-const lit = (list) => list.length > 1 && list.every(([cell, svg, marks]) => cell >= 60 && Math.abs(cell - svg) <= 2 && marks > 1);
+const lit = (list, least = 60) => list.length > 1 && list.every(([cell, svg, marks]) => cell >= least && Math.abs(cell - svg) <= 2 && marks > 1);
+const bars = (page) => page.$$eval("#sfBody .sf-st tbody td.tl .tw", (a) => a.filter((w) => w.getClientRects().length > 0).map((w) => {
+  const c = w.closest("td").getBoundingClientRect(), all = [...w.children].map((e) => e.getBoundingClientRect());
+  return [Math.min(...all.map((b) => b.left)) - c.left, c.right - Math.max(...all.map((b) => b.right)), Math.min(...all.map((b) => b.top)) - c.top, c.bottom - Math.max(...all.map((b) => b.bottom)), w.querySelector("svg").getBoundingClientRect().width].map((v) => Math.round(v * 10) / 10);
+}));
+const drawn = (list) => list.length >= 10 && list.every(([left, right, top, bottom, wide]) => Math.min(left, right, top, bottom) >= 0 && wide >= 35.5);
+const joined = (page) => page.$$eval(".sf-st .h-tilt small", (a) => a.length > 0 && a.every((e) => {
+  const text = e.firstChild, at = text.data.indexOf("±"), top = (i) => { const r = document.createRange(); r.setStart(text, i); r.setEnd(text, i + 1); return r.getBoundingClientRect().top; };
+  return at > 0 && Math.abs(top(at) - top(at + 1)) < 1;
+}));
+const tickers = (page) => page.$$eval("#sfNamesList .lx-tb .lx-tr", (a) => a.filter((r) => r.getClientRects().length > 0).map((r) => {
+  const cell = r.querySelector('[data-k="t"]'), name = cell.querySelector("b");
+  return [name.textContent, Math.round((cell.getBoundingClientRect().right - name.getBoundingClientRect().right) * 10) / 10, cell.querySelectorAll(".ui-logo").length];
+}));
+const firms = (page) => page.$$eval("#sfNamesList .lx-tb .lx-tf", (a) => a.filter((e) => e.getClientRects().length > 0 && e.textContent !== "").map((e) => {
+  const range = document.createRange();
+  range.selectNodeContents(e);
+  return range.getBoundingClientRect().width <= e.getBoundingClientRect().width + 0.5;
+}));
+const named = (list, marks) => list.length > 1 && list.every(([, room, mark]) => room >= 0 && mark === marks);
 const SIZES = [[1920, 1080], [1920, 940], [1440, 820], [1024, 768], [390, 844], [390, 664]];
 const STATIC_DIALOG = /<dialog[\s\S]*?<\/dialog>/g;
 
@@ -208,6 +227,12 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
     const problems = await audit(m.page);
     eq(problems, [], `${w}x${h}: the first paint is one screen, nothing clipped, nothing cut`);
     eq(m.errors, [], `${w}x${h}: no page error and no failed request`);
+    {
+      const list = await tickers(m.page);
+      ok(named(list, 1), `${w}x${h}: every ticker stands beside its mark, whole inside its column: ${JSON.stringify(list.filter(([, room, mark]) => room < 0 || mark !== 1).slice(0, 4))}`);
+      const whom = await firms(m.page);
+      ok(w >= 1900 ? whom.length > 1 && whom.every(Boolean) : whom.length === 0, `${w}x${h}: and its firm's name where the column holds it whole, and nowhere else (${whom.length})`);
+    }
     eq(await obscured(m.page), [], `${w}x${h}: nothing focusable is covered by the Ask dock, the shell bar or anything else (WCAG 2.4.11)`);
     const view = expected(world, "/api/flows/ledger?scope=all");
     eq(await m.page.textContent("#sfStamp"), view.period.label, `${w}x${h}: the stamp is the period label`);
@@ -229,6 +254,7 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   const view = expected(world, "/api/flows/ledger?scope=all");
   const rows = await tableCells(m.page, ".sf-lt");
   ok(await whole(m.page), "every sector's name stands whole inside its cell");
+  ok(drawn(await bars(m.page)), "and every tilt's band, figure and mark stand whole inside its own");
   const L = view.ledger;
   eq(rows.length, 12, "the ledger shows ten entries, net before balancing and the balancing entry");
   eq(rows.map((r) => r.cells[0].t), [...L.rows.slice(0, 10).map((r) => r.short), L.net.label, L.rows[10].label], "row labels in order, net before balancing above the balancing entry");
@@ -250,7 +276,17 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   eq(await m.page.textContent("#sfCap"), L.caption, "the caption states the unit");
   const sect = await tableCells(m.page, ".sf-st");
   eq(sect.length, 14, "thirteen sectors and the total");
-  eq(sect.map((r) => r.cells[0].t), [...view.sectors.rows.map((r) => r.short), "Total"], "sector rows in order, in the short names a 537 px panel can hold, then the total");
+  const sideWidth = (page) => page.$eval("#sfSide", (e) => e.clientWidth);
+  ok(await sideWidth(m.page) >= 560, "the Sectors panel at 1440x820 is 560 px or wider");
+  eq(sect.map((r) => r.cells[0].t), [...view.sectors.rows.map((r) => r.label), "Total"], "sector rows in order, in the full names a panel of 560 px can hold, then the total");
+  {
+    const t = await booked(browser, 1024, 768);
+    ok(await sideWidth(t.page) < 560, "at 1024x768 it is narrower");
+    eq((await tableCells(t.page, ".sf-st")).map((r) => r.cells[0].t), [...view.sectors.rows.map((r) => r.short), "Total"], "and the same rows stand in their short names");
+    ok(await whole(t.page), "each whole inside its cell");
+    ok(drawn(await bars(t.page)), "and so do every tilt's band, figure and mark");
+    await t.ctx.close();
+  }
   const taker = sect.slice(0, 13).map((r) => num(r.cells[1].t));
   const total = num(sect[13].cells[1].t);
   eq(taker.reduce((a, b) => a + b, 0), total, "the displayed taker net adds to its displayed total");
@@ -397,7 +433,7 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   eq(await audit(m.page), [], "the flow view is one clean screen");
   eq((await m.page.evaluate(() => location.hash)), "#period=intraday&w=flow", "and the address remembers the flow view");
   await m.ctx.close();
-  for (const [w, h] of SIZES) {
+  for (const [w, h] of [...SIZES, [360, 740], [320, 568]]) {
     const f = await booked(browser, w, h, { hash: "#w=flow" });
     eq(await audit(f.page), [], `${w}x${h}: the flow view is one clean screen, every figure in full`);
     const labels = await f.page.$$eval(".fl-lab", (a) => a.map((e) => [e.textContent, e.scrollWidth <= e.clientWidth + 1]));
@@ -414,16 +450,29 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   await re.ctx.close();
 }
 
-for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, null]]) {
+for (const [w, h, tab] of [[320, 568, null], [360, 740, null], [320, 568, "ledger"], [360, 740, "ledger"], [640, 360, "ledger"], [1000, 540, null]]) {
   const m = await mount(browser, w, h);
   if (tab) { await m.page.click(`#sfTabs [data-v="${tab}"]`); await m.page.waitForTimeout(250); }
-  const label = `${w}x${h}`;
+  const label = `${w}x${h}${tab ? ", the books" : ""}`;
   const r = await m.page.evaluate(() => { const main = document.querySelector(".flows-main"); return { page: document.scrollingElement.scrollWidth - innerWidth, scrolls: main.scrollHeight > main.clientHeight + 1 || document.scrollingElement.scrollHeight > innerHeight + 1, stage: document.getElementById("sfStage").getBoundingClientRect().height, valve: [document.getElementById("sfMatrix").getAttribute("tabindex"), document.getElementById("sfMatrix").getAttribute("role")] }; });
   ok(r.page <= 0, `${label}: nothing scrolls sideways`);
   if (tab || w >= 900) ok(r.stage >= 260, `${label}: the panels keep a height a reader can use (${r.stage})`);
   ok(r.scrolls, `${label}: a window too short for the page scrolls the page's own area, it does not cut the page off`);
   eq(await m.page.evaluate(() => { const out = []; for (const el of document.querySelectorAll(".sf button, .sf [tabindex='0']")) { if (!el.getClientRects().length || el.closest("dialog")) continue; el.scrollIntoView({ block: "nearest" }); const b = el.getBoundingClientRect(); if (b.bottom > innerHeight + 1 || b.top < -1 || b.right > innerWidth + 1 || b.left < -1) out.push(el.id || el.className); } return out; }), [], `${label}: and every control can be scrolled into view`);
   eq((await audit(m.page)).filter((p) => !/^page scrolls vertically|^a container scrolls|^rows clipped in sfMatrix|^outside sfLedger/.test(p)), [], `${label}: with no text cut and nothing outside its panel`);
+  if (!tab && w < 900) {
+    const names = await m.page.$$eval("#sfNamesList .lx-tb .lx-tr", (a) => a.map((r) => [...r.children].map((c) => [c.dataset.k, Math.round(c.getBoundingClientRect().right)])));
+    ok(names.length > 1 && names.every((r) => r.map(([k]) => k).join("") === "tpbn" && r.every(([, x]) => x <= w - 29)), `${label}: every name keeps its premium, its beam and its taker net inside the pane: ${JSON.stringify(names[0])}`);
+    const list = await tickers(m.page);
+    ok(named(list, w >= 360 ? 1 : 0), `${label}: with its ticker whole, beside its mark where both have room: ${JSON.stringify(list.slice(0, 4))}`);
+    ok(lit(await beams(m.page), w >= 360 ? 46 : 32), `${label}: and every beam runs over its whole cell`);
+    ok(await m.page.$$eval("#sfNamesList .lx-th .lx-tc", (a) => { const at = a.map((c) => { const r = document.createRange(); r.selectNodeContents(c); return r.getBoundingClientRect(); }).filter((b) => b.width > 0); return at.length === 4 && at.every((b, i) => i === 0 || b.left >= at[i - 1].right + 4); }), `${label}: and no head runs into the next`);
+  }
+  if (tab && w < 900) {
+    const list = await bars(m.page);
+    ok(drawn(list), `${label}: every sector's band, figure and mark stand whole inside their cell: ${JSON.stringify(list.slice(0, 3))}`);
+    ok(await joined(m.page), `${label}: and the scale's sign stands on the line of its figure`);
+  }
   if (tab || w >= 900) {
     const mat = await m.page.evaluate(() => { const e = document.getElementById("sfMatrix"); return { over: e.scrollHeight > e.clientHeight + 1, tab: e.getAttribute("tabindex"), role: e.getAttribute("role") }; });
     ok(!mat.over || (mat.tab === "0" && mat.role === "region"), `${label}: a ledger slot that has to scroll can be reached and scrolled by keyboard`);
@@ -760,10 +809,15 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
   await desk.ctx.close();
 
   const busiest = BUSIEST;
-  for (const [w, h] of [[1440, 820], [1024, 768], [390, 844], [390, 664]]) {
+  for (const [w, h] of [[1440, 820], [1024, 768], [390, 844], [390, 664], [360, 740], [320, 568]]) {
     const names = await booked(browser, w, h, { world: crowded, hash: "#scope=sector%3ATechnology" });
     eq(await audit(names.page), [], `${w}x${h}: the ten largest names of a sector are one clean screen`);
     await names.ctx.close();
+    const small = await booked(browser, w, h, { hash: "#scope=sector%3AEnergy" });
+    ok(/thousands$/.test(await small.page.textContent(".sf-nt .h-premium small")), `${w}x${h}: a sector of small names is counted in thousands`);
+    eq(await audit(small.page), [], `${w}x${h}: and its head says so in full`);
+    ok(await joined(small.page), `${w}x${h}: with the scale's sign on the line of its figure`);
+    await small.ctx.close();
     const win = await booked(browser, w, h, { world: deep, hash: "#scope=name%3A" + busiest });
     const view = expected(deep, "/api/flows/ledger?scope=name%3A" + busiest);
     const total = view.windows.rows.length;
@@ -794,6 +848,16 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["the sub-heading of the side-unknown rows left blank", "js", [["put(sub, L.groupRows.side.label);", 'put(sub, "");']], async (page) => (await page.$eval("tr.sub td", (e) => e.textContent)) === COPY.GROUP_ROWS.side.label],
     ["rows given padding they cannot fit, so the last ones are cut", "css", [[".sf-t th, .sf-t td { padding: 0 4px;", ".sf-t th, .sf-t td { padding: 12px 4px;"]], async (page) => (await audit(page)).length === 0],
     ["a phone's sector rows measured on a head that is not laid out", "css", [[".flows-body .sf .sf-paid .sf-list .lx-tr.lx-th { height: 0; overflow: hidden; visibility: hidden; }", ".flows-body .sf .sf-paid .sf-list .lx-tr.lx-th { display: none; }"]], async (page) => lit(await beams(page)), "", { w: 390, h: 844, mount: { html: HTML } }],
+    ["a small phone's names keep a wide phone's columns", "js", [["(w < 300 ? 32 : w < 420 ? 46 : 72)", "72"], ["min: w < 300 ? 50 : 76", "min: 64"]], async (page) => (await audit(page)).length === 0, "", { w: 320, h: 568, mount: { html: HTML } }],
+    ["a ticker beside its mark given the room of a ticker alone", "js", [["min: w < 300 ? 50 : 76", "min: w < 300 ? 50 : 64"]], async (page) => named(await tickers(page), 1), "", { w: 390, h: 844, mount: { html: HTML } }],
+    ["a small phone's tilt band cut at the edge of its cell", "css", [["  .sf-st td.tl .tw { flex-wrap: wrap; gap: 2px 6px; }\n", ""]], async (page) => drawn(await bars(page)), "", { w: 320, h: 568 }],
+    ["a firm's name in a column too narrow for it", "css", [["  .sf-names .lx-tf { display: none; }\n", ""]], async (page) => (await firms(page)).length === 0, "", { mount: { html: HTML } }],
+    ["a small phone's window heads cut", "css", [["  .sf-wt thead th { white-space: normal; }\n", ""]], async (page) => (await audit(page)).length === 0, "#scope=name%3A" + BUSIEST, { w: 320, h: 568, mount: { world: DEEP } }],
+    ["a small phone's scale parted from its sign", "css", [[" white-space: normal; text-wrap: balance; }", " white-space: normal; }"]], (page) => joined(page), "", { w: 320, h: 568 }],
+    ["a small phone's flow figures cut", "css", [["  .sf-fl .fl-lab { white-space: normal; }\n", ""]], async (page) => (await audit(page)).length === 0, "#w=flow", { w: 320, h: 568 }],
+    ["the names' unit cut on a phone", "css", [["  .sf-nt th:first-child { width: 26%; }\n  .sf-nt .h-windows { width: 12%; }\n", ""]], async (page) => (await audit(page)).length === 0, "#scope=sector%3AEnergy", { w: 390, h: 844 }],
+    ["a small phone's sector figures cut", "css", [["  .sf-st:not(.sf-nt, .sf-wt) :is(.h-taker, .c-taker, .h-outside, .c-outside) { width: 19%; }\n", ""]], async (page) => (await audit(page)).filter((p) => /^text cut/.test(p)).length === 0, "", { w: 320, h: 568 }],
+    ["a small phone's row labels kept on one line", "css", [["  .sf-lt tbody th { white-space: normal; line-height: 15px; }\n", ""]], async (page) => (await audit(page)).filter((p) => /^text cut/.test(p)).length === 0, "", { w: 360, h: 740 }],
     ["the row fitter switched off, so a long table is cut silently", "js", [["if (!table || !table.tBodies[0] || host.clientHeight === 0 || small()) {", "if (true) {"]], async (page) => (await audit(page)).length === 0, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
     ["the total keeps its plain name when rows are set aside", "js", [["label(cut ? WORDS.totalAll : WORDS.total);", "label(WORDS.total);"]], async (page) => (await page.$eval(".sf-st tfoot th", (e) => e.textContent)) === COPY_TOTAL_ALL, "", { w: 1000, h: 540 }],
     ["the dialog holds only the rows that were shown", "js", [["$(\"sfAllBody\").innerHTML = S.sideHtml;", "$(\"sfAllBody\").innerHTML = $(\"sfBody\").innerHTML;"]], async (page) => { await page.click("#sfAll"); return (await page.$$eval("#sfAllBody .sf-st tbody tr", (a) => a.filter((r) => getComputedStyle(r).display !== "none").length)) === DEEP_ROWS; }, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
