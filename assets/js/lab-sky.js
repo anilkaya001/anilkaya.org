@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const N = 7, TAU = Math.PI * 2;
+  const SPAN = 7, TAU = Math.PI * 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const ease = (x) => { const t = clamp(x, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };
   const mix = (a, b, p) => a + (b - a) * p;
@@ -51,7 +51,8 @@
     return z.map((e) => { const r = Math.sqrt(s2) * e; s2 = omega + alpha * r * r + beta * s2; return r; });
   }
 
-  const LINE = leastSquares(OBS), RETURNS = [0, ...garch(SHOCKS)];
+  const observed = (k) => OBS[(k - 1) % SPAN] + 3.6 * Math.floor((k - 1) / SPAN);
+  const RETURNS = [0, ...garch(SHOCKS)];
   const GROUPS = [[0, 0.36], [1, 0.02], [1.35, 0.62], [2.35, 0.28], [2.7, 0.88], [3.7, 0.54], [4.05, 1.14], [5.05, 0.8]];
   const SLANT = 0.16;
   const LETTER = [[0, 1], [0.5, 1], [1, 1], [0.67, 0.67], [0.33, 0.33], [0, 0], [0.5, 0], [1, 0]].map(([x, y]) => [x + SLANT * y, y]);
@@ -62,11 +63,30 @@
     return [mix(points[i][0], points[i + 1][0], f), mix(points[i][1], points[i + 1][1], f)];
   };
 
+  const normal = (x, m, sd) => Math.exp(-(((x - m) / sd) ** 2) / 2) / (sd * Math.sqrt(TAU));
+  const PRIOR = [0, 1.5], DATUM = [2.6, 0.75], WEIGHT = [1 / PRIOR[1] ** 2, 1 / DATUM[1] ** 2];
+  const POSTERIOR = [(PRIOR[0] * WEIGHT[0] + DATUM[0] * WEIGHT[1]) / (WEIGHT[0] + WEIGHT[1]), 1 / Math.sqrt(WEIGHT[0] + WEIGHT[1])];
+  const CUTOFF = [[0, 0.62], [1, 0.42], [2, 0.21], [3, 0], [3, 1.24], [4, 1.03], [5, 0.82], [6, 0.62]];
+  const WINGS = Object.freeze({ a: 0.02, b: 0.4, rho: -0.4, m: 0.08, sigma: 0.16 });
+
+  function treeOf(K) {
+    const nodes = [];
+    let leaf = 0;
+    const grow = (n, depth, parent) => {
+      const at = nodes.push({ depth, parent }) - 1, left = Math.ceil((n - 1) / 2), under = [left, n - 1 - left].filter(Boolean).map((m) => grow(m, depth + 1, at));
+      nodes[at].x = under.length ? under.reduce((sum, i) => sum + nodes[i].x, 0) / under.length + (under.length === 1 ? 0.35 : 0) : leaf++;
+      return at;
+    };
+    grow(K, 0, -1);
+    const place = (i) => [nodes[i].x, -nodes[i].depth], root = place(0);
+    return nodes.map((node, i) => { const way = [i ? place(i - 1) : [root[0], root[1] + 0.45]]; if (i) for (let j = i - 1; j !== node.parent;) { j = nodes[j].parent; way.push(place(j)); } way.push(place(i)); return way; });
+  }
+
   const strand = (t, side) => [t, 0.2 * t + 0.1 * Math.sin(1.7 * t) + side * 0.34 * Math.cos(Math.PI * t * 0.94)];
 
   const SHAPES = Object.freeze({
     foundations: { name: "bell", ar: 1.72, at: (u) => { const z = (u - 4) * 0.75; return [z, Math.exp(-z * z / 2) / Math.sqrt(TAU)]; } },
-    ols: { name: "line", ar: 1.5, poly: true, at: (u) => [u, LINE[0] + LINE[1] * u], star: (k) => [k, OBS[k - 1]] },
+    ols: { name: "line", ar: 1.5, poly: true, of: (K) => { const y = Array.from({ length: K }, (_, i) => observed(i + 1)), [a, b] = leastSquares(y); return { at: (u) => [u * K / SPAN, a + b * u * K / SPAN], star: (k) => [k, y[k - 1]] }; } },
     iv2sls: { name: "letter Z", ar: 1.14, poly: true, at: straight(LETTER) },
     did: { name: "step", ar: 1.75, poly: true, at: straight(Array.from({ length: 8 }, (_, u) => [u, u <= 3 ? 0 : 1 - 0.42 ** (u - 3)])) },
     var: { name: "ripple", ar: 1.95, at: (u) => [u, 0.8 ** (u - 1) * Math.sin(1.12 * u) / Math.sin(1.12)] },
@@ -84,24 +104,35 @@
     } },
     coint: { name: "braid", ar: 1.9, at: (u) => (u <= 3 ? strand(u, 1) : u >= 4 ? strand(7 - u, -1) : [3, mix(strand(3, 1)[1], strand(3, -1)[1], u - 3)]) },
     financial: { name: "tremor", ar: 1.85, poly: true, at: straight(RETURNS.map((r, i) => [i, r])) },
+    design: { name: "jump", ar: 1.3, poly: true, at: straight(CUTOFF) },
+    causalml: { name: "tree", ar: 1.45, of: (K) => ({ ways: treeOf(K) }) },
+    bayes: { name: "hill and peak", ar: 1.6, at: (u) => { const x = -4 + 1.2 * u; return [x, Math.max(normal(x, ...PRIOR), normal(x, ...POSTERIOR))]; } },
+    implied: { name: "smile", ar: 1.6, at: (u) => { const k = -0.7 + 0.2 * u, d = k - WINGS.m; return [k, WINGS.a + WINGS.b * (WINGS.rho * d + Math.sqrt(d * d + WINGS.sigma ** 2))]; } },
   });
-  const COURSES = Object.freeze(Object.keys(SHAPES));
 
-  function shapeOf(id) {
-    const s = SHAPES[id], raw = [], stars = [];
-    const steps = s.poly ? 2 : 28;
-    for (let seg = 0; seg < N; seg++) {
-      const list = [];
-      for (let i = 0; i <= steps; i++) list.push(s.at(seg + i / steps));
+  function ownShape(id) {
+    let h = 2166136261, y = 0;
+    for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    const nodes = Array.from({ length: SPAN + 1 }, (_, i) => { h = (Math.imul(h ^ (h >>> 15), 2246822519) ^ 0x9e3779b9) >>> 0; const at = [i, y]; y += (i % 2 ? 1 : -1) * (0.25 + (h % 997) / 997) + 0.18; return at; });
+    return { name: "own", ar: 1.6, poly: true, at: straight(nodes) };
+  }
+
+  function shapeOf(id, K = SPAN) {
+    const s = SHAPES[id] || ownShape(id), made = s.of ? s.of(K) : s, raw = [], stars = [], corners = Array.from({ length: SPAN + 1 }, (_, i) => i);
+    for (let k = 0; k < K; k++) {
+      if (made.ways) { const way = made.ways[k]; raw.push([way[0], ...way.slice(1).flatMap((b, i) => [[mix(way[i][0], b[0], 0.5), mix(way[i][1], b[1], 0.5)], b])]); stars.push(way[way.length - 1]); continue; }
+      const a = SPAN * k / K, b = SPAN * (k + 1) / K, stops = [a, ...corners.filter((c) => c > a + 1e-9 && c < b - 1e-9), b], list = [made.at(a)];
+      for (let j = 1; j < stops.length; j++) { const steps = s.poly ? 2 : Math.max(1, Math.round(28 * (stops[j] - stops[j - 1]))); for (let i = 1; i <= steps; i++) list.push(made.at(mix(stops[j - 1], stops[j], i / steps))); }
       raw.push(list);
+      stars.push(made.star ? made.star(k + 1) : made.at(b));
     }
-    for (let k = 1; k <= N; k++) stars.push(s.star ? s.star(k) : s.at(k));
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of [...raw.flat(), ...stars]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const put = ([x, y]) => [(x - x0) / (x1 - x0) - 0.5, (0.5 - (y - y0) / (y1 - y0)) / s.ar];
-    return { id, name: s.name, ar: s.ar, segs: raw.map((list) => list.map(put)), stars: stars.map(put), feet: Array.from({ length: N }, (_, k) => put(s.at(k + 1))), stems: !!s.star };
+    return { id, K, name: s.name, ar: s.ar, segs: raw.map((list) => list.map(put)), stars: stars.map(put), feet: made.star ? Array.from({ length: K }, (_, k) => put(made.at(SPAN * (k + 1) / K))) : [], stems: !!made.star };
   }
-  const FIGURES = Object.freeze(Object.fromEntries(COURSES.map((id) => [id, shapeOf(id)])));
+  const drawn = new Map();
+  const figureOf = (id, K) => { const key = id + " " + K; if (!drawn.has(key)) drawn.set(key, shapeOf(id, K)); return drawn.get(key); };
 
   const SKIES = Object.freeze({
     wide: { base: [1440, 780], at: {
@@ -115,9 +146,9 @@
   });
   const SAID = Object.freeze({
     foundations: "The curve is the normal density.",
-    ols: "The line is the least-squares fit of these seven stars.",
+    ols: "The line is the least-squares fit of its own stars.",
     iv2sls: "Z, the name every textbook gives an instrument.",
-    did: "An event study: three quiet leads, then the effect.",
+    did: "An event study: quiet leads, then the effect.",
     var: "One shock, and how it fades.",
     panel: "Every pair falls while the whole climbs.",
     logit: "The logistic curve, from never to always.",
@@ -126,10 +157,40 @@
     forecast: "The past, then an interval that widens with time.",
     coint: "Two series that never part for long.",
     financial: "Calm days, then wild ones: a GARCH path.",
+    design: "Two lines, and the jump between them at the cutoff.",
+    causalml: "A causal tree: each split asks who gains more.",
+    bayes: "A wide prior, and the posterior the data leave.",
+    implied: "The smile: implied volatility from low strikes to high.",
   });
-  const NAMES = Object.freeze({ foundations: "Foundations", ols: "OLS", iv2sls: "IV", did: "DiD", var: "VAR", panel: "Panel", logit: "Logit", gmm: "GMM", mle: "Likelihood", forecast: "Forecasting", coint: "Cointegration", financial: "Financial" });
+  const NAMES = Object.freeze({ foundations: "Foundations", ols: "OLS", iv2sls: "IV", did: "DiD", var: "VAR", panel: "Panel", logit: "Logit", gmm: "GMM", mle: "Likelihood", forecast: "Forecasting", coint: "Cointegration", financial: "Financial", design: "Experiments", causalml: "Causal ML", bayes: "Bayes", implied: "Options" });
+  const QUEUE = Object.freeze({
+    wide: ["foundations", "ols", "did", "design", "panel", "var", "iv2sls", "causalml", "forecast", "coint", "logit", "gmm", "bayes", "financial", "mle", "implied"],
+    tall: ["foundations", "ols", "did", "design", "iv2sls", "panel", "causalml", "var", "logit", "forecast", "coint", "financial", "mle", "gmm", "bayes", "implied"],
+  });
 
-  const DEPTH = Object.freeze({ foundations: 0, ols: 0, iv2sls: 1, did: 1, var: 1, panel: 1, logit: 1, mle: 1, forecast: 1, gmm: 2, coint: 2, financial: 3 });
+  function seatsOf(kind, ids) {
+    const sky = SKIES[kind], [BW, BH] = sky.base, ar = (id) => (SHAPES[id] || ownShape(id)).ar;
+    if (ids.every((id) => sky.at[id])) return sky.at;
+    const rank = (id) => QUEUE[kind].indexOf(id) + 1 || 99, list = ids.map((id, i) => [id, rank(id), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((o) => o[0]), n = list.length, out = {};
+    const wide = kind === "wide", first = wide ? Math.min(6, n) : n > 12 ? 4 : 3, next = wide ? 4 : first, R = 1 + Math.ceil(Math.max(0, n - first) / next), py = BH / R, foot = wide ? 32 : 23;
+    list.forEach((id, i) => {
+      const row = i < first ? 0 : 1 + Math.floor((i - first) / next), col = i < first ? i : (i - first) % next, here = row ? Math.min(next, n - first - (row - 1) * next) : first;
+      const [x0, span] = wide && row ? [0.415, 0.57] : wide ? [0.02, 0.96] : [0, 1], w = Math.min(span * BW / here * (wide ? 0.8 : 0.82), (py - foot) * (wide ? 0.69 : 0.8) * ar(id));
+      out[id] = [x0 + span * (col + 0.5) / here, ((R - 1 - row) * py + (py - foot) / 2 + (wide ? 4 : 2)) / BH, w];
+    });
+    return out;
+  }
+
+  function bookOf(courses, skills) {
+    const by = Object.fromEntries(courses.map((c) => [c.id, c])), known = {};
+    const depth = (id, trail) => { if (id in known) return known[id]; if (trail.includes(id)) return 0; const d = Math.max(0, ...(by[id].prerequisites || []).filter((n) => by[n]).map((n) => 1 + depth(n, [...trail, id]))); if (!trail.length) known[id] = d; return d; };
+    return Object.fromEntries(courses.map((c) => {
+      const own = skills.filter((k) => k.courseId === c.id).sort((a, b) => a.order - b.order), K = Math.max(1, own.length), told = Array.from(c.ways || LESSONS[c.id] || "", (d) => clamp(parseInt(d, 36) || 1, 1, K)), times = Array.from(c.times || MINUTES[c.id] || "", (d) => parseInt(d, 36) || 7);
+      const n = Number.isInteger(c.stages) ? c.stages : told.length, high = Math.max(0, ...told), more = n - told.length;
+      const lessons = Array.from({ length: n }, (_, i) => (i < told.length ? told[i] : high < K ? high + 1 + Math.floor((i - told.length) * (K - high) / more) : K));
+      return [c.id, { id: c.id, K, skills: own.map((k) => k.id), lessons, minutes: lessons.map((_, i) => times[i] || 7), depth: depth(c.id, []), name: NAMES[c.id] || c.shortTitle || c.title || c.id, said: SAID[c.id] || "" }];
+    }));
+  }
 
   function along(list, n) {
     const cum = [0];
@@ -165,26 +226,26 @@
     return out;
   }
 
-  function mark(id, done, w, h) {
-    const fig = FIGURES[id], k = Math.min(w, h * fig.ar), at = ([x, y]) => [w - k / 2 + x * k, h / 2 + y * k], held = new Set(done || []);
-    const say = (list) => "M" + list.map(([x, y]) => x.toFixed(1) + " " + y.toFixed(1)).join("L"), map = Array.from(LESSONS[id], Number), lit = [];
+  function mark(course, done, w, h) {
+    const fig = figureOf(course.id, course.K), k = Math.min(w, h * fig.ar), at = ([x, y]) => [w - k / 2 + x * k, h / 2 + y * k], held = new Set(done || []);
+    const say = (list) => "M" + list.map(([x, y]) => x.toFixed(1) + " " + y.toFixed(1)).join("L"), lit = [];
     fig.segs.forEach((seg, i) => {
-      const list = seg.map(at), own = map.flatMap((d, index) => (d === i + 1 ? [held.has(index)] : [])), road = along(list, own.length);
+      const list = seg.map(at), own = course.lessons.flatMap((d, index) => (d === i + 1 ? [held.has(index)] : [])), road = along(list, own.length);
       for (const [a, b] of runsOf(own, road)) lit.push(say(cut(list, road.cum, a, b)));
     });
     return { base: say(fig.segs.flatMap((seg, i) => (i ? seg.slice(1) : seg)).map(at)) + (fig.stems ? fig.stars.map((p, i) => say([at(fig.feet[i]), at(p)])).join("") : ""), lit: lit.join("") };
   }
 
-  function placed(W, H, kind, box = { x: 0, y: 0 }, keep = null) {
-    const sky = SKIES[kind], fx = W / sky.base[0], fy = H / sky.base[1], f = Math.min(fx, fy), out = {}, wide = Math.min(fx / f, 1.24), high = Math.min(fy / f, 1.24);
-    for (const id of COURSES) {
-      const [x, y, w] = sky.at[id], fig = FIGURES[id], cx = x * W + box.x, near = 1 - DEPTH[id] / 4;
+  function placed(book, W, H, kind, box = { x: 0, y: 0 }, keep = null) {
+    const sky = SKIES[kind], seats = seatsOf(kind, Object.keys(book)), fx = W / sky.base[0], fy = H / sky.base[1], f = Math.min(fx, fy), out = {}, wide = Math.min(fx / f, 1.24), high = Math.min(fy / f, 1.24);
+    for (const { id, K, lessons, depth } of Object.values(book)) {
+      const [x, y, w] = seats[id], fig = figureOf(id, K), cx = x * W + box.x, near = 1 - Math.min(3, depth) / 4;
       let k = w * f, cy = y * H + box.y;
       const half = k * high / fig.ar / 2, over = keep && cx - k * wide / 2 < keep.right ? keep.bottom - (cy - half) : 0;
       if (over > 0) { const less = Math.max(0.55, 1 - over / (2 * half)); cy += half * (1 - less); k *= less; }
       const move = ([a, b]) => [cx + a * k * wide, cy + b * k * high, near];
-      const segs = fig.segs.map((s) => s.map(move)), count = Array(N + 1).fill(0);
-      for (const d of LESSONS[id]) count[Number(d)] += 1;
+      const segs = fig.segs.map((s) => s.map(move)), count = Array(K + 1).fill(0);
+      for (const d of lessons) count[d] += 1;
       out[id] = { id, cx, cy, w: k * wide, h: k * high / fig.ar, near, segs, roads: segs.map((s, i) => along(s, count[i + 1])), stars: fig.stars.map(move), feet: fig.feet.map(move), stems: fig.stems };
     }
     return Object.assign(out, { f });
@@ -196,26 +257,25 @@
     for (const c of courses) {
       const list = order[c.id] || [];
       list.forEach((id, i) => { if (i) out.push({ from: list[i - 1], to: id, inside: true }); });
-      for (const need of c.prerequisites || []) out.push({ from: order[need][order[need].length - 1], to: list[0], inside: false });
+      for (const need of c.prerequisites || []) if (order[need] && list.length) out.push({ from: order[need][order[need].length - 1], to: list[0], inside: false });
     }
     return out;
   }
 
-  function lightOf(courses, skills, state) {
+  function lightOf(book, state) {
     const mastery = state.mastery || {}, progress = state.progress || {}, today = state.today || "", stars = {}, lessons = {};
-    for (const c of courses) {
-      const map = LESSONS[c.id] || "", done = new Set((progress[c.id] && progress[c.id].done) || []);
-      lessons[c.id] = Array.from(map, (d, index) => ({ index, skill: Number(d), done: done.has(index) }));
-    }
-    for (const s of skills) {
-      const own = (lessons[s.courseId] || []).filter((l) => l.skill === s.order), m = mastery[s.id], level = m ? m.level : 0, tried = !!m;
-      const done = own.filter((l) => l.done).length, due = tried && !!m.dueDay && m.dueDay <= today;
-      stars[s.id] = { id: s.id, courseId: s.courseId, order: s.order, level, tried, due, done, of: own.length, lit: level > 0 };
+    for (const c of Object.values(book)) {
+      const done = new Set((progress[c.id] && progress[c.id].done) || []);
+      lessons[c.id] = c.lessons.map((skill, index) => ({ index, skill, done: done.has(index) }));
+      c.skills.forEach((id, i) => {
+        const own = lessons[c.id].filter((l) => l.skill === i + 1), m = mastery[id], level = m ? m.level : 0, tried = !!m;
+        stars[id] = { id, courseId: c.id, order: i + 1, level, tried, due: tried && !!m.dueDay && m.dueDay <= today, done: own.filter((l) => l.done).length, of: own.length, lit: level > 0 };
+      });
     }
     return { stars, lessons };
   }
 
-  const API = Object.freeze({ N, LESSONS, MINUTES, OBS, SHOCKS, COURSES, SHAPES, FIGURES, SKIES, NAMES, SAID, DEPTH, leastSquares, garch, shapeOf, placed, along, runsOf, cut, mark, edges, lightOf });
+  const API = Object.freeze({ SPAN, LESSONS, MINUTES, OBS, SHOCKS, POSTERIOR, SHAPES, SKIES, QUEUE, NAMES, SAID, observed, leastSquares, garch, shapeOf, figureOf, seatsOf, bookOf, placed, along, runsOf, cut, mark, edges, lightOf });
   if (typeof document === "undefined") { globalThis.__LabSkyTest = API; return; }
 
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
@@ -269,8 +329,7 @@
 
   function sky(host, options = {}) {
     const courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], byId = window.SKILL_BY_ID || {};
-    const topic = Object.fromEntries(courses.map((c) => [c.id, c])), ofCourse = {};
-    for (const s of skills) (ofCourse[s.courseId] = ofCourse[s.courseId] || []).push(s.id);
+    const book = bookOf(courses, skills), ofCourse = Object.fromEntries(Object.values(book).map((c) => [c.id, c.skills]));
     const LINKS = edges(courses, skills).filter((e) => !e.inside);
     const canvas = document.createElement("canvas"), over = document.createElement("div");
     canvas.className = "sky-cv";
@@ -281,11 +340,11 @@
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     host.append(canvas, over);
     const g = canvas.getContext("2d");
-    let W = 0, H = 0, dpr = 1, kind = "wide", P = null, light = lightOf(courses, skills, {}), tone = null, glow = null;
+    let W = 0, H = 0, dpr = 1, kind = "wide", P = null, light = lightOf(book, {}), tone = null, glow = null;
     let cam = { x: 0, y: 0, s: 1 }, fly = null, frame = 0, near = null, chosen = null, focus = null, run = null, birth = null, fresh = null, ended = false, asked = false, unborn = !!options.wait, found = null;
     let lean = [0, 0], tilt = [0, 0], big = 1, soft = 1;
     let state = {}, pathIds = null, breath = null;
-    let laid = "", route = null;
+    let laid = "", route = null, mute = new Set();
     const shape = () => JSON.stringify([options.box ? options.box(W, H) : 0, options.keep ? options.keep(W, H) : 0].map((o) => o && Object.values(o).map(Math.round)));
     const free = () => (options.free ? options.free(W, H) : { x: W * 0.06, y: H * 0.08, w: W * 0.88, h: H * 0.84 });
 
@@ -294,7 +353,7 @@
       const el = document.createElement("span");
       el.className = "sky-n";
       el.style.cssText = LOOK.name;
-      el.textContent = NAMES[c.id] || c.shortTitle;
+      el.textContent = book[c.id].name;
       el.setAttribute("aria-hidden", "true");
       over.append(el);
       names[c.id] = el;
@@ -358,14 +417,14 @@
 
     function keys(e) {
       if (e.altKey || e.ctrlKey || e.metaKey || !held) return;
-      const s = byId[held], order = courses.map((c) => c.id), row = order.indexOf(s.courseId), own = ofCourse[s.courseId], i = s.order - 1;
+      const s = byId[held], order = courses.map((c) => c.id).filter((id) => ofCourse[id].length), row = order.indexOf(s.courseId), own = ofCourse[s.courseId], i = own.indexOf(held), beside = (step) => ofCourse[order[(row + order.length + step) % order.length]];
       let to = null;
-      if (e.key === "ArrowRight") to = own[i + 1] || ofCourse[order[(row + 1) % order.length]][0];
-      else if (e.key === "ArrowLeft") to = own[i - 1] || ofCourse[order[(row + order.length - 1) % order.length]][N - 1];
-      else if (e.key === "ArrowDown") to = ofCourse[order[(row + 1) % order.length]][i];
-      else if (e.key === "ArrowUp") to = ofCourse[order[(row + order.length - 1) % order.length]][i];
+      if (e.key === "ArrowRight") to = own[i + 1] || beside(1)[0];
+      else if (e.key === "ArrowLeft") to = own[i - 1] || beside(-1).at(-1);
+      else if (e.key === "ArrowDown") to = beside(1)[Math.min(i, beside(1).length - 1)];
+      else if (e.key === "ArrowUp") to = beside(-1)[Math.min(i, beside(-1).length - 1)];
       else if (e.key === "Home") to = own[0];
-      else if (e.key === "End") to = own[N - 1];
+      else if (e.key === "End") to = own[own.length - 1];
       if (!to) return;
       e.preventDefault();
       doors[to].focus({ preventScroll: true });
@@ -387,7 +446,7 @@
       for (let i = 0; i <= n; i++) { const t = i / n, q = 1 - t; list.push([q * q * a[0] + 2 * q * t * mx + t * t * b[0], q * q * a[1] + 2 * q * t * my + t * t * b[1], mix(a[2] || 0, b[2] || 0, t)]); }
       return list;
     };
-    const starAt = (id) => { const s = byId[id]; return P[s.courseId].stars[s.order - 1]; };
+    const starAt = (id) => { const c = byId[id].courseId; return P[c].stars[ofCourse[c].indexOf(id)]; };
     const css = (c, a) => "rgba(" + c.join(",") + "," + clamp(a, 0, 1).toFixed(3) + ")";
 
     function lamp(x, y, r, a, which) {
@@ -434,7 +493,7 @@
       const order = (state.order || courses.map((c) => c.id)).filter((id) => P[id]);
       for (const id of order) {
         const own = light.lessons[id], stars = ofCourse[id], hot = [];
-        for (let k = 0; k < N; k++) if (news.stars.has(stars[k]) || own.some((l) => l.skill === k + 1 && news.lessons.has(id + ":" + l.index))) hot.push(k);
+        for (let k = 0; k < stars.length; k++) if (news.stars.has(stars[k]) || own.some((l) => l.skill === k + 1 && news.lessons.has(id + ":" + l.index))) hot.push(k);
         if (!hot.length) continue;
         const c = P[id];
         if (points.length) for (const p of bow(points[points.length - 1], c.segs[hot[0]][0], 0.12, 20).slice(1)) push(p);
@@ -477,7 +536,7 @@
       const zoom = clamp((cam.s - 1) / 1.2, 0, 1), grow = Math.sqrt(cam.s) * big, on_ = focus || (chosen && byId[chosen].courseId) || (near && byId[near].courseId);
       soft = clamp((kind === "tall" ? 0.5 : 1) * big * cam.s ** 0.6, 0.5, 1.5);
       const age = birth ? now - birth : 1e9, rank = birth ? (state.order || []) : [];
-      const grown = (id) => { if (!birth) return N; const n = Math.max(0, rank.indexOf(id)); return N * ease((age - 70 * n) / 760); };
+      const grown = (id) => { const K = book[id].K; if (!birth) return K; const n = Math.max(0, rank.indexOf(id)); return K * ease((age - 840 / courses.length * n) / 760); };
       const shade = (id) => (found ? (found.courses.has(id) ? 1 : 0.28) : pathIds && !pathIds.includes(id) ? 0.3 : on_ && zoom > 0.1 && id !== on_ ? 1 - 0.92 * zoom : 1);
       const lately = (key) => { const at = fresh ? fresh.seen.get(key) : undefined; return at === undefined ? 1 : at === null ? -1 : at === Infinity ? 1.7 : 1 + 1.6 * Math.exp((at - now) / 520); };
 
@@ -499,7 +558,7 @@
 
       for (const c of courses) {
         const q = P[c.id], sh = shade(c.id), lit = light.lessons[c.id], hot = on_ === c.id ? 1.6 : 1, up = grown(c.id), list = ofCourse[c.id];
-        for (let k = 0; k < N; k++) {
+        for (let k = 0; k < q.segs.length; k++) {
           const born = clamp(up - k, 0, 1);
           if (!born) continue;
           const own = lit.filter((l) => l.skill === k + 1), road = q.roads[k], done = own.map((l) => l.done && lately(c.id + ":" + l.index) > 0), to = light.stars[list[k]];
@@ -540,13 +599,18 @@
       place(zoom, shade, age);
     }
 
+    function room() {
+      const shown = [], next = state.next && byId[state.next] && byId[state.next].courseId, first = [next, ...(pathIds || []), ...courses.map((c) => c.id).filter((id) => ofCourse[id].some((k) => light.stars[k].lit || light.stars[k].done)), ...courses.map((c) => c.id)];
+      mute = new Set();
+      for (const id of new Set(first.filter((id) => id && P[id]))) { const t = tagOf(id); if (t[0] < 0 || t[2] > W || shown.some((o) => t[0] < o[2] - 4 && t[2] > o[0] + 4 && t[1] < o[3] && t[3] > o[1])) mute.add(id); else shown.push(t); }
+    }
+
     function place(zoom, shade, age) {
-      const small = kind === "tall" && P.f < 0.62;
       for (const c of courses) {
         const q = P[c.id], el = names[c.id], own = ofCourse[c.id].some((id) => light.stars[id].lit || light.stars[id].done), [x, y] = X([q.cx, q.cy + q.h / 2, q.near]);
-        const n = Math.max(0, (state.order || []).indexOf(c.id)), seen = clamp((age - 420 - 70 * n) / 400, 0, 1);
+        const n = Math.max(0, (state.order || []).indexOf(c.id)), seen = clamp((age - 420 - 840 / courses.length * n) / 400, 0, 1);
         el.style.transform = "translate(" + x.toFixed(1) + "px," + (y + (kind === "tall" ? 9 : 15)).toFixed(1) + "px) translateX(-50%)";
-        el.style.opacity = small ? "0" : String((1 - zoom) * Math.max(0.35, shade(c.id)) * seen);
+        el.style.opacity = mute.has(c.id) && !(near && byId[near].courseId === c.id) ? "0" : String((1 - zoom) * Math.max(0.35, shade(c.id)) * seen);
         el.style.color = own ? "var(--label-1)" : "var(--label-3)";
       }
       const next = state.next && byId[state.next] ? starAt(state.next) : null;
@@ -590,9 +654,10 @@
       dpr = Math.min(window.devicePixelRatio || 1, 2.5, Math.sqrt(6e6 / (W * H)));
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       const box = options.box ? options.box(W, H) : { x: 0, y: 0, w: W, h: H };
-      P = placed(box.w, box.h, kind, box, options.keep ? options.keep(W, H) : null);
+      P = placed(book, box.w, box.h, kind, box, options.keep ? options.keep(W, H) : null);
       laid = shape();
       route = lay();
+      room();
       big = clamp(P.f, 1, 2) ** 0.55;
       host.dataset.sky = kind;
       fly = null;
@@ -631,8 +696,8 @@
 
     function label() {
       const q = P[focus], list = ofCourse[focus], stars = q.stars.map(X), road = q.segs.flatMap((seg) => { const at = seg.map(X); return at.slice(1).flatMap((b, i) => { const a = at[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7)); return Array.from({ length: n }, (_, j) => [mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)]); }); }), f = free(), taken = [];
-      said.textContent = SAID[focus] || "";
-      said.hidden = false;
+      said.textContent = book[focus].said;
+      said.hidden = !book[focus].said;
       const sw = said.offsetWidth, sx = clamp(f.x + f.w / 2 - sw / 2, 8, Math.max(8, W - sw - 8)), sy = clamp(Math.max(...road.map((r) => r[1]), ...stars.map((r) => r[1])) + (kind === "tall" ? 44 : 48), f.y + f.h * 0.6, f.y + f.h - 20);
       said.style.transform = "translate(" + sx.toFixed(1) + "px," + sy.toFixed(1) + "px)";
       taken.push({ x: sx - 6, y: sy - 4, w: sw + 12, h: 26 });
@@ -718,10 +783,10 @@
       element: host,
       update(next) {
         state = next || {};
-        light = lightOf(courses, skills, state);
+        light = lightOf(book, state);
         for (const s of skills) if (doors[s.id]) doors[s.id].setAttribute("aria-label", options.say(s, light.stars[s.id]));
         if (!held && doors[state.next || skills[0].id]) hold(state.next || skills[0].id);
-        if (P) draw(performance.now());
+        if (P) { room(); draw(performance.now()); }
         if (focus) { tags.replaceChildren(); label(); }
         return light;
       },
@@ -746,8 +811,9 @@
       },
       path(ids, instant) {
         pathIds = ids && ids.length ? ids.slice() : null;
-        for (const c of courses) { const at = pathIds ? pathIds.indexOf(c.id) : -1; names[c.id].textContent = (at < 0 ? "" : at + 1 + "  ") + (NAMES[c.id] || c.shortTitle); names[c.id].style.whiteSpace = "pre"; }
+        for (const c of courses) { const at = pathIds ? pathIds.indexOf(c.id) : -1; names[c.id].textContent = (at < 0 ? "" : at + 1 + "  ") + book[c.id].name; names[c.id].style.whiteSpace = "pre"; }
         route = lay();
+        if (P) room();
         if (pathIds && !instant && !REDUCED.matches && P) { birth = null; run = { at: performance.now(), wait: 0, dur: 1400 + 130 * pathIds.length, path: true }; wake(); }
         else if (P) draw(performance.now());
       },
@@ -776,9 +842,11 @@
     return handle;
   }
 
+  let kept = null;
+  const shelf = () => { if (!kept && window.TOPIC_META && window.SKILL_CATALOG) kept = bookOf(window.TOPIC_META, window.SKILL_CATALOG); return kept || {}; };
+
   function still(host, courseId) {
-    const fig = FIGURES[courseId];
-    if (!fig) return null;
+    const fig = figureOf(courseId, (shelf()[courseId] || { K: SPAN }).K);
     const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
     let tone = null, glow = null;
     canvas.className = "sky-still";
@@ -806,5 +874,5 @@
     return canvas;
   }
 
-  window.Lab = Object.assign(window.Lab || {}, { sky: Object.assign(sky, API, { still, of: (host) => handles.get(host) || null }) });
+  window.Lab = Object.assign(window.Lab || {}, { sky: Object.assign(sky, API, { still, book: shelf, mark: (id, done, w, h) => (shelf()[id] ? mark(shelf()[id], done, w, h) : null), of: (host) => handles.get(host) || null }) });
 })();

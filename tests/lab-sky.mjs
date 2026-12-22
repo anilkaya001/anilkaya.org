@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { COURSE_STAGE_BY_ID } from "../shared/stage-manifest.js";
 import { SKILL_BY_ID } from "../shared/skill-manifest.js";
+import { grown } from "./lib/sky-grown.mjs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const SOURCE = read("assets/js/lab-sky.js"), FIXTURE = JSON.parse(read("tests/fixtures-sky.json"));
@@ -32,6 +33,7 @@ function shelf(...files) {
 
 const KEPT = shelf("assets/js/course-catalog.js", "assets/js/skill-catalog.js");
 const COURSES = KEPT.TOPIC_META, SKILLS = KEPT.SKILL_CATALOG, GRAPH = JSON.parse(read("assets/data/skill-graph.json")).skills;
+const NOW = { courses: COURSES, skills: SKILLS }, SOON = grown(COURSES, SKILLS), IDS = COURSES.map((c) => c.id), LATER = SOON.courses.map((c) => c.id);
 const LESSONS = {};
 for (const lesson of Object.values(COURSE_STAGE_BY_ID)) (LESSONS[lesson.courseId] ||= [])[lesson.index] = lesson;
 
@@ -39,7 +41,7 @@ const SIZES = [
   ...[[1024, 768], [1180, 820], [1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440]].map(([W, H]) => ({ name: `${W}x${H}`, kind: "wide", W, box: { x: 0, y: 52, w: W, h: H - 232 } })),
   ...[[320, 322], [360, 380], [390, 400], [414, 430], [430, 460], [768, 520], [1024, 700]].map(([W, h]) => ({ name: `${W} tall`, kind: "tall", W, box: { x: 10, y: 62, w: W - 20, h } })),
 ];
-const dense = (list, step = 4) => {
+const dense = (list, step = 5) => {
   const out = [];
   for (let i = 1; i < list.length; i++) {
     const [a, b] = [list[i - 1], list[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
@@ -47,62 +49,94 @@ const dense = (list, step = 4) => {
   }
   return out;
 };
+const gap = (a, b) => { let low = Infinity; for (const p of a) for (const q of b) { const x = p[0] - q[0], y = p[1] - q[1], d = x * x + y * y; if (d < low) low = d; } return Math.sqrt(low); };
 const away = ([x, y], [l, t, r, b]) => Math.hypot(Math.max(l - x, 0, x - r), Math.max(t - y, 0, y - b));
 const length = (path) => path.split("M").filter(Boolean).reduce((sum, part) => { const p = part.split("L").map((s) => s.split(" ").map(Number)); return sum + p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0); }, 0);
 
 const BATTERY = {
   curves(S) {
-    say(S.COURSES.length === 12 && S.COURSES.every((id) => FIXTURE.curves[id]), "twelve courses have a shape");
-    for (const id of S.COURSES) {
-      const own = FIXTURE.curves[id], fig = S.FIGURES[id], steps = own.steps;
+    say(LATER.every((id) => S.SHAPES[id] && (FIXTURE.curves[id] || id === "causalml")), "every course now and soon has a shape of its own");
+    for (const id of Object.keys(FIXTURE.curves)) {
+      const own = FIXTURE.curves[id], fig = S.figureOf(id, 7), steps = own.steps, shape = S.SHAPES[id].of ? S.SHAPES[id].of(7) : S.SHAPES[id];
       own.u.forEach((u, i) => {
-        const [x, y] = S.SHAPES[id].at(u);
+        const [x, y] = shape.at(u);
         near(x, own.raw[i][0], `${id}: across at ${u}`); near(y, own.raw[i][1], `${id}: up at ${u}`);
         const seg = Math.floor(i / 3), p = fig.segs[seg][(i % 3) * steps / 2];
         near(p[0], own.points[i][0], `${id}: drawn across at ${u}`); near(p[1], own.points[i][1], `${id}: drawn up at ${u}`);
       });
       fig.stars.forEach((p, k) => { near(p[0], own.stars[k][0], `${id}: star ${k + 1} across`); near(p[1], own.stars[k][1], `${id}: star ${k + 1} up`); });
       say(fig.segs.length === 7 && fig.stars.length === 7, `${id}: seven stars, seven ways`);
+      const whole = dense(fig.segs.flat(), 0.01);
+      for (const K of [7, 9, 13]) {
+        const more = S.figureOf(id, K);
+        say(more.segs.length === K && more.stars.length === K, `${id}: ${K} skills, ${K} stars and ways`);
+        more.segs.forEach((seg, k) => { if (k) near(Math.hypot(seg[0][0] - more.segs[k - 1].at(-1)[0], seg[0][1] - more.segs[k - 1].at(-1)[1]), 0, `${id}: with ${K} skills the way to star ${k + 1} leaves from star ${k}`); });
+        if (!more.stems) say(more.segs.flat().every((p) => gap([p], whole) < 0.012), `${id}: its shape does not change when it grows to ${K} skills`);
+      }
       fig.segs.forEach((seg, k) => { if (k) near(Math.hypot(seg[0][0] - fig.segs[k - 1].at(-1)[0], seg[0][1] - fig.segs[k - 1].at(-1)[1]), 0, `${id}: the way to star ${k + 1} leaves from star ${k}`); });
     }
   },
   claims(S) {
     const [a, b] = S.leastSquares(S.OBS);
     near(a, FIXTURE.ols.params[0], "OLS intercept"); near(b, FIXTURE.ols.params[1], "OLS slope");
-    const fig = S.FIGURES.ols, miss = fig.stars.map((p, k) => p[1] - fig.feet[k][1]);
-    near(miss.reduce((s, v) => s + v, 0), 0, "the residual stems of the OLS constellation add to nothing");
-    near(miss.reduce((s, v, k) => s + v * fig.stars[k][0], 0), 0, "and have nothing to do with where the stars stand");
-    fig.stars.forEach((p, k) => near(p[0], fig.feet[k][0], `stem ${k + 1} is vertical`));
+    const [a13, b13] = S.leastSquares(Array.from({ length: 13 }, (_, i) => S.observed(i + 1)));
+    near(a13, FIXTURE.ols.thirteen[0], "OLS intercept of thirteen stars"); near(b13, FIXTURE.ols.thirteen[1], "OLS slope of thirteen stars");
+    for (const K of [7, 10, 13]) {
+      const fig = S.figureOf("ols", K), miss = fig.stars.map((p, k) => p[1] - fig.feet[k][1]);
+      near(miss.reduce((s, v) => s + v, 0), 0, `the ${K} residual stems of the OLS constellation add to nothing`);
+      near(miss.reduce((s, v, k) => s + v * fig.stars[k][0], 0), 0, "and have nothing to do with where the stars stand");
+      fig.stars.forEach((p, k) => near(p[0], fig.feet[k][0], `stem ${k + 1} is vertical`));
+    }
+    near(S.POSTERIOR[0], FIXTURE.bayes.mean, "the posterior mean"); near(S.POSTERIOR[1], FIXTURE.bayes.deviation, "the posterior's width");
+    const hill = S.figureOf("bayes", 7).segs.flat().map((p) => p[1]), ups = hill.filter((y, i) => i && i < hill.length - 1 && y < hill[i - 1] - 1e-12 && y < hill[i + 1] - 1e-12).length;
+    say(ups === 2 && Math.min(...hill) < hill[0] - 0.4, "Bayes: a low wide hill, then a high narrow peak");
+    const lean = S.figureOf("implied", 7).segs.flat(), floor = lean.reduce((m, p) => (p[1] > m[1] ? p : m));
+    say(floor[0] > 0.05 && lean[0][1] < lean.at(-1)[1] - 0.2, "Options: the smile leans, dearer at low strikes");
+    const jump = S.figureOf("design", 7), rise = jump.segs[3];
+    near(rise[0][0], rise.at(-1)[0], "Experiments: the jump stands at one place"); say(jump.stars[0][1] < jump.stars[2][1] && jump.stars[3][1] < jump.stars[6][1], "and both lines fall");
+    for (const K of [3, 7, 10, 14]) {
+      const tree = S.figureOf("causalml", K), key = (p) => p.map((v) => v.toFixed(6)).join(), at = tree.stars.map(key), links = new Set();
+      say(new Set(at).size === K, `a tree of ${K} skills has ${K} stars`);
+      tree.segs.forEach((seg, k) => { if (!k) return; const stops = seg.filter((p, i) => i % 2 === 0).map(key); say(stops.every((q) => at.includes(q)), "every bend of a way is a star"); for (let i = 1; i < stops.length; i++) links.add([stops[i - 1], stops[i]].sort().join("|")); });
+      say(links.size === K - 1, `a tree of ${K} stars has ${K - 1} branches, not ${links.size}`);
+    }
     FIXTURE.var.impulse.forEach((v, h) => near(S.SHAPES.var.at(h + 1)[1], v, `VAR: the response after ${h} steps`));
     const path = S.garch(S.SHOCKS);
     FIXTURE.financial.returns.forEach((v, i) => near(path[i], v, `GARCH: return ${i + 1}`));
-    const saw = S.FIGURES.panel, node = (i) => (i < 7 ? saw.segs[i][0] : saw.segs[6].at(-1)), inside = [0, 2, 4, 6].map((i) => node(i + 1)[1] - node(i)[1]);
+    const saw = S.figureOf("panel", 7), node = (i) => (i < 7 ? saw.segs[i][0] : saw.segs[6].at(-1)), inside = [0, 2, 4, 6].map((i) => node(i + 1)[1] - node(i)[1]);
     say(FIXTURE.panel.within < 0 && FIXTURE.panel.pooled > 0, "the reference says every pair falls while the whole climbs");
     say(inside.every((d) => d > 0) && node(7)[1] < node(0)[1] && node(6)[1] < node(4)[1] && node(4)[1] < node(2)[1] && node(2)[1] < node(0)[1], "Panel: every pair falls while the whole climbs");
-    const did = S.FIGURES.did, flat = did.segs[0][0][1];
+    const did = S.figureOf("did", 7), flat = did.segs[0][0][1];
     say([1, 2, 3].every((k) => Math.abs(did.stars[k - 1][1] - flat) < 1e-12) && [4, 5, 6, 7].every((k) => did.stars[k - 1][1] < (k > 4 ? did.stars[k - 2][1] : flat)), "DiD: three quiet leads, then an effect that grows");
-    const valley = S.FIGURES.gmm.stars.map((p) => p[1]), summit = Math.min(...S.FIGURES.mle.segs.flat().map((p) => p[1]));
+    const valley = S.figureOf("gmm", 7).stars.map((p) => p[1]), summit = Math.min(...S.figureOf("mle", 7).segs.flat().map((p) => p[1]));
     say(Math.max(...valley) === valley[3], "GMM: the lowest point is the fourth star");
     near(summit, -0.5 / S.SHAPES.mle.ar, "Likelihood: the summit is inside the picture", 1e-4);
-    const ends = S.FIGURES.logit.stars;
+    const ends = S.figureOf("logit", 7).stars;
     say(ends.every((p, k) => !k || p[1] < ends[k - 1][1]), "Logit never turns back");
-    const fan = S.FIGURES.forecast, top = fan.segs[4], low = fan.segs[6], wide = top.map((p, i) => low[low.length - 1 - i][1] - p[1]);
+    const fan = S.figureOf("forecast", 7), top = fan.segs[4], low = fan.segs[6], wide = top.map((p, i) => low[low.length - 1 - i][1] - p[1]);
     say(wide.every((v, i) => !i || v > wide[i - 1]), "Forecasting: the interval widens with time");
-    for (const id of S.COURSES) say(typeof S.SAID[id] === "string" && S.SAID[id].split(/[.:]\s+|\.$/).filter(Boolean).every((part) => part.split(/\s+/).length <= 14) && typeof S.NAMES[id] === "string", `${id}: a name and one short sentence`);
+    for (const id of LATER) say(typeof S.SAID[id] === "string" && S.SAID[id].split(/[.:]\s+|\.$/).filter(Boolean).every((part) => part.split(/\s+/).length <= 14) && typeof S.NAMES[id] === "string", `${id}: a name and one short sentence`);
   },
   lessons(S) {
     let all = 0;
-    for (const id of S.COURSES) {
-      const own = LESSONS[id];
+    const book = S.bookOf(COURSES, SKILLS), soon = S.bookOf(SOON.courses, SOON.skills);
+    say(Object.keys(book).join() === IDS.join(), "the book follows the catalogue");
+    for (const id of IDS) {
+      const own = LESSONS[id], c = book[id];
       all += own.length;
-      say(S.LESSONS[id].length === own.length && S.MINUTES[id].length === own.length, `${id}: every lesson has a skill and a length`);
+      say(c.lessons.length === own.length && c.minutes.length === own.length && c.K === c.skills.length, `${id}: every lesson has a skill and a length`);
       own.forEach((lesson, i) => {
-        say(SKILL_BY_ID[lesson.skillIds[0]].order === Number(S.LESSONS[id][i]), `${id}: lesson ${i + 1} belongs to the skill the manifest says`);
-        say(parseInt(S.MINUTES[id][i], 36) === lesson.estimatedMinutes, `${id}: lesson ${i + 1} is as long as the manifest says`);
+        say(lesson.skillIds[0] === c.skills[c.lessons[i] - 1], `${id}: lesson ${i + 1} belongs to the skill the manifest says`);
+        say(c.minutes[i] === lesson.estimatedMinutes, `${id}: lesson ${i + 1} is as long as the manifest says`);
       });
-      for (let k = 1; k <= 7; k++) say(S.LESSONS[id].includes(String(k)), `${id}: a lesson leads to star ${k}`);
+      const grew = soon[id];
+      say(grew.lessons.slice(0, own.length).join() === c.lessons.join() && grew.skills.slice(0, c.K).join() === c.skills.join(), `${id}: when the course grows, a learner's light keeps its star`);
+      say(grew.lessons.slice(own.length).every((k) => k > c.K) , `${id}: an appended lesson leads to an appended skill`);
     }
-    say(all === 365, "365 lessons");
+    say(all === Object.keys(COURSE_STAGE_BY_ID).length, `${all} lessons`);
+    for (const c of Object.values(soon)) for (let k = 1; k <= c.K; k++) say(c.lessons.includes(k), `${c.id}: a lesson leads to star ${k}`);
+    const told = S.bookOf([{ ...COURSES[0], ways: "aa1", times: "5z9", stages: 4 }], SOON.skills.filter((k) => k.courseId === COURSES[0].id))[COURSES[0].id];
+    say(told.lessons.join() === "10,10,1,11" && told.minutes.join() === "5,35,9,7", `the catalogue's own map comes first: ${told.lessons}`);
   },
   edges(S) {
     const list = S.edges(COURSES, SKILLS), real = new Set(GRAPH.flatMap((s) => s.prerequisiteSkillIds.map((need) => need + ">" + s.id)));
@@ -110,10 +144,13 @@ const BATTERY = {
     for (const e of list) say(real.has(e.from + ">" + e.to), `${e.from} to ${e.to} stands in the skill graph`);
     say(list.filter((e) => e.inside).length === 72, "72 of them run along the constellations");
     const depth = (id) => Math.max(0, ...(COURSES.find((c) => c.id === id).prerequisites || []).map((need) => 1 + depth(need)));
-    for (const id of S.COURSES) say(S.DEPTH[id] === depth(id), `${id}: as deep as its prerequisites`);
+    const book = S.bookOf(COURSES, SKILLS);
+    for (const id of IDS) say(book[id].depth === depth(id), `${id}: as deep as its prerequisites`);
+    const more = S.edges(SOON.courses, SOON.skills);
+    say(more.length === SOON.skills.length - SOON.courses.length + SOON.courses.reduce((n, c) => n + (c.prerequisites || []).length, 0), "a grown sky keeps every edge");
   },
   light(S) {
-    const at = (mastery, progress, today = "2026-12-22") => S.lightOf(COURSES, SKILLS, { mastery, progress, today });
+    const at = (mastery, progress, today = "2026-12-22") => S.lightOf(S.bookOf(COURSES, SKILLS), { mastery, progress, today });
     const none = at({}, {});
     say(Object.keys(none.stars).length === 84 && Object.values(none.stars).every((s) => !s.lit && !s.due && !s.tried && s.level === 0 && s.done === 0 && s.of > 0), "a new reader's sky is dark");
     say(Object.values(none.stars).reduce((n, s) => n + s.of, 0) === 365, "every lesson counts for one star");
@@ -140,40 +177,45 @@ const BATTERY = {
     same(runs([true, true, true, true]), [[0, 100]], "all lessons reach the star");
     const cut = S.cut([[0, 0], [30, 40], [30, 90]], road.cum, 25, 75).map((p) => p.slice(0, 2).map(Math.round));
     same(cut, [[15, 20], [30, 40], [30, 65]], "a piece of a way keeps its corner");
-    for (const id of S.COURSES) {
-      const n = S.LESSONS[id].length, all = Array.from({ length: n }, (_, i) => i), whole = S.mark(id, all, 56, 30), dark = S.mark(id, [], 56, 30), line = length(whole.base.split("M").slice(0, 2).join("M"));
+    for (const c of [...Object.values(S.bookOf(COURSES, SKILLS)), ...Object.values(S.bookOf(SOON.courses, SOON.skills))]) {
+      const id = `${c.id} with ${c.K}`, all = c.lessons.map((_, i) => i), whole = S.mark(c, all, 56, 30), dark = S.mark(c, [], 56, 30), line = length(whole.base.split("M").slice(0, 2).join("M"));
       say(dark.lit === "" && dark.base === whole.base, `${id}: the mark of a course not begun is dark`);
       near(length(whole.lit), line, `${id}: the mark of a finished course is lit from end to end`, 0.02 * line);
-      const two = S.mark(id, [0, 1], 56, 30), first = Number(S.LESSONS[id][0]);
-      say(length(two.lit) > 0 && length(two.lit) < 0.35 * line && first === 1, `${id}: two lessons light a small part`);
+      const two = S.mark(c, [0, 1], 56, 30);
+      say(length(two.lit) > 0 && length(two.lit) < 0.35 * line && c.lessons[0] === 1, `${id}: two lessons light a small part`);
       const xs = whole.base.replace(/[ML]/g, " ").trim().split(/\s+/).map(Number);
       say(xs.every((v, i) => v >= -0.01 && v <= (i % 2 ? 30.01 : 56.01)), `${id}: the mark stays in its box`);
     }
   },
   room(S) {
-    for (const { name, kind, W, box } of SIZES) {
-      const P = S.placed(box.w, box.h, kind, box), lines = Object.fromEntries(S.COURSES.map((id) => [id, dense(P[id].segs.flat()).concat(P[id].stars)]));
-      say(JSON.stringify(P) === JSON.stringify(S.placed(box.w, box.h, kind, box)), `${name}: the same sky twice`);
-      for (const id of S.COURSES) {
-        const q = P[id], wide = S.NAMES[id].length * 6.2 + 4, top = q.cy + q.h / 2 + (kind === "tall" ? 9 : 15), tag = [q.cx - wide / 2, top, q.cx + wide / 2, top + 14];
+    for (const [when, { courses, skills }, apart, off, tell] of [["now", NOW, 12, 3, 7], ["grown", SOON, 7, 0, 3.4]]) for (const { name: size, kind, W, box } of SIZES) {
+      const name = `${size}, ${when}`, book = S.bookOf(courses, skills), ids = Object.keys(book), P = S.placed(book, box.w, box.h, kind, box), lines = Object.fromEntries(ids.map((id) => [id, dense(P[id].segs.flat()).concat(P[id].stars)]));
+      say(JSON.stringify(P) === JSON.stringify(S.placed(book, box.w, box.h, kind, box)), `${name}: the same sky twice`);
+      const tags = Object.fromEntries(ids.map((id) => { const q = P[id], wide = book[id].name.length * 6.2 + 4, top = q.cy + q.h / 2 + (kind === "tall" ? 9 : 15); return [id, [q.cx - wide / 2, top, q.cx + wide / 2, top + 14]]; }));
+      for (const id of ids) {
+        const tag = tags[id];
         say(lines[id].every(([x, y]) => x >= 0 && x <= W && y >= box.y && y <= box.y + box.h), `${name}: ${id} stands inside the sky`);
-        say(tag[0] >= 0 && tag[2] <= W && tag[3] <= box.y + box.h + 12, `${name}: the name of ${id} stands inside`);
-        for (const other of S.COURSES) {
+        if (when === "now") say(tag[0] >= 0 && tag[2] <= W && tag[3] <= box.y + box.h + 12, `${name}: the name of ${id} stands inside`);
+        for (const other of ids) {
           if (other === id) continue;
           const close = Math.min(...lines[other].map((p) => away(p, tag)));
-          say(close >= 3, `${name}: the name of ${id} keeps off ${other} (${close.toFixed(1)} px)`);
-          if (other > id) { let low = Infinity; for (const p of lines[id]) for (const o of lines[other]) low = Math.min(low, Math.hypot(p[0] - o[0], p[1] - o[1])); say(low >= 12, `${name}: ${id} and ${other} keep apart (${low.toFixed(1)} px)`); }
+          say(close >= off, `${name}: the name of ${id} keeps off ${other} (${close.toFixed(1)} px)`);
+          if (other > id) { const low = gap(lines[id], lines[other]); say(low >= apart, `${name}: ${id} and ${other} keep apart (${low.toFixed(1)} px)`); }
         }
         const stars = P[id].stars, closest = Math.min(...stars.flatMap((p, i) => stars.slice(i + 1).map((o) => Math.hypot(p[0] - o[0], p[1] - o[1]))));
-        say(closest >= 7, `${name}: the stars of ${id} can be told apart (${closest.toFixed(1)} px)`);
+        say(closest >= tell, `${name}: the stars of ${id} can be told apart (${closest.toFixed(1)} px)`);
       }
     }
-    const box = { x: 0, y: 52, w: 1440, h: 668 }, free = S.placed(1440, 668, "wide", box), keep = { right: 560, bottom: free.foundations.cy - free.foundations.h / 2 + 40 }, tight = S.placed(1440, 668, "wide", box, keep);
+    const strange = S.bookOf([...SOON.courses, { id: "yet-another", title: "Another", stages: 12, prerequisites: [] }], [...SOON.skills, { id: "yet-another.one", courseId: "yet-another", order: 1 }, { id: "yet-another.two", courseId: "yet-another", order: 2 }]);
+    const odd = S.placed(strange, 1440, 668, "wide", { x: 0, y: 52 });
+    say(odd["yet-another"].stars.length === 2 && odd["yet-another"].stars.every((p) => p.every(Number.isFinite)), "a course nobody has drawn yet has a place and a path of its own");
+    const now = S.bookOf(COURSES, SKILLS);
+    const box = { x: 0, y: 52, w: 1440, h: 668 }, free = S.placed(now, 1440, 668, "wide", box), keep = { right: 560, bottom: free.foundations.cy - free.foundations.h / 2 + 40 }, tight = S.placed(now, 1440, 668, "wide", box, keep);
     say(tight.foundations.cy - tight.foundations.h / 2 >= keep.bottom - 0.01, "a constellation under the words makes room for them");
     near(tight.foundations.cy + tight.foundations.h / 2, free.foundations.cy + free.foundations.h / 2, "and keeps its foot");
     near(tight.foundations.w / tight.foundations.h, free.foundations.w / free.foundations.h, "and its shape");
     say(["mle", "var", "coint"].every((id) => tight[id].cy === free[id].cy && tight[id].w === free[id].w), "the others do not move");
-    const least = S.placed(1440, 668, "wide", box, { right: 560, bottom: 700 });
+    const least = S.placed(now, 1440, 668, "wide", box, { right: 560, bottom: 700 });
     say(least.foundations.w >= 0.5 * free.foundations.w, "it never becomes a speck");
   },
 };
@@ -217,45 +259,52 @@ for (const [, id, play, film, spoken, href, title, level, lessons] of cards) {
 }
 
 const WRONG = [
-  ["a bell that is not the normal density", [["Math.exp(-z * z / 2)", "Math.exp(-z * z / 3)"]]],
-  ["a line that is not least squares", [["mx = (n + 1) / 2, my", "mx = n / 2, my"]]],
-  ["a star that is not the observation", [["star: (k) => [k, OBS[k - 1]]", "star: (k) => [k, LINE[0] + LINE[1] * k]"]]],
-  ["a response one step late", [["0.8 ** (u - 1)", "0.8 ** u"]]],
-  ["an effect before the law", [["u <= 3 ? 0 : 1 - 0.42 ** (u - 3)", "u <= 2 ? 0 : 1 - 0.42 ** (u - 2)"]]],
-  ["a curve that is not logistic", [["1 / (1 + Math.exp(-x))", "0.5 + Math.atan(x) / Math.PI"]]],
-  ["another likelihood", [["Math.log(l) - l]", "Math.log(l) - l * l]"]]],
-  ["a variance that forgets the return", [["alpha * r * r", "alpha * e * e"]]],
-  ["an interval that widens in a straight line", [["SPREAD * Math.sqrt(Math.max(0, t - ORIGIN))", "SPREAD * Math.max(0, t - ORIGIN)"]]],
-  ["a pair that climbs", [["[2.7, 0.88], [3.7, 0.54]", "[2.7, 0.54], [3.7, 0.88]"]]],
-  ["a sky upside down", [["(0.5 - (y - y0) / (y1 - y0)) / s.ar", "((y - y0) / (y1 - y0) - 0.5) / s.ar"]]],
-  ["a braid that comes apart", [["(3, 1)[1], strand(3, -1)[1], u - 3", "(3, 1)[1], strand(3, 1)[1], u - 3"]]],
-  ["a lesson on another skill's way", [['ols: "12121343456565677777"', 'ols: "12121343456565677776"']]],
-  ["a lesson of another length", [['ols: "6a8536a556a85556a535"', 'ols: "6a8536a556a85556a536"']]],
-  ["an edge from the first star of a course", [["order[need][order[need].length - 1]", "order[need][0]"]]],
-  ["an edge that is not drawn", [["if (i) out.push({ from: list[i - 1]", "if (i > 1) out.push({ from: list[i - 1]"]]],
-  ["a course nearer than its prerequisites", [["gmm: 2, coint: 2", "gmm: 1, coint: 2"]]],
-  ["a skill due today that waits until tomorrow", [["m.dueDay <= today", "m.dueDay < today"]]],
-  ["a star lit by a wrong answer", [["lit: level > 0", "lit: tried"]]],
-  ["a lesson that lights nothing", [["done: done.has(index)", "done: done.has(index + 1)"]]],
-  ["a step that begins where it ends", [["from = j ? road.far[j - 1] : 0", "from = road.far[j]"]]],
-  ["a finished way that stops short of its star", [["whole ? road.L : last", "last"]]],
-  ["a gap painted over", [["if ((!lit || j === done.length - 1) && from !== null)", "if (j === done.length - 1 && from !== null)"]]],
-  ["a cut that loses its corner", [["if (cum[i] > a && cum[i] < b) out.push(list[i])", "if (cum[i] > b) out.push(list[i])"]]],
-  ["a mark lit by the lessons not done", [["[held.has(index)]", "[!held.has(index)]"]]],
-  ["two constellations on one place", [["iv2sls: [0.482, 0.49, 162]", "iv2sls: [0.42, 0.72, 162]"]]],
-  ["a phone's name under another shape", [["gmm: [0.5, 0.095, 78]", "gmm: [0.5, 0.17, 78]"]]],
-  ["a phone's sky wider than the phone", [["financial: [0.84, 0.095, 108]", "financial: [0.9, 0.095, 128]"]]],
-  ["words with a constellation behind them", [["const less = Math.max(0.55, 1 - over / (2 * half)); cy += half * (1 - less); k *= less;", ""]]],
-  ["a constellation that leaves its place for the words", [["cy += half * (1 - less); k *= less;", "cy += over;"]]],
+  ["a bell that is not the normal density", "curves", [["Math.exp(-z * z / 2)", "Math.exp(-z * z / 3)"]]],
+  ["a line that is not least squares", "claims", [["mx = (n + 1) / 2, my", "mx = n / 2, my"]]],
+  ["a star that is not the observation", "curves", [["star: (k) => [k, y[k - 1]]", "star: (k) => [k, a + b * k]"]]],
+  ["a response one step late", "claims", [["0.8 ** (u - 1)", "0.8 ** u"]]],
+  ["an effect before the law", "curves", [["u <= 3 ? 0 : 1 - 0.42 ** (u - 3)", "u <= 2 ? 0 : 1 - 0.42 ** (u - 2)"]]],
+  ["a curve that is not logistic", "curves", [["1 / (1 + Math.exp(-x))", "0.5 + Math.atan(x) / Math.PI"]]],
+  ["another likelihood", "curves", [["Math.log(l) - l]", "Math.log(l) - l * l]"]]],
+  ["a variance that forgets the return", "claims", [["alpha * r * r", "alpha * e * e"]]],
+  ["an interval that widens in a straight line", "curves", [["SPREAD * Math.sqrt(Math.max(0, t - ORIGIN))", "SPREAD * Math.max(0, t - ORIGIN)"]]],
+  ["a pair that climbs", "curves", [["[2.7, 0.88], [3.7, 0.54]", "[2.7, 0.54], [3.7, 0.88]"]]],
+  ["a sky upside down", "curves", [["(0.5 - (y - y0) / (y1 - y0)) / s.ar", "((y - y0) / (y1 - y0) - 0.5) / s.ar"]]],
+  ["a braid that comes apart", "curves", [["(3, 1)[1], strand(3, -1)[1], u - 3", "(3, 1)[1], strand(3, 1)[1], u - 3"]]],
+  ["a lesson on another skill's way", "lessons", [['ols: "12121343456565677777"', 'ols: "12121343456565677776"']]],
+  ["a lesson of another length", "lessons", [['ols: "6a8536a556a85556a535"', 'ols: "6a8536a556a85556a536"']]],
+  ["an edge from the first star of a course", "edges", [["from: order[need][order[need].length - 1]", "from: order[need][0]"]]],
+  ["an edge that is not drawn", "edges", [["if (i) out.push({ from: list[i - 1]", "if (i > 1) out.push({ from: list[i - 1]"]]],
+  ["a course nearer than its prerequisites", "edges", [["1 + depth(n, [...trail, id])", "depth(n, [...trail, id])"]]],
+  ["a posterior that forgets the prior", "claims", [["(PRIOR[0] * WEIGHT[0] + DATUM[0] * WEIGHT[1]) / (WEIGHT[0] + WEIGHT[1])", "DATUM[0]"]]],
+  ["a smile that does not lean", "claims", [["rho: -0.4", "rho: 0"]]],
+  ["a jump that is a slope", "claims", [["[3, 0], [3, 1.24]", "[3, 0], [3.4, 1.24]"]]],
+  ["a tree with a branch to nowhere", "claims", [["for (let j = i - 1; j !== node.parent;) { j = nodes[j].parent; way.push(place(j)); }", ""]]],
+  ["a shape that changes when its course grows", "curves", [["const a = SPAN * k / K, b = SPAN * (k + 1) / K, stops", "const a = k, b = k + 1, stops"]]],
+  ["a light that moves to another skill", "lessons", [["high + 1 + Math.floor((i - told.length) * (K - high) / more)", "1 + Math.floor(i * K / n)"]]],
+  ["two rows of a grown sky on each other", "room", [["((R - 1 - row) * py + (py - foot) / 2", "((R - 1 - row) * 0.6 * py + (py - foot) / 2"]]],
+  ["a skill due today that waits until tomorrow", "light", [["m.dueDay <= today", "m.dueDay < today"]]],
+  ["a star lit by a wrong answer", "light", [["lit: level > 0", "lit: tried"]]],
+  ["a lesson that lights nothing", "light", [["done: done.has(index)", "done: done.has(index + 1)"]]],
+  ["a step that begins where it ends", "ways", [["from = j ? road.far[j - 1] : 0", "from = road.far[j]"]]],
+  ["a finished way that stops short of its star", "ways", [["whole ? road.L : last", "last"]]],
+  ["a gap painted over", "ways", [["if ((!lit || j === done.length - 1) && from !== null)", "if (j === done.length - 1 && from !== null)"]]],
+  ["a cut that loses its corner", "ways", [["if (cum[i] > a && cum[i] < b) out.push(list[i])", "if (cum[i] > b) out.push(list[i])"]]],
+  ["a mark lit by the lessons not done", "ways", [["[held.has(index)]", "[!held.has(index)]"]]],
+  ["two constellations on one place", "room", [["iv2sls: [0.482, 0.49, 162]", "iv2sls: [0.42, 0.72, 162]"]]],
+  ["a phone's name under another shape", "room", [["gmm: [0.5, 0.095, 78]", "gmm: [0.5, 0.17, 78]"]]],
+  ["a phone's sky wider than the phone", "room", [["financial: [0.84, 0.095, 108]", "financial: [0.9, 0.095, 128]"]]],
+  ["words with a constellation behind them", "room", [["const less = Math.max(0.55, 1 - over / (2 * half)); cy += half * (1 - less); k *= less;", ""]]],
+  ["a constellation that leaves its place for the words", "room", [["cy += half * (1 - less); k *= less;", "cy += over;"]]],
 ];
 let caught = 0;
-for (const [name, edits] of WRONG) {
+for (const [name, check, edits] of WRONG) {
   const S = boot(edits);
   let failure = null;
-  try { judge(S); } catch (error) { failure = error; }
+  try { BATTERY[check](S); } catch (error) { failure = error; }
   assert(failure, `the planted build passes: ${name}`);
   assert.equal(failure.code, "ERR_ASSERTION", `the planted build crashed instead of failing a check: ${name}: ${failure.stack}`);
   caught++;
 }
 
-console.log(`lab-sky ok: ${checks} checks, ${SIZES.length} sizes, ${caught} planted wrong builds caught`);
+console.log(`lab-sky ok: ${checks} checks, ${IDS.length} courses now and ${LATER.length} with ${SOON.skills.length} skills, ${SIZES.length} sizes, ${caught} planted wrong builds caught`);
