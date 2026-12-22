@@ -24,7 +24,7 @@ export const RAIL = {
     kind: "composite", asked: "socket", pausedUntil: null, n429: 0, vendor: { at: NOW - 4000, daily: 21400, minuteRemaining: 1000000, minuteResetMs: 60000, tokenLimit: null },
     topics: { px: { via: "socket" }, fl: { via: "socket" }, mk: { via: "rest" }, nw: { via: "socket" }, gx: { via: "socket" } },
     socket: {
-      running: true, connected: true, connecting: false, host: "api.unusualwhales.com", hours: "session", since: NOW - 3 * 36e5, channels: 11, joined: 11, acked: 10,
+      running: true, connected: true, connecting: false, host: "feed.test", hours: "session", since: NOW - 3 * 36e5, channels: 11, joined: 11, acked: 10,
       refused: { "gex:AMD": "refused" }, lastMsgAt: NOW - 120, retryAt: null, failures: 0, lastError: null, messages: 412000, bytes: 88000000, reconnects: 1, frames: 9000,
     },
   },
@@ -165,7 +165,7 @@ export async function serve(page, worldMap, { asked = [], errors = [], username 
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
     }
-    if (u.pathname === "/flows/status/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: PAGES.ownerNav(PAGES.statusPage({ username })) });
+    if (u.pathname === "/flows/status/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: PAGES.designShell(PAGES.ownerNav(PAGES.statusPage({ username })), true) });
     if (u.pathname.startsWith("/api/")) {
       const key = u.pathname + u.search;
       asked.push(key);

@@ -5,7 +5,7 @@
   if (!UI) return;
   const Q = window.FlowsQuant || null;
   const { h, s, F, isNum, glyph, DASH, MINUS } = UI;
-  const C = UI.chart;
+  const L = UI.lux || null, PS = UI.payoffScene || null;
 
   const $ = (id) => document.getElementById(id);
   const GRADE_WHY = {
@@ -32,15 +32,15 @@
   };
   const gradeText = (c) => GRADE_WHY[c] || Q.codeText(c) || (/^fit\.withheld\./.test(c) ? "The smile fit failed its quality gate, so none is used." : /^fit\./.test(c) ? "The smile fit is sound but not clean enough for grade 3." : /^liq\./.test(c) ? "A leg fails the liquidity gate." : "No wording is written for this grade reason.");
   const T = (k, o) => { const n = document.querySelector('#sgCopy [data-k="' + k + '"]'); const t = n ? n.textContent.replace(/\s+/g, " ").trim() : ""; return o ? t.replace(/\{(\w+)\}/g, (m, x) => (x in o ? o[x] : m)) : t; };
-  const entry = $("sgEntry"), input = $("sgTicker"), statusEl = $("sgStatus"), pickHost = $("sgPick"), grid = $("sgGrid");
-  const titleEl = $("sgTitle"), subEl = $("sgSub"), pxEl = $("sgPx"), hero = $("sgHero");
-  if (!entry || !input || !grid || !pickHost) return;
+  const entry = $("sgEntry"), input = $("sgTicker"), statusEl = $("sgStatus"), root = $("sgMain");
+  if (!entry || !input || !root) return;
+  if (!Q || !PS || !L) { $("sgSay").textContent = "A part of this page did not load."; $("sgNote").textContent = "Reload it to try again."; $("sgNote").hidden = false; return; }
 
   const LOT = 100;
   const sg = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "");
   const usd = F.unit.of("money");
-  const gusd = (v) => (isNum(v) === null ? DASH : Math.abs(v) < 10 ? usd(v, true) : sg(Math.round(v)) + "$" + Math.abs(Math.round(v)).toLocaleString("en-US"));
-  const whole = (v) => (isNum(v) === null ? DASH : Math.abs(v) >= 1e5 ? F.money(v, true) : sg(Math.round(v)) + "$" + Math.abs(Math.round(v)).toLocaleString("en-US"));
+  const gusd = (v) => (isNum(v) === null ? DASH : Math.abs(v) < 10 ? usd(v, true) : sg(v) + "$" + Math.round(Math.abs(v)).toLocaleString("en-US"));
+  const whole = (v) => (isNum(v) === null ? DASH : PS.whole(v));
   const kf = (K) => (isNum(K) === null ? DASH : String(+(+K).toFixed(2)));
   const pct = F.unit.of("pct");
   const days = (a, b) => {
@@ -49,7 +49,7 @@
   };
 
   const NAMES = { "long-butterfly": "Butterfly", "broken-wing-butterfly": "Broken wing", "long-calendar": "Calendar", custom: "Custom" };
-  if (Q) for (const f of Q.STRUCTURES) if (f.id !== "no-position" && !NAMES[f.id]) NAMES[f.id] = f.id[0].toUpperCase() + f.id.slice(1).replace(/-/g, " ");
+  for (const f of Q.STRUCTURES) if (f.id !== "no-position" && !NAMES[f.id]) NAMES[f.id] = f.id[0].toUpperCase() + f.id.slice(1).replace(/-/g, " ");
   const P_ = (t, K, side, qty = 1) => ({ type: t, K, side, qty });
   const CANON = {
     "long-call": [P_("C", 0.5, 1)], "long-put": [P_("P", 0.5, 1)], "short-put": [P_("P", 0.5, -1)],
@@ -72,7 +72,7 @@
     if (id === "long-calendar") return TENT(0.5, -0.5, 0.85);
     if (id === "diagonal") return TENT(0.56, -0.45, 0.8);
     const legs = CANON[id];
-    if (!legs || !Q) return null;
+    if (!legs) return null;
     const val = (x) => legs.reduce((a, l) => a + l.side * l.qty * (l.type === "S" ? x : l.type === "C" ? Math.max(0, x - l.K) : Math.max(0, l.K - x)), 0);
     let cost = 0;
     for (let i = 0; i <= 60; i++) cost += val(0.2 + 0.6 * i / 60) / 61;
@@ -82,14 +82,14 @@
     return pts.map(([x, v]) => [x, v / m * 0.9]);
   }
 
-  const FAMS = Q ? Q.STRUCTURES.filter((f) => f.id !== "no-position" && NAMES[f.id]) : [];
+  const FAMS = Q.STRUCTURES.filter((f) => f.id !== "no-position" && NAMES[f.id]);
   const FAM = Object.fromEntries(FAMS.map((f) => [f.id, f]));
 
   const st = {
-    t: "", ctx: null, ctxAt: 0, ctxAge: null, ctxErr: null, loading: 0,
+    mode: "ideas", t: "", ctx: null, ctxAt: 0, ctxAge: null, ctxErr: null, loading: 0,
     books: new Map(), bookErr: new Map(), pending: new Set(),
     family: null, custom: false, userFamily: false, expiry: "", back: "", legs: [], urlLegs: null,
-    basis: "fill", vol: 1, dir: 0, setup: null, setupKey: "", res: null, mf: null, why: null, domain: null, drag: null, seq: 0,
+    basis: "fill", vol: 1, dir: 0, setup: null, setupKey: "", res: null, mf: null, why: null, domain: null, drag: null, seq: 0, expNote: null, fell: null,
   };
   const BASES = ["mid", "fill", "natural"];
 
@@ -113,7 +113,7 @@
   function readURL() {
     const q = new URLSearchParams(location.search);
     const t = String(q.get("t") || "").trim().toUpperCase();
-    if (/^[A-Z][A-Z0-9.-]{0,9}$/.test(t)) st.t = t;
+    if (/^[A-Z][A-Z0-9.-]{0,9}$/.test(t)) { st.t = t; st.mode = "build"; }
     const fam = q.get("s");
     if (fam === "custom") { st.custom = true; st.userFamily = true; }
     else if (fam && FAM[fam]) { st.family = fam; st.userFamily = true; }
@@ -132,6 +132,11 @@
   }
 
   function writeURL() {
+    if (st.mode === "ideas") {
+      const next = location.pathname + (night.pinned && night.sel ? "#idea=" + encodeURIComponent(night.sel) : "");
+      if (next !== location.pathname + location.search + location.hash) history.replaceState(null, "", next);
+      return;
+    }
     const q = new URLSearchParams();
     if (st.t) q.set("t", st.t);
     if (st.custom) q.set("s", "custom");
@@ -140,7 +145,7 @@
     if (st.basis !== "fill") q.set("basis", st.basis);
     if (st.legs.length && (st.custom || st.moved)) q.set("legs", st.legs.map((l) => symOf(l) + "@" + (l.side < 0 ? "-" : "") + l.qty).join(","));
     const next = location.pathname + (q.toString() ? "?" + q.toString() : "");
-    if (next !== location.pathname + location.search) history.replaceState(null, "", next);
+    if (next !== location.pathname + location.search + location.hash) history.replaceState(null, "", next);
   }
 
   function messageFor(status, code) {
@@ -148,10 +153,10 @@
     if (code === "invalid_ticker") return "that is not a symbol this route accepts";
     if (code === "invalid_expiry") return "that is not a date this route accepts";
     if (code === "rate_limited") return "too many market data reads in the last minute; try again shortly";
-    if (code === "chain_rate_limited" || status === 429) return "the data provider is rate limiting";
-    if (code === "chain_no_spot") return "the provider returned no usable price for that symbol";
-    if (code === "chain_empty") return "the provider lists no options for that symbol";
-    if (status >= 500) return "the data provider did not answer";
+    if (code === "chain_rate_limited" || status === 429) return "the feed is rate limiting";
+    if (code === "chain_no_spot") return "the feed returned no usable price for that symbol";
+    if (code === "chain_empty") return "the feed lists no options for that symbol";
+    if (status >= 500) return "the feed did not answer";
     return "the request failed (" + status + ")";
   }
 
@@ -197,8 +202,9 @@
       }
       if (st.family && MULTI.has(st.family)) st.back = backFor(st.family, st.expiry);
     }
+    const down = failure();
     paint();
-    ensureBooks();
+    if (!down) ensureBooks();
   }
 
   function expiries() {
@@ -266,7 +272,7 @@
     const need = needed();
     const ready = need.length && need.every((e) => st.books.has(e));
     const key = need.join("|") + "|" + need.map((e) => (st.books.get(e) || {}).generatedAt || "").join("|");
-    if (ready && key !== st.setupKey && Q) {
+    if (ready && key !== st.setupKey) {
       st.setupKey = key;
       const front = st.books.get(need[0]);
       const eng = engineOf(front);
@@ -307,7 +313,7 @@
   function buildLegs() {
     st.legs = [];
     st.moved = false;
-    if (!st.setup || !st.family || !Q) return;
+    if (!st.setup || !st.family) return;
     const variants = Q.DELTA_TARGETS[st.family] || [{}];
     const out = Q.structureLegs(st.setup, st.family, variants[0], st.expiry, MULTI.has(st.family) ? st.back : undefined);
     if (!out || !out.legs) { st.why = { state: "unavailable", keep: true, reason: T("no-legs", { d: F.day(st.expiry), s: NAMES[st.family].toLowerCase() }) }; return; }
@@ -354,7 +360,7 @@
       if (px === null) { bad.push({ l, why: "quote" }); continue; }
       cost += l.side * l.qty * px;
     }
-    if (bad.length || !st.legs.length || !Q) return { bad };
+    if (bad.length || !st.legs.length) return { bad };
     const multi = new Set(st.legs.filter((l) => l.expiry).map((l) => l.expiry)).size > 1;
     if (multi) return { bad, cost, multi };
     const norm = st.legs.map((l) => ({ type: l.type, K: l.K, side: l.side, qty: l.qty }));
@@ -365,7 +371,7 @@
     st.res = null;
     st.why = st.why && st.why.keep ? st.why : null;
     st.mf = st.legs.length ? modelFree() : null;
-    if (!st.legs.length || !st.setup || !Q) return;
+    if (!st.legs.length || !st.setup) return;
     const front = st.legs.filter((l) => l.expiry).map((l) => l.expiry).sort()[0] || st.expiry;
     const fam = st.custom ? { id: "custom", risk: riskOf(st.legs), dir: "neutral" } : null;
     const cand = {
@@ -382,317 +388,408 @@
     }
   }
 
-  const el = {};
+  const night = { state: "wait", body: null, error: "", sel: null, pinned: false, cards: new Map(), hover: 0 };
+  const COARSE = window.matchMedia("(pointer: coarse)"), NARROW = window.matchMedia("(max-width: 899px)");
+  const TB = UI.luxTable || null;
+  const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  const cents = (v) => F.px(v, 2);
+  const cash = (v) => "$" + Math.round(Math.abs(v)).toLocaleString("en-US");
+  const lotMoney = (v) => (Math.abs(v) >= 1e5 ? F.money(Math.abs(v)) : Math.abs(v) < 10 ? "$" + F.px(Math.abs(v), 2) : cash(v));
+  const chance = (v) => (isNum(v) === null ? null : v >= 0.9995 ? ">99.9%" : v > 0 && v < 0.0005 ? "<0.1%" : pct(v, 0));
+  const lower = (id) => (NAMES[id] || "position").toLowerCase();
+  const toneOf = (v) => (isNum(v) === null ? null : v > 0 ? "up" : v < 0 ? "down" : null);
+  const symText = (l) => (l.type === "S" ? "shares" : kf(l.K) + " " + (l.type === "C" ? "call" : "put"));
+  const flagText = (l) => sg(l.side) + (l.qty > 1 ? l.qty + " " : "") + kf(l.K) + " " + (l.type === "C" ? "call" : "put");
+
   function status(text, kind) {
-    if (!statusEl) return;
-    statusEl.textContent = text;
+    if (statusEl.textContent !== text) statusEl.textContent = text;
     if (kind) statusEl.dataset.empty = kind; else delete statusEl.dataset.empty;
   }
+  const words = (node, ...parts) => node.replaceChildren(...parts.filter((p) => p !== null && p !== undefined && p !== ""));
+  const strong = (text, tone) => h("b", { "data-tone": tone || null }, text);
+  const act = (text, onclick, o = {}) => h("button", { type: "button", class: "ui-more", onclick, ...o }, text);
 
-  function paint() {
-    paintHero();
-    paintPick();
-    paintGrid();
-    writeURL();
+  const quantile = (cdf, p, lo, hi) => { let a = lo, b = hi; for (let i = 0; i < 48; i++) { const m = Math.sqrt(a * b); if (cdf(m) < p) a = m; else b = m; } return Math.sqrt(a * b); };
+  const bell = (cdf, lo, hi, n) => {
+    const out = [], r = (hi / lo) ** (1 / n);
+    let x0 = lo, c0 = cdf(lo);
+    for (let i = 0; i < n; i++) { const x1 = i === n - 1 ? hi : x0 * r, c1 = cdf(x1); out.push([(x0 + x1) / 2, Math.max(0, c1 - c0) / (x1 - x0)]); x0 = x1; c0 = c1; }
+    return out;
+  };
+
+  function lawsAt(setup, expiry) {
+    const front = setup && setup.expiries.get(expiry);
+    if (!front) return null;
+    const S = setup.S, law = setup.ctx.lawsOf(front, S).main, q = (x) => Q.riskNeutralCdf(front.slice, x), p = law ? (x) => Q.lawIntervalsProb(law, [[0, x]]) : null;
+    const at = (cdf, a) => quantile(cdf, a, S / 60, S * 60), all = p ? [q, p] : [q];
+    return { q, p, lo: at(q, 0.005), hi: at(q, 0.995), far: [Math.min(...all.map((f) => at(f, 0.0002))), Math.max(...all.map((f) => at(f, 0.9998)))] };
   }
 
-  function paintHero() {
-    const c = st.ctx;
-    const name = st.custom ? NAMES.custom : st.family ? NAMES[st.family] : "";
-    if (titleEl) titleEl.textContent = st.t || "Strategy";
-    if (subEl) subEl.textContent = st.t && name ? name : "";
-    if (input && document.activeElement !== input && st.t) input.value = st.t;
-    if (!pxEl) return;
-    pxEl.replaceChildren();
-    if (!c) {
-      if (!el.about) {
-        el.about = UI.infoButton("the strategy lab", aboutInfo);
-        hero.querySelector(".tl-t").append(el.about);
-      }
-      return;
+  function picture(P, held) {
+    const { setup, res, legs, expiry, S } = P, laws = lawsAt(setup, expiry), ks = legs.filter((l) => l.type !== "S").map((l) => l.K), must = ks.concat(S === null ? [] : [S], P.be || []);
+    let lo = laws ? laws.lo : Math.min(...must) * 0.8, hi = laws ? laws.hi : Math.max(...must) * 1.2;
+    if (held) [lo, hi] = held;
+    else {
+      const pad = (hi - lo) * 0.03;
+      for (const v of must) { lo = Math.min(lo, v - pad); hi = Math.max(hi, v + pad); }
+      lo = Math.max(lo, S === null ? 0 : S * 0.02);
     }
-    const S = isNum(c.spot), prev = isNum(c.prevClose);
-    const live = c.spotSource === "stock-state";
-    pxEl.append(h("span", { class: "tl-spot tl-num" }, F.px(S)));
-    if (S !== null && prev !== null && prev > 0) {
-      const d = S - prev;
-      pxEl.append(UI.capsule(sg(d) + Math.abs(d).toFixed(2) + "  " + F.pct(d / prev, 2, true), { tone: d > 0 ? "up" : d < 0 ? "down" : "flat" }));
-    } else if (S !== null) {
-      const none = UI.capsule(DASH + " no prior close", { tone: "flat", glyph: false });
-      none.title = "Previous close not reported, so no day change is shown";
-      pxEl.append(none);
-    }
-    const src = h("button", {
-      type: "button", class: "tl-src", "aria-haspopup": "dialog", "aria-controls": "fxPop",
-      "aria-label": live ? "Live print" : "Prior close", "data-info": UI.info(contextInfo),
-    }, glyph(live ? "live" : "closed"), h("span", null, live ? ageText() : "Prior close"));
-    pxEl.append(src);
-    const eng = engineOf(st.books.get(st.expiry));
-    if (eng && eng.state && eng.state.state && eng.state.state !== "undetermined") {
-      const dir = eng.state.direction;
-      pxEl.append(UI.tag(cap(eng.state.state) + (dir ? " " + UI.MID + " " + dir : ""), { tone: dir === "bullish" ? "up" : dir === "bearish" ? "down" : null }));
-    }
-    if (!el.about || !el.about.isConnected) {
-      el.about = UI.infoButton("the strategy lab", aboutInfo);
-      hero.querySelector(".tl-t").append(el.about);
-    }
-  }
-  const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
-
-  function ageText() {
-    if (st.ctxAge === null) return "Live";
-    const sec = st.ctxAge + Math.max(0, (Date.now() - st.ctxAt) / 1000);
-    return sec < 45 ? "Now" : sec < 5400 ? Math.round(sec / 60) + "m" : Math.round(sec / 3600) + "h";
-  }
-
-  function contextInfo() {
-    const c = st.ctx || {};
-    const S = isNum(c.spot), beta = isNum(c.beta), idx = c.index && isNum(c.index.spot);
-    const earn = c.earnings;
+    const c = res && res.curves, norm = legs.map((l) => ({ type: l.type, K: l.K, side: l.side, qty: l.qty })), many = new Set(legs.filter((l) => l.expiry).map((l) => l.expiry)).size > 1;
+    let exp = null;
+    if (!many && P.cost !== null) exp = [...new Set([lo, hi, ...ks, ...(P.be || [])])].filter((x) => x >= lo && x <= hi).sort((a, b) => a - b).map((x) => [x, Q.payoffValue(norm, x) * LOT - P.cost]);
+    else if (c) exp = c.x.map((x, i) => [x, c.expiry[i]]);
+    if (!exp || exp.length < 2) return null;
+    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = isNum(P.popP) === null ? P.popQ : P.popP, win = isNum(w) === null ? null : Math.round(w * 100), other = isNum(P.popP) === null || isNum(P.popQ) === null ? "" : NARROW.matches ? ", options " + chance(P.popQ) : "; options say " + chance(P.popQ);
     return {
-      title: st.t + " spot", asOf: c.asOf ? "Session " + F.day(c.asOf) : null,
-      lead: (c.spotSource === "stock-state" ? "The live print" : "The prior daily close") + " " + T("ctx"),
-      facts: [
-        ["Spot", F.px(S) + " " + UI.MID + " " + (c.spotSource === "stock-state" ? "live print" : "prior daily close")],
-        ["Read", st.ctxAge === null ? "age unknown" : ageText() === "Now" ? "moments ago" : ageText() + " ago"],
-        ["Session", c.asOf || DASH],
-        ["Previous close", isNum(c.prevClose) !== null && c.prevClose > 0 ? F.px(c.prevClose) : DASH + " not reported by the data provider, so no day change is shown"],
-        ["Beta", beta === null ? DASH : beta.toFixed(2)],
-        ["Reference index", idx === null || !c.index ? DASH : c.index.symbol + " " + F.px(idx)],
-        ["Next earnings", earn && earn.date ? earn.date + (earn.announceTime ? " " + UI.MID + " " + earn.announceTime : "") : earn && /etf|index/i.test(String(earn.issueType || "")) ? "not applicable " + UI.MID + " " + earn.issueType : DASH],
-      ],
-      notes: [
-        T("ctx-dash"),
-        T("ctx-earn"),
-      ],
+      odds: win === null ? null : { win: chance(w), lose: win === 0 || win === 100 ? chance(1 - w) : 100 - win + "%", winSaid: "in profit" + other, loseSaid: "at a loss, " + (isNum(P.popP) === null ? "market" : "model") + "-implied" },
+      lo, hi, exp, now: c ? c.x.map((x, i) => [x, c.t0[i]]) : null, q: laws ? bell(laws.q, past[0], past[1], 240) : null, p: laws && laws.p ? bell(laws.p, past[0], past[1], 240) : null,
+      spot: S, be: (P.be || []).filter((b) => b >= lo && b <= hi), legs: legs.filter((l) => l.type !== "S").map((l) => ({ K: l.K, text: flagText(l) })),
+      mp: P.maxP, ml: P.maxL, pu: P.pu, lu: P.lu, edit: st.mode === "build",
     };
   }
 
-  function aboutInfo() {
-    const src = $("sgRefusePanel");
-    const node = h("div", { class: "tl-refuse" });
-    if (src) {
-      const dl = src.querySelector("dl");
-      if (dl) node.append(dl.cloneNode(true));
-      for (const p of src.querySelectorAll("p")) node.append(p.cloneNode(true));
+  function setupOf(card, lead) {
+    const e = card.engine, names = new Set(lead.legs.map((l) => l.expiry).filter(Boolean)), rows = (x) => lead.legs.filter((l) => l.expiry === x && l.type !== "S").map((l) => ({ K: l.k, type: l.type, bid: l.bid, ask: l.ask, oi: l.oi, volume: l.vol }));
+    const books = e.expiries.filter((x) => names.has(x.expiry)).map((x) => ({ fit: { ...x, slice: Q.sliceFromSummary(x) }, rows: rows(x.expiry) }));
+    return Q.labSetup({ asOfMs: Date.parse(e.asOf), spot: e.spot, facts: e.facts, state: e.state, pLaw: e.pLaw, levels: e.levels, event: e.event, stale: e.stale, books });
+  }
+
+  function ideaOf(row) {
+    const kept = night.cards.get(row.t), card = kept && kept.card, legs = row.legs.map(([n, type, K, expiry, bid, ask, iv, delta]) => ({ type, K: type === "S" ? null : K, side: Math.sign(n), qty: Math.abs(n), expiry, bid, ask, iv, delta, oi: null }));
+    const P = { kind: "idea", t: row.t, name: NAMES[row.id] || row.id, id: row.id, expiry: row.x, dte: row.dte, S: row.px, legs, cost: row.cost * LOT, maxP: row.mp, maxL: row.ml, pu: row.pu, lu: row.lu, be: row.be, popQ: row.q, popP: row.p, evP: row.ev, band: row.lo === null ? null : [row.lo, row.hi], score: row.score, grade: row.g, why: [], capital: isNum(row.cap) === null ? null : { value: row.cap }, setup: null, res: null, state: kept ? kept.state : "wait", basis: "fill" };
+    if (!card) return P;
+    if (kept.view === undefined) {
+      kept.view = null;
+      const e = card.engine, lead = e && Array.isArray(e.structures) && Array.isArray(e.ideas) ? e.structures.find((x) => x && x.id === e.ideas[0]) : null;
+      if (lead) {
+        try {
+          const setup = setupOf(card, lead), res = Q.priceStructure(setup, { family: lead.family, expiry: lead.expiry, dir: lead.dir, legs: lead.legs.map((l) => ({ type: l.type, K: l.type === "S" ? null : l.k, side: l.side, qty: l.qty, expiry: l.expiry || lead.expiry })) }, { detail: true, curves: true });
+          if (res && Math.abs(res.price.fill - lead.price.fill) < 0.02) kept.view = { setup, res, lead };
+        } catch { kept.view = null; }
+      }
     }
+    const v = kept.view;
+    if (!v) return { ...P, state: "none" };
+    return { ...P, setup: v.setup, res: v.res, evQ: v.lead.ev.q, edge: v.lead.ev.edge, evNat: v.lead.ev.pNatural, greeks: v.lead.greeks, capital: v.lead.capital, grid: v.lead.grid, why: v.lead.gradeWhy || [], price: v.lead.price, tail: v.lead.tail, prob: v.lead.prob, legs: legs.map((l, i) => ({ ...l, oi: v.lead.legs[i] ? v.lead.legs[i].oi : null, model: v.lead.legs[i] ? v.lead.legs[i].model : null })) };
+  }
+
+  function builtOf() {
+    const r = st.res, mf = st.mf && !st.mf.bad.length ? st.mf : null, prof = mf && mf.prof, S = spot(), lot = (v) => (v === null || v === undefined ? null : v * LOT);
+    const price0 = r ? { mid: r.price.mid, natural: r.price.natural, fill: r.price.fill }[st.basis] : mf ? mf.cost : null;
+    const front = st.legs.filter((l) => l.expiry).map((l) => l.expiry).sort()[0] || st.expiry, e = expiries().find((x) => x.expiry === front);
+    const legs = st.legs.map((l, i) => { const q = r ? r.legs[i] : null, row = rowOf(l); return { ...l, bid: q ? q.bid : row ? isNum(row.bid) : null, ask: q ? q.ask : row ? isNum(row.ask) : null, iv: q ? q.iv : null, delta: q ? q.delta : null, oi: q ? q.oi : null, model: q ? q.model : null }; });
     return {
-      title: "Strategy lab",
-      lead: T("about"),
-      node,
+      kind: "build", t: st.t, id: st.custom ? "custom" : st.family, name: st.custom ? "Custom position" : NAMES[st.family] || "Position", expiry: front, dte: e ? e.dte : null, S, legs, cost: isNum(price0) === null ? null : price0 * LOT, basis: st.basis,
+      maxP: r ? r.maxProfit : prof ? lot(prof.maxProfit) : null, maxL: r ? r.maxLoss : prof ? lot(prof.maxLoss) : null, pu: r ? r.profitUnbounded : Boolean(prof && prof.profitUnbounded), lu: r ? r.lossUnbounded : Boolean(prof && prof.lossUnbounded), be: r ? r.breakevens : prof ? prof.breakevens : [],
+      popQ: r ? r.prob.popQ : null, popP: r ? r.prob.popP : null, evP: r ? r.ev.p : null, evQ: r ? r.ev.q : null, edge: r ? r.ev.edge : null, evNat: r ? r.ev.pNatural : null, band: r && r.ev.pBand ? [Math.min(...r.ev.pBand), Math.max(...r.ev.pBand)] : null, score: r ? r.score : null, grade: r ? r.grade : null, why: r ? r.gradeWhy || [] : [],
+      greeks: r ? r.greeks : null, capital: r ? r.capital : null, grid: r ? r.grid : null, price: r ? r.price : null, tail: r ? r.tail : null, prob: r ? r.prob : null, setup: st.setup, res: r, state: "ok",
     };
   }
 
-  function paintPick() {
-    pickHost.hidden = !Q;
-    if (!Q) return;
-    if (!el.pick) {
-      const seg = UI.segmented("Direction", [{ label: "All" }, { label: "Bullish" }, { label: "Bearish" }, { label: "Neutral" }], (i) => { st.dir = i; paintTiles(); }, st.dir);
-      el.tiles = h("div", { class: "tl-strip", role: "radiogroup", "aria-label": "Structure", tabindex: "-1" });
-      el.tileWrap = h("div", { class: "tl-stripw" }, el.tiles);
-      el.exp = h("div", { class: "tl-strip tl-exp", role: "radiogroup", "aria-label": "Expiry" });
-      el.expWrap = h("div", { class: "tl-stripw" }, el.exp);
-      el.pick = h("div", { class: "tl-pick" },
-        h("header", { class: "ui-mod-h" }, h("h2", { class: "ui-mod-t" }, "Structure"), h("span", { class: "ui-mod-sp" }), seg,
-          UI.infoButton("structures", structInfo)),
-        el.tileWrap,
-        el.expRow = h("div", { class: "tl-exprow" }, h("div", { class: "tl-exph" }, h("span", { class: "tl-lbl" }, "Expiry"), UI.infoButton("expiries", expiryInfo, { small: true })), el.expWrap));
-      pickHost.append(el.pick);
-      for (const w of [el.tileWrap, el.expWrap]) {
-        const strip = w.firstChild;
-        const edge = () => {
-          const max = strip.scrollWidth - strip.clientWidth;
-          w.classList.toggle("is-l", strip.scrollLeft > 2);
-          w.classList.toggle("is-r", strip.scrollLeft < max - 2);
-        };
-        const step = (dir) => strip.scrollBy({ left: dir * Math.max(160, strip.clientWidth * 0.8), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        w.append(
-          h("button", { type: "button", class: "tl-nav is-prev", "aria-label": "Scroll " + strip.getAttribute("aria-label").toLowerCase() + " list back", onclick: () => step(-1) }, "\u2039"),
-          h("button", { type: "button", class: "tl-nav is-next", "aria-label": "Scroll " + strip.getAttribute("aria-label").toLowerCase() + " list forward", onclick: () => step(1) }, "\u203a"));
-        strip.addEventListener("scroll", edge, { passive: true });
-        if (window.ResizeObserver) new ResizeObserver(edge).observe(strip);
-        w._edge = edge;
-      }
-    }
-    paintTiles();
-    paintExpiries();
+  const el = { scene: null, table: null, tiles: "", seg: {} };
+  let shown = null;
+
+  function lead(P) {
+    const say = $("sgSay"), facts = $("sgFacts");
+    if (!P || P.cost === null) { facts.replaceChildren(); return; }
+    const pays = P.cost < 0, who = [strong(P.t + " " + (P.kind === "idea" ? lower(P.id) : st.custom ? "position" : lower(P.id)))], ev = isNum(P.evP);
+    if (ev !== null && P.band && P.band[1] - P.band[0] > 1) words(say, ...who, " averages ", strong(whole(ev), toneOf(ev)), " a lot, within ", strong(whole(P.band[0])), " to ", strong(whole(P.band[1])), ".");
+    else if (ev !== null) words(say, ...who, " averages ", strong(whole(ev), toneOf(ev)), " a lot by " + F.day(P.expiry) + ".");
+    else words(say, ...who, pays ? " pays " : " costs ", strong(cash(P.cost)), " a lot at " + (P.basis === "fill" ? "the fill" : P.basis === "mid" ? "the mid" : "the natural price") + ".");
+    const few = NARROW.matches, rows = [
+      [pays ? "Pays you" : "Costs", lotMoney(P.cost), null, "For one lot, at " + (P.basis === "fill" ? "the mid plus a quarter of the spread" : P.basis === "mid" ? "the mid of each leg" : "the ask on buys and the bid on sales")],
+      [few ? "At most" : "Most it makes", P.pu ? "no cap" : P.maxP === null ? DASH : whole(P.maxP), P.pu ? "up" : toneOf(P.maxP), P.pu ? T("payoff-pu") : null],
+      [few ? "At worst" : "Most it loses", P.lu ? "no floor" : P.maxL === null ? DASH : whole(P.maxL), P.lu ? "down" : toneOf(P.maxL), P.lu ? T("payoff-lu") : null],
+      [few ? "Per $1 risked" : "Per dollar at risk", usd(P.score, true), toneOf(P.score), "The average divided by the capital it ties up"],
+      ["Grade", isNum(P.grade) === null ? DASH : P.grade + " of 3", null, P.why.map(gradeText).join(" ")],
+    ];
+    facts.replaceChildren(...rows.map(([k, v, tone, why]) => h("div", { class: "sg-fact", title: why || null }, h("dt", null, k), h("dd", { "data-tone": tone || null }, v))));
   }
 
-  function dirOf(fam) {
-    const state = st.setup ? st.setup.state : null;
-    const d = Q.familyDirection(fam, state);
-    return d === "bull" ? 1 : d === "bear" ? 2 : 3;
+  const LEGEND = (P) => (P.dte === null || P.dte === undefined ? "" : P.dte + (P.dte === 1 ? " day; " : " days; ")) + (isNum(P.popP) === null ? "the curve, what options priced; dashed, its value today" : NARROW.matches ? "a light, one outcome in " + PS.COUNT.few + "; dashed, today" : "a light, one outcome in " + F.int(PS.COUNT.many) + "; the curve, what options priced; dashed, its value today");
+  function reading(q) {
+    const m = $("sgPayM"), text = q ? "at " + F.px(q.x) + " · by " + F.day(shown.expiry) + " " + whole(q.exp) + (q.now === null ? "" : " · today " + whole(q.now)) + (q.above === null ? "" : " · " + chance(q.above) + " end higher") : shown && shown.setup ? LEGEND(shown) : "";
+    if (m.textContent !== text) m.textContent = text;
+    m.classList.toggle("is-read", Boolean(q));
   }
 
-  function enginePicks() {
-    const e = engineOf(st.books.get(st.expiry));
-    if (!e) return new Map();
-    const m = new Map();
-    (e.ideas || []).forEach((id, i) => { const s0 = e.structures.find((x) => x.id === id); if (s0 && !m.has(s0.family)) m.set(s0.family, i + 1); });
-    return m;
+  function hero(P, held) {
+    const box = $("sgPayoff"), d = P ? picture(P, held) : null;
+    $("sgPayT").textContent = P ? "Profit or loss by " + F.day(P.expiry) : "Payoff";
+    if (!el.scene) el.scene = PS.scene(box, { read: reading, scale: (X, W) => { el.X = X; el.W = W; handles(); } });
+    if (!d) { el.X = null; handles(); }
+    el.scene.set(d);
+    box.setAttribute("aria-label", d ? P.t + " " + lower(P.id) + " by " + F.day(P.expiry) + ": " + (P.pu ? "profit has no cap" : "at most " + whole(P.maxP)) + ", " + (P.lu ? "loss has no floor" : "at worst " + whole(P.maxL)) + (P.be.length ? ", breaks even at " + P.be.map(kf).join(" and ") : "") + ". Arrow keys read it price by price." : "No payoff to draw.");
+    reading(null);
+    return d;
   }
 
-  function paintTiles() {
-    const picks = enginePicks();
-    const list = FAMS.filter((f) => !st.dir || dirOf(f) === st.dir);
-    const cur = st.custom ? "custom" : st.family;
-    const keep = el.tiles.scrollLeft;
-    el.tiles.replaceChildren(...list.map((f) => {
-      const on = cur === f.id;
-      const w = f.window ? f.window.min + "–" + f.window.max + "d" : "";
-      const b = h("button", {
-        type: "button", class: "tl-tile" + (on ? " is-on" : ""), role: "radio", "aria-checked": String(on), "data-family": f.id,
-        "aria-label": NAMES[f.id] + ", " + f.legs + (f.legs === 1 ? " leg" : " legs") + ", " + w + (f.risk === "undefined" ? ", uncovered" : "") + (picks.has(f.id) ? ", engine pick " + picks.get(f.id) : ""),
-        tabindex: on || (!cur && f === list[0]) ? "0" : "-1",
-        onclick: () => choose(f.id),
-      },
-      C.payoff(null, { shape: sketch(f.id) }),
-      h("span", { class: "tl-tile-n" }, NAMES[f.id]),
-      h("span", { class: "tl-tile-m" }, f.legs + (f.legs === 1 ? " leg" : " legs") + "  " + w),
-      picks.has(f.id) ? h("span", { class: "tl-pickdot", "aria-hidden": "true" }, String(picks.get(f.id))) : null,
-      f.risk === "undefined" ? h("span", { class: "tl-risk", title: "Uncovered: a sold option no other leg covers", "aria-hidden": "true" }, glyph("uncovered")) : null);
-      b.addEventListener("keydown", (e) => roving(e, el.tiles));
-      return b;
+  const SPOTS = [0, 1, 2, 3, 4, 5, 6], SPOTS_FEW = [0, 1, 3, 5, 6], SD = ["2 sd down", "1 sd down", "half an sd down", "the price now", "half an sd up", "1 sd up", "2 sd up"];
+  function heat(P) {
+    const g = P.grid;
+    if (!g || !Array.isArray(g.pnl)) return null;
+    const cols = (NARROW.matches ? SPOTS_FEW : SPOTS).filter((i) => i < g.spot.length), vi = Math.min(g.vol.length - 1, st.vol), last = g.days.length - 1;
+    const top = Math.max(1, ...cols.flatMap((i) => g.days.map((d, j) => Math.abs(g.pnl[i][vi][j] || 0)))), px = (v) => (v >= 1000 ? Math.round(v).toLocaleString("en-US") : v >= 100 ? v.toFixed(0) : v.toFixed(2));
+    return h("table", { class: "sg-heat" }, h("caption", { class: "visually-hidden" }, "Profit or loss a lot by price and day, volatility " + ["five points lower", "unchanged", "five points higher"][vi]),
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Day")), cols.map((i) => h("th", { scope: "col", title: SD[i], class: i === 3 ? "is-now" : null }, px(g.spot[i]))))),
+      h("tbody", null, g.days.map((d, j) => h("tr", null, h("th", { scope: "row" }, j === 0 ? "Now" : j === last ? F.day(P.expiry) : d + "d"), cols.map((i) => {
+        const v = g.pnl[i][vi][j];
+        return h("td", { "data-tone": toneOf(v), class: i === 3 && j === 0 && g.vol[vi] === 0 ? "is-here" : null, style: { "--a": (0.05 + 0.3 * Math.sqrt(Math.abs(v || 0) / top)).toFixed(3) } }, isNum(v) === null ? DASH : Math.abs(v) >= 1e4 ? F.money(v, true) : whole(v));
+      })))));
+  }
+
+  const cell = (k, v, tone, why) => h("div", { class: "lx-cell sg-g", title: why || null }, h("span", null, k), h("b", { "data-tone": tone || null }, v));
+  function greeks(P) {
+    const g = P.greeks;
+    if (!g) return null;
+    const sh = P.S ? g.delta$ / P.S : null, c = P.capital;
+    return h("div", { class: "sg-greeks" },
+      cell("Delta", sh === null ? DASH : sg(sh) + Math.abs(sh).toFixed(Math.abs(sh) < 10 ? 1 : 0) + " sh", null, "It moves like this many shares"),
+      cell("Gamma", gusd(g.gamma$1pct), null, "Change in dollar delta for a 1% move"),
+      cell("Vega", gusd(g.vegaPt), toneOf(g.vegaPt), "For one volatility point up"),
+      cell("Theta", gusd(g.thetaDay), toneOf(g.thetaDay), "For one day passing"),
+      cell("Capital", c && isNum(c.value) !== null ? lotMoney(c.value) : DASH, null, c && c.kind === "reg-t" ? "The exchange minimum formula, not the most it can lose" : c && c.kind === "stock" ? "With the shares it carries" : "The most it can lose"));
+  }
+
+  function legsRead(P) {
+    return h("table", { class: "sg-legs" }, h("caption", { class: "visually-hidden" }, "Legs of the position"),
+      h("thead", null, h("tr", null, ["Leg", "Bid", "Ask", "IV", "Delta", "OI"].map((t, i) => h("th", { scope: "col", class: i ? null : "is-l" }, t)))),
+      h("tbody", null, P.legs.map((l) => h("tr", null, h("th", { scope: "row", class: "is-l" }, h("b", { "data-tone": toneOf(l.side) }, l.side > 0 ? "Buy" : "Sell"), " " + (l.type === "S" ? l.qty * LOT + " shares" : l.qty + " × " + F.day(l.expiry) + " " + symText(l))),
+        [l.type === "S" ? cents(P.S) : isNum(l.bid) === null ? DASH : cents(l.bid), l.type === "S" ? cents(P.S) : isNum(l.ask) === null ? DASH : cents(l.ask), isNum(l.iv) === null ? DASH : pct(l.iv, 1), isNum(l.delta) === null ? DASH : sg(l.delta * l.side) + Math.abs(l.delta).toFixed(2), isNum(l.oi) === null ? DASH : F.compact ? F.compact(l.oi) : F.int(l.oi)].map((v) => h("td", null, v))))));
+  }
+
+  function legsEdit(P) {
+    return h("div", { class: "sg-edit", role: "list", "aria-label": "Legs" }, P.legs.map((l, i) => {
+      const what = legName(l), ks = l.type === "S" ? [] : strikesFor(l), j = ks.indexOf(l.K), step = (d) => { const k = ks[Math.max(0, Math.min(ks.length - 1, j + d))]; st.domain = null; if (k !== undefined && setStrike(i, k)) UI.announce(legName(st.legs[i]) + " strike " + kf(k)); };
+      return h("div", { class: "sg-leg", role: "listitem", "data-leg": String(i) },
+        h("button", { type: "button", class: "sg-side", "data-tone": toneOf(l.side), "aria-label": (l.side > 0 ? "Buy" : "Sell") + ": " + what + ", switch to " + (l.side > 0 ? "sell" : "buy"), onclick: () => flip(i) }, l.side > 0 ? "Buy" : "Sell"),
+        h("span", { class: "sg-step" }, h("button", { type: "button", "aria-label": "One fewer of " + what, onclick: () => bump(i, -1) }, MINUS), h("b", null, String(l.type === "S" ? l.qty * LOT : l.qty)), h("button", { type: "button", "aria-label": "One more of " + what, onclick: () => bump(i, 1) }, "+")),
+        l.type === "S" ? h("span", { class: "sg-strike" }, h("b", null, "shares")) : h("span", { class: "sg-step sg-strike" }, h("button", { type: "button", "aria-label": "Next strike down for " + what, disabled: j <= 0, onclick: () => step(-1) }, "‹"), h("b", null, kf(l.K)), h("button", { type: "button", "aria-label": "Next strike up for " + what, disabled: j < 0 || j >= ks.length - 1, onclick: () => step(1) }, "›")),
+        h("span", { class: "sg-kind" }, l.type === "S" ? "at " + cents(P.S) : (l.type === "C" ? "call" : "put") + ", " + F.day(l.expiry)),
+        h("span", { class: "sg-q", title: "Bid and ask" }, l.type === "S" ? "" : (isNum(l.bid) === null ? DASH : cents(l.bid)) + " × " + (isNum(l.ask) === null ? DASH : cents(l.ask))),
+        h("span", { class: "sg-iv", title: "Implied volatility on the fitted smile" }, isNum(l.iv) === null || l.type === "S" ? "" : pct(l.iv, 1)),
+        h("span", { class: "sg-d", title: "Delta a share, signed by side" }, isNum(l.delta) === null ? "" : sg(l.delta * l.side) + Math.abs(l.delta).toFixed(2)),
+        h("button", { type: "button", class: "sg-x", "aria-label": "Remove " + what, onclick: () => removeLeg(i) }, "×"));
     }));
-    if (st.custom) {
-      const n = st.legs.length + (st.legs.length === 1 ? " leg" : " legs"), unc = riskOf(st.legs) === "undefined";
-      const b = h("button", { type: "button", class: "tl-tile is-on", role: "radio", "aria-checked": "true", "aria-label": "Custom, " + n + (unc ? ", uncovered" : ""), "data-family": "custom", tabindex: "0" },
-        C.payoff(null, { shape: customShape() }), h("span", { class: "tl-tile-n" }, "Custom"), h("span", { class: "tl-tile-m" }, n),
-        unc ? h("span", { class: "tl-risk", title: "Uncovered: a sold option no other leg covers", "aria-hidden": "true" }, glyph("uncovered")) : null);
-      el.tiles.prepend(b);
-    }
-    el.tiles.scrollLeft = keep;
-    const on = el.tiles.querySelector(".is-on");
-    if (on && st.tileShown !== on.dataset.family) {
-      st.tileShown = on.dataset.family;
-      requestAnimationFrame(() => centre(el.tiles));
-    }
-    if (el.tileWrap._edge) requestAnimationFrame(el.tileWrap._edge);
   }
 
-  function centre(strip) {
-    const on = strip.querySelector(".is-on");
-    if (on) strip.scrollLeft = Math.max(0, on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2);
+  function engineState() {
+    if (st.why) return st.why;
+    const l0 = st.legs.find((l) => l.expiry), book = st.books.get(l0 ? l0.expiry : st.expiry), e = book && book.engine;
+    if (!e) return { state: "unavailable", reason: "The book came back without its smile." };
+    if (e.status !== "ok") return { state: "unavailable", reason: cap(e.reason || "the engine did not price this expiry") + "." };
+    if (!engineOf(book)) return { state: "withheld", reason: T("no-fit") };
+    if (!st.legs.length) return { state: "quiet", reason: "Pick a structure, or add a leg." };
+    if (st.mf && st.mf.bad.length) return badState(st.mf.bad);
+    if (!st.res) return { state: "withheld", reason: "The engine could not price this position." };
+    return { state: "ok", reason: null };
   }
 
-  function customShape() {
-    const mf = st.mf;
-    if (!mf || !mf.prof || !mf.norm) return null;
-    const ks = mf.norm.filter((l) => l.type !== "S").map((l) => l.K);
-    if (!ks.length) return null;
-    const lo = Math.min(...ks) * 0.85, hi = Math.max(...ks) * 1.15;
-    const xs = [lo, ...ks, hi].sort((a, b) => a - b);
-    const v = xs.map((x) => Q.payoffValue(mf.norm, x) - mf.cost);
-    const m = Math.max(...v.map(Math.abs)) || 1;
-    return xs.map((x, i) => [(x - lo) / (hi - lo), v[i] / m * 0.9]);
+  function badState(bad) {
+    const which = (k) => bad.filter((b) => b.why === k).map((b) => legName(b.l)).join("; ");
+    if (bad.some((b) => b.why === "unreadable")) return { state: "unavailable", reason: "The book for " + which("unreadable") + " " + T("bad-read") };
+    if (bad.some((b) => b.why === "gone")) return { state: "withheld", reason: which("gone") + " " + T("bad-gone") };
+    if (bad.some((b) => b.why === "quote")) return { state: "withheld", reason: which("quote") + " has no " + (st.basis === "natural" ? "quote on the side it would trade at" : "two-sided quote, so it has no mid") + ". " + T("bad-quote") };
+    if (bad.some((b) => b.why === "spot")) return { state: "unavailable", reason: "The share leg needs a price, and none was read." };
+    return { state: "pending", reason: "Reading the book that prices " + which("pending") + "." };
+  }
+
+  function position(P, note) {
+    const body = $("sgPosB"), build = P && P.kind === "build", keep = document.activeElement && body.contains(document.activeElement) ? [document.activeElement.closest("[data-leg]"), document.activeElement.getAttribute("aria-label"), [...body.querySelectorAll("button")].indexOf(document.activeElement)] : null;
+    $("sgPosM").textContent = P && P.S !== null ? P.t + " " + cents(P.S) + ", a lot is 100 shares" : "";
+    $("sgBasisC").hidden = !build;
+    if (!P) { body.replaceChildren(h("p", { class: "sg-none" }, note || "")); return; }
+    const table = heat(P), out = [build ? legsEdit(P) : legsRead(P)];
+    if (build) out.push(h("div", { class: "sg-under" }, act("Add a leg", addLeg, { id: "sgAdd" }), P.price ? h("span", { class: "sg-px4" }, [["Mid", "mid"], ["Fill", "fill"], ["Natural", "natural"], ["Model", "model"]].map(([k, v]) => h("span", { class: "lx-pair", "data-on": st.basis === v ? "1" : null }, k + " ", h("b", null, isNum(P.price[v]) === null ? DASH : lotMoney(P.price[v] * LOT))))) : null));
+    if (table) out.push(h("div", { class: "sg-heat-h" }, h("span", null, "Profit or loss by price and day"), el.seg.vol), table);
+    const g = greeks(P);
+    if (g) out.push(g);
+    if (g && !NARROW.matches) { const t = turning(P); out.push(extra(P)); if (t) out.push(h("div", { class: "sg-extra" }, t[1])); }
+    if (P.why && P.why.length) out.push(h("p", { class: "sg-why" }, h("b", null, "Grade " + P.grade + "."), " " + P.why.slice(0, 2).map(gradeText).join(" ")));
+    if (note) out.push(h("p", { class: "sg-why" }, note));
+    body.replaceChildren(...out);
+    body.classList.toggle("is-many", P.legs.length > 2);
+    trim(body);
+    if (keep) { const all = [...body.querySelectorAll("button")], b = all.find((x) => x.getAttribute("aria-label") === keep[1]) || all[Math.min(keep[2], all.length - 1)]; if (b) b.focus({ preventScroll: true }); }
+  }
+
+  function trim(body) {
+    for (const n of body.children) n.hidden = false;
+    body.classList.remove("is-tight", "is-least");
+    if (NARROW.matches) return;
+    const over = () => body.scrollHeight > body.clientHeight + 1, order = [".sg-extra", ".sg-why", ".sg-greeks"].flatMap((q) => [...body.querySelectorAll(q)].reverse());
+    for (const n of order) { if (!over()) return; n.hidden = true; }
+    if (over()) body.classList.add("is-tight");
+    if (over()) body.classList.add("is-least");
+  }
+
+  function metas() {
+    for (const m of root.querySelectorAll(".ui-mod-h > .lx-meta")) { m.classList.remove("is-cut"); if (m.scrollWidth > m.clientWidth + 1) m.classList.add("is-cut"); }
+  }
+
+  function extra(P) {
+    const p = P.prob || {}, some = (v, f) => (isNum(v) === null ? DASH : f(v)), money = (v) => some(v, whole);
+    return h("div", { class: "sg-extra" }, pairs([
+      ["Average, options' own odds", money(P.evQ), toneOf(P.evQ)], ["Average at the natural price", money(P.evNat), toneOf(P.evNat)],
+      ["Mean of the worst 5%", P.tail ? money(P.tail.cvar5P) : DASH, P.tail ? toneOf(P.tail.cvar5P) : null], ["Spread from mid to natural", P.price && isNum(P.price.natural) !== null && isNum(P.price.mid) !== null ? lotMoney((P.price.natural - P.price.mid) * LOT) : DASH],
+      ["Reaches its most, model", P.pu ? "no cap" : some(p.pMaxProfitP, (v) => pct(v, 1))], ["Reaches its worst, model", P.lu ? "no floor" : some(p.pMaxLossP, (v) => pct(v, 1))],
+    ]));
+  }
+
+  function bandCell(top) {
+    return {
+      k: "band", t: "Per dollar at risk", said: "The average for each dollar at risk, and how far it moves between the models tried", min: 112, w: "minmax(112px, 1.1fr)", by: (r) => isNum(r.score),
+      f(n, r, c) {
+        const at = (v) => (v === null || !r.cap ? null : v / r.cap), v = isNum(r.score), lo = at(r.lo), hi = at(r.hi), m = top();
+        if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
+        TB.put(n.lxS, v === null ? null : usd(v, true), toneOf(v));
+        TB.why(n, lo === null ? "No spread between models is stored" : "Between " + usd(lo, true) + " and " + usd(hi, true) + " across the models tried");
+        const w = Math.max(40, c.w - 52), y = Math.round(c.h / 2) + 0.5, X = (q) => 2 + ((q - m[0]) / (m[1] - m[0])) * (w - 4);
+        TB.box(n, w, c.h, [w, c.h, v, lo, hi, m].join("|"), (svg) => {
+          s("path", { class: "lx-rule-l", d: `M0 ${y}H${w}M${Math.round(X(0)) + 0.5} ${y - 4}V${y + 4}` }, svg);
+          if (v === null) return;
+          if (lo !== null) s("path", { d: `M${L.f1(X(lo))} ${y}H${L.f1(X(hi))}`, stroke: L.hue(toneOf(v) || "white"), "stroke-width": 5, "stroke-opacity": 0.3, "stroke-linecap": "round", fill: "none" }, svg);
+          L.point(svg, X(v), y, { tone: toneOf(v) || "white", r: 2.2, k: 0.8 });
+        });
+      },
+    };
+  }
+
+  function shapeOf(r) {
+    if (r.end) return r.end;
+    const legs = r.legs.map(([n, type, K]) => ({ type, K, side: Math.sign(n), qty: Math.abs(n) })), ks = legs.filter((l) => l.type !== "S").map((l) => l.K), iv = Math.max(...r.legs.map((l) => l[6] || 0.3)), sd = iv * Math.sqrt(Math.max(1, r.dte) / 365);
+    const lo = Math.min(r.px * Math.exp(-2.4 * sd), ...ks.map((k) => k * 0.97)), hi = Math.max(r.px * Math.exp(2.4 * sd), ...ks.map((k) => k * 1.03));
+    return [...new Set([lo, ...ks, ...r.be.filter((b) => b > lo && b < hi), hi])].sort((a, b) => a - b).map((x) => [x, Q.payoffValue(legs, x) * LOT - r.cost * LOT]);
+  }
+
+  function ideaCols() {
+    const { cell: c, put, why } = TB, rows = night.body.rows, all = rows.flatMap((r) => (r.cap ? [r.lo, r.ev, r.hi].filter((v) => v !== null).map((v) => v / r.cap) : [])), top = [Math.min(0, ...all), Math.max(0.05, ...all)];
+    return [
+      c.name({ min: 136, fr: 1.8 }),
+      { k: "st", t: "Structure", l: true, min: 102, w: "minmax(102px, 0.7fr)", p: 3, by: (r) => NAMES[r.id] || r.id, first: "asc", f: (n, r) => put(n, NAMES[r.id] || r.id) },
+      { k: "po", t: "Payoff", min: 72, w: "minmax(72px, 0.8fr)", p: 2, f: (n, r, q) => TB.box(n, q.w, q.h, [q.w, q.h, r.t].join("|"), (svg, box) => PS.mini(svg, shapeOf(r), q.w, q.h, { spot: r.px, pu: r.pu, lu: r.lu })) },
+      { k: "x", t: "Expires", min: 48, p: 6, by: (r) => r.dte, first: "asc", f: (n, r) => { put(n, F.day(r.x)); why(n, r.dte + " days"); } },
+      { k: "c", t: "Costs", min: 64, p: 5, by: (r) => r.cost, first: "asc", f: (n, r) => { put(n, r.cost < 0 ? "pays " + lotMoney(r.cost * LOT) : lotMoney(r.cost * LOT)); why(n, "For one lot, at the fill"); } },
+      { k: "p", t: "In profit", min: 48, p: 4, by: (r) => (r.p === null ? r.q : r.p), f: (n, r) => { put(n, chance(r.p === null ? r.q : r.p)); why(n, (r.p === null ? "No model is published. " : "The model says " + chance(r.p) + "; ") + "options price " + chance(r.q) + "."); } },
+      { k: "ev", t: "Average", min: 56, p: 1, by: (r) => r.ev, f: (n, r) => put(n, r.ev === null ? null : whole(r.ev), toneOf(r.ev)) },
+      bandCell(() => top),
+      { k: "g", t: "Grade", min: 40, p: 7, by: (r) => r.g, f: (n, r) => put(n, r.g === null ? null : r.g + " of 3") },
+    ];
+  }
+  const ideaSaid = (r) => r.t + " " + lower(r.id) + ", expires " + F.day(r.x) + ", averages " + (r.ev === null ? "nothing stated" : whole(r.ev)) + " a lot, ends in profit " + (chance(r.p) || chance(r.q)) + " of the time.";
+
+  function tile(o) {
+    const pic = h("span", { class: "sg-tp" }), b = h("button", { type: "button", class: "sg-tile", role: "radio", "aria-checked": String(o.on), "aria-label": o.said, "data-key": o.key, "data-family": o.family || null, tabindex: o.on ? "0" : "-1", title: o.title || null, onclick: o.pick }, pic, h("b", null, o.name, o.rank ? h("i", { title: "The engine's own rank on this expiry" }, String(o.rank)) : null), h("small", { "data-tone": o.tone || null }, o.small));
+    b.addEventListener("keydown", (e) => roving(e, b.parentNode));
+    return { b, draw: () => { const w = pic.clientWidth, hh = pic.clientHeight; if (w > 8 && hh > 8) { const svg = L.svgIn(pic, w, hh, ""); PS.mini(svg, o.pts, w, hh, o.shape || {}); } } };
+  }
+
+  function tiles(list, sig) {
+    const box = $("sgTiles"), key = [sig, box.clientWidth, box.clientHeight].join("|");
+    if (el.tiles === key) return;
+    el.tiles = key;
+    const at = box.scrollLeft, had = box.contains(document.activeElement) ? document.activeElement.dataset.key : null, wide = window.matchMedia("(min-width: 2000px)").matches ? 172 : 116, high = (box.clientHeight + 4) / Math.ceil(list.length / Math.max(1, Math.floor((box.clientWidth + 4) / wide))) - 4;
+    box.classList.toggle("is-strip", !NARROW.matches && high < 46);
+    box.classList.toggle("is-low", !NARROW.matches && high >= 46 && high < 64);
+    const made = list.map(tile);
+    if (!list.some((o) => o.on) && made[0]) made[0].b.tabIndex = 0;
+    box.replaceChildren(...made.map((q) => q.b));
+    for (const q of made) q.draw();
+    box.scrollLeft = at;
+    const on = box.querySelector('[aria-checked="true"]'), back = had && ((made.find((q) => q.b.dataset.key === had) || {}).b || on);
+    if (on && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, on.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2);
+    if (back) back.focus({ preventScroll: true });
   }
 
   function roving(e, box) {
-    const items = [...box.querySelectorAll("[role=radio]")];
-    const i = items.indexOf(e.currentTarget);
-    let j = -1;
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") j = Math.min(items.length - 1, i + 1);
-    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = Math.max(0, i - 1);
-    else if (e.key === "Home") j = 0;
-    else if (e.key === "End") j = items.length - 1;
-    if (j < 0) return;
+    const items = [...box.querySelectorAll("[role=radio]")], i = items.indexOf(e.currentTarget), wide = Math.max(1, items.findIndex((x) => x.offsetTop > items[0].offsetTop));
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + (wide > 1 ? wide : 1), ArrowUp: i - (wide > 1 ? wide : 1), Home: 0, End: items.length - 1 }[e.key];
+    if (to === undefined) return;
     e.preventDefault();
-    items[j].focus();
-    items[j].click();
+    const b = items[Math.max(0, Math.min(items.length - 1, to))];
+    b.focus();
+    b.click();
   }
 
-  function structInfo() {
-    const f = st.custom ? null : FAM[st.family];
-    const picks = enginePicks();
-    return {
-      title: "Structures",
-      lead: T("struct"),
-      facts: f ? [["Selected", NAMES[f.id]], ["Window", f.window ? f.window.min + " to " + f.window.max + " days, aiming at " + f.window.target : DASH],
-        ["Risk", f.risk === "undefined" ? "Uncovered" : f.risk === "stock" ? "Carries the stock" : "Defined"], ["Premium", cap(f.premium)]] : [],
-      sections: [
-        { title: "Engine picks", lines: [picks.size ? T("struct-picks") : T("struct-nopick")] },
-        { title: "Uncovered", lines: [T("struct-risk")] },
-      ],
-    };
-  }
-
-  function expiryInfo() {
-    const list = expiries();
-    const c = st.ctx || {};
-    const sel = list.find((e) => e.expiry === st.expiry);
-    const book = st.books.get(st.expiry);
-    const lines = [];
-    if (book) {
-      const rows = (book.calls || []).length + (book.puts || []).length;
-      const quotable = (book.calls || []).concat(book.puts || []).filter((r) => isNum(r.bid) > 0 && isNum(r.ask) >= isNum(r.bid)).length;
-      lines.push(T("exp-q", { n: quotable, m: rows, d: F.day(st.expiry) }));
-      if (book.callsTruncated || book.putsTruncated) {
-        const which = book.callsTruncated && book.putsTruncated ? "Both sides" : book.callsTruncated ? "The call side" : "The put side";
-        lines.push(T("exp-cut", { w: which, n: book.pageSize, p: book.pagesPerType }));
-      }
-      const off = isNum(book.offExpiry);
-      if (off) lines.push(off + " row" + (off === 1 ? "" : "s") + " " + T("exp-off"));
-      if (book.ivBasis) lines.push("Implied volatility units, resolved once for the whole expiry: " + book.ivBasis + ".");
+  function pickIdeas() {
+    const rows = night.body.rows;
+    $("sgPickT").textContent = "Tonight's ideas";
+    $("sgPickM").textContent = NARROW.matches ? "best first" : night.body.rule;
+    $("sgExp").hidden = true;
+    $("sgDirC").hidden = true;
+    const strip = NARROW.matches;
+    $("sgList").hidden = strip;
+    $("sgTiles").hidden = !strip;
+    if (strip) {
+      tiles(rows.map((r) => ({ key: r.t, on: r.t === night.sel, name: r.t, small: r.ev === null ? DASH : whole(r.ev), tone: toneOf(r.ev), said: ideaSaid(r), pts: shapeOf(r), shape: { spot: r.px, pu: r.pu, lu: r.lu }, pick: () => pickIdea(r.t) })), "night" + night.sel);
+      return;
     }
-    return {
-      title: "Expiries", asOf: c.asOf ? "Session " + F.day(c.asOf) : null,
-      lead: T("exp"),
-      facts: [["Selected", sel ? F.day(sel.expiry) + " " + UI.MID + " " + sel.dte + "d" + (isNum(sel.chains) !== null ? " " + UI.MID + " " + sel.chains + " listed" : "") : DASH],
-        ["Listed", list.length + (list.length === 1 ? " expiry" : " expiries")]],
-      sections: [{ title: "This book", lines }],
-      notes: [c.expirySource === "exposure" ? T("exp-oi") : null],
-    };
+    if (!TB) return;
+    if (!el.table) el.table = TB.table($("sgList"), { fit: (n, all) => { const b = $("sgAll"); b.hidden = n >= all; b.textContent = "All " + all; }, label: "Tonight's ideas, by the stated rule", cols: ideaCols, key: (r) => r.t, said: ideaSaid, on: (r) => r.t === night.sel, sorts: true, pick: (r) => pickIdea(r.t), peek: (r) => { clearTimeout(night.hover); if (r) night.hover = setTimeout(() => loadCard(r.t), 140); }, fill: [24, 34] });
+    el.table.set(rows);
   }
 
-  function paintExpiries() {
-    const list = expiries();
-    const none = !list.length && st.ctx && st.ctx.expiryStatus === "quiet";
-    el.expRow.hidden = !list.length && !none;
-    if (el.expNote) el.expNote.remove();
-    el.expNote = st.expNote ? el.pick.appendChild(h("p", { class: "tl-lbl tl-exph tl-exn" }, st.expNote)) : null;
-    if (!list.length) { el.exp.replaceChildren(...(none ? [h("span", { class: "tl-lbl" }, "None listed. Try another symbol.")] : [])); return; }
-    const fam = !st.custom && st.family ? FAM[st.family] : null;
-    const w = fam && fam.window;
-    const maxN = Math.max(1, ...list.map((e) => isNum(e.chains) || 0));
-    const keep = el.exp.scrollLeft;
-    el.exp.replaceChildren(...list.map((e) => {
-      const on = e.expiry === st.expiry, back = e.expiry === st.back && fam && MULTI.has(fam.id);
-      const inWin = w && e.dte !== null && e.dte >= w.min && e.dte <= w.max;
-      const n = isNum(e.chains);
-      const b = h("button", {
-        type: "button", class: "tl-chip" + (on ? " is-on" : "") + (back ? " is-back" : "") + (inWin ? " is-win" : ""),
-        role: "radio", "aria-checked": String(on), tabindex: on ? "0" : "-1", "data-expiry": e.expiry,
-        "aria-label": F.day(e.expiry) + ", " + (e.dte === null ? "" : e.dte + " days") + (n === null ? "" : ", " + n + " listed") + (back ? ", back month" : ""),
-        title: e.expiry + (e.dte === null ? "" : " " + UI.MID + " " + e.dte + "d") + (n === null ? "" : " " + UI.MID + " " + n + " listed"),
-        onclick: () => setExpiry(e.expiry),
-      },
-      h("b", null, F.day(e.expiry)), h("span", null, e.dte === null ? DASH : e.dte + "d"),
-      h("i", { class: "tl-chip-n", style: { "--n": n === null ? "0" : String(Math.max(0.06, Math.sqrt(n / maxN))) }, "aria-hidden": "true" }));
-      b.addEventListener("keydown", (ev) => roving(ev, el.exp));
+  function allIdeas() {
+    const rows = night.body.rows, host = h("div", { class: "sg-all tl-scroll" }), dlg = sheet("Tonight's ideas, " + rows.length, [host], true);
+    TB.table(host, { label: "Every idea tonight, by the stated rule", cols: ideaCols, key: (r) => r.t, said: ideaSaid, on: (r) => r.t === night.sel, sorts: true, scroll: true, pick: (r) => { dlg.close(); pickIdea(r.t); } }).set(rows);
+  }
+
+  function enginePicks() {
+    const e = engineOf(st.books.get(st.expiry)), m = new Map();
+    if (e) (e.ideas || []).forEach((id, i) => { const s0 = e.structures.find((x) => x.id === id); if (s0 && !m.has(s0.family)) m.set(s0.family, i + 1); });
+    return m;
+  }
+  const dirOf = (fam) => ({ bull: 1, bear: 2 }[Q.familyDirection(fam, st.setup ? st.setup.state : null)] || 3);
+
+  function customShape() {
+    const mf = st.mf, ks = mf && mf.prof && mf.norm ? mf.norm.filter((l) => l.type !== "S").map((l) => l.K) : [];
+    if (!ks.length) return [[0, 0], [1, 0]];
+    const lo = Math.min(...ks) * 0.85, hi = Math.max(...ks) * 1.15;
+    return [lo, ...ks, hi].sort((a, b) => a - b).map((x) => [x, Q.payoffValue(mf.norm, x) - mf.cost]);
+  }
+
+  function pickBuild() {
+    const picks = enginePicks(), list = FAMS.filter((f) => !st.dir || dirOf(f) === st.dir), cur = st.custom ? "custom" : st.family;
+    $("sgAll").hidden = true;
+    $("sgPickT").textContent = "Structure";
+    $("sgPickM").textContent = picks.size && !NARROW.matches ? "a number is the engine's rank on this expiry" : "";
+    $("sgDirC").hidden = false;
+    $("sgList").hidden = true;
+    $("sgTiles").hidden = false;
+    const made = list.map((f) => ({
+      key: f.id, family: f.id, on: cur === f.id, name: NAMES[f.id], rank: picks.get(f.id) || 0, small: f.legs + (f.legs === 1 ? " leg" : " legs") + (f.window ? ", " + f.window.min + " to " + f.window.max + "d" : ""), title: f.risk === "undefined" ? "Uncovered: a sold option no other leg covers" : null,
+      said: NAMES[f.id] + ", " + f.legs + (f.legs === 1 ? " leg" : " legs") + (f.window ? ", " + f.window.min + " to " + f.window.max + " days" : "") + (f.risk === "undefined" ? ", uncovered" : "") + (picks.has(f.id) ? ", engine pick " + picks.get(f.id) : ""), pts: sketch(f.id), pick: () => choose(f.id),
+    }));
+    if (st.custom) made.unshift({ key: "custom", family: "custom", on: true, name: "Custom", small: st.legs.length + (st.legs.length === 1 ? " leg" : " legs"), said: "Custom, " + st.legs.length + " legs" + (riskOf(st.legs) === "undefined" ? ", uncovered" : ""), pts: customShape(), pick: () => {} });
+    tiles(made, ["build", cur, st.dir, [...picks].join(), st.custom ? JSON.stringify(st.legs) : ""].join("|"));
+    expiryRow();
+  }
+
+  function expiryRow() {
+    const box = $("sgExp"), list = expiries(), fam = !st.custom && st.family ? FAM[st.family] : null, w = fam && fam.window, sig = [st.t, st.expiry, st.back, st.family, st.custom, list.length].join("|");
+    box.hidden = !list.length;
+    if (!list.length || box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    const at = box.scrollLeft, had = box.contains(document.activeElement);
+    box.replaceChildren(...list.map((e) => {
+      const on = e.expiry === st.expiry, back = e.expiry === st.back && fam && MULTI.has(fam.id), inside = w && e.dte !== null && e.dte >= w.min && e.dte <= w.max, n = isNum(e.chains);
+      const b = h("button", { type: "button", class: "sg-day" + (inside ? " is-in" : "") + (back ? " is-back" : ""), role: "radio", "aria-checked": String(on), tabindex: on ? "0" : "-1", "data-expiry": e.expiry, "aria-label": F.day(e.expiry) + (e.dte === null ? "" : ", " + e.dte + " days") + (n === null ? "" : ", " + n + " listed") + (back ? ", back month" : ""), title: n === null ? null : n + " contracts listed", onclick: () => setExpiry(e.expiry) }, h("b", null, F.day(e.expiry)), h("span", null, e.dte === null ? DASH : e.dte + "d"));
+      b.addEventListener("keydown", (ev) => roving(ev, box));
       return b;
     }));
-    el.exp.scrollLeft = keep;
-    if (!st.expShown && st.expiry) {
-      st.expShown = true;
-      requestAnimationFrame(() => centre(el.exp));
-    }
-    if (el.expWrap._edge) requestAnimationFrame(el.expWrap._edge);
+    box.scrollLeft = at;
+    const on = box.querySelector('[aria-checked="true"]');
+    if (on && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, on.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2);
+    if (had && on) on.focus({ preventScroll: true });
   }
 
   function choose(id) {
     if (!FAM[id]) return;
-    st.custom = false;
-    st.family = id;
-    st.userFamily = true;
-    st.engineFamily = false;
-    st.why = null;
-    const fam = FAM[id];
-    const e = expiries().find((x) => x.expiry === st.expiry);
-    const fits = e && e.dte !== null && fam.window && e.dte >= fam.window.min && e.dte <= fam.window.max && (!fam.minDte || e.dte >= fam.minDte);
-    st.expNote = null;
-    if (!fits && st.ctx) { const prev = st.expiry; st.expiry = pickExpiry(id); st.expShown = false; st.expNote = st.expiry && st.expiry !== prev ? "Moved to " + F.day(st.expiry) + " for " + NAMES[id].toLowerCase() + "." : null; }
+    Object.assign(st, { custom: false, family: id, userFamily: true, engineFamily: false, why: null, expNote: null });
+    const fam = FAM[id], e = expiries().find((x) => x.expiry === st.expiry), fits = e && e.dte !== null && fam.window && e.dte >= fam.window.min && e.dte <= fam.window.max && (!fam.minDte || e.dte >= fam.minDte);
+    if (!fits && st.ctx) { const prev = st.expiry; st.expiry = pickExpiry(id); st.expNote = st.expiry && st.expiry !== prev ? "Moved to " + F.day(st.expiry) + " for a " + lower(id) + "." : null; }
     st.back = MULTI.has(id) ? backFor(id, st.expiry) : "";
-    if (MULTI.has(id) && !st.back) st.why = { state: "unavailable", keep: true, reason: T("no-back", { s: NAMES[id].toLowerCase(), d: F.day(st.expiry) }) };
+    if (MULTI.has(id) && !st.back) st.why = { state: "unavailable", keep: true, reason: T("no-back", { s: lower(id), d: F.day(st.expiry) }) };
     st.legs = [];
     st.rebuildLegs = true;
     st.setupKey = "";
@@ -707,7 +804,7 @@
     st.why = null;
     if (!st.custom && st.family && MULTI.has(st.family)) {
       st.back = backFor(st.family, e);
-      if (!st.back) st.why = { state: "unavailable", keep: true, reason: T("no-back", { s: NAMES[st.family].toLowerCase(), d: F.day(e) }) };
+      if (!st.back) st.why = { state: "unavailable", keep: true, reason: T("no-back", { s: lower(st.family), d: F.day(e) }) };
     }
     if (st.custom) { st.legs = st.legs.map((l) => (l.expiry ? { ...l, expiry: e } : l)); st.snapLegs = true; }
     else { st.legs = []; st.rebuildLegs = true; }
@@ -715,373 +812,140 @@
     ensureBooks();
   }
 
-  function paintGrid() {
+  function stamp() {
+    const node = $("sgStamp"), c = st.ctx;
+    let text = "";
+    if (st.mode === "ideas") { const b = night.body; text = b && b.sessionDate ? "Session " + F.day(b.sessionDate) + (b.generatedAt ? ", priced " + F.time(b.generatedAt) : "") : ""; }
+    else if (c) {
+      const S = isNum(c.spot), prev = isNum(c.prevClose), live = c.spotSource === "stock-state";
+      text = st.t + " " + F.px(S) + (S !== null && prev !== null && prev > 0 ? " " + F.pct(S / prev - 1, 2, true) : "") + (live ? ", read " + ageText() : ", the prior close");
+    }
+    if (node.textContent !== text) node.textContent = text;
+    node.title = st.mode === "build" && c && !(isNum(c.prevClose) > 0) ? "Previous close not reported, so no day change is shown" : "";
+  }
+  function ageText() {
+    if (st.ctxAge === null) return "at an unknown time";
+    const sec = st.ctxAge + Math.max(0, (Date.now() - st.ctxAt) / 1000);
+    return sec < 45 ? "now" : sec < 5400 ? Math.round(sec / 60) + " min ago" : Math.round(sec / 3600) + " h ago";
+  }
+
+  function acts(P) {
+    const box = $("sgActs"), key = [st.mode, P ? P.t : "", night.sel].join("|");
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    if (!P) { box.replaceChildren(); return; }
+    const open = h("a", { class: "ui-more", href: "/flows/ticker/?t=" + encodeURIComponent(P.t), title: "Open " + P.t }, "Open " + P.t);
+    box.replaceChildren(...(st.mode === "ideas" ? [act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" }), open] : [open]));
+  }
+
+  function rework(P) {
+    Object.assign(st, { mode: "build", fell: null, t: P.t, ctx: null, ctxErr: null, expiry: P.expiry, back: "", legs: [], urlLegs: P.legs.map((l) => ({ type: l.type, K: l.K, side: l.side, qty: l.qty, expiry: l.expiry })), family: FAM[P.id] ? P.id : null, custom: !FAM[P.id], userFamily: true, engineFamily: false, setup: null, setupKey: "", res: null, mf: null, why: null, moved: true, expNote: null, askedExp: "" });
+    if (MULTI.has(P.id)) st.back = P.legs.map((l) => l.expiry).filter(Boolean).sort().pop();
+    st.books.clear(); st.bookErr.clear(); st.pending.clear();
+    seg(1);
+    loadContext(false);
+  }
+
+  function silence(text, retry) {
+    const note = $("sgNote");
+    note.hidden = !text;
+    if (!text) { note.replaceChildren(); return; }
+    note.replaceChildren(h("span", null, text), ...(retry ? [" ", act("Retry", retry)] : []));
+  }
+
+  function hollow(say, o = {}) {
+    shown = null;
+    root.dataset.empty = o.keep ? "part" : "1";
+    words($("sgSay"), say);
+    lead(null);
+    hero(null);
+    position(null, o.pos || "");
+    acts(null);
+    silence(o.text || "", o.retry);
+  }
+
+  function failure() {
+    const c = st.ctx, t = st.t;
+    if (!t) return null;
+    if (st.ctxErr) return { say: t + " could not be read.", text: t + ": " + st.ctxErr + ". " + T("st-fail"), retry: () => again(false), kind: "unreadable" };
+    if (c && c.expiryStatus === "unreadable") return { say: t + "'s expiries could not be read.", text: t + ": " + T("st-list"), retry: () => again(true), kind: "unreadable" };
+    if (c && !expiries().length) return { say: "No expiries are listed for " + t + ".", text: t + " " + T("st-none"), retry: null, kind: "quiet" };
+    return null;
+  }
+  function again(refresh) { st.mode = "build"; st.fell = null; seg(1); loadContext(refresh); }
+
+  function paint() {
+    const f = st.mode === "build" && !st.loading ? failure() : null;
+    if (f && night.state === "ok") { st.mode = "ideas"; st.fell = f; seg(0); }
+    if (st.fell && st.mode === "ideas" && night.sel) loadCard(night.sel);
+    root.dataset.mode = st.mode;
+    stamp();
+    if (st.mode === "ideas") paintIdeas(); else paintBuild();
+    metas();
+    writeURL();
+  }
+
+  function paintIdeas() {
+    if (night.state === "wait") { hollow("Reading tonight's ideas."); status("Reading tonight's ideas.", "pending"); return; }
+    if (night.state === "failed") { hollow("Tonight's ideas could not be read.", { text: night.error, retry: () => { night.state = "wait"; paint(); loadNight(); } }); status("Tonight's ideas could not be read.", "unreadable"); return; }
+    if (night.state !== "ok") {
+      const why = night.state === "pending" ? "Tonight's ideas are not published yet." : "No structure cleared the engine's checks tonight.";
+      hollow(why, { text: "Enter a symbol above to build one on its live book." });
+      status(why, "quiet");
+      return;
+    }
+    delete root.dataset.empty;
+    silence(st.fell ? st.fell.text : "", st.fell && st.fell.retry);
+    if (st.fell) status(st.fell.text, st.fell.kind);
+    const row = night.body.rows.find((r) => r.t === night.sel) || night.body.rows[0], P = ideaOf(row);
+    shown = P;
+    lead(P);
+    pickIdeas();
+    if (P.state === "wait") { if (!st.fell) status("Reading " + P.t + ".", "pending"); position(P); acts(P); return; }
+    hero(P);
+    position(P, P.setup ? "" : P.state === "failed" ? "The odds could not be read, so only the payoff is drawn." : "The stored card holds no odds for it, so only the payoff is drawn.");
+    if (P.state === "failed") $("sgPosB").lastElementChild.append(" ", act("Retry", () => { night.cards.delete(P.t); loadCard(P.t); }));
+    acts(P);
+    if (!st.fell) status(P.t + " " + lower(P.id) + ". " + night.body.rows.length + " ideas, by the stated rule.");
+  }
+
+  function paintBuild() {
     const c = st.ctx;
-    if (!st.t) { status("Enter a symbol to begin."); showSilence({ state: "quiet", word: "Enter a symbol to begin", reason: T("empty") }, "Payoff"); return; }
-    if (st.loading > 0 && !c) { status("Reading the book…", "pending"); showSilence({ state: "pending", reason: "Reading " + st.t + "…" }, "Reading"); return; }
-    if (st.ctxErr) {
-      const t = st.t + ": " + st.ctxErr + ". " + T("st-fail");
-      status(t, "unreadable");
-      showSilence({ state: "unavailable", word: "Unavailable", reason: t }, st.t);
-      return;
-    }
-    if (!c) { status("Enter a symbol to begin."); showSilence(null); return; }
-    if (c.expiryStatus === "unreadable") {
-      const t = st.t + ": " + T("st-list");
-      status(t, "unreadable");
-      showSilence({ state: "unavailable", word: "Unavailable", reason: t }, "Expiries");
-      return;
-    }
-    if (!expiries().length) {
-      const t = st.t + " " + T("st-none");
-      status(t, "quiet");
-      showSilence({ state: "quiet", word: "No expiries listed", reason: t }, "Expiries");
-      return;
-    }
+    if (document.activeElement !== input && st.t && input.value !== st.t) input.value = st.t;
+    if (!st.t) { hollow("Enter a symbol to build on its book.", { text: T("empty") }); status("Enter a symbol to begin."); return; }
+    const f = failure();
+    if (f && !st.loading) { hollow(f.say, { text: f.text, retry: f.retry }); status(f.text, f.kind); return; }
+    if (!c || f) { hollow("Reading " + st.t + "'s option book."); status("Reading " + st.t + ".", "pending"); return; }
+    delete root.dataset.empty;
+    silence(st.expNote || "");
+    pickBuild();
     const failed = needed().find((e) => st.bookErr.has(e));
     if (failed) {
-      const t = "The book for " + failed + " did not come back: " + st.bookErr.get(failed) + ". " + T("st-book");
+      const t = "The book for " + F.day(failed) + " did not come back: " + st.bookErr.get(failed) + ".";
+      hollow("The " + F.day(failed) + " book could not be read.", { keep: true, text: t + " " + T("st-book"), pos: t, retry: () => { st.bookErr.delete(failed); loadBook(failed); } });
       status(t, "unreadable");
-      showSilence({ state: "unavailable", reason: t }, "Book");
       return;
     }
-    const waiting = needed().some((e) => !st.books.has(e));
-    if (waiting || (st.loading > 0 && !st.res && !st.mf)) {
-      status("Reading every listed contract at " + F.day(st.expiry) + "…", "pending");
-      showModules(true);
+    if (needed().some((e) => !st.books.has(e)) || (st.loading > 0 && !st.res && !st.mf)) {
+      status("Reading every listed contract at " + F.day(st.expiry) + ".", "pending");
+      if (!shown || shown.kind !== "build" || shown.t !== st.t) { words($("sgSay"), "Reading " + st.t + "'s " + F.day(st.expiry) + " book."); lead(null); hero(null); position(null, "Reading the book."); }
+      root.dataset.busy = "1";
       return;
     }
-    const n = expiries().length;
-    status(st.t + " " + UI.MID + " " + n + " listed " + (n === 1 ? "expiry" : "expiries") + " " + UI.MID + " " + (st.legs.length ? st.legs.length + (st.legs.length === 1 ? " leg" : " legs") : "no legs"));
-    showModules(false);
+    delete root.dataset.busy;
+    const P = builtOf(), es = engineState();
+    shown = P;
+    if (P.cost === null || !st.legs.length) { words($("sgSay"), es.reason || "Pick a structure, or add a leg."); lead(null); hero(null); }
+    else { lead(P); st.domain = heldDomain(hero(P, st.drag ? st.domain : null)); }
+    position(P, es.state === "ok" ? "" : es.reason);
+    acts(P);
+    status(st.t + ", " + P.name + ", " + st.legs.length + (st.legs.length === 1 ? " leg" : " legs") + ".");
   }
+  const heldDomain = (d) => (d ? [d.lo, d.hi] : null);
 
-  function showSilence(stt, label) {
-    delete st.mods;
-    grid.replaceChildren();
-    if (!stt) return;
-    grid.append(h("section", { class: "ui-card ui-mod tl-silence", "data-state": stt.state }, UI.silent(stt, label || st.t, 260)));
-  }
-
-  function showModules(busy) {
-    if (!st.mods) buildModules();
-    if (busy) grid.setAttribute("data-busy", ""); else grid.removeAttribute("data-busy");
-    fillModules(!busy);
-  }
-
-  function buildModules() {
-    grid.replaceChildren();
-    const m = st.mods = {};
-    m.cost = slot("Cost"); m.maxP = slot("Max profit"); m.maxL = slot("Max loss"); m.be = slot("Breakeven");
-    m.plot = h("div", { class: "tl-plot" });
-    m.chart = h("div", { class: "tl-chart", id: "sgPayoff" });
-    m.rail = h("div", { class: "tl-rail", role: "group", "aria-label": "Strike handles" });
-    m.plot.append(m.chart, m.rail);
-    m.legend = h("div", { class: "tl-legend" });
-    m.payoffState = h("span", { class: "tl-hstate" });
-    const payoff = UI.moduleCard({ id: "sgPayoffM", title: "Payoff", span: 8, index: 0, info: payoffInfo, body: [UI.metrics([m.cost, m.maxP, m.maxL, m.be], { min: 110 }), m.plot, m.legend] });
-    payoff.querySelector(".ui-mod-t").append(m.payoffState);
-    m.pop = h("div", { class: "tl-pop" });
-    m.evP = slot("EV real world"); m.evQ = slot("EV implied"); m.edge = slot("Edge");
-    m.grade = h("span", { class: "tl-grade" });
-    const odds = UI.moduleCard({ id: "sgOddsM", title: "Odds", index: 1, info: oddsInfo, body: [m.pop, UI.metrics([m.evQ, m.evP, m.edge], { min: 88 })] });
-    odds.querySelector(".ui-mod-t").append(m.grade);
-    odds.querySelector(".ui-mod-sp").after(UI.calibTag(undefined, { deadlineMs: 45000 }) || "");
-    m.dl = slot("Delta"); m.gm = slot("Gamma"); m.vg = slot("Vega"); m.th = slot("Theta"); m.cap = slot("Capital"); m.ror = slot("Return");
-    const greeks = UI.moduleCard({ id: "sgGreeksM", title: "Greeks", index: 3, info: greeksInfo, body: [UI.metrics([m.dl, m.gm, m.vg, m.th, m.cap, m.ror], { min: 112 })] });
-    m.scn = h("div", { class: "tl-scn" });
-    m.volSeg = UI.segmented("Volatility shift", [{ label: "−5 vol" }, { label: "Flat" }, { label: "+5 vol" }], (i) => { st.vol = i; fillScenario(); }, st.vol);
-    const scen = UI.moduleCard({ id: "sgScenM", title: "Scenarios", span: 7, index: 2, seg: m.volSeg, info: scenarioInfo, body: [m.scn] });
-    m.legs = h("div", { class: "tl-legs", role: "list", "aria-label": "Position legs" });
-    m.basisSeg = UI.segmented("Price legs at", [{ label: "Mid" }, { label: "Fill" }, { label: "Natural" }], (i) => { st.basis = BASES[i]; price(); paint(); }, BASES.indexOf(st.basis));
-    m.basisSeg.id = "sgBasis";
-    m.add = h("button", { type: "button", class: "tl-addrow", id: "sgAdd", onclick: addLeg }, h("span", { "aria-hidden": "true" }, "+"), "Add leg");
-    m.px4 = h("div", { class: "tl-px4", role: "group", "aria-label": "Position price" });
-    const legs = UI.moduleCard({ id: "sgLegsM", title: "Legs", span: 5, index: 4, seg: m.basisSeg, info: legsInfo, body: [m.px4, m.legs, m.add] });
-    grid.append(payoff, h("div", { class: "ui-span-4 tl-col" }, odds, greeks), scen, legs);
-    m.chartRec = C.mount(m.chart, (host, w, animate) => drawPlot(host, w, animate));
-  }
-
-  function slot(label) {
-    const w = h("div", { class: "tl-slot", "data-slot": label });
-    w._label = label;
-    return w;
-  }
-  function put(w, value, o = {}) {
-    const silentNow = !!(o.state && o.state.state !== "ok");
-    const cur = w.firstChild;
-    const unit = o.unit || "";
-    if (cur && !silentNow && !cur._silent && w._unit === unit && w._info === !!o.info && cur.querySelector(".ui-metric-n")) {
-      UI.updateMetric(cur, value, { tone: o.tone || "flat", sub: o.sub || "", animate: o.animate !== false });
-      return;
-    }
-    const m = UI.metric(w._label, value, { ...o, state: silentNow ? o.state : null, tone: o.tone || "flat" });
-    m._silent = silentNow;
-    w._unit = unit;
-    w._info = !!o.info;
-    w.replaceChildren(m);
-  }
-
-  function engineState() {
-    if (!Q) return { state: "unavailable", reason: T("no-q") };
-    if (st.why) return st.why;
-    const book = st.books.get(st.legs.find((l) => l.expiry) ? st.legs.find((l) => l.expiry).expiry : st.expiry);
-    const e = book && book.engine;
-    if (!e) return { state: "unavailable", reason: "The route returned the book without an engine block." };
-    if (e.status !== "ok") return { state: "unavailable", reason: cap(e.reason || "the engine did not price this expiry") + "." };
-    if (!engineOf(book)) return { state: "withheld", reason: T("no-fit") };
-    if (!st.legs.length) return { state: "quiet", reason: "No legs yet: pick a structure or add a leg." };
-    if (st.mf && st.mf.bad.length) return badState(st.mf.bad);
-    if (!st.res) return { state: "withheld", reason: "The engine could not price this position." };
-    return { state: "ok", reason: null };
-  }
-
-  function badState(bad) {
-    const which = (k) => bad.filter((b) => b.why === k).map((b) => legName(b.l)).join("; ");
-    if (bad.some((b) => b.why === "unreadable")) return { state: "unavailable", reason: "Withheld: the book for " + which("unreadable") + " " + T("bad-read") };
-    if (bad.some((b) => b.why === "gone")) return { state: "withheld", reason: "Withheld: " + which("gone") + " " + T("bad-gone") };
-    if (bad.some((b) => b.why === "quote")) return { state: "withheld", reason: "Withheld: " + which("quote") + " has no " + (st.basis === "mid" || st.basis === "fill" ? "two-sided quote, so it has no mid" : "quote on the side this basis would trade at") + ". " + T("bad-quote") };
-    if (bad.some((b) => b.why === "spot")) return { state: "unavailable", reason: "Withheld: the share leg needs a spot price and none was read." };
-    return { state: "pending", reason: "Reading the book that prices " + which("pending") + "…" };
-  }
-
-  function fillModules(animate) {
-    const m = st.mods;
-    if (!m) return;
-    const es = engineState();
-    const r = es.state === "ok" ? st.res : null;
-    const mf = st.mf && !st.mf.bad.length ? st.mf : null;
-    const moneyState = mf || r ? null : st.mf && st.mf.bad.length ? badState(st.mf.bad) : es;
-    const cost = r ? costOf(r) : mf ? mf.cost * LOT : null;
-    const credit = cost !== null && cost < 0;
-    const maxP = r ? r.maxProfit : mf && mf.prof ? (mf.prof.maxProfit === null ? null : mf.prof.maxProfit * LOT) : null;
-    const maxL = r ? r.maxLoss : mf && mf.prof ? (mf.prof.maxLoss === null ? null : mf.prof.maxLoss * LOT) : null;
-    const pu = r ? r.profitUnbounded : mf && mf.prof ? mf.prof.profitUnbounded : false;
-    const lu = r ? r.lossUnbounded : mf && mf.prof ? mf.prof.lossUnbounded : false;
-    const bes = r ? r.breakevens : mf && mf.prof ? mf.prof.breakevens : [];
-    m.cost._label = credit ? "Credit" : "Debit";
-    if (m.cost.firstChild && m.cost.firstChild.querySelector(".ui-metric-l") && m.cost.firstChild.querySelector(".ui-metric-l").firstChild) m.cost.firstChild.querySelector(".ui-metric-l").firstChild.textContent = m.cost._label;
-    put(m.cost, usd(cost === null ? null : Math.abs(cost)), { state: moneyState, sub: "at " + (st.basis === "fill" ? "fill" : st.basis), animate });
-    put(m.maxP, pu ? "Unbounded" : usd(maxP, true), { state: moneyState, tone: pu ? "flat" : maxP > 0 ? "up" : maxP < 0 ? "down" : "flat", animate });
-    put(m.maxL, lu ? "Unbounded" : usd(maxL, true), { state: moneyState, tone: lu ? "down" : maxL < 0 ? "down" : maxL > 0 ? "up" : "flat", animate });
-    m.maxP.classList.toggle("is-word", !!pu);
-    m.maxL.classList.toggle("is-word", !!lu);
-    put(m.be, !bes || !bes.length ? "None" : bes.map(kf).join("  "), { state: moneyState, animate, sub: bes && bes.length > 1 ? bes.length + " breakevens" : null });
-    m.payoffState.replaceChildren(...[es.state !== "ok" && (mf || r) ? UI.stateButton(es, "Today line") : null].filter(Boolean));
-    if (m.chartRec) m.chartRec.redraw(false);
-    fillLegend();
-    fillOdds(r, es, animate);
-    fillGreeks(r, es, animate);
-    fillScenario();
-    fillLegs(r);
-    const pr = r ? r.price : null;
-    const pv = (k) => (pr && isNum(pr[k]) !== null ? usd(Math.abs(pr[k]) * LOT) : DASH);
-    const cr = pr && isNum(pr.mid) !== null && pr.mid < 0;
-    m.px4.replaceChildren(...[["Mid", "mid"], ["Fill", "fill"], ["Natural", "natural"], ["Model", "model"]].map(([l, k]) =>
-      h("div", { "data-on": st.basis === k ? "" : null }, h("span", null, l), h("b", null, pv(k)))));
-    m.px4.setAttribute("aria-label", "Position " + (cr ? "credit" : "debit") + " per lot at mid, fill, natural and on the smile");
-  }
-
-  const costOf = (r) => {
-    const p = r.price;
-    const per = st.basis === "mid" ? p.mid : st.basis === "natural" ? p.natural : p.fill;
-    return isNum(per) === null ? null : per * LOT;
-  };
-
-  function fillLegend() {
-    const m = st.mods;
-    const r = st.res;
-    const keys = [[ "--label-1", "ln", "Expiry" ]];
-    if (r && r.curves) keys.push(["--accent", "ln", "Today"], ["--accent-ink", "", "Implied"]);
-    if (r && r.curves && r.curves.densP) keys.push(["--s-orange", "", "Real world"]);
-    keys.push(["--up-mark", "dot", "Profit zone"]);
-    m.legend.replaceChildren(UI.legend(keys));
-  }
-
-  function popRow(label, key, color) {
-    const bar = h("i", { style: { "--c": `var(${color})` } });
-    const gap = h("u", { class: "tl-pop-gap" });
-    const guide = h("s", { class: "tl-pop-g" });
-    const val = h("span", { class: "tl-pop-v" });
-    const row = h("div", { class: "tl-pop-r", "data-law": key }, h("span", { class: "tl-pop-l" }, label), h("span", { class: "tl-pop-t", "aria-hidden": "true" }, bar, gap, guide), val);
-    Object.assign(row, { _bar: bar, _gap: gap, _guide: guide, _val: val, _label: label });
-    return row;
-  }
-
-  function loupe() {
-    const wrap = (cls, kid) => h("span", { class: "tl-lp-w" + (cls ? " " + cls : "") }, kid);
-    const seg = wrap("tl-lp-sw", h("i", { class: "tl-lp-seg" }));
-    const q = wrap(null, h("b", { class: "tl-lp-q" })), p = wrap(null, h("b", { class: "tl-lp-p" }));
-    const lo = h("span", { class: "tl-lp-e" }), hi = h("span", { class: "tl-lp-e" });
-    const val = h("span", { class: "tl-lp-v" });
-    const row = h("div", { class: "tl-pop-r tl-lp", "data-law": "gap", role: "img" },
-      h("span", { class: "tl-pop-l" }, "Gap"),
-      h("span", { class: "tl-lp-box", "aria-hidden": "true" }, lo, h("span", { class: "tl-lp-t" }, seg, q, p), hi), val);
-    return Object.assign(row, { _seg: seg, _q: q, _p: p, _lo: lo, _hi: hi, _val: val });
-  }
-
-  const pop1 = (v) => (v >= 0.9995 ? ">99.9%" : v > 0 && v < 0.0005 ? "<0.1%" : pct(v, 1));
-
-  function fillLoupe(row, q, p, stt) {
-    const both = q !== null && p !== null;
-    row.classList.toggle("is-none", !both);
-    if (!both) {
-      row._val.replaceChildren(UI.dash(stt, "Gap"));
-      row.setAttribute("aria-label", "Gap between the real-world and the implied chance of profit: not available");
-      return;
-    }
-    const lo = Math.min(q, p), hi = Math.max(q, p), pad = Math.max((hi - lo) * 0.6, 0.015);
-    let a0 = Math.max(0, Math.floor((lo - pad) * 100) / 100), a1 = Math.min(1, Math.ceil((hi + pad) * 100) / 100);
-    if (a1 - a0 < 0.03) { if (a0 > 0) a0 = Math.max(0, a1 - 0.03); else a1 = Math.min(1, a0 + 0.03); }
-    const at = (v) => String((v - a0) / (a1 - a0));
-    row._lo.textContent = Math.round(a0 * 100) + "%";
-    row._hi.textContent = Math.round(a1 * 100) + "%";
-    row._q.style.setProperty("--x", at(q));
-    row._p.style.setProperty("--x", at(p));
-    row._seg.style.setProperty("--x", at(lo));
-    row._seg.style.setProperty("--w", String((hi - lo) / (a1 - a0)));
-    const tenths = Math.round(p * 1000) - Math.round(q * 1000);
-    const tone = tenths > 0 ? "up" : tenths < 0 ? "down" : "flat";
-    row.dataset.tone = tone;
-    const txt = sg(tenths) + (Math.abs(tenths) / 10).toFixed(1);
-    row._val.replaceChildren(h("b", { class: "tl-num", "data-tone": tone }, txt), h("small", null, "pts"));
-    row.setAttribute("aria-label", "Real world against implied: " + txt + " points of chance of profit, " + pop1(q) + " implied and " + pop1(p) + " real world, drawn on a scale from " + row._lo.textContent + " to " + row._hi.textContent);
-  }
-
-  function fillOdds(r, es, animate) {
-    const m = st.mods;
-    if (!m.popQ) {
-      m.popQ = popRow("Implied", "q", "--accent");
-      m.popP = popRow("Real world", "p", "--s-orange");
-      m.popD = loupe();
-      m.bars = h("div", { class: "tl-pop-b", role: "img" }, m.popQ, m.popP);
-      m.pop.append(m.bars, m.popD);
-      requestAnimationFrame(() => requestAnimationFrame(() => m.pop.classList.add("is-in")));
-    }
-    const popQ = r ? r.prob.popQ : null, popP = r ? r.prob.popP : null;
-    const lawState = r && popP === null ? { state: "unavailable", reason: "No real-world law: " + lawWhy() + "." } : null;
-    const setRow = (row, v, stt) => {
-      row.classList.toggle("is-none", v === null);
-      row._bar.style.setProperty("--p", v === null ? "0" : String(v));
-      if (v === null) row._val.replaceChildren(UI.dash(stt, row._label));
-      else {
-        const txt = pop1(v);
-        const cur = row._val.querySelector(".ui-roll");
-        if (cur) UI.roll(cur, txt, cur.dataset.value, animate); else row._val.replaceChildren(UI.roll(h("b", { class: "tl-num" }), txt, null, animate));
-      }
-    };
-    setRow(m.popQ, popQ, es);
-    setRow(m.popP, popP, lawState || es);
-    const both = popQ !== null && popP !== null;
-    const d = both ? popP - popQ : 0;
-    for (const row of [m.popQ, m.popP]) {
-      row._guide.hidden = !both;
-      row._guide.style.setProperty("--a", String(both ? popQ : 0));
-    }
-    m.popP._gap.hidden = !both;
-    m.popP._gap.dataset.tone = d > 0 ? "up" : d < 0 ? "down" : "flat";
-    m.popP._gap.style.setProperty("--a", String(both ? Math.min(popQ, popP) : 0));
-    m.popP._gap.style.setProperty("--b", String(both ? Math.max(popQ, popP) : 0));
-    fillLoupe(m.popD, popQ, popP, lawState || es);
-    m.bars.setAttribute("aria-label", "Chance of profit at expiry: implied " + (popQ === null ? "not available" : pop1(popQ)) + ", real world " + (popP === null ? "not available" : pop1(popP)));
-    const evP = r ? r.ev.p : null, evQ = r ? r.ev.q : null, edge = r ? r.ev.edge : null;
-    const tone = (v) => (isNum(v) === null ? "flat" : v > 0 ? "up" : v < 0 ? "down" : "flat");
-    put(m.evP, usd(evP, true), { state: r ? (evP === null ? lawState : null) : es, tone: tone(evP), animate });
-    put(m.evQ, usd(evQ, true), { state: r ? null : es, tone: tone(evQ), animate });
-    put(m.edge, usd(edge, true), { state: r ? (edge === null ? lawState : null) : es, tone: tone(edge), animate });
-    m.grade.replaceChildren(...(r ? [UI.robustness(r.grade, "grade " + r.grade)] : []));
-  }
-
-  function lawWhy() {
-    const e = engineOf(st.books.get(st.expiry));
-    return e && e.lawFrom === null ? T("law-none", { t: st.t }) : "the card's law could not be read";
-  }
-
-  function fillGreeks(r, es, animate) {
-    const m = st.mods;
-    const g = r ? r.greeks : null;
-    const S = spot();
-    const stt = r ? null : es;
-    const t = (v) => (isNum(v) === null ? "flat" : v > 0 ? "up" : v < 0 ? "down" : "flat");
-    const sh = g && S ? g.delta$ / S : null;
-    put(m.dl, sh === null ? DASH : sg(sh) + Math.abs(sh).toFixed(Math.abs(sh) < 10 ? 1 : 0), { state: stt, unit: "sh", sub: g ? F.money(g.delta$, true) + " delta" : null, tone: t(sh), animate });
-    put(m.gm, gusd(g && g.gamma$1pct), { state: stt, unit: "/1%", tone: t(g && g.gamma$1pct), animate });
-    put(m.vg, gusd(g && g.vegaPt), { state: stt, unit: "/pt", tone: t(g && g.vegaPt), animate });
-    put(m.th, gusd(g && g.thetaDay), { state: stt, unit: "/day", tone: t(g && g.thetaDay), animate });
-    const capv = r ? r.capital : null;
-    put(m.cap, usd(capv && capv.value), { state: stt, sub: capv ? (capv.kind === "reg-t" ? "Reg-T, not max loss" : capv.kind === "stock" ? "With stock" : "Max loss") : null, animate });
-    put(m.ror, r && isNum(r.score) !== null ? F.pct(r.score, 1, true) : DASH, { state: stt || (r && isNum(r.score) === null ? { state: "unavailable", reason: "Return on capital needs the real-world expected value: " + lawWhy() + "." } : null), sub: "EV ÷ capital", tone: t(r && r.score), animate });
-  }
-
-  function fillScenario() {
-    const m = st.mods;
-    if (!m) return;
-    const r = st.res;
-    const es = engineState();
-    if (!r || !r.grid) { m.scn.replaceChildren(UI.silent(r ? { state: "withheld", reason: "The engine returned no scenario grid for this position." } : es, "Scenarios", 220)); return; }
-    const g = r.grid, vi = st.vol;
-    const lv = st.setup && st.setup.ctx.levels ? st.setup.ctx.levels : {};
-    const S = spot();
-    const order = g.spot.map((x, i) => i).sort((a, b) => g.spot[b] - g.spot[a]);
-    const vals = [];
-    for (const i of order) for (let d = 0; d < g.days.length; d++) vals.push(Math.abs(g.pnl[i][vi][d] || 0));
-    const max = Math.max(1, ...vals);
-    const zi = g.spot.findIndex((x) => Math.abs(x - S) < 1e-6);
-    const Z = ["−2 SD", "−1 SD", "−½ SD", "Spot", "+½ SD", "+1 SD", "+2 SD"];
-    const tagOf = (i) => {
-      if (i < 7) return [Z[i], null];
-      const x = g.spot[i];
-      const near = (v) => isNum(v) !== null && Math.abs(v - x) < 1e-3;
-      return near(lv.callWall) ? ["Call wall", "call"] : near(lv.putWall) ? ["Put wall", "put"] : near(lv.flip) ? ["Flip", "flip"] : ["Level", null];
-    };
-    const head = h("tr", null, h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Spot")),
-      ...g.days.map((d, j) => h("th", { scope: "col" }, j === 0 ? "Now" : j === g.days.length - 1 ? F.day(st.legs.filter((l) => l.expiry).map((l) => l.expiry).sort()[0] || st.expiry) : d + "d")));
-    const body = order.map((i) => h("tr", { class: i === zi ? "is-spot" : i >= 7 ? "is-level" : null },
-      h("th", { scope: "row" }, h("b", { class: "tl-num" }, F.px(g.spot[i])), h("span", { "data-level": tagOf(i)[1] }, tagOf(i)[0])),
-      ...g.days.map((d, j) => {
-        const v = g.pnl[i][vi][j];
-        const a = Math.sqrt(Math.abs(v || 0) / max);
-        return h("td", {
-          class: "tl-num" + (i === zi && j === 0 && g.vol[vi] === 0 ? " is-now" : ""), "data-tone": v > 0 ? "up" : v < 0 ? "down" : null,
-          style: { "--a": (0.08 + 0.52 * a).toFixed(3), "--d": j * 40 + "ms" },
-        }, whole(v));
-      })));
-    const table = h("table", { class: "tl-scn-t" }, h("caption", { class: "visually-hidden" }, "Profit and loss per lot at each spot and day, volatility " + ["5 points lower", "unchanged", "5 points higher"][vi]), h("thead", null, head), h("tbody", null, body));
-    m.scn.replaceChildren(table);
-  }
-
-  function fillLegs(r) {
-    const m = st.mods;
-    const S = spot();
-    const rows = st.legs.map((l, i) => {
-      const rl = r ? r.legs[i] : null;
-      const row = rowOf(l);
-      const bid = rl ? rl.bid : row ? isNum(row.bid) : null, ask = rl ? rl.ask : row ? isNum(row.ask) : null;
-      const badge = l.type === "S" ? "S" : l.type;
-      const del = rl && isNum(rl.delta) !== null ? rl.delta * l.side : null;
-      const q = h("span", { class: "tl-qty" },
-        h("button", { type: "button", class: "tl-ib", "aria-label": "One fewer of " + legName(l), onclick: () => bump(i, -1) }, MINUS),
-        h("b", { class: "tl-num" }, String(l.qty)),
-        h("button", { type: "button", class: "tl-ib", "aria-label": "One more of " + legName(l), onclick: () => bump(i, 1) }, "+"));
-      return h("div", { class: "tl-leg", role: "listitem", "data-leg": String(i) },
-        h("span", { class: "ui-badge", "data-tone": l.type === "C" ? "up" : l.type === "P" ? "down" : null, "aria-label": l.type === "C" ? "Call" : l.type === "P" ? "Put" : "Stock" }, badge),
-        h("button", { type: "button", class: "tl-bs", "data-side": l.side > 0 ? "long" : "short", "aria-label": (l.side > 0 ? "Buy" : "Sell") + ": " + legName(l) + ", switch to " + (l.side > 0 ? "sell" : "buy"), onclick: () => flip(i) }, l.side > 0 ? "Buy" : "Sell"),
-        h("span", { class: "tl-leg-m" }, h("b", { class: "tl-num" }, l.type === "S" ? String(l.qty * LOT) : kf(l.K)), h("span", null, l.type === "S" ? "shares at " + F.px(S) : (l.type === "C" ? "call" : "put") + " " + UI.MID + " " + F.day(l.expiry))),
-        h("span", { class: "tl-leg-x" },
-          h("span", { class: "tl-leg-c tl-num", title: "Delta per share, signed by side" }, h("small", null, "Δ"), del === null ? DASH : sg(del) + Math.abs(del).toFixed(2)),
-          h("span", { class: "tl-leg-c tl-num", title: "Implied volatility on the fitted smile" }, h("small", null, "IV"), rl && isNum(rl.iv) !== null ? pct(rl.iv, 1) : DASH),
-          h("span", { class: "tl-leg-c tl-leg-q tl-num", title: "Bid and ask" }, l.type === "S" ? DASH : F.px(bid) + " × " + F.px(ask)),
-          h("span", { class: "tl-leg-c tl-num", title: "Model value on the smile" }, h("small", null, "Model"), rl && isNum(rl.model) !== null ? F.px(rl.model) : DASH)),
-        q,
-        h("button", { type: "button", class: "tl-ib tl-rm", "aria-label": "Remove " + legName(l), onclick: () => removeLeg(i) }, glyph("x")));
-    });
-    m.legs.replaceChildren(...rows);
-    if (!rows.length) m.legs.append(UI.silent({ state: "quiet", reason: "No legs yet: pick a structure above, or add a leg." }, "Legs", 72));
-  }
-
-  function toCustom() {
-    if (!st.custom) { st.custom = true; st.userFamily = true; }
-  }
+  function toCustom() { if (!st.custom) { st.custom = true; st.userFamily = true; } }
+  function reprice() { st.moved = true; st.domain = null; price(); paint(); }
+  function said(w) { UI.announce(w + "." + (shown && shown.cost !== null ? " " + (shown.cost < 0 ? "Pays " : "Costs ") + lotMoney(shown.cost) + (shown.lu ? ", loss has no floor." : shown.maxL === null ? "." : ", at worst " + whole(shown.maxL) + ".") : "")); }
   function bump(i, d) {
     const l = st.legs[i];
     if (!l) return;
@@ -1089,37 +953,19 @@
     if (l.qty <= 0) st.legs.splice(i, 1);
     toCustom();
     reprice();
-    said(l.qty > 0 ? legName(l) : "Removed leg");
+    said(l.qty > 0 ? legName(l) : "Removed the leg");
   }
-  function said(w) {
-    const m = st.mods, v = (x) => { const n = x.querySelector(".ui-metric-n"); return n ? n.dataset.value || n.textContent : DASH; };
-    UI.announce(w + ". " + m.cost._label + " " + v(m.cost) + ", max loss " + v(m.maxL) + ".");
-  }
-  function flip(i) {
-    const l = st.legs[i];
-    if (!l) return;
-    l.side = -l.side;
-    toCustom();
-    reprice();
-    said(legName(l));
-    const m = st.mods;
-    const b = m.legs.querySelector('[data-leg="' + i + '"] .tl-bs');
-    if (b) b.focus({ preventScroll: true });
-  }
+  function flip(i) { const l = st.legs[i]; if (!l) return; l.side = -l.side; toCustom(); reprice(); said(legName(l)); const b = $("sgPosB").querySelector('[data-leg="' + i + '"] .sg-side'); if (b) b.focus({ preventScroll: true }); }
   function removeLeg(i) { const l = st.legs.splice(i, 1)[0]; toCustom(); reprice(); said("Removed " + legName(l)); }
   function addLeg() {
-    const e = st.setup && st.setup.expiries.get(st.expiry);
-    const S = spot();
-    const ks = e ? e.callStrikes : (st.books.get(st.expiry) ? st.books.get(st.expiry).calls.map((r) => r.k) : []);
+    const e = st.setup && st.setup.expiries.get(st.expiry), S = spot(), book = st.books.get(st.expiry), ks = e ? e.callStrikes : book ? book.calls.map((r) => r.k) : [];
     if (!ks.length || S === null) return;
-    const K = ks.reduce((b, k) => (Math.abs(k - S) < Math.abs(b - S) ? k : b), ks[0]);
-    const l = { type: "C", K, side: 1, qty: 1, expiry: st.expiry };
+    const l = { type: "C", K: ks.reduce((b, k) => (Math.abs(k - S) < Math.abs(b - S) ? k : b), ks[0]), side: 1, qty: 1, expiry: st.expiry };
     st.legs.push(l);
     toCustom();
     reprice();
     said("Added " + legName(l));
   }
-  function reprice() { st.moved = true; st.domain = null; price(); paint(); }
 
   function strikesFor(l) {
     const e = st.setup && st.setup.expiries.get(l.expiry);
@@ -1127,281 +973,71 @@
     const b = st.books.get(l.expiry);
     return b ? (l.type === "C" ? b.calls : b.puts).filter((r) => isNum(r.bid) > 0 && isNum(r.ask) >= isNum(r.bid)).map((r) => r.k) : [];
   }
-
-  function domainOf() {
-    if (st.drag && st.domain) return st.domain;
-    const S = spot();
-    const ks = st.legs.filter((l) => l.type !== "S").map((l) => l.K);
-    let lo, hi;
-    const cx = st.res && st.res.curves ? st.res.curves.x : null;
-    if (cx && cx.length) { lo = Math.min(...cx); hi = Math.max(...cx); }
-    else {
-      const pts = ks.concat(S === null ? [] : [S]);
-      if (!pts.length) return null;
-      lo = Math.min(...pts) * 0.85; hi = Math.max(...pts) * 1.15;
-    }
-    for (const k of ks.concat(S === null ? [] : [S])) { lo = Math.min(lo, k); hi = Math.max(hi, k); }
-    const pad = (hi - lo) * 0.04;
-    st.domain = [Math.max(0, lo - pad), hi + pad];
-    return st.domain;
-  }
-
-  function series() {
-    const r = st.res, mf = st.mf && !st.mf.bad.length ? st.mf : null;
-    const dom = domainOf();
-    if (!dom) return null;
-    const [d0, d1] = dom;
-    const inD = (x) => x >= d0 - 1e-9 && x <= d1 + 1e-9;
-    let exp = null, today = null, dq = null, dp = null;
-    if (r && r.curves) {
-      const c = r.curves;
-      const idx = c.x.map((x, i) => i).filter((i) => inD(c.x[i]));
-      today = idx.map((i) => [c.x[i], c.t0[i]]);
-      dq = idx.map((i) => [c.x[i], c.densQ[i]]);
-      if (c.densP) dp = smooth(idx.map((i) => [c.x[i], c.densP[i]]));
-      if (mf && mf.prof) exp = null; else exp = idx.map((i) => [c.x[i], c.expiry[i]]);
-    }
-    if (!exp && mf && mf.prof) {
-      const cost = r ? costOf(r) / LOT : mf.cost;
-      const xs = [d0, d1, ...mf.norm.filter((l) => l.type !== "S").map((l) => l.K).filter(inD)];
-      const pr = r ? r.breakevens : mf.prof.breakevens;
-      for (const b of pr || []) if (inD(b)) xs.push(b);
-      exp = [...new Set(xs)].sort((a, b) => a - b).map((x) => [x, (Q.payoffValue(mf.norm, x) - cost) * LOT]);
-    }
-    if (!exp) return null;
-    return { d0, d1, exp, today, dq, dp };
-  }
-
-  function drawPlot(host, w, animate) {
-    const m = st.mods;
-    const ser = series();
-    const phone = w < 600;
-    const Hp = phone ? 200 : w < 900 ? 230 : 260;
-    const hasD = !!(ser && ser.dq);
-    const Hd = hasD ? (phone ? 44 : 56) : 0;
-    const top = 26, gap = hasD ? 14 : 0, bottom = 20;
-    const H = top + Hp + gap + Hd + bottom;
-    if (!ser) {
-      host.append(UI.silent(engineState().state === "ok" ? { state: "quiet", reason: "No legs yet." } : engineState(), "Payoff", H));
-      placeHandles(null);
-      return;
-    }
-    const left = 6, right = phone ? 58 : 76;
-    const x = C.lin(ser.d0, ser.d1, left, w - right);
-    const ys = ser.exp.map((p) => p[1]).concat(ser.today ? ser.today.map((p) => p[1]) : [], [0]);
-    let v0 = Math.min(...ys), v1 = Math.max(...ys);
-    const pad = (v1 - v0) * 0.1 || 1;
-    v0 -= pad; v1 += pad;
-    const y = C.lin(v0, v1, top + Hp, top);
-    const box = h("div", { class: "tl-scrub" });
-    host.append(box);
-    const svg = C.svgRoot(box, w, H, animate, "Profit and loss per lot against the underlying price, at expiry" + (ser.today ? " and today" : ""));
-    const res = st.res, mf = st.mf;
-    const intervals = res ? profitIntervals(res) : mf && mf.prof ? mf.prof.profitIntervals : [];
-    const zy = y(0);
-    const P = ser.exp.map((p) => [x(p[0]), y(p[1])]);
-    const d = C.pathOf(P);
-    const fill = d + `L${P[P.length - 1][0].toFixed(1)} ${zy.toFixed(1)}L${P[0][0].toFixed(1)} ${zy.toFixed(1)}Z`;
-    s("path", { d: fill, class: "tl-wash-up fade", "clip-path": C.clipRect(svg, 0, 0, w, zy) }, svg);
-    s("path", { d: fill, class: "tl-wash-dn fade", "clip-path": C.clipRect(svg, 0, zy, w, Math.max(0, top + Hp - zy)) }, svg);
-    s("line", { x1: left, x2: w - right, y1: zy, y2: zy, class: "base" }, svg);
-    for (const l of st.legs) {
-      if (l.type === "S" || !(l.K >= ser.d0 && l.K <= ser.d1)) continue;
-      s("line", { x1: x(l.K), x2: x(l.K), y1: top, y2: top + Hp + gap + Hd, class: "tl-kline" }, svg);
-    }
-    if (ser.today && ser.today.length > 1) s("path", { d: C.monoPath(ser.today.map((p) => [x(p[0]), y(p[1])])), class: "ln tl-today" + (animate ? " draw" : ""), pathLength: 1, style: { "--delay": "120ms" } }, svg);
-    s("path", { d, class: "ln tl-exp" + (animate ? " draw" : ""), pathLength: 1 }, svg);
-    const S = spot();
-    if (S !== null && S >= ser.d0 && S <= ser.d1) {
-      const sx = x(S);
-      s("line", { x1: sx, x2: sx, y1: top - 2, y2: top + Hp + gap + Hd, class: "tl-spot" }, svg);
-      const label = F.px(S);
-      const pw = label.length * 6.6 + 14;
-      s("rect", { x: sx - pw / 2, y: 2, width: pw, height: 18, rx: 9, class: "tl-spotpill" }, svg);
-      s("text", { x: sx, y: 15, text: label, "text-anchor": "middle", class: "tx-ink tx-b" }, svg);
-    }
-    const bes = res ? res.breakevens : mf && mf.prof ? mf.prof.breakevens : [];
-    for (const b of bes || []) if (b >= ser.d0 && b <= ser.d1) C.marker(svg, "ring", x(b), zy, UI.cssVar("--label-1"), 4.5);
-    const tags = [];
-    const vals = ser.exp.map((p) => p[1]);
-    const hiV = Math.max(...vals), loV = Math.min(...vals);
-    const pu = res ? res.profitUnbounded : mf && mf.prof && mf.prof.profitUnbounded;
-    const lu = res ? res.lossUnbounded : mf && mf.prof && mf.prof.lossUnbounded;
-    tags.push({ y: y(hiV), text: pu ? "Unbounded" : F.money(hiV, true), tone: "up" });
-    tags.push({ y: y(loV), text: lu ? "Unbounded" : F.money(loV, true), tone: "down" });
-    const now = nowAtSpot();
-    if (ser.today && ser.today.length && now !== null && S >= ser.d0 && S <= ser.d1) {
-      tags.push({ y: y(now), text: whole(now), tone: "accent", now: true });
-      C.marker(svg, "dot", x(S), y(now), UI.cssVar("--accent"), 3.5).classList.add("tl-now");
-    }
-    C.spread(tags, 15, top + 6, top + Hp - 2);
-    for (const t of tags) s("text", { x: w - right + 10, y: t.y + 4, text: t.text, class: "tx-b " + (t.now ? "tl-tag-now" : t.tone === "up" ? "tl-tag-up" : "tl-tag-dn") }, svg);
-    if (hasD) {
-      const base = top + Hp + gap + Hd;
-      for (const [a, b] of intervals || []) {
-        const xa = x(Math.max(ser.d0, a)), xb = x(b === null ? ser.d1 : Math.min(ser.d1, b));
-        if (xb - xa > 0.5) s("rect", { x: xa, y: base - Hd, width: xb - xa, height: Hd, class: "tl-zone" }, svg);
-      }
-      const yd = C.lin(0, 1.05, base, base - Hd);
-      const area = (pts, cls) => {
-        const Pp = pts.map((p) => [x(p[0]), yd(p[1])]);
-        const pth = C.monoPath(Pp);
-        s("path", { d: pth + `L${Pp[Pp.length - 1][0].toFixed(1)} ${base}L${Pp[0][0].toFixed(1)} ${base}Z`, class: cls + "-f fade" }, svg);
-        s("path", { d: pth, class: "ln " + cls }, svg);
-      };
-      area(ser.dq, "tl-dq");
-      if (ser.dp) area(ser.dp, "tl-dp");
-      s("line", { x1: left, x2: w - right, y1: base, y2: base, class: "hair" }, svg);
-      s("text", { x: w - right + 10, y: base - Hd / 2 + 4, text: "Density", class: "tx-3" }, svg);
-    }
-    for (const t of C.niceTicks(ser.d0, ser.d1, phone ? 4 : 7)) {
-      const tx = x(t);
-      if (tx < left + 12 || tx > w - right - 12) continue;
-      s("text", { x: tx, y: H - 5, text: kf(t), "text-anchor": "middle" }, svg);
-    }
-    const xsAll = ser.today && ser.today.length ? ser.today.map((p) => p[0]) : ser.exp.map((p) => p[0]);
-    C.scrub(box, svg, {
-      xs: xsAll.map(x), top, bottom: top + Hp, label: "Payoff",
-      onMove: (i) => {
-        const X = xsAll[i];
-        const e = expAt(ser.exp, X);
-        const tv = ser.today && ser.today[i] ? ser.today[i][1] : null;
-        const dots = [{ x: x(X), y: y(e), color: e > 0 ? "--up" : e < 0 ? "--down" : "--label-3" }];
-        if (tv !== null) dots.push({ x: x(X), y: y(tv), color: "--accent" });
-        return {
-          dots, top: 0,
-          parts: [C.part("At " + kf(+X.toFixed(2)), "k"), C.part("Expiry", "k"), h("b", { "data-tone": e > 0 ? "up" : e < 0 ? "down" : null }, F.money(e, true)),
-            tv === null ? null : C.part("Today", "k"), tv === null ? null : h("b", { "data-tone": tv > 0 ? "up" : tv < 0 ? "down" : null }, F.money(tv, true))],
-        };
-      },
-    });
-    st.x = x;
-    st.plotW = w;
-    placeHandles(ser);
-  }
-
-  function nowAtSpot() {
-    const g = st.res && st.res.grid, S = spot();
-    if (!g || S === null) return null;
-    const i = g.spot.findIndex((x) => Math.abs(x - S) < 1e-6);
-    const flat = g.vol.findIndex((v) => v === 0);
-    return i < 0 || flat < 0 || isNum(g.pnl[i][flat][0]) === null ? null : g.pnl[i][flat][0];
-  }
-
-  function smooth(pts) {
-    let v = pts.map((p) => p[1]);
-    for (let k = 0; k < 2; k++) v = v.map((y, i) => (i === 0 || i === v.length - 1 ? y : (v[i - 1] + 2 * y + v[i + 1]) / 4));
-    const m = Math.max(...v) || 1;
-    return pts.map((p, i) => [p[0], v[i] / m]);
-  }
-
-  function expAt(pts, X) {
-    for (let i = 1; i < pts.length; i++) {
-      if (X <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; const t = (X - a[0]) / ((b[0] - a[0]) || 1); return a[1] + t * (b[1] - a[1]); }
-    }
-    return pts[pts.length - 1][1];
-  }
-
-  function profitIntervals(r) {
-    if (st.mf && st.mf.prof) return st.mf.prof.profitIntervals;
-    const c = r.curves;
-    if (!c) return [];
-    const out = [];
-    let a = null;
-    for (let i = 0; i < c.x.length; i++) {
-      const p = c.expiry[i] > 0;
-      if (p && a === null) a = c.x[i];
-      if (!p && a !== null) { out.push([a, c.x[i]]); a = null; }
-    }
-    if (a !== null) out.push([a, null]);
-    return out;
-  }
-
-  function placeHandles(ser) {
-    const m = st.mods;
-    if (!m) return;
-    const legs = st.legs.map((l, i) => ({ l, i })).filter((o) => o.l.type !== "S");
-    if (!ser || !st.x) { m.rail.replaceChildren(); return; }
-    const have = new Map([...m.rail.children].map((n) => [n.dataset.leg, n]));
-    const keep = new Set();
-    const lanes = [];
-    const sorted = legs.slice().sort((a, b) => a.l.K - b.l.K || a.i - b.i);
-    for (const o of sorted) {
-      const key = String(o.i);
-      keep.add(key);
-      let b = have.get(key);
-      if (!b) {
-        b = h("button", { type: "button", class: "tl-handle", role: "slider", "data-leg": key });
-        b.addEventListener("pointerdown", (e) => startDrag(e, b));
-        b.addEventListener("keydown", (e) => keyDrag(e, b));
-        m.rail.append(b);
-      }
-      const l = o.l;
-      const ks = strikesFor(l);
-      const txt = (l.side > 0 ? "+" : l.side < 0 ? MINUS : "") + (l.qty > 1 ? l.qty : "") + l.type + " " + kf(l.K);
-      if (b.dataset.text !== txt) { b.dataset.text = txt; b.replaceChildren(h("span", null, txt)); }
-      b.dataset.side = l.side > 0 ? "long" : "short";
-      b.dataset.type = l.type;
-      b.setAttribute("aria-label", legName(l) + " strike");
-      b.setAttribute("aria-valuenow", String(l.K));
-      b.setAttribute("aria-valuetext", kf(l.K) + " " + (l.type === "C" ? "call" : "put"));
-      if (ks.length) { b.setAttribute("aria-valuemin", String(ks[0])); b.setAttribute("aria-valuemax", String(ks[ks.length - 1])); }
-      const px = st.x(Math.min(ser.d1, Math.max(ser.d0, l.K)));
-      if (!(st.drag && st.drag.b === b)) b.style.setProperty("--x", px.toFixed(1) + "px");
-      const wpx = txt.length * 7 + 22;
-      let lane = 0;
-      while (lanes[lane] !== undefined && px - wpx / 2 < lanes[lane] + 4) lane++;
-      lanes[lane] = px + wpx / 2;
-      b.style.setProperty("--lane", String(lane));
-    }
-    for (const [k, n] of have) if (!keep.has(k)) n.remove();
-    m.rail.style.setProperty("--lanes", String(Math.max(1, lanes.length)));
-  }
-
   function snapTo(l, K) {
     const ks = strikesFor(l).filter((k) => !st.domain || (k >= st.domain[0] && k <= st.domain[1]));
-    if (!ks.length) return l.K;
-    return ks.reduce((b, k) => (Math.abs(k - K) < Math.abs(b - K) ? k : b), ks[0]);
+    return ks.length ? ks.reduce((b, k) => (Math.abs(k - K) < Math.abs(b - K) ? k : b), ks[0]) : l.K;
   }
-
   function setStrike(i, K) {
     const l = st.legs[i];
     if (!l || K === l.K) return false;
     l.K = K;
     st.moved = true;
     price();
-    fillModules(true);
-    writeURL();
+    paint();
     return true;
   }
 
+  function handles() {
+    const rail = $("sgRail"), on = st.mode === "build" && el.X && shown && shown.kind === "build";
+    rail.hidden = !on;
+    if (!on) { rail.replaceChildren(); return; }
+    const have = new Map([...rail.children].map((n) => [n.dataset.leg, n])), keep = new Set(), now = isNum(shown.S) === null ? null : Math.max(34, Math.min(el.W - 34, el.X(shown.S))), lanes = now === null ? [] : [[[now - 34, now + 34]]];
+    for (const o of st.legs.map((l, i) => ({ l, i })).filter((q) => q.l.type !== "S").sort((a, b) => a.l.K - b.l.K || a.i - b.i)) {
+      const key = String(o.i), l = o.l, ks = strikesFor(l), txt = flagText(l);
+      keep.add(key);
+      let b = have.get(key);
+      if (!b) {
+        b = h("button", { type: "button", class: "sg-handle", role: "slider", "data-leg": key });
+        b.addEventListener("pointerdown", (e) => startDrag(e, b));
+        b.addEventListener("keydown", (e) => keyDrag(e, b));
+        rail.append(b);
+      }
+      if (b.dataset.text !== txt) { b.dataset.text = txt; b.replaceChildren(h("span", null, txt)); }
+      b.dataset.tone = toneOf(l.side);
+      b.setAttribute("aria-label", legName(l) + " strike");
+      b.setAttribute("aria-valuenow", String(l.K));
+      b.setAttribute("aria-valuetext", kf(l.K) + " " + (l.type === "C" ? "call" : "put"));
+      if (ks.length) { b.setAttribute("aria-valuemin", String(ks[0])); b.setAttribute("aria-valuemax", String(ks[ks.length - 1])); }
+      const w = b.offsetWidth || txt.length * 7 + 16, at = Math.max(w / 2, Math.min(el.W - w / 2, el.X(l.K)));
+      if (!(st.drag && st.drag.b === b)) b.style.setProperty("--x", at.toFixed(1) + "px");
+      let lane = 0;
+      while ((lanes[lane] || []).some((q) => at - w / 2 < q[1] + 6 && at + w / 2 > q[0] - 6)) lane++;
+      (lanes[lane] ||= []).push([at - w / 2, at + w / 2]);
+      b.style.setProperty("--lane", String(lane));
+    }
+    for (const [k, n] of have) if (!keep.has(k)) n.remove();
+  }
+
   function startDrag(e, b) {
-    if (e.button !== 0 || !st.x) return;
-    const i = Number(b.dataset.leg);
-    const l = st.legs[i];
+    if (e.button !== 0 || !el.X) return;
+    const i = Number(b.dataset.leg), l = st.legs[i];
     if (!l) return;
     e.preventDefault();
-    domainOf();
     st.drag = { b, i };
     b.classList.add("is-drag");
-    try { b.focus({ preventScroll: true }); } catch { b.focus(); }
-    try { b.setPointerCapture(e.pointerId); } catch { b.focus(); }
-    const rail = st.mods.rail.getBoundingClientRect();
+    try { b.focus({ preventScroll: true }); b.setPointerCapture(e.pointerId); } catch { b.focus(); }
+    const left = $("sgRail").getBoundingClientRect().left;
     const move = (ev) => {
-      const px = Math.max(st.x(st.domain[0]), Math.min(st.x(st.domain[1]), ev.clientX - rail.left));
+      const px = Math.max(0, Math.min(el.W, ev.clientX - left)), K = snapTo(l, el.X.inv(px));
       b.style.setProperty("--x", px.toFixed(1) + "px");
-      const K = snapTo(l, st.x.inv(px));
       if (K !== l.K) setStrike(i, K);
     };
     const stop = () => {
-      b.removeEventListener("pointermove", move);
-      b.removeEventListener("pointerup", stop);
-      b.removeEventListener("pointercancel", stop);
+      for (const t of ["pointermove", "pointerup", "pointercancel"]) b.removeEventListener(t, t === "pointermove" ? move : stop);
       b.classList.remove("is-drag");
       st.drag = null;
       st.domain = null;
-      paintTiles();
-      if (st.mods.chartRec) st.mods.chartRec.redraw(false);
+      paint();
       UI.announce(legName(l) + " strike " + kf(l.K));
     };
     b.addEventListener("pointermove", move);
@@ -1410,136 +1046,116 @@
   }
 
   function keyDrag(e, b) {
-    const i = Number(b.dataset.leg);
-    const l = st.legs[i];
+    const i = Number(b.dataset.leg), l = st.legs[i];
     if (!l) return;
-    const ks = strikesFor(l);
-    const j = ks.indexOf(l.K);
-    let k = null;
-    if (e.key === "ArrowRight" || e.key === "ArrowUp") k = ks[Math.min(ks.length - 1, j + 1)];
-    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") k = ks[Math.max(0, j - 1)];
-    else if (e.key === "PageUp") k = ks[Math.min(ks.length - 1, j + 5)];
-    else if (e.key === "PageDown") k = ks[Math.max(0, j - 5)];
-    else if (e.key === "Home") k = ks[0];
-    else if (e.key === "End") k = ks[ks.length - 1];
-    if (k === null || k === undefined) return;
+    const ks = strikesFor(l), j = ks.indexOf(l.K), to = { ArrowRight: j + 1, ArrowUp: j + 1, ArrowLeft: j - 1, ArrowDown: j - 1, PageUp: j + 5, PageDown: j - 5, Home: 0, End: ks.length - 1 }[e.key];
+    if (to === undefined) return;
+    const k = ks[Math.max(0, Math.min(ks.length - 1, to))];
+    if (k === undefined) return;
     e.preventDefault();
     st.domain = null;
     if (setStrike(i, k)) UI.announce(legName(l) + " strike " + kf(k));
   }
 
-  function payoffInfo() {
-    const mf = st.mf;
-    const node = h("div");
-    if (mf && mf.prof && mf.norm) {
-      const S = spot();
-      const pts = [];
-      const push = (x, what) => {
-        if (!(x >= 0)) return;
-        const seen = pts.find((p) => Math.abs(p.x - x) < 1e-9);
-        if (seen) { if (!seen.what.includes(what)) seen.what.push(what); return; }
-        pts.push({ x, what: [what] });
-      };
-      push(0, "the underlying at zero");
-      for (const l of mf.norm) if (l.type !== "S") push(l.K, "a strike");
-      for (const b0 of mf.prof.breakevens) push(b0, "breakeven");
-      if (S !== null) push(S, "spot today");
-      pts.sort((a, b) => a.x - b.x);
-      node.append(h("table", { class: "tl-pts" }, h("caption", null, T("pts")),
-        h("thead", null, h("tr", null, h("th", { scope: "col" }, "Underlying"), h("th", { scope: "col" }, "P&L"), h("th", { scope: "col" }, "What it is"))),
-        h("tbody", null, pts.map((p) => h("tr", null, h("th", { scope: "row" }, "$" + kf(p.x)), h("td", null, usd((Q.payoffValue(mf.norm, p.x) - mf.cost) * LOT, true)), h("td", null, p.what.join(", ")))))));
-    }
-    const es = engineState();
-    const lu = mf && mf.prof && mf.prof.lossUnbounded, pu = mf && mf.prof && mf.prof.profitUnbounded;
-    return {
-      title: "Payoff", state: es.state === "ok" ? null : es.state,
-      lead: T("payoff"),
-      facts: [["Priced at", st.basis === "fill" ? "Fill: the mid plus a quarter of the spread" : st.basis === "mid" ? "The mid of each leg" : "Natural: ask on buys, bid on sells"],
-        ["Lot", "100 shares per contract"]],
-      sections: [
-        { title: "Exact", lines: [T("payoff-exact")] },
-        { title: "Today", lines: [T("payoff-today")] },
-        { title: "Bounds", lines: [pu ? T("payoff-pu") : null,
-          lu ? T("payoff-lu") : null,
-          mf && mf.prof && !lu && mf.prof.maxLossAt && mf.prof.maxLossAt.length === 1 && mf.prof.maxLossAt[0][0] === 0 && mf.prof.maxLossAt[0][1] === 0 ? T("payoff-put") : null] },
-        { title: "Drag", lines: [T("payoff-drag")] },
-      ],
-      notes: [es.state !== "ok" ? es.reason : null],
-      node,
-    };
+  async function loadNight() {
+    let res;
+    try { res = await fetch("/api/flows/payoffs", { credentials: "same-origin", deadlineMs: 15000, headers: { Accept: "application/json" } }); } catch { res = null; }
+    if (res && res.status === 401) { location.replace("/flows/"); return; }
+    const body = res && res.ok ? await res.json().catch(() => null) : null;
+    const unwritten = Boolean(body) && body.status === "pending";
+    if (unwritten && !Array.isArray(body.rows)) body.rows = [];
+    if (!body || !Array.isArray(body.rows)) { night.state = "failed"; night.error = res ? "The request failed (HTTP " + res.status + ")." : "The request did not reach the server."; if (st.mode === "ideas") paint(); return; }
+    night.body = body;
+    night.state = body.status !== "ok" ? "pending" : body.rows.length ? "ok" : "none";
+    if (body.sessionDate) UI.freshness({ sessionDate: body.sessionDate, generatedAt: body.generatedAt, source: "payoffs" });
+    const known = (t) => body.rows.some((r) => r.t === t);
+    if (!known(night.sel)) { night.sel = body.rows.length ? body.rows[0].t : null; night.pinned = false; }
+    if (st.mode === "ideas" || (!st.loading && failure())) paint();
+    if (st.mode === "ideas" && night.sel) loadCard(night.sel);
   }
 
-  function oddsInfo() {
-    const r = st.res;
-    const es = engineState();
-    const p = r ? r.prob : {};
-    const e = r ? r.ev : {};
-    return {
-      title: "Odds", state: es.state === "ok" ? null : es.state,
-      lead: T("odds"),
-      facts: r ? [
-        ["Implied", pct(p.popQ, 1)], ["Real world", p.popP === null ? DASH : pct(p.popP, 1)],
-        ["Max profit, implied", pct(p.pMaxProfitQ, 1)], ["Max profit, real world", p.pMaxProfitP === null ? DASH : pct(p.pMaxProfitP, 1)],
-        ["Max loss, implied", pct(p.pMaxLossQ, 1)], ["Max loss, real world", p.pMaxLossP === null ? DASH : pct(p.pMaxLossP, 1)],
-        ["Short strike touched, implied", (p.touchShortQ || []).map((v) => pct(v, 0)).join("  ") || DASH],
-        ["EV at natural, real world", usd(e.pNatural, true)],
-        ["EV range across laws", e.pBand ? usd(e.pBand[0], true) + " to " + usd(e.pBand[2], true) : DASH],
-        ["Tail, worst 5%", r.tail ? usd(r.tail.cvar5P, true) : DASH],
-        ["Grade", r.grade + " of 3"],
-      ] : [],
-      sections: [
-        { title: "Expected value", lines: [T("odds-ev")] },
-        { title: "Grade", lines: [T("odds-grade"), ...(r && r.gradeWhy ? r.gradeWhy.map(gradeText) : [])] },
-      ],
-      notes: [es.state !== "ok" ? es.reason : r && p.popP === null ? "No real-world figure: " + lawWhy() + "." : null],
-    };
+  async function loadCard(t) {
+    if (night.cards.has(t)) return;
+    const kept = { state: "wait", card: null };
+    night.cards.set(t, kept);
+    try {
+      const res = await fetch("/api/flows/card?t=" + encodeURIComponent(t), { credentials: "same-origin", deadlineMs: 15000, headers: { Accept: "application/json" } });
+      if (res.status === 401) { location.replace("/flows/"); return; }
+      const card = res.ok ? await res.json() : null;
+      kept.state = !res.ok ? "failed" : card && card.engine ? "ok" : "none";
+      kept.card = kept.state === "ok" ? card : null;
+    } catch { kept.state = "failed"; }
+    if (st.mode === "ideas" && night.sel === t) paint();
   }
 
-  function greeksInfo() {
-    const r = st.res;
-    const g = r ? r.greeks : null;
-    const c = st.ctx || {};
-    const S = spot(), beta = isNum(c.beta), idx = c.index ? isNum(c.index.spot) : null;
-    const sh = g && S ? g.delta$ / S : null;
-    const bw = sh !== null && beta !== null && idx !== null && idx > 0 ? sh * beta * (S / idx) : null;
-    const idxName = (c.index && c.index.symbol) || "the index";
-    return {
-      title: "Greeks", state: r ? null : engineState().state,
-      lead: T("greeks"),
-      facts: g ? [
-        ["Delta", usd(g.delta$, true) + " " + UI.MID + " " + (sh === null ? DASH : sg(sh) + Math.abs(sh).toFixed(1) + " share-equivalents")],
-        ["Delta, smile-adjusted", usd(g.deltaAdj$, true)],
-        ["Beta-weighted delta", bw === null ? DASH : sg(bw) + Math.abs(bw).toFixed(1) + " " + idxName + " share-equivalents"],
-        ["Gamma", usd(g.gamma$1pct, true) + " of delta per 1% move"], ["Vega", usd(g.vegaPt, true) + " per volatility point"],
-        ["Theta", usd(g.thetaDay, true) + " per day"], ["Vanna", usd(g.vannaPt$, true) + " of delta per vol point"], ["Charm", usd(g.charmDay$, true) + " of delta per day"],
-        ["Capital", r.capital ? usd(r.capital.value) + " " + UI.MID + " " + ({ "reg-t": "Reg-T estimate", stock: "with stock", defined: "max loss" }[r.capital.kind] || r.capital.kind) : DASH],
-      ] : [],
-      sections: [{
-        title: "Beta-weighted delta",
-        lines: [bw === null
-          ? T("greeks-bw")
-          : "delta × beta × (this name's price ÷ " + idxName + "'s price) = " + sg(sh) + Math.abs(sh).toFixed(1) + " × " + beta.toFixed(2) + " × (" + F.px(S) + " ÷ " + F.px(idx) + "). Weighted to " + idxName + "; against a different index it is a different number."],
-      }, { title: "Capital", lines: ["Defined risk: the most it can lose. Uncovered: Reg-T estimate, not the worst case."] }, { title: "Return", lines: [T("greeks-ror")] }],
-    };
+  function pickIdea(t) {
+    if (night.sel === t && night.pinned && !st.fell) return;
+    st.fell = null;
+    night.sel = t;
+    night.pinned = true;
+    clearTimeout(night.hover);
+    paint();
+    loadCard(t);
   }
 
-  function scenarioInfo() {
-    const r = st.res;
-    return {
-      title: "Scenarios", state: r && r.grid ? null : engineState().state,
-      lead: T("scen"),
-      facts: r && r.grid ? [["Spot rows", r.grid.spot.length + (r.grid.spot.length > 7 ? " (walls and the flip where they fall inside two sigma)" : "")], ["Days", r.grid.days.join(", ")]] : [],
-      sections: [{ title: "Method", lines: [T("scen-method")] }],
-    };
+  function seg(i) { if (el.seg.view && el.seg.at !== i) { el.seg.at = i; el.seg.view.pick(i); } }
+  function view(i) {
+    el.seg.at = i;
+    st.fell = null;
+    if (i === 0) { st.mode = "ideas"; paint(); if (night.sel) loadCard(night.sel); return; }
+    if (st.mode === "build") return;
+    if (st.t && !failure()) { st.mode = "build"; paint(); return; }
+    if (shown && shown.kind === "idea") { rework(shown); return; }
+    st.mode = "build";
+    paint();
   }
 
-  function legsInfo() {
-    return {
-      title: "Legs",
-      lead: T("legs"),
-      facts: [["Mid", T("legs-mid")], ["Fill", T("legs-fill")], ["Natural", T("legs-nat")]],
-      notes: [T("legs-link")],
-    };
+  function sheet(title, parts, wide) {
+    const dlg = h("dialog", { class: "tl-dlg" + (wide ? " is-wide" : ""), "aria-labelledby": "sgDlgT" }), close = h("button", { type: "button", class: "link", onclick: () => dlg.close() }, "Close");
+    dlg.append(h("div", { class: "dg" }, h("h2", { id: "sgDlgT", tabindex: "-1", autofocus: true }, title), wide ? parts[0] : h("div", { class: "body" }, parts), h("div", { class: "x" }, close)));
+    dlg.addEventListener("close", () => dlg.remove());
+    document.querySelector(".flows-main").append(dlg);
+    dlg.showModal();
+    return dlg;
+  }
+
+  function pairs(rows) { return h("dl", { class: "sg-pairs" }, rows.filter(Boolean).map(([k, v, tone]) => h("div", null, h("dt", null, k), h("dd", { "data-tone": tone || null }, v)))); }
+
+  function turning(P) {
+    if (new Set(P.legs.filter((l) => l.expiry).map((l) => l.expiry)).size > 1 || P.cost === null) return null;
+    const norm = P.legs.map((l) => ({ type: l.type, K: l.K, side: l.side, qty: l.qty })), pts = new Map(), add = (x, what) => { if (x >= 0) pts.set(x, (pts.get(x) || []).concat(what)); };
+    add(0, "the stock at zero");
+    for (const l of P.legs) if (l.type !== "S") add(l.K, "a strike");
+    for (const b of P.be) add(b, "breakeven");
+    if (P.S !== null) add(P.S, "the price now");
+    return [h("h3", null, "At each turning point"), pairs([...pts].sort((a, b) => a[0] - b[0]).map(([x, what]) => { const raw = Q.payoffValue(norm, x) * LOT - P.cost, v = Math.abs(raw) < 0.02 ? 0 : raw; return ["$" + kf(x) + ", " + [...new Set(what)].join(", "), usd(v, true), toneOf(v)]; }))];
+  }
+
+  function detail() {
+    const P = shown;
+    if (!P) return;
+    const g = P.greeks, p = P.prob || {}, c = st.mode === "build" ? st.ctx || {} : {}, beta = isNum(c.beta), idx = c.index ? isNum(c.index.spot) : null, sh = g && P.S ? g.delta$ / P.S : null, bw = sh !== null && beta !== null && idx > 0 ? sh * beta * (P.S / idx) : null, name = (c.index && c.index.symbol) || "the index", some = (v, f) => (isNum(v) === null ? DASH : f(v));
+    sheet(P.t + " " + lower(P.id) + ", every figure", [
+      h("h3", null, P.cost < 0 ? "Paid to you for a lot" : "Price of a lot"), pairs([["Mid", "mid"], ["Fill, mid plus a quarter of the spread", "fill"], ["Natural, ask on buys and bid on sales", "natural"], ["On the smile", "model"]].map(([k, v]) => [k, P.price ? some(P.price[v], (x) => usd(P.cost < 0 ? -x * LOT : x * LOT)) : DASH])),
+      h("h3", null, "Odds"), pairs([["In profit, model", some(P.popP, (v) => pct(v, 1))], ["In profit, options", some(P.popQ, (v) => pct(v, 1))], ["Reaches its most, model", P.pu ? "no cap" : some(p.pMaxProfitP, (v) => pct(v, 1))], ["Reaches its worst, model", P.lu ? "no floor" : some(p.pMaxLossP, (v) => pct(v, 1))], ...((p.touchShortQ || []).some((v) => isNum(v) !== null) ? [["Short strike touched, options", p.touchShortQ.filter((v) => isNum(v) !== null).map((v) => pct(v, 0)).join(", ")]] : [])]),
+      h("h3", null, "Average outcome of a lot"), pairs([["Under the model", some(P.evP, (v) => usd(v, true)), toneOf(P.evP)], ["Across the models tried", P.band ? usd(P.band[0], true) + " to " + usd(P.band[1], true) : DASH], ["Under the options' own odds", some(P.evQ, (v) => usd(v, true)), toneOf(P.evQ)], ["At the natural price", some(P.evNat, (v) => usd(v, true)), toneOf(P.evNat)], ["Mean of the worst 5%", P.tail ? some(P.tail.cvar5P, (v) => usd(v, true)) : DASH]]),
+      h("h3", null, "How it moves"), pairs(g ? [["Delta", usd(g.delta$, true) + (sh === null ? "" : ", like " + sg(sh) + Math.abs(sh).toFixed(1) + " shares")], ["Beta-weighted delta", bw === null ? DASH : sg(bw) + Math.abs(bw).toFixed(1) + " " + name + " shares"], ["Gamma, for a 1% move", usd(g.gamma$1pct, true)], ["Vega, for a volatility point", usd(g.vegaPt, true)], ["Theta, for a day", usd(g.thetaDay, true)], ["Vanna, for a volatility point", usd(g.vannaPt$, true)], ["Charm, for a day", usd(g.charmDay$, true)]] : [["Greeks", DASH]]),
+      ...(turning(P) || []),
+      h("h3", null, "Grade " + (P.grade === null ? DASH : P.grade + " of 3")), h("ul", null, (P.why.length ? P.why.map(gradeText) : ["No reason is stored against it."]).map((t) => h("li", null, t))),
+      bw === null && g ? h("p", null, T("greeks-bw")) : null,
+    ].filter(Boolean));
+  }
+
+  function about() {
+    const say = (...ks) => h("ul", null, ks.map((k) => h("li", null, T(k)))), refuse = $("sgRefusePanel"), dl = refuse && refuse.querySelector("dl");
+    sheet("How to read this page", [
+      h("p", null, T("about")),
+      h("h3", null, "The picture"), say("pic", "lights", "today", "drag"),
+      h("h3", null, "The order"), say("rule", "band", "grade"),
+      h("h3", null, "The price"), say("fill", "link"),
+      ...(dl ? [h("h3", null, "What this page leaves out"), h("ul", null, [...dl.querySelectorAll("dt")].map((t) => h("li", null, h("b", null, t.textContent + ". "), t.nextElementSibling.textContent.replace(/\s+/g, " ").trim())))] : []),
+      h("p", null, T("not")),
+    ]);
   }
 
   entry.addEventListener("submit", (e) => {
@@ -1547,37 +1163,41 @@
     const t = String(input.value || "").trim().toUpperCase();
     if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(t)) {
       status(T("bad-sym"), "unavailable");
+      silence(T("bad-sym"));
       input.setAttribute("aria-invalid", "true");
       return;
     }
     input.removeAttribute("aria-invalid");
+    st.mode = "build";
+    st.fell = null;
+    seg(1);
     if (t === st.t && st.ctx) { st.books.clear(); st.setupKey = ""; loadContext(true); return; }
-    Object.assign(st, { t, ctx: null, ctxErr: null, expiry: "", back: "", legs: [], urlLegs: null, setup: null, setupKey: "", res: null, mf: null, why: null, tileShown: false, expShown: false, moved: false, expNote: null, askedExp: "" });
+    Object.assign(st, { t, ctx: null, ctxErr: null, expiry: "", back: "", legs: [], urlLegs: null, setup: null, setupKey: "", res: null, mf: null, why: null, moved: false, expNote: null, askedExp: "" });
     if (st.custom) { st.custom = false; st.family = null; st.userFamily = false; }
     else if (st.engineFamily) { st.family = null; st.engineFamily = false; }
     st.books.clear(); st.bookErr.clear(); st.pending.clear();
     loadContext(false);
   });
 
-  let rz = 0;
-  window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { st.domain = null; }, 120); });
-  setInterval(() => { if (st.ctx) paintHero(); }, 30000);
-
-  async function topName() {
-    try {
-      const r = await fetch("/api/flows/board?side=long", { credentials: "same-origin", headers: { Accept: "application/json" }, signal: AbortSignal.timeout?.(8000) });
-      const rows = r.ok ? (await r.json()).rows : null;
-      const t = Array.isArray(rows) && rows[0] ? String(rows[0].t || "").toUpperCase() : "";
-      return /^[A-Z][A-Z0-9.-]{0,9}$/.test(t) ? t : null;
-    } catch { return null; }
-  }
-
   readURL();
+  const asked = /^#idea=([A-Za-z][A-Za-z0-9.-]{0,9})$/.exec(location.hash);
+  if (asked && st.mode === "ideas") { night.sel = asked[1].toUpperCase(); night.pinned = true; }
+  el.seg.at = st.mode === "build" ? 1 : 0;
+  el.seg.view = UI.segmented("View", [{ label: "Ideas", title: "Tonight's ideas, priced on the stored quotes" }, { label: "Build", title: "Build a position on a name's live book" }], view, el.seg.at);
+  $("sgViews").append(el.seg.view);
+  $("sgDirC").append(UI.segmented("Direction", [{ label: "All" }, { label: "Up", title: "Structures that gain when the stock rises" }, { label: "Down", title: "Structures that gain when it falls" }, { label: "Flat", title: "Structures that take no side" }], (i) => { st.dir = i; pickBuild(); }, st.dir));
+  const basis = UI.segmented("Price legs at", [{ label: "Mid" }, { label: "Fill", title: "The mid plus a quarter of the spread" }, { label: "Natural", title: "The ask on buys, the bid on sales" }], (i) => { st.basis = BASES[i]; price(); paint(); }, BASES.indexOf(st.basis));
+  basis.id = "sgBasis";
+  $("sgBasisC").append(basis);
+  el.seg.vol = UI.segmented("Volatility", [{ label: MINUS + "5 vol", title: "Implied volatility five points lower" }, { label: "Flat", title: "Implied volatility unchanged" }, { label: "+5 vol", title: "Implied volatility five points higher" }], (i) => { st.vol = i; if (shown) { const t = heat(shown), old = $("sgPosB").querySelector(".sg-heat"); if (t && old) old.replaceWith(t); } }, st.vol);
+  $("sgInfo").addEventListener("click", about);
+  $("sgMore").addEventListener("click", detail);
+  $("sgAll").addEventListener("click", allIdeas);
+  NARROW.addEventListener("change", () => { el.tiles = ""; paint(); });
+  let rz = 0;
+  if (window.ResizeObserver) new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (shown) { metas(); trim($("sgPosB")); if (!$("sgTiles").hidden) { if (st.mode === "ideas") pickIdeas(); else pickBuild(); } } }, 90); }).observe($("sgPick"));
+  setInterval(() => { if (st.ctx && st.mode === "build") stamp(); }, 30000);
   paint();
-  if (st.t) loadContext(false);
-  else topName().then((t) => {
-    if (!t || st.t) return;
-    const go = h("button", { type: "button", class: "dk-suggest", onclick: () => { go.remove(); if (!st.t) { st.t = t; writeURL(); paint(); loadContext(false); } } }, "Try " + t);
-    input.after(go);
-  });
+  if (st.mode === "build") loadContext(false);
+  loadNight();
 })();
