@@ -244,9 +244,11 @@ async function long(edits) {
     await page.locator("#cNext").click(); await at(page, "2 / 20");
     ok(/slope 0\.84/.test(await page.locator(".cell__stream").innerText()) && await page.evaluate(() => window.__runs.length) === 0, "a first result stands before Python has started");
     ok(await page.locator(".stage__after").isHidden(), "the words after a run wait for the run");
+    await page.getByLabel("Your guess, before you run it").fill("about <b>one</b>");
     await page.locator(".cell__editor").fill('print("x")'); await page.locator(".cell__run").click();
     await page.locator(".stage__after").waitFor();
     ok(/Now you know why/.test(await page.locator(".stage__after").innerText()), "and come once it has ended");
+    same([await page.locator(".guess__said").innerText().then((text) => text.replace(/[\u201c\u201d"]/g, "")), await page.locator(".guess").count()], ["You said: about <b>one</b>", 0], "with what the reader expected, as text");
     await page.goto(HOST + course("ols", 3)); await page.reload(); await at(page, "4 / 20");
     await page.locator(".quiz__hint").click(); await page.locator(".quiz__hint").click();
     same(await page.locator(".quiz__feedback").innerText(), "Second.", "hints come one by one");
@@ -348,6 +350,7 @@ const PLANTED = [
   ["the shared outlines are never put on the page", "long", { [COURSE]: [["      ink(payload.module.glyphs);\n", ""]] }],
   ["a numbered formula cannot be called back", "long", { [COURSE]: [["else unfold(link, box.outerHTML);", "else return true;"]] }],
   ["the explanation comes before the run", "long", { [COURSE]: [["words.hidden = !doneSet().has(i);", "words.hidden = false;"]] }],
+  ["a guess is lost", "long", { [COURSE]: [["if (words.told) words.told(); ", ""]] }],
   ["the reasons stay unsaid", "long", { [COURSE]: [["markCorrect(st, q, name); reasons(", "markCorrect(st, q, name); void ("]] }],
   ["every reading builds its figure anew", "figure", { [COURSE]: [["alive.film === film[0] && alive.host.dataset.film", "false && alive.host.dataset.film"]] }],
   ["a decision disappears once it is made", "decisions", { [COURSE]: [["past.append(typeset(", "void (typeset("]] }],

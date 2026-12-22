@@ -136,6 +136,12 @@
 .stage__text pre { overflow-x: auto; padding: 0 0 0 20px; background: linear-gradient(var(--sep-strong) 0 0) 0 0 / 1px 100% no-repeat; border: 0; border-radius: 0; font: var(--t-code); scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
 .stage__text pre code { padding: 0; background: none; color: var(--ink-code); font: inherit; }
 .stage__after { margin-top: var(--s-32); }
+.guess { display: block; margin-top: var(--s-24); }
+.guess input { width: 100%; max-width: 34rem; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--fill-1); border-radius: 0; background: none; color: var(--label-1); caret-color: var(--white-hot); font: 400 17px / 28px var(--font-text); outline: none; transition: border-color 160ms linear; }
+.guess input::placeholder { color: var(--label-3); }
+.guess input:focus { border-color: var(--white-hot); }
+.guess__said { color: var(--label-3); font: var(--t-15); }
+.guess__said q { color: var(--label-1); }
 .stage__after.is-new { animation: bk-in 520ms var(--ease) 260ms both; }
 .cite__note { padding-left: 30px; color: var(--label-2); font: var(--t-15); animation: bk-in 240ms var(--ease) both; }
 .refs { max-width: 40rem; margin: var(--s-64) auto 0; padding-top: var(--s-16); border-top: 1px solid var(--sep); }
@@ -397,6 +403,10 @@
 
 .course-foot { position: sticky; bottom: 0; z-index: 20; isolation: isolate; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 0 var(--s-24); min-height: 84px; }
 .course-foot::before { content: ""; position: absolute; z-index: -1; inset: -20px calc(-1 * var(--edge)) 0; background: linear-gradient(transparent, rgb(5, 6, 8) 46%); pointer-events: none; }
+@supports (animation-timeline: scroll()) {
+  .stage[data-kind="read"] ~ .course-foot::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--label-2) 40%, var(--white-hot)); transform: scaleX(0); transform-origin: 0 50%; animation: read-along linear both; animation-timeline: scroll(root); }
+  @keyframes read-along { to { transform: none; } }
+}
 .course-back { color: var(--label-2); }
 .course-back.btn--quiet::after { display: none; }
 .course-back::before { content: ""; width: 14px; height: 14px; background: currentColor; opacity: 0.7; -webkit-mask: var(--g-next) center / contain no-repeat; mask: var(--g-next) center / contain no-repeat; transform: scaleX(-1); }
@@ -494,6 +504,7 @@
   .stage__split .stage__text { order: 1; }
   .stage__split .stage__handle { display: none; }
   .stage__split .stage__work { order: 2; margin-top: var(--s-24); }
+  .stage__split > .stage__guide > .guess { order: 1; }
   .stage__split > .stage__guide > :is(.quiz__actions, .quiz__feedback, .stage__out) { order: 3; }
   .stage__split .stage__figs { order: 4; }
   .stage__split .stage__after { order: 5; }
@@ -592,7 +603,7 @@
   .match-lab__left { grid-template-columns: minmax(0, 1fr); gap: 2px 0; padding: 14px 0; }
   .match-lab__left > span { font: var(--t-13); }
   .course-foot { position: static; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 72px; gap: 0 var(--s-16); border-top: 1px solid var(--sep); }
-  .course-foot::before { display: none; }
+  .course-foot::before, .stage[data-kind="read"] ~ .course-foot::after { display: none; }
   .cell__hint { display: none; }
   .course-turn, .course-lit { grid-column: 1 / -1; grid-row: 2; padding-bottom: var(--s-12); }
   .course-lit:empty { display: none; }

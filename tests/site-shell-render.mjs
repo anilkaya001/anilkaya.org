@@ -16,7 +16,7 @@ const SIZES = Object.freeze({ s: [320, 640], m: [390, 844], v: [768, 1024], t: [
 const only = (process.env.SHELL_ONLY || "").split(",").filter(Boolean), wanted = (name) => !only.length || only.includes(name);
 const read = (file) => readFileSync(path.join(ROOT, file), "utf8");
 
-const PENDING = Object.freeze(["index.html", "lab/index.html", "lab/course.html", "lab/placement/index.html", "lab/review/index.html", "lab/challenge/index.html", "lab/projects/factor-pricing-lab/index.html", "lab/projects/fx-volatility-risk/index.html", "lab/projects/macro-forecasting-desk/index.html"]);
+const PENDING = Object.freeze(["index.html", "lab/index.html", "lab/placement/index.html", "lab/review/index.html", "lab/challenge/index.html"]);
 const REDIRECT = "lab/lesson.html";
 
 let checks = 0, planted = 0;

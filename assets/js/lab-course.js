@@ -419,7 +419,13 @@
     words.hidden = !doneSet().has(i);
     return words;
   }
-  function arrive(words) { if (words && words.hidden) { words.hidden = false; words.classList.add("is-new"); fitMaths(); } }
+  function arrive(words) { if (words && words.hidden) { if (words.told) words.told(); words.hidden = false; words.classList.add("is-new"); fitMaths(); } }
+  function guessFor(words) {
+    const box = el("label", "guess", '<span class="visually-hidden">Your guess, before you run it</span><input type="text" maxlength="160" autocomplete="off" placeholder="Your guess, before you run it">'), input = box.lastElementChild;
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); stageEl.querySelector(".cell__run").click(); } });
+    words.told = () => { const said = input.value.trim(); box.remove(); if (said) words.prepend(el("p", "guess__said", "You said: <q>" + esc(said) + "</q>")); };
+    return box;
+  }
   function dress(node) {
     typeset(node);
     node.querySelectorAll("pre.py > code").forEach((code) => { code.innerHTML = window.Lab.highlight(code.textContent); });
@@ -433,7 +439,7 @@
   function buildWork(st, i, { figsEl, outEl, side, tail }) {
     if (st.type === "code") {
       const words = wordsAfter(st, i);
-      if (words) tail.push(words);
+      if (words) { tail.push(words); if (words.hidden) side.push(guessFor(words)); }
       return window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.proof || null, onRun: (node) => { mark(i, node); arrive(words); }, figsEl, outEl }).el;
     }
     if (st.type === "interactive") return buildInteractive(st, i, figsEl);
