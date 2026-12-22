@@ -490,13 +490,15 @@ async function legible(page, what, list = WORDS) {
     });
   }, { png, spots });
   let worst = [99, ""];
+  const faults = [];
   for (const s of read) {
-    assert.ok(!s.missing, `${what}: ${s.sel} is on the screen`);
-    assert.ok(s.ink[3] === 255, `${what}: ${s.sel} is written in an opaque ink`);
+    if (s.missing) { faults.push(`${s.sel} is not on the screen`); continue; }
+    if (s.ink[3] !== 255) faults.push(`${s.sel} is not written in an opaque ink`);
     const ratio = (lum(s.ink) + 0.05) / (lum(s.ground) + 0.05);
     if (ratio < worst[0]) worst = [ratio, s.sel];
-    assert.ok(ratio >= 4.5, `${what}: ${s.sel} reads at ${ratio.toFixed(2)}:1 against the brightest pixel under it (${s.ground})`);
+    if (ratio < 4.5) faults.push(`${s.sel} reads at ${ratio.toFixed(2)}:1 against the brightest pixel under it (${s.ground})`);
   }
+  assert.ok(!faults.length, `${what}: ${[...new Set(faults)].join("; ")}`);
   checks += read.length;
   return worst;
 }
@@ -534,30 +536,35 @@ async function words() {
 }
 
 const DAYWORDS = [["#youTitle span", 0], [".hero__lede", 1], [".hero__act .btn--quiet", 1], [".day__say", 1], [".day__zone", 0], [".disclaimer__summary", 1], [".day__marks span", 1], [".market__city", 1], [".market__status", 1], [".tk__price", 1]];
+const gather = () => {
+  const faults = [];
+  return { run: async (f) => { try { await f(); } catch (err) { if (err.code !== "ERR_ASSERTION") throw err; faults.push(err.message.split("\n")[0]); } }, end: () => assert.ok(!faults.length, faults.join(" | ")) };
+};
 async function day() {
   let least = [99, ""];
-  for (const [size, touchy] of [[[1440, 900], false], [[2560, 1440], false], [[1024, 768], false], [[390, 844], true]]) {
-    const { page, close } = await open({ path: "?light=2d", size, touch: touchy });
+  const all = gather();
+  for (const [kind, size, touchy] of [["2d", [1440, 900], false], ["gl", [1440, 900], false], ["2d", [2560, 1440], false], ["2d", [1024, 768], false], ["2d", [390, 844], true]]) {
+    const { page, close } = await open({ path: `?light=${kind}`, size, touch: touchy });
     await ready(page);
     await CALM(page);
     await drive(page, ["seek", 5]);
     const to = (k) => page.evaluate((f) => { const m = document.getElementById("you"), p = m.querySelector(".you__pin"); scrollTo({ top: m.offsetTop + m.offsetHeight - p.offsetHeight + f * p.offsetHeight, behavior: "instant" }); }, k);
-    const low = touchy ? 1 : 0.6, what = `the day at ${size.join(" by ")}`, folded = (v) => until(page, (f) => document.getElementById("field").field.state().fold > f - 0.005, v, 40000);
+    const low = touchy ? 1 : 0.6, what = `the day at ${size.join(" by ")}, ${kind}`, folded = (v) => until(page, (f) => document.getElementById("field").field.state().fold > f - 0.005, v, 40000);
     await to(0);
     await folded(low);
     const { state } = await drive(page, ["run", 3]);
-    ok(Math.abs(state.dip - low) < 0.01 && Math.abs(state.spread - (touchy ? 0 : 1)) < 0.02, `${what}: ${touchy ? "on a phone the sheet has folded into the day's line" : "the sheet rests low over the day's line, its observations still in the air"} (${state.dip.toFixed(2)}, ${state.spread.toFixed(2)})`);
-    const [r, sel] = await legible(page, what, DAYWORDS);
-    if (r < least[0]) least = [r, sel];
+    await all.run(() => ok(Math.abs(state.dip - low) < 0.01 && Math.abs(state.spread - (touchy ? 0 : 1)) < 0.02, `${what}: ${touchy ? "on a phone the sheet has folded into the day's line" : "the sheet rests low over the day's line, its observations still in the air"} (${state.dip.toFixed(2)}, ${state.spread.toFixed(2)})`));
+    await all.run(async () => { const [r, sel] = await legible(page, what, DAYWORDS); if (r < least[0]) least = [r, sel]; });
     if (!touchy) {
       await to(0.62);
       await folded(1);
       const gone = (await drive(page, ["run", 3])).state;
-      ok(gone.dip > 0.98 && gone.spread < 0.05, `${what}: it has folded into the line when the scene leaves (${gone.dip.toFixed(2)}, ${gone.spread.toFixed(2)})`);
+      await all.run(() => ok(gone.dip > 0.98 && gone.spread < 0.05, `${what}: it has folded into the line when the scene leaves (${gone.dip.toFixed(2)}, ${gone.spread.toFixed(2)})`));
     }
     await close();
   }
   console.log(`  words over the folded light: the least contrast is ${least[0].toFixed(2)}:1, ${least[1]}`);
+  all.end();
 }
 
 async function strip() {
@@ -740,7 +747,8 @@ async function clear(page, id, what) {
     });
   }, { png, spots });
   assert.ok(found.length >= 3, `${what}: the room's words are there`);
-  for (const [is, v] of found) assert.ok(v <= 0.15, `${what}: no light above 0.15 stands inside the words of ${is} (${v.toFixed(2)})`);
+  const lit = found.filter((f) => f[1] > 0.15);
+  assert.ok(!lit.length, `${what}: light above 0.15 stands inside the words of ${lit.map(([is, v]) => `${is} (${v.toFixed(2)})`).join(", ")}`);
   return Math.max(...found.map((f) => f[1]));
 }
 const PLACES = [[[320, 568], true], [[390, 844], true], [[430, 932], true], [[768, 1024], false], [[1024, 768], false], [[1440, 900], false]];
@@ -779,11 +787,13 @@ async function rooms() {
   await bare.context.close();
   checks++;
   let most = 0;
+  const all = gather();
   for (const [size, touchy] of PLACES) {
     const { page: at, context } = await still3(size, touchy);
-    for (const id of ["roomLab", "roomFlows", "roomRead"]) { most = Math.max(most, await clear(at, id, `${id} at ${size.join(" by ")}`)); checks++; }
+    for (const id of ["roomLab", "roomFlows", "roomRead"]) await all.run(async () => { most = Math.max(most, await clear(at, id, `${id} at ${size.join(" by ")}`)); checks++; });
     await context.close();
   }
+  all.end();
   console.log(`  words in the rooms: the most light inside a word's box is ${most.toFixed(2)}`);
   const behind = await still3([390, 844], true, plant(SHEET, [["position: relative; inset: auto; flex: 1 1 0; min-height: 420px; margin: -28px calc(-1 * var(--home-x) - 30vw) var(--foot-room);", "inset: 200px -30% var(--foot-room) -30%;"]], "a summit behind the words"));
   await failsWith(() => clear(behind.page, "roomFlows", "planted"), "a summit behind the words");
