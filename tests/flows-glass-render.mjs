@@ -3,7 +3,7 @@ import { launch } from "./lib/browser.mjs";
 import { openShell } from "./lib/shell-world.mjs";
 import { settle, applyMode, clearMode, measureText, low } from "./lib/glass-world.mjs";
 
-const LUX = "/assets/css/flows-lux.css", SHELL = "/assets/css/flows.css";
+const LUX = "/assets/css/flows-lux.css";
 const PAGES = [["home", "/flows/"], ["board", "/flows/long/"], ["market", "/flows/market/"], ["name", "/flows/ticker/?t=NVDA"], ["moves", "/flows/moves/"]];
 const MODES = ["reduced-transparency", "contrast-more", "forced"];
 const INKS = ["--label-1", "--label-2", "--label-3"];
@@ -87,21 +87,27 @@ const WRONG = [
   ["the inks are not raised for a reader who asks for contrast", { modes: ["contrast-more"], text: false }, { [LUX]: [["--label-2: var(--lx-ink-2); --label-3: var(--lx-ink-3);", ""]] }, /--label-3 reads at/],
   ["a sheet keeps its glass with transparency off", { modes: ["reduced-transparency"], text: false }, { [LUX]: [["{ background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }", "{}"], ["--lx-float: var(--surface-2); ", ""], ["--mat-thick: var(--surface-2); ", ""]] }, /shows the page through/],
   ["the sky is drawn when more contrast is asked", { modes: ["contrast-more"], text: false }, { [LUX]: [['@media (prefers-contrast: more) {\n .flows-body[data-lux="1"] > .fx-sky { display: none; }\n}', ""]] }, /fx-sky is still drawn/],
-  ["the chrome keeps its blur", { modes: ["reduced-transparency"], text: false }, { [SHELL]: [["    --mat-blur: none;\n", ""]] }, /still blurs/],
+  ["the chrome keeps its blur in forced colours", { modes: ["forced"], text: false }, { [LUX]: [["--mat-blur: none; --mat-blur-thick: none;", ""]] }, /still blurs/],
 ];
 
 const only = new RegExp(process.env.GLASS_ONLY || ".");
+const found = [], missed = [];
 const browser = await launch();
 try {
   for (const p of PAGES.filter((x) => only.test(x[0]))) {
     const { bad, runs } = await faults(browser, p);
-    ok(bad.length === 0, `${p[0]}: text reads over its own pixels in every display mode, and a reader who asks for no glass gets none\n  ` + bad.slice(0, 24).join("\n  "));
-    console.log(`  ${p[0]}: ${runs} runs of text in four display modes, no glass and no sky where the reader asks for none`);
+    found.push(...bad);
+    checks++;
+    console.log(`  ${p[0]}: ${runs} runs of text in four display modes, ${bad.length} faults`);
   }
   if (only.test("planted")) for (const [title, opts, patch, want] of WRONG) {
     const { bad } = await faults(browser, ["moves", "/flows/moves/"], { patch, ...opts });
-    ok(bad.some((b) => want.test(b)), `PLANTED WRONG BUILD IS CAUGHT: ${title} (${bad.slice(0, 3).join(" | ") || "nothing failed"})`);
-    console.log(`  planted, ${title}: ${bad.find((b) => want.test(b)).slice(0, 150)}`);
+    const hit = bad.find((b) => want.test(b));
+    checks++;
+    if (hit) console.log(`  planted, ${title}: ${hit.slice(0, 150)}`);
+    else missed.push(`${title} (${bad.slice(0, 3).join(" | ") || "nothing failed"})`);
   }
 } finally { await browser.close(); }
-console.log(`✓ flows-glass-render: ${checks} assertions: text at 4.5:1 over its own pixels with and without glass on five pages, opaque sheets, no blur and no sky where a reader asks for none, inks at ${MORE}:1 for a reader who asks for contrast; ${WRONG.length} planted wrong builds caught`);
+ok(found.length === 0, "text reads over its own pixels in every display mode, and a reader who asks for no glass gets none\n  " + found.slice(0, 40).join("\n  "));
+ok(missed.length === 0, "EVERY PLANTED WRONG BUILD IS CAUGHT\n  " + missed.join("\n  "));
+console.log(`✓ flows-glass-render: ${checks} checks: text at 4.5:1 over its own pixels with and without glass on five pages, opaque sheets, no blur and no sky where a reader asks for none, inks at ${MORE}:1 for a reader who asks for contrast; ${WRONG.length} planted wrong builds caught`);
