@@ -237,7 +237,7 @@ const askFor = async (page, q) => { await page.keyboard.press("/"); await until(
 
 async function steps(browser, S, t) {
   let go = null;
-  S.ask = async (body, res, { lines }) => { const put = lines(), views = B.viewsOf("vol", "smile"); put({ step: "views", views, ran: [], silences: [] }); await new Promise((r) => { go = r; }); put(B.answerOf(views, { answer: "The implied stands above most of its year. It was high all week." })); res.end(); };
+  S.ask = async (body, res, { lines }) => { const put = lines(), views = B.viewsOf("vol", "smile"), gap = { tool: "name", say: "No companion is stored for " + A + "." }; put({ step: "views", views, ran: [], silences: [gap] }); put({ step: "views", views: [], ran: [], silences: [{ ...gap, tool: "report" }] }); await new Promise((r) => { go = r; }); put(B.answerOf(views, { answer: "The implied stands above most of its year. It was high all week." })); res.end(); };
   const { page, errors, close } = await B.open(browser, S);
   await askFor(page, "is " + A + " vol rich");
   t.ok(await until(page, () => document.querySelectorAll("#fxPalA .qb-v svg").length >= 2), "THE INSTRUMENTS ARE DRAWN before the sentence has come");
@@ -250,6 +250,7 @@ async function steps(browser, S, t) {
   t.ok(await until(page, () => /The implied stands above most of its year\./.test(document.querySelector(".qb-sent").textContent)), "THEN THE SENTENCE joins it");
   const done = await page.evaluate(() => ({ by: document.querySelector(".qb-by2").textContent, status: document.getElementById("fxPalS").textContent, n: document.querySelectorAll("#fxPalA .qb-v").length, next: document.querySelectorAll(".qb-nx").length, facts: document.querySelector(".qb-src summary").textContent, nn: document.getElementById("fxPalN").dataset.nn }));
   t.eq(done.by, "Second sentence by the Neuron", "it says whose words they are");
+  t.eq(await page.evaluate((x) => document.querySelector(".qb-src").textContent.split(x).length - 1, "No companion is stored for " + A + "."), 1, "A GAP TWO LOOKUPS MET is said once");
   t.eq([done.n, done.next, done.facts], [2, 3, "1 fact behind it"], "no instrument is drawn twice, three questions follow and the facts can be read");
   t.ok(done.status === "2 instruments. " + told + " The implied stands above most of its year. It was high all week.", "a screen reader hears it once (" + done.status + ")");
   t.eq(S.asks.map((a) => [a.question, a.subject, a.page]), [["is " + A + " vol rich", null, "long"]], "one request, with the question and the page it was asked from");
@@ -588,6 +589,7 @@ const PLANTS = [
   ["the field on top on a phone", phone, { "flows.css": [["  .flows-body dialog.ui-pal.qb[open] { flex-direction: column-reverse; }", ""]] }],
   ["a box that jumps when its files land", cold, { "flows-bar.css": [[".qb-send { display: none; }", ".qb-send { display: none; } .flows-body dialog.ui-pal.qb { height: 560px; }"]] }],
   ["the closing key that loses the answer", onward, { "flows-bar.js": [["const returned = () => S.mode === \"find\"", "const returned = () => S.mode === \"never\""]] }],
+  ["a silence said as often as it was met", steps, { "flows-bar-ask.js": [["if (x && x.say && !S.quiet.includes(x.say)) S.quiet.push(x.say);", "if (x && x.say) S.quiet.push(x.say);"], ["quiet = [...new Set(S.quiet)].filter(", "quiet = S.quiet.filter("]] }],
   ["rows counted by the height of a smaller screen", four, { "flows-bar-views.js": [["parseFloat(getComputedStyle(host).getPropertyValue(\"--qv-h\")) || ", ""]] }],
   ["the follow-up sent without being asked", light, { "flows-bar-define.js": [["UI.shell.openPalette(q); }", "UI.shell.openPalette(q); window.FlowsUI.bar.ask(q); }"]] }],
   ["the row's link followed when a figure is asked about", light, { "flows-bar.js": [["const [x, y, n] = [e.clientX, e.clientY, e.target];\n      e.preventDefault();\n      e.stopPropagation();", "const [x, y, n] = [e.clientX, e.clientY, e.target];"]] }],
