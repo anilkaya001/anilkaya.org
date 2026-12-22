@@ -49,10 +49,8 @@ export const DEFS = Object.freeze({
   bias: def("Flow bias", "How one-sided the market's net premium is, by dollars.", "Net premium over the sum of each name's absolute net premium.", ["flow bias", "by dollars"], { all: TIDE }),
   breadth: def("Breadth", "How many screened names were net bought against net sold.", "Each name counts once, whatever its size.", ["breadth", "bought", "sold", "level", "share bought"], { all: "What moved beyond its typical day?" }),
   tiltAll: def("Breadth tilt", "Names net bought less names net sold, over names measured.", "Plus 1 is every name bought and minus 1 every name sold.", ["by names"], { all: TIDE }),
-  topFive: def("Top five share", "How much of the net premium the five largest names hold.", "Measured on absolute net premium.", ["top five"], { all: TODAY }),
   pc: def("Put to call volume", "Put contracts traded for each call contract.", "From the feed's daily totals; 1 is level.", ["put/call", "p/c", "p/c contracts", "put to call", "put to call volume", "puts per call"], { all: TODAY }),
   pcPrem: def("Put to call premium", "Put premium traded for each dollar of call premium.", "Over the session's trades; 1 is level.", ["p/c premium", "put to call premium", "put $ per call $"], { all: TODAY }),
-  offer: def("Offer share", "How much of the sided volume traded on the ask side.", "Volume between the quotes has no side and is left out.", ["call offer share", "put offer share", "calls lifted", "puts lifted"], { all: TAKERS }),
   prem: def("Net premium", "The name's net call premium less its net put premium.", "Ask-side premium adds and bid-side premium subtracts.", ["net premium", "net prem", "net prem.", "own net", "net by name"], { ask: FLOW, all: TODAY }),
   tilt: def("Flow tilt", "How one-sided the name's option premium was.", "Net call less net put premium, over all its premium.", ["flow tilt", "tilt"], { col: "tilt", ask: FLOW, all: "Which names have the most bullish flow?" }),
   delta: def("Net delta", "The shares of stock the day's option flow stands for.", "Each trade's delta, signed by the side that crossed the spread.", ["net delta"], { ask: FLOW, all: TODAY }),
@@ -158,13 +156,13 @@ export const COLUMN_KEYS = Object.freeze({ s: "score", cnv: "agr", px: "px", net
 
 export const PLACES = Object.freeze([
   ["#hmTideV", "tide"], ["#hmTideCw", "capTide"], [".hm-prem", "prem"], [".hm-conv", "agr"], [".hm-score", "score"], [".hm-chg", "chg"], [".hm-qpx", "px"], [".hm-mpx-v", "px"], [".hm-qiv", "iv30"], [".hm-qd", "ivdays"], [".hm-cell-v", "sector"], ["#ccBullSub, #ccBearSub", "cleared"],
-  [".hx-mt-v", "px"], [".hx-mt-c", "chg"], [".hx-vol-h .hx-m2", "iv30"], ["#ftPxV, #ftLast", "px"], [".ftg-card[data-card=\"signal\"] .ftg-f", "score"], [".ftg-fv, .lx-fam-v", "family"], [".fin-recl", "rating"],
+  ["#hmKpiBreadth .hm-kpi-v", "breadth"], [".hx-mt-v", "px"], [".hx-mt-c", "chg"], [".hx-vol-h .hx-m2", "iv30"], ["#ftPxV, #ftLast", "px"], [".ftg-card[data-card=\"signal\"] .ftg-f", "score"], [".ftg-fv, .lx-fam-v", "family"], [".fin-recl", "rating"],
 ].map((x) => Object.freeze(x)));
 
 const on = (...pages) => pages.map((p) => '[data-flows-page="' + p + '"]').join(", "), nets = Object.fromEntries(["mon", "tue", "wed", "thu", "fri"].map((d) => [d + " net", "prem"]));
 export const LOCAL = Object.freeze([
   [".nb-tags", { "calls, ask side": "callsAsk", "calls, bid side": "callsBid", "puts, ask side": "putsAsk", "puts, bid side": "putsBid", "*": "held" }],
-  [".ln-strip", { implied30d: "iv30", realised21d: "rv", premium: "prem", "dealer \u03b31%": "gex", "dealer \u03b3/1%": "gex", "put/calllots": "pc" }],
+  [".ln-strip", { "implied 30d": "iv30", "realised 21d": "rv", premium: "prem", "dealer \u03b3 1%": "gex", "dealer \u03b3 /1%": "gex", "dealer \u03b3 / 1%": "gex", "put/call lots": "pc" }],
   [".ftg-card[data-card=\"earnings\"]", { typical: "pastMove", priced: "erImplied" }],
   [".mk-sec", { "net tide": "sectorNet" }],
   [on("overview"), { iv: "iv30" }],
@@ -175,11 +173,11 @@ export const LOCAL = Object.freeze([
   [on("positioning"), { bought: null, sold: null }],
   [on("ledger"), { premium: "held", tilt: null, calls: null, puts: null }],
   [on("flowlab"), { calls: null, puts: null, net: null }],
-  [on("ticker"), { "at spot, per 1%": "gex" }],
+  [on("ticker"), { "at spot, per 1%": "gex", price: null }],
 ].map(([q, names]) => Object.freeze([q, Object.freeze(names)])));
 
 const QUALIFIED = /^(.+), [^,]{1,24}$/;
-const SPLITS = /,.*\b(?:side|sessions?|days?|expir\w+|rank\w*)\b/;
+const SPLITS = /,.*\b(?:side|sessions?|days?|hours?|expir\w+|rank\w*)\b/;
 export function keyOfLabel(text, at = null) {
   const own = tidy(text), cut = QUALIFIED.exec(own);
   for (const [q, names] of at && own ? LOCAL : []) {

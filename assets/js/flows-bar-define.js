@@ -8,7 +8,7 @@
   const FIGURE = /^[+\-\u2212\u00b1<>\u2265~]*(?:\$\d[\d,.]*\s?[KMBT]?|\d[\d,.]*\s?(?:%|x|\u00d7|pts|points|bp|d|s|h|\/1%|\/100)?)$/;
   const reads = new Map();
 
-  const LEAVE = "svg, .ui-info, sup, .ftg-badges, .ft-claim-n, th, [role=columnheader], .hm-rk, .bd-rank, .mv-rk, .qb-i", ROWS = "a, li, tr, [role=row], .ui-row, section, article";
+  const LEAVE = "svg, .ui-info, sup, .ftg-badges, .ft-claim-n, th, [role=columnheader], .hm-rk, .bd-rank, .mv-rk, .ln-l, .qb-i", ROWS = "a, li, tr, [role=row], .ui-row, section, article";
   const skip = (n) => n.matches("svg, .visually-hidden, [aria-hidden=true], [hidden], sup") || n.classList.contains("ui-roll-d");
   const plain = (el) => { let t = ""; for (const n of el.childNodes) t += n.nodeType === 3 ? n.data : n.nodeType === 1 && !skip(n) ? plain(n) : ""; return t; };
   const rolled = (el) => el.closest(".ui-roll") || el;
@@ -28,6 +28,8 @@
   }
 
   const LETTER = /[A-Za-z\u03b3]/, UNIT = /^(?:pts?|points|ses\.?|bp|x|usd|trt|per 1%|now|then|ago|names?)$/i;
+  const NOTE = /^(?:of \d|z [+\u2212-]?\d|\d[\d,]* (?:names?|books?|peers?|sessions?|windows?|reports?|quotes?)\b|\d+(?:st|nd|rd|th)\b)/;
+  const spaced = (n) => (n.nodeType === 3 ? n.data : [...n.childNodes].map(spaced).join(" ")).replace(/\s+/g, " ").trim();
   const named = (el, text) => kit.keyOfLabel(text, (q) => Boolean(el.closest(q)));
 
   function labelNear(el) {
@@ -36,8 +38,8 @@
     for (let c = el, p = el.parentElement, i = 0; p && i < 4 && !p.matches(ROOT); c = p, p = p.parentElement, i++) {
       const kids = [...p.childNodes], at = kids.indexOf(c);
       for (const n of [...kids.slice(0, at).reverse(), ...kids.slice(at + 1)]) {
-        const node = n.nodeType === 1, t = (n.nodeType === 3 ? n.data : node && !n.matches(LEAVE) ? n.textContent : "").replace(/\s+/g, " ").trim();
-        if (!t || t.length > 45 || !LETTER.test(t) || UNIT.test(t) || FIGURE.test(t)) continue;
+        const node = n.nodeType === 1, t = n.nodeType === 3 || (node && (n.matches(".ln-l") || !n.matches(LEAVE))) ? spaced(n) : "";
+        if (!t || t.length > 45 || !LETTER.test(t) || UNIT.test(t) || NOTE.test(t) || FIGURE.test(t)) continue;
         const k = named(el, t) || (node && named(el, plain(n))) || (node && !figures(n, 1).length && [...n.children].map((q) => named(el, plain(q))).find(Boolean)) || null;
         if (k) return { k, box: p, label: t };
         if (!node || !figures(n, 1).length) return none(p, t);
@@ -54,7 +56,7 @@
     if (!cell) return null;
     const own = cell.dataset.col && kit.COLUMN_KEYS[cell.dataset.col];
     if (own) return { k: own, box: cell, label: cell.dataset.col };
-    const lux = cell.dataset.k && cell.closest(".lx-table"), old = !lux && cell.tagName === "TD" && cell.closest("table"), row = old && old.tHead && old.tHead.rows[old.tHead.rows.length - 1], head = lux ? lux.querySelector('.lx-th > [data-k="' + cell.dataset.k + '"]') : row && row.cells[cell.cellIndex], label = head ? plain(head).replace(/\s+/g, " ").trim() : "";
+    const lux = cell.dataset.k && cell.closest(".lx-table"), old = !lux && cell.tagName === "TD" && cell.closest("table"), row = old && old.tHead && old.tHead.rows[old.tHead.rows.length - 1], head = lux ? lux.querySelector('.lx-th > [data-k="' + cell.dataset.k + '"]') : row && row.cells[cell.cellIndex], label = head ? spaced(head) : "";
     return LETTER.test(label) ? { k: named(el, label), box: cell, label } : null;
   }
 
