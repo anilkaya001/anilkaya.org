@@ -74,7 +74,7 @@
 
   function hoursMinutes(ms) {
     const total = Math.max(0, Math.round(ms / 60000));
-    return Math.floor(total / 60) + "h " + String(total % 60).padStart(2, "0") + "m";
+    return total < 60 ? total + "m" : Math.floor(total / 60) + "h " + String(total % 60).padStart(2, "0") + "m";
   }
 
   const spell = (ms) => { const total = Math.max(1, Math.round(ms / 60000)), h = Math.floor(total / 60), m = total % 60; return (h ? h + " h" : "") + (h && m ? " " : "") + (m ? m + " min" : ""); };
