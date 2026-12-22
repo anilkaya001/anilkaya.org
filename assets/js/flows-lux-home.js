@@ -185,7 +185,7 @@
     if (bare) bare.remove();
     if (!shown.length && asked("strip") && asked("lk")) none(host, missing(K.R.strip) || "unavailable", "The strip of markets");
     host.style.setProperty("--n", String(shown.length || 1));
-    const grew = cells.size;
+    const grew = cells.size, lost = [...cells].some(([k, c]) => !shown.includes(k) && c.root === document.activeElement);
     for (const [k, c] of cells) if (!shown.includes(k)) { c.root.remove(); cells.delete(k); }
     shown.forEach((k, i) => {
       const fund = funds.get(k), m = by.get(k);
@@ -220,6 +220,7 @@
       c.x.replaceChildren(...(yieldRow && isNum(m.ago) !== null ? [says("a year before", F.px(m.ago, 2) + "%")] : spread && nums(m.curve).length ? [says("3 months to 30 years", "")] : run === null ? [] : [says(path.length + spanned, pct(run, 1))]));
       attr(c.root, "aria-label", STRIP_SAID[k] + " " + value + (moved ? ", " + moved : "") + (st ? ", " + st.said : ""));
     });
+    if (lost && shown.length) cells.get(shown[shown.length - 1]).root.focus({ preventScroll: true });
     if (cells.size !== grew && !host.hxOwn) host.scrollLeft = 0;
   }
 
@@ -964,9 +965,9 @@
     for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = bound(n.data); if (t !== n.data) n.data = t; }
     const line = box.querySelector(".hm-verdict-line"), rest = box.querySelector(".hm-verdict-rest"), wrap = box.querySelector(".hm-verdict-text");
     if (line && wrap) {
-      if (rest && ![...rest.children].some((c) => c.classList.contains("hx-s"))) rest.replaceChildren(...sentences(rest.textContent).filter((t) => t.trim()).map((t) => h("span", { class: "hx-s" }, t)));
+      if (rest && ![...rest.children].some((c) => c.classList.contains("hx-s"))) rest.replaceChildren(...sentences(rest.textContent).filter((t) => t.trim()).map((t, i) => h("span", { class: "hx-s" }, (i ? " " : "") + t.trim())));
       const parts = rest ? [...rest.children] : [], lead = parts.length > 0 && line.textContent.trim().length <= LEAD_MOST;
-      const mark = (at) => { for (const p of [line, ...parts]) p.toggleAttribute("data-etc", p === at && !/[.!?]\s*$/.test(p.textContent)); };
+      const mark = (at) => { for (const p of [line, ...parts]) p.toggleAttribute("data-etc", p === at); };
       for (const p of parts) p.hidden = false;
       mark(null);
       box.toggleAttribute("data-lead", lead);

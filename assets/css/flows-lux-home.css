@@ -216,7 +216,7 @@
 .flows-body[data-lux="1"] .hx-s[hidden] { display: none; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict[data-lead] :is(.hm-verdict-line, .hm-verdict-rest) { display: block; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict[data-lead] .hm-verdict-line { font-weight: 500; }
-.flows-body[data-lux="1"] .hm-verdict [data-etc]::after { content: " \2026"; color: var(--label-3); }
+.flows-body[data-lux="1"] .hm-verdict [data-etc]::after { content: "\a0\2026"; color: var(--label-3); }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict[data-more] .hm-verdict-text { cursor: pointer; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-more { grid-area: more; display: inline-grid; place-items: center; width: 24px; min-height: 24px; margin: 7px -6px 0 0; padding: 0; border: 0; border-radius: var(--lx-r-cell); background: none; color: var(--label-3); cursor: pointer; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-more .ui-g { display: block; font-size: 11px; }
@@ -457,7 +457,7 @@
 .flows-body[data-lux="1"] .hm-sheet .hx-flips { flex: none; }
 .flows-body[data-lux="1"] .hm-sheet .hx-n { grid-template: "m h s a" auto / 20px minmax(0, 1fr) auto minmax(24px, auto); gap: 0 12px; padding: 10px 0; }
 .flows-body[data-lux="1"] .hm-sheet .hx-n-w { display: contents; }
-.flows-body[data-lux="1"] .hm-sheet > .hx .ui-mod-t { font: var(--lx-f-s); }
+.flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h > .ui-mod-t { font: var(--lx-f-s); }
 .flows-body[data-lux="1"] .hm-sheet .hx-n-s { grid-area: s; display: block; line-height: 17px; }
 .flows-body[data-lux="1"] .hm-sheet .hx-n-h { display: block; line-height: 17px; white-space: normal; }
 .flows-body[data-lux="1"] .hm-sheet > .hm-verdict { display: block; padding: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
