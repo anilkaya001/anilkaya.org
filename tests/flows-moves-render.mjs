@@ -36,7 +36,7 @@ const NOT_BUILT = /\bq\s*(<=|≤|<)|\bNOW\b|\bHawkes\b|1 in [\d,]+ of/;
 const MINUS = "−", DASH = "—";
 const SQRT252 = Math.sqrt(252);
 const carried = (src, sentence) => sentence.split(String(HORIZON_SESSIONS)).every((piece) => src.includes(JSON.stringify(piece).slice(1, -1)));
-const stripHtml = (h) => h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<aside class="ak-dock"[\s\S]*?<\/aside>/, "").replace(/<aside class="fx-side"[\s\S]*?<\/aside>/, "");
+const stripHtml = (h) => h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<dialog class="ui-pal qb"[\s\S]*?<\/dialog>/, "").replace(/<aside class="fx-side"[\s\S]*?<\/aside>/, "");
 
 const wrangler = fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8");
 ok(/^FLOWS_MOVES = "on"$/m.test(wrangler), "the switch ships on: the owner opened the Moves page to every member on 2026-10-12");

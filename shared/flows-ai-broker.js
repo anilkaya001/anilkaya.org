@@ -57,7 +57,7 @@ export function guardOutcome(verdict) {
     return { outcome: t.outcome, reason: "" };
   }
   if (/^ideas:\d+ refused$/.test(guard) || /^read:trimmed:\d+$/.test(guard) || /^fall:trimmed:\d+$/.test(guard) || /^now:trimmed:\d+$/.test(guard)) return { outcome: "trimmed", reason: reasonOf(guard) };
-  if (guard === "ideas:unparsable" || guard === "read:unparsable" || guard === "fall:unparsable" || guard === "now:unparsable" || guard === "plan:unparsable") return { outcome: "unparsable", reason: llm ? "prose-kept" : "" };
+  if (guard === "ideas:unparsable" || guard === "read:unparsable" || guard === "fall:unparsable" || guard === "now:unparsable" || guard === "plan:unparsable" || guard === "say:unparsable") return { outcome: "unparsable", reason: llm ? "prose-kept" : "" };
   if (guard === "read:overlong") return { outcome: "overlong", reason: "" };
   if (guard === "summary:empty") return { outcome: "empty", reason: "summary" };
   if (guard === "read:refused" || guard === "read:unsupported" || guard === "engine:refused" || guard === "fall:refused" || guard === "now:refused") return { outcome: "refused", reason: reasonOf(guard) };

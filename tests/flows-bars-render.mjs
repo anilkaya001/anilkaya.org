@@ -183,7 +183,7 @@ const facts = (page) => page.evaluate(() => {
 });
 const closeTo = (p, rgb) => !!p && p[3] > 200 && Math.abs(p[0] - rgb[0]) < 40 && Math.abs(p[1] - rgb[1]) < 40 && Math.abs(p[2] - rgb[2]) < 40;
 const tab = (page) => page.click("#ftTabBars");
-const drawn = (page) => page.waitForFunction(() => { const h = document.querySelector("#ftGlanceChart .ftg-cdl"), a = h && window.FlowsUI && window.FlowsUI.bars && window.FlowsUI.bars.of(h); const s = document.querySelector(".fb-state"); return !!a && ((a.scene() && a.state().n > 0) || (s && !s.hidden && s.querySelector(".fb-why"))); }, null, { timeout: 15000 });
+const drawn = (page) => page.waitForFunction(() => { const h = document.querySelector("#ftGlanceChart .ftg-cdl"), a = h && window.FlowsUI && window.FlowsUI.bars && window.FlowsUI.bars.of(h); const s = document.querySelector(".fb-state"); return !!a && ((a.scene() && a.state().n > 0) || (s && !s.hidden && s.querySelector(".fb-why") && s.querySelector(".fb-why").textContent !== "Reading the bars.")); }, null, { timeout: 15000 }).catch(() => null);
 const size = async (page, label) => { await page.click(`#ftGBarsCtl .ui-seg-i:text-is("${label}")`); await settle(page); };
 
 async function battery(mutate = {}) {
@@ -463,7 +463,7 @@ const PLANTS = [
     ['const k = ["top", "bottom", "foot", "footH", "frame"];', 'const k = ["lo", "hi", "top", "bottom", "foot", "footH", "frame"];']] }],
   ["the rail's own scale left unlabelled", { [GLANCE_JS]: [['s("text", { x: R.ra + 6, y: y(v) + 3.5, class: "ftg-tx ftg-rax", text: F.px(v, dp) }, svg);', "void v;"]] }],
   ["the rail ending above the time axis", { [GLANCE_JS]: [["const plotB = ax ? (num(ax.foot) !== null && ax.foot > ax.top ? ax.foot : ax.bottom) :", "const plotB = ax ? ax.bottom :"]] }],
-  ["the crosshair not handed to the rail", { [TICKER_JS]: [[', onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });', " });"]] }],
+  ["the crosshair not handed to the rail", { [TICKER_JS]: [[', onCross: (px) => { if (GLANCE.mount === glance) glance.cross?.(px); } });', " });"]] }],
   ["a vertical drag that leaves the price scale alone", { [BARS_JS]: [["if (drag.mouse && drag.dom && (drag.vert || Math.abs(dy) > 12)) {", "if (false) {"]] }],
   ["the price scale not stretched from its axis", { [BARS_JS]: [["if (drag.moved && drag.axis && drag.dom) {", "if (false) {"]] }],
   ["a double click that keeps the dragged scale", { [BARS_JS]: [["const onDouble = () => { if (S.b) { S.view = openView(S.b.n); S.ydom = null; paint(); } };", "const onDouble = () => { if (S.b) { S.view = openView(S.b.n); paint(); } };"]] }],
@@ -481,7 +481,7 @@ const PLANTS = [
   ["a keyboard move not read out", { [BARS_JS]: [["      if (keyed) UI.announce(said(j));\n", ""]] }],
   ["a drag that pans the wrong way", { [BARS_JS]: [["S.view = panView(drag.view, n, -dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));", "S.view = panView(drag.view, n, dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));"]] }],
   ["extended hours pressed and nothing redrawn", { [BARS_JS]: [["writePref(S); if (S.raw) rebuild(true); } }, \"Extended hours\");", "writePref(S); } }, \"Extended hours\");"]] }],
-  ["what the reader chose never kept", { [BARS_JS]: [["    try { document.cookie = \"fx_bars=\" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode)) + \"; Path=/flows; Max-Age=31536000; SameSite=Lax\"; } catch (e) { void e; }", "    void S;"]] }],
+  ["what the reader chose never kept", { [BARS_JS]: [["    try { document.cookie = \"fx_bars=\" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode, S.dark)) + \"; Path=/flows; Max-Age=31536000; SameSite=Lax\"; } catch (e) { void e; }", "    void S;"]] }],
   ["a failed read called Not on card", { [UI_JS]: [['unavailable: { g: "unavailable", word: "Unavailable" },', 'unavailable: { g: "unavailable", word: "Not on card" },']] }],
   ["the month-ahead description under the candles", { [GLANCE_JS]: [['(m.cdl ? out.slice(4, -2) : out).join(" ")', 'out.join(" ")']] }],
   ["a retry that loses the keyboard focus", { [BARS_JS]: [["      if (had) (stateEl.querySelector(\"button.ft-gbtn\") || stateEl.querySelector(\"button\")).focus();\n", ""]] }],
