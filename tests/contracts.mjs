@@ -345,7 +345,7 @@ assert.equal(labCourse.match(/<html[^>]+data-asset-version="(\d+)"/)?.[1], versi
 assert.equal(labReview.match(/<html[^>]+data-asset-version="(\d+)"/)?.[1], version, "review payload version must match asset version");
 assert.equal(labPlacement.match(/<html[^>]+data-asset-version="(\d+)"/)?.[1], version, "placement payload version must match asset version");
 const documents = [...filesUnder("articles", (file) => file.endsWith(".html")), ...filesUnder("lab", (file) => file.endsWith(".html")), "index.html", "404.html"];
-const referenceFiles = [...documents, "assets/css/base.css"];
+const referenceFiles = [...documents, "assets/css/base.css", "assets/css/site.css"];
 let referenceCount = 0;
 let fontReferenceCount = 0;
 for (const file of referenceFiles) {
