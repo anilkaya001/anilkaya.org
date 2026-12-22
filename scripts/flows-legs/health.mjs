@@ -363,6 +363,13 @@ export function labCheck(clockRead, now) {
   return { note: `lab: the Lab's Google OAuth client was used within the last ${LAB_SIGN_IN.warnDays} days; nothing to do` };
 }
 
+export function sealCheck(clockRead) {
+  const left = clockRead && !clockRead.failed && clockRead.payload && clockRead.payload.sealsLeft;
+  if (!left || !Number.isInteger(left.lists) || !Number.isInteger(left.books)) return {};
+  if (left.lists + left.books === 0) return { note: "member key: every list and every book is under the new key; MEMBER_STATE_KEY_PREV can be deleted" };
+  return { warning: `WARNING: ${left.lists} list${left.lists === 1 ? "" : "s"} and ${left.books} book${left.books === 1 ? "" : "s"} are still sealed under the old member key; keep MEMBER_STATE_KEY_PREV until both read 0.` };
+}
+
 export function etTime(ms, day = null) {
   if (!Number.isFinite(ms)) return "never";
   const c = easternClock(ms);
@@ -659,6 +666,9 @@ export function healthChecks({ sessionDate, now = Date.now(), clockRead = null, 
   if (lab.failure) failures.push(lab.failure);
   if (lab.warning) warnings.push(lab.warning);
   if (lab.note) notes.push(lab.note);
+  const seals = sealCheck(clockRead);
+  if (seals.warning) warnings.push(seals.warning);
+  if (seals.note) notes.push(seals.note);
   for (const [key, read] of [["clock", clockRead], ["live:market", marketRead], ["live:focus", focusRead], ["live:heartbeat", heartbeatRead],
     ["live:strips:series", seriesRead]]) {
     const held = payloadOf(read);

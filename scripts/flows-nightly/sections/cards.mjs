@@ -8,6 +8,8 @@ import { blockTally, countCard, pickEngine, precloseMode, precloseStamp } from "
 import * as QP from "../../flows-quant-pipeline.mjs";
 import { attachVol, coneThinOf } from "../../flows-legs/vol.mjs";
 import { runDispersion } from "../../flows-legs/dispersion.mjs";
+import { countShares, curveLine, curveMode, emptyShares, shareSummary } from "../../flows-legs/curves.mjs";
+import { exerciseLine } from "../../flows-legs/exercise.mjs";
 import { DRY_RUN } from "../flags.mjs";
 import { DEADLINE_MS, IV_RANK_PARAMS } from "../vendor-params.mjs";
 import { foldCardOutcomes, poolWidth, runPooled, stats, uw } from "../vendor.mjs";
@@ -98,7 +100,7 @@ export async function runCards(ctx) {
   const perNameCut = { names: 0, darkpool: 0, ivRank: 0 };
   const deadline = stats.startedAt + DEADLINE_MS;
   const cardTickers = [...onBoard.keys()];
-  const quantStats = { built: 0, rotated: 0, withIdeas: 0, split: 0, failed: 0, bytes: [] };
+  const quantStats = { built: 0, rotated: 0, withIdeas: 0, split: 0, failed: 0, bytes: [], shares: emptyShares() };
   const neuronTiers = new Map();
   const cardLane = poolWidth(2);
   const ideaByTicker = new Map();
@@ -267,6 +269,7 @@ export async function runCards(ctx) {
           else quantStats.built++;
           if (!rotation.has(ticker) && block && block.ideas.length) quantStats.withIdeas++;
           if (engineOut.split) quantStats.split++;
+          countShares(quantStats.shares, block);
           quantStats.bytes.push(engineOut.bytes);
         } catch (error) {
           quantStats.failed++;
@@ -326,6 +329,10 @@ export async function runCards(ctx) {
     console.log(`  engine: ${quantStats.built} card(s) carry an engine block, ${quantStats.withIdeas} with ranked ideas` + (quantStats.rotated ? `, and ${quantStats.rotated} deepened card(s) carry one outside the board's idea list` : "") + ", " +
       `${quantStats.split} split to card-x for the ${QP.QUANT_PIPELINE_LINES.INGEST_CAP / 1024}KB ingest cap` +
       (quantStats.failed ? `, ${quantStats.failed} failed` : "") + `; largest card ${(big / 1024).toFixed(1)}KB`);
+    const shares = shareSummary(quantStats.shares);
+    console.log(curveLine(process.env.FLOWS_CURVE, shares));
+    console.log(exerciseLine(process.env.FLOWS_EXERCISE));
+    if (curveMode(process.env.FLOWS_CURVE) === "on") ctx.curves = shares;
   }
   if (quantStats.built) {
     await stages.run("ideas", async () => {

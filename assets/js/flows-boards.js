@@ -163,8 +163,6 @@
   const pair = (k, v, tone) => h("span", { class: "bd-rd" }, k ? h("i", null, k) : null, h("b", { "data-tone": tone && tone !== "flat" ? tone : null }, v));
 
   let pointAt = () => null, drawn = "";
-  const map = document.querySelector('nav a[href="/flows/field/"]');
-  if (map) plotHost.parentElement.append(h("a", { class: "ui-more bd-map", href: "/flows/field/", title: "Every name placed by how it moves with the others" }, "Field"));
   function field() {
     if (!model.scored.length) return;
     const key = [S.view, (S.range || []).join(), model.day, model.scored.length, D.track && D.track.generatedAt, D.uni && D.uni.generatedAt, S.view === "watch" ? (S.names || []).join() : ""].join("|");
@@ -177,7 +175,7 @@
       const under = svgIn(el, W, H, "");
       el.append(cv);
       const svg = svgIn(el, W, H, "Every scored name by its score, " + MINUS + lim + " to +" + lim + ", and its net premium as a share of its own premium.");
-      for (let v = -Math.floor(lim / 20) * 20; v <= lim; v += W < 560 ? 40 : 20) { const px = Math.round(X(v)) + 0.5; s("path", { class: "lx-hair", d: `M${px} 6V${H - foot}` }, under); if (!map || px < W - 56) s("text", { class: "lx-tx-3", x: px, y: H - 4, "text-anchor": "middle", text: v === 0 ? "0" : F.signed(v) }, under); }
+      for (let v = -Math.floor(lim / 20) * 20; v <= lim; v += W < 560 ? 40 : 20) { const px = Math.round(X(v)) + 0.5; s("path", { class: "lx-hair", d: `M${px} 6V${H - foot}` }, under); s("text", { class: "lx-tx-3", x: px, y: H - 4, "text-anchor": "middle", text: v === 0 ? "0" : F.signed(v) }, under); }
       s("path", { class: "lx-rule-l", d: `M${pad} ${mid}H${W - pad}` }, under);
       s("rect", { class: "lx-rule-b", x: f1(X(-m.band)), y: 6, width: f1(Math.max(2, X(m.band) - X(-m.band))), height: H - foot - 6 }, under);
       const far = side < 0, notes = [[14, "\u25b2 net " + (W < 560 ? "bought" : "premium bought, as a share of its own")], [H - foot - 5, "\u25bc net sold; " + (W < 560 ? "lines from the last score" : "lines lead from the last session's score")]];
@@ -360,7 +358,7 @@
     search.addEventListener("keydown", (e) => { if (e.key === "Escape" && search.value) { e.stopPropagation(); search.value = ""; S.q = ""; paintRows(); } });
     const menu = UI.exportMenu ? UI.exportMenu({ name: "flows-board", csv: exportSpec }) : null;
     if (menu) { const sum = menu.querySelector("summary"); sum.textContent = "Export"; }
-    tools.replaceChildren(h("span", { class: "bd-count", id: "bdCount", role: "status", hidden: "" }), h("label", { class: "bd-find" }, UI.glyph("search"), search), menu || "");
+    tools.replaceChildren(h("span", { class: "bd-count", id: "bdCount", role: "status", hidden: "" }), h("label", { class: "bd-find" }, UI.glyph("search"), search), document.querySelector('nav a[href="/flows/field/"]') ? h("a", { class: "bd-map", href: "/flows/field/", title: "Every name placed by how it moves with the others" }, "Field") : "", menu || "");
   }
 
   const exportSpec = () => ({

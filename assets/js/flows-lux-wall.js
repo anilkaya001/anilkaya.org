@@ -101,7 +101,7 @@
 
   const DECK = Object.freeze([
     ["Volatility", "implied, 30 days", [["In its own year", "ivp", (v) => Math.round(v) + " of 100", 0, 100], ["Over one day", "dIv1d", (v, F) => F.signed(v * 100, 1)], ["Over one week", "dIv1w", (v, F) => F.signed(v * 100, 1)], ["7d over 30d", "fs", (v, F) => F.pct(v, 1, true)]]],
-    ["Size of a move", "of its price", [["Typical day", "sig", (v, F) => "\u00b1" + F.pct(v, 2)], ["True range", "atr", (v, F) => F.pct(v, 1)], ["Priced, a week", "im5", (v, F) => "\u00b1" + F.pct(v, 1)], ["Priced, a month", "im30", (v, F) => "\u00b1" + F.pct(v, 1)]]],
+    ["Size of a move", "of its price", [["Typical day", "sig", (v, F) => "\u00b1" + F.pct(v, 2)], ["True range", "atr", (v, F) => F.pct(v, 1)], ["Implied, 5 sessions", "iv30", (v, F) => "\u00b1" + F.pct(v * Math.sqrt(5 / 252), 1)], ["Implied, 21 sessions", "iv30", (v, F) => "\u00b1" + F.pct(v * Math.sqrt(21 / 252), 1)]]],
     ["Dealers", "of a day\u2019s volume", [["Delta per 1%", "dex", (v, F) => F.pct(v, 0, true)], ["Vanna per 1%", "vanna", (v, F) => F.pct(v, 2, true)], ["Flow delta", "dDelta", (v, F) => F.pct(v, 2, true)]]],
     ["Flow and trend", "this session", [["Premium tilt", "tilt", (v, F) => F.pct(v, 0, true)], ["Less its sector", "secDiv", (v, F) => F.pct(v, 0, true)], ["In its bands", "bb", (v, F) => F.pct(v, 0)], ["Next report", "ed", (v) => Math.round(v) + (Math.round(v) === 1 ? " session" : " sessions")]]],
   ]);
@@ -150,8 +150,9 @@
     const say = h("p", { class: "lw-say", role: "status" }, rest), back = h("button", { class: "ft-gbtn lw-back", type: "button", hidden: true, onclick: () => drill(null) }, "All sectors"), box = h("div", { class: "lw-box" });
     const tell = (r) => { say.textContent = r ? r.t + (nameOf(r.t) ? " " + nameOf(r.t) : "") + ", " + pct(r.chg) + (r.m === null ? "" : ", " + (Math.abs(r.m) < 0.05 ? "<0.1" : F.px(Math.abs(r.m), 1)) + " implied days") + (r.ed === null ? "" : ", reports in " + r.ed + (r.ed === 1 ? " session" : " sessions")) + "." : S.open ? S.open + ", " + all.find((g) => g.name === S.open).rows.length + " names: value, move in implied days, change." : rest; };
     const retry = o.retry ? h("button", { class: "ft-gbtn", type: "button", onclick: () => location.reload() }, "Retry") : null;
+    const tool = document.querySelector("a[data-screen-nav]"), sift = tool && !o.retry ? h("a", { class: "ft-gbtn lw-sift", href: tool.getAttribute("href"), title: "Filter these names by any measure" }, "Screener") : null;
     host.classList.add("lw");
-    host.replaceChildren(h("header", { class: "lw-h" }, h("div", { class: "lw-t", id: "ftPickerT", role: "heading", "aria-level": "1" }, o.title), say, retry, back), box);
+    host.replaceChildren(h("header", { class: "lw-h" }, h("div", { class: "lw-t", id: "ftPickerT", role: "heading", "aria-level": "1" }, o.title), say, retry, back, sift), box);
 
     const line = (r, named) => { const a = h("a", { class: "lw-r" + (named ? " is-named" : ""), href: href(r.t), tabindex: "-1", "data-tone": r.chg === null ? null : toneOf(r.chg), style: { "--k": f3(lit(r.m)) }, title: [nameOf(r.t), r.chg === null ? "its change is not in the screen" : ""].filter(Boolean).join(", ") || null, "aria-label": r.t + (nameOf(r.t) ? ", " + nameOf(r.t) : "") + ", " + (r.chg === null ? "its change is not in the screen" : pct(r.chg)) }, h("b", null, r.t), named ? h("span", null, nameOf(r.t)) : null, named ? h("em", null, r.cap === null ? "" : F.money(r.cap)) : null, named ? h("em", null, r.m === null ? "" : r.m !== 0 && Math.abs(r.m) < 0.05 ? "<0.1" : F.signed(r.m, 1)) : null, h("i", null, pct(r.chg))); a.lwr = r; return a; };
     function block(p, phone) {

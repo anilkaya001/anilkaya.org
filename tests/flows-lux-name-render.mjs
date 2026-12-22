@@ -12,7 +12,7 @@ const ONLY = process.env.NAME_ONLY ? new RegExp(process.env.NAME_ONLY) : null, S
 const EMIT = nightlyEmit(), NOW = Date.parse("2026-08-25T14:30:00.000Z"), at = (min) => new Date(NOW - min * 6e4).toISOString();
 const rd = (key) => { const f = path.join(EMIT, "-" + key + ".json"); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
-const HTML = PAGES.designShell(PAGES.tickerPage({ username: "test", scenes: true, privateLens: true, research: true, design: true, bars: true }), true);
+const HTML = PAGES.railNav(PAGES.designShell(PAGES.tickerPage({ username: "test", scenes: true, privateLens: true, research: true, design: true, bars: true }), true), { draw: true }, "ticker");
 const SIZE = { desk: [1440, 900], wide: [2560, 1440], tablet: [1024, 768], narrow: [900, 820], upright: [820, 1180], phone: [390, 844] };
 
 const cite = (id, label, display) => ({ id, label, display, asOf: at(10), kind: id.split(".")[0], grade: 2 });
@@ -91,6 +91,11 @@ const lookFirst = (page) => page.evaluate(() => {
   t(document.documentElement.scrollWidth <= W, "the page moves sideways");
   const last = document.querySelector("#ftDock");
   if (!stacked) t(document.scrollingElement.scrollHeight <= H + 1 && shown(last) && box(last).bottom <= H + 1, "a desk page runs past its window: " + Math.max(document.scrollingElement.scrollHeight, Math.round(box(last).bottom)) + " of " + H);
+  const go = all("#ftDock .ft-dock-go"), kin = all("#ftDock .ft-dock-b[data-mod]:not([aria-disabled])").find(shown);
+  t(go.length === 1 && shown(go[0]) && go[0].getAttribute("href") === "/flows/draw/?t=AAPL" && go[0].getAttribute("aria-label") === "Draw your view" && !go[0].hasAttribute("aria-pressed"), "the dock leads to Draw your view, with this name");
+  t(go.length && kin && getComputedStyle(go[0]).color === getComputedStyle(kin).color && Math.abs(box(go[0]).height - box(kin).height) <= 1, "the way to Draw stands among the modules in their ink");
+  const docked = all("#ftDock .ft-dock-b").filter(shown).map(box), gaps = [...new Set(docked.slice(1).map((b, i) => Math.round(b.left - docked[i].right)))];
+  if (!stacked) t(gaps.length === 1, "the dock's words do not stand at one distance: " + gaps.join(", "));
 
   const bar = document.querySelector(".ft-strip-line");
   if (W >= 1800) t(shown(bar) && whole(bar) && bar.textContent.trim().endsWith(".") && !/strike-sum|ladder|open-interest book|greeks imply/.test(bar.textContent), "the bar says one thing in the reader's words, not " + JSON.stringify(bar && bar.textContent));
@@ -118,7 +123,7 @@ const lookFirst = (page) => page.evaluate(() => {
   t(all(".ft-rail-cv", rail).filter(shown).length === 1 && /long calls, short puts/.test(document.querySelector(".ft-rail-cv").textContent), "the convention behind every dealer figure is said once");
 
   const cards = all(".ftg-card").filter(shown);
-  t(cards.length === (W >= 2000 ? 8 : 6), cards.length + " cards are drawn");
+  t(cards.length === (W >= 2000 ? 9 : 6), cards.length + " cards are drawn");
   for (const c of cards) { const n = c.querySelector("h3").textContent; t(c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth + 1, "the card " + n + " is cut"); t(c.querySelector("svg, .lx-fam"), "the card " + n + " has no picture"); }
   for (const c of cards) {
     const n = c.querySelector("h3").textContent, o = box(c), words = all("svg text", c).filter(shown).map((x) => [x.textContent, box(x)]);
@@ -127,7 +132,7 @@ const lookFirst = (page) => page.evaluate(() => {
   }
   const me = box(document.querySelector(".ft-id")), tools = all("#fxBar > *:not(.fx-bar-sp)").filter(shown).map(box).filter((b) => b.left > me.left + 60), heads = all(".ftg-rh").filter(shown).map(box);
   if (stacked) t(document.querySelector(".ft-id").scrollWidth <= document.querySelector(".ft-id").clientWidth + 1, "the name's line is wider than the page");
-  else t(tools.length > 2 && tools.every((b) => b.left >= me.right), "the name's line runs under the toolbar by " + Math.round(me.right - Math.min(...tools.map((b) => b.left))) + " px");
+  else t(tools.length > 1 && tools.every((b) => b.left >= me.right), "the name's line runs under the toolbar by " + Math.round(me.right - Math.min(...tools.map((b) => b.left))) + " px");
   t(heads.every((a, i) => heads.slice(i + 1).every((b) => a.right + 4 <= b.left || b.right + 4 <= a.left)), "the two headings of the strike rail meet");
   t(!/\bundefined\b|\bNaN\b|\bnull\b|Infinity|\[object/.test(document.body.innerText), "a broken value is printed");
   return bad;
@@ -149,7 +154,7 @@ const lookSheet = (page) => page.evaluate(() => {
 });
 
 async function sheets(page, { most = 99, keys = false, only = null } = {}) {
-  const bad = [], ids = await page.evaluate(() => [...document.querySelectorAll(".ft-dock-b:not([aria-disabled])")].map((b) => b.dataset.mod));
+  const bad = [], ids = await page.evaluate(() => [...document.querySelectorAll(".ft-dock-b[data-mod]:not([aria-disabled])")].map((b) => b.dataset.mod));
   if (ids.length < 6) bad.push("the dock holds " + ids.length + " modules");
   for (const id of only ? [only] : ids.slice(0, most)) {
     const b = page.locator('.ft-dock-b[data-mod="' + id + '"]');
@@ -369,8 +374,12 @@ const WRONG = [
   ["nothing stands where the chart will be", /place is empty/, TICKER, "if (UI.luxName) UI.luxName.trace(host, STATE.card);", "", (o) => wait("desk", o)],
   ["the phone's bar sizes have no place kept", /moves by/, CSS, "grid-template-rows: auto minmax(32px, auto); ", "", (o) => wait("phone", o)],
   ["Escape loses the reader's place", /returns to the button/, TICKER, "if (o) o.focus({ preventScroll: true });\n  }\n\n  function openSheet", "}\n\n  function openSheet", (o) => dock("desk", { ...o, most: 1 })],
+  ["the way to Draw takes the dock a second row", /past its window/, CSS, "@media (min-width: 900px) and (max-width: 999.98px) { .flows-body[data-lux=\"1\"] .ft-dock-go span { display: none; } }\n", "", (o) => first("narrow", o)],
+  ["the way to Draw names no stock", /leads to Draw/, TICKER, "\"/flows/draw/?t=\" + encodeURIComponent(STATE.card.ticker)", "\"/flows/draw/\"", (o) => first("desk", o)],
+  ["the way to Draw looks like the module that is open", /in their ink/, CSS, ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; }", ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; color: var(--label-1); }", (o) => first("desk", o)],
+  ["the first link of the dock is taken for its first button", /at one distance/, CSS, ".ft-dock-b[data-mod]:first-of-type { margin-left: -4px; }", ".ft-dock-b:first-of-type { margin-left: -4px; }", (o) => first("desk", o)],
   ["the page behind a sheet can still be reached", /out of reach/, TICKER, "for (const n of behind) n.inert = true;", "", (o) => dock("desk", { ...o, most: 1 })],
-  ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? [said] : shorter(said)", "[said]", (o) => dock("tablet", { ...o, only: "m-network" })],
+  ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? all.slice(0, 1) : all", "all.slice(0, 1)", (o) => dock("tablet", { ...o, only: "m-network" })],
   ["the Gamma table keeps every step on a short window", /Gamma view runs past/, "flows-lux-sheets.css", ".ls-gvs tr[data-step] { display: none; }", ".ls-gvs tr[data-step] { display: table-row; }", (o) => gammaView("tablet", o)],
   ["the gamma stands before the surface", /first and largest picture/, SURFACE, "colsEl.append(...(LX ? [vCol, sCol, gCol] : [gCol, vCol, sCol]));", "colsEl.append(...(LX ? [gCol, sCol, vCol] : [gCol, vCol, sCol]));", (o) => surfaceView("desk", o)],
   ["the sheet of volatility is drawn at half its box", /fill their picture/, SURFACE, "const scale = view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", "const scale = 0.5 * view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", (o) => surfaceView("desk", o)],

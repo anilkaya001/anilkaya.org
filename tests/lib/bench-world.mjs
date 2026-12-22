@@ -173,7 +173,7 @@ const table = createRouter(flowsPageRows({
 }));
 export async function pageHtml(pathname, env = {}) {
   const url = new URL(pathname, "https://bench.test");
-  const res = await table.handle({ request: new Request(url, { headers: { "X-Test-User": "test" } }), url, env: { ...VARS, FLOWS_SNOW: "off", FLOWS_ORACLE: "off", FLOWS_RT_MODE: "off", FLOWS_DESIGN: "2", ...env }, ctx: {} });
+  const res = await table.handle({ request: new Request(url, { headers: { "X-Test-User": "test" } }), url, env: { ...VARS, FLOWS_SHEETS: "", FLOWS_SNOW: "off", FLOWS_ORACLE: "off", FLOWS_RT_MODE: "off", FLOWS_DESIGN: "2", ...env }, ctx: {} });
   if (!res || res.status !== 200) throw new Error("no page at " + pathname + " (" + (res && res.status) + ")");
   return res.text();
 }
