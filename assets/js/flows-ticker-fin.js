@@ -40,6 +40,8 @@
   const r2 = (x) => Math.round(x * 8) / 8;
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1) + ".";
   const tidy = (t) => (t && t === t.toUpperCase() && /[A-Z]{4}/.test(t) ? t.toLowerCase().replace(/(^|[\s/&(-])([a-z])/g, (m, a, b) => a + b.toUpperCase()) : t);
+  const HOLDER = [[/\s*\/[a-z]{0,3}\/\s*$/i, ""], [/^Pital /, "Capital "], [/\bAmeri Corp\b/, "America Corp"], [/\bManagemen$/, "Management"], [/\b(Fmr|Ubs|Llp|Llc|Plc|Pnc|Lpl|Ltd|Etfs?|Tci|Ag|Lp)\b/g, (w) => (w === "Ltd" ? w : w.toUpperCase().replace(/S$/, w === "Etfs" ? "s" : "S"))], [/\bJpmorgan\b/, "JPMorgan"], [/ (Of|And|For|The)\b/g, (w) => w.toLowerCase()]];
+  const holderName = (raw) => { const t = text(raw); return t === null ? null : HOLDER.reduce((a, [from, to]) => a.replace(from, to), tidy(t)).trim(); };
   const rows = (v) => (Array.isArray(v) ? v.filter((r) => r && typeof r === "object") : []);
 
   function sentence(t) {
@@ -55,12 +57,24 @@
     const parts = raw.split(" / ").map((p) => {
       if (/\s/.test(p)) return p;
       const t = p.replace(/^[a-z][a-z-]*(?=[A-Z])/, "").replace(/Member$/, "").replace(/([a-z]{2,}s)and(?=[A-Z])/g, "$1And").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").trim();
-      return t.replace(/\b(And|Of|The|For|In)\b/g, (w) => w.toLowerCase());
+      const whole = p.length < 40 ? t : t.replace(/ (\S+)$/, (all, w) => ("Member".startsWith(w) || "Segment".startsWith(w) ? "" : all));
+      return whole.replace(/\bYou Tube\b/, "YouTube").replace(/\bI (Phone|Pad|Mac)\b/, "i$1").replace(/\b(And|Of|The|For|In)\b/g, (w) => w.toLowerCase());
     }).filter(Boolean);
     const kept = parts.filter((p) => !/^(operating |reportable |business )?segments?$/i.test(p));
     return kept.length ? kept : parts.length ? parts : [raw];
   }
   const segName = (raw) => segParts(raw).join(" · ");
+
+  function cover(values, total) {
+    if (!(total > 0) || !values.length || values.length > 12) return null;
+    let best = null;
+    for (let m = 1; m < 1 << values.length; m++) {
+      let sum = 0, n = 0;
+      for (let i = 0; i < values.length; i++) if (m >> i & 1) { sum += values[i]; n++; }
+      if (Math.abs(sum / total - 1) <= 2e-4 && (!best || n > best.n)) best = { n, m };
+    }
+    return best && (best.n > 1 || values.length === 1) ? values.map((_, i) => i).filter((i) => best.m >> i & 1) : null;
+  }
 
   function part(dx, id) {
     const p = dx && dx.parts && typeof dx.parts === "object" ? dx.parts[id] : null;
@@ -118,7 +132,7 @@
     };
 
     const f = fin.x;
-    const cur = f ? text(f.currency) : null;
+    const cur = f && /^[A-Z]{3}$/.test(text(f.currency) || "") ? text(f.currency) : null;
     const quarterly = !!f && rows(f.q && f.q.inc).length > 0;
     const side = f ? (quarterly ? f.q : f.a) || {} : {};
     const inc = rows(side.inc), bal = rows(side.bal), cf = rows(side.cf);
@@ -157,18 +171,22 @@
 
     const g = brk.x ? rows(brk.x.groups)[0] : null;
     const seg = !brk.x ? { why: brk.why } : !g || !(num(g.total) > 0) ? { why: WHY.empty } : (() => {
-      const list = rows(g.rows).filter((r) => text(r.m) && num(r.v) !== null && r.v > 0).map((r) => { const parts = segParts(text(r.m)); return { parts, m: parts.join(" · "), raw: text(r.m), v: r.v, share: r.v / g.total }; });
+      const list = rows(g.rows).filter((r) => text(r.m) && num(r.v) !== null && r.v > 0).map((r) => { const parts = segParts(text(r.m)); return { parts, m: parts.join(" · "), raw: text(r.m), v: r.v }; });
+      const at = quarterly && dayMs(brk.x.date) !== null ? inc.findIndex((r) => dayMs(r.d) !== null && Math.abs(dayMs(r.d) - dayMs(brk.x.date)) <= 20 * DAY_MS) : -1;
+      const three = at < 0 ? null : num(inc[at].rev), four = at < 0 ? [] : inc.slice(at, at + 4).map((r) => num(r.rev)), twelve = four.length === 4 && !four.includes(null) ? four.reduce((a, v) => a + v, 0) : null;
+      const values = list.map((r) => r.v), byQuarter = cover(values, three), byYear = byQuarter ? null : cover(values, twelve), split = byQuarter || byYear;
+      const of = byYear ? twelve : byQuarter || (three > 0 && Math.max(0, ...values) <= three * 1.0002) ? three : null;
+      for (const r of list) r.share = of === null || r.v > of * 1.0002 ? null : r.v / of;
       for (const a of list) a.up = list.filter((b) => b !== a && b.parts.length < a.parts.length && b.parts.every((x) => a.parts.includes(x))).sort((x, y) => y.parts.length - x.parts.length)[0] || null;
-      const shown = list.reduce((a, r) => a + r.v, 0);
-      const base = { why: list.length ? null : WHY.empty, cur, date: text(brk.x.date), label: GROUPS[g.g] || "by line", more: Math.max(0, (num(g.n) || 0) - list.length) };
-      if (!list.some((r) => r.up)) return { ...base, tree: null, total: g.total, rows: list, rest: g.total - shown > g.total * 1e-9 ? { v: g.total - shown, share: (g.total - shown) / g.total, n: base.more } : null };
+      const base = { why: list.length ? null : WHY.empty, cur, date: text(brk.x.date), label: GROUPS[g.g] || "by line", more: Math.max(0, (num(g.n) || 0) - list.length), of, span: byYear ? "year" : "quarter" };
+      if (split || !list.some((r) => r.up)) return { ...base, tree: null, rows: split ? split.map((i) => list[i]) : list, also: split ? list.filter((_, i) => !split.includes(i)) : [], split: Boolean(split) };
       const tops = list.filter((r) => !r.up);
       const scale = Math.max(...tops.map((r) => r.v));
-      return { ...base, rows: list, rest: null, tree: tops.map((t) => ({ m: t.m, raw: t.raw, v: t.v, w: t.v / scale,
+      return { ...base, rows: list, also: [], split: false, tree: tops.map((t) => ({ m: t.m, raw: t.raw, v: t.v, w: t.v / scale,
         kids: list.filter((r) => r.up === t).map((r) => ({ m: r.parts.filter((x) => !t.parts.includes(x)).join(" · ") || r.m, raw: r.raw, v: r.v, of: r.v / t.v })) })) };
     })();
 
-    const epsAsc = f ? rows(f.eps).slice().reverse().map((r) => { const rep = num(r.rep), est = num(r.est); return { d: r.d, rd: r.rd, rep, est, beat: rep !== null && est !== null ? Math.sign(rep - est) : null }; }) : [];
+    const epsAsc = f ? rows(f.eps).filter((r, i, all) => !isDay(r.rd) || all.findIndex((q) => q.rd === r.rd) === i).reverse().map((r) => { const rep = num(r.rep), est = num(r.est); return { d: r.d, rd: r.rd, rep, est, beat: rep !== null && est !== null ? Math.sign(rep - est) : null }; }) : [];
     const judged = epsAsc.filter((r) => r.beat !== null);
     const lastRep = judged[judged.length - 1] || null;
     const eps = !f ? { why: fin.why } : !epsAsc.length ? { why: WHY.empty } : {
@@ -191,7 +209,7 @@
     const top = own.x ? rows(own.x.top).filter((r) => num(r.u) !== null) : [];
     const holders = !own.x ? { why: own.why } : !top.length ? { why: WHY.empty } : {
       why: null, date: text(own.x.reportDate), n: num(own.x.n), so,
-      rows: top.slice(0, 6).map((r) => ({ n: text(r.n), u: r.u, share: so !== null && so > 0 ? r.u / so : null, dU: num(r.dU) })),
+      rows: top.slice(0, 6).map((r) => ({ n: holderName(r.n), u: r.u, share: so !== null && so > 0 ? r.u / so : null, dU: num(r.dU) })),
     };
 
     const read = READ.map(([k, label]) => { const p = part(dx, k); return p.at === null ? null : label + " " + F.day(F.trtDay(p.at)); }).filter(Boolean);
@@ -204,7 +222,7 @@
   }
 
   const moneyOf = (cur) => (v, signed) => (v === null ? DASH : cur === "USD" ? F.money(v, !!signed) : F.num(v, !!signed) + (cur ? " " + cur : ""));
-  const unit = (cur) => " · " + (cur || "currency not stated");
+  const unit = (cur, once) => (cur || !UI.lux || once ? " · " + (cur || "currency not stated") : "");
   const perShare = (cur) => (v) => (v === null ? DASH : cur === "USD" ? (v < 0 ? UI.MINUS : "") + "$" + F.px(Math.abs(v), 2) : F.px(v, 2));
   const none = (why) => h("p", { class: "fin-na" }, h("span", { class: "fin-dash", "aria-hidden": "true" }, DASH), h("span", null, cap(why)));
   const block = (cls, title, period, why, body) => h("section", { class: "fin-b fin-" + cls, "data-b": cls, "data-state": why ? "none" : "ok" },
@@ -291,7 +309,7 @@
 
   function quarters(m) {
     const q = m.q;
-    return block("q", q.span === "year" ? "Years" : "Quarters", q.why ? null : (q.span === "year" ? "Year" : "Quarter") + " ended " + dayY(q.end) + unit(q.cur), q.why, () => {
+    return block("q", q.span === "year" ? "Years" : "Quarters", q.why ? null : (q.span === "year" ? "Year" : "Quarter") + " ended " + dayY(q.end) + unit(q.cur, true), q.why, () => {
       const money = moneyOf(q.cur);
       const tiles = q.series.map((x) => h("figure", { class: "fin-sm", "data-k": x.k },
         h("figcaption", null, h("span", { class: "fin-kl" }, x.label), h("span", { class: "fin-kv" }, money(x.latest)),
@@ -332,6 +350,8 @@
     });
   }
 
+  const unlisted = (n) => n + " more " + (n === 1 ? "line is" : "lines are") + " not listed.";
+
   function segments(m) {
     const g = m.seg;
     return block("seg", "Revenue " + (g.why ? "by segment" : g.label), g.why ? null : "Period ended " + dayY(g.date) + unit(g.cur), g.why, () => {
@@ -340,19 +360,23 @@
         g.tree.map((t) => h("div", { class: "fin-seg-t" },
           h("div", { class: "fin-hb" }, h("span", { class: "fin-hbl", title: t.m + " (" + t.raw + ")" }, t.m), h("span", { class: "fin-hbt" }, h("i", { style: { "--w": r2(t.w * 100) + "%" } })), h("span", { class: "fin-hbv" }, money(t.v))),
           t.kids.length ? h("p", { class: "fin-kids" }, t.kids.map((k) => h("span", { title: k.raw }, k.m + " " + F.pct(k.of, 0)))) : null)),
-        h("p", { class: "fin-tx" }, "Parts are a share of their segment." + (g.more > 0 ? " " + g.more + " more lines are not listed." : "")));
-      const all = g.rest ? g.rows.concat([{ m: g.rest.n > 0 ? g.rest.n + " more" : "Other", v: g.rest.v, share: g.rest.share, rest: true }]) : g.rows;
+        h("p", { class: "fin-tx" }, "Parts are a share of their segment." + (g.more > 0 ? " " + unlisted(g.more) : "")));
+      const line = (r, i) => h("li", { "data-rest": i === null ? "" : null }, h("i", { "data-i": i === null ? "x" : i % 5, "aria-hidden": "true" }), h("span", { class: "fin-legn", title: r.raw !== r.m ? r.m + " (" + r.raw + ")" : r.m }, r.m), h("span", { class: "fin-legs" }, r.share === null ? "" : F.pct(r.share, 0)), h("span", { class: "fin-legv" }, money(r.v)));
+      const note = g.split ? null : g.of === null ? "No revenue figure of the same period to take shares of." : "Shares of the quarter\u2019s revenue. Lines can overlap.";
       return h("div", { class: "fin-col" },
-        h("div", { class: "fin-stack", role: "img", "aria-label": "Revenue " + g.label + ": " + all.map((r) => r.m + " " + F.pct(r.share, 0)).join(", ") },
-          all.map((r, i) => h("i", { "data-i": r.rest ? "x" : i % 5, style: { "flex-grow": String(r2(r.share * 1000)) } }))),
-        h("ul", { class: "fin-leg" }, all.map((r, i) => h("li", { "data-rest": r.rest ? "" : null }, h("i", { "data-i": r.rest ? "x" : i % 5, "aria-hidden": "true" }), h("span", { class: "fin-legn", title: r.raw && r.raw !== r.m ? r.m + " (" + r.raw + ")" : r.m }, r.m), h("span", { class: "fin-legs" }, F.pct(r.share, 0)), h("span", { class: "fin-legv" }, money(r.v))))));
+        g.split ? h("div", { class: "fin-stack", role: "img", "aria-label": "Revenue " + g.label + ": " + g.rows.map((r) => r.m + " " + F.pct(r.share, 0)).join(", ") },
+          g.rows.map((r, i) => h("i", { "data-i": i % 5, style: { "flex-grow": String(r2(r.share * 1000)) } }))) : null,
+        h("ul", { class: "fin-leg" }, g.rows.map((r, i) => line(r, g.split ? i : null))),
+        g.also.length ? h("p", { class: "fin-tx", "data-k": "also" }, "The same revenue, filed another way") : null,
+        g.also.length ? h("ul", { class: "fin-leg", "data-k": "alt" }, g.also.map((r) => line(r, null))) : null,
+        note || g.more ? h("p", { class: "fin-tx", "data-k": "seg-note" }, [note, g.more ? unlisted(g.more) : null].filter(Boolean).join(" ")) : null);
     });
   }
 
   function earnings(m) {
     const e = m.eps;
     const per = perShare(m.cur);
-    return block("eps", "Earnings per share", e.why ? null : "Reported against estimated" + (m.cur === "USD" ? "" : " · currency not stated"), e.why, () => h("div", { class: "fin-col" },
+    return block("eps", "Earnings per share", e.why ? null : "Reported against estimated" + (m.cur === "USD" || UI.lux ? "" : " · currency not stated"), e.why, () => h("div", { class: "fin-col" },
       h("div", { class: "fin-ks-row fin-three" },
         h("div", { class: "fin-k", "data-k": "beats" }, h("span", { class: "fin-kl" }, "Beat"), h("span", { class: "fin-kv" }, e.n ? e.beats + " of " + e.n : DASH), e.n ? null : h("span", { class: "fin-ks" }, cap(WHY.none))),
         h("div", { class: "fin-k", "data-k": "last" }, h("span", { class: "fin-kl" }, e.last ? "Reported " + monY(e.last.d) : "Reported"), h("span", { class: "fin-kv" }, e.last ? per(e.last.rep) : DASH),
@@ -414,5 +438,5 @@
   if (href && !document.querySelector('link[href="' + href + '"]')) {
     document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href }));
   }
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { financials: Object.freeze({ mount, model, info, segName, segParts }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { financials: Object.freeze({ mount, model, info, segName, segParts, holderName, cover }) }));
 })();

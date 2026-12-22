@@ -18,6 +18,8 @@ const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, 
 const MARKET_TABS = ["floor", "session", "tide", "sectors", "indices", "voldesk", "network", "extremes", "relations", "prints", "context"];
 const PENDING = Object.freeze({});
 
+const DRAWN = Object.freeze({ ticker: ".ftg-cb .lx-plot > svg", overview: ".hx-b svg" });
+
 const spec = (id) => SPECS.find((s) => s.id === id);
 const render = (s) => PAGES.designShell(String(PAGES[s.fn]({ ...ARGS, ...(s.args || {}) })), true);
 
@@ -28,6 +30,7 @@ async function open(browser, s, [width, height], { hash = "", patch = null } = {
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
   await mount(page, render(s), s.url + hash, patch, null);
   await page.evaluate(() => (document.fonts && document.fonts.ready ? document.fonts.ready.then(() => null) : null));
+  if (DRAWN[s.id]) await page.waitForFunction((sel) => document.querySelectorAll(sel).length >= 3, DRAWN[s.id], { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(900);
   return { ctx, page, errors };
 }
@@ -95,14 +98,15 @@ try {
   if (!ONLY) ok(seen.pages === 2 + MARKET_TABS.length && seen.lists >= 10 && seen.charts >= 20, `${seen.pages} screens were read: ${seen.lists} lists and ${seen.charts} charts`);
 
   if (on("planted")) {
-    const D2 = "/assets/css/flows-d2.css";
+    const LUX = "/assets/css/flows-lux.css", HOOK = '.flows-body[data-lux="1"] .lx-halo { pointer-events: none; }';
     const wrong = [
-      ["a centred 1440 column", "ticker", "", { [D2]: [['.flows-body[data-design="2"][data-flows-page="ticker"] .flows-main > * { max-width: none; }', '.flows-body[data-design="2"][data-flows-page="ticker"] .flows-main > * { max-width: 1440px; }']] }, /MODULES COVER/],
-      ["a list cut at the 1440 row count", "overview", "", { "/assets/js/flows-overview.js": [["const ROW_MAX = D2 ? 16 : 10;", "const ROW_MAX = 2;"], ["const LIST_MAX = D2 ? 16 : 8;", "const LIST_MAX = 2;"]] }, /A LIST SHOWS \d+ OF \d+/],
-      ["a card chart at its old pixel size", "ticker", "", { "/assets/js/flows-ticker-glance.js": [["if (w !== CARD_W || t !== CARD_H) box.replaceChildren(cardChart(list[i], w, t));", "void t;"]] }, /A CHART LEAVES \d+% OF ITS BOX EMPTY/],
-      ["a chart held at its old height", "market", "#view=tide", { "/assets/js/flows-market.js": [["Math.min(dflt * ROOMY, Math.floor(", "Math.min(dflt, Math.floor("]] }, /A CHART'S MODULE IS \d+% EMPTY/],
+      ["a centred 1440 column", "ticker", "", { [LUX]: [[HOOK, HOOK + ' .flows-body[data-lux="1"][data-flows-page="ticker"] .flows-main > * { max-width: 1440px !important; margin-inline: auto !important; }']] }, /MODULES COVER/],
+      ["a list cut at the 1440 row count", "overview", "", { "/assets/js/flows-lux-table.js": [["rowsThatFit(H, hh, rh, sorted.length));", "rowsThatFit(H, hh, rh, sorted.length), 6);"]] }, /A LIST SHOWS \d+ OF \d+/],
+      ["a strip of markets left out of the room it takes", "overview", "", { "/assets/js/flows-lux-home.js": [["  function strip() {", "  function strip() { $(\"hmStrip\").style.visibility = \"hidden\"; return;"]] }, /AN EMPTY BAND/],
+      ["a picture drawn for a box narrower than its own", "ticker", "", { "/assets/js/flows-lux.js": [["paint(host, W, H);", "paint(host, Math.round(W * 0.6), H);"]] }, /A CHART LEAVES \d+% OF ITS BOX EMPTY/],
+      ["a chart held at its old height", "overview", "", { "/assets/css/flows-lux-home.css": [[".hx-vol-p { flex: 1; min-height: 0; }", ".hx-vol-p { flex: none; height: 90px; }"]] }, /A CHART'S MODULE IS \d+% EMPTY/],
     ];
-    for (const [name, id, hash, patch, want] of wrong) {
+    for (const [name, id, hash, patch, want] of wrong.filter(([title]) => !process.env.WIDE_PLANT || title.includes(process.env.WIDE_PLANT))) {
       const got = await judge(browser, spec(id), { hash, patch, desk: false });
       ok(got.faults.some((f) => want.test(f)), `PLANTED WRONG BUILD FAILS: ${name} (${got.faults.find((f) => want.test(f)) || got.faults[0] || "nothing was reported"})`);
     }

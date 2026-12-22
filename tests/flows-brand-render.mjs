@@ -255,11 +255,11 @@ const run = async (browser, variant = {}) => {
 
   await open("about", 1440, 820);
   const ab = await page.evaluate(() => ({
-    head: !!document.querySelector(".fx-doc-h .ff-brand"),
+    head: !!document.querySelector(".fx-doc .ff-brand"),
     para: document.querySelector("#aFire")?.parentElement.innerText || "",
     anim: getComputedStyle(document.querySelector(".ff-core")).animationName,
   }));
-  need(ab.head, "About header carries the mark");
+  need(ab.head, "About carries the mark");
   need(/Fire & Forget™/.test(ab.para) && /does not promise/.test(ab.para), "About paragraph states what it does not promise");
   need(!STOP.some((w) => ab.para.toLowerCase().includes(w)) && !/\d\s?%/.test(ab.para), "About paragraph makes no performance claim");
   need(ab.anim === "none", "About page has no pill, so the mark is still");
@@ -274,7 +274,7 @@ const run = async (browser, variant = {}) => {
       await open(key, w, w < 700 ? 844 : 820, { state: "live" });
       const sw = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       need(sw <= 0, `${key} has no sideways scroll at ${w}`);
-      const b = await brand(".fx-doc-h .ff-brand, .st-title .ff-brand");
+      const b = await brand(".fx-doc .ff-brand, .st-title .ff-brand");
       need(b && b.w > 40 && b.h >= 14, `${key} mark has size at ${w}`);
       if (SHOTS && !variant.name) {
         fs.mkdirSync(SHOTS, { recursive: true });
