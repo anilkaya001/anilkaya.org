@@ -2012,7 +2012,7 @@ invoke it; it can be retired once that dashboard field is confirmed clear.
   `Reflect.set` or `Reflect.defineProperty` with the global object itself as
   the target, on a top-level destructuring declaration, and on a file whose
   brackets it cannot balance. The only others it admits are
-  `CURRICULUM` below, the `fetch` wrapper in `flows-ui.js` (in that file
+  the `fetch` wrapper in `flows-ui.js` (in that file
   alone), and `globalThis.__<Name>Test` hooks bound only where there is no
   `document`. It is a scanner, not a parser, and it judges the top level
   by bracket depth alone, so the list of what it cannot see is not complete.
@@ -2031,8 +2031,7 @@ invoke it; it can be retired once that dashboard field is confirmed clear.
   (`x = {} / 2`), which hides any top-level declaration inside the misread
   span without the unbalanced-file failure whenever that span happens to
   balance. Every
-  script under `assets/js` is strict except `curriculum.js`,
-  `curriculum-data.js` (authoring inputs) and the two generated FlowsQuant
+  script under `assets/js` is strict except the two generated FlowsQuant
   bundles; keep a new script strict. `FlowsUI` is the shared Flows UI primitives (formatters that keep the
   minus U+2212 and the absent-value em dash, and the
   score-strip chart whose gap-is-not-zero contract is enforced in the
@@ -2049,8 +2048,7 @@ invoke it; it can be retired once that dashboard field is confirmed clear.
   is an IIFE with no module loader, and it is generated rather than written
   so a smile or a probability can never be computed one way on the server
   and another in the page.
-  `CURRICULUM` is an authoring/generator input, not a production course-page
-  payload. `globalThis.__FlowsDeskTest` and `globalThis.__IEWTPlacementTest` are
+  `globalThis.__FlowsDeskTest` and `globalThis.__IEWTPlacementTest` are
   test hooks that exist only so a `vm` context or Chromium can reach pure
   functions. `lesson-redirect.js` is an IIFE and declares no global.
 - Design tokens live in `base.css`; typography is self-hosted subset Google

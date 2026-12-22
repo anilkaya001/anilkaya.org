@@ -29,7 +29,7 @@ const SAID = Object.freeze({
   1: "\\text{indicator}", ind: ["\\text{indicator of }#1", 1], approx: "\\text{ is approximately }", sim: "\\text{ is distributed as }", propto: "\\text{ is proportional to }",
 });
 export const BY = "MathJax 4.1.3 with Fira Math, 1000 units an em";
-export const EM = 0.97;
+export const EM = 1;
 
 const adaptor = liteAdaptor();
 RegisterHTMLHandler(adaptor);
