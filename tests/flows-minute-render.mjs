@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { launch } from "./lib/browser.mjs";
 import { openHome } from "./lib/home-fixtures.mjs";
 import { installClock } from "./lib/virtual-clock.mjs";
@@ -221,7 +222,7 @@ try {
     ["no control on a phone", "opening", { [HOME_CSS]: [[".hm-play.is-tile { grid-area: play; position: relative; display: inline-flex;", ".hm-play.is-tile { grid-area: play; position: relative; display: none;"]] }],
     ["the focus lost on closing", "opening", { [F]: [["S.el.dlg.close();", ""], ["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", ""]] }],
     ["a dialog that is not modal", "opening", { [F]: [["S.el.dlg.showModal();", "S.el.dlg.show();"]] }],
-    ["the sentence of the scene before", "opening", { [F]: [["el.say.textContent = sc.say;", "el.say.textContent = S.old || sc.say; S.old = sc.say;"]] }],
+    ["the sentence of the scene before", "opening", { [F]: [["el.say.textContent = tied(sc.say);", "el.say.textContent = tied(S.old || sc.say); S.old = sc.say;"]] }],
     ["the story loaded with the page", "opening", { [B]: [["const asks = /^#play", "UI.defer(\"minute\", { when: \"now\" }); const asks = /^#play"]] }],
     ["a pause that does not stop the time", "playing", { [F]: [["if (!S.held && !S.paused) {", "if (!S.held) {"]] }],
     ["a clock that runs on at the end", "playing", { [F]: [["if (!Number.isFinite(T) && !S.moving) return;", ""]] }],
@@ -233,6 +234,7 @@ try {
     ["the past month over the year's end", "fit", { [A]: [["Math.abs(a - b) >= LINE ? b :", "true ? b :"]] }],
     ["a pile that climbs into the words", "fit", { [A]: [[", ...full.values()));", "));"]] }],
   ];
+  for (const [name, , patch] of PLANTS) for (const [file, edits] of Object.entries(patch)) for (const [from] of edits) assert.ok(readFileSync(new URL(".." + file, import.meta.url), "utf8").includes(from), `the planted build "${name}" no longer applies to ${file}: ${from}`);
   const alive = [];
   await lanes(2, PLANTS.map(([name, step, patch]) => async () => { const bad = await STEPS[step]({ patch, sizes: ["phone"] }).catch((e) => [String(e.message)]); if (!bad.length) alive.push(name); }));
   assert.deepEqual(alive, [], "planted wrong builds that passed");

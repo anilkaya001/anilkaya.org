@@ -339,7 +339,7 @@ try {
       ["sentences left out without a word", 2, { [PAINT]: [["mark(n ? parts[n - 1] : line); }", "}"]] }, "longest", /CUT WITHOUT A MARK/],
       ["words that run under the edge", 0, { [PAINT]: [["const fits = () => wrap.scrollHeight <= wrap.clientHeight + 1;", "const fits = () => true;"]] }, "longest", /CUT WITHOUT A MARK/],
       ["a headline lost in its paragraph", 0, { [PAINT]: [["lead = parts.length > 0 && line.textContent.trim().length <= LEAD_MOST", "lead = false"]] }, "example", /DOES NOT STAND ALONE/],
-      ["a minus parted from its dollars", 5, { [PAINT]: [['.replace(/\\u2212(?=[$\\u20ac\\u00a3])/g, "\\u2212\\u2060")', ""]] }, "bare", /BETWEEN THE MINUS/],
+      ["a minus parted from its dollars", 5, { [PAINT]: [['.replace(/\\u2212(?=[$\\u20ac\\u00a3])/g, "\\u2212\\u2060")', ""]] }, "longest", /BETWEEN THE MINUS/],
     ]) {
       const [, width, height, coarse, hash] = BRIEF_SIZES[size], w = await openLuxHome(browser, WORLD, { viewport: { width, height }, coarse: Boolean(coarse), hash: hash || "", patch });
       await drawn(w.page).catch(() => null);

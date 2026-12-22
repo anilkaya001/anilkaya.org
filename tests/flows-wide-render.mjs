@@ -101,7 +101,7 @@ try {
       ["a list cut at the 1440 row count", "overview", "", { "/assets/js/flows-lux-table.js": [["rowsThatFit(H, hh, rh, sorted.length));", "rowsThatFit(H, hh, rh, sorted.length), 6);"]] }, /A LIST SHOWS \d+ OF \d+/],
       ["a strip of markets left out of the room it takes", "overview", "", { "/assets/js/flows-lux-home.js": [["  function strip() {", "  function strip() { $(\"hmStrip\").hidden = true; return;"]] }, /MODULES COVER/],
       ["a picture drawn for a box narrower than its own", "ticker", "", { "/assets/js/flows-lux.js": [["paint(host, W, H);", "paint(host, Math.round(W * 0.6), H);"]] }, /A CHART LEAVES \d+% OF ITS BOX EMPTY/],
-      ["a chart held at its old height", "market", "#view=tide", { "/assets/js/flows-market.js": [["Math.min(dflt * ROOMY, Math.floor(", "Math.min(dflt, Math.floor("]] }, /A CHART'S MODULE IS \d+% EMPTY/],
+      ["a chart held at its old height", "overview", "", { "/assets/css/flows-lux-home.css": [[".hx-vol-p { flex: 1; min-height: 0; }", ".hx-vol-p { flex: none; height: 90px; }"]] }, /A CHART'S MODULE IS \d+% EMPTY/],
     ];
     for (const [name, id, hash, patch, want] of wrong.filter(([title]) => !process.env.WIDE_PLANT || title.includes(process.env.WIDE_PLANT))) {
       const got = await judge(browser, spec(id), { hash, patch, desk: false });
