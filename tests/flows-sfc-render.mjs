@@ -25,6 +25,11 @@ const MINUS = "−", DASH = "—";
 const COPY_TOTAL_ALL = "Total, all rows";
 const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\(|(?<![-\w])(?:white|black|red|green|blue|gray|grey|orange|yellow)(?![-\w])/;
 const booked = (b, w, h, o = {}) => mount(b, w, h, { html: BOOKS, ...o });
+const beams = (page) => page.$$eval("#sfPaidList .lx-tb .lx-tr, #sfNamesList .lx-tb .lx-tr", (a) => a.filter((r) => r.getClientRects().length > 0).map((r) => {
+  const cell = r.querySelector('[data-k="b"]'), svg = cell && cell.querySelector("svg");
+  return svg ? [Math.round(cell.getBoundingClientRect().width), Math.round(svg.getBoundingClientRect().width), svg.querySelectorAll("path, rect").length] : [0, 0, 0];
+}));
+const lit = (list) => list.length > 1 && list.every(([cell, svg, marks]) => cell >= 60 && Math.abs(cell - svg) <= 2 && marks > 1);
 const SIZES = [[1920, 1080], [1920, 940], [1440, 820], [1024, 768], [390, 844], [390, 664]];
 const STATIC_DIALOG = /<dialog[\s\S]*?<\/dialog>/g;
 
@@ -471,6 +476,7 @@ for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, n
   eq(await m.page.$$eval("#sfTabs button", (a) => a.map((b) => [b.dataset.v, b.getAttribute("aria-selected")])), [["balance", "true"], ["ledger", "false"]], "two views, who paid first");
   eq([await heroShown(), await panels()], [true, ["sfPaid", "sfNames"]], "the first view is the hero, the sectors and the names");
   eq(await audit(m.page), [], "with nothing cut and nothing outside its panel");
+  ok(lit(await beams(m.page)), "every row draws its beam over its whole width: " + JSON.stringify(await beams(m.page)).slice(0, 200));
   eq(await m.page.textContent("#sfLeanV"), expected(world, "/api/flows/ledger").hero.lean.bar, "and it opens on the share of premium takers bought");
   await m.page.click('#sfTabs [data-v="ledger"]');
   eq([await heroShown(), await panels()], [false, ["sfLedger", "sfSide", "sfRead"]], "the books are the ledger, the sectors and the reading, without the hero");
@@ -781,6 +787,7 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["the summary that says the checks are folded when they are open", "js", [["attr($(\"sfCheckLine\"), \"aria-expanded\", String(on));", ""]], async (page) => { await page.click("#sfCheckLine"); return page.$eval("#sfCheckLine", (e) => e.getAttribute("aria-expanded") === String(!document.getElementById("sfChecks").hidden)); }],
     ["the sub-heading of the side-unknown rows left blank", "js", [["put(sub, L.groupRows.side.label);", 'put(sub, "");']], async (page) => (await page.$eval("tr.sub td", (e) => e.textContent)) === COPY.GROUP_ROWS.side.label],
     ["rows given padding they cannot fit, so the last ones are cut", "css", [[".sf-t th, .sf-t td { padding: 0 4px;", ".sf-t th, .sf-t td { padding: 12px 4px;"]], async (page) => (await audit(page)).length === 0],
+    ["a phone's sector rows measured on a head that is not laid out", "css", [[".flows-body .sf .sf-paid .sf-list .lx-tr.lx-th { height: 0; overflow: hidden; visibility: hidden; }", ".flows-body .sf .sf-paid .sf-list .lx-tr.lx-th { display: none; }"]], async (page) => lit(await beams(page)), "", { w: 390, h: 844, mount: { html: HTML } }],
     ["the row fitter switched off, so a long table is cut silently", "js", [["if (!table || !table.tBodies[0] || host.clientHeight === 0 || small()) {", "if (true) {"]], async (page) => (await audit(page)).length === 0, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
     ["the total keeps its plain name when rows are set aside", "js", [["label(cut ? WORDS.totalAll : WORDS.total);", "label(WORDS.total);"]], async (page) => (await page.$eval(".sf-st tfoot th", (e) => e.textContent)) === COPY_TOTAL_ALL, "", { w: 1000, h: 540 }],
     ["the dialog holds only the rows that were shown", "js", [["$(\"sfAllBody\").innerHTML = S.sideHtml;", "$(\"sfAllBody\").innerHTML = $(\"sfBody\").innerHTML;"]], async (page) => { await page.click("#sfAll"); return (await page.$$eval("#sfAllBody .sf-st tbody tr", (a) => a.filter((r) => getComputedStyle(r).display !== "none").length)) === DEEP_ROWS; }, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
