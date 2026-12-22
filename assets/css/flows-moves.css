@@ -126,7 +126,9 @@
   .mv-stamp { display: none; }
   .mv-facts { gap: 16px; }
   .mv { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-  .mv-sel select { max-width: 108px; }
+  .mv-ctl { flex: none; gap: 6px; }
+  .flows-body[data-flows-page="moves"] .mv-ctl .ui-seg button { padding: 0 7px; }
+  .mv-sel select { max-width: 96px; }
   .mv-kvs { grid-template-columns: repeat(4, auto); }
   .kv:is([data-k="agr"], [data-k="book"]) { display: none; }
   .mv-pt em { display: none; }
