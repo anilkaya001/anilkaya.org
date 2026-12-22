@@ -184,12 +184,8 @@ async function sweepSpec(spec, width, height, patch = null) {
         }
         for (const [state, fn] of Object.entries(STATES)) {
           await page.evaluate(fn);
-          let r = null;
-          for (let tries = patch ? 3 : 15; tries > 0; tries--) {
-            await page.waitForTimeout(60);
-            r = await page.evaluate(CLEAR);
-            if (!r.hits.length && !r.sayOutside.length) break;
-          }
+          await page.waitForTimeout(60);
+          const r = await page.evaluate(CLEAR);
           if (SHOTS && !patch && state !== "undo" && (width === 1440 || width === 390) && !v) await page.screenshot({ path: path.join(SHOTS, `${spec.id}-${width}x${height}-${dock ? "dock" : "nodock"}-${state}.png`) });
           await page.evaluate(RESET);
           const fail = [...r.hits, ...r.sayOutside];

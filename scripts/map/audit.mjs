@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const EXT = "(?:js|mjs|css|html|sql|toml|yml|yaml|json|md|py|txt)";
 const REF = new RegExp("`?((?:[A-Za-z0-9_.\\-]+/)*[A-Za-z0-9_.\\-]+\\." + EXT + ")`?[: ]?:(\\d+)(?:[-\\u2013](\\d+))?", "g");
-export const DEFAULT_TARGETS = ["AGENTS.md", "docs/handbook.md", "DEPLOY.md", "README.md", "docs/map-2026-10-05.md"];
+export const DEFAULT_TARGETS = ["AGENTS.md", "DEPLOY.md", "README.md", "docs/map-2026-10-05.md"];
 
 export function makeResolver(files) {
   const set = new Set(files);
