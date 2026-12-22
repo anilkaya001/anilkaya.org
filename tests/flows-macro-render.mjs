@@ -34,7 +34,8 @@ async function monitor(o, p = PAY) {
   const bad = new Bad(), rows = await tableOf(o.page, "#mcMonB"), groups = wanted(p);
   bad.is(rows.filter((r) => r.band).map((r) => r.band), groups.map((g) => g[0]), "the five bands stand in their order");
   bad.is(rows.filter((r) => !r.band).map((r) => r.t.parts.filter(Boolean)[0]), groups.flatMap((g) => g[1].map((x) => NAME[x[0]])), "each band holds its own series, each by its name");
-  bad.is(rows.filter((r) => !r.band && r.t.parts.filter(Boolean).length > 1).map((r) => r.t.parts.filter(Boolean)[1].split(" ")[0]), groups.flatMap((g) => g[1].map((x) => x[0])), "with its code after it");
+  const codes = groups.flatMap((g) => g[1].map((x) => x[0]));
+  bad.is(rows.filter((r) => !r.band).map((r, i) => { const own = r.t.parts.filter(Boolean)[1]; return own ? own.split(" ")[0] : (NAME[codes[i]] || "").length > 14 ? codes[i] : null; }), codes, "with its code after it, or a long name alone where both do not fit");
   for (const [band, series] of groups) {
     const note = (rows.find((r) => r.band === band) || {}).note || "", days = series.filter((s) => s[2].status === "ok").map((s) => s[2].chg1);
     if (!days.length) { bad.is(note, "not read tonight", band + " says that none of it was read"); continue; }
@@ -255,7 +256,7 @@ eq(await judged(HOLD.seasons, {}, { payload: few }), [], "a fund with too few ye
 async function told(o) {
   const bad = new Bad(), rows = (await tableOf(o.page, "#mcSeaB")).map((r) => r.t.parts.filter(Boolean));
   bad.that(rows.length > 9 && rows.every((r) => r.length === 2 && r[1] !== r[0]), "each fund's name stands under its ticker: " + JSON.stringify(rows.filter((r) => r.length !== 2).slice(0, 3)));
-  bad.is(await o.page.evaluate(() => [...document.querySelectorAll("#mcSeaB .lx-tb .lx-tr")].every((r) => { const a = r.querySelector(".lx-tk").getBoundingClientRect(), b = r.querySelector(".lx-tf").getBoundingClientRect(), q = r.getBoundingClientRect(); return b.top >= a.bottom - 1 && b.bottom <= q.bottom && Math.abs(a.left - b.left) < 1; })), true, "in the row, on one edge with it");
+  bad.is(await o.page.evaluate(() => [...document.querySelectorAll("#mcSeaB .lx-tb .lx-tr")].every((r) => { const own = r.querySelector(".lx-tf"); if (!own) return false; const a = r.querySelector(".lx-tk").getBoundingClientRect(), b = own.getBoundingClientRect(), q = r.getBoundingClientRect(); return b.top >= a.bottom - 1 && b.bottom <= q.bottom && Math.abs(a.left - b.left) < 1; })), true, "in the row, on one edge with it");
   return bad.list;
 }
 eq(await judged([{ size: "m" }, "odds", told]), [], "a phone names each fund");
@@ -422,7 +423,8 @@ const PLANTS = [
   ["contracts with no side counted as sold", HOLD.markets, { [VIEWS]: [["const side = b.buy[1] + b.sell[1];", "const side = b.buy[1] + b.sell[1] + b.none[1] + b.crossed[1];"]] }],
   ["a settlement with no day", HOLD.markets, { [VIEWS]: [['"settled " + ', '"" && "settled " + ']] }],
   ["an interval drawn on its share alone", HOLD.seasons, { [VIEWS]: [["`M${f1(X(d.lo))} ${y}H${f1(X(d.hi))}M${f1(X(d.lo))}", "`M${f1(at)} ${y}H${f1(at)}M${f1(X(d.lo))}"]] }],
-  ["a name one year from its own count", HOLD.seasons, { [VIEWS]: [["const k = at(r), up = held.get(k) || 0", "const k = at(r) + 1, up = held.get(k) || 0"]] }],
+  ["names of the pile written over each other", [{}, "odds", async (o) => (await layoutFaults(o.page, { scrolls: false })).filter((q) => q.startsWith("TEXT OVER TEXT"))], { [VIEWS]: [["Math.abs(q.k - k) * step < (room(q.t) + room(r.t)) / 2 + 1", "q.k === k"]] }],
+  ["a name one year from its own count", HOLD.seasons, { [VIEWS]: [["const k = at(r); let up = 0;", "const k = at(r) + (r.t === p.own[0].t ? 1 : 0); let up = 0;"]] }],
   ["a coin flip counted as a season", HOLD.seasons, { [PAGE]: [["r[3] > 0.5 || r[4] < 0.5", "r[2] / r[1] > 0.5"]] }],
   ["a gap bridged", HOLD.gaps, { [HELP]: [["for (const part of runs(pts)) {", "for (const part of [pts.filter(Boolean)]) {"]] }],
   ["a failed read worded as unpublished", [{ answer: CASES[500] }, "overview", failed], { [PAGE]: [["S.bad = !m.body || m.body.status === \"unreadable\";", "S.bad = false;"]] }],
