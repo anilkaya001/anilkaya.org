@@ -164,6 +164,8 @@ async function nightBlock(o, P, same) {
       P(new Set(L.map(([, x, y]) => Math.round(x * 100) + "|" + Math.round(y * 100))).size === L.length, tag + ": none on another");
       same(d.past.map((t) => Number(t.replace(/\D/g, ""))), [d.pile.below, d.pile.above].filter(Boolean), tag + ": and the ones past an end are said there");
     }
+    const said = await page.evaluate(() => document.getElementById("sgMain").innerText + " " + Array.from(document.querySelectorAll("#sgMain [title]"), (n) => n.title).join(" "));
+    P(!/\b(?:edge|fit|liq|model|event|risk|card)\.[a-z]+[a-z-]*\b/.test(said) && (!s.gradeWhy.length || /[A-Z][a-z][^.]{12,}\./.test(await page.evaluate(() => Array.from(document.querySelectorAll("#sgFacts .sg-fact")).pop().title))), tag + ": what holds its grade back is said in words, never as a code");
     const h = await heat(page), g = s.grid, F0 = g.vol.indexOf(0);
     same(h.rows.map((q) => q.slice(1)), g.days.map((_, j) => Array.from({ length: 7 }, (__, i) => { const v = g.pnl[i][F0][j]; return Math.abs(v) >= 1e4 ? h.rows[j][i + 1] : usd(v); })), tag + ": the table by price and day is the stored grid at unchanged volatility");
     same([h.rows[0][0], h.rows[h.rows.length - 1][0], h.head[3]], ["Now", "Sep 18", r.px >= 100 ? String(Math.round(r.px)) : r.px.toFixed(2)], tag + ": from now to the expiry, the price now in the middle");
@@ -172,7 +174,9 @@ async function nightBlock(o, P, same) {
   await pick(page, 2, ".sg-heat-h");
   const up = await heat(page), last = rowsOf[rowsOf.length - 1], g = engineOf(last.t).s.grid;
   P(up.rows[0][1] === usd(g.pnl[0][g.vol.indexOf(0.05)][0]) && up.here === 0 && first.here === 1, "five points of volatility up is the grid's own third, and the ring is only on today unchanged");
-  P(asked.filter((a) => a.startsWith("card?t=")).length === rowsOf.length && !asked.some((a) => a.startsWith("strategy")), "each card is read once and the feed never");
+  await choose(page, rowsOf[1].t);
+  await choose(page, rowsOf[0].t);
+  P(asked.filter((a) => a.startsWith("card?t=")).length === rowsOf.length && !asked.some((a) => a.startsWith("strategy")), "each card is read once, however often its idea is pressed, and the feed never");
   P(errors.length === 0, "no page error: " + errors.join(" | "));
   await ctx.close();
 }
@@ -189,7 +193,7 @@ async function chooseBlock(o, P, same) {
   await page.keyboard.press("Home");
   P((await txt(page, "sgPayM")).includes(usd(r.mp)), "from end to end");
   await page.keyboard.press("Escape");
-  P(/a light, one outcome in 1,000/.test(await txt(page, "sgPayM")), "and Escape gives the legend back: " + await txt(page, "sgPayM"));
+  P(/a light, one outcome in 1,000/.test(await txt(page, "sgPayM")) && !(await page.evaluate(() => document.getElementById("sgPayM").classList.contains("is-read"))), "and Escape gives the legend back, quiet again: " + await txt(page, "sgPayM"));
   const b = await page.locator("#sgPayoff").boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + 40);
   P(new RegExp("^at " + ((d.lo + d.hi) / 2).toFixed(0)).test(await txt(page, "sgPayM")), "the pointer reads the price under it: " + await txt(page, "sgPayM"));
@@ -292,7 +296,9 @@ async function labBlock(o, P, same) {
   await page.click('#sgTiles [data-family="long-call"]');
   await settle(page, 200);
   const call = await page.evaluate(() => document.querySelector('#sgExp [aria-checked="true"]').dataset.expiry), wc = priced("long-call", call);
-  same([await facts(page), (await legsRead(page)).length], [wantLab(wc.res), 1], "another structure moves to an expiry inside its own window and is priced there: " + call);
+  const away = Math.round((Date.parse(call) - Date.parse("2026-08-24")) / 864e5), window30 = Q.STRUCTURES.find((f) => f.id === "long-call").window;
+  P(call !== "2026-09-18" && away >= window30.min && away <= window30.max, "a structure whose window the expiry is outside of moves to one inside it: " + call + ", " + away + " days");
+  same([await facts(page), (await legsRead(page)).length], [wantLab(wc.res), 1], "and is priced there");
   await page.click('#sgExp [data-expiry="2026-10-16"]');
   await page.waitForFunction(() => /^Oct 16/.test(document.getElementById("sgPayT").textContent.replace("Profit or loss by ", "")), null, { timeout: 8000 }).catch(() => {});
   await settle(page, 120);
@@ -397,7 +403,7 @@ const MUTANTS = [
   ["night", "a card asked for on every press", "    if (night.cards.has(t)) return;\n", ""],
   ["choose", "a pressed idea never kept in the address", 'night.pinned && night.sel ? "#idea=" + encodeURIComponent(night.sel) : ""', '""'],
   ["choose", "an address with an idea ignored", 'if (asked && st.mode === "ideas")', "if (false)"],
-  ["choose", "a code printed for a reason", "const gradeText = (c) => GRADE_WHY[c]", "const gradeText = (c) => c || GRADE_WHY[c]"],
+  ["night", "a code printed for a reason", "const gradeText = (c) => GRADE_WHY[c]", "const gradeText = (c) => c || GRADE_WHY[c]"],
   ["choose", "the average at the natural price is the one at the fill", "evNat: v.lead.ev.pNatural", "evNat: v.lead.ev.p"],
   ["choose", "the reading stays when the keys let go", 'm.classList.toggle("is-read", Boolean(q));', 'if (q) m.classList.add("is-read"); else return;'],
   ["choose", "a cent of rounding read as a loss at the breakeven", "v = Math.abs(raw) < 0.02 ? 0 : raw;", "v = raw - 0.01;"],

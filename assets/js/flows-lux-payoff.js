@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const CAP = 3.2, COUNT = Object.freeze({ few: 200, many: 1000 });
+  const CAP = 3.2, LOT = 100, COUNT = Object.freeze({ few: 200, many: 1000 });
   const hold = (v, a, b) => Math.max(a, Math.min(b, v));
   const finite = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -102,7 +102,47 @@
     return gw > 0 && lw > 0 && g / gw < l / lw - (hi - lo) * 0.04 ? "left" : "right";
   }
 
-  const pure = Object.freeze({ CAP, COUNT, valueAt, areaOf, outcomes, shareWhere, split, reach, stack, rows, ticksOf, sides });
+  const pure = Object.freeze({ CAP, COUNT, valueAt, areaOf, outcomes, shareWhere, split, reach, stack, rows, ticksOf, sides, picture });
+  const quantile = (cdf, p, lo, hi) => { let a = lo, b = hi; for (let i = 0; i < 48; i++) { const m = Math.sqrt(a * b); if (cdf(m) < p) a = m; else b = m; } return Math.sqrt(a * b); };
+
+  function bell(cdf, lo, hi, n) {
+    const out = [], r = (hi / lo) ** (1 / n);
+    let x0 = lo, c0 = cdf(lo);
+    for (let i = 0; i < n; i++) { const x1 = i === n - 1 ? hi : x0 * r, c1 = cdf(x1); out.push([(x0 + x1) / 2, Math.max(0, c1 - c0) / (x1 - x0)]); x0 = x1; c0 = c1; }
+    return out;
+  }
+
+  function lawsAt(Q, setup, expiry) {
+    const front = setup && setup.expiries.get(expiry);
+    if (!front) return null;
+    const S = setup.S, law = setup.ctx.lawsOf(front, S).main, q = (x) => Q.riskNeutralCdf(front.slice, x), p = law ? (x) => Q.lawIntervalsProb(law, [[0, x]]) : null;
+    const at = (cdf, a) => quantile(cdf, a, S / 60, S * 60), all = p ? [q, p] : [q];
+    return { q, p, lo: at(q, 0.005), hi: at(q, 0.995), far: [Math.min(...all.map((f) => at(f, 0.0002))), Math.max(...all.map((f) => at(f, 0.9998)))] };
+  }
+
+  function picture(Q, P, o = {}) {
+    const { setup, res, legs, expiry, S } = P, laws = lawsAt(Q, setup, expiry), ks = legs.filter((l) => l.type !== "S").map((l) => l.K), must = ks.concat(S === null ? [] : [S], P.be || []);
+    let lo = laws ? laws.lo : Math.min(...must) * 0.8, hi = laws ? laws.hi : Math.max(...must) * 1.2;
+    if (o.held) [lo, hi] = o.held;
+    else {
+      const pad = (hi - lo) * 0.03;
+      for (const v of must) { lo = Math.min(lo, v - pad); hi = Math.max(hi, v + pad); }
+      lo = Math.max(lo, S === null ? 0 : S * 0.02);
+    }
+    const c = res && res.curves, norm = legs.map((l) => ({ type: l.type, K: l.K, side: l.side, qty: l.qty })), many = new Set(legs.filter((l) => l.expiry).map((l) => l.expiry)).size > 1;
+    let exp = null;
+    if (!many && P.cost !== null) exp = [...new Set([lo, hi, ...ks, ...(P.be || [])])].filter((x) => x >= lo && x <= hi).sort((a, b) => a - b).map((x) => [x, Q.payoffValue(norm, x) * LOT - P.cost]);
+    else if (c) exp = c.x.map((x, i) => [x, c.expiry[i]]);
+    if (!exp || exp.length < 2) return null;
+    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = finite(P.popP) ? P.popP : P.popQ, win = finite(w) ? Math.round(w * 100) : null, other = !o.brief && finite(P.popP) && finite(P.popQ) ? ", options say " + o.chance(P.popQ) : "";
+    return {
+      odds: win === null ? null : { win: o.chance(w), lose: win === 0 || win === 100 ? o.chance(1 - w) : 100 - win + "%", winSaid: (o.narrow ? "in profit" : "end in profit") + (finite(P.popP) ? (o.narrow ? other.replace("say ", "") : other) : ", by the options' odds"), loseSaid: o.narrow ? "at a loss" : "end at a loss" },
+      lo, hi, exp, now: c ? c.x.map((x, i) => [x, c.t0[i]]) : null, q: laws ? bell(laws.q, past[0], past[1], 240) : null, p: laws && laws.p ? bell(laws.p, past[0], past[1], 240) : null,
+      spot: S, be: (P.be || []).filter((b) => b >= lo && b <= hi), legs: legs.filter((l) => l.type !== "S").map((l) => ({ K: l.K, text: o.flag(l) })),
+      mp: P.maxP, ml: P.maxL, pu: P.pu, lu: P.lu, edit: Boolean(o.edit),
+    };
+  }
+
   if (typeof document === "undefined") { globalThis.__PayoffSceneTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -163,7 +203,7 @@
       }
       for (const v of ticksOf(v0, v1, 4)) {
         const y = Y(v);
-        if (v === 0 || y < top + 6 || y > floor - 4) continue;
+        if (v === 0 || y < top + 6 || y > floor - (d.lu ? 24 : 4)) continue;
         s("path", { class: "lx-hair", d: `M0 ${Math.round(y) + 0.5}H${W}` }, svg);
         s("text", { class: "lx-tx-3 po-y", x: W - 2, y: f1(y - 4), "text-anchor": "end", text: whole(v) }, svg);
       }

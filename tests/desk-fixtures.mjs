@@ -159,14 +159,16 @@ export async function openDesk(browser, { root = REPO, payloads = {}, query = ""
       if (body === null) return route.fulfill({ status: 404, body: "" });
       return route.fulfill({ contentType: (TYPES[u.pathname.split(".").pop()] || "application/octet-stream"), body });
     }
-    return route.fulfill({ contentType: "text/html; charset=utf-8", body: pages.deskPage({ username: "tester" }) });
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: pages.designShell(pages.deskPage({ username: "tester" }), true) });
   });
   if (before) await before(page);
-  await page.goto("https://x.test/flows/desk/" + query, { waitUntil: "domcontentloaded" });
+  const at = /[?&]risk=/.test(query) ? query : query.startsWith("?") ? query.replace("?", "?risk=any&") : "?risk=any" + query;
+  await page.goto("https://x.test/flows/desk/" + at, { waitUntil: "domcontentloaded" });
   return Object.assign(page, { asked });
 }
 
-export async function showView(page, view) {
+export async function showView(page, name) {
+  const view = name === "smile" ? "smile" : "frontier";
   await page.evaluate((v) => { location.hash = "view=" + v; }, view);
   await page.waitForFunction((v) => { const n = document.getElementById("dkP-" + v); return !!n && !n.inert && document.getElementById("dkGrid").dataset.view === v; }, view, { timeout: 5000 });
 }

@@ -871,46 +871,64 @@ export function deskPage({ username = "" } = {}) {
     title: "Premium desk",
     description: "Option sales across your names, priced by the engine and ranked on a frontier.",
     active: "desk", username, chart: true, chrome: false,
-    styles: ["/assets/css/flows-tools.css", "/assets/css/flows-desk.css"],
-    scripts: ["/assets/js/flows-quant.bundle.js", "/assets/js/flows-export.js", "/assets/js/flows-desk.js"],
+    styles: ["/assets/css/flows-desk.css"],
+    scripts: ["/assets/js/flows-quant.bundle.js", "/assets/js/flows-export.js", "/assets/js/flows-lux-payoff.js", "/assets/js/flows-lux-desk.js", "/assets/js/flows-desk.js"],
     body: `
-  <div class="tl dk" id="dkMain">
+  <div class="dk" id="dkMain">
     <div class="dk-top">
       <header class="flows-head dk-head1"><h1 id="fxTitle">Premium desk</h1></header>
-      <div class="dk-tabs" role="tablist" aria-label="Desk views" id="dkTabs">
+      <div class="dk-tabs" role="tablist" aria-label="Desk views" id="dkTabs" hidden>
         <button type="button" role="tab" id="dkT-frontier" aria-controls="dkP-frontier" aria-selected="true" data-tab="frontier">Frontier</button>
-        <button type="button" role="tab" id="dkT-lines" aria-controls="dkP-lines" aria-selected="false" tabindex="-1" data-tab="lines">Lines</button>
         <button type="button" role="tab" id="dkT-smile" aria-controls="dkP-smile" aria-selected="false" tabindex="-1" data-tab="smile" hidden>Smile</button>
-        <button type="button" role="tab" id="dkT-plan" aria-controls="dkP-plan" aria-selected="false" tabindex="-1" data-tab="plan" hidden>Plan</button>
       </div>
     </div>
-    <section class="ui-card dk-bar" aria-label="Desk controls">
-      <div class="dk-row1">
-        <form class="tl-find dk-find" id="deskEntry" role="search" autocomplete="off">
-          <label class="visually-hidden" for="deskInput">Add symbols</label>
-          ${glyph("search")}
-          <input id="deskInput" name="tickers" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off"
-                 spellcheck="false" placeholder="Add symbols" enterkeyhint="go">
-          <button type="submit" class="desk-add">Add</button>
-        </form>
-        <div class="tl-stripw dk-chipw"><div class="dk-chips" id="deskList" role="group" aria-label="Watchlist"></div></div>
-        <div class="dk-acts">
-          <label class="dk-all" title="Show every symbol in the list"><input type="checkbox" id="deskAll"><span>All symbols</span></label>
-          <button type="button" class="dk-pill" id="deskRefresh">Refresh</button>
-          <button type="button" class="dk-pill" id="deskClear">Remove all</button>
-          <button type="button" class="dk-pill dk-filter-btn" id="dkFilterBtn" aria-haspopup="dialog">Filters</button>
-        </div>
+    <div class="dk-lead"><p class="dk-say" id="dkSay">Which contract pays the most for the risk you accept?</p><dl class="dk-facts" id="dkFacts"></dl></div>
+    <p class="dk-note visually-hidden" id="deskStatus" role="status">Add a symbol to begin.</p>
+    <section class="dk-bar" aria-label="Desk controls">
+      <form class="dk-find" id="deskEntry" role="search" autocomplete="off">
+        <label class="visually-hidden" for="deskInput">Add symbols</label>
+        <input id="deskInput" name="tickers" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Add symbols" enterkeyhint="go">
+        <button type="submit" class="desk-add">Add</button>
+      </form>
+      <div class="dk-chipw"><div class="dk-chips" id="deskList" role="group" aria-label="Watchlist"></div></div>
+      <div class="dk-acts">
+        <label class="dk-all" title="Show every symbol in the list"><input type="checkbox" id="deskAll"><span>All</span></label>
+        <button type="button" class="ui-more" id="deskRefresh">Refresh</button>
+        <button type="button" class="ui-more" id="deskClear">Remove all</button>
       </div>
-      <div class="dk-row2" id="dkFilters"></div>
-      <p class="dk-note visually-hidden" id="deskStatus" role="status">Add a symbol to begin.</p>
+      <div class="dk-filters" id="dkFilters"></div>
     </section>
-    <div class="dk-stage dk-grid" id="dkGrid" data-view="frontier">
-      <div class="dk-panel" role="tabpanel" id="dkP-frontier" aria-labelledby="dkT-frontier" data-panel="frontier"></div>
-      <div class="dk-panel" role="tabpanel" id="dkP-lines" aria-labelledby="dkT-lines" data-panel="lines" inert></div>
-      <div class="dk-panel" role="tabpanel" id="dkP-smile" aria-labelledby="dkT-smile" data-panel="smile" inert></div>
-      <div class="dk-panel" role="tabpanel" id="dkP-plan" aria-labelledby="dkT-plan" data-panel="plan" inert></div>
+    <div class="dk-grid" id="dkGrid" data-view="frontier">
+      <div class="dk-panel dk-four" role="tabpanel" id="dkP-frontier" aria-labelledby="dkT-frontier">
+        <section class="ui-card ui-mod dk-hero" id="dkFrontierM" aria-labelledby="dkFrontierT">
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="dkFrontierT">Frontier</h2><span class="lx-meta" id="dkFrontierS"></span><span class="dk-right"></span></header>
+          <div class="dk-scload" id="dkScLoad"></div>
+          <div class="dk-stage"><div class="dk-scatter" id="dkScatter"></div><div class="dk-rail" id="dkRail"></div></div>
+          <div class="dk-legend" id="dkLegend"></div>
+        </section>
+        <section class="ui-card ui-mod dk-read" id="dkReadM" aria-labelledby="dkReadT">
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="dkReadT">The line</h2><span class="lx-meta" id="dkReadS"></span><span class="dk-right"></span></header>
+          <div class="dk-pay" id="dkPay"></div>
+          <dl class="dk-pairs" id="dkPairs"></dl>
+        </section>
+        <section class="ui-card ui-mod dk-lines" id="dkLinesM" aria-labelledby="dkLinesT">
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="dkLinesT">Lines</h2><span class="lx-meta" id="dkLinesS"></span><span class="dk-right"></span></header>
+          <div class="dk-rep" id="dkReport" role="note" hidden></div>
+          <div class="dk-list" id="dkList" role="list" aria-label="Sellable lines"></div>
+        </section>
+        <section class="ui-card ui-mod dk-sizing" id="dkSizingM" aria-labelledby="dkSizingT">
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="dkSizingT">Sizing</h2><span class="dk-right"></span></header>
+          <div class="dk-size"></div>
+        </section>
+      </div>
+      <div class="dk-panel" role="tabpanel" id="dkP-smile" aria-labelledby="dkT-smile" inert>
+        <section class="ui-card ui-mod" id="deskSurface" aria-labelledby="deskSurfaceT" hidden>
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="deskSurfaceT">Smile</h2><span class="dk-right"></span></header>
+          <div class="dk-smile" id="dkSmile"></div>
+          <div class="dk-legend" id="dkSmileKey"></div>
+        </section>
+      </div>
     </div>
-    <dialog class="dk-sc-dialog" id="dkFilterDlg" aria-labelledby="dkFilterT"><div class="dk-sc-body"><h2 id="dkFilterT">Filters</h2><div class="dk-filter-slot" id="dkFilterSlot"></div><div class="dk-sc-act"><span></span><button type="button" class="dk-pill dk-pill-main" id="dkFilterDone">Done</button></div></div></dialog>
     <p class="visually-hidden" id="deskFoot" role="note"></p>
   </div>
   <div id="dkCopy" hidden>
@@ -1044,6 +1062,11 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="plan-no">{bp} does not cover a single contract here.</p>
       <p data-k="plan-min">The cheapest line ties up {c}.</p>
       <p data-k="plan-tv0">{a} lines fit inside {bp}, but none has time value left at these quotes, so none earns anything.</p>
+      <p data-k="t-worst">Mean of the worst twentieth of outcomes under the card's own model, for one contract.</p>
+      <p data-k="say-open">Finding the name with tonight's tightest option quotes.</p>
+      <p data-k="say-wait">Reading the option chain of {who}.</p>
+      <p data-k="say-fail">The option chain of {who} did not come back: {why}.</p>
+      <p data-k="e-risk">No line on the desk sits at {x}. Drag the mark on the picture to accept more.</p>
       <p data-k="bp-ask">Enter a balance to size every line.</p>
       <p data-k="e-win">No line on the desk expires inside this window.</p>
       <p data-k="e-sel">Select a symbol to see its lines.</p>
