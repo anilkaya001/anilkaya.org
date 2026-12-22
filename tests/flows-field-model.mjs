@@ -55,9 +55,9 @@ function inspect(UI) {
       const [lo, hi] = RANGE[l.id], signed = l.id !== "vol" && l.id !== "reports";
       say(l.lo === lo && l.hi === hi && M.signedKind(l) === signed, "lenses: " + l.id + " runs from " + lo + " to " + hi);
       for (let k = 0; k <= 8; k++) { const v = lo + (hi - lo) * (k / 8 * 1.5 - 0.25), want = signed ? Math.max(-1, Math.min(1, v / hi)) : Math.max(0, Math.min(1, (v - lo) / (hi - lo))); say(near(M.strengthOf(l, v), want, 1e-12), "lenses: " + l.id + " at " + v.toFixed(3) + " is " + want.toFixed(3)); }
-      say(Number.isNaN(M.strengthOf(l, NaN)) && Number.isNaN(M.strengthOf(l, null)) && M.heatOf(l, NaN) === 0 && M.heatOf(l, null) === 0, "lenses: an absent " + l.id + " has no strength and no light");
-      const line = LINE[l.id], way = hi > lo ? 1 : -1, grid = Array.from({ length: 41 }, (_, k) => (signed ? hi * k / 40 : lo + (hi - lo) * k / 40)), heat = grid.map((v) => M.heatOf(l, v));
-      say(l.line === line && grid.every((v, k) => (heat[k] > 0) === ((v - line) * way >= 0)) && Math.abs(heat[40] - 1) < 1e-12 && heat.every((g, k) => k === 0 || g >= heat[k - 1]) && (!signed || M.heatOf(l, -line * 1.4) === M.heatOf(l, line * 1.4)), "lenses: " + l.id + " is lit from " + line + " on, and brighter the further past it");
+      say(Number.isNaN(M.strengthOf(l, NaN)) && Number.isNaN(M.strengthOf(l, null)) && M.heatOf(l, NaN, 21) === 0 && M.heatOf(l, null, 21) === 0, "lenses: an absent " + l.id + " has no strength and no light");
+      const line = LINE[l.id], way = hi > lo ? 1 : -1, grid = Array.from({ length: 41 }, (_, k) => (signed ? hi * k / 40 : lo + (hi - lo) * k / 40)), heat = grid.map((v) => M.heatOf(l, v, 21));
+      say((l.id === "reports" ? l.line === null && M.heatOf(l, 3) === 0 && M.heatOf(l, 18, 15) === 0 && M.heatOf(l, 14, 15) > 0 : l.line === line) && grid.every((v, k) => (heat[k] > 0) === ((v - line) * way >= 0)) && Math.abs(heat[40] - 1) < 1e-12 && heat.every((g, k) => k === 0 || g >= heat[k - 1]) && (!signed || M.heatOf(l, -line * 1.4) === M.heatOf(l, line * 1.4)), "lenses: " + l.id + " is lit from " + line + " on, and brighter the further past it");
     }
     const at = (id, v) => M.lensOf(id).say(v);
     say([at("move", -1.25), at("move", 2), at("flow", 0.074), at("flow", -0.31), at("vol", 63), at("premium", 11.6), at("premium", -4), at("dealers", 0.0125), at("reports", 7)].join(" ") === MINUS + "1.3 +2.0 +7% " + MINUS + "31% 63 +12 " + MINUS + "4 +1.3% 7", "lenses: figures are printed with their sign: " + [at("move", -1.25), at("flow", 0.074), at("dealers", 0.0125)].join(" "));

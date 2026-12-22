@@ -80,7 +80,7 @@
     { id: "vol", label: "Volatility", kind: "ice", lo: 0, hi: 100, line: 50, flat: 0, near: 0, unit: "percentile of its year", key: "Implied volatility, percentile of its year", say: (v) => F.int(v), end: (v) => F.int(v) },
     { id: "premium", label: "Vol premium", kind: "rich", lo: -60, hi: 60, line: 20, flat: 0.5, near: 0, unit: "points, implied less realised", key: "Implied less realised, in points", say: (v) => F.signed(v, 0), end: (v) => F.signed(v, 0) },
     { id: "dealers", label: "Dealers", kind: "gamma", lo: -0.1, hi: 0.1, line: 0.03, flat: 0.0005, near: 0, unit: "dealer gamma to daily volume", key: "Dealer gamma to daily volume", say: (v) => F.pct(v, 1, true), end: (v) => F.pct(v, 0, true) },
-    { id: "reports", label: "Reports", kind: "ice", lo: 63, hi: 0, line: 21, flat: 0, near: 0, unit: "sessions to the next report", key: "Sessions to the next report", say: (v) => F.int(v), end: (v) => F.int(v) },
+    { id: "reports", label: "Reports", kind: "ice", lo: 63, hi: 0, line: null, flat: 0, near: 0, unit: "sessions to the next report", key: "Sessions to the next report", say: (v) => F.int(v), end: (v) => F.int(v) },
   ].map(Object.freeze));
   const lensOf = (id) => LENSES.find((l) => l.id === id) || LENSES[0];
   const signedKind = (lens) => lens.kind !== "ice", swift = (lens) => lens.id === "move" || lens.id === "flow", rising = (lens) => lens.hi > lens.lo;
@@ -90,9 +90,11 @@
     return signedKind(lens) ? clamp(v / lens.hi, -1, 1) : clamp((v - lens.lo) / (lens.hi - lens.lo), 0, 1);
   }
 
-  function heatOf(lens, v) {
-    if (!real(v)) return 0;
-    const q = signedKind(lens) ? Math.abs(v) : rising(lens) ? v : -v, from = signedKind(lens) || rising(lens) ? lens.line : -lens.line, to = signedKind(lens) || rising(lens) ? lens.hi : -lens.hi;
+  const lineOf = (lens, hz) => (lens.line === null ? (real(hz) ? hz : NaN) : lens.line);
+  function heatOf(lens, v, hz) {
+    const line = lineOf(lens, hz);
+    if (!real(v) || !real(line)) return 0;
+    const q = signedKind(lens) ? Math.abs(v) : rising(lens) ? v : -v, from = signedKind(lens) || rising(lens) ? line : -line, to = signedKind(lens) || rising(lens) ? lens.hi : -lens.hi;
     return q >= from ? 0.12 + 0.88 * clamp((q - from) / (to - from), 0, 1) : 0;
   }
 

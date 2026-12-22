@@ -55,7 +55,7 @@
 
   const rampOf = (lens, v) => (lens.kind === "sign" ? (v > 0 ? S.ink.up : S.ink.down) : lens.id === "reports" ? S.ink.warm : lens.kind === "ice" || v > 0 ? S.ink.cool : S.ink.warm);
   function tint(lens, v, out, q) {
-    const heat = M.heatOf(lens, v);
+    const heat = M.heatOf(lens, v, S.m.hz);
     if (!(heat > 0)) { for (let c = 0; c < 3; c++) out[q + c] = S.ink.quiet[c]; return 0; }
     const [a, b, d] = rampOf(lens, v), low = heat < 0.5, f = low ? heat * 2 : heat * 2 - 1, from = low ? a : b, to = low ? b : d;
     for (let c = 0; c < 3; c++) out[q + c] = from[c] + (to[c] - from[c]) * f;
@@ -324,7 +324,7 @@
   }
   function legend() {
     words();
-    key.paint({ R: S.R, filter: S.filter, css: cssOf, dpr: S.dpr, size: sizeSaid() });
+    key.paint({ R: S.R, filter: S.filter, css: cssOf, dpr: S.dpr, size: sizeSaid(), hz: S.m.hz });
     if (S.sel < 0) crown.paint(S.R, inside);
     chips.paint(S.R, inside);
   }
@@ -335,7 +335,7 @@
   function resting() {
     const f = S.field, R = S.R;
     let best = -1, top = -1;
-    for (let i = 0; i < f.n; i++) { if (R.state[i] !== READ) continue; const q = (0.1 + M.heatOf(S.lensNow, R.values[i])) * (1 + Math.log(1 + f.r[i])); if (q > top) { top = q; best = i; } }
+    for (let i = 0; i < f.n; i++) { if (R.state[i] !== READ) continue; const q = (0.1 + M.heatOf(S.lensNow, R.values[i], S.m.hz)) * (1 + Math.log(1 + f.r[i])); if (q > top) { top = q; best = i; } }
     S.rest = best < 0 ? 0 : best;
     if (S.sel < 0) label(S.rest);
   }

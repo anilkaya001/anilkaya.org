@@ -161,7 +161,7 @@ export async function openField(browser, { world, over = {}, width = 1440, heigh
   if (init) await page.addInitScript(init);
   await page.routeWebSocket(/\/api\/rt\/ws/, rail || ((ws) => ws.close({ code: 4011, reason: "off" })));
   page.on("pageerror", (e) => errors.push(String(e && e.message || e)));
-  const routes = fieldRoutes(world, over), plain = PAGES.FLOWS_PAGES.fieldPage({ username: "test" }), html = dress((asset ? PAGES.assetShell(plain, true) : plain).replace('id="fldPlane"', 'id="fldPlane" data-paint="' + paint + '"'));
+  const routes = fieldRoutes(world, over), plain = PAGES.FLOWS_PAGES.fieldPage({ username: "test" }), shell = (text) => PAGES.railShell(PAGES.designShell(asset ? PAGES.assetShell(text, true) : text, true), ""), html = dress(shell(plain).replace('id="fldPlane"', 'id="fldPlane" data-paint="' + paint + '"'));
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== "https://example.test") return route.abort();
