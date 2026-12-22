@@ -149,7 +149,7 @@
   };
 
   function basin(s, box) {
-    const phone = box.phone, tight = phone && box.h < 300, wide = !phone && !box.bare, room = box.foot - box.top;
+    const phone = box.phone, tight = phone && box.h < 330, wide = !phone && !box.bare, room = box.foot - box.top;
     const unit = phone ? Math.min(box.w / 1.72, box.h * (tight ? 0.68 : 0.42)) : box.bare ? Math.min(box.w / 1.9, box.h / 1.5) : Math.min(room / 1.55, box.small ? box.w * 0.36 : box.W * 0.27);
     const cx = wide ? box.x + box.w * (box.small ? 0.64 : 0.71) : box.x + box.w / 2,
       cy = phone ? box.y + unit * 1.0 : box.bare ? box.y + box.h * 0.62 : box.top + room * (box.words && box.W < 1200 && !box.small ? 0.66 : 0.6);
