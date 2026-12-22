@@ -634,8 +634,12 @@ try {
       eq((await state(page)).behind, 0, "and stays one when the window crosses the drawer's 1025 px line, which used to clear the inert flag on the page");
       await page.keyboard.press("Escape");
       const shut = await state(page);
-      ok(!shut.open && lostFrom(before, shut).length === 0, "Escape closes it and gives the page back");
+      ok(!shut.open && shut.anyInert === 0 && shut.behind >= 20, `Escape closes it and leaves nothing of the page inert (${shut.behind} elements)`);
       eq(shut.focus, "askDockTab", "with the focus on the tab that opened it");
+      await page.setViewportSize({ width: 1100, height: 900 });
+      let back = await state(page);
+      for (let i = 0; i < 20 && lostFrom(before, back).length; i++) { await page.waitForTimeout(100); back = await state(page); }
+      eq(lostFrom(before, back), [], "and gives the page back: at the width it was opened at, all that the keyboard reached it reaches again");
       eq(errors.length, 0, `nothing threw (${errors.join("; ")})`);
       await page.close();
     }

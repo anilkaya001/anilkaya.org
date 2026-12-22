@@ -119,14 +119,24 @@
       const bigs = m.rows.filter((r) => r.mcap >= LARGE), far = bigs.slice().sort((a, b) => Math.abs(Math.log(b.ratio)) - Math.abs(Math.log(a.ratio))), mega = bigs.slice().sort((a, b) => b.mcap - a.mcap), pickN = small ? 7 : W > 1200 ? 34 : 18, want = [], lights = [...pos.values()];
       for (let i = 0; want.length < 4 * pickN && i < bigs.length; i++) for (const r of [mega[i], far[i]]) if (r && !want.includes(r)) want.push(r);
       const lit = (b, own) => lights.reduce((n, q) => n + (q !== own && q.x > b[0] - 2 && q.x < b[2] + 2 && q.y > b[1] - 1 && q.y < b[3] + 2 ? 1 : 0), 0);
+      const WAYS = [[0.8, 0.6], [0.5, 0.87], [0.95, 0.3], [-0.87, -0.5], [-0.6, -0.8], [0, 1], [-0.95, 0.3], [0, -1]], apart = (p, w) => {
+        for (let d = 20; d <= 92; d += 12) for (const [ax, ay] of WAYS) {
+          const ex = p.x + ax * d, ey = p.y + ay * d, x = ax > 0.3 ? ex + 3 : ax < -0.3 ? ex - w - 3 : ex - w / 2, y = ay > 0.8 ? ey + 11 : ay < -0.7 ? ey - 3 : ey + 4, b = [x - 1, y - 10, x + w + 1, y + 2];
+          const way = [0.35, 0.5, 0.65, 0.8, 0.95].map((t) => [p.x + ax * d * t, p.y + ay * d * t]);
+          if (!hit(b) && !lit(b, p) && !boxes.some((q) => way.some(([u, v]) => u > q[0] && u < q[2] && v > q[1] && v < q[3]))) return [x, y, 0, `M${f1(p.x + ax * (p.rad + 2))} ${f1(p.y + ay * (p.rad + 2))}L${f1(ex)} ${f1(ey)}`, way];
+        }
+        return null;
+      };
       let left2 = pickN;
       for (const r of m.funds.concat(want)) {
         const p = pos.get(r.t);
         if (!p || (!r.fund && left2 <= 0)) continue;
         const w = 7.4 * r.t.length, gap = p.rad + 4, spots = [[p.x + gap, p.y + 4, 0], [p.x - gap - w, p.y + 4, 0], [p.x - w / 2, p.y - gap - 2, 0], [p.x - w / 2, p.y + gap + 10, 0]];
-        const open = spots.map((q) => [q[0], q[1], lit([q[0] - 1, q[1] - 10, q[0] + w + 1, q[1] + 2], p)]).filter(([x, y]) => !hit([x - 1, y - 10, x + w + 1, y + 2])).sort((a, b) => a[2] - b[2]), spot = open[0];
-        if (!spot || spot[2] > (r.fund ? 9 : small ? 2 : 0)) continue;
+        const open = spots.map((q) => [q[0], q[1], lit([q[0] - 1, q[1] - 10, q[0] + w + 1, q[1] + 2], p)]).filter(([x, y]) => !hit([x - 1, y - 10, x + w + 1, y + 2])).sort((a, b) => a[2] - b[2]), near = open[0] && open[0][2] <= (r.fund ? 9 : small ? 2 : 0) ? open[0] : null;
+        const spot = near || (!small && mega.indexOf(r) < 10 ? apart(p, w) : null);
+        if (!spot) continue;
         if (!r.fund) left2 -= 1;
+        if (spot[3]) { s("path", { class: "mk-lead", d: spot[3] }, svg); for (const [u, v] of spot[4]) boxes.push([u - 2, v - 2, u + 2, v + 2]); }
         boxes.push([spot[0] - 1, spot[1] - 10, spot[0] + w + 1, spot[1] + 2], [p.x - 3, p.y - 3, p.x + 3, p.y + 3]);
         s("text", { class: (r.fund ? "lx-tx-1" : "lx-tx-2") + " mk-over", x: f1(spot[0]), y: f1(spot[1]), text: r.t }, svg);
         p.named = true;

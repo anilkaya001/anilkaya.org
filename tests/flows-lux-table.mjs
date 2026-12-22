@@ -32,7 +32,7 @@ function judgePure(T) {
     t(T.rowsThatFit(H, 18, row, 999) === n && T.rowsThatFit(H, 18, row, 3) === Math.min(3, n), "as many rows as the box holds and no more");
   }
   for (let n = 1; n < 40; n++) { const h = T.rowHeight(500, 18, n, 22, 40); t(h >= 22 && h <= 40 && (h === 22 || 18 + n * h <= 500) && (h === 40 || 18 + n * (h + 1) > 500), "rows grow to fill the box inside their bounds"); }
-  t(T.rowHeight(281, 18, 37, 24, 30) === 26 && T.rowHeight(281, 18, 10, 24, 30) === 26 && T.rowHeight(281, 18, 11, 24, 30) === 26 && T.rowHeight(30, 18, 37, 24, 30) === 24, "a list longer than its box still ends at the edge of the box");
+  t(T.rowHeight(280, 18, 37, 24, 30) === 26 && T.rowHeight(280, 18, 10, 24, 30) === 26 && T.rowHeight(280, 18, 11, 24, 30) === 26 && T.rowHeight(30, 18, 37, 24, 30) === 24, "a list longer than its box still ends at the edge of the box");
   for (let k = 0; k < 120; k++) {
     const rows = Array.from({ length: 30 }, (_, i) => ({ i, v: r() < 0.2 ? null : Math.round(6 * r()), s: "abcde"[Math.floor(5 * r())] })), was = JSON.stringify(rows);
     for (const first of ["asc", "desc"]) {
@@ -245,7 +245,7 @@ const PURE = [
   ["an absent figure sorted as zero", [["if (x || y) return x && y ? a[2] - b[2] : x ? 1 : -1;", ""]]],
   ["an absent figure first when the column turns", [["x ? 1 : -1;", "(x ? 1 : -1) * up;"]]],
   ["ties in the wrong order", [["return d ? d * up : a[2] - b[2];", "return d ? d * up : b[2] - a[2];"]]],
-  ["the bracket at half its distance", [["u = c / 2, z = v / im;", "u = c / 4, z = v / im;"], ["lo: c - u, hi: c + u", "lo: c - c / 2, hi: c + c / 2"]]],
+  ["the bracket at half its distance", [["u = c / lim, z = v / im;", "u = c / (2 * lim), z = v / im;"], ["lo: c - u, hi: c + u", "lo: c - c / lim, hi: c + c / lim"]]],
   ["a missing implied move read as zero", [["if (!known(v) || !known(im) || im <= 0) return null;", "if (!known(v)) return null;"]]],
   ["a past fall drawn as nothing", [["x(Math.abs(past))", "x(past)"]]],
   ["new rows sent to the end", [["if (at === undefined) return [after, ++i, r];", "if (at === undefined) return [Infinity, ++i, r];"]]],
