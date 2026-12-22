@@ -277,7 +277,7 @@
     const st = K.st();
     const m = isNum(r.moneyness);
     const atm = m !== null && Math.abs(m) < 5e-5;
-    const away = m === null ? "" : atm ? "at the money" : fmtPct(Math.abs(m), 1) + " " + (m > 0 ? "OTM" : "ITM");
+    const away = m === null ? "" : atm ? "ATM" : fmtPct(Math.abs(m), 1) + " " + (m > 0 ? "OTM" : "ITM");
     const earn = K.reportOf(r).state;
     const bad = sc.ok ? null : whyText(sc.why);
     const noEng = sc.eng ? null : r.__why || T("sc-no-delta");

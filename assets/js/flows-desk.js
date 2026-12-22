@@ -1020,6 +1020,7 @@
       plan.replaceChildren();
       mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !waiting() ? (view.all.length && mods.empty) || T(emptyKey()) : ""));
       if (buyingPower === null && view.pick) mods.best.append(ladder(view.pick.r));
+      fitPlan();
       return;
     }
     const best = bestLine(rows), affordable = rows.filter((r) => r.__sizing && r.__sizing.affordable).length;
@@ -1062,7 +1063,7 @@
   }
 
   function fitPlan() {
-    const box = mods.sizing.querySelector(".dk-size"), spare = [...box.querySelectorAll(".dk-alt-rp"), ...[...box.querySelectorAll(".dk-alt, .dk-step")].slice(1).reverse(), ...box.querySelectorAll(".dk-own, .dk-aff"), ...box.querySelectorAll(".dk-alts"), ...box.querySelectorAll(".dk-plan > .ui-split"), ...box.querySelectorAll(".dk-plan > .dk-rp"), ...[...box.querySelectorAll(".dk-plan .ui-metric")].slice(2).reverse()];
+    const box = mods.sizing.querySelector(".dk-size"), spare = [...box.querySelectorAll(".dk-alt-rp"), ...[...box.querySelectorAll(".dk-alt, .dk-step")].slice(1).reverse(), ...box.querySelectorAll(".dk-own, .dk-aff"), ...box.querySelectorAll(".dk-alts"), ...box.querySelectorAll(".dk-plan > .ui-split"), ...box.querySelectorAll(".dk-plan > .dk-rp"), ...[...box.querySelectorAll(".dk-plan .ui-metric")].slice(1).reverse()];
     for (const n of spare) n.hidden = false;
     if (NARROW.matches || !box.clientHeight) return;
     for (const n of spare) { if (box.scrollHeight <= box.clientHeight + 1) break; n.hidden = true; }
@@ -1153,7 +1154,7 @@
   function renderList() {
     const rows = view.shown || [];
     const box = mods.list;
-    $("dkLinesS").textContent = !view.all.length ? "" : anyRisk ? view.all.length + (view.all.length === 1 ? " line" : " lines") : rows.length + " of " + view.all.length + " at " + limitSaid();
+    $("dkLinesS").replaceChildren(...(!view.all.length ? [] : anyRisk ? [view.all.length + (view.all.length === 1 ? " line" : " lines")] : [rows.length + " of " + view.all.length, h("span", { class: "dk-lim" }, " at " + limitSaid())]));
     box.replaceChildren();
     mods.next.replaceChildren();
     mods.next.hidden = true;
@@ -1212,7 +1213,7 @@
     const m = isNum(r.moneyness);
     const otm = m === null ? null : r.strategy === "csp" ? m < 0 : m > 0;
     const atm = m !== null && Math.abs(m) < 5e-5;
-    const away = m === null ? "" : atm ? "at the money" : fmtPct(Math.abs(m), 1) + " " + (otm ? "OTM" : "ITM");
+    const away = m === null ? "" : atm ? "ATM" : fmtPct(Math.abs(m), 1) + " " + (otm ? "OTM" : "ITM");
     const earn = reportOf(r).state;
     const z = r.__sizing;
     const cell = (cls, label, text, tone, title, sub) => h("span", { class: "dk-c " + cls, "data-tone": tone || null, title: title || null }, h("small", null, label), text, sub ? h("em", { class: "dk-sub" }, sub) : null);
@@ -1234,7 +1235,7 @@
     h("span", { class: "dk-main" },
       h("span", { class: "dk-name" }, h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
         h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: r.strategy === "cc" ? "covered call" : "cash-secured put", e: r.expiry }) },
-          h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? "covered call" : "put"))),
+          h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? [h("i", { class: "dk-cov" }, "covered "), "call"] : "put"))),
       h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d", away ? h("span", { class: "dk-away" }, " · " + away) : null),
       reportMark(r)),
     h("span", { class: "dk-cells" },
@@ -1362,7 +1363,7 @@
     const ax = returnAxis(pts.map((p) => p.y).sort((a, b) => a - b));
     const x0 = axis === 0 ? 0 : Math.max(0, Math.min(...pts.map((p) => p.x)) - 0.03), x1 = axis === 0 ? Math.min(1, Math.max(0.1, Math.max(...pts.map((p) => p.x)) * 1.08)) : 1;
     const many = new Set(pts.map((p) => p.r.__sym)).size > 1, syms = many ? [...new Set(pts.map((p) => p.r.__sym))].map((sym) => [colorOf(sym), "dot", sym]) : [];
-    $("dkFrontierS").textContent = "return on cash, " + axisText;
+    $("dkFrontierS").replaceChildren("return on cash", h("span", { class: "dk-lim" }, ", " + axisText));
     mods.legend.replaceChildren(...(syms.length + o.keys.length ? [UI.legend([...syms, ...o.keys])] : []), ...(o.notes || []).map((t) => h("p", { class: "dk-assume" }, t)), ...(unread > 0 ? [h("p", { class: "dk-hint" }, T("unplotted", { n: unread }))] : []));
     const H = host.clientHeight || 300;
     const fronts = frontiersOf(pts, axis === 1), efficient = new Set(fronts.flat());
