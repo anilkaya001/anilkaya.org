@@ -228,7 +228,7 @@
     B.sheet("Treasury curve", d.day, (body) => {
       const cellOf = (v, text) => h("td", null, v === null ? U.DASH : text(v)), pct = (v) => F.px(v, 2) + "%";
       body.append(h("table", { class: "bx-t" }, h("thead", null, h("tr", null, ["Maturity", d.day, d.month, d.year, "bp, month", "bp, year"].map((t) => h("th", { scope: "col" }, t)))),
-        h("tbody", null, d.rows.map((r) => h("tr", null, h("th", { scope: "row" }, r.k), cellOf(r.v, pct), cellOf(r.m, pct), cellOf(r.y, pct), cellOf(known(r.m) ? r.v - r.m : null, (v) => bp(Math.round(v * 100))), cellOf(known(r.y) ? r.v - r.y : null, (v) => bp(Math.round(v * 100))))))),
+        h("tbody", null, d.rows.map((r) => h("tr", null, h("th", { scope: "row" }, r.k), cellOf(r.v, pct), cellOf(r.m, pct), cellOf(r.y, pct), cellOf(known(r.m) ? r.v - r.m : null, (v) => bp(v * 100)), cellOf(known(r.y) ? r.v - r.y : null, (v) => bp(v * 100)))))),
         h("p", { class: "bx-foot" }, "Each maturity is the feed's own date. A month is 21 sessions, a year 252."));
     });
   }

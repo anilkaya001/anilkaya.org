@@ -29,12 +29,19 @@ const partOf = (list, key) => (list || []).find((r) => r.s === key) || null;
 
 async function booksOf(o, key = null) {
   const bad = new Bad(), who = books.find((b) => b.key === key) || null, rows = await tableOf(o.page, "#poSlB .po-rows"), at = (r) => SECTORS.indexOf(r.s);
-  bad.is(rows.map((r) => r.s.text), order.map((r) => SHORT[r.s]), "eleven sectors by their weight in the mean book");
+  bad.is(rows.map((r) => r.s.parts[0] || r.s.text), order.map((r) => SHORT[r.s]), "eleven sectors by their weight in the mean book");
   if (rows.length !== 11) return bad.list;
   const svgs = await o.page.$$eval("#poSlB .po-rows .lx-tr:not(.lx-th)", (list) => list.map((r) => ({ dots: [...r.querySelectorAll('[data-k="each"] .po-dot')].map((c) => [Number(c.getAttribute("cx")), c.dataset.tone || null]), w: Number((r.querySelector('[data-k="each"] svg') || { getAttribute: () => 0 }).getAttribute("width")), ins: [...r.querySelectorAll('[data-k="ins"] text')].map((t) => t.textContent), ring: r.querySelectorAll('[data-k="each"] .po-ring').length })));
+  const one = (c) => (c.parts.length && c.parts[0] ? c.parts[0] : c.text), two = (c) => c.parts[1], extreme = (n, way) => books.reduce((a, b) => (way * b.d[n] > way * a.d[n] ? b : a)), called = await o.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#poFiB .po-name")].map((e) => [e.closest(".lx-tc").title.split(", filed")[0], e.textContent])));
   order.forEach((q, i) => {
     const r = rows[i], n = at(q), now = who ? who.w[0][n] : q.wNow, d = who ? who.d[n] : q.dW, breadth = who ? who.net[n] : q.breadth, ven = partOf(W.shorts.venues.sectors, q.s), ins = partOf(W.insiders.sectors, q.s), f = partOf(W.shorts.ftd.sectors, q.s);
-    bad.is([r.w.text, r.d.text, r.d.tone], [px(now, 2), signed(d, 2), tone(Number(d.toFixed(9)))], SHORT[q.s] + " prints its weight and its change");
+    bad.is([one(r.w), r.d.text, r.d.tone], [px(now, 2), signed(d, 2), tone(Number(d.toFixed(9)))], SHORT[q.s] + " prints its weight and its change");
+    if (r.m) {
+      bad.is([two(r.s), two(r.w)], [books.filter((b) => b.d[n] > 0).length + " of " + books.length + " filers up", "from " + px(who ? who.w[1][n] : q.wPrior, 2)], SHORT[q.s] + "'s second line counts the filers and says the weight it came from");
+      const ends = [extreme(n, 1), extreme(n, -1)];
+      r.m.parts.forEach((t, k) => bad.that(t.startsWith(signed(ends[k].d[n], 2) + " ") && (!called[ends[k].raw] || t.endsWith(" " + called[ends[k].raw])), SHORT[q.s] + " names who raised it most and who cut it most: " + t));
+      bad.is([r.v.parts[1] || "", r.f.parts[1]], [ven ? ven.n + " name" + (ven.n > 1 ? "s" : "") : "", f.n + " names"], SHORT[q.s] + " counts the names under its short side");
+    }
     if (r.b) bad.is(r.b.text, breadth === null ? DASH : pct(breadth, 1, true), SHORT[q.s] + "'s positions raised less cut");
     if (r.v) bad.is(r.v.text, ven ? pct(ven.ratio, 0) : DASH, SHORT[q.s] + "'s short sales, or a dash where no name was read");
     if (r.f) bad.is(r.f.text, money(f.notional), SHORT[q.s] + "'s fails in dollars");

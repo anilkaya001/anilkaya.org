@@ -45,7 +45,8 @@
     n.replaceChildren(h("b", null, way(side), side > 0 ? "Bought" : "Sold"), h("small", null, range(lo, hi) || "amount not stated"));
   }
   const tradeSaid = (t, x) => t + ": " + did(x[0]) + " " + (range(x[1], x[2]) || "an unstated amount") + ", traded " + F.day(x[3]) + ", filed " + F.day(x[4]) + ", " + days(x) + " days";
-  const netSaid = (r) => (r.lo === null ? "No range is stated" : "Bought less sold: " + net(r.lo) + " to " + net(r.hi) + ", from the ranges stated");
+  const netSaid = (r) => (r.lo === null ? "No range is stated" : "Bought less sold: " + net(r.lo) + " to " + net(r.hi) + ", from the ranges stated" + (r.open ? "; " + r.open + (r.open > 1 ? " have" : " has") + " no upper end" : ""));
+  const sideOf = (r) => (r.open || r.lo === null ? null : r.lo > 0 ? "up" : r.hi < 0 ? "down" : null);
   const rowSaid = (r) => r.t + ": " + (r.b + r.s) + " filings by " + r.f + ", " + netSaid(r).toLowerCase();
 
   function comet(svg, g, x0, x1, y, tall, tone, on) {
@@ -84,8 +85,8 @@
     k: "net", t: "Net, as ranges", said: "Bought less sold: the least and the most the stated ranges allow", min: 96, w: "minmax(96px, 0.16fr)", ...o, by: (r) => r.mid,
     f(n, r, c) {
       why(n, netSaid(r));
-      box(n, c.w, c.h, [c.w, c.h, r.lo, r.hi, S.top].join("|"), (svg) => {
-        const X = (v) => c.w / 2 + wide(v, S.top) * (c.w / 2 - 3), y = Math.round(c.h / 2) + 0.5, tone = r.lo > 0 ? "up" : r.hi < 0 ? "down" : null, ink = tone ? L.hot(tone) : "var(--label-2)";
+      box(n, c.w, c.h, [c.w, c.h, r.lo, r.hi, r.open, S.top].join("|"), (svg) => {
+        const X = (v) => c.w / 2 + wide(v, S.top) * (c.w / 2 - 3), y = Math.round(c.h / 2) + 0.5, tone = sideOf(r), ink = tone ? L.hot(tone) : "var(--label-2)";
         s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${Math.round(c.w / 2) + 0.5} ${y - 6}v12` }, svg);
         if (r.lo === null) return;
         s("path", { d: `M${f1(X(r.lo))} ${y}H${f1(X(r.hi))}M${f1(X(r.lo))} ${y - 4}v8M${f1(X(r.hi))} ${y - 4}v8`, stroke: ink, "stroke-width": tone ? 1.8 : 1.3, fill: "none" }, svg);
@@ -96,7 +97,7 @@
     cell.name({ min: 66, fr: 0.01, firm: false, size: 16 }), trailCell({ min: 150 }), { k: "f", t: "Filers", min: 34, by: (r) => r.f, f: (n, r) => put(n, F.int(r.f)) },
   ] : [
     cell.name({ min: 150, fr: 0.26 }), trailCell({ min: w > 1100 ? 520 : w > 760 ? 400 : 240 }), netCell(),
-    { k: "nt", t: "Least to most", l: false, min: 116, p: 3, by: (r) => r.hi, f: (n, r) => put(n, r.lo === null ? null : net(r.lo) + " to " + net(r.hi)) },
+    { k: "nt", t: "Least to most", l: false, min: 128, p: 3, by: (r) => r.hi, f: (n, r) => put(n, r.lo === null ? null : net(r.lo) + " to " + net(r.hi)) },
     { k: "f", t: "Filers", said: "People who disclosed a trade", min: 38, by: (r) => r.f, f: (n, r) => put(n, F.int(r.f)) },
     { k: "n", t: "Filings", min: 40, p: 1, by: (r) => r.b + r.s, f: (n, r) => put(n, F.int(r.b + r.s)) },
     { k: "g", t: "Delay, days", said: "The median of its filings, from the trade to the filing", min: 58, p: 2, by: (r) => r.g, f: (n, r) => put(n, known(r.g) ? F.px(r.g, Number.isInteger(r.g) ? 0 : 1) : null) },
@@ -202,7 +203,7 @@
         rows.hidden = !xs.length;
         table.set(xs);
         read.plCut = r.cut;
-        B.rest(read, r.x.length ? r.x.length + (r.cut ? " of " + (r.b + r.s) : "") + " filings" + MID + "median delay " + F.px(r.g, Number.isInteger(r.g) ? 0 : 1) + " days" : r.read ? "None was filed in the window" : "This name's dates are not stored yet");
+        B.rest(read, r.x.length ? r.x.length + (r.cut ? " of " + (r.b + r.s) : "") + " filings" + (known(r.g) ? MID + "median delay " + F.px(r.g, Number.isInteger(r.g) ? 0 : 1) + " days" : "") : r.read ? "None was filed in the window" : "This name's dates are not stored yet");
       },
     };
   }
@@ -255,7 +256,7 @@
     const P = S.P;
     if (!P || P.status !== "ok") return P && P.status === "quiet" ? "No filing in the window names a stock." : lack();
     const top = P.rows.reduce((a, r) => (!a || r.f > a.f ? r : a), null);
-    return top ? top.t + " drew " + top.f + " filers; the typical trade was " + F.px(P.delay, 0) + " days old when filed." : "No filing in the window names a stock.";
+    return top ? top.t + " drew " + F.int(top.f) + (top.f === 1 ? " filer; " : " filers; ") + (known(P.delay) ? "the typical trade was " + F.px(P.delay, 0) + " days old when filed." : "no filing states its delay.") : "No filing in the window names a stock.";
   }
   function paint() {
     const ok = S.P && S.P.status === "ok" && S.P.rows.length, again = !S.P && S.bad && !S.pending ? h("button", { type: "button", class: "ui-more", id: "plRetry", onclick: retry }, "Retry") : null;

@@ -30,8 +30,8 @@
     return v.map((x) => (known(x) && b ? x / b - 1 : null));
   }
 
-  function curved(pts) {
-    const n = pts.length, at = (p) => (Math.round(p[0] * 10) / 10) + " " + (Math.round(p[1] * 10) / 10);
+  function curved(pts, f = String) {
+    const n = pts.length, at = (p) => f(p[0]) + " " + f(p[1]);
     if (n < 2) return "";
     if (n === 2) return "M" + at(pts[0]) + "L" + at(pts[1]);
     let d = "M" + at(pts[0]);
@@ -314,5 +314,5 @@
   const upNext = (rows, now) => { const n = rows.find((r) => Date.parse(r.at) > now); return n ? [h("span", null, "Next"), h("b", null, n.name), h("span", null, F.day(n.day) + " " + F.time(n.at))] : null; };
 
   const flow = () => PHONE.matches, few = (n) => (flow() ? n || 12 : undefined);
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, shut, more, hang, whole, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, headScale, weekday, dated, releases, markets, marketSaid, marketPx, chance, upNext, flow, few, PHONE, WIDE }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, curved: (pts) => curved(pts, f1), $, known, json, views, sheet, shut, more, hang, whole, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, headScale, weekday, dated, releases, markets, marketSaid, marketPx, chance, upNext, flow, few, PHONE, WIDE }) }));
 })();

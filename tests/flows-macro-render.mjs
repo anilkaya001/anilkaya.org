@@ -342,7 +342,7 @@ const PLANTS = [
   ["a missing value drawn as zero", HOLD.monitor, { [PAGE]: [["put(n, known(v) ? F.pct(v, dp, true) : null, o.tone ? L.toneOf(v) : undefined)", "put(n, F.pct(known(v) ? v : 0, dp, true), o.tone ? L.toneOf(v) : undefined)"]] }, { payload: withheld }],
   ["a typical day of a coin counted in trading days", HOLD.monitor, { [PAGE]: [['g === "coin" ? YEAR_COIN : YEAR', "YEAR"]] }],
   ["the dollar count off by one", HOLD.monitor, { [PAGE]: [['"dollar up on " + b.up + " of " + b.n', '"dollar up on " + b.up + " of " + (b.n + 1)']] }],
-  ["the lira's exclusion not said", HOLD.monitor, { [PAGE]: [[' + ", lira not counted"', ""]] }],
+  ["the lira's exclusion not said", HOLD.monitor, { [PAGE]: [['(brief ? "" : ", lira not counted")', '""']] }],
   ["21 sessions counted as 20", HOLD.monitor, { [PAGE]: [["m1: back(sp, 21)", "m1: back(sp, 20)"]] }],
   ["a thin market drawn solid", HOLD.calendar, { [HELP]: [['F.pct(m.price, 0) + (m.thin ? " \\u25cb" : "")', "F.pct(m.price, 0)"]] }, { payload: thin }],
   ["odds with no question behind them", HOLD.calendar, { [HELP]: [['const marketSaid = (m) => (m.outcome ? m.outcome + ": " : "") + m.question + (m.thin ? " Thin market." : "");', "const marketSaid = () => null;"]] }],

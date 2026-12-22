@@ -58,7 +58,7 @@
     forest({ min: 110, p: 2 }),
     { k: "a", t: "Of implied", said: "Past moves over what was implied, averaged", min: 52, by: mean, first: "asc", f: (n, r) => { put(n, mean(r) === null ? null : ofIt(mean(r))); why(n, mean(r) === null ? few() : null); } },
     { k: "m", t: "Median", said: "The median past report move", min: 46, p: 3, by: (r) => r.past, f: (n, r) => put(n, r.past === null ? null : K.both(r.past, 1)) },
-    { k: "v", t: "IV rank", said: "Implied volatility within its past year", min: 44, p: 4, by: (r) => r.raw.ivr, f: (n, r) => put(n, known(r.raw.ivr) ? F.num(Math.round(r.raw.ivr * 100)) : null) },
+    { k: "v", t: "IV rank", said: "Implied volatility within its past year", min: 44, p: 4, by: (r) => r.raw.ivr, f: (n, r) => put(n, known(r.raw.ivr) ? F.int(r.raw.ivr * 100) : null) },
     { k: "f", t: "Call tilt", said: "Bullish less bearish premium, a share of both", min: 48, p: 5, by: (r) => r.raw.pt, f: (n, r) => put(n, known(r.raw.pt) ? F.pct(r.raw.pt, 0, true) : null, L.toneOf(r.raw.pt)) },
     { k: "s", t: "Score", min: 40, p: 6, by: (r) => r.raw.s, f: (n, r) => { put(n, known(r.raw.s) ? U.fmtSigned(Math.round(r.raw.s)) : null, L.toneOf(r.raw.s)); why(n, known(r.raw.s) ? null : "Not on a board tonight"); } },
   ]);
@@ -226,7 +226,7 @@
         }
         if (X(mid) < one - (slim ? 70 : 150)) { s("path", { class: "lx-ref", d: `M${x} ${f1(at - 4)}V${head + 14}` }, g); s("text", { class: "lx-tx-2", x, y: head + 8, "text-anchor": "middle", text: "median " + ofIt(mid) }, g); }
       }
-      const tags = own.slice().sort((p, q) => q.ratio - p.ratio).map((q) => ({ q, x: X(q.ratio), text: q.t + (slim ? "" : " " + F.pct(q.v, 1, true)) })).map((q) => ({ ...q, w: q.text.length * 6.5 + 10, x1: q.q.ratio > 1 ? W : one })), set = new Map(K.flags(tags, W, lines).map((q) => [q.q.t, q])), tall = big ? 15 : 13;
+      const tags = own.slice().sort((p, q) => q.ratio - p.ratio).map((q) => ({ q, x: X(q.ratio), text: q.t + (slim ? "" : " " + F.pct(q.v, 1, true)) })).map((q) => ({ ...q, w: q.text.length * 6.5 + 14, x1: q.q.ratio > 1 ? W : one })), set = new Map(K.flags(tags, W, lines).map((q) => [q.q.t, q])), tall = big ? 15 : 13;
       for (const q of tags) {
         const f = set.get(q.q.t), tone = L.toneOf(q.q.v), y = f ? axis + 14 + (f.row + 1) * tall - 3 : null;
         if (f) {

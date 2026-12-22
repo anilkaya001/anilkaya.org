@@ -74,6 +74,7 @@ async function plane(o, view = {}) {
   if (across.length < 2 || up.length < 2) return bad.list;
   const kx = across.map(([v, x]) => (x - zx) / v), ky = up.map(([v, y]) => (zy - y) / v), X = (v) => zx + v * kx[0], Y = (v) => zy - v * ky[0];
   bad.that(kx.every((k) => Math.abs(k / kx[0] - 1) < 0.03) && ky.every((k) => Math.abs(k / ky[0] - 1) < 0.03), "each scale is one straight scale through the norm");
+  bad.that(kx[0] > 0 && ky[0] > 0, "above the norm lies to the right and gaining lies up");
   const dots = S.dots.filter((d) => d.r >= 3.6);
   bad.is(dots.length, W.rows.length, "a light for each fund that is not set aside");
   for (const r of W.rows) {
@@ -85,7 +86,7 @@ async function plane(o, view = {}) {
   }
   bad.that(S.text.filter((t) => W.rows.some((r) => t.s.split(", ").includes(r.t))).flatMap((t) => t.s.split(", ")).length >= W.rows.length - 2, "nearly every light is named");
   const slim = S.w < 480;
-  bad.is(S.text.filter((t) => t.c === "lx-tx-2").map((t) => t.s).sort(), QUADS.map((q) => (slim ? q.replace(" its norm", "") : q)).sort(), "the four corners say what they mean");
+  bad.is(S.text.filter((t) => t.c === "lx-tx-2").map((t) => [t.s, t.x > zx, t.y < zy]).sort(), QUADS.map((q, i) => [slim ? q.replace(" its norm", "") : q, i < 2, i === 0 || i === 3]).sort(), "each corner says what it means, in its own corner");
   bad.is(await o.page.textContent("#rtPlB .rt-when"), day(W.day), "the slider names the session shown");
   if (flows) bad.that(across.every(([, x]) => x > 0) && !S.text.some((t) => /%/.test(t.s)), "flows are counted in typical days and never as a percentage");
   return bad.list;
@@ -201,6 +202,7 @@ async function retried(patch = {}) {
   const bad = new Bad();
   let n = 0;
   const o = await open({ patch, api: (u) => (u.pathname === "/api/flows/rotation" ? (n++ ? BODY : { httpStatus: 500, body: "{}" }) : undefined) });
+  if (!(await lines(o.page)).retry) { await o.close(); throw new Error("the failed page offers no Retry"); }
   await o.page.click("#rtRetry");
   await o.page.waitForTimeout(900);
   bad.is([n, (await lines(o.page)).retry], [2, false], "Retry reads again and goes away");
@@ -210,14 +212,17 @@ async function retried(patch = {}) {
 }
 eq(await retried(), [], "a failed read is one press from the page");
 
-const HOLD = { plane: [{}, plane, {}], list: [{}, list, {}], bands: [{}, bands, {}], said: [{}, said, {}], flows: [{ hash: "#lens=flows" }, all, { lens: "flows" }], early: [{ hash: "#d=" + BODY.days[60] }, all, { on: BODY.days[60] }], fast: [{ hash: "#norm=63&speed=21" }, all, { norm: 63, vel: 21 }] };
+const cornersOf = (f, k) => [126, 63].flatMap((h) => [10, 5, 21].map((v) => cornerOf(f.gap[h][k], f.gap[h][k] - f.gap[h][k - v])));
+const SPLIT = BODY.days.find((d, k) => k >= BODY.warm + 21 && BODY.funds.some((f) => { const q = cornersOf(f, k), n = (c) => q.filter((x) => x === c).length; return n(q[0]) !== n(q[3]); }));
+ok(SPLIT, "the fixture holds a session on which the two norms count different windows for a fund");
+const HOLD = { split: [{ hash: "#d=" + SPLIT }, list, { on: SPLIT }], plane: [{}, plane, {}], list: [{}, list, {}], bands: [{}, bands, {}], said: [{}, said, {}], flows: [{ hash: "#lens=flows" }, all, { lens: "flows" }], early: [{ hash: "#d=" + BODY.days[60] }, all, { on: BODY.days[60] }], fast: [{ hash: "#norm=63&speed=21" }, all, { norm: 63, vel: 21 }] };
 const PLANTS = [
   ["the speed not brought to a week", HOLD.fast, { [PAGE]: [["(gap[k] - gap[k - vel]) * WEEK / vel", "(gap[k] - gap[k - vel])"]] }],
   ["the slow norm whatever is chosen", HOLD.fast, { [PAGE]: [["const p = pointOf(fund.gap[norm], k, vel, warm);", "const p = pointOf(fund.gap[126], k, vel, warm);"]] }],
   ["gaining told by the gap and not by its speed", HOLD.plane, { [PAGE]: [["const tone = (r) => (r.now.y >= 0 ? \"up\" : \"down\");", "const tone = (r) => (r.now.x >= 0 ? \"up\" : \"down\");"]] }],
   ["a light filled where the windows disagree", HOLD.plane, { [PAGE]: [["if (d.r.now.firm) point(", "if (d) point("]] }],
   ["the plane upside down", HOLD.plane, { [PAGE]: [["Y = (v) => y0 + (my - v) / (2 * my) * (y1 - y0)", "Y = (v) => y0 + (my + v) / (2 * my) * (y1 - y0)"]] }],
-  ["the windows counted against the first one", HOLD.list, { [PAGE]: [["held = all.filter((o) => o && quadOf(o) === q).length", "held = all.filter((o) => o && quadOf(o) === quadOf(all[3])).length"]] }],
+  ["the windows counted against the other norm", HOLD.split, { [PAGE]: [["held = all.filter((o) => o && quadOf(o) === q).length", "held = all.filter((o) => o && quadOf(o) === quadOf(all[3])).length"]] }],
   ["a fund set aside printed as zero", HOLD.list, { [PAGE]: [["put(n, r.now ? gapSaid(r.now.x) : null, r.now", "put(n, r.now ? gapSaid(r.now.x) : gapSaid(0), r.now"]] }],
   ["a scale of its own for each fund", HOLD.bands, { [PAGE]: [["Y = (q) => y0 - q / S.band * (y0 - 3)", "Y = (q) => y0 - q / Math.max(...v.map(Math.abs)) * (y0 - 3)"]] }],
   ["flows printed as a percentage", HOLD.flows, { [PAGE]: [["(flows() ? F.px(Math.abs(v), 2) : F.pct(Math.abs(v) / 100, 1));", "F.pct(Math.abs(v) / 100, 1);"]] }],
@@ -227,7 +232,7 @@ const PLANTS = [
 ];
 for (const [name, [opts, judge, view], patch] of PLANTS) { const o = await open({ ...opts, patch }); const bad = await judge(o, view).catch((e) => [String(e)]); await o.close(); ok(bad.length > 0, "PLANTED WRONG BUILD caught: " + name); }
 { const o = await open({ patch: { [PAGE]: [["if (S.pick && !rows.some((r) => r.t === S.pick)) S.pick = null;", "S.pick = null;"]] } }); ok((await steering(o).catch((e) => [String(e)])).length > 0, "PLANTED WRONG BUILD caught: a choice that is forgotten"); await o.close(); }
-ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refocus = true; load(); }", "function retry() { if (S.pending) return; S.refocus = true; }"]] }).catch((e) => [String(e)])).length > 0, "PLANTED WRONG BUILD caught: a Retry that reads nothing");
+ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refocus = true; load(); }", "function retry() { if (S.pending) return; S.refocus = true; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a Retry that reads nothing");
 for (const [name, patch, size] of [
   ["a page taller than the screen", { [CSS]: [[".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 12px; overflow: hidden; }", ".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 130dvh; }"]] }, "d"],
   ["names written over each other", { [PAGE]: [["const hit = spots.find(([x, y]) => free([x, y, x + w, y + 12]));", "const hit = spots[0];"], ["for (const d of groups(dots.slice().sort((a, b) => b.on - a.on), 9)) {", "for (const d of dots) {"]] }, "m"],

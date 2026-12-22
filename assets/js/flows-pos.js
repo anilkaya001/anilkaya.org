@@ -64,7 +64,7 @@
   if (!root) return;
   const status = document.getElementById("poStatus");
   if (!B) { if (status) status.textContent = "This page needs the current design."; return; }
-  const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $ } = B, { beam, point, f1, clamp } = L, MID = " \u00b7 ";
+  const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $ } = B, { beam, point, f1, f3, clamp } = L, MID = " \u00b7 ";
 
   const S = { P: null, pending: true, bad: false, view: "books", model: null, who: null, hot: null, one: null, own: false, refocus: false };
   const lack = () => (S.pending ? "" : S.bad ? "The filings could not be read just now." : "The first read lands after tonight's run.");
@@ -117,17 +117,26 @@
   }
 
   const root2 = (v, top) => Math.sign(v) * Math.sqrt(Math.min(1, Math.abs(v) / top));
+  const DOTS = Object.freeze([5, 4.4, 3.8, 3.4, 3, 2.6, 2.2, 1.9, 1.6, 1.3]);
+  let dots = null;
+  function dotSize(w, H) {
+    const M = S.model, key = [w, H, M.quarter.now, M.filers.length, M.most].join("|");
+    if (dots && dots.key === key) return dots.r;
+    const rows = M.sectors.map((r) => r.own.map((v) => w / 2 + root2(v, M.most) * (w / 2 - 5))), room = H / 2 - 5, most = Math.max(3, H / 22);
+    dots = { key, r: DOTS.find((q) => q <= most && rows.every((xs) => Math.max(...swarm(xs, q, 1e3).map(Math.abs)) + q <= room)) || 1.2 };
+    return dots.r;
+  }
   const stripCell = (o) => ({
     k: "each", t: "", said: "Each filer's own change in weight, points", min: 118, w: "minmax(118px, 1fr)", ...o,
     f(n, r, c) {
       const M = S.model, who = whoIs(), dots = r.own;
       why(n, r.up + " of " + dots.length + " filers hold more of their book here, " + r.down + " less");
       box(n, c.w, c.h, [c.w, c.h, S.who || "", M.quarter.now, dots.length].join("|"), (svg) => {
-        const X = (v) => c.w / 2 + root2(v, M.most) * (c.w / 2 - 5), y = Math.round(c.h / 2) + 0.5, xs = dots.map(X), mean = moveOf(r), room = c.h / 2 - 5, r0 = [3, 2.6, 2.2, 1.9, 1.6, 1.3].find((q) => Math.max(...swarm(xs, q, 1e3).map(Math.abs)) + q <= room) || 1.2, off = swarm(xs, r0, room - r0);
+        const X = (v) => c.w / 2 + root2(v, M.most) * (c.w / 2 - 5), y = Math.round(c.h / 2) + 0.5, xs = dots.map(X), mean = moveOf(r), r0 = dotSize(c.w, c.h), off = swarm(xs, r0, c.h / 2 - 5 - r0);
         s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
         s("path", { class: "lx-ref", d: `M${Math.round(c.w / 2) + 0.5} 3V${c.h - 3}` }, svg);
         dots.forEach((v, i) => s("circle", { class: "po-dot", "data-tone": L.toneOf(v), cx: f1(xs[i]), cy: f1(y + off[i]), r: r0 }, svg));
-        const x = X(mean), tall = Math.min(14, c.h * 0.3);
+        const x = X(mean), tall = Math.min(c.h > 80 ? 24 : 14, c.h * 0.3);
         beam(svg, `M${f1(x)} ${f1(y - tall)}V${f1(y + tall)}`, { tone: L.toneOf(mean), w: 2, k: 0.9, cap: "butt" });
         if (who) { const i = M.filers.indexOf(who); s("circle", { class: "po-ring", cx: f1(xs[i]), cy: f1(y + off[i]), r: r0 + 2.4 }, svg); }
       });
@@ -139,11 +148,11 @@
       const q = r.ins, top = S.model.people;
       why(n, q ? F.int(q.buyers) + " bought and " + F.int(q.sellers) + " sold, counted once a filing day" : "No insider row was read");
       box(n, c.w, c.h, q ? [c.w, c.h, q.buyers, q.sellers, top].join("|") : "none" + c.w, (svg) => {
-        const mid = Math.round(c.w / 2) + 0.5, y = Math.round(c.h / 2) + (c.h > 34 ? 8.5 : 5.5), len = (v) => Math.sqrt(v / top) * (c.w / 2 - 1);
+        const mid = Math.round(c.w / 2) + 0.5, y = Math.round(c.h / 2) + (c.h > 34 ? 8.5 : 5.5), thick = c.h > 80 ? 4 : 2.4, len = (v) => Math.sqrt(v / top) * (c.w / 2 - 1);
         if (!q) { s("text", { class: "lx-tx-3", x: c.w, y: f1(c.h / 2 + 4), "text-anchor": "end", text: U.DASH }, svg); return; }
         s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${mid} ${y - 4}v8` }, svg);
-        beam(svg, `M${mid - 1} ${y}h${f1(-len(q.sellers))}`, { tone: "down", w: 2.4, k: q.sellers >= q.buyers ? 0.6 : 0, cap: "butt" });
-        beam(svg, `M${mid + 1} ${y}h${f1(len(q.buyers))}`, { tone: "up", w: 2.4, k: q.buyers > q.sellers ? 0.9 : 0, cap: "butt" });
+        beam(svg, `M${mid - 1} ${y}h${f1(-len(q.sellers))}`, { tone: "down", w: thick, k: q.sellers >= q.buyers ? 0.6 : 0, cap: "butt" });
+        beam(svg, `M${mid + 1} ${y}h${f1(len(q.buyers))}`, { tone: "up", w: thick, k: q.buyers > q.sellers ? 0.9 : 0, cap: "butt" });
         s("text", { class: q.sellers >= q.buyers ? "lx-tx-1" : "lx-tx-2", x: f1(mid - 7), y: y - 8, "text-anchor": "end", text: F.int(q.sellers) }, svg);
         s("text", { class: q.buyers > q.sellers ? "lx-tx-1" : "lx-tx-2", x: f1(mid + 7), y: y - 8, text: F.int(q.buyers) }, svg);
       });
@@ -153,24 +162,39 @@
     min: 90, w: "minmax(90px, 0.42fr)", ...o, by: (r) => { const d = get(r); return d ? d.v : null; },
     f(n, r, c) {
       const d = get(r), vs = S.model.sectors.map(get).filter((x) => x && !x.thin).map((x) => x.v);
-      if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
+      if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); if (o.note) { n.poN = h("small", { class: "po-note" }); n.classList.add("is-noted"); n.append(n.poN); } }
       put(n.lxS, d ? d.text : null, o.tone && d ? L.toneOf(d.v) : undefined);
+      if (n.poN) n.poN.textContent = d ? d.note : "";
       why(n, d ? d.said : o.none);
-      const w = Math.max(16, c.w - 52), y = Math.round(c.h / 2) + 5.5;
+      const w = Math.max(16, c.w - (o.note ? 72 : 52)), up = clamp(Math.round(c.h * 0.13), 6, 15), y = Math.round(c.h / 2 + up * 0.5) + 2.5;
       box(n, w, c.h, d ? [w, c.h, d.v, vs.join()].join("|") : "none" + w, (svg) => {
         if (!d) return;
         const lo = Math.min(...vs, d.v), hi = Math.max(...vs, d.v), X = (v) => 1 + (v - lo) / ((hi - lo) || 1) * (w - 3);
         s("path", { class: "lx-rule-l", d: `M0 ${y}H${w}` }, svg);
-        for (const v of vs) s("path", { class: "lx-rule-m", d: `M${Math.round(X(v)) + 0.5} ${y}v-6` }, svg);
-        beam(svg, `M${Math.round(X(d.v)) + 0.5} ${y}v-11`, { tone: "white", w: 2, k: d.thin ? 0 : 0.8, cap: "butt", a: d.thin ? 0.5 : null });
+        for (const v of vs) s("path", { class: "lx-rule-m", d: `M${Math.round(X(v)) + 0.5} ${y}v${-up}` }, svg);
+        beam(svg, `M${Math.round(X(d.v)) + 0.5} ${y}v${-Math.round(up * 1.8)}`, { tone: "white", w: 2, k: d.thin ? 0 : 0.8, cap: "butt", a: d.thin ? 0.5 : null });
       });
     },
   });
   const raised = (r) => { const w = whoIs(), v = w ? w.net[r.i] : r.breadth; return known(v) ? { v, text: F.pct(v, 1, true), said: "Positions raised less positions cut, over positions held" } : null; };
-  const soldShort = (r) => (r.ven ? { v: r.ven.ratio, text: F.pct(r.ven.ratio, 0), thin: r.ven.n < FEW, said: F.pct(r.ven.ratio, 1) + " of volume was sold short, over " + many(r.ven.n, "name") + (r.ven.n < FEW ? ": too few to rank" : "") } : null);
-  const failed = (r) => (r.ftd && known(r.ftd.notional) ? { v: r.ftd.notional, text: F.money(r.ftd.notional), said: r.ftd.heavy + " of " + r.ftd.n + " names failed over half a percent of a day" } : null);
+  const soldShort = (r) => (r.ven ? { v: r.ven.ratio, text: F.pct(r.ven.ratio, 0), note: many(r.ven.n, "name"), thin: r.ven.n < FEW, said: F.pct(r.ven.ratio, 1) + " of volume was sold short, over " + many(r.ven.n, "name") + (r.ven.n < FEW ? ": too few to rank" : "") } : null);
+  const failed = (r) => (r.ftd && known(r.ftd.notional) ? { v: r.ftd.notional, text: F.money(r.ftd.notional), note: many(r.ftd.n, "name"), said: r.ftd.heavy + " of " + r.ftd.n + " names failed over half a percent of a day" } : null);
 
-  const bookCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
+  const extreme = (r, way) => S.model.filers.reduce((a, f) => (!a || way * f.d[r.i] > way * a.d[r.i] ? f : a), null);
+  const pickOf = (r, way) => { const f = extreme(r, way); return f ? pt(f.d[r.i]) + " " + f.name : null; };
+  const movers = B.stacked((r) => ({ a: pickOf(r, 1), b: pickOf(r, -1) }));
+  const roomCols = () => [
+    { k: "s", t: "Sector", l: true, lead: true, min: 128, w: "minmax(128px, 0.4fr)", by: (r) => r.name, first: "asc", f: B.stacked((r) => ({ a: r.name, b: r.up + " of " + r.own.length + " filers up" })) },
+    { k: "w", t: "Weight, %", min: 72, by: nowOf, f: B.stacked((r) => ({ a: wt(nowOf(r)), b: "from " + wt(wasOf(r)) })) },
+    { k: "d", t: "Change", said: "Change in weight between the two quarter ends, points", min: 54, by: moveOf, f: (n, r) => put(n, pt(moveOf(r)), L.toneOf(moveOf(r))) },
+    stripCell(),
+    { k: "m", t: "Raised it most, cut it most", l: true, min: 176, w: "minmax(176px, 0.5fr)", f(n, r) { movers(n, r); why(n, "Raised it most: " + pickOf(r, 1) + ". Cut it most: " + pickOf(r, -1)); } },
+    { k: "b", t: "Net raised", said: "Positions raised less cut, over positions held", min: 62, by: (r) => (raised(r) || { v: null }).v, f: (n, r) => { const q = raised(r); put(n, q ? q.text : null, q ? L.toneOf(q.v) : undefined); why(n, q ? q.said : "It holds no position here"); } },
+    pairCell(),
+    amongCell(soldShort, { k: "v", t: "Sold short", said: "Short sales as a share of volume; not short interest", none: "No name of this sector was read", note: true, min: 126, w: "minmax(126px, 0.42fr)" }),
+    amongCell(failed, { k: "f", t: "Failed", said: "Dollars of shares that failed to deliver", none: "No fail was read", note: true, min: 126, w: "minmax(126px, 0.42fr)" }),
+  ];
+  const bookCols = (w, coarse) => (w > 1040 && B.WIDE.matches ? roomCols() : w < 560 && B.tall(coarse) ? [
     { k: "s", t: "Sector", l: true, min: 104, w: "minmax(104px, 1fr)", f: B.stacked((r) => ({ a: r.name, b: wt(wasOf(r)) + " \u2192 " + wt(nowOf(r)) })) },
     { k: "d", t: "Change", min: 46, f: (n, r) => put(n, pt(moveOf(r)), L.toneOf(moveOf(r))) },
     { k: "i", t: "Insiders, net", said: "Bought less sold, over both", min: 66, f: B.stacked((r) => ({ a: r.ins && known(r.ins.net) ? F.pct(r.ins.net, 0, true) : null, b: r.ins ? "of " + F.int(r.ins.buyers + r.ins.sellers) : "\u2060" })) },
@@ -246,7 +270,7 @@
       box(n, c.w, c.h, [c.w, c.h, M.most].join("|"), (svg) => {
         const step = (c.w - 4) / 11, y = Math.round(c.h / 2) + 0.5, tall = c.h / 2 - 2;
         s("path", { class: "lx-hair", d: `M0 ${y}H${c.w}` }, svg);
-        M.sectors.forEach((q, i) => { const v = r.d[q.i], x = Math.round(2 + (i + 0.5) * step) + 0.5, k = Math.abs(root2(v, M.most)); s("path", { d: `M${x} ${y}V${f1(y - Math.sign(v) * Math.max(1, k * tall))}`, stroke: L.hue(L.toneOf(v)), "stroke-width": Math.min(4, step * 0.4).toFixed(1), "stroke-opacity": (0.35 + 0.65 * k).toFixed(2), fill: "none" }, svg); });
+        M.sectors.forEach((q, i) => { const v = r.d[q.i], x = Math.round(2 + (i + 0.5) * step) + 0.5, k = Math.abs(root2(v, M.most)); s("path", { d: `M${x} ${y}V${f1(y - Math.sign(v) * Math.max(1, k * tall))}`, stroke: L.hue(L.toneOf(v)), "stroke-width": f1(Math.min(4, step * 0.4)), "stroke-opacity": f3(0.35 + 0.65 * k), fill: "none" }, svg); });
       });
     },
   });
