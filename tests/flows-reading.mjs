@@ -867,7 +867,7 @@ const repairBattery = (Rx) => {
 
 {
   const m = BASES.momentum, short = ["options.engine.gex.book", { v: -1.76e6, unit: "usd", display: "−$1.76M per 1% move" }], long = ["options.engine.gex.book", { v: 1.76e6, unit: "usd", display: "$1.76M per 1% move" }], over = ["options.engine.level.flip", { v: 131, display: "$131.00" }];
-  const state = (v) => ["options.state", { v }], CITES = ["options.engine.gex.book", "options.engine.level.flip", "price.last"];
+  const state = (v) => ["options.state", { v }], CITES = ["options.engine.gex.book", "options.engine.level.flip", "price.last"], turns = (v) => ["options.engine.level.flip.count", { v, display: String(v) }];
   const ABOVE = "Dealer gamma has no settled sign: short summed by strike, long at this price. Strikes sum to −$1.76M per 1% move; price is above the flip at $124.00.";
   const BELOW = "Dealer gamma has no settled sign: long summed by strike, short at this price. Strikes sum to $1.76M per 1% move; price is below the flip at $131.00.";
   const battery = (M) => {
@@ -898,6 +898,11 @@ const repairBattery = (Rx) => {
       const r = read(d);
       want(!r.all.some(([, x]) => /settled sign/.test(x.text)) && r.all.some(([, x]) => /^The implied dealer state is (?:squeeze|pinned): the book is net (?:short|long) gamma/.test(x.text)) && r.all.some(([k, x]) => k === "watch" && x.text.startsWith("Below the gamma flip at ")), "where both readings agree the book keeps its sign and the flip its line");
     }
+    for (const [d, n] of [[withFacts(m, [state("squeeze"), short, turns(2)]), 2], [withFacts(m, [state("pinned"), long, over, turns(3)]), 3], [withFacts(m, [state("pinned"), long, turns(2)]), 2]]) {
+      const r = read(d);
+      want(M.readIndex(d).get("options.engine.level.flip.count").value === n, "the count of turns reaches the rules");
+      want(!r.all.some(([, x]) => /settled sign|at this price|^Below the gamma flip/.test(x.text)) && r.all.some(([, x]) => /^The implied dealer state is (?:squeeze|pinned): the book is net (?:short|long) gamma/.test(x.text)), "a gamma that changes sign more than once has no side named at this price or either side of one flip");
+    }
     return bad;
   };
   same(battery(R), [], "WHERE THE STRIKES' SUM AND THE FLIP GIVE DEALER GAMMA OPPOSITE SIGNS THE READING MAKES ONE CLAIM, AND IT LEADS WITH THAT");
@@ -911,6 +916,8 @@ const repairBattery = (Rx) => {
     ["the price left out of the evidence", "evidence: [\"options.engine.gex.book\", \"options.engine.level.flip\", \"price.last\"],", "evidence: [\"options.engine.gex.book\", \"options.engine.level.flip\"],", "it cites the sum, the flip and the price"],
     ["the disagreement lost where no dealer situation is held", "if (split !== null) add(split.sentence, split.evidence);", "", "with no dealer situation held it is said once, among the tensions"],
     ["every flip a disagreement", "book > 0 === px > flip) return null;", "false) return null;", "where both readings agree the book keeps its sign and the flip its line"],
+    ["a side named where the gamma turns twice", " || !oneFlip(v)", "", "a gamma that changes sign more than once has no side named at this price or either side of one flip"],
+    ["one flip's line kept where the gamma turns twice", " && oneFlip(v)", "", "a gamma that changes sign more than once has no side named at this price or either side of one flip"],
   ]) {
     const bad = battery(await loadMutated("shared/flows-reading.js", [[from, to]], { salt: salt++ }));
     ok(bad.includes(must), "PLANTED BUILD (" + title + ") fails its check (" + must + "): " + bad.join(" | "));

@@ -276,9 +276,11 @@ function viewOf(index) {
 
 const L = TAG_LINES;
 
+const oneFlip = (v) => !(v.num("options.engine.level.flip.count", 1) > 1);
+
 function bookAgainstFlip(v) {
   const book = v.num("options.engine.gex.book", 1), flip = v.num("options.engine.level.flip", 1), px = v.num("price.last", 1);
-  if (!book || flip === null || px === null || px === flip || book > 0 === px > flip) return null;
+  if (!book || flip === null || px === null || px === flip || !oneFlip(v) || book > 0 === px > flip) return null;
   return px > flip ? "above" : "below";
 }
 
@@ -1179,7 +1181,7 @@ export function readingFallback(dossier, tags) {
   sections.tensions = tensionsFor(held, v);
 
   const watch = [];
-  if (v.get("options.engine.level.flip") && bookAgainstFlip(v) === null) {
+  if (v.get("options.engine.level.flip") && oneFlip(v) && bookAgainstFlip(v) === null) {
     watch.push({
       text: "Below the gamma flip at " + v.show("options.engine.level.flip") + " the dealer book is net short gamma; above it, net long.",
       cites: ["options.engine.level.flip"],
