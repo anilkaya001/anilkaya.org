@@ -1534,7 +1534,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 379 suites: 295 that need only Node (N), 73 that also
+`tests/suites/` registers 381 suites: 297 that need only Node (N), 73 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1598,25 +1598,26 @@ flows-release             flows-reports             flows-rotation            fl
 flows-rotation-render     flows-round               flows-rt                  flows-rt-fall
 flows-rt-gamma            flows-rt-netflow          flows-rt-prints           flows-scores
 flows-sfc                 flows-sfc-render          flows-sfc-route           flows-sfc-view
-flows-sides               flows-sign                flows-sky                 flows-smile-floor
-flows-snow                flows-snow-render         flows-speculate           flows-starts
-flows-stats               flows-stock               flows-strategy-render-a   flows-strategy-render-b
-flows-strategy-render-c   flows-sweep               flows-tape-stats          flows-targets
-flows-tide-daily          flows-tide-later-render   flows-time                flows-transport
-flows-truth               flows-universe            flows-unusual             flows-variation
-flows-vendor-budget       flows-vendor-extras       flows-verdict             flows-view-kit
-flows-view-render-a       flows-view-render-b       flows-view-render-c       flows-view-render-d
-flows-vol                 flows-voldesk             flows-volmap              flows-warnings
-flows-weight              flows-write-batch         flows-ws-probe            lab-write
-launch-readiness          markets                   mastery                   math-browser
-math-darkpool             math-dealer               math-duplicates           math-flow
-math-format               math-print                math-short                math-sigma
-math-site                 math-time                 math-units                math-vol
-pipeline                  route-matrix              server-ai                 server-desk
-server-desk-sc            server-flowlab            server-identity           server-ingest
-server-kernel             server-log                server-macro              server-ops
-server-oracle             server-pages              server-quotes             server-router
-server-rt                 server-voldesk            staging
+flows-sheets              flows-sheets-render       flows-sides               flows-sign
+flows-sky                 flows-smile-floor         flows-snow                flows-snow-render
+flows-speculate           flows-starts              flows-stats               flows-stock
+flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c   flows-sweep
+flows-tape-stats          flows-targets             flows-tide-daily          flows-tide-later-render
+flows-time                flows-transport           flows-truth               flows-universe
+flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
+flows-verdict             flows-view-kit            flows-view-render-a       flows-view-render-b
+flows-view-render-c       flows-view-render-d       flows-vol                 flows-voldesk
+flows-volmap              flows-warnings            flows-weight              flows-write-batch
+flows-ws-probe            lab-write                 launch-readiness          markets
+mastery                   math-browser              math-darkpool             math-dealer
+math-duplicates           math-flow                 math-format               math-print
+math-short                math-sigma                math-site                 math-time
+math-units                math-vol                  pipeline                  route-matrix
+server-ai                 server-desk               server-desk-sc            server-flowlab
+server-identity           server-ingest             server-kernel             server-log
+server-macro              server-ops                server-oracle             server-pages
+server-quotes             server-router             server-rt                 server-voldesk
+staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

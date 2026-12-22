@@ -1,5 +1,5 @@
 import { HttpError, fixtureRefused, redirect, tickerParam } from "../http.js";
-import { ASSET_VERSION, FLOWS_PAGES, assetShell, designShell, drawNav, fallNav, ownerNav, macroNav, oracleShell, positioningNav, railShell, sideShell, snowShell } from "../../shared/flows-pages.js";
+import { ASSET_VERSION, FLOWS_PAGES, assetShell, designShell, drawNav, fallNav, ownerNav, macroNav, oracleShell, positioningNav, railShell, sheetShell, sideShell, snowShell } from "../../shared/flows-pages.js";
 import { memberShell } from "../../shared/flows-member-shell.js";
 import { modeOf } from "../../shared/flows-member-state.js";
 import { EXPORT_PAGES, pageHold } from "../../shared/flows-export-build.js";
@@ -52,7 +52,8 @@ export const designOn = (env, owner) => {
 };
 
 export const snowOn = (env) => String((env && env.FLOWS_SNOW) || "").trim().toLowerCase() === "on";
-export const dressed = (page, env, owner) => snowShell(designShell(page, designOn(env, owner)), snowOn(env));
+export const sheetsOn = (env) => String((env && env.FLOWS_SHEETS) || "").trim().toLowerCase() === "built";
+export const dressed = (page, env, owner) => sheetShell(snowShell(designShell(page, designOn(env, owner)), snowOn(env)), sheetsOn(env));
 
 const gateWord = (env, key) => String(env[key] || "owner").trim().toLowerCase();
 const pageGateOpen = (mode, owner) => mode !== "off" && (mode === "on" || owner === true);

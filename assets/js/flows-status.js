@@ -453,6 +453,7 @@
     FLOWS_MOVES: "on opens the Moves page to members; owner opens it to owners only; off closes it",
     FLOWS_HOME_NET: "on shows the flow network on Home to members; owner shows it to owners only",
     FLOWS_SPECULATE: "on prepares a page while the pointer rests on its link; anything else prepares none",
+    FLOWS_SHEETS: "built sends each page one compiled stylesheet; anything else sends the design's own sheets",
     FLOWS_FRONT_DOOR: "off turns the About page into the unknown-page 404",
     FLOWS_FALL: "on opens the Waterfall to members; off closes it; anything else is owners only",
     FLOWS_FALL_WATCH: "always reads every print with no page open; anything else reads while someone watches",

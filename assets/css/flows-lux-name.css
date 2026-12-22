@@ -119,6 +119,7 @@
 .flows-body[data-lux="1"] .is-cdl .ftg-lrow { position: absolute; z-index: 2; top: 0; right: 0; min-height: 0; pointer-events: none; }
 .flows-body[data-lux="1"] .is-cdl .ftg-readout { font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .ftg-chart.is-cdl:has(.ftg-readout:not(:empty)) .ftg-rh { opacity: 0; }
+.flows-body[data-lux="1"] .is-cdl .ftg-gx { position: absolute; font: var(--lx-f-micro); text-shadow: 0 0 4px var(--lx-void), 0 0 2px var(--lx-void); }
 .flows-body[data-lux="1"] .ftg-legend { color: var(--label-3); font: var(--lx-f-micro); gap: 4px 14px; }
 .flows-body[data-lux="1"] .ftg-xchips { gap: 2px; padding: 0; }
 @media (max-width: 1199.98px) { .flows-body[data-lux="1"] :is(.ftg-xchips, .ftsf-chips) { padding-right: 30px; -webkit-mask: linear-gradient(90deg, var(--lx-opaque) calc(100% - 34px), transparent); mask: linear-gradient(90deg, var(--lx-opaque) calc(100% - 34px), transparent); } }
