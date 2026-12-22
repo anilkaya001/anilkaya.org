@@ -2687,7 +2687,7 @@ The public front door: `aboutPage` in `shared/flows-pages.js`, served signed out
 | File | Exports | Suites |
 |---|---|---|
 | `assets/css/flows-public.css` |  | flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 10 more |
-| `shared/flows-about-art.js` | `shared/flows-about-art.js#ART`, `shared/flows-about-art.js#CURVES`, `shared/flows-about-art.js#FILINGS`, `shared/flows-about-art.js#SECTORS`, `shared/flows-about-art.js#TENORS`, `shared/flows-about-art.js#TOOLS`, `shared/flows-about-art.js#boardRows`, `shared/flows-about-art.js#candleRun`, `shared/flows-about-art.js#condor`, `shared/flows-about-art.js#density`, `shared/flows-about-art.js#deskDots`, `shared/flows-about-art.js#drawing`, `shared/flows-about-art.js#fallStreaks`, `shared/flows-about-art.js#fan`, `shared/flows-about-art.js#floorHeights`, `shared/flows-about-art.js#flowCells`, `shared/flows-about-art.js#frontier`, `shared/flows-about-art.js#ledgerBook`, `shared/flows-about-art.js#moveDots`, `shared/flows-about-art.js#nelsonSiegel`, `shared/flows-about-art.js#normals`, `shared/flows-about-art.js#reportRows`, `shared/flows-about-art.js#rng`, `shared/flows-about-art.js#rotationTrails`, `shared/flows-about-art.js#squares`, `shared/flows-about-art.js#tideDays`, `shared/flows-about-art.js#toolPlates` | contracts, flows, flows-about-art, flows-asset-render, flows-atlas, flows-bars and 146 more |
+| `shared/flows-about-art.js` | `shared/flows-about-art.js#ART`, `shared/flows-about-art.js#CURVES`, `shared/flows-about-art.js#FILINGS`, `shared/flows-about-art.js#SECTORS`, `shared/flows-about-art.js#TENORS`, `shared/flows-about-art.js#TOOLS`, `shared/flows-about-art.js#boardRows`, `shared/flows-about-art.js#candleRun`, `shared/flows-about-art.js#condor`, `shared/flows-about-art.js#density`, `shared/flows-about-art.js#deskDots`, `shared/flows-about-art.js#drawing`, `shared/flows-about-art.js#fallStreaks`, `shared/flows-about-art.js#fan`, `shared/flows-about-art.js#floorHeights`, `shared/flows-about-art.js#flowCells`, `shared/flows-about-art.js#frontier`, `shared/flows-about-art.js#ledgerBook`, `shared/flows-about-art.js#moveDots`, `shared/flows-about-art.js#nelsonSiegel`, `shared/flows-about-art.js#normals`, `shared/flows-about-art.js#reportRows`, `shared/flows-about-art.js#rng`, `shared/flows-about-art.js#rotationTrails`, `shared/flows-about-art.js#squares`, `shared/flows-about-art.js#tideDays`, `shared/flows-about-art.js#toolPlates` | contracts, flows, flows-about-art, flows-asset-render, flows-atlas, flows-bars and 147 more |
 | `tests/flows-about-art.mjs` |  | flows-about-art |
 | `tests/flows-public-contract.mjs` |  | flows-public |
 
@@ -3024,7 +3024,7 @@ The Macro page (`/flows/macro/`) in four views: Overview (one monitor of 23 seri
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-macro-views.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-payload-shape, flows-shell-render-a and 3 more |
+| `assets/js/flows-macro-views.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-payload-shape and 4 more |
 | `assets/js/flows-macro.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-macro and 5 more |
 | `shared/flows-page-macro.js` | `shared/flows-page-macro.js#MACRO_DEFER`, `shared/flows-page-macro.js#MACRO_DESCRIPTION`, `shared/flows-page-macro.js#MACRO_PANES`, `shared/flows-page-macro.js#MACRO_SCRIPTS`, `shared/flows-page-macro.js#MACRO_STYLES`, `shared/flows-page-macro.js#MACRO_TABS`, `shared/flows-page-macro.js#macroBody` | contracts, flows, flows-about-art, flows-asset-render, flows-atlas, flows-bars and 146 more |
 | `tests/flows-macro-render.mjs` |  | flows-macro-render |
@@ -3117,7 +3117,7 @@ All pages, `/flows/atlas/`: a map of the product by the question a reader asks (
 
 | File | Exports | Suites |
 |---|---|---|
-| `shared/flows-atlas.js` | `shared/flows-atlas.js#atlasBody`, `shared/flows-atlas.js#atlasGroups` | contracts, flows, flows-about-art, flows-asset-render, flows-atlas, flows-bars and 146 more |
+| `shared/flows-atlas.js` | `shared/flows-atlas.js#atlasBody`, `shared/flows-atlas.js#atlasGroups` | contracts, flows, flows-about-art, flows-asset-render, flows-atlas, flows-bars and 147 more |
 | `tests/flows-atlas.mjs` |  | flows-atlas |
 
 ### `shared/flows-rotation.js`, `shared/flows-rotation-flow.js`, `shared/flows-page-rotation.js`, `server/routes/flows-rotation.js`, `assets/js/flows-rotation.js`, `scripts/flows-legs/rotation-flow.mjs`, `scripts/flows-legs/rotation-flow-fake.mjs`, `scripts/flows-nightly/sections/rotation-flow.mjs`, `tests/flows-rotation.mjs`, `tests/flows-rotation-flow.mjs`, `tests/flows-rotation-render.mjs`, `tests/lib/rotation-fixture.mjs`
@@ -3126,7 +3126,7 @@ The Rotation page (`/flows/rotation/`, switch `FLOWS_ROTATION`, shipped `on`; `o
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-rotation.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-rotation-render, flows-shell-render-a and 3 more |
+| `assets/js/flows-rotation.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b, flows-rotation-render and 4 more |
 | `scripts/flows-legs/rotation-flow-fake.mjs` | `scripts/flows-legs/rotation-flow-fake.mjs#FAKE_FLOW_GROSS`, `scripts/flows-legs/rotation-flow-fake.mjs#fakeFlowRow`, `scripts/flows-legs/rotation-flow-fake.mjs#fakeFlowRows`, `scripts/flows-legs/rotation-flow-fake.mjs#fakeRotationFlowFeed` | flows, flows-engine-budget, flows-events, flows-garch, flows-live, flows-rotation-flow and 5 more |
 | `scripts/flows-legs/rotation-flow.mjs` | `scripts/flows-legs/rotation-flow.mjs#ROTATION_FLOW_CALLS`, `scripts/flows-legs/rotation-flow.mjs#flowParams`, `scripts/flows-legs/rotation-flow.mjs#runRotationFlow` | flows, flows-engine-budget, flows-events, flows-garch, flows-live, flows-rotation-flow and 5 more |
 | `scripts/flows-nightly/sections/rotation-flow.mjs` | `scripts/flows-nightly/sections/rotation-flow.mjs#runRotationFlowStage` | flows, flows-engine-budget, flows-events, flows-garch, flows-live, flows-sections and 4 more |
