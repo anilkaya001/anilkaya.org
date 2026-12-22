@@ -268,8 +268,8 @@ function inspect(UI) {
       if (first === items[0] && got[0].key !== "k0") order++;
     }
     say(over === 0 && out === 0 && order === 0 && kept > 400, "labels: none meets another, a control or the edge, the first come first: " + [over, out, order, kept]);
-    const line = (x) => M.declutter([{ key: "a", w: 40, h: 14, at: [[100, 100]] }, { key: "b", w: 40, h: 14, at: [[x, 100]] }, { key: "c", w: 40, h: 14, at: [[100, 118]] }], [{ x: 40, y: 100, w: 56, h: 14 }], 900, 560).map((o) => o.key).join("");
-    say(line(149) === "ac" && line(151.5) === "abc" && line(144) === "ac", "labels: two on one line stand a word's room apart, and one above another or beside a control stands as close as before: " + [line(149), line(151.5), line(144)]);
+    const line = (x, soft = true) => M.declutter([{ key: "a", soft: true, w: 40, h: 14, at: [[100, 100]] }, { key: "b", soft, w: 40, h: 14, at: [[x, 100]] }, { key: "c", soft: true, w: 40, h: 14, at: [[100, 118]] }], [{ x: 40, y: 100, w: 56, h: 14 }], 900, 560).map((o) => o.key).join("");
+    say(line(149) === "ac" && line(151.5) === "abc" && line(144) === "ac" && line(144, false) === "abc", "labels: two on one line stand a word's room apart, and one above another, beside a control or beside a sector's name stands as close as before: " + [line(149), line(151.5), line(144), line(144, false)]);
     const top = M.declutter([{ key: "hub", over: true, w: 40, h: 40, at: [[100, 100]] }], [{ x: 90, y: 90, w: 60, h: 60, of: "t1" }, { x: 300, y: 0, w: 9, h: 9 }], 900, 560), none = M.declutter([{ key: "hub", over: true, w: 40, h: 40, at: [[100, 100]] }], [{ x: 90, y: 90, w: 60, h: 60 }], 900, 560);
     const must = (over) => M.declutter([{ key: "s1", must: over, w: 40, h: 20, at: [[100, 100], [110, 100]] }], [{ x: 90, y: 90, w: 90, h: 60, of: "t1" }], 900, 560), gone = M.declutter([{ key: "s1", must: true, w: 40, h: 20, at: [[100, 100]] }], [{ x: 90, y: 90, w: 90, h: 60 }], 900, 560);
     say(must(true).length === 1 && must(false).length === 0 && gone.length === 0, "labels: a sector's name stands over a light when it has nowhere else, never over a control");
@@ -360,7 +360,7 @@ const wrong = [
   ["a half day drawn as a whole one", [["close = open + length;", "close = open + 390;"]], /half day/],
   ["labels allowed to touch", [["r.x < o.x + o.w + g && o.x < r.x + r.w + g", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
   ["a sector's name among another's lights", [["190 * (1 - own / near)", "0"], ["price = far * (small ? 1.9 : 1.1 * Math.min(1, 0.9 / view.k))", "price = far * 0.2"]], /lights around a sector's name|stands by its own names/],
-  ["two labels read as one string", [["const g = o.word ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
+  ["two labels read as one string", [["const g = o.word && it.soft ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
   ["labels off the edge", [["if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "if (hits(r, it, over)) continue;"]], /labels/],
   ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !over))", "(o.of !== undefined && o.of !== it.key && !over)"]], /labels/],
   ["a sector's name lost behind a light", [["|| (it.must && seat(it, true))", ""]], /nowhere else/],

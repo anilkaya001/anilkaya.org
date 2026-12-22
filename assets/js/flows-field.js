@@ -203,7 +203,7 @@
   function boxes(ink = true) {
     const p = plane.getBoundingClientRect(), out = [], bar = document.querySelector(".fx-bar"), add = (el, pad = 0, side = pad) => { if (!el || !el.checkVisibility || !el.checkVisibility()) return; const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return; out.push({ x: r.left - p.left - side, y: r.top - p.top - pad, w: r.width + side * 2, h: r.height + pad * 2 }); };
     if (bar) { const r = bar.getBoundingClientRect(); out.push({ x: 0, y: r.top - p.top, w: p.width, h: Math.min(r.height, 58) }); }
-    add(root.querySelector(".fld-head h1"), 4); add($("fldStamp")); add($("fldTools"), 4); add($("fldInfoBtn")); add($("fldSaid"), 6); add($("fldFind"), 6); add($("fldKey"), 6, COARSE.matches ? 23 : 13); add(root.querySelector(".fld-zoom"), 4); add(root.querySelector(".fld-strip")); add($("fldTime"), 4); add($("fldSum"), 2); if (ink) { if (far()) add($("fldTop"), 4, 10); else add(root.querySelector(".fld-say"), 8, 10); } add($("fldPeek"), 6);
+    add(root.querySelector(".fld-head h1"), 4); add($("fldStamp")); add($("fldTools"), 4); add($("fldInfoBtn")); add($("fldSaid"), 6); add($("fldFind"), 6); add($("fldKey"), COARSE.matches ? 13 : 6, COARSE.matches ? 23 : 13); add(root.querySelector(".fld-zoom"), 4); add(root.querySelector(".fld-strip")); add($("fldTime"), 4); add($("fldSum"), 2); if (ink) { if (far()) add($("fldTop"), 4, 10); else add(root.querySelector(".fld-say"), 8, 10); } add($("fldPeek"), 6);
     if (S.W < 768) out.push({ x: 0, y: S.H - 50, w: S.W, h: 50 });
     return out;
   }

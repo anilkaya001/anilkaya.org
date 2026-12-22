@@ -134,9 +134,11 @@
       ticks.push(session.close);
       hours.replaceChildren(...ticks.map((m) => h("span", { style: { left: F.pct((m - session.open) / span, 3) } }, F.tick(m))));
     };
+    const NARROW = matchMedia("(max-width: 859.98px)"), seat = () => { if (NARROW.matches === (sum.parentNode === host)) { if (NARROW.matches) host.before(sum); else host.append(sum); } };
+    seat();
     return {
-      load(x) { session = x; host.hidden = !x; if (!x) return; input.max = String(Math.round(x.close - x.open)); drawBars(); },
-      size() { if (session) drawBars(); },
+      load(x) { session = x; host.hidden = sum.hidden = !x; if (!x) return; input.max = String(Math.round(x.close - x.open)); drawBars(); },
+      size() { seat(); if (session) drawBars(); },
       paint(o) {
         if (!session) return;
         const m = o.minute === null ? session.end : o.minute, span = session.close - session.open, q = F.pct((m - session.open) / span, 3), t = o.tally;

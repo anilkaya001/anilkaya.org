@@ -388,11 +388,11 @@
       return false;
     };
     const put = (r) => each(r, (c) => { const own = grid.get(c); if (own) own.push(r); else grid.set(c, [r]); return false; });
-    const near = (r) => ({ x: r.x - WORD_GAP, y: r.y - gap, w: r.w + WORD_GAP * 2, h: r.h + gap * 2 }), touch = (r, o) => { const g = o.word ? WORD_GAP : gap; return r.x < o.x + o.w + g && o.x < r.x + r.w + g && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap; };
-    const hits = (r, it, over) => each(near(r), (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !over)) && touch(r, o)));
+    const near = (r) => ({ x: r.x - WORD_GAP, y: r.y - gap, w: r.w + WORD_GAP * 2, h: r.h + gap * 2 }), touch = (r, o, it) => { const g = o.word && it.soft ? WORD_GAP : gap; return r.x < o.x + o.w + g && o.x < r.x + r.w + g && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap; };
+    const hits = (r, it, over) => each(near(r), (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !over)) && touch(r, o, it)));
     const hidden = (r, it) => {
       const met = new Set();
-      each(near(r), (c) => { for (const o of grid.get(c) || []) if (o.of !== undefined && o.of !== it.key && touch(r, o)) met.add(o); return false; });
+      each(near(r), (c) => { for (const o of grid.get(c) || []) if (o.of !== undefined && o.of !== it.key && touch(r, o, it)) met.add(o); return false; });
       return [...met].reduce((a, o) => a + (Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x) + gap) * (Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y) + gap), 0);
     };
     for (const b of blocked) put(b);
@@ -406,12 +406,12 @@
         if (least === 0) break;
       }
       if (!best) return false;
-      put({ x: best.x, y: best.y, w: best.w, h: best.h, word: true });
+      put({ x: best.x, y: best.y, w: best.w, h: best.h, word: it.soft === true });
       out.push(best);
       return true;
     };
     let soft = 0;
-    for (const it of items) if (!(it.soft && soft >= cap) && (seat(it, it.over === true) || (it.must && seat(it, true))) && it.soft) soft++;
+    for (const it of items) if (!(it.soft && !it.must && soft >= cap) && (seat(it, it.over === true) || (it.must && seat(it, true))) && it.soft) soft++;
     return out;
   }
 

@@ -151,9 +151,11 @@
       queue.push([lit * 2.4 + Math.log(1 + r) * 0.42 + soft(8, 17, r) * 2.2 + (S.tops.has(i) ? 3 : 0) + (S.held[i] ? -0.5 : 0) + (S.stay.has(i) ? 0.12 : 0), i]);
     }
     queue.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-    for (const [prio, i] of queue.slice(0, want * 3)) items.push({ ...tickerItem(i, prio), soft: true });
+    queue.forEach(([prio, i], k) => { if (k < want * 3 || R(i) > (small ? 9 : 12)) items.push({ ...tickerItem(i, prio), soft: true }); });
 
-    const placed = M.declutter(items, blocked, W, H, 3, want);
+    let placed = M.declutter(items, blocked, W, H, 3, want);
+    const got = new Set(placed.map((o) => o.key)), lost = new Set(items.filter((it) => it.soft && it.must && !got.has(it.key)));
+    if (lost.size) placed = M.declutter([...items.filter((it) => !it.soft), ...lost, ...items.filter((it) => it.soft && !lost.has(it))], blocked, W, H, 3, want);
     S.stay = new Set(placed.filter((o) => o.kind === "name").map((o) => o.i));
     if (L.near > 0.02 && S.coin) for (let i = 0; i < f.n; i++) {
       const r = R(i);

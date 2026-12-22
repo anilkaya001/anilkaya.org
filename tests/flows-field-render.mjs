@@ -80,6 +80,8 @@ async function judgeLabels(page, { W, H, far = false, name = "" }) {
   const apart = placed.filter((a) => a.kind === "name" && P.t[a.i] !== now.figure).map((a) => { const l = L[a.i], nx = Math.max(a.x + 3, Math.min(a.x + a.w - 3, l.x)), ny = Math.max(a.y + 3, Math.min(a.y + a.h - 2, l.y)), d = Math.hypot(nx - l.x, ny - l.y), k = d > 0 ? (l.r + (d - l.r) / 2) / d : 0; return { i: a.i, gap: d - l.r, x: l.x + (nx - l.x) * k, y: l.y + (ny - l.y) * k }; }).filter((q) => q.gap > 14);
   const drawn = await page.evaluate((own) => { const c = document.querySelector("canvas.fld-ink"), x = c.getContext("2d"), k = c.width / c.clientWidth; return own.map((q) => Math.max(...[-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => x.getImageData(Math.round((q.x + dx) * k), Math.round((q.y + dy) * k), 1, 1).data[3])))); }, apart), bare = apart.filter((q, k) => !(drawn[k] > 70));
   say(bare.length === 0, "labels" + name + ": a ticker set apart from its light has no leader to it: " + bare.map((q) => P.t[q.i]));
+  const told = new Set(placed.filter((a) => a.kind === "name").map((a) => a.i)), mute = far ? L.map((l, i) => ({ ...l, i })).filter((l) => l.r > (W < 860 ? 9 : 12) + 0.01 && l.alpha > 0.2 && !told.has(l.i)) : [];
+  say(mute.length === 0, "labels" + name + ": a large light has no name: " + mute.map((l) => P.t[l.i]));
   if (far) {
     say(placed.filter((a) => a.kind === "sector").length === 11 && placed.filter((a) => a.kind === "hub").length === 1, "labels" + name + ": the eleven sectors and the market are named: " + placed.filter((a) => a.kind === "sector").length);
     const mid = placed.filter((a) => a.kind === "sector").map((a) => { const s = Number(a.key.slice(1)), own = L.filter((_, i) => P.s[i] === s), xs = own.map((l) => l.x).sort((p, q) => p - q), ys = own.map((l) => l.y).sort((p, q) => p - q); return Math.hypot(a.x + a.w / 2 - xs[own.length >> 1], a.y + a.h / 2 - ys[own.length >> 1]); });
@@ -697,6 +699,7 @@ try {
       ["the column laid over the lights", "flows-field.js", [["if (free(fit, [box])) to = fit;", "to = fit;"]], place, /control/],
       ["labels laid without looking", "flows-field-model.js", [["r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "r.x + r.w > W - 2 || r.y + r.h > H - 2) continue;"]], labels, /meet|covers|control/],
       ["every name forced over its neighbours", "flows-field-ink.js", [["must = card || ((r > (small ? 9 : 12) || S.tops.has(i)) && !(kin && !kin.has(i)));", "must = true;"]], crowd, /only a large light/],
+      ["a large light left without its name", "flows-field-ink.js", [["must = card || ((r > (small ? 9 : 12) || S.tops.has(i)) && !(kin && !kin.has(i)));", "must = card || (S.tops.has(i) && !(kin && !kin.has(i)));"]], crowd, /large light has no name/],
       ["a ticker set apart with no leader", "flows-field-ink.js", [["if (!card && o.side >= 8) {", "if (false) {"]], crowd, /no leader/],
       ["sector names left out", "flows-field-ink.js", [["if (L.far > 0.02) for (const q of S.sectorAt) {", "if (L.far > 0.02) for (const q of S.sectorAt.slice(1)) {"]], labels, /eleven/],
       ["red for up", "flows-field.js", [["lens.kind === \"sign\" ? (p > 0 ? I.up : I.down)", "lens.kind === \"sign\" ? (p > 0 ? I.down : I.up)"]], move, /wrong side/],
