@@ -23,6 +23,7 @@ const PRINTED = [["Net calls", "netCalls"], ["Net puts", "netPuts"], ["0DTE", "o
   ["Next report", "report"], ["Relative volume", "rvol"], ["Market value", "mcap"], ["Implied less realised", "vrp"], ["25\u0394 put less call", "skew"], ["At the money", "atm"], ["Move, in typical days", "days"], ["Score", "score"], ["Agreement", "agr"], ["Conviction", "agr"], ["Side unknown", "noSide"], ["Bought, ask side", "bought"], ["Sold, bid side", "bidSide"], ["Win % (implied)", "win"], ["Premium \u00f7 collateral", "ratio"], ["  RSI : ", "rsi"], ["MAX PAIN.", "pain"],
   ["Next report, not confirmed", "report"], ["30-day implied, 23:16 TRT", "iv30"], ["Day change, 23:16 TRT", "chg"], ["One deviation, 5 sessions", "move5"], ["Implied, 10 sessions", "move10"], ["10d move", "move10"], ["Implied, 1 session", "move1"], ["Dealer gamma, all expiries", "gex"], ["Nearest 8, per 1%", "gexNear"], ["Touches it on the way", "touch"], ["Quotes allow", "quotes"], ["All 11 sectors", "sectorNet"], ["Bid and ask", "quote"]];
 const HERE = [["long", "In its year", "range52"], ["market", "In its year", "ivp"], ["long", "Implied", "move10"], ["market", "Implied", "iv30"], ["events", "Implied", "erImplied"], ["watch", "Mon net", "prem"], ["short", "Today", "prem"], ["positioning", "Bought", null], ["market", "Bought", "breadth"], ["ledger", "Tilt", null], ["ledger", "Premium", "held"], ["flowlab", "Premium", "gross"], ["flowlab", "Calls", null], ["ticker", "Price", null], ["moves", "Latest flow", "prem"], ["overview", "IV", "iv30"], ["now", "IV", null]];
+const TYPED = [["0dte share", "odteShare"], ["whats 0dte net", "odte"], ["what is 0dte", "zeroT"], ["median iv", "ivmed"], ["market iv", "ivmed"], ["what is iv", "impliedT"], ["p/c ratio", "pc"], ["pcr", "pc"], ["put call ratio", "pc"], ["ivr", "ivrank"], ["what is historical volatility", "rv"], ["what does beta mean", "beta"], ["52 week range", "range52"], ["highest beta stocks", null], ["most shorted names by short interest", null], ["largest gamma strike", "gexPeak"], ["term structure", "term"], ["what's the gamma flip", "flip"], ["what is a sweep", "sweepT"], ["banana", null], ["", null]];
 const UNKEYED = ["Median", "Change", "Today", "SPY", "Implied, 5 days", "Implied, 9 sessions", "Bought, bid side", "Calls, last hour", "IV rank, 9 days"];
 
 function battery(D) {
@@ -49,6 +50,8 @@ function battery(D) {
   for (const label of UNKEYED) same(D.keyOfLabel(label), null, "a label that says another side, day or horizon borrows no definition: \u201c" + label + "\u201d");
   same([D.keyOfLabel("Weather"), D.keyOfLabel(""), D.keyOfLabel(null), D.keyOf("weather"), D.keyOf("__proto__"), D.askable("constructor"), D.askable("weather", W.A)], [null, null, null, null, null, null, null], "a label the site does not define is not explained");
   for (const [k, d] of all) if (d.col && !["chg", "ivdays"].includes(k)) check(D.keyOf(d.col) !== null, k + ": a view's column finds a definition (" + d.col + ")");
+  for (const [k, d] of Object.entries(D.DEFS)) { const m = D.keyOfWords("what is " + d.title + "?"); same(m && m.key, k, "EVERY DEFINITION IS FOUND BY ITS OWN TITLE: " + d.title); }
+  for (const [q, k] of TYPED) { const m = D.keyOfWords(q); same(m && m.key, k, "typed as a person would: " + q); }
   same([D.askable("iv30", W.A), D.askable("iv30"), D.askable("tide", W.A)], ["Is " + W.A + " vol rich?", "Which names have the highest implied volatility?", "How is the tide today?"], "the question it offers is about the name it stands on, else about the market");
   for (const [selector, k] of D.PLACES) {
     check(Object.hasOwn(D.DEFS, k), "the place " + selector + " is defined");
@@ -107,6 +110,8 @@ const PLANTS = [
   ["a word that is nothing here given a meaning", [["{ bought: null, sold: null }", "{ bought: \"breadth\", sold: \"breadth\" }"]]],
   ["the last hour read as the session", [["days?|hours?|expir", "days?|expir"]]],
   ["the wrong window for a typical day", [["log return of 252 sessions", "log return of 63 sessions"]]],
+  ["a ranking answered with a definition", [["return RANKED.test(own.replace(m[1], \" \")) ? null : {", "return {"]]],
+  ["the short word taken from inside the long one", [[".sort((a, b) => b[0].length - a[0].length).map(([n, k]) => [new RegExp(", ".sort((a, b) => a[0].length - b[0].length).map(([n, k]) => [new RegExp("]]],
   ["labels matched to the letter", [["String(s || \"\").toLowerCase()", "String(s || \"\")"]]],
 ];
 for (const [title, transforms] of PLANTS) { const M = await loadMutated("shared/flows-define.js", transforms); ok(battery(M).length > 0, "PLANTED: " + title + " must fail"); }

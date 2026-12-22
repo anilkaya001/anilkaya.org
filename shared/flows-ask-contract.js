@@ -10,7 +10,7 @@ import { quoted } from "./flows-quant-odds.js";
 import { askShareRead } from "./flows-tape-stats.js";
 import { askedOf, chanceLine, chanceOf, chanceText, eventSaid, fitOf, fitSaid, heldDays, hillOf, modelOf, pickDay, pricedSaid } from "./flows-ask-chance.js";
 import { engineAt, priceSaid, quoteOf, reportOf, sameQuotes } from "./flows-ask-names.js";
-import { standing } from "./flows-ask-clock.js";
+import { clocked, standing } from "./flows-ask-clock.js";
 
 const cents = (v) => formatFixed(v, { dp: 2 });
 const apart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b));
@@ -117,7 +117,7 @@ export function moveLook(card, { ticker: t, sessions = null, report = false, whe
   const rows = days.map((d) => { const m = moveOver(iv, d); return [d, kept(m), round(q.px * Math.exp(-m), 4), round(q.px * Math.exp(m), 4)]; }), mine = rows.find((r) => r[0] === n);
   const facts = [fact("move/" + t, "One standard deviation of " + t + "'s stored volatility, " + pct(iv) + " a year, is " + rows.map((r) => pct(r[1]) + " over " + count(r[0], "session")).join(", ") + ".", q.src === "strips" ? "strips" : "card", at, [t], [...rows.map((r) => put(t, "move" + r[0], pct(r[1]), "one standard deviation over " + count(r[0], "session"), { v: r[1] })), put(t, "iv30", pct(iv), "30-day implied volatility", { v: iv })]),
     fact("move/" + t + "/band", "Over " + count(n, "session") + " that runs from " + price(mine[2]) + " to " + price(mine[3]) + ", from " + price(q.px) + ".", q.src, at, [t], [put(t, "band.lo", price(mine[2]), "the lower end of that move", { v: mine[2] }), put(t, "band.hi", price(mine[3]), "the upper end of that move", { v: mine[3] }), put(t, "px", price(q.px), "price", { v: q.px })])];
-  return { facts, used: rows.length, view: envelope("move", t + ", the move options imply", { at, session: day, live: q.live, t, sub: "One standard deviation at " + pct(iv) + " a year", open: [["PRICE", t], ["ODDS", t]],
+  return { facts, used: rows.length, view: envelope("move", t + ", the move options imply", { at, session: day, ...clocked(q), t, sub: "One standard deviation at " + pct(iv) + " a year", open: [["PRICE", t], ["ODDS", t]],
     figures: rows.map((r) => figure(count(r[0], "session"), r[1], "pm", { k: "move" + r[0], note: price(r[2]) + " to " + price(r[3]), on: r[0] === n })), rows, n, spot: round(q.px, 4), closes: (q.closes.c || []).slice(-21), iv: kept(iv), report: null, past: [], sd: null, read: { t, exp: null, today: false, joined: null, dates: [], sessions: n }, note: "About two thirds of outcomes fall inside one deviation.",
     line: "One deviation for " + t + " over " + count(n, "session") + " is " + pct(mine[1]) + " either way." }) };
 }

@@ -17,6 +17,8 @@ const CALLS = {
 };
 const VIEW = Object.fromEntries(Object.entries(CALLS).map(([k, c]) => { const v = runTools([c], DATA).views[0]; assert.ok(v, k + " answers"); return [k, recast(v)]; }));
 VIEW.live = recast(runTools([CALLS.vol], { ...DATA, strips: W.strips(RAW) }).views[0]);
+const ivAt = (d) => VIEW.vol.tenors.find((t) => t.d === d).iv;
+VIEW.near = { ...VIEW.vol, rv: (ivAt(30) + ivAt(90)) / 2, model: ivAt(90) };
 const ALL = Object.keys(VIEW), LISTS = ["flagged", "moves", "rank", "board", "partners", "ledger"];
 
 function setup({ list, w, h }) {
@@ -39,10 +41,13 @@ function measure() {
   return [...document.querySelectorAll("#pv .qb-v")].map((card) => {
     const host = card.querySelector(".qb-vb"), own = R(card), svgs = [...host.querySelectorAll("svg.lx-svg")], svg = svgs[0], o = svg && R(svg), T = svg ? [...svg.querySelectorAll("text")].filter(seen).map((t) => ({ t: t.textContent, b: R(t) })) : [];
     const cross = []; for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const p = T[i].b, q = T[j].b; if (p[0] < q[2] - 1 && q[0] < p[2] - 1 && p[1] < q[3] - 3 && q[1] < p[3] - 3) cross.push(T[i].t + " / " + T[j].t); }
+    const through = [], lines = svg ? [...svg.querySelectorAll("path[stroke]")].filter((p) => p.getAttribute("fill") === "none" && !p.getAttribute("stroke-dasharray") && !p.getAttribute("class") && p.getTotalLength() > 40) : [];
+    for (const p of lines) { const m = p.getCTM(), n = Math.ceil(p.getTotalLength() / 3), hit = new Set(); for (let i = 0; i <= n; i++) { const q = p.getPointAtLength((p.getTotalLength() * i) / n), x = q.x * m.a + m.e + o[0], y = q.y * m.d + m.f + o[1]; for (const t of T) if (x > t.b[0] + 1 && x < t.b[2] - 1 && y > t.b[1] + 2 && y < t.b[3] - 3) hit.add(t.t); } through.push(...hit); }
+    const names = [...host.querySelectorAll(".qv-rows.is-sec > li > b:first-child")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
     const out = [...card.querySelectorAll("svg text, h3, dt, dd, li, p, a, b, span, small")].filter((e) => { const b = R(e); return seen(e) && !e.closest(".visually-hidden") && (b[0] < own[0] - 1.5 || b[2] > own[2] + 1.5); }).slice(0, 3).map((e) => e.textContent.slice(0, 40));
     const cut = [...host.querySelectorAll("li b, li span, li small, dd, dt")].filter((e) => seen(e) && !e.closest(".visually-hidden") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && getComputedStyle(e).textOverflow !== "ellipsis").slice(0, 3).map((e) => e.textContent.slice(0, 40));
     const clip = (p) => { const m = /#([^)"]+)/.exec(p.getAttribute("clip-path") || ""), r = m && document.getElementById(m[1])?.querySelector("rect"); return r ? [Number(r.getAttribute("x")), Number(r.getAttribute("x")) + Number(r.getAttribute("width"))] : null; }, li = [...host.querySelectorAll("ol.qv-rows > li")], hb = R(host), table = card.nextElementSibling && card.nextElementSibling.classList.contains("pv-t") ? card.nextElementSibling.querySelector("table") : null;
-    return { k: card.dataset.k, kind: card.dataset.kind, broken: /\b(?:NaN|undefined|null|Infinity)\b|\[object/.test(card.innerText), text: host.innerText.length, w: svg ? svg.clientWidth : 0, cross, out, cut, said: svgs.every((x) => (x.getAttribute("aria-label") || "").length > 12 || x.getAttribute("aria-hidden") === "true" || x.closest("[aria-hidden=true]")), drawn: svgs.length + host.querySelectorAll("li, table, i, b").length,
+    return { k: card.dataset.k, kind: card.dataset.kind, broken: /\b(?:NaN|undefined|null|Infinity)\b|\[object/.test(card.innerText), text: host.innerText.length, w: svg ? svg.clientWidth : 0, cross, through, out, cut: cut.concat(names), said: svgs.every((x) => (x.getAttribute("aria-label") || "").length > 12 || x.getAttribute("aria-hidden") === "true" || x.closest("[aria-hidden=true]")), drawn: svgs.length + host.querySelectorAll("li, table, i, b").length,
       figs: [...card.querySelectorAll(".qb-vf > div")].map((d) => ({ label: d.querySelector("dt").textContent, said: d.querySelector("dd b").textContent, tone: d.querySelector("dd b").dataset.tone || null, ask: d.querySelector("dd b").dataset.ask, size: parseFloat(getComputedStyle(d.querySelector("dd b")).fontSize) })),
       labels: svg ? T.map((x) => ({ t: x.t, x: (x.b[0] + x.b[2]) / 2 - o[0], y: (x.b[1] + x.b[3]) / 2 - o[1], left: x.b[0] - o[0] })) : [], asked: svg ? [...svg.querySelectorAll("path.is-asked")].map(clip) : [], rects: svg ? [...svg.querySelectorAll("rect[fill-opacity]")].map((r) => ({ x: Number(r.getAttribute("x")) + Number(r.getAttribute("width")) / 2, y: Number(r.getAttribute("y")), h: Number(r.getAttribute("height")), o: Number(r.getAttribute("fill-opacity")), fill: r.getAttribute("fill") })) : [], holes: svg ? svg.querySelectorAll(".is-null").length : 0,
       rows: li.length, room: li.length ? [Math.max(...li.map((n) => R(n)[3])) - hb[3], hb[3] - hb[1]] : null, tones: li.map((n) => { const b = n.querySelector("b[data-tone]"); return b ? b.dataset.tone : null; }),
@@ -63,6 +68,7 @@ function judge(got, { w, h }) {
     t(g.drawn > 0 && g.text > 0 && !g.broken, at(g) + "something is drawn and no word is broken");
     t(!g.out.length && !g.cut.length, at(g) + "NOTHING LEAVES ITS CARD and no figure is cut (" + g.out.concat(g.cut) + ")");
     t(!g.cross.length, at(g) + "NO TWO LABELS OF A PICTURE MEET (" + g.cross.slice(0, 3) + ")");
+    t(!g.through.length, at(g) + "NO LINE OF THE DATA RUNS THROUGH A LABEL (" + g.through.slice(0, 3) + ")");
     t(g.said, at(g) + "every picture has words for those who cannot see it");
     t(g.figs.length === v.figures.length && g.figs.every((f, i) => f.label === v.figures[i].label && f.ask === (v.figures[i].k || "none") && (f.ask === "none" || Object.hasOwn(DEFS, f.ask) || !Object.hasOwn(DEFS, v.figures[i].k))), at(g) + "each figure is printed with its label and its key");
     t(g.figs.every((f, i) => f.size > 0 && (i === 0 || f.size < g.figs[0].size)), at(g) + "ONE FIGURE LEADS: the first is the largest (" + g.figs.map((f) => f.size) + ")");
@@ -119,6 +125,8 @@ const PLANTS = [
   ["bars all of one height", FILE, [["const a = y(Math.max(0, q)), b = y(Math.min(0, q));", "const a = y(Math.max(0, Math.sign(q) * big)), b = y(Math.min(0, Math.sign(q) * big));"]], { sizes: [{ w: 495 }], keys: ["gamma"] }],
   ["a strike that was not read drawn as nothing", FILE, [["class: \"is-null\" }, svg); return; }", "}, svg); return; }"]], { sizes: [{ w: 495 }], keys: ["gamma"] }],
   ["labels set where they fall", FILE, [["let r = rows.findIndex((q) => q.every((b) => Math.abs(b[0] - cx) > b[1] + half + 6));", "let r = 0; if (!rows.length) r = -1;"]], { sizes: [{ w: 374 }], keys: ["contract", "gamma", "smile"] }],
+  ["the axis laid over the picture", FILE, [["text(svg, end ? x1 + 8 : x0 - 8, y(k.q) + 3.8, k.t, \"lx-tx-3 is-ax\", end ? \"start\" : \"end\");", "text(svg, end ? x1 - 2 : x0 + 2, y(k.q) + 3.8, k.t, \"lx-tx-3 is-ax\", end ? \"end\" : \"start\");"]], { sizes: [{ w: 495 }], keys: ["tide", "vol", "smile", "compare", "move"] }],
+  ["the two references named on top of the curve", FILE, [["text(svg, lead + 18, 11.8, t, \"lx-tx-2\");", "text(svg, x30 + 11, y(r.v) + 3.8, t, \"lx-tx-2\");"]], { sizes: [{ w: 495 }], keys: ["near"] }],
   ["every row the view holds, room or not", FILE, [["return clamp(Math.floor((host.clientHeight - beside) / (coarse() ? 44 : 24)), 3,", "return clamp(99, 3,"]], { sizes: [{ w: 495, h: 420 }], keys: ["moves", "rank", "flagged"] }],
   ["calls and puts in green and red figures", FILE, [["const FLAT = new Set([\"from\", \"netCalls\", \"netPuts\"]);", "const FLAT = new Set();"]], { sizes: [{ w: 495 }], keys: ["tide"] }],
   ["two figures of one size", SHEET, [[".qb-vf .is-lead dd b {", ".qb-vf .is-none dd b {"]], { sizes: [{ w: 495 }], keys: ["name", "vol"] }],
