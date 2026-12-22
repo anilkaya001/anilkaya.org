@@ -145,7 +145,12 @@
       return { y: box.y + box.h * mix((i + 0.5) / 3, [0.33, 0.86, 0.33][i], u), K: box.h / 6 * 0.92 / s.top * mix(1, [1.72, 0.74, 1.72][i], u) };
     },
     draw(p, s, box) {
-      const X = (t) => box.x + t / (T - 1) * box.w, w = thick(box), o = {};
+      const X = (t) => box.x + t / (T - 1) * box.w, w = thick(box), o = {}, up = this.lane(s, box, 0), rate = this.lane(s, box, 2);
+      p.as("between", { from: null });
+      for (let t = 0; t < T; t++) {
+        const u = Math.min(T - 1, t + s.lag), a = Math.min(T - 2, Math.floor(u)), v = mix(s.rows[a][2], s.rows[a + 1][2], u - a), seen = t + s.lag <= T - 1 ? ease(s.near) ** 3 : 0;
+        p.mark(X(t), up.y - s.rows[t][0] * up.K, X(t), rate.y - v * rate.K, (small(box) ? 0.6 : 0.8) * p.z, 0.2 * seen, 0.01 * seen, 0, 0, 0);
+      }
       for (let i = 0; i < 3; i++) {
         const { y, K } = this.lane(s, box, i), slid = i === 2 ? s.lag : 0;
         p.as("base" + i).hairline(box.x, y, box.x + box.w, y, { k: 0.12 });
@@ -161,8 +166,8 @@
       for (const t of small(box) ? [0, 80, 159] : [0, 40, 80, 120, 159]) p.label("t" + t, X(t), box.foot, t === 159 ? "quarter 160" : String(t + 1), {
         align: t ? (t === 159 ? "r" : "c") : "l",
       });
-      const u = Math.min(s.peak, s.show * (T - 1)), { y, K } = this.lane(s, box, 0);
-      p.me(X(u), y - s.rows[Math.floor(u)][0] * K);
+      const u = Math.min(s.peak, s.show * (T - 1));
+      p.me(X(u), up.y - s.rows[Math.floor(u)][0] * up.K);
     },
     touch: {
       key: "lag", min: 0, max: 12, step: 1, after: 6000, label: "Quarters the rate is slid back", hint: "Slide the rate over output",
@@ -215,9 +220,9 @@
       p.as("at0", { from: null }); for (let t = c.from; t <= end; t++) p.point(c.X(t), c.Y(s.rows[t][0]), { r, k: t === s.t ? 0.9 * came : 0.55 });
       for (let i = 0; i < 3; i++) {
         const u = s.leg > 2 * i + 1 ? 1 : s.leg === 2 * i + 1 ? s.part : 0, x = bar(i), ya = c.Y(s.sum[i]), yb = c.Y(mix(s.sum[i], s.sum[i + 1], u)), size = wide0 * wide(box),
-          n = 13;
+          n = small(box) ? 5 : 8;
         p.as("part" + i, { from: null });
-        for (let j = 0; j < n; j++) p.mark(x + size * (2 * j / (n - 1) - 1), ya, x + size * (2 * j / (n - 1) - 1), yb, 0.7, u ? 0.62 : 0, u ? 0.05 : 0, 0, L.TONE[TONE[i]], 0);
+        for (let j = 0; j < n; j++) p.mark(x + size * (2 * j / (n - 1) - 1), ya, x + size * (2 * j / (n - 1) - 1), yb, (small(box) ? 0.8 : 1) * p.z, u ? 0.5 : 0, u ? 0.05 : 0, 0, L.TONE[TONE[i]], 0);
         p.beam(x - size, yb, x + size, yb, { w: 1, k: u ? 0.9 : 0, tone: TONE[i] });
         p.hairline(x + size, yb, i < 2 ? bar(i + 1) - size : c.X(s.t) - r * 1.7 * wide(box), yb, { k: u === 1 ? 0.4 : 0 });
         p.label("v" + i, x, box.y + 18, signed(s.sum[i + 1] - s.sum[i], 2), { up: true, align: "c", fig: true, tone: TONE[i], k: u });
