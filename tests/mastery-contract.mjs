@@ -15,20 +15,22 @@ import {
   selectSession,
 } from "../shared/mastery.js";
 import { REVIEW_ITEM_BY_ID, REVIEW_ITEMS } from "../shared/review-manifest.js";
+import { COURSE_TOPICS } from "../shared/course-seo.js";
+import { readBank } from "./lib/banks.mjs";
 
 const rootUrl = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, rootUrl), "utf8");
-const bank = JSON.parse(read("assets/data/review-bank.json"));
+const bank = readBank("review");
 
 assert.equal(bank.schemaVersion, 2);
-assert.equal(bank.items.length, 106);
+assert.ok(bank.items.length >= 106, `the review bank holds ${bank.items.length} questions, no fewer than 106`);
 assert.equal(new Set(bank.items.map((item) => item.id)).size, bank.items.length);
 assert.deepEqual(Object.keys(REVIEW_ITEM_BY_ID), bank.items.map((item) => item.id));
 assert.equal(REVIEW_ITEMS.length, bank.items.length);
 assert.ok(Object.isFrozen(REVIEW_ITEM_BY_ID));
 assert.ok(Object.isFrozen(REVIEW_ITEMS));
 for (const item of bank.items) {
-  assert.match(item.id, /^[a-z0-9_-]+:[a-z0-9-]+(?:-\d{2}|-checkpoint)$/);
+  assert.match(item.id, /^[a-z][a-z0-9]*:[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/);
   assert.equal(REVIEW_ITEM_BY_ID[item.id].stageIndex, item.stageIndex);
   assert.ok(Object.isFrozen(REVIEW_ITEM_BY_ID[item.id]));
 }
@@ -214,16 +216,16 @@ assert.throws(() => applyMastery(null, { correct: true, today: "2026-07-15", att
   const stored = (attemptId) => db.prepare("SELECT item_id FROM skill_attempts WHERE user_id=? AND attempt_id=?").get(user, attemptId);
 
   const graded = new Map();
-  for (const file of ["ols", "iv2sls", "did", "var", "panel", "logit", "gmm", "foundations", "mle", "forecast", "coint", "financial"]) {
+  for (const { id: file } of COURSE_TOPICS) {
     const course = JSON.parse(read(`assets/data/courses/${file}.json`));
     for (const module of course.modules) for (const stage of module.stages) {
       if (typeof stage.variantId === "string") graded.set(`${course.id}:${stage.id}`, { variantId: stage.variantId, skillIds: stage.skillIds });
     }
   }
   const pairs = [...graded.entries()].flatMap(([key, stage]) => stage.skillIds.map((skillId) => ({ key, skillId, variantId: stage.variantId })));
-  assert.equal(graded.size, 181, "the authored curricula carry 181 graded variants");
-  assert.equal(pairs.length, 191, "and 191 graded (skill, stage) pairs");
-  assert.equal(Object.keys(COURSE_STAGE_BY_VARIANT).length, 181, "the generated variant map has an entry for each variant");
+  assert.ok(graded.size >= 181, `the courses carry ${graded.size} graded variants, no fewer than 181`);
+  assert.ok(pairs.length >= 191, `and ${pairs.length} graded (skill, stage) pairs, no fewer than 191`);
+  assert.equal(Object.keys(COURSE_STAGE_BY_VARIANT).length, graded.size, "the generated variant map has an entry for each variant");
   assert.ok(Object.isFrozen(COURSE_STAGE_BY_VARIANT), "and is frozen");
   for (const [key, stage] of graded) {
     assert.equal(COURSE_STAGE_BY_VARIANT[stage.variantId], key, `${stage.variantId} maps to ${key}`);

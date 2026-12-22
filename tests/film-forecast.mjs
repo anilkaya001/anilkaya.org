@@ -28,6 +28,9 @@ function judge(own, t) {
   for (const size of ["phone", "desk"]) {
     const a = own.draw("series", SIZES[size]), b = own.draw("past", SIZES[size]), c = own.draw("past", SIZES[size], undefined, { lag: 7 }), ya = lit(a, "days", 1), yb = lit(b, "days", 1), yc = lit(c, "days", 1);
     t(ya.every((y, i) => Math.abs(y - yb[i]) < 0.02 && Math.abs(y - yc[i]) < 0.02), `${size}: no point changes its height when the axis changes under it`);
+    const V = (y) => (SIZES[size].y + SIZES[size].h / 2 - y) / (SIZES[size].h / 2) * d.top, tips = lit(a, "kept", 3).slice(1), roots = lit(a, "reach", 1).slice(1), ends = lit(a, "reach", 3);
+    t(tips.every((y, i) => Math.abs(V(y) - w.fitted[i]) < 1e-3 && Math.abs(roots[i] - y) < 1e-3) && ends.every((y, i) => Math.abs(V(y) - d.y[i]) < 1e-3), `${size}: the blue of a day ends where statsmodels fits it, and the white reaches from there to the day`);
+    t(lit(b, "kept", 3).slice(1).every((y, i) => Math.abs(y - tips[i]) < 0.02) && lit(b, "reach", 3).slice(1).every((y, i) => Math.abs(y - ends[i + 1]) < 0.02), `${size}: both keep their heights when the axis changes, so the blue ends lie on the line`);
     const xb = lit(b, "days", 0), box = SIZES[size], far = lit(c, "days", 0);
     t(Array.from({ length: 159 }, (_, i) => i + 1).every((i) => Math.abs(xb[i] - (box.x + box.w / 2 + d.y[i - 1] / d.top * box.w / 2)) < 0.02), `${size}: and stands over the value of the day before`);
     t(Array.from({ length: 152 }, (_, i) => i + 8).every((i) => Math.abs(far[i] - (box.x + box.w / 2 + d.y[i - 7] / d.top * box.w / 2)) < 0.02), `${size}: or of the day seven days before`);
@@ -113,9 +116,11 @@ prove(FILM, judge, [
   ["a kept promise that is a broken one", "if (Math.abs(p.miss[i]) <= z * p.sd[i]) n++;", "if (Math.abs(p.miss[i]) > z * p.sd[i]) n++;"],
   ["a band of 90%", "band: 1.96 / Math.sqrt(n)", "band: 1.645 / Math.sqrt(n)"],
   ["the figure of the day after the one the hand is on", "figure: (s) => fixed(s.mem.r[lagOf(s)], 2),", "figure: (s) => fixed(s.mem.r[Math.min(LAGS, lagOf(s) + 1)], 2),"],
-  ["points that move up when the axis changes", "p.point(X(on ? before(t) : mu), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2,", "p.point(X(on ? before(t) : mu), Y(s.y[t] * 0.97), { r: b.phone ? 1.5 : 2.2,"],
+  ["points that move up when the axis changes", "p.point(X(v), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2,", "p.point(X(v), Y(s.y[t] * 0.97), { r: b.phone ? 1.5 : 2.2,"],
   ["a cloud over the wrong day", "before = (t) => mix(s.y[t - k], s.y[Math.max(0, t - k - 1)], fr)", "before = (t) => mix(s.y[Math.max(0, t - k - 1)], s.y[t - k], fr)"],
   ["a memory that stops before the last bar", "drive: { lag: [[1400, 1], [5000, LAGS, \"line\"]] }", "drive: { lag: [[1400, 1], [5000, LAGS - 1, \"line\"]] }"],
+  ["a day that keeps something of itself", "(t ? s.y[t - 1] : mu)), X, Y,", "(t ? s.y[t] : mu)), X, Y,"],
+  ["what is kept measured from zero", "keeps = (v) => mu + r * (v - mu);", "keeps = (v) => r * v;"],
   ["a hand that keeps less than it says", "s.y = walk(s.e, s.keep);", "s.y = walk(s.e, 0.9 * s.keep);"],
   ["a finger on the second bar", "return [X(1), Y(s.mem.r[1])];", "return [X(1), Y(s.mem.r[2])];"],
   ["light as wide at every distance", "const y0 = Y(a.mean + z0 * a.sd), y1 = Y(a.mean + z1 * a.sd),", "const y0 = Y(a.mean + z0 * one), y1 = Y(a.mean + z1 * one),"],

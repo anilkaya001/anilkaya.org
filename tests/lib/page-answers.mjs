@@ -4,6 +4,7 @@ import { liveEntry, phaseView } from "../../shared/flows-live-worker.js";
 import { phaseAt, expectedNightlySession } from "../../shared/flows-freshness.js";
 import { realisticWorld, respondWith } from "./sfc-render-world.mjs";
 import { payloadFor as voldeskPayload } from "./voldesk-world.mjs";
+import { buildField } from "../../shared/flows-field-layout.js";
 
 export const NOW = Date.parse("2026-08-24T15:25:00.000Z");
 const iso = (ms) => new Date(ms).toISOString();
@@ -53,6 +54,7 @@ export function answersFrom(dir, prefix = "p-") {
       case "market": case "events": case "scoretrack": case "meta": case "flowalerts": case "pulse": case "news":
       case "political": case "positioning": case "unusual": case "movers": case "universe": case "regime": case "ideas": case "focus": case "roster": case "record": case "brief":
         return emitted(route) || { status: "pending" };
+      case "field": return buildField({ relations: emitted("relations"), universe: emitted("universe") });
       case "sectors": return emitted("sector-trix") || { status: "pending", rows: [] };
       case "sector-premium": return emitted("sector-premium") || { status: "pending", sectors: [] };
       case "card": return emitted("card-" + q.get("t")) || { status: "pending" };

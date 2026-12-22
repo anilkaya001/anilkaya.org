@@ -291,8 +291,10 @@ try {
   assert.equal(rules.headers.get("content-type"), "application/speculationrules+json", "a browser reads preparation rules only under their own type, which _headers sets");
   assert.equal(rules.headers.get("cache-control"), "public, max-age=3600");
   assertSecurity(rules, false);
+  for (const page of ["/", "/lab/", "/lab/ordinary-least-squares/", "/lab/review/", "/articles/"]) assert.equal((await fetch(base + page)).headers.get("speculation-rules"), `"/assets/data/flows-speculation.json?v=${assetVersion}"`, `${page}: the site's own pages say which documents a browser may fetch ahead`);
   const missing = await fetch(base + "/definitely-missing");
   assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get("speculation-rules"), null, "a missing address says nothing about what comes next");
   assertSecurity(missing, true);
   const missingVersioned = await fetch(base + `/definitely-missing.js?v=${assetVersion}`);
   assert.equal(missingVersioned.status, 404);
