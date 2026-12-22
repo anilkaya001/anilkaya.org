@@ -85,7 +85,7 @@
 .flows-body[data-lux="1"] .hx-m:hover .hx-m-k { color: var(--label-1); }
 .flows-body[data-lux="1"] .hx-m:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--lx-r-cell); }
 @media (max-height: 859.98px) and (min-width: 1040px) {
-  .flows-body[data-lux="1"] .hx-strip { min-height: 26px; padding-bottom: 4px; }
+  .flows-body[data-lux="1"] .hx-strip { min-height: 28px; padding-bottom: 4px; }
   .flows-body[data-lux="1"] .hx-m { grid-template: "k v c" minmax(0, 1fr) / minmax(0, 1fr) auto auto; }
   .flows-body[data-lux="1"] .hx-m-p, .flows-body[data-lux="1"] .hx-m-k small { display: none; }
 }
@@ -93,6 +93,7 @@
 .flows-body[data-lux="1"] .hm-stage[data-bento] > .hx, .flows-body[data-lux="1"] .hm-sheet > .hx { position: relative; container: hx / inline-size; display: flex; flex-direction: column; gap: 0; padding: 0; border-radius: var(--lx-r); }
 .flows-body[data-lux="1"] .hx > .ui-mod-h { flex: none; box-sizing: border-box; display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; height: 36px; min-height: 0; margin: 0; padding: 10px 14px 6px; white-space: nowrap; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] > .hx > .ui-mod-h > .ui-mod-t, .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h > .ui-mod-t { flex: none; order: 0; margin: 0; font: var(--lx-f-title); }
+.flows-body[data-lux="1"] :is(.hx-to, .hx-m, .hx-n, .hx-mt, .hx-near-r, .hx-lb) { transition: none; }
 .flows-body[data-lux="1"] .hx-to { display: inline-flex; align-items: center; gap: 3px; margin: -2px -6px; padding: 2px 4px 2px 6px; border: 0; border-radius: var(--lx-r-cell); background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
 .flows-body[data-lux="1"] .hx-to .ui-g { width: 11px; height: 11px; font-size: 11px; color: var(--label-3); transition: translate 160ms; }
 .flows-body[data-lux="1"] .hx-to:hover .ui-g { translate: 2px 0; color: var(--label-1); }
@@ -193,7 +194,7 @@
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-meta { grid-area: meta; order: 0; display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; min-width: 0; margin-top: 4px; color: var(--label-3); font: var(--lx-f-label); white-space: nowrap; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-by { color: var(--label-1); font: var(--lx-f-title); letter-spacing: 0; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-meta time { margin-left: auto; color: var(--label-3); font: var(--lx-f-label); }
-.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-text { grid-area: line; align-self: start; display: block; margin: 0; overflow: visible; color: var(--label-1); font: var(--lx-f-body); line-height: 18px; text-wrap: pretty; -webkit-line-clamp: none; line-clamp: none; }
+.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-text { grid-area: line; align-self: start; display: block; max-height: round(down, 100%, 18px); margin: 0; overflow: hidden; color: var(--label-1); font: var(--lx-f-body); line-height: 18px; text-wrap: pretty; -webkit-line-clamp: none; line-clamp: none; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-line { display: inline; margin: 0; color: inherit; font: inherit; letter-spacing: 0; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-rest { color: var(--label-2); font: inherit; }
 .flows-body[data-lux="1"] .hx-s[hidden] { display: none; }
@@ -248,7 +249,7 @@
 .flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag:is([data-i="1"], [data-i="2"]) { background: var(--lx-pane); box-shadow: 0 0 5px 2px var(--lx-pane); }
 .flows-body[data-lux="1"] .nb-none { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 24px; color: var(--label-3); font: var(--lx-f-body); text-align: center; }
 
-.flows-body[data-lux="1"] #hmMetalsB { display: flex; flex-direction: column; padding-bottom: 6px; }
+.flows-body[data-lux="1"] #hmMetalsB { display: flex; flex-direction: column; padding-bottom: 4px; }
 .flows-body[data-lux="1"] .hx-mt { flex: 1; display: grid; grid-template: "b p v" auto "s p c" auto / minmax(46px, auto) minmax(0, 1fr) auto; align-content: center; gap: 3px 10px; min-height: 0; color: var(--label-1); font: 500 13px / 1.15 var(--font-text); font-variant-numeric: tabular-nums; text-decoration: none; }
 .flows-body[data-lux="1"] .hx-mt + .hx-mt { background: linear-gradient(var(--sep), var(--sep)) 0 0 / 100% 1px no-repeat; }
 .flows-body[data-lux="1"] .hx-mt > b { grid-area: b; font-weight: 500; }
@@ -315,7 +316,7 @@
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-x { justify-content: flex-end; gap: 14px; font: var(--lx-f-label); }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-x > .is-wide { display: inline; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h { grid-template-rows: 40px minmax(0, 1fr); padding: 0 16px 12px; }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-text { line-height: 20px; }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-text { max-height: round(down, 100%, 20px); line-height: 20px; }
   .flows-body[data-lux="1"] .hx-n { grid-template: "a h s m" 100% / 28px minmax(0, 1fr) auto 20px; align-items: center; gap: 0 12px; padding: 4px 0; min-height: 20px; }
   .flows-body[data-lux="1"] .hx-nl > li:first-child .hx-n { padding-top: 4px; }
   .flows-body[data-lux="1"] .hx-n:not(:has(> :is(.hx-n-s, .hx-n-m))) { grid-template: "a h" 100% / 28px minmax(0, 1fr); }
@@ -399,7 +400,7 @@
   .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmEvents { left: calc(66.7% + 5px); height: 100%; }
 }
 @container hm (max-width: 619.98px) {
-  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmMetals > .ui-mod-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmMetals > .ui-mod-h { display: none; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] #hmMetalsB { flex-direction: row; padding: 0; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hx-mt { grid-template: "b v" 16px "p p" minmax(0, 1fr) "s c" 14px / minmax(0, 1fr) auto; gap: 0 6px; padding: 8px 12px; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hx-mt + .hx-mt { background: linear-gradient(var(--sep), var(--sep)) 0 50% / 1px calc(100% - 20px) no-repeat; }

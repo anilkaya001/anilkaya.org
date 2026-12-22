@@ -71,6 +71,7 @@
   const mark = (t, size) => { const A = window.FlowsUI.asset; return A && A.mark ? A.mark(t, { size }) : null; };
   const list = (x) => (Array.isArray(x) ? x : []);
   const nums = (x) => list(x).filter(known);
+  const dated = (d) => F.day(d) + (d.slice(0, 4) === UI.freshness.market().today.slice(0, 4) ? "" : ", " + d.slice(0, 4));
   let K = null;
 
   const day = (d) => { const st = K.stampFor(d); return st ? h("span", { class: "hx-day", title: st.said }, st.text) : null; };
@@ -155,7 +156,7 @@
     const host = $("hmStrip");
     if (!host) return;
     const macro = K.ans(K.R.strip), by = new Map(list(macro && macro.strip).filter((x) => x && known(x.v)).map((x) => [x.k, x])), funds = new Map(K.focusRows(FUNDS).filter((v) => v.px !== null).map((v) => [v.t, v]));
-    const room = phone() ? STRIP.length : clamp(Math.floor(host.clientWidth / 152), 4, STRIP.length);
+    const flat = innerHeight < 860 && innerWidth >= 1040, room = phone() ? STRIP.length : clamp(Math.floor(host.clientWidth / (flat ? 176 : 152)), 4, STRIP.length);
     const shown = STRIP.filter((k) => funds.has(k) || by.has(k)).slice(0, room), bare = host.querySelector(".hx-none");
     if (bare) bare.remove();
     if (!shown.length && asked("strip") && asked("lk")) none(host, missing(K.R.strip) || "unavailable", "The strip of markets");
@@ -391,7 +392,7 @@
     scrub(el, {
       n, near: nearest(xs), read: (nodes, spoken) => reading("hmHero", nodes, spoken),
       at: (i) => ({ x: xs[i], top: 2, bottom: H - 17, dots: [{ y: cy(shown[i].close), tone: "white" }],
-        nodes: [h("time", null, F.day(shown[i].d)), says("net", usdS(shown[i].net), toneOf(shown[i].net)), shown[i].close === null ? null : says("QQQ", F.px(shown[i].close))].filter(Boolean) }),
+        nodes: [h("time", null, dated(shown[i].d)), says("net", usdS(shown[i].net), toneOf(shown[i].net)), shown[i].close === null ? null : says("QQQ", F.px(shown[i].close))].filter(Boolean) }),
     });
   }
 
@@ -442,13 +443,13 @@
   const ranks = (o = {}) => ({ k: "i", t: "", min: 12, w: "12px", f: (n, r, c) => put(n, String(r.r || c.i + 1)), ...o });
 
   const SIDE = {
-    fine: [ranks(), named({ size: 18, firm: false, min: 64 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "", said: "Daily close, 42 sessions", min: 48, w: "minmax(48px, 1.4fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 56, w: "56px", p: 1 }), cell.score((r) => r.s, { min: 30, w: "30px" })],
+    fine: [ranks(), named({ size: 18, firm: false, min: 64 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "", said: "Daily close, 42 sessions", min: 44, w: "minmax(44px, 1.4fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 56, w: "56px", p: 1 }), cell.score((r) => r.s, { min: 30, w: "30px" })],
     mid: [ranks(), named({ size: 18, min: 150, fr: 1.2 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 84, w: "minmax(84px, 1fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 56, w: "56px", p: 1 }), cell.score((r) => r.s, { min: 30, w: "30px" })],
     wide: [ranks({ w: "18px" }), named({ size: 20, min: 150, fr: 1.5 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 84, w: "minmax(84px, 1fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 76, w: "76px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.ivr === null ? null : F.pct(r.ivr, 0)), { k: "iv", t: "IV rank", min: 46, w: "46px", p: 4, by: (r) => r.ivr }), cell.score((r) => r.s, { min: 40, w: "40px" })],
     touch: [named({ size: 26, min: 98, fr: 1.3 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 72, w: "minmax(72px, 0.8fr)", p: 3 }), stacked, cell.score((r) => r.s, { min: 36, w: "36px" })],
   };
   const LEAD = {
-    fine: [named({ size: 18, firm: false, min: 72 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "", said: "Today's path against the previous close", min: 56, w: "minmax(56px, 1.1fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), cell.implied(inDay, { t: "Implied day", min: 66, w: "66px", p: 2 }), monied((r) => r.net, { t: "Net prem", min: 58, w: "58px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV", min: 40, w: "40px", p: 4, by: (r) => r.iv })],
+    fine: [named({ size: 18, firm: false, min: 76 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "", said: "Today's path against the previous close", min: 56, w: "minmax(56px, 1.1fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), cell.implied(inDay, { t: "Implied day", min: 66, w: "66px", p: 2 }), monied((r) => r.net, { t: "Net prem", min: 58, w: "58px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV", min: 40, w: "40px", p: 4, by: (r) => r.iv })],
     wide: [named({ size: 20, min: 150, fr: 1.4 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 96, w: "minmax(96px, 1.2fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 88, w: "88px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV 30d", min: 48, w: "48px", p: 4, by: (r) => r.iv }), cell.text((r) => (r.rank === null ? null : F.pct(r.rank, 0)), { k: "ir", t: "IV rank", min: 46, w: "46px", p: 5, by: (r) => r.rank })],
     touch: [named({ size: 26, min: 104, fr: 1.3 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 72, w: "minmax(72px, 0.8fr)", p: 3 }), stacked, monied((r) => r.net, { t: "Net prem", min: 60, w: "60px" })],
   };
@@ -538,7 +539,7 @@
     define("hmMetals", () => ({ title: "Metals", lead: "The fund that leads each metal, read live during the session.", facts: groups.map((g) => [g.label, g.tickers.join(", ")]) }));
     const rows = groups.map((g) => { const t = g.tickers.includes(g.lead) ? g.lead : g.tickers[0]; return { g, v: K.focusRows([t])[0] }; });
     if (host.children.length !== rows.length || !host.querySelector(".hx-mt")) host.replaceChildren(...rows.map(({ g, v }) => h("a", { class: "hx-mt", href: nameHref(v.t), "data-t": v.t }, h("b", null, g.label || v.t), h("small", null, v.t), h("span", { class: "hx-mt-p lx-plot" }), h("span", { class: "hx-mt-v" }), h("span", { class: "hx-mt-c" }), h("span", { class: "hx-mt-x" }))));
-    const flat = !phone() && (host.clientHeight - 6) / rows.length < 32 && host.clientWidth >= 170;
+    const flat = !phone() && (host.clientHeight - 4) / rows.length < 32 && host.clientWidth >= 170;
     attr(host, "data-flat", flat ? (host.clientWidth < 226 ? "bare" : "path") : null);
     if (!host.hxRo) { host.hxRo = new ResizeObserver(() => { if (host.querySelector(".hx-mt")) metals(); }); host.hxRo.observe(host); }
     rows.forEach(({ g, v }, i) => {
@@ -847,7 +848,7 @@
     if (!box || saying) return;
     saying = true;
     const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.data.replace(ISO, (d) => F.day(d)); if (t !== n.data) n.data = t; }
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.data.replace(ISO, dated); if (t !== n.data) n.data = t; }
     const rest = box.querySelector(".hm-verdict-rest"), wrap = box.querySelector(".hm-verdict-text");
     if (rest && wrap) {
       if (![...rest.children].some((c) => c.classList.contains("hx-s"))) rest.replaceChildren(...sentences(rest.textContent).map((t) => h("span", { class: "hx-s" }, t)));

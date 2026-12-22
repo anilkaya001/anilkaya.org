@@ -5,6 +5,7 @@ import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
 import { RESET_SAID } from "./flows-ai.js";
 import { clock as trtClock, stamp as trtStamp } from "./flows-time.js";
 import { etDayOf, isSession, shiftDay } from "./flows-quant-time.js";
+import { lastCompletedSession, phaseAt } from "./flows-freshness.js";
 import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from "./flows-page-ledger.js";
 import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_STYLES, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
@@ -685,7 +686,11 @@ const homeBeams = (net) => net ? `
       <i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>
     </section>` : "";
 
-function neuronBento(summary) {
+const HOME_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const daysInWords = (text, year) => String(text).replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, (iso, y, m, d) => (HOME_MONTHS[m - 1] ? HOME_MONTHS[m - 1] + " " + Number(d) + (y === year ? "" : ", " + y) : iso));
+const homeWord = (now) => { const p = phaseAt(now); return p && (p.phase === "rth" || lastCompletedSession(now) === p.day) ? "Today" : "Last session"; };
+
+function neuronBento(summary, year) {
   const has = Boolean(summary && typeof summary.text === "string" && summary.text.trim());
   const orb = `<span class="hm-verdict-g nn-orb nn-mirror is-44" aria-hidden="true"><i></i><i></i><i></i>${glyph("neuron")}</span>`;
   if (!has) {
@@ -701,12 +706,12 @@ function neuronBento(summary) {
       </div>
     </section>`;
   }
-  const text = String(summary.text).trim();
+  const text = daysInWords(String(summary.text).trim(), year);
   const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(text);
   const headline = cut ? cut[1] : text;
   const rest = cut ? text.slice(cut[1].length).trim() : "";
   const at = typeof summary.generatedAt === "string" && summary.generatedAt ? summary.generatedAt : null;
-  const when = at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(trtStamp(at) || "")}</time>` : "";
+  const when = at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(daysInWords(trtStamp(at) || "", year))}</time>` : "";
   const night = nightShown(summary) ? nightParts(summary, { headline, rest, src: neuronProvenance(summary), at }) : null;
   const llm = night ? night.llm : summary.llm;
   const said = night ? night.more : rest;
@@ -726,9 +731,10 @@ function neuronBento(summary) {
     </section>`;
 }
 
-function homeBento({ username, summary, net }) {
+function homeBento({ username, summary, net, now = Date.now() }) {
+  const word = homeWord(now);
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", ["/assets/css/flows-nn.css"], "home")}
-${shell("Session", "overview", username, `
+${shell(word, "overview", username, `
   <div class="hm" id="hm" data-bento>
   <p class="visually-hidden" id="flowsStatus" role="status">Loading the latest session\u2026</p>
   <p class="visually-hidden" id="flowsStale" role="status" hidden></p>
@@ -737,11 +743,11 @@ ${shell("Session", "overview", username, `
   <div class="hm-stage" id="hmStage" data-page="now" data-bento${net ? " data-net" : ""}>${homeTide}
     <div class="hm-kpis" id="hmKpis" data-page="now" role="group" aria-label="Session readings">${homeKpi("bias", "hmKpiBias", "Flow bias")}${homeKpi("breadth", "hmKpiBreadth", "Breadth")}${homeKpi("pc", "hmKpiPc", "Put/Call")}
     </div>
-${neuronBento(summary)}
+${neuronBento(summary, etDayOf(now).slice(0, 4))}
     <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i>${homePane("hmNews", "Headlines", { page: "now", kind: "l", said: "Open every headline" })}${homeBeams(net)}${homePane("hmBull", "Bullish", { page: "names", kind: "t", code: "BULL", to: "/flows/long/", said: "Open the bullish board" })}${homePane("hmBear", "Bearish", { page: "names", kind: "t", code: "BEAR", to: "/flows/short/", said: "Open the bearish board" })}${homePane("hmLeaders", "Leaders", { page: "names", kind: "t", said: "Open every leader" })}${homePane("hmLean", "Sectors", { page: "flow", kind: "p", code: "SECT", to: "/flows/market/#view=sectors", said: "Open the sector tides", act: '<div class="hx-seg" id="hmLeanS"></div>' })}${homePane("hmMetals", "Metals", { page: "glance", kind: "l", code: "ROT", to: "/flows/rotation/", said: "Open the rotation of the metal funds" })}${homePane("hmVol", "Volatility", { page: "glance", kind: "p", code: "VOL", to: "/flows/market/#view=voldesk", said: "Open the volatility desk" })}${homePane("hmChg", "What changed", { page: "glance", kind: "p", said: "Open every name that changed side" })}${homePane("hmEvents", "Reporting", { page: "glance", kind: "t", code: "EARN", to: "/flows/events/", said: "Open the calendar of reports" })}${homePane("hmWatch", "Nearly in", { page: "glance", kind: "l", code: "WATCH", to: "/flows/watch/", said: "Open the watch board" })}
   </div>
   </div>
-`, { chrome: false, bar: HOME_LEAD })}
+`, { chrome: false, bar: HOME_LEAD.replace(">Session<", `>${word}<`) })}
 ${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
