@@ -220,7 +220,6 @@ export async function runClose(ctx) {
       ...(macroNight ? { macro: macroNight } : {}),
       ...(volauditSummary ? { volaudit: volauditSummary } : {}),
       ...(precloseBlock ? { preclose: precloseBlock } : {}),
-      ...(ctx.curves ? { curves: ctx.curves } : {}),
       ...(deepen && deepen.plan ? { deepen: {
         mode: deepen.mode, chosen: deepen.plan.n, built: rotationCards ? rotationCards.built : 0,
         failed: rotationCards ? rotationCards.failed : 0, carried: carriedDeep.size, never: deepen.plan.never ?? 0,
