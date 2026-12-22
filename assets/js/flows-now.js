@@ -134,7 +134,7 @@
     f(n, r) { if (n.pwK === r.key) return; n.pwK = r.key; n.replaceChildren(...[h("span", { class: "pw-ct" }, contract(r)), r.sweep || r.floor ? h("small", null, r.sweep ? "sweep" : "floor") : null].filter(Boolean)); },
   });
   const SIGN = { bullish: ["\u25b2", "up"], bearish: ["\u25bc", "down"], mixed: ["\u25c6", null], thin: ["\u25c7", null] };
-  const arrow = { k: "ar", t: "", min: 12, w: "12px", p: 1, by: (r) => (r.stated && r.prem ? r.net / r.prem : null), f(n, r) { const [mark, tone] = SIGN[r.word] || ["\u25c7", null]; T.put(n, mark, tone); T.why(n, leanSaid(r)); } };
+  const arrow = { k: "ar", t: "", min: 15, w: "15px", p: 1, by: (r) => (r.stated && r.prem ? r.net / r.prem : null), f(n, r) { const [mark, tone] = SIGN[r.word] || ["\u25c7", null]; T.put(n, mark, tone); T.why(n, leanSaid(r)); } };
   const columns = (w) => [
     cell.text((r) => (r.at === null ? null : F.time(r.at, false)), { k: "at", t: "TRT", l: true, min: 36, w: "36px", p: 0, by: (r) => r.at, said: "Start of the window, T\u00fcrkiye time", why: (r) => (r.at === null ? "The window carries no start time" : null) }),
     cell.name({ min: w > 760 ? 176 : 70, fr: w > 760 ? 1.2 : 0.7, firm: w > 760 }),

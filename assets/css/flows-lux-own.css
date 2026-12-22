@@ -216,6 +216,11 @@
   .flows-body[data-lux="1"] .am-t > svg { flex: none; height: 84px; }
   .flows-body[data-lux="1"] .am-t > span { min-height: 0; }
 }
+@media (pointer: coarse) {
+  .flows-body[data-lux="1"] .ow .ui-mod-h .ui-seg-i::after { content: ""; position: absolute; inset: -9px 0; }
+  .flows-body[data-lux="1"] .ow :is(.ow-clear, .pw-more, .st-more)::after { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
+  .flows-body[data-lux="1"] .ow :is(.ow-clear, .pw-more, .st-more) { position: relative; }
+}
 @media (max-width: 767.98px) and (pointer: coarse) {
   .flows-body[data-lux="1"]:is([data-flows-page="now"], [data-flows-page="network"]) > .flows-main { height: auto; }
   .flows-body[data-lux="1"] .px { grid-template-rows: auto auto 470px auto; }
