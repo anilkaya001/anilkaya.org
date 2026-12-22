@@ -6,6 +6,7 @@
   const MINUS = "−";
   const SECTORS = ["Basic Materials", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Energy", "Financial Services", "Healthcare", "Industrials", "Real Estate", "Technology", "Utilities"];
   const HEAVY_SHARE = 0.005;
+  const secSaid = (name) => (UI && window.FlowsUI.lux ? window.FlowsUI.lux.sector(name) : name);
   const CELL_MIN = 9;
   const LABEL_W = 148;
   const WHY = {
@@ -220,6 +221,7 @@
   function barRow(rowEl, s, axis) {
     const bar = rowEl.querySelector(".bar");
     const has = s && s.n > 0 && num(s.dW) !== null;
+    if (rowEl.dataset.s) rowEl.querySelector(".nm").textContent = secSaid(rowEl.dataset.s);
     rowEl.querySelector(".now").textContent = has ? fmtPts(s.wNow).replace(/^/, "") + "%" : DASH;
     rowEl.querySelector(".was").textContent = has ? fmtPts(s.wPrior) + "%" : DASH;
     const chg = rowEl.querySelector(".chg");
@@ -230,8 +232,8 @@
     const reason = !has ? "No compared filer held it." : null;
     rowEl.title = reason || "";
     rowEl.setAttribute("aria-label", has
-      ? s.s + ": weight " + fmtPts(s.wNow) + " percent, was " + fmtPts(s.wPrior) + ", change " + fmtPts(s.dW, true) + " points, breadth " + fmtRatio(s.breadth, 1, true) + ", " + s.n + " filers"
-      : s.s + ": " + DASH + ", no compared filer held it");
+      ? secSaid(s.s) + ": weight " + fmtPts(s.wNow) + " percent, was " + fmtPts(s.wPrior) + ", change " + fmtPts(s.dW, true) + " points, breadth " + fmtRatio(s.breadth, 1, true) + ", " + s.n + " filers"
+      : secSaid(s.s) + ": " + DASH + ", no compared filer held it");
     bar.replaceChildren();
     bar.title = has && num(s.breadth) !== null ? FOOT.breadth : "";
     if (!has) return;
@@ -353,7 +355,7 @@
     S.heatCells = [];
     sectors.forEach((s, ri) => {
       const row = el("div", "pos-hrow", null, { role: "row" });
-      row.append(el("span", "nm", s.s));
+      row.append(el("span", "nm", secSaid(s.s)));
       const cells = el("div", "pos-cells", null);
       cells.style.gridTemplateColumns = "repeat(" + show + ", minmax(0, 1fr))";
       const line = [];
@@ -361,7 +363,7 @@
         const d = s.days[i];
         const t = heatTone(d[1], d[2]);
         const c = el("span", "pos-hc", null, { "data-t": t, role: "gridcell" });
-        c.dataset.say = s.s + ", " + d[0] + ": " + (d[1] === null ? "no row" : d[1] + " buyers, " + d[2] + " sellers"); c.title = c.dataset.say;
+        c.dataset.say = secSaid(s.s) + ", " + d[0] + ": " + (d[1] === null ? "no row" : d[1] + " buyers, " + d[2] + " sellers"); c.title = c.dataset.say;
         cells.append(c);
         line.push(c);
       }
@@ -396,7 +398,7 @@
     for (const s of sectors) {
       const row = el("div", "pos-nrow");
       const net = num(s.net);
-      row.append(el("span", "nm", s.s), el("span", "n", whole(s.buyers)), el("span", "n", whole(s.sellers)),
+      row.append(el("span", "nm", secSaid(s.s)), el("span", "n", whole(s.buyers)), el("span", "n", whole(s.sellers)),
         el("span", "net " + (net === null ? "pos-mut" : tone(net)), net === null ? DASH : shape(net) + " " + fmtNet(net)),
         el("span", "n", whole(s.buyTx + s.sellTx)));
       list.append(row);
@@ -463,7 +465,7 @@
       const v = valueOf(s);
       const tr = el("span", "tr", null);
       if (v !== null && maxOf > 0) { const i = document.createElement("i"); i.style.width = Math.max(1, (v / maxOf) * 100) + "%"; tr.append(i); }
-      row.append(el("span", "nm", s.s), tr, el("span", "n", textOf(s)[0]), el("span", "n pos-mut", textOf(s)[1]));
+      row.append(el("span", "nm", secSaid(s.s)), tr, el("span", "n", textOf(s)[0]), el("span", "n pos-mut", textOf(s)[1]));
       box.append(row);
     }
     return box;
@@ -478,7 +480,7 @@
       const row = el("div", "pos-trow" + (cls ? " " + cls : ""));
       const nm = el("button", "t", r.t, { type: "button", "aria-haspopup": "dialog" });
       nm.addEventListener("click", () => drill(r.t, nm));
-      row.append(nm, el("span", "sc", r.sec || DASH));
+      row.append(nm, el("span", "sc", r.sec ? secSaid(r.sec) : DASH));
       for (const c of cols(r)) row.append(el("span", "n", c));
       box.append(row);
     }
