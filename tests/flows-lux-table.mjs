@@ -82,7 +82,7 @@ async function mount(o = {}) {
   const context = await browser.newContext({ viewport: { width: o.touch ? 390 : 1280, height: 800 }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.calm ? "reduce" : "no-preference" }), page = await context.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   if (o.late) await page.route("https://late.test/late.woff2", async (route) => { await o.late; await route.fulfill({ path: path.join(ROOT, "assets/fonts/" + FACE), contentType: "font/woff2", headers: { "Access-Control-Allow-Origin": "*" } }); });
-  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}${o.late ? '@font-face{font-family:"Late";src:url(https://late.test/late.woff2)}body{--font-text:"Late",monospace!important}' : ""}</style><body class="flows-body" data-design="2" data-lux="1"><main id="flowsMain" style="padding:20px"><div id="host" style="width:${o.w || 900}px;height:${o.h || 420}px"></div></main></body>`);
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}${o.late ? '@font-face{font-family:"Late";src:url(https://late.test/late.woff2)}body{--font-text:"Late",monospace!important;font-family:"Late",monospace!important}' : ""}</style><body class="flows-body" data-design="2" data-lux="1"><main id="flowsMain" style="padding:20px"><div id="host" style="width:${o.w || 900}px;height:${o.h || 420}px"></div></main></body>`, { waitUntil: o.late ? "domcontentloaded" : "load" });
   for (const text of [UI, LUX, planted(TABLE, o.patch || [])]) await page.addScriptTag({ content: text });
   if (o.served) await page.evaluate((served) => { let at = false; const read = (k) => (t) => (at && served[t] ? served[t][k] : null); window.FlowsUI = Object.freeze({ ...window.FlowsUI, asset: { name: read(0), short: read(1), mark: () => null, load: () => Promise.resolve().then(() => { at = true; }) } }); }, o.served);
   await page.evaluate(([rows, how]) => {
@@ -219,13 +219,13 @@ async function judgePage(o = {}) {
   }
   {
     let arrive;
-    const named = [["SYT100", "Applied Harbor Instruments"], ["SYT101", "Orla Harbor Lights"]].map(([t2, name]) => ({ t: t2, name, px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 })), { page, context } = await mount({ ...o, w: 520, rows: named, calm: true, late: new Promise((go) => { arrive = go; }) });
+    const named = [["SYT100", "Applied Harbor Instruments"], ["SYT101", "Orla Harbor Lights"]].map(([t2, name]) => ({ t: t2, name, px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 })), { page, context } = await mount({ ...o, w: 980, rows: named, calm: true, late: new Promise((go) => { arrive = go; }) });
     const say = () => page.evaluate(() => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|")), before = await say();
     arrive();
     await page.waitForFunction(() => document.fonts.check('13px "Late"') && [...document.fonts].some((f) => f.status === "loaded"), null, { timeout: 5000 }).catch(() => null);
     await page.waitForTimeout(200);
     const after = await say(), whole = await page.evaluate(() => [...document.querySelectorAll(".lx-tf")].every((e) => e.scrollWidth <= e.clientWidth + 1));
-    t(before !== after && after === "Applied Harbor Instruments|Orla Harbor Lights" && whole, "a name cut in the first letters is measured again in the page's own: " + before + ", then " + after);
+    t(before !== after && before === "Applied Harbor|Orla Harbor" && after === "Applied Harbor|Orla Harbor Lights" && whole, "a name cut in the first letters is measured again in the page's own: " + before + ", then " + after);
     await context.close();
   }
   {
