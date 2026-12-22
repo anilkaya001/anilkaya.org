@@ -34,7 +34,7 @@ const MIME = Object.freeze({ ".css": "text/css", ".js": "text/javascript", ".jso
 const ORIGIN = "https://site.test";
 
 export const SHARE = "assets/img/og.png";
-export const SHARE_QUIET = ".pill, .topbar__social, .hero__act, .truth, .day, .you__me, .you__grip { display: none !important; }";
+export const SHARE_QUIET = ".pill, .topbar__social, .hero__act, .truth, .day, .you__me, .you__grip { visibility: hidden !important; } .hero__lede { max-width: 336px !important; }";
 
 async function served(page, root, own = "") {
   await page.route("**/*", (route) => {
@@ -42,7 +42,7 @@ async function served(page, root, own = "") {
     if (u.origin !== ORIGIN) return route.fulfill({ status: 404, body: "" });
     if (u.pathname.startsWith("/api/")) return route.fulfill({ contentType: "application/json", body: u.pathname === "/api/markets" ? '{"quotes":[]}' : '{"user":null}' });
     const file = path.join(root, u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname);
-    if (own && u.pathname === "/") return route.fulfill({ contentType: MIME[".html"], body: readFileSync(file, "utf8").replace("</head>", () => `<style>${own}</style></head>`) });
+    if (own && u.pathname === "/") return route.fulfill({ contentType: MIME[".html"], body: readFileSync(file, "utf8").replace("</head>", () => `<style>${own}</style></head>`).replace(/(class="(?:btns hero__act|truth)"[^>]*?) data-cap="[^"]*"/g, "$1") });
     return existsSync(file) ? route.fulfill({ contentType: MIME[path.extname(file)] || "application/octet-stream", path: file }) : route.fulfill({ status: 404, body: "" });
   });
 }
@@ -65,9 +65,10 @@ export function titlesOf(root = ROOT) {
 }
 
 const cardPage = (id, title) => `<!doctype html><html lang="en"><head><link rel="stylesheet" href="/assets/css/site.css"><link rel="stylesheet" href="/assets/css/film.css"><style>
-#still { position: fixed; inset: 0 0 0 34%; }
+#still { position: absolute; inset: 0 0 0 40%; }
 #still .fm-room { aspect-ratio: auto; height: 100%; }
-main { position: fixed; left: var(--page-l); bottom: 34px; width: 330px; }
+#still .fm-still { -webkit-mask-image: linear-gradient(90deg, transparent, black 28px); mask-image: linear-gradient(90deg, transparent, black 28px); }
+main { position: absolute; left: var(--page-l); bottom: 34px; width: 300px; }
 main p { color: var(--label-2); font: 400 17px / 24px var(--font-text); }
 main h1 { margin-top: 6px; font: 400 44px / 48px var(--font-text); letter-spacing: -0.035em; text-wrap: balance; }
 </style><script src="/assets/js/light.js" defer></script></head><body><header class="topbar"><a class="topbar__brand" href="/" aria-label="Anıl Kaya">&#949;</a></header><div id="still"></div><main><p>Econometrics Lab</p><h1>${title}</h1></main><script defer src="/draw.js"></script></body></html>`;

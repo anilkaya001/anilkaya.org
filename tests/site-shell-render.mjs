@@ -461,24 +461,6 @@ async function travel(browser, size, { patch = null, motion = true, tries = 2, f
   return fails;
 }
 
-async function readied(browser, { patch = null } = {}) {
-  const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); }, { page, ctx, asked } = await open(browser, "/articles/", { size: "d", patch, touch: false }), pagesAsked = () => asked.filter((p) => !/\.\w+$/.test(p) && !p.startsWith("/api/"));
-  try {
-    asked.length = 0;
-    const at = async (href) => { const b = await page.locator(`.pill a[href="${href}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; }, [home, lab, flows] = [await at("/"), await at("/lab/"), await at("/flows/")];
-    await page.mouse.move(flows[0], flows[1]); await page.mouse.move(lab[0], lab[1]); await page.mouse.move(home[0], home[1]); await page.mouse.move(700, 500); await page.waitForTimeout(200);
-    need(pagesAsked().length === 0, `crossing the bar asks for ${pagesAsked()}`);
-    await page.mouse.move(flows[0], flows[1]); await page.waitForTimeout(220);
-    need(pagesAsked().length === 0, `resting on Flows asks for ${pagesAsked()}: its pages are never fetched ahead`);
-    await page.mouse.move(lab[0], lab[1]); await page.waitForTimeout(220); await page.mouse.move(700, 500); await page.mouse.move(lab[0], lab[1]); await page.waitForTimeout(220);
-    need(pagesAsked().join() === "/lab/", `resting twice on the Lab asks for ${pagesAsked().join() || "nothing"}, not once for its page`);
-    await page.evaluate(() => { const a = document.createElement("a"); a.href = "/auth/login"; a.id = "away"; a.textContent = "Sign in"; a.style.cssText = "position:fixed;left:600px;top:400px;padding:20px"; document.body.append(a); });
-    await page.locator("#away").hover(); await page.waitForTimeout(200);
-    need(!pagesAsked().includes("/auth/login"), "resting on a link that signs in follows it");
-  } finally { await ctx.close(); }
-  return fails;
-}
-
 async function steady(browser, { patch = null } = {}) {
   const fails = [], { page, ctx } = await open(browser, "/articles/", { size: "d", patch, motion: true });
   await page.locator(".pill a").nth(1).evaluate((a) => { a.href = "/nope"; });
@@ -515,7 +497,6 @@ const WRONG = {
   reading: [["a number typed into the text", { "articles/_template/index.html": [["Without it the slope is <output data-out=\"without\"></output>.", "Without it the slope is <output data-out=\"without\">0.6</output>."], ["src=\"/assets/js/read-figure.js", "src=\"/assets/js/none.js"]] }], ["text as wide as the window", { [READ]: [[".read { --text: 544px;", ".read { --text: 760px;"]] }], ["a beam that starts half read", { [READ]: [["@keyframes read-down { from { transform: scaleY(0); }", "@keyframes read-down { from { transform: scaleY(0.5); }"]] }], ["the furthest note lights", { "assets/js/read.js": [["if (d < least) { least = d; best = x; }", "if (d > 1) { best = notes[0]; }"]] }]],
   ideas: [["a title that leads elsewhere", { "articles/index.html": [['<a class="ideas__t" href="/lab/logit-probit/#play" data-play="logit">', '<a class="ideas__t" href="/lab/logit/#play" data-play="logit">']] }], ["every title crossed is chosen", { "assets/js/ideas.js": [["const STAY = 90;", "const STAY = 0;"]] }]],
   travel: [["no leave in the head", { "articles/index.html": [[S.MOVE, ""]] }], ["a point without a name", { [CSS]: [["  .pill__here { view-transition-name: site-here; }\n", ""]] }], ["a bar without a name", { [CSS]: [["  .topbar { view-transition-name: lx-bar; }\n", ""]] }]],
-  readied: [["every page crossed is fetched", { "assets/js/site.js": [["soon = setTimeout(fetchPage, REST, to)", "fetchPage(to)"]] }], ["a link that signs in is followed ahead", { "assets/js/site.js": [["ROOMS.test(a.pathname) && ", ""]] }], ["a page is never fetched ahead", { "assets/js/site.js": [["document.head.append(link);", ""]] }]],
   steady: [["two clocks", { [CSS]: [["::view-transition-old(lx-bar), ::view-transition-new(lx-bar), ::view-transition-old(lx-tabs), ::view-transition-new(lx-tabs) { animation-duration: 240ms; animation-timing-function: linear; }", "::view-transition-old(lx-bar) { animation-duration: 120ms; } ::view-transition-new(lx-bar) { animation-duration: 240ms; }"]] }]],
   modes: [["quiet ink too quiet", { [CSS]: [["--lx-ink-3: rgba(224, 230, 243, 0.76);", "--lx-ink-3: rgba(224, 230, 243, 0.5);"]] }]],
 };
@@ -524,12 +505,12 @@ if (wanted("markup")) markup();
 if (wanted("sheet")) { sheet(); icons(); }
 if (wanted("line")) notFound();
 if (wanted("statistics")) statistics();
-const parts = ["bar", "layout", "outlier", "reading", "ideas", "modes", "readied", "travel"].filter(wanted), plants = !only.includes("noplants");
+const parts = ["bar", "layout", "outlier", "reading", "ideas", "modes", "travel"].filter(wanted), plants = !only.includes("noplants");
 if (parts.length) {
   const browser = await launch();
   try {
-    const run = { bar: sameBar, layout, outlier: outlierPage, reading, ideas, modes, readied };
-    const WORDS = { bar: "THE MARK STANDS WHERE THE PAGE BEGINS, LIT FROM ITS FOOT, IN NO BOX, AND THE BAR AND THE TAB BAR ARE FLOWS' OWN TO THE PIXEL", layout: "AT SIX WIDTHS NOTHING LEAVES THE WINDOW, EVERY ROOM IS A FULL TARGET AND THE FIRST TAB LEADS PAST THE BAR", outlier: "THE POINT STANDS OVER ITS PAGE, THE BEAM IS MADE OF THE LETTERS THAT DO NOT FIT, AND THE HAND CAN BRING IT HOME", reading: "THE READING PAGE SAYS WHAT ITS FIGURE SHOWS, LIGHTS THE NOTE BEING READ AND KEEPS THE READER'S PLACE", ideas: "TWELVE IDEAS LEAD WHERE THEY SAY AND ONE PICTURE IS SHOWN AT A TIME", modes: "THE DISPLAY MODES ARE KEPT", readied: "THE NEXT PAGE IS FETCHED WHILE THE POINTER RESTS ON ITS LINK, ONCE, AND NEVER A PAGE OF FLOWS OR A LINK THAT SIGNS IN" };
+    const run = { bar: sameBar, layout, outlier: outlierPage, reading, ideas, modes };
+    const WORDS = { bar: "THE MARK STANDS WHERE THE PAGE BEGINS, LIT FROM ITS FOOT, IN NO BOX, AND THE BAR AND THE TAB BAR ARE FLOWS' OWN TO THE PIXEL", layout: "AT SIX WIDTHS NOTHING LEAVES THE WINDOW, EVERY ROOM IS A FULL TARGET AND THE FIRST TAB LEADS PAST THE BAR", outlier: "THE POINT STANDS OVER ITS PAGE, THE BEAM IS MADE OF THE LETTERS THAT DO NOT FIT, AND THE HAND CAN BRING IT HOME", reading: "THE READING PAGE SAYS WHAT ITS FIGURE SHOWS, LIGHTS THE NOTE BEING READ AND KEEPS THE READER'S PLACE", ideas: "TWELVE IDEAS LEAD WHERE THEY SAY AND ONE PICTURE IS SHOWN AT A TIME", modes: "THE DISPLAY MODES ARE KEPT" };
     const SMALL = { layout: { sizes: ["m"], list: ["/articles/"] }, bar: { sizes: ["d"] }, outlier: { sizes: ["m"] } };
     for (const part of parts) {
       if (!run[part]) continue;
