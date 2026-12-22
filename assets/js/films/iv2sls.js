@@ -56,7 +56,7 @@
   const dot = (box) => (box.small ? 2.1 : 2.8);
 
   const hidden = {
-    id: "hidden", kind: "What a year of school seems to pay", enter: 1500, hold: 10400, after: 2300,
+    id: "hidden", kind: "A year of school seems to pay", enter: 1500, hold: 10400, after: 2300,
     drive: { grow: [[1500, 0], [2700, 1]], shown: [[4600, 0], [6000, 1]], tie: [[0, GAMMA]] },
     at(s) { s.b = TRUE_B + s.tie * s.bias + s.drift; s.my = math.mean(s.y) + (s.tie - GAMMA) * math.mean(s.u); },
     figure: (s) => ({ text: signed(s.b, 2), tone: s.shown > 0.5 && s.b - TRUE_B > 0.06 ? "amber" : "" }),
@@ -96,7 +96,8 @@
   };
 
   function stacks(s, box, value, lo, hi) {
-    const phone = box.phone, bins = phone ? 26 : 24, H = box.h / bins, col = new Uint16Array(N), row = new Uint16Array(N), full = new Map();
+    const tight = box.phone || box.small, bins = box.phone ? 26 : 24, H = box.h / bins, col = new Uint16Array(N), row = new Uint16Array(N),
+      full = new Map();
     let most = 1;
     for (let i = 0; i < N; i++) {
       const b = clamp(Math.floor((value[i] - lo) / (hi - lo) * bins), 0, bins - 1), key = b + (s.z[i] ? 1000 : 0), q = full.get(key) || 0;
@@ -105,7 +106,7 @@
       full.set(key, q + 1);
       most = Math.max(most, q + 1);
     }
-    const W = Math.min(H * 1.25, box.w * 0.44 / most), X0 = [box.x + box.w * (phone ? 0.222 : 0.27), box.x + box.w * (phone ? 0.778 : 0.73)],
+    const W = Math.min(H * 1.25, box.w * 0.44 / (most + 2)), X0 = [box.x + box.w * (tight ? 0.222 : 0.27), box.x + box.w * (tight ? 0.778 : 0.73)],
       half = (most / 2 + 1) * W;
     return { X0, W, H, most, half, x: (i) => X0[s.z[i]] + (row[i] % 2 ? -1 : 1) * Math.ceil(row[i] / 2) * W, y: (v) => box.y + box.h - (v - lo) / (hi - lo) * box.h, bin: (i) => box.y + box.h - (col[i] + 0.5) * H };
   }
@@ -141,7 +142,7 @@
     drive: { jump: [[1300, 0], [2600, 1]] },
     figure: (s) => `${signed(s.g.dx, 1)} years`,
     say: (s) => `The first stage: winners stay ${fixed(s.g.dx, 1)} years longer, by luck alone.`,
-    note: (s) => `First-stage F is ${fixed(s.F)}. Above about 10 an instrument is called strong.`,
+    note: (s) => `First-stage F is ${fixed(s.F)}. The rule of thumb asks for more than 10.`,
     draw(p, s, box) {
       const g = stacks(s, box, s.x, s.x0, s.x1), o = { r: Math.min(g.W, g.H) * 0.34 / p.z, k: 0.5 }, A = g.X0[0] + g.half, B = g.X0[1] - g.half,
         y0 = g.y(s.g.x0), y1 = g.y(s.g.x1);
@@ -152,7 +153,7 @@
       p.hairline(g.X0[0] - g.half, box.y + box.h, A, box.y + box.h, { k: 0.2 }).beam(g.X0[0] - g.half, y0, A, y0, { w: 1.1, k: 0.85, tone: "ice" });
       p.hairline(B, box.y + box.h, g.X0[1] + g.half, box.y + box.h, { k: 0.2 }).beam(B, y1, g.X0[1] + g.half, y1, { w: 1.1, k: 0.85, tone: "ice" });
       p.as("jump", { from: "level" }).dash(A, y0, mix(A, B, s.jump), y0, { k: 0.45 * s.jump })
-        .beam(B, y0, B, mix(y0, y1, s.jump), { w: 1.6, k: s.jump, tone: "white" });
+        .beam(B, y0, B, mix(y0, y1, s.jump), { w: 1.6, k: s.jump, glow: 0.45 * s.jump, tone: "white" });
       if (s.jump > 0.95) p.label("jump", B - 12, box.small ? y1 + 8 : (y0 + y1) / 2, signed(s.g.dx, 1) + " years", { align: "r", mid: true, fig: true });
       p.label("lost", g.X0[0], box.foot, "lost the lottery", { align: "c", hot: true })
         .label("won", g.X0[1], box.foot, "won it", { align: "c", hot: true });
@@ -161,7 +162,7 @@
   };
 
   const second = {
-    id: "second", kind: "What a year of school pays", enter: 1300, hold: 11000, after: 900,
+    id: "second", kind: "A year of school pays", enter: 1300, hold: 11000, after: 900,
     drive: { fold: [[1500, 0], [5400, 1]] },
     at(s) { const l = (1 - s.fold) ** 2; s.b = (s.g.bxy + l * s.g.wxy) / (s.g.bxx + l * s.g.wxx); },
     figure: (s) => ({ text: s.fold > 0.995 ? `${signed(s.iv, 2)} \u00b1 ${fixed(1.96 * s.seIv, 2)}` : signed(s.b, 2), tone: s.fold < 0.4 ? "amber" : "" }),
@@ -229,7 +230,7 @@
     say: (s) => (s.pi > 1.6 ? "With a strong lottery, a thousand estimates gather around the truth." : s.pi > 0.8 ? "Weaken the lottery, and the same recipe begins to stray." : "Weaken the lottery and the estimates spread, and lean toward the line that lied."),
     note: (s) => `First-stage F in our sample: ${fixed(s.nowF, 1)}. Outside the frame: ${fixed(s.outside)} of ${fixed(REPS)}.`,
     draw(p, s, box) {
-      const g = spread(s, box), phone = box.phone, small = box.small,
+      const g = spread(s, box), phone = box.phone, small = box.small, near = !phone && (small || !box.words),
         o = { r: Math.min(g.pw, Math.max(3, g.dy)) * 0.34 / p.z, core: 0.6, glow: 0.01, heat: 0, tone: "ice" };
       p.as("axis").hairline(box.x, g.base + 1, box.x + box.w, g.base + 1, { k: 0.2 });
       let own = 0;
@@ -253,8 +254,9 @@
       p.as("then", { from: null });
       for (let i = 0; i < 130; i++) p.mark(then[i][0], then[i][1], then[i + 1][0], then[i + 1][1], 0.7 * p.z, was[i] > tall * 0.004 ? 0.42 * gone : 0, 0, 0, TONE.white, 0);
       if (gone > 0.9) p.label("then", g.X(TRUE_B + 1.3 * TIGHT) + 8, g.base - Math.min(box.h, 0.43 * tall * REPS * g.pw / g.ppu * g.dy), small ? "strong" : "with a strong lottery", {});
+      const crown = Math.max(g.base - box.h * 0.6, phone ? g.inset.y + g.inset.h + 30 : 0);
       p.as("stand", { from: null }).dash(g.X(TRUE_B), g.base, g.X(TRUE_B), box.y + 2, { k: 0.5 })
-        .dash(g.X(s.lie), g.base, g.X(s.lie), g.base - box.h * 0.6, { k: 0.55, tone: "amber" });
+        .dash(g.X(s.lie), g.base, g.X(s.lie), crown, { k: 0.55, tone: "amber" });
       p.beam(g.X(s.median), g.base, g.X(s.median), g.base - box.h * 0.16, { w: 1.1, k: 0.85, tone: "white" });
       p.me(mx, my, { r: Math.max(o.r * 1.3, 3) });
       const q = g.inset, a = q.x + q.w * 0.22, b = q.x + q.w * 0.68, l = q.w * 0.15;
@@ -264,7 +266,7 @@
       p.label("lost", a, q.y + q.h + 6, "lost", { align: "c" }).label("won", b, q.y + q.h + 6, "won", { align: "c" })
         .label("years", q.x + q.w, g.lift(s.pi) - (small ? 20 : 12), signed(s.pi, 1) + " years", { align: "r", up: true, hot: true });
       p.label("truth", g.X(TRUE_B), box.foot, "truth " + signed(TRUE_B, 2), { align: small ? "r" : "c", hot: true })
-        .label("lie", g.X(s.lie) + 6, g.base - box.h * 0.6, small ? "plain line" : "where the plain line goes", { up: false, tone: "amber" });
+        .label("lie", g.X(s.lie) + (near ? -6 : 6), crown, small || near ? "plain line" : "where the plain line goes", { align: near ? "r" : "l", tone: "amber" });
       for (const v of small ? [-0.5, 1, 1.5] : [-0.5, 0, 0.5, 1, 1.5]) p.label("t" + v, g.X(v), box.foot, fixed(v, 1), { align: "c" });
     },
     touch: {
