@@ -67,6 +67,7 @@ const LEVEL_NEXT = wordSet("above below over under at past hits touches reaches 
 const VERDICT = wordSet("rich cheap expensive dear overpriced underpriced volatile overvalued undervalued");
 const SPOKEN = wordSet("hood snow shop app ant iot wolf wen cat"), SPOKEN_FIRST = wordSet("hood snow shop app ant iot wolf wen cat cost gap snap cake deck team box lite fig de se es el");
 const SPOKEN_AFTER = /^(?:on|for|of|in|about|vs|versus|compare|and|or|with|to|buy|sell|own|is|does|did|has|will)$/, SPOKEN_BEFORE = /^(?:and|or|vs|versus|today|yesterday|tomorrow|this|last|now)$/;
+const WEIGHED = /^(?:cheaper|richer|bigger|larger|smaller|higher|lower|more|less|first|sooner)$/;
 const onlyLetters = (raw) => raw.replace(/[^\p{L}]/gu, "");
 
 function slotted(w, p, n, sure) {
@@ -130,14 +131,14 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
     if (t && !common && (table.size > 0 || t === subject || FUNDS.has(t))) claim(t, p, 1);
     else if (t && shouted && n === 1) claim(t, p, 1);
   });
-  const sure = (i) => hits.some((h) => i >= h.i && i < h.j);
+  const sure = (i) => hits.some((h) => i >= h.i && i < h.j), ticks = (i) => i >= 0 && /^[a-z]{2,5}$/.test(w[i] || "") && !NEVER.has(w[i]) && !ORDERS.has(w[i]) && !NOT_TICKERS.has(w[i].toUpperCase()) && table.at.has(w[i].toUpperCase()), over = (i) => i === n || WEIGHED.test(w[i]), either = (p) => ticks(p) && (w[p + 1] === "or" && over(p + 3) && ticks(p + 2) || w[p - 1] === "or" && p > 1 && over(p + 1) && (ticks(p - 2) || sure(p - 2)));
   for (let p = 0; p < n; p++) {
     if (used.has(p) || taken(p) || alien[p] || NEVER.has(w[p]) || NOT_A_NAME.has(w[p]) || w[p].length < 3 && !SPOKEN_FIRST.has(w[p]) || n === 1 && TAGGED.has(w[p])) continue;
     if (w[p] === "delta" && !VERB_NEXT.has(w[p + 1] || "") && (/^(?:whats|explain|define)$/.test(w[p - 1] || "") || w[p - 2] === "what" && /^(?:is|are|does)$/.test(w[p - 1]))) continue;
     const said = toks[p].cap && p > 0 && !titled && !shouted, own = table.first.get(w[p]) || [], more = said ? table.inside.get(w[p]) || [] : [], up = w[p].toUpperCase();
     const slot = slotted(w, p, 1, sure);
     const firm = p === 0 && LEVEL_NEXT.has(w[1] || "") && /^\$?\d/.test(w[2] || "") || p === 0 && /^(?:vs|versus)$/.test(w[1] || "") || p > 0 && p === n - 1 && /^(?:vs|versus)$/.test(w[p - 1]);
-    const spoken = SPOKEN.has(w[p]) && (slot || SPOKEN_AFTER.test(w[p - 1] || "") || p === 0 && (VERB_NEXT.has(w[1] || "") || SPOKEN_BEFORE.test(w[1] || "") || /^\$?\d/.test(w[1] || ""))) || SPOKEN_FIRST.has(w[p]) && (p === 0 && TOPIC_NEXT.has(w[1] || "") || /^(?:compare|vs|versus)$/.test(w[p - 1] || "") || /^(?:vs|versus)$/.test(w[p + 1] || ""));
+    const spoken = either(p) || table.at.has(up) && (SPOKEN.has(w[p]) && (slot || SPOKEN_AFTER.test(w[p - 1] || "") || p === 0 && (VERB_NEXT.has(w[1] || "") || SPOKEN_BEFORE.test(w[1] || "") || /^\$?\d/.test(w[1] || ""))) || SPOKEN_FIRST.has(w[p]) && (p === 0 && TOPIC_NEXT.has(w[1] || "") || /^(?:compare|vs|versus)$/.test(w[p - 1] || "") || /^(?:vs|versus)$/.test(w[p + 1] || "")));
     if (!said && !slot && !firm && !spoken) continue;
     const alone = p === 0 && n === 1 || p === 2 && w[0] === "how" && /^(?:is|are|was|did|does)$/.test(w[1]) || p === 1 && w[0] === "hows", t = (alone || firm || spoken) && COMMON.has(w[p]) && !NOT_TICKERS.has(up) ? covered(up) : null, list = own.length ? runOf(own, w, p) : more.length ? more.map((c) => ({ t: c.t })) : [];
     if (t && table.at.has(t)) claim(t, p, 1, { word: w[p], nm: named(t), rivals: list.map((x) => x.t).filter((x) => x !== t).slice(0, CAP.rivals) });

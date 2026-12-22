@@ -91,9 +91,10 @@ function pairsSaid(names, pairs, relations) {
 }
 
 function rowSaid(names, r, { quotes, one, old }) {
-  const all = names.map((t, i) => [t, r.v[i]]).filter((x) => x[1] !== null), gone = names.filter((_, i) => r.v[i] === null), m = MEASURES[r.key], shown = (v) => said(r.unit, v, r), lost = gone.length ? "No " + (m.line || m.label) + " of " + listed(gone) + " is stored." : "";
+  const all = names.map((t, i) => [t, r.v[i], quotes[i]]).filter((x) => x[1] !== null), gone = names.filter((_, i) => r.v[i] === null), m = MEASURES[r.key], shown = (v) => said(r.unit, v, r), lost = gone.length ? "No " + (m.line || m.label) + " of " + listed(gone) + " is stored." : "";
   if (all.length < 2) return lost;
   all.sort((a, b) => b[1] - a[1]);
+  if (r.key === "chg" && !one) return all.slice(0, 3).map((x, i) => x[0] + (i ? " " : " moved ") + shown(x[1]) + (x[2].running ? " today" : " on " + shortDay(x[2].session))).join(", ") + "." + (lost ? " " + lost : "");
   if (r.key === "chg") return (one ? (quotes[0].running ? "So far today " : "On " + shortDay(quotes[0].session) + " ") : "") + all[0][0] + (one && quotes[0].live ? " is " : " moved ") + shown(all[0][1]) + ", " + all.slice(1, 3).map((x) => x[0] + " " + shown(x[1])).join(", ") + "." + (lost ? " " + lost : "");
   return levelsSaid(all, old, m.line || m.label, shown) + (lost ? " " + lost : "");
 }

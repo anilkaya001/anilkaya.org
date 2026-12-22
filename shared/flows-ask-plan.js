@@ -28,7 +28,7 @@ const each = (q) => (q.topic === "report" ? q.names.map((n) => ({ name: "reports
 const LEAD = {
   odds: (q) => [{ name: "odds", ticker: tickerOf(q), ...levelOf(q), ...whenOf(q) }],
   contract: (q) => [{ name: "contract", ticker: tickerOf(q), right: q.right, strike: q.strike, ...(q.greek ? { greek: q.greek } : {}), ...(q.judged ? { judge: true } : {}), ...(q.end ? { end: q.end } : {}), ...whenOf(q) }],
-  move: (q) => [{ name: "move", ticker: tickerOf(q), ...(q.report ? { report: true } : { sessions: q.h }) }],
+  move: (q) => [{ name: "move", ticker: tickerOf(q), ...(q.report ? { report: true, ...(q.past ? { past: q.past } : {}) } : { sessions: q.h }) }],
   vol: (q) => [{ name: "vol", ticker: tickerOf(q), ...(VOL_LEAD(q) ? { lead: VOL_LEAD(q) } : {}) }],
   smile: (q) => [{ name: "smile", ticker: tickerOf(q), ...(q.iv ? { level: true } : {}), ...whenOf(q) }],
   gamma: (q) => [{ name: "gamma", ticker: tickerOf(q), ...(q.level ? { level: q.level } : {}) }],

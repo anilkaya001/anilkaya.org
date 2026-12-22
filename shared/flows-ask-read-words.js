@@ -43,7 +43,7 @@ export const LEXICON = Object.freeze([
   E("measure", "rv20", "realised|realized|realised vol|realized vol|realised volatility|realized volatility|rv|historical volatility|historical vol|hv"),
   E("measure", "ts", "term structure|term slope|inverted|backwardated|backwardation|contango"),
   E("measure", "si", "short interest|short squeeze|short squeezes|squeeze candidates|short squeeze candidates|short float|squeeze|squeezes|shorts|shorted|most shorted|heavily shorted|si|shorts outstanding|days to cover"),
-  E("measure", "ins3m", "insider|insiders|insider buying|insiders buying|insider net buying|insider selling|insiders selling|insider trades|insider activity|insider sellers|insider sales|insider buyers|insider buys"),
+  E("measure", "ins3m", "insider|insiders|insider buying|insiders buying|insider net buying|insider selling|insiders selling|insiders dumping|insiders unloading|insider trades|insider activity|insider sellers|insider sales|insider buyers|insider buys"),
   E("measure", "rvol", "relative volume|rel vol|rvol|unusual volume|volume|trading volume"),
   E("measure", "rsi", "rsi|relative strength|relative strength index|overbought|oversold"),
   E("measure", "mcap", "market cap|market caps|market value|market capitalisation|market capitalization|mcap|companies by size|by size|size of company"),

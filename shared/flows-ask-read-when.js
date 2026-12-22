@@ -136,11 +136,11 @@ export function whensIn(toks, today, taken = () => false) {
   return out.sort((a, b) => a.i - b.i);
 }
 
-export const whenSaid = (when, { bare = false } = {}) => {
+export const whenSaid = (when, { bare = false, day = "by" } = {}) => {
   if (!when) return "";
   if (bare || when.kind === "today" || when.how === null && !/^(?:day|month|quarter|year)$/.test(when.kind) || when.past) return when.text;
   if (/^(?:tomorrow|yesterday|this |next |last )/.test(when.text)) return when.text;
-  return (when.how || (when.kind === "day" ? "by" : "in")) + " " + when.text;
+  return (when.how || (when.kind === "day" ? day : "in")) + " " + when.text;
 };
 
 export function soFar(when, today) {

@@ -129,6 +129,11 @@ function battery(T, deck = DECK, C = CHANCE) {
     check(mid.exp === "2027-01-06" && mid.p > Math.min(lo, hi) && mid.p < Math.max(lo, hi) && mid.note === "No option expires that day; it is read between Dec 18 and Jan 15.", "A DAY BETWEEN TWO EXPIRIES IS JOINED, AND SAID SO (" + mid.note + ")");
     const shut = view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2026-12-25") }, closed);
     check(shut.exp === "2026-12-24" && shut.note === "The exchange is closed on Dec 25; this is Dec 24.", "A DAY THE EXCHANGE IS CLOSED IS SAID SO, and the session before it is read (" + shut.exp + ", " + shut.note + ")");
+    const eve7 = "2027-01-16", weekend = view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole(eve7) }, closed), held7 = view({ name: "contract", ticker: A, right: "C", strike: 230, when: whole(eve7) }, closed);
+    check(weekend.exp === EXP && near(weekend.p, at(230), 5e-5) && weekend.note === "The exchange is closed on Jan 16; this is Jan 15.", "A CLOSED DAY AFTER AN EXPIRY IS THAT EXPIRY, never a refusal that names it (" + (weekend.note || weekend.silence) + ")");
+    const bent = view({ name: "smile", ticker: A, when: whole(eve7) }, closed);
+    check(![weekend.note, ...(weekend.more || [])].some((x) => /^No option expires/.test(x || "")) && bent.exp === EXP && !bent.silence, "AND NOTHING SAYS THAT NO CURVE IS STORED FOR IT (" + (bent.silence || [weekend.note, ...(weekend.more || [])].join(" / ")) + ")");
+    check(held7.title === "SYA101 Jan 15 230 call" && held7.note === "The exchange is closed on Jan 16; this is Jan 15.", "AND ITS CONTRACT IS READ FOR THE SAME DAY (" + (held7.note || held7.silence) + ")");
     const stale = view({ name: "odds", ticker: A, price: 230, dir: "above" }, { ...closed, now: NOW, today: TODAY, strips: null });
     check(stale.live === false && stale.session === DAY && /^Options priced .* Jan 15\. That was on Dec 7\.$/.test(stale.line), "WITH NO PRICE SINCE THE LAST READ THE CHANCE IS THAT DAY'S, and says so (" + stale.line + ")");
     const past = view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2028-01-21") }, closed).silence;
@@ -147,6 +152,15 @@ function battery(T, deck = DECK, C = CHANCE) {
     check(a.exp === b.exp && a.exp !== EXP, "a curve the gate withholds is read by neither");
     const old = world(card, { strips: { ...strips, session: "2026-12-10" }, now: Date.parse("2026-12-10T16:05:00Z"), today: "2026-12-10" });
     check(/sessions behind the price/.test(view({ name: "odds", ticker: A, price: 230, dir: "above" }, old).silence), "curves two sessions behind are not read, as on the chart");
+  });
+
+  step("the middle", () => {
+    check(/do not reach across the middle 95%\.$/.test(view({ name: "odds", ticker: A, central: 0.95, when: whole(EXP) }, closed).silence || ""), "a middle the quotes do not reach is refused, never drawn past them");
+    for (const share7 of [0.5, 0.68, 0.8]) {
+      const v = view({ name: "odds", ticker: A, central: share7, when: whole(EXP) }, closed), m = /^Options place (?:about )?(\d+)% of SYA101's Jan 15 finishes between ([\d.]+) and ([\d.]+)\.$/.exec(v.line || "") || [], lo = Number(m[2]), hi = Number(m[3]);
+      check(Number(m[1]) === Math.round(100 * share7) && near(at(lo) - at(hi), share7, 2e-3) && near(1 - at(lo), (1 - share7) / 2, 1.5e-3) && near(at(hi), (1 - share7) / 2, 1.5e-3), "THE MIDDLE OF A LAW HOLDS ITS SHARE, with as much left on either side (" + (v.line || v.silence) + ")");
+      check(near(v.p, share7, 2e-3) && v.exp === EXP && v.marks.length === 2, "and its picture is that range (" + v.p + ")");
+    }
   });
 
   step("fit", () => {
@@ -209,6 +223,9 @@ function battery(T, deck = DECK, C = CHANCE) {
     check(asked({ greek: "iv" }) === "SYA101 Jan 15 230 call: an implied volatility of " + (100 * own).toFixed(1) + "% on Dec 7. The curve read " + (100 * vol).toFixed(1) + "%.", "and asked for its volatility, the quote's own beside the curve's (" + asked({ greek: "iv" }) + ")");
     const put = run({ name: "contract", ticker: A, right: "P", strike: 200, when: whole(EXP) }, closed).views[0];
     check(near(put.p, 1 - at(200), 5e-5) && / below 200 /.test(put.line) && put.even < 200, "a put finishes below (" + put.line + ")");
+    const kinked = W.card(); kinked.engine.expiries[2].smile.params.sigma = 1e-4; kinked.engine.expiries[2].smile.dk = 0.2;
+    const curveless = { ...closed, cards: new Map([[A, { card: kinked, cardX: W.cardX() }]]) }, no7 = view({ name: "contract", ticker: A, right: "C", strike: 230, when: whole(EXP), greek: "delta" }, curveless);
+    check(/^No delta is stored for the SYA101 Jan 15 230 call\. No sound curve /.test(no7.line || ""), "A GREEK THAT IS NOT HELD IS SAID TO BE MISSING, not answered with the quote (" + (no7.line || no7.silence) + ")");
     check(/No 231 call .* nearest are 230 and 235\./.test(view({ name: "contract", ticker: A, right: "C", strike: 231, when: whole(EXP) }, closed).silence), "a strike that is not listed names the two beside it");
     check(/No option of SYA101 is stored for Jan 13/.test(view({ name: "contract", ticker: A, right: "C", strike: 230, when: whole("2027-01-13") }, closed).silence), "and a day that is not listed is said so");
     const plain = run({ name: "contract", ticker: A, right: "C", strike: 230 }, closed).views[0].exp, books = [...new Set(closed.quotes.get(A).q.map((q) => "20" + q[0].slice(3, 5) + "-" + q[0].slice(5, 7) + "-" + q[0].slice(7, 9)))].sort(), other = books.filter((d) => d !== plain && d >= closed.today).sort((a, b) => Math.abs(Date.parse(a) - Date.parse(plain)) - Math.abs(Date.parse(b) - Date.parse(plain)))[0], osi = (d) => "SYA" + d.slice(2).replace(/-/g, "") + "C00231000", odd = { ...closed.quotes.get(A), q: closed.quotes.get(A).q.concat([[osi(other), 5, 5.1], [osi("2026-11-20"), 1, 1.1]]) };
@@ -266,6 +283,10 @@ assert.deepEqual(battery(await loadAsk("shared/flows-ask-chance.js", []), FEW), 
 
 const CH = "shared/flows-ask-chance.js", N = "shared/flows-ask-names.js", K = "shared/flows-ask-kit.js", X = "shared/flows-ask-contract.js";
 const PLANTS = [
+  ["a closed day refused beside its own expiry", CH, [["if (own) return found(own);", ""]]],
+  ["the middle with one tail", CH, [["(1 - share) / 2", "(1 - share)"]]],
+  ["a missing greek answered with the quote", X, [["Object.hasOwn(GREEK, greek || \"\") && !g ? \"No \"", "false ? \"No \""]]],
+  ["a contract of a closed day not said to be another's", X, [["shut ? \"The exchange is closed on \"", "false ? \"The exchange is closed on \""]]],
   ["the price of today on the curve of the last close", CH, [["now: here });", "now: null });"]]],
   ["the last close kept once the price is live", N, [["if (s && s.session && (!day || s.session > day)) return", "if (s && s.session && s.session === \"\") return"]]],
   ["an expiry of its own beside the chart's", CH, [["const h = horizonOf(model, null); return", "const h = datesOf(model)[0]; return"]]],

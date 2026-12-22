@@ -1,5 +1,5 @@
 import { FORECAST_ALT, MODAL_ALT, guardText } from "./flows-ask.js";
-import { placesOf } from "./flows-ask-kit.js";
+import { placesOf, shortDay } from "./flows-ask-kit.js";
 
 export const SAY = Object.freeze({ sentences: 2, words: 14, asked: 12, chars: 420, shown: 14, maxTokens: 200, temperature: 0.2 });
 
@@ -30,9 +30,38 @@ const GROUP_OF = new Map(LOOK.flatMap(([group, sides]) => Object.keys(sides).map
 const RISING = words("above|up|rich|long|high|more");
 const unitOf = (said) => (/%$/.test(said) ? "%" : /^[\u2212+-]?\$/.test(said) ? "$" : /\u00d7$/.test(said) ? "x" : /points$/.test(said) ? "pts" : /^[\u2212+-]?[\d,.]+$/.test(said) ? "n" : "t");
 
+const FREE = words("the|a|an|of|in|on|at|for|from|to|by|its|it|their|this|that|these|those|is|are|was|were|has|have|had|stand|stands|stood|per|own|where|which|here|there|given|listed|shows|reads");
+const OWN = Object.freeze([
+  [/^(?:iv\d+(?:\.now)?|atm)$/, "imply|implies|implied|volatility|vol|option|options|year|measures"], [/^(?:rv|rv20)$/, "realised|realized|volatility|vol|last|session|sessions"], [/^(?:ivp|ivrank)$/, "percentile|place|year|volatility|vol|implied|option|options|measures"],
+  [/^odds/, "option|options|market|imply|implies|implied|put|puts|give|gives|chance|odds|finish|finishes|finishing|price|level"], [/^touch$/, "option|options|market|imply|implies|implied|put|puts|give|gives|chance|odds|touch|touches|touching|price|level|way"],
+  [/^px$/, "price|trades|trade"], [/^(?:call|put|pain|flip)$/, "level|levels"], [/^(?:day|span|report\.day)$/, "change|changed|move|moved|day|session"], [/^gex/, "dealer|dealers|gamma|hold|book|move|feed|convention"],
+  [/^tide(?:\.now)?$/, "tide|market|premium|net|call|put"], [/^tide/, "tide|market"], [/^sector/, "sector|sectors|premium|net|option|options"], [/^(?:flagged|window|flow)/, "premium|flagged|window|windows|hold|holds"], [/^move/, "option|options|imply|implies|implied|price|move|moves|deviation|report|reports|session|sessions"],
+  [/^report$/, "report|reports|next|date|dated|earnings"], [/^beta/, "beta|market"], [/^si$/, "short|interest|float"], [/^(?:asked|even)/, "strike|level|price|breakeven"], [/^word$/, "volatility|vol|option|options"],
+]);
+const HEADS = Object.freeze([
+  [/^(?:iv\d+(?:\.now)?|atm)$/, /^(?:impl\w+|volatility|vol|rich\w*|dear\w*|cheap\w*|expensive)$/], [/^rv/, /^reali[sz]ed$/], [/^(?:ivp|ivrank)$/, /^(?:year|percentile)$/], [/^odds/, /^(?:chance|odds|finish\w*)$/], [/^touch$/, /^touch\w*$/], [/^px$/, null], [/^asked/, null],
+  [/^tide/, /^(?:tide|net)$/], [/^gex/, /^(?:gamma|dealers?)$/], [/^(?:day|span)$/, /^(?:day|change\w*|move\w*|up|down|rose|risen|fell|fallen|gain\w*|lost|loses?|losing|climbed|advanced|dropped|slid|slipped|declined|ris\w+|fall\w*)$/], [/^sector/, /^(?:premium|net|positive|negative|bullish|bearish|inflows?|outflows?|bought|sold|up|down)$/], [/^si$/, /^short$/], [/^(?:call|put|flip|pain)$/, /^(?:walls?|flip|pain|levels?|between)$/],
+]);
+const WALLS = Object.freeze([[/call/, "call"], [/put/, "put"], [/flip/, "flip"], [/pain/, "pain"]]);
+const TOKENS = new RegExp(DATE.source + "|\\u27e6\\d+\\u27e7(?:['\\u2019]s)?|[A-Za-z&][A-Za-z0-9&.'\\u2019-]*[A-Za-z0-9]|[A-Za-z]|\\d+-[a-z]+|[,;:()]", "g");
+const JOIN = /^(?:and|but|while|whereas|than|against|versus|vs|with|though|although|or|as|beside|compared)$/;
+const lettered = (text) => String(text || "").toLowerCase().match(/\d+-[a-z]+|[a-z]+(?:-[a-z]+)*/g) || [];
+function vocabulary(place) {
+  const key = place.p.slice(place.p.indexOf(".") + 1), whole = place.p.includes(".") && !place.t ? place.p : key, out = new Set((OWN.find(([re]) => re.test(whole)) || [null, ""])[1].split("|").filter(Boolean));
+  for (const w of lettered(place.say).flatMap((x) => (/^[a-z]+-/.test(x) ? [x, ...x.split("-")] : [x]))) { out.add(w); if (w.endsWith("ing")) { const b = w.slice(0, -3); [b, b + "s", b + "es"].forEach((x) => out.add(x)); } else if (!/^(?:shares?|calls?|puts?)$/.test(w)) out.add(w.endsWith("s") ? w.slice(0, -1) : w + "s"); }
+  return out;
+}
+
+const EXPIRES = /(?:^|\.)(?:odds|touch|asked|atm|skew|fly|half|quotes|fit|bid|ask|even|delta|vega|theta|edge)(?:\.|$)/;
+function daysOf(fact, x) {
+  const iso = /\/(\d{4}-\d{2}-\d{2})(?:\/|$)/.exec(fact.id || ""), own = iso ? shortDay(iso[1]) : null, told = [...new Set((fact.say + " " + x.say).match(DATE) || [])];
+  return EXPIRES.test(x.p) ? (own ? [own] : []) : told.filter((d) => d !== own);
+}
+
 export function sayPlaces(facts) {
+  const days = new Map((Array.isArray(facts) ? facts : []).flatMap((f) => (f && Array.isArray(f.put) ? f.put.filter(Boolean).map((x) => [x.p, daysOf(f, x)]) : [])));
   const all = [...placesOf(facts).values()].filter((x) => typeof x.said === "string" && x.said !== "" && x.said !== "\u2014");
-  return new Map(all.slice(0, SAY.shown).map((x) => [x.p, x]));
+  return new Map(all.slice(0, SAY.shown).map((x) => [x.p, { ...x, dates: days.get(x.p) || [] }]));
 }
 
 const SYSTEM = [
@@ -41,6 +70,7 @@ const SYSTEM = [
   "Write a figure only as its place, copied exactly, such as [[ABC.iv30]]. Use at least one place.",
   "Never write a digit, a number word, or a ticker or company that is not in the list.",
   "Say above, below, up, down, rich, cheap, long or short only when that place's side says so, or when two places of one kind show it.",
+  "Beside a place use only the words of its own description, with is, stands, trades or implies between them.",
   "Never say what comes next, why something happened, what it means, or what to do.",
   "Each sentence has at most " + SAY.asked + " words. No not, no never, no about.",
   "Answer with JSON alone: {\"say\": \"...\"}.",
@@ -70,7 +100,7 @@ export function parseSay(text) {
 }
 
 const no = (code, why) => ({ ok: false, code, why, text: null });
-const known = (names, w) => names.get(w.toLowerCase()) || null;
+const known = (names, raw) => (/^[A-Z]/.test(raw) ? names.get(raw.toLowerCase()) || null : null);
 
 export function checkSay(raw, { places, names = new Map(), dates = "", told = "" } = {}) {
   const say = typeof raw === "string" ? raw.trim() : "";
@@ -104,30 +134,33 @@ export function checkSay(raw, { places, names = new Map(), dates = "", told = ""
 }
 
 function sentence(part, at, names, places) {
-  const toks = part.replace(/[.]$/, "").match(/\u27e6\d+\u27e7(?:['\u2019]s)?|[A-Za-z&][A-Za-z0-9&.'\u2019-]*[A-Za-z0-9]|[A-Za-z]|\d+-[a-z]+|[,;:()]/g) || [], list = [];
+  const toks = part.replace(/[.]$/, "").match(TOKENS) || [], list = [];
   let clause = 0;
   for (const raw of toks) {
     const w = raw.toLowerCase().replace(/['\u2019]s$/, "");
-    if (/^[,;:()]$/.test(raw) || /^(?:and|but|while|whereas|than|against|versus|vs|with|though|although|or|as|beside|compared)$/.test(w)) { clause++; if (/^[,;:()]$/.test(raw)) continue; list.push({ w, raw, clause: clause - (w === "than" ? 0 : 0), join: true }); continue; }
+    if (/^[,;:()]$/.test(raw) || JOIN.test(w)) { clause++; if (/^[,;:()]$/.test(raw)) continue; list.push({ w, raw, clause: clause - (w === "than" ? 0 : 0), join: true }); continue; }
     const m = /^\u27e6(\d+)\u27e7/.exec(raw);
     if (m) { list.push({ w: "", raw, clause, place: at[Number(m[1])], k: Number(m[1]) }); continue; }
-    const t = known(names, w);
+    if (/ \d|^\d+ /.test(raw)) { list.push({ w: "", raw, clause, date: raw }); continue; }
+    const t = known(names, raw.replace(/['\u2019]s$/, ""));
     list.push({ w, raw, clause, ...(t ? { t } : {}) });
   }
   const count = list.length;
   if (count > SAY.words) return no("long", "a sentence held " + count + " words");
+  const seats = list.filter((x) => x.place), said2 = (w) => seats.some((s) => vocabulary(s.place).has(w));
   for (const [i, x] of list.entries()) {
-    if (x.place || x.join || x.t) continue;
+    if (x.place || x.join || x.t || x.date || i === 0 && said2(x.w)) continue;
     if (i > 0 && /^[A-Z]/.test(x.raw) && !CAPITAL.has(x.raw.replace(/['\u2019]s$/, "")) || i === 0 && /^[A-Z]/.test(x.raw) && !CAPITAL.has(x.raw.replace(/['\u2019]s$/, "")) && !OPENER.has(x.raw)) return no("name", "\"" + x.raw + "\" is not in the list");
   }
-  const seats = list.filter((x) => x.place);
   for (const s of seats) {
     const near = list.filter((x) => x.t && x.clause === s.clause).sort((p, q) => Math.abs(list.indexOf(p) - list.indexOf(s)) - Math.abs(list.indexOf(q) - list.indexOf(s)))[0];
     if (near && near.t !== s.place.t) return no("name", near.raw + " stands beside " + (s.place.t ? s.place.t + "'s figure" : "a figure of the market"));
   }
   for (const [i, x] of list.entries()) {
-    const look = x.place || x.join ? null : SIDE_OF.get(x.w);
+    const look = x.place || x.join || x.date ? null : SIDE_OF.get(x.w);
     if (!look || x.w === "less" && !list.slice(i + 1).some((y) => y.w === "than")) continue;
+    const next = list[i + 1] || {}, after = seats.find((s) => s.clause === x.clause && list.indexOf(s) > i) || seats.filter((s) => s.clause === x.clause).pop();
+    if (x.w === "above" && next.place && /\.(?:ivp|ivrank)$/.test(next.place.p) || after && lettered(after.place.say).includes(x.w) && !list.some((y) => y.w === "than")) continue;
     if (look.group === "book" && !seats.some((s) => s.place.side === "long" || s.place.side === "short") && !/^gamma$/.test((list[i + 1] || {}).w || "")) { if (x.w === "short" && /^(?:interest|volume|sales?)$/.test((list[i + 1] || {}).w || "")) continue; }
     if (/^(?:over|past|top|most|up|down|under)$/.test(x.w) && /^(?:its|the|a|last|year|session|sessions|month|days?)$/.test((list[i + 1] || {}).w || "") && x.w !== "up" && x.w !== "down" && !((list[i + 2] || {}).place || (list[i + 1] || {}).place)) continue;
     const same = seats.filter((s) => s.clause === x.clause), left = seats.filter((s) => list.indexOf(s) < i).pop() || null, right = seats.find((s) => list.indexOf(s) > i) || null;
@@ -151,6 +184,24 @@ function sentence(part, at, names, places) {
     const L = left ? left.place : look.group === "place" && right && right.place.t && unitOf(right.place.said) === "n" ? price(right.place.t) : null, R = right ? right.place : null;
     if (!L || !R || L.v === null || R.v === null || unitOf(L.said) !== unitOf(R.said) || L.v === R.v) return no("side", "nothing in the list shows \"" + x.w + "\"");
     if (L.v > R.v !== rising) return no("side", "[[" + L.p + "]] is " + (L.v > R.v ? "above" : "below") + " [[" + R.p + "]]");
+  }
+  const than = list.findIndex((y) => y.w === "than"), stray = list.find((x, i) => x.t && !seats.some((s) => s.place.t === x.t) && !(than >= 0 && i > than));
+  if (stray) return no("name", stray.raw + " has no figure of its own in that sentence");
+  for (const [i, x] of list.entries()) {
+    if (x.place || x.join || x.t || FREE.has(x.w) || SIDE_OF.has(x.w)) continue;
+    const at2 = (s) => list.indexOf(s), here = seats.filter((s) => s.clause === x.clause), seat = here.find((s) => at2(s) > i) || here.filter((s) => at2(s) < i).pop() || seats.filter((s) => at2(s) < i).pop() || seats[0], own = seat.place;
+    if (x.date ? (own.dates || []).includes(x.date) : vocabulary(own).has(x.w)) continue;
+    const wall = /^odds|^touch/.test(own.p.slice(own.p.indexOf(".") + 1)) && /^(?:wall|call|put|flip|gamma|pain|max)$/.test(x.w) ? WALLS.find(([re]) => list.some((y) => y.clause === x.clause && re.test(y.w))) : null, level = wall && places.get(own.t + "." + wall[1]), asked = places.get(own.t + ".asked");
+    if (level && (asked && asked.v === level.v || lettered(own.say).length && new RegExp("(?:^|[^\\d.])" + level.said.replace(/[.,]/g, "\\$&") + "(?![\\d.]*\\d)").test(own.say))) continue;
+    return no("word", "\"" + x.raw + "\" is not in the description of [[" + own.p + "]]");
+  }
+  for (const [n, s] of seats.entries()) {
+    const key = s.place.p.slice(s.place.p.indexOf(".") + 1), whole = s.place.t ? key : s.place.p, head = HEADS.find(([re]) => re.test(whole)), own = vocabulary(s.place), told = (x) => (head ? head[1].test(x.w) : own.has(x.w) && !FREE.has(x.w));
+    if (head && head[1] === null) continue;
+    const between = (k) => list.slice(k > 0 ? list.indexOf(seats[k - 1]) + 1 : 0, k + 1 < seats.length ? list.indexOf(seats[k + 1]) : list.length).filter((x) => x.w && !x.t && !x.join);
+    let k = n; while (k > 0 && !between(k).some((x) => !FREE.has(x.w) && !SIDE_OF.has(x.w))) k--;
+    if (!between(k).some(told)) return no("word", "nothing says what [[" + s.place.p + "]] is");
+    if (key === "skew") { const [put, call] = ["put", "call"].map((w) => list.findIndex((x) => x.w === w || x.w.endsWith("-" + w))); if (put < 0 || call < put) return no("side", "the skew is the put against the call, in that order"); }
   }
   let text = part;
   const said = [];

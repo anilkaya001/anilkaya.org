@@ -540,7 +540,7 @@ const LEAF_PLANTS = [
   ["a figure passed on without its unit", [["(r.prev && /[%KMB]$/.test(r.prev) ? \", the reading before it \"", "(r.prev ? \", the reading before it \""]]],
   ["the calls' share by count", [["(r.cp === \"C\" ? r.prem : 0), 0), part", "(r.cp === \"C\" ? 1 : 0), 0), part"]]],
   ["every window listed", [[".slice(0, ASK_TOOL.flagged), seenOf", ".slice(0), seenOf"]]],
-  ["an unstated report time read as stated", [["const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.n), next", "const later = null, next"]]],
+  ["an unstated report time read as stated", [["const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.ed), next", "const later = null, next"]]],
   ["a typical-day threshold of one", [["all.filter((h) => Math.abs(h.z) >= k)", "all.filter((h) => Math.abs(h.z) >= 1)"]]],
   ["the beyond move left unsaid", [["const moved = movedText(r.out, r.outB);", "const moved = movedText(r.out);"]]],
   ["an outcome said unsigned", [["const signedMoves = (v) => (v > 0 ? \"+\" : v < 0 ? \"\\u2212\" : \"\") + formatFixed(Math.abs(v), { dp: 2 });", "const signedMoves = (v) => formatFixed(Math.abs(v), { dp: 2 });"]]],
