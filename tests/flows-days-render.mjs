@@ -93,7 +93,9 @@ function battery(D) {
   rule("the heading counts the nearest and says since when", v({}).head === "The " + q.cases.length + " nearest sessions since " + dayOf(q.from) + "." && v({}).lines[0] === "To " + day + ", six or more apart; moves at its typical day, " + pct(Math.expm1(X.now), 1) + ".");
   rule("a short record says how many sessions it has of the hundred it needs", v({ status: "thin", eligible: 41 }).head === "Too few sessions to compare." && v({ status: "thin", eligible: 41 }).lines[0] === "41 of the 100 needed have ten sessions after them.");
   const odd = { ...q.today, scaled: MEASURES.map((_, i) => (i === 3 ? 4 : i === 4 ? -4 : 0.6)), off: MEASURES.map((_, i) => (i === 3 ? 5.2 : i === 4 ? -9.1 : 0.6)) };
-  rule("WITH NOTHING CLOSE it says so and names what sets the day apart, two measures past the limit told by how far past", v({ status: "none", today: odd }).head === "No session since " + dayOf(q.from) + " is close enough." && v({ status: "none", today: odd }).lines.join() === "What sets " + day + " apart: its distance from the high." && v({ status: "none", today: { ...odd, off: odd.off.map((x) => (x === -9.1 ? null : x)) } }).lines.join() === "What sets " + day + " apart: its volatility.");
+  const scale = "typical day, " + pct(Math.expm1(X.now), 1) + ".", sets = (over) => v({ status: "none", today: { ...odd, ...over } }).lines.join(" ");
+  rule("WITH NOTHING CLOSE it says so and names what sets the day apart, two measures past the limit told by how far past", v({ status: "none", today: odd }).head === "No session since " + dayOf(q.from) + " is close enough." && sets({}).startsWith("What sets " + day + " apart: its distance from the high.") && sets({ off: odd.off.map((x) => (x === -9.1 ? null : x)) }).startsWith("What sets " + day + " apart: its volatility."));
+  rule("and says at whose typical day the picture's moves are drawn, as it does with near ones", sets({}).endsWith(". Moves at its " + scale) && sets({ off: odd.off.map(() => null), scaled: odd.scaled.map(() => null) }) === "Moves at " + day + "\u2019s " + scale);
   rule("a session with a gap behind it is not compared", v({ status: "unread", today: null }).head === "This session cannot be compared.");
 
   const night = { day: q.today.day, read: 783, named: 0, mine: null }, f = (over, n) => plain(D.finding({ ...q, ...over }, n, F)), found = { finding: { horizon: 5, up: true }, p: 0.031 };
@@ -511,6 +513,19 @@ const WORLDS = {
     }
     return w;
   },
+  async narrow(go, rule) {
+    const x = nameOf("AMZN"), w = await go({ ticker: "AMZN", size: [360, 740], api: api() });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    await w.page.evaluate(() => document.querySelector(".dy-pic").scrollIntoView({ block: "end" }));
+    await w.run(300, 100);
+    const g = await read(w), at = () => w.page.evaluate(() => { const n = document.querySelector("#m-days .dy-fill .ls-ph > span"); return { top: document.querySelector(".dy-pic svg").getBoundingClientRect().top, note: n.textContent.trim(), tall: n.getBoundingClientRect().height }; }), was = await at(), box = await w.page.locator(".dy-pic svg").boundingBox(), dot = g.pic.dots[0];
+    await w.page.mouse.click(box.x + dot.x * box.width / g.pic.W, box.y + dot.y * box.height / g.pic.H);
+    await w.run(300, 100);
+    const now = await at();
+    if (SHOW) console.log("  narrow: " + JSON.stringify([was, now]));
+    rule("A READING SHORTER THAN THE WORDS IT TAKES THE PLACE OF moves nothing", x.q.status === "none" && was.tall > 24 && /^[A-Z][a-z]{2} \d+: [+\u2212]/.test(now.note) && Math.abs(now.top - was.top) < 1);
+    return w;
+  },
   async tablet(go, rule) {
     const w = await go({ size: "tablet", api: api() });
     if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
@@ -567,6 +582,7 @@ const PLANTS = [
   ["the browser's white frame round a pressed picture", ["phone"], { [BASE]: (s) => once(s, '.flows-body[data-lux="1"] svg:focus:not(:focus-visible) { outline: 0; }\n', "") }],
   ["two columns kept on a phone held sideways", ["sideways"], { [SHEET]: (s) => once(s, "@media (max-width: 899.98px) {", "@media (max-width: 767.98px) {") }],
   ["a sheet that jumps under the finger as its first line grows shorter", ["phone"], { [SCRIPT]: (s) => once(s, "f.say(NARROW.matches ? null : long);", "f.say(long);") }],
+  ["a picture that jumps as two lines give way to one", ["narrow"], { [SCRIPT]: (s) => once(s, 'if (on && !n.classList.contains("is-read")) n.style.minHeight = n.getBoundingClientRect().height + "px";', "") }],
   ["a tapped window forgotten as the finger lifts", ["phone"], { [SCRIPT]: (s) => once(s, 'svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") go(null); });', 'svg.addEventListener("pointerleave", () => go(null));') }],
   ["the first line without the close it was priced at", ["quiet"], { [SCRIPT]: (s) => once(s, 'F.pct(e.sd, 1) + " from " + F.day(from) + " to "', 'F.pct(e.sd, 1) + " to "') }],
   ["the year's lit lines drawn as quiet ones", ["quiet"], { [SCRIPT]: (s) => once(s, "d: rows(c.each.filter((e) => e.out), c.x)", "d: rows(c.each.filter((e) => !e.out), c.x)") }],
