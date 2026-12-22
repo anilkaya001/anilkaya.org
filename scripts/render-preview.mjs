@@ -130,7 +130,7 @@ async function shot(name, html, { width = 1440, height = 1400, settle = 2500, pr
 await shot("overview",
   inline(stubFetch(FIX.overview) +
     pages.FLOWS_PAGES.overviewPage({ username: "preview", summary: FIX.summary }),
-    ["nav.js", "flows-ui.js", "flows-chart.js", "flows-overview.js"]),
+    ["flows-ui.js", "flows-chart.js", "flows-overview.js"]),
   { height: 1600, probe: () => {
       const r = [...document.querySelectorAll(".cc-region")];
       return { regions: r.length,
@@ -172,7 +172,7 @@ for (const [name, width] of [["overview-1000", 1000], ["overview-600", 600]]) {
   await shot(name,
     inline(stubFetch(FIX.overview) +
       pages.FLOWS_PAGES.overviewPage({ username: "preview", summary: FIX.summary }),
-      ["nav.js", "flows-ui.js", "flows-chart.js", "flows-overview.js"]),
+      ["flows-ui.js", "flows-chart.js", "flows-overview.js"]),
     { width, height: 1600, probe: () => ({
         tiles: document.querySelectorAll(".cc-tile").length,
         tileValueLines: new Set([...document.querySelectorAll(".cc-tile-v")]

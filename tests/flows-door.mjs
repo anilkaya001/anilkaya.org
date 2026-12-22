@@ -28,7 +28,8 @@ const SIGN_IN = PAGES.designShell(PAGES.loginPage(), true), ABOUT = PAGES.design
   const home = PAGES.designShell(PAGES.overviewPage({ username: "t", design: true }), true);
   eq([count(home, /fx-door/g), count(home, /flows-door/g)], [0, 0], "a working page carries none of it");
   eq(count(PAGES.loginPage(), /<canvas/g), 0, "and with the design off the sign-in page has no canvas");
-  ok(!/#[0-9a-f]{3,8}\b|\brgba?\(/i.test(DOOR + SHEET), "no colour literal in the script or the sheet");
+  const own = SHEET.replace(/url\("[^"]*"\)/g, "").split("\n").filter((l) => !/^\s*\.flows-body\[data-lux="1"\](?:\[data-lift\])?(?: >)? \.(?:topbar|pill)|--halo:/.test(l)).join("\n");
+  ok(!/#[0-9a-f]{3,8}\b|\brgba?\(/i.test(DOOR + own) && own.length > SHEET.length / 3, "no colour literal in the script or the sheet, but in the bar, whose rules are the site's word for word (flows-public holds them)");
 }
 
 const cnd = (x) => {

@@ -2,239 +2,121 @@
 ;
 (() => {
   "use strict";
-
   const topics = [
-    {
-      id: "ols", slug: "ordinary-least-squares", num: "01", title: "Ordinary Least Squares",
-      shortTitle: "OLS", level: "Beginner", stages: 20, modules: 4,
-      blurb: "The line of best fit, how it's computed, inference, and the assumptions behind it.",
-      tags: ["regression", "inference", "foundations"], prerequisites: [],
-      outcomes: ["Estimate and interpret a linear model", "Read uncertainty and confidence intervals", "Diagnose heteroskedasticity and use robust standard errors"],
-    },
-    {
-      id: "iv2sls", slug: "instrumental-variables-2sls", num: "02", title: "Instrumental Variables & 2SLS",
-      shortTitle: "IV & 2SLS", level: "Intermediate", stages: 31, modules: 4,
-      blurb: "When OLS is biased by endogeneity, and how an instrument plus 2SLS rescues it.",
-      tags: ["causal inference", "endogeneity", "diagnostics"], prerequisites: ["ols"],
-      outcomes: ["Explain endogeneity and instrument validity", "Estimate two-stage least squares", "Diagnose weak and over-identified models"],
-    },
-    {
-      id: "did", slug: "difference-in-differences", num: "03", title: "Difference-in-Differences",
-      shortTitle: "DiD", level: "Intermediate", stages: 29, modules: 4,
-      blurb: "Treatment effects from before/after × treated/control, parallel trends, event studies.",
-      tags: ["causal inference", "policy", "panel"], prerequisites: ["ols"],
-      outcomes: ["Construct the 2×2 DiD estimator", "Defend the parallel-trends assumption", "Interpret dynamic event-study estimates"],
-    },
-    {
-      id: "var", slug: "vector-autoregression", num: "04", title: "Vector Autoregression (VAR)",
-      shortTitle: "VAR", level: "Advanced", stages: 30, modules: 4,
-      blurb: "Joint dynamics of several series: estimation, impulse responses, Granger causality.",
-      tags: ["time series", "forecasting", "macro"], prerequisites: ["ols"],
-      outcomes: ["Estimate and select a VAR", "Interpret impulse responses and FEVD", "Test predictive content and build forecasts"],
-    },
-    {
-      id: "panel", slug: "panel-fixed-random-effects", num: "05", title: "Panel Data: Fixed & Random Effects",
-      shortTitle: "Panel FE & RE", level: "Advanced", stages: 30, modules: 4,
-      blurb: "Unobserved heterogeneity, pooled-OLS bias, the within estimator, FE vs RE.",
-      tags: ["panel", "causal inference", "heterogeneity"], prerequisites: ["ols"],
-      outcomes: ["Recognize unobserved-heterogeneity bias", "Estimate fixed effects by within transformation", "Choose between fixed and random effects"],
-    },
-    {
-      id: "logit", slug: "logit-probit", num: "06", title: "Logit & Probit (Binary Outcomes)",
-      shortTitle: "Logit & Probit", level: "Intermediate", stages: 32, modules: 4,
-      blurb: "Binary outcomes: the logistic model, odds ratios, marginal effects, classification.",
-      tags: ["binary outcomes", "maximum likelihood", "classification"], prerequisites: ["ols"],
-      outcomes: ["Explain why linear probability models fail", "Interpret odds ratios and marginal effects", "Evaluate classification and ROC performance"],
-    },
-    {
-      id: "gmm", slug: "generalized-method-of-moments", num: "07", title: "Generalized Method of Moments (GMM)",
-      shortTitle: "GMM", level: "Advanced", stages: 33, modules: 4,
-      blurb: "Moment conditions as a unifying estimator, IV-GMM, over-identification, efficiency.",
-      tags: ["estimation theory", "moments", "instruments"], prerequisites: ["ols", "iv2sls"],
-      outcomes: ["Translate assumptions into moment conditions", "Connect IV and GMM", "Use over-identification tests and efficient weighting"],
-    },
-    {
-      id: "foundations", slug: "statistical-foundations-simulation-asymptotics", num: "08", title: "Statistical Foundations, Simulation & Asymptotics",
-      shortTitle: "Foundations", level: "Beginner", stages: 32, modules: 5,
-      blurb: "Probability, sampling distributions, estimator properties, asymptotics, Monte Carlo, and bootstrap inference.",
-      tags: ["probability", "simulation", "asymptotics"], prerequisites: [],
-      outcomes: ["Reason from probability models to estimators", "Use LLN and CLT arguments correctly", "Validate inference with simulation and bootstrap"],
-    },
-    {
-      id: "mle", slug: "maximum-likelihood-numerical-econometrics", num: "09", title: "Maximum Likelihood & Numerical Econometrics",
-      shortTitle: "MLE", level: "Intermediate", stages: 32, modules: 5,
-      blurb: "Likelihood construction, score and information, identification, optimization, robust inference, and model comparison.",
-      tags: ["maximum likelihood", "optimization", "inference"], prerequisites: ["foundations", "ols"],
-      outcomes: ["Construct and diagnose likelihood estimators", "Verify numerical convergence and identification", "Choose valid likelihood-based inference and comparison tools"],
-    },
-    {
-      id: "forecast", slug: "univariate-time-series-forecasting", num: "10", title: "Univariate Time Series & Forecasting",
-      shortTitle: "Forecasting", level: "Intermediate", stages: 32, modules: 5,
-      blurb: "Stationarity, ACF/PACF, ARMA and ARIMA modeling, diagnostics, and honest rolling-origin forecast evaluation.",
-      tags: ["time series", "ARIMA", "forecasting"], prerequisites: ["foundations", "ols"],
-      outcomes: ["Specify parsimonious univariate time-series models", "Diagnose residual dependence and instability", "Compare forecasts without look-ahead bias"],
-    },
-    {
-      id: "coint", slug: "cointegration-vecm-state-space", num: "11", title: "Cointegration, VECM & State-Space Models",
-      shortTitle: "Cointegration & State Space", level: "Advanced", stages: 32, modules: 5,
-      blurb: "Unit roots, cointegration rank, error correction, Kalman filtering, latent states, and real-time nowcasting.",
-      tags: ["cointegration", "VECM", "state space"], prerequisites: ["forecast", "var"],
-      outcomes: ["Distinguish spurious regression from cointegration", "Estimate and interpret VECM systems", "Filter latent states and build real-time nowcasts"],
-    },
-    {
-      id: "financial", slug: "financial-econometrics-risk-factor-models", num: "12", title: "Financial Econometrics, Risk & Factor Models",
-      shortTitle: "Financial Econometrics", level: "Expert", stages: 32, modules: 5,
-      blurb: "Returns, volatility clustering, ARCH/GARCH, VaR and Expected Shortfall, factor models, and backtesting.",
-      tags: ["GARCH", "risk", "factor models"], prerequisites: ["mle", "forecast", "gmm"],
-      outcomes: ["Forecast conditional volatility", "Backtest VaR and Expected Shortfall", "Estimate and diagnose factor exposures and alpha"],
-    },
+    {"id":"ols","slug":"ordinary-least-squares","num":"01","title":"Ordinary Least Squares","shortTitle":"OLS","level":"Beginner","stages":20,"modules":4,"ways":"12121343456565677777","times":"6a8536a556a85556a535","blurb":"The line of best fit, how it’s computed, inference, and the assumptions behind it.","tags":["regression","inference","foundations"],"prerequisites":[],"outcomes":["Estimate and interpret a linear model","Read uncertainty and confidence intervals","Diagnose heteroskedasticity and use robust standard errors"]},
+    {"id":"iv2sls","slug":"instrumental-variables-2sls","num":"02","title":"Instrumental Variables & 2SLS","shortTitle":"IV & 2SLS","level":"Intermediate","stages":31,"modules":4,"ways":"1212123434343456565656777777777","times":"66a85566a8553566a8554366a8a5555","blurb":"When OLS is biased by endogeneity, and how an instrument plus 2SLS rescues it.","tags":["causal inference","endogeneity","diagnostics"],"prerequisites":["ols"],"outcomes":["Explain endogeneity and instrument validity","Estimate two-stage least squares","Diagnose weak and over-identified models"]},
+    {"id":"did","slug":"difference-in-differences","num":"03","title":"Difference-in-Differences","shortTitle":"DiD","level":"Intermediate","stages":29,"modules":4,"ways":"12121234343435656565677777777","times":"66a85466a855366a8553566a85555","blurb":"Treatment effects from before/after × treated/control, parallel trends, event studies.","tags":["causal inference","policy","panel"],"prerequisites":["ols"],"outcomes":["Construct the 2×2 DiD estimator","Defend the parallel-trends assumption","Interpret dynamic event-study estimates"]},
+    {"id":"var","slug":"vector-autoregression","num":"04","title":"Vector Autoregression (VAR)","shortTitle":"VAR","level":"Advanced","stages":30,"modules":4,"ways":"121212134343435656565677777777","times":"66a85556aa85546aa855536a8a5535","blurb":"Joint dynamics of several series: estimation, impulse responses, Granger causality.","tags":["time series","forecasting","macro"],"prerequisites":["ols"],"outcomes":["Estimate and select a VAR","Interpret impulse responses and FEVD","Test predictive content and build forecasts"]},
+    {"id":"panel","slug":"panel-fixed-random-effects","num":"05","title":"Panel Data: Fixed & Random Effects","shortTitle":"Panel FE & RE","level":"Advanced","stages":30,"modules":4,"ways":"121212343434565656565777777777","times":"66a5546a68546aa8554336aa685553","blurb":"Unobserved heterogeneity, pooled-OLS bias, the within estimator, FE vs RE.","tags":["panel","causal inference","heterogeneity"],"prerequisites":["ols"],"outcomes":["Recognize unobserved-heterogeneity bias","Estimate fixed effects by within transformation","Choose between fixed and random effects"]},
+    {"id":"logit","slug":"logit-probit","num":"06","title":"Logit & Probit (Binary Outcomes)","shortTitle":"Logit & Probit","level":"Intermediate","stages":32,"modules":4,"ways":"12121213434343456565656577777777","times":"66a855366a8553466a85555566a85553","blurb":"Binary outcomes: the logistic model, odds ratios, marginal effects, classification.","tags":["binary outcomes","maximum likelihood","classification"],"prerequisites":["ols"],"outcomes":["Explain why linear probability models fail","Interpret odds ratios and marginal effects","Evaluate classification and ROC performance"]},
+    {"id":"gmm","slug":"generalized-method-of-moments","num":"07","title":"Generalized Method of Moments (GMM)","shortTitle":"GMM","level":"Advanced","stages":33,"modules":4,"ways":"121212123434343456565656577777777","times":"66a8554566aa855466aa8553566a85553","blurb":"Moment conditions as a unifying estimator, IV-GMM, over-identification, efficiency.","tags":["estimation theory","moments","instruments"],"prerequisites":["ols","iv2sls"],"outcomes":["Translate assumptions into moment conditions","Connect IV and GMM","Use over-identification tests and efficient weighting"]},
+    {"id":"foundations","slug":"statistical-foundations-simulation-asymptotics","num":"08","title":"Statistical Foundations, Simulation & Asymptotics","shortTitle":"Foundations","level":"Beginner","stages":32,"modules":5,"ways":"11112222223333335544445546666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Probability, sampling distributions, estimator properties, asymptotics, Monte Carlo, and bootstrap inference.","tags":["probability","simulation","asymptotics"],"prerequisites":[],"outcomes":["Reason from probability models to estimators","Use LLN and CLT arguments correctly","Validate inference with simulation and bootstrap"]},
+    {"id":"mle","slug":"maximum-likelihood-numerical-econometrics","num":"09","title":"Maximum Likelihood & Numerical Econometrics","shortTitle":"MLE","level":"Intermediate","stages":32,"modules":5,"ways":"11112222223333334455554456666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Likelihood construction, score and information, identification, optimization, robust inference, and model comparison.","tags":["maximum likelihood","optimization","inference"],"prerequisites":["foundations","ols"],"outcomes":["Construct and diagnose likelihood estimators","Verify numerical convergence and identification","Choose valid likelihood-based inference and comparison tools"]},
+    {"id":"forecast","slug":"univariate-time-series-forecasting","num":"10","title":"Univariate Time Series & Forecasting","shortTitle":"Forecasting","level":"Intermediate","stages":32,"modules":5,"ways":"11112222223333334444445546666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Stationarity, ACF/PACF, ARMA and ARIMA modeling, diagnostics, and honest rolling-origin forecast evaluation.","tags":["time series","ARIMA","forecasting"],"prerequisites":["foundations","ols"],"outcomes":["Specify parsimonious univariate time-series models","Diagnose residual dependence and instability","Compare forecasts without look-ahead bias"]},
+    {"id":"coint","slug":"cointegration-vecm-state-space","num":"11","title":"Cointegration, VECM & State-Space Models","shortTitle":"Cointegration & State Space","level":"Advanced","stages":32,"modules":5,"ways":"11112233332244445555556656666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Unit roots, cointegration rank, error correction, Kalman filtering, latent states, and real-time nowcasting.","tags":["cointegration","VECM","state space"],"prerequisites":["forecast","var"],"outcomes":["Distinguish spurious regression from cointegration","Estimate and interpret VECM systems","Filter latent states and build real-time nowcasts"]},
+    {"id":"financial","slug":"financial-econometrics-risk-factor-models","num":"12","title":"Financial Econometrics, Risk & Factor Models","shortTitle":"Financial Econometrics","level":"Expert","stages":32,"modules":5,"ways":"11116622223333332244445546666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Returns, volatility clustering, ARCH/GARCH, VaR and Expected Shortfall, factor models, and backtesting.","tags":["GARCH","risk","factor models"],"prerequisites":["mle","forecast","gmm"],"outcomes":["Forecast conditional volatility","Backtest VaR and Expected Shortfall","Estimate and diagnose factor exposures and alpha"]},
   ].map((topic) => Object.freeze({ ...topic, tags: Object.freeze(topic.tags), prerequisites: Object.freeze(topic.prerequisites), outcomes: Object.freeze(topic.outcomes) }));
-
   window.TOPIC_META = Object.freeze(topics);
   window.TOPIC_BY_ID = Object.freeze(Object.fromEntries(topics.map((topic) => [topic.id, topic])));
   window.LEARNING_PATHS = Object.freeze([
-    Object.freeze({ id: "complete-core", title: "Quant economist", eyebrow: "Complete academy", blurb: "Build statistical foundations, causal reasoning, forecasting, structural dynamics, risk, and modern estimation in one coherent sequence.", courses: Object.freeze(["foundations", "ols", "mle", "logit", "did", "iv2sls", "panel", "forecast", "var", "coint", "gmm", "financial"]) }),
-    Object.freeze({ id: "causal", title: "Causal inference", eyebrow: "Policy & research", blurb: "Learn counterfactual reasoning, endogeneity, instruments, panel variation, and moment conditions.", courses: Object.freeze(["foundations", "ols", "did", "iv2sls", "panel", "gmm"]) }),
-    Object.freeze({ id: "applied-micro", title: "Applied microeconometrics", eyebrow: "Outcomes & heterogeneity", blurb: "Model continuous and binary outcomes, then exploit panel structure, instruments, and robust estimation.", courses: Object.freeze(["foundations", "ols", "mle", "logit", "panel", "iv2sls", "gmm"]) }),
-    Object.freeze({ id: "time-series", title: "Macro forecasting", eyebrow: "Dynamics & nowcasts", blurb: "Move from univariate forecasts to VAR systems, cointegration, error correction, and real-time state estimation.", courses: Object.freeze(["foundations", "ols", "forecast", "var", "coint", "gmm"]) }),
-    Object.freeze({ id: "markets-risk", title: "Markets & risk", eyebrow: "Financial econometrics", blurb: "Build likelihood and time-series foundations before volatility, tail-risk, factor, and backtesting applications.", courses: Object.freeze(["foundations", "ols", "mle", "forecast", "gmm", "financial"]) }),
-  ]);
+    {"id":"complete-core","title":"Quant economist","eyebrow":"Complete academy","blurb":"Build statistical foundations, causal reasoning, forecasting, structural dynamics, risk, and modern estimation in one coherent sequence.","courses":["foundations","ols","mle","logit","did","iv2sls","panel","forecast","var","coint","gmm","financial"]},
+    {"id":"causal","title":"Causal inference","eyebrow":"Policy & research","blurb":"Learn counterfactual reasoning, endogeneity, instruments, panel variation, and moment conditions.","courses":["foundations","ols","did","iv2sls","panel","gmm"]},
+    {"id":"applied-micro","title":"Applied microeconometrics","eyebrow":"Outcomes & heterogeneity","blurb":"Model continuous and binary outcomes, then exploit panel structure, instruments, and robust estimation.","courses":["foundations","ols","mle","logit","panel","iv2sls","gmm"]},
+    {"id":"time-series","title":"Macro forecasting","eyebrow":"Dynamics & nowcasts","blurb":"Move from univariate forecasts to VAR systems, cointegration, error correction, and real-time state estimation.","courses":["foundations","ols","forecast","var","coint","gmm"]},
+    {"id":"markets-risk","title":"Markets & risk","eyebrow":"Financial econometrics","blurb":"Build likelihood and time-series foundations before volatility, tail-risk, factor, and backtesting applications.","courses":["foundations","ols","mle","forecast","gmm","financial"]},
+  ].map((path) => Object.freeze({ ...path, courses: Object.freeze(path.courses) })));
 })();
 
 ;
 (() => {
   "use strict";
-
-  const seeds = {
-    ols: [
-      ["least-squares-geometry", "Least-squares geometry", "Compare fitted and observed outcomes through squared residuals.", "the residual pattern and sum of squared errors", "a line that is visually plausible but not the least-squares projection"],
-      ["coefficient-interpretation", "Coefficient interpretation", "Interpret a slope conditionally and in the units of the variables.", "units, conditioning variables, and the comparison being made", "a causal or percentage interpretation that the specification does not support"],
-      ["matrix-estimator", "The matrix OLS estimator", "Use the rank condition before applying (X'X)^-1X'y.", "the dimensions and rank of the design matrix", "an unidentified coefficient caused by perfect collinearity"],
-      ["sampling-uncertainty", "Sampling uncertainty", "Treat an estimate as a random quantity across repeated samples.", "the estimator's sampling distribution and standard error", "confusing the fitted coefficient with a population constant known without error"],
-      ["t-inference", "t inference", "Construct tests and intervals from an estimate, null value, and valid standard error.", "the reference distribution, degrees of freedom, and test direction", "a p-value or interval based on the wrong uncertainty estimate"],
-      ["gauss-markov", "Gauss-Markov conditions", "Separate unbiasedness assumptions from the homoskedastic efficiency condition.", "linearity, exogeneity, rank, and the error-variance structure", "claiming BLUE or unbiasedness without the assumptions that deliver it"],
-      ["robust-standard-errors", "Robust standard errors", "Keep OLS coefficients but replace homoskedastic uncertainty when variance changes with x.", "residual scale across fitted values and leverage", "valid-looking t statistics built from heteroskedastic standard errors"],
-    ],
-    iv2sls: [
-      ["endogeneity", "Endogeneity diagnosis", "Trace why a regressor is correlated with the structural error.", "omitted variables, simultaneity, and measurement error", "treating a predictive relationship as an exogenous source of variation"],
-      ["instrument-relevance", "Instrument relevance", "Show that the instrument moves the endogenous regressor conditionally.", "the first-stage coefficient and partial first-stage strength", "an instrument that contributes too little identifying variation"],
-      ["exclusion-restriction", "The exclusion restriction", "Defend why the instrument affects the outcome only through treatment.", "institutional pathways and possible direct effects", "a strong first stage paired with an invalid causal channel"],
-      ["first-stage", "First-stage design", "Specify the endogenous variable on instruments and all included exogenous controls.", "alignment of controls across both stages", "a generated regressor that does not represent the intended projection"],
-      ["two-stage-least-squares", "Two-stage least squares", "Estimate both stages with one coherent IV procedure and IV-standard errors.", "the instrument set, endogenous regressors, and reported covariance", "manual second-stage inference that ignores first-stage estimation"],
-      ["weak-instrument-diagnostics", "Weak-instrument diagnostics", "Assess identification strength before interpreting 2SLS.", "first-stage F-type evidence and weak-IV-robust alternatives", "biased and non-normal IV estimates from weak instruments"],
-      ["overidentification", "Over-identification diagnostics", "Use extra moments as a joint diagnostic, not proof of validity.", "the J statistic and which exclusion restrictions are jointly tested", "accepting every instrument because a test fails to reject"],
-    ],
-    did: [
-      ["counterfactual-trend", "Counterfactual trends", "Define the untreated trajectory that identifies the treatment effect.", "pre-treatment paths and comparison-group plausibility", "a before-after change contaminated by common shocks"],
-      ["two-by-two-did", "The 2x2 DiD estimator", "Subtract the control change from the treated change.", "all four group-time cell means", "mistaking one group's change for the treatment effect"],
-      ["did-regression", "DiD regression", "Map the interaction coefficient to the difference-in-differences contrast.", "group, time, interaction coding, and omitted categories", "an interaction coefficient with an ambiguous baseline"],
-      ["parallel-trends", "Parallel-trends assessment", "Use design knowledge and pre-period evidence to defend the identifying assumption.", "pre-treatment coefficients, composition, and anticipation", "causal claims when treated and control outcomes were already diverging"],
-      ["event-study", "Event-study dynamics", "Normalize one pre-period and read leads separately from lags.", "reference period, confidence intervals, and pre-trend joint tests", "dynamic coefficients misread as independent treatment effects"],
-      ["staggered-adoption", "Staggered treatment timing", "Use comparisons that avoid already-treated units as invalid controls.", "cohort timing and treatment-effect heterogeneity", "negative-weight or contaminated two-way fixed-effect comparisons"],
-      ["did-inference", "DiD inference", "Cluster uncertainty at the level where treatment shocks persist.", "the assignment level and number of independent clusters", "standard errors that treat correlated observations as independent"],
-    ],
-    var: [
-      ["var-stationarity", "VAR stationarity", "Transform or model persistent series so the system has a defensible stochastic structure.", "roots, trends, and integration properties", "spurious dynamics or unstable forecasts"],
-      ["var-lag-selection", "VAR lag selection", "Balance residual dependence against parameter proliferation.", "information criteria and residual autocorrelation", "underfit dynamics or an over-parameterized system"],
-      ["var-estimation", "VAR system estimation", "Use the same regressor set in each equation and retain the covariance across shocks.", "equation alignment and residual covariance", "a collection of regressions that loses the system interpretation"],
-      ["var-stability", "VAR stability", "Check companion-matrix roots before interpreting long-horizon dynamics.", "root moduli and impulse decay", "explosive responses presented as stable propagation"],
-      ["impulse-responses", "Impulse-response functions", "State the shock normalization and identification ordering.", "orthogonalization assumptions and confidence bands", "responses attributed to structural shocks without identification"],
-      ["forecast-error-variance", "Forecast-error variance decomposition", "Link forecast uncertainty shares to the same identified shocks as the IRF.", "horizon, ordering, and shares summing to one", "variance shares that change silently with an undocumented ordering"],
-      ["granger-forecasting", "Granger causality and forecasting", "Separate predictive content from structural causality and evaluate out of sample.", "joint lag tests and rolling forecast loss", "causal language or in-sample fit mistaken for forecast value"],
-    ],
-    panel: [
-      ["panel-structure", "Panel-data structure", "Index observations by entity and time and preserve repeated-measure dependence.", "balance, missingness, and within-versus-between variation", "standard errors and estimands that ignore the panel structure"],
-      ["pooled-bias", "Pooled-OLS bias", "Ask whether time-invariant entity effects correlate with regressors.", "between-entity association and omitted heterogeneity", "a pooled slope driven by permanent entity differences"],
-      ["within-estimator", "The within estimator", "Demean by entity to identify slopes from within-entity changes.", "remaining within variation and absorbed variables", "trying to estimate time-invariant effects after demeaning"],
-      ["fe-inference", "Fixed-effects inference", "Cluster or otherwise model serial dependence within entities.", "within-entity residual correlation and cluster count", "precise-looking FE estimates with naive iid errors"],
-      ["random-effects", "Random-effects assumptions", "Use RE only when entity effects are conditionally uncorrelated with regressors.", "the correlation between effects and covariate histories", "efficient but inconsistent RE estimates"],
-      ["hausman", "Hausman comparison", "Interpret FE-versus-RE differences as evidence about the orthogonality restriction.", "coefficient alignment and covariance of the difference", "choosing RE solely because its standard errors are smaller"],
-      ["dynamic-panel", "Dynamic-panel identification", "Account for the dependence created by lagged outcomes and transformed errors.", "instrument depth, persistence, and serial-correlation tests", "Nickell bias or instrument proliferation"],
-    ],
-    logit: [
-      ["lpm-limits", "Linear-probability limits", "Use the LPM knowingly and diagnose its probability and variance limitations.", "predictions outside zero-one and heteroskedastic residuals", "treating a linear fit as a globally valid probability model"],
-      ["binary-links", "Logit and probit links", "Map a linear index through a monotone CDF into valid probabilities.", "link choice, index scale, and tail behavior", "comparing raw coefficients across links as if scales matched"],
-      ["binary-mle", "Binary-response maximum likelihood", "Construct Bernoulli likelihood contributions from predicted probabilities.", "convergence, separation, and the Hessian", "a numerical optimum that is not finite or identified"],
-      ["odds-ratios", "Odds-ratio interpretation", "Exponentiate a logit coefficient and state the conditional comparison.", "units of x and the baseline specification", "describing an odds ratio as a percentage-point probability effect"],
-      ["marginal-effects", "Marginal effects", "Report probability-scale effects at explicit covariate values or averaged over observations.", "evaluation point and nonlinear heterogeneity", "one constant effect attributed to every observation"],
-      ["classification", "Classification performance", "Evaluate thresholds with confusion-matrix tradeoffs and threshold-free summaries.", "class balance, ROC or precision-recall behavior, and costs", "accuracy that hides poor minority-class performance"],
-      ["calibration", "Probability calibration", "Compare predicted risks with observed frequencies.", "calibration curves, bins, and proper scoring rules", "well-ranked predictions that are systematically overconfident"],
-    ],
-    gmm: [
-      ["moment-conditions", "Moment conditions", "Translate economic restrictions into population orthogonality equations.", "whether each moment is implied by the maintained assumptions", "sample equations with no defensible population restriction"],
-      ["gmm-identification", "GMM identification", "Count parameters and independent informative moments before optimization.", "Jacobian rank and local sensitivity of moments", "a flat criterion with non-unique parameter values"],
-      ["gmm-criterion", "The GMM criterion", "Minimize weighted sample-moment violations using a positive-definite matrix.", "moment scaling and criterion curvature", "an optimizer driven by arbitrary measurement units"],
-      ["iv-as-gmm", "IV as GMM", "Express instrument exogeneity as E[z u(beta)]=0.", "instrument validity and the mapping to 2SLS", "an IV estimate disconnected from its identifying moments"],
-      ["efficient-weighting", "Efficient GMM weighting", "Estimate the inverse covariance of moments and re-optimize.", "first-step residuals and conditioning of the weight matrix", "unstable efficiency gains from a noisy or singular weight matrix"],
-      ["j-test", "The J test", "Use over-identifying restrictions to test joint moment compatibility.", "degrees of freedom and which moments exceed parameter count", "treating non-rejection as proof that every moment is true"],
-      ["gmm-variance", "Robust GMM variance", "Use the sandwich based on the moment Jacobian and covariance.", "derivative rank, dependence structure, and finite-sample scaling", "standard errors inconsistent with the estimated weighting and moments"],
-    ],
-    foundations: [
-      ["probability-models", "Probability models", "Define a sample space, events, and a coherent distribution before calculating.", "support, normalization, and conditioning information", "probabilities attached to impossible or incomplete events"],
-      ["expectation-variance", "Expectation and variance", "Use expectations for location and variance for dispersion around the mean.", "units, existence of moments, and covariance terms", "dropping dependence terms or confusing spread with level"],
-      ["law-large-numbers", "Law of Large Numbers", "Connect sample averages to population expectations under stated dependence conditions.", "sample size, dependence, and moment existence", "assuming every average converges regardless of the data process"],
-      ["central-limit-theorem", "Central Limit Theorem", "Standardize an estimator and justify its limiting reference distribution.", "rate, variance, and dependence conditions", "normal inference without an applicable asymptotic approximation"],
-      ["estimator-properties", "Estimator properties", "Distinguish unbiasedness, consistency, efficiency, and robustness.", "the sampling experiment and asymptotic sequence", "using one desirable property as a synonym for all others"],
-      ["monte-carlo", "Monte Carlo experiments", "Repeat a controlled data-generating process and summarize estimator behavior.", "random seed policy, repetitions, bias, variance, and coverage", "a simulation conclusion based on one realization"],
-      ["bootstrap", "Bootstrap inference", "Resample units in a way that mirrors the data's dependence structure.", "resampling unit, statistic, and bootstrap distribution", "confidence intervals from a resampling scheme that breaks dependence"],
-    ],
-    mle: [
-      ["likelihood", "Likelihood construction", "Build the joint density or mass as a function of parameters for observed data.", "support, independence factorization, and constants", "an objective that is not the model's likelihood"],
-      ["score", "Score equations", "Differentiate the log-likelihood and interpret zero score at an interior optimum.", "gradient magnitude and parameter constraints", "declaring convergence while the score remains large"],
-      ["information", "Information and curvature", "Use expected or observed curvature to quantify local precision.", "Hessian sign, conditioning, and information equality", "standard errors from a flat or wrongly signed objective"],
-      ["mle-identification", "Likelihood identification", "Verify distinct parameter values imply distinct observable distributions.", "profile likelihoods and curvature in every parameter direction", "multiple parameter combinations fitting identically"],
-      ["numerical-optimization", "Numerical optimization", "Scale parameters, use defensible starts, and verify more than one convergence signal.", "gradient, Hessian, bounds, and sensitivity to starts", "a local or boundary solution reported as a unique optimum"],
-      ["mle-robust-inference", "Robust likelihood inference", "Use sandwich uncertainty under misspecification while stating the pseudo-true target.", "score covariance versus Hessian curvature", "model-based precision that assumes a false conditional variance"],
-      ["model-comparison", "Likelihood model comparison", "Match LR tests to nesting and use information criteria for predictive tradeoffs.", "nesting, parameter counts, and out-of-sample loss", "comparing non-nested models with an invalid reference distribution"],
-    ],
-    forecast: [
-      ["series-transformations", "Series transformations", "Choose levels, logs, differences, or seasonal adjustments for the forecasting target.", "units, trend, seasonality, and invertibility", "a forecast evaluated on a scale different from the decision target"],
-      ["univariate-stationarity", "Univariate stationarity", "Distinguish deterministic trend, unit-root persistence, and stationary dynamics.", "rolling moments, roots, and unit-root evidence", "spurious autocorrelation and unreliable long-horizon forecasts"],
-      ["acf-pacf", "ACF and PACF diagnostics", "Use correlation patterns as model clues rather than mechanical identification rules.", "sampling bands, residual ACF, and plausible alternatives", "overconfident order selection from noisy sample spikes"],
-      ["arma", "ARMA dynamics", "Represent persistent shocks with autoregressive and moving-average terms.", "root conditions, innovation definition, and parsimony", "noninvertible or unstable dynamics"],
-      ["arima", "ARIMA modeling", "Difference only as needed, then model remaining serial dependence.", "integration order and overdifferencing symptoms", "forecasts with avoidable noise from excessive differencing"],
-      ["forecast-diagnostics", "Forecast diagnostics", "Demand approximately innovation-like residuals and stable parameters.", "residual ACF, variance shifts, and structural breaks", "a fitted model that leaves predictable information unused"],
-      ["rolling-evaluation", "Rolling forecast evaluation", "Re-estimate using only information available at each forecast origin.", "time ordering, horizon, benchmark, and loss function", "look-ahead bias or an evaluation unrelated to the user decision"],
-    ],
-    coint: [
-      ["unit-roots", "Unit-root testing", "Specify deterministic terms and interpret tests with their low-power limitations.", "trend specification, lag length, and complementary evidence", "classifying persistence from one test statistic alone"],
-      ["spurious-regression", "Spurious regression", "Treat high R-squared among unrelated persistent levels as a warning.", "residual persistence and integration orders", "significant level regressions created by shared stochastic trends"],
-      ["engle-granger", "Engle-Granger cointegration", "Estimate a long-run relation and test whether its residual is stationary with correct critical values.", "residual-based unit-root evidence and normalization", "using ordinary unit-root critical values on estimated residuals"],
-      ["johansen", "Johansen rank analysis", "Determine cointegration rank in a system before interpreting vectors.", "deterministic specification, lag order, trace and maximum-eigenvalue tests", "selecting a rank without matching the system specification"],
-      ["vecm", "Vector error correction", "Combine long-run equilibrium errors with short-run changes.", "adjustment coefficients, cointegrating vectors, and stability", "calling every adjustment coefficient a causal response"],
-      ["kalman-filter", "Kalman filtering", "Update a latent-state estimate by balancing prior and measurement uncertainty.", "innovation, Kalman gain, and covariance recursion", "a state estimate that ignores signal-to-noise information"],
-      ["nowcasting", "Nowcasting with state space", "Align mixed-frequency releases and update estimates only when new information arrives.", "release calendar, ragged edge, and real-time vintages", "look-ahead bias from revised or not-yet-released observations"],
-    ],
-    financial: [
-      ["returns", "Return measurement", "Use a return definition aligned with compounding, horizon, and portfolio operations.", "prices, dividends, frequency, and simple-versus-log conversion", "mixing return conventions or ignoring corporate actions"],
-      ["volatility-clustering", "Volatility clustering", "Model time-varying conditional variance rather than only unconditional dispersion.", "squared-return dependence and regime changes", "risk estimates that assume constant variance through turbulent periods"],
-      ["garch", "ARCH and GARCH", "Enforce positive variance and assess persistence of volatility shocks.", "parameter constraints, standardized residuals, and alpha-plus-beta", "negative or near-integrated conditional-variance forecasts"],
-      ["value-at-risk", "Value at Risk", "State horizon and tail probability and estimate the corresponding loss quantile.", "coverage rate, distributional assumption, and rolling exceptions", "a VaR number without a horizon, probability, or validation"],
-      ["expected-shortfall", "Expected Shortfall", "Average losses beyond the VaR threshold and evaluate tail-model sensitivity.", "tail sample size and joint VaR-ES behavior", "tail severity hidden by a quantile-only risk measure"],
-      ["factor-models", "Factor regressions", "Estimate exposures and alpha with returns and factors aligned in frequency and units.", "factor definitions, excess-return construction, and residual diagnostics", "apparent alpha caused by omitted factors or unit mismatch"],
-      ["risk-backtesting", "Risk and factor backtesting", "Evaluate models on held-out periods with predeclared diagnostics.", "exception independence, rolling windows, turnover, and benchmark loss", "in-sample fit presented as evidence of deployable risk performance"],
-    ],
-  };
-
-  const courseSkills = {};
-  const skills = [];
-  for (const [courseId, rows] of Object.entries(seeds)) {
-    courseSkills[courseId] = Object.freeze(rows.map((row, index) => {
-      const skill = Object.freeze({
-        id: `${courseId}.${row[0]}`,
-        courseId,
-        order: index + 1,
-        title: row[1],
-        practice: row[2],
-        diagnostic: row[3],
-        risk: row[4],
-      });
-      skills.push(skill);
-      return skill.id;
-    }));
-  }
-
-  window.COURSE_SKILLS = Object.freeze(courseSkills);
+  const skills = [
+    {"id":"ols.least-squares-geometry","courseId":"ols","order":1,"title":"Least-squares geometry"},
+    {"id":"ols.coefficient-interpretation","courseId":"ols","order":2,"title":"Coefficient interpretation"},
+    {"id":"ols.matrix-estimator","courseId":"ols","order":3,"title":"The matrix OLS estimator"},
+    {"id":"ols.sampling-uncertainty","courseId":"ols","order":4,"title":"Sampling uncertainty"},
+    {"id":"ols.t-inference","courseId":"ols","order":5,"title":"t inference"},
+    {"id":"ols.gauss-markov","courseId":"ols","order":6,"title":"Gauss-Markov conditions"},
+    {"id":"ols.robust-standard-errors","courseId":"ols","order":7,"title":"Robust standard errors"},
+    {"id":"iv2sls.endogeneity","courseId":"iv2sls","order":1,"title":"Endogeneity diagnosis","after":["ols.robust-standard-errors"]},
+    {"id":"iv2sls.instrument-relevance","courseId":"iv2sls","order":2,"title":"Instrument relevance"},
+    {"id":"iv2sls.exclusion-restriction","courseId":"iv2sls","order":3,"title":"The exclusion restriction"},
+    {"id":"iv2sls.first-stage","courseId":"iv2sls","order":4,"title":"First-stage design"},
+    {"id":"iv2sls.two-stage-least-squares","courseId":"iv2sls","order":5,"title":"Two-stage least squares"},
+    {"id":"iv2sls.weak-instrument-diagnostics","courseId":"iv2sls","order":6,"title":"Weak-instrument diagnostics"},
+    {"id":"iv2sls.overidentification","courseId":"iv2sls","order":7,"title":"Over-identification diagnostics"},
+    {"id":"did.counterfactual-trend","courseId":"did","order":1,"title":"Counterfactual trends","after":["ols.robust-standard-errors"]},
+    {"id":"did.two-by-two-did","courseId":"did","order":2,"title":"The 2x2 DiD estimator"},
+    {"id":"did.did-regression","courseId":"did","order":3,"title":"DiD regression"},
+    {"id":"did.parallel-trends","courseId":"did","order":4,"title":"Parallel-trends assessment"},
+    {"id":"did.event-study","courseId":"did","order":5,"title":"Event-study dynamics"},
+    {"id":"did.staggered-adoption","courseId":"did","order":6,"title":"Staggered treatment timing"},
+    {"id":"did.did-inference","courseId":"did","order":7,"title":"DiD inference"},
+    {"id":"var.var-stationarity","courseId":"var","order":1,"title":"VAR stationarity","after":["ols.robust-standard-errors"]},
+    {"id":"var.var-lag-selection","courseId":"var","order":2,"title":"VAR lag selection"},
+    {"id":"var.var-estimation","courseId":"var","order":3,"title":"VAR system estimation"},
+    {"id":"var.var-stability","courseId":"var","order":4,"title":"VAR stability"},
+    {"id":"var.impulse-responses","courseId":"var","order":5,"title":"Impulse-response functions"},
+    {"id":"var.forecast-error-variance","courseId":"var","order":6,"title":"Forecast-error variance decomposition"},
+    {"id":"var.granger-forecasting","courseId":"var","order":7,"title":"Granger causality and forecasting"},
+    {"id":"panel.panel-structure","courseId":"panel","order":1,"title":"Panel-data structure","after":["ols.robust-standard-errors"]},
+    {"id":"panel.pooled-bias","courseId":"panel","order":2,"title":"Pooled-OLS bias"},
+    {"id":"panel.within-estimator","courseId":"panel","order":3,"title":"The within estimator"},
+    {"id":"panel.fe-inference","courseId":"panel","order":4,"title":"Fixed-effects inference"},
+    {"id":"panel.random-effects","courseId":"panel","order":5,"title":"Random-effects assumptions"},
+    {"id":"panel.hausman","courseId":"panel","order":6,"title":"Hausman comparison"},
+    {"id":"panel.dynamic-panel","courseId":"panel","order":7,"title":"Dynamic-panel identification"},
+    {"id":"logit.lpm-limits","courseId":"logit","order":1,"title":"Linear-probability limits","after":["ols.robust-standard-errors"]},
+    {"id":"logit.binary-links","courseId":"logit","order":2,"title":"Logit and probit links"},
+    {"id":"logit.binary-mle","courseId":"logit","order":3,"title":"Binary-response maximum likelihood"},
+    {"id":"logit.odds-ratios","courseId":"logit","order":4,"title":"Odds-ratio interpretation"},
+    {"id":"logit.marginal-effects","courseId":"logit","order":5,"title":"Marginal effects"},
+    {"id":"logit.classification","courseId":"logit","order":6,"title":"Classification performance"},
+    {"id":"logit.calibration","courseId":"logit","order":7,"title":"Probability calibration"},
+    {"id":"gmm.moment-conditions","courseId":"gmm","order":1,"title":"Moment conditions","after":["ols.robust-standard-errors","iv2sls.overidentification"]},
+    {"id":"gmm.gmm-identification","courseId":"gmm","order":2,"title":"GMM identification"},
+    {"id":"gmm.gmm-criterion","courseId":"gmm","order":3,"title":"The GMM criterion"},
+    {"id":"gmm.iv-as-gmm","courseId":"gmm","order":4,"title":"IV as GMM"},
+    {"id":"gmm.efficient-weighting","courseId":"gmm","order":5,"title":"Efficient GMM weighting"},
+    {"id":"gmm.j-test","courseId":"gmm","order":6,"title":"The J test"},
+    {"id":"gmm.gmm-variance","courseId":"gmm","order":7,"title":"Robust GMM variance"},
+    {"id":"foundations.probability-models","courseId":"foundations","order":1,"title":"Probability models"},
+    {"id":"foundations.expectation-variance","courseId":"foundations","order":2,"title":"Expectation and variance"},
+    {"id":"foundations.law-large-numbers","courseId":"foundations","order":3,"title":"Law of Large Numbers"},
+    {"id":"foundations.central-limit-theorem","courseId":"foundations","order":4,"title":"Central Limit Theorem"},
+    {"id":"foundations.estimator-properties","courseId":"foundations","order":5,"title":"Estimator properties"},
+    {"id":"foundations.monte-carlo","courseId":"foundations","order":6,"title":"Monte Carlo experiments"},
+    {"id":"foundations.bootstrap","courseId":"foundations","order":7,"title":"Bootstrap inference"},
+    {"id":"mle.likelihood","courseId":"mle","order":1,"title":"Likelihood construction","after":["foundations.bootstrap","ols.robust-standard-errors"]},
+    {"id":"mle.score","courseId":"mle","order":2,"title":"Score equations"},
+    {"id":"mle.information","courseId":"mle","order":3,"title":"Information and curvature"},
+    {"id":"mle.mle-identification","courseId":"mle","order":4,"title":"Likelihood identification"},
+    {"id":"mle.numerical-optimization","courseId":"mle","order":5,"title":"Numerical optimization"},
+    {"id":"mle.mle-robust-inference","courseId":"mle","order":6,"title":"Robust likelihood inference"},
+    {"id":"mle.model-comparison","courseId":"mle","order":7,"title":"Likelihood model comparison"},
+    {"id":"forecast.series-transformations","courseId":"forecast","order":1,"title":"Series transformations","after":["foundations.bootstrap","ols.robust-standard-errors"]},
+    {"id":"forecast.univariate-stationarity","courseId":"forecast","order":2,"title":"Univariate stationarity"},
+    {"id":"forecast.acf-pacf","courseId":"forecast","order":3,"title":"ACF and PACF diagnostics"},
+    {"id":"forecast.arma","courseId":"forecast","order":4,"title":"ARMA dynamics"},
+    {"id":"forecast.arima","courseId":"forecast","order":5,"title":"ARIMA modeling"},
+    {"id":"forecast.forecast-diagnostics","courseId":"forecast","order":6,"title":"Forecast diagnostics"},
+    {"id":"forecast.rolling-evaluation","courseId":"forecast","order":7,"title":"Rolling forecast evaluation"},
+    {"id":"coint.unit-roots","courseId":"coint","order":1,"title":"Unit-root testing","after":["forecast.rolling-evaluation","var.granger-forecasting"]},
+    {"id":"coint.spurious-regression","courseId":"coint","order":2,"title":"Spurious regression"},
+    {"id":"coint.engle-granger","courseId":"coint","order":3,"title":"Engle-Granger cointegration"},
+    {"id":"coint.johansen","courseId":"coint","order":4,"title":"Johansen rank analysis"},
+    {"id":"coint.vecm","courseId":"coint","order":5,"title":"Vector error correction"},
+    {"id":"coint.kalman-filter","courseId":"coint","order":6,"title":"Kalman filtering"},
+    {"id":"coint.nowcasting","courseId":"coint","order":7,"title":"Nowcasting with state space"},
+    {"id":"financial.returns","courseId":"financial","order":1,"title":"Return measurement","after":["mle.model-comparison","forecast.rolling-evaluation","gmm.gmm-variance"]},
+    {"id":"financial.volatility-clustering","courseId":"financial","order":2,"title":"Volatility clustering"},
+    {"id":"financial.garch","courseId":"financial","order":3,"title":"ARCH and GARCH"},
+    {"id":"financial.value-at-risk","courseId":"financial","order":4,"title":"Value at Risk"},
+    {"id":"financial.expected-shortfall","courseId":"financial","order":5,"title":"Expected Shortfall"},
+    {"id":"financial.factor-models","courseId":"financial","order":6,"title":"Factor regressions"},
+    {"id":"financial.risk-backtesting","courseId":"financial","order":7,"title":"Risk and factor backtesting"},
+  ].map(Object.freeze);
+  window.COURSE_SKILLS = Object.freeze(Object.fromEntries(Object.entries({"ols":["ols.least-squares-geometry","ols.coefficient-interpretation","ols.matrix-estimator","ols.sampling-uncertainty","ols.t-inference","ols.gauss-markov","ols.robust-standard-errors"],"iv2sls":["iv2sls.endogeneity","iv2sls.instrument-relevance","iv2sls.exclusion-restriction","iv2sls.first-stage","iv2sls.two-stage-least-squares","iv2sls.weak-instrument-diagnostics","iv2sls.overidentification"],"did":["did.counterfactual-trend","did.two-by-two-did","did.did-regression","did.parallel-trends","did.event-study","did.staggered-adoption","did.did-inference"],"var":["var.var-stationarity","var.var-lag-selection","var.var-estimation","var.var-stability","var.impulse-responses","var.forecast-error-variance","var.granger-forecasting"],"panel":["panel.panel-structure","panel.pooled-bias","panel.within-estimator","panel.fe-inference","panel.random-effects","panel.hausman","panel.dynamic-panel"],"logit":["logit.lpm-limits","logit.binary-links","logit.binary-mle","logit.odds-ratios","logit.marginal-effects","logit.classification","logit.calibration"],"gmm":["gmm.moment-conditions","gmm.gmm-identification","gmm.gmm-criterion","gmm.iv-as-gmm","gmm.efficient-weighting","gmm.j-test","gmm.gmm-variance"],"foundations":["foundations.probability-models","foundations.expectation-variance","foundations.law-large-numbers","foundations.central-limit-theorem","foundations.estimator-properties","foundations.monte-carlo","foundations.bootstrap"],"mle":["mle.likelihood","mle.score","mle.information","mle.mle-identification","mle.numerical-optimization","mle.mle-robust-inference","mle.model-comparison"],"forecast":["forecast.series-transformations","forecast.univariate-stationarity","forecast.acf-pacf","forecast.arma","forecast.arima","forecast.forecast-diagnostics","forecast.rolling-evaluation"],"coint":["coint.unit-roots","coint.spurious-regression","coint.engle-granger","coint.johansen","coint.vecm","coint.kalman-filter","coint.nowcasting"],"financial":["financial.returns","financial.volatility-clustering","financial.garch","financial.value-at-risk","financial.expected-shortfall","financial.factor-models","financial.risk-backtesting"]}).map(([id, list]) => [id, Object.freeze(list)])));
   window.SKILL_CATALOG = Object.freeze(skills);
   window.SKILL_BY_ID = Object.freeze(Object.fromEntries(skills.map((skill) => [skill.id, skill])));
 })();
@@ -519,7 +401,7 @@
     preferencesPrefix: "iewt:preferences:v3:",
     projectsPrefix: "iewt:projects:v3:",
     flowsWatchlistPrefix: "iewt:flows-watchlist:v1:",
-    flowsBooksPrefix: "iewt:flows-books:v1:",
+    skySeenPrefix: "iewt:sky-seen:v1:",
     activeOwner: "iewt:activeOwner",
     guideWidth: "iewt:guideW",
     legacyGuideWidth: "iewt:splitW",
@@ -594,13 +476,12 @@
       kind === "preferences" ? KEYS.preferencesPrefix :
       kind === "projects" ? KEYS.projectsPrefix :
       kind === "flowsWatchlist" ? KEYS.flowsWatchlistPrefix :
-      kind === "flowsBooks" ? KEYS.flowsBooksPrefix : KEYS.syncPrefix;
+      kind === "skySeen" ? KEYS.skySeenPrefix : KEYS.syncPrefix;
     return prefix + encodeURIComponent(owner);
   }
 
   const v3Kind = (kind) => ["stableProgress", "skillMastery", "skillOutbox", "preferences", "projects"].includes(kind);
-  const flowsKind = (kind) => kind === "flowsWatchlist" || kind === "flowsBooks";
-  const envelopeVersion = (kind) => flowsKind(kind) ? 1 : v3Kind(kind) ? 3 : FORMAT_VERSION;
+  const envelopeVersion = (kind) => kind === "flowsWatchlist" || kind === "skySeen" ? 1 : v3Kind(kind) ? 3 : FORMAT_VERSION;
 
   function cleanGeneration(value, fallback = null) {
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
@@ -628,11 +509,7 @@
     const topics = window.TOPIC_META || [];
     const meta = topics.find((topic) => topic.id === id);
     if (meta && Number.isInteger(meta.stages)) return meta.stages;
-    const curricula = window.CURRICULUM || {};
-    const course = Object.hasOwn(curricula, id) ? curricula[id] : null;
-    if (course) return course.modules.reduce((total, module) => total + module.stages.length, 0);
-
-    return !topics.length && !Object.keys(curricula).length && /^[a-z0-9_-]{1,64}$/.test(id) ? 10000 : 0;
+    return !topics.length && /^[a-z0-9_-]{1,64}$/.test(id) ? 10000 : 0;
   }
 
   function cleanProgress(value) {
@@ -795,15 +672,23 @@
     return { names: names.sort(), at: source.at == null ? null : safeInteger(source.at, null) };
   }
 
-  function cleanFlowsBooks(value) {
-    if (!plainObject(value) || !Array.isArray(value.books)) return null;
-    const books = value.books.filter((b) => plainObject(b) && typeof b.n === "string" && Array.isArray(b.p)).slice(0, 5);
-    return books.length ? { v: 1, at: Math.min(books.length - 1, safeInteger(value.at, 0)), books: books.map((b) => ({ n: b.n, p: b.p.filter(Array.isArray).slice(0, 200) })) } : null;
+  function cleanSkySeen(value) {
+    if (!plainObject(value) || !plainObject(value.done) || !plainObject(value.level)) return null;
+    const done = {};
+    const level = {};
+    for (const [courseId, marks] of Object.entries(value.done)) {
+      const lessons = topicLimit(courseId);
+      if (lessons && typeof marks === "string" && /^[01]+$/.test(marks)) done[courseId] = marks.slice(0, lessons);
+    }
+    for (const [skillId, held] of Object.entries(value.level).slice(0, 1000)) {
+      if (validItemId(skillId) && Number.isInteger(held) && held >= 1 && held <= 5) level[skillId] = held;
+    }
+    return { done, level };
   }
 
   function cleanFor(kind, value) {
+    if (kind === "skySeen") return cleanSkySeen(value);
     if (kind === "flowsWatchlist") return cleanFlowsWatchlist(value);
-    if (kind === "flowsBooks") return cleanFlowsBooks(value);
     if (kind === "progress") return cleanProgress(value);
     if (kind === "stableProgress") return cleanStableProgress(value);
     if (kind === "gamify") return cleanGamify(value);
@@ -818,7 +703,7 @@
   function emptyFor(kind) {
     if (["progress", "stableProgress", "mastery", "skillMastery", "projects"].includes(kind)) return {};
     if (kind === "masteryOutbox" || kind === "skillOutbox") return [];
-    if (kind === "placement" || kind === "flowsBooks") return null;
+    if (kind === "placement" || kind === "skySeen") return null;
     if (kind === "preferences") return cleanPreferences({});
     if (kind === "flowsWatchlist") return { names: [], at: null };
     return { points: 0, streak: 0, last: null };
@@ -832,7 +717,7 @@
 
     const legacy = owner === ANONYMOUS && (kind === "progress" || kind === "gamify") ? parseRaw(KEYS[kind]) : null;
     const value = cleanFor(kind, legacy ?? emptyFor(kind));
-    if (kind !== "flowsWatchlist") writeScoped(kind, value, owner);
+    if (kind !== "flowsWatchlist" && kind !== "skySeen") writeScoped(kind, value, owner);
     return value;
   }
 
@@ -891,6 +776,7 @@
       const anonymousSkillOutbox = readScoped("skillOutbox", ANONYMOUS);
       const anonymousProjects = readScoped("projects", ANONYMOUS);
       const anonymousPreferences = readScoped("preferences", ANONYMOUS);
+      const anonymousSky = readScoped("skySeen", ANONYMOUS);
       if (hasLearningState(anonymousProgress, anonymousGamify, anonymousMastery, anonymousMasteryOutbox, anonymousPlacement, anonymousStableProgress, anonymousSkillMastery, anonymousSkillOutbox, anonymousProjects)) {
         writeScoped("progress", anonymousProgress, next);
         writeScoped("gamify", anonymousGamify, next);
@@ -902,6 +788,7 @@
         writeScoped("skillOutbox", anonymousSkillOutbox, next);
         writeScoped("projects", anonymousProjects, next);
         writeScoped("preferences", anonymousPreferences, next);
+        if (anonymousSky) writeScoped("skySeen", anonymousSky, next);
         removeScoped("progress", ANONYMOUS);
         removeScoped("gamify", ANONYMOUS);
         removeScoped("mastery", ANONYMOUS);
@@ -912,6 +799,7 @@
         removeScoped("skillOutbox", ANONYMOUS);
         removeScoped("projects", ANONYMOUS);
         removeScoped("preferences", ANONYMOUS);
+        removeScoped("skySeen", ANONYMOUS);
       }
     }
 
@@ -1057,6 +945,14 @@
     return writeScoped("projects", value);
   }
 
+  function skySeen() {
+    return readScoped("skySeen");
+  }
+
+  function setSkySeen(value) {
+    return writeScoped("skySeen", value);
+  }
+
   function placement() {
     const clean = readScoped("placement");
     return writeScoped("placement", clean);
@@ -1101,32 +997,12 @@
     return held !== null && kept !== null && held.length === kept.length && held.every((name, i) => name === kept[i]);
   }
 
-  function flowsBooks(ownerId) {
-    return readScoped("flowsBooks", flowsOwner(ownerId));
-  }
-
-  function setFlowsBooks(ownerId, value) {
-    return writeScoped("flowsBooks", value, flowsOwner(ownerId));
-  }
-
-  function clearFlowsBooks(ownerId) {
-    removeScoped("flowsBooks", flowsOwner(ownerId));
-  }
-
-  function flowsBooksSaved(ownerId) {
-    const key = scopedKey("flowsBooks", flowsOwner(ownerId));
-    try { return localStorage.getItem(key) === (memory.get(key) ?? null); } catch { return false; }
-  }
-
-  function onScoped(kind, ownerId, handler) {
-    const key = scopedKey(kind, flowsOwner(ownerId));
+  function onFlowsWatchlist(ownerId, handler) {
+    const key = scopedKey("flowsWatchlist", flowsOwner(ownerId));
     const listener = (event) => { if (event.key === key || event.key === null) handler(); };
     window.addEventListener("storage", listener);
     return () => window.removeEventListener("storage", listener);
   }
-
-  const onFlowsWatchlist = (ownerId, handler) => onScoped("flowsWatchlist", ownerId, handler);
-  const onFlowsBooks = (ownerId, handler) => onScoped("flowsBooks", ownerId, handler);
 
   function syncGeneration(ownerId = publicOwner()) {
     return readSync(normalizeOwner(ownerId));
@@ -1149,6 +1025,7 @@
     removeScoped("skillMastery", owner);
     removeScoped("skillOutbox", owner);
     removeScoped("projects", owner);
+    removeScoped("skySeen", owner);
 
     const cleanProgress = writeScoped("progress", {}, owner);
     const cleanGamify = writeScoped("gamify", emptyFor("gamify"), owner);
@@ -1258,13 +1135,10 @@
     clearFlowsWatchlist,
     flowsWatchlistSaved,
     onFlowsWatchlist,
-    flowsBooks,
-    setFlowsBooks,
-    clearFlowsBooks,
-    flowsBooksSaved,
-    onFlowsBooks,
     placement,
     setPlacement,
+    skySeen,
+    setSkySeen,
     syncGeneration,
     setSyncGeneration,
     resetLearning,
@@ -1388,12 +1262,14 @@
     },
     paint() {
       const s = read();
+      const part = (name, count, one, many) => {
+        const span = document.createElement("span"), figure = document.createElement("b");
+        span.className = name; span.dataset.n = String(count); figure.textContent = String(count);
+        span.append(figure, " " + (count === 1 ? one : many));
+        return span;
+      };
       document.querySelectorAll("[data-gamify]").forEach((el) => {
-        const points = document.createElement("span");
-        points.className = "gpts"; points.title = "Points"; points.textContent = "★ " + (s.points || 0);
-        const streak = document.createElement("span");
-        streak.className = "gstreak"; streak.title = "Day streak"; streak.textContent = "🔥 " + (s.streak || 0);
-        el.replaceChildren(points, streak);
+        el.replaceChildren(part("gpts", s.points || 0, "point", "points"), part("gstreak", s.streak || 0, "day in a row", "days in a row"));
       });
       if (window.FX && window.FX.setStreakState) {
         document.querySelectorAll("[data-gamify] .gstreak").forEach((el) => window.FX.setStreakState(el, (s.streak || 0) > 0 ? "lit" : "none"));

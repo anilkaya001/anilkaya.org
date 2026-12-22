@@ -4,7 +4,7 @@ import { runFlowLeg } from "../../flows-legs/flow.mjs";
 import { makeFlowFakeVendor, makeFlowFakeStore } from "../../flows-legs/flow-fake.mjs";
 import { buildChainPanels, CHAIN_PAGE_SIZE, CHAIN_MAX_PAGES, mergeChainPages } from "../../../shared/flows-chain.js";
 import { regimeState } from "../../../shared/flows-neuron.js";
-import { countCard, fundPrep, pickEngine, precloseMode } from "../../../shared/flows-preclose.js";
+import { countCard, pickEngine, precloseMode } from "../../../shared/flows-preclose.js";
 import * as QP from "../../flows-quant-pipeline.mjs";
 import {
   FOCUS_FUNDS, focusTickers, focusGroups, focusCloses, FOCUS_BUDGET_BYTES,
@@ -25,11 +25,11 @@ import {
   variationOptions,
 } from "../rank.mjs";
 import {
-  fakeChain, fakeEnrichment, fakeFundQuotes, fakeIvRank, fakeMaxPain, fakeStockDarkpool, fakeStockOiChange, fakeSurface,
+  fakeChain, fakeEnrichment, fakeIvRank, fakeMaxPain, fakeStockDarkpool, fakeStockOiChange, fakeSurface,
   fakeTermStructure, tickerSeed,
 } from "../fixtures.mjs";
 
-function indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, congressState, marketCross, variationRun, volLeg = null, quantRate = null, deadline = null, stamp = null, quotes = null }) {
+function indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, congressState, marketCross, variationRun, volLeg = null, quantRate = null, deadline = null, stamp = null }) {
   const preps = new Map();
   const engineStats = { built: 0, withIdeas: 0, failed: 0, pages: 0 };
   const onSession = ARCHIVE_DATE_RE.test(String(sessionDate || "")) ? { date: sessionDate } : {};
@@ -102,18 +102,13 @@ function indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, co
       const whole = pages.length > 1 ? merged.complete : first.length < CHAIN_PAGE_SIZE;
       if (quantRate) {
         try {
-          const fit = (rows, px) => {
-            const pass = QP.preparePass({
-              rowsByTicker: new Map([[ticker, rows]]), sessionDate, rate: quantRate, spotOf: () => px,
-              atrOf: () => (features && features.atr) || null, expiriesOf: () => (raw && raw.expiries) || [],
-              gammaUnit: variationRun.unit.used,
-            });
-            const prep = pass.preps.get(ticker);
-            return prep ? { prep, crossSection: pass.crossSection.get(ticker) || null } : null;
-          };
-          const early = DRY_RUN ? fakeFundQuotes(quotes, ticker, merged.rows, { sessionDate, px: spot }) : quotes;
-          const held = fundPrep({ ticker, rows: merged.rows, spot, quotes: early, fit });
-          if (held) preps.set(ticker, held);
+          const pass = QP.preparePass({
+            rowsByTicker: new Map([[ticker, merged.rows]]), sessionDate, rate: quantRate, spotOf: () => spot,
+            atrOf: () => (features && features.atr) || null, expiriesOf: () => (raw && raw.expiries) || [],
+            gammaUnit: variationRun.unit.used,
+          });
+          const prep = pass.preps.get(ticker);
+          if (prep) preps.set(ticker, { prep, crossSection: pass.crossSection.get(ticker) || null });
         } catch (error) {
           console.warn(`  quant ${ticker}: ${error.message}`);
         }
@@ -129,14 +124,14 @@ function indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, co
         const closes = Array.isArray(features.candles) ? features.candles.map((c) => c && c[4]) : features.closes;
         const law = QP.garchLaw({ garch: features.garch, ticker, sessionDate, closes, rate: quantRate.r });
         const block = QP.engineBlock({
-          ticker, sessionDate, spot: held.stamp ? held.spot : num(features.spot) || null, atr: features.atr, card, prep: held.prep, rate: quantRate,
+          ticker, sessionDate, spot: num(features.spot) || null, atr: features.atr, card, prep: held.prep, rate: quantRate,
           garch: features.garch, law, event: null, state: regimeState(card, {}), strikes: raw.strikes,
           crossSection: held.crossSection, coneThin: coneThinOf(volLeg, ticker),
         });
         if (!block) return null;
         engineStats.built++;
         if (block.ideas && block.ideas.length) engineStats.withIdeas++;
-        return QP.attachEngine(card, stamp ? stamp(block, held) : block);
+        return QP.attachEngine(card, stamp ? stamp(block) : block);
       } catch (error) {
         engineStats.failed++;
         console.warn(`  engine ${ticker}: ${error.message} — the card publishes without it`);
@@ -213,15 +208,12 @@ export async function runFocus(ctx) {
     const rows = new Map(marketLegs ? marketLegs.indexRows : []);
     for (const [t, row] of fundRows) if (!rows.has(t)) rows.set(t, row);
     const quoteMode = ctx.preclose && ctx.preclose.mode ? ctx.preclose.mode : precloseMode(process.env.FLOWS_PRECLOSE);
-    const early = { n: 0, matched: 0, quoted: 0 };
-    const stamp = quoteMode === "cards" ? (block, held) => {
-      const picked = pickEngine({ mode: quoteMode, night: held.stamp ? null : block, pre: held.stamp ? block : null, stamp: held.stamp, why: held.why });
+    const stamp = quoteMode === "cards" ? (block) => {
+      const picked = pickEngine({ mode: quoteMode, night: block, why: "absent" });
       if (ctx.preclose && ctx.preclose.cards) countCard(ctx.preclose.cards, picked);
-      if (held.stamp) { early.n++; early.matched += held.matched; early.quoted += held.quoted; }
       return picked.block;
     } : null;
-    const quotes = quoteMode === "cards" && ctx.preclose && ctx.preclose.fundQuotes ? await ctx.preclose.fundQuotes(roster.tickers) : null;
-    const deps = indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, congressState, marketCross, variationRun, volLeg, quantRate: ctx.quantRate || null, deadline, stamp, quotes });
+    const deps = indexDossierDeps({ sessionDate, dating, generatedAt, screenerReadAt, congressState, marketCross, variationRun, volLeg, quantRate: ctx.quantRate || null, deadline, stamp });
     const dossiers = await buildIndexDossiers({
       tickers: roster.tickers, depthOf: (t) => roster.depth.get(t), indexRows: rows, deadline,
       ...deps,
@@ -244,8 +236,7 @@ export async function runFocus(ctx) {
     console.log(`  dossiers: ${say("index")}; ${say("fund")}` +
       Object.entries(dossiers.shed).map(([t, keys]) => `; ${t} shed ${keys.join(", ")}`).join(""));
     console.log(`  dossiers: engine ran on ${deps.engineStats.built} of ${dossiers.built.length}, ${deps.engineStats.withIdeas} with a structure` +
-      (deps.engineStats.failed ? `, ${deps.engineStats.failed} failed` : "") + `, ${deps.engineStats.pages} chain page call(s)` +
-      (quoteMode === "cards" ? `; ${early.n} of ${roster.tickers.length} stand on quotes read before the close, ${early.matched} of ${early.quoted} quoted contract(s) matched` : ""));
+      (deps.engineStats.failed ? `, ${deps.engineStats.failed} failed` : "") + `, ${deps.engineStats.pages} chain page call(s)`);
   }
   if (ctx.auditHooks) {
     if (ctx.auditHooks.on) await stages.run("vol-audit", () => ctx.auditHooks.run(), (error) => ctx.auditHooks.failed(error));

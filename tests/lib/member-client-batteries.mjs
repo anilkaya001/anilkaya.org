@@ -39,7 +39,6 @@ export function harness(text = STORAGE_TEXT, mode = "ok") {
   };
   const window = {
     TOPIC_META: [],
-    CURRICULUM: {},
     addEventListener(type, listener) {
       if (!windowListeners.has(type)) windowListeners.set(type, new Set());
       windowListeners.get(type).add(listener);
