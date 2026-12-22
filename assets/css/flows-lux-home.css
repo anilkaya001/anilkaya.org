@@ -614,3 +614,8 @@
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.is-night) .hm-verdict-by { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h .is-night { margin-left: 0; }
 }
+.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-meta .hm-mark { flex: none; }
+@container nv (max-width: 331.98px) {
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.hm-sum-mark:not([hidden])) .hm-verdict-by { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.hm-sum-mark:not([hidden])) time { margin-left: 0; }
+}
