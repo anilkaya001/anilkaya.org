@@ -18,6 +18,8 @@ const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, 
 const MARKET_TABS = ["floor", "session", "tide", "sectors", "indices", "voldesk", "network", "extremes", "relations", "prints", "context"];
 const PENDING = Object.freeze({});
 
+const DRAWN = Object.freeze({ ticker: ".ftg-cb .lx-plot > svg", overview: ".hx-b svg" });
+
 const spec = (id) => SPECS.find((s) => s.id === id);
 const render = (s) => PAGES.designShell(String(PAGES[s.fn]({ ...ARGS, ...(s.args || {}) })), true);
 
@@ -28,6 +30,7 @@ async function open(browser, s, [width, height], { hash = "", patch = null } = {
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
   await mount(page, render(s), s.url + hash, patch, null);
   await page.evaluate(() => (document.fonts && document.fonts.ready ? document.fonts.ready.then(() => null) : null));
+  if (DRAWN[s.id]) await page.waitForFunction((sel) => document.querySelectorAll(sel).length >= 3, DRAWN[s.id], { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(900);
   return { ctx, page, errors };
 }
