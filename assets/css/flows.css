@@ -570,7 +570,7 @@ td.c-num { white-space: nowrap; }
 .flows-body .flows-submit,
 .flows-body .btn--gold { color: #08101f; }
 
-@media (min-width: 60rem) {
+@media (min-width: 1200px) {
   .flows-body.has-dock-open > .flows-main { padding-right: calc(min(30rem, 92vw) + max(var(--gutter), var(--safe-r))); }
 }
 

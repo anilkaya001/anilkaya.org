@@ -10,6 +10,10 @@
   --fill-4: rgba(224, 230, 243, 0.04);
   --sep: rgba(224, 230, 243, 0.065);
   --sep-strong: rgba(224, 230, 243, 0.16);
+  --lx-ink-2: rgba(224, 230, 243, 0.86);
+  --lx-ink-3: rgba(224, 230, 243, 0.76);
+  --lx-rule: rgba(224, 230, 243, 0.20);
+  --lx-rule-2: rgba(224, 230, 243, 0.34);
 
   --lx-pane: rgba(17, 19, 24, 0.86);
   --lx-pane-2: rgba(26, 28, 35, 0.92);
@@ -338,6 +342,13 @@
   .flows-body[data-lux="1"][data-flows-page="status"] .st > .st-tabs { position: relative; z-index: 102; align-self: start; margin: 6px var(--bar-r) 0 0; }
   .flows-body[data-lux="1"]:not([data-flows-page="overview"], [data-flows-page="ticker"], [data-flows-page="flows2"], [data-flows-page="ask"]) .fx-bar .fx-bar-t { visibility: hidden; }
 }
+@media (min-width: 1200px) and (max-width: 1619.98px) {
+  .flows-body[data-lux="1"].has-dock-open .lx-strip { height: 86px; }
+  .flows-body[data-lux="1"].has-dock-open .lx-st { grid-template-rows: 40px minmax(0, 1fr); padding: 9px 11px 10px; }
+  .flows-body[data-lux="1"].has-dock-open .lx-st-h { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; }
+  .flows-body[data-lux="1"].has-dock-open .lx-st-f { display: none; }
+  .flows-body[data-lux="1"].has-dock-open .mv-kvs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+}
 @media (min-width: 1200px) and (max-width: 1899.98px) and (pointer: fine) {
   .flows-body[data-lux="1"]:not([data-flows-page="overview"], [data-flows-page="ticker"], [data-flows-page="flows2"], [data-flows-page="ask"]) .fx-bar #fxSearch { width: 36px; margin-right: 0; background: none; box-shadow: none; }
   .flows-body[data-lux="1"]:not([data-flows-page="overview"], [data-flows-page="ticker"], [data-flows-page="flows2"], [data-flows-page="ask"]) .fx-bar #fxSearch :is(.fx-search-l, kbd) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -570,7 +581,7 @@
 .flows-body[data-lux="1"] dialog :is(.fd-dlg-b, .er-sheet-b, .fl-db, .st-db, .fb-dlg-b) { margin: 0; }
 .flows-body[data-lux="1"] dialog :is(.dg, .nm-dg, .bd-dg, .dk-sc-body) > :is(h2, h3), .flows-body[data-lux="1"] dialog :is(.fd-dlg-in > header, .er-sheet-in > header, .fl-dh, .st-dh, .fb-dlg-h) > :is(h2, h3) { flex: none; min-height: 20px; margin: 0; padding-right: 40px; color: var(--label-1); font: var(--lx-f-s); line-height: 20px; letter-spacing: -0.01em; }
 .flows-body[data-lux="1"] dialog :is(.dg, .nm-dg, .bd-dg, .dk-sc-body) > p { flex: none; margin: 0; color: var(--label-2); font: var(--lx-f-body); }
-.flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x) { position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; min-width: 0; height: 28px; min-height: 0; margin: -4px -7px -4px auto; padding: 0; border: 0; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); background: none; box-shadow: none; color: var(--label-3); font-size: 0; line-height: 0; text-decoration: none; cursor: pointer; }
+.flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x) { position: relative; display: inline-grid; place-items: center; place-content: center; flex: none; width: 28px; min-width: 0; height: 28px; min-height: 0; margin: -4px -7px -4px auto; padding: 0; border: 0; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); background: none; box-shadow: none; color: var(--label-3); font-size: 0; line-height: 0; text-decoration: none; cursor: pointer; }
 .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x)::before { content: ""; width: 15px; height: 15px; background: currentColor; -webkit-mask: var(--lx-cross) center / contain no-repeat; mask: var(--lx-cross) center / contain no-repeat; }
 .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x) > * { display: none; }
 .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x):hover { background: var(--fill-3); color: var(--label-1); }
@@ -736,6 +747,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
  .flows-body[data-lux="1"] :is(.fx-sky, .fx-sky-b, .lx-line) { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .flows-body[data-lux="1"] { --label-2: var(--lx-ink-2); --label-3: var(--lx-ink-3); --sep: var(--lx-rule); --sep-strong: var(--lx-rule-2); --lx-pane: var(--surface-1); --lx-pane-2: var(--surface-2); --lx-float: var(--surface-2); --mat-thin: var(--surface-3); --mat-regular: var(--surface-1); --mat-thick: var(--surface-2); --mat-chrome: var(--surface-0); --mat-side: var(--surface-1); }
 }
 @media (prefers-reduced-transparency: reduce) {
  .flows-body[data-lux="1"] > .fx-sky { display: none; }
