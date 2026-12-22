@@ -89,6 +89,9 @@ async function judgeWords(page, id, minute = null) {
   say(said.startsWith(first), "words in " + id + ": the sentence counts the names read: " + said + " | " + first);
   say(rows[0][1] === lit && rows[1][1] === read.length - lit && (rest ? rows.length === 3 && rows[2][1] === rest && (swift ? /Dec 18/.test(rows[2][0]) : /No figure/.test(rows[2][0])) : rows.length === 2), "words in " + id + ": the key counts the lit, the quiet and the rest: " + JSON.stringify(rows) + " " + [lit, read.length - lit, rest]);
   say(minute !== null ? stamp.startsWith("Replay, read at " + by.slice(3, 8) + " TRT") : swift ? stamp.startsWith(whole(read.length) + " names read at 23:16 TRT, Dec 21") : stamp === whole(read.length) + " names, close of Dec 18", "words in " + id + ": the stamp says when it was read: " + stamp);
+  const hub = await page.evaluate(() => window.FlowsUI.field.labels().filter((l) => l.kind === "hub").map((l) => l.text).join()), size = await page.evaluate(() => document.querySelector("#fldKey .fld-key-n").textContent), least = Math.max(...P.t.map((t) => cell("mcap", t)).filter((v) => !Number.isNaN(v))) * (Math.min(...LEAF.r) / Math.max(...LEAF.r)) ** 2;
+  say(/Dec 21/.test(hub) === !swift, "words in " + id + ": the market's changes carry their own day where the rest is of the last close: " + hub);
+  say(size.startsWith(id === "flow" ? "Area is the session's option premium." : "Area is market value; the smallest light is $" + Math.round(least / 1e9) + "B or less."), "words in " + id + ": what the area is, and where it stops: " + size + " | " + (least / 1e9).toFixed(1));
   const packs = await page.evaluate(() => window.FlowsUI.field.labels().filter((l) => l.kind === "group").map((l) => l.text)), lead = said.slice(first.length).trim();
   if (id !== "reports" && packs.length) say(packs.some((q) => lead.startsWith(q.split(/ [+\u2212\d]/)[0])), "words in " + id + ": the group the sentence names stands on the map: " + lead + " | " + packs);
   const top = await page.evaluate(() => { const p = document.getElementById("fldTop"); return p && p.checkVisibility() ? { title: document.getElementById("fldTopT").textContent, bands: p.querySelectorAll(".lx-band").length, rows: [...p.querySelectorAll(".lx-tr:not(.lx-th)")].map((r) => r.querySelector(".lx-tk").textContent) } : null; });
@@ -164,8 +167,20 @@ const opened = (judge, o = {}) => async (browser, more = {}) => {
 const all = (...judges) => async (page) => { const out = []; for (const j of judges) out.push(...await j(page)); return out; };
 const restOf = (page) => page.evaluate((names) => names.map((t) => { const l = window.FlowsUI.field.light(t); return [l.value, l.state, l.alpha, l.glow, ...l.rgb].map((v) => (typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v)); }), P.t);
 
+async function judgeRank(browser, opts = {}) {
+  const who = WORLD.roster[7], { page, context } = await openField(browser, { world: WORLD, hash: "#m=1110&s=" + who, ...opts }), faults = [];
+  for (const m of [1110, 1237]) {
+    await goHash(page, "#m=" + m + "&s=" + who);
+    const then = P.t.map((t) => truth("move", t, m)).filter((v) => !Number.isNaN(v)), own = truth("move", who, m), bar = await page.evaluate(() => parseFloat(document.querySelector('#fldPeek .fld-m[data-lens="move"] i').style.getPropertyValue("--p"))), want = 100 * Math.min(0.99, Math.max(0.01, then.filter((v) => v < own).length / then.length));
+    if (!(Math.abs(bar - want) < 0.06)) faults.push("rank: a name's place at " + tick(m) + " is among the same minute's names: " + bar + " " + want.toFixed(1));
+  }
+  await context.close();
+  return faults;
+}
+
 async function judgeReplay(browser, opts = {}) {
-  const { page, context, errors } = await openField(browser, { world: WORLD, hash: "#m=1237", ...opts }), faults = [], say = (c, m) => { if (!c) faults.push(m); };
+  const { page, context, errors, asked } = await openField(browser, { world: WORLD, hash: "#m=1237", ...opts }), faults = [], say = (c, m) => { if (!c) faults.push(m); }, once = asked.filter((u) => u.startsWith("/api/flows/")).map((u) => u.split("?")[0].slice(11));
+  say(!once.includes("flowalerts") && ["field", "universe"].every((k) => once.filter((u) => u === k).length === 1), "replay: the night's windows are not asked for while the live ones are there, and nothing is asked for twice: " + once);
   await settle(page);
   faults.push(...await judgeWords(page, "move", 1237), ...await judgePixels(page, "move", 1237));
   const kept = FLAGS.slice(0, 180), by = (m) => kept.filter((r) => r.m <= m), sum = (m) => money(by(m).reduce((a, r) => a + r.p, 0)) + " by " + tick(m) + ", in " + by(m).length + " of the day's 180 largest windows";
@@ -216,7 +231,7 @@ async function judgeRail(browser, opts = {}) {
   if (!live.push) { await context.close(); return ["rail: the page never reached it"]; }
   say(/k=px%2Cfl|k=px,fl|k=fl,px/.test(asks[0] || ""), "rail: the page asks for prices and windows alone: " + asks[0]);
   await page.focus('#fldPeek .fld-m[data-lens="vol"]');
-  await page.evaluate(() => { window.__m = document.activeElement; window.__link = document.querySelector("#fldPeek .fld-pk-h a"); });
+  await page.evaluate(() => { window.__m = document.activeElement; window.__link = document.querySelector("#fldPeek .fld-pk-h a"); window.__spoke = 0; new MutationObserver((list) => { window.__spoke += list.length; }).observe(document.getElementById("fldStatus"), { childList: true, characterData: true, subtree: true }); });
   const seen = new Set(), px = () => page.evaluate(() => document.querySelector("#fldPeek .fld-pk-px").textContent);
   for (let k = 0; k < 16; k++) { await live.price(who, Number((base * (1 + 0.002 * (k + 1))).toFixed(2))); await page.waitForTimeout(250); seen.add(await px()); }
   say(seen.size >= 4, "rail: a rail that sends four times a second still reaches the reader: " + [...seen]);
@@ -226,6 +241,7 @@ async function judgeRail(browser, opts = {}) {
   say((await px()) === to.toFixed(2) && near(l.value, Math.log(to / (base / (1 + strip(who, "chg")))) / cell("sig", who), 1e-3), "rail: and the last price is the one shown: " + (await px()) + " " + l.value);
   say(/^\d+ names live, \d\d:\d\d TRT/.test(await text(page, "fldStamp")), "rail: and only then does the page say live: " + (await text(page, "fldStamp")));
   say(await page.evaluate(() => window.__m.isConnected && document.activeElement === window.__m && window.__link === document.querySelector("#fldPeek .fld-pk-h a")), "rail: the name in hand keeps its own buttons under the reader's finger");
+  say((await page.evaluate(() => window.__spoke)) === 0, "rail: prices that arrive are not read aloud: " + (await page.evaluate(() => window.__spoke)));
   const at = await page.evaluate(() => Date.now()), kept = [...FLAGS.map((r) => r.p), 9.4e6].sort((x, y) => y - x).slice(0, 180).reduce((x, y) => x + y, 0);
   await live.push("fl", () => [{ id: "w1", ts: at - 2000, t: who, cp: "C", k: 100, exp: "2027-01-15", prem: 9.4e6, askPrem: 9e6, bidPrem: 2e5, spanStart: new Date(at - 60000).toISOString(), spanEnd: new Date(at - 2000).toISOString(), oc: who + "270115C00100000", size: 900 }]);
   await page.waitForTimeout(1500);
@@ -392,6 +408,7 @@ try {
   }
   if (mine(3)) {
     await rule("REPLAY", () => judgeReplay(browser));
+    await rule("RANK", () => judgeRank(browser));
     await rule("NIGHT", () => judgeNight(browser));
     await rule("STILL", () => judgeStill(browser));
     await rule("PAINTERS", async () => {
@@ -441,7 +458,7 @@ try {
       ["the phone's hand over the map", "flows-field.css", [["grid-row: key / chips;", "grid-row: map / chips;"]], phone, /lane|moves nothing/],
       ["a page wider than the phone", "flows-field.css", [[".flows-main > #fldStatus { width: 1px; }", ".flows-main > #fldStatus { width: 100%; }"]], phone, /no wider than the phone/],
       ["the field drawn upside down", "flows-field-model.js", [["toY: (y) => fit.oy + (y - cam.y) * s,", "toY: (y) => fit.oy - (y - cam.y) * s,"]], place, /place/],
-      ["the brightest light left without its name", "flows-field-ink.js", [["for (const i of stars) items.push(ticker(i));", ""], ["if (i === S.sel || i === S.hover || stars.includes(i) ||", "if (i === S.sel || i === S.hover || look.glow[i] > 0.5 ||"]], labels, /brightest light/],
+      ["the brightest light left without its name", "flows-field-ink.js", [["stars.forEach((i, k) => items.push(k ? ticker(i) : { ...ticker(i), must: true }));", ""], ["if (i === S.sel || i === S.hover || stars.includes(i) ||", "if (i === S.sel || i === S.hover || look.glow[i] > 0.5 ||"]], labels, /brightest light/],
       ["labels laid without looking", "flows-field-model.js", [["r.x + r.w > W - ex || r.y + r.h > H - ey || hits(r, it, over)) continue;", "r.x + r.w > W - ex || r.y + r.h > H - ey) continue;"]], labels, /meet|control/],
       ["a refresh that waits for silence", "flows-field-read.js", [["let due = false;\n    return () => { if (due) return; due = true; later(() => { due = false; run(); }, ms); };", "let timer = 0;\n    return () => { clearTimeout(timer); timer = setTimeout(run, ms); };"]], judgeRail, /still reaches the reader/],
       ["a hand made new at every price", "flows-field-panels.js", [["if (!made || made.t !== o.t) made = build(o);", "made = build(o);"]], judgeRail, /keeps its own buttons/],
@@ -455,6 +472,8 @@ try {
       ["the address forgets the name", "flows-field.js", [["s: S.sel >= 0 ? S.field.t[S.sel] : S.want || null,", "s: null,"]], judgeAddress, /written as they were read/],
       ["a loop that never rests", "flows-field.js", [["if (jobs.size) wake();\n  }", "wake();\n  }"]], judgeStill, /nothing is painted/],
       ["the ranking the wrong way round", "flows-field-model.js", [["(values[b] - values[a]) * way || size[b] - size[a]", "(values[a] - values[b]) * way || size[b] - size[a]"]], move, /listed in order/],
+      ["a status that speaks at every price", "flows-field.js", [["if (first) status.textContent = \"The field: \"", "status.textContent = \"The field: \""]], judgeRail, /read aloud/],
+      ["a place among another minute's names", "flows-field.js", [["S.reads.clear(); S.ranks.clear();", "S.reads.clear();"]], judgeRank, /same minute's names/],
     ];
     let held = 0;
     const seat = (k) => [5, 4, 2, 5, 5][k % 5];

@@ -73,13 +73,13 @@
     const tied = S.sel >= 0 ? S.sel : S.trace;
     if (tied >= 0) for (const [j] of f.partners[tied]) if (within(j, 0) && j !== S.hover && j !== S.sel) {
       const it = ticker(j), hx = X(tied), hy = Y(tied), away = ([x, y]) => Math.hypot(x + it.w / 2 - hx, y + it.h / 2 - hy);
-      items.push({ ...it, at: it.at.sort((a, b) => away(b) - away(a)), must: Math.hypot(X(j) - hx, Y(j) - hy) > R(tied) + (small ? 30 : 16) });
+      items.push({ ...it, at: it.at.sort((a, b) => away(b) - away(a)).slice(0, 4), must: Math.hypot(X(j) - hx, Y(j) - hy) > R(tied) + (small ? 30 : 16) });
     }
 
     for (const e of S.flares) {
-      if (e.age > 0.75 || !e.said) continue;
+      if (e.age > 0.62 || !e.said) continue;
       const head = S.font(500, small ? 11 : 12), w = width(c, head, e.said), x = v.toX(e.x), y = v.toY(e.y), g = e.r + 4;
-      items.push({ key: "f" + e.key, kind: "flare", i: e.i, text: e.said, w, h: 14, at: [[x + g, y - 7], [x - g - w, y - 7], [x - w / 2, y - g - 14], [x - w / 2, y + g]], paint: (o) => { const a = 1 - soft(0.45, 0.75, e.age); say(o.x, o.y + 11.5, e.said, head, e.lean > 0 ? S.ink.upInk : e.lean < 0 ? S.ink.downInk : S.ink.l1, a, a < 1 ? 0 : 3); } });
+      items.push({ key: "f" + e.key, kind: "flare", i: e.i, text: e.said, w, h: 14, at: [[x + g, y - 7], [x - g - w, y - 7], [x - w / 2, y - g - 14], [x - w / 2, y + g]], paint: (o) => { const a = 1 - soft(0.45, 0.62, e.age); say(o.x, o.y + 11.5, e.said, head, e.lean > 0 ? S.ink.upInk : e.lean < 0 ? S.ink.downInk : S.ink.l1, a, a < 1 ? 0 : 3); } });
     }
 
     const stars = kin || L.near > 0.5 ? [] : Array.from(look.glow, (g, i) => [g * R(i), i]).filter(([q, i]) => q > 0.6 && i !== S.hover && within(i, 0)).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i);
