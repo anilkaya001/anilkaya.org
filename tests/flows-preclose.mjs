@@ -499,7 +499,6 @@ async function keepBattery(S) {
     const done = await put(store, env, "quotes:SYX001", text(D2, 51), D2);
     say(said1("quotes:SYX001") === D2 + "/51" && said1("quotes-prev:SYX001") === D1 + "/50", `${title}: A NEW SESSION KEEPS THE ONE BEFORE IT, whole, beside its own`);
     say(f.trips.length - from === 1, `${title}: in the same trip, so neither is ever stored without the other`);
-    say(done === undefined || done === 1 || (done && Array.isArray(done.out || done.results || done) ? true : typeof done === "object"), `${title}: and answers for the row that was asked`);
     await put(store, env, "quotes:SYX001", text(D2, 52), D2);
     say(said1("quotes:SYX001") === D2 + "/52" && said1("quotes-prev:SYX001") === D1 + "/50", `${title}: a second read of the same session does not push the earlier one out`);
     await put(store, env, "quotes:SYX001", text(D3, 53), D3);
@@ -514,11 +513,18 @@ async function keepBattery(S) {
   }
   {
     const f = fakeD1(), env = { DB: f.D1 }, store = S.createFlowsStore({ ensureFlowsTables: async () => {} });
-    await store.doorWrite(env, "quotes:SYX001", text(D1, 50), 5, meta(D1));
+    say(await store.doorWrite(env, "quotes:SYX001", text(D1, 50), 5, meta(D1)) === 1, "a first session is one row written, though nothing was there to keep");
     say(await store.doorWrite(env, "quotes:SYX001", text(D2, 51), 6, meta(D2), { enforce: true }) === 1, "the door is told of the row it wrote, not of the copy");
     say(await store.doorWrite(env, "quotes:SYX001", text(D2, 51), 7, meta(D2), { enforce: true }) === 0, "and of none when the same body comes again");
     const row = f.db.prepare("SELECT session, chash FROM flows_payload WHERE id = 'quotes-prev:SYX001'").get();
     say(row && row.session === D1 && row.chash === "h" + D1, "the copy keeps the session and the hash of the body it is");
+  }
+  {
+    const f = fakeD1(), env = { DB: f.D1 }, store = S.createFlowsStore({ ensureFlowsTables: async () => {} }), names = Array.from({ length: 21 }, (_, i) => "SYX" + String(100 + i));
+    const items = (day) => names.map((t) => ({ key: "quotes:" + t, payload: text(day, 50, t), m: meta(day) }));
+    const first = await store.doorBatch(env, items(D1), 5), from = f.trips.length, second = await store.doorBatch(env, items(D2), 6);
+    say(first.results.length === 21 && first.results.every((r) => r.ok && r.changed === 1) && second.results.every((r) => r.ok && r.changed === 1), "a batch answers each key for its own row, whether or not there was one to keep");
+    say(f.trips.slice(from).every((t) => t.sqls.length <= DOOR.DOOR_LIMITS.statementsPerBatch) && second.trips === 3 && f.db.prepare("SELECT count(*) AS n FROM flows_payload WHERE id LIKE 'quotes-prev:%'").get().n === 21, "and counts the copies among the statements a trip may carry");
   }
   say(S.ingestKeyParts("quotes-prev:SYX001").valid === false && !S.INGEST_LIST_KINDS.includes("quotes-prev"), "NO WRITER CAN POST THE KEPT COPY: only the store makes it");
   return out;
@@ -884,6 +890,8 @@ const KEEP_PLANTS = [
   ["two trips for one write", [["else if (kept) await env.DB.batch([kept, upsert]);", "else if (kept) { await kept.run(); await upsert.run(); }"]]],
   ["the door counts the copy as the row", [["done[kept && !landing ? 1 : 0]", "done[0]"]]],
   ["the batch forgets the copy", [["group.flatMap((g) => (g.kept ? [g.kept, g.stmt] : [g.stmt]))", "group.map((g) => g.stmt)"]]],
+  ["the batch counts the copy as the row", [["if (g.kept) i++; const own = done && done[i++];", "const own = done && done[i++]; if (g.kept) i++;"]]],
+  ["the copies are not counted in a trip", [["const n = g.kept ? 2 : 1;", "const n = 1;"]]],
   ["the copy loses its session", [["SELECT ?2, payload, updated_at, chash, session, quality", "SELECT ?2, payload, updated_at, chash, NULL, quality"]]],
   ["a writer may post the copy", [["/^(card|card-x|hist|oracle|quotes|logo):/", "/^(card|card-x|hist|oracle|quotes|quotes-prev|logo):/"]]],
 ];

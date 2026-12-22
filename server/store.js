@@ -95,6 +95,18 @@ function keepPrevious(env, key, payload) {
   return session ? env.DB.prepare(KEEP_PREVIOUS_SQL).bind(key, quotesPrevKey(ticker), session[1]) : null;
 }
 
+const batches = (prepared, most) => {
+  const out = [];
+  let held = most;
+  for (const g of prepared) {
+    const n = g.kept ? 2 : 1;
+    if (held + n > most) { out.push([]); held = 0; }
+    out[out.length - 1].push(g);
+    held += n;
+  }
+  return out;
+};
+
 const chunks = (list, size) => {
   const out = [];
   for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
@@ -291,7 +303,7 @@ export function createFlowsStore({ ensureFlowsTables }) {
           await commit(group.slice(mid));
         }
       };
-      for (const group of chunks(prepared, DOOR_LIMITS.statementsPerBatch)) await commit(group);
+      for (const group of batches(prepared, DOOR_LIMITS.statementsPerBatch)) await commit(group);
       return { results: out, trips };
     },
 

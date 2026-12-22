@@ -10,7 +10,7 @@
   const st = {
     t: null, card: null, list: [], at: -1, law: null, search: null, quotes: null, why: null, base: null, market: null, site: null, report: null, live: null, dead: null,
     view: null, preset: null, asked: 0, out: null, pick: 0, tween: null, drag: null, touches: new Map(), pinch: null, dirty: false, deep: false, hover: null, table: false,
-    axis: null, goal: null, edge: null, tall: null, wantTall: 0, scale: null, want: null, shown: 0, ideal: 0, mix: 1, mixAt: 0, old: null, slow: 0, crossed: [0, 0, 0], ready: false, user: false, fresh: true, zero: 0, odds: null, split: null, count: 0,
+    axis: null, goal: null, edge: null, tall: null, wantTall: 0, scale: null, want: null, shown: 0, ideal: 0, mix: 1, mixAt: 0, old: null, wish: null, slow: 0, crossed: [0, 0, 0], ready: false, user: false, fresh: true, zero: 0, odds: null, split: null, count: 0,
   };
 
   const get = async (path) => {
@@ -56,16 +56,16 @@
     UI.announce(word + ". " + lead);
   }
 
-  async function openName(t, { e = null, p = null, push = false } = {}) {
+  async function openName(t, { e = null, p = null, s = null, push = false } = {}) {
     const turn = ++st.asked;
     if (t !== st.t || !st.ready) clear(t);
-    st.t = t; st.dead = null;
+    st.t = t; st.dead = null; st.wish = s;
     $("vwName").value = t;
     $("vwLogo").replaceChildren(UI.asset ? UI.asset.mark(t, { size: 20 }) : UI.glyph("search"));
     let r;
     try { r = await get("/api/flows/card?t=" + q(t)); } catch { r = null; }
     if (turn !== st.asked) return;
-    if (!r || !r.ok) { fail(t + " could not be read", r && r.status === 401 ? "Sign in again to read it." : "Its card did not answer.", () => openName(t, { e, p, push })); return; }
+    if (!r || !r.ok) { fail(t + " could not be read", r && r.status === 401 ? "Sign in again to read it." : "Its card did not answer.", () => openName(t, { e, p, s, push })); return; }
     st.card = r.body;
     if (!r.body || !r.body.engine) { fail("No curve for " + t, "Flows keeps fitted curves for the names it reads each night.", null); return; }
     st.list = curves(r.body, Date.now());
@@ -88,7 +88,7 @@
     const ev = e.event && K.DAY.test(String(e.event.date)) ? e.event : null;
     st.event = ev ? ev.date : null;
     st.report = ev && ev.date <= x.expiry && ev.jq > 0 && V.presetView(law, "report", { jump: ev.jq }) ? ev : null;
-    const from = st.old, moved = keep && from ? (keep.preset && presetView(keep.preset)) || V.carryView(from.law, law, keep.view) : null, asked = p ? V.solveView(law, p) : null, id = keep ? keep.preset : asked ? null : st.site ? "site" : "market";
+    const from = st.old, moved = keep && from ? (keep.preset && presetView(keep.preset)) || V.carryView(from.law, law, keep.view) : null, asked = p ? V.solveView(law, p) : null, id = keep ? keep.preset : asked ? twin(p) : st.site ? "site" : "market";
     if (asked) mine();
     st.view = moved || (first ? { ...st.base } : asked || presetView(id));
     $("vwCard").setAttribute("aria-busy", "true");
@@ -126,12 +126,13 @@
     if (id === "site") return st.site ? V.presetView(st.law, "site", { prices: st.site }) : null;
     return id ? V.presetView(st.law, id) : null;
   }
+  const twin = (p) => [...$("vwPresets").children].map((b) => b.dataset.p).find((id) => { const v = presetView(id); return v && V.pricesOf(st.law, v).every((x, i) => K.cents(x) === K.cents(p[i])); }) || null;
   function preset(id) {
     const to = st.ready ? presetView(id) : null;
     if (to) { mine(); act(); go(to, id, 0); }
   }
   function mine() { st.user = true; attr(root, "data-user", ""); }
-  function act() { st.dead = null; note(null); }
+  function act() { st.dead = null; st.wish = null; note(null); }
   function go(to, id, wait) {
     st.preset = id;
     st.pick = 0;
@@ -230,6 +231,7 @@
     out.rows = out.best ? [out.best, ...out.others] : [];
     out.cards = out.rows.map((m) => st.search.describe(m, st.view, out.kl));
     if (kept) st.pick = Math.max(0, out.cards.findIndex((c) => c.name === kept.name));
+    if (st.wish && !st.tween && out.cards.length) { st.pick = Math.max(0, out.cards.findIndex((c) => c.shape === st.wish)); st.wish = null; }
     st.out = out;
     goals();
     paintCard();
@@ -422,7 +424,7 @@
     if (prices && prices.el.open) C.table(prices.body.firstElementChild, ...outcomes(12));
   }
 
-  const address = () => K.writeAddress({ t: st.t, e: st.list[st.at].expiry, p: st.user ? V.pricesOf(st.law, st.tween ? st.tween.to : st.view) : null });
+  const address = () => K.writeAddress({ t: st.t, e: st.list[st.at].expiry, p: st.user ? V.pricesOf(st.law, st.tween ? st.tween.to : st.view) : null, s: st.wish || (st.pick && card() ? card().shape : null) });
   function rest() {
     const c = card(), p = V.pricesOf(st.law, st.view), said = words(p), near = c ? c.name + ", " + C.legsSaid(c) + ", fit " + F.pct(c.fit, 0) + "." : reason().why || "";
     canvas.setAttribute("aria-label", "Options price eight in ten outcomes from " + K.reachSaid(st.market, st.law) + ". " + said + " " + F.px(p[0]) + " to " + F.px(p[2]) + ". " + (c ? "Nearest structure: " : "") + near);
@@ -570,15 +572,14 @@
 
   $("vwShare").addEventListener("click", async () => {
     if (!st.ready) return;
-    const said = location.origin + location.pathname + K.writeAddress({ t: st.t, e: st.list[st.at].expiry, p: V.pricesOf(st.law, st.tween ? st.tween.to : st.view) });
-    const b = $("vwShare"), done = (word) => { put(b, word); UI.announce(word); setTimeout(() => put(b, "Copy link"), 1600); };
+    const said = location.origin + location.pathname + address(), b = $("vwShare"), done = (word) => { put(b, word); UI.announce(word); setTimeout(() => put(b, "Copy link"), 1600); };
     try { await navigator.clipboard.writeText(said); done("Copied"); } catch { done("Copy failed"); }
   });
   $("vwInfo").addEventListener("click", () => C.about($("vwInfo"), st.count || 1000));
   let prices = null;
   $("vwAll").addEventListener("click", () => {
     if (!st.ready || !st.out) return;
-    if (!prices) { prices = UI.lux.sheet({ id: "vwPrices", title: "Price by price" }); prices.body.append(h("div", { class: "vw-rows" })); }
+    if (!prices) { prices = UI.lux.sheet({ id: "vwPrices", title: "At each price" }); prices.body.append(h("div", { class: "vw-rows" })); }
     put(prices.meta, st.t + ", " + day());
     prices.open($("vwAll"));
     C.table(prices.body.firstElementChild, ...outcomes(12));

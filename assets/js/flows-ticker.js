@@ -1499,6 +1499,8 @@
 
   const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": UI.luxName ? "Not on this card: no flagged windows read." : "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
 
+  const drawHref = () => (UI.luxName && document.querySelector('.fx-side a[href="/flows/draw/"]') && STATE.card && STATE.card.engine ? "/flows/draw/?t=" + encodeURIComponent(STATE.card.ticker) : null);
+
   function paintDock() {
     if (!dockEl) return;
     const mods = DOCK.filter(([m]) => $(m) || (GLANCE.sheet && GLANCE.sheet.cur === m));
@@ -1513,6 +1515,7 @@
     dockEl.replaceChildren(h("span", { class: "ft-dock-l" }, "Open in place"),
       ...mods.map(([m, label]) => { const b = h("button", { class: "ft-dock-b", type: "button", "data-mod": m, "aria-pressed": "false" }, label); b.addEventListener("click", () => openSheet(m, b)); return b; }),
       ...gone.map(([m, label]) => { const why = DOCK_WHY[m] || "Not built for this name."; return h("button", { class: "ft-dock-b", type: "button", "aria-disabled": "true", "data-mod": m, title: why, "aria-label": label + ": " + why, onclick: () => { const w = dockEl.querySelector(".ft-dock-why"); if (w) w.textContent = label + ": " + why; } }, label); }),
+      ...(drawHref() ? [h("a", { class: "ft-dock-go", href: drawHref() }, "Draw your view")] : []),
       h("span", { class: "ft-dock-why", role: "status" }),
       h("span", { class: "ft-dock-sp" }),
       h("a", { class: "ft-dock-a", href: "#ftGrid", "aria-expanded": String(!!STATE.all), onclick: (e) => { e.preventDefault(); closeSheet(true); STATE.all = !STATE.all; showGrid(); paintDock(); if (STATE.all) enterGrid(); else window.scrollTo({ top: 0, behavior: "instant" }); } }, STATE.all ? "Back to one screen" : "Every module, as one page"));

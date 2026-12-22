@@ -100,7 +100,7 @@
 .vw-legs tbody th { color: var(--label-1); }
 .vw-legs tbody b { color: var(--tone, var(--label-1)); font-weight: 500; }
 .vw-legs .is-used { color: var(--label-1); }
-.vw-used { margin: 0; color: var(--label-3); font: 400 12px / 1.4 var(--font-text); }
+.vw-used { margin: 0; color: var(--label-3); font: 400 12px / 1.4 var(--font-text); text-wrap: balance; }
 .vw-figs { display: grid; flex: none; margin: 0; font: 400 13px / 1.2 var(--font-text); }
 .vw-figs > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; background: linear-gradient(var(--sep), var(--sep)) 0 0 / 100% 1px no-repeat; }
 .vw-figs dt { color: var(--label-2); }
@@ -170,6 +170,7 @@
   .vw #vwTop { display: contents; }
   .vw #vwTop > .vw-say, .vw #vwTop > .vw-read { flex: none; overflow: visible; margin-top: 4px; white-space: normal; }
   .vw #vwTop > .vw-say { flex-wrap: wrap; gap: 4px 16px; }
+  .vw #vwTop > .vw-say > [data-k="note"] { position: absolute; top: 14px; right: 14px; }
   .vw-stage .ui-mod-t { min-height: 24px; }
   .vw-plot { flex: none; order: 1; height: clamp(320px, 50svh, 460px); }
   .vw-foot { order: 2; margin: 4px -14px 0; padding: 0 14px; }

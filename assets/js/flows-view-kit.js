@@ -6,15 +6,16 @@
   const { F, clamp } = UI;
 
   function readAddress(search) {
-    const q = new URLSearchParams(search || ""), t = String(q.get("t") || "").trim().toUpperCase(), e = String(q.get("e") || "");
+    const q = new URLSearchParams(search || ""), t = String(q.get("t") || "").trim().toUpperCase(), e = String(q.get("e") || ""), s = String(q.get("s") || "");
     const p = String(q.get("p") || "").split(",").map((v) => (v.trim() === "" ? NaN : Number(v)));
-    return { t: TICKER.test(t) ? t : null, e: DAY.test(e) ? e : null, p: p.length === 3 && p.every((v) => v > 0 && Number.isFinite(v)) && p[0] < p[1] && p[1] < p[2] ? p : null };
+    return { t: TICKER.test(t) ? t : null, e: DAY.test(e) ? e : null, p: p.length === 3 && p.every((v) => v > 0 && Number.isFinite(v)) && p[0] < p[1] && p[1] < p[2] ? p : null, s: /^[a-zA-Z]{3,10}$/.test(s) ? s : null };
   }
   const cents = (p) => String(Number(F.px(p))), odds = (v) => (v >= 0.995 && v < 1 ? ">99%" : F.pct(v, 0));
-  function writeAddress({ t, e = null, p = null }) {
+  function writeAddress({ t, e = null, p = null, s = null }) {
     const q = ["t=" + encodeURIComponent(t)];
     if (e) q.push("e=" + e);
     if (p) q.push("p=" + p.map(cents).join(","));
+    if (s) q.push("s=" + s);
     return "?" + q.join("&");
   }
   function strategyHref(t, expiry = null, legs = null) {

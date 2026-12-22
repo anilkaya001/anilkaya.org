@@ -831,12 +831,13 @@
   }
 
   function acts(P) {
-    const box = $("sgActs"), key = [st.mode, P ? P.t : "", night.sel].join("|");
+    const box = $("sgActs"), key = [st.mode, P ? P.t : "", P ? P.expiry : "", night.sel].join("|");
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     if (!P) { box.replaceChildren(); return; }
     const open = h("a", { class: "ui-more", href: "/flows/ticker/?t=" + encodeURIComponent(P.t), title: "Open " + P.t }, "Open " + P.t);
-    box.replaceChildren(...(st.mode === "ideas" ? [act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" }), open] : [open]));
+    const draw = document.querySelector('.fx-side a[href="/flows/draw/"]') ? [h("a", { class: "ui-more", href: "/flows/draw/?t=" + encodeURIComponent(P.t) + (/^\d{4}-\d\d-\d\d$/.test(P.expiry || "") ? "&e=" + P.expiry : ""), title: "Draw your view of " + P.t }, "Draw your view")] : [];
+    box.replaceChildren(...(st.mode === "ideas" ? [act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" })] : []), ...draw, open);
   }
 
   function rework(P) {

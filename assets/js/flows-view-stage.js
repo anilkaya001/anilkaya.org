@@ -75,6 +75,11 @@
       return set;
     }
 
+    function clear(y0, tall) {
+      g.beginPath(); g.rect(0, y0, L.W, tall);
+      for (const t of texts) { if (t.dot || t.big) continue; const q = boxOf(t); if (q.y1 > y0 && q.y0 < y0 + tall) g.rect(q.x0 - 5, q.y0 - 1, q.x1 - q.x0 + 10, q.y1 - q.y0 + 2); }
+      g.clip("evenodd");
+    }
     function payoff(o, i0, i1) {
       const zero = o.zero, y0 = L.payTop - 8, tall = L.payBot - y0 + 6;
       g.save();
@@ -89,7 +94,7 @@
         g.globalAlpha = 0.17 * o.shown; g.fillStyle = fill; g.fill(area);
         g.restore();
       }
-      if (o.ideal > 0.01 && i1 > i0) beam(trace(ideal, i0, i1), "white", 1.1, 0.12, 0.5 * o.ideal);
+      if (o.ideal > 0.01 && i1 > i0) { g.save(); clear(y0, tall); beam(trace(ideal, i0, i1), "white", 1.1, 0.12, 0.5 * o.ideal); g.restore(); }
       if (o.shown > 0.01) for (const [tone, a, b] of [["up", y0, zero], ["down", zero, L.payBot + 6]]) {
         if (!(b > a)) continue;
         g.save();
@@ -205,8 +210,8 @@
       if (i1 > i0) beam(trace(market, i0, i1), "ice", 1.3, 0.5);
       beam(trace(yours), "white", 1.8, 1, o.own);
       seen = [i0, i1];
-      payoff(o, i0, i1);
       words(o);
+      payoff(o, i0, i1);
       if (o.hover !== null && o.shown > 0.5) { const x = xOf(o.hover), v = o.value(o.hover); g.save(); g.fillStyle = hot(toneOf(v)); g.beginPath(); g.arc(x, at(pay, x), 3, 0, 2 * Math.PI); g.fill(); g.restore(); }
     }
 
