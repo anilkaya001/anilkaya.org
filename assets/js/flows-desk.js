@@ -301,6 +301,14 @@
   }
 
   const selectedSymbols = () => [...book.entries()].filter(([, e]) => e.selected).map(([k]) => k);
+  const waiting = () => inflight > 0 || [...book.values()].some((e) => e.selected && (e.state === "idle" || e.state === "loading"));
+  const failures = () => selectedSymbols().filter((k) => (book.get(k) || {}).state === "error");
+  const silence = (what) => {
+    if (!book.size) return { state: "quiet", word: "Add a symbol to begin", reason: T(emptyKey()) };
+    if (waiting() && !mods.empty) return { state: "pending", reason: what };
+    const lost = failures();
+    return lost.length && !view.rows.length ? { state: "unavailable", reason: T("say-fail", { who: lost.join(", "), why: book.get(lost[0]).error }) } : { state: "quiet", reason: mods.empty || T(emptyKey()) };
+  };
   const emptyKey = () => (view.rows.length ? "e-win" : book.size ? (selectedSymbols().length ? "e-none" : "e-sel") : "e-add");
   const colorOf = (sym) => SERIES[[...book.keys()].indexOf(sym) % SERIES.length];
 
@@ -352,10 +360,10 @@
   function messageFor(status, body) {
     const code = body && body.error && body.error.code;
     if (code === "chain_empty" || status === 404) return "no listed options";
-    if (code === "chain_rate_limited" || status === 429) return "rate limited — try again shortly";
+    if (code === "chain_rate_limited" || status === 429) return "too many reads just now, try again shortly";
     if (code === "chain_unconfigured") return "live lookup not configured";
     if (code === "chain_no_spot") return "no usable price";
-    if (status >= 500) return "data provider unavailable";
+    if (status >= 500) return "the feed did not answer";
     if (status === 400) return "not a valid symbol";
     return "failed (" + status + ")";
   }
@@ -495,6 +503,7 @@
         while (queue.length) {
           const next = queue.shift();
           inflight++;
+          paintLead();
           updateStatus();
           try { await fetchOne(next, opts); } finally { inflight--; }
           if (!inflight) render();
@@ -598,6 +607,7 @@
       panels[x].inert = !on;
     }
     if (focus) tabs[k].focus();
+    if (k === "smile" && mods.smileChart) mods.smileChart.redraw(true);
     if (!quiet) { try { const url = new URL(location.href); url.hash = k === "frontier" ? "" : "view=" + k; history.replaceState(null, "", url); } catch { return; } }
   }
 
@@ -618,7 +628,7 @@
   addEventListener("hashchange", () => showTab(viewFromHash(), false, true));
   if (window.ResizeObserver) {
     let last = "";
-    const seen = new ResizeObserver(() => { const now = [mods.scatter, mods.list, mods.pay].map((n) => (n ? n.clientWidth + "x" + n.clientHeight : "")).join("|"); if (now === last) return; last = now; if (mods.chart) drawScatter(true); if (mods.list) fitLines(); drawPay(); });
+    const seen = new ResizeObserver(() => { const now = [mods.scatter, mods.list, mods.pay].map((n) => (n ? n.clientWidth + "x" + n.clientHeight : "")).join("|"); if (now === last) return; last = now; if (mods.chart) drawScatter(true); if (mods.list) fitLines(); fitPlan(); drawPay(); });
     for (const id of ["dkScatter", "dkList", "dkPay"]) seen.observe($(id));
   }
 
@@ -798,9 +808,9 @@
   function paintLead() {
     const say = $("dkSay"), facts = $("dkFacts"), p = view.pick, strong = (t, tone) => h("b", { "data-tone": tone || null }, t);
     if (!p) {
-      const failed = selectedSymbols().filter((k) => (book.get(k) || {}).state === "error");
-      say.replaceChildren(inflight ? T("say-wait", { who: selectedSymbols().join(", ") }) : failed.length ? T("say-fail", { who: failed.join(", "), why: book.get(failed[0]).error }) : opened && !book.size ? T(opened) : mods.empty || T(emptyKey()),
-        ...(failed.length && !inflight ? [" ", h("button", { type: "button", class: "ui-more dk-retry", onclick: () => runPool(failed, {}) }, "Retry")] : []));
+      const failed = failures(), wait = waiting();
+      say.replaceChildren(wait ? T("say-wait", { who: selectedSymbols().join(", ") }) : failed.length ? T("say-fail", { who: failed.join(", "), why: book.get(failed[0]).error }) : opened && !book.size ? T(opened) : mods.empty || T(emptyKey()),
+        ...(failed.length && !wait ? [" ", h("button", { type: "button", class: "ui-more dk-retry", onclick: () => runPool(failed, {}) }, "Retry")] : []));
       facts.replaceChildren();
       return;
     }
@@ -818,7 +828,13 @@
   function paintRead() {
     const p = view.pick, pairs = $("dkPairs"), head = $("dkReadT"), meta = $("dkReadS");
     mods.lab.hidden = !p;
-    if (!p) { head.textContent = "The line"; meta.textContent = ""; pairs.replaceChildren(); drawPay(); return; }
+    if (!p) {
+      head.textContent = "Profit or loss";
+      meta.textContent = "";
+      pairs.replaceChildren(...["Distance", "Breakeven", "Worst 5% average", "Net delta", "Options say", "Theta, a day", "Quoted spread", "Next report"].map((k) => h("div", { class: "is-none" }, h("dt", null, k), h("dd", null, DASH))));
+      drawPay();
+      return;
+    }
     drawPay();
     const r = p.r, q = reading(r), m = isNum(r.moneyness), cc = r.type === "C", rd = reportOf(r), band = r.__band && r.__band.band === "pm" ? " \u00b1 " + deltaText(r.__band.half) : "", oi = isNum(r.oi), iv = shortIvOf(q.eng), full = r.__pay ? r.__whole : null, bad = full && full.tail ? isNum(full.tail.cvar5P) : null, day = full && full.greeks ? isNum(full.greeks.thetaDay) : null;
     head.textContent = "Profit or loss by " + F.day(r.expiry);
@@ -849,9 +865,10 @@
     if (!e) return null;
     const legs = q.struct.legs.map((l) => ({ type: l.type, K: l.type === "S" ? null : l.K, side: l.side, qty: l.qty, expiry: l.type === "S" ? null : r.expiry }));
     const cost = legs.reduce((a, l) => a + l.side * l.qty * (l.type === "S" ? r.__spot : r.bid), 0) * LOT;
+    const plain = Q.expiryProfile(legs.map(Q.normaliseLeg), cost / LOT), money = (v) => (v === null ? null : v * LOT);
     r.__payKey = key;
     r.__whole = e;
-    return (r.__pay = PS.picture(Q, { setup: got.setup, res: e, legs, expiry: r.expiry, S: r.__spot, cost, popP: q.winP, popQ: q.win, be: e.breakevens, maxP: e.maxProfit, maxL: e.maxLoss, pu: e.profitUnbounded, lu: e.lossUnbounded }, { narrow: mods.pay.clientWidth < 640, brief: true, chance: chanceText, flag: (l) => (l.side > 0 ? "+" : MINUS) + kf(l.K) + (l.type === "C" ? " call" : " put") }));
+    return (r.__pay = PS.picture(Q, { setup: got.setup, res: e, legs, expiry: r.expiry, S: r.__spot, cost, popP: q.winP, popQ: q.win, be: plain.breakevens, maxP: money(plain.maxProfit), maxL: money(plain.maxLoss), pu: plain.profitUnbounded, lu: plain.lossUnbounded }, { narrow: mods.pay.clientWidth < 640, brief: true, chance: chanceText, flag: (l) => (l.side > 0 ? "+" : MINUS) + kf(l.K) + (l.type === "C" ? " call" : " put") }));
   }
 
   let paid = null;
@@ -862,7 +879,7 @@
     if (p && PS && Q) { try { d = payoffOf(p.r); } catch { d = null; } }
     if (!d) {
       if (paid) { paid = null; host.replaceChildren(); }
-      host.replaceChildren(h("p", { class: "dk-hint" }, p ? p.r.__why || T("why-eng") : ""));
+      host.replaceChildren(h("p", { class: "dk-hint dk-pay-none" }, p ? p.r.__why || T("why-eng") : !book.size ? T("pay-none") : waiting() ? T("pay-wait") : T("pay-empty")));
       return;
     }
     if (!paid) { host.replaceChildren(); paid = PS.scene(host, {}); }
@@ -984,7 +1001,7 @@
     mods.best.replaceChildren();
     if (side === "sc") {
       const dc = calls();
-      if (dc) { dc.renderPlan(rows); return; }
+      if (dc) { dc.renderPlan(rows); fitPlan(); return; }
       plan.hidden = true;
       plan.replaceChildren();
       mods.best.append(h("p", { class: "dk-hint" }, T("sc-loading")));
@@ -993,7 +1010,7 @@
     if (buyingPower === null || !rows.length) {
       plan.hidden = true;
       plan.replaceChildren();
-      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !inflight ? mods.empty || T(emptyKey()) : ""));
+      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !waiting() ? mods.empty || T(emptyKey()) : ""));
       if (buyingPower === null && view.pick) mods.best.append(ladder(view.pick.r));
       return;
     }
@@ -1019,7 +1036,7 @@
         reportCaption(best),
         UI.metrics([UI.metric("Earns", fmtMoney(z.timeValue), { tone: "up" }), UI.metric("Deploys", fmtMoney(z.deployed)), UI.metric("Idle", fmtMoney(z.idle)), UI.metric("Prem. ÷ coll.", planRatio(best))], { min: 72 }),
         UI.split([{ color: "--accent", value: z.deployed / buyingPower }, { color: "--fill-2", value: z.idle / buyingPower }], "Deploys " + fmtMoney(z.deployed) + " of " + fmtMoney(buyingPower) + ", " + fmtMoney(z.idle) + " idle"),
-        h("p", { class: "dk-hint" }, affordable + " of " + rows.length + " lines affordable"),
+        h("p", { class: "dk-hint dk-aff" }, affordable + " of " + rows.length + " lines affordable"),
         z.intrinsicValue > 0 ? h("p", { class: "dk-hint dk-itm" }, T("plan-itm", { x: fmtMoney(z.intrinsicValue), t: fmtMoney(z.timeValue) })) : null]);
       const next = rows.filter((r) => r !== best && r.__sizing && r.__sizing.affordable && r.__sizing.timeValueC > 0).sort((a, b) => (betterDeployment(a.__sizing, b.__sizing) ? -1 : betterDeployment(b.__sizing, a.__sizing) ? 1 : 0)).slice(0, 2);
       if (next.length) {
@@ -1033,6 +1050,14 @@
     pickSized(best);
     if (best && side !== "csp") mods.best.append(h("p", { class: "dk-hint dk-own" }, "Own the shares? Choose Short calls and set the terms to Shares held."));
     plan.dataset.plan = sentence;
+    fitPlan();
+  }
+
+  function fitPlan() {
+    const box = mods.sizing.querySelector(".dk-size"), spare = [...box.querySelectorAll(".dk-alt-rp"), ...[...box.querySelectorAll(".dk-alt, .dk-step")].slice(1).reverse(), ...box.querySelectorAll(".dk-own, .dk-aff")];
+    for (const n of spare) n.hidden = false;
+    if (NARROW.matches || !box.clientHeight) return;
+    for (const n of spare) { if (box.scrollHeight <= box.clientHeight + 1) break; n.hidden = true; }
   }
 
   const STEPS = Object.freeze([1000, 2500, 5000].flatMap((v) => [1, 10, 100, 1000, 10000].map((m) => v * m)).sort((a, b) => a - b));
@@ -1103,6 +1128,8 @@
     mods.allBox.replaceChildren();
     fillList(mods.allBox, rows, dc);
     mods.allDlg.showModal();
+    mods.allDlg.querySelector("h2").focus({ preventScroll: true });
+    mods.allBox.scrollTop = 0;
   }
 
   function renderReport(rows) {
@@ -1117,7 +1144,7 @@
     $("dkLinesS").textContent = !view.all.length ? "" : anyRisk ? view.all.length + (view.all.length === 1 ? " line" : " lines") : rows.length + " of " + view.all.length + " at " + limitSaid();
     box.replaceChildren();
     if (!rows.length) {
-      box.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(emptyKey()) }, "Lines", 120));
+      box.append(UI.silent(silence("Pricing…"), "Lines", 120));
       mods.more.hidden = true;
       return;
     }
@@ -1168,7 +1195,7 @@
       h("span", { class: "dk-name" }, h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
         h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: r.strategy === "cc" ? "covered call" : "cash-secured put", e: r.expiry }) },
           h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? "covered call" : "put"))),
-      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d" + (away ? " · " + away : "")),
+      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d", away ? h("span", { class: "dk-away" }, " · " + away) : null),
       reportMark(r)),
     h("span", { class: "dk-cells" },
       pc.ok ? cell("dk-pc", "Premium ÷ collateral", pcText, mostlyIntrinsic(r, pc) ? "silent" : null, mostlyIntrinsic(r, pc) ? T("t-pc-itm") : T("t-pc"), centsText(pc.premiumC, true) + " ÷ " + centsText(pc.collateralC)) : cell("dk-pc", "Premium ÷ collateral", DASH, "silent", T("pc-" + pc.why)),
@@ -1288,7 +1315,7 @@
   function focusPoint(r) { if (focused === r) return; focused = r; drawScatter(true); }
   function drawScatter(quick) { if (mods.chart) { mods.quick = !!quick; mods.chart.redraw(false); } }
 
-  const emptyFrontier = (host, H) => { geo = null; placeRisk(); host.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing the desk…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(emptyKey()) }, "Frontier", H)); };
+  const emptyFrontier = (host, H) => { geo = null; placeRisk(); host.append(UI.silent(silence("Pricing the desk…"), "Frontier", H)); };
 
   function plotFrontier(host, w, o) {
     const { pts, axisText } = o, unread = o.total - pts.length;
@@ -1388,7 +1415,8 @@
     const labelW = 52, padR = 8, padT = 32, gapTerm = 18, termH = 46;
     const plotW = Math.max(60, w - labelW - padR);
     const colW = plotW / cols.length;
-    const rowH = Math.max(11, Math.min(22, 300 / rows.length));
+    const room = NARROW.matches ? 0 : mods.smileCard.clientHeight - 96 - padT - gapTerm - termH;
+    const rowH = Math.max(11, Math.min(room > 0 ? 34 : 22, (room > 0 ? room : 300) / rows.length));
     const gridH = rows.length * rowH;
     const termT = padT + gridH + gapTerm;
     const H = Math.round(termT + termH);
@@ -1562,7 +1590,7 @@
     const lines = [(failed.length ? chosen.length - failed.length + " of " + chosen.length + " symbols priced · " + failed.join(", ") + " unavailable" : chosen.length + " symbol" + (chosen.length === 1 ? "" : "s") + " priced") + session + age + unagedNote + staleNote, ...basis, ...keptBits, staleQuotes, ...cuts];
     statusEl.replaceChildren(...lines.filter(Boolean).map((t) => h("span", { class: "flows-status-l" }, t)), ...earningsLines(chosen).map((t) => h("span", { class: "flows-status-l visually-hidden" }, t)));
     const partial = side === "sc" && cutParts(chosen).some((x) => x.kind !== "ranked");
-    statusEl.classList.toggle("visually-hidden", !(failed.length || staleQuotes || stale.length || basis.length || kept.length || partial));
+    statusEl.classList.toggle("visually-hidden", !((failed.length && failed.length < chosen.length) || staleQuotes || stale.length || basis.length || kept.length || partial));
   }
 
   const REPORT_GROUPED = Object.freeze(["unread", "nodate", "fund", "past", "printed"]);
@@ -1604,11 +1632,15 @@
     const amount = (n, first) => (!first ? String(n) : n === b.total ? T(b.total === 1 ? "rq-one" : "rq-every") : n + " of " + b.total + " lines");
     const tail = b.unknown > 0 && b.why !== null ? " (" + reportWhy(b.why, b.date) + ")" : "";
     if (b.inside === 0 && b.outside === 0) return T("rq-allunk") + tail;
-    return picks.map(([state, n], i) => word(state, i === 0) + " on " + amount(n, i === 0)).join(", ") + tail;
+    return picks.filter(([state]) => state !== "outside" || b.inside === 0 || b.unknown > 0).map(([state, n], i) => word(state, i === 0) + " on " + amount(n, i === 0)).join(", ") + tail;
   }
 
   function reportSentence(b, who) {
-    if (b.kind === "dated") return b.total ? T("rb-dated", { who, md: F.day(b.date), parts: reportParts(b) }) : T("rb-dated0", { who, md: F.day(b.date) });
+    if (b.kind === "dated") {
+      const o = { who, says: T(who.includes(",") ? "rb-many" : "rb-one"), md: F.day(b.date) };
+      if (!b.total) return T("rb-dated0", o);
+      return b.outside === b.total ? T(b.total === 1 ? "rb-after1" : "rb-after", o) : T("rb-dated", { ...o, parts: reportParts(b) });
+    }
     if (b.kind === "fund") return T("rb-fund", { who, issue: b.issue });
     return T("rb-unknown", { who, why: reportWhy(b.kind, b.date) });
   }
@@ -1617,10 +1649,10 @@
     const out = [], by = new Map();
     for (const it of items) {
       const b = reportBrief(it.e, it.rows);
-      const key = REPORT_GROUPED.includes(b.kind) ? b.kind + "|" + (b.kind === "fund" ? b.issue : b.kind === "past" || b.kind === "printed" ? b.date : "") : null;
+      const key = REPORT_GROUPED.includes(b.kind) ? b.kind + "|" + (b.kind === "fund" ? b.issue : b.kind === "past" || b.kind === "printed" ? b.date : "") : b.kind === "dated" && b.total > 0 && b.unknown === 0 ? "dated|" + b.date : null;
       const at = key === null ? null : by.get(key);
-      if (at) { at.syms.push(it.sym); at.total += b.total; at.inside += b.inside; at.outside += b.outside; at.unknown += b.unknown; continue; }
-      const g = { kind: b.kind, brief: b, syms: [it.sym], total: b.total, inside: b.inside, outside: b.outside, unknown: b.unknown };
+      if (at) { at.syms.push(it.sym); for (const k of ["total", "inside", "outside", "unknown"]) { at[k] += b[k]; at.brief[k] = at[k]; } continue; }
+      const g = { kind: b.kind, brief: { ...b }, syms: [it.sym], total: b.total, inside: b.inside, outside: b.outside, unknown: b.unknown };
       if (key !== null) by.set(key, g);
       out.push(g);
     }

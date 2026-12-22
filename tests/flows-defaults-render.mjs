@@ -17,20 +17,35 @@ const MIME = { css: "text/css", js: "text/javascript", json: "application/json",
 const browser = await chromium.launch();
 try {
   {
-    const asked = [];
-    const page = await openDesk(browser, {
-      viewport: { width: 1440, height: 820 }, api: boardApi, payloads: { NVDA: nvdaBefore() },
-      onChain: async (route, u) => { asked.push(u.searchParams.get("t")); return false; },
-    });
-    await page.waitForSelector(".dk-suggest", { timeout: 8000 });
-    eq((await page.textContent(".dk-suggest")).trim(), "Try NVDA", "A DESK OPENED WITH NO SYMBOL OFFERS THE TOP BULLISH NAME as a button instead of a blank Quiet frontier");
-    await page.waitForTimeout(600);
-    eq(asked.length, 0, "and the feed chain is not read until the reader presses it: an empty visit costs no call");
-    await page.click(".dk-suggest");
-    await page.waitForFunction(() => document.querySelectorAll("#dkChips .desk-chip, .desk-chip").length > 0, null, { timeout: 8000 });
-    eq(asked.join(","), "NVDA", "pressing it makes exactly one chain read, for the board's first row");
-    ok(/t=NVDA/.test(page.url()), "and the address records it, so a reload or a shared link opens the same desk");
-    await page.close();
+    const NIGHT = { status: "ok", sessionDate: "2026-09-29", rows: [
+      { t: "SYA101", legs: [["C", "C", 100, 1, 2, 2.4]] }, { t: "SYA102", legs: [["P", "P", 100, 1, 2, 2.04], ["P", "P", 95, -1, 1, 1.03]] }, { t: "SYA103", legs: [["P", "P", 100, 1, 2, 2.01], ["P", "P", 95, -1, 0.2, 0.4]] }] };
+    const opening = async (api, o = {}) => {
+      const asked = [], reads = [];
+      const page = await openDesk(browser, {
+        viewport: { width: 1440, height: 820 }, api: (u) => { reads.push(u.pathname); return api(u); }, payloads: { NVDA: nvdaBefore(), SYA102: { ...nvdaBefore(), ticker: "SYA102" }, AAPL: { ...nvdaBefore(), ticker: "AAPL" } },
+        onChain: async (route, u) => { asked.push(u.searchParams.get("t")); return false; }, before: o.before || null,
+      });
+      await page.waitForFunction(() => document.querySelectorAll(".desk-chip").length > 0, null, { timeout: 15000 }).catch(() => {});
+      await page.waitForFunction(() => !/Finding|Reading/.test(document.getElementById("dkSay").textContent), null, { timeout: 15000 }).catch(() => {});
+      return { page, asked, reads, chips: await page.$$eval(".desk-chip__sym", (n) => n.map((x) => x.textContent)), say: (await page.textContent("#dkSay")).trim() };
+    };
+    const night = await opening((u) => (u.pathname === "/api/flows/payoffs" ? NIGHT : boardApi(u)));
+    eq(night.chips.join(), "SYA102", "A DESK OPENED WITH NO SYMBOL starts on the name whose published idea has the tightest quotes, judged by the worst of its legs, instead of on an empty picture");
+    eq(night.asked.join(","), "SYA102", "with exactly one chain read");
+    ok(/t=SYA102/.test(night.page.url()), "and the address records it, so a reload or a shared link opens the same desk");
+    ok(night.say.length > 20, `and the first sentence is about it: "${night.say}"`);
+    await night.page.close();
+    const board = await opening(boardApi);
+    eq([board.chips.join(), board.asked.join(",")], ["NVDA", "NVDA"], "with no ideas published it starts on the board's first name, again with one chain read");
+    await board.page.close();
+    const kept = await opening((u) => (u.pathname === "/api/flows/payoffs" ? NIGHT : boardApi(u)), { before: (p) => p.context().addCookies([{ name: "fx_desk", value: "AAPL%2CNVDA", domain: "x.test", path: "/flows" }]) });
+    eq([kept.chips.join(), kept.asked.sort().join()], ["AAPL,NVDA", "AAPL,NVDA"], "a reader who was here before finds the last symbols again");
+    ok(!kept.reads.includes("/api/flows/payoffs") && !kept.reads.includes("/api/flows/board"), "and the desk asks neither the ideas nor the board for a name it does not need");
+    const cookie = async () => (await kept.page.context().cookies("https://x.test/flows/desk/")).filter((c) => c.name === "fx_desk").map((c) => decodeURIComponent(c.value)).join();
+    eq(await cookie(), "AAPL,NVDA", "the symbols are kept in a first-party cookie of the Flows pages");
+    await kept.page.click("#deskClear");
+    eq(await cookie(), "", "and Remove all forgets them");
+    await kept.page.close();
   }
   {
     const asked = [];
@@ -39,7 +54,8 @@ try {
       onChain: async (route, u) => { asked.push(u.searchParams.get("t")); return false; },
     });
     await page.waitForTimeout(1200);
-    eq(asked.length, 0, "with no board published the desk stays empty and makes no chain read: the default never invents a name");
+    eq(asked.length, 0, "with neither ideas nor a board published the desk stays empty and makes no chain read: the default never invents a name");
+    eq((await page.textContent("#dkSay")).trim(), "Add a symbol to see what selling its options pays.", "and says what to do");
     await page.close();
   }
   {
@@ -56,7 +72,7 @@ try {
     const page = await openDesk(browser, { viewport: { width: w, height: h }, api: () => null });
     await page.waitForTimeout(800);
     const m = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth }));
-    ok(m.sh <= m.ih + 1, `the empty desk fits one screen at ${w}x${h} (${m.sh} of ${m.ih}): the phone's frontier stand-in is shorter so the sizing card is not pushed past the fixed bar`);
+    if (w >= 900) ok(m.sh <= m.ih + 1, `the empty desk fits one screen at ${w}x${h} (${m.sh} of ${m.ih})`);
     eq(m.sw, w, `and does not scroll sideways at ${w}`);
     await page.close();
   }

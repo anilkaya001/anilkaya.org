@@ -89,7 +89,7 @@ const PAGES = Object.freeze([
   { slug: "waterfall", gate: "FLOWS_FALL", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.waterfallPage({ username, push: pushOpen(env, owner) }) },
   { slug: "2", gate: "FLOWS_2", render: (username) => FLOWS_PAGES.flows2Page({ username }) },
   { slug: "flowlab", flowlab: true, render: (username) => FLOWS_PAGES.flowlabPage({ username }) },
-  { slug: "ledger", gate: "FLOWS_LEDGER", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.ledgerPage({ username, live: ledgerLiveOn(env, owner) }) },
+  { slug: "ledger", gate: "FLOWS_LEDGER", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.ledgerPage({ username, live: ledgerLiveOn(env, owner), books: gates.asked.get("v") === "books" }) },
   { slug: "macro", open: "macro", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.macroPage({ username, live: gates.macroLiveOn(env, owner) }) },
   { slug: "events", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.eventsPage({ username, eventrisk: eventRiskOpen(env, owner), halts: eventRiskHalts(env), odds: gates.macroOn(env, owner) }) },
   { slug: "political", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.politicalPage({ username, layers: positioningMode(env, owner) }) },
@@ -166,7 +166,7 @@ export function flowsPageRows(deps) {
         const slug = page.slug || "overview";
         const labOn = flowlabMode(env, owner) === "on";
         if (page.flowlab && !labOn) throw HttpError.of("not_found");
-        const shown = memberShell(oracleShell(flowlabShell(page.render(session.username, summary, owner, scenesOn(env, session.username), env, voldeskOn(env, session.username), { macroOn, macroLiveOn }), slug, labOn), oracleMode(env, owner), slug), memberOptions(env, owner, slug));
+        const shown = memberShell(oracleShell(flowlabShell(page.render(session.username, summary, owner, scenesOn(env, session.username), env, voldeskOn(env, session.username), { macroOn, macroLiveOn, asked: url.searchParams }), slug, labOn), oracleMode(env, owner), slug), memberOptions(env, owner, slug));
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
         const railed = assetShell(fallNav(positioningNav(shelled, positioningMode(env, owner), slug), fallOpen(env, owner), slug), assetsOn(env));
         const cookie = request.headers.get("Cookie");

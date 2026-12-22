@@ -7,14 +7,13 @@
   const ARROW_COMPACT = 9;
   const ARROW_MIN = 1.5;
   const GLYPH = { pass: "✓", fail: "✕", absent: "○" };
-  const STATE_WORD = { pass: "passes", fail: "fails", absent: "not checked" };
   const WORDS = {
     loading: "Loading the ledger…",
     retry: "Retry",
     failed: (clock) => "The record was unreadable at " + clock + ". No figures are shown rather than old ones.",
     view: { all: "Sectors", sector: "Names", name: "Windows" },
     drill: (label) => "Open " + label,
-    summary: (head, pass, fail, absent) => head + " · " + pass + " pass" + (fail ? " · " + fail + " fail" : "") + (absent ? " · " + absent + " not checked" : ""),
+    summary: (n, pass, fail, absent) => n + " checks, " + pass + " pass" + (fail ? ", " + fail + " fail" : "") + (absent ? ", " + absent + " not run" : ""),
     scaleHead: (text, unit) => unit + ", ±" + text,
     namesHead: ["Name", "Win.", "Premium", "Calls", "Puts", "Cap share", "Tilt"],
     windowsHead: ["Window (TRT)", "Contract", "Premium", "Ask side", "Bid side"],
@@ -31,17 +30,35 @@
     outside: "outside",
     outsideWhy: "Outside held: ",
     held: "held",
-    checksShort: "Checks",
     valve: "Ledger, scrollable",
     keyShort: "Minus (−) means paid. Plus (+) means received.",
     sideKey: "Plus (+): takers bought. The Ledger shows it as minus (−).",
     leanNone: "Waiting for the first held window.",
+    by: { all: "By tilt", sector: "By premium", name: "By premium" },
+    names: (n) => n + " names by premium",
+    none: (list) => "No held windows: " + list + ".",
+    openSession: (label) => "Open the " + label,
+    paidHead: { all: "Sector", sector: "Name", name: "Contract" },
+    beamHead: "Paid, side unknown, received",
+    beamShort: "Paid, received",
+    beamSaid: "Each beam is all of that row's premium. Its thickness is the premium.",
+    netHead: "Taker net",
+    rangeHead: "Range",
+    netSaid: "Premium paid less received, with its range for any split of the unknown.",
+    tiltHead: "Tilt",
+    tiltSaid: "Delta-dollars against the sector's market-cap share, with its band.",
+    premiumHead: "Premium",
+    windows: (n) => n + (n === 1 ? " window" : " windows"),
+    range: (a, b) => a + " to " + b,
+    known: "every side known",
+    fails: (n, all) => n + " of " + all + " checks " + (n === 1 ? "fails." : "fail."),
+    rowSaid: (r) => r.label + ": " + r.premium + " held, taker net " + r.net + ", range " + r.from + " to " + r.to,
     tickNote: "The tick assumes unknown premium splits the same way.",
     nameBand: "Names carry no determination band, so no verdict.",
     group: { held: "Held", noside: "Side unknown", outside: "Outside" },
     proof: { up: ["▲", "Sign holds for any split"], down: ["▼", "Sign holds for any split"], open: ["◇", "Sign undecided: side unknown is as large"], even: ["=", "Net is zero"] },
     strip: {
-      held: (h, t) => (t === null ? h + " held, shed count not recorded" : t > h ? h + " of " + t + " held" : h + " held"),
+      held: (h, t) => (t === null ? h + " held, shed count not recorded" : t > h ? h + " of " + grouped(t) : h + " held"),
       tide: (at) => (at ? "as of " + at : "no sector tide"),
       windows: (at) => (at ? "as of " + at : "no window time"),
       unreadable: "not readable",
@@ -58,6 +75,7 @@
   };
 
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -75,6 +93,17 @@
   function nameBar(c, scale) {
     const m = Math.max(-HALF, Math.min(HALF, (HALF * c) / scale));
     return { x: Math.min(0, m), width: Math.abs(m), mid: m };
+  }
+
+  function beamOf(r, top, width, cap) {
+    if (!(r.T > 0) || !(top > 0)) return null;
+    const share = Math.min(1, r.T / top);
+    return { a: width * r.lo, b: width * r.hi, half: width / 2, thick: Math.max(1.5, cap * share), k: 0.35 + 0.65 * Math.sqrt(share) };
+  }
+
+  function endOf(frac, low) {
+    if (low) return frac < 0.06 ? { anchor: "start", dx: 6 } : { anchor: "end", dx: -6 };
+    return frac > 0.94 ? { anchor: "end", dx: -6 } : { anchor: "start", dx: 6 };
   }
 
   function arrowWidths(cents, max, cap = ARROW_MAX) {
@@ -116,7 +145,7 @@
   }
 
   if (typeof document === "undefined") {
-    globalThis.__LedgerTest = Object.freeze({ tiltBar, nameBar, arrowWidths, nextCell, parseHash, hashOf, HALF, ARROW_MAX, ARROW_MIN });
+    globalThis.__LedgerTest = Object.freeze({ tiltBar, nameBar, beamOf, endOf, arrowWidths, nextCell, parseHash, hashOf, HALF, ARROW_MAX, ARROW_MIN });
     return;
   }
 
@@ -124,6 +153,7 @@
   const root = document.getElementById("sf");
   if (!UI || !root) return;
   const $ = (id) => document.getElementById(id);
+  const { h, s } = UI, K = UI.lux || null, TB = UI.luxTable || null;
   const small = () => matchMedia("(max-width:899px)").matches;
   const short = () => matchMedia("(max-width:899px) and (max-height:720px)").matches;
   const clockOf = (ms) => {
@@ -131,7 +161,7 @@
     return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes()) + " TRT";
   };
 
-  const S = { scope: "all", period: null, w: "table", group: "held", tab: "balance", data: null, seq: 0, beat: null, ff: null, recv: null, recvAt: 0, shownAt: Date.now(), cad: 60000, key: null, live: false, updated: null, cell: null };
+  const S = { scope: "all", period: null, w: "table", group: "held", tab: root.dataset.view === "ledger" ? "ledger" : "balance", data: null, seq: 0, beat: null, ff: null, recv: null, recvAt: 0, shownAt: Date.now(), cad: 60000, key: null, live: false, updated: null, cell: null };
 
   function readHash() {
     const h = parseHash(location.hash);
@@ -141,8 +171,11 @@
   }
 
   function writeHash() {
-    const next = hashOf(S.scope, S.period, S.w);
-    if (next !== (location.hash || "")) history.replaceState(null, "", location.pathname + location.search + next);
+    const next = hashOf(S.scope, S.period, S.w), q = new URLSearchParams(location.search);
+    if (S.tab === "ledger") q.set("v", "books");
+    else q.delete("v");
+    const search = q.toString() ? "?" + q.toString() : "";
+    if (next !== (location.hash || "") || search !== location.search) history.replaceState(null, "", location.pathname + search + next);
   }
 
   const say = (text) => { const el = $("sfStatus"); if (el.textContent !== text) el.textContent = text; };
@@ -442,14 +475,17 @@
     for (const b of $("sfView").querySelectorAll("button")) attr(b, "aria-pressed", String(b.dataset.w === S.w));
     const body = $("sfBody");
     let markup, cap, foot;
-    if (S.w === "flow") { markup = flowHtml(d.flow); cap = ""; foot = ""; }
+    const asFlow = S.w === "flow" && !WALL.matches;
+    html($("sfFlowBody"), WALL.matches ? flowHtml(d.flow) : "");
+    for (const el of $("sfFlowBody").querySelectorAll("[data-w]")) cssVar(el, "--w", el.dataset.w + "px");
+    if (asFlow) { markup = flowHtml(d.flow); cap = ""; foot = ""; }
     else if (kind === "all") { markup = sectorsHtml(d.sectors); cap = d.sectors.caption; foot = d.tilt.status === "ok" ? d.tilt.footer : d.tilt.reason; }
     else if (kind === "sector") { markup = namesHtml(d.names); cap = d.names.caption; foot = d.names.footer || ""; }
     else { markup = windowsHtml(d.windows); cap = d.windows.caption; foot = ""; }
     S.compact = compact();
-    const sideKey = (S.w === "flow" ? "flow" : kind) + "|" + d.scope.key;
+    const sideKey = (asFlow ? "flow" : kind) + "|" + d.scope.key;
     const before = !quiet && body.dataset.key === sideKey && !body.querySelector("[data-skel]") ? snap(body) : null;
-    S.sideHtml = S.w === "flow" ? null : markup;
+    S.sideHtml = asFlow ? null : markup;
     data(body, "key", sideKey);
     const held = document.activeElement && body.contains(document.activeElement) && document.activeElement.classList.contains("sf-drill") ? document.activeElement.dataset.scope : null;
     if (html(body, markup)) {
@@ -464,9 +500,9 @@
       }
     }
     const capList = cap ? capSteps(cap) : [""];
-    fitText($("sfSideCap"), kind === "all" && S.w !== "flow" ? capList.map((s) => WORDS.sideKey + " " + s).concat(WORDS.sideKey, firstSentence(WORDS.sideKey), capList.slice(-1)) : capList);
+    fitText($("sfSideCap"), kind === "all" && !asFlow ? capList.map((s) => WORDS.sideKey + " " + s).concat(WORDS.sideKey, firstSentence(WORDS.sideKey), capList.slice(-1)) : capList);
     fitText($("sfFoot"), footSteps(foot), true);
-    data(body, "kind", S.w === "flow" ? "flow" : kind);
+    data(body, "kind", asFlow ? "flow" : kind);
     const sideTable = body.querySelector("table.sf-st");
     if (sideTable && sideTable.tBodies[0]) cssVar(body, "--n", String(sideTable.tBodies[0].rows.length));
     fit();
@@ -477,7 +513,11 @@
     const all = $("sfAll");
     const table = host.querySelector("table.sf-st");
     S.fitKey = null;
-    if (!table || !table.tBodies[0] || host.clientHeight === 0) { setHidden(all, true); return; }
+    if (!table || !table.tBodies[0] || host.clientHeight === 0 || small()) {
+      if (table && table.tBodies[0]) for (const r of table.tBodies[0].rows) r.classList.remove("cut");
+      setHidden(all, true);
+      return;
+    }
     put(all, WORDS.showAll(table.tBodies[0].rows.length));
     setHidden(all, false);
     const rows = [...table.tBodies[0].rows];
@@ -510,20 +550,23 @@
   }
 
   function paintRead(d) {
-    let markup = '<ul class="rd-l">' + d.reading.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ul>";
-    markup += '<div class="rd-m"><p title="' + esc(d.stock.memo.exact) + '">' + esc(d.stock.memo.text) + "</p><p>" + esc(d.stock.notBuilt) + "</p></div>";
-    html($("sfReadBox"), markup);
+    const line = (t, cls) => "<li" + (cls ? ' data-state="' + cls + '"' : "") + ">" + esc(t) + "</li>";
+    html($("sfReadBox"), '<ul class="rd-l">' + d.reading.map((t) => line(t)).join("") + "</ul>" + '<div class="rd-m"><p title="' + esc(d.stock.memo.exact) + '">' + esc(d.stock.memo.text) + "</p><p>" + esc(d.stock.notBuilt) + "</p></div>");
+    html($("sfProof"), d.checks.items.map((i) => line(GLYPH[i.state] + " " + i.text.replace(/^— · /, ""), i.state)).join(""));
+  }
+
+  function sayInto(el, text) {
+    if (el.textContent === text) return;
+    el.replaceChildren(...String(text).split(/((?:over |under )?\d[\d.]*(?:% )?(?: to (?:over |under )?\d[\d.]*)?%)/).filter(Boolean).map((t) => (/%$/.test(t) ? h("b", null, t) : t)));
   }
 
   function paintHero(d, quiet) {
-    const L = d.hero.lean;
-    put($("sfLeanV"), L.bounds || DASH);
+    const L = d.hero.lean, bar = $("sfLeanBar"), lo = L.frac.lo, hi = L.frac.hi;
+    sayInto($("sfLeanV"), L.bar || WORDS.leanNone);
     put($("sfLeanVerdict"), L.verdict.text);
-    put($("sfLeanSay"), L.verdict.long);
-    const bar = $("sfLeanBar");
+    attr($("sfLeanVerdict"), "title", L.verdict.long);
     const pc = (f) => geo(100 * f, 3) + "%";
-    const lo = L.frac.lo, hi = L.frac.hi;
-    const at = (cls, x, w) => { const r = bar.querySelector("." + cls); attr(r, "x", x); attr(r, "width", w); };
+    const at = (cls, x, w) => { for (const r of bar.querySelectorAll("rect." + cls)) { attr(r, "x", x); attr(r, "width", w); } };
     at("a", "0%", pc(lo));
     at("u", pc(lo), pc(hi - lo));
     at("b", pc(hi), pc(1 - hi));
@@ -531,48 +574,206 @@
     ln("br", pc(lo), pc(hi));
     ln("bl", pc(lo), pc(lo));
     ln("bh", pc(hi), pc(hi));
-    const tk = bar.querySelector(".tk");
-    tk.style.display = L.tick === null ? "none" : "";
-    if (L.tick !== null) attr(tk, "x", pc(L.frac.share));
-    attr(bar, "aria-label", (L.bar || WORDS.leanNone) + " " + L.tickLine + (L.tick === null ? "" : " " + WORDS.tickNote));
-    attr($("sfLeanVerdict"), "title", L.verdict.long);
+    const ends = (L.bounds || "").split("–");
+    for (const [cls, frac, low, text] of [["lo", lo, true, ends.length === 2 ? ends[0] + "%" : ""], ["hi", hi, false, ends[ends.length - 1]]]) {
+      const t = bar.querySelector("text." + cls), e = endOf(frac, low);
+      attr(t, "x", pc(frac));
+      attr(t, "dx", String(e.dx));
+      attr(t, "text-anchor", e.anchor);
+      put(t, text);
+    }
+    for (const tk of bar.querySelectorAll(".tk")) {
+      tk.style.display = L.tick === null ? "none" : "";
+      if (L.tick !== null) attr(tk, "x", pc(L.frac.share));
+    }
+    attr(bar, "aria-label", (L.bar || WORDS.leanNone) + " " + L.verdict.text + " " + L.tickLine + (L.tick === null ? "" : " " + WORDS.tickNote));
     data(bar, "s", "ok");
+    cssVar($("sfLeanFig"), "--u", geo(100 * (lo + hi) / 2, 2));
     $("sfLeanFig").querySelectorAll(".hr-f").forEach((li, i) => {
       const p = L.parts[i];
       if (put(li.querySelector(".hr-fv"), p.text) && !quiet && li.dataset.s === "ok") flash(li);
       data(li, "s", "ok");
-      attr(li, "title", p.exact);
+      attr(li.querySelector(".hr-fv"), "title", p.exact);
     });
-    put($("sfLeanLine"), d.lean.line.text);
     $("sfCells").querySelectorAll(".hc").forEach((el, i) => {
       const c = d.hero.cells[i];
-      const v = el.querySelector(".hc-v b");
-      if (put(v, c.text) && !quiet && el.dataset.s === "ok") flash(el);
+      if (put(el.querySelector(".hc-v b"), c.text) && !quiet && el.dataset.s === "ok") flash(el);
       put(el.querySelector(".hc-v i"), c.glyph);
       fitText(el.querySelector(".hc-r"), [c.line1, c.line1.replace(/^Range /, "")], true);
-      fitText(el.querySelector(".hc-s"), [c.line2, c.line2.replace(/ at the session close$/, " at close")], true);
       data(el, "s", "ok");
       data(el, "proof", c.proof || "");
-      attr(el, "title", c.why ? c.exact + ". " + c.why : c.exact);
+      attr(el, "title", c.why ? c.exact + ". " + c.why : c.exact + ". " + c.line2);
     });
   }
 
+  function ray(svg, x0, x1, y, w, side, k) {
+    if (x1 - x0 < 0.4) return;
+    const x = K.f1(x0), width = K.f1(x1 - x0), glow = w + 24;
+    s("rect", { class: "lx-halo", x, width, y: K.f1(y - glow / 2), height: K.f1(glow), fill: "url(#sfG" + side + ")", opacity: (0.35 + 0.65 * k).toFixed(2) }, svg);
+    if (w >= 3) s("rect", { x, width, y: K.f1(y - w / 2), height: K.f1(w), fill: "url(#sfC" + side + ")" }, svg);
+    else s("path", { d: "M" + x + " " + K.f1(y) + "h" + width, stroke: K.hot(side === "a" ? "ice" : "amber"), "stroke-width": K.f1(w), "stroke-opacity": (0.55 + 0.45 * k).toFixed(2), fill: "none" }, svg);
+  }
+
+  function drawBeam(n, r, c, top, cap) {
+    const g = beamOf(r, top, c.w, cap);
+    TB.why(n, r.exact);
+    TB.box(n, c.w, c.h, g ? [c.w, c.h, r.A, r.U, r.T, top, cap].join("|") : "none" + c.w, (svg) => {
+      if (!g) return;
+      const y = Math.round(c.h / 2);
+      s("path", { class: "sf-half", d: "M" + (Math.round(g.half) + 0.5) + " 0V" + c.h }, svg);
+      ray(svg, 0, g.a, y, g.thick, "a", g.k);
+      ray(svg, g.b, c.w, y, g.thick, "b", g.k);
+      if (g.b - g.a < 0.4) return;
+      if (g.thick < 4) s("path", { class: "sf-dim", d: "M" + K.f1(g.a) + " " + (y + 0.5) + "H" + K.f1(g.b) }, svg);
+      else s("rect", { class: "sf-unk", x: K.f1(g.a), y: K.f1(y - g.thick / 2), width: K.f1(g.b - g.a), height: K.f1(g.thick) }, svg);
+    });
+  }
+
+  function twoLines(n, first, second, glyph = "") {
+    if (!n.sfA) {
+      n.sfG = h("i", { "aria-hidden": "true" });
+      n.sfA = h("span");
+      n.sfB = h("small");
+      n.classList.add("sf-two");
+      n.append(h("b", null, n.sfG, n.sfA), n.sfB);
+    }
+    put(n.sfG, glyph);
+    TB.put(n.sfA, first);
+    put(n.sfB, second);
+  }
+
+  const signOf = { up: "holds", down: "holds", even: "holds", open: "open" };
+  const rangeOf = (r) => (r.U === 0 ? WORDS.known : WORDS.range(r.from, r.to));
+  function netCell(n, r, two) {
+    twoLines(n, r.net, two ? rangeOf(r) : "", r.proof === "even" ? "" : r.glyph);
+    data(n, "sign", signOf[r.proof] || "open");
+    TB.why(n, WORDS.range(r.from, r.to) + ". " + (WORDS.proof[r.proof] || WORDS.proof.open)[1]);
+  }
+
+  function tiltCell(n, r, c, scale) {
+    const t = r.tilt;
+    n.hidden = r.kind === "name";
+    if (n.hidden) return;
+    if (!n.sfT) { n.sfT = h("span", { class: "sf-tv" }); n.append(n.sfT); }
+    TB.put(n.sfT, t ? t.text : null);
+    TB.why(n, t ? t.exact : "No market-cap weight");
+    data(n, "v", t ? t.verdict : "none");
+    const w = Math.max(20, c.w - 74);
+    TB.box(n, w, c.h, t && scale ? [w, c.h, t.c, t.band, scale].join("|") : "none" + w, (svg) => {
+      const y = Math.round(c.h / 2) + 0.5, x = (v) => ((v + HALF) / (2 * HALF)) * (w - 1) + 0.5;
+      s("path", { class: "lx-hair", d: "M" + (Math.round(x(0)) + 0.5) + " " + (y - 7) + "v14" }, svg);
+      if (!t || !scale) return;
+      const g = tiltBar(t.c, t.band, scale, t.verdict), tone = t.verdict === "above" ? "up" : t.verdict === "below" ? "down" : "flat";
+      if (g.fill && g.fill.width > 0) s("rect", { x: K.f1(x(g.fill.x)), y: y - 3, width: K.f1(x(g.fill.x + g.fill.width) - x(g.fill.x)), height: 6, fill: K.hue(tone), "fill-opacity": 0.75 }, svg);
+      s("path", { class: "sf-band", d: "M" + K.f1(x(g.lo)) + " " + y + "H" + K.f1(x(g.hi)) }, svg);
+      s("path", { d: "M" + K.f1(x(g.mid)) + " " + (y - 5) + "v10", stroke: tone === "flat" ? K.hue("white") : K.hot(tone), "stroke-width": 1.8, fill: "none" }, svg);
+    });
+  }
+
+  const LISTS = {};
+  const P = { kind: "all", top: 0, scale: null, rows: [], names: [], flat: false };
+  const listKey = (r) => r.kind + "|" + r.key;
+  const net = (r) => r.A - r.B;
+  const labelOf = (r, w) => (w < 152 && r.short ? r.short : r.label);
+  const timesOf = (sub) => { const [a, b] = String(sub).split("–"); return !b || a === b ? a : a.replace(/ TRT$/, "") + "–" + b; };
+  const contractOf = (label) => { const m = /^(\d{4})(-\d\d-\d\d) (.+)([CP])$/.exec(label); return m ? m[3] + (m[4] === "C" ? " call, " : " put, ") + UI.F.day(m[1] + m[2]) + " " + m[1] : label; };
+  const subOf = (r) => r.premium + " · " + (r.kind === "window" ? timesOf(r.sub) : WORDS.windows(r.windows));
+
+  const tradedName = TB ? TB.cell.name({ firm: true }) : null;
+  function oneLine(n, r, c) {
+    data(n, "in", r.kind === "name" && P.kind === "all" ? "1" : "0");
+    if (r.kind === "name") { tradedName.f(n, r, c); return; }
+    twoLines(n, r.kind === "window" ? contractOf(r.label) : r.label, r.kind === "window" ? timesOf(r.sub) : "");
+  }
+
+  const mainCols = (w) => [
+    { k: "r", t: WORDS.paidHead[P.kind], l: true, lead: true, min: P.flat ? 190 : 132, w: P.flat ? "minmax(190px, 0.6fr)" : "minmax(132px, 0.5fr)", f: (n, r, c) => (P.flat ? oneLine(n, r, c) : twoLines(n, r.kind === "window" ? contractOf(r.label) : labelOf(r, c.w), subOf(r))) },
+    P.flat ? { k: "p", t: WORDS.premiumHead, by: (r) => r.T, min: 68, w: "68px", f: (n, r) => TB.put(n, r.premium) } : null,
+    { k: "b", t: WORDS.beamHead, said: WORDS.beamSaid, l: true, by: P.flat ? null : (r) => r.T, min: 60, w: "minmax(60px, 1.7fr)", f: (n, r, c) => drawBeam(n, r, { w: c.w, h: small() ? 26 : c.h }, P.top, small() ? 13 : Math.min(16, c.h - 14)) },
+    { k: "n", t: WORDS.netHead, said: WORDS.netSaid, by: net, min: P.flat ? 84 : 136, w: P.flat ? "84px" : "136px", f: (n, r) => netCell(n, r, !P.flat) },
+    P.flat ? { k: "g", t: WORDS.rangeHead, said: WORDS.netSaid, min: 140, w: "140px", f: (n, r) => TB.put(n, rangeOf(r)) } : null,
+    P.kind === "all" && w > 640 ? { k: "tl", t: WORDS.tiltHead, said: WORDS.tiltSaid, by: (r) => (r.tilt ? r.tilt.c : null), min: 150, p: 2, w: "150px", f: (n, r, c) => tiltCell(n, r, c, P.scale) } : null,
+  ].filter(Boolean);
+  const nameCols = (w) => [
+    TB.cell.name({ min: 64, fr: 0.9, firm: w > 420 }),
+    { k: "p", t: WORDS.premiumHead, by: (r) => r.T, min: 60, w: "60px", f: (n, r) => TB.put(n, r.premium) },
+    { k: "b", t: w < 420 ? WORDS.beamShort : WORDS.beamHead, said: WORDS.beamSaid, l: true, min: 72, w: "minmax(72px, 1.3fr)", f: (n, r, c) => drawBeam(n, r, c, P.topName, 9) },
+    { k: "n", t: WORDS.netHead, said: WORDS.netSaid, by: net, min: 82, w: "82px", f: (n, r) => netCell(n, r, false) },
+  ];
+  const WALL = matchMedia("(min-width: 2000px) and (min-height: 1180px)");
+
+  function treeOf(rows, names, each) {
+    return rows.flatMap((r) => [r, ...names.filter((n) => n.sub === r.key).slice(0, each)]);
+  }
+
+  const scopeOf = (r) => (r.kind === "name" ? "name:" + r.key : r.kind === "window" ? null : "sector:" + r.key);
+
+  function listOn(id, host, cols, more) {
+    const held = LISTS[id];
+    if (held) return held;
+    const o = { label: id === "paid" ? WORDS.view.all : WORDS.view.sector, key: listKey, cols, sorts: true, said: WORDS.rowSaid, pick: (r) => { const to = scopeOf(r); if (to) go({ scope: to }); }, fit: (n, all) => { setHidden(more, n >= (LISTS[id].total || all)); put(more, WORDS.showAll(LISTS[id].total || all)); } };
+    LISTS[id] = { o, host, total: 0 };
+    LISTS[id].table = TB.table(host, o);
+    return LISTS[id];
+  }
+
+  function setList(L, rows, most, fill) {
+    const calm = small();
+    L.total = rows.length;
+    L.o.scroll = calm;
+    L.o.fill = calm ? null : fill;
+    if (calm) L.table.root.style.removeProperty("--lx-row");
+    const was = L.host.matches(":hover") && L.table.rows.length ? new Map(L.table.rows.map((r, i) => [listKey(r), i])) : null;
+    const order = was && rows.every((r) => was.has(listKey(r))) ? rows.slice().sort((a, b) => was.get(listKey(a)) - was.get(listKey(b))) : rows;
+    L.table.set(calm ? order.slice(0, most) : order);
+  }
+
+  function paintPaid(d) {
+    if (!TB || !K || !d.paid) return;
+    const kind = d.scope.kind;
+    P.kind = kind;
+    P.top = d.paid.top;
+    P.scale = d.paid.tiltScale || null;
+    P.names = d.paid.names.map((r) => ({ ...r, t: r.key }));
+    P.rows = d.paid.rows.map((r) => (r.kind === "name" ? { ...r, t: r.key } : r));
+    P.topName = P.names.length ? P.names[0].T : 0;
+    put($("sfPaidT"), WORDS.view[kind]);
+    put($("sfPaidCap"), WORDS.by[kind]);
+    data(root, "names", P.names.length ? "1" : "0");
+    put($("sfPaidNone"), d.paid.empty.length ? WORDS.none(d.paid.empty.join(", ")) : "");
+    put($("sfNamesCap"), P.names.length ? WORDS.names(grouped(d.paid.of)) : "");
+    const tree = kind === "all" && WALL.matches && P.names.length > 0;
+    P.flat = tree || (kind !== "all" && !small());
+    setList(listOn("paid", $("sfPaidList"), mainCols, $("sfPaidAll")), tree ? treeOf(P.rows, P.names, 4) : P.rows, 24, P.flat ? [24, 34] : [32, 84]);
+    if (P.names.length) setList(listOn("names", $("sfNamesList"), nameCols, $("sfNamesAll")), P.names, 12, [24, 30]);
+  }
+
+  function openList(id) {
+    P.flat = id === "paid" && P.kind !== "all" && !small();
+    const rows = id === "names" ? P.names : P.rows, body = $("sfAllBody"), host = h("div", { class: "tl-scroll sf-list" });
+    put($("sfAllT"), id === "names" ? WORDS.view.sector : WORDS.view[P.kind]);
+    body.replaceChildren(host);
+    data(body, "kind", id);
+    $("sfAllDlg").showModal();
+    TB.table(host, { label: $("sfAllT").textContent, key: listKey, cols: id === "names" ? nameCols : mainCols, said: WORDS.rowSaid, sorts: true, scroll: true, pick: (r) => { const to = scopeOf(r); if (to) { $("sfAllDlg").close(); go({ scope: to }); } } }).set(rows);
+    S.opener = id === "names" ? "sfNamesAll" : "sfPaidAll";
+    $("sfAllT").focus();
+  }
+
   function paintChecks(d) {
-    const items = d.checks.items;
-    const host = $("sfChecks");
+    const items = d.checks.items, host = $("sfChecks");
     for (const i of items) {
-      const chip = host.querySelector('[data-id="' + i.id + '"]');
-      if (!chip) continue;
-      data(chip, "state", i.state);
-      attr(chip, "title", i.state === "absent" ? i.text.replace(/^— · /, "") : i.hover);
-      put(chip.firstElementChild, GLYPH[i.state]);
-      if (chip.childNodes[1].nodeValue !== i.label) chip.childNodes[1].nodeValue = i.label;
-      put(chip.lastElementChild, " " + STATE_WORD[i.state]);
+      const row = host.querySelector('[data-id="' + i.id + '"]');
+      if (!row) continue;
+      data(row, "state", i.state);
+      attr(row, "title", i.hover);
+      put(row.children[0], GLYPH[i.state]);
+      put(row.children[1], i.label);
+      put(row.children[2], i.text.replace(/^— · /, ""));
     }
     S.checks = items;
     S.head = d.checks.head;
-    if (!root.dataset.checks) root.dataset.checks = "closed";
-    resetCheckLine();
+    checkLine();
   }
 
   function valve() {
@@ -589,32 +790,30 @@
     }
   }
 
-  function lineRole() {
-    const el = $("sfCheckLine");
-    if (small() && el.textContent !== "") {
-      el.setAttribute("role", "button");
-      el.tabIndex = 0;
-      el.setAttribute("aria-expanded", String(root.dataset.checks === "open"));
-    } else {
-      el.removeAttribute("role");
-      el.removeAttribute("tabindex");
-      el.removeAttribute("aria-expanded");
-    }
+  function checkLine() {
+    const items = S.checks || [], failing = items.find((i) => i.state === "fail"), count = (x) => items.filter((i) => i.state === x).length;
+    const line = $("sfCheckLine");
+    put(line, items.length ? (failing ? WORDS.fails(count("fail"), items.length) + " " + failing.text : WORDS.summary(items.length, count("pass"), count("fail"), count("absent"))) : "");
+    data(line, "state", failing ? "fail" : "ok");
+    if (S.head) attr(line, "title", S.head.hover);
+    setHidden(line, items.length === 0);
+    if (!items.length) openChecks(false);
   }
 
-  function resetCheckLine() {
-    const items = S.checks || [];
-    const failing = items.find((i) => i.state === "fail");
-    const count = (s) => items.filter((i) => i.state === s).length;
-    const sum = (label) => WORDS.summary(label, count("pass"), count("fail"), count("absent"));
-    fitText($("sfCheckLine"), failing ? [failing.text] : [sum(S.head.label), sum(WORDS.checksShort)]);
-    attr($("sfCheckLine"), "title", S.head.hover);
-    lineRole();
+  function openChecks(on) {
+    setHidden($("sfChecks"), !on);
+    attr($("sfCheckLine"), "aria-expanded", String(on));
   }
+
+  const stampSteps = (label) => {
+    const steps = [label, label.replace(/^(Intraday · |Session of )/, "")];
+    steps.push(steps[1].replace(/^provisional · /, "").replace(/ · complete$/, ""));
+    return steps;
+  };
 
   function paintHead(d) {
     const p = d.period;
-    put($("sfStamp"), p.label || "");
+    fitText($("sfStamp"), stampSteps(p.label || ""));
     for (const b of $("sfPeriod").querySelectorAll("button")) {
       const info = d.periods.find((x) => x.id === b.dataset.p);
       attr(b, "aria-pressed", String(b.dataset.p === p.id));
@@ -626,18 +825,10 @@
     put($("sfScope"), d.scope && d.scope.line ? d.scope.line : "");
   }
 
-  function setNote(text, retry) {
+  function setNote(text, act) {
     const note = $("sfNote");
     note.hidden = !text;
-    note.textContent = text || "";
-    if (text && retry) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "link";
-      b.id = "sfRetry";
-      b.textContent = WORDS.retry;
-      note.append(" ", b);
-    }
+    note.replaceChildren(text ? h("span", null, text) : "", ...(text && act ? [h("button", { type: "button", class: "ui-more", id: act.id }, act.text)] : []));
   }
 
   const clockSec = (ms) => {
@@ -720,16 +911,18 @@
     }
     paintHead(d);
     if (d.status !== "ok") {
-      $("sfCheckLine").textContent = "";
-      lineRole();
-      setNote(d.why || "", false);
+      S.checks = d.checks ? d.checks.items : [];
+      checkLine();
+      const other = d.periods.find((x) => x.id === "session" && x.ok && x.id !== d.period.id);
+      setNote(d.why || "", other ? { id: "sfOther", text: WORDS.openSession(other.label.replace(/ · .*$/, "").replace(/^Session/, "session")) } : null);
       say(d.why || "");
       paintStrip();
       return;
     }
-    setNote("", false);
+    setNote("");
     paintChecks(d);
     paintHero(d, quiet);
+    paintPaid(d);
     paintLedger(d, quiet);
     paintSide(d, quiet);
     paintRead(d);
@@ -773,9 +966,9 @@
       if (seq !== S.seq) return null;
       root.dataset.state = "error";
       S.data = null;
-      $("sfCheckLine").textContent = "";
-      lineRole();
-      setNote(WORDS.failed(clockOf(Date.now())), true);
+      S.checks = [];
+      checkLine();
+      setNote(WORDS.failed(clockOf(Date.now())), { id: "sfRetry", text: WORDS.retry });
       say(WORDS.failed(clockOf(Date.now())));
       paintStrip();
       return null;
@@ -797,18 +990,20 @@
       attr(b, "aria-selected", String(b.dataset.v === tab));
       attr(b, "tabindex", b.dataset.v === tab ? "0" : "-1");
     }
+    writeHash();
     refit();
     valve();
-    if (tab === "side" && S.data && S.data.status === "ok") fit();
-    if (tab === "ledger") armGrid($("sfMatrix").querySelector("table.sf-lt"));
+    if (S.data && S.data.status === "ok") fit();
+    armGrid($("sfMatrix").querySelector("table.sf-lt"));
+    for (const id of Object.keys(LISTS)) LISTS[id].table.ask();
   }
 
   root.addEventListener("click", (e) => {
     const t = e.target;
     const period = t.closest("#sfPeriod button");
     if (period) {
-      if (period.getAttribute("aria-disabled") === "true") { setNote(period.title || "", false); return; }
-      setNote("", false);
+      if (period.getAttribute("aria-disabled") === "true") { setNote(period.title || ""); return; }
+      setNote("");
       go({ period: period.dataset.p });
       return;
     }
@@ -828,11 +1023,20 @@
     const tab = t.closest("#sfTabs button");
     if (tab) { setTab(tab.dataset.v); return; }
     if (t.closest("#sfRetry")) { load(); return; }
+    if (t.closest("#sfOther")) { go({ period: "session" }); return; }
+    const list = t.closest("[data-list]");
+    if (list) { openList(list.dataset.list); return; }
     if (t.closest("#sfInfoBtn")) { $("sfInfoDlg").showModal(); return; }
     if (t.closest("#sfInfoX")) { $("sfInfoDlg").close(); return; }
-    if (t.closest("#sfCheckLine") && small()) { root.dataset.checks = root.dataset.checks === "open" ? "closed" : "open"; $("sfCheckLine").setAttribute("aria-expanded", String(root.dataset.checks === "open")); return; }
-    const chip = t.closest(".sf-chk");
-    if (chip) { const item = (S.checks || []).find((i) => i.id === chip.dataset.id); if (item) $("sfCheckLine").textContent = item.text; }
+    if (t.closest("#sfCheckLine")) openChecks($("sfChecks").hidden);
+  });
+
+  document.addEventListener("click", (e) => { if (!$("sfChecks").hidden && !e.target.closest(".sf-checkrow")) openChecks(false); });
+  document.querySelector(".sf-checkrow").addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || $("sfChecks").hidden) return;
+    e.stopPropagation();
+    openChecks(false);
+    $("sfCheckLine").focus();
   });
 
   $("sfInfoDlg").addEventListener("click", (e) => { if (e.target === $("sfInfoDlg")) $("sfInfoDlg").close(); });
@@ -840,6 +1044,8 @@
 
   $("sfAll").addEventListener("click", () => {
     if (!S.sideHtml) return;
+    S.opener = "sfAll";
+    data($("sfAllBody"), "kind", "books");
     $("sfAllT").textContent = $("sfSideT").textContent;
     $("sfAllBody").innerHTML = S.sideHtml;
     for (const el of $("sfAllBody").querySelectorAll("[data-w]")) el.style.setProperty("--w", el.dataset.w + "px");
@@ -850,7 +1056,7 @@
     const scope = e.target.closest("[data-scope]");
     if (scope) { $("sfAllDlg").close(); go({ scope: scope.dataset.scope }); }
   });
-  $("sfAllDlg").addEventListener("close", () => { if (!$("sfAll").hidden) $("sfAll").focus(); });
+  $("sfAllDlg").addEventListener("close", () => { const back = S.opener && $(S.opener); if (back && !back.hidden) back.focus(); });
 
   if (typeof ResizeObserver === "function") {
     let queued = false;
@@ -871,21 +1077,12 @@
     for (const el of fits.keys()) watch.observe(el);
   }
 
+  WALL.addEventListener("change", () => { if (S.data && S.data.status === "ok") { paintPaid(S.data); paintSide(S.data, true); } });
+
   if (document.fonts) {
     document.fonts.addEventListener("loadingdone", refit);
     document.fonts.ready.then(refit);
   }
-
-  const checks = $("sfChecks");
-  const chipText = (e) => {
-    const chip = e.target.closest(".sf-chk");
-    const item = chip ? (S.checks || []).find((i) => i.id === chip.dataset.id) : null;
-    if (item) $("sfCheckLine").textContent = item.text;
-  };
-  checks.addEventListener("pointerover", chipText);
-  checks.addEventListener("focusin", chipText);
-  checks.addEventListener("pointerleave", resetCheckLine);
-  checks.addEventListener("focusout", (e) => { if (!checks.contains(e.relatedTarget)) resetCheckLine(); });
 
   addEventListener("hashchange", () => {
     const before = hashOf(S.scope, S.period, S.w);
@@ -894,11 +1091,10 @@
   });
 
   matchMedia("(max-width:899px)").addEventListener("change", () => {
-    lineRole();
     const table = $("sfMatrix").querySelector("table.sf-lt");
     table.dataset.g = small() ? S.group : "all";
     armGrid(table);
-    if (S.data && S.data.status === "ok") { paintLedger(S.data, true); paintSide(S.data, true); }
+    if (S.data && S.data.status === "ok") { paintLedger(S.data, true); paintSide(S.data, true); paintPaid(S.data); }
   });
 
   wireGrid($("sfMatrix").querySelector("table.sf-lt"));

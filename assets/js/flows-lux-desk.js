@@ -54,6 +54,7 @@
   const UI = window.FlowsUI;
   if (!UI) return;
   const { h, s } = UI;
+  let veils = 0;
   const pure = { parseRisk, riskWord, within, tightest };
 
   function frontier(host, o) {
@@ -80,6 +81,12 @@
       s("line", { x1: x(o.guide.v), x2: x(o.guide.v), y1: EDGE.top, y2: base, class: "dk-floor", "data-at": String(o.guide.v) }, svg);
       s("text", { x: x(o.guide.v) + 5, y: base - 8, text: o.guide.text, class: "lx-tx-3 dk-floor-l" }, svg);
     }
+    if (L && inside) {
+      const id = "dkv" + ++veils, g0 = s("linearGradient", { id, x1: low ? 1 : 0, x2: low ? 0 : 1, y1: 0, y2: 0 }, svg.querySelector("defs") || s("defs", null, svg));
+      s("stop", { class: "dk-veil-a", offset: 0 }, g0);
+      s("stop", { class: "dk-veil-b", offset: 1 }, g0);
+      s("rect", { class: "dk-veil", x: low ? left : cut, y: EDGE.top, width: Math.max(0, low ? cut - left : right - cut), height: base - EDGE.top, fill: `url(#${id})` }, svg);
+    }
     const front = new Set(o.fronts.flat()), n = o.fronts.length, names = [];
     o.fronts.forEach((fr, i) => {
       if (fr.length > 1) {
@@ -88,7 +95,7 @@
         if (L && stop > 1) {
           L.halo(svg, d, { tone: "ice", w: 1.4, k, clip: lit });
           s("path", { d, class: "dk-front", "data-expiry": fr[0].r.expiry, "stroke-opacity": (0.5 + 0.5 * k).toFixed(2), "clip-path": lit }, svg);
-          if (dim) s("path", { d, class: "dk-front-x", "clip-path": dim }, svg);
+          if (dim) { L.halo(svg, d, { tone: "ice", w: 1, k: 0.12 + 0.2 * k, clip: dim }); s("path", { d, class: "dk-front-x", "stroke-opacity": (0.24 + 0.3 * k).toFixed(2), "clip-path": dim }, svg); }
         } else if (stop > 1) s("path", { d, class: "dk-front", "data-expiry": fr[0].r.expiry }, svg);
         if (stop < P.length) s("path", { d: C.pathOf(P.slice(stop - 1)), class: "dk-front is-off", "data-expiry": fr[0].r.expiry }, svg);
       }
@@ -102,15 +109,16 @@
       const m = C.marker(g, over ? "tri" : p.shape, cx, cy, UI.cssVar(p.color || "--ice"), hot ? 3 : front.has(p) ? 2.4 : 1.8);
       m.setAttribute("fill-opacity", front.has(p) || hot ? "1" : "0.55");
       if (p.bind) m.setAttribute("data-bind", p.bind);
+      if (front.has(p)) m.setAttribute("data-front", "");
       if (off) m.setAttribute("data-off", "");
     }
-    const pick = o.pts.find((p) => p.chosen), tags = lanes(names.filter((q) => !pick || Math.hypot(q.x - x(pick.x), q.y - y(pick.y)) > 1), 13, EDGE.top + 2, base - 6);
+    const pick = o.pts.find((p) => p.chosen), tags = lanes(names.filter((q) => !pick || Math.hypot(q.x - x(pick.x), q.y - y(pick.y)) > 1), small ? 27 : 15, EDGE.top + 2, base - 6);
     if (pick) {
       const cx = x(pick.x), cy = y(pick.y), wide = o.pick.length * 6.7 + 10, flip = cx + 14 + wide > right;
       s("line", { class: "dk-lead-l", x1: left, x2: cx - 10, y1: cy, y2: cy }, svg);
       s("line", { class: "dk-lead-l", x1: cx, x2: cx, y1: cy + 10, y2: base }, svg);
       s("circle", { class: "dk-ring", cx, cy, r: 8 }, svg);
-      s("text", { class: "lx-tx-1 dk-pick-t", x: flip ? cx - 14 : cx + 14, y: Math.max(EDGE.top + 4, cy - 8), "text-anchor": flip ? "end" : "start", text: o.pick }, svg);
+      s("text", { class: "lx-tx-1 dk-pick-t", x: flip ? Math.max(left + wide - 10, cx - 14) : cx + 14, y: Math.max(EDGE.top + 4, cy - (flip && cx - 14 < left + wide - 10 ? 14 : 8)), "text-anchor": flip ? "end" : "start", text: o.pick }, svg);
     }
     for (const q of tags) {
       const flip = q.x + 10 + q.text.length * 6 > w, tx = flip ? q.x - 10 : q.x + 10, ty = q.y + 4;

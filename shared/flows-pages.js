@@ -1065,13 +1065,16 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="t-worst">Mean of the worst twentieth of outcomes under the card's own model, for one contract.</p>
       <p data-k="say-open">Finding the name with tonight's tightest option quotes.</p>
       <p data-k="say-wait">Reading the option chain of {who}.</p>
+      <p data-k="pay-none">The line you choose is drawn here.</p>
+      <p data-k="pay-wait">Waiting for its quotes.</p>
+      <p data-k="pay-empty">No line to draw.</p>
       <p data-k="say-fail">The option chain of {who} did not come back: {why}.</p>
       <p data-k="e-risk">No line on the desk sits at {x}. Drag the mark on the picture to accept more.</p>
       <p data-k="bp-ask">Enter a balance to size every line.</p>
       <p data-k="e-win">No line on the desk expires inside this window.</p>
       <p data-k="e-sel">Select a symbol to see its lines.</p>
       <p data-k="e-none">No sellable line for the selected symbols at these quotes.</p>
-      <p data-k="e-add">Add a symbol to see its option sales.</p>
+      <p data-k="e-add">Add a symbol to see what selling its options pays.</p>
       <p data-k="col-none">This line has no quotable collateral or premium to size against.</p>
       <p data-k="col-no">One contract ties up {c}, which is more than {b}. Nothing to collect here.</p>
       <p data-k="col-ok">{n} contract{s} at {p} each. Deploys {d} of {b}, leaving {i} idle — a return of {y} in time value on the capital actually committed, the figure the Earns column shows in dollars.</p>
@@ -1104,8 +1107,12 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="rs-unknown">Whether {sym}&#39;s next report is inside the expiry ({exp}) is not known: {why}. Treat the cushion with that in mind.</p>
       <p data-k="rb-unknown">{who}: report inside the expiry? Not known — {why}.</p>
       <p data-k="rb-fund">{who}: no earnings report — a fund ({issue}) reports none, so no report is inside the expiry.</p>
-      <p data-k="rb-dated">{who} reports {md}: {parts}.</p>
-      <p data-k="rb-dated0">{who} reports {md}; no line is listed to place it against.</p>
+      <p data-k="rb-one">reports</p>
+      <p data-k="rb-many">report</p>
+      <p data-k="rb-dated">{who} {says} {md}: {parts}.</p>
+      <p data-k="rb-after">{who} {says} {md}, after every line here expires.</p>
+      <p data-k="rb-after1">{who} {says} {md}, after its one line expires.</p>
+      <p data-k="rb-dated0">{who} {says} {md}; no line is listed to place it against.</p>
       <p data-k="stale-q">Quotes are older than this desk will call a price, so treat the list as a record of the market rather than one you can trade.</p>
       <p data-k="stale-r">Refresh requotes it.</p>
       <p data-k="kept-throttled">{who} is shown from the copy kept at {at}: the rate limit refused a fresh read, so Refresh returns the same copy until it lifts.</p>
@@ -1615,7 +1622,7 @@ export function flowlabPage({ username = "" } = {}) {
   });
 }
 
-export function ledgerPage({ username = "", live = false } = {}) {
+export function ledgerPage({ username = "", live = false, books = false } = {}) {
   const deferred = live ? `<i hidden data-defer="ledger-live" data-src="${v("/assets/js/flows-rt.js")}" data-css="${v("/assets/css/flows-sfc-live.css")}"></i>
   <i hidden data-defer="ledger-live" data-src="${v("/assets/js/flows-ledger.bundle.js")}"></i>
   <i hidden data-defer="ledger-live" data-src="${v("/assets/js/flows-sfc-live.js")}"></i>` : "";
@@ -1627,7 +1634,7 @@ export function ledgerPage({ username = "", live = false } = {}) {
     chrome: false,
     styles: LEDGER_STYLES,
     scripts: LEDGER_SCRIPTS,
-    body: ledgerBody(glyph, deferred),
+    body: ledgerBody(glyph, deferred, books),
   });
 }
 
