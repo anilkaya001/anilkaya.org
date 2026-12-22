@@ -120,6 +120,8 @@ function owned(toks, i, taken) {
   return false;
 }
 
+const CENTRAL = /^(?:range|interval|band|confidence|ci|cone|probability)$/;
+
 export function numbersIn(toks, taken = () => false) {
   const out = [], n = toks.length;
   for (let i = 0; i < n; i++) {
@@ -130,6 +132,7 @@ export function numbersIn(toks, taken = () => false) {
     const end = m && /^(?:to|and)$/.test(next) && i + 2 < n && !taken(i + 2) ? /^(\d{1,3}(?:\.\d{1,2})?)(%?)$/.exec(toks[i + 2].raw) : null, spelt = end && !end[2] && i + 3 < n && /^(?:%|percent|pct|percents)$/.test(toks[i + 3].w);
     if (end && (end[2] || spelt) && Number(end[1]) > Number(m[1])) { put({ kind: "pcts", lo: Number(m[1]) / 100, hi: Number(end[1]) / 100 }, i + (spelt ? 4 : 3)); continue; }
     m = /^([+\-\u2212])?(\d{1,3}(?:\.\d{1,2})?)%$/.exec(raw);
+    if (m && !m[1] && Number(m[2]) >= 50 && CENTRAL.test(next)) { put({ kind: "central", v: Number(m[2]) / 100 }); continue; }
     if (m) { put({ kind: "pct", v: Number(m[2]) / 100, sign: m[1] === "+" ? 1 : m[1] ? -1 : 0 }); continue; }
     m = /^([+\-\u2212])?(\d{1,3}(?:\.\d{1,2})?)$/.exec(raw);
     if (m && /^(?:%|percent|pct|percents)$/.test(next)) { put({ kind: "pct", v: Number(m[2]) / 100, sign: m[1] === "+" ? 1 : m[1] ? -1 : 0 }, i + 2); continue; }

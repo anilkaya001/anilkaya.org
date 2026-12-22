@@ -475,12 +475,13 @@ async function light(browser, S, t) {
   await shot(page, "alt");
   t.ok(lit.length >= 40 && new Set(lit).size >= 5 && ["px", "chg", "score"].every((k) => lit.includes(k)), "on a board, " + lit.length + " figures of " + new Set(lit).size + " kinds");
   const at = await page.evaluate(() => { const n = [...document.querySelectorAll('#bdBody .lx-tc[data-k="chg"]')].find((x) => /\d/.test(x.textContent)), r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, n.textContent.trim()]; });
+  await page.evaluate(() => window.addEventListener("click", (e) => { window.__alt = e; }, true));
   await page.mouse.click(at[0], at[1]);
   await page.keyboard.up("Alt");
   t.ok(await until(page, () => document.querySelector("#fxPop:popover-open .qd")), "a click with it held explains the figure under it");
   await until(page, () => document.querySelector("#fxPop .qd-s"));
   await page.waitForTimeout(400);
-  t.eq(gone, [], "and the link the figure stands in is neither followed nor saved");
+  t.eq([gone, await page.evaluate(() => Boolean(window.__alt && window.__alt.defaultPrevented)).catch(() => false)], [[], true], "and the link the figure stands in is neither followed nor saved");
   await shot(page, "explained");
   const pop = await page.evaluate(() => { const p = document.getElementById("fxPop"), r = p.getBoundingClientRect(); return { text: p.innerText, value: p.querySelector(".qd-h b").textContent, name: p.querySelector(".qd-h span:not(.ui-logo *)") && p.querySelector(".qd-h").innerText, q: p.querySelector(".qd-q").innerText.trim(), svg: p.querySelector(".qd-s").getAttribute("aria-label"), in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
   const col = B.U.cols.chg.map((v) => (v === null ? null : v)), v = col[0], have = col.filter((x) => x !== null), place = Math.round((100 * (have.filter((x) => x < v).length + have.filter((x) => x === v).length / 2)) / have.length);
