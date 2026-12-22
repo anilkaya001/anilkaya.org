@@ -1751,14 +1751,14 @@
     if (NOW.key === key) return;
     nightRevert();
     if (!NOW.orig) NOW.orig = { line: t.textContent, rest: q(".hm-verdict-rest") ? q(".hm-verdict-rest").textContent : "", src: q(".hm-verdict-src") ? q(".hm-verdict-src").textContent : "", nn: box.dataset.nn || "" };
-    const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(n.text.trim());
-    t.textContent = cut ? cut[1] : n.text.trim();
+    const text = UI.lux ? UI.lux.days(n.text.trim()) : n.text.trim(), cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(text);
+    t.textContent = cut ? cut[1] : text;
     let rest = q(".hm-verdict-rest");
     if (!rest) {
       rest = h(q(".hm-verdict-text") ? "span" : "p", { class: "hm-verdict-rest" });
       if (q(".hm-verdict-text")) q(".hm-verdict-text").append(" ", rest); else if ($("hmNeuronX")) $("hmNeuronX").prepend(rest);
     }
-    rest.textContent = cut ? n.text.trim().slice(cut[1].length).trim() : "";
+    rest.textContent = cut ? text.slice(cut[1].length).trim() : "";
     const meta = q(".hm-verdict-meta");
     if (q(".hm-verdict-meta time")) q(".hm-verdict-meta time").hidden = true;
     if (meta && !q(".hm-live")) meta.append(h("span", { class: "hm-live" }, h("i", { "aria-hidden": "true" }), h("span")));

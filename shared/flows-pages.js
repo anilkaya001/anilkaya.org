@@ -647,7 +647,7 @@ const homeKpi = (key, id, label) => `
       <button type="button" class="hm-kpi" id="${id}" data-kpi="${key}" data-empty="pending" aria-haspopup="dialog" aria-controls="fxPop"><span class="hm-kpi-l"><svg class="ui-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${KPI_GLYPHS[key]}</svg><span class="hm-kpi-k">${label}</span></span><b class="hm-kpi-v" data-tone="silent">\u2014</b></button>`;
 
 const SHORT_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-const daysSaid = (text) => String(text).replace(/\b20\d\d-(\d\d)-(\d\d)\b/g, (m, mo, d) => (SHORT_MONTHS[mo - 1] ? SHORT_MONTHS[mo - 1] + " " + Number(d) : m));
+const daysSaid = (text, year = new Date().getUTCFullYear()) => String(text).replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, (m, y, mo, d) => (SHORT_MONTHS[mo - 1] ? SHORT_MONTHS[mo - 1] + "\u00a0" + Number(d) + (Number(y) === year ? "" : ",\u00a0" + y) : m));
 
 function neuronBento(summary) {
   const has = Boolean(summary && typeof summary.text === "string" && summary.text.trim());

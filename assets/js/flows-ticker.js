@@ -40,7 +40,7 @@
     return m < 0 ? [one, one.length] : [one.slice(0, 24 + m).trim() + ".", 24 + m + 1];
   }
   const STALE_LEAD = "This card describes an earlier session than the last closed one, so every grade is capped at weak.";
-  const typo = (t) => String(t).replace(/(^|[\s(])-(?=[\d$])/g, "$1" + MINUS).replace(/\u2212\$/g, "\u2212\u2060$");
+  const typo = (t) => (window.FlowsUI.lux ? window.FlowsUI.lux.days(t) : String(t)).replace(/(^|[\s(])-(?=[\d$])/g, "$1" + MINUS).replace(/\u2212\$/g, "\u2212\u2060$");
   const chipDash = (state) => h("span", { class: "ft-cdash" }, DASH, glyph((UI.STATES[state] || UI.STATES.unavailable).g));
   const dayDiff = (a, b) => Math.round((Date.parse(b.slice(0, 10) + "T00:00:00Z") - Date.parse(a.slice(0, 10) + "T00:00:00Z")) / 864e5);
   const dirTone = (d) => (/^(bull|bullish|up|long)$/i.test(String(d || "")) ? "up" : /^(bear|bearish|down|short)$/i.test(String(d || "")) ? "down" : "flat");
@@ -1033,7 +1033,7 @@
     const ol = railEl && railEl.querySelector(".ft-claims");
     if (!ol || railEl.hidden || !railEl.clientHeight) return;
     const ts = [...ol.querySelectorAll(".ft-claim-t")], lux = document.body.dataset.lux === "1" ? window.FlowsUI.lux : null;
-    const said = lux ? [...ts, railEl.querySelector(".orc-gl-t")].filter((el) => el && el.firstChild && el.firstChild.nodeType === 3) : [];
+    const said = lux ? [...ts, railEl.querySelector(".orc-gl-t"), stripEl && stripEl.querySelector(".ft-strip-line")].filter((el) => el && el.firstChild && el.firstChild.nodeType === 3) : [];
     for (const el of said) {
       const n = el.firstChild;
       if (!CLAIM.has(n)) CLAIM.set(n, n.data);
@@ -1041,10 +1041,14 @@
       el.querySelector(".lx-rest")?.remove();
     }
     fitLines(ts);
-    const trim = (list) => { for (const el of list) lux.whole(el, el.firstChild, CLAIM.get(el.firstChild)); };
-    trim(said);
-    const cut = lux ? ts.filter((el) => el.scrollHeight > el.clientHeight + 1) : [];
-    if (cut.length) { growLines(cut); trim(cut); }
+    const trim = (list, last) => { for (const el of list) lux.whole(el, el.firstChild, CLAIM.get(el.firstChild), { mark: el.classList.contains("orc-gl-t") ? "" : undefined, clause: last || !ts.includes(el) }); };
+    trim(said, false);
+    for (const el of lux ? ts.filter((q) => q.querySelector(".lx-rest") || q.scrollHeight > q.clientHeight + 1) : []) {
+      el.querySelector(".lx-rest")?.remove();
+      el.firstChild.data = CLAIM.get(el.firstChild);
+      growLines([el]);
+      trim([el], true);
+    }
   }
 
   function fitLines(ts) {
@@ -1521,6 +1525,7 @@
     renderVerdictCard(card, neuron);
     seatVerdict();
     paintStrip(card, neuron);
+    scheduleFit();
     paintReading(neuron && neuron.read);
     nnSync();
     nnLoad();

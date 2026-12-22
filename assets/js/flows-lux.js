@@ -109,16 +109,24 @@
   const sector = (name) => { const s = String(name).trim().toLowerCase(), hit = SECTORS.find((x) => x[0].test(s)); return hit ? hit[1] : name; };
 
   const SENTENCE = /(?<=[.!?]["\u201d)]?)\s+(?=[A-Z(\u2212+$\d-])/;
-  function whole(el, node, full) {
+  const days = (s) => String(s).replace(/\b(20\d\d)-\d\d-\d\d\b/g, (m, y) => { const d = F.day(m); return d === UI.DASH ? m : d.replace(" ", "\u00a0") + (Number(y) === new Date().getUTCFullYear() ? "" : ",\u00a0" + y); });
+  const CLAUSE = /; | \(|, (?=and |with |while |but )/g;
+  function whole(el, node, full, { mark = " \u2026", clause = true } = {}) {
     const cut = () => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1, rest = el.querySelector(".lx-rest");
     if (rest) rest.remove();
     node.data = full;
     if (!cut()) return;
     const parts = full.split(SENTENCE);
     for (let k = parts.length - 1; k > 0; k--) {
-      node.data = parts.slice(0, k).join(" ") + " \u2026";
+      node.data = parts.slice(0, k).join(" ") + mark;
       if (cut()) continue;
       el.append(h("span", { class: "visually-hidden lx-rest" }, " " + parts.slice(k).join(" ")));
+      return;
+    }
+    for (const at of clause ? [...parts[0].matchAll(CLAUSE)].map((m) => m.index).reverse() : []) {
+      node.data = full.slice(0, at) + " \u2026";
+      if (cut()) continue;
+      el.append(h("span", { class: "visually-hidden lx-rest" }, full.slice(at)));
       return;
     }
     node.data = full;
@@ -444,7 +452,15 @@
     const cv = surface(host, "", (g, W, H) => {
       const px = size("--lx-1", 11), top = 8, bottom = H - 16, right = W - (o.right ?? 34), left = 1, X = (d) => left + (Math.sqrt(d) - Math.sqrt(o.tenors[0])) / (Math.sqrt(o.tenors[o.tenors.length - 1]) - Math.sqrt(o.tenors[0])) * (right - left);
       const all = o.series.flatMap((s) => s.v).concat(o.series.map((s) => s.rv)).filter(fin), lo = Math.min(...all), hi = Math.max(...all), Y = (v) => bottom - ((v - lo) / (hi - lo || 1)) * (bottom - top);
-      for (const [d, k] of o.marks) { if (d < o.tenors[0]) continue; g.fillStyle = css("--sep"); g.fillRect(Math.round(X(d)), top, 1, bottom - top); text(g, k, clamp(X(d), 6, right - 4), H - 3, { px, a: "center", halo: false }); }
+      let free = Infinity;
+      for (const [d, k] of o.marks.slice().sort((a, b) => b[0] - a[0])) {
+        if (d < o.tenors[0]) continue;
+        g.fillStyle = css("--sep"); g.fillRect(Math.round(X(d)), top, 1, bottom - top); g.font = font(px);
+        const half = g.measureText(k).width / 2, at = clamp(X(d), Math.max(6, half), right - 4);
+        if (at + half + 5 > free) continue;
+        free = at - half;
+        text(g, k, at, H - 3, { px, a: "center", halo: false });
+      }
       const tags = [];
       o.series.forEach((s, i) => {
         const pts = o.tenors.map((d, j) => [X(d), s.v[j]]).filter((p) => fin(p[1])).map(([x, v]) => [x, Y(v)]), lead = i === 0;
@@ -583,6 +599,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    lux: Object.freeze({ rgb, css, heat, sector, whole, font, size, path, surface, text, curtain, stepsOf, front, radar, year, gauge, term, swarm, ladder, area, unspark, relief, terrain, clamp, fin, NS }),
+    lux: Object.freeze({ rgb, css, heat, sector, whole, days, font, size, path, surface, text, curtain, stepsOf, front, radar, year, gauge, term, swarm, ladder, area, unspark, relief, terrain, clamp, fin, NS }),
   }));
 })();

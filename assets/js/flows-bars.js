@@ -456,7 +456,7 @@
       let beside = null;
       if (LUX) {
         S.slim = L.x1 - tip < 78;
-        const rows = fr.levels.slice().sort((p, q) => p.y - q.y).map((lv) => ({ lv, y: lv.y })), lo = L.price.y0 + 8, hi = L.price.y1 - 4;
+        const rows = fr.levels.slice().sort((p, q) => p.y - q.y).map((lv) => ({ lv, y: lv.y })), lo = L.price.y0 + 8, hi = S.slim ? L.vol.y1 - 6 : L.price.y1 - 4;
         if (fr.last) rows.push({ lv: null, y: fr.last.y });
         rows.sort((p, q) => p.y - q.y);
         for (let k = 0; k < 12; k++) for (let j = 1; j < rows.length; j++) { const gap = (rows[j].lv && rows[j - 1].lv ? 15 : 18) - (rows[j].y - rows[j - 1].y); if (gap > 0) { const a = rows[j - 1].lv ? (rows[j].lv ? gap / 2 : gap) : 0; rows[j - 1].y = Math.max(lo, rows[j - 1].y - a); rows[j].y = Math.min(hi, rows[j].y + (gap - a)); } }
