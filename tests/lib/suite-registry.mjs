@@ -2,19 +2,16 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from "no
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { walk } from "./import-walk.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const LAUNCHER = "tests/lib/browser.mjs";
 export const CLASSES = ["N", "C", "W"];
 export const GROUPS = ["fast", "shard"];
 const SERVER = "tests/worker-server.mjs";
-const STATIC = /(?:^|[;}])\s*(?:import|export)\b[^;]*?\bfrom\s*(["'])([^"'\n]+)\1|(?:^|[;}])\s*import\s*(["'])([^"'\n]+)\3/gm;
-const DYNAMIC = /\bimport\s*\(\s*(?:"([^"\n]+)"|'([^'\n]+)')\s*\)/g;
 const LITERAL = /(["'`])((?:\.{1,2}\/)*[A-Za-z0-9_@][A-Za-z0-9_.@\-/]*\.[A-Za-z0-9]{1,8})\1/g;
 export const SUITES_DIR = "suites";
 export const FIELD_ORDER = ["name", "class", "group", "timing", "medianS", "timeoutS", "setupS", "shard", "command", "files", "covers"];
-
-const posix = (p) => p.split(path.sep).join("/");
 
 export function trackedFiles(root = ROOT) {
   const out = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -26,32 +23,7 @@ export function scriptFiles(command) {
   return [...command.matchAll(/(?:^|&&)\s*node\s+((?:--\S+\s+)*)(\S+\.mjs)/g)].map((m) => m[2]);
 }
 
-const specsOf = (text) => {
-  const out = [];
-  for (const m of text.matchAll(STATIC)) out.push(m[2] || m[4]);
-  for (const m of text.matchAll(DYNAMIC)) out.push(m[1] || m[2]);
-  return out;
-};
-
-export function walkImports(root, entries) {
-  const seen = new Set();
-  const bare = new Set();
-  const queue = [];
-  const add = (rel) => { if (!seen.has(rel)) { seen.add(rel); queue.push(rel); } };
-  for (const e of entries) add(e);
-  while (queue.length) {
-    const rel = queue.shift();
-    const abs = path.join(root, rel);
-    if (rel === LAUNCHER || !existsSync(abs) || !/\.(?:m?js)$/.test(rel)) continue;
-    const text = readFileSync(abs, "utf8");
-    for (const spec of specsOf(text)) {
-      if (!spec.startsWith(".")) { bare.add(spec); continue; }
-      const target = posix(path.relative(root, path.resolve(path.dirname(abs), spec.replace(/[?#].*$/, ""))));
-      if (existsSync(path.join(root, target))) add(target);
-    }
-  }
-  return { files: seen, bare };
-}
+export const walkImports = (root, entries) => walk(root, entries, LAUNCHER);
 
 export function entriesOf(files) {
   return files.map((f) => (f.startsWith("../") ? f.slice(3) : "tests/" + f));
