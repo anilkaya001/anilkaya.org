@@ -150,6 +150,8 @@ const BATTERY = {
     say(list.filter((e) => e.inside).length === GRAPH.flatMap((s) => s.prerequisiteSkillIds.filter((need) => SKILL_BY_ID[need].courseId === s.courseId)).length && list.some((e) => !e.inside), "an edge knows whether it leaves its constellation");
     const far = SKILLS.find((s) => s.courseId === "foundations").id, own = S.edges(COURSES, SKILLS.map((s) => (s.id === "ols.t-inference" ? { ...s, after: ["ols.matrix-estimator", far, "no.such"] } : s))).filter((e) => e.to === "ols.t-inference");
     say(JSON.stringify(own) === JSON.stringify([{ from: "ols.matrix-estimator", to: "ols.t-inference", inside: true }, { from: far, to: "ols.t-inference", inside: false }]), `what a skill says it rests on comes first: ${JSON.stringify(own)}`);
+    const quiet = S.edges([{ id: "a" }, { id: "b", prerequisites: ["a"] }], [["a.one", "a"], ["a.two", "a"], ["b.one", "b"]].map(([id, courseId]) => ({ id, courseId }))).map((e) => `${e.from} ${e.to}`).join();
+    say(quiet === "a.one a.two,a.two b.one", `without a word of its own a skill rests on the one before it, and a course's first on the last of the course it needs: ${quiet}`);
     const depth = (id) => Math.max(0, ...(COURSES.find((c) => c.id === id).prerequisites || []).map((need) => 1 + depth(need)));
     const book = S.bookOf(COURSES, SKILLS);
     for (const id of IDS) say(book[id].depth === depth(id), `${id}: as deep as its prerequisites`);
