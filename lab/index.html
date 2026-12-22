@@ -7,8 +7,6 @@
   <title>Econometrics Lab — Anıl Kaya</title>
   <meta name="description" content="Learn econometrics by running it — real IV/2SLS, DiD, VAR and more, estimated live in your browser with Python + statsmodels. Free, by Anıl Kaya.">
   <meta name="author" content="Anıl Kaya">
-  <meta name="theme-color" content="#0a0a08">
-  <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://anilkaya.org/lab/">
 
   <meta property="og:type" content="website">
@@ -22,15 +20,21 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://anilkaya.org/assets/img/og.png">
 
+  <meta name="theme-color" content="#07080b">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=428" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/base.css?v=547">
-  <link rel="stylesheet" href="/assets/css/lab.css?v=547">
-  <link rel="stylesheet" href="/assets/css/ground.css?v=547">
-  <script src="/assets/js/nav.js?v=547" defer></script>
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <link rel="expect" href="#main" blocking="render">
+  <link rel="stylesheet" href="/assets/css/site.css?v=547">
+  <link rel="stylesheet" href="/assets/css/site-lab.css?v=547">
+  <script src="/assets/js/site.js?v=547" defer></script>
   <script src="/assets/js/lab-suite.bundle.js?v=547" defer></script>
   <script src="/assets/js/review-catalog.js?v=547" defer></script>
+  <script src="/assets/js/light.js?v=547" defer></script>
+  <script src="/assets/js/lab-sky.js?v=547" defer></script>
   <script src="/assets/js/lab-ui.js?v=547" defer></script>
 
   <script type="application/ld+json">
@@ -202,11 +206,111 @@
               }
             }
           },
-          {"@type":"ListItem","position":8,"item":{"@type":"Course","@id":"https://anilkaya.org/lab/statistical-foundations-simulation-asymptotics/","url":"https://anilkaya.org/lab/statistical-foundations-simulation-asymptotics/","name":"Statistical Foundations, Simulation & Asymptotics","description":"Probability, sampling distributions, estimator properties, asymptotics, Monte Carlo, and bootstrap inference.","provider":{"@id":"https://anilkaya.org/#person"},"isAccessibleForFree":true,"inLanguage":"en","educationalLevel":"Beginner"}},
-          {"@type":"ListItem","position":9,"item":{"@type":"Course","@id":"https://anilkaya.org/lab/maximum-likelihood-numerical-econometrics/","url":"https://anilkaya.org/lab/maximum-likelihood-numerical-econometrics/","name":"Maximum Likelihood & Numerical Econometrics","description":"Likelihood construction, information, identification, robust inference, and numerical optimization.","provider":{"@id":"https://anilkaya.org/#person"},"isAccessibleForFree":true,"inLanguage":"en","educationalLevel":"Intermediate"}},
-          {"@type":"ListItem","position":10,"item":{"@type":"Course","@id":"https://anilkaya.org/lab/univariate-time-series-forecasting/","url":"https://anilkaya.org/lab/univariate-time-series-forecasting/","name":"Univariate Time Series & Forecasting","description":"Stationarity, ARMA, ARIMA, diagnostics, and rolling-origin forecast evaluation.","provider":{"@id":"https://anilkaya.org/#person"},"isAccessibleForFree":true,"inLanguage":"en","educationalLevel":"Intermediate"}},
-          {"@type":"ListItem","position":11,"item":{"@type":"Course","@id":"https://anilkaya.org/lab/cointegration-vecm-state-space/","url":"https://anilkaya.org/lab/cointegration-vecm-state-space/","name":"Cointegration, VECM & State-Space Models","description":"Unit roots, long-run systems, error correction, Kalman filtering, and nowcasting.","provider":{"@id":"https://anilkaya.org/#person"},"isAccessibleForFree":true,"inLanguage":"en","educationalLevel":"Advanced"}},
-          {"@type":"ListItem","position":12,"item":{"@type":"Course","@id":"https://anilkaya.org/lab/financial-econometrics-risk-factor-models/","url":"https://anilkaya.org/lab/financial-econometrics-risk-factor-models/","name":"Financial Econometrics, Risk & Factor Models","description":"Returns, GARCH, VaR, Expected Shortfall, factor pricing, GMM, and backtesting.","provider":{"@id":"https://anilkaya.org/#person"},"isAccessibleForFree":true,"inLanguage":"en","educationalLevel":"Expert"}}
+          {
+            "@type": "ListItem",
+            "position": 8,
+            "item": {
+              "@type": "Course",
+              "@id": "https://anilkaya.org/lab/statistical-foundations-simulation-asymptotics/",
+              "url": "https://anilkaya.org/lab/statistical-foundations-simulation-asymptotics/",
+              "name": "Statistical Foundations, Simulation & Asymptotics",
+              "description": "Probability, sampling distributions, estimator properties, asymptotics, Monte Carlo, and bootstrap inference.",
+              "provider": {
+                "@id": "https://anilkaya.org/#person"
+              },
+              "isAccessibleForFree": true,
+              "inLanguage": "en",
+              "educationalLevel": "Beginner",
+              "hasCourseInstance": {
+                "@type": "CourseInstance",
+                "courseMode": "Online"
+              }
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 9,
+            "item": {
+              "@type": "Course",
+              "@id": "https://anilkaya.org/lab/maximum-likelihood-numerical-econometrics/",
+              "url": "https://anilkaya.org/lab/maximum-likelihood-numerical-econometrics/",
+              "name": "Maximum Likelihood & Numerical Econometrics",
+              "description": "Likelihood construction, score and information, identification, optimization, robust inference, and model comparison.",
+              "provider": {
+                "@id": "https://anilkaya.org/#person"
+              },
+              "isAccessibleForFree": true,
+              "inLanguage": "en",
+              "educationalLevel": "Intermediate",
+              "hasCourseInstance": {
+                "@type": "CourseInstance",
+                "courseMode": "Online"
+              }
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 10,
+            "item": {
+              "@type": "Course",
+              "@id": "https://anilkaya.org/lab/univariate-time-series-forecasting/",
+              "url": "https://anilkaya.org/lab/univariate-time-series-forecasting/",
+              "name": "Univariate Time Series & Forecasting",
+              "description": "Stationarity, ACF/PACF, ARMA and ARIMA modeling, diagnostics, and honest rolling-origin forecast evaluation.",
+              "provider": {
+                "@id": "https://anilkaya.org/#person"
+              },
+              "isAccessibleForFree": true,
+              "inLanguage": "en",
+              "educationalLevel": "Intermediate",
+              "hasCourseInstance": {
+                "@type": "CourseInstance",
+                "courseMode": "Online"
+              }
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 11,
+            "item": {
+              "@type": "Course",
+              "@id": "https://anilkaya.org/lab/cointegration-vecm-state-space/",
+              "url": "https://anilkaya.org/lab/cointegration-vecm-state-space/",
+              "name": "Cointegration, VECM & State-Space Models",
+              "description": "Unit roots, cointegration rank, error correction, Kalman filtering, latent states, and real-time nowcasting.",
+              "provider": {
+                "@id": "https://anilkaya.org/#person"
+              },
+              "isAccessibleForFree": true,
+              "inLanguage": "en",
+              "educationalLevel": "Advanced",
+              "hasCourseInstance": {
+                "@type": "CourseInstance",
+                "courseMode": "Online"
+              }
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 12,
+            "item": {
+              "@type": "Course",
+              "@id": "https://anilkaya.org/lab/financial-econometrics-risk-factor-models/",
+              "url": "https://anilkaya.org/lab/financial-econometrics-risk-factor-models/",
+              "name": "Financial Econometrics, Risk & Factor Models",
+              "description": "Returns, volatility clustering, ARCH/GARCH, VaR and Expected Shortfall, factor models, and backtesting.",
+              "provider": {
+                "@id": "https://anilkaya.org/#person"
+              },
+              "isAccessibleForFree": true,
+              "inLanguage": "en",
+              "educationalLevel": "Expert",
+              "hasCourseInstance": {
+                "@type": "CourseInstance",
+                "courseMode": "Online"
+              }
+            }
+          }
         ]
       }
     },
@@ -231,163 +335,131 @@
 }
   </script>
 </head>
-
 <body>
-  <canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="/assets/js/flows-glass.js?v=547"></canvas>
+  <a class="skip" href="#main">Skip to the sky</a>
   <header class="topbar">
-    <a class="topbar__brand" href="/" aria-label="Home">&#949;</a>
+    <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
     <nav class="pill" aria-label="Primary">
       <a href="/">Home</a>
-      <a href="/articles/">Articles</a>
-      <a href="/lab/" class="is-active" aria-current="page"><span class="lab-full">Econometrics&nbsp;Lab</span><span class="lab-short">Lab</span></a>
+      <a href="/lab/" class="is-active" aria-current="page">Lab<i class="pill__here" aria-hidden="true"></i></a>
       <a href="/flows/">Flows</a>
+      <a href="/articles/">Articles</a>
     </nav>
-    <a class="topbar__social social-btn" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#c9c6ac"/><stop offset=".55" stop-color="#da9100"/><stop offset="1" stop-color="#af983f"/>
-        </linearGradient></defs>
-        <path fill="url(#lkg)" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/>
-      </svg>
-    </a>
+    <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
   </header>
 
-  <main class="lab lab--academy">
-    <section class="today" id="academyDashboard" aria-labelledby="academyTitle" aria-busy="true">
-      <div class="today__heading">
-        <div><p class="academy-kicker">Quant Econometrics Academy</p><h1 id="academyTitle">Your econometrics desk</h1></div>
-        <p id="dashboardSummary">365 interactive lessons · 84 skills · 12 courses</p>
+  <main id="main" tabindex="-1" class="lb">
+    <section class="lb-sky" id="academyDashboard" aria-labelledby="academyTitle" aria-busy="true">
+      <div class="lb-f" id="sky"></div>
+      <div class="lb-w" id="skyWords">
+        <h1 class="eye" id="academyTitle" tabindex="-1">Econometrics Lab</h1>
+        <p class="lb-note" id="skyNote" hidden></p>
+        <p class="lb-say" id="skySay">Nothing is lit yet.</p>
+        <p class="lb-next" id="dashboardSummary">Begin with Foundations, lesson&nbsp;1. Python runs in the page.</p>
+        <div class="btns lb-do">
+          <a class="btn" id="heroPrimaryCta" href="/lab/statistical-foundations-simulation-asymptotics/">Start Foundations · lesson 1</a>
+          <a class="btn btn--quiet" id="skyPlay" data-play="foundations" href="/lab/statistical-foundations-simulation-asymptotics/#play">Play the idea</a>
+          <a class="btn btn--quiet lab-hero__diagnostic" id="skyAside" href="/lab/placement/">Find your level</a>
+          <button class="btn btn--quiet" id="skyBack" type="button" data-plain hidden>Whole sky</button>
+        </div>
+        <dl class="lb-fig is-zero" id="dashboardGrid">
+          <div><dt>lessons</dt><dd id="figLessons">0 <i>of 365</i></dd></div>
+          <div><dt>skills lit</dt><dd id="figSkills">0 <i>of 84</i></dd></div>
+          <div><dt>days in a row</dt><dd id="figDays">0</dd></div>
+          <div><dt>points</dt><dd id="figPoints">0</dd></div>
+        </dl>
       </div>
-      <div class="today__commands">
-        <div class="dashboard-grid" id="dashboardGrid"></div>
-        <div class="today__side">
-          <label class="session-control" for="sessionMinutes"><span>Today’s session</span><select id="sessionMinutes"><option value="10">10 min</option><option value="20" selected>20 min</option><option value="45">45 min</option></select></label>
-          <a class="dashboard-review" id="dailyReviewCta" href="/lab/challenge/">
-            <span class="academy-kicker">Mastery challenge</span><strong id="dailyReviewCount">Build your review queue</strong><span id="dailyReviewSummary">Six variants targeting your weakest eligible skills.</span>
-          </a>
-          <a class="today__project" id="nextProjectCta" href="/lab/projects/macro-forecasting-desk/"><span>Portfolio task</span><b id="nextProjectTask">Open the Macro Forecasting Desk</b></a>
+      <div class="lb-foot">
+        <div class="words lb-path" id="skyPaths" role="group" aria-label="Guided path"></div>
+        <div class="words"><button id="skyList" type="button" aria-haspopup="dialog">All 84 skills</button></div>
+      </div>
+      <p class="visually-hidden" id="skySaid" role="status"></p>
+    </section>
+
+    <section class="lb-ideas" id="courseLibrary" aria-labelledby="coursesTitle">
+      <div class="lb-h">
+        <h2 id="coursesTitle">Twelve ideas</h2>
+        <output class="visually-hidden" id="courseResults" for="courseSearch levelFilter statusFilter">12 courses</output>
+        <div class="lb-tools" role="search">
+          <label class="lb-find"><span class="visually-hidden">Search courses and skills</span><input id="courseSearch" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search"></label>
+          <button id="filterMore" type="button" aria-expanded="false" aria-controls="filterBox">Filter</button>
+          <div class="lb-filter" id="filterBox">
+          <label class="lb-pick"><span class="visually-hidden">Level</span><select id="levelFilter"><option value="all">Every level</option><option value="Beginner">Beginner</option><option value="Intermediate">Intermediate</option><option value="Advanced">Advanced</option><option value="Expert">Expert</option></select></label>
+          <label class="lb-pick"><span class="visually-hidden">Status</span><select id="statusFilter"><option value="all">Any status</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select></label>
+          </div>
         </div>
       </div>
-      <div class="dashboard-focus" id="dashboardFocus"></div>
-      <div class="today__bar">
-        <a class="btn btn--gold" id="heroPrimaryCta" href="/lab/statistical-foundations-simulation-asymptotics/">Start learning &rarr;</a>
-        <a class="btn btn--ghost lab-hero__diagnostic" href="/lab/placement/">Find your level</a>
-        <label class="global-search"><span aria-hidden="true">⌕</span><input id="globalSearch" type="search" placeholder="Search courses, skills, projects…" aria-label="Search the academy"><kbd>/</kbd></label>
+      <div class="lb-hits" id="skillHits" hidden></div>
+      <div class="lb-posters" id="labGrid">
+        <div class="lb-idea" data-course="ols" style="order:2"><a class="lb-play" href="/lab/ordinary-least-squares/#play" data-play="ols" aria-label="Play the idea of Ordinary least squares"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/ordinary-least-squares/"><h3>Ordinary least squares</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>20 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="iv2sls" style="order:6"><a class="lb-play" href="/lab/instrumental-variables-2sls/#play" data-play="iv2sls" aria-label="Play the idea of Instrumental variables"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/instrumental-variables-2sls/"><h3>Instrumental variables</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>31 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="did" style="order:5"><a class="lb-play" href="/lab/difference-in-differences/#play" data-play="did" aria-label="Play the idea of Difference in differences"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/difference-in-differences/"><h3>Difference in differences</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>29 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="var" style="order:9"><a class="lb-play" href="/lab/vector-autoregression/#play" data-play="var" aria-label="Play the idea of Vector autoregression"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/vector-autoregression/"><h3>Vector autoregression</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="panel" style="order:7"><a class="lb-play" href="/lab/panel-fixed-random-effects/#play" data-play="panel" aria-label="Play the idea of Panel data"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/panel-fixed-random-effects/"><h3>Panel data</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>30 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="logit" style="order:4"><a class="lb-play" href="/lab/logit-probit/#play" data-play="logit" aria-label="Play the idea of Logit and probit"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/logit-probit/"><h3>Logit and probit</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="gmm" style="order:11"><a class="lb-play" href="/lab/generalized-method-of-moments/#play" data-play="gmm" aria-label="Play the idea of Method of moments"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/generalized-method-of-moments/"><h3>Method of moments</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>33 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="foundations" style="order:1"><a class="lb-play" href="/lab/statistical-foundations-simulation-asymptotics/#play" data-play="foundations" aria-label="Play the idea of Foundations"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/statistical-foundations-simulation-asymptotics/"><h3>Foundations</h3><p class="lb-meta"><span class="model-card__badge">Beginner</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="mle" style="order:3"><a class="lb-play" href="/lab/maximum-likelihood-numerical-econometrics/#play" data-play="mle" aria-label="Play the idea of Maximum likelihood"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/maximum-likelihood-numerical-econometrics/"><h3>Maximum likelihood</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="forecast" style="order:8"><a class="lb-play" href="/lab/univariate-time-series-forecasting/#play" data-play="forecast" aria-label="Play the idea of Forecasting"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/univariate-time-series-forecasting/"><h3>Forecasting</h3><p class="lb-meta"><span class="model-card__badge">Intermediate</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="coint" style="order:10"><a class="lb-play" href="/lab/cointegration-vecm-state-space/#play" data-play="coint" aria-label="Play the idea of Cointegration"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/cointegration-vecm-state-space/"><h3>Cointegration</h3><p class="lb-meta"><span class="model-card__badge">Advanced</span> <span>32 lessons</span></p></a></div>
+        <div class="lb-idea" data-course="financial" style="order:12"><a class="lb-play" href="/lab/financial-econometrics-risk-factor-models/#play" data-play="financial" aria-label="Play the idea of Financial econometrics"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="/lab/financial-econometrics-risk-factor-models/"><h3>Financial econometrics</h3><p class="lb-meta"><span class="model-card__badge">Expert</span> <span>32 lessons</span></p></a></div>
       </div>
-      <div class="account account--loading" id="account" aria-live="polite"><span class="account__txt">Checking account and saved progress…</span></div>
+      <p class="lb-none" id="courseEmptyState" hidden>No course matches. Try a broader word.</p>
     </section>
 
-    <section class="academy-section course-explorer" id="courseLibrary" aria-labelledby="coursesTitle">
-      <div class="academy-section__head">
-        <div><p class="academy-kicker">Course library</p><h2 id="coursesTitle">From foundations to expert practice</h2></div>
-        <output id="courseResults" for="courseSearch levelFilter statusFilter">12 courses</output>
-      </div>
-      <div class="course-tools" role="search">
-        <label class="course-search"><span class="sr-only">Search courses</span><span aria-hidden="true">⌕</span><input id="courseSearch" type="search" placeholder="Search methods, skills, or topics" autocomplete="off"></label>
-        <label><span>Level</span><select id="levelFilter"><option value="all">All levels</option><option value="Beginner">Beginner</option><option value="Intermediate">Intermediate</option><option value="Advanced">Advanced</option><option value="Expert">Expert</option></select></label>
-        <label><span>Status</span><select id="statusFilter"><option value="all">Any status</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select></label>
-      </div>
-
-    <div class="lab-grid" id="labGrid">
-      <a class="model-card" href="/lab/ordinary-least-squares/">
-        <div class="model-card__top"><span class="model-card__badge">Beginner</span><span class="model-card__num">01</span></div>
-        <h2>Ordinary Least Squares</h2>
-        <p>The line of best fit, how it's computed, inference, and the assumptions behind it.</p>
-        <div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">20 lessons · 4 modules</span></div>
-      </a>
-      <a class="model-card" href="/lab/instrumental-variables-2sls/">
-        <div class="model-card__top"><span class="model-card__badge">Intermediate</span><span class="model-card__num">02</span></div>
-        <h2>Instrumental Variables &amp; 2SLS</h2>
-        <p>When OLS is biased by endogeneity, and how an instrument plus 2SLS rescues it.</p>
-        <div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">31 lessons · 4 modules</span></div>
-      </a>
-      <a class="model-card" href="/lab/difference-in-differences/">
-        <div class="model-card__top"><span class="model-card__badge">Intermediate</span><span class="model-card__num">03</span></div>
-        <h2>Difference-in-Differences</h2>
-        <p>Treatment effects from before/after × treated/control, parallel trends, event studies.</p>
-        <div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">29 lessons · 4 modules</span></div>
-      </a>
-      <a class="model-card" href="/lab/vector-autoregression/">
-        <div class="model-card__top"><span class="model-card__badge">Advanced</span><span class="model-card__num">04</span></div>
-        <h2>Vector Autoregression (VAR)</h2>
-        <p>Joint dynamics of several series: estimation, impulse responses, Granger causality.</p>
-        <div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">30 lessons · 4 modules</span></div>
-      </a>
-      <a class="model-card" href="/lab/panel-fixed-random-effects/">
-        <div class="model-card__top"><span class="model-card__badge">Advanced</span><span class="model-card__num">05</span></div>
-        <h2>Panel Data: Fixed &amp; Random Effects</h2>
-        <p>Unobserved heterogeneity, pooled-OLS bias, the within estimator, FE vs RE.</p>
-        <div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">30 lessons · 4 modules</span></div>
-      </a>
-      <a class="model-card" href="/lab/logit-probit/">
-        <div class="model-card__top"><span class="model-card__badge">Intermediate</span><span class="model-card__num">06</span></div>
-        <h2>Logit &amp; Probit (Binary Outcomes)</h2>
-        <p>Binary outcomes: the logistic model, odds ratios, marginal effects, classification.</p>
-        <div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">32 lessons · 4 modules</span></div>
-      </a>
-      <a class="model-card" href="/lab/generalized-method-of-moments/">
-        <div class="model-card__top"><span class="model-card__badge">Advanced</span><span class="model-card__num">07</span></div>
-        <h2>Generalized Method of Moments (GMM)</h2>
-        <p>Moment conditions as a unifying estimator, IV-GMM, over-identification, efficiency.</p>
-        <div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">33 lessons · 4 modules</span></div>
-      </a>
-      <a class="model-card" href="/lab/statistical-foundations-simulation-asymptotics/"><div class="model-card__top"><span class="model-card__badge">Beginner</span><span class="model-card__num">08</span></div><h2>Statistical Foundations, Simulation &amp; Asymptotics</h2><p>Probability, sampling distributions, estimator properties, asymptotics, Monte Carlo, and bootstrap.</p><div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">32 lessons · 5 modules</span></div></a>
-      <a class="model-card" href="/lab/maximum-likelihood-numerical-econometrics/"><div class="model-card__top"><span class="model-card__badge">Intermediate</span><span class="model-card__num">09</span></div><h2>Maximum Likelihood &amp; Numerical Econometrics</h2><p>Likelihood construction, information, identification, robust inference, and numerical optimization.</p><div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">32 lessons · 5 modules</span></div></a>
-      <a class="model-card" href="/lab/univariate-time-series-forecasting/"><div class="model-card__top"><span class="model-card__badge">Intermediate</span><span class="model-card__num">10</span></div><h2>Univariate Time Series &amp; Forecasting</h2><p>Stationarity, ARMA, ARIMA, diagnostics, and rolling-origin forecast evaluation.</p><div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">32 lessons · 5 modules</span></div></a>
-      <a class="model-card" href="/lab/cointegration-vecm-state-space/"><div class="model-card__top"><span class="model-card__badge">Advanced</span><span class="model-card__num">11</span></div><h2>Cointegration, VECM &amp; State-Space Models</h2><p>Unit roots, long-run systems, error correction, Kalman filtering, and nowcasting.</p><div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">32 lessons · 5 modules</span></div></a>
-      <a class="model-card" href="/lab/financial-econometrics-risk-factor-models/"><div class="model-card__top"><span class="model-card__badge">Expert</span><span class="model-card__num">12</span></div><h2>Financial Econometrics, Risk &amp; Factor Models</h2><p>Returns, GARCH, VaR, Expected Shortfall, factor pricing, GMM, and backtesting.</p><div class="model-card__foot"><span class="model-card__cta">Start &rarr;</span><span class="model-card__num">32 lessons · 5 modules</span></div></a>
+    <div class="lb-more">
+      <section aria-labelledby="todayTitle">
+        <h2 id="todayTitle">Today</h2>
+        <ul class="rows" id="todayRows">
+          <li class="lb-plan"><label class="session-control" for="sessionMinutes"><span>Session</span><select id="sessionMinutes"><option value="10">10 minutes</option><option value="20" selected>20 minutes</option><option value="45">45 minutes</option></select></label><ol class="lb-steps" id="dashboardFocus" aria-label="Lessons that fit the session"></ol></li>
+          <li><a id="dailyReviewCta" href="/lab/challenge/"><span>Mastery challenge<small id="dailyReviewSummary">Six questions on your weakest skills.</small></span><span id="dailyReviewCount"></span></a></li>
+          <li><a id="reviewRow" href="/lab/review/"><span>Daily review<small id="reviewSummary">Up to five questions from lessons you finished.</small></span><span id="reviewCount"></span></a></li>
+          <li><a id="placementRow" href="/lab/placement/"><span>Find your level<small id="placementSummary">Fifteen questions, then one place to begin.</small></span><span id="placementCount"></span></a></li>
+        </ul>
+      </section>
+      <section aria-labelledby="projectsTitle">
+        <h2 id="projectsTitle">Projects</h2>
+        <ul class="rows" id="projectGrid">
+          <li><a class="project-card" href="/lab/projects/macro-forecasting-desk/"><span>Macro Forecasting Desk<small>Build a vintage-aware forecasting brief.</small></span></a></li>
+          <li><a class="project-card" href="/lab/projects/fx-volatility-risk/"><span>FX Volatility &amp; Risk<small>Model volatility, forecast tail risk, backtest it.</small></span></a></li>
+          <li><a class="project-card" href="/lab/projects/factor-pricing-lab/"><span>Factor Pricing Lab<small>Estimate exposures, test moments, publish a tear sheet.</small></span></a></li>
+        </ul>
+      </section>
+      <section aria-labelledby="pathsTitle">
+        <h2 id="pathsTitle">Guided paths</h2>
+        <ul class="rows" id="learningPaths"></ul>
+      </section>
+      <section aria-labelledby="accountTitle">
+        <h2 id="accountTitle">Account</h2>
+        <div class="account account--loading" id="account" aria-live="polite"><p class="account__txt">Checking account and saved progress…</p></div>
+        <p class="lb-free">Been Free, Will be Free.</p>
+      </section>
     </div>
-      <p class="course-empty-state" id="courseEmptyState" hidden>No courses match those filters. Try a broader search.</p>
-    </section>
-
-    <section class="academy-section" aria-labelledby="skillsTitle">
-      <div class="academy-section__head"><div><p class="academy-kicker">Skill map</p><h2 id="skillsTitle">84 connected capabilities</h2></div><p>Track durable mastery separately from lesson completion. Due skills return on a 1, 3, 7, 21, and 60-day schedule.</p></div>
-      <div class="skill-map" id="skillMap"></div>
-      <p><a class="btn btn--ghost" href="/lab/challenge/">Open mastery challenge &rarr;</a></p>
-    </section>
-
-    <section class="academy-section" aria-labelledby="projectsTitle">
-      <div class="academy-section__head"><div><p class="academy-kicker">Portfolio studio</p><h2 id="projectsTitle">Ship work an economist can inspect</h2></div><p>Three reproducible capstones with guided and unguided modes, local code, and notebook or HTML export.</p></div>
-      <div class="project-grid" id="projectGrid"></div>
-    </section>
-
-    <section class="academy-section" aria-labelledby="pathsTitle">
-      <div class="academy-section__head">
-        <div><p class="academy-kicker">Guided curricula</p><h2 id="pathsTitle">Choose a learning path</h2></div>
-        <p>Every route uses the same rigorous courses in a deliberate order. Switch routes whenever your goal changes.</p>
-      </div>
-      <div class="path-grid" id="learningPaths"></div>
-    </section>
-
-    <section class="academy-section academy-method" aria-labelledby="methodTitle">
-      <div class="academy-section__head">
-        <div><p class="academy-kicker">Mastery loop</p><h2 id="methodTitle">Learn it four ways</h2></div>
-        <p>Completion means you acted: readings are confirmed, code must run, interactives must launch, and assessments must be solved.</p>
-      </div>
-      <ol class="method-grid">
-        <li><span>01</span><h3>Understand</h3><p>Start from the economic question and the identifying assumption.</p></li>
-        <li><span>02</span><h3>Estimate</h3><p>Run real statsmodels code in a private browser-side Python runtime.</p></li>
-        <li><span>03</span><h3>Experiment</h3><p>Move parameters and watch bias, uncertainty, and dynamics respond.</p></li>
-        <li><span>04</span><h3>Prove</h3><p>Solve varied assessments with hints and precise explanations.</p></li>
-      </ol>
-    </section>
-
-    <p class="lab-foot">Been Free, Will be Free.</p>
   </main>
 
-  <dialog class="reset-dialog" id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetDescription">
+  <footer class="site-footer">
+    <p>&copy; Anıl Kaya</p>
+    <p>In Econometrics We Trust</p>
+  </footer>
+
+  <dialog class="sheet lb-skills" id="skillsDialog" aria-labelledby="skillsTitle">
+    <div class="sheet__h"><h2 id="skillsTitle" tabindex="-1" autofocus>84 skills</h2><label class="lb-find"><span class="visually-hidden">Search skills</span><input id="globalSearch" type="search" placeholder="Search" autocomplete="off"></label><button class="iconbtn iconbtn--close" id="skillsClose" type="button" aria-label="Close"></button></div>
+    <div class="sheet__b" id="skillMap"></div>
+  </dialog>
+
+  <dialog class="sheet reset-dialog" id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetDescription">
     <form method="dialog" class="reset-dialog__panel">
-      <p class="academy-kicker">Fresh start</p>
-      <h2 id="resetTitle">Reset all learning progress?</h2>
-      <p id="resetDescription">This removes completed lessons, skill mastery, points, streak data, placement, and project progress. Session length, weekly goal, layout, and active learning path are preserved.</p>
-      <p class="reset-dialog__scope" id="resetScope"></p>
-      <p class="reset-dialog__status" id="resetStatus" role="status" aria-live="polite"></p>
-      <div class="reset-dialog__actions">
-        <button class="btn btn--ghost reset-cancel" value="cancel" autofocus>Cancel</button>
+      <div class="sheet__h"><h2 id="resetTitle">Reset all learning progress?</h2></div>
+      <div class="sheet__b">
+        <p id="resetDescription">This removes completed lessons, skill mastery, points, streak data, placement, and project progress. Session length, weekly goal, layout, and active learning path are preserved.</p>
+        <p class="reset-dialog__scope" id="resetScope"></p>
+        <p class="reset-dialog__status" id="resetStatus" role="status" aria-live="polite"></p>
+      </div>
+      <div class="sheet__f">
+        <button class="btn btn--quiet reset-cancel" value="cancel" data-plain autofocus>Cancel</button>
         <button class="btn btn--danger" id="resetConfirm" type="button">Reset progress</button>
       </div>
     </form>
   </dialog>
-  <script src="/assets/js/flows-glass.js?v=547" defer></script>
 </body>
 </html>
