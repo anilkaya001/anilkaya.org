@@ -87,6 +87,9 @@
 .qv-rows.is-later { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 32px; }
 .qv-rows.is-later > li { grid-template-columns: minmax(0, 1fr) 48px 56px; }
 .qv-rows.is-rep > li { grid-template-columns: minmax(0, 1fr) 34px 46px; gap: 0 6px; }
+.qv-rows.is-one { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); column-gap: 32px; }
+.qv-rows.is-one > li { grid-template-columns: minmax(0, 1fr) 40px 56px; }
+.qv-rows.is-one[data-moved] > li { grid-template-columns: minmax(0, 1fr) 40px 60px 56px; }
 .qv-mv { display: inline-flex; align-items: center; justify-content: end; gap: 2px; color: var(--label-3); font: var(--qv-micro); font-variant-numeric: tabular-nums; }
 .qv-mv .ui-g { width: 10px; height: 10px; font-size: 10px; }
 .qb-ans .qv-th { display: grid; flex: none; gap: 0 10px; padding-bottom: 4px; color: var(--label-3); font: var(--qv-micro); white-space: nowrap; }

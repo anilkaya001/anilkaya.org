@@ -58,7 +58,7 @@ export function reportsView(universe, { days = 5, when = null, sector = null, ti
   const { base, span, rows } = got, ahead = Array.isArray(universe.ahead) ? universe.ahead.map(dayOf) : [], slots = slotsOf(events), near = [];
   const slot = (x) => slotOf(universe, slots, x, base), timed = got.timeless ? "" : TIMED[time] || "", of = (sector ? " in " + sector : "") + timed;
   const row = (x) => [x.t, x.m === null ? null : Math.round(x.m), x.gone ? kept(x.c) : null, slot(x)], traded = rows.filter((x) => x.gone), due = rows.filter((x) => !x.gone);
-  const column = (d, names) => near.push({ d, n: names.length, rows: names.slice(0, VIEW.perDay).map(row) });
+  const most = span && span.from === span.to ? VIEW.rank : VIEW.perDay, column = (d, names) => near.push({ d, n: names.length, rows: names.slice(0, most).map(row) });
   if (due.length || !traded.length) for (let n = 0; n <= Math.min(span ? ahead.length : days, ahead.length); n++) {
     const d = n === 0 ? base : ahead[n - 1], names = due.filter((x) => x.n === n);
     if (d && (n > 0 || names.length) && (!span || (d >= span.from && d <= span.to))) column(d, names);
