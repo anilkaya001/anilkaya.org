@@ -1534,7 +1534,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 428 suites: 335 that need only Node (N), 82 that also
+`tests/suites/` registers 430 suites: 337 that need only Node (N), 82 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1622,11 +1622,12 @@ markets                   mastery                   math-browser              ma
 math-dealer               math-duplicates           math-flow                 math-format
 math-print                math-short                math-sigma                math-site
 math-time                 math-units                math-vol                  pipeline
-route-matrix              server-ai                 server-desk               server-desk-sc
-server-field              server-flowlab            server-identity           server-ingest
-server-kernel             server-log                server-macro              server-odds
-server-ops                server-oracle             server-pages              server-router
-server-rt                 server-voldesk            staging
+quiz-art                  quiz-render               route-matrix              server-ai
+server-desk               server-desk-sc            server-field              server-flowlab
+server-identity           server-ingest             server-kernel             server-log
+server-macro              server-odds               server-ops                server-oracle
+server-pages              server-router             server-rt                 server-voldesk
+staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):
