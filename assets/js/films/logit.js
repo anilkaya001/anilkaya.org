@@ -142,7 +142,7 @@
     at(s) { if (s.h === undefined) s.h = s.rows[s.q.me].h; s.v = mix(s.q.straight(s.h), s.q.at(s.h), s.bend); },
     figure: (s) => ({ text: pct(s.v, 1), tone: s.v > 1 || s.v < 0 ? "amber" : "ice" }),
     say(s) {
-      if (!s.held) return "Bent by the logistic curve, every promise stays between 0 and 100%.";
+      if (!s.held) return "The logistic curve bends every promise back between 0 and 100%.";
       return `At ${clock(s.h)}: logit ${pct(s.q.at(s.h), 1)}, probit ${pct(s.q.too(s.h), 1)}, straight line ${pct(s.q.straight(s.h))}.`;
     },
     note: (s) => "The probit curve never strays more than " + fixed(100 * s.q.apart, 1) + " points from it.",
@@ -173,7 +173,7 @@
     at(s) { if (s.b === undefined) s.b = s.q.logit.b * s.go; s.l = height(s.rows, s.b, s.q.logit.mid); },
     figure: (s) => ({ text: fixed(s.l, 1), tone: "ice" }),
     say: (s) => (s.held && s.q.top - s.l > 0.05 ? "Steepness " + fixed(s.b, 2) + " stands " + fixed(s.q.top - s.l, 1) + " below the top of the hill." : "Each beam is the chance the curve gave to what happened."),
-    note: (s) => "Their logs add up to the height of the hill. Its top, " + fixed(s.q.top, 1) + ", is the logit fit.",
+    note: (s) => "Their logs add up to the height of the hill. Its top, " + fixed(s.q.top, 1) + ", is the logit fit. Amber: what the curve least expected.",
     strip(s, box) {
       const top = box.y + box.h * 0.73, H = box.h * 0.27, lo = -N * Math.LN2 * 1.04;
       return { X: (b) => box.x + b / STEEP * box.w, Y: (l) => top + (s.q.top - l) / (s.q.top - lo) * H };

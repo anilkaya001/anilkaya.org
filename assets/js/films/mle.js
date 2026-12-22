@@ -67,7 +67,7 @@
     of: (x, y, s, box) => ({ m: G0 + (x - box.x) / box.w * (G1 - G0), w: 1 / (Math.max(0.03, (box.y + box.h - y) / box.h * TALL) * Math.sqrt(2 * Math.PI)) })
   });
 
-  const WIDE = 4.7, DEEP = 88, slim = (box) => box.w < box.h * 1.2;
+  const WIDE = 4.7, DEEP = 88, slim = (box) => box.w < box.h * 1.2, above = (box) => box.w < 360 || slim(box);
   function camera(s, box, wide, deep) {
     const near = s.near || 0, yaw = s.yaw * Math.PI / 180, pitch = s.pitch * Math.PI / 180, deepness = (1 - (s.turn || 0)) / 3.6, A = slim(box) ? 1 : mix(1.5, 2.2, near),
       B = slim(box) ? 1.05 : 0.95, Z = slim(box) ? mix(1.95, 2.3, near) : mix(1, 1.55, near);
@@ -142,13 +142,14 @@
     if (k <= 0) return;
     const line = (a, b) => { const q = c.put(...a), r = c.put(...b); p.hairline(q[0], q[1], r[0], r[1], { k: 0.3 * k }); };
     p.as("floor", { from: null }); line([-1, -1, 0], [1, -1, 0]); line([1, -1, 0], [1, 1, 0]);
-    for (const g of [500, 502, 504, 506]) {
+    const few = small(box) && room(s, box).w < 300;
+    for (const g of few ? [500, 504] : [500, 502, 504, 506]) {
       const u = c.U(g);
       if (u < -1.01 || u > 1.01) continue;
       const q = c.put(u, -1, 0);
-      p.label("m" + g, q[0] - 4, q[1] + (small(box) ? 4 : 7), (g === 502 ? "centre " : "") + g + " g", { align: "r", k });
+      p.label("m" + g, q[0] - 4, q[1] + (small(box) ? 4 : 7), (g === (few ? 504 : 502) ? "centre " : "") + g + " g", { align: "r", k });
     }
-    for (const w of [3, 4, 6]) { const q = c.put(1, c.V(w), 0); p.label("w" + w, q[0] + 7, q[1], (w === 3 ? "width " : "") + w + " g", { mid: true, k }); }
+    for (const w of few ? [3, 6] : [3, 4, 6]) { const q = c.put(1, c.V(w), 0); p.label("w" + w, q[0] + 7, q[1], (w === 3 ? "width " : "") + w + " g", { mid: true, k }); }
   }
   function find(c, x, y, s, d) {
     const o = [0, 0], cost = (u, v) => {
@@ -172,13 +173,13 @@
     return [c.M(at[0]), c.W(at[1])];
   }
   const room = (s, box) => {
-    const t = box.bare ? 1 : s.turn || 0;
-    return slim(box) ? { ...box, y: box.y + box.h * 0.17 * (1 - t), h: box.h * (0.83 + 0.17 * t) } : { ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) };
+    const t = box.bare ? 1 : s.turn || 0, side = small(box) && !(box.w >= 340 && slim(box)) ? 30 * (1 - t) : 0;
+    return above(box) ? { ...box, y: box.y + box.h * 0.17 * (1 - t), w: box.w - side, h: box.h * (0.83 + 0.17 * t) } : { ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) - side };
   };
   const view = (s, box) => camera(s, room(s, box), s.wide || WIDE, s.deep || DEEP);
   function inset(p, s, box, m, w, k = 1) {
     if (box.bare) return;
-    const q = slim(box) ? { x: box.x, y: box.y + 2, w: box.w * 0.42, h: box.h * 0.17 } : { x: box.x, y: box.y + box.h * 0.26, w: box.w * 0.23, h: box.h * 0.5 },
+    const q = above(box) ? { x: box.x, y: box.y + 2, w: box.w * 0.42, h: box.h * 0.17 } : { x: box.x, y: box.y + box.h * 0.26, w: box.w * 0.23, h: box.h * 0.5 },
       X = (g) => q.x + (g - G0) / (G1 - G0) * q.w, base = q.y + q.h, Y = (v) => base - Math.min(1.12, v / 0.17) * q.h, top = tall(m, m, w), o = { w: small(box) ? 0.45 : 0.6 };
     p.as("axis").hairline(q.x, base, q.x + q.w, base, { k: 0.3 * k });
     p.as("obs"); for (let i = 0; i < N; i++) { const h = tall(s.x[i], m, w); o.k = k * (0.1 + 0.4 * h / top); p.beam(X(s.x[i]), base, X(s.x[i]), Y(h), o); }
@@ -286,9 +287,12 @@
       if (s.climb.ok) return "Each step goes to the top of a parabola fitted underfoot.";
       return `${s.last ? `After ${s.last} ${s.last === 1 ? "step" : "steps"} the parabola` : "Here the parabola underfoot"} has no top. Newton needs a better start.`;
     },
-    note: (s) => {
-      const q = s.climb.path, g = (i) => fixed(q[i + 1].l - q[i].l, 1);
-      return !s.climb.ok ? "It only climbs where the hill curves down in every direction." : s.last > 2 ? "They gain " + g(0) + ", " + g(1) + " and " + g(2) + (s.last > 3 ? ", then almost nothing." : ".") : "From here the summit is almost in reach.";
+    note(s) {
+      const q = s.climb.path, gain = (i) => q[i + 1].l - q[i].l, g = (i) => fixed(gain(i), 1);
+      if (!s.climb.ok) return "It only climbs where the hill curves down in every direction.";
+      if (s.last < 3) return "From here the summit is almost in reach.";
+      const rest = q[s.last].l - q[3].l, end = s.last < 4 ? "." : rest < 0.1 ? ", then almost nothing." : `, then ${fixed(rest, 1)} more.`;
+      return gain(0) < 0 ? `The first overshoots and lands ${fixed(-gain(0), 1)} lower. The next two gain ${g(1)} and ${g(2)}${end}` : `They gain ${g(0)}, ${g(1)} and ${g(2)}${end}`;
     },
     draw(p, s, box) {
       const c = view(s, box), path = s.climb.path, li = Math.min(Math.floor(s.i), s.last), u = s.i - li, here = path[li], lift = (q, t) => q.l + 2 * q.gain * t - q.gain * t * t;
@@ -301,7 +305,7 @@
           const t = k / 26, [m, w] = between(q, t * on);
           pts.push(inside(m, w) ? c.spot(m, w, hill(s.d, m, w)) : [0, NaN]);
           const a = -0.3 + 1.7 * t, [am, aw] = between(q, a), z = c.z(lift(q, a));
-          arc.push(z < 0 || z > 1.25 || !inside(am, aw) ? [0, NaN] : c.put(c.U(am), c.V(aw), z));
+          arc.push(z < 0 || z > 1.1 || !inside(am, aw) ? [0, NaN] : c.put(c.U(am), c.V(aw), z));
         }
         p.as("way" + i, { from: null }).path(pts, { w: small(box) ? 1.2 : 1.7, k: on ? 0.8 : 0 });
         p.as("arc" + i, { from: null }).path(arc, { tone: "amber", w: small(box) ? 0.8 : 1, k: i === li && !s.held ? 0.66 : i < li ? 0.3 : 0 });
@@ -321,7 +325,7 @@
   };
 
   const theCut = {
-    id: "sure", kind: (s) => "95% interval for the centre, from " + s.n + " bags", hold: 11000,
+    id: "sure", kind: (s) => "Centre of " + s.n + " bags, 95% interval", hold: 11000,
     drive: { turn: [[300, 0], [2300, 1]], near: [[2000, 0], [3700, 1]], cut: [[3700, 0], [4700, 1]], more: [[5600, 0], [7200, 1], [8000, 1], [9600, 0]] },
     at(s) {
       if (s.n === undefined) s.n = N * 4 ** s.more;
@@ -359,7 +363,7 @@
       if (s.cut > 0) {
         const l = mix(xm, xl, s.cut), r = mix(xm, xh, s.cut);
         p.as("chord", { from: null }).beam(l, y, r, y, { w: small(box) ? 1.6 : 2.4, k: 0.95 }).beam(l, y, l, mix(y, base, s.cut), { w: 0.7, k: 0.34 }).beam(r, y, r, mix(y, base, s.cut), { w: 0.7, k: 0.34 });
-        const roomy = xh - xl > (small(box) ? 84 : 120), ly = roomy ? y + 12 : base - 26, out = roomy ? -9 : 9;
+        const roomy = xh - xl > (small(box) ? 98 : 120), ly = roomy ? y + 12 : base - 26, out = roomy ? -9 : 9;
         p.label("lo", l - out, ly, fixed(lo, 1), { align: roomy ? "l" : "r", fig: true, k: s.cut });
         p.label("hi", r + out, ly, fixed(hi, 1), { align: roomy ? "r" : "l", fig: true, k: s.cut });
         p.label("cut", xm, (a[1] + y) / 2, "1.92", { align: "c", mid: true, k: s.cut });

@@ -116,7 +116,7 @@
       if (s.other > 0.5) {
         const side = !small(box), x = c.X(LAW - 1) + (side ? 26 : 0);
         p.label("a", x, c.Y(q.a[LAW - 1]) - (side ? 0 : 14), "region A", { align: side ? "l" : "r", mid: side, up: !side, hot: true });
-        p.label("b", x, c.Y(q.b[LAW - 1] + up) + (side ? 0 : 12), "region B", { align: side ? "l" : "r", mid: side });
+        p.label("b", x - (side ? 0 : 26), c.Y(q.b[LAW - 1] + up) + (side ? 0 : 12), "region B", { align: side ? "l" : "r", mid: side });
       }
       p.me(c.X(s.walk), c.Y(mix(at(me, s.walk), at(q.a, s.walk), s.join)));
     },
@@ -237,8 +237,8 @@
 
   const thePlacebo = {
     id: "placebo", kind: (s) => (s.d === LAW ? "The true date" : "A false date, before quarter " + (s.d + 1)), hold: 10500,
-    drive: { go: [[1000, 1], [1900, 1], [2200, 2], [3000, 2], [3300, 3], [4100, 3], [4400, 4], [5200, 4], [5500, 5], [6500, 5], [7200, 6]] },
-    at(s) { if (s.when === undefined) s.when = s.go; s.d = Math.round(clamp(s.when, 1, LAW)); s.e = s.q.dates[s.d]; },
+    drive: { go: [[1000, 1], [1900, 1], [2200, 2], [3000, 2], [3300, 3], [4100, 3], [4400, 4], [5200, 4], [5500, 5], [6500, 5], [7200, 6]], pour: [[0, 1], [6500, 1], [6800, 0], [7500, 0], [8900, 1]] },
+    at(s) { if (s.when === undefined) s.when = s.go; else s.pour = 1; s.d = Math.round(clamp(s.when, 1, LAW)); s.e = s.q.dates[s.d]; },
     figure: (s) => ({ text: signed(s.e.est, 1), tone: s.e.lo > 0 ? "up" : s.e.hi < 0 ? "down" : "" }),
     say: (s) => (s.d === LAW ? "Only at the true date does the gap open." : s.e.lo <= 0 && s.e.hi >= 0 ? "Pretend the law came here, and nothing is found." : "Pretend the law came here, and something is found."),
     note: (s) => "95% interval " + fixed(s.e.lo, 1) + " to " + fixed(s.e.hi, 1) + (s.d === LAW ? ". A shock to region A alone that day would look the same." : ". Only the six quarters before the law are used."),
@@ -249,15 +249,19 @@
       const xs = (u) => (c.X(u - 1) + c.X(u)) / 2, x = xs(s.when);
       law(p, box, x, 1, d === LAW ? "the law" : "no law here", {});
       p.as("ghost").hairline(box.x, c.D(0), box.x + box.w, c.D(0), { tone: "ice", k: 0.3 });
-      const x0 = c.X(-0.3), xe = c.X(end - 0.7), h = c.D(s.e.est), tone = s.e.lo > 0 ? "up" : "white";
+      const x0 = c.X(-0.3), xe = c.X(end - 0.7), h = c.D(s.e.est), tone = s.e.lo > 0 ? "up" : "white", even = ease(s.pour), level = (t) => mix(c.D(v(t)), h, even);
       p.as("before", { from: null }).beam(x0, c.D(0), xs(d), c.D(0), { w: small(box) ? 1.4 : 2, tone: "ice", k: 0.7 });
       p.as("effect");
       const gap = c.gap, n = Math.floor((xe - xs(d)) / gap);
       for (let i = 1; i <= n; i++) {
         const px = xs(d) + i * gap;
-        p.mark(px, c.D(0), px, h, (small(box) ? 0.55 : 0.75) * p.z, 0.08 + 0.2 * Math.min(1, Math.abs(s.e.est) / 3), 0.01 + 0.03 * Math.min(1, Math.abs(s.e.est) / 3), 0, tone === "up" ? 2 : 0, 0);
+        p.mark(px, c.D(0), px, level(Math.min(end - 1, Math.floor((px - box.x) / box.w * T))), (small(box) ? 0.55 : 0.75) * p.z, 0.08 + 0.2 * Math.min(1, Math.abs(s.e.est) / 3), 0.01 + 0.03 * Math.min(1, Math.abs(s.e.est) / 3), 0, tone === "up" ? 2 : 0, 0);
       }
-      p.as("after", { from: null }).beam(xs(d), h, xe, h, { w: small(box) ? 1.4 : 2, tone, k: 0.85 });
+      p.as("after", { from: null });
+      for (let t = 0; t < T; t++) {
+        const one = even === 1, on = one ? t === d : t >= d && t < end;
+        p.beam(Math.max(xs(d), c.X(t - 0.5)), level(t), one ? xe : Math.min(xe, c.X(t + 0.5)), level(t), { w: small(box) ? 1.4 : 2, tone, k: on ? 0.85 : 0 });
+      }
       p.as("dotA");
       for (let t = 0; t < T; t++) p.point(c.X(t), c.D(v(t)), { r: c.r, k: t < LAW ? 0.6 : mix(0.1, 0.6, lit), tone: t >= d && t < end && tone === "up" ? "up" : "white" });
       p.me((xs(d) + xe) / 2, h);
