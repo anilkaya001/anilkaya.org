@@ -779,7 +779,14 @@ for (const [title, transforms, expected] of planted) {
     const zero = m.reduceBreakdown(body([row({ value: "0" }), row({ value: "-5" })]));
     t("no-positive-is-empty", zero.ok === false && zero.reason === "empty");
     t("none-is-empty", m.reduceBreakdown(body([])).reason === "empty" && m.reduceBreakdown({ data: { general: [] } }).reason === "empty");
-    t("group-drift-named", m.reduceBreakdown(body([row({ rev_group: "geography" }), whole()])).reason === "type:rev_group");
+    const byAxis = m.reduceBreakdown(body([row({ rev_group: "geography", axis: ["StatementGeographicalAxis"], members: ["Europe"] }), row({ rev_group: null, axis: ["srt:StatementGeographicalAxis"], members: ["Asia"], value: "300" })]));
+    t("group-from-axis", byAxis.ok === true && byAxis.groups.length === 1 && byAxis.groups[0].g === "locations" && byAxis.groups[0].total === 1500);
+    const units = m.reduceBreakdown(body([row({ rev_group: "segment", axis: ["StatementBusinessSegmentsAxis"], members: ["Cloud"] })]));
+    t("segments-from-axis", units.ok === true && units.groups[0].g === "segments");
+    t("sent-group-first", m.reduceBreakdown(body([row({ rev_group: "locations" })])).groups[0].g === "locations");
+    t("group-drift-named", m.reduceBreakdown(body([row({ rev_group: "geography", axis: ["LegalEntityAxis"] }), whole()])).reason === "type:rev_group=geography");
+    t("group-absent-named", m.reduceBreakdown(body([row({ rev_group: null, axis: [] })])).reason === "type:rev_group=none");
+    t("group-not-repeated", m.reduceBreakdown(body([row({ rev_group: "<b>Acme</b>", axis: "x" })])).reason === "type:rev_group=string" && m.reduceBreakdown(body([row({ rev_group: 7, axis: [3, null] })])).reason === "type:rev_group=number");
     t("date-drift-named", m.reduceBreakdown(body([row({ report_date: "Q2 2026" })])).reason === "type:report_date");
     t("value-drift-named", m.reduceBreakdown(body([row({ value: "n/a" })])).reason === "type:value");
     t("members-drift-named", m.reduceBreakdown(body([row({ members: "Widgets" })])).reason === "type:members" && m.reduceBreakdown(body([row({ members: [7] })])).reason === "type:members");
@@ -790,7 +797,10 @@ for (const [title, transforms, expected] of planted) {
   same(breakdownBattery(await import("../shared/flows-dossier-vendor.js")), [], "the breakdown reducer reads segments, calls a name with totals only empty (the feed documents members as optional and sends rows without them), and names the field that drifted");
   for (const [title, transforms, expected] of [
     ["a breakdown that calls totals-only rows unshaped", [["    if (read.some((r) => !r.member && !r.whole)) return fail(\"type:members\");\n    return fail(\"empty\");", "    return fail(\"unshaped\");"]], "totals-only-is-empty"],
-    ["a breakdown that forgives an unknown group", [["[\"rev_group\", (r) => !r.group], ", ""]], "group-drift-named"],
+    ["a breakdown that forgives an unknown group", [["[\"rev_group\", (r) => !r.group, (r) => \"=\" + r.sent], ", ""]], "group-drift-named"],
+    ["a breakdown that knows only the groups the document lists", [["BREAKDOWN_GROUPS) || axis,", "BREAKDOWN_GROUPS),"]], "group-from-axis"],
+    ["a breakdown that takes the axis over the group it was sent", [["pick(r.rev_group, BREAKDOWN_GROUPS) || axis,", "axis || pick(r.rev_group, BREAKDOWN_GROUPS),"]], "sent-group-first"],
+    ["a breakdown that repeats whatever text it was sent", [[" && /^[A-Za-z][A-Za-z _-]{0,23}$/.test(v.trim())", ""]], "group-not-repeated"],
     ["a breakdown that forgives members of the wrong type", [["    if (read.some((r) => !r.member && !r.whole)) return fail(\"type:members\");\n", ""]], "members-drift-named"],
     ["a breakdown that forgives a value that is not a number", [[", [\"value\", (r) => r.value === null]]", "]"]], "value-drift-named"],
   ]) {
@@ -866,13 +876,13 @@ for (const [title, transforms, expected] of planted) {
   same(run.reasons, {}, "and no reason is recorded for them");
   ok(run.sections.get("SYX101").dx.parts.breakdown.x.reason === "empty" && run.sections.get("SYX101").vx.parts.dividends.x.ok === true, "the empty breakdown is stored, so the name is not asked again every night");
   const drift = await runExtras({
-    uw: feed((p) => (/fundamental-breakdown$/.test(p) ? body([row({ rev_group: "geography" })]) : { data: [] })),
+    uw: feed((p) => (/fundamental-breakdown$/.test(p) ? body([row({ rev_group: "geography", axis: [] })]) : { data: [] })),
     names: ["SYX101"], sessionDate: TODAY, now: NOW, only: ["breakdown"], log: (l) => lines.push(l),
   });
-  same(drift.reasons, { breakdown: { "type:rev_group": 1 } }, "a real drift is still counted, by name");
-  ok(lines.some((l) => /not read, by reducer reason: breakdown type:rev_group 1/.test(l)), "and the leg's own line prints it");
+  same(drift.reasons, { breakdown: { "type:rev_group=geography": 1 } }, "a real drift is still counted, by the word the feed sent");
+  ok(lines.some((l) => /not read, by reducer reason: breakdown type:rev_group=geography 1/.test(l)), "and the leg's own line prints it");
   const mute = await loadMutated("scripts/flows-legs/extras.mjs", [["  const reasons = reasonTally(rows);\n", "  const reasons = {};\n"]], { salt: checks });
-  const muted = await mute.runExtras({ uw: feed(() => body([row({ rev_group: "geography" })])), names: ["SYX101"], sessionDate: TODAY, now: NOW, only: ["breakdown"] });
+  const muted = await mute.runExtras({ uw: feed(() => body([row({ rev_group: "geography", axis: [] })])), names: ["SYX101"], sessionDate: TODAY, now: NOW, only: ["breakdown"] });
   ok(Object.keys(muted.reasons).length === 0, "PLANTED WRONG BUILD, a leg that drops the reducers' reasons: it records none, which the real leg does not");
 }
 

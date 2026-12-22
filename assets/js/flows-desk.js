@@ -186,13 +186,14 @@
   if (!UI) return;
   const Q = window.FlowsQuant || null;
   const { h, s, F, glyph, DASH, MINUS } = UI;
-  const C = UI.chart;
+  const C = UI.chart, DS = UI.deskScene || null, PS = UI.payoffScene || null;
 
   const $ = (id) => document.getElementById(id);
   const entry = $("deskEntry"), input = $("deskInput"), list = $("deskList"), allBox = $("deskAll");
   const refreshBtn = $("deskRefresh"), clearBtn = $("deskClear"), statusEl = $("deskStatus"), foot = $("deskFoot");
   const grid = $("dkGrid"), filters = $("dkFilters");
   if (!entry || !input || !list || !grid) return;
+  if (!DS || !C) { statusEl.textContent = "A part of this page did not load. Reload it to try again."; statusEl.classList.remove("visually-hidden"); return; }
   const T = (k, o) => { const n = document.querySelector('#dkCopy [data-k="' + k + '"]'); const t = n ? n.textContent.replace(/\s+/g, " ").trim() : ""; return o ? t.replace(/\{(\w+)\}/g, (m, x) => (x in o ? o[x] : m)) : t; };
 
   const MAX_SYMBOLS = 20;
@@ -214,17 +215,20 @@
   let statusOwned = true;
   let buyingPower = null, bpBad = false;
   let side = "both", rank = "annualized", tenor = 0, axis = 0, surfaceSymbol = null;
+  const LIMIT = Object.freeze([0.3, 0.7]), limit = LIMIT.slice();
+  let anyRisk = false, ownRisk = false, picked = null, opened = null;
   const say = (text) => { statusEl.textContent = text; statusEl.classList.remove("visually-hidden"); statusOwned = false; };
 
   const fmt2 = (v) => { const n = isNum(v); return n === null ? DASH : n.toFixed(2); };
   const minusOf = (n, magnitude) => (n < 0 && Number(magnitude) !== 0 ? MINUS : "");
   const fmtMoney = (v) => { const n = isNum(v); if (n === null) return DASH; const a = Math.round(Math.abs(n)); return minusOf(n, a) + "$" + a.toLocaleString("en-US"); };
   const fmtPct = (v, d = 1) => { const n = isNum(v); if (n === null) return DASH; const a = (Math.abs(n) * 100).toFixed(d); return minusOf(n, a) + a + "%"; };
+  const annText = (v) => { const n = isNum(v); return n === null ? DASH : n > 999.99 ? "> 99,999%" : F.pct(n, 0).replace(/\B(?=(\d{3})+(?!\d))/g, ","); };
   const fmtSd = (v) => { const n = isNum(v); if (n === null) return DASH; const a = Math.abs(n).toFixed(2); return minusOf(n, a) + a + " SD"; };
   const fmtInt = (v) => { const n = isNum(v); return n === null ? DASH : Math.round(n).toLocaleString("en-US"); };
   const kf = (K) => String(+(+K).toFixed(2));
   const sg = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "");
-  const usd = (v) => (isNum(v) === null ? DASH : sg(Math.round(v)) + "$" + Math.abs(Math.round(v)).toLocaleString("en-US"));
+  const usd = (v) => (isNum(v) === null ? DASH : (Math.round(Math.abs(v)) === 0 ? "" : sg(v)) + "$" + Math.round(Math.abs(v)).toLocaleString("en-US"));
   const fmtAge = (sec) => { const n = isNum(sec); if (n === null) return ""; if (n < 45) return "just now"; if (n < 5400) return Math.round(n / 60) + "m ago"; return Math.round(n / 3600) + "h ago"; };
   const ageOf = (p) => { if (!p) return null; const b = isNum(p.__age); if (b === null) return null; const at = isNum(p.__at); return at === null ? b : b + Math.max(0, (Date.now() - at) / 1000); };
 
@@ -250,6 +254,10 @@
       if (r && ranksFor().some(([k]) => k === r)) rank = r;
       const tk = TENOR_KEYS.indexOf(q.get("tenor"));
       if (tk >= 0) tenor = tk;
+      const rk = DS.parseRisk(q.get("risk"));
+      ownRisk = Boolean(rk);
+      if (rk && rk.any) anyRisk = true;
+      else if (rk) { axis = rk.axis; limit[axis] = rk.at; }
       buyingPower = parseBuyingPower(q.get("bp"));
       if (rank === "collectible" && buyingPower === null) rank = "annualized";
       const sf = String(q.get("surface") || "").trim().toUpperCase();
@@ -266,9 +274,11 @@
       url.searchParams.set("strategy", side);
       url.searchParams.set("rank", rank);
       if (tenor !== 0) url.searchParams.set("tenor", TENOR_KEYS[tenor]); else url.searchParams.delete("tenor");
+      if (!anyRisk && axis === 0 && (!ownRisk || limit[0] === LIMIT[0])) url.searchParams.delete("risk"); else url.searchParams.set("risk", DS.riskWord(anyRisk, axis, limit[axis]));
       if (buyingPower !== null) url.searchParams.set("bp", String(buyingPower)); else url.searchParams.delete("bp");
       if (surfaceSymbol !== null && book.has(surfaceSymbol)) url.searchParams.set("surface", surfaceSymbol); else url.searchParams.delete("surface");
       history.replaceState(null, "", url);
+      document.cookie = "fx_desk=" + (syms.length ? encodeURIComponent(syms.slice(0, 5).join(",")) + "; Max-Age=31536000" : "; Max-Age=0") + "; Path=/flows; SameSite=Lax";
     } catch { return; }
   }
 
@@ -293,6 +303,14 @@
   }
 
   const selectedSymbols = () => [...book.entries()].filter(([, e]) => e.selected).map(([k]) => k);
+  const waiting = () => inflight > 0 || [...book.values()].some((e) => e.selected && (e.state === "idle" || e.state === "loading"));
+  const failures = () => selectedSymbols().filter((k) => (book.get(k) || {}).state === "error");
+  const silence = (what) => {
+    if (!book.size) return { state: "quiet", word: "Add a symbol to begin", reason: T(emptyKey()) };
+    if (waiting() && !mods.empty) return { state: "pending", reason: what };
+    const lost = failures();
+    return lost.length && !view.rows.length ? { state: "unavailable", reason: T("say-fail", { who: lost.join(", "), why: book.get(lost[0]).error }) } : { state: "quiet", reason: mods.empty || T(emptyKey()) };
+  };
   const emptyKey = () => (view.rows.length ? "e-win" : book.size ? (selectedSymbols().length ? "e-none" : "e-sel") : "e-add");
   const colorOf = (sym) => SERIES[[...book.keys()].indexOf(sym) % SERIES.length];
 
@@ -344,10 +362,10 @@
   function messageFor(status, body) {
     const code = body && body.error && body.error.code;
     if (code === "chain_empty" || status === 404) return "no listed options";
-    if (code === "chain_rate_limited" || status === 429) return "rate limited — try again shortly";
+    if (code === "chain_rate_limited" || status === 429) return "too many reads just now, try again shortly";
     if (code === "chain_unconfigured") return "live lookup not configured";
     if (code === "chain_no_spot") return "no usable price";
-    if (status >= 500) return "data provider unavailable";
+    if (status >= 500) return "the feed did not answer";
     if (status === 400) return "not a valid symbol";
     return "failed (" + status + ")";
   }
@@ -415,10 +433,10 @@
       : { family: "short-put", legs: [{ type: "P", K: r.strike, side: -1, qty: 1 }] };
   }
 
-  function priceStruct(r, fit, struct) {
+  function priceStruct(r, fit, struct, whole) {
     const c = r.__ctx;
     const setup = Q.labSetup({ asOfMs: c.asOfMs, spot: c.spot, facts: c.facts, state: c.eng ? c.eng.state : null, pLaw: c.eng ? c.eng.pLaw : null, event: c.eng ? c.eng.event : null, stale: c.eng ? c.eng.stale : false, crossesEarnings: r.crossesEarnings, books: [{ fit, rows: [c.row] }], lawCache: c.laws });
-    return { setup, eng: Q.priceStructure(setup, { family: struct.family, fam: struct.fam, expiry: r.expiry, legs: struct.legs, basis: "natural" }) };
+    return { setup, eng: Q.priceStructure(setup, { family: struct.family, fam: struct.fam, expiry: r.expiry, legs: struct.legs, basis: "natural" }, whole ? { detail: true, curves: true } : undefined) };
   }
 
   function winHalf(r, struct) {
@@ -487,6 +505,7 @@
         while (queue.length) {
           const next = queue.shift();
           inflight++;
+          paintLead();
           updateStatus();
           try { await fetchOne(next, opts); } finally { inflight--; }
           if (!inflight) render();
@@ -569,18 +588,19 @@
   const inTenor = (r) => { const t = TENORS[tenor]; return r.days >= t[1] && r.days <= t[2]; };
 
   const mods = {};
-  const TAB_KEYS = ["frontier", "lines", "smile", "plan"];
+  const TAB_KEYS = ["frontier", "smile"];
   const tabs = Object.fromEntries(TAB_KEYS.map((k) => [k, $("dkT-" + k)]));
   const panels = Object.fromEntries(TAB_KEYS.map((k) => [k, $("dkP-" + k)]));
   const NARROW = window.matchMedia("(max-width: 899.98px)");
   let curTab = "frontier";
 
-  const tabAllowed = (k) => (k === "smile" ? !!mods.smileCard && !mods.smileCard.hidden : k === "plan" ? NARROW.matches : k === "lines" ? book.size > 0 : true);
+  const tabAllowed = (k) => (k === "smile" ? !!mods.smileCard && !mods.smileCard.hidden : true);
 
   function showTab(key, focus, quiet) {
     const k = tabAllowed(key) ? key : "frontier";
     curTab = k;
     grid.dataset.view = k;
+    $("dkTabs").hidden = !tabAllowed("smile");
     for (const x of TAB_KEYS) {
       const on = x === k;
       tabs[x].hidden = !tabAllowed(x);
@@ -589,30 +609,13 @@
       panels[x].inert = !on;
     }
     if (focus) tabs[k].focus();
-    if (!quiet) { try { const url = new URL(location.href); url.hash = "view=" + k; history.replaceState(null, "", url); } catch { return; } }
+    if (k === "smile" && mods.smileChart) mods.smileChart.redraw(true);
+    if (!quiet) { try { const url = new URL(location.href); url.hash = k === "frontier" ? "" : "view=" + k; history.replaceState(null, "", url); } catch { return; } }
   }
 
   const viewFromHash = () => { const m = /view=([a-z]+)/.exec(location.hash); return m && TAB_KEYS.includes(m[1]) ? m[1] : "frontier"; };
 
-  const PHONE = window.matchMedia("(max-width: 639.98px)");
-  const filterDlg = $("dkFilterDlg"), filterBtn = $("dkFilterBtn"), filterSlot = $("dkFilterSlot");
-  function placeFilters() {
-    const to = PHONE.matches && filterSlot ? filterSlot : filters;
-    if (mods.sideSeg) to.prepend(mods.sideCap, mods.sideSeg, mods.tenorCap, mods.tenorSeg);
-    if (mods.terms) to.append(mods.terms);
-  }
-  PHONE.addEventListener("change", placeFilters);
-  if (filterBtn && filterDlg) {
-    filterBtn.addEventListener("click", () => filterDlg.showModal());
-    $("dkFilterDone").addEventListener("click", () => filterDlg.close());
-    filterDlg.addEventListener("close", () => filterBtn.focus());
-  }
-
-  function placeSizing() {
-    if (mods.sizing) (NARROW.matches ? panels.plan : panels.frontier).append(mods.sizing);
-  }
-
-  TAB_KEYS.forEach((k, i) => {
+  TAB_KEYS.forEach((k) => {
     tabs[k].addEventListener("click", () => showTab(k, false));
     tabs[k].addEventListener("keydown", (ev) => {
       const open = TAB_KEYS.filter((x) => tabAllowed(x));
@@ -623,53 +626,61 @@
       showTab(open[(to + open.length) % open.length], true);
     });
   });
-  NARROW.addEventListener("change", () => { placeSizing(); showTab(curTab, false, true); drawScatter(); });
+  NARROW.addEventListener("change", () => { showTab(curTab, false, true); render(); });
   addEventListener("hashchange", () => showTab(viewFromHash(), false, true));
   if (window.ResizeObserver) {
-    let last = 0;
-    new ResizeObserver(() => { const hh = grid.clientHeight; if (hh !== last) { last = hh; if (mods.chart) drawScatter(true); if (mods.linesCard) fitLines(); } }).observe(grid);
+    let last = "";
+    const seen = new ResizeObserver(() => { const now = [mods.scatter, $("dkLinesM"), mods.pay].map((n) => (n ? n.clientWidth + "x" + n.clientHeight : "")).join("|"); if (now === last) return; last = now; if (mods.chart) drawScatter(true); if (mods.list) fitLines(); fitPlan(); drawPay(); });
+    for (const id of ["dkScatter", "dkLinesM", "dkPay"]) seen.observe($(id));
   }
 
+  const slot = (id) => $(id).querySelector(".dk-right");
   function ensureModules() {
     if (mods.scatter) return;
     mods.sideSeg = UI.segmented("Sell", [{ label: "Puts", title: "Cash-secured put" }, { label: "Calls", title: "Covered call: 100 shares bought at the spot price" }, { label: "Both", title: "Cash-secured puts and covered calls" }, { label: "Short calls", title: "Calls sold, uncovered unless Shares held" }], (i) => setSide(SIDES[i]), SIDES.indexOf(side));
     mods.sideSeg.id = "deskStrategy";
     mods.tenorSeg = UI.segmented("Days to expiry", TENORS.map(([l]) => ({ label: l })), (i) => { tenor = i; writeURL(); render(); }, tenor);
     mods.tenorSeg.id = "dkTenor";
-    mods.sideCap = h("span", { class: "tl-lbl dk-cap", "aria-hidden": "true" }, "Sell");
-    mods.tenorCap = h("span", { class: "tl-lbl dk-cap", "aria-hidden": "true" }, "Expiry");
-    placeFilters();
-    mods.axisSeg = UI.segmented("Risk axis", [{ label: "Net delta" }, { label: WIN_Q }], (i) => { axis = i; drawScatter(); }, axis);
-    mods.scatter = h("div", { class: "dk-scatter", id: "dkScatter" });
-    mods.legend = h("div", { class: "tl-legend" });
-    mods.scLoad = h("div", { id: "dkScLoad", class: "dk-scload" });
-    const frontier = UI.moduleCard({ id: "dkFrontierM", title: "Frontier", span: 8, index: 0, seg: mods.axisSeg, info: frontierInfo, body: [mods.scLoad, mods.scatter, mods.legend] });
+    mods.sideCap = h("span", { class: "dk-cap", "aria-hidden": "true" }, "Sell");
+    mods.tenorCap = h("span", { class: "dk-cap", "aria-hidden": "true" }, "Expiry");
+    filters.append(mods.sideCap, mods.sideSeg, mods.tenorCap, mods.tenorSeg);
+    mods.axisSeg = UI.segmented("Risk axis", [{ label: "Net delta" }, { label: WIN_Q }], (i) => { axis = i; writeURL(); render(); }, axis);
+    mods.scatter = $("dkScatter");
+    mods.rail = $("dkRail");
+    mods.legend = $("dkLegend");
+    mods.scLoad = $("dkScLoad");
+    slot("dkFrontierM").append(mods.axisSeg, UI.infoButton("frontier", frontierInfo));
+    mods.limit = h("div", { class: "dk-risk", id: "dkRisk", role: "slider", tabindex: "0", "aria-label": "Risk you accept", hidden: true });
+    mods.rail.append(mods.limit);
+    wireRisk();
+    mods.pay = $("dkPay");
+    mods.lab = h("a", { class: "ui-more", id: "dkLab", hidden: true }, "Open in Strategy");
+    mods.every = UI.infoButton("this line", () => (view.pick ? infoFor(view.pick.r) : { title: "The line", lead: T(emptyKey()) }));
+    slot("dkReadM").append(mods.lab, mods.every);
     mods.bp = h("input", { id: "deskBP", name: "bp", type: "text", inputmode: "numeric", autocomplete: "off", spellcheck: "false", placeholder: "25,000", "aria-label": "Buying power in dollars" });
-    mods.bpClear = h("button", { type: "button", class: "dk-pill", id: "deskBPClear", hidden: true }, "Clear");
+    mods.bpClear = h("button", { type: "button", class: "ui-more", id: "deskBPClear", hidden: true }, "Clear");
     mods.plan = h("div", { class: "dk-plan", id: "deskPlan", hidden: true });
-    const sizing = UI.moduleCard({ id: "dkSizingM", title: "Sizing", span: 4, index: 1, info: () => ({ title: "Buying power", lead: T("bp") }), body: h("div", { class: "dk-size" },
+    slot("dkSizingM").append(UI.infoButton("sizing", () => ({ title: "Buying power", lead: T("bp") })));
+    $("dkSizingM").querySelector(".dk-size").append(
       h("label", { class: "dk-bp" }, h("span", { class: "dk-bp-l" }, "Buying power"), h("span", { class: "dk-bp-f" }, h("span", { "aria-hidden": "true" }, "$"), mods.bp, mods.bpClear)),
-      h("div", { class: "dk-size-r" }, mods.plan, mods.best = h("div", { class: "dk-best" }))) });
+      h("div", { class: "dk-size-r" }, mods.plan, mods.best = h("div", { class: "dk-best" })));
     mods.rankSel = h("select", { id: "deskRank", class: "dk-select", "aria-label": "Rank by" });
     syncRanks();
-    mods.list = h("div", { class: "dk-list", id: "dkList", role: "list", "aria-label": "Sellable lines" });
-    mods.rep = h("div", { class: "dk-rep", id: "dkReport", role: "note", "aria-label": T("rp-label"), hidden: true });
-    mods.more = h("button", { type: "button", class: "dk-pill dk-all-btn", id: "dkShowAll", hidden: true, "aria-haspopup": "dialog", onclick: openAll });
-    const lines = UI.moduleCard({ id: "dkLinesM", title: "Lines", span: 12, index: 2, info: linesInfo, body: [mods.rep, mods.list] });
-    lines.querySelector(".ui-mod-h").insertBefore(h("span", { class: "dk-rank" }, UI.calibTag(undefined, { deadlineMs: 45000 }), mods.rankSel, mods.more), lines.querySelector(".ui-mod-h .ui-info"));
-    if (UI.exportMenu) lines.querySelector(".ui-mod-h").insertBefore(UI.exportMenu({ name: "flows-desk-frontier", csv: exportSpec, svg: () => mods.scatter.querySelector("svg") }), lines.querySelector(".ui-mod-h .ui-info"));
+    mods.list = $("dkList");
+    mods.next = h("div", { class: "dk-list dk-next", id: "dkNext", role: "list", "aria-label": "The next lines past the risk accepted", hidden: true });
+    mods.list.after(mods.next);
+    mods.rep = $("dkReport");
+    mods.rep.setAttribute("aria-label", T("rp-label"));
+    mods.more = h("button", { type: "button", class: "ui-more dk-all-btn", id: "dkShowAll", hidden: true, "aria-haspopup": "dialog", onclick: openAll });
+    slot("dkLinesM").append(UI.calibTag(undefined, { deadlineMs: 45000 }), mods.rankSel, mods.more, ...(UI.exportMenu ? [UI.exportMenu({ name: "flows-desk-frontier", csv: exportSpec, svg: () => mods.scatter.querySelector("svg") })] : []), UI.infoButton("lines", linesInfo));
     mods.smileSel = h("select", { id: "deskSurfaceSymbol", class: "dk-select", "aria-label": "Smile for symbol" });
     mods.smileSel.addEventListener("change", () => { surfaceSymbol = mods.smileSel.value || null; writeURL(); if (mods.smileChart) mods.smileChart.redraw(true); });
-    mods.smile = h("div", { class: "dk-smile", id: "dkSmile" });
-    mods.smileCard = UI.moduleCard({ id: "deskSurface", title: "Smile", span: 12, index: 3, info: smileInfo, body: [mods.smile, h("div", { class: "tl-legend" }, UI.legend([["--g-long", "", "Above ATM"], ["--g-short", "", "Below ATM, hatched"], ["--label-3", "ring", "No ATM level"], ["--label-2", "ln", "Untraded, dashed"]]))] });
-    mods.smileCard.querySelector(".ui-mod-h").insertBefore(mods.smileSel, mods.smileCard.querySelector(".ui-mod-h .ui-info"));
-    mods.smileCard.hidden = true;
-    mods.linesCard = lines;
-    mods.sizing = sizing;
-    panels.frontier.append(frontier);
-    panels.lines.append(lines);
-    panels.smile.append(mods.smileCard);
-    placeSizing();
+    mods.smile = $("dkSmile");
+    mods.smileCard = $("deskSurface");
+    slot("deskSurface").append(mods.smileSel, UI.infoButton("smile", smileInfo));
+    $("dkSmileKey").append(UI.legend([["--g-long", "", "Above ATM"], ["--g-short", "", "Below ATM, hatched"], ["--label-3", "ring", "No ATM level"], ["--label-2", "ln", "Untraded, dashed"]]), h("span", { class: "dk-key-t" }, "⚠ A report falls inside"));
+    mods.linesCard = $("dkLinesM");
+    mods.sizing = $("dkSizingM");
     mods.chart = C.mount(mods.scatter, (host, w, animate) => drawScatterInto(host, w, animate));
     mods.smileChart = C.mount(mods.smile, (host, w) => drawSurfaceInto(host, w));
     wireBP();
@@ -713,14 +724,58 @@
     return { name: "flows-desk-lines", source: "anilkaya.org Flows desk, own model outputs", asOf: days.length === 1 ? days[0] : null, rows, cols: EXPORT_COLS };
   };
 
-  let view = { rows: [], shown: [] };
+  let view = { rows: [], all: [], shown: [], pick: null };
+  const riskX = (r) => { const dc = calls(); return dc ? dc.risk(r, axis) : axis === 0 ? netOf(r) : popQ(r); };
+  const yieldOf = (r) => { const dc = calls(); return dc ? dc.yieldOf(r) : isNum(r.yieldOnCollateral); };
+  const limitNow = () => ({ any: anyRisk, axis, at: limit[axis] });
+  const inRisk = (r) => DS.within(riskX(r), limitNow());
+  const keyOf = (r) => side + "|" + r.strategy + "|" + r.symbol;
+  const bare = (v) => F.px(v, 2).replace("0.", ".");
+  const limitText = () => (axis === 0 ? bare(limit[0]) : F.pct(limit[1], 0));
+  const limitSaid = () => (anyRisk ? "any risk" : axis === 0 ? limitText() + " delta or less" : "a " + limitText() + " chance or more");
+
+  function bestLine(rows) {
+    if (side === "sc") { const dc = calls(); return dc ? dc.best(rows) : null; }
+    let best = null;
+    for (const r of rows) { const z = r.__sizing; if (z && z.affordable && z.timeValueC > 0 && (!best || betterDeployment(z, best.__sizing))) best = r; }
+    return best;
+  }
+
+  function choose(v) {
+    const kept = picked && v.all.find((r) => keyOf(r) === picked);
+    if (kept) return { r: kept, how: "pick" };
+    const best = buyingPower === null ? null : bestLine(v.shown);
+    if (best) return { r: best, how: "cash" };
+    const first = v.shown.find((r) => riskX(r) !== null && yieldOf(r) !== null);
+    return first ? { r: first, how: "rank" } : null;
+  }
+
+  function pickLine(r) {
+    const k = keyOf(r);
+    picked = picked === k ? null : k;
+    view.pick = choose(view);
+    markPick();
+    paintLead();
+    paintRead();
+    renderPlan(view.shown);
+    drawScatter(true);
+  }
+
+  function markPick() {
+    const at = view.pick ? keyOf(view.pick.r) : null;
+    for (const n of [...mods.list.querySelectorAll(".dk-row"), ...mods.next.querySelectorAll(".dk-row")]) { const on = n.dataset.key === at; n.toggleAttribute("data-on", on); if (on) n.setAttribute("aria-current", "true"); else n.removeAttribute("aria-current"); }
+  }
+
   function render() {
     const chosen = selectedSymbols();
     const priceable = chosen.filter((s0) => (book.get(s0) || {}).state === "ok");
     const v = rowsNow();
     view = v;
     ensureModules();
-    v.shown = v.rows.filter(inTenor);
+    v.all = v.rows.filter(inTenor);
+    if (!ownRisk) limit[axis] = DS.reach(v.all.map(riskX), axis, LIMIT[axis]);
+    v.shown = v.all.filter(inRisk);
+    v.pick = choose(v);
     foot.textContent = footText(v, chosen);
     if (window.FlowsUI.deskCalls) window.FlowsUI.deskCalls.sync(side);
     renderPlan(v.shown);
@@ -730,13 +785,155 @@
     else if (!v.rows.length && priceable.length && v.screened > 0) {
       const g = gateList(v);
       mods.empty = T("e-gate", { who: priceable.join(", "), n: v.screened, list: g.length ? ": " + g.join(", ") : "" });
-    } else mods.empty = null;
+    } else if (v.all.length && !v.shown.length) mods.empty = T("e-risk", { x: limitSaid() });
+    else mods.empty = null;
     renderList();
+    paintLead();
+    paintRead();
     drawScatter();
     renderSurface();
-    for (const n of [allBox.closest("label"), refreshBtn, clearBtn, mods.linesCard]) if (n) n.hidden = !book.size;
-    if (tabs.lines.hidden !== !tabAllowed("lines")) showTab(viewFromHash(), false, true);
+    for (const n of [refreshBtn, clearBtn]) n.hidden = !book.size;
+    allBox.closest("label").hidden = book.size < 2;
     updateStatus();
+  }
+
+  const LONG = { csp: "put", cc: "covered call", sc: "short call" };
+  const nameOf = (r) => r.ticker + " " + kf(r.strike) + " " + (calls() ? calls().word() : LONG[r.strategy] || "line");
+  const deltaText = (v) => (v === null ? DASH : bare(v));
+
+  function reading(r) {
+    const dc = calls();
+    if (dc) return dc.reading(r);
+    const pc = r.__pc || premiumLine(r);
+    return { y: isNum(r.yieldOnCollateral), win: popQ(r), winP: popP(r), nd: netOf(r), eng: r.__eng, struct: structOf(r), premiumC: pc.premiumC, collateralC: pc.collateralC, ann: isNum(r.annualized), cushion: r.cushionSigmas, on: r.strategy === "cc" ? "shares" : "its cash" };
+  }
+
+  const infoFor = (r) => { const dc = calls(); return dc ? dc.rowInfo(r) : rowInfo(r); };
+  const pickRule = () => (!view.pick ? "" : view.pick.how === "pick" ? "your pick" : view.pick.how === "cash" ? "earns the most on " + fmtMoney(buyingPower) : "first by " + rankWord(rank));
+
+  function paintLead() {
+    const say = $("dkSay"), facts = $("dkFacts"), p = view.pick, strong = (t, tone) => h("b", { "data-tone": tone || null }, t);
+    if (!p) {
+      const failed = failures(), wait = waiting();
+      say.replaceChildren(wait ? T("say-wait", { who: selectedSymbols().join(", ") }) : failed.length ? T("say-fail", { who: failed.join(", "), why: book.get(failed[0]).error }) : opened && !book.size ? T(opened) : mods.empty || T(emptyKey()),
+        ...(failed.length && !wait ? [" ", h("button", { type: "button", class: "ui-more dk-retry", onclick: () => runPool(failed, {}) }, "Retry")] : []));
+      facts.replaceChildren();
+      return;
+    }
+    const r = p.r, q = reading(r), ev = q.eng ? isNum(q.eng.ev.p) : null, win = q.winP === null ? q.win : q.winP, itm = q.premiumC === null || isNum(r.intrinsic) === null ? 0 : Math.min(q.premiumC, roundCents(r.intrinsic * LOT));
+    say.replaceChildren(strong(nameOf(r)), " earns ", strong(fmtPct(q.y, 2)), " on " + q.on + " in " + r.days + (r.days === 1 ? " day" : " days"), ...(win === null ? ["; its chance is not stated."] : [", " + (q.winP === null ? "market" : "model") + "-implied win ", strong(fmtPct(win, 0)), "."]));
+    const cells = [
+      itm > 0 ? ["Time value", centsText(q.premiumC - itm, true), null, "Of the " + centsText(q.premiumC, true) + " the bid pays; the rest is in the money"] : ["Premium", q.premiumC === null ? DASH : centsText(q.premiumC, true), null, "What the bid pays on one contract"],
+      ["Collateral", q.collateralC === null || q.collateralC === undefined ? DASH : centsText(q.collateralC), null, "What one contract ties up"],
+      ["Annualised", annText(q.ann), null, T("t-ann")],
+      ["Average", ev === null ? DASH : usd(ev), ev === null ? null : ev > 0 ? "up" : ev < 0 ? "down" : null, ev === null ? r.__why || lawNote(r) : T("t-ev")],
+      ["Grade", q.eng ? q.eng.grade + " of 3" : DASH, null, q.eng && q.eng.gradeWhy.length ? q.eng.gradeWhy.map(whyText).join(" ") : null]];
+    facts.replaceChildren(...cells.map(([k, v, tone, title]) => h("div", { class: "dk-fact", title: title || null }, h("dt", null, k), h("dd", { "data-tone": tone }, v))));
+  }
+
+  function paintRead() {
+    const p = view.pick, pairs = $("dkPairs"), head = $("dkReadT"), meta = $("dkReadS");
+    mods.lab.hidden = !p;
+    if (!p) {
+      head.textContent = "Profit or loss";
+      meta.textContent = "";
+      pairs.replaceChildren();
+      drawPay();
+      return;
+    }
+    drawPay();
+    const r = p.r, q = reading(r), m = isNum(r.moneyness), cc = r.type === "C", rd = reportOf(r), band = r.__band && r.__band.band === "pm" ? " \u00b1 " + deltaText(r.__band.half) : "", oi = isNum(r.oi), iv = shortIvOf(q.eng), full = r.__pay ? r.__whole : null, bad = full && full.tail ? isNum(full.tail.cvar5P) : null, day = full && full.greeks ? isNum(full.greeks.thetaDay) : null;
+    head.textContent = "Profit or loss by " + F.day(r.expiry);
+    meta.textContent = pickRule();
+    const dc = calls();
+    mods.lab.href = dc ? dc.labHref(r) : labHref(r);
+    const cells = [
+      ["Distance", m === null ? DASH : Math.abs(m) < 5e-5 ? "at the money" : fmtPct(Math.abs(m), 1) + ((cc ? m > 0 : m < 0) ? " OTM" : " ITM")],
+      ["Breakeven", side === "sc" && q.struct.family === "custom" ? fmt2(r.strike + r.bid) : fmt2(r.breakeven), isNum(q.cushion) === null ? null : fmtSd(q.cushion) + " away"],
+      ["Worst 5% average", bad === null ? DASH : usd(bad), null, bad === null ? r.__why || lawNote(r) : T("t-worst"), bad === null ? null : UI.lux.toneOf(bad)],
+      ["Net delta", q.nd === null || q.nd === undefined ? DASH : deltaText(q.nd) + band, null, dashed(r) ? bandNote(r) : null],
+      ["Options say", q.win === null ? DASH : fmtPct(q.win, 0) + " in profit", null, T("t-pq")],
+      ["Theta, a day", day === null ? DASH : usd(day), iv === null ? null : fmtPct(iv, 0) + " vol", null, day === null ? null : UI.lux.toneOf(day)],
+      ["Quoted spread", fmtPct(r.spread, 1), oi === null ? null : fmtInt(oi) + " open"],
+      ["Next report", rd.state === "inside" ? F.day(rd.date) + ", inside" : rd.state === "outside" ? (rd.why === "fund" ? "none, a fund" : F.day(rd.date) + ", after") : "not known", null, reportLong(rd, r), rd.state === "inside" ? "warn" : null]];
+    pairs.replaceChildren(...cells.map(([k, v, more, title, tone]) => h("div", { title: title || null }, h("dt", null, k), h("dd", { "data-tone": tone || null }, v, more ? h("small", null, more) : null))));
+  }
+
+  const shortIvOf = (eng) => { const leg = eng && Array.isArray(eng.legs) ? eng.legs.find((l) => l.type !== "S") : null; return leg ? isNum(leg.iv) : null; };
+  const chanceText = (v) => (isNum(v) === null ? DASH : v >= 0.9995 ? ">99.9%" : v > 0 && v < 0.0005 ? "<0.1%" : fmtPct(v, 0));
+
+  function payoffOf(r) {
+    const q = reading(r);
+    if (!r.__ctx || !r.__fitFull || !q.eng) return null;
+    const key = keyOf(r) + "|" + q.struct.family + "|" + Math.round(mods.pay.clientWidth / 40);
+    if (r.__pay && r.__payKey === key) return r.__pay;
+    const got = priceStruct(r, r.__fitFull, q.struct, true), e = got.eng;
+    if (!e) return null;
+    const legs = q.struct.legs.map((l) => ({ type: l.type, K: l.type === "S" ? null : l.K, side: l.side, qty: l.qty, expiry: l.type === "S" ? null : r.expiry }));
+    const cost = legs.reduce((a, l) => a + l.side * l.qty * (l.type === "S" ? r.__spot : r.bid), 0) * LOT;
+    const plain = Q.expiryProfile(legs.map(Q.normaliseLeg), cost / LOT), money = (v) => (v === null ? null : v * LOT);
+    r.__payKey = key;
+    r.__whole = e;
+    return (r.__pay = PS.picture(Q, { setup: got.setup, res: e, legs, expiry: r.expiry, S: r.__spot, cost, popP: q.winP, popQ: q.win, be: plain.breakevens, maxP: money(plain.maxProfit), maxL: money(plain.maxLoss), pu: plain.profitUnbounded, lu: plain.lossUnbounded }, { narrow: mods.pay.clientWidth < 640, brief: true, chance: chanceText, flag: (l) => sg(l.side) + kf(l.K) + (l.type === "C" ? " call" : " put") }));
+  }
+
+  let paid = null;
+  function drawPay() {
+    const host = mods.pay, p = view.pick;
+    if (!host || !host.clientWidth) return;
+    let d = null;
+    if (p && PS && Q) { try { d = payoffOf(p.r); } catch { d = null; } }
+    if (!d) {
+      if (paid) { paid = null; host.replaceChildren(); }
+      host.replaceChildren(h("p", { class: "dk-hint dk-pay-none" }, p ? p.r.__why || T("why-eng") : !book.size ? T("pay-none") : waiting() ? T("pay-wait") : T("pay-empty")));
+      return;
+    }
+    if (!paid) { host.replaceChildren(); paid = PS.scene(host, {}); }
+    paid.set(d);
+    host.setAttribute("role", "img");
+    host.setAttribute("aria-label", nameOf(p.r) + " by " + F.day(p.r.expiry) + ": " + (d.odds ? d.odds.win + " in profit, " : "") + (d.pu ? "profit has no cap" : "at most " + usd(d.mp)) + ", " + (d.lu ? "loss has no floor" : "at worst " + usd(d.ml)) + " a contract.");
+  }
+
+  let geo = null, dragging = false, frame = 0;
+  const notch = (v) => Math.min(0.99, Number(F.px(Math.max(0.01, v), 2)));
+  function setRisk(v, final) {
+    const top = geo ? geo.x.inv(geo.right) : 1;
+    ownRisk = true;
+    if (axis === 0) { anyRisk = v >= Math.min(1, top) - 0.004; limit[0] = notch(v); }
+    else { anyRisk = v <= 0.01; limit[1] = notch(v); }
+    if (final) { cancelAnimationFrame(frame); frame = 0; writeURL(); render(); return; }
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; view.shown = view.all.filter(inRisk); view.pick = choose(view); paintLead(); drawScatter(true); });
+  }
+
+  function wireRisk() {
+    const n = mods.limit;
+    const from = (e) => geo.x.inv(Math.max(geo.left, Math.min(geo.right, e.clientX - mods.scatter.getBoundingClientRect().left)));
+    n.addEventListener("pointerdown", (e) => { if (!geo) return; dragging = true; n.setPointerCapture(e.pointerId); n.classList.add("is-drag"); e.preventDefault(); n.focus({ preventScroll: true }); });
+    n.addEventListener("pointermove", (e) => { if (dragging) setRisk(from(e), false); });
+    const end = (e) => { if (!dragging) return; dragging = false; n.classList.remove("is-drag"); setRisk(from(e), true); };
+    n.addEventListener("pointerup", end);
+    n.addEventListener("pointercancel", end);
+    n.addEventListener("keydown", (e) => {
+      const now = anyRisk ? (axis === 0 ? (geo ? geo.x.inv(geo.right) : 1) : 0) : limit[axis], step = e.shiftKey ? 0.05 : 0.01;
+      const to = { ArrowRight: now + step, ArrowUp: now + step, ArrowLeft: now - step, ArrowDown: now - step, PageUp: now + 0.05, PageDown: now - 0.05, Home: 0.01, End: 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      setRisk(to, true);
+    });
+  }
+
+  function placeRisk() {
+    const n = mods.limit;
+    n.hidden = !geo;
+    if (!geo) return;
+    const v = anyRisk ? (axis === 0 ? geo.x.inv(geo.right) : geo.x.inv(geo.left)) : limit[axis], px = Math.max(geo.left, Math.min(geo.right, geo.x(v)));
+    n.style.setProperty("--x", px + "px");
+    n.dataset.end = px > geo.right - 60 ? "right" : px < geo.left + 60 ? "left" : "";
+    n.textContent = anyRisk ? "any risk" : (axis === 0 ? "accept " : "at least ") + limitText();
+    n.setAttribute("aria-valuemin", "1");
+    n.setAttribute("aria-valuemax", "100");
+    n.setAttribute("aria-valuenow", String(Math.round((anyRisk ? (axis === 0 ? 1 : 0.01) : limit[axis]) * 100)));
+    n.setAttribute("aria-valuetext", limitSaid());
   }
 
   function footText(v, chosen) {
@@ -812,7 +1009,7 @@
     mods.best.replaceChildren();
     if (side === "sc") {
       const dc = calls();
-      if (dc) { dc.renderPlan(rows); return; }
+      if (dc) { dc.renderPlan(rows); fitPlan(); return; }
       plan.hidden = true;
       plan.replaceChildren();
       mods.best.append(h("p", { class: "dk-hint" }, T("sc-loading")));
@@ -821,16 +1018,11 @@
     if (buyingPower === null || !rows.length) {
       plan.hidden = true;
       plan.replaceChildren();
-      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !inflight ? T(emptyKey()) : ""), reportNode(rows));
+      mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !waiting() ? mods.empty || T(emptyKey()) : ""));
+      if (buyingPower === null && view.pick) mods.best.append(ladder(view.pick.r));
       return;
     }
-    let best = null, affordable = 0;
-    for (const r of rows) {
-      const z = r.__sizing;
-      if (!z || !z.affordable) continue;
-      affordable++;
-      if (z.timeValueC > 0 && (!best || betterDeployment(z, best.__sizing))) best = r;
-    }
+    const best = bestLine(rows), affordable = rows.filter((r) => r.__sizing && r.__sizing.affordable).length;
     plan.hidden = false;
     let sentence;
     if (!best) {
@@ -841,7 +1033,6 @@
         : T("plan-tv0", { bp: fmtMoney(buyingPower), a: affordable });
       plan.className = "dk-plan is-empty";
       plan.replaceChildren(UI.metrics([UI.metric("Best line", DASH, { state: { state: "quiet", reason: sentence } })]));
-      mods.best.append(reportNode(rows));
     } else {
       const z = best.__sizing;
       const sideWord = best.strategy === "cc" ? "buy-write covered call" : "cash-secured put";
@@ -853,7 +1044,7 @@
         reportCaption(best),
         UI.metrics([UI.metric("Earns", fmtMoney(z.timeValue), { tone: "up" }), UI.metric("Deploys", fmtMoney(z.deployed)), UI.metric("Idle", fmtMoney(z.idle)), UI.metric("Prem. ÷ coll.", planRatio(best))], { min: 72 }),
         UI.split([{ color: "--accent", value: z.deployed / buyingPower }, { color: "--fill-2", value: z.idle / buyingPower }], "Deploys " + fmtMoney(z.deployed) + " of " + fmtMoney(buyingPower) + ", " + fmtMoney(z.idle) + " idle"),
-        h("p", { class: "dk-hint" }, affordable + " of " + rows.length + " lines affordable"),
+        h("p", { class: "dk-hint dk-aff" }, affordable + " of " + rows.length + " lines affordable"),
         z.intrinsicValue > 0 ? h("p", { class: "dk-hint dk-itm" }, T("plan-itm", { x: fmtMoney(z.intrinsicValue), t: fmtMoney(z.timeValue) })) : null]);
       const next = rows.filter((r) => r !== best && r.__sizing && r.__sizing.affordable && r.__sizing.timeValueC > 0).sort((a, b) => (betterDeployment(a.__sizing, b.__sizing) ? -1 : betterDeployment(b.__sizing, a.__sizing) ? 1 : 0)).slice(0, 2);
       if (next.length) {
@@ -864,15 +1055,40 @@
             reportAlt(r)))));
       }
     }
-    if (best && side !== "csp") mods.best.append(h("p", { class: "dk-hint" }, "Own the shares? Short calls, Terms, Shares held sizes by contracts."));
+    pickSized(best);
+    if (best && side !== "csp") mods.best.append(h("p", { class: "dk-hint dk-own" }, "Own the shares? Choose Short calls and set the terms to Shares held."));
     plan.dataset.plan = sentence;
+    fitPlan();
+  }
+
+  function fitPlan() {
+    const box = mods.sizing.querySelector(".dk-size"), spare = [...box.querySelectorAll(".dk-alt-rp"), ...[...box.querySelectorAll(".dk-alt, .dk-step")].slice(1).reverse(), ...box.querySelectorAll(".dk-own, .dk-aff"), ...box.querySelectorAll(".dk-alts"), ...box.querySelectorAll(".dk-plan > .ui-split"), ...box.querySelectorAll(".dk-plan > .dk-rp"), ...[...box.querySelectorAll(".dk-plan .ui-metric")].slice(2).reverse()];
+    for (const n of spare) n.hidden = false;
+    if (NARROW.matches || !box.clientHeight) return;
+    for (const n of spare) { if (box.scrollHeight <= box.clientHeight + 1) break; n.hidden = true; }
+  }
+
+  const STEPS = Object.freeze([1000, 2500, 5000].flatMap((v) => [1, 10, 100, 1000, 10000].map((m) => v * m)).sort((a, b) => a - b));
+  function ladder(r) {
+    const one = isNum(r.collateral), from = one === null ? 0 : STEPS.findIndex((v) => v >= one), steps = STEPS.slice(from < 0 ? STEPS.length : from).slice(0, NARROW.matches ? 5 : 10);
+    return h("div", { class: "dk-steps", role: "group", "aria-label": "What a balance buys of " + nameOf(r) }, steps.map((v) => {
+      const z = sizeRow(r, v);
+      return h("button", { type: "button", class: "dk-step", onclick: () => { mods.bp.value = formatBuyingPower(v); applyBuyingPower(mods.bp.value); mods.bp.focus({ preventScroll: true }); } },
+        h("b", null, fmtMoney(v)), h("span", null, z && z.affordable ? z.contracts + (z.contracts === 1 ? " lot" : " lots") : "none"), h("span", { "data-tone": z && z.timeValue > 0 ? "up" : null }, z && z.affordable && z.timeValue !== null ? fmtMoney(z.timeValue) : DASH));
+    }));
+  }
+
+  function pickSized(best) {
+    const p = view.pick, z = p && p.how === "pick" ? p.r.__sizing : null;
+    if (!z || p.r === best) return;
+    mods.best.prepend(h("p", { class: "dk-hint dk-yours" }, "Your pick: ", h("b", null, z.contracts + "\u00d7 " + nameOf(p.r)), z.affordable && z.timeValue !== null ? " earns " + fmtMoney(z.timeValue) + "." : " does not fit."));
   }
 
   const mostlyIntrinsic = (r, pc) => isNum(r.intrinsic) !== null && roundCents(r.intrinsic * LOT) * 2 > pc.premiumC;
   const planRatio = (r) => { const pc = r.__pc || premiumLine(r); return pc.ok ? ratioText(pc.premiumC, pc.collateralC) : DASH; };
 
   function listHead(dc) {
-    return dc ? dc.head() : h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Prem. ÷ coll.", "Ann.", "Premium", WIN_Q, WIN_P, EV_P, buyingPower === null ? null : "Earns", ""].filter((x) => x !== null).map((x) => h("span", null, x)));
+    return dc ? dc.head() : h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Win, options", "Win, model", "Average", buyingPower === null ? null : "Earns", "Report", ""].filter((x) => x !== null).map((x) => h("span", { "data-c": x }, x === "Report" ? null : x)));
   }
 
   function fillList(box, rows, dc) {
@@ -886,7 +1102,9 @@
     const box = mods.list;
     const rows = [...box.querySelectorAll(".dk-row")];
     if (!rows.length) { mods.more.hidden = true; return; }
-    const over = () => box.scrollHeight > box.clientHeight + 1;
+    mods.next.hidden = true;
+    delete box.dataset.tight;
+    const most = NARROW.matches ? 8 : Infinity, over = () => (NARROW.matches ? rows.filter((r) => !r.hidden).length > most : box.scrollHeight > box.clientHeight + 1);
     const place = () => {
       for (const r of rows) r.hidden = false;
       let kept = rows.length;
@@ -901,7 +1119,9 @@
       else shown = place();
     }
     mods.more.hidden = shown === rows.length;
-    mods.more.textContent = "Show all " + rows.length;
+    mods.more.textContent = "All " + rows.length;
+    if (shown === rows.length) fitPast(shown);
+    else mods.next.hidden = true;
   }
 
   function openAll() {
@@ -910,15 +1130,18 @@
     if (!mods.allDlg) {
       mods.allBox = h("div", { class: "dk-list dk-all-list", role: "list", "aria-label": "Every sellable line" });
       mods.allRep = h("div", { class: "dk-rep", id: "dkAllReport", role: "note", "aria-label": T("rp-label"), hidden: true });
-      mods.allDlg = h("dialog", { class: "dk-sc-dialog dk-all-dlg", "aria-labelledby": "dkAllT" },
-        h("div", { class: "dk-sc-body" }, h("h2", { id: "dkAllT" }, "Every line"), mods.allRep, mods.allBox, h("div", { class: "dk-sc-act" }, h("span"), h("button", { type: "button", class: "dk-pill dk-pill-main", onclick: () => mods.allDlg.close() }, "Done"))));
+      mods.allDlg = h("dialog", { class: "tl-dlg is-wide dk-all-dlg", "aria-labelledby": "dkAllT" },
+        h("div", { class: "dg" }, h("div", { class: "dk-all-h" }, h("h2", { id: "dkAllT", tabindex: "-1" }, "Every line"), mods.allRep), mods.allBox, h("div", { class: "x" }, h("button", { type: "button", class: "link", onclick: () => mods.allDlg.close() }, "Close"))));
       mods.allDlg.addEventListener("close", () => mods.more.focus());
-      document.body.append(mods.allDlg);
+      mods.allDlg.addEventListener("click", (ev) => { if (ev.target === mods.allDlg) mods.allDlg.close(); });
+      document.querySelector(".flows-main").append(mods.allDlg);
     }
     reportBlock(mods.allRep, reportItems(rows));
     mods.allBox.replaceChildren();
     fillList(mods.allBox, rows, dc);
     mods.allDlg.showModal();
+    mods.allDlg.querySelector("h2").focus({ preventScroll: true });
+    mods.allBox.scrollTop = 0;
   }
 
   function renderReport(rows) {
@@ -930,9 +1153,12 @@
   function renderList() {
     const rows = view.shown || [];
     const box = mods.list;
+    $("dkLinesS").textContent = !view.all.length ? "" : anyRisk ? view.all.length + (view.all.length === 1 ? " line" : " lines") : rows.length + " of " + view.all.length + " at " + limitSaid();
     box.replaceChildren();
+    mods.next.replaceChildren();
+    mods.next.hidden = true;
     if (!rows.length) {
-      box.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(emptyKey()) }, "Lines", 120));
+      box.append(UI.silent(silence("Pricing…"), "Lines", 120));
       mods.more.hidden = true;
       return;
     }
@@ -944,13 +1170,42 @@
       return;
     }
     fillList(box, rows, dc);
+    fillPast(dc);
+    markPick();
     fitLines();
+  }
+
+  function fillPast(dc) {
+    const box = mods.next, rows = DS.past(view.all, limitNow(), riskX).slice(0, 24);
+    box.replaceChildren();
+    box.classList.toggle("is-sc", side === "sc");
+    box.classList.toggle("has-col", buyingPower !== null && side !== "sc");
+    box.hidden = !rows.length;
+    if (!rows.length) return;
+    box.append(h("p", { class: "dk-next-h" }, "Next, past " + (axis === 0 ? limitText() + " delta" : "a " + limitText() + " chance")));
+    rows.forEach((r, i) => box.append(dc ? dc.rowFor(r, i) : rowFor(r, i)));
+  }
+
+  function fitPast(room) {
+    const box = mods.next, rows = [...box.querySelectorAll(".dk-row")];
+    if (!rows.length) return;
+    box.hidden = false;
+    mods.list.dataset.tight = "";
+    for (const r of rows) r.hidden = false;
+    let kept = rows.length;
+    if (NARROW.matches) { kept = Math.max(0, Math.min(rows.length, 5 - room)); rows.forEach((r, i) => { r.hidden = i >= kept; }); }
+    else while (kept > 0 && box.scrollHeight > box.clientHeight + 1) rows[--kept].hidden = true;
+    if (kept >= 2) return;
+    box.hidden = true;
+    delete mods.list.dataset.tight;
   }
 
   function labHref(r) {
     const legs = (r.strategy === "cc" ? r.ticker + "@1," : "") + r.symbol + "@-1";
     return "/flows/strategy/?t=" + encodeURIComponent(r.ticker) + "&s=" + (r.strategy === "cc" ? "covered-call" : "short-put") + "&expiry=" + r.expiry + "&basis=natural&legs=" + encodeURIComponent(legs);
   }
+
+  const goFor = (r, word, letter) => h("button", { type: "button", class: "dk-go", "aria-label": "Choose " + nameOf(r) + ", " + F.day(r.expiry), onclick: () => pickLine(r) }, h("span", { class: "ui-badge", "aria-label": word }, letter));
 
   function rowFor(r, i) {
     const e = r.__eng;
@@ -972,19 +1227,19 @@
     return h("div", {
       class: "dk-row" + (isItm(r) ? " is-itm" : ""), role: "listitem", "data-why": e ? (pp === null ? e.world.why : null) : r.__code || "engine", "data-t": r.ticker, "data-strike": String(r.strike), "data-strategy": r.strategy, "data-expiry": r.expiry,
       "data-earn": earn, "data-stale-iv": r.ivTraded === false ? "" : null, "data-away": away, "data-collateral": "on " + fmtMoney(r.collateral), "data-days": String(r.days), "data-i": String(i),
-      "data-premium-c": pc.premiumC === null ? null : String(pc.premiumC), "data-collateral-c": pc.collateralC === null ? null : String(pc.collateralC), "data-pc": pc.ok ? pcText : null,
+      "data-premium-c": pc.premiumC === null ? null : String(pc.premiumC), "data-collateral-c": pc.collateralC === null ? null : String(pc.collateralC), "data-pc": pc.ok ? pcText : null, "data-key": keyOf(r),
       onpointerenter: () => focusPoint(r), onpointerleave: () => focusPoint(null),
     },
-    h("span", { class: "ui-badge", "data-tone": r.strategy === "cc" ? "up" : "down", "aria-label": r.strategy === "cc" ? "Covered call" : "Cash-secured put" }, r.strategy === "cc" ? "C" : "P"),
+    goFor(r, r.strategy === "cc" ? "Covered call" : "Cash-secured put", r.strategy === "cc" ? "C" : "P"),
     h("span", { class: "dk-main" },
-      h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
-      h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: r.strategy === "cc" ? "covered call" : "cash-secured put", e: r.expiry }) },
-        h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? "covered call" : "put")),
-      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d" + (away ? " · " + away : "")),
+      h("span", { class: "dk-name" }, h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
+        h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: r.strategy === "cc" ? "covered call" : "cash-secured put", e: r.expiry }) },
+          h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? "covered call" : "put"))),
+      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d", away ? h("span", { class: "dk-away" }, " · " + away) : null),
       reportMark(r)),
     h("span", { class: "dk-cells" },
       pc.ok ? cell("dk-pc", "Premium ÷ collateral", pcText, mostlyIntrinsic(r, pc) ? "silent" : null, mostlyIntrinsic(r, pc) ? T("t-pc-itm") : T("t-pc"), centsText(pc.premiumC, true) + " ÷ " + centsText(pc.collateralC)) : cell("dk-pc", "Premium ÷ collateral", DASH, "silent", T("pc-" + pc.why)),
-      cell("dk-ann", "Ann.", fmtPct(r.annualized, 0), null, T("t-ann")),
+      cell("dk-ann", "Ann.", annText(r.annualized), null, T("t-ann")),
       pc.premiumC === null ? cell("dk-prem", "Premium", DASH, "silent", T("pc-no-bid")) : cell(pc.ok ? "dk-prem is-dup" : "dk-prem", "Premium", centsText(pc.premiumC, true), null, T("t-prem"), Number.isSafeInteger(pc.collateralC) ? "on " + centsText(pc.collateralC) : null),
       cell("dk-pq", WIN_Q, wq.text, null, wq.title || noEng || T("t-pq")),
       cell("dk-pp", WIN_P, pp === null ? DASH : fmtPct(pp, 0), null, wq.title || noEng || noLaw || T("t-pp")),
@@ -1072,7 +1327,7 @@
         ["Premium ÷ collateral", pcLine(r)],
         ["Premium", pcPrem(r)],
         ["Time value ÷ collateral", fmtPct(r.yieldOnCollateral, 2) + " on " + fmtMoney(r.collateral) + " " + T(cc ? "y-cc" : "y-csp")],
-        ["Annualised", fmtPct(r.annualized, 0) + " on time value — a convention"],
+        ["Annualised", annText(r.annualized) + " on time value — a convention"],
         ["Gross annualised", isNum(r.annualizedGross) === null ? null : fmtPct(r.annualizedGross, 0) + " " + T("f-gross")],
         ["Per week", wk === null ? null : fmtPct(wk, 2) + " " + T("f-week")],
         ["Distance", m === null ? DASH : Math.abs(m) < 5e-5 ? "at the money" : fmtPct(Math.abs(m), 1) + " " + (m < 0 ? "below" : "above") + " spot" + (S === null ? "" : " of " + fmt2(S)) + ", " + (otm ? "out of" : "in") + " the money"],
@@ -1097,93 +1352,57 @@
   }
 
   let focused = null;
-  function focusPoint(r) { focused = r; drawScatter(true); }
+  function focusPoint(r) { if (focused === r) return; focused = r; drawScatter(true); }
   function drawScatter(quick) { if (mods.chart) { mods.quick = !!quick; mods.chart.redraw(false); } }
 
-  const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const chartHeight = (w) => {
-    const stage = grid.clientHeight;
-    if (!(stage > 0)) return w < 600 ? 240 : 300;
-    return w < 600 ? clampN(stage - 190, 150, 240) : clampN(stage - (side === "sc" ? 112 : 92), 200, 480);
-  };
-  const emptyFrontier = (host, H, phone) => host.append(UI.silent(inflight && !mods.empty ? { state: "pending", reason: "Pricing the desk…" } : { state: "quiet", word: book.size ? undefined : "Add a symbol to begin", reason: mods.empty || T(emptyKey()) }, "Frontier", book.size ? H : phone ? 140 : 180));
+  const emptyFrontier = (host, H) => { geo = null; placeRisk(); host.append(UI.silent(silence("Pricing the desk…"), "Frontier", H)); };
 
-  function drawScatterInto(host, w, animate) {
-    const phone = w < 600;
-    const H = chartHeight(w);
+  function plotFrontier(host, w, o) {
+    const { pts, axisText } = o, unread = o.total - pts.length;
+    const ax = returnAxis(pts.map((p) => p.y).sort((a, b) => a - b));
+    const x0 = axis === 0 ? 0 : Math.max(0, Math.min(...pts.map((p) => p.x)) - 0.03), x1 = axis === 0 ? Math.min(1, Math.max(0.1, Math.max(...pts.map((p) => p.x)) * 1.08)) : 1;
+    const many = new Set(pts.map((p) => p.r.__sym)).size > 1, syms = many ? [...new Set(pts.map((p) => p.r.__sym))].map((sym) => [colorOf(sym), "dot", sym]) : [];
+    $("dkFrontierS").textContent = "return on cash, " + axisText;
+    mods.legend.replaceChildren(...(syms.length + o.keys.length ? [UI.legend([...syms, ...o.keys])] : []), ...(o.notes || []).map((t) => h("p", { class: "dk-assume" }, t)), ...(unread > 0 ? [h("p", { class: "dk-hint" }, T("unplotted", { n: unread }))] : []));
+    const H = host.clientHeight || 300;
+    const fronts = frontiersOf(pts, axis === 1), efficient = new Set(fronts.flat());
+    geo = DS.frontier(host, {
+      w, H, ax, x0, x1, axis, said: o.said, limit: anyRisk ? null : limit[axis], guide: o.guide || null, fronts, key: T("fr-key"), read: o.read, take: pickLine,
+      xTicks: C.niceTicks(x0, x1, w < 600 ? 4 : 7).map((v) => ({ v, text: axis === 0 ? bare(v) : F.pct(v, 0) })),
+      name: (r) => F.day(r.expiry),
+      pts: pts.map((p) => ({ ...p, front: efficient.has(p), shape: o.shape(p.r), bind: o.bind ? o.bind(p.r) : null, color: many ? colorOf(p.r.__sym) : null, on: focused === p.r, chosen: Boolean(view.pick && view.pick.r === p.r) })),
+      pick: view.pick ? (many ? view.pick.r.__sym + " " : "") + kf(view.pick.r.strike) + (view.pick.r.type === "P" ? " put" : " call") + ", " + F.day(view.pick.r.expiry) : "",
+    });
+    placeRisk();
+  }
+
+  function drawScatterInto(host, w) {
+    const H = host.clientHeight || 300;
     mods.legend.replaceChildren();
+    $("dkFrontierS").textContent = "";
     if (side === "sc") {
       const dc = calls();
-      if (dc) dc.drawScatter(host, w, animate); else host.append(UI.silent({ state: "pending", reason: T("sc-loading") }, "Frontier", H));
+      if (dc) dc.drawScatter(host, w); else { geo = null; placeRisk(); host.append(UI.silent({ state: "pending", reason: T("sc-loading") }, "Frontier", H)); }
       return;
     }
-    const rows = (view.shown || []).filter((r) => r.__eng);
-    if (!rows.length) { emptyFrontier(host, H, phone); return; }
-    const xOf = axis === 0 ? netOf : popQ;
-    const pts = rows.map((r) => ({ r, x: xOf(r), y: isNum(r.yieldOnCollateral) })).filter((p) => p.x !== null && p.y !== null);
-    if (!pts.length) { host.append(UI.silent({ state: "withheld", reason: T("fr-none") }, "Frontier", H)); return; }
-    const ys = pts.map((p) => p.y).sort((a, b) => a - b);
-    const ax = returnAxis(ys), cap = ax.cap;
-    const left = 44, right = 16, top = 24, bottom = 26;
-    const x0 = axis === 0 ? 0 : Math.max(0, Math.min(...pts.map((p) => p.x)) - 0.03), x1 = axis === 0 ? Math.max(0.1, Math.max(...pts.map((p) => p.x)) * 1.08) : 1;
-    const x = C.lin(x0, x1, left, w - right), yl = C.lin(ax.lo, cap, H - bottom, top);
-    const y = (v) => yl(Math.max(ax.lo, v));
-    const box = h("div", { class: "tl-scrub" });
-    host.append(box);
-    const svg = C.svgRoot(box, w, H, animate && !mods.quick, T("fr-aria", { x: axis === 0 ? "net delta" : "the implied chance of profit", n: pts.length }));
-    s("line", { x1: left, x2: w - right, y1: y(0), y2: y(0), class: "base" }, svg);
-    let lastY = Infinity;
-    for (const t of ax.ticks) {
-      if (lastY - y(t.v) < 24) continue;
-      lastY = y(t.v);
-      s("text", { x: left - 8, y: y(t.v) + 4, text: t.text, "text-anchor": "end", "data-v": String(t.v) }, svg);
-    }
-    s("text", { x: 2, y: 11, text: phone ? "Return on cash, not annualised" : "Return on cash: time value ÷ collateral, not annualised", class: "tx-3" }, svg);
-    for (const t of C.niceTicks(x0, x1, phone ? 4 : 6)) {
-      if (x(t) < left + 8 || x(t) > w - right - 8) continue;
-      s("text", { x: x(t), y: H - 7, text: axis === 0 ? t.toFixed(2).replace(/^0/, "") : Math.round(t * 100) + "%", "text-anchor": "middle" }, svg);
-    }
-    s("text", { x: w - right, y: H - bottom - 6, text: axis === 0 ? "Net delta" : WIN_Q, "text-anchor": "end", class: "tx-3" }, svg);
-    const frs = frontiersOf(pts, axis === 1);
-    const frSet = new Set(frs.flat());
-    for (const fr of frs) {
-      if (fr.length < 2) continue;
-      const P = fr.map((p) => [x(p.x), y(Math.min(p.y, cap))]);
-      const inScale = fr.findIndex((p) => p.y > cap);
-      const cut = inScale < 0 ? P.length : Math.max(1, inScale);
-      s("path", { d: C.pathOf(P.slice(0, cut)), class: "ln dk-front" + (animate && !mods.quick ? " draw" : ""), pathLength: 1, "data-expiry": fr[0].r.expiry }, svg);
-      if (cut < P.length) s("path", { d: C.pathOf(P.slice(cut - 1)), class: "ln dk-front is-off", "data-expiry": fr[0].r.expiry }, svg);
-    }
-    const syms = [...new Set(pts.map((p) => p.r.__sym))];
-    const g = s("g", { class: animate && !mods.quick ? "fade" : null }, svg);
-    for (const p of pts) {
-      const over = p.y > cap;
-      const cx = x(p.x), cy = y(over ? cap : p.y);
-      const col = UI.cssVar(colorOf(p.r.__sym));
-      const on = focused === p.r;
-      const mk = over ? "tri" : p.r.strategy === "cc" ? "dia" : "dot";
-      const n = C.marker(g, mk, cx, cy, col, on ? 5.5 : frSet.has(p) ? 4.2 : 3.2);
-      n.setAttribute("fill-opacity", frSet.has(p) || on ? "1" : "0.55");
-      if (frSet.has(p)) C.marker(g, "ring", cx, cy, UI.cssVar("--label-1"), 7);
-    }
-    const order = pts.slice().sort((a, b) => a.x - b.x);
-    const at = focused ? order.findIndex((q) => q.r === focused) : -1;
-    if (at >= 0) box._scrubAt = at;
-    C.scrub(box, svg, {
-      xs: order.map((p) => x(p.x)), ys: order.map((p) => y(Math.min(p.y, cap))), reach: 30, first: true, xh: 0, top, bottom: H - bottom, label: T("fr-key"),
-      onMove: (i) => {
-        const p = order[i], r = p.r;
-        const pc = r.__pc || premiumLine(r), pcText = pc.ok ? ratioText(pc.premiumC, pc.collateralC) : DASH;
+    const rows = (view.all || []).filter((r) => r.__eng);
+    if (!rows.length) { emptyFrontier(host, H); return; }
+    const pts = rows.map((r) => ({ r, x: riskX(r), y: isNum(r.yieldOnCollateral) })).filter((p) => p.x !== null && p.y !== null);
+    if (!pts.length) { geo = null; placeRisk(); host.append(UI.silent({ state: "withheld", reason: T("fr-none") }, "Frontier", H)); return; }
+    const both = new Set(pts.map((p) => p.r.strategy)).size > 1;
+    plotFrontier(host, w, {
+      pts, total: view.all.length, axisText: axis === 0 ? "against net delta" : "against the chance options price",
+      said: T("fr-aria", { x: axis === 0 ? "net delta" : "the implied chance of profit", n: pts.length }),
+      shape: (r) => (r.strategy === "cc" ? "dia" : "dot"), keys: both ? [["--label-2", "dot", "Put"], ["--label-2", "dia", "Covered call"]] : [],
+      read: (p) => {
+        const r = p.r, pc = r.__pc || premiumLine(r), pcText = pc.ok ? ratioText(pc.premiumC, pc.collateralC) : DASH, one = pcText === fmtPct(p.y, 2);
         return {
-          noLine: true, top: Math.max(0, y(Math.min(p.y, cap)) - 40), say: r.ticker + " " + kf(r.strike) + ", " + fmtPct(p.y, 2) + " return on cash over " + r.days + " days, not annualised, premium over collateral " + pcText,
+          say: r.ticker + " " + kf(r.strike) + ", " + fmtPct(p.y, 2) + " return on cash over " + r.days + " days, not annualised, premium over collateral " + pcText,
           parts: [C.part(r.ticker + " " + kf(r.strike) + (r.strategy === "cc" ? " call" : " put"), null), C.part(F.day(r.expiry), "k"),
-            h("b", null, fmtPct(p.y, 2)), C.part("over " + r.days + "d", "k"), C.part(pcText + " of collateral", "k"), C.part(axis === 0 ? "Net Δ " + fmt2(p.x) : fmtPct(p.x, 0), "k")],
+            ...(one ? [] : [h("b", null, fmtPct(p.y, 2)), C.part("time value,", "k")]), C.part(pcText + " of collateral", one ? null : "k"), C.part("over " + r.days + "d", "k"), C.part(axis === 0 ? "net delta " + bare(p.x) : fmtPct(p.x, 0) + " win", "k")],
         };
       },
     });
-    box.setAttribute("aria-label", T("fr-key"));
-    mods.legend.replaceChildren(UI.legend([...syms.map((sym) => [colorOf(sym), "dot", sym]), ["--label-2", "dot", "Put"], ["--label-2", "dia", "Call"], ["--label-1", "ln", "Frontier, one per expiry"]]), ...(view.shown.length > pts.length ? [h("p", { class: "dk-hint" }, T("unplotted", { n: view.shown.length - pts.length }))] : []));
-    mods.quick = false;
   }
 
   const fmtVol = (v) => { const n = isNum(v); return n === null ? DASH : (n * 100).toFixed(1); };
@@ -1200,9 +1419,8 @@
     const list0 = surfaceCandidates();
     if (!list0.length) {
       card.hidden = true;
-      tabs.smile.hidden = true;
       mods.smile.replaceChildren();
-      if (curTab === "smile") showTab("frontier", false, true);
+      showTab("frontier", false, true);
       return;
     }
     if (surfaceSymbol === null || !list0.includes(surfaceSymbol)) surfaceSymbol = list0[0];
@@ -1211,7 +1429,7 @@
     mods.smileSel.disabled = list0.length < 2;
     const was = card.hidden;
     card.hidden = false;
-    tabs.smile.hidden = false;
+    if (was) showTab(viewFromHash(), false, true);
     if (mods.smileChart) mods.smileChart.redraw(was);
   }
 
@@ -1233,12 +1451,13 @@
     const p = e0 && e0.payload;
     const sf = p && p.ivSurface;
     if (!sf) return;
-    if (sf.status !== "ok") { host.append(UI.silent({ state: "unavailable", reason: "No smile for " + surfaceSymbol + ": " + (sf.reason || "not available") + "." }, "Smile", 160)); return; }
+    if (sf.status !== "ok") { host.append(h("p", { class: "dk-hint", "data-state": "unavailable" }, "No smile for " + surfaceSymbol + ": " + (sf.reason || "not available") + ".")); return; }
     const cols = sf.expiries, rows = sf.rows;
     const labelW = 52, padR = 8, padT = 32, gapTerm = 18, termH = 46;
     const plotW = Math.max(60, w - labelW - padR);
     const colW = plotW / cols.length;
-    const rowH = Math.max(11, Math.min(22, 300 / rows.length));
+    const room = NARROW.matches ? 0 : mods.smileCard.clientHeight - 96 - padT - gapTerm - termH;
+    const rowH = Math.max(11, Math.min(room > 0 ? 34 : 22, (room > 0 ? room : 300) / rows.length));
     const gridH = rows.length * rowH;
     const termT = padT + gridH + gapTerm;
     const H = Math.round(termT + termH);
@@ -1411,7 +1630,8 @@
     const cuts = side === "sc" ? cutBrief(chosen) : [];
     const lines = [(failed.length ? chosen.length - failed.length + " of " + chosen.length + " symbols priced · " + failed.join(", ") + " unavailable" : chosen.length + " symbol" + (chosen.length === 1 ? "" : "s") + " priced") + session + age + unagedNote + staleNote, ...basis, ...keptBits, staleQuotes, ...cuts];
     statusEl.replaceChildren(...lines.filter(Boolean).map((t) => h("span", { class: "flows-status-l" }, t)), ...earningsLines(chosen).map((t) => h("span", { class: "flows-status-l visually-hidden" }, t)));
-    statusEl.classList.toggle("visually-hidden", !(failed.length || staleQuotes || stale.length || basis.length || kept.length || cuts.length));
+    const partial = side === "sc" && cutParts(chosen).some((x) => x.kind !== "ranked");
+    statusEl.classList.toggle("visually-hidden", !((failed.length && failed.length < chosen.length) || staleQuotes || stale.length || basis.length || kept.length || partial));
   }
 
   const REPORT_GROUPED = Object.freeze(["unread", "nodate", "fund", "past", "printed"]);
@@ -1439,7 +1659,7 @@
 
   function reportCaption(r) {
     const rd = reportOf(r);
-    return h("p", { class: "dk-rp", "data-state": rd.state, "data-why": rd.why }, reportLong(rd, r));
+    return h("p", { class: "dk-rp", "data-state": rd.state, "data-why": rd.why, title: reportLong(rd, r) }, reportShort(rd));
   }
 
   function reportAlt(r) {
@@ -1453,11 +1673,16 @@
     const amount = (n, first) => (!first ? String(n) : n === b.total ? T(b.total === 1 ? "rq-one" : "rq-every") : n + " of " + b.total + " lines");
     const tail = b.unknown > 0 && b.why !== null ? " (" + reportWhy(b.why, b.date) + ")" : "";
     if (b.inside === 0 && b.outside === 0) return T("rq-allunk") + tail;
-    return picks.map(([state, n], i) => word(state, i === 0) + " on " + amount(n, i === 0)).join(", ") + tail;
+    return picks.filter(([state]) => state !== "outside" || b.inside === 0 || b.unknown > 0).map(([state, n], i) => word(state, i === 0) + " on " + amount(n, i === 0)).join(", ") + tail;
   }
 
   function reportSentence(b, who) {
-    if (b.kind === "dated") return b.total ? T("rb-dated", { who, md: F.day(b.date), parts: reportParts(b) }) : T("rb-dated0", { who, md: F.day(b.date) });
+    if (b.kind === "dated") {
+      const says = T(who.includes(",") ? "rb-many" : "rb-one"), md = F.day(b.date);
+      if (!b.total) return T("rb-dated0", { who, says, md });
+      if (b.outside < b.total) return T("rb-dated", { who, says, md, parts: reportParts(b) });
+      return b.total === 1 ? T("rb-after1", { who, says, md }) : T("rb-after", { who, says, md });
+    }
     if (b.kind === "fund") return T("rb-fund", { who, issue: b.issue });
     return T("rb-unknown", { who, why: reportWhy(b.kind, b.date) });
   }
@@ -1466,10 +1691,10 @@
     const out = [], by = new Map();
     for (const it of items) {
       const b = reportBrief(it.e, it.rows);
-      const key = REPORT_GROUPED.includes(b.kind) ? b.kind + "|" + (b.kind === "fund" ? b.issue : b.kind === "past" || b.kind === "printed" ? b.date : "") : null;
+      const key = REPORT_GROUPED.includes(b.kind) ? b.kind + "|" + (b.kind === "fund" ? b.issue : b.kind === "past" || b.kind === "printed" ? b.date : "") : b.kind === "dated" && b.total > 0 && b.unknown === 0 ? "dated|" + b.date : null;
       const at = key === null ? null : by.get(key);
-      if (at) { at.syms.push(it.sym); at.total += b.total; at.inside += b.inside; at.outside += b.outside; at.unknown += b.unknown; continue; }
-      const g = { kind: b.kind, brief: b, syms: [it.sym], total: b.total, inside: b.inside, outside: b.outside, unknown: b.unknown };
+      if (at) { at.syms.push(it.sym); for (const k of ["total", "inside", "outside", "unknown"]) { at[k] += b[k]; at.brief[k] = at[k]; } continue; }
+      const g = { kind: b.kind, brief: { ...b }, syms: [it.sym], total: b.total, inside: b.inside, outside: b.outside, unknown: b.unknown };
       if (key !== null) by.set(key, g);
       out.push(g);
     }
@@ -1656,13 +1881,17 @@
     termsTimer = setTimeout(() => { termsTimer = null; runPool(stale, {}); }, wait);
   }
 
-  async function topName() {
-    try {
-      const r = await fetch("/api/flows/board?side=long", { credentials: "same-origin", headers: { Accept: "application/json" }, signal: AbortSignal.timeout?.(8000) });
-      const rows = r.ok ? (await r.json()).rows : null;
-      const t = Array.isArray(rows) && rows[0] ? String(rows[0].t || "").toUpperCase() : "";
-      return /^[A-Z][A-Z0-9.-]{0,9}$/.test(t) ? t : null;
-    } catch { return null; }
+  async function readJSON(path) {
+    try { const r = await fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, deadlineMs: 8000 }); return r.ok ? await r.json() : null; } catch { return null; }
+  }
+
+  async function openingName() {
+    const kept = /(?:^|; )fx_desk=([^;]+)/.exec(document.cookie);
+    if (kept) { let was = []; try { was = normalise(decodeURIComponent(kept[1]).split(",")); } catch { was = []; } if (was.length) return was; }
+    const night = await readJSON("/api/flows/payoffs"), best = night && night.status === "ok" ? DS.tightest(night.rows) : null;
+    if (best && TICKER_RE.test(best.t)) return [best.t];
+    const board = await readJSON("/api/flows/board?side=long"), top = board && Array.isArray(board.rows) && board.rows[0] ? String(board.rows[0].t || "").toUpperCase() : "";
+    return TICKER_RE.test(top) ? [top] : [];
   }
 
   const initial = readURL();
@@ -1670,7 +1899,7 @@
     UI, h, s, F, glyph, DASH, MINUS, C, T, Q, isNum, fmt2, fmtPct, fmtInt, fmtSd, fmtMoney, usd, kf, colorOf, roundCents, centsText, ratioText, ratioFraction, frontierOf, frontiersOf, returnAxis, netDelta, mods, WIN_Q, WIN_P, isItm, labHref, whyText, rateHow,
     filters, st: () => ({ side, rank, tenor, axis, buyingPower, bpBad, view, focused, quick: mods.quick }),
     reportOf, reportMark, reportCaption, reportAlt, reportNode, reportLong, reportShort,
-    render, focusPoint, chartHeight, forwardText, betterDeployment, recutTerms, winHalf, winHalfOf, priceStruct, bandNote, winText, dashed, EV_P, addFilter: (n) => { mods.terms = n; placeFilters(); }, emptyFrontier, attached: () => { syncRanks(); render(); recutTerms(); },
+    render, focusPoint, plotFrontier, goFor, keyOf, pickSized, forwardText, betterDeployment, recutTerms, winHalf, winHalfOf, priceStruct, bandNote, winText, dashed, EV_P, addFilter: (n) => { mods.terms = n; filters.append(n); }, emptyFrontier, blankFrontier: () => { geo = null; placeRisk(); }, attached: () => { syncRanks(); render(); recutTerms(); },
   }) }));
   ensureModules();
   showTab(viewFromHash(), false, true);
@@ -1678,9 +1907,14 @@
   renderChips();
   render();
   if (initial.length) add(initial);
-  else topName().then((t) => {
-    if (!t || book.size) return;
-    const go = h("button", { type: "button", class: "dk-suggest", onclick: () => { go.remove(); if (!book.size) add([t]); } }, "Try " + t);
-    (list.closest(".dk-chipw") || list).after(go);
-  });
+  else {
+    opened = "say-open";
+    paintLead();
+    openingName().then((names) => {
+      if (book.size) return;
+      opened = null;
+      if (names.length) add(names);
+      else { render(); }
+    });
+  }
 })();

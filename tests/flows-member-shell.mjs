@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { loadMutated, ROOT } from "./truth/mutants.mjs";
 import * as PAGES from "../shared/flows-pages.js";
 import * as SHELL from "../shared/flows-member-shell.js";
@@ -7,6 +8,8 @@ import * as ROUTE from "../server/routes/flows-pages.js";
 import { T, ok, eq, killed } from "./lib/member-batteries.mjs";
 import { STORAGE_TEXT, STORAGE_MUTANTS, mutateText, storageBattery } from "./lib/member-client-batteries.mjs";
 import { nullGuardBattery, nullAppends } from "./lib/member-null-guard.mjs";
+import * as SN from "./lib/member-since-batteries.mjs";
+import { sinceModel } from "../shared/flows-since.js";
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const count = (text, needle) => text.split(needle).length - 1;
@@ -31,7 +34,7 @@ function shellBattery(S) {
     eq(count(on, 'data-member-open="since"'), 1, slug + ": one Since button in the toolbar");
     ok(on.includes('data-member-open="since" aria-haspopup="dialog" aria-label="Since your last visit" title="Since your last visit"'), slug + ": the Since button has a title, so the icon-only form has a tooltip");
     ok(on.includes('data-member-open="list" aria-haspopup="dialog" aria-label="My list" title="My list"'), slug + ": the My list button has a title too");
-    eq(count(on, 'data-member-open="list"'), slug === "watch" ? 2 : 1, slug + ": the list button in the toolbar" + (slug === "watch" ? " and the board header" : ""));
+    eq(count(on, 'data-member-open="list"'), 1, slug + ": the list button in the toolbar");
     ok(on.indexOf('data-member-open="since"') < on.indexOf(FRESH), slug + ": the buttons stand before the freshness pill");
     eq(count(on, FRESH), 1, slug + ": the pill anchor is still there once");
     ok(on.endsWith("</body></html>") || on.trimEnd().endsWith("</html>"), slug + ": the document still ends the way it did");
@@ -91,7 +94,9 @@ function shellBattery(S) {
   eq(count(ticker, "fm-star-slot"), 1, "once");
   ok(!htmlOf("moves").includes("fm-star-slot") && !S.memberShell(htmlOf("moves"), { slug: "moves", on: true }).includes("fm-star-slot"), "and no other page has one");
   const watch = S.memberShell(htmlOf("watch"), { slug: "watch", on: true });
-  ok(watch.includes('<h2 class="ui-mod-t" id="bdModT">Near the edge</h2><span class="ui-mod-sp"></span><button type="button" class="fm-act" data-member data-member-open="list" aria-haspopup="dialog">'), "the Watch page's action sits in its module header");
+  eq(count(watch, 'data-member-open="list"'), 1, "the Mine view gains the toolbar's own button and no second one from the server");
+  const boards = fs.readFileSync(path.join(ROOT, "assets/js/flows-boards.js"), "utf8");
+  ok(/document\.getElementById\("fxMember"\) \? h\("button", \{[^}]*"data-member-open": "list"/.test(boards), "its controller draws the edit button beside the list, and only where the member root is on the page");
 }
 
 function optionsBattery(R) {
@@ -151,17 +156,17 @@ function privacyBattery() {
   eq(privacyScan([["probe.js", 'status.textContent = "x"; el.innerHTML = "<b>"; q("#fxPal")']]), [], "and writes to its own nodes are not flagged");
 }
 
-function styleBattery(member, shared) {
+function styleBattery(member, shared, boards) {
   ok(!/\(pointer: coarse\)/.test(member), "the member sheet asks about any pointer and never only the primary one");
   ok(/@media \(any-pointer: coarse\) \{ \.fm-lines \.fm-t, \.fm-lines li, \.fm-cols summary \{ min-height: 44px; \} \}/.test(member), "its rows and disclosures grow for any coarse pointer");
-  ok(/@media \(any-pointer: coarse\) \{ \.fm-act \{ min-height: 44px; \} \}/.test(shared), "the Watch action grows for any coarse pointer");
+  ok(/@media \(any-pointer: coarse\) \{ \.flows-body\[data-lux="1"\] \.bd-lists > \.ui-more \{ min-height: 44px; \} \}/.test(boards), "the edit button beside the reader's list grows for any coarse pointer");
   ok(/@media \(any-pointer: coarse\) \{ \.ui-exp\[data-member\] \.ui-exp-b, \.ui-exp\[data-member\] \.ui-exp-i \{ min-height: 44px; \} \}/.test(shared), "and so do the Export button and items of a member menu");
   ok(/@media \(pointer: coarse\) \{ \.ui-exp-i \{ min-height: 44px; \} \}/.test(shared), "while the shared export rule is what it was");
 }
 
 const STYLE_MUTANTS = [
   ["the rows on the primary pointer only", "member", [["@media (any-pointer: coarse) { .fm-lines .fm-t,", "@media (pointer: coarse) { .fm-lines .fm-t,"]]],
-  ["the Watch action on the primary pointer only", "shared", [["@media (any-pointer: coarse) { .fm-act {", "@media (pointer: coarse) { .fm-act {"]]],
+  ["the edit button on the primary pointer only", "boards", [['@media (any-pointer: coarse) { .flows-body[data-lux="1"] .bd-lists', '@media (pointer: coarse) { .flows-body[data-lux="1"] .bd-lists']]],
   ["the member menu on the primary pointer only", "shared", [["@media (any-pointer: coarse) { .ui-exp[data-member] .ui-exp-b,", "@media (pointer: coarse) { .ui-exp[data-member] .ui-exp-b,"]]],
   ["the shared export rule widened", "shared", [["@media (pointer: coarse) { .ui-exp-i { min-height: 44px; } }", "@media (any-pointer: coarse) { .ui-exp-i { min-height: 44px; } }"]]],
 ];
@@ -178,7 +183,6 @@ const SHELL_MUTANTS = [
   ["the first button without data-member", [['class="fx-search fx-mem" data-member data-member-open="since"', 'class="fx-search fx-mem" data-member-open="since"']]],
   ["the second button without data-member", [['class="fx-search fx-mem" data-member data-member-open="list"', 'class="fx-search fx-mem" data-member-open="list"']]],
   ["the star slot missing from the server HTML", [['if (slug === "ticker" && once(out, HERO)) out = after(out, HERO, STAR_SLOT);', ""]]],
-  ["the Watch action missing", [['if (slug === "watch" && once(out, WATCH)) out = after(out, WATCH, WATCH_ACTION);', ""]]],
   ["an export menu for every asked page", [["Object.hasOwn(EXPORT_ANCHORS, slug) && once(out, EXPORT_ANCHORS[slug])", "(Object.hasOwn(EXPORT_ANCHORS, slug) ? once(out, EXPORT_ANCHORS[slug]) : true)"]]],
   ["the export menu drawn when not asked for", [["exportOpen === true && ", ""]]],
   ["the export script always loaded", [['...(exports && !out.includes("/assets/js/flows-export.js") ? [v("/assets/js/flows-export.js")] : [])', '...[v("/assets/js/flows-export.js")]']]],
@@ -219,8 +223,8 @@ privacyBattery();
 storageBattery();
 nullGuardBattery(CLIENT_FILES);
 const MEMBER_CSS_TEXT = read("assets/css/flows-member.css");
-const SHARED_CSS_TEXT = read("assets/css/flows.css");
-styleBattery(MEMBER_CSS_TEXT, SHARED_CSS_TEXT);
+const SHARED_CSS_TEXT = read("assets/css/flows.css"), BOARDS_CSS_TEXT = read("assets/css/flows-lux-board.css");
+styleBattery(MEMBER_CSS_TEXT, SHARED_CSS_TEXT, BOARDS_CSS_TEXT);
 ok(read("assets/js/lab-suite.bundle.js").includes(STORAGE_TEXT.trim()), "the lab bundle holds the committed storage.js, byte for byte");
 
 for (const [label, transforms] of SHELL_MUTANTS) {
@@ -233,7 +237,8 @@ for (const [label, transforms] of STORAGE_MUTANTS) {
 for (const [label, which, transforms] of STYLE_MUTANTS) {
   const member = which === "member" ? mutateText(MEMBER_CSS_TEXT, transforms, label) : MEMBER_CSS_TEXT;
   const shared = which === "shared" ? mutateText(SHARED_CSS_TEXT, transforms, label) : SHARED_CSS_TEXT;
-  ok(await killed(() => styleBattery(member, shared)), "PLANTED " + label + " fails the style battery");
+  const boards = which === "boards" ? mutateText(BOARDS_CSS_TEXT, transforms, label) : BOARDS_CSS_TEXT;
+  ok(await killed(() => styleBattery(member, shared, boards)), "PLANTED " + label + " fails the style battery");
 }
 for (const [label, transforms] of NULL_MUTANTS) {
   const [rel, text] = CLIENT_FILES.find(([r]) => r === label[0]);
@@ -246,6 +251,61 @@ for (const [label, transforms] of ROUTE_MUTANTS) {
 for (const [name, probe] of [["innerText", "x.innerText"], ["a member route", 'fetch("/api/me/since")'], ["a selection read", "getSelection().toString()"]]) {
   const real = MODEL_FACING.map((rel) => [rel, read(rel)]);
   ok(await killed(() => eq(privacyScan([...real, ["flows-bar-ask.js", read("assets/js/flows-bar-ask.js") + "\n" + probe]]), [], "x")), "PLANTED " + name + " in the Ask client fails the privacy scan");
+}
+
+const UI_REL = "assets/js/flows-member-ui.js", UI_TEXT = read(UI_REL);
+const pureOf = (text) => { const ctx = {}; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(text, ctx); return ctx.__FlowsMemberUiTest; };
+const plain = (v) => JSON.parse(JSON.stringify(v));
+function pureBattery(C) {
+  const near = (x, y) => Math.abs(x - y) < 1e-12;
+  const all = { sessionDate: "2026-12-18", t: ["SYA001", "SYA002", "SYA003"], cols: { px: [8510, 1234, null], chg: [208, -50, 10], iv30p: [358, null, 200] }, units: { px: ["usd", 100], chg: ["fraction", 10000], iv30p: ["vol", 1000] } };
+  const now = { session: "2026-12-21", fields: ["px", "prev", "chg", "iv30p"], rows: { SYA002: [13, 12.5, 0.04, 0.5] } };
+  const both = C.foldQuotes(all, now), one = both.get("SYA001"), two = both.get("SYA002");
+  ok(near(one.px, 85.1) && near(one.chg, 0.0208) && near(one.im, 0.358 / Math.sqrt(252)) && one.day === "Fri", "a name outside the live screen has its stored close, its change and its implied day, under the close's weekday");
+  ok(two.px === 13 && two.chg === 0.04 && near(two.im, 0.5 / Math.sqrt(252)) && two.day === "", "a live name has the live price and no weekday");
+  ok(!both.has("SYA003"), "a name with no price has no quote, never a zero");
+  ok(near(C.foldQuotes(all, { ...now, session: "2026-12-17" }).get("SYA002").px, 12.34), "a live screen older than the stored one is not read");
+  ok(C.foldQuotes(all, null).get("SYA002").im === null, "a missing volatility leaves the implied day out");
+  ok(C.foldQuotes(null, now).get("SYA002").px === 13 && C.foldQuotes(null, null) === null, "one read is enough, and two failed reads are said as such");
+  const model = sinceModel({ now: SN.NOW, prevSeenMs: SN.PREV, ...SN.worldOf(SN.PREV) }), day = (d) => "<" + d.slice(5) + ">", kinds = new Set();
+  for (const g of model.groups) for (const l of g.lines) {
+    const c = plain(C.splitLine(l, day)), text = c.map((x) => x.text).join("|");
+    kinds.add(l.kind);
+    ok(c.length >= 2 && c.every((x) => x.at) && c.filter((x) => x.at === "v").length === 1, l.kind + ": every line the server writes stands in columns: " + l.rest + " as " + text);
+    ok(!/20\d\d-\d\d/.test(text), l.kind + ": and prints no stored date");
+    const v = c.find((x) => x.at === "v");
+    if (l.kind === "flow") ok(/^\d+ windows?$/.test(c[0].text) && /^\$/.test(v.text) && v.tone === null && ["buyers", "sellers", "\u2014"].includes(c[2].text) && l.rest.endsWith(c[2].title), "flow: windows, premium and who leaned, with the reason beside a dash");
+    if (l.kind === "move") ok(v.tone === (l.rest.startsWith("\u2212") ? "down" : "up") && v.text === (l.rest.startsWith("\u2212") ? "" : "+") + l.rest.split(" ")[0] + "\u00d7", "move: the sign and its colour");
+    if (["cleared", "flipped"].includes(l.kind)) ok(v.tone === (/bullish(?: board)?$/.test(l.rest) ? "up" : "down") && l.rest.toLowerCase().includes(v.text.toLowerCase()), "board: the side a name is on now, in its colour");
+    if (l.kind === "faded") ok(v.tone === null && c[0].text === "left", "a side a name has left has no colour");
+    if (l.kind === "entering") ok(/^in \d+ sessions?$/.test(c[0].text) && /^<\d\d-\d\d>$/.test(v.text), "a report: how far and on which day");
+  }
+  for (const [l, want] of [
+    [{ kind: "flow", rest: "3 windows \u00b7 $1.2M \u00b7 lean \u2014 sided premium under 40 percent of total" }, "3 windows|$1.2M|\u2014"],
+    [{ kind: "move", rest: "\u22128.42 typical moves \u00b7 near a report" }, "report near|\u22128.42\u00d7"],
+    [{ kind: "flipped", rest: "flipped from bearish to bullish" }, "flipped to|Bullish"],
+    [{ kind: "faded", rest: "fell out of the bullish board" }, "left|Bullish"],
+    [{ kind: "soon", rest: "2026-12-21 \u00b7 timing \u2014 not published" }, "time not stated|<12-21>"],
+    [{ kind: "flow", rest: "a sentence no rule knows on 2026-12-21" }, "a sentence no rule knows on <12-21>"],
+  ]) eq(plain(C.splitLine(l, day)).map((x) => x.text).join("|"), want, "the line reads " + want);
+  ok(["flow", "move"].every((k) => kinds.has(k)) && kinds.size >= 4, "the server's own world shows the kinds that are read (" + [...kinds].join(", ") + ")");
+}
+pureBattery(pureOf(UI_TEXT));
+for (const [label, from, to] of [
+  ["prices left in their stored scale", "v === null || !u ? null : v / u", "v === null || !u ? null : v"],
+  ["an older live screen over a newer close", "live.session >= whole.sessionDate", "true"],
+  ["a live price under a weekday", 'live.fields.indexOf(k)]), "")', 'live.fields.indexOf(k)]), last)'],
+  ["an implied year for an implied day", "iv / Math.sqrt(252)", "iv"],
+  ["a missing price as zero", "if (px !== null) out.set", "out.set"],
+  ["a rise with no sign", '(z[1] || "+")', "z[1]"],
+  ["a fall in green", 'z[1] ? "down" : "up"', 'z[1] ? "up" : "down"'],
+  ["a board left in its colour", 'board[1] === "fell out" ? null : ', ""],
+  ["the side a name came from", "\\b.*?\\b(bullish|bearish)(?: board)?$", "\\b.*?\\b(bullish|bearish)\\b"],
+  ["a dash with no reason", 'lean[1] || "\\u2014", null, bits[2]', 'lean[1] || "\\u2014", null, null'],
+  ["stored dates", '.replace(/\\b20\\d\\d-\\d\\d-\\d\\d\\b/g, day), bits', ", bits"],
+]) {
+  ok(UI_TEXT.split(from).length === 2, "the planted build " + label + " finds its line");
+  ok(await killed(() => pureBattery(pureOf(UI_TEXT.replace(from, () => to)))), "PLANTED " + label + " fails the watchlist and briefing battery");
 }
 
 console.log("flows-member-shell: " + T.checks + " checks");

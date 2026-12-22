@@ -13,12 +13,13 @@
     if (!body || body.v !== 1 || !Array.isArray(body.t) || !Array.isArray(body.nm) || !Array.isArray(body.lg)) return out;
     if (body.nm.length !== body.t.length || body.lg.length !== body.t.length) return out;
     var fr = Array.isArray(body.fr) && body.fr.length === body.t.length ? body.fr : null;
+    var sn = Array.isArray(body.sn) && body.sn.length === body.t.length ? body.sn : null;
     for (var i = 0; i < body.t.length; i++) {
       var t = body.t[i];
       if (typeof t !== "string" || !TICKER.test(t)) continue;
       var nm = typeof body.nm[i] === "string" && body.nm[i] ? body.nm[i] : null;
       var lg = Number.isInteger(body.lg[i]) && body.lg[i] > 0 ? body.lg[i] : 0;
-      out.set(t, [nm, lg, lg > 0 && fr !== null && fr[i] === 1 ? 1 : 0]);
+      out.set(t, [nm, lg, lg > 0 && fr !== null && fr[i] === 1 ? 1 : 0, sn !== null && typeof sn[i] === "string" && sn[i] ? sn[i] : nm]);
     }
     return out;
   }
@@ -26,6 +27,11 @@
   function name(t) {
     var e = S.at.get(t);
     return e ? e[0] : null;
+  }
+
+  function short(t) {
+    var e = S.at.get(t);
+    return e ? e[3] : null;
   }
 
   function version(t) {
@@ -52,13 +58,18 @@
     return h % 12;
   }
 
-  function mono(el) {
+  function letters(el) {
     var m = document.createElement("span");
     m.className = "ui-logo-mono";
     m.textContent = monogram(el.dataset.t);
+    return m;
+  }
+
+  function mono(el) {
     el.dataset.state = "mono";
     delete el.dataset.fit;
-    el.replaceChildren(m);
+    delete el.dataset.wait;
+    el.replaceChildren(letters(el));
   }
 
   function fill(el) {
@@ -79,7 +90,12 @@
     el.dataset.v = String(v);
     if (fit) el.dataset.fit = fit;
     else delete el.dataset.fit;
-    el.replaceChildren(img);
+    delete el.dataset.wait;
+    if (img.complete && img.naturalWidth > 0) { el.replaceChildren(img); return; }
+    var under = letters(el), show = function () { if (img.parentNode !== el) return; delete el.dataset.wait; under.remove(); };
+    el.dataset.wait = "1";
+    img.addEventListener("load", function () { img.decode().then(show, show); }, { once: true });
+    el.replaceChildren(under, img);
   }
 
   function mark(t, o) {
@@ -119,11 +135,13 @@
   var api = Object.freeze({
     load: load,
     name: name,
+    short: short,
     version: version,
     has: function (t) { return version(t) > 0; },
     framed: framed,
     status: function () { return S.status; },
     rows: function () { return S.at; },
+    plain: function () { var out = new Map(); S.at.forEach(function (e, t) { if (e[3]) out.set(t, e[3]); }); return out; },
     mark: mark,
     monogram: monogram,
     tint: tint,

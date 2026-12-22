@@ -261,7 +261,7 @@ const recipe = (Q, p, r) => {
   return Q.priceStructure(setup, { family: r.strategy === "cc" ? "covered-call" : "short-put", expiry: r.expiry, legs, basis: "natural" });
 };
 const pct0 = (v) => (v === null || v === undefined ? DASH : (v < 0 ? MINUS : "") + (Math.abs(v) * 100).toFixed(0) + "%");
-const usd = (v) => (v === null || v === undefined ? DASH : (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + Math.abs(Math.round(v)).toLocaleString("en-US"));
+const usd = (v) => (v === null || v === undefined ? DASH : (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US"));
 
 const browser = await chromium.launch();
 try {
@@ -302,9 +302,10 @@ try {
   const statusShown = (pg = page) => pg.$eval("#deskStatus", (n) => !n.classList.contains("visually-hidden"));
 
   {
-    await page.goto(server.baseURL + "/flows/desk/", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => /Add a symbol/.test(document.getElementById("deskStatus").textContent), null, { timeout: 15000 });
     eq(await page.locator("#dkList").count(), 1, "the list of lines is present");
-    eq(await page.locator("#dkLinesM").isHidden(), true, "and hidden before a symbol is added — no empty table shell");
+    eq(await page.locator("#dkList .dk-head, #dkList .dk-row").count(), 0, "and with no idea and no board published to open on it draws no empty table");
     ok(/Add a symbol/.test(await statusText()), "and the status invites one");
     eq(await page.locator("#deskAll").isDisabled(), true, "select-all is disabled with nothing to select");
     eq(await page.locator("#deskBP").count(), 1,
@@ -359,8 +360,7 @@ try {
     ok(!(await strikesOf()).includes(30),
        "the zero-bid contract is absent — no bid is no sale, not a cheap one");
 
-    await page.evaluate(() => { location.hash = "view=lines"; });
-    await page.waitForFunction(() => !document.getElementById("dkP-lines").inert);
+    await showView(page, "lines");
     const lines = await openInfo(page.locator('#dkLinesM [aria-label="About lines"]'));
     ok(/of 3 quoted contracts/.test(lines) && /first gate it failed/.test(lines),
        "and the same partition is one tap away in the Lines disclosure, where a sighted reader finds it");
@@ -548,12 +548,12 @@ try {
   {
     await page.click("#deskClear");
     await page.waitForFunction(() => document.querySelectorAll(".desk-chip").length === 0, null, { timeout: 8000 });
-    eq(await page.locator("#dkLinesM").isHidden(), true, "clearing hides the list");
+    eq(await page.locator("#dkList .dk-head, #dkList .dk-row").count(), 0, "clearing empties the list");
     eq(new URL(page.url()).searchParams.get("t"), null, "and empties the watchlist in the URL");
   }
 
   {
-    await page.goto(server.baseURL + "/flows/desk/?t=AAA,BBB&rank=premium&strategy=csp", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB&rank=premium&strategy=csp", { waitUntil: "domcontentloaded" });
     await settle(1);
     const syms = (await page.locator(".desk-chip__sym").allTextContents()).map((s) => s.trim());
     assert.deepEqual(syms, ["AAA", "BBB"], "a shared URL restores the whole watchlist"); checks++;
@@ -584,7 +584,7 @@ try {
 
   {
     const BP = 10000;
-    await page.goto(server.baseURL + "/flows/desk/?t=AAA,BBB&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(3);
 
     const chainOf = async (symbol) => {
@@ -712,7 +712,7 @@ try {
       try { got.push(await res.json()); } catch { return; }
     });
     await probe.setViewportSize({ width: 1440, height: 1000 });
-    await probe.goto(server.baseURL + "/flows/desk/?t=AAA,BBB&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
+    await probe.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(3, probe);
     await probe.waitForFunction(() => !!document.querySelector("#dkScatter svg"), null, { timeout: 10000 });
     const aaa = got.find((p) => p && p.ticker === "AAA");
@@ -815,7 +815,7 @@ try {
       try { got.push(await res.json()); } catch { return; }
     });
     await wired.setViewportSize({ width: 1440, height: 1000 });
-    await wired.goto(server.baseURL + "/flows/desk/?t=AAA,EEE,OPP&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
+    await wired.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,EEE,OPP&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(8, wired);
     for (let i = 0; i < 60 && !["AAA", "EEE", "OPP"].every((t) => got.some((p) => p && p.ticker === t)); i++) await wired.waitForTimeout(250);
     await showView(wired, "lines");
@@ -872,7 +872,7 @@ try {
   }
 
   {
-    await page.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(120);
     await showView(page, "lines");
     const sticky = await page.evaluate(() => {
@@ -907,7 +907,7 @@ try {
 
   {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(server.baseURL + "/flows/desk/?t=CCC,DDD&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=CCC,DDD&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(3);
     await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
     await showView(page, "smile");
@@ -1088,7 +1088,7 @@ try {
 
   {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(120);
     eq(await rowCount(), 120, "the route sends its top 120 and the desk holds all of them");
     await showView(page, "lines");
@@ -1173,7 +1173,7 @@ try {
     twin.on("pageerror", (e) => pageErrors.push(String(e)));
     const asked = [];
     twin.on("request", (req) => { if (req.url().includes("/api/flows/chain")) asked.push(new URL(req.url()).searchParams.get("rank")); });
-    await twin.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=yieldOnCollateral&bp=50000", { waitUntil: "domcontentloaded" });
+    await twin.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=yieldOnCollateral&bp=50000", { waitUntil: "domcontentloaded" });
     await twin.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length === 120, null, { timeout: 20000 });
     await showView(twin, "lines");
     eq(asked.length, 1, `the first load asks the route once (${asked.join(",")})`);
@@ -1200,7 +1200,7 @@ try {
       if (rank === "premium") await new Promise((r) => setTimeout(r, 1500));
       await route.continue();
     });
-    await racer.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
+    await racer.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
     await racer.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length === 120, null, { timeout: 20000 });
     await showView(racer, "lines");
     await racer.selectOption("#deskRank", "premium");
@@ -1223,7 +1223,7 @@ try {
       asked.push(new URL(route.request().url()).searchParams.get("rank"));
       await route.continue();
     });
-    await stepper.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
+    await stepper.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
     await stepper.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length === 120, null, { timeout: 20000 });
     await showView(stepper, "lines");
     const settled = asked.length;
@@ -1256,7 +1256,7 @@ try {
         .filter(([k]) => !["x-chain-age", "content-length"].includes(k.toLowerCase())));
       await route.fulfill({ status: res.status(), headers, body: await res.body() });
     });
-    await bare.goto(server.baseURL + "/flows/desk/?t=AAA", { waitUntil: "domcontentloaded" });
+    await bare.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA", { waitUntil: "domcontentloaded" });
     await bare.waitForFunction(() => /sellable/.test(document.querySelector(".desk-chip__note")?.textContent || ""), null, { timeout: 20000 });
     const note = await bare.locator(".desk-chip__note").first().textContent();
     ok(!/just now/.test(note), `an unstated age is not reported as a fresh one (${note})`);
@@ -1274,7 +1274,7 @@ try {
       await route.fulfill({ status: 200, headers: { "content-type": "application/json; charset=utf-8", "x-chain-age": "0" },
         body: "<!doctype html><title>a captive portal, with a 200 on it</title>" });
     });
-    await junk.goto(server.baseURL + "/flows/desk/?t=AAA", { waitUntil: "domcontentloaded" });
+    await junk.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA", { waitUntil: "domcontentloaded" });
     await junk.waitForFunction(() => {
       const t = document.querySelector(".desk-chip__note")?.textContent || "";
       return t !== "" && !/loading/.test(t);
@@ -1299,7 +1299,7 @@ try {
       const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => k.toLowerCase() !== "content-length"));
       await route.fulfill({ status: res.status(), headers, body: JSON.stringify(body) });
     });
-    await thin.goto(server.baseURL + "/flows/desk/?t=FFF,AAA&strategy=csp", { waitUntil: "domcontentloaded" });
+    await thin.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF,AAA&strategy=csp", { waitUntil: "domcontentloaded" });
     await thin.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length === 121, null, { timeout: 20000 });
     const foot = await thin.locator("#deskFoot").textContent();
     ok(/10 lines below the cut are not on this list/.test(foot),
@@ -1315,7 +1315,7 @@ try {
     const clockErrors = [];
     clockPage.on("pageerror", (e) => clockErrors.push(String(e)));
     await clockPage.clock.install({ time: new Date("2026-08-25T14:00:00Z") });
-    await clockPage.goto(server.baseURL + "/flows/desk/?t=GGG", { waitUntil: "domcontentloaded" });
+    await clockPage.goto(server.baseURL + "/flows/desk/?risk=any&t=GGG", { waitUntil: "domcontentloaded" });
     const noteText = () => clockPage.evaluate(() => { const n = document.querySelector(".desk-chip__note"); return n ? n.textContent : ""; });
     const until = async (test, what) => {
       let last = "";
@@ -1341,7 +1341,7 @@ try {
 
   {
     eq(pageErrors.length, 0, `no uncaught page error across the whole session (${pageErrors[0] || ""})`);
-    await page.goto(server.baseURL + "/flows/desk/?t=AAA,BBB&bp=10000", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB&bp=10000", { waitUntil: "domcontentloaded" });
     await settle(3);
     eq(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, "the desk does not overflow a 390px viewport");
     eq(await page.locator("#dkList").getAttribute("role"), "list", "the lines are announced as a list");
@@ -1356,7 +1356,7 @@ try {
   }
 
   {
-    await page.goto(server.baseURL + "/flows/desk/?t=AAA,BBB,CCC,DDD", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB,CCC,DDD", { waitUntil: "domcontentloaded" });
     await settle(4);
     const fade = (to) => page.$eval(".dk-chipw", (w, end) => new Promise((res) => {
       const s = w.firstChild;

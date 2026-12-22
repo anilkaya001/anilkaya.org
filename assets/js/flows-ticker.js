@@ -40,7 +40,14 @@
     return m < 0 ? [one, one.length] : [one.slice(0, 24 + m).trim() + ".", 24 + m + 1];
   }
   const STALE_LEAD = "This card describes an earlier session than the last closed one, so every grade is capped at weak.";
-  const typo = (t) => String(t).replace(/(^|[\s(])-(?=\d)/g, "$1" + MINUS);
+  const held = (t) => (UI.lux ? t.replace(/\u2212(?=[$\d])/g, "\u2212\u2060") : t);
+  function mute(st, label, height) {
+    if (!UI.luxName) return UI.silent(st, label, height);
+    const why = String((st && st.reason) || "Nothing was read."), one = UI.luxName.model.sentences(why)[0] || why;
+    return h("div", { class: "ln-mute", role: "note", "data-state": (st && st.state) || "unavailable", "aria-label": label + ": " + why, title: one === why ? null : why, style: { "--silent-h": (height || 180) + "px" } }, h("p", null, one));
+  }
+  const dayed = (t) => (UI.luxName ? t.replace(/\b20\d\d-\d\d-\d\d\b/g, (d) => F.day(d)) : t);
+  const typo = (t) => held(dayed(String(t)).replace(/(^|[\s(])-(?=\d)/g, "$1" + MINUS));
   const chipDash = (state) => h("span", { class: "ft-cdash" }, DASH, glyph((UI.STATES[state] || UI.STATES.unavailable).g));
   const dayDiff = (a, b) => Math.round((Date.parse(b.slice(0, 10) + "T00:00:00Z") - Date.parse(a.slice(0, 10) + "T00:00:00Z")) / 864e5);
   const dirTone = (d) => (/^(bull|bullish|up|long)$/i.test(String(d || "")) ? "up" : /^(bear|bearish|down|short)$/i.test(String(d || "")) ? "down" : "flat");
@@ -257,8 +264,8 @@
     if (terms.some(([k, v]) => num(v) === null || num(w[k]) === null)) return null;
     const raw = terms.reduce((a, [k, v]) => a + w[k] * v, 0);
     if (Math.round(raw * 100) !== card.conviction) return null;
-    return "Conviction " + card.conviction + " = " + terms.map(([k, v]) => Math.round(w[k] * 100) + "% × " + k + " " + Math.round(v * 100)).join(" + ") +
-      ". Agreement is a COUNT of families on the score's side, so it steps rather than slides, and two nearby convictions can differ by a whole axis.";
+    return "Agreement " + card.conviction + " = " + terms.map(([k, v]) => Math.round(w[k] * 100) + "% × " + k + " " + Math.round(v * 100)).join(" + ") +
+      ". Agreement is a COUNT of families on the score's side, so it steps rather than slides, and two nearby values can differ by a whole axis.";
   }
 
   const FAMS = [["F", "Flow", true], ["P", "Positioning", true], ["D", "Path", true], ["V", "Volatility", false], ["O", "Quality", false]];
@@ -314,7 +321,7 @@
     if (!lvls.some((l) => l.kind === "strike_sum_crossing")) rows.push(["Strike-sum crossing", num(card.strikeSumCrossing) !== null ? "$" + F.px(card.strikeSumCrossing) : "— quiet: the strike ladder's running sum does not change sign over the strikes read"]);
     if (!lvls.some((l) => l.kind === "zero_gamma")) rows.push(["Zero-gamma level", num(card.zeroGamma) !== null ? "$" + F.px(card.zeroGamma) : "— unavailable: the card carries no chain profile, or its profile changes no sign within ±15% of spot"]);
     const pm = (card.panels || {}).pricedMove;
-    if (pm && pm.status === "ok") rows.push([num(pm.movePerc) !== null ? "Priced move to the end-of-week expiry" : "Priced move, " + (num(pm.sessions) || 10) + " sessions, one s.d.", num(pm.movePerc) !== null ? "±" + F.pct(pm.movePerc) : num(pm.impliedMove) !== null ? "±" + F.pct(pm.impliedMove) : null]);
+    if (pm && pm.status === "ok") rows.push([num(pm.movePerc) !== null ? "Priced move over " + spanSaid(pm) : "Priced move, " + (num(pm.sessions) || 10) + " sessions, one s.d.", num(pm.movePerc) !== null ? "±" + F.pct(pm.movePerc) : num(pm.impliedMove) !== null ? "±" + F.pct(pm.impliedMove) : null]);
     const rk = rankByDate(card);
     const vc = (card.panels || {}).volContext;
     const why = !vc ? "the card predates the volatility context panel" : vc.status !== "ok" ? String(vc.reason || vc.note || "the volatility context was not published").replace(/\.$/, "") : !vc.ivRank || vc.ivRank.status !== "ok" ? String((vc.ivRank && (vc.ivRank.reason || vc.ivRank.note)) || "no ranked session on the card").replace(/\.$/, "") : "no ranked session on the card";
@@ -336,6 +343,8 @@
     const S = spotOf(card);
     const lq = liveQuote();
     if (lq) return { px: lq.price, prev: numOr(lq.prevClose, S !== null && card.sessionDate === UI.freshness.market().expected ? S : null), live: true, readAt: lq.readAt };
+    const T = UI.luxName ? UI.luxName.now(card) : null;
+    if (T) return { px: T.px, prev: T.prev, live: false, late: T, readAt: new Date(T.at).toISOString() };
     const q = quoteOf();
     if (q && (card.lite || behind(card))) return { px: q.price, prev: num(q.prevClose), live: false, close: true, readAt: q.readAt, day: closeDay(q) };
     const ctx = (card.panels || {}).context || {};
@@ -401,7 +410,7 @@
     }
     A.load().then(() => {
       if (STATE.card !== card || !sub.isConnected) return;
-      sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));
+      sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean)); sub.title = heroName(card);
     });
   }
 
@@ -412,7 +421,7 @@
     const pm = okOf(P.pricedMove) || {};
     $("ftHeroT").textContent = card.ticker;
     const sub = $("ftHeroSub");
-    sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));
+    sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean)); sub.title = heroName(card);
     heroIdentity(card, sub);
     renderFlags(card);
     paintPrice(card, true);
@@ -420,7 +429,7 @@
   }
 
   function kindTag(card) {
-    const k = card.depth === "fund" || /etf/i.test(card.type || "") ? "ETF" : card.depth === "index" ? "Index" : /adr/i.test(card.type || "") ? "ADR" : null;
+    const k = card.depth === "fund" || card.depth === "index" || /etf/i.test(card.type || "") ? "ETF" : /adr/i.test(card.type || "") ? "ADR" : null;
     return k ? tag(k) : null;
   }
   function staleChip(card, st) {
@@ -446,6 +455,7 @@
   const liveInfo = () => ({ title: "Live price", state: "live", asOf: F.time(PX.pp.readAt),
     lead: "Re-read from the feed's live quote while the session is open. Every other reading on this page is the session's, as the card published it.",
     facts: [["Last", F.px(PX.q.price)], ["Previous close", F.px(PX.q.prevClose)], ["Session open", F.px(PX.q.open)], ["High", F.px(PX.q.high)], ["Low", F.px(PX.q.low)], ["Print time", PX.q.tapeTime ? F.time(PX.q.tapeTime) : null], ["Card close", F.px(PX.S)]] });
+  const lateInfo = () => ({ title: "Last read", asOf: F.time(PX.pp.readAt), lead: "The feed\u2019s price at the site\u2019s last read of this session.", facts: [["Last", F.px(PX.pp.px)], ["Previous close", F.px(PX.pp.prev)], ["Card close", F.px(PX.S)]] });
   const closeInfo = () => ({ title: "Close", asOf: F.time(PX.pp.readAt), lead: "The feed's last price, which can include trades after the regular session closed. The session close is the figure below as Card close. Every other figure on this page is from the session of " + PX.card.sessionDate + ".",
     facts: [["Last", F.px(PX.q.price)], ["Previous close", F.px(PX.q.prevClose)], ["Card close", F.px(PX.S)]] });
   const readInfo = () => ({ title: "Last read", asOf: F.time(PX.at),
@@ -454,6 +464,7 @@
   const cell = (tag) => h(tag, { "data-c": "" });
   const LAST = {
     live: () => [h("span", { class: "ft-live" }, glyph("live")), cell("span"), info("the live price", liveInfo)],
+    late: () => [h("i", { class: "ln-on", "aria-hidden": "true" }), cell("span"), cell("span"), info("the last read price", lateInfo)],
     close: () => [glyph("closed"), h("span", null, "Close"), cell("b"), cell("span"), info("the close", closeInfo)],
     close0: () => [glyph("closed"), h("span", null, "Close"), info("the close", closeInfo)],
     read: () => [glyph("closed"), h("span", null, "Last print"), cell("b"), cell("span"), cell("span"), info("the last read price", readInfo)],
@@ -469,15 +480,15 @@
     const S = spotOf(card);
     const q = quoteOf();
     const rp = card.readPx && num(card.readPx.px) !== null ? card.readPx : null;
-    const mode = pp.live ? "live" : pp.close ? (pp.day ? "close" : "close0") : (q || rp) && S !== null ? "read" : "none";
+    const mode = pp.live ? "live" : pp.late ? "late" : pp.close ? (pp.day ? "close" : "close0") : (q || rp) && S !== null ? "read" : "none";
     const lastPx = mode === "read" ? (q ? q.price : rp.px) : null;
     const at = mode === "read" ? (q ? q.readAt : rp.readAt) : pp.readAt;
     const d = mode === "read" ? lastPx / S - 1 : null;
     const same = mode === "read" && S !== null && Math.abs(lastPx - S) < 0.005;
     const dTone = same ? "flat" : tone(d, 0.00005);
     const chgText = chg === null ? null : F.signed(chg, 2) + "  " + F.pct(pct, 2, true);
-    const chgLabel = chg === null ? null : (pp.live ? "Change against the previous close " : "Session change ") + F.px(chg) + ", " + F.pct(pct, 2, true);
-    const cells = mode === "live" ? [F.time(at)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), same ? "same as close" : F.pct(d, 2, true) + " vs session close", F.time(at)] : [];
+    const chgLabel = chg === null ? null : (pp.live || pp.late ? "Change against the previous close " : "Session change ") + F.px(chg) + ", " + F.pct(pct, 2, true);
+    const cells = mode === "live" ? [F.time(at)] : mode === "late" ? [F.time(at), pp.late.was + " close " + F.px(S)] : mode === "close" ? [day(pp.day), S !== null && pp.px !== null && Math.abs(pp.px - S) >= 0.005 ? "Session close " + F.px(S) : ""] : mode === "read" ? [F.px(lastPx), same ? "same as close" : F.pct(d, 2, true) + (UI.lux ? "" : " vs session close"), F.time(at)] : [];
     const key = [text, mode, t, chgText, chgLabel, dTone, ...cells].join("\n");
     Object.assign(PX, { card, pp, q, S, rp, lastPx, at });
     const fresh = !$("ftPxV") || STATE.pxShown === null;
@@ -519,26 +530,42 @@
     const im = num(pm.impliedMove);
     const cx = STATE.cardX && okOf(STATE.cardX.gex);
     const gate = score === null && card.gate && isoOk(card.gate.earnings) ? card.gate : null;
+    const tell = {
+      score: () => ({ title: "Options score", lead: score === null ? "No score was published on this card." : card.ticker + " scores " + F.signed(score) + " of ±100 this session, with agreement " + (num(card.conviction) === null ? DASH : card.conviction) + " of 100.",
+        facts: famFacts(card), notes: ["Flow and Path are blended, then scaled by the Quality gate.", "Sector and size are then taken out of the result.", "So the rows do not add up to the score.", "Volatility is context, not part of the score.", "Agreement is a separate number."] }),
+      agreement: () => ({ title: "Agreement", lead: "How far the families agree, how much of the card was measured, and how long the flow persisted.", facts: convFacts(card), notes: [convMath(card)] }),
+      gamma: () => ({ title: "Dealer gamma", lead: gl ? "Dealers are " + gl + " gamma " + DEALER_CLAUSE + ": their hedging " + (gl === "short" ? "buys rallies and sells dips, which amplifies moves." : "sells rallies and buys dips, which dampens moves.") : "No regime reading on this card.",
+        facts: [["Book γ per 1%", F.money(reg.bookGamma, true)], ["Added today per 1%", F.money(numOr(reg.flowGamma, reg.netGamma), true)], ["Read from", reg.labelFrom || null], ["Zero crossings", num(reg.crossings) === null ? null : String(reg.crossings)], ["Zero-gamma level", card.panels.levels && card.panels.levels.zeroGamma && num(card.panels.levels.zeroGamma.px) !== null ? F.px(card.panels.levels.zeroGamma.px) + flipCount(card.panels.levels) : null],
+          ["1Y z", cx && num(cx.z) !== null ? F.signed(cx.z, 2) : null], ["Same sign for", cx && num(cx.persist) !== null ? SESSIONS(cx.persist) : null], ["Long share of the year", cx ? F.pct(cx.longShare, 0) : null]],
+        notes: ["The zero-gamma level is open-interest dealer gamma re-priced at each hypothetical spot, each contract at its own volatility and expiry, assuming dealers long calls and short puts."] }),
+      iv: () => ({ title: "IV rank", state: ivr.st.state === "ok" ? null : ivr.st.state, lead: ivr.st.state === "ok" ? "IV rank, " + Math.round(ivr.v * 100) + " of 100: where today sits between its 1-year low and high. The feed does not document which tenor of implied volatility it ranks." : ivr.st.reason,
+        facts: [["IV 30d", F.pct(numOr((okOf((STATE.cardX || {}).cone) || {}).iv30, pm.iv30))], ["Momentum", num(pm.ivMomentum) === null ? null : F.pts(pm.ivMomentum) + " pts"]] }),
+    };
+    if (UI.luxName) {
+      const spare = card.panels.levels && card.panels.levels.zeroGamma ? num(card.panels.levels.zeroGamma.atSpot) : null;
+      UI.luxName.strip($("ftChips"), card, STATE.cardX, STATE.hist, {
+        score: () => { const a = tell.score(), b = tell.agreement(); return { ...a, facts: a.facts.concat(b.facts), notes: a.notes.concat(b.notes) }; },
+        iv: () => { const a = tell.iv(); return { title: "Implied volatility, 30 days", facts: [["IV rank", ivr.v === null ? null : F.pct(ivr.v, 0).slice(0, -1) + " of 100"], ["Change on the day", a.facts[1][1]]] }; },
+        gex: () => { const a = tell.gamma(); return { ...a, facts: [["Whole chain, the feed's figure", cx ? F.money(cx.usd1pct, true) : null], ["Strikes on this card", F.money(reg.bookGamma, true)], ["Chain re-priced at spot", spare === null ? null : F.money(spare, true)]].concat(a.facts.slice(1)) }; },
+        flip: () => { const a = tell.gamma(); return { ...a, facts: [["Strikes on this card, per 1%", F.money(reg.bookGamma, true)], ["Chain re-priced at spot", spare === null ? null : F.money(spare, true)]].concat(a.facts.slice(1)) }; },
+      });
+      return;
+    }
     const chipList = [
       gate ? UI.gaugeChip({ icon: "cal", color: "--lvl-flip", value: day(gate.earnings), label: "Earnings", info: () => ({ title: "Earnings gate", lead: card.ticker + " reports " + gate.earnings + ", inside the earnings gate, so this session carries no score." }) }) :
       isIndex(card) && score === null ? null : UI.gaugeChip({ diverging: score, value: score === null ? chipDash("unavailable") : F.signed(score), label: "Score", tone: tone(score),
-        info: () => ({ title: "Options score", lead: score === null ? "No score was published on this card." : card.ticker + " scores " + F.signed(score) + " of ±100 this session, with conviction " + (num(card.conviction) === null ? DASH : card.conviction) + " of 100.",
-          facts: famFacts(card), notes: ["Flow and Path are blended, then scaled by the Quality gate.", "Sector and size are then taken out of the result.", "So the rows do not add up to the score.", "Volatility is context, not part of the score.", "Conviction is a separate number."] }) }),
-      isIndex(card) && num(card.conviction) === null ? null : UI.gaugeChip({ ring: num(card.conviction) === null ? null : card.conviction / 100, color: "--label-1", value: num(card.conviction) === null ? chipDash("unavailable") : String(card.conviction), label: "Conviction",
-        info: () => ({ title: "Conviction", lead: "How far the families agree, how much of the card was measured, and how long the flow persisted.", facts: convFacts(card), notes: [convMath(card)] }) }),
+        info: tell.score }),
+      isIndex(card) && num(card.conviction) === null ? null : UI.gaugeChip({ ring: num(card.conviction) === null ? null : card.conviction / 100, color: "--label-1", value: num(card.conviction) === null ? chipDash("unavailable") : String(card.conviction), label: "Agreement",
+        info: tell.agreement }),
       UI.gaugeChip({ icon: "gamma", color: gl === "short" ? "--g-short-ink" : "--g-long-ink", value: gl ? (gl === "short" ? MINUS : "+") + "γ" : chipDash("unavailable"), label: "Dealer γ", tone: gl,
-        info: () => ({ title: "Dealer gamma", lead: gl ? "Dealers are " + gl + " gamma " + DEALER_CLAUSE + ": their hedging " + (gl === "short" ? "buys rallies and sells dips, which amplifies moves." : "sells rallies and buys dips, which dampens moves.") : "No regime reading on this card.",
-          facts: [["Book γ per 1%", F.money(reg.bookGamma, true)], ["Added today per 1%", F.money(numOr(reg.flowGamma, reg.netGamma), true)], ["Read from", reg.labelFrom || null], ["Zero crossings", num(reg.crossings) === null ? null : String(reg.crossings)], ["Zero-gamma level", card.panels.levels && card.panels.levels.zeroGamma && num(card.panels.levels.zeroGamma.px) !== null ? F.px(card.panels.levels.zeroGamma.px) + flipCount(card.panels.levels) : null],
-            ["1Y z", cx && num(cx.z) !== null ? F.signed(cx.z, 2) : null], ["Same sign for", cx && num(cx.persist) !== null ? SESSIONS(cx.persist) : null], ["Long share of the year", cx ? F.pct(cx.longShare, 0) : null]],
-          notes: ["The zero-gamma level is open-interest dealer gamma re-priced at each hypothetical spot, each contract at its own volatility and expiry, assuming dealers long calls and short puts."] }) }),
+        info: tell.gamma }),
       UI.gaugeChip({ ring: ivr.v, color: "--s-blue", value: ivr.v === null ? chipDash(ivr.st.state) : String(Math.round(ivr.v * 100)), label: "IV rank",
-        info: () => ({ title: "IV rank", state: ivr.st.state === "ok" ? null : ivr.st.state, lead: ivr.st.state === "ok" ? "IV rank, " + Math.round(ivr.v * 100) + " of 100: where today sits between its 1-year low and high. The feed does not document which tenor of implied volatility it ranks." : ivr.st.reason,
-          facts: [["IV 30d", F.pct(numOr((okOf((STATE.cardX || {}).cone) || {}).iv30, pm.iv30))], ["Momentum", num(pm.ivMomentum) === null ? null : F.pts(pm.ivMomentum) + " pts"]] }) }),
+        info: tell.iv }),
       UI.gaugeChip({ icon: "levels", color: "--accent-soft", value: im === null ? chipDash(stOf(card.panels.pricedMove, "priced move").state) : "±" + F.pct(im), label: (num(pm.sessions) || 10) + "d move",
         info: () => ({ title: "Priced move", state: stOf(card.panels.pricedMove, "priced move").state === "ok" ? null : stOf(card.panels.pricedMove, "priced move").state,
           lead: leadOf(card.panels.pricedMove) || reasonOf(stOf(card.panels.pricedMove, "priced move")),
-          facts: [["Implied, one standard deviation", im === null ? null : "±" + F.pct(im)], ["Range", F.px(pm.impliedLow) + " – " + F.px(pm.impliedHigh)], ["Realized, same scaling", num(pm.realizedMove) === null ? null : "±" + F.pct(pm.realizedMove)], ["Feed's end-of-week figure", num(pm.movePerc) === null ? null : "±" + F.pct(pm.movePerc)]],
-          notes: [pm.bandNote, num(pm.movePerc) === null ? null : "The feed's end-of-week figure is about 0.85 of the at-the-money straddle to " + (pm.horizonRule || "the nearest end-of-week expiry") + ": a band the market prices to hold about half the time, not a forecast and not a one-day move."] }) }),
+          facts: [["Implied, one standard deviation", im === null ? null : "±" + F.pct(im)], ["Range", F.px(pm.impliedLow) + " – " + F.px(pm.impliedHigh)], ["Realized, same scaling", num(pm.realizedMove) === null ? null : "±" + F.pct(pm.realizedMove)], ["Feed's figure over " + spanSaid(pm), num(pm.movePerc) === null ? null : "±" + F.pct(pm.movePerc)]],
+          notes: [pm.bandNote, num(pm.movePerc) === null ? null : "The feed's figure is about 0.85 of the at-the-money straddle over " + spanSaid(pm) + ": a band the market prices to hold about half the time, not a forecast and not a one-day move."] }) }),
     ];
     $("ftChips").replaceChildren(UI.chips(chipList.filter(Boolean), "Signal"));
   }
@@ -639,7 +666,7 @@
   };
   function quotesSaid(eng) {
     const q = eng && eng.quotes;
-    if (q && q.basis === "preclose" && num(q.px) !== null && q.at) return "read " + F.time(q.at) + (num(q.before) !== null ? SEP + q.before + " min before the close" : "") + SEP + "spot " + F.px(q.px);
+    if (q && q.basis === "preclose" && num(q.px) !== null && q.at) return "read " + F.day(String(q.at).slice(0, 10)) + " " + F.time(q.at) + (num(q.before) !== null ? SEP + q.before + " min before the close" : "") + SEP + "spot " + F.px(q.px);
     if (q && q.basis === "night" && Object.prototype.hasOwnProperty.call(NIGHT_SAID, q.why)) return "read after the close" + SEP + NIGHT_SAID[q.why];
     return "read after the close";
   }
@@ -687,7 +714,7 @@
       const st = ST("unavailable", "Structure " + e.id + " is not on the card this page holds, so it is not drawn with figures from nowhere.");
       return h("article", { class: "ft-idea is-silent ui-enter", role: "listitem", style: { "--i": String(i + 2) } },
         h("div", { class: "ft-idea-h" }, h("span", { class: "ft-idea-t" }, e.n && e.n.word ? e.n.word : "Idea " + (i + 1)), tag(e.n && e.n.from === "model" ? "Model's pick" : "Engine ranking")),
-        UI.silent(st, "Idea " + e.id, 150));
+        mute(st, "Idea " + e.id, 150));
     }
     const st = e.st;
     const tn = dirTone(st.dir);
@@ -724,7 +751,7 @@
           h("span", { class: "ft-slot-v", "data-tone": !st.lossUnbounded && num(st.maxLoss) === null ? "silent" : null }, st.lossUnbounded ? "Unbounded" : num(st.maxLoss) === null ? UI.dash(noFig("maximum loss"), "Risk") : usd0(st.maxLoss)))));
     const fmtPl = (v) => (v > 0 ? "+" : "") + usd0(v);
     requestAnimationFrame(() => {
-      if (!pay || pay.points.length < 2) { chartHost.append(UI.silent(NA("The engine published no expiry curve for this structure."), "Payoff", 96)); return; }
+      if (!pay || pay.points.length < 2) { chartHost.append(mute(NA("The engine published no expiry curve for this structure."), "Payoff", 96)); return; }
       C.payoff(chartHost, { points: pay.points, projected: pay.projected, spot: S, breakevens: st.breakevens || [], height: 92, format: fmtPl,
         maxLabel: st.profitUnbounded ? "∞" : num(st.maxProfit) !== null ? fmtPl(st.maxProfit) : null,
         minLabel: st.lossUnbounded ? MINUS + "∞" : num(st.maxLoss) !== null ? fmtPl(st.maxLoss) : null, label: famWord(st.family) + " P&L at expiry" });
@@ -824,7 +851,7 @@
       return { text: str(st.brief) || "The greeks imply " + (fl ? "a transitional state on the flip" : (/^[aeiou]/.test(sp) ? "an " : "a ") + sp + " state") + " for " + card.ticker + (flow ? " with flow " + flow : "") + (c === null ? "" : " (confidence " + c + " of 2)") + ".",
         st, word: str(st.word) || (fl ? "On the flip" : cap(sp)), stale: st.stale };
     }
-    return sc === null ? null : { text: card.ticker + " scores " + F.signed(sc) + " of ±100" + (num(card.conviction) === null ? "" : ", conviction " + card.conviction) + ".", st: null };
+    return sc === null ? null : { text: card.ticker + " scores " + F.signed(sc) + " of ±100" + (num(card.conviction) === null ? "" : ", agreement " + card.conviction) + ".", st: null };
   }
 
   const screenMeta = (s) => s.facts.map((f) => [f.label, f.display + SEP + "grade " + f.grade]).concat(s.withheld.map((w) => [w.label, "withheld, " + w.reason]));
@@ -852,6 +879,7 @@
 
   const LOADING_READ = "Loading the Neuron's read.";
   const statePillOf = (state) => { const d = UI.STATES[state]; return d ? h("span", { class: "ui-pill", "data-state": state }, glyph(d.g), d.word) : null; };
+  const spanSaid = (pm) => { const d = pm && pm.horizonDays === undefined ? 30 : num(pm && pm.horizonDays); return d === null ? "a span the feed does not state" : d === 30 ? "the next 30 days" : "about " + d + (d === 1 ? " day" : " days"); };
   const arr = (v) => (Array.isArray(v) ? v : []);
   const citesOf = (it) => arr(it && it.cites).filter((c) => c && typeof c.id === "string");
   const CLAIM_TONES = ["--accent", "--lvl-flip", "--warn", "--s-teal"];
@@ -884,6 +912,7 @@
   const nnLoad = () => { UI.defer("nn-orb", { when: "idle" }).then(() => { if (window.FlowsUI.nnOrb) window.FlowsUI.nnOrb.scan(); }); };
   const GLANCE = { mount: null, ready: false, focus: null, read: null, claims: [], idx: null, pop: null, popBtn: null, sheet: null, expiry: null, worlds: null };
   const SURF = { view: "price", api: null, load: null, tabs: null, seq: 0, pair: false };
+  const ONE = UI.luxName && typeof matchMedia === "function" ? matchMedia("(max-width: 899.98px)") : null;
   const ROOMY = document.body.dataset.design === "2" && typeof matchMedia === "function" ? matchMedia("(min-width: 2000px) and (min-height: 1100px)") : null;
   const RESPONSE = { api: null, load: null };
   const BARS = { api: null, load: null, host: null };
@@ -893,9 +922,9 @@
     document.dispatchEvent(new CustomEvent("ft:focus", { bubbles: true, detail: { id, source } }));
   }
 
-  function citeIndex(read) {
+  function citeIndex(read, first) {
     const sec = read && read.sections && typeof read.sections === "object" ? read.sections : {};
-    const items = [sec.identity, sec.now].concat(arr(sec.drivers), arr(sec.tensions), arr(sec.watch)).filter(Boolean);
+    const items = arr(first).concat([sec.identity, sec.now], arr(sec.drivers), arr(sec.tensions), arr(sec.watch)).filter(Boolean);
     const list = [], at = new Map();
     for (const it of items) for (const c of citesOf(it)) if (!at.has(c.id)) { at.set(c.id, list.length + 1); list.push(c); }
     return { list, at };
@@ -905,12 +934,12 @@
     const sec = read && read.sections && typeof read.sections === "object" ? read.sections : {};
     const items = [["now", sec.now]].concat(["drivers", "tensions", "watch"].flatMap((k) => arr(sec[k]).map((it) => [k, it])))
       .filter(([, it]) => it && typeof it.text === "string" && it.text.trim() && citesOf(it).length);
-    return items.slice(0, 4).map(([list, it], i) => ({ it, list, id: String(i + 1) }));
+    return (UI.luxName ? UI.luxName.claims(items) : items.slice(0, 4)).map(([list, it], i) => ({ it, list, id: String(i + 1) }));
   }
 
   const citeText = (c) => c.label + " " + (c.untrusted === true ? "“" + c.display + "”" : c.display);
   const nums = (it, idx) => citesOf(it).map((c) => idx.at.get(c.id));
-  const sup = (list) => (list.length ? h("sup", { "aria-label": "sources " + list.join(", ") }, list.join(" ")) : null);
+  const sup = (list) => (list.length ? h("sup", { "aria-label": "sources " + (UI.luxName ? list.map((n) => UI.luxName.runs([n])) : list).join(", ") }, UI.luxName ? UI.luxName.runs(list) : list.join(" ")) : null);
 
   function engineWord(card, neuron) {
     const eng = engineOf(card);
@@ -944,6 +973,7 @@
       h("div", { class: "ft-strip-m" }, h("span", { class: "ft-strip-k" }, "Neuron" + conf),
         h("p", { class: "ft-strip-line" + (body ? "" : " is-empty"), title: body || null }, body || (n.loading ? LOADING_READ : "No read"))),
       engineChip(engineWord(card, n)));
+    if (UI.luxName) UI.luxName.say(body, !ok);
   }
 
   function closePop(focus) {
@@ -969,7 +999,7 @@
   }
 
   function citeList(read, idx) {
-    return h("ul", null, idx.list.map((c, i) => h("li", null, h("span", null, String(i + 1)),
+    return h("ul", null, idx.list.map((c, i) => h("li", null, h("span", null, UI.luxName ? UI.luxName.runs([i + 1]) : String(i + 1)),
       h("div", null, h("b", null, citeText(c)), h("span", { class: "ft-pop-id" }, c.id)),
       h("i", null, c.asOf ? F.time(c.asOf) : "no source time"))));
   }
@@ -1031,12 +1061,14 @@
   function fitClaims() {
     const ol = railEl && railEl.querySelector(".ft-claims");
     if (!ol || railEl.hidden || !railEl.clientHeight) return;
+    if (UI.luxName) { UI.luxName.fitReading(railEl); return; }
     const ts = [...ol.querySelectorAll(".ft-claim-t")];
     const set = (el, n) => el.style.setProperty("--claim-lines", String(n));
     const over = () => railEl.scrollHeight > railEl.clientHeight + 1;
     const dis = railEl.querySelector(".ft-dis");
     if (dis) dis.classList.remove("is-cut");
-    let n = 8;
+    const most = UI.lux ? 14 : 8;
+    let n = most;
     ts.forEach((el) => set(el, n));
     while (n > 2 && over()) { n--; ts.forEach((el) => set(el, n)); }
     if (over() && dis) dis.classList.add("is-cut");
@@ -1045,7 +1077,7 @@
       more = false;
       for (const el of ts) {
         const cur = Number(el.style.getPropertyValue("--claim-lines"));
-        if (cur >= 8) continue;
+        if (cur >= most) continue;
         set(el, cur + 1);
         if (over()) set(el, cur); else more = true;
       }
@@ -1076,7 +1108,7 @@
   function paintRail(read) {
     if (!railEl) return;
     closePop(false);
-    railEl.hidden = !STATE.glance || (SURF.view !== "price" && SURF.view !== "bars");
+    railEl.hidden = !railRoom(SURF.view);
     railEl.replaceChildren(nnEdge());
     GLANCE.focus = null;
     railEl.dataset.focus = "";
@@ -1086,11 +1118,11 @@
     if (!known) {
       GLANCE.read = null; GLANCE.claims = []; GLANCE.idx = null;
       const wait = !!(STATE.neuron && STATE.neuron.loading);
-      railEl.append(h("p", { class: "ft-rail-state", role: "status" }, statePillOf(wait ? "pending" : "quiet"), wait ? "Loading the reading." : "No reading is available for this name."));
+      railEl.append(h("p", { class: "ft-rail-state", role: "status" }, UI.luxName ? null : statePillOf(wait ? "pending" : "quiet"), wait ? "Loading the reading." : "No reading is available for this name."));
       return;
     }
     const sec = read.sections && typeof read.sections === "object" ? read.sections : {};
-    const idx = citeIndex(read), claims = claimsOf(read);
+    const claims = claimsOf(read), idx = citeIndex(read, UI.luxName ? claims.map((c) => c.it) : null);
     Object.assign(GLANCE, { read, idx, claims });
     const lead = sec.now || sec.identity;
     const bare = read.status === "absent" || read.status === "unavailable" || ((read.status === "generating" || read.status === "fallback") && !lead);
@@ -1119,8 +1151,9 @@
       const ol = h("ol", { class: "ft-claims", "aria-label": "What the reading rests on", role: "list" });
       if (window.matchMedia && matchMedia("(max-width: 599.98px)").matches) { ol.setAttribute("role", "region"); ol.setAttribute("aria-label", "What the reading rests on, swipe for more"); ol.tabIndex = 0; }
       for (const c of claims) {
-        const b = h("button", { class: "ft-claim", type: "button", "data-claim": c.id, "data-list": c.list, style: { "--c": "var(" + CLAIM_TONES[Number(c.id) - 1] + ")" } },
-          h("span", { class: "ft-claim-n", "aria-hidden": "true" }, c.id), h("span", { class: "ft-claim-t" }, typo(String(c.it.text)), sup(nums(c.it, idx))));
+        const b = h("button", { class: "ft-claim", type: "button", "data-claim": c.id, "data-list": c.list, style: { "--c": "var(" + CLAIM_TONES[(Number(c.id) - 1) % CLAIM_TONES.length] + ")" } },
+          h("span", { class: "ft-claim-n", "aria-hidden": "true" }, c.id), h("span", { class: "ft-claim-t" }, UI.luxName ? UI.luxName.spans(typo(String(c.it.text))) : typo(String(c.it.text)), sup(nums(c.it, idx))));
+        if (UI.luxName) b.addEventListener("click", () => { if (!b.hasAttribute("aria-expanded")) return; if (b.dataset.open) delete b.dataset.open; else b.dataset.open = "1"; fitClaims(); });
         b.addEventListener("mouseenter", () => emitFocus(c.id, "claim"));
         b.addEventListener("mouseleave", () => emitFocus(null, "claim"));
         b.addEventListener("focus", () => emitFocus(c.id, "claim"));
@@ -1129,8 +1162,9 @@
       }
       railEl.append(ol);
     }
-    const dis = disagreeBlock(read, idx, claims);
+    const dis = UI.luxName ? UI.luxName.cited(idx.list, new Set(claims.flatMap((c) => citesOf(c.it).map((x) => x.id))), levelsOf(STATE.card)) : disagreeBlock(read, idx, claims);
     if (dis) railEl.append(dis);
+    if (!bare && typeof read.convention === "string" && read.convention) railEl.append(h("p", { class: "ft-rail-cv" }, read.convention));
     railEl.append(h("div", { class: "ft-foot" }));
     if (STATE.ticker && window.FlowsUI.oracle) window.FlowsUI.oracle.glance(railEl, STATE.ticker);
     paintFoot();
@@ -1184,7 +1218,7 @@
   }
 
   function surfaceInput() {
-    return { card: STATE.card, cardX: STATE.cardX, ticker: STATE.card.ticker, expiry: GLANCE.mount && GLANCE.mount.expiry ? GLANCE.mount.expiry() : GLANCE.expiry };
+    return { card: STATE.card, cardX: STATE.cardX, ticker: STATE.card.ticker, wide: SURF.pair && !!UI.luxName, head: SURF.pair ? null : $("ftGTabs").parentElement, expiry: GLANCE.mount && GLANCE.mount.expiry ? GLANCE.mount.expiry() : GLANCE.expiry };
   }
 
   function dropSurface() {
@@ -1200,12 +1234,12 @@
     if (SURF.api) { SURF.api.repaint(); return; }
     if (SURF.load) return;
     const seq = ++SURF.seq;
-    host.replaceChildren(UI.silent(ST("pending", "The surface and terrain load when this tab opens."), "Surface and terrain", 140));
+    host.replaceChildren(mute(ST("pending", UI.luxName ? "Loading the surface." : "The surface and terrain load when this tab opens."), "Surface and terrain", 140));
     SURF.load = UI.defer("surface", { when: "visible", el: host, label: "The surface and terrain" }).then(() => {
       if (seq !== SURF.seq || (SURF.view !== "surface" && !SURF.pair)) { SURF.load = null; return; }
       const api = window.FlowsUI && window.FlowsUI.tickerSurface;
       if (!api) { SURF.load = null; return; }
-      try { SURF.api = api.mount(host, surfaceInput()); } catch (e) { console.error("flows-ticker: surface mount failed", e); host.replaceChildren(UI.silent(ST("unavailable", "The surface could not be drawn."), "Surface and terrain", 140)); }
+      try { SURF.api = api.mount(host, surfaceInput()); } catch (e) { console.error("flows-ticker: surface mount failed", e); host.replaceChildren(mute(ST("unavailable", "The surface could not be drawn."), "Surface and terrain", 140)); }
       SURF.load = null;
     });
   }
@@ -1215,16 +1249,25 @@
     if (!host || !STATE.card) return;
     if (RESPONSE.api) { RESPONSE.api.repaint(); return; }
     if (RESPONSE.load) return;
-    host.replaceChildren(UI.silent(ST("pending", "Loading the response workspace."), "Price response", 140));
-    RESPONSE.load = UI.defer("response", { when: "visible", el: host, label: "Price response" }).then(() => {
+    host.replaceChildren(mute(ST("pending", "Loading the response workspace."), "Price response", 140));
+    RESPONSE.load = Promise.all([UI.defer("response", { when: "visible", el: host, label: "Price response" }), UI.luxName ? UI.defer("sheets", { when: "now", el: host, label: "This view" }) : null]).then(() => {
       if (SURF.view !== "response") return;
       try {
         RESPONSE.api = window.FlowsUI.tickerResponse.mount(host, { ticker: STATE.card.ticker, card: STATE.card });
       } catch (e) {
         console.error("flows-ticker: response mount failed", e);
-        host.replaceChildren(UI.silent(ST("unavailable", "The response workspace could not be opened."), "Price response", 140));
+        host.replaceChildren(mute(ST("unavailable", "The response workspace could not be opened."), "Price response", 140));
       }
     }).finally(() => { RESPONSE.load = null; });
+  }
+
+  function sheet(group) {
+    const i = document.querySelector('i[data-defer="' + group + '"][data-css]'), href = i ? i.dataset.css : null;
+    if (!href) return Promise.resolve();
+    let l = document.querySelector('link[rel="stylesheet"][href="' + href + '"]');
+    if (l && l.sheet) return Promise.resolve();
+    if (!l) { l = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); document.head.append(l); }
+    return new Promise((go) => { l.addEventListener("load", go, { once: true }); l.addEventListener("error", go, { once: true }); setTimeout(go, 4000); });
   }
 
   function loadBars() {
@@ -1235,23 +1278,28 @@
     if (BARS.host === host && (BARS.api || BARS.load)) { if (BARS.api) BARS.api.repaint(); return; }
     if (BARS.api) { try { BARS.api.destroy(); } catch (e) { console.error("flows-ticker: chart destroy failed", e); } BARS.api = null; }
     BARS.host = host;
-    host.replaceChildren(UI.silent(ST("pending", "Loading the price chart."), "Price chart", 140));
-    const load = BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => {
+    host.replaceChildren(mute(ST("pending", "Loading the price chart."), "Price chart", 140));
+    if (UI.luxName) UI.luxName.trace(host, STATE.card);
+    const worn = UI.luxName ? sheet("bars") : null;
+    const load = BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => worn).then(() => {
       if (SURF.view !== "bars" || BARS.host !== host || !host.isConnected) return;
       try {
         const gl = window.FlowsUI.tickerGlance;
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
+        const held = window.FlowsUI.luxName ? window.FlowsUI.luxName.held(STATE.card) : null;
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
-        host.replaceChildren(UI.silent(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
+        host.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
       }
     }).finally(() => { if (BARS.load === load) BARS.load = null; });
   }
 
   const CHART_TITLES = { price: "Price, levels and the month ahead", surface: "Volatility surface and dealer gamma terrain", response: "Dealer gamma and price response", bars: "Price chart and indicators" };
   const linkedResponse = () => new URLSearchParams(location.search).get("chart") === "response";
+
+  const railRoom = (view) => Boolean(STATE.glance && (view === "price" || view === "bars" || (ONE && ONE.matches)));
 
   function setView(view) {
     const bars = Boolean($("ftBars")), home = bars ? "bars" : "price";
@@ -1284,12 +1332,12 @@
     const range = $("ftGRange"), reset = $("ftGReset");
     if (range) range.hidden = view !== "price";
     if (reset) reset.hidden = view !== "surface" && !pair;
-    railEl.hidden = !STATE.glance || (view !== "price" && view !== "bars");
+    railEl.hidden = !railRoom(view);
     if (view === "surface" || pair) loadSurface();
     else { dropSurface(); b.replaceChildren(); }
     if (view === "response") loadResponse();
     if (view === "bars") loadBars();
-    if (view === "price" || view === "bars") fitClaims();
+    if (!railEl.hidden) fitClaims();
   }
 
   function paintTabs() {
@@ -1325,6 +1373,7 @@
     if (reset && !reset.firstChild) { reset.hidden = true; reset.append(h("button", { class: "ft-gbtn", type: "button", onclick: () => { if (SURF.api) SURF.api.reset(); } }, "Reset view")); }
     if (linked) setView(linked);
     else if (ROOMY) { setView(SURF.view); if (!ROOMY.onchange) ROOMY.onchange = () => setView(SURF.view); }
+    if (ONE && !ONE.onchange) ONE.onchange = () => { railEl.hidden = !railRoom(SURF.view); if (!railEl.hidden) fitClaims(); };
   }
 
   const BEHIND = "body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs";
@@ -1355,7 +1404,24 @@
     for (const b of dockEl.querySelectorAll(".ft-dock-b")) b.setAttribute("aria-pressed", String(b.dataset.mod === id));
     s.body.scrollTop = 0;
     if (id === "m-worlds" && GLANCE.worlds && GLANCE.expiry) GLANCE.worlds(GLANCE.expiry);
+    dress(id);
     return true;
+  }
+
+  const DRESSED = ["m-ideas", "m-worlds", "m-hedge", "m-tape", "m-movelab", "m-network", "m-volmap", "m-fin", "m-private"];
+  function sheetOf(card) {
+    const eng = engineOf(card), entries = shownIdeas(card, STATE.neuron).filter((e) => e.kind === "engine");
+    return { card, eng, cardX: STATE.cardX || {}, hist: STATE.hist || {}, tape: STATE.tape || null, spot: spotOf(card), closes: candlesOf(card).map((r) => [r.d, r.c]), ideas: entries, levels: levelsOf(card), expiry: GLANCE.expiry || null, quotes: eng ? quotesSaid(eng) : "", grade: vettedGrade, copy: T };
+  }
+  function dress(id) {
+    const m = $(id), card = STATE.card;
+    if (!UI.luxName || !m || !card || card.lite || !DRESSED.includes(id) || !document.querySelector('i[data-defer="sheets"]')) return;
+    m.toggleAttribute("data-dressing", !m.classList.contains("ls"));
+    UI.defer("sheets", { when: "now", el: m, label: "This view" }).then(() => {
+      const now = $(id);
+      if (now !== m || STATE.card !== card || !window.FlowsUI.luxSheets) return false;
+      return window.FlowsUI.luxSheets.paint(id, m, sheetOf(card));
+    }).finally(() => m.removeAttribute("data-dressing"));
   }
 
   function closeSheet(quiet) {
@@ -1383,7 +1449,7 @@
     const tabs = mods.map(([m, label], i) => h("button", { class: "ft-sheet-tab", type: "button", role: "tab", id: "ftTab" + i, "data-mod": m, "aria-selected": "false", tabindex: "-1" }, label));
     const head = h("div", { class: "ft-sheet-h", role: "tablist", "aria-label": "Open in place" }, tabs);
     const x = h("button", { class: "ft-sheet-x", type: "button", "aria-label": "Close" }, glyph("x"));
-    const bar = h("div", { class: "ft-sheet-h ft-sheet-top" }, h("div", { class: "ft-sheet-h", style: { flex: "1 1 0", minWidth: 0 } }, head), h("span", { class: "ft-sheet-k" }, "Esc"), x);
+    const bar = h("div", { class: "ft-sheet-h ft-sheet-top" }, h("div", { class: "ft-sheet-h ft-sheet-tabs", style: { flex: "1 1 0", minWidth: 0 } }, head), h("span", { class: "ft-sheet-k" }, "Esc"), x);
     const body = h("div", { class: "ft-sheet-b", role: "tabpanel" });
     const shell = h("section", { class: "ft-sheet", role: "dialog", "aria-modal": "true" }, bar, body);
     const main = $("flowsMain");
@@ -1430,7 +1496,7 @@
     if (on) on.focus();
   }
 
-  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
+  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": UI.luxName ? "Not on this card: no flagged windows read." : "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
 
   function paintDock() {
     if (!dockEl) return;
@@ -1461,6 +1527,7 @@
     const all = !STATE.glance || !!STATE.all;
     gridEl.hidden = !all;
     if (diveEl) diveEl.hidden = !(STATE.glance && STATE.all);
+    if (all && STATE.glance) for (const id of DRESSED) dress(id);
     if (verdictEl.firstChild) homeVerdict();
   }
 
@@ -1559,7 +1626,7 @@
       row.append(standAside(eng));
     } else if (!eng && !isIndex(card) && isDeep(card)) {
       row.append(h("article", { class: "ft-idea is-silent is-wide is-bare", role: "listitem" },
-        UI.silent(n.loading ? ST("pending", "The options engine did not price this card. Loading the Neuron's ideas.") : NA("The options engine did not price this card, and the Neuron published no idea."), "Ideas", 64)));
+        mute(n.loading ? ST("pending", "The options engine did not price this card. Loading the Neuron's ideas.") : NA("The options engine did not price this card, and the Neuron published no idea."), "Ideas", 64)));
     }
     if (!row.childElementCount) return;
     row.classList.toggle("is-single", row.childElementCount === 1 && row.firstElementChild.classList.contains("is-wide"));
@@ -1587,6 +1654,7 @@
     const had = !!(old && document.activeElement && old.contains(document.activeElement));
     if (old && (old.parentNode === gridEl || old.closest(".ft-sheet-b"))) old.replaceWith(sec); else gridEl.append(sec);
     if (had) { const b = sec.querySelector(".ui-seg-i[aria-selected=true]"); if (b) b.focus({ preventScroll: true }); }
+    if (old && old.classList.contains("ls")) dress(o.id);
     return sec;
   }
 
@@ -1607,7 +1675,7 @@
       box.replaceChildren();
       leg.replaceChildren();
       const v = list[i];
-      if (v.st.state !== "ok") { box.append(UI.silent(v.st, v.name || v.label, v.h || 220)); return; }
+      if (v.st.state !== "ok") { box.append(mute(v.st, v.name || v.label, v.h || 220)); return; }
       const host = h("div", { class: "ft-view" + (still && !user ? " is-still" : ""), "data-view": v.label });
       box.append(host);
       const r = v.draw(host) || {};
@@ -1681,14 +1749,14 @@
     if (!eng && (isIndex(card) || !isDeep(card))) return;
     if (!eng) {
       const st = NA("The options engine did not price this card. The two distributions need its smile fit per expiry and its real-world GARCH law.");
-      mod({ id: "m-worlds", title, span: [12, 8], st, body: [UI.silent(st, title, 260)], index: 2,
+      mod({ id: "m-worlds", title, span: [12, 8], st, body: [mute(st, title, 260)], index: 2,
         info: () => ({ title: "Two worlds", state: st.state, lead: st.reason }) });
       return;
     }
     const { list, pick } = worldsExpiry(eng, lead);
     if (pick < 0) {
       const st = ST("unavailable", "No expiry on this card has a curve that passed its checks.");
-      mod({ id: "m-worlds", title, span: [12, 8], st, body: [UI.silent(st, title, 260)], index: 2, info: () => ({ title, state: st.state, lead: st.reason }) });
+      mod({ id: "m-worlds", title, span: [12, 8], st, body: [mute(st, title, 260)], index: 2, info: () => ({ title, state: st.state, lead: st.reason }) });
       return;
     }
     const metricsBox = h("div");
@@ -1724,7 +1792,7 @@
 
   function drawWorlds(host, card, eng, e, lead, metricsBox) {
     const d = worldsData(eng, e);
-    if (!d.xs) { host.append(UI.silent(d.st, "Two worlds", 260)); return {}; }
+    if (!d.xs) { host.append(mute(d.st, "Two worlds", 260)); return {}; }
     const S = d.S;
     const half = (b) => (b ? (b[1] - b[0]) / 2 / S : null);
     const qm = half(d.qBand), pmv = half(d.pBand);
@@ -2176,7 +2244,7 @@
       { label: "Today", st: stT, name: "Gamma by strike", draw: (host) => {
         const [lo, hi] = strikeWindow(card, S);
         const bars = P.gamma.bars.filter((b) => num(b.k) !== null && num(b.g) !== null && b.k >= lo && b.k <= hi).sort((a, b) => a.k - b.k);
-        if (!bars.length) { host.append(UI.silent(ST("quiet", "No strike carried flow gamma inside the drawn window."), "Gamma by strike", 240)); return {}; }
+        if (!bars.length) { host.append(mute(ST("quiet", "No strike carried flow gamma inside the drawn window."), "Gamma by strike", 240)); return {}; }
         const xs = bars.map((b) => b.k);
         const disp = okOf(P.displacement);
         const cents = disp ? [num(disp.oiCentroid) !== null ? { x: disp.oiCentroid, shape: "ring", color: "--label-1", row: "base", r: 4.5 } : null, num(disp.volCentroid) !== null ? { x: disp.volCentroid, shape: "dot", color: "--label-1", row: "base", r: 3.5 } : null].filter(Boolean) : [];
@@ -2214,7 +2282,7 @@
     const clash = num(reg.bookGamma) === null && bookV !== null && ((gl === "short" && bookV > 0) || (gl === "long" && bookV < 0));
     mod({ id: "m-gamma", title: "Gamma", span: [12, 7], st, seg: vw.seg, views: vw.views, index: 4, body: [
       mets([
-        metric("Dealer γ", clash ? (gl === "short" ? "Short" : "Long") : F.money(bookV, true), { tone: gl, unit: clash ? null : "/1%", sub: clash ? "today " + F.money(bookV, true) + "/1%" : gl ? (gl === "short" ? "Short" : "Long") + (reg.labelFrom === "book" ? SEP + "book" : SEP + "flow") + (gx && num(gx.persist) !== null && gx.regime === gl ? SEP + gx.persist + "d" : "") : null,
+        metric(UI.luxName ? "Dealer γ, strikes read" : "Dealer γ", clash ? (gl === "short" ? "Short" : "Long") : F.money(bookV, true), { tone: gl, unit: clash ? null : "/1%", sub: clash ? "today " + F.money(bookV, true) + "/1%" : gl ? (gl === "short" ? "Short" : "Long") + (reg.labelFrom === "book" ? SEP + "book" : SEP + "flow") + (gx && num(gx.persist) !== null && gx.regime === gl ? SEP + gx.persist + "d" : "") : null,
           state: bookV === null ? ST("unavailable", "No regime reading on the card.") : null }),
         metric("Flip", lv.gamma_flip ? F.px(lv.gamma_flip.px) : DASH, { key: keyOf("--lvl-flip", "dia", ""), sub: dist("gamma_flip"), state: lvSt("gamma_flip", "gamma flip"), id: "ftFlip" }),
         metric("Call wall", lv.call_wall ? F.px(lv.call_wall.px) : DASH, { key: keyOf("--lvl-call", "dot", ""), sub: dist("call_wall"), state: lvSt("call_wall", "call wall") }),
@@ -2317,7 +2385,7 @@
           const gc = h("div", { class: "ft-greek-c" });
           row.append(gc);
           host.append(row);
-          if (st.state !== "ok") { gc.append(UI.silent(st, k, 64)); continue; }
+          if (st.state !== "ok") { gc.append(mute(st, k, 64)); continue; }
           handles.push(greekLegs(gc, k, p));
         }
         return { handle: { destroy: () => handles.forEach((x) => x.destroy()) }, legend: [keyOf("--s-teal", "", "Call leg"), keyOf("--s-purple", "", "Put leg")] };
@@ -2366,253 +2434,13 @@
     vw.start();
   }
 
-  const pts1 = (v) => (num(v) === null ? DASH : F.pts(v));
-  const TENOR_TICKS = [[7, "1w"], [30, "1m"], [91, "3m"], [182, "6m"], [365, "1y"], [730, "2y"]];
-
-  function coneChart(host, card, cone, rv) {
-    const T = (cone.tenors || []).filter((t) => num(t.days) !== null && num(t.iv) !== null);
-    const rvBy = new Map((rv && rv.status === "ok" ? rv.cone || [] : []).filter((r) => num(r.ivDays) !== null).map((r) => [r.ivDays, r]));
-    const nn = (a) => a.filter((v) => num(v) !== null);
-    const core = nn(T.flatMap((t) => [t.q1, t.q3, t.iv]).concat([...rvBy.values()].flatMap((r) => [r.p10, r.p90, r.now])));
-    const c0 = Math.min(...core), c1 = Math.max(...core), r = Math.max(c1 - c0, 0.02) / 2;
-    const lo = Math.max(Math.min(c0, ...nn(T.map((t) => t.min))), c0 - r), hi = Math.min(Math.max(c1, ...nn(T.map((t) => t.max))), c1 + r);
-    const pad = (hi - lo) * 0.08 || 0.01, y0 = Math.max(0, lo - pad), y1 = hi + pad;
-    return C.mount(host, (el, w, animate) => {
-      const H = heightFor([280, 300, 320], w);
-      const top = 16, bot = 24, left = 36, right = 12;
-      const sx = (d) => Math.sqrt(d);
-      const x = C.lin(sx(T[0].days), sx(T[T.length - 1].days), left + 10, w - right - 10);
-      const y = C.lin(y0, y1, H - bot, top);
-      const yc = (v) => y(clamp(v, y0, y1));
-      const svg = C.svgRoot(el, w, H, animate, card.ticker + " implied volatility against its own year, by tenor, with the realized cone behind");
-      for (const t of C.niceTicks(y0, y1, 3)) s("text", { x: 0, y: y(t) + 4, text: Math.round(t * 100) + "%" }, svg);
-      s("line", { x1: left, x2: w - right, y1: H - bot, y2: H - bot, class: "base" }, svg);
-      const rvPts = T.map((t) => [t, rvBy.get(t.days)]).filter(([, r]) => r && num(r.p10) !== null && num(r.p90) !== null);
-      if (rvPts.length > 1) {
-        const up = rvPts.map(([t, r]) => [x(sx(t.days)), y(r.p90)]), dn = rvPts.map(([t, r]) => [x(sx(t.days)), y(r.p10)]);
-        s("path", { d: C.pathOf(up) + dn.slice().reverse().map((p) => "L" + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("") + "Z", fill: cssVar("--s-gray"), "fill-opacity": 0.14, class: "fade" }, svg);
-        const nowPts = rvPts.filter(([, r]) => num(r.now) !== null).map(([t, r]) => [x(sx(t.days)), y(r.now)]);
-        if (nowPts.length > 1) s("path", { d: C.monoPath(nowPts), class: "ln draw", stroke: cssVar("--s-gray"), "stroke-dasharray": null, pathLength: 1, style: { "--delay": "200ms" } }, svg);
-      }
-      const accent = cssVar("--accent");
-      T.forEach((t, i) => {
-        const cx = x(sx(t.days));
-        const g = fadeG(i * 50, svg);
-        if (num(t.min) !== null && num(t.max) !== null) s("rect", { x: cx - 1.5, y: yc(t.max), width: 3, height: Math.max(1, yc(t.min) - yc(t.max)), rx: 1.5, fill: cssVar("--fill-2") }, g);
-        for (const [v, yy, d] of [[num(t.max) !== null && t.max > y1, top, 1], [num(t.min) !== null && t.min < y0, H - bot, -1]]) if (v) s("path", { d: "M" + (cx - 4) + " " + (yy + 4 * d) + "l4 " + -4 * d + "l4 " + 4 * d, class: "ft-off" }, g);
-        if (num(t.q1) !== null && num(t.q3) !== null) s("rect", { x: cx - 6, y: y(t.q3), width: 12, height: Math.max(2, y(t.q1) - y(t.q3)), rx: 4, fill: cssVar("--fill-1") }, g);
-        if (num(t.median) !== null) s("line", { x1: cx - 6, x2: cx + 6, y1: y(t.median), y2: y(t.median), stroke: cssVar("--label-2"), "stroke-width": 1.5 }, g);
-        const dot = s("circle", { cx, cy: y(t.iv), r: 4.5, fill: t.lowSample ? "none" : accent, stroke: accent, "stroke-width": 1.5, class: "ring" }, g);
-        if (t.lowSample) dot.setAttribute("stroke-width", "2");
-      });
-      const ivPath = T.map((t) => [x(sx(t.days)), y(t.iv)]);
-      s("path", { d: C.monoPath(ivPath), class: "ln draw", stroke: accent, "stroke-opacity": 0.55, pathLength: 1 }, svg);
-      for (const t of T) s("text", { x: x(sx(t.days)), y: H - 6, text: t.days < 30 ? t.days + "d" : t.days < 365 ? Math.round(t.days / 30) + "m" : "1y", "text-anchor": "middle" }, svg);
-      C.scrub(el, svg, { xs: T.map((t) => x(sx(t.days))), top, bottom: H - bot, label: "Implied volatility cone",
-        onMove: (i) => { const t = T[i], r = rvBy.get(t.days); return { dots: [{ x: x(sx(t.days)), y: y(t.iv), color: "--accent" }], parts: [C.part(t.days + "d", "k"), h("b", null, F.pct(t.iv)), C.part("pct " + (num(t.pct) === null ? DASH : Math.round(t.pct * 100)), "k"), C.part(F.pct(t.min, 0) + "–" + F.pct(t.max, 0), "k"), r && num(r.now) !== null ? C.part("RV " + F.pct(r.now), "k") : null] }; } });
-    });
-  }
-
-  function smileSeries(card) {
-    const eng = engineOf(card);
-    const FQ = window.FlowsQuant;
-    const ks = [];
-    for (let i = -20; i <= 20; i++) ks.push(+Math.log1p(i * 0.0125).toFixed(5));
-    if (eng && FQ && typeof FQ.sliceVolK === "function") {
-      const ex = eng.expiries.filter((e) => e.smile && e.forward && curveOf(e).sound);
-      const pick = [];
-      for (const want of [14, 45, 120]) { const c = ex.filter((e) => !pick.includes(e)).sort((a, b) => Math.abs(a.dte - want) - Math.abs(b.dte - want))[0]; if (c) pick.push(c); }
-      pick.sort((a, b) => a.dte - b.dte);
-      const series = pick.map((e) => { const sl = FQ.sliceFromSummary(e); return { e, values: ks.map((k) => (sl ? FQ.sliceVolK(sl, k) : null)) }; });
-      if (series.some((sr) => sr.values.some((v) => num(v) !== null))) return { x: ks, series, source: "engine" };
-    }
-    const sf = (card.panels || {}).ivSurface;
-    if (!sf || sf.status !== "ok") return null;
-    const within = (m) => Math.abs(m) <= 0.3 + 1e-9;
-    const rows = sf.rows.map((m, r) => ({ m, r })).filter((o) => within(o.m)).sort((a, b) => a.m - b.m);
-    const ex = sf.expiries.map((e, j) => ({ ...e, j })).filter((e) => e.days >= 7 && rows.filter((o) => num(sf.iv[o.r] && sf.iv[o.r][e.j]) !== null).length >= 4);
-    const pick = [];
-    for (const want of [14, 45, 120]) { const c = ex.filter((e) => !pick.includes(e)).sort((a, b) => Math.abs(a.days - want) - Math.abs(b.days - want))[0]; if (c) pick.push(c); }
-    pick.sort((a, b) => a.days - b.days);
-    if (!pick.length) return null;
-    return { x: rows.map((o) => o.m), series: pick.map((e) => ({ e: { expiry: e.expiry, dte: e.days }, values: rows.map((o) => num(sf.iv[o.r][e.j])) })), source: "surface" };
-  }
-
-  function buildVol(card) {
-    const P = card.panels || {};
-    const pm = okOf(P.pricedMove) || {};
-    const X = STATE.cardX || {};
-    const cone = okOf(X.cone), rv = okOf(X.rv);
-    const term = okOf(X.term), skew = okOf(X.skew);
-    const vrp = okOf(X.vrp);
-    const vc = okOf(P.volContext);
-    const sk = okOf(P.skewTerm);
-    const g = P.context && okOf(P.context.garch);
-    const termRows = term ? term.expiries.filter((r) => num(r.dte) !== null && num(r.iv) !== null && r.dte > 0).map((r) => ({ d: r.dte, v: r.iv, e: r.expiry, f: num(r.fwd), ev: r.eventFirst || r.event, kink: r.kink, pct: r.pct }))
-      : vc && vc.term && vc.term.status === "ok" ? vc.term.rows.filter((r) => num(r.dte) !== null && num(r.vol) !== null && r.dte > 0).map((r) => ({ d: r.dte, v: r.vol, e: r.expiry, f: null, m: r.impliedMovePerc }))
-        : sk && Array.isArray(sk.points) ? sk.points.filter((p) => num(p.atmIv) !== null && p.days > 0).map((p) => ({ d: p.days, v: p.atmIv, e: p.expiry, f: null })) : [];
-    termRows.sort((a, b) => a.d - b.d);
-    const smile = smileSeries(card);
-    const ivRows = vc && vc.ivRank && vc.ivRank.status === "ok" ? vc.ivRank.rows.filter((r) => isoOk(r.date) && num(r.vol) !== null).sort((a, b) => (a.date < b.date ? -1 : 1)) : [];
-    const sf = okOf(P.ivSurface);
-    const views = [
-      { label: "Cone", st: cone ? OK : xSt(X.cone, "implied-volatility cone"), name: "Volatility cone", draw: (host) => ({ handle: coneChart(host, card, cone, rv),
-        legend: [keyOf("--accent", "dot", "Today"), keyOf("--fill-1", "", "Year's middle"), keyOf("--s-gray", "", "Realized cone")] }) },
-      { label: "Term", st: termRows.length > 1 ? OK : term ? ST("quiet", "Fewer than two expiries carried an implied volatility.") : panelSt(card, "volContext", "term structure"), name: "Term structure", draw: (host) => {
-        const fwd = termRows.some((r) => r.f !== null);
-        const evRow = termRows.find((r) => r.ev);
-        return { handle: C.line(host, { x: termRows.map((r) => r.d), xType: "number", xScale: "sqrt", xTicks: TENOR_TICKS.map(([v, l]) => ({ v, label: l })),
-          series: [{ values: termRows.map((r) => r.v), color: "--accent", area: true, label: "IV", format: (v) => F.pct(v) }].concat(fwd ? [{ values: termRows.map((r) => r.f), color: "--s-purple", dash: true, label: "Forward", format: (v) => F.pct(v) }] : []),
-          refs: num(pm.rv30) !== null ? [{ y: pm.rv30, color: "--s-gray", dash: true }] : [], markers: evRow ? [{ x: evRow.d, y: evRow.v, shape: "dia", color: "--lvl-flip", r: 4.5 }] : [],
-          yFormat: (v) => F.pct(v, 0), height: [280, 300, 320], label: card.ticker + " implied volatility by days to expiry",
-          readout: (i) => [C.part(day(termRows[i].e) + SEP + termRows[i].d + "d", "k"), h("b", null, F.pct(termRows[i].v)), termRows[i].f !== null ? C.part("fwd " + F.pct(termRows[i].f), "k") : null,
-            num(termRows[i].m) !== null ? C.part("±" + F.pct(termRows[i].m) + " move", "k") : null, termRows[i].ev ? C.part("Earnings", null, "warn") : null] }),
-          legend: [keyOf("--accent", "ln", "Implied"), fwd ? dashKey("--s-purple", "Forward") : null, num(pm.rv30) !== null ? dashKey("--s-gray", "Realized 30d") : null, evRow ? keyOf("--lvl-flip", "dia", "Earnings") : null] };
-      } },
-      { label: "Skew", st: skew && skew.series && Array.isArray(skew.series.d) ? OK : xSt(X.skew, "risk-reversal history"), name: "Skew", draw: (host) => {
-        const S2 = skew.series;
-        return { handle: C.line(host, { x: S2.d, series: [{ values: S2.rr25, color: "--accent", label: "RR25", format: (v) => pts1(v) }].concat(Array.isArray(S2.rr10) ? [{ values: S2.rr10, color: "--s-orange", label: "RR10", format: (v) => pts1(v) }] : []),
-          zero: true, yFormat: (v) => pts1(v), height: [280, 300, 320], label: card.ticker + " 25 and 10 delta risk reversals (put volatility minus call volatility), " + skew.expiry }),
-          legend: [keyOf("--accent", "ln", "25Δ"), Array.isArray(S2.rr10) ? keyOf("--s-orange", "ln", "10Δ") : null] };
-      } },
-      { label: "Smile", st: smile ? OK : panelSt(card, "ivSurface", "volatility surface"), name: "Smile", draw: (host) => {
-        const cols = ["--s-teal", "--accent", "--s-purple"];
-        const xl = (m) => (Math.abs(m) < 1e-9 ? "ATM" : sgn(m) + Math.round(Math.abs(Math.expm1(m)) * 100) + "%");
-        return { handle: C.line(host, { x: smile.x, xType: "number", series: smile.series.map((sr, i) => ({ values: sr.values, color: cols[i], label: sr.e.dte + "d", format: (v) => F.pct(v) })),
-          xTicks: [-0.2, -0.1, 0, 0.1, 0.2].map((p) => ({ v: Math.log1p(p), label: p === 0 ? "ATM" : sgn(p) + Math.round(Math.abs(p) * 100) + "%" })), yFormat: (v) => F.pct(v, 0), height: [280, 300, 320], label: card.ticker + " implied volatility smile by strike against the forward", xFormat: xl }),
-          legend: smile.series.map((sr, i) => keyOf(cols[i], "ln", sr.e.dte + "d")) };
-      } },
-      { label: "Surface", st: sf ? OK : panelSt(card, "ivSurface", "volatility surface"), name: "Surface", draw: (host) => {
-        const rows = sf.rows.map((m, r) => ({ m, r })).sort((a, b) => b.m - a.m);
-        const xl = (m) => (Math.abs(m) < 1e-9 ? "ATM" : sgn(m) + Math.round(Math.abs(Math.expm1(m)) * 100) + "%");
-        const ivs = sf.iv.flat().filter((v) => num(v) !== null && v > 0);
-        const lo = ivs.length ? Math.min(...ivs) : 0, hi = ivs.length ? Math.max(...ivs) : 0.01;
-        const floor = lo - Math.max(hi - lo, 0.005) * 0.08;
-        const grid = rows.map((o) => (sf.iv[o.r] || []).map((v) => (num(v) !== null && v > 0 ? v - floor : null)));
-        return { handle: C.heatmap(host, { rows: rows.map((o) => o.m), cols: sf.expiries.map((e) => e.days + "d"), grid, cap: hi - floor, palette: "gamma",
-          rowFormat: xl, colFormat: String, highlightRow: rows.findIndex((o) => Math.abs(o.m) < 1e-9), format: (v) => F.pct(v + floor), cellH: 14,
-          label: card.ticker + " implied volatility by moneyness and expiry, shaded from " + F.pct(lo) + " to " + F.pct(hi) }),
-          legend: [h("span", { class: "ui-key ft-ramp", role: "img", "aria-label": "Shade from " + F.pct(lo) + " to " + F.pct(hi) + " implied volatility" },
-            h("span", { class: "ft-ramp-s", "aria-hidden": "true" }, RAMP_OPACITY.map((a) => h("i", { style: { "--c": cssVar("--g-long"), opacity: String(a) } }))), F.pct(lo, 0) + " – " + F.pct(hi, 0) + " IV"),
-            keyOf("--label-4", "void", "Not quoted")] };
-      } },
-      { label: "History", st: ivRows.length > 4 ? OK : vc && vc.ivRank ? stOf(vc.ivRank, "implied volatility history") : panelSt(card, "volContext", "implied volatility history"), name: "Volatility history", draw: (host) => {
-        const gm = new Map(), em = new Map();
-        if (g && Array.isArray(g.dates)) g.dates.forEach((d, i) => { if (Array.isArray(g.condVol) && num(g.condVol[i]) !== null) gm.set(d, g.condVol[i] / 100); if (Array.isArray(g.ewma) && num(g.ewma[i]) !== null) em.set(d, g.ewma[i] / 100); });
-        const series = [{ values: ivRows.map((r) => r.vol), color: "--accent", label: "IV", format: (v) => F.pct(v) }];
-        if (gm.size) series.push({ values: ivRows.map((r) => (gm.has(r.date) ? gm.get(r.date) : null)), color: "--label-2", label: "GARCH", format: (v) => F.pct(v) });
-        if (em.size) series.push({ values: ivRows.map((r) => (em.has(r.date) ? em.get(r.date) : null)), color: "--s-gray", dash: true, label: "EWMA", format: (v) => F.pct(v) });
-        const refs = [num(pm.rv30) !== null ? { y: pm.rv30, color: "--s-teal", dash: true } : null].filter(Boolean);
-        return { handle: C.line(host, { x: ivRows.map((r) => r.date), series, refs, yFormat: (v) => F.pct(v, 0), height: [280, 300, 320], label: card.ticker + " implied volatility against the GARCH conditional volatility and its EWMA reference" }),
-          legend: [keyOf("--accent", "ln", "Implied 30d"), gm.size ? keyOf("--label-2", "ln", "GARCH vol") : null, em.size ? dashKey("--s-gray", "EWMA(0.94)") : null, refs.length ? dashKey("--s-teal", "RV 30d " + F.pct(pm.rv30)) : null] };
-      } },
-    ];
-    const vw = viewer("Volatility view", views);
-    const st = vwSt(vw);
-    const iv30 = cone ? cone.iv30 : num(pm.iv30);
-    const vrpV = vrp && vrp.exAnte ? vrp.exAnte.vrp : num(pm.vrp);
-    const rr = skew ? skew.rr25 : sk ? sk.skew : null;
-    const slope = cone ? cone.slope30_90 : null;
-    const rk = ivRankOf(card);
-    const cut = P.ivSurface && P.ivSurface.coverage && P.ivSurface.coverage.truncated ? "The feed returned " + P.ivSurface.coverage.rowsReturned + " chain rows, the cap, so this surface may be an arbitrary subset of the book and far wings may be missing; " + P.ivSurface.coverage.filter + "." : null;
-    mod({ id: "m-vol", title: "Volatility", span: [12, 6], st, seg: vw.seg, views: vw.views, index: 6, body: [
-      mets([
-        metric("IV 30d", F.pct(iv30), { sub: cone && num(cone.pct30) !== null ? "pct " + Math.round(cone.pct30 * 100) : num(pm.ivMomentum) !== null ? F.pts(pm.ivMomentum) + " pts 1d" : null, state: num(iv30) === null ? ST("unavailable", "No 30-day implied volatility on the card.") : null }),
-        metric("IV rank", rk.v === null ? DASH : String(Math.round(rk.v * 100)), { sub: "of 100", state: rk.v === null ? rk.st : null }),
-        metric("Premium", pts1(vrpV), { unit: "pts", tone: num(vrpV) === null ? null : vrpV > 0 ? "short" : vrpV < 0 ? "long" : null, sub: vrp && num(vrp.hitRate) !== null ? "won " + F.pct(vrp.hitRate, 0) : pm.richness ? pm.richness : null, state: num(vrpV) === null ? ST("unavailable", "No realized volatility to compare.") : null }),
-        metric("Skew", pts1(rr), { unit: num(rr) === null ? null : "pts", sub: skew && num(skew.z) !== null ? "z " + F.signed(skew.z, 1) : sk && sk.skewBasis ? sk.skewBasis.days + "d put − call" : null,
-          state: num(rr) === null ? ST(sk ? "quiet" : "unavailable", sk && sk.skewReason ? "The wing-to-wing skew is not published: " + sk.skewReason + "." : "No skew reading on the card.") : null }),
-        metric("Term", slope === null ? DASH : F.pct(slope, 1, true), { sub: slope === null ? null : slope > 0 ? "Inverted" : slope < 0 ? "Contango" : "Flat", tone: slope === null ? null : slope > 0 ? "short" : null, state: slope === null ? xSt(X.cone, "term slope") : null }),
-      ], { min: 88 }), vw.box, vw.leg],
-      info: () => ({
-        title: "Volatility", state: st.state === "ok" ? null : st.state, asOf: pm.asOf || null, lead: leadOf(vc) || leadOf(P.pricedMove),
-        facts: [["IV 30d", F.pct(iv30)], ["RV 30d", F.pct(pm.rv30)], ["Premium (ex-ante)", vrp && vrp.exAnte ? pts1(vrp.exAnte.vrp) + " pts, z " + F.signed(vrp.exAnte.z, 2) : num(pm.vrp) !== null ? pts1(pm.vrp) + " pts" : null],
-          ["Premium ex-event", vrp && vrp.exAnte ? pts1(vrp.exAnte.vrpExEvent) + " pts" : null], ["Seller won", vrp ? F.pct(vrp.hitRate, 0) + " of " + vrp.n + " overlapping windows" + (num(vrp.nEff) !== null && Array.isArray(vrp.hitCi) && num(vrp.hitCi[0]) !== null && num(vrp.hitCi[1]) !== null ? ", about " + vrp.nEff + " independent (80% range " + F.pct(vrp.hitCi[0], 0) + " to " + F.pct(vrp.hitCi[1], 0) + ")" : "") : null],
-          ["Band", richnessBand(pm) || DASH], ["Cone view", cone ? (cone.view || DASH) + " (" + F.signed(cone.richCheap * 100, 1) + ")" : null], ["IV rank", rk.v === null ? null : Math.round(rk.v * 100) + " of 100: where today sits between its 1-year low and high"],
-          ["RR25 (put − call)", skew ? pts1(skew.rr25) + " pts, z " + F.signed(skew.z, 2) + " (" + (skew.zBasis || "raw") + "), 5-day change " + pts1(skew.mom5) : null], ["RR10 (put − call)", skew && num(skew.rr10) !== null ? pts1(skew.rr10) + " pts" : null],
-          ["Crash ratio", skew && num(skew.crash) !== null ? skew.crash.toFixed(2) + " (median " + (num(skew.crashMedian) === null ? DASH : skew.crashMedian.toFixed(2)) + ")" : null],
-          ["Skew (put − call)", sk && num(sk.skew) !== null ? F.pts(sk.skew) + " pts" + SEP + (sk.skewBasis ? sk.skewBasis.days + "d" : "") : null], ["Term (far − near)", sk && num(sk.term) !== null ? F.pts(sk.term) + " pts" : null],
-          ...(sk ? skewTermRead(sk).facts : []), ["Steepest cell", sf ? surfaceRead(sf).steepest : null],
-          ["IV half-life", X.ivDyn && X.ivDyn.status === "ok" && num(X.ivDyn.halfLife) !== null ? X.ivDyn.halfLife.toFixed(1) + " sessions (" + X.ivDyn.view + ")" : null],
-          ["Vol of vol", X.ivDyn && X.ivDyn.status === "ok" ? F.pct(X.ivDyn.volOfVolRel, 0) : null], ["Spot–vol correlation", X.ivDyn && X.ivDyn.status === "ok" && num(X.ivDyn.spotVolCorr) !== null ? X.ivDyn.spotVolCorr.toFixed(2) : null],
-          ["Feed anomaly", X.anomaly && X.anomaly.status === "ok" ? X.anomaly.view + " (" + F.signed(X.anomaly.score, 1) + ")" + (X.anomaly.vote === -1 ? ", disagrees with ours" : X.anomaly.vote === 1 ? ", agrees" : "") : null],
-          ["Feed character", X.character && X.character.status === "ok" ? X.character.character + ", Hurst " + fx(X.character.hurst, 2) : null],
-          ...garchFacts(card)],
-        sections: [{ title: "Cone", lines: [cone ? "Each tenor's dot is today's implied volatility; the bar is its year's range and the box its middle half. The grey band behind is the realized-volatility cone at the matching window (10th to 90th percentile over two years)." : reasonOf(views[0].st), freshNote(X.cone)] },
-          { title: "Term", lines: [term && term.eventKink ? "The first expiry spanning the earnings day carries a premium of " + F.pts(term.eventKink.premium) + " percentile points over its neighbours." : null, term && term.eventMove && num(term.eventMove.sd) !== null ? "The implied earnings move is ±" + F.pct(term.eventMove.sd) + " (one sd)." : null, sk && sk.termReason] },
-          { title: "Skew", lines: (sk ? skewTermRead(sk).lines : []).concat([sk && sk.relation, skew ? "The 25-delta risk reversal (put minus call) is read on the fixed " + skew.expiry + " expiry, so its maturity shrinks along the series; the z is maturity-adjusted." : reasonOf(views[2].st)]) },
-          { title: "Surface", lines: [sf ? surfaceRead(sf).lead : reasonOf(views[4].st), cut] },
-          { title: "Smile", lines: [smile ? (smile.source === "engine" ? "Smiles are the engine's own fitted curves per expiry." : "Smiles are the chain's measured points per expiry.") : reasonOf(views[3].st), P.ivSurface && P.ivSurface.ivBasis ? "IV basis: " + P.ivSurface.ivBasis : null,
-            cut] },
-          { title: "History", lines: ["Implied is the 30-day at-the-money volatility; beside it the GARCH conditional volatility for the same day and, dashed, an EWMA reference on the same returns.", vc && vc.note] },
-          garchSection(card)],
-      }) });
-    vw.start();
-  }
-
-  function garchFacts(card) {
-    const ctx = (card.panels || {}).context;
-    const g = ctx && okOf(ctx.garch);
-    if (!g) return [];
-    const skewt = g.dist === "skewt";
-    const pctv = (v) => (num(v) === null ? null : v.toFixed(1) + "%");
-    const fixed = (v, dp) => (num(v) === null ? null : v.toFixed(dp));
-    return [["GARCH vol last session", pctv(g.lastVol)], ["GARCH vol next session", skewt ? pctv(g.nextVol) : null], ["GARCH vol long run", pctv(g.longRunVol)],
-      ["Tail shape ν", skewt ? fixed(g.nu, 1) : null], ["Skew λ", skewt && num(g.lambda) !== null ? F.signed(g.lambda, 2) : null],
-      ["α + β", fixed(g.persistence, 3)], ["α", fixed(g.alpha, 3)], ["β", fixed(g.beta, 3)], ["ω", fixed(g.omega, 4)]];
-  }
-  function garchSection(card) {
-    const ctx = (card.panels || {}).context;
-    const g = ctx && ctx.garch;
-    if (!g) return { title: "GARCH", lines: [reasonOf(panelSt(card, "context", "price context"))] };
-    if (g.status !== "ok") return { title: "GARCH", lines: [cap(g.reason || "The volatility model was not fitted on this card.")] };
-    const skewt = g.dist === "skewt";
-    return { title: skewt ? "GARCH(1,1), Hansen skewed t" : "GARCH(1,1), fitted before the skewed t", lines: [
-      skewt ? "The model fits this name's own daily returns with Hansen's skewed t density: ν is the tail shape and λ the skew, which a year of returns pins to about one decimal." : "This fit predates the skewed-t density, so no tail shape, skew or next-session figure is read from it.",
-      "Fitted by " + (g.method || "maximum likelihood") + " on " + g.n + " daily returns, winsorised at " + (num(g.cap) !== null && num(g.robustSd) > 0 ? Math.round(g.cap / g.robustSd) : 6) + " robust standard deviations (" + (g.capped || 0) + " capped" + (g.masked ? ", " + g.masked + " masked" : "") + ").",
-      skewt ? "The next-session cell is the recursion's own state one step ahead: the model's variance for tomorrow, not a price forecast." : null,
-      "The dashed reference is the RiskMetrics EWMA at 0.94 on the same returns; where the two paths agree, the long-run cell is a measurement rather than an artefact of the fit.",
-    ].concat(breaksOf(ctx)) };
-  }
-
   const volPts = (v) => (num(v) === null ? DASH : F.signed(v * 100, 1));
-  const vol1 = (v) => (num(v) === null ? DASH : (v * 100).toFixed(1) + "%");
-  function surfaceRead(sf) {
-    const rows = sf.rows || [], cols = sf.expiries || [], skM = sf.skew || [];
-    let peak = null;
-    for (let i = 0; i < rows.length; i++) for (let j = 0; j < cols.length; j++) {
-      const v = num(Array.isArray(skM[i]) ? skM[i][j] : null);
-      if (v !== null && (peak === null || Math.abs(v) > Math.abs(peak.s))) peak = { s: v, i, j };
-    }
-    const step = num(sf.step);
-    const dp = step !== null && step < 0.01 ? 3 : 2;
-    const band = (m) => { const t = Number(m).toFixed(dp); return /^-0\.?0*$/.test(t) ? t.slice(1) : t.replace(/^-/, MINUS); };
-    const cell = peak ? band(rows[peak.i]) + " · " + String((cols[peak.j] && (cols[peak.j].expiry || cols[peak.j])) || DASH).slice(5) : null;
-    const fresh = num(sf.fresh), placed = num(sf.placed);
-    const plural = (n, a, b) => n + " " + (n === 1 ? a : b);
-    const lead = peak === null ? "No cell on this surface carries a measured distance from its own expiry's at-the-money level, so the grid shows where this book is listed and nothing about how far off the level it is quoted."
-      : peak.s === 0 ? "Every quote on this surface sits exactly on its own expiry's at-the-money level: a measured flat smile across " + plural(rows.length, "band", "bands") + " and " + plural(cols.length, "expiry", "expiries") + ", not an absence of readings."
-        : "The steepest quote on this surface is " + volPts(peak.s) + " volatility points " + (peak.s > 0 ? "above" : "below") + " its own expiry's at-the-money level, at " + cell + "." +
-          (fresh === null || placed === null ? " How many of these cells traded today is not published." : " " + fresh + " of " + placed + " placed cells are prints from today.");
-    return { lead, steepest: peak ? volPts(peak.s) + " pts · " + cell : null };
-  }
-  function skewTermRead(sk) {
-    const skew = num(sk.skew), sb = sk.skewBasis || null, term = num(sk.term), tb = sk.termBasis || null;
-    const lines = [];
-    lines.push(skew === null || !sb ? "The wing-to-wing skew is not published for this name. The reason it was withheld is stated below, verbatim, rather than replaced by a zero — a symmetric smile is a real and notable reading, and this is not one."
-      : "Skew " + volPts(skew) + " volatility points at " + (num(sb.days) === null ? "an unstated tenor" : sb.days + " days") + " (" + sb.expiry + "): " + (skew > 0 ? "the put wing is bid over the call wing." : skew < 0 ? "the call wing is bid over the put wing." : "both wings are quoted at the same volatility."));
-    lines.push(term === null || !tb ? "The term difference is not published for this name. The reason it was withheld is stated below, verbatim."
-      : "Term " + volPts(term) + " volatility points from " + tb.nearDays + " days to " + tb.farDays + " days: " + (term < 0 ? "the front is bid over the back — " : term > 0 ? "the back is bid over the front — " : "front and back are quoted at the same level — ") +
-        "at-the-money volatility " + vol1(tb.nearAtm) + " at " + tb.near + " against " + vol1(tb.farAtm) + " at " + tb.far + ".");
-    if (skew === null && sk.skewReason) lines.push("The wing-to-wing skew is not published: " + String(sk.skewReason).replace(/\.$/, "") + ".");
-    if (term === null && sk.termReason) lines.push("The term difference is not published: " + String(sk.termReason).replace(/\.$/, "") + ".");
-    const silence = (key) => (key in sk ? (sk[key] === null ? "quiet" : "withheld") : "unavailable");
-    const atm = num(sk.atmIv), band = num(sk.atmBand);
-    const facts = [
-      ["At-the-money level", atm !== null ? vol1(atm) + (sk.atmExpiry ? " at " + sk.atmExpiry : "") : DASH + " " + silence("atmIv") + ": " + (sk.atmReason || (silence("atmIv") === "withheld" ? "the at-the-money level on this card is not a number, so it is withheld rather than printed as one" : "this card's chain panel carries no at-the-money level and no reason for it"))],
-      ["Moneyness band", band !== null ? "±" + band.toFixed(2) + " ln(K/S)" : DASH + " " + silence("atmBand") + ": the band a quote must sit inside to be counted at the money is this surface's own constant, and this card does not state it, so the level cannot be read against the window it was taken from"],
-    ];
-    return { lines, facts };
+  let volOf = null;
+  function buildVol(card) {
+    const make = window.FlowsUI.tickerVol;
+    if (make) { volOf = volOf || make({ $, DASH, F, MINUS, OK, RAMP_OPACITY, SEP, ST, STATE, T, breaksOf, cap, clamp, cssVar, curveOf, dashKey, day, engineOf, fadeG, freshNote, fx, h, heightFor, info, isoOk, ivRankOf, keyOf, leadOf, legend, metric, mets, mod, num, okOf, panelSt, reasonOf, richnessBand, s, sgn, stOf, tone, viewer, volPts, vwSt, xSt }); volOf(card); return; }
+    mod({ id: "m-vol", title: "Volatility", span: [12, 6], index: 6, body: [mute(ST("pending", "Loading the volatility module."), "Volatility", 240)] }).dataset.wait = "1";
+    UI.defer("volread", { when: "idle", el: $("m-vol"), label: "Volatility" }).then(() => { if (window.FlowsUI.tickerVol && $("m-vol")) { buildVol(STATE.card); datedOlder(); } });
   }
 
   function buildFlow(card) {
@@ -2695,7 +2523,7 @@
       info: () => ({
         title: "Flow", state: st.state === "ok" ? null : st.state, asOf: (path && path.asOf) || null, lead: leadOf(P.path) || reasonOf(panelSt(card, "path", "session flow")),
         facts: pathFacts(card).concat([["NOPE", nope ? F.pct(nope.close, 2, true) + " (fill " + F.pct(nope.fill, 1) + (NOPE_SIGN[nope.divergence] ? ", sign " + NOPE_SIGN[nope.divergence] + " the session return" : "") + (num(nope.pct) !== null ? ", " + "percentile " + Math.round(nope.pct * 100) + " of its own history" : "") + ")" : null],
-          ["Tenor", fe ? "conviction " + fx(fe.convictionDte, 1) + " days, bucket " + fe.convictionBucket + ", OTM share " + F.pct(fe.otmShare, 0) : null],
+          ["Tenor", fe ? "premium-weighted " + fx(fe.convictionDte, 1) + " days, bucket " + fe.convictionBucket + ", OTM share " + F.pct(fe.otmShare, 0) : null],
           ["Centroid", fs ? F.px(fs.centroid) + " (" + F.signed(fs.centroidSigma, 2) + " SD from spot)" : null], ["Wall share", fs ? F.pct(fs.wallShare, 1) + " of in-band flow at the walls" : null]]),
         sections: [{ title: "Aggressor", lines: [leadOf(P.aggressor) || reasonOf(panelSt(card, "aggressor", "aggressor ladder")), P.aggressor && P.aggressor.relation] },
           { title: "Session", lines: [tp ? "Read from the " + (STATE.tapeLive ? "live " : "") + "prints at " + F.time(tp.readAt) + "." : null].concat(pathNotes(card, legs)) },
@@ -2818,7 +2646,7 @@
         sections: [{ title: "Rules", lines: E && E.rules ? Object.values(E.rules) : [] }, { title: "Term", lines: [term && term.eventExpiry ? "The first expiry after the report is " + term.eventExpiry + "." : null] }],
       }) });
     if (X.off) sec.querySelector(".ui-mod-t").append(tag(day(X.off)));
-    if (!E || !ev.length) box.append(UI.silent(E ? ST("quiet", "No past report with a priced move to compare against.") : stE, "Earnings history", 170));
+    if (!E || !ev.length) box.append(mute(E ? ST("quiet", "No past report with a priced move to compare against.") : stE, "Earnings history", 170));
     else eventsChart(box, card, ev, cols);
   }
 
@@ -2974,8 +2802,8 @@
     const otm = num(q.otmShare), tilt = num(q.vegaTilt);
     return {
       facts: [["OTM share of directional flow", otm === null ? DASH : Math.round(otm * 100) + "%"], ["Vega flow per unit delta", tilt === null ? DASH : tilt.toFixed(2).replace("-", MINUS)]],
-      lines: [otm === null && tilt === null ? "Neither quality reading is measurable: there was no directional delta flow to divide by, which is no directional view, never infinite conviction, so both are withheld rather than floored at their best value." : null,
-        otm !== null ? Math.round(otm * 100) + "% of the directional delta flow traded out of the money. A high share is lottery tickets: cheap, convex and often written with no view; a low one is near-money conviction that had to be paid for." : null,
+      lines: [otm === null && tilt === null ? "Neither quality reading is measurable: there was no directional delta flow to divide by, which is no directional view, never an infinite reading, so both are withheld rather than floored at their best value." : null,
+        otm !== null ? Math.round(otm * 100) + "% of the directional delta flow traded out of the money. A high share is lottery tickets: cheap, convex and often written with no view; a low one is near-money exposure that had to be paid for." : null,
         tilt !== null ? "Each unit of gross delta flow came with " + tilt.toFixed(2).replace("-", MINUS) + " of gross vega flow. A high tilt is flow trading VOLATILITY rather than direction, the cleanest reason on the card to suppress a directional read." : null,
         "Both enter the score only through the quality gauge, ranked against the board rather than against a fixed cut."],
     };
@@ -2985,8 +2813,8 @@
     const score = num(card.score);
     if (score === null && num(card.conviction) === null && FAMS.every(([k]) => famOf(card, k) === null)) {
       if (isIndex(card)) return;
-      const st = ST("unavailable", "No score, conviction or family reading was published on this card.");
-      mod({ id: "m-signal", title: "Signal", span: [12, 4], index: 10, st, body: [UI.silent(st, "Signal", 200)], info: () => ({ title: "Signal", state: st.state, lead: st.reason }) });
+      const st = ST("unavailable", "No score, agreement or family reading was published on this card.");
+      mod({ id: "m-signal", title: "Signal", span: [12, 4], index: 10, st, body: [mute(st, "Signal", 200)], info: () => ({ title: "Signal", state: st.state, lead: st.reason }) });
       return;
     }
     const chg = changeFrom((card.panels || {}).scoreOverlay);
@@ -2995,7 +2823,7 @@
     const top = h("div", { class: "ft-sig" },
       C.gauge({ value: score, min: -100, max: 100, diverging: true, arc: 180, size: 132, stroke: 8, label: score === null ? "No score on this card" : "Score " + F.signed(score) + " of plus or minus 100" }),
       h("div", { class: "ft-sig-m" },
-        metric("Conviction", num(card.conviction) === null ? DASH : String(card.conviction), { unit: num(card.conviction) === null ? null : "/100", state: num(card.conviction) === null ? ST("unavailable", "No conviction on this card.") : null }),
+        metric("Agreement", num(card.conviction) === null ? DASH : String(card.conviction), { unit: num(card.conviction) === null ? null : "/100", state: num(card.conviction) === null ? ST("unavailable", "No agreement on this card.") : null }),
         chg.status === "ok" && chg.d1
           ? metric("Change", F.signed(chg.d1.v), { tone: tone(chg.d1.v), sub: SESSIONS(chg.d1.gap) + (chg.stale ? SEP + chg.stale + " old" : ""), id: "ftD1" })
           : metric("Change", DASH, { state: chg.status === "ok" ? ST("quiet", "Only one session in this window carries a score for this name, so there is no move to state — which is not a move of zero.") : ST(chg.status === "quiet" ? "quiet" : "unavailable", cap(chg.reason)), id: "ftD1" })));
@@ -3020,9 +2848,9 @@
     });
     mod({ id: "m-signal", title: "Signal", span: [12, 4], index: 10, st: score === null ? ST("unavailable", "No score was published on this card.") : null,
       body: [h("div", { class: "ft-sig-w" }, h("div", { class: "ft-sig-a" }, top, evTag), box)],
-      info: () => ({ title: "Signal", lead: score === null ? null : "Score " + F.signed(score) + " with conviction " + card.conviction + ".",
+      info: () => ({ title: "Signal", lead: score === null ? null : "Score " + F.signed(score) + " with agreement " + card.conviction + ".",
         facts: famFacts(card).concat(convFacts(card)).concat(qualityOf(card).facts),
-        sections: [{ title: "What changed", lines: [said.lead].concat(said.lines) }, { title: "Conviction", lines: [math] }, { title: "Quality", lines: qualityOf(card).lines }, { title: "Score history", lines: [leadOf((card.panels || {}).scoreOverlay)] }],
+        sections: [{ title: "What changed", lines: [said.lead].concat(said.lines) }, { title: "Agreement", lines: [math] }, { title: "Quality", lines: qualityOf(card).lines }, { title: "Score history", lines: [leadOf((card.panels || {}).scoreOverlay)] }],
         notes: ["Flow, positioning and path are signed, from the centre.", "Volatility and quality are unsigned, from the left.", "Flow and path enter the score; quality scales it; volatility does not.", "A family with no reading shows its glyph, not a zero."] }) });
   }
 
@@ -3081,7 +2909,7 @@
 
   function buildMoveLab(card) {
     if (isIndex(card) || !UI.defer || !$("ftMoveLab")) return;
-    const host = MOVELAB.host || (MOVELAB.host = h("div", { class: "ft-ml is-slot" }, UI.silent(ST("quiet", "The move lab loads when this module comes into view."), "Move lab", 140)));
+    const host = MOVELAB.host || (MOVELAB.host = h("div", { class: "ft-ml is-slot" }, mute(ST("quiet", "The move lab loads when this module comes into view."), "Move lab", 140)));
     const raw = { card, cardX: STATE.cardX, spot: spotOf(card), closes: candlesOf(card).map((r) => [r.d, r.c]) };
     mod({ id: "m-movelab", title: "Move lab", span: [12, 12], st: OK, body: [host], index: 3 });
     UI.defer("movelab", { when: "visible", el: host, label: "The move lab" }).then(() => window.FlowsUI.moveLab && window.FlowsUI.moveLab.mount(host, raw));
@@ -3091,7 +2919,8 @@
 
   function buildPrivate(card) {
     if (isIndex(card) || !UI.defer || !$("ftPrivate")) return;
-    const host = PRIVATE.host || (PRIVATE.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The private-markets lens loads when this module comes into view."), "Private markets", 140)));
+    if (UI.luxName && !(STATE.cardX && STATE.cardX.pm && STATE.cardX.pm.match)) return;
+    const host = PRIVATE.host || (PRIVATE.host = h("div", { class: "is-slot" }, mute(ST("quiet", "The private-markets lens loads when this module comes into view."), "Private markets", 140)));
     const raw = { pm: STATE.cardX && STATE.cardX.pm ? STATE.cardX.pm : null, sector: typeof card.sector === "string" && card.sector ? card.sector : null };
     mod({ id: "m-private", title: "Private markets", span: [12, 12], st: OK, body: [host], index: 5 });
     UI.defer("private", { when: "visible", el: host, label: "The private-markets lens" }).then(() => { const f = window.FlowsUI.privateLens; if (f) f.mount(host, raw); });
@@ -3101,7 +2930,9 @@
 
   function buildNetwork(card) {
     if (!UI.defer || !$("ftNetwork")) return;
-    const host = NETWORK.host || (NETWORK.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The flow network loads when this module comes into view."), "Flow network", 140)));
+    const X = STATE.cardX;
+    if (UI.luxName && X && !X.loading && X.status !== "pending" && !(X.alerts && X.alerts.status === "ok" && Array.isArray(X.alerts.dots) && X.alerts.dots.length)) return;
+    const host = NETWORK.host || (NETWORK.host = h("div", { class: "is-slot" }, mute(ST("quiet", "The flow network loads when this module comes into view."), "Flow network", 140)));
     const raw = { card, cardX: STATE.cardX, spot: spotOf(card) };
     mod({ id: "m-network", title: "Flow network", span: [12, 12], st: OK, body: [host], index: 4 });
     UI.defer("network", { when: "visible", el: host, label: "The flow network" }).then(() => { const f = window.FlowsUI.flowNet; if (f) f.ready.then(() => f.mount(host, raw)); });
@@ -3111,7 +2942,7 @@
 
   function buildFinancials(card) {
     if (isIndex(card) || !UI.defer || !$("ftFin")) return;
-    const host = FIN.host || (FIN.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The financials load when this module comes into view."), "Financials", 140)));
+    const host = FIN.host || (FIN.host = h("div", { class: "is-slot" }, mute(ST("quiet", "The financials load when this module comes into view."), "Financials", 140)));
     const raw = { ticker: card.ticker, cardX: STATE.cardX, spot: spotOf(card) };
     mod({ id: "m-fin", title: "Financials", span: [12, 12], st: OK, body: [host], index: 6,
       info: () => { const f = window.FlowsUI.financials; return f ? f.info(raw) : { title: "Financials", lead: "The financials load when this module comes into view." }; } });
@@ -3123,8 +2954,10 @@
   function buildVolMap(card) {
     const engine = card.engine;
     if (!UI.defer || !$("ftVolMap") || !engine || !Array.isArray(engine.expiries) || !engine.expiries.length) return;
-    const host = VOLMAP.host || (VOLMAP.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The volatility map loads when this module comes into view."), "Volatility map", 140)));
-    const raw = { card, cardX: STATE.cardX && !STATE.cardX.off && typeof STATE.cardX.sessionDate === "string" ? STATE.cardX : null, expiry: () => (GLANCE.mount && typeof GLANCE.mount.expiry === "function" ? GLANCE.mount.expiry() : GLANCE.expiry) };
+    const host = VOLMAP.host || (VOLMAP.host = h("div", { class: "is-slot" }, mute(ST("quiet", "The volatility map loads when this module comes into view."), "Volatility map", 140)));
+    const lv = levelsOf(card), at = (k) => (lv[k] ? lv[k].px : null);
+    const drawn = UI.luxName ? { ...card, engine: { ...engine, levels: { ...engine.levels, callWall: at("call_wall"), putWall: at("put_wall"), flip: at("gamma_flip"), maxPain: at("max_pain") } } } : card;
+    const raw = { card: drawn, cardX: STATE.cardX && !STATE.cardX.off && typeof STATE.cardX.sessionDate === "string" ? STATE.cardX : null, expiry: () => (GLANCE.mount && typeof GLANCE.mount.expiry === "function" ? GLANCE.mount.expiry() : GLANCE.expiry) };
     mod({ id: "m-volmap", title: "Volatility map", span: [12, 12], st: OK, body: [host], index: 4, infoLabel: "the volatility map",
       info: () => { const f = window.FlowsUI.volMap; return f && f.info ? f.info() : { lead: "The volatility map loads when this module comes into view." }; } });
     UI.defer("volmap", { when: "visible", el: host, label: "The volatility map" }).then(() => { const f = window.FlowsUI.volMap; if (f) f.mount(host, raw); });
@@ -3156,6 +2989,11 @@
     paintDock();
   }
 
+  function datedOlder() {
+    for (const [x, ids] of [[STATE.cardX, ["gamma","hedge","vol","flow","pos","tape"]], [STATE.hist, ["gamma","flow"]]]) if (x.off && x.status !== "absent")
+      for (const id of ids) { const t = document.querySelector("#m-" + id + " .ui-mod-t"); if (t && !t.textContent.includes(day(x.off))) t.append(tag(day(x.off))); }
+  }
+
   function renderModules(card) {
     showGrid();
     parkVerdict();
@@ -3164,8 +3002,8 @@
     for (const b of builders) {
       try { b(card); } catch (e) { console.error("flows-ticker: " + b.name + " failed", e); }
     }
-    for (const [x, ids] of [[STATE.cardX, ["gamma","hedge","vol","flow","pos","tape"]], [STATE.hist, ["gamma","flow"]]]) if (x.off && x.status !== "absent")
-      for (const id of ids) { const t = document.querySelector("#m-" + id + " .ui-mod-t"); if (t && !t.textContent.includes(day(x.off))) t.append(tag(day(x.off))); }
+    datedOlder();
+    if (STATE.all && STATE.glance) for (const id of DRESSED) dress(id);
   }
 
   function paintAll() {
@@ -3245,7 +3083,70 @@
     if (r.legend) leg.append(legend(r.legend));
   }
 
+  const walled = () => Boolean(UI.luxName && document.querySelector('i[data-defer="wall"]'));
+
+  async function showWall(o) {
+    setGlance(false);
+    gridEl.hidden = true;
+    heroEl.hidden = true;
+    pickerEl.hidden = false;
+    pickerEl.replaceChildren(h("header", { class: "lw-h" }, h("div", { class: "lw-t", id: "ftPickerT", role: "heading", "aria-level": "1" }, o.title), h("p", { class: "lw-say" }, o.why || "Loading the names.")));
+    try {
+      await UI.defer("wall", { when: "now", el: pickerEl, label: "The names" });
+      return await window.FlowsUI.luxWall.wall(pickerEl, o);
+    } catch (e) { console.error("flows-ticker: the names failed", e); return false; }
+  }
+
+  function liteChart(card) {
+    const host = $("ftGlanceChart"), ctl = $("ftGBarsCtl"), main = $("ftGMain");
+    if (!$("ftBars") || !ctl) { host.closest(".ft-gchart").hidden = true; return; }
+    if (BARS.host && BARS.host.isConnected) return;
+    const box = BARS.host = h("div", { class: "lw-cdl" }, mute(ST("pending", "Loading the price chart."), "Price chart", 140));
+    main.dataset.view = "bars";
+    ctl.hidden = false;
+    $("ftGChartT").textContent = "Price";
+    host.removeAttribute("role");
+    host.replaceChildren(box);
+    const worn = sheet("bars");
+    UI.defer("bars", { when: "now", el: box, label: "The price chart" }).then(() => worn).then(() => {
+      if (BARS.host !== box || !box.isConnected) return;
+      try { BARS.api = window.FlowsUI.bars.mount(box, { ticker: card.ticker, held: null, bar: ctl, levels: [], top: 26, onNone: (el) => UI.defer("wall", { when: "now", el, label: "The names" }).then(() => window.FlowsUI.luxWall.among(el, card.ticker)) }); }
+      catch (e) { console.error("flows-ticker: chart mount failed", e); box.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140)); }
+    });
+  }
+
+  function paintLiteGlance(card) {
+    closeSheet(true);
+    setGlance(true);
+    frameEl.dataset.lite = "1";
+    heroEl.hidden = false;
+    heroEl.classList.remove("is-loading", "is-silent");
+    $("ftHeroT").textContent = card.ticker;
+    $("ftHeroSub").replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));
+    heroIdentity(card, $("ftHeroSub"));
+    $("ftHeroFlags").replaceChildren(...(behind(card) ? [staleChip(card, staleState(card)[0])] : []),
+      info("this name", () => ({ title: card.ticker + (card.nm ? SEP + card.nm : ""), asOf: "Session " + card.sessionDate, lead: card.depth === "quote" ? "One read of the feed\u2019s screener row for this name." : "No option chain was read for this name this session.",
+        facts: [["Sector", card.sector], ["Type", card.type], ["Size", card.rank ? "#" + card.rank + " of " + card.n : null], ["No card because", card.why === "gated" ? "the earnings gate" : card.why === "pending" ? "it publishes with tonight\u2019s run" : "outside this session\u2019s coverage"]] })));
+    paintPrice(card, true);
+    parkVerdict();
+    gridEl.hidden = true;
+    if (dockEl) dockEl.hidden = true;
+    if (STATE.neuron && !STATE.neuron.loading) renderVerdict(card, STATE.neuron);
+    paintFreshness(card);
+    liteChart(card);
+    paintSeat(card);
+    STATE.first = false;
+  }
+
+  function paintSeat(card) {
+    if (!walled()) return;
+    UI.defer("wall", { when: "now", el: $("ftGlanceCards"), label: "The screen\u2019s row" }).then(() => {
+      if (STATE.card === card) return window.FlowsUI.luxWall.lite(card, { strip: $("ftChips"), cards: $("ftGlanceCards") });
+    }).catch((e) => console.error("flows-ticker: the screen's row failed", e));
+  }
+
   function paintLite(card) {
+    if (walled()) { paintLiteGlance(card); return; }
     closeSheet(true);
     setGlance(false);
     heroEl.hidden = false;
@@ -3337,13 +3238,14 @@
   }
 
   function silentHero(t, st, sub) {
+    setGlance(false);
     heroEl.hidden = false;
     heroEl.classList.remove("is-loading");
     heroEl.classList.add("is-silent");
     $("ftHeroT").textContent = t;
     $("ftHeroSub").textContent = sub || "";
     $("ftHeroFlags").replaceChildren();
-    $("ftPx").replaceChildren(UI.silent(st, t, 180));
+    $("ftPx").replaceChildren(mute(st, t, 180));
     $("ftChips").replaceChildren();
     $("ftHc").replaceChildren();
     $("ftLast").hidden = true;
@@ -3358,6 +3260,7 @@
   async function absentCard(ticker, card) {
     const k = card.reason === "store" ? "store" : card.status === "pending" ? "pending" : card.why;
     const [w, text] = WHY[k] || WHY["not-covered"];
+    if (walled()) { sayStatus(w + ". " + text); if (await showWall({ title: ticker, why: w + ". " + text, retry: k === "store" })) return; }
     silentHero(ticker, ST(k === "pending" ? "pending" : "unavailable", text, w));
     sayStatus(w + ". " + text);
     const { all, roster } = await namesFor();
@@ -3366,6 +3269,9 @@
   }
 
   async function noTicker() {
+    if (walled()) { sayStatus("Choose a name."); if (await showWall({ title: "Choose a name" })) { sayStatus(""); return; } }
+    setGlance(false);
+    gridEl.hidden = true;
     heroEl.hidden = true;
     sayStatus("Choose a name.");
     const { all, roster } = await namesFor();
@@ -3375,7 +3281,7 @@
       const text = all.length ? "Today’s board ranks " + NAMES(all.length) + ", and this run built a card for none of them, so there is nothing to open here. The board itself is published." : "No board has been published yet, so there is no name to choose.";
       sayStatus(text);
       pickerEl.hidden = false;
-      pickerEl.replaceChildren(h("header", { class: "ft-picker-h" }, h("h1", { class: "ui-title", id: "ftPickerT" }, "Choose a name")), UI.silent(ST(all.length ? "quiet" : "pending", text), "Names", 200));
+      pickerEl.replaceChildren(h("header", { class: "ft-picker-h" }, h("h1", { class: "ui-title", id: "ftPickerT" }, "Choose a name")), mute(ST(all.length ? "quiet" : "pending", text), "Names", 200));
       return;
     }
     showPicker(rows, pickerNote(all, rows, "Each one opens its own dossier."), true);
@@ -3546,6 +3452,7 @@
     if (!rt) return;
     rt.on("px", () => {
       const q = UI.rt.quote(t);
+      if (UI.luxName) UI.luxName.take(UI.rt.strips());
       if (!q) return;
       takeQuote(Object.assign({}, STATE.quote, Object.fromEntries(Object.entries(q).filter(([, v]) => v !== null))));
       liveLayer(t);
@@ -3554,6 +3461,7 @@
 
   function startLive(t) {
     streamQuote(t);
+    if (UI.luxName && STATE.card) UI.luxName.follow((turned) => { paintPrice(STATE.card, false); if (turned) { if (STATE.card.lite) paintSeat(STATE.card); else glanceUpdate(); } }, STATE.card);
     if (typeof UI.heartbeat !== "function") return;
     const lite = !!(STATE.card && STATE.card.lite);
     STATE.hb = UI.heartbeat({
@@ -3565,6 +3473,7 @@
         STATE.beats++;
         if (STATE.phase === "rth" ? STATE.beats % 3 === 0 : was === "rth") fetchTape(t);
         if (STATE.phase === "rth") liveLayer(t);
+        if (UI.luxName) UI.luxName.beat();
       },
       onQuote: (q) => (LIVE.beat || takeQuote)(q),
       onChange: (changed) => {
@@ -3595,6 +3504,7 @@
     const s = GLANCE.sheet, back = s && s.cur ? { id: s.cur, opener: s.opener } : null;
     const f = document.activeElement, dm = f && dockEl && dockEl.contains(f) ? f.dataset.mod : null;
     closeSheet(true);
+    if (UI.luxName) renderChips(card, okOf((card.panels || {}).pricedMove) || {});
     renderModules(card);
     paintDock();
     glanceUpdate();
@@ -3613,11 +3523,13 @@
     let card;
     try { card = await getJSON(api("card", ticker)); } catch {
       const text = "This page could not be loaded. Reload to try again.";
+      if (walled()) { sayStatus(text); if (await showWall({ title: ticker, why: "This page could not be loaded.", retry: true })) return; }
       silentHero(ticker, NA(text));
       sayStatus(text);
       return;
     }
     if (!card) return;
+    if (card.status === "pending" && walled()) card = (await soft(UI.defer("wall", { when: "now", el: pickerEl, label: "The screen\u2019s row" }).then(() => window.FlowsUI.luxWall.seat(ticker)))) || card;
     if ((card.status && card.status !== "ok") || !(card.panels || card.lite)) { await absentCard(ticker, card); return; }
     fetchTape(ticker);
     paintFreshness(card);

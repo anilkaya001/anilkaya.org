@@ -652,7 +652,7 @@ export function reasonTally(rows, kinds = REASON_KINDS) {
     const why = String(r.why || "ok");
     if (!(why === "unshaped" || why.startsWith("missing") || why.startsWith("type"))) continue;
     const e = out[r.id] || (out[r.id] = {});
-    const key = /^[a-z]+(:[a-z_]{1,32})?$/.test(why) ? why : why.startsWith("type") ? "type" : why.startsWith("missing") ? "missing" : "unshaped";
+    const key = /^[a-z]+(:[a-z_]{1,32}(=[a-z][a-z_-]{0,23})?)?$/.test(why) ? why : why.startsWith("type") ? "type" : why.startsWith("missing") ? "missing" : "unshaped";
     if (!Object.hasOwn(e, key) && Object.keys(e).length >= kinds) continue;
     e[key] = (e[key] || 0) + 1;
   }

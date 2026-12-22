@@ -1,5 +1,5 @@
 import { json, requireTicker, internalKey, edgeCache, keepAlive } from "../http.js";
-import { NAMES_KEY, logoKey, logoOf } from "../../shared/flows-identity.js";
+import { NAMES_KEY, logoKey, logoOf, namesServed } from "../../shared/flows-identity.js";
 
 export const LOGO_PATH = "/flows/logo";
 export const NAMES_PATH = "/api/flows/names";
@@ -9,7 +9,7 @@ export const LOGO_EXACT_CACHE = "private, max-age=31536000, immutable";
 export const LOGO_LOOSE_CACHE = "private, max-age=3600";
 
 const PENDING = Object.freeze({
-  v: 1, status: "pending", generatedAt: null, sessionDate: null, n: 0, t: Object.freeze([]), nm: Object.freeze([]), lg: Object.freeze([]), d: Object.freeze([]),
+  v: 1, status: "pending", generatedAt: null, sessionDate: null, n: 0, t: Object.freeze([]), nm: Object.freeze([]), sn: Object.freeze([]), lg: Object.freeze([]), d: Object.freeze([]),
 });
 const JSON_TYPE = "application/json; charset=utf-8";
 const parseObject = (text) => { try { const v = JSON.parse(text); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; } };
@@ -36,8 +36,9 @@ export function flowsIdentityRows(deps) {
     const row = await stored(env, NAMES_KEY);
     if (row === null || typeof row.payload !== "string") return json(PENDING);
     const updated = String(row.updatedAt || 0);
-    keepAlive(ctx, edgeCache.put(key, new Response(row.payload, { headers: { "Content-Type": JSON_TYPE, "Cache-Control": `max-age=${NAMES_TTL_S}`, "X-Payload-Updated": updated } })));
-    return new Response(row.payload, { status: 200, headers: { "Content-Type": JSON_TYPE, "X-Payload-Updated": updated, "X-Names-Cache": "miss" } });
+    const body = namesServed(row.payload);
+    keepAlive(ctx, edgeCache.put(key, new Response(body, { headers: { "Content-Type": JSON_TYPE, "Cache-Control": `max-age=${NAMES_TTL_S}`, "X-Payload-Updated": updated } })));
+    return new Response(body, { status: 200, headers: { "Content-Type": JSON_TYPE, "X-Payload-Updated": updated, "X-Names-Cache": "miss" } });
   };
 
   const logo = async ({ env, ctx, url }) => {

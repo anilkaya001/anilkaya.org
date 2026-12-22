@@ -10,10 +10,8 @@ const FRESH = '<button type="button" class="ui-fresh" id="fxFresh"';
 
 const HERO = '<h1 class="ft-t" id="ftHeroT" data-fx-title></h1>';
 
-const WATCH = '<h2 class="ui-mod-t" id="bdModT">Near the edge</h2><span class="ui-mod-sp"></span>';
-
 export const EXPORT_ANCHORS = Object.freeze({
-  moves: /<button type="button" class="mv-ibtn" id="mvInfoBtn"[^>]*>[\s\S]*?<\/button>/,
+  moves: '<span class="mv-export" id="mvExportSlot"></span>',
   unusual: '<span class="fd-about-slot" id="uaAboutSlot"></span>',
   events: '<span class="fd-about-slot" id="evAboutSlot"></span>',
   political: /<button type="button" class="pl-ibtn" id="plInfoBtn"[^>]*>[\s\S]*?<\/button>/,
@@ -28,8 +26,6 @@ const BAR = `<button type="button" class="fx-search fx-mem" data-member data-mem
   `;
 
 const STAR_SLOT = '<span class="fm-star-slot" data-member></span>';
-
-const WATCH_ACTION = `<button type="button" class="fm-act" data-member data-member-open="list" aria-haspopup="dialog">${glyph("star")}<span>My list</span></button>`;
 
 const EXPORT_MENU = '<details class="ui-exp" data-member data-member-export><summary class="ui-exp-b">Export</summary><div class="ui-exp-m" role="group" aria-label="Export"><span class="ui-exp-n" role="status">Loading.</span></div></details>';
 
@@ -56,7 +52,6 @@ export function memberShell(html, { slug = "", on = false, exportOpen = false, e
   if (!once(html, FRESH) || !once(html, "</body>")) return html;
   let out = before(html, FRESH, BAR);
   if (slug === "ticker" && once(out, HERO)) out = after(out, HERO, STAR_SLOT);
-  if (slug === "watch" && once(out, WATCH)) out = after(out, WATCH, WATCH_ACTION);
   const exports = exportOpen === true && Object.hasOwn(EXPORT_ANCHORS, slug) && once(out, EXPORT_ANCHORS[slug]);
   if (exports) out = after(out, EXPORT_ANCHORS[slug], EXPORT_MENU);
   const group = (name, files, css) => files.map((src, i) => `<i hidden data-defer="${name}" data-src="${src}"${css && i === files.length - 1 ? ` data-css="${css}"` : ""}></i>`).join("\n");

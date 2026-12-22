@@ -132,6 +132,66 @@ export function displayName({ profile = null, info = null } = {}) {
   return { name: null, src: null };
 }
 
+const OWN = Object.freeze({
+  AAOI: ["Applied Optoelectronics, Inc."], ACMR: ["ACM Research, Inc."], AGIO: ["Agios Pharmaceuticals, Inc."], AME: ["AMETEK, Inc."], AOS: ["A. O. Smith Corporation"], APP: ["AppLovin Corporation"],
+  ASTS: ["AST SpaceMobile, Inc."], ATEN: ["A10 Networks, Inc."], BCO: ["The Brink's Company"], BL: ["BlackLine, Inc."], BMRN: ["BioMarin Pharmaceutical Inc."], BX: ["Blackstone Inc."],
+  CASY: ["Casey's General Stores, Inc."], CRSP: ["CRISPR Therapeutics AG"], CRWD: ["CrowdStrike Holdings, Inc."], DLO: ["dLocal Limited"], DOC: ["Healthpeak Properties, Inc."],
+  FLG: ["Flagstar Bank, N.A."], FROG: ["JFrog Ltd."], FWONK: ["Liberty Media Corporation, Formula One Group", "Formula One Group"], GFL: ["GFL Environmental Inc."], GFS: ["GlobalFoundries Inc."],
+  GTLB: ["GitLab Inc."], HIMS: ["Hims & Hers Health, Inc."], IONQ: ["IonQ, Inc."], LLYVK: ["Liberty Live Holdings, Inc."], LYFT: ["Lyft, Inc."], MNDY: ["monday.com Ltd."], MPLX: ["MPLX LP"],
+  MRVL: ["Marvell Technology, Inc."], NEE: ["NextEra Energy, Inc."], NEM: ["Newmont Corporation"], NEXT: ["NextDecade Corporation"], OLLI: ["Ollie's Bargain Outlet Holdings, Inc."],
+  PATH: ["UiPath Inc."], PFSI: ["PennyMac Financial Services, Inc."], PSKY: ["Paramount Skydance Corporation"], RKLB: ["Rocket Lab Corporation"], SGHC: ["Super Group (SGHC) Limited", "Super Group"],
+  SILJ: ["Amplify Junior Silver Miners ETF"], SITM: ["SiTime Corporation"], STRC: ["Strategy Series A Perpetual Stretch Preferred", "Strategy Stretch Preferred"], WIX: ["Wix.com Ltd."],
+  SPCX: ["Space Exploration Technologies Corp.", "SpaceX"], WULF: ["TeraWulf Inc."], XP: ["XP Inc."],
+});
+
+const SECURITY = "(?:(?:common|ordinary|(?:american\\s+)?depositary|subordinate voting)\\s+(?:stocks?|shares?|units?)|common|adrs?|ads)";
+const SHARES = new RegExp("[,\\s]+" + SECURITY + "$", "i");
+const CLASS = /[,\s]+(?:class|series)\s+[a-z]$/i;
+const LEGAL = /[,\s]+(?:&\s*|and\s+)?(?:incorporated|inc|corporation|corp|company|co|limited|ltd|llc|plc|pbc|oyj|asa|s\.?a|n\.?[va]|a\.?g|l\.?p)\.?$/i;
+const HOLDING = /[,\s]+holdings?$/i;
+
+export function companyName(raw, { keepClass = false } = {}) {
+  const name = cleanName(raw);
+  if (name === null) return null;
+  const issue = name.replace(SHARES, "");
+  const bare = (keepClass ? issue : issue.replace(CLASS, "")).replace(/[\s,]+$/, "");
+  return /[\p{L}\p{N}]/u.test(bare) ? bare : name;
+}
+
+export function shortName(raw) {
+  const full = companyName(raw);
+  if (full === null) return null;
+  let name = full;
+  for (let i = 0; i < 3; i++) {
+    const next = name.replace(LEGAL, "");
+    if (next === name || !/[\p{L}\p{N}]/u.test(next)) break;
+    name = next;
+  }
+  const held = name.replace(HOLDING, "");
+  if (held !== name && (/\s/.test(held) || held.length >= 5)) name = held;
+  name = name.replace(/[\s,&]+$/, "");
+  const bare = name.replace(/^the\s+/i, "");
+  return bare.length >= 3 ? bare : name;
+}
+
+export function namesOf(tickers, raws) {
+  const own = tickers.map((t) => (Object.hasOwn(OWN, t) ? OWN[t] : null));
+  const full = raws.map((raw, i) => (own[i] ? own[i][0] : companyName(raw)));
+  const seen = new Map();
+  for (const n of full) seen.set(n, (seen.get(n) || 0) + 1);
+  return {
+    nm: full.map((n, i) => (n !== null && seen.get(n) > 1 ? companyName(raws[i], { keepClass: true }) : n)),
+    sn: full.map((n, i) => (own[i] && own[i][1]) || shortName(n)),
+  };
+}
+
+export function namesServed(text) {
+  let body = null;
+  try { body = JSON.parse(text); } catch { return text; }
+  if (!body || typeof body !== "object" || Array.isArray(body) || !Array.isArray(body.t) || !Array.isArray(body.nm) || body.t.length !== body.nm.length) return text;
+  return JSON.stringify({ ...body, ...namesOf(body.t, body.nm) });
+}
+
 export function logoUrlOk(raw) {
   if (typeof raw !== "string" || raw.length > LOGO_URL_MAX_CHARS) return null;
   let url;

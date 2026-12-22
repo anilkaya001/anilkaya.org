@@ -1,0 +1,34 @@
+{
+"release":"2.76.0","why":"The pages of the new design as the seven groups handed them in, 22 December 2026",
+"pages":{
+"about":{"js":[89304,29937],"css":[418618,76458],"later":[8314,3159],"laterCss":[0,0],"html":[57413,14235]},
+"atlas":{"js":[211376,67925],"css":[419919,76369],"later":[194517,61174],"laterCss":[57793,11610],"html":[51039,15678]},
+"desk":{"js":[487880,159172],"css":[425667,78306],"later":[312060,93715],"laterCss":[71741,14325],"html":[60652,16451]},
+"doc":{"js":[85657,28423],"css":[418618,76458],"later":[0,0],"laterCss":[0,0],"html":[3432,1275]},
+"events":{"js":[270936,89433],"css":[423376,76671],"later":[311144,94533],"laterCss":[71741,14325],"html":[27633,6433]},
+"flowlab":{"js":[327333,102853],"css":[415009,76600],"later":[194517,61174],"laterCss":[57793,11610],"html":[45731,11816]},
+"ledger":{"js":[279090,89130],"css":[429574,79492],"later":[416712,131052],"laterCss":[72688,14722],"html":[56562,11394]},
+"login":{"js":[89304,29937],"css":[416568,75786],"later":[8314,3159],"laterCss":[0,0],"html":[4068,1513]},
+"long":{"js":[331485,106469],"css":[410594,75341],"later":[301121,92695],"laterCss":[71741,14325],"html":[24459,6057]},
+"macro":{"js":[275132,90187],"css":[423376,76671],"later":[223521,71211],"laterCss":[57793,11610],"html":[27798,6363]},
+"market":{"js":[305275,97911],"css":[414059,76036],"later":[509264,161446],"laterCss":[71741,14325],"html":[32290,6903]},
+"moves":{"js":[344862,109890],"css":[410527,75713],"later":[295733,89776],"laterCss":[88787,18007],"html":[32868,8782]},
+"network":{"js":[280152,89072],"css":[419919,76369],"later":[376753,115798],"laterCss":[71741,14325],"html":[23871,5886]},
+"now":{"js":[289759,92160],"css":[419919,76369],"later":[269788,81351],"laterCss":[71741,14325],"html":[23887,5863]},
+"overview":{"js":[479711,149569],"css":[471787,84434],"later":[451291,142219],"laterCss":[67315,13655],"html":[36142,7615]},
+"political":{"js":[254291,83825],"css":[423376,76671],"later":[269788,81351],"laterCss":[71741,14325],"html":[24274,5996]},
+"positioning":{"js":[267126,87306],"css":[423376,76671],"later":[213827,67788],"laterCss":[57793,11610],"html":[24825,5974]},
+"rotation":{"js":[247925,81694],"css":[423376,76671],"later":[194517,61174],"laterCss":[57793,11610],"html":[22248,5611]},
+"short":{"js":[331485,106469],"css":[410594,75341],"later":[301121,92695],"laterCss":[71741,14325],"html":[24464,6063]},
+"status":{"js":[267771,86502],"css":[433356,79208],"later":[300400,92885],"laterCss":[57793,11610],"html":[38331,7596]},
+"strategy":{"js":[389299,129680],"css":[414393,76312],"later":[269788,81351],"laterCss":[71741,14325],"html":[29910,8077]},
+"ticker":{"js":[781888,239034],"css":[517799,93833],"later":[737471,231539],"laterCss":[150637,30207],"html":[36467,9675]},
+"watch":{"js":[331485,106469],"css":[410594,75341],"later":[301121,92695],"laterCss":[71741,14325],"html":[24476,6062]},
+"waterfall":{"js":[359384,112252],"css":[421290,77674],"later":[210512,66951],"laterCss":[57793,11610],"html":[27334,6840]}
+},
+"raises":[
+{"on":"2.76.0","why":"Status says in a sentence what each of its switches does; twenty-four printed a bare dash.","pages":{"status":{"js":[1726,483],"css":[369,65],"later":[78,17],"html":[-330,-82]}}},
+{"on":"2.76.0","why":"The sheet that Flagged now, the Flow network, Status and All pages share gained Status's one column under 900 px and the phone's touch areas.","pages":{"network":{"css":[1087,169],"later":[22,3]},"now":{"css":[1087,169],"later":[22,3]},"atlas":{"css":[1087,169],"later":[22,3]}}},
+{"on":"2.76.0","why":"Home draws every sector's own session beside its fund's move, fits its headlines by rank and opens each with the company or subject it names, and lights a name in every pane at once; every page's tables cut a company's name between words, and the rest is growth the overhaul's merges had not stated yet.","pages":{"overview":{"js":[7840,2821],"css":[1333,268],"later":[11898,5295],"laterCss":[1928,221],"html":[101,16]},"long":{"js":[1608,678],"css":[130,57],"later":[3347,1108],"laterCss":[1928,221],"html":[0,2]},"short":{"js":[1608,678],"css":[130,57],"later":[3347,1108],"laterCss":[1928,221],"html":[0,1]},"watch":{"js":[1608,678],"css":[130,57],"later":[3347,1108],"laterCss":[1928,221],"html":[0,1]},"market":{"js":[1682,698],"css":[31,40],"later":[9266,2781],"laterCss":[1928,221],"html":[0,1]},"network":{"js":[1701,692],"css":[2393,300],"later":[3445,1149],"laterCss":[1928,221],"html":[0,1]},"now":{"js":[6084,2158],"css":[2393,300],"later":[3337,1106],"laterCss":[1928,221],"html":[0,1]},"desk":{"js":[1550,676],"css":[934,141],"later":[3359,1109],"laterCss":[1928,221],"html":[0,2]},"strategy":{"js":[1512,659],"css":[130,57],"later":[3359,1109],"laterCss":[1928,221],"html":[0,1]},"ticker":{"js":[2459,980],"css":[4405,571],"later":[20668,5851],"laterCss":[2367,317],"html":[1,-5]},"moves":{"js":[1609,684],"css":[130,57],"later":[3359,1109],"laterCss":[2310,309],"html":[1,-4]},"rotation":{"js":[4133,1541],"css":[633,129],"later":[3359,1109],"laterCss":[1928,221],"html":[0,1]},"waterfall":{"js":[1596,673],"css":[130,57],"later":[3359,1109],"laterCss":[1928,221],"html":[0,1]},"flowlab":{"js":[1689,687],"css":[512,145],"later":[3359,1109],"laterCss":[1928,221],"html":[1,-4]},"ledger":{"js":[1692,705],"css":[220,72],"later":[3360,1111],"laterCss":[1928,221],"html":[0,1]},"macro":{"js":[2177,932],"css":[633,129],"later":[8410,2478],"laterCss":[1928,221],"html":[0,-5]},"events":{"js":[2723,1143],"css":[633,129],"later":[7738,2438],"laterCss":[1928,221],"html":[311,54]},"political":{"js":[1914,840],"css":[633,129],"later":[3359,1109],"laterCss":[1928,221],"html":[0,1]},"positioning":{"js":[2122,873],"css":[633,129],"later":[3592,1174],"laterCss":[1928,221],"html":[0,2]},"atlas":{"js":[1596,673],"css":[2393,300],"later":[3337,1106],"laterCss":[1928,221],"html":[0,2]},"status":{"js":[3258,1243],"css":[2798,346],"later":[-24231,-4516],"laterCss":[1928,221],"html":[691,166]}}}
+]
+}

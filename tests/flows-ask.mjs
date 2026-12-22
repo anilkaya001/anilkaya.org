@@ -877,6 +877,11 @@ const byId = (id) => INDEX.facts.find((f) => f.id === id);
      "a read that shaped every row says so with a measured 0 rather than by leaving " +
      "the clause out — Number(null) is 0 and this one was counted");
 
+  const dayLong = buildFactIndex({ flowalerts: { ...ALERTS, seen: 943, shed: 763, cap: 180, rows: Array.from({ length: 180 }, () => ALERTS.rows[0]), record: { date: "2026-12-21", reads: 68, union: 943, entered: 763, everEntered: 37513 } } }).facts.find((f) => f.id === "flowalerts/coverage");
+  eq(dayLong.say, "The feed flagged 37,513 windows today across 68 reads. The page holds the 180 largest by premium.",
+     "a record of many reads states what the feed flagged all day, never the 943 that met in its last read");
+  eq([dayLong.n.flaggedToday, dayLong.n.reads, dayLong.n.keptAlerts].join(), "37513,68,180", "and pins the three figures it says");
+
   const uncounted = buildFactIndex({ flowalerts: { ...ALERTS, unusable: null } });
   const quietOn = uncounted.facts.find((f) => f.id === "flowalerts/coverage");
   ok(!/could not read/.test(quietOn.say),
@@ -1027,8 +1032,8 @@ const byId = (id) => INDEX.facts.find((f) => f.id === id);
   ok(/persistence of 0\.00003 as a ratio/.test(fl90.say) && fl90.n.persistenceRatio === 0.00003,
      "a reading four decimals would round to 0 keeps its precision: a measured 0.00003 printed " +
      "as 0 is the confident zero with a measurement behind it");
-  ok(/the horizon is the nearest end-of-week expiry\.$/.test(mv.say),
-     "the priced move names its horizon rule from the payload rather than asserting one");
+  ok(/over \d+ sessions is .* over the same horizon\.$/.test(mv.say) && !/end-of-week|the horizon is/.test(mv.say),
+     "the priced move's horizon is its sessions; the span of the feed's own figure belongs to that figure, which this sentence does not print");
 
   const iv46 = one("SYN46", "ivrank"), ivZ = one("ZZZ", "ivrank");
   ok(iv46 && /52\.15 percent on 2026-09-03/.test(iv46.say) && iv46.n.ivRank1yPct === 52.15,
