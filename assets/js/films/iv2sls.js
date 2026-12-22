@@ -96,7 +96,8 @@
   };
 
   function stacks(s, box, value, lo, hi) {
-    const tight = box.phone || box.small, bins = box.phone ? 26 : 24, H = box.h / bins, col = new Uint16Array(N), row = new Uint16Array(N), full = new Map();
+    const tight = box.phone || box.small, bins = box.phone ? 26 : 24, H = box.h / bins, col = new Uint16Array(N), row = new Uint16Array(N),
+      full = new Map();
     let most = 1;
     for (let i = 0; i < N; i++) {
       const b = clamp(Math.floor((value[i] - lo) / (hi - lo) * bins), 0, bins - 1), key = b + (s.z[i] ? 1000 : 0), q = full.get(key) || 0;
