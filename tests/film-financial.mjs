@@ -91,8 +91,8 @@ function judge(own, t) {
 
 prove(FILM, judge, [
   ["a log return printed as a loss", "const simple = (log) => Math.exp(log) - 1;", "const simple = (log) => log;"],
-  ["a band that has seen its own day", "s[t + 1] = Math.sqrt(v); }\n    return s;", "s[t] = Math.sqrt(v); }\n    s[DAYS] = Math.sqrt(v);\n    return s;"],
-  ["news and memory exchanged", "const r = t === day ? value : w.r[t]; v = OMEGA + ALPHA * r * r + BETA * v;", "const r = t === day ? value : w.r[t]; v = OMEGA + BETA * r * r + ALPHA * v;"],
+  ["a band that has seen its own day", "s[t + 1] = Math.sqrt(v);\n    }\n    return s;", "s[t] = Math.sqrt(v);\n    }\n    s[DAYS] = Math.sqrt(v);\n    return s;"],
+  ["news and memory exchanged", "v = OMEGA + ALPHA * r * r + BETA * v;", "v = OMEGA + BETA * r * r + ALPHA * v;"],
   ["a band at the average deviation", "let v = w.start;\n    s[0]", "let v = CALM * CALM;\n    s[0]"],
   ["one tail counted, two said", "const twoTails = (k) => 2 * (1 - math.cdf(k));", "const twoTails = (k) => 1 - math.cdf(k);"],
   ["only the bad side counted", "if (Math.abs(r[t] - p.m) > k * p.sd) n++;", "if (p.m - r[t] > k * p.sd) n++;"],
