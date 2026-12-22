@@ -178,7 +178,7 @@ export async function pageHtml(pathname, env = {}) {
   return res.text();
 }
 export const SIZE = Object.freeze({ desk: { width: 1440, height: 900 }, wide: { width: 2560, height: 1440 }, tablet: { width: 1024, height: 768 }, phone: { width: 390, height: 844 } });
-export async function openPage(browser, world, pathname, { size = "desk", reduced = true, ...rest } = {}) {
+export async function openPage(browser, world, pathname, { size = "desk", reduced = true, env = {}, ...rest } = {}) {
   const phone = size === "phone", context = await browser.newContext({ viewport: SIZE[size], hasTouch: phone, isMobile: phone, reducedMotion: reduced ? "reduce" : "no-preference", timezoneId: "Asia/Tokyo" }), page = await context.newPage(), errors = [], seen = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.asked = [];
@@ -186,8 +186,8 @@ export async function openPage(browser, world, pathname, { size = "desk", reduce
   await page.clock.install({ time: world.now });
   if (rest.hold && rest.hold.patient) await page.addInitScript(() => { const own = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms >= 15000 ? -1 : own(f, ms, ...a)); });
   const kept = new Map(), first = pathname.replace(/[?#].*$/, "");
-  await serve(page, world, async (u) => { if (!kept.has(u.pathname)) kept.set(u.pathname, await pageHtml(u.pathname)); return kept.get(u.pathname); }, { ...rest, seen });
-  kept.set(first, await pageHtml(first));
+  await serve(page, world, async (u) => { if (!kept.has(u.pathname)) kept.set(u.pathname, await pageHtml(u.pathname, env)); return kept.get(u.pathname); }, { ...rest, seen });
+  kept.set(first, await pageHtml(first, env));
   await page.goto("https://bench.test" + pathname, { waitUntil: "load" });
   return { context, page, errors, seen, async done() { await context.close(); } };
 }

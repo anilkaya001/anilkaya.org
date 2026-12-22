@@ -316,8 +316,13 @@ function alertFacts(p, at) {
   const rows = Array.isArray(p.rows) ? p.rows.length : null;
   const seen = num(p.seen), shed = num(p.shed), cap = num(p.cap);
 
-  const unusable = num(p.unusable);
-  if (all(rows, seen, shed, cap)) {
+  const unusable = num(p.unusable), rec = p.record && typeof p.record === "object" ? p.record : {}, ever = num(rec.everEntered), reads = num(rec.reads);
+  if (all(rows, ever, reads, cap) && reads > 1 && ever >= rows) {
+    out.push(f("flowalerts/coverage", ["alerts", "flow", "prints", "coverage", "cap"],
+      "The feed flagged " + String(ever).replace(/\B(?=(\d{3})+$)/g, ",") + " windows today across " + reads + " reads. The page holds the " + rows + " largest by premium." +
+      (unusable ? " " + unusable + " rows of the last read could not be read." : ""),
+      Object.assign({ flaggedToday: ever, reads, keptAlerts: rows }, unusable ? { unusableRows: unusable } : {})));
+  } else if (all(rows, seen, shed, cap)) {
     out.push(f("flowalerts/coverage", ["alerts", "flow", "prints", "coverage", "cap"],
       "The flow-alert page holds " + rows + " of the " + seen + " alerts read, with " +
       shed + " removed by a cap of " + cap + " rows" +
