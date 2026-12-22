@@ -455,7 +455,7 @@
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
   const SRC = document.currentScript && document.currentScript.src ? document.currentScript.src : new URL("/assets/js/light.js", location.href).href;
   const beside = (path) => { const u = new URL(path, SRC); u.search = new URL(SRC).search; return u.href; };
-  const LAMP = 15, REACH = 4.4, CELL = 3, MAX_PX = 5.2e6;
+  const LAMP = 15, REACH = 4.4, CELL = 3, MAX_PX = 5.2e6, FIRM = Object.freeze({ passive: false });
   let accepted = false;
 
   const h = (tag, props, ...kids) => {
@@ -548,7 +548,7 @@ void main() {
   vec2 d = (vU - uRoom.xy) * vec2(uRoom.z, 1.0);
   bool bare = uRoom.w < 0.0;
   vec2 q = min(vU, 1.0 - vU);
-  float soft = bare ? smoothstep(0.0, 0.1, q.x) * smoothstep(0.0, 0.1, q.y) : 1.0, edge = bare ? smoothstep(0.0, 0.02, min(q.x, q.y)) : 1.0;
+  float soft = bare ? smoothstep(0.0, 0.1, q.x) * smoothstep(0.0, 0.1, q.y) : smoothstep(0.0, 22.0 / (float(textureSize(uGlow, 0).x) * ${CELL}.0), q.x), edge = bare ? smoothstep(0.0, 0.02, min(q.x, q.y)) : 1.0;
   vec3 wall = bare ? vec3(0.0) : uVoid * (0.55 + 1.5 * pow(1.0 + dot(d, d) / 0.32, -1.5) * uRoom.w);
   vec3 c = 1.0 - (1.0 - texture(uCore, vU).rgb * edge) * exp(-glow(vU) * soft - wall);
   c = mix(12.92 * c, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
@@ -894,6 +894,7 @@ void main() {
     el.dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
     el.dlg.addEventListener("keydown", keys);
     for (const [type, f] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", cancel]]) el.dlg.addEventListener(type, f);
+    el.dlg.addEventListener("touchmove", (e) => { if (!e.target.closest(".fm-text")) e.preventDefault(); }, FIRM);
     return el;
   }
 
@@ -908,8 +909,8 @@ void main() {
 
   function placed() {
     const { W, H, phone, mx, top, split, unit } = S.c, r = S.el.words.getBoundingClientRect(), words = S.el.words.hidden ? 0 : r.bottom;
-    const least = split ? top : top + (phone ? 150 : Math.round(clamp(H * 0.24, 170, 330))), y = split ? top : Math.max(least, words + (phone ? 18 : 18)), bottom = H - (phone ? 92 : 104);
-    const box = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom, W, H, top, phone, small: phone, split, unit, words, bare: false };
+    const least = split ? top : top + (phone ? 150 : Math.round(clamp(H * 0.24, 170, 330))), y = split ? 86 : Math.max(least, words + 18), bottom = H - (split ? 40 : phone ? 92 : 104);
+    const box = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom, W, H, top, phone, small: phone || split, split, unit, words, bare: false };
     S.lens.room[0] = 0.5; S.lens.room[1] = 1 - (y + box.h * 0.5) / H;
     return box;
   }
@@ -1201,7 +1202,7 @@ void main() {
         if (T.ended) return;
         T.at = placeOf(f, which === undefined ? f.poster || 0 : which);
         T.run = new Run(f);
-        if (!o.bare) { grip = new Grip(room, T.run, (what) => { T.grab = what === "take" ? true : what === "drop" ? false : T.grab; T.dirty = true; wake(); }); room.addEventListener("pointerdown", (e) => { if (!e.button && !e.target.closest(".fm-grip") && grip.near(e)) grip.take(e); }); }
+        if (!o.bare) { grip = new Grip(room, T.run, (what) => { T.grab = what === "take" ? true : what === "drop" ? false : T.grab; T.dirty = true; wake(); }); room.addEventListener("pointerdown", (e) => { if (!e.button && !e.target.closest(".fm-grip") && grip.near(e)) grip.take(e); }); room.addEventListener("touchmove", (e) => { if (grip.live) e.preventDefault(); }, FIRM); }
         ro.observe(room); size();
         host.dataset.film = "on";
       }, () => { host.dataset.film = "none"; });

@@ -38,7 +38,7 @@
   const frame = (s, box) => ({ X: (v) => box.x + (v - s.x0) / (s.x1 - s.x0) * box.w, Y: (v) => box.y + box.h - (v - s.y0) / (s.y1 - s.y0) * box.h, back: (y) => s.y0 + (box.y + box.h - y) / box.h * (s.y1 - s.y0) });
   const bright = (s, i, t) => mix(0.46, 0.05 + 0.85 * (s.rank[i] / (N - 1)) ** 1.6, t);
   function axes(p, box, x, y) {
-    p.as("axis").hairline(box.x, box.y + box.h, box.x + box.w, box.y + box.h, { k: 0.17 }).hairline(box.x, box.y, box.x, box.y + box.h, { k: 0.1 });
+    p.as("axis", { from: null }).hairline(box.x, box.y + box.h, box.x + box.w, box.y + box.h, { k: 0.17 }).hairline(box.x, box.y, box.x, box.y + box.h, { k: 0.1 });
     p.label("ax", box.x + box.w, box.foot, x, { align: "r" }).label("ay", box.x + 8, box.y, y, {});
   }
   function through(p, s, box, f, mx, my, b, o, grow = 1) {
@@ -146,7 +146,7 @@
       for (let i = 0; i < N; i++) { const x = mix(s.x[i], s.z[i] ? s.g.x1 : s.g.x0, q), y = mix(s.y[i], s.z[i] ? s.g.y1 : s.g.y0, q); o.k = i === s.mine ? 0 : bright(s, i, 1) * mix(1, 0.5, q); o.tone = "white"; p.point(f.X(x), f.Y(y), o); }
       p.as("ghost", { from: null });
       for (let i = 0; i < N; i++) p.mark(f.X(s.x[i]), f.Y(s.y[i]), f.X(s.x[i]), f.Y(s.y[i]), dot(box) * p.z * 0.8, 0.16 * Math.min(1, q * 3), 0, 0, 0, 0);
-      p.as("halves", { from: "pole" });
+      p.as("halves", { from: null });
       for (const k of [0, 1]) p.ring(f.X(k ? s.g.x1 : s.g.x0), f.Y(k ? s.g.y1 : s.g.y0), box.small ? 9 : 13, { n: 28, w: 1.1, k: 0.85, tone: "ice" });
       p.as("line", { from: null });
       const wrong = clamp(1 - q * 2.2, 0, 1), e = through(p, s, box, f, s.g.mx, s.g.my, s.b, { tone: "amber", w: thick(box), k: 0.75 * wrong });

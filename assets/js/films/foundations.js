@@ -2,7 +2,7 @@
   "use strict";
 
   const L = typeof document === "undefined" ? globalThis.__LightTest : window.Light;
-  const { clamp, mix, ease, rng, math, fixed, TONE } = L;
+  const { clamp, mix, ease, rng, math, fixed, pct, TONE } = L;
   const MEAN = 5, EACH = 30, LOTS = 300, N = EACH * LOTS, LONG = 28, GHOSTS = 100, REACH = 2000, FIRST = 5, STOPS = 44, BOOT = 1000, AIR = 260;
   const min = (v, d = 1) => fixed(v, d) + " min";
 
@@ -21,7 +21,7 @@
     const ordered = Array.from({ length: BOOT }, (_, i) => i).sort((a, b) => boot[a] - boot[b]), place = new Uint16Array(BOOT);
     ordered.forEach((i, k) => { place[i] = k; });
     const long = wait.reduce((q, v) => q + (v >= LONG ? 1 : 0), 0);
-    return { wait, long, average: math.mean(wait), median: math.quantile(order, 0.5, true), means, ranked: means.map((v) => math.sorted(v)), rank, sds: means.map((v) => math.sd(v)), mids: means.map((v) => math.mean(v)), at, paths, own, picks, boot, mine, place };
+    return { wait, mark: wait[0], long, average: math.mean(wait), median: math.quantile(order, 0.5, true), means, ranked: means.map((v) => math.sorted(v)), rank, sds: means.map((v) => math.sd(v)), mids: means.map((v) => math.mean(v)), at, paths, own, picks, boot, mine, place };
   }
 
   const LAW = lawOf(EACH);
@@ -32,19 +32,26 @@
   function shape(box, c, top, law = law1) { const n = 150, pts = []; for (let i = 0; i <= n; i++) { const v = c.lo + (c.hi - c.lo) * i / n; pts.push([c.X(v), c.base - Math.min(box.h * 1.04, law(v) * top)]); } return pts; }
 
   const one = {
-    id: "one", kind: "One wait for a bus", enter: 900, hold: 7600, after: 2300,
+    id: "one", kind: (s) => (s.held ? "A wait of" : "One wait for a bus"), enter: 900, hold: 7600, after: 2300,
     drive: { show: [[200, 0], [1500, 1]], fall: [[1700, 0], [2700, 1, "out"]] },
-    figure: (s) => min(s.wait[0]),
-    say: "One draw from chance. Nobody could have known it.",
+    figure: (s) => min(s.mark),
+    say: (s) => (s.held ? `${pct(Math.exp(-s.mark / MEAN))} of all waits are longer than this one.` : "One draw from chance. Nobody could have known it."),
     note: `Simulated: waits whose true average is ${fixed(MEAN)} minutes.`,
     draw(p, s, box) {
-      const c = line(box, 0, LONG), top = box.h * 0.94 / law1(0), pts = shape(box, c, top), x = c.X(s.wait[0]), h = law1(s.wait[0]) * top;
+      const c = line(box, 0, LONG), top = box.h * 0.94 / law1(0), pts = shape(box, c, top), x = c.X(s.mark), h = law1(s.mark) * top, gap = box.small ? 2.6 : 4;
       p.as("axis").hairline(box.x, c.base + 1, box.x + box.w, c.base + 1, { k: 0.2 });
       p.as("law", { from: null }).path(pts, { tone: "ice", w: box.small ? 1 : 1.4, k: (i) => 0.3 + 0.6 * Math.sqrt(1 - i / 150), upto: s.show });
-      p.as("veil", { from: null }).area(pts, c.base, { tone: "ice", core: 0.075 * s.show, glow: 0.02 * s.show });
+      p.as("veil", { from: null });
+      for (let q = box.x; q <= box.x + box.w; q += gap) p.mark(q, c.base, q, c.base - law1(c.back(q)) * top, 0.6, (s.held && q >= x ? 0.34 : 0.075) * s.show, 0.02 * s.show, 0, TONE.ice, 0);
       p.as("drop", { from: null }).beam(x, c.base - h * 0.62, x, c.base, { w: 0.7, k: 0.5 * s.fall });
       p.me(x, mix(c.base - h * 0.62, c.base - 4, s.fall));
       ticks(p, box, c, [0, 5, 10, 15, 20, 25], "min");
+    },
+    touch: {
+      key: "mark", min: 0, max: 25, step: 0.5, back: true, after: 2800, label: "Length of the wait", hint: "Take the light and move it",
+      at(s, box) { const c = line(box, 0, LONG); return [c.X(s.mark), c.base - 4]; },
+      of: (x, y, s, box) => line(box, 0, LONG).back(x),
+      text: (s) => `a wait of ${min(s.mark)}, ${pct(Math.exp(-s.mark / MEAN))} are longer`,
     },
   };
 
@@ -175,7 +182,7 @@
     },
     figure: (s) => (s.se === null ? min(s.mid, 2) : min(s.se, 2)),
     say: (s) => (s.done < 30 ? "One sample of thirty waits, drawn again with replacement." : s.held ? "The bootstrap knows the sample and nothing else." : "One sample, drawn again a thousand times, shows how far its average strays."),
-    note: (s) => (s.done < BOOT ? (s.done < 2 ? "Redrawn once." : `Redrawn ${fixed(s.done)} times.`) : `Formula ${fixed(s.plain, 2)}, truth ${fixed(MEAN / Math.sqrt(EACH), 2)}. The ghosts gather around our average, not around 5.`),
+    note: (s) => (s.done < BOOT ? (s.done < 1 ? `The true average is ${fixed(MEAN)}. We have only these thirty.` : s.done < 2 ? "Redrawn once." : `Redrawn ${fixed(s.done)} times.`) : `Formula ${fixed(s.plain, 2)}, truth ${fixed(MEAN / Math.sqrt(EACH), 2)}. The ghosts gather around our average, not around 5.`),
     draw(p, s, box) {
       const g = theatre(s, box), { c } = g, phone = box.small, r = phone ? 2 : 3, X = (i) => c.X(i ? s.own[i] : s.first);
       p.as("axis").hairline(box.x, g.floor + 1, box.x + box.w, g.floor + 1, { k: 0.2 }).hairline(box.x, g.stage + 1, box.x + box.w, g.stage + 1, { k: 0.12 });

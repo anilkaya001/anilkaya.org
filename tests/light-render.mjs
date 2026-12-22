@@ -16,7 +16,7 @@ const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader
 
 async function open(o = {}) {
   const [width, height] = SIZES[o.size || "phone"], asks = [], errors = [];
-  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: o.reduced ? "reduce" : "no-preference" }), page = await context.newPage();
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.reduced ? "reduce" : "no-preference" }), page = await context.newPage();
   page.on("pageerror", (e) => errors.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.route("**/*", async (route) => {
@@ -177,6 +177,26 @@ const STEPS = {
     await context.close();
     return bad;
   },
+  async flick(o) {
+    const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, { page, context } = await open({ ...o, touch: true }), cdp = await context.newCDPSession(page);
+    const send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const flick = async (x0, y0, x1, y1) => { await send("touchStart", x0, y0); for (let i = 1; i <= 5; i++) { await send("touchMove", x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5); await page.waitForTimeout(12); } await send("touchEnd"); };
+    await play(page);
+    const spot = await page.evaluate(() => { const r = document.querySelector(".fm-b.is-pause").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    let kept = 0;
+    for (let i = 0; i < 4; i++) {
+      const was = (await state(page)).paused;
+      await flick(i % 2 ? 90 : 330, 700, i % 2 ? 330 : 90, 690);
+      await page.waitForTimeout(100);
+      await send("touchStart", ...spot); await page.waitForTimeout(20); await send("touchEnd");
+      await page.waitForTimeout(250);
+      if ((await state(page)).paused !== was) kept++;
+    }
+    t(kept === 4, `a tap right after a quick swipe counts (${kept} of 4)`);
+    t((await state(page)).i === 0, "and every swipe turned one picture");
+    await context.close();
+    return bad;
+  },
   async still(o) {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, { page, context, errors } = await open({ ...o, reduced: true, hash: "#play=panel.3" });
     await shown(page);
@@ -294,6 +314,7 @@ try {
     ["a touched picture that turns by itself", "finger", { [E]: [["if (what === \"drop\" || what === \"key\") { S.stay = true;", "if (what === \"drop\" || what === \"key\") { S.stay = false;"]] }],
     ["arrows that turn the page from the handle", "finger", { [E]: [["e.preventDefault(); e.stopPropagation();\n      this.el.dataset.used", "e.preventDefault();\n      this.el.dataset.used"]] }],
     ["a line that does not swing home", "finger", { [O]: [["step: 0.05, back: true,", "step: 0.05,"]] }],
+    ["a drag that eats the next tap", "flick", { [E]: [["el.dlg.addEventListener(\"touchmove\", (e) => { if (!e.target.closest(\".fm-text\")) e.preventDefault(); }, FIRM);", ""]] }],
     ["pictures that turn under reduced motion", "still", { [E]: [["const calm = () => REDUCED.matches || !S.lens.live;", "const calm = () => false;"]] }],
     ["a deck that stops at the start of its story", "still", { [E]: [["S.ms = Number.isFinite(S.run.T) ? S.run.T : 1e9;", "S.ms = 0;"]] }],
     ["labels on top of each other", "fit", { [O]: [["p.label(\"least\", c.col - wide - 14, base - least,", "p.label(\"least\", c.col - wide - 14, base - least,"], ["{ align: \"c\" }).label(\"least\"", "{ align: \"c\" }).label(\"twice\", box.x, box.foot, \"their sum\", {}).label(\"thrice\", box.x + 4, box.foot + 3, \"their sum\", {}).label(\"least\""]] }],
