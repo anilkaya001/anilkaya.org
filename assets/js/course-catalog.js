@@ -1,100 +1,26 @@
 (() => {
   "use strict";
-
   const topics = [
-    {
-      id: "ols", slug: "ordinary-least-squares", num: "01", title: "Ordinary Least Squares",
-      shortTitle: "OLS", level: "Beginner", stages: 20, modules: 4,
-      blurb: "The line of best fit, how it's computed, inference, and the assumptions behind it.",
-      tags: ["regression", "inference", "foundations"], prerequisites: [],
-      outcomes: ["Estimate and interpret a linear model", "Read uncertainty and confidence intervals", "Diagnose heteroskedasticity and use robust standard errors"],
-    },
-    {
-      id: "iv2sls", slug: "instrumental-variables-2sls", num: "02", title: "Instrumental Variables & 2SLS",
-      shortTitle: "IV & 2SLS", level: "Intermediate", stages: 31, modules: 4,
-      blurb: "When OLS is biased by endogeneity, and how an instrument plus 2SLS rescues it.",
-      tags: ["causal inference", "endogeneity", "diagnostics"], prerequisites: ["ols"],
-      outcomes: ["Explain endogeneity and instrument validity", "Estimate two-stage least squares", "Diagnose weak and over-identified models"],
-    },
-    {
-      id: "did", slug: "difference-in-differences", num: "03", title: "Difference-in-Differences",
-      shortTitle: "DiD", level: "Intermediate", stages: 29, modules: 4,
-      blurb: "Treatment effects from before/after × treated/control, parallel trends, event studies.",
-      tags: ["causal inference", "policy", "panel"], prerequisites: ["ols"],
-      outcomes: ["Construct the 2×2 DiD estimator", "Defend the parallel-trends assumption", "Interpret dynamic event-study estimates"],
-    },
-    {
-      id: "var", slug: "vector-autoregression", num: "04", title: "Vector Autoregression (VAR)",
-      shortTitle: "VAR", level: "Advanced", stages: 30, modules: 4,
-      blurb: "Joint dynamics of several series: estimation, impulse responses, Granger causality.",
-      tags: ["time series", "forecasting", "macro"], prerequisites: ["ols"],
-      outcomes: ["Estimate and select a VAR", "Interpret impulse responses and FEVD", "Test predictive content and build forecasts"],
-    },
-    {
-      id: "panel", slug: "panel-fixed-random-effects", num: "05", title: "Panel Data: Fixed & Random Effects",
-      shortTitle: "Panel FE & RE", level: "Advanced", stages: 30, modules: 4,
-      blurb: "Unobserved heterogeneity, pooled-OLS bias, the within estimator, FE vs RE.",
-      tags: ["panel", "causal inference", "heterogeneity"], prerequisites: ["ols"],
-      outcomes: ["Recognize unobserved-heterogeneity bias", "Estimate fixed effects by within transformation", "Choose between fixed and random effects"],
-    },
-    {
-      id: "logit", slug: "logit-probit", num: "06", title: "Logit & Probit (Binary Outcomes)",
-      shortTitle: "Logit & Probit", level: "Intermediate", stages: 32, modules: 4,
-      blurb: "Binary outcomes: the logistic model, odds ratios, marginal effects, classification.",
-      tags: ["binary outcomes", "maximum likelihood", "classification"], prerequisites: ["ols"],
-      outcomes: ["Explain why linear probability models fail", "Interpret odds ratios and marginal effects", "Evaluate classification and ROC performance"],
-    },
-    {
-      id: "gmm", slug: "generalized-method-of-moments", num: "07", title: "Generalized Method of Moments (GMM)",
-      shortTitle: "GMM", level: "Advanced", stages: 33, modules: 4,
-      blurb: "Moment conditions as a unifying estimator, IV-GMM, over-identification, efficiency.",
-      tags: ["estimation theory", "moments", "instruments"], prerequisites: ["ols", "iv2sls"],
-      outcomes: ["Translate assumptions into moment conditions", "Connect IV and GMM", "Use over-identification tests and efficient weighting"],
-    },
-    {
-      id: "foundations", slug: "statistical-foundations-simulation-asymptotics", num: "08", title: "Statistical Foundations, Simulation & Asymptotics",
-      shortTitle: "Foundations", level: "Beginner", stages: 32, modules: 5,
-      blurb: "Probability, sampling distributions, estimator properties, asymptotics, Monte Carlo, and bootstrap inference.",
-      tags: ["probability", "simulation", "asymptotics"], prerequisites: [],
-      outcomes: ["Reason from probability models to estimators", "Use LLN and CLT arguments correctly", "Validate inference with simulation and bootstrap"],
-    },
-    {
-      id: "mle", slug: "maximum-likelihood-numerical-econometrics", num: "09", title: "Maximum Likelihood & Numerical Econometrics",
-      shortTitle: "MLE", level: "Intermediate", stages: 32, modules: 5,
-      blurb: "Likelihood construction, score and information, identification, optimization, robust inference, and model comparison.",
-      tags: ["maximum likelihood", "optimization", "inference"], prerequisites: ["foundations", "ols"],
-      outcomes: ["Construct and diagnose likelihood estimators", "Verify numerical convergence and identification", "Choose valid likelihood-based inference and comparison tools"],
-    },
-    {
-      id: "forecast", slug: "univariate-time-series-forecasting", num: "10", title: "Univariate Time Series & Forecasting",
-      shortTitle: "Forecasting", level: "Intermediate", stages: 32, modules: 5,
-      blurb: "Stationarity, ACF/PACF, ARMA and ARIMA modeling, diagnostics, and honest rolling-origin forecast evaluation.",
-      tags: ["time series", "ARIMA", "forecasting"], prerequisites: ["foundations", "ols"],
-      outcomes: ["Specify parsimonious univariate time-series models", "Diagnose residual dependence and instability", "Compare forecasts without look-ahead bias"],
-    },
-    {
-      id: "coint", slug: "cointegration-vecm-state-space", num: "11", title: "Cointegration, VECM & State-Space Models",
-      shortTitle: "Cointegration & State Space", level: "Advanced", stages: 32, modules: 5,
-      blurb: "Unit roots, cointegration rank, error correction, Kalman filtering, latent states, and real-time nowcasting.",
-      tags: ["cointegration", "VECM", "state space"], prerequisites: ["forecast", "var"],
-      outcomes: ["Distinguish spurious regression from cointegration", "Estimate and interpret VECM systems", "Filter latent states and build real-time nowcasts"],
-    },
-    {
-      id: "financial", slug: "financial-econometrics-risk-factor-models", num: "12", title: "Financial Econometrics, Risk & Factor Models",
-      shortTitle: "Financial Econometrics", level: "Expert", stages: 32, modules: 5,
-      blurb: "Returns, volatility clustering, ARCH/GARCH, VaR and Expected Shortfall, factor models, and backtesting.",
-      tags: ["GARCH", "risk", "factor models"], prerequisites: ["mle", "forecast", "gmm"],
-      outcomes: ["Forecast conditional volatility", "Backtest VaR and Expected Shortfall", "Estimate and diagnose factor exposures and alpha"],
-    },
+    {"id":"ols","slug":"ordinary-least-squares","num":"01","title":"Ordinary Least Squares","shortTitle":"OLS","level":"Beginner","stages":53,"modules":7,"ways":"1212133315445546766678888997888aaab2aababbcccccdddcdd","times":"a9633c943ca6344c9435b7ccebb3448b6bbace3458b59bd783649","blurb":"The line of best fit, how it’s computed, inference, and the assumptions behind it.","tags":["regression","inference","foundations","robust errors","controls","quantile regression"],"prerequisites":[],"outcomes":["Draw the least-squares line by hand, and say which observations it rests on","Read a 95 % interval for what it promises, and for nothing more","Tell a failed assumption that moves the slope from one that only spoils its error","Find the independent pieces of a data set, and choose robust, clustered or long-memory errors by them","Say what a control takes away, when it creates bias, and how strong a hidden cause would have to be","Fit lines at other places than the average, and say what they do not say about persons"]},
+    {"id":"iv2sls","slug":"instrumental-variables-2sls","num":"02","title":"Instrumental Variables & 2SLS","shortTitle":"IV & 2SLS","level":"Intermediate","stages":64,"modules":7,"ways":"111111233324335555455517117171768998668996abaabbaabbaccccdddccdd","times":"9997348ab7442499b74433aaa8b445496bcc833247c79d99c34589baea884458","blurb":"When OLS is biased by endogeneity, and how an instrument plus 2SLS rescues it.","tags":["causal inference","endogeneity","weak instruments","compliers","shift-share"],"prerequisites":["ols"],"outcomes":["Say why a regression follows whatever moved x, and which way that bends the slope","Argue for an instrument in three sentences, and print how large a leak the result can bear","Compute 2SLS from two tables of means, and get its standard error right","Report an honest set when the instrument is weak","Name the people whose effect you found, and those about whom you know nothing","Read a judge design or a shift-share design, and count its experiments"]},
+    {"id":"did","slug":"difference-in-differences","num":"03","title":"Difference-in-Differences","shortTitle":"DiD","level":"Intermediate","stages":63,"modules":7,"ways":"122211377737344444444555555556888996896a5abbbff5aafa44ccdde4cec","times":"8997328ca7443cc984435ccb8444596bb9c352798cad79645548a6bbbeb4538","blurb":"Treatment effects from before/after × treated/control, parallel trends, event studies.","tags":["causal inference","policy","panel"],"prerequisites":["ols"],"outcomes":["Say whose change an estimate borrows, and argue from the decision behind the law why it may be borrowed","Get the double difference and an honest standard error from one number a place, even with one place treated","Read an event study by its shape, and say what its quiet past can and cannot prove","Take a two-way regression with several dates apart, and put clean comparisons in its place","Print how much violation of parallel trends a result survives"]},
+    {"id":"var","slug":"vector-autoregression","num":"04","title":"Vector Autoregression (VAR)","shortTitle":"VAR","level":"Advanced","stages":30,"modules":4,"ways":"121212134343435656565677777777","times":"66a85556aa85546aa855536a8a5535","blurb":"Joint dynamics of several series: estimation, impulse responses, Granger causality.","tags":["time series","forecasting","macro"],"prerequisites":["ols"],"outcomes":["Estimate and select a VAR","Interpret impulse responses and FEVD","Test predictive content and build forecasts"]},
+    {"id":"panel","slug":"panel-fixed-random-effects","num":"05","title":"Panel Data: Fixed & Random Effects","shortTitle":"Panel FE & RE","level":"Advanced","stages":30,"modules":4,"ways":"121212343434565656565777777777","times":"66a5546a68546aa8554336aa685553","blurb":"Unobserved heterogeneity, pooled-OLS bias, the within estimator, FE vs RE.","tags":["panel","causal inference","heterogeneity"],"prerequisites":["ols"],"outcomes":["Recognize unobserved-heterogeneity bias","Estimate fixed effects by within transformation","Choose between fixed and random effects"]},
+    {"id":"logit","slug":"logit-probit","num":"06","title":"Logit & Probit (Binary Outcomes)","shortTitle":"Logit & Probit","level":"Intermediate","stages":32,"modules":4,"ways":"12121213434343456565656577777777","times":"66a855366a8553466a85555566a85553","blurb":"Binary outcomes: the logistic model, odds ratios, marginal effects, classification.","tags":["binary outcomes","maximum likelihood","classification"],"prerequisites":["ols"],"outcomes":["Explain why linear probability models fail","Interpret odds ratios and marginal effects","Evaluate classification and ROC performance"]},
+    {"id":"gmm","slug":"generalized-method-of-moments","num":"07","title":"Generalized Method of Moments (GMM)","shortTitle":"GMM","level":"Advanced","stages":33,"modules":4,"ways":"121212123434343456565656577777777","times":"66a8554566aa855466aa8553566a85553","blurb":"Moment conditions as a unifying estimator, IV-GMM, over-identification, efficiency.","tags":["estimation theory","moments","instruments"],"prerequisites":["ols","iv2sls"],"outcomes":["Translate assumptions into moment conditions","Connect IV and GMM","Use over-identification tests and efficient weighting"]},
+    {"id":"foundations","slug":"statistical-foundations-simulation-asymptotics","num":"08","title":"Statistical Foundations, Simulation & Asymptotics","shortTitle":"Foundations","level":"Beginner","stages":32,"modules":5,"ways":"11112222223333335544445546666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Probability, sampling distributions, estimator properties, asymptotics, Monte Carlo, and bootstrap inference.","tags":["probability","simulation","asymptotics"],"prerequisites":[],"outcomes":["Reason from probability models to estimators","Use LLN and CLT arguments correctly","Validate inference with simulation and bootstrap"]},
+    {"id":"mle","slug":"maximum-likelihood-numerical-econometrics","num":"09","title":"Maximum Likelihood & Numerical Econometrics","shortTitle":"MLE","level":"Intermediate","stages":32,"modules":5,"ways":"11112222223333334455554456666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Likelihood construction, score and information, identification, optimization, robust inference, and model comparison.","tags":["maximum likelihood","optimization","inference"],"prerequisites":["foundations","ols"],"outcomes":["Construct and diagnose likelihood estimators","Verify numerical convergence and identification","Choose valid likelihood-based inference and comparison tools"]},
+    {"id":"forecast","slug":"univariate-time-series-forecasting","num":"10","title":"Univariate Time Series & Forecasting","shortTitle":"Forecasting","level":"Intermediate","stages":32,"modules":5,"ways":"11112222223333334444445546666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Stationarity, ACF/PACF, ARMA and ARIMA modeling, diagnostics, and honest rolling-origin forecast evaluation.","tags":["time series","ARIMA","forecasting"],"prerequisites":["foundations","ols"],"outcomes":["Specify parsimonious univariate time-series models","Diagnose residual dependence and instability","Compare forecasts without look-ahead bias"]},
+    {"id":"coint","slug":"cointegration-vecm-state-space","num":"11","title":"Cointegration, VECM & State-Space Models","shortTitle":"Cointegration & State Space","level":"Advanced","stages":32,"modules":5,"ways":"11112233332244445555556656666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Unit roots, cointegration rank, error correction, Kalman filtering, latent states, and real-time nowcasting.","tags":["cointegration","VECM","state space"],"prerequisites":["forecast","var"],"outcomes":["Distinguish spurious regression from cointegration","Estimate and interpret VECM systems","Filter latent states and build real-time nowcasts"]},
+    {"id":"financial","slug":"financial-econometrics-risk-factor-models","num":"12","title":"Financial Econometrics, Risk & Factor Models","shortTitle":"Financial Econometrics","level":"Expert","stages":32,"modules":5,"ways":"11116622223333332244445546666776","times":"76ac8776ac8776ac8776ac87676ac876","blurb":"Returns, volatility clustering, ARCH/GARCH, VaR and Expected Shortfall, factor models, and backtesting.","tags":["GARCH","risk","factor models"],"prerequisites":["mle","forecast","gmm"],"outcomes":["Forecast conditional volatility","Backtest VaR and Expected Shortfall","Estimate and diagnose factor exposures and alpha"]},
   ].map((topic) => Object.freeze({ ...topic, tags: Object.freeze(topic.tags), prerequisites: Object.freeze(topic.prerequisites), outcomes: Object.freeze(topic.outcomes) }));
-
   window.TOPIC_META = Object.freeze(topics);
   window.TOPIC_BY_ID = Object.freeze(Object.fromEntries(topics.map((topic) => [topic.id, topic])));
   window.LEARNING_PATHS = Object.freeze([
-    Object.freeze({ id: "complete-core", title: "Quant economist", eyebrow: "Complete academy", blurb: "Build statistical foundations, causal reasoning, forecasting, structural dynamics, risk, and modern estimation in one coherent sequence.", courses: Object.freeze(["foundations", "ols", "mle", "logit", "did", "iv2sls", "panel", "forecast", "var", "coint", "gmm", "financial"]) }),
-    Object.freeze({ id: "causal", title: "Causal inference", eyebrow: "Policy & research", blurb: "Learn counterfactual reasoning, endogeneity, instruments, panel variation, and moment conditions.", courses: Object.freeze(["foundations", "ols", "did", "iv2sls", "panel", "gmm"]) }),
-    Object.freeze({ id: "applied-micro", title: "Applied microeconometrics", eyebrow: "Outcomes & heterogeneity", blurb: "Model continuous and binary outcomes, then exploit panel structure, instruments, and robust estimation.", courses: Object.freeze(["foundations", "ols", "mle", "logit", "panel", "iv2sls", "gmm"]) }),
-    Object.freeze({ id: "time-series", title: "Macro forecasting", eyebrow: "Dynamics & nowcasts", blurb: "Move from univariate forecasts to VAR systems, cointegration, error correction, and real-time state estimation.", courses: Object.freeze(["foundations", "ols", "forecast", "var", "coint", "gmm"]) }),
-    Object.freeze({ id: "markets-risk", title: "Markets & risk", eyebrow: "Financial econometrics", blurb: "Build likelihood and time-series foundations before volatility, tail-risk, factor, and backtesting applications.", courses: Object.freeze(["foundations", "ols", "mle", "forecast", "gmm", "financial"]) }),
-  ]);
+    {"id":"complete-core","title":"Quant economist","eyebrow":"Complete academy","blurb":"Build statistical foundations, causal reasoning, forecasting, structural dynamics, risk, and modern estimation in one coherent sequence.","courses":["foundations","ols","mle","logit","did","iv2sls","panel","forecast","var","coint","gmm","financial"]},
+    {"id":"causal","title":"Causal inference","eyebrow":"Policy & research","blurb":"Learn counterfactual reasoning, endogeneity, instruments, panel variation, and moment conditions.","courses":["foundations","ols","did","iv2sls","panel","gmm"]},
+    {"id":"applied-micro","title":"Applied microeconometrics","eyebrow":"Outcomes & heterogeneity","blurb":"Model continuous and binary outcomes, then exploit panel structure, instruments, and robust estimation.","courses":["foundations","ols","mle","logit","panel","iv2sls","gmm"]},
+    {"id":"time-series","title":"Macro forecasting","eyebrow":"Dynamics & nowcasts","blurb":"Move from univariate forecasts to VAR systems, cointegration, error correction, and real-time state estimation.","courses":["foundations","ols","forecast","var","coint","gmm"]},
+    {"id":"markets-risk","title":"Markets & risk","eyebrow":"Financial econometrics","blurb":"Build likelihood and time-series foundations before volatility, tail-risk, factor, and backtesting applications.","courses":["foundations","ols","mle","forecast","gmm","financial"]},
+  ].map((path) => Object.freeze({ ...path, courses: Object.freeze(path.courses) })));
 })();

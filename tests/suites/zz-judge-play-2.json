@@ -1,0 +1,1 @@
+{"name": "zz-judge-play-2", "class": "C", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 1200, "shard": 1, "command": "node zz-judge-play.mjs --part=2", "files": ["zz-judge-play.mjs"], "covers": []}

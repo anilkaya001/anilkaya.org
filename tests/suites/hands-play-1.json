@@ -1,0 +1,1 @@
+{"name": "hands-play-1", "class": "C", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 1200, "shard": 1, "command": "node hands-play.mjs --part=1", "files": ["hands-play.mjs"], "covers": []}

@@ -1,24 +1,59 @@
 <!doctype html>
-<html lang="en" data-asset-version="544">
+<html lang="en" data-asset-version="547">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mastery Challenge — Quant Econometrics Academy</title>
   <meta name="description" content="A six-question econometrics mastery challenge targeting your weakest eligible skills.">
-  <meta name="robots" content="noindex,follow"><meta name="theme-color" content="#0a0a08"><meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex,follow">
+  <meta name="theme-color" content="#07080b">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/base.css?v=544"><link rel="stylesheet" href="/assets/css/review.css?v=544">
-  <link rel="stylesheet" href="/assets/css/ground.css?v=544">
-  <script src="/assets/js/nav.js?v=544" defer></script><script src="/assets/js/lab-suite.bundle.js?v=544" defer></script>
-  <script src="/assets/js/challenge.js?v=544" defer></script>
+  <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=428" as="font" type="font/woff2" crossorigin>
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <link rel="expect" href="#main" blocking="render">
+  <link rel="stylesheet" href="/assets/css/site.css?v=547">
+  <link rel="stylesheet" href="/assets/css/site-quiz.css?v=547">
+  <script src="/assets/js/site.js?v=547" defer></script>
+  <script src="/assets/js/lab-suite.bundle.js?v=547" defer></script>
+  <script id="quizArt" src="/assets/js/quiz-art.js?v=547" defer></script>
+  <script src="/assets/js/flows-light.js?v=547" defer></script>
+  <script id="quizFrame" src="/assets/js/quiz.js?v=547" defer></script>
+  <script src="/assets/js/challenge.js?v=547" defer></script>
 </head>
+
 <body>
-  <canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="/assets/js/flows-glass.js?v=544"></canvas>
-  <header class="topbar"><a class="topbar__brand" href="/" aria-label="Home">&#949;</a><nav class="pill" aria-label="Primary"><a href="/">Home</a><a href="/articles/">Articles</a><a href="/lab/" class="is-active" aria-current="page">Lab</a><a href="/flows/">Flows</a></nav></header>
-  <main class="review-page">
-    <nav class="review-breadcrumb" aria-label="Breadcrumb"><a href="/lab/">Academy</a><span aria-hidden="true">/</span><span>Mastery challenge</span></nav>
-    <section class="review-hero"><div class="review-hero__copy"><p class="review-eyebrow">Adaptive practice</p><h1>Mastery challenge</h1><p>Six variants across your three weakest eligible skills. Clean answers advance mastery; hints preserve your current level and schedule a next-day return.</p></div><div class="review-brief"><p><strong>6 questions</strong><span>Three targeted skills</span></p><p><strong>80% threshold</strong><span>Course challenge badge</span></p></div></section>
-    <section class="review-app" id="challengeApp" aria-live="polite"><div class="review-fallback" id="challengeFallback"><p class="review-eyebrow">Preparing practice</p><h2>Building your challenge…</h2><p>Your bank loads only on this page and Python is not required.</p></div></section>
+  <a class="skip" href="#main">Skip to the challenge</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
+    <nav class="pill" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/lab/" class="is-active" aria-current="page">Lab<i class="pill__here" aria-hidden="true"></i></a>
+      <a href="/flows/">Flows</a>
+      <a href="/articles/">Articles</a>
+    </nav>
+    <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="q-film challenge-app" id="challengeApp" data-view="cover" aria-labelledby="challengeTitle">
+      <h1 class="q-h1" id="challengeTitle">Challenge</h1>
+      <div class="q-live" id="challengeLive">
+        <div class="q-cover" id="challengeFallback">
+          <div class="q-cover__say">
+            <p class="lead">Six questions on your three weakest skills.</p>
+            <p class="q-cover__more">A clean answer raises a skill. A hint keeps its level and brings it back tomorrow.</p>
+            <p class="q-status" role="status">Building your challenge…</p>
+            <noscript><p class="q-noscript">JavaScript is required to build and grade the challenge. Every course is open without it.</p></noscript>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
-  <script src="/assets/js/flows-glass.js?v=544" defer></script>
+  <footer class="site-footer">
+    <p>&copy; Anıl Kaya</p>
+    <p>In Econometrics We Trust</p>
+  </footer>
 </body>
 </html>

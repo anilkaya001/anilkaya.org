@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -13,6 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const G2_OUT = "assets/css/flows-g2.css";
 export const G2_DESIGN = "assets/css/flows-d2.css";
 export const G2_PREFIX = '.flows-body[data-design="2"]';
+export const G2_FINAL = '[data-lux="1"]';
 export const G2_SCOPE = `@scope (${G2_PREFIX}) to (svg > *)`;
 export const G2_TIER1 = "(corner-shape: superellipse(2))";
 export const G2_TIER2 = "(not (corner-shape: superellipse(2))) and (clip-path: shape(from 0 min(1px, 50%), curve to 1px 0 with 0 0 / 0 0, hline to calc(100% - 1px), close))";
@@ -26,9 +27,9 @@ export const G2_PILL_HEIGHTS = Object.freeze([
   Object.freeze({ selector: '.flows-body[data-design="2"] .fx-bar .ui-fresh', min: "44px", ctx: Object.freeze(["@media (max-width: 599.98px)"]) }),
 ]);
 
-export const G2_OWN_CLIP = Object.freeze([".mk-mt", ".mk-mt-b", ".mk-mt-d", ".mk-mt-f", ".mk-mt-u", ".mk-track", ".tl-pop-t", ".vd-bar", ".ftg-ft", ".ft-gchart"]);
+export const G2_OWN_CLIP = Object.freeze([".tl-pop-t", ".ftg-ft", ".ft-gchart"]);
 
-export const G2_TIGHT = Object.freeze([Object.freeze({ selector: ".mk-track .mk-bar", height: "18px" })]);
+export const G2_TIGHT = Object.freeze([]);
 
 const num = (n) => String(Number(n.toFixed(6)));
 const n4 = (n) => String(Number(n.toFixed(4)));
@@ -39,7 +40,7 @@ const PILL_VALUE = /^(?:var\(--r-pill\)|9{2,}px|100vmax|100vh|1e\dpx)$/;
 const ZERO_VALUE = /^0(?:px|%|em|rem)?$/;
 const KEYWORD = /^(?:inherit|unset|revert|revert-layer)$/;
 const INITIAL = /^initial$/;
-const SKIP_AT = /^@(?:keyframes|font-face|property|position-try|counter-style|page|font-feature-values)\b/;
+const SKIP_AT = /^@(?:view-transition|keyframes|font-face|property|position-try|counter-style|page|font-feature-values)\b/;
 const GROUP_AT = /^@(?:media|supports|container|layer|scope|starting-style)\b/;
 const OLD_TIER = /^@supports\s*\(\s*corner-shape\b/;
 const ENGINE_PART = /::-(?:webkit|moz|ms)-/;
@@ -238,7 +239,7 @@ function radiusOf(value) {
 
 function sheetOrder(root, pages) {
   const dir = path.join(root, "assets/css");
-  const all = readdirSync(dir).filter((f) => f.endsWith(".css") && (f === "base.css" || f.startsWith("flows")) && "assets/css/" + f !== G2_OUT && "assets/css/" + f !== GLASS_OUT).sort();
+  const all = readdirSync(dir).filter((f) => f.endsWith(".css") && (f === "base.css" || f.startsWith("flows")) && "assets/css/" + f !== G2_OUT && "assets/css/" + f !== GLASS_OUT && !f.startsWith("flows-lux")).sort();
   const before = new Map(all.map((f) => [f, new Set()]));
   for (const html of pages) {
     const seen = [...html.matchAll(/<link rel="stylesheet" href="\/assets\/css\/([\w.-]+\.css)\?v=\d+"/g)].map((m) => m[1]).filter((f) => before.has(f));
@@ -297,7 +298,17 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     }
   }
   const files = sheetOrder(root, pages);
-  const rules = files.flatMap((f) => parseRules(readFileSync(path.join(root, "assets/css", f), "utf8"), f));
+  const read = (f) => parseRules(readFileSync(path.join(root, "assets/css", f), "utf8"), f);
+  const boxes = new Map();
+  if (existsSync(path.join(root, "assets/css/flows-lux.css"))) for (const r of read("flows-lux.css")) if (!r.ctx.length && r.selectors.includes(".flows-body" + G2_FINAL)) for (const [prop, value] of r.decls) if (/^--lx-r(?:-|$)/.test(prop)) boxes.set(value, `var(${prop})`);
+  const boxed = (r) => {
+    if (!r.decls.has("border-radius") || r.ctx.some((c) => OLD_TIER.test(c))) return false;
+    const [value] = important(r.decls.get("border-radius"));
+    return boxes.has(value) || /var\(--lx-r[-)]/.test(value) || r.decls.has("corner-shape");
+  };
+  const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL)) || boxed(r);
+  const parsed = files.flatMap(read), rules = parsed.filter((r) => !final(r));
+  const finals = [...parsed.filter(final), ...readdirSync(path.join(root, "assets/css")).filter((f) => /^flows-lux[\w-]*\.css$/.test(f)).sort().flatMap(read)];
 
   const bySelector = new Map();
   for (const r of rules) for (const s of r.selectors) { if (!bySelector.has(s)) bySelector.set(s, []); bySelector.get(s).push(r); }
@@ -371,7 +382,7 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
   const scaled = (value) => { const px = known(value); return px === null ? `calc(${value} * ${num(corner.scale)})` : `${n4(px * corner.scale)}px`; };
   const boxOf = (value) => `min(calc(${value} * ${num(corner.scale)}), 50%)`;
 
-  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, arcs: 0, tight: 0, paths: 0, loose: 0, cornerArcs: 0, pillArcs: 0, pillPaths: 0, pillLoose: 0, pillPlain: 0, heights: 0, clips: 0, rings: 0, reach: 0, lifted: 0, floor, pillFloor, unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [], shapes: [] };
+  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, final: 0, restated: 0, arcs: 0, tight: 0, paths: 0, loose: 0, cornerArcs: 0, pillArcs: 0, pillPaths: 0, pillLoose: 0, pillPlain: 0, heights: 0, clips: 0, rings: 0, reach: 0, lifted: 0, floor, pillFloor, unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [], shapes: [] };
 
   const sized = new Map();
   const lengthOf = (r, props) => {
@@ -548,6 +559,27 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     if (tall) emit(t2, entry.ctx || [], [entry.selector], pillBody(tall, ""));
   }
   for (const s of ownClip) emit(x2, [], [s], "--g2-k: initial !important; --g2-f: initial !important;");
+  const layer = (r) => (r.file === "flows-lux.css" ? 1 : /^flows-lux[\w-]*\.css$/.test(r.file) ? 2 : r.selectors.every((s) => s.includes(G2_FINAL)) ? 3 : 0);
+  const finalShape = (r, value) => {
+    if (r.decls.has("corner-shape")) return important(r.decls.get("corner-shape"))[0];
+    const { kind } = radiusOf(value);
+    return kind === "inherit" ? value : kind === "zero" || kind === "round" ? "round" : `superellipse(${num((kind === "pill" ? capsule : corner).k)})`;
+  };
+  const last = [...finals].sort((a, b) => layer(a) - layer(b)).filter((r) => !r.ctx.some((c) => OLD_TIER.test(c)));
+  const settled = new Set();
+  for (const r of last) {
+    if (!r.decls.has("border-radius")) continue;
+    const [stated, bang] = important(r.decls.get("border-radius")), value = boxes.get(stated) || stated;
+    emit(t1, r.ctx, r.selectors, d1(finalShape(r, value), value, bang));
+    emit(t2, r.ctx, r.selectors, d2(value, "none", false, bang));
+    report.restated += r.selectors.length;
+    for (const sel of r.selectors) settled.add(r.ctx.join(" ") + "\n" + sel);
+  }
+  report.final = settled.size;
+  for (const r of last) {
+    const ring = r.decls.has("outline-offset") ? important(r.decls.get("outline-offset"))[0] : null;
+    if (ring !== null && (ZERO_VALUE.test(ring) || LENGTH.test(ring))) emit(t2, r.ctx, r.selectors, `--g2-o: ${ZERO_VALUE.test(ring) ? "0px" : ring};`);
+  }
   report.unmeasured = [...missing].sort();
   report.unclipped = [...report.unclipped].sort();
   report.shapes = [...shapes.keys()];
@@ -1036,94 +1068,6 @@ export function groundCss(field = FIELD) {
 
 export const fieldCss = (field = FIELD) => fieldList(field).map(String).join(" ");
 
-export const GROUND_OUT = "assets/css/ground.css";
-export const GROUND_CANVAS = "body > .fx-ground";
-
-export const SITE_PREFIX = "body:not(.flows-body)";
-const SITE_SURFACE = (rim, slab, radius, shade, selectors) => Object.freeze({ rim, slab, radius, shade, selectors: Object.freeze(selectors) });
-export const SITE_GLASS = Object.freeze([
-  SITE_SURFACE("pane-22", "pane", 22, true, [".today", ".path-card", ".model-card", ".project-card", ".review-app", ".review-brief", ".placement-app", ".project-workbench", ".course-head", ".course-nav"]),
-  SITE_SURFACE("pane-22", "pane", 22, false, [".method-grid", ".review-explainer ol", ".stage__guide"]),
-  SITE_SURFACE("pane-14", "pane", 14, true, [".account", ".dashboard-review", ".today__project", ".post-empty"]),
-  SITE_SURFACE("pane-14", "pane", 14, false, [".skill-course", ".placement-bands li", ".stage__work .cell", ".stage__work .quiz"]),
-  SITE_SURFACE("control-10", "control", 10, false, [".skill-chip", ".global-search", ".course-search", ".session-control", ".project-task label"]),
-]);
-export const SITE_CLEAR = Object.freeze([".project-workbench__bar", ".project-workbench .cell__bar", ".stage__work .cell__bar", ".stage__guide .callout"]);
-export const SITE_LINKS = Object.freeze([".model-card", ".project-card", ".dashboard-review", ".today__project"]);
-export const SITE_LIFT = Object.freeze([".model-card", ".project-card", ".path-card", ".dashboard-review", ".today__project"]);
-export const SITE_STATUS = Object.freeze([
-  Object.freeze({ selector: '.model-card[data-status="in-progress"]', ring: "color-mix(in srgb, var(--gold-harvest) 42%, transparent)" }),
-  Object.freeze({ selector: '.model-card[data-status="completed"]', ring: "color-mix(in srgb, #7fd17f 30%, transparent)" }),
-]);
-export const SITE_HOVER_RING = "color-mix(in srgb, var(--gold-harvest) 45%, transparent)";
-export const SITE_SLAB_TOKENS = Object.freeze({ pane: "--site-pane", control: "--site-ctl" });
-export const SITE_SLAB_PLAIN = Object.freeze({ pane: "--bg-elev", control: "--bg-deep" });
-
-const siteList = (selectors) => `${SITE_PREFIX} :is(${selectors.join(", ")})`;
-const siteOf = (pick) => SITE_GLASS.filter(pick).flatMap((s) => s.selectors);
-
-export function siteGlassCss({ tint, frost, rims, lens, sep }) {
-  const corner = G2_ROLES.pane, cu = unitCorner(exponentOf(corner.k)), floor = pathFloor(corner);
-  const radii = [...new Set(SITE_GLASS.map((s) => s.radius))];
-  const at = (radius) => siteOf((s) => s.radius === radius);
-  const slabs = [...new Set(SITE_GLASS.map((s) => s.slab))];
-  const shaded = siteOf((s) => s.shade);
-  if (shaded.some((sel) => !SITE_GLASS.find((s) => s.selectors.includes(sel) && GLASS_SHADED.includes(s.rim)))) throw new Error("build-flows-glass: a site surface the shader seeks has a rim the shader does not take");
-  for (const s of SITE_GLASS) if (!rims[s.rim]) throw new Error("build-flows-glass: the site asks for a rim the build did not cut: " + s.rim);
-  const clipped = radii.filter((r) => r >= floor);
-  const edge = `inset 0 0 0 1px color-mix(in srgb, var(--site-sep) 60%, transparent)`;
-  const lines = [
-    `${SITE_PREFIX} {`,
-    `  --site-sep: ${sep};`,
-    ...slabs.map((slab) => `  ${SITE_SLAB_TOKENS[slab]}: ${tint[slab]};`),
-    ...slabs.map((slab) => `  --site-frost-${slab}: ${frost[slab]};`),
-    `  ${GLASS_LENSED}: ${lens};`,
-    `  ${GLASS_SEEK}: "${GLASS_SHADED.join(" ")}|${shaded.join(", ")}";`,
-    "}",
-    ...slabs.map((slab) => `${siteList(siteOf((s) => s.slab === slab))} { background: var(${SITE_SLAB_TOKENS[slab]}, var(${SITE_SLAB_PLAIN[slab]})); -webkit-backdrop-filter: var(--site-frost-${slab}, none); backdrop-filter: var(--site-frost-${slab}, none); }`),
-    `${siteList(SITE_CLEAR)} { background: transparent; }`,
-    ...radii.map((r) => `${siteList(at(r))} { border-radius: ${r}px; }`),
-    `@supports ${G2_TIER1} {`,
-    ...radii.map((r) => `  ${siteList(at(r))} { corner-shape: superellipse(${num(corner.k)}); border-radius: ${n4(r * corner.scale)}px; }`),
-    "}",
-    `@supports ${G2_TIER2} {`,
-    ...radii.map((r) => (r >= floor
-      ? `  ${siteList(at(r))} { border-radius: ${fold(r * corner.scale, cu.hug)}; clip-path: ${shapeCss(folded(r * corner.scale, r * corner.rise, cu))}; }`
-      : `  ${siteList(at(r))} { border-radius: ${n4(r * corner.scale * cu.hug)}px; }`)),
-    `  ${siteList(SITE_LINKS.filter((sel) => clipped.some((r) => at(r).includes(sel))))}:focus-visible { outline-offset: ${G2_RING_INSIDE}; }`,
-    "}",
-    `@supports ${GLASS_RIM_TIERS} {`,
-    `  ${SITE_PREFIX} {`,
-    `    --site-edge: ${edge};`,
-    ...SITE_GLASS.map((s) => s.rim).filter((id, i, all) => all.indexOf(id) === i).concat(GLASS_SHADED).filter((id, i, all) => all.indexOf(id) === i).map((id) => `    --gl-rim-${id}: ${rims[id]};`),
-    "  }",
-    ...[...new Set(SITE_GLASS.map((s) => s.rim))].map((id) => `  ${siteList(siteOf((s) => s.rim === id))} { border-image: var(--gl-rim-${id}, none); box-shadow: var(--site-edge, none); }`),
-    ...SITE_STATUS.map((st) => `  ${SITE_PREFIX} ${st.selector} { box-shadow: inset 0 0 0 1px ${st.ring}, var(--site-edge, none); }`),
-    `  ${siteList(SITE_LIFT)}:hover { box-shadow: inset 0 0 0 1px ${SITE_HOVER_RING}, var(--site-edge, none); }`,
-    "}",
-    `${GLASS_SHADER_ON} ${SITE_PREFIX} [data-gl] { border-image-width: 0 !important; }`,
-    `${GLASS_DROP} {`,
-    `  ${SITE_PREFIX} { ${[...slabs.map((slab) => SITE_SLAB_TOKENS[slab]), ...slabs.map((slab) => `--site-frost-${slab}`), "--site-edge", GLASS_LENSED, GLASS_SEEK, ...GLASS_SHADED.map((id) => `--gl-rim-${id}`), ...SITE_GLASS.map((s) => `--gl-rim-${s.rim}`)].filter((n, i, all) => all.indexOf(n) === i).map((n) => `${n}: initial;`).join(" ")} }`,
-    "}",
-  ];
-  return lines;
-}
-
-export const siteGroundCss = (field = FIELD, glass = []) => [
-  ":root {",
-  `  --ground: ${groundCss(field)};`,
-  `  ${GLASS_FIELD}: ${fieldCss(field)};`,
-  "}",
-  `${GROUND_CANVAS} { position: fixed; left: 0; top: 0; z-index: -2; width: 100%; height: 100%; height: 100lvh; max-width: none; pointer-events: none; opacity: 0; transition: opacity var(--dur-fade-slow, 600ms) linear; }`,
-  `body[data-ground="on"] > .fx-ground { opacity: 1; }`,
-  `${GLASS_DROP} {`,
-  `  :root { --ground: var(--ground-base); ${GLASS_FIELD}: initial; }`,
-  `  ${GROUND_CANVAS} { display: none; }`,
-  "}",
-  ...glass,
-  "",
-].join("\n");
-
 export const GLASS_ROOT = `:root:has(> ${G2_PREFIX})`;
 export const GLASS_POOLS = Object.freeze(["--aur-1", "--aur-2", "--aur-3"]);
 
@@ -1257,13 +1201,7 @@ export function buildOptics({ root = ROOT, field = FIELD, lighting = LIGHTING } 
     ground: { bytes: groundCss(field).length, numbers: fieldList(field).length },
     shader: { numbers: lensList(field, lighting).length, seek: seekOf(design), vertex: shaderText(RIM_VERTEX).length, fragment: shaderText(RIM_FRAGMENT).length },
   };
-  const site = siteGroundCss(field, siteGlassCss({
-    tint: { pane: tokenOf(shell, GLASS_TINTS.pane), control: tokenOf(shell, GLASS_TINTS.control) },
-    frost, lens: lensCss(field, lighting), sep: tokenOf(shell, "--sep"),
-    rims: Object.fromEntries(rims.map((r) => [r.surface.id, rimValue(r)])),
-  }));
-  report.site = { bytes: site.length, surfaces: SITE_GLASS.reduce((n, s) => n + s.selectors.length, 0), shaded: SITE_GLASS.filter((s) => s.shade).reduce((n, s) => n + s.selectors.length, 0) };
-  return { css, svg, site, report };
+  return { css, svg, report };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -1275,7 +1213,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(`${G2_OUT}: ${report.unmeasured.length} pill selectors have no height the mirror can read; add each to G2_PILL_HEIGHTS or G2_CIRCLES:\n  ${report.unmeasured.join("\n  ")}`);
     process.exit(1);
   }
-  const made = [[GLASS_OUT, optics.css], [GLASS_LENS, optics.svg], [GROUND_OUT, optics.site]];
+  const made = [[GLASS_OUT, optics.css], [GLASS_LENS, optics.svg]];
   const clientBefore = read(GLASS_CLIENT), client = clientBefore === null ? null : clientWith(clientBefore);
   if (process.argv.includes("--check")) {
     if (before !== css) { console.error(`${G2_OUT} is stale: run node scripts/build-flows-glass.mjs`); process.exit(1); }
@@ -1297,7 +1235,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`rims: ${optics.report.rims.map((r) => `${r.id} ${r.px} ${r.bytes} B, ${r.palette} colours, worst ${r.worst.toFixed(2)}`).join("; ")}`);
     console.log(`lenses: ${optics.report.lenses.map((l) => `${l.id} scale ${l.scale}`).join("; ")}`);
     console.log(`ground: first paint as ${optics.report.ground.bytes} B of gradients; the field's table as ${optics.report.ground.numbers} numbers`);
-    console.log(`site: ${optics.report.site.surfaces} glass surfaces on the site's own pages, ${optics.report.site.shaded} of them sought by the shader; ${optics.report.site.bytes} B of ground and glass`);
     console.log(`shader: ${optics.report.shader.numbers} numbers; fragment ${optics.report.shader.fragment} B, vertex ${optics.report.shader.vertex} B; seeks ${optics.report.shader.seek}`);
     if (client !== null && client !== clientBefore) writeFileSync(path.join(ROOT, GLASS_CLIENT), client);
     console.log(`${GLASS_CLIENT}: ${client === null ? "missing" : `${client.length} bytes${client === clientBefore ? ", unchanged" : ""}; ${GLASS_MIRROR.length} functions mirrored from the leaf`}`);

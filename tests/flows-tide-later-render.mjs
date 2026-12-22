@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { launch } from "./lib/browser.mjs";
 import { openHome } from "./lib/home-fixtures.mjs";
-import { openMarket } from "./lib/market-fixtures.mjs";
 import { liveEntry, phaseView } from "../shared/flows-live-worker.js";
 import { phaseAt } from "../shared/flows-freshness.js";
 
@@ -13,8 +12,7 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const HOME = "/assets/js/flows-overview.js";
-const MARKET = "/assets/js/flows-market.js";
-const SRC = { [HOME]: fs.readFileSync(path.join(ROOT, HOME), "utf8"), [MARKET]: fs.readFileSync(path.join(ROOT, MARKET), "utf8") };
+const SRC = { [HOME]: fs.readFileSync(path.join(ROOT, HOME), "utf8") };
 
 const S = "2026-08-24";
 const PRIOR = "2026-08-21";
@@ -115,21 +113,6 @@ async function homeRead(browser, world, patch) {
   }
 }
 
-async function marketRead(browser, world, patch) {
-  const { context, page, errors } = await openMarket(browser, { onRoute: routes(world), clock: NOW, patch, hash: "#view=tide" });
-  try {
-    await page.waitForFunction(() => Array.from(document.querySelectorAll("#mkTideLegs .ui-metric")).some((m) => /Net/.test(m.textContent)), null, { timeout: 20000 });
-    const read = await page.evaluate(() => {
-      const m = Array.from(document.querySelectorAll("#mkTideLegs .ui-metric")).find((x) => x.querySelector(".ui-metric-l") && x.querySelector(".ui-metric-l").textContent.trim() === "Net");
-      return { net: m ? m.querySelector(".ui-metric-v").textContent.trim() : null };
-    });
-    read.errors = errors.slice();
-    return read;
-  } finally {
-    await context.close();
-  }
-}
-
 async function homeSuite(browser, patch, first = false) {
   const found = [];
   const steps = [
@@ -175,29 +158,10 @@ async function homeSuite(browser, patch, first = false) {
   return found;
 }
 
-async function marketSuite(browser, patch, first = false) {
-  const found = [];
-  const steps = [
-    [WORLDS.later, NIGHT_NET, "Market's tide is the nightly's when the nightly runs later"],
-    [WORLDS.liveLater, LIVE_NET, "Market keeps the live series when it runs later"],
-    [WORLDS.tie, LIVE_NET, "Market keeps the live series on a tie"],
-    [WORLDS.bare, LIVE_NET, "Market ends a nightly at its last net"],
-  ];
-  for (const [world, want, what] of steps) {
-    const r = await marketRead(browser, world, patch);
-    if (!want.test(r.net || "")) found.push(`${what} (${r.net})`);
-    if (r.errors.length) found.push(`Market throws nothing (${r.errors.join("; ")})`);
-    if (first && found.length) break;
-  }
-  return found;
-}
-
 const browser = await launch();
 try {
   const home = await homeSuite(browser, null);
   eq(home, [], "HOME TAKES, OF TWO TIDE SERIES OF ONE SESSION, THE ONE WHOSE LAST POINT IS LATER, keeps a tie and an older session as they were, and draws the 0DTE line of the session it shows");
-  const market = await marketSuite(browser, null);
-  eq(market, [], "MARKET'S TIDE TAKES THE SAME SERIES BY THE SAME RULE");
 
   const PLANTS = [
     ["Home takes the live series first whatever it reaches", HOME, "const tide = both ? laterOf(l, p) : [l, p]", "const tide = [l, p]", homeSuite],
@@ -207,9 +171,6 @@ try {
     ["the nightly tide on Home never draws a 0DTE line", HOME, "const fits = (z, f) => (tide.live ? same(z.date) : Boolean(tide.session) && (z.date || (f && f.session) || null) === tide.session);", "const fits = (z) => tide.live && same(z.date);", homeSuite],
     ["the nightly tide on Home borrows a 0DTE line of another session", HOME, "const fits = (z, f) => (tide.live ? same(z.date) : Boolean(tide.session) && (z.date || (f && f.session) || null) === tide.session);", "const fits = (z) => same(z.date);", homeSuite],
     ["Home's disclosure says no live read is newer when the nightly runs later", HOME, "tide.over = both && tide === p;", "tide.over = false;", homeSuite],
-    ["Market takes the live series first whatever it reaches", MARKET, "      if (nightFirst) series(\"Market\", pv, pulseSrc, pulseDay, min);\n", "", marketSuite],
-    ["Market gives a tie to the nightly", MARKET, "return eb !== null && (ea === null || eb > ea) ? b : a;", "return eb !== null && (ea === null || eb >= ea) ? b : a;", marketSuite],
-    ["Market ends a series at its last stamp, net or none", MARKET, "      if (isNum(net[i]) === null) continue;\n", "", marketSuite],
   ];
   let planted = 0;
   for (const [title, file, from, to, run] of PLANTS) {
