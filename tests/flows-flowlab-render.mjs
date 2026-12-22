@@ -793,7 +793,7 @@ const MUTANTS = [
   [82, "greek-after-failure", FLOWLAB_JS, "    say(\"flGreeks\", blockOf(DATA[key]));\n    note(\"flGreeks\", h(\"span\", null, NOTES.greekNeeds));", "    say(\"flGreeks\", emptyBlock(STATES[\"choose-ticker\"]));"],
   [83, "greek-ticks", SCENE_JS, "for (const t of inner) s(\"text\", { class: \"lx-tx-3 tick\", x: f1(X(t)),", "for (const t of inner) s(\"text\", { class: \"lx-tx-3 tick\", x: f1(x0 + ((inner.indexOf(t) + 1) / (inner.length + 1)) * (x1 - x0)),"],
   [84, "levels-halves", FLOWLAB_JS, "    const notes = [halfLine(\"Option levels\", reads.options), halfLine(\"Stock levels\", reads.stock),", "    const notes = ["],
-  [85, "routing-codes", "flows-flowlab.css", ".fl:not([data-one]) .fl-codes { display: none; }\n", ""],
+  [85, "routing-codes", "flows-flowlab.css", ".fl:not([data-one]) .fl-codes, .fl-panel[data-alone]", ".fl-panel[data-alone]"],
   [86, "hash", FLOWLAB_JS, "    const v = OLD[q.get(\"view\")] || q.get(\"view\");", "    const v = q.get(\"view\");"],
   [87, "banners", FLOWLAB_JS, "    else if (rec.stale) top.push(topBlock(\"kept\", fill(STATES.kept, { TRT: at }) + reasonText(rec.stale)));\n", "\n"],
   [88, "banners", FLOWLAB_JS, "    if (rec.held) top.push(topBlock(\"earlier\", fill(STATES.earlier, { date: sessionOf(rec.body) }) + reasonText(rec.held)));\n", ""],

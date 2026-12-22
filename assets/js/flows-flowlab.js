@@ -99,6 +99,8 @@
     if (top.length) slotOf(id).replaceChildren(...top);
   }
 
+  const alone = (view, on) => $("flP-" + view).toggleAttribute("data-alone", on);
+
   function stampOf(body, extra) {
     const parts = [];
     if (extra) parts.push(extra);
@@ -809,7 +811,7 @@
     const rec = await nightly("groups", refresh);
     const st = why(rec);
     const groups = rec.body && rec.body.groups && typeof rec.body.groups === "object" ? rec.body.groups : null;
-    if (st || !groups) { const code = st || (pending(rec) ? "loading" : "unshaped"); say("flGroups", st ? blockOf(rec) : stateBlock(code)); say("flGroup", emptyBlock(SAY.groupsNone)); lead("groups", [fill(STATES[code] || "", varsOf(rec.error ? rec : rec.body))], []); return; }
+    if (st || !groups) { const code = st || (pending(rec) ? "loading" : "unshaped"); say("flGroups", st ? blockOf(rec) : stateBlock(code)); alone("groups", true); lead("groups", [fill(STATES[code] || "", varsOf(rec.error ? rec : rec.body))], []); return; }
     say("flGroups", null);
     const rows = GROUP_NAMES.map((g) => {
       const e = groups[g], state = e ? groupState(e.status) : "failed";
@@ -830,7 +832,8 @@
     fillList("flGroups", rows, 10);
     banners("flGroups", rec);
     note("flGroups", spaced(h("span", null, NOTES.groupNet), h("span", null, NOTES.groupSided), h("span", null, NOTES.groupAll)));
-    if (!read.length) { say("flGroups", stateBlock(rows[0].state)); say("flGroup", emptyBlock(SAY.groupsNone)); lead("groups", [SAY.groupsNone], []); return; }
+    if (!read.length) { say("flGroups", stateBlock(rows[0].state)); alone("groups", true); lead("groups", [SAY.groupsNone], []); return; }
+    alone("groups", false);
     if (!read.some((r) => r.g === S.group)) S.group = read[0].g;
     LISTS.flGroups.table.paint();
     paintGroup(rec);

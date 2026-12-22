@@ -302,13 +302,14 @@ const throws = (f, type, m) => { assert.throws(f, type, m); checks++; };
   ok(!single.checks.items.find((i) => i.id === "sectors").text.startsWith("—"), "and it does not open with a table-cell dash");
   eq(views.get("name").checks.items.find((i) => i.id === "sectors").text, single.checks.items.find((i) => i.id === "sectors").text, "a name's view says the same");
   {
-    const feet = [...views].filter(([, v]) => v.status === "ok" && v.tilt && typeof v.tilt.footer === "string").map(([id, v]) => [id, v.tilt.footer]);
+    const feet = [...views].filter(([, v]) => v.status === "ok" && v.tilt && typeof v.tilt.footer === "string").map(([id, v]) => [id, v.tilt.footer, v.tilt.rows]);
     ok(feet.length >= 3, "several views carry a tilt footer");
-    for (const [id, f] of feet) {
+    for (const [id, f, rows] of feet) {
+      eq([/(^| · )Over \+/.test(f), /(^| · )Under −/.test(f)], ["above", "below"].map((x) => rows.some((r) => r.verdict === x)), `${id}: the foot sums each side that has a sector on it and names no other (${f})`);
       ok(f.endsWith(" · tilts sum to 0"), `${id}: the tilt footer ends by naming what sums to zero (${f})`);
       ok(!/\bbars\b/.test(f), `${id}: and never calls the tilts bars`);
     }
-    ok(feet.some(([, f]) => /^Over \+/.test(f)), "a view with sectors over or under their share prints both sums");
+    ok(feet.some(([, f]) => /^Over \+/.test(f)), "a view with sectors over their share prints their sum");
     ok(feet.some(([, f]) => f === "Every sector is within its band · tilts sum to 0"), "a view with none beyond its band says every sector is within it");
   }
   eq(views.get("all").checks.items.find((i) => i.id === "stock").text, "Not checked: open interest is not stored.", "the stock identity is neutral wording, not a pass");
