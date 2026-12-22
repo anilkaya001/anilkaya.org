@@ -14,7 +14,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 
 const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 
-const LAST = new Map(), run = async (name, o) => { try { return await STEPS[name](o); } catch (e) { return [`${name} stopped: ${String(e.message).split("\n")[0]} at ${(/light-render\.mjs:(\d+)/.exec(e.stack) || [])[1]} ${[...LAST.values()].flat().slice(0, 3).join(" ")}`]; } };
+const took = [], LAST = new Map(), run = async (name, o) => { const t0 = Date.now(); try { return await STEPS[name](o); } catch (e) { return [`${name} stopped: ${String(e.message).split("\n")[0]} at ${(/light-render\.mjs:(\d+)/.exec(e.stack) || [])[1]} ${[...LAST.values()].flat().slice(0, 3).join(" ")}`]; } finally { took.push(`${o.patch ? "planted " : ""}${name} ${Math.round((Date.now() - t0) / 1000)} s`); } };
 
 async function open(o = {}) {
   const [width, height] = SIZES[o.size || "phone"], asks = [], errors = [];
@@ -363,5 +363,6 @@ try {
   assert.deepEqual(alive, [], "planted wrong builds that passed");
   console.log(`\u2713 light-render: ${checks} assertions \u2014 ${FILMS.length} films open on one press, say what their numbers say, stop, turn and answer a finger in the same frame, stand finished under reduced motion and keep every label clear at five sizes, ${PLANTS.length} planted wrong builds caught`);
 } finally {
+  console.log(took.join(", "));
   await browser.close();
 }
