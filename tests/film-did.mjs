@@ -32,6 +32,7 @@ function judge(own, whole = false) {
   t(own.text("law").figure === signed(w.gainA, 1) && own.text("law").say.includes(fixed(w.gainA, 1)) && own.text("law").note.includes(fixed(w.gainB, 1)), "the law prints both gains");
   w.walk.forEach(([a, b], k) => { const l = own.text("law", undefined, { go: 6 + k }); t(near(l.s.up[0], a) && near(l.s.up[1], b) && l.figure === signed(a, 1) && l.say.includes(`gain${k < 5 ? "ed" : ""} ${fixed(a, 1)}`) && l.note.includes(`gained ${fixed(b, 1)} as well`), `${k + 1} quarters into the law`); });
   t(own.text("path").figure === signed(w.dates[5][0], 1) && fixed(Math.round(w.gainA * 10) / 10 - Math.round(w.gainB * 10) / 10, 1) === fixed(w.dates[5][0], 1), "the effect is one gain less the other, in print as well");
+  for (const bend of [-4, 0, 3]) { const path = w.gainB + bend * 3.5 / 6, l = own.text("path", undefined, { bend }); t(l.figure === signed(w.gainA - path, 1) && l.note.startsWith(signed(w.gainA, 1) + " less " + signed(path, 1) + "."), `a path bent by ${bend} is what the printed gain is less`); }
   { const leads = w.quarters.slice(0, 5).filter((e) => e[2] <= 0 && e[3] >= 0).length, l = own.text("leads"); t(leads === 5 && /^The early intervals hold zero/.test(l.say) && l.figure === signed(w.quarters[11][0], 1) && l.say.includes(fixed(w.quarters[11][0], 1)), "all five leads hold zero and the last lag is printed"); }
   for (let k = 0; k < 12; k++) { const l = own.text("leads", undefined, { t: k }), e = w.quarters[k]; t(l.figure === signed(e[0], 1) && (k === 5 ? /yardstick/.test(l.say) : e[2] <= 0 ? /holds zero/.test(l.say) : /clear of zero/.test(l.say)), `quarter ${k + 1} says what its interval says`); }
   for (let d = 1; d <= 6; d++) { const l = own.text("placebo", undefined, { when: d }), e = w.dates[d - 1]; t(l.figure === signed(e[0], 1) && l.note.includes(fixed(e[2], 1) + " to " + fixed(e[3], 1)) && (d === 6 ? /true date/.test(l.say) : e[2] <= 0 && e[3] >= 0 && /nothing is found/.test(l.say)), `the date before quarter ${d + 1}`); }
@@ -65,6 +66,7 @@ const PLANTS = [
   ["leads against the first quarter", "twice((s) => s.y[t] - s.y[LAW - 1])", "twice((s) => s.y[t] - s.y[0])"],
   ["a dashed path without its gap", "b.map((v, t) => v + gap + (t >= LAW", "b.map((v, t) => v + 0.8 * gap + (t >= LAW"],
   ["a drift that arrives at once", "bend * (t - LAW + 1) / (T - LAW) : 0", "bend : 0"],
+  ["a bent path whose gain stays region B's", "signed(s.q.gainA - s.e, 1)", "signed(s.q.gainB, 1)"],
   ["the gain of region B printed as A's", "A's shops gain \" + fixed(s.q.gainA, 1)", "A's shops gain \" + fixed(s.q.gainB, 1)"],
   ["a running gain that counts the quarters before", "mean(y.slice(LAW, s.n + 1))", "mean(y.slice(0, s.n + 1))"],
   ["a lifted B whose rungs stay", "y0 = c.Y(q.b[t] + up), y1 = c.Y(q.a[t]);", "y0 = c.Y(q.b[t]), y1 = c.Y(q.a[t]);"],

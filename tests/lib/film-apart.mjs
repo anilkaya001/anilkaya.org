@@ -13,6 +13,7 @@ const ROOMS = [
 ];
 
 function states(touch, steps) {
+  if (!touch) return [null];
   const [lo, hi] = touch.limits ? touch.limits[touch.key] : [touch.min, touch.max], also = touch.key2 ? { [touch.key2]: (touch.limits[touch.key2][0] + touch.limits[touch.key2][1]) / 2 } : {};
   return [null, ...Array.from({ length: steps + 1 }, (_, i) => { const v = lo + (hi - lo) * i / steps; return { [touch.key]: touch.step >= 1 ? Math.round(v) : v, ...also }; })];
 }

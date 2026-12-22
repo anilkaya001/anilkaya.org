@@ -85,7 +85,9 @@
     return { X, Y, deep, r: small(box) ? 2.1 : 3.7, dy: small(box) ? 5 : box.W > 2000 ? 14 : 8.8, lean: small(box) ? 1.5 : box.W > 2000 ? 4.4 : 3, seat: seats(s, box) };
   }
   const hours = (p, box, at = box.foot) => {
-    for (const h of small(box) ? [0, 6, 12] : [0, 3, 6, 9, 12]) p.label("h" + h, box.x + h / MOST * box.w, at, h === 12 ? "12 hours of study" : String(h), { align: h === 12 ? "r" : h ? "c" : "l" });
+    for (const h of small(box) ? [0, 6, 12] : [0, 3, 6, 9, 12]) {
+      p.label("h" + h, box.x + h / MOST * box.w, at, h === 12 ? "12 hours of study" : String(h), { align: h === 12 ? "r" : h ? "c" : "l" });
+    }
   };
 
   function trace(p, f, X, Y, o = {}) {
@@ -197,7 +199,8 @@
     drive: { go: [[600, 0], [3200, 1.9], [5600, 1]] },
     at(s) { if (s.b === undefined) s.b = s.q.logit.b * s.go; s.l = height(s.rows, s.b, s.q.logit.mid); },
     figure: (s) => ({ text: fixed(s.l, 1), tone: "ice" }),
-    say: (s) => (s.held && s.q.top - s.l > 0.05 ? "Steepness " + fixed(s.b, 2) + " stands " + fixed(s.q.top - s.l, 1) + " below the top of the hill." : "Each beam is the chance the curve gave to what happened."),
+    say: (s) => (s.held && s.q.top - s.l > 0.05 ? "Steepness " + fixed(s.b, 2) + " stands " + fixed(s.q.top - s.l, 1) + " below the top of the hill."
+      : "Each beam is the chance the curve gave to what happened."),
     note: (s) => "Their logs add up to the height of the hill. Its top, " + fixed(s.q.top, 1) + ", is the logit fit. Amber: what the curve least expected.",
     strip(s, box) {
       const top = box.y + box.h * 0.73, H = box.h * 0.27, lo = -N * Math.LN2 * 1.04;

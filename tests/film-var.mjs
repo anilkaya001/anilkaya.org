@@ -32,7 +32,7 @@ function judge(own, whole = false) {
   t(w.first.every((r, k) => all(col(d.draws(3)[k]), r, 1e-8)), "a history re-made from the same surprises gives the ripple statsmodels fits to it");
   const at = [0, 9, 19, 29, 38];
   for (const [m, k] of [["25", 0], ["1000", 5]]) t(w.fans[m].every((row, c) => row.every((v, q) => near(d.fan(k)[c * 39 + at[q]], v, 1e-6))), `the band of ${m} refits is numpy's, quarter by quarter`);
-  const spread = (ms) => { const pen = own.draw("band", SIZES.desk, ms), g = pen.groups.get("fan0").at, y = (q) => pen.f[g[q * H + 9] * F + 1]; return y(0) - y(38); }, full = (k) => d.fan(k)[9 * 39 + 38] - d.fan(k)[9 * 39], count = (ms) => own.text("band", ms).figure;
+  const spread = (ms) => { const pen = own.draw("band", SIZES.desk, ms), g = pen.groups.get("fan0").at, n = g.length / 39, y = (q) => pen.f[g[q * n + 9 * n / H] * F + 1]; return y(0) - y(38); }, full = (k) => d.fan(k)[9 * 39 + 38] - d.fan(k)[9 * 39], count = (ms) => own.text("band", ms).figure;
   t(own.pic("band").drive.go.slice(1).every(([ms, k]) => count(ms) === fixed(own.film.MARKS[k]) && near(spread(ms) / spread(9500), full(k) / full(5), 1e-3)), "whenever the count rests, the band is made of that many refits");
   t(Array.from({ length: 48 }, (_, i) => i * 200).every((ms) => spread(ms) < 0.05 || count(ms) !== "0"), "no band stands open while the count still says zero");
   t(d.agree() === w.below && own.text("band").say.startsWith("For " + w.below + " quarters") && own.text("band").figure === "1,000", "the band stays below zero for as long as the sentence says");
