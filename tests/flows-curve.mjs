@@ -43,6 +43,7 @@ const dense = (M, slice, n = 6000) => {
   }
   return worst;
 };
+const tell = (id, truth, was, held, before, after) => { if (process.env.CURVE_SHOW) console.log("  " + id, held.map((h, i) => `${truth[i].days}d ${was[i].hit}->${h.hit}/${h.n} chance ${(100 * before[i].chance).toFixed(2)}->${(100 * after[i].chance).toFixed(2)} price ${(1e4 * before[i].call).toFixed(2)}->${(1e4 * after[i].call).toFixed(2)} bp`).join(", ")); };
 const lift = (M, lower, upper, n = 4000) => {
   const s = Math.sqrt(M.sliceTotalVariance(upper, 0));
   let worst = Infinity;
@@ -143,6 +144,7 @@ function battery(M, stopAtFirst = false) {
     const { truth, list } = WORLDS[id], got = M.curveChain(list), final = got.map((g, i) => g.slice || list[i].slice);
     const quoted = list.map((e, i) => inside(M, final[i], e.points)), was = list.map((e) => inside(pristine, e.slice, e.points));
     const after = final.map((s, i) => errors(M, s, truth[i], list[i].points)), before = list.map((e, i) => errors(pristine, e.slice, truth[i], e.points));
+    if (M === pristine) tell(id, truth, was, quoted, before, after);
     rule(id + ": EVERY EXPIRY LIES INSIDE ITS QUOTES", quoted.every((q) => q.hit >= lines.share * q.n));
     rule(id + ": THE CHANCE OF FINISHING ABOVE A STRIKE IS THE TRUE ONE WITHIN " + 100 * lines.chance + " POINTS", max(after.map((e) => e.chance)) <= lines.chance);
     rule(id + ": AN OPTION AT A STRIKE WITH NO QUOTE IS PRICED WITHIN " + (1e4 * lines.call).toFixed(2) + " BASIS POINTS OF THE FORWARD", max(after.map((e) => e.call)) <= lines.call);
@@ -197,6 +199,8 @@ function battery(M, stopAtFirst = false) {
       rule("AND WHERE THEY CONTRADICT THEM, OR IT HAS NONE, IT LIES WHERE TIME PUTS IT BETWEEN THE TWO: the gate then judges it on the quotes it misses", [[0, 1], [2, 1], [4, 0]].every(([c, i]) => { const { final, list, got } = cases[c]; return zs(-3, 3, 13).every((z) => { const k = z * s1, w = between(M, i ? final[i - 1] : null, final[i + 1], list[i].T, k); return Math.abs(M.sliceTotalVariance(final[i], k) / w - 1) < 0.005; }) && (c === 2 || got[i].slice.rmseIvPts > 3); }));
       const calm = thin(0.07, { a: 0.0062, b: 0.0255, rho: -0.765, m: 0, sigma: 0.05 }, [-0.2, 0.3]), quiet = chain([early, calm, line(0.1, 0.34, 0.06, -3, 2.5, 27)]);
       rule("ONE THAT CROSSES NEITHER IS LEFT AS IT IS", quiet.sound && quiet.got[1].slice === null && quiet.got[1].mode === "slice" && quiet.got[1].why === "few");
+      const [shut, open] = [1.02, 1.01].map((up) => { const { list, got, final } = chain([early, thin(0.07, steep, [-0.2, 0.3]), { T: 0.1, slice: flat(0.1, 0.3 * Math.sqrt(up / 2)), points: quotesOf((k) => up * tilt(s1, 0.05)(k), 0.1, zs(-2, 2, 21), s1, 0.0015) }]), room = (s) => Math.min(M.calendarRoom(final[0], s), M.calendarRoom(s, final[2])); return { own: room(list[1].slice), now: room(final[1]), says: got[1].slice && got[1].slice.checks.calendar }; });
+      rule("WHERE ITS NEIGHBOURS LEAVE NO CLEAN SEAT IT TAKES THE ONE THAT CROSSES LEAST AND SAYS SO, never its slice that crosses a thousand times as far", shut.own < -0.05 && shut.now < 0 && shut.now > shut.own / 1000 && shut.says !== null && shut.says.ok === false && Math.abs(shut.says.worstGap - shut.now) < 1e-12 && open.own < -0.05 && open.now >= 0 && open.says.ok === true);
     }
     const under = (share) => { const list = [near, { T: T2, slice: flat(T2, 0.3), points: quotesOf((k) => share * tilt(s1, 0.12)(k), T2, zs(-1.2, 1.2, 21), s2, 0.0004) }], got = M.curveChain(list), final = got.map((g, i) => g.slice || list[i].slice); return { got, final, held: final.map((s, i) => inside(M, s, list[i].points).hit) }; }, apart = under(0.6), none = under(0.3);
     rule("TWO EXPIRIES WHOSE QUOTES CONTRADICT EACH OTHER NEVER CROSS, AND NEITHER HOLDS FEWER THAN ITS SLICE", [apart, none].every(({ got, final, held }) => lift(M, final[0], final[1]) >= 0 && final.every((s) => dense(M, s) >= -1e-6) && held.every((n, i) => n >= got[i].before.inside)) && apart.held[0] >= 10);
@@ -251,7 +255,7 @@ checks += asked;
 {
   const M = pristine, { truth, list } = WORLDS.SYA105, got = M.curveChain(list), final = got.map((g, i) => g.slice || list[i].slice);
   const held = final.map((s, i) => inside(M, s, list[i].points)), was = list.map((e) => inside(M, e.slice, e.points)), off = final.map((s, i) => errors(M, s, truth[i], list[i].points)), before = list.map((e, i) => errors(M, e.slice, truth[i], e.points));
-  if (process.env.CURVE_SHOW) console.log("  SYA105", held.map((h, i) => `${truth[i].days}d ${was[i].hit}->${h.hit}/${h.n} chance ${(100 * before[i].chance).toFixed(2)}->${(100 * off[i].chance).toFixed(2)} price ${(1e4 * before[i].call).toFixed(2)}->${(1e4 * off[i].call).toFixed(2)} bp`).join(", "));
+  tell("SYA105", truth, was, held, before, off);
   ok(was.every((h) => h.hit < 0.3 * h.n) && held.every((h) => h.hit >= 0.97 * h.n), "AN INDEX WITH AN EXPIRY ALMOST EVERY DAY: where the slices held under three quotes in ten, every curve holds 97 in a hundred, though each quote was struck two cents off");
   ok(got.every((g, i) => g.mode === "curve" && roomLeft(M, list, final, i) === 0), "and none is left with room it does not use");
   ok(off.every((e, i) => e.chance <= 0.01 && e.chance < before[i].chance / 2 && e.call <= 5e-5 && e.call < before[i].call / 4), "the chance of finishing above a strike is out by a point at most and by under half the slice's error, and an option by half a basis point of the forward");
@@ -311,7 +315,9 @@ const PLANTS = [
   ["a thin expiry drawn in its own slice's shape", { [CHAIN]: [["shape = timeBetween(row, before, after)", "shape = (k) => sliceTotalVariance(row.base, k)"]] }],
   ["a thin expiry that never yields to its neighbours", { [CHAIN]: [["for (const yields of [false, true])", "for (const yields of [false])"]] }],
   ["a thin expiry that always yields", { [CHAIN]: [["for (const yields of [false, true])", "for (const yields of [true])"]] }],
-  ["a thin expiry drawn again though it crosses nothing", { [CHAIN]: [["  if (row.whole && clear(beside, i, row.own)) return;\n", ""]] }],
+  ["a thin expiry drawn again though it crosses nothing", { [CHAIN]: [["let least = { room: row.whole ? roomBeside(beside, i, row.own) : -Infinity, got: null };", "let least = { room: -Infinity, got: null };"]] }],
+  ["a seat that is not clean given up for the slice", { [CHAIN]: [["if (room > least.room) least = { room, got };", "if (room >= 0) least = { room, got };"]] }],
+  ["a crossing seat that says it is clean", { [CHAIN]: [["{ ok: Math.min(...room) >= 0, worstGap", "{ ok: true, worstGap"]] }],
   ["time between two expiries read as halfway", { [CHAIN]: [["share = (row.base.T - from) / (after.slice.T - from)", "share = 0.5"]] }],
   ["the level left free where nothing is quoted", { [FIT]: [["fixed.square(L.PULL, 1); }", "fixed.square(1e-9, 1); }"]] }],
   ["a curve on any number of quotes", { [FIT]: [["  MIN_QUOTES: 6,", "  MIN_QUOTES: 3,"]] }],

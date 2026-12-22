@@ -109,7 +109,8 @@ function alone(row) {
   return row;
 }
 
-const clear = (chain, i, slice) => (i === 0 || calendarRoom(chain[i - 1].slice, slice) >= 0) && (i + 1 === chain.length || calendarRoom(slice, chain[i + 1].slice) >= 0);
+const roomBeside = (chain, i, slice) => Math.min(i === 0 ? Infinity : calendarRoom(chain[i - 1].slice, slice), i + 1 === chain.length ? Infinity : calendarRoom(slice, chain[i + 1].slice));
+const clear = (chain, i, slice) => roomBeside(chain, i, slice) >= 0;
 const crossed = (chain) => chain.map((row, i) => i).filter((i) => i > 0 && (chain[i - 1].mode !== "slice" || chain[i].mode !== "slice") && calendarRoom(chain[i - 1].slice, chain[i].slice) < 0);
 const wallOf = (slice, other) => (other ? wall(other.slice, calendarReach(slice, other.slice)) : null);
 
@@ -159,12 +160,13 @@ function timeBetween(row, before, after) {
 
 function seat(row, before, after) {
   const L = CURVE_LINES, beside = [before, row, after].filter(Boolean), i = beside.indexOf(row);
-  if (row.whole && clear(beside, i, row.own)) return;
+  let least = { room: row.whole ? roomBeside(beside, i, row.own) : -Infinity, got: null };
   const shape = timeBetween(row, before, after), next = { ...row, mode: "wing" };
-  for (const yields of [false, true]) for (let firm = 1; firm <= L.CAL_FIRMEST; firm *= L.CAL_FIRMER) {
-    const { why, ...got } = drawn(next, wallOf(row.own, before), wallOf(row.own, after), firm, { shape, yields });
-    if (!why && clear(beside, i, got.slice)) return void Object.assign(row, next, got);
+  for (const yields of [false, true]) for (let firm = 1; firm <= L.CAL_FIRMEST && least.room < 0; firm *= L.CAL_FIRMER) {
+    const { why, ...got } = drawn(next, wallOf(row.own, before), wallOf(row.own, after), firm, { shape, yields }), room = why ? -Infinity : roomBeside(beside, i, got.slice);
+    if (room > least.room) least = { room, got };
   }
+  if (least.got) Object.assign(row, next, least.got);
 }
 
 export function curveChain(list, { refit = null } = {}) {
@@ -176,7 +178,7 @@ export function curveChain(list, { refit = null } = {}) {
     seat(row, chain.slice(0, at).filter((x) => done.has(x)).pop() || null, chain.slice(at + 1).find((x) => done.has(x)) || null);
     done.add(row);
   }
-  const beside = (row) => { const i = chain.indexOf(row), room = [[i - 1, i], [i, i + 1]].filter(([a, b]) => a >= 0 && b < chain.length).map(([a, b]) => calendarRoom(chain[a].slice, chain[b].slice)); return room.length ? { ok: true, worstGap: Math.min(...room) } : null; };
+  const beside = (row) => { const i = chain.indexOf(row), room = [[i - 1, i], [i, i + 1]].filter(([a, b]) => a >= 0 && b < chain.length).map(([a, b]) => calendarRoom(chain[a].slice, chain[b].slice)); return room.length ? { ok: Math.min(...room) >= 0, worstGap: Math.min(...room) } : null; };
   return rows.map((row) => ({
     slice: row.mode === "slice" ? null : { ...row.slice, checks: { ...row.slice.checks, calendar: beside(row) } },
     mode: row.mode, why: row.mode === "curve" ? null : row.why, before: row.score, held: row.held,
