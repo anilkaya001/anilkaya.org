@@ -246,8 +246,16 @@
       if (v < lo) lo = v;
     }
     if (!(hi > lo)) { hi = 1; lo = -1; }
-    const span = hi - lo, L = stage.layout, floor = Math.min(lo, -0.24 * span) * 1.06, head = (L.crest + 13 - L.payTop) / (L.payBot - L.payTop);
-    st.want = { hi: Math.max(Math.max(hi, 0.42 * span) * 1.1, c && c.best !== null ? (hi - head * floor) / (1 - head) : 0), lo: floor };
+    const span = hi - lo, L = stage.layout, room = L.payBot - L.payTop, floor = Math.min(lo, -0.24 * span) * 1.06;
+    const under = (v, gap) => { const k = (L.crest + gap - L.payTop) / room; return (v - k * floor) / (1 - k); };
+    let roof = Math.max(hi, 0.42 * span) * 1.1;
+    if (c && c.best !== null) {
+      let hump = 0;
+      for (let i = 0; i <= n; i++) if (st.goalPay[i] > c.best * 0.999) hump = Math.max(hump, st.goalIdeal[i]);
+      const over = under(hump, 12);
+      roof = Math.max(roof, under(hi, 13), (hump - hi) / (over - floor) * room > 22 ? 0 : over);
+    }
+    st.want = { hi: roof, lo: floor };
     peaks();
   }
   function peaks() {

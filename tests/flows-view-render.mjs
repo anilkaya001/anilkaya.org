@@ -99,6 +99,10 @@ const labelsClear = (page, label) => page.evaluate((name) => {
   all.forEach((a, i) => {
     if (a.a < 0 || a.b > L.W || a.c < 0 || a.d > L.H) out.push(`${name}: "${a.text}" leaves the stage`);
     if (a.text[0] === "+" && a.c < L.base + (L.phone ? 36 : 40) - 1) out.push(`${name}: "${a.text}" stands in the row of the axis`);
+    if (a.c > L.base + (L.phone ? 36 : 40) - 1) for (const [line, ys] of [["structure", s.pay], ["ideal payoff", s.ideal]]) {
+      const under = Array.from({ length: Math.ceil((a.b - a.a) / 2) }, (_, k) => s.at(ys, a.a + 2 * k)).filter((y) => y > a.c + 3 && y < a.d - 3).length * 2 / (a.b - a.a);
+      if (under > 0.25) out.push(`${name}: the ${line} runs through "${a.text}"`);
+    }
     for (const b of all.slice(i + 1)) if (Math.min(a.b, b.b) - Math.max(a.a, b.a) > 1 && Math.min(a.d, b.d) - Math.max(a.c, b.c) > 3) out.push(`${name}: "${a.text}" lies on "${b.text}"`);
   });
   if (!all.length) out.push(name + ": no label was drawn");
@@ -432,7 +436,8 @@ if (runs("plants-a") || runs("plants-b")) {
     ["the header leans on the new design's sheet", CSS, [[".flows-body .flows-head.vw-head { display: flex; align-items: center; gap: 14px; padding: 0 0 10px; }", ""]], (page) => headFaults(page, false), { page: { design: false } }],
     ["the card is cut at 1024 by 768", CSS, [["@media (min-width: 900px) and (max-height: 859px) {", "@media (min-width: 9000px) {"]], (page) => fits(page, "plant"), { width: 1024, height: 768 }],
     ["the legs lie on the figures", CSS, [[".vw-flow > * { flex: none; }", ""]], squeezed, { width: 1024, height: 768 }],
-    ["the best gain is written on the axis", VIEWJS, [["c && c.best !== null ? (hi - head * floor) / (1 - head) : 0", "0"]], squeezed, { width: 390, height: 844, touch: true }],
+    ["the best gain is written on the axis", VIEWJS, [["under(hi, 13), (hump - hi) / (over - floor) * room > 22 ? 0 : over", "0"]], squeezed, { width: 390, height: 844, touch: true }],
+    ["a figure stands on the ideal line", STAGE, [["if (free(mid, y, half, [idealY])) return [mid, y];", "return [mid, y];"]], preset("quiet")],
     ["the phone row runs off the side", CSS, [[".vw-presets { justify-content: flex-start; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }", ".vw-stage { overflow: visible; } .vw-presets { justify-content: flex-start; padding: 0 8px; }"]], (page) => fits(page, "plant", { scrolls: true }), { width: 390, height: 844, touch: true }],
   ];
   const half = Math.ceil(PLANTS.length / 2), mine = [...(runs("plants-a") ? PLANTS.slice(0, half) : []), ...(runs("plants-b") ? PLANTS.slice(half) : [])];

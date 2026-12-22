@@ -326,33 +326,41 @@
       const zero = d.zero, evens = d.evens.filter((b) => b.at > lo && b.at < hi).map((b) => ({ ...b, x: xOf(b.at), text: d.say(b.at) }));
       for (const b of evens) { g.beginPath(); g.arc(b.x, zero + 0.5, 3.5, 0, 7); g.fillStyle = ink(P.ground, 1); g.fill(); g.strokeStyle = ink(P.light, 1); g.lineWidth = 1.5; g.stroke(); }
       const wide = evens.map((b) => measure(b.text, 500)), pinch = evens.length === 2 && evens[0].side > 0 && evens[1].side < 0 && evens[1].x - evens[0].x < wide[0] + wide[1] + 26;
-      const low = zero + 15 < L.H - 8;
-      for (const b of evens) { const out = pinch || !low, dir = out ? -b.side : b.side; label(b.text, b.x + dir * 8, out ? zero - 13 : zero + 15, ink(P.one, 1), { align: dir > 0 ? "left" : "right" }); }
+      const rows = pinch || zero + 15 >= L.H - 8 ? [true] : [false, true];
+      for (const b of evens) {
+        const half = measure(b.text, 500) / 2, spots = [8, 20, 34].flatMap((far) => rows.map((up) => [b.x + (up ? -b.side : b.side) * (far + half), up ? zero - 13 : zero + 15]));
+        if (!spots.some(([x, y]) => (d.ideal < 0.5 || free(x, y, half, [idealY], 7)) && label(b.text, x, y, ink(P.one, 1), { soft: true }))) label(b.text, ...spots[0], ink(P.one, 1));
+      }
       for (const t of d.tags) { const [x, y, inside] = clear(t, measure(t.text, 500) / 2, d); label(t.text, x, y, ink(inside ? P.one : P[t.tone] || P.one, 1)); }
-      for (const k of d.legs) if (k.K > lo && k.K < hi) label(d.tick(k.K), xOf(k.K) + k.dir * 5, k.y + (k.over ? -11 : 12), ink(P.two, 1), { weight: 400, align: k.dir > 0 ? "left" : k.dir < 0 ? "right" : "center", soft: true });
+      for (const k of d.legs) if (k.K > lo && k.K < hi) {
+        const text = d.tick(k.K), half = measure(text, 400) / 2, y = k.y + (k.over ? -11 : 12), x = xOf(k.K) + k.dir * (5 + half);
+        if (d.ideal < 0.5 || free(x, y, half, [idealY], 6)) label(text, x, y, ink(P.two, 1), { weight: 400, soft: true });
+      }
       if (d.ideal > 0.5) name(L.phone ? "Ideal" : "Ideal payoff", d.quoted);
     }
 
+    const free = (x, y, half, lines, gap = 9) => { for (let u = -half - 2; u <= half + 2; u += 3) if (lines.some((ys) => Math.abs(at(ys, x + u) - y) < gap)) return false; return true; };
     function clear(t, half, d) {
-      const y = t.y + (t.over ? -13 : 14), a = Math.max(xOf(t.a), L.pad) + half, b = Math.min(xOf(t.b), L.W - L.pad) - half, mid = (xOf(clamp(t.a, lo, hi)) + xOf(clamp(t.b, lo, hi))) / 2;
+      const y = t.y + (t.over ? -13 : 14), inside = t.y + (t.over ? 16 : -15), [left, right] = [t.a, t.b].map((p) => xOf(clamp(p, lo, hi))), mid = (left + right) / 2;
       if (d.ideal < 0.5) return [mid, y];
-      const soft = (x) => [-half, -half / 2, 0, half / 2, half].map((v) => at(idealY, x + v)), off = (x, h) => Math.min(...soft(x).map((v) => Math.abs(v - h)));
-      if (off(mid, y) > 13) return [mid, y];
-      const past = t.over ? Math.min(...soft(mid)) - 11 : Math.max(...soft(mid)) + 12;
+      const a = Math.max(left, L.pad) + half, b = Math.min(right, L.W - L.pad) - half, along = b > a ? [0.5, 0.36, 0.64, 0.22, 0.78, 0.08, 0.92, 0, 1].map((k) => a + (b - a) * k) : [mid];
+      if (free(mid, y, half, [idealY])) return [mid, y];
+      const tops = [-half, -half / 2, 0, half / 2, half].map((u) => at(idealY, mid + u)), past = t.over ? Math.min(...tops) - 11 : Math.max(...tops) + 12;
       if ((t.over ? y - past : past - y) <= 20 && past >= L.crest && past < L.payBot + 14) return [mid, past];
-      const inside = t.y + (t.over ? 16 : -15), rows = Math.abs(d.zero - t.y) > 32 ? [y, inside] : [y];
-      if (b > a) for (const h of rows) for (const k of [0.5, 0.36, 0.64, 0.22, 0.78, 0.08, 0.92, 0, 1]) if (off(a + (b - a) * k, h) > 13) return [a + (b - a) * k, h, h === inside];
+      for (const x of along) if (free(x, y, half, [idealY])) return [x, y];
+      if (Math.abs(d.zero - t.y) > 26) for (const x of along) if (free(x, inside, half, [idealY, payY])) return [x, inside, true];
+      for (const x of [right + half + 9, left - half - 9]) if (x - half > L.pad && x + half < L.W - L.pad && free(x, t.y, half, [idealY, payY])) return [x, t.y];
       return [mid, y];
     }
 
     function name(text, quoted) {
       const half = measure(text, 500) / 2 + 4, spots = [], [from, to] = reach(quoted).map(px);
       for (let x = Math.max(L.pad, from) + half; x <= Math.min(L.W - L.pad, to) - half; x += 16) {
-        const y = at(idealY, x), over = at(payY, x) >= y, sides = [at(idealY, x - half), at(idealY, x + half)], spot = over ? Math.min(...sides) - 9 : Math.max(...sides) + 10;
-        if (spot > L.payTop + 4 && spot < L.payBot) spots.push([Math.abs(at(payY, x) - y) - Math.abs(sides[0] - sides[1]) * 0.8, x, spot]);
+        const y = at(idealY, x), over = at(payY, x) >= y, sides = [-half, -half / 2, 0, half / 2, half].map((u) => at(idealY, x + u)), spot = over ? Math.min(...sides) - 9 : Math.max(...sides) + 10;
+        if (spot > L.payTop + 4 && spot < L.payBot && free(x, spot, half, [payY])) spots.push([Math.abs(at(payY, x) - y) - Math.abs(sides[0] - sides[4]) * 0.8, x, spot]);
       }
       spots.sort((a, b) => b[0] - a[0]);
-      for (const [far, x, y] of spots.slice(0, 12)) if (far > 6 && label(text, x, y, ink(P.ice, 1), { soft: true })) return;
+      for (const [far, x, y] of spots.slice(0, 24)) if (far > -14 && label(text, x, y, ink(P.ice, 1), { soft: true })) return;
     }
 
     function cross(p) {
