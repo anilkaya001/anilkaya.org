@@ -308,22 +308,22 @@
     id: "band", kind: (s) => (s.held ? "Output, " + s.h + (s.h === 1 ? " quarter on" : " quarters on") : "Histories re-made and refitted"), hold: 9500,
     drive: { ready: [[0, 25], [5100, 1000]], go: [[700, -1], [1900, 0], [2900, 1], [3700, 2], [4500, 3], [5200, 4], [6000, 5]] },
     at(s) {
-      s.m = clamp(Math.floor(s.go + 1e-6), -1, 5);
-      s.n = s.m < 0 ? 0 : MARKS[s.m];
+      s.n = s.go <= -1 ? 0 : MARKS[clamp(Math.ceil(s.go - 1e-6), 0, 5)];
+      s.done = s.go >= 5;
       s.draws(s.n === 1000 ? 1000 : s.ready);
       if (s.q === undefined) s.q = s.low;
       s.h = Math.round(clamp(s.q, 0, H));
-      if (s.n < 1000) return;
+      if (!s.done) return;
       const f = s.fan(5);
       s.lo = f[s.h * FAN];
       s.hi = f[s.h * FAN + FAN - 1];
     },
     figure: (s) => (s.held ? { text: signed(s.R[s.h * 9 + 2], 2), tone: s.hi < 0 ? "down" : s.lo > 0 ? "up" : "" } : fixed(s.n)),
     say(s) {
-      if (s.n < 1000) return "Redraw the surprises, replay history, refit.";
+      if (!s.done) return "Redraw the surprises, replay history, refit.";
       return s.held ? `95% of the refits lie between ${fixed(s.lo, 2)} and ${fixed(s.hi, 2)}.` : `For ${s.agree()} quarters the whole 95% band stays below zero.`;
     },
-    note: (s) => (s.n === 1000 ? "Quarter by quarter, 25 refits lie between two lines. " : "") + "The spread shows how the method scatters, not where the truth is.",
+    note: (s) => (s.done ? "Quarter by quarter, 25 refits lie between two lines. " : "") + "The spread shows how the method scatters, not where the truth is.",
     draw(p, s, box) {
       const c = neck(box, Math.abs(s.R[8]) * 1.02), a = s.go < 0 ? null : s.fan(clamp(Math.floor(s.go), 0, 5)), b = s.fan(clamp(Math.ceil(s.go), 0, 5)),
         u = s.go < 0 ? ease(s.go + 1) : ease(s.go - Math.floor(s.go)), w = small(box) ? 0.5 : 0.6;
