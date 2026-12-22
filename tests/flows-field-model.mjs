@@ -272,6 +272,8 @@ function inspect(UI) {
     say(top.length === 1 && none.length === 0, "labels: the centre may stand over a light and never over a control");
     const least = M.declutter([{ key: "t9", must: true, w: 40, h: 20, at: [[100, 100], [200, 100], [300, 100]] }], [{ x: 90, y: 90, w: 60, h: 60, of: "t1" }, { x: 234, y: 90, w: 60, h: 60, of: "t2" }, { x: 290, y: 90, w: 60, h: 60, of: "t3" }], 900, 560)[0];
     say(least.x === 200 && least.side === 1, "labels: where every place covers a light, the one that covers least is taken: " + least.x);
+    const far = (of) => M.declutter([{ key: "t9", over: true, tax: (q) => (q ? 1e4 : 0), w: 40, h: 20, at: [[100, 100], [200, 100]] }], [{ x: 90, y: 90, w: 60, h: 60, ...of }], 900, 560)[0].side;
+    say(far({ of: "t1" }) === 0 && far({}) === 1, "labels: a partner's name keeps to the far side over a light, and comes round only for a label: " + [far({ of: "t1" }), far({})]);
     const row = (n, soft) => Array.from({ length: n }, (_, k) => ({ key: (soft ? "t" : "h") + k, soft, w: 30, h: 12, at: [[10 + (k % 12) * 60, (soft ? 200 : 20) + Math.floor(k / 12) * 30]] })), capped = M.declutter([...row(30, true), ...row(9, false)], [{ x: 0, y: 195, w: 200, h: 20 }], 900, 560, 3, 7);
     say(capped.filter((o) => o.soft).length === 7 && capped.filter((o) => !o.soft).length === 9 && capped[0].key === "t4", "labels: the count of names is of those that found a place, and holds nothing else back: " + capped.length);
     for (const [w, h, spot, small] of [[1090, 660, f.wide, false], [2090, 1180, f.wide, false], [366, 440, f.tall, true]]) {
@@ -350,7 +352,8 @@ const wrong = [
   ["a name in the map's fading edge", [["if (r.x < ex || r.y < ey || r.x + r.w > W - ex || r.y + r.h > H - ey || hits", "if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits"]], /labels/],
   ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !over))", "(o.of !== undefined && o.of !== it.key && !over)"]], /labels/],
   ["a sector's name lost behind a light", [["|| (it.must && seat(it, true))", ""]], /nowhere else/],
-  ["a name over the brightest neighbour", [["const cost = over ? hidden(r, it) : 0;", "const cost = over ? -hidden(r, it) : 0;"]], /covers least/],
+  ["a name over the brightest neighbour", [["const cost = over ? hidden(r, it) +", "const cost = over ? -hidden(r, it) +"]], /covers least/],
+  ["a partner's name laid on its own line", [["+ (it.tax ? it.tax(q) : 0)", ""]], /far side/],
   ["the count of names spent on those that found no place", [["(seat(it, it.over === true) || (it.must && seat(it, true))) && it.soft) soft++;", "((it.soft && ++soft), seat(it, it.over === true) || (it.must && seat(it, true)))) ;"]], /found a place/],
   ["every window sent, however small", [[".slice(0, out.cap)", ""]], /largest are held/],
   ["a record that never says it is cut", [["out.full = kept.size >= out.cap || payload.shed > 0;", "out.full = false;"]], /largest are held|whole/],

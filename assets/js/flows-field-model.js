@@ -387,7 +387,7 @@
       for (let q = 0; q < it.at.length; q++) {
         const r = { x: it.at[q][0], y: it.at[q][1], w: it.w, h: it.h };
         if (r.x < ex || r.y < ey || r.x + r.w > W - ex || r.y + r.h > H - ey || hits(r, it, over)) continue;
-        const cost = over ? hidden(r, it) : 0;
+        const cost = over ? hidden(r, it) + (it.tax ? it.tax(q) : 0) : 0;
         if (cost < least) { least = cost; best = { ...it, ...r, side: q, hid: cost }; }
         if (least === 0) break;
       }

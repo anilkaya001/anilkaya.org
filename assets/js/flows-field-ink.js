@@ -72,8 +72,8 @@
     if (S.hover >= 0 && S.hover !== S.sel) items.push(ticker(S.hover));
     const tied = S.sel >= 0 ? S.sel : S.trace;
     if (tied >= 0) for (const [j] of f.partners[tied]) if (within(j, 0) && j !== S.hover && j !== S.sel) {
-      const it = ticker(j), hx = X(tied), hy = Y(tied), away = ([x, y]) => Math.hypot(x + it.w / 2 - hx, y + it.h / 2 - hy);
-      items.push({ ...it, at: it.at.sort((a, b) => away(b) - away(a)).slice(0, 4), must: Math.hypot(X(j) - hx, Y(j) - hy) > R(tied) + (small ? 30 : 16) });
+      const it = ticker(j), hx = X(tied), hy = Y(tied), away = ([x, y]) => Math.hypot(x + it.w / 2 - hx, y + it.h / 2 - hy), far = Math.hypot(X(j) - hx, Y(j) - hy) > R(tied) + (small ? 30 : 16);
+      items.push({ ...it, at: it.at.sort((a, b) => away(b) - away(a)), over: far, tax: (q) => (q < 4 ? 0 : 1e4), must: far });
     }
 
     for (const e of S.flares) {
