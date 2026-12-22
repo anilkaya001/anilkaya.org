@@ -633,7 +633,7 @@ try {
       ["Ann. hover keeps the yield wording", CALLS, [["T(\"t-ann-sc\")", "T(\"t-ann\")"]], "rows"],
       ["delta shown to two places", CALLS, [["Math.max(sc.delta, SC_DELTA_FLOOR).toFixed(3)", "sc.delta.toFixed(2)"]], "rows"],
       ["EV cell has no contracts sub-line", CALLS, [[", evOn ? \"on \" + groupN(sc.n) : null)),", ")),"]], "rows"],
-      ["limited line keeps the cut sub-line", CALLS, [[" · cash\" : \"bid \" + fmt2(r.bid)", " · limited by buying power\" : \"bid \" + fmt2(r.bid)"]], "bp"],
+      ["limited line keeps the cut sub-line", CALLS, [[" · cash\")] : \"bid \" + fmt2(r.bid)", " · limited by buying power\")] : \"bid \" + fmt2(r.bid)"]], "bp"],
       ["Next best Earns unlabelled", CALLS, [["h(\"b\", { title: \"Earns: time value\" }, h(\"span\", { class: \"visually-hidden\" }, \"Earns \"), usdC(r.__sc.timeValueC))", "h(\"b\", null, usdC(r.__sc.timeValueC))"]], "alts"],
       ["Next best ratio without the in-the-money clause", CALLS, [[" + (r.__sc.premiumC > r.__sc.timeValueC ? \", incl. \" + usdC(r.__sc.premiumC - r.__sc.timeValueC) + \" in the money\" : \"\")", ""]], "alts"],
       ["Next best heading unchanged", CALLS, [["\"Next best, by Earns\"", "\"Next best\""]], "alts"],

@@ -1372,7 +1372,7 @@ export function waterfallPage({ username = "", push = false } = {}) {
     </div>
     <section class="ui-card ui-mod wf-hero" id="wfHero" aria-labelledby="wfHeroT">
       <header class="ui-mod-h wf-hh"><h2 class="ui-mod-t" id="wfHeroT">Gates</h2><span class="lx-meta" id="wfHeroM">prints left, log scale</span></header>
-      <header class="ui-mod-h wf-hh is-field"><h2 class="ui-mod-t" id="wfFieldT">Strong clusters</h2><span class="lx-meta" id="wfFieldM">by time and score</span><span class="wf-sides" id="wfSides"><span class="wf-side is-up" title="Clusters of calls bought, with their premium"></span><span class="wf-side is-down" title="Clusters of puts bought, with their premium"></span></span></header>
+      <header class="ui-mod-h wf-hh is-field"><h2 class="ui-mod-t" id="wfFieldT">Strong clusters</h2><span class="lx-meta" id="wfFieldM">time and score</span><span class="wf-sides" id="wfSides"><span class="wf-side is-up" title="Clusters of calls bought, with their premium"></span><span class="wf-side is-down" title="Clusters of puts bought, with their premium"></span></span></header>
       <div class="wf-scene lx-plot lx-bleed" id="wfScene" tabindex="0" role="group" aria-roledescription="chart" aria-label="Prints left after each gate, then the strong clusters by time. Arrow keys read each one."></div>
       <dl class="wf-strip" id="wfStrip">
         <div class="wf-k" data-k="read"><dt>Read</dt><dd id="wfRead">—</dd></div>

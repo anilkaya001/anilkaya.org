@@ -169,7 +169,7 @@
   function fillList(id, rows, most) {
     const q = LISTS[id];
     q.rows = rows;
-    q.host.style.height = ROOM() ? 18 + ROOM() * Math.min(rows.length, most || 8) + "px" : "";
+    q.host.style.height = ROOM() ? 24 + ROOM() * Math.min(rows.length, most || 8) + "px" : "";
     q.table.set(rows);
     ALL[id] = (host) => luxTable(host, { ...q.o, fit: undefined, fill: undefined, most: undefined, scroll: true }).set(rows);
   }
@@ -992,7 +992,7 @@
     });
     $("flBasis").append(UI.segmented("Basis", [{ label: LAB.directional }, { label: LAB.total }], (i) => { S.basis = i ? "tot" : "dir"; $("flOtm").disabled = S.basis === "tot"; paintGreek(S.t || S.auto); }));
     $("flOtm").addEventListener("click", () => { S.otm = !S.otm; $("flOtm").setAttribute("aria-pressed", String(S.otm)); paintGreek(S.t || S.auto); });
-    NARROW.addEventListener("change", () => { for (const id of Object.keys(LISTS)) { const q = LISTS[id]; q.host.style.height = ROOM() ? 18 + ROOM() * Math.min(q.rows.length, 8) + "px" : ""; q.table.ask(); } });
+    NARROW.addEventListener("change", () => { for (const id of Object.keys(LISTS)) { const q = LISTS[id]; q.host.style.height = ROOM() ? 24 + ROOM() * Math.min(q.rows.length, 8) + "px" : ""; q.table.ask(); } });
     window.addEventListener("hashchange", () => {
       const before = S.tab + S.t;
       readHash();

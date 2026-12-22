@@ -27,6 +27,13 @@
     return axis === 0 ? x <= at + 1e-9 : x >= at - 1e-9;
   }
 
+  function reach(xs, axis, start, few = 8) {
+    const v = xs.filter((x) => typeof x === "number" && Number.isFinite(x)).sort((a, b) => (axis === 0 ? a - b : b - a));
+    if (!v.length || within(v[0], { any: false, axis, at: start })) return start;
+    const at = v[Math.min(few, v.length) - 1];
+    return axis === 0 ? hold(Math.ceil(at * 20 - 1e-9) / 20, 0.05, 0.99) : hold(Math.floor(at * 20 + 1e-9) / 20, 0.01, 0.95);
+  }
+
   function lanes(list, gap, lo, hi) {
     const most = Math.max(1, Math.floor((hi - lo) / gap) + 1), out = list.map((q, i) => ({ ...q, i, y: hold(q.y, lo, hi) })).sort((a, b) => a.y - b.y || a.i - b.i);
     while (out.length > most) out.splice(out.findIndex((q, k) => k > 0 && q.y - out[k - 1].y === Math.min(...out.slice(1).map((p, j) => p.y - out[j].y))), 1);
@@ -47,7 +54,7 @@
   }
 
   if (typeof document === "undefined") {
-    globalThis.__DeskSceneTest = Object.freeze({ EDGE, linear, parseRisk, riskWord, within, lanes, tightest });
+    globalThis.__DeskSceneTest = Object.freeze({ EDGE, linear, parseRisk, riskWord, within, reach, lanes, tightest });
     return;
   }
 
@@ -55,7 +62,7 @@
   if (!UI) return;
   const { h, s } = UI;
   let veils = 0;
-  const pure = { parseRisk, riskWord, within, tightest };
+  const pure = { parseRisk, riskWord, within, reach, tightest };
 
   function frontier(host, o) {
     const C = UI.chart, L = window.FlowsUI.lux, { w, H, ax, x0, x1 } = o, small = w < 600, left = small ? 38 : 46, base = H - EDGE.bottom, right = w - EDGE.right;
@@ -87,7 +94,7 @@
       s("stop", { class: "dk-veil-b", offset: 1 }, g0);
       s("rect", { class: "dk-veil", x: low ? left : cut, y: EDGE.top, width: Math.max(0, low ? cut - left : right - cut), height: base - EDGE.top, fill: `url(#${id})` }, svg);
     }
-    const front = new Set(o.fronts.flat()), n = o.fronts.length, names = [];
+    const n = o.fronts.length, names = [];
     o.fronts.forEach((fr, i) => {
       if (fr.length > 1) {
         const P = fr.map((p) => [x(p.x), y(p.y)]), over = fr.findIndex((p) => p.y > ax.cap), stop = over < 0 ? P.length : Math.max(1, over), k = n > 1 ? 0.34 + (0.5 * i) / (n - 1) : 0.7;
@@ -104,12 +111,12 @@
     });
     const g = s("g", null, svg);
     for (const p of o.pts) {
-      const cx = x(p.x), cy = y(p.y), over = p.y > ax.cap, off = cut !== null && (low ? cx > cut + 0.5 : cx < cut - 0.5), hot = p.on || p.chosen, r = hot ? 4.2 : front.has(p) ? 3.6 : 2.6;
-      if (ctx) L.light(ctx, cx, cy, r, { tone: p.tone || "ice", k: off ? 0.2 : hot || front.has(p) ? 1 : 0.62 });
-      const m = C.marker(g, over ? "tri" : p.shape, cx, cy, UI.cssVar(p.color || "--ice"), hot ? 3 : front.has(p) ? 2.4 : 1.8);
-      m.setAttribute("fill-opacity", front.has(p) || hot ? "1" : "0.55");
+      const cx = x(p.x), cy = y(p.y), over = p.y > ax.cap, off = cut !== null && (low ? cx > cut + 0.5 : cx < cut - 0.5), hot = p.on || p.chosen, r = hot ? 4.2 : p.front ? 3.6 : 2.6;
+      if (ctx) L.light(ctx, cx, cy, r, { tone: p.tone || "ice", k: off ? 0.2 : hot || p.front ? 1 : 0.62 });
+      const m = C.marker(g, over ? "tri" : p.shape, cx, cy, UI.cssVar(p.color || "--ice"), hot ? 3 : p.front ? 2.4 : 1.8);
+      m.setAttribute("fill-opacity", p.front || hot ? "1" : "0.55");
       if (p.bind) m.setAttribute("data-bind", p.bind);
-      if (front.has(p)) m.setAttribute("data-front", "");
+      if (p.front) m.setAttribute("data-front", "");
       if (off) m.setAttribute("data-off", "");
     }
     const pick = o.pts.find((p) => p.chosen), tags = lanes(names.filter((q) => !pick || Math.hypot(q.x - x(pick.x), q.y - y(pick.y)) > 1), small ? 27 : 15, EDGE.top + 2, base - 6);

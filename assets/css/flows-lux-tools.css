@@ -23,6 +23,7 @@
   .flows-body[data-lux="1"] .fx-bar .fx-mem[data-member-open="since"] { display: none; }
 }
 @media (pointer: coarse) {
+  .flows-body[data-lux="1"] .flows-main .ui-seg button { min-height: 40px; }
   .flows-body[data-lux="1"] .tl-dlg .link { min-width: 44px; min-height: 44px; }
   .flows-body[data-lux="1"] .flows-main .ui-more { position: relative; }
   .flows-body[data-lux="1"] .flows-main .ui-more::after { content: ""; position: absolute; inset: -10px -8px; }

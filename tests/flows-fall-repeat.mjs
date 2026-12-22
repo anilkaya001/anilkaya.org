@@ -140,14 +140,15 @@ const INDEX = (() => {
 
 async function pageFaults(browser, source) {
   const faults = [];
-  const w = await openWaterfall(browser, { served: { "/api/flows/fall-repeat": JSON.stringify(INDEX), ...(source ? { "/assets/js/flows-waterfall.js": source } : {}) } });
+  const w = await openWaterfall(browser, { viewport: { width: 2560, height: 1440 }, served: { "/api/flows/fall-repeat": JSON.stringify(INDEX), ...(source ? { "/assets/js/flows-waterfall.js": source } : {}) } });
   const { page } = w;
-  await page.locator("#wfTabs button", { hasText: "Clusters" }).click();
-  await page.waitForFunction(() => document.querySelectorAll("#wfClusters .wf-cr").length > 0, null, { timeout: 15000 });
-  await page.waitForTimeout(300);
-  const rows = await page.$$eval("#wfClusters .wf-cr", (bs) => bs.map((b) => {
+  const tab = page.locator("#wfView button", { hasText: "Clusters" });
+  if (await tab.count()) await tab.first().click();
+  await page.waitForFunction(() => document.querySelectorAll("#wfClusters .lx-tb .lx-tr").length > 0, null, { timeout: 15000 });
+  await page.waitForTimeout(400);
+  const rows = await page.$$eval("#wfClusters .lx-tb .lx-tr", (bs) => bs.map((b) => {
     const chip = b.querySelector(".wf-sw.is-again");
-    return { t: b.querySelector(".wf-cn > b").textContent, r: b.querySelector(".wf-side").classList.contains("is-up") ? "c" : "p", chip: chip ? chip.textContent : null, title: chip ? chip.title : null };
+    return { t: b.querySelector(".lx-tk").textContent, r: /Call/.test(b.textContent) ? "c" : "p", chip: chip ? chip.textContent : null, title: chip ? chip.title : null };
   }));
   let chips = 0, plain = 0;
   for (const r of rows) {
@@ -162,8 +163,7 @@ async function pageFaults(browser, source) {
   for (const [what, at] of [["a repeat", pick((rep) => rep && rep.n > 0)], ["no repeat over a cut session", pick((rep) => rep && rep.n === 0 && rep.cut > 0)]]) {
     if (at < 0) { faults.push("no cluster with " + what + " to open"); continue; }
     const r = rows[at];
-    await page.locator("#wfTabs button", { hasText: "Clusters" }).click();
-    await page.locator("#wfClusters .wf-cr").nth(at).click();
+    await page.locator("#wfClusters .lx-tb .lx-tr .lx-go").nth(at).click();
     await page.waitForTimeout(250);
     const lines = await page.$$eval("#wfDetail .wf-notes p", (ps) => ps.map((p) => p.textContent));
     const want = LEAF.repeatSaid(LEAF.repeatOf(INDEX, r.t, r.r, DAY), r.t, r.r);
@@ -182,7 +182,7 @@ try {
     ["the page counts the other side", [["      if (b & bit) days.push(index.sessions[i]);", "      if (b) days.push(index.sessions[i]);"]]],
     ["the page claims a negative over a cut session", [["      if (rep.cut > 0) return null;\n", ""]]],
     ["the page drops the floor", [["(rep.cut > 0 ? \"at least \" : \"\")", "\"\""]]],
-    ["the chip left off the row", [["      if (ag) nm.append(ag);\n", ""]]],
+    ["the chip left off the row", [["peersChip(c), againChip(c)].filter(Boolean)", "peersChip(c)].filter(Boolean)"]]],
     ["the detail line left out", [["      if (again) notes.append(note(again));\n", ""]]],
   ];
   for (const [name, edits] of PAGE_PLANTS) {

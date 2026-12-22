@@ -150,7 +150,6 @@
   .fl-tall { height: 220px; }
 }
 @media (pointer: coarse) {
-  .flows-body .fl .ui-seg button { min-height: 44px; }
   .fl :is(.ui-more, .lx-ib) { position: relative; }
   .fl :is(.ui-more, .lx-ib)::after { content: ""; position: absolute; inset: -10px -8px; }
 }

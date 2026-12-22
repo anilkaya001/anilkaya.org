@@ -201,12 +201,8 @@
         s("path", { class: "lx-rule-m", d: `M${Math.round(x) + 0.5} ${base + 1}v4` }, svg);
         if (x > 14 && x < W - 14) s("text", { class: "lx-tx-3", x: f1(x), y: base + 17, "text-anchor": "middle", text: price(v) }, svg);
       }
-      for (const v of ticksOf(v0, v1, 4)) {
-        const y = Y(v);
-        if (v === 0 || y < top + 6 || y > floor - (d.lu ? 24 : 4)) continue;
-        s("path", { class: "lx-hair", d: `M0 ${Math.round(y) + 0.5}H${W}` }, svg);
-        s("text", { class: "lx-tx-3 po-y", x: W - 2, y: f1(y - 4), "text-anchor": "end", text: whole(v) }, svg);
-      }
+      const grid = ticksOf(v0, v1, hold(Math.floor((floor - top) / 30), 1, 4)).filter((v) => v !== 0 && Y(v) >= top + 6 && Y(v) <= floor - (d.lu ? 24 : 4));
+      for (const v of grid) s("path", { class: "lx-hair", d: `M0 ${Math.round(Y(v)) + 0.5}H${W}` }, svg);
       if (d.now && d.now.length > 1) beam(svg, smooth(d.now.filter((p) => p[0] >= d.lo && p[0] <= d.hi).map((p) => [X(p[0]), Y(p[1])])), { tone: "ice", w: 1.2, k: 0.25, clip: cut, dash: "1 4" });
       for (const r of runs) beam(svg, pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), { tone: r.sign > 0 ? "up" : "down", w: 2, k: r.sign > 0 ? 1 : 0.7, clip: cut });
 
@@ -243,6 +239,12 @@
       else if (finite(d.mp)) label(d.mp, whole(d.mp), "is-" + toneOf(d.mp), -8);
       if (d.lu) put("no floor", W - 2, Y(v0) - 6, "end", "is-down");
       else if (finite(d.ml)) label(d.ml, whole(d.ml), "is-" + toneOf(d.ml), -8);
+      for (const v of grid) {
+        const text = whole(v), q = { x0: W - 2 - wide(text), x1: W - 2, y0: Y(v) - 14, y1: Y(v) - 1 };
+        if (tags.some((t) => q.x0 < t.x1 + 4 && t.x0 < q.x1 + 4 && q.y0 < t.y1 && t.y0 < q.y1)) continue;
+        tags.push(q);
+        s("text", { class: "lx-tx-3 po-y", x: W - 2, y: f1(Y(v) - 4), "text-anchor": "end", text }, svg);
+      }
       const free = [];
       for (const b of d.be || []) {
         if (b < d.lo || b > d.hi) continue;
@@ -260,7 +262,10 @@
           (narrow ? under.split(", ") : [under]).forEach((line, i) => s("text", { class: "lx-tx-3", x, y: y + 16 + 14 * i, "text-anchor": anchor, text: line }, g));
         }
       }
-      if (pile && hl >= 92) for (const [n0, side] of [[pile.below, "left"], [pile.above, "right"]]) if (n0) s("text", { class: "lx-tx-3 po-past", x: side === "left" ? 2 : W - 2, y: base - 2 * Math.ceil(pile.step) - 6, "text-anchor": side === "left" ? "start" : "end", text: side === "left" ? "\u2190 " + n0 + " more" : n0 + " more \u2192" }, svg);
+      if (pile && hl >= 92) for (const [n0, side] of [[pile.below, "left"], [pile.above, "right"]]) if (n0) {
+        const text = side === "left" ? "\u2190 " + n0 + " more" : n0 + " more \u2192", w = wide(text) + 8, rise = pile.lights.reduce((m, l) => ((side === "left" ? l.x < w : l.x > W - w) ? Math.max(m, l.y + pile.step / 2) : m), 2 * Math.ceil(pile.step));
+        if (base - rise - 17 > base - hl + 54) s("text", { class: "lx-tx-3 po-past", x: side === "left" ? 2 : W - 2, y: f1(base - rise - 6), "text-anchor": side === "left" ? "start" : "end", text }, svg);
+      }
       over = s("g", { class: "po-over" }, svg);
       const scale = (v) => X(v);
       scale.inv = (px) => d.lo + (px / W) * (d.hi - d.lo);
