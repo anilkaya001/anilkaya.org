@@ -213,7 +213,10 @@
   .flows-body[data-lux="1"] .fld-key-e span:last-child { order: 3; }
   .flows-body[data-lux="1"] .fld-key .ui-more { order: 4; grid-column: 4; color: var(--label-2); }
   .flows-body[data-lux="1"] .fld-key .lx-ib { order: 5; grid-column: 5; margin: 0; }
-  .flows-body[data-lux="1"] .fld-th { opacity: 0.8; }
+  .flows-body[data-lux="1"] .fld .fld-key { z-index: 2; }
+  .flows-body[data-lux="1"] .fld-clock { position: relative; z-index: 2; }
+  .flows-body[data-lux="1"] .fld-list .lx-ts { min-width: 24px; text-align: right; }
+  .flows-body[data-lux="1"] .fld-th { z-index: 2; opacity: 0.8; }
   .flows-body[data-lux="1"] .fld-th::after { inset: -16px -14px -14px; }
   .flows-body[data-lux="1"] .fld .fld-top { display: none; }
   .flows-body[data-lux="1"] .fld .fld-peek { grid-row: key / chips; grid-column: 1; z-index: 2; gap: 2px; padding: 9px var(--lx-in) 6px; }
