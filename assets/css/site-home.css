@@ -79,7 +79,7 @@
 .room__sky { inset: 0; }
 @media (min-width: 768px) { .room--lab .room__say { align-self: flex-start; margin-top: max(120px, 17vh); } }
 .room__surface { inset: 0 -14% 0 14%; }
-.room__surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(90deg, transparent 4%, var(--white) 38%); mask-image: linear-gradient(90deg, transparent 4%, var(--white) 38%); }
+.room__surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(90deg, transparent 4%, var(--white) 38%), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 4%, var(--white) 38%), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); mask-composite: intersect; }
 .room__note { max-width: 24em; min-height: 44px; margin-top: 28px; color: var(--grey-2); font: var(--t-15); text-wrap: balance; }
 .room__idea { left: 36%; right: 0; top: 50%; max-width: 160vh; transform: translateY(-50%); mix-blend-mode: screen; }
 

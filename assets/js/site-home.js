@@ -16,7 +16,7 @@
   const soon = (el, run) => {
     if (!el) return;
     if (!("IntersectionObserver" in window)) { run(); return; }
-    const eye = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { eye.disconnect(); run(); } }, { rootMargin: "70% 0px" });
+    const eye = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { eye.disconnect(); run(); } }, { rootMargin: "25% 0px" });
     eye.observe(el);
   };
 

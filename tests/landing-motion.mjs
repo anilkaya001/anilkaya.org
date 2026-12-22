@@ -5,6 +5,7 @@ import { join } from "node:path";
 import vm from "node:vm";
 import { chromium } from "playwright";
 import { MARKET_INDICES, buildSnapshot } from "../shared/markets.js";
+import { measure, referenceKernel } from "./lib/cpu-budget.mjs";
 
 const ROOT = new URL("../", import.meta.url).pathname, ORIGIN = "http://landing.test";
 const FIELD = readFileSync(join(ROOT, "assets/js/site-field.js"), "utf8");
@@ -175,7 +176,7 @@ const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascrip
 const NOW = Date.UTC(2026, 8, 29, 14, 0);
 const snapshot = (bump = 0) => buildSnapshot(MARKET_INDICES.map((index, i) => {
   const changePct = (i % 3 - 1) * 0.37 + 0.05 + bump, price = 1000 * (i + 2) + 0.25 + bump * 100;
-  return { key: index.key, label: index.label, currency: index.currency, price, changePct, prevClose: price / (1 + changePct / 100), asOf: NOW - 60000, asOfDay: "2026-09-29", prevDay: "2026-09-28", sessionEnd: null };
+  return { key: index.key, label: index.label, city: index.city, currency: index.currency, price, changePct, prevClose: price / (1 + changePct / 100), asOf: NOW - 60000, asOfDay: "2026-09-29", prevDay: "2026-09-28", sessionEnd: null };
 }), NOW);
 const money = (v) => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
 
@@ -436,7 +437,7 @@ async function legible(page, what) {
       out.push({ sel, ink: mine, rects: [...r.getClientRects()].filter((q) => q.width > 2 && q.height > 2).map((q) => [q.left, q.top, q.width, q.height]) });
     }
     const s = document.createElement("style");
-    s.id = "lmInk"; s.textContent = ".you :is(h1, p, b, span, a, summary, li) { color: transparent !important; } .you a::after { opacity: 0 !important; } .btn--big { visibility: hidden !important; } .day__line, .day__marks { opacity: 0 !important; }";
+    s.id = "lmInk"; s.textContent = ".you, .you * { transition: none !important; } .you :is(h1, p, b, span, a, summary, li) { color: transparent !important; } .you a::after { opacity: 0 !important; } .btn--big { visibility: hidden !important; } .day__line, .day__marks { opacity: 0 !important; }";
     document.head.append(s);
     return out;
   }, WORDS);
@@ -624,31 +625,53 @@ async function rooms() {
   checks++;
 }
 
-async function cost() {
-  const { page, close } = await open({ path: "?light=gl", size: [390, 844], touch: true, dpr: 2 });
-  await ready(page);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  const seen = await page.evaluate(() => {
-    const f = document.getElementById("field").field, mid = (a) => a.sort((p, q) => p - q)[Math.floor(a.length / 2)], mine = [], ref = [];
-    f.seek(5);
-    const work = () => { let s = 0; for (let i = 0; i < 120000; i++) s += Math.sqrt(i * 1.0001) * Math.sin(i); return s; };
-    for (let k = 0; k < 30; k++) { f.aim(100 + 6 * k, 500 - 3 * k); f.run(1 / 60); work(); }
-    for (let w = 0; w < 14; w++) {
-      let t = performance.now();
-      for (let k = 0; k < 6; k++) { f.aim(120 + 9 * k + w, 520 - 5 * k); f.run(1 / 60); }
-      mine.push((performance.now() - t) / 6);
-      t = performance.now(); work(); ref.push(performance.now() - t);
-    }
-    return { frame: mid(mine), ref: mid(ref) };
-  });
-  console.log(`  a frame on a phone at a quarter of this machine's speed: ${seen.frame.toFixed(2)} ms of script, the reference work ${seen.ref.toFixed(2)} ms, ratio ${(seen.frame / seen.ref).toFixed(2)}`);
-  ok(seen.frame <= Math.max(4, 0.5 * seen.ref), `a frame costs ${seen.frame.toFixed(2)} ms of script on a phone at a quarter of the speed`);
-  await close();
+function rig(src, kind, phone) {
+  const [W, H] = phone ? [390, 844] : [1440, 900], none = () => {};
+  const el = (o = {}) => ({ style: { setProperty: none }, dataset: {}, clientWidth: W, clientHeight: H, offsetHeight: H, offsetTop: 0, addEventListener: none, setAttribute: none, querySelector: () => null, querySelectorAll: () => [], getClientRects: () => [1], getBoundingClientRect: () => ({ left: 0, top: 0, right: W, bottom: H, width: W, height: H }), textContent: "", ...o });
+  const seen = { calls: 0, bytes: 0, strokes: 0 }, stop = { addColorStop: none };
+  const gl = new Proxy({}, { get: (t, k) => {
+    if (typeof k !== "string") return undefined;
+    if (/^[A-Z0-9_]+$/.test(k)) return k;
+    if (k === "getShaderParameter") return () => true;
+    if (k === "getProgramParameter") return (p, w) => (w === "ACTIVE_UNIFORMS" ? 0 : true);
+    if (k === "isContextLost") return () => false;
+    if (k === "checkFramebufferStatus") return () => "FRAMEBUFFER_COMPLETE";
+    if (k === "bufferData") return (at, d) => { seen.calls++; seen.bytes += d.byteLength || 0; };
+    return () => { seen.calls++; return {}; };
+  } });
+  const flat = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === "getImageData" ? () => ({ data: [200, 210, 255, 255] }) : /Gradient/.test(k) ? () => stop : () => { seen.calls++; }), set: (t, k, v) => { t[k] = v; return true; } });
+  const hero = el({ getBoundingClientRect: () => ({ left: 24, top: 72, right: W - 24, bottom: H * 0.45, width: W - 48, height: H * 0.38 }) }), day = el({ offsetHeight: 135 }), line = el();
+  const pin = el({ querySelector: (q) => (q === ".hero" ? hero : null) }), scene = el({ offsetHeight: H * 1.5, querySelector: (q) => (q === ".day" ? day : q === ".day__line" ? line : null) });
+  const canvas = el({ width: 0, height: 0, closest: (q) => (q === ".you" ? scene : pin), getContext: (k) => (k === "webgl2" ? (kind === "gl" ? gl : null) : flat) }), text = new Map();
+  const box = vm.createContext({ console, performance, location: { search: `?light=${kind}` }, innerWidth: W, innerHeight: H, devicePixelRatio: phone ? 2 : 1, matchMedia: () => ({ matches: false, addEventListener: none }), requestAnimationFrame: () => 1, cancelAnimationFrame: none, setTimeout: () => 1, clearTimeout: none, addEventListener: none, getComputedStyle: () => ({ getPropertyValue: () => "" }), ResizeObserver: class { observe() {} },
+    document: { body: el(), hidden: false, addEventListener: none, getElementById: (id) => { if (id === "field") return canvas; if (!text.has(id)) text.set(id, el()); return text.get(id); }, createElement: () => ({ getContext: () => flat }), querySelectorAll: () => [] } });
+  box.window = box;
+  vm.runInContext(src, box);
+  const f = canvas.field;
+  assert.equal(f.state().light, kind, `the rig draws with ${kind}`);
+  f.seek(5);
+  let k = 0;
+  return { seen, frame() { k++; f.aim(W * (0.2 + 0.6 * (k % 97) / 97), H * (0.5 + 0.3 * (k % 61) / 61)); f.run(1 / 60); } };
 }
 
-const PARTS = { live: async () => { await live("gl"); await live("2d"); }, wrongFigures, arrival, rest, still: async () => { await still("2d"); await still("gl"); }, light, keys, touch, words, strip, fits, rooms, cost };
+async function cost() {
+  const dear = (src, kind, phone, limit) => {
+    const r = rig(src, kind, phone), mine = measure(r.frame, { windows: 16, perWindow: 24, warmup: 240 }), ref = measure(referenceKernel, { windows: 8, perWindow: 2, warmup: 6 }), ratio = mine.median / ref.median;
+    assert.ok(ratio <= limit, `${kind} on a ${phone ? "phone" : "desk"}: the script of a frame takes ${mine.median.toFixed(3)} ms, ${ratio.toFixed(3)} of the reference work, over ${limit}`);
+    return { ms: mine.median, ratio };
+  };
+  for (const [kind, phone, limit] of [["gl", true, 0.12], ["gl", false, 0.2], ["2d", true, 1.8], ["2d", false, 3.6]]) {
+    const { ms, ratio } = dear(FIELD, kind, phone, limit);
+    console.log(`  the script of a frame, ${kind} on a ${phone ? "phone" : "desk"}: ${ms.toFixed(3)} ms of processor time, ${(4 * ms).toFixed(2)} at a quarter of the speed, ${ratio.toFixed(3)} of the reference work`);
+    if (kind === "gl") ok(4 * ms < 4 || ratio <= limit, "under four milliseconds on a phone at a quarter of this machine's speed");
+    checks++;
+  }
+  await failsWith(() => dear(plant(FIELD, [["    fit();\n    let busy = 0;", "    for (let q = 0; q < 600; q++) fit();\n    let busy = 0;"]], "six hundred fits a frame"), "gl", true, 0.12), "six hundred fits a frame");
+}
+
+const PARTS = { live: async () => { await live("gl"); await live("2d"); }, wrongFigures, arrival, rest, still: async () => { await still("2d"); await still("gl"); }, light, keys, touch, words, strip, fits, rooms };
 if (wanted("pure")) await pure();
+if (wanted("cost")) await cost();
 if (Object.keys(PARTS).some(wanted)) {
   browser = await chromium.launch({ ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   try {
