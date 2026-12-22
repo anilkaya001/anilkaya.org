@@ -1,5 +1,5 @@
 export const COVER = 0.9, GUTTER = 8, EMPTY = 0.15, ROOM = 4, BAND = 48;
-export const MODULES = ".ui-card, .ui-mod, .ft-gchart, .ft-rail, .ftg-card, .ft-strip, .ft-verdict, .ft-dock, .mc-hero, .mk-hero, .flows-head, .ft-hero, .fx-tabs, #hmStrip";
+export const MODULES = ".ui-card, .ui-mod, .ft-gchart, .ft-rail, .ftg-card, .ft-strip, .ft-verdict, .ft-dock, .mc-hero, .mk-hero, .flows-head, .ft-hero, .fx-tabs, .sc-top, #hmStrip";
 
 export const wideRead = ({ modules, gutter }) => {
   const main = document.getElementById("flowsMain") || document.querySelector(".flows-main");

@@ -39,21 +39,32 @@
     if (pane && !pane.dataset.lit) pane.dataset.lit = "1";
   }
 
-  const STAGES = new WeakMap();
+  const STAGES = new WeakMap(), due = new Map();
+  let waiting = null, frame = 0;
+  function drawn(all) {
+    const list = [...all].map(([host, draw]) => [draw, Math.floor(host.clientWidth), Math.floor(host.clientHeight)]);
+    for (const [draw, w, hh] of list) { try { draw(w, hh); } catch (e) { setTimeout(() => { throw e; }); } }
+  }
+  function together(fn) {
+    if (waiting) return fn();
+    const all = waiting = new Map();
+    try { return fn(); } finally { waiting = null; drawn(all); }
+  }
+  const flush = () => { frame = 0; const all = [...due]; due.clear(); drawn(all); };
   function stage(host, paint) {
     const held = STAGES.get(host);
     if (held) { held.set(paint); return held; }
-    let raf = 0, W = 0, H = 0, seen = false;
-    const go = () => {
-      raf = 0;
-      const w = Math.floor(host.clientWidth), hh = Math.floor(host.clientHeight);
+    let W = 0, H = 0, seen = false;
+    const draw = (w, hh) => {
+      due.delete(host);
       if (w < 8 || hh < 8) return;
       W = w; H = hh;
       host.replaceChildren();
       paint(host, W, H);
       if (!seen) { seen = true; land(host); }
     };
-    const ask = () => { if (!raf) raf = requestAnimationFrame(go); };
+    const go = () => { if (waiting) waiting.set(host, draw); else draw(Math.floor(host.clientWidth), Math.floor(host.clientHeight)); };
+    const ask = () => { due.set(host, draw); if (!frame) frame = requestAnimationFrame(flush); };
     if (window.ResizeObserver) new ResizeObserver(() => { if (Math.floor(host.clientWidth) !== W || Math.floor(host.clientHeight) !== H) ask(); }).observe(host);
     go();
     const own = { redraw: ask, set(next) { paint = next; go(); } };
@@ -491,7 +502,7 @@
   addEventListener("load", lampSoon);
   if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
 
-  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, sheet, canvasIn, light, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
+  const lux = Object.freeze({ stage, together, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, sheet, canvasIn, light, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 
   if (document.getElementById("fxSky")) {

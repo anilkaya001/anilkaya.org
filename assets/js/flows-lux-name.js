@@ -297,7 +297,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxName) return;
   const { h, s, F, DASH } = UI;
-  const { stage, svgIn, beam, point, smooth, pathOf, rule, fam, toneOf, hue, f1, f3, fade, nextId } = L;
+  const { stage, together, svgIn, beam, point, smooth, pathOf, rule, fam, toneOf, hue, f1, f3, fade, nextId } = L;
   const POP = { "aria-haspopup": "dialog", "aria-controls": "fxPop", "aria-expanded": "false" };
   const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 
@@ -378,7 +378,7 @@
     const by = new Map([...row.children].filter((n) => n.dataset.cell).map((n) => [n.dataset.cell, n]));
     row.style.setProperty("--n", String(cells.length || 1));
     row.lnInfo = info || null;
-    cells.forEach((c, i) => {
+    together(() => cells.forEach((c, i) => {
       const n = by.get(c.id) || cellOf(c.id), was = n.lnc;
       by.delete(c.id);
       n.lnc = c;
@@ -391,7 +391,7 @@
       const key = c.v === undefined ? "" : [c.v, c.lo, c.hi, (c.rug || []).length, ...(c.refs || []).map((r) => r.v)].join();
       if (c.lo !== undefined && (!was || was.key !== key)) rule(n.lnr, { ...c, fill: true, rug: c.rug, refs: (c.refs || []).concat(num(c.mid ?? null) === null ? [] : [{ v: c.mid }], c.zero && c.lo < 0 && c.hi > 0 ? [{ v: 0, tall: 4 }] : []) });
       c.key = key;
-    });
+    }));
     for (const n of [...row.children]) if (!cells.some((c) => c.id === n.dataset.cell)) n.remove();
     fitLabels(row);
     if (row.scrollLeft !== left) row.scrollLeft = left;
@@ -427,7 +427,7 @@
       }
 
       const seen = d.strikes.map((K, i) => [K, row.gamma ? row.gamma[i] : null]).filter(([K, g]) => inside(K) && g !== undefined), big = seen.filter(([, g]) => num(g) !== null && g !== 0).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
-      if (!solo) text(svg, 0, b0 - 8, d.traded ? "Traded by strike" : "Dealer gamma by strike, per 1%", "lx-tx-2 ln-over");
+      if (!solo) text(svg, 0, b0 - 8, d.traded ? "Traded by strike" : "Dealer gamma by strike, per 1%", "lx-tx-2 ln-over" + (d.traded ? "" : " ln-gh"));
       if (solo) s("path", { class: "lx-hair", d: "M0 " + b1 + "H" + f1(R) }, svg);
       else if (!big) { text(svg, R / 2, (b0 + b1) / 2, row.gamma ? "No gamma at these strikes" : d.why.gamma || "No gamma at this expiry", "lx-tx-3", "middle"); s("path", { class: "lx-hair", d: "M0 " + b1 + "H" + f1(R) }, svg); }
       else {

@@ -35,7 +35,7 @@ function withEdits(base, edits) {
 const posix = (p) => p.split(path.sep).join("/");
 const isModule = (f) => /\.(?:m?js)$/.test(f);
 const GRAPH_ROOTS = /^(?:worker\.js|shared\/|server\/|scripts\/)/;
-const UNFOLLOWABLE = ["scripts/launch-readiness.mjs", "scripts/render-preview.mjs"];
+const UNFOLLOWABLE = ["scripts/build-flows-sheets.mjs", "scripts/launch-readiness.mjs", "scripts/render-preview.mjs"];
 
 function graph(tree) {
   const set = new Set(tree.files);

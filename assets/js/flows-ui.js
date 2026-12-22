@@ -1483,7 +1483,7 @@
       io.observe(slot);
     };
     queued.set(group, new Promise((r) => { done = r; }));
-    if (document.readyState === "complete") see(); else addEventListener("load", see, { once: true });
+    if (o.early || document.readyState === "complete") see(); else addEventListener("load", see, { once: true });
     return queued.get(group);
   }
 

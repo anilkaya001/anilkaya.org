@@ -1281,14 +1281,14 @@
     host.replaceChildren(mute(ST("pending", "Loading the price chart."), "Price chart", 140));
     if (UI.luxName) UI.luxName.trace(host, STATE.card);
     const worn = UI.luxName ? sheet("bars") : null;
-    const load = BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => worn).then(() => {
+    const load = BARS.load = UI.defer("bars", { when: "now", early: true, el: host, label: "The price chart" }).then(() => worn).then(() => {
       if (SURF.view !== "bars" || BARS.host !== host || !host.isConnected) return;
       try {
         const gl = window.FlowsUI.tickerGlance;
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
         const held = window.FlowsUI.luxName ? window.FlowsUI.luxName.held(STATE.card) : null;
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, state: STATE, expiry: () => (GLANCE.mount === glance ? glance.expiry() : null), onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
@@ -3007,18 +3007,27 @@
     if (STATE.all && STATE.glance) for (const id of DRESSED) dress(id);
   }
 
-  function paintAll() {
-    const card = STATE.card;
+  function paintTop(card) {
     GLANCE.ready = false;
     closeSheet(true);
     setGlance(true);
     renderHero(card);
+    renderGlance(card);
+  }
+  function paintRest(card) {
+    GLANCE.ready = false;
     renderVerdict(card, STATE.neuron);
     renderModules(card);
-    renderGlance(card);
+    GLANCE.ready = true;
+    paintDock();
     paintFreshness(card);
     STATE.first = false;
   }
+  function paintAll() {
+    paintTop(STATE.card);
+    paintRest(STATE.card);
+  }
+  const shown = () => new Promise((go) => { requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 120); });
 
   const PANEL_MOD = {
     gamma: "m-gamma", surface: "m-gamma", levels: "m-gamma", calendar: "m-gamma", displacement: "m-gamma", variation: "m-hedge", vanna: "m-hedge", charm: "m-hedge", deltaExposure: "m-hedge",
@@ -3537,12 +3546,28 @@
     await Promise.race([Promise.all([cxP, histP]), new Promise((r) => setTimeout(r, DOSSIER_GRACE_MS))]);
     const waiting = { status: "pending", loading: true };
     const had = (p) => landed[p] !== undefined;
+    const seated = { summary: false, "card-x": false, hist: false };
+    const seat = () => {
+      const now = Object.keys(seated).filter((p) => !seated[p] && had(p));
+      for (const p of now) seated[p] = true;
+      if (now.includes("summary")) STATE.neuron = landed.summary.v || { status: "unavailable" };
+      if (now.includes("card-x")) STATE.cardX = joined(landed["card-x"].v, card);
+      if (now.includes("hist")) STATE.hist = joined(landed.hist.v, card);
+      return now.length > 0;
+    };
     STATE.card = card;
-    STATE.neuron = had("summary") ? landed.summary.v || { status: "unavailable" } : waiting;
-    STATE.cardX = had("card-x") ? joined(landed["card-x"].v, card) : waiting;
-    STATE.hist = had("hist") ? joined(landed.hist.v, card) : waiting;
+    STATE.neuron = STATE.cardX = STATE.hist = waiting;
+    seat();
     document.title = card.ticker + " · Flows";
-    if (card.lite) paintLite(card); else paintAll();
+    if (card.lite) paintLite(card);
+    else {
+      paintTop(card);
+      await shown();
+      if (STATE.card !== card) return;
+      const more = seat();
+      paintRest(card);
+      if (more) { if (UI.luxName) renderChips(card, okOf((card.panels || {}).pricedMove) || {}); glanceUpdate(); }
+    }
     sayStatus("");
     jumpToHash();
     const watch = (neuron) => {
@@ -3551,7 +3576,7 @@
       else if (neuronPending(neuron)) awaitNeuron(ticker, card);
       else if (readPending(neuron)) awaitReading(ticker, card);
     };
-    if (had("summary")) watch(STATE.neuron);
+    if (seated.summary) watch(STATE.neuron);
     else neuronP.then((neuron) => {
       if (STATE.card !== card) return;
       STATE.neuron = neuron || { status: "unavailable" };
@@ -3561,7 +3586,7 @@
       seatIdeas();
       watch(STATE.neuron);
     });
-    if (!had("card-x") || !had("hist")) {
+    if (!seated["card-x"] || !seated.hist) {
       Promise.all([cxP, histP]).then(([cx, hist]) => {
         if (STATE.card !== card) return;
         if (STATE.cardX === waiting) STATE.cardX = joined(cx, card);
