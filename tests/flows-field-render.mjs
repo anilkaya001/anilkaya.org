@@ -579,6 +579,8 @@ async function judgePhone(browser, opts = {}) {
   faults.push(...await judgePlace(page), ...await judgeLabels(page), ...await judgePixels(page), ...await judgeHand(page, { phone: true }));
   const small = await page.evaluate(() => [...document.querySelectorAll("#fld button, #fld a[href]")].filter((b) => b.checkVisibility({ visibilityProperty: true }) && !b.closest("[inert]") && b.id !== "fldCur").map((b) => { const r = b.getBoundingClientRect(), y = r.top + r.height / 2, x = Math.min(innerWidth - 2, Math.max(2, r.left + r.width / 2)), hit = (dy) => { const el = document.elementFromPoint(x, y + dy); return el && (el === b || b.contains(el)); }; return [b.id || b.textContent.slice(0, 14), r.right > 4 && r.left < innerWidth - 4 && !(hit(-11) && hit(11))]; }).filter((q) => q[1]).map((q) => q[0]));
   say(small.length === 0, "phone: a target is under 24 px: " + small);
+  const thumb = await page.evaluate(() => [...document.querySelectorAll("#fldChips .fld-chip, #fldPlay, .fld-tools .fld-sm, #fldInfoBtn")].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => { const r = b.getBoundingClientRect(), y = r.top + r.height / 2, x = r.left + r.width / 2, hit = (dy) => { const el = document.elementFromPoint(x, y + dy); return el && (el === b || b.contains(el)); }; return [b.id || b.className + " " + b.textContent.slice(0, 8), x > 2 && x < innerWidth - 2 ? (hit(-21) ? 1 : 0) + (hit(21) ? 1 : 0) : null]; }).filter((q) => q[1] !== null));
+  say(thumb.length >= 6 && thumb.every((q) => q[1] === 2), "phone: a thumb has 44 px on every control beside the map: " + thumb.map((q) => q.join(":")));
   say((await page.evaluate(() => { const m = document.getElementById("fldMap").getBoundingClientRect(); return m.height; })) > 330, "phone: the map keeps most of the screen");
   await goHash(page, "#lens=vol");
   faults.push(...(await judgeLabels(page)).map((f) => "in volatility, " + f));
@@ -690,6 +692,7 @@ try {
       ["a bar without its day", "flows-field.js", [["day: F.day(S.session.day) }", "day: \"\" }"]], judgeReplay, /which day it holds/],
       ["an index said to be read in the middle", "flows-field.js", [["hub: S.small ? M.HUB_FUNDS.slice(0, 1) : M.HUB_FUNDS", "hub: M.HUB_NAMES"]], judgeAddress, /only where its figure stands/],
       ["the phone's hand over the map", "flows-field.css", [["grid-row: key / chips;", "grid-row: map / chips;"]], phone, /lane|moves nothing/],
+      ["chips a thumb misses", "flows-field.css", [["\"chips\" 44px", "\"chips\" 34px"]], judgePhone, /44 px on every control/],
       ["a page wider than the phone", "flows-field.css", [[".flows-main > #fldStatus { width: 1px; }", ".flows-main > #fldStatus { width: 100%; }"]], phone, /no wider than the phone/],
       ["the field drawn upside down", "flows-field-model.js", [["toY: (y) => fit.oy + (y - cam.y) * s,", "toY: (y) => fit.oy - (y - cam.y) * s,"]], place, /place/],
       ["the brightest light left without its name", "flows-field-ink.js", [["stars.forEach((i, k) => items.push(k > told.length ? ticker(i) : { ...ticker(i), must: true }));", ""], ["if (i === S.sel || i === S.hover || stars.includes(i) ||", "if (i === S.sel || i === S.hover || look.glow[i] > 0.5 ||"]], labels, /brightest light/],
