@@ -109,7 +109,7 @@
         tags: [...names, { x: X(x0 + 0.5), y: Y(y0) + 8, text: "1", align: "c", tone: "ice", cls: "fig", wait: 420 }, { x: X(x0 + 1) + 12, y: Y(y0 + s / 2), text: String(s), align: "l", mid: true, tone: "ice", cls: "fig", wait: 800 }] };
     } else if (o.fan) {
       const g = b.phone ? 12 : 22, slopes = range(g, () => { const q = range(80, (i) => hi * (i + 0.5) / 80), w = q.map((v) => a + s * v + r.normal() * sd(v)); return ols(q, w); });
-      done = { marks: [...floor, ...still.map((m) => ({ ...m, k: m.k * 0.4, e: 0 })), ...slopes.flatMap((g0, j) => strip("g" + j + "_", curve(10, (u) => [X(u * hi), Y(g0.level + g0.slope * u * hi)]), z.fine, 0.34, 0.03, "ice", { d: 0.15 + 0.02 * j, run: 0.5, heat: 0.2 })), ...fit(true)], tags: [...names, { x: X(hi) , y: Y(a + s * hi) - 16, text: g + " samples, one middle", align: "r", up: true, tone: "ice", wait: 700 }], slopes: slopes.map((q) => q.slope) };
+      done = { marks: [...floor, ...still.map((m) => ({ ...m, k: m.k * 0.4, e: 0 })), ...slopes.flatMap((g0, j) => strip("g" + j + "_", curve(10, (u) => [X(u * hi), Y(g0.level + g0.slope * u * hi)]), z.fine, 0.34, 0.03, "ice", { d: 0.15 + 0.02 * j, run: 0.5, heat: 0.2 })), ...fit(true)], tags: [...names, { x: b.x + (b.phone ? 28 : 40), y: b.y + 2, text: g + " samples, one middle", align: "l", tone: "ice", wait: 700 }], slopes: slopes.map((q) => q.slope) };
     }
     return { ask, done, on: [X(at), Y(a + s * at)], off: [X(at), Y(Math.min(top - 0.3, a + s * at + 1.35))], foot: [X(at), Y(a + s * at)], rest: [X(out.x), Y(out.y)], data: { x: pts.map((p) => p.x), y: pts.map((p) => p.y) } };
   }

@@ -142,7 +142,7 @@
   }
 
   function finish() {
-    const total = state.items.length, percent = Math.round(100 * state.correct / total), badge = courseId && percent >= 80, held = window.IEWTStorage.skillMastery(), wrap = el("div", "q-end review-empty"), words = el("div", "q-end__say");
+    const total = state.items.length, percent = Math.round(100 * state.correct / total), badge = courseId && percent >= 80, held = window.IEWTStorage.skillMastery(), wrap = el("div", "q-end q-end--sky review-empty"), words = el("div", "q-end__say");
     app.dataset.view = "end";
     act = null;
     const score = el("p", "q-score");

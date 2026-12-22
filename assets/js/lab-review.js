@@ -594,7 +594,7 @@
 
     act = null;
     byId("reviewApp").dataset.view = "end";
-    const wrap = el("div", "q-end review-summary"), words = el("div", "q-end__say");
+    const wrap = el("div", "q-end q-end--sky review-summary"), words = el("div", "q-end__say");
     const heading = el("h2", "", "Today’s retrieval work is done.");
     heading.id = "reviewSummaryTitle";
     heading.tabIndex = -1;

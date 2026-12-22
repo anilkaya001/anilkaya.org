@@ -277,6 +277,7 @@
       const home = (id) => window.SKILL_BY_ID && window.SKILL_BY_ID[id] && window.SKILL_BY_ID[id].courseId, one = stars.length > 0 && stars.every((id) => home(id) === home(stars[0]));
       if (one) made.choose(stars[0], true);
       const canvas = host.querySelector("canvas"), lit = Object.keys(held.mastery).filter((id) => held.mastery[id] && held.mastery[id].level > 0);
+      host.dataset.lit = String(lit.length);
       const falls = still ? [] : lit.map((id, i) => { const q = seat(id); return q && ART.dot("s" + i, q[0], q[1], 1.7, 1.7, 0.6, "white", { d: 0.018 * (i % 28), dur: 0.95, curl: 0.14 }); }).filter(Boolean);
       beat(S.marks.length ? falls : [], still);
       if (!still && canvas && canvas.animate) canvas.animate([{ opacity: 0 }, { opacity: 0, offset: 0.42 }, { opacity: 1 }], { duration: 1700, easing: "ease-out" });
@@ -294,6 +295,7 @@
         if (!here()) return made;
       }
       if (stars.length && !still) made.arrive({ lessons: [], stars });
+      if (one) { const last = stars[stars.length - 1]; made.choose(last, true); made.update({ ...held, next: last }); delete you.dataset.on; }
       if (o.first) {
         await land(o.first, 1500);
         if (here()) { made.update({ ...held, next: o.first }); delete you.dataset.on; }
