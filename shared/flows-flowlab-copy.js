@@ -5,15 +5,14 @@ export const SUBTITLE = "Contracts behind today's flow, read from the feed.";
 export const DESCRIPTION = "Contracts behind today's option flow, screened, mapped by strike and traced through the session.";
 
 export const TABS = Object.freeze([
-  Object.freeze({ id: "screen", label: "Screen" }),
+  Object.freeze({ id: "screen", label: "Contracts" }),
   Object.freeze({ id: "strikes", label: "Strikes" }),
-  Object.freeze({ id: "greeks", label: "Greeks" }),
-  Object.freeze({ id: "ladders", label: "Ladders" }),
   Object.freeze({ id: "routing", label: "Routing" }),
   Object.freeze({ id: "lit", label: "Lit prints" }),
   Object.freeze({ id: "groups", label: "Groups" }),
-  Object.freeze({ id: "relations", label: "Relations" }),
 ]);
+
+export const OLD_VIEWS = Object.freeze({ greeks: "strikes", ladders: "strikes", relations: "screen" });
 
 export const DRILL_TABS = Object.freeze([
   Object.freeze({ id: "prints", label: "Prints" }),
@@ -42,7 +41,6 @@ export const STATES = Object.freeze({
   "no-expiry-in-rows": "Strike rows carry no expiry, so no share hedge is computed.",
   "min-volume": "Only contracts with a volume of 200 or more are listed.",
   "not-optionable": "{T} has no listed options in last night's list.",
-  off: "Relations are switched off on this site.",
   "not-session": "The feed sent the {date} session, not this one.",
   too_large: "The feed's answer was larger than this page reads.",
   status_5xx: "The feed answered with an error, status {status}.",
@@ -57,15 +55,16 @@ export const STATES = Object.freeze({
   "reading-groups": "Reading the 25 flow groups from the feed.",
   earlier: "From the {date} session; the newer read is not in.",
   kept: "The latest read failed; showing the copy from {TRT}.",
+  stored: "From the stored {date} session; the live read has no rows.",
 });
 
 export const STATE_CHIPS = Object.freeze({
   loading: "Loading", quiet: "Quiet", closed: "Closed", throttled: "Held", rate_limited: "Limited", timeout: "Timed out", failed: "Unavailable",
   plan: "Not covered", unshaped: "Withheld", "no-oi": "No OI", "lean-undecided": "Undecided", "few-prints": "Few prints", "no-unit": "Relative",
-  candidate: "Candidate", "no-expiry-in-rows": "No expiry", "min-volume": "200 minimum", "not-optionable": "Not optionable", off: "Off",
+  candidate: "Candidate", "no-expiry-in-rows": "No expiry", "min-volume": "200 minimum", "not-optionable": "Not optionable", 
   "not-session": "Other session", too_large: "Too large", status_5xx: "Feed error", status_4xx: "Refused", unparsable: "Unreadable", network: "Unreachable",
   feed_limited: "Limited", unconfigured: "Off", "net-undecided": "Undecided", "choose-ticker": "No ticker", "choose-ticker-codes": "No ticker",
-  "reading-groups": "Loading", earlier: "Earlier", kept: "Held",
+  "reading-groups": "Loading", earlier: "Earlier", kept: "Held", stored: "Stored",
 });
 
 export const CONVENTION = "By convention: a fill on the ask side is a buy.";
@@ -110,7 +109,7 @@ export const SCREEN_COLUMNS = Object.freeze([
   Object.freeze({ id: "flags", label: "Flags" }),
 ]);
 
-export const RANK_NOTE = "The feed picks which 250 contracts return. The key above ranks them.";
+export const RANK_NOTE = "The feed picks which 250 contracts return. A column's heading ranks them.";
 
 export const LEAD_NOTE = "Premium and share figures are the site's own ratios of the feed's counts.";
 
@@ -145,6 +144,10 @@ export const INFO = Object.freeze([
   "Ask share is a range. Volume of unknown side widens it.",
   "It is withheld when too little volume has a stated side.",
   "A dash means the feed sent no figure, or none with a stated unit.",
+  "Past open interest means more traded today than was open at the start.",
+  "Then some of it is new. Within open interest, nothing shows which it is.",
+  "Triangles show a lean: up for bought on the ask, down for sold.",
+  "Volume in packages is part of a spread, not a view of its own.",
   "A strike outside a minute's busiest list is not counted that minute.",
   "The strike map is centred on the day's median strike by volume.",
   CONVENTION,
@@ -158,9 +161,9 @@ export const NOT_BUILT = Object.freeze([
 
 export const NOTES = Object.freeze({
   strikeMap: "Busiest strikes each minute, by quarter hour; ask-side calls and bid-side puts count positive.",
-  strikeVoid: "Dashed cells have no reading.",
-  strikeLater: "Dashed cells have no reading; later quarter hours are not yet read.",
-  strikeCell: "Colour needs a range that excludes zero.",
+  strikeVoid: "Blank cells have no reading.",
+  strikeLater: "Blank cells have no reading; later quarter hours are not yet read.",
+  strikeCell: "Colour needs a range that excludes zero; a dot is undecided.",
   strikeRail: "Session totals by strike.",
   railMark: "Triangles mark ranges clear of zero.",
   sided: "Sided share {pct} of contracts.",
@@ -176,11 +179,12 @@ export const NOTES = Object.freeze({
   codes: "Trade codes of {T}, from the same read as its exchanges.",
   litBelow: "{n} prints under $500K are not listed.",
   greekOpen: "Minutes before the open are left out.",
+  greekSigns: "Triangles show the sign of delta flow in each half hour.",
   greekNeeds: "Greek flow takes its expiry from Premium by expiry.",
   greekNone: "No expiry to read: Premium by expiry has no rows.",
   groupSided: "The feed sends no sided share for a group.",
   groupAll: "Groups cover the whole market; the ticker box does not apply.",
-  groupSpark: "Sparkline: relative shape only; the feed states no unit.",
+  groupSpark: "Half hours show relative shape only; the feed states no unit.",
 });
 
 export const EMPTY_TITLES = Object.freeze({
@@ -191,7 +195,83 @@ export const EMPTY_TITLES = Object.freeze({
   routing: "No routing rows",
   lit: "No lit prints",
   groups: "No group reads",
-  relations: "No relations read",
+});
+
+export const SAY = Object.freeze({
+  screen: "{contract} took {prem}, {ratio} its open interest.",
+  screenNew: "{contract} took {prem}, and none of it was open before.",
+  screenNone: "No contract came back for this list.",
+  strikes: "{T} moved its largest net at {k}: {net} contracts.",
+  strikesOpen: "{T} has no strike whose net is clear of zero.",
+  strikesNone: "Choose a ticker to map its strikes.",
+  routing: "{A} trades on one exchange; {B} is spread over {n}.",
+  routingAll: "{B} is spread over {n} exchanges, the widest of {all} names.",
+  routingOne: "{T} trades on {n} exchanges; {x} took {pct}.",
+  routingOnly: "{T} trades on one exchange, {x}.",
+  lit: "{T} printed the largest trade over $500K: {prem} at {TRT}.",
+  litNone: "No print over $500K came back.",
+  groups: "{A} leads the groups at {a}; {B} trails at {b}.",
+  groupsNone: "No group read came back.",
+});
+
+export const FACTS = Object.freeze({
+  past: "Past open interest",
+  pastPrem: "Premium in them",
+  median: "Median ratio",
+  lean: "Lean",
+  packages: "Partly in packages",
+  sided: "Side known",
+  clear: "Strikes clear of zero",
+  expiry: "Largest expiry",
+  premium: "Premium by expiry",
+  names: "Names",
+  single: "On one exchange",
+  contracts: "Contracts",
+  top: "Largest venue",
+  prints: "Prints",
+  value: "Their value",
+  share: "In that name",
+  groups: "Groups read",
+  up: "Net above zero",
+  down: "Net below zero",
+});
+
+export const HEADS = Object.freeze({
+  field: "premium against how much was already open",
+  fieldShort: "premium against open interest",
+  within: "within open interest",
+  past: "traded past it",
+  line: "open interest",
+  wait: "Pick a contract to read it here.",
+  pastSaid: "Volume passed open interest, so some of it is new.",
+  withinSaid: "Volume is within open interest, so new and closing trades look alike.",
+  newSaid: "Nothing was open before today, so all of it is new.",
+  twinSaid: "The {contract} traded the same {n} contracts.",
+  prints: "Prints",
+  strikes: "Strikes",
+  all: "All {n}",
+  shown: "{n} of {all}",
+});
+
+export const VENUES = Object.freeze({
+  XCBO: "Cboe",
+  C2OX: "Cboe C2",
+  BATO: "Cboe BZX",
+  EDGO: "Cboe EDGX",
+  AMXO: "NYSE American",
+  ARCO: "NYSE Arca",
+  XPHO: "Nasdaq PHLX",
+  XISX: "Nasdaq ISE",
+  GMNI: "Nasdaq GEMX",
+  MCRY: "Nasdaq MRX",
+  XNDQ: "Nasdaq Options",
+  XBXO: "Nasdaq BX",
+  XMIO: "MIAX",
+  MPRL: "MIAX Pearl",
+  EMLD: "MIAX Emerald",
+  SPHR: "MIAX Sapphire",
+  XBOX: "BOX",
+  MXOP: "MEMX",
 });
 
 export const DRILL = Object.freeze({
@@ -221,7 +301,8 @@ export const LABELS = Object.freeze({
   expiry: "Expiry",
   directional: "Directional",
   total: "Total",
-  otm: "Out of the money only",
+  otm: "OTM only",
+  otmSaid: "Out of the money strikes only",
   delta: "Delta flow",
   vega: "Vega flow",
   calls: "Calls",
@@ -238,21 +319,29 @@ export const LABELS = Object.freeze({
   retry: "Retry",
   unranked: "{n} without this key sit last.",
   moreIn: "+{n} more {what} in Show all",
+  volume: "Volume",
+  openInterest: "Open interest",
+  ratio: "Volume over open",
+  askShare: "On the ask",
+  nameShare: "Of its name's volume",
+  sweeps: "In sweeps",
+  concentration: "Concentration",
+  exchanges: "Exchanges",
+  halfHours: "Delta by half hour",
+  allNames: "All names",
   net: "Net",
   readOk: "Read",
   litMarket: "Lit prints over $500K, all names",
   litTicker: "Newest prints for this ticker",
-  litMarketTab: "Market prints",
-  litTickerTab: "This ticker",
 });
 
 export const STATE_MAP = Object.freeze({
   loading: "loading", quiet: "quiet", closed: "closed", throttled: "held", rate_limited: "quota", timeout: "unavailable", failed: "unavailable", plan: "plan",
   unshaped: "withheld", "no-oi": "partial", "lean-undecided": "partial", "few-prints": "partial", "no-unit": "partial", candidate: "partial",
-  "no-expiry-in-rows": "partial", "min-volume": "partial", "not-optionable": "withheld", off: "withheld",
+  "no-expiry-in-rows": "partial", "min-volume": "partial", "not-optionable": "withheld",
   "not-session": "stale", too_large: "unavailable", status_5xx: "unavailable", status_4xx: "unavailable", unparsable: "unavailable", network: "unavailable",
   feed_limited: "quota", unconfigured: "unavailable", "net-undecided": "partial", "choose-ticker": "quiet", "choose-ticker-codes": "quiet",
-  "reading-groups": "loading", earlier: "stale", kept: "held",
+  "reading-groups": "loading", earlier: "stale", kept: "held", stored: "stale",
 });
 
 export const CLASS_STATES = Object.freeze({
@@ -272,7 +361,7 @@ export const ERROR_STATES = Object.freeze({
 export const clientCopy = () => ({
   states: STATES, chips: STATE_CHIPS, stateMap: STATE_MAP, why: WHY_LINES, ranks: RANKS, presets: PRESET_LABELS, labels: LABELS, drill: DRILL,
   drillTabs: DRILL_TABS, glossary: GLOSSARY_LINES, convention: CONVENTION, session: SESSION_NOTE, empty: EMPTY_TITLES, columns: SCREEN_COLUMNS,
-  notes: NOTES, classes: CLASS_STATES, whys: WHY_STATES, errors: ERROR_STATES,
+  notes: NOTES, classes: CLASS_STATES, whys: WHY_STATES, errors: ERROR_STATES, say: SAY, facts: FACTS, heads: HEADS, venues: VENUES, tabs: TABS, oldViews: OLD_VIEWS,
 });
 
 export const drillCopy = () => ({
@@ -286,5 +375,5 @@ export function fill(text, vars) {
 
 export const SENTENCES = Object.freeze([
   SUBTITLE, DESCRIPTION, ...Object.values(STATES), CONVENTION, SESSION_NOTE, ...Object.values(WHY_LINES), RANK_NOTE, LEAD_NOTE,
-  ...Object.values(GLOSSARY_LINES), ...INFO, ...NOT_BUILT, ...Object.values(DRILL), ...Object.values(NOTES),
+  ...Object.values(GLOSSARY_LINES), ...INFO, ...NOT_BUILT, ...Object.values(DRILL), ...Object.values(NOTES), ...Object.values(SAY), ...Object.values(HEADS),
 ]);

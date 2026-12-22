@@ -552,10 +552,22 @@ const near = (a, b, eps, msg) => { assert.ok(Math.abs(a - b) <= eps, `${msg} —
   eq(pm.low, 95, "the band's low is spot times one minus the implied move");
   eq(pm.high, 105, "and its high the mirror");
 
-  eq(pm.horizonRule, "the nearest end-of-week expiry",
-     "the quote is labelled by the feed's stated rule, not by an inferred date");
-  ok(!("horizonExpiry" in pm) && !("horizonDays" in pm),
-     "and carries no date at all, so no renderer can print one");
+  eq([pm.horizonDays, pm.horizonRule].join("|"), "11|about 11 days",
+     "the quote is labelled by the span its own size implies at the name's 30-day volatility, because the feed documents one span and sends another");
+  ok(!("horizonExpiry" in pm), "and carries no date, so no renderer can print one");
+  {
+    const cdf = (z) => { let s = z, t = z; for (let k = 1; k < 60; k++) { t *= -z * z / (2 * k); s += t / (2 * k + 1); } return 0.5 + s / Math.sqrt(2 * Math.PI); };
+    const quote = (vol, days) => 0.85 * 2 * (2 * cdf(vol * Math.sqrt(days / 365) / 2) - 1);
+    for (const vol of [0.12, 0.42, 0.9]) for (const days of [2, 7, 14, 30, 45, 90]) {
+      const got = buildPricedMove({ spot: 100, impliedMovePerc: quote(vol, days), iv30: vol, asOf: "2026-08-24" });
+      ok(Math.abs(got.horizonDays - days) <= Math.max(1, days * 0.03), `a 0.85 straddle to ${days} days at ${vol} is read as ${got.horizonDays} days`);
+      eq(got.horizonRule, got.horizonDays === 30 ? "the next 30 days" : "about " + got.horizonDays + " days", "and said in days");
+    }
+    eq(buildPricedMove({ spot: 100, impliedMovePerc: quote(0.42, 30), iv30: 0.42, asOf: "2026-08-24" }).horizonDays, 30, "the figure the feed sends is the 30-day one");
+    const blind = buildPricedMove({ spot: 100, impliedMovePerc: 0.05, iv30: null, asOf: "2026-08-24" });
+    ok(blind.horizonDays === null && blind.horizonRule === null, "with no volatility to test it against, no span is claimed");
+    ok(/over a span it does not state/.test(JSON.stringify(blind.lead)) && !/end-of-week/.test(JSON.stringify(blind.lead)), "and the sentence says so");
+  }
 
   eq(pm.sessions, 10, "the horizon is published beside the numbers derived from it");
 
@@ -664,7 +676,7 @@ const near = (a, b, eps, msg) => { assert.ok(Math.abs(a - b) <= eps, `${msg} —
   eq(buildPricedMove({ spot: 100, impliedMovePerc: 0.05, asOf: "2026-08-24" }).richness,
      null, "with no realized-vol baseline there is no richness claim, not a default one");
   {
-    const page = readFileSync(new URL("../assets/js/flows-ticker.js", import.meta.url), "utf8");
+    const page = ["flows-ticker.js", "flows-ticker-vol.js"].map((f) => readFileSync(new URL("../assets/js/" + f, import.meta.url), "utf8")).join("\n");
     const line = /const RICHNESS_LINE = ([\d.]+);/.exec(page);
     ok(line && Number(line[1]) === RICHNESS_LINE && RICHNESS_LINE === STATE_LINES.VRP_RELATIVE,
        "the ticker page derives the band at the SAME line the card and the implied state use — it is an IIFE " +

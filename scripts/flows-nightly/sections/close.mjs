@@ -281,6 +281,9 @@ export async function runClose(ctx) {
     }
 
     const { shedCardFacts, CARD_CORE_FACTS, BRIEF_BYTE_BUDGET, briefOver } = await import("../../../shared/flows-ask.js");
+    const { dayBrief } = await import("../../../shared/flows-day-story.js");
+    const story = dayBrief({ tide: publishedStore["tide-daily"], universe: publishedStore.universe, regime: publishedStore.regime, events: publishedStore.events }, sessionDate);
+    console.log(`  brief: the day's story is ${story ? story.text.length + " characters from " + (story.market.length + story.found.length + story.ahead.length) + " findings" : "not written, no index or breadth reading for the session"}`);
     const base = {
       generatedAt, sessionDate,
       ...buildBrief(briefStoreFrom(publishedStore)),
@@ -289,6 +292,7 @@ export async function runClose(ctx) {
       warningsChecked: alarm.checked,
 
       warningsQuestions: alarm.questions,
+      ...(story ? { story } : {}),
     };
     const over = (facts) => briefOver(base, facts);
     const indexed = index.cardNames || [];

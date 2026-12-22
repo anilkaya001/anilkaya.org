@@ -124,10 +124,18 @@ export function makeVoldeskFake({ sessionDate, cardOf, chainOf }) {
       }
       m = /^\/api\/stock\/([^/]+)\/volatility\/realized$/.exec(path);
       if (m) {
-        return { data: Array.from({ length: 30 }, (_, i) => {
-          const day = addDays(S, -(29 - i));
-          return { date: day, implied_volatility: f(0.18 + 0.01 * unit(m[1] + i)), realized_volatility: f(0.14 + 0.01 * unit(m[1] + "r" + i)), price: f(500 + i, 2), unshifted_rv_date: day };
-        }) };
+        const list = [];
+        for (let back = 380; back >= 0; back--) {
+          const day = addDays(S, -back);
+          const dow = new Date(day + "T00:00:00Z").getUTCDay();
+          if (dow === 0 || dow === 6) continue;
+          const known = back >= 30;
+          list.push({
+            date: day, implied_volatility: f(0.17 + 0.03 * unit(m[1] + back)), realized_volatility: known ? f(0.15 + 0.05 * unit(m[1] + "r" + back)) : null,
+            price: f(500 + back, 2), unshifted_rv_date: known ? addDays(day, 30) : null,
+          });
+        }
+        return { data: list };
       }
       m = /^\/api\/stock\/([^/]+)\/volatility\/stats$/.exec(path);
       if (m) return { data: { ticker: m[1], date: S, iv: "0.1850", iv_high: "0.3000", iv_low: "0.1000", rv: "0.1400", iv_rank: "42.5", rv_high: "0.4", rv_low: "0.05" } };

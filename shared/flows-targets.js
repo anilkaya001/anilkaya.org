@@ -27,7 +27,7 @@ export const THRESHOLD_SOURCES = Object.freeze({
 });
 
 export const REFUSED_SOURCES = Object.freeze({
-  implied_move_perc: "the vendor's implied_move_perc is a 0.85-straddle to the nearest Friday, a band of about 50%, and is never a one-day move or a threshold unit",
+  implied_move_perc: "the vendor's implied_move_perc is a 0.85-straddle over 30 days, a band of about 50%, and is never a one-day move or a threshold unit",
 });
 
 const freezeDeep = (x) => {

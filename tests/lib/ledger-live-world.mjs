@@ -17,7 +17,9 @@ export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../
 
 export const NOW = NOW_INTRADAY;
 
-export const HTML = PAGES.ledgerPage({ username: "test", live: true });
+export const HTML = PAGES.ledgerPage({ username: "test", live: true, books: true });
+
+export const HTML_PAID = PAGES.ledgerPage({ username: "test", live: true });
 
 export const HTML_OFF = PAGES.ledgerPage({ username: "test", live: false });
 

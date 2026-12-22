@@ -6,6 +6,7 @@ import { quotesOf } from "../../shared/flows-quotes.js";
 import { isRealDate } from "../../shared/flows-premium.js";
 import { fixtureHost } from "../../shared/flows-fixture-names.js";
 import { stripEr } from "../../shared/flows-er-strip.js";
+import { TRAIL, trailBody, trailNames } from "../../shared/flows-political-trail.js";
 import * as FLOWS_ASK from "../../shared/flows-ask.js";
 import * as FLOWS_LIVE from "../../shared/flows-live-worker.js";
 
@@ -40,13 +41,15 @@ const UNIVERSE_COLS_TTL_S = 300;
 const RELATIONS_OF_TTL_S = 300;
 const QUOTES_OF_TTL_S = 300;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const TRAIL_TTL_S = 900;
+export const TRAIL_ROW_CEILING = 1 + TRAIL.namesMax;
 const parseObject = (text) => { try { const v = JSON.parse(text); return v && typeof v === "object" ? v : null; } catch { return null; } };
 
 const row = (name, handler) => ({ id: "flows." + name, path: "/api/flows/" + name, methods: ["GET"], auth: "flows", handler });
 
 export function flowsReadRows(deps) {
   const { readServed, readFlowsPayload, readWithOverlay, passthrough, recallLastGood, storeGone, absentKey, cardWithEngine,
-    briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark, positioningOpen = null, erClosed } = deps;
+    briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark, positioningOpen = null, erClosed, pickCards = null } = deps;
 
   const strip = (stored, mark, keys) => {
     if (typeof stored.payload !== "string" || !stored.payload.includes(mark)) return stored;
@@ -58,7 +61,30 @@ export function flowsReadRows(deps) {
 
   const gated = (rc) => positioningOpen !== null && !positioningOpen(rc.env, rc.session);
 
+  const trail = async (rc) => {
+    const { env, ctx } = rc, shut = gated(rc), key = internalKey("political-trail", shut ? "v1-open" : "v1");
+    const answer = (body, how, updatedAt) => new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Trail-Cache": how, "X-Payload-Updated": String(updatedAt || 0) } });
+    const hit = await edgeCache.get(key);
+    if (hit) return answer(hit.body, "hit", hit.headers.get("X-Payload-Updated"));
+    const stored = await readServed(env, "political");
+    if (stored === null) return json(PENDING);
+    const payload = parseObject(stored.payload), names = trailNames(payload).rows.map((r) => r.t);
+    const cards = names.length ? await pickCards(env, names.map((t) => "card:" + t), "congress") : new Map();
+    if (cards === null) throw storeGone();
+    const panels = new Map([...cards].map(([id, r]) => [id.slice(5), typeof r.part === "string" ? parseObject(r.part) : null]));
+    const text = JSON.stringify(trailBody(payload, panels, { late: !shut }));
+    const keep = edgeCache.put(key, new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=" + TRAIL_TTL_S, "X-Payload-Updated": String(stored.updatedAt || 0) } }));
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(keep);
+    else await keep;
+    return answer(text, "miss", stored.updatedAt);
+  };
+
   const political = async (rc) => {
+    const part = rc.url.searchParams.get("part");
+    if (part !== null) {
+      if (part !== "trail" || pickCards === null) throw HttpError.of("invalid_part");
+      return trail(rc);
+    }
     const stored = await readServed(rc.env, "political");
     if (stored === null) return json(PENDING);
     return passthrough(gated(rc) ? strip(stored, '"late":', ["late", "unusual", "money", "held", "plan"]) : stored);

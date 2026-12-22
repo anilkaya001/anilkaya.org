@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, webkit, firefox } from "playwright";
 import { launch } from "./lib/browser.mjs";
-import { mount, SAMPLER, HTML, JS, CSS, realisticWorld, respondWith } from "./lib/sfc-render-world.mjs";
+import { mount, SAMPLER, HTML, BOOKS, JS, CSS, realisticWorld, respondWith } from "./lib/sfc-render-world.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -9,7 +9,7 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
 const SIZES = [[2560, 1440], [1920, 1080], [1440, 820], [1024, 768], [390, 844], [390, 664]];
 const MOTION = { reducedMotion: "no-preference" };
-const MAX_ROW = (w) => (w < 900 ? 44 : 36);
+const MAX_ROW = (w) => (w < 900 ? 44 : w < 2000 ? 42 : 48);
 const HEAD = (w) => (w < 900 ? 28 : 44);
 
 const engines = [["chromium", await launch()]];
@@ -36,6 +36,11 @@ const drift = (a, b) => {
 };
 
 const trace = async (page) => page.evaluate(() => window.__fp.frames);
+
+const onScreen = (frames, h) => {
+  const seen = frames[0].boxes.map((b) => b !== null && b[3] > 0 && b[1] < h);
+  return frames.map((f) => f.boxes.map((b, i) => (seen[i] && b ? [b[0], b[1], b[2], 0] : null)));
+};
 
 const judge = (frames, label) => {
   const before = frames.filter((f) => f.state !== "ok");
@@ -82,12 +87,8 @@ const probeSector = (page) => page.evaluate(`(() => {
 })()`);
 
 const probe = async (page) => {
-  const phone = await page.evaluate(() => matchMedia("(max-width:899px)").matches);
-  if (phone) await page.click('#sfTabs [data-v="ledger"]');
   const ledger = await probeLedger(page);
-  if (phone) await page.click('#sfTabs [data-v="side"]');
   const sector = await probeSector(page);
-  if (phone) await page.click('#sfTabs [data-v="ledger"]');
   return { ...ledger, ...sector, spread: Math.max(ledger.spread, sector.sspread) };
 };
 
@@ -141,14 +142,30 @@ const run = async (name, browser, w, h, o = {}) => {
 for (const [name, browser] of sweep) {
   for (const [w, h] of SIZES) {
     const { m, frames, label } = await run(name, browser, w, h);
+    const j = judge(frames, label + ", who paid");
+    if (w >= 900) ok(j.worst.boxes <= 1, `${label}, who paid: no panel, row or strip moves by more than 1 px from the first paint to 1.2 s after the data (${j.worst.boxes.toFixed(2)})`);
+    else {
+      const still = onScreen(frames, h), worst = Math.max(...still.map((f) => drift(still[0], f)));
+      ok(worst <= 1, `${label}, who paid: nothing that stood on the first screen moves (${worst.toFixed(2)})`);
+    }
+    eq(await m.page.evaluate(() => window.__fp.styled), [], `${label}, who paid: no node is ever given a height in an inline style`);
+    if (w >= 900) ok(frames.every((f) => f.scroll <= 0), `${label}, who paid: the page never scrolls`);
+    eq(j.last.anim, 0, `${label}, who paid: no animation is still running 1.2 s after the data`);
+    await m.ctx.close();
+  }
+}
+
+for (const [name, browser] of sweep) {
+  for (const [w, h] of SIZES) {
+    const { m, frames, label } = await run(name, browser, w, h, { html: BOOKS });
     const j = judge(frames, label);
-    ok(j.worst.boxes <= 1, `${label}: no panel, row or strip moves by more than 1 px from the first paint to 1.2 s after the data (${j.worst.boxes.toFixed(2)})`);
+    if (w >= 900) ok(j.worst.boxes <= 1, `${label}: no panel, row or strip moves by more than 1 px from the first paint to 1.2 s after the data (${j.worst.boxes.toFixed(2)})`);
     ok(j.worst.ledger <= 1, `${label}: no row of the ledger moves by more than 1 px, and its height holds (${j.worst.ledger.toFixed(2)})`);
-    ok(j.worst.sectors <= 1, `${label}: nor a row of the sector table (${j.worst.sectors.toFixed(2)})`);
+    if (w >= 900) ok(j.worst.sectors <= 1, `${label}: nor a row of the sector table (${j.worst.sectors.toFixed(2)})`);
     eq(await m.page.evaluate(() => window.__fp.styled), [], `${label}: no node is ever given a height, a minimum or a maximum in an inline style`);
-    ok(j.worst.slots <= 0.01, `${label}: the slot that holds each table keeps its exact size from the first frame to 1.2 s after the data (${j.worst.slots.toFixed(3)} px), because a row height cut from it flips whole rows when it moves by one pixel`);
+    if (w >= 900) ok(j.worst.slots <= 0.01, `${label}: the slot that holds each table keeps its exact size from the first frame to 1.2 s after the data (${j.worst.slots.toFixed(3)} px), because a row height cut from it flips whole rows when it moves by one pixel`);
     ok(j.worst.spread <= 0.5, `${label}: no table's height is spread into a band beyond the sum of its head, body and foot (${j.worst.spread.toFixed(2)} px)`);
-    ok(frames.every((f) => f.scroll <= 0), `${label}: the page never scrolls`);
+    if (w >= 900) ok(frames.every((f) => f.scroll <= 0), `${label}: the page never scrolls`);
     eq(j.last.anim, 0, `${label}: no animation is still running 1.2 s after the data`);
     const g = await probe(m.page);
     ok(g.seam <= 0.5 && g.seam >= -0.5, `${label}: no gap between the head and the first row (${g.seam.toFixed(2)} px)`);
@@ -165,7 +182,7 @@ for (const [name, browser] of sweep) {
 
 for (const [name, browser] of sweep) {
   for (const [w, h] of [[1920, 1080], [1440, 820], [390, 844]]) {
-    const m = await mount(browser, w, h, { context: MOTION, settle: 600 });
+    const m = await mount(browser, w, h, { html: BOOKS, context: MOTION, settle: 600 });
     const label = `${name} ${w}x${h}`;
     const g0 = await probe(m.page);
     for (let i = 0; i < 5; i++) {
@@ -182,7 +199,7 @@ for (const [name, browser] of sweep) {
 
 for (const [name, browser] of sweep) {
   const label = `${name} 1440x820`;
-  const m = await mount(browser, 1440, 820, { context: MOTION, settle: 500 });
+  const m = await mount(browser, 1440, 820, { html: BOOKS, context: MOTION, settle: 500 });
   await m.page.evaluate(() => {
     const tds = [...document.querySelectorAll(".sf-lt td.c:not(.b)")];
     window.__keep = { td: tds[3], th: document.querySelector(".sf-lt tbody th"), tr: document.querySelector(".sf-lt tbody tr"), table: document.querySelector(".sf-lt"), side: document.querySelector(".sf-st tbody tr") };
@@ -212,7 +229,7 @@ for (const [name, browser] of sweep) {
 {
   const [name, browser] = engines[0];
   const big = realisticWorld(20261023, { magnitude: 6.4 });
-  const m = await mount(browser, 1440, 820, { context: MOTION, settle: 400 });
+  const m = await mount(browser, 1440, 820, { html: BOOKS, context: MOTION, settle: 400 });
   const cols0 = await m.page.$$eval(".sf-lt tbody tr:not(.sub):last-child td", (a) => a.map((td) => { const r = td.getBoundingClientRect(); return [r.left, r.width]; }));
   await m.page.route("**/api/flows/ledger*", async (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(respondWith(big)(new URL(route.request().url()))) }));
   await m.page.click("#sfPeriod [data-p=intraday]");
@@ -225,10 +242,10 @@ for (const [name, browser] of sweep) {
 }
 
 const plants = [
-  ["height:100% restored on the ledger table", "css", [["line-height: 16px; height: auto; }", "line-height: 16px; height: 100%; }"]], (g) => g.hi > MAX_ROW(2560) + 0.01 || g.seam > 0.5, 2560, 1440],
-  ["the slot is no size container", "css", [[".sf-mat, .sf-body { flex: 1 1 0; min-height: 0; position: relative; padding: 0 10px; overflow: hidden; container-type: size; }", ".sf-mat, .sf-body { flex: 1 1 0; min-height: 0; position: relative; padding: 0 10px; overflow: hidden; }"]], (g) => g.over > 0.5 || g.clipped > 0 || g.hi > MAX_ROW(1440)],
-  ["the row cap removed", "css", [["--lt-max: 36px;", "--lt-max: 400px;"]], (g) => g.hi > MAX_ROW(1440) + 0.01, 2560, 1440],
-  ["the head given the height of a row", "css", [[".sf-lt thead tr:last-child :is(th, td) { height: 28px; }\n.sf-lt .gr th {", ".sf-lt thead tr:last-child :is(th, td) { height: 60px; }\n.sf-lt .gr th {"]], (g) => Math.abs(g.head - 44) > 1],
+  ["height:100% restored on the ledger table", "css", [["font: 400 13px / 16px var(--font-text); height: auto; }", "font: 400 13px / 16px var(--font-text); height: 100%; }"]], (g) => g.hi > MAX_ROW(2560) + 0.01 || g.seam > 0.5, 2560, 1440],
+  ["the slot is no size container", "css", [[".sf-mat, .sf-body { flex: 1 1 0; min-height: 0; position: relative; margin: 0 -6px; padding: 0 6px; overflow: hidden; container-type: size; }", ".sf-mat, .sf-body { flex: 1 1 0; min-height: 0; position: relative; margin: 0 -6px; padding: 0 6px; overflow: hidden; }"]], (g) => g.over > 0.5 || g.clipped > 0 || g.hi > MAX_ROW(1440)],
+  ["the row cap removed", "css", [["  .sf-lt { --lt-max: 48px; }", "  .sf-lt { --lt-max: 400px; }"]], (g) => g.hi > MAX_ROW(2560) + 0.01, 2560, 1440],
+  ["the head given the height of a row", "css", [[".sf-lt thead tr:last-child :is(th, td) { height: 28px;", ".sf-lt thead tr:last-child :is(th, td) { height: 60px;"]], (g) => Math.abs(g.head - 44) > 1],
 ];
 {
   const [name, browser] = engines[0];
@@ -239,7 +256,7 @@ const plants = [
       eq(target.split(from).length - 1, 1, `planted build "${title}" applies exactly once`);
       if (kind === "js") js = js.replace(from, () => to); else css = css.replace(from, () => to);
     }
-    const m = await mount(browser, pw || 1440, ph || 820, { js, css, context: MOTION, settle: 400 });
+    const m = await mount(browser, pw || 1440, ph || 820, { html: BOOKS, js, css, context: MOTION, settle: 400 });
     const g = await probe(m.page);
     ok(holds(g), `planted build "${title}" is caught (${JSON.stringify({ hi: +g.hi.toFixed(1), seam: +g.seam.toFixed(1), over: +g.over.toFixed(1), head: +g.head.toFixed(1) })})`);
     await m.ctx.close();
@@ -250,7 +267,7 @@ const plants = [
   const [name, browser] = engines[0];
   const anchor = 'if (S.cell && S.cell.isConnected && line.dataset.on && S.cell.dataset.m) put(line, S.cell.dataset.m + ": " + S.cell.dataset.x);\n    armGrid(table);';
   eq(JS.split(anchor).length - 1, 1, 'planted build "the controller sizes the table from script" applies exactly once');
-  const { m } = await run(name, browser, 1440, 820, { js: JS.replace(anchor, () => anchor + '\n    table.style.height = "100%";') });
+  const { m } = await run(name, browser, 1440, 820, { html: BOOKS, js: JS.replace(anchor, () => anchor + '\n    table.style.height = "100%";') });
   const styled = await m.page.evaluate(() => window.__fp.styled);
   ok(styled.length > 0, `planted build "the controller sizes the table from script" is caught: ${styled[0]}`);
   await m.ctx.close();
@@ -258,9 +275,9 @@ const plants = [
 
 {
   const [name, browser] = engines[0];
-  const from = ".sf-read { display: flex; height: 64px; }";
+  const from = "grid-template-rows: minmax(0, 1fr) var(--rd-h); }";
   eq(CSS.split(from).length - 1, 1, 'planted build "a panel whose height follows its text" applies exactly once');
-  const { frames, m } = await run(name, browser, 1920, 1080, { css: CSS.replace(from, () => ".sf-read { display: flex; min-height: 24px; }") });
+  const { frames, m } = await run(name, browser, 1920, 1080, { html: BOOKS, css: CSS.replace(from, () => "grid-template-rows: minmax(0, 1fr) auto; }").replace(/min-height: (96|124)px/g, "min-height: 0") });
   const j = judge(frames, "planted panel");
   ok(j.worst.slots > 0.01 || j.worst.sectors > 1 || j.worst.boxes > 1, `planted build "a panel whose height follows its text" is caught: the slot moved ${j.worst.slots.toFixed(2)} px when the data arrived`);
   await m.ctx.close();
@@ -269,9 +286,11 @@ const plants = [
 {
   const [name, browser] = engines[0];
   const planted = [
-    ["no table in the served page: it appears only with the data", HTML.replace(/<div class="sf-mat" id="sfMatrix">[\s\S]*?<\/table><\/div>/, '<div class="sf-mat" id="sfMatrix"></div>'), (frames) => frames.length === 0 || frames.filter((f) => f.state !== "ok").length < 3],
-    ["the check chips are drawn only when the data arrives", HTML, (frames) => frames.length === 0 || drift(frames[0].boxes, frames[frames.length - 1].boxes) > 1, [".sf-checkrow { display: flex; align-items: center; gap: 4px 12px; flex: none; min-width: 0; min-height: 26px; }", ".sf-checkrow { display: flex; align-items: center; gap: 4px 12px; flex: none; min-width: 0; }\n.sf[data-state=\"loading\"] .sf-checks { display: none; }"]],
-    ["the sector table is a stub with one row", HTML.replace(/(<table class="sf-t sf-st"[\s\S]*?<tbody>)[\s\S]*?(<\/tbody>)/, '$1<tr data-k="x"><th scope="row">x</th><td>—</td></tr>$2'), (frames) => frames.length === 0 || drift(frames[0].sectors, frames[frames.length - 1].sectors) > 1],
+    ["no table in the served page: it appears only with the data", BOOKS.replace(/<div class="sf-mat" id="sfMatrix">[\s\S]*?<\/table><\/div>/, '<div class="sf-mat" id="sfMatrix"></div>'), (frames) => frames.length === 0 || frames.filter((f) => f.state !== "ok").length < 3],
+    ["the hero is drawn only when the data arrives", HTML, (frames) => frames.length === 0 || drift(frames[0].boxes, frames[frames.length - 1].boxes) > 1, [".sf-readbox { display: grid;", ".sf[data-state=\"loading\"] .sf-hero { display: none; }\n.sf-readbox { display: grid;"]],
+    ["the stamp stands before the switches and pushes them when it speaks", HTML, (frames) => frames.length === 0 || drift(frames[0].boxes, frames[frames.length - 1].boxes) > 1, [".sf-title .sf-stamp { order: 4; }", ".sf-title .sf-stamp { order: 0; }"]],
+    ["the foot's strip is as wide as its words", HTML, (frames) => frames.length === 0 || drift(frames[0].boxes, frames[frames.length - 1].boxes) > 1, ["display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; gap: 4px 24px;", "display: flex; justify-content: space-between; align-items: center; gap: 4px 24px;"]],
+    ["the sector table is a stub with one row", BOOKS.replace(/(<table class="sf-t sf-st"[\s\S]*?<tbody>)[\s\S]*?(<\/tbody>)/, '$1<tr data-k="x"><th scope="row">x</th><td>—</td></tr>$2'), (frames) => frames.length === 0 || drift(frames[0].sectors, frames[frames.length - 1].sectors) > 1],
   ];
   for (const [title, html, caught, sheet] of planted) {
     if (sheet) eq(CSS.split(sheet[0]).length - 1, 1, `planted build "${title}" changes the sheet exactly once`);

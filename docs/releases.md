@@ -5,6 +5,10 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.76.0 · 2026-12-22 · feature · The Neuron's market brief says what the day did, what stands out and what is next
+## 2.75.0 · 2026-12-22 · feature · The Neuron makes one argument about a name and opens its live note with what changed; companies and headlines read plainly
+## 2.74.2 · 2026-12-21 · performance · Revenue by segment reads for every name that files one
+## 2.74.1 · 2026-12-21 · performance · The Vol desk reads today's implied and realised volatility, a year of what followed and the character table; a headline from the feed's own newsroom says so
 ## 2.74.0 · 2026-12-19 · feature · The fifth round of swarm fixes: failed reads, dates, counts, keyboard and screen-reader names say what they are
 ## 2.73.0 · 2026-12-19 · feature · The Premium desk says whether each report falls inside a line's life: a dash with its reason where the date is not known, and a statement on Lines and Plan
 ## 2.72.0 · 2026-12-19 · feature · Keyboard focus survives a repaint: a control rebuilt under a reader's focus gets it back

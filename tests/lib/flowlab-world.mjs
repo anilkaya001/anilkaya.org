@@ -101,7 +101,6 @@ export async function open(browser, o = {}) {
   const stored = nightly !== null;
   const nightlyAll = nightly || (await nightlyBodies(world));
   const html = PAGES.flowlabPage({ username: "test" });
-  const shell = (body, slug) => body;
   await context.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     log.requests.push(u.pathname + u.search);
@@ -136,7 +135,7 @@ export async function open(browser, o = {}) {
     }
     if (u.pathname === "/api/flows/universe") return route.fulfill({ contentType: "application/json", body: JSON.stringify({ t: FX.tickers }) });
     if (u.pathname.startsWith("/api/")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "pending" }) });
-    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: shell(html) });
+    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: PAGES.designShell(html, true) });
     return route.fulfill({ status: 404, body: "" });
   });
   await page.clock.install({ time: new Date(time) });

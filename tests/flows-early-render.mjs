@@ -19,19 +19,18 @@ let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
+const served = (html) => PAGES.designShell(html, true);
 const KINDS = {
-  home: { url: "/flows/", html: () => P.overviewPage({ username: "test", net: true }), reads: FIRST.overview },
-  long: { url: "/flows/long/", html: () => P.sidePage({ username: "test", side: "long" }), reads: FIRST.long },
-  short: { url: "/flows/short/", html: () => P.sidePage({ username: "test", side: "short" }), reads: FIRST.short },
-  watch: { url: "/flows/watch/", html: () => P.watchPage({ username: "test" }), reads: FIRST.watch },
-  market: { url: "/flows/market/", html: () => P.marketPage({ username: "test", scenes: true }), reads: FIRST.market },
-  moves: { url: "/flows/moves/", html: () => P.movesPage({ username: "test" }), reads: FIRST.moves },
-  ticker: { url: "/flows/ticker/?t=AAPL", html: () => P.tickerPage({ username: "test" }), reads: FIRST.ticker.map((u) => u.replace("{t}", "AAPL")) },
-  draw: { url: "/flows/strategy/?t=AAPL", html: () => P.viewPage({ username: "test" }), reads: FIRST.draw.map((u) => u.replace("{t}", "AAPL")) },
-  kept: { url: "/flows/strategy/", html: () => P.viewPage({ username: "test", name: "AAPL" }), reads: ["/api/flows/card?t=AAPL"] },
+  home: { url: "/flows/", html: () => served(P.overviewPage({ username: "test", net: true, design: true })), reads: FIRST.home },
+  before: { url: "/flows/", html: () => P.overviewPage({ username: "test", net: true }), reads: FIRST.overview },
+  long: { url: "/flows/long/", html: () => served(P.sidePage({ username: "test", side: "long" })), reads: FIRST.long },
+  short: { url: "/flows/short/", html: () => served(P.sidePage({ username: "test", side: "short" })), reads: FIRST.short },
+  watch: { url: "/flows/watch/", html: () => served(P.watchPage({ username: "test" })), reads: FIRST.watch },
+  market: { url: "/flows/market/", html: () => served(P.marketPage({ username: "test", scenes: true })), reads: FIRST.market },
+  moves: { url: "/flows/moves/", html: () => served(P.movesPage({ username: "test" })), reads: FIRST.moves },
+  strategy: { url: "/flows/strategy/", html: () => served(P.strategyPage({ username: "test" })), reads: FIRST.strategy },
+  ticker: { url: "/flows/ticker/?t=AAPL", html: () => served(P.tickerPage({ username: "test", design: true })), reads: FIRST.ticker.map((u) => u.replace("{t}", "AAPL")) },
 };
-const ONLY = process.env.EARLY_ONLY ? new RegExp(process.env.EARLY_ONLY) : null;
-if (ONLY) for (const name of Object.keys(KINDS)) if (!ONLY.test(name)) delete KINDS[name];
 
 const SUMMARY = { status: "ok", scope: "AAPL", summary: null, ideas: [], tier: "family", code: null, why: "x", read: { version: 1, status: "fallback", ticker: "AAPL", generated: false, label: "Deterministic reading", sections: {}, tags: [], refused: [], coverage: { ok: 0, partial: 0, withheld: 0, pending: 0 } } };
 function answer(u) {
@@ -253,7 +252,6 @@ async function judgeStall(opts = {}) {
 }
 
 eq(await judgePages(), [], "every page asks for each declared read once, before its kernel has loaded, takes them all, and reads exactly what it read before");
-if (ONLY) { await browser.close(); console.log(`flows-early-render, only ${Object.keys(KINDS).join(", ")}: ${checks} checks passed`); process.exit(0); }
 eq(await judgeLate(), [], "an early script that runs after the kernel starts nothing");
 eq(await judgeNames(), [], "the ticker's reads carry the page's own name, and none leaves without one");
 eq(await judgeRig(), [], "an early read is taken once, obeys the caller's signal and the deadline, and leaves other requests alone");
@@ -266,10 +264,9 @@ for (const [key, list] of Object.entries(FIRST)) {
   ok(new Set(list).size === list.length, key + ": no read is declared twice");
   ok(!list.some((u) => /\/api\/flows\/(chain|strategy|live|tape|dossier|now|ask|ingest)\b/.test(u)), key + ": no read that spends a member's or the feed's allowance is started before the page asks");
 }
-for (const name of ["eventsPage", "politicalPage", "aboutPage", "loginPage", "statusPage", "deskPage", "strategyPage"]) {
+for (const name of ["eventsPage", "politicalPage", "aboutPage", "loginPage", "statusPage", "deskPage"]) {
   ok(!/fxEarly|flows-early\.js/.test(P[name]({ username: "test" })), name + ": a page that declares no first read carries no early script");
 }
-ok(/data-reads="\/api\/flows\/card\?t=AAPL"/.test(P.viewPage({ username: "test", name: "AAPL" })) && /data-reads="\/api\/flows\/card\?t=\{t\}"/.test(P.viewPage({ username: "test", name: "SYA101" })) && /data-reads="\/api\/flows\/card\?t=\{t\}"/.test(P.viewPage({ username: "test", name: '"><b>' })), "draw: the server writes the name it knows into the read, and never a fixture's or one that is no symbol");
 {
   const src = fs.readFileSync(path.join(ROOT, EARLY.slice(1)), "utf8");
   ok(/^\(\(\) => \{\n  "use strict";/.test(src) && !/window\.[A-Za-z_$]+\s*=|globalThis\.|localStorage|sessionStorage|innerHTML/.test(src), "the early script is a strict closure that adds no global, stores nothing and writes no markup");

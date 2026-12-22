@@ -15,13 +15,17 @@ import { flowsPipelineRows, COVERAGE_ROW_CEILING } from "../server/routes/flows-
 import { flowsIngestRows } from "../server/routes/flows-ingest.js";
 import { flowsReadyRows } from "../server/routes/flows-ready.js";
 import { flowsOpsRows } from "../server/routes/flows-ops.js";
+import { flowsAheadRows, AHEAD_ROW_CEILING } from "../server/routes/flows-ahead.js";
+import { TRAIL } from "../shared/flows-political-trail.js";
 import { flowsLedgerRows, LEDGER_ROW_CEILING } from "../server/routes/flows-ledger.js";
+import { flowsSkyRows, SKY_ROW_CEILING } from "../server/routes/flows-sky.js";
 import { flowsVoldeskRows } from "../server/routes/flows-voldesk.js";
 import { flowsPositioningRows } from "../server/routes/flows-positioning.js";
 import { flowsEventRiskRows, EVENTRISK_ROW_CEILING } from "../server/routes/flows-eventrisk.js";
 import { flowsFlowlabRows } from "../server/routes/flows-flowlab.js";
 import { flowsBarsRows } from "../server/routes/flows-bars.js";
 import { createRouter } from "../server/router.js";
+import { flowsPayoffsRows, PAYOFFS_ROW_CEILING } from "../server/routes/flows-payoffs.js";
 import { flowsFallRows, FALL_DAYS_ROW_CEILING, FALL_DAY_ROW_CEILING, FALL_RECORD_ROW_CEILING, FALL_REPEAT_ROW_CEILING } from "../server/routes/flows-fall.js";
 
 let checks = 0;
@@ -800,6 +804,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   await get("/api/flows/meta");
   W.memoClock({ day: SESSION, closedDays: [] }, Date.now());
   for (const key of ["ideas", "movers", "political", "unusual", "record", "sector:trix", "calib", "dispersion", "relations", "tide-daily"]) f.put(key, { ...NIGHTLY, rows: [], state: { pending: [] } });
+  f.put("political", { ...NIGHTLY, window: { from: "2026-06-27", to: "2026-09-25" }, assets: { status: "ok", rows: Array.from({ length: TRAIL.namesMax + 20 }, (_, i) => ({ t: "PAD" + i, buys: 3, sells: 1, filers: 2 })) } });
   f.put("card-x:NVDA", { ...NIGHTLY, ticker: "NVDA", engine: { v: 1 }, ps: { v: 1, status: "ok", parts: { ftd: { at: 1, rv: 1, x: { rows: [["2026-10-01", 100, 1000]] } } } } });
   f.put("positioning", { v: 1, ...NIGHTLY, rotation: { status: "quiet" } });
   f.put("brief", { v: 1, ...NIGHTLY, facts: [], silences: { pending: [], unreadable: [], quiet: [], unavailable: [] } });
@@ -835,7 +840,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/now?n=board:long,board:short,meta,focus", 4], ["/api/flows/lk?k=market", 1], ["/api/flows/lk?k=funds", 3, { funds: true }],
     ["/api/flows/card?t=NVDA", 2], ["/api/flows/hist?t=IDX", 3], ["/api/flows/summary?t=NVDA", 20], ["/api/flows/summary?t=LITE", names.length + 70], ["/api/flows/summary?t=ZZZZ", names.length + 70],
     ["/api/flows/meta", 1], ["/api/flows/universe", 1], ["/api/flows/universe?cols=t,sec,chg,iv30p,ed", 1], ["/api/flows/roster", 1], ["/api/flows/ideas", 3], ["/api/flows/movers", 1],
-    ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 1], ["/api/flows/tide-daily", 1], ["/api/flows/quotes?t=NVDA&exp=2026-10-16", 1],
+    ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/political?part=trail", 1 + TRAIL.namesMax], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 1], ["/api/flows/tide-daily", 1],
     ["/api/flows/card-x?t=NVDA", 2], ["/api/flows/card-x?t=ZZZZ", 3], ["/api/flows/brief", 7], ["/api/flows/ai-usage", 4], ["/api/flows/neuron-live", 2],
     ["/api/flows/ask", 9, { init: ASK({ question: "what is the market doing" }) }],
     ["/api/flows/ask", 28, { init: ASK({ question: "what about NVDA", subject: "NVDA" }) }],
@@ -853,11 +858,14 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/ops", 24, { owner: true }],
     ["/api/flows/ops?part=ai", 280, { owner: true }],
     ["/api/flows/voldesk", 1, { owner: true }],
+    ["/api/flows/payoffs", PAYOFFS_ROW_CEILING],
     ["/api/flows/fall-days", FALL_DAYS_ROW_CEILING, { owner: true }],
     ["/api/flows/fall-day?d=2026-12-04", FALL_DAY_ROW_CEILING, { owner: true }],
     ["/api/flows/fall-record", FALL_RECORD_ROW_CEILING, { owner: true }],
     ["/api/flows/fall-repeat", FALL_REPEAT_ROW_CEILING, { owner: true }],
+    ["/api/flows/ahead", AHEAD_ROW_CEILING],
     ["/api/flows/ledger", LEDGER_ROW_CEILING],
+    ["/api/flows/sky", SKY_ROW_CEILING],
     ["/api/flows/ledger?part=book&v=1", LEDGER_ROW_CEILING, { book: true }],
     ["/api/flows/ledger?scope=sector%3AEnergy&period=session", LEDGER_ROW_CEILING],
     ["/api/flows/positioning", 1, { pos: true }],
@@ -878,9 +886,9 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/flowlab/nightly?k=roots", 1, { lab: true }],
     ["/api/flows/flowlab/nightly?k=corr", 0, { lab: true }],
     ["/api/flows/flowlab/nightly?k=corr", 1, { labCorr: true }],
-    ["/api/flows/flowlab/nightly?k=groups", 0, { labOpen: true }],
+    ["/api/flows/flowlab/nightly?k=groups", 1, { labOpen: true }],
     ["/api/flows/flowlab/nightly?k=groups", 1, { labShut: true }],
-    ["/api/flows/flowlab/nightly?k=venues", 0, { labOpen: true }],
+    ["/api/flows/flowlab/nightly?k=venues", 1, { labOpen: true }],
     ["/api/flows/flowlab/nightly?k=venues", 1, { labShut: true }],
     ["/api/flows/flowlab/name?t=NVDA&view=strikes", 0, { lab: true }],
     ["/api/flows/flowlab/name?t=NVDA&view=recent", 0, { lab: true }],
@@ -913,7 +921,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const source = workerSource();
   expect(source, /path === "(\/api\/flows\/[a-z-]+)"/, { min: 3, why: "the Flows routes not yet in the table are declared in the Worker chain" });
   const stub = new Proxy({}, { get: () => () => null });
-  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBarsRows(stub), flowsFallRows(stub))
+  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsSkyRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBarsRows(stub), flowsAheadRows(stub), flowsFallRows(stub), flowsPayoffsRows(stub))
     .rows.map((r) => r.path).filter((path) => path.startsWith("/api/flows/"));
   ok(routerPaths.length >= 24 && routerPaths.every((path) => /^\/api\/flows\/[a-z-]+(?:\/[a-z-]+)?$/.test(path)), "the router table holds the flows-read, flows-desk, flows-ai, ingest, ready and ops families: " + routerPaths.length + " rows");
   ok(routerPaths.includes("/api/flows/ready") && routerPaths.includes("/api/flows/ops"), "and the ready and ops routes are among them, so neither can escape the enumeration");

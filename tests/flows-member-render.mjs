@@ -23,7 +23,7 @@ async function run(name, fn) {
 const rect = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, sel);
 
 const HEADERS = {
-  moves: "#mvInfoBtn", unusual: "#uaAboutSlot", events: "#evAboutSlot", political: "#plInfoBtn", watch: "#bdModT",
+  moves: "#mvInfoBtn", events: ".flows-main h1", political: ".flows-main h1", watch: "#bdHeroT",
 };
 
 const measure = (page, anchor, hasMenu) => page.evaluate(([sel, menu]) => {
@@ -56,7 +56,7 @@ const overlaps = (list) => {
 };
 
 async function onescreen() {
-  const slugs = ["moves", "unusual", "events", "political", "watch"];
+  const slugs = ["moves", "events", "political", "watch"];
   for (const slug of slugs) {
     for (const [w, h] of W.VIEWPORTS) {
       const mobile = w <= 430;
@@ -66,7 +66,7 @@ async function onescreen() {
         await baseline.page.waitForTimeout(200);
         base = await measure(baseline.page, HEADERS[slug], false);
       } finally { await baseline.close(); }
-      for (const exportOpen of slug === "moves" || slug === "unusual" ? [true, false] : [false]) {
+      for (const exportOpen of slug === "moves" ? [true, false] : [false]) {
         for (const menu of exportOpen ? [false, true] : [false]) {
           const tag = slug + " " + w + "x" + h + " export=" + (exportOpen ? 1 : 0) + " menu=" + (menu ? "open" : "closed");
           const p = await W.open(browser, slug, { w, h, exportOpen, mobile, state: W.fakeMe({ universe: W.UNIVERSE }) });
@@ -188,7 +188,7 @@ const MUTANTS = [
   ["the limit line not tied to the items", "flows-export.js", [["i.limited && remote.quota ? noteId : null", "null"]], ["menu"]],
   ["the history row for every member", "flows-member.js", [["const hist = EXPORTS ? button(", "const hist = true ? button("]], ["historyRow"]],
   ["the history row for no member", "flows-member.js", [["const hist = EXPORTS ? button(", "const hist = false ? button("]], ["historyRow"]],
-  ["a cut group's name with no reason", "flows-member.js", [['first ? first.line.rest : DASH + " detail not kept (list cut)"', 'first ? first.line.rest : ""']], ["partial"]],
+  ["a cut group's name with no reason", "flows-member.js", [['h("span", { class: "fm-rest" }, DASH + " detail not kept (list cut)")', 'h("span", { class: "fm-rest" }, "")']], ["partial"]],
   ["the column names left out of the log", "flows-member.js", [['h("p", null, cols.join(", "))', 'h("p", null, "")']], ["history"]],
   ["a log row with no columns left blank", "flows-member.js", [['DASH + " not recorded"', '""']], ["history"]],
   ["an unreadable ticker list called a failed save", "flows-member.js", [['    if (code === "universe_unreadable") return { ok: false, text: TEXT.cannotCheck, retry: true };\n', ""]], ["uncheckable"]],
@@ -207,7 +207,7 @@ const MUTANTS = [
   ["focus not returned at all", "flows-member.js", [["if (current === d) { current = null; back(opener); }", "if (current === d) { current = null; }"]], ["detached"]],
   ["a dialog that is not modal", "flows-member.js", [["d.showModal();", "d.show();"]], ["list"]],
   ["a drag from the field closing the dialog", "flows-member.js", [["if (down === d && e.target === d) d.close(); down = null;", "if (e.target === d) d.close(); down = null;"]], ["dialogs"]],
-  ["a remove button of 30 px", "flows-member.css", [[CSS_RM, CSS_RM.replace("width: 44px; height: 44px;", "width: 30px; height: 30px;")]], ["dialogs"]],
+  ["a remove button of 20 px", "flows-member.css", [[CSS_RM, CSS_RM.replace("width: 44px; height: 44px;", "width: 20px; height: 20px;")]], ["dialogs"]],
   ["focus lost after a removal", "flows-member.js", [["(rows[index] || rows[index - 1] || input).focus();", ""]], ["remove"]],
   ["the dialog speaking through the page's region", "flows-member.js", [["timer = setTimeout(() => { live.textContent = text; }, 50);", "timer = setTimeout(() => { U.announce(text); }, 50);"]], ["add"]],
   ["a duplicate sent to the server", "flows-member.js", [["if (seen.has(n.name)) { if (had.has(n.name) && !skip.has(n.name))", "if (false) { if (had.has(n.name) && !skip.has(n.name))"]], ["dup"]],
@@ -259,7 +259,7 @@ const MUTANTS = [
   ["an unpressed star as filled as a pressed one", "flows-ticker.css", [['.fm-star .ui-g { font-size: 22px; }', '.fm-star .ui-g { font-size: 22px; fill: currentColor; }']], ["motion"]],
   ["an add blocked by an unreadable ticker list in server mode", "flows-member.js", [['if (plan.adds.length && !known && S.mode !== "server") { showError(TEXT.cannotCheck); return; }', 'if (plan.adds.length && !known) { showError(TEXT.cannotCheck); return; }']], ["uncheckable"]],
   ["native disabled on the limited export items", "flows-export.js", [['buttons[k].setAttribute("aria-disabled", "true");', "buttons[k].disabled = true;"]], ["quota"]],
-  ["36 px for the Watch action on a coarse pointer", "flows.css", [["@media (any-pointer: coarse) { .ui-mod-h>.fm-act { height: 44px; }", "@media (any-pointer: coarse) { .ui-mod-h>.fm-act { height: 36px; }"]], ["phone"]],
+  ["36 px for the Export button in the Moves title on a coarse pointer", "flows-moves.css", [[".mv-tools .ui-exp .ui-exp-b { min-width: 44px; min-height: 44px;", ".mv-tools .ui-exp .ui-exp-b { min-width: 44px; min-height: 36px;"]], ["phone"]],
   ["36 px for the member menu on a coarse pointer", "flows.css", [["@media (any-pointer: coarse) { .ui-exp[data-member] .ui-exp-b, .ui-exp[data-member] .ui-exp-i { min-height: 44px; } }", "@media (any-pointer: coarse) { .ui-exp[data-member] .ui-exp-b, .ui-exp[data-member] .ui-exp-i { min-height: 36px; } }"]], ["phone"]],
   ["a prerendered page pinging at once", "flows-member-boot.js", [["const boot = () => (document.prerendering ? document.addEventListener(\"prerenderingchange\", start, { once: true }) : start());", "const boot = () => start();"]], ["prerender"]],
   ["a dialog without data-member", "flows-member.js", [['class: "fm-dlg", id, "aria-labelledby": id + "T", "data-member": "" }', 'class: "fm-dlg", id, "aria-labelledby": id + "T" }']], ["dialogs"]],
