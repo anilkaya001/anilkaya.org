@@ -332,7 +332,7 @@ try {
   const E = "/assets/js/light.js", C = "/assets/css/film.css", O = "/assets/js/films/ols.js";
   const PLANTS = only || part === "1/2" ? [] : [
     ["a dialog that is not modal", "opening", { [E]: [["S.el.dlg.showModal();", "S.el.dlg.show();"]] }],
-    ["the focus lost on closing", "opening", { [E]: [["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", ""]] }],
+    ["the focus lost on closing", "opening", { [E]: [["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", "if (S.back && S.back.blur) S.back.blur();"]] }],
     ["the film loaded with the page", "opening", { [E]: [["  addEventListener(\"hashchange\", ask);", "  addEventListener(\"hashchange\", ask); load(\"ols\");"]] }],
     ["the sentence of another state", "opening", { [E]: [["write(el.say, l.say);", "write(el.say, S.once || (S.once = l.say));"]] }],
     ["a page that scrolls behind the film", "opening", { [E]: [["for (const type of [\"touchmove\", \"wheel\"]) el.dlg", "for (const type of [\"touchmove\"]) el.dlg"]] }],

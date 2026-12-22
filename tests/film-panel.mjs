@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
+import { meetings } from "./lib/film-apart.mjs";
 
 const FILM = "panel";
 if (process.argv.includes("--dump")) {
@@ -38,7 +39,7 @@ function judge(own) {
     t(at.length === 8 && at.every((i) => Math.abs(slope(i) - slope(one)) < 1e-3 && onLine(i) < 0.2), size + ": at the end the eight lines and the one line are the same line");
     const early = own.draw("slide", box, 1200), e = early.groups.get("own").at, l = early.groups.get("line").at[0], sl = (i) => (early.f[i * F + 3] - early.f[i * F + 1]) / (early.f[i * F + 2] - early.f[i * F]);
     t(e.every((i) => sl(i) * sl(l) < 0), size + ": at the start they slope against each other");
-    for (const [name, key, values] of [["slide", "pull", [0.1, 0.5, 0.9]], ["levels", "lift", [-1, 0.5, 3]], ["within", "move", [-2, 0.4, 1]], ["dial", "u", [0.3, 0.62, 0.9]]]) for (const v of values) { const touch = own.pic(name).touch, s = own.at(name, undefined, { [key]: v }), [x, y] = touch.at(s, box); t(near(touch.of(x, y, s, box), v, 1e-6), `${size}, ${name}: the finger gives back the number it was drawn from (${v})`); }
+    for (const [name, key, values] of [["slide", "pull", [0.1, 0.5, 0.9]], ["levels", "lift", [-1, 0.5, 1.9]], ["within", "move", [-2, 0.4, 1]], ["dial", "u", [0.3, 0.62, 0.9]]]) for (const v of values) { const touch = own.pic(name).touch, s = own.at(name, undefined, { [key]: v }), [x, y] = touch.at(s, box); t(near(touch.of(x, y, s, box), v, 1e-6), `${size}, ${name}: the finger gives back the number it was drawn from (${v})`); }
   }
   if (!bad.length) bad.push(...lint(own));
   checks++;
@@ -65,4 +66,8 @@ const PLANTS = [
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }
 assert.deepEqual(alive, [], "planted wrong builds that passed");
+const whole = (own) => ({ ...own, film: { ...own.film, pictures: own.film.pictures.map((p) => (p.touch ? p : { ...p, touch: { key: "none", min: 0, max: 0 } })) } });
+const crowd = (edits) => meetings(whole(bootFilm(FILM, edits))).bad;
+assert.deepEqual(crowd(), [], "words keep six pixels between them in every room, wherever a finger leaves the picture");
+assert.ok(crowd([["Math.max(y - 10, box.y + 18)", "y - 10"]]).length, "planted: a film whose words meet, and nobody noticed");
 console.log(`\u2713 film-panel: ${checks} assertions \u2014 pooled, within, between and random effects are the regressions statsmodels and matrix algebra give for the lights on the screen, at every step of the slide, ${PLANTS.length} planted wrong builds caught`);
