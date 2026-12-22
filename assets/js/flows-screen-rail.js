@@ -145,7 +145,7 @@
       let drag = null;
       const place = (e) => { const at = r.host.getBoundingClientRect(); return clamp((e.clientX - at.left) / Math.max(1, at.width - GONE), 0, 1); };
       const past = (e) => { const at = r.host.getBoundingClientRect(); return e.clientX > at.right - GONE + 2; };
-      const value = (p, side) => { const edge = EDGE / (r.w - GONE); return (p <= edge && side === "lo") || (p >= 1 - edge && side === "hi") ? null : K.snapAt(r.col.axis, p, r.w - GONE, side); };
+      const value = (p, side) => { const edge = EDGE / (r.w - GONE); return (p <= edge && side === "lo") || (p >= 1 - edge && side === "hi") ? null : K.inside(r.col, K.snapAt(r.col.axis, p, r.w - GONE, side), side); };
       const apply = (a, z) => {
         let lo = value(Math.min(a, z), "lo"), hi = value(Math.max(a, z), "hi");
         if (lo !== null && hi !== null && lo > hi) hi = lo;
@@ -207,7 +207,7 @@
           if (!sign) return;
           e.preventDefault();
           const first = r.col.sorted[0], last = r.col.sorted[r.col.n - 1], now = side === "lo" ? (lo === null ? first : lo) : hi === null ? last : hi;
-          const step = K.stepAt(axis, K.placeOf(axis, now), r.w - GONE) * (e.shiftKey ? 5 : 1), next = Math.round((now + sign * step) / step) * step;
+          const step = K.stepAt(axis, K.placeOf(axis, now), r.w - GONE) * (e.shiftKey ? 5 : 1), next = K.inside(r.col, Math.round((now + sign * step) / step) * step, side);
           if (side === "lo") put(next <= first ? null : hi === null ? next : Math.min(next, hi), hi);
           else put(lo, next >= last ? null : lo === null ? next : Math.max(next, lo));
         });

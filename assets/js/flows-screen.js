@@ -456,13 +456,14 @@
   }
   function take(j) {
     const o = options[j], q = $("scQ");
-    if (o.go !== undefined) { state.draft = []; setWords(""); show(o.go); return; }
+    if (o.go !== undefined) { if (putBack()) commit(); show(o.go); return; }
     q.value = q.value.slice(0, o.at) + o.text + (o.more ? " " : "");
     q.focus();
     q.setSelectionRange(q.value.length, q.value.length);
     typed();
     if (!o.more) shut();
   }
+  function putBack() { const f = editing; if (f) state.filters = placed([f]); editing = null; state.draft = []; setWords(""); return Boolean(f); }
   function show(i) { ask(true); waits.push(() => { focus(i); table.reveal(i); if (!beside) peek(true); }); }
 
   $("scQ").addEventListener("input", typed);
@@ -481,7 +482,7 @@
       if ($("scQ").value.trim()) { const got = settleDraft(), last = got.filters.filter((f) => f.k).pop(); commit(); if (last) reveal(last.k); }
       return;
     }
-    if (e.key === "Escape") { if (!list.hidden) { e.preventDefault(); shut(); return; } if ($("scQ").value || editing) { e.preventDefault(); const f = editing; if (f) state.filters = placed([f]); editing = null; state.draft = []; setWords(""); if (f) commit(); else ask(false); } }
+    if (e.key === "Escape") { if (!list.hidden) { e.preventDefault(); shut(); return; } if ($("scQ").value || editing) { e.preventDefault(); if (putBack()) commit(); else ask(false); } }
   });
   $("scQx").addEventListener("pointerdown", (e) => e.preventDefault());
   strip.addEventListener("pointerdown", (e) => { if (state.draft.length && e.target.closest(".sc-cx")) e.preventDefault(); });

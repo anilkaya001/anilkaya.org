@@ -214,7 +214,7 @@
       if (!d.begun) { if (keep) { const i = closest(d.x0, d.y0); if (i >= 0) { ctx.focus(i); ctx.show(i); } } return; }
       if (!keep) { paint(); return; }
       const side = (k, a, z, wide) => {
-        const c = K.columnOf(ctx.S, k), edge = 3 / wide, lo = a <= edge ? null : K.snapAt(c.axis, a, wide, "lo"), hi = z >= 1 - edge ? null : K.snapAt(c.axis, z, wide, "hi");
+        const c = K.columnOf(ctx.S, k), edge = 3 / wide, lo = a <= edge ? null : K.inside(c, K.snapAt(c.axis, a, wide, "lo"), "lo"), hi = z >= 1 - edge ? null : K.inside(c, K.snapAt(c.axis, z, wide, "hi"), "hi");
         return lo === null && hi === null ? null : { kind: "range", k, lo: lo === null ? null : lo / c.m.per, hi: hi === null ? null : Math.max(hi, lo === null ? hi : lo) / c.m.per, loOpen: false, hiOpen: false };
       };
       const iw = w - LEFT - RIGHT, ih = high - TOP - FOOT, ax = (v) => clamp((v - LEFT) / iw, 0, 1), ay = (v) => clamp(1 - (v - TOP) / ih, 0, 1);

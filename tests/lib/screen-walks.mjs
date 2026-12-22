@@ -206,6 +206,12 @@ async function doors(o) {
   for (let i = 0; i < 2 && p.words(); i++) p.key("Escape");
   await p.still();
   b.same([p.chips().map((c) => c.text), p.hash(), p.history.length], [["IV percentile under 60", "Energy or Technology"], "#q=" + text, stood], "Escape puts it back where it stood, and the address never moved");
+  const other = U.t[40];
+  p.press(".sc-chip .sc-ct");
+  p.type(other);
+  p.key("Enter");
+  await whole("a name looked at while a filter was open to be changed");
+  b.same([p.peek(), p.chips().map((c) => c.text), p.hash(), p.history.length], [other, ["IV percentile under 60", "Energy or Technology"], "#q=" + text, stood], "the name is shown and the filter stands where it stood");
   p.press(".sc-chip .sc-ct");
   p.type("iv percentile under 50");
   p.key("Enter");
@@ -386,6 +392,13 @@ async function brush(o) {
   host.dispatchEvent(new Ev("dblclick", { bubbles: true }));
   await p.still();
   b.same(p.chips().length, 1, "a double click clears a histogram's filter");
+  for (const [k, per, from, to, side] of [["ivp", 1, 100, 119.9, "lo"], ["atr", 10, 20, 0.1, "hi"]]) {
+    for (let i = 0; i < 2; i++) { at(from, "pointerdown", {}, k); at(to, "pointermove", {}, k); at(to, "pointerup", {}, k); await p.still(); }
+    const far = p.chips().map((c) => filtersOf(c.text)[0]).find((f) => f.k === k), all = TRUTH.cells[k].filter((v) => v !== null), end = (side === "lo" ? Math.max(...all) : Math.min(...all)) / per;
+    b.same(far && [far.lo, far.hi], side === "lo" ? [end, null] : [null, end], `a limit drawn to the end of its track stops at the last name, and never at a figure no name can have: ${p.chips().map((c) => c.text)}`);
+    p.$(`.sc-m[data-k="${k}"] .sc-h`).dispatchEvent(new Ev("dblclick", { bubbles: true }));
+    await p.still();
+  }
   const gone = p.$('.sc-m[data-k="rd"] .sc-h');
   gone.dispatchEvent(new Ev("pointermove", { bubbles: true, pointerType: "mouse", clientX: 180 + 126, clientY: 210 }));
   b.must(p.txt('.sc-m[data-k="rd"] .sc-mu').startsWith(`${TRUTH.cells.rd.filter((v) => v === null).length} names have no value, `), `the outlined bar reads the names without a value: ${p.txt('.sc-m[data-k="rd"] .sc-mu')}`);
@@ -422,6 +435,12 @@ async function keys(o) {
   await press("lo", "ArrowRight");
   await press("lo", "Escape");
   b.same(p.chips(), [], "and so does Escape");
+  for (const [side, key, end] of [["lo", "PageUp", ends[1]], ["hi", "PageDown", ends[0]]]) {
+    for (let i = 0; i < 40; i++) p.key(key, `.sc-m[data-k="${k}"] [data-side="${side}"]`);
+    await p.still();
+    b.must((side === "lo" ? f().lo : f().hi) === end && namesOf(p.chips()[0].text).length > 0, `a limit stops at the last name and never passes it: ${p.chips()[0].text}, for ${end}`);
+    await press(side, "Escape");
+  }
   for (const s of ["Energy", "Utilities"]) p.press(`.sc-sec[data-s="${s}"]`);
   await p.still();
   b.same([p.count(), p.$$('.sc-sec[aria-pressed="true"]').map((x) => x.dataset.s).sort()], [counted("Energy or Utilities"), ["Energy", "Utilities"]], "two sectors add, and stand pressed");
@@ -918,6 +937,15 @@ async function lights(o) {
     await p.still();
     b.same([hand(), marks(p).some((m) => m.kind === "box")], [want, false], `${text}: a line for each limit that was set, and none for the ends of the picture`);
   }
+  await p.go("IV percentile under 60", b);
+  await p.still();
+  const draw = (x, y, type) => p.$("#scMapC").dispatchEvent(new Ev(type, { bubbles: true, pointerType: "mouse", clientX: 990 + x, clientY: 120 + y }));
+  draw(44, 120, "pointerdown");
+  draw(51, 260, "pointermove");
+  draw(51, 260, "pointerup");
+  await p.still();
+  const thin = p.chips().map((c) => filtersOf(c.text)[0]).find((f) => f.k === "ivp"), least = Math.min(...TRUTH.cells.ivp.filter((v) => v !== null));
+  b.same(thin && [thin.lo, thin.hi], [null, least], `a box drawn along the edge of the picture asks for the first name there, and no figure below it: ${p.chips().map((c) => c.text)}`);
   await p.go("IV percentile under 60", b);
   await p.still();
   const lit = marks(p).filter((m) => m.kind === "light" && m.a > 0.5), dim = marks(p).filter((m) => m.kind === "light" && m.a <= 0.2), pass = answer(TRUTH, filtersOf("IV percentile under 60")).pass.filter((i) => TRUTH.cells.vrp[i] !== null);

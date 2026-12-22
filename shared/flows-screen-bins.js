@@ -113,6 +113,8 @@ export function snapAt(axis, p, px, side) {
   return Math.round(c / step) * step + 0;
 }
 
+export const inside = (col, c, side) => (side === "lo" ? Math.min(c, col.sorted[col.n - 1]) : Math.max(c, col.sorted[0]));
+
 const TICK_STEPS = [1, 2, 2.5, 5, 10];
 
 export function tickStep(v) {
