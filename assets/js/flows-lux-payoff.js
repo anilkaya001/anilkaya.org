@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const CAP = 3.2, LOT = 100, COUNT = Object.freeze({ few: 200, many: 1000 });
+  const CAP = 3.2, AIR = 0.12, HEAD = AIR / (1 + 1.5 * AIR), LOT = 100, COUNT = Object.freeze({ few: 200, many: 1000 });
   const hold = (v, a, b) => Math.max(a, Math.min(b, v));
   const finite = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -163,8 +163,12 @@
       S.geo = null;
       if (!d) return;
       const narrow = W < 640, foot = 22, base = H - foot, dens = d.p || d.q, hl = dens ? hold(H * 0.3, 56, 190) : 0;
-      const top = narrow || d.edit ? 32 : 30, floor = base - hl - (dens ? 12 : 0), { lo: v0, hi: v1 } = reach(d), air = (v1 - v0) * 0.12;
-      const X = (v) => ((v - d.lo) / (d.hi - d.lo)) * W, Y = (v) => floor - ((v - v0 + air * 0.5) / (v1 - v0 + air * 1.5)) * (floor - top), zero = Math.round(Y(0)) + 0.5;
+      const X = (v) => ((v - d.lo) / (d.hi - d.lo)) * W, flags = [];
+      if (finite(d.spot) && d.spot >= d.lo && d.spot <= d.hi) flags.push({ x: X(d.spot), w: wide("now " + F.px(d.spot), 500) + 6, spot: true, text: "now " + F.px(d.spot) });
+      if (!d.edit) for (const l of d.legs || []) if (finite(l.K) && l.K >= d.lo && l.K <= d.hi) flags.push({ x: X(l.K), w: wide(l.text) + 6, text: l.text, K: l.K });
+      const placed = rows(flags, W, 8).map((q) => ({ ...q, y: 11 + q.row * 14 })), deep = placed.reduce((m, q) => Math.max(m, q.y), 0);
+      const floor = base - hl - (dens ? 12 : 0), top = Math.max(narrow || d.edit ? 32 : 30, (deep + 23 - HEAD * floor) / (1 - HEAD)), { lo: v0, hi: v1 } = reach(d), air = (v1 - v0) * AIR;
+      const Y = (v) => floor - ((v - v0 + air * 0.5) / (v1 - v0 + air * 1.5)) * (floor - top), zero = Math.round(Y(0)) + 0.5;
       const pts = [[d.lo, valueAt(d.exp, d.lo)], ...d.exp.filter((p) => p[0] > d.lo && p[0] < d.hi), [d.hi, valueAt(d.exp, d.hi)]], runs = split(pts);
       const back = svgIn(el, W, H, "");
       for (const r of runs) {
@@ -206,19 +210,15 @@
       if (d.now && d.now.length > 1) beam(svg, smooth(d.now.filter((p) => p[0] >= d.lo && p[0] <= d.hi).map((p) => [X(p[0]), Y(p[1])])), { tone: "ice", w: 1.2, k: 0.25, clip: cut, dash: "1 4" });
       for (const r of runs) beam(svg, pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), { tone: toneOf(r.sign), w: 2, k: r.sign > 0 ? 1 : 0.7, clip: cut });
 
-      const flags = [];
-      if (finite(d.spot) && d.spot >= d.lo && d.spot <= d.hi) flags.push({ x: X(d.spot), w: wide("now " + F.px(d.spot), 500) + 6, spot: true, text: "now " + F.px(d.spot) });
-      if (!d.edit) for (const l of d.legs || []) if (finite(l.K) && l.K >= d.lo && l.K <= d.hi) flags.push({ x: X(l.K), w: wide(l.text) + 6, text: l.text, K: l.K });
-      const placed = rows(flags, W, 8);
       for (const q of placed) {
-        const y = 11 + q.row * 14;
-        if (q.spot) s("path", { class: "po-now", d: `M${Math.round(q.x) + 0.5} ${y + 5}V${base}` }, svg);
-        else s("path", { class: "lx-ref", d: `M${Math.round(q.x) + 0.5} ${y + 5}V${f1(Y(hold(valueAt(d.exp, q.K), v0, v1)))}` }, svg);
-        s("text", { class: q.spot ? "lx-tx-1" : "lx-tx-3", x: f1(q.at), y, "text-anchor": "middle", text: q.text }, svg);
+        const from = placed.reduce((m, o) => (o.y >= q.y && Math.abs(o.at - q.x) < o.w / 2 ? Math.max(m, o.y) : m), q.y) + 5;
+        if (q.spot) s("path", { class: "po-now", d: `M${Math.round(q.x) + 0.5} ${from}V${base}` }, svg);
+        else s("path", { class: "lx-ref", d: `M${Math.round(q.x) + 0.5} ${from}V${f1(Math.max(from, Y(hold(valueAt(d.exp, q.K), v0, v1))))}` }, svg);
+        s("text", { class: q.spot ? "lx-tx-1" : "lx-tx-3", x: f1(q.at), y: q.y, "text-anchor": "middle", text: q.text }, svg);
       }
       if (finite(d.spot) && d.now && d.spot >= d.lo && d.spot <= d.hi) point(svg, X(d.spot), Y(hold(valueAt(d.now, d.spot), v0, v1)), { tone: "ice", r: 2.2, k: 0.8 });
 
-      const tags = [];
+      const tags = placed.map((q) => ({ x0: q.at - q.w / 2, x1: q.at + q.w / 2, y0: q.y - 11, y1: q.y + 3 }));
       const put = (text, x, y, anchor, cls) => {
         const w = wide(text, 500, 13), x0 = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2, q = { x0, x1: x0 + w, y0: y - 11, y1: y + 3 };
         if (tags.some((t) => q.x0 < t.x1 + 4 && t.x0 < q.x1 + 4 && q.y0 < t.y1 && t.y0 < q.y1)) return;

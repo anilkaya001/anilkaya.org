@@ -10,7 +10,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 const TABLE = read("assets/js/flows-lux-table.js"), UI = read("assets/js/flows-ui.js"), LUX = read("assets/js/flows-lux.js");
 const CSS = ["base", "flows", "flows-d2", "flows-lux"].map((n) => read(`assets/css/${n}.css`)).join("\n").replace(/url\([^)]*\)/g, "none");
 let checks = 0;
-const WASH = 8;
+const WASH = 8, FACE = "GoogleSans-latin.woff2";
 const planted = (text, patch) => { let t = text; for (const [a, b] of patch) { assert.equal(t.split(a).length, 2, "anchor once: " + a.slice(0, 80)); t = t.replace(a, b); } return t; };
 const pureOf = (patch = []) => { const ctx = { globalThis: {} }; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(planted(TABLE, patch), ctx); return ctx.__LuxTableTest; };
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -25,6 +25,17 @@ function judgePure(T) {
     while (n > must && width(n) > W) n--;
     const want = new Set(order.slice(0, n));
     t(T.fitColumns(cols, W).map((c) => c.k).join() === cols.filter((c, i) => want.has(i)).map((c) => c.k).join(), "columns leave by priority, the last first, and only when they do not fit");
+  }
+  for (let k = 0; k < 400; k++) {
+    const cols = Array.from({ length: 2 + Math.floor(5 * r()) }, (_, i) => { const min = 40 + Math.floor(90 * r()), lo = r() < 0.7 ? min - Math.floor(30 * r()) : 0; return { k: "c" + i, p: i < 2 ? 0 : Math.floor(3 * r()), min, lo, w: `minmax(${min}px, 1fr)` }; }), W = 90 + Math.floor(500 * r()), gap = r() < 0.5 ? 8 : 12;
+    const got = T.fitColumns(cols, W, gap), at = got.map((g) => cols.find((c) => c.k === g.k)), sum = (list, of) => list.reduce((a, c) => a + of(c) + gap, -gap), least = (c) => c.lo || c.min, full = sum(at, (c) => c.min), low = sum(at, least);
+    t(got.every((g, i) => g.min <= at[i].min && g.min >= least(at[i])), "a column gives up to its least width and no further");
+    t(low > W || sum(got, (c) => c.min) <= W, "what is missing is taken where it can be given, and the row fits");
+    t(full > W || got.every((g, i) => g.min === at[i].min), "with room for all, no column gives");
+    const over = full - W, give = full - low;
+    t(full <= W || low > W || got.every((g, i) => Math.abs((at[i].min - g.min) - (at[i].min - least(at[i])) * over / give) < 1.0001), "each gives its part, by what it has to give");
+    t(got.every((g) => g.w === `minmax(${g.min}px, 1fr)`), "and its track is as wide as it says");
+    t(cols.every((c) => got.some((g) => g.k === c.k) || (c.p > 0 && sum(at.concat(c), least) > W) || cols.some((d) => (d.p < c.p || (d.p === c.p && d.k < c.k)) && !got.some((g) => g.k === d.k))), "none leaves whose least width fits");
   }
   for (let H = 30; H < 700; H += 7) for (const row of [22, 24, 44]) {
     let n = 1;
@@ -70,7 +81,8 @@ const pct = (v) => { if (v === null) return "\u2014"; const q = (Math.round(Math
 async function mount(o = {}) {
   const context = await browser.newContext({ viewport: { width: o.touch ? 390 : 1280, height: 800 }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.calm ? "reduce" : "no-preference" }), page = await context.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}</style><body class="flows-body" data-design="2" data-lux="1"><main id="flowsMain" style="padding:20px"><div id="host" style="width:${o.w || 900}px;height:${o.h || 420}px"></div></main></body>`);
+  if (o.late) await page.route("https://late.test/late.woff2", async (route) => { await o.late; await route.fulfill({ path: path.join(ROOT, "assets/fonts/" + FACE), contentType: "font/woff2", headers: { "Access-Control-Allow-Origin": "*" } }); });
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}${o.late ? '@font-face{font-family:"Late";src:url(https://late.test/late.woff2)}body{--font-text:"Late",monospace!important;font-family:"Late",monospace!important}' : ""}</style><body class="flows-body" data-design="2" data-lux="1"><main id="flowsMain" style="padding:20px"><div id="host" style="width:${o.w || 900}px;height:${o.h || 420}px"></div></main></body>`, { waitUntil: o.late ? "domcontentloaded" : "load" });
   for (const text of [UI, LUX, planted(TABLE, o.patch || [])]) await page.addScriptTag({ content: text });
   if (o.served) await page.evaluate((served) => { let at = false; const read = (k) => (t) => (at && served[t] ? served[t][k] : null); window.FlowsUI = Object.freeze({ ...window.FlowsUI, asset: { name: read(0), short: read(1), mark: () => null, load: () => Promise.resolve().then(() => { at = true; }) } }); }, o.served);
   await page.evaluate(([rows, how]) => {
@@ -92,7 +104,7 @@ async function judgePage(o = {}) {
     const got = await page.evaluate(() => {
       const host = document.getElementById("host").getBoundingClientRect(), root = document.querySelector(".lx-table"), head = [...root.querySelectorAll("[role=columnheader]")], body = [...root.querySelectorAll(".lx-tb > [role=row]")], R = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; };
       return { sorts: [...root.querySelectorAll(".lx-ts")].map((e) => e.getBoundingClientRect().height), role: root.getAttribute("role"), label: root.getAttribute("aria-label"), groups: root.querySelectorAll("[role=rowgroup]").length, heads: head.map((e) => [e.dataset.k, e.textContent, ...R(e)]), n: body.length, host: [host.left, host.right, host.top, host.bottom],
-        rows: body.map((e) => ({ box: R(e), over: e.scrollWidth - e.clientWidth, go: e.querySelector(".lx-go").getAttribute("aria-label"), href: e.querySelector(".lx-go").getAttribute("href"), hit: R(e.querySelector(".lx-go")), cells: [...e.querySelectorAll("[role=cell]")].map((c) => [c.dataset.k, c.textContent, ...R(c), c.scrollWidth - c.clientWidth, c.querySelector("svg") ? c.querySelector("svg").getBoundingClientRect().left : null]) })), shown: window.T.shown };
+        rows: body.map((e) => ({ box: R(e), over: e.scrollWidth - e.clientWidth, go: e.querySelector(".lx-go").getAttribute("aria-label"), href: e.querySelector(".lx-go").getAttribute("href"), hit: R(e.querySelector(".lx-go")), cells: [...e.querySelectorAll("[role=cell]")].map((c) => [c.dataset.k, c.textContent, ...R(c), c.scrollWidth - c.clientWidth, c.querySelector("svg") ? c.querySelector("svg").getBoundingClientRect().left : null, c.querySelector("svg") ? c.querySelector("svg").getBoundingClientRect().width - Number(c.querySelector("svg").getAttribute("width")) : null]) })), shown: window.T.shown };
     });
     const T = pureOf(), meant = T.fitColumns([{ k: "i", p: 5, min: 18 }, { k: "t", min: 130 }, { k: "sp", p: 3, min: 72 }, { k: "px", min: 56 }, { k: "chg", min: 54 }, { k: "z", p: 2, min: 72 }, { k: "net", p: 1, min: 72 }, { k: "q", p: 4, min: 76 }, { k: "s", min: 40 }], w).map((c) => c.k);
     const rh = touch ? 44 : 24;
@@ -103,6 +115,8 @@ async function judgePage(o = {}) {
     t(got.rows.every((q) => q.box[3] <= got.host[3] + 1 && q.over <= WASH && q.box[1] <= got.host[1] + 0.5), `${w}: nothing leaves the box`);
     t(got.rows.every((q) => q.cells.every((c, j) => Math.abs(c[2] - got.heads[j][2]) < 0.6 && Math.abs(c[3] - got.heads[j][3]) < 0.6)), `${w}: every cell stands under its heading`);
     t(got.rows.every((q) => q.cells.every((c) => c[7] === null || c[7] >= c[2] - 0.6)), `${w}: no picture starts left of its column`);
+    const squeezed = got.rows.flatMap((q, i) => q.cells.filter((c) => c[8] !== null && (c[8] > 0.6 || c[8] < -4)).map((c) => `${rows[i].t} ${c[0]} ${c[1]} by ${c[8].toFixed(1)} of ${(c[3] - c[2]).toFixed(1)}`));
+    t(!squeezed.length, `${w}: a picture is shown as wide as it was drawn, and gives a figure of three signs four pixels at most (${squeezed.slice(0, 3).join("; ")})`);
     t(got.rows.every((q) => Math.abs(q.box[3] - q.box[2] - rh) < 0.6 && q.hit[3] - q.hit[2] >= (touch ? 43.5 : 23.5) && Math.abs(q.hit[0] - q.box[0] + WASH) < 0.6 && Math.abs(q.hit[1] - q.box[1] - WASH) < 0.6), `${w}: one row height, and the whole row is the target`);
     got.rows.forEach((q, i) => {
       const r = rows[i], cell = Object.fromEntries(q.cells.map((c) => [c[0], c[1]]));
@@ -204,6 +218,17 @@ async function judgePage(o = {}) {
     }
   }
   {
+    let arrive;
+    const named = [["SYT100", "Applied Harbor Instruments"], ["SYT101", "Orla Harbor Lights"]].map(([t2, name]) => ({ t: t2, name, px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 })), { page, context } = await mount({ ...o, w: 980, rows: named, calm: true, late: new Promise((go) => { arrive = go; }) });
+    const say = () => page.evaluate(() => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|")), before = await say();
+    arrive();
+    await page.waitForFunction(() => document.fonts.check('13px "Late"') && [...document.fonts].some((f) => f.status === "loaded"), null, { timeout: 5000 }).catch(() => null);
+    await page.waitForTimeout(200);
+    const after = await say(), whole = await page.evaluate(() => [...document.querySelectorAll(".lx-tf")].every((e) => e.scrollWidth <= e.clientWidth + 1));
+    t(before !== after && before === "Applied Harbor|Orla Harbor" && after === "Applied Harbor|Orla Harbor Lights" && whole, "a name cut in the first letters is measured again in the page's own: " + before + ", then " + after);
+    await context.close();
+  }
+  {
     const evil = [{ t: "SYT100", name: "<img src=x onerror=window.evil=1>", px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 }], { page, context } = await mount({ ...o, w: 900, rows: evil, calm: true });
     t((await page.evaluate(() => !window.evil && document.querySelector(".lx-tf").textContent.startsWith("<img") && !document.querySelector(".lx-tb img"))), "a name is text, never markup");
     t((await page.evaluate(() => { const c = document.querySelector('[data-k="px"]'); c.dataset.chg = "a"; return getComputedStyle(c).animationName; })) === "none", "nothing moves when the reader asked for stillness");
@@ -240,7 +265,10 @@ async function judgePage(o = {}) {
 
 const PURE = [
   ["columns dropped from the front", [["(cols[a].p || 0) - (cols[b].p || 0) || a - b", "(cols[b].p || 0) - (cols[a].p || 0) || a - b"]]],
-  ["the gap forgotten", [["const need = (cols[i].min || 0) + gap;", "const need = (cols[i].min || 0);"]]],
+  ["the gap forgotten", [["const need = least(cols[i]) + gap;", "const need = least(cols[i]);"]]],
+  ["the least width forgotten", [["least = (c) => c.lo || c.min || 0", "least = (c) => c.min || 0"]]],
+  ["a column squeezed past its least width", [["Math.min(1, over / give)", "1.4 * over / give"]]],
+  ["a track that keeps its old width", [["w: c.w ? c.w.replace(c.min + \"px\", min + \"px\") : c.w", "w: c.w"]]],
   ["one row too many", [["Math.floor((height - head + 1) / row)", "Math.ceil((height - head + 1) / row)"]]],
   ["an absent figure sorted as zero", [["if (x || y) return x && y ? a[2] - b[2] : x ? 1 : -1;", ""]]],
   ["an absent figure first when the column turns", [["x ? 1 : -1;", "(x ? 1 : -1) * up;"]]],
@@ -264,6 +292,7 @@ const PAGE = [
   ["a name cut where its plain form fits", [["for (const n of over(long)) n.textContent = plainName(n.lxF);", ""]]],
   ["the plain form kept where there is room", [["for (const n of over(long)) n.textContent = plainName(n.lxF);", "for (const n of long) n.textContent = plainName(n.lxF);"]]],
   ["a name cut inside a word", [["for (let pass = 0; pass < 5 && open.length; pass++) {", "for (let pass = 0; pass < 0; pass++) {"]]],
+  ["names left as the first letters cut them", [['document.fonts.addEventListener("loadingdone", lettered, { once: true })', "void 0"], ['if (document.fonts.status === "loading") document.fonts.ready.then(lettered);', 'if (false) void 0;']]],
   ["columns that never adapt", [["const key = next.map((c) => c.k + \":\" + (c.w || c.min) + \":\" + (c.t || \"\")).join(\"|\")", "const key = \"one\""]]],
   ["rows that move under the pointer", [["(over || Boolean(body.querySelector(\":focus-visible\")))", "false"]]],
   ["rows that jump to their new place", [["if (from) glide(list, from, H);", ""]]],

@@ -128,7 +128,7 @@
       const n = byId(hot || sel);
       meta.toggleAttribute("data-rest", !n);
       const parts = (...list) => meta.replaceChildren(...list.filter(Boolean).map((t) => h("span", null, t + " ")));
-      if (!n) { parts(money(M.total) + " sided", "of " + money(M.flagged) + " flagged", S.cut && "\u00b7 " + S.rows.length + " largest windows"); return; }
+      if (!n) { parts(money(M.total) + " sided", "of " + money(M.flagged) + " flagged", S.cut && meta.parentNode.clientWidth > 300 && "\u00b7 " + S.rows.length + " largest windows"); return; }
       const flow = M.edges[n.layer ? n.layer - 1 : 0].filter((e) => (n.layer ? e.b : e.a) === n.id).sort((a, b) => b.v - a.v)[0];
       const other = flow ? byId(n.layer ? flow.a : flow.b) : null;
       parts(nameOf(n) + " " + money(n.v), share(n.share), other && "most " + (n.layer ? "from " : "to ") + nameOf(other));

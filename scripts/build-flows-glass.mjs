@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -299,7 +299,14 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
   }
   const files = sheetOrder(root, pages);
   const read = (f) => parseRules(readFileSync(path.join(root, "assets/css", f), "utf8"), f);
-  const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL));
+  const boxes = new Map();
+  if (existsSync(path.join(root, "assets/css/flows-lux.css"))) for (const r of read("flows-lux.css")) if (!r.ctx.length && r.selectors.includes(".flows-body" + G2_FINAL)) for (const [prop, value] of r.decls) if (/^--lx-r(?:-|$)/.test(prop)) boxes.set(value, `var(${prop})`);
+  const boxed = (r) => {
+    if (!r.decls.has("border-radius") || r.ctx.some((c) => OLD_TIER.test(c))) return false;
+    const [value] = important(r.decls.get("border-radius"));
+    return boxes.has(value) || /var\(--lx-r[-)]/.test(value) || r.decls.has("corner-shape");
+  };
+  const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL)) || boxed(r);
   const parsed = files.flatMap(read), rules = parsed.filter((r) => !final(r));
   const finals = [...parsed.filter(final), ...readdirSync(path.join(root, "assets/css")).filter((f) => /^flows-lux[\w-]*\.css$/.test(f)).sort().flatMap(read)];
 
@@ -552,22 +559,27 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     if (tall) emit(t2, entry.ctx || [], [entry.selector], pillBody(tall, ""));
   }
   for (const s of ownClip) emit(x2, [], [s], "--g2-k: initial !important; --g2-f: initial !important;");
-  const layer = (f) => (f === "flows-lux.css" ? 0 : /^flows-lux[\w-]*\.css$/.test(f) ? 1 : 2);
-  for (const r of [...finals].sort((a, b) => layer(a.file) - layer(b.file))) {
-    if (!r.decls.has("border-radius") || r.ctx.some((c) => OLD_TIER.test(c))) continue;
-    const [value, bang] = important(r.decls.get("border-radius"));
-    const shape = r.decls.has("corner-shape") ? important(r.decls.get("corner-shape"))[0] : /var\(--lx-r/.test(value) ? `superellipse(${num(corner.k)})` : "round";
-    emit(t1, r.ctx, r.selectors, d1(shape, value, bang));
+  const layer = (r) => (r.file === "flows-lux.css" ? 1 : /^flows-lux[\w-]*\.css$/.test(r.file) ? 2 : r.selectors.every((s) => s.includes(G2_FINAL)) ? 3 : 0);
+  const finalShape = (r, value) => {
+    if (r.decls.has("corner-shape")) return important(r.decls.get("corner-shape"))[0];
+    const { kind } = radiusOf(value);
+    return kind === "inherit" ? value : kind === "zero" || kind === "round" ? "round" : `superellipse(${num((kind === "pill" ? capsule : corner).k)})`;
+  };
+  const last = [...finals].sort((a, b) => layer(a) - layer(b)).filter((r) => !r.ctx.some((c) => OLD_TIER.test(c)));
+  const settled = new Set();
+  for (const r of last) {
+    if (!r.decls.has("border-radius")) continue;
+    const [stated, bang] = important(r.decls.get("border-radius")), value = boxes.get(stated) || stated;
+    emit(t1, r.ctx, r.selectors, d1(finalShape(r, value), value, bang));
+    emit(t2, r.ctx, r.selectors, d2(value, "none", false, bang));
     report.restated += r.selectors.length;
+    for (const sel of r.selectors) settled.add(r.ctx.join(" ") + "\n" + sel);
   }
-  const freed = new Map();
-  for (const r of finals) {
-    if (r.ctx.some((c) => OLD_TIER.test(c))) continue;
-    if (r.decls.has("border-radius")) { const key = JSON.stringify(r.ctx); if (!freed.has(key)) freed.set(key, { ctx: r.ctx, list: new Set() }); for (const sel of r.selectors) freed.get(key).list.add(sel); }
+  report.final = settled.size;
+  for (const r of last) {
     const ring = r.decls.has("outline-offset") ? important(r.decls.get("outline-offset"))[0] : null;
-    if (ring !== null && LENGTH.test(ring)) emit(t2, r.ctx, r.selectors, `--g2-o: ${ring};`);
+    if (ring !== null && (ZERO_VALUE.test(ring) || LENGTH.test(ring))) emit(t2, r.ctx, r.selectors, `--g2-o: ${ZERO_VALUE.test(ring) ? "0px" : ring};`);
   }
-  for (const { ctx, list } of freed.values()) { emit(t2, ctx, [...list], "--g2-k: initial; --g2-f: initial;"); report.final += list.size; }
   report.unmeasured = [...missing].sort();
   report.unclipped = [...report.unclipped].sort();
   report.shapes = [...shapes.keys()];
