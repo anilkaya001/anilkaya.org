@@ -24,6 +24,7 @@
   }
 
   const meets = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const hugs = (m, b) => m.y0 < b.y1 && b.y0 < m.y1 && ((b.anchor !== "start" && m.x1 <= b.x0 && b.x0 - m.x1 < 12) || (b.anchor !== "end" && m.x0 >= b.x1 && m.x0 - b.x1 < 12));
   function placeTags(items, o) {
     const out = [], taken = (o.keep || []).slice(), marks = items.map((q) => ({ id: q.id, x0: q.x - q.r, x1: q.x + q.r, y0: q.y - q.r, y1: q.y + q.r }));
     for (const q of items) {
@@ -34,7 +35,7 @@
         { x: q.x, y: q.y - g - 1, anchor: "middle", x0: q.x - q.w / 2, x1: q.x + q.w / 2, y0: q.y - g - 12, y1: q.y - g + 2 },
         { x: q.x, y: q.y + g + 10, anchor: "middle", x0: q.x - q.w / 2, x1: q.x + q.w / 2, y0: q.y + g, y1: q.y + g + 13 },
       ].filter((b) => b.x0 >= o.x0 && b.x1 <= o.x1 && b.y0 >= o.y0 && b.y1 <= o.y1 && !taken.some((t) => meets(t, b)))
-        .map((b) => ({ ...b, over: marks.filter((m) => m.id !== q.id && meets(m, b)).length }))
+        .map((b) => ({ ...b, over: marks.filter((m) => m.id !== q.id && (meets(m, b) || hugs(m, b))).length }))
         .sort((a, b) => a.over - b.over);
       if (!spots.length || spots[0].over > (o.over === undefined ? 1 : o.over)) continue;
       out.push({ id: q.id, ...spots[0] });
