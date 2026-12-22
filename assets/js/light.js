@@ -74,14 +74,14 @@
   }
 
   const pdf = (x) => Math.exp(-0.5 * x * x) / Math.sqrt(TAU);
-  function cdf(x) {
-    if (x < 0) return 1 - cdf(-x);
-    if (x > 38) return 1;
-    if (x < 4) { let t = x, s = x; for (let k = 3; t > 1e-18 * s; k += 2) { t *= x * x / k; s += t; } return 0.5 + pdf(x) * s; }
+  function tail(x) {
+    if (x < 0) return 1 - tail(-x);
+    if (x < 3) { let t = x, s = x; for (let k = 3; t > 1e-18 * s; k += 2) { t *= x * x / k; s += t; } return 0.5 - pdf(x) * s; }
     let c = x;
-    for (let k = 90; k > 0; k--) c = x + k / c;
-    return 1 - pdf(x) / c;
+    for (let k = 160; k > 0; k--) c = x + k / c;
+    return pdf(x) / c;
   }
+  const cdf = (x) => (x < 0 ? tail(-x) : 1 - tail(x));
   function tIn(t, df) {
     const u = Math.atan(Math.abs(t) / Math.sqrt(df)), c = Math.cos(u), s = Math.sin(u), odd = df % 2;
     let term = odd ? c : 1, sum = df === 1 ? 0 : term;
@@ -101,7 +101,7 @@
     if (k % 2 === 0) { term = 1; sum = 1; for (let j = 1; j < k / 2; j++) { term *= h / j; sum += term; } return Math.exp(-h) * sum; }
     term = Math.sqrt(h) / (Math.sqrt(Math.PI) / 2); sum = k > 1 ? term : 0;
     for (let j = 1; j < (k - 1) / 2; j++) { term *= h / (j + 0.5); sum += term; }
-    return 2 * (1 - cdf(Math.sqrt(x))) + Math.exp(-h) * sum;
+    return 2 * tail(Math.sqrt(x)) + Math.exp(-h) * sum;
   }
 
   const width = (v) => { const s = sorted(v), q = (quantile(s, 0.75, true) - quantile(s, 0.25, true)) / 1.34, d = sd(v); return 0.9 * (q > 0 ? Math.min(q, d) : d) * v.length ** -0.2; };
@@ -378,7 +378,7 @@
     return s;
   }
 
-  const MATH = Object.freeze({ mean, variance, sd, sorted, quantile, line, solve, fit, pdf, cdf, tIn, tOut, chi2, width, density, pile, smooth });
+  const MATH = Object.freeze({ mean, variance, sd, sorted, quantile, line, solve, fit, pdf, cdf, tail, tIn, tOut, chi2, width, density, pile, smooth });
   const KIT = Object.freeze({ TONES, TONE, clamp, mix, ease, along, scatter, rng, math: MATH, eye, fixed, signed, pct });
 
   const IDEAS = Object.freeze([["foundations", "statistical-foundations-simulation-asymptotics", "Foundations"], ["ols", "ordinary-least-squares", "Ordinary least squares"], ["iv2sls", "instrumental-variables-2sls", "Instrumental variables"], ["did", "difference-in-differences", "Difference in differences"], ["panel", "panel-fixed-random-effects", "Panel data"], ["logit", "logit-probit", "Logit and probit"], ["gmm", "generalized-method-of-moments", "Method of moments"], ["mle", "maximum-likelihood-numerical-econometrics", "Maximum likelihood"], ["forecast", "univariate-time-series-forecasting", "Forecasting"], ["var", "vector-autoregression", "Vector autoregression"], ["coint", "cointegration-vecm-state-space", "Cointegration"], ["financial", "financial-econometrics-risk-factor-models", "Financial econometrics"]].map(([id, slug, title]) => Object.freeze({ id, slug, title, href: "/lab/" + slug + "/" })));
@@ -847,7 +847,8 @@ void main() {
   }
 
   const said = (v) => (v && typeof v === "object" ? v : { text: v === null || v === undefined ? "" : String(v), tone: "" });
-  const lineOf = (pic, s) => ({ kind: typeof pic.kind === "function" ? pic.kind(s) : pic.kind || "", figure: said(pic.figure ? pic.figure(s) : ""), say: pic.say ? pic.say(s) : "", note: typeof pic.note === "function" ? pic.note(s) : pic.note || "" });
+  const told = (v, s) => (typeof v === "function" ? v(s) : v || "");
+  const lineOf = (pic, s) => ({ kind: told(pic.kind, s), figure: said(told(pic.figure, s)), say: told(pic.say, s), note: told(pic.note, s) });
 
   const icon = { pause: "M6 4.2v9.6M12 4.2v9.6", play: "M6 4l8 5-8 5z", close: "M4.5 4.5l9 9M13.5 4.5l-9 9", text: "M3.5 5h11M3.5 9h11M3.5 13h7" };
   const HOLD_MS = 220, SWIPE = 72, SLIP = 10, GO_ON = "Tap to go on";
@@ -933,7 +934,8 @@ void main() {
     S.i = n; S.pic = pic; S.ms = 0; S.said = false; S.grab = false; S.stay = false;
     S.el.last.hidden = !last; S.el.words.hidden = last;
     if (!last) {
-      const fin = S.run.finish(n, S.box || Object.assign(placed(), {}), null), l = speak(pic, fin.s);
+      const fin = S.run.finish(n, S.box || placed(), null), l = speak(pic, fin.s);
+      S.el.words.dataset.long = l.figure.text.length > 10 ? "1" : "0";
       S.el.words.dataset.on = "0"; S.el.words.dataset.said = "0";
       void S.el.words.offsetWidth;
       S.el.words.dataset.on = "1";
