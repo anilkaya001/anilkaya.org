@@ -164,7 +164,8 @@
       p.as("turned", { from: null });
       across(p, f, s.q.mx, s.q.my, s.b, { tone: "ice", w, core: 2 * turn, glow: 1.1 * turn, heat: 0.75 });
       crowd(p, s, f, l, 1, { lit: true });
-      p.label("slope", e[0] - 4, e[1] + (s.b < 0 ? 14 : -14), "slope " + signed(s.b, 2), { align: "r", up: s.b >= 0, hot: true, tone: turn > 0.5 ? "ice" : "amber" });
+      const lean = Math.max(0, s.b) * (f.Y(0) - f.Y(1)) / (f.X(1) - f.X(0)), room = box.W >= 2000 ? 34 : 26, aside = s.b < 0 ? 4 : clamp(room / Math.max(lean, 0.01), 16, 64);
+      p.label("slope", e[0] - aside, s.b < 0 ? e[1] + 14 : Math.min(e[1], e[1] + aside * lean - room), "slope " + signed(s.b, 2), { align: "r", hot: true, tone: turn > 0.5 ? "ice" : "amber" });
     },
     touch: {
       key: "pull", min: 0, max: 1, step: 0.05, back: true, label: "Share of each firm\u2019s average taken away", hint: "Take our firm: push it out, pull it in",
