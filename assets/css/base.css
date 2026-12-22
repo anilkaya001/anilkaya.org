@@ -59,6 +59,7 @@
 }
 
 :root {
+  --eps: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' d='M15.67 4.9C14.69 4.15 13.65 3.46 12.46 3.15 11.23 2.83 9.89 3.01 9.02 3.92 8.13 4.83 8.03 6.23 8.68 7.32 9.32 8.39 10.48 8.97 11.69 9.29 12.93 9.61 14.59 9.84 14.53 11.12 14.48 12.39 12.83 12.56 11.6 12.87 10.39 13.17 9.24 13.69 8.4 14.6 7.55 15.52 7.13 16.78 7.39 18 7.65 19.23 8.55 20.2 9.72 20.67 10.87 21.13 12.15 21.07 13.35 20.74 14.53 20.41 15.63 19.84 16.69 19.21'/%3E%3C/svg%3E");
   color-scheme: dark;
 
   --gold-mystic:  #af983f;
@@ -99,7 +100,7 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --ground-base: #07090e;
-  --ground-sky: url("/assets/img/atmosphere.svg?v=545") center / cover no-repeat;
+  --ground-sky: url("/assets/img/atmosphere.svg?v=547") center / cover no-repeat;
   --aur-1: rgba(64, 120, 255, 0.16);
   --aur-2: rgba(150, 100, 255, 0.11);
   --aur-3: rgba(60, 200, 240, 0.07);
@@ -213,12 +214,17 @@ a:hover { color: var(--gold-celadon); text-decoration-color: currentColor; }
 
 .topbar__brand {
   justify-self: start;
-  font-weight: 700; font-size: var(--fs-mark); line-height: 1;
-  text-decoration: none;
-  padding: 0.55rem; margin: -0.55rem;
-  background: linear-gradient(140deg, var(--gold-celadon), var(--gold-harvest), var(--gold-mystic));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+  display: inline-grid; place-items: center;
+  width: 44px; height: 44px; margin: -6px -10px;
+  font-size: 0; text-decoration: none;
 }
+.topbar__brand::before {
+  content: "";
+  width: 34px; height: 34px;
+  -webkit-mask: var(--eps) center / contain no-repeat; mask: var(--eps) center / contain no-repeat;
+  background: linear-gradient(200deg, color-mix(in srgb, #fff 58%, transparent), #fff 70%);
+}
+@media (forced-colors: active) { .topbar__brand::before { forced-color-adjust: none; background: CanvasText; } }
 
 .pill {
   position: relative;

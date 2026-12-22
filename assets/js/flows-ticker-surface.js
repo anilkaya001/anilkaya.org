@@ -682,6 +682,9 @@
     };
     const onExpiry = (e) => { const d = e.detail || {}; if (d.source !== "surface" && typeof d.expiry === "string" && d.expiry !== sel && sm.rows.some((r) => r.expiry === d.expiry)) { sel = d.expiry; startRise(); paintChips(); paintSmile(); paintCanvases(); } };
     document.addEventListener("ft:expiry", onExpiry);
+    let said = null, because = {};
+    const onOdds = (e) => { said = (e.detail && e.detail.said) || null; because = (said && e.detail.because) || {}; chipsEl.setAttribute("aria-label", said && e.detail.label ? e.detail.label + ", by expiry" : "Expiry"); paintChips(); };
+    document.addEventListener("ft:odds", onOdds);
 
     const nowMs = () => performance.now();
     const rowAt = (iso) => sm.rows.findIndex((r) => r.expiry === iso);
@@ -734,8 +737,8 @@
 
     function paintChips() {
       chipsEl.replaceChildren(...sm.rows.map((r) => {
-        const b = h("button", { class: "ftsf-chip", type: "button", "aria-pressed": String(r.expiry === sel), "data-expiry": r.expiry, "data-state": r.state, title: r.dte + " days" + (r.atm !== null ? ", at the money " + F.pct(r.atm, 1) : "") },
-          h("b", null, F.day(r.expiry)), h("span", { class: "ftsf-fit" }, r.label));
+        const b = h("button", { class: "ftsf-chip", type: "button", "aria-pressed": String(r.expiry === sel), "data-expiry": r.expiry, "data-state": r.state, title: because[r.expiry] || r.dte + " days" + (r.atm !== null ? ", at the money " + F.pct(r.atm, 1) : "") },
+          h("b", null, F.day(r.expiry)), h("span", { class: "ftsf-fit" }, r.label), said ? h("i", { class: "ftsf-odds" }, said[r.expiry] || UI.DASH) : null);
         b.addEventListener("click", () => select(r.expiry, false));
         b.addEventListener("keydown", (e) => {
           const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -1547,6 +1550,7 @@
         dead = true;
         cancelAnimationFrame(M.raf);
         document.removeEventListener("ft:expiry", onExpiry);
+        document.removeEventListener("ft:odds", onOdds);
         document.removeEventListener("visibilitychange", onVis);
         if (mq && mq.removeEventListener) mq.removeEventListener("change", onMq);
         if (ro) ro.disconnect();
