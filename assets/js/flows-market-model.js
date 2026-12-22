@@ -185,7 +185,7 @@
       left: t.stand ? nth(t.stand.pct) + " percentile" : "No ledger yet", right: t.prev ? weekday(t.prev.d) + " " + usdS(t.prev.net) : null,
       inst: t.past.length >= 20 ? ["rug", { values: t.past.map((r) => r.net), v: t.net, zero: true, k: t.stand ? 0.45 + 0.55 * Math.abs(2 * t.stand.share - 1) : 0.6 }] : ["path", { values: t.market ? t.market.net : [], ref: 0 }],
       title: "Net tide", lead: "Net call premium less net put premium across the whole market, today.",
-      facts: [["Calls", usdS(t.call)], ["Puts", usdS(t.put)], ["Highest today", usdS(t.hi)], ["Lowest today", usdS(t.lo)], ["Median session", usdS(t.mid)], ["Percentile", t.stand ? nth(t.stand.pct) + " of " + t.stand.n + " sessions" : DASH]],
+      facts: [["Calls", usdS(t.call)], ["Puts", usdS(t.put)], ["Highest today", usdS(t.hi)], ["Lowest today", usdS(t.lo)], ["Median session", usdS(t.mid)], ["Percentile", t.stand ? nth(t.stand.pct) + " of " + t.stand.n + " sessions" : DASH]], notes: ["This is the feed's total, after its own filter. The Floor counts every print with a stated side."],
     });
 
     const c = capTide(D);
