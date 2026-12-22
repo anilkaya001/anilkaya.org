@@ -138,7 +138,7 @@
     sources(b);
     follow(b);
     nn(heard ? "spoke" : "idle");
-    bar.status((S.cards.length ? S.cards.length + (S.cards.length === 1 ? " instrument. " : " instruments. ") : "") + said.textContent);
+    bar.status((S.cards.length ? S.cards.length + (S.cards.length === 1 ? " instrument. " : " instruments. ") : "") + [...said.children].map((p) => p.textContent).join(" "));
   }
 
   function fail(text, again) {

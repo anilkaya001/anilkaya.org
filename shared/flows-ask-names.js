@@ -63,7 +63,7 @@ export function nameLook(card, { ticker: t, price: asked = null } = {}, { univer
     iv === null ? null : figure("30-day implied", iv, "pct", { rail: own === null ? null : round(own * 100, 0), note: ofYear(own) }),
     pm ? figure("Implied, " + count(pm.sessions, "session"), pm.impliedMove, "pm") : null,
     z === null ? null : figure("Move, in typical days", z, "num", { signed: true, dp: 1 }),
-    gamma === null ? null : figure("Dealer gamma per 1%", gamma, "money", { signed: true }),
+    gamma === null ? null : figure("Dealer gamma per 1%", gamma, "money", { signed: true, hue: "gamma" }),
     days === null ? null : figure("Next report", shortDay(next.d), "text", { note: count(days, "session") + (sure ? "" : ", not confirmed") }),
   ].filter(Boolean);
   const facts = [fact("name/" + t, t + " traded at " + price(q.px) + priced(q) + (q.chg === null ? "" : ", " + pct(q.chg, 2, true) + " on the day") + ".", q.live ? "strips" : "card", q.at || at, [t])];
@@ -183,7 +183,7 @@ export function gammaLook(card, { ticker: t } = {}, { strips = null } = {}) {
   const walls = levelSaid(lv);
   if (walls.length) facts.push(fact("gamma/" + t + "/levels", t + "'s gamma levels are " + listed(walls) + (q.px === null ? "" : ", with the price at " + price(q.px) + priced(q)) + ".", "card", at, [t]));
   return { facts, used: facts.length, view: envelope("gamma", t + " dealer gamma by strike", { ...stamped(card), t, sub: "Open interest, " + count(n, "nearby expiry", "nearby expiries"), open: [["GEX", t], ["HEDGE", t]],
-    figures: [book === null ? null : figure("At the price, per 1%", book, "money", { signed: true, note: "dealers " + side + " gamma" }), figure("Largest strike", strikeOf(peak[0]), "text", { note: money(peak[1], true) }), lv.flip === undefined ? null : figure("Gamma flip", price(lv.flip), "text", { note: q.px === null ? null : pct(lv.flip / q.px - 1, 1, true) + " from the price" })].filter(Boolean),
+    figures: [book === null ? null : figure("At the price, per 1%", book, "money", { signed: true, hue: "gamma", note: "dealers " + side + " gamma" }), figure("Largest strike", strikeOf(peak[0]), "text", { note: money(peak[1], true) }), lv.flip === undefined ? null : figure("Gamma flip", price(lv.flip), "text", { note: q.px === null ? null : pct(lv.flip / q.px - 1, 1, true) + " from the price" })].filter(Boolean),
     rows, front: used.length > 1 ? str(days[front]) : null, spot: round(q.px ?? spotOf(card), 4), levels: lv, note: "On the feed's convention: dealers long calls, short puts.",
     line: (side === null ? "Dealer gamma in " + t + " peaks" : "Dealers are " + side + " gamma in " + t + "; it peaks") + " at " + strikeOf(peak[0]) + (lv.flip === undefined ? "." : ", flipping at " + price(lv.flip) + ".") }) };
 }

@@ -103,7 +103,8 @@
       for (const r of refs) if (!r.off) { lo = Math.min(lo, r.v); hi = Math.max(hi, r.v); }
       const pad = (hi - lo) * 0.06, y = C.lin(Math.max(0, lo - pad), hi + pad, H - bot, top), band = (a, b) => C.monoPath(T.map((t) => [x(t.d), y(t[a])])) + "L" + C.monoPath([...T].reverse().map((t) => [x(t.d), y(t[b])])).slice(1) + "Z";
       const svg = C.svgRoot(el, w, H, animate, v.t + " implied volatility by days to expiry against its own year");
-      for (const q of C.niceTicks(lo, hi, 3)) if (y(q) > top + 16 && y(q) < H - bot - 6) { line(svg, 0, y(q), w - right, y(q), "hair"); text(svg, w - right, y(q) - 4, F.pct(q, 0), "tx-3", { "text-anchor": "end" }); }
+      const ticks = C.niceTicks(lo, hi, 3).filter((q) => y(q) > top + 16 && y(q) < H - bot - 6), free = (t) => (q) => [t.iv, t.md, ...refs.filter((r) => !r.off).map((r) => r.v)].every((o) => num(o) === null || Math.abs(y(o) - y(q) + 8) > 9), ends = free(T[T.length - 1]), left = !ticks.every(ends) && ticks.every(free(T[0]));
+      for (const q of ticks) { line(svg, 0, y(q), w - right, y(q), "hair"); if (left || ends(q)) text(svg, left ? 0 : w - right, y(q) - 4, F.pct(q, 0), "tx-3", { "text-anchor": left ? "start" : "end" }); }
       line(svg, 0, H - bot, w - right, H - bot, "base");
       if (T.every((t) => num(t.lo) !== null && num(t.hi) !== null)) s("path", { d: band("hi", "lo"), fill: ink("--label-1"), "fill-opacity": 0.05 }, svg);
       if (T.every((t) => num(t.q1) !== null && num(t.q3) !== null)) s("path", { d: band("q3", "q1"), fill: ink("--label-1"), "fill-opacity": 0.09 }, svg);
@@ -195,7 +196,7 @@
       if (v.asked && K !== null) { line(svg, x(K), top - 4, x(K), H - bot, null, { stroke: ink("--label-1"), "stroke-width": 1.4 }); tags.push({ x: x(K), text: F.strike(K) + " asked", cls: "tx-1 tx-b" }); }
       tags.sort((a, b) => (a.cls ? -1 : 1) - (b.cls ? -1 : 1));
       const put = [];
-      for (const t of tags) { const half = wide(t.text) / 2 + 3, cx = clamp(t.x, half, w - half), row = put.some((q) => Math.abs(q.cx - cx) < q.half + half) ? 1 : 0; put.push({ cx, half }); text(svg, cx, 9 + row * 12, t.text, t.cls || null, { "text-anchor": "middle" }); }
+      for (const t of tags) { const half = wide(t.text) / 2 + 3, met = put.find((q) => Math.abs(q.cx - t.x) < q.half + half), cx = clamp(!met ? t.x : t.x < met.x ? Math.min(t.x, met.x - half) : Math.max(t.x, met.x + half), half, w - half); put.push({ x: t.x, cx, half }); text(svg, cx, met ? 21 : 9, t.text, t.cls || null, { "text-anchor": "middle" }); }
       xLabels(svg, C.niceTicks(S[0][0], S[S.length - 1][0], w < 420 ? 4 : 7).map((k) => ({ x: x(k), text: F.strike(k) })), H - 5, 0, w);
       C.scrub(el, svg, { xs: S.map((p) => x(p[0])), top, bottom: H - bot, label: "Probability by price for " + v.t, onMove: (i) => { const p = below ? 1 - S[i][1] : S[i][1], m = M[i] ? (below ? 1 - M[i][1] : M[i][1]) : null; return { parts: [C.part((below ? "below " : "at or above ") + F.px(S[i][0], 1), "k"), h("b", null, F.pct(p, p < 0.1 || p > 0.9 ? 1 : 0)), m === null ? null : C.part("model " + F.pct(m, m < 0.1 || m > 0.9 ? 1 : 0), "k")], dots: [{ x: x(S[i][0]), y: y(D[i][1]), color: "--s-blue" }] }; } });
     };
@@ -363,7 +364,7 @@
   const BODY = { moves: movesBody, screen: screenBody, reports: reportsBody, events: eventsBody, partners: partnersBody, ledger: ledgerBody, compare: compareBody };
   const KINDS = Object.freeze([...Object.keys(DRAW), ...Object.keys(BODY)]);
 
-  const figures = (v) => list(v.figures).map((f) => h("div", null, h("dt", null, f.label), h("dd", null, h("b", { "data-tone": f.signed && (f.unit === "pct" || f.unit === "money" || f.unit === "num") ? tone(num(f.value) ?? 0) : null }, say(f.unit, f.value, f)), num(f.rail) === null ? null : h("i", { class: "qb-rail", "aria-hidden": "true" }, h("i", { style: { left: clamp(f.rail, 0, 100) + "%" } })), f.note ? h("small", null, f.note) : null)));
+  const figures = (v) => list(v.figures).map((f) => h("div", null, h("dt", null, f.label), h("dd", null, h("b", { "data-tone": f.hue === "gamma" ? { up: "long", down: "short" }[tone(num(f.value) ?? 0)] : f.signed && (f.unit === "pct" || f.unit === "money" || f.unit === "num") ? tone(num(f.value) ?? 0) : null }, say(f.unit, f.value, f)), num(f.rail) === null ? null : h("i", { class: "qb-rail", "aria-hidden": "true" }, h("i", { style: { left: clamp(f.rail, 0, 100) + "%" } })), f.note ? h("small", null, f.note) : null)));
 
   function tableOf(v) {
     const t = TABLE[v.kind](v);

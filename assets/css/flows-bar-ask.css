@@ -225,8 +225,7 @@
   .qb-v[data-fit] .qb-vb { contain: none; min-height: 0; }
   .qb-vh { align-items: flex-start; }
   .qb-vh > div { padding-top: 2px; }
-  .qb-vh :is(h3, p) { white-space: normal; }
-  .qb-vh h3 { text-wrap: balance; }
+  .qb-vh :is(h3, p) { white-space: normal; text-wrap: balance; }
   .qb-vh:has(> .ui-logo ~ .ui-logo ~ .ui-logo) > .ui-logo { display: none; }
   .qb-flip, .qb-open { margin-top: -6px; }
   .qb-vf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-5); }

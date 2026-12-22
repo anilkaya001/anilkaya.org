@@ -93,7 +93,7 @@ export const browserFor = () => launch({ args: ["--host-resolver-rules=MAP " + H
 export async function open(browser, S, { path: at = "/flows/long/", width = 1440, height = 900, touch = width < 768, context = {}, wait = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch, reducedMotion: "reduce", ...context }), page = await ctx.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(S.wait || 20000);
   await page.goto(S.url(at), { waitUntil: "domcontentloaded" });
   if (wait) await page.waitForFunction(() => window.FlowsUI && window.FlowsUI.shell && document.readyState === "complete");
   return { ctx, page, errors, close: () => ctx.close() };

@@ -687,13 +687,13 @@ try {
     ok(await page.evaluate(() => !!document.getElementById("fxSearch")), "but the bar's opener is there, in the toolbar, on every width");
     await page.click("#fxSearch");
     await page.waitForSelector('#fxPalL [data-sec="subject"] [role="option"]', { timeout: 15000 });
-    const mine = await page.evaluate(() => [...document.querySelectorAll('#fxPalL [data-sec="subject"] [role="option"]')].map((o) => [o.querySelector("kbd").textContent, o.querySelector("a").getAttribute("href")]));
+    const mine = await page.evaluate(() => [...document.querySelectorAll('#fxPalL [data-sec="subject"] [role="option"]')].map((o) => [o.querySelector("kbd").textContent, o.getAttribute("href")]));
     ok(mine.length >= 12 && mine.every(([code, href]) => /^[A-Z0-9]{2,6}$/.test(code) && href.includes(encodeURIComponent(card.ticker))), `T10: ON A NAME'S PAGE THE BAR OPENS ON ITS FUNCTIONS, each addressed to it (${mine.map((r) => r[0]).join(" ")})`);
     ok(new Set(mine.map((r) => r[0])).size === mine.length, "no function twice");
     await page.waitForFunction(() => /close|Live/.test((document.getElementById("fxPalF") || {}).textContent || ""), null, { timeout: 8000 });
     eq(page._requested.filter(reads).length, 1, "opening it reads the prices, once");
     await page.keyboard.type("gld");
-    const first = await page.waitForFunction(() => { const r = document.querySelector('#fxPalL [aria-selected="true"]'); return r && /GLD/.test(r.textContent) && /240\.50/.test(r.textContent) ? [r.querySelector("a").getAttribute("href"), r.textContent] : null; }, null, { timeout: 8000 }).then((h) => h.jsonValue());
+    const first = await page.waitForFunction(() => { const r = document.querySelector('#fxPalL [aria-selected="true"]'); return r && /GLD/.test(r.textContent) && /240\.50/.test(r.textContent) ? [r.getAttribute("href"), r.textContent] : null; }, null, { timeout: 8000 }).then((h) => h.jsonValue());
     ok(first[0] === "/flows/ticker/?t=GLD" && /240\.50/.test(first[1]) && first[1].includes("\u22120.45%"), `T10: a typed name is one keystroke away with its price and its move (${JSON.stringify(first)})`);
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);

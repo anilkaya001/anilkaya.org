@@ -1868,7 +1868,8 @@ a.ui-row:hover { background: var(--fill-4); }
 .ui-pal-list { flex: 1; min-height: 0; max-height: 50vh; margin: 0; padding: 6px; overflow: auto; list-style: none; }
 .ui-pal-list:empty::before { content: ""; display: block; height: 252px; margin: var(--sp-4); background: repeating-linear-gradient(var(--fill-4) 0 28px, transparent 28px 40px); -webkit-mask: linear-gradient(var(--mask-on), transparent); mask: linear-gradient(var(--mask-on), transparent); }
 .flows-body dialog.ui-pal.qb { width: min(1040px, calc(100vw - 48px)); height: min(700px, 82dvh); max-height: none; margin: max(24px, 8vh) auto auto; }
-.qb-in { flex: none; min-height: 60px; padding: 0 var(--sp-3) 0 var(--sp-6); }
+.qb-in { flex: none; padding: 0 var(--sp-3) 0 var(--sp-6); }
+.qb-in input { min-height: 60px; }
 .qb-b { display: flex; flex: 1 1 auto; min-height: 0; }
 @media (min-width: 2000px) and (min-height: 1100px) { .flows-body dialog.ui-pal.qb { width: 1120px; height: 780px; } }
 @media (max-width: 767.98px) {

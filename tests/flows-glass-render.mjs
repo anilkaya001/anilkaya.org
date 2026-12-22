@@ -370,7 +370,7 @@ let engineBends = null;
 const paletteMarks = async (page) => {
   await applyMode(page, "forced");
   await page.keyboard.press("Control+k");
-  await page.waitForSelector(".ui-pal-opt");
+  await page.waitForSelector('#fxPalL [role="option"]');
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   return page.evaluate(() => {
@@ -379,7 +379,7 @@ const paletteMarks = async (page) => {
     document.body.append(probe);
     const highlight = getComputedStyle(probe).color;
     probe.remove();
-    const rows = [...document.querySelectorAll(".ui-pal-opt")].map((n) => { const c = getComputedStyle(n); return { sel: n.getAttribute("aria-selected") === "true", style: c.outlineStyle, width: c.outlineWidth, color: c.outlineColor }; });
+    const rows = [...document.querySelectorAll('#fxPalL [role="option"]')].map((n) => { const c = getComputedStyle(n); return { sel: n.getAttribute("aria-selected") === "true", style: c.outlineStyle, width: c.outlineWidth, color: c.outlineColor }; });
     return { highlight, rows, active: document.activeElement && document.activeElement.id };
   });
 };
@@ -428,7 +428,7 @@ const paletteOk = (r) => r.rows.length >= 3 && r.rows.filter((x) => x.sel).lengt
     } finally { await context.close(); }
   });
   await trial("the active search row marked by a fill alone in forced colours", async () => {
-    const { context, page } = await open("long", L, { patch: { "/assets/css/flows-bar.css": [['  .qb .qb-row[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }\n', ""]] } });
+    const { context, page } = await open("long", L, { patch: { "/assets/css/flows-bar.css": [['  .qb-row[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }\n', ""]] } });
     try { assert.ok(paletteOk(await paletteMarks(page)), "the active row carries its outline"); } finally { await context.close(); }
   });
   const lensM = lensMutants(PAGES.lensMap);

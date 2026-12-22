@@ -1,0 +1,1 @@
+{"name": "flows-bar-render-a", "class": "N", "group": "shard", "timing": false, "medianS": 36, "timeoutS": 300, "shard": 2, "command": "node flows-bar-render.mjs --part=1/6", "files": ["flows-bar-render.mjs"], "covers": ["assets/css/*.css","assets/fonts/*.woff2","assets/js/*.js","shared/flows-*.js"]}
