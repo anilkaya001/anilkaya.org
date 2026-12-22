@@ -30,7 +30,7 @@
     text: (k, i) => cached(texts, k, i, whole),
     said: (k, v) => K.printValue(v, k),
     pair: (k, a, b) => { const { per } = K.measureOf(k); return a === b ? K.printValue(a / per, k) : K.printRange(k, a / per, b / per); },
-    tick: (k, c) => K.printValue(c / K.measureOf(k).per, k).replace(/ (?:pts|bp|sessions?|days?|typical days?)$/, ""),
+    tick: (k, c) => K.printValue(c / K.measureOf(k).per, k).replace(/ (?:pts|bp|sessions?|days?|typical days?|usual days?)$/, ""),
     place: (pc) => `above ${Math.min(99, Math.round(pc))}% of names`,
     about: (m) => [m.def, m.note].filter(Boolean).join(" "),
     waitingFor: (k) => K.measureOf(k).late && ["idle", "loading"].includes(extras.state),
@@ -69,7 +69,7 @@
     if (kind === "bp") return F.signed(v, dp) + " bp";
     if (kind === "advx") return F.signed(v, dp) + "\u00d7";
     if (kind === "x" || kind === "rx") return F.px(v, dp) + "\u00d7";
-    if (kind === "tday") return signed ? F.signed(v, dp) : F.px(v, dp);
+    if (kind === "tday" || kind === "uday") return signed ? F.signed(v, dp) : F.px(v, dp);
     return F.int(v);
   }
   const gone = () => (state.on === "live" && live ? live.gone : 0);

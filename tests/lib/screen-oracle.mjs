@@ -6,7 +6,7 @@ const DEFINED = Object.freeze({
   dIv1d: ["dIv1d", 100, 1], dIv1w: ["dIv1w", 100, 1], dIv1m: ["dIv1m", 100, 1], ts: ["ts", 100, 1], fs: ["fs", 100, 1], im5: ["im5", 100, 1], im30: ["im30", 100, 1],
   tilt: ["tilt", 100, 0], secDiv: ["secDiv", 100, 0], dDelta: ["dDelta", 100, 2], dGamma: ["dGamma", 10000, 2], dVega: ["dVega", 10000, 2], gexAdv: ["gexAdv", 100, 2], dex: ["dex", 1, 2],
   vanna: ["vanna", 100, 2], ed: ["ed", 1, 0], rd: ["rd", 1, 0], erq: ["erq", 1, 2], si: ["si", 100, 2], ins3m: ["ins3m", 10000, 2],
-  ivr: ["ivr", 1, 0], skew: ["skew", 100, 1], vov: ["vov", 100, 0], spr: ["spr", 100, 1], ovr: ["ovr", 1, 2], oi: ["oi", 1, -2],
+  ivr: ["ivr", 1, 0], skew: ["skew", 100, 1], vov: ["vov", 100, 0], spr: ["spr", 100, 1], ovr: ["ovr", 1, 2], oi: ["oi", 1, -2], own: ["own", 1, 2],
 });
 
 const nearest = (x, dp) => { const s = Math.abs(x) * 10 ** dp, f = Math.floor(s), r = s - f >= 0.5 ? f + 1 : f; return x < 0 ? -r : r; };

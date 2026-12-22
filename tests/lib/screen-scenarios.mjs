@@ -29,7 +29,7 @@ function big(v) {
   const scale = 10n ** BigInt(dp), n = upHalf(BigInt(Math.round(v)) * scale, BigInt(at[0])), s = String(n).padStart(dp + 1, "0");
   return (dp ? s.slice(0, -dp) + "." + s.slice(-dp) : s) + at[1];
 }
-const TAIL = { usd: "", cap: "", cash: "", count: "", pct: "%", vol: "%", adv: "%", pts: " pts", tpts: " pts", bp: " bp", advx: "\u00d7", x: "\u00d7", rx: "\u00d7", pctl: "", idx: "", sess: "", days: "", tday: "" };
+const TAIL = { usd: "", cap: "", cash: "", count: "", pct: "%", vol: "%", adv: "%", pts: " pts", tpts: " pts", bp: " bp", advx: "\u00d7", x: "\u00d7", rx: "\u00d7", pctl: "", idx: "", sess: "", days: "", tday: "", uday: "" };
 export function said(k, cell) {
   if (cell === null) return DASH;
   const m = measureOf(k), twice = BigInt(Math.round(Math.abs(cell) * 2)), sign = cell < 0 ? MINUS : m.signed && cell > 0 ? "+" : "";
