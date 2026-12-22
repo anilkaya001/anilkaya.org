@@ -160,11 +160,21 @@
     if (!keep || !S.moved) list.scrollTop = 0;
     paintSel(!keep || !S.moved);
     paintFoot();
+    live();
     S.cost = performance.now() - t0;
     if (!keep) status.textContent = got.opening ? "" : S.rows.length === 1 ? "Enter asks the Neuron." : S.rows.length + " results.";
   }
 
   const again = () => { if (dlg.open && S.mode === "find") render(true); };
+
+  let rowed = false;
+  const reader = () => { rowed = true; return UI.defer("bar-read", { when: "now", el: body, label: "The reading" }).then(() => window.FlowsUI.barRow || null); };
+  function live() {
+    const asks = S.mode === "find" && !S.opening && (S.question || Boolean(S.rows[S.sel]) && S.rows[S.sel].kind === "ask") && input.value.trim().length > 2, R = window.FlowsUI.barRow;
+    if (!R) { if (asks && !rowed) reader().then(live); return; }
+    if (S.mode !== "find") return;
+    if (asks) R.paint(R.read(input.value), { live: true }); else R.clear();
+  }
 
   function paintFoot() {
     const live = S.live, close = S.session ? F.day(S.session) + " close" : "", stamp = live && live.at ? "Live " + F.time(live.at) + (close ? ", grey at the " + close : "") : close ? "Prices at the " + close : S.reads ? "Prices loading" : "Prices unavailable";
@@ -202,7 +212,7 @@
 
   const codePane = (r) => [h("header", { class: "qb-ph" }, tile(r.glyph), h("div", null, h("b", null, r.title), h("span", null, r.needs ? "Type a name after it" : "Opens at once"))), h("p", { class: "qb-says" }, r.says || ""), h("p", { class: "qb-kc" }, kbd(r.code), h("span", null, "opens it from anywhere"))];
   const askPane = () => [h("header", { class: "qb-ph" }, h("span", { class: "nn-app is-lg", "aria-hidden": "true" }, glyph("neuron")), h("div", null, h("b", null, "The Neuron"), h("span", null, "Answers with instruments"))),
-    h("p", { class: "qb-says" }, "It reads up to three things from the site\u2019s own data and draws them."), h("p", { class: "qb-says" }, "Every figure is printed by the site. The Neuron adds a sentence.")];
+    h("p", { class: "qb-says" }, "It shows how it read the question, and draws what the site stores."), h("p", { class: "qb-says" }, "Leave out your own positions; a model may read the question.")];
 
   function preview() {
     const r = S.rows[S.sel], on = S.mode === "find" && !S.opening && Boolean(r) && !PHONE.matches;
@@ -270,12 +280,15 @@
   const under = (e) => { const D = window.FlowsUI.define; return D ? D.under(e.clientX, e.clientY, e.target) : null; };
   const hold = (on) => document.documentElement.classList.toggle("qb-press", on);
   const typing = (n) => n instanceof Element && Boolean(n.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"));
+  const LAMP_MS = 150;
+  let wick = 0;
   const lift = () => { clearTimeout(P.timer); P.timer = 0; hold(false); };
 
   function gestures() {
-    const lamp = () => { P.alt = true; define().then((D) => { if (D && P.alt) D.light(true); }); };
+    const lamp = () => { P.alt = true; clearTimeout(wick); wick = setTimeout(() => { if (P.alt) define().then((D) => { if (D && P.alt) D.light(true); }); }, LAMP_MS); };
     document.addEventListener("keydown", (e) => {
       if (e.key === "Alt" && !P.alt) { lamp(); return; }
+      if (P.alt) { clearTimeout(wick); wick = 0; }
       if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
       const at = document.activeElement, on = at && /\d/.test(at.textContent) ? at : at && at.closest("[role=row], tr, li");
       if (!on || on === document.body || !on.closest(ASKED) || !/\d/.test(on.textContent)) return;
@@ -283,7 +296,7 @@
       e.stopPropagation();
       define().then((D) => { if (!D || !D.from(on)) UI.shell.openPalette(); });
     }, true);
-    const dark = () => { if (P.alt) { P.alt = false; if (window.FlowsUI.define) window.FlowsUI.define.light(false); } };
+    const dark = () => { clearTimeout(wick); if (P.alt) { P.alt = false; if (window.FlowsUI.define) window.FlowsUI.define.light(false); } };
     document.addEventListener("keyup", (e) => { if (e.key === "Alt") dark(); }, true);
     window.addEventListener("blur", dark);
     document.addEventListener("click", (e) => {
@@ -311,6 +324,16 @@
     if (window.matchMedia("(pointer: coarse)").matches) define();
   }
 
+  const NAMES_MS = 400;
+  let held = null;
+  function enter(e) {
+    const go = () => { held = null; run(S.rows[S.sel], e); };
+    if (S.index.n > 0 || !UI.asset || empty()) { go(); return; }
+    if (held) return;
+    const text = input.value, open = { ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey };
+    held = Promise.race([S.reads || read(), UI.asset.load(), new Promise((ok) => setTimeout(ok, NAMES_MS))]).then(() => { held = null; if (!dlg.open || S.mode !== "find" || input.value !== text) return; if (!S.moved) render(true); run(S.rows[S.sel], open); });
+  }
+  const empty = () => input.value.trim() === "";
   const columns = () => S.opening && !PHONE.matches;
 
   function sideways(dir) {
@@ -331,13 +354,14 @@
 
   function onKey(e) {
     if (e.isComposing) return;
-    const up = PHONE.matches ? 1 : -1, empty = input.value === "";
-    if (e.key === "Escape" && !empty) { e.preventDefault(); if (document.querySelector("#fxPop:popover-open")) UI.closeInfo(); else if (!returned()) dlg.close(); return; }
+    const up = PHONE.matches ? 1 : -1, blank = input.value === "";
+    if (e.key === "Escape" && window.FlowsUI.barRow && window.FlowsUI.barRow.menu()) return;
+    if (e.key === "Escape" && !blank) { e.preventDefault(); if (document.querySelector("#fxPop:popover-open")) UI.closeInfo(); else if (!returned()) dlg.close(); return; }
     if (e.key === "Enter") {
       e.preventDefault();
       if (S.mode === "answer") { if (window.FlowsUI.barAsk) window.FlowsUI.barAsk.ask(input.value.trim()); return; }
       if (e.ctrlKey || e.metaKey) { ask(input.value); return; }
-      run(S.rows[S.sel], e);
+      enter(e);
       return;
     }
     if (S.mode !== "find") return;
@@ -345,8 +369,8 @@
     else if (e.key === "ArrowUp") { e.preventDefault(); step(up); }
     else if (e.key === "PageDown") { e.preventDefault(); step(-up * 8); }
     else if (e.key === "PageUp") { e.preventDefault(); step(up * 8); }
-    else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && empty && columns()) { e.preventDefault(); sideways(e.key === "ArrowRight" ? 1 : -1); }
-    else if (e.key === "Tab" && !e.shiftKey && !empty && S.rows[S.sel] && complete(S.rows[S.sel])) e.preventDefault();
+    else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && blank && columns()) { e.preventDefault(); sideways(e.key === "ArrowRight" ? 1 : -1); }
+    else if (e.key === "Tab" && !e.shiftKey && !blank && S.rows[S.sel] && complete(S.rows[S.sel])) e.preventDefault();
   }
 
   const returned = () => S.mode === "find" && S.asked && Boolean(window.FlowsUI.barAsk) && window.FlowsUI.barAsk.back();
@@ -358,6 +382,7 @@
     input.setAttribute("aria-expanded", String(next === "find"));
     foot.hidden = next !== "find";
     if (next === "find") render(false); else { pane.hidden = true; input.removeAttribute("aria-activedescendant"); }
+    if (next === "find" && S.opening && window.FlowsUI.barRow) window.FlowsUI.barRow.clear();
   }
 
   function fit() {
@@ -406,7 +431,7 @@
     open: (text) => UI.shell.openPalette(text),
     ask: (text) => { UI.shell.openPalette(String(text || "")); ask(text); },
     close: () => dlg.close(),
-    mode, follow, status: (text) => { status.textContent = text; },
+    mode, follow, reader, status: (text) => { status.textContent = text; },
     names: () => S.index, quote: quoteOf, codes: () => S.codes, page, subject: subjectOf,
     stats: () => ({ cost: S.cost, rows: S.rows.length, sel: S.sel, mode: S.mode }),
   });

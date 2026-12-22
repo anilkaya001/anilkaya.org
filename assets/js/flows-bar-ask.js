@@ -8,17 +8,17 @@
   if (!dlg || !body || !head || !input || !decl) return;
 
   const READ_MS = 30000;
-  const S = { q: null, seq: 0, abort: null, cards: [], body: null, at: 0, first: null, done: null, state: "idle" };
+  const S = { q: null, seq: 0, abort: null, cards: [], body: null, at: 0, first: null, done: null, state: "idle", site: false, stale: false, quiet: [], row: null };
   const styled = Promise.all(String(decl.dataset.css || "").split(" ").filter(Boolean).map((href) => new Promise((ok) => {
     if (document.querySelector('link[href="' + href + '"]')) return ok();
     document.head.append(h("link", { rel: "stylesheet", href, onload: () => ok(), onerror: () => ok() }));
   })));
 
   const said = h("div", { class: "qb-sent" });
-  const by = h("p", { class: "qb-by2" });
+  const by = h("p", { class: "qb-by2" }), doors = h("div", { class: "qb-doors", hidden: true });
   const next = h("div", { class: "qb-next", hidden: true });
   const source = h("details", { class: "qb-src", hidden: true });
-  const read = h("div", { class: "qb-read nn-host", "data-nn": "idle" }, h("span", { class: "nn-app", "aria-hidden": "true" }, glyph("neuron-s")), h("div", null, said, by));
+  const read = h("div", { class: "qb-read nn-host", "data-nn": "idle" }, h("span", { class: "nn-app", "aria-hidden": "true" }, glyph("neuron-s")), h("div", null, said, by, doors));
   const grid = h("div", { class: "qb-views", tabindex: "-1" });
   const more = h("div", { class: "qb-more" }, next, source);
   const root = h("section", { class: "qb-ans", id: "fxPalA", "aria-label": "Answer", hidden: true }, read, grid, more);
@@ -76,6 +76,7 @@
   const drop = () => { for (const c of S.cards) { if (c.drawn) c.drawn.destroy(); c.el.remove(); } S.cards = []; };
 
   function add(views) {
+    if (S.stale && Array.isArray(views) && views.length) { S.stale = false; drop(); grid.replaceChildren(); delete grid.dataset.stale; }
     const held = new Set(S.cards.map((c) => c.v.id)), fresh = (Array.isArray(views) ? views : []).filter((v) => v && V.KINDS.includes(v.kind) && !held.has(v.id));
     if (!fresh.length) return;
     bare(false);
@@ -89,56 +90,65 @@
     if (S.first === null) S.first = performance.now() - S.at;
   }
 
-  const LOOKED = {
-    flagged: (c) => "flagged windows" + (c.ticker ? " on " + c.ticker : c.sector ? " in " + c.sector : ""), moves: () => "moves in typical days", screen: () => "a ranking", rank: () => "a ranking", reports: () => "the reports ahead", relations: (c) => c.ticker + "\u2019s relations",
-    neuron: () => "the Neuron\u2019s live reads", waterfall: () => "the Waterfall", events: () => "the calendar", ledger: () => "the ledger", name: (c) => c.ticker + "\u2019s price and levels", vol: (c) => c.ticker + "\u2019s volatility", smile: (c) => c.ticker + "\u2019s smile", gamma: (c) => c.ticker + "\u2019s dealer gamma", odds: (c) => c.ticker + "\u2019s probabilities", compare: (c) => (c.tickers || []).join(" and "), board: (c) => "the " + (c.side === "down" ? "Bearish" : "Bullish") + " board",
-  };
-  const together = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
-
   function sources(b) {
-    const facts = (Array.isArray(b.facts) ? b.facts : []).filter((f) => f && typeof f.say === "string"), tools = b.tools || {}, ran = (Array.isArray(tools.ran) ? tools.ran : []).filter((c) => c && LOOKED[c.name]).map((c) => LOOKED[c.name](c)), quiet = (Array.isArray(tools.silences) ? tools.silences : []).map((x) => x && x.say).filter(Boolean), spent = b.spend && UI.num(b.spend.neurons);
-    source.hidden = !facts.length || !b.matched;
+    const facts = (Array.isArray(b.facts) ? b.facts : []).filter((f) => f && typeof f.say === "string"), spoken = [...said.children].map((p) => p.textContent).join(" "), quiet = [...new Set(S.quiet)].filter((x) => !spoken.includes(x));
+    source.hidden = !facts.length && !quiet.length;
     source.replaceChildren(h("summary", null, F.int(facts.length) + (facts.length === 1 ? " fact" : " facts") + " behind it"),
-      h("div", null, ran.length ? h("p", null, "Read " + together([...new Set(ran)]) + (tools.by === "model" ? ", as the model planned." : ".")) : null, quiet.map((q) => h("p", null, q)),
-        h("ul", null, facts.map((f) => h("li", null, f.say, f.at && F.stamp(f.at) ? h("small", null, F.stamp(f.at)) : null))),
-        spent === null || spent === undefined ? null : h("p", null, "The site has spent " + F.int(spent) + " model credits today.")));
+      h("div", null, quiet.map((q) => h("p", null, q)), h("ul", null, facts.map((f) => h("li", null, f.say, f.at && F.stamp(f.at) ? h("small", null, F.stamp(f.at)) : null)))));
   }
 
-  function speak(text) {
-    const parts = String(text).match(/[^.!?]*(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*(?:\s+|$)/g) || [text], all = parts.map((x) => x.trim()).filter(Boolean);
-    said.replaceChildren(...[all[0], all.slice(1).join(" ")].filter(Boolean).map((x) => h("p", null, x)));
-  }
+  const speak = (...lines) => said.replaceChildren(...lines.filter(Boolean).map((x) => h("p", null, x)));
+  const headline = () => S.cards.map((c) => c.v.line).filter(Boolean)[0] || S.quiet[0] || "";
+  const WORDY = /[a-z]{4,}/g, SMALL = new Set("best worst good time with from that this what when will should could would have does than then them they your".split(" "));
 
-  const OWN = "The site\u2019s own words.", SPENT = "The model\u2019s budget is spent until 03:00 TRT.";
-  const UNHEARD = { allowance: SPENT, budget: SPENT, capacity: "The model has no room just now.", unreachable: "The model did not answer.", empty: "The model wrote nothing.", length: "The model ran past its limit." };
+  function ways() {
+    const row = S.row, out = [], add1 = (href, code, title) => { if (href && !out.some((x) => x.code === code)) out.push({ href, code, title }); }, codes = bar.codes();
+    if (!row) return out;
+    row.asks.forEach((q) => { const c = q.door ? codes.find((x) => x.code === q.door) : null, t = q.names[0] && q.names[0].t; if (c) add1(kit.addressOf(c, t || null), c.code, t ? c.namedTitle || c.title : c.title); });
+    if (row.asks.every((q) => q.kind === "none")) for (const w of row.clauses.flatMap((c) => c.chips.filter((x) => x.k === "unread").flatMap((x) => x.text.toLowerCase().match(WORDY) || []))) {
+      if (SMALL.has(w)) continue;
+      for (const r of kit.rankBar(w, { index: NONE, codes, recent: [], subject: null, page: "", picked: false }).rows) if (r.kind === "code" && r.href && r.score <= 18) add1(r.href, r.code, r.title);
+    }
+    return out.slice(0, 3);
+  }
+  const NONE = kit.indexNames({ t: [], nm: [] });
 
   function voice(b) {
-    const lines = S.cards.map((c) => c.v.line).filter(Boolean).slice(0, 2), refused = Boolean(b.guard) && b.guard.ok === false, model = !refused && b.llm === true && typeof b.answer === "string" ? b.answer.trim() : "", lead = typeof b.lead === "string" ? b.lead : "";
-    speak([lead, model || lines.join(" ") || (lead ? "" : b.matched ? "No instrument reads that yet; these stored readings come nearest." : "Nothing the site stores answers that.")].filter(Boolean).join(" "));
-    by.textContent = model ? "Worded by " + modelSaid(b.model) + "; figures by the site." : refused ? "The model\u2019s wording was refused. " + OWN : UNHEARD[b.llmFailure] ? OWN + " " + UNHEARD[b.llmFailure] : OWN;
-    by.title = model ? "" : typeof b.note === "string" ? b.note : "";
+    const model = b.llm === true && typeof b.answer === "string" ? b.answer.trim() : "", lead = b.stop && b.stop.say || headline(), list = ways();
+    speak(lead || (S.cards.length ? "" : "Nothing in that question matches what the site stores."), model && model !== lead ? model : "");
+    by.replaceChildren(...(model ? [h("span", { title: b.model ? String(b.model).split("/").pop() : null }, "Second sentence by the Neuron")] : []));
+    doors.hidden = !list.length && !(b.stop && b.stop.fund);
+    doors.replaceChildren(...(b.stop && b.stop.fund ? [h("button", { type: "button", onclick: () => instead(b.stop) }, "Ask in " + b.stop.fund + " dollars")] : []), ...list.map((x) => h("a", { href: x.href }, h("span", null, x.title), h("span", { class: "qb-key" }, x.code))));
     return model !== "";
   }
 
-  function nearest(b) {
-    const got = b.matched ? (Array.isArray(b.facts) ? b.facts : []).filter((f) => f && typeof f.say === "string").slice(0, 6) : [];
-    return got.length ? h("ul", { class: "qb-near" }, got.map((f) => h("li", null, h("p", null, f.say), f.at && F.stamp(f.at) ? h("small", null, F.stamp(f.at)) : null))) : null;
+  function instead(stop) {
+    const q = S.row && S.row.asks.find((x) => x.names.some((n) => n.index)), text = S.row ? S.row.say.replace(new RegExp("(?:\\$)?\\b" + stop.index.replace(/[^A-Za-z0-9 ]/g, ".") + "\\b"), stop.fund) : stop.fund + " ", level = q && q.price !== undefined ? String(q.price) : "", put = text.includes(stop.fund) ? text : text.replace(/^chance \S+/, "chance " + stop.fund), at = level ? put.indexOf(level) : -1;
+    input.value = at < 0 ? put : put.slice(0, at) + put.slice(at + level.length);
+    bar.mode("find");
+    input.focus();
+    const caret = at < 0 ? input.value.length : at;
+    input.setSelectionRange(caret, caret);
   }
-
-  const modelSaid = (id) => { const w = String(id || "").split("/").pop().split("-").slice(0, 2).join(" "); return w ? w.toUpperCase() : "a model"; };
 
   function follow(b) {
     const list = kit.followUps(S.cards.map((c) => c.v), S.q);
     next.hidden = !list.length;
-    next.replaceChildren(h("p", { id: "fxPalAN" }, "Ask next"), h("ul", { "aria-labelledby": "fxPalAN" }, list.map((q) => h("li", null, h("button", { type: "button", class: "qb-nx", onclick: () => ask(q) }, h("span", null, q), glyph("next"))))));
+    next.replaceChildren(h("p", { id: "fxPalAN" }, "Ask next"), h("ul", { "aria-labelledby": "fxPalAN" }, list.map((q) => h("li", null, h("button", { type: "button", class: "qb-nx", onclick: () => ask(q, { site: true }) }, h("span", null, q), glyph("next"))))));
   }
+
+  const quietly = (b) => { for (const x of (b.silences || []).concat(b.tools && b.tools.silences || [])) if (x && x.say && !S.quiet.includes(x.say)) S.quiet.push(x.say); };
+  const rowed = (row) => { S.row = row || S.row; const R = window.FlowsUI.barRow; if (R && row) R.paint(row); };
 
   function finish(b) {
     S.body = b;
     S.done = performance.now() - S.at;
     S.state = "done";
-    add(b.views);
-    if (!S.cards.length) { bare(true); grid.dataset.n = "0"; grid.removeAttribute("data-wait"); grid.replaceChildren(...[nearest(b)].filter(Boolean)); }
+    quietly(b);
+    rowed(b.row);
+    if (Array.isArray(b.views)) add(b.views);
+    if (S.stale) { S.stale = false; drop(); delete grid.dataset.stale; }
+    if (!S.cards.length) { bare(true); grid.dataset.n = "0"; grid.removeAttribute("data-wait"); grid.replaceChildren(); }
     const heard = voice(b);
     sources(b);
     follow(b);
@@ -152,7 +162,9 @@
     grid.removeAttribute("data-wait");
     bare(!S.cards.length);
     speak(text);
-    by.replaceChildren(again ? h("button", { type: "button", class: "qb-again", onclick: () => ask(S.q, true) }, "Try again") : "");
+    if (S.stale) { S.stale = false; drop(); delete grid.dataset.stale; bare(true); }
+    doors.hidden = true;
+    by.replaceChildren(again ? h("button", { type: "button", class: "qb-again", onclick: () => ask(S.q, { again: true, site: S.site }) }, "Try again") : "");
     follow({});
     bar.status(text);
   }
@@ -177,53 +189,57 @@
     }
   }
 
-  async function ask(text, again) {
+  async function ask(text, { again = false, site = false, row = null } = {}) {
     const q = String(text || "").trim().slice(0, 400);
     if (!q) return;
     input.value = q;
-    if (q === S.q && S.state === "done" && !again && performance.now() - S.at < 60000) { show(); return; }
+    if (q === S.q && S.state === "done" && !again && performance.now() - S.at < 60000) { rowed(S.row); show(); return; }
     if (S.abort) S.abort.abort();
-    const mine = ++S.seq, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), READ_MS);
-    Object.assign(S, { q, abort: ctl, body: null, at: performance.now(), first: null, done: null, state: "asking" });
-    await styled;
+    const mine = ++S.seq, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), READ_MS), kept = site && S.cards.length > 0 && !root.hidden;
+    Object.assign(S, { q, abort: ctl, body: null, at: performance.now(), first: null, done: null, state: "asking", site, quiet: [], row });
+    const [R] = await Promise.all([window.FlowsUI.barRow || bar.reader(), styled]);
     if (mine !== S.seq) return;
-    drop();
+    if (R) { R.onchange((said2, next2) => ask(said2, { site: true, row: next2 })); if (!row) rowed(R.read(q)); }
+    S.stale = kept;
+    if (kept) grid.dataset.stale = "1";
+    else { drop(); grid.replaceChildren(); grid.dataset.n = "0"; grid.dataset.wait = "1"; speak(""); }
     bare(false);
-    grid.replaceChildren();
-    grid.dataset.n = "0";
-    grid.dataset.wait = "1";
-    speak("Reading the site\u2019s data.");
     by.replaceChildren();
-    next.hidden = source.hidden = true;
+    doors.hidden = next.hidden = source.hidden = true;
     show();
     nn("think");
-    if (matchMedia("(pointer: coarse)").matches) input.blur();
+    if (!site && matchMedia("(pointer: coarse)").matches) input.blur();
     bar.status("Reading the site\u2019s data.");
     let got = false;
     const take = (o) => {
       if (mine !== S.seq) return;
-      if (o.step === "views") { add(o.views); if (S.cards.length) speak("Writing a sentence."); }
+      if (o.step === "read") rowed(o.row);
+      else if (o.step === "views") { quietly(o); rowed(o.row); add(o.views); if (headline()) speak(headline()); }
       else if (o.step === "error") { got = true; fail(o.error && o.error.message || "The answer could not be finished.", true); }
       else { got = true; finish(o); }
     };
     try {
-      const res = await fetch("/api/flows/ask", { method: "POST", credentials: "same-origin", signal: ctl.signal, headers: { "Content-Type": "application/json", Accept: "application/x-ndjson, application/json;q=0.9" }, body: JSON.stringify({ question: q, subject: bar.subject(), ...pageContext() }) });
+      const res = await fetch("/api/flows/ask", { method: "POST", credentials: "same-origin", signal: ctl.signal, headers: { "Content-Type": "application/json", Accept: "application/x-ndjson, application/json;q=0.9" }, body: JSON.stringify({ question: q, subject: bar.subject(), ...pageContext(), ...(site ? { site: true } : {}) }) });
       if (!res.ok) { const e = await res.json().catch(() => null); if (mine === S.seq) fail(SAID[res.status] || e && e.error && e.error.message || "The question could not be sent.", res.status !== 401); return; }
       if ((res.headers.get("Content-Type") || "").includes("ndjson") && res.body) await lines(res, take); else take(await res.json());
-      if (!got && mine === S.seq) fail(S.cards.length ? "The sentence did not arrive; the instruments stand." : "The answer did not arrive.", true);
+      if (!got && mine === S.seq) short();
     } catch (e) {
-      if (mine === S.seq) fail(S.cards.length ? "The sentence did not arrive; the instruments stand." : "The answer did not arrive.", true);
+      if (mine === S.seq && S.state === "asking") short();
     } finally {
       clearTimeout(timer);
     }
   }
 
+  const short = () => { if (S.cards.length && !S.stale) finish({ facts: [], tools: { silences: [] }, llm: false }); else fail("The answer did not arrive.", true); };
+
+  dlg.addEventListener("close", () => { if (S.state !== "asking") return; S.state = S.cards.length ? "done" : "idle"; S.seq++; if (S.abort) S.abort.abort(); nn("idle"); });
+
   function grow(from) {
     const to = dlg.getBoundingClientRect(), left = from.left - to.left, top = from.top - to.top;
     if (UI.reduced() || !dlg.animate || left < 8 || !from.width) return;
     const o = { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" }, round = " round " + getComputedStyle(dlg).borderTopLeftRadius + ")";
-    dlg.animate([{ clipPath: "inset(" + [top, to.right - from.right, Math.max(0, to.bottom - from.bottom), left].map((v) => v.toFixed(1) + "px").join(" ") + round }, { clipPath: "inset(0px 0px 0px 0px" + round }], o);
-    for (const n of head.querySelectorAll(":scope > .ui-g, :scope > input")) n.animate([{ transform: "translate(" + left.toFixed(1) + "px, " + top.toFixed(1) + "px)" }, { transform: "none" }], o);
+    dlg.animate([{ clipPath: "inset(" + [top, to.right - from.right, Math.max(0, to.bottom - from.bottom), left].map((v) => v + "px").join(" ") + round }, { clipPath: "inset(0px 0px 0px 0px" + round }], o);
+    for (const n of head.querySelectorAll(":scope > .ui-g, :scope > input")) n.animate([{ transform: "translate(" + left + "px, " + top + "px)" }, { transform: "none" }], o);
   }
 
   function show() {
@@ -234,7 +250,7 @@
     if (from) grow(from);
   }
 
-  const back = () => { if (!S.q || S.state === "idle") return false; input.value = S.q; show(); return true; };
+  const back = () => { if (!S.q || S.state === "idle") return false; input.value = S.q; rowed(S.row); show(); return true; };
 
   let raf = 0;
   const RO = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!root.hidden && dlg.dataset.mode === "answer") for (const c of S.cards) if (FITS[c.v.kind] && !c.table) paint(c); else if (c.drawn) c.drawn.redraw(); }); });

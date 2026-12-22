@@ -23,8 +23,13 @@ export const ORACLE_BUNDLES = Object.freeze([
     ["flows-bar-rank", ["BAR", "PICKED", "indexNames", "rankBar", "askRow", "keyOf", "splitKey", "splitColumns", "readRecent", "nextRecent", "recentCookie"]],
     ["flows-bar-next", ["followUps"]],
   ]),
+  kit("assets/js/flows-bar-read.bundle.js", "readKit", [
+    ["flows-ask-read", ["readQuestion"]],
+    ["flows-ask-read-names", ["nameTable"]],
+    ["flows-ask-row", ["rowOut", "settle", "optionsOf", "edited", "sayOf", "levelNow", "levelled"]],
+  ]),
   kit("assets/js/flows-define.bundle.js", "defineKit", [
-    ["flows-define", ["DEFS", "COLUMN_KEYS", "PLACES", "keyOfLabel", "keyOf", "askable", "placed"]],
+    ["flows-define", ["DEFS", "COLUMN_KEYS", "PLACES", "keyOfLabel", "keyOf", "askable", "placed", "keyOfWords", "defOf"]],
   ]),
 ]);
 

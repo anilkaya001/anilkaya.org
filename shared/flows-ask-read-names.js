@@ -1,6 +1,6 @@
-import { ALIASES, fold } from "./flows-bar-rank.js";
+import { ALIASES, STAND_IN, fold, nearEdit } from "./flows-ask-alias.js";
 import { FLOOR_FUNDS } from "./flows-floor-funds.js";
-import { COMMON, SECTOR_WORDS, nearEdit, wordSet } from "./flows-ask-read-words.js";
+import { COMMON, SECTOR_WORDS, wordSet } from "./flows-ask-read-words.js";
 
 export const BRANDS = Object.freeze(Object.fromEntries(("apple AAPL|amazon AMZN|microsoft MSFT|nvidia NVDA|tesla TSLA|google GOOGL|alphabet GOOGL|meta META|facebook META|netflix NFLX|disney DIS|exxon XOM|exxonmobil XOM|chevron CVX|jp morgan JPM|jpmorgan JPM|goldman GS|morgan stanley MS|citi C|citigroup C|bofa BAC|bank of america BAC|" +
   "alibaba BABA|intel INTC|broadcom AVGO|micron MU|qualcomm QCOM|oracle ORCL|palantir PLTR|coinbase COIN|microstrategy MSTR|robinhood HOOD|sofi SOFI|boeing BA|walmart WMT|costco COST|home depot HD|lowes LOW|nike NKE|starbucks SBUX|mcdonalds MCD|coca cola KO|pepsi PEP|pepsico PEP|" +
@@ -8,7 +8,7 @@ export const BRANDS = Object.freeze(Object.fromEntries(("apple AAPL|amazon AMZN|
   "datadog DDOG|cloudflare NET|roblox RBLX|gamestop GME|rivian RIVN|fedex FDX|verizon VZ|comcast CMCSA|berkshire BRKB|visa V|ford F|general motors GM|wells fargo WFC|johnson and johnson JNJ").split("|").map((x) => { const i = x.lastIndexOf(" "); return [x.slice(0, i), x.slice(i + 1)]; })));
 
 const SAID_ONLY = wordSet("visa ford");
-export const INDEXES = Object.freeze({ SPX: "SPY", SPXW: "SPY", XSP: "SPY", NDX: "QQQ", NDXP: "QQQ", RUT: "IWM", RUTW: "IWM", MRUT: "IWM", DJX: "DIA", VIX: null, VIXW: null, VXN: null });
+export const INDEXES = Object.freeze({ ...STAND_IN, VIX: null, VIXW: null, VXN: null });
 const INDEX_WORDS = Object.freeze({ "s and p 500": "S&P 500", "s and p": "S&P 500", "s p 500": "S&P 500", sp500: "S&P 500", "sp 500": "S&P 500", "nasdaq 100": "Nasdaq 100", nasdaq: "Nasdaq", "russell 2000": "Russell 2000", russell: "Russell 2000", "dow jones": "Dow", dow: "Dow" });
 export const NOT_TICKERS = wordSet("IV IVS OI ETF ETFS RSI ATR ADX GEX VRP DTE ITM OTM ATM CPI GDP FOMC EPS PE YTD IPO AI USD US VS PM AM ET UTC TRT CEO CFO SEC FED FAQ OK TA IV30 PCE PPI FDA RV HV FX UK EU EOD EOW EOM EOY NFP ISM ER VIX OPEX PDUFA IVR WTF LOL IMO FYI TIA YOLO BTW CALL PUT CALLS PUTS JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC MON TUE WED THU FRI SAT SUN Q1 Q2 Q3 Q4 H1 H2 AND OR THE OF IN BY AT TO IF NOT BUY SELL");
 const SUFFIX = wordSet("inc corp corporation co company companies ltd limited plc nv sa se ag ab asa spa group holdings holding class adr ads lp llc trust etf fund shares common stock new");
@@ -84,7 +84,7 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
     const b = phraseAt(BRANDS, w, p);
     if (b && free(p, b.n) && covered(b.v) && !(SAID_ONLY.has(b.key) && !(toks[p].cap && p > 0) && !slotted(w, p, b.n, () => false))) { claim(covered(b.v), p, b.n, { word: b.key, nm: named(b.v) }); continue; }
     const a = phraseAt(ALIASES, w, p);
-    if (a && free(p, a.n) && covered(a.v)) { claim(covered(a.v), p, a.n, { word: a.key, alias: true }); continue; }
+    if (a && free(p, a.n) && covered(a.v)) { claim(covered(a.v), p, a.n, { word: a.key, alias: a.key }); continue; }
     const runs = table.first.has(w[p]) ? runOf(table.first.get(w[p]), w, p) : [];
     if (runs.length && runs[0].n >= 2 && free(p, runs[0].n)) {
       const words = w.slice(p, p + runs[0].n), plain = words.every((x) => COMMON.has(x)), said = words.every((_, k) => toks[p + k].cap) && !titled && !shouted;

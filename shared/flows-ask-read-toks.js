@@ -1,6 +1,6 @@
 import { BRANDS } from "./flows-ask-read-names.js";
-import { ALIASES, fold } from "./flows-bar-rank.js";
-import { COMMON, GLUE, SECTOR_WORDS, TAG_TEXT, nearEdit, wordSet } from "./flows-ask-read-words.js";
+import { ALIASES, fold, nearEdit } from "./flows-ask-alias.js";
+import { COMMON, GLUE, SECTOR_WORDS, TAG_TEXT, wordSet } from "./flows-ask-read-words.js";
 
 export const READ = Object.freeze({ v: 1, text: 400, tokens: 60 });
 

@@ -1,16 +1,19 @@
 import { EVENT_SAID, SECTOR_NAMES } from "./flows-ask-read-words.js";
 import { dayWhen, whenSaid } from "./flows-ask-read-when.js";
+import { formatFixed } from "./flows-display-round.js";
 
 export const MEASURE_SAID = Object.freeze({
-  iv30: "implied volatility", ivp: "IV percentile", vrp: "volatility premium", rv20: "realised volatility", dIv1d: "one-day IV change", ts: "term structure", si: "short interest", ins3m: "insider net buying", rvol: "relative volume", rsi: "RSI",
+  iv30: "implied volatility", ivp: "IV percentile", vrp: "volatility premium", rv20: "realised volatility", dIv1d: "one-day IV change", dIv1w: "one-week IV change", ts: "term structure", si: "short interest", ins3m: "insider net buying", rvol: "relative volume", rsi: "RSI",
   mcap: "market value", sig: "typical day", tilt: "flow tilt", dDelta: "flow delta", erq: "report moves over implied", chg: "day change", gexAdv: "dealer gamma",
 });
 const TOPICS = Object.freeze({ vol: "implied volatility", smile: "smile", gamma: "dealer gamma", report: "next report", flow: "flagged flow", partners: "what moves together" });
 const LARGE = new Set(["mcap", "chg"]);
 const EVERY = "every name";
 
-export const levelText = (v) => { const s = Number(v).toLocaleString("en-US", { maximumFractionDigits: 2, useGrouping: false }); return s; };
-export const pctText = (v) => String(Number((Math.abs(v) * 100).toFixed(2))) + "%";
+const plain = (text) => (text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text);
+export const levelText = (v) => plain(formatFixed(Number(v), { dp: 2 }));
+const percents = (v) => plain(formatFixed(Math.abs(v), { dp: 2, shift: 2 }));
+export const pctText = (v) => percents(v) + "%";
 
 export const orderWord = (q) => (q.column === "gexAdv" ? (q.order === "low" ? "most negative" : "most positive") : q.value ? (q.order === "low" ? "cheapest" : "richest") : q.move || q.column === "mcap" ? (q.order === "low" ? "smallest" : "largest") : q.order === "low" ? "lowest" : q.column === "chg" ? "largest" : "highest");
 export const measureWord = (q) => (q.move ? "implied move" : MEASURE_SAID[q.column] || q.column);
@@ -206,4 +209,4 @@ export function optionsOf(q, c, { today = null } = {}) {
 export const edited = (asks, i, set) => asks.map((q, k) => (k === i ? { ...q, ...set } : q)).filter((q) => q.kind !== "none");
 export const without = (asks, i) => asks.filter((q, k) => k !== i || q.kind !== "none");
 export const levelled = (q, v) => (q.kind === "contract" ? { strike: v } : q.range && q.range.lo === -q.range.hi ? { range: { ...q.range, lo: -v / 100, hi: v / 100 } } : q.move ? { move: Math.sign(q.move) * v / 100 } : q.price !== undefined ? { price: v } : null);
-export const levelNow = (q) => (q.kind === "contract" ? { v: q.strike, unit: "$" } : q.range && q.range.lo === -q.range.hi ? { v: Number((q.range.hi * 100).toFixed(2)), unit: "%" } : q.move ? { v: Number((Math.abs(q.move) * 100).toFixed(2)), unit: "%" } : q.price !== undefined ? { v: q.price, unit: "$" } : null);
+export const levelNow = (q) => (q.kind === "contract" ? { v: q.strike, unit: "$" } : q.range && q.range.lo === -q.range.hi ? { v: Number(percents(q.range.hi)), unit: "%" } : q.move ? { v: Number(percents(q.move)), unit: "%" } : q.price !== undefined ? { v: q.price, unit: "$" } : null);

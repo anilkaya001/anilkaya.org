@@ -33,6 +33,7 @@ export const LEXICON = Object.freeze([
   E("call", "C", "call|calls|c"), E("put", "P", "put|puts|p"),
   E("option", 1, "option|options|contract|contracts|premium|premiums"),
   E("measure", "dIv1d", "one day iv change|iv change|change in iv|vol change|rising iv|rising vol|rising volatility|iv rising|vol rising|volatility rising|iv up|vol up|volatility up|iv pop|iv spike|vol spike|iv spikes|iv jump|vol jump|iv movers|vol movers|volatility movers|iv crush|vol crush|falling iv|falling vol|falling volatility|iv falling|vol falling|volatility falling|iv down|vol down|volatility down"),
+  E("measure", "dIv1w", "one week iv change|iv change this week|weekly iv change"),
   E("value", 1, "most expensive|least expensive|rich|richer|richest|cheap|cheaper|cheapest|expensive|dear|dearer|dearest|overpriced|underpriced|inexpensive|pricey|priciest|elevated|fairly priced|fair|high for|low for|costly|costliest"),
   E("low", 1, "least expensive|most negative|negative|low|lower|lowest|least|smallest|bottom|quietest|quiet|fewest|cheap|cheapest|underpriced|inexpensive|minimum|min|weakest|weak|calmest"),
   E("high", 1, "most positive|positive|high|highest|most|largest|biggest|top|greatest|expensive|most expensive|rich|richest|dearest|overpriced|elevated|maximum|max|heaviest|heavily|strongest|strong|wildest|leading|leaders|leader board|widest|best|priciest"),
@@ -82,7 +83,7 @@ export const LEXICON = Object.freeze([
   E("define", 1, "what is|whats|what are|what does|what do|define|definition|definition of|meaning|meaning of|mean|means|explain|explained|how is it computed|how is it calculated|stand for|stands for"),
   E("wide", 1, "names|name|stocks|stock|tickers|ticker|companies|company|shares|anything|anyone|everyone|who|which|whole market|across the market|universe|candidates"),
   E("compare", 1, "compare|compared|comparing|comparison|versus|vs|against|side by side|next to|relative to"),
-  E("new", 1, "new|changes|changed|latest"),
+  E("new", 1, "new|changes|changed|change|latest"),
   E("lead", 1, "lead|leads|led|leading|lag|lags|lagging|lagged|outperform|outperforms|outperforming|underperform|underperforms|underperforming|winning"),
   E("steep", 1, "steep|steeper|steepest|flat"),
 ]);
@@ -103,25 +104,3 @@ export const SECTOR_WORDS = Object.freeze([
   ["Industrials", "industrials|industrial|airlines|defense stocks|defence stocks|railroads"], ["Energy", "energy|oil stocks|oil and gas|gas producers|drillers"],
   ["Basic Materials", "basic materials|materials|miners|mining|chemicals|metals"], ["Utilities", "utilities|utility"], ["Real Estate", "real estate|reits|reit"],
 ].map(([name, text]) => Object.freeze({ name, list: Object.freeze(phrases(text)) })));
-
-export function oneEdit(a, b) {
-  if (a === b) return true;
-  const la = a.length, lb = b.length;
-  if (Math.abs(la - lb) > 1) return false;
-  let i = 0;
-  while (i < la && i < lb && a[i] === b[i]) i++;
-  if (la === lb) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
-  return la > lb ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
-}
-
-export function nearEdit(a, b) {
-  if (oneEdit(a, b)) return 1;
-  if (a.length < 8 || Math.abs(a.length - b.length) > 2 || a[0] !== b[0]) return 0;
-  for (let i = 0; i <= a.length; i++) {
-    if (i < a.length && oneEdit(a.slice(0, i) + a.slice(i + 1), b)) return 2;
-    if (i + 1 < a.length && oneEdit(a.slice(0, i) + a[i + 1] + a[i] + a.slice(i + 2), b)) return 2;
-    if (i < b.length && oneEdit(a.slice(0, i) + b[i] + a.slice(i), b)) return 2;
-    if (i < a.length && i < b.length && oneEdit(a.slice(0, i) + b[i] + a.slice(i + 1), b)) return 2;
-  }
-  return 0;
-}
