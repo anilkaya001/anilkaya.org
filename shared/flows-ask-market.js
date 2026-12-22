@@ -3,7 +3,7 @@ import { formatFixed } from "./flows-display-round.js";
 import { boundaries, clock } from "./flows-time.js";
 import { cleanLabel } from "./flows-dossier.js";
 import { askShareRead, askSplit } from "./flows-tape-stats.js";
-import { clocked, notKept, ofPrices, standing } from "./flows-ask-clock.js";
+import { clocked, expiring, notKept, ofPrices, standing } from "./flows-ask-clock.js";
 
 const session = (u) => dayOf(u && u.sessionDate);
 const grouped = (n) => formatFixed(n, { dp: 0, group: true });
@@ -80,10 +80,10 @@ export function heldOf(record) {
 }
 
 export function flaggedView(record, { ticker = "", right = "both", sector = null, when = null } = {}, { now = null } = {}) {
-  const day = dayOf(record && (record.session || record.sessionDate)), at = str(record && record.readAt), b = day ? boundaries(day) : null, held = heldOf(record), st = standing("alerts", { session: day, at }, now);
+  const day = dayOf(record && (record.session || record.sessionDate)), at = str(record && record.readAt), b = day ? boundaries(day) : null, held = heldOf(record), st = standing("alerts", { session: day, at }, now), due = expiring(when, day);
   const rows = [], sum = { all: 0, calls: 0, bull: 0, bear: 0, none: 0 };
   for (const r of record && Array.isArray(record.rows) ? record.rows : []) {
-    if (!r || typeof r.t !== "string" || !(fin(r.prem) > 0) || (r.cp !== "C" && r.cp !== "P") || (ticker && r.t !== ticker) || (right === "calls" && r.cp !== "C") || (right === "puts" && r.cp !== "P")) continue;
+    if (!r || typeof r.t !== "string" || !(fin(r.prem) > 0) || (r.cp !== "C" && r.cp !== "P") || (ticker && r.t !== ticker) || (right === "calls" && r.cp !== "C") || (right === "puts" && r.cp !== "P") || (due && !due.holds(r.exp))) continue;
     const split = askSplit(r), ask = split.ask / r.prem, bid = split.bid / r.prem, ms = Date.parse(r.spanStart || r.firstAt || "");
     sum.all += r.prem;
     if (r.cp === "C") sum.calls += r.prem;
@@ -94,14 +94,15 @@ export function flaggedView(record, { ticker = "", right = "both", sector = null
   }
   if (!rows.length) return null;
   rows.sort((x, y) => (y[4] - x[4]) || (x[0] < y[0] ? -1 : 1));
-  const net = sum.bull - sum.bear, top = rows[0], share = (v) => (sum.all > 0 ? v / sum.all : null), what = right === "both" ? "windows" : right, other = notKept("Flagged flow", when, day), all = "the " + grouped(held.n) + " largest flagged windows held", on = st.running ? "" : " on " + shortDay(day);
+  const net = sum.bull - sum.bear, top = rows[0], share = (v) => (sum.all > 0 ? v / sum.all : null), what = right === "both" ? "windows" : right, other = due ? null : notKept("Flagged flow", when, day), all = "the " + grouped(held.n) + " largest flagged windows held", on = st.running ? "" : " on " + shortDay(day);
   const lead = (ticker ? "Its largest " : "The largest ") + (st.live ? "is " : "was ") + (ticker ? "" : top[0] + " ") + (top[1] === "C" ? "calls" : "puts") + ", " + money(top[4]) + on + ".";
-  const first = right === "both" && !ticker && !sector ? (held.capped ? "Of " + all + ", calls hold " : "Calls hold ") + pct(share(sum.calls), 0) + " of " + (held.capped ? "premium." : "the premium in " + count(rows.length, "flagged window") + ".")
-    : (ticker || sector || "Puts and calls") + (held.capped ? " has " + rows.length + " of " + all : " has " + count(rows.length, "flagged window")) + ", " + money(sum.all) + ".";
-  return envelope("flagged", ticker ? ticker + " flagged " + what : sector ? "Flagged " + what + ", " + sector : "Flagged " + what + " of the session", { at, session: day, ...clocked(st), t: ticker || null, sub: (held.capped ? grouped(held.n) + " held" + (held.read ? " of " + grouped(held.read) + " read" : "") : "All " + grouped(held.n) + " held") + ", " + shortDay(day), open: [ticker ? ["FLOW", ticker] : ["NET", null], ["LEDG", ticker || null]],
+  const first = due ? "Of " + (held.capped ? "the " + grouped(held.n) + " largest windows held, " : grouped(held.n) + " flagged windows held, ") + rows.length + (rows.length === 1 ? " is" : " are") + (ticker ? " " + ticker : sector ? " in " + sector : "") + (right === "both" ? "" : " " + right) + due.said + "."
+    : right === "both" && !ticker && !sector ? (held.capped ? "Of " + all + ", calls hold " : "Calls hold ") + pct(share(sum.calls), 0) + " of " + (held.capped ? "premium." : "the premium in " + count(rows.length, "flagged window") + ".")
+    : (ticker || sector || "The market") + (held.capped ? " has " + rows.length + " of " + all : " has " + count(rows.length, "flagged window")) + ", " + money(sum.all) + ".";
+  return envelope("flagged", ticker ? ticker + " flagged " + what : sector ? "Flagged " + what + ", " + sector : "Flagged " + what + (due ? "" : " of the session"), { at, session: day, ...clocked(st), t: ticker || null, sub: (due ? capital(due.said.trim()) + ", of " + grouped(held.n) + " held" : held.capped ? grouped(held.n) + " held" + (held.read ? " of " + grouped(held.read) + " read" : "") : "All " + grouped(held.n) + " held") + ", " + shortDay(day), open: [ticker ? ["FLOW", ticker] : ["NET", null], ["LEDG", ticker || null]],
     figures: [figure("Premium in these", sum.all, "money", { k: "held", note: count(rows.length, right === "both" ? "window" : right.slice(0, -1) + " window") }), right === "both" ? figure("In calls", share(sum.calls), "pct", { k: "callShare", dp: 0 }) : null, figure("Bullish less bearish", net, "money", { k: "bull", signed: true, note: pct(share(sum.none), 0) + " with no side" })].filter(Boolean),
     from: b ? b.open.ms : null, to: b ? b.close.ms : null, of: rows.length, rows: rows.slice(0, VIEW.flagged), other, note: "Calls bought or puts sold count as bullish, by convention.",
-    line: right === "both" || ticker || sector ? first + " " + lead : (held.capped ? "Among " + all + ", " : "") + (held.capped ? right : capital(right)) + " carry " + money(sum.all) + ". " + lead });
+    line: right === "both" || ticker || sector || due ? first + " " + lead : (held.capped ? "Among " + all + ", " : "") + (held.capped ? right : capital(right)) + " carry " + money(sum.all) + ". " + lead });
 }
 
 export function movesView(universe, { k = 2, side = "both", when = null } = {}, { now = null } = {}) {
@@ -118,7 +119,7 @@ export function movesView(universe, { k = 2, side = "both", when = null } = {}, 
   const sided = all.filter((x) => (side === "up" ? x[2] > 0 : side === "down" ? x[2] < 0 : true)).sort((a, b) => (Math.abs(b[2]) - Math.abs(a[2])) || (a[0] < b[0] ? -1 : 1)), hits = sided.filter((x) => Math.abs(x[2]) >= k), up = hits.filter((x) => x[2] > 0).length, down = hits.length - up;
   const edge = 5, bins = VIEW.bins, counts = new Array(bins).fill(0), first = sided[0], word = k + " typical days", day = session(universe), other = notKept("The move", when, day), st = ofPrices(universe, now), then = st.running ? "By " + clock(str(universe.generatedAt)) : "On " + shortDay(day);
   for (const x of all) counts[Math.min(bins - 1, Math.max(0, Math.floor(((Math.max(-edge, Math.min(edge, x[2])) + edge) / (2 * edge)) * bins)))]++;
-  const far = first && first[0] + (hits.length ? (st.running ? " had moved the furthest, " : " moved the furthest, ") : " went furthest, ") + pct(first[1], 1, true) + ", " + formatFixed(Math.abs(first[2]), { dp: 1 }) + " of its typical days.";
+  const far = first && first[0] + (hits.length ? (st.running ? " had moved the furthest, " : " moved the furthest, ") : " went furthest, ") + pct(first[1], 2, true) + ", " + formatFixed(Math.abs(first[2]), { dp: 1 }) + " of its typical days.";
   return envelope("moves", "Moves beyond " + word + (side === "both" ? "" : ", " + side), { at: str(universe.generatedAt), session: day, ...clocked(st), sub: count(all.length, "name") + (live ? (st.running ? " with a live price, " + shortDay(day) : " with a price") : ""), open: [["MOVES", null], ["ROT", null]],
     figures: [figure("Beyond " + word, String(hits.length), "text", { k: "beyond", note: (hits.length ? pct(hits.length / all.length, 1) + " of " : "of ") + count(all.length, "name") }), side === "both" ? figure("Up and down", up + " and " + down, "text", { k: "upDown" }) : null, figure("With a report", String(hits.filter((h) => h[3]).length), "text", { k: "withReport", note: "in its reaction session" })].filter(Boolean),
     k, side, of: hits.length, rows: (hits.length ? hits : sided.slice(0, 8)).slice(0, VIEW.moves), dist: { lo: -edge, hi: edge, counts, n: all.length }, other, note: (hits.length ? null : "None went that far, so the furthest are shown."),

@@ -1,6 +1,7 @@
 import { freshnessState, phaseAt } from "./flows-freshness.js";
 import { LIVE_KEYS } from "./flows-live.js";
 import { clock, instantOf } from "./flows-time.js";
+import { previousSession } from "./flows-calendar.js";
 import { dayOf, shortDay, str } from "./flows-ask-kit.js";
 
 export const readOf = (doc) => str(doc && doc.fresh && doc.fresh.readAt) || str(doc && doc.readAt);
@@ -24,4 +25,12 @@ export function otherDay(when, day) {
   return from === to ? shortDay(to) : shortDay(from) + " to " + shortDay(to);
 }
 
-export const notKept = (what, when, day) => { const asked = otherDay(when, day); return asked ? what + " of " + asked + " is not stored; this is " + shortDay(day) + "'s." : null; };
+export function notKept(what, when, day) {
+  const asked = otherDay(when, day), from = dayOf(when && when.from), before = !asked && from && day && from < day ? previousSession(day) : null;
+  return asked ? what + " of " + asked + " is not stored; this is " + shortDay(day) + "'s." : before && before >= from ? "Of those days only " + shortDay(day) + " is stored." : null;
+}
+
+export function expiring(when, day) {
+  const from = dayOf(when && when.from), to = dayOf(when && when.to);
+  return from && to && day && from > day ? { from, to, said: " expiring " + (from === to ? shortDay(to) : shortDay(from) + "\u2013" + shortDay(to)), holds: (d) => Boolean(dayOf(d)) && d >= from && d <= to } : null;
+}

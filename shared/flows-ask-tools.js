@@ -16,7 +16,7 @@ import { MARKET_OWN, defineLook } from "./flows-ask-define.js";
 import { SECTOR_FUND, sectorsLook, tideLook } from "./flows-ask-day.js";
 import { boardLook, flaggedView, heldOf, ledgerView, movesView, partnersView, rankLook } from "./flows-ask-market.js";
 import { RELEASE_SAID, drugsAhead, eventsView, macroEnd, macroRows, reachOf, reportsView, spanSaid, timedRows } from "./flows-ask-calendar.js";
-import { notKept, ofPrices, standing } from "./flows-ask-clock.js";
+import { expiring, notKept, ofPrices, otherDay, standing } from "./flows-ask-clock.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
 
@@ -272,22 +272,23 @@ const sessionOf = (doc) => (doc && typeof doc.sessionDate === "string" ? doc.ses
 const fact = (id, say, source, at, tickers = [], places = []) => ({ id: "tool:" + id, topic: ["tool", ...new Set(tickers.filter((t) => typeof t === "string" && t))], say, source, at: typeof at === "string" ? at : null, grade: 2, put: places.filter(Boolean) });
 
 export function flaggedFacts(record, { ticker = "", right = "both", sector = null, when = null } = {}, { now = null } = {}) {
-  const rows = (record && Array.isArray(record.rows) ? record.rows : [])
+  const due = expiring(when, sessionOf(record)), rows = (record && Array.isArray(record.rows) ? record.rows : [])
     .filter((r) => r && typeof r.t === "string" && finite(r.prem) && r.prem > 0)
     .filter((r) => !ticker || r.t === ticker)
-    .filter((r) => right === "both" || (right === "calls" ? r.cp === "C" : r.cp === "P"));
+    .filter((r) => right === "both" || (right === "calls" ? r.cp === "C" : r.cp === "P"))
+    .filter((r) => !due || due.holds(r.exp));
   const session = sessionOf(record), day = session ? shortDay(session) : null, held = heldOf(record);
   const at = record && typeof record.readAt === "string" ? record.readAt : null, st = standing("alerts", { session, at }, now), sofar = st.running ? " so far" : "";
-  const scope = ticker ? ticker : sector ? sector + " names" : "the market", from = held.capped ? "the " + formatFixed(held.n, { dp: 0, group: true }) + " largest flagged windows held" : null, other = notKept("Flagged flow", when, session), more = other ? [fact("flagged/day", other, "flowalerts", at)] : [];
+  const scope = ticker ? ticker : sector ? sector + " names" : "the market", from = held.capped ? "the " + formatFixed(held.n, { dp: 0, group: true }) + " largest flagged windows held" : null, other = due ? null : notKept("Flagged flow", when, session), dated = due ? due.said : "", more = other ? [fact("flagged/day", other, "flowalerts", at)] : [];
   if (!rows.length) {
-    return { facts: [fact("flagged/none/" + (ticker || sector || "all"), (from ? "None of " + from : "No flagged window") + (ticker || sector ? (from ? " is on " : " on ") + scope : "") + (right !== "both" ? " in " + right : "") + (from && (ticker || sector) ? "" : " is held") + " for the session" + (day ? " of " + day : "") + sofar + ".", "flowalerts", at, [ticker]), ...more], used: 0 };
+    return { facts: [fact("flagged/none/" + (ticker || sector || "all"), (from ? "None of " + from : "No flagged window") + (ticker || sector ? (from ? " is on " : " on ") + scope : "") + (right !== "both" ? " in " + right : "") + dated + (from && (ticker || sector) ? "" : " is held") + " for the session" + (day ? " of " + day : "") + sofar + ".", "flowalerts", at, [ticker]), ...more], used: 0 };
   }
   const total = rows.reduce((n, r) => n + r.prem, 0);
   const calls = rows.reduce((n, r) => n + (r.cp === "C" ? r.prem : 0), 0), part = right === "both" ? pctOf(calls, total) : null, own = ticker || null;
   const facts = [fact("flagged/sum/" + (ticker || sector || "all") + "/" + right,
     (from && rows.length === held.n ? "T" + from.slice(1) + " for the session" + (day ? " of " + day : "") + sofar + " come"
-      : from ? "Of " + from + " for the session" + (day ? " of " + day : "") + sofar + ", " + rows.length + (rows.length === 1 ? " is" : " are") + (ticker || sector ? " on " + scope : "") + (right !== "both" ? " in " + right : "")
-      : rows.length + (rows.length === 1 ? " flagged window" : " flagged windows") + " on " + scope + (right !== "both" ? " in " + right : "") + (rows.length === 1 ? " is" : " are") + " held for the session" + (day ? " of " + day : "") + sofar) + (from && rows.length === held.n ? " to " : ", with ") + money(total) + " of premium" + (part ? ", " + part + " of it in calls" : "") + ".", "flowalerts", at, [ticker],
+      : from ? "Of " + from + " for the session" + (day ? " of " + day : "") + sofar + ", " + rows.length + (rows.length === 1 ? " is" : " are") + (ticker || sector ? " on " + scope : "") + (right !== "both" ? " in " + right : "") + dated
+      : rows.length + (rows.length === 1 ? " flagged window" : " flagged windows") + " on " + scope + (right !== "both" ? " in " + right : "") + dated + (rows.length === 1 ? " is" : " are") + " held for the session" + (day ? " of " + day : "") + sofar) + (from && rows.length === held.n ? " to " : ", with ") + money(total) + " of premium" + (part ? ", " + part + " of it in calls" : "") + ".", "flowalerts", at, [ticker],
     [put(own, "flagged", money(total), "premium in the held flagged windows", { v: total }), put(own, "flagged.n", String(rows.length), "held flagged windows", { v: rows.length }), part ? put(own, "flagged.calls", part, "share of that premium in calls", { v: calls / total }) : null]), ...more];
   const top = rows.slice().sort((a, b) => (b.prem - a.prem) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).slice(0, ASK_TOOL.flagged), seenOf = new Map();
   for (const r of top) {
@@ -598,7 +599,7 @@ export function toolKeys(plan) {
 const newest = (d) => overlayLive(d.universe, d.strips);
 
 function movesLook(d, c) {
-  const u = newest(d), live = u && u !== d.universe && !notKept("", c.when, sessionOf(u)) ? u : d.universe;
+  const u = newest(d), live = u && u !== d.universe && !otherDay(c.when, sessionOf(u)) ? u : d.universe;
   return { ...movesFacts(live, c, d), view: movesView(live, c, d) };
 }
 

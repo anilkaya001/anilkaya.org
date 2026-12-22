@@ -50,7 +50,7 @@ function nameRules(T) {
     same(v.line.split("; ")[0], A + " closed at " + KIT.price(S) + " on Dec 7, " + KIT.pct(chg, 2, true), "A CLOSE IS SPOKEN OF AS ONE: its day is named and the tense is past");
     check(near(fig(v, "move10"), dev(0.4512, 10), 1e-9) && near(v.band.lo, S * Math.exp(-dev(0.4512, 10)), 1e-3) && near(v.band.hi, S * Math.exp(dev(0.4512, 10)), 1e-3), "THE PRICED MOVE IS ONE DEVIATION of the stored volatility, not the feed's own figure (" + fig(v, "move10") + ")");
     same([fig(v, "iv30"), noteOf(v, "iv30")], [0.4512, "above " + cell("ivp") + "% of its year"], "ONE SHARE OF THE YEAR: the finder's and the card's are the same figure");
-    check(near(fig(v, "days"), Math.log(1 + chg) / cell("sig"), 1e-9) && fig(v, "gex") === 18.4e6 && v.figures.find((f) => f.k === "gex").label === "Dealer gamma, all expiries", "its typical days, and which book its dealer gamma is");
+    check(v.figures.find((f) => f.k === "chg").note === Math.abs(Math.log(1 + chg) / cell("sig")).toFixed(1) + " typical days" && !v.figures.some((f) => f.k === "days") && fig(v, "gex") === 18.4e6 && v.figures.find((f) => f.k === "gex").label === "Dealer gamma, all expiries", "its typical days, and which book its dealer gamma is");
     same([fig(v, "report"), noteOf(v, "report"), v.figures.find((f) => f.k === "report").label], ["Dec 16", "7 sessions after Dec 7", "Next report, not confirmed"], "and its next report, counted from the day that is named");
     const live = look({ name: "name", ticker: A }, DATA({ strips: LIVE })), l = live.view;
     same([l.px, l.chg, l.live, l.session, l.at, l.base], [220.5, -11 / 400, true, TODAY, new Date(NOW).toISOString(), DAY], "in the session the live price stands in its place, with its own time");
@@ -241,6 +241,9 @@ function marketRules(T) {
     same(look({ name: "flagged", ticker: "", right: "both" }, DATA({ alerts: full, now: LATER })).view.live, false, "nor are they when the reads have stalled");
     const gone = look({ name: "flagged", ticker: "SYZ999", right: "both" });
     check(gone.view === undefined && /^(?:None of the .* flagged windows held|No flagged window) .*on SYZ999.*\.$/.test(gone.silence || ""), "A NAME WITH NO FLAGGED WINDOW IS SAID TO HAVE NONE (" + gone.silence + ")");
+    const exp = "2027-01-15", dueRows = rec.rows.filter((r) => r && typeof r.t === "string" && r.prem > 0 && "CP".includes(r.cp) && r.exp === exp), ofA = dueRows.filter((r) => r.t === A), span = { from: exp, to: exp }, due = look({ name: "flagged", ticker: "", right: "both", when: span }).view, mineDue = look({ name: "flagged", ticker: A, right: "both", when: span }).view, never = look({ name: "flagged", ticker: A, right: "both", when: { from: "2027-03-19", to: "2027-03-19" } });
+    same([due.of, due.figures[0].value, new Set(due.rows.map((r) => r[3])).size, mineDue.of], [dueRows.length, dueRows.reduce((n, r) => n + r.prem, 0), 1, ofA.length], "A DATE AHEAD ON FLAGGED FLOW IS AN EXPIRY: only the windows that expire then are counted");
+    check(due.line.startsWith("Of ") && due.line.includes(" are expiring Jan 15. ") && mineDue.line.includes(" " + A + " expiring Jan 15. ") && !/not stored/.test(due.line + mineDue.line) && / expiring Mar 19(?: is held)?\.$/.test(never.silence || ""), "and the sentence says the expiry (" + mineDue.line + " / " + never.silence + ")");
     check(/^Flagged flow of Dec 4 is not stored; this is Dec 8's\. /.test(look({ name: "flagged", ticker: "", right: "both", when: { from: "2026-12-04", to: "2026-12-04" } }).view.line), "a day that is not stored is said so");
   });
 
@@ -254,6 +257,9 @@ function marketRules(T) {
     const quiet = { ...LIVE, rows: Object.fromEntries(Object.keys(LIVE.rows).map((t) => [t, [100, 0.0004, 0.3]])) }, now = look({ name: "moves", k: 2, side: "both" }, DATA({ strips: quiet })).view, then = look({ name: "moves", k: 2, side: "both", when: { from: DAY, to: DAY } }, DATA({ strips: quiet })).view;
     check(now.session === TODAY && now.live === true && now.of === 0 && /^By 19:05 TRT no name had moved 2 typical days\. /.test(now.line) && now.rows.length > 0, "ONE SHEET, ONE DAY: a session with no large move is told as that session (" + now.line + ")");
     check(then.session === DAY && /^On Dec 7 /.test(then.line), "and an earlier day is read when it is the one asked for (" + then.line + ")");
+    const week = look({ name: "moves", k: 2, side: "both", when: { from: "2026-12-02", to: DAY } }).view, running = look({ name: "moves", k: 2, side: "both", when: { from: TODAY, to: "2026-12-11" } }, DATA({ strips: quiet })).view;
+    check(/^Of those days only Dec 7 is stored\. On Dec 7 /.test(week.line) && week.session === DAY, "OF A WEEK ONLY ONE SESSION IS KEPT, and the answer says so first (" + week.line + ")");
+    check(running.session === TODAY && /^By 19:05 TRT /.test(running.line), "a week that began today is answered with today (" + running.line + ")");
     check(/^The move of Dec 1 to Dec 4 is not stored; this is Dec 7's\. /.test(look({ name: "moves", k: 2, side: "both", when: { from: "2026-12-01", to: "2026-12-04" } }).view.line), "a week that is not stored is said so");
     same(look({ name: "moves", k: 2, side: "both" }, DATA({ universe: { ...U, cols: { ...U.cols, sig: undefined } } })).view, undefined, "without typical days nothing is counted");
   });
@@ -483,6 +489,8 @@ const PLANTS = [
   [marketRules, f("market"), "the ranking turned round", [["rows.sort((a, b) => (order === \"low\" ? a.v - b.v : b.v - a.v)", "rows.sort((a, b) => (order === \"low\" ? b.v - a.v : a.v - b.v)"]]],
   [marketRules, f("market"), "an absent market value ranked as the smallest", [["&& (column !== \"mcap\" || v > 0)", ""]]],
   [marketRules, f("market"), "the day of a ranking never said", [["[lead + on + tail, lead + tail].find(", "[lead + tail, lead + tail].find("]]],
+  [marketRules, f("market"), "a date ahead read as a day gone by", [["due = expiring(when, day);\n  const rows = []", "due = null;\n  const rows = []"]]],
+  [marketRules, f("clock"), "one day passed off as the week", [["before && before >= from ? \"Of those days only \"", "false ? \"Of those days only \""]]],
   [marketRules, f("market"), "the sector ignored", [["inside: (i) => si < 0 || (Array.isArray(universe.sec) && universe.sec[i] === si)", "inside: () => true"]]],
   [marketRules, f("market"), "a name asked about but not placed", [["i0 = mark ? rows.findIndex((x) => x.t === mark) : -1", "i0 = -1"]]],
   [marketRules, f("market"), "a percentile on its own scale", [["full: m.unit === \"of100\" ? [0, 100] : null", "full: null"]]],
@@ -494,10 +502,10 @@ const PLANTS = [
   [marketRules, f("market"), "puts bought counted as bullish", [["sum.bull += r.prem * (r.cp === \"C\" ? ask : bid);", "sum.bull += r.prem * ask;"]]],
   [marketRules, f("market"), "a lean from a thin side", [["return side !== \"ask\" && side !== \"bid\" ? 0 : ", "return "]]],
   [marketRules, f("market"), "a capped list told as the market", [["capped = (cap !== null && n >= cap) || fin(record && record.shed) > 0 || fin(R.shed) > 0", "capped = false"]]],
-  [marketRules, f("market"), "yesterday's windows called live", [["{ at, session: day, ...clocked(st), t: ticker || null, sub: (held.capped", "{ at, session: day, live: true, t: ticker || null, sub: (held.capped"]]],
+  [marketRules, f("market"), "yesterday's windows called live", [["{ at, session: day, ...clocked(st), t: ticker || null, sub: (due", "{ at, session: day, live: true, t: ticker || null, sub: (due"]]],
   [marketRules, f("market"), "a move as a simple return", [["kept(Math.log(1 + c) / s)", "kept(c / s)"]]],
   [marketRules, f("market"), "a move of exactly two typical days left out", [["hits = sided.filter((x) => Math.abs(x[2]) >= k)", "hits = sided.filter((x) => Math.abs(x[2]) > k + 0.4)"]]],
-  [marketRules, f("tools"), "a quiet session answered with another", [["const u = newest(d), live = u && u !== d.universe && !notKept(\"\", c.when, sessionOf(u)) ? u : d.universe;", "const live = d.universe;"]]],
+  [marketRules, f("tools"), "a quiet session answered with another", [["const u = newest(d), live = u && u !== d.universe && !otherDay(c.when, sessionOf(u)) ? u : d.universe;", "const live = d.universe;"]]],
   [marketRules, f("market"), "partners of two sessions side by side", [["&& names.every((x) => { const s = stripOf(strips, x); return s && s.chg !== null; })", ""], ["return fresh ? (s ? s.chg : null) : row ? row(\"chg\") : null;", "return s ? s.chg : row ? row(\"chg\") : null;"]]],
   [marketRules, f("market"), "sold premium added to bought", [["const bought = get(\"callsAsk\") + get(\"putsAsk\")", "const bought = get(\"callsAsk\") + get(\"callsBid\")"]]],
   [marketRules, f("market"), "an unknown net as a zero", [["fin(r.takerC) === null ? null : Math.round(r.takerC / 100)", "Math.round((r.takerC || 0) / 100)"]]],

@@ -94,7 +94,6 @@ export function nameLook(card, { ticker: t, price: asked = null, beside = false 
     iv === null && !n ? null : impliedFigure(iv, own, n, day),
     gamma === null ? null : figure("Dealer gamma, all expiries", gamma, "money", { k: "gex", signed: true, hue: "gamma" }),
     days === null ? null : figure("Next report" + (sure ? "" : ", not confirmed"), shortDay(next.d), "text", { k: "report", note: count(days, "session") + " after " + shortDay(day) }),
-    z === null ? null : figure("Move, in typical days", z, "num", { k: "days", signed: true, dp: 1, spare: true }),
     beside ? null : moveFigure(base, 10, { spare: true }),
   ].filter(Boolean);
   const walls = levelSaid(lv), facts = [fact("name/" + t, priceSaid(t, q), q.src, q.at || at, [t], pricePuts(t, q)), ...impliedFacts("name/" + t + "/iv", t, iv, own, n, day, "card", at)];
