@@ -46,9 +46,11 @@ html:has(> .bench):not(:has(> .bench > .fm[open])) { scrollbar-gutter: stable; }
 .course-nav__mod:hover { color: var(--label-2); }
 .course-nav__mod.is-current { color: var(--label-1); }
 .course-nav__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.is-tight .course-nav__mod:not(.is-current) .course-nav__name > span { display: none; }
-.is-tight .is-current .course-nav__name { flex: none; overflow: visible; }
-.is-tight .spine__mod:nth-last-of-type(-n + 2) .is-current { justify-content: flex-end; }
+@media (min-width: 768px) {
+  .is-tight .course-nav__mod:not(.is-current) .course-nav__name > span { display: none; }
+  .is-tight .is-current .course-nav__name { flex: none; overflow: visible; }
+  .is-tight .spine__mod:nth-last-of-type(-n + 2) .is-current { justify-content: flex-end; }
+}
 .course-nav__count { flex: none; color: var(--label-3); font: var(--t-12); }
 .spine__say { position: absolute; left: 0; top: 26px; pointer-events: none; opacity: 0; color: var(--label-1); font: var(--t-13); white-space: nowrap; transition: opacity 120ms linear; }
 .spine__say b { font-weight: 500; margin-right: 6px; }
