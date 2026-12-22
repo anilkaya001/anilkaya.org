@@ -151,7 +151,9 @@ async function seasons(o, p = PAY) {
   }
   const told = src.filter((f) => f[2] !== null && (f[3] > 0.5 || f[4] < 0.5)).length, said = await o.page.textContent("#mcSay .bx-say-t"), all = src.filter((f) => f[2] !== null && f[2] !== undefined).length;
   bad.is(said, !all ? "Too few years were read to show a share." : told ? `In October, ${told} of ${all} funds ${told === 1 ? "differs" : "differ"} from a coin flip.` : "In October no fund's record can be told from a coin flip.", "the sentence counts the funds whose interval leaves one half out");
-  bad.that(/^The feed picked these \d+ from every name, so luck remains\.$/.test(await o.page.textContent("#mcScrB .bx-foot")), "a list the feed picked says that luck remains");
+  const picked = p.seasonality.performers.this.rows, ways = (n, k) => { let c = 1n; for (let i = 1n; i <= BigInt(k); i++) c = c * (BigInt(n) - i + 1n) / i; return c; };
+  const tail = ([, , n, k]) => { let sum = 0n; for (let i = k; i <= n; i++) sum += ways(n, i); return Number(sum) / 2 ** n; }, easiest = Math.max(...picked.map(tail));
+  bad.is(await o.page.textContent("#mcScrB .bx-foot"), `Among ${px(Math.ceil(picked.length / easiest), 0)} names flipping coins, ${picked.length} would do as well.`, "a list the feed picked says how many coins would do as well");
   return bad.list;
 }
 
@@ -333,6 +335,7 @@ const LIVE_VIEW = [{ live: true }, "overview", liveHold];
 eq(await judged(LIVE_VIEW), [], "the live read is shared, slow and quiet when the page is hidden");
 
 const PLANTS = [
+  ["the luck of an exact count and not of one as good", HOLD.seasons, { [VIEWS]: [["for (let i = n; i >= k; i--) { all += c; c = c * i / (n - i + 1); }", "for (let i = n; i >= k; i--) { all = c; c = c * i / (n - i + 1); }"]] }],
   ["the spread printed without its unit", HOLD.curve, { [PAGE]: [['text: (slim ? "" : "2s10s ") + bp(d.s.v) + " bp" }', 'text: (slim ? "" : "2s10s ") + bp(d.s.v) }']] }],
   ["the curve's changes with no date they are measured from", HOLD.curve, { [PAGE]: [['put3(2, "bp, " + d.month,', 'put3(2, "bp, month",']] }],
   ["the 2s10s taken the wrong way round", HOLD.curve, { [PAGE]: [["Math.round((ten[q] - two[q]) * 100)", "Math.round((two[q] - ten[q]) * 100)"]] }],

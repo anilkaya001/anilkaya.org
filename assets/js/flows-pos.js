@@ -18,7 +18,7 @@
 
   const CASED = Object.freeze({ BLACKROCK: "BlackRock", JPMORGAN: "JPMorgan", ALLIANCEBERNSTEIN: "AllianceBernstein", CLEARBRIDGE: "ClearBridge", AQR: "AQR", UBS: "UBS", GMO: "GMO", TCI: "TCI", BNY: "BNY", TIAA: "TIAA", OF: "of", AND: "and" });
   const ALIAS = Object.freeze([[/^PRICE T\.? ROWE\b.*/i, "T. Rowe Price"], [/^FMR\b.*/i, "Fidelity, FMR"]]);
-  const LEGAL = /[\s,]+(?:INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LLC|L\.?L\.?C|LP|L\.P|LLP|LTD|LIMITED(?: PARTNERSHIP)?|AG|PLC|S\.?A|N\.?V|GROUP|INTERNATIONAL|& TECHNOLOGIES)\.?$/i;
+  const LEGAL = /[\s,]+(?:INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LLC|L\.?L\.?C|LP|L\.P|LLP|LTD|LIMITED(?: PARTNERSHIP)?|AG|PLC|S\.?A|N\.?V|N\.?A|GROUP|INTERNATIONAL|& TECHNOLOGIES)\.?$/i;
   const KIND = /\s+(?:MANAGEMENT|INVESTORS|ADVISORS|ADVISERS|ASSOCIATES|INVESTMENTS)$/i, FIELD = /\s+(?:ASSET|CAPITAL|INVESTMENT|PORTFOLIO|FUND)$/i;
   function filer(raw) {
     const t = String(raw || "").replace(/\s*\/[^/]*\/\s*$/, "").replace(/\s+/g, " ").trim(), hit = ALIAS.find(([re]) => re.test(t));
@@ -382,7 +382,7 @@
       return more.length ? "Insider buyers outnumber sellers in " + more.length + " of " + Q.rows.length + " sectors" + (more.length <= 2 ? ": " + more.join(" and ") : "") + "." : "Insider sellers outnumber buyers in every sector.";
     }
     const top = S.P.shorts && S.P.shorts.ftd && (S.P.shorts.ftd.top || [])[0];
-    return top ? "Fails in " + top.t + " came to " + F.pct(top.share, 0) + " of a day's volume, the most of " + F.int(S.P.shorts.ftd.names) + " names." : "No failure to deliver was read tonight.";
+    return top ? "Fails in " + top.t + " reached " + F.pct(top.share, 0) + " of a day's volume, the most of " + F.int(S.P.shorts.ftd.names) + " names." : "No failure to deliver was read tonight.";
   }
   function sayRight() {
     if (!S.P) return null;

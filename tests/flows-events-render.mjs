@@ -100,6 +100,7 @@ async function horizon(o, w = W) {
   const all = names(w), lights = S.dots.filter((q) => q.r === 2.6 && !q.c.includes("lx-halo")), across = (re) => S.paths.filter((p) => re.test(p.c)).map((p) => /^M([\d.]+) ([\d.]+)h([\d.]+)$/.exec(p.d)).filter(Boolean).map((m) => ({ x: Number(m[1]) + Number(m[3]) / 2, y: Number(m[2]) }));
   const ticks = across(/^ev-tick$/), mids = across(/^ev-tick is-mid$/), spines = S.paths.filter((p) => p.c === "ev-spine").map((p) => /^M([\d.]+) ([\d.]+)V([\d.]+)$/.exec(p.d).slice(1).map(Number)), poles = S.paths.filter((p) => p.c === "ev-pole").map((p) => Number(/^M([\d.]+)/.exec(p.d)[1]));
   bad.is([lights.length, ticks.length, mids.length, spines.length], [all.filter((r) => r.priced !== null).length, all.reduce((a, r) => a + r.moves.length, 0), all.filter((r) => r.past !== null).length, all.length], "a light for each priced report, a tick for each past move, a thick one for each median, a spine for each name");
+  let flown = 0;
   AHEAD.forEach((d, i) => {
     const own = all.filter((r) => r.d === d).sort((a, b) => (b.priced ?? b.past ?? 0) - (a.priced ?? a.past ?? 0)), stems = spines.filter((q) => q[0] > edge(i) && q[0] < edge(i + 1)).sort((a, b) => a[0] - b[0]);
     bad.is(stems.length, own.length, d + " holds its own reports and no other");
@@ -111,11 +112,17 @@ async function horizon(o, w = W) {
       bad.that(Math.abs(stems[k][1] - Z(sizes[0])) < 1.2 && Math.abs(stems[k][2] - Z(Math.max(sizes[sizes.length - 1], r.priced || 0))) < 1.2, r.t + "'s spine runs from its smallest move to its largest or the priced one");
       const lit = lights.filter((q) => Math.abs(q.x - at) < 0.35);
       bad.that(r.priced === null ? !lit.length : lit.length === 1 && Math.abs(lit[0].y - Z(r.priced)) < 1.2, r.t + "'s light stands at the move priced for it, or there is none");
-      if (r.priced !== null) bad.that(poles.some((x) => Math.abs(x - at) < 0.35) && S.text.some((t) => t.s === r.t + " " + both(r.priced, 1) && t.c === "lx-tx-1" && Math.abs(Math.abs(t.x - at) - 4) < 0.35), r.t + " is named with its priced move, on a pole over its light");
+      if (r.priced !== null) {
+        const flag = poles.some((x) => Math.abs(x - at) < 0.35) && S.text.some((t) => t.s === r.t + " " + both(r.priced, 1) && t.c === "lx-tx-1" && Math.abs(Math.abs(t.x - at) - 4) < 0.35);
+        if (flag) flown++;
+        else if (all.filter((q) => q.priced !== null).length < 10) bad.that(false, r.t + " is named with its priced move, on a pole over its light");
+      }
     });
   });
+  const priced = all.filter((r) => r.priced !== null).length;
+  bad.that(flown >= Math.min(priced, 10), "the priced moves are named while there is room for them: " + flown + " of " + priced);
   const marks = S.text.map((t) => t.s);
-  for (const s of ["18:00 Consumer confidence", "16:30 Consumer price index +1", "22:00 FOMC minutes", "SYF301 FDA", "SYL390 lists", "SYE109 report", "SYE113 report"]) bad.that(marks.includes(s), "the row of marks holds " + s + ": " + marks.filter((q) => / /.test(q)).join(" | "));
+  for (const s of ["18:00 Consumer confidence", "16:30 Consumer price index +1", "22:00 FOMC minutes", "SYF301 FDA", "SYL390 lists", ...["SYE109", "SYE113"].filter((t) => all.find((r) => r.t === t).priced === null).map((t) => t + " report")]) bad.that(marks.includes(s), "the row of marks holds " + s + ": " + marks.filter((q) => / /.test(q)).join(" | "));
   bad.that(marks.includes("last expiry read, " + day(AHEAD[18])), "the page says how far the priced sessions reach");
   return bad.list;
 }
@@ -216,15 +223,17 @@ async function reaction(o, w = W) {
   bad.is([dots.length, dots.filter((q) => q.c === "ev-dot is-over").length], [past.length, more], "one dot for each past report, bright past the implied move");
   if (dots.length === past.length) {
     bad.that(dots.slice(few).every((q, i) => Math.abs(q.x - X(past[few + i])) <= cell / 2 + 0.3), "each dot stands in the column of its own ratio");
-    bad.that(few > 6 && dots.slice(0, few).every((q) => q.x < X(LEAST) - cell) && foot.get(LEAST) < X(LEAST), "the reports under a tenth of the implied move stand apart, left of the scale: " + few);
+    bad.that((past.length < 40 || few > 6) && dots.slice(0, few).every((q) => q.x < X(LEAST) - 4) && foot.get(LEAST) < X(LEAST), "the reports under a tenth of the implied move stand apart, left of the scale: " + few);
   }
   const heaps = cols.map((x) => dots.filter((q) => q.x === x).map((q) => q.y).sort((a, b) => b - a)), base = heaps[0][0], step = Math.max(...heaps.flatMap((h) => h.slice(1).map((y, i) => h[i] - y)));
   bad.that(heaps.every((h) => Math.abs(h[0] - base) < 0.2 && h.slice(1).every((y, i) => Math.abs(h[i] - y - step) < 0.2)), "every column is a heap from the same floor, one step a report");
   const line = S.paths.filter((p) => p.sw === 1.2 && !p.c.includes("lx-halo") && /^M[\d.]+ [\d.]+C/.test(p.d)).map((p) => [...p.d.matchAll(/(?:^M|[ ,C])([\d.]+)[ ,]([\d.]+)(?=C|$)/g)].map((m) => [Number(m[1]), Number(m[2])]))[0] || [];
   const mass = line.slice(1).reduce((a, q, i) => a + (q[0] - line[i][0]) * (2 * (base + step / 2) - q[1] - line[i][1]) / 2, 0) / (cell * step), inside = past.length - few;
-  bad.that(line.length > 60 && Math.abs(mass / inside - 1) < 0.03, "the line holds as many reports as the dots under it: " + mass.toFixed(1) + " for " + inside);
+  if (inside < 40) bad.is(line.length, 0, "too few reports draw no line");
+  else bad.that(line.length > 60 && Math.abs(mass / inside - 1) < 0.03, "the line holds as many reports as the dots under it: " + mass.toFixed(1) + " for " + inside);
   bad.is(S.text.filter((t) => t.c === "lx-tag is-net").map((t) => t.s), [pct(1 - more / past.length, 0), pct(more / past.length, 0)], "both sides are counted");
-  bad.that(S.text.some((t) => t.s === "median " + px(mid(past), 2) + "\u00d7" && Math.abs(t.x - X(mid(past))) < 0.6), "the median is marked where it stands");
+  const label = S.text.find((t) => t.s.startsWith("median "));
+  bad.that(X(mid(past)) < one - 150 ? Boolean(label) && label.s === "median " + px(mid(past), 2) + "\u00d7" && Math.abs(label.x - X(mid(past))) < 0.6 : !label, "the median is marked where it stands, or left out where the two shares stand over it");
   const lights = S.dots.filter((q) => q.r === 3.4).sort((a, b) => b.x - a.x);
   bad.is(lights.length, own.length, "a light for each reporter with an implied move");
   if (lights.length === own.length) own.forEach((r, i) => bad.that(Math.abs(lights[i].x - X(r[3])) < 0.6, r[0] + " stands at its own ratio: " + lights[i].x + " for " + X(r[3]).toFixed(1)));

@@ -308,7 +308,7 @@
       host.append(list, foot);
       screens.set(id, { foot, t: B.whole(id, "Names the feed picked", month, (at, fit) => T.table(at, {
         label: "Names the feed picked for the month", key: (r) => r[0], href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r[0]), get scroll() { return !fit || B.flow(); }, fill: fit ? [24, 46] : null, fit, said: (r) => r[0] + ": up in " + r[3] + " of " + r[2] + " years",
-        cols: (w) => [{ ...cell.name({ min: 72 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
+        cols: (w) => [{ ...cell.name({ min: 72, fr: 0.6 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
       }), () => S.macro.seasonality.performers[slot].rows, list) });
     }
     const own = screens.get(id);

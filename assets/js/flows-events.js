@@ -158,11 +158,17 @@
         const a = X(q.a) - col / 2, b = X(q.b) + col / 2, y = Y(q.move);
         if (was !== null) beam(g, `M${f1(a)} ${f1(was)}V${f1(y)}`, { tone, w: lead ? 1.2 : 1, k: 0, a: lead ? 0.8 : null, cap: "butt" });
         beam(g, `M${f1(a)} ${f1(y)}H${f1(b)}`, { tone, w: lead ? 1.8 : 1, k: lead ? (q.move - lo) / ((peak - lo) || 1) : 0, cap: "butt" });
-        if (lead && (b - a >= 36 || q === M.most || q === M.least)) {
-          const above = FUNDS.slice(1).map(([o]) => (M.days[q.a].move || {})[o]).filter((o) => o && known(o.move) && o.move > q.move).map((o) => Y(o.move)), tight = b - a < 36, up = !tight && q === M.most && y - Math.max(0, ...above) > 20, low = tight ? Math.max(...line.filter((o) => known(o.move) && o.b >= q.a - 1 && o.a <= q.b + 1).map((o) => Y(o.move))) : y;
-          s("text", { class: slim ? (q === M.most ? "lx-tx-1" : "lx-tx-2") : q === M.most ? "bx-n1" : "bx-n2", x: f1(clamp((a + b) / 2, gl + 16, W - 16)), y: f1(up ? y - 6 : low + 15), "text-anchor": "middle", text: F.pct(q.move, 2) + (q.n > 1 && !slim && b - a > 110 ? " each session" : "") }, g);
-        }
         was = y;
+      }
+      const set = [], rank = (q) => (q === M.most ? 0 : q === M.least ? 1 : 2);
+      for (const q of lead ? line.filter((o) => known(o.move)).sort((o, p) => rank(o) - rank(p) || o.a - p.a) : []) {
+        const a = X(q.a) - col / 2, b = X(q.b) + col / 2, y = Y(q.move), tight = b - a < 36;
+        if (tight && rank(q) > 1) continue;
+        const above = FUNDS.slice(1).map(([o]) => (M.days[q.a].move || {})[o]).filter((o) => o && known(o.move) && o.move > q.move).map((o) => Y(o.move)), up = !tight && q === M.most && y - Math.max(0, ...above) > 20, low = tight ? Math.max(...line.filter((o) => known(o.move) && o.b >= q.a - 1 && o.a <= q.b + 1).map((o) => Y(o.move))) : y;
+        const text = F.pct(q.move, 2) + (q.n > 1 && !slim && b - a > 110 ? " each session" : ""), half = text.length * (slim ? 2.9 : 3.4) + 2, x = clamp((a + b) / 2, gl + 16, W - 16), at = up ? y - 6 : low + 15;
+        if (set.some((o) => Math.abs(o.x - x) < o.half + half && Math.abs(o.at - at) < 13)) continue;
+        set.push({ x, at, half });
+        s("text", { class: slim ? (q === M.most ? "lx-tx-1" : "lx-tx-2") : q === M.most ? "bx-n1" : "bx-n2", x: f1(x), y: f1(at), "text-anchor": "middle", text }, g);
       }
       if (line.length) { const e = line[line.length - 1]; if (known(e.move)) tags.push({ t, y: Y(e.move) + 4, v: e.move, o: lead ? 0 : 1, x: X(e.b) + col / 2 }); }
     }
