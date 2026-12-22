@@ -57,7 +57,7 @@
     if (!host) return null;
     const was = HOSTS.get(host);
     if (was) was.destroy();
-    const S = { rows: [], st: { state: "pending", reason: "Reading the flagged windows." }, session: null };
+    const S = { rows: [], st: { state: "pending", reason: "Reading the flagged windows." }, session: null, cut: false };
     const U = { map: null, state: "wait" };
     let mode = "lean", M = null, G = null, W = 0, H = 0, sel = null, hot = null, raf = 0, dead = false, lit = false, full = null;
     const cv = h("canvas", { class: "lx-cv", role: "img" });
@@ -128,7 +128,7 @@
       const n = byId(hot || sel);
       meta.toggleAttribute("data-rest", !n);
       const parts = (...list) => meta.replaceChildren(...list.filter(Boolean).map((t) => h("span", null, t + " ")));
-      if (!n) { parts(money(M.total) + " sided", "of " + money(M.flagged) + " flagged"); return; }
+      if (!n) { parts(money(M.total) + " sided", "of " + money(M.flagged) + " flagged", S.cut && "\u00b7 " + S.rows.length + " largest windows"); return; }
       const flow = M.edges[n.layer ? n.layer - 1 : 0].filter((e) => (n.layer ? e.b : e.a) === n.id).sort((a, b) => b.v - a.v)[0];
       const other = flow ? byId(n.layer ? flow.a : flow.b) : null;
       parts(nameOf(n) + " " + money(n.v), share(n.share), other && "most " + (n.layer ? "from " : "to ") + nameOf(other));
@@ -332,6 +332,7 @@
         S.rows = ok ? alerts.rows : [];
         S.st = st || { state: "pending", reason: "Reading the flagged windows." };
         S.session = ok && typeof alerts.sessionDate === "string" ? alerts.sessionDate : null;
+        S.cut = ok && alerts.shed > 0;
         if (U.state === "wait" && S.rows.length) return;
         build();
       },

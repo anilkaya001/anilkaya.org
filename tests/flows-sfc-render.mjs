@@ -679,7 +679,7 @@ const heroDom = (page) => page.evaluate(() => {
   eq(chips.map((c) => c[0]), ["windows", "held", "tide", "poll"], "the strip names four sources: windows, the held set, the sector tide and the last poll");
   eq(chips[0][2], "as of " + view.period.asOfText, "the windows chip says when the windows are from, in TRT");
   const seen = view.scope.seen, held = view.scope.held;
-  eq(chips[1], ["held", seen === null ? "withheld" : seen > held ? "partial" : "fresh", seen !== null && seen > held ? `${held} of ${seen} held` : seen === null ? `${held} held, shed count not recorded` : `${held} held`], "the held chip says how many of the seen windows are held");
+  eq(chips[1], ["held", seen === null ? "withheld" : seen > held ? "partial" : "fresh", seen !== null && seen > held ? `${held} of ${seen} held` : seen === null ? `${held} held, total not recorded` : `${held} held`], "the held chip says how many of the seen windows are held");
   eq(chips[2][2], "as of " + view.tide.at, "the tide chip carries the tide's own time");
   ok(/^\d\d:\d\d:\d\d TRT$/.test(chips[3][2]) && chips[3][1] === "fresh", "the poll chip is a static TRT stamp to the second, fresh: " + chips[3][2]);
   ok(await m.page.$$eval("#sfStrip .sf-sc", (a) => a.every((c) => c.querySelector("i") && c.querySelector("b").textContent.length > 0)), "every chip carries a glyph and its name, so colour is never the only cue");

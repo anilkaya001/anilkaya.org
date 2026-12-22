@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = readFileSync(path.join(ROOT, "assets/js/flows-asset.js"), "utf8");
+const ASSET = readFileSync(path.join(ROOT, "assets/js/flows-asset.js"), "utf8"), SRC = readFileSync(path.join(ROOT, "assets/js/flows-headline.js"), "utf8");
 let checks = 0;
 const same = (got, want, said) => { checks++; assert.deepStrictEqual(got, want, said); };
 
@@ -76,9 +76,10 @@ const TOPICS = [
 async function helper(src, list = LIST) {
   const t = Object.keys(list), body = { v: 1, status: "ok", t, nm: t.map((k) => list[k] + " Inc"), sn: t.map((k) => list[k]), lg: t.map(() => 1) };
   const ctx = vm.createContext({ window: { FlowsUI: Object.freeze({}) }, document: {}, fetch: async () => ({ ok: true, json: async () => body }) });
+  vm.runInContext(ASSET, ctx);
   vm.runInContext(src, ctx);
-  const A = ctx.window.FlowsUI.asset, early = A.about(CASES[0][0], []);
-  await A.load();
+  const A = ctx.window.FlowsUI.headline, early = A.about(CASES[0][0], []);
+  await A.read();
   return { A, early };
 }
 

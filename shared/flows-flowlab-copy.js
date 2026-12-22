@@ -218,7 +218,7 @@ export const FACTS = Object.freeze({
   past: "Past open interest",
   pastPrem: "Premium in them",
   median: "Median ratio",
-  lean: "Lean up, down",
+  lean: "Lean",
   packages: "Partly in packages",
   sided: "Side known",
   clear: "Strikes clear of zero",
