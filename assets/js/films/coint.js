@@ -53,7 +53,7 @@
   const span = (...lists) => { let lo = Infinity, hi = -Infinity; for (const l of lists) for (const v of l) { if (v < lo) lo = v; if (v > hi) hi = v; } return [lo, hi]; };
   const plane = (b, [lo, hi], room = 0.04) => { const pad = (hi - lo) * room; return (v) => b.y + (hi + pad - v) / (hi - lo + 2 * pad) * b.h; };
   const chars = (b) => (b.phone ? 6.2 : b.W > 2000 ? 8.4 : 6.6);
-  const railBox = (b, left, right) => [b.x + left.length * chars(b) + 14, b.x + b.w - right.length * chars(b) - 14, b.foot + (b.W > 2000 ? 11 : 8)];
+  const railBox = (b, left, right) => [b.x + left.length * chars(b) + 22, b.x + b.w - right.length * chars(b) - 22, b.foot + (b.W > 2000 ? 11 : 8)];
   function rail(p, b, left, right, at) {
     const [x0, x1, y] = railBox(b, left, right), h = 4 * p.z;
     p.as("rail", { from: null }).hairline(x0, y, x1, y, { k: 0.28 });
@@ -64,6 +64,11 @@
   const ends = (p, b) => p.label("left", b.x, b.foot, "day 1").label("right", b.x + b.w, b.foot, "day " + DAYS, { align: "r" });
 
   const clear = (list, X, x0, x1, up) => { let y = up ? Infinity : -Infinity; for (let t = 0; t < DAYS; t++) if (X(t) >= x0 && X(t) <= x1) y = up ? Math.min(y, list[t]) : Math.max(y, list[t]); return y; };
+  function quiet(list, X, line, wide) {
+    let best = null;
+    for (let a = 0, t = 1; t <= list.length; t++) if (t === list.length || (list[t] < line) !== (list[a] < line)) { const room = X(t - 1) - X(a); if (room > wide && (!best || room > best.room)) best = { x: (X(a) + X(t - 1)) / 2, up: list[a] > line, room }; a = t; }
+    return best;
+  }
   function ribbon(p, s, b, top, low, gap, big, o) {
     const X = dayX(b), end = o.upto * (DAYS - 1), k = Math.floor(end), q = Math.min(DAYS - 1, k + 1), w = b.phone ? 0.95 : 1.25;
     p.as("gap");
@@ -101,7 +106,9 @@
       const Y = plane(b, span(s.lead, s.free)), wide = Math.max(...Array.from(s.free, (v, t) => Math.abs(s.lead[t] - v))), q = ribbon(p, s, b, Array.from(s.lead, Y), Array.from(s.path, Y), s.gaps, mix(wide, s.apart, 0.6), { upto: 1, flat: 0, dim: 1, w: b.phone ? 0.5 : 0.8 }), x = q.X(s.w), y0 = Y(s.lead[s.w]), y1 = Y(s.path[s.w]);
       const loose = clamp(s.tie / 0.05, 0, 1), ghost = Array.from(s.free, Y), end = b.x + b.w;
       p.as("free", { from: null }).path(ghost.map((y, t) => [q.X(t), y]), { tone: "teal", core: 0.3 * loose, glow: 0, heat: 0, w: 0.6 });
-      p.label("free", end, clear(ghost, q.X, end - (b.W > 2000 ? 150 : 108), end, true) - 7, "without the pull", { align: "r", up: true, quiet: true, k: loose });
+      let low = DAYS - 1;
+      for (let t = DAYS - 60; t < DAYS; t++) if (Math.abs(s.lead[t] - s.free[t]) > Math.abs(s.lead[low] - s.free[low])) low = t;
+      p.label("free", q.X(low) - 12, ghost[low], "without the pull", { align: "r", mid: true, quiet: true, k: loose });
       p.as("wide", { from: "two" }).beam(x, y0, x, y1, { core: 2.2, glow: 0.8, heat: 0.6, w: b.phone ? 1.1 : 1.6 });
       p.me(q.lead[0], q.lead[1]);
       p.label("wide", x, Math.min(y0, y1) - 10, fixed(s.apart, 1), { align: "c", up: true, fig: true });
@@ -126,7 +133,8 @@
       const side = x0 > b.x + b.w * 0.66, long = b.W > 2000 ? 160 : 118, from = side ? x0 - 10 : hx + 12, over = top.map((y, t) => Math.min(y, low[t]));
       if (h !== null) p.label("half", from, up ? Math.min(hy + 8, clear(over, X, side ? from - long : from, side ? from : from + long, true) - 8) : hy, "half after " + fixed(h, 1) + " days", { align: side ? "r" : "l", up, mid: !up, tone: "ice", k: on });
       p.label("wide", x0, C(0)[1] + (up ? -10 : 10), fixed(Math.abs(z0), 1), { align: "c", up, fig: true, k: s.go });
-      p.label("zero", b.x, mid - 5, "no gap", { up: true, quiet: true, k: f });
+      const calm = quiet(top, X, mid, b.W > 2000 ? 62 : 44);
+      if (calm) p.label("zero", calm.x, mid + (calm.up ? -5 : 5), "no gap", { align: "c", up: calm.up, quiet: true, k: clamp(f * 4 - 3, 0, 1) });
       ends(p, b);
     },
   };

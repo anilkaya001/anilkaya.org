@@ -206,7 +206,8 @@
       p.as("left", { from: null }).beam(X(t.theta), base, X(t.theta), Y(t.J), { tone: "amber", core: 2.6, glow: 1.6, heat: 0.8, w: b.phone ? 2 : 3 });
       p.me(X(t.theta), Y(t.J));
       const side = t.theta < old.theta ? 1 : -1, away = Math.sqrt(most - old.J) * old.se * side;
-      p.label("left", X(t.theta) + 14 * side * p.z, Math.min(base - 12, (base + Y(t.J)) / 2), "tension " + fixed(t.J, 1), { tone: "amber", mid: true, align: side > 0 ? "l" : "r", k: clamp(s.come * 4, 0, 1) });
+      const y = Math.min(base - 12, (base + Y(t.J)) / 2), half = Math.sqrt(Math.max(0, (base - y) / h * most - old.J)) * old.se, open = side * (X(old.theta + side * half) - X(t.theta)) > (b.phone ? 88 : b.W > 2000 ? 140 : 104), from = open ? X(t.theta) : side > 0 ? Math.min(X(t.theta), X(old.theta - half)) : Math.max(X(t.theta), X(old.theta + half)), way = open ? side : -side;
+      p.label("left", from + 14 * way * p.z, y, "tension " + fixed(t.J, 1), { tone: "amber", mid: true, align: way > 0 ? "l" : "r", k: clamp(s.come * 4, 0, 1) });
       p.label("old", X(old.theta + away) + 10 * side * p.z, Y(most) + 6, (b.phone ? "without D " : "without the fourth ") + fixed(old.J, 1), { tone: "ice", align: side > 0 ? "l" : "r", mid: true, k: clamp(s.come * 4, 0, 1) });
       ticks(p, b, X, [3, 4, 5, 6, 7]);
     },

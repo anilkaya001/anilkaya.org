@@ -103,7 +103,7 @@ prove(FILM, judge, [
   ["points that move up when the axis changes", "p.point(X(on ? before(t) : mu), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2,", "p.point(X(on ? before(t) : mu), Y(s.y[t] * 0.97), { r: b.phone ? 1.5 : 2.2,"],
   ["a cloud over the wrong day", "before = (t) => mix(s.y[t - k], s.y[Math.max(0, t - k - 1)], fr)", "before = (t) => mix(s.y[Math.max(0, t - k - 1)], s.y[t - k], fr)"],
   ["a memory that stops before the last bar", "drive: { lag: [[1400, 1], [5000, LAGS, \"line\"]] }", "drive: { lag: [[1400, 1], [5000, LAGS - 1, \"line\"]] }"],
-  ["light as wide at every distance", "p.mark(x, Y(a.mean + z0 * a.sd), x, Y(a.mean + z1 * a.sd),", "p.mark(x, Y(a.mean + z0 * one), x, Y(a.mean + z1 * one),"],
+  ["light as wide at every distance", "const y0 = Y(a.mean + z0 * a.sd), y1 = Y(a.mean + z1 * a.sd),", "const y0 = Y(a.mean + z0 * one), y1 = Y(a.mean + z1 * one),"],
   ["today printed as tomorrow", "figure: (s) => ({ text: signed(s.y[DAYS], 1), tone: s.inside", "figure: (s) => ({ text: signed(s.y[DAYS - 1], 1), tone: s.inside"],
   ["ranges drawn at one width", "const r = s.z * s.p.sd[i]; p.mark(", "const r = s.z * s.p.sd[0]; p.mark("],
   ["a finger that lifts today by half", "of: (x, y, s, b) => (b.y + b.h / 2 - y) / (b.h / 2) * s.top,", "of: (x, y, s, b) => (b.y + b.h / 2 - y) / b.h * s.top,"],

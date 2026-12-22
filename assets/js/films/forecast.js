@@ -31,9 +31,9 @@
     for (let t = 1; t < y.length; t++) y[t] = PHI * y[t - 1] + g.normal();
     const mem = memory(y, DAYS, LAGS), f = fit(y, DAYS), p = promises(y);
     for (let i = 0; i < MAY; i++) for (let h = 1; h <= FAN; h++) may[i * (FAN + 1) + h] = f.r * may[i * (FAN + 1) + h - 1] + f.s * g.normal();
-    let top = 0;
-    for (const v of y) top = Math.max(top, Math.abs(v));
-    return { y, may, mem, f, p, top: top * 1.04, end: y[DAYS - 1], z95: zOf(0.95), most: Math.max(...p.sd) };
+    let top = Math.abs(f.mu) + 2.9 * ahead(f, f.mu, FAN).sd;
+    for (const v of y) top = Math.max(top, 1.04 * Math.abs(v));
+    return { y, may, mem, f, p, top, end: y[DAYS - 1], z95: zOf(0.95), most: Math.max(...p.sd) };
   }
 
   const days = (n) => n + (n === 1 ? " day" : " days");
@@ -43,7 +43,7 @@
 
   const fine = (b) => (b.phone ? 0.8 : 1), level = (s, b, top = s.top) => (v) => b.y + b.h / 2 - v / top * (b.h / 2);
   const chars = (b) => (b.phone ? 6.2 : b.W > 2000 ? 8.4 : 6.6);
-  const railBox = (b, left, right) => [b.x + left.length * chars(b) + 14, b.x + b.w - right.length * chars(b) - 14, b.foot + 8 * (b.W > 2000 ? 1.4 : 1)];
+  const railBox = (b, left, right) => [b.x + left.length * chars(b) + 22, b.x + b.w - right.length * chars(b) - 22, b.foot + 8 * (b.W > 2000 ? 1.4 : 1)];
   function rail(p, b, left, right, stops, hot) {
     const [x0, x1, y] = railBox(b, left, right), h = 3 * p.z;
     p.as("rail", { from: null }).hairline(x0, y, x1, y, { k: 0.26 });
@@ -52,6 +52,11 @@
   }
   const onRail = (key, lo, hi, left, right) => ({ key, min: lo, max: hi, at: (s, b) => { const [x0, x1, y] = railBox(b, left, right); return [mix(x0, x1, (s[key] - lo) / (hi - lo)), y]; }, of: (x, y, s, b) => { const [x0, x1] = railBox(b, left, right); return lo + (x - x0) / (x1 - x0) * (hi - lo); } });
 
+  function quiet(list, X, line, wide) {
+    let best = null;
+    for (let a = 0, t = 1; t <= list.length; t++) if (t === list.length || (list[t] < line) !== (list[a] < line)) { const room = X(t - 1) - X(a); if (room > wide && (!best || room > best.room)) best = { x: (X(a) + X(t - 1)) / 2, up: list[a] > line, room }; a = t; }
+    return best;
+  }
   const series = {
     id: "series", kind: (s) => "Day " + (Math.round(s.upto * (DAYS - 1)) + 1), enter: 600, hold: 6800, after: 2500,
     drive: { upto: [[150, 0], [2900, 1, "line"]] },
@@ -67,7 +72,9 @@
       p.as("days");
       for (let t = 0; t < DAYS; t++) p.point(X(t), Y(s.y[t]), { r: b.phone ? 1.1 : 1.6, core: t <= end ? 1.1 : 0, glow: 0 });
       p.me(X(end), Y(v));
-      p.label("left", b.x, b.foot, "day 1").label("right", b.x + b.w, b.foot, "day " + DAYS, { align: "r" }).label("mean", b.x, Y(mu) - 6, "average", { up: true, quiet: true });
+      p.label("left", b.x, b.foot, "day 1").label("right", b.x + b.w, b.foot, "day " + DAYS, { align: "r" });
+      const calm = quiet(Array.from({ length: DAYS }, (_, t) => Y(s.y[t])), X, Y(mu), (b.W > 2000 ? 66 : 48));
+      if (calm) p.label("mean", calm.x, Y(mu) + (calm.up ? -6 : 6), "average", { align: "c", up: calm.up, quiet: true });
     },
   };
 
@@ -153,14 +160,15 @@
       const x = x0 + i * gap, a = ahead(f, today, i * gap / pitch), lit = clamp(s.open * (cols + 12) - i, 0, 12) / 12 * dim;
       for (let j = 0; j < rows; j++) {
         const z0 = -3 + 6 * j / rows, z1 = z0 + 6 / rows, z = (z0 + z1) / 2, d = Math.exp(-0.5 * z * z) * Math.min(1.2, one / a.sd) * lit;
-        p.mark(x, Y(a.mean + z0 * a.sd), x, Y(a.mean + z1 * a.sd), (b.phone ? 0.8 : 0.95) * p.z, 0.72 * d, 0.05 * d, 0, 1, 0);
+        const y0 = Y(a.mean + z0 * a.sd), y1 = Y(a.mean + z1 * a.sd), on = y1 > b.y - 12 && y0 < b.y + b.h + 8 ? d : 0;
+        p.mark(x, y0, x, y1, (b.phone ? 0.8 : 0.95) * p.z, 0.72 * on, 0.05 * on, 0, 1, 0);
       }
     }
-    const w = FAN + 1, thin = (b.phone ? 0.1 : 0.17) * (after ? 0.35 : 1);
+    const w = FAN + 1, edge = (y) => clamp(y, b.y - 14, b.y + b.h + 8), thin = (b.phone ? 0.1 : 0.17) * (after ? 0.35 : 1);
     p.as("may", { from: after ? undefined : null });
     for (let i = 0; i < MAY; i++) for (let h = 1; h <= FAN; h++) {
       const u = clamp(s.open * (FAN + 3) - h, 0, 1), y0 = f.mu + f.r ** (h - 1) * (today - f.mu) + s.may[i * w + h - 1], y1 = f.mu + f.r ** h * (today - f.mu) + s.may[i * w + h];
-      p.beam(X(T + h - 1), Y(y0), X(T + h), Y(y1), { w: b.phone ? 0.5 : 0.65, core: thin * u, glow: 0, heat: 0 });
+      p.beam(X(T + h - 1), edge(Y(y0)), X(T + h), edge(Y(y1)), { w: b.phone ? 0.5 : 0.65, core: thin * u, glow: 0, heat: 0 });
     }
     p.as("curve").path([[x0, Y(today)], ...Array.from({ length: LAGS }, (_, i) => [X(T + (i + 1) * FAN / LAGS), Y(ahead(f, today, (i + 1) * FAN / LAGS).mean)])], { tone: "ice", k: 0.8 * s.open * dim, w: b.phone ? 1 : 1.4 });
     p.as("edge", { from: after ? undefined : null });
@@ -202,7 +210,7 @@
       p.as("arrived", { from: null });
       for (let i = 1; i < FAN; i++) p.point(X(T + i), Y(s.y[T + i]), { r: b.phone ? 1.3 : 1.9, core: i <= k ? 1.1 : 0, glow: 0 });
       p.me(X(T + s.day), Y(v));
-      p.label("hi", X(T + 1) + tick + 5, Y(s.next.hi) - 4, signed(s.next.hi, 1), { tone: "ice", up: true, k: g }).label("lo", X(T + 1) + tick + 5, Y(s.next.lo) + 4, signed(s.next.lo, 1), { tone: "ice", k: g });
+      p.label("hi", X(T + 1) - tick - 6, Y(s.next.hi), signed(s.next.hi, 1), { tone: "ice", align: "r", mid: true, k: g }).label("lo", X(T + 1) - tick - 6, Y(s.next.lo), signed(s.next.lo, 1), { tone: "ice", align: "r", mid: true, k: g });
     },
   };
 

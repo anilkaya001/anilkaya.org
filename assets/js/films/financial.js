@@ -207,7 +207,7 @@
       const mark = E > 7 ? 4 : 2;
       for (let d = -Math.floor(E / mark) * mark; d <= E; d += mark) p.label("x" + d, X(d), b.foot, d ? signed(d, 0) : "average", { align: "c" });
       for (const c of [1, 10, 100]) if (c < most) p.label("c" + c, b.x + b.w, H(c) - 3, days(c), { align: "r", up: true, quiet: true, k: s.log });
-      p.label("bell", X(-1.7), H(DAYS * size * math.pdf(1.7)) - 4, "normal", { align: "r", tone: "ice", up: true, k: s.draw });
+      p.label("bell", X(-1.7) - (b.phone ? 6 : 10), H(DAYS * size * math.pdf(1.7)) - 4, "normal", { align: "r", tone: "ice", up: true, k: s.draw });
     },
     touch: {
       key: "k", min: 1, max: 6, step: 0.1, after: 4900, label: "Deviations from the average", hint: "Move the threshold",
