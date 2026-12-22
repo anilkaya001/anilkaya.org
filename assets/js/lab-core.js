@@ -21,7 +21,8 @@ from matplotlib.text import Text as _Text
 _WHITE, _ICE, _AMBER, _UP, _DOWN, _VIOLET, _TEAL, _GREY = "#f3f5f9", "#8dbbff", "#ffb35a", "#3ddc9a", "#ff6f66", "#b9a3ff", "#63d3d6", "#9aa1b0"
 _INK2, _HAIR = "#a4a9b4", (0.878, 0.902, 0.953, 0.24)
 _GOLD, _CREAM, _BRASS, _OLIVE = "#da9100", "#c9c6ac", "#af983f", "#6f6b57"
-_QUIET = {_OLIVE: _GREY, "#8a8a8a": _GREY, "#888888": _GREY, "#8fa3b0": _GREY, "#2b2b2b": _GREY, "#000000": _WHITE, "#8888aa": _WHITE}
+_OWN = (_WHITE, _ICE, _AMBER, _GREY, _VIOLET, _TEAL, _UP, _DOWN)
+_QUIET = {**{c: c for c in _OWN}, _OLIVE: _GREY, "#8a8a8a": _GREY, "#888888": _GREY, "#8fa3b0": _GREY, "#2b2b2b": _GREY, "#000000": _WHITE, "#8888aa": _WHITE}
 
 plt.rcParams.update({
     "figure.facecolor": "none", "axes.facecolor": "none", "savefig.facecolor": "none", "savefig.edgecolor": "none",
@@ -37,7 +38,7 @@ plt.rcParams.update({
     "legend.frameon": False, "legend.handlelength": 1.4, "legend.borderaxespad": 0.2,
     "figure.dpi": 72, "savefig.dpi": 72, "figure.figsize": (7.0, 4.2), "svg.fonttype": "none",
     "lines.linewidth": 2, "lines.markersize": 5, "lines.solid_capstyle": "round", "patch.linewidth": 0,
-    "axes.prop_cycle": matplotlib.cycler(color=[_ICE, _WHITE, _AMBER, _VIOLET, _TEAL, _UP, _DOWN, _GREY]),
+    "axes.prop_cycle": matplotlib.cycler(color=[_WHITE, _ICE, _AMBER, _GREY, _VIOLET, _TEAL, _UP, _DOWN]),
 })
 
 def _room():
@@ -100,7 +101,7 @@ def _table(f, warm):
         if not drawn and not any(c == _OLIVE for c, solid, w in flat) and any(c == _OLIVE and solid and w >= 1.2 for c, solid, w in curves):
             t[_OLIVE] = _ICE
     bright = [c for c in used if c not in t and _family(c) != "grey"]
-    lead = not any(c in used for c in (_GOLD, _CREAM, _BRASS))
+    lead = not any(c in used for c in (_GOLD, _CREAM, _BRASS, *_OWN))
     taken = {t[c] for c in used if c in t}
     want = {"red": (_AMBER, _DOWN, _VIOLET), "gold": (_AMBER, _VIOLET, _ICE), "green": (_TEAL, _ICE, _VIOLET), "blue": (_ICE, _TEAL, _VIOLET), "violet": (_VIOLET, _ICE, _TEAL)}
     for i, c in enumerate(bright):
@@ -563,6 +564,13 @@ def _grab_figs():
     return box;
   }
 
+  function told(stream, text) {
+    stream.innerHTML = colorize(text.replace(/\n+$/, ""));
+    stream.classList.toggle("is-table", /={20,}/.test(text));
+    const found = estimates(text);
+    if (found.length) stream.before(estimateBox(found));
+  }
+
   async function run(code, els) {
     const out = els.out, figs = els.figs;
     const stream = document.createElement("span"); stream.className = "cell__stream";
@@ -589,7 +597,10 @@ def _grab_figs():
 
     const text = (s) => write(s.endsWith("\n") ? s : s + "\n");
     py.setStdout({ batched: text }); py.setStderr({ batched: text });
-    const print = () => { settle(); stream.innerHTML = colorize(buf.replace(/\n+$/, "")); stream.classList.toggle("is-table", /={20,}/.test(buf)); const found = estimates(buf); if (found.length) stream.before(estimateBox(found)); };
+    const print = () => {
+      if (/\bend\s*=|\.write\(/.test(code) && typeof py.runPython === "function") { try { py.runPython("import sys; sys.stdout.flush(); sys.stderr.flush()"); } catch {} }
+      settle(); told(stream, buf);
+    };
     try {
       try { await py.runPythonAsync(code); }
       catch (e) {
@@ -719,7 +730,7 @@ def _grab_figs():
     };
   }
 
-  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, said = "", figsEl = null } = {}) {
+  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, said = "", figsEl = null, first = null } = {}) {
     const cell = document.createElement("div"); cell.className = "cell";
     const bar = document.createElement("div"); bar.className = "cell__bar";
     bar.innerHTML = '<span class="cell__title"></span><span class="cell__hint" aria-hidden="true"></span><button class="cell__reset" type="button">Reset</button><button class="cell__run btn" type="button">Run</button>';
@@ -746,6 +757,17 @@ def _grab_figs():
     cell.append(bar, wrap, line, out);
     if (!figsEl) { figs.className = "cell__figs"; cell.append(figs); }
 
+    const before = () => {
+      if (!first) return;
+      const note = document.createElement("p"), stream = document.createElement("span");
+      note.className = "cell__first"; note.textContent = "The result, worked out before you came. Run makes it yours.";
+      stream.className = "cell__stream";
+      out.replaceChildren(note, stream);
+      if (first.out) told(stream, first.out);
+      if (Array.isArray(first.figs) && first.figs.length) renderFigs(figs, first.figs);
+    };
+    before();
+
     const runBtn = bar.querySelector(".cell__run");
     const resetBtn = bar.querySelector(".cell__reset");
     async function doRun() {
@@ -770,12 +792,12 @@ def _grab_figs():
       if (typeof onResult === "function") onResult(ok, runBtn, out);
     }
     runBtn.addEventListener("click", doRun);
-    resetBtn.addEventListener("click", () => { editor.value = initial; paint(); out.textContent = ""; figs.innerHTML = ""; cell.classList.remove("is-ran"); });
+    resetBtn.addEventListener("click", () => { editor.value = initial; paint(); out.textContent = ""; figs.innerHTML = ""; cell.classList.remove("is-ran"); before(); });
     const typed = edit(editor, paint);
     editor.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); doRun(); } else typed(e); });
 
     return { el: cell, run: doRun, getCode: () => editor.value };
   }
 
-  window.Lab = { run, makeCell, breath, explain, estimates, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
+  window.Lab = { run, makeCell, breath, explain, estimates, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, listing: lined, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
 })();

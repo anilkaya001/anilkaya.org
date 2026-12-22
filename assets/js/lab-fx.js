@@ -94,7 +94,7 @@
   }
 
   const turns = new WeakMap();
-  function pageTurn(host, dir, swapIn, { here = true } = {}) {
+  function pageTurn(host, dir, swapIn, { here = true, stays = null } = {}) {
     if (!host) return;
     const turn = {}, still = reduce(), d = dir < 0 ? -1 : 1;
     turns.set(host, turn);
@@ -102,7 +102,8 @@
       if (turns.get(host) !== turn) return;
       host.style.transition = "none";
       host.style.opacity = "1";
-      if (!still && host.animate) host.animate([{ opacity: 0.25, transform: `translateX(${d * 14}px)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: EASE });
+      const kept = stays && stays(), moving = kept && kept.parentElement ? [...kept.parentElement.children].filter((node) => node !== kept) : [host];
+      if (!still && host.animate) for (const node of moving) node.animate([{ opacity: 0.25, transform: `translateX(${d * 14}px)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: EASE });
     };
     if (here) { Promise.resolve(swapIn()).finally(arrive); return; }
     host.style.transition = still ? "none" : "opacity 140ms linear";

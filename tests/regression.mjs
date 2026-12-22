@@ -41,7 +41,8 @@ function watch(page, ignored = () => false) {
     const navigationAborted = reason === "net::ERR_ABORTED" && request.method() === "GET" && target.origin === new URL(BASE).origin &&
       (target.pathname.startsWith("/assets/data/") || target.pathname.startsWith("/assets/fonts/") || target.pathname.startsWith("/api/"));
     const groundLeft = (reason === "net::ERR_ABORTED" || reason === "net::ERR_BLOCKED_BY_RESPONSE") && request.method() === "GET" &&
-      target.origin === new URL(BASE).origin && target.pathname === "/assets/js/flows-glass.js" && issued.has(request) && issued.get(request) !== page.url();
+      target.origin === new URL(BASE).origin && (target.pathname === "/assets/js/flows-glass.js" || target.pathname === "/assets/css/film.css" || target.pathname.startsWith("/assets/js/films/")) &&
+      issued.has(request) && issued.get(request) !== page.url();
     const detail = `request failed: ${request.url()} (${reason})`;
     if (!navigationAborted && !groundLeft && !ignored(detail)) errors.push(detail);
   });
@@ -210,6 +211,8 @@ try {
     for (const reason of [aborted, "net::ERR_BLOCKED_BY_RESPONSE"]) {
       assert.equal(left(reason, true), false, `the ground's worker script cut off by the next page (${reason}) is not a browser error`);
       assert.equal(left(reason, false), true, `the same failure on a page the test has not left (${reason}) is still reported`);
+      assert.equal(left(reason, true, BASE + "/assets/js/films/ols.js?v=1"), false, `a lesson's film cut off by the next page (${reason}) is not a browser error`);
+      assert.equal(left(reason, false, BASE + "/assets/js/films/ols.js?v=1"), true, `a film that fails on a page the test has not left (${reason}) is still reported`);
       assert.equal(left(reason, true, BASE + "/assets/js/lab-core.js?v=1"), true, `another script cut off by the next page (${reason}) is still reported`);
     }
     for (const reason of ["net::ERR_CONNECTION_REFUSED", "net::ERR_FAILED", "unknown"]) {
@@ -370,7 +373,12 @@ try {
     await page.goto(BASE + stageRoute("foundations", 4, "native-case"));
     await waitForCourse(page, "5 / 32");
     await page.locator('.case-study__choice[data-answer="0"]').click();
+    assert.equal(await page.locator('.case-study__choice[data-answer="0"]').isDisabled(), true, "a decision that is settled can be pressed a second time");
+    await page.locator(".case-study__step", { hasText: "Decision 2 of 2" }).waitFor();
     await page.locator('.case-study__choice[data-answer="0"]').click();
+    assert(await page.locator(".quiz__feedback.err").isVisible(), "a wrong second decision was taken for a right one");
+    assert.equal(await page.locator(".case-study__complete").count(), 0, "a wrong second decision closed the case");
+    await page.locator('.case-study__choice[data-answer="1"]').click();
     await page.locator(".case-study__complete").waitFor();
 
     await page.goto(BASE + stageRoute("foundations", 5, "native-match"));

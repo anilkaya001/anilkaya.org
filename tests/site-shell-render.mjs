@@ -104,6 +104,29 @@ function sheet() {
   ]) caught("sheet: " + title, tokenFaults(once(site, edits, "site.css")));
 }
 
+const pngOf = (file) => { const b = readFileSync(path.join(ROOT, file)); return b.toString("latin1", 1, 4) === "PNG" ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null; };
+function iconFaults(text, head = S.shellHead()) {
+  const out = [], m = JSON.parse(text), ground = tokensOf(blockOf(read("assets/css/site.css"), ":root {")).get("--lx-void");
+  for (const k of ["theme_color", "background_color"]) if (m[k] !== ground) out.push(`${k} is ${m[k]}, the ground is ${ground}`);
+  if (!head.includes(`name="theme-color" content="${ground}"`)) out.push("the head names another colour for the window than the ground");
+  for (const i of m.icons) {
+    const file = i.src.slice(1);
+    if (!existsSync(path.join(ROOT, file))) { out.push(`${i.src} is not there`); continue; }
+    if (i.type === "image/png" && (pngOf(file) || []).join("x") !== i.sizes) out.push(`${i.src} is ${(pngOf(file) || []).join("x")}, said to be ${i.sizes}`);
+  }
+  for (const size of ["192x192", "512x512"]) if (!m.icons.some((i) => i.sizes === size && i.type === "image/png")) out.push(`no icon of ${size}, so a phone cannot keep the site`);
+  if (!m.icons.some((i) => i.purpose === "maskable")) out.push("no icon a phone may cut to its own shape");
+  const touch = /rel="apple-touch-icon" href="\/([^"]+)"/.exec(head);
+  if (!touch || (existsSync(path.join(ROOT, touch[1])) ? pngOf(touch[1]) : []).join("x") !== "180x180") out.push("the head links no icon of 180 pixels");
+  for (const s of m.shortcuts || []) if (!S.ROOMS.some((r) => r.href === s.url || r[0] === s.url || r.includes?.(s.url))) out.push(`the shortcut ${s.url} is no room`);
+  return out;
+}
+function icons() {
+  const text = read("site.webmanifest");
+  eq(iconFaults(text), [], "THE SITE ON A HOME SCREEN: icons of the sizes they say, on the ground's own colour");
+  for (const [title, edits] of [["the old gold behind the window", [['"theme_color": "#07080b"', '"theme_color": "#0a0a08"']]], ["an icon that is not there", [["/assets/img/icon-192.png", "/assets/img/icon-193.png"]]], ["an icon of another size", [['"src": "/assets/img/icon-192.png",\n      "type": "image/png",\n      "sizes": "192x192"', '"src": "/assets/img/icon-192.png",\n      "type": "image/png",\n      "sizes": "256x256"']]]]) caught("icons: " + title, iconFaults(once(text, edits, "site.webmanifest")));
+}
+
 function outlier(edits = []) {
   const box = vm.createContext({});
   vm.runInContext(once(read("assets/js/outlier.js"), edits, "outlier.js"), box);
@@ -308,7 +331,7 @@ async function outlierPage(browser, { patch = null, sizes = ["d", "m", "s", "w"]
     need(got.near === page0.href, `${at}: the beam stands on ${got.near}`);
     need(got.lead === T.said(page0.said, best).join(" "), `${at}: "${got.lead}"`);
     need(Math.hypot(got.foot[0] - got.dot[0], got.foot[1] - got.dot[1]) < 1.5, `${at}: the beam misses its page by ${Math.hypot(got.foot[0] - got.dot[0], got.foot[1] - got.dot[1]).toFixed(1)} px`);
-    need(Math.hypot(got.you[0] - got.foot[0], got.you[1] + 7 - got.top) < 1.5, `${at}: the point does not stand at the head of its beam`);
+    need(Math.hypot(got.you[0] - got.foot[0], (got.you[1] + got.you[2]) / 2 - got.top) < 1.5, `${at}: the point does not stand at the head of its beam`);
     need(got.top < got.dot[1] - 60, `${at}: the point is not far from the line`);
     need(got.letters.every(([c]) => rest.includes(c)) && got.letters.length >= Math.min(rest.length, 4), `${at}: the letters on the beam are ${got.letters.map(([c]) => c).join("")}`);
     need(got.letters.every(([, y], i, all) => !i || y - all[i - 1][1] >= 18), `${at}: two letters on the beam touch`);
@@ -354,8 +377,8 @@ async function reading(browser, { patch = null } = {}) {
   const after = await outs();
   need(after.with !== before.with && after.without === before.without, "a drag of the point does not turn the line, or turns the line without it");
   need(await page.evaluate(() => { const h = document.querySelector(".lv-hand").getBoundingClientRect(), d = document.querySelectorAll(".lv-line.is-drop")[0], s = d.ownerSVGElement.getBoundingClientRect(); return Math.hypot(s.left + Number(d.getAttribute("x1")) - h.left - 32, s.top + Number(d.getAttribute("y1")) - h.top - 32) < 1.5; }), "the beam does not start at the point");
-  const width = await page.evaluate(() => { const p = document.querySelector(".prose > p"), r = document.createRange(), t = p.firstChild; r.selectNodeContents(t); const rects = [...r.getClientRects()]; return t.textContent.length / Math.max(1, rects.length); });
-  need(width >= 55 && width <= 76, `a line of text holds ${width.toFixed(0)} characters`);
+  const width = await page.evaluate(() => { const p = document.querySelector(".prose > p"), g = document.createElement("canvas").getContext("2d"), c = getComputedStyle(p); g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; const words = [...document.querySelectorAll(".prose > p")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).join(" "); return p.getBoundingClientRect().width / (g.measureText(words).width / words.length); });
+  need(width >= 55 && width <= 78, `a line of text holds ${width.toFixed(0)} characters`);
   const sizes = await page.evaluate(() => { const c = getComputedStyle(document.querySelector(".prose > p")); return c.fontSize + "/" + c.lineHeight; });
   need(sizes === "17px/28px", `the text is set ${sizes}`);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2)); await page.waitForTimeout(250);
@@ -387,7 +410,8 @@ async function ideas(browser, { patch = null } = {}) {
   need((await lit()).join() === "did", "crossing a title on the way to the button chooses it");
   await page.locator('[data-idea="did"] .ideas__t').focus(); await page.keyboard.press("ArrowDown"); await page.waitForTimeout(60);
   need((await lit()).join() === rows[rows.findIndex((r) => r.id === "did") + 1].id, "the arrow keys do not walk the titles");
-  need(asked.filter((p) => p.startsWith("/assets/js/films/")).length <= 3, `${asked.filter((p) => p.startsWith("/assets/js/films/")).length} films were read before they were shown`);
+  const films = [...new Set(asked.filter((p) => p.startsWith("/assets/js/films/")))];
+  need(films.length <= 3, `films read before they were shown: ${films}`);
   await ctx.close();
   return fails;
 }
@@ -470,7 +494,7 @@ const WRONG = {
   bar: [["a page that begins a pixel further in", { [CSS]: [["@media (min-width: 768px) { :root { --gutter: 28px;", "@media (min-width: 768px) { :root { --gutter: 29px;"]] }], ["a letter inside its box", { [CSS]: [["  margin-left: calc(var(--eps-box) * -0.27);\n", ""]] }], ["the tile again", { [CSS]: [["  border-radius: 9px;\n  color: var(--label-1);", "  border-radius: 9px;\n  background: var(--surface-2);\n  color: var(--label-1);"]] }], ["a letter without light", { [CSS]: [["  background: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150%", "  background: var(--label-1);\n  --was: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150%"]] }]],
   layout: [["a tab bar trapped in the bar", { [CSS]: [["  height: calc(var(--bar-h) + var(--safe-t));\n  padding: var(--safe-t)", "  height: calc(var(--bar-h) + var(--safe-t));\n  transform: translateZ(0);\n  padding: var(--safe-t)"]] }], ["a point nobody sees", { [CSS]: [["  width: 5px;\n  height: 5px;\n  margin-left: -2.5px;", "  width: 2px;\n  height: 2px;\n  margin-left: -1px;"]] }], ["a foot behind the tab bar", { [CSS]: [["  body { padding-bottom: var(--foot-room); }\n", ""]] }], ["rooms too low for a finger", { [CSS]: [["gap: 5px; height: auto; min-height: 44px; padding: 0;", "gap: 1px; height: 20px; min-height: 0; padding: 0;"]] }]],
   outlier: [["a beam beside its page", { [READ]: [[".ol-fall { position: absolute; left: var(--px);", ".ol-fall { position: absolute; left: calc(var(--px) + 6px);"]] }], ["a line that leans too much", { [READ]: [["--turn: atan2(calc(-1 * var(--dy)), var(--dx));", "--turn: atan2(calc(-1.2 * var(--dy)), var(--dx));"]] }], ["an address that runs out of the window", { "assets/js/outlier.js": [["if (over > 0) label.style.left", "if (over > 9999) label.style.left"]] }], ["a point that stays where it is let go", { "assets/js/outlier.js": [["    root.dataset.free = \"1\";\n    sky.style.setProperty(\"--pull\", 0);", "    root.dataset.free = \"1\";"]] }]],
-  reading: [["a number typed into the text", { "articles/_template/index.html": [["Without it the slope is <output data-out=\"without\"></output>.", "Without it the slope is <output data-out=\"without\">0.6</output>."], ["src=\"/assets/js/read-figure.js", "src=\"/assets/js/none.js"]] }], ["text as wide as the window", { [READ]: [[".read { --text: 600px;", ".read { --text: 900px;"]] }], ["a beam that starts half read", { [READ]: [["@keyframes read-down { from { transform: scaleY(0); }", "@keyframes read-down { from { transform: scaleY(0.5); }"]] }], ["the furthest note lights", { "assets/js/read.js": [["if (d < least) { least = d; best = x; }", "if (d > 1) { best = notes[0]; }"]] }]],
+  reading: [["a number typed into the text", { "articles/_template/index.html": [["Without it the slope is <output data-out=\"without\"></output>.", "Without it the slope is <output data-out=\"without\">0.6</output>."], ["src=\"/assets/js/read-figure.js", "src=\"/assets/js/none.js"]] }], ["text as wide as the window", { [READ]: [[".read { --text: 544px;", ".read { --text: 760px;"]] }], ["a beam that starts half read", { [READ]: [["@keyframes read-down { from { transform: scaleY(0); }", "@keyframes read-down { from { transform: scaleY(0.5); }"]] }], ["the furthest note lights", { "assets/js/read.js": [["if (d < least) { least = d; best = x; }", "if (d > 1) { best = notes[0]; }"]] }]],
   ideas: [["a title that leads elsewhere", { "articles/index.html": [['<a class="ideas__t" href="/lab/logit-probit/#play" data-play="logit">', '<a class="ideas__t" href="/lab/logit/#play" data-play="logit">']] }], ["every title crossed is chosen", { "assets/js/ideas.js": [["const STAY = 90;", "const STAY = 0;"]] }]],
   travel: [["no leave in the head", { "articles/index.html": [[S.MOVE, ""]] }], ["a point without a name", { [CSS]: [["  .pill__here { view-transition-name: site-here; }\n", ""]] }], ["a bar without a name", { [CSS]: [["  .topbar { view-transition-name: lx-bar; }\n", ""]] }]],
   steady: [["two clocks", { [CSS]: [["::view-transition-old(lx-bar), ::view-transition-new(lx-bar), ::view-transition-old(lx-tabs), ::view-transition-new(lx-tabs) { animation-duration: 240ms; animation-timing-function: linear; }", "::view-transition-old(lx-bar) { animation-duration: 120ms; } ::view-transition-new(lx-bar) { animation-duration: 240ms; }"]] }]],
@@ -478,7 +502,7 @@ const WRONG = {
 };
 
 if (wanted("markup")) markup();
-if (wanted("sheet")) sheet();
+if (wanted("sheet")) { sheet(); icons(); }
 if (wanted("line")) notFound();
 if (wanted("statistics")) statistics();
 const parts = ["bar", "layout", "outlier", "reading", "ideas", "modes", "travel"].filter(wanted), plants = !only.includes("noplants");

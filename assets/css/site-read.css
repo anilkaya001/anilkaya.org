@@ -23,13 +23,24 @@
 .ol-fall i[data-miss] { color: var(--label-3); }
 .ol-fall i::before { content: ""; position: absolute; left: -20px; top: 50%; width: 9px; height: 1px; background: var(--label-3); }
 .ol-you { position: absolute; left: var(--px); top: calc(var(--py) - var(--h)); width: 0; height: 0; }
-.ol-you b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.85), 0 0 34px 10px rgba(223, 230, 245, 0.5), 0 0 110px 34px rgba(223, 230, 245, 0.2); }
+.ol-you b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.85), 0 0 34px 10px rgba(223, 230, 245, 0.5), 0 0 110px 34px rgba(223, 230, 245, 0.2); pointer-events: none; }
 .ol-you button { position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; }
 .ol-you button:active { cursor: grabbing; }
 .ol-you p { position: absolute; left: -6px; bottom: 26px; max-width: calc(100vw - var(--page-l) - var(--page-r)); overflow: hidden; color: var(--label-3); font: 400 20px / 28px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
 .ol-you p mark { background: none; color: var(--label-1); }
 .ol[data-free] .ol-fall, .ol[data-free] .ol-you { transition: top 520ms cubic-bezier(0.3, 1.5, 0.5, 1), height 520ms cubic-bezier(0.3, 1.5, 0.5, 1); }
-@media (min-width: 2000px) { .ol-sky { --step: 200px; } .ol-pages span { font-size: 17px; } .ol-fall i { font-size: 20px; } .ol-you p { font-size: 26px; line-height: 34px; } }
+@media (min-width: 2000px) {
+  .ol-say .lead { font-size: 26px; line-height: 38px; }
+  .ol-sky { --step: 200px; }
+  .ol-line { height: 2px; margin-top: -1px; box-shadow: 0 0 8px 1px rgba(141, 187, 255, 0.5), 0 0 40px 7px rgba(141, 187, 255, 0.18), 0 0 130px 26px rgba(141, 187, 255, 0.08); }
+  .ol-pages a::before { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; }
+  .ol-pages span { top: 40px; font-size: 20px; line-height: 28px; }
+  .ol-fall::before { left: -1.25px; width: 2.5px; box-shadow: 0 0 10px 2px rgba(223, 230, 245, 0.5), 0 0 42px 8px rgba(223, 230, 245, 0.22), 0 0 110px 26px rgba(223, 230, 245, 0.08); }
+  .ol-fall i { left: 26px; font-size: 26px; }
+  .ol-fall i::before { left: -32px; width: 14px; }
+  .ol-you b { left: -11px; top: -11px; width: 22px; height: 22px; box-shadow: 0 0 16px 5px rgba(255, 255, 255, 0.85), 0 0 54px 16px rgba(223, 230, 245, 0.5), 0 0 170px 54px rgba(223, 230, 245, 0.2); }
+  .ol-you p { left: -9px; bottom: 38px; font-size: 32px; line-height: 40px; }
+}
 @media (max-width: 1023.98px) {
   .ol-say { width: auto; max-width: 640px; padding-right: var(--page-r); }
   .ol-sky { --x0: 9cqw; --dx: 3.75cqw; --y0: calc(100cqh - 84px); --dy: 2.4px; --top: 64px; --step: 92px; position: relative; inset: auto; flex: 1 0 300px; margin-top: var(--s-16); }
@@ -57,7 +68,7 @@
 @keyframes ol-letter { from { opacity: 0; transform: translateY(calc(-50% - 24px)); } }
 @media (forced-colors: active) { .ol-line, .ol-pages a::before, .ol-you b, .ol-fall::before { background: CanvasText; forced-color-adjust: none; } }
 
-.read { --side: 264px; --gap: 72px; --text: min(600px, 100vw - var(--page-l) - var(--page-r)); --in: var(--page-l); padding-bottom: var(--s-96); }
+.read { --side: 264px; --gap: 72px; --text: min(544px, 100vw - var(--page-l) - var(--page-r)); --in: var(--page-l); padding-bottom: var(--s-96); }
 .read__h { padding: calc(var(--bar-h) + var(--safe-t) + var(--s-48)) var(--page-r) 0 var(--in); }
 .read__h > * { max-width: 984px; }
 .read__h .hero-t { max-width: 1180px; margin-top: var(--s-12); }
@@ -102,7 +113,7 @@
 @keyframes read-on { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (max-width: 767.98px) { .read__h { padding-top: calc(var(--bar-h) + var(--safe-t) + var(--s-24)); } .read__h .hero-t { font-size: clamp(40px, 12vw, 56px); } .eq { font-size: 20px; } }
 @media (min-width: 1100px) {
-  .read { --text: 600px; --in: max(196px, (100vw - 600px - var(--gap) - var(--side)) / 2); }
+  .read { --text: 544px; --in: max(196px, (100vw - 544px - var(--gap) - var(--side)) / 2); }
   .read .prose { grid-template-columns: [full-start] var(--in) [text-start] var(--text) [text-end] var(--gap) [side-start] var(--side) [side-end] minmax(0, 1fr) [full-end]; }
   .read .prose > .side { grid-column: side; height: 0; margin-top: calc(var(--s-4) + 1em); padding: 0; border: 0; color: var(--label-3); transition: color 260ms linear; }
   .read .prose > .side:is(.is-lit, :target, :hover, :focus-within) { color: var(--label-1); }
@@ -135,6 +146,14 @@
 .lv-hand:active { cursor: grabbing; }
 .lv-hand::before { content: ""; position: absolute; inset: 26px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.85), 0 0 34px 10px rgba(223, 230, 245, 0.45), 0 0 90px 28px rgba(223, 230, 245, 0.18); }
 .lv-hand:focus-visible { outline-offset: -14px; border-radius: 50%; }
+@media (min-width: 2000px) {
+  .lv-line { stroke-width: 2.25; }
+  .lv-line.is-was { stroke-dasharray: 3 8; }
+  .lv-glow { stroke-width: 14; filter: blur(8px); }
+  .lv-dot { r: 4.2px; }
+  .lv-tag { font-size: 20px; }
+  .lv-hand::before { inset: 22px; box-shadow: 0 0 16px 5px rgba(255, 255, 255, 0.85), 0 0 54px 16px rgba(223, 230, 245, 0.45), 0 0 140px 44px rgba(223, 230, 245, 0.18); }
+}
 output { font-variant-numeric: tabular-nums; }
 .prose output { color: var(--white-hot); font-weight: 500; }
 

@@ -296,9 +296,10 @@ a:hover { text-decoration-color: currentColor; }
   mask: var(--eps) center / contain no-repeat;
   background: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150% / 70% 70% no-repeat, linear-gradient(color-mix(in srgb, var(--label-1) 34%, transparent) 60%, color-mix(in srgb, var(--label-1) 62%, transparent) 72%, var(--label-1) 92%) 0 100% / 100% 300% no-repeat;
 }
-.topbar__brand::after { content: ""; position: absolute; inset: -6px; }
+.topbar__brand::after { content: ""; position: absolute; inset: -6px -80px -6px -6px; border-radius: 12px; }
+.topbar::after { content: "An\131l Kaya"; content: "An\131l Kaya" / ""; margin-left: 6.5px; color: var(--label-1); font: 500 15px / 1 var(--font-text); letter-spacing: -0.01em; white-space: nowrap; }
 
-.pill { display: flex; align-items: center; margin-left: 2px; }
+.pill { display: flex; order: 1; align-items: center; margin-left: 14px; }
 .pill a {
   position: relative;
   display: flex;
@@ -333,6 +334,7 @@ a:hover { text-decoration-color: currentColor; }
   display: block;
   width: 32px;
   height: 32px;
+  order: 2;
   margin: 0 -8px 0 auto;
   color: var(--label-3);
   transition: color 160ms linear;
@@ -560,7 +562,7 @@ a:hover { text-decoration-color: currentColor; }
 @keyframes lx-out { to { opacity: 0; filter: blur(5px) brightness(0.7); } }
 @keyframes lx-in { from { opacity: 0; filter: blur(9px); } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { transition: none !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
