@@ -1,1 +1,1 @@
-{"name": "film-var", "class": "N", "group": "shard", "timing": false, "medianS": 5, "shard": 21, "command": "node film-var.mjs", "files": ["film-var.mjs"], "covers": ["assets/js/films/var.js", "assets/js/light.js", "tests/fixtures-film-var.json", "tests/gen-films-b-fixtures.py"]}
+{"name": "film-var", "class": "N", "group": "shard", "timing": false, "medianS": 5, "shard": 21, "command": "node film-var.mjs", "files": ["film-var.mjs"], "covers": ["assets/js/films/var.js","assets/js/light.js","tests/fixtures-film-var.json","tests/gen-films-b-fixtures.py"]}
