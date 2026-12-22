@@ -208,11 +208,11 @@ async function stateProblems(files = {}) {
       if (w.errors.length) bad.push(name + ": page errors " + w.errors.join(" | "));
     } finally { await w.context.close(); }
   }
-  const w = await openWindow(browser, "network", HTML, { alerts: alertsOf(ROWS), universe: { status: "pending" }, files });
+  const w = await openWindow(browser, "network", HTML, { size: [2560, 1440], alerts: alertsOf(ROWS), universe: { status: "pending" }, files });
   try {
     await ready(w.page);
     const v = await seen(w.page), first = v.tags.filter((t) => t.i === 0);
-    if (first.length !== 1 || !first[0].text.startsWith("Sector unread") || v.rows.some((r) => r.sector !== null && r.sector !== "Sector unread")) bad.push("sectors that were not read are named: " + first.map((t) => t.text).join(" | "));
+    if (first.length !== 1 || !first[0].text.startsWith("Sector unread") || !v.rows.length || v.rows.some((r) => r.sector !== "Sector unread")) bad.push("sectors that were not read are named: " + first.map((t) => t.text).join(" | "));
   } finally { await w.context.close(); }
   return bad;
 }

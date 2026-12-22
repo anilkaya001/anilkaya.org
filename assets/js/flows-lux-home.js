@@ -794,7 +794,7 @@
     document.addEventListener("pointerdown", (e) => { if (on && !host.contains(e.target)) show(null); }, { passive: true });
   }
 
-  const EV = { today: null, slim: null };
+  const EV = { today: null, slim: null, only: false }, repWide = () => (EV.only ? 180 : 160);
   function reporting(today) {
     const host = $("hmEventsB"), p = K.R.events, ev = K.ans(p);
     if (!host || !asked("events")) return;
@@ -802,13 +802,13 @@
     const rows = nextReports(ev, today, 24);
     if (!rows.length) { delete tables.hmEvents; none(host, missing(p) || "empty", "The report calendar"); meta("hmEvents"); return; }
     define("hmEvents", () => ({ title: "Reporting", lead: "The next reports, with the move the options price for the report itself.", facts: [["In the window", isNum(ev.inWindow) === null ? null : String(ev.inWindow)], ["Window", isNum(ev.windowSessions) === null ? null : ev.windowSessions + " sessions"], ["Bracket", "priced move"], ["Bar", "median past move"]], notes: ["A dash until a report is within five sessions, or where the calendar states no move."] }));
-    const top = Math.max(0.01, ...rows.slice(0, 14).map((r) => Math.max(r.em || 0, r.mv || 0))), only = rows.slice(0, 14).some((r) => r.em === null && r.mv !== null), when = (d) => (d === today ? "Today" : F.day(d)), slim = EV.slim = host.clientWidth < 158;
+    const top = Math.max(0.01, ...rows.slice(0, 14).map((r) => Math.max(r.em || 0, r.mv || 0))), only = EV.only = rows.slice(0, 14).some((r) => r.em === null && r.mv !== null), when = (d) => (d === today ? "Today" : F.day(d)), slim = EV.slim = host.clientWidth < repWide();
     const held = rows.flatMap((r, i) => {
       const first = !i || rows[i - 1].d !== r.d, row = { ...r, first, near: r.d === today };
       return slim && first ? [{ band: when(r.d), t: "band:", d: r.d }, row] : [row];
     });
     const past = cell.report((r) => ({ im: r.em, past: r.mv }), () => top, { t: "", min: 24, w: "minmax(24px, 2fr)", p: 1 }), bracket = past.f;
-    const said = (dp, min) => { const c = cell.text((r) => (r.em !== null ? "\u00b1" + F.pct(r.em, 1) : r.mv !== null ? "past " + F.pct(r.mv, dp) : null), { k: "v", t: slim ? "" : "Implied", said: "The move options price for the report, either way", min, w: min + "px", why: (r) => (r.em !== null ? null : (r.soon ? "The calendar states no move for it" : "Priced from five sessions before the report") + (r.mv === null ? "." : "; the median past move was " + F.pct(r.mv, 1) + ".")) }), put1 = c.f; c.f = (n, r, x) => { put1(n, r, x); attr(n, "data-old", r.em === null ? "1" : null); }; return c; };
+    const said = (dp, min) => { const c = cell.text((r) => (r.em !== null ? "\u00b1" + F.pct(r.em, 1) : r.mv !== null ? "past " + F.pct(r.mv, dp) : null), { k: "v", t: EV.slim ? "" : "Implied", said: "The move options price for the report, either way", min, w: min + "px", why: (r) => (r.em !== null ? null : (r.soon ? "The calendar states no move for it" : "Priced from five sessions before the report") + (r.mv === null ? "." : "; the median past move was " + F.pct(r.mv, 1) + ".")) }), put1 = c.f; c.f = (n, r, x) => { put1(n, r, x); attr(n, "data-old", r.em === null ? "1" : null); }; return c; };
     past.f = (n, r, c) => {
       if (r.em !== null) return bracket(n, r, c);
       attr(n, "title", null);
@@ -821,8 +821,8 @@
     };
     const date = { k: "d", t: "", l: true, min: 38, w: "38px", f: (n, r) => { put(n, r.first ? when(r.d) : "\u2060"); attr(n, "data-near", r.near ? "1" : null); } };
     fill("hmEvents", { label: "Next reports with the move priced for each", key: (r) => r.t + r.d, href: (r) => (r.band ? null : nameHref(r.t)), said: (r) => r.t + " reports " + F.day(r.d) + (r.at === "premarket" ? " before the open" : r.at === "postmarket" ? " after the close" : "") + (r.em === null ? ", no move priced for it yet" : ", options price " + F.pct(r.em, 1) + " either way") + (r.mv === null ? "" : ", past median " + F.pct(r.mv, 1)),
-      fit: () => { if ((host.clientWidth < 158) !== EV.slim) requestAnimationFrame(() => reporting(EV.today)); },
-      cols: (W, coarse) => (W < 130 ? [named({ mark: W >= (LONG.hmEvents || 40) + (coarse ? 84 : 78) + (only ? 10 : 0), size: coarse ? 22 : 16, firm: false, min: 36 }), said(0, only ? 50 : 42)] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said(1, only ? 62 : 42)] : [date, coarse ? named({ size: 26, min: 108 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72 } : { mark: false, firm: false, min: 36 }), past, said(1, only ? 62 : 42)]) }, held);
+      fit: () => { if ((host.clientWidth < repWide()) !== EV.slim) requestAnimationFrame(() => reporting(EV.today)); },
+      cols: (W, coarse) => (EV.slim || W < 130 ? [named({ mark: W >= (LONG.hmEvents || 40) + (coarse ? 84 : 78) + (EV.only ? 10 : 0), size: coarse ? 22 : 16, firm: false, min: 36 }), said(0, EV.only ? 50 : 42)] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said(1, EV.only ? 62 : 42)] : [date, coarse ? named({ size: 26, min: 108 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72 } : { mark: false, firm: false, min: 36 }), past, said(1, EV.only ? 62 : 42)]) }, held);
     meta("hmEvents", day(ev.sessionDate));
   }
 

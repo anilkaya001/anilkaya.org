@@ -6,7 +6,7 @@
   const STORED = { "board:long": "Bullish board", "board:short": "Bearish board", "board:watch": "Watchlist", pulse: "Tide", flowalerts: "Flagged windows", meta: "Run record", scoretrack: "Score track", "sector-premium": "Sector premium", "tide-daily": "Daily tide", "rotation-flow": "Rotation flow", "oracle-top": "Neuron ranking", "oracle-norm": "Neuron norms", deepen: "Deep reads", plan: "Night plan", eventrisk: "Event risk", "er-sectors": "Event sectors", unusual: "Unusual screen", record: "Track record", calib: "Calibration", political: "Political filings", events: "Events calendar", brief: "The brief" };
   const TOPICS = { px: "Rail prices", fl: "Rail windows", gx: "Rail gamma", mk: "Rail tide", nw: "Rail news" };
   const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
-  const titled = (key) => { const s = String(key).replace(/^live:/, "").replace(/[-_:]+/g, " ").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : String(key); };
+  const titled = (key) => { const s = String(key).replace(/^live:/, "").replace(/[-_:]+/g, " ").replace(/([a-z])(\d)/g, "$1 $2").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : String(key); };
   const over = (a, b) => (num(a) === null || !(num(b) > 0) ? null : num(a) / num(b));
 
   function measures(D, now) {
@@ -126,7 +126,8 @@
       return;
     }
     const all2 = (Array.isArray(m.stages) ? m.stages : []).filter((s) => s && num(s.ms) !== null), total = all2.reduce((a, s) => a + num(s.ms), 0), longest = Math.max(...all2.map((s) => num(s.ms)), 1), wide = at.strip.clientWidth, rate = Math.max(...all2.map((s) => (num(s.calls) || 0) / Math.max(1000, num(s.ms))), 1e-9);
-    at.nmeta.textContent = (m.sessionDate ? F.day(m.sessionDate) + ", " : "") + "landed " + trt(m.generatedAt, now) + (total ? ", ran " + span(total) : "");
+    const landed = (m.sessionDate ? F.day(m.sessionDate) + ", " : "") + "landed " + trt(m.generatedAt, now), ran = total ? ", ran " + span(total) : "";
+    if (at.nmeta.textContent !== landed + ran) at.nmeta.replaceChildren(landed, h("span", { class: "sw-ran" }, ran));
     kit.fill(at.strip, ...all2.map((s) => h("i", { style: { "--w": String(num(s.ms)), "--b": String(Math.round((0.2 + 0.8 * Math.sqrt((num(s.calls) || 0) / Math.max(1000, num(s.ms)) / rate)) * 100) / 100) }, "data-s": s.status === "ok" || s.status === "skipped" ? null : "bad", title: s.id + ", " + span(s.ms) + ", " + whole(s.calls) + " calls" }, num(s.ms) / total * wide > String(s.id).length * 6.4 + 4 ? h("span", null, s.id) : null)));
     const cards = kit.cardsOf(m), fact = (v, word, bad) => h("span", { "data-s": bad ? "bad" : null }, h("b", null, v), " " + word);
     kit.fill(at.facts, fact(whole(m.universe), "names"), fact(cards.total === null ? kit.DASH : whole(cards.total), "cards"), fact(whole(m.cardsFailed), "failed", num(m.cardsFailed) > 0), fact(whole(m.apiCalls), "feed calls"));

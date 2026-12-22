@@ -150,6 +150,16 @@ async function flow(page, t) {
   t(await page.locator("#mkNet .nb-tag").count() >= 8 && (await page.locator("#mkNet canvas").count()) > 0, "the network names its nodes");
 }
 
+async function based(page, t) {
+  const way = page.locator("#mkFloor .mk-basis"), was = await titleOf(page, "Floor"), said = await way.isVisible() ? await way.textContent() : null;
+  t(said === "whole session", "on a phone the Floor's note says its basis and is the way to the other", said);
+  if (!said) return;
+  await way.tap();
+  await page.waitForTimeout(400);
+  const now = [await page.locator("#mkFloor .mk-basis").textContent(), await titleOf(page, "Floor")];
+  t(now[0] === "flagged windows" && now[1] !== was, "one tap turns the Floor to the flagged windows", now);
+}
+
 const laws = async (page, t) => {
   await settled(page, { tries: 8, gap: 250 });
   const seen = await page.evaluate(luxRead, readWith()), base = await page.evaluate(audit), focus = await page.evaluate(focusAudit, 14), bad = luxFaults(seen, base).concat(focus.bad.map((x) => "NO FOCUS RING: " + x));
@@ -223,7 +233,7 @@ const STEPS = [
   { id: "sectors", hash: "#view=sectors", view: "sectors", o: {}, steps: [sectors] },
   { id: "volatility", hash: "#view=volatility", view: "volatility", o: {}, steps: [volatility] },
   { id: "flow", hash: "#view=flow", view: "flow", o: {}, steps: [flow] },
-  { id: "phone-floor", o: { size: "phone" }, steps: [read, floor] },
+  { id: "phone-floor", o: { size: "phone" }, steps: [read, floor, based] },
   { id: "phone-tide", hash: "#view=tide", view: "tide", o: { size: "phone" }, steps: [tide] },
   { id: "addresses", o: {}, steps: [sparing, moved, walked] },
   { id: "arrival", o: () => ({ hold: gate(/./), wait: false }), steps: [arrived] },
@@ -256,7 +266,8 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["the dearest list upside down", A + "-vol.js", "(side ? a.ratio - b.ratio : b.ratio - a.ratio)", "(side ? b.ratio - a.ratio : a.ratio - b.ratio)", "#view=volatility", "volatility", [volatility], /dearest name leads/],
   ["windows without their minute", A + "-flow.js", "(r.at ? F.time(r.at, false) : null)", "(r.at ? F.time(Date.parse(r.at) + 36e5, false) : null)", "#view=flow", "flow", [flow], /premium and their minute/],
   ["a report counted without the live session", A + "-vol.js", "if (night || day !== aged) {", "if (night) {", "#view=volatility", "volatility", [either("volatility", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(true), wait: false })],
-  ["a focus ring cut by its note", "/assets/css/flows-lux-market.css", ":is(.mk-more, .mk-basis):focus-visible { outline-offset: -2px; }", ":is(.mk-more, .mk-basis):focus-visible { outline-offset: 2px; }", "", "floor", [laws], /ring is drawn whole/, { size: "phone" }],
+  ["a focus ring cut at the foot of a list", "/assets/css/flows-lux-market.css", ":is(.mk-more, .mk-basis):focus-visible { outline-offset: -2px; }", ":is(.mk-more, .mk-basis):focus-visible { outline-offset: 2px; }", "#view=flow", "flow", [laws], /ring is drawn whole/],
+  ["a note hidden with the switch it holds", A + ".js", "cut && !(way && way.offsetWidth)", "cut", "", "floor", [based], /the way to the other/, { size: "phone" }],
   ["old addresses forgotten", A + ".js", "return MOVED.get(word) || word;", "return word;", "", "floor", [moved], /old address/],
   ["a failure with no way back", A + ".js", "      head.append(again);\n", "", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true)], /one way to ask again/, { fail: /./, wait: false }],
   ["a pane that never leaves its rest", A + "-floor.js", "      kit.back(body);\n", "", "", "floor", [floor], /the floor is drawn/, { wait: false, settle: 6000 }],

@@ -208,7 +208,7 @@ try {
       await w.context.close();
     }
   }
-  const AUDITED = [["1440x900", 1440, 900], ["2560x1440", 2560, 1440], ["1024x768", 1024, 768], ["820x1180", 820, 1180, true], ["768x1024", 768, 1024, true], ["360 now", 360, 740, true, "#page=now"], ["390 now", 390, 844, true, "#page=now"], ["390 flow", 390, 844, true, "#page=flow"], ["390 names", 390, 844, true, "#page=names"], ["390 glance", 390, 844, true, "#page=glance"], ["320 names", 320, 568, true, "#page=names"]];
+  const AUDITED = [["1440x900", 1440, 900], ["2560x1440", 2560, 1440], ["1280x800", 1280, 800], ["1024x768", 1024, 768], ["820x1180", 820, 1180, true], ["768x1024", 768, 1024, true], ["360 now", 360, 740, true, "#page=now"], ["390 now", 390, 844, true, "#page=now"], ["390 flow", 390, 844, true, "#page=flow"], ["390 names", 390, 844, true, "#page=names"], ["390 glance", 390, 844, true, "#page=glance"], ["320 names", 320, 568, true, "#page=names"]];
   const auditOf = async ([, width, height, coarse, hash], extra = {}) => {
     const w = await openLuxHome(browser, WORLD, { viewport: { width, height }, coarse: Boolean(coarse), hash: hash || "", ...extra });
     await drawn(w.page).catch(() => null);
@@ -359,6 +359,7 @@ try {
       ["rows of a desk under a finger", AUDITED.find((r) => r[0] === "390 names"), { [SHEET]: [[`  ${B} .hm-stage[data-bento], ${B} .hm-sheet[open] { --hx-row: 44px; }\n`, ""], ["--hm-fit: s; --hx-row: 44px;", "--hm-fit: s; --hx-row: 26px;"]] }, /UNDER A FINGER|TEXT OVER|UNDER 24px/],
       ["a portrait tablet with no room for the network", AUDITED.find((r) => r[0] === "768x1024"), { "/assets/js/flows-overview.js": [["BEAM_H = 112", "BEAM_H = 190"]] }, /THE NETWORK IS EMPTY/],
       ["codes in the place of names on a portrait tablet", AUDITED.find((r) => r[0] === "768x1024"), { [PAINT]: [["(W - 28) / rows.length < 26 ? 12.4 : Infinity) ? ladder", "Infinity) ? ladder"]] }, /SECTOR CODES TOUCH/],
+      ["a report's figure past the edge of its tile", AUDITED.find((r) => r[0] === "1280x800"), { [PAINT]: [["(EV.only ? 180 : 160)", "158"]] }, /CUT|PAST/],
       ["a type size of its own", AUDITED[0], { [SHEET]: [["font: 500 15px / 16px var(--font-text); letter-spacing: -0.01em;", "font: 500 16.6px / 16px var(--font-text); letter-spacing: -0.01em;"]] }, /OFF THE TYPE SCALE/],
     ]) {
       const bad = await auditOf(row, { patch });
@@ -368,4 +369,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, eleven sizes under the design's audit and thirty-two planted wrong builds`);
+console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, twelve sizes under the design's audit and thirty-three planted wrong builds`);
