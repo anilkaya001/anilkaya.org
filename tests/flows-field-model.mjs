@@ -16,7 +16,7 @@ const near = (a, b, e = 1e-9) => (Number.isNaN(a) && Number.isNaN(b)) || (a === 
 const fx = (row, k) => { const v = row[ST.fields.indexOf(k)]; return v === null || v === undefined ? NaN : v; };
 const zero = Date.parse(DAY + "T00:00:00Z"), minuteOf = (iso) => (Date.parse(iso) + 3 * 3600e3 - zero) / 60e3;
 
-const RANGE = { move: [-3, 3], flow: [-0.5, 0.5], vol: [0, 100], premium: [-30, 30], dealers: [-0.05, 0.05], reports: [42, 0] };
+const RANGE = { move: [-3, 3], flow: [-0.5, 0.5], vol: [0, 100], premium: [-60, 60], dealers: [-0.1, 0.1], reports: [63, 0] }, LINE = { move: 1, flow: 0.2, vol: 50, premium: 20, dealers: 0.03, reports: 21 };
 
 function flags(payload) {
   const kept = new Map();
@@ -47,18 +47,18 @@ function inspect(UI) {
   });
 
   attempt("lenses", () => {
-    say(M.LENSES.map((l) => l.id + " " + l.label).join("|") === "move Move|flow Flow|vol Volatility|premium Premium|dealers Dealers|reports Reports", "lenses: six, in the order of the spec");
+    say(M.LENSES.map((l) => l.id + " " + l.label).join("|") === "move Move|flow Flow|vol Volatility|premium Vol premium|dealers Dealers|reports Reports", "lenses: six, in the order of the spec");
     for (const l of M.LENSES) {
       const [lo, hi] = RANGE[l.id], signed = l.id !== "vol" && l.id !== "reports";
       say(l.lo === lo && l.hi === hi && M.signedKind(l) === signed, "lenses: " + l.id + " runs from " + lo + " to " + hi);
       for (let k = 0; k <= 8; k++) { const v = lo + (hi - lo) * (k / 8 * 1.5 - 0.25), want = signed ? Math.max(-1, Math.min(1, v / hi)) : Math.max(0, Math.min(1, (v - lo) / (hi - lo))); say(near(M.strengthOf(l, v), want, 1e-12), "lenses: " + l.id + " at " + v.toFixed(3) + " is " + want.toFixed(3)); }
-      say(Number.isNaN(M.strengthOf(l, NaN)) && Number.isNaN(M.strengthOf(l, null)) && M.glowOf(l, NaN) === 0, "lenses: an absent " + l.id + " has no strength and no glow");
-      const glow = Array.from({ length: 11 }, (_, k) => M.glowOf(l, k / 10));
-      say(glow[0] === 0 && Math.abs(glow[10] - 1) < 1e-12 && glow.every((g, k) => k === 0 || g > glow[k - 1]) && (!signed || M.glowOf(l, -0.6) === M.glowOf(l, 0.6)), "lenses: " + l.id + " glows more the further it stands out");
+      say(Number.isNaN(M.strengthOf(l, NaN)) && Number.isNaN(M.strengthOf(l, null)) && M.heatOf(l, NaN) === 0 && M.heatOf(l, null) === 0, "lenses: an absent " + l.id + " has no strength and no light");
+      const line = LINE[l.id], way = hi > lo ? 1 : -1, grid = Array.from({ length: 41 }, (_, k) => (signed ? hi * k / 40 : lo + (hi - lo) * k / 40)), heat = grid.map((v) => M.heatOf(l, v));
+      say(l.line === line && grid.every((v, k) => (heat[k] > 0) === ((v - line) * way >= 0)) && Math.abs(heat[40] - 1) < 1e-12 && heat.every((g, k) => k === 0 || g >= heat[k - 1]) && (!signed || M.heatOf(l, -line * 1.4) === M.heatOf(l, line * 1.4)), "lenses: " + l.id + " is lit from " + line + " on, and brighter the further past it");
     }
     const at = (id, v) => M.lensOf(id).say(v);
     say([at("move", -1.25), at("move", 2), at("flow", 0.074), at("flow", -0.31), at("vol", 63), at("premium", 11.6), at("premium", -4), at("dealers", 0.0125), at("reports", 7)].join(" ") === MINUS + "1.3 +2.0 +7% " + MINUS + "31% 63 +12 " + MINUS + "4 +1.3% 7", "lenses: figures are printed with their sign: " + [at("move", -1.25), at("flow", 0.074), at("dealers", 0.0125)].join(" "));
-    say(M.LENSES.map((l) => l.end(l.lo) + ".." + l.end(l.hi)).join(" ") === [MINUS + "3..+3", MINUS + "50%..+50%", "0..100", MINUS + "30..+30", MINUS + "5%..+5%", "42..0"].join(" "), "lenses: the legend's ends are the lens's ends: " + M.LENSES.map((l) => l.end(l.lo) + ".." + l.end(l.hi)).join(" "));
+    say(M.LENSES.map((l) => l.end(l.lo) + ".." + l.end(l.hi)).join(" ") === [MINUS + "3..+3", MINUS + "50%..+50%", "0..100", MINUS + "60..+60", MINUS + "10%..+10%", "63..0"].join(" "), "lenses: the legend's ends are the lens's ends: " + M.LENSES.map((l) => l.end(l.lo) + ".." + l.end(l.hi)).join(" "));
     say(M.lensOf("nothing").id === "move", "lenses: an unknown one is Move");
   });
 
@@ -69,20 +69,18 @@ function inspect(UI) {
     f.t.forEach((t, i) => {
       const row = ST.rows[t], on = Boolean(row), chg = on ? fx(row, "chg") : cell("chg", t), sig = cell("sig", t), prem = on ? fx(row, "cp") + fx(row, "pp") : NaN, ed = cell("ed", t);
       if (on) onN++;
-      const want = {
-        move: sig > 0 ? Math.log(1 + chg) / sig : NaN, flow: on ? Math.max(-1, Math.min(1, fx(row, "net") / prem)) : cell("tilt", t), vol: cell("ivp", t), premium: cell("vrp", t) * 100, dealers: cell("gexAdv", t), reports: ed - 1 >= 0 ? ed - 1 : NaN,
-        px: on ? fx(row, "px") : cell("px", t), chg, prem, cap: cell("mcap", t),
-      };
+      const days = (c) => (sig > 0 ? Math.log(1 + c) / sig : NaN), want = {
+        vol: cell("ivp", t), premium: cell("vrp", t) * 100, dealers: cell("gexAdv", t), reports: ed - 1 >= 0 ? ed - 1 : NaN, prem, cap: cell("mcap", t),
+      }, now = on ? { px: fx(row, "px"), chg, move: days(chg), flow: Math.max(-1, Math.min(1, fx(row, "net") / prem)) } : { px: NaN, chg: NaN, move: NaN, flow: NaN }, past = { px: cell("px", t), chg: cell("chg", t), move: days(cell("chg", t)), flow: cell("tilt", t) };
       for (const [k, v] of Object.entries(want)) if (!near(m[k][i], v, 1e-9)) wrong[k] = (wrong[k] || 0) + 1;
+      for (const k of ["px", "chg", "move", "flow"]) { if (!near(m.now[k][i], now[k])) wrong["now " + k] = (wrong["now " + k] || 0) + 1; if (!near(m.past[k][i], past[k])) wrong["past " + k] = (wrong["past " + k] || 0) + 1; }
       if (m.on[i] !== (on ? 1 : 0)) wrong.on = (wrong.on || 0) + 1;
     });
     say(Object.keys(wrong).length === 0, "measures: every figure of every name from its own cells: " + JSON.stringify(wrong));
-    say(m.liveN === onN && onN === WORLD.roster.length && m.fresh === true && m.day === DAY && m.night === NIGHT, "measures: the roster is live and the rest hold " + m.night);
-    const held = f.t.map((_, i) => M.heldFor(M.lensOf("move"), m, i)), vol = f.t.map((_, i) => M.heldFor(M.lensOf("vol"), m, i));
-    say(held.every((h, i) => h === !m.on[i]) && vol.every((h) => h === false), "measures: only Move and Flow hold an older reading");
+    say(m.liveN === onN && onN === WORLD.roster.length && m.fresh === true && m.same === false && m.day === DAY && m.night === NIGHT, "measures: the roster is live and the rest hold " + m.night);
     const same = M.measures(cols, M.liveRows(f, { ...ST, session: NIGHT })), old = M.measures(cols, M.liveRows(f, { ...ST, session: "2026-12-17" })), none = M.measures(cols, M.liveRows(f, null));
-    say(same.fresh === false && same.liveN > 0 && f.t.every((_, i) => !M.heldFor(M.lensOf("move"), same, i)), "measures: live rows of the nightly's own session leave nothing held");
-    say(old.liveN === 0 && old.day === NIGHT && f.t.every((t, i) => near(old.chg[i], cell("chg", t))), "measures: live rows older than the nightly are not used");
+    say(same.fresh === false && same.same === true && same.liveN > 0 && same.day === NIGHT, "measures: live rows of the nightly's own session are of the same day, not newer");
+    say(old.liveN === 0 && old.day === NIGHT && old.on.every((x) => x === 0) && old.now.px.every(Number.isNaN) && JSON.stringify(old.hub) === "{}", "measures: live rows older than the nightly are not used");
     say(none.liveN === 0 && none.day === NIGHT && f.t.every((t, i) => near(none.reports[i], cell("ed", t))), "measures: with no live rows the nightly stands");
     const far = M.measures(cols, M.liveRows(f, { ...ST, session: "2026-12-29" }));
     say(f.t.every((_, i) => Number.isNaN(far.reports[i])), "measures: a session the calendar does not reach gives no count of sessions");
@@ -96,14 +94,12 @@ function inspect(UI) {
 
   attempt("ranks", () => {
     for (const id of Object.keys(RANGE)) {
-      const v = m[id], rank = M.ranked(v), have = v.filter((x) => !Number.isNaN(x));
-      say(Array.from({ length: 30 }, () => Math.floor(R() * f.n)).every((i) => (Number.isNaN(v[i]) ? rank(v[i]) === null : near(rank(v[i]), have.filter((x) => x <= v[i]).length / have.length))), "ranks: " + id + " is the share of names at or below");
+      const v = id === "move" || id === "flow" ? m.now[id] : m[id], rank = M.ranked(v), have = v.filter((x) => !Number.isNaN(x));
+      say(Array.from({ length: 30 }, () => Math.floor(R() * f.n)).every((i) => (Number.isNaN(v[i]) ? rank(v[i]) === null : near(rank(v[i]), have.filter((x) => x < v[i]).length / have.length))), "ranks: " + id + " is the share of names strictly below");
       const s = have.slice().sort((a, b) => a - b), mid = s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
       say(near(M.middle(v), mid), "ranks: " + id + "'s middle is the median");
     }
     say(M.middle([NaN, null]) === null && M.ranked([])(1) === null, "ranks: nothing in, nothing out");
-    const odd = M.rare([1, -4, 2, NaN, 3, -9], (i) => i !== 5);
-    say(near(odd(-4), 1) && near(odd(1), 0.25) && near(odd(2.5), 0.5) && odd(NaN) === 0, "ranks: rarity counts size, not sign, among the names in use");
   });
 
   const W = M.windowsOf(f, AL), mine = flags(AL);
@@ -139,7 +135,7 @@ function inspect(UI) {
     say(S.end === 1396 && S.reads.length === 24 && S.reads.every((r, k) => r.m === Math.floor(minuteOf(SE.t[k])) && r.k === k), "session: the bar ends at the last read: " + S.end);
     const summer = M.sessionOf("2026-07-15", null, null, null);
     say(summer.open === 990 && summer.close === 1380 && summer.end === 990, "session: 16:30 to 23:00 in July, with nothing read yet");
-    const half = M.sessionOf(DAY, W, SE, AL.readAt, 210);
+    const half = M.sessionOf(DAY, { ...W, rows: W.rows.filter((r) => r.m < 1255) }, { ...SE, t: SE.t.slice(0, 12) }, DAY + "T18:00:00Z", 210);
     say(half.open === 1050 && half.close === 1260 && half.end === 1260 && half.bins.length === 42, "session: a half day ends at 21:00 and its strip with it: " + [half.open, half.close, half.end, half.bins.length]);
     let sums = 0, ties = 0;
     for (let q = 1040; q <= 1440; q += 6.5) {
@@ -154,31 +150,29 @@ function inspect(UI) {
   });
 
   attempt("replay", () => {
-    let bad = 0, close = 0, hubs = 0;
+    let bad = 0, hubs = 0;
     for (const q of [1050, 1058, 1061, 1075.6, 1100, 1237.25, 1396]) {
-      const k = SE.t.reduce((a, t, j) => (Math.floor(minuteOf(t)) <= q ? j : a), -1), r = M.replayAt(f, m, S, q, "read"), c = M.replayAt(f, m, S, q, "close");
-      if (r.k !== k) bad++;
+      const k = SE.t.reduce((a, t, j) => (Math.floor(minuteOf(t)) <= q ? j : a), -1), r = M.replayAt(f, m, S, q);
+      if (r.k !== k || r.at !== (k >= 0 ? Math.floor(minuteOf(SE.t[k])) : null)) bad++;
       f.t.forEach((t, i) => {
-        const on = WORLD.roster.includes(t), first = SE.base[t] + (on ? SE.cols.px[t][0] : 0) * 0.01, px = on && k >= 0 ? SE.base[t] + SE.cols.px[t][k] * 0.01 : NaN, sig = cell("sig", t), prem = on ? fx(ST.rows[t], "cp") + fx(ST.rows[t], "pp") : NaN, last = on ? fx(ST.rows[t], "px") / (1 + fx(ST.rows[t], "chg")) : NaN;
-        if (r.on[i] !== (on ? 1 : 0) || !near(r.px[i], px) || !near(r.chg[i], px / first - 1, 1e-8) || !near(r.move[i], sig > 0 ? Math.log(px / first) / sig : NaN, 1e-8) || !near(r.flow[i], k >= 0 && on ? Math.max(-1, Math.min(1, SE.cols.net[t][k] * 1000 / prem)) : NaN, 1e-8)) bad++;
-        if (!near(c.chg[i], px / last - 1, 1e-8) || !near(c.move[i], sig > 0 ? Math.log(px / last) / sig : NaN, 1e-8)) close++;
+        const on = WORLD.roster.includes(t), px = on && k >= 0 ? SE.base[t] + SE.cols.px[t][k] * 0.01 : NaN, sig = cell("sig", t), prem = on ? fx(ST.rows[t], "cp") + fx(ST.rows[t], "pp") : NaN, last = on ? fx(ST.rows[t], "px") / (1 + fx(ST.rows[t], "chg")) : NaN;
+        if (!near(r.px[i], px) || !near(r.chg[i], px / last - 1, 1e-8) || !near(r.move[i], sig > 0 ? Math.log(px / last) / sig : NaN, 1e-8) || !near(r.flow[i], k >= 0 && on ? Math.max(-1, Math.min(1, SE.cols.net[t][k] * 1000 / prem)) : NaN, 1e-8)) bad++;
       });
-      if (k >= 0 && !["SPY", "QQQ", "IWM"].every((t) => near(r.hub[t].chg, (SE.base[t] + SE.cols.px[t][k] * 0.01) / (SE.base[t] + SE.cols.px[t][0] * 0.01) - 1, 1e-8))) hubs++;
+      if (k >= 0 && !["SPY", "QQQ", "IWM"].every((t) => near(r.hub[t].chg, (SE.base[t] + SE.cols.px[t][k] * 0.01) / (fx(ST.rows[t], "px") / (1 + fx(ST.rows[t], "chg"))) - 1, 1e-8))) hubs++;
     }
-    say(bad === 0, "replay: at seven minutes each live name is its own stored read over the first: " + bad);
-    say(close === 0, "replay: and over the last close when asked: " + close);
-    say(hubs === 0, "replay: the index funds at the centre too");
+    say(bad === 0, "replay: at seven minutes each live name is its own stored read over the last close: " + bad);
+    say(hubs === 0, "replay: the index funds at the centre too: " + hubs);
     let flares = 0, embers = 0;
     for (const q of [1062, 1190.5, 1390]) {
       const got = M.flaresAt(S, q), want = mine.filter((r) => q - r.m >= 0 && q - r.m < M.FLARE_MIN);
-      if (got.length !== want.length || !got.every((g) => near(g.age, (q - g.r.m) / 26)) || !near(got.reduce((a, g) => a + g.r.p, 0), want.reduce((a, r) => a + r.p, 0))) flares++;
-      const by = new Map();
-      for (const r of mine) { if (r.m > q) continue; const i = f.at.has(r.t) ? f.at.get(r.t) : ["SPX", "SPXW", "SPY", "QQQ", "IWM"].includes(r.t) ? f.n : -1; if (i < 0) continue; const e = by.get(i) || { p: 0, up: 0, dn: 0, last: 0 }; e.p += r.p; e.up += r.up; e.dn += r.dn; e.last = r.m; by.set(i, e); }
+      if (got.length !== want.length || !got.every((g) => near(g.age, (q - g.r.m) / 10)) || !near(got.reduce((a, g) => a + g.r.p, 0), want.reduce((a, r) => a + r.p, 0))) flares++;
+      const by = new Map(), smooth = (a) => { const x = Math.max(0, Math.min(1, (a - 10) / 15)); return 1 - x * x * (3 - 2 * x); };
+      for (const r of mine) { if (r.m > q || q - r.m >= 25) continue; const i = f.at.has(r.t) ? f.at.get(r.t) : ["SPX", "SPXW", "SPY", "QQQ", "IWM"].includes(r.t) ? f.n : -1; if (i < 0) continue; const e = by.get(i) || { p: 0, up: 0, dn: 0, heat: 0 }; e.p += r.p; e.up += r.up; e.dn += r.dn; e.heat = Math.max(e.heat, smooth(q - r.m)); by.set(i, e); }
       const lit = M.embersAt(f, S, q);
-      if (lit.length !== by.size || !lit.every((e) => { const w = by.get(e.i), side = w.up + w.dn, want2 = side < w.p / 2 || !(side > 0) ? 0 : w.up / side >= 0.65 ? 1 : w.dn / side >= 0.65 ? -1 : 0; return near(e.p, w.p) && e.lean === want2 && near(e.heat, 0.35 + 0.65 * Math.exp(-(q - w.last) / 70)); })) embers++;
+      if (lit.length !== by.size || !lit.every((e) => { const w = by.get(e.i), side = w.up + w.dn, want2 = side < w.p / 2 || !(side > 0) ? 0 : w.up / side >= 0.65 ? 1 : w.dn / side >= 0.65 ? -1 : 0; return near(e.p, w.p) && e.lean === want2 && near(e.heat, w.heat); })) embers++;
     }
-    say(flares === 0, "replay: a flare is a window of the last 26 minutes, aged by the minute");
-    say(embers === 0, "replay: an ember is a name's premium so far, with the lean of the whole");
+    say(flares === 0, "replay: a flare is a window of the last ten minutes, aged by the minute");
+    say(embers === 0, "replay: an ember is a name's windows of the last quarter of an hour past their flare, with the lean of the whole, and then it is out");
   });
 
   attempt("sizes", () => {
@@ -195,8 +189,7 @@ function inspect(UI) {
     }
     const free = { x: [0, 100], y: [0, 0], A: 632, B: 395 }, still = M.nudge(free, [5, 5], 2.4);
     say(still.x[0] === 0 && still.x[1] === 100, "sizes: lights that do not touch are not moved");
-    const calm = M.hush({ x: [0, 10, 500, 0], y: [0, 0, 0, 10] }, [1, 1, 1, 0]);
-    say(calm[2] === 1 && calm[3] === 1 && calm[0] < 1 && near(calm[0], 1 / (1 + 0.85 * (1 - 10 / 36) ** 2), 1e-6), "sizes: a halo quietens only among lit neighbours: " + calm[0]);
+    for (const i of [0, 7, 200]) say(JSON.stringify(M.nearestTo(f.wide, i, 12)) === JSON.stringify(f.t.map((_, j) => j).filter((j) => j !== i).sort((p, q) => Math.hypot(f.wide.x[p] - f.wide.x[i], f.wide.y[p] - f.wide.y[i]) - Math.hypot(f.wide.x[q] - f.wide.x[i], f.wide.y[q] - f.wide.y[i]) || p - q).slice(0, 12)), "sizes: the twelve nearest lights of " + f.t[i]);
   });
 
   attempt("camera", () => {
@@ -237,7 +230,7 @@ function inspect(UI) {
   attempt("standing out", () => {
     let bad = 0;
     for (const l of M.LENSES) for (const count of [2, 5]) {
-      const v = m[l.id], use = (i) => m.on[i] === 1 || i % 3 === 0, signed = l.id !== "vol" && l.id !== "reports", own = f.t.map((_, i) => i).filter((i) => use(i) && !Number.isNaN(v[i])), size = (i, j) => f.r[j] - f.r[i] || i - j;
+      const v = l.id === "move" || l.id === "flow" ? m.past[l.id] : m[l.id], use = (i) => m.on[i] === 1 || i % 3 === 0, signed = l.id !== "vol" && l.id !== "reports", own = f.t.map((_, i) => i).filter((i) => use(i) && !Number.isNaN(v[i])), size = (i, j) => f.r[j] - f.r[i] || i - j;
       const up = own.filter((i) => !signed || v[i] > 0).sort((i, j) => (l.id === "reports" ? v[i] - v[j] : v[j] - v[i]) || size(i, j)).slice(0, count), down = own.filter((i) => v[i] < 0).sort((i, j) => v[i] - v[j] || size(i, j)).slice(0, count);
       if (JSON.stringify(M.standouts(l, v, use, f.r, count)) !== JSON.stringify(signed ? [up, down] : [up])) bad++;
     }
@@ -292,14 +285,15 @@ function inspect(UI) {
   });
 
   attempt("address", () => {
-    const full = { lens: "vol", v: "list", z: 3.25, c: [120, -44], s: "SYA101", m: 1201, f: [12.5, 80], since: "close" }, text = M.writeHash(full);
-    say(text === "#lens=vol&v=list&z=3.25&c=120,-44&s=SYA101&m=1201&f=12.5,80&since=close", "address: written: " + text);
-    say(JSON.stringify(M.readHash(text)) === JSON.stringify({ lens: "vol", z: 3.25, c: [120, -44], s: "SYA101", m: 1201, v: "list", f: [12.5, 80], since: "close" }), "address: and read back: " + JSON.stringify(M.readHash(text)));
-    say(M.writeHash({ lens: "move", v: "map", z: 1, c: [0, 0], s: null, m: null, f: null, since: "read" }) === "", "address: the opening view needs none");
+    const full = { lens: "vol", v: "list", z: 3.25, c: [120, -44], s: "SYA101", m: 1201, f: [12.5, 80] }, text = M.writeHash(full);
+    say(text === "#lens=vol&v=list&z=3.25&c=120,-44&s=SYA101&m=1201&f=12.5,80", "address: written: " + text);
+    say(JSON.stringify(M.readHash(text)) === JSON.stringify({ lens: "vol", z: 3.25, c: [120, -44], s: "SYA101", m: 1201, v: "list", f: [12.5, 80] }), "address: and read back: " + JSON.stringify(M.readHash(text)));
+    say(M.writeHash({ lens: "move", v: "map", z: 1, c: [0, 0], s: null, m: null, f: null }) === "", "address: the opening view needs none");
     say(M.writeHash({ lens: "move", z: 1, c: [40, 0] }) === "#z=1&c=40,0", "address: a moved plane is kept at its own zoom");
     const odd = M.readHash("#lens=evil&z=1e9&c=1,2,3&s=%3Cscript%3E&m=NaN&f=80,20&v=grid&since=never");
     say(Object.values(odd).every((v) => v === null), "address: what is not an address is ignored: " + JSON.stringify(odd));
-    say(M.readHash("s=sya101").s === "SYA101", "address: a ticker is read in capitals");
+    say(M.readHash("s=sya101").s === "SYA101" && M.readHash("#lens=flow&since=close").lens === "flow", "address: a ticker is read in capitals, and an old address still opens");
+    say(["ALL", "A", "IT", "ON", "BRK.B", "MAP", "LIST"].every((t) => M.readHash(M.writeHash({ lens: "move", s: t, z: 1, c: [0, 0] })).s === t), "address: a name that is also a word goes round");
   });
 
   attempt("search", () => {
@@ -315,8 +309,8 @@ function inspect(UI) {
   });
 
   attempt("nightly alone", () => {
-    const g = M.decode(buildField({ relations: NIGHTLY.relations, universe: NIGHTLY.universe })), q = M.measures(M.columns(g, NIGHTLY.universe), M.liveRows(g, null)), w = M.windowsOf(g, NIGHTLY.night), s = M.sessionOf(NIGHT, w, null, NIGHTLY.night.readAt), r = M.replayAt(g, q, s, 1200, "read");
-    say(q.fresh === false && s.reads.length === 0 && r.k === -1 && r.on.every((x) => x === 0) && M.tally(s, s.end).n === w.rows.length, "nightly alone: the last session's windows replay with no price path");
+    const g = M.decode(buildField({ relations: NIGHTLY.relations, universe: NIGHTLY.universe })), q = M.measures(M.columns(g, NIGHTLY.universe), M.liveRows(g, null)), w = M.windowsOf(g, NIGHTLY.night), s = M.sessionOf(NIGHT, w, null, NIGHTLY.night.readAt), r = M.replayAt(g, q, s, 1200);
+    say(q.fresh === false && s.reads.length === 0 && r.k === -1 && r.px.every(Number.isNaN) && M.tally(s, s.end).n === w.rows.length, "nightly alone: the last session's windows replay with no price path");
   });
 
   return { faults, count };
@@ -328,36 +322,24 @@ let checks = right.count;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 
 const wrong = [
-  ["a percent for a typical day", [["Math.log(1 + chg[i]) / cols.sig[i]", "chg[i] * 100"]], /measures/],
-  ["a simple return for the log one", [["Math.log(1 + chg[i]) / cols.sig[i]", "chg[i] / cols.sig[i]"]], /measures/],
   ["the net over the calls alone", [["prem = cp >= 0 && pp >= 0 ? cp + pp : NaN", "prem = cp >= 0 ? cp : NaN"]], /measures/],
   ["puts bought read as bullish", [["up: call ? split.ask : split.bid, dn: call ? split.bid : split.ask", "up: split.ask, dn: split.bid"]], /windows/],
   ["the premium lens left as a fraction", [["vrp: vrp.map((v) => v * 100)", "vrp"]], /measures/],
-  ["reports not aged to the live session", [["rep[i] = cols.ed[i] - j;", "rep[i] = cols.ed[i];"]], /measures/],
+  ["reports not aged to the live session", [["reports[i] = cols.ed[i] - j;", "reports[i] = cols.ed[i];"]], /measures/],
   ["an absent cell read as zero", [["fill(NaN)", "fill(0)"]], /measures|threw/],
-  ["older live rows used", [["live.day >= cols.day", "true"]], /older than the nightly/],
-  ["held names drawn as live", [["m.fresh && LIVE_LENS[lens.id] === true && !m.on[i]", "false"]], /older reading/],
-  ["a percentile that leaves the name out", [["if (s[mid] <= v) lo = mid + 1;", "if (s[mid] < v) lo = mid + 1;"]], /at or below/],
   ["the mean for the median", [["(s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2", "s.reduce((a, b) => a + b, 0) / s.length"]], /median/],
-  ["the reports ramp upside down", [["lo: 42, hi: 0", "lo: 0, hi: 42"]], /reports runs/],
   ["a lean from a simple majority", [["const LEAN = 0.65;", "const LEAN = 0.51;"]], /a lean needs/],
   ["a lean from a sliver of the premium", [["if (!(sided > 0) || sided < r.p * 0.5) return 0;", "if (!(sided > 0)) return 0;"]], /a lean needs/],
   ["one window counted twice", [["if (prev && prev.p >= prem) continue;", ""], ["const key = [r.oc || r.t + r.cp + r.k + r.exp, r.spanStart].join(\"|\")", "const key = [r.oc, r.spanStart, kept.size].join(\"|\")"]], /one window twice/],
   ["whole minutes only", [["m: F.axis(r.spanStart, day) + (Date.parse(r.spanStart) % 60000) / 60000", "m: F.axis(r.spanStart, day)"]], /own minute/],
   ["a window counted before its minute", [["if (session.rows[mid].m <= m) lo = mid + 1;", "if (session.rows[mid].m <= m + 5) lo = mid + 1;"]], /counter|flare/],
   ["the counter's lean over all the premium", [["lean: up + dn > 0 ? up / (up + dn) : null", "lean: up + dn > 0 ? up / session.all[k] : null"]], /counter/],
-  ["the read after the minute", [["for (const r of session.reads) if (r.m <= m) k = r.k;", "for (const r of session.reads) if (r.m <= m + 14) k = r.k;"]], /replay/],
-  ["the replay always from the last close", [["from = since === \"close\" ? m.px[i] / (1 + m.chg[i]) : priceAt(t, first)", "from = m.px[i] / (1 + m.chg[i])"]], /over the first/],
-  ["the price scale forgotten", [["base + c[q] * (scale.px || 0)", "base + c[q]"]], /over the first/],
-  ["embers that keep the last window's lean", [["up[i] += r.up; dn[i] += r.dn;", "up[i] = r.up; dn[i] = r.dn;"]], /ember/],
-  ["index windows left out", [["r.hub ? n : -1", "-1"]], /ember/],
   ["premium drawn as radius", [["FLOW_TOP * Math.sqrt(p / top)", "FLOW_TOP * (p / top)"]], /root of the premium/],
   ["premium lights left to overlap", [["for (let pass = 0; pass < 90; pass++) {", "for (let pass = 0; pass < 0; pass++) {"]], /overlap/],
   ["a flight that stops short", [["if (t >= 1) return { ...b };", ""], ["const s = t * S,", "const s = t * S * 0.97,"]], /flight/],
   ["a flight that never pulls back", [["const rho = 1.42", "const rho = 0.05"]], /flight/],
   ["picking by centre and not by edge", [["d = Math.sqrt(dx * dx + dy * dy) - r;", "d = Math.sqrt(dx * dx + dy * dy);"]], /picking/],
   ["an arrow that goes up for down", [["ArrowUp: [0, -1], ArrowDown: [0, 1]", "ArrowUp: [0, 1], ArrowDown: [0, -1]"]], /arrow|other way/],
-  ["a half day drawn as a whole one", [["close = open + length;", "close = open + 390;"]], /half day/],
   ["labels allowed to touch", [["r.x < o.x + o.w + g && o.x < r.x + r.w + g", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
   ["a sector's name among another's lights", [["190 * (1 - own / near)", "0"], ["price = far * (small ? 1.9 : 1.1 * Math.min(1, 0.9 / view.k))", "price = far * 0.2"]], /lights around a sector's name|stands by its own names/],
   ["two labels read as one string", [["const g = o.word && it.soft ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
@@ -381,6 +363,20 @@ const wrong = [
   ["a filter upside down accepted", [["f && Number(f[1]) < Number(f[2])", "f"]], /address/],
   ["any text taken for a ticker", [["s: RECORD.test(s) ? s : null", "s: s || null"]], /address/],
   ["the search by size before the match", [["a.rank - b.rank || field.r[b.i] - field.r[a.i]", "field.r[b.i] - field.r[a.i]"]], /search/],
+  ["a percent for a typical day", [["Math.log(1 + chg) / cols.sig[i]", "chg * 100"]], /measures/],
+  ["a simple return for the log one", [["Math.log(1 + chg) / cols.sig[i]", "chg / cols.sig[i]"]], /measures/],
+  ["a percentile that counts the name itself", [["if (s[mid] < v) lo = mid + 1;", "if (s[mid] <= v) lo = mid + 1;"]], /strictly below/],
+  ["the reports ramp upside down", [["lo: 63, hi: 0", "lo: 0, hi: 63"]], /reports runs/],
+  ["every light lit", [["return q >= from ? 0.12", "return q >= -1e9 ? 0.12"]], /is lit from/],
+  ["older live rows used", [["use = fresh || same;", "use = seen;"]], /older than the nightly/],
+  ["the nightly's own session taken for a newer one", [["live.day > cols.day), same", "live.day >= cols.day), same"]], /same day, not newer/],
+  ["the read after the minute", [["for (const r of session.reads) if (r.m <= m) at = r;", "for (const r of session.reads) if (r.m <= m + 14) at = r;"]], /replay/],
+  ["the replay from the first read", [["from = lastClose(m.now.px[i], m.now.chg[i])", "from = s ? s.base[t] : NaN"]], /over the last close/],
+  ["the price scale forgotten", [["base + c[k] * (scale.px || 0)", "base + c[k]"]], /over the last close/],
+  ["embers that keep the last window's lean", [["e.up += r.up; e.dn += r.dn;", "e.up = r.up; e.dn = r.dn;"]], /ember/],
+  ["embers that never go out", [["heat = 1 - soft(FLARE_MIN, FLARE_MIN + EMBER_MIN, minute - r.m);", "heat = 1;"]], /ember/],
+  ["index windows left out", [["r.hub ? field.n : -1", "-1"]], /ember/],
+  ["a half day drawn as a whole one", [["close = open + length,", "close = open + 390,"]], /half day/],
 ];
 for (const [name, patches, expect] of wrong) {
   const { faults } = inspect(boot(patches));

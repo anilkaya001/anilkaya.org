@@ -85,7 +85,7 @@ export function fieldWorld({ n = 850, seed = 20261221, live = true } = {}) {
   const listed = names.slice().sort((a, b) => (a.t < b.t ? -1 : 1)), nameList = { v: 1, status: "ok", generatedAt: "2026-12-20T15:27:07.540Z", sessionDate: NIGHT, n: listed.length, t: listed.map((e) => e.t), nm: listed.map((e) => "Sample " + (e.sec === null ? "Holding" : SECTOR_NAMES[e.sec].split(" ")[0]) + " " + e.t.slice(2)), lg: listed.map((e, i) => (i % 9 === 4 ? 0 : 1000 + i)), d: listed.map(() => 20801), fr: listed.map((e, i) => (i % 2 ? 1 : 0)) };
   if (!live) return { relations, universe, names: nameList, strips: null, series: null, alerts: null, night: flagged(R, order, NIGHT, Date.parse(NIGHT + "T14:30:00Z"), 300), roster: [] };
 
-  const roster = order.filter((e) => !gone.has(e.t)).slice(0, 117), fields = ["px", "prev", "chg", "ncp", "npp", "net", "bull", "bear", "lean", "cv", "pv", "cvAsk", "pvAsk", "iv30", "ivRank", "im", "gOi", "gVol", "gDir", "pcr", "rvol", "vol", "cp", "pp", "cvBid", "pvBid", "iv30p", "qa"];
+  const roster = order.filter((e, i) => !gone.has(e.t) && i % 9 !== 4).slice(0, 117), fields = ["px", "prev", "chg", "ncp", "npp", "net", "bull", "bear", "lean", "cv", "pv", "cvAsk", "pvAsk", "iv30", "ivRank", "im", "gOi", "gVol", "gDir", "pcr", "rvol", "vol", "cp", "pp", "cvBid", "pvBid", "iv30p", "qa"];
   const rows = {}, reads = Array.from({ length: 24 }, (_, k) => new Date(OPEN + (11 + 14.6 * k) * 60000).toISOString().slice(0, 19) + "Z"), base = {}, px = {}, net = {};
   const put = (t, prev, sig, prem) => {
     const steps = [], start = prev * Math.exp(sig * 0.3 * gauss(R));
@@ -118,6 +118,17 @@ function flagged(R, order, day, open, span) {
     rows.push(row);
   }
   return { v: 2, generatedAt: day + "T21:00:00.000Z", sessionDate: day, readAt: day + "T21:00:00.000Z", status: "ok", rows, seen: 640, cap: 180, fixture: true };
+}
+
+export function landed(world) {
+  const at = new Map(world.universe.t.map((t, i) => [t, i])), { fields, rows } = world.strips, cols = structuredClone(world.universe.cols), k = (f) => fields.indexOf(f);
+  for (const t of world.roster) { const j = at.get(t), row = rows[t]; cols.px[j] = Math.round(row[k("px")] * 100); cols.chg[j] = Math.round(row[k("chg")] * 10000); cols.tilt[j] = Math.round(row[k("net")] / (row[k("cp")] + row[k("pp")]) * 100); }
+  return { ...world, universe: { ...world.universe, sessionDate: DAY, ahead: world.universe.ahead.slice(1), cols }, relations: { ...world.relations, sessionDate: DAY }, night: { ...world.alerts, session: undefined, fresh: undefined, sessionDate: DAY, readAt: DAY + "T22:30:00.000Z" } };
+}
+
+export function afterBell(record, count = 9) {
+  const day = record.sessionDate, next = new Date(Date.parse(day + "T21:00:00Z"));
+  return { ...record, rows: record.rows.map((r, i) => { if (i % 20 !== 3 || i / 20 >= count) return r; const at = new Date(next.getTime() + (4 + i / 14) * 60000).toISOString(); return { ...r, spanStart: at, spanEnd: at }; }) };
 }
 
 export const entry = (payload, at = NOW - 90000, state = "live") => ({ status: "ok", updatedAt: at, payload, fresh: { v: 1, state, klass: "tape", readAt: new Date(at).toISOString(), liveUntil: new Date(NOW + 600000).toISOString(), staleAt: new Date(NOW + 1800000).toISOString(), session: DAY, source: "worker", cadenceS: 900 } });

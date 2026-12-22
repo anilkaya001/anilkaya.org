@@ -1,0 +1,211 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { buildField } from "../shared/flows-field-layout.js";
+import { DAY, NIGHT, afterBell, fieldWorld, landed } from "./lib/field-world.mjs";
+import { bootModules } from "./lib/ui-boot.mjs";
+import { applyTransforms } from "./truth/mutants.mjs";
+
+const FILES = ["flows-field-model.js", "flows-field-read.js"], MINUS = "\u2212", KERNEL = bootModules(["flows-ui.js"]).window.FlowsUI;
+const SOURCE = Object.fromEntries(FILES.map((f) => [f, fs.readFileSync(new URL("../assets/js/" + f, import.meta.url), "utf8")]));
+const boot = (patches = {}) => { const window = { FlowsUI: KERNEL }; for (const f of FILES) new Function("window", patches[f] ? applyTransforms(SOURCE[f], patches[f], f) : SOURCE[f])(window); return window.FlowsUI; };
+const WORLD = fieldWorld({ n: 420, seed: 5 }), SAME = landed(WORLD), LATE = afterBell(WORLD.alerts), PAYLOAD = buildField({ relations: WORLD.relations, universe: WORLD.universe }), PLACED = buildField({ relations: SAME.relations, universe: SAME.universe });
+const near = (a, b, e = 1e-7) => (Number.isNaN(a) && Number.isNaN(b)) || a === b || Math.abs(a - b) <= e * Math.max(1, Math.abs(a), Math.abs(b));
+const zero = Date.parse(DAY + "T00:00:00Z"), minuteOf = (iso) => (Date.parse(iso) + 3 * 3600e3 - zero) / 60e3, words = (t) => String(t).split(/\s+/).filter(Boolean).length;
+const median = (v) => { const s = v.slice().sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
+const tick = (m) => String(Math.floor((m % 1440) / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0");
+const whole = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
+const sign = (v, dp) => (Math.round(Math.abs(v) * 10 ** dp) === 0 ? "" : v > 0 ? "+" : MINUS) + Math.abs(v).toFixed(dp);
+const LINES = { move: [1, 3], flow: [0.2, 0.5], vol: [50, 100], premium: [20, 60], dealers: [0.03, 0.1], reports: [21, 0] };
+
+function truth(world, field, lens, minute) {
+  const U = world.universe, at = new Map(U.t.map((t, i) => [t, i])), cell = (k, t) => { const j = at.get(t), v = j === undefined ? null : U.cols[k][j]; return v === null || v === undefined ? NaN : v / U.units[k][1]; };
+  const ST = world.strips, fx = (t, k) => { const v = ST.rows[t] ? ST.rows[t][ST.fields.indexOf(k)] : null; return v === null || v === undefined ? NaN : v; }, later = ST.session > U.sessionDate, SE = world.series;
+  const swift = lens === "move" || lens === "flow", k = minute === null ? -1 : SE.t.reduce((a, t, q) => (Math.floor(minuteOf(t)) <= minute ? q : a), -1), days = (chg, t) => (cell("sig", t) > 0 ? Math.log(1 + chg) / cell("sig", t) : NaN);
+  return field.t.map((t) => {
+    const on = world.roster.includes(t), close = { move: days(cell("chg", t), t), flow: cell("tilt", t) };
+    if (!swift) return { now: lens === "vol" ? cell("ivp", t) : lens === "premium" ? cell("vrp", t) * 100 : lens === "dealers" ? cell("gexAdv", t) : cell("ed", t) - (later ? 1 : 0) >= 0 ? cell("ed", t) - (later ? 1 : 0) : NaN, old: NaN, px: later && on ? fx(t, "px") : cell("px", t) };
+    if (minute !== null) {
+      const prev = fx(t, "px") / (1 + fx(t, "chg")), px = on && k >= 0 ? SE.base[t] + SE.cols.px[t][k] * 0.01 : NaN;
+      return { now: lens === "move" ? days(px / prev - 1, t) : on && k >= 0 ? Math.max(-1, Math.min(1, SE.cols.net[t][k] * 1000 / (fx(t, "cp") + fx(t, "pp")))) : NaN, old: later ? close[lens] : NaN, px };
+    }
+    if (!later) return { now: close[lens], old: NaN, px: cell("px", t) };
+    return on ? { now: lens === "move" ? days(fx(t, "chg"), t) : fx(t, "net") / (fx(t, "cp") + fx(t, "pp")), old: close[lens], px: fx(t, "px") } : { now: NaN, old: close[lens], px: cell("px", t) };
+  });
+}
+
+function setting(UI, world, payload, alerts = world.alerts) {
+  const M = UI.fieldModel, f = M.decode(payload), cols = M.columns(f, world.universe), m = M.measures(cols, M.liveRows(f, world.strips)), w = M.windowsOf(f, alerts);
+  return { f, m, w, s: M.sessionOf(m.day, w, world.series, alerts.readAt, 390, m.same) };
+}
+
+function inspect(UI) {
+  const M = UI.fieldModel, Q = UI.fieldRead, faults = [];
+  let count = 0;
+  const say = (c, m) => { count++; if (!c) faults.push(m); };
+  const attempt = (name, fn) => { try { fn(); } catch (error) { faults.push(name + " threw " + (error && error.message)); } };
+  const A = setting(UI, WORLD, PAYLOAD), B = setting(UI, SAME, PLACED), MOMENTS = [null, 1055, 1075.6, 1237.25, 1380];
+
+  attempt("one reading", () => {
+    for (const [name, world, X] of [["live", WORLD, A], ["same night", SAME, B]]) for (const lens of M.LENSES) for (const minute of MOMENTS) {
+      const R = Q.reading(X.f, X.m, lens, X.s, minute), want = truth(world, X.f, lens.id, minute), at = name + " " + lens.id + " at " + minute, f = X.f;
+      say(want.every((w, i) => near(R.values[i], w.now) && R.state[i] === (Number.isNaN(w.now) ? (Number.isNaN(w.old) ? 0 : 1) : 2) && (R.state[i] !== 1 || near(R.past[i], w.old))), "one reading: " + at + ": every figure is of the session shown or set apart");
+      const sums = (own) => { const v = own.map((i) => want[i].now).filter((x) => !Number.isNaN(x)); return { v: median(v), read: v.length, of: own.length, ok: v.length >= 5 || (v.length > 0 && v.length * 2 >= own.length) }; };
+      const same = (got, own) => { const w = sums(own); return got.read === w.read && got.of === w.of && got.ok === w.ok && (w.v === null ? got.v === null : near(got.v, w.v)); };
+      say(R.sectors.every((g, k) => same(g, f.t.map((_, i) => i).filter((i) => f.sec[i] === k))), "one reading: " + at + ": a sector's figure is of the names read, five or half of them");
+      say(R.groups.every((g, k) => same(g, f.groups[k].m)), "one reading: " + at + ": and so is a group's");
+      say(Q.standing(R, 999).every((g) => { const lead = f.groups[g.k].m.filter((i) => !Number.isNaN(want[i].now)).sort((i, j) => f.r[j] - f.r[i] || i - j).slice(0, 2).map((i) => f.t[i]); return Q.pack(R, g).startsWith(lead.join(", ") + " and peers") && Q.leads(R, g).join() === lead.join(); }), "one reading: " + at + ": a group is named by names that were read");
+      const v = want.map((w) => w.now).filter((x) => !Number.isNaN(x)), band = lens.id === "flow" ? 0.05 : 0, signed = !["vol", "reports"].includes(lens.id);
+      say(R.count.read === v.length && R.count.held === want.filter((w) => Number.isNaN(w.now) && !Number.isNaN(w.old)).length && R.count.read + R.count.held + R.count.none === f.n && (!signed || (R.count.up === v.filter((x) => x > band).length && R.count.dn === v.filter((x) => x < -band).length && R.count.near === v.filter((x) => Math.abs(x) <= band).length)), "one reading: " + at + ": the counts are of the names read: " + JSON.stringify(R.count));
+      say(R.today === (["move", "flow"].includes(lens.id) && (name === "live" || minute !== null)), "one reading: " + at + ": and it says whether it is about a session in progress");
+    }
+  });
+
+  attempt("the last frame", () => {
+    for (const [name, X] of [["live", A], ["same night", B]]) for (const id of ["move", "flow"]) {
+      const lens = M.lensOf(id), end = Q.reading(X.f, X.m, lens, X.s, X.s.end), rest = Q.reading(X.f, X.m, lens, X.s, null);
+      say(JSON.stringify([Array.from(end.values), Array.from(end.state), end.count, end.sectors, end.groups, end.hub]) === JSON.stringify([Array.from(rest.values), Array.from(rest.state), rest.count, rest.sectors, rest.groups, rest.hub]) && end.rep === null, "the last frame: " + name + " " + id + ": the end of the replay is the resting view");
+      const last = M.replayAt(X.f, X.m, X.s, X.s.stop), step = X.f.t.reduce((a, _, i) => (X.m.on[i] && rest.state[i] === 2 ? Math.max(a, Math.abs(last[id][i] - rest.values[i])) : a), 0), funds = M.HUB_FUNDS.every((t) => near(last.hub[t].chg, rest.hub[t].chg, 1e-4) || Math.abs(last.hub[t].chg - rest.hub[t].chg) < 2e-5);
+      say(step < 0.02 && funds, "the last frame: " + name + " " + id + ": and the frame before it differs by the rounding of the stored read alone: " + step);
+    }
+    const early = Q.reading(B.f, B.m, M.lensOf("move"), B.s, 1100), roster = new Set(SAME.roster), rest = Q.reading(B.f, B.m, M.lensOf("move"), B.s, null);
+    say(B.f.t.every((t, i) => roster.has(t) || (Number.isNaN(early.values[i]) && early.state[i] === 0 && Number.isNaN(early.px[i]))) && rest.count.read > SAME.roster.length * 2, "the last frame: a name without a reading during the session has none until the close");
+    say(Q.rest(early) === whole(early.count.none) + " names have no reading during the session." && Q.rest(Q.reading(B.f, B.m, M.lensOf("move"), B.s, 1051)).endsWith("no reading yet."), "the last frame: and they are counted in words: " + Q.rest(early));
+  });
+
+  attempt("the session's end", () => {
+    const w = M.windowsOf(A.f, LATE), s = M.sessionOf(DAY, w, WORLD.series, LATE.readAt), over = M.sessionOf(DAY, w, WORLD.series, LATE.readAt, 390, true), kept = w.rows.length, last = Math.max(...LATE.rows.map((r) => minuteOf(r.spanStart)));
+    say(last > 1440 && kept > 100 && near(s.stop, last) && M.tally(s, s.end).n === kept && M.tally(over, over.end).n === kept, "the session's end: the bar ends at the last window, and its counter holds every window kept: " + [s.stop, M.tally(s, s.end).n, kept]);
+    say(s.bins.length === Math.ceil((last - 1050) / 5) && s.bins.reduce((a, b) => a + b.n, 0) === kept && s.bins[77].n === w.rows.filter((r) => r.m >= 1435 && r.m < 1440).length, "the session's end: each window stands in its own five minutes, after the bell too");
+    say(A.s.stop === 1440 && A.s.end === Math.floor(minuteOf(WORLD.alerts.readAt)) && M.tally(A.s, A.s.end).n === A.w.rows.length, "the session's end: with none after the bell the bar runs to the close and the day so far to its last read: " + [A.s.stop, A.s.end]);
+    say(B.s.end === 1440, "the session's end: once the night is stored the whole day is behind");
+  });
+
+  attempt("headlines", () => {
+    for (const [name, world, X] of [["live", WORLD, A], ["same night", SAME, B]]) for (const lens of M.LENSES) for (const minute of MOMENTS) {
+      const f = X.f, R = Q.reading(f, X.m, lens, X.s, minute), [a, b] = Q.headline(R, null, 21), want = truth(world, f, lens.id, minute), at = name + " " + lens.id + " at " + minute, own = want.map((w, i) => ({ i, v: w.now })).filter((x) => !Number.isNaN(x.v)), up = own.filter((x) => x.v > 0).length, dn = own.filter((x) => x.v < 0).length;
+      say(words(a) <= 14 && words(b) <= 14 && /\.$/.test(a) && (b === "" || /\.$/.test(b)), "headlines: " + at + ": no sentence past fourteen words: " + a + " | " + b);
+      if (!own.length) { say(/^No price had been read by \d\d:\d\d\.$/.test(a) && b === "", "headlines: " + at + ": with nothing read it says so: " + a); continue; }
+      const by = minute !== null && ["move", "flow"].includes(lens.id) ? "By " + tick(minute) + ", " : "", live = ["move", "flow"].includes(lens.id) && (name === "live" || minute !== null);
+      const first = {
+        move: by + whole(up) + " of " + whole(own.length) + (live ? " names read" + (up === 1 ? " is" : " are") + " up." : " names closed up."),
+        flow: by + own.filter((x) => x.v > 0.05).length + " lean bullish, " + own.filter((x) => x.v < -0.05).length + " bearish, " + own.filter((x) => Math.abs(x.v) <= 0.05).length + " near zero.",
+        vol: "Half the names sit at or below percentile " + Math.round(median(own.map((x) => x.v))) + ".",
+        premium: "Implied is below realised in " + whole(dn) + " of " + whole(own.length) + " names.",
+        dealers: "Dealers are short gamma in " + whole(dn) + " of " + whole(own.length) + " names, on the feed's convention.",
+        reports: whole(own.filter((x) => x.v <= 21).length) + " names report within 21 sessions.",
+      }[lens.id];
+      say(a === first, "headlines: " + at + ": the count is its own: " + a + " | " + first);
+      const far = f.groups.map((g, k) => { const m = g.m.filter((i) => !Number.isNaN(want[i].now)); return { k, m, of: g.m.length, v: median(m.map((i) => want[i].now)) }; }).filter((g) => g.m.length >= 3 && (g.m.length >= 5 || g.m.length * 2 >= g.of)).sort((p, q) => Math.abs(q.v) - Math.abs(p.v) || q.m.length - p.m.length || p.k - q.k)[0];
+      if (lens.id === "reports") { const low = Math.min(...own.map((x) => x.v)), ties = own.filter((x) => x.v === low), when = low === 1 ? "in one session." : low === 0 ? "this session." : "in " + low + " sessions."; say(b.endsWith(when) && (ties.length > 2 ? b.startsWith(ties.length + " names are next") : ties.every((x) => b.includes(f.t[x.i]))), "headlines: " + at + ": the next to report, ties told: " + b); continue; }
+      if (!far) { say(b === "", "headlines: " + at + ": no group has enough names read, so none is named: " + b); continue; }
+      const lead = far.m.slice().sort((i, j) => f.r[j] - f.r[i] || i - j).slice(0, 2).map((i) => f.t[i]), said = { move: sign(far.v, 1) + " typical days", flow: sign(far.v * 100, 0) + "%", vol: "at " + Math.round(far.v), premium: sign(far.v, 0) + " points", dealers: sign(far.v * 100, 1) + "%" }[lens.id];
+      say(b.startsWith(lead.join(", ") + " and peers ") && b.includes(said) && (far.m.length < far.of ? b.includes(far.m.length + " of " + far.of + " read") : !/read/.test(b)) && lead.every((t) => !Number.isNaN(want[f.at.get(t)].now)), "headlines: " + at + ": the group furthest out, named by names that were read: " + b + " | " + lead + " " + said + " " + far.m.length + "/" + far.of);
+    }
+  });
+
+  attempt("the largest before any clamp", () => {
+    const f = A.f, lens = M.lensOf("premium"), m = { ...A.m, premium: A.m.premium.slice() }, two = f.groups.map((g, k) => ({ k, m: g.m })).filter((g) => g.m.length >= 3).slice(0, 2);
+    for (const i of f.groups.flatMap((g) => g.m)) m.premium[i] = 0;
+    for (const i of two[0].m) m.premium[i] = -70;
+    for (const i of two[1].m) m.premium[i] = -190;
+    const top = Q.standing(Q.reading(f, m, lens, null, null), 2);
+    say(top[0].k === two[1].k && top[0].v === -190 && top[1].k === two[0].k, "the largest before any clamp: two groups past the scale's end are still ranked by their figures: " + top.map((g) => g.v));
+    const six = [5, 6, 7, 8, 40, 41].map((v) => v), odd = M.ranked(six);
+    say(odd(5) === 0 && odd(41) === 5 / 6 && odd(6.5) === 2 / 6 && M.ranked([3, 3, 3])(3) === 0, "the largest before any clamp: above so many names means strictly above, never all of them");
+  });
+
+  attempt("filters", () => {
+    for (const [id, filter, want, test] of [["move", [0, 0.2], "at or below " + MINUS + "1.8", (v) => v <= -1.8 + 1e-9], ["move", [0.8, 1], "at or above +1.8", (v) => v >= 1.8 - 1e-9], ["move", [0.4, 0.6], "from " + MINUS + "0.6 to +0.6", (v) => Math.abs(v) <= 0.6 + 1e-9], ["vol", [0.9, 1], "at or above 90", (v) => v >= 90 - 1e-9], ["reports", [0.8, 1], "within 13 sessions", (v) => v <= 63 * 0.2 + 1e-9], ["reports", [0, 0.2], "50 sessions away or more", (v) => v >= 63 * 0.8 - 1e-9]]) {
+      const lens = M.lensOf(id), R = Q.reading(A.f, A.m, lens, A.s, null), [a, b] = Q.headline(R, filter, 21), rows = truth(WORLD, A.f, id, null), own = rows.filter((w) => !Number.isNaN(w.now) && test(w.now)).length, old = rows.filter((w) => Number.isNaN(w.now) && !Number.isNaN(w.old) && test(w.old)).length, read = rows.filter((w) => !Number.isNaN(w.now)).length;
+      say(a.startsWith(own + " of " + read + " names") && a.includes(want) && (!R.today || !old || b === old + " more stood there on Dec 18."), "filters: " + id + " " + filter + " says what it holds, and what is older apart: " + a + " " + b + " | " + own + " " + old + " " + want);
+    }
+  });
+
+  attempt("stamps", () => {
+    const lens = M.lensOf("move"), R = Q.reading(A.f, A.m, lens, A.s, null), verdict = (state) => ({ stateAt: () => state }), live = Q.stamp(R, A.m, verdict("live"), 0), old = ["fresh", "closed", "stale"].map((s) => Q.stamp(R, A.m, verdict(s), 0));
+    const at = tick(minuteOf(WORLD.strips.fresh.readAt)) + " TRT";
+    say(live.text === "117 names live, " + at && live.kind === "live", "stamps: live is said by the read's own verdict: " + live.text);
+    say(old.every((o) => o.text === "117 names read at " + at + ", Dec 21" && !/live/.test(o.text)) && !/live/.test(Q.stamp(R, A.m, null, 0).text), "stamps: and a read past its time is a read with its time and day: " + old[0].text);
+    say(Q.stamp(Q.reading(A.f, A.m, M.lensOf("vol"), A.s, null), A.m, verdict("live"), 0).text.endsWith("names, close of Dec 18") && Q.stamp(Q.reading(B.f, B.m, lens, B.s, null), B.m, verdict("live"), 0).text.endsWith("names, close of Dec 21"), "stamps: a nightly figure carries its night");
+    const rep = Q.reading(A.f, A.m, lens, A.s, 1170), read = Math.max(...WORLD.series.t.map((t) => Math.floor(minuteOf(t))).filter((m) => m <= 1170));
+    say(rep.at === read && Q.stamp(rep, A.m, null, 0).text === "Replay, read at " + tick(read) + " TRT", "stamps: a replayed minute carries the time of its read: " + Q.stamp(rep, A.m, null, 0).text);
+    const hole = { ...WORLD.series, t: WORLD.series.t.filter((_, k) => k < 6 || k > 9), cols: { ...WORLD.series.cols, px: Object.fromEntries(Object.entries(WORLD.series.cols.px).map(([t, c]) => [t, c.filter((_, k) => k < 6 || k > 9)])), net: Object.fromEntries(Object.entries(WORLD.series.cols.net).map(([t, c]) => [t, c.filter((_, k) => k < 6 || k > 9)])) } }, s = M.sessionOf(DAY, A.w, hole, WORLD.alerts.readAt), sixth = Math.floor(minuteOf(hole.t[5])), soon = Q.reading(A.f, A.m, lens, s, sixth + 19), late = Q.reading(A.f, A.m, lens, s, sixth + 21);
+    say(!soon.late && late.late && Q.stamp(late, A.m, null, 0).text === "No read since " + tick(sixth) + " TRT", "stamps: past twenty minutes without a read it says so: " + Q.stamp(late, A.m, null, 0).text);
+  });
+
+  attempt("windows in words", () => {
+    const total = "$" + (A.w.rows.reduce((a, r) => a + r.p, 0) / 1e6).toFixed(1) + "M", n = A.w.rows.length, at = 1170, some = A.w.rows.filter((r) => r.m <= at);
+    say(Q.windowsSaid(A.s, A.w, null) === total + " in the " + n + " largest of " + WORLD.alerts.seen + " flagged windows", "windows in words: the kept are said to be the largest of those seen: " + Q.windowsSaid(A.s, A.w, null));
+    say(Q.windowsSaid(A.s, A.w, at) === "$" + (some.reduce((a, r) => a + r.p, 0) / 1e6).toFixed(1) + "M by " + tick(at) + ", in " + some.length + " of the day's " + n + " largest windows", "windows in words: and a minute says how many of them had come: " + Q.windowsSaid(A.s, A.w, at));
+    const all = M.windowsOf(A.f, { ...WORLD.alerts, rows: WORLD.alerts.rows.slice(0, 40), seen: 40, shed: 0 }), s = M.sessionOf(DAY, all, WORLD.series, WORLD.alerts.readAt);
+    say(Q.windowsSaid(s, all, null).endsWith("in the " + all.rows.length + " flagged windows") && Q.windowsSaid(s, all, 1050) === "No flagged window by 17:30" && Q.windowsSaid(null, all, null) === "", "windows in words: a whole record is not called the largest of anything: " + Q.windowsSaid(s, all, null));
+  });
+
+  attempt("faults", () => {
+    const own = (o) => Q.troubles(o).map((t) => t.id + (t.retry ? "!" : "")).join(" ");
+    say(own({ windows: 5 }) === "" && own({ live: "failed", windows: 5 }) === "live!" && own({ map: "failed", windows: 5 }) === "map!" && own({ placed: "sector", windows: 5 }) === "sector" && own({ mapDay: NIGHT, night: DAY, windows: 5 }) === "days" && own({ windows: 0 }) === "windows", "faults: each says its own line, with a retry where one helps");
+    say(Q.troubles({ map: "failed", live: "failed", placed: "sector", mapDay: NIGHT, night: DAY, windows: 0 }).every((t) => words(t.text) <= 14 && /\.$/.test(t.text)), "faults: in plain sentences");
+  });
+
+  attempt("which read", () => {
+    const at = (iso, status = "ok") => ({ status, fresh: { readAt: iso } }), a = at("2026-12-21T16:00:00Z"), b = at("2026-12-21T16:05:00Z");
+    say(Q.newest(a, b) === b && Q.newest(b, a) === b && Q.newest(null, a) === a && Q.newest(a, null) === a && Q.newest(at("2026-12-21T17:00:00Z", "pending"), a) === a, "which read: the newer one stands, streamed or polled");
+    for (const gap of [250, 500, 900, 1000, 5000]) {
+      let now = 0, runs = 0;
+      const due = [], later = (fn, wait) => due.push({ at: now + wait, fn }), poke = Q.pace(() => { runs++; }, 900, later);
+      for (now = 0; now < 60000; now += 10) { for (const d of due.splice(0)) if (d.at <= now) d.fn(); else due.push(d); if (now % gap === 0) poke(); }
+      say(runs >= Math.min(60000 / gap, 60000 / 1200) - 2 && runs <= 60000 / 900 + 1, "which read: a frame every " + gap + " ms is drawn at least every second: " + runs + " in a minute");
+    }
+  });
+
+  attempt("company", () => {
+    const f = A.f, spot = f.wide;
+    let bad = 0;
+    for (let i = 0; i < f.n; i += 5) {
+      const own = f.partners[i].map(([j]) => j), near12 = f.t.map((_, j) => j).filter((j) => j !== i).sort((p, q) => Math.hypot(spot.x[p] - spot.x[i], spot.y[p] - spot.y[i]) - Math.hypot(spot.x[q] - spot.x[i], spot.y[q] - spot.y[i]) || p - q).slice(0, 12), by = own.filter((j) => near12.includes(j)).length, said = Q.company(f, spot, i);
+      if (!(own.length === 0 ? /^No name/.test(said) : by === 0 ? /not stand|None of/.test(said) : said.startsWith(by + " of its " + own.length + " "))) bad++;
+    }
+    say(bad === 0, "company: a name says how many of its partners stand near it: " + bad);
+    const hub = Q.hubSaid(Q.reading(f, A.m, M.lensOf("move"), A.s, null), false);
+    say(hub.map((x) => x.t).join() === "SPY,QQQ,IWM" && hub.every((x) => near(x.v, WORLD.strips.rows[x.t][2])), "company: the market's own change is from the last close");
+  });
+
+  return { faults, count };
+}
+
+const right = inspect(boot());
+assert.deepEqual(right.faults, [], "WHAT THE FIELD SAYS passes every check of this file");
+let checks = right.count;
+const ok = (c, m) => { assert.ok(c, m); checks++; }, [MODEL, READ] = FILES;
+
+const wrong = [
+  ["yesterday's figures in a sector's median", { [READ]: [["const at = own.filter((i) => state[i] === READ), v = M.middle(at.map((i) => values[i]));", "const at = own.filter((i) => state[i] !== NONE), v = M.middle(at.map((i) => (state[i] === READ ? values[i] : past[i])));"]] }, /sector's figure/],
+  ["yesterday's figures drawn as today's", { [READ]: [["if (real(v)) { values[i] = v; state[i] = READ; } else if (real(p)) { past[i] = p; state[i] = HELD; }", "if (real(v)) { values[i] = v; state[i] = READ; } else if (real(p)) { values[i] = p; state[i] = READ; }"]] }, /set apart/],
+  ["the close shown from the first minute", { [READ]: [["const on = m.on[i] === 1, own = rep ? (on ? rep : null)", "const on = m.on[i] === 1, own = rep ? (on ? rep : m.past)"]] }, /set apart|until the close/],
+  ["a group from three names of fifteen", { [READ]: [["read > 0 && (read >= ENOUGH || read * 2 >= of)", "read >= 3"]] }, /five or half|and so is/],
+  ["a group named by names that were not read", { [READ]: [["g.at.slice().sort(", "R.field.groups[g.k].m.slice().sort("]] }, /named by names that were read/],
+  ["the furthest judged after the clamp", { [READ]: [["(M.signedKind(lens) ? Math.abs(b.v) - Math.abs(a.v) :", "(M.signedKind(lens) ? Math.abs(M.strengthOf(lens, b.v)) - Math.abs(M.strengthOf(lens, a.v)) :"]] }, /past the scale's end|furthest out/],
+  ["how many were read left out", { [READ]: [['(g.read < g.of ? F.int(g.read) + " of " + F.int(g.of) + " read" : "")', '""']] }, /named by names that were read/],
+  ["the bar ending at the close", { [MODEL]: [["stop = Math.max(close, window)", "stop = close"]] }, /holds every window kept/],
+  ["changes counted from the first read", { [MODEL]: [["from = lastClose(m.now.px[i], m.now.chg[i])", "from = s && s.base[t]"]] }, /set apart|rounding/],
+  ["the market counted from the first read", { [MODEL]: [["from = own ? lastClose(own.px, own.chg) : NaN", "from = own && s ? s.base[t] : NaN"]] }, /rounding/],
+  ["live said of a read of any age", { [READ]: [['return state === "live" ? {', "return state ? {"]] }, /past its time/],
+  ["a percentile that counts the name itself", { [MODEL]: [["if (s[mid] < v) lo = mid + 1;", "if (s[mid] <= v) lo = mid + 1;"]] }, /strictly above/],
+  ["a filter's clamped end printed as a bound", { [READ]: [["low = filter[0] <= 0.0005", "low = false"]] }, /says what it holds/],
+  ["older names counted in a filter", { [READ]: [["if (R.state[i] === READ && inside(lens, filter, values[i])) {", "if (inside(lens, filter, R.state[i] === READ ? values[i] : R.past[i])) {"]] }, /says what it holds/],
+  ["the kept windows called the session's", { [READ]: [['(seen !== null ? " largest of " + F.int(seen) + " flagged windows" : cut ? " largest flagged windows" : " flagged windows")', '" flagged windows"']] }, /largest of those seen/],
+  ["a refresh that waits for silence", { [READ]: [["return () => { if (due) return; due = true; later(() => { due = false; run(); }, ms); };", "let turn = 0; return () => { const own = ++turn; later(() => { if (own === turn) run(); }, ms); };"]] }, /drawn at least every second/],
+  ["the streamed read kept after the rail falls", { [READ]: [["readOf(streamed) > readOf(polled) ? streamed : polled", "true ? streamed : polled"]] }, /newer one stands/],
+  ["an old read replayed as a fresh one", { [READ]: [["minute - at > GAP_MIN", "false"]] }, /past twenty minutes/],
+  ["the replay's minute given as the read's", { [READ]: [['"Replay, read at " + F.tick(R.at)', '"Replay, read at " + F.tick(R.minute)']] }, /time of its read/],
+  ["near zero counted on a side", { [MODEL]: [["line: 0.2, flat: 0.005, near: 0.05,", "line: 0.2, flat: 0.005, near: 0,"]] }, /count is its own|counts are/],
+  ["ties to report dropped", { [READ]: [["if (v === first) next.push(i);", "if (v === first && !next.length) next.push(i);"]] }, /ties told/],
+  ["partners said to be near that are not", { [READ]: [["near = new Set(M.nearestTo(spot, i, k))", "near = new Set(own)"]] }, /stand near it/],
+  ["the end of the replay a view of its own", { [READ]: [["minute < session.end ? M.replayAt", "minute <= session.end ? M.replayAt"]] }, /resting view/],
+];
+for (const [name, patches, expect] of wrong) {
+  const { faults } = inspect(boot(patches));
+  ok(faults.length > 0 && faults.some((x) => expect.test(x)), "PLANTED: " + name + " is caught: " + (faults[0] || "nothing"));
+}
+console.log("  " + wrong.length + " planted wrong builds of what the page says, each caught");
+console.log("\u2713 flows-field-read: " + checks + " assertions passed");

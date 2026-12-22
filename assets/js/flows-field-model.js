@@ -74,22 +74,26 @@
   }
 
   const LENSES = Object.freeze([
-    { id: "move", label: "Move", kind: "sign", lo: -3, hi: 3, unit: "typical days", tiny: "typical days", key: "Move, in typical days", say: (v) => F.signed(v, 1), end: (v) => F.signed(v, 0) },
-    { id: "flow", label: "Flow", kind: "sign", lo: -0.5, hi: 0.5, unit: "net share of option premium", tiny: "net share", key: "Net share of option premium", say: (v) => F.pct(v, 0, true), end: (v) => F.pct(v, 0, true) },
-    { id: "vol", label: "Volatility", kind: "ice", lo: 0, hi: 100, unit: "percentile of the past year", tiny: "percentile", key: "Implied volatility, percentile of its year", say: (v) => F.int(v), end: (v) => F.int(v) },
-    { id: "premium", label: "Premium", kind: "rich", lo: -30, hi: 30, unit: "points, implied less realised", tiny: "points", key: "Implied less realised, points", say: (v) => F.signed(v, 0), end: (v) => F.signed(v, 0) },
-    { id: "dealers", label: "Dealers", kind: "gamma", lo: -0.05, hi: 0.05, unit: "dealer gamma to daily volume", tiny: "of volume", key: "Dealer gamma to daily volume", say: (v) => F.pct(v, 1, true), end: (v) => F.pct(v, 0, true) },
-    { id: "reports", label: "Reports", kind: "ice", lo: 42, hi: 0, unit: "sessions to the next report", tiny: "sessions", key: "Sessions to the next report", say: (v) => F.int(v), end: (v) => F.int(v) },
+    { id: "move", label: "Move", kind: "sign", lo: -3, hi: 3, line: 1, flat: 0.05, near: 0, unit: "typical days", key: "Move, in typical days", say: (v) => F.signed(v, 1), end: (v) => F.signed(v, 0) },
+    { id: "flow", label: "Flow", kind: "sign", lo: -0.5, hi: 0.5, line: 0.2, flat: 0.005, near: 0.05, unit: "net share of option premium", key: "Net share of option premium", say: (v) => F.pct(v, 0, true), end: (v) => F.pct(v, 0, true) },
+    { id: "vol", label: "Volatility", kind: "ice", lo: 0, hi: 100, line: 50, flat: 0, near: 0, unit: "percentile of its year", key: "Implied volatility, percentile of its year", say: (v) => F.int(v), end: (v) => F.int(v) },
+    { id: "premium", label: "Vol premium", kind: "rich", lo: -60, hi: 60, line: 20, flat: 0.5, near: 0, unit: "points, implied less realised", key: "Implied less realised, in points", say: (v) => F.signed(v, 0), end: (v) => F.signed(v, 0) },
+    { id: "dealers", label: "Dealers", kind: "gamma", lo: -0.1, hi: 0.1, line: 0.03, flat: 0.0005, near: 0, unit: "dealer gamma to daily volume", key: "Dealer gamma to daily volume", say: (v) => F.pct(v, 1, true), end: (v) => F.pct(v, 0, true) },
+    { id: "reports", label: "Reports", kind: "ice", lo: 63, hi: 0, line: 21, flat: 0, near: 0, unit: "sessions to the next report", key: "Sessions to the next report", say: (v) => F.int(v), end: (v) => F.int(v) },
   ].map(Object.freeze));
   const lensOf = (id) => LENSES.find((l) => l.id === id) || LENSES[0];
-  const signedKind = (lens) => lens.kind !== "ice";
+  const signedKind = (lens) => lens.kind !== "ice", swift = (lens) => lens.id === "move" || lens.id === "flow", rising = (lens) => lens.hi > lens.lo;
 
   function strengthOf(lens, v) {
     if (!real(v)) return NaN;
     return signedKind(lens) ? clamp(v / lens.hi, -1, 1) : clamp((v - lens.lo) / (lens.hi - lens.lo), 0, 1);
   }
 
-  const glowOf = (lens, p) => (!real(p) ? 0 : signedKind(lens) ? Math.abs(p) ** 0.8 : p ** 1.4);
+  function heatOf(lens, v) {
+    if (!real(v)) return 0;
+    const q = signedKind(lens) ? Math.abs(v) : rising(lens) ? v : -v, from = signedKind(lens) || rising(lens) ? lens.line : -lens.line, to = signedKind(lens) || rising(lens) ? lens.hi : -lens.hi;
+    return q >= from ? 0.12 + 0.88 * clamp((q - from) / (to - from), 0, 1) : 0;
+  }
 
   function columns(field, uni) {
     const n = field.n, u = uni && uni.status === "ok" && Array.isArray(uni.t) ? uni : null;
@@ -129,21 +133,22 @@
   }
 
   function measures(cols, live) {
-    const n = cols.px.length, use = live.n > 0 && live.day !== null && (cols.day === null || live.day >= cols.day);
-    const fresh = use && live.day !== cols.day, on = new Uint8Array(n), px = cols.px.slice(), chg = cols.chg.slice(), move = absent(n), flow = cols.tilt.slice(), prem = absent(n);
-    const j = fresh ? F.elapsed(cols.day, cols.ahead, live.day) : 0, rep = absent(n);
+    const n = cols.px.length, seen = live.n > 0 && live.day !== null, fresh = seen && (cols.day === null || live.day > cols.day), same = seen && live.day === cols.day, use = fresh || same;
+    const j = fresh ? F.elapsed(cols.day, cols.ahead, live.day) : 0, days = (chg, i) => (cols.sig[i] > 0 && chg > -1 ? Math.log(1 + chg) / cols.sig[i] : NaN);
+    const on = new Uint8Array(n), prem = absent(n), reports = absent(n), past = { px: cols.px, chg: cols.chg, move: absent(n), flow: cols.tilt }, now = { px: absent(n), chg: absent(n), move: absent(n), flow: absent(n) };
     for (let i = 0; i < n; i++) {
+      past.move[i] = days(cols.chg[i], i);
       if (use && live.on[i]) {
         on[i] = 1;
-        px[i] = live.px[i];
-        if (real(live.chg[i])) chg[i] = live.chg[i];
+        now.px[i] = live.px[i];
+        now.chg[i] = live.chg[i];
+        now.move[i] = days(live.chg[i], i);
         prem[i] = live.prem[i];
-        if (live.prem[i] > 0 && real(live.net[i])) flow[i] = clamp(live.net[i] / live.prem[i], -1, 1);
+        if (live.prem[i] > 0 && real(live.net[i])) now.flow[i] = clamp(live.net[i] / live.prem[i], -1, 1);
       }
-      if (cols.sig[i] > 0 && chg[i] > -1) move[i] = Math.log(1 + chg[i]) / cols.sig[i];
-      if (real(cols.ed[i]) && j !== null && cols.ed[i] - j >= 0) rep[i] = cols.ed[i] - j;
+      if (real(cols.ed[i]) && j !== null && cols.ed[i] - j >= 0) reports[i] = cols.ed[i] - j;
     }
-    return { n, day: use ? live.day : cols.day, night: cols.day, fresh, liveN: use ? live.n : 0, readAt: use ? live.readAt : null, on, px, chg, sig: cols.sig, cap: cols.cap, iv: cols.iv, hz: cols.hz, prem, net: live.net, move, flow, vol: cols.ivp, premium: cols.vrp, dealers: cols.gex, reports: rep };
+    return { n, day: fresh ? live.day : cols.day, night: cols.day, fresh, same, liveN: use ? live.n : 0, readAt: use ? live.readAt : null, hub: use ? live.hub : {}, on, now, past, prem, sig: cols.sig, cap: cols.cap, iv: cols.iv, hz: cols.hz, vol: cols.ivp, premium: cols.vrp, dealers: cols.gex, reports };
   }
 
   function ranked(values) {
@@ -151,7 +156,7 @@
     return (v) => {
       if (!real(v) || !s.length) return null;
       let lo = 0, hi = s.length;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (s[mid] <= v) lo = mid + 1; else hi = mid; }
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (s[mid] < v) lo = mid + 1; else hi = mid; }
       return lo / s.length;
     };
   }
@@ -160,9 +165,6 @@
     const s = values.filter((v) => real(v)).sort((a, b) => a - b);
     return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null;
   }
-
-  const LIVE_LENS = Object.freeze({ move: true, flow: true });
-  const heldFor = (lens, m, i) => m.fresh && LIVE_LENS[lens.id] === true && !m.on[i];
 
   const WINDOWS_HELD = 180;
   function windowsOf(field, payload) {
@@ -203,22 +205,21 @@
     return r.up / sided >= LEAN ? 1 : r.dn / sided >= LEAN ? -1 : 0;
   }
 
-  function sessionOf(day, windows, series, readAt, length = 390) {
+  function sessionOf(day, windows, series, readAt, length = 390, over = false) {
     const open = F.open(day);
     if (open === null) return null;
     const reads = [], use = series && series.session === day && Array.isArray(series.t) && series.base && series.cols && series.cols.px ? series : null;
     if (use) use.t.forEach((t, k) => { const m = F.axis(t, day); if (m !== null) reads.push({ m, k }); });
-    const rows = windows && windows.day === day ? windows.rows : [], close = open + length;
-    const last = readAt && F.etDay(readAt) === day ? F.axis(readAt, day) : null;
-    const end = clamp(Math.max(last === null ? 0 : last, reads.length ? reads[reads.length - 1].m : 0, rows.length ? rows[rows.length - 1].m : 0), open, close);
-    const n = rows.length, up = new Float64Array(n + 1), dn = new Float64Array(n + 1), all = new Float64Array(n + 1);
+    const rows = windows && windows.day === day ? windows.rows : [], n = rows.length, close = open + length, last = readAt && F.etDay(readAt) === day ? F.axis(readAt, day) : 0;
+    const window = n ? rows[n - 1].m : 0, stop = Math.max(close, window), end = over ? stop : clamp(Math.max(last, reads.length ? reads[reads.length - 1].m : 0, window), open, stop);
+    const up = new Float64Array(n + 1), dn = new Float64Array(n + 1), all = new Float64Array(n + 1);
     rows.forEach((r, i) => { up[i + 1] = up[i] + r.up; dn[i + 1] = dn[i] + r.dn; all[i + 1] = all[i] + r.p; });
-    const step = 5, bins = Array.from({ length: Math.ceil((close - open) / step) }, () => ({ up: 0, dn: 0, no: 0, n: 0 }));
+    const step = 5, bins = Array.from({ length: Math.ceil((stop - open) / step) }, () => ({ up: 0, dn: 0, no: 0, n: 0 }));
     for (const r of rows) {
       const b = bins[clamp(Math.floor((r.m - open) / step), 0, bins.length - 1)];
       b.up += r.up; b.dn += r.dn; b.no += Math.max(0, r.p - r.up - r.dn); b.n++;
     }
-    return { day, open, close, end, reads, series: use, rows, up, dn, all, bins, step };
+    return { day, open, close, stop, end, reads, series: use, rows, up, dn, all, bins, step };
   }
 
   function upTo(session, m) {
@@ -228,9 +229,9 @@
   }
 
   function readAtMinute(session, m) {
-    let k = -1;
-    for (const r of session.reads) if (r.m <= m) k = r.k;
-    return k;
+    let at = null;
+    for (const r of session.reads) if (r.m <= m) at = r;
+    return at;
   }
 
   function tally(session, m) {
@@ -238,24 +239,22 @@
     return { n: k, all: session.all[k], up, dn, lean: up + dn > 0 ? up / (up + dn) : null };
   }
 
-  function replayAt(field, m, session, minute, since) {
-    const n = field.n, k = readAtMinute(session, minute), s = session.series, move = absent(n), chg = absent(n), px = absent(n), flow = absent(n), on = new Uint8Array(n), hub = {};
-    const scale = s && s.scale ? s.scale : {}, first = session.reads.length ? session.reads[0].k : -1;
-    const priceAt = (t, q) => { const base = s && s.base[t], c = s && s.cols.px[t]; return q >= 0 && base > 0 && Array.isArray(c) && real(c[q]) ? base + c[q] * (scale.px || 0) : NaN; };
+  const lastClose = (px, chg) => (px > 0 && chg > -1 ? px / (1 + chg) : NaN);
+  function replayAt(field, m, session, minute) {
+    const n = field.n, read = readAtMinute(session, minute), k = read ? read.k : -1, s = session.series, px = absent(n), chg = absent(n), move = absent(n), flow = absent(n), hub = {}, scale = s && s.scale ? s.scale : {};
+    const priceAt = (t) => { const base = s && s.base[t], c = s && s.cols.px[t]; return k >= 0 && base > 0 && Array.isArray(c) && real(c[k]) ? base + c[k] * (scale.px || 0) : NaN; };
     for (let i = 0; i < n; i++) {
       if (!m.on[i]) continue;
-      on[i] = 1;
-      const t = field.t[i], now = priceAt(t, k), from = since === "close" ? m.px[i] / (1 + m.chg[i]) : priceAt(t, first);
+      const t = field.t[i], now = priceAt(t), from = lastClose(m.now.px[i], m.now.chg[i]), net = s && s.cols.net && s.cols.net[t];
       px[i] = now;
       if (now > 0 && from > 0) { chg[i] = now / from - 1; if (m.sig[i] > 0) move[i] = Math.log(now / from) / m.sig[i]; }
-      const net = s && s.cols.net && s.cols.net[t];
       if (k >= 0 && Array.isArray(net) && real(net[k]) && m.prem[i] > 0) flow[i] = clamp(net[k] * (scale.net || 0) / m.prem[i], -1, 1);
     }
-    for (const t of HUB_FUNDS) { const now = priceAt(t, k), from = priceAt(t, first); if (now > 0 && from > 0) hub[t] = { px: now, chg: now / from - 1 }; }
-    return { k, on, px, chg, move, flow, hub };
+    for (const t of HUB_FUNDS) { const own = m.hub[t], now = priceAt(t), from = own ? lastClose(own.px, own.chg) : NaN; if (now > 0 && from > 0) hub[t] = { px: now, chg: now / from - 1 }; }
+    return { k, at: read ? read.m : null, px, chg, move, flow, hub };
   }
 
-  const FLARE_MIN = 26, EMBER_MIN = 70;
+  const FLARE_MIN = 10, EMBER_MIN = 15;
   function flaresAt(session, minute) {
     const out = [];
     for (let k = upTo(session, minute) - 1; k >= 0 && minute - session.rows[k].m < FLARE_MIN; k--) out.push({ r: session.rows[k], age: (minute - session.rows[k].m) / FLARE_MIN });
@@ -263,15 +262,15 @@
   }
 
   function embersAt(field, session, minute) {
-    const n = field.n, sum = new Float64Array(n + 1), up = new Float64Array(n + 1), dn = new Float64Array(n + 1), last = new Float64Array(n + 1).fill(-Infinity), stop = upTo(session, minute);
-    for (let k = 0; k < stop; k++) {
-      const r = session.rows[k], i = r.i >= 0 ? r.i : r.hub ? n : -1;
+    const by = new Map();
+    for (let k = upTo(session, minute) - 1; k >= 0 && minute - session.rows[k].m < FLARE_MIN + EMBER_MIN; k--) {
+      const r = session.rows[k], i = r.i >= 0 ? r.i : r.hub ? field.n : -1, heat = 1 - soft(FLARE_MIN, FLARE_MIN + EMBER_MIN, minute - r.m);
       if (i < 0) continue;
-      sum[i] += r.p; up[i] += r.up; dn[i] += r.dn; last[i] = r.m;
+      const e = by.get(i) || { i, p: 0, up: 0, dn: 0, heat: 0 };
+      e.p += r.p; e.up += r.up; e.dn += r.dn; e.heat = Math.max(e.heat, heat);
+      by.set(i, e);
     }
-    const out = [];
-    for (let i = 0; i <= n; i++) if (sum[i] > 0) out.push({ i, p: sum[i], lean: leanOf({ p: sum[i], up: up[i], dn: dn[i] }), heat: 0.35 + 0.65 * Math.exp(-(minute - last[i]) / EMBER_MIN) });
-    return out;
+    return [...by.values()].map((e) => ({ i: e.i, p: e.p, lean: leanOf(e), heat: e.heat }));
   }
 
   const FLOW_TOP = 24, FLOW_GAP = 1.4;
@@ -299,26 +298,10 @@
     return { x, y, A: spot.A, B: spot.B };
   }
 
-  function rare(values, use) {
-    const s = [];
-    for (let i = 0; i < values.length; i++) if (use(i) && real(values[i])) s.push(Math.abs(values[i]));
-    const rank = ranked(s);
-    return (v) => (real(v) ? rank(Math.abs(v)) : 0) || 0;
-  }
-
-  function hush(spot, glow, reach = 36) {
-    const lit = [], out = new Float32Array(glow.length).fill(1);
-    for (let i = 0; i < glow.length; i++) if (glow[i] > 0.06) lit.push(i);
-    for (const i of lit) {
-      let crowd = 0;
-      for (const j of lit) {
-        if (j === i) continue;
-        const dx = spot.x[i] - spot.x[j], dy = spot.y[i] - spot.y[j], d2 = dx * dx + dy * dy;
-        if (d2 < reach * reach) { const w = 1 - Math.sqrt(d2) / reach; crowd += glow[j] * w * w; }
-      }
-      out[i] = 1 / (1 + 0.85 * crowd);
-    }
-    return out;
+  function nearestTo(spot, i, k) {
+    const own = [];
+    for (let j = 0; j < spot.x.length; j++) { if (j === i) continue; const dx = spot.x[j] - spot.x[i], dy = spot.y[j] - spot.y[i]; own.push([dx * dx + dy * dy, j]); }
+    return own.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, k).map((e) => e[1]);
   }
 
   function fitView(spot, W, H, inset) {
@@ -499,7 +482,7 @@
     const c = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(p.get("c") || ""), f = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(p.get("f") || ""), s = String(p.get("s") || "").toUpperCase();
     return {
       lens: LENSES.some((l) => l.id === p.get("lens")) ? p.get("lens") : null, z: num("z"), c: c ? [Number(c[1]), Number(c[2])] : null, s: RECORD.test(s) ? s : null,
-      m: num("m"), v: p.get("v") === "list" ? "list" : null, f: f && Number(f[1]) < Number(f[2]) ? [Number(f[1]), Number(f[2])] : null, since: p.get("since") === "close" ? "close" : null,
+      m: num("m"), v: p.get("v") === "list" ? "list" : null, f: f && Number(f[1]) < Number(f[2]) ? [Number(f[1]), Number(f[2])] : null,
     };
   }
 
@@ -512,7 +495,6 @@
     if (o.s) out.push("s=" + o.s);
     if (real(o.m)) out.push("m=" + short(o.m, 0));
     if (o.f) out.push("f=" + short(o.f[0], 4) + "," + short(o.f[1], 4));
-    if (o.since === "close") out.push("since=close");
     return out.length ? "#" + out.join("&") : "";
   }
 
@@ -530,8 +512,8 @@
 
   window.FlowsUI = Object.freeze(Object.assign({}, UI, {
     fieldModel: Object.freeze({
-      LENSES, LEAN, FLARE_MIN, EMBER_MIN, ZOOM_MAX, ZOOM_MIN, HUB_NAMES, HUB_FUNDS, lensOf, signedKind, strengthOf, glowOf, decode, unpackInts, unpackPairs, columns, liveRows, measures,
-      ranked, middle, heldFor, windowsOf, withSent, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, rare, hush, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, frameOf, standouts, within,
+      LENSES, LEAN, FLARE_MIN, EMBER_MIN, ZOOM_MAX, ZOOM_MIN, HUB_NAMES, HUB_FUNDS, lensOf, signedKind, swift, rising, strengthOf, heatOf, decode, unpackInts, unpackPairs, columns, liveRows, measures,
+      ranked, middle, windowsOf, withSent, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, nearestTo, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, frameOf, standouts, within,
       readHash, writeHash, find, clamp, mix, soft, real,
     }),
   }));
