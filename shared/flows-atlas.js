@@ -124,6 +124,11 @@ function political() {
   return lines(range(6, (i) => [[4, 10 + i * 14], [156, 10 + i * 14]]), "e") + lines(rows.map(([a, b], i) => [[a, 10 + i * 14], [b, 10 + i * 14]]), "b") + dots(rows.map(([a], i) => [a, 10 + i * 14]), "d2") + dots(rows.map(([, b], i) => [b, 10 + i * 14]), "d3");
 }
 
+function view() {
+  const hill = (m, l, r, h) => (x) => 80 - h * Math.exp(-(((x - m) / (x < m ? l : r)) ** 2) / 2), own = hill(88, 22, 30, 58), theirs = hill(64, 19, 19, 68), on = (f) => range(38, (i) => [6 + i * 4, f(6 + i * 4)]);
+  return level(80) + lines(on(own).slice(3).map(([x, y]) => [[x, 80], [x, y]]), "r") + curve(on(theirs), "b") + curve(on(own), "c") + dots([[62, own(62)], [124, own(124)]], "d2") + dots([[90, own(90)]], "d3");
+}
+
 function strategy() {
   const bell = range(17, (i) => { const u = (i - 8) / 3.1; return [6 + i * 9.25, 82 - 46 * Math.exp(-u * u / 2)]; });
   return level(50) + lines(bell.map(([x, y]) => [[x, 82], [x, y]]), "r") + curve(bell, "b") + line([[4, 66], [46, 66], [74, 20], [98, 20], [126, 66], [156, 66]], "c") + dots([[55.7, 50], [116.3, 50]], "d2") + line([[86, 6], [86, 82]], "h");
@@ -171,6 +176,7 @@ const GROUPS = Object.freeze([
     ["Political", "/flows/political/", "What Congress disclosed", political],
   ]],
   ["How would I trade it?", [
+    ["Draw your view", "/flows/draw/", "Your curve, and its trade", view, "hasDraw"],
     ["Strategy", "/flows/strategy/", "Structures against your view", strategy],
     ["Premium desk", "/flows/desk/", "What selling premium pays", desk],
   ]],
@@ -182,7 +188,7 @@ const GROUPS = Object.freeze([
   ]],
 ]);
 
-const COLUMNS = 7;
+const COLUMNS = 8;
 
 export function atlasGroups(access = {}) {
   const open = GROUPS.map(([ask, tools, rest]) => ({ ask, rest: rest === "rest", tools: tools.filter((t) => !t[4] || access[t[4]] === true) })).filter((g) => g.tools.length);

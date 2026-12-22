@@ -93,22 +93,31 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
 }
 
 {
-  const html = await (await call("/flows/about/", {}, { FLOWS_POSITIONING: "on", FLOWS_FALL: "on" })).text();
+  const html = await (await call("/flows/about/", {}, { FLOWS_DESIGN: "2", FLOWS_POSITIONING: "on", FLOWS_FALL: "on", FLOWS_DRAW: "on" })).text();
   for (const env of [{}, { FLOWS_POSITIONING: "owner" }, { FLOWS_POSITIONING: "off" }, { FLOWS_POSITIONING: "yes" }]) {
-    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_FALL: "on" })).text();
+    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_DESIGN: "2", FLOWS_FALL: "on", FLOWS_DRAW: "on" })).text();
     ok(!shut.includes("Positioning</strong>"), "the about page does not describe Positioning while the page is not open to members (" + JSON.stringify(env) + ")");
     eq(html.replace(/\n      <li><strong>Positioning<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference the switch makes");
   }
   for (const env of [{}, { FLOWS_FALL: "owner" }, { FLOWS_FALL: "off" }, { FLOWS_FALL: "yes" }]) {
-    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_POSITIONING: "on" })).text();
+    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_DESIGN: "2", FLOWS_POSITIONING: "on", FLOWS_DRAW: "on" })).text();
     ok(!shut.includes("Waterfall</strong>"), "the about page does not describe the Waterfall while the page is not open to members (" + JSON.stringify(env) + ")");
     eq(html.replace(/\n      <li><strong>Waterfall<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference the waterfall switch makes");
+  }
+  for (const env of [{ FLOWS_DESIGN: "2" }, { FLOWS_DESIGN: "2", FLOWS_DRAW: "owner" }, { FLOWS_DESIGN: "2", FLOWS_DRAW: "off" }, { FLOWS_DESIGN: "2", FLOWS_DRAW: "yes" }]) {
+    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_POSITIONING: "on", FLOWS_FALL: "on" })).text();
+    ok(!shut.includes("Draw your view</strong>"), "the about page does not describe Draw your view while the page is not open to members (" + JSON.stringify(env) + ")");
+    eq(html.replace(/\n      <li><strong>Draw your view<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference its switch makes");
+  }
+  for (const FLOWS_DESIGN of ["1", "owner"]) {
+    const old = await (await call("/flows/about/", {}, { FLOWS_DESIGN, FLOWS_POSITIONING: "on", FLOWS_FALL: "on", FLOWS_DRAW: "on" })).text();
+    ok(!old.includes("Draw your view</strong>"), "nor while the design it is drawn in is not every reader's (FLOWS_DESIGN " + FLOWS_DESIGN + ")");
   }
   const NEEDLE = {
     overview: "<strong>Home</strong>", watch: "(the Watchlist)", long: "<strong>Boards</strong>", short: "<strong>Boards</strong>",
     market: "<strong>Market</strong>", moves: "<strong>Moves</strong>", rotation: "<strong>Rotation</strong>", flowlab: "<strong>Flow Lab</strong>", ledger: "<strong>Ledger</strong>", macro: "<strong>Macro</strong>", events: "<strong>Events</strong>",
     political: "<strong>Political</strong>", strategy: "<strong>Strategy</strong>", desk: "<strong>Premium desk</strong>",
-    positioning: "<strong>Positioning</strong>", waterfall: "<strong>Waterfall</strong>",
+    positioning: "<strong>Positioning</strong>", waterfall: "<strong>Waterfall</strong>", draw: "<strong>Draw your view</strong>",
   };
   const members = FLOWS_NAV.filter((g) => !g.only).flatMap((g) => g.items.map((i) => i.key)).sort();
   eq(Object.keys(NEEDLE).sort().join(","), members.join(","), "the about page's table names every page the members' sidebar links, so a new page cannot ship unlisted");

@@ -558,7 +558,7 @@
     @media (max-width: 767.98px) {
       &.flows-body[data-lux="1"] .ft-sheet { corner-shape: superellipse(1.6); border-radius: var(--lx-r) var(--lx-r) 0 0; }
       &.flows-body[data-lux="1"] .ft-dock { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
-      &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b:first-of-type { corner-shape: round; border-radius: 0; }
+      &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b[data-mod]:first-of-type { corner-shape: round; border-radius: 0; }
     }
     &.flows-body[data-lux="1"] .am-t { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .st .st-again, &.flows-body[data-lux="1"] .st .st-more { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
@@ -591,6 +591,10 @@
     @media (max-width: 899px) {
       &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card { corner-shape: round; border-radius: 0; }
     }
+    .vw-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .vw .vw-cell { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .vw-h > i { corner-shape: round; border-radius: 50%; }
+    .vw .vw-names a { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .lw-r { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .lw-more { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -1357,7 +1361,7 @@
     @media (max-width: 767.98px) {
       &.flows-body[data-lux="1"] .ft-sheet { border-radius: var(--lx-r) var(--lx-r) 0 0; --g2-k: initial; --g2-f: initial; }
       &.flows-body[data-lux="1"] .ft-dock { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
-      &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b:first-of-type { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b[data-mod]:first-of-type { border-radius: 0; --g2-k: initial; --g2-f: initial; }
     }
     &.flows-body[data-lux="1"] .am-t { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .st .st-again, &.flows-body[data-lux="1"] .st .st-more { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
@@ -1390,6 +1394,10 @@
     @media (max-width: 899px) {
       &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card { border-radius: 0; --g2-k: initial; --g2-f: initial; }
     }
+    .vw-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .vw .vw-cell { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .vw-h > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .vw .vw-names a { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .lw-r { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .lw-more { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
@@ -1475,6 +1483,10 @@
     &.flows-body[data-lux="1"] .am-t:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .nb-tag:focus-visible { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { --g2-o: 2px; }
+    .vw-find:focus-within { --g2-o: 0px; }
+    .vw :is(.vw-presets > button, .vw-exp, .vw-other):focus-visible { --g2-o: -2px; }
+    .vw .vw-h:focus-visible > i { --g2-o: 5px; }
+    .vw .vw-names a:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .lw-r:focus-visible, &.flows-body[data-lux="1"] .lw-ch:focus-visible, &.flows-body[data-lux="1"] .lw-more:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row:focus-within { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .flows-auth__card .flows-submit:focus-visible { --g2-o: 3px; }

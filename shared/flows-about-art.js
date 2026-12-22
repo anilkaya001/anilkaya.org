@@ -224,6 +224,24 @@ function strategy() {
   return path("ab-a ab-hill", hill) + path("ab-r", `M0 160H${W}`) + path("ab-k", `M0 98H${W}`) + lit(piece(62, zero[0]), "n") + lit(piece(zero[0], zero[1])) + lit(piece(zero[1], 138.8), "n") + zero.map((s) => dot(x(s), 98, 2.2)).join("");
 }
 
+export const VIEW = Object.freeze({ lights: 88, pitch: 11, base: 160 });
+const bent = (x, m, l, r) => 2 / ((l + r) * Math.sqrt(2 * Math.PI)) * Math.exp(-(((x - m) / (x < m ? l : r)) ** 2) / 2);
+export const ownView = (x) => bent(x, 178, 42, 66), oldView = (x) => bent(x, 138, 38, 38);
+export function viewLights() {
+  const { lights, pitch, base } = VIEW, out = [];
+  let sum = 0, put = 0;
+  for (let x = pitch / 2; x < W; x += pitch) {
+    for (let i = 0; i < pitch; i++) sum += ownView(x - pitch / 2 + i + 0.5);
+    for (let row = 0; put < Math.round(sum * lights); put++, row++) out.push({ x, y: base - (row + 0.5) * pitch });
+  }
+  return out;
+}
+function draw() {
+  const { lights, pitch, base } = VIEW, tall = lights * pitch * pitch, up = (f) => line(Array.from({ length: 41 }, (_, i) => [i * 8, f(i * 8) * tall]).filter(([x, high]) => x % W === 0 || high > 0.3).map(([x, high]) => [x, base - high]));
+  const own = viewLights().map((d, i, all) => (i && all[i - 1].x === d.x ? `m0-${pitch}h0` : `M${n1(d.x)} ${n1(d.y)}h0`)).join("");
+  return path("ab-r", `M0 ${base}H${W}`) + path("ab-t", up(oldView)) + path("ab-w", own) + lit(up(ownView)) + [124, 186, 264].map((x) => dot(x, base - ownView(x) * tall, 3)).join("");
+}
+
 export const frontier = (r) => 1 - Math.exp(-2.6 * r);
 export function deskDots(seed = 23) {
   const r = rng(seed);
@@ -251,7 +269,7 @@ function waterfall() {
   return parts + strong.map((s) => { const y = s.y + 6 + 20 * s.score; return lit(`M${n1(s.x)} ${n1(s.y)}V${n1(y)}`, "u") + dot(s.x, y, 2.2, "u"); }).join("");
 }
 
-const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
+const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, draw, strategy, desk, ask });
 
 export const TOOLS = Object.freeze([
   ["ticker", "Ticker", "One name: price, dealer gamma, volatility, flow and a written reading."],
@@ -267,6 +285,7 @@ export const TOOLS = Object.freeze([
   ["events", "Events", "Who reports next, and the move each report is priced for."],
   ["political", "Political", "What members of Congress disclosed, in the ranges they file."],
   ["positioning", "Positioning", "How 13F filers moved between sectors, and where insiders and shorts stand."],
+  ["draw", "Draw your view", "Bend the market's odds to yours and see the listed trade that fits."],
   ["strategy", "Strategy", "A structure priced on the name's own smile, over the density it implies."],
   ["desk", "Premium desk", "Every premium sale ranked by what it pays for its collateral."],
   ["ask", "Ask", "A question answered from the published figures, each one cited."],

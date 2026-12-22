@@ -24,7 +24,11 @@ export const PRECLOSE = Object.freeze({
 
 export const QUOTES_KIND = "quotes";
 
+export const QUOTES_PREV_KIND = "quotes-prev";
+
 export const quotesKey = (ticker) => QUOTES_KIND + ":" + ticker;
+
+export const quotesPrevKey = (ticker) => QUOTES_PREV_KIND + ":" + ticker;
 
 const num = (v) => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
@@ -207,11 +211,12 @@ export function precloseSummary({ mode, sessionDate, names, post, pre, cards = n
   return out;
 }
 
-export function orderNames({ today = null, stored = [] } = {}) {
+export function orderNames({ funds = [], today = null, stored = [] } = {}) {
   const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
   const seen = new Set();
   const out = [];
   const add = (list) => { for (const t of Array.isArray(list) ? list : []) if (typeof t === "string" && TICKER.test(t) && !seen.has(t)) { seen.add(t); out.push(t); } };
+  add(funds);
   add(today);
   add(stored);
   return out;

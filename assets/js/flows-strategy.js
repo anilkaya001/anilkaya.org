@@ -93,7 +93,8 @@
   };
   const BASES = ["mid", "fill", "natural"];
 
-  const symOf = (l) => (l.type === "S" ? st.t : st.t + l.expiry.slice(2).replace(/-/g, "") + l.type + String(Math.round(l.K * 1000)).padStart(8, "0"));
+  const rootOf = () => st.t.replace(/[^A-Z0-9]/g, "");
+  const symOf = (l) => (l.type === "S" ? st.t : rootOf() + l.expiry.slice(2).replace(/-/g, "") + l.type + String(Math.round(l.K * 1000)).padStart(8, "0"));
   const SYM_RE = /^([A-Z0-9]+)(\d{2})(\d{2})(\d{2})([PC])(\d{8})$/;
   function parseLeg(raw) {
     const at = raw.lastIndexOf("@");
@@ -104,7 +105,7 @@
     const qty = Math.min(999, Math.abs(q)), side = q > 0 ? 1 : -1;
     if (sym === st.t) return { type: "S", K: null, side, qty, expiry: null };
     const m = SYM_RE.exec(sym);
-    if (!m || m[1] !== st.t) return null;
+    if (!m || m[1] !== rootOf()) return null;
     const K = Number(m[6]) / 1000;
     if (!(K > 0)) return null;
     return { type: m[5], K, side, qty, expiry: "20" + m[2] + "-" + m[3] + "-" + m[4] };
@@ -830,12 +831,13 @@
   }
 
   function acts(P) {
-    const box = $("sgActs"), key = [st.mode, P ? P.t : "", night.sel].join("|");
+    const box = $("sgActs"), key = [st.mode, P ? P.t : "", P ? P.expiry : "", night.sel].join("|");
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     if (!P) { box.replaceChildren(); return; }
     const open = h("a", { class: "ui-more", href: "/flows/ticker/?t=" + encodeURIComponent(P.t), title: "Open " + P.t }, "Open " + P.t);
-    box.replaceChildren(...(st.mode === "ideas" ? [act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" }), open] : [open]));
+    const draw = document.querySelector('.fx-side a[href="/flows/draw/"]') ? [h("a", { class: "ui-more", href: "/flows/draw/?t=" + encodeURIComponent(P.t) + (/^\d{4}-\d\d-\d\d$/.test(P.expiry || "") ? "&e=" + P.expiry : ""), title: "Draw your view of " + P.t }, "Draw your view")] : [];
+    box.replaceChildren(...(st.mode === "ideas" ? [act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" })] : []), ...draw, open);
   }
 
   function rework(P) {
