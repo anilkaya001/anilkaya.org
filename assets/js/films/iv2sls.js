@@ -56,7 +56,7 @@
   const dot = (box) => (box.small ? 2.1 : 2.8);
 
   const hidden = {
-    id: "hidden", kind: "What a year of school seems to pay", enter: 1500, hold: 10400, after: 2300,
+    id: "hidden", kind: "A year of school seems to pay", enter: 1500, hold: 10400, after: 2300,
     drive: { grow: [[1500, 0], [2700, 1]], shown: [[4600, 0], [6000, 1]], tie: [[0, GAMMA]] },
     at(s) { s.b = TRUE_B + s.tie * s.bias + s.drift; s.my = math.mean(s.y) + (s.tie - GAMMA) * math.mean(s.u); },
     figure: (s) => ({ text: signed(s.b, 2), tone: s.shown > 0.5 && s.b - TRUE_B > 0.06 ? "amber" : "" }),
@@ -96,7 +96,7 @@
   };
 
   function stacks(s, box, value, lo, hi) {
-    const phone = box.phone, bins = phone ? 26 : 24, H = box.h / bins, col = new Uint16Array(N), row = new Uint16Array(N), full = new Map();
+    const tight = box.phone || box.small, bins = box.phone ? 26 : 24, H = box.h / bins, col = new Uint16Array(N), row = new Uint16Array(N), full = new Map();
     let most = 1;
     for (let i = 0; i < N; i++) {
       const b = clamp(Math.floor((value[i] - lo) / (hi - lo) * bins), 0, bins - 1), key = b + (s.z[i] ? 1000 : 0), q = full.get(key) || 0;
@@ -105,7 +105,7 @@
       full.set(key, q + 1);
       most = Math.max(most, q + 1);
     }
-    const W = Math.min(H * 1.25, box.w * 0.44 / most), X0 = [box.x + box.w * (phone ? 0.222 : 0.27), box.x + box.w * (phone ? 0.778 : 0.73)],
+    const W = Math.min(H * 1.25, box.w * 0.44 / (most + 2)), X0 = [box.x + box.w * (tight ? 0.222 : 0.27), box.x + box.w * (tight ? 0.778 : 0.73)],
       half = (most / 2 + 1) * W;
     return { X0, W, H, most, half, x: (i) => X0[s.z[i]] + (row[i] % 2 ? -1 : 1) * Math.ceil(row[i] / 2) * W, y: (v) => box.y + box.h - (v - lo) / (hi - lo) * box.h, bin: (i) => box.y + box.h - (col[i] + 0.5) * H };
   }
@@ -161,7 +161,7 @@
   };
 
   const second = {
-    id: "second", kind: "What a year of school pays", enter: 1300, hold: 11000, after: 900,
+    id: "second", kind: "A year of school pays", enter: 1300, hold: 11000, after: 900,
     drive: { fold: [[1500, 0], [5400, 1]] },
     at(s) { const l = (1 - s.fold) ** 2; s.b = (s.g.bxy + l * s.g.wxy) / (s.g.bxx + l * s.g.wxx); },
     figure: (s) => ({ text: s.fold > 0.995 ? `${signed(s.iv, 2)} \u00b1 ${fixed(1.96 * s.seIv, 2)}` : signed(s.b, 2), tone: s.fold < 0.4 ? "amber" : "" }),
@@ -253,8 +253,9 @@
       p.as("then", { from: null });
       for (let i = 0; i < 130; i++) p.mark(then[i][0], then[i][1], then[i + 1][0], then[i + 1][1], 0.7 * p.z, was[i] > tall * 0.004 ? 0.42 * gone : 0, 0, 0, TONE.white, 0);
       if (gone > 0.9) p.label("then", g.X(TRUE_B + 1.3 * TIGHT) + 8, g.base - Math.min(box.h, 0.43 * tall * REPS * g.pw / g.ppu * g.dy), small ? "strong" : "with a strong lottery", {});
+      const crown = Math.max(g.base - box.h * 0.6, phone ? g.inset.y + g.inset.h + 30 : 0);
       p.as("stand", { from: null }).dash(g.X(TRUE_B), g.base, g.X(TRUE_B), box.y + 2, { k: 0.5 })
-        .dash(g.X(s.lie), g.base, g.X(s.lie), g.base - box.h * 0.6, { k: 0.55, tone: "amber" });
+        .dash(g.X(s.lie), g.base, g.X(s.lie), crown, { k: 0.55, tone: "amber" });
       p.beam(g.X(s.median), g.base, g.X(s.median), g.base - box.h * 0.16, { w: 1.1, k: 0.85, tone: "white" });
       p.me(mx, my, { r: Math.max(o.r * 1.3, 3) });
       const q = g.inset, a = q.x + q.w * 0.22, b = q.x + q.w * 0.68, l = q.w * 0.15;
@@ -264,7 +265,7 @@
       p.label("lost", a, q.y + q.h + 6, "lost", { align: "c" }).label("won", b, q.y + q.h + 6, "won", { align: "c" })
         .label("years", q.x + q.w, g.lift(s.pi) - (small ? 20 : 12), signed(s.pi, 1) + " years", { align: "r", up: true, hot: true });
       p.label("truth", g.X(TRUE_B), box.foot, "truth " + signed(TRUE_B, 2), { align: small ? "r" : "c", hot: true })
-        .label("lie", g.X(s.lie) + 6, g.base - box.h * 0.6, small ? "plain line" : "where the plain line goes", { up: false, tone: "amber" });
+        .label("lie", g.X(s.lie) + (small && !phone ? -6 : 6), crown, small ? "plain line" : "where the plain line goes", { align: small && !phone ? "r" : "l", tone: "amber" });
       for (const v of small ? [-0.5, 1, 1.5] : [-0.5, 0, 0.5, 1, 1.5]) p.label("t" + v, g.X(v), box.foot, fixed(v, 1), { align: "c" });
     },
     touch: {

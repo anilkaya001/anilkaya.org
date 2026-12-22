@@ -115,7 +115,7 @@
       }
       p.me(g.x[0], g.y[0], { r: box.small ? 2.6 : 3.4 });
       ticks(p, box, c, box.small ? [0, 5, 10, 15, 20] : [0, 5, 10, 15, 20, 25], "min");
-      if (s.mark > 0.9) p.label("long", box.x + box.w, c.base - 10, `${s.long} waited over ${LONG}`, { align: "r", up: true });
+      if (s.mark > 0.9) p.label("long", box.x + box.w, c.base - 16, `${s.long} waited over ${LONG}`, { align: "r", up: true });
     },
   };
 
@@ -224,7 +224,7 @@
       }
       p.me(mix(X[Math.min(n - 1, Math.floor(up))], X[Math.min(n, Math.floor(up) + 1)], up - Math.floor(up)), c.Y(between(s.paths[0], s.u)));
       for (const t of phone ? [5, 50, 500, 2000] : [5, 20, 50, 200, 500, 2000]) p.label("t" + t, c.X(t), box.foot, fixed(t) + (t === FIRST ? " waits" : ""), { align: t === FIRST ? "l" : t === REACH ? "r" : "c" });
-      p.label("truth", box.x + box.w, c.Y(MEAN) - 5, "true average 5", { align: "r", up: true, k: s.u > 0.8 ? 0 : 1 });
+      p.label("truth", box.x + box.w, c.Y(MEAN - 1.96 * MEAN / Math.sqrt(500)) + 8, `true average ${fixed(MEAN)}`, { align: "r" });
     },
     touch: {
       key: "u", min: 0, max: 1, step: 1 / STOPS, back: false, after: 6500, label: "Number of waits", hint: "Take our light back to fewer waits",
@@ -239,8 +239,8 @@
     const c = line(box, 0, FAR), floor = c.base, stage = box.y + box.h * 0.5, high = box.h * 0.49,
       p = clamp(Math.sqrt(high * 0.9 * 0.86 * c.ppu * 2.5066 / BOOT), 2.2, 13), cols = Math.max(30, Math.round(box.w / p)), pw = box.w / cols,
       pile = math.pile(s.list, 0, FAR, cols), dy = Math.min(p, high * 0.97 / pile.most), rows = box.phone ? 10 : box.small ? 7 : 13,
-      step = (floor - stage - 34) / rows;
-    return { c, floor, stage, high, pw, dy, pile, rows, step, top: BOOT * pw / c.ppu * dy, Y: (q) => floor - 22 - (q + 0.5) * step };
+      lift = box.small ? 30 : 22, step = (floor - stage - lift - 12) / rows;
+    return { c, floor, stage, high, pw, dy, pile, rows, step, top: BOOT * pw / c.ppu * dy, Y: (q) => floor - lift - (q + 0.5) * step };
   }
   const bootstrap = {
     id: "bootstrap", kind: (s) => (s.se === null ? "Average of our thirty waits" : "Bootstrap standard error"), enter: 1400, hold: 12400, after: 1300,
@@ -298,7 +298,7 @@
       p.as("centre", { from: null }).beam(c.X(s.mid), g.floor, c.X(s.mid), g.floor + 7, { w: 0.9, k: 0.7 });
       p.me(X(0), g.floor - r - 3, { r: phone ? 2.8 : 4.2 });
       ticks(p, box, c, [0, 5, 10, 15, 20], "min");
-      p.label("one", box.x + box.w, g.floor - 7, "our sample", { align: "r", up: true, hot: true });
+      p.label("one", box.x + box.w, g.floor - (phone ? 10 : 7), "our sample", { align: "r", up: true, hot: true });
       p.label("all", box.x + box.w, g.stage + 8, phone ? `redrawn, last ${g.rows}` : `the last ${g.rows} redrawn samples`, { align: "r", tone: "ice" });
       p.label("pile", box.x + box.w, g.stage - 8, "their averages", { align: "r", up: true, tone: "ice", hot: true });
       if (lit > 0.98) p.label("dash", c.X(MEAN + 1.5), g.stage - g.top * LAW(MEAN) * 0.72, phone ? "truth" : "dashed: how averages of thirty truly spread", {});
