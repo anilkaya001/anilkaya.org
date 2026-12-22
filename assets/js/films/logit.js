@@ -22,7 +22,8 @@
     for (; steps < 60; steps++) {
       let g0 = 0, g1 = 0, w0 = 0, w1 = 0, w2 = 0;
       for (const { h, y } of rows) {
-        const z = a + b * h, p = probit ? math.cdf(z) : curve(z), g = probit ? (y ? math.pdf(z) / p : -math.pdf(z) / (1 - p)) : y - p, w = probit ? g * (g + z) : p * (1 - p);
+        const z = a + b * h, p = probit ? math.cdf(z) : curve(z), g = probit ? (y ? math.pdf(z) / p : -math.pdf(z) / (1 - p)) : y - p,
+          w = probit ? g * (g + z) : p * (1 - p);
         g0 += g; g1 += g * h; w0 += w; w1 += w * h; w2 += w * h * h;
       }
       const det = w0 * w2 - w1 * w1, da = (w2 * g0 - w1 * g1) / det, db = (w0 * g1 - w1 * g0) / det;
@@ -77,7 +78,10 @@
     const [hi, lo] = frame(tight), H = box.h * (tight ? 0.64 : 1), X = (h) => box.x + h / MOST * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * H,
       deep = box.y + box.h;
     p.as("rail").hairline(box.x, Y(1), box.x + box.w, Y(1), { k: 0.3 }).hairline(box.x, Y(0), box.x + box.w, Y(0), { k: 0.3 });
-    if (!tight) { p.label("one", box.x, Y(1) + (small(box) ? 7 : 9), "passed, 100%"); p.label("nil", box.x + box.w, Y(0) + (small(box) ? 7 : 9), "failed, 0%", { align: "r" }); }
+    if (!tight) {
+      p.label("one", box.x, Y(1) + (small(box) ? 7 : 9), "passed, 100%");
+      p.label("nil", box.x + box.w, Y(0) + (small(box) ? 7 : 9), "failed, 0%", { align: "r" });
+    }
     return { X, Y, deep, r: small(box) ? 2.1 : 3.7, dy: small(box) ? 5 : box.W > 2000 ? 14 : 8.8, lean: small(box) ? 1.5 : box.W > 2000 ? 4.4 : 3, seat: seats(s, box) };
   }
   const hours = (p, box, at = box.foot) => {
@@ -117,7 +121,8 @@
       if (s.held) p.as("cut", { from: null }).beam(c.X(s.cut), c.Y(1.32), c.X(s.cut), c.Y(-0.27), { tone: "ice", w: small(box) ? 1.1 : 1.5, k: 0.7 });
       p.as("obs");
       s.rows.forEach((q, i) => {
-        const off = s.held && (q.h >= s.line) !== (q.y === 1), u = this.down(s, i), [x, row, , n] = c.seat[i], y = mix(c.Y(0.5) - (row - (n - 1) / 2) * c.dy, c.Y(q.y) - (q.y ? 1 : -1) * (row + 0.9) * c.dy, u);
+        const off = s.held && (q.h >= s.line) !== (q.y === 1), u = this.down(s, i), [x, row, , n] = c.seat[i],
+          y = mix(c.Y(0.5) - (row - (n - 1) / 2) * c.dy, c.Y(q.y) - (q.y ? 1 : -1) * (row + 0.9) * c.dy, u);
         if (i === s.q.me) p.me(x, y); else p.as("obs").point(x, y, { r: c.r, k: off ? 0.95 : s.show * mix(0.26, 0.56, u), tone: off ? "amber" : "white" });
       });
     },
@@ -216,7 +221,10 @@
     },
     touch: {
       key: "b", min: 0, max: STEEP, step: 0.05, label: "Steepness", hint: "Bend the curve", after: 5600,
-      text: (s) => "steepness " + fixed(s.b, 2) + ", log-likelihood " + fixed(s.l, 1), at: (s, box) => { const z = theLikelihood.strip(s, box); return [z.X(s.b), z.Y(s.l)]; },
+      text: (s) => "steepness " + fixed(s.b, 2) + ", log-likelihood " + fixed(s.l, 1), at: (s, box) => {
+        const z = theLikelihood.strip(s, box);
+        return [z.X(s.b), z.Y(s.l)];
+      },
       of: (x, y, s, box) => (x - box.x) / box.w * STEEP,
     },
   };
@@ -224,7 +232,11 @@
   const theSlope = {
     id: "slope", kind: "Marginal effect", hold: 9000,
     drive: { go: [[900, 0], [4200, 1], [6600, 2]] },
-    at(s) { if (s.h === undefined) s.h = s.go < 1 ? mix(s.rows[s.q.me].h, s.q.logit.mid, s.go) : mix(s.q.logit.mid, 7.4, s.go - 1); s.v = s.q.at(s.h); s.m = s.q.slope(s.h); },
+    at(s) {
+      if (s.h === undefined) s.h = s.go < 1 ? mix(s.rows[s.q.me].h, s.q.logit.mid, s.go) : mix(s.q.logit.mid, 7.4, s.go - 1);
+      s.v = s.q.at(s.h);
+      s.m = s.q.slope(s.h);
+    },
     figure: (s) => fixed(100 * s.m, 1) + " points",
     say: (s) => "At " + clock(s.h) + " the curve climbs " + fixed(100 * s.m, 1) + " points an hour.",
     note: (s) => "Averaged over all " + N + " students: " + fixed(100 * s.q.mean, 1) + ". The straight line said " + fixed(100 * s.q.line.b, 1) + " to everyone.",
@@ -242,7 +254,8 @@
       p.as("fall").area(bell, base, { tone: "ice", core: 0.05, glow: 0.01 });
       p.as("mean", { from: null }).dash(box.x, V(s.q.mean), box.x + box.w, V(s.q.mean), { tone: "ice", k: 0.4 });
       p.label("mean", box.x, V(s.q.mean) - 5, "average " + fixed(100 * s.q.mean, 1), { up: true, tone: "ice" });
-      const x = c.X(s.h), y = c.Y(s.v), run = box.w / MOST, up = c.Y(s.v + s.m) - y, far = Math.min(small(box) ? 1.7 : 1.5, (small(box) ? 58 : 170 * p.z) / Math.hypot(run, up)), dx = far * run, dy = far * up;
+      const x = c.X(s.h), y = c.Y(s.v), run = box.w / MOST, up = c.Y(s.v + s.m) - y,
+        far = Math.min(small(box) ? 1.7 : 1.5, (small(box) ? 58 : 170 * p.z) / Math.hypot(run, up)), dx = far * run, dy = far * up;
       p.as("touch", { from: "curve" }).beam(x - dx, y - dy, x + dx, y + dy, { w: small(box) ? 1.2 : 1.6, k: 0.95 });
       p.as("drop", { from: null }).beam(x, V(s.m), x, y, { w: 0.7, k: 0.3 });
       p.me(x, y);
