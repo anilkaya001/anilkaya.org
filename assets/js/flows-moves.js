@@ -325,8 +325,9 @@
     return { own: b || null, live: null, j, sg, rows: all, sectors: [], all, by: new Map(all.map((x) => [x.t, x])), plotted: all, pins: [], dom: { xmax: 3, ymax: 3 }, day: b && SCENE ? O.usual(all, SCENE.reading) : null, capMax: 0 };
   }
 
+  const shown = () => (S.view === "own" && !S.own && S.ownWhy ? "field" : S.view);
   function model() {
-    if (S.view === "own") return ownModel();
+    if (shown() === "own") return ownModel();
     const live = S.live;
     const rows = live ? live.rows : S.rows;
     const j = live ? live.j : 0;
@@ -353,7 +354,7 @@
   function paintHead(M) {
     const readAt = S.generatedAt;
     const read = readAt && F.trtDay(readAt) ? fday(F.trtDay(readAt)) + " " + F.time(readAt) : DASH;
-    const text = (S.view === "own" ? stampOwn(M.own) : M.live ? "Live roster, session " + fday(M.live.session) : "Session " + (S.day ? fday(S.day) : DASH) + " · read " + read) + (S.frozen ? " · Frozen at " + F.time(S.frozenAt) : "");
+    const text = (shown() === "own" ? stampOwn(M.own) : M.live ? "Live roster, session " + fday(M.live.session) : "Session " + (S.day ? fday(S.day) : DASH) + " · read " + read) + (S.frozen ? " · Frozen at " + F.time(S.frozenAt) : "");
     const stamp = $("mvStamp");
     if (stamp.textContent !== text) stamp.replaceChildren(...text.split(/(?= · )/).map((t) => el("span", "", t)));
     stamp.title = S.frozen ? FROZEN_LINE : "";
@@ -362,10 +363,10 @@
 
   function paintLead(M) {
     const d = M.day, say = $("mvSay"), b = (t) => el("b", "", t);
-    const mine = S.view === "own", bits = !d ? [mine ? S.ownWhy || "Reading the split of every name." : "No name could be measured."]
+    const mine = shown() === "own", none = S.view === "own" && !mine, bits = none ? [S.ownWhy, ...(S.ownRetry ? [" ", link("Retry", null, () => loadOwn(true))] : []), ...(d ? [" Below, every move in its implied day."] : [])] : !d ? [mine ? "Reading the split of every name." : "No name could be measured."]
       : [b(F.int(d.two.up + d.two.down) + " of " + F.int(d.n) + " names"), mine ? " moved past two usual days on their own; an ordinary day has " : " moved past two implied days; options priced ", b(F.int(d.two.want)), "."];
     const text = bits.map((x) => (typeof x === "string" ? x : x.textContent)).join("");
-    if (say.textContent !== text) say.replaceChildren(...bits, ...(S.view === "own" && S.ownWhy && S.ownRetry ? [" ", link("Retry", null, () => loadOwn(true))] : []));
+    if (say.textContent !== text) say.replaceChildren(...bits);
     const box = $("mvFacts");
     box.hidden = !d;
     if (!d) return;
@@ -417,12 +418,11 @@
     m.classList.toggle("is-read", Boolean(x));
     if (x && document.activeElement === $("mvField")) $("mvFieldSaid").textContent = text;
   }
-  const LEGEND = () => S.view === "own" ? (NARROW.matches ? "curve: their year\u2019s own days" : "each move less its market and group parts" + (W ? "; hollow, a report within " + W.n + " sessions" : "") + "; grey, no sign decided") : (NARROW.matches ? (S.view === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "a light a name; hollow ones report soon and are not counted" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
+  const LEGEND = () => shown() === "own" ? (NARROW.matches ? "curve: their year\u2019s own days" : "each move less its market and group parts" + (W ? "; hollow, a report within " + W.n + " sessions" : "") + "; grey, no sign decided") : (NARROW.matches ? (shown() === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "a light a name; hollow ones report soon and are not counted" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
 
   function paintHero(M) {
-    const v = S.view;
+    const v = shown();
     $("mv").dataset.view = v;
-    $("mv").toggleAttribute("data-bare", v === "own" && !M.own && Boolean(S.ownWhy));
     for (const [id, on] of [["mvField", v === "own" ? "own" : "field"], ["mvPlot", "scales"], ["mvSecBox", "sectors"]]) $(id).hidden = v !== on;
     $("mvHeroT").textContent = v === "own" ? "On its own" : v === "scales" ? "Two scales" : v === "sectors" ? "Sectors" : "Every name";
     readField(null);
@@ -570,9 +570,9 @@
   };
   const lineOf = (t) => { const c = closes.get(t); return c && c.c ? { values: c.c.slice(-42) } : null; };
 
-  const counted = (rows) => S.view !== "own" || rows.some((r) => rarityParts(r) !== null);
+  const counted = (rows) => shown() !== "own" || rows.some((r) => rarityParts(r) !== null);
   const nameCols = (all, often = true) => (w) => {
-    const { cell, put, why } = T, own = S.view === "own";
+    const { cell, put, why } = T, own = shown() === "own";
     const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : (o.print || signed)(v), v === null ? null : openSign(r) ? "mut" : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
     return [
       { k: "i", t: "", min: all ? 32 : 20, w: all ? "32px" : "20px", p: 6, f: (n, r, c) => put(n, String(c.i + 1)) },
@@ -599,10 +599,10 @@
   function paintNames() {
     const M = S.model, host = $("mvNow");
     if (!M) return;
-    const rows = lists(M).now, often = counted(rows), sig = [S.earn, WIDE.matches, S.view === "own", often].join();
+    const rows = lists(M).now, own = shown() === "own", often = counted(rows), sig = [S.earn, WIDE.matches, own, often].join();
     $("mvNowH").textContent = S.earn ? "Around a report" : "Largest moves";
-    if (S.view === "own" && !S.earn) $("mvNowH").textContent = "On their own";
-    note(rows.length ? "" : S.view === "own" && !M.own ? S.ownWhy || "Reading the split of every name." : S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.");
+    if (own && !S.earn) $("mvNowH").textContent = "On their own";
+    note(rows.length ? "" : own && !M.own ? "Reading the split of every name." : S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.");
     host.hidden = !rows.length;
     host.style.height = NARROW.matches && rows.length ? 24 + 44 * Math.min(rows.length, 8) + "px" : "";
     if (!T) {
@@ -613,7 +613,7 @@
       host.replaceChildren();
       made.sig = sig;
       made.table = T.table(host, {
-        label: S.view === "own" ? "Largest own moves in usual days" : "Largest moves in implied days", cols: nameCols(false, often), key: (r) => r.t, sorts: true, said: nameSaid, on: (r) => r.t === S.sel,
+        label: own ? "Largest own moves in usual days" : "Largest moves in implied days", cols: nameCols(false, often), key: (r) => r.t, sorts: true, said: nameSaid, on: (r) => r.t === S.sel,
         pick: (r) => select(r.t, { now: true, open: true }), peek: (r) => { if (field && (S.view === "field" || S.view === "own")) field.look(r ? r.t : null); },
         fit: footer,
       });
@@ -882,7 +882,7 @@
     const box = $("mvDetail"), M = S.model, x = M && S.sel ? M.by.get(S.sel) : null;
     if (!x) { $("mvCardH").replaceChildren($("mvCardT")); $("mvCardT").textContent = "The name"; delete $("mvCardH").dataset.t; box.replaceChildren(el("p", "mv-empty", "Select a name to read its move.")); return; }
     const rr = rarityParts(x), iday = x.iv > 0 ? x.iv / SQRT_YEAR : null, e = cards.get(x.t), cf = e && e.state === "ok" ? e.cf : null, tone = toneOf(dirOf(x.m));
-    const key = JSON.stringify([S.view === "own", x.own, x.t, x.chg, x.iv, x.sig, x.f2, x.f3, x.state, x.sg.state, x.sg.adj, x.sg.flag, e ? e.state : 0, S.live ? S.live.session : "", M.sg.m]);
+    const key = JSON.stringify([shown() === "own", x.own, x.t, x.chg, x.iv, x.sig, x.f2, x.f3, x.state, x.sg.state, x.sg.adj, x.sg.flag, e ? e.state : 0, S.live ? S.live.session : "", M.sg.m]);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     cardHead(x);
@@ -1026,7 +1026,7 @@
     S.model = model();
     const M = S.model;
     if (S.view === "own" && !S.own && !S.ownAsked) loadOwn(false);
-    if (S.view === "own" ? M.all.length && !M.by.has(S.sel) : !S.sel || !M.by.has(S.sel)) {
+    if (shown() === "own" ? M.all.length && !M.by.has(S.sel) : !S.sel || !M.by.has(S.sel)) {
       const L = lists(M), top = L.now.find((x) => x.z !== null) || L.apart.find((x) => x.z !== null) || M.plotted[0] || L.now[0] || L.apart[0] || null;
       S.sel = top ? top.t : null;
     }
