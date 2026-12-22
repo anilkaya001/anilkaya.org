@@ -6,7 +6,7 @@
 .vw [hidden] { display: none; }
 .vw-title { display: flex; align-items: center; gap: 12px; }
 .vw .vw-title h1 { margin: 0; font: var(--d2-h1, 600 22px / 1.1 var(--font-text)); white-space: nowrap; }
-.vw-find { display: flex; flex: none; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 6px; border-radius: 10.4px; corner-shape: superellipse(1.6); background: var(--fill-4); }
+.vw-find { display: flex; flex: none; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 6px; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); background: var(--fill-4); }
 .vw-find:focus-within { outline: var(--focus-ring); outline-offset: 0; }
 .vw-logo { display: grid; place-items: center; width: 20px; height: 20px; color: var(--label-3); }
 .vw .vw-find input { width: 64px; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--label-1); font: 500 15px / 1 var(--font-text); text-transform: uppercase; }
@@ -39,7 +39,7 @@
 .vw-say [data-k="view"] i { background: var(--white-hot); }
 .vw .ui-mod-h > .vw-read { display: flex; gap: 16px; margin: 0; color: var(--label-2); }
 .vw-read b { color: var(--tone, var(--label-1)); font-weight: 500; }
-.vw .vw-cell { border-radius: 7.8px; corner-shape: superellipse(1.6); }
+.vw .vw-cell { border-radius: var(--lx-r-cell); corner-shape: superellipse(1.6); }
 .vw-presets { display: flex; flex: none; gap: 2px; margin-left: auto; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .vw-presets::-webkit-scrollbar, .vw-exps::-webkit-scrollbar { display: none; }
 .vw .vw-presets > button { flex: none; height: 24px; padding: 0 8px; border: 0; background: none; color: var(--label-3); font: 400 12px / 1 var(--font-text); white-space: nowrap; cursor: pointer; }
@@ -175,7 +175,7 @@
   .vw { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .vw-title { flex-wrap: wrap; justify-content: space-between; gap: 8px; min-height: 32px; }
   .vw .vw-find { height: 44px; }
-  .vw .vw-find input { width: 88px; font-size: 16px; }
+  .vw .vw-find input { width: 88px; }
   .vw-lead { flex-direction: column; align-items: stretch; gap: 4px; min-height: 0; margin: 0; }
   .vw-sum { font-size: 20px; }
   .vw-note { margin: 0; }
