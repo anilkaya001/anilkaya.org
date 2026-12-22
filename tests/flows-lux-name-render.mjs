@@ -191,7 +191,7 @@ const lookBare = (page) => page.evaluate(() => {
   return bad;
 });
 
-async function first(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); await shot(p.page, "first-" + size); return (await lookFirst(p.page)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
+async function first(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); if (o.grow) { await p.page.evaluate(() => { document.querySelector("#ftChg .ui-capsule").lastChild.textContent = "+12,345.67  +123.45%"; }); await settle(p.page, "#ftGlanceChart .fb-canvas"); } await shot(p.page, "first-" + size + (o.grow ? "-long" : "")); return (await lookFirst(p.page)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
 async function dock(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); return (await sheets(p.page, o)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
 
 async function wait(size, o = {}) {
@@ -257,6 +257,7 @@ await clean("first screen, desk", () => first("desk"));
 await clean("first screen, wide", () => first("wide"));
 await clean("first screen, tablet", () => first("tablet"));
 await clean("first screen, narrow", () => first("narrow"));
+await clean("a long day's change, narrow", () => first("narrow", { grow: true }));
 await clean("first screen, upright", () => first("upright"));
 await clean("first screen, phone", () => first("phone"));
 await clean("the Gamma view, desk", () => gammaView("desk"));
@@ -278,7 +279,7 @@ await clean("an expiry on a phone", () => expiry("phone"));
 const NAME = "flows-lux-name.js", SHEETS = "flows-lux-sheets.js", WALLJS = "flows-lux-wall.js", TICKER = "flows-ticker.js", GLANCE = "flows-ticker-glance.js", CSS = "flows-lux-name.css";
 const WRONG = [
   ["labels of the strip are never shortened", /word of the strip is cut/, NAME, "for (let k = -1; open.length && k < 3; k++) {", "for (let k = 3; open.length && k < 3; k++) {", (o) => first("tablet", o)],
-  ["the name's line is not fitted to its bar", /under the toolbar/, NAME, "for (const k of [\"1\", \"2\", \"3\"]) {", "for (const k of []) {", (o) => first("narrow", o)],
+  ["the name's line is not fitted to its bar", /under the toolbar/, NAME, "for (const k of [\"1\", \"2\", \"3\"]) {", "for (const k of []) {", (o) => first("narrow", { ...o, grow: true })],
   ["the strip is squeezed into an upright tablet", /word of the strip is cut/, CSS, "grid-auto-columns: 118px;", "grid-auto-columns: 88px;", (o) => first("upright", o)],
   ["the rail says its date twice whatever its room", /headings of the strike rail meet/, GLANCE, "meet ? \"Gamma\" : gHead", "gHead", (o) => first("narrow", o)],
   ["the year's two ends are named whatever their room", /labels of the card Range meet/, NAME, "if (x1 - 6 - 22 > IN + 42 + 8) text(", "if (true) text(", (o) => first("narrow", o)],
