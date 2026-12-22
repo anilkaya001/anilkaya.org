@@ -175,44 +175,99 @@
     };
   }
 
-  const COLUMNS = [
-    { id: "t", label: "Name", cls: "" }, { id: "sector", label: "Sector", cls: "l w" }, { id: "lens", label: null, cls: "" }, { id: "rank", label: "Among all names", cls: "w" },
-    { id: "px", label: "Price", cls: "w" }, { id: "chg", label: "Change", cls: "" }, { id: "cap", label: "Market value", cls: "w" }, { id: "flag", label: "Flagged today", cls: "w" },
-  ];
-
+  const TEXT = ["t", "sector"], HOVER = matchMedia("(hover: hover)"), LONG_PX = 1180;
   function listPanel(host, on) {
-    let sort = { id: "lens", down: true };
-    const show = (o) => {
-      const f = o.field, lens = o.lens, col = { t: (i) => f.t[i], sector: (i) => (f.sec[i] >= 0 ? f.sectors[f.sec[i]] : ""), lens: (i) => o.values[i], rank: (i) => o.values[i], px: (i) => o.px[i], chg: (i) => o.chg[i], cap: (i) => o.cap[i], flag: (i) => o.flagged[i] };
-      const key = col[sort.id], text = sort.id === "t" || sort.id === "sector", rows = [], split = sort.id !== "t" && sort.id !== "sector" && sort.id !== "cap" && sort.id !== "flag";
-      for (let i = 0; i < f.n; i++) if (o.inside(i)) rows.push(i);
-      rows.sort((a, b) => {
-        if (split && o.held[a] !== o.held[b]) return o.held[a] - o.held[b];
-        const x = key(a), y = key(b);
-        if (text) return (x < y ? -1 : x > y ? 1 : 0) * (sort.down ? 1 : -1) || a - b;
-        const p = real(x), q = real(y);
-        if (!p || !q) return p === q ? a - b : p ? -1 : 1;
-        return (y - x) * (sort.down ? 1 : -1) || a - b;
-      });
-      const head = h("tr", null, COLUMNS.map((c) => h("th", { scope: "col", class: c.cls, "aria-sort": sort.id === c.id ? (sort.down === !text ? "descending" : "ascending") : null },
-        h("button", { type: "button", onclick: () => { sort = { id: c.id, down: sort.id === c.id ? !sort.down : true }; show(o); const b = host.querySelector('th[aria-sort] button'); if (b) b.focus({ preventScroll: true }); } }, c.id === "lens" ? lens.label : c.label, sort.id === c.id ? h("span", { "aria-hidden": "true" }, sort.down ? " \u2193" : " \u2191") : null))));
-      const line = (i) => {
-        const v = o.values[i], said = real(v) ? lens.say(v) : DASH, pct = o.rank(v), t = f.t[i];
-        return h("tr", { "data-i": i, "aria-selected": i === o.sel ? "true" : null },
-          h("td", null, h("a", { class: "fld-nm", href: "/flows/ticker/?t=" + encodeURIComponent(t) }, mark(t, 26), h("span", null, h("b", null, t), h("small", null, nameOf(t) || (f.sec[i] >= 0 ? f.sectors[f.sec[i]] : ""))))),
-          h("td", { class: "l w" }, f.sec[i] >= 0 ? f.sectors[f.sec[i]] : DASH),
-          h("td", { "data-tone": lens.kind === "sign" && real(v) ? (said.startsWith(MINUS) ? "down" : said.startsWith("+") ? "up" : null) : null, class: real(v) ? null : "q", title: real(v) ? (o.held[i] ? "At the close of " + o.night : null) : o.why(i) }, said),
-          h("td", { class: "w" }, pct === null ? DASH : h("span", { class: "fld-pct", title: "Above " + F.pct(pct, 0) + " of names", style: { "--p": F.pct(clamp(pct, 0.01, 0.99), 1), "--ink": o.css(lens, v) } })),
-          h("td", { class: "w" }, real(o.px[i]) ? F.px(o.px[i]) : DASH),
-          h("td", { "data-tone": o.chg[i] > 0 ? "up" : o.chg[i] < 0 ? "down" : null }, real(o.chg[i]) ? F.pct(o.chg[i], 2, true) : DASH),
-          h("td", { class: "w" }, o.cap[i] > 0 ? F.money(o.cap[i], false, 1) : DASH),
-          h("td", { class: "w" + (o.flagged[i] > 0 ? "" : " q"), title: o.flagged[i] > 0 ? null : "None among the day's largest windows" }, o.flagged[i] > 0 ? F.money(o.flagged[i], false, 1) : DASH));
-      };
-      const cut = split ? rows.findIndex((i) => o.held[i] === 1) : -1, part = (n, words) => h("tr", { class: "sub" }, h("th", { scope: "rowgroup", colspan: COLUMNS.length }, F.int(n) + words));
-      const body = h("tbody", null, rows.flatMap((i, k) => (k === cut && cut > 0 ? [part(rows.length - cut, " names at the close of " + o.night), line(i)] : [line(i)])));
-      body.addEventListener("click", (e) => { if (e.target.closest("a")) return; const tr = e.target.closest("tr"); if (tr) on.pick(Number(tr.dataset.i)); });
-      host.replaceChildren(rows.length ? h("table", null, h("caption", { class: "visually-hidden" }, plural(rows.length, "name") + " by " + lens.label.toLowerCase()), h("thead", null, head), body) : h("p", { class: "fld-empty" }, "No name sits in this range."));
+    let sort = { id: "lens", down: true }, field = null, heads = [], lines = [], seats = "", last = null, long = false;
+    const caption = h("caption", { class: "visually-hidden" }), top = h("tr", { role: "row" }), body = h("tbody", { role: "rowgroup" }), sub = h("th", { role: "rowheader" }), part = h("tr", { role: "row", class: "sub" }, sub), none = h("p", { class: "fld-empty" }, "No name sits in this range.");
+    const table = h("table", { role: "table" }, caption, h("thead", { role: "rowgroup" }, top), body);
+    const flag = (el, name, v) => { if (v === null) el.removeAttribute(name); else el.setAttribute(name, v); };
+    const lenses = () => (long ? M.LENSES : [last.lens]);
+    const by = (id, lens) => {
+      if (id === "lens" && long && lens !== last.lens) { on.lens(lens.id); return; }
+      sort = { id, down: sort.id === id ? !sort.down : true };
+      show(last);
     };
+    const head = (id, label, cls, lens = null) => {
+      const words = h("span", null, label), arrow = h("i", { "aria-hidden": "true" }), unit = h("small");
+      return { id, lens, words, arrow, unit, el: h("th", { role: "columnheader", class: cls }, h("button", { type: "button", onclick: () => by(id, lens) }, words, arrow, unit)) };
+    };
+    const frame = () => {
+      long = host.clientWidth >= LONG_PX;
+      heads = [head("t", "Name", "l"), head("sector", "Sector", "l w s"), ...lenses().map((lens) => head("lens", lens.label, "m", lens)), head("px", "Price", "w"), head("chg", "Change", ""), head("cap", "Market value", "w x"), head("flag", "Flagged today", "w x")];
+      top.replaceChildren(...heads.map((x) => x.el));
+      sub.setAttribute("aria-colspan", heads.length);
+      table.toggleAttribute("data-long", long);
+      lines = [];
+      seats = "";
+    };
+    const sorted = (o) => {
+      const f = o.field, own = { t: (i) => f.t[i], sector: (i) => (f.sec[i] >= 0 ? f.sectors[f.sec[i]] : ""), lens: (i) => o.values[i], px: (i) => o.px[i], chg: (i) => o.chg[i], cap: (i) => o.cap[i], flag: (i) => o.flagged[i] }, key = own[sort.id], way = sort.down ? 1 : -1, rows = [];
+      for (let i = 0; i < f.n; i++) if (o.inside(i)) rows.push(i);
+      return rows.sort((a, b) => {
+        if (o.parted && o.held[a] !== o.held[b]) return o.held[a] - o.held[b];
+        const x = key(a), y = key(b), p = real(x), q = real(y);
+        if (TEXT.includes(sort.id)) return (x < y ? -1 : x > y ? 1 : 0) * way || a - b;
+        if (!p || !q) return p === q ? a - b : p ? -1 : 1;
+        return (y - x) * way || a - b;
+      });
+    };
+    const build = (i, f) => {
+      const t = f.t[i], place = f.sec[i] >= 0 ? f.sectors[f.sec[i]] : DASH, small = h("small", null, place), cell = (cls) => h("td", { role: "cell", class: cls }), px = cell("w"), chg = cell(""), cap = cell("w x"), sent = cell("w x");
+      const name = h("a", { class: "fld-nm", href: "/flows/ticker/?t=" + encodeURIComponent(t) }, mark(t, 26), h("span", null, h("b", null, t), small));
+      const own = lenses().map(() => { const bar = h("span", { class: "fld-pct" }), said = h("b"), el = cell("m"); el.append(bar, said); return { el, bar, said }; });
+      const tr = h("tr", { role: "row", "data-i": i }, h("td", { role: "cell", class: "l" }, name), h("td", { role: "cell", class: "l w s" }, place), own.map((x) => x.el), px, chg, cap, sent);
+      return { tr, own, name, small, px, chg, cap, sent, was: {} };
+    };
+    const write = (i, o) => {
+      const r = lines[i] || (lines[i] = build(i, o.field)), older = o.older(i), company = nameOf(o.field.t[i]), since = "At the close of " + o.night;
+      const news = (name, now) => !Object.is(r.was[name], now) && ((r.was[name] = now), true);
+      const tone = (el, v, side) => flag(el, "data-tone", v ? (side > 0 ? "up" : side < 0 ? "down" : null) : "none");
+      const money = (el, v, why) => { el.textContent = v > 0 ? F.money(v, false, 1) : DASH; tone(el, v > 0, 0); flag(el, "title", v > 0 ? null : why); };
+      const moved = news("older", older);
+      if (company && news("name", company)) { r.small.textContent = company; r.name.title = company; }
+      if (moved) flag(r.name, "data-old", older ? "" : null);
+      lenses().forEach((lens, k) => {
+        const v = o.measure(lens.id, i), pct = o.rank(lens.id, v), c = r.own[k];
+        if (!(news("lens" + k, lens.id) | news("value" + k, v) | news("pct" + k, pct) | moved)) return;
+        const has = real(v), said = has ? lens.say(v) : DASH;
+        c.said.textContent = said;
+        tone(c.el, has, lens.kind !== "sign" ? 0 : said.startsWith(MINUS) ? -1 : said.startsWith("+") ? 1 : 0);
+        flag(c.el, "title", has ? (older && o.swift(lens) ? since + ". " : "") + (pct === null ? "" : "Above " + F.pct(pct, 0) + " of names.") : "No " + lens.label.toLowerCase() + ": " + o.why(lens.id, i));
+        flag(c.bar, "data-none", pct === null ? "" : null);
+        if (pct !== null) { c.bar.style.setProperty("--p", F.pct(clamp(pct, 0.01, 0.99), 1)); c.bar.style.setProperty("--ink", o.css(lens, v)); }
+      });
+      if (news("px", o.px[i]) | moved) { r.px.textContent = real(o.px[i]) ? F.px(o.px[i]) : DASH; tone(r.px, real(o.px[i]), 0); flag(r.px, "title", !real(o.px[i]) ? "No price at this minute." : older ? since : null); }
+      if (news("chg", o.chg[i]) | moved) { r.chg.textContent = real(o.chg[i]) ? F.pct(o.chg[i], 2, true) : DASH; tone(r.chg, real(o.chg[i]), o.chg[i]); flag(r.chg, "title", !real(o.chg[i]) ? "No price at this minute." : older ? since : null); }
+      if (news("cap", o.cap[i])) money(r.cap, o.cap[i], "No market value is stored.");
+      if (news("sent", o.flagged[i])) money(r.sent, o.flagged[i], "None among the day's largest windows.");
+      if (news("sel", i === o.sel)) flag(r.tr, "aria-selected", i === o.sel ? "true" : null);
+      return r.tr;
+    };
+    const busy = () => body.contains(document.activeElement) || (HOVER.matches && body.matches(":hover"));
+    const show = (o, live) => {
+      last = o;
+      o.parted = sort.id === "lens" || sort.id === "px" || sort.id === "chg";
+      if (o.field !== field || !heads.length) { field = o.field; frame(); }
+      const rows = sorted(o), trs = rows.map((i) => write(i, o)), old = o.parted ? rows.filter((i) => o.held[i] === 1).length : 0, order = rows.join() + "|" + old;
+      heads.forEach((x) => {
+        const mine = sort.id === x.id && (x.lens === null || !long || x.lens === o.lens), up = sort.down === TEXT.includes(x.id);
+        if (x.lens) { x.words.textContent = long ? x.lens.label : o.lens.label; x.unit.textContent = long ? x.lens.tiny + (o.fresh && !o.swift(x.lens) ? " \u00b7 " + o.night : "") : ""; }
+        x.arrow.textContent = mine ? (up ? "\u2191" : "\u2193") : "";
+        flag(x.el, "aria-sort", mine ? (up ? "ascending" : "descending") : null);
+      });
+      caption.textContent = plural(rows.length, "name") + " by " + o.lens.label.toLowerCase();
+      sub.textContent = plural(old, "name") + " at the close of " + o.night;
+      const want = rows.length ? table : none;
+      if (host.firstChild !== want) host.replaceChildren(want);
+      if (order === seats || (live && seats && busy())) return;
+      seats = order;
+      if (old) trs.splice(rows.length - old, 0, part);
+      const at = document.activeElement, was = body.contains(at) ? lines[at.closest("tr").dataset.i] : null;
+      body.replaceChildren(...trs);
+      if (was) was.name.focus({ preventScroll: true });
+    };
+    new ResizeObserver(() => { if (last && host.clientWidth && long !== host.clientWidth >= LONG_PX) { frame(); show(last); } }).observe(host);
+    body.addEventListener("click", (e) => { const tr = e.target.closest("a") ? null : e.target.closest("tr[data-i]"); if (tr) on.pick(Number(tr.dataset.i)); });
     return { show, reset() { sort = { id: "lens", down: true }; } };
   }
 

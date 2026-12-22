@@ -268,7 +268,7 @@ async function judgeList(browser, opts = {}) {
   say(a.rows.length === P.n && a.rows.every((r, k) => near(truth("move", r.t), truth("move", want[k]), 1e-9)), "list: every name, live names first, the largest move first: " + a.rows.length + " " + a.rows.slice(0, 3).map((r) => r.t) + " / " + want.slice(0, 3));
   say(a.sub.length === 1 && a.sub[0][1] === LIVE.size && a.sub[0][0] === P.n - LIVE.size + " names at the close of Dec 18", "list: a line parts the live names from the older readings: " + JSON.stringify(a.sub));
   const px = (v, dp = 2) => (Number.isNaN(v) ? "\u2014" : (v < 0 && Number(v.toFixed(dp)) !== 0 ? MINUS : "") + Math.abs(v).toFixed(dp)), first = a.rows[0], v = truth("move", first.t);
-  say(first.cells[1] === P.sectors[P.s[AT.get(first.t)]] && first.cells[2].replace("+", "") === px(v, 1) && first.cells[4] === px(strip(first.t, "px")), "list: a row prints the name's own figures: " + first.cells + " / " + px(v, 1) + " " + px(strip(first.t, "px")));
+  say(first.cells[1] === P.sectors[P.s[AT.get(first.t)]] && first.cells[2].replace("+", "") === px(v, 1) && first.cells[3] === px(strip(first.t, "px")), "list: a row prints the name's own figures: " + first.cells + " / " + px(v, 1) + " " + px(strip(first.t, "px")));
   say(a.sort.length === 1 && a.sort[0].startsWith("Move") && a.sort[0].endsWith("descending"), "list: the sorted column says so: " + a.sort);
   await page.click("#fldList thead th:nth-child(1) button");
   const b = await read();
@@ -284,6 +284,32 @@ async function judgeList(browser, opts = {}) {
   const spill = await page.evaluate(() => { const peek = document.getElementById("fldPeek").getBoundingClientRect(), table = document.querySelector("#fldList table").getBoundingClientRect(); return { x: document.documentElement.scrollWidth - document.documentElement.clientWidth, over: peek.left < table.right && peek.right > table.left }; });
   say(spill.x <= 0 && !spill.over, "list: the panel stands beside the table: " + JSON.stringify(spill));
   if (errors.length) faults.push("list: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
+async function judgeWideList(browser, opts = {}) {
+  const { page, context, errors } = await openField(browser, { world: WORLD, width: 1920, height: 1080, hash: "#v=list&lens=vol", ...opts }), faults = [], say = (c, m) => { if (!c) faults.push(m); };
+  const num = (words) => (words === "\u2014" ? NaN : words.includes("<") ? (words.startsWith(MINUS) ? -1e-4 : 1e-4) : Number(words.replace(MINUS, "-").replace(/[+%]/g, "")) / (words.endsWith("%") ? 100 : 1)), room = { move: 0.051, flow: 0.0051, vol: 0.51, premium: 0.51, dealers: 0.00051, reports: 0.01 };
+  const read = () => page.evaluate(() => ({ head: [...document.querySelectorAll("#fldList thead th")].filter((x) => x.checkVisibility()).map((x) => x.textContent), sort: [...document.querySelectorAll("#fldList th[aria-sort]")].map((x) => x.textContent + " " + x.getAttribute("aria-sort")), rows: [...document.querySelectorAll("#fldList tbody tr[data-i]")].map((r) => ({ t: r.querySelector("b").textContent, old: r.querySelector(".fld-nm").hasAttribute("data-old"), cells: [...r.querySelectorAll("td.m")].map((c) => c.textContent) })), note: document.getElementById("fldKeyN").textContent }));
+  const a = await read();
+  say(a.head.length === 12 && ["Name", "Sector", "Move", "Flow", "Volatility", "Premium", "Dealers", "Reports", "Price", "Change", "Market value", "Flagged today"].every((w, k) => a.head[k].startsWith(w)) && a.head[2].endsWith("typical days") && a.head[4].endsWith("percentile \u00b7 Dec 18"), "wide list: all six measures stand side by side, dated where they are older: " + a.head);
+  const off = a.rows.filter((r) => !LENSES.every((id, k) => { const v = truth(id, r.t), q = num(r.cells[k]); return Number.isNaN(v) ? Number.isNaN(q) : Math.abs(v - q) <= room[id]; }));
+  say(a.rows.length === P.n && off.length === 0, "wide list: every figure of every name is its own: " + off.length + " wrong, first " + (off[0] ? off[0].t + " " + off[0].cells + " / " + LENSES.map((id) => truth(id, off[0].t)) : "none"));
+  say(a.rows.every((r) => r.old === !LIVE.has(r.t)) && a.note === "At the close of Dec 18, ringed prices too.", "wide list: a ring stands by the names that hold the last close and by no other: " + a.rows.filter((r) => r.old).length + " " + a.note);
+  say(a.sort.length === 1 && a.sort[0].startsWith("Volatility") && a.sort[0].endsWith("descending") && a.rows.every((r, k) => k === 0 || !(truth("vol", r.t) > truth("vol", a.rows[k - 1].t))), "wide list: the lens is the column it is sorted by: " + a.sort);
+  await page.evaluate(() => document.querySelectorAll("#fldList tbody tr").forEach((r) => { r.style.contentVisibility = "visible"; }));
+  const cut = await page.evaluate(() => { const box = document.getElementById("fldList").getBoundingClientRect(), at = document.elementFromPoint(box.left + 5, box.top + 2); return { cells: [...document.querySelectorAll("#fldList :is(td:not(:first-child), th button, tr)")].filter((c) => c.checkVisibility() && c.scrollWidth > c.clientWidth + 1).length, corner: Boolean(at && at.closest("#fldList")), left: box.left - document.getElementById("fxTitle").getBoundingClientRect().left }; });
+  say(cut.cells === 0 && !cut.corner && Math.abs(cut.left) < 1, "wide list: no figure is cut, no corner leaves the pane and it lines up with the title: " + JSON.stringify(cut));
+  await page.click("#fldList thead th:nth-child(4) button");
+  await page.waitForTimeout(120);
+  const b = await read(), up = (own) => own.every((r, k) => k === 0 || !(truth("flow", r.t) > truth("flow", own[k - 1].t)));
+  say((await state(page)).lens === "flow" && b.sort.length === 1 && b.sort[0].startsWith("Flow") && b.sort[0].endsWith("descending") && up(b.rows.slice(0, LIVE.size)) && up(b.rows.slice(LIVE.size)) && b.note === "Rings hold Dec 18.", "wide list: a measure's head turns the lens to it: " + b.sort + " " + b.note);
+  await page.click("#fldList thead th:nth-child(4) button");
+  await page.waitForTimeout(120);
+  const c = await read();
+  say(c.sort[0].endsWith("ascending") && truth("flow", c.rows[0].t) < truth("flow", c.rows[20].t), "wide list: and turns it round: " + c.sort);
+  if (errors.length) faults.push("wide list: page error " + errors[0]);
   await context.close();
   return faults;
 }
@@ -562,25 +588,58 @@ async function judgeStates(browser, opts = {}) {
   return faults;
 }
 
-async function judgeRail(browser, opts = {}) {
-  const faults = [], say = (c, m) => { if (!c) faults.push(m); }, FIELDS = RT.RT_ROW_FIELDS.px, conns = [], asks = [];
-  const rail = (ws) => { conns.push(ws); asks.push(ws.url()); ws.onMessage(() => {}); };
+async function onRail(browser, opts = {}) {
+  const FIELDS = RT.RT_ROW_FIELDS.px, conns = [], asks = [], rail = (ws) => { conns.push(ws); asks.push(ws.url()); ws.onMessage(() => {}); };
   const { page, context, errors } = await openField(browser, { world: WORLD, rail, ...opts });
   await page.waitForFunction(() => window.FlowsUI.rt && window.FlowsUI.rt.status, null, { timeout: 5000 });
   for (let k = 0; k < 60 && !conns.length; k++) await page.waitForTimeout(50);
-  say(conns.length > 0 && /k=px%2Cfl|k=px,fl|k=fl,px/.test(asks[0] || ""), "rail: the page asks the rail for prices and windows alone: " + asks[0]);
-  if (!conns.length) { await context.close(); return faults; }
-  const now = await page.evaluate(() => Date.now()), who = WORLD.roster[2], base = strip(who, "px"), fresh = (k, at) => RT.streamEntry({ k, readAt: at, vendorAt: at - 800, session: DAY, now: at, updatedAt: at });
+  const own = { page, context, errors, asks, conns, sq: { px: 0, fl: 0 } };
+  if (!conns.length) return own;
+  const now = await page.evaluate(() => Date.now()), names = Object.keys(ST.rows), pxMeta = { status: "ok", reason: null, rowDate: DAY, asked: names.length, returned: names.length, ahead: { n: 0, maxS: 0 }, off: 0, cols: FIELDS, missing: [], prevFill: null };
+  const fresh = (k, at) => RT.streamEntry({ k, readAt: at, vendorAt: at - 800, session: DAY, now: at, updatedAt: at }), snap = (k, rows, meta) => RT.frame(k, { ep: 7000, sq: 0, at: now, snap: true, fresh: fresh(k, now), meta, rows });
   const row = (t, px, at) => [t, at - 900, ...FIELDS.slice(2).map((f) => { const v = ST.fields.includes(f) ? ST.rows[t][ST.fields.indexOf(f)] : null; return f === "px" ? px : f === "chg" ? px / strip(t, "prev") - 1 : v; })];
-  const snap = (k, rows, meta) => RT.frame(k, { ep: 7000, sq: 0, at: now, snap: true, fresh: fresh(k, now), meta, rows });
-  const names = Object.keys(ST.rows), pxMeta = { status: "ok", reason: null, rowDate: DAY, asked: names.length, returned: names.length, ahead: { n: 0, maxS: 0 }, off: 0, cols: FIELDS, missing: [], prevFill: null };
   const send = (f) => { const bad = RT.checkFrame(f); if (bad.length) throw new Error("the rail's frame breaks the contract: " + bad); conns[conns.length - 1].send(JSON.stringify(f)); };
+  own.push = async (k, rowsOf) => { const at = await page.evaluate(() => Date.now()); send(RT.frame(k, { ep: 7000, sq: ++own.sq[k], at, fresh: fresh(k, at), meta: k === "px" ? { ...pxMeta, cols: undefined } : { cursor: null }, rows: rowsOf(at) })); };
+  own.price = (t, px) => own.push("px", (at) => [row(t, px, at)]);
   send(RT.ctlFrame("hello", { ep: 7000, at: now, meta: { transport: "ws", upstream: "rest", mode: "on", audience: "members", topics: ["px", "fl"], hbS: 5, cold: false, phase: "rth", session: DAY, f: null }, rows: [snap("px", names.map((t) => row(t, strip(t, "px"), now)), pxMeta), snap("fl", [], {})] }));
   await page.waitForTimeout(1300);
   await settle(page);
+  return own;
+}
+
+async function judgeKept(browser, opts = {}) {
+  const live = await onRail(browser, { hash: "#v=list", ...opts }), { page, context, errors } = live, faults = [], say = (c, m) => { if (!c) faults.push(m); };
+  if (!live.push) { await context.close(); return ["kept: the list never reached the rail"]; }
+  const order = () => page.evaluate(() => [...document.querySelectorAll("#fldList tbody tr[data-i]")].map((r) => r.querySelector("b").textContent)), was = await order(), who = was[LIVE.size - 4], reader = was[6];
+  await page.evaluate((t) => { const rows = [...document.querySelectorAll("#fldList tbody tr[data-i]")]; rows.forEach((r) => { r.__mine = r.querySelector("b").textContent; }); window.__writes = 0; new MutationObserver((list) => { window.__writes += list.length; }).observe(document.querySelector("#fldList tbody"), { childList: true, subtree: true, characterData: true, attributes: true }); rows.find((r) => r.__mine === t).querySelector("a").focus(); }, reader);
+  const cells = (t) => page.evaluate((x) => { const r = [...document.querySelectorAll("#fldList tbody tr[data-i]")].find((q) => q.querySelector("b").textContent === x); return { mine: r.__mine === x, all: [...document.querySelectorAll("#fldList tbody tr[data-i]")].every((q) => q.__mine === q.querySelector("b").textContent), px: r.children[3].textContent, at: document.activeElement.closest("tr") ? document.activeElement.closest("tr").querySelector("b").textContent : null, writes: window.__writes }; }, t);
+  await live.price(reader, strip(reader, "px"));
+  await page.waitForTimeout(1300);
+  const calm = await cells(who);
+  say(calm.writes === 0, "kept: a refresh that changes nothing writes nothing: " + calm.writes);
+  const to = Number((strip(who, "prev") * 1.6).toFixed(2));
+  await live.price(who, to);
+  await page.waitForTimeout(1300);
+  const held = await order(), seen = await cells(who);
+  say(seen.px === to.toFixed(2) && seen.mine && seen.all && seen.at === reader, "kept: a live price is written into the row that is there, and the reader's focus stays: " + JSON.stringify(seen) + " " + to);
+  say(held.join() === was.join(), "kept: no row moves while the reader is in the list: " + held.indexOf(who) + " from " + was.indexOf(who));
+  await page.evaluate(() => document.activeElement.blur());
+  await live.price(who, to * 1.01);
+  await page.waitForTimeout(1300);
+  const after = await order(), last = await cells(who);
+  say(after[0] === who && last.all, "kept: and once the reader has left the row takes its place: " + after.slice(0, 3));
+  if (errors.length) faults.push("kept: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
+async function judgeRail(browser, opts = {}) {
+  const live = await onRail(browser, opts), { page, context, errors, asks } = live, faults = [], say = (c, m) => { if (!c) faults.push(m); }, who = WORLD.roster[2], base = strip(who, "px");
+  say(asks.length > 0 && /k=px%2Cfl|k=px,fl|k=fl,px/.test(asks[0] || ""), "rail: the page asks the rail for prices and windows alone: " + asks[0]);
+  if (!live.push) { await context.close(); return faults; }
   const calm = await page.evaluate(() => window.FlowsUI.field.state().paints), at = await page.evaluate(() => Date.now()), sum0 = await text(page, "fldSum");
   const win = { id: "w1", ts: at - 2000, t: who, cp: "C", k: 100, exp: "2027-01-15", prem: 9.4e6, askPrem: 9e6, bidPrem: 2e5, spanStart: new Date(at - 60000).toISOString(), spanEnd: new Date(at - 2000).toISOString(), oc: who + "270115C00100000", size: 900 };
-  send(RT.frame("fl", { ep: 7000, sq: 1, at, fresh: fresh("fl", at), meta: { cursor: null }, rows: [win] }));
+  await live.push("fl", () => [win]);
   await page.waitForTimeout(420);
   const flare = await page.evaluate(() => ({ labels: window.FlowsUI.field.labels().filter((l) => l.kind === "flare").length, moving: window.FlowsUI.field.state().moving, paints: window.FlowsUI.field.state().paints }));
   say(flare.moving > 0 && flare.paints > calm, "rail: a window that arrives flares on the plane: " + JSON.stringify(flare) + " after " + calm);
@@ -589,15 +648,15 @@ async function judgeRail(browser, opts = {}) {
   say((await state(page)).moving === 0, "rail: and goes out");
   const all = [...FLAGS.map((r) => r.p), 9.4e6].sort((x, y) => y - x).slice(0, 180), sum1 = await text(page, "fldSum");
   say(sum0 === tallyAt(1396) && sum1.startsWith(money(all.reduce((x, y) => x + y, 0)) + " in " + all.length + " flagged windows"), "rail: a window that arrives joins the session's count: " + sum0 + " / " + sum1);
-  const to = Number((base * 1.05).toFixed(2)), t2 = await page.evaluate(() => Date.now());
-  send(RT.frame("px", { ep: 7000, sq: 1, at: t2, fresh: fresh("px", t2), meta: { ...pxMeta, cols: undefined }, rows: [row(who, to, t2)] }));
+  const to = Number((base * 1.05).toFixed(2));
+  await live.price(who, to);
   await page.waitForTimeout(1300);
   await settle(page);
   const l = (await lights(page))[AT.get(who)], want = Math.log(to / strip(who, "prev")) / cell("sig", who);
   say(near(l.value, want, 1e-4), "rail: a streamed price moves its light: " + l.value + " / " + want);
   await goHash(page, "#z=4&c=40,-60");
-  const view = () => page.evaluate(() => { const v = window.FlowsUI.field.view(); return [v.s0, v.ox, v.oy, v.x, v.y, v.z]; }), stood = await view(), t3 = await page.evaluate(() => Date.now());
-  send(RT.frame("px", { ep: 7000, sq: 2, at: t3, fresh: fresh("px", t3), meta: { ...pxMeta, cols: undefined }, rows: [row(who, to * 1.01, t3)] }));
+  const view = () => page.evaluate(() => { const v = window.FlowsUI.field.view(); return [v.s0, v.ox, v.oy, v.x, v.y, v.z]; }), stood = await view();
+  await live.price(who, to * 1.01);
   await page.waitForTimeout(1300);
   await settle(page);
   say(JSON.stringify(await view()) === JSON.stringify(stood) && (await lights(page))[AT.get(who)].value > l.value, "rail: a price that arrives while you are inside leaves the view where it is: " + JSON.stringify([stood, await view()]));
@@ -670,7 +729,7 @@ try {
   }
 
   if (mine(2) || mine(3)) {
-    const touchable = [["THE KEYBOARD", judgeKeys], ["THE POINTER", judgeHands], ["THE NAMES", judgeNames], ["THE LINES", judgeLines], ["THE COLUMN", judgeColumn], ["THE ADDRESS", judgeAddress], ["THE LEGEND AS A FILTER", judgeRange], ["THE LIST", judgeList]], timed = [["THE REPLAY", judgeReplay], ["A HALF DAY", judgeHalf], ["AT REST", judgeStill], ["THE OPENING", judgeOpening], ["REDUCED MOTION", judgeCalm], ["THE PHONE", judgePhone], ["THE STATES", judgeStates], ["THE LIVE RAIL", judgeRail]];
+    const touchable = [["THE KEYBOARD", judgeKeys], ["THE POINTER", judgeHands], ["THE NAMES", judgeNames], ["THE LINES", judgeLines], ["THE COLUMN", judgeColumn], ["THE ADDRESS", judgeAddress], ["THE LEGEND AS A FILTER", judgeRange], ["THE LIST", judgeList], ["THE WIDE LIST", judgeWideList]], timed = [["THE REPLAY", judgeReplay], ["A HALF DAY", judgeHalf], ["AT REST", judgeStill], ["THE OPENING", judgeOpening], ["REDUCED MOTION", judgeCalm], ["THE PHONE", judgePhone], ["THE STATES", judgeStates], ["THE LIVE RAIL", judgeRail], ["THE LIVE LIST", judgeKept]];
     for (const [name, judge] of [...(mine(2) ? touchable : []), ...(mine(3) ? timed : [])]) if (wanted(name)) { const t0 = Date.now(); eq(await judge(browser), [], name); console.log("  " + name.toLowerCase() + ": " + ((Date.now() - t0) / 1000).toFixed(1) + " s"); }
     if (mine(2) && wanted("AXE")) {
       const few = fieldWorld({ n: 200, seed: 9 }), one = "s=" + few.roster[3];
@@ -713,7 +772,12 @@ try {
       ["partners of the wrong name", "flows-field.js", [["partners: f.partners[i].map(", "partners: f.partners[(i + 1) % f.n].map("]], by(judgeKeys), /partners/],
       ["the address forgets the name", "flows-field.js", [["s: S.sel >= 0 ? S.field.t[S.sel] : S.want || null,", "s: null,"]], by(judgeAddress), /address/],
       ["a range that dims what it keeps", "flows-field.js", [["if (S.filter && !inside(i)) { a = 0.1; g = 0; }", "if (S.filter && inside(i)) { a = 0.1; g = 0; }"]], by(judgeRange), /range/],
-      ["the list by the alphabet alone", "flows-field-panels.js", [["return (y - x) * (sort.down ? 1 : -1) || a - b;", "return a - b;"]], by(judgeList), /list/],
+      ["the list by the alphabet alone", "flows-field-panels.js", [["return (y - x) * way || a - b;", "return a - b;"]], by(judgeList), /list/],
+      ["six columns of one measure", "flows-field-panels.js", [["const v = o.measure(lens.id, i), pct", "const v = o.measure(o.lens.id, i), pct"]], by(judgeWideList), /its own/],
+      ["an older name without its ring", "flows-field-panels.js", [["flag(r.name, \"data-old\", older ? \"\" : null)", "flag(r.name, \"data-old\", null)"]], by(judgeWideList), /ring/],
+      ["a table whose corners leave the pane", "flows-field.css", [["container: fldlist / inline-size; overflow: clip;", "container: fldlist / inline-size;"]], by(judgeWideList), /corner/],
+      ["a list made new at every refresh", "flows-field-panels.js", [["r = lines[i] || (lines[i] = build(i, o.field))", "r = lines[i] = build(i, o.field)"], ["if (order === seats || (live && seats && busy())) return;", ""]], by(judgeKept), /writes nothing/],
+      ["rows that move under the reader", "flows-field-panels.js", [["if (order === seats || (live && seats && busy())) return;", "if (order === seats) return;"]], by(judgeKept), /no row moves/],
       ["the counter for the whole session", "flows-field.js", [["tally: M.tally(S.session, to === null ? S.session.end : to) });\n    if (flip", "tally: M.tally(S.session, S.session.end) });\n    if (flip"]], by(judgeReplay), /counter/],
       ["a replay twice as fast", "flows-field.js", [["PLAY_S = 25", "PLAY_S = 12"]], by(judgeReplay), /25 seconds/],
       ["lines that cross the view at full strength", "flows-field.js", [["l.fade = fade;", "l.fade = 0;"]], by(judgeLines), /only passes through/],
@@ -724,7 +788,7 @@ try {
       ["halos that burn a small window out", "flows-field.js", [["36 * Math.max(1, 0.9 / (S.fit ? S.fit.s0 : 0.9))", "36"]], by(judgePhone), /burnt to white/],
       ["the headline's plate laid over the title", "flows-field.css", [[".flows-body .fld-head { position: absolute; z-index: 4;", ".flows-body .fld-head { position: absolute; z-index: 3;"]], by(judgePhone), /title is as bright/],
       ["a failed read left silent", "flows-field.js", [["wait(field && field.status === \"pending\" ? \"The field is drawn after the first nightly run.\" : \"The field could not be read.\", !(field && field.status === \"pending\"));", "wait(null);"]], by(judgeStates), /states/],
-      ["an arrival that shows nothing", "flows-field.js", [["if (S.view === \"list\") table(); else wake();\n        arrive(more);", "if (S.view === \"list\") table(); else wake();"]], by(judgeRail), /flares/],
+      ["an arrival that shows nothing", "flows-field.js", [["if (S.view === \"list\") table(true); else wake();\n        arrive(more);", "if (S.view === \"list\") table(true); else wake();"]], by(judgeRail), /flares/],
       ["an arrival that is not counted", "flows-field.js", [["const sent = UI.rt && typeof UI.rt.alerts === \"function\" && UI.rt.feeds(\"fl\") ? UI.rt.alerts().rows || [] : [],", "const sent = [],"]], by(judgeRail), /joins the session|flares/],
       ["a price that moves the view", "flows-field.js", [["if (ink) { if (far())", "{ if (far())"]], by(judgeRail), /leaves the view/],
       ["a ticker that cannot be pressed", "flows-field.js", [["(q.i >= 0 || q.kind === \"sector\" || q.kind === \"group\") && over(q, x, y)", "(q.kind === \"sector\" || q.kind === \"group\") && over(q, x, y)"]], by(judgeNames), /press on a ticker/],

@@ -75,7 +75,7 @@
   S.font = (weight, px) => weight + " " + px + "px " + S.ink.family;
 
   const lensNow = () => M.lensOf(S.lens);
-  const measureOf = (id) => S.m[id];
+  const measureOf = (id) => S.m[id], swift = (lens) => lens.id === "move" || lens.id === "flow", older = (i) => S.m.fresh && !S.m.on[i];
   S.measure = (id, i) => (i < 0 ? NaN : (S.replay && (id === "move" || id === "flow") && S.replay.on[i] ? S.replay[id][i] : measureOf(id)[i]));
   S.shown = (i) => { const v = S.values[i]; return real(v) ? lensNow().say(v) : ""; };
   const inside = (i) => { if (!S.filter) return true; const q = B.placeOf(lensNow(), S.values[i]); return real(q) && q >= S.filter[0] - 1e-9 && q <= S.filter[1] + 1e-9; };
@@ -445,12 +445,12 @@
   }
 
   function words() {
-    const [a, b] = headline(), live = S.m.fresh && S.m.liveN > 0, night = F.day(S.m.night || ""), swift = S.lens === "move" || S.lens === "flow";
+    const [a, b] = headline(), live = S.m.fresh && S.m.liveN > 0, night = F.day(S.m.night || ""), quick = swift(lensNow());
     $("fldSaid").replaceChildren(a, b ? h("span", null, b) : "");
-    $("fldStamp").textContent = S.minute !== null && S.session ? "Replay \u00b7 " + F.tick(S.minute) + " TRT" : live && swift ? F.int(S.m.liveN) + " live \u00b7 " + F.time(S.m.readAt) : F.int(S.field.n) + " names \u00b7 " + night + " close";
+    $("fldStamp").textContent = S.minute !== null && S.session ? "Replay \u00b7 " + F.tick(S.minute) + " TRT" : live && quick ? F.int(S.m.liveN) + " live \u00b7 " + F.time(S.m.readAt) : F.int(S.field.n) + " names \u00b7 " + night + " close";
     $("fldStamp").title = $("fldStamp").textContent;
     const old = "Rings hold " + night + ".";
-    if (!swift || !(live || S.minute !== null)) return ["At the close of " + night + "."];
+    if (!quick || !(live || S.minute !== null)) return ["At the close of " + night + (S.view === "list" && S.m.fresh ? ", ringed prices too." : ".")];
     if (S.minute === null) return [old];
     return S.lens === "move" ? [h("button", { type: "button", onclick: () => { S.since = S.since === "close" ? "read" : "close"; restyle(420); legend(); if (S.sel >= 0) peek(); keep(); const b = $("fldKeyN").querySelector("button"); if (b) b.focus({ preventScroll: true }); } }, S.since === "close" ? "Since the last close" : "Since the first read"), " " + old] : ["Net so far, over the day's premium. " + old];
   }
@@ -464,10 +464,10 @@
     key.paint({ lens, values: S.values, filter: S.filter, css: cssOf, dpr: S.dpr, note, small: S.small });
   }
 
-  function table() {
+  function table(live) {
     const f = S.field, flagged = new Float64Array(f.n);
     if (S.windows) for (const r of S.windows.rows) if (r.i >= 0) flagged[r.i] += r.p;
-    list.show({ field: f, lens: lensNow(), values: S.values, held: S.held, px: S.px, chg: S.chg, cap: S.m.cap, flagged, inside, sel: S.sel, night: F.day(S.m.night || ""), rank: S.rank[S.lens], css: cssOf, why: (i) => why(S.lens, i) });
+    list.show({ field: f, lens: lensNow(), values: S.values, held: S.held, px: S.px, chg: S.chg, cap: S.m.cap, flagged, inside, sel: S.sel, night: F.day(S.m.night || ""), fresh: S.m.fresh, swift, older, measure: S.measure, rank: (id, v) => S.rank[id](v), css: cssOf, why }, live);
   }
 
   function setLens(id, o = {}) {
@@ -542,6 +542,7 @@
     $("fldList").hidden = to !== "list";
     if (sides && sides.index() !== (to === "list" ? 1 : 0)) sides.pick(to === "list" ? 1 : 0);
     $("fldViewB").setAttribute("aria-pressed", String(to === "list"));
+    if (S.m) legend();
     if (to === "list") { play(false); cancelAnimationFrame(raf); raf = 0; if (S.m) { table(); window.scrollTo(0, 0); } }
     else if (S.field) { measure(); refit(0); wake(); }
     keep();
@@ -809,7 +810,7 @@
 
     key = B.keyPanel($("fldKey"), (range) => { S.filter = range; restyle(120); legend(); if (S.view === "list") table(); keep(); });
     bar = B.timePanel({ play: () => play(!S.playing), now: () => { play(false); setMinute(null); $("fldPlay").focus({ preventScroll: true }); }, seek: (m) => { if (S.playing) play(false); setMinute(m, { ms: 160 }); } });
-    list = B.listPanel($("fldList"), { pick: (i) => select(i === S.sel ? -1 : i) });
+    list = B.listPanel($("fldList"), { pick: (i) => select(i === S.sel ? -1 : i), lens: setLens });
     crown = B.topPanel($("fldTop"), { pick: (i) => { select(i); cursor.focus({ preventScroll: true }); }, point });
     const dlg = $("fldInfoDlg");
     $("fldInfoBtn").addEventListener("click", () => { about(); dlg.showModal(); });
@@ -827,7 +828,7 @@
         ["Move", "The move in the name's own typical days."], ["Flow", "Call premium less put premium, over all of it."], ["Volatility", "Implied volatility against its own past year."],
         ["Premium", "Implied volatility less the last 20 sessions' realised."], ["Dealers", "Dealer gamma per 1% move over daily dollar volume, on the feed's convention."], ["Reports", "Trading sessions to the next earnings report."],
       ].map(([a, b]) => [h("dt", null, a), h("dd", null, b)])),
-      h("p", null, "A ring holds an older reading. In the replay, a flare is a flagged window, its area the premium. Index and index-fund windows flare at the centre."),
+      h("p", null, "A bar places a name among all names. A ring holds an older reading. In the replay, a flare is a flagged window, its area the premium. Index and index-fund windows flare at the centre."),
       S.windows && S.windows.rows.length ? h("p", null, S.windows.full ? "The replay holds the day's " + F.int(S.windows.rows.length) + " largest flagged windows, each " + F.money(S.windows.floor, false, 1) + " or more." : "The replay holds every flagged window read so far, " + F.int(S.windows.rows.length) + ".") : null,
       h("p", null, "Drag to pan, scroll or pinch to zoom, double-click to dive. Type a ticker to fly to it. Space plays the session."),
     ].filter(Boolean));
@@ -882,7 +883,7 @@
     const room = boxes(false).map((r) => [r.x, r.y, r.w, r.h].map(Math.round).join()).join("|");
     if (first || !S.fit || room !== S.room) { S.room = room; refit(0); }
     if (S.sel >= 0) peek();
-    if (S.view === "list") table();
+    if (S.view === "list") table(!first);
     status.textContent = "The field: " + F.int(S.field.n) + " names. " + $("fldSaid").textContent;
     wake();
   }
@@ -893,7 +894,7 @@
     const fail = (name) => (e) => { S.faults[name] = String(e && e.message || e); return null; };
     const nightly = Promise.all([get("/api/flows/field").catch(fail("field")), get("/api/flows/universe?cols=" + COLS).catch(fail("universe"))]);
     const live = Promise.all([get("/api/flows/lk?k=" + LIVE).catch(fail("live")), get("/api/flows/flowalerts").catch(fail("night"))]);
-    if (UI.asset) UI.asset.load().then(() => { wake(); if (S.m) legend(); if (S.sel >= 0) { peek(); label(S.sel); } if (S.view === "list" && S.m) table(); });
+    if (UI.asset) UI.asset.load().then(() => { wake(); if (S.m) legend(); if (S.sel >= 0) { peek(); label(S.sel); } if (S.view === "list" && S.m) table(true); });
     nightly.then(([field, uni]) => {
       const f = M.decode(field);
       if (!f) {
@@ -930,7 +931,7 @@
         clock();
         if (!more.length) return;
         fog();
-        if (S.view === "list") table(); else wake();
+        if (S.view === "list") table(true); else wake();
         arrive(more);
       });
     }
