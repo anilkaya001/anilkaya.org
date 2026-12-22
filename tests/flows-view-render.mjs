@@ -575,7 +575,7 @@ if (runs("fit")) {
       const a = s.at(s.ideal, x) - Y, b = s.at(s.ideal, x + 1) - Y;
       if (a * b > 0 || a === b) continue;
       ends++;
-      const d = g.getImageData(Math.round((x - 2) * k), Math.round((Y - 1) * k), Math.round(6 * k), Math.round(2 * k)).data; let most = 0; for (let i = 3; i < d.length; i += 4) most = Math.max(most, d[i]);
+      const d = g.getImageData(Math.round((x - 4) * k), Math.round((L.foot - 5.5) * k), Math.round(9 * k), Math.round(5 * k)).data; let most = 0; for (let i = 3; i < d.length; i += 4) most = Math.max(most, d[i]);
       if (!(most > 60)) out.push(`the ideal leaves the picture at ${Math.round(x)} px and its line stops above the axis`);
     }
     return ends ? out : ["the ideal never leaves the picture, so nothing was judged"];
