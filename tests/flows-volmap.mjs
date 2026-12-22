@@ -7,14 +7,13 @@ import * as LEAF from "../shared/flows-volmap.js";
 import { sliceVolK, skewMetrics } from "../shared/flows-quant-smile.js";
 import { sliceFromSummary } from "../shared/flows-quant-card.js";
 import { smileGate } from "../shared/flows-gate.js";
-import { readBands } from "../shared/flows-quant-bands.js";
 import { nightlyEmit } from "./lib/nightly-emit.mjs";
 import { applyTransforms, loadMutated } from "./truth/mutants.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LEAF_PATH = "shared/flows-volmap.js";
 const PAGE_PATH = "assets/js/flows-ticker-volmap.js";
-const READERS = Object.freeze({ sliceVolK, skewMetrics, sliceFromSummary, smileGate, readBands });
+const READERS = Object.freeze({ sliceVolK, skewMetrics, sliceFromSummary, smileGate });
 let checks = 0;
 let planted = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -77,19 +76,6 @@ function world() {
       ivDyn: { status: "ok", volOfVolRel: 0.92, halfLife: 14.5, longRun: 0.27, spotVolCorr: -0.61 },
     },
   };
-}
-
-const QUOTED = [[80, 3300, 60], [93, 3010, 90], [95, 2900, 70], [98, 2700, 4], [100, 2590, 40], [102.5, 2500, 60], [106, 2400, 300], [112, 2100, 500]];
-const bandsOf = (rows) => ({ k: rows.map((r, i) => (i ? r[0] - rows[i - 1][0] : r[0])), b: rows.map((r) => r[1]), w: rows.map((r) => r[2]) });
-function quoted() {
-  const W = world(), at = (day) => W.card.engine.expiries.find((e) => e.expiry === day);
-  Object.assign(at("2026-08-31"), { bands: bandsOf(QUOTED) });
-  Object.assign(at("2026-08-31").smile, { fitInTwoSided: 0.9412, twoSided: 17, kq: [-0.05, 0.06] });
-  Object.assign(at("2026-10-23"), { bands: bandsOf(QUOTED.slice(2, 5)) });
-  Object.assign(at("2026-10-23").smile, { fitInTwoSided: 1, twoSided: 3 });
-  at("2027-02-20").bands = bandsOf(QUOTED);
-  at("2027-03-22").bands = { k: [90], b: [3000], w: [10, 20] };
-  return W;
 }
 
 const BY = (m) => Object.fromEntries(m.rows.map((r) => [r.expiry, r]));
@@ -206,25 +192,6 @@ function battery(M) {
     return a.expiry === "2026-08-31" && a.dte === 7 && a.z === 1 && near(a.strike, r7.strike[14]) && near(a.iv, r7.iv[14]) && near(a.over, r7.iv[14] - r7.atm) && a.why === null
       && b.iv === null && b.over === null && b.why === M.VOLMAP_WHY.quoted && c.iv === null && c.why === r90.why && d === null;
   });
-  {
-    const Q = quoted(), v = build(Q.card, Q.cardX), rows = BY(v), a = rows["2026-08-31"], flat = rows["2026-10-23"], kept = QUOTED.filter(([K]) => Math.abs(Math.log(K / 100.1) / a.sd) <= 2.625);
-    rule("each stored quote stands at its strike's standard deviations, with the volatility of its bid and of its ask", () => kept.length >= 5 && kept.length < QUOTED.length && a.smile.quotes.length === kept.length
-      && kept.every(([K, b, w], i) => { const q = a.smile.quotes[i]; return q.strike === K && near(q.z, Math.log(K / 100.1) / a.sd) && near(q.lo, b / 1e4) && near(q.hi, (b + w) / 1e4); }));
-    rule("the curve through them is the fit's own, from the lowest quoted strike to the highest and never past the map", () => {
-      const from = -0.05 / a.sd, to = 0.06 / a.sd, c = a.smile.curve;
-      return from > -2 && to < 2 && c.length === 61 && near(c[0][0], from) && near(c[60][0], to) && c.every(([z, iv], i) => near(z, from + (to - from) * i / 60) && near(iv, sviVol(P1, z * a.sd, 0.0185)));
-    });
-    rule("the share inside and the count are the card's, of the quotes with a bid and an ask", () => a.smile.share === 0.9412 && a.smile.two === 17 && a.smile.kept === QUOTED.length);
-    rule("an expiry with no curve keeps its quotes, and says no share", () => flat.state === "flat" && flat.smile.quotes.length === 3 && flat.smile.curve.length === 0 && flat.smile.share === null && flat.smile.two === 3);
-    rule("the picture's scale holds every quote's middle and the whole curve, over four points at least", () => {
-      const seen = a.smile.quotes.map((q) => (q.lo + q.hi) / 2).concat(a.smile.curve.map((p) => p[1])), lo = Math.min(...seen), hi = Math.max(...seen), pad = Math.max(0.08 * (hi - lo), (0.04 - hi + lo) / 2);
-      return near(a.smile.lo, lo - pad) && near(a.smile.hi, hi + pad) && flat.smile.hi - flat.smile.lo >= 0.04 - 1e-12;
-    });
-    rule("no scale, no quotes, a code that cannot be read or a reader that cannot read it is no picture", () => rows["2027-02-20"].smile === null && rows["2027-03-22"].smile === null && rows["2026-09-23"].smile === null && m.rows.every((r) => r.smile === null)
-      && M.buildVolMap(Q.card, Q.cardX, { sliceVolK, skewMetrics, sliceFromSummary, smileGate }).rows.every((r) => r.smile === null));
-    rule("a curve quoted past the map is drawn to the map's edge", () => { const c = quoted(), e = c.card.engine.expiries.find((x) => x.expiry === "2026-08-31"); e.smile.kq = [-0.2, 0.15]; const w = BY(build(c.card, c.cardX))["2026-08-31"].smile.curve; return near(w[0][0], -2.625) && near(w[60][0], 2.625); });
-    rule("and the rest of the map is what it is without them", () => { const c = quoted(); for (const e of c.card.engine.expiries) delete e.bands; const w = build(c.card, c.cardX); return JSON.stringify(v.rows.map((r) => ({ ...r, smile: null }))) === JSON.stringify(w.rows) && JSON.stringify(v.scale) === JSON.stringify(w.scale) && w.rows.every((r) => r.smile === null); });
-  }
   rule("the inputs are left as they were", () => JSON.stringify(W) === before && before === JSON.stringify(world()) && (build(freeze(world()).card, freeze(world()).cardX), true));
   return bad;
 }
@@ -301,9 +268,7 @@ function shaken(seed) {
   const r = rng(seed), W = world(), pickOf = (list) => list[Math.floor(r() * list.length)];
   for (const e of W.card.engine.expiries) {
     if (r() < 0.15) e.smile = null;
-    if (r() < 0.6) { let K = 60 + r() * 20; e.bands = bandsOf(Array.from({ length: 1 + Math.floor(r() * 12) }, () => [Math.round((K += 0.5 + r() * 8) * 2) / 2, Math.floor(1500 + r() * 3000), Math.floor(r() * 400)])); }
-    if (e.smile && r() < 0.5) Object.assign(e.smile, { fitInTwoSided: r() < 0.2 ? null : r(), twoSided: Math.floor(r() * 40) });
-    if (e.smile && r() < 0.5) Object.assign(e.smile, { n: Math.floor(3 + r() * 40), rmseIvPts: r() * 4, kq: r() < 0.2 ? null : [-0.02 - r() * 0.5, 0.02 + r() * 0.5], atmIv: 0.15 + r() * 0.4, rr25: r() < 0.3 ? null : r() * 0.1 - 0.02 });
+    else if (e.smile && r() < 0.5) Object.assign(e.smile, { n: Math.floor(3 + r() * 40), rmseIvPts: r() * 4, kq: r() < 0.2 ? null : [-0.02 - r() * 0.5, 0.02 + r() * 0.5], atmIv: 0.15 + r() * 0.4, rr25: r() < 0.3 ? null : r() * 0.1 - 0.02 });
     if (r() < 0.1) e.dte = Math.floor(r() * 200);
     if (r() < 0.1 && e.forward) e.forward.F = 60 + r() * 80;
   }
@@ -397,21 +362,6 @@ function pageBattery(T) {
     rule("the spot line in the way moves the word", () => { const lo = Math.log(100) - 2.625 * 0.3, hi = Math.log(100) + 2.625 * 0.3, plain = at([]), spot = Math.exp(lo + (40 / (plain.x1 - plain.x0)) * (hi - lo)); const R = at([], { spot }).rows[2]; return R.word.anchor === "end"; });
     rule("a word stands inside the plot at every width", () => [300, 358, 560, 700, 900, 1200, 2000, 2400].every((width) => ["cone", "grid"].every((view) => { const L = at([{ row: 2, z: -2.5, v: 5 }, { row: 1, z: 0, v: 3 }], {}, view, width); return L.rows.every((R) => { if (!R.word) return true; const [a, b] = span(R); return a >= L.x0 - 1e-9 && b <= L.x1 + 1e-9; }); })));
   }
-  {
-    const Q = LEAF.buildVolMap(quoted().card, W.cardX, READERS), g = T.layout(Q, { width: 1200, view: "grid" }), c = T.layout(Q, { width: 1200, view: "cone" }), last = (L) => L.rows[L.rows.length - 1].y + L.rowH, both = [[g, wide], [c, cone]];
-    rule("with no quotes stored nothing opens under the map", () => [wide, cone, phone].every((L) => L.strip === null && L.base === last(L) && L.height === L.base + G.FOOT && L.rows.every((R) => R.smile === undefined)));
-    rule("with quotes a picture opens under the last row and the axis moves below it", () => both.every(([L, was]) => L.strip.y0 === last(L) + G.STRIP_HEAD && L.strip.y1 - L.strip.y0 === G.STRIP[0] && L.strip.head > last(L) && L.strip.head < L.strip.y0 && L.base === L.strip.y1 + G.STRIP_GAP && L.height === L.base + G.FOOT
-      && JSON.stringify(L.rows.map((R) => ({ ...R, smile: 0 }))) === JSON.stringify(was.rows.map((R) => ({ ...R, smile: 0 }))) && JSON.stringify(L.ticks) === JSON.stringify(was.ticks)));
-    rule("a quote stands under its own strike and runs from its bid to its ask, never shorter than a mark", () => both.every(([L, , ], k) => { const r = Q.rows[0], q = r.smile, at = L.rows[0].smile.marks, Y = (v) => L.strip.y1 - Math.max(0, Math.min(1, (v - q.lo) / (q.hi - q.lo))) * (L.strip.y1 - L.strip.y0);
-      const x = (z) => (k ? L.x0 + ((Math.log(r.F) + z * r.sd - L.domain[0]) / (L.domain[1] - L.domain[0])) * (L.x1 - L.x0) : L.x0 + ((z + 2.625) / 5.25) * (L.x1 - L.x0)), seen = q.quotes.filter((b) => b.hi >= q.lo && b.lo <= q.hi);
-      let short = 0;
-      return at.length === seen.length && at.length >= 4 && at.every(([mx, a, b, ring], i) => { const lo = Y(seen[i].lo), hi = Y(seen[i].hi), tiny = lo - hi < G.WHISKER; if (tiny) short++; return ring === (lo - hi < G.RING_UNDER) && near(mx, x(seen[i].z), 1e-9) && (tiny ? near(a - b, G.WHISKER, 1e-9) && near((a + b) / 2, (lo + hi) / 2, 1e-9) : near(a, lo, 1e-9) && near(b, hi, 1e-9)); }) && short >= 1; }));
-    rule("the curve runs through them on the same axes, with round volatilities ticked inside", () => both.every(([L]) => { const r = Q.rows[0], q = r.smile, R = L.rows[0].smile, Y = (v) => L.strip.y1 - (v - q.lo) / (q.hi - q.lo) * (L.strip.y1 - L.strip.y0);
-      return R.line.length === 61 && R.line.every(([x, y], i) => near(y, Y(q.curve[i][1]), 1e-9) && (i === 0 || x > R.line[i - 1][0])) && R.ticks.length >= 1 && R.ticks.length <= 4 && R.ticks.every(([y, v]) => near(y, Y(v), 1e-9) && y >= L.strip.y0 - 1e-9 && y <= L.strip.y1 + 1e-9 && near(v * 200, Math.round(v * 200), 1e-9)); }));
-    rule("an expiry with no curve has its quotes and no line, and one with no quotes has nothing", () => g.rows[2].smile.marks.length === 3 && g.rows[2].smile.line.length === 0 && g.rows[1].smile === null && g.rows[6].smile === null);
-    rule("a box with more room shares it: the picture takes a quarter, the rows the rest", () => { const L = T.layout(Q, { width: 1200, view: "grid", tall: 520 }), h = L.strip.y1 - L.strip.y0; return h === Math.round(520 * G.STRIP_OF) && L.rowH === Math.floor((520 - G.STRIP_HEAD - h - G.STRIP_GAP) / 8) - G.GAP && L.height <= 520 + G.TOP + G.FOOT
-      && T.layout(Q, { width: 1200, view: "grid", tall: 900 }).strip.y1 - T.layout(Q, { width: 1200, view: "grid", tall: 900 }).strip.y0 === G.STRIP[1] && T.layout(Q, { width: 1200, view: "grid", tall: 330 }).rowH === g.rowH; });
-  }
   rule("a tone stays inside 0 to 1 when a cell lies outside the scale", () => { const t = T.tone({ scale: { lo: 0.3, hi: 0.4, gap: 0.02 } }, { iv: [0.9, 0.1], atm: 0.35 }, 0), u = T.tone({ scale: { lo: 0.3, hi: 0.4, gap: 0.02 } }, { iv: [0.9, 0.1], atm: 0.35 }, 1); return t.level === 1 && t.skew === 1 && t.sign === 1 && u.level === 0 && u.sign === -1; });
   return bad;
 }
@@ -474,15 +424,6 @@ const LEAF_PLANTS = [
   ["a cell's gap to at the money turned round", [["over: iv === null || row.atm === null ? null : iv - row.atm,", "over: iv === null || row.atm === null ? null : row.atm - iv,"]]],
   ["an empty cell given no reason", [["why: iv === null ? (row.state === \"sound\" ? VOLMAP_WHY.quoted : row.why) : null };", "why: null };"]]],
   ["the companion called present when it is not", [["companion: x !== null,", "companion: true,"]]],
-  ["a quote placed by its log price, not its standard deviations", [["z: zOf(b.K, row.F, row.sd), lo: b.lo", "z: Math.log(b.K / row.F), lo: b.lo"]]],
-  ["the quotes a card carries counted as all it had", [["kept: bands.length", "kept: fin(e.smile.twoSided)"]]],
-  ["a quote drawn from its bid to its bid", [["lo: b.lo, hi: b.hi }))", "lo: b.lo, hi: b.lo }))"]]],
-  ["quotes past the map kept", [[".filter((q) => Math.abs(q.z) <= reach);", ";"]]],
-  ["the curve drawn past its quotes", [["const from = Math.max(-reach, row.zq[0]), to = Math.min(reach, row.zq[1]);", "const from = -reach, to = reach;"]]],
-  ["the curve through the quotes at the wrong strikes", [["fin(readers.sliceVolK(slice, z * row.sd));", "fin(readers.sliceVolK(slice, z));"]]],
-  ["the share read from every quote, one-sided ones among them", [["share: slice ? fin(e.smile.fitInTwoSided) : null", "share: slice ? fin(e.smile.fitInSpread) : null"]]],
-  ["a share said where no curve is drawn", [["share: slice ? fin(e.smile.fitInTwoSided) : null", "share: fin(e.smile.fitInTwoSided)"]]],
-  ["the picture's scale without its quotes", [["const seen = quotes.map((q) => (q.lo + q.hi) / 2).concat(curve.map((p) => p[1]));", "const seen = curve.length ? curve.map((p) => p[1]) : quotes.map((q) => (q.lo + q.hi) / 2);"]]],
   ["the card's expiries sorted in place", [["const every = list.map((e) => rowOf(e, readers, z, term, eventDay))", "const every = (engine.expiries.sort((a, b) => (a.dte || 0) - (b.dte || 0)), list).map((e) => rowOf(e, readers, z, term, eventDay))"]]],
 ];
 {
@@ -512,21 +453,11 @@ const PAGE_PLANTS = [
   ["a level beyond the price axis drawn at its edge", [["const inDomain = L >= lo && L <= hi;", "const inDomain = true;"]]],
   ["the side columns kept on a narrow drawing", [["const rail = width >= GEO.RAIL_FROM;", "const rail = width >= 600;"]]],
   ["rows of unequal height", [["const yOf = (i) => GEO.TOP + i * (rowH + GEO.GAP);", "const yOf = (i) => GEO.TOP + i * (rowH + GEO.GAP) + (i % 2);"]]],
-  ["rows that never grow with the room", [["Math.floor((tall ? room : GEO.ROWS_PX) / count) - GEO.GAP))", "Math.floor((tall ? room : GEO.ROWS_PX) / 12) - GEO.GAP))"]]],
-  ["a taller box that changes nothing", [["const tall = room !== null && room > GEO.ROWS_PX;", "const tall = false;"]]],
+  ["rows that never grow with the room", [["Math.floor((tall ? o.tall : GEO.ROWS_PX) / count) - GEO.GAP))", "Math.floor((tall ? o.tall : GEO.ROWS_PX) / 12) - GEO.GAP))"]]],
+  ["a taller box that changes nothing", [["const tall = Number.isFinite(o.tall) && o.tall > GEO.ROWS_PX;", "const tall = false;"]]],
   ["rows no taller on a wide drawing", [["const wide = GEO.WIDE.find(([from]) => width >= from);", "const wide = null;"]]],
   ["a fixed count of price ticks", [["Math.max(GEO.TICKS_MIN, Math.min(GEO.TICKS_MAX, Math.floor(pw / GEO.TICK_PX)))", "6"]]],
   ["price ticks at uneven prices", [["for (let p = Math.ceil(pLo / step) * step; p <= pHi + 1e-9; p += step) ticks.push", "for (let p = Math.ceil(pLo / step) * step; p <= pHi + 1e-9; p += step * (ticks.length ? 1.5 : 1)) ticks.push"]]],
-  ["the page counts the share its own way", [["share: slice ? fin(e.smile.fitInTwoSided) : null", "share: slice ? fin(e.smile.fitInSpread) : null"]]],
-  ["the quotes drawn on their own axis", [["        return [xOf(r, b.z), a, c, tight];", "        return [x0 + ((b.z + SPAN) / (2 * SPAN)) * pw, a, c];"]]],
-  ["a quote too tight to see not told apart", [["const tight = a - c < GEO.RING_UNDER;", "const tight = false;"]]],
-  ["every quote told too tight to see", [["const tight = a - c < GEO.RING_UNDER;", "const tight = true;"]]],
-  ["a tight quote drawn too short to see", [["        if (a - c < GEO.WHISKER) {", "        if (a - c < 0) {"]]],
-  ["the quotes drawn upside down", [["const Y = (v) => strip.y1 - clamp01((v - q.lo) / (q.hi - q.lo)) * plot;", "const Y = (v) => strip.y0 + clamp01((v - q.lo) / (q.hi - q.lo)) * plot;"]]],
-  ["the picture drawn over the last row", [["const strip = open ? { head: foot + GEO.STRIP_HEAD - 6, y0: foot + GEO.STRIP_HEAD, y1: foot + GEO.STRIP_HEAD + plot } : null;", "const strip = open ? { head: foot - 6, y0: foot - rowH, y1: foot - rowH + plot } : null;"]]],
-  ["the axis left under the rows", [["base = foot + below;", "base = foot;"]]],
-  ["a picture's room taken from nobody", [["const room = Number.isFinite(o.tall) ? o.tall - below : null;", "const room = Number.isFinite(o.tall) ? o.tall : null;"]]],
-  ["an empty picture kept open", [["const open = m.rows.some((r) => r.smile);", "const open = true;"]]],
   ["the level tone turned round", [["const level = hi > lo ? clamp01((iv - lo) / (hi - lo)) : 0.5;", "const level = hi > lo ? clamp01((hi - iv) / (hi - lo)) : 0.5;"]]],
   ["the skew tone left signed", [["return { level, skew: gap > 0 ? clamp01(Math.abs(over) / gap) : 0, sign: over > 0 ? 1 : over < 0 ? -1 : 0 };", "return { level, skew: gap > 0 ? clamp01(over / gap) : 0, sign: over > 0 ? 1 : over < 0 ? -1 : 0 };"]]],
   ["a tone allowed past the scale", [["const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);", "const clamp01 = (v) => v;"]]],
