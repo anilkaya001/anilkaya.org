@@ -149,7 +149,7 @@
   function peekPanel(host, on) {
     let made = null;
     const build = (o) => {
-      const t = o.t, link = h("a", { href: ticker(t) }, t), firm = h("p", { class: "fld-pk-n" }), px = h("b", { class: "fld-pk-px" }), day = h("span", { class: "fld-pk-d" }), when = h("small"), near = h("p", { class: "fld-pk-s" }), more = o.partners.length || o.against.length ? h("div", { class: "fld-kin-t" }) : null;
+      const t = o.t, link = h("a", { href: ticker(t) }, t), firm = h("p", { class: "fld-pk-n" }, h("span")), px = h("b", { class: "fld-pk-px" }), day = h("span", { class: "fld-pk-d" }), when = h("small"), near = h("p", { class: "fld-pk-s" }), more = o.partners.length || o.against.length ? h("div", { class: "fld-kin-t" }) : null;
       const measures = M.LENSES.map((lens) => {
         const v = h("b"), bar = h("i"), el = h("button", { type: "button", class: "fld-m", "data-lens": lens.id, onclick: () => on.lens(lens.id) }, h("span", null, lens.label), bar, v);
         return { lens, v, bar, el };
@@ -169,7 +169,8 @@
         if (!o) { made = null; host.replaceChildren(); return; }
         if (!made || made.t !== o.t) made = build(o);
         const m = made, moved = real(o.chg) ? F.pct(o.chg, 2, true) : null;
-        m.firm.textContent = nameOf(o.t) || o.place;
+        m.firm.firstChild.textContent = nameOf(o.t) || o.place;
+        attr(m.firm, "title", m.firm.textContent || null);
         put(m.px, real(o.px) ? F.px(o.px, 2) : DASH);
         put(m.day, moved || DASH, real(o.chg) ? (o.chg > 0 ? "up" : o.chg < 0 ? "down" : "flat") : "flat");
         m.when.textContent = o.stamp;
@@ -254,7 +255,8 @@
       const price = cell.price((r) => (real(o.px[r.i]) ? o.px[r.i] : null), { p: 3, min: 62 }), day = cell.day((r) => (real(o.chg[r.i]) ? o.chg[r.i] : null), { p: 1, by: (r) => (o.priced[r.i] === Q.READ ? o.chg[r.i] : null) }), old = day.f;
       day.f = (n, r, c) => { old(n, r, c); if (o.priced[r.i] !== Q.READ) { attr(n, "data-tone", null); why(n, real(o.chg[r.i]) ? "At the close of " + o.night : "No price at this minute."); } else why(n, null); };
       const own = [cell.name({ size: 20, min: 92, fr: 1.4 }), cell.text((r) => r.place, { k: "place", t: "Sector", l: true, min: 104, p: 5, by: (r) => r.place, first: "asc" }), lensCol(o.lens, 0), price, day, ...M.LENSES.filter((l) => l.id !== o.lens.id).map((l, k) => lensCol(l, k < 2 ? 2 : 4)), { k: "cap", t: "Market value", min: 84, p: 5, by: (r) => (o.cap[r.i] > 0 ? o.cap[r.i] : null), f: (n, r) => put(n, o.cap[r.i] > 0 ? F.money(o.cap[r.i], false, 1) : null) }];
-      return body.clientWidth > 1500 ? own.map((c) => (c.lead ? c : { ...c, w: `minmax(${c.min}px, 0.5fr)` })) : own;
+      const more = (k, t, col, dp) => ({ k, t, min: 72, by: (r) => (real(col[r.i]) ? col[r.i] : null), f: (n, r) => put(n, real(col[r.i]) ? F.pct(col[r.i], dp) : null) });
+      return body.clientWidth > 1500 ? [...own.slice(0, -1), more("sig", "Typical day", o.sig, 2), more("iv", "Implied vol", o.iv, 0), ...own.slice(-1)].map((c) => (c.lead ? c : { ...c, w: `minmax(${c.min}px, 0.5fr)` })) : own;
     };
     return {
       show(next) {

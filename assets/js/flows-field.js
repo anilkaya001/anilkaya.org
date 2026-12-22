@@ -336,7 +336,7 @@
   }
   function table() {
     const R = readingOf("move");
-    list.show({ field: S.field, lens: S.lensNow, of: readingOf, px: R.px, chg: R.chg, priced: R.priced, cap: S.m.cap, filter: S.filter, inside, sel: S.sel, night: nightly(), why, small: PHONE.matches });
+    list.show({ field: S.field, lens: S.lensNow, of: readingOf, px: R.px, chg: R.chg, priced: R.priced, cap: S.m.cap, sig: S.m.sig, iv: S.m.iv, filter: S.filter, inside, sel: S.sel, night: nightly(), why, small: PHONE.matches });
   }
   function resting() {
     const f = S.field, R = S.R;
