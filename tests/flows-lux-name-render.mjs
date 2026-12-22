@@ -270,8 +270,9 @@ const lookSurface = (page) => page.evaluate(() => {
     if (boxes.length < 4) bad.push("a picture of the Surface view names its axes, not " + labels.join(", "));
     boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b, k) => { if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) bad.push("labels on the Surface view touch: " + labels[i] + " and " + labels[i + k + 1]); }));
   }
-  const told = /Report ([A-Z][a-z]{2} \d+)/.exec(face.dataset.labels || ""), own = [...document.querySelectorAll("#ftGlanceCards > *")].find((n) => n.textContent.trim().startsWith("Earnings"));
-  if (told && own && !own.textContent.includes(told[1])) bad.push("the report has one date on the page, not " + told[1] + " on the surface and another on its card");
+  const words = (face.dataset.labels || "") + "|" + (face.dataset.dropped || ""), told = /Report ([A-Z][a-z]{2} \d+)/.exec(words), own = [...document.querySelectorAll("#ftGlanceCards > *")].find((n) => n.textContent.trim().startsWith("Earnings"));
+  if (!told || !own) bad.push("the surface marks the day of the report and a card says it: " + words + " / " + (own ? own.textContent.slice(0, 60) : "no card"));
+  else if (!own.textContent.includes(told[1])) bad.push("the report has one date on the page, not " + told[1] + " on the surface and another on its card: " + own.textContent.slice(0, 60));
   const t = say ? say.textContent.trim() : "";
   if (!/^[A-Z].*\.$/.test(t) || t.length < 30) bad.push("the Surface view opens with what the options say: " + t);
   if (say && !phone && say.scrollWidth > say.clientWidth + 1) bad.push("the Surface view\u2019s sentence is cut: " + t);

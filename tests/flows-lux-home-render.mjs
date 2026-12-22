@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { launch } from "./lib/browser.mjs";
 import { FRI, MON, drawn, luxHomeWorld, openLuxHome } from "./lib/lux-home-world.mjs";
 import { luxFaults, luxRead, readWith, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
-const ONLY = process.env.HOME_ONLY ? new RegExp(process.env.HOME_ONLY) : null, on = (name) => !ONLY || ONLY.test(name);
+const PARTS = [["figures", "sheets", "linked", "states"], ["fit", "brief"], ["planted"]], PART = /^--part=(\d+)\/(\d+)$/.exec(process.argv[2] || "");
+if (PART && (Number(PART[2]) !== PARTS.length || !PARTS[Number(PART[1]) - 1])) throw new Error(`this suite runs in ${PARTS.length} parts: --part=1/${PARTS.length} to ${PARTS.length}/${PARTS.length}`);
+assert.deepStrictEqual([...readFileSync(new URL(import.meta.url), "utf8").matchAll(/\bif \(on\("(\w+)"\)\)/g)].map((m) => m[1]).sort(), PARTS.flat().sort(), "every block of this suite belongs to one of its parts");
+const ONLY = process.env.HOME_ONLY ? new RegExp(process.env.HOME_ONLY) : null, spent = { name: null, at: 0 };
+const lap = (name) => { if (spent.name) console.log("  " + spent.name + ", " + ((Date.now() - spent.at) / 1000).toFixed(1) + " s"); spent.name = name; spent.at = Date.now(); };
+const on = (name) => { const mine = (!PART || PARTS[Number(PART[1]) - 1].includes(name)) && (!ONLY || ONLY.test(name)); if (mine) lap(name); return mine; };
 const PAINT = "/assets/js/flows-lux-home.js", PAGE = "/assets/js/flows-overview.js", SHEET = "/assets/css/flows-lux-home.css", B = '.flows-body[data-lux="1"]';
 let checks = 0;
 const eq = (a, b, m) => { checks++; assert.deepStrictEqual(a, b, m); };
@@ -425,7 +431,8 @@ try {
       ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
     }
   }
+  lap(null);
 } finally {
   await browser.close();
 }
-console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, twelve sizes under the design's audit and names linked across the panes and thirty-nine planted wrong builds`);
+console.log(PART ? `\u2713 flows-lux-home-render, part ${PART[1]} of ${PART[2]}: ${checks} assertions: ${PARTS[Number(PART[1]) - 1].join(", ")}` : `\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, twelve sizes under the design's audit and names linked across the panes and thirty-nine planted wrong builds`);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { lkMock } from "./lk-mock.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { chromium } from "playwright";
-import { BELOW_NOW, revealBelow } from "./lib/below-fold.mjs";
+import { revealBelow } from "./lib/below-fold.mjs";
 import { startWorker, FLOWS_PASSWORD, FLOWS_TEST_USER } from "./worker-server.mjs";
 import { designShell } from "../shared/flows-pages.js";
 import { buildScoreTrack } from "../shared/flows-scores.js";
@@ -314,7 +314,8 @@ const signIn = async (pg) => {
 
 const browser = revealBelow(await chromium.launch());
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  const reader = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  const page = await reader.newPage();
   const errors = [];
   const lk = await stubNewKeys(page);
 
@@ -1546,9 +1547,9 @@ try {
     ok(/^top 5 of 12 — /.test(onePop.bullLabel || ""), `in words to assistive tech (${onePop.bullLabel})`);
     eq(onePop.bearSub, "top 4 of 9", "on both sides");
 
-    const long = await page.context().newPage(), asked = [];
+    const long = await reader.newPage(), asked = [];
     listen(long);
-    await long.addInitScript(BELOW_NOW);
+    await stubNewKeys(long);
     await long.route(url("/flows/long/"), async (route) => {
       const got = await route.fetch();
       await route.fulfill({ response: got, body: designShell(await got.text(), true) });
