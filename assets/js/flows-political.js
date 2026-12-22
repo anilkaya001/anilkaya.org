@@ -216,6 +216,7 @@
   function paintOne() {
     const r = S.P.rows.find((x) => x.t === S.one), host = $("plOneB");
     B.present(host);
+    if (B.PHONE.matches) return;
     if (!r) return B.absent(host, "Pick a stock to read its filings.");
     if (!one) one = onePane(host, false);
     $("plOneT").textContent = r.t;

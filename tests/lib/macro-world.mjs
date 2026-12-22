@@ -1,8 +1,9 @@
 import { macroPage } from "../../shared/flows-pages.js";
 import { buildMacro } from "../../shared/flows-macro.js";
 import { buildLive, BOARD_FUTURES } from "../../shared/flows-macro-live.js";
-import { openBench, read, still } from "./bench-rig.mjs";
+import { openBench, read, ROOT, still } from "./bench-rig.mjs";
 
+export { ROOT };
 export const FX = JSON.parse(read("tests/fixtures-macro.json"));
 export const NOW = Date.parse(FX.now);
 export const world = (name) => structuredClone({ ...FX.worlds.ok, ...(FX.worlds[name] || {}) });

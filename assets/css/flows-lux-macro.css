@@ -144,7 +144,7 @@
   .flows-body[data-lux="1"] .bx-b.is-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
   .flows-body[data-lux="1"] .bx-cell.is-lead { grid-column: span 2; }
   .flows-body[data-lux="1"] #mcEco { grid-area: eco; }
-  .flows-body[data-lux="1"] #poV-books { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); }
+  .flows-body[data-lux="1"] #poV-books { grid-template-columns: minmax(0, 2.05fr) minmax(0, 1fr); }
   .flows-body[data-lux="1"] #poSl .po-books { grid-template-columns: minmax(170px, 0.3fr) minmax(0, 1fr); }
   .flows-body[data-lux="1"] #evV-reaction { grid-template-rows: minmax(0, 0.68fr) minmax(0, 1fr); }
   .flows-body[data-lux="1"] .bx-p .ev-pol { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 28px; }

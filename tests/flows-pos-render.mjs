@@ -246,7 +246,7 @@ const PLANTS = [
   ["an unpublished night worded as a failure", ["books", unpublished, "", whole(() => ({ status: "pending" }))], { [PAGE]: [["S.bad = !r.body;", "S.bad = !S.P;"]] }],
 ];
 for (const [name, [view, judge, hash, answer], patch] of PLANTS) { const o = await openPos(browser, { hash: hash || "#view=" + view, patch, answer }); let bad; try { await settled(o, view); bad = await judge(o); } catch (e) { bad = [String(e)]; } await o.close(); ok(bad.length > 0, "PLANTED WRONG BUILD caught: " + name); }
-ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refocus = true; load(); }", "function retry() { if (S.pending) return; S.refocus = true; }"]] }).catch((e) => [String(e)])).length > 0, "PLANTED WRONG BUILD caught: a Retry that reads nothing");
+ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refocus = true; load(); }", "function retry() { if (S.pending) return; S.refocus = true; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a Retry that reads nothing");
 ok((await moves("books", "d", { [PAGE]: [["status.textContent = S.P ? \"Filings loaded.\" : lack();", "status.textContent = S.P ? \"Filings loaded.\" : lack(); root.style.paddingTop = \"20px\";"]] })).length > 0, "PLANTED WRONG BUILD caught: a page that moves when its filings land");
 for (const [name, patch, size, view] of [
   ["a page taller than the screen", { [CSS]: [[".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 12px; overflow: hidden; }", ".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 130dvh; }"]] }, "d", "books"],

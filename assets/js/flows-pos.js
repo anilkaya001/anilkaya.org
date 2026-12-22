@@ -166,7 +166,7 @@
       put(n.lxS, d ? d.text : null, o.tone && d ? L.toneOf(d.v) : undefined);
       if (n.poN) n.poN.textContent = d ? d.note : "";
       why(n, d ? d.said : o.none);
-      const w = Math.max(16, c.w - (o.note ? 72 : 52)), up = clamp(Math.round(c.h * 0.13), 6, 15), y = Math.round(c.h / 2 + up * 0.5) + 2.5;
+      const w = Math.max(16, c.w - (o.note ? 80 : 52)), up = clamp(Math.round(c.h * 0.13), 6, 15), y = Math.round(c.h / 2 + up * 0.5) + 2.5;
       box(n, w, c.h, d ? [w, c.h, d.v, vs.join()].join("|") : "none" + w, (svg) => {
         if (!d) return;
         const lo = Math.min(...vs, d.v), hi = Math.max(...vs, d.v), X = (v) => 1 + (v - lo) / ((hi - lo) || 1) * (w - 3);
@@ -191,8 +191,8 @@
     { k: "m", t: "Raised it most, cut it most", l: true, min: 176, w: "minmax(176px, 0.5fr)", f(n, r) { movers(n, r); why(n, "Raised it most: " + pickOf(r, 1) + ". Cut it most: " + pickOf(r, -1)); } },
     { k: "b", t: "Net raised", said: "Positions raised less cut, over positions held", min: 62, by: (r) => (raised(r) || { v: null }).v, f: (n, r) => { const q = raised(r); put(n, q ? q.text : null, q ? L.toneOf(q.v) : undefined); why(n, q ? q.said : "It holds no position here"); } },
     pairCell(),
-    amongCell(soldShort, { k: "v", t: "Sold short", said: "Short sales as a share of volume; not short interest", none: "No name of this sector was read", note: true, min: 126, w: "minmax(126px, 0.42fr)" }),
-    amongCell(failed, { k: "f", t: "Failed", said: "Dollars of shares that failed to deliver", none: "No fail was read", note: true, min: 126, w: "minmax(126px, 0.42fr)" }),
+    amongCell(soldShort, { k: "v", t: "Sold short", said: "Short sales as a share of volume; not short interest", none: "No name of this sector was read", note: true, min: 132, w: "minmax(132px, 0.42fr)" }),
+    amongCell(failed, { k: "f", t: "Failed", said: "Dollars of shares that failed to deliver", none: "No fail was read", note: true, min: 132, w: "minmax(132px, 0.42fr)" }),
   ];
   const bookCols = (w, coarse) => (w > 1040 && B.WIDE.matches ? roomCols() : w < 560 && B.tall(coarse) ? [
     { k: "s", t: "Sector", l: true, min: 104, w: "minmax(104px, 1fr)", f: B.stacked((r) => ({ a: r.name, b: wt(wasOf(r)) + " \u2192 " + wt(nowOf(r)) })) },
