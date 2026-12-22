@@ -217,7 +217,7 @@
   const listed = new Set();
   let asking = false;
   const assets = () => window.FlowsUI.asset || null;
-  const firm = (t) => (assets() && assets().name(t)) || "";
+  const firm = (t) => { const a = assets(); return (a && (a.short ? a.short(t) : a.name(t))) || ""; };
   function names() {
     if (asking || !assets()) return;
     asking = true;

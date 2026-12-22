@@ -208,7 +208,7 @@ try {
     await settled(w.page);
     const bad = luxFaults(await w.page.evaluate(luxRead, readWith()), await w.page.evaluate(audit)), focus = await w.page.evaluate(focusAudit, 18);
     bad.push(...focus.bad.map((q) => "NO FOCUS RING: " + q));
-    bad.push(...await w.page.evaluate(() => [...document.querySelectorAll("#hmStage .lx-tb .lx-tr")].filter((r) => r.checkVisibility({ visibilityProperty: true })).map((r) => [r, r.getBoundingClientRect().right, Math.max(...[...r.querySelectorAll(".lx-tc")].map((c) => { const q = document.createRange(); q.selectNodeContents(c); return q.getBoundingClientRect().right; }))]).filter(([, edge, last]) => last > edge + 1).map(([r, edge, last]) => "A ROW RUNS " + Math.round(last - edge) + " PX PAST ITS TABLE: " + r.closest(".hx").id + " " + r.textContent.slice(0, 40))));
+    bad.push(...await w.page.evaluate(() => [...document.querySelectorAll("#hmStage .lx-tb .lx-tr")].filter((r) => r.checkVisibility({ visibilityProperty: true })).map((r) => [r, r.getBoundingClientRect().right, (() => { let far = 0; const walk = document.createTreeWalker(r, NodeFilter.SHOW_TEXT), q = document.createRange(); while (walk.nextNode()) { q.selectNodeContents(walk.currentNode); far = Math.max(far, q.getBoundingClientRect().right); } return far; })()]).filter(([, edge, last]) => last > edge + 1).map(([r, edge, last]) => "A ROW RUNS " + Math.round(last - edge) + " PX PAST ITS TABLE: " + r.closest(".hx").id + " " + r.textContent.slice(0, 40))));
     if (coarse) bad.push(...await w.page.evaluate(() => {
       const st = document.getElementById("hm"), small = [];
       for (const e of st.querySelectorAll("a, button")) {

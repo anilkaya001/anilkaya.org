@@ -72,7 +72,7 @@
   function called(a, t) {
     const A = window.FlowsUI.asset;
     if (!a || !A || (a.hxT === t && a.title)) return;
-    const say = () => attr(a, "title", T.plainName(A.name(t)) || null);
+    const say = () => attr(a, "title", T.plainName(A.short ? A.short(t) : A.name(t)) || null);
     a.hxT = t;
     if (A.name(t)) say(); else { attr(a, "title", null); A.load().then(() => { if (a.hxT === t) say(); }).catch(() => {}); }
   }
@@ -649,8 +649,8 @@
   }
 
   const TENORS = [["v1", 1], ["v5", 5], ["v7", 7], ["v14", 14], ["v30", 30], ["v60", 60], ["v90", 90], ["v180", 180], ["v365", 365]];
-  function vol(live, night) {
-    const host = $("hmVolB");
+  function vol(liveBody, nightBody) {
+    const host = $("hmVolB"), live = K.ans(liveBody), night = K.ans(nightBody);
     if (!host) return;
     const idx = live && live.index && typeof live.index === "object" ? live.index : null, nightly = night && night.volCurve && night.volCurve.byIndex ? night.volCurve.byIndex : null;
     const read = (t) => {
@@ -658,7 +658,7 @@
       return (a || b || []).filter((p) => p[1] !== null);
     };
     const rows = [["SPY", "white", 0.9], ["QQQ", "ice", 0.3], ["IWM", "flat", 0]].map(([t, tone, k]) => ({ t, tone, k, p: read(t) })).filter((r) => r.p.length > 2);
-    if (!rows.length) { none(host, !live && !night ? "unreadable" : [live, night].some((p) => p && p.status === "pending") ? "pending" : "unavailable", "Index volatility"); return; }
+    if (!rows.length) { none(host, live || night ? "unavailable" : [liveBody, nightBody].some((p) => p && p.status === "pending") ? "pending" : "unreadable", "Index volatility"); return; }
     const top = rows[0], iv = (top.p.find((p) => p[0] === 30) || top.p[0])[1], from = idx && idx[top.t] ? idx[top.t] : nightly && nightly[top.t], rv = from ? isNum(from.rv) ?? isNum(from.rv20) : null, rank = idx && idx[top.t] ? isNum(idx[top.t].ivRank) : null;
     define("hmVol", () => ({ title: "Volatility", lead: "Implied volatility by days to expiry for the three index funds.",
       facts: rows.map((r) => [r.t, F.pct((r.p.find((p) => p[0] === 30) || r.p[0])[1], 1) + " at 30 days"]).concat([[top.t + " rank in its year", rank === null ? null : F.pct(rank / 100, 0)], [top.t + " realised, a month", rv === null ? null : F.pct(rv, 1)]]) }));

@@ -24,7 +24,6 @@
   const BENTO = Boolean(stage && stage.hasAttribute("data-bento"));
   const ASSET = BENTO && UI.asset && typeof UI.asset.mark === "function" ? UI.asset : null;
   const markOf = (t) => (ASSET && t ? ASSET.mark(t, { size: 20 }) : null);
-  const coOf = (t) => (ASSET && t ? UI.h("span", { class: "hm-co", "data-t": t, title: ASSET.name(t) || null }, ASSET.name(t) || "") : null);
   if (!statusEl || (!verdictHost && !BENTO) || !stage || !hm || !pager) return;
   const fitOf = () => getComputedStyle(stage).getPropertyValue("--hm-fit").trim() || "flat";
 
@@ -292,7 +291,7 @@
       const t = String((row && row.t) || "");
       const deep = !knowsDeep || (row && row.dp === 1);
       const card = Boolean(t) && deep;
-      const name = h("span", { class: "hm-name cc-t" }, markOf(t), h("b", { class: "hm-t" }, t || DASH), coOf(t));
+      const name = h("span", { class: "hm-name cc-t" }, h("b", { class: "hm-t" }, t || DASH));
       const conv = isNum(row.cnv);
       const sub = h("span", { class: "hm-sub" },
         h("span", { class: "hm-prem", "data-tone": toneOf(row.netPrem) }, usdS(row.netPrem)),
@@ -826,7 +825,6 @@
   }
 
   let tideChart = null;
-  let tideDaily = null;
   let tideShown = null;
   let heroTide = null;
   const S = { pulse: null, regime: null, liveMkt: null, liveBreadth: null, boardsDay: null, market: null };
@@ -871,7 +869,6 @@
       paintHero(heroTide);
       paintCap();
     }
-    if (tideDaily) tideDaily.update();
     const was = pageDay();
     DAY.tide = heroTide ? isoDayOf(heroTide.session) : null;
     titleFor();
@@ -1470,7 +1467,7 @@
         h("div", { class: "ui-list hm-mrel", "data-more": "", role: "group", "aria-label": (g.label || lead.t) + " related" },
           g.tickers.filter((t) => t !== lead.t).map((t) => by.get(t)).map((v) => link(v, "ui-row hm-mrow", g.label, tick(v), chgOf(v), premOf(v)))));
     })));
-    for (const [sp, v] of sparks) sparkIn(sp, v, BENTO ? 26 : 44);
+    for (const [sp, v] of sparks) sparkIn(sp, v, 44);
     whenPill("ccMetalsWhen", all, "Metals");
   }
 
@@ -1492,7 +1489,7 @@
       const g = groups[at];
       const rows = focusRows(g.tickers);
       const n = Math.ceil(rows.length / 2);
-      const row = (v) => link(v, "ui-row hm-qrow", null, ASSET ? h("span", { class: "hm-tk", title: ASSET.name(v.t) || null, "data-t": v.t }, markOf(v.t), tick(v), coOf(v.t)) : tick(v), h("span", { class: "hm-qsp" }), h("span", { class: "hm-qpx" }, F.px(v.px)),
+      const row = (v) => link(v, "ui-row hm-qrow", null, tick(v), h("span", { class: "hm-qsp" }), h("span", { class: "hm-qpx" }, F.px(v.px)),
         chgOf(v), netCell(v, "hm-qnet"), h("span", { class: "hm-qiv" }, F.pct(v.iv30, 1)), ivdOf(v));
       body.setAttribute("aria-label", g.label || g.id);
       body.style.setProperty("--rows", String(n + 1));
@@ -1940,7 +1937,7 @@
   };
   const paintNewsLater = () => LX ? LX.news() : later("news", (b) => fill("ccNews", b.paintNews, R.news, index(R).cards, Date.now(), FOCUS.names));
   const paintVolLater = (regime, liveVol, liveBreadth) => {
-    if (LX) LX.vol(ans(liveVol), ans(regime)); else later("vol", (b) => b.paintVol(regime, liveVol, liveBreadth));
+    if (LX) LX.vol(liveVol, regime); else later("vol", (b) => b.paintVol(regime, liveVol, liveBreadth));
   };
   const homeKit = Object.freeze({
     $, ans, arr, rowsOf, cap1, capSaid, countSaid, sessionsSaid, disclose, POP, silent, hush, headMark, infoInto, table, big, gone, usd,
@@ -2015,7 +2012,7 @@
     const flat = fitOf() === "flat" || mod.hasAttribute("data-sheet") || mod.classList.contains("is-glance");
     mod.toggleAttribute("data-strip", !flat && mod.clientHeight < 96);
     mod.toggleAttribute("data-row", !flat && mod.clientHeight < 64);
-    const floor = mod.hasAttribute("data-strip") || (BENTO && mod.id === "hmNews") ? 1 : FIT_MIN;
+    const floor = mod.hasAttribute("data-strip") ? 1 : FIT_MIN;
     const more = body.querySelector(".hm-news-more");
     if (more) more.hidden = mod.classList.contains("is-glance") || (!mod.hasAttribute("data-sheet") && mod.clientHeight < NEWS_TALL);
     const lists = [...body.querySelectorAll(".ui-list, .hm-qlist, .hm-metals, ul, ol, tbody, [role=list]")].filter((l) => l.children.length > floor && !l.closest("[hidden], [data-nofit]"));
@@ -2093,25 +2090,6 @@
       tideChart.set(tideOpts);
     }).observe(tidePlot);
   }
-  const tideSeg = $("hmTideSeg"), tideDay = $("hmTideD"), heroBox = $("hmHero");
-  if (!LX && BENTO && tideSeg && tideDay && heroBox && tidePlot && UI.defer) {
-    let own = false;
-    const view = (daily) => {
-      heroBox.dataset.tide = daily ? "daily" : "session";
-      tidePlot.hidden = daily;
-      tideDay.hidden = !daily;
-      if (daily && !tideDay.firstChild && hush(tideDay, "pending", "The daily tide loads a moment after the page.", "daily tide", 96)) tideDay.firstChild.setAttribute("data-loading", "");
-      if (daily && tideDaily) tideDaily.update();
-    };
-    const pick = UI.segmented("Tide view", [{ label: "Session" }, { label: "Daily" }], (i) => { own = true; view(i === 1); }, 0);
-    tideSeg.append(pick);
-    UI.defer("home-tide", { when: "idle", el: tideDay, label: "The daily tide" }).then(() => {
-      const T = window.FlowsUI.homeTide;
-      if (!T || tideDaily) return;
-      const running = () => (heroTide && heroTide.live && isoDayOf(heroTide.session) && lastOf(heroTide.net) !== null ? { d: heroTide.session, net: lastOf(heroTide.net) } : null);
-      tideDaily = T.mount(tideDay, { running, onState: (st) => { if (st === "ok" && !own && pick.index() === 0) { pick.pick(1); view(true); } } });
-    });
-  }
 
   const PAGES = ["now", "flow", "names", "glance"];
   const PAGE_WORD = { now: "Now", flow: "Flow", names: "Names", glance: "Glance" };
@@ -2135,7 +2113,6 @@
     }
     for (const m of stage.children) m.inert = fitNow === "s" && m.dataset.page !== page;
     if (fitNow === "s" && page === "glance") askLower();
-    if (BENTO && fitNow === "s" && page === "now") askLower();
     if (!quiet) { try { history.replaceState(null, "", "#page=" + page); } catch (error) { void error; } }
     if (fitNow === "s") netDecide();
   }
@@ -2250,7 +2227,7 @@
       netMode = want;
       if (want === "beam" && api.netBeam) { netNow = api.netBeam.mount(netHost, { open: () => openSheet(netCard) }); netSectors(netNow); }
       else if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
-      else if (api.netMap) { netNow = api.netMap.mount(netHost, BENTO ? { narrow: 480 } : {}); netSectors(netNow); }
+      else if (api.netMap) { netNow = api.netMap.mount(netHost, {}); netSectors(netNow); }
       netSend();
     });
   }
@@ -2401,8 +2378,8 @@
   when(["pulse", "regime", "lk", "market"], ({ lng, sht, pulse, regime, lk, market }) => {
     Object.assign(S, { pulse, regime, liveMkt: lk.market, liveBreadth: lk.breadth, boardsDay: boardsRead(lng, sht).date, market });
     hero();
-    paintVolLater(regime, lk.vol, lk.breadth);
     const v = LX && ans(lk.vol);
+    if (!LX || v) paintVolLater(regime, lk.vol, lk.breadth);
     if (LX && (!v || !v.index || !heroTide || (heroTide.zeroLast ?? null) === null)) loadRegion("/api/flows/regime", true).then((night) => { S.regime = night; hero(); paintVolLater(night, lk.vol, lk.breadth); });
   });
   const lowerPaint = () => { LX.boards(); LX.changed(); LX.reporting(UI.freshness.market().today); LX.near(); LX.strip(); };
@@ -2483,13 +2460,4 @@
   });
 
   when(Object.keys(P), ({ lk }) => live(lk.vol));
-
-  if (ASSET) ASSET.load().then(() => {
-    for (const n of document.querySelectorAll(".hm-co[data-t], .hm-tk[data-t]")) {
-      const named = ASSET.name(n.dataset.t);
-      if (!named) continue;
-      n.title = named;
-      if (n.classList.contains("hm-co") && n.textContent !== named) n.textContent = named;
-    }
-  });
 })();
