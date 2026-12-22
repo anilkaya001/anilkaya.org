@@ -29,7 +29,13 @@ const compare = async ({ probeSrc, css, sheets }) => {
   const probe = (0, eval)("(" + probeSrc + ")");
   const first = [...document.querySelectorAll("head link[rel=stylesheet]")].filter((l) => sheets.includes(l.getAttribute("href").replace(/\?.*$/, "")));
   const turn = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
-  const rest = async () => { await turn(); await Promise.all([...document.fonts].map((f) => f.load().catch(() => null))); await turn(); };
+  const frame = () => new Promise((r) => { const t = setTimeout(r, 200); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
+  const written = () => [...document.querySelectorAll("[style]")].map((e) => e.getAttribute("style")).join("\u0001");
+  const rest = async () => {
+    await turn();
+    await Promise.all([...document.fonts].map((f) => f.load().catch(() => null)));
+    for (let i = 0, still = 0, last = null; i < 60 && still < 3; i++) { await frame(); await turn(); const now = written(); still = now === last ? still + 1 : 0; last = now; }
+  };
   await rest();
   const a = probe(), st = document.createElement("style");
   st.textContent = css;
@@ -84,7 +90,7 @@ if (part[0] === 1 && (!only || only.test("planted"))) {
   const page = "overview", html = [...pages.get(page)].sort((x, y) => y.length - x.length)[0], css = files.get(`${B.SHEETS_DIR}/${page}.css`);
   const without = (re) => { const out = css.replace(re, ""); assert.notEqual(out, css, "a planted sheet differs: " + re); return out; };
   const PLANTS = [
-    ["one rule of the panes is missing", without(/\.ui-card\{[^}]*\}/)],
+    ["the readings' figures are missing", without(/[^{}]*\.hm-kpi-v(?![\w-])[^{}]*\{[^}]*\}/g)],
     ["the last tenth is missing", css.slice(0, Math.floor(css.length * 0.9))],
     ["the size queries are missing", without(/@container [^{]*\{(?:[^{}]|\{[^{}]*\})*\}/g)],
     ["the tokens of the design are missing", without(/--lx-[\w-]+:[^;}]*[;]/g)],
