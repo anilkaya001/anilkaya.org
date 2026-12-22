@@ -264,6 +264,7 @@
   }
 
   const tall = (coarse) => coarse || flow();
+  const under = (o = {}) => ({ ...T.cell.name(o), f(n, r, c) { n.classList.add("is-over"); T.cell.name(o).f(n, r, c); } });
   function headScale(host, key, sig, draw) {
     const c = host.querySelector('.lx-th [data-k="' + key + '"]'), w = c ? c.clientWidth : 0;
     if (!w || c.bxSig === w + "|" + sig) return;
@@ -319,5 +320,5 @@
   const upNext = (rows, now) => { const n = rows.find((r) => Date.parse(r.at) > now); return n ? [h("span", null, "Next"), h("b", null, n.name), h("span", null, F.day(n.day) + " " + F.time(n.at))] : null; };
 
   const flow = () => PHONE.matches, few = (n) => (flow() ? n || 12 : undefined);
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, curved: (pts) => curved(pts, f1), $, known, json, views, sheet, shut, more, hang, whole, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, headScale, weekday, dated, releases, markets, marketSaid, marketPx, chance, upNext, flow, few, PHONE, WIDE }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, curved: (pts) => curved(pts, f1), $, known, json, views, sheet, shut, more, hang, whole, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, under, headScale, weekday, dated, releases, markets, marketSaid, marketPx, chance, upNext, flow, few, PHONE, WIDE }) }));
 })();

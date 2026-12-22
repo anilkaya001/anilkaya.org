@@ -297,6 +297,16 @@ async function rest(o, w = W) {
   const geo = await o.page.evaluate(() => [...document.querySelectorAll("#evFdaB .lx-tr:not(.lx-th)")].map((r) => { const g = r.querySelector('[data-k="g"] svg'), span = g.querySelector(".ev-span"), dot = [...g.querySelectorAll("circle")].pop(); return { t: r.querySelector(".lx-tk").textContent, d: r.querySelector('[data-k="d"]').textContent, w: Number(g.getAttribute("width")), span: span ? /^M([\d.]+) [\d.]+H([\d.]+)/.exec(span.getAttribute("d")).slice(1).map(Number) : null, dot: dot ? Number(dot.getAttribute("cx")) : null }; }));
   const from = Date.parse(SESSION + "T00:00:00Z") / 864e5, at = (g, d) => 3 + Math.max(0, Math.min(1, (Date.parse(d + "T00:00:00Z") / 864e5 - from) / 120)) * (g.w - 6);
   for (const g of geo) { const x = rows.find((q) => q.t === g.t && said[q.tgt.p](q.tgt) === g.d); bad.that(x && (x.tgt.p === "day" ? g.span === null && Math.abs(g.dot - at(g, x.tgt.from)) < 0.2 : g.dot === null && Math.abs(g.span[0] - at(g, x.tgt.from)) < 0.2 && Math.abs(g.span[1] - at(g, x.tgt.to)) < 0.2), g.t + "'s window is drawn from its first day to its last: " + JSON.stringify(g)); }
+  const due = await o.page.evaluate(() => { const svg = document.querySelector("#evFdaB .ev-due svg"), num = (e, k) => Number(e.getAttribute(k)); return { w: num(svg, "width"), text: [...svg.querySelectorAll("text")].map((t) => [t.textContent, num(t, "x"), num(t, "y")]), dots: [...svg.querySelectorAll("circle")].filter((c) => num(c, "r") === 3.6).map((c) => [num(c, "cx"), num(c, "cy")]), lines: [...svg.querySelectorAll(".ev-due-w")].map((p) => /^M([\d.]+) ([\d.]+)H([\d.]+)/.exec(p.getAttribute("d")).slice(1).map(Number)) }; });
+  const tens = due.text.filter((t) => /^\$10{0,2}[MBT]$/.test(t[0])).map((t) => [{ M: 6, B: 9, T: 12 }[t[0].slice(-1)] + t[0].length - 3, t[2] - 4]), year = Number(SESSION.slice(0, 4)), firsts = due.text.filter((t) => /^[A-Z][a-z]{2}$/.test(t[0])).map((t) => { const m = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(t[0]) / 3; return [Date.UTC(year + (m < Number(SESSION.slice(5, 7)) ? 1 : 0), m, 1) / 864e5, t[1] - 4]; });
+  bad.that(tens.length > 1 && firsts.length > 1, "the FDA picture has both its scales: " + due.text.map((t) => t[0]).join(" "));
+  if (tens.length > 1 && firsts.length > 1) {
+    const [p0, y0] = tens[0], [p1, y1] = tens[tens.length - 1], [d0, x0] = firsts[0], [d1, x1] = firsts[firsts.length - 1], Y = (m) => y0 + (Math.log10(m) - p0) * (y1 - y0) / (p1 - p0), X = (d) => Math.max(44, Math.min(due.w - 1, x0 + (Date.parse(d + "T00:00:00Z") / 864e5 - d0) * (x1 - x0) / (d1 - d0))), near = (a, b, by = 1.8) => Math.abs(a - b) < by, held = rows.filter((r) => r.mcap > 0);
+    bad.is([due.dots.length, due.lines.length], [held.filter((r) => r.tgt.p === "day").length, held.filter((r) => r.tgt.p !== "day").length], "a light for each named day and a line for each window, for each company with a value");
+    for (const r of held) bad.that(r.tgt.p === "day" ? due.dots.some(([x, y]) => near(x, X(r.tgt.from)) && near(y, Y(r.mcap))) : due.lines.some(([a, y, b]) => near(a, X(r.tgt.from)) && near(b, X(r.tgt.to)) && near(y, Y(r.mcap))), r.t + " stands at its date and its company's value");
+    const told = held.filter((r) => r.tgt.p === "day" && due.text.some((t) => t[0].startsWith(r.t))).length;
+    bad.that(told >= Math.ceil(0.7 * due.dots.length), "nearly every light is named: " + told + " of " + due.dots.length);
+  }
   bad.is((await sayOf(o.page))[0], `${fixed.length} of ${rows.length} FDA dates name a day; the next is ${day(fixed[0].tgt.from)}.`, "the sentence counts them");
   if (w.eventrisk && (await o.page.$("#evIss"))) {
     const iss = await tableOf(o.page, "#evIssB"), q = w.eventrisk.issues, funds = q.listed.rows.filter((r) => r.kind === "etf").length;
@@ -672,6 +682,9 @@ const PLANTS = [
   ["the drift since counted from before the report", HOLD.after, { [VIEWS]: [["c[c.length - 1] / c[c.length - 1 - r.ago] - 1; };", "c[c.length - 1] / c[c.length - 2 - r.ago] - 1; };"]] }],
   ["an FDA date read twice shown twice", HOLD.rest, { [PAGE]: [["return !seen.has(k) && seen.add(k); })", "return seen.add(k); })"]] }],
   ["a window's end a quarter early", HOLD.rest, { [VIEWS]: [["H${f1(X(b))}` }, svg);\n        if (b <=", "H${f1(X((a + b) / 2))}` }, svg);\n        if (b <="]] }],
+  ["a company's value on a straight scale", HOLD.rest, { [VIEWS]: [["(hi - Math.log10(m)) / (hi - lo) * (y1 - 8)", "(10 ** hi - m) / (10 ** hi - 10 ** lo) * (y1 - 8)"]] }],
+  ["a stated window drawn to its middle", HOLD.rest, { [VIEWS]: [["H${f1(q.b)}` + (q.cut", "H${f1((q.a + q.b) / 2)}` + (q.cut"]] }],
+  ["a company with no value drawn at the least one", HOLD.rest, { [VIEWS]: [["S.model.fda.filter((r) => r.tgt && known(r.mcap) && r.mcap > 0)", "S.model.fda.filter((r) => r.tgt).map((r) => ({ ...r, mcap: r.mcap || 1e8 }))"]] }],
   ["a range that is not stated printed as zero", HOLD.rest, { [VIEWS]: [['v: r.lo > 0 && r.hi > 0 ? "$"', 'v: true ? "$"']] }],
   ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.shown))", "b.set(pane.evRows.slice(a.shown + 1))"]] }],
   ["a failed read worded as unpublished", [only("events", CASES[500]), "ahead", failed], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = false;"]] }],
