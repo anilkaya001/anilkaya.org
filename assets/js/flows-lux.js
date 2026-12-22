@@ -385,7 +385,10 @@
     const a = e.target instanceof Element ? e.target.closest(NAMED) : null;
     opened = a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey ? a.closest(ROW) || a : null;
   }, true);
+  addEventListener("unhandledrejection", (e) => { if (e.reason instanceof DOMException && /^Transition was /.test(e.reason.message)) e.preventDefault(); });
+  const forgive = (move) => { if (move) for (const told of [move.updateCallbackDone, move.ready, move.finished]) if (told) told.catch(() => {}); };
   addEventListener("pageswap", (e) => {
+    forgive(e.viewTransition);
     if (!e.viewTransition || !opened || !opened.isConnected) return;
     document.body.dataset.lxFrom = "1";
     opened.dataset.lxOpen = "1";
@@ -400,6 +403,7 @@
     document.addEventListener("prerenderingchange", () => { if (kept() !== then) location.reload(); }, { once: true });
   }
   addEventListener("pagereveal", (e) => {
+    forgive(e.viewTransition);
     const from = e.viewTransition && window.navigation && navigation.activation && navigation.activation.from, t = from && from.url ? named(from.url) : "";
     if (!t || named(location.href)) return;
     const a = [...document.querySelectorAll(NAMED)].find((x) => named(x.href) === t && x.checkVisibility({ visibilityProperty: true }) && x.getBoundingClientRect().bottom > 0 && x.getBoundingClientRect().top < innerHeight);

@@ -212,6 +212,7 @@
   .flows-body[data-lux="1"] .fm-in { min-height: 44px; font-size: 16px; }
   .flows-body[data-lux="1"] .fm-btn, .flows-body[data-lux="1"] .fm-row, .flows-body[data-lux="1"] .fm-sw, .flows-body[data-lux="1"] .fm-link { min-height: 44px; }
   .flows-body[data-lux="1"] .fm-dlg .fm-t, .flows-body[data-lux="1"] .fm-lines li { min-height: 44px; }
+  .flows-body[data-lux="1"] .fm-lines li.is-cells:has(.fm-chips) .fm-t { min-height: 44px; margin-block: -8px; }
   .flows-body[data-lux="1"] .fm-rm { width: 44px; height: 44px; margin-right: -14px; }
   .flows-body[data-lux="1"] .fm-del .fm-danger-o { min-height: 44px; }
 }

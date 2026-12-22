@@ -163,8 +163,8 @@
   const amount = (v) => (v === null ? null : v < 1e5 ? F.int(v) : F.num(v));
   const none = (what) => (r) => (what(r) === null ? (r.px === null && r.oi !== null ? "An index has no share price here" : "The feed sent none for this window") : null);
   const columns = (w) => [
-    cell.text((r) => (r.at === null ? null : F.time(r.at, false)), { k: "at", t: "TRT", l: true, min: 36, w: "36px", p: 0, by: (r) => r.at, said: "Start of the window, T\u00fcrkiye time", why: (r) => (r.at === null ? "The window carries no start time" : null) }),
-    cell.name({ min: w > 700 ? 168 : 70, fr: w > 700 ? 1.6 : 0.7, firm: w > 700 }),
+    cell.text((r) => (r.at === null ? null : F.time(r.at, false)), { k: "at", t: "TRT", l: true, min: 36, w: "36px", p: w < 300 ? 1 : 0, by: (r) => r.at, said: "Start of the window, T\u00fcrkiye time", why: (r) => (r.at === null ? "The window carries no start time" : null) }),
+    cell.name({ min: w > 700 ? 168 : w < 326 ? 50 : 76, fr: w > 700 ? 1.6 : 0.7, firm: w > 700, mark: w >= 326 }),
     what(w),
     money,
     w > 520 ? cell.text((r) => (r.share === null ? null : r.share >= 0.5 ? F.pct(r.share, 0) + " ask" : F.pct(1 - r.share, 0) + " bid"), { k: "sd", t: "Side", min: 58, p: 1, by: (r) => r.share, why: (r) => r.said || "No premium split into ask and bid" }) : null,
@@ -191,7 +191,7 @@
     label: "Flagged premium by name", key: (r) => r.t, said: (r) => r.t + ", " + F.money(r.prem) + " flagged in " + r.n + (r.n === 1 ? " window" : " windows") + ". Brings its windows to the top.", pick(r) { pick(S.want === r.t ? null : r.t, true); return true; }, on: lit, fill: [24, 28],
     peek(r) { if (!coarse.matches) survey(r); },
     cols: (w) => [
-      cell.name({ min: w > 440 ? 168 : 72, fr: w > 440 ? 1.2 : 0.7, firm: w > 440 }),
+      cell.name({ min: w > 440 ? 168 : 76, fr: w > 440 ? 1.2 : 0.7, firm: w > 440 }),
       cell.text((r) => F.money(r.prem), { k: "fl", t: "Flagged", min: 56, p: 0 }),
       w > 900 ? cell.text((r) => F.money(r.up), { k: "bu", t: "Bullish", min: 60, p: 4 }) : null,
       w > 900 ? cell.text((r) => F.money(r.down), { k: "bd", t: "Bearish", min: 60, p: 5 }) : null,

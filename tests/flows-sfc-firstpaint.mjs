@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, webkit, firefox } from "playwright";
 import { launch } from "./lib/browser.mjs";
-import { mount, SAMPLER, HTML, BOOKS, JS, CSS, realisticWorld, respondWith } from "./lib/sfc-render-world.mjs";
+import { mount, SAMPLER, BOXES, HTML, BOOKS, JS, CSS, realisticWorld, respondWith } from "./lib/sfc-render-world.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -35,6 +35,23 @@ const drift = (a, b) => {
   return worst;
 };
 
+const SIDES = ["left", "top", "width", "height"];
+
+const NAMES = { boxes: (i) => BOXES[i], slots: (i) => ["#sfMatrix", "#sfBody"][i], ledger: (i) => (i ? "row " + i : "the table"), sectors: (i) => (i ? "row " + i : "the table") };
+
+const moved = (lists, key, limit) => {
+  const worst = new Map();
+  for (const list of lists) list.forEach((b, i) => {
+    const a = lists[0][i];
+    if (!a || !b) { if (a !== b) worst.set(NAMES[key](i), [Infinity, "comes or goes"]); return; }
+    for (let k = 0; k < 4; k++) {
+      const d = Math.abs(b[k] - a[k]), name = NAMES[key](i) + " " + SIDES[k];
+      if (d > limit && d > (worst.get(name) || [0])[0]) worst.set(name, [d, a[k].toFixed(2) + " to " + b[k].toFixed(2)]);
+    }
+  });
+  return worst.size ? ": " + [...worst].sort((a, b) => b[1][0] - a[1][0]).slice(0, 6).map(([name, [, how]]) => name + " " + how).join("; ") : "";
+};
+
 const trace = async (page) => page.evaluate(() => window.__fp.frames);
 
 const onScreen = (frames, h) => {
@@ -55,7 +72,8 @@ const judge = (frames, label) => {
     for (const k of ["boxes", "ledger", "sectors", "slots"]) worst[k] = Math.max(worst[k], drift(first[k], f[k]));
     worst.spread = Math.max(worst.spread, ...f.spread);
   }
-  return { worst, last: frames[frames.length - 1], before, after };
+  const say = (key, limit) => moved(frames.map((f) => f[key]), key, limit);
+  return { worst, say, last: frames[frames.length - 1], before, after };
 };
 
 const sections = `(tb) => [...tb.children].filter((e) => /^(THEAD|TBODY|TFOOT)$/.test(e.tagName)).reduce((a, e) => a + e.getBoundingClientRect().height, 0)`;
@@ -143,10 +161,10 @@ for (const [name, browser] of sweep) {
   for (const [w, h] of SIZES) {
     const { m, frames, label } = await run(name, browser, w, h);
     const j = judge(frames, label + ", who paid");
-    if (w >= 900) ok(j.worst.boxes <= 1, `${label}, who paid: no panel, row or strip moves by more than 1 px from the first paint to 1.2 s after the data (${j.worst.boxes.toFixed(2)})`);
+    if (w >= 900) ok(j.worst.boxes <= 1, `${label}, who paid: no panel, row or strip moves by more than 1 px from the first paint to 1.2 s after the data (${j.worst.boxes.toFixed(2)}${j.say("boxes", 1)})`);
     else {
       const still = onScreen(frames, h), worst = Math.max(...still.map((f) => drift(still[0], f)));
-      ok(worst <= 1, `${label}, who paid: nothing that stood on the first screen moves (${worst.toFixed(2)})`);
+      ok(worst <= 1, `${label}, who paid: nothing that stood on the first screen moves (${worst.toFixed(2)}${moved(still, "boxes", 1)})`);
     }
     eq(await m.page.evaluate(() => window.__fp.styled), [], `${label}, who paid: no node is ever given a height in an inline style`);
     if (w >= 900) ok(frames.every((f) => f.scroll <= 0), `${label}, who paid: the page never scrolls`);
@@ -159,11 +177,11 @@ for (const [name, browser] of sweep) {
   for (const [w, h] of SIZES) {
     const { m, frames, label } = await run(name, browser, w, h, { html: BOOKS });
     const j = judge(frames, label);
-    if (w >= 900) ok(j.worst.boxes <= 1, `${label}: no panel, row or strip moves by more than 1 px from the first paint to 1.2 s after the data (${j.worst.boxes.toFixed(2)})`);
-    ok(j.worst.ledger <= 1, `${label}: no row of the ledger moves by more than 1 px, and its height holds (${j.worst.ledger.toFixed(2)})`);
-    if (w >= 900) ok(j.worst.sectors <= 1, `${label}: nor a row of the sector table (${j.worst.sectors.toFixed(2)})`);
+    if (w >= 900) ok(j.worst.boxes <= 1, `${label}: no panel, row or strip moves by more than 1 px from the first paint to 1.2 s after the data (${j.worst.boxes.toFixed(2)}${j.say("boxes", 1)})`);
+    ok(j.worst.ledger <= 1, `${label}: no row of the ledger moves by more than 1 px, and its height holds (${j.worst.ledger.toFixed(2)}${j.say("ledger", 1)})`);
+    if (w >= 900) ok(j.worst.sectors <= 1, `${label}: nor a row of the sector table (${j.worst.sectors.toFixed(2)}${j.say("sectors", 1)})`);
     eq(await m.page.evaluate(() => window.__fp.styled), [], `${label}: no node is ever given a height, a minimum or a maximum in an inline style`);
-    if (w >= 900) ok(j.worst.slots <= 0.01, `${label}: the slot that holds each table keeps its exact size from the first frame to 1.2 s after the data (${j.worst.slots.toFixed(3)} px), because a row height cut from it flips whole rows when it moves by one pixel`);
+    if (w >= 900) ok(j.worst.slots <= 0.01, `${label}: the slot that holds each table keeps its exact size from the first frame to 1.2 s after the data (${j.worst.slots.toFixed(3)} px${j.say("slots", 0.01)}), because a row height cut from it flips whole rows when it moves by one pixel`);
     ok(j.worst.spread <= 0.5, `${label}: no table's height is spread into a band beyond the sum of its head, body and foot (${j.worst.spread.toFixed(2)} px)`);
     if (w >= 900) ok(frames.every((f) => f.scroll <= 0), `${label}: the page never scrolls`);
     eq(j.last.anim, 0, `${label}: no animation is still running 1.2 s after the data`);
@@ -246,6 +264,7 @@ const plants = [
   ["the slot is no size container", "css", [[".sf-mat, .sf-body { flex: 1 1 0; min-height: 0; position: relative; margin: 0 -6px; padding: 0 6px; overflow: hidden; container-type: size; }", ".sf-mat, .sf-body { flex: 1 1 0; min-height: 0; position: relative; margin: 0 -6px; padding: 0 6px; overflow: hidden; }"]], (g) => g.over > 0.5 || g.clipped > 0 || g.hi > MAX_ROW(1440)],
   ["the row cap removed", "css", [["  .sf-lt { --lt-max: 48px; }", "  .sf-lt { --lt-max: 400px; }"]], (g) => g.hi > MAX_ROW(2560) + 0.01, 2560, 1440],
   ["the head given the height of a row", "css", [[".sf-lt thead tr:last-child :is(th, td) { height: 28px;", ".sf-lt thead tr:last-child :is(th, td) { height: 60px;"]], (g) => Math.abs(g.head - 44) > 1],
+  ["the two lines of a column's head taller than the head", "css", [[".sf-lt thead th :is(b, i) { line-height: 12px; }\n", ""]], (g) => Math.abs(g.head - 44) > 1],
 ];
 {
   const [name, browser] = engines[0];
@@ -270,6 +289,29 @@ const plants = [
   const { m } = await run(name, browser, 1440, 820, { html: BOOKS, js: JS.replace(anchor, () => anchor + '\n    table.style.height = "100%";') });
   const styled = await m.page.evaluate(() => window.__fp.styled);
   ok(styled.length > 0, `planted build "the controller sizes the table from script" is caught: ${styled[0]}`);
+  await m.ctx.close();
+}
+
+for (const [title, from, w, h] of [
+  ["the title is as wide as the font that draws it", "  .sf .sf-title h1 { width: 7.25em; white-space: nowrap; }\n", 1440, 820],
+  ["the switches are as wide as the font that draws them", ".sf-tabs [data-v=\"balance\"] { width: 78px; }\n.sf-tabs [data-v=\"ledger\"] { width: 82px; }\n", 1440, 820],
+  ["a phone's sentence keeps room for one line", "  .hr-s { min-height: 52px; }\n", 390, 844],
+]) {
+  const [name, browser] = engines[0];
+  eq(CSS.split(from).length - 1, 1, `planted build "${title}" applies exactly once`);
+  const { frames, m } = await run(name, browser, w, h, { css: CSS.replace(from, "") });
+  const still = onScreen(frames, h), said = moved(still, "boxes", 1);
+  ok(said !== "", `planted build "${title}" is caught${said}`);
+  await m.ctx.close();
+}
+
+{
+  const [name, browser] = engines[0];
+  const from = ".sf-checkrow { position: relative; display: flex; align-items: center;";
+  eq(CSS.split(from).length - 1, 1, 'planted build "the foot stands on a line of text and takes its height from the font" applies exactly once');
+  const { frames, m } = await run(name, browser, 1440, 820, { html: BOOKS, css: CSS.replace(from, () => ".sf-checkrow { position: relative;") });
+  const said = judge(frames, "planted foot").say("slots", 0.01);
+  ok(said !== "", `planted build "the foot stands on a line of text and takes its height from the font" is caught${said}`);
   await m.ctx.close();
 }
 

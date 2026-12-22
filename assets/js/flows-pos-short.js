@@ -73,10 +73,10 @@
   }
 
   const failCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    B.under({ min: 96 }),
-    { k: "q", t: "Shares", min: 60, f: B.stacked((r) => ({ a: F.num(r.q), b: F.day(r.date) })) },
-    { k: "v", t: "Value", min: 58, f: (n, r) => put(n, known(r.notional) ? F.money(r.notional) : null) },
-    { k: "p", t: "Of a day", min: 52, f: (n, r) => put(n, F.pct(r.share, 1)) },
+    { ...B.under({ min: 96 }), lo: 82 },
+    { k: "q", t: "Shares", min: 60, lo: 50, f: B.stacked((r) => ({ a: F.num(r.q), b: F.day(r.date) })) },
+    { k: "v", t: "Value", min: 58, lo: 50, f: (n, r) => put(n, known(r.notional) ? F.money(r.notional) : null) },
+    { k: "p", t: "Of a day", min: 52, lo: 48, f: (n, r) => put(n, F.pct(r.share, 1)) },
   ] : [
     cell.name({ min: 128, fr: 1 }),
     { k: "x", t: "Sector", l: true, min: 92, p: 4, by: (r) => r.sec, first: "asc", f: (n, r) => put(n, r.sec ? K.short(r.sec) : null) },
@@ -86,9 +86,9 @@
     cell.share((r) => ({ v: r.share / Math.max(...tops().fails.map((q) => q.share)), text: F.pct(r.share, 1), said: "Shares failed over the shares traded on an average day" }), { k: "p", t: "Of a day", said: "Shares failed over an average day's volume", min: 112, w: "minmax(112px, 0.6fr)", by: (r) => r.share, room: 52 }),
   ]);
   const soldCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    B.under({ min: 110 }),
-    cell.share((r) => ({ v: r.ratio, mark: 0.5, said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", min: 108, w: "minmax(108px, 0.8fr)", room: 52 }),
-    { k: "a", t: "Ten days", min: 56, f: (n, r) => put(n, known(r.ratio10) ? F.pct(r.ratio10, 0) : null) },
+    { ...B.under({ min: 110 }), lo: 92 },
+    cell.share((r) => ({ v: r.ratio, mark: 0.5, said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", min: 108, lo: 92, w: "minmax(108px, 0.8fr)", room: 52 }),
+    { k: "a", t: "Ten days", min: 56, lo: 50, f: (n, r) => put(n, known(r.ratio10) ? F.pct(r.ratio10, 0) : null) },
   ] : [
     cell.name({ min: 128, fr: 1 }),
     { k: "x", t: "Sector", l: true, min: 92, p: 4, by: (r) => r.sec, first: "asc", f: (n, r) => put(n, r.sec ? K.short(r.sec) : null) },

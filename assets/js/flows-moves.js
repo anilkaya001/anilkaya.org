@@ -567,12 +567,12 @@
   };
   const lineOf = (t) => { const c = closes.get(t); return c && c.c ? { values: c.c.slice(-42) } : null; };
 
-  function nameCols(all) {
+  const nameCols = (all) => (w) => {
     const { cell, put, why } = T, own = S.view === "own";
     const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : signed(v), v === null ? null : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
     return [
       { k: "i", t: "", min: all ? 32 : 20, w: all ? "32px" : "20px", p: 6, f: (n, r, c) => put(n, String(c.i + 1)) },
-      cell.name({ min: 132, fr: 1.7 }),
+      w < 290 ? cell.name({ min: 76, fr: 1.7, firm: false }) : cell.name({ min: 132, fr: 1.7 }),
       all ? null : cell.spark((r) => lineOf(r.t), { t: "42 sessions", p: 5, min: 84, fr: 1 }),
       { k: "chg", t: "Day", min: 58, p: own ? 2 : 0, by: (r) => num(r.chg), f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) },
       own ? { k: "own", t: "On its own", min: 74, by: (r) => Math.abs(r.own), f: (n, r) => put(n, F.pct(r.own, 2, true), toneOf(dirOf(r.own))), said: "The move less its market part and its group part" } : cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)", lim: 5 }),
@@ -582,7 +582,7 @@
       { k: "ev", t: "Report", min: 84, p: 2, by: (r) => (r.away === null ? null : r.away), first: "asc", f: (n, r) => { put(n, tagShort(r) || "clear"); n.classList.toggle("is-none", r.event !== true); why(n, r.event === true ? tagText(r) : W ? "No report within " + W.n + " sessions" : NO_HORIZON); } },
       { k: "sec", t: "Sector", l: true, min: 150, p: 7, by: (r) => r.sector, first: "asc", f: (n, r) => put(n, r.sector || NO_SECTOR) },
     ].filter((c) => c && (c.k !== "ev" || S.earn));
-  }
+  };
 
   const made = { table: null, sig: "" };
   function note(msg) {
