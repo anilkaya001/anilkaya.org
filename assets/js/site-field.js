@@ -726,6 +726,10 @@ void main() {
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false, at: S.want.slice(), wait: 0 };
     if (e.pointerType === "touch") press.wait = setTimeout(take, 240); else take();
   });
+  pin.addEventListener("touchmove", (e) => {
+    const t = e.touches[0];
+    if (press && t && e.cancelable && (press.drag || (S.held && Math.abs(t.clientX - press.x) > Math.abs(t.clientY - press.y)))) e.preventDefault();
+  }, { passive: false });
   for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, let_go);
   scene.addEventListener("contextmenu", (e) => { if (press) e.preventDefault(); });
   if (say.grip) {

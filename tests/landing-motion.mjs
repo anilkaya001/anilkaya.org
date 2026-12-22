@@ -320,7 +320,9 @@ async function still(kind) {
   ok(before.age >= 1.6 && before.spread === 1, `${kind}: and it is the finished one: every observation has landed`);
   await truthful(page, `${kind}, reduced motion`);
   checks += 7;
+  const seen = (await drive(page, ["state"])).state.frames;
   await page.mouse.move(400, 700);
+  await until(page, (n) => document.getElementById("field").field.state().frames > n, seen);
   await page.waitForTimeout(150);
   const moved = (await drive(page, ["state"])).state, text = await page.textContent("#truthTo");
   ok(Math.abs(moved.to - before.to) > 0.03 && text === three(moved.to), `${kind}: the pointer still moves the figures (${three(before.to)} becomes ${text})`);
@@ -392,12 +394,35 @@ async function keys() {
   await close();
 }
 
+const fingers = async (page) => {
+  const cdp = await page.context().newCDPSession(page), send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  return { send, swipe: async (from, to, n = 10) => { await send("touchStart", ...from); for (let i = 1; i <= n; i++) { await send("touchMove", from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n); await page.waitForTimeout(16); } } };
+};
+async function flicks(field = null) {
+  const { page, context } = await open({ path: "?light=2d", size: [390, 844], touch: true, block: ROOMS, field, init: () => { window.__taps = 0; addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#playSite")) { window.__taps++; e.preventDefault(); e.stopImmediatePropagation(); } }, true); } });
+  await ready(page);
+  await drive(page, ["seek", 5], ["free"]);
+  const { send, swipe } = await fingers(page), b = await page.evaluate(() => { const r = document.getElementById("playSite").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  let sent = 0;
+  for (const wait of [60, 100, 160, 100, 60, 160]) {
+    await swipe(sent % 2 ? [300, 560] : [80, 560], sent % 2 ? [70, 566] : [310, 554], 5);
+    await send("touchEnd");
+    await page.waitForTimeout(wait);
+    await send("touchStart", ...b);
+    await page.waitForTimeout(24);
+    await send("touchEnd");
+    sent++;
+    await page.waitForTimeout(700);
+  }
+  const got = await page.evaluate(() => window.__taps);
+  await context.close();
+  assert.equal(got, sent, `a tap on Play right after a quick drag counts: ${got} of ${sent}`);
+}
 async function touch() {
   const { page, close } = await open({ path: "?light=2d", size: [390, 844], touch: true, init: () => { window.__stopped = []; for (const t of ["touchstart", "touchmove"]) addEventListener(t, (e) => { if (e.defaultPrevented) window.__stopped.push(t); }); } });
   await ready(page);
   await page.waitForTimeout(400);
-  const cdp = await page.context().newCDPSession(page), send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-  const swipe = async (from, to, n = 10) => { await send("touchStart", ...from); for (let i = 1; i <= n; i++) { await send("touchMove", from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n); await page.waitForTimeout(16); } };
+  const { send, swipe } = await fingers(page), stopped = () => page.evaluate(() => window.__stopped.splice(0).filter((v, i, all) => all.indexOf(v) === i).join());
   eq(await page.evaluate(() => getComputedStyle(document.getElementById("field")).touchAction), "pan-y", "the canvas leaves vertical swipes to the page");
   await drive(page, ["seek", 5], ["free"]);
   const me = async () => (await drive(page, ["state"])).state.me, start = await me();
@@ -406,6 +431,7 @@ async function touch() {
   const after = await me(), y = await page.evaluate(() => scrollY);
   await send("touchEnd");
   ok(after[0] > start[0] + 0.5 && y === 0, `a finger drawn sideways carries the reader's light and the page stays (${start[0].toFixed(2)} to ${after[0].toFixed(2)}, scrolled ${y})`);
+  eq(await stopped(), "touchmove", "the drag is the page's own, so no fling is left behind it");
   await page.waitForTimeout(300);
   const parked = await me();
   await swipe([200, 600], [203, 260]);
@@ -420,8 +446,11 @@ async function touch() {
   ok(await until(page, () => document.getElementById("field").field.state().held), "a finger that rests holds");
   await send("touchEnd");
   ok(await until(page, () => !document.getElementById("field").field.state().held), "and lets go when it lifts");
-  eq((await page.evaluate(() => window.__stopped)).join(), "", "no touch is taken from the page");
+  eq(await stopped(), "", "a swipe upwards and a finger at rest are never taken from the page");
   await close();
+  await flicks();
+  checks += 6;
+  await failsWith(() => flicks(plant(FIELD, [["if (press && t && e.cancelable && (", "if (false && ("]], "a drag that leaves a fling behind")), "a drag that leaves a fling behind");
 }
 
 const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
@@ -472,11 +501,13 @@ async function legible(page, what) {
   return worst;
 }
 
+const CALM = (page) => page.addStyleTag({ content: ".you, .you *, .you *::before, .you *::after { transition: none !important; }" });
 async function words() {
   let least = [99, "", ""];
   for (const kind of ["gl", "2d"]) for (const [size, touchy] of [[[1440, 900], false], [[390, 844], true], [[2560, 1440], false]]) {
     const { page, close } = await open({ path: `?light=${kind}`, size, touch: touchy });
     await ready(page);
+    await CALM(page);
     await drive(page, ["seek", 5]);
     await page.waitForTimeout(700);
     const spots = await page.evaluate(() => ["#youTitle", ".hero__lede", ".truth__free", ".day__say"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width * 0.4, r.top + r.height * 0.5]; }));
@@ -494,6 +525,7 @@ async function words() {
   ]) {
     const { page, context } = await open({ path: `?light=${kind}`, size: [1440, 900], field: plant(FIELD, pairs, what) });
     await ready(page);
+    await CALM(page);
     await drive(page, ["seek", 5], ["aim", 300, 200], ["run", 1.2]);
     await page.waitForTimeout(700);
     await failsWith(() => legible(page, "planted"), what);
@@ -610,21 +642,44 @@ async function rooms() {
   await page.waitForFunction(() => document.getElementById("roomSurface").dataset.ready === "1", null, { timeout: 60000 });
   await go("roomRead");
   await page.waitForFunction(() => document.getElementById("roomIdea").dataset.ready === "1", null, { timeout: 60000 });
-  const today = await page.evaluate(() => { const all = window.Light.ideas, it = all[Math.floor(Date.now() / 864e5) % all.length], el = document.getElementById("roomPlay"); return { same: el.dataset.play === it.id && el.getAttribute("href") === it.href && el.textContent === it.title, text: el.textContent }; });
-  ok(today.same, `the idea of the day has its own film and its own page (${today.text})`);
-  await go("youTitle");
-  await page.click("#playSite");
-  await page.waitForSelector("dialog.fm[open]", { timeout: 60000 });
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => !document.querySelector("dialog.fm[open]"), null, { timeout: 30000 });
-  ok(await page.evaluate(() => document.activeElement && document.activeElement.id === "playSite"), "Play the site opens the film, Escape closes it, and the focus is back on the button");
+  await page.waitForFunction(() => document.getElementById("roomLabPlay").dataset.ready === "1", null, { timeout: 60000 });
+  const today = await page.evaluate(() => {
+    const all = window.Light.ideas, n = all.length, day = Math.floor(Date.now() / 864e5), fits = (id, it) => { const el = document.getElementById(id); return el.dataset.play === it.id && el.getAttribute("href") === it.href + "#play" && el.textContent === it.title; };
+    return { read: fits("roomPlay", all[day % n]), lab: fits("roomLabPlay", all[(day + (n >> 1)) % n]), said: ["roomPlay", "roomLabPlay"].map((id) => document.getElementById(id).textContent) };
+  });
+  ok(today.read && today.lab && today.said[0] !== today.said[1], `the idea of the day and the Lab's idea have their own film and their own page, and are two (${today.said.join(", ")})`);
+  const first3 = await page.evaluate(() => [...document.querySelectorAll(".room")].map((r) => { const [a, b, ...more] = r.querySelectorAll(".btns > *"); return [r.id, !!a.dataset.play, !!b && b.tagName === "A" && !b.dataset.play, more.length].join(" "); }).join(" | "));
+  eq(first3, "roomLab true true 0 | roomFlows true true 0 | roomRead true true 0", "every room answers to a play first and has its door second");
+  const glow = () => page.evaluate(() => { const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 240; c.height = 150; for (const v of document.querySelectorAll("#roomSky canvas")) g.drawImage(v, 0, 0, 240, 150); const d = g.getImageData(0, 0, 240, 150).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) * d[i + 3] / 255; return sum; });
+  await go("roomLab");
+  await page.mouse.move(700, 880);
+  await page.waitForTimeout(3500);
+  const full = await glow();
+  await page.hover("#roomLabPlay");
+  await page.waitForTimeout(300);
+  const one = await glow();
+  await page.mouse.move(700, 880);
+  await page.waitForTimeout(300);
+  const again = await glow();
+  ok(one < 0.6 * full && one > 0.02 * full && again > 0.9 * full, `a pointer on the Lab's play leaves its own shape lit and dims the others (${(one / full).toFixed(2)} of the light, then ${(again / full).toFixed(2)})`);
+  const opens = async (sel, scene, what) => {
+    await page.evaluate((q) => document.querySelector(q).scrollIntoView({ behavior: "instant", block: "center" }), sel);
+    await page.click(sel);
+    await page.waitForSelector("dialog.fm[open]", { timeout: 60000 });
+    await page.waitForFunction((id) => document.querySelector("dialog.fm").dataset.scene === id, scene, { timeout: 60000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("dialog.fm[open]"), null, { timeout: 30000 });
+    ok(await page.evaluate((q) => document.activeElement === document.querySelector(q), sel), what);
+  };
+  await opens("#playSite", "one", "Play the site opens the film at its first picture, Escape closes it, and the focus is back on the button");
+  await opens('#roomFlows [data-play="site"]', "prices", "Flows plays the chance of a fall: the film opens at that picture, and the focus comes back");
   await close();
 
   const bare = await open({ path: "?light=2d", block: ROOMS });
   await ready(bare.page);
   for (const id of ["roomLab", "roomFlows", "roomRead"]) { await bare.page.evaluate((i) => document.getElementById(i).scrollIntoView({ behavior: "instant" }), id); await bare.page.waitForTimeout(500); }
-  const left = await bare.page.evaluate(() => [...document.querySelectorAll(".room")].map((r) => [r.querySelector("h2").textContent, r.querySelector("a").getAttribute("href")].join(" ")));
-  eq(left.join(" | "), "The Lab /lab/ | Flows /flows/ | Articles /lab/ordinary-least-squares/#play", "a room whose picture does not come keeps its words and its door");
+  const left = await bare.page.evaluate(() => [...document.querySelectorAll(".room")].map((r) => [r.querySelector("h2").textContent, r.querySelector(".btn--quiet").getAttribute("href")].join(" ")));
+  eq(left.join(" | "), "The Lab /lab/ | Flows /flows/ | Articles /articles/", "a room whose picture does not come keeps its words and its door");
   await bare.context.close();
   checks++;
 }

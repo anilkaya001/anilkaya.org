@@ -21,17 +21,18 @@
   };
 
   const engine = () => load("light.js");
-  const play = document.getElementById("playSite");
-  if (play) {
-    play.addEventListener("click", (e) => {
-      if (window.Light) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      play.setAttribute("aria-busy", "true");
-      engine().then(() => window.Light.play("site", { from: play })).catch(() => { location.href = "/lab/"; }).finally(() => play.removeAttribute("aria-busy"));
-    }, true);
-    for (const type of ["pointerenter", "focus", "touchstart"]) play.addEventListener(type, () => engine().then(() => window.Light.warm && window.Light.warm("site")).catch(() => {}), { once: true, passive: true });
-  }
+  const calls = (e) => (e.target && e.target.closest ? e.target.closest("[data-play]") : null);
+  document.addEventListener("click", (e) => {
+    const el = calls(e);
+    if (!el || window.Light || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    el.setAttribute("aria-busy", "true");
+    engine().then(() => window.Light.play(el.dataset.play, { at: el.dataset.at, from: el })).catch(() => { location.href = el.href || "/lab/"; }).finally(() => el.removeAttribute("aria-busy"));
+  }, true);
+  for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (e) => { const el = calls(e); if (el && !window.Light) engine().then(() => window.Light.warm(el.dataset.play)).catch(() => {}); }, { passive: true });
+  const ideas = () => engine().then(() => { const all = window.Light.ideas, n = all.length, day = Math.floor(Date.now() / 864e5); return { read: all[day % n], lab: all[(day + (n >> 1)) % n] }; });
+  const offer = (el, it) => { el.dataset.play = it.id; el.href = it.href + "#play"; el.textContent = it.title; };
   if (/^#play/.test(location.hash)) engine().catch(() => {});
   else addEventListener("load", () => { const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200)); idle(() => engine().catch(() => {}), { timeout: 6000 }); }, { once: true });
 
@@ -45,8 +46,18 @@
       mastery = Object.fromEntries(skills.map((s) => [s.id, { level: 5, dueDay: "9999-12-31" }]));
     }
     if (note) note.textContent = own ? "Your sky today." : "A finished sky: " + courses.length + " courses, " + skills.length + " skills. Yours begins dark.";
-    view.update({ progress, mastery, today: now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0") });
+    const today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+    view.update({ progress, mastery, today });
     sky.dataset.ready = "1";
+    const play = document.getElementById("roomLabPlay");
+    ideas().then(({ lab }) => {
+      const stars = skills.filter((s) => s.courseId === lab.id).map((s) => s.id);
+      offer(play, lab);
+      if (!stars.length) return;
+      view.update({ progress, mastery, today, next: stars[0] });
+      for (const [on, off] of [["pointerenter", "pointerleave"], ["focus", "blur"]]) { play.addEventListener(on, () => view.find(stars)); play.addEventListener(off, () => view.find(null)); }
+      play.dataset.ready = "1";
+    }).catch(() => {});
     const arrive = () => view.arrive();
     if (!("IntersectionObserver" in window)) { arrive(); return; }
     const eye = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { eye.disconnect(); arrive(); } }, { threshold: 0.45 });
@@ -54,11 +65,7 @@
   }).catch(() => { sky.dataset.ready = "0"; }));
 
   const idea = document.getElementById("roomIdea"), go = document.getElementById("roomPlay");
-  soon(idea, () => engine().then(() => {
-    const all = window.Light.ideas, today = all[Math.floor(Date.now() / 864e5) % all.length];
-    go.dataset.play = today.id; go.href = today.href; go.textContent = today.title;
-    return window.Light.poster(idea, today.id);
-  }).then(() => { idea.dataset.ready = "1"; }).catch(() => { idea.dataset.ready = "0"; }));
+  soon(idea, () => ideas().then(({ read }) => { offer(go, read); return window.Light.poster(idea, read.id); }).then(() => { idea.dataset.ready = "1"; }).catch(() => { idea.dataset.ready = "0"; }));
 
   const surface = document.getElementById("roomSurface");
   soon(surface, () => load("flows-door.js").then(() => { surface.dataset.ready = "1"; }).catch(() => { surface.dataset.ready = "0"; }));
