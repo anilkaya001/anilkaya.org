@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { bootModules } from "./lib/ui-boot.mjs";
+import { bootLux } from "./lib/lux-boot.mjs";
 
 const HERE = new URL("./", import.meta.url);
 let checks = 0;
@@ -53,22 +54,22 @@ function floor(patches) {
   return j.bad;
 }
 
-function river(patches) {
-  const j = judge();
-  const UI = bootModules(["flows-ui.js", "flows-market-river.js"], patches).window.FlowsUI;
-  const m = UI.river.model(alertsIn(), { universe: universeIn() });
-  j.same(m.total, A.river.total, "river total");
-  j.same(m.pMax, A.river.pMax, "river largest window");
-  j.same(m.lanes.length, Object.keys(A.river.lanes).length, "river lanes");
-  for (const l of m.lanes) {
-    const e = A.river.lanes[l.name];
-    if (!e) { j.say(`river: an unexpected lane ${l.name}`); continue; }
-    j.same(l.n, e.n, `river ${l.name} windows`);
-    j.same(l.prem, e.prem, `river ${l.name} premium`);
-    for (const k of ["up", "down", "nx"]) j.near(l[k], e[k], `river ${l.name} ${k}`);
+const KIT = (win) => { win.FlowsUI = Object.freeze({ ...win.FlowsUI, marketKit: Object.freeze({ view() {}, pair: () => null, trace() {}, open: (t) => t, phone: () => false }) }); };
+function flow(patches) {
+  const j = judge(), { UI } = bootLux([], { files: ["flows-lux-table.js", "flows-market-model.js", KIT, "flows-market-flow.js"], more: patches }), own = UI.marketFlow.windowsOf({ alerts: { ...alertsIn(), status: "ok" } });
+  const secOf = new Map(A.universe.t.map((t, i) => [t, A.universe.sec[i] === null ? null : A.universe.sectors[A.universe.sec[i]]])), lanes = new Map();
+  j.same(own.total, A.river.total, "flow total");
+  j.same(own.rows[0].prem, A.river.pMax, "flow largest window");
+  for (const w of own.rows) {
+    const name = ["SPY", "QQQ", "IWM", "DIA"].includes(w.t) ? "Index funds" : secOf.get(w.t) || "No sector", l = lanes.get(name) || { n: 0, prem: 0, up: 0, down: 0, nx: 0 };
+    l.n += 1; l.prem += w.prem; l.up += w.up; l.down += w.down; l.nx += w.none;
+    lanes.set(name, l);
   }
-  m.windows.forEach((w, i) => j.same(w.side, A.river.sides[i], `river window ${i} side`));
-  for (let i = 1; i < m.lanes.length; i++) if (m.lanes[i].prem > m.lanes[i - 1].prem) j.say("river: the lanes are not ordered by premium");
+  j.same(lanes.size, Object.keys(A.river.lanes).length, "flow sectors");
+  for (const [name, e] of Object.entries(A.river.lanes)) for (const k of ["n", "prem", "up", "down", "nx"]) j.near(lanes.has(name) ? lanes.get(name)[k] : null, e[k], `flow ${name} ${k}`);
+  const M = FX.moves, days = UI.marketFlow.daysOf({ universe: universeOf(M.rows) }), at = new Map(days.rows.map((r) => [r.t, r.z]));
+  j.same(days.rows.length, M.expect.filter((e) => e.m !== null).length, "flow priced names");
+  M.rows.forEach((r, i) => j.near(at.has(r.t) ? at.get(r.t) : null, M.expect[i].m, `flow ${r.t} implied days`));
   return j.bad;
 }
 
@@ -101,67 +102,11 @@ function net(patches) {
   return j.bad;
 }
 
-function relations(patches) {
-  const j = judge();
-  const UI = bootModules(["flows-ui.js", "flows-relations.js"], patches).window.FlowsUI;
-  const m = UI.relations.model(JSON.parse(JSON.stringify(A.rows)));
-  const e = A.relations;
-  j.same(m.status, "ok", "relations status");
-  j.same(m.bins, e.bins, "relations bins");
-  j.same(m.windows, e.windows, "relations windows");
-  j.same(m.names.map((n) => n.t).join("|"), e.names.join("|"), "relations kept names");
-  for (const s of m.series || []) {
-    s.A.forEach((v, b) => j.near(v, e.A[s.t][b], `relations ${s.t} premium bin ${b}`));
-    s.L.forEach((v, b) => j.near(v, e.L[s.t][b], `relations ${s.t} lean bin ${b}`));
-  }
-  for (const layer of ["A", "L", "P"]) {
-    j.same(m.pairs[layer].length, Object.keys(e.pairs[layer]).length, `relations ${layer} pairs`);
-    for (const p of m.pairs[layer]) {
-      const w = e.pairs[layer][p.a + "|" + p.b] || e.pairs[layer][p.b + "|" + p.a];
-      if (!w) { j.say(`relations ${layer}: an unexpected pair ${p.a} ${p.b}`); continue; }
-      for (const k of ["r", "lo", "hi", "r1", "r2"]) j.near(p[k], w[k], `relations ${layer} ${p.a} ${p.b} ${k}`, 1e-8);
-      if (w.passed !== null) j.same(p.passed, w.passed, `relations ${layer} ${p.a} ${p.b} passed`);
-      if (w.stable !== null) j.same(p.stable, w.stable, `relations ${layer} ${p.a} ${p.b} stable`);
-      if (p.lo !== null && !(p.lo <= p.r && p.r <= p.hi)) j.say(`relations ${layer} ${p.a} ${p.b}: r outside its interval`);
-    }
-  }
-  return j.bad;
-}
-
 function universeOf(rows) {
   const col = (k) => rows.map((r) => r[k]);
   return { status: "ok", t: rows.map((r) => r.t), hz: 21, sessionDate: "2026-11-02", sec: rows.map(() => 0), sectors: ["Technology"],
     cols: { chg: col("chg"), iv30p: col("iv"), sig: col("sig"), f2: col("f2"), f3: col("f3") },
     units: { chg: ["fraction", 1e4], iv30p: ["vol", 1e3], sig: ["fraction", 1e5], f2: ["days per 252", 1], f3: ["days per 252", 1] } };
-}
-
-function skyline(patches) {
-  const j = judge();
-  const UI = bootModules(["flows-ui.js", "flows-skyline.js"], patches).window.FlowsUI;
-  const M = FX.moves;
-  const m = UI.skyline.model(universeOf(M.rows));
-  const byT = new Map(M.rows.map((r, i) => [r.t, M.expect[i]]));
-  const want = M.expect.filter((e) => e.m !== null && Math.abs(e.m) >= 2).length;
-  j.same(m.beyond, want, "skyline names at or beyond two IV-days");
-  j.same(m.n, M.expect.filter((e) => e.m !== null).length, "skyline priced names");
-  j.same(m.prisms.length, Math.min(40, want), "skyline prisms");
-  const cut = M.expect.filter((e) => e.m !== null && Math.abs(e.m) >= 2).map((e) => Math.abs(e.m)).sort((a, b) => b - a)[Math.min(40, want) - 1];
-  for (const p of m.prisms) {
-    const e = byT.get(p.t);
-    j.near(p.m, e.m, `skyline ${p.t} IV-days`);
-    j.same(p.dir, e.m > 0 ? 1 : -1, `skyline ${p.t} direction`);
-    if (p.h < cut - 1e-9) j.say(`skyline ${p.t}: a smaller move was drawn ahead of a larger one`);
-    if (e.edge) continue;
-    if (e.state === "tested") {
-      if (!p.often) { j.say(`skyline ${p.t}: no count where one is published`); continue; }
-      j.same(p.often.level, e.level, `skyline ${p.t} level`);
-      j.same(p.often.hits, e.hits, `skyline ${p.t} hits`);
-      j.same(p.often.floored, e.hits === 0 || 252 / e.hits > 250, `skyline ${p.t} floor`);
-      j.near(p.often.n, e.hits === 0 || 252 / e.hits > 250 ? 250 : 252 / e.hits, `skyline ${p.t} one in N`);
-      if (!p.often.text.endsWith("; " + e.text)) j.say(`skyline ${p.t}: sentence "${p.often.text}" against "${e.text}"`);
-    } else if (p.often) j.say(`skyline ${p.t}: a count where there is none (${e.state})`);
-  }
-  return j.bad;
 }
 
 function moves(patches) {
@@ -230,10 +175,8 @@ function glance(patches) {
 
 const BLOCKS = [
   ["the Floor's class sums, shares, lean and heights", floor],
-  ["the Session river's lane sums and each window's side", river],
+  ["the Flow view's windows by sector and its implied days", flow],
   ["the flow network's totals, lean range and conservation through every layer, hop, path and node", net],
-  ["Relations: bins, kept names, Pearson, Fisher interval, halves and the partial layer", relations],
-  ["the skyline's IV-days, level, count and sentence", skyline],
   ["the Moves field's typical days, IV-days, p, Benjamini-Hochberg and sentence", moves],
   ["the Move lab's sentence for all 253 counts and its counts on card closes", movelab],
   ["the glance chart's implied and realised ranges and the report step", glance],
@@ -242,9 +185,6 @@ for (const [name, run] of BLOCKS) eq(run({}).join("; "), "", `the page model equ
 
 ok(Object.values(A.floor.tiles).some((t) => t.ratio !== null && Math.abs(t.ratio) < 0.1 && (t.cat === "up" || t.cat === "down")) && Object.values(A.floor.tiles).some((t) => t.volN < t.n),
   "the floor cases hold a class that leans by under a tenth and is still named by its side, never Mixed, and windows with no contract count");
-ok(["up", "down", "nx"].every((s) => A.river.sides.includes(s)), "the river cases hold every side");
-ok(["A", "L", "P"].every((l) => Object.values(A.relations.pairs[l]).some((p) => p.passed === true) && Object.values(A.relations.pairs[l]).some((p) => p.passed === false)),
-  "each Relations layer holds a pair that passes and one that does not");
 ok(FX.moves.expect.some((e) => e.flag === true) && FX.moves.expect.some((e) => e.flag === false) && FX.moves.expect.some((e) => e.state === "below"),
   "the Moves cases hold a flagged name, a tested one that is not, and one below two typical days");
 ok(FX.glance.some((c) => c.eventP !== null) && FX.glance.some((c) => c.eventH !== null && c.eventP === null) && FX.glance.some((c) => c.eventH === null),
@@ -253,14 +193,10 @@ ok(FX.glance.some((c) => c.eventP !== null) && FX.glance.some((c) => c.eventH !=
 const PLANTS = [
   ["the Floor nets puts like calls", floor, { "flows-market-floor.js": [["down = r.cp === \"C\" ? sp.bid : r.cp === \"P\" ? sp.ask : 0, nx", "down = sp.bid, nx"]] }],
   ["the Floor's share is of the largest class", floor, { "flows-market-floor.js": [["t.share = total > 0 && t.n ? t.prem / total : null;", "t.share = total > 0 && t.n ? t.prem / Math.max(...list.map((x) => x.prem)) : null;"]] }],
-  ["the river gives a window to its majority side whatever the share", river, { "flows-ui.js": [["w(share) >= 65 ? \"ask\" : w(share) <= 35 ? \"bid\"", "w(share) > 50 ? \"ask\" : w(share) < 50 ? \"bid\""]] }],
+  ["the Flow view gives a window's whole premium to its larger side", flow, { "flows-market-flow.js": [["up = sp ? (r.cp === \"C\" ? sp.ask : sp.bid) : 0", "up = sp && (sp.ask >= sp.bid) === (r.cp === \"C\") ? r.prem : 0"]] }],
+  ["the Flow view divides a move by a year of 365 days", flow, { "flows-market-flow.js": [["YEAR = Math.sqrt(252)", "YEAR = Math.sqrt(365)"]] }],
   ["the network counts unsided premium as bullish", net, { "flows-net.js": [["push(cp === \"C\" ? \"ca\" : \"pa\", a);", "push(cp === \"C\" ? \"ca\" : \"pa\", a + Math.max(0, prem - a - b));"]] }],
   ["the network's bullish high bound forgets the unsided premium", net, { "flows-net.js": [["bullHi: (flagged - lean.bear) / flagged", "bullHi: lean.bull / flagged"]] }],
-  ["Relations uses the population interval width", relations, { "flows-relations.js": [["se = 1 / Math.sqrt(n - k - 3)", "se = 1 / Math.sqrt(n)"]] }],
-  ["Relations' partial layer keeps the pair in its own factor", relations, { "flows-relations.js": [["sum.map((v, b) => v - zs[i][b] - zs[j][b])", "sum.map((v) => v)"]] }],
-  ["Relations bins by five minutes", relations, { "flows-relations.js": [["binMin: 10", "binMin: 5"]] }],
-  ["the skyline divides by the current scale of 365 days", skyline, { "flows-skyline.js": [["const SQ = Math.sqrt(252);", "const SQ = Math.sqrt(365);"]] }],
-  ["the skyline reads the two-day count for a three-day move", skyline, { "flows-skyline.js": [["const hits = level === 3 ? r.f3 : r.f2;\n    if (!Number.isInteger(hits) || hits < 0 || hits > SESSIONS) return { why: \"scale\" };", "const hits = r.f2;\n    if (!Number.isInteger(hits) || hits < 0 || hits > SESSIONS) return { why: \"scale\" };"]] }],
   ["Moves forgets the add-one in p", moves, { "flows-moves.js": [["p: (hits + 1) / (SESSIONS + 1) };", "p: hits / SESSIONS };"]] }],
   ["Moves corrects over the tested names only", moves, { "flows-moves.js": [["items.forEach((it, i) => { if (it.p !== null) idx.push(i); });", "items.forEach((it, i) => { if (it.state === \"tested\") idx.push(i); });"]] }],
   ["the Move lab drops the floor", movelab, { "flows-ticker-movelab.js": [["if (hits === 0 || SESSIONS / hits > FLOOR_N) {", "if (hits === 0) {"]] }],

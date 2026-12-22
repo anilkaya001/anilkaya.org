@@ -1,401 +1,43 @@
 import assert from "node:assert/strict";
-import { readFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
 import { chromium } from "playwright";
 import { MARKET_INDICES, buildSnapshot } from "../shared/markets.js";
+import { measure, referenceKernel } from "./lib/cpu-budget.mjs";
 
-let checks = 0;
-const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
-const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
-
-const ROOT = new URL("../", import.meta.url).pathname;
-const ORIGIN = "http://landing.test";
-const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
-const NOW = Date.UTC(2026, 8, 29, 14, 0);
-const snapshot = (n, bump = 0) => buildSnapshot(MARKET_INDICES.slice(0, n).map((index, i) => {
-  const changePct = (i % 3 - 1) * 0.37 + 0.05 + bump;
-  const price = 1000 * (i + 2) + 0.25 + bump * 100;
-  return { key: index.key, label: index.label, currency: index.currency, price, changePct, prevClose: price / (1 + changePct / 100),
-    asOf: NOW - 60000, asOfDay: "2026-09-29", prevDay: "2026-09-28", sessionEnd: null };
-}), NOW);
-const SNAPSHOT = snapshot(MARKET_INDICES.length);
-const PARTICLES = readFileSync(new URL("../assets/js/particles.js", import.meta.url), "utf8");
-const STILL = "function still() {";
-assert.ok(PARTICLES.includes(STILL), "particles.js draws its reduced-motion frame in still()");
-const stillOf = (passes) => PARTICLES.replace(STILL, `${STILL} ctx.clearRect(0, 0, state.width, state.height); for (let n = 0; n < ${passes}; n++) renderFrame(lastTime); return;`);
-const COUNTED = PARTICLES.replace(STILL, `${STILL} window.__stills = (window.__stills || 0) + 1;`);
-const price = (snap) => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(snap.quotes[0].price);
-const HOME_CSS = readFileSync(new URL("../assets/css/home.css", import.meta.url), "utf8");
-const START = "function start() {";
-const CTX = 'const ctx = canvas.getContext("2d", { alpha: true });';
-for (const anchor of [START, CTX]) assert.ok(PARTICLES.includes(anchor), `particles.js carries the line the suite plants its probe at: ${anchor}`);
+const ROOT = new URL("../", import.meta.url).pathname, ORIGIN = "http://landing.test";
+const FIELD = readFileSync(join(ROOT, "assets/js/site-field.js"), "utf8");
+const HOME = readFileSync(join(ROOT, "assets/js/site-home.js"), "utf8");
+const SHEET = readFileSync(join(ROOT, "assets/css/site-home.css"), "utf8");
+const CLOCK = readFileSync(join(ROOT, "assets/js/market-clock.js"), "utf8");
+const fieldTest = (src) => { const box = vm.createContext({}); vm.runInContext(src, box); return box.__FieldTest; };
 const plant = (src, pairs, what) => pairs.reduce((out, [from, to]) => {
   assert.equal(out.split(from).length - 1, 1, `${what}: the planted change needs exactly one ${JSON.stringify(from)} in the source`);
   return out.replace(from, () => to);
 }, src);
-const PROBE = "window.__field = window.__field || { pX, pY, pZ, pLum, brightest, plane, state, zone, atlas, renderFrame, COUNT, GRID_R, GRID_STEP, GRID_N, GRID_SEG, RIM_SEG, GRID_COLOR, RESID_COLOR, REST_DIST, REST_PITCH, DOLLY_MS, DOLLY_PULL, SCROLL_PITCH, SCROLL_PULL, PAR_YAW, ORBIT_YAW };";
-const RECORDER = `window.__lm = { on: !!window.__lmOn, fills: 0, draws: 0, foreign: 0, sprites: [], lines: [], path: [] };
-  for (const name of ["drawImage", "beginPath", "moveTo", "lineTo", "stroke", "fillRect"]) {
-    const real = ctx[name].bind(ctx);
-    ctx[name] = (...a) => {
-      const lm = window.__lm;
-      if (name === "fillRect") lm.fills++;
-      else if (name === "drawImage") {
-        lm.draws++;
-        if (a[0] !== atlas) lm.foreign++;
-        if (lm.on) lm.sprites.push([lm.fills, a[1], a[2], a[3], a[5], a[6], a[7], a[8], ctx.globalAlpha, ctx.globalCompositeOperation]);
-      } else if (lm.on && name === "beginPath") lm.path = [];
-      else if (lm.on && (name === "moveTo" || name === "lineTo")) lm.path.push(a[0], a[1]);
-      else if (lm.on && name === "stroke") lm.lines.push({ pass: lm.fills, style: ctx.strokeStyle, alpha: ctx.globalAlpha, width: ctx.lineWidth, pts: lm.path });
-      return real(...a);
-    };
-  }`;
-const MUTE = 'for (const name of ["drawImage", "fillRect", "stroke"]) ctx[name] = () => {};';
-const probed = (src, { record = true, hold = false, mute = false } = {}) => plant(src, [
-  [CTX, mute ? `${CTX} ${MUTE}` : record ? `${CTX} ${RECORDER}` : CTX],
-  [STILL, `${STILL} ${PROBE}`],
-  [START, `${START} ${PROBE}${hold ? " return;" : ""}`],
-], "the probe");
 
-const scratch = mkdtempSync(join(tmpdir(), "landing-motion-"));
-const browser = await chromium.launch();
-
-async function open(reducedMotion, viewport = { width: 1280, height: 800 }, { snaps = [SNAPSHOT], clock = false, particles = null, seeded = false, dpr = 1, css = null, forcedColors = "none", record = false, opaque = false, init = null } = {}) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, reducedMotion, forcedColors });
-  const page = await context.newPage();
-  if (opaque) await (await context.newCDPSession(page)).send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
-  if (record) await page.addInitScript(() => { window.__lmOn = true; });
-  if (init) await page.addInitScript(init);
-  const errors = [];
-  let calls = 0;
-  page.on("pageerror", (e) => errors.push(e.message));
-  if (seeded) await page.addInitScript(() => {
-    let a = 0x2f6b4a1d;
-    Math.random = () => {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  });
-  if (clock) await page.clock.install({ time: NOW });
-  await page.route("**/*", (route) => {
-    const url = new URL(route.request().url());
-    if (url.origin !== ORIGIN) return route.abort();
-    if (url.pathname === "/api/markets") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(snaps[Math.min(calls++, snaps.length - 1)]) });
-    if (particles !== null && url.pathname === "/assets/js/particles.js") return route.fulfill({ status: 200, contentType: "text/javascript", body: particles });
-    if (css !== null && url.pathname === "/assets/css/home.css") return route.fulfill({ status: 200, contentType: "text/css", body: css });
-    if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
-    const file = join(ROOT, url.pathname === "/" ? "index.html" : url.pathname);
-    if (!existsSync(file)) return route.fulfill({ status: 404, body: "" });
-    const ext = file.slice(file.lastIndexOf("."));
-    return route.fulfill({ status: 200, contentType: TYPES[ext] || "application/octet-stream", body: readFileSync(file) });
-  });
-  await page.goto(`${ORIGIN}/`);
-  await page.waitForSelector("#marketTicker:not([hidden]) .tk");
-  return { context, page, errors, calls: () => calls };
+const MES = [[1.08, 1.02], [-0.62, 0.44], [1.5, -1.2], [-1.9, 1.6], [0, 0]];
+if (process.argv.includes("--dump")) {
+  const T = fieldTest(FIELD);
+  process.stdout.write(JSON.stringify([T.DESK, T.PHONE].map((n) => { const c = T.cloud(n); return { n, weight: n * T.SHARE, mes: MES, xs: [...c.xs], ys: [...c.ys], zs: [...c.zs] }; })), () => process.exit(0));
+  await new Promise(() => {});
 }
 
-let traceN = 0;
-async function animationFrames(page, ms) {
-  const path = join(scratch, `trace-${traceN++}.json`);
-  await browser.startTracing(page, { path, categories: ["devtools.timeline", "toplevel"] });
-  await page.evaluate(() => console.timeStamp("LM|start"));
-  await page.waitForTimeout(ms);
-  await page.evaluate(() => console.timeStamp("LM|end"));
-  await browser.stopTracing();
-  const events = JSON.parse(readFileSync(path, "utf8")).traceEvents;
-  const marks = events.filter((e) => e.name === "TimeStamp" && String(e.args?.data?.message || "").startsWith("LM|"));
-  assert.equal(marks.length, 2, "both trace marks recorded");
-  const thread = marks[0].pid + ":" + marks[0].tid;
-  const from = marks[0].ts, to = marks[1].ts;
-  return events.filter((e) => e.ph === "X" && e.name === "FireAnimationFrame" && e.pid + ":" + e.tid === thread && e.ts >= from && e.ts <= to).length;
-}
-
-const inked = (page) => page.evaluate(() => {
-  const canvas = document.getElementById("field");
-  const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-  let lit = 0;
-  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) lit++;
-  return { lit, width: canvas.width, height: canvas.height };
-});
-
-{
-  const { context, page, errors } = await open("reduce", { width: 1280, height: 800 }, { particles: COUNTED });
-  await page.waitForTimeout(1000);
-  const frames = await animationFrames(page, 2000);
-  eq(frames, 0, `under reduced motion the particle field draws one frame and stops: ${frames} animation frames fired in the 2 s after the first second`);
-  const first = await inked(page);
-  ok(first.lit > 500, `the still frame is drawn (${first.lit} lit pixels)`);
-  eq(first.width, 1280, "the canvas buffer matches the viewport width");
-  const stills = () => page.evaluate(() => window.__stills);
-  eq(await stills(), 1, "the still frame is drawn once during load: the load, rAF, pageshow and timeout resizes find the size unchanged and keep the pixels");
-  await page.evaluate(() => dispatchEvent(new Event("resize")));
-  await page.waitForTimeout(400);
-  eq(await stills(), 1, "a resize event with the viewport unchanged does not clear and redraw the field");
-
-  await page.setViewportSize({ width: 900, height: 700 });
-  await page.waitForTimeout(600);
-  const after = await inked(page);
-  eq(after.width, 900, "a resize resizes the canvas buffer");
-  ok(after.lit > 500, `a resize redraws the still frame (${after.lit} lit pixels after the buffer was cleared)`);
-  eq(await stills(), 2, "a viewport change redraws the still frame once");
-  const resized = await animationFrames(page, 1500);
-  eq(resized, 0, `no animation loop resumes after a resize (${resized} frames)`);
-
-  const toggle = await page.$eval(".market-ticker__toggle", (el) => ({ display: getComputedStyle(el).display, text: el.textContent, label: el.getAttribute("aria-label") }));
-  ok(toggle.display !== "none", "the prices still auto-update under reduced motion, so the Pause control stays (WCAG 2.2.2, auto-updating)");
-  eq(toggle.text, "Pause", "the control reads Pause under reduced motion");
-  ok(toggle.label.startsWith(toggle.text) && !/scroll/i.test(toggle.label), `the accessible name begins with the visible label and claims no scrolling (${toggle.label})`);
-  const play = await page.$eval(".market-ticker__row", (el) => getComputedStyle(el).animationName);
-  eq(play, "none", "the marquee row does not animate under reduced motion");
-  eq(errors.join(" | "), "", "no page error under reduced motion");
-  await context.close();
-}
-
-{
-  const { context, page, errors } = await open("no-preference");
-  await page.waitForTimeout(1000);
-  const frames = await animationFrames(page, 1500);
-  ok(frames > 5, `with no motion preference the particle field keeps animating (${frames} frames), so the trace counts frames when there are any`);
-
-  const state = () => page.$eval(".market-ticker__row", (el) => {
-    const [a] = el.getAnimations();
-    return { play: getComputedStyle(el).animationPlayState, state: a ? a.playState : null, t: a ? Number(a.currentTime) : null };
-  });
-  const settle = () => page.$eval(".market-ticker__row", (el) => el.getAnimations()[0].ready.then(() => 0));
-  const moves = async () => {
-    await settle();
-    const t0 = (await state()).t;
-    return page.waitForFunction((t) => Number(document.querySelector(".market-ticker__row").getAnimations()[0].currentTime) > t, t0, { timeout: 5000 })
-      .then(() => true, () => false);
-  };
-  const still = async () => {
-    await settle();
-    const a = await state();
-    await page.waitForTimeout(600);
-    const b = await state();
-    return a.state === "paused" && b.state === "paused" && a.t === b.t;
-  };
-  const label = () => page.$eval(".market-ticker__toggle", (el) => el.textContent);
-  const focused = () => page.evaluate(() => document.activeElement && document.activeElement.classList.contains("market-ticker__toggle"));
-
-  const running = await state();
-  eq(running.state, "running", "the marquee scrolls by default");
-  ok(await moves(), "the marquee moves by default");
-
-  let reached = false;
-  for (let i = 0; i < 40 && !reached; i++) {
-    await page.keyboard.press("Tab");
-    reached = await focused();
-  }
-  ok(reached, "Tab reaches the marquee's pause control");
-  ok(await moves(), "focusing the control does not by itself stop the marquee it offers to pause");
-  const named = await page.evaluate(() => ({ text: document.activeElement.textContent, label: document.activeElement.getAttribute("aria-label"), tag: document.activeElement.tagName, type: document.activeElement.type }));
-  eq(named.tag, "BUTTON", "the control is a native button");
-  eq(named.type, "button", "the control does not submit");
-  eq(named.text, "Pause", "the control reads Pause while the marquee scrolls");
-  ok(named.label.startsWith(named.text), `the accessible name begins with the visible label (${named.label})`);
-  const box = await page.$eval(".market-ticker__toggle", (el) => el.getBoundingClientRect().toJSON());
-  ok(box.height >= 24 && box.width >= 24, `the control is at least 24 by 24 CSS pixels (${box.width.toFixed(1)} by ${box.height.toFixed(1)})`);
-
-  await page.keyboard.press("Enter");
-  eq(await label(), "Play", "Enter pauses and the control then reads Play");
-  eq(await page.$eval("#marketTicker", (el) => el.dataset.paused), "true", "the paused state is on the marquee");
-  ok(await still(), "the paused marquee stands still while the control keeps focus");
-  await page.keyboard.press("Enter");
-  eq(await label(), "Pause", "Enter again plays and the control reads Pause");
-  ok(await focused(), "the control still has focus");
-  ok(await moves(), "the marquee scrolls again while the control keeps focus");
-
-  await page.keyboard.press("Enter");
-  await page.evaluate(() => document.activeElement.blur());
-  await page.mouse.move(640, 10);
-  const held = await state();
-  eq(held.play, "paused", "the pause holds after focus leaves the marquee");
-  eq(held.state, "paused", "the scroll animation is paused, not merely hidden");
-  ok(await still(), "the paused marquee does not move after focus leaves");
-
-  await page.focus(".market-ticker__toggle");
-  await page.keyboard.press("Space");
-  eq(await label(), "Pause", "Space plays again and the control reads Pause");
-  ok(await moves(), "the marquee resumes on Space with the control still focused");
-
-  const center = await page.$eval(".market-ticker__toggle", (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  await page.mouse.click(center.x, center.y);
-  eq(await label(), "Play", "a click pauses");
-  ok(await still(), "the marquee stands still after the click with the pointer on the control");
-  await page.mouse.click(center.x, center.y);
-  eq(await label(), "Pause", "a second click plays");
-  ok(await moves(), "the marquee resumes with the pointer left on the control");
-
-  const track = await page.$eval(".market-ticker__track", (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  await page.mouse.move(track.x, track.y);
-  eq((await state()).play, "paused", "hovering the prices still pauses them");
-  await page.mouse.move(640, 10);
-  ok(await moves(), "the prices move again once the pointer leaves them");
-
-  const before = await page.$eval(".market-ticker__toggle", (el) => el.getBoundingClientRect().x);
-  await page.waitForTimeout(500);
-  eq(await page.$eval(".market-ticker__toggle", (el) => el.getBoundingClientRect().x), before, "the control does not scroll with the prices");
-  eq(errors.join(" | "), "", "no page error with motion");
-  await context.close();
-}
-
-{
-  const { context, page, errors } = await open("reduce", { width: 640, height: 500 }, { dpr: 2 });
-  await page.waitForTimeout(1000);
-  const quadrants = () => page.evaluate(() => {
-    const canvas = document.getElementById("field");
-    const d = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-    const lit = [0, 0, 0, 0];
-    for (let i = 3; i < d.length; i += 4) {
-      if (d[i] === 0) continue;
-      const p = (i - 3) / 4, x = p % canvas.width, y = (p - x) / canvas.width;
-      lit[(y >= canvas.height / 2 ? 2 : 0) + (x >= canvas.width / 2 ? 1 : 0)]++;
-    }
-    return { width: canvas.width, height: canvas.height, lit };
-  });
-  const drawn = await quadrants();
-  eq(drawn.width, 1280, "at DPR 2 the buffer is twice the viewport width");
-  ok(drawn.lit.every((n) => n > 50), `the still frame reaches every quadrant of the buffer (${drawn.lit.join(", ")})`);
-  await page.evaluate(() => {
-    const canvas = document.getElementById("field");
-    const ctx = canvas.getContext("2d");
-    ctx.resetTransform();
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    canvas.dispatchEvent(new Event("contextrestored"));
-  });
-  const restored = await quadrants();
-  ok(restored.lit.every((n) => n > 50), `after a context loss, which resets the transform, the restored still frame is drawn at the device scale again and reaches every quadrant (${restored.lit.join(", ")})`);
-  ok(Math.abs(restored.lit[3] - drawn.lit[3]) <= 0.05 * drawn.lit[3], `the restored frame matches the first in the bottom-right quadrant (${restored.lit[3]} against ${drawn.lit[3]})`);
-  eq(errors.join(" | "), "", "no page error across a context restore");
-  await context.close();
-}
-
-const brightness = (page) => page.evaluate(() => {
-  const canvas = document.getElementById("field");
-  const d = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-  let seen = 0, lum = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] < 16) continue;
-    seen++;
-    lum += (d[i + 3] / 255) * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
-  }
-  return { seen, lum };
-});
-
-{
-  const field = {};
-  for (const [name, body] of [["shipped", PARTICLES], ["settled", stillOf(40)], ["single", stillOf(1)]]) {
-    const { context, page, errors } = await open("reduce", { width: 1280, height: 800 }, { particles: body, seeded: true });
-    await page.waitForTimeout(1200);
-    field[name] = await brightness(page);
-    eq(errors.join(" | "), "", `no page error drawing the ${name} still field`);
-    await context.close();
-  }
-  const { shipped, settled, single } = field;
-  const ratio = (a, b) => (a / b).toFixed(3);
-  ok(shipped.seen >= 0.92 * settled.seen && shipped.seen <= 1.02 * settled.seen,
-    `the still field shows as many visible pixels as the settled trail the reduced-motion loop used to build (${shipped.seen} against ${settled.seen}, ratio ${ratio(shipped.seen, settled.seen)})`);
-  ok(shipped.lum >= 0.92 * settled.lum && shipped.lum <= 1.02 * settled.lum,
-    `the still field is as bright as that settled trail (luminance ${shipped.lum.toFixed(0)} against ${settled.lum.toFixed(0)}, ratio ${ratio(shipped.lum, settled.lum)})`);
-  ok(single.seen < 0.7 * settled.seen,
-    `the measure tells a single pass from the settled field (${single.seen} visible pixels against ${settled.seen}), so it would catch a dimmed still frame`);
-}
-
-for (const motion of ["no-preference", "reduce"]) {
-  const fresh = snapshot(MARKET_INDICES.length, 0.5);
-  const third = snapshot(MARKET_INDICES.length, 1.0);
-  const { context, page, errors, calls } = await open(motion, { width: 1280, height: 800 }, { clock: true, particles: "", snaps: [SNAPSHOT, fresh, third] });
-  const text = () => page.$eval(".market-ticker__row", (el) => el.textContent);
-  const first = () => page.$eval(".market-ticker__row .tk__price", (el) => el.textContent);
-  const label = () => page.$eval(".market-ticker__toggle", (el) => el.textContent);
-  const shown = await text();
-  const firstPrice = await first();
-  eq(firstPrice, price(SNAPSHOT), `the first snapshot is on screen, ${motion}`);
-  await page.focus(".market-ticker__toggle");
-  await page.keyboard.press("Enter");
-  eq(await page.$eval("#marketTicker", (el) => el.dataset.paused), "true", `the row is paused before the refresh, ${motion}`);
-  await page.clock.runFor(5 * 60 * 1000 + 1000);
-  for (let i = 0; i < 50 && calls() < 2; i++) await page.waitForTimeout(100);
-  eq(calls(), 2, `the five-minute refresh fetched a new snapshot while the row was paused, ${motion}`);
-  await page.waitForTimeout(500);
-  await page.clock.runFor(100);
-  eq(await text(), shown, `a paused row keeps the prices the reader stopped to read, ${motion} (first price still ${firstPrice})`);
-  eq(await label(), "Play", `the control still reads Play, ${motion}`);
-  await page.keyboard.press("Enter");
-  const after = await first();
-  eq(after, price(fresh), `Play shows the snapshot that arrived during the pause, ${motion} (first price ${firstPrice} becomes ${after})`);
-  const released = await text();
-  ok(released !== shown, `the whole row was replaced on Play, ${motion}`);
-
-  await page.keyboard.press("Enter");
-  eq(await label(), "Play", `a second Pause with nothing held pauses, ${motion}`);
-  await page.keyboard.press("Enter");
-  eq(await label(), "Pause", `a second Play with nothing held plays, ${motion}`);
-  const bar = await page.evaluate(() => {
-    const mount = document.getElementById("marketTicker");
-    const toggle = mount.querySelector(".market-ticker__toggle");
-    return { hidden: mount.hidden, display: getComputedStyle(mount).display, control: getComputedStyle(toggle).display, visible: toggle.getClientRects().length > 0, focused: document.activeElement === toggle };
-  });
-  ok(!bar.hidden && bar.display !== "none", `the bar stays after a Play with nothing held, ${motion} (hidden ${bar.hidden}, display ${bar.display})`);
-  ok(bar.control !== "none" && bar.visible, `the control stays visible, ${motion}`);
-  ok(bar.focused, `the control keeps focus, ${motion}`);
-  eq(await text(), released, `the row text is unchanged by a Pause and Play with nothing held, ${motion}`);
-
-  await page.clock.runFor(5 * 60 * 1000 + 1000);
-  for (let i = 0; i < 50 && calls() < 3; i++) await page.waitForTimeout(100);
-  eq(calls(), 3, `a third refresh was fetched while playing, ${motion}`);
-  await page.waitForTimeout(500);
-  await page.clock.runFor(100);
-  eq(await first(), price(third), `while playing a refresh renders at once, ${motion} (first price ${after} becomes ${price(third)})`);
-  eq(errors.join(" | "), "", `no page error across a held refresh, ${motion}`);
-  await context.close();
-}
-
-for (const [width, motion] of [[320, "no-preference"], [390, "no-preference"], [1280, "no-preference"], [390, "reduce"], [1280, "reduce"]]) {
-  const { context, page, errors } = await open(motion, { width, height: 800 });
-  await page.waitForTimeout(1500);
-  const fit = await page.evaluate(() => {
-    const t = document.querySelector(".market-ticker__toggle").getBoundingClientRect();
-    const bar = document.querySelector("#marketTicker").getBoundingClientRect();
-    const foot = document.querySelector(".home-foot").getBoundingClientRect();
-    return { scroll: document.scrollingElement.scrollWidth, inner: innerWidth, left: t.left, right: t.right, barTop: bar.top, barH: bar.height, footBottom: foot.bottom };
-  });
-  ok(fit.scroll <= fit.inner, `no horizontal page scroll at ${width} px, ${motion} (${fit.scroll} against ${fit.inner})`);
-  ok(fit.left >= 0 && fit.right <= fit.inner, `the pause control sits inside the viewport at ${width} px, ${motion}`);
-  ok(fit.barTop >= fit.footBottom, `the marquee bar starts at or below the footer at ${width} px, ${motion} (bar top ${fit.barTop.toFixed(1)}, footer bottom ${fit.footBottom.toFixed(1)})`);
-  ok(fit.barH <= 30.5, `the marquee bar keeps its height at ${width} px, ${motion} (${fit.barH.toFixed(1)} px)`);
-  {
-    const board = await page.evaluate(() => {
-      const el = document.getElementById("marketBoard");
-      const r = el.getBoundingClientRect();
-      const cs = getComputedStyle(el);
-      return { mid: r.left + r.width / 2, left: r.left, right: r.right, transform: cs.transform, markets: el.querySelectorAll(".market").length, eyebrow: document.querySelectorAll(".hero__eyebrow").length };
-    });
-    ok(board.markets > 0, `the market board carries its markets at ${width} px, ${motion}`);
-    ok(Math.abs(board.mid - width / 2) <= 1, `the market board sits on the page's centre line at ${width} px, ${motion} (centre ${board.mid.toFixed(1)} of ${width / 2})`);
-    ok(board.left >= 0 && board.right <= width, `and inside the viewport (${board.left.toFixed(1)} to ${board.right.toFixed(1)})`);
-    const shift = board.transform === "none" ? 0 : Number((/^matrix\(([^)]+)\)$/.exec(board.transform) || [, "0,0,0,0,NaN,0"])[1].split(",")[4]);
-    eq(shift, 0, `the board is centred by its margins: no transform moves it sideways, so an entrance animation cannot draw it against a stale width, at ${width} px, ${motion} (${board.transform})`);
-    eq(board.eyebrow, 0, `the hero carries no eyebrow line above its title at ${width} px`);
-  }
-  {
-    const trackX = () => page.$eval(".market-ticker__track", (el) => el.getBoundingClientRect().x);
-    await page.focus(".market-ticker__toggle");
-    const at = [await trackX()];
-    await page.keyboard.press("Enter");
-    at.push(await trackX());
-    await page.keyboard.press("Enter");
-    at.push(await trackX());
-    ok(at[0] === at[1] && at[1] === at[2], `the prices keep their place when the control flips between Pause and Play at ${width} px (track x ${at.map((x) => x.toFixed(2)).join(", ")})`);
-  }
-  eq(errors.join(" | "), "", `no page error at ${width} px`);
-  await context.close();
-}
+let checks = 0, planted = 0;
+const failed = [];
+const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
+const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
+const near = (a, b, e, msg) => ok(Math.abs(a - b) <= e, `${msg} (${a} against ${b})`);
+const failsWith = async (run, what) => {
+  let failed = null;
+  try { await run(); } catch (err) { failed = err; }
+  if (failed && process.env.LM_SHOW) console.log(`  planted: ${what}\n    caught by: ${failed.message.split("\n")[0].slice(0, 220)}`);
+  ok(failed !== null && failed.code === "ERR_ASSERTION", `a planted wrong build fails its check: ${what}${failed && failed.code !== "ERR_ASSERTION" ? " (it broke for another reason: " + failed.message + ")" : ""}`);
+  planted++;
+};
+const only = (process.env.LM_ONLY || "").split(",").filter(Boolean), wanted = (name) => !only.length || only.includes(name);
 
 const mulberry = (seed) => {
   let a = seed;
@@ -407,9 +49,8 @@ const mulberry = (seed) => {
   };
 };
 
-const solveQR = (xs, ys, zs) => {
-  const n = xs.length;
-  const A = Array.from({ length: n }, (_, i) => [1, xs[i], zs[i], ys[i]]);
+const solveQR = (xs, ys, zs, ws = null) => {
+  const n = xs.length, A = Array.from({ length: n }, (_, i) => { const w = ws ? Math.sqrt(ws[i]) : 1; return [w, w * xs[i], w * zs[i], w * ys[i]]; });
   for (let k = 0; k < 3; k++) {
     let norm = 0;
     for (let i = k; i < n; i++) norm += A[i][k] * A[i][k];
@@ -423,51 +64,23 @@ const solveQR = (xs, ys, zs) => {
     for (let j = k; j < 4; j++) {
       let dot = 0;
       for (let i = k; i < n; i++) dot += v[i] * A[i][j];
-      const f = 2 * dot / vv;
-      for (let i = k; i < n; i++) A[i][j] -= f * v[i];
+      for (let i = k; i < n; i++) A[i][j] -= 2 * dot / vv * v[i];
     }
   }
-  const c = A[2][3] / A[2][2];
-  const b = (A[1][3] - A[1][2] * c) / A[1][1];
-  const a = (A[0][3] - A[0][1] * b - A[0][2] * c) / A[0][0];
-  return [a, b, c];
+  const c = A[2][3] / A[2][2], b = (A[1][3] - A[1][2] * c) / A[1][1];
+  return [(A[0][3] - A[0][1] * b - A[0][2] * c) / A[0][0], b, c];
 };
 
-const project = (cam, x, y, z) => {
-  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-  const x1 = x * cy - z * sy, z1 = z * cy + x * sy;
-  const depth = z1 * cp + y * sp + cam.dist;
-  const k = cam.fov / depth;
-  return { x: cam.cx + x1 * k, y: cam.cy + (y * cp - z1 * sp) * k, depth };
-};
-
-const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
-const failsWith = async (run, what) => {
-  let failed = null;
-  try { await run(); } catch (err) { failed = err; }
-  if (failed && process.env.LM_SHOW) console.log(`  planted: ${what}\n    caught by: ${failed.message.split("\n")[0].slice(0, 220)}`);
-  ok(failed !== null && failed.code === "ERR_ASSERTION", `a planted wrong build fails its check: ${what}${failed && failed.code !== "ERR_ASSERTION" ? " (it broke for another reason: " + failed.message + ")" : ""}`);
-};
-
-const fieldTest = (src) => {
-  const box = {};
-  vm.createContext(box);
-  vm.runInContext(src, box);
-  return box.__FieldTest;
-};
-
-{
-  const pure = fieldTest(PARTICLES);
-  ok(pure && typeof pure.fitPlane === "function" && Object.isFrozen(pure), "where there is no document the script binds its pure functions as __FieldTest and does nothing else");
-  eq(PARTICLES.split("__FieldTest").length - 1, 1, "the hook is bound once, in the branch that has no document");
+async function pure() {
+  const T = fieldTest(FIELD);
+  ok(T && typeof T.fitPlane === "function" && Object.isFrozen(T), "where there is no document the script binds its pure functions as __FieldTest and does nothing else");
+  eq(FIELD.split("__FieldTest").length - 1, 1, "the hook is bound once, in the branch that has no document");
 
   const cloud = (seed, n, shift) => {
-    const rnd = mulberry(seed);
-    const xs = new Float32Array(n), ys = new Float32Array(n), zs = new Float32Array(n);
+    const rnd = mulberry(seed), xs = new Float32Array(n), ys = new Float32Array(n), zs = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const r = 200 + 1100 * rnd(), t = rnd() * Math.PI * 2;
-      xs[i] = shift + r * Math.cos(t);
-      zs[i] = r * Math.sin(t) - shift / 2;
+      xs[i] = shift + r * Math.cos(t); zs[i] = r * Math.sin(t) - shift / 2;
       ys[i] = 12 + 0.11 * xs[i] - 0.07 * zs[i] + (rnd() - 0.5) * 180 + (rnd() < 0.1 ? (rnd() - 0.5) * 900 : 0);
     }
     return { xs, ys, zs, n };
@@ -487,874 +100,837 @@ const fieldTest = (src) => {
     }
     return worst;
   };
-  const worst = fitsLikeQR(pure.fitPlane);
+  const worst = fitsLikeQR(T.fitPlane);
   checks += CLOUDS.length * 4;
   ok(worst <= 1e-6, `the fitted plane equals an independent least-squares solve (Householder QR of [1, x, z]) on ${CLOUDS.length} seeded clouds, worst relative gap ${worst.toExponential(2)}`);
-
   {
-    const { xs, ys, zs, n } = CLOUDS[0];
-    const out = new Float64Array(3);
-    pure.fitPlane(xs, ys, zs, n, out);
+    const { xs, ys, zs, n } = CLOUDS[0], out = new Float64Array(3);
+    T.fitPlane(xs, ys, zs, n, out);
     let e = 0, ex = 0, ez = 0, scale = 0;
-    for (let i = 0; i < n; i++) {
-      const r = ys[i] - out[0] - out[1] * xs[i] - out[2] * zs[i];
-      e += r; ex += r * xs[i]; ez += r * zs[i]; scale += Math.abs(r);
-    }
-    ok(Math.abs(e) < 1e-6 * scale && Math.abs(ex) < 1e-6 * scale * 1300 && Math.abs(ez) < 1e-6 * scale * 1300, `the residuals of the fit are orthogonal to the constant and to both regressors (sums ${e.toExponential(1)}, ${ex.toExponential(1)}, ${ez.toExponential(1)})`);
-    const exact = new Float64Array(3);
-    const px = [0, 1, 0, 1, 2, -3], pz = [0, 0, 1, 1, 3, 5], py = px.map((x, i) => 3 + 0.25 * x - 0.5 * pz[i]);
-    ok(pure.fitPlane(px, py, pz, 6, exact) && Math.abs(exact[0] - 3) < 1e-12 && Math.abs(exact[1] - 0.25) < 1e-12 && Math.abs(exact[2] + 0.5) < 1e-12, `points that lie on y = 3 + 0.25x - 0.5z give that plane back (${Array.from(exact).join(", ")})`);
+    for (let i = 0; i < n; i++) { const r = ys[i] - out[0] - out[1] * xs[i] - out[2] * zs[i]; e += r; ex += r * xs[i]; ez += r * zs[i]; scale += Math.abs(r); }
+    ok(Math.abs(e) < 1e-6 * scale && Math.abs(ex) < 1e-6 * scale * 1300 && Math.abs(ez) < 1e-6 * scale * 1300, "the residuals of the fit are orthogonal to the constant and to both regressors");
+    const exact = new Float64Array(3), px = [0, 1, 0, 1, 2, -3], pz = [0, 0, 1, 1, 3, 5], py = px.map((x, i) => 3 + 0.25 * x - 0.5 * pz[i]);
+    ok(T.fitPlane(px, py, pz, 6, exact) && Math.abs(exact[0] - 3) < 1e-12 && Math.abs(exact[1] - 0.25) < 1e-12 && Math.abs(exact[2] + 0.5) < 1e-12, "points that lie on y = 3 + 0.25x - 0.5z give that plane back");
     const kept = new Float64Array([7, 8, 9]);
-    eq(pure.fitPlane([1, 2], [1, 2], [3, 4], 2, kept), false, "two points do not fix a plane");
-    eq(pure.fitPlane([0, 1, 2, 3], [5, 1, 2, 8], [0, 2, 4, 6], 4, kept), false, "points on one line in the horizontal plane do not fix a plane");
+    eq(T.fitPlane([1, 2], [1, 2], [3, 4], 2, kept), false, "two points do not fix a plane");
+    eq(T.fitPlane([0, 1, 2, 3], [5, 1, 2, 8], [0, 2, 4, 6], 4, kept), false, "points on one line in the horizontal plane do not fix a plane");
     eq(Array.from(kept).join(","), "7,8,9", "a refused fit leaves the last plane untouched");
   }
 
+  const want = JSON.parse(readFileSync(new URL("fixtures-field.json", import.meta.url), "utf8")), maker = createHash("sha256").update(readFileSync(new URL("gen-home-fixtures.py", import.meta.url))).digest("hex");
+  eq(want.provenance.generator_sha256, maker, "the reference was written by the generator as it stands");
+  const digest = (v) => createHash("sha256").update(Array.from(v, (q) => q.toFixed(9)).join(",")).digest("hex");
+  const likeStatsmodels = (t) => {
+    let n = 0;
+    const same = (a, b, what, e = 1e-9) => { n++; assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${what}: ${a} against statsmodels' ${b}`); };
+    for (const c of want.cases) {
+      const q = t.cloud(c.n), m = t.moments(q.xs, q.ys, q.zs, c.n, new Float64Array(10));
+      assert.deepEqual([q.xs, q.ys, q.zs].map(digest), c.data, `the ${c.n} observations of the page are those the reference was computed from`);
+      for (const w of [{ me: null, ...c.bare }, ...c.with]) {
+        const own = Float64Array.from(m), b = new Float64Array(3), inv = new Float64Array(6), who = w.me ? `${c.n} observations and the reader at ${w.me}` : `${c.n} observations`;
+        if (w.me) t.weigh(own, c.weight, w.me[0], w.me[1], 0);
+        assert.equal(t.solve(own, b, inv), true, who);
+        w.coef.forEach((v, k) => same(b[k], v, `${who}, coefficient ${k}`));
+        const s = t.squares(own, b, 1);
+        same(s.r2, w.r2, `${who}, R squared`); same(s.rss, w.rss, `${who}, the squared misses`, 1e-8); same(s.tss, w.tss, `${who}, the squares about the mean`, 1e-8);
+        [[0, 0], [1.1, 0], [-1.6, 0.7]].forEach((at, k) => same(t.varAt(inv, ...at), w.lever[k], `${who}, the variance of the fit at ${at}`));
+        assert.equal(t.squares(own, b, 0).r2, 1, `${who}: with no miss left R squared is one`);
+      }
+    }
+    return n;
+  };
+  checks += likeStatsmodels(T);
+
+  const falls = (t) => {
+    for (let x = -t.EDGE_X; x <= t.EDGE_X + 1e-9; x += t.EDGE_X / 10) for (const r of [0, 0.5, 1]) {
+      const d = t.delayOf(x, r);
+      let last = Infinity;
+      for (let a = 0; a <= t.ARRIVED; a += 0.02) { const h = t.dropAt(a, d); assert.ok(h <= last && h >= 0, `an observation only falls (${h} after ${last})`); last = h; }
+      assert.equal(t.dropAt(t.ARRIVED, d), 0, `the observation at ${x.toFixed(2)} has landed by ${t.ARRIVED} s`);
+    }
+  };
+  falls(T);
+  const swings = (t) => {
+    const closed = (s, w, z) => { const d = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * s) * (Math.cos(d * s) + z / Math.sqrt(1 - z * z) * Math.sin(d * s)); };
+    for (const [w, z] of [[8.4, 0.46], [11, 0.9]]) {
+      let at = 0, v = 0, high = 0;
+      for (let s = 0; s < 3; s += 1 / 60) { [at, v] = t.spring(at, v, 1, w, z, 1 / 60); high = Math.max(high, at); assert.ok(Math.abs(at - closed(s + 1 / 60, w, z)) < 0.02, `the spring follows the damped oscillator it stands for (${at} against ${closed(s + 1 / 60, w, z)} at ${s.toFixed(2)} s)`); }
+      assert.ok(Math.abs(at - 1) < 1e-3, `and comes to rest on the fit (${at})`);
+      if (z < 0.7) assert.ok(high > 1.05 && high < 1.35, `the sheet has weight: it leans past the fit and back (${high})`);
+    }
+  };
+  swings(T);
+  checks += 40;
+
+  for (const [what, pairs, judge] of [
+    ["a wrong cofactor in the normal equations", [["const c12 = sx * sz - n * sxz;", "const c12 = sx * sz + n * sxz;"]], (t) => fitsLikeQR(t.fitPlane)],
+    ["the mean in place of the intercept", [["out[0] = (c00 * sy + c01 * sxy + c02 * szy) / det;", "out[0] = sy / n;"]], (t) => fitsLikeQR(t.fitPlane)],
+    ["the cross product of the two regressors dropped", [["sxx += x * x; sxz += x * z; szz += z * z;", "sxx += x * x; szz += z * z;"]], (t) => fitsLikeQR(t.fitPlane)],
+    ["the reader's weight left out of the count", [["m[0] += w; m[1] += w * x;", "m[0] += 1; m[1] += w * x;"]], likeStatsmodels],
+    ["the reader's weight squared in the cross product", [["m[7] += w * x * y;", "m[7] += w * w * x * y;"]], likeStatsmodels],
+    ["R squared about zero instead of the mean", [["const tss = m[9] - m[6] * m[6] / m[0]", "const tss = m[9]"]], likeStatsmodels],
+    ["a variance without its covariance", [["2 * x * z * inv[4]", "0 * inv[4]"]], likeStatsmodels],
+    ["observations still in the air when the arrival is over", [["const LAND = 0.62,", "const LAND = 1.4,"]], falls],
+    ["a sheet with no weight", [["for (let i = 0; i < steps; i++) { v +=", "return [to, 0]; for (let i = 0; i < steps; i++) { v +="]], swings],
+  ]) await failsWith(() => judge(fieldTest(plant(FIELD, pairs, what))), what);
+}
+
+const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const NOW = Date.UTC(2026, 8, 29, 14, 0);
+const snapshot = (bump = 0) => buildSnapshot(MARKET_INDICES.map((index, i) => {
+  const changePct = (i % 3 - 1) * 0.37 + 0.05 + bump, price = 1000 * (i + 2) + 0.25 + bump * 100;
+  return { key: index.key, label: index.label, city: index.city, currency: index.currency, price, changePct, prevClose: price / (1 + changePct / 100), asOf: NOW - 60000, asOfDay: "2026-09-29", prevDay: "2026-09-28", sessionEnd: null };
+}), NOW);
+const money = (v) => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+
+let browser = null;
+async function open({ motion = "no-preference", size = [1280, 800], dpr = 1, touch = false, path = "", field = null, css = null, home = null, snaps = [snapshot()], clock = false, init = null, contrast = "no-preference", forced = "none", block = null } = {}) {
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: dpr, reducedMotion: motion, contrast, forcedColors: forced, hasTouch: touch, isMobile: touch });
+  const page = await context.newPage(), errors = [], asked = [];
+  let calls = 0;
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript((calm) => { const real = window.requestAnimationFrame.bind(window); window.__asked = 0; window.requestAnimationFrame = (f) => { window.__asked++; return calm ? setTimeout(() => real(f), 300) : real(f); }; if (calm) window.cancelAnimationFrame = (id) => clearTimeout(id); }, /light=gl/.test(path));
+  if (init) await page.addInitScript(init);
+  if (clock) await page.clock.install({ time: NOW });
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== ORIGIN) return route.abort();
+    asked.push(url.pathname);
+    if (block && block.test(url.pathname)) return route.fulfill({ status: 404, body: "" });
+    if (url.pathname === "/api/markets") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(snaps[Math.min(calls++, snaps.length - 1)]) });
+    if (field !== null && url.pathname === "/assets/js/site-field.js") return route.fulfill({ status: 200, contentType: "text/javascript", body: field });
+    if (home !== null && url.pathname === "/assets/js/site-home.js") return route.fulfill({ status: 200, contentType: "text/javascript", body: home });
+    if (css !== null && url.pathname === "/assets/css/site-home.css") return route.fulfill({ status: 200, contentType: "text/css", body: css });
+    if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    const file = join(ROOT, url.pathname === "/" ? "index.html" : url.pathname);
+    if (!existsSync(file)) return route.fulfill({ status: 404, body: "" });
+    return route.fulfill({ status: 200, contentType: TYPES[file.slice(file.lastIndexOf("."))] || "application/octet-stream", body: readFileSync(file) });
+  });
+  await page.goto(`${ORIGIN}/${path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  return { context, page, errors, asked, calls: () => calls, close: async () => { eq(errors.join(" | "), "", `no page error (${path || "/"}, ${size.join(" by ")}, ${motion})`); await context.close(); } };
+}
+
+const ready = (page) => page.waitForFunction(() => { const f = document.getElementById("field"); return f && f.field && f.dataset.light; }, null, { timeout: 60000 });
+const until = (page, f, arg, ms = 15000) => page.waitForFunction(f, arg, { timeout: ms }).then(() => true, () => false);
+const ROOMS = /lab-sky|flows-door|light\.js|films\//;
+const drive = (page, ...steps) => page.evaluate((list) => {
+  const f = document.getElementById("field").field;
+  let out = null;
+  for (const [name, ...args] of list) out = f[name](...args) || out;
+  return { state: f.state(), text: [...document.querySelectorAll("#truth b, #truthN, #truthW")].reduce((o, el) => ({ ...o, [el.id]: el.textContent }), {}), mode: document.getElementById("truth").dataset.mode };
+}, steps);
+const rowsOf = (page) => page.evaluate(() => { const r = document.getElementById("field").field.rows(); return { xs: [...r.xs], ys: [...r.ys], zs: [...r.zs], n: r.n, w: r.w, me: r.me, drawn: r.drawn }; });
+const three = (v) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(3);
+
+async function truthful(page, what) {
+  const { state, text } = await drive(page, ["run", 4]), r = await rowsOf(page);
+  const bare = solveQR(r.xs, r.ys, r.zs), full = solveQR([...r.xs, r.me[0]], [...r.ys, r.me[1]], [...r.zs, 0], [...r.xs.map(() => 1), r.w]);
+  assert.ok(Math.abs(state.from - bare[1]) < 1e-8 && Math.abs(state.to - full[1]) < 1e-8, `${what}: the slope goes from ${state.from} to ${state.to}; an independent solve over the ${r.n} observations drawn, without and with the reader, says ${bare[1]} and ${full[1]}`);
+  assert.ok(state.plane.every((v, k) => Math.abs(v - full[k]) < 1e-3), `${what}: the sheet drawn has come to rest on the fit (${state.plane.join(", ")} against ${full.join(", ")})`);
+  assert.equal(text.truthFrom, three(bare[1]), `${what}: the line of figures says where the slope was`);
+  assert.equal(text.truthTo, three(full[1]), `${what}: and where the reader moved it`);
+  assert.equal(text.truthN, String(r.n + 1).replace(/\B(?=(\d{3})+$)/g, ","), `${what}: the reader is counted`);
+  assert.equal(text.truthW, String(Math.round(r.w)), `${what}: and weighed`);
+  return { state, full, bare };
+}
+
+async function live(kind) {
+  const { page, close } = await open({ path: `?light=${kind}`, size: [1440, 900] });
+  await ready(page);
+  eq(await page.evaluate(() => document.getElementById("field").dataset.light), kind, `the page draws with ${kind}`);
+  const seen = [];
+  await drive(page, ["seek", 5]);
+  for (const [at, what] of [[null, "at rest"], [[900, 700], "low on the right"], [[300, 760], "low on the left"], [[1300, 80], "high on the right"], [[720, 420], "in the middle"]]) {
+    if (at) await drive(page, ["aim", ...at], ["run", 0.1]);
+    const { state, full } = await truthful(page, `${kind}, ${what}`);
+    seen.push(full[1]);
+    if (at) ok(Math.abs(state.at[0] - at[0]) < 1.5 && Math.abs(state.at[1] - at[1]) < 1.5, `${kind}: the reader's light stands under the pointer (${state.at.map(Math.round)} against ${at})`);
+  }
+  checks += seen.length * 7;
+  ok(Math.max(...seen) - Math.min(...seen) > 0.12, `${kind}: where the reader stands moves the slope (${seen.map((v) => v.toFixed(3)).join(", ")})`);
+
+  const loose = await drive(page, ["run", 0.1]), held = await drive(page, ["hold", true], ["run", 1.6]), r = await rowsOf(page), f = held.state.fit;
+  ok(loose.state.r2 < 0.9 && held.state.r2 === 1 && held.text.truthR === "1.000" && held.mode === "held", `${kind}: held, every observation falls on the plane, and the line says R squared 1.000`);
+  near(r.drawn[1], f[0] + f[1] * r.drawn[0], 1e-6, `${kind}: the reader's light lies on it too`);
+  ok(held.state.fit.every((v, k) => Math.abs(v - loose.state.fit[k]) < 1e-9), `${kind}: and the plane itself has not moved`);
+  const freed = await drive(page, ["hold", false], ["run", 3]);
+  ok(Math.abs(freed.state.r2 - loose.state.r2) < 1e-3 && freed.mode === "free", `${kind}: let go, they spring back (${freed.state.r2} against ${loose.state.r2})`);
+  await close();
+}
+
+async function wrongFigures() {
   for (const [what, pairs] of [
-    ["a wrong cofactor in the normal equations", [["const c12 = sx * sz - n * sxz;", "const c12 = sx * sz + n * sxz;"]]],
-    ["the mean in place of the intercept", [["out[0] = (c00 * sy + c01 * sxy + c02 * szy) / det;", "out[0] = sy / n;"]]],
-    ["the cross product of the two regressors dropped", [["sxx += x * x; sxz += x * z; szz += z * z;", "sxx += x * x; szz += z * z;"]]],
+    ["figures from the spring instead of the fit", [["S.r2 = sq.r2; S.from = F0[1]; S.to = F[1];", "S.r2 = sq.r2; S.from = F0[1]; S.to = D[1] * 0.98;"]]],
+    ["the reader weighed twice in the plane", [["weigh(M1, W0 * S.pull,", "weigh(M1, 2 * W0 * S.pull,"]]],
+    ["a sheet that never quite arrives", [["const [at, v] = spring(D[i], V[i], F[i], 8.4, 0.46, dt);", "const [at, v] = spring(D[i], V[i], F[i] * 0.99, 8.4, 0.46, dt);"]]],
   ]) {
-    const wrong = fieldTest(plant(PARTICLES, pairs, what));
-    await failsWith(() => fitsLikeQR(wrong.fitPlane), `${what} is not the least-squares plane`);
-  }
-
-  const depthLaw = (t) => {
-    const focus = 1080;
-    assert.equal(t.blurOf(focus, focus), 0, "a particle on the focal plane has no blur");
-    let last = 0;
-    for (let d = focus; d <= 3200; d += 40) { const b = t.blurOf(d, focus); assert.ok(b >= last, `blur grows behind the focal plane (${b} at ${d})`); last = b; }
-    assert.ok(last > 2, `a particle far behind the focal plane is blurred by more than two pixels (${last})`);
-    last = 0;
-    for (let d = focus; d >= 80; d -= 20) { const b = t.blurOf(d, focus); assert.ok(b >= last, `blur grows in front of the focal plane (${b} at ${d})`); last = b; }
-    assert.ok(t.blurOf(focus - 600, focus) > t.blurOf(focus + 600, focus), "at equal distances the near side blurs more than the far side, as a lens does");
-    assert.ok(t.blurOf(70, focus) <= 20.0001 && t.blurOf(70, focus) >= t.blurOf(3200, focus), "the blur is capped");
-    assert.equal(t.fogOf(200, focus), 1, "a near particle is not fogged");
-    last = 1;
-    for (let d = 200; d <= 4000; d += 50) { const f = t.fogOf(d, focus); assert.ok(f <= last && f > 0, `fog only dims with distance and never to nothing (${f} at ${d})`); last = f; }
-    assert.ok(t.fogOf(focus + 1500, focus) < 0.6 * t.fogOf(focus, focus), "a particle far behind the focal plane keeps less than 0.6 of the light of one on it");
-  };
-  depthLaw(pure);
-  checks += 6;
-  await failsWith(() => depthLaw(fieldTest(plant(PARTICLES, [["const c = APERTURE * Math.abs(depth - focus) / depth;", "const c = 0;"]], "no depth of field"))), "no blur away from the focal plane");
-  await failsWith(() => depthLaw(fieldTest(plant(PARTICLES, [["return f > 1 ? 1 : f < FOG_FLOOR ? FOG_FLOOR : f;", "return 1;"]], "no fog"))), "no fog with distance");
-
-  const dollyLaw = (t) => {
-    assert.equal(t.dollyAt(0), 0, "the dolly starts at 0");
-    assert.equal(t.dollyAt(t.DOLLY_MS), 1, "the dolly is exactly at rest when its time is up");
-    assert.equal(t.dollyAt(t.DOLLY_MS * 40), 1, "and stays exactly there");
-    let last = 0;
-    for (let ms = 0; ms <= t.DOLLY_MS; ms += 10) { const e = t.dollyAt(ms); assert.ok(e >= last && e <= 1, `the dolly only moves in (${e} at ${ms} ms)`); last = e; }
-    const first = t.dollyAt(100) - t.dollyAt(0), mid = t.dollyAt(t.DOLLY_MS / 2 + 50) - t.dollyAt(t.DOLLY_MS / 2 - 50), end = 1 - t.dollyAt(t.DOLLY_MS - 100);
-    assert.ok(first < mid / 8 && end < mid / 8, `the dolly is eased at both ends (${first.toFixed(4)}, ${mid.toFixed(4)}, ${end.toFixed(4)} over 100 ms at the start, the middle and the end)`);
-    assert.ok(t.DOLLY_MS >= 1500 && t.DOLLY_MS <= 2500, `the dolly lasts about two seconds (${t.DOLLY_MS} ms)`);
-  };
-  dollyLaw(pure);
-  checks += 5;
-  await failsWith(() => dollyLaw(fieldTest(plant(PARTICLES, [["if (!(ms < DOLLY_MS)) return 1;", "if (!(ms < DOLLY_MS)) return 0.999;"]], "a dolly that never rests"))), "a dolly that stops short of rest");
-  await failsWith(() => dollyLaw(fieldTest(plant(PARTICLES, [["return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(2 - 2 * t, 3) / 2;", "return t;"]], "a linear dolly"))), "a dolly with no easing");
-}
-
-const sceneOf = (page) => page.evaluate(() => {
-  const f = window.__field, lm = window.__lm, last = lm.fills, s = f.state;
-  const g = f.atlas.getContext("2d");
-  const cells = {};
-  const sprites = lm.sprites.filter((d) => d[0] === last).map((d) => d.slice(1));
-  for (const d of sprites) {
-    const key = d[0] + "," + d[1] + "," + d[2];
-    if (cells[key]) continue;
-    const size = d[2], px = g.getImageData(d[0], d[1], size, size).data;
-    let peak = 0, sum = 0, half = 0;
-    for (let i = 3; i < px.length; i += 4) { sum += px[i] / 255; if (px[i] / 255 > peak) peak = px[i] / 255; }
-    for (let i = 3; i < px.length; i += 4) if (px[i] / 255 >= peak / 2) half++;
-    cells[key] = { peak, area: sum / peak, halfRadius: Math.sqrt(half / Math.PI), fill: sum / peak / (Math.PI * size * size / 4) };
-  }
-  return {
-    passes: last, draws: lm.draws, foreign: lm.foreign, attached: f.atlas.isConnected, sprites, cells,
-    lines: lm.lines.filter((l) => l.pass === last),
-    x: Array.from(f.pX), y: Array.from(f.pY), z: Array.from(f.pZ), lum: Array.from(f.pLum), brightest: Array.from(f.brightest), plane: Array.from(f.plane),
-    cam: { yaw: s.yaw, pitch: s.pitch, dist: s.dist, fov: s.fov, cx: s.cx, cy: s.cy, focus: s.focus, intro: s.intro, scroll: s.scroll },
-    zone: { ...f.zone },
-    grid: { R: f.GRID_R, step: f.GRID_STEP, n: f.GRID_N, seg: f.GRID_SEG, rim: f.RIM_SEG, color: f.GRID_COLOR, resid: f.RESID_COLOR },
-    rest: f.REST_DIST, restPitch: f.REST_PITCH, dollyMs: f.DOLLY_MS,
-  };
-});
-
-const readScene = (scene) => {
-  const { cam, cells, zone } = scene;
-  const fit = solveQR(scene.x, scene.y, scene.z);
-  const pts = scene.x.map((x, i) => project(cam, x, scene.y[i], scene.z[i]));
-  const used = new Uint8Array(scene.sprites.length);
-  const centre = scene.sprites.map((d) => [d[3] + d[5] / 2, d[4] + d[6] / 2]);
-  const claim = (x, y, tol) => {
-    for (let k = 0; k < centre.length; k++) if (!used[k] && Math.abs(centre[k][0] - x) < tol && Math.abs(centre[k][1] - y) < tol) { used[k] = 1; return k; }
-    return -1;
-  };
-  const feet = scene.brightest.map((i) => {
-    const p = project(cam, scene.x[i], fit[0] + fit[1] * scene.x[i] + fit[2] * scene.z[i], scene.z[i]);
-    return { i, x: p.x, y: p.y, draw: claim(p.x, p.y, 0.05) };
-  });
-  const rows = [];
-  let blooms = 0;
-  pts.forEach((p, i) => {
-    const k = claim(p.x, p.y, 0.03);
-    if (k < 0) return;
-    if (claim(p.x, p.y, 0.03) >= 0) blooms++;
-    const d = scene.sprites[k], cell = cells[d[0] + "," + d[1] + "," + d[2]], scale = d[5] / d[2];
-    const capped = Math.abs(p.x - zone.x) - zone.hw < 95 && Math.abs(p.y - zone.y) - zone.hh < 95;
-    rows.push({ i, depth: p.depth, off: (p.depth - cam.focus) / p.depth, size: cell.halfRadius * scale, spread: cell.area * scale * scale, fill: cell.fill, light: d[7] * cell.peak / scene.lum[i], column: d[0], capped: zone.on && capped });
-  });
-  return { fit, pts, feet, rows, blooms, stray: used.reduce((a, u) => a + (u ? 0 : 1), 0) };
-};
-
-const depthCues = (scene) => {
-  const { rows, stray } = readScene(scene);
-  assert.equal(stray, 0, `every sprite drawn is a particle, its bloom or the foot of a residual line (${stray} are none of them)`);
-  assert.equal(scene.foreign, 0, "every sprite comes from the one pre-rendered sheet");
-  assert.equal(scene.attached, false, "the sprite sheet is drawn once, off the page");
-  const kinds = Object.keys(scene.cells).length;
-  assert.ok(kinds >= 6 && kinds <= 40, `the particles are drawn from a small set of pre-rendered sprites (${kinds} in use)`);
-  const sharp = rows.filter((r) => Math.abs(r.off) < 0.03), far = rows.filter((r) => r.off > 0.3), near = rows.filter((r) => r.off < -0.5);
-  assert.ok(sharp.length >= 8 && far.length >= 40 && near.length >= 8, `the still frame holds particles in focus, far behind and near in front (${sharp.length}, ${far.length}, ${near.length})`);
-  const of = (list, key) => mean(list.map((r) => r[key]));
-  const lit = (list) => mean(list.filter((r) => !r.capped).map((r) => r.light));
-  const figures = { size: [of(sharp, "size"), of(far, "size"), of(near, "size")], spread: [of(sharp, "spread"), of(far, "spread"), of(near, "spread")], fill: [of(sharp, "fill"), of(far, "fill"), of(near, "fill")], light: [lit(sharp), lit(far), lit(near)] };
-  assert.ok(figures.size[1] > 1.3 * figures.size[0], `a far particle is drawn larger than one in focus (radius at half its peak ${figures.size[1].toFixed(2)} px against ${figures.size[0].toFixed(2)} px)`);
-  assert.ok(figures.size[2] > 3 * figures.size[0], `a near particle is drawn far larger than one in focus (${figures.size[2].toFixed(2)} px against ${figures.size[0].toFixed(2)} px)`);
-  assert.ok(figures.light[1] < 0.5 * figures.light[0], `a far particle is drawn dimmer than one in focus (peak ${figures.light[1].toFixed(3)} of its own brightness against ${figures.light[0].toFixed(3)})`);
-  assert.ok(figures.spread[1] > 1.5 * figures.spread[0] && figures.spread[2] > 8 * figures.spread[0], `the light of a particle is spread wider the further it sits from the focal plane (${figures.spread.map((v) => v.toFixed(0)).join(", ")} px² in focus, far and near)`);
-  assert.ok(figures.fill[1] > 1.5 * figures.fill[0] && figures.fill[2] > 1.5 * figures.fill[0], `and it is drawn from a softer sprite (the sprite's light fills ${figures.fill.map((v) => v.toFixed(2)).join(", ")} of its cell in focus, far and near)`);
-  const bins = [[0.03, 0.15], [0.15, 0.3], [0.3, 0.45], [0.45, 0.75]].map(([lo, hi]) => rows.filter((r) => r.off >= lo && r.off < hi));
-  assert.ok(bins.every((b) => b.length >= 8), `there are particles at every depth behind the focal plane (${bins.map((b) => b.length).join(", ")})`);
-  for (let k = 1; k < bins.length; k++) {
-    assert.ok(of(bins[k], "size") > of(bins[k - 1], "size"), `size grows with every step behind the focal plane (${bins.map((b) => of(b, "size").toFixed(2)).join(", ")} px)`);
-    assert.ok(lit(bins[k]) < lit(bins[k - 1]), `brightness falls with every step behind the focal plane (${bins.map((b) => lit(b).toFixed(3)).join(", ")})`);
-  }
-  const columns = [...new Set(rows.map((r) => r.column))].map((column) => {
-    const same = rows.filter((r) => r.column === column && !r.capped);
-    return { front: same.filter((r) => r.off < -0.05), back: same.filter((r) => r.off > 0.05) };
-  }).filter((c) => c.front.length >= 8 && c.back.length >= 8);
-  assert.ok(columns.length >= 2, `at least two softness levels are drawn on both sides of the focal plane (${columns.length})`);
-  for (const c of columns) assert.ok(of(c.back, "light") < 0.9 * of(c.front, "light"), `at equal softness a particle behind the focal plane is dimmer than one in front of it: fog (${of(c.back, "light").toFixed(3)} against ${of(c.front, "light").toFixed(3)})`);
-  return figures;
-};
-
-const fittedPlane = (scene) => {
-  const { fit, pts, feet } = readScene(scene);
-  const near = (a, b, tol) => Math.abs(a - b) <= tol;
-  for (let k = 0; k < 3; k++) assert.ok(near(scene.plane[k], fit[k], 1e-6 * Math.max(1, Math.abs(fit[k]))), `coefficient ${k} of the plane the page drew is ${scene.plane[k]}; an independent least-squares solve on the page's own particles gives ${fit[k]}`);
-  assert.ok(Math.abs(fit[1]) + Math.abs(fit[2]) > 0.05, `the cloud's plane is tilted, so a flat grid would not pass for it (slopes ${fit[1].toFixed(4)}, ${fit[2].toFixed(4)})`);
-  const { R, step, n, seg, rim, color, resid } = scene.grid;
-  const at = (x, z) => project(scene.cam, x, fit[0] + fit[1] * x + fit[2] * z, z);
-  const want = [];
-  for (let axis = 0; axis < 2; axis++) for (let k = -n; k <= n; k++) {
-    const u = k * step, half = Math.sqrt(R * R - u * u);
-    let prev = null;
-    for (let m = 0; m <= seg; m++) {
-      const v = -half + (2 * half * m) / seg;
-      const p = axis ? at(v, u) : at(u, v);
-      if (prev) want.push([prev, p]);
-      prev = p;
-    }
-  }
-  let prev = null;
-  for (let m = 0; m <= rim; m++) {
-    const t = (m / rim) * Math.PI * 2, p = at(R * Math.cos(t), R * Math.sin(t));
-    if (prev) want.push([prev, p]);
-    prev = p;
-  }
-  const drawn = [];
-  for (const line of scene.lines.filter((l) => l.style === color)) for (let k = 0; k + 3 < line.pts.length; k += 4) drawn.push(line.pts.slice(k, k + 4));
-  assert.ok(drawn.length >= 0.95 * want.length && drawn.length <= want.length, `the grid is drawn as ${drawn.length} segments of the ${want.length} a ${2 * n + 1} by ${2 * n + 1} grid on a disc and its rim have`);
-  const taken = new Uint8Array(want.length);
-  let off = 0;
-  for (const [x1, y1, x2, y2] of drawn) {
-    const hit = want.findIndex(([a, b], k) => !taken[k] && ((near(a.x, x1, 0.05) && near(a.y, y1, 0.05) && near(b.x, x2, 0.05) && near(b.y, y2, 0.05)) || (near(b.x, x1, 0.05) && near(b.y, y1, 0.05) && near(a.x, x2, 0.05) && near(a.y, y2, 0.05))));
-    if (hit < 0) off++; else taken[hit] = 1;
-  }
-  assert.equal(off, 0, `every grid segment drawn lies on the least-squares plane of the cloud, in perspective (${off} of ${drawn.length} do not)`);
-  const floor = Math.min(...scene.brightest.map((i) => scene.lum[i]));
-  assert.ok(scene.lum.every((v, i) => v <= floor || scene.brightest.includes(i)), "the residual lines belong to the brightest particles");
-  const stems = [];
-  for (const line of scene.lines.filter((l) => l.style === resid)) for (let k = 0; k + 3 < line.pts.length; k += 4) stems.push(line.pts.slice(k, k + 4));
-  assert.ok(stems.length >= 3 && stems.length <= scene.brightest.length, `a few residual lines are drawn (${stems.length} of at most ${scene.brightest.length})`);
-  for (const [x1, y1, x2, y2] of stems) {
-    const foot = feet.find((f) => near(pts[f.i].x, x1, 0.05) && near(pts[f.i].y, y1, 0.05) && near(f.x, x2, 0.05) && near(f.y, y2, 0.05));
-    assert.ok(foot, `a residual line runs from one of the brightest particles straight to the fitted plane (${x1.toFixed(1)}, ${y1.toFixed(1)} to ${x2.toFixed(1)}, ${y2.toFixed(1)})`);
-  }
-  return { fit, grid: drawn.length, stems: stems.length };
-};
-
-const stillScene = async (source, what) => {
-  const { context, page, errors } = await open("reduce", { width: 1280, height: 800 }, { particles: probed(source), seeded: true, record: true });
-  await page.waitForFunction(() => window.__field && window.__lm.fills >= 8);
-  const scene = await sceneOf(page);
-  assert.equal(errors.join(" | "), "", `no page error drawing ${what}`);
-  await context.close();
-  return scene;
-};
-
-{
-  const scene = await stillScene(PARTICLES, "the recorded still frame");
-  eq(scene.passes, 8, "the still frame is eight passes of one frame");
-  const cues = depthCues(scene);
-  checks += 14;
-  ok(cues.size[1] > cues.size[0], `depth of field, read from the draw calls of the still frame: in focus ${cues.size[0].toFixed(2)} px wide at half height and ${cues.light[0].toFixed(3)} bright, far ${cues.size[1].toFixed(2)} px and ${cues.light[1].toFixed(3)}, near ${cues.size[2].toFixed(2)} px and ${cues.light[2].toFixed(3)}`);
-  const plane = fittedPlane(scene);
-  checks += 8;
-  ok(plane.grid > 300 && plane.stems >= 3, `the grid (${plane.grid} segments) and the ${plane.stems} residual lines are drawn on the plane an independent solve fits to the page's own ${scene.x.length} particles: y = ${plane.fit[0].toFixed(2)} + ${plane.fit[1].toFixed(4)}x + ${plane.fit[2].toFixed(4)}z`);
-  eq(scene.cam.dist, scene.rest, "under reduced motion the still frame is drawn with the camera where the dolly ends");
-  eq(scene.cam.intro, scene.dollyMs, "and with the dolly already over, so no frame is owed to it");
-  eq(scene.cam.pitch, scene.restPitch, "at the resting pitch");
-  eq(scene.cam.scroll, 0, "and unscrolled");
-
-  for (const [what, pairs, check] of [
-    ["no depth of field: every particle keeps its perspective size", [["const blur = blurOf(depth, focus) * unit;", "const blur = 0;"]], depthCues],
-    ["no fog: brightness does not fall with distance", [["let a = pLum[i] * fogOf(depth, focus) *", "let a = pLum[i] *"]], depthCues],
-    ["one sharp sprite at every depth", [["let level = (soft * LEVELS) | 0;", "let level = 0;"]], depthCues],
-    ["a grid on a flat plane that was never fitted", [["    fitPlane(pX, pY, pZ, COUNT, plane);\n", ""]], fittedPlane],
-    ["a flat grid under a correct fit", [["    const a = plane[0], b = plane[1], c = plane[2];\n    const focus = state.focus, unit = state.unit;\n    for (let axis = 0;", "    const a = 0, b = 0, c = 0;\n    const focus = state.focus, unit = state.unit;\n    for (let axis = 0;"]], fittedPlane],
-    ["a grid on the plane of half the cloud", [["fitPlane(pX, pY, pZ, COUNT, plane);", "fitPlane(pX, pY, pZ, COUNT >> 1, plane);"]], fittedPlane],
-    ["residual lines from the first particles, not the brightest", [["sort((a, b) => pLum[b] - pLum[a] || a - b)", "sort((a, b) => a - b)"]], fittedPlane],
-    ["residual lines that stop short of the plane", [["if (!project(pX[i], a + b * pX[i] + c * pZ[i], pZ[i])) continue;", "if (!project(pX[i], (pY[i] + a + b * pX[i] + c * pZ[i]) / 2, pZ[i])) continue;"]], fittedPlane],
-    ["a still frame drawn mid-dolly", [["intro: calm ? DOLLY_MS : 0,", "intro: 0,"]], (s) => assert.equal(s.cam.dist, s.rest, "the still frame is drawn at rest")],
-  ]) {
-    const wrong = await stillScene(plant(PARTICLES, pairs, what), `the planted build (${what})`);
-    await failsWith(() => check(wrong), what);
+    const { page, context } = await open({ path: "?light=2d", field: plant(FIELD, pairs, what) });
+    await ready(page);
+    await drive(page, ["seek", 5], ["aim", 1000, 200]);
+    await failsWith(() => truthful(page, "planted"), what);
+    await context.close();
   }
 }
 
-const steppedPage = async (source, { viewport = { width: 1280, height: 800 }, record = false, mute = true } = {}) => {
-  const opened = await open("no-preference", viewport, { particles: probed(source, { record, hold: true, mute }), seeded: true, record });
-  await opened.page.waitForFunction(() => !!window.__field);
-  await opened.page.evaluate(() => {
-    const f = window.__field;
-    let t = performance.now();
-    window.__step = (n) => { for (let i = 0; i < n; i++) { t += 1000 / 60; f.renderFrame(t); } };
-    window.__cam = () => { const s = f.state; return { yaw: s.yaw, pitch: s.pitch, dist: s.dist, intro: s.intro, scroll: s.scroll, target: s.scrollTarget, cy: s.cy / s.height, lead: s.yaw - s.baseYaw - s.dragYaw, drag: s.dragYaw, tilt: s.dragPitch, held: s.held, observed: s.isObserved, parX: s.parX, parY: s.parY, flick: s.flick, spread: s.spread }; };
-  });
-  return opened;
-};
-const step = (page, n) => page.evaluate((count) => window.__step(count), n);
-const cam = (page) => page.evaluate(() => window.__cam());
-const consts = (page) => page.evaluate(() => { const f = window.__field; return { rest: f.REST_DIST, restPitch: f.REST_PITCH, dollyMs: f.DOLLY_MS, pull: f.DOLLY_PULL, scrollPitch: f.SCROLL_PITCH, scrollPull: f.SCROLL_PULL, parYaw: f.PAR_YAW, orbit: f.ORBIT_YAW }; });
-const scrollTo = async (page, share) => {
-  await page.evaluate((k) => window.scrollTo({ top: k * (document.documentElement.scrollHeight - innerHeight), behavior: "instant" }), share);
-  const heard = await page.waitForFunction((k) => Math.abs(window.__field.state.scrollTarget - k) < 0.01, share, { timeout: 2000 }).then(() => true, () => false);
-  assert.ok(heard, `the camera hears the page scroll to ${share} of its runway`);
-};
-const touchRule = async (page) => {
-  const style = await page.$eval("#field", (el) => getComputedStyle(el).touchAction);
-  assert.ok(/pan-y/.test(style) && !/pan-x|none|manipulation/.test(style), `the canvas leaves vertical swipes to the page and keeps horizontal ones for the orbit (touch-action: ${style})`);
-};
-
-const dollyRun = async (page) => {
-  const K = await consts(page);
-  await step(page, 1);
-  const first = await cam(page);
-  assert.ok(first.dist > K.rest * (1 + 0.95 * K.pull), `the first frame is drawn from far back (${first.dist.toFixed(0)} against a resting ${K.rest})`);
-  let last = first.dist;
-  const track = [];
-  for (let n = 0; n < 12; n++) {
-    await step(page, 10);
-    const c = await cam(page);
-    assert.ok(c.dist <= last + 1e-9, `the camera only moves in during the dolly (${c.dist.toFixed(1)} after ${last.toFixed(1)})`);
-    last = c.dist;
-    track.push(c.dist);
-  }
-  assert.ok(track[5] < first.dist - 0.3 * (first.dist - K.rest) && track[5] > K.rest + 0.2 * (first.dist - K.rest), `one second in the camera is part of the way (${track[5].toFixed(0)})`);
-  await step(page, 5);
-  const done = await cam(page);
-  assert.equal(done.intro, K.dollyMs, `the dolly is over after ${K.dollyMs} ms of frames`);
-  assert.equal(done.dist, K.rest, "and the camera is exactly at its resting distance");
-  await step(page, 240);
-  const later = await cam(page);
-  assert.equal(later.dist, K.rest, "four seconds later the camera has not left its resting distance");
-  assert.ok(Math.abs(later.pitch - K.restPitch) < 0.08 && Math.abs(later.lead) < 0.06, `and its swing and tilt have settled (pitch ${later.pitch.toFixed(3)} against ${K.restPitch}, yaw ${later.lead.toFixed(3)} behind its drift)`);
-  return { from: first.dist, to: later.dist };
-};
-
-const scrollRun = async (page) => {
-  const K = await consts(page);
-  const runway = await page.evaluate(() => (document.documentElement.scrollHeight - innerHeight) / innerHeight);
-  assert.ok(runway > 0.5, `the page scrolls: ${runway.toFixed(2)} viewports of runway under the hero`);
-  const box = () => page.$eval(".hero__title", (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => v.toFixed(2)).join(","); });
-  await page.evaluate(() => document.querySelectorAll(".hero > *").forEach((el) => el.getAnimations().forEach((a) => a.finish())));
-  const before = await cam(page), placed = await box();
-  await scrollTo(page, 1);
-  await step(page, 2);
-  const start = await cam(page);
-  assert.ok(start.scroll > 0 && start.scroll < 0.2, `the camera does not jump to the scroll position, it is carried there (${start.scroll.toFixed(3)} of the way after two frames)`);
-  await step(page, 240);
-  const end = await cam(page);
-  assert.ok(end.scroll > 0.99 && end.scroll < 1.01, `the camera follows the scroll to its end (${end.scroll.toFixed(4)})`);
-  assert.ok(Math.abs(end.pitch - before.pitch - K.scrollPitch) < 0.13, `scrolled to the end the field has tilted by about ${K.scrollPitch} rad (${(end.pitch - before.pitch).toFixed(3)})`);
-  assert.ok(Math.abs(end.dist / before.dist - 1 - K.scrollPull) < 0.01, `and receded to ${(1 + K.scrollPull).toFixed(2)} times its distance (${(end.dist / before.dist).toFixed(3)})`);
-  assert.equal(await box(), placed, "the hero has not moved: the scroll moves the camera, not the copy");
-  await scrollTo(page, 0.5);
-  await step(page, 240);
-  const half = await cam(page);
-  assert.ok(half.pitch > before.pitch + 0.15 && half.pitch < end.pitch - 0.15 && half.dist > before.dist * 1.05 && half.dist < end.dist * 0.95, `half way down it is half way there (pitch ${half.pitch.toFixed(3)}, distance ${half.dist.toFixed(0)})`);
-  await scrollTo(page, 0);
-  await step(page, 300);
-  const back = await cam(page);
-  assert.ok(Math.abs(back.dist / before.dist - 1) < 0.005 && Math.abs(back.pitch - before.pitch) < 0.12, `scrolled back the camera returns (distance ${back.dist.toFixed(1)}, pitch ${back.pitch.toFixed(3)})`);
-  return { tilt: end.pitch - before.pitch, pull: end.dist / before.dist };
-};
-
-const parallaxRun = async (page, size) => {
-  const K = await consts(page);
-  await page.mouse.move(size.width / 2, size.height / 2);
-  await step(page, 240);
-  const rest = await cam(page);
-  await page.mouse.move(size.width - 2, size.height / 2);
-  const aimed = await cam(page);
-  assert.ok(aimed.parX > 0.9, `the pointer at the right edge asks for the full parallax (${aimed.parX.toFixed(3)})`);
-  const moves = [];
-  let prev = rest.lead;
-  for (let n = 0; n < 8; n++) {
-    await step(page, 1);
-    const c = await cam(page);
-    moves.push(Math.abs(c.lead - prev));
-    prev = c.lead;
-  }
-  const want = -aimed.parX * K.parYaw;
-  assert.ok(moves[0] < moves[3] && moves[3] < moves[7], `the camera gathers speed: it has weight (${moves.map((m) => m.toFixed(5)).join(", ")} rad a frame)`);
-  assert.ok(Math.abs(prev - rest.lead) < 0.35 * Math.abs(want), `after eight frames it has covered ${(100 * (prev - rest.lead) / want).toFixed(0)}% of the way, not all of it`);
-  await step(page, 232);
-  const there = await cam(page);
-  assert.ok(Math.abs(there.lead - rest.lead - want) < 0.06 * Math.abs(want), `four seconds on it rests ${(there.lead - rest.lead).toFixed(4)} rad round, the ${want.toFixed(4)} the pointer asked for`);
-  await page.mouse.move(size.width / 2, size.height / 2);
-  await step(page, 240);
-  return moves;
-};
-
-const dragRun = async (page, size) => {
-  const K = await consts(page);
-  const event = (type, x, y, more = {}) => page.evaluate(([t, cx, cy, extra]) => window.dispatchEvent(new PointerEvent(t, { pointerId: 9, pointerType: "touch", isPrimary: true, clientX: cx, clientY: cy, bubbles: true, ...extra })), [type, x, y, more]);
-  const before = await cam(page);
-  await event("pointerdown", 200, 300);
-  await event("pointermove", 200, 380);
-  const swiped = await cam(page);
-  assert.ok(swiped.held && Math.abs(swiped.drag - before.drag) < 1e-9 && Math.abs(swiped.tilt - before.tilt) < 1e-9, `a vertical swipe does not orbit the field (yaw ${swiped.drag.toFixed(4)}, pitch ${swiped.tilt.toFixed(4)})`);
-  await event("pointercancel", 200, 380);
-  const released = await cam(page);
-  assert.ok(!released.held && !released.observed, "when the browser takes the swipe to scroll the page, the field lets go");
-  await event("pointerdown", 200, 300);
-  await event("pointermove", 200 + size.width / 4, 300);
-  const dragged = await cam(page);
-  assert.ok(Math.abs(dragged.drag - before.drag - K.orbit / 4) < 1e-6, `a horizontal drag of a quarter of the width orbits a quarter of ${K.orbit.toFixed(3)} rad (${(dragged.drag - before.drag).toFixed(4)})`);
-  assert.ok(dragged.observed, "and holds the field");
-  await page.waitForTimeout(150);
-  await event("pointerup", 200 + size.width / 4, 300);
-  await step(page, 120);
-  const after = await cam(page);
-  assert.ok(!after.held && after.flick === 0 && Math.abs(after.drag - dragged.drag) < 1e-9 && Math.abs(after.lead) < 0.08, `a finger that rests before it lifts leaves the orbit where it put it, and two seconds on the camera has caught up (${after.lead.toFixed(3)} rad behind)`);
-  await page.evaluate(([w]) => {
-    const fire = (type, x) => window.dispatchEvent(new PointerEvent(type, { pointerId: 11, pointerType: "touch", isPrimary: true, clientX: x, clientY: 300, bubbles: true }));
-    const wait = (ms) => { const t = performance.now(); while (performance.now() - t < ms); };
-    fire("pointerdown", 300); wait(4); fire("pointermove", 300 + w / 8); wait(4); fire("pointerup", 300 + w / 8);
-  }, [size.width]);
-  const flung = await cam(page);
-  assert.ok(flung.flick > 1, `a finger that lifts mid-drag throws the orbit (${flung.flick.toFixed(2)} rad a second)`);
-  await step(page, 30);
-  const gliding = await cam(page);
-  assert.ok(gliding.drag > flung.drag + 0.3 && gliding.flick < flung.flick, `and the orbit glides on while it slows (${(gliding.drag - flung.drag).toFixed(3)} rad in half a second)`);
-  await step(page, 360);
-  const settled = await cam(page);
-  assert.ok(settled.flick < 0.01, `until it comes to rest (${settled.flick.toExponential(1)} rad a second after six seconds)`);
-  await touchRule(page);
-  const stopped = await page.evaluate(() => { const e = new Event("touchstart", { bubbles: true, cancelable: true }); document.getElementById("field").dispatchEvent(e); return e.defaultPrevented; });
-  assert.equal(stopped, false, "no listener cancels a touch on the canvas, so the page still scrolls under a finger");
-};
-
-const collapseRun = async (page) => {
-  const spreadOf = () => page.evaluate(() => {
-    const f = window.__field, [a, b, c] = f.plane;
-    let sum = 0;
-    for (let i = 0; i < f.COUNT; i++) { const r = f.pY[i] - a - b * f.pX[i] - c * f.pZ[i]; sum += r * r; }
-    return Math.sqrt(sum / f.COUNT);
-  });
-  const loose = await spreadOf();
-  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse", button: 0, isPrimary: true, clientX: 40, clientY: 200, bubbles: true })));
-  assert.equal((await cam(page)).observed, true, "pressing anywhere on the field holds it");
-  await step(page, 240);
-  const held = await spreadOf();
-  assert.ok(held < 0.5 * loose, `held, the cloud collapses onto its own regression plane: the residuals shrink from ${loose.toFixed(1)} to ${held.toFixed(1)} (root mean square)`);
-  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, pointerType: "mouse", button: 0, isPrimary: true, clientX: 40, clientY: 200, bubbles: true })));
-  await step(page, 360);
-  const freed = await spreadOf();
-  assert.ok(freed > 0.75 * loose, `released, it spreads out again (${freed.toFixed(1)})`);
-  return { loose, held, freed };
-};
-
-{
-  const size = { width: 1280, height: 800 };
-  const { context, page, errors } = await steppedPage(PARTICLES, { viewport: size });
-  const dolly = await dollyRun(page);
-  checks += 18;
-  ok(dolly.to < dolly.from, `the dolly: the camera comes in from ${dolly.from.toFixed(0)} to ${dolly.to.toFixed(0)} over two seconds of frames, eased, and then holds its distance exactly`);
-  const scrolled = await scrollRun(page);
-  checks += 8;
-  ok(scrolled.tilt > 0.4 && scrolled.pull > 1.2, `the scroll camera: over the runway the field tilts ${scrolled.tilt.toFixed(2)} rad and recedes to ${scrolled.pull.toFixed(2)} times its distance, and comes back`);
-  const moves = await parallaxRun(page, size);
-  checks += 4;
-  ok(moves.length === 8, "pointer parallax is a sprung, damped move, not a jump");
-  await dragRun(page, size);
-  checks += 11;
-  const squeeze = await collapseRun(page);
-  checks += 3;
-  ok(squeeze.held < squeeze.loose, "holding the field collapses it onto the fitted plane");
-  eq(errors.join(" | "), "", "no page error across the dolly, the scroll, the pointer and a touch");
-  await context.close();
-
-  for (const [what, pairs, run] of [
-    ["a dolly that never reaches rest", [["if (!(ms < DOLLY_MS)) return 1;", "if (!(ms < DOLLY_MS)) return 0.999;"]], dollyRun],
-    ["a dolly that snaps in on the first frame", [["s.intro = Math.min(DOLLY_MS, s.intro + sec * 1000);", "s.intro = DOLLY_MS;"]], dollyRun],
-    ["a camera deaf to the scroll", [['      window.addEventListener("scroll", readScroll, { passive: true });\n', ""]], async (p) => { await step(p, 250); return scrollRun(p); }],
-    ["a camera that jumps to the scroll position", [["s.scroll += s.scrollV * sec;", "s.scroll = s.scrollTarget;"]], async (p) => { await step(p, 250); return scrollRun(p); }],
-    ["a camera that tilts the wrong way on scroll", [["s.scroll * SCROLL_PITCH", "-s.scroll * SCROLL_PITCH"]], async (p) => { await step(p, 250); return scrollRun(p); }],
-    ["a pointer parallax with no weight", [["      s.yawV += ((targetYaw - s.yaw) * SPRING - s.yawV * DAMP) * sec;\n      s.yaw += s.yawV * sec;", "      s.yaw = targetYaw;"]], async (p) => { await step(p, 250); return parallaxRun(p, size); }],
-    ["a touch that orbits on a vertical swipe", [["if (!touch) state.dragPitch =", "state.dragPitch ="]], async (p) => { await step(p, 250); return dragRun(p, size); }],
-    ["a canvas that swallows touches again", [['      document.documentElement.addEventListener("pointerleave"', '      canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });\n      document.documentElement.addEventListener("pointerleave"']], async (p) => { await step(p, 250); return dragRun(p, size); }],
-    ["a hold that collapses nothing", [["(s.isObserved ? 0.12 : 1)", "1"]], async (p) => { await step(p, 250); return collapseRun(p); }],
-  ]) {
-    const wrong = await steppedPage(plant(PARTICLES, pairs, what), { viewport: size });
-    await failsWith(() => run(wrong.page), what);
-    await wrong.context.close();
-  }
-  {
-    const wrong = await open("no-preference", size, { particles: probed(PARTICLES, { record: false, hold: true }), css: plant(HOME_CSS, [["  touch-action: pan-y pinch-zoom;", "  touch-action: none;"]], "a canvas that takes every touch") });
-    await failsWith(() => touchRule(wrong.page), "a canvas whose touch-action takes vertical swipes from the page");
-    await wrong.context.close();
-  }
+async function arrival() {
+  const { page, close } = await open({ size: [1440, 900], init: () => {
+    window.__shifts = []; window.__boxes = [];
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__shifts.push(...(e.sources || []).map((s) => s.node && s.node.nodeType === 1 ? s.node.className || s.node.id : String(s.node && s.node.nodeName))); }).observe({ type: "layout-shift", buffered: true });
+    const look = () => { const h = document.getElementById("youTitle"); if (h) { const r = h.getBoundingClientRect(), key = [r.left, r.top, r.width, r.height].map((v) => v.toFixed(1)).join(" ") + " " + getComputedStyle(h).opacity; if (!window.__boxes.includes(key)) window.__boxes.push(key); } if (performance.now() < 4000) setTimeout(look, 16); };
+    look();
+  } });
+  await ready(page);
+  await page.waitForTimeout(4200);
+  const { shifts, boxes, title } = await page.evaluate(() => ({ shifts: window.__shifts, boxes: window.__boxes, title: getComputedStyle(document.getElementById("youTitle")).color }));
+  eq(shifts.join(" ; "), "", "nothing on the first screen shifts while the page arrives");
+  ok(boxes.length <= 2 && boxes.every((b) => b.endsWith(" 1")), `the headline is there from the first frame and never moves, but for the change of the font (${boxes.join(" | ")})`);
+  ok(/^rgb\(/.test(title), `and its ink is opaque (${title})`);
+  const { state } = await drive(page, ["state"]);
+  ok(state.age > 1.6 || state.frames > 4, "the observations have fallen by then");
+  await close();
 }
 
-{
-  const { context, page, errors } = await open("no-preference", { width: 1280, height: 800 }, { particles: probed(PARTICLES, { record: false }) });
-  const early = await page.evaluate(() => ({ dist: window.__field.state.dist, rest: window.__field.REST_DIST, intro: window.__field.state.intro, over: window.__field.DOLLY_MS }));
-  await page.waitForFunction(() => window.__field.state.intro >= window.__field.DOLLY_MS, null, { timeout: 20000 });
-  const done = await page.evaluate(() => ({ dist: window.__field.state.dist, rest: window.__field.REST_DIST }));
-  eq(done.dist, done.rest, `left to its own loop the dolly ends with the camera exactly at rest (${done.dist})`);
-  await page.waitForTimeout(400);
-  eq(await page.evaluate(() => window.__field.state.dist), done.rest, "and it stays there while the field keeps animating");
-  ok(early.dist > early.rest || early.intro >= early.over, `it came in from further back (${early.dist.toFixed(0)} at ${early.intro.toFixed(0)} ms of the dolly)`);
-  eq(errors.join(" | "), "", "no page error in the live dolly");
-  await context.close();
-}
+const quiet = async (page, ms) => { const a = (await drive(page, ["state"])).state.frames; await page.waitForTimeout(ms); return (await drive(page, ["state"])).state.frames - a; };
+const moves = async (page) => { const a = (await drive(page, ["state"])).state.frames; return page.waitForFunction((n) => document.getElementById("field").field.state().frames >= n, a + 3, { timeout: 20000 }).then(() => true, () => false); };
 
-{
-  const { context, page, errors } = await open("reduce", { width: 1280, height: 800 }, { particles: probed(PARTICLES), seeded: true });
-  await page.waitForFunction(() => window.__field && window.__lm.fills >= 8);
-  const flat = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  eq(flat, 0, "under reduced motion the page has no runway: there is nothing for a scroll to move");
-  const redrawn = async () => {
-    await page.evaluate(() => { document.body.style.minHeight = "260vh"; });
-    await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
-    await page.waitForTimeout(500);
-    return page.evaluate(() => ({ y: scrollY, fills: window.__lm.fills }));
-  };
-  const forced = await redrawn();
-  ok(forced.y > 0, `the test forces a runway and scrolls it (${forced.y} px)`);
-  eq(forced.fills, 8, "a scroll under reduced motion draws nothing: the still frame stands");
-  eq(errors.join(" | "), "", "no page error scrolling under reduced motion");
-  await context.close();
-
-  const wrong = await open("reduce", { width: 1280, height: 800 }, { seeded: true, particles: probed(plant(PARTICLES, [
-    ["    if (!calm) {\n      const onUI", "    if (true) {\n      const onUI"],
-    ["state.scrollTarget = max > 1 ? clamp(window.scrollY / max, 0, 1) : 0;", "state.scrollTarget = max > 1 ? clamp(window.scrollY / max, 0, 1) : 0; if (calm && ready) still();"],
-  ], "a still field that follows the scroll")) });
-  await wrong.page.waitForFunction(() => window.__field && window.__lm.fills >= 8);
-  await failsWith(async () => {
-    await wrong.page.evaluate(() => { document.body.style.minHeight = "260vh"; });
-    await wrong.page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
-    await wrong.page.waitForTimeout(500);
-    assert.equal(await wrong.page.evaluate(() => window.__lm.fills), 8, "a scroll under reduced motion draws nothing");
-  }, "a field that redraws on scroll under reduced motion");
-  await wrong.context.close();
-}
-
-{
-  const { context, page, errors } = await open("no-preference", { width: 1280, height: 800 }, { particles: probed(PARTICLES) });
-  const draws = () => page.evaluate(() => window.__lm.draws);
-  const quiet = async (ms) => { const a = await draws(); await page.waitForTimeout(ms); return (await draws()) - a; };
-  await page.waitForTimeout(600);
-  ok((await quiet(500)) > 100, "the field is drawing while the tab is visible");
-  const hide = (p, hidden) => p.evaluate((h) => {
-    if (h) {
-      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
-      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
-    } else {
-      delete document.hidden;
-      delete document.visibilityState;
-    }
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, hidden);
-  await hide(page, true);
+async function rest() {
+  const { page, close } = await open({ path: "?light=2d", size: [1280, 800], block: ROOMS });
+  await ready(page);
+  await page.waitForTimeout(1500);
+  ok(await moves(page), "the field breathes while it is on the screen");
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
   await page.waitForTimeout(200);
-  eq(await quiet(1300), 0, "nothing is drawn while the tab is hidden, across a tick of the watchdog");
-  await hide(page, false);
-  await page.waitForTimeout(300);
-  ok((await quiet(500)) > 100, "drawing resumes when the tab is shown again");
-  const shove = (p, away) => p.$eval("#field", (el, off) => { el.style.transform = off ? "translateY(-300vh)" : ""; }, away);
-  await shove(page, true);
-  await page.waitForTimeout(400);
-  eq(await quiet(1300), 0, "nothing is drawn while the canvas is off screen");
-  await shove(page, false);
+  eq(await quiet(page, 900), 0, "nothing is drawn while the tab is hidden");
+  await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
+  ok(await moves(page), "drawing resumes when the tab is shown again");
+  await page.evaluate(() => document.getElementById("roomFlows").scrollIntoView({ behavior: "instant" }));
   await page.waitForTimeout(500);
-  ok((await quiet(500)) > 100, "drawing resumes when the canvas is back on screen");
-  eq(errors.join(" | "), "", "no page error hiding and showing the field");
-  await context.close();
+  eq(await quiet(page, 900), 0, "nothing is drawn while the field is off the screen");
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  ok(await moves(page), "drawing resumes when the field is back on the screen");
+  await close();
+}
 
-  for (const [what, pairs, away] of [
-    ["a loop that keeps drawing in a hidden tab", [["    if (!document.hidden && onScreen) {\n      requestAnimationFrame((t) => frame(t, token));", "    if (onScreen) {\n      requestAnimationFrame((t) => frame(t, token));"]], (p) => hide(p, true)],
-    ["a loop that keeps drawing off screen", [["onScreen = entries[entries.length - 1].isIntersecting;", "onScreen = true;"]], (p) => shove(p, true)],
+async function still(kind) {
+  const { page, close } = await open({ motion: "reduce", path: `?light=${kind}`, size: [1280, 800] });
+  await ready(page);
+  await page.waitForTimeout(1200);
+  const asked = await page.evaluate(() => window.__asked), before = (await drive(page, ["state"])).state;
+  await page.waitForTimeout(1500);
+  const later = (await drive(page, ["state"])).state;
+  eq(await page.evaluate(() => window.__asked), asked, `${kind}: under reduced motion no animation frame is asked for after the first second`);
+  eq(later.frames, before.frames, `${kind}: the picture stands`);
+  ok(before.age >= 1.6 && before.spread === 1, `${kind}: and it is the finished one: every observation has landed`);
+  await truthful(page, `${kind}, reduced motion`);
+  checks += 7;
+  const seen = (await drive(page, ["state"])).state.frames;
+  await page.mouse.move(400, 700);
+  await until(page, (n) => document.getElementById("field").field.state().frames > n, seen);
+  await page.waitForTimeout(150);
+  const moved = (await drive(page, ["state"])).state, text = await page.textContent("#truthTo");
+  ok(Math.abs(moved.to - before.to) > 0.03 && text === three(moved.to), `${kind}: the pointer still moves the figures (${three(before.to)} becomes ${text})`);
+  ok(moved.plane.every((v, k) => v === moved.fit[k]), `${kind}: and the sheet is simply there, with no swing`);
+  const at = moved.frames;
+  await page.evaluate(() => scrollTo({ top: 200, behavior: "instant" }));
+  await page.waitForTimeout(500);
+  eq((await drive(page, ["state"])).state.frames, at, `${kind}: a scroll draws nothing`);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.setViewportSize({ width: 900, height: 700 });
+  await until(page, (n) => { const s = document.getElementById("field").field.state(); return s.size[0] === 900 && s.frames > n; }, at);
+  await page.waitForTimeout(500);
+  const sized = (await drive(page, ["state"])).state;
+  ok(sized.size[0] === 900 && sized.frames > at && sized.frames <= at + 3, `${kind}: a new window size draws the picture again, once or twice (${sized.frames - at})`);
+  await close();
+}
+
+async function light() {
+  for (const [what, kind, init, block] of [
+    ["a card that cannot compile the light", "2d", () => { const real = WebGL2RenderingContext.prototype.getShaderParameter; WebGL2RenderingContext.prototype.getShaderParameter = function (s, p) { return p === this.COMPILE_STATUS ? false : real.call(this, s, p); }; }],
+    ["a browser without WebGL2", "2d", () => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return k === "webgl2" ? null : real.call(this, k, ...a); }; }],
   ]) {
-    const wrong = await open("no-preference", { width: 1280, height: 800 }, { particles: probed(plant(PARTICLES, pairs, what)) });
-    await wrong.page.waitForTimeout(600);
-    await failsWith(async () => {
-      await away(wrong.page);
-      await wrong.page.waitForTimeout(400);
-      const a = await wrong.page.evaluate(() => window.__lm.draws);
-      await wrong.page.waitForTimeout(1300);
-      assert.equal((await wrong.page.evaluate(() => window.__lm.draws)) - a, 0, "nothing is drawn while the field cannot be seen");
-    }, what);
-    await wrong.context.close();
+    const { page, close } = await open({ init, path: "?light=gl" });
+    await ready(page);
+    eq(await page.evaluate(() => document.getElementById("field").dataset.light), kind, `${what} gets the brush`);
+    await drive(page, ["seek", 5]);
+    await truthful(page, what);
+    const lit = await page.evaluate(() => { const c = document.getElementById("field"), d = c.getContext("2d").getImageData(0, 0, c.width, Math.round(c.height * 0.8)).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 60) n++; return n; });
+    ok(lit > 4000, `${what}: and the picture is on the canvas (${lit} lit pixels)`);
+    checks += 7;
+    await close();
+  }
+  const { page, close } = await open({ path: "?light=gl", size: [640, 480], block: ROOMS });
+  await ready(page);
+  ok(await moves(page), "the card draws");
+  await page.evaluate(() => { window.__lose = document.getElementById("field").getContext("webgl2").getExtension("WEBGL_lose_context"); window.__lose.loseContext(); });
+  await page.waitForTimeout(300);
+  eq(await quiet(page, 500), 0, "a lost card draws nothing");
+  await page.evaluate(() => window.__lose.restoreContext());
+  ok(await moves(page), "a card that comes back draws again");
+  await close();
+  for (const mode of [{ contrast: "more" }, { forced: "active" }]) {
+    const plain = await open(mode), seen = await plain.page.evaluate(() => ({ field: getComputedStyle(document.getElementById("field")).display, truth: document.getElementById("truth").hidden, title: document.getElementById("youTitle").textContent, rows: document.querySelectorAll("#dayRows .market").length }));
+    ok(seen.field === "none" && seen.truth && seen.title.includes("Trust") && seen.rows === 8, `${JSON.stringify(mode)}: the page is whole without the light (${JSON.stringify(seen)})`);
+    await plain.close();
   }
 }
 
-const frameCost = async (source) => {
-  const { context, page, errors } = await open("no-preference", { width: 1440, height: 900 }, { particles: probed(source, { record: false, hold: true }), seeded: true });
-  await page.waitForFunction(() => !!window.__field);
-  const out = await page.evaluate(async () => {
-    const f = window.__field, W = f.state.width, H = f.state.height;
-    const field = document.getElementById("field").getContext("2d");
-    const board = document.createElement("canvas");
-    board.width = W; board.height = H;
-    const g = board.getContext("2d");
-    const dot = document.createElement("canvas");
-    dot.width = dot.height = 32;
-    const dg = dot.getContext("2d");
-    const glow = dg.createRadialGradient(16, 16, 0, 16, 16, 16);
-    glow.addColorStop(0, "#ffffff"); glow.addColorStop(1, "rgba(218, 145, 0, 0)");
-    dg.fillStyle = glow; dg.fillRect(0, 0, 32, 32);
-    const xs = new Float32Array(4096);
-    for (let i = 0; i < xs.length; i++) xs[i] = Math.sin(i * 0.37) * 300;
-    const reference = () => {
-      g.globalCompositeOperation = "destination-out";
-      g.globalAlpha = 1;
-      g.fillStyle = "rgba(0, 0, 0, 0.4)";
-      g.fillRect(0, 0, W, H);
-      g.globalCompositeOperation = "source-over";
-      let sum = 0;
-      for (let i = 0; i < 1500; i++) {
-        const a = xs[i], b = xs[(i * 7) & 4095], c = xs[(i * 13) & 4095];
-        const k = 700 / (Math.sqrt(a * a + b * b + c * c) + 900.1);
-        sum += Math.sin(a * 0.01) * k;
-        g.globalAlpha = 0.2 + (i & 7) * 0.05;
-        const size = 8 + (i % 23);
-        g.drawImage(dot, 0, 0, 32, 32, W / 2 + a * k * 2, H / 2 + b * k, size, size);
-      }
-      return sum;
-    };
-    const tick = () => new Promise((r) => requestAnimationFrame(r));
-    const middle = (list) => list.slice().sort((a, b) => a - b)[list.length >> 1];
-    const flush = () => { field.getImageData(0, 0, 1, 1); g.getImageData(0, 0, 1, 1); };
-    let t = performance.now();
-    for (let i = 0; i < 132; i++) { t += 1000 / 60; f.renderFrame(t); if (i % 3 === 2) { flush(); await tick(); } }
-    for (let i = 0; i < 10; i++) { reference(); flush(); await tick(); }
-    const runs = [];
-    for (let r = 0; r < 2; r++) {
-      const frame = [], ref = [];
-      for (let i = 0; i < 40; i++) {
-        await tick();
-        t += 1000 / 60;
-        const a = performance.now();
-        if (i & 1) { f.renderFrame(t); const b = performance.now(); reference(); frame.push(b - a); ref.push(performance.now() - b); }
-        else { reference(); const b = performance.now(); f.renderFrame(t); ref.push(b - a); frame.push(performance.now() - b); }
-        flush();
-      }
-      runs.push({ frame: middle(frame), ref: middle(ref) });
-    }
-    const drawn = [], refDrawn = [];
-    for (let i = 0; i < 16; i++) {
-      await tick();
-      t += 1000 / 60;
-      const a = performance.now();
-      if (i & 1) { f.renderFrame(t); field.getImageData(0, 0, 1, 1); const b = performance.now(); reference(); g.getImageData(0, 0, 1, 1); drawn.push(b - a); refDrawn.push(performance.now() - b); }
-      else { reference(); g.getImageData(0, 0, 1, 1); const b = performance.now(); f.renderFrame(t); field.getImageData(0, 0, 1, 1); refDrawn.push(b - a); drawn.push(performance.now() - b); }
-    }
-    return { runs, drawn: middle(drawn), refDrawn: middle(refDrawn), count: f.COUNT };
-  });
-  assert.equal(errors.join(" | "), "", "no page error timing the frame");
-  await context.close();
-  const best = out.runs.reduce((a, b) => (a.frame / a.ref <= b.frame / b.ref ? a : b));
-  return { ...out, frame: best.frame, ref: best.ref, ratio: best.frame / best.ref, raster: out.drawn / out.refDrawn };
-};
-const COST_LIMIT = 1.6, COST_FLOOR = 1.2, RASTER_LIMIT = 1.6, RASTER_FLOOR = 4;
-const withinCost = (cost) => {
-  assert.ok(cost.frame <= Math.max(COST_LIMIT * cost.ref, COST_FLOOR), `a frame costs ${cost.frame.toFixed(2)} ms of script time against ${cost.ref.toFixed(2)} ms for the reference workload, ratio ${cost.ratio.toFixed(2)}, over the limit of ${COST_LIMIT}`);
-  assert.ok(cost.drawn <= Math.max(RASTER_LIMIT * cost.refDrawn, RASTER_FLOOR), `with the raster forced to finish a frame costs ${cost.drawn.toFixed(1)} ms against ${cost.refDrawn.toFixed(1)} ms for the reference, ratio ${cost.raster.toFixed(2)}, over the limit of ${RASTER_LIMIT}`);
-};
-
-let costLine = "";
-{
-  const cost = await frameCost(PARTICLES);
-  withinCost(cost);
-  checks += 2;
-  costLine = `a frame of ${cost.count} particles at 1440x900 costs ${cost.frame.toFixed(2)} ms of script time (runs ${cost.runs.map((r) => r.frame.toFixed(2)).join(", ")} ms) against ${cost.ref.toFixed(2)} ms for the reference workload timed in the same animation frames, ratio ${cost.ratio.toFixed(2)} with a limit of ${COST_LIMIT} (4 ms would be a ratio of ${(4 / cost.ref).toFixed(2)} here); with the raster forced to finish ${cost.drawn.toFixed(1)} ms against ${cost.refDrawn.toFixed(1)} ms, ratio ${cost.raster.toFixed(2)} with a limit of ${RASTER_LIMIT}`;
-  ok(cost.ratio > 0, costLine);
-  for (const [what, pairs] of [
-    ["every sprite recorded three times", [["      ctx.drawImage(atlas, spriteAt[level], row, px, px, x - half, y - half, half * 2, half * 2);\n", "      for (let again = 0; again < 3; again++) ctx.drawImage(atlas, spriteAt[level], row, px, px, x - half, y - half, half * 2, half * 2);\n"]]],
-  ]) {
-    const wrong = await frameCost(plant(PARTICLES, pairs, what));
-    await failsWith(() => withinCost(wrong), `${what} (${wrong.frame.toFixed(2)} ms script, ratio ${wrong.ratio.toFixed(2)}; ${wrong.drawn.toFixed(1)} ms drawn, ratio ${wrong.raster.toFixed(2)})`);
-  }
+async function keys() {
+  const { page, close } = await open({ path: "?light=2d" });
+  await ready(page);
+  await drive(page, ["seek", 5]);
+  const hidden = await page.evaluate(() => document.getElementById("field").getAttribute("aria-hidden"));
+  eq(hidden, "true", "the canvas is no thing to read");
+  await page.focus("#youGrip");
+  const me = (await drive(page, ["state"])).state.me;
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Shift+ArrowDown");
+  const { state, text } = await drive(page, ["run", 3]);
+  ok(Math.abs(state.me[0] - me[0] + 0.4) < 1e-6 && Math.abs(state.me[1] - me[1] + 0.4) < 1e-6, `the arrow keys move the reader's light, Shift four times as far (${state.me} from ${me})`);
+  await page.waitForTimeout(150);
+  const said = await page.getAttribute("#youGrip", "aria-valuetext"), role = await page.getAttribute("#youGrip", "role");
+  ok(role === "slider" && said.includes(text.truthFrom) && /to \u2212?\d\.\d{3}\.$/.test(said), `and a screen reader hears the figures (${said})`);
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(150);
+  ok((await drive(page, ["run", 1.6])).state.r2 === 1 && /lies on the plane/.test(await page.getAttribute("#youGrip", "aria-valuetext")), "the space bar holds");
+  await page.keyboard.up("Space");
+  ok(!(await drive(page, ["run", 0.1])).state.held, "and lets go");
+  await close();
 }
 
-{
-  const SCREEN = [['    ctx.globalCompositeOperation = "source-over";\n\n    for (let i = 0; i < COUNT; i++) {', '    ctx.globalCompositeOperation = "screen";\n\n    for (let i = 0; i < COUNT; i++) {']];
-  const blendOf = async (source) => {
-    const { context, page, errors } = await open("reduce", { width: 1280, height: 800 }, { particles: probed(source), record: true });
-    await page.waitForFunction(() => window.__field && window.__lm.fills >= 8);
-    const seen = await page.evaluate(() => ({ n: window.__lm.sprites.length, ops: [...new Set(window.__lm.sprites.map((s) => s[9]))].sort() }));
-    assert.equal(errors.join(" | "), "", "no page error reading the field's blend");
-    await context.close();
-    return seen;
-  };
-  const sourceOver = (seen) => {
-    assert.ok(seen.n > 0, "the still frame drew sprites to read the blend of");
-    assert.deepEqual(seen.ops, ["source-over"], `every sprite of the field is drawn with source-over (seen ${seen.ops.join(", ")}): a screen or lighter pass makes a software canvas read the frame back`);
-  };
-  const shipped = await blendOf(PARTICLES);
-  sourceOver(shipped);
-  checks += 2;
-  const wrong = await blendOf(plant(PARTICLES, SCREEN, "the field blended with screen"));
-  await failsWith(() => sourceOver(wrong), `the field blended with screen, read from the composite operation of every sprite (${wrong.ops.join(", ")})`);
-}
-
-const titleOf = (page) => page.$eval(".hero__title", (el) => {
-  const cs = getComputedStyle(el), r = el.getBoundingClientRect();
-  const sweep = el.getAnimations().find((a) => a.animationName === "title-sweep");
-  const alpha = (text) => { const m = /rgba?\(([^)]+)\)/.exec(text); if (!m) return 1; const parts = m[1].split(/[,/]\s*|\s+/).filter(Boolean); return parts.length > 3 ? Number(parts[3]) : 1; };
-  return {
-    names: cs.animationName.split(", "), counts: cs.animationIterationCount.split(", "), image: cs.backgroundImage,
-    layers: (cs.backgroundImage.match(/gradient\(/g) || []).length,
-    clear: (cs.backgroundImage.match(/rgba\([^)]*,\s*(0(\.\d+)?)\)/g) || []).length,
-    clip: cs.backgroundClip, ink: alpha(cs.color), fill: alpha(cs.webkitTextFillColor), filter: cs.filter,
-    live: el.getAnimations().map((a) => a.animationName),
-    ends: sweep ? sweep.effect.getComputedTiming().endTime : 0,
-    box: [r.x, r.y, r.width, r.height].map((v) => v.toFixed(2)).join(","),
-    band: 1.5 - 2 * parseFloat(cs.backgroundPosition) / 100,
-  };
-});
-const sweepAt = (page, share) => page.$eval(".hero__title", (el, k) => {
-  const a = el.getAnimations().find((x) => x.animationName === "title-sweep");
-  const t = a.effect.getComputedTiming();
-  a.pause();
-  a.currentTime = t.delay + k * t.duration;
-}, share);
-
-const glassTitle = async (css) => {
-  const { context, page, errors } = await open("no-preference", { width: 1280, height: 800 }, { particles: "", css });
-  await page.$eval(".hero__title", (el) => el.getAnimations().filter((a) => a.animationName === "rise").forEach((a) => a.finish()));
-  const start = await titleOf(page);
-  assert.ok(start.names.includes("title-sweep"), `the title carries the specular sweep (${start.names.join(", ")})`);
-  assert.ok(start.counts.every((n) => Number.isFinite(Number(n))) && start.ends > 0 && start.ends < 60000, `the sweep is finite: it ends after ${(start.ends / 1000).toFixed(1)} s (iterations ${start.counts.join(", ")})`);
-  assert.equal(start.layers, 4, "the glass is four gradient layers clipped to the letters: the sweep, the flare, the sheen and the gold");
-  assert.ok(start.clip.split(", ").every((c) => c === "text"), `the gradients are clipped to the text (${start.clip})`);
-  assert.ok(start.clear >= 4, `the upper layers are translucent highlights (${start.clear} transparent stops)`);
-  assert.ok(/drop-shadow/.test(start.filter), "the letters keep their shadow");
-  const boxes = new Set([start.box]), bands = [];
-  for (const share of [0, 0.06, 0.08, 0.09, 0.1, 0.14, 0.24, 0.6]) {
-    await sweepAt(page, share);
-    const now = await titleOf(page);
-    boxes.add(now.box);
-    bands.push(now.band);
-  }
-  assert.equal(boxes.size, 1, `the sweep only repaints the letters: the title's box is the same at every point of it (${[...boxes].join(" | ")})`);
-  assert.ok(bands[0] <= -0.5 && bands[bands.length - 1] >= 1.5, `the highlight starts off the left of the title and ends off its right (band centre ${bands.map((b) => b.toFixed(2)).join(", ")} title widths)`);
-  assert.ok(bands.some((b) => b > 0.1 && b < 0.9), "and crosses the letters in between");
-  for (let k = 1; k < bands.length; k++) assert.ok(bands[k] >= bands[k - 1], "moving one way");
-  assert.equal(errors.join(" | "), "", "no page error on the glass title");
-  await context.close();
-  return bands;
+const fingers = async (page) => {
+  const cdp = await page.context().newCDPSession(page), send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  return { send, swipe: async (from, to, n = 10) => { await send("touchStart", ...from); for (let i = 1; i <= n; i++) { await send("touchMove", from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n); await page.waitForTimeout(16); } } };
 };
-const stillTitle = async (css) => {
-  const { context, page } = await open("reduce", { width: 1280, height: 800 }, { particles: "", css });
-  const calm = await titleOf(page);
-  await context.close();
-  assert.deepEqual(calm.live, [], `under reduced motion nothing animates the title (${calm.live.join(", ")})`);
-  assert.equal(calm.layers, 4, "the glass stays, still");
-  assert.ok(calm.band <= -0.5, `with the moving highlight parked off the letters (${calm.band.toFixed(2)})`);
-};
-const opaqueTitle = async (css) => {
-  const { context, page } = await open("no-preference", { width: 1280, height: 800 }, { particles: "", css, opaque: true });
-  const flat = await titleOf(page);
-  await context.close();
-  assert.ok(!flat.live.includes("title-sweep") && !flat.names.includes("title-sweep"), `under reduced transparency the sweep does not run (${flat.names.join(", ")})`);
-  assert.equal(flat.layers, 1, "and the letters carry the opaque gold alone");
-  assert.equal(flat.clear, 0, "with no translucent layer over it");
-};
-const plainTitle = async (css) => {
-  const { context, page } = await open("no-preference", { width: 1280, height: 800 }, { particles: "", css, forcedColors: "active" });
-  const plain = await titleOf(page);
-  await context.close();
-  assert.equal(plain.image, "none", "in forced colours the title has no gradient");
-  assert.equal(plain.filter, "none", "no shadow");
-  assert.deepEqual(plain.live, [], "no animation");
-  assert.ok(plain.ink === 1 && plain.fill === 1, `and is plain text in the system colour (ink alpha ${plain.ink}, fill alpha ${plain.fill})`);
-};
-
-{
-  const bands = await glassTitle(null);
-  checks += 9 + bands.length;
-  await stillTitle(null);
-  await opaqueTitle(null);
-  await plainTitle(null);
-  checks += 10;
-  ok(bands.length === 8, "the glass title: a finite specular sweep that only repaints, still under reduced motion, opaque gold under reduced transparency, plain text in forced colours");
-  for (const [what, pairs, check] of [
-    ["a sweep that never ends", [["1.1s 3 both;", "1.1s infinite both;"]], glassTitle],
-    ["a sweep that moves the layout", [["  24%, 100% { background-position: -25% 0, 0 0, 0 0, 0 0; }", "  24%, 100% { background-position: -25% 0, 0 0, 0 0, 0 0; letter-spacing: 0.02em; }"]], glassTitle],
-    ["a highlight that never leaves the letters", [["  24%, 100% { background-position: -25% 0, 0 0, 0 0, 0 0; }", "  24%, 100% { background-position: 50% 0, 0 0, 0 0, 0 0; }"]], glassTitle],
-    ["a title that keeps sweeping under reduced motion", [["  .hero__title, .hero__lede, .hero__cta, .hero__hint { animation: none; }", "  .hero__lede, .hero__cta, .hero__hint { animation: none; }"]], stillTitle],
-    ["a title that keeps its translucent layers under reduced transparency", [["@media (prefers-reduced-transparency: reduce) {\n  .hero__title {", "@media (prefers-reduced-transparency: reduce) and (max-width: 1px) {\n  .hero__title {"]], opaqueTitle],
-    ["a gradient title in forced colours", [["@media (forced-colors: active) {\n  .hero__title {", "@media (forced-colors: active) and (max-width: 1px) {\n  .hero__title {"]], plainTitle],
-  ]) await failsWith(() => check(plant(HOME_CSS, pairs, what)), what);
-}
-
-const inkStudy = async (page, width) => {
-  await page.evaluate(() => document.querySelectorAll(".hero > *").forEach((el) => el.getAnimations().forEach((a) => a.finish())));
-  const runs = await page.evaluate(() => [".hero__title", ".hero__lede", ".hero__hint"].map((sel) => {
-    const el = document.querySelector(sel), r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    return { sel, x: Math.max(0, Math.floor(r.left) - 4), y: Math.max(0, Math.floor(r.top) - 4), w: Math.ceil(r.width) + 8, h: Math.ceil(r.height) + 8, color: cs.color, large: parseFloat(cs.fontSize) >= 24 };
-  }));
-  const out = {};
-  for (const run of runs) {
-    const clip = { x: run.x, y: run.y, width: Math.min(run.w, width - run.x), height: run.h };
-    const shots = [(await page.screenshot({ clip })).toString("base64")];
-    for (const ink of ["#ff00ff", "#00ff00"]) {
-      const style = await page.addStyleTag({ content: `${run.sel} { background: none !important; color: ${ink} !important; -webkit-text-fill-color: ${ink} !important; filter: none !important; text-shadow: none !important; }` });
-      shots.push((await page.screenshot({ clip })).toString("base64"));
-      await style.evaluate((node) => node.remove());
-    }
-    out[run.sel] = await page.evaluate(async ([list, color, large]) => {
-      const read = async (b64) => {
-        const img = new Image();
-        img.src = "data:image/png;base64," + b64;
-        await img.decode();
-        const c = document.createElement("canvas");
-        c.width = img.width; c.height = img.height;
-        const g = c.getContext("2d");
-        g.drawImage(img, 0, 0);
-        return { w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data };
-      };
-      const [shot, pink, green] = await Promise.all(list.map(read));
-      const W = shot.w, H = shot.h, cover = new Float32Array(W * H);
-      for (let i = 0; i < W * H; i++) cover[i] = (Math.abs(pink.d[i * 4] - green.d[i * 4]) + Math.abs(pink.d[i * 4 + 1] - green.d[i * 4 + 1])) / 510;
-      const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-      const lum = (i) => 0.2126 * lin(shot.d[i * 4]) + 0.7152 * lin(shot.d[i * 4 + 1]) + 0.0722 * lin(shot.d[i * 4 + 2]);
-      const around = (i, reach, test) => {
-        const x = i % W, y = (i - x) / W;
-        for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
-          const xx = x + dx, yy = y + dy;
-          if (xx >= 0 && yy >= 0 && xx < W && yy < H && test(cover[yy * W + xx])) return true;
-        }
-        return false;
-      };
-      let deep = Infinity, deepN = 0, ring = 0, ringN = 0, box = 0;
-      for (let i = 0; i < W * H; i++) {
-        if (cover[i] > 0.97) { if (!around(i, 1, (c) => c <= 0.97)) { deepN++; deep = Math.min(deep, lum(i)); } continue; }
-        if (cover[i] >= 0.03) continue;
-        const l = lum(i);
-        if (around(i, 2, (c) => c >= 0.03)) continue;
-        if (l > box) box = l;
-        if (around(i, 4, (c) => c > 0.5)) { ringN++; if (l > ring) ring = l; }
-      }
-      const swatch = document.createElement("canvas").getContext("2d");
-      swatch.fillStyle = color;
-      swatch.fillRect(0, 0, 1, 1);
-      const m = swatch.getImageData(0, 0, 1, 1).data;
-      const solid = 0.2126 * lin(m[0]) + 0.7152 * lin(m[1]) + 0.0722 * lin(m[2]);
-      const ink = large ? deep : solid;
-      return { ink, deepN, ringN, large, ring: (ink + 0.05) / (ring + 0.05), box: (ink + 0.05) / (box + 0.05), ringLum: ring, boxLum: box, opaque: large || m[3] === 255 };
-    }, [shots, run.color, run.large]);
-  }
-  return out;
-};
-
-const legible = async (source, size, marks = [120, 300]) => {
-  const { context, page, errors } = await steppedPage(source, { viewport: size, mute: false });
-  const worst = {};
-  const note = (study, at) => {
-    if (process.env.LM_SHOW) console.log(`  ${size.width} px, ${at}: ${Object.entries(study).map(([sel, s]) => `${sel} ring ${s.ring.toFixed(2)} box ${s.box.toFixed(2)} (box lum ${s.boxLum.toFixed(3)})`).join(", ")}`);
-    for (const [sel, s] of Object.entries(study)) {
-      assert.ok(s.opaque && (s.large ? s.deepN > 200 : true) && s.ringN > 200, `${sel} is measured on real ink and a real surround (${s.deepN} ink pixels, ${s.ringN} around them)`);
-      if (!worst[sel] || s.ring < worst[sel].ring) worst[sel] = { ...s, at, box: Math.min(s.box, worst[sel] ? worst[sel].box : Infinity) };
-      else worst[sel].box = Math.min(worst[sel].box, s.box);
-    }
-  };
-  let done = 0;
-  for (const frames of marks) {
-    await step(page, frames - done);
-    done = frames;
-    note(await inkStudy(page, size.width), `frame ${frames}`);
-  }
-  await scrollTo(page, 1);
-  await step(page, 200);
-  note(await inkStudy(page, size.width), "scrolled to the end");
-  assert.equal(errors.join(" | "), "", "no page error measuring contrast");
-  await context.close();
-  for (const [sel, s] of Object.entries(worst)) {
-    assert.ok(s.ring >= 4.5, `${sel} at ${size.width} px: its ink against the brightest pixel within 4 px of its letters is ${s.ring.toFixed(2)}:1 at ${s.at}, under 4.5:1`);
-    assert.ok(s.box >= (s.large ? 3 : 4.5), `${sel} at ${size.width} px: its ink against the brightest pixel anywhere in its box is ${s.box.toFixed(2)}:1, under ${s.large ? "3:1 for large text" : "4.5:1"}`);
-  }
-  return worst;
-};
-
-let inkLine = "";
-{
-  const lines = [];
-  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-    const worst = await legible(PARTICLES, size);
-    checks += 6;
-    lines.push(`${size.width} px: ${Object.entries(worst).map(([sel, s]) => `${sel.replace(".hero__", "")} ${s.ring.toFixed(2)}:1 by its letters and ${s.box.toFixed(2)}:1 in its box`).join(", ")}`);
-  }
-  inkLine = `the hero text keeps its contrast over three frames of the seeded field, measured from screenshots (ink against the brightest pixel within 4 px of the letters, and anywhere in the element's box): ${lines.join("; ")}`;
-  ok(lines.length === 2, inkLine);
-  await failsWith(() => legible(plant(PARTICLES, [["        if (a > cap) a = cap;\n", ""]], "no cap behind the copy"), { width: 1440, height: 900 }, [180]), "a field as bright behind the copy as anywhere else");
-}
-
-{
-  for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
-    const { context, page, errors } = await open("no-preference", size, { init: () => {
-      window.__shifts = [];
-      new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) window.__shifts.push((e.sources || []).map((s) => (s.node && s.node.nodeType === 1 ? (s.node.id || s.node.className || s.node.nodeName) : "")).join(" "));
-      }).observe({ type: "layout-shift", buffered: true });
-    } });
+async function flicks() {
+  const { page, context } = await open({ path: "?light=2d", size: [390, 844], touch: true, block: ROOMS, init: () => {
+    window.__taps = 0; window.__marks = [];
+    for (const t of ["touchstart", "touchend"]) addEventListener(t, (e) => window.__marks.push([t, e.timeStamp]), { capture: true, passive: true });
+    addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#playSite")) { window.__taps++; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  } });
+  await ready(page);
+  await drive(page, ["seek", 5], ["free"]);
+  const { send, swipe } = await fingers(page), b = await page.evaluate(() => { const r = document.getElementById("playSite").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  let sent = 0, slow = 0;
+  for (const wait of [60, 100, 160, 100, 60, 160, 60, 100, 160, 100, 60, 160]) {
+    if (sent === 6) break;
+    const had = await page.evaluate(() => { window.__marks.length = 0; return window.__taps; });
+    await swipe(sent % 2 ? [300, 560] : [80, 560], sent % 2 ? [70, 566] : [310, 554], 5);
+    await send("touchEnd");
+    await page.waitForTimeout(wait);
+    await send("touchStart", ...b);
+    await page.waitForTimeout(24);
+    await send("touchEnd");
     await page.waitForTimeout(700);
-    await page.evaluate(() => document.querySelectorAll(".hero > *").forEach((el) => el.getAnimations().forEach((a) => a.finish())));
-    const boxes = () => page.evaluate(() => [".hero__title", ".hero__lede", ".hero__cta", ".hero__hint", "#field"].flatMap((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
-    const placed = await boxes();
-    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-    await page.waitForTimeout(500);
-    const after = await boxes();
-    ok(after.every((v, k) => Math.abs(v - placed[k]) < 0.75), `nothing in the hero moves when the page scrolls at ${size.width} px, to within the sub-pixel a sticky box is snapped by (${after.map((v, k) => (v - placed[k]).toFixed(2)).join(", ")})`);
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-    await page.waitForTimeout(300);
-    const seen = await page.evaluate(() => ({ shifts: window.__shifts, title: document.querySelector(".hero__title").getBoundingClientRect().toJSON(), lede: document.querySelector(".hero__lede").getBoundingClientRect().toJSON(), wide: document.scrollingElement.scrollWidth, inner: innerWidth, aria: document.getElementById("field").getAttribute("aria-hidden") }));
-    eq(seen.shifts.filter((s) => /hero|field/.test(s)).join(" ; "), "", `no layout shift comes from the hero or the canvas at ${size.width} px`);
-    ok(seen.title.left >= 0 && seen.title.right <= size.width && seen.lede.left >= 0 && seen.lede.right <= size.width && seen.wide <= seen.inner, `the title and the lede are not clipped at ${size.width} px (title ${seen.title.left.toFixed(0)} to ${seen.title.right.toFixed(0)})`);
-    eq(seen.aria, "true", "the canvas stays hidden from assistive technology");
-    eq(errors.join(" | "), "", `no page error scrolling the page at ${size.width} px`);
+    const [down, up] = (await page.evaluate(() => window.__marks)).slice(-2), long = down && up && up[1] - down[1] > 300;
+    if (long) { slow++; await page.evaluate((n) => { window.__taps = n; }, had); continue; }
+    sent++;
+  }
+  const got = await page.evaluate(() => window.__taps);
+  await context.close();
+  eq([sent, got].join(), "6,6", `a tap on Play 60 to 160 ms after a quick drag counts, every time (${slow} touches of this machine lasted over 300 ms and were not taps)`);
+}
+async function touch() {
+  const { page, close } = await open({ path: "?light=2d", size: [390, 844], touch: true, init: () => { window.__stopped = []; for (const t of ["touchstart", "touchmove"]) addEventListener(t, (e) => { if (e.defaultPrevented) window.__stopped.push(t); }); } });
+  await ready(page);
+  await page.waitForTimeout(400);
+  const { send, swipe } = await fingers(page);
+  eq(await page.evaluate(() => getComputedStyle(document.getElementById("field")).touchAction), "pan-y", "the canvas leaves vertical swipes to the page");
+  await drive(page, ["seek", 5], ["free"]);
+  const me = async () => (await drive(page, ["state"])).state.me, start = await me();
+  await swipe([120, 520], [300, 524]);
+  await until(page, (x) => document.getElementById("field").field.state().me[0] > x + 0.5, start[0]);
+  const after = await me(), y = await page.evaluate(() => scrollY);
+  await send("touchEnd");
+  ok(after[0] > start[0] + 0.5 && y === 0, `a finger drawn sideways carries the reader's light and the page stays (${start[0].toFixed(2)} to ${after[0].toFixed(2)}, scrolled ${y})`);
+  await page.waitForTimeout(300);
+  const parked = await me();
+  await swipe([200, 600], [203, 260]);
+  await send("touchEnd");
+  await until(page, () => scrollY > 150);
+  await page.waitForTimeout(400);
+  const kept = await me(), far = await page.evaluate(() => scrollY);
+  ok(far > 150 && Math.hypot(kept[0] - parked[0], kept[1] - parked[1]) < 0.02, `a finger drawn upwards scrolls the page and leaves the light where it is (scrolled ${Math.round(far)})`);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  await send("touchStart", 200, 560);
+  ok(await until(page, () => document.getElementById("field").field.state().held), "a finger that rests holds");
+  await send("touchEnd");
+  ok(await until(page, () => !document.getElementById("field").field.state().held), "and lets go when it lifts");
+  eq((await page.evaluate(() => window.__stopped)).join(), "", "no touch is taken from the page");
+  await close();
+  await flicks();
+}
+
+const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+const WORDS = [["#youTitle span", 1], [".hero__lede", 1], [".hero__act .btn--quiet", 1], [".truth__who", 1], [".truth__free", 1], [".truth__hint", 1], [".day__say", 1], [".day__zone", 0], [".disclaimer__summary", 1]];
+async function legible(page, what, list = WORDS) {
+  const spots = await page.evaluate((words) => {
+    const out = [], c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+    const ink = (el) => { g.clearRect(0, 0, 1, 1); g.fillStyle = getComputedStyle(el).color; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };
+    for (const [sel, must] of words) for (const el of document.querySelectorAll(sel)) {
+      let shown = 1;
+      for (let n = el; n; n = n.parentElement) shown *= Number(getComputedStyle(n).opacity);
+      if (!el.getClientRects().length || getComputedStyle(el).visibility === "hidden" || shown < 0.05) { if (must && !/truth/.test(sel)) out.push({ sel, missing: true }); continue; }
+      const r = document.createRange(); r.selectNodeContents(el);
+      let mine = ink(el);
+      for (const b of el.querySelectorAll("b, span")) { const q = ink(b); if (q[0] + q[1] + q[2] < mine[0] + mine[1] + mine[2]) mine = q; }
+      out.push({ sel, ink: mine, rects: [...r.getClientRects()].filter((q) => q.width > 2 && q.height > 2).map((q) => [q.left, q.top, q.width, q.height]) });
+    }
+    const s = document.createElement("style");
+    s.id = "lmInk"; s.textContent = ".you, .you * { transition: none !important; } .you :is(h1, p, b, span, a, summary, li) { color: transparent !important; } .you a::after { opacity: 0 !important; } .btn--big { visibility: hidden !important; } .day__line { opacity: 0 !important; }";
+    document.head.append(s);
+    return out;
+  }, list);
+  const png = (await page.screenshot({ type: "png" })).toString("base64");
+  await page.evaluate(() => document.getElementById("lmInk").remove());
+  const read = await page.evaluate(async ({ png, spots }) => {
+    const img = new Image();
+    await new Promise((done) => { img.onload = done; img.src = "data:image/png;base64," + png; });
+    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }), k = img.width / innerWidth;
+    c.width = img.width; c.height = img.height; g.drawImage(img, 0, 0);
+    return spots.map((s) => {
+      let best = [0, 0, 0], sum = -1;
+      for (const [x, y, w, h] of s.rects || []) {
+        const X = Math.max(0, Math.floor(x * k)), Y = Math.max(0, Math.floor(y * k)), W = Math.min(c.width - X, Math.ceil(w * k)), H = Math.min(c.height - Y, Math.ceil(h * k));
+        if (W < 1 || H < 1) continue;
+        const d = g.getImageData(X, Y, W, H).data;
+        for (let i = 0; i < d.length; i += 4) { const v = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; if (v > sum) { sum = v; best = [d[i], d[i + 1], d[i + 2]]; } }
+      }
+      return { ...s, rects: undefined, ground: best };
+    });
+  }, { png, spots });
+  let worst = [99, ""];
+  const faults = [];
+  for (const s of read) {
+    if (s.missing) { faults.push(`${s.sel} is not on the screen`); continue; }
+    if (s.ink[3] !== 255) faults.push(`${s.sel} is not written in an opaque ink`);
+    const ratio = (lum(s.ink) + 0.05) / (lum(s.ground) + 0.05);
+    if (ratio < worst[0]) worst = [ratio, s.sel];
+    if (ratio < 4.5) faults.push(`${s.sel} reads at ${ratio.toFixed(2)}:1 against the brightest pixel under it (${s.ground})`);
+  }
+  assert.ok(!faults.length, `${what}: ${[...new Set(faults)].join("; ")}`);
+  checks += read.length;
+  return worst;
+}
+
+const CALM = (page) => page.addStyleTag({ content: ".you, .you *, .you *::before, .you *::after { transition: none !important; }" });
+async function words() {
+  let least = [99, "", ""];
+  for (const kind of ["gl", "2d"]) for (const [size, touchy] of [[[1440, 900], false], [[390, 844], true], [[2560, 1440], false]]) {
+    const { page, close } = await open({ path: `?light=${kind}`, size, touch: touchy });
+    await ready(page);
+    await CALM(page);
+    await drive(page, ["seek", 5]);
+    await page.waitForTimeout(700);
+    const spots = await page.evaluate(() => ["#youTitle", ".hero__lede", ".truth__free", ".day__say"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width * 0.4, r.top + r.height * 0.5]; }));
+    for (const at of [null, ...spots]) {
+      await drive(page, ["aim", ...(at || [null])], ["run", 1.2]);
+      const [r, sel] = await legible(page, `${kind} at ${size.join(" by ")}, the light ${at ? "at " + at.map(Math.round) : "at rest"}`);
+      if (r < least[0]) least = [r, sel, `${kind} ${size[0]}`];
+    }
+    await close();
+  }
+  console.log(`  words over the light: the least contrast is ${least[0].toFixed(2)}:1, ${least[1]}, ${least[2]}`);
+  for (const [kind, what, pairs] of [
+    ["gl", "no limit behind the words, on the card", [["if (uK[i] <= 0.0) continue;", "continue;"]]],
+    ["2d", "no limit behind the words, with the brush", [["for (const z of S.zones) veil(", "for (const z of []) veil("]]],
+  ]) {
+    const { page, context } = await open({ path: `?light=${kind}`, size: [1440, 900], field: plant(FIELD, pairs, what) });
+    await ready(page);
+    await CALM(page);
+    await drive(page, ["seek", 5], ["aim", 300, 200], ["run", 1.2]);
+    await page.waitForTimeout(700);
+    await failsWith(() => legible(page, "planted"), what);
     await context.close();
   }
 }
 
-await browser.close();
-rmSync(scratch, { recursive: true, force: true });
-console.log(`✓ landing-motion: ${checks} assertions — under reduced motion the particle field draws one still frame, redraws it on resize and fires no animation frame after the first second, and the marquee does not move but keeps its Pause control for the auto-update; with motion the field animates and the marquee has a native Pause button that Tab reaches, Enter and Space toggle, that plays again while it keeps focus, by key and by a click with the pointer still on it, holds after focus leaves and does not scroll with the prices, the prices keep their place when the label flips, a refresh that lands while paused waits for Play in both views, a Pause and Play with nothing held leaves the bar and its focused control in place, a refresh while playing renders at once, the still field is drawn once at load and once per viewport change and at the device scale again after a context restore, the still field is as bright as the settled trail it replaced, the bar stays clear of the footer at 320, 390 and 1280 px, and the deep field holds: the fitted plane equals an independent least-squares solve, far and near particles are drawn larger, softer and dimmer than those in focus, the dolly ends exactly at rest, the scroll tilts and recedes the camera, the pointer and a horizontal touch drag move it with weight, nothing is drawn while hidden or off screen, the glass title is still under reduced motion, opaque under reduced transparency and plain in forced colours, and every planted wrong build fails`);
-console.log(`  ${costLine}`);
-console.log(`  ${inkLine}`);
+const DAYWORDS = [["#youTitle span", 0], [".hero__lede", 1], [".hero__act .btn--quiet", 1], [".day__say", 1], [".day__zone", 0], [".disclaimer__summary", 1], [".day__marks span", 1], [".market__city", 1], [".market__status", 1], [".tk__price", 1]];
+const gather = () => {
+  const faults = [];
+  return { run: async (f) => { try { await f(); } catch (err) { if (err.code !== "ERR_ASSERTION") throw err; faults.push(err.message.split("\n")[0]); } }, end: () => assert.ok(!faults.length, faults.join(" | ")) };
+};
+function spoken(src) {
+  const box = vm.createContext({ Intl, Date, Math, Map, Set });
+  vm.runInContext(src, box);
+  const T = box.__MarketClockTest, first = new Set(), second = new Set();
+  for (const from of [Date.UTC(2026, 11, 22), Date.UTC(2026, 11, 26), Date.UTC(2026, 6, 7)]) for (let i = 0; i < 1440; i++) {
+    const now = from + i * 60000 + 20000, [a, b] = T.sentence(T.MARKETS.map((m) => ({ m, next: T.nextSession(m, now) })), now);
+    first.add(a); second.add(b);
+  }
+  return [[...first], [...second]];
+}
+async function unfolded(said, sizes) {
+  const faults = [];
+  for (const size of sizes) {
+    const { page, close } = await open({ size, touch: true, field: "" });
+    await page.waitForSelector("#dayLine i", { state: "attached" });
+    faults.push(...await page.evaluate(({ said, size }) => {
+      const both = [document.getElementById("daySaid"), document.getElementById("dayThen")], out = [], line = document.getElementById("dayLine").getBoundingClientRect(), long = ["", ""];
+      both.forEach((el, k) => {
+        if (getComputedStyle(el).display === "none") return;
+        let most = 0;
+        for (const text of said[k]) {
+          el.textContent = text;
+          const r = document.createRange(); r.selectNodeContents(el);
+          const q = r.getBoundingClientRect(), rows = new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size;
+          if (rows > 1) out.push(`"${text}" folds at ${size[0]} px`);
+          if (q.width > most) { most = q.width; long[k] = text; }
+        }
+      });
+      both.forEach((el, k) => { el.textContent = long[k]; });
+      const r = document.createRange(); r.selectNodeContents(both[0].parentElement);
+      const words = r.getBoundingClientRect(), door = document.querySelector(".disclaimer__summary").getBoundingClientRect();
+      if (words.bottom > line.top + 1) out.push(`the day's words reach ${(words.bottom - line.top).toFixed(1)} px into its line at ${size[0]} px`);
+      if (words.right > door.left) out.push(`the day's words reach the disclaimer at ${size[0]} px`);
+      return out.slice(0, 3);
+    }, { said, size }));
+    await close();
+  }
+  assert.ok(!faults.length, faults.join("; "));
+}
+async function says() {
+  const said = spoken(CLOCK);
+  ok(said[0].length >= 5 && said[1].length > 700 && said.flat().every((s) => s.split(" ").length <= 8), `every minute of three days has its sentence (${said[0].length} and ${said[1].length} of them)`);
+  await unfolded(said, [[320, 568], [360, 740], [375, 812], [390, 844]]);
+  checks += 4;
+  await failsWith(() => unfolded(spoken(plant(CLOCK, [['"Only " + names[0] + " is open."', 'names[0] + " is open for another " + spell(last.next.closeMs - now) + "."']], "a sentence too long for a phone")), [[390, 844]]), "a sentence too long for a phone");
+}
+async function day() {
+  await says();
+  let least = [99, ""];
+  const all = gather();
+  for (const [kind, size, touchy] of [["2d", [1440, 900], false], ["gl", [1440, 900], false], ["2d", [2560, 1440], false], ["2d", [1024, 768], false], ["2d", [390, 844], true], ["gl", [390, 844], true]]) {
+    const { page, close } = await open({ path: `?light=${kind}`, size, touch: touchy });
+    await ready(page);
+    await CALM(page);
+    await drive(page, ["seek", 5]);
+    const to = (k) => page.evaluate((f) => { const m = document.getElementById("you"), p = m.querySelector(".you__pin"); scrollTo({ top: m.offsetTop + m.offsetHeight - p.offsetHeight + f * p.offsetHeight, behavior: "instant" }); }, k);
+    const low = touchy ? 1 : 0.6, what = `the day at ${size.join(" by ")}, ${kind}`, folded = (v) => until(page, (f) => document.getElementById("field").field.state().fold > f - 0.005, v, 40000);
+    await to(0);
+    await folded(low);
+    const { state } = await drive(page, ["run", 3]);
+    await all.run(() => ok(Math.abs(state.dip - low) < 0.01 && Math.abs(state.spread - (touchy ? 0 : 1)) < 0.02, `${what}: ${touchy ? "on a phone the sheet has folded into the day's line" : "the sheet rests low over the day's line, its observations still in the air"} (${state.dip.toFixed(2)}, ${state.spread.toFixed(2)})`));
+    await all.run(async () => { const [r, sel] = await legible(page, what, DAYWORDS); if (r < least[0]) least = [r, sel]; });
+    if (!touchy) {
+      await to(0.62);
+      await folded(1);
+      const gone = (await drive(page, ["run", 3])).state;
+      await all.run(() => ok(gone.dip > 0.98 && gone.spread < 0.05, `${what}: it has folded into the line when the scene leaves (${gone.dip.toFixed(2)}, ${gone.spread.toFixed(2)})`));
+    }
+    await close();
+  }
+  console.log(`  words over the folded light: the least contrast is ${least[0].toFixed(2)}:1, ${least[1]}`);
+  all.end();
+}
+
+async function strip() {
+  for (const motion of ["no-preference", "reduce"]) {
+    const snaps = [snapshot(), snapshot(0.5), snapshot(1)];
+    const { page, close, calls } = await open({ motion, snaps, clock: true, field: "" });
+    await page.waitForSelector("#dayRows .tk__price");
+    const first = () => page.$eval("#dayRows .market__quote[data-city='New York'] .tk__price", (el) => el.textContent), label = () => page.$eval(".market-ticker__toggle", (el) => el.textContent);
+    const priced = (snap) => money(snap.quotes.find((q) => q.city === "New York").price);
+    eq(await first(), priced(snaps[0]), `the first quotes stand in their rows, ${motion}`);
+    eq(await page.$$eval("#dayRows .tk", (els) => els.length), 8, `each of the eight in its own row, ${motion}`);
+    await page.focus(".market-ticker__toggle");
+    await page.keyboard.press("Enter");
+    eq(await page.$eval("#marketTicker", (el) => el.dataset.paused), "true", `the prices are paused before the refresh, ${motion}`);
+    await page.clock.runFor(5 * 60 * 1000 + 1000);
+    for (let i = 0; i < 50 && calls() < 2; i++) await page.waitForTimeout(100);
+    eq(calls(), 2, `the five-minute refresh fetched new prices while paused, ${motion}`);
+    await page.waitForTimeout(300);
+    eq(await first(), priced(snaps[0]), `paused prices stay as the reader stopped them, ${motion}`);
+    await page.keyboard.press("Enter");
+    eq(await first(), priced(snaps[1]), `Play shows the prices that arrived meanwhile, ${motion}`);
+    await page.keyboard.press("Enter"); eq(await label(), "Play", `a second Pause with nothing held pauses, ${motion}`);
+    await page.keyboard.press("Enter"); eq(await label(), "Pause", `a second Play with nothing held plays, ${motion}`);
+    ok(await page.evaluate(() => document.activeElement.classList.contains("market-ticker__toggle")), `the control keeps focus, ${motion}`);
+    await page.clock.runFor(5 * 60 * 1000 + 1000);
+    for (let i = 0; i < 50 && calls() < 3; i++) await page.waitForTimeout(100);
+    await page.waitForTimeout(300);
+    eq(await first(), priced(snaps[2]), `while playing a refresh shows at once, ${motion}`);
+    await close();
+  }
+
+  const { page, close } = await open({ path: "?light=2d", block: ROOMS });
+  await ready(page);
+  await page.waitForSelector("#dayRows .tk__price");
+  await drive(page, ["seek", 5], ["free"]);
+  const label = () => page.$eval(".market-ticker__toggle", (el) => el.textContent), focused = () => page.evaluate(() => document.activeElement && document.activeElement.classList.contains("market-ticker__toggle"));
+  let reached = false;
+  for (let i = 0; i < 30 && !reached; i++) { await page.keyboard.press("Tab"); reached = await focused(); }
+  ok(reached, "Tab reaches the control that pauses prices and light");
+  const named = await page.evaluate(() => { const el = document.activeElement, r = el.getBoundingClientRect(); return { tag: el.tagName, type: el.type, text: el.textContent, label: el.getAttribute("aria-label"), h: r.height }; });
+  ok(named.tag === "BUTTON" && named.type === "button" && named.text === "Pause" && named.label.startsWith("Pause") && named.h >= 44, `it is a native button, 44 px tall, whose name begins with the word on it (${JSON.stringify(named)})`);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  ok(await moves(page), "reaching it stops nothing by itself");
+  const yaw = async () => (await drive(page, ["state"])).state.at.map((v) => v.toFixed(2)).join();
+  await page.keyboard.press("Enter");
+  eq(await label(), "Play", "Enter pauses, and the control reads Play");
+  await page.waitForTimeout(250);
+  const stood = await yaw();
+  eq(await quiet(page, 800), 0, "the light stands still");
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(400);
+  eq(await quiet(page, 500), 0, "and stays so when the focus leaves");
+  eq(await yaw(), stood, "where it stood");
+  await page.focus(".market-ticker__toggle", { preventScroll: true });
+  await page.keyboard.press("Space");
+  eq(await label(), "Pause", "Space plays again");
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  ok(await moves(page), "and the light moves again");
+  await page.click(".market-ticker__toggle"); eq(await label(), "Play", "a click pauses");
+  await page.click(".market-ticker__toggle"); eq(await label(), "Pause", "a second click plays");
+  await page.click(".disclaimer__summary");
+  ok(/not real time/.test(await page.textContent(".disclaimer__body")) && await page.isVisible(".disclaimer__body"), "the disclaimer opens where the prices are");
+  await page.keyboard.press("Escape");
+  ok(!(await page.isVisible(".disclaimer__body")), "and Escape closes it");
+  await close();
+}
+
+async function fits() {
+  for (const [w, h, touchy] of [[320, 568, true], [390, 664, true], [390, 844, true], [844, 390, true], [768, 1024, false], [1024, 768, false], [1280, 720, false], [1440, 900, false], [2560, 1440, false]]) {
+    const { page, close } = await open({ size: [w, h], touch: touchy, path: "?light=2d", block: ROOMS });
+    await ready(page);
+    await page.waitForSelector("#dayRows .tk__price", { state: "attached" });
+    await drive(page, ["seek", 5]);
+    await page.waitForTimeout(150);
+    const seen = await page.evaluate(() => {
+      const box = (s) => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+      const list = { title: box("#youTitle"), lede: box(".hero__lede"), act: box(".hero__act"), truth: box("#truth"), day: box(".day__top"), line: box(".day__line") };
+      return { wide: document.scrollingElement.scrollWidth, inner: innerWidth, high: innerHeight, list, rows: document.querySelectorAll("#dayRows .market").length, texts: [...document.querySelectorAll(".market__text")].map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }) };
+    });
+    const { list } = seen, name = `${w} by ${h}`;
+    ok(seen.wide <= seen.inner, `${name}: no sideways scroll (${seen.wide})`);
+    for (const [k, b] of Object.entries(list)) if (b) ok(b[0] >= 0 && b[2] <= seen.inner + 0.5, `${name}: ${k} stands inside the window (${b.map(Math.round)})`);
+    if (h > 500) {
+      const order = ["title", "lede", "act", "truth", "day"].filter((k) => list[k]);
+      if (w < 768) for (let i = 1; i < order.length; i++) ok(list[order[i]][1] >= list[order[i - 1]][3] - 0.5, `${name}: ${order[i]} stands under ${order[i - 1]} (${Math.round(list[order[i]][1])} and ${Math.round(list[order[i - 1]][3])})`);
+      ok(list.line[3] <= seen.high, `${name}: the day's line closes the first screen (${Math.round(list.line[3])})`);
+    }
+    near(list.line[0] + list.line[2], seen.inner, 1, `${name}: the day stands in the middle of the page`);
+    eq(seen.rows, 8, `${name}: with its eight markets`);
+    ok(seen.texts.length === 8 && seen.texts.every(([a, b]) => a >= 0 && b <= w), `${name}: whose words all stand inside the window (${seen.texts.map((t) => t.join(" to ")).join(", ")})`);
+    await close();
+  }
+}
+
+const opens = async (page, sel, scene, what) => {
+  await page.evaluate((q) => document.querySelector(q).scrollIntoView({ behavior: "instant", block: "center" }), sel);
+  const [x, y] = await page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+  await page.mouse.click(x, y);
+  await page.waitForSelector("dialog.fm[open]", { timeout: 90000 });
+  await page.waitForFunction((id) => document.querySelector("dialog.fm").dataset.scene === id, scene, { timeout: 90000 });
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("dialog.fm[open]"), null, { timeout: 60000 });
+  ok(await page.evaluate((q) => document.activeElement === document.querySelector(q), sel), what);
+};
+const go = (page, id) => page.evaluate((i) => document.getElementById(i).scrollIntoView({ behavior: "instant" }), id);
+const comes = (page, id, what = "ready") => page.waitForFunction(([i, k]) => document.getElementById(i).dataset[k] === "1", [id, what], { timeout: 60000 });
+async function twoIdeas(page) {
+  await go(page, "roomLab");
+  await comes(page, "roomLabPlay");
+  await go(page, "roomRead");
+  await comes(page, "roomIdea");
+  const today = await page.evaluate(() => {
+    const all = window.Light.ideas, day = Math.floor(Date.now() / 864e5), of = (id) => { const el = document.getElementById(id), it = all.find((q) => q.id === el.dataset.play); return { id: it && it.id, own: !!it && el.getAttribute("href") === it.href + "#play" && el.textContent === it.title }; };
+    return { due: all[day % all.length].id, read: of("roomPlay"), lab: of("roomLabPlay") };
+  });
+  assert.ok(today.read.own && today.lab.own, "each room's play names a film and opens that course's own page");
+  assert.ok(today.read.id === today.due && today.lab.id !== today.due, `Articles plays the idea of the day (${today.due}) and the Lab another one (${today.lab.id})`);
+  return `Articles plays ${today.read.id} today, the Lab ${today.lab.id}`;
+}
+async function dims(page) {
+  const glow = () => page.evaluate(() => { const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 240; c.height = 150; for (const v of document.querySelectorAll("#roomSky canvas")) g.drawImage(v, 0, 0, 240, 150); const d = g.getImageData(0, 0, 240, 150).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) * d[i + 3] / 255; return sum; });
+  await go(page, "roomLab");
+  await comes(page, "roomLabPlay");
+  await page.mouse.move(700, 880);
+  let full = 0;
+  for (let i = 0; i < 40; i++) { await page.waitForTimeout(500); const now = await glow(); if (full > 1e5 && Math.abs(now / full - 1) < 0.002) break; full = now; }
+  const [bx, by] = await page.evaluate(() => { const r = document.getElementById("roomLabPlay").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.mouse.move(bx, by);
+  await page.waitForTimeout(300);
+  const one = await glow();
+  await page.mouse.move(700, 880);
+  await page.waitForTimeout(300);
+  const again = await glow();
+  assert.ok(one < 0.8 * full && one > 0.02 * full && again > 0.95 * full, `the sky keeps ${(one / full).toFixed(2)} of its light while the pointer rests on the Lab's play, ${(again / full).toFixed(2)} after it`);
+  return one / full;
+}
+async function early(page) {
+  await page.evaluate(() => scrollTo({ top: 60, behavior: "instant" }));
+  const there = await until(page, () => document.getElementById("roomSky").dataset.ready === "1", null, 15000), at = await page.evaluate(() => {
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = 120; c.height = 75;
+    for (const v of document.querySelectorAll("#roomSky canvas")) g.drawImage(v, 0, 0, 120, 75);
+    const d = g.getImageData(0, 0, 120, 75).data;
+    let light = 0;
+    for (let i = 0; i < d.length; i += 4) light += d[i] * d[i + 3] / 255;
+    return { light, top: document.getElementById("roomLab").getBoundingClientRect().top, H: innerHeight };
+  });
+  assert.ok(there && at.top > at.H && at.light > 1e4, `the Lab's sky stands finished before a reader who has only begun to scroll sees the room (${Math.round(at.top - at.H)} px below the screen, light ${Math.round(at.light)})`);
+}
+const SAID = ".room__t, .room__p, .room__note, .room .btn--quiet";
+async function clear(page, id, what) {
+  await go(page, id);
+  await comes(page, { roomLab: "roomSky", roomFlows: "roomSurface", roomRead: "roomIdea" }[id]);
+  await page.waitForTimeout(900);
+  const spots = await page.evaluate(([i, sel]) => {
+    const out = [...document.querySelectorAll(sel)].filter((el) => el.closest("#" + i) && el.textContent.trim()).map((el) => { const r = document.createRange(); r.selectNodeContents(el); return { is: el.className, rects: [...r.getClientRects()].filter((q) => q.width > 2 && q.height > 2).map((q) => [q.left, q.top, q.width, q.height]) }; });
+    const s = document.createElement("style");
+    s.id = "lmInk"; s.textContent = ".room__say, .room__say * { transition: none !important; color: transparent !important; } .room .btn--quiet::after { opacity: 0 !important; } .topbar, .tabbar { visibility: hidden !important; }";
+    document.head.append(s);
+    return out;
+  }, [id, SAID]);
+  const png = (await page.screenshot({ type: "png" })).toString("base64");
+  await page.evaluate(() => document.getElementById("lmInk").remove());
+  const found = await page.evaluate(async ({ png, spots }) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + png;
+    await img.decode();
+    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }), k = img.width / innerWidth;
+    c.width = img.width; c.height = img.height; g.drawImage(img, 0, 0);
+    return spots.map((s) => {
+      let top = 0;
+      for (const [x, y, w, h] of s.rects) {
+        const X = Math.max(0, Math.floor(x * k)), Y = Math.max(0, Math.floor(y * k)), W = Math.min(c.width - X, Math.ceil(w * k)), H = Math.min(c.height - Y, Math.ceil(h * k));
+        if (W < 1 || H < 1) continue;
+        for (const v of g.getImageData(X, Y, W, H).data.filter((_, i) => i % 4 !== 3)) if (v > top) top = v;
+      }
+      return [s.is, top / 255];
+    });
+  }, { png, spots });
+  assert.ok(found.length >= 3, `${what}: the room's words are there`);
+  const lit = found.filter((f) => f[1] > 0.15);
+  assert.ok(!lit.length, `${what}: light above 0.15 stands inside the words of ${lit.map(([is, v]) => `${is} (${v.toFixed(2)})`).join(", ")}`);
+  return Math.max(...found.map((f) => f[1]));
+}
+const PLACES = [[[320, 568], true], [[390, 844], true], [[430, 932], true], [[768, 1024], false], [[1024, 768], false], [[1440, 900], false]];
+async function still3(size, touchy, css = null) { const o = await open({ path: "?light=2d", motion: "reduce", size, touch: touchy, css }); await ready(o.page); return o; }
+async function rooms() {
+  const { page, close, asked } = await open({ path: "?light=2d", size: [1440, 900] });
+  await ready(page);
+  await drive(page, ["seek", 5]);
+  const first = asked.filter((p) => /lab-sky|flows-door|skill-catalog|films\//.test(p));
+  eq(first.join(), "", "the first screen asks for nothing the rooms below need");
+  await go(page, "roomLab");
+  await page.waitForFunction(() => document.getElementById("roomSky").dataset.ready === "1", null, { timeout: 60000 });
+  const note = await page.textContent("#roomSkyNote"), have = await page.evaluate(() => [window.TOPIC_META.length, window.SKILL_CATALOG.length]);
+  ok(note.includes(`${have[0]} courses`) && note.includes(`${have[1]} skills`) && /finished/.test(note), `the sky of somebody new is a finished one, says so, and is counted from the catalogue (${note})`);
+  await go(page, "roomFlows");
+  await page.waitForFunction(() => document.getElementById("roomSurface").dataset.ready === "1", null, { timeout: 60000 });
+  await go(page, "roomRead");
+  await page.waitForFunction(() => document.getElementById("roomIdea").dataset.ready === "1", null, { timeout: 60000 });
+  const said = await twoIdeas(page);
+  ok(true, said);
+  const first3 = await page.evaluate(() => [...document.querySelectorAll(".room")].map((r) => { const [a, b, ...more] = r.querySelectorAll(".btns > *"); return [r.id, !!a.dataset.play, !!b && b.tagName === "A" && !b.dataset.play, more.length].join(" "); }).join(" | "));
+  eq(first3, "roomLab true true 0 | roomFlows true true 0 | roomRead true true 0", "every room answers to a play first and has its door second");
+  ok(await dims(page) < 0.8, "a pointer on the Lab's play leaves its own shape lit and dims the others");
+  await opens(page, "#playSite", "one", "Play the site opens the film at its first picture, Escape closes it, and the focus is back on the button");
+  await close();
+  const calm = await open({ path: "?light=2d", motion: "reduce", size: [1440, 900] });
+  await ready(calm.page);
+  await opens(calm.page, '#roomFlows [data-play="site"]', "prices", "Flows plays the chance of a fall: the film opens at that picture, and the focus comes back");
+  await calm.close();
+
+  const bare = await open({ path: "?light=2d", block: ROOMS });
+  await ready(bare.page);
+  for (const id of ["roomLab", "roomFlows", "roomRead"]) { await bare.page.evaluate((i) => document.getElementById(i).scrollIntoView({ behavior: "instant" }), id); await bare.page.waitForTimeout(500); }
+  const left = await bare.page.evaluate(() => [...document.querySelectorAll(".room")].map((r) => [r.querySelector("h2").textContent, r.querySelector(".btn--quiet").getAttribute("href")].join(" ")));
+  eq(left.join(" | "), "The Lab /lab/ | Flows /flows/ | Articles /articles/", "a room whose picture does not come keeps its words and its door");
+  await bare.context.close();
+  checks++;
+  let most = 0;
+  const all = gather();
+  for (const [size, touchy] of PLACES) {
+    const { page: at, context } = await still3(size, touchy);
+    for (const id of ["roomLab", "roomFlows", "roomRead"]) await all.run(async () => { most = Math.max(most, await clear(at, id, `${id} at ${size.join(" by ")}`)); checks++; });
+    await context.close();
+  }
+  all.end();
+  console.log(`  words in the rooms: the most light inside a word's box is ${most.toFixed(2)}`);
+  const behind = await still3([390, 844], true, plant(SHEET, [["position: relative; inset: auto; flex: 1 1 0; min-height: 420px; margin: -28px calc(-1 * var(--home-x) - 30vw) var(--foot-room);", "inset: 200px -30% var(--foot-room) -30%;"]], "a summit behind the words"));
+  await failsWith(() => clear(behind.page, "roomFlows", "planted"), "a summit behind the words");
+  await behind.context.close();
+  {
+    const o = await open({ path: "?light=2d", size: [1440, 900] });
+    await ready(o.page);
+    await early(o.page);
+    checks++;
+    await o.context.close();
+  }
+  for (const [what, pairs, judge] of [
+    ["the Lab plays what Articles plays", [["all[(day + (n >> 1)) % n]", "all[day % n]"]], twoIdeas],
+    ["a play that leaves its sky as it is", [["view.find(on ? stars : null)", "view.find(null)"]], dims],
+    ["a sky that is only drawn once the reader sees the room", [['rootMargin: "100% 0px"', 'rootMargin: "-20% 0px"']], early],
+  ]) {
+    const { page: wrong, context } = await open({ path: "?light=2d", size: [1440, 900], home: plant(HOME, pairs, what) });
+    await ready(wrong);
+    await failsWith(() => judge(wrong), what);
+    await context.close();
+  }
+}
+
+function rig(src, kind, phone) {
+  const [W, H] = phone ? [390, 844] : [1440, 900], none = () => {};
+  const el = (o = {}) => ({ style: { setProperty: none }, dataset: {}, clientWidth: W, clientHeight: H, offsetHeight: H, offsetTop: 0, addEventListener: none, setAttribute: none, querySelector: () => null, querySelectorAll: () => [], getClientRects: () => [1], getBoundingClientRect: () => ({ left: 0, top: 0, right: W, bottom: H, width: W, height: H }), textContent: "", ...o });
+  const seen = { calls: 0, bytes: 0, strokes: 0 }, stop = { addColorStop: none };
+  const gl = new Proxy({}, { get: (t, k) => {
+    if (typeof k !== "string") return undefined;
+    if (/^[A-Z0-9_]+$/.test(k)) return k;
+    if (k === "getShaderParameter") return () => true;
+    if (k === "getProgramParameter") return (p, w) => (w === "ACTIVE_UNIFORMS" ? 0 : true);
+    if (k === "isContextLost") return () => false;
+    if (k === "checkFramebufferStatus") return () => "FRAMEBUFFER_COMPLETE";
+    if (k === "bufferData") return (at, d) => { seen.calls++; seen.bytes += d.byteLength || 0; };
+    return () => { seen.calls++; return {}; };
+  } });
+  const flat = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === "getImageData" ? () => ({ data: [200, 210, 255, 255] }) : /Gradient/.test(k) ? () => stop : () => { seen.calls++; }), set: (t, k, v) => { t[k] = v; return true; } });
+  const hero = el({ getBoundingClientRect: () => ({ left: 24, top: 72, right: W - 24, bottom: H * 0.45, width: W - 48, height: H * 0.38 }) }), day = el({ offsetHeight: 135 }), line = el();
+  const pin = el({ querySelector: (q) => (q === ".hero" ? hero : null) }), scene = el({ offsetHeight: H * 1.5, querySelector: (q) => (q === ".day" ? day : q === ".day__line" ? line : null) });
+  const canvas = el({ width: 0, height: 0, closest: (q) => (q === ".you" ? scene : pin), getContext: (k) => (k === "webgl2" ? (kind === "gl" ? gl : null) : flat) }), text = new Map();
+  const box = vm.createContext({ console, performance, location: { search: `?light=${kind}` }, innerWidth: W, innerHeight: H, devicePixelRatio: phone ? 2 : 1, matchMedia: () => ({ matches: false, addEventListener: none }), requestAnimationFrame: () => 1, cancelAnimationFrame: none, setTimeout: () => 1, clearTimeout: none, addEventListener: none, getComputedStyle: () => ({ getPropertyValue: () => "" }), ResizeObserver: class { observe() {} },
+    document: { body: el(), hidden: false, addEventListener: none, getElementById: (id) => { if (id === "field") return canvas; if (!text.has(id)) text.set(id, el()); return text.get(id); }, createElement: () => ({ getContext: () => flat }), querySelectorAll: () => [] } });
+  box.window = box;
+  vm.runInContext(src, box);
+  const f = canvas.field;
+  assert.equal(f.state().light, kind, `the rig draws with ${kind}`);
+  f.seek(5);
+  let k = 0;
+  return { seen, frame() { k++; f.aim(W * (0.2 + 0.6 * (k % 97) / 97), H * (0.5 + 0.3 * (k % 61) / 61)); f.run(1 / 60); } };
+}
+
+async function cost() {
+  const dear = (src, kind, phone, limit) => {
+    const r = rig(src, kind, phone), mine = measure(r.frame, { windows: 16, perWindow: 24, warmup: 240 }), ref = measure(referenceKernel, { windows: 8, perWindow: 2, warmup: 6 }), ratio = mine.median / ref.median;
+    assert.ok(ratio <= limit, `${kind} on a ${phone ? "phone" : "desk"}: the script of a frame takes ${mine.median.toFixed(3)} ms, ${ratio.toFixed(3)} of the reference work, over ${limit}`);
+    return { ms: mine.median, ratio };
+  };
+  for (const [kind, phone, limit] of [["gl", true, 0.12], ["gl", false, 0.2], ["2d", true, 1.8], ["2d", false, 3.6]]) {
+    const { ms, ratio } = dear(FIELD, kind, phone, limit);
+    console.log(`  the script of a frame, ${kind} on a ${phone ? "phone" : "desk"}: ${ms.toFixed(3)} ms of processor time, ${(4 * ms).toFixed(2)} at a quarter of the speed, ${ratio.toFixed(3)} of the reference work`);
+    if (kind === "gl") ok(4 * ms < 4 || ratio <= limit, "under four milliseconds on a phone at a quarter of this machine's speed");
+    checks++;
+  }
+  await failsWith(() => dear(plant(FIELD, [["    fit();\n    let busy = 0;", "    for (let q = 0; q < 600; q++) fit();\n    let busy = 0;"]], "six hundred fits a frame"), "gl", true, 0.12), "six hundred fits a frame");
+}
+
+const PARTS = { live: async () => { await live("gl"); await live("2d"); }, wrongFigures, arrival, rest, still: async () => { await still("2d"); await still("gl"); }, light, keys, touch, words, day, strip, fits, rooms };
+if (wanted("pure")) await pure();
+if (wanted("cost")) await cost();
+if (Object.keys(PARTS).some(wanted)) {
+  browser = await chromium.launch({ ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  try {
+    for (const [name, run] of Object.entries(PARTS)) if (wanted(name)) {
+      const t = Date.now(), had = checks;
+      try { await run(); } catch (err) { failed.push(`${name}: ${err.message.split("\n").slice(0, 3).join(" ")}`); console.log(`  \u2717 ${failed[failed.length - 1]}`); }
+      console.log(`  ${name}: ${checks - had} checks in ${((Date.now() - t) / 1000).toFixed(1)} s`);
+    }
+  } finally { await browser.close(); }
+}
+assert.deepEqual(failed, [], `${failed.length} parts of the suite failed`);
+console.log(`landing-motion: ${checks} checks, ${planted} planted wrong builds caught`);

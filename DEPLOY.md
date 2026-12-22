@@ -23,9 +23,8 @@ unreviewed files are present.
 Node.js 22.13 or newer is required by the committed test toolchain.
 
 ```bash
-# Regeneration must be a no-op for the committed authoring sources.
-node scripts/generate-course-payloads.mjs
-test -z "$(git status --short -- assets/data/courses)"
+# Regeneration must be a no-op for the committed lessons in courses/.
+node scripts/generate-course-payloads.mjs --check
 
 cd tests
 npm ci
