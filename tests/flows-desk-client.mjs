@@ -389,7 +389,7 @@ try {
     ok(/\$227\.28 close rebased/.test(note) && /sellable/.test(note), `and the chip carries the rebased price (${note})`);
     eq(await page.locator(".desk-chip .dk-chip-px").first().textContent(), "227.28", "the chip's price is the one the lines are priced against");
     const moneyness = await page.$$eval("#dkList .dk-row", (rs) => rs.map((r) => r.dataset.away));
-    ok(moneyness.every((a) => / OTM$/.test(a) || a === "at the money"), `every line is out of the money at the priced underlying (${[...new Set(moneyness)].join(", ")})`);
+    ok(moneyness.every((a) => / OTM$/.test(a) || a === "ATM"), `every line is out of the money at the priced underlying (${[...new Set(moneyness)].join(", ")})`);
     await page.close();
   }
 

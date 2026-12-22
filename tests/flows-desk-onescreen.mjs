@@ -40,7 +40,7 @@ const measure = () => {
     const a = mods[i].getBoundingClientRect(), b = mods[j].getBoundingClientRect();
     if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(`${mods[i].id} and ${mods[j].id} overlap`);
   }
-  for (const n of document.querySelectorAll(".dk-say, .dk-fact dt, .dk-fact dd, .dk-pairs dt, .dk-row .dk-sub, .dk-c, .dk-step > *, .dk-plan .ui-metric-l, .dk-plan .ui-metric-v, .dk-head > span, #dkLinesS, .dk-rep-l")) {
+  for (const n of document.querySelectorAll(".dk-say, .dk-fact dt, .dk-fact dd, .dk-pairs dt, .dk-row .dk-sub, .dk-row .dk-k, .dk-row .dk-meta, .dk-c, .dk-step > *, .dk-plan .ui-metric-l, .dk-plan .ui-metric-v, .dk-head > span, #dkLinesS, .dk-rep-l")) {
     if (!seen(n) || n.closest("[hidden]")) continue;
     const s = getComputedStyle(n);
     if (n.scrollWidth > n.clientWidth + 1 && s.overflowX !== "visible") bad.push(`cut: "${n.textContent.slice(0, 40)}"`);
@@ -181,12 +181,13 @@ try {
     ["a picture that keeps one height whatever its stage", "assets/js/flows-desk.js", [["const H = host.clientHeight || 300;\n    const fronts", "const H = 420;\n    const fronts"]], RISK, [1440, 820]],
     ["a control row that grows", "assets/css/flows-desk.css", [["min-width: 0; min-height: 32px; margin-bottom: 12px; }", "min-width: 0; min-height: 320px; margin-bottom: 12px; }"]], RISK, [1440, 820]],
     ["a plan that is never fitted to a short pane", "assets/js/flows-desk.js", [["if (box.scrollHeight <= box.clientHeight + 1) break; n.hidden = true; }", "break; }"]], BOTH, [1024, 768]],
+    ["a line's name cut off beside Sizing", "assets/css/flows-desk.css", [[":is(.dk-prem, .dk-cov, [data-c=\"Premium\"])", ":is(.dk-prem, [data-c=\"Premium\"])"]], RISK, [1440, 900]],
     ["a ladder left as long as it was drawn", "assets/js/flows-desk.js", [["mods.best.append(ladder(view.pick.r));\n      fitPlan();\n", "mods.best.append(ladder(view.pick.r));\n"]], RISK, [1440, 900]],
     ["a chip's hidden words left to widen the page", "assets/css/flows-desk.css", [[".dk-chipw { position: relative; ", ".dk-chipw { "], [".dk-chips { position: relative; ", ".dk-chips { "]], RISK, [390, 844]],
-    ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["fits = spots.filter(inside);", "fits = spots;"]], RISK, [320, 568]],
+    ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["fits = spots.filter(inside);", "fits = spots;"]], RISK.replace("d30", "any"), [320, 568]],
     ["the smile left under the frontier", "assets/css/flows-desk.css", [[".dk-grid[data-view=\"frontier\"] > #dkP-smile, .dk-grid[data-view=\"smile\"] > #dkP-frontier { display: none; }\n", ""]], RISK, [1440, 900], smiling],
     ["a phone that keeps the desk's columns", "assets/css/flows-desk.css", [["  .dk-four { grid-template-columns: minmax(0, 1fr); gap: 8px; }\n", "  .dk-four { grid-template-columns: repeat(4, 200px); gap: 8px; }\n"]], RISK, [390, 844]],
-    ["a short call's premium laid over its ratio on a phone", "assets/css/flows-desk.css", [["  .dk-row[data-strategy=\"sc\"][data-ratio] .dk-prem { display: none; }\n", ""]], SC, [390, 844]],
+    ["a short call's premium laid over its ratio on a phone", "assets/css/flows-desk.css", [["  .dk-list .dk-row[data-strategy=\"sc\"]:not([data-ratio]) .dk-prem { display: block; }\n", "  .dk-list .dk-row[data-strategy=\"sc\"] .dk-prem { display: block; }\n"]], SC, [390, 844]],
     ["short calls that keep every column on a tablet", "assets/css/flows-desk.css", [["  .dk-list.is-sc :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(90px, 1fr) minmax(130px, 1fr) minmax(146px, 1.1fr) minmax(46px, 0.6fr) minmax(52px, 0.7fr) minmax(62px, 0.8fr) 16px 20px; }\n  .dk-list.is-sc :is(.dk-prem, .dk-collat, [data-c=\"Premium\"], [data-c=\"Collateral\"]) { display: none; }\n", ""]], SC, [1024, 768]],
     ["a wide sheet on a phone", "assets/css/flows-lux-tools.css", [["{ width: 100vw; max-width: 100vw; margin: auto 0 0; }", "{ width: 1080px; max-width: none; margin: auto; }"]], BOTH, [390, 844]],
     ["terms that open in a corner", "assets/css/flows-lux-tools.css", [["max-height: calc(100dvh - 24px); margin: auto; padding: 0;", "max-height: calc(100dvh - 24px); margin: 0; padding: 0;"]], SC, [1440, 900]],

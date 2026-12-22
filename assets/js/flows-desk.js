@@ -1213,7 +1213,7 @@
     const m = isNum(r.moneyness);
     const otm = m === null ? null : r.strategy === "csp" ? m < 0 : m > 0;
     const atm = m !== null && Math.abs(m) < 5e-5;
-    const away = m === null ? "" : atm ? "at the money" : fmtPct(Math.abs(m), 1) + " " + (otm ? "OTM" : "ITM");
+    const away = m === null ? "" : atm ? "ATM" : fmtPct(Math.abs(m), 1) + " " + (otm ? "OTM" : "ITM");
     const earn = reportOf(r).state;
     const z = r.__sizing;
     const cell = (cls, label, text, tone, title, sub) => h("span", { class: "dk-c " + cls, "data-tone": tone || null, title: title || null }, h("small", null, label), text, sub ? h("em", { class: "dk-sub" }, sub) : null);
@@ -1235,7 +1235,7 @@
     h("span", { class: "dk-main" },
       h("span", { class: "dk-name" }, h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
         h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: r.strategy === "cc" ? "covered call" : "cash-secured put", e: r.expiry }) },
-          h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? "covered call" : "put"))),
+          h("b", null, kf(r.strike)), h("span", null, r.strategy === "cc" ? [h("i", { class: "dk-cov" }, "covered "), "call"] : "put"))),
       h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d", away ? h("span", { class: "dk-away" }, " · " + away) : null),
       reportMark(r)),
     h("span", { class: "dk-cells" },
