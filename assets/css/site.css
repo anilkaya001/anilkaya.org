@@ -144,7 +144,7 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --focus-ring: 2px solid var(--ice);
   --hit: 44px;
-  --halo: 0 0 4px 1px rgba(255, 255, 255, 0.55), 0 0 14px 3px rgba(223, 230, 245, 0.32);
+  --halo: 0 0 5px 1px rgba(255, 255, 255, 0.7), 0 0 16px 4px rgba(223, 230, 245, 0.4);
 
   --lamp: radial-gradient(110% 100% at -2% -2%, rgba(221, 231, 250, 0.0834) 0%, rgba(221, 231, 250, 0.0814) 4%, rgba(221, 231, 250, 0.0756) 8%, rgba(221, 231, 250, 0.0675) 12%, rgba(221, 231, 250, 0.0583) 16%, rgba(221, 231, 250, 0.0493) 20%, rgba(221, 231, 250, 0.0391) 25%, rgba(221, 231, 250, 0.0307) 30%, rgba(221, 231, 250, 0.0229) 36%, rgba(221, 231, 250, 0.0164) 43%, rgba(221, 231, 250, 0.011) 52%, rgba(221, 231, 250, 0.007) 63%, rgba(221, 231, 250, 0.004) 78%, rgba(221, 231, 250, 0.002) 100%, rgba(221, 231, 250, 0.0009) 135%, rgba(221, 231, 250, 0.0003) 190%, rgba(221, 231, 250, 0) 280%);
   --ground: var(--lamp), linear-gradient(180deg, rgb(9, 10, 13) 0%, rgb(8.58, 9.58, 12.6) 6.25%, rgb(8.17, 9.17, 12.19) 12.5%, rgb(7.75, 8.75, 11.78) 18.75%, rgb(7.33, 8.33, 11.35) 25%, rgb(6.96, 7.96, 10.93) 31.25%, rgb(6.79, 7.79, 10.58) 37.5%, rgb(6.61, 7.61, 10.23) 43.75%, rgb(6.43, 7.43, 9.87) 50%, rgb(6.25, 7.25, 9.51) 56.25%, rgb(6.07, 7.07, 9.14) 62.5%, rgb(5.89, 6.89, 8.89) 68.75%, rgb(5.71, 6.71, 8.71) 75%, rgb(5.54, 6.54, 8.54) 81.25%, rgb(5.36, 6.36, 8.36) 87.5%, rgb(5.18, 6.18, 8.18) 93.75%, rgb(5, 6, 8) 100%);
@@ -261,16 +261,20 @@ a:hover { text-decoration-color: currentColor; }
   position: absolute;
   inset: 0 0 -18px;
   z-index: -1;
-  background: linear-gradient(var(--lx-void) 30%, transparent);
+  background: var(--mat-chrome);
+  -webkit-backdrop-filter: blur(16px) saturate(1.8);
+  backdrop-filter: blur(16px) saturate(1.8);
+  -webkit-mask-image: linear-gradient(#000 62%, transparent);
+  mask-image: linear-gradient(#000 62%, transparent);
   opacity: 0;
   transition: opacity 200ms linear;
   pointer-events: none;
 }
-[data-lift] > .topbar::before { opacity: 0.92; }
+[data-lift] > .topbar::before { opacity: 1; }
 @supports (animation-timeline: scroll()) {
   .topbar::before { animation: site-lift linear both; animation-timeline: scroll(root); animation-range: 0 48px; }
 }
-@keyframes site-lift { to { opacity: 0.92; } }
+@keyframes site-lift { to { opacity: 1; } }
 .topbar__brand {
   position: relative;
   flex: none;
@@ -302,16 +306,17 @@ a:hover { text-decoration-color: currentColor; }
   white-space: nowrap;
   transition: color 160ms linear;
 }
-.pill a:hover, .pill a.is-active { color: var(--label-1); }
+.pill a:hover { color: var(--label-1); }
+.pill a.is-active { color: var(--white-hot); font-weight: 500; }
 .pill a::before { content: ""; display: none; }
 .pill a:focus-visible { outline-offset: -2px; border-radius: 8px; }
 .pill__here {
   position: absolute;
   left: 50%;
-  bottom: -5px;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
+  bottom: -6px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
   border-radius: 50%;
   background: var(--white-hot);
   box-shadow: var(--halo);
@@ -369,7 +374,9 @@ a:hover { text-decoration-color: currentColor; }
   .pill a { flex-direction: column; justify-content: center; gap: 5px; height: auto; min-height: 44px; padding: 0; font: 400 11px / 1 var(--font-text); letter-spacing: 0; }
   .pill a::before { display: block; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--g) center / 100% 100% no-repeat; mask: var(--g) center / 100% 100% no-repeat; }
   .pill a:active { opacity: 0.6; }
-  .pill__here { top: -1px; bottom: auto; width: 3px; height: 3px; margin-left: -1.5px; }
+  .pill a.is-active { font-weight: 500; }
+  .pill a.is-active::before { filter: drop-shadow(0 0 5px rgba(223, 230, 245, 0.55)); }
+  .pill__here { top: -2px; bottom: auto; }
   body { padding-bottom: var(--foot-room); }
   .site-footer { padding-bottom: var(--s-24); }
 }
@@ -383,7 +390,7 @@ a:hover { text-decoration-color: currentColor; }
 .page--mid { max-width: calc(1160px + var(--page-l) + var(--page-r)); margin-inline: auto; }
 .hero-t { font: var(--t-hero); letter-spacing: var(--track-hero); text-wrap: balance; }
 .lead { font: var(--t-20); color: var(--label-2); max-width: 34em; text-wrap: pretty; }
-:is(.hero-t, h1) + .lead { margin-top: var(--s-16); }
+:is(.hero-t, h1) + .lead { margin-top: var(--s-24); }
 .lead + .btns { margin-top: var(--s-32); }
 .eye { font: var(--t-15); color: var(--label-2); }
 .fig { font: 600 62px / 1.06 var(--font-text); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -535,19 +542,19 @@ a:hover { text-decoration-color: currentColor; }
   ::view-transition-group(site-here) { animation-duration: 520ms; }
   ::view-transition-old(root) { animation: 160ms cubic-bezier(0.4, 0, 1, 1) both lx-out; }
   ::view-transition-new(root) { animation: 420ms cubic-bezier(0.22, 1, 0.36, 1) both lx-in; }
-  :is(::view-transition-old(lx-bar), ::view-transition-new(lx-bar), ::view-transition-old(lx-tabs), ::view-transition-new(lx-tabs)) { animation-duration: 240ms; animation-timing-function: linear; }
+  ::view-transition-old(lx-bar), ::view-transition-new(lx-bar), ::view-transition-old(lx-tabs), ::view-transition-new(lx-tabs) { animation-duration: 240ms; animation-timing-function: linear; }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 767.98px) { .pill { view-transition-name: lx-tabs; } }
 @keyframes lx-out { to { opacity: 0; filter: blur(5px) brightness(0.7); } }
 @keyframes lx-in { from { opacity: 0; filter: blur(9px); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
-  .topbar::before { animation: none; }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root { --label-2: var(--lx-ink-2); --label-3: var(--lx-ink-3); --sep: var(--lx-rule); --sep-strong: var(--lx-rule-2); --lx-pane: var(--surface-1); --lx-pane-2: var(--surface-2); --lx-float: var(--surface-2); --mat-side: var(--surface-1); --ground: var(--lx-void); }
-  .pill { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .pill, .topbar::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topbar::before { background: var(--lx-void); }
 }
 @media (forced-colors: active) {
   body::before { display: none; }
