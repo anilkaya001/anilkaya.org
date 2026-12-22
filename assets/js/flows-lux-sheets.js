@@ -164,7 +164,13 @@
     return out.filter((r) => r.sign !== 0 && r.hi > r.lo);
   }
 
-  const model = Object.freeze({ profileOf, signs, movesOf, beyond, pile, reacted, river, calm, payAt, gridOf, atOf, expiryLine, runs, world, odds, leanOf, spans });
+  function shorter(t) {
+    const parts = String(t).replace(/\.$/, "").split(/(; |\. )/), out = [String(t)];
+    for (let n = parts.length - 2; n > 0; n -= 2) out.push(parts.slice(0, n).join("") + ".");
+    return out;
+  }
+
+  const model = Object.freeze({ shorter, profileOf, signs, movesOf, beyond, pile, reacted, river, calm, payAt, gridOf, atOf, expiryLine, runs, world, odds, leanOf, spans });
   if (typeof document === "undefined") { globalThis.__SheetsTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -201,7 +207,13 @@
     m.replaceChildren(h("header", { class: "ls-h" }, h("h2", { class: "ui-mod-t ls-t", id: m.id + "-t" }, o.title), say, h("span", { class: "ls-tools", "data-wide": o.tools ? "1" : null }, o.tools || null, was)), body);
     const seg = o.tools && o.tools.classList && o.tools.classList.contains("ui-seg") ? o.tools : null, on = seg && seg.querySelector('[aria-selected="true"]');
     if (on) requestAnimationFrame(() => { seg.scrollLeft = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2; });
-    return { body, info: (b) => m.querySelector(".ls-tools").append(b), say: (t) => { put(say, t || o.say || ""); say.toggleAttribute("data-on", !!t); } };
+    let said = o.say || "";
+    const fit = () => {
+      for (const t of phone.matches ? [said] : shorter(said)) { put(say, t); if (phone.matches || say.scrollWidth <= say.clientWidth) break; }
+      if (say.textContent === said) say.removeAttribute("title"); else say.title = said;
+    };
+    new ResizeObserver(fit).observe(say);
+    return { body, info: (b) => m.querySelector(".ls-tools").append(b), say: (t) => { said = t || o.say || ""; say.toggleAttribute("data-on", !!t); fit(); } };
   }
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const dayName = (iso) => { const t = Date.parse(iso + "T00:00:00Z"); return Number.isFinite(t) ? DAYS[new Date(t).getUTCDay()] : "The session"; };

@@ -256,10 +256,20 @@
     return out.sort((a, b) => a - b).map((i) => items[i]);
   }
 
+  function once(items) {
+    const seen = new Set();
+    return items.filter(([kind, it]) => {
+      const figs = (it && Array.isArray(it.cites) ? it.cites : []).map((c) => String(c.display)).filter((d) => /\d/.test(d)).sort().join("|"), key = kind + ":" + figs;
+      if (figs && seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   const passed = (days, from, to) => new Set(days.filter((d) => d > from && d <= to)).size;
   const nearer = (unit, by) => String(unit).replace(/^in (\d+) sessions?$/, (all, n) => (n - by > 0 ? "in " + (n - by) + (n - by === 1 ? " session" : " sessions") : n - by === 0 ? "today" : ""));
 
-  const model = Object.freeze({ passed, nearer, choose, onCurve, reads, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
+  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -429,8 +439,8 @@
       let at = rows[0];
       for (const r of rows) if (Math.abs(r.d - 30) < Math.abs(at.d - 30)) at = r;
       point(svg, X(at.d), Y(at.v), { tone: "ice", r: 2.6, k: 1 });
-      const e = pts[pts.length - 1], tail = pts.filter((p) => p[0] > x1 - 46).map((p) => p[1]), above = Math.min(...tail) - 6, below = Math.max(...tail) + 14, under = above < 11 || (below < H - FOOT - 4 && band.length > 1 && e[1] < Y(band[band.length - 1].q3)), ly = under ? below : above;
-      text(svg, x1, ly, F.pct(end.v, 1), "lx-tx-1", "end");
+      const e = pts[pts.length - 1], lx = Math.min(x1, Math.max(e[0], IN + 40)), tail = pts.filter((p) => p[0] > e[0] - 46).map((p) => p[1]), above = Math.min(...tail) - 6, below = Math.max(...tail) + 14, under = above < 11 || (below < H - FOOT - 4 && band.length > 1 && e[1] < Y(band[band.length - 1].q3)), ly = under ? below : above;
+      text(svg, lx, ly, F.pct(end.v, 1), "lx-tx-1", "end");
       if (band.length > 1 && W > 170) { const b = band[band.length - 1], y = Math.min(H - FOOT - 4, Math.max((Y(b.q1) + Y(b.q3)) / 2 + 4, Y(b.q1) - 3)); if (Math.abs(y - ly) > 13 && (y - 11 > Math.max(...tail) || y + 4 < Math.min(...tail))) text(svg, x1, y, "its year", "lx-tx-3", "end"); }
     });
   }
@@ -624,7 +634,7 @@
     return whole.length > 40 && whole.indexOf(", ") > 8 ? whole.slice(0, whole.indexOf(", ")) : whole;
   }
 
-  const claims = (items) => choose(items, matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches ? 6 : 4);
+  const claims = (items) => choose(once(items), matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches ? 6 : 4);
 
   function cited(list, ids) {
     const rows = list.map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => (!ids || ids.has(c.id)) && c.untrusted !== true && (/\d/.test(c.display) ? String(c.display).length < 26 : String(c.display).length < 14));

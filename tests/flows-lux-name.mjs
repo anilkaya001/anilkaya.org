@@ -138,6 +138,8 @@ function judgeName(N) {
   const items = [["now", 1], ["drivers", 2], ["drivers", 3], ["drivers", 4], ["tensions", 5], ["watch", 6], ["watch", 7]], pick = (list, n) => N.choose(list, n).map((q) => q[1]).join();
   t(pick(items, 4) === "1,2,5,6" && pick(items, 6) === "1,2,3,5,6,7" && pick(items, 9) === "1,2,3,4,5,6,7", "four claims are one of each kind before a second of any, in the order they were written");
   t(pick(items.slice(0, 4), 4) === "1,2,3,4" && pick([["drivers", 2], ["watch", 6]], 4) === "2,6" && pick([], 4) === "", "a kind that is absent leaves its place to the next");
+  const told = (...d) => ({ cites: d.map((display) => ({ display })) }), twice = [["drivers", told("$18.93", "pinned")], ["watch", told("$18.93")], ["watch", told("$18.93", "pinned")], ["watch", told("$20.00")], ["tensions", told("pinned")], ["tensions", told("pinned")]];
+  t(N.once(twice).map((q) => twice.indexOf(q)).join() === "0,1,3,4,5", "two things to watch that rest on the same figure are one, and a claim without a figure is never taken for a repeat");
   t(N.runs([1, 2, 3, 5, 7, 8]) === "a\u2013c e g h" && N.runs([4]) === "d" && N.runs([26, 27, 28]) === "z\u2013ab" && N.runs([52, 53]) === "az ba" && N.runs([]) === "", "sources in a row are a range, and carry letters where claims carry numbers");
   return bad;
 }
@@ -210,6 +212,8 @@ function judgeSheets(S) {
   const od = S.odds(w, [{ id: "call", label: "Call wall", px: 112 }, { id: "put", label: "Put wall", px: 100.1 }], (x) => x - 100);
   const call = od.find((q) => q.id === "call");
   t(near(call.q, 1 - phi(Math.log(112 / 101) / 0.08), 1e-9) && near(call.p, 1 - phi(Math.log(112 / 101) / 0.05), 1e-9) && near(call.gap, call.p - call.q) && call.pay === 12 && !od.some((q) => q.id === "put"), "the odds of ending past a level, on the side it lies, and none for a level at spot");
+  const told = "Calls, ask side: $8.31M, 57% of the premium. Most: same day 51.5%; near the money 47%; sweep 9%.";
+  t(S.shorter(told).join("|") === [told, "Calls, ask side: $8.31M, 57% of the premium. Most: same day 51.5%; near the money 47%.", "Calls, ask side: $8.31M, 57% of the premium. Most: same day 51.5%.", "Calls, ask side: $8.31M, 57% of the premium."].join("|") && S.shorter("One clause at 1.5%.").join("|") === "One clause at 1.5%.", "a sentence with no room loses its last clause and ends as a sentence");
   t(near(od.find((q) => q.id === "u1").q, 0.1587, 1e-3) && near(od.find((q) => q.id === "d1").q, 0.1587, 1e-3) && od.every((q, i) => !i || q.x < od[i - 1].x), "one deviation out holds a sixth, and prices run down the table");
   t(S.world(eng, e, { ...FQ, smileGate: () => ({ sound: false, state: "bound" }) }) === null && S.world(eng, null, FQ) === null, "a fit the site does not stand behind draws no world");
   return bad;
@@ -287,6 +291,9 @@ const WRONG = [
   [NAME, /cannot be checked/, ["off.length < LEAST || ", ""]],
   [NAME, /each once/, ["d > from && d <= to", "d >= from && d <= to"]],
   [NAME, /session that runs/, ['n - by === 0 ? "today" : ""', 'n - by === 0 ? "" : ""']],
+  [NAME, /are one/, ["if (figs && seen.has(key)) return false;", ""]],
+  [NAME, /are one/, ['key = kind + ":" + figs', "key = figs"]],
+  [NAME, /never taken for a repeat/, ["if (figs && seen.has(key))", "if (seen.has(key))"]],
   [NAME, /one of each kind/, ["for (let k = 0; out.length < most && kinds.some((q) => q.length > k); k++) for (const q of kinds) if (q.length > k && out.length < most) out.push(q[k]);", "for (let i = 0; i < Math.min(most, items.length); i++) out.push(i);"]],
   [NAME, /order they were written/, ["out.sort((a, b) => a - b)", "out"]],
   [NAME, /repeat the score/, ["for (const x of (rest ? stems(rest) : []).concat(stems(t)))", "for (const x of stems(t))"]],
@@ -308,6 +315,7 @@ const WRONG = [
   [SHEETS, /does not stand behind/, ['if (!(gate.sound || gate.state === "flat") || !(S > 0)) return null;', "if (!(S > 0)) return null;"]],
   [SHEETS, /gap stays a gap/, ["num(p[0]) !== null && p[1] !== null", "num(p[0]) !== null"]],
   [SHEETS, /never fills a gap/, ["x === null ? null : (a[", "(a["]],
+  [SHEETS, /loses its last clause/, ['parts.slice(0, n).join("") + "."', 'parts.slice(0, n + 1).join("")']],
   [WALL, /units the screen states/, ["v / scale", "v * scale"]],
   [WALL, /implied by the previous close/, ["chg / (iv / YEAR)", "chg / iv"]],
   [WALL, /on the wall once/, ["if (!seen.has(t) && ", "if ("]],
