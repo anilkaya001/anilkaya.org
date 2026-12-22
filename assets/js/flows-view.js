@@ -397,7 +397,8 @@
       return [F.strike(p), K.odds(law.cdf(x)), K.odds(V.viewCdf(law, st.view, x)), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", v === null ? DASH : [P.whole(v), UI.lux.toneOf(v)]];
     });
     if (kind() === "market") return [["Price", "Options, below", "Options, above"], rows.map((r, i) => [r[0], r[1], K.odds(1 - law.cdf(Math.log(ps[i] / law.F)))])];
-    return [["Price", "Options, below", kind() === "site" ? "Site's law, below" : "You, below", "Ideal pays", "Structure"], rows];
+    const heads = ["Price", "Options, below", kind() === "site" ? "Site's law, below" : "You, below", "Ideal pays"];
+    return c ? [[...heads, "Structure"], rows] : [heads, rows.map((r) => r.slice(0, 4))];
   }
   function paintCard() {
     const c = card();

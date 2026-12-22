@@ -147,7 +147,7 @@
   .vw { grid-template-columns: minmax(0, 1fr) 312px; }
   .vw-title { min-height: 32px; margin-bottom: 8px; }
   .vw-lead { flex-wrap: wrap; }
-  .vw-facts { flex: 1 1 100%; justify-content: space-between; gap: 12px; }
+  .vw-facts { flex: 1 1 100%; gap: 32px; }
   .vw .ui-mod-h > .vw-say > [data-k="note"] { display: none; }
   .flows-body .vw #vwTop { flex-wrap: wrap; }
   .vw #vwTop > .vw-presets { flex: 1 1 100%; margin: 0 -8px; }

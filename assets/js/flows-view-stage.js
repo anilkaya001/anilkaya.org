@@ -128,9 +128,10 @@
       rules.push({ cls: "lx-rule-l", d: `M0 ${L.base + 0.5}H${L.W}` }, { cls: "lx-rule-l", d: `M0 ${L.foot + 0.5}H${L.W}` });
       if (o.shown > 0.5 || o.ideal > 0.5) rules.push({ cls: "lx-rule-l", d: `M0 ${Math.round(o.zero) + 0.5}H${L.W}` });
       for (const v of scene.ticksOf(lo, hi, Math.max(3, Math.floor(L.W / (L.phone ? 78 : 110))))) {
-        const x = xOf(v);
+        const x = xOf(v), half = wide(F.strike(v)) / 2;
+        if (x < half - 1 || x > L.W - half + 1) continue;
         rules.push({ cls: "lx-rule-m", d: `M${Math.round(x) + 0.5} ${L.foot + 1}v4` });
-        if (x > 16 && x < L.W - 16) put({ text: F.strike(v), x, y: L.foot + 17, cls: "lx-tx-3", id: "tick" });
+        put({ text: F.strike(v), x: clamp(x, half, L.W - half), y: L.foot + 17, cls: "lx-tx-3", id: "tick" });
       }
 
       if (o.odds) for (const q of o.odds) {

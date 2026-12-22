@@ -70,7 +70,7 @@ export function drawBody(glyph, name = "") {
       </div>
     </section>
     <section class="ui-card ui-mod vw-table" id="vwTable" aria-labelledby="vwTableH">
-      <header class="ui-mod-h"><h2 class="ui-mod-t" id="vwTableH">Price by price</h2><span class="lx-meta">chance below each price, and what it pays</span></header>
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="vwTableH">At each price</h2><span class="lx-meta">the chance below it, and what it pays</span></header>
       <div class="vw-rows" id="vwRows"></div>
     </section>
   </div>
