@@ -284,7 +284,7 @@ const wrong = [
   ["a net so far called the share of its own premium", { [READ]: [["words = rep && lens.far ? lens.far : lens", "words = lens"]] }, /share of the whole day's premium|its base/],
   ["sessions counted from today under last night's date", { [READ]: [["if (R.lens.id === \"reports\") return {", "if (false) return {"]] }, /counted from today/],
   ["a report without a time told as a day", { [READ]: [["next.filter((i) => !R.open[i])", "next.slice()"], ["next.filter((i) => R.open[i])", "[]"]] }, /not told as a day/],
-  ["a group inside the line called the furthest", { [READ]: [["judged(R).filter((g) => past(R, g.v))", "judged(R)"]] }, /past the line a light must pass/],
+  ["a group inside the line called the furthest", { [READ]: [["listed(R).filter((g) => past(R, g.v))", "listed(R)"]] }, /past the line a light must pass/],
   ["a lean without its base", { [READ]: [["(sided > 0.995 ?", "(true ?"]] }, /of how much/],
   ["an address for a name off the map left unanswered", { [READ]: [["if (o.want) out.push", "if (o.wants) out.push"]] }, /without a light says so/],
   ["the market's own funds called missing", { [READ]: [["(o.hub || []).includes(o.want) ?", "o.want === null ?"]] }, /without a light says so/],

@@ -445,17 +445,83 @@ async function judgeRing(browser, opts = {}) {
   return faults;
 }
 
+const crowdWorld = (t) => {
+  const { fields, rows } = WORLD.strips, at = (f) => fields.indexOf(f), set = (row, by) => { const out = row.slice(), prev = row[at("prev")]; out[at("px")] = Number((prev * (1 + by)).toFixed(2)); out[at("chg")] = Number((out[at("px")] / prev - 1).toFixed(6)); return out; };
+  return { ...WORLD, strips: { ...WORLD.strips, rows: Object.fromEntries(Object.entries(rows).map(([n, r]) => [n, set(r, n === t ? Math.exp(-2.6 * cell("sig", t)) - 1 : r[at("chg")] * 0.6)])) } };
+};
+
+async function judgeTold(browser, opts = {}) {
+  const faults = [];
+  for (const t of ["SYJ120", "SYF177", "SYA146"]) {
+    const { page, context, errors } = await openField(browser, { world: crowdWorld(t), width: 390, height: 844, touch: true, dpr: 2, ...opts });
+    await settle(page);
+    const said = await text(page, "fldSaid"), named = await page.evaluate(() => window.FlowsUI.field.labels().filter((l) => l.kind === "name").map((l) => l.text));
+    if (!said.includes("; " + t + " went furthest, " + MINUS + "2.6.") || !named.includes(t)) faults.push("told: the name the sentence gives has its name on the map, in a crowd too: " + t + " | " + said + " | " + named);
+    if (errors.length) faults.push("told: page error " + errors[0]);
+    await context.close();
+  }
+  return faults;
+}
+
+async function judgeNote(browser, opts = {}) {
+  const bare = { ...WORLD, relations: { ...WORLD.relations, p: WORLD.relations.p.map(() => []), a: undefined, groups: [], g: WORLD.relations.g.map(() => -1) } }, faults = [], { page, context, errors } = await openField(browser, { world: bare, width: 390, height: 844, touch: true, dpr: 2, hash: "#z=5", ...opts });
+  await settle(page);
+  const under = async () => { const [who, v] = await page.evaluate((names) => { const F = window.FlowsUI.field; return [names.map((t) => F.light(t)).filter((l) => l && l.glow > 0.2).sort((a, b) => b.r - a.r)[0], F.view()]; }, buildField(bare).t); return [v.x + (who.x - v.ox - (70 - v.ox)) / v.s, v.y + (who.y - v.oy - (12 - v.oy)) / v.s, who.r]; }, [cx, cy, r] = await under();
+  await goHash(page, "#z=5&c=" + cx.toFixed(0) + "," + cy.toFixed(0));
+  const note = await page.evaluate(() => { const n = document.getElementById("fldNotes"), s = n.querySelector("span"), q = document.createRange(); q.selectNodeContents(s); const b = q.getBoundingClientRect(), ink = getComputedStyle(s).color.match(/[\d.]+/g).map(Number); s.style.color = "transparent"; return { said: n.textContent, ink, box: { x: b.x, y: b.y, width: b.width, height: b.height } }; });
+  const { data, info } = await sharp(await page.screenshot({ clip: note.box })).raw().toBuffer({ resolveWithObject: true }), lin = (v) => { const u = v / 255; return u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }, L = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]), a = note.ink[3] === undefined ? 1 : note.ink[3];
+  let least = Infinity;
+  for (let q = 0; q < info.width * info.height; q++) { const p = [0, 1, 2].map((c) => data[q * info.channels + c]), on = L(p.map((v, c) => note.ink[c] * a + v * (1 - a))), off = L(p); least = Math.min(least, (Math.max(on, off) + 0.05) / (Math.min(on, off) + 0.05)); }
+  if (!note.said.startsWith("Placed by sector: ") || !(r > 8) || !(least >= 4.5)) faults.push("note: a note is read over any light that passes under it: " + note.said + " " + [r.toFixed(1), least.toFixed(2)]);
+  if (errors.length) faults.push("note: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
+async function judgeSectors(browser, opts = {}) {
+  const { page, context, errors } = await openField(browser, { world: WORLD, ...opts }), faults = [], seen = [];
+  for (const z of [1, 1.9, 2.1, 2.3, 2.4, 2.5]) {
+    if (z > 1) await goHash(page, "#z=" + z);
+    const own = (await page.evaluate(() => window.FlowsUI.field.labels())).filter((l) => l.kind === "sector"), at = await shotOf(page);
+    seen.push([z, own.length, own.length ? median(own.map((l) => { let most = 0; for (let x = l.x; x < l.x + l.w; x += 1) for (let y = l.y; y < l.y + l.h; y += 1) most = Math.max(most, lum(at(x, y, 0.5))); return most; })) : 0]);
+  }
+  if (seen[0][1] !== 11 || seen.some(([, n, b]) => n > 0 && b < seen[0][2] * 0.42)) faults.push("sectors: a sector's name is drawn to be read, or not at all: " + seen.map(([z, n, b]) => z + ":" + n + ":" + b.toFixed(0)));
+  if (errors.length) faults.push("sectors: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
+async function judgeGroups(browser, opts = {}) {
+  const { page, context, errors } = await openField(browser, { world: WORLD, hash: "#v=list", ...opts }), faults = [], say = (c, m) => { if (!c) faults.push(m); };
+  for (const id of ["move", "premium"]) {
+    if (id !== "move") await lens(page, id);
+    await page.waitForTimeout(250);
+    const got = await page.evaluate(() => { const own = [...document.querySelectorAll("#fldTop .lx-tr:not(.lx-th)")].filter((r) => r.checkVisibility()); return { title: document.getElementById("fldTopT").textContent, rows: own.map((r) => [...r.querySelectorAll(".lx-tc")].map((c) => c.textContent)) }; });
+    const all_ = P.groups.map((g, k) => { const own = P.t.map((_, i) => i).filter((i) => P.g[i] === k), at = own.filter((i) => !Number.isNaN(truth(id, P.t[i]))), by = at.slice().sort((a, b) => (cell("mcap", P.t[b]) || 0) - (cell("mcap", P.t[a]) || 0) || a - b).slice(0, 2); return { v: median(at.map((i) => truth(id, P.t[i]))), n: at.length, of: own.length, name: by.map((i) => P.t[i]).join(", ") + " and peers" }; }).filter((g) => g.n >= 3 && (g.n >= 5 || g.n * 2 >= g.of)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || b.n - a.n);
+    const dp = id === "move" ? 1 : 0, sign = (v) => { const q = (Math.floor(Math.abs(v) * 10 ** dp + 0.5) / 10 ** dp).toFixed(dp); return Number(q) === 0 ? null : (v > 0 ? "+" : MINUS) + q; };
+    say(got.title === "Groups" && got.rows.length >= Math.min(all_.length, 6) && got.rows.every((r, k) => { const g = all_.find((q) => q.name === r[0]); return g && Math.abs(Math.abs(g.v) - Math.abs(all_[k].v)) < 1e-9 && r[1] === (g.n < g.of ? whole(g.n) + " of " + whole(g.of) : whole(g.of) + " names") && (sign(g.v) === null || r[2] === sign(g.v)); }), "groups: beside the list in " + id + " are the groups, the furthest median first, each with the names it has read: " + JSON.stringify(got.rows.slice(0, 5)) + " | " + all_.slice(0, 5).map((g) => g.name + " " + g.n + "/" + g.of + " " + g.v.toFixed(3)));
+  }
+  await page.evaluate(() => [...document.querySelectorAll("#fldTop .lx-tr:not(.lx-th)")].find((r) => r.checkVisibility()).querySelector(".lx-go").click());
+  await page.waitForTimeout(900);
+  await settle(page);
+  const s = await state(page), first = await page.evaluate(() => { const r = [...document.querySelectorAll("#fldTop .lx-tr:not(.lx-th)")][0]; return r ? r.textContent : ""; }), who = P.groups.map((g, k) => P.t.filter((_, i) => P.g[i] === k)), L = await page.evaluate(() => { const v = window.FlowsUI.field.view(); return [v.W, v.H]; }), all = await lights(page), inside = who.map((own) => own.filter((t) => { const l = all[AT.get(t)]; return l.x > 0 && l.y > 0 && l.x < L[0] && l.y < L[1]; }).length / own.length);
+  say(s.view === "map" && s.cam.z >= 2.9 && inside.some((q) => q === 1), "groups: a press shows the group whole on the map: " + JSON.stringify([s.view, s.cam.z, Math.max(...inside), first.slice(0, 20)]));
+  if (errors.length) faults.push("groups: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
 async function judgeGlow(browser, opts = {}) {
   const { page, context } = await openField(browser, { world: WORLD, ...opts }), got = await page.evaluate(() => {
-    const host = document.createElement("div"), n = 14, PAINT = window.FlowsUI.fieldPaint, p = PAINT.make(host, "2d", () => {}), at = Array.from({ length: n }, (_, k) => [100 + Math.cos(k / n * 2 * Math.PI) * 22, 100 + Math.sin(k / n * 2 * Math.PI) * 22]), rgb = [0.5, 0.36, 0.2], f = (own) => Float32Array.from({ length: n }, () => own);
+    const host = document.createElement("div"), n = 14, PAINT = window.FlowsUI.fieldPaint, p = PAINT.make(host, "2d", () => {}), at = Array.from({ length: n }, (_, k) => [100 + Math.cos(k / n * 2 * Math.PI) * 18, 100 + Math.sin(k / n * 2 * Math.PI) * 18]), rgb = [0.5, 0.36, 0.2], f = (own) => Float32Array.from({ length: n }, () => own);
     p.canvas.width = p.canvas.height = 200;
-    p.paint({ view: { W: 200, H: 200, k: 1, s: 1, toX: (x) => x, toY: (y) => y }, dpr: 1, spot: { x: at.map((q) => q[0]), y: at.map((q) => q[1]) }, n, min: 1, rgb: Float32Array.from({ length: n * 3 }, (_, q) => rgb[q % 3]), glow: f(1), alpha: f(1), rad: f(6), ring: f(0), look: 1, ties: null, discs: [] });
-    const c = p.read(100, 100, 1), H = PAINT.reachOf(6, 1), one = PAINT.HALO_GAIN * PAINT.haloAt(22 / H);
+    p.paint({ view: { W: 200, H: 200, k: 1, s: 1, toX: (x) => x, toY: (y) => y }, dpr: 1, spot: { x: at.map((q) => q[0]), y: at.map((q) => q[1]) }, n, min: 1, rgb: Float32Array.from({ length: n * 3 }, (_, q) => rgb[q % 3]), glow: f(1), alpha: f(1), rad: f(10), ring: f(0), look: 1, ties: null, discs: [] });
+    const c = p.read(100, 100, 1), H = PAINT.reachOf(10, 1), one = PAINT.HALO_GAIN * PAINT.haloAt(18 / H);
     return { c, rgb, one, n };
   });
   await context.close();
   const a = got.c[3] / 255, seen = got.c.slice(0, 3).map((v) => v / 255 * a), want = got.rgb.map((v) => 1 - (1 - v * got.one) ** got.n), sum = got.rgb.map((v) => v * got.one * got.n);
-  return sum[0] > 1.05 && seen.every((v, k) => Math.abs(v - want[k]) < 0.07) ? [] : ["glow: many lights close together add up and never burn to white: " + JSON.stringify([seen, want, sum].map((q) => q.map((v) => Number(v.toFixed(2)))))];
+  return sum[0] > 1.2 && seen.every((v, k) => Math.abs(v - want[k]) < 0.07) ? [] : ["glow: many lights close together add up and never burn to white: " + JSON.stringify([seen, want, sum].map((q) => q.map((v) => Number(v.toFixed(2)))))];
 }
 
 async function judgeKeys(browser, opts = {}) {
@@ -542,6 +608,7 @@ try {
   if (mine(2)) {
     await rule("LENSES", () => opened(async (page) => { const out = []; for (const id of LENSES) { if (id !== "move") await lens(page, id); out.push(...await judgeWords(page, id), ...await judgePixels(page, id), ...(await judgeLabels(page)).map((f) => "in " + id + ", " + f)); } return out; })(browser));
     await rule("LIST", () => judgeList(browser));
+    await rule("GROUPS", () => judgeGroups(browser));
     await rule("ADDRESS", () => judgeAddress(browser));
     await rule("SLOW", () => judgeSlow(browser));
     await rule("MORNING", () => judgeMorning(browser));
@@ -555,6 +622,9 @@ try {
     await rule("HUB", () => judgeHub(browser));
     await rule("RING", () => judgeRing(browser));
     await rule("GLOW", () => judgeGlow(browser));
+    await rule("TOLD", () => judgeTold(browser));
+    await rule("NOTE", () => judgeNote(browser));
+    await rule("SECTORS", () => judgeSectors(browser));
     await rule("NIGHT", () => judgeNight(browser));
     await rule("STILL", () => judgeStill(browser));
     await rule("PAINTERS", async () => {
@@ -611,7 +681,11 @@ try {
       ["grey figures without their day on a phone", "flows-field.js", [["Q.restSaid(R, S.view === \"list\")", "Q.restSaid(R, false)"]], judgeList, /grey figures have their day/],
       ["a partner cut at the pane's edge", "flows-field-panels.js", [["m.kins.toggleAttribute(\"data-more\", m.kins.scrollWidth > m.kins.clientWidth + 1)", "m.kins.toggleAttribute(\"data-more\", false)"]], phone, /fades and is not cut/],
       ["the partners' move left off the phone", "flows-field.css", [[".fld-pk-s > :not(.fld-pk-k)) { display: none; }", ".fld-pk-s) { display: none; }"]], phone, /how its partners moved/],
-      ["the furthest name left off the map", "flows-field.js", [["S.told = S.filter ? -1 : Q.furthest(R);", "S.told = -1;"], ["S.tops = new Set(M.standouts(", "S.tops = new Set((R.rep ? () => [] : M.standouts)("]], opened((p) => judgeWords(p, "move", 1237), { hash: "#m=1237" }), /the map names it too/],
+      ["the furthest name left off the map", "flows-field.js", [["S.told = S.filter ? -1 : Q.furthest(R);", "S.told = -1;"]], judgeTold, /in a crowd too/],
+      ["a note laid bare over the lights", "flows-field.css", [[" background: color-mix(in srgb, var(--ground-base) 88%, transparent); color: var(--label-2);", " color: var(--label-2);"]], judgeNote, /read over any light/],
+      ["a sector's name left as a ghost", "flows-field-ink.js", [["GHOST = 0.35", "GHOST = 0.02"]], judgeSectors, /to be read, or not at all/],
+      ["groups in the order of the map", "flows-field-read.js", [["const listed = (R) => judged(R).sort(order(R.lens));", "const listed = (R) => judged(R);"]], judgeGroups, /furthest median first/],
+      ["a group's press that shows another place", "flows-field.js", [["if (to) fly(to); cursor.focus", "cursor.focus"]], judgeGroups, /group whole on the map/],
       ["a bar without its day", "flows-field.js", [["day: F.day(S.session.day) }", "day: \"\" }"]], judgeReplay, /which day it holds/],
       ["an index said to be read in the middle", "flows-field.js", [["hub: S.small ? M.HUB_FUNDS.slice(0, 1) : M.HUB_FUNDS", "hub: M.HUB_NAMES"]], judgeAddress, /only where its figure stands/],
       ["the phone's hand over the map", "flows-field.css", [["grid-row: key / chips;", "grid-row: map / chips;"]], phone, /lane|moves nothing/],
@@ -632,7 +706,7 @@ try {
       ["a loop that never rests", "flows-field.js", [["if (jobs.size) wake();\n  }", "wake();\n  }"]], judgeStill, /nothing is painted/],
       ["the ranking the wrong way round", "flows-field-model.js", [["(values[b] - values[a]) * way || size[b] - size[a]", "(values[a] - values[b]) * way || size[b] - size[a]"]], move, /listed in order/],
       ["a status that speaks at every price", "flows-field.js", [["    wait(null);\n    notes();", "    wait(null);\n    tell();\n    notes();"]], judgeRail, /read aloud/],
-      ["groups inside the line named on the map", "flows-field-read.js", [["judged(R).filter((g) => past(R, g.v))", "judged(R)"]], move, /past the line/],
+      ["groups inside the line named on the map", "flows-field-read.js", [["listed(R).filter((g) => past(R, g.v))", "listed(R)"]], move, /past the line/],
       ["how many were read left off the map", "flows-field.js", [["part: Q.part(g, S.small)", "part: \"\""]], inLens("flow"), /with how many were read/],
       ["a group's name far from its lights", "flows-field-ink.js", [["for (const gap of [6, 14, 24, 36])", "for (const gap of [66, 80, 94])"]], inLens("premium", "dealers"), /middle of its own lights/],
       ["the furthest lights burnt to white", "flows-field.js", [["SIDE_HOT = 0.35", "SIDE_HOT = 1"]], move, /colour of their side/],

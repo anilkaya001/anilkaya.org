@@ -147,7 +147,7 @@
 
   function boxes() {
     const p = plane.getBoundingClientRect(), out = [];
-    for (const [el, pad] of [[$("fldZoom"), 4], [$("fldNotes"), 2], [PHONE.matches ? $("fldTools") : null, 4]]) {
+    for (const [el, pad] of [[$("fldZoom"), 4], [$("fldNotes"), 2], [$("fldIdea"), 2], [PHONE.matches ? $("fldTools") : null, 4]]) {
       if (!el || !el.checkVisibility || !el.checkVisibility()) continue;
       const r = el.getBoundingClientRect();
       if (r.width > 1 && r.height > 1) out.push({ x: r.left - p.left - pad, y: r.top - p.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 });
@@ -227,6 +227,7 @@
     S.loudly = loud;
     S.paints++;
     seat();
+    root.toggleAttribute("data-in", z > 1.02);
     off($("fldAll"), Math.abs(z - 1) < 0.02 && Math.abs(S.cam.x) < 1 && Math.abs(S.cam.y) < 1);
     off($("fldIn"), z >= M.ZOOM_MAX - 0.01);
     off($("fldOut"), z <= M.ZOOM_MIN + 0.01);
@@ -289,7 +290,7 @@
     root.toggleAttribute("data-peek", i >= 0);
     $("fldPeek").hidden = i < 0;
     $("fldTop").hidden = i >= 0 && !ROOMY.matches;
-    if (crown && S.R && !$("fldTop").hidden) crown.paint(S.R, inside);
+    if (S.R) ranking();
     if (i < 0) { hand.paint(null); return; }
     const R = readingOf("move"), near = ([j, r], way) => ({ i: j, t: f.t[j], r: r * way });
     hand.paint({ t: f.t[i], lens: S.lens, unit: S.lensNow.label, at: (j) => ({ ...readAs(j, S.lensNow), lens: S.lensNow }), px: R.px[i], chg: R.chg[i], place: placeOf(i), stamp: whenOf(i), of: (lens) => readAs(i, lens), partners: f.partners[i].map((p) => near(p, 1)), against: f.against[i].map((p) => near(p, -1)), kin: Q.kinSaid(S.R, i), near: Q.company(f, S.spot, i), night: nightly() });
@@ -310,6 +311,7 @@
     stamp.title = st.text;
     if (next) wake2 = setTimeout(words, Math.min(next - now + 250, 600000));
   }
+  const ranking = () => { if (crown && !$("fldTop").hidden) crown.paint(S.R, inside, S.view === "list"); };
   let told = null;
   function notes() {
     const f = S.field, own = Q.troubles({ want: S.want, hub: S.small ? M.HUB_FUNDS.slice(0, 1) : M.HUB_FUNDS, map: S.faults.map, live: S.faults.live, placed: f && f.truth && f.truth.pairs === 0 ? "sector" : null, mapDay: f ? f.day : null, night: S.m ? S.m.night : null, windows: S.lead && S.lead.status === "ok" && S.windows ? S.windows.rows.length : null }), text = own.map((o) => o.text).join(" ");
@@ -323,7 +325,7 @@
   function legend() {
     words();
     key.paint({ R: S.R, filter: S.filter, css: cssOf, dpr: S.dpr, size: sizeSaid(), hz: S.m.hz });
-    if (!$("fldTop").hidden) crown.paint(S.R, inside);
+    ranking();
     chips.paint(S.R, inside);
   }
   function table() {
@@ -406,7 +408,7 @@
     $("fldList").hidden = to !== "list";
     if (sides.index() !== (to === "list" ? 1 : 0)) sides.pick(to === "list" ? 1 : 0);
     $("fldViewB").setAttribute("aria-pressed", String(to === "list"));
-    if (to === "list") { play(false); cancelAnimationFrame(raf); raf = 0; jobs.clear(); if (S.m) { S.look = S.sure; table(); words(); } }
+    if (to === "list") { play(false); cancelAnimationFrame(raf); raf = 0; jobs.clear(); if (S.m) { S.look = S.sure; table(); words(); ranking(); } }
     else if (S.field && S.m) { measure(); redraw(0); refit(0); wake(); }
     keep();
   }
@@ -642,7 +644,7 @@
     $("fldSeek").addEventListener("click", () => seek(""));
     $("fldViewB").addEventListener("click", () => setView(S.view === "list" ? "map" : "list"));
     key = B.keyPanel($("fldKey"), { filter: (range) => { S.filter = range; redraw(120); keep(); }, about });
-    crown = B.topPanel($("fldTop"), { pick: (i) => { select(i); if (S.view === "map") cursor.focus({ preventScroll: true }); }, point });
+    crown = B.topPanel($("fldTop"), { pick: (i) => { select(i); if (S.view === "map") cursor.focus({ preventScroll: true }); }, point, group: (k) => { setView("map"); const to = M.frameOf(S.spot, S.field.groups[k].m, 0, 3, 7); if (to) fly(to); cursor.focus({ preventScroll: true }); } });
     chips = B.chipsPanel($("fldChips"), { pick: (i) => { select(i); hand.focus(); } });
     hand = B.peekPanel($("fldPeek"), { lens: setLens, point, go: (i) => { select(i); hand.focus(); }, close: () => { select(-1); if (S.view === "map") cursor.focus({ preventScroll: true }); } });
     bar = B.timePanel({ play: () => play(!S.playing), now: () => { play(false); setMinute(null); $("fldPlay").focus({ preventScroll: true }); }, seek: (m) => { if (S.playing) play(false); setMinute(m, { ms: 160 }); } });

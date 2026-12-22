@@ -33,7 +33,8 @@
   const order = (lens) => (a, b) => (M.signedKind(lens) ? Math.abs(b.v) - Math.abs(a.v) : M.rising(lens) ? b.v - a.v : a.v - b.v) || b.read - a.read || a.k - b.k;
   const judged = (R) => R.groups.map((g, k) => ({ ...g, k })).filter((g) => g.ok && g.read >= PACK);
   const past = (R, v) => M.heatOf(R.lens, v, R.hz) > 0;
-  const standing = (R, count) => judged(R).filter((g) => past(R, g.v)).sort(order(R.lens)).slice(0, count);
+  const listed = (R) => judged(R).sort(order(R.lens));
+  const standing = (R, count) => listed(R).filter((g) => past(R, g.v)).slice(0, count);
   const leads = (R, g, count = 2) => g.at.slice().sort((a, b) => (R.cap[b] || 0) - (R.cap[a] || 0) || a - b).slice(0, count).map((i) => R.field.t[i]);
   const part = (g, brief) => (g.read < g.of ? F.int(g.read) + " of " + F.int(g.of) + (brief ? "" : " read") : "");
   const pack = (R, g) => { const own = leads(R, g); return own.join(g.of > 2 ? ", " : " and ") + (g.of > own.length ? " and peers" : ""); };
@@ -161,6 +162,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, judged, past, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, furthest, kin, kinSaid, restSaid, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
+    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, judged, past, listed, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, furthest, kin, kinSaid, restSaid, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
   }));
 })();

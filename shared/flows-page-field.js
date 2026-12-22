@@ -62,6 +62,7 @@ export function fieldBody(glyph, now = Date.now()) {
         <button type="button" class="lx-ib" id="fldOut" aria-label="Zoom out"><span aria-hidden="true">\u2212</span></button>
         <button type="button" class="lx-ib" id="fldAll" aria-label="Show the whole field"><svg class="ui-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
       </div>
+      <p class="fld-idea" id="fldIdea">Near lights move together</p>
       <section class="ui-card fld-list" id="fldList" aria-labelledby="fldListT" hidden></section>
       <div class="fld-wait" id="fldWait"><p>Placing every name\u2026</p></div>
     </div>

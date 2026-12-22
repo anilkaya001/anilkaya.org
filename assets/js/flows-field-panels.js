@@ -96,18 +96,32 @@
   const row = (R, i) => ({ i, t: R.field.t[i], v: R.values[i] });
 
   function topPanel(host, on) {
-    const title = h("h2", { class: "ui-mod-t", id: "fldTopT" }, "Furthest out"), meta = h("span", { class: "lx-meta" }), body = h("div", { class: "fld-top-b" });
-    host.replaceChildren(h("header", { class: "ui-mod-h" }, title, meta), body);
-    let lens = M.LENSES[0], unit = "", made = null;
+    const title = h("h2", { class: "ui-mod-t", id: "fldTopT" }, "Furthest out"), meta = h("span", { class: "lx-meta" }), body = h("div", { class: "fld-top-b" }), kin = h("div", { class: "fld-top-b", hidden: true });
+    host.replaceChildren(h("header", { class: "ui-mod-h" }, title, meta), body, kin);
+    let lens = M.LENSES[0], unit = "", made = null, held = null;
+    const groups = () => held || (held = T.table(kin, {
+      label: "Groups of names that move together", key: (r) => "g" + r.k, fill: [24, 30],
+      cols: [cell.text((r) => r.name, { k: "g", l: true, lead: true, min: 130, w: "minmax(130px, 1fr)" }), cell.text((r) => r.part, { k: "n", min: 58 }), { k: "v", t: "", min: 46, f: (n, r) => { const said = lens.say(r.v); put(n, said, toneOf(lens, said) || "flat"); } }],
+      said: (r) => r.name + ", " + r.part + ", median " + lens.say(r.v) + " " + unit, pick: (r) => { on.group(r.k); return true; },
+    }));
     const list = () => made || (made = T.table(body, {
       label: "Names furthest out", key: (r) => (r.band === undefined ? r.t : "b" + r.band), fill: [24, 30],
       cols: [cell.name({ size: 18, min: 58 }), { k: "v", t: "", min: 52, f: (n, r) => { const said = lens.say(r.v); put(n, said, toneOf(lens, said) || "flat"); } }],
       said: (r) => r.t + ", " + lens.say(r.v) + " " + unit, pick: (r) => { on.pick(r.i); return true; }, peek: (r) => on.point(r && r.band === undefined ? r.i : -1),
     }));
     return {
-      paint(R, inside) {
+      paint(R, inside, asList) {
         lens = R.lens;
         unit = R.unit;
+        const packs = asList ? Q.listed(R) : [], apart = packs.length > 2;
+        body.hidden = apart;
+        kin.hidden = !apart;
+        if (apart) {
+          title.textContent = "Groups";
+          put(meta, "median, " + unit);
+          groups().set(packs.map((g) => ({ k: g.k, v: g.v, name: Q.pack(R, g), part: Q.part(g, true) || F.int(g.of) + " names" })));
+          return;
+        }
         const signed = M.signedKind(lens), tall = body.clientHeight || 300, step = tall > 640 ? 30 : 24, most = clamp(Math.floor(tall / step) - (signed ? 2 : 0), 4, 40), both = M.standouts(lens, R.values, (i) => R.state[i] === Q.READ && inside(i), R.field.r, most), first = signed ? Math.min(both[0].length, Math.max(most >> 1, most - both[1].length)) : most, sets = signed ? [both[0].slice(0, first), both[1].slice(0, most - first)] : both;
         title.textContent = signed ? "Furthest out" : ONE[lens.id][0];
         put(meta, signed ? unit : ONE[lens.id][1]);
