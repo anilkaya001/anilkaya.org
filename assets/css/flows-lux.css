@@ -600,6 +600,7 @@
 }
 .flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 0; border-radius: var(--lx-r); corner-shape: superellipse(1.6); border-image: var(--gl-rim-pane-14, none); background: var(--lx-float); box-shadow: var(--d2-edge), var(--lx-lift); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: var(--label-1); font: var(--lx-f-body); }
 .flows-body[data-lux="1"] :focus-visible { outline-color: var(--ice); }
+.flows-body[data-lux="1"] svg:focus:not(:focus-visible) { outline: 0; }
 .flows-body[data-lux="1"] .hm-stage :focus-visible { outline-offset: -2px; }
 .flows-body[data-lux="1"] .hm-stage .hm-mlead:focus-visible { outline-offset: -3px; }
 .flows-body[data-lux="1"] .ak-dock { --dg-x: 18px; --dg-t: 14px; }
@@ -656,6 +657,7 @@
   .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn) { inset: auto 0 0; width: 100%; max-width: none; max-height: min(88dvh, calc(100dvh - var(--safe-t) - 24px)); margin: 0; padding-top: 14px; padding-bottom: var(--safe-b); border-radius: var(--lx-r) var(--lx-r) 0 0; }
   .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn)::before, .flows-body[data-lux="1"] :is(.ui-pop, .ak-dock-panel)::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); z-index: 4; display: block; width: 36px; height: 4px; margin: 0; border-radius: 2px; background: var(--fill-1); pointer-events: none; }
   .flows-body[data-lux="1"] .lx-x, .flows-body[data-lux="1"] .ui-pop-x { width: 44px; height: 44px; margin: -12px -12px -12px auto; }
+  .flows-body[data-lux="1"] :is(.lx-x, .ui-pop-x)::after { inset: 0; }
   .flows-body[data-lux="1"] :is(dialog, .ak-dock) { --dg-x: 16px; --dg-t: 10px; }
   .flows-body[data-lux="1"] .ak-dock-panel { inset: auto 0 0; width: 100%; max-height: min(88dvh, calc(100dvh - var(--safe-t) - 24px)); padding: 14px 0 var(--safe-b); border-radius: var(--lx-r) var(--lx-r) 0 0; }
   .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x) { width: 44px; height: 44px; margin: -12px -12px -12px auto; }

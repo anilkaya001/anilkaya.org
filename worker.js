@@ -3505,7 +3505,7 @@ const ROUTER = createRouter(flowsReadRows({ readServed, readFlowsPayload, readWi
   absentKey, cardWithEngine, briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark: SPLIT_ENGINE_MARK,
   positioningOpen: (env, session) => positioningMode(env, Boolean(session) && rtIsOwner(rtSwitches(env), session.username)),
   erClosed: (env, session) => !eventRiskOpen(env, rtIsOwner(rtSwitches(env), session.username)),
-  pickCards: (env, keys, part) => FLOWS_STORE.pick(env, keys, part) }),
+  pickCards: (env, keys, part) => FLOWS_STORE.pick(env, keys, part), readLiveRows: FLOWS_LIVE.readLiveRows }),
 flowsDeskRows({ scRefreshAllowed, vendorGate, serveCachedVendorRead, buildChainPayload, buildStrategyContext, buildStrategyExpiry, quoteResponse }),
 flowsBarsRows({ vendorGate, serveCachedVendorRead, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), readClock: sessionClock, ttlFor: copyTtl, failTtlFor: failTtl, now: chainReadMs, flights: state.barsFlights }),
 flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, builders: FLOWLAB_BUILDERS, now: chainReadMs, flights: state.flowlabFlights,

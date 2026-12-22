@@ -123,7 +123,7 @@ const lookFirst = (page) => page.evaluate(() => {
   t(all(".ft-rail-cv", rail).filter(shown).length === 1 && /long calls, short puts/.test(document.querySelector(".ft-rail-cv").textContent), "the convention behind every dealer figure is said once");
 
   const cards = all(".ftg-card").filter(shown);
-  t(cards.length === (W >= 2000 ? 8 : 6), cards.length + " cards are drawn");
+  t(cards.length === (W >= 2000 ? 9 : 6), cards.length + " cards are drawn");
   for (const c of cards) { const n = c.querySelector("h3").textContent; t(c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth + 1, "the card " + n + " is cut"); t(c.querySelector("svg, .lx-fam"), "the card " + n + " has no picture"); }
   for (const c of cards) {
     const n = c.querySelector("h3").textContent, o = box(c), words = all("svg text", c).filter(shown).map((x) => [x.textContent, box(x)]);
@@ -379,7 +379,7 @@ const WRONG = [
   ["the way to Draw looks like the module that is open", /in their ink/, CSS, ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; }", ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; color: var(--label-1); }", (o) => first("desk", o)],
   ["the first link of the dock is taken for its first button", /at one distance/, CSS, ".ft-dock-b[data-mod]:first-of-type { margin-left: -4px; }", ".ft-dock-b:first-of-type { margin-left: -4px; }", (o) => first("desk", o)],
   ["the page behind a sheet can still be reached", /out of reach/, TICKER, "for (const n of behind) n.inert = true;", "", (o) => dock("desk", { ...o, most: 1 })],
-  ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? [said] : shorter(said)", "[said]", (o) => dock("tablet", { ...o, only: "m-network" })],
+  ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? all.slice(0, 1) : all", "all.slice(0, 1)", (o) => dock("tablet", { ...o, only: "m-network" })],
   ["the Gamma table keeps every step on a short window", /Gamma view runs past/, "flows-lux-sheets.css", ".ls-gvs tr[data-step] { display: none; }", ".ls-gvs tr[data-step] { display: table-row; }", (o) => gammaView("tablet", o)],
   ["the gamma stands before the surface", /first and largest picture/, SURFACE, "colsEl.append(...(LX ? [vCol, sCol, gCol] : [gCol, vCol, sCol]));", "colsEl.append(...(LX ? [gCol, sCol, vCol] : [gCol, vCol, sCol]));", (o) => surfaceView("desk", o)],
   ["the sheet of volatility is drawn at half its box", /fill their picture/, SURFACE, "const scale = view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", "const scale = 0.5 * view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", (o) => surfaceView("desk", o)],

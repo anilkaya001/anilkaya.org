@@ -531,6 +531,7 @@
 
     const onExpiry = (e) => { const d = e.detail || {}; if (d.source !== "odds" && typeof d.expiry === "string") { picked = d.expiry; S.home = true; redo(); if (pin !== null) address(); } };
     const onHash = () => { const to = pinIn(location.hash), other = to.on && H && to.on !== H.expiry; wanted = to.on; if (other && to.v === pin) redo(); setPin(to.v, true); };
+    if (picked === null && typeof opts.chosen === "function") picked = opts.chosen();
     document.addEventListener("ft:expiry", onExpiry);
     window.addEventListener("hashchange", onHash);
 

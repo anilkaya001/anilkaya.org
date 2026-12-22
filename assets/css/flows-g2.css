@@ -317,6 +317,12 @@
     .orc-band-c { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .orc-restore { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .lv-b i { corner-shape: round; border-radius: 50%; }
+    .dy-k i { corner-shape: round; border-radius: 50%; }
+    .dy-k.is-year i { corner-shape: round; border-radius: 0px; }
+    .dy-k.is-jaw i { corner-shape: round; border-radius: 0px; }
+    .dy-track .dy-chance { corner-shape: superellipse(1.6); border-radius: 3.9px; }
+    .dy-track .dy-at { corner-shape: round; border-radius: 50%; }
+    .dy-track .dy-then { corner-shape: round; border-radius: 50%; }
     .fnw-warn { corner-shape: superellipse(1.6); border-radius: 13px; }
     .fnw .fnw-chip { corner-shape: superellipse(1.6); border-radius: 13px; }
     .fnw .fnw-more { corner-shape: superellipse(1.6); border-radius: 7.8px; }
@@ -448,6 +454,7 @@
     .wf-find input { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .wf .wf-rb, .wf-dlg .wf-rb { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     .wf .wf-nn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dy-near { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { corner-shape: inherit; border-radius: inherit; }
     &.flows-body[data-lux="1"] .fx-bar .fx-iconbtn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -679,6 +686,13 @@
     &.flows-body[data-lux="1"] .orc-pref-b { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .orc-badge { corner-shape: round; border-radius: 8px; }
+    &.flows-body[data-lux="1"] .dy-win .dy-rep { corner-shape: superellipse(1.6); border-radius: 1px; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-track i { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-key i { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-share i { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-usual li i { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-side i { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .ui-pop .wy-pop a:focus-visible, &.flows-body[data-lux="1"] .ui-pop .wy-pop button:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--r-xs); }
   }
 }
 
@@ -1140,6 +1154,13 @@
       .orc-pill, .orc-toast { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
     .lv-b i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .dy-k i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .dy-k.is-year i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
+    .dy-k.is-jaw i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
+    .dy-near:focus-visible { --g2-o: 2px; }
+    .dy-track .dy-chance { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
+    .dy-track .dy-at { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .dy-track .dy-then { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .fnw-warn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .fnw .fnw-chip { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .fnw .fnw-chip:focus-visible { --g2-o: 2px; }
@@ -1296,6 +1317,7 @@
     .wf-find input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .wf .wf-rb, .wf-dlg .wf-rb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .wf .wf-nn { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dy-near { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-bar .fx-iconbtn { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
@@ -1527,6 +1549,13 @@
     &.flows-body[data-lux="1"] .orc-pref-b { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-badge { border-radius: 8px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .dy-win .dy-rep { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-track i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-key i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-share i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-usual li i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .wy-pop .wy-side i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ui-pop .wy-pop a:focus-visible, &.flows-body[data-lux="1"] .ui-pop .wy-pop button:focus-visible { border-radius: var(--r-xs); --g2-k: initial; --g2-f: initial; }
     .bk-card summary:focus-visible { --g2-o: 2px; }
     .dk .tl-scrub:focus-visible { --g2-o: -2px; }
     .dk .dk-step:focus-visible { --g2-o: -2px; }
@@ -1594,6 +1623,7 @@
     &.flows-body[data-lux="1"] .fld-p:focus-visible { --g2-o: 3px; }
     &.flows-body[data-lux="1"] .fld-play:focus-visible { --g2-o: 2px; }
     &.flows-body[data-lux="1"] .fld-track:has(input:focus-visible) { --g2-o: 5px; }
+    &.flows-body[data-lux="1"] .ui-pop .wy-pop a:focus-visible, &.flows-body[data-lux="1"] .ui-pop .wy-pop button:focus-visible { --g2-o: 2px; }
     .visually-hidden { clip-path: inset(50%) !important; }
     .pill { --g2-k: initial !important; --g2-f: initial !important; }
     .pill__ind { --g2-k: initial !important; --g2-f: initial !important; }
@@ -1729,6 +1759,7 @@
       .orc-pill { clip-path: inset(0 0 0 calc(100% - 44px) round 22px) !important; }
       .orc.has-pill .orc-pill { clip-path: inset(0 0 0 0 round 22px) !important; }
     }
+    .dy-k.is-rep i { --g2-k: initial !important; --g2-f: initial !important; }
     .vm-table caption { clip-path: inset(50%) !important; }
     .vm-desc { clip-path: inset(50%) !important; }
     &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-selected="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-pressed="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-checked="true"], &.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-current] { --g2-k: initial !important; --g2-f: initial !important; }

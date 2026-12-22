@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "550";
+export const ASSET_VERSION = "551";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -1274,6 +1274,7 @@ export function movesPage({ username = "" } = {}) {
     styles: ["/assets/css/flows-moves.css"],
     scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-lux-moves.js", "/assets/js/flows-moves.js"],
     body: `
+  <i hidden data-defer="own" data-src="${v("/assets/js/flows-moves-own.js")}"></i>
   <p class="visually-hidden" id="mvStatus" role="status">Loading the universe\u2026</p>
   <div class="mv" id="mv" data-view="field">
     <div class="mv-title" data-fx-hero>
@@ -1624,6 +1625,9 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <i hidden data-defer="volread" data-src="${v("/assets/js/flows-ticker-vol.js")}"></i>
   <i hidden data-defer="movelab" data-src="${v("/assets/js/flows-ticker-movelab.js")}" id="ftMoveLab"></i>
   <i hidden data-defer="network" data-src="${v("/assets/js/flows-ticker-network.js")}" data-css="${v("/assets/css/flows-ticker-network.css")}" id="ftNetwork"></i>
+  <i hidden data-defer="why" data-src="${v("/assets/js/flows-ticker-why.js")}" data-css="${v("/assets/css/flows-ticker-why.css")}"></i>
+  <i hidden data-defer="days" data-src="${v("/assets/js/flows-quant-analogue.bundle.js")}"></i>
+  <i hidden data-defer="days" data-src="${v("/assets/js/flows-ticker-days.js")}" data-css="${v("/assets/css/flows-ticker-days.css")}" id="ftDays"></i>
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>
   <i hidden data-defer="live" data-src="${v("/assets/js/flows-ticker-live.js")}" id="ftLive"></i>${bars ? `
   <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars-ind.js")}" data-css="${v("/assets/css/flows-bars.css")}"></i>

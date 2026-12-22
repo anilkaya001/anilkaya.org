@@ -24,6 +24,7 @@ export const KINDS = Object.freeze({
   sess: { base: 1, stored: "sessions", said: "sessions" },
   days: { base: 1, stored: "days per 252", said: "days" },
   tday: { base: 1, stored: null, said: "typical days" },
+  uday: { base: 1, stored: "usual days", said: "usual days" },
 });
 
 const PER = Object.freeze({ cap: 1 / 1e8, cash: 1 / 1e4, count: 1 / 100 });
@@ -46,6 +47,9 @@ export const MEASURES = Object.freeze([
   M("mv", "price", "Move size", "Size", "tday", 2, "lin", "The same move without its sign, up and down alike.",
     ["move size", "size of move", "size of the move", "absolute move", "size of the day's move"],
     { from: ["chg", "sig"], zero: true, sub: "in typical days" }),
+  M("own", "price", "Own move", "Own", "uday", 2, "sym", "The day's move less its market and group parts, in its own usual days.",
+    ["own move", "own part", "own part of the move", "move on its own"],
+    { signed: true, tone: "ud", sub: "usual days, signed", note: "No value where too few of the group had a price.", late: true }),
   M("mcap", "price", "Market cap", "Cap", "cap", 0, "log", "The market value of the company's shares.",
     ["market cap", "cap", "market value", "market capitalisation", "mcap", "company size"]),
   M("rvol", "price", "Relative volume", "Rel vol", "x", 1, "lin", "Shares traded against their own 30-day average.",
@@ -169,7 +173,7 @@ export const MEASURE_AT = Object.freeze(Object.fromEntries(MEASURES.map((m, i) =
 export const measureOf = (k) => (typeof k === "string" && Object.hasOwn(MEASURE_AT, k) ? MEASURES[MEASURE_AT[k]] : null);
 
 const KINSHIP = [
-  ["chg", "zd", "mv"], ["zd", "mv"], ["mcap", "px"], ["rsi", "bb", "sma50"], ["bb", "sma50"], ["f2", "f3"],
+  ["chg", "zd", "mv", "own"], ["zd", "mv", "own"], ["mv", "own"], ["mcap", "px"], ["rsi", "bb", "sma50"], ["bb", "sma50"], ["f2", "f3"],
   ["iv30", "sig", "atr", "rv20", "im5", "im30"], ["sig", "atr", "rv20", "im5", "im30"], ["atr", "rv20", "im5", "im30"], ["rv20", "im5", "im30"], ["im5", "im30"],
   ["vrp", "rvr", "rv20"], ["rvr", "rv20"], ["ivp", "ivr", "dIv1d", "dIv1w", "dIv1m"], ["ivr", "dIv1d", "dIv1w", "dIv1m"], ["dIv1d", "dIv1w", "dIv1m"], ["dIv1w", "dIv1m"], ["ts", "fs"],
   ["tilt", "secDiv", "dDelta"], ["secDiv", "dDelta"], ["dGamma", "dVega"], ["gexAdv", "dex", "vanna"], ["dex", "vanna"], ["ed", "rd"], ["insd", "ins3m"],

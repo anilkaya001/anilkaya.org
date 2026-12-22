@@ -10,6 +10,7 @@ import * as LEG from "../scripts/flows-legs/screen.mjs";
 import { KINDS, MEASURES } from "../shared/flows-screen-measures.js";
 import { INGEST_VIEW_KEY_RE } from "../server/store.js";
 import { productById } from "../shared/flows-products.js";
+import { splitNow } from "../shared/flows-attrib.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -19,12 +20,20 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 
 const DAY = "2026-08-24", BEFORE = "2026-08-21";
 const volumes = (list, s = 2, asOf = DAY) => ({ asOf, vol: { s, x: list } });
+const nights = (t, lr, day = DAY) => {
+  const by = (v) => t.map(() => v);
+  return {
+    status: "ok", basis: { to: day, from: BEFORE, market: "SPY", window: 126 }, t, g: by(-1), sec: by(-1), sectors: [], groups: [], n: by(120), bm: by(100), r2: by(30),
+    split: { m: 100, inds: [], ind: by(-1), by: by(0), gl: by(0), ls: by(0), gs: by(0), os: by(1000), o2: by(9), o3: by(1), bs: by(10), lr, yr: null, gi: [], cg: [], ci: [], cs: [], cf: [], rx: [[], [], []], more: { t: [], in: [], sets: [], holds: [], bm: [], r2: [] } },
+  };
+};
 const NAME = Object.freeze({
+  relations: nights(["SYA101", "SYA103"], [237, 41]),
   card: { ticker: "SYA101", sessionDate: DAY, panels: { volContext: { ivRank: { rows: [{ date: DAY, rank1y: 43.6 }, { date: BEFORE, rank1y: 91 }] } } }, engine: { liquidity: { medianRelSpread: 0.0874 } } },
   cardX: { ticker: "SYA101", sessionDate: DAY, skew: { status: "ok", asOf: DAY, dte: 28, rr25: -0.0214 }, ivDyn: { status: "ok", asOf: DAY, volOfVolRel: 0.9861 }, volume: { status: "ok", asOf: DAY, volume: 6300, oi: 402944 } },
   hist: { ticker: "SYA101", sessionDate: DAY, volume: volumes([900, ...Array.from({ length: 10 }, () => 20), ...Array.from({ length: 10 }, () => 40), 63]) },
 });
-const WANT = { ivr: 44, skew: -21, vov: 99, spr: 87, ovr: 210, oi: 402944 };
+const WANT = { own: 137, ivr: 44, skew: -21, vov: 99, spr: 87, ovr: 210, oi: 402944 };
 
 const CASES = [
   ["every figure of a name read tonight", () => {}, {}],
@@ -46,10 +55,15 @@ const CASES = [
   ["no history, no ratio, and open interest stands", (n) => { n.hist = null; }, { ovr: null }],
   ["no detail record", (n) => { n.cardX = null; }, { skew: null, vov: null, ovr: null, oi: null }],
   ["no card", (n) => { n.card = null; }, { ivr: null, spr: null }],
+  ["the split of an earlier session gives no own move", (n) => { n.relations.basis.to = BEFORE; }, { own: null }],
+  ["a night without relations gives none", (n) => { n.relations = null; }, { own: null }],
+  ["a name the split has no price for has none", (n) => { n.relations.split.lr[0] = null; }, { own: null }],
+  ["an own move of nought is a value", (n) => { n.relations.split.lr[0] = 100; }, { own: 0 }],
+  ["an own move down keeps its sign", (n) => { n.relations.split.lr[0] = -52; }, { own: -152 }],
 ];
 
 function leaf(M) {
-  const bad = [], must = (c, m) => { if (!c) bad.push(m); }, named = (list) => Object.fromEntries(list.flatMap((n, i) => [["card:SYA" + (101 + i), n.card], ["card-x:SYA" + (101 + i), n.cardX], ["hist:SYA" + (101 + i), n.hist]]));
+  const bad = [], must = (c, m) => { if (!c) bad.push(m); }, named = (list) => Object.fromEntries([["relations", list[0].relations], ...list.flatMap((n, i) => [["card:SYA" + (101 + i), n.card], ["card-x:SYA" + (101 + i), n.cardX], ["hist:SYA" + (101 + i), n.hist]])]);
   for (const [what, turn, over] of CASES) {
     const n = clone(NAME);
     turn(n);
@@ -81,6 +95,8 @@ const LEAF_PLANTS = [
   ["a missing figure is written as nought", [["cols[k].push(v[k] === null ? null : whole(v[k] * scale * TIE));", "cols[k].push(whole((v[k] || 0) * scale * TIE));"]]],
   ["the spread is written in percent under a fraction's unit", [["[\"spr\", \"fraction\", 1000]", "[\"spr\", \"fraction\", 100000]"]]],
   ["tonight replaces the night before", [["held.sessionDate < sessionDate", "held.sessionDate <= sessionDate"]]],
+  ["the split of any night is taken as tonight's", [["day === session ? ownColumns(relations) : null", "ownColumns(relations)"]]],
+  ["the own move is written a hundred times too large", [["[t, z / 100]", "[t, z]"]]],
   ["any other session is the night before", [["held.sessionDate < sessionDate", "held.sessionDate !== sessionDate"]]],
 ];
 for (const [name, plants] of LEAF_PLANTS) {
@@ -126,7 +142,7 @@ eq(productById(LEAF.EXTRAS_KEY).capBytes, LEAF.EXTRAS_BYTES, "its cap is its bud
   const names = Array.from({ length: 1000 }, (_, i) => "SYA" + (100 + i)), big = clone(NAME);
   big.cardX.volume.oi = 98765432;
   big.cardX.volume.volume = 9e6;
-  const out = LEAF.buildExtras({ sessionDate: DAY, generatedAt: DAY + "T21:45:00.000Z", names, stored: (k) => (k.startsWith("card:") ? big.card : k.startsWith("card-x:") ? big.cardX : big.hist) }), bytes = Buffer.byteLength(JSON.stringify(out));
+  const out = LEAF.buildExtras({ sessionDate: DAY, generatedAt: DAY + "T21:45:00.000Z", names, stored: (k) => (k === "relations" ? nights(names, names.map(() => -1234)) : k.startsWith("card:") ? big.card : k.startsWith("card-x:") ? big.cardX : big.hist) }), bytes = Buffer.byteLength(JSON.stringify(out));
   ok(out.n === 1000 && bytes < LEAF.EXTRAS_BYTES, `a thousand names with the longest figures weigh ${bytes} bytes, under ${LEAF.EXTRAS_BYTES}`);
 }
 
@@ -136,6 +152,7 @@ if (!process.argv.includes("--quick")) {
   ok(Boolean(x) && x.sessionDate === universe.sessionDate && x.of === universe.t.length, "the dry run writes the table for its own session and its whole universe");
   const get = (o, p) => p.split(".").reduce((a, k) => (a === null || a === undefined ? undefined : a[k]), o), fin = (v) => typeof v === "number" && Number.isFinite(v);
   const FROM = {
+    own: (c, d, h, t) => { const q = splitNow(keys.get("relations"), t); return q && q.status === "ok" && q.day === x.sessionDate ? q.times : null; },
     ivr: (c) => (get(c, "panels.volContext.ivRank.rows.0.date") === x.sessionDate ? get(c, "panels.volContext.ivRank.rows.0.rank1y") : null),
     spr: (c) => get(c, "engine.liquidity.medianRelSpread"),
     skew: (c, d) => (get(d, "skew.status") === "ok" && get(d, "skew.asOf") === x.sessionDate && Math.abs(get(d, "skew.dte") - 30) <= 15 ? get(d, "skew.rr25") : null),
@@ -147,7 +164,7 @@ if (!process.argv.includes("--quick")) {
   for (const t of universe.t) {
     const c = keys.get("card:" + t), d = keys.get("card-x:" + t), h = keys.get("hist:" + t), at = x.t.indexOf(t), fresh = (p) => (p && p.sessionDate === x.sessionDate ? p : null);
     for (const [k, fn] of Object.entries(FROM)) {
-      const v = fn(fresh(c), fresh(d), fresh(h)), cell = at < 0 ? null : x.cols[k][at], want = fin(v) && !((k === "spr" || k === "vov") && !(v > 0)) ? v * x.units[k][1] : null;
+      const v = fn(fresh(c), fresh(d), fresh(h), t), cell = at < 0 ? null : x.cols[k][at], want = fin(v) && !((k === "spr" || k === "vov") && !(v > 0)) ? v * x.units[k][1] : null;
       if (want === null) { none++; ok(cell === null, `${t} ${k} has no figure on its card and none in the table`); } else { held++; ok(cell !== null && Math.abs(cell - want) <= 0.5000001, `${t} ${k}: ${cell} in the table, ${want} on its card`); }
     }
   }

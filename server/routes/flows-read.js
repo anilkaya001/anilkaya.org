@@ -5,6 +5,8 @@ import { quotesKey, quotesPrevKey } from "../../shared/flows-preclose.js";
 import { quotesOf } from "../../shared/flows-quotes.js";
 import { isRealDate } from "../../shared/flows-premium.js";
 import { fixtureHost } from "../../shared/flows-fixture-names.js";
+import { ownNow, splitNow } from "../../shared/flows-attrib.js";
+import { sessionsBetween } from "../../shared/flows-calendar.js";
 import { stripEr } from "../../shared/flows-er-strip.js";
 import { TRAIL, trailBody, trailNames } from "../../shared/flows-political-trail.js";
 import * as FLOWS_ASK from "../../shared/flows-ask.js";
@@ -41,6 +43,7 @@ const CARDS = Object.freeze(["card", "card-x", "hist"]);
 const BOARD_SIDES = Object.freeze(["short", "watch"]);
 const UNIVERSE_COLS_TTL_S = 300;
 const RELATIONS_OF_TTL_S = 300;
+export const SPLIT_LIVE_TTL_S = 60;
 const QUOTES_OF_TTL_S = 300;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const TRAIL_TTL_S = 900;
@@ -51,7 +54,7 @@ const row = (name, handler) => ({ id: "flows." + name, path: "/api/flows/" + nam
 
 export function flowsReadRows(deps) {
   const { readServed, readFlowsPayload, readWithOverlay, passthrough, recallLastGood, storeGone, absentKey, cardWithEngine,
-    briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark, positioningOpen = null, erClosed, pickCards = null } = deps;
+    briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark, positioningOpen = null, erClosed, pickCards = null, readLiveRows = null } = deps;
 
   const strip = (stored, mark, keys) => {
     if (typeof stored.payload !== "string" || !stored.payload.includes(mark)) return stored;
@@ -127,7 +130,7 @@ export function flowsReadRows(deps) {
     return new Response(text, { status: 200, headers: headersOf(stored.updatedAt, stored.fresh) });
   };
 
-  const narrowed = async ({ env, ctx }, key, ttl, name, view, instead = null) => {
+  const narrowed = async ({ env, ctx }, key, ttl, name, view, { instead = null, beside = null } = {}) => {
     const headersOf = (updatedAt, fresh) => ({
       "Content-Type": "application/json; charset=utf-8",
       "X-Payload-Updated": String(updatedAt || 0),
@@ -139,18 +142,18 @@ export function flowsReadRows(deps) {
       const meta = parseObject(hit.headers.get("X-Nightly-Meta") || "");
       if (parseObject(text) && meta) return new Response(text, { status: 200, headers: headersOf(hit.headers.get("X-Payload-Updated"), meta) });
     }
-    let stored = await readServed(env, name);
+    let [stored, live] = await Promise.all([readServed(env, name), beside === null ? null : beside(env)]);
     if (stored === null) return null;
     let payload = parseObject(stored.payload);
-    if (!payload) return json(view(null));
+    if (!payload) return json(view(null, live));
     const earlier = instead === null ? null : instead(payload);
     if (earlier !== null) {
       const other = await readServed(env, earlier), body = other === null ? null : parseObject(other.payload);
       if (body && instead(body) === null) { stored = other; payload = body; }
     }
-    const text = JSON.stringify(view(payload));
+    const body = view(payload, live), text = JSON.stringify(body);
     const kept = new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "max-age=" + ttl, "X-Payload-Updated": String(stored.updatedAt || 0),
+      "Cache-Control": "max-age=" + (typeof ttl === "function" ? ttl(body) : ttl), "X-Payload-Updated": String(stored.updatedAt || 0),
       "X-Nightly-Meta": JSON.stringify(stored.fresh || {}) } });
     const put = edgeCache.put(key, kept);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put);
@@ -158,12 +161,30 @@ export function flowsReadRows(deps) {
     return new Response(text, { status: 200, headers: headersOf(stored.updatedAt, stored.fresh) });
   };
 
+  const changesNow = async (env) => {
+    if (typeof readLiveRows !== "function" || !env.DB) return null;
+    const read = await readLiveRows(env.DB, ["live:changes"], Date.now()).catch(() => null), held = read && read.rows && read.rows[0];
+    return held && typeof held.payload === "string" ? parseObject(held.payload) : null;
+  };
+
+  const daysOf = (payload, ticker) => {
+    const d = payload.days;
+    return d && d.named && typeof d.named === "object" ? { day: d.day, q: d.q, names: d.names, read: d.read, chance: d.chance, named: Object.keys(d.named).length, mine: Object.hasOwn(d.named, ticker) ? d.named[ticker] : null } : null;
+  };
+
   const relations = async (rc) => {
-    const { url } = rc;
-    if (!url.searchParams.has("t")) return nightly("relations", PENDING)(rc);
-    const ticker = requireTicker(url);
-    return (await narrowed(rc, internalKey("relations-of", ticker), RELATIONS_OF_TTL_S, "relations", (p) => (p ? relationsOf(p, ticker) : { status: "unreadable", ticker })))
-      || json({ status: "pending", ticker });
+    const { url } = rc, whole = url.searchParams.get("own") === "1";
+    if (!whole && !url.searchParams.has("t")) return nightly("relations", PENDING)(rc);
+    const ticker = whole ? null : requireTicker(url), said = whole ? {} : { ticker };
+    const view = (p, live) => {
+      if (!p) return { status: "unreadable", ...said };
+      const elapsed = live && p.basis ? sessionsBetween(p.basis.to, live.session) : null;
+      if (whole) return ownNow(p, live, elapsed) || { status: p.status === "ok" ? "unsplit" : p.status || "pending" };
+      return { ...relationsOf(p, ticker), split: splitNow(p, ticker, live, elapsed), days: daysOf(p, ticker) };
+    };
+    const ttl = (body) => ((whole ? body.live : body.split && body.split.live) ? SPLIT_LIVE_TTL_S : RELATIONS_OF_TTL_S);
+    return (await narrowed(rc, internalKey(whole ? "relations-own" : "relations-of", whole ? "all" : ticker), ttl, "relations", view, { beside: changesNow }))
+      || json({ status: "pending", ...said });
   };
 
   const quotes = async (rc) => {
@@ -172,7 +193,7 @@ export function flowsReadRows(deps) {
     if (session !== null && (!DAY.test(session) || !isRealDate(session))) throw HttpError.of("invalid_session", "session must be YYYY-MM-DD");
     const view = (p) => (p ? quotesOf(p, { ticker, expiry, allowFixture: fixtureHost(url.hostname) }) : { status: "unreadable", ticker, expiry });
     const instead = (p) => (session === null || p.sessionDate === session ? null : quotesPrevKey(ticker));
-    return (await narrowed(rc, internalKey("quotes-of", ticker + "/" + expiry + "/" + (session || "")), QUOTES_OF_TTL_S, quotesKey(ticker), view, instead)) || json(quotesOf(null, { ticker, expiry }));
+    return (await narrowed(rc, internalKey("quotes-of", ticker + "/" + expiry + "/" + (session || "")), QUOTES_OF_TTL_S, quotesKey(ticker), view, { instead })) || json(quotesOf(null, { ticker, expiry }));
   };
 
   const overlaid = (name) => async ({ env }) => {
