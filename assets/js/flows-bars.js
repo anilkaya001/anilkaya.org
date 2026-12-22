@@ -673,7 +673,7 @@
     }
 
     function readout(shownAt, at) {
-      const own = S.G ? lay.read(at) : null, i = Math.min(S.b.n - 1, shownAt), r = reading(S.b, i), had = read.contains(document.activeElement);
+      const own = S.G ? lay.read(at) : null, i = Math.min(S.b.n - 1, shownAt), r = reading(S.b, i);
       if (!r) { read.textContent = ""; return; }
       const cell = (k, v, wide) => h("span", { class: "fb-ohlc" + (wide ? " fb-wide" : "") }, h("i", null, k), v);
       if (own) read.replaceChildren(...own);
@@ -682,7 +682,6 @@
         cell("O", px2(r.o), true), cell("H", px2(r.h), true), cell("L", px2(r.l), true), cell("C", px2(r.c)),
         h("span", { class: "fb-chg", "data-tone": r.chg === null ? null : r.chg > 0 ? "up" : r.chg < 0 ? "down" : null, title: "Against the bar before" }, r.chg === null ? UI.DASH : F.signed(r.chg, S.fr ? S.fr.dp : 2) + " (" + F.pct(r.pct, 2, true) + ")"),
         h("span", { class: "fb-ohlc fb-vol", title: fin(r.v) ? null : "The feed states no volume for this bar" }, h("i", null, "Vol"), fin(r.v) ? F.num(r.v) : UI.DASH));
-      if (had) (read.querySelector("button") || canvas).focus({ preventScroll: true });
       for (const chip of legend.children) {
         const it = S.inds.find((x) => x.key === chip.dataset.k), cellV = chip.querySelector(".fb-chip-v");
         if (!it || !it.data || chip.classList.contains("is-off")) continue;

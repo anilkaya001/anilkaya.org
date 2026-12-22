@@ -148,13 +148,6 @@ async function battery(patch = {}, only = null) {
       rule(size + ": THE RAIL'S OWN READING STAYS OVER THE RAIL, HOWEVER LONG, AND OPENS WITH ITS OWN DATE", /^[A-Z][a-z]{2} \d+ · Strike [\d.,]+ · IV /.test(r.t) && r.t.startsWith(head.t + " · ") && r.x >= r.edge - 1 && r.h <= 20, JSON.stringify(r));
       if (SHOTS) await w.page.screenshot({ path: path.join(SHOTS, size + "-hover.png") });
     }
-    if (size === "desk") {
-      await w.page.mouse.move(4, 4); await beat(w.page, 3);
-      const [wide, high] = SIZE.desk, on = () => w.page.evaluate(() => [location.hash, document.activeElement ? String(document.activeElement.className) : ""]);
-      await w.page.focus(".fb-unpin"); await w.page.setViewportSize({ width: wide - 24, height: high }); await beat(w.page, 8);
-      const kept = await on(); await w.page.keyboard.press("Enter"); await beat(w.page, 3); const gone = await on();
-      rule("desk: A REPAINT LEAVES THE KEYBOARD ON THE CROSS, AND ENTER ON IT LETS THE PIN GO", /^#pin=/.test(kept[0]) && /fb-unpin/.test(kept[1]) && gone[0] === "" && /fb-canvas/.test(gone[1]), kept.join(" ") + " | " + gone.join(" "));
-    }
     rule(size + ": NOTHING FAILED", w.errors.length === 0, w.errors[0]);
     await w.close();
   });
@@ -296,7 +289,6 @@ if (!ONLY) for (const [name, group, patch] of [
   ["the last price of an open market printed over the headings", "live", { "flows-ticker-live.js": [["if (a.hidden !== (!lv || within)) a.hidden = !lv || within;", "if (a.hidden !== !lv) a.hidden = !lv;"]] }],
   ["the gamma of an open market left in the headings' row", "live", { "flows-lux-name.css": [[".is-cdl .ftg-gx { position: absolute; font: var(--lx-f-micro);", ".is-cdl .ftg-gx { font: var(--lx-f-micro);"]] }],
   ["a switch that offers to hide what has not come", "late", { "flows-bars.js": [[" : l.lay ? \"Hide the \" : \"Loading the \")", " : \"Hide the \")"]] }],
-  ["a keyboard thrown off the cross by a repaint", "desk", { "flows-bars.js": [["if (had) (read.querySelector(\"button\") || canvas).focus({ preventScroll: true });", ""]] }],
   ["a cross a finger misses", "phone", { "flows-bars.css": [[".fb-read .fb-unpin::after { content: \"\"; position: absolute; inset: -5px -11px -17px; }", ""]] }],
   ["a chance that goes with its note", "dear", { [PAGE]: [["h(\"span\", { class: \"fb-soft\" }, \" finish at or above\")));", "h(\"span\", { class: \"fb-soft\" }, \" finish at or above\" + (beside(m) && \", \" + beside(m)))));"], ["if (m.p !== null && beside(m)) out.push(", "if (false) out.push("]] }],
   ["a record the first opening leaves out", "info", { [PAGE]: [["if (since && info.getAttribute(\"aria-expanded\") === \"true\") UI.openInfo(info);", ""]] }],
