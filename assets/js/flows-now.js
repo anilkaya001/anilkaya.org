@@ -96,9 +96,9 @@
     const lit = list.filter((r) => r.prem !== null && r.at !== null).map((r) => ({ r, m: F.axis(r.at, day) })).filter((q) => q.m !== null);
     if (!lit.length) return null;
     const open = F.open(day), mins = lit.map((q) => q.m), from = open === null ? Math.min(...mins) : Math.min(open, ...mins), to = Math.max(open === null ? from + 30 : open + SESSION_MIN, ...mins);
-    const pad = { l: 14, r: W > 620 ? 96 : 14, t: 14, b: 20 }, low = H > 200 ? clamp(H * 0.25, 44, 150) : 0, gap = low ? 18 : 0, floor = H - pad.b - low - gap, mid = (pad.t + floor) / 2, half = (floor - pad.t) / 2;
-    const above = (r) => r.up + r.none / 2, below = (r) => r.down + r.none / 2, top = Math.max(...lit.map(({ r }) => Math.max(above(r), below(r)))), most = Math.max(...lit.map((q) => q.r.prem));
-    const X = (m) => 52 + (m - from) / (to - from || 1) * (W - 52 - pad.r), Y = (v) => mid - v / top * half;
+    const pad = { l: 14, r: W > 620 ? 96 : 14, t: 14, b: 20 }, low = H > 200 ? clamp(H * 0.25, 44, 150) : 0, gap = low ? 26 : 0, floor = H - pad.b - low - gap;
+    const above = (r) => r.up + r.none / 2, below = (r) => r.down + r.none / 2, high = Math.max(1, ...lit.map(({ r }) => above(r))), deep = Math.max(1, ...lit.map(({ r }) => below(r))), room = floor - pad.t, mid = pad.t + clamp(high / (high + deep), 0.3, 0.7) * room, unit = Math.min((mid - pad.t) / high, (floor - mid) / deep), most = Math.max(...lit.map((q) => q.r.prem));
+    const X = (m) => 52 + (m - from) / (to - from || 1) * (W - 52 - pad.r), Y = (v) => mid - v * unit;
     const marks = lit.map(({ r, m }) => {
       const hollow = r.word === null || r.word === "thin", up = r.net >= 0;
       return { r, x: X(m), y: hollow ? Y(above(r)) : up ? Y(above(r)) : Y(-below(r)), y0: Y(above(r)), y1: Y(r.up), y2: Y(-r.down), y3: Y(-below(r)), s: 1.4 + 2.8 * Math.sqrt(r.prem / most), k: hollow ? 0.5 : 0.35 + 0.65 * Math.abs(r.net / r.prem), tone: r.word === "bullish" ? "up" : r.word === "bearish" ? "down" : "white", hollow, up };
@@ -106,7 +106,7 @@
     const hours = [];
     for (let h = Math.ceil(from / 60) * 60; h <= to; h += 60) hours.push({ x: X(h), text: F.tick(h) });
     const step = Math.max(1, Math.ceil(46 / ((W - 52 - pad.r) / Math.max(1, (to - from) / 60)))), run = running(lit.map((q) => q.r)), sums = run.steps.map((q) => q.sum), hi = Math.max(0, ...sums), lo = Math.min(0, ...sums), B = (v) => H - pad.b - (v - lo) / (hi - lo || 1) * low;
-    return { marks, pad, X, Y, B, from, to, mid, floor, low, run, line: low ? run.steps.map((q) => ({ x: X(F.axis(q.at, day)), y: B(q.sum), v: q.sum })) : [], hours: hours.filter((q, i) => i % step === 0), rungs: rungs(top, half > 90 ? 3 : 2).flatMap((v) => [{ y: Y(v), v }, { y: Y(-v), v: -v }]) };
+    return { marks, pad, X, Y, B, from, to, mid, floor, low, run, line: low ? run.steps.map((q) => ({ x: X(F.axis(q.at, day)), y: B(q.sum), v: q.sum })) : [], hours: hours.filter((q, i) => i % step === 0), rungs: rungs(Math.max(high, deep), room > 180 ? 3 : 2).flatMap((v) => [{ y: Y(v), v }, { y: Y(-v), v: -v }]).filter((q) => q.y >= pad.t && q.y <= floor + 1) };
   }
 
   function labels(marks, W, wide, room = 6) {
@@ -234,7 +234,7 @@
   }).set(names(S.list))));
 
   let over = null;
-  const REST = ["Above the line bullish, below it bearish, by convention; length is premium.", "Above bullish, below bearish; length is premium."];
+  const REST = ["Above the line bullish, below it bearish, by convention; length is premium.", "Above bullish, below bearish; length is premium.", "Above bullish, below bearish."];
   function drawSky(el, W, H) {
     const G = S.G = S.day && S.list.length ? scene(S.list, W, H, S.day, F) : null;
     over = null;
@@ -261,7 +261,7 @@
       s("path", { d: d + "V" + L.f1(G.B(0)) + "Z", fill: L.hue(tone), "fill-opacity": 0.12 }, top);
       L.beam(top, d, { tone: "white", w: 1.4, k: 0.5 });
       L.point(top, end.x, end.y, { tone, r: 2.4, k: 1 });
-      const beside = W - end.x > 130, x = beside ? end.x + 10 : W - 14, yy = clamp(end.y, H - G.pad.b - G.low + 12, H - G.pad.b - 6);
+      const beside = W - end.x > 130, x = beside ? end.x + 10 : W - 14, yy = clamp(beside ? end.y : end.y - G.B(0) > 24 ? end.y - 12 : end.y + 18, H - G.pad.b - G.low + 12, H - G.pad.b - 6);
       s("text", { class: "lx-tx-3", x: 14, y: L.f1(H - G.pad.b - G.low - 5), text: "Running balance" }, top);
       s("text", { class: "lx-tx-" + (tone === "flat" ? "2" : tone), x: L.f1(x), y: L.f1(yy), "text-anchor": beside ? "start" : "end", text: F.money(end.v, true) }, top);
     }

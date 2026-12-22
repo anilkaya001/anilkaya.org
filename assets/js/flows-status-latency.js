@@ -99,6 +99,16 @@
     return { pad, wide, X, Y, hi, from, to, marks: list.map((p) => ({ p, x: X(p.at), mid: p.mid === null ? null : Y(p.mid), slow: p.slow === null ? null : Y(p.slow), top: p.top === null ? null : Y(p.top) })), rungs: [[1, "1 s"], [10, "10 s"], [60, "1 min"], [600, "10 min"]].filter(([v]) => v < hi).map(([v, text]) => ({ y: Y(v), text })) };
   }
 
+  function backwards(d) {
+    const n = d.match(/-?\d+(?:\.\d+)?/g), pts = [];
+    for (let i = 0; i < n.length; i += 2) pts.push(n[i] + " " + n[i + 1]);
+    pts.reverse();
+    if (!d.includes("C")) return "L" + pts.join("L");
+    let out = "L" + pts[0];
+    for (let i = 1; i < pts.length; i += 3) out += "C" + pts.slice(i, i + 3).join(" ");
+    return out;
+  }
+
   function drawPasses(el, W, H) {
     const list = passesOf(), line = liveLine();
     LAST.G = LAST.over = null;
@@ -108,7 +118,7 @@
     if (line !== null) { const y = Y0(G.Y(line)); s("path", { class: "lx-ref", d: "M0 " + y + "H" + W, style: "stroke: var(--label-2)" }, svg); s("text", { class: "lx-tx-2", x: W - 14, y: y - 5, "text-anchor": "end", text: "live up to " + span(line * 1000) }, svg); }
     for (let t = Math.ceil(G.from / 36e5) * 36e5, step = (G.to - G.from) / 36e5 > (W > 520 ? 12 : 4) ? 72e5 : 36e5; t <= G.to; t += step) if (G.X(t) > 40 && G.X(t) < W - 20) s("text", { class: "lx-tx-3", x: L.f1(G.X(t)), y: H - 5, "text-anchor": "middle", text: clock(t).slice(0, 5) }, svg);
     const both = G.marks.filter((m) => m.mid !== null && m.slow !== null);
-    if (both.length > 1) s("path", { d: L.smooth(both.map((m) => [m.x, m.slow])) + "L" + both.slice().reverse().map((m) => L.f1(m.x) + " " + L.f1(m.mid)).join("L") + "Z", fill: "var(--white)", "fill-opacity": 0.09 }, svg);
+    if (both.length > 1) s("path", { d: L.smooth(both.map((m) => [m.x, m.slow])) + backwards(L.smooth(both.map((m) => [m.x, m.mid]))) + "Z", fill: "var(--white)", "fill-opacity": 0.09 }, svg);
     for (const m of G.marks) if (m.top !== null && (m.slow !== null || m.mid !== null)) { s("path", { d: "M" + L.f1(m.x) + " " + L.f1(m.slow === null ? m.mid : m.slow) + "V" + L.f1(m.top), stroke: "var(--label-4)", "stroke-width": 1, fill: "none" }, svg); L.point(svg, m.x, m.top, { r: 1.7, k: line !== null && m.p.top > line ? 1 : 0.2, tone: line !== null && m.p.top > line ? "amber" : "flat" }); }
     const slow = L.runs(G.marks.map((m) => (m.slow === null ? null : [m.x, m.slow]))).filter((r) => r.length > 1).map(L.smooth).join(""), mid = L.runs(G.marks.map((m) => (m.mid === null ? null : [m.x, m.mid]))).filter((r) => r.length > 1).map(L.smooth).join("");
     if (slow) s("path", { d: slow, fill: "none", stroke: "var(--label-3)", "stroke-width": 1.1 }, svg);
@@ -171,13 +181,26 @@
   } });
   const nameOf = (key) => (kit.panels.feedName ? kit.panels.feedName(key) : key);
   const first = (o) => ({ k: "nm", l: true, lead: true, min: 104, w: "minmax(104px, 1fr)", p: 0, f(n, r) { T.put(n, r.name); T.attr(n, "title", r.id); }, ...o });
-  const listOf = (id, label, cols) => { const el = $(id), t = T.table(el, { label, key: (r) => r.id, cols, fill: [24, 30] }); return { set(rows) { el.style.setProperty("--n", String(rows.length)); t.set(rows); } }; };
+  const listOf = (id, label, cols) => { const el = $(id), foot = $(id + "More"), t = T.table(el, { label, key: (r) => r.id, cols, fill: [24, 30], fit(shown, total) { if (!foot) return; foot.hidden = total <= shown; if (total > shown) foot.textContent = "+" + (total - shown) + " more"; } }); return { set(rows) { el.style.setProperty("--n", String(rows.length)); t.set(rows); } }; };
   const stored = listOf("lStored", "Stored feeds, the nearest to late first", () => [first({ t: "Feed" }),
     ruler((r) => ({ v: r.age, live: r.live, stale: r.stale, said: r.name + " is " + (r.age === null ? "not stored" : span(r.age * 1000) + " old; live up to " + span(r.live * 1000) + ", late after " + span(r.stale * 1000)) }), { t: "Age, from 1 s to 1 h", said: "One log scale for every feed. The short mark ends its live window, the tall one is where it is late." }),
     T.cell.text((r) => (r.age === null ? null : span(r.age * 1000)), { k: "ag", t: "Now", min: 48, p: 0, why: (r) => (r.age === null ? "No row is stored" : null) }), T.cell.text((r) => (r.stale === null ? null : span(r.stale * 1000)), { k: "la", t: "Late after", min: 58, p: 1 }),
     T.cell.text((r) => (r.behind === null ? null : span(r.behind * 1000)), { k: "be", t: "Read behind", min: 70, p: 2, said: "How far behind the feed's own stamp the row was when it was read", why: (r) => (r.behind === null ? "The feed puts no stamp on this one" : null) })]);
   const topics = listOf("lFeeds", "The rail, topic by topic", () => [first({ t: "Topic" }), ruler((r) => ({ v: r.p50, hi: r.p95, live: r.live, stale: r.stale, said: r.said }), { t: "Lag, from 1 s to 1 h", said: "From the typical lag to the slowest twentieth, on the scale of the stored feeds" }),
     T.cell.text((r) => (r.p50 === null ? null : span(r.p50 * 1000)), { k: "p5", t: "Typical", min: 48, p: 0, why: (r) => r.said }), T.cell.text((r) => (r.p95 === null ? null : span(r.p95 * 1000)), { k: "p9", t: "Slow", min: 48, p: 1, said: "Nineteen in twenty were faster", why: (r) => r.said })]);
+
+  const READ_NAME = { rail: "Rail status", ops: "Engines and limits", opsAi: "Model outcomes", cover: "Stored payloads", hb: "Heartbeat", series: "Price ages", meta: "Run record", ready: "Readiness", ai: "Model spend" };
+  const readsMore = $("lReadsMore"), readsTable = T.table($("lReads"), { label: "This page's own reads, the slowest first", key: (r) => r.id, fill: [24, 30],
+    cols: () => [{ k: "nm", t: "Read", l: true, lead: true, min: 104, w: "minmax(104px, 1fr)", p: 0, f(n, r) { T.put(n, r.name); T.attr(n, "title", r.path); } }, T.cell.bar((r) => ({ v: r.share, text: span(r.ms) }), { k: "ms", t: "Took", min: 96, w: "minmax(96px, 1fr)", p: 0, room: 50 }), T.cell.text((r) => r.at, { k: "at", t: "Finished", min: 62, p: 1 })],
+    fit(shown, total) { readsMore.hidden = total <= shown; if (total > shown) readsMore.textContent = "+" + (total - shown) + " more"; } });
+  function sumReads() {
+    const last = new Map();
+    for (const t of state().trips) last.set(t.key, t);
+    const rows = [...last.values()].sort((a, b) => b.ms - a.ms), most = Math.max(1, ...rows.map((t) => t.ms));
+    $("lReadsMeta").textContent = rows.length ? "the last answer of each" : "";
+    $("lReadsCard").style.setProperty("--n", String(rows.length));
+    readsTable.set(rows.map((t) => ({ id: t.key, name: READ_NAME[t.key] || t.key, path: t.path, ms: t.ms, share: t.ms / most, at: clockSec(t.at).replace(" TRT", "") })));
+  }
 
   function sumFeeds() {
     const rail = state().D.rail, none = $("lFeedsNone"), body = rail && rail.ok ? rail.body || {} : null;
@@ -289,6 +312,7 @@
     sumFeeds(now);
     sumStored(now);
     sumTiming(now);
+    sumReads();
     paintFeeds(now);
     paintSession(now);
     paintStored(now);
