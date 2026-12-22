@@ -39,7 +39,19 @@ export async function census(browser, id, { width = 1440, height = 900, patch = 
     await page.clock.setFixedTime(new Date(NOW));
     await mount(page, render(s), s.url, patch, null);
     await page.evaluate(async () => { await window.FlowsUI.defer("bar"); await window.FlowsUI.defer("define"); });
-    const read = async (tab) => { await page.waitForTimeout(500); for (const x of await page.evaluate(lit)) out.push({ tab, ...x }); };
+    const read = async (tab) => {
+      let rows = [], last = "";
+      await page.waitForLoadState("networkidle").catch(() => {});
+      await page.evaluate(() => new Promise((ok) => requestIdleCallback(ok, { timeout: 3000 })));
+      for (let i = 0, same = 0; i < 20 && same < 3; i++) {
+        await page.waitForTimeout(250);
+        rows = await page.evaluate(lit);
+        const now = rows.map((x) => x.at + "|" + x.of + "|" + x.k).join();
+        same = now === last ? same + 1 : 0;
+        last = now;
+      }
+      for (const x of rows) out.push({ tab, ...x });
+    };
     const names = await page.evaluate(tabNames, TABLISTS[id] || "");
     await read(names[0] || "");
     for (let i = 1; i < names.length; i++) if (await page.evaluate(pressTab, i)) await read(names[i]);

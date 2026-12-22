@@ -6,6 +6,7 @@ import { guardAnswer } from "../shared/flows-ask.js";
 import { mulberry32 } from "../shared/flows-stats.js";
 import * as W from "./lib/ask-world.mjs";
 import { loadAsk } from "./lib/ask-variant.mjs";
+import * as CHANCE from "../shared/flows-ask-chance.js";
 
 const { A, B, DAY, TODAY, NOW, Phi } = W;
 let checks = 0;
@@ -49,7 +50,7 @@ function chartModel(card, bar, px, at, cardX) {
 
 const LOOSE = W.card(A, { fit: 3 / 14 }), WIDE = new Map([[A, W.quotes(LOOSE, { half: 0.06 })]]), CARD = W.card(), LATE = new Map([[A, W.quotes(CARD, { at: "2026-12-08T20:38:00.000Z" })]]);
 
-function battery(T, deck = DECK) {
+function battery(T, deck = DECK, C = CHANCE) {
   const fails = [], check = (c, m) => { if (!c && !fails.includes(m)) fails.push(m); }, step = (name, f) => { try { f(); } catch (e) { fails.push(name + " threw: " + e.message); } };
   const run = (call, d) => T.runTools([call], d), view = (call, d) => { const r = run(call, d); return r.views[0] || { silence: r.silences.map((s) => s.say).join(" ") }; };
   const said = (r, key) => { for (const f of r.facts) for (const p of f.put || []) if (p.p === key) return p; return null; };
@@ -89,9 +90,12 @@ function battery(T, deck = DECK) {
     check(near(inside.views[0].p, want, 1e-4) && near(out.views[0].p, 1 - want, 1e-4), "A RANGE IS READ ON BOTH SIDES: inside and outside add to one (" + inside.views[0].p + ", " + out.views[0].p + ")");
     check(said(inside, A + ".odds").side === "between" && said(out, A + ".odds").side === "outside" && inside.views[0].marks.length === 2 && / (?:between 192\.92 and 235\.80|in 192\.92\u2013235\.80) /.test(inside.views[0].line), "and said so (" + inside.views[0].line + ")");
     const even = s0({ range: { lo: -0.1, hi: 0.1, unit: "pct", out: true } }).views[0];
-    check(near(even.p, 1 - (at(S * 0.9) - at(S * 1.1)), 1e-4) && /finishes 10% away or more/.test(even.line), "ten per cent either way is two tails, not one (" + even.line + ")");
+    check(near(even.p, 1 - (at(S * 0.9) - at(S * 1.1)), 1e-4) && /finishes beyond \u00b110% on Jan 15\.$/.test(even.line), "ten per cent either way is two tails, not one (" + even.line + ")");
     const wide = s0({ range: { lo: 192.92, hi: 1235.8, unit: "price", out: false } }).views[0].line;
     check(/ by Jan 15\.$| on Jan 15\.$/.test(inside.views[0].line) && / on Jan 15\.$/.test(wide), "THE DAY IS NEVER THE WORD LEFT OUT: a long range is written shorter first (" + inside.views[0].line + " / " + wide + ")");
+    const KINDS = [{ kind: "above", k: 1234.5 }, { kind: "below", k: 1234.5 }, { kind: "above", k: 236, pct: [0.125] }, { kind: "below", k: 190, side: "below", pct: [-0.125] }, { kind: "between", lo: 1111.11, hi: 1235.8 }, { kind: "outside", lo: 1111.11, hi: 1235.8 }, { kind: "between", k: null, lo: 190, hi: 235, pct: [-0.125, 0.125] }, { kind: "outside", k: null, lo: 190, hi: 235, pct: [-0.125, 0.125] }];
+    const told = KINDS.flatMap((a) => [[false, null, 0.42], [true, null, 0.42], [true, null, 0.4252], [true, "26 to 62%", 0.42]].map(([loose, range, hi]) => C.chanceLine([0.42, hi], C.eventSaid("GOOGL", { k: null, ...a }, "Jan 15", false), loose, range)));
+    check(told.length === 32 && told.filter((x) => / about /.test(x)).length === 8 && told.every((x) => / Jan 15\.$/.test(x) && x.split(" ").length <= 14 && !/undefined|NaN|null/.test(x)), "EVERY HEADLINE OF A CHANCE KEEPS ITS DAY, IN FOURTEEN WORDS: " + told.filter((x) => !/ Jan 15\.$/.test(x) || x.split(" ").length > 14).join(" / "));
     const either = s0({ price: 230 }), v = either.views[0], a = Number.parseInt(said(either, A + ".odds.above").said, 10), b = Number.parseInt(said(either, A + ".odds.below").said, 10);
     check(a + b === 100 && v.figures.some((f) => /below/.test(f.label)) && / above 230, .* below, on Jan 15\.$/.test(v.line), "NO SIDE STATED IS NOT ABOVE: both chances are printed and add to 100 (" + v.line + ")");
   });
@@ -259,13 +263,13 @@ const PLANTS = [
   ["worthless read as in the money", X, [["end === \"worthless\" ? [1 - p[1], 1 - p[0]] : p", "p"]]],
   ["a contract that opens on the chance and leaves its quote", X, [["two ? name + \" was quoted at \"", "false ? name + \" was quoted at \""]]],
   ["the date of a report left for the move", X, [["line: dated && due", "line: false && due"]]],
-  ["the day left out to save words", CH, [["words(lead + tight + \".\") <= 14 ? lead + tight + \".\" :", ""]]],
+  ["the day left out to save words", CH, [[": lead + tight + \".\";", ": tight ? (lead + event).replace(/ (?:by|on|until) \\S+ \\S+$/, \"\") + \".\" : \"\";"]]],
   ["a refusal with nothing to press", CH, [["offer: x && {", "offer: null && {"]]],
   ["a breakeven at the ask on both sides", X, [["cp === \"C\" ? K + mid : K - mid", "K + mid"]]],
 ];
 let planted = 0;
 for (const [what, f, transforms] of PLANTS) {
-  const T = await loadAsk(f, transforms), bad = battery(T, FEW);
+  const T = await loadAsk(f, transforms), bad = battery(T, FEW, await loadAsk(f, transforms, CH));
   assert.ok(bad.length > 0, "PLANTED AND NOT CAUGHT: " + what);
   if (process.env.LIST) console.log("  " + what + " -> " + bad[0].slice(0, 150));
   planted++;

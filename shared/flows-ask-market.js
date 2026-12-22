@@ -122,7 +122,7 @@ export function movesView(universe, { k = 2, side = "both", when = null } = {}, 
   const far = first && first[0] + (hits.length ? (st.running ? " had moved the furthest, " : " moved the furthest, ") : " went furthest, ") + pct(first[1], 2, true) + ", " + formatFixed(Math.abs(first[2]), { dp: 1 }) + " of its typical days.";
   return envelope("moves", "Moves beyond " + word + (side === "both" ? "" : ", " + side), { at: str(universe.generatedAt), session: day, ...clocked(st), sub: count(all.length, "name") + (live ? (st.running ? " with a live price, " + shortDay(day) : " with a price") : ""), open: [["MOVES", null], ["ROT", null]],
     figures: [figure("Beyond " + word, String(hits.length), "text", { k: "beyond", note: (hits.length ? pct(hits.length / all.length, 1) + " of " : "of ") + count(all.length, "name") }), side === "both" ? figure("Up and down", up + " and " + down, "text", { k: "upDown" }) : null, figure("With a report", String(hits.filter((h) => h[3]).length), "text", { k: "withReport", note: "in its reaction session" })].filter(Boolean),
-    k, side, of: hits.length, rows: (hits.length ? hits : sided.slice(0, 8)).slice(0, VIEW.moves), dist: { lo: -edge, hi: edge, counts, n: all.length }, other, note: (hits.length ? null : "None went that far, so the furthest are shown."),
+    k, side, of: hits.length, rows: (hits.length ? hits : sided).slice(0, VIEW.moves), dist: { lo: -edge, hi: edge, counts, n: all.length }, other, note: (hits.length ? null : "None went that far, so the furthest are shown."),
     line: hits.length ? then + " " + far : then + " no name " + (st.running ? "had " : "") + "moved " + word + "." + (first ? " " + far : "") });
 }
 

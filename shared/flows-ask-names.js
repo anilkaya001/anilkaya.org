@@ -209,7 +209,7 @@ export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes 
   const by = asked.kind === "where" || asked.kind === "either" ? byDay(model, { ...asked, kind: "above", k: asked.k ?? S }) : byDay(model, asked), hill = hillOf(model, s, [asked.k, asked.lo, asked.hi, S]), marks = [asked.k, asked.lo, asked.hi].filter((x) => x !== null).map((x) => round(x, 4));
   const says = asked.kind === "where" ? (half ? "Options place half of " + t + "'s " + on + " finishes between " + price(band[1]) + " and " + price(band[3]) + "." : t + "'s quotes do not reach across the middle half on " + on + ".")
     : asked.kind === "either" ? pricedSaid(p, loose) + " " + t + " finishes above " + K + ", " + rest(p[0]) + " below" + (s === 0 || picked.today ? ", today." : ", on " + on + ".")
-      : chanceLine(p, event, on, loose || asked.kind === "touch", leads ? range : null);
+      : chanceLine(p, event, loose || asked.kind === "touch", leads ? range : null);
   const second = leads ? " The fitted curve says " + text + "." : asked.kind === "touch" && finish && !asked.stay ? " Finishing " + (asked.k > S ? "above" : "below") + " it is " + chanceText(finish) + "." : "";
   const beyond = Boolean(kq) && marks.some((x) => x < kq[0] * 0.995 || x > kq[1] * 1.005), end = beyond ? strikeOf(round(marks.some((x) => x > kq[1]) ? kq[1] : kq[0], 0)) : null;
   const rep = call.when && call.when.kind === "report" ? reportOf(cardX) : null;

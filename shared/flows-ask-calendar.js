@@ -58,6 +58,9 @@ export function reportsView(universe, { days = 5, when = null, sector = null, ti
     line: first && n === 1 ? first.t + " is the only screened name" + (sector ? " of " + sector : "") + " reporting" + (TIMED[time] || "") + (span ? " " + spanSaid(span) : " by " + shortDay(first.d)) + "." : first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session")) + "." + (beyond.length ? " Of the largest, " + beyond[0][0] + " comes first, on " + shortDay(beyond[0][1]) + "." : "") });
 }
 
+const TIDY = [[/^Conference (?:Bd|Board) - /i, ""], [/\bIdx\b/gi, "index"], [/\bAvg\b/gi, "average"], [/\bEst\b/gi, "estimate"]];
+export const tidied = (name) => TIDY.reduce((s, [from, to]) => s.replace(from, to), name || "");
+
 const RELEASE = Object.freeze({
   cpi: /\bcpi\b|consumer price/i, pce: /\bpce\b/i, ppi: /\bppi\b|producer price/i, payrolls: /payroll|non-?farm|unemployment|employment situation|jobs report/i, fomc: /fomc|federal reserve|fed (?:funds|rate|interest)|rate decision|beige book/i, gdp: /\bgdp\b|gross domestic/i,
   jobless: /jobless|initial claims/i, retail: /retail sales/i, ism: /\bism\b|\bpmi\b/i, sentiment: /confidence|sentiment/i, housing: /home sales|housing|building permits|home price/i, jolts: /jolts|job openings/i,
@@ -82,7 +85,7 @@ export function reachOf(today, days, when) {
 export function macroRows(doc, reach, { now, event = null }) {
   const seen = new Set(), rows = [];
   for (const r of doc.macro && doc.macro.status === "ok" && Array.isArray(doc.macro.rows) ? doc.macro.rows : []) {
-    const ms = Date.parse((r && r.at) || ""), day = dayOf(r && r.day), name = cleanLabel(r && r.event, 60), period = cleanLabel(r && r.period, 24) || null, key = (r && r.at) + "|" + name + "|" + period;
+    const ms = Date.parse((r && r.at) || ""), day = dayOf(r && r.day), name = tidied(cleanLabel(r && r.event, 60)), period = cleanLabel(r && r.period, 24) || null, key = (r && r.at) + "|" + name + "|" + period;
     if (!day || !name || !Number.isFinite(ms) || ms <= now || day < reach.from || day > reach.to || seen.has(key) || (event && !isRelease(event, r))) continue;
     seen.add(key);
     rows.push({ at: r.at, ms, day, name, period, prev: asRaw(r.prevRaw) });

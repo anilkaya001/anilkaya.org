@@ -57,7 +57,7 @@
   }
 
   const steps3 = (lo, hi, said, y, top, bottom) => C.niceTicks(lo, hi, 3).filter((q) => y(q) > top && y(q) < bottom).map((q) => ({ q, t: said(q) }));
-  const roomOf = (ticks) => Math.ceil(Math.max(0, ...ticks.map((k) => wide(k.t)))) + 8;
+  const roomOf = (ticks) => Math.ceil(Math.max(0, ...ticks.map((k) => String(k.t).length * 7.2))) + 8;
 
   function levels(svg, ticks, y, x0, x1, end) {
     for (const k of ticks) { rule(svg, x0, y(k.q), x1, y(k.q)); text(svg, end ? x1 + 8 : x0 - 8, y(k.q) + 3.8, k.t, "lx-tx-3 is-ax", end ? "start" : "end"); }
@@ -187,7 +187,7 @@
       if (!R.length) { el.append(quiet("No strike carries a reading.")); return; }
       const [svg, H] = plot(el, w, animate, v.t + " dealer gamma by strike, on the feed's convention"), bot = 18, left = 44, n = R.length, step = (w - left) / n, bw = clamp(step * 0.46, 2, 14), x = (i) => left + step * (i + 0.5);
       const at = (p) => { let i = 0; while (i < n - 1 && R[i + 1][0] <= p) i++; const a = R[i], b = R[Math.min(n - 1, i + 1)]; return p <= R[0][0] ? x(0) - Math.min(step / 2, 8) : p >= R[n - 1][0] ? x(n - 1) + Math.min(step / 2, 8) : x(i) + ((p - a[0]) / (b[0] - a[0] || 1)) * step; };
-      const marks = LEVELS.filter(([k]) => num(lv[k]) !== null).map(([k, label]) => ({ x: at(lv[k]), text: label + " " + levelText(k, lv[k]), fill: LVL[k] }));
+      const marks = LEVELS.filter(([k]) => num(lv[k]) !== null).map(([k, label]) => ({ x: at(lv[k]), text: (lv[k] < R[0][0] ? "\u2190 " : "") + label + " " + levelText(k, lv[k]) + (lv[k] > R[n - 1][0] ? " \u2192" : ""), fill: LVL[k] }));
       if (num(v.spot) !== null) marks.unshift({ x: at(v.spot), text: F.px(v.spot), cls: "lx-tx-1" });
       const lay = stack(marks, left, w), top = 10 + lay.rows * 13, vals = R.map((r) => num(r[1]) ?? 0), neg = Math.min(0, ...vals), pos = Math.max(0, ...vals), big = Math.max(-neg, pos, 1), y = C.lin(neg < 0 ? neg - big * 0.05 : 0, pos + big * 0.05, H - bot, top);
       for (const q of C.niceTicks(neg, pos, 3)) if (Math.abs(q) > big * 0.02) { rule(svg, left, y(q), w, y(q)); text(svg, 0, y(q) + 3.8, F.money(q)); }

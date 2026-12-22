@@ -123,7 +123,7 @@
 .qv-pair.is-fl[data-few] > .qv-c { display: none; }
 .qv-pair.is-fl[data-few] > ol { display: grid; }
 
-.qv-cal { display: grid; flex: 1 1 auto; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 16px 24px; min-height: 0; }
+.qv-cal { display: grid; flex: 0 1 auto; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 16px 24px; min-height: 0; }
 .qv-cal > li { min-width: 0; }
 .qb-ans .qv-cal > li > p:first-child { display: flex; align-items: baseline; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--sep-strong); color: var(--label-1); font: var(--qv-row); white-space: nowrap; }
 .qv-cal > li > p:first-child b { font-weight: 500; }

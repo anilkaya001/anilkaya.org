@@ -165,19 +165,19 @@ export function byDay(model, asked) {
 }
 
 export function eventSaid(t, a, on, today) {
-  const even = a.pct && a.pct.length === 2 && Math.abs(a.pct[0] + a.pct[1]) < 1e-9, by = today ? " today" : (a.stay ? " until " : a.kind === "touch" || even || (a.pct && a.k !== null && !a.flat) ? " by " : " on ") + on, K = a.k === null ? null : strikeOf(round(a.k, 2)), off = (v) => pct(Math.abs(v), Number.isInteger(round(Math.abs(v) * 100, 6)) ? 0 : 1);
-  if (a.kind === "between") return t + (even ? " finishes within " + off(a.pct[1]) + " of its price" : " finishes between " + strikeOf(round(a.lo, 2)) + " and " + strikeOf(round(a.hi, 2))) + by;
-  if (a.kind === "outside") return t + (even ? " finishes " + off(a.pct[1]) + " away or more" : " finishes outside " + strikeOf(round(a.lo, 2)) + " to " + strikeOf(round(a.hi, 2))) + by;
+  const even = a.pct && a.pct.length === 2 && Math.abs(a.pct[0] + a.pct[1]) < 1e-9, by = today ? " today" : (a.stay ? " until " : a.kind === "touch" || (a.pct && a.k !== null && !a.flat) ? " by " : " on ") + on, K = a.k === null ? null : strikeOf(round(a.k, 2)), off = (v) => pct(Math.abs(v), Number.isInteger(round(Math.abs(v) * 100, 6)) ? 0 : 1);
+  if (a.kind === "between") return t + (even ? " finishes within \u00b1" + off(a.pct[1]) : " finishes between " + strikeOf(round(a.lo, 2)) + " and " + strikeOf(round(a.hi, 2))) + by;
+  if (a.kind === "outside") return t + (even ? " finishes beyond \u00b1" + off(a.pct[1]) : " finishes outside " + strikeOf(round(a.lo, 2)) + " to " + strikeOf(round(a.hi, 2))) + by;
   if (a.kind === "touch") return t + (a.stay ? " stays " + (a.side || "clear of") + " " : " touches ") + K + by;
   if (a.pct && !a.flat) return t + (a.side === "below" ? " loses " : " gains ") + off(a.pct[0]) + " or more" + by;
   return t + " finishes " + (a.side === "below" ? "below " : "above ") + K + by;
 }
 
 const words = (text) => text.trim().split(/\s+/).length;
-export function pricedSaid(p, loose = false) { const said = chanceSaid(p); return "Options price " + (loose && !/^(?:under|over)\b/.test(said) ? "about " : "") + said; }
+export function pricedSaid(p, loose = false) { const said = chanceSaid(p); return "Options price " + (loose && !/^(?:under|over)\b| to /.test(said) ? "about " : "") + said; }
 
-export function chanceLine(p, event, on = "", loose = false, range = null) {
-  const lead = (range ? "Quotes allow " + chanceWords(range) : pricedSaid(p, loose)) + " ", full = lead + "that " + event + ".", tight = event.replace(/ between (\S+) and (\S+)/, " in $1\u2013$2").replace(/ outside (\S+) to (\S+)/, " outside $1\u2013$2");
-  return words(full) <= 14 ? full : words(lead + event + ".") <= 14 ? lead + event + "." : words(lead + tight + ".") <= 14 ? lead + tight + "." : (lead + event).replace(new RegExp(" (?:by|on|until) " + on + "$"), "") + ".";
+export function chanceLine(p, event, loose = false, range = null) {
+  const lead = (range ? "Quotes allow " + chanceWords(range) : pricedSaid(p, loose)) + " ", full = lead + "that " + event + ".", tight = event.replace(/ between (\S+) and (\S+)/, " in $1\u2013$2").replace(/ outside (\S+) to (\S+)/, " outside $1\u2013$2").replace(/ (gains|loses) (\S+) or more/, " $1 over $2");
+  return words(full) <= 14 ? full : words(lead + event + ".") <= 14 ? lead + event + "." : lead + tight + ".";
 }
 
