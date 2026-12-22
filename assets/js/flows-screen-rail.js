@@ -161,7 +161,7 @@
           if (Math.min(da, dz) <= reach) way = da < dz || (da === dz && p < la) ? "lo" : "hi";
           else if (bound && p > la && p < lz && !(a === 0 && z === 1)) way = "move";
         }
-        drag = { id: e.pointerId, way, from: p, a: bound ? a : 0, z: bound ? z : 1, x: e.clientX, y: e.clientY, begun: false };
+        drag = { id: e.pointerId, way, from: p, a: bound ? a : 0, z: bound ? z : 1, x: e.clientX, begun: false };
         r.host.setPointerCapture(e.pointerId);
         if (e.pointerType !== "touch") e.preventDefault();
       });
@@ -175,7 +175,7 @@
       r.host.addEventListener("pointermove", (e) => {
         if (!drag || e.pointerId !== drag.id) { if (r.col && e.pointerType === "mouse") { if (past(e) && r.col.missing) none(r); else read(r, place(e)); } return; }
         if (!drag.begun) {
-          if (Math.abs(e.clientX - drag.x) < Math.max(3, e.pointerType === "touch" ? Math.abs(e.clientY - drag.y) : 0)) return;
+          if (Math.abs(e.clientX - drag.x) < 3) return;
           drag.begun = true;
           r.el.setAttribute("data-drag", "");
           ctx.glow(null);

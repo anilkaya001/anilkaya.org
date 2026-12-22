@@ -67,13 +67,6 @@ const press = async (page) => { await page.evaluate(() => [...document.querySele
 const seek = (page, i, ms) => page.evaluate(([a, b]) => window.FlowsUI.minute.seek(a, b), [i, ms]);
 const state = (page) => page.evaluate(() => { const d = document.querySelector(".mn"); return d ? { scene: d.dataset.scene, paused: d.dataset.paused, open: d.open } : null; });
 
-const gesture = (page, x, y, ...by) => page.evaluate(([x0, y0, moves]) => {
-  const d = document.querySelector(".mn"), send = (type, dy) => d.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true, cancelable: true, clientX: x0, clientY: y0 + dy, button: 0, buttons: type === "pointerup" ? 0 : 1 }));
-  send("pointerdown", 0);
-  for (const dy of moves) send("pointermove", dy);
-  send("pointerup", moves.length ? moves[moves.length - 1] : 0);
-}, [x, y, by]);
-
 const STEPS = {
   async corner(o) {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); };
@@ -146,9 +139,9 @@ const STEPS = {
     await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft");
     t((await state(page)).scene === IDS[0], "the left arrow goes back, and not past the first");
     const [w, h] = SIZES.phone;
-    await gesture(page, w * 0.8, h * 0.6);
+    await page.mouse.click(w * 0.8, h * 0.6);
     t((await state(page)).scene === IDS[1], "a tap on the right goes on");
-    await gesture(page, w * 0.1, h * 0.6);
+    await page.mouse.click(w * 0.1, h * 0.6);
     t((await state(page)).scene === IDS[0], "a tap on the left goes back");
     await page.evaluate((n) => window.FlowsUI.minute.seek(n, 8000), IDS.indexOf("moves"));
     await page.evaluate(() => document.querySelector(".mn-b.is-pause").click());
@@ -164,7 +157,7 @@ const STEPS = {
     await advance(page, 4000);
     t((await page.evaluate(() => window.__vc.pending())) === 0, "at the end nothing runs");
     t((await shownAt(".mn-last")) >= 0 && (await page.evaluate(() => !document.querySelector(".mn-last").hidden && document.querySelector(".mn-ask").getAttribute("href") === "/flows/ask/")), "the Neuron and a second play are offered");
-    await gesture(page, w * 0.5, h * 0.3, 60, 140);
+    await page.mouse.move(w * 0.5, h * 0.3); await page.mouse.down(); await page.mouse.move(w * 0.5, h * 0.3 + 60); await page.mouse.move(w * 0.5, h * 0.3 + 140); await page.mouse.up();
     t((await state(page)) === null, "a swipe down closes it");
     await advance(page, 400);
     t((await page.evaluate(() => window.__vc.pending())) <= 1, "and stops its clock");

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="46.1" y="26.2" width="309.7" height="163.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m46.1 170h309.7"/><path d="m46.1 108h309.7"/><path d="m46.1 46h309.7"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="101.434" y="207.918">0</text><text x="195.29" y="207.918">2</text><text x="289.146" y="207.918">4</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">μ</text><text x="37.075" y="174.529">−200</text><text x="37.075" y="112.559">0</text><text x="37.075" y="50.589">200</text></g>
+<path clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" d="m60.2 33.6 281.5 148.8 0 0"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" d="m60.2 33.6 281.5 148.8 0 0"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m60.2 33.6 281.5 148.8 0 0"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-linecap:round" d="m46.1 108h309.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:5.55,2.4;stroke:#63d3d6;stroke-width:1.5" d="m200.9 189.8v-163.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m46.1 189.8h309.7"/>
+<text x="46.075" y="14.704" style="fill:#a4a9b4;font-size:12px">score  S(μ)</text>
+</svg>

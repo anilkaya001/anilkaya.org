@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 820 320" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="787.4" height="247.6"/></clipPath>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a" d="m0 4.18c1.11 0 2.17 -.44 2.96 -1.22 .78 -.79 1.22 -1.85 1.22 -2.96 0 -1.11 -.44 -2.17 -1.22 -2.96 -.79 -.78 -1.85 -1.22 -2.96 -1.22 -1.11 0 -2.17 .44 -2.96 1.22 -.78 .79 -1.22 1.85 -1.22 2.96 0 1.11 .44 2.17 1.22 2.96 .79 .78 1.85 1.22 2.96 1.22z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 262.5h787.3"/><path d="m28.5 175.1h787.3"/><path d="m28.5 87.6h787.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="64.239" y="291.918">0</text><text x="207.393" y="291.918">2</text><text x="350.548" y="291.918">4</text><text x="493.702" y="291.918">6</text><text x="636.857" y="291.918">8</text><text x="780.011" y="291.918">10</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="815.8" y="310.532">candidate μ</text><text x="19.45" y="267.105">0</text><text x="19.45" y="179.649">10</text><text x="19.45" y="92.194">20</text></g>
+<defs><path id="b" d="m64.2 50.3 10.8 12.8 10.8 12.4 10.8 11.9 10.8 11.6 10.8 11.3 10.8 10.8 10.8 10.4 10.8 10 10.8 9.6 10.7 9.2 10.8 8.8 10.8 8.4 10.8 8.1 10.8 7.6 10.8 7.2 7.2 4.6 7.2 4.4 7.2 4.3 7.2 4 7.2 3.9 7.2 3.7 7.2 3.6 7.1 3.3 7.2 3.2 7.2 3 7.2 2.9 7.2 2.6 7.2 2.5 7.2 2.3 7.2 2.1 7.2 2 7.2 1.7 7.2 1.6 7.2 1.4 7.2 1.3 7.2 1.1 7.2 .8 7.2 .8 7.1 .5 7.2 .3 7.2 .2 7.2 0 7.2 -.1 7.2 -.4 7.2 -.5 7.2 -.7 7.2 -.9 7.2 -1.1 7.2 -1.2 7.2 -1.4 7.2 -1.6 7.2 -1.8 7.2 -1.9 7.2 -2.1 7.1 -2.3 7.2 -2.5 7.2 -2.6 7.2 -2.8 7.2 -3 7.2 -3.2 7.2 -3.4 7.2 -3.5 7.2 -3.7 7.2 -3.9 7.2 -4.1 7.2 -4.2 7.2 -4.4 7.2 -4.6 10.8 -7.2 10.7 -7.6 10.8 -8 10.8 -8.4 10.8 -8.8 10.8 -9.2 10.8 -9.6 10.8 -10 10.8 -10.4 10.8 -10.8 10.8 -11.2 10.7 -11.6 10.8 -12 10.8 -12.4 10.8 -12.8 10.8 -13.1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:5.55,2.4;stroke:#9aa1b0;stroke-width:1.5" d="m416.9 273.8v-247.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 273.8h787.3"/>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">GMM objective J</text>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" d="m207.4 187.6h0"/>
+</svg>

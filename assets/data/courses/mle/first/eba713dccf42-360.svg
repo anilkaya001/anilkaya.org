@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="32.2" y="26.7" width="323.6" height="183.1"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m32.2 209.8h323.6"/><path d="m32.2 150.2h323.6"/><path d="m32.2 90.6h323.6"/><path d="m32.2 31h323.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="112.283" y="227.918">model-based</text><text x="275.717" y="227.918">sandwich (HC3)</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="23.2" y="214.359">0.0</text><text x="23.2" y="154.762">0.1</text><text x="23.2" y="95.164">0.2</text><text x="23.2" y="35.567">0.3</text></g>
+<path clip-path="url(#a)" style="fill:#9aa1b0;fill-opacity:.13" d="m46.9 209.8h130.8v-105.7h-130.8z"/>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m210.3 209.8h130.8v-174.4h-130.8z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#9aa1b0;stroke-width:15" d="m46.9 104.1h130.8"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#9aa1b0;stroke-width:8" d="m46.9 104.1h130.8"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:2.4" d="m46.9 104.1h130.8"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m210.3 35.4h130.8"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m210.3 35.4h130.8"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m210.3 35.4h130.8"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m32.2 209.8h323.6"/>
+<g style="fill:#f3f5f9;font-size:12px;text-anchor:middle"><text x="112.283" y="101.594">0.177</text><text x="275.717" y="32.923">0.293</text></g>
+<text x="32.2" y="15.204" style="fill:#a4a9b4;font-size:12px">SE of slope β̂₁</text>
+</svg>

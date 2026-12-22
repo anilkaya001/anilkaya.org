@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="6.4" width="475" height="275.7"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m6 0h-12"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 282.1h475"/><path d="m20.8 191.3h475"/><path d="m20.8 100.5h475"/><path d="m20.8 9.6h475"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="138.369" y="300.251">OLS</text><text x="378.256" y="300.251">IV2SLS</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="11.825" y="286.692">0</text><text x="11.825" y="195.865">1</text><text x="11.825" y="105.037">2</text><text x="11.825" y="14.209">3</text></g>
+<path clip-path="url(#a)" style="fill:#f3f5f9;fill-opacity:.13" d="m42.4 282.1h191.9v-258.4h-191.9z"/>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m282.3 282.1h191.9v-194.8h-191.9z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m42.4 23.7h191.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m42.4 23.7h191.9"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m42.4 23.7h191.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m282.3 87.3h191.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m282.3 87.3h191.9"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m282.3 87.3h191.9"/>
+<g clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2"><path d="m138.4 27.8v-8.3"/><path d="m378.3 93.9v-13.2"/></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m138.4 27.8 239.9 66.1 -239.9 -74.4 239.9 61.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#ffb35a;stroke-width:2" d="m20.8 100.5h475"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 282.1h475"/>
+</svg>

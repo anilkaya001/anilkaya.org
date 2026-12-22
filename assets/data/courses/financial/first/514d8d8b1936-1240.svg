@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 692.94" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="32.2" y="26.2" width="1203.6" height="620.5"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m32.2 619.7h1203.6"/><path d="m32.2 478.3h1203.6"/><path d="m32.2 337h1203.6"/><path d="m32.2 195.7h1203.6"/><path d="m32.2 54.4h1203.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="68.364" y="664.859">0</text><text x="253.818" y="664.859">10</text><text x="439.273" y="664.859">20</text><text x="624.727" y="664.859">30</text><text x="810.182" y="664.859">40</text><text x="995.636" y="664.859">50</text><text x="1181.091" y="664.859">60</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1235.8" y="683.473">forecast horizon h</text><text x="23.2" y="624.222">0.4</text><text x="23.2" y="482.908">0.6</text><text x="23.2" y="341.594">0.8</text><text x="23.2" y="200.28">1.0</text><text x="23.2" y="58.965">1.2</text></g>
+<defs><path id="b" d="m86.9 54.4 18.6 56.5 18.5 50.9 18.5 45.8 18.6 41.2 18.5 37.1 18.6 33.4 18.5 30 18.6 27 18.5 24.4 18.6 21.9 18.5 19.7 18.6 17.7 18.5 16 18.5 14.4 18.6 12.9 18.5 11.6 18.6 10.5 18.5 9.4 18.6 8.5 18.5 7.6 18.6 6.9 18.5 6.2 18.6 5.6 18.5 5 18.5 4.5 18.6 4 18.5 3.7 18.6 3.3 18.5 2.9 18.6 2.7 18.5 2.4 18.6 2.2 18.5 1.9 18.6 1.7 18.5 1.6 18.5 1.4 18.6 1.3 18.5 1.1 18.6 1.1 18.5 .9 18.6 .8 18.5 .8 18.6 .7 18.5 .6 18.6 .5 18.5 .5 18.5 .5 18.6 .4 18.5 .3 18.6 .4 18.5 .2 18.6 .3 18.5 .2 18.6 .3 18.5 .1 18.6 .2 18.5 .2 18.5 .1 18.6 .1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:5.55,2.4;stroke:#f3f5f9;stroke-width:1.5" d="m32.2 619.7h1203.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:1,1.65;stroke:#ffb35a" d="m190.4 646.7v-620.5"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m32.2 646.7h1203.6"/>
+<text x="32.2" y="14.704" style="fill:#a4a9b4;font-size:12px">variance</text>
+</svg>
