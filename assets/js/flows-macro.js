@@ -6,7 +6,7 @@
   const status = document.getElementById("mcStatus");
   if (!B) { if (status) status.textContent = "This page needs the current design."; return; }
   const { h, s, F } = U, L = U.lux, T = U.luxTable, { cell, put } = T, { $, known } = B, { beam, point, f1, clamp } = L;
-  const MID = " \u00b7 ", MINUS = "\u2212";
+  const MID = " \u00b7 ";
   const LIVE_EVERY_MS = 300000, YEAR = 252, YEAR_COIN = 365, OLD_DAYS = 400;
 
   const REASONS = {
@@ -57,7 +57,7 @@
 
   function noteOf(g, rows) {
     const got = rows.filter((r) => known(r.day)), b = S.macro.fx && S.macro.fx.breadth;
-    const up = g === "fx" ? (b && b.n ? "dollar up on " + b.up + " of " + b.n + ", lira not counted" : "too few pairs to count the dollar") : got.length ? got.filter((r) => r.day > 0).length + " of " + got.length + " up" : "";
+    const up = g === "fx" ? (b && b.n ? "dollar up on " + b.up + " of " + b.n + ", lira not counted" : "too few pairs to count the dollar") : got.length ? got.filter((r) => r.day > 0).length + " of " + got.length + " up" : "not read tonight";
     const live = rows.find((r) => r.at), days = [...new Set(rows.filter((r) => r.d).map((r) => r.d))].sort();
     const when = live ? "read " + F.time(live.at) : days.length ? F.day(days[0]) + (days.length > 1 ? " and " + F.day(days[days.length - 1]) : "") : "";
     return [up, when].filter(Boolean).join(MID);
@@ -210,7 +210,7 @@
     }
     strips.forEach(([q, title], i) => {
       const top = o.base + 24 + i * o.tall, vs = d.rows.filter((r) => known(r[q])).map((r) => ({ t: r.t, k: r.k, v: Math.round((r.v - r[q]) * 100) })), all = vs.map((x) => x.v).concat(0), lo = Math.min(...all), hi = Math.max(...all), most = Math.max(...all.map(Math.abs)) || 1;
-      const Y = (v) => top + 22 + (hi - v) / ((hi - lo) || 1) * (o.tall - 44), zero = Math.round(Y(0)) + 0.5;
+      const under = o.slim ? 34 : 22, Y = (v) => top + under + (hi - v) / ((hi - lo) || 1) * (o.tall - under - 22), zero = Math.round(Y(0)) + 0.5;
       s("path", { class: "lx-hair", d: `M0 ${Math.round(top) + 0.5}H${o.W}` }, g);
       s("text", { class: "lx-tx-3", x: 0, y: top + 14, text: title }, g);
       s("path", { class: "lx-ref", d: `M${f1(o.X(0))} ${zero}H${f1(o.X(30) + 6)}` }, g);
@@ -243,51 +243,30 @@
     B.rest($(id + "M"), d.day + (known(d.s3) ? MID + "3m10s " + bp(d.s3) + " bp" : ""));
   }
 
-  const TIDY = [[/^Conference (?:Bd|Board) - /i, ""], [/\bIdx\b/gi, "index"], [/\bAvg\b/gi, "average"], [/\bEst\b/gi, "estimate"]];
-  function tidy(event) {
-    let t = String(event || "").trim();
-    for (const [re, to] of TIDY) t = t.replace(re, to);
-    return t.split(/\s+/).map((w, i) => (i === 0 || w.length < 2 || w === w.toUpperCase() ? w : w[0].toLowerCase() + w.slice(1))).join(" ");
-  }
-  const RATE = /,?\s*([YMQ]\/[YMQ])%?$/i;
-  function priorOf(raw, unit) {
-    if (raw === null || raw === undefined || raw === "") return null;
-    const m = /^(-?)(\d+(?:\.\d+)?)(%?)$/.exec(String(raw));
-    if (!m) return String(raw);
-    return (m[1] ? MINUS : "") + (m[3] ? m[2] + "%" : Number(m[2]) >= 10000 ? F.num(Number(m[2])) : m[2]) + (unit ? " " + unit : "");
-  }
   function releases() {
     const rows = S.events && S.events.macro && Array.isArray(S.events.macro.rows) ? S.events.macro.rows : [], odds = S.macro && S.macro.odds && Array.isArray(S.macro.odds.events) ? S.macro.odds.events : [];
-    const priced = new Map(odds.filter((e) => e.markets && e.markets.length).map((e) => [e.at + "|" + e.event, e.markets[0]])), src = rows.length ? rows : odds, by = new Map();
-    for (const r of src) {
-      if (!r || !r.at || !r.event) continue;
-      const m = RATE.exec(r.event), name = tidy(String(r.event).replace(RATE, "")), key = r.at + "|" + name;
-      if (!by.has(key)) by.set(key, { key, at: r.at, day: F.trtDay(r.at), name, period: r.period ? String(r.period).slice(0, 3) : "", prior: [], next: [], market: null });
-      const x = by.get(key), unit = m ? m[1].toLowerCase() : "", p = priorOf(r.prevRaw, unit), c = priorOf(r.forecastRaw, unit);
-      if (p && !x.prior.includes(p)) x.prior.push(p);
-      if (c && !x.next.includes(c)) x.next.push(c);
-      x.market = x.market || priced.get(r.at + "|" + r.event) || null;
-    }
-    return [...by.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    return B.releases(rows.length ? rows : odds, new Map(odds.filter((e) => e.markets && e.markets.length).map((e) => [e.at + "|" + e.event, e.markets[0]])));
   }
   const priceSaid = (mk) => (mk.outcome ? mk.outcome + ": " : "") + mk.question + (mk.thin ? " Thin market." : "");
+  const oddsCol = { k: "o", t: "Odds", min: 46, p: 1, said: "A prediction market's own price, not a forecast", f: (n, r) => { put(n, r.market ? F.pct(r.market.price, 0) + (r.market.thin ? " \u25cb" : "") : null); T.why(n, r.market ? priceSaid(r.market) : "No prediction market matches this release"); } };
+  const releaseCol = (min) => ({ k: "e", t: "Release", l: true, min, w: `minmax(${min}px, 1fr)`, f: (n, r) => { n.classList.add("bx-cut"); put(n, r.name); T.why(n, r.name); } });
   const whenCols = (rows, w) => {
-    const odds = rows.some((r) => r.market), next = rows.some((r) => r.next.length), tight = w < 400, wide = (get) => Math.max(48, ...rows.map((r) => Math.ceil(get(r).length * 6.9)));
-    const prior = (r) => (tight ? r.prior.slice(0, 1) : r.prior).join(", ");
+    const odds = rows.some((r) => r.market), next = rows.some((r) => r.next.length), size = (get, least) => Math.max(least, ...rows.map((r) => Math.ceil(get(r).length * 6.9)));
     if (B.flow()) return [
       { k: "w", t: "TRT", l: true, min: 46, w: "46px", f: B.stacked((r) => ({ a: F.time(r.at, false), b: F.day(r.day) })) },
-      { k: "t", t: "Release", l: true, min: 120, w: "minmax(120px, 1fr)", f: (n, r) => put(n, r.name) },
-      odds ? { k: "o", t: "Odds", min: 46, f: (n, r) => { put(n, r.market ? F.pct(r.market.price, 0) + (r.market.thin ? " \u25cb" : "") : null); T.why(n, r.market ? priceSaid(r.market) : "No prediction market matches this release"); } } : null,
+      releaseCol(120),
+      odds ? oddsCol : null,
       { k: "p", t: "Prior", min: 62, f: B.stacked((r) => ({ a: r.prior[0] || null, b: r.prior[1] || (r.period ? "for " + r.period : "\u2060") })) },
     ].filter(Boolean);
+    const name = Math.min(200, size((r) => r.name, 120)), rest = 42 + 36 + name + (odds ? 58 : 0) + (next ? 60 : 0) + 48, tight = rest + size((r) => r.prior.join(", "), 48) > w, prior = (r) => (tight ? r.prior.slice(0, 1) : r.prior).join(", ");
     return [
       { k: "d", t: "Date", l: true, min: 42, f: (n, r, c) => put(n, c.i && r.first === false ? "\u2060" : F.day(r.day)) },
       { k: "h", t: "TRT", l: true, min: 36, f: (n, r) => put(n, F.time(r.at, false)) },
-      { k: "t", t: "Release", l: true, min: 120, w: "minmax(120px, 1fr)", f: (n, r) => { put(n, r.name); T.why(n, r.name); } },
+      releaseCol(name),
       { k: "x", t: "For", min: 26, p: 2, f: (n, r) => put(n, r.period) },
-      next ? { k: "c", t: "Expected", min: wide((r) => r.next.join(", ")), p: 1, f: (n, r) => put(n, r.next.join(", ")) } : null,
-      { k: "p", t: "Prior", min: wide(prior), f: (n, r) => { put(n, prior(r)); T.why(n, r.prior.join(", ")); } },
-      odds ? { k: "o", t: "Odds", min: 46, p: 1, said: "A prediction market's own price, not a forecast", f: (n, r) => { put(n, r.market ? F.pct(r.market.price, 0) + (r.market.thin ? " \u25cb" : "") : null); T.why(n, r.market ? priceSaid(r.market) : "No prediction market matches this release"); } } : null,
+      next ? { k: "c", t: "Expected", min: size((r) => r.next.join(", "), 48), p: 1, f: (n, r) => put(n, r.next.join(", ")) } : null,
+      { k: "p", t: "Prior", min: size(prior, 48), f: (n, r) => { put(n, prior(r)); T.why(n, r.prior.join(", ")); } },
+      odds ? oddsCol : null,
     ].filter(Boolean);
   };
   const dated = (rows) => rows.map((r, i) => ({ ...r, first: i === 0 || rows[i - 1].day !== r.day }));
@@ -342,9 +321,7 @@
     return (el, W, H) => {
       const pts = vs.map((v, i) => [i, v]).filter((p) => known(p[1])), svg = L.svgIn(el, W, H, r.name + ", " + pts.length + " readings, last " + show(pts[pts.length - 1][1])), g = s("g", null, svg);
       if (pts.length < 2) return;
-      const lo = Math.min(...pts.map((p) => p[1])), hi = Math.max(...pts.map((p) => p[1])), X = (i) => i / (vs.length - 1) * (W - 6), Y = (v) => 14 + (hi - v) / ((hi - lo) || 1) * (H - 46), P = pts.map((p) => [X(p[0]), Y(p[1])]), e = P[P.length - 1], path = L.smooth(P);
-      s("path", { d: path + `L${f1(e[0])} ${H - 16}L${f1(P[0][0])} ${H - 16}Z`, fill: L.fade(svg, "white", 0.12, 0, L.nextId("e")) }, g);
-      beam(g, path, { tone: "white", w: 1.5, k: 0.55 });
+      const lo = Math.min(...pts.map((p) => p[1])), hi = Math.max(...pts.map((p) => p[1])), X = (i) => i / (vs.length - 1) * (W - 6), Y = (v) => 14 + (hi - v) / ((hi - lo) || 1) * (H - 46), P = B.trace(g, vs.map((v, i) => (known(v) ? [X(i), Y(v)] : null)), { curve: true, tone: "white", w: 1.5, k: 0.55, base: H - 16, under: L.fade(svg, "white", 0.12, 0, L.nextId("e")) }), e = P[P.length - 1];
       point(g, e[0], e[1], { tone: "white", r: 2.2 });
       s("path", { class: "lx-hair", d: `M0 ${H - 15.5}H${W}` }, g);
       s("text", { class: "lx-tx-3", x: 0, y: H - 3, text: spanOf(dates[0]) }, g);
@@ -410,7 +387,7 @@
     }
     if (S.view === "odds") {
       const m = S.macro.seasonality, rows = m && m.funds && Array.isArray(m.funds.this) ? m.funds.this.filter((r) => known(r[2])) : [], mo = String(S.macro.sessionDate || S.macro.session || "").slice(0, 10);
-      if (!rows.length) return "No season was read tonight.";
+      if (!rows.length) return m && m.funds && (m.funds.this || []).length ? "Too few years were read to show a share." : "No season was read tonight.";
       const told = rows.filter((r) => r[3] > 0.5 || r[4] < 0.5).length, name = mo ? F.day(mo).slice(0, 3) : "This month", month = MONTHS[name] || name;
       return told ? "In " + month + ", " + told + " of " + rows.length + " funds " + (told === 1 ? "differs" : "differ") + " from a coin flip." : "In " + month + " no fund's record can be told from a coin flip.";
     }
@@ -423,9 +400,8 @@
   const MONTHS = { Jan: "January", Feb: "February", Mar: "March", Apr: "April", May: "May", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Oct: "October", Nov: "November", Dec: "December" };
 
   function paintSay() {
-    const now = Date.now(), next = releases().find((r) => Date.parse(r.at) > now);
     const again = !S.macro && S.bad && !S.pending ? h("button", { type: "button", class: "ui-more", id: "mcRetry", onclick: retry }, "Retry") : null;
-    B.say("mc", sentence(), again || (next ? [h("span", null, "Next"), h("b", null, next.name), h("span", null, F.day(next.day) + " " + F.time(next.at))] : null), !!again);
+    B.say("mc", sentence(), again || B.upNext(releases(), Date.now()), !!again);
     $("mcMeta").textContent = S.macro && S.macro.session ? F.day(S.macro.session) + " close" : "";
   }
 

@@ -51,7 +51,7 @@ function judgePure(T) {
     t(Math.abs(p.im - (c - 1) / 2) < 1e-9 && Math.abs(p.past - (c - 1) / 4) < 1e-9, "the implied and the past move share one scale, either sign");
   }
   t([[null, 0.02], [0.01, null], [0.01, 0], [NaN, 0.02]].every(([v, im]) => T.impliedDay(90, v, im) === null) && T.impliedPast(90, null, 0.1, 0.2) === null && T.impliedPast(90, 0.1, null, 0.2).past === null, "an absent input draws nothing");
-  for (const [name, want] of [["The Quill Companies Inc", "Quill"], ["Orbel International Inc", "Orbel"], ["Vantor Technologies, Inc. Class A Common Stock", "Vantor"], ["Hale & Company", "Hale"], ["Hale & Hale", "Hale & Hale"], ["Norrin Semiconductors N.V.", "Norrin"], ["Teal Holdings plc American Depositary Shares", "Teal"], ["3Q Company", "3Q Company"], ["International Reeds Co", "International Reeds"], ["", ""], [null, ""]])
+  for (const [name, want] of [["The Quill Companies Inc", "Quill"], ["Orbel International Inc", "Orbel"], ["Vantor Technologies, Inc. Class A Common Stock", "Vantor"], ["Hale & Company", "Hale"], ["Hale and Company", "Hale"], ["Hale Rand", "Hale Rand"], ["Hale & Hale", "Hale & Hale"], ["Norrin Semiconductors N.V.", "Norrin"], ["Teal Holdings plc American Depositary Shares", "Teal"], ["3Q Company", "3Q Company"], ["International Reeds Co", "International Reeds"], ["", ""], [null, ""]])
     t(T.plainName(name) === want && T.plainName(want) === want, "a company goes by its plain name: " + want);
   return bad;
 }

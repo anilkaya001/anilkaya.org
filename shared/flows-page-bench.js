@@ -7,8 +7,8 @@ export const benchTop = ({ id, title, tabs = [], label = "" }) =>
 
 export const benchSay = (id) => `<div class="bx-say" id="${id}Say"><p class="bx-say-t">\u2060</p><p class="bx-say-r"></p></div>`;
 
-export const benchPane = (id, title, { cls = "", acts = "", body = "" } = {}) =>
-  `<section class="ui-card ui-mod bx-p${cls ? " " + cls : ""}" id="${id}" aria-labelledby="${id}T"><header class="ui-mod-h"><h2 class="ui-mod-t" id="${id}T">${esc(title)}</h2><span class="lx-meta" id="${id}M"></span><span class="ui-mod-sp"></span>${acts}</header><div class="bx-b" id="${id}B">${body}</div></section>`;
+export const benchPane = (id, title, { cls = "", acts = "", body = "", off = false } = {}) =>
+  `<section class="ui-card ui-mod bx-p${cls ? " " + cls : ""}" id="${id}" aria-labelledby="${id}T"${off ? " hidden" : ""}><header class="ui-mod-h"><h2 class="ui-mod-t" id="${id}T">${esc(title)}</h2><span class="lx-meta" id="${id}M"></span><span class="ui-mod-sp"></span>${acts}</header><div class="bx-b" id="${id}B">${body}</div></section>`;
 
 export const benchView = (id, key, panes, on = false) =>
   `<div class="bx-view" id="${id}V-${key}" role="tabpanel" aria-labelledby="${id}T-${key}" data-v="${key}"${on ? "" : " hidden"}>${panes.join("")}</div>`;

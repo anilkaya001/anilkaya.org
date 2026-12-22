@@ -37,13 +37,12 @@
       const X = (i) => i / (n - 1) * (x1 - 4), Y = (q) => 14 + (hi - q) / ((hi - lo) || 1) * (base - 30), svg = L.svgIn(el, W, H, ""), g = s("g", null, svg);
       if (days) B.months(g, when, X, H - low, x1);
       else { let held = ""; when.forEach((t, i) => { const hh = F.time(t, false).slice(0, 2); if (held && hh !== held && +hh % 3 === 0) { const x = Math.round(X(i)) + 0.5; s("path", { class: "lx-hair", d: `M${x} 0V${base + 12}` }, g); s("text", { class: "lx-tx-3", x: x + 5, y: base + 10, text: hh + ":00" }, g); } held = hh; }); }
-      const P = v.map((q, i) => [X(i), q]).filter((p) => known(p[1])).map((p) => [p[0], Y(p[1])]), path = L.pathOf(P), e = P[P.length - 1], T1 = B.ticks(lo, hi, Math.max(2, Math.floor(base / 80)));
+      const place = v.map((q, i) => (known(q) ? [X(i), Y(q)] : null)), P = place.filter(Boolean), e = P[P.length - 1], T1 = B.ticks(lo, hi, Math.max(2, Math.floor(base / 80)));
       for (const q of T1.at) { const y = Math.round(Y(q)) + 0.5; s("path", { class: "lx-hair", d: `M0 ${y}H${f1(x1)}` }, g); B.scale(g, y, K.px(q, T1.by >= 1 ? 0 : r.dp), P, base); }
-      s("path", { d: path + `L${f1(e[0])} ${base}L${f1(P[0][0])} ${base}Z`, fill: L.fade(svg, "white", 0.13, 0, L.nextId("o")) }, g);
       for (const [q, name] of [[hi, "high"], [lo, "low"]]) if (Math.abs(Y(q) - e[1]) > 13) { s("path", { class: "lx-ref", d: `M${f1(X(v.indexOf(q)))} ${f1(Y(q))}H${f1(x1)}` }, g); s("text", { class: "lx-tx-3", x: x1 + 6, y: f1(Y(q) + 4), text: name + " " + show(q) }, g); }
-      beam(g, path, { tone: "white", w: 1.7, k: 0.75 });
+      B.trace(g, place, { tone: "white", w: 1.7, k: 0.75, base, under: L.fade(svg, "white", 0.13, 0, L.nextId("o")) });
       point(g, e[0], e[1], { tone: "white", r: 2.6 });
-      s("text", { class: "bx-n1", x: x1 + 6, y: f1(e[1] + 4), text: show(v[n - 1]) }, g);
+      s("text", { class: "bx-n1", x: x1 + 6, y: f1(e[1] + 4), text: show(B.lastOf(v)) }, g);
       let bar = null;
       if (low) {
         const top = H - low + 4, z = v.map((q, i) => { const c = pct(i); return c === null ? null : c / r.typ; }), most = Math.max(1.6, ...z.filter(known).map(Math.abs)), mid = top + 14 + (low - 22) / 2, half = (low - 22) / 2;
@@ -98,8 +97,9 @@
     L.facts(facts, [
       { k: "Typical day", v: r.typ ? "\u00b1" + F.pct(r.typ, 2) : null, why: "One standard day of the last 21 sessions" }, { k: "Today against it", v: known(r.z) ? F.px(Math.abs(r.z), 1) + "\u00d7" : null },
       { k: "21 sessions", v: known(r.m1) ? F.pct(r.m1, 1, true) : null, tone: L.toneOf(r.m1) }, { k: "63 sessions", v: known(r.q1) ? F.pct(r.q1, 1, true) : null, tone: L.toneOf(r.q1) },
-      { k: "Volatility", v: known(r.rv) ? F.pct(r.rv, 1) : null, why: "Realised, 21 sessions, a year" },
-    ]);
+      { k: "Below its high", v: hi > 0 ? F.pct(1 - r.last / hi, 1) : null, why: "Below the highest of its 63 closes" }, { k: "Volatility", v: known(r.rv) ? F.pct(r.rv, 1) : null, why: "Realised, 21 sessions, a year" },
+      known(r.volume) ? { k: "Contracts traded", v: F.num(r.volume), why: "Volume of this contract on the day" } : null,
+    ].filter(Boolean));
     facts.classList.add("bx-facts");
     L.rule(rug, { lo, hi, v: r.last, rug: ks, rugTall: 14, tall: 20, tone: "white", k: 0.9, ends: [K.px(lo, r.dp), K.px(hi, r.dp)], label: "Today among 63 closes" });
     one.plot.setAttribute("aria-label", r.name + ", " + r.px + (known(r.day) ? ", " + F.pct(r.day, 2, true) : "") + ". Arrow keys read each " + (live ? "bar." : "session."));
@@ -135,29 +135,30 @@
     goods.set([...(day.length ? [{ band: "Spot, by day", note: at(day) ? F.day(at(day)) : "" }, ...day] : []), ...(month.length ? [{ band: "By month", note: at(month) ? LONG[F.day(at(month)).slice(0, 3)] : "" }, ...month] : [])]);
   }
 
-  function drawContracts(set) {
+  function drawContracts(every) {
+    return (el, W, H) => contracts(every.slice(0, W < 330 ? 2 : 3), el, W, H);
+  }
+  function contracts(set, el, W, H) {
     const rel = set.map((c) => c.pts.map((p) => p[2] / c.pts[0][2] - 1)), all = rel.flat(), lo = Math.min(0, ...all), hi = Math.max(0, ...all), short = (l) => K.contract(l).replace(/^([A-Z][a-z]{2}) 20(\d{2})$/, "$1 \u2019$2");
-    return (el, W, H) => {
-      const svg = L.svgIn(el, W, H, set.map((c) => c.name + ": " + c.pts.map((p) => K.contract(p[1]) + " " + K.px(p[2], c.dp)).join(", ")).join(". ")), gap = 24, w = (W - gap * (set.length - 1)) / set.length;
-      const most = Math.max(...set.map((q) => q.pts.length)), deep = H > 380 ? 26 * (most + 1) + 22 : 0, D = H - deep, Y = (v) => 30 + (hi - v) / ((hi - lo) || 1) * (D - 62);
-      set.forEach((c, i) => {
-        const x0 = i * (w + gap), n = c.pts.length, X = (j) => x0 + 3 + j / Math.max(1, n - 1) * (w - 6), g = s("g", null, svg), zero = Math.round(Y(0)) + 0.5, P = c.pts.map((p, j) => [X(j), Y(rel[i][j])]), e = rel[i][n - 1];
-        s("text", { class: "lx-tx-2", x: f1(x0), y: 9, text: c.name }, g);
-        s("text", { class: "lx-tx-1", x: f1(x0 + w), y: 9, "text-anchor": "end", text: F.pct(e, 1, true) }, g);
-        s("path", { class: "lx-ref", d: `M${f1(x0)} ${zero}H${f1(x0 + w)}` }, g);
-        beam(g, L.smooth(P), { tone: "white", w: 1.5, k: 0.55 });
-        P.forEach((p, j) => (c.pts[j][6] ? s("circle", { class: "bx-open", cx: f1(p[0]), cy: f1(p[1]), r: 2.4 }, g) : point(g, p[0], p[1], { tone: "white", r: 1.9, k: 0.5 })));
-        s("text", { class: "lx-tx-3", x: f1(x0), y: D - 4, text: short(c.pts[0][1]) }, g);
-        s("text", { class: "lx-tx-3", x: f1(x0 + w), y: D - 4, "text-anchor": "end", text: short(c.pts[n - 1][1]) }, g);
-        s("text", { class: "lx-tx-2", x: f1(x0), y: f1(P[0][1] + (e >= 0 ? 15 : -8)), text: K.px(c.pts[0][2], c.dp) }, g);
-        if (Math.abs(P[n - 1][1] - P[0][1]) > 4 || w > 110) s("text", { class: "lx-tx-2", x: f1(x0 + w), y: f1(P[n - 1][1] + (e >= 0 ? -8 : 15)), "text-anchor": "end", text: K.px(c.pts[n - 1][2], c.dp) }, g);
-        if (deep) [["Contract", "Settled", "Open"], ...c.pts.map((p) => [short(p[1]), K.px(p[2], c.dp), known(p[5]) ? F.num(p[5]) : U.DASH])].forEach((cells, j) => {
-          const y = D + 34 + j * 26;
-          s("path", { class: "lx-hair", d: `M${f1(x0)} ${Math.round(y + 8) + 0.5}H${f1(x0 + w)}` }, g);
-          [[x0, "start"], [x0 + w * 0.66, "end"], [x0 + w, "end"]].forEach(([x, a], q) => s("text", { class: j === 0 ? "lx-tx-3" : q === 1 ? "bx-n1" : "bx-n2", x: f1(x), y, "text-anchor": a, text: cells[q] }, g));
-        });
+    const svg = L.svgIn(el, W, H, set.map((c) => c.name + ": " + c.pts.map((p) => K.contract(p[1]) + " " + K.px(p[2], c.dp)).join(", ")).join(". ")), gap = 24, w = (W - gap * (set.length - 1)) / set.length;
+    const most = Math.max(...set.map((q) => q.pts.length)), deep = H > 380 ? 26 * (most + 1) + 22 : 0, D = H - deep, Y = (v) => 30 + (hi - v) / ((hi - lo) || 1) * (D - 62);
+    set.forEach((c, i) => {
+      const x0 = i * (w + gap), n = c.pts.length, X = (j) => x0 + 3 + j / Math.max(1, n - 1) * (w - 6), g = s("g", null, svg), zero = Math.round(Y(0)) + 0.5, P = c.pts.map((p, j) => [X(j), Y(rel[i][j])]), e = rel[i][n - 1];
+      s("text", { class: "lx-tx-2", x: f1(x0), y: 9, text: c.name }, g);
+      s("text", { class: "lx-tx-1", x: f1(x0 + w), y: 9, "text-anchor": "end", text: F.pct(e, 1, true) }, g);
+      s("path", { class: "lx-ref", d: `M${f1(x0)} ${zero}H${f1(x0 + w)}` }, g);
+      beam(g, L.smooth(P), { tone: "white", w: 1.5, k: 0.55 });
+      P.forEach((p, j) => (c.pts[j][6] ? s("circle", { class: "bx-open", cx: f1(p[0]), cy: f1(p[1]), r: 2.4 }, g) : point(g, p[0], p[1], { tone: "white", r: 1.9, k: 0.5 })));
+      s("text", { class: "lx-tx-3", x: f1(x0), y: D - 4, text: short(c.pts[0][1]) }, g);
+      s("text", { class: "lx-tx-3", x: f1(x0 + w), y: D - 4, "text-anchor": "end", text: short(c.pts[n - 1][1]) }, g);
+      s("text", { class: "lx-tx-2", x: f1(x0), y: f1(P[0][1] + (e >= 0 ? 15 : -8)), text: K.px(c.pts[0][2], c.dp) }, g);
+      if (Math.abs(P[n - 1][1] - P[0][1]) > 4 || w > 110) s("text", { class: "lx-tx-2", x: f1(x0 + w), y: f1(P[n - 1][1] + (e >= 0 ? -8 : 15)), "text-anchor": "end", text: K.px(c.pts[n - 1][2], c.dp) }, g);
+      if (deep) [["Contract", "Settled", "Open"], ...c.pts.map((p) => [short(p[1]), K.px(p[2], c.dp), known(p[5]) ? F.num(p[5]) : U.DASH])].forEach((cells, j) => {
+        const y = D + 34 + j * 26;
+        s("path", { class: "lx-hair", d: `M${f1(x0)} ${Math.round(y + 8) + 0.5}H${f1(x0 + w)}` }, g);
+        [[x0, "start"], [x0 + w * 0.66, "end"], [x0 + w, "end"]].forEach(([x, a], q) => s("text", { class: j === 0 ? "lx-tx-3" : q === 1 ? "bx-n1" : "bx-n2", x: f1(x), y, "text-anchor": a, text: cells[q] }, g));
       });
-    };
+    });
   }
   function paintContracts() {
     const host = $("mcCtrB"), C = (S.macro && S.macro.futures && S.macro.futures.curves) || {};
@@ -167,7 +168,8 @@
     let plot = host.querySelector(".lx-plot");
     if (!plot) host.append(plot = h("div", { class: "lx-plot bx-fill" }));
     L.stage(plot, drawContracts(set));
-    B.rest($("mcCtrM"), "against the first contract, one scale");
+    const days = [...new Set(set.flatMap((c) => c.pts.map((p) => p[3])).filter(Boolean))].sort();
+    B.rest($("mcCtrM"), "settled " + [...new Set([days[0], days[days.length - 1]])].map((d) => F.day(d)).join(" to ") + MID + "against the first contract");
   }
 
   let prints = null;
@@ -279,7 +281,7 @@
       h("p", { class: "bx-sub" }, h("b", null, "Prediction markets"), h("span", { class: "lx-meta" }, none ? "none matches a release above" : "a price, not a forecast")),
       ...(all.length ? all.slice(0, 6).map((x) => {
         const bar = h("div", { class: "lx-plot" }), said = [x.outcome, x.resolves ? "settles " + F.day(F.trtDay(x.resolves)) : null, x.thin ? "thin market" : null, x.resolved ? "resolved" : null].filter(Boolean).join(MID);
-        const node = h("div", { class: "bx-market", "data-thin": x.thin ? "1" : null }, h("p", null, h("b", null, x.question), h("span", { class: "lx-meta" }, said)), bar, L.fig(F.pct(x.price, x.price > 0.99 || x.price < 0.01 ? 1 : 0), { size: "s" }));
+        const node = h("div", { class: "bx-market", "data-thin": x.thin ? "1" : null }, h("p", null, h("b", { title: x.question }, x.question), h("span", { class: "lx-meta" }, said)), bar, L.fig(F.pct(x.price, x.price > 0.99 || x.price < 0.01 ? 1 : 0), { size: "s" }));
         queueMicrotask(() => L.rule(bar, { lo: 0, hi: 1, v: x.price, from: 0, tone: "white", k: x.thin ? 0 : 0.7, ticks: 20, major: 10, tall: 12, label: x.question + " " + F.pct(x.price, 0) }));
         return node;
       }) : [h("p", { class: "bx-none" }, h("b", null, U.DASH), " No prediction market was read tonight.")]));

@@ -531,7 +531,7 @@ const DEFERRED = {
   waterfallPage: { groups: { "fall-past": ["/assets/js/flows-export.js", "/assets/js/flows-waterfall-past.js"], "fall-push": ["/assets/js/flows-waterfall-push.js"] } },
   networkPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js" } },
   deskPage: { groups: { "desk-calls": "/assets/js/flows-desk-calls.js" } },
-  macroPage: { groups: { "macro-charts": ["/assets/js/flows-macro-charts.js"] } },
+  macroPage: { groups: { "macro-views": ["/assets/js/flows-macro-views.js"] } },
   ledgerPage: { groups: { "ledger-live": ["/assets/js/flows-rt.js", "/assets/js/flows-ledger.bundle.js", "/assets/js/flows-sfc-live.js"] } },
   statusPage: { groups: { "status-panels": ["/assets/js/flows-chart.js", "/assets/js/flows-status-latency.js", "/assets/js/flows-status-capacity.js", "/assets/js/flows-status-coverage.js"] } },
   overviewPage: { groups: { "home-below": "/assets/js/flows-overview-below.js", "home-net": "/assets/js/flows-net.js", "home-netmap": "/assets/js/flows-net-map.js", "nn-orb": "/assets/js/flows-nn-orb.js", "home-tide": "/assets/js/flows-overview-tide.js" }, modules: ["hmChg", "hmVol", "hmEvents", "hmNews"] },

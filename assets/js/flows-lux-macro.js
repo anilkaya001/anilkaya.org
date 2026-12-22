@@ -51,7 +51,7 @@
 
   const U = window.FlowsUI, L = U && U.lux, T = U && U.luxTable;
   if (!L || !T || U.bench) return;
-  const { h, s, F, DASH } = U, { beam, point, pathOf, svgIn, stage, f1 } = L;
+  const { h, s, F, DASH } = U, { beam, point, pathOf, smooth, runs, svgIn, stage, f1 } = L;
   const PHONE = matchMedia("(max-width: 899.98px)"), WIDE = matchMedia("(min-width: 2000px)");
   const $ = (id) => document.getElementById(id);
 
@@ -120,7 +120,7 @@
     box.lastChild.replaceChildren(...(Array.isArray(right) ? right : right ? [right] : []));
   }
 
-  function rest(node, text) { if (!node) return; node.bxRest = text || ""; if (!node.bxRead) node.textContent = node.bxRest; }
+  function rest(node, text) { if (!node) return; node.bxRest = text || ""; node.title = node.bxRest; if (!node.bxRead) node.textContent = node.bxRest; }
   function read(node, text) { if (!node) return; node.bxRead = text || ""; node.textContent = node.bxRead || node.bxRest || ""; if (node.bxRead) node.dataset.read = "1"; else delete node.dataset.read; }
 
   function absent(host, text, retry) {
@@ -180,6 +180,19 @@
     if (at !== undefined) s("text", { class: "lx-tx-3", x: 0, y: f1(at), text }, g);
   }
 
+  function trace(g, pts, o) {
+    const path = o.curve ? smooth : pathOf;
+    for (const part of runs(pts)) {
+      const a = part[0], z = part[part.length - 1], d = path(part);
+      if (part.length < 2) { point(g, a[0], a[1], { tone: o.tone, r: 0.9, k: 0 }); continue; }
+      if (o.under) s("path", { d: d + `L${f1(z[0])} ${o.base}L${f1(a[0])} ${o.base}Z`, fill: o.under }, g);
+      beam(g, d, o);
+    }
+    return pts.filter(Boolean);
+  }
+
+  const lastOf = (v) => { for (let i = v.length - 1; i >= 0; i--) if (known(v[i])) return v[i]; return null; };
+
   function lines(host, o = {}) {
     let d = null, lead = null, P = null, cross = null;
     const pct = (v) => F.pct(v, 1, true), node = o.read || null;
@@ -191,12 +204,12 @@
       cross = null;
       const S = parts();
       if (!S.length) return;
-      const n = Math.max(...S.map((x) => x.r.length)), ends = S.map((x) => x.r[x.r.length - 1]), wide = Math.max(...S.map((x) => x.name.length)) * 5.7, num = Math.max(...ends.map((v) => show(v).length)) * 6.2;
+      const n = Math.max(...S.map((x) => x.r.length)), ends = S.map((x) => lastOf(x.r)), wide = Math.max(...S.map((x) => x.name.length)) * 5.7, num = Math.max(...ends.map((v) => show(v).length)) * 6.2;
       const tag = Math.min(W * 0.46, 14 + wide + 8 + num), x1 = W - tag, foot = 15, all = S.flatMap((x) => x.r.filter(known)).concat(d.raw ? [] : 0);
       const lo = Math.min(...all), hi = Math.max(...all), X = (i) => i / (n - 1) * (x1 - 4), Y = (v) => 9 + (hi - v) / ((hi - lo) || 1) * (H - foot - 16);
       const svg = svgIn(el, W, H, ""), g = s("g", null, svg);
       months(g, d.dates, X, H, x1);
-      const at = (x) => x.r.map((v, i) => [X(i + n - x.r.length), v]).filter((p) => known(p[1])).map((p) => [p[0], Y(p[1])]);
+      const place = (x) => x.r.map((v, i) => (known(v) ? [X(i + n - x.r.length), Y(v)] : null)), at = (x) => place(x).filter(Boolean);
       const t = ticks(lo, hi, Math.max(2, Math.floor(H / 74)));
       for (const v of t.at) {
         const y = Math.round(Y(v)) + 0.5;
@@ -204,9 +217,8 @@
         if (v !== 0 || d.raw) for (const q of [d.raw ? d.raw(v) : F.pct(v, t.by < 0.01 ? 1 : 0, true)]) scale(g, y, q, S.flatMap(at), H - foot);
       }
       const top = lead && S.some((x) => x.k === lead) ? lead : d.top || S[0].k;
-      for (const x of S.filter((q) => q.k !== top)) beam(g, pathOf(at(x)), { tone: "flat", w: 1.1, k: 0 });
-      const T0 = S.find((q) => q.k === top), Pt = at(T0), e = Pt[Pt.length - 1];
-      beam(g, pathOf(Pt), { tone: "white", w: 1.5, k: 0.7 });
+      for (const x of S.filter((q) => q.k !== top)) trace(g, place(x), { tone: "flat", w: 1.1, k: 0 });
+      const Pt = trace(g, place(S.find((q) => q.k === top)), { tone: "white", w: 1.5, k: 0.7 }), e = Pt[Pt.length - 1];
       point(g, e[0], e[1], { tone: "white", r: 2.2 });
       for (const q of spread(S.map((x, i) => ({ k: x.k, name: x.name, v: ends[i], y0: Y(ends[i]), y: Y(ends[i]), o: i })), 14, 8, H - foot - 4)) {
         const on = q.k === top;
@@ -247,6 +259,38 @@
     };
   }
 
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekday = (d) => DAYS[new Date(d + "T00:00:00Z").getUTCDay()];
+  const dated = (d) => weekday(d) + " " + F.day(d);
+
+  const TIDY = [[/^Conference (?:Bd|Board) - /i, ""], [/\bIdx\b/gi, "index"], [/\bAvg\b/gi, "average"], [/\bEst\b/gi, "estimate"]], RATE = /,?\s*([YMQ]\/[YMQ])%?$/i;
+  function tidy(event) {
+    let t = String(event || "").trim();
+    for (const [re, to] of TIDY) t = t.replace(re, to);
+    return t.split(/\s+/).map((w, i) => (i === 0 || w.length < 2 || w === w.toUpperCase() ? w : w[0].toLowerCase() + w.slice(1))).join(" ");
+  }
+  function reading(raw, unit) {
+    if (raw === null || raw === undefined || raw === "") return null;
+    const m = /^(-?)(\d+(?:\.\d+)?)(%?)$/.exec(String(raw));
+    if (!m) return String(raw);
+    return (m[1] ? "\u2212" : "") + (m[3] ? m[2] + "%" : Number(m[2]) >= 10000 ? F.num(Number(m[2])) : m[2]) + (unit ? " " + unit : "");
+  }
+  function releases(rows, priced) {
+    const by = new Map();
+    for (const r of rows || []) {
+      if (!r || !r.at || !r.event) continue;
+      const m = RATE.exec(r.event), name = tidy(String(r.event).replace(RATE, "")), key = r.at + "|" + name;
+      if (!by.has(key)) by.set(key, { key, at: r.at, day: F.trtDay(r.at), session: r.day || null, name, tag: r.tag || null, period: r.period ? String(r.period).slice(0, 3) : "", prior: [], next: [], market: null });
+      const x = by.get(key), unit = m ? m[1].toLowerCase() : "", p = reading(r.prevRaw, unit), c = reading(r.forecastRaw, unit);
+      if (p && !x.prior.includes(p)) x.prior.push(p);
+      if (c && !x.next.includes(c)) x.next.push(c);
+      x.tag = x.tag || r.tag || null;
+      if (priced) x.market = x.market || priced.get(r.at + "|" + r.event) || null;
+    }
+    return [...by.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  }
+  const upNext = (rows, now) => { const n = rows.find((r) => Date.parse(r.at) > now); return n ? [h("span", null, "Next"), h("b", null, n.name), h("span", null, F.day(n.day) + " " + F.time(n.at))] : null; };
+
   const flow = () => PHONE.matches;
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, more, span, say, rest, read, absent, present, wait, scrub, months, scale, lines, stacked, flow, PHONE, WIDE }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, more, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, weekday, dated, releases, upNext, flow, PHONE, WIDE }) }));
 })();
