@@ -1020,6 +1020,7 @@
       plan.replaceChildren();
       mods.best.append(h("p", { class: "dk-hint" }, buyingPower === null ? T(bpBad ? "bp-bad" : "bp-ask") : book.size && !waiting() ? (view.all.length && mods.empty) || T(emptyKey()) : ""));
       if (buyingPower === null && view.pick) mods.best.append(ladder(view.pick.r));
+      fitPlan();
       return;
     }
     const best = bestLine(rows), affordable = rows.filter((r) => r.__sizing && r.__sizing.affordable).length;

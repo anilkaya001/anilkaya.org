@@ -32,6 +32,8 @@
 .dk-chips { position: relative; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .dk-chips::-webkit-scrollbar { display: none; }
 .dk-chipw.is-r .dk-chips { -webkit-mask: linear-gradient(90deg, var(--lx-opaque) calc(100% - 28px), transparent); mask: linear-gradient(90deg, var(--lx-opaque) calc(100% - 28px), transparent); }
+.dk-chipw.is-l .dk-chips { -webkit-mask: linear-gradient(90deg, transparent, var(--lx-opaque) 28px); mask: linear-gradient(90deg, transparent, var(--lx-opaque) 28px); }
+.dk-chipw.is-l.is-r .dk-chips { -webkit-mask: linear-gradient(90deg, transparent, var(--lx-opaque) 28px calc(100% - 28px), transparent); mask: linear-gradient(90deg, transparent, var(--lx-opaque) 28px calc(100% - 28px), transparent); }
 .desk-chip { display: inline-flex; flex: none; align-items: center; height: 32px; border-radius: 10.4px; corner-shape: superellipse(1.6); background: var(--fill-4); }
 .dk .dk-chip-t { display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 2px 0 10px; border: 0; border-radius: 10.4px; corner-shape: superellipse(1.6); background: none; color: var(--label-1); font: 400 12px / 1 var(--font-text); white-space: nowrap; cursor: pointer; }
 .dk-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
