@@ -894,7 +894,7 @@ void main() {
     el.dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
     el.dlg.addEventListener("keydown", keys);
     for (const [type, f] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", cancel]]) el.dlg.addEventListener(type, f);
-    el.dlg.addEventListener("touchmove", (e) => { if (!e.target.closest(".fm-text")) e.preventDefault(); }, FIRM);
+    for (const type of ["touchmove", "wheel"]) el.dlg.addEventListener(type, (e) => { if (!e.target.closest(".fm-text")) e.preventDefault(); }, FIRM);
     return el;
   }
 
@@ -1061,7 +1061,7 @@ void main() {
     if (k === "ArrowRight") go(S.i + 1);
     else if (k === "ArrowLeft") go(S.i - 1);
     else if (k === " " && !on) toggle();
-    else return;
+    else if (S.text || !/^(Arrow(Up|Down)|Page(Up|Down)|Home|End)$/.test(k)) return;
     e.preventDefault();
   }
 

@@ -132,6 +132,12 @@ dialog.fm:focus-visible { outline: none; }
 @media (max-width: 699px) {
   .fm-fig-host .fm-room { aspect-ratio: var(--fm-ratio, 1 / 1.06); }
 }
+@media (max-width: 699px) and (max-height: 640px) {
+  .fm-say .fm-fig { font-size: 50px; }
+  .fm-say[data-long="1"] .fm-fig { font-size: 42px; line-height: 53px; }
+  .fm-say .fm-line { font-size: 18px; line-height: 23px; }
+  .fm-say .fm-note { font-size: 12px; line-height: 16px; }
+}
 @media (max-height: 519px) {
   .fm-say .fm-fig { font-size: 48px; }
   .fm-say .fm-line { font-size: 17px; line-height: 22px; }
