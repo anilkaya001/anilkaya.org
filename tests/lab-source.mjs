@@ -183,14 +183,15 @@ function composed(press) {
 }
 clean(composed(P), "Markdown becomes the page's markup and a line of plain text, and a formula nobody set is refused");
 
-const today = P.build(sources), later = P.build(grown(P, sources));
+const written = async (press, from) => { const made = press.build(from); for (const [file, text] of await press.siteLists(made.report.seo, read)) made.files.set(file, text); return made; };
+const today = await written(P, sources), later = await written(P, grown(P, sources));
 clean([...today.files].filter(([file, text]) => !existsSync(path.join(ROOT, file)) || read(file) !== text).map(([file]) => file), "what the generator writes from courses/ is what stands in the tree: node scripts/generate-course-payloads.mjs");
 same(today.report.stages, COURSES.reduce((n, course) => n + stagesOf(course).length, 0), "the total is counted");
 ok(today.report.courses >= 12 && today.report.stages >= 365 && today.report.skills >= 84 && today.report.questions >= 106 && today.report.variants >= 252, "and nothing has shrunk below the first edition");
 
 const inWindow = (files, names) => { const context = { window: {} }; vm.createContext(context); for (const name of names) vm.runInContext(files.get(`assets/js/${name}.js`), context); return JSON.parse(JSON.stringify(context.window)); };
 const module = async (text) => import(`data:text/javascript;base64,${Buffer.from(text).toString("base64")}`);
-const LISTS = /^(?:assets\/js\/|shared\/|assets\/data\/(?:skill-graph|review-bank|challenge-bank)\.json$|sitemap\.xml$|lab\/index\.html$)/;
+const LISTS = /^(?:assets\/js\/|shared\/|assets\/data\/(?:skill-graph|review-bank|challenge-bank)\.json$|sitemap\.xml$|404\.html$|lab\/index\.html$)/;
 async function appending(before, after, site = "https://anilkaya.org") {
   const wrong = [], hold = (value, message) => { if (!value) wrong.push(message); }, A = before.files, B = after.files;
   const own = (file) => file.startsWith("assets/data/courses/madeup") || /^assets\/data\/courses\/ols(?:\/manifest|\/ols-appended)?\.json$/.test(file);
@@ -199,7 +200,10 @@ async function appending(before, after, site = "https://anilkaya.org") {
   for (const file of ["manifest", "madeup-mean", "madeup-spread"]) hold(B.has(`assets/data/courses/madeup/${file}.json`), `the new course has no ${file}`);
   const names = ["course-catalog", "skill-catalog", "stage-catalog", "review-catalog"], x = inWindow(A, names), y = inWindow(B, names);
   hold(y.TOPIC_META.length === x.TOPIC_META.length + 1 && y.TOPIC_META.at(-1).slug === "a-made-up-course" && y.TOPIC_META.at(-1).stages === 12, "the catalogue does not end with the new course");
-  hold(x.TOPIC_META.every((topic, i) => JSON.stringify({ ...topic, stages: 0, modules: 0 }) === JSON.stringify({ ...y.TOPIC_META[i], stages: 0, modules: 0 })), "an old course changed in the catalogue");
+  const counts = { stages: 0, modules: 0, ways: "", times: "" };
+  hold(x.TOPIC_META.every((topic, i) => JSON.stringify({ ...topic, ...counts }) === JSON.stringify({ ...y.TOPIC_META[i], ...counts }) && y.TOPIC_META[i].ways.startsWith(topic.ways) && y.TOPIC_META[i].times.startsWith(topic.times)), "an old course changed in the catalogue");
+  const orders = Object.fromEntries(y.SKILL_CATALOG.map((skill) => [skill.id, skill.order]));
+  hold(y.TOPIC_META.every(({ id, ways, times, stages }) => { const lessons = JSON.parse(B.get(`assets/data/courses/${id}.json`)).modules.flatMap((module) => module.stages); return lessons.length === stages && lessons.map((s) => orders[s.skillIds[0]].toString(36)).join("") === ways && lessons.map((s) => s.estimatedMinutes.toString(36)).join("") === times; }), "the sky is told another star or another length for a lesson");
   hold(y.TOPIC_BY_ID.ols.stages === x.TOPIC_BY_ID.ols.stages + 2 && y.TOPIC_BY_ID.ols.modules === x.TOPIC_BY_ID.ols.modules + 1, "the appended module is not counted");
   for (const [id, list] of Object.entries(x.COURSE_STAGE_IDS)) {
     hold(list.every((stage, i) => y.COURSE_STAGE_IDS[id][i] === stage), `${id}: an old lesson lost its place`);
@@ -214,6 +218,7 @@ async function appending(before, after, site = "https://anilkaya.org") {
   const locs = (files) => [...files.get("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), m = locs(A), n = locs(B);
   hold(n.filter((url) => url !== `${site}/lab/a-made-up-course/`).join() === m.join() && n.indexOf(`${site}/lab/a-made-up-course/`) === m.indexOf(`${site}/lab/${x.TOPIC_META.at(-1).slug}/`) + 1, "the sitemap is not the old one and one more, after the last course");
   const page = B.get("lab/index.html"), list = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(page)[1])["@graph"].find((node) => node.mainEntity).mainEntity.itemListElement;
+  hold(B.get("404.html").includes('<a href="/lab/a-made-up-course/"') && !A.get("404.html").includes("a-made-up-course"), "the line of all pages does not hold the new course");
   hold(list.length === y.TOPIC_META.length && list.at(-1).position === list.length && list.at(-1).item.name === "A Made-Up Course & Its Mean", "search engines do not hear of the new course");
   hold([...page.matchAll(/<a class="model-card" href="\/lab\/([^"/]+)\/"/g)].map((row) => row[1]).join() === y.TOPIC_META.map((topic) => topic.slug).join(), "the Lab's page has no row for the new course");
   const totals = [after.report.stages, after.report.skills, after.report.courses], said = page.slice(page.indexOf("<main"));
@@ -395,9 +400,9 @@ function proofs(press) {
   return wrong;
 }
 clean(proofs(P), "a proof goes stale with the code, the test, the check or the dial it proves, and with nothing else");
-const grows = async (press) => { try { return await appending(today, press.build(grown(press, sources))); } catch (error) { return [error.message]; } };
+const grows = async (press) => { try { return await appending(today, await written(press, grown(press, sources))); } catch (error) { return [error.message]; } };
 const parts = (press) => { const got = press.build({ ...grown(press, sources), bankCap: 2000 }).files, a = readBank("challenge", (file) => got.get(file)), b = readBank("challenge", (file) => later.files.get(file)); return JSON.stringify(a.items) === JSON.stringify(b.items) ? [] : ["the parts of a split bank do not hold the whole"]; };
-const equal = (press) => { const got = press.build(grown(press, sources)).files; return [...later.files].filter(([file, text]) => got.get(file) !== text).map(([file]) => file); };
+const equal = async (press) => { const got = (await written(press, grown(press, sources))).files; return [...later.files].filter(([file, text]) => got.get(file) !== text).map(([file]) => file); };
 const capped = (press) => { try { press.build({ ...sources, cap: 2000 }); return ["a module above its cap is let through"]; } catch { return []; } };
 const looked = async (press) => {
   const wrong = [], work = { title: "The Probable Error of a Mean", publication_year: 1908, authorships: [] }, ref = press.readRefs(readFileSync(path.join(FIXTURES, "madeup/refs.md"), "utf8"), "refs.md").refs[0];
@@ -434,8 +439,8 @@ const PLANTED = [
   ["a split bank forgets a course", "build.mjs", [["    for (const course of courses) files.set(`assets/data/${name}-bank/", "    for (const course of courses) files.set(`assets/data/${name}-bank/"], ["json(pack(rows.filter((row) => row.course === course)))", "json(pack(rows.filter((row) => row.course === course).slice(1)))"]], parts],
   ["no module is too heavy", "build.mjs", [["if (weight > cap) throw", "if (false) throw"]], capped],
   ["the sitemap grows at its end", "pages.mjs", [["end = from < 0 ? -1 : out.indexOf(\"</url>\", from);", "end = out.lastIndexOf(\"</url>\");"]], grows],
-  ["the Lab's page keeps its totals", "pages.mjs", [["for (const [id, was, now] of TOTALS(totals)) out =", "for (const [id, was, now] of []) out ="]], grows],
-  ["the Lab's page gets no row", "pages.mjs", [["  if (more.length) {\n    const at", "  if (false) {\n    const at"]], grows],
+  ["the Lab's page is forgotten", "build.mjs", [['if (pages["lab/index.html"]) files.set("lab/index.html", labIndex(pages["lab/index.html"], { topics,', 'if (pages["lab/index.html"]) files.set("lab/index.html", labIndex(pages["lab/index.html"], { topics: topics.slice(0, 12),']], grows],
+  ["a lesson leads to the star beside its own", "build.mjs", [["skillById.get(e.skillIds[0]).order)", "skillById.get(e.skillIds[0]).order + 1)"]], grows],
   ["a check block may change unseen", "prove.mjs", [["stage.solution?.v, checks,", "stage.solution?.v,"]], proofs],
   ["the reach of a dial may change unseen", "prove.mjs", [["[name, min, max, step, value]", "[name]"]], proofs],
   ["any title will do", "refs.mjs", [['else if (same === "other") wrong.push(', 'else if (same === "never") wrong.push(']], looked],

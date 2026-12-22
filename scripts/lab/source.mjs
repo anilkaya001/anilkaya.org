@@ -351,7 +351,7 @@ export function readModule(text, file) {
     if (stage.skills.length > 2) say(set.at.skills, `one or two skills a stage, here are ${stage.skills.length}`);
     if (new Set(stage.skills).size !== stage.skills.length) say(set.at.skills, "the same skill twice");
     stage.minutes = Number(set.minutes);
-    if ("minutes" in set && !(Number.isInteger(stage.minutes) && stage.minutes >= 1 && stage.minutes <= 90)) say(set.at.minutes, `minutes: ${set.minutes} is not a whole number from 1 to 90`);
+    if ("minutes" in set && !(Number.isInteger(stage.minutes) && stage.minutes >= 1 && stage.minutes <= 35)) say(set.at.minutes, `minutes: ${set.minutes} is not a whole number from 1 to 35`);
     stage.level = set.level || LEVELS[0];
     if ("level" in set && !LEVELS.includes(set.level)) say(set.at.level, `level: ${set.level} is none of ${LEVELS.join(", ")}`);
     if ("points" in set) {

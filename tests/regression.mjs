@@ -12,6 +12,7 @@ const BASE = server.baseURL;
 let browser;
 const LESSONS = Object.fromEntries(COURSE_TOPICS.map(({ id }) => [id, JSON.parse(readFileSync(new URL(`../assets/data/courses/${id}.json`, import.meta.url), "utf8")).modules.flatMap((module) => module.stages)]));
 const TOPICS = Object.fromEntries(Object.entries(LESSONS).map(([id, stages]) => [id, stages.length]));
+const TOTAL = Object.values(TOPICS).reduce((sum, count) => sum + count, 0);
 const SLUGS = Object.fromEntries(COURSE_TOPICS.map(({ id, slug }) => [id, slug]));
 const at = (topic, place) => `${place} / ${TOPICS[topic]}`;
 const worth = (topic, index) => COURSE_STAGE_POINTS[topic][index];
@@ -286,7 +287,7 @@ try {
             `[${width}px] no course card was laid out in #labGrid within 10s — the grid ` +
             "is filled asynchronously, so this is an absent element, not a misplaced one");
           assert(library && library.y <= height,
-            `[${width}px] the twelve ideas begin too late at ${Math.round(library?.y || 0)}px, below the sky's one screen`);
+            `[${width}px] the ideas begin too late at ${Math.round(library?.y || 0)}px, below the sky's one screen`);
         }
       }
       if (route === courseRoute("foundations") && width === 1280) {
@@ -306,7 +307,7 @@ try {
     assert.equal(new URL(await page.locator("#heroPrimaryCta").getAttribute("href"), BASE).pathname, courseRoute("foundations"));
     assert.match(await page.locator("#heroPrimaryCta").textContent(), /^Start Foundations · lesson 1$/);
     assert.equal(new URL(await page.locator(".lab-hero__diagnostic").getAttribute("href"), BASE).pathname, "/lab/placement/");
-    assert.equal(await page.locator("#labGrid .model-card").count(), 12, "no-JS course catalogue disappeared");
+    assert.equal(await page.locator("#labGrid .model-card").count(), COURSE_TOPICS.length, "no-JS course catalogue disappeared");
     await context.close();
   }
 
@@ -536,11 +537,12 @@ try {
     await waitForAcademy(page);
 
     assert.equal(await page.locator("#learningPaths .path-card").count(), 5, "learning paths did not render");
-    assert.equal(await page.locator("#labGrid .model-card").count(), 12, "course catalogue did not render");
-    assert.equal((await page.locator("#skySay").textContent()).trim(), "Next, least-squares geometry.");
-    assert.equal((await page.locator("#dashboardSummary").textContent()).trim(), "8 minutes, then one more lesson to its star.");
-    assert.match(await page.locator("#figLessons").textContent(), /^2 of 365$/);
-    assert.match(await page.locator('#labGrid [data-course="ols"] .lb-meta').textContent(), /2 of 20 lessons/);
+    assert.equal(await page.locator("#labGrid .model-card").count(), COURSE_TOPICS.length, "course catalogue did not render");
+    const third = LESSONS.ols[2], star = await page.evaluate((id) => window.SKILL_BY_ID[id].title, third.skillIds[0]), more = LESSONS.ols.some((stage, index) => index > 2 && stage.skillIds[0] === third.skillIds[0]);
+    assert.equal((await page.locator("#skySay").textContent()).trim().toLowerCase(), `next, ${star.toLowerCase()}.`);
+    assert.match((await page.locator("#dashboardSummary").textContent()).trim(), new RegExp(`^${third.estimatedMinutes} minutes, ${more ? "then .+ more lessons?" : "the last step"} to its star\\.$`));
+    assert.equal(await page.locator("#figLessons").textContent(), `2 of ${TOTAL}`);
+    assert((await page.locator('#labGrid [data-course="ols"] .lb-meta').textContent()).includes(`2 of ${TOPICS.ols} lessons`), "the course's card did not count its lessons");
     assert((await page.locator('#labGrid [data-course="ols"] .model-card').getAttribute("href")).endsWith("#s2"), "the course's card did not target the first unfinished lesson");
     assert.match(await page.locator("#heroPrimaryCta").textContent(), /Continue OLS · lesson 3/);
     assert((await page.locator("#heroPrimaryCta").getAttribute("href")).endsWith("#s2"), "hero action did not personalize to the next lesson");
@@ -744,7 +746,7 @@ try {
       window.IEWTStorage.setGuideWidth(61.4);
       document.dispatchEvent(new Event("iewt:synced"));
     });
-    await page.waitForFunction(() => document.querySelector("#figLessons")?.textContent === "3 of 365");
+    await page.waitForFunction((total) => document.querySelector("#figLessons")?.textContent === `3 of ${total}`, TOTAL);
     await page.click("#resetProgressBtn");
     assert(await page.locator("#resetDialog").evaluate((dialog) => dialog.open), "reset confirmation did not open");
     assert.match(await page.locator("#resetScope").textContent(), /Only progress on this device/);
@@ -766,7 +768,7 @@ try {
       dashboardFocused: true,
     });
     assert.match(await page.locator("#dashboardSummary").textContent(), /Begin with Foundations, lesson\s1/);
-    assert.match(await page.locator("#figLessons").textContent(), /^0 of 365$/);
+    assert.equal(await page.locator("#figLessons").textContent(), `0 of ${TOTAL}`);
     clean();
     await context.close();
   }

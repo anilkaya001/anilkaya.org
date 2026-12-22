@@ -1,4 +1,5 @@
 import path from "node:path";
+import vm from "node:vm";
 import { COURSES, ROOT, courseIds, filesOf, readText } from "./files.mjs";
 import { loadMaths } from "./maths-file.mjs";
 import { readCourse } from "./source.mjs";
@@ -11,11 +12,16 @@ export function loadCourse(id, root = COURSES) {
   course.maths = loadMaths(path.join(dir, "maths.json"));
   return { course, problems };
 }
+function filmIdeas() {
+  const bare = vm.createContext({ console });
+  vm.runInContext(readText(path.join(ROOT, "assets/js/light.js")), bare, { filename: "light.js" });
+  return JSON.parse(vm.runInContext("JSON.stringify(globalThis.__LightTest.IDEAS)", bare));
+}
 export function loadSources({ root = COURSES, only = null } = {}) {
   const courses = [], problems = [];
   for (const id of only || courseIds(root)) { const got = loadCourse(id, root); courses.push(got.course); problems.push(...got.problems); }
   const paths = JSON.parse(readText(path.join(ROOT, "scripts/lab/paths.json")));
   const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, readText(path.join(ROOT, `assets/js/${name}.js`))]));
   const pages = Object.fromEntries(["sitemap.xml", "lab/index.html"].map((name) => [name, readText(path.join(ROOT, name))]));
-  return { sources: { courses, paths, scripts, pages }, problems };
+  return { sources: { courses, paths, scripts, pages, ideas: filmIdeas() }, problems };
 }
