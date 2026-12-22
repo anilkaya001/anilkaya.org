@@ -1317,10 +1317,16 @@
     const emitExpiry = (iso, source) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source } }));
     const chipRow = () => h("div", { class: "ftg-xchips", role: "group", "aria-label": "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false), onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) }, F.day(r.expiry), h("i", null, r.dte + "d"))));
     const paintStack = () => {
-      const c = st.chart;
+      const c = st.chart, was = railBox.querySelector(".ftg-xchips"), left = was ? was.scrollLeft : null;
       railBox.replaceChildren();
       if (!c || !(c.L.stack || c.L.cdl) || !st.m.xp.rows.length) return;
-      railBox.append(chipRow());
+      const row = chipRow(), on = row.querySelector('[aria-pressed="true"]');
+      railBox.append(row);
+      if (on) requestAnimationFrame(() => {
+        if (row.scrollWidth <= row.clientWidth) return;
+        const a = on.offsetLeft - row.firstChild.offsetLeft, room = row.clientWidth - 40;
+        row.scrollLeft = left === null ? a - (room - on.offsetWidth) / 2 : clamp(left, a + on.offsetWidth - room, a);
+      });
       if (c.L.stack) railBox.append(miniRail(st.m, c.selRow(), Math.max(200, st.W)));
     };
     const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";

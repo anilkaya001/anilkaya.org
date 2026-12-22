@@ -45,6 +45,7 @@
   .flows-body[data-lux="1"] span.lw-q { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-content: center; }
   .flows-body[data-lux="1"] span.lw-q > .lx-plot { order: 3; grid-column: 1 / -1; height: 10px; }
 }
+@media (min-width: 760px) { .flows-body[data-lux="1"] .flows-main:has(> .lw:not([hidden])) { padding-bottom: 8px; } }
 @media (max-width: 759.98px) {
   .flows-body[data-lux="1"] .lw-box { grid-template-columns: minmax(0, 1fr); gap: 18px; height: auto; }
   .flows-body[data-lux="1"] .lw-ch b { font: 500 15px / 44px var(--font-text); }
