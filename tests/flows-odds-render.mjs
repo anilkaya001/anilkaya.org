@@ -121,6 +121,7 @@ async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mu
   await page.goto("https://example.test/flows/ticker/?t=AAPL" + hash, { waitUntil: "load" });
   await page.waitForFunction(() => { const c = document.querySelector(".fb-canvas"), a = c && window.FlowsUI.bars.of(c.closest(".fb").parentNode); return a && a.scene() && !c.hidden; }, null, { timeout: 25000 });
   if (!missing.length) await page.waitForSelector(".fo-btn", { state: "attached", timeout: 15000 });
+  await page.evaluate((c) => { window.__levels = window.FlowsUI.tickerGlance.model(c, "1M", {}).levels; }, use);
   await settle(page);
   return { page, errors, asked, together, use, close: () => ctx.close() };
 }
@@ -135,7 +136,7 @@ const facts = (page) => page.evaluate(() => {
   const shown = (el) => !!el && el.getClientRects().length > 0;
   const m = /(?:^|; )fx_bars=([^;]*)/.exec(document.cookie), rail = document.querySelector("#ftGlanceChart svg.ftg-svg .ftg-rframe");
   return {
-    L: st.layout, view: st.view, n: st.n, cross: st.cross, tf: st.tf, dom: fr.dom, px: fr.px, levels: fr.levels, axis: fr.yTicks, last: fr.last, box: { x: r.left, y: r.top, w: r.width, h: r.height },
+    L: st.layout, view: st.view, n: st.n, cross: st.cross, tf: st.tf, dom: fr.dom, px: fr.px, levels: window.__levels.filter((l) => l.px >= fr.dom[0] && l.px <= fr.dom[1]), axis: fr.yTicks, last: fr.last, box: { x: r.left, y: r.top, w: r.width, h: r.height },
     light: shown(light), dpr: light ? light.width / r.width : null, on: btn ? btn.getAttribute("aria-pressed") : null, off: btn ? btn.getAttribute("aria-disabled") : null, title: btn ? btn.title : null,
     read: [...document.querySelectorAll(".fb-read > *")].map((s) => s.textContent.trim()), rail: (document.querySelector(".ftg-readout") || {}).textContent || "", railLeft: rail ? rail.getBoundingClientRect().left - r.left : null,
     strip: shown(strip) ? { target: strip.querySelector(".fo-target b").textContent, cells: [...strip.querySelectorAll("li")].map((li) => [li.querySelector("b").textContent, li.querySelector("span").textContent, li.hasAttribute("data-on")]), box: strip.getBoundingClientRect().toJSON() } : null, note: shown(document.querySelector(".fb-note")),
@@ -267,7 +268,7 @@ const SECTIONS = {
     await settle(page);
     g = await facts(page);
     await rule("a nearer one leaves the field on its default", () => g.pick.value === "2026-10-16");
-    await rule("while the ladder names the levels the chart does not", () => !named(g) && g.levels.every((l) => g.texts.light.some((t) => t.t === l.label)));
+    await rule("while the ladder names the levels the chart does not", () => !named(g) && g.levels.length >= 3 && g.levels.every((l) => g.texts.light.some((t) => t.t === l.label) && !g.texts.chart.some((t) => t.t.startsWith(l.label + " "))));
     const from = [g.box.x + 90, g.box.y + g.L.price.y1 - 12];
     await page.mouse.move(...from);
     await page.mouse.down();
@@ -352,7 +353,8 @@ const SECTIONS = {
     await settle(w.page);
     f = await facts(w.page);
     await rule("and forgets it when it is on again, back at the opening view", () => f.on === "true" && f.light && f.cookie === "1d|0|sma:20,sma:50" && near(f.view.from, wide.from, 0.01));
-    await w.page.click('#ftGBarsCtl .ui-seg-i:text-is("1h")');
+    const wait = await w.page.evaluate(() => { [...document.querySelectorAll("#ftGBarsCtl .ui-seg-i")].find((b) => b.textContent === "1h").click(); return document.querySelector(".fb-state").textContent; });
+    await rule("while other bars are on their way the chart says so in words", () => wait.includes("Reading the bars.") && !/null|undefined/.test(wait));
     await settle(w.page);
     f = await facts(w.page);
     await rule("on intraday sizes there is no field and the control says why", () => f.tf === "1h" && !f.light && f.off === "true" && f.title === "Daily and weekly sizes only.");
@@ -556,6 +558,8 @@ const PLANTS = [
   ["a repaint on every frame", "field", { [ODDS_JS]: [["      if (key === pen && fr) return;\n      pen = key;", "      if (key === pen && fr) { requestAnimationFrame(paint); return; }\n      pen = key;"]] }],
   ["an axis figure under the last price's tag", "field", { [BARS_JS]: [["if (!last || Math.abs(t.y - last.y) > 13) ctx.fillText(", "ctx.fillText("]] }],
   ["levels left without names once the ladder is gone", "field", { [ODDS_JS]: [["if (!cols.name || G.end > L.x1) {", "if (!cols.name) {"]] }],
+  ["the levels named by the chart and by the ladder", "field", { [BARS_JS]: [["S.far ? [] : S.levels, S.ydom", "S.levels, S.ydom"]] }],
+  ["a waiting chart that prints the word null", "kept", { [BARS_JS]: [["\"Retry\") : \"\");", "\"Retry\") : null);"]] }],
   ["the price not handed to the rail", "field", { [BARS_JS]: [["if (cp !== S.crossPx) { S.crossPx = cp;", "if (at !== null && at < b.n && cp !== S.crossPx) { S.crossPx = cp;"]] }],
   ["the pin not in the address", "pin", { [ODDS_JS]: [["if (!quiet) { const to = pinTo(location.hash, v);", "if (false) { const to = pinTo(location.hash, v);"]] }],
   ["Escape that leaves the pin", "pin", { [ODDS_JS]: [["if (e.key === \"Escape\" && pin !== null) { setPin(null); return true; }", ""]] }],

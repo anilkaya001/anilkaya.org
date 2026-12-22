@@ -99,10 +99,10 @@
     for (let L = 4; L >= 0; L--) {
       let n = 0;
       for (let i = a; i < z; i++) if (rk[i].r <= L) n++;
-      if (!n) break;
-      level = L;
-      if (n <= room) break;
+      if (n <= room) { level = L; break; }
     }
+    const marks = (L) => { let n = 0; for (let i = a; i < z; i++) if (rk[i].r <= L) n++; return n; };
+    while (level < 4 && marks(level) < 2) level++;
     const out = [];
     const far = (x) => out.every((t) => Math.abs(t.x - x) >= GEO.GAP);
     for (let r = 0; r <= level; r++) {
@@ -286,7 +286,7 @@
 
     function showState(state, reason, retry) {
       const had = stateEl.contains(document.activeElement);
-      stateEl.replaceChildren(UI.silent({ state, reason }, "Price chart", 200), h("p", { class: "fb-why" }, reason), retry ? h("button", { class: "ft-gbtn", type: "button", onclick: () => { cache.delete(S.tf); load(); } }, "Retry") : null);
+      stateEl.replaceChildren(UI.silent({ state, reason }, "Price chart", 200), h("p", { class: "fb-why" }, reason), retry ? h("button", { class: "ft-gbtn", type: "button", onclick: () => { cache.delete(S.tf); load(); } }, "Retry") : "");
       stateEl.hidden = false;
       if (had) (stateEl.querySelector("button.ft-gbtn") || stateEl.querySelector("button")).focus();
       canvas.hidden = true;
@@ -418,7 +418,7 @@
       if (!S.b || !S.view || !S.styled || canvas.hidden || !size()) return;
       const L = S.L, b = S.b, was = S.home, home = openView(b.n);
       if (S.view === was) S.view = home;
-      const fr = frame(b, S.view, L, S.inds, S.rk, S.levels, S.ydom, S.far && S.far.fit);
+      const fr = frame(b, S.view, L, S.inds, S.rk, S.far ? [] : S.levels, S.ydom, S.far && S.far.fit);
       S.fr = fr;
       ctx.clearRect(0, 0, L.W, L.H);
       tell(fr ? { lo: fr.dom[0], hi: fr.dom[1], top: S.off + L.price.y0, bottom: S.off + L.price.y1, foot: S.off + L.foot.y0, footH: GEO.FOOT, frame: S.off } : null);
@@ -426,7 +426,7 @@
       if (fitBtn.hidden === away) fitBtn.hidden = !away;
       if (lay) lay.under(fr);
       if (!fr) return;
-      const C = { ink: UI.cssVar("--label-1"), soft: UI.cssVar("--label-2"), sep: UI.cssVar("--sep"), strong: UI.cssVar("--sep-strong"), up: UI.cssVar("--up-mark"), down: UI.cssVar("--down-mark"), upFill: UI.cssVar("--up-fill"), downFill: UI.cssVar("--down-fill"), ground: UI.cssVar("--surface-1") };
+      const C = { ink: UI.cssVar("--label-1"), soft: UI.cssVar("--label-2"), faint: UI.cssVar("--label-3"), sep: UI.cssVar("--sep"), strong: UI.cssVar("--sep-strong"), up: UI.cssVar("--up-mark"), down: UI.cssVar("--down-mark"), upFill: UI.cssVar("--up-fill"), downFill: UI.cssVar("--down-fill"), ground: UI.cssVar("--surface-1") };
       const font = S.font;
       const bottom = L.foot.y0, upTo = (i) => (S.far ? Math.min(L.x1, L.x0 + (i - S.view.from) * fr.px) : L.x1);
       const line = (x0, y0, x1, y1, color, dash) => { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); };
@@ -463,7 +463,7 @@
       if (last) line(L.x0, Math.round(last.y) + 0.5, upTo(b.n), Math.round(last.y) + 0.5, last.up ? C.up : C.down, [3, 3]);
       ctx.font = font; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
       let beside = null;
-      for (const lv of S.far ? [] : fr.levels.slice().sort((p, q) => p.y - q.y)) {
+      for (const lv of fr.levels.slice().sort((p, q) => p.y - q.y)) {
         const color = UI.cssVar(LEVELS[lv.kind]), y = Math.round(lv.y) + 0.5, text = lv.label + " " + F.px(lv.px, fr.dp);
         const x = beside && y - beside.y < 13 ? beside.x - beside.w - 12 : L.x1 - 6;
         line(L.x0, y, L.x1, y, color, [6, 4]);
