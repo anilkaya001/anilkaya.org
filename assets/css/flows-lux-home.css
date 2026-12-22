@@ -50,7 +50,7 @@
   .flows-body[data-lux="1"] #hmWatch { grid-area: wtch; }
 }
 @container hm (min-width: 700px) and (min-height: 780px) and (max-width: 799.98px) {
-  .flows-body[data-lux="1"] .hm-stage[data-bento] { grid-template-rows: minmax(0, 106fr) minmax(0, 146fr) minmax(0, 64fr) minmax(0, 262fr) minmax(0, 192fr) minmax(0, 192fr) minmax(0, 142fr); }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] { grid-template-rows: minmax(0, 106fr) minmax(0, 146fr) minmax(0, 64fr) minmax(0, 252fr) minmax(0, 186fr) minmax(0, 186fr) minmax(0, 164fr); }
 }
 @container hm not (((min-width: 960px) and (min-height: 520px)) or ((min-width: 700px) and (min-height: 780px))) {
   .flows-body[data-lux="1"] .hm-stage[data-bento] { --hm-fit: s; --hx-row: 44px; --g: 8px; display: block; min-height: 430px; touch-action: pan-y pinch-zoom; }
@@ -503,6 +503,7 @@
   .flows-body[data-lux="1"] .hx:not(:hover, :focus-within) .lx-meta[data-bare] { pointer-events: none; }
   .flows-body[data-lux="1"] .hm-sheet > .hm-sheet-x { min-height: 40px; }
   .flows-body[data-lux="1"] .hm-sheet > .hm-sheet-x::after { content: ""; position: absolute; inset: -2px; }
+  .flows-body[data-lux="1"] .hx-near-l { min-height: 44px; }
   .flows-body[data-lux="1"] .hx-near-l .hx-near-r { height: 44px; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-more::after { left: -14px; }
   .flows-body[data-lux="1"] .hx .lx-ib { position: relative; }
