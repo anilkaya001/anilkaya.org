@@ -51,12 +51,17 @@ function loadCatalog(read) {
   return { topics: context.window.TOPIC_META, paths: context.window.LEARNING_PATHS };
 }
 
+function bankItems(read, name) {
+  const whole = JSON.parse(read(`assets/data/${name}-bank.json`));
+  return whole.items ? whole.items.length : whole.courses.reduce((n, id) => n + JSON.parse(read(`assets/data/${name}-bank/${id}.json`)).items.length, 0);
+}
+
 function coursesRegion(read) {
   const { topics, paths } = loadCatalog(read);
   const stages = topics.reduce((n, t) => n + t.stages, 0);
-  const review = JSON.parse(read("assets/data/review-bank.json")).items.length;
+  const review = bankItems(read, "review");
   const skills = JSON.parse(read("assets/data/skill-graph.json")).skills.length;
-  const variants = JSON.parse(read("assets/data/challenge-bank.json")).items.length;
+  const variants = bankItems(read, "challenge");
   const cells = topics.map((t) => `${t.id} ${t.stages}`);
   const rows = [];
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7).join(" · "));
@@ -66,8 +71,8 @@ function coursesRegion(read) {
   return [
     "",
     `\`window.TOPIC_META\` in the lightweight \`course-catalog.js\` holds ${topics.length} courses`,
-    `(${stages} stages in all, which \`tests/contracts.mjs\` and \`tests/academy-contract.mjs\``,
-    "pin):",
+    `(${stages} stages in all; \`tests/lab-source.mjs\` holds the first 365 where they are, and`,
+    "every other count is a floor):",
     "",
     "```text",
     ...rows,
@@ -254,7 +259,8 @@ function indexText({ modules, tracked, best, read, matrix }) {
       const row = modules[i];
       const listed = rows.get(i);
       out.push(`### ${row.paths.map((p) => `\`${p}\``).join(", ")}`, "", row.role, "", "| File | Exports | Suites |", "|---|---|---|");
-      for (const f of listed) {
+      if (row.together) out.push(`| ${listed.length} files | | ${[...new Set(listed.flatMap((f) => [...(matrix.get(f) || [])]))].sort().join(", ")} |`);
+      for (const f of row.together ? [] : listed) {
         let ex = "";
         if (/\.(?:m?js)$/.test(f) && !f.startsWith("assets/")) ex = exportsOf(read(f)).map((s) => `\`${f}#${s}\``).join(", ");
         const suites = [...(matrix.get(f) || [])].sort();

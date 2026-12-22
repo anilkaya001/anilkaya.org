@@ -1,10 +1,11 @@
 import { HttpError, json, internalKey, edgeCache } from "../http.js";
 import { FX_PAIRS } from "../../shared/flows-macro.js";
 import { LIVE_PARTS, MACRO_LIVE_TTL_S } from "../../shared/flows-macro-live.js";
+import { macroStrip } from "../../shared/flows-macro-strip.js";
 
 export const MACRO_TTL_S = 300;
 
-export const MACRO_PARTS = Object.freeze(["rates", "economy", "commodities", "fx", "crypto", "futures", "movers", "seasonality", "odds", "pm"]);
+export const MACRO_PARTS = Object.freeze(["rates", "economy", "commodities", "fx", "crypto", "futures", "movers", "seasonality", "odds", "pm", "strip"]);
 
 export const MACRO_ROW_CEILING = 1;
 
@@ -26,6 +27,7 @@ export function project(payload, part, sector) {
     }
     return { v: payload.v, session: payload.session, generatedAt: payload.generatedAt, ...(payload.fixture ? { fixture: true } : {}), sector, entry: sectors[sector], investors: payload.investors, basis: payload.basis };
   }
+  if (part === "strip") return { v: payload.v, session: payload.session, generatedAt: payload.generatedAt, ...(payload.fixture ? { fixture: true } : {}), strip: macroStrip(payload) };
   return { v: payload.v, session: payload.session, generatedAt: payload.generatedAt, ...(payload.fixture ? { fixture: true } : {}), [part]: payload[part], basis: payload.basis };
 }
 

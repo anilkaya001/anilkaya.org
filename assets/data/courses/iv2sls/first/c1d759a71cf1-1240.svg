@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="4.2" width="1215" height="689.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 693.8h1215"/><path d="m20.8 463h1215"/><path d="m20.8 232.2h1215"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="321.501" y="711.918">OLS</text><text x="935.124" y="711.918">2SLS</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="11.825" y="698.359">0</text><text x="11.825" y="467.564">1</text><text x="11.825" y="236.769">2</text></g>
+<path clip-path="url(#a)" style="fill:#f3f5f9;fill-opacity:.13" d="m76.1 693.8h490.9v-656.8h-490.9z"/>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m689.7 693.8h490.9v-495.1h-490.9z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m76.1 37h490.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m76.1 37h490.9"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m76.1 37h490.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m689.7 198.7h490.9"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m689.7 198.7h490.9"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m689.7 198.7h490.9"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#ffb35a;stroke-width:2" d="m20.8 232.2h1215"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 693.8h1215"/>
+</svg>

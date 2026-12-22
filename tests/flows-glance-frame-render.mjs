@@ -599,7 +599,7 @@ try {
     ok(r.first && r.moved, `in forced colours the selected module tab is the one Highlight-filled tab with HighlightText, and the mark moves with the arrow keys (${JSON.stringify(r)})`);
     await page.close();
     const bad = await newPage(1440, 820);
-    const css = (s) => s.replace('@media (forced-colors: active) { .ft-sheet-tab[aria-selected="true"] { background: Highlight; color: HighlightText; } }\n', "");
+    const css = (s) => s.replace('@media (forced-colors: active) { .ft-sheet-tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }\n', "");
     ok(css(SRC_CSS) !== SRC_CSS, "planted build \"the tab's forced-colours mark is missing\" changed the stylesheet");
     const rb = await forcedTab(bad, { css });
     ok(!(rb.first && rb.moved), "and it fails the forced-colours tab check");
@@ -607,17 +607,17 @@ try {
   }
 
   const MUTANTS = [
-    ["claim ids off by one", { js: (s) => s.replace("({ ...c, id: String(i + 1) })", "({ ...c, id: String(i + 2) })") }, ["claimIds", "hoverEmits", "footSwaps"]],
+    ["claim ids off by one", { js: (s) => s.replace("({ it, list, id: String(i + 1) })", "({ it, list, id: String(i + 2) })") }, ["claimIds", "hoverEmits", "footSwaps"]],
     ["footnote does not swap", { js: (s) => s.replace('b.classList.toggle("is-on", b.dataset.claim === hit);\n    paintFoot();', 'b.classList.toggle("is-on", b.dataset.claim === hit);') }, ["footSwaps"]],
     ["sheet does not restore the module", { js: (s) => s.replace("if (back && slot) slot.replaceWith(back);\n    else if (slot) slot.remove();", "if (slot) slot.remove();") }, ["moduleRestored", "noShift", "scrimCloses"]],
-    ["an invented agree and against count", { js: (s) => s.replace('h("span", { class: "ft-eng" }, engineWord(card, n)));', 'h("span", { class: "ft-eng" }, engineWord(card, n)), h("span", { class: "ft-x" }, "5 agree \\u00b7 2 against"));') }, ["noAgreeWording", "stripParts"]],
-    ["a coverage bar is present", { js: (s) => s.replace('h("span", { class: "ft-eng" }, engineWord(card, n)));', 'h("span", { class: "ft-eng" }, engineWord(card, n)), h("div", { class: "ft-cov-bar" }, h("i")));') }, ["noBar", "stripParts"]],
+    ["an invented agree and against count", { js: (s) => s.replace('engineChip(engineWord(card, n)));', 'engineChip(engineWord(card, n)), h("span", { class: "ft-x" }, "5 agree \\u00b7 2 against"));') }, ["noAgreeWording", "stripParts"]],
+    ["a coverage bar is present", { js: (s) => s.replace('engineChip(engineWord(card, n)));', 'engineChip(engineWord(card, n)), h("div", { class: "ft-cov-bar" }, h("i")));') }, ["noBar", "stripParts"]],
     ["focus is not returned", { js: (s) => s.replace("if (o) o.focus({ preventScroll: true });", "") }, ["focusReturned"]],
     ["hover does not dispatch", { js: (s) => s.replace('b.addEventListener("mouseenter", () => emitFocus(c.id, "claim"));', "") }, ["hoverEmits", "footSwaps"]],
     ["the all-sources list has no times", { js: (s) => s.replace('c.asOf ? F.time(c.asOf) : "no source time"', '"no source time"') }, ["allCitesPop"]],
     ["the page behind stays live", { js: (s) => s.replace("for (const n of behind) n.inert = true;", "") }, ["behindInert"]],
     ["Escape does not close the sheet", { js: (s) => s.replace("e.preventDefault(); e.stopPropagation(); closeSheet(false); return;", "return;") }, ["escCloses"]],
-    ["the model name is printed in the rail", { js: (s) => s.replace('"as of " + F.time(read.asOf) }) : null));', '"as of " + F.time(read.asOf) + " " + read.modelName + " " + read.neurons + " neurons" }) : null));') }, ["noModelInRail"]],
+    ["the model name is printed in the rail", { js: (s) => s.replace('"as of " + F.time(read.asOf)) : null));', '"as of " + F.time(read.asOf) + " " + read.modelName + " " + read.neurons + " neurons") : null));') }, ["noModelInRail"]],
     ["the layout outgrows the viewport", { css: (s) => s.replace("--ft-main-h: clamp(340px, calc(100dvh - 224px - var(--ft-cards-h)), 720px);", "--ft-main-h: 900px;") }, ["geoFits"]],
     ["the placeholder is not kept", { js: (s) => s.replace('style: { height: m.getBoundingClientRect().height + "px" }', "style: { height: '0px' }") }, ["placeholder", "noShift"]],
     ["the range switch named Range again", { js: (s) => s.replace('host.title = "Chart range";\n    host.append(UI.segmented("Chart range"', 'host.append(UI.segmented("Range"') }, ["rangeNamed"]],

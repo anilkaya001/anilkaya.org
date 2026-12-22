@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="46.1" y="26.2" width="1189.7" height="647.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m46.1 567.3h1189.7"/><path d="m46.1 384.8h1189.7"/><path d="m46.1 202.2h1189.7"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="100.153" y="691.918">−2</text><text x="280.415" y="691.918">−1</text><text x="460.676" y="691.918">0</text><text x="640.938" y="691.918">1</text><text x="821.199" y="691.918">2</text><text x="1001.46" y="691.918">3</text><text x="1181.722" y="691.918">4</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1235.8" y="710.607">β₁</text><text x="37.075" y="571.858">−350</text><text x="37.075" y="389.312">−300</text><text x="37.075" y="206.765">−250</text></g>
+<defs><path id="b" d="m100.2 626.3 14.5 -13.2 14.5 -13.5 14.5 -13.9 14.5 -14.1 14.5 -14.4 14.6 -14.7 14.5 -15.1 14.5 -15.4 14.5 -15.7 14.5 -16.1 14.5 -16.4 14.6 -16.8 14.5 -17.1 14.5 -17.5 14.5 -17.9 14.5 -18.2 14.6 -18.6 14.5 -18.8 14.5 -19.2 21.8 -29.2 21.7 -29.7 43.6 -59.4 14.5 -19.4 14.5 -18.9 7.3 -9.2 7.2 -9 7.3 -8.8 7.3 -8.5 7.2 -8.2 7.3 -7.9 7.2 -7.5 7.3 -7.1 7.3 -6.7 7.2 -6.2 7.3 -5.6 7.2 -5.1 7.3 -4.5 7.3 -3.9 7.2 -3.3 7.3 -2.5 7.2 -1.9 7.3 -1.1 7.2 -.5 7.3 .3 7.3 1 7.2 1.7 7.3 2.4 7.2 3.1 7.3 3.8 7.3 4.4 7.2 4.9 7.3 5.6 7.2 6 7.3 6.6 7.3 7 7.2 7.4 7.3 7.9 7.2 8.1 7.3 8.5 7.2 8.7 7.3 9 14.5 18.5 14.5 19.1 14.6 19.6 29 39.6 29 39.6 21.8 29.2 14.5 19.2 14.5 18.9 14.6 18.6 14.5 18.3 14.5 17.9 14.5 17.5 14.5 17.2 14.6 16.8 14.5 16.5 14.5 16.1 14.5 15.8 14.5 15.4 14.5 15.1 14.6 14.7 14.5 14.5 14.5 14.1 14.5 13.9 14.5 13.6 14.5 13.2 14.6 13.1 7.2 6.4"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:1.5,2.475;stroke:#9aa1b0;stroke-width:1.5" d="m640.9 673.8v-647.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m46.1 673.8h1189.7"/>
+<text x="46.075" y="14.704" style="fill:#a4a9b4;font-size:12px">profile log-likelihood</text>
+</svg>

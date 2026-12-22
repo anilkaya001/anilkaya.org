@@ -1,0 +1,1 @@
+{"name": "zz-look-g", "class": "N", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 900, "shard": 1, "command": "node --disable-warning=ExperimentalWarning zz-look.mjs gallery m every 20 rest + gallery s every 12 rest", "files": ["zz-look.mjs"], "covers": []}

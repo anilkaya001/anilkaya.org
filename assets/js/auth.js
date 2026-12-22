@@ -250,13 +250,24 @@
     return saved[skillId];
   }
 
+  const KEPT = {
+    mastery: { key: "itemId", keep: (all) => store.setMastery(all), waiting: () => store.masteryOutbox(), rule: () => window.MasteryScheduler },
+    skills: { key: "skillId", keep: (all) => store.setSkillMastery(all), waiting: () => store.skillOutbox(), rule: () => window.SkillMasteryScheduler },
+  };
+  function keepWaiting(kind, known) {
+    const { key, keep, waiting, rule } = KEPT[kind], scheduler = rule(), all = { ...known };
+    if (scheduler) for (const event of waiting()) all[event[key]] = scheduler.apply(all[event[key]] || null, { correct: event.correct, hinted: event.hinted, attemptId: event.attemptId, today: event.day });
+    return keep(all);
+  }
+
   function isPoison(error) {
     if (!error || typeof error.status !== "number" || error.status < 400 || error.status >= 500 || error.status === 429) return false;
     return error.code !== "reset_required" && error.code !== "invalid_generation" && error.code !== "stale_generation";
   }
 
-  async function flushSkillOutbox(owner, epoch, generation) {
+  async function flushSkillOutbox(owner, epoch, generation, known) {
     let complete = true;
+    keepWaiting("skills", known);
     for (const event of store.skillOutbox()) {
       if (!current(owner, epoch)) return false;
       try {
@@ -266,12 +277,14 @@
         if (accepted.generation !== generation || accepted.replaced) return false;
         if (!payload.record || typeof payload.record !== "object" || Array.isArray(payload.record)) throw new Error("invalid-skill-response");
         saveSkillRecord(event.skillId, payload.record);
+        known[event.skillId] = payload.record;
         store.removeSkillAttempt(event.attemptId);
+        keepWaiting("skills", known);
       } catch (error) {
         handleGenerationConflict(error, owner);
         if (current(owner, epoch)) emit("iewt:sync-error", { area: "skills", error: error.code || error.message });
         complete = false;
-        if (isPoison(error)) { store.removeSkillAttempt(event.attemptId); continue; }
+        if (isPoison(error)) { store.removeSkillAttempt(event.attemptId); keepWaiting("skills", known); continue; }
         break;
       }
     }
@@ -290,9 +303,24 @@
     return store.setStableProgress(merged);
   }
 
-  async function pullAcademyState(payload, owner, epoch, generation) {
+  async function pullAcademyState(payload, owner, epoch, generation, sent = {}) {
     if (!payload || !Object.hasOwn(payload, "stableProgress")) return { stableComplete: false, skillComplete: false, preferencesComplete: false, projectsComplete: false };
+    const ids = window.COURSE_STAGE_IDS || {}, carried = (courseId, stageId) => doneSet(sent[courseId]).has((ids[courseId] || []).indexOf(stageId));
     let stableComplete = false, skillComplete = false, preferencesComplete = false, projectsComplete = false;
+
+    try {
+      const own = store.preferences(), stored = typeof payload.preferencesStored === "boolean" ? payload.preferencesStored : accountScopeExisted;
+      const settled = stored || Object.keys(own).every((name) => payload.preferences && payload.preferences[name] === own[name]);
+      const saved = settled ? { preferences: payload.preferences, generation } : await putJSON("/api/v2/preferences", own, owner, generation);
+      if (!current(owner, epoch)) return { stableComplete, skillComplete, preferencesComplete, projectsComplete };
+      const accepted = acceptGeneration(saved, owner);
+      if (accepted.generation !== generation || accepted.replaced || !saved.preferences) throw new Error("invalid-preferences-response");
+      store.setPreferences(saved.preferences);
+      preferencesComplete = true;
+    } catch (error) {
+      handleGenerationConflict(error, owner);
+      if (current(owner, epoch)) emit("iewt:sync-error", { area: "preferences", error: error.code || error.message });
+    }
 
     try {
       const remote = payload.stableProgress;
@@ -301,7 +329,7 @@
       for (const [courseId, value] of Object.entries(merged)) {
         const remoteDone = new Set(Array.isArray(remote[courseId] && remote[courseId].done) ? remote[courseId].done : []);
         for (const stageId of value.done) {
-          if (remoteDone.has(stageId)) continue;
+          if (remoteDone.has(stageId) || carried(courseId, stageId)) continue;
           const saved = await putJSON("/api/v2/progress", { courseId, stageId, complete: true }, owner, generation);
           if (!current(owner, epoch)) return { stableComplete, skillComplete, preferencesComplete, projectsComplete };
           const accepted = acceptGeneration(saved, owner);
@@ -316,26 +344,10 @@
 
     try {
       if (!payload.skillMastery || typeof payload.skillMastery !== "object" || Array.isArray(payload.skillMastery)) throw new Error("invalid-skill-mastery");
-      store.setSkillMastery(payload.skillMastery);
-      skillComplete = await flushSkillOutbox(owner, epoch, generation);
+      skillComplete = await flushSkillOutbox(owner, epoch, generation, { ...payload.skillMastery });
     } catch (error) {
       handleGenerationConflict(error, owner);
       if (current(owner, epoch)) emit("iewt:sync-error", { area: "skills", error: error.code || error.message });
-    }
-
-    try {
-      const local = store.preferences();
-      const selected = accountScopeExisted ? payload.preferences : local;
-      const saved = accountScopeExisted ? { preferences: selected, generation } :
-        await putJSON("/api/v2/preferences", selected, owner, generation);
-      if (!current(owner, epoch)) return { stableComplete, skillComplete, preferencesComplete, projectsComplete };
-      const accepted = acceptGeneration(saved, owner);
-      if (accepted.generation !== generation || accepted.replaced || !saved.preferences) throw new Error("invalid-preferences-response");
-      store.setPreferences(saved.preferences);
-      preferencesComplete = true;
-    } catch (error) {
-      handleGenerationConflict(error, owner);
-      if (current(owner, epoch)) emit("iewt:sync-error", { area: "preferences", error: error.code || error.message });
     }
 
     try {
@@ -368,8 +380,9 @@
     return { stableComplete, skillComplete, preferencesComplete, projectsComplete };
   }
 
-  async function flushMasteryOutbox(owner, epoch, generation) {
+  async function flushMasteryOutbox(owner, epoch, generation, known) {
     let complete = true;
+    keepWaiting("mastery", known);
     for (const event of store.masteryOutbox()) {
       if (!current(owner, epoch)) return false;
       try {
@@ -381,12 +394,14 @@
           throw new Error("invalid-mastery-response");
         }
         saveMasteryRecord(event.itemId, payload.record);
+        known[event.itemId] = payload.record;
         store.removeMasteryAttempt(event.attemptId);
+        keepWaiting("mastery", known);
       } catch (error) {
         handleGenerationConflict(error, owner);
         if (current(owner, epoch)) emit("iewt:sync-error", { area: "mastery", error: error.code || error.message });
         complete = false;
-        if (isPoison(error)) { store.removeMasteryAttempt(event.attemptId); continue; }
+        if (isPoison(error)) { store.removeMasteryAttempt(event.attemptId); keepWaiting("mastery", known); continue; }
         break;
       }
     }
@@ -470,8 +485,7 @@
         if (replaced) { progressComplete = false; statsComplete = false; }
         const remote = payload.mastery;
         if (!remote || typeof remote !== "object" || Array.isArray(remote)) throw new Error("invalid-mastery");
-        store.setMastery(remote);
-        masteryComplete = await flushMasteryOutbox(owner, epoch, generation);
+        masteryComplete = await flushMasteryOutbox(owner, epoch, generation, { ...remote });
       } catch (error) {
         handleGenerationConflict(error, owner);
         if (current(owner, epoch)) emit("iewt:sync-error", { area: "mastery", error: error.code || error.message });
@@ -505,7 +519,7 @@
       }
 
       if (!current(owner, epoch)) return false;
-      const academy = await pullAcademyState(bootstrapPayload, owner, epoch, store.syncGeneration(owner));
+      const academy = await pullAcademyState(bootstrapPayload, owner, epoch, store.syncGeneration(owner), progressComplete ? store.progress() : {});
       if (!current(owner, epoch)) return false;
       emit("iewt:synced", { owner, progressComplete, statsComplete, masteryComplete, placementComplete, ...academy });
       return progressComplete && statsComplete && masteryComplete && placementComplete &&
