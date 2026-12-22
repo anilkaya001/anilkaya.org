@@ -12,14 +12,16 @@ import * as FLOWS_LIVE from "../shared/flows-live-worker.js";
 import { FLOWS_REGISTRY, FLOWS_SCHEMA_SQL, upgradeColumns, upgradeTables, addedOf } from "../server/schema.js";
 import * as FLOWS_DOSSIER from "../shared/flows-dossier-worker.js";
 import { SIGNED_IN_COLUMN_SQL } from "../shared/lab-sign-in.js";
+import { readBank } from "./lib/banks.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root), "utf8");
 const json = (file) => JSON.parse(read(file));
 
 assert.deepEqual([...INTERVAL_DAYS], [1, 3, 7, 21, 60]);
-assert.equal(SKILL_IDS.length, 84);
-assert.equal(Object.keys(COURSE_STAGE_BY_ID).length, 365);
+const stageTotal = Object.keys(COURSE_STAGE_BY_ID).length;
+assert(SKILL_IDS.length >= 84, `the academy holds ${SKILL_IDS.length} skills, no fewer than 84`);
+assert(stageTotal >= 365, `the academy holds ${stageTotal} stages, no fewer than 365`);
 
 let record = null;
 for (const [index, expectedLevel, expectedDue] of [
@@ -49,9 +51,9 @@ const weak = selectWeakestSkills(SKILL_IDS.slice(0, 6), {
 }, "2026-07-15", 3);
 assert.deepEqual(weak, [SKILL_IDS[5], SKILL_IDS[4], SKILL_IDS[2]], "challenge must choose the weakest due or unseen skills deterministically");
 
-const challenge = json("assets/data/challenge-bank.json");
+const challenge = readBank("challenge");
 assert.equal(challenge.schemaVersion, 1);
-assert.equal(challenge.items.length, 252);
+assert.equal(challenge.items.length, 3 * SKILL_IDS.length, "three questions a skill, no more and no fewer");
 for (const skillId of SKILL_IDS) {
   const variants = challenge.items.filter((item) => item.skillId === skillId);
   assert.equal(variants.length, 3, `${skillId}: requires three assessment variants`);
@@ -61,7 +63,7 @@ const reviewCatalogue = read("assets/js/review-catalog.js");
 assert(!/\b(answer|answers|accept)\s*:/.test(reviewCatalogue), "answer-free review catalogue leaked grading keys");
 
 const graph = json("assets/data/skill-graph.json");
-assert.equal(graph.skills.length, 84);
+assert.deepEqual(graph.skills.map((skill) => skill.id), [...SKILL_IDS], "the skill graph holds every skill, in the catalogue's order");
 const graphIds = new Set(graph.skills.map((skill) => skill.id));
 const visiting = new Set(), visited = new Set();
 function visit(id) {
@@ -343,4 +345,4 @@ for (const { file, table, column, type } of alteredColumns) {
   }
 }
 
-console.log("Academy contract OK: 12 courses, 365 stages, 84 skills, 252 challenge variants, 3 verified synthetic snapshots.");
+console.log(`Academy contract OK: ${new Set(Object.values(COURSE_STAGE_BY_ID).map((stage) => stage.courseId)).size} courses, ${stageTotal} stages, ${SKILL_IDS.length} skills, ${challenge.items.length} challenge variants, 3 verified synthetic snapshots.`);

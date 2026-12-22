@@ -172,8 +172,9 @@ if (runs(0)) {
   ok(preCard && thinCard, "the run holds a priced card on each basis to read on the page");
   const shadowCard = { t: thinCard.t, card: { ...thinCard.card, engine: withoutQuotes(thinCard.eng) }, eng: withoutQuotes(thinCard.eng) };
   const trt = (iso) => { const d = new Date(Date.parse(iso) + 3 * 3600000); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
+  const dated = (iso) => new Date(Date.parse(iso)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const WANT = [
-    [preCard, `read ${trt(preCard.eng.quotes.at)} TRT · ${preCard.eng.quotes.before} min before the close · spot ${preCard.eng.quotes.px.toFixed(2)}`],
+    [preCard, `read ${dated(preCard.eng.quotes.at)} ${trt(preCard.eng.quotes.at)} TRT · ${preCard.eng.quotes.before} min before the close · spot ${preCard.eng.quotes.px.toFixed(2)}`],
     [thinCard, "read after the close · under half of its contracts were quoted before the close"],
     [shadowCard, "read after the close"],
   ];
@@ -239,7 +240,8 @@ const replace = (from, to) => {
 };
 for (const [title, src] of [
   ["the stamp never read", replace("const q = eng && eng.quotes;", "const q = null;")],
-  ["the read time printed in UTC", replace("\"read \" + F.time(q.at)", "\"read \" + String(q.at).slice(11, 16)")],
+  ["the read time printed in UTC", replace("\" \" + F.time(q.at)", "\" \" + String(q.at).slice(11, 16)")],
+  ["the day of the read left out", replace("F.day(String(q.at).slice(0, 10)) + \" \" + F.time(q.at)", "F.time(q.at)")],
   ["the reason left out", replace("return \"read after the close\" + SEP + NIGHT_SAID[q.why];", "return \"read after the close\";")],
 ]) {
   const found = await pageFaults(src);
@@ -249,4 +251,4 @@ for (const [title, src] of [
 await browser.close();
 }
 
-console.log(`flows-preclose-cards${PART ? " part " + (PART[0] + 1) + "/3" : ""}: ${checks} checks` + (runs(0) ? ", the cards-mode run held, three planted page builds and two planted trial records each failed" : "") + (PART && PART[0] > 0 ? ", the planted nightly failed" : "") + (!PART ? ", and both planted nightlies failed" : ""));
+console.log(`flows-preclose-cards${PART ? " part " + (PART[0] + 1) + "/3" : ""}: ${checks} checks` + (runs(0) ? ", the cards-mode run held, four planted page builds and two planted trial records each failed" : "") + (PART && PART[0] > 0 ? ", the planted nightly failed" : "") + (!PART ? ", and both planted nightlies failed" : ""));
