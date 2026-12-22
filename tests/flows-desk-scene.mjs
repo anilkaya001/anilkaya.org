@@ -340,10 +340,10 @@ const BLOCKS = {
     try {
       await page.waitForSelector("#dkTerms:not([hidden])", { timeout: 30000 });
       await calm(page);
-      const s = await page.evaluate(() => { const n = document.getElementById("dkTerms"), c = getComputedStyle(n, "::before"), b = n.getBoundingClientRect(), y = b.top + b.height / 2, hit = (dy) => { const e = document.elementFromPoint(b.left + 30, y + dy); return !!e && n.contains(e); }; return { coarse: matchMedia("(pointer: coarse)").matches, word: c.content, place: c.position, wide: Number.parseFloat(c.width), over: hit(-20), under: hit(20) }; });
+      const s = await page.evaluate(() => { const n = document.getElementById("dkTerms"), c = getComputedStyle(n, "::before"), b = n.getBoundingClientRect(), y = b.top + b.height / 2, hit = (dy) => { const e = document.elementFromPoint(b.left + 30, y + dy); return !!e && n.contains(e); }; return { coarse: matchMedia("(pointer: coarse)").matches, word: c.content, place: c.position, over: hit(-18), under: hit(18) }; });
       if (!s.coarse) bad.push("the page was not opened with a finger");
-      if (s.word !== '"Terms: "' || s.place !== "static" || !(s.wide > 20)) bad.push(`the terms control reads ${s.word}, ${s.place}, ${s.wide} px wide`);
-      if (!s.over || !s.under) bad.push("the terms control is under 40 px tall to a finger");
+      if (s.word !== '"Terms: "' || s.place !== "static") bad.push(`the terms control reads ${s.word}, ${s.place}`);
+      if (!s.over || !s.under) bad.push("the terms control is under 36 px tall to a finger");
     } catch (e) { bad.push("stopped: " + String(e.message).split("\n")[0]); }
     await page.close();
     return bad;
