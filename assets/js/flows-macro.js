@@ -93,7 +93,7 @@
     B.present(host);
     if (!monitor) {
       monitor = B.whole("mcMon", "Markets", "last close, the day and 63 sessions", (at, fit) => T.table(at, {
-        label: "Markets, last close, day and 63 sessions", key: (r) => (r.band ? "=" + r.band : r.k), fill: fit ? [22, 34] : null, get scroll() { return !fit || B.flow(); }, fit,
+        label: "Markets, last close, day and 63 sessions", key: (r) => (r.band ? "=" + r.band : r.k), get fill() { return fit && !B.flow() ? [22, 34] : null; }, get scroll() { return !fit || B.flow(); }, fit,
         pick: (r) => { if (!fit) B.shut(); open(r.k); }, said, on: (r) => r.k === S.lead,
         peek: (r) => {
           if (!fit) return;
@@ -280,7 +280,7 @@
     if (!calendars.has(id)) {
       const all = B.more("", releaseSheet, "All releases");
       $(id).querySelector(".ui-mod-h").append(all);
-      calendars.set(id, T.table(host, { label: "Scheduled releases", key: (r) => r.key, fill: [24, B.WIDE.matches ? 44 : 26], get scroll() { return B.flow(); }, cols: (w) => whenCols(releases(), w), fit: (shown, n) => { all.hidden = shown >= n; all.textContent = "+" + (n - shown) + " more"; } }));
+      calendars.set(id, T.table(host, { label: "Scheduled releases", key: (r) => r.key, get fill() { return B.flow() ? null : [24, B.WIDE.matches ? 44 : 26]; }, get scroll() { return B.flow(); }, cols: (w) => whenCols(releases(), w), fit: (shown, n) => { all.hidden = shown >= n; all.textContent = "+" + (n - shown) + " more"; } }));
     }
     calendars.get(id).set(dated(rows));
     B.rest($(id + "M"), rows.length + " ahead");
@@ -349,7 +349,7 @@
     B.rest($(id + "M"), econNote());
     if (id === "mcRec" && B.WIDE.matches) { econs.delete(id); return paintGrid(host, fresh().rows); }
     if (host.classList.contains("is-grid")) { host.classList.remove("is-grid"); host.replaceChildren(); econs.delete(id); }
-    if (!econs.has(id)) econs.set(id, B.whole(id, "The economy", econNote, (at, fit) => T.table(at, { label: "Economic series, latest reading and change", key: (r) => r.k, fill: fit ? [26, 46] : null, get scroll() { return !fit || B.flow(); }, fit, cols: econCols }), () => fresh().rows));
+    if (!econs.has(id)) econs.set(id, B.whole(id, "The economy", econNote, (at, fit) => T.table(at, { label: "Economic series, latest reading and change", key: (r) => r.k, get fill() { return fit && !B.flow() ? [26, 46] : null; }, get scroll() { return !fit || B.flow(); }, fit, cols: econCols }), () => fresh().rows));
     econs.get(id).set(fresh().rows);
   }
 

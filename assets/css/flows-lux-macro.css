@@ -210,6 +210,7 @@
 .flows-body[data-lux="1"] .bx-facts.ev-facts { grid-template-columns: auto minmax(52px, auto) auto minmax(52px, auto); flex: none; justify-content: start; gap: 8px 14px; padding-top: 4px; }
 .flows-body[data-lux="1"] .ev-facts > .lx-fact-k:nth-child(4n + 3) { padding-left: 36px; }
 .flows-body[data-lux="1"] #po .lx-tc.is-pair > .lx-tv { min-width: 46px; }
+.flows-body[data-lux="1"] #po .lx-tc.is-noted > .lx-tv { min-width: 62px; }
 .flows-body[data-lux="1"] .ev-read { min-height: 16px; margin: 0; }
 .flows-body[data-lux="1"] :is(.bx-p, .lx-sheet) a.ui-more { display: inline-flex; align-items: center; }
 .flows-body[data-lux="1"] .lx-sheet .bx-foot > a.ui-more { min-height: 44px; }

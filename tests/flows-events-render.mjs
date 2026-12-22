@@ -179,7 +179,8 @@ async function reports(o, w = W) {
     bad.is([r.d.text, r.h.text, r.p.text], [day(x.d), { premarket: "open", postmarket: "close" }[x.when] || DASH, x.priced === null ? DASH : both(x.priced, 1)], x.t + " prints its day, its hour and its priced move");
     bad.is([r.b.text, r.a.text], [x.beat === null ? DASH : `${x.beat} of ${x.moves.length}`, x.mean === null ? DASH : px(x.mean, 2) + "\u00d7"], x.t + " counts its own past reports");
     if (x.mean === null) bad.that(/^Fewer than 6 past reports/.test(r.b.title), x.t + " says why it counts nothing");
-    else bad.is(r.q.title, `Past moves averaged ${px(x.mean, 2)}\u00d7 of implied, 95% interval ${px(Math.exp(hist.get(x.t).lo), 2)} to ${px(Math.exp(hist.get(x.t).hi), 2)}`, x.t + " gives its interval");
+    else bad.is(r.b.title, `${x.beat} of ${x.moves.length} moved more than implied; 95% interval ${pct(hist.get(x.t).beatLo, 0)} to ${pct(hist.get(x.t).beatHi, 0)}`, x.t + " says how sure its count is");
+    if (x.mean !== null) bad.is(r.q.title, `Past moves averaged ${px(x.mean, 2)}\u00d7 of implied, 95% interval ${px(Math.exp(hist.get(x.t).lo), 2)} to ${px(Math.exp(hist.get(x.t).hi), 2)}`, x.t + " gives its interval");
     bad.that(x.priced === null ? /^No move is priced for this report yet/.test(r.p.title) : r.p.title.startsWith("Priced " + both(x.priced, 1)) && r.p.title.includes(OWN[x.t] !== undefined ? "from its own surface" : "the feed's expected move"), x.t + " says where its priced move comes from: " + r.p.title);
   });
   const geo = await o.page.evaluate(() => ({ head: [...document.querySelectorAll('#evRepB .lx-th [data-k="q"] text')].map((t) => [Number(t.textContent.replace("\u00d7", "")), Number(t.getAttribute("x"))]), rows: [...document.querySelectorAll("#evRepB .lx-tr:not(.lx-th)")].map((r) => { const g = r.querySelector('[data-k="q"] svg'), c = [...g.querySelectorAll("circle")].pop(), line = g.querySelector(".ev-stem"), band = g.querySelector(".ev-col"); return { t: r.querySelector(".lx-tk").textContent, x: c ? Number(c.getAttribute("cx")) : null, ends: line ? /^M([\d.]+) [\d.]+H([\d.]+)/.exec(line.getAttribute("d")).slice(1).map(Number) : null, band: band ? [Number(band.getAttribute("x")), Number(band.getAttribute("width"))] : null }; }) }));
@@ -320,9 +321,16 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   eq(o.requests.filter((r) => r.startsWith("/api/flows/e") || r.startsWith("/api/flows/a") || r.startsWith("/api/flows/c")).map((r) => r.split("?")[0]).sort(), [ROUTES.ahead, ROUTES.closes, ROUTES.eventrisk, ROUTES.events], `${size}: each of its four reads is made once`);
   await o.close();
 }
+if (!process.env.PLANTS_ONLY) {
+  const o = await openEvents(browser, { size: [720, 900] });
+  await loadedEvents(o.page);
+  for (const tab of TABS) { await o.page.evaluate((t) => document.getElementById("evT-" + t).click(), tab); await loadedEvents(o.page, tab); eq(await layoutFaults(o.page, { scrolls: true }), [], `a narrow window with a mouse, ${tab}: two lines never share one line's height`); }
+  await o.close();
+}
 
+async function resized(o, w = W) { await o.page.setViewportSize({ width: 1900, height: 1000 }); await o.page.waitForTimeout(300); await still(o.page); return reports(o, w); }
 const HOLD = {
-  odds: [{ odds: true }, "ahead", odds], horizon: [{}, "ahead", horizon], agenda: [{}, "ahead", agenda], answers: [{}, "ahead", answers],
+  resized: [{}, "reports", resized], odds: [{ odds: true }, "ahead", odds], horizon: [{}, "ahead", horizon], agenda: [{}, "ahead", agenda], answers: [{}, "ahead", answers],
   reports: [{}, "reports", reports], single: [{}, "reports", single], reaction: [{}, "reaction", reaction], after: [{}, "reaction", after], rest: [{}, "more", rest], flows: [{ size: "w" }, "more", flows],
 };
 async function judged([opts, view, judge], patch = {}, extra = {}) {
@@ -602,7 +610,7 @@ const PLANTS = [
   ["the beaten count taken from the wrong share", HOLD.reports, { [VIEWS]: [["Math.round(r.hist.beat * r.hist.n)", "Math.round((1 - r.hist.beat) * r.hist.n)"]] }],
   ["an average of logs left as a log", HOLD.reports, { [VIEWS]: [["(enough(r) ? Math.exp(r.hist.meanLog) : null)", "(enough(r) ? 1 + r.hist.meanLog : null)"]] }],
   ["the interval's ends swapped for the average", HOLD.reports, { [VIEWS]: [["d: `M${f1(X(Math.exp(r.hist.lo)))} ${y}H${f1(X(Math.exp(r.hist.hi)))}` }, svg);\n        point", "d: `M${f1(X(mean(r)))} ${y}H${f1(X(mean(r)))}` }, svg);\n        point"]] }],
-  ["the ratio's axis labelled for another scale", HOLD.reports, { [HELP]: [["if (!w || c.bxSig === w + \"|\" + sig) return;", "if (!w || c.bxSig) return;"]] }],
+  ["the ratio's axis labelled for another scale", HOLD.resized, { [HELP]: [["if (!w || c.bxSig === w + \"|\" + sig) return;", "if (!w || c.bxSig) return;"]] }],
   ["the feed's figure called the name's own", HOLD.reports, { [PAGE]: [['from: known(own) ? "own" : feed !== null ? "feed" : null', 'from: "own"']] }],
   ["the reports of a name newest first", HOLD.single, { [VIEWS]: [[".slice(0, 12).reverse();", ".slice(0, 12);"]] }],
   ["what was implied then replaced by what is priced now", HOLD.single, { [VIEWS]: [["const x = X(i), im = e[1], v = e[2]", "const x = X(i), im = r.priced, v = e[2]"]] }],

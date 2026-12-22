@@ -142,19 +142,20 @@
       });
     },
   });
-  const pairCell = (o) => ({
+  const pairCell = (o = {}) => ({
     k: "ins", t: "Insiders: sold, bought", said: "Insiders who sold and who bought over the window, counted once a filing day", min: 104, w: "minmax(104px, 0.7fr)", ...o, by: (r) => (r.ins ? r.ins.net : null),
     f(n, r, c) {
       const q = r.ins, top = S.model.people;
       why(n, q ? F.int(q.buyers) + " bought and " + F.int(q.sellers) + " sold, counted once a filing day" : "No insider row was read");
       box(n, c.w, c.h, q ? [c.w, c.h, q.buyers, q.sellers, top].join("|") : "none" + c.w, (svg) => {
-        const mid = Math.round(c.w / 2) + 0.5, y = Math.round(c.h / 2) + (c.h > 34 ? 8.5 : 5.5), thick = c.h > 80 ? 4 : 2.4, len = (v) => Math.sqrt(v / top) * (c.w / 2 - 1);
+        const mid = Math.round(c.w / 2) + 0.5, both = q ? q.buyers + q.sellers : 0, noted = !!o.note && c.h > 80 && both > 0, y = Math.round(c.h / 2) + (noted ? 2.5 : c.h > 34 ? 8.5 : 5.5), thick = c.h > 80 ? 4 : 2.4, len = (v) => Math.sqrt(v / top) * (c.w / 2 - 1);
         if (!q) { s("text", { class: "lx-tx-3", x: c.w, y: f1(c.h / 2 + 4), "text-anchor": "end", text: U.DASH }, svg); return; }
         s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${mid} ${y - 4}v8` }, svg);
         beam(svg, `M${mid - 1} ${y}h${f1(-len(q.sellers))}`, { tone: "down", w: thick, k: q.sellers >= q.buyers ? 0.6 : 0, cap: "butt" });
         beam(svg, `M${mid + 1} ${y}h${f1(len(q.buyers))}`, { tone: "up", w: thick, k: q.buyers > q.sellers ? 0.9 : 0, cap: "butt" });
         s("text", { class: q.sellers >= q.buyers ? "lx-tx-1" : "lx-tx-2", x: f1(mid - 7), y: y - 8, "text-anchor": "end", text: F.int(q.sellers) }, svg);
         s("text", { class: q.buyers > q.sellers ? "lx-tx-1" : "lx-tx-2", x: f1(mid + 7), y: y - 8, text: F.int(q.buyers) }, svg);
+        if (noted) s("text", { class: "lx-tx-3", x: f1(mid), y: y + 19, "text-anchor": "middle", text: F.pct(q.buyers / both, 0) + " buyers" }, svg);
       });
     },
   });
@@ -190,7 +191,7 @@
     stripCell(),
     { k: "m", t: "Raised it most, cut it most", l: true, min: 176, w: "minmax(176px, 0.5fr)", f(n, r) { movers(n, r); why(n, "Raised it most: " + pickOf(r, 1) + ". Cut it most: " + pickOf(r, -1)); } },
     { k: "b", t: "Net raised", said: "Positions raised less cut, over positions held", min: 62, by: (r) => (raised(r) || { v: null }).v, f: (n, r) => { const q = raised(r); put(n, q ? q.text : null, q ? L.toneOf(q.v) : undefined); why(n, q ? q.said : "It holds no position here"); } },
-    pairCell(),
+    pairCell({ note: true }),
     amongCell(soldShort, { k: "v", t: "Sold short", said: "Short sales as a share of volume; not short interest", none: "No name of this sector was read", note: true, min: 132, w: "minmax(132px, 0.42fr)" }),
     amongCell(failed, { k: "f", t: "Failed", said: "Dollars of shares that failed to deliver", none: "No fail was read", note: true, min: 132, w: "minmax(132px, 0.42fr)" }),
   ];
@@ -232,7 +233,7 @@
       host.replaceChildren(h("div", { class: "po-books" }, slope, rows));
       let stage = null;
       const table = T.table(rows, {
-        label: "Eleven sectors: weight, each filer's change, insiders and short sales", key: (r) => r.key, sorts: true, fill: [36, 120], get scroll() { return B.flow(); }, cols: bookCols, on: (r) => r.s === S.hot,
+        label: "Eleven sectors: weight, each filer's change, insiders and short sales", key: (r) => r.key, sorts: true, get fill() { return B.flow() ? null : [36, 120]; }, get scroll() { return B.flow(); }, cols: bookCols, on: (r) => r.s === S.hot,
         mark: (el, r) => { el.poS = r.s; }, peek: (r) => { const to = r ? r.s : null; if (to === S.hot) return; S.hot = to; if (stage) stage.redraw(); },
         fit: () => { headScale(rows); if (stage) stage.redraw(); }, sorted: () => { if (stage) stage.redraw(); },
       });
@@ -245,7 +246,7 @@
     B.rest($("poSlM"), who ? "points of its own book" + (who.filed ? ", filed " + F.day(who.filed) : "") : B.flow() ? "mean of " + M.filers.length + " filers" : "a dot is one of " + M.filers.length + " filers, its change in points" + MID + "prices move weights too");
     books.draw();
     if (!crew) crew = B.whole("poFi", "Who moved", "pick one", (at, fit) => T.table(at, {
-      label: "Filers by how far their book moved", key: (r) => r.key, sorts: true, sort: "m", fill: fit ? [24, 36] : null, cols: crewCols, on: (r) => r.key === S.who, said: crewSaid, get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few() : undefined; },
+      label: "Filers by how far their book moved", key: (r) => r.key, sorts: true, sort: "m", get fill() { return fit && !B.flow() ? [24, 36] : null; }, cols: crewCols, on: (r) => r.key === S.who, said: crewSaid, get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few() : undefined; },
       pick: (r) => { if (!fit) B.shut(); return pickFiler(S.who === r.key ? null : r.key, true); }, fit,
     }), () => S.model.filers);
     crew.set(M.filers);
@@ -330,7 +331,7 @@
       cross = h("i", { class: "po-cross", hidden: true, "aria-hidden": "true" });
       host.replaceChildren(wrap);
       const col = () => { const c = wrap.querySelector('.lx-th [data-k="p"]'); return c ? { x: c.offsetLeft, w: c.clientWidth } : null; };
-      table = T.table(wrap, { label: "Insiders who bought and sold by filing day", key: (r) => r.key, fill: [30, 110], get scroll() { return B.flow(); }, cols: insCols, fit: () => dayScale(wrap) });
+      table = T.table(wrap, { label: "Insiders who bought and sold by filing day", key: (r) => r.key, get fill() { return B.flow() ? null : [30, 110]; }, get scroll() { return B.flow(); }, cols: insCols, fit: () => dayScale(wrap) });
       wrap.append(cross, hand);
       const rowAt = (y) => { let hit = null; for (const el of wrap.querySelectorAll(".lx-tb > .lx-tr")) if (y >= el.offsetTop && y < el.offsetTop + el.offsetHeight) hit = el; return hit ? [...wrap.querySelectorAll(".lx-tb > .lx-tr")].indexOf(hit) : 0; };
       let row = 0;

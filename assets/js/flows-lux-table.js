@@ -101,7 +101,7 @@
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
     const made = new Map(), order = { key: o.sort || null, first: o.first || null };
-    let rows = [], cols = [], sig = "", said = "", raf = 0, shown = 0, held = null, over = false, born = null;
+    let rows = [], cols = [], sig = "", said = "", raf = 0, shown = 0, held = null, over = false, born = null, filled = false;
     const still = () => born !== null && performance.now() - born > HOLD_MS && (over || Boolean(body.querySelector(":focus-visible")));
 
     const heads = () => cols.map((c) => {
@@ -194,7 +194,10 @@
       }
       if (mark !== said) { said = mark; head.replaceChildren(...heads()); }
       const sorted = inOrder(), hh = head.offsetHeight;
-      if (o.fill && rows.length && !coarse) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), o.fill[0], o.fill[1]) + "px");
+      const fill = rows.length && !coarse ? o.fill : null;
+      if (fill) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), fill[0], fill[1]) + "px");
+      else if (filled) root.style.removeProperty("--lx-row");
+      filled = !!fill;
       const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
       let n = Math.min(o.most || Infinity, o.scroll ? sorted.length : rowsThatFit(H, hh, rh, sorted.length));
       while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;

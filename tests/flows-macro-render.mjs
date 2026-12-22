@@ -187,6 +187,12 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   ok(!o.requests.some((r) => r.startsWith(LIVE)), `${size}: with the live switch off nothing asks for a live figure`);
   await o.close();
 }
+const MOUSE = { size: [720, 900], touch: false };
+async function narrow(patch = {}, tab = "overview") {
+  const o = await openMacro(browser, { ...MOUSE, patch, hash: "#view=" + tab });
+  try { await loaded(o.page, tab); return await layoutFaults(o.page, { scrolls: true }); } finally { await o.close(); }
+}
+for (const tab of TABS) eq(await narrow({}, tab), [], `a narrow window with a mouse, ${tab}: two lines never share one line's height`);
 
 const HOLD = {
   monitor: [{}, "overview", monitor], curve: [{}, "overview", curve], calendar: [{}, "overview", calendar], answer: [{}, "overview", answer],
@@ -389,7 +395,8 @@ for (const [name, patch, size, view] of [
   ["the pairs called majors", said("The dollar rose on 3 of 7 majors."), "d", "overview"],
   ["the most active contract called the front month", { [VIEWS]: [['r.d ? "close of " + F.day(r.d) : ""].filter(Boolean).join(MID)', 'r.d ? "front month" : ""].filter(Boolean).join(MID)']] }, "d", "markets"],
 ]) ok((await layoutPlant(patch, size, view)).length > 0, "PLANTED WRONG BUILD caught: " + name);
+ok((await narrow({ [PAGE]: [["get fill() { return B.flow() ? null : [24, B.WIDE.matches ? 44 : 26]; }", "fill: [24, 26]"]] })).length > 0, "PLANTED WRONG BUILD caught: two lines at one line's height");
 
 ok(macroNav("<nav></nav>").length > 0, "the page keeps its place in the sidebar");
 await browser.close();
-console.log(`\u2713 flows-macro-render: ${checks} assertions: Macro's four views at four sizes, every figure against the stored board, its states and its live read, ${PLANTS.length + 12} planted wrong builds caught`);
+console.log(`\u2713 flows-macro-render: ${checks} assertions: Macro's four views at four sizes, every figure against the stored board, its states and its live read, ${PLANTS.length + 13} planted wrong builds caught`);

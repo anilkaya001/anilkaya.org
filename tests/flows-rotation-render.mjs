@@ -190,6 +190,16 @@ async function steering(o) {
 }
 { const o = await open(); eq(await steering(o), [], "the plane is steered by key, by row and by its controls"); await o.close(); }
 
+if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 900] }); eq(await layoutFaults(o.page, { scrolls: true }), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
+
+const CROWD = "2026-09-25", FUNDS = BODY.funds.map((f) => f.t).sort();
+for (const size of ["d", "m"]) {
+  const o = await open({ size, hash: "#d=" + CROWD });
+  eq(await layoutFaults(o.page, { scrolls: SIZES[size] }), [], size + ": the names stay apart on the session that crowds them most");
+  eq(await o.page.evaluate((all) => { const said = [...document.querySelectorAll("#rtPl svg text")].flatMap((t) => t.textContent.split(", ")); return all.filter((t) => !said.includes(t)); }, FUNDS), [], size + ": and every fund is still named");
+  await o.close();
+}
+
 const lines = (page) => page.evaluate(() => ({ say: document.querySelector("#rtSay .bx-say-t").textContent, panes: [...document.querySelectorAll("#rtV .bx-b")].map((b) => (b.querySelector(".bx-none") || b).textContent.trim()), retry: Boolean(document.getElementById("rtRetry")) }));
 const FAILED = "The stored closes could not be read just now.";
 for (const [name, body, want] of [
@@ -233,11 +243,11 @@ const PLANTS = [
 for (const [name, [opts, judge, view], patch] of PLANTS) { const o = await open({ ...opts, patch }); const bad = await judge(o, view).catch((e) => [String(e)]); await o.close(); ok(bad.length > 0, "PLANTED WRONG BUILD caught: " + name); }
 { const o = await open({ patch: { [PAGE]: [["if (S.pick && !rows.some((r) => r.t === S.pick)) S.pick = null;", "S.pick = null;"]] } }); ok((await steering(o).catch((e) => [String(e)])).length > 0, "PLANTED WRONG BUILD caught: a choice that is forgotten"); await o.close(); }
 ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refocus = true; load(); }", "function retry() { if (S.pending) return; S.refocus = true; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a Retry that reads nothing");
-for (const [name, patch, size] of [
+for (const [name, patch, size, hash] of [
   ["a page taller than the screen", { [CSS]: [[".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 12px; overflow: hidden; }", ".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 130dvh; }"]] }, "d"],
-  ["names written over each other", { [PAGE]: [["const hit = spots.find(([x, y]) => free([x, y, x + w, y + 12]));", "const hit = spots[0];"], ["for (const d of groups(dots.slice().sort((a, b) => b.on - a.on), 9)) {", "for (const d of dots) {"]] }, "m"],
+  ["names written over each other", { [PAGE]: [["const hit = spots.find(([x, y]) => free([x, y, x + w, y + 12]));", "const hit = spots[0];"], ["for (const d of groups(dots.slice().sort((a, b) => b.on - a.on), 9)) {", "for (const d of dots) {"]] }, "m", "#d=" + CROWD],
   ["a sentence of fifteen words", { [PAGE]: [["    const D = lens();\n    if (!D) return flows()", "    if (S.P) return \"One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen.\";\n    const D = lens();\n    if (!D) return flows()"]] }, "d"],
-]) { const o = await open({ size, patch }); ok([...await layoutFaults(o.page, { scrolls: SIZES[size] }), ...await wordFaults(o.page, { never: NEVER })].length > 0, "PLANTED WRONG BUILD caught: " + name); await o.close(); }
+]) { const o = await open({ size, patch, hash }); ok([...await layoutFaults(o.page, { scrolls: SIZES[size] }), ...await wordFaults(o.page, { never: NEVER })].length > 0, "PLANTED WRONG BUILD caught: " + name); await o.close(); }
 
 await browser.close();
 console.log(`\u2713 flows-rotation-render: ${checks} assertions: Rotation in both lenses at four sizes, every light, row and band against its own sum of the closes, its controls, its keys and its states, ${PLANTS.length + 5} planted wrong builds caught`);

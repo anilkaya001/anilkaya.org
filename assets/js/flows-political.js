@@ -114,7 +114,7 @@
 
   let list = null, all = null, one = null, fresh = null, newest = [];
   const tableOf = (host, fit) => T.table(host, {
-    label: "Stocks members traded, with each trade from the day it was made to the day it was filed", key: (r) => r.t, sorts: true, fill: fit ? [26, 44] : null, cols, said: rowSaid, on: (r) => !B.flow() && r.t === S.one, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t),
+    label: "Stocks members traded, with each trade from the day it was made to the day it was filed", key: (r) => r.t, sorts: true, get fill() { return fit && !B.flow() ? [26, 44] : null; }, cols, said: rowSaid, on: (r) => !B.flow() && r.t === S.one, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t),
     get scroll() { return !fit || B.flow(); }, pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return false; choose(r.t); return true; }, fit(shown, n) { axis(host); if (fit) fit(shown, n); },
   });
   function choose(t) {
@@ -248,7 +248,7 @@
     if (!rows.length) { fresh = null; return B.absent(host, "None of the newest filings names a stock."); }
     B.present(host);
     newest = rows;
-    if (!fresh) fresh = B.whole("plNew", "Newest filings", "filings that name a stock", (at, fit) => T.table(at, { label: "Newest filings that name a stock", key: (r) => r.key, fill: fit ? [24, 34] : null, cols: newCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), get scroll() { return !fit || B.flow(); }, fit, said: (r) => r.t + ", " + did(r.side) + " " + (range(r.lo, r.hi) || "") + ", filed " + F.day(r.filed) }), () => newest);
+    if (!fresh) fresh = B.whole("plNew", "Newest filings", "filings that name a stock", (at, fit) => T.table(at, { label: "Newest filings that name a stock", key: (r) => r.key, get fill() { return fit && !B.flow() ? [24, 34] : null; }, cols: newCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), get scroll() { return !fit || B.flow(); }, fit, said: (r) => r.t + ", " + did(r.side) + " " + (range(r.lo, r.hi) || "") + ", filed " + F.day(r.filed) }), () => newest);
     fresh.set(rows);
     B.rest($("plNewM"), P.unlisted ? P.unlisted + " others name no stock" : "to " + F.day(P.latest));
   }

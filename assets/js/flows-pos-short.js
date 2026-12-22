@@ -88,7 +88,7 @@
     cell.share((r) => ({ v: r.ratio, mark: 0.5, text: F.pct(r.ratio, 1), said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", said: "Sold short over volume on the last day", min: 128, w: "minmax(128px, 0.8fr)", by: (r) => r.ratio, room: 52 }),
   ]);
   const listOf = (id, label, cols, said, rows) => B.whole(id, label, () => $(id + "M").textContent, (at, fit) => T.table(at, {
-    label, key: (r) => r.t, sorts: true, fill: fit ? [24, 34] : null, cols, said, on: (r) => r.t === S.one, href: (r) => open(r.t), get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few() : undefined; }, fit,
+    label, key: (r) => r.t, sorts: true, get fill() { return fit && !B.flow() ? [24, 34] : null; }, cols, said, on: (r) => r.t === S.one, href: (r) => open(r.t), get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few() : undefined; }, fit,
     pick: (r, e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return false; if (!fit) B.shut(); choose(r.t, true); return true; },
   }), rows);
 

@@ -45,7 +45,7 @@ async function booksOf(o, key = null) {
     if (r.b) bad.is(r.b.text, breadth === null ? DASH : pct(breadth, 1, true), SHORT[q.s] + "'s positions raised less cut");
     if (r.v) bad.is(r.v.text, ven ? pct(ven.ratio, 0) : DASH, SHORT[q.s] + "'s short sales, or a dash where no name was read");
     if (r.f) bad.is(r.f.text, money(f.notional), SHORT[q.s] + "'s fails in dollars");
-    bad.is(svgs[i].ins, [int(ins.sellers), int(ins.buyers)], SHORT[q.s] + "'s insiders, sold then bought");
+    bad.is(svgs[i].ins, [int(ins.sellers), int(ins.buyers), ...(r.m ? [pct(ins.buyers / (ins.buyers + ins.sellers), 0) + " buyers"] : [])], SHORT[q.s] + "'s insiders, sold then bought");
     const own = books.map((b) => b.d[n]).sort((a, b) => a - b), dots = svgs[i].dots.slice().sort((a, b) => a[0] - b[0]), most = Math.max(1, ...books.flatMap((b) => b.d.map(Math.abs))), half = svgs[i].w / 2, X = (v) => half + Math.sign(v) * Math.sqrt(Math.abs(v) / most) * (half - 5);
     bad.is(dots.length, books.length, SHORT[q.s] + " has a dot for each filer");
     if (dots.length === own.length) bad.that(dots.every((p, k) => Math.abs(p[0] - X(own[k])) < 0.12 && p[1] === (tone(own[k]) || "flat")), SHORT[q.s] + "'s dots stand at each filer's own change");
@@ -141,6 +141,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   if (size === "d" || size === "w") { eq(await JUDGE[view](o), [], `${size} ${view}: every figure is the stored filing's`); if (view === "books") eq(await crew(o), [], size + ": the filers are listed whole"); }
   await o.close();
 }
+if (!process.env.PLANTS_ONLY) for (const view of VIEWS) { const o = await settled(await openPos(browser, { size: [720, 900], hash: "#view=" + view }), view); eq(await layoutFaults(o.page, { scrolls: true }), [], `a narrow window with a mouse, ${view}: two lines never share one line's height`); await o.close(); }
 
 async function choosing(o) {
   const bad = new Bad(), { page } = o, pick = books[2];

@@ -12,6 +12,7 @@
   const enough = (r) => known(r.hist.meanLog) && r.hist.n >= K.ENOUGH;
   const mean = (r) => (enough(r) ? Math.exp(r.hist.meanLog) : null);
   const beat = (r) => (known(r.hist.beat) && r.hist.n >= K.ENOUGH ? Math.round(r.hist.beat * r.hist.n) : null);
+  const beatSaid = (r) => (known(r.hist.beatLo) && known(r.hist.beatHi) ? beat(r) + " of " + r.hist.n + " moved more than implied; 95% interval " + F.pct(r.hist.beatLo, 0) + " to " + F.pct(r.hist.beatHi, 0) : null);
   const ofIt = (v) => F.px(v, 2) + "\u00d7";
   const hostOf = (id) => { const n = $(id); if (n) B.present(n); return n; };
 
@@ -54,7 +55,7 @@
     { k: "h", t: "When", l: true, min: 34, f: (n, r) => { put(n, whenShort(r)); why(n, whenSaid(r)[0].toUpperCase() + whenSaid(r).slice(1)); } },
     { k: "p", t: "Priced", min: 48, by: (r) => r.priced, f: (n, r) => { put(n, r.priced === null ? null : K.both(r.priced, 1)); why(n, K.reportSaid(r)); } },
     K.reportCell({ min: 120, w: "minmax(120px, 1.25fr)", t: "Its last 12 moves" }),
-    { k: "b", t: "Beat implied", said: "Past reports that moved more than was implied", min: 66, p: 1, by: (r) => (beat(r) === null ? null : r.hist.beat), f: (n, r) => { put(n, beat(r) === null ? null : beat(r) + " of " + r.hist.n); why(n, beat(r) === null ? few() : null); } },
+    { k: "b", t: "Beat implied", said: "Past reports that moved more than was implied", min: 66, p: 1, by: (r) => (beat(r) === null ? null : r.hist.beat), f: (n, r) => { put(n, beat(r) === null ? null : beat(r) + " of " + r.hist.n); why(n, beat(r) === null ? few() : beatSaid(r)); } },
     forest({ min: 110, p: 2 }),
     { k: "a", t: "Of implied", said: "Past moves over what was implied, averaged", min: 52, by: mean, first: "asc", f: (n, r) => { put(n, mean(r) === null ? null : ofIt(mean(r))); why(n, mean(r) === null ? few() : null); } },
     { k: "m", t: "Median", said: "The median past report move", min: 46, p: 3, by: (r) => r.past, f: (n, r) => put(n, r.past === null ? null : K.both(r.past, 1)) },
@@ -118,7 +119,7 @@
     return [
       { k: "Priced", v: r.priced === null ? null : K.both(r.priced, 1), why: r.priced === null ? "No surface of its own tonight" : r.from === "own" ? "One standard deviation, from its own surface" : "The feed's expected move" },
       { k: "Median past move", v: r.past === null ? null : K.both(r.past, 1), why: r.past === null ? few() : null },
-      { k: "Beat implied", v: beat(r) === null ? null : beat(r) + " of " + r.hist.n, why: beat(r) === null ? few() : null },
+      { k: "Beat implied", v: beat(r) === null ? null : beat(r) + " of " + r.hist.n, why: beat(r) === null ? few() : beatSaid(r) },
       { k: "Of implied", v: mean(r) === null ? null : ofIt(mean(r)), why: mean(r) === null ? few() : "95% interval " + F.px(Math.exp(r.hist.lo), 2) + " to " + F.px(Math.exp(r.hist.hi), 2) },
       { k: "Now inside", v: r.inside === null ? null : r.inside + " of " + r.moves.length, why: r.inside === null ? "Needs a priced move and " + K.ENOUGH + " past ones" : "Past moves inside the move priced now" },
       { k: "Moved with EPS", v: u && u.n ? u.with + " of " + u.n : null, why: "Reports whose move had the sign of the EPS surprise" },
@@ -170,7 +171,7 @@
       const all = B.more("All", () => B.sheet("Reports", "through " + F.day(S.events.through), (body) => T.table(body, { label: "Reports", key: (r) => r.key, scroll: true, sorts: true, cols: reportCols, said: reportSaid, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), fit: () => axis(body) }).set(S.model.reports)), "Every report");
       const axis = (at) => headScale(at, "q", scale.key, (svg, w) => { const X = scale.x(w); let end = -9; for (const q of scale.at) { const x = X(q), half = String(q).length * 2.9; if (q !== 1 && (x - half < end || Math.abs(x - X(1)) < half + 10)) continue; end = x + half + 5; s("text", { class: q === 1 ? "lx-tx-1" : "lx-tx-3", x: f1(clamp(x, half, w - half)), y: 11, "text-anchor": "middle", text: String(q) + (q === 1 ? "\u00d7" : "") }, svg); } });
       reports = T.table(host, {
-        label: "Reports", key: (r) => r.key, sorts: true, get scroll() { return B.flow(); }, get most() { return B.few(); }, fill: [24, 34], cols: reportCols, said: reportSaid, on: (r) => !B.flow() && r.t === S.one,
+        label: "Reports", key: (r) => r.key, sorts: true, get scroll() { return B.flow(); }, get most() { return B.few(); }, get fill() { return B.flow() ? null : [24, 34]; }, cols: reportCols, said: reportSaid, on: (r) => !B.flow() && r.t === S.one,
         href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t),
         pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return false; if (B.flow()) openOne(r); else { S.own = true; S.one = r.t; K.tabs.set("t", r.t); reports.paint(); paintOne(); U.announce(reportSaid(r)); } return true; },
         fit: (shown, n) => { B.hang($("evRep"), all); all.hidden = shown >= n && B.flow(); all.textContent = shown < n ? "+" + (n - shown) + " more" : "All"; axis(host); },
@@ -303,7 +304,7 @@
     for (const [t, v, sig] of (E.recent && E.recent.rows) || []) add({ t, v, sig, ago: 0, day });
     for (const [t, ago] of (E.recent && E.recent.laterRows) || []) add({ t, ago, day: dayOf(ago) });
     if (!list.length) { after = null; host.replaceChildren(); B.absent(host, "No screened name reported in the last five sessions."); return; }
-    if (!after) after = B.whole("evJst", "After the report", () => $("evJstM").textContent, (at, fit) => T.table(at, { label: "After the report", key: (r) => r.t, sorts: true, get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few() : undefined; }, fill: fit ? [24, B.WIDE.matches ? 64 : 46] : null, cols: afterCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), said: (r) => r.t + ", reacted " + (r.day ? F.day(r.day) : r.ago + " sessions ago"), fit }), () => shownAfter);
+    if (!after) after = B.whole("evJst", "After the report", () => $("evJstM").textContent, (at, fit) => T.table(at, { label: "After the report", key: (r) => r.t, sorts: true, get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few() : undefined; }, get fill() { return fit && !B.flow() ? [24, B.WIDE.matches ? 64 : 46] : null; }, cols: afterCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), said: (r) => r.t + ", reacted " + (r.day ? F.day(r.day) : r.ago + " sessions ago"), fit }), () => shownAfter);
     const show = () => {
       const has = closes === null ? list : list.filter((r) => known(moveOf(r))), left = list.length - has.length;
       shownAfter = has;
@@ -375,7 +376,7 @@
       host.classList.toggle("is-split", split > 0);
       pane.evT = [];
       const next = () => { const [a, b] = pane.evT; if (b) b.set(onwards(pane.evRows, a.shown)); };
-      for (let i = 0; i < (split || 1); i++) { const at = split ? h("div", { class: "bx-b" }) : host; if (split) host.append(at); pane.evT.push(T.table(at, { ...o, label, fill: o.brief || split ? null : [24, wide ? 40 : 32], get scroll() { return !!o.brief || B.flow(); }, fit: split && !i ? next : count })); }
+      for (let i = 0; i < (split || 1); i++) { const at = split ? h("div", { class: "bx-b" }) : host; if (split) host.append(at); pane.evT.push(T.table(at, { ...o, label, get fill() { return o.brief || split || B.flow() ? null : [24, wide ? 40 : 32]; }, get scroll() { return !!o.brief || B.flow(); }, fit: split && !i ? next : count })); }
     }
     pane.evT[0].set(cap ? rows.slice(0, cap) : rows);
   }

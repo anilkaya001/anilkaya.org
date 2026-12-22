@@ -126,6 +126,8 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   await o.close();
 }
 
+if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 900] }); eq(await layoutFaults(o.page, { scrolls: true }), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
+
 async function choosing(o) {
   const bad = new Bad(), { page } = o, to = RANK[2].t;
   await page.click(`#plTrB .lx-tr:has(.lx-tk:text-is("${to}")) .lx-go`);
