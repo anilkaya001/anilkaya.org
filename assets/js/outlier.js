@@ -105,7 +105,7 @@
   else { go.href = "/"; go.textContent = "Go home"; other.href = "/lab/"; other.textContent = "Open the Lab"; }
   root.dataset.set = "1";
 
-  const hand = you.querySelector("button");
+  const hand = you.querySelector("button"), pull = (v) => { for (const e of [fall, you]) e.style.setProperty("--pull", v); };
   let from = null;
   hand.addEventListener("pointerdown", (e) => {
     if (e.button) return;
@@ -116,18 +116,18 @@
   hand.addEventListener("pointermove", (e) => {
     if (!from) return;
     from.v = Math.max(-0.12, Math.min(1, (e.clientY - from.y) / Math.max(1, from.h)));
-    sky.style.setProperty("--pull", from.v.toFixed(4));
+    pull(from.v.toFixed(4));
   });
   const drop = () => {
     if (!from) return;
     const there = from.v >= OPEN;
     from = null;
-    if (there) { sky.style.setProperty("--pull", 1); location.assign(page.href); return; }
+    if (there) { pull(1); location.assign(page.href); return; }
     root.dataset.free = "1";
-    sky.style.setProperty("--pull", 0);
+    pull(0);
   };
   hand.addEventListener("touchmove", (e) => { if (from) e.preventDefault(); }, { passive: false });
   hand.addEventListener("pointerup", drop);
   hand.addEventListener("pointercancel", drop);
-  addEventListener("pageshow", (e) => { if (e.persisted) sky.style.setProperty("--pull", 0); });
+  addEventListener("pageshow", (e) => { if (e.persisted) pull(0); });
 })();
