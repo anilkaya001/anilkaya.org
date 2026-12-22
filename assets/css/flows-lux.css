@@ -653,7 +653,7 @@
 @keyframes lx-dim { from { opacity: 0; } }
 @media (forced-colors: active) {
   .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x)::before { forced-color-adjust: none; background: ButtonText; }
-  .flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 1px solid CanvasText; }
+  .flows-body[data-lux="1"][data-flows-page] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 1px solid CanvasText; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }

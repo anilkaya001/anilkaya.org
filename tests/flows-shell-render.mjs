@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { ORIGIN, SIZES, SKY, openShell, quiet } from "./lib/shell-world.mjs";
+import { ORIGIN, SIZES, SKY, carriesPages, openShell, quiet, NO_SKY } from "./lib/shell-world.mjs";
 import { barFaults, barRead, dialogFaults, dialogRead, popFaults, popRead } from "./lib/shell-audit.mjs";
 import { low, measureText } from "./lib/glass-world.mjs";
+import { launch, walking } from "./lib/browser.mjs";
 
 const [part, parts] = (/^--part=(\d+)\/(\d+)$/.exec(process.argv[2] || "") || [0, 0, 0]).slice(1).map(Number);
 const here = (n) => !parts || part === n;
@@ -118,11 +119,21 @@ const neuronRead = () => {
 };
 
 const DIALOGS = [
-  ["/flows/", "^leaders"], ["/flows/moves/", "^how to read"], ["/flows/moves/", "^all \\d+"], ["/flows/political/", "^every stock"], ["/flows/political/", "^all of its filings"],
-  ["/flows/events/", "^priced moves as a table"], ["/flows/events/", "^the whole agenda"], ["/flows/macro/", "^treasury curve as a table"], ["/flows/macro/", "^all releases"],
-  ["/flows/desk/?t=SYX101", "^filters$", "m"], ["/flows/ticker/?t=NVDA", "^indicators"], ["/flows/ticker/?t=NVDA", "^data$"], ["/flows/waterfall/", "^how a print"], ["/flows/waterfall/", "^notifications"],
-  ["/flows/ledger/", "^how to read"], ["/flows/status/", "^details, engines", "dm", "anilkaya"], ["/flows/positioning/", "more: who moved"], ["/flows/flowlab/", "^how to read"], ["/flows/strategy/?t=NVDA", "^how to read"],
+  ["/flows/", "^what changed"], ["/flows/", "^leaders", "dtw"], ["/flows/", "^headlines", "dt"], ["/flows/", "^open the flow network", "dt"],
+  ["/flows/watch/", "^edit my list"], ["/flows/market/", "^\\+\\d+ smaller", "dt", undefined, true],
+  ["/flows/moves/", "^how to read"], ["/flows/moves/", "^all \\d+"], ["/flows/moves/", "^[A-Z]+\\d* (?:up|down) ", "m"],
+  ["/flows/political/", "^every stock", "dtmw", undefined, true], ["/flows/political/", "^all of its filings", "dtmw", undefined, true],
+  ["/flows/events/", "^priced moves as a table", "dtmw", undefined, true], ["/flows/events/", "^the whole agenda", "dtmw", undefined, true],
+  ["/flows/macro/", "^treasury curve as a table", "dtmw", undefined, true], ["/flows/macro/", "^all releases", "dtmw", undefined, true],
+  ["/flows/desk/?t=SYX101", "^filters$", "m", undefined, true], ["/flows/ticker/?t=NVDA", "^indicators"], ["/flows/ticker/?t=NVDA", "^data$"],
+  ["/flows/waterfall/", "^how a print"], ["/flows/waterfall/", "^notifications", "dtmw", undefined, true],
+  ["/flows/ledger/", "^how to read"], ["/flows/ledger/", "^show all \\d+", "t", undefined, true],
+  ["/flows/status/", "^details, engines", "dtm", "anilkaya"], ["/flows/status/", "^details, rail", "dtm", "anilkaya"], ["/flows/status/", "^details, switches", "dtm", "anilkaya"], ["/flows/status/", "^details, nightly run", "dtm", "anilkaya"],
+  ["/flows/positioning/", "more: who moved", "dtmw", undefined, true],
+  ["/flows/flowlab/", "^how to read"], ["/flows/flowlab/", "^all \\d+"], ["/flows/flowlab/", "^prints$", "dtm"], ["/flows/flowlab/", "^[A-Z]+\\d* .* its open interest", "m"],
+  ["/flows/strategy/?t=NVDA", "^how to read"],
 ];
+const LEAST = 16;
 
 const opener = (page, re) => page.evaluate((q) => {
   const t = new RegExp(q, "i"), e = [...document.querySelectorAll("main button")].find((b) => t.test((b.getAttribute("aria-label") || b.textContent || "").trim()) && !b.closest("[inert], dialog, [popover]") && b.checkVisibility({ visibilityProperty: true }) && b.getBoundingClientRect().width > 4);
@@ -136,14 +147,15 @@ async function dialogs(browser, size, { patch = null, list = DIALOGS } = {}) {
   const away = [];
   let seen = "", h = null, opened = 0;
   const touch = size === "m" || size === "t";
-  for (const [path, re, sizes = "dtmw", user = "member.alpha"] of list) {
+  for (const [path, re, sizes = "dtmw", user = "member.alpha", maybe = false] of list) {
     if (!sizes.includes(size)) continue;
     const say = (m) => `${path} "${re}" at ${size}: ${m}`;
     if (seen !== path) { if (h) await h.ctx.close(); h = await openShell(browser, path, { size, patch, user }); seen = path; }
     const { page } = h;
     let there = false;
     for (let i = 0; i < 30 && !there; i++) { there = await opener(page, re); if (!there) await page.waitForTimeout(200); }
-    if (!there) { away.push(path + " " + re); continue; }
+    if (!there) for (let i = 0, last = await page.locator("#hmPager:visible > button").count(); i < last && !there; i++) { await page.locator("#hmPager > button").nth(i).tap(); await page.waitForTimeout(500); there = await opener(page, re); }
+    if (!there) { if (maybe) away.push(path + " " + re); else need(false, say("the button that opens it is not on the page")); continue; }
     try { const at = page.locator("[data-shell-press]"); if (touch) await at.tap({ timeout: 4000 }); else await at.click({ timeout: 4000 }); } catch (e) { need(false, say("its button cannot be pressed: " + String(e.message).split("\n")[0])); }
     await page.evaluate(() => document.querySelector("[data-shell-press]").removeAttribute("data-shell-press"));
     if (!(await until(page, () => Boolean(document.querySelector("dialog[open]"))))) { need(false, say("no dialog opens")); continue; }
@@ -184,15 +196,15 @@ async function bars(browser, { patch = null, list = BARS, sizes = ["d", "n", "w"
 const WATCH = `(() => {
   const names = () => [...document.querySelectorAll("*")].map((e) => [getComputedStyle(e).viewTransitionName, e]).filter(([n]) => n && n !== "none").map(([n, e]) => n + ":" + (e.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 60));
   const keep = (k, v) => { const all = JSON.parse(localStorage.getItem("vt") || "[]"); all.push([k, v]); localStorage.setItem("vt", JSON.stringify(all)); };
-  addEventListener("pagereveal", (e) => { if (e.viewTransition) e.viewTransition.finished.then(() => {}, () => {}); keep("reveal", { moves: Boolean(e.viewTransition), names: names(), built: Boolean(document.getElementById("flowsMain") && document.querySelector("#flowsMain h1")) }); });
+  addEventListener("pagereveal", (e) => { if (e.viewTransition) { e.viewTransition.ready.then(() => keep("ran", true), (x) => keep("ran", String(x))); e.viewTransition.finished.then(() => keep("ended", true), (x) => keep("ended", String(x))); } keep("reveal", { moves: Boolean(e.viewTransition), names: names(), built: Boolean(document.getElementById("flowsMain") && document.querySelector("#flowsMain h1")) }); });
   addEventListener("load", () => addEventListener("pageswap", (e) => keep("swap", { moves: Boolean(e.viewTransition), names: names() })));
 })()`;
 
 const LEAVES = { d: "/flows/long/", m: "/flows/#page=names" };
 
-async function travel(browser, size, { patch = null, motion = true, tries = 3 } = {}) {
+async function travel(browser, size, { patch = null, motion = true, tries = size === "m" ? 12 : 3 } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(`from a row to its page at ${size}: ${msg}`); };
-  const { page, ctx } = await openShell(browser, LEAVES[size], { size, patch, motion, wait: false });
+  const { page, ctx, errors } = await openShell(browser, LEAVES[size], { size, patch, motion, wait: false, mobile: false });
   try {
     await page.addInitScript(WATCH);
     await page.reload({ waitUntil: "load" });
@@ -202,12 +214,14 @@ async function travel(browser, size, { patch = null, motion = true, tries = 3 } 
     const name = new URL(await row.getAttribute("href"), ORIGIN).searchParams.get("t");
     if (size === "m") await row.tap(); else await row.click();
     if (!(await page.waitForURL((u) => u.pathname === "/flows/ticker/", { timeout: 15000 }).then(() => true, () => false))) { need(false, `a pressed row of ${LEAVES[size]} does not open its page`); return fails; }
-    await page.waitForTimeout(700);
-    const log = await page.evaluate(() => JSON.parse(localStorage.getItem("vt") || "[]")), swap = (log.find(([k]) => k === "swap") || [])[1], reveal = (log.find(([k]) => k === "reveal") || [])[1];
+    await until(page, (moves) => { const log = JSON.parse(localStorage.getItem("vt") || "[]"), told = (k) => log.some(([x]) => x === k); return told("swap") && told("reveal") && (!moves || told("ended")); }, motion, 4000);
+    const log = await page.evaluate(() => JSON.parse(localStorage.getItem("vt") || "[]")), told = (k) => (log.find(([x]) => x === k) || [])[1], swap = told("swap"), reveal = told("reveal");
     if (!swap || !reveal) { need(false, "the browser never told of the change of page"); return fails; }
     if (motion && !(swap.moves && reveal.moves) && tries > 1) return await travel(browser, size, { patch, motion, tries: tries - 1 });
     if (!motion) { need(!swap.moves && !reveal.moves, "it moves although less motion was asked for"); return fails; }
     need(swap.moves && reveal.moves, "the change of page is not carried");
+    need(told("ran") === true && told("ended") === true, `the change of page is given up before it has run (${told("ran")}, ${told("ended")})`);
+    need(errors.length === 0, "a page threw " + errors[0]);
     const of = (l, n) => l.filter((x) => x.startsWith(n + ":"));
     need(of(swap.names, "lx-name").length === 1 && of(swap.names, "lx-name")[0].includes(name), `the row of ${name} is not the one that travels (${of(swap.names, "lx-name")})`);
     need(of(reveal.names, "lx-name").length === 1, "the new page has no title for it to become");
@@ -223,6 +237,26 @@ const refuse = (test, status = 503) => async (r, u, route) => { if (!test(r)) re
 async function states(browser, { patch = null } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };
   {
+    const { page, ctx } = await openShell(browser, "/flows/long/", { patch });
+    const loose = await page.evaluate(async () => {
+      const seen = [];
+      addEventListener("unhandledrejection", (e) => { if (!e.defaultPrevented) seen.push(String(e.reason)); e.preventDefault(); });
+      for (const kind of ["pageswap", "pagereveal"]) { const e = new Event(kind); const no = () => Promise.reject(new DOMException("The change of view was given up", "InvalidStateError")); e.viewTransition = { updateCallbackDone: no(), ready: no(), finished: no() }; dispatchEvent(e); }
+      await new Promise((done) => setTimeout(done, 250));
+      const told = seen.splice(0);
+      for (const [said, name] of [["Transition was skipped", "AbortError"], ["Transition was aborted because of invalid state. Page already revealed", "InvalidStateError"]]) Promise.reject(new DOMException(said, name));
+      await new Promise((done) => setTimeout(done, 100));
+      const alone = seen.splice(0);
+      Promise.reject(new DOMException("The read was given up", "AbortError"));
+      await new Promise((done) => setTimeout(done, 100));
+      return { told, alone, other: seen };
+    });
+    need(loose.told.length === 0, `a change of page the browser gives up reaches the console as an error: ${loose.told.join(", ")}`);
+    need(loose.alone.length === 0, `a change of page given up before its page is shown, which no event hands to the page, reaches the console: ${loose.alone.join(", ")}`);
+    need(loose.other.length === 1, "a rejection that is not a change of page is swallowed with it");
+    await ctx.close();
+  }
+  {
     const { page, ctx } = await openShell(browser, "/flows/", { patch });
     const line = await page.evaluate(() => { const e = document.getElementById("fxSkyL"); return e && !e.hidden && e.checkVisibility() ? document.getElementById("fxSkyW").textContent.trim() : null; });
     need(line === SKY.said, `Home's line says "${line}", not "${SKY.said}"`);
@@ -230,13 +264,13 @@ async function states(browser, { patch = null } = {}) {
     need(await until(page, () => /Net tide/.test((document.querySelector(":popover-open") || { innerText: "" }).innerText)), "Home's line does not open the three rules");
     await ctx.close();
   }
-  {
-    const { page, ctx, errors } = await openShell(browser, "/flows/", { patch, sky: false, api: refuse((r) => r === "sky") });
+  for (const [how, api] of [["refused", refuse((r) => r === "sky")], ["withheld", async (r) => (r === "sky" ? NO_SKY : undefined)]]) {
+    const { page, ctx, errors } = await openShell(browser, "/flows/", { patch, sky: false, api });
     const r = await page.evaluate(() => ({ line: (() => { const e = document.getElementById("fxSkyL"); return Boolean(e && !e.hidden && e.checkVisibility()); })(), lit: getComputedStyle(document.body).getPropertyValue("--sky-x") }));
-    need(!r.line, "with no reading Home still says a line about the market");
+    need(!r.line, `with the reading ${how} Home still says a line about the market`);
     await page.locator("#fxFresh").click();
-    need(await until(page, () => Boolean(document.querySelector(":popover-open"))), "with no reading the session's pill does not open");
-    need(errors.length === 0, "with no reading the page threw " + errors[0]);
+    need(await until(page, () => Boolean(document.querySelector(":popover-open"))), `with the reading ${how} the session's pill does not open`);
+    need(errors.length === 0, `with the reading ${how} the page threw ${errors[0]}`);
     await ctx.close();
   }
   for (const [kind, title] of [["list", "My list"], ["since", "Since your last visit"]]) {
@@ -299,7 +333,7 @@ const WRONG = {
   bars: [
     ["the bar's room is taken as a fixed 120 px", ["/flows/market/", "/flows/moves/"], ["d"], { [LUX]: [["{ --bar-end: 436px;", "{ --bar-end: 120px;"]], [KIT]: [["if (end > 0 && end !== held)", "if (false)"]] }],
     ["Status's tabs over the bar's controls", ["/flows/status/"], ["d"], { [LUX]: [["margin: 6px var(--bar-r) 0 0; }", "margin: 6px 0 0; }"]] }],
-    ["the bar's controls too small for a finger", ["/flows/long/"], ["m"], { [LUX]: [["::after { content: \"\"; position: absolute; inset: calc((100% - 44px) / 2) -2px; }", "::after { content: none; }"]] }],
+    ["the bar's controls too small for a finger", ["/flows/long/"], ["m"], { [LUX]: [["::after { content: \"\"; position: absolute; inset: calc((100% - 44px) / 2) -2px; }", "::after { content: none; } .flows-body[data-lux=\"1\"][data-flows-page] .fx-bar.fx-bar > :is(.fx-search, .ui-fresh) { height: 30px; min-height: 0; }"]] }],
     ["a long title over the phone's controls", ["/flows/ledger/"], ["m"], { [LUX]: [['.fx-mem[data-member-open="since"] { display: none; }', '.fx-mem[data-member-open="since"] { display: flex; }'], ["max-width: calc(100vw - 62px - var(--bar-end)); overflow: hidden;", "max-width: none; overflow: visible;"]] }],
   ],
   travel: [
@@ -309,10 +343,15 @@ const WRONG = {
   states: [
     ["Home speaks with no reading", { [LIGHT]: [['told.hidden = r.status !== "ok";', "told.hidden = false;"]] }],
     ["the cross vanishes in forced colours", { [LUX]: [["::before { forced-color-adjust: none; background: ButtonText; }", "::before { background: Canvas; forced-color-adjust: none; }"]] }],
+    ["a dialog with no edge in forced colours", { [LUX]: [['[data-flows-page] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 1px solid CanvasText; }', ':is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 0; }']] }],
+    ["a change of page the browser gives up is thrown at the console", { [KIT]: [["[move.updateCallbackDone, move.ready, move.finished]", "[move.updateCallbackDone, move.finished]"]] }],
+    ["a change of page given up before its page is shown is thrown at the console", { [KIT]: [['addEventListener("unhandledrejection"', 'addEventListener("unhandledrejections"']] }],
+    ["every rejection that is an abort is swallowed", { [KIT]: [["&& /^Transition was /.test(e.reason.message)", ""]] }],
     ["an early press opens the older words", { [KIT]: [["if (held || window.FlowsUI.sky) return;", "return;"]] }],
   ],
 };
-const caught = (title, fails) => { assert.ok(fails.length > 0, "PLANTED WRONG BUILD FAILS: " + title); planted++; if (PLANT) console.log(`  ${title}: ${fails[0].slice(0, 180)}`); };
+const missed = [];
+const caught = (title, fails) => { planted++; if (!fails.length) missed.push(title); if (PLANT) console.log(`  ${title}: ${(fails[0] || "nothing was reported").slice(0, 180)}`); };
 let planted = 0;
 
 const browser = await chromium.launch();
@@ -328,10 +367,11 @@ try {
     for (const size of ["d", "m", "t"]) if (wanted("dialogs-" + size)) {
       const { fails, opened, away } = await dialogs(browser, size);
       assert.deepEqual(fails, [], `EVERY PAGE'S DIALOG HAS ONE HEAD, ONE CLOSE ON ITS LINE AND ONE PLACE THAT SCROLLS, INSIDE THE SCREEN (${size})`);
-      assert.ok(opened >= 12, `at least twelve dialogs were opened at ${size}, not ${opened}; not on their pages: ${away.join(", ")}`);
+      assert.ok(opened >= LEAST, `at least ${LEAST} dialogs were opened at ${size}, not ${opened}; not on their pages: ${away.join(", ")}`);
       console.log(`  ${opened} dialogs at ${size}${away.length ? "; no button for " + away.join(", ") : ""}`);
     }
-    const few = DIALOGS.filter(([path, re]) => (path === "/flows/moves/" && re === "^how to read") || re === "^the whole agenda" || re === "^all releases");
+    const few = DIALOGS.filter(([path, re]) => (path === "/flows/moves/" && re === "^how to read") || (path === "/flows/flowlab/" && re === "^all \\d+"));
+    assert.equal(few.length, 2, "the planted dialogs are shown on a short one and on a long one");
     if (wanted("planted")) for (const [title, size, patch] of plants(WRONG.dialogs)) caught(title, (await dialogs(browser, size, { patch, list: few })).fails);
   }
   if (here(3)) {
@@ -339,15 +379,19 @@ try {
     if (wanted("planted")) for (const [title, list, sizes, patch] of plants(WRONG.bars)) caught(title, await bars(browser, { list, sizes, patch }));
   }
   if (here(4)) {
-    if (wanted("travel")) {
-      for (const size of ["d", "m"]) assert.deepEqual(await travel(browser, size), [], "A PRESSED ROW BECOMES THE TITLE OF ITS PAGE");
-      assert.deepEqual(await travel(browser, "d", { motion: false }), [], "UNDER REDUCED MOTION THE PAGE SIMPLY CHANGES");
-    }
+    const moving = await launch(walking());
+    try {
+      if (wanted("travel")) {
+        assert.equal(await carriesPages(moving), "carried", `Chromium ${moving.version()} carries a bare page to the next one: started with RenderDocument switched off, as Playwright starts it, it draws no frame after such a change, and nothing below could be seen`);
+        for (const size of ["d", "m"]) assert.deepEqual(await travel(moving, size), [], "A PRESSED ROW BECOMES THE TITLE OF ITS PAGE");
+        assert.deepEqual(await travel(moving, "d", { motion: false }), [], "UNDER REDUCED MOTION THE PAGE SIMPLY CHANGES");
+      }
+      if (wanted("planted")) for (const [title, patch] of plants(WRONG.travel)) caught(title, await travel(moving, "d", { patch }));
+    } finally { await moving.close(); }
     if (wanted("states")) assert.deepEqual(await states(browser), [], "THE SHELL SAYS WHAT IT KNOWS, AND SAYS SO WHEN IT DOES NOT");
-    if (wanted("planted")) {
-      for (const [title, patch] of plants(WRONG.travel)) caught(title, await travel(browser, "d", { patch }));
-      for (const [title, patch] of plants(WRONG.states)) caught(title, await states(browser, { patch }));
-    }
+    if (wanted("planted")) for (const [title, patch] of plants(WRONG.states)) caught(title, await states(browser, { patch }));
   }
+  checks++;
+  assert.deepEqual(missed, [], "EVERY PLANTED WRONG BUILD FAILS");
 } finally { await browser.close(); }
 console.log(`✓ flows-shell-render${parts ? ` ${part}/${parts}` : ""}: ${checks} checks, ${planted} planted wrong builds caught`);

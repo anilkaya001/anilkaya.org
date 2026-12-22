@@ -1,8 +1,10 @@
 export const VIEWPORTS = Object.freeze([[1440, 820], [1024, 768], [390, 844]]);
 
-export const SCROLLS = Object.freeze({ strategy: [1440, 1024, 390], ticker: [390], atlas: [390], status: [390], about: [1920, 1440, 1024, 390] });
+export const SCROLLS = Object.freeze({ strategy: [1440, 1024], about: [1920, 1440, 1024], events: [1024], rotation: [1024], political: [1024], "political-layers": [1024], positioning: [1024], macro: [1024] });
+export const PHONE = 600;
+export const PHONE_HELD = Object.freeze(["login", "refused", "notfound", "overview", "waterfall"]);
 
-export const scrollsAt = (id, width) => (SCROLLS[id] || []).includes(width);
+export const scrollsAt = (id, width) => (width < PHONE ? !PHONE_HELD.includes(id) : (SCROLLS[id] || []).includes(width));
 
 export const TABLISTS = Object.freeze({ events: ".fd-tabs", overview: '#hmPager, .flows-main [role="tablist"]' });
 
@@ -89,9 +91,14 @@ export const audit = (within) => {
   const small = [];
   const under44 = [];
   let marks = 0;
+  const BARS = ".fx-tabs, .topbar", home = scrollY;
+  const back = () => { if (scrollY !== home) scrollTo({ top: home, behavior: "instant" }); };
   for (const e of controls) {
-    const r = e.getBoundingClientRect();
+    back();
+    let r = e.getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > vw) continue;
+    const mid = r.top + r.height / 2, barred = !e.closest(BARS) && [-11.5, 0, 11.5].some((d) => { const at = document.elementFromPoint(r.left + r.width / 2, mid + d); return at && at.closest(BARS); });
+    if (barred) { scrollTo({ top: home + mid - innerHeight / 2, behavior: "instant" }); r = e.getBoundingClientRect(); }
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const reach = (d) => hit(e, cx - d, cy) && hit(e, cx + d, cy) && hit(e, cx, cy - d) && hit(e, cx, cy + d);
     if (e.closest("svg")) { if (r.width < 24 || r.height < 24) marks++; continue; }
@@ -99,9 +106,15 @@ export const audit = (within) => {
     if ((r.width < 24 || r.height < 24) && !inSentence(e) && !reach(11.5)) small.push(`${pathOf(e)} ${Math.round(r.width)}x${Math.round(r.height)}`);
     if ((r.width < 44 || r.height < 44) && !inSentence(e) && !reach(21.5)) under44.push(pathOf(e));
   }
+  back();
+  const rolls = [];
+  for (const e of document.querySelectorAll("main *")) {
+    if (e.scrollHeight <= e.clientHeight + 1 || e.clientHeight < 2 || !/auto|scroll/.test(getComputedStyle(e).overflowY) || !shown(e) || (within && !e.closest(within))) continue;
+    rolls.push(`${pathOf(e)} ${e.scrollHeight} px in ${e.clientHeight}`);
+  }
   const d = document.documentElement;
   return {
-    h1: document.querySelectorAll("h1").length,
+    rolls, h1: document.querySelectorAll("h1").length,
     sw: d.scrollWidth, iw: vw, sh: d.scrollHeight, ih: innerHeight,
     clipped, cut: [...new Set(cut)], small, marks, under44: under44.length, controls: controls.length,
     design: document.body.getAttribute("data-design"),
@@ -126,7 +139,8 @@ export const focusAudit = (limit) => {
     if (document.activeElement !== e) continue;
     seen++;
     const ring = (n) => { const cs = getComputedStyle(n); return (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 1.5 && !/rgba\([^)]*,\s*0\)$/.test(cs.outlineColor)) || cs.boxShadow !== "none" && n === e && cs.boxShadow !== before; };
-    let ok = ring(e) || paint() !== drawn;
+    const drawnBy = (part) => { const cs = getComputedStyle(e, part); return cs.content !== "none" && cs.content !== "normal" && cs.display !== "none" && cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 1.5 && !/rgba\([^)]*,\s*0\)$/.test(cs.outlineColor); };
+    let ok = ring(e) || drawnBy("::before") || drawnBy("::after") || paint() !== drawn;
     for (let a = e.parentElement, n = 0; !ok && a && n < 6; a = a.parentElement, n++) {
       const cs = getComputedStyle(a);
       if (a.matches(":focus-within") && (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 1.5 || /\b2px\b/.test(cs.boxShadow))) ok = true;

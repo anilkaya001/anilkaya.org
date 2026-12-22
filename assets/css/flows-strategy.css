@@ -47,9 +47,9 @@
 .sg-scene .po-odds.is-down { --tone: var(--down); }
 .sg-scene .po-be { paint-order: stroke; stroke: var(--lx-void); stroke-width: 3px; stroke-linejoin: round; }
 .sg-rail { position: absolute; inset: 0 0 auto; z-index: 2; height: 0; }
-.sg .sg-handle { position: absolute; top: calc(var(--lane, 0) * 28px); left: var(--x, 0); height: 24px; padding: 0 8px; border: 0; border-radius: 7.8px; corner-shape: superellipse(1.6); background: var(--fill-2); color: var(--label-1); font: 500 11px / 1 var(--font-text); white-space: nowrap; transform: translateX(-50%); cursor: ew-resize; touch-action: none; }
+.sg .sg-handle { position: absolute; top: calc(var(--lane, 0) * 28px); left: var(--x, 0); height: 24px; padding: 0 8px; border: 0; border-radius: 7.8px; corner-shape: superellipse(1.6); background: linear-gradient(var(--h, var(--fill-2)) 0 0), var(--lx-pane-2, var(--surface-2)); color: var(--label-1); font: 500 11px / 1 var(--font-text); white-space: nowrap; transform: translateX(-50%); cursor: ew-resize; touch-action: none; }
 .sg .sg-handle::after { content: ""; position: absolute; inset: -10px -2px; }
-.sg .sg-handle:hover, .sg .sg-handle.is-drag { background: var(--fill-1); }
+.sg .sg-handle:hover, .sg .sg-handle.is-drag { --h: var(--fill-1); }
 .sg .sg-handle:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
 .sg-list { flex: 1; min-height: 0; margin-top: 4px; padding: 0 8px; }
 .sg-exp { display: flex; flex: none; gap: 2px; margin: 4px -14px 0; padding: 0 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-mask: linear-gradient(90deg, transparent, var(--lx-opaque) 14px calc(100% - 28px), transparent); mask: linear-gradient(90deg, transparent, var(--lx-opaque) 14px calc(100% - 28px), transparent); }

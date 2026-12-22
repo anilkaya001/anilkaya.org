@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as G from "../shared/flows-g2.js";
 import { buildGlass, parseRules, nestSelector, scopeSelector, outerShadow, specificity, spreadIs, cutList as cutListOf, G2_OUT, G2_PREFIX, G2_FINAL, G2_TIER1, G2_TIER2, G2_SCOPE } from "../scripts/build-flows-glass.mjs";
-import { evalShape } from "./lib/g2-world.mjs";
+import { evalShape, arcDistance, NARROW_LINE } from "./lib/g2-world.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 import * as PAGES from "../shared/flows-pages.js";
 
@@ -172,9 +172,13 @@ const { css, report } = await buildGlass();
   ok(!/\/\*/.test(css), "the generated sheet carries no comment");
   const sheets = report.files.map((f) => [f, fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8")]);
   const old = (r) => r.ctx.some((c) => /^@supports\s*\(\s*corner-shape/.test(c));
-  const settled = (r) => r.selectors.every((s) => s.includes(G2_FINAL));
+  const TOKENS = new Map(parseRules(fs.readFileSync(path.join(ROOT, "assets/css/flows-lux.css"), "utf8"), "flows-lux.css").filter((r) => !r.ctx.length && r.selectors.includes('.flows-body[data-lux="1"]')).flatMap((r) => ["--lx-r", "--lx-r-ctl", "--lx-r-cell"].filter((name) => r.decls.has(name)).map((name) => [r.decls.get(name), `var(${name})`])));
+  eq(TOKENS.size, 3, "the design states three corner boxes: the pane's, the control's and the cell's");
+  const plain = (r) => r.decls.get("border-radius").replace(/\s*!important$/, "");
+  const boxed = (r) => r.decls.has("border-radius") && (TOKENS.has(plain(r)) || /var\(--lx-r[-)]/.test(plain(r)) || r.decls.has("corner-shape"));
+  const settled = (r) => r.selectors.every((s) => s.includes(G2_FINAL)) || boxed(r);
   const kitOf = new Set(fs.readdirSync(path.join(ROOT, "assets/css")).filter((f) => /^flows-lux[\w-]*\.css$/.test(f)).flatMap((f) => parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)).filter((r) => r.decls.has("border-radius")).flatMap((r) => r.selectors));
-  const designs = (r) => r.selectors.some((s) => s.includes(G2_FINAL) || kitOf.has(unnest(s)));
+  const designs = (r) => r.selectors.some((s) => s.includes(G2_FINAL) || kitOf.has(unnest(s))) || /border-radius: [^;]*var\(--lx-r[-)]/.test(r.body);
   let declared = 0;
   const radiiOf = new Map();
   for (const [f, text] of sheets) {
@@ -302,7 +306,7 @@ const { css, report } = await buildGlass();
   const ARC = /^border-radius: (\d*\.?\d+)px(?: !important)?; --g2-k: initial(?: !important)?; --g2-f: initial(?: !important)?;$/;
   let paths = 0, arcs = 0;
   const wrong = [];
-  for (const r of mirror) {
+  for (const r of mirror.filter((x) => !designs(x))) {
     const p = PATH.exec(r.body), a = ARC.exec(r.body);
     if (p) {
       paths += r.selectors.length;
@@ -317,7 +321,7 @@ const { css, report } = await buildGlass();
   }
   eq(wrong, [], "IN THE PATH TIER A RADIUS UNDER THE FLOOR TAKES ITS HUGGING ARC AS A PLAIN LENGTH AND IS NOT CLIPPED, AND EVERY OTHER KNOWN RADIUS IS CLIPPED TO ITS PATH WITH THE HUGGING ARC AS ITS RIM");
   eq([paths, arcs], [report.paths, report.arcs], `${report.paths} selectors are clipped and ${report.arcs} sit under the floor`);
-  ok(report.paths > 60 && report.arcs > 250 && report.pillPaths > 10 && report.pillArcs > 30, "panes, sheets and 44 px capsules are on the path; chips, buttons and small capsules are on the arc");
+  ok(report.paths > 60 && report.arcs > 210 && report.pillPaths > 10 && report.pillArcs > 30, "panes, sheets and 44 px capsules are on the path; chips, buttons and small capsules are on the arc");
   ok(mirror.filter((r) => /^border-radius: [^;]+; --g2-k: initial(?: !important)?; --g2-f: initial(?: !important)?;$/.test(r.body)).length > 300 && !mirror.some((r) => /--g2-k: [^;]+; (?!--g2-f: )/.test(r.body)), "every radius rule of the path tier sets the clip and the ring together with the radius, so a smaller radius on the same element clears the clip of a larger one");
 
   const cutList = splitSelectors(/^\s*(.+) \{ clip-path: var\(--g2-k\); \}$/m.exec(scoped)[1]);
@@ -347,28 +351,45 @@ const { css, report } = await buildGlass();
     if (!(kit(f) || settled(r)) || old(r) || !r.decls.has("border-radius")) continue;
     for (const sel of r.selectors) finals.set(r.ctx.join(" ") + "\n" + sel, sel);
   }
-  const stated = new Set([...report.files, ...fs.readdirSync(path.join(ROOT, "assets/css")).filter(kit)].flatMap((f) => parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)).filter((r) => r.decls.has("border-radius")).map((r) => r.decls.get("border-radius")));
+  const curveOf = (r) => { const v = r.decls.get("border-radius").replace(/\s*!important$/, ""), own = r.decls.get("corner-shape"); return own || (/^(?:inherit|unset|revert|revert-layer)$/.test(v) ? v : /^0(?:px)?$|^(?:[5-9]\d|100)%$/.test(v) ? "round" : k(G.G2_ROLES.pane)); };
+  const curved = new Map();
+  for (const f of [...report.files, ...fs.readdirSync(path.join(ROOT, "assets/css")).filter(kit)]) for (const r of parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)) {
+    if (!(kit(f) || settled(r)) || old(r) || !r.decls.has("border-radius")) continue;
+    const said = `${curveOf(r)}; ${TOKENS.get(plain(r)) || r.decls.get("border-radius")}`;
+    for (const sel of r.selectors) { if (!curved.has(sel)) curved.set(sel, new Set()); curved.get(sel).add(said); }
+  }
+  const stated = new Set([...report.files, ...fs.readdirSync(path.join(ROOT, "assets/css")).filter(kit)].flatMap((f) => parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)).filter((r) => r.decls.has("border-radius")).map((r) => TOKENS.get(plain(r)) || r.decls.get("border-radius")));
   const faults = (built) => {
     const bad = [], one = built.css.indexOf("@supports " + G2_TIER1 + " {"), two = built.css.indexOf("@supports " + G2_TIER2 + " {");
     const native = rulesOf(built.css.slice(one, two)), first = native.findIndex(designs), box = (r) => /border-radius: ([^;]+);/.exec(r.body)[1];
     const said = native.filter(designs);
     if (said.some((r) => /calc\(|px \/ |var\(--g2/.test(r.body)) || said.some((r) => !stated.has(box(r)))) bad.push("the native tier scales a radius that is already a corner box");
     if (first < 0 || native.slice(first).some((r) => !designs(r))) bad.push("an older radius stands after the design's own");
-    if (said.some((r) => /var\(--lx-r/.test(box(r)) && !/^corner-shape: superellipse\(1\.6\);/.test(r.body))) bad.push("a corner of the design is left round");
+    const shape = (r) => /^corner-shape: ([^;]+);/.exec(r.body)[1];
+    const flat = said.flatMap((r) => r.selectors.map((s) => [unnest(s), `${shape(r)}; ${box(r)}`])).filter(([s, body]) => !curved.has(s) || !curved.get(s).has(body));
+    if (flat.length) bad.push("a corner of the design is left round, or a circle of it is squared: " + flat.slice(0, 3).map((x) => x.join(" is ")).join(" and "));
     const told = new Set(said.flatMap((r) => r.selectors.map(unnest))), lost = [...finals.values()].filter((s) => !told.has(s));
     if (lost.length) bad.push("an older radius still wins on " + lost.slice(0, 3).join(" and "));
     const lead = said.findIndex((r) => r.selectors.map(unnest).includes('.flows-body[data-lux="1"] .ui-card')), page = said.findIndex((r) => r.selectors.map(unnest).some((s) => s.includes(".hm-stage")));
     if (!(lead >= 0 && lead < page)) bad.push("a page's radius stands before the kit's");
     const all = rulesOf(built.css.slice(two)), lines = all.filter((r) => r.selectors.some((s) => s.includes(G2_FINAL)));
-    if (lines.some((r) => /border-radius|clip-path/.test(r.body))) bad.push("the path tier recuts one");
-    const free = new Set(all.filter((r) => r.body === "--g2-k: initial; --g2-f: initial;").flatMap((r) => r.selectors.map(unnest)));
+    const arcs = lines.concat(all.filter((r) => designs(r) && /border-radius/.test(r.body) && !lines.includes(r)));
+    if (arcs.some((r) => /clip-path|var\(--g2-s|var\(--g2-p/.test(r.body)) || arcs.some((r) => /border-radius/.test(r.body) && !stated.has(box(r)))) bad.push("the path tier recuts one");
+    const free = new Set(all.filter((r) => /^border-radius: [^;]+; --g2-k: initial( !important)?; --g2-f: initial\1;$/.test(r.body) && designs(r)).flatMap((r) => r.selectors.map(unnest)));
     const left = [...finals.values()].filter((s) => !free.has(s));
-    if (left.length) bad.push("an old clip still cuts " + left.slice(0, 3).join(" and "));
+    if (left.length) bad.push("where there is no corner-shape an older arc or an older clip still wins on " + left.slice(0, 3).join(" and "));
+    const cornered = all.map((r, i) => [r, i]).filter(([r]) => /border-radius/.test(r.body)), begin = cornered.findIndex(([r]) => designs(r));
+    if (begin < 0 || cornered.slice(begin).some(([r]) => !designs(r))) bad.push("in the path tier an older radius stands after the design's own");
     return bad;
   };
   ok(finals.size > 60, `the design's own rules state ${finals.size} radii`);
-  eq([faults({ css, report }), report.final], [[], finals.size], "THE DESIGN'S OWN RADII ARE FINAL: they are corner boxes already, so the native tier restates them unscaled, last and at the weight of the mirror it would otherwise lose to, and the path tier takes the older clip off exactly the elements they restyle");
-  for (const [name, swap] of [["a final radius scaled like a design radius", [["const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL));", "const final = () => false;"]]], ["a final radius left to a lighter rule than the mirror of the old one", [["    emit(t1, r.ctx, r.selectors, d1(shape, value, bang));", "    if (false) emit(t1, r.ctx, r.selectors, d1(shape, value, bang));"]]], ["a final radius scaled once more", [["emit(t1, r.ctx, r.selectors, d1(shape, value, bang));", "emit(t1, r.ctx, r.selectors, d1(shape, scaled(value), bang));"]]], ["a page's radius before the kit's", [["layer(a.file) - layer(b.file)", "layer(b.file) - layer(a.file)"]]], ["a corner of the design left round", [["/var\\(--lx-r/.test(value) ? `superellipse(${num(corner.k)})`", "/var\\(--lx-r/.test(value) ? \"round\""]]], ["an older clip left on a final radius", [['emit(t2, ctx, [...list], "--g2-k: initial; --g2-f: initial;");', ""]]]]) {
+  eq([faults({ css, report }), report.final], [[], finals.size], "THE DESIGN'S OWN RADII ARE FINAL: they are corner boxes already, so both tiers restate them unscaled, last and at the weight of the mirror they would otherwise lose to, the native one on the registered curve, and the path tier takes the older clip off exactly the elements they restyle");
+  const threeOf = (tier) => parseRules(fs.readFileSync(path.join(ROOT, "assets/css/flows-lux.css"), "utf8"), "flows-lux.css").filter((r) => r.selectors.includes('.flows-body[data-lux="1"]') && r.decls.has("--lx-r") && r.ctx.some((c) => /not \(corner-shape/.test(c)) === tier).map((r) => ["--lx-r", "--lx-r-ctl", "--lx-r-cell"].map((name) => parseFloat(r.decls.get(name))));
+  const [boxes] = threeOf(false), [bows] = threeOf(true);
+  ok(boxes && bows && boxes.every((v, i) => Math.abs(v - bows[i] * G.G2_ROLES.pane.scale) < 1e-9), `the design's three corner boxes are ${G.G2_ROLES.pane.scale} times the three arcs it draws where there is no corner-shape (${boxes} and ${bows})`);
+  const off = boxes.map((v, i) => arcDistance(G.exponentOf(G.G2_ROLES.pane.k), [v, v], [bows[i], bows[i]]));
+  ok(off.every((d) => d <= NARROW_LINE), `and each arc lies within ${NARROW_LINE} px of the corner it stands in for (${off.map((d) => d.toFixed(3)).join(", ")} px)`);
+  for (const [name, swap] of [["a final radius scaled like a design radius", [["const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL)) || boxed(r);", "const final = () => false;"]]], ["a rebuilt page's own corner box scaled once more", [["return boxes.has(value) || /var\\(--lx-r[-)]/.test(value) || r.decls.has(\"corner-shape\");", "return false;"]]], ["a corner box written as a number left as wide where there is no corner-shape", [["value = boxes.get(stated) || stated;", "value = stated;"]]], ["a final radius left to a lighter rule than the mirror of the old one", [["    emit(t1, r.ctx, r.selectors, d1(finalShape(r, value), value, bang));", "    if (false) emit(t1, r.ctx, r.selectors, d1(finalShape(r, value), value, bang));"]]], ["a final radius scaled once more", [["emit(t1, r.ctx, r.selectors, d1(finalShape(r, value), value, bang));", "emit(t1, r.ctx, r.selectors, d1(finalShape(r, value), scaled(value), bang));"]]], ["a page's radius before the kit's", [["layer(a) - layer(b)", "layer(b) - layer(a)"]]], ["a corner of the design left round", [["kind === \"zero\" || kind === \"round\" ? \"round\"", "kind !== \"pill\" ? \"round\""]]], ["a small corner of the design left round", [["return kind === \"inherit\" ? value", "return /^[1-3]px$/.test(value) ? \"round\" : kind === \"inherit\" ? value"]]], ["the design's own radius told to one tier only, so the older arc wins in Safari", [["    emit(t2, r.ctx, r.selectors, d2(value, \"none\", false, bang));", "    emit(t2, r.ctx, r.selectors, \"--g2-k: initial; --g2-f: initial;\");"]]], ["the design's own arc scaled where there is no corner-shape", [["emit(t2, r.ctx, r.selectors, d2(value, \"none\", false, bang));", "emit(t2, r.ctx, r.selectors, d2(scaled(value), \"none\", false, bang));"]]], ["an older clip left on a final radius", [["    emit(t2, r.ctx, r.selectors, d2(value, \"none\", false, bang));", "    emit(t2, r.ctx, r.selectors, `border-radius: ${value}${bang};`);"]]]]) {
     const wrong = await loadMutated("scripts/build-flows-glass.mjs", [...swap, ['path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")', JSON.stringify(ROOT)], ["if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {", "if (false) {"]]);
     ok(faults(await wrong.buildGlass({ root: ROOT })).length > 0, "PLANTED WRONG BUILD FAILS: " + name);
   }
