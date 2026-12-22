@@ -403,6 +403,11 @@
     for (const l of list) { const a = bound(l.x - l.w / 2, 0, room - l.w), b = a + l.w; if (l.x >= 0 && l.x <= room && kept.every((k) => b + 7 <= k.a || a >= k.b + 7)) kept.push({ ...l, a, b }); }
     return kept;
   }
+  let pen = null;
+  function wide(t) {
+    if (!pen) { pen = document.createElement("canvas").getContext("2d"); pen.font = "11px " + getComputedStyle(document.body).fontFamily; }
+    return pen.measureText(t).width;
+  }
   function strikes(d) {
     const el = h("div", { class: "lx-plot ln-strikes" }), { row, dom, lo, hi, spot, marks } = d;
     stage(el, (host, W, H) => {
@@ -814,5 +819,5 @@
   document.addEventListener("oracle:pill", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, claims, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, wide, claims, cited, runs, spans, fitReading, say, model }) }));
 })();

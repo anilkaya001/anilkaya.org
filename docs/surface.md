@@ -89,7 +89,7 @@ The twelve carded funds are read before the close with the names, first in the l
 
 ## What a reader sees
 
-Each quote is drawn from its bid to its ask, 1.5 px wide, with the curve through them and the share inside in words: on the strike rail, on the phone's smile, on the surface tab's smile, and under the Volatility map for the expiry being read, on the map's own strike axis. The share is rounded down. An expiry whose curve is withheld shows its quotes and claims no share.
+Each quote is drawn from its bid to its ask, 1.5 px wide, with the curve through them and the share inside in words: on the strike rail, on the phone's smile, on the surface tab's smile, and under the Volatility map for the expiry being read, on the map's own strike axis. The share is rounded down and stands where nothing else is drawn. An expiry whose curve is withheld shows its quotes and claims no share.
 
 ## What it was held to
 
