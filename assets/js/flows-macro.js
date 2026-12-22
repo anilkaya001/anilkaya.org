@@ -1,721 +1,482 @@
 (() => {
   "use strict";
 
-  const U = window.FlowsUI;
-  const F = U.F;
-  const DASH = U.DASH;
-  const copyNode = document.getElementById("mcCopy");
-  let COPY = {};
-  try { COPY = JSON.parse(copyNode ? copyNode.textContent : "{}"); } catch { COPY = {}; }
-  const say = (key, fields) => {
-    const t = COPY[key];
-    if (typeof t !== "string") return "";
-    const f = fields || {};
-    return t.replace(/\{([a-z0-9]+)\}/g, (m, n) => (f[n] === undefined || f[n] === null ? m : String(f[n])));
-  };
+  const U = window.FlowsUI, B = U && U.bench, root = document.getElementById("mc");
+  if (!root) return;
+  const status = document.getElementById("mcStatus");
+  if (!B) { if (status) status.textContent = "This page needs the current design."; return; }
+  const { h, s, F } = U, L = U.lux, T = U.luxTable, { cell, put } = T, { $, known } = B, { beam, point, f1, clamp } = L;
+  const MID = " \u00b7 ";
+  const LIVE_EVERY_MS = 300000, YEAR = 252, YEAR_COIN = 365, OLD_DAYS = 400;
+
   const REASONS = {
     unit: "the feed states no unit", zone: "the feed names a zone the site does not read", few: "too few observations", shape: "the feed's body is not in a shape the site reads",
     empty: "the feed returned no rows", dates: "the two legs have different dates", "no-symbols": "no contract is known for this product", failed: "the read failed tonight",
     limited: "the feed's read limit was reached", plan: "the feed plan does not include it", symbol: "the contract symbol could not be read", cap: "the night's call budget was spent", deadline: "the run passed its deadline",
   };
-  const why = (code) => REASONS[code] || String(code || "withheld");
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-  const root = $("mc");
-  if (!root) return;
-  const LM = U.luxMacro || null;
+  const withheld = (x) => "Withheld: " + (REASONS[x && (x.why || x.status)] || REASONS.failed) + ".";
 
-  const VIEWS = ["overview", "rates", "fx", "commod", "crypto", "futures", "odds", "season"];
-  const FITS = { L: 1600, M: 1100, S: 700 };
-  const DROPPED = { L: LM ? ["sprd", "ff"] : [], M: LM ? ["sprd", "ff", "mv"] : ["ff"], S: ["sprd", "ff", "mv"], XS: ["sprd", "ff", "mv"] };
-  const MOD_FITS = {
-    eq: "LMS", rt: "LMS", fx: "LMS", cm: "LM", cr: "LMS", cal: "LM", mv: "L",
-    curve: "LMS", sprd: "LM", ff: "L", ind: "LMS", fxg: "LMS", fxc: "LMS", cmg: "LMS", crp: "LMS", crc: "LMS", crw: "LMS",
-    fub: "LMS", fuc: "LMS", ful: "LMS", odc: "LMS", odd: "LMS", sef: "LMS", sep: "LMS",
-  };
-  const PAIR_DP = (p) => (p.endsWith("JPY") || p.endsWith("TRY") || p.endsWith("CNY") ? 2 : 4);
-  const PRODUCT_NAMES = {
-    ES: "S&P 500", NQ: "Nasdaq-100", RTY: "Russell 2000", YM: "Dow", ZT: "2-year note", ZN: "10-year note", ZB: "Bond", CL: "Crude oil", NG: "Natural gas", GC: "Gold", SI: "Silver", HG: "Copper", "6E": "Euro", "6J": "Yen",
-  };
-  const GROUPS = [["Equity", ["ES", "NQ", "RTY", "YM"]], ["Rates", ["ZT", "ZN", "ZB"]], ["Energy and metals", ["CL", "NG", "GC", "SI", "HG"]], ["Currencies", ["6E", "6J"]]];
-  const ECON = [["cpi", "CPI"], ["inflation", "Inflation"], ["unemployment", "Unemployment"], ["payrolls", "Payrolls"], ["retail-sales", "Retail sales"], ["durables", "Durable goods"], ["gdp", "GDP"], ["gdp-per-capita", "GDP per capita"]];
-  const COMMOD = [["wti", "WTI crude"], ["brent", "Brent crude"], ["natural-gas", "Natural gas"], ["copper", "Copper"], ["aluminum", "Aluminum"], ["wheat", "Wheat"], ["corn", "Corn"], ["cotton", "Cotton"], ["sugar", "Sugar"], ["coffee", "Coffee"], ["all-commodities", "All commodities"]];
-  const PAIRS = ["EURUSD", "USDJPY", "GBPUSD", "USDCHF", "AUDUSD", "USDCAD", "USDCNY", "USDTRY"];
-  const MATS = { "3month": "3M", "2year": "2Y", "5year": "5Y", "7year": "7Y", "10year": "10Y", "30year": "30Y" };
-  const CRYPTO = [["BTC", "Bitcoin", "BTC-USD"], ["ETH", "Ether", "ETH-USD"], ["SOL", "Solana", "SOL-USD"]];
-  const LIVE_EVERY_MS = 300000;
+  const GROUPS = Object.freeze([["eq", "Equity futures", "Equities"], ["bond", "Treasury futures", "Bonds"], ["fx", "Currencies", "FX"], ["cmd", "Energy and metals", "Goods"], ["coin", "Crypto", "Crypto"]]);
+  const FUTURES = Object.freeze([["eq", "ES", "S&P 500", 2], ["eq", "NQ", "Nasdaq-100", 2], ["eq", "RTY", "Russell 2000", 2], ["eq", "YM", "Dow", 0], ["bond", "ZT", "2-year note", 3], ["bond", "ZN", "10-year note", 3], ["bond", "ZB", "Long bond", 3], ["cmd", "CL", "Crude oil", 2], ["cmd", "NG", "Natural gas", 3], ["cmd", "GC", "Gold", 2], ["cmd", "SI", "Silver", 2], ["cmd", "HG", "Copper", 3]]);
+  const PAIRS = Object.freeze([["EURUSD", "Euro", 4], ["USDJPY", "Yen", 2], ["GBPUSD", "Sterling", 4], ["USDCHF", "Swiss franc", 4], ["AUDUSD", "Australian dollar", 4], ["USDCAD", "Canadian dollar", 4], ["USDCNY", "Yuan", 2], ["USDTRY", "Lira", 2]]);
+  const COINS = Object.freeze([["BTC", "Bitcoin", 0, "BTC-USD"], ["ETH", "Ether", 0, "ETH-USD"], ["SOL", "Solana", 2, "SOL-USD"]]);
+  const SAID = Object.freeze({ ES: "the S&P 500", NQ: "the Nasdaq-100", RTY: "the Russell 2000", YM: "the Dow", ZT: "the 2-year note", ZN: "the 10-year note", ZB: "the long bond", CL: "crude oil", NG: "natural gas", GC: "gold", SI: "silver", HG: "copper", EURUSD: "the euro", USDJPY: "the yen", GBPUSD: "sterling", USDCHF: "the Swiss franc", AUDUSD: "the Australian dollar", USDCAD: "the Canadian dollar", USDCNY: "the yuan", USDTRY: "the lira", BTC: "Bitcoin", ETH: "Ether", SOL: "Solana" });
+  const TENORS = Object.freeze({ "3month": ["3M", 0.25], "2year": ["2Y", 2], "5year": ["5Y", 5], "7year": ["7Y", 7], "10year": ["10Y", 10], "30year": ["30Y", 30] });
+  const SERIES = Object.freeze([["cpi", "Consumer prices"], ["unemployment", "Unemployment"], ["payrolls", "Payrolls"], ["retail-sales", "Retail sales"], ["durables", "Durable goods"], ["gdp", "GDP"], ["gdp-per-capita", "GDP per head"], ["inflation", "Inflation, annual"]]);
 
   const S = {
-    macro: null, pending: false, bad: false, refocus: false, view: "overview", solo: null, fit: "L", seg: { curve: "ES", season: "this" }, pair: "EURUSD", oddId: null,
-    live: { board: null, futures: null, crypto: null, fx: {} }, liveOn: root.dataset.live === "on", liveAt: 0, timer: 0, painters: null, held: [],
+    macro: null, events: null, pending: true, bad: false, view: "overview", group: "eq", lead: null, pick: "ES", rows: [], refocus: false,
+    live: { board: null, futures: null, crypto: null, fx: {} }, liveOn: root.dataset.live === "on", liveAt: 0, timer: 0, extra: null,
   };
 
-  const px = (v, dp) => F.px(v, dp).replace(/^([\u2212-]?)(\d+)/, (m, sg, d) => sg + d.replace(/\B(?=(\d{3})+$)/g, ","));
-  const asOf = () => (S.macro && S.macro.session ? F.day(S.macro.session) : DASH);
-  const srcNightly = () => say("src.nightly", { date: asOf() });
-  const srcHero = (at) => say("src.live.hero", { time: F.time(at) });
-  const srcLive = (b) => (b ? srcHero(b.readAt) : "");
-  const liveOf = (...parts) => (S.live.board && parts.some((p) => Object.values(S.live.board[p] || {}).some((x) => x && x.status === "ok")) ? S.live.board : null);
-  const glyphOf = (v) => (v === null || LM ? "" : v > 0 ? "▲" : v < 0 ? "▼" : "■");
-  const toneOf = (v) => (v === null ? "mut" : v > 0 ? "up" : v < 0 ? "down" : "flat");
-  const chg = (v, dp = 2) => {
-    const x = num(v);
-    if (x === null) return `<span class="mc-chg mut" title="${esc(why("few"))}">${DASH}</span>`;
-    return `<span class="mc-chg ${toneOf(x)}">${glyphOf(x)} ${F.pct(x, dp, true)}</span>`;
+  const num = (v) => (known(v) ? v : null);
+  const px = (v, dp) => F.px(v, dp).replace(/^([\u2212-]?)(\d+)/, (m, sign, d) => sign + d.replace(/\B(?=(\d{3})+$)/g, ","));
+  const bp = (v) => F.signed(v, 0);
+  const contract = (label) => (typeof label === "string" ? label.replace(/^([A-Z][a-z]{2}) (\d{2})$/, "$1 20$2") : "");
+  const closes = (x) => (Array.isArray(x && x.spark) ? x.spark.map((p) => (Array.isArray(p) ? num(p[1]) : num(p))) : []);
+  const datesOf = (x) => (Array.isArray(x && x.spark) ? x.spark.map((p) => (Array.isArray(p) ? p[0] : "")) : []);
+  const back = (v, n) => { const a = v.length - 1 - n; return a >= 0 && v[a] && known(v[v.length - 1]) ? v[v.length - 1] / v[a] - 1 : null; };
+  const lack = () => (S.pending ? "" : S.bad ? "The figures could not be read just now." : "Tonight's run has not published this yet.");
+  const blank = (host) => { if (S.pending) B.wait(host); else B.absent(host, S.bad ? "not read" : "not published yet"); };
+
+  function row(g, k, name, sub, x, dp, live) {
+    if (!x || x.status !== "ok") return { g, k, name, sub, none: withheld(x), sp: [], dates: [], day: null, z: null };
+    const sp = closes(x), on = live && known(live.v);
+    if (on && sp.length) sp[sp.length - 1] = live.v;
+    const day = on && known(live.day) ? live.day : num(x.chg1), typ = x.rv21 > 0 ? x.rv21 / Math.sqrt(g === "coin" ? YEAR_COIN : YEAR) : null;
+    return { g, k, name, sub, dp, last: on ? live.v : x.last[1], px: px(on ? live.v : x.last[1], dp), day, typ, z: known(day) && typ ? day / typ : null, m1: back(sp, 21), q1: back(sp, sp.length - 1), rv: num(x.rv21), sp, dates: datesOf(x), d: x.last[0], at: on ? live.at : null, volume: num(x.volume) };
+  }
+
+  function collect() {
+    const M = S.macro, now = S.live.board, f = (M.futures && M.futures.products) || {}, p = (M.fx && M.fx.pairs) || {}, c = M.crypto || {};
+    const fut = (g) => FUTURES.filter((x) => x[0] === g).map(([, k, name, dp]) => row(g, k, name, f[k] ? contract(f[k].label) : "", f[k], dp));
+    const fx = PAIRS.map(([k, name, dp]) => { const b = now && now.fx ? now.fx[k] : null; return row("fx", k, name, "", p[k], dp, b && b.status === "ok" ? { v: num(b.rate), at: b.at } : null); });
+    const coin = COINS.map(([k, name, dp, pair]) => { const b = now && now.crypto ? now.crypto[pair] : null; return row("coin", k, name, "", c[k], dp, b && b.status === "ok" ? { v: num(b.close), day: num(b.chg24), at: b.at } : null); });
+    return [...fut("eq"), ...fut("bond"), ...fx, ...fut("cmd"), ...coin];
+  }
+
+  function noteOf(g, rows, brief) {
+    const got = rows.filter((r) => known(r.day)), b = S.macro.fx && S.macro.fx.breadth;
+    const up = g === "fx" ? (b && b.n ? "dollar up on " + b.up + " of " + b.n + (brief ? "" : ", lira not counted") : "too few pairs to count the dollar") : got.length ? got.filter((r) => r.day > 0).length + " of " + got.length + " up" : "not read tonight";
+    const live = rows.find((r) => r.at), days = [...new Set(rows.filter((r) => r.d).map((r) => r.d))].sort();
+    const when = live ? "read " + F.time(live.at) : days.length ? F.day(days[0]) + (days.length > 1 ? " and " + F.day(days[days.length - 1]) : "") : "";
+    return (brief && g !== "fx" && got.length ? [when] : [up, when]).filter(Boolean).join(MID);
+  }
+
+  const grouped = (rows, brief) => GROUPS.flatMap(([g, title]) => { const own = rows.filter((r) => r.g === g); return own.length ? [{ band: title, note: noteOf(g, own, brief), g }, ...own] : []; });
+
+  function nameCell(n, r, c) {
+    const tight = c.w < 176, key = [r.k, r.name, tight ? "" : r.sub].join("|");
+    if (n.bxK === key) return;
+    n.bxK = key;
+    n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk bx-code" }, r.k), h("small", { class: "lx-tf" }, r.name + (r.sub && !tight ? MID + r.sub : ""))].filter(Boolean));
+  }
+  const pctCol = (k, t, get, dp, min, o = {}) => ({ k, t, min, ...o, by: (r) => num(get(r)), f: (n, r) => { const v = get(r); put(n, known(v) ? F.pct(v, dp, true) : null, o.tone ? L.toneOf(v) : undefined); if (r.none) T.why(n, r.none); } });
+  const COL = {
+    name: (min, fr) => ({ k: "t", t: "Name", l: true, lead: true, min, w: `minmax(${min}px, ${fr}fr)`, f: nameCell }),
+    last: { k: "px", t: "Last", min: 72, f: (n, r) => { put(n, r.px); T.why(n, r.none || (r.at ? "Read " + F.time(r.at) : r.d ? "Close of " + F.day(r.d) : null)); } },
+    day: pctCol("chg", "Day", (r) => r.day, 2, 56, { tone: true }),
+    typical: (o) => cell.implied((r) => ({ v: r.day, im: r.typ, why: r.none || "No typical day yet" }), { k: "z", t: "Typical day", said: "Today's move inside one standard day of the last 21 sessions", unit: "typical day over 21 sessions", min: 76, w: "minmax(76px, 0.5fr)", ...o }),
+    m1: (p) => pctCol("m", "21d", (r) => r.m1, 1, 50, { p, said: "Change over 21 closes" }),
+    q1: (p) => pctCol("q", "63d", (r) => r.q1, 1, 54, { p, said: "Change over 63 closes" }),
+    rug: (o) => cell.rug((r) => ({ values: r.sp, why: r.none }), { k: "rg", t: "Low to high, 63 closes", min: 96, w: "minmax(96px, 0.9fr)", ...o }),
+    vol: (p) => ({ k: "v", t: "Vol", said: "Realised volatility of 21 sessions, a year", min: 44, p, f: (n, r) => put(n, known(r.rv) ? F.pct(r.rv, 1) : null) }),
+    path: (o) => cell.spark((r) => ({ values: r.sp, tone: L.toneOf(r.day) }), { k: "sp", t: "63 sessions", min: 84, w: "minmax(84px, 0.9fr)", none: "Withheld", ...o }),
+    two: { k: "two", t: "Last", min: 78, w: "78px", f: B.stacked((r) => ({ a: r.px, b: known(r.day) ? F.pct(r.day, 2, true) : null, tone: L.toneOf(r.day) })) },
   };
-  const bp = (v) => {
-    const x = num(v);
-    if (x === null) return `<span class="mc-chg mut">${DASH}</span>`;
-    return `<span class="mc-chg ${toneOf(x)}">${glyphOf(x)} ${F.signed(x, 0)} bp</span>`;
+  const said = (r) => r.name + (r.none ? ". " + r.none : ", " + r.px + ", " + (known(r.day) ? F.pct(r.day, 2, true) + " on the day" : "no day change") + (known(r.q1) ? ", " + F.pct(r.q1, 1, true) + " over 63 sessions" : ""));
+
+  let monitor = null, hover = 0;
+  function paintMonitor() {
+    const host = $("mcMonB");
+    if (!S.macro) return blank(host);
+    B.present(host);
+    if (!monitor) {
+      monitor = B.whole("mcMon", "Markets", "last close, the day and 63 sessions", (at, fit) => T.table(at, {
+        label: "Markets, last close, day and 63 sessions", key: (r) => (r.band ? "=" + r.band : r.k), fill: fit ? [22, 34] : null, get scroll() { return !fit || B.flow(); }, fit,
+        pick: (r) => { if (!fit) B.shut(); open(r.k); }, said, on: (r) => r.k === S.lead,
+        peek: (r) => {
+          if (!fit) return;
+          clearTimeout(hover);
+          hover = setTimeout(() => { S.lead = r && !r.none ? r.k : null; if (S.lead) S.group = r.g; paintCompare(); }, r ? 60 : 160);
+        },
+        cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [COL.name(112, 1), COL.path({ t: "63 sessions", min: 84, w: "84px" }), COL.two]
+          : w < 520 ? [COL.name(100, 1), COL.last, COL.day, COL.path({ p: 1, min: 64 })]
+          : [COL.name(150, 1.1), COL.last, COL.day, COL.typical({ p: 1 }), COL.m1(5), COL.q1(4), COL.rug({ p: 3 }), COL.vol(6), COL.path({ p: 2 })]),
+      }), () => grouped(S.rows));
+    }
+    monitor.set(grouped(S.rows));
+    B.rest($("mcMonM"), S.rows.filter((r) => !r.none).length + " series");
+  }
+
+  let compare = null, five = null, seg = null;
+  const feed = (g, short) => {
+    const own = S.rows.filter((r) => r.g === g && r.sp.length > 1), long = own.reduce((a, r) => (r.dates.length > a.length ? r.dates : a), []);
+    return { label: GROUPS.find((x) => x[0] === g)[1] + " over 63 sessions", dates: long, top: g === "bond" ? "ZN" : null, series: own.map((r) => ({ k: r.k, name: short ? r.k : r.name, v: r.sp })) };
   };
-  const FLAT_BP = 5;
-  const chipOf = (v) => (v === null ? "" : ` <span class="mc-chip ${v < -FLAT_BP ? "bad" : v > FLAT_BP ? "ok" : ""}">${v < -FLAT_BP ? "▼ Inverted" : v > FLAT_BP ? "▲ Normal" : "■ Flat"}</span>`);
-  const dashEl = (code) => `<span class="mc-why" title="${esc(say("state.withheld", { reason: why(code) }))}">${DASH}<span class="visually-hidden"> ${esc(say("state.withheld", { reason: why(code) }))}</span></span>`;
-  const lack = () => (S.bad && !S.pending ? "The figures could not be read just now." : say("state.pending"));
-  const pend = () => `<p class="mc-pend">${esc(lack())}${S.bad && !S.pending ? ' <button type="button" class="mc-all" aria-label="Retry the macro read">Retry</button>' : ""}</p>`;
-  const sparkOf = (pts) => (S.painters ? S.painters.spark(pts) : `<svg class="mc-svg s" aria-hidden="true"></svg>`);
-  const pointsOf = (spark) => (Array.isArray(spark) ? spark.map((p) => (Array.isArray(p) ? p[1] : p)).filter((v) => num(v) !== null) : []);
-  const put = (m, html) => { const b = $("mcB-" + m); if (b) b.innerHTML = html; };
-  const monthOf = (label) => (typeof label === "string" ? label.replace(/^([A-Z][a-z]{2}) (\d{2})$/, "$1 20$2") : "");
-  const srcSet = (m, text, title) => { const s = $("mcS-" + m); if (s) { s.textContent = LM && text === srcNightly() ? "" : text; if (title) s.title = title; } };
-  const LUX = () => ({
-    macro: S.macro, live: S.live.board, session: S.macro.session, events: eventsOf(), px, say, why, month: monthOf, points: pointsOf, dp: PAIR_DP, note: srcSet,
-    lack: (host, x) => { host.innerHTML = `<p class="mc-note">${esc(say("state.withheld", { reason: why(x ? x.why : "failed") }))}</p>`; },
-  });
-  const lux = (m) => { if (!LM || !S.macro) return false; LM.paint(m, $("mcB-" + m), LUX()); return true; };
-
-  function tile(k, valueHtml, chgHtml, date, spark, title) {
-    const when = date && date !== asOf() ? date : "";
-    return `<div class="mc-tile" title="${esc(title || "")}"><span class="k">${esc(k)}</span><span class="v">${valueHtml}</span><span class="cd"><span class="c">${chgHtml}</span><span class="d">${esc(when)}</span></span><span class="s">${spark ? sparkOf(spark) : ""}</span></div>`;
-  }
-  const seriesTile = (name, s, dp = 2) => {
-    if (!s) return tile(name, DASH, "", "", null);
-    if (s.status !== "ok") return tile(name, dashEl(s.why || s.status), "", "", null);
-    const ch = s.chg1 !== undefined ? chg(s.chg1) : chg(s.chgPrev);
-    return tile(name, px(s.last[1], dp), ch, F.day(s.last[0]), pointsOf(s.spark), s.chg1 === undefined && s.interval === "monthly" ? say("commodities.monthly") : "");
-  };
-
-  function paintHero() {
-    const m = S.macro;
-    const set = (k, v, c, s, title) => {
-      const el = $("mcH-" + k);
-      if (!el) return;
-      el.querySelector(".mc-cv").innerHTML = v;
-      el.querySelector(".mc-cc").innerHTML = c;
-      el.querySelector(".mc-cs").textContent = s || "";
-      el.title = title || "";
-    };
-    if (!m) {
-      const p = esc(lack());
-      for (const el of document.querySelectorAll("#mcHero .mc-cv")) el.innerHTML = `<span class="mc-why" title="${p}">${DASH}<span class="visually-hidden"> ${p}</span></span>`;
-      return;
-    }
-    const es = m.futures && m.futures.products ? m.futures.products.ES : null;
-    set("es", es && es.status === "ok" ? px(es.last[1], 2) : dashEl(es ? es.why || es.status : "failed"), es && es.status === "ok" ? chg(es.chg1) : "", srcNightly(), es && es.label ? "Most active contract " + monthOf(es.label) : "");
-    const c10 = m.rates && m.rates.curve ? m.rates.curve.find((r) => r[0] === "10year") : null;
-    const m1 = c10 && num(c10[3]) !== null ? (c10[1] - c10[3]) * 100 : null;
-    set("ty", c10 ? px(c10[1], 2) + "%" : dashEl(m.rates ? m.rates.why || m.rates.status : "failed"), c10 ? bp(m1) : "", c10 ? say("src.nightly", { date: F.day(c10[2]) }) : "", c10 && c10[4] ? say("rates.since", { date: F.day(c10[4]) }) : "");
-    const sp = m.rates && m.rates.spreads ? m.rates.spreads.s2s10 : null;
-    set("sp", num(sp) === null ? dashEl(m.rates && m.rates.spreads ? "dates" : "failed") : F.signed(sp, 0) + " bp", num(sp) === null ? "" : `<span class="mc-chg mut">${esc(m.rates.spreads.state || "")}</span>`, srcNightly(), "");
-    const w = m.commodities ? m.commodities.wti : null;
-    set("wti", w && w.status === "ok" ? px(w.last[1], 2) : dashEl(w ? w.why || w.status : "failed"), w && w.status === "ok" ? chg(w.chg1 !== undefined ? w.chg1 : w.chgPrev) : "", w && w.status === "ok" ? say("src.nightly", { date: F.day(w.last[0]) }) : "", "");
-    const gc = m.futures && m.futures.products ? m.futures.products.GC : null;
-    set("gc", gc && gc.status === "ok" ? px(gc.last[1], 2) : dashEl(gc ? gc.why || gc.status : "failed"), gc && gc.status === "ok" ? chg(gc.chg1) : "", srcNightly(), say("commodities.gold"));
-    const bf = S.live.board && S.live.board.fx ? S.live.board.fx.EURUSD : null;
-    const nf = m.fx && m.fx.pairs ? m.fx.pairs.EURUSD : null;
-    if (bf && bf.status === "ok") set("eur", px(bf.rate, 4), nf && nf.status === "ok" ? chg(nf.chg1) : "", bf.at ? srcHero(bf.at) : say("fx.zone"), "");
-    else set("eur", nf && nf.status === "ok" ? px(nf.last[1], 4) : dashEl(nf ? nf.why || nf.status : "failed"), nf && nf.status === "ok" ? chg(nf.chg1) : "", srcNightly(), "");
-    const bc = S.live.board && S.live.board.crypto ? S.live.board.crypto["BTC-USD"] : null;
-    const nb = m.crypto ? m.crypto.BTC : null;
-    if (bc && bc.status === "ok") set("btc", px(bc.close, 0), chg(bc.chg24), bc.at ? srcHero(bc.at) : "", "Change over 24 hours");
-    else set("btc", nb && nb.status === "ok" ? px(nb.last[1], 0) : dashEl(nb ? nb.why || nb.status : "failed"), nb && nb.status === "ok" ? chg(nb.chg1) : "", srcNightly(), "");
-    if (LM) LM.strip(LUX());
-  }
-
-  function paintMeta() {
-    const m = S.macro;
-    const parts = [];
-    if (m) parts.push(srcNightly());
-    if (liveOf("fx", "crypto", "futures")) parts.push(srcLive(S.live.board));
-    else if (!S.liveOn) parts.push(say("state.live.off"));
-    $("mcMeta").textContent = parts.join(" ");
-  }
-
-  function paintEq() {
-    if (lux("eq")) return;
-    const m = S.macro;
-    if (!m) return put("eq", pend());
-    const rows = ["ES", "NQ", "RTY", "YM"].map((p) => {
-      const x = m.futures.products[p];
-      if (!x || x.status !== "ok") return tile(PRODUCT_NAMES[p], dashEl(x ? x.why || x.status : "failed"), "", "", null);
-      return tile(PRODUCT_NAMES[p] + " · " + monthOf(x.label), px(x.last[1], 2), chg(x.chg1), F.day(x.last[0]), pointsOf(x.spark), say("futures.active"));
-    });
-    put("eq", `<div class="mc-tiles">${rows.join("")}</div>`);
-    srcSet("eq", srcNightly());
-  }
-
-  function paintRt() {
-    if (lux("rt")) return;
-    const m = S.macro;
-    if (!m) return put("rt", pend());
-    const r = m.rates;
-    if (!r || r.status !== "ok") return put("rt", `<p class="mc-note">${esc(say("state.withheld", { reason: why(r ? r.why : "failed") }))}</p>`);
-    const rows = ["2year", "10year", "30year"].map((k) => {
-      const row = r.curve.find((c) => c[0] === k);
-      if (!row) return `<div class="mc-row"><span>${MATS[k]}</span><span class="r">${DASH}</span><span class="r"></span><span></span></div>`;
-      const d = num(row[3]) === null ? null : (row[1] - row[3]) * 100;
-      const since = row[4] ? say("rates.since", { date: F.day(row[4]) }) : "";
-      return `<div class="mc-row"><span><b>${MATS[k]}</b></span><span class="r">${px(row[1], 2)}%</span><span class="r" title="${esc(since)}">${bp(d)}</span><span class="r"><small>${esc(F.day(row[2]))}</small></span></div>`;
-    });
-    const froms = [...new Set(["2year", "10year", "30year"].map((k) => r.curve.find((c) => c[0] === k)).filter((c) => c && num(c[3]) !== null && c[4]).map((c) => c[4]))];
-    const sp = num(r.spreads.s2s10);
-    rows.push(`<div class="mc-row"><span><b>2s10s</b></span><span class="r">${sp === null ? dashEl("dates") : F.signed(sp, 0) + " bp"}</span><span class="r"><span class="mc-chip">${esc(r.spreads.state || "")}</span></span><span></span></div>`);
-    const since = froms.length === 1 ? " " + say("rates.since", { date: F.day(froms[0]) }) : "";
-    put("rt", `<div class="mc-rows">${rows.join("")}</div><p class="mc-note">${esc(say("rates.state." + (r.spreads.state || "flat")) + since)}</p>`);
-    srcSet("rt", srcNightly());
-  }
-
-  function fxCell(p) {
-    const n = S.macro && S.macro.fx && S.macro.fx.pairs ? S.macro.fx.pairs[p] : null;
-    const b = S.live.board && S.live.board.fx ? S.live.board.fx[p] : null;
-    return { n, b };
-  }
-
-  function paintFxOverview() {
-    if (lux("fx")) return;
-    const m = S.macro;
-    if (!m) return put("fx", pend());
-    const tiles = ["EURUSD", "USDJPY", "GBPUSD", "USDCNY"].map((p) => {
-      const { n, b } = fxCell(p);
-      if (b && b.status === "ok") return tile(p, px(b.rate, PAIR_DP(p)), n && n.status === "ok" ? chg(n.chg1) : "", b.at ? F.time(b.at) : "", n && n.status === "ok" ? pointsOf(n.spark) : null);
-      if (!n || n.status !== "ok") return tile(p, dashEl(n ? n.why || n.status : "failed"), "", "", null);
-      return tile(p, px(n.last[1], PAIR_DP(p)), chg(n.chg1), F.day(n.last[0]), pointsOf(n.spark));
-    });
-    const br = m.fx.breadth;
-    put("fx", `<div class="mc-tiles">${tiles.join("")}</div><p class="mc-line">${br ? esc(say("fx.breadth", { up: br.up, n: br.n })) : esc(say("fx.breadth.few"))}</p><p class="mc-note">${esc(say("fx.nodxy"))}</p>`);
-    srcSet("fx", liveOf("fx") ? srcLive(S.live.board) : srcNightly());
-  }
-
-  function paintCmOverview() {
-    if (lux("cm")) return;
-    const m = S.macro;
-    if (!m) return put("cm", pend());
-    const c = m.commodities;
-    const gc = m.futures.products.GC;
-    const tiles = [seriesTile("WTI crude", c.wti), seriesTile("Brent crude", c.brent),
-      gc && gc.status === "ok" ? tile("Gold · " + monthOf(gc.label), px(gc.last[1], 2), chg(gc.chg1), F.day(gc.last[0]), pointsOf(gc.spark), say("commodities.gold")) : tile("Gold", dashEl(gc ? gc.why || gc.status : "failed"), "", "", null),
-      seriesTile("Copper", c.copper)];
-    const monthly = [c.wti, c.brent, c.copper].some((x) => x && x.status === "ok" && x.interval === "monthly");
-    put("cm", `<div class="mc-tiles">${tiles.join("")}</div>${monthly ? `<p class="mc-note">${esc(say("commodities.monthly"))}</p>` : ""}`);
-    srcSet("cm", srcNightly());
-  }
-
-  function cryptoTile(sym, name, pair) {
-    const n = S.macro && S.macro.crypto ? S.macro.crypto[sym] : null;
-    const b = S.live.board && S.live.board.crypto ? S.live.board.crypto[pair] : null;
-    if (b && b.status === "ok") return tile(name, px(b.close, sym === "SOL" ? 2 : 0), chg(b.chg24), b.at ? F.time(b.at) : "", n && n.status === "ok" ? pointsOf(n.spark) : null, "Change over 24 hours");
-    if (!n || n.status !== "ok") return tile(name, dashEl(n ? n.why || n.status : "failed"), "", "", null);
-    return tile(name, px(n.last[1], sym === "SOL" ? 2 : 0), chg(n.chg1), F.day(n.last[0]), pointsOf(n.spark));
-  }
-
-  function paintCrOverview() {
-    if (lux("cr")) return;
-    if (!S.macro) return put("cr", pend());
-    put("cr", `<div class="mc-tiles">${CRYPTO.map(([s, n, p]) => cryptoTile(s, n, p)).join("")}</div>`);
-    srcSet("cr", liveOf("crypto") ? srcLive(S.live.board) : srcNightly());
-  }
-
-  function eventsOf() {
-    const rows = S.macro && S.macro.odds && Array.isArray(S.macro.odds.events) ? S.macro.odds.events : [];
-    const seen = new Set();
-    return rows.filter((r) => { const k = r && r.at + "|" + r.event; if (!r || seen.has(k)) return false; seen.add(k); return true; });
-  }
-  const priceOf = (mk) => `<span class="mc-chip${mk.thin ? " warn" : ""}" title="${esc(say("odds.price", { p: F.pct(mk.price, 0) }) + (mk.thin ? " " + say("odds.thin") : ""))}">${mk.resolved ? "Resolved " : ""}${F.pct(mk.price, 0)}${mk.thin ? " ○" : ""}</span>`;
-  const evWhen = (e) => `${F.day(F.trtDay(e.at))} ${F.time(e.at)}`;
-
-  function paintCalOverview() {
-    if (lux("cal")) return;
-    if (!S.macro) return put("cal", pend());
-    const ev = eventsOf().slice(0, 6);
-    if (!ev.length) return put("cal", `<p class="mc-note">${esc(say("odds.none"))}</p>`);
-    const rows = ev.map((e) => {
-      const mk = e.markets[0];
-      return `<div class="mc-row c3"><span class="nm"${mk ? ` title="${esc(mk.question)}"` : ""}><b>${esc(e.event)}</b>${mk ? `<small>${esc((mk.outcome ? mk.outcome + ": " : "") + mk.question)}</small>` : ""}</span><span class="r"><small>${esc(evWhen(e))}</small></span><span class="r">${mk ? priceOf(mk) : `<span class="mc-why" title="${esc(say("odds.none"))}">${DASH}<span class="visually-hidden"> ${esc(say("odds.none"))}</span></span>`}</span></div>`;
-    });
-    put("cal", `<div class="mc-rows">${rows.join("")}</div><p class="mc-note">${esc(say("odds.price", { p: "" }).replace(/\s+:/, ":"))}</p>`);
-    srcSet("cal", srcNightly());
-  }
-
-  function paintMv() {
-    const mv = S.macro ? S.macro.movers : null;
-    if (!mv) return put("mv", pend());
-    if (mv.status !== "ok") return put("mv", `<p class="mc-note">${esc(say("state.withheld", { reason: why(mv.why || mv.status) }))}</p>`);
-    const row = (r) => `<div class="mc-row"><span><a href="/flows/ticker/?t=${encodeURIComponent(r[0])}"><b>${esc(r[0])}</b></a></span><span class="r">${px(r[1], 2)}</span><span class="r">${num(r[2]) === null ? dashEl("unit") : chg(r[2])}</span><span class="r"><small>${r[3] === null ? DASH : esc(F.int(r[3]))}</small></span></div>`;
-    const list = (name, rows) => `<p class="mc-line"><b>${name}</b></p><div class="mc-rows">${rows.slice(0, 3).map(row).join("")}</div>`;
-    put("mv", list("Gainers", mv.gainers) + list("Losers", mv.losers) + (mv.unit === "unknown" ? `<p class="mc-note">${esc(say("movers.unit"))}</p>` : ""));
-    srcSet("mv", srcNightly());
-  }
-
-  function paintCurve() {
-    if (lux("curve")) { $("mcM-curve").dataset.table = "1"; return; }
-    const m = S.macro;
-    if (!m) return put("curve", pend());
-    const r = m.rates;
-    if (!r || r.status !== "ok") return put("curve", `<p class="mc-note">${esc(say("state.withheld", { reason: why(r ? r.why : "failed") }))}</p>`);
-    const s210 = num(r.spreads.s2s10), s310 = num(r.spreads.s3m10);
-    const line = `<p class="mc-line"><b>2s10s</b> ${s210 === null ? DASH : F.signed(s210, 0) + " bp"}${chipOf(s210)} · <b>3m10s</b> ${s310 === null ? DASH : F.signed(s310, 0) + " bp"}${chipOf(s310)}${r.fedFunds ? " · Fed funds " + px(r.fedFunds[0], 2) + "%" : ""}</p>`;
-    put("curve", `${line}<div class="mc-curvewrap" id="mcCurve"></div><p class="mc-read" id="mcCurveRead" role="status" aria-live="polite"></p>`);
-    srcSet("curve", srcNightly());
-    $("mcM-curve").dataset.table = "1";
-    drawCurve();
-  }
-  function drawCurve() {
-    const host = $("mcCurve");
-    if (!host || !S.painters || !S.macro) return;
-    S.painters.curve(host, S.macro.rates, $("mcCurveRead"), say("rates.asof", { date: "{date}" }));
-  }
-
-  function paintSprd() {
-    const m = S.macro;
-    if (!m) return put("sprd", pend());
-    const r = m.rates;
-    if (!r || r.status !== "ok") return put("sprd", `<p class="mc-note">${esc(say("state.withheld", { reason: why(r ? r.why : "failed") }))}</p>`);
-    const sp = r.spreads;
-    const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
-    put("sprd", `<dl class="mc-kv">${row("2s10s", num(sp.s2s10) === null ? dashEl("dates") : F.signed(sp.s2s10, 0) + " bp")}${row("3m10s", num(sp.s3m10) === null ? dashEl("dates") : F.signed(sp.s3m10, 0) + " bp" + chipOf(num(sp.s3m10)))}${row("State (2s10s)", esc(sp.state || DASH))}${row("Fed funds", r.fedFunds ? px(r.fedFunds[0], 2) + "%" : DASH)}</dl><p class="mc-note">${esc(say("rates.state." + (sp.state || "flat")))}</p>`);
-    srcSet("sprd", srcNightly());
-  }
-
-  function paintFf() {
-    const r = S.macro ? S.macro.rates : null;
-    if (!r) return put("ff", pend());
-    put("ff", r.fedFunds ? `<p class="mc-line"><b>${px(r.fedFunds[0], 2)}%</b></p><p class="mc-note">${esc(say("src.nightly", { date: F.day(r.fedFunds[1]) }))}</p>` : `<p class="mc-note">${esc(say("state.withheld", { reason: why("failed") }))}</p>`);
-  }
-
-  function paintInd() {
-    const m = S.macro;
-    if (!m) return put("ind", pend());
-    const rows = ECON.map(([k, name]) => {
-      const e = m.economy[k];
-      if (!e || e.status !== "ok") return `<div class="mc-eco"><span><b>${esc(name)}</b></span><span class="r">${dashEl(e ? e.why || e.status : "failed")}</span><span></span><span class="r"><small>${esc(say("series.unit"))}</small></span><span></span></div>`;
-      const pt = /percent/i.test(e.unit || "") && num(e.last[1]) !== null && num(e.prev[1]) !== null;
-      const dpt = pt ? e.last[1] - e.prev[1] : null;
-      const ch = pt ? (Math.abs(dpt) < 1e-9 ? 0 : dpt) : num(e.chgPrev);
-      const said = ch === null ? DASH : pt ? F.signed(ch, 2) + " pt" : F.pct(ch, 2, true);
-      return `<div class="mc-eco" title="${esc(say("series.age", { date: F.day(e.last[0]), days: e.ageDays }) + " " + say("series.prevrelease", { chg: said, date: F.day(e.prev[0]) }))}"><span><b>${esc(name)}</b></span><span class="r">${px(e.last[1], 2)} <small>${esc(e.unit)}</small></span><span class="r">${ch === null ? DASH : pt ? `<span class="mc-chg ${toneOf(ch)}">${glyphOf(ch)} ${said}</span>` : chg(ch)}</span><span class="r"><small>${esc(F.day(e.last[0]))} · ${e.ageDays} d old</small></span><span class="r">${sparkOf(pointsOf(e.spark))}</span></div>`;
-    });
-    put("ind", `<div class="mc-rows">${rows.join("")}</div>`);
-    srcSet("ind", srcNightly());
-  }
-
-  function paintFxGrid() {
-    const m = S.macro;
-    if (!m) return put("fxg", pend());
-    const br = m.fx.breadth;
-    const head = `<p class="mc-line">${br ? esc(say("fx.breadth", { up: br.up, n: br.n })) : esc(say("fx.breadth.few"))} <span class="mc-why">${esc(say("fx.nodxy"))}</span></p>`;
-    const rows = PAIRS.map((p) => {
-      const { n, b } = fxCell(p);
-      const live = b && b.status === "ok" ? `${px(b.rate, PAIR_DP(p))}` : null;
-      const val = live || (n && n.status === "ok" ? px(n.last[1], PAIR_DP(p)) : dashEl(n ? n.why || n.status : "failed"));
-      const when = live ? (b.at ? F.time(b.at) : say("fx.zone")) : n && n.status === "ok" ? F.day(n.last[0]) : "";
-      return `<button type="button" class="mc-row mc-pick" data-pair="${p}" aria-pressed="${p === S.pair}"><span><b>${p}</b> <small>${esc(when)}</small></span><span class="r">${val}</span><span class="r">${n && n.status === "ok" ? chg(n.chg1) : ""}</span><span class="r">${n && n.status === "ok" ? sparkOf(pointsOf(n.spark)) : ""}</span></button>`;
-    });
-    put("fxg", head + `<div class="mc-rows">${rows.join("")}</div>`);
-    srcSet("fxg", liveOf("fx") ? srcLive(S.live.board) : srcNightly());
-    $("mcB-fxg").querySelectorAll(".mc-pick").forEach((b) => b.addEventListener("click", () => { S.pair = b.dataset.pair; paintFxGrid(); paintFxChart(); loadLive(["fx"]); }));
-  }
-
-  function paintFxChart() {
-    const live = S.live.fx[S.pair];
-    if (!S.macro) return put("fxc", pend());
-    if (!S.liveOn) return put("fxc", `<p class="mc-note">${esc(say("state.live.off"))}</p>`);
-    if (!live) return put("fxc", `<p class="mc-note">${esc(S.pair)}: ${esc(say("state.pending"))}</p>`);
-    if (live.status !== "ok" || !live.bars.length) return put("fxc", `<p class="mc-note">${esc(S.pair)}: ${esc(say("state.withheld", { reason: why(live.why || "zone") }))} ${live.why === "zone" ? esc(say("fx.zone")) : ""}</p>`);
-    put("fxc", `<div class="mc-curvewrap" id="mcFxChart"></div><p class="mc-read" id="mcFxRead" role="status" aria-live="polite"></p>`);
-    srcSet("fxc", srcLive(live));
-    if (S.painters) S.painters.line($("mcFxChart"), live.bars, { label: S.pair, dp: PAIR_DP(S.pair), read: $("mcFxRead") });
-  }
-
-  function paintCmGrid() {
-    const m = S.macro;
-    if (!m) return put("cmg", pend());
-    const tiles = COMMOD.map(([k, name]) => seriesTile(name, m.commodities[k]));
-    const gc = m.futures.products.GC;
-    tiles.splice(2, 0, gc && gc.status === "ok" ? tile("Gold · " + monthOf(gc.label), px(gc.last[1], 2), chg(gc.chg1), F.day(gc.last[0]), pointsOf(gc.spark), say("commodities.gold")) : tile("Gold", dashEl(gc ? gc.why || gc.status : "failed"), "", "", null));
-    const bw = m.commodities.brentWti;
-    put("cmg", `<div class="mc-tiles">${tiles.join("")}</div><p class="mc-note">${esc(say("commodities.gold"))} ${esc(say("commodities.monthly"))}${bw ? " Brent less WTI " + px(bw.value, 2) + "." : ""}</p>`);
-    srcSet("cmg", srcNightly());
-  }
-
-  function paintCrPairs() {
-    const m = S.macro;
-    if (!m) return put("crp", pend());
-    const rows = CRYPTO.map(([s, name, pair]) => {
-      const n = m.crypto[s];
-      const b = S.live.board && S.live.board.crypto ? S.live.board.crypto[pair] : null;
-      if (!n || n.status !== "ok") return `<div class="mc-row"><span><b>${s}</b></span><span class="r">${dashEl(n ? n.why || n.status : "failed")}</span><span></span><span></span></div>`;
-      const val = b && b.status === "ok" ? px(b.close, s === "SOL" ? 2 : 0) : px(n.last[1], s === "SOL" ? 2 : 0);
-      const ck = n.check;
-      const chip = ck.v === "agree" ? `<span class="mc-chip ok" title="${esc(say("crypto.check.agree"))}">✓</span>` : ck.v === "differs" ? `<span class="mc-chip bad" title="${esc(say("crypto.check.differs", { gap: F.pct(ck.gap, 1) }))}">✕ ${F.pct(ck.gap, 1)}</span>` : `<span class="mc-chip" title="${esc(why("dates"))}">${DASH}</span>`;
-      return `<div class="mc-row"><span><b>${s}</b> <small>${esc(b && b.status === "ok" ? "24h" : F.day(n.last[0]))}</small></span><span class="r">${val}</span><span class="r">${b && b.status === "ok" ? chg(b.chg24) : chg(n.chg1)}</span><span class="r">${chip}</span></div>`;
-    });
-    const detail = CRYPTO.map(([s]) => { const n = m.crypto[s]; return n && n.status === "ok" ? `${s} 21d ${num(n.chg21) === null ? DASH : F.pct(n.chg21, 1, true)} · rv ${num(n.rv21) === null ? DASH : F.pct(n.rv21, 0)}` : ""; }).filter(Boolean).join(" · ");
-    put("crp", `<div class="mc-rows">${rows.join("")}</div><p class="mc-note">${esc(detail)} ${esc(say("crypto.rv"))}</p>`);
-    srcSet("crp", liveOf("crypto") ? srcLive(S.live.board) : srcNightly());
-  }
-
-  function paintCrChart() {
-    const c = S.live.crypto;
-    if (!S.macro) return put("crc", pend());
-    if (!S.liveOn) return put("crc", `<p class="mc-note">${esc(say("state.live.off"))}</p>`);
-    if (!c) return put("crc", pend());
-    if (!c.btc5m.length) return put("crc", `<p class="mc-note">${esc(say("state.withheld", { reason: why("empty") }))}</p>`);
-    put("crc", `<div class="mc-curvewrap" id="mcCrChart"></div><p class="mc-read" id="mcCrRead" role="status" aria-live="polite"></p>`);
-    srcSet("crc", srcLive(c));
-    if (S.painters) S.painters.line($("mcCrChart"), c.btc5m, { label: "BTC", dp: 0, read: $("mcCrRead") });
-  }
-
-  function paintCrWhales() {
-    const c = S.live.crypto;
-    if (!S.macro) return put("crw", pend());
-    if (!S.liveOn) return put("crw", `<p class="mc-note">${esc(say("state.live.off"))}</p>`);
-    if (!c) return put("crw", pend());
-    const w = c.whales, t = c.transfers;
-    let html = "";
-    if (w.status === "ok" && w.window) {
-      html += `<p class="mc-line"><b>Whale trades</b> ${esc(say("futures.window", { from: F.time(w.window[0]), to: F.time(w.window[1]) }))}</p>`;
-      const scale = Math.max(w.buy[1], w.sell[1], 1);
-      const bar = (label, pair, cls) => `<div class="mc-bar2"><span>${label}</span><svg viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label="${label} ${F.money(pair[1])}"><rect x="0" y="2" width="${Math.max(0.5, (pair[1] / scale) * 100)}" height="12" class="${cls}"/></svg><span class="r">${pair[0]} · ${F.money(pair[1])}</span></div>`;
-      html += bar("▲ Buy", w.buy, "buy") + bar("▼ Sell", w.sell, "sell");
-      if (w.nullValue) html += `<p class="mc-note">${w.nullValue} without a value</p>`;
-    } else html += `<p class="mc-note">Whale trades: ${esc(say("state.withheld", { reason: why(w.why || w.status) }))}</p>`;
-    if (t.status === "ok" && t.n) {
-      html += `<p class="mc-line"><b>Transfers</b> ${t.n} · ${F.money(t.usd)}</p><div class="mc-rows">${t.byType.slice(0, 3).map((r) => `<div class="mc-row"><span>${esc(r[0])}</span><span class="r">${r[1]}</span><span class="r">${F.money(r[2])}</span><span></span></div>`).join("")}${t.byChain.slice(0, 3).map((r) => `<div class="mc-row"><span>${esc(r[0])}</span><span class="r">${r[1]}</span><span class="r">${F.money(r[2])}</span><span></span></div>`).join("")}</div>`;
-    }
-    put("crw", html);
-    srcSet("crw", srcLive(c));
-  }
-
-  function paintFuBoard() {
-    const m = S.macro;
-    if (!m) return put("fub", pend());
-    const live = S.live.board && S.live.board.futures ? S.live.board.futures : {};
-    let html = "";
-    for (const [group, list] of GROUPS) {
-      html += `<p class="mc-line"><b>${group}</b></p><div class="mc-rows">` + list.map((p) => {
-        const x = m.futures.products[p];
-        const l = live[p];
-        if (!x || x.status !== "ok") return `<div class="mc-row"><span><b>${esc(PRODUCT_NAMES[p])}</b></span><span class="r">${dashEl(x ? x.why || x.status : "failed")}</span><span></span><span></span></div>`;
-        const extra = l && l.status === "ok" ? `OI ${l.oi === null ? DASH : F.int(l.oi)}` : "";
-        return `<div class="mc-row" title="${esc(say("futures.active"))}"><span><b>${esc(PRODUCT_NAMES[p])}</b> <small>${esc(monthOf(x.label))}</small></span><span class="r">${px(x.last[1], 2)}</span><span class="r">${chg(x.chg1)}</span><span class="r"><small>${esc(extra)}</small></span></div>`;
-      }).join("") + `</div>`;
-    }
-    put("fub", html);
-    srcSet("fub", liveOf("futures") ? srcLive(S.live.board) : srcNightly());
-  }
-
-  function paintFuCurve() {
-    const m = S.macro;
-    if (!m) return put("fuc", pend());
-    const key = S.seg.curve;
-    const c = m.futures.curves[key];
-    const seg = `<div class="mc-seg" role="group" aria-label="Contract curve">${["ES", "CL", "ZN"].map((k) => `<button type="button" data-cv="${k}" aria-pressed="${k === key}">${k}</button>`).join("")}</div>`;
-    if (!c || c.status !== "ok" || !c.points.length) {
-      put("fuc", `${seg}<p class="mc-note">${esc(say("state.withheld", { reason: why(c ? c.why || c.status : "failed") }))}</p>`);
-    } else {
-      const chip = c.state ? `<span class="mc-chip">${esc(c.state)}</span> ${num(c.spread12) === null ? "" : F.pct(c.spread12, 2, true)}` : dashEl("dates");
-      put("fuc", `${seg}<p class="mc-line">${chip} ${key === "ES" ? esc(say("futures.carry")) : ""}</p><div class="mc-curvewrap" id="mcFuChart"></div><p class="mc-read" id="mcFuRead" role="status" aria-live="polite"></p>`);
-      if (S.painters) S.painters.contract($("mcFuChart"), c.points, $("mcFuRead"), say("futures.stale", { date: "{date}" }));
-    }
-    srcSet("fuc", say("futures.curve"));
-    $("mcB-fuc").querySelectorAll("[data-cv]").forEach((b) => b.addEventListener("click", () => { S.seg.curve = b.dataset.cv; paintFuCurve(); }));
-  }
-
-  function paintFuLarge() {
-    const m = S.macro;
-    if (!m) return put("ful", pend());
-    const lg = S.live.futures && S.live.futures.byProduct ? { window: S.live.futures.window, byProduct: S.live.futures.byProduct, top: [] } : m.futures.large;
-    if (!lg || !lg.window) return put("ful", `<p class="mc-note">${esc(say("state.withheld", { reason: why("empty") }))}</p>`);
-    const prods = Object.keys(lg.byProduct);
-    const rows = prods.map((p) => {
-      const b = lg.byProduct[p];
-      const total = b.buy[1] + b.sell[1] + b.none[1] || 1;
-      return `<div class="mc-bar2"><span><b>${p}</b></span><span class="mc-bar3" data-p="${p}">${S.painters ? S.painters.split(b) : ""}</span><span class="r"><small>${b.buy[0]}/${b.sell[0]}/${b.none[0]}${b.crossed[0] ? " +" + b.crossed[0] + "x" : ""}</small></span></div>`;
-    });
-    const top = (lg.top || []).slice(0, 6).map((t) => `<div class="mc-row"><span><small>${esc(F.time(t[0]))}</small> <b>${esc(t[1])}</b></span><span class="r">${t[3] === "buy" ? "▲" : t[3] === "sell" ? "▼" : "–"} ${esc(F.int(t[4]))}</span><span class="r">${px(t[5], 2)}</span><span></span></div>`);
-    put("ful", `<p class="mc-line">${esc(say("futures.window", { from: F.time(lg.window[0]), to: F.time(lg.window[1]) }))}</p>${rows.join("")}<div class="mc-rows">${top.join("")}</div><p class="mc-note">${esc(say("futures.crossed"))} ${esc(say("futures.none"))}</p>`);
-    srcSet("ful", S.live.futures ? srcLive(S.live.futures) : srcNightly());
-  }
-
-  function paintOdds() {
-    const m = S.macro;
-    if (!m) { put("odc", pend()); put("odd", pend()); return; }
-    const ev = eventsOf();
-    if (!ev.length) put("odc", `<p class="mc-note">${esc(say("odds.none"))}</p>`);
-    else {
-      let html = "";
-      for (const e of ev.slice(0, 10)) {
-        html += `<div class="mc-ev"><em>${esc(e.event)}</em><span>${esc(evWhen(e))}</span><span class="mc-chip">${esc(e.tag || "")}</span></div>`;
-        if (!e.markets.length) html += `<p class="mc-note">${esc(say("odds.none"))}</p>`;
-        for (const mk of e.markets) {
-          html += `<button type="button" class="mc-odds" data-id="${esc(mk.id)}" aria-pressed="${S.oddId === mk.id}" title="${esc(say("odds.price", { p: F.pct(mk.price, 0) }))}"><span class="nm">${esc(mk.outcome || "")} <small>${esc(mk.question)}</small></span><span class="hs">${S.painters ? S.painters.bar(mk.price, mk.thin) : ""}</span><span class="pr">${F.pct(mk.price, 0)}</span><span class="hs">${S.painters ? S.painters.hist(mk.history) : ""}</span></button>`;
-        }
+  function paintCompare() {
+    const host = $("mcCmpB"), wide = B.WIDE.matches;
+    if (!S.macro) return blank(host);
+    B.present(host);
+    if (wide !== (five !== null) || (!compare && !five)) {
+      host.replaceChildren();
+      compare = five = seg = null;
+      const head = $("mcCmp").querySelector(".ui-mod-h"), held = head.querySelector(".ui-seg");
+      if (held) held.remove();
+      if (wide) {
+        five = GROUPS.map(([g, , short]) => { const plot = h("div", { class: "lx-plot" }), m = h("span", { class: "lx-meta" }); host.append(h("div", { class: "bx-five" }, h("p", { class: "bx-sub" }, h("b", null, short), m), plot)); return [g, B.lines(plot, { label: short, read: m })]; });
+        host.classList.add("is-five");
+      } else {
+        host.classList.remove("is-five");
+        const plot = h("div", { class: "lx-plot bx-fill" });
+        host.append(plot);
+        compare = B.lines(plot, { label: "63 sessions, rebased", read: $("mcCmpM") });
       }
-      const un = m.odds.unmatched || [];
-      if (un.length) html += `<p class="mc-line"><b>${esc(say("odds.unmatched"))}</b></p>` + un.map((u) => `<div class="mc-ev"><em>${esc(u.question)}</em><span>${F.pct(u.price, 0)}</span></div>`).join("");
-      put("odc", html);
-      $("mcB-odc").querySelectorAll(".mc-odds").forEach((b) => b.addEventListener("click", () => { S.oddId = b.dataset.id; paintOdds(); }));
     }
-    srcSet("odc", srcNightly());
-    const all = ev.flatMap((e) => e.markets);
-    const mk = all.find((x) => x.id === S.oddId) || all[0];
-    if (!mk) return put("odd", `<p class="mc-note">${esc(say("odds.none"))}</p>`);
-    const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
-    put("odd", `<p class="mc-line"><b>${esc(mk.question)}</b></p><p class="mc-line">${esc(say("odds.price", { p: F.pct(mk.price, 0) }))}${mk.thin ? " " + esc(say("odds.thin")) : ""}${mk.basis === "last" ? " " + esc(say("odds.last")) : ""}${mk.resolved ? " " + esc(say("odds.resolved")) : ""}</p><dl class="mc-kv">${kv("Resolves", esc(mk.resolves ? F.day(F.trtDay(mk.resolves)) + " " + F.time(mk.resolves) : DASH))}${kv("Bid / ask", num(mk.bid) === null ? DASH : F.pct(mk.bid, 0) + " / " + F.pct(mk.ask, 0))}${kv("Spread", num(mk.spread) === null ? DASH : F.pct(mk.spread, 1))}${kv("Liquidity", num(mk.liquidity) === null ? DASH : F.money(mk.liquidity))}${kv("Volume", num(mk.volume) === null ? DASH : F.money(mk.volume))}</dl>` +
-      (num(mk.top5Share) === null ? "" : `<p class="mc-note">${esc(say("odds.concentration", { s: F.pct(mk.top5Share, 0) }))} ${esc(say("odds.bots", { s: F.pct(mk.botShare, 0) }))}</p>`) +
-      (mk.holders ? `<p class="mc-note">${esc(say("odds.holders", { w: F.pct(mk.holders.median, 0), cat: "Finance" }))}</p>` : "") + `<div class="mc-curvewrap" id="mcOddHist"></div>`);
-    srcSet("odd", srcNightly());
-    if (S.painters) S.painters.histBig($("mcOddHist"), mk.history);
+    if (five) { for (const [g, c] of five) { if (c.data !== S.rows) c.set(feed(g, true)); c.hot(S.group === g ? S.lead : null); } return; }
+    const at = GROUPS.findIndex((x) => x[0] === S.group);
+    if (!seg || seg.dataset.at !== String(at)) {
+      const next = U.segmented("Group to compare", GROUPS.map(([, , short]) => ({ label: short })), (i) => { S.group = GROUPS[i][0]; S.lead = null; seg.dataset.at = String(i); paintCompare(); }, at);
+      next.dataset.at = String(at);
+      if (seg) seg.replaceWith(next); else $("mcCmp").querySelector(".ui-mod-h").append(next);
+      seg = next;
+    }
+    compare.set(feed(S.group, false));
+    compare.hot(S.lead);
   }
 
-  const seHead = (a, b) => `<div class="mc-int mc-h" aria-hidden="true"><span>Ticker</span><span class="r">Yrs</span><span>Share up, 95%</span><span class="r">Up</span><span>${a}</span><span class="r">${b}</span></div>`;
+  function curveData() {
+    const r = S.macro && S.macro.rates;
+    if (!r || r.status !== "ok" || !Array.isArray(r.curve)) return null;
+    const rows = r.curve.filter((c) => TENORS[c[0]] && known(c[1])).map((c) => ({ k: TENORS[c[0]][0], t: TENORS[c[0]][1], v: c[1], d: c[2], m: num(c[3]), md: c[4], y: num(c[5]), yd: c[6] }));
+    if (rows.length < 2) return null;
+    const at = (k) => rows.find((x) => x.k === k), two = at("2Y"), ten = at("10Y"), gap = (q) => (two && ten && known(two[q]) && known(ten[q]) ? Math.round((ten[q] - two[q]) * 100) : null);
+    const first = (q) => { const x = rows.find((c) => c[q]); return x ? x[q] : null; }, old = first("yd");
+    return { rows, two, ten, fund: Array.isArray(r.fedFunds) ? num(r.fedFunds[0]) : null, s: { v: r.spreads ? num(r.spreads.s2s10) : null, m: gap("m"), y: gap("y") }, s3: r.spreads ? num(r.spreads.s3m10) : null, day: F.day(first("d")), month: first("md") ? F.day(first("md")) : "a month ago", year: old ? F.day(old).slice(0, 3) + " " + old.slice(0, 4) : "a year ago" };
+  }
+  const curveSaid = (d) => "Treasury yields on " + d.day + ": " + d.rows.map((r) => r.k + " " + F.px(r.v, 2) + "%").join(", ") + (known(d.s.v) ? ". The 10-year less the 2-year is " + bp(d.s.v) + " basis points" : "") + ".";
 
-  function seasonRow(r) {
-    const t = r[0];
-    if (r[2] === null) return `<div class="mc-int"><span><b>${esc(t)}</b></span><span class="r">${r[1]}</span><span class="r" style="grid-column: 3 / 7">${esc(say("season.few"))}</span></div>`;
-    const lo = r[3], hi = r[4], k = r[2], n = r[1];
-    const coin = lo <= 0.5 && 0.5 <= hi;
-    const mean = r[5], zero = r[6] <= 0 && 0 <= r[7];
-    const label = say("season.cell", { k, n, lo: F.pct(lo, 0), hi: F.pct(hi, 0) });
-    return `<div class="mc-int" role="group" aria-label="${esc(t + ". " + label + " " + (coin ? say("season.coin") : "") + " " + say("season.mean", { m: F.pct(mean, 1, true), a: F.pct(r[6], 1, true), b: F.pct(r[7], 1, true) }))}"><span><b>${esc(t)}</b></span><span class="r">${n}</span><span class="r">${S.painters ? S.painters.interval(r[3], r[4], k / n) : ""}</span><span class="r">${k}/${n}</span><span title="${esc(say("season.mean", { m: F.pct(mean, 1, true), a: F.pct(r[6], 1, true), b: F.pct(r[7], 1, true) }))}">${F.pct(mean, 1, true)} <small>${esc(F.pct(r[6], 1, true) + " to " + F.pct(r[7], 1, true))}</small></span><span class="r"><span class="mc-chip" title="${esc(zero ? say("season.zero") : "")}">${coin ? "● Coin" : mean > 0 ? "▲" : "▼"}</span></span></div>`;
+  function drawCurve(d, big) {
+    return (el, W, H) => {
+      const svg = L.svgIn(el, W, H, curveSaid(d)), slim = W < 420, left = slim ? 74 : big ? 104 : 88, right = slim ? 46 : 62, line = big ? 20 : 17;
+      const far = W - left - right, put = new Map(B.spread(d.rows.map((r) => ({ t: r.t, y: left + Math.sqrt(r.t / 30) * far })), slim ? 34 : 38, left, left + far).map((q) => [q.t, q.y])), X = (t) => put.get(t) ?? left + Math.sqrt(t / 30) * far, strips = big ? [["m", "Since " + d.month + ", bp"], ["y", "Since " + d.year + ", bp"]].filter(([q]) => d.rows.some((r) => known(r[q]))) : [];
+      const tall = big ? clamp(H * 0.19, 74, 190) : 0, foot = big ? 24 + strips.length * tall : line * 4 + 4, base = H - foot;
+      const all = d.rows.flatMap((r) => [r.v, r.m, r.y]).filter(known).concat(known(d.fund) ? [d.fund] : []), lo = Math.min(...all), hi = Math.max(...all);
+      const Y = (v) => (big ? 26 : 12) + (hi - v) / ((hi - lo) || 1) * (base - (big ? 26 : 12) - 12), g = s("g", null, svg);
+      const own = (q) => d.rows.filter((r) => known(r[q])).map((r) => [X(r.t), Y(r[q])]);
+      const near = (y) => known(d.fund) && Math.abs(y - 4 - Y(d.fund)) < 15;
+      for (const v of B.ticks(lo, hi, Math.max(2, Math.floor(base / 90))).at) { const y = Math.round(Y(v)) + 0.5; s("path", { class: "lx-hair", d: `M0 ${y}H${W}` }, g); if (!near(y)) s("text", { class: "lx-tx-3", x: 0, y: y - 4, text: F.px(v, 1) + "%" }, g); }
+      for (const r of d.rows) s("path", { class: "lx-hair", d: `M${Math.round(X(r.t)) + 0.5} ${f1(Y(r.v))}V${big ? H : base}` }, g);
+      const now = own("v"), path = L.smooth(now);
+      s("path", { d: path + `L${f1(now[now.length - 1][0])} ${base}L${f1(now[0][0])} ${base}Z`, fill: L.fade(svg, "white", 0.17, 0, L.nextId("c")) }, g);
+      beam(g, L.smooth(own("y")), { tone: "flat", w: 1.1, k: 0 });
+      beam(g, L.smooth(own("m")), { tone: "white", w: 1.1, k: 0, a: 0.62, dash: "2 3" });
+      if (known(d.fund)) {
+        s("path", { class: "lx-ref", d: `M${f1(X(0))} ${f1(Y(d.fund))}L${f1(now[0][0])} ${f1(now[0][1])}` }, g);
+        s("circle", { cx: f1(X(0)), cy: f1(Y(d.fund)), r: 3, class: "bx-open" }, g);
+        s("text", { class: "lx-tx-3", x: f1(X(0) - 8), y: f1(Y(d.fund) + 4), "text-anchor": "end", text: "Funds " + F.px(d.fund, 2) }, g);
+      }
+      beam(g, path, { tone: "white", w: 1.9, k: 0.85 });
+      if (d.two && d.ten && known(d.s.v)) {
+        const x2 = X(2), x10 = X(10), a = Y(d.two.v), b = Y(d.ten.v);
+        s("path", { class: "lx-ref", d: `M${f1(x2)} ${f1(a)}H${f1(x10 + 6)}` }, g);
+        s("path", { class: "lx-rule-r", d: `M${f1(x10 + 6)} ${f1(a)}V${f1(b)}M${f1(x10 + 3)} ${f1(a)}h6M${f1(x10 + 3)} ${f1(b)}h6` }, g);
+        s("text", { class: "bx-n2", x: f1(x10 + 14), y: f1((a + b) / 2 + (Math.abs(a - b) < 14 ? 10 : 4)), text: (slim ? "" : "2s10s ") + bp(d.s.v) + " bp" }, g);
+      }
+      for (const r of d.rows) point(g, X(r.t), Y(r.v), { tone: "white", r: big ? 2.8 : 2.2, k: 0.7 });
+      const end = d.rows[d.rows.length - 1], tags = [["Now", end.v, 1], [d.month, end.m, 3], [d.year, end.y, 3]].filter((t) => known(t[1])).map(([t, v, n], o) => ({ t, n, o, y: Y(v) + 4 }));
+      for (const t of B.spread(tags, 13, 10, base - 4)) s("text", { class: "lx-tx-" + t.n, x: f1(X(end.t) + 9), y: f1(t.y), text: slim ? t.t.replace(/ 20(\d{2})$/, " \u2019$1") : t.t }, g);
+      if (big) return drawStrips(g, d, strips, { X, W, H, base, tall, Y, right, slim });
+      const at = (k) => base + 13 + k * line;
+      s("path", { class: "lx-hair", d: `M0 ${Math.round(at(0) + 5) + 0.5}H${W}` }, g);
+      const put3 = (k, label, get, cls, sum) => {
+        s("text", { class: "lx-tx-3", x: 0, y: at(k), text: label }, g);
+        for (const r of d.rows) { const v = get(r); if (v !== null) s("text", { class: cls, x: f1(X(r.t)), y: at(k), "text-anchor": "middle", text: v }, g); }
+        if (sum !== null) s("text", { class: cls, x: W, y: at(k), "text-anchor": "end", text: sum }, g);
+      };
+      const diff = (r, q) => (known(r[q]) ? bp(Math.round((r.v - r[q]) * 100)) : U.DASH), sum = (q) => (known(d.s.v) && known(d.s[q]) ? bp(Math.round(d.s.v) - d.s[q]) : U.DASH);
+      put3(0, "", (r) => r.k, "lx-tx-3", "2s10s");
+      put3(1, d.day, (r) => F.px(r.v, 2), "bx-n1", known(d.s.v) ? bp(d.s.v) : U.DASH);
+      put3(2, "bp, " + d.month, (r) => diff(r, "m"), "bx-n2", sum("m"));
+      put3(3, "bp, " + d.year, (r) => diff(r, "y"), "bx-n2", sum("y"));
+    };
   }
 
-  function paintSeasonFunds() {
-    const m = S.macro;
-    if (!m) return put("sef", pend());
-    const slot = S.seg.season;
-    const seg = `<div class="mc-seg" role="group" aria-label="Month">${[["this", "This month"], ["next", "Next month"]].map(([k, l]) => `<button type="button" data-se="${k}" aria-pressed="${k === slot}">${l}</button>`).join("")}</div>`;
-    const rows = (m.seasonality.funds[slot] || []).map(seasonRow);
-    put("sef", `${seg}<p class="mc-note">${esc(say("season.def"))} ${esc(say("season.key"))}</p>${seHead("Average, 95%", "")}<div class="mc-rows">${rows.join("")}</div>`);
-    srcSet("sef", srcNightly());
-    $("mcB-sef").querySelectorAll("[data-se]").forEach((b) => b.addEventListener("click", () => { S.seg.season = b.dataset.se; paintSeasonFunds(); paintSeasonScreen(); }));
-  }
-
-  function paintSeasonScreen() {
-    const m = S.macro;
-    if (!m) return put("sep", pend());
-    const p = m.seasonality.performers[S.seg.season];
-    if (!p || !p.rows.length) return put("sep", `<p class="mc-note">${esc(say("state.withheld", { reason: why("empty") }))}</p>`);
-    const head = `<p class="mc-line">${esc(say("season.screen", { s: p.survive, n: p.tested }))} <span class="mc-why">${esc(say("season.rank"))}</span></p>`;
-    const rows = p.rows.map((r) => {
-      const ok = r[6] !== null && r[6] <= 0.1;
-      const lo = r[4], hi = r[5];
-      return `<div class="mc-int" role="group" aria-label="${esc(r[0] + ". " + say("season.cell", { k: r[3], n: r[2], lo: F.pct(lo, 0), hi: F.pct(hi, 0) }))}"><span><a href="/flows/ticker/?t=${encodeURIComponent(r[0])}"><b>${esc(r[0])}</b></a></span><span class="r">${r[2]}</span><span class="r">${S.painters ? S.painters.interval(lo, hi, r[3] / r[2]) : ""}</span><span class="r">${r[3]}/${r[2]}</span><span><small>${esc(r[1] || "")}</small></span><span class="r">${ok ? "✓" : ""}</span></div>`;
+  function drawStrips(g, d, strips, o) {
+    for (const r of d.rows) {
+      const first = r === d.rows[0], last = r === d.rows[d.rows.length - 1];
+      s("text", { class: "bx-n1", x: f1(o.X(r.t) - (first || last ? 9 : 0)), y: f1(o.Y(r.v) - (first ? 6 : 10)), "text-anchor": first || last ? "end" : "middle", text: F.px(r.v, 2) }, g);
+      s("text", { class: "lx-tx-2", x: f1(o.X(r.t)), y: o.base + 15, "text-anchor": "middle", text: r.k }, g);
+    }
+    strips.forEach(([q, title], i) => {
+      const top = o.base + 24 + i * o.tall, vs = d.rows.filter((r) => known(r[q])).map((r) => ({ t: r.t, k: r.k, v: Math.round((r.v - r[q]) * 100) })), all = vs.map((x) => x.v).concat(0), lo = Math.min(...all), hi = Math.max(...all), most = Math.max(...all.map(Math.abs)) || 1;
+      const under = o.slim ? 34 : 22, Y = (v) => top + under + (hi - v) / ((hi - lo) || 1) * (o.tall - under - 22), zero = Math.round(Y(0)) + 0.5;
+      s("path", { class: "lx-hair", d: `M0 ${Math.round(top) + 0.5}H${o.W}` }, g);
+      s("text", { class: "lx-tx-3", x: 0, y: top + 14, text: title }, g);
+      s("path", { class: "lx-ref", d: `M${f1(o.X(0))} ${zero}H${f1(o.X(30) + 6)}` }, g);
+      for (const x of vs) {
+        if (x.v) beam(g, `M${f1(o.X(x.t))} ${zero}V${f1(Y(x.v))}`, { tone: "white", w: 3, k: Math.abs(x.v) / most, cap: "butt" });
+        s("text", { class: "bx-n2", x: f1(o.X(x.t)), y: f1(x.v < 0 ? Y(x.v) + 14 : Y(x.v) - 7), "text-anchor": "middle", text: bp(x.v) }, g);
+      }
+      if (known(d.s.v) && known(d.s[q])) { s("text", { class: "lx-tx-3", x: o.W, y: top + 14, "text-anchor": "end", text: "2s10s" }, g); s("text", { class: "bx-n1", x: o.W, y: top + 31, "text-anchor": "end", text: bp(Math.round(d.s.v) - d.s[q]) }, g); }
     });
-    put("sep", head + seHead("Sector", "Passes") + `<div class="mc-rows">${rows.join("")}</div>`);
-    srcSet("sep", srcNightly());
   }
 
-  const PAINT = {
-    eq: paintEq, rt: paintRt, fx: paintFxOverview, cm: paintCmOverview, cr: paintCrOverview, cal: paintCalOverview, mv: paintMv,
-    curve: paintCurve, sprd: paintSprd, ff: paintFf, ind: paintInd, fxg: paintFxGrid, fxc: paintFxChart, cmg: paintCmGrid,
-    crp: paintCrPairs, crc: paintCrChart, crw: paintCrWhales, fub: paintFuBoard, fuc: paintFuCurve, ful: paintFuLarge,
-    odc: paintOdds, sef: paintSeasonFunds, sep: paintSeasonScreen,
+  function curveSheet() {
+    const d = curveData();
+    if (!d) return;
+    B.sheet("Treasury curve", d.day, (body) => {
+      const cellOf = (v, text) => h("td", null, v === null ? U.DASH : text(v)), pct = (v) => F.px(v, 2) + "%";
+      body.append(h("table", { class: "bx-t" }, h("thead", null, h("tr", null, ["Maturity", d.day, d.month, d.year, "bp, month", "bp, year"].map((t) => h("th", { scope: "col" }, t)))),
+        h("tbody", null, d.rows.map((r) => h("tr", null, h("th", { scope: "row" }, r.k), cellOf(r.v, pct), cellOf(r.m, pct), cellOf(r.y, pct), cellOf(known(r.m) ? r.v - r.m : null, (v) => bp(Math.round(v * 100))), cellOf(known(r.y) ? r.v - r.y : null, (v) => bp(Math.round(v * 100))))))),
+        h("p", { class: "bx-foot" }, "Each maturity is the feed's own date. A month is 21 sessions, a year 252."));
+    });
+  }
+
+  function paintCurve(id, big) {
+    const host = $(id + "B"), d = S.macro ? curveData() : null;
+    if (!d) return S.macro ? B.absent(host, withheld(S.macro.rates)) : blank(host);
+    B.present(host);
+    let plot = host.querySelector(".lx-plot");
+    if (!plot) { plot = h("div", { class: "lx-plot bx-fill" }); host.append(plot); $(id).querySelector(".ui-mod-h").append(B.more("Table", curveSheet, "Treasury curve as a table")); }
+    L.stage(plot, drawCurve(d, big));
+    B.rest($(id + "M"), d.day + (known(d.s3) ? MID + "3m10s " + bp(d.s3) + " bp" : ""));
+  }
+
+  function releases() {
+    const rows = S.events && S.events.macro && Array.isArray(S.events.macro.rows) ? S.events.macro.rows : [], odds = S.macro && S.macro.odds && Array.isArray(S.macro.odds.events) ? S.macro.odds.events : [];
+    return B.releases(rows.length ? rows : odds, B.markets(S.macro && S.macro.odds));
+  }
+  const oddsCol = { k: "o", t: "Odds", min: 46, p: 1, said: "A prediction market's own price, not a forecast", f: (n, r) => { put(n, r.market ? B.marketPx(r.market) : null); T.why(n, r.market ? B.marketSaid(r.market) : "No prediction market matches this release"); } };
+  const releaseCol = (min) => ({ k: "e", t: "Release", l: true, min, w: `minmax(${min}px, 1fr)`, f: (n, r) => { n.classList.add("bx-cut"); put(n, r.name); T.why(n, r.name); } });
+  const whenCols = (rows, w) => {
+    const odds = rows.some((r) => r.market), next = rows.some((r) => r.next.length), size = (get, least) => Math.max(least, ...rows.map((r) => Math.ceil(get(r).length * 6.9)));
+    if (B.flow()) return [
+      { k: "w", t: "TRT", l: true, min: 46, w: "46px", f: B.stacked((r) => ({ a: F.time(r.at, false), b: F.day(r.day) })) },
+      releaseCol(120),
+      odds ? oddsCol : null,
+      { k: "p", t: "Prior", min: 62, f: B.stacked((r) => ({ a: r.prior[0] || null, b: r.prior[1] || (r.period ? "for " + r.period : "\u2060") })) },
+    ].filter(Boolean);
+    const name = Math.min(200, size((r) => r.name, 120)), rest = 42 + 36 + name + (odds ? 58 : 0) + (next ? 60 : 0) + 48, tight = rest + size((r) => r.prior.join(", "), 48) > w, prior = (r) => (tight ? r.prior.slice(0, 1) : r.prior).join(", ");
+    return [
+      { k: "d", t: "Date", l: true, min: 42, f: (n, r, c) => put(n, c.i && r.first === false ? "\u2060" : F.day(r.day)) },
+      { k: "h", t: "TRT", l: true, min: 36, f: (n, r) => put(n, F.time(r.at, false)) },
+      releaseCol(name),
+      { k: "x", t: "For", min: 26, p: 2, f: (n, r) => put(n, r.period) },
+      next ? { k: "c", t: "Expected", min: size((r) => r.next.join(", "), 48), p: 1, f: (n, r) => put(n, r.next.join(", ")) } : null,
+      { k: "p", t: "Prior", min: size(prior, 48), f: (n, r) => { put(n, prior(r)); T.why(n, r.prior.join(", ")); } },
+      odds ? oddsCol : null,
+    ].filter(Boolean);
   };
-
-  function paintAll() {
-    paintHero();
-    paintMeta();
-    for (const fn of Object.values(PAINT)) fn();
-    fitAll();
+  const dated = (rows) => rows.map((r, i) => ({ ...r, first: i === 0 || rows[i - 1].day !== r.day }));
+  function releaseSheet() {
+    B.sheet("Releases", "times in TRT", (body) => { const t = T.table(body, { label: "Scheduled releases", key: (r) => r.key, scroll: true, cols: (w) => whenCols(releases(), w) }); t.set(dated(releases())); });
   }
-
-  function fitModule(mod) {
-    const body = mod.querySelector(".mc-body");
-    const btn = mod.querySelector(".mc-all");
-    if (!body || !btn) return;
-    const items = [...body.querySelectorAll(".mc-rows > .mc-row, .mc-rows > .mc-int, .mc-rows > .mc-eco, .mc-tiles > .mc-tile")];
-    items.forEach((i) => i.classList.remove("is-cut"));
-    if (!items.length) { btn.hidden = !mod.dataset.table; return; }
-    let cut = 0;
-    while (body.scrollHeight > body.clientHeight + 1 && cut < items.length - 2) {
-      const last = [...items].reverse().find((i) => !i.classList.contains("is-cut"));
-      if (!last) break;
-      last.classList.add("is-cut");
-      cut++;
+  const calendars = new Map();
+  function paintReleases(id) {
+    const host = $(id + "B"), rows = releases();
+    if (!rows.length) return S.macro || S.events ? B.absent(host, "No release is in the calendar.") : blank(host);
+    B.present(host);
+    if (!calendars.has(id)) {
+      const all = B.more("", releaseSheet, "All releases");
+      $(id).querySelector(".ui-mod-h").append(all);
+      calendars.set(id, T.table(host, { label: "Scheduled releases", key: (r) => r.key, fill: [24, B.WIDE.matches ? 44 : 26], get scroll() { return B.flow(); }, cols: (w) => whenCols(releases(), w), fit: (shown, n) => { all.hidden = shown >= n; all.textContent = "+" + (n - shown) + " more"; } }));
     }
-    btn.hidden = cut === 0 && !mod.dataset.table;
-    btn.dataset.cut = String(cut);
+    calendars.get(id).set(dated(rows));
+    B.rest($(id + "M"), rows.length + " ahead");
   }
-  function fitAll() { document.querySelectorAll(".mc-mod:not(.is-off)").forEach((mod) => { if (mod.offsetParent !== null || !mod.closest("[inert]")) fitModule(mod); }); }
 
-  function openDialog(title, html) {
-    $("mcDlgT").textContent = title;
-    $("mcDlgB").innerHTML = html;
-    const d = $("mcDlg");
-    if (typeof d.showModal === "function" && !d.open) d.showModal();
+  const SCALE = [[/thousands of persons/i, 1e3, ""], [/millions of dollars/i, 1e6, "$"], [/billions of dollars/i, 1e9, "$"], [/dollars/i, 1, "$"]];
+  function economy() {
+    const E = (S.macro && S.macro.economy) || {};
+    return SERIES.map(([k, name]) => {
+      const x = E[k];
+      if (!x || x.status !== "ok" || !Array.isArray(x.last)) return { k, name, none: withheld(x), sp: [], age: 0 };
+      const sp = closes(x), pt = /percent/i.test(x.unit || ""), per = x.interval === "monthly" ? 12 : x.interval === "quarterly" ? 4 : 1, was = sp[sp.length - 1 - per], sc = SCALE.find(([re]) => re.test(x.unit || "")), v = x.last[1];
+      const move = (a, b) => (known(a) && known(b) ? (pt ? a - b : b ? a / b - 1 : null) : null), mo = +String(x.last[0]).slice(5, 7);
+      const show = (q) => (pt ? F.px(q, 2) + "%" : sc ? (sc[2] ? F.money(q * sc[1]) : F.num(q * sc[1])) : px(q, 2));
+      return {
+        k, name, pt, sp, show, dates: datesOf(x), unit: x.unit || "", age: x.ageDays || 0, d: x.last[0], v: show(v),
+        ch: move(v, x.prev ? num(x.prev[1]) : null), yr: x.interval === "annual" ? null : move(v, num(was)),
+        of: x.interval === "monthly" ? F.day(x.last[0]).slice(0, 3) : x.interval === "quarterly" ? "Q" + Math.ceil(mo / 3) : String(x.last[0]).slice(0, 4),
+      };
+    });
   }
-  function showAll(mod) {
-    const body = mod.querySelector(".mc-body");
-    const title = mod.querySelector(".ui-mod-t").textContent;
-    if (mod.dataset.m === "curve" && S.macro && S.macro.rates && S.macro.rates.curve) {
-      const rows = S.macro.rates.curve.map((r) => `<tr><td>${esc(MATS[r[0]])}</td><td class="r">${px(r[1], 2)}%</td><td>${esc(F.day(r[2]))}</td><td class="r">${num(r[3]) === null ? DASH : px(r[3], 2) + "%"}</td><td class="r">${num(r[5]) === null ? DASH : px(r[5], 2) + "%"}</td></tr>`).join("");
-      return openDialog(title, `<table><thead><tr><th>Maturity</th><th class="r">Latest</th><th>Date</th><th class="r">21 sessions back</th><th class="r">252 sessions back</th></tr></thead><tbody>${rows}</tbody></table>`);
+  const moveSaid = (r, v) => (known(v) ? (r.pt ? F.signed(v, 2) + " pt" : F.pct(v, 1, true)) : null);
+  const fresh = () => { const all = economy(); return { rows: all.filter((r) => r.none || r.age <= OLD_DAYS), old: all.filter((r) => !r.none && r.age > OLD_DAYS) }; };
+  const econNote = () => { const o = fresh().old; return o.length ? o.map((r) => r.name.split(",")[0] + " was last read for " + r.d.slice(0, 4)).join(", ") + "; left out" : "24 readings each"; };
+  const econCols = () => [
+    { k: "t", t: "Series", l: true, min: 104, w: "minmax(104px, 1fr)", f: (n, r) => { put(n, r.name); T.why(n, r.none || (r.unit ? "Unit: " + r.unit : null)); } },
+    { k: "px", t: "Last", min: 62, f: (n, r) => { put(n, r.v); T.why(n, r.none); } },
+    { k: "c", t: "Change", min: 62, said: "Against the reading before it", f: (n, r) => put(n, moveSaid(r, r.ch)) },
+    { k: "y", t: "Year", min: 58, p: 1, said: "Against the same reading a year before", f: (n, r) => put(n, moveSaid(r, r.yr)) },
+    cell.rug((r) => ({ values: r.sp, why: r.none }), { k: "rg", t: "24 readings", said: "Each reading from the lowest to the highest, the last one lit", min: 84, w: "minmax(84px, 0.8fr)", p: 3, of: "readings" }),
+    cell.spark((r) => ({ values: r.sp }), { k: "sp", t: "Path", min: 64, w: "minmax(64px, 0.6fr)", p: 2 }),
+    { k: "x", t: "For", min: 34, f: (n, r) => { put(n, r.of); T.why(n, r.d ? "Dated " + F.day(r.d) + ", " + r.age + " days before the session" : null); } },
+  ];
+  const econs = new Map();
+  function yearly(r) { return r.sp.map((v, i) => (i >= 12 && r.sp[i - 12] && known(v) ? v / r.sp[i - 12] - 1 : null)).slice(12); }
+  function drawSeries(r, vs, dates, show) {
+    return (el, W, H) => {
+      const pts = vs.map((v, i) => [i, v]).filter((p) => known(p[1])), svg = L.svgIn(el, W, H, r.name + ", " + pts.length + " readings, last " + show(pts[pts.length - 1][1])), g = s("g", null, svg);
+      if (pts.length < 2) return;
+      const lo = Math.min(...pts.map((p) => p[1])), hi = Math.max(...pts.map((p) => p[1])), X = (i) => i / (vs.length - 1) * (W - 6), Y = (v) => 14 + (hi - v) / ((hi - lo) || 1) * (H - 46), P = B.trace(g, vs.map((v, i) => (known(v) ? [X(i), Y(v)] : null)), { curve: true, tone: "white", w: 1.5, k: 0.55, base: H - 16, under: L.fade(svg, "white", 0.12, 0, L.nextId("e")) }), e = P[P.length - 1];
+      point(g, e[0], e[1], { tone: "white", r: 2.2 });
+      s("path", { class: "lx-hair", d: `M0 ${H - 15.5}H${W}` }, g);
+      s("text", { class: "lx-tx-3", x: 0, y: H - 3, text: spanOf(dates[0]) }, g);
+      s("text", { class: "lx-tx-3", x: W, y: H - 3, "text-anchor": "end", text: spanOf(dates[dates.length - 1]) }, g);
+      s("text", { class: "lx-tx-3", x: 0, y: 9, text: show(hi) }, g);
+    };
+  }
+  const spanOf = (d) => (d ? F.day(d).slice(0, 3) + " " + String(d).slice(0, 4) : "");
+  function paintGrid(host, rows) {
+    if (!host.classList.contains("is-grid")) host.replaceChildren();
+    host.classList.add("is-grid");
+    const good = rows.filter((r) => !r.none && r.sp.length > 2);
+    host.replaceChildren(...good.map((r, i) => {
+      const lead = i === 0 && r.k === "cpi" && r.sp.length > 20, plot = h("div", { class: "lx-plot" }), vs = lead ? yearly(r) : r.sp, last = vs[vs.length - 1];
+      const n = h("div", { class: "bx-cell" + (lead ? " is-lead" : "") }, h("p", { class: "bx-sub" }, h("b", null, r.name), h("span", { class: "lx-meta" }, lead ? "year on year, " + r.of : r.of)),
+        h("p", { class: "bx-cell-v" }, L.fig(lead ? F.pct(last, 1, true) : r.v, { size: lead ? "l" : "m" }), h("span", { class: "lx-pair" }, h("b", null, moveSaid(r, r.ch) || U.DASH), " on the last"), lead ? h("span", { class: "lx-pair" }, "index ", h("b", null, r.v)) : h("span", { class: "lx-pair" }, h("b", null, moveSaid(r, r.yr) || U.DASH), " a year")), plot);
+      queueMicrotask(() => L.stage(plot, drawSeries(r, vs, lead ? r.dates.slice(12) : r.dates, lead ? (v) => F.pct(v, 1, true) : r.show)));
+      return n;
+    }));
+  }
+  function paintEconomy(id) {
+    const host = $(id + "B");
+    if (!S.macro) return blank(host);
+    B.present(host);
+    B.rest($(id + "M"), econNote());
+    if (id === "mcRec" && B.WIDE.matches) { econs.delete(id); return paintGrid(host, fresh().rows); }
+    if (host.classList.contains("is-grid")) { host.classList.remove("is-grid"); host.replaceChildren(); econs.delete(id); }
+    if (!econs.has(id)) econs.set(id, B.whole(id, "The economy", econNote, (at, fit) => T.table(at, { label: "Economic series, latest reading and change", key: (r) => r.k, fill: fit ? [26, 46] : null, get scroll() { return !fit || B.flow(); }, fit, cols: econCols }), () => fresh().rows));
+    econs.get(id).set(fresh().rows);
+  }
+
+  let bonds = null, bondLines = null;
+  function paintBonds() {
+    const host = $("mcRfuB");
+    if (!S.macro) return blank(host);
+    B.present(host);
+    if (!bonds) {
+      const list = h("div", { class: "bx-list" }), plot = h("div", { class: "lx-plot bx-fill" });
+      host.append(plot, list);
+      bondLines = B.lines(plot, { label: "Treasury futures, 63 sessions, rebased", read: $("mcRfuM") });
+      bonds = T.table(list, { label: "Treasury futures", key: (r) => r.k, get scroll() { return true; }, pick: (r) => { open(r.k); }, said, cols: () => (B.flow() ? [COL.name(112, 1), COL.path({ min: 84, w: "84px" }), COL.two] : [COL.name(130, 1.1), COL.last, COL.day, COL.typical({ p: 1 }), COL.q1(3), COL.rug({ p: 2 }), COL.vol(4)]) });
     }
-    const clone = body.cloneNode(true);
-    clone.querySelectorAll(".is-cut").forEach((n) => n.classList.remove("is-cut"));
-    openDialog(title, clone.innerHTML);
+    const own = S.rows.filter((r) => r.g === "bond");
+    bonds.set(own);
+    bondLines.set(feed("bond", false));
+    B.rest($("mcRfuM"), "63 sessions, rebased");
   }
 
-  function decide() {
-    const w = root.clientWidth || window.innerWidth;
-    const fit = w >= FITS.L ? "L" : w >= FITS.M ? "M" : w >= FITS.S ? "S" : "XS";
-    root.dataset.fit = fit;
-    S.fit = fit;
-    const view = S.view;
-    const mods = [...document.querySelectorAll("#mcV-" + view + " .mc-mod")];
-    const kept = mods.filter((m) => !DROPPED[fit].includes(m.dataset.m));
-    const shown = kept.filter((m) => (MOD_FITS[m.dataset.m] || "LMS").includes(fit));
-    const hidden = kept.filter((m) => !shown.includes(m));
-    const sub = $("mcSub");
-    let entries = [];
-    if (fit === "XS") entries = kept.map((m) => [m.dataset.m, m.dataset.short]);
-    else if (hidden.length) entries = [["", "Main modules"], ...hidden.map((m) => [m.dataset.m, m.dataset.short])];
-    if (fit === "XS" && (S.solo === null || !kept.some((m) => m.dataset.m === S.solo))) S.solo = kept.length ? kept[0].dataset.m : null;
-    if (fit !== "XS" && S.solo !== null && !hidden.some((m) => m.dataset.m === S.solo)) S.solo = null;
-    mods.forEach((m) => { m.classList.toggle("is-off", (fit !== "XS" && S.solo === null && !shown.includes(m)) || (S.solo !== null && S.solo !== m.dataset.m) || DROPPED[fit].includes(m.dataset.m)); if (S.solo === m.dataset.m) m.setAttribute("data-on", ""); else m.removeAttribute("data-on"); });
-    if (S.solo !== null) root.dataset.solo = S.solo; else root.removeAttribute("data-solo");
-    sub.hidden = entries.length < 2;
-    const sig = entries.map((e) => e.join("|")).join(",");
-    if (sub.dataset.sig !== sig) {
-      sub.dataset.sig = sig;
-      sub.innerHTML = entries.map(([k, l]) => `<button type="button" role="tab" data-sub="${k}">${esc(l)}</button>`).join("");
-      sub.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.solo = b.dataset.sub || null; decide(); fitAll(); drawCurve(); }));
+  function sentence() {
+    if (!S.macro) return lack();
+    if (S.view === "rates") {
+      const d = curveData();
+      if (!d || !d.ten || !known(d.ten.m)) return d ? "The 10-year yields " + F.px(d.ten ? d.ten.v : d.rows[0].v, 2) + "%." : "The curve was not read tonight.";
+      const c = Math.round((d.ten.v - d.ten.m) * 100), t = known(d.s.v) && known(d.s.m) ? Math.round(d.s.v) - d.s.m : null;
+      const first = c === 0 ? "The 10-year is unchanged in a month" : "The 10-year " + (c < 0 ? "fell " : "rose ") + Math.abs(c) + " bp in a month";
+      return first + (t === null ? "." : t === 0 ? " and the curve kept its slope." : " and the curve " + (t < 0 ? "flattened" : "steepened") + " by " + Math.abs(t) + ".");
     }
-    sub.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String((S.solo || "") === b.dataset.sub)));
-    const cells = [...document.querySelectorAll(".mc-cell")];
-    const mark = fit === "XS" && document.body.dataset.design === "2" ? "X" : fit;
-    cells.forEach((c) => { c.hidden = !c.dataset.fits.includes(mark); });
+    if (S.view === "markets") {
+      const got = S.rows.filter((r) => known(r.q1)).sort((a, b) => a.q1 - b.q1);
+      if (got.length < 2) return "Too few series were read tonight.";
+      const a = got[0], b = got[got.length - 1], one = (r) => (r.g === "fx" ? r.k : SAID[r.k]);
+      return "Over 63 sessions " + one(a) + " moved " + F.pct(a.q1, 1, true) + " and " + one(b) + " " + F.pct(b.q1, 1, true) + ".";
+    }
+    if (S.view === "odds") {
+      const m = S.macro.seasonality, rows = m && m.funds && Array.isArray(m.funds.this) ? m.funds.this.filter((r) => known(r[2])) : [], mo = String(S.macro.sessionDate || S.macro.session || "").slice(0, 10);
+      if (!rows.length) return m && m.funds && (m.funds.this || []).length ? "Too few years were read to show a share." : "No season was read tonight.";
+      const told = rows.filter((r) => r[3] > 0.5 || r[4] < 0.5).length, name = mo ? F.day(mo).slice(0, 3) : "This month", month = MONTHS[name] || name;
+      return told ? "In " + month + ", " + told + " of " + rows.length + " funds " + (told === 1 ? "differs" : "differ") + " from a coin flip." : "In " + month + " no fund's record can be told from a coin flip.";
+    }
+    const b = S.macro.fx && S.macro.fx.breadth, top = S.rows.filter((r) => known(r.z) && r.k !== "USDTRY").sort((x, y) => Math.abs(y.z) - Math.abs(x.z))[0];
+    const dollar = b && b.n ? (b.up === 0 ? "The dollar fell on all " + b.n + " pairs" : b.up === b.n ? "The dollar rose on all " + b.n + " pairs" : "The dollar rose on " + b.up + " of " + b.n + " pairs") : "";
+    if (!top) return dollar ? dollar + "." : "Too few series were read tonight.";
+    const who = SAID[top.k], tail = Math.abs(top.z) < 1 ? "nothing moved more than its typical day" : top.g === "fx" ? who + " moved most" : who + " moved most, " + F.pct(top.day, 1, true);
+    return dollar ? dollar + "; " + tail + "." : tail[0].toUpperCase() + tail.slice(1) + ".";
+  }
+  const MONTHS = { Jan: "January", Feb: "February", Mar: "March", Apr: "April", May: "May", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Oct: "October", Nov: "November", Dec: "December" };
+
+  function paintSay() {
+    const again = !S.macro && S.bad && !S.pending ? h("button", { type: "button", class: "ui-more", id: "mcRetry", onclick: retry }, "Retry") : null;
+    B.say("mc", sentence(), again || B.upNext(releases(), Date.now()), !!again);
+    $("mcMeta").textContent = S.macro && S.macro.session ? F.day(S.macro.session) + " close" : "";
   }
 
-  function selectView(v, user) {
-    if (!VIEWS.includes(v)) v = "overview";
-    S.view = v;
-    S.solo = null;
-    root.dataset.view = v;
-    $("mcStage").dataset.view = v;
-    document.querySelectorAll(".mc-tab").forEach((t) => { const on = t.dataset.v === v; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; });
-    document.querySelectorAll(".mc-view").forEach((p) => { if (p.dataset.v === v) p.removeAttribute("inert"); else p.setAttribute("inert", ""); });
-    try { history.replaceState(null, "", "#view=" + v); } catch (error) { void error; }
-    decide();
-    fitAll();
-    drawCurve();
-    if (user) loadLive(needed());
-    $("mcStatus").textContent = document.querySelector(".mc-tab[aria-selected=true]").textContent;
+  function paint() {
+    S.rows = S.macro ? collect() : [];
+    paintSay();
+    if (S.view === "overview") { paintMonitor(); paintCurve("mcCrv", B.WIDE.matches); paintCompare(); paintReleases("mcCal"); paintEconomy("mcEco"); }
+    if (S.view === "rates") { paintCurve("mcRcv", true); paintBonds(); paintEconomy("mcRec"); }
+    if (S.view === "markets" || S.view === "odds") {
+      if (S.extra) S.extra.paint(S.view);
+      else for (const n of root.querySelectorAll("#mcV-" + S.view + " .bx-b")) blank(n);
+    }
   }
+
+  const FX_OF = { fx: "EURUSD", commod: "CL", commodities: "CL", crypto: "BTC", futures: "ES" };
+  const tabs = B.views(root, {
+    alias: { fx: "markets", commod: "markets", commodities: "markets", crypto: "markets", futures: "markets", season: "odds", seasonality: "odds" },
+    show(to, asked, user) {
+      S.view = to;
+      if (FX_OF[asked]) S.pick = FX_OF[asked];
+      if (to === "markets" || to === "odds") U.defer("macro-views", { when: "now" });
+      paint();
+      if (user) { loadLive(needed()); status.textContent = root.querySelector('[role="tab"][aria-selected="true"]').textContent; }
+    },
+  });
+  function open(k) { S.pick = k; tabs.set("i", k); tabs.go("markets", true); if (S.extra && S.extra.focus) S.extra.focus(); }
 
   function needed() {
-    const v = S.view;
-    if (v === "overview") return ["board"];
-    if (v === "fx") return ["board", "fx"];
-    if (v === "crypto") return ["board", "crypto"];
-    if (v === "futures") return ["board", "futures"];
-    return [];
+    if (S.view === "overview") return ["board"];
+    if (S.view !== "markets") return [];
+    const r = S.rows.find((x) => x.k === S.pick);
+    return ["board", "futures"].concat(r && r.g === "fx" ? ["fx"] : r && r.g === "coin" ? ["crypto"] : []);
   }
 
   async function loadMacro() {
     S.pending = true;
     S.bad = false;
-    try {
-      const res = await fetch("/api/flows/macro", { credentials: "same-origin" });
-      const body = res.ok ? await res.json() : null;
-      S.macro = body && body.v === 1 ? body : null;
-      S.bad = !body || body.status === "unreadable";
-      if (!S.macro) put("eq", `<p class="mc-note">${esc(say("state.pending"))}</p>`);
-    } catch { S.macro = null; S.bad = true; }
+    const [m, e] = await Promise.all([B.json("/api/flows/macro"), S.events ? null : B.json("/api/flows/events")]);
+    S.macro = m.body && m.body.v === 1 ? m.body : null;
+    S.bad = !m.body || m.body.status === "unreadable";
+    if (e) S.events = e.body && e.body.status !== "pending" ? e.body : null;
     S.pending = false;
-    paintAll();
-    $("mcStatus").textContent = S.macro ? "Macro board loaded." : lack();
-    restoreFocus();
+    paint();
+    status.textContent = S.macro ? "Macro board loaded." : lack();
+    if (S.refocus) { S.refocus = false; const to = $("mcRetry"); if (to) to.focus(); else { status.tabIndex = -1; status.focus(); } }
   }
-
-  function restoreFocus() {
-    if (!S.refocus) return;
-    const at = document.activeElement;
-    if (at && at !== document.body && root.contains(at)) return;
-    const next = document.querySelector(".mc-view:not([inert]) .mc-body .mc-all");
-    const status = $("mcStatus");
-    if (next) next.focus();
-    else if (status) { status.setAttribute("tabindex", "-1"); status.focus(); }
-  }
+  function retry() { if (S.pending) return; S.refocus = true; boot(); }
 
   async function loadLive(parts) {
-    if (!S.liveOn || document.hidden) return;
+    if (!S.liveOn || document.hidden || !S.macro) return;
     for (const part of parts) {
-      const q = part === "fx" ? "?part=fx&pair=" + encodeURIComponent(S.pair) : "?part=" + part;
-      try {
-        const res = await fetch("/api/flows/macro/now" + q, { credentials: "same-origin" });
-        if (!res.ok) continue;
-        const body = await res.json();
-        if (part === "fx") S.live.fx[S.pair] = body; else S.live[part] = body;
-      } catch { continue; }
+      const r = await B.json("/api/flows/macro/now" + (part === "fx" ? "?part=fx&pair=" + encodeURIComponent(S.pick) : "?part=" + part));
+      if (!r.body) continue;
+      if (part === "fx") S.live.fx[r.body.pair || S.pick] = r.body; else S.live[part] = r.body;
     }
     S.liveAt = Date.now();
-    paintHero();
-    paintMeta();
-    for (const k of ["eq", "fx", "cr", "fxg", "fxc", "crp", "crc", "crw", "fub", "ful"]) PAINT[k]();
-    fitAll();
+    paint();
   }
 
   function schedule() {
     clearInterval(S.timer);
-    if (!S.liveOn) return;
-    S.timer = setInterval(() => { if (!document.hidden) loadLive(needed()); }, LIVE_EVERY_MS);
+    if (S.liveOn) S.timer = setInterval(() => { if (!document.hidden) loadLive(needed()); }, LIVE_EVERY_MS);
   }
+  const boot = () => loadMacro().then(() => loadLive(needed())).then(schedule);
 
-  function attach(painters) {
-    S.painters = painters;
-    paintAll();
-    drawCurve();
-  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.liveOn && Date.now() - S.liveAt >= LIVE_EVERY_MS) loadLive(needed()); });
+  B.WIDE.addEventListener("change", paint);
+  B.PHONE.addEventListener("change", paint);
 
-  function init() {
-    const hash = /(?:^|[#&])view=([a-z]+)/.exec(location.hash);
-    const start = hash && VIEWS.includes(hash[1]) ? hash[1] : "overview";
-    document.querySelectorAll(".mc-tab").forEach((t) => {
-      t.addEventListener("click", () => selectView(t.dataset.v, true));
-      t.addEventListener("keydown", (e) => {
-        const i = VIEWS.indexOf(t.dataset.v);
-        let j = i;
-        if (e.key === "ArrowRight") j = (i + 1) % VIEWS.length; else if (e.key === "ArrowLeft") j = (i - 1 + VIEWS.length) % VIEWS.length; else if (e.key === "Home") j = 0; else if (e.key === "End") j = VIEWS.length - 1; else return;
-        e.preventDefault();
-        selectView(VIEWS[j], true);
-        document.getElementById("mcT-" + VIEWS[j]).focus();
-      });
-    });
-    window.addEventListener("hashchange", () => { const h = /view=([a-z]+)/.exec(location.hash); if (h && h[1] !== S.view) selectView(h[1], true); });
-    $("mcInfoBtn").addEventListener("click", () => openDialog(say("nothere.title"), ["nothere.people", "nothere.scores", "nothere.movers", "nothere.dxy"].map((k) => `<p>${esc(say(k))}</p>`).join("")));
-    $("mcDlgX").addEventListener("click", () => $("mcDlg").close());
-    document.querySelectorAll(".mc-all").forEach((b) => b.addEventListener("click", () => showAll(b.closest(".mc-mod"))));
-    if (LM) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "mx-more";
-      b.textContent = "Movers";
-      b.setAttribute("aria-haspopup", "dialog");
-      b.addEventListener("click", () => openDialog("Movers", $("mcB-mv").innerHTML));
-      $("mcA-cal").before(b);
-    }
-    if (window.ResizeObserver) new ResizeObserver(() => { decide(); fitAll(); drawCurve(); }).observe(root);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && S.liveOn && Date.now() - S.liveAt >= LIVE_EVERY_MS) loadLive(needed()); });
-    selectView(start, false);
-    U.defer("macro-charts", { when: "idle" });
-    const boot = () => loadMacro().then(() => loadLive(needed())).then(() => { schedule(); restoreFocus(); S.refocus = false; });
-    root.addEventListener("click", (e) => { if (!S.pending && e.target.closest(".mc-body .mc-all")) { S.refocus = true; boot(); } });
-    boot();
-  }
+  window.FlowsUI = Object.freeze({ ...window.FlowsUI, macro: Object.freeze({
+    state: () => S, kit: Object.freeze({ GROUPS, SAID, COL, num, px, bp, contract, closes, datesOf, back, withheld, lack, blank, grouped, said, releases, dated, whenCols, moveSaid, economy, needed, loadLive, tabs, MONTHS }),
+    attach(extra) { S.extra = extra; if (S.view === "markets" || S.view === "odds") paint(); },
+  }) });
 
-  window.FlowsUI = Object.freeze({ ...window.FlowsUI, macro: Object.freeze({ attach, state: () => S }) });
-  init();
+  const asked = tabs.param("i");
+  if (asked && SAID[asked]) S.pick = asked;
+  tabs.start();
+  boot();
 })();

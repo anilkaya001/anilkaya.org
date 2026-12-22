@@ -127,6 +127,43 @@
   let serial = 0;
   const nextId = (p) => "lx" + p + ++serial;
 
+  function canvasIn(host, W, H) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1), cv = h("canvas", { class: "lx-cv", width: Math.round(W * dpr), height: Math.round(H * dpr), "aria-hidden": "true" });
+    host.append(cv);
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return g;
+  }
+
+  const LIGHTS = new Map();
+  function sprite(name) {
+    const tone = HUE[name] && name !== "flat" ? name : "white", a = ink(HUE[tone]), b = ink(HOT[tone]), key = tone + a + b;
+    if (LIGHTS.has(key)) return LIGHTS.get(key);
+    const cv = document.createElement("canvas"), n = 104, g = cv.getContext("2d");
+    cv.width = cv.height = n;
+    const f = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    for (const [at, c, k] of [[0, b, 1], [0.2, b, 0.96], [0.34, a, 0.92], [0.4, a, 0.3], [0.66, a, 0.09], [1, a, 0]]) f.addColorStop(at, rgba(c, k));
+    g.fillStyle = f;
+    g.fillRect(0, 0, n, n);
+    LIGHTS.set(key, cv);
+    return cv;
+  }
+
+  function light(g, x, y, r, o = {}) {
+    const tone = o.tone || "white";
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = o.k === undefined ? 1 : clamp(o.k, 0, 1);
+    if (o.hollow) {
+      g.strokeStyle = rgba(ink(HOT[tone] && tone !== "flat" ? HOT[tone] : HOT.white), 1);
+      g.lineWidth = Math.max(0.9, r * 0.3);
+      g.beginPath();
+      g.arc(x, y, r * 0.98, 0, 2 * Math.PI);
+      g.stroke();
+    } else g.drawImage(sprite(tone), x - r * 2.9, y - r * 2.9, r * 5.8, r * 5.8);
+    g.restore();
+  }
+
   function clip(svg, x, y, w, hh) {
     const id = nextId("c"), defs = svg.querySelector("defs") || s("defs", null, svg);
     s("rect", { x, y, width: Math.max(0, w), height: Math.max(0, hh) }, s("clipPath", { id }, defs));
@@ -167,15 +204,15 @@
       const svg = svgIn(el, W, H, label);
       const lo = o.lo, hi = o.hi, pad = o.pad === undefined ? 1 : o.pad;
       const x = (v) => pad + (clamp(v, lo, hi) - lo) / ((hi - lo) || 1) * (W - 2 * pad);
-      const foot = o.ends ? 13 : 0, y0 = H - foot - 0.5, tall = Math.min(o.tall || 14, y0 - 1);
+      const foot = o.ends ? 13 : 0, y0 = H - foot - 0.5, tall = o.fill ? y0 - 1 : Math.min(o.tall || 14, y0 - 1), up = o.fill ? Math.round(tall * 0.66) : Math.min(o.rugTall || 9, y0 - 1), low = o.fill ? up : 7;
       const n = o.ticks || Math.max(10, Math.round(W / 7) - Math.round(W / 7) % 10);
       const major = o.major || n / (n % 4 === 0 ? 4 : 2);
       if (o.band) {
         const a = x(o.band[0]), b = x(o.band[1]);
-        s("rect", { class: "lx-rule-b", x: f1(a), y: f1(y0 - 7), width: f1(Math.max(1, b - a)), height: 7 }, svg);
+        s("rect", { class: "lx-rule-b", x: f1(a), y: f1(y0 - low), width: f1(Math.max(1, b - a)), height: low }, svg);
       }
       if (Array.isArray(o.rug)) {
-        const by = ["", "", "", ""], up = Math.min(o.rugTall || 9, y0 - 1);
+        const by = ["", "", "", ""];
         for (const [px, c] of rugBins(known(o.rug).filter((v) => v >= lo && v <= hi), x)) by[Math.min(4, c) - 1] += "M" + (px + 0.5) + " " + y0 + "v" + -up;
         by.forEach((d, i) => { if (d) s("path", { class: "lx-rug", "data-n": i + 1, d }, svg); });
       } else {
@@ -192,7 +229,12 @@
         if (isNum(r.v) === null) continue;
         const px = x(r.v);
         s("path", { class: "lx-rule-r", d: "M" + f1(px) + " " + y0 + "v" + -(r.tall || 10) }, svg);
-        if (r.text) s("text", { class: "lx-tx-3", x: f1(clamp(px, 12, W - 12)), y: f1(y0 - (r.tall || 10) - 3), "text-anchor": "middle", text: r.text }, svg);
+        const at = isNum(o.v) === null || tall < (r.tall || 10) + 2 ? null : x(o.v), aside = at !== null && r.text && Math.abs(at - px) < r.text.length * 2.9 + 3 ? (at < px ? 1 : -1) : 0;
+        if (r.text) s("text", { class: "lx-tx-3", x: f1(aside ? at + aside * 5 : clamp(px, 12, W - 12)), y: f1(y0 - (r.tall || 10) - 3), "text-anchor": aside > 0 ? "start" : aside ? "end" : "middle", text: r.text }, svg);
+      }
+      if (o.jaws) {
+        const a = f1(x(o.jaws[0])), b = f1(x(o.jaws[1])), t = Math.min(tall, up + 3);
+        s("path", { class: "lx-rule-j", d: `M${a} ${y0}m3 ${-t}h-3v${t}h3M${b} ${y0}m-3 ${-t}h3v${t}h-3` }, svg);
       }
       if (isNum(o.v) !== null) {
         const px = x(o.v), tone = o.tone || "white";
@@ -335,10 +377,13 @@
     }
   }
   let opened = null;
-  const NAMED = 'a[href*="/flows/ticker/"]';
+  const NAMED = 'a[href*="/flows/ticker/"]', ROW = 'tr, li, [role="listitem"], [role="row"]';
+  const named = (address) => {
+    try { const u = new URL(address, location.href); return u.origin === location.origin && u.pathname === "/flows/ticker/" ? (u.searchParams.get("t") || "").toUpperCase() : ""; } catch { return ""; }
+  };
   addEventListener("click", (e) => {
     const a = e.target instanceof Element ? e.target.closest(NAMED) : null;
-    opened = a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey ? a.closest('tr, li, [role="listitem"], [role="row"]') || a : null;
+    opened = a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey ? a.closest(ROW) || a : null;
   }, true);
   addEventListener("pageswap", (e) => {
     if (!e.viewTransition || !opened || !opened.isConnected) return;
@@ -350,9 +395,22 @@
     delete document.body.dataset.lxFrom;
     for (const el of document.querySelectorAll("[data-lx-open]")) delete el.dataset.lxOpen;
   });
+  if (document.prerendering) {
+    const kept = () => document.cookie.split("; ").filter((c) => /^(fn_rail|fx_side|fx_snow)=/.test(c)).sort().join(), then = kept();
+    document.addEventListener("prerenderingchange", () => { if (kept() !== then) location.reload(); }, { once: true });
+  }
+  addEventListener("pagereveal", (e) => {
+    const from = e.viewTransition && window.navigation && navigation.activation && navigation.activation.from, t = from && from.url ? named(from.url) : "";
+    if (!t || named(location.href)) return;
+    const a = [...document.querySelectorAll(NAMED)].find((x) => named(x.href) === t && x.checkVisibility({ visibilityProperty: true }) && x.getBoundingClientRect().bottom > 0 && x.getBoundingClientRect().top < innerHeight);
+    if (!a) return;
+    const row = a.closest(ROW) || a, done = () => { delete row.dataset.lxOpen; };
+    row.dataset.lxOpen = "1";
+    e.viewTransition.finished.then(done, done);
+  });
 
   function room() {
-    const sp = document.querySelector("#fxBar > .fx-bar-sp");
+    const bar = document.getElementById("fxBar"), sp = bar && bar.querySelector(".fx-bar-sp");
     if (!sp || !window.ResizeObserver) return;
     let held = 0;
     new ResizeObserver(() => {
@@ -362,10 +420,20 @@
   }
   room();
 
+  let lifted = null;
+  const lift = () => {
+    const on = window.scrollY > 3;
+    if (on === lifted) return;
+    lifted = on;
+    if (on) document.body.dataset.lift = "1"; else delete document.body.dataset.lift;
+  };
+  addEventListener("scroll", lift, { passive: true });
+  lift();
+
   const SHEET = matchMedia("(max-width: 767.98px)");
   let pull = null;
   const sheetOf = (e) => {
-    const t = e.target instanceof Element ? e.target.closest("dialog[open]:not(.ui-pal), .ui-pop:popover-open") : null;
+    const t = e.target instanceof Element ? e.target.closest("dialog[open]:not(.ui-pal), .ui-pop:popover-open, .has-side-open > .fx-side") : null;
     if (!t || !SHEET.matches || e.pointerType === "mouse") return null;
     return e.clientY - t.getBoundingClientRect().top < 56 && !e.target.closest("button, a, input, select, textarea") ? t : null;
   };
@@ -387,7 +455,7 @@
     pull = null;
     el.style.transition = el.style.touchAction = "";
     el.style.translate = "";
-    if (e.type === "pointerup" && (d > 96 || (d > 24 && fast))) { if (el.matches("dialog")) el.close(); else el.hidePopover(); }
+    if (e.type === "pointerup" && (d > 96 || (d > 24 && fast))) { if (el.matches("dialog")) el.close(); else if (el.matches(".fx-side")) UI.shell.closeSidebar(); else el.hidePopover(); }
   };
   addEventListener("pointerup", drop);
   addEventListener("pointercancel", drop);
@@ -419,6 +487,26 @@
   addEventListener("load", lampSoon);
   if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
 
-  const lux = Object.freeze({ stage, sheet, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
+  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, sheet, canvasIn, light, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
+
+  if (document.getElementById("fxSky")) {
+    const sky = UI.defer("sky");
+    let asked = false;
+    for (const el of ["fxSkyB", "fxSkyW"].map((id) => document.getElementById(id))) if (el) el.addEventListener("click", () => {
+      if (el.dataset.info || asked) return;
+      asked = true;
+      sky.then(() => el.click());
+    });
+    const pill = document.getElementById("fxFresh");
+    let held = false;
+    if (pill) pill.addEventListener("click", (e) => {
+      if (held || window.FlowsUI.sky) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (held === null) return;
+      held = null;
+      Promise.race([sky, new Promise((done) => setTimeout(done, 1500))]).then(() => { held = true; pill.click(); });
+    }, true);
+  }
 })();

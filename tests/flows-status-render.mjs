@@ -4,7 +4,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, NOW, RAIL, META, world, serve, opsFor, opsDown, COVERAGE_ROWS } from "./lib/status-world.mjs";
-import { COVERAGE_KEYS } from "../server/ops.js";
+import { COVERAGE_KEYS, OPS_SWITCHES } from "../server/ops.js";
 import { KEEPER_PATH, INERT_SOURCE } from "./lib/inert-keeper.mjs";
 
 let checks = 0;
@@ -135,7 +135,7 @@ try {
     ok(/1 health failure, 2 warnings/.test(night) && /cards: 2 failed/.test(night), "with the health counts in the singular where they are one, and the first health line on the card itself");
     ok(/universe\s+4\.2 s\s+ok/.test(night), "slowest stages first");
     const sw = await text(page, "#hSw");
-    ok(/5 of 37 switches are on/.test(sw) && /Read-only/.test(sw) && /FLOWS_RT_UPSTREAM\s+socket/.test(sw), "switches are read-only and list those not on: " + sw.slice(0, 240));
+    ok(sw.includes("5 of " + OPS_SWITCHES.length + " switches are on") && /Read-only/.test(sw) && /FLOWS_RT_UPSTREAM\s+socket/.test(sw), "switches are read-only and list those not on: " + sw.slice(0, 240));
     ok(/vendor calls 21,400|21,400/.test(await text(page, "#stTiles")) && /14,900 of 30,000/.test(await text(page, "#stTiles")), "the tiles carry the vendor and model figures");
     for (const id of ["hEng", "hRail", "hNight", "hSw"]) ok(/read 21:41:07 TRT/.test(await text(page, "#" + id + "Asof")), id + " states when it was read, in TRT");
     ok(/Readiness: Ready\. US session open\./.test(await text(page, "#stReady")), "the readiness line");

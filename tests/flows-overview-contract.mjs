@@ -531,8 +531,8 @@ try {
 
     const orcl = bull.find((r) => r.t === "ORCL");
     deep([orcl.rank, orcl.t, orcl.score, orcl.conv, orcl.chg, orcl.prem],
-      ["1", "ORCL", "+88", "conv 81", "+1.92%", "+$36.7M"],
-      "a row carries rank, score, conviction, session change and net premium");
+      ["1", "ORCL", "+88", "agree 81", "+1.92%", "+$36.7M"],
+      "a row carries rank, score, agreement, session change and net premium");
     ok(bull.every((r) => !r.hidden) && bear.every((r) => !r.hidden),
        "and a side of five or fewer is drawn whole, with nothing folded behind All");
   }

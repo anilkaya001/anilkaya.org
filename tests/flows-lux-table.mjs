@@ -56,7 +56,7 @@ function judgePure(T) {
     t(Math.abs(p.im - (c - 1) / 2) < 1e-9 && Math.abs(p.past - (c - 1) / 4) < 1e-9, "the implied and the past move share one scale, either sign");
   }
   t([[null, 0.02], [0.01, null], [0.01, 0], [NaN, 0.02]].every(([v, im]) => T.impliedDay(90, v, im) === null) && T.impliedPast(90, null, 0.1, 0.2) === null && T.impliedPast(90, 0.1, null, 0.2).past === null, "an absent input draws nothing");
-  for (const [name, want] of [["The Quill Companies Inc", "Quill"], ["Orbel International Inc", "Orbel"], ["Vantor Technologies, Inc. Class A Common Stock", "Vantor"], ["Hale & Company", "Hale"], ["Hale & Hale", "Hale & Hale"], ["Norrin Semiconductors N.V.", "Norrin"], ["Teal Holdings plc American Depositary Shares", "Teal"], ["3Q Company", "3Q Company"], ["International Reeds Co", "International Reeds"], ["", ""], [null, ""]])
+  for (const [name, want] of [["The Quill Companies Inc", "Quill"], ["Orbel International Inc", "Orbel"], ["Vantor Technologies, Inc. Class A Common Stock", "Vantor"], ["Hale & Company", "Hale"], ["Hale and Company", "Hale"], ["Hale Rand", "Hale Rand"], ["Hale & Hale", "Hale & Hale"], ["Norrin Semiconductors N.V.", "Norrin"], ["Teal Holdings plc American Depositary Shares", "Teal"], ["3Q Company", "3Q Company"], ["International Reeds Co", "International Reeds"], ["", ""], [null, ""]])
     t(T.plainName(name) === want && T.plainName(want) === want, "a company goes by its plain name: " + want);
   return bad;
 }
@@ -71,6 +71,7 @@ async function mount(o = {}) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}</style><body class="flows-body" data-design="2" data-lux="1"><main id="flowsMain" style="padding:20px"><div id="host" style="width:${o.w || 900}px;height:${o.h || 420}px"></div></main></body>`);
   for (const text of [UI, LUX, planted(TABLE, o.patch || [])]) await page.addScriptTag({ content: text });
+  if (o.served) await page.evaluate((served) => { let at = false; const read = (k) => (t) => (at && served[t] ? served[t][k] : null); window.FlowsUI = Object.freeze({ ...window.FlowsUI, asset: { name: read(0), short: read(1), mark: () => null, load: () => Promise.resolve().then(() => { at = true; }) } }); }, o.served);
   await page.evaluate(([rows, how]) => {
     const { table, cell: C } = window.FlowsUI.luxTable;
     window.said = [];
@@ -89,14 +90,15 @@ async function judgePage(o = {}) {
     const { page, context, errors } = await mount({ ...o, w, h, touch });
     const got = await page.evaluate(() => {
       const host = document.getElementById("host").getBoundingClientRect(), root = document.querySelector(".lx-table"), head = [...root.querySelectorAll("[role=columnheader]")], body = [...root.querySelectorAll(".lx-tb > [role=row]")], R = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; };
-      return { role: root.getAttribute("role"), label: root.getAttribute("aria-label"), groups: root.querySelectorAll("[role=rowgroup]").length, heads: head.map((e) => [e.dataset.k, e.textContent, ...R(e)]), n: body.length, host: [host.left, host.right, host.top, host.bottom],
+      return { sorts: [...root.querySelectorAll(".lx-ts")].map((e) => e.getBoundingClientRect().height), role: root.getAttribute("role"), label: root.getAttribute("aria-label"), groups: root.querySelectorAll("[role=rowgroup]").length, heads: head.map((e) => [e.dataset.k, e.textContent, ...R(e)]), n: body.length, host: [host.left, host.right, host.top, host.bottom],
         rows: body.map((e) => ({ box: R(e), over: e.scrollWidth - e.clientWidth, go: e.querySelector(".lx-go").getAttribute("aria-label"), href: e.querySelector(".lx-go").getAttribute("href"), hit: R(e.querySelector(".lx-go")), cells: [...e.querySelectorAll("[role=cell]")].map((c) => [c.dataset.k, c.textContent, ...R(c), c.scrollWidth - c.clientWidth, c.querySelector("svg") ? c.querySelector("svg").getBoundingClientRect().left : null]) })), shown: window.T.shown };
     });
     const T = pureOf(), meant = T.fitColumns([{ k: "i", p: 5, min: 18 }, { k: "t", min: 130 }, { k: "sp", p: 3, min: 72 }, { k: "px", min: 56 }, { k: "chg", min: 54 }, { k: "z", p: 2, min: 72 }, { k: "net", p: 1, min: 72 }, { k: "q", p: 4, min: 76 }, { k: "s", min: 40 }], w).map((c) => c.k);
     const rh = touch ? 44 : 24;
     t(got.role === "table" && got.label === "Rows" && got.groups === 2, "a table to a screen reader");
     t(got.heads.map((c) => c[0]).join() === meant.join(), `${w}: the columns that fit, in their order`);
-    t(got.n === T.rowsThatFit(h, 18, rh, 40) && got.shown === got.n, `${w}: the rows that fit (${got.n})`);
+    t(got.sorts.length > 2 && got.sorts.every((x) => x >= 23.5), `${w}: a heading that sorts is 24 pixels tall or more`);
+    t(got.n === T.rowsThatFit(h, 24, rh, 40) && got.shown === got.n, `${w}: the rows that fit (${got.n})`);
     t(got.rows.every((q) => q.box[3] <= got.host[3] + 1 && q.over <= WASH && q.box[1] <= got.host[1] + 0.5), `${w}: nothing leaves the box`);
     t(got.rows.every((q) => q.cells.every((c, j) => Math.abs(c[2] - got.heads[j][2]) < 0.6 && Math.abs(c[3] - got.heads[j][3]) < 0.6)), `${w}: every cell stands under its heading`);
     t(got.rows.every((q) => q.cells.every((c) => c[7] === null || c[7] >= c[2] - 0.6)), `${w}: no picture starts left of its column`);
@@ -190,9 +192,30 @@ async function judgePage(o = {}) {
     await context.close();
   }
   {
+    const plain = rows.slice(0, 9), banded = plain.flatMap((r, i) => (i === 3 || i === 6 ? [{ t: "band" + i, band: "Part " + i, note: "of three" }, r] : [r]));
+    for (const [h, want] of [[96, 3], [120, 3], [144, 5], [168, 6], [192, 7], [216, 7], [240, 9], [600, 11]]) {
+      const { page, context } = await mount({ ...o, w: 900, h, rows: banded });
+      const got = await page.evaluate(() => [...document.querySelectorAll(".lx-tb > [role=row]")].map((e) => e.classList.contains("lx-band")));
+      t(got.length === want && !(got[got.length - 1] && want < banded.length), `a list that is cut never ends on a heading: ${h} holds ${got.length}`);
+      await context.close();
+    }
+  }
+  {
     const evil = [{ t: "SYT100", name: "<img src=x onerror=window.evil=1>", px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 }], { page, context } = await mount({ ...o, w: 900, rows: evil, calm: true });
     t((await page.evaluate(() => !window.evil && document.querySelector(".lx-tf").textContent.startsWith("<img") && !document.querySelector(".lx-tb img"))), "a name is text, never markup");
     t((await page.evaluate(() => { const c = document.querySelector('[data-k="px"]'); c.dataset.chg = "a"; return getComputedStyle(c).animationName; })) === "none", "nothing moves when the reader asked for stillness");
+    await context.close();
+  }
+  {
+    const row = { px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 }, { page, context } = await mount({ ...o, w: 1220, rows: [{ t: "SYT100", ...row }, { t: "SYT101", name: "Orbel International Inc", ...row }, { t: "SYT102", ...row }, { t: "SYT103", ...row }], served: { SYT100: ["Vale Group, Inc.", "Vale Group"], SYT101: ["Orbel Inc.", "Orbel Works"], SYT103: ["Orla Harbor Semiconductors, Inc.", "Orla Harbor Semiconductors"] }, calm: true });
+    const names = () => page.evaluate(() => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|")), wide = "Vale Group|Orbel||Orla Harbor Semiconductors";
+    const at = async (w, want) => { await page.evaluate((x) => { document.getElementById("host").style.width = x + "px"; }, w); await page.waitForFunction((x) => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|") === x, want, { timeout: 4000 }).catch(() => {}); return names(); };
+    await page.waitForFunction(() => document.querySelector(".lx-tf").textContent).catch(() => {});
+    t((await names()) === wide, "a name the list serves is printed as it is served, a row's own is made plain, and an unknown one is left out");
+    const tight = await at(430, "Vale Group|Orbel||Orla Harbor");
+    t(tight === "Vale Group|Orbel||Orla Harbor" && (await page.evaluate(() => [...document.querySelectorAll(".lx-tf")].every((e) => e.scrollWidth <= e.clientWidth))), "where the served name would be cut its plain form stands instead, whole: " + tight);
+    t((await at(1220, wide)) === wide, "and the served name returns with the room");
+    t((await page.evaluate(() => window.FlowsUI.luxTable.firm("SYT100") + "|" + window.FlowsUI.luxTable.firm("SYT102"))) === "Vale Group|", "and a page that asks reads the same name");
     await context.close();
   }
   return bad;
@@ -220,6 +243,9 @@ const PAGE = [
   ["the marker on the wrong side", [["at: clamp(c + z * u, 1, w - 2)", "at: clamp(c - z * u, 1, w - 2)"]]],
   ["no words for an absent implied day", [['d.why || "No implied volatility for this name"', '""']]],
   ["the arrow keys unheard", [['go.addEventListener("keydown", (e) => step(e, go));', ""]]],
+  ["a served name cut a second time", [["n.lxF = firm(n.dataset.t);", "n.lxF = plainName(firm(n.dataset.t));"]]],
+  ["a name cut where its plain form fits", [["if (cut[i]) n.textContent = plainName(n.lxF);", ""]]],
+  ["the plain form kept where there is room", [["if (cut[i]) n.textContent = plainName(n.lxF);", "n.textContent = plainName(n.lxF);"]]],
   ["columns that never adapt", [["const key = next.map((c) => c.k + \":\" + (c.w || c.min) + \":\" + (c.t || \"\")).join(\"|\")", "const key = \"one\""]]],
   ["rows that move under the pointer", [["(over || Boolean(body.querySelector(\":focus-visible\")))", "false"]]],
   ["rows that jump to their new place", [["if (from) glide(list, from, H);", ""]]],
@@ -230,6 +256,7 @@ const PAGE = [
   ["an order never taken back", [["if (over) { over = false; ask(); }", ""]]],
   ["another list in the old one's order", [["!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length", "!at"]]],
   ["a ruler wider than its column", [["const w = Math.max(16, c.w - Math.max(ROOM, o.room || 0))", "const w = Math.max(16, c.w - (o.room || ROOM))"]]],
+  ["a list cut at a heading", [["while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;", ""]]],
 ];
 
 for (const [, patch] of [...PURE, ...PAGE]) planted(TABLE, patch);

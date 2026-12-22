@@ -11,7 +11,7 @@ const FRESH = '<button type="button" class="ui-fresh" id="fxFresh"';
 const HERO = '<h1 class="ft-t" id="ftHeroT" data-fx-title></h1>';
 
 export const EXPORT_ANCHORS = Object.freeze({
-  moves: /<button type="button" class="mv-ibtn" id="mvInfoBtn"[^>]*>[\s\S]*?<\/button>/,
+  moves: '<span class="mv-export" id="mvExportSlot"></span>',
   unusual: '<span class="fd-about-slot" id="uaAboutSlot"></span>',
   events: '<span class="fd-about-slot" id="evAboutSlot"></span>',
   political: /<button type="button" class="pl-ibtn" id="plInfoBtn"[^>]*>[\s\S]*?<\/button>/,

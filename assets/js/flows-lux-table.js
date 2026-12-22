@@ -60,7 +60,7 @@
   function plainName(name) {
     let n = String(name || "").trim().replace(/^The\s+(?=\S)/, "");
     for (let i = 0; i < 5; i++) {
-      const cut = n.replace(PLAIN, "").replace(/[\s,&]+$/, "");
+      const cut = n.replace(PLAIN, "").replace(/(?:[\s,&-]|\sand)+$/i, "");
       if (cut === n || cut.length < 3) break;
       n = cut;
     }
@@ -201,7 +201,9 @@
       const sorted = inOrder(), hh = head.offsetHeight;
       if (o.fill && rows.length && !coarse) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), o.fill[0], o.fill[1]) + "px");
       const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
-      const n = o.scroll ? sorted.length : Math.min(o.most || Infinity, rowsThatFit(H, hh, rh, sorted.length)), list = sorted.slice(0, n);
+      let n = o.scroll ? sorted.length : Math.min(o.most || Infinity, rowsThatFit(H, hh, rh, sorted.length));
+      while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;
+      const list = sorted.slice(0, n);
       const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
       const keep = new Set(list.map(o.key)), from = places(list);
       for (const [k, m] of made) if (!keep.has(k)) { m.el.remove(); made.delete(k); }
@@ -221,6 +223,7 @@
         }
         if (body.children[i] !== m.el) body.insertBefore(m.el, body.children[i] || null);
       });
+      settle([...body.querySelectorAll(".lx-tf")], () => wide.get("t") || 0);
       if (from) glide(list, from, H);
       shown = list.length;
       if (born === null && shown) born = performance.now();
@@ -254,18 +257,36 @@
   let asking = false;
   const assets = () => window.FlowsUI.asset || null;
   const firm = (t) => { const a = assets(), n = (a && (a.short ? a.short(t) : plainName(a.name(t)))) || ""; return n.toUpperCase() === t ? "" : n; };
+  const firmSaid = (t, name) => { const n = name ? plainName(name) : firm(t); return n.toUpperCase() === t ? "" : n; };
   function names() {
     if (asking || !assets()) return;
     asking = true;
-    assets().load().then(() => { for (const n of listed) if (n.isConnected) n.textContent = firm(n.dataset.t); listed.clear(); }).catch(() => {});
+    assets().load().then(() => {
+      const late = [...listed].filter((n) => n.isConnected);
+      for (const n of late) n.lxF = firm(n.dataset.t);
+      settle(late, (n) => n.parentNode.clientWidth);
+      listed.clear();
+    }).catch(() => {});
+  }
+
+  function settle(nodes, width) {
+    const due = nodes.map((n) => [n, (n.lxF || "") + "|" + width(n)]).filter(([n, at]) => n.lxS !== at), long = [];
+    for (const [n, at] of due) {
+      n.lxS = at;
+      if (n.textContent !== (n.lxF || "")) n.textContent = n.lxF || "";
+      if (plainName(n.lxF) !== (n.lxF || "")) long.push(n);
+    }
+    const cut = long.map((n) => n.scrollWidth > n.clientWidth);
+    long.forEach((n, i) => { if (cut[i]) n.textContent = plainName(n.lxF); });
   }
 
   function name(node, r, c, o = {}) {
     if (node.lxN === r.t) return;
     node.lxN = r.t;
     const go = node.querySelector(".lx-go"), mark = o.mark !== false && assets() ? assets().mark(r.t, { size: o.size || 18 }) : null;
-    const small = o.firm === false ? null : h("small", { class: "lx-tf", "data-t": r.t }, r.name ? plainName(r.name) : firm(r.t));
+    const small = o.firm === false ? null : h("small", { class: "lx-tf", "data-t": r.t }, firmSaid(r.t, r.name));
     node.replaceChildren(...[go, mark, h("b", { class: "lx-tk" }, r.t), small].filter(Boolean));
+    if (small) small.lxF = small.textContent;
     if (small && !small.textContent) listed.add(small);
     if (mark || small) names();
   }
@@ -342,7 +363,7 @@
       by: o.by || ((r) => { const d = get(r) || {}; return known(d.v) && known(d.im) && d.im > 0 ? Math.abs(d.v / d.im) : null; }),
       f(n, r, c) {
         const d = get(r) || {}, m = impliedDay(c.w, d.v, d.im), y = Math.round(c.h / 2) + 0.5;
-        why(n, m ? "Moved " + F.px(Math.abs(m.z), 1) + " of its one-day implied move" : d.why || "No implied volatility for this name");
+        why(n, m ? "Moved " + F.px(Math.abs(m.z), 1) + " of its " + (o.unit || "one-day implied move") : d.why || "No implied volatility for this name");
         box(n, c.w, c.h, m ? [c.w, c.h, d.v, d.im].join("|") : "none" + c.w, (svg) => {
           if (!m) { s("text", { class: "lx-tx-3", x: c.w, y: f1(y + 3.5), "text-anchor": "end", text: DASH }, svg); return; }
           const tone = toneOf(d.v), base = Math.round(m.c) + 0.5;
@@ -369,6 +390,26 @@
           s("path", { d: `M${base} ${y}H${f1(m.at)}`, stroke: hue(tone), "stroke-width": 1.6, fill: "none" }, svg);
           s("path", { class: "lx-halo", d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hue(tone), "stroke-width": 6, "stroke-opacity": 0.2, fill: "none" }, svg);
           s("path", { d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hot(tone), "stroke-width": 2, fill: "none" }, svg);
+        });
+      },
+    }),
+
+    rug: (get, o = {}) => ({
+      k: "rg", t: "Low to high", min: 84, w: "minmax(84px, 0.8fr)", ...o,
+      by: o.by || ((r) => { const d = get(r) || {}, vs = (d.values || []).filter(known); return L.shareBelow(vs, vs[vs.length - 1]); }),
+      f(n, r, c) {
+        const d = get(r) || {}, vs = (d.values || []).filter(known), v = isNum(d.v) !== null ? d.v : vs.length ? vs[vs.length - 1] : null, off = vs.length < 3 || v === null;
+        why(n, off ? d.why || "No history to place it in" : "At or above " + F.pct(L.shareBelow(vs, v), 0) + " of its " + vs.length + " " + (o.of || "closes"));
+        box(n, c.w, c.h, off ? "none" + c.w : [c.w, c.h, v, vs.length, vs[0], vs[vs.length - 1]].join("|"), (svg) => {
+          const up = clamp(Math.round(c.h * 0.36), 7, 12), y = Math.round((c.h + up) / 2) + 0.5;
+          if (off) { s("text", { class: "lx-tx-3", x: c.w, y: f1(c.h / 2 + 4), "text-anchor": "end", text: DASH }, svg); return; }
+          const lo = Math.min(...vs, v), hi = Math.max(...vs, v), X = (q) => 1 + (q - lo) / ((hi - lo) || 1) * (c.w - 3), by = ["", "", "", ""];
+          for (const [px, k] of L.rugBins(vs, X)) by[Math.min(4, k) - 1] += "M" + (px + 0.5) + " " + y + "v" + -up;
+          by.forEach((p, i) => { if (p) s("path", { class: "lx-rug", "data-n": i + 1, d: p }, svg); });
+          s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
+          const at = Math.round(X(v)) + 0.5, line = `M${at} ${y}v${-up - 3}`;
+          s("path", { class: "lx-halo", d: line, stroke: hue("white"), "stroke-width": 6, "stroke-opacity": 0.2, fill: "none" }, svg);
+          s("path", { d: line, stroke: hot("white"), "stroke-width": 2, fill: "none" }, svg);
         });
       },
     }),
