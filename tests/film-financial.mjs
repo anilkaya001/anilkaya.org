@@ -43,8 +43,22 @@ function judge(own, t) {
     const s = own.at("band", undefined, { value: 0 }), rest = own.at("band");
     t(Array.from({ length: d.worst + 1 }, (_, i) => i).every((i) => s.sig[i] === rest.sig[i]), "a day pulled by hand changes no band before it, nor its own");
     t(s.sig[d.worst + 1] < rest.sig[d.worst + 1] && s.sig[d.worst + 30] < rest.sig[d.worst + 30], "and every band after it");
-    const pen = own.draw("band", SIZES.desk), low = pen.groups.get("low").at, up = pen.groups.get("up").at, mid = SIZES.desk.y + SIZES.desk.h / 2, ratio = low.map((i, k) => (pen.f[i * F + 1] - mid) / rest.sig[d.from + k]);
+    const pen = own.draw("band", SIZES.desk, 5000), low = pen.groups.get("low").at, up = pen.groups.get("up").at, mid = SIZES.desk.y + SIZES.desk.h / 2, ratio = low.map((i, k) => (pen.f[i * F + 1] - mid) / rest.sig[d.from + k]);
     t(low.length === 249 && ratio.every((v) => Math.abs(v / ratio[0] - 1) < 1e-3), "the band is drawn at one multiple of its deviation");
+    for (const size of ["phone", "desk"]) for (const value of [undefined, 0, -0.1]) {
+      const box = SIZES[size], hand = value === undefined ? undefined : { value }, sig = own.at("band", undefined, hand).sig, up = own.draw("band", box, undefined, hand), at = up.groups.get("veil").at, rows = box.small ? 18 : 22, step = box.small ? 2.5 : 1, crest = up.groups.get("crest").at;
+      const curves = Array.from({ length: at.length / rows }, (_, i) => {
+        const own1 = at.slice(i * rows, (i + 1) * rows), day = Math.floor(i * step), end = own1[rows - 1] * F, on = own1.map((k) => [up.f[k * F], up.f[k * F + 1]]).concat([[up.f[end + 2], up.f[end + 3]]]), a = on[0], z = on[rows];
+        const area = Math.abs(on.reduce((sum, [x, y], k) => { const [u, v] = on[(k + 1) % on.length]; return sum + x * v - u * y; }, 0)) / 2;
+        return { day, area, wide: Math.hypot(z[0] - a[0], z[1] - a[1]) / sig[d.from + day], tall: ((a[1] + z[1]) / 2 - on[rows / 2][1]) * sig[d.from + day], top: on[rows / 2] };
+      });
+      t(curves.length === 250 / step && curves.every((c) => Math.abs(c.area / curves[0].area - 1) < 1e-3), `${size}: every day's curve covers the same area`);
+      t(curves.every((c) => Math.abs(c.wide / curves[0].wide - 1) < 1e-3 && Math.abs(c.tall / curves[0].tall - 1) < 1e-3), `${size}: as wide as its deviation, and as much lower as it is wider`);
+      t(curves.every((c) => c.day > 248 || Math.hypot(up.f[crest[c.day] * F] - c.top[0], up.f[crest[c.day] * F + 1] - c.top[1]) < 0.02), `${size}: the bright line runs from top to top`);
+    }
+    const row = own.draw("band", SIZES.desk), veil = row.groups.get("veil").at.slice(0, 22), foot = (i) => [row.f[veil[i] * F], row.f[veil[i] * F + 1]], last = veil[21] * F, [x0, y0] = foot(0);
+    const rise = (i) => { const [x, y] = foot(i); return y0 + (row.f[last + 3] - y0) * (x - x0) / (row.f[last + 2] - x0) - y; }, law = (z) => (1 + z * z / 3) ** -3, edge = law(3.2);
+    t(veil.every((_, i) => Math.abs(rise(i) / rise(11) - (law(3.2 * (i / 11 - 1)) - edge) / (1 - edge)) < 1e-3), "every curve has the shape of the shocks: Student's, five degrees of freedom, a deviation of one");
     t(up.every((i, k) => Math.abs(pen.f[i * F + 1] - mid + (pen.f[low[k] * F + 1] - mid)) < 0.02), "above and below alike");
   }
 
@@ -107,9 +121,12 @@ prove(FILM, judge, [
   ["the worst day of all from the start", "s.pit = s.low[s.head];", "s.pit = s.worst;"],
   ["two days on one seat", "[b.x + (i % cols + 0.5) * cw, b.y + (Math.floor(i / cols) + 0.5) * ch]", "[b.x + (i % cols + 0.5) * cw, b.y + (Math.floor(i / cols / 2) + 0.5) * ch]"],
   ["a normal curve on another scale", "const d = E * (i / 90 - 1), c = DAYS * size * math.pdf(d);", "const d = E * (i / 90 - 1), c = 1.2 * DAYS * size * math.pdf(d);"],
+  ["calm days as low as wild ones", "bell(z) * s.calm / sig[t]), edge", "bell(z)), edge"],
+  ["normal curves for shocks that are not", "const bell = (z) => (1 + z * z / (NU - 2)) ** (-(NU + 1) / 2)", "const bell = (z) => Math.exp(-0.5 * z * z)"],
+  ["a finger that pulls the day by half", "/ (du * du + dy * dy) * top;", "/ (du * du + dy * dy) * top / 2;"],
   ["a band drawn lower than it is wide", "p.as(\"low\", { from: null }).path(edge(-1, s.sig), line);", "p.as(\"low\", { from: null }).path(edge(-0.9, s.sig), line);"],
   ["a finger that reads the level from the wrong day", "return 1 - math.cdf(Math.max(0, (y - zero) / u / s.sigma[DAYS - 1])); },", "return 1 - math.cdf(Math.max(0, (y - zero) / u / s.sigma[0])); },"],
   ["two words on one spot", "p.label(\"worst\", X(w) + 13 * p.z, y, per(simple(s.end)), { mid: true,", "p.label(\"worst\", X(w), y + 9, per(simple(s.end)), { align: \"c\","],
   ["a sample chosen by hand", "SEED = \"financial-7\"", "SEED = \"financial-1\""],
-  ["a sentence of fifteen words", "\"Two deviations. Each day\\u2019s band knows only the days before it.\"", "\"Two deviations. Each day\\u2019s band was made from nothing at all but the days that came before it.\""],
+  ["a sentence of fifteen words", "\" knows only the days before it.\",", "\" was made from nothing at all but the days that came before it.\","],
 ], "every figure of the financial film is the one numpy, scipy and an independent count give for the days on the screen");

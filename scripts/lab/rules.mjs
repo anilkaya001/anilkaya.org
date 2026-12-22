@@ -1,10 +1,9 @@
 import { hasMaths, plain } from "./compose.mjs";
-import { eachInline, formulasOf, inlinesOf } from "./source.mjs";
+import { eachInline, inlinesOf } from "./source.mjs";
 import { hasBox, lengthOf, wordsOf } from "./words.mjs";
 
-export const PHONE = Object.freeze({ column: 350, size: 18, least: 0.72 });
+export const PHONE = Object.freeze({ column: 358, inset: 20, number: 29, em: 20 * 0.72 }), WIDEST = 27;
 export const CODE_WIDE = 76, CODE_NOTED = 60;
-export const WIDEST = PHONE.column / (PHONE.size * PHONE.least);
 const at = (stage, n, text) => ({ file: stage.file, line: n || stage.n, text });
 
 export function plainRules(stage) {
@@ -20,12 +19,17 @@ export function plainRules(stage) {
 }
 
 export function formulaWidths(stage, maths, key) {
-  const problems = [];
-  for (const f of formulasOf(stage)) {
-    const made = f.display ? maths.formulas[key(f.tex, true)] : null;
-    if (made && made.w > WIDEST) problems.push(at(stage, f.n, `this formula is ${made.w.toFixed(0)} em wide and a phone shows ${WIDEST.toFixed(0)} at 72 %: break it with \\begin{aligned}`));
-  }
-  return problems;
+  const problems = [], advice = [];
+  const seek = (list, inset) => { for (const node of list || []) {
+    if (node.t === "box") seek(node.body, ["example", "practice"].includes(node.kind) ? inset : PHONE.inset);
+    const made = node.t === "math" ? maths.formulas[key(node.tex, true)] : null;
+    if (!made) continue;
+    const over = Math.round(made.w * PHONE.em + (node.key ? PHONE.number : 0) + inset - PHONE.column);
+    if (made.w > WIDEST) problems.push(at(stage, node.n, `this formula is ${made.w.toFixed(0)} em wide and ${WIDEST} is the most a phone can show: break it with \\begin{aligned}`));
+    else if (over > 0) advice.push(at(stage, node.n, `on a phone this formula is ${over} px wider than its column and scrolls: break it with \\begin{aligned}`));
+  } };
+  for (const list of [stage.body, stage.note, stage.after, stage.prompt]) seek(list, 0);
+  return { problems, advice };
 }
 
 export function newRules(stage, old = null) {

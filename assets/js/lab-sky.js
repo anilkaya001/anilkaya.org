@@ -551,7 +551,7 @@
       for (const [m, share] of HALO) { g.lineWidth = Math.max(w, m * soft); g.strokeStyle = css(tone[which][0], a * share * k); g.stroke(); }
       g.lineWidth = 1.2 * w; g.strokeStyle = css(tone[which][1], a * (0.5 + 0.5 * k)); g.stroke();
     }
-    const tagOf = (id) => { const q = P[id], w = names[id].offsetWidth || 60, top = q.cy + q.h / 2 + (kind === "tall" ? 9 : 15); return [q.cx - w / 2 - 5, top - 3, q.cx + w / 2 + 5, top + 17]; };
+    const long = {}, tagOf = (id) => { const q = P[id], w = long[id] = names[id].offsetWidth || 60, top = q.cy + q.h / 2 + (kind === "tall" ? 9 : 15); return [q.cx - w / 2 - 5, top - 3, q.cx + w / 2 + 5, top + 17]; };
     const lay = () => {
       if (!pathIds || !P) return null;
       const box = options.box ? options.box(W, H) : { x: 0, y: 0, w: W, h: H }, keep = options.keep ? options.keep(W, H) : null, foot = box.y + box.h + (kind === "tall" ? 16 : 26);
@@ -701,7 +701,7 @@
       for (const c of courses) {
         const q = P[c.id], el = names[c.id], own = ofCourse[c.id].some((id) => light.stars[id].lit || light.stars[id].done), [x, y] = X([q.cx, q.cy + q.h / 2, q.near]);
         const n = Math.max(0, (state.order || []).indexOf(c.id)), seen = clamp((age - 420 - 840 / courses.length * n) / 400, 0, 1);
-        el.style.transform = "translate(" + x.toFixed(1) + "px," + (y + (kind === "tall" ? 9 : 15)).toFixed(1) + "px) translateX(-50%)";
+        el.style.transform = "translate(" + Math.round(x - (long[c.id] || 60) / 2) + "px," + Math.round(y + (kind === "tall" ? 9 : 15)) + "px)";
         el.style.opacity = mute.has(c.id) && !(near && byId[near].courseId === c.id) ? "0" : String((1 - zoom) * Math.max(0.35, shade(c.id)) * seen);
         el.style.color = own ? "var(--label-1)" : "var(--label-3)";
       }
@@ -808,7 +808,7 @@
         tags.append(el);
         if (!REDUCED.matches && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "ease-out" });
       });
-      const hits = (r) => taken.some((t) => r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y), over = (r) => [...own, ...links].filter(([x, y]) => x > r.x - 6 && x < r.x + r.w + 6 && y > r.y - 3 && y < r.y + r.h + 3).length + (stars.some(([x, y]) => x > r.x - 9 && x < r.x + r.w + 9 && y > r.y - 7 && y < r.y + r.h + 7) ? 99 : 0);
+      const hits = (r) => taken.some((t) => r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y), on = (list, r, dx, dy) => list.filter(([x, y]) => x > r.x - dx && x < r.x + r.w + dx && y > r.y - dy && y < r.y + r.h + dy).length, over = (r) => on(links, r, 5, 3) + 99 * (on(own, r, 4, 1) + on(stars, r, 9, 7));
       ends = [];
       for (const { other, line } of leaving) {
         const name = book[byId[other].courseId].name, w = wide(name), h = Math.ceil(em * 1.4);
@@ -895,6 +895,7 @@
     const shown = () => { if (!document.hidden && (fly || run || birth || (fresh && fresh.until))) wake(); };
     document.addEventListener("visibilitychange", shown);
     size();
+    if (document.fonts && document.fonts.status === "loading") document.fonts.ready.then(() => { if (ended || !P) return; room(); if (focus && !fly) settle(); wake(); });
 
     const handle = Object.freeze({
       element: host,

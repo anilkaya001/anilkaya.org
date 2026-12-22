@@ -68,7 +68,7 @@ function flatten(svg, outlines) {
     if (inDefs) { if (tag === "path" && a.id) outlines.set(a.id.replace(/^MJX-\d+-FIRA-/, "m"), a.d); continue; }
     if (tag === "g") { if (close) stack.pop(); else if (!self) stack.push(moved(stack[stack.length - 1], a.transform === "scale(1,-1)" ? "" : a.transform)); continue; }
     if (tag === "svg") {
-      if (close) { frames--; if (frames) { out += "</g></svg>"; stack.pop(); } continue; }
+      if (close) { frames--; if (frames) { out += "</svg></g>"; stack.pop(); } continue; }
       frames++;
       if (frames > 1) {
         const at = stack[stack.length - 1];

@@ -250,7 +250,7 @@
       if (s.k < N) return "Every height is below one: each bag makes the product smaller.";
       return s.held && s.z !== s.best ? `They come before the first digit. The best curve leaves ${s.best}.` : `Multiply all hundred heights: ${s.z} zeros before the first digit.`;
     },
-    note: () => "The size of the product depends on the unit: it only ranks curves.",
+    note: () => "Its size depends on the unit: it only ranks curves.",
     draw(p, s, box) {
       const c = flat(box), base = box.y + box.h, w = small(box) ? 0.8 : 1.15;
       grams(p, box);
@@ -277,7 +277,7 @@
     },
     figure: (s) => ({ text: fixed(s.l, 1), tone: "ice" }),
     say: () => "Every point is one curve. Its height is the log of that product.",
-    note: (s) => "Here: centre " + fixed(s.m, 1) + " g, width " + fixed(s.w, 1) + " g. The summit stands at " + fixed(s.top, 1) + ".",
+    note: (s) => "Here: centre " + fixed(s.m, 1) + " g, width " + fixed(s.w, 1) + " g. Summit: " + fixed(s.top, 1) + ".",
     draw(p, s, box) {
       const c = view(s, box), me = c.spot(s.m, s.w, s.l);
       surface(p, s, box, c, s.d, s.sweep);
@@ -351,7 +351,7 @@
 
   const theCut = {
     id: "sure", kind: (s) => "Centre of " + s.n + " bags, 95% interval", hold: 11000,
-    drive: { turn: [[300, 0], [2300, 1]], near: [[2000, 0], [3700, 1]], cut: [[3700, 0], [4700, 1]], more: [[5600, 0], [7200, 1], [8000, 1], [9600, 0]] },
+    drive: { turn: [[300, 0], [2300, 1]], near: [[2000, 0], [3700, 1]], cut: [[3700, 0], [5300, 1]], more: [[5600, 0], [7200, 1], [8000, 1], [9600, 0]] },
     at(s) {
       if (s.n === undefined) s.n = N * 4 ** s.more;
       s.n = Math.round(clamp(s.n, LEAST, MOST));
@@ -383,17 +383,19 @@
       const lo = s.b.m - s.e.half, hi = s.b.m + s.e.half, y = c.spot(s.b.m, s.b.s, s.top0 - CUT)[1], base = c.put(0, -1, 0)[1], xl = c.put(c.U(lo), -1, 0)[0],
         xh = c.put(c.U(hi), -1, 0)[0], xm = c.put(c.U(s.b.m), -1, 0)[0];
       if (s.cut > 0) {
-        const l = mix(xm, xl, s.cut), r = mix(xm, xh, s.cut);
-        p.as("chord", { from: null }).beam(l, y, r, y, { w: small(box) ? 1.6 : 2.4, k: 0.95 }).beam(l, y, l, mix(y, base, s.cut), { w: 0.7, k: 0.34 }).beam(r, y, r, mix(y, base, s.cut), { w: 0.7, k: 0.34 });
+        const fell = clamp(2.2 * s.cut, 0, 1), open = clamp(2 * s.cut - 1, 0, 1), l = mix(xm, xl, open), r = mix(xm, xh, open), foot = mix(y, base, open), deep = y - a[1],
+          beside = 0.62 * (xh - xm) > 48 * p.z, clear = (xm - xl) * Math.sqrt(Math.min(1.4, 0.5 + 12 / deep)) + 5;
+        p.as("chord", { from: null }).beam(l, y, r, y, { w: small(box) ? 1.6 : 2.4, k: open ? 0.95 : 0 }).beam(l, y, l, foot, { w: 0.7, k: 0.34 }).beam(r, y, r, foot, { w: 0.7, k: 0.34 });
+        p.as("fall", { from: null }).beam(a[0], a[1], a[0], mix(a[1], y, fell), { w: small(box) ? 0.7 : 0.9, k: 0.6 });
         const roomy = xh - xl > (small(box) ? 110 : 120 * p.z), ly = roomy ? y + 12 : base - 26, out = roomy ? -9 : 9;
-        p.label("lo", l - out, ly, fixed(lo, 1), { align: roomy ? "l" : "r", fig: true, k: s.cut });
-        p.label("hi", r + out, ly, fixed(hi, 1), { align: roomy ? "r" : "l", fig: true, k: s.cut });
-        p.label("cut", xm, (a[1] + y) / 2, "1.92", { align: "c", mid: true, k: s.cut });
+        p.label("lo", l - out, ly, fixed(lo, 1), { align: roomy ? "l" : "r", fig: true, k: open });
+        p.label("hi", r + out, ly, fixed(hi, 1), { align: roomy ? "r" : "l", fig: true, k: open });
+        p.label("cut", beside ? xm + 9 : xm - clear, a[1] + deep / 2 + 4, "1.92", { align: beside ? "l" : "r", mid: true, fig: true, k: fell });
       }
       p.me(a[0], a[1]);
     },
     touch: {
-      key: "n", min: LEAST, max: MOST, step: 10, after: 4700, label: "Number of bags", hint: "Squeeze the interval",
+      key: "n", min: LEAST, max: MOST, step: 10, after: 5300, label: "Number of bags", hint: "Squeeze the interval",
       text: (s) => s.n + " bags, give or take " + fixed(s.e.half, 2) + " grams",
       at: (s, box) => { const c = view(s, box); return [c.put(c.U(s.b.m + s.e.half), -1, 0)[0], c.spot(s.b.m, s.b.s, s.top0 - CUT)[1]]; },
       of: (x, y, s, box) => {

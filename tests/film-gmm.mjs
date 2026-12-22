@@ -103,7 +103,7 @@ prove(FILM, judge, [
   ["a sum of pulls that are not squared", "s += w[j] * (means[j] - theta) ** 2;", "s += w[j] * Math.abs(means[j] - theta);"],
   ["the bias at rest whatever the hand says", "s.off = s.bias * s.come;", "s.off = BIAS * s.come;"],
   ["a beam that stops beside the mean", "time: [[1500, 0], [6500, 5, \"line\"]]", "time: [[1500, 0], [6500, 0.6, \"line\"]]"],
-  ["a trust that stops short of precision", "drive: { trust: [[2600, 0], [5200, 0.5]] }", "drive: { trust: [[2600, 0], [5200, 0.4]] }"],
+  ["a trust that stops short of precision", "trust: [[2600, 0], [5200, 0.5]], seen", "trust: [[2600, 0], [5200, 0.4]], seen"],
   ["a valley drawn for one source", "return [X(v), Y(energy(s.three, EVEN, v))];", "return [X(v), Y(3 * (v - s.even) ** 2)];"],
   ["lights in no order", "o.forEach((i, k) => { at[i] = k; });", "o.forEach((i, k) => { at[k] = i; });"],
   ["a finger that pulls the beam twice as far", "of: (x, y, s, b) => value(x, b, ONE),", "of: (x, y, s, b) => value(x, b, 2 * ONE),"],

@@ -42,7 +42,7 @@ const shown = (page) => page.waitForFunction(() => { const d = document.querySel
 const play = async (page, id = "ols", from = "#go") => { await page.evaluate(([q, f]) => { const b = document.querySelector(q); b.dataset.play = f; b.focus(); }, [from, id]); await page.keyboard.press("Enter"); await shown(page); };
 const state = (page) => page.evaluate(() => Light.state());
 const words = (page) => page.evaluate(() => Object.fromEntries([["kind", ".fm-eye"], ["figure", ".fm-fig"], ["say", ".fm-line"], ["note", ".fm-note"], ["live", ".fm-sr"], ["hint", ".fm-hint"]].map(([k, q]) => [k, document.querySelector(q).textContent])));
-const tick = (page, ms, step = 16) => page.evaluate(([t, s]) => window.__vc.advance(t, s), [ms, step]);
+const tick = (page, ms, step = ms > 1000 ? 48 : 16) => page.evaluate(([t, s]) => window.__vc.advance(t, s), [ms, step]);
 const lit = async (page, clip) => {
   const shot = (await page.screenshot({ clip })).toString("base64");
   return page.evaluate(async (b) => { const img = new Image(); img.src = "data:image/png;base64," + b; await img.decode(); const two = document.createElement("canvas"); two.width = img.width; two.height = img.height; const g = two.getContext("2d"); g.drawImage(img, 0, 0); return [...g.getImageData(0, 0, img.width, img.height).data].filter((v, i) => i % 4 === 1 && v > 70).length; }, shot);
@@ -323,14 +323,14 @@ const STEPS = {
   },
 };
 
-const only = process.env.LIGHT_ONLY ? process.env.LIGHT_ONLY.split(",") : null, plant = process.env.LIGHT_PLANT ? new RegExp(process.env.LIGHT_PLANT) : null;
+const only = process.env.LIGHT_ONLY ? process.env.LIGHT_ONLY.split(",") : null, plant = process.env.LIGHT_PLANT ? new RegExp(process.env.LIGHT_PLANT) : null, part = (process.argv.find((a) => a.startsWith("--part=")) || "").slice(7);
 const lanes = async (n, work) => { await Promise.all(Array.from({ length: n }, async () => { while (work.length) await work.shift()(); })); };
 try {
-  const names = only || (plant ? [] : Object.keys(STEPS)), found = {};
+  const names = only || (plant || part === "2/2" ? [] : Object.keys(STEPS)), found = {};
   await lanes(2, names.map((n) => async () => { found[n] = await run(n, {}); }));
   assert.deepEqual(Object.fromEntries(Object.entries(found).filter(([, bad]) => bad.length)), {}, "the engine in a browser");
   const E = "/assets/js/light.js", C = "/assets/css/film.css", O = "/assets/js/films/ols.js";
-  const PLANTS = only ? [] : [
+  const PLANTS = only || part === "1/2" ? [] : [
     ["a dialog that is not modal", "opening", { [E]: [["S.el.dlg.showModal();", "S.el.dlg.show();"]] }],
     ["the focus lost on closing", "opening", { [E]: [["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", ""]] }],
     ["the film loaded with the page", "opening", { [E]: [["  addEventListener(\"hashchange\", ask);", "  addEventListener(\"hashchange\", ask); load(\"ols\");"]] }],
@@ -361,7 +361,8 @@ try {
   const alive = [];
   await lanes(2, PLANTS.map(([name, step, patch]) => async () => { const bad = await run(step, { patch, sizes: ["desk"], films: ["ols"] }); if (!bad.length) alive.push(name); }));
   assert.deepEqual(alive, [], "planted wrong builds that passed");
-  console.log(`\u2713 light-render: ${checks} assertions \u2014 ${FILMS.length} films open on one press, say what their numbers say, stop, turn and answer a finger in the same frame, stand finished under reduced motion and keep every label clear at five sizes, ${PLANTS.length} planted wrong builds caught`);
+  const held = `${FILMS.length} films open on one press, say what their numbers say, stop, turn and answer a finger in the same frame, stand finished under reduced motion, look the same without a graphics card and keep every label clear at five sizes`;
+  console.log(`\u2713 light-render: ${checks} assertions \u2014 ${[names.length ? held : "", PLANTS.length ? `${PLANTS.length} planted wrong builds caught` : ""].filter(Boolean).join(", ")}`);
 } finally {
   console.log(took.join(", "));
   await browser.close();

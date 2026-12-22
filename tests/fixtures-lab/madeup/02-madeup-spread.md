@@ -37,6 +37,12 @@ With $\sigma = 7$ and $n = 100$ the error is $7/10 = 0.7$ cm. The interval of 95
 :::
 
 ::: aside Who found it
+For many days the shape no longer matters:
+
+$$
+\sqrt{n}\,(\bar y - \mu) \dto \N(0, \sigma^2), \qquad \underbrace{\bar y - \mu}_{\text{the miss}} \pto 0 .
+$$
+
 Student worked at a brewery and had only a few batches at a time. His paper is about what happens when $n$ is small and $\sigma$ must be guessed [@student1908].
 :::
 

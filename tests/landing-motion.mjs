@@ -402,24 +402,32 @@ const fingers = async (page) => {
   return { send, swipe: async (from, to, n = 10) => { await send("touchStart", ...from); for (let i = 1; i <= n; i++) { await send("touchMove", from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n); await page.waitForTimeout(16); } } };
 };
 async function flicks() {
-  const { page, context } = await open({ path: "?light=2d", size: [390, 844], touch: true, block: ROOMS, init: () => { window.__taps = 0; addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#playSite")) { window.__taps++; e.preventDefault(); e.stopImmediatePropagation(); } }, true); } });
+  const { page, context } = await open({ path: "?light=2d", size: [390, 844], touch: true, block: ROOMS, init: () => {
+    window.__taps = 0; window.__marks = [];
+    for (const t of ["touchstart", "touchend"]) addEventListener(t, (e) => window.__marks.push([t, e.timeStamp]), { capture: true, passive: true });
+    addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#playSite")) { window.__taps++; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  } });
   await ready(page);
   await drive(page, ["seek", 5], ["free"]);
   const { send, swipe } = await fingers(page), b = await page.evaluate(() => { const r = document.getElementById("playSite").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-  let sent = 0;
-  for (const wait of [60, 100, 160, 100, 60, 160]) {
+  let sent = 0, slow = 0;
+  for (const wait of [60, 100, 160, 100, 60, 160, 60, 100, 160, 100, 60, 160]) {
+    if (sent === 6) break;
+    const had = await page.evaluate(() => { window.__marks.length = 0; return window.__taps; });
     await swipe(sent % 2 ? [300, 560] : [80, 560], sent % 2 ? [70, 566] : [310, 554], 5);
     await send("touchEnd");
     await page.waitForTimeout(wait);
     await send("touchStart", ...b);
     await page.waitForTimeout(24);
     await send("touchEnd");
-    sent++;
     await page.waitForTimeout(700);
+    const [down, up] = (await page.evaluate(() => window.__marks)).slice(-2), long = down && up && up[1] - down[1] > 300;
+    if (long) { slow++; await page.evaluate((n) => { window.__taps = n; }, had); continue; }
+    sent++;
   }
   const got = await page.evaluate(() => window.__taps);
   await context.close();
-  eq(got, sent, `a tap on Play 60 to 160 ms after a quick drag counts, every time`);
+  eq([sent, got].join(), "6,6", `a tap on Play 60 to 160 ms after a quick drag counts, every time (${slow} touches of this machine lasted over 300 ms and were not taps)`);
 }
 async function touch() {
   const { page, close } = await open({ path: "?light=2d", size: [390, 844], touch: true, init: () => { window.__stopped = []; for (const t of ["touchstart", "touchmove"]) addEventListener(t, (e) => { if (e.defaultPrevented) window.__stopped.push(t); }); } });

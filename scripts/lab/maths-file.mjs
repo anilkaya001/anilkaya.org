@@ -1,11 +1,28 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mathsKey } from "./compose.mjs";
+import { makersIn, rowsIn, torn } from "./heal.mjs";
 
-export const VERSION = 1, BY = "MathJax 4.1.3 with Fira Math, 1000 units an em, spoken labels 3";
+export const VERSION = 1, BY = "MathJax 4.1.3 with Fira Math, 1000 units an em, spoken labels 3, frames 2";
+const CROSSED = "MathJax 4.1.3 with Fira Math, 1000 units an em, spoken labels 3";
+export function nested(svg) {
+  const open = [];
+  for (const m of svg.matchAll(/<(\/?)([a-z]+)[^<>]*?(\/?)>/g)) { if (m[1]) { if (open.pop() !== m[2]) return false; } else if (!m[3]) open.push(m[2]); }
+  return !open.length;
+}
+const uncrossed = (maths) => {
+  if (maths.by !== CROSSED) return maths;
+  for (const f of Object.values(maths.formulas)) if (!nested(f.svg)) f.svg = f.svg.replaceAll("</g></svg>", "</svg></g>");
+  maths.by = BY;
+  return maths;
+};
 export const readMaths = (text) => {
+  if (torn(text)) {
+    const rows = rowsIn(text), by = makersIn(text);
+    return uncrossed({ v: VERSION, torn: true, by: by.every((name) => name === BY || name === CROSSED) ? CROSSED : by.length === 1 ? by[0] : "", glyphs: Object.fromEntries(rows.filter(([, value]) => typeof value === "string")), formulas: Object.fromEntries(rows.filter(([, value]) => typeof value === "object")) });
+  }
   const got = JSON.parse(text);
   if (got.v !== VERSION || !got.glyphs || !got.formulas) throw new Error("maths.json is not of this version");
-  return got;
+  return uncrossed(got);
 };
 export const loadMaths = (file) => (existsSync(file) ? readMaths(readFileSync(file, "utf8")) : { v: VERSION, by: "", glyphs: {}, formulas: {} });
 export const glyphsIn = (svg) => [...new Set([...svg.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]))];
@@ -47,6 +64,7 @@ export async function setMissing(maths, wanted, say) {
     if (Object.hasOwn(maths.formulas, key)) continue;
     try {
       const { outlines, ...formula } = await tool.set(f.tex, f.display);
+      if (!nested(formula.svg)) throw new Error("its drawing is not well nested");
       maths.formulas[key] = formula;
       for (const [id, d] of outlines) maths.glyphs[id] = d;
       made++;
