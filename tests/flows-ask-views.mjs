@@ -135,7 +135,7 @@ function nameRules(T) {
     check(says(t.view.figures[0].value, cell("tilt")) && t.view.place.pct === KIT.shareBelow(W.cellsOf(U, "tilt"), cell("tilt")) && placeOf(t, A + ".own") !== null, "with the name's own figure beside it, placed among the names");
     same(f.view.figures[0].value, KIT.price(CARD.zeroGamma), "or the card's, where the figure is the card's");
     check(look({ name: "define", key: "weather", ticker: A }).view === undefined, "a word the site does not define is not made up");
-    for (const [q, k] of [["what is vanna", "vannaT"], ["what does flow tilt mean", "tilt"], ["explain gamma flip", "flip"], ["whats max pain??", "pain"], ["define iv rank", "ivrank"], ["what is an implied move", "moveT"], ["what are gamma walls", "wallT"], ["wtf is charm", "charmT"], ["what is a cat", null], ["what is net delta", "delta"], ["what is the put/call ratio", "pc"], ["what does IV mean", "impliedT"], ["what is privacy", null]]) same(DEFINE.keyOfWords(q), k, "\u201c" + q + "\u201d finds its word");
+    for (const [q, k] of [["what is vanna", "vannaT"], ["what does flow tilt mean", "tilt"], ["explain gamma flip", "flip"], ["whats max pain??", "pain"], ["define iv rank", "ivrank"], ["what is an implied move", "moveT"], ["what are gamma walls", "wallT"], ["wtf is charm", "charmT"], ["what is a cat", null], ["what is net delta", "delta"], ["what is the put/call ratio", "pc"], ["what does IV mean", "impliedT"], ["what is privacy", null]]) same((DEFINE.keyOfWords(q) || { key: null }).key, k, "\u201c" + q + "\u201d finds its word");
   });
   return fails;
 }

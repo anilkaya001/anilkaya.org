@@ -103,6 +103,10 @@ function battery(T, deck = DECK) {
     }
     const k = 236, hold = s0({ price: k, touch: true, stay: true, dir: "below" }).views[0], met = s0({ price: k, touch: true }).views[0];
     check(near(hold.p + met.p, 1, 1e-7) && / stays below 236 /.test(hold.line), "staying below is not touching (" + hold.line + ")");
+    const free = s0({ price: k, touch: true, stay: true, dir: null }).views[0], less = s0({ move: 0.1, dir: "below" }).views[0], more = s0({ move: 0.1, dir: "above" }).views[0], add = s0({ add: 10 }).views[0], green = s0({ move: 0, dir: "above", base: "close" }, open).views[0];
+    check(near(free.p, hold.p, 1e-9) && / stays below 236 /.test(free.line), "never touching a level keeps the side the price stands on");
+    check(near(less.p + more.p, 1, 1e-7) && / below 235\.80 /.test(less.line) && / 10% higher or more /.test(more.line), "RISING LESS THAN TEN PER CENT IS NOT FALLING TEN (" + less.line + ")");
+    check(near(add.k, S + 10, 1e-6) && near(green.k, 220.5 / (1 - 11 / 400), 0.02) && near(s0({ move: 0, dir: "above" }, open).views[0].k, 220.5, 1e-6), "dollars are counted from the price now, and up on the day from the close before (" + green.line + ")");
     check(/already above 200/.test(view({ name: "odds", ticker: A, price: 200, touch: true, stay: true, dir: "below" }, closed).silence), "a level already broken is said so");
   });
 
@@ -120,7 +124,9 @@ function battery(T, deck = DECK) {
     check(/has passed/.test(view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2026-12-01") }, closed).silence), "and a date behind it too");
     const jan = view({ name: "odds", ticker: A, price: 230, dir: "above", when: { kind: "month", from: "2027-01-01", to: "2027-01-31", aim: "2027-01-15" } }, closed), rep = view({ name: "odds", ticker: A, price: 230, dir: "above", when: { kind: "report" } }, closed);
     check(jan.exp === EXP, "a month is its own expiry");
-    check(rep.exp === "2026-12-18" || rep.silence, "after the report is the first expiry past it (" + (rep.exp || rep.silence) + ")");
+    const eve = view({ name: "odds", ticker: A, price: 230, dir: "above", when: { kind: "report", how: "before" } }, closed), blank = world(card); blank.cards.get(A).cardX.earnings = {};
+    check(rep.exp === "2026-12-18" && eve.exp === "2026-12-11" && /^Its report is dated Dec 16; this is the last curve before it\.$/.test(eve.note), "AFTER THE REPORT IS THE FIRST EXPIRY PAST ITS DATE, before it the last one ahead of it (" + rep.exp + ", " + eve.exp + ")");
+    check(/^No report date is stored for SYA101\./.test(view({ name: "odds", ticker: A, price: 230, dir: "above", when: { kind: "report" } }, blank).silence), "and with no date stored neither is guessed");
     for (const d of deck.slice(0, 12)) { const w = world(d.card), a = view({ name: "odds", ticker: d.t, price: d.S, dir: "above" }, w), b = view({ name: "smile", ticker: d.t }, w); check(a.exp === b.exp, "ONE EXPIRY A SHEET: the chance and the smile beside it (" + a.exp + ", " + b.exp + ")"); }
     const bad = W.card(); bad.engine.expiries[2].smile.params.sigma = 1e-4; bad.engine.expiries[2].smile.dk = 0.2;
     const w = world(bad), a = view({ name: "odds", ticker: A, price: 230, dir: "above" }, w), b = view({ name: "smile", ticker: A }, w);
@@ -213,8 +219,11 @@ const PLANTS = [
   ["the price of today on the curve of the last close", CH, [["now: here });", "now: null });"]]],
   ["the last close kept once the price is live", N, [["if (s && s.session && (!day || s.session > day)) return", "if (s && s.session && s.session === \"\") return"]]],
   ["an expiry of its own beside the chart's", CH, [["const h = horizonOf(model, null); return", "const h = datesOf(model)[0]; return"]]],
-  ["the smile's own expiry", N, [["picked = why ? { why } : pickDay(model, when, { t, today });\n  if (picked.why) return nothing(picked.why);\n  if (picked.joined)", "picked = why ? { why } : pickDay(model, when || { kind: \"span\", from: \"2026-12-09\", to: \"2027-12-31\", aim: \"2026-12-18\" }, { t, today });\n  if (picked.why) return nothing(picked.why);\n  if (picked.joined)"]]],
+  ["the smile's own expiry", N, [["picked = why ? { why } : pickDay(model, when, {", "picked = why ? { why } : pickDay(model, when || { kind: \"span\", from: \"2026-12-09\", to: \"2027-12-31\", aim: \"2026-12-18\" }, {"]]],
   ["no side read as above", CH, [["kind: met === true && k !== px ? \"touch\" : way || \"either\"", "kind: met === true && k !== px ? \"touch\" : way || \"above\""]]],
+  ["a rise of less than ten per cent read as a fall", CH, [["fin(move) === null || (way === \"below\") !== (move < 0) ? null : [move]", "fin(move) === null ? null : [move]"]]],
+  ["the expiry after the report for the one before", CH, [["const before = when.how === \"before\",", "const before = false,"]]],
+  ["up on the day counted from the price now", CH, [["base === \"close\" && ok(close) ? close : px", "px"]]],
   ["a touch read as a finish", CH, [["const p = touch(model, s, K); return p === null ? null : [p, p];", "const q0 = above(model, s, K), p = K > model.spot ? q0 : 1 - q0; return p === null ? null : [p, p];"]]],
   ["one tail for a move either way", CH, [["return asked.kind === \"between\" ? p : flip(p);", "return asked.kind === \"between\" ? p : b;"]]],
   ["a range read as its upper end", CH, [["const p = [Math.max(0, a[0] - b[1]), Math.max(0, a[1] - b[0])];", "const p = flip(b);"]]],

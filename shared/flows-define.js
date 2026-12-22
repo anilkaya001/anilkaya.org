@@ -145,12 +145,12 @@ export const TERMS = Object.freeze({
 export const defOf = (k) => (Object.hasOwn(DEFS, k) ? DEFS[k] : Object.hasOwn(TERMS, k) ? TERMS[k] : null);
 
 const WORDS = Object.freeze({ "dealer gamma": "gex", gex: "gex", "gamma exposure": "gex", "gamma flip": "flip", "zero gamma": "flip", "max pain": "pain", "call wall": "callWall", "put wall": "putWall", "flow tilt": "tilt", "market tide": "tide", tide: "tide", "iv rank": "ivrank", "iv percentile": "ivp", skew: "skew", butterfly: "fly", "risk reversal": "skew", "short interest": "si", "borrow fee": "borrow", rsi: "rsi", nope: "nope", "typical day": "sig", "typical move": "sig", "typical days": "days", "iv days": "ivdays", "iv-days": "ivdays", "realised volatility": "rv", "realized volatility": "rv", "realised vol": "rv", "realized vol": "rv", "volatility risk premium": "vrp", vrp: "vrp", "put call ratio": "pc", "put/call ratio": "pc", "put to call": "pc", "put call": "pc", "relative volume": "rvol", breadth: "breadth", "flow bias": "bias", agreement: "agr", "ask side": "askShare", "bid side": "bidSide", "flagged window": "flagged", "flagged windows": "flagged", score: "score", "net delta": "delta", "flow delta": "dDelta", "implied correlation": "corr", dispersion: "disp", "breakeven": "even", "break even": "even", "market cap": "mcap", "market value": "mcap", "rank correlation": "rho", "cap weighted tide": "capTide", "cap-weighted tide": "capTide", "net premium": "prem", "at the money": "atm", atm: "atm" });
-const PHRASES = [...new Map([...Object.entries(TERMS).flatMap(([k, d]) => d.names.map((n) => [n, k])), ...Object.entries(WORDS)])].sort((a, b) => b[0].length - a[0].length).map(([n, k]) => [new RegExp("(?:^|[^a-z0-9])" + n.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "s?(?![a-z0-9])"), k]);
+const PHRASES = [...new Map([...Object.entries(TERMS).flatMap(([k, d]) => d.names.map((n) => [n, k])), ...Object.entries(WORDS)])].sort((a, b) => b[0].length - a[0].length).map(([n, k]) => [new RegExp("(?:^|[^a-z0-9])(" + n.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "s?)(?![a-z0-9])"), k]);
 
 export function keyOfWords(text) {
   const own = tidy(text).replace(/[?!"\u201c\u201d,]/g, " ").replace(/\s+/g, " ").trim();
-  const hit = own ? PHRASES.find(([re]) => re.test(own)) : null;
-  return hit ? hit[1] : null;
+  for (const [re, key] of own ? PHRASES : []) { const m = re.exec(own); if (m) return { key, title: defOf(key).title, words: m[1].split(" ") }; }
+  return null;
 }
 
 export const COLUMN_KEYS = Object.freeze({ s: "score", cnv: "agr", px: "px", netPrem: "prem", hm: "move10", g: "gex", ivr: "ivrank", vrpP: "vrpP", siP: "siP", band: "band", rvol: "rvol", pcr: "pc", w52: "range52", strip: "score" });

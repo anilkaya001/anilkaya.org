@@ -15,7 +15,7 @@ import { contractLook, moveLook } from "./flows-ask-contract.js";
 import { defineLook } from "./flows-ask-define.js";
 import { SECTOR_FUND, sectorsLook, tideLook } from "./flows-ask-day.js";
 import { boardLook, flaggedView, heldOf, ledgerView, movesView, partnersView, rankLook } from "./flows-ask-market.js";
-import { RELEASE_SAID, drugsAhead, eventsView, macroEnd, macroRows, reachOf, reportRows, reportsView, spanSaid } from "./flows-ask-calendar.js";
+import { RELEASE_SAID, drugsAhead, eventsView, macroEnd, macroRows, reachOf, reportsView, spanSaid, timedRows } from "./flows-ask-calendar.js";
 import { notKept, standing } from "./flows-ask-clock.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
@@ -359,12 +359,12 @@ export function screenFacts(universe, { column: key = "chg", order = "high" } = 
   return { facts, used: facts.length };
 }
 
-export function reportsFacts(universe, { days = 5, when = null } = {}) {
+export function reportsFacts(universe, { days = 5, when = null, sector = null, time = null } = {}, { events = null } = {}) {
   if (!universeReady(universe)) return { facts: [], used: 0, silence: "The nightly universe is not published, so no report date was read." };
-  const got = reportRows(universe, { days, when });
+  const got = timedRows(universe, { days, when, sector, time }, events);
   if (!got) return { facts: [], used: 0, silence: "The universe carries no report dates." };
   const { base, span, rows } = got, at = typeof universe.generatedAt === "string" ? universe.generatedAt : null, window = span ? spanSaid(span) : "within " + days + " sessions of the session of " + shortDay(base);
-  const facts = [fact("reports/sum/" + (span ? span.from + "/" + span.to : days), rows.length + (rows.length === 1 ? " screened name trades its next report " : " screened names trade their next reports ") + window + ".", "universe", at, [], [put(null, "reports.n", String(rows.length), "names with a report in that window", { v: rows.length })])];
+  const facts = [fact("reports/sum/" + (span ? span.from + "/" + span.to : days), rows.length + (rows.length === 1 ? " screened name" : " screened names") + (sector ? " in " + sector : "") + (rows.length === 1 ? " trades its next report " : " trade their next reports ") + window + (time === "bmo" ? ", before the open" : time === "amc" ? ", after a close" : "") + ".", "universe", at, [], [put(null, "reports.n", String(rows.length), "names with a report in that window", { v: rows.length })])];
   for (const r of rows.slice(0, ASK_TOOL.reports)) {
     const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.n), next = later === null ? null : addSessions(base, later);
     facts.push(fact("reports/" + r.t, r.t + "'s next report trades on " + shortDay(r.d) + (next ? " or " + shortDay(next) + ", its time not stated" : "") + ", " + r.n + (r.n === 1 ? " session" : " sessions") + " after " + shortDay(base) + ".", "universe", at, [r.t], [put(r.t, "report", shortDay(r.d), "the session that trades its next report")]));
@@ -581,7 +581,7 @@ const CARDS = (t) => ["card:" + t, "card-x:" + t];
 const PRICED = (t) => [...CARDS(t), "strips", "universe"];
 
 const KEYS = Object.freeze({
-  flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), rank: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], tide: () => ["market"], sectors: () => ["breadth", "market"], reports: () => ["universe"], relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
+  flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), rank: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], tide: () => ["market"], sectors: () => ["breadth", "market"], reports: (c) => (c.ticker ? PRICED(c.ticker) : ["events", "universe"]), relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
   name: (c) => PRICED(c.ticker), vol: (c) => PRICED(c.ticker), move: (c) => PRICED(c.ticker), gamma: (c) => ["card:" + c.ticker, "strips"],
   smile: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], odds: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], contract: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips", "alerts"],
   define: (c) => (c.ticker ? PRICED(c.ticker) : ["universe"]), compare: (c) => [...c.tickers.map((t) => "card:" + t), "relations", "strips", "universe"],
@@ -648,7 +648,7 @@ const RUN = Object.freeze({
   tide: (d, c) => tideLook(d.market, c, d),
   sectors: (d, c) => sectorsLook(d.breadth, d.market, c, d),
   board: (d, c) => boardLook((d.boards && d.boards.get(c.side === "down" ? "short" : "long")) || null, c),
-  reports: (d, c) => ({ ...reportsFacts(d.universe, c), view: reportsView(d.universe, c, { events: d.events || null }) }),
+  reports: (d, c) => (c.ticker ? ofCard(moveLook)(d, { ...c, report: true }) : { ...reportsFacts(d.universe, c, { events: d.events || null }), view: reportsView(d.universe, c, { events: d.events || null }) }),
   relations: relationsLook,
   neuron: (d) => neuronFacts(d.neuron),
   waterfall: (d, c) => waterfallFacts(d.waterfall, c, d.sel || null),

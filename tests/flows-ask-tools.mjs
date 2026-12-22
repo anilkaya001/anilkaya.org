@@ -174,7 +174,7 @@ function leafBattery(M) {
     const total = usable.reduce((s, r) => s + r.prem, 0);
     const calls = usable.filter((r) => r.cp === "C").reduce((s, r) => s + r.prem, 0);
     const all = M.flaggedFacts(ALERTS, { ticker: "", right: "both" });
-    same(all.facts[0].say, usable.length + " flagged windows on the market are held for the session of " + DAY + " so far, " + money(total) + " of premium, " + pct(calls, total) + " of it in calls.", "the sum counts every usable window, its premium and the calls' share of it");
+    same(all.facts[0].say, usable.length + " flagged windows on the market are held for the session of Dec 7, with " + money(total) + " of premium, " + pct(calls, total) + " of it in calls.", "the sum counts every usable window, its premium and the calls' share of it");
     const order = usable.slice().sort((a, b) => b.prem - a.prem || (a.t < b.t ? -1 : 1)).slice(0, 8).map((r) => r.t);
     same(all.facts.slice(1).map((f) => f.say.split(" ")[0]), order, "the eight largest by premium follow, largest first");
     same(all.used, 8, "eight windows used");
@@ -183,12 +183,12 @@ function leafBattery(M) {
     const zero = M.flaggedFacts(ALERTS, { ticker: "SYX303", right: "both" }).facts[1].say;
     check(zero.includes("no side stated") && !zero.includes("ask side"), "stated sides of zero say no side, never a share of zero");
     const one = M.flaggedFacts(ALERTS, { ticker: "SYX101", right: "both" });
-    same(one.facts[0].say, "2 flagged windows on SYX101 are held for the session of " + DAY + " so far, " + money(2740000) + " of premium, " + pct(2100000, 2740000) + " of it in calls.", "one name's windows");
+    same(one.facts[0].say, "2 flagged windows on SYX101 are held for the session of Dec 7, with " + money(2740000) + " of premium, " + pct(2100000, 2740000) + " of it in calls.", "one name's windows");
     same(one.facts.map((f) => f.topic), [["tool", "SYX101"], ["tool", "SYX101"], ["tool", "SYX101"]], "every fact about a name carries the name, so the coverage line sees it");
     const puts = M.flaggedFacts(ALERTS, { ticker: "", right: "puts" });
     check(puts.facts[0].say.includes(" in puts are held") && !puts.facts[0].say.includes("of it in calls") && puts.facts.slice(1).every((f) => / put /.test(f.say)), "puts alone");
     const none = M.flaggedFacts(ALERTS, { ticker: "SYX999", right: "both" });
-    same([none.facts.map((f) => f.say), none.used, none.facts[0].topic], [["No flagged window on SYX999 is held for the session of " + DAY + " so far."], 0, ["tool", "SYX999"]], "a name with no window is a fact that it has none");
+    same([none.facts.map((f) => f.say), none.used, none.facts[0].topic], [["No flagged window on SYX999 is held for the session of Dec 7."], 0, ["tool", "SYX999"]], "a name with no window is a fact that it has none");
     check(all.facts.every((f) => f.id.startsWith("tool:flagged/") && f.grade === 2 && f.source === "flowalerts" && f.at === ALERTS.readAt), "ids, grade, source and the record's read time");
   });
 
@@ -199,10 +199,10 @@ function leafBattery(M) {
       const want = z.filter((h) => Math.abs(h.z) >= k && (side === "both" || (side === "up" ? h.z > 0 : h.z < 0))).sort((a, b) => Math.abs(b.z) - Math.abs(a.z) || (a.t < b.t ? -1 : 1));
       const got = M.movesFacts(UNIVERSE, { k, side });
       same(got.facts.slice(1).map((f) => f.say.split(" ")[0]), want.map((h) => h.t), "moves of at least " + k + " typical days, " + side + ", by size");
-      same(got.facts[0].say, want.length + " names moved " + (side === "both" ? "" : side + " ") + "at least " + k + " of their own typical daily moves in the session of " + DAY + ".", "and the count");
+      same(got.facts[0].say, want.length + (want.length === 1 ? " name" : " names") + " moved " + (side === "both" ? "" : side + " ") + "at least " + k + " of " + (want.length === 1 ? "its" : "their") + " own typical daily moves in the session of Dec 7.", "and the count");
     }
     const m = M.movesFacts(UNIVERSE, { k: 2, side: "both" }).facts;
-    same(m.find((f) => f.id === "tool:moves/SYX102").say, "SYX102 moved " + formatFixed(-8.1, { dp: 2, plus: true, suffix: "%" }) + " in the session of " + DAY + ", " + formatFixed(Math.abs(Math.log(1 - 0.081) / 0.025), { dp: 1 }) + " of its typical daily moves.", "a move is its signed percent and its size in log terms over the typical day");
+    same(m.find((f) => f.id === "tool:moves/SYX102").say, "SYX102 moved " + formatFixed(-8.1, { dp: 2, plus: true, suffix: "%" }) + " in the session of Dec 7, " + formatFixed(Math.abs(Math.log(1 - 0.081) / 0.025), { dp: 1 }) + " of its typical daily moves.", "a move is its signed percent and its size in log terms over the typical day");
     check(!m.some((f) => /SYX109\b/.test(f.say)) && m.some((f) => /^SYX110\b/.test(f.say)), "a move just under two typical days is not listed and one just over is");
     same(m.filter((f) => /^SYX11[01]\b/.test(f.say)).map((f) => f.say.split(" ")[0]), ["SYX110", "SYX111"], "equal moves in ticker order");
     same(M.movesFacts({ status: "pending" }, {}).facts, [], "no universe, no move");
@@ -217,20 +217,20 @@ function leafBattery(M) {
       const got = M.screenFacts(UNIVERSE, { column: "iv30", order });
       same(got.facts.map((f) => f.say.split(" ")[0]), want, "30-day implied volatility, " + order + " first");
     }
-    same(M.screenFacts(UNIVERSE, { column: "iv30", order: "high" }).facts[0].say, "SYX106 had a 30-day implied volatility of 90.0% in the session of " + DAY + ", highest number 1 of " + have.length + " names by 30-day implied volatility.", "a ranked line says its rank among the names that carry the column");
+    same(M.screenFacts(UNIVERSE, { column: "iv30", order: "high" }).facts[0].say, "SYX106 had a 30-day implied volatility of 90.0% in the session of Dec 7, highest number 1 of " + have.length + " names by 30-day implied volatility.", "a ranked line says its rank among the names that carry the column");
     same(M.screenFacts(UNIVERSE, { column: "dIv1d", order: "high" }).facts[0].say.split(" in the session")[0], "SYX106 saw its 30-day implied volatility change by +5.0 points in a day", "the one-day change is in volatility points with its sign");
     check(typeof M.screenFacts({ ...UNIVERSE, cols: { chg: UNIVERSE.cols.chg }, units: { chg: UNIVERSE.units.chg } }, { column: "mcap" }).silence === "string", "a column the universe does not carry says so");
   });
 
   run("reports", () => {
     const got = M.reportsFacts(UNIVERSE, { days: 5 });
-    same(got.facts[0].say, "7 names have a next earnings reaction session within 5 sessions of the session of " + DAY + ".", "the count within the window");
-    same(got.facts.slice(1).map((f) => f.say.split("'s ")[0]), ["SYX101", "SYX102", "SYX105", "SYX108", "SYX103", "SYX109", "SYX107"], "nearest first, larger names first on one day");
+    same(got.facts[0].say, "7 screened names trade their next reports within 5 sessions of the session of Dec 7.", "the count within the window");
+    same(got.facts.slice(1).map((f) => f.say.split("'s ")[0]), ["SYX101", "SYX102", "SYX107", "SYX108", "SYX103", "SYX109", "SYX105"], "the largest names first, a name with no market value last");
     const say = (t) => got.facts.find((f) => f.id === "tool:reports/" + t).say;
-    same(say("SYX101"), "SYX101's next earnings reaction session is the session of " + DAY + " itself or 1 session after it, its report time not stated.", "an unstated time dated on the session is that session or the next");
-    same(say("SYX102"), "SYX102's next earnings reaction session is 1 session after the session of " + DAY + ".", "a stated time is one session");
-    same(say("SYX108"), "SYX108's next earnings reaction session is 2 sessions after the session of " + DAY + " or 3 sessions after it, its report time not stated.", "an unstated time is two candidates");
-    same(say("SYX103"), "SYX103's next earnings reaction session is 3 sessions after the session of " + DAY + ", or 4 sessions after it if its report time is not stated.", "beyond the stated horizon the time is not known to be stated");
+    same(say("SYX101"), "SYX101's next report trades on Dec 7 or Dec 8, its time not stated, 0 sessions after Dec 7.", "an unstated time dated on the session is that session or the next");
+    same(say("SYX102"), "SYX102's next report trades on Dec 8, 1 session after Dec 7.", "a stated time is one session");
+    same(say("SYX108"), "SYX108's next report trades on Dec 9 or Dec 10, its time not stated, 2 sessions after Dec 7.", "an unstated time is two candidates");
+    same(say("SYX103"), "SYX103's next report trades on Dec 10 or Dec 11, its time not stated, 3 sessions after Dec 7.", "beyond the stated horizon the time is not known to be stated");
     check(!got.facts.some((f) => /^SYX106/.test(f.say)), "a report beyond the window is not listed");
     same(M.reportsFacts(UNIVERSE, { days: 1 }).facts.length, 4, "a one-session window");
   });
@@ -281,7 +281,7 @@ function leafBattery(M) {
   });
 
   run("run", () => {
-    same(M.toolKeys([{ name: "flagged" }, { name: "moves" }, { name: "screen" }, { name: "reports" }, { name: "relations", ticker: "SYX101" }, { name: "neuron" }, { name: "waterfall", ticker: "" }]), ["alerts", "neuron", "relations", "strips", "universe", "waterfall"], "each lookup's stored key, once");
+    same(M.toolKeys([{ name: "flagged" }, { name: "moves" }, { name: "screen" }, { name: "reports" }, { name: "relations", ticker: "SYX101" }, { name: "neuron" }, { name: "waterfall", ticker: "" }]), ["alerts", "events", "neuron", "relations", "strips", "universe", "waterfall"], "each lookup's stored key, once");
     const out = M.runTools([{ name: "flagged", ticker: "", right: "both" }, { name: "flagged", ticker: "", right: "calls" }, { name: "neuron" }], { alerts: ALERTS, neuron: NEURON_OK });
     const ids = out.facts.map((f) => f.id);
     same(ids.length, new Set(ids).size, "a window two lookups both find is one fact");
@@ -379,17 +379,17 @@ function leafBattery(M) {
     const opts = { today: "2026-12-08", now: NOW };
     const mk = M.eventsFacts(EVENTS, { ticker: "", days: 5 }, opts);
     const says = mk.facts.map((f) => f.say);
-    same(says[0], "2 macro releases are dated from 2026-12-08 to 2026-12-15, the next 5 sessions.", "the macro count: the window from today, a release already out left out, a repeat counted once, one past the window left out, an instruction dropped");
+    same(says[0], "2 macro releases are dated from Dec 8 to Dec 15.", "the macro count: the window from today, a release already out left out, a repeat counted once, one past the window left out, an instruction dropped");
     same(says.slice(1, 3), [
-      "Job Openings for November is due on 2026-12-08 at " + clock(Date.parse("2026-12-08T15:00:00Z")) + ", its previous reading 7.1%.",
-      "Existing Home Sales for November is due on 2026-12-09 at " + clock(Date.parse("2026-12-09T15:00:00Z")) + ".",
+      "Job Openings for November is due on Dec 8 at " + clock(Date.parse("2026-12-08T15:00:00Z")) + ", the reading before it 7.1%.",
+      "Existing Home Sales for November is due on Dec 9 at " + clock(Date.parse("2026-12-09T15:00:00Z")) + ".",
     ], "each release in time order, its previous reading only when it carries its own unit");
     check(!says.some((f) => /instruction/i.test(f)), "an event named as an instruction never reaches the model");
     check(!says.some((f) => f.includes("97.8") || f.includes("3800000") || f.includes("<b>")), "a figure with no stated unit is not passed on, and markup never reaches the model");
     same(says.filter((t) => t.startsWith("SYX")), ["SYX101: PDUFA for Synthexol in Plaque psoriasis, Phase 3, dated 2026-12-10."], "the market's FDA dates are the dated ones inside the window");
-    same(says.find((t) => / drug catalyst/.test(t)), "1 drug catalyst on the FDA calendar is dated from 2026-12-08 to 2026-12-15.", "and their count");
+    same(says.find((t) => / drug catalyst/.test(t)), "1 drug catalyst on the FDA calendar is dated from Dec 8 to Dec 15.", "and their count");
     const one = M.eventsFacts(EVENTS, { ticker: "SYX101", days: 5 }, opts).facts.map((f) => f.say);
-    same(one, ["2 drug catalysts on the FDA calendar names SYX101 in its next 120 days.",
+    same(one, ["2 drug catalysts on the FDA calendar name SYX101 in its next 120 days.",
       "SYX101: PDUFA for Synthexol in Plaque psoriasis, Phase 3, dated 2026-12-10.",
       "SYX101: Readout for Synthexol XR in Plaque psoriasis, Phase 3, dated within the month from 2027-02-01 to 2027-02-28."], "a name's catalysts at any precision, the window said in words");
     const two = M.eventsFacts(EVENTS, { ticker: "SYX202", days: 5 }, opts).facts.map((f) => f.say);
@@ -399,8 +399,8 @@ function leafBattery(M) {
     check(typeof M.eventsFacts(EVENTS, {}, { today: null, now: NOW }).silence === "string" && M.eventsFacts(EVENTS, {}, { today: null, now: NOW }).facts.length === 0, "with no date of its own nothing is placed");
     const thin = M.eventsFacts({ ...EVENTS, macro: { status: "unavailable" }, fda: { status: "quiet", rows: [] } }, { ticker: "", days: 5 }, opts);
     check(/macro calendar was not read/.test(thin.silence) && /FDA calendar was not read/.test(thin.silence) && thin.facts.length === 0, "a calendar that was not read is a silence, never a count of zero");
-    same(M.eventsFacts(EVENTS, { ticker: "", days: 1 }, opts).facts[0].say, "2 macro releases are dated from 2026-12-08 to 2026-12-09, the next 1 sessions.", "the window follows the days asked");
-    same(M.eventsFacts(EVENTS, { ticker: "", days: 5 }, { today: "2026-12-12", now: Date.parse("2026-12-12T15:00:00Z") }).facts[0].say, "1 macro release is dated from 2026-12-12 to 2026-12-18, the next 5 sessions.", "counted in sessions from a Saturday, so the window spans the weekend");
+    same(M.eventsFacts(EVENTS, { ticker: "", days: 1 }, opts).facts[0].say, "2 macro releases are dated from Dec 8 to Dec 9.", "the window follows the days asked");
+    same(M.eventsFacts(EVENTS, { ticker: "", days: 5 }, { today: "2026-12-12", now: Date.parse("2026-12-12T15:00:00Z") }).facts[0].say, "1 macro release is dated from Dec 12 to Dec 18.", "counted in sessions from a Saturday, so the window spans the weekend");
   });
 
   run("ledger", () => {

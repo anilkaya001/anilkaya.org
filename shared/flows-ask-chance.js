@@ -22,7 +22,9 @@ export const heldDays = (model) => (model && model.today ? [{ expiry: model.toda
 const nearest = (list, day) => list.reduce((b, x) => (b === null || Math.abs(Date.parse(x.expiry) - Date.parse(day)) < Math.abs(Date.parse(b.expiry) - Date.parse(day)) ? x : b), null);
 const missed = (model, from, to) => ((model && model.left) || []).filter((q) => q.expiry >= from && q.expiry <= to);
 
-export function pickDay(model, when = null, { t = "the name", today = null } = {}) {
+const spans = (report, expiry) => { const d = dayOf(report && report.d), w = String((report && report.when) || ""); return !d ? null : expiry > d || (expiry === d && /pre|before|bmo|open/i.test(w)); };
+
+export function pickDay(model, when = null, { t = "the name", today = null, report = null } = {}) {
   const all = heldDays(model), last = all[all.length - 1] || null, no = (why) => ({ why });
   if (!last) return no("No expiry of " + t + " has a curve that passed its checks.");
   const found = (x) => ({ s: x.s, day: x.expiry, joined: null, today: x.s === 0 || x.expiry === today });
@@ -30,8 +32,8 @@ export function pickDay(model, when = null, { t = "the name", today = null } = {
   const one = when.kind === "today" || (when.from === when.to && when.to === today), asked = one ? today : when.from === when.to ? when.to : null;
   if (one) { const x = all.find((q) => q.expiry === today); return x ? found(x) : no("No option of " + t + " with a sound curve expires today."); }
   if (when.kind === "report") {
-    const r = model.report, x = r && all.find((q) => q.s >= r.session);
-    return x ? found(x) : no(r ? "No sound expiry follows " + t + "'s next report." : "No report date is stored for " + t + ".");
+    const before = when.how === "before", d = dayOf(report && report.d), x = !d ? null : before ? all.filter((q) => !spans(report, q.expiry)).pop() : all.find((q) => spans(report, q.expiry));
+    return x ? found(x) : no(!d ? "No report date is stored for " + t + "." : "No sound expiry of " + t + (before ? " comes before" : " follows") + " its report of " + shortDay(d) + ".");
   }
   const end = last.expiry;
   if (when.to < (model.today ? model.today.expiry : model.dates[1] || end)) return no("That date has passed.");
@@ -58,8 +60,8 @@ export function askedOf({ price: K = null, dir = null, move = null, add = null, 
   const k = ok(K) ? K : fin(add) !== null ? px + add : fin(move) !== null && move > -1 ? (base === "close" && ok(close) ? close : px) * (1 + move) : null;
   if (k === null) return K === null && add === null && move === null ? out : null;
   if (!ok(k)) return null;
-  const way = side || (fin(move) !== null && move !== 0 ? (move < 0 ? "below" : "above") : fin(add) ? (add < 0 ? "below" : "above") : null);
-  return { ...out, kind: met === true && k !== px ? "touch" : way || "either", side: way, k, pct: ok(K) || fin(move) === null ? null : [move], touch: met === true && k !== px, stay: met === true && stay === true, flat: move === 0 };
+  const held = met === true && stay === true && k !== px, way = held && !side ? (k > px ? "below" : "above") : side || (fin(move) !== null && move !== 0 ? (move < 0 ? "below" : "above") : fin(add) ? (add < 0 ? "below" : "above") : null);
+  return { ...out, kind: met === true && k !== px ? "touch" : way || "either", side: way, k, pct: ok(K) || fin(move) === null || (way === "below") !== (move < 0) ? null : [move], touch: met === true && k !== px, stay: met === true && stay === true, flat: move === 0 };
 }
 
 function aboveIn(model, s, K) {
@@ -163,8 +165,7 @@ export function byDay(model, asked) {
 }
 
 export function eventSaid(t, a, on, today) {
-  const by = today ? " today" : (a.stay ? " until " : a.kind === "touch" || (a.pct && !a.flat) ? " by " : " on ") + on, K = a.k === null ? null : strikeOf(round(a.k, 2)), off = (v) => pct(Math.abs(v), Number.isInteger(round(Math.abs(v) * 100, 6)) ? 0 : 1);
-  const even = a.pct && a.pct.length === 2 && Math.abs(a.pct[0] + a.pct[1]) < 1e-9;
+  const even = a.pct && a.pct.length === 2 && Math.abs(a.pct[0] + a.pct[1]) < 1e-9, by = today ? " today" : (a.stay ? " until " : a.kind === "touch" || even || (a.pct && a.k !== null && !a.flat) ? " by " : " on ") + on, K = a.k === null ? null : strikeOf(round(a.k, 2)), off = (v) => pct(Math.abs(v), Number.isInteger(round(Math.abs(v) * 100, 6)) ? 0 : 1);
   if (a.kind === "between") return t + (even ? " finishes within " + off(a.pct[1]) + " of its price" : " finishes between " + strikeOf(round(a.lo, 2)) + " and " + strikeOf(round(a.hi, 2))) + by;
   if (a.kind === "outside") return t + (even ? " finishes " + off(a.pct[1]) + " away or more" : " finishes outside " + strikeOf(round(a.lo, 2)) + " to " + strikeOf(round(a.hi, 2))) + by;
   if (a.kind === "touch") return t + (a.stay ? " stays " + (a.side || "clear of") + " " : " touches ") + K + by;

@@ -9,7 +9,7 @@ import { smileGate } from "./flows-gate.js";
 import { quoted } from "./flows-quant-odds.js";
 import { askShareRead } from "./flows-tape-stats.js";
 import { askedOf, chanceLine, chanceOf, chanceText, eventSaid, fitOf, fitSaid, heldDays, hillOf, modelOf, pickDay } from "./flows-ask-chance.js";
-import { engineAt, priceSaid, quoteOf, sameQuotes } from "./flows-ask-names.js";
+import { engineAt, priceSaid, quoteOf, reportOf, sameQuotes } from "./flows-ask-names.js";
 import { standing } from "./flows-ask-clock.js";
 
 const cents = (v) => formatFixed(v, { dp: 2 });
@@ -50,7 +50,7 @@ export function contractLook(card, { ticker: t, right = "C", strike: K, when = n
   const cp = right === "P" ? "P" : "C", word = cp === "C" ? "call" : "put", row = quotes && quotes.get(t), chain = chainOf(row, t), q = quoteOf(card, strips, t, { bars: 2, now }), { model, why } = modelOf(card, { cardX, quote: q, now }), held = heldDays(model), listedDays = [...chain.keys()].sort();
   let exp = expiryOf(listedDays, when, today);
   if (!exp && when && when.kind !== "today" && listedDays.length) return nothing("No option of " + t + " is stored for " + (when.from === when.to ? shortDay(when.to) : "those dates") + ".");
-  if (!exp) { const p = why ? null : pickDay(model, when, { t, today }); if (!p || p.why) return nothing(why || p.why); exp = p.day; }
+  if (!exp) { const p = why ? null : pickDay(model, when, { t, today, report: reportOf(cardX) }); if (!p || p.why) return nothing(why || p.why); exp = p.day; }
   const legs = chain.get(exp) || new Map(), strikes = [...legs.values()].filter((x) => x.cp === cp).map((x) => x.K).sort((a, b) => a - b), leg = legs.get(cp + K) || null, on = shortDay(exp);
   if (!leg && strikes.length) { const near = nextTo(strikes, K); return nothing("No " + strikeOf(K) + " " + word + " of " + t + " is stored for " + on + "; the nearest " + (near.length > 1 ? "are " + near.map(strikeOf).join(" and ") : "is " + strikeOf(near[0])) + "."); }
   const e = engineAt(card, exp), slice = e && smileGate(e.smile).sound ? sliceFromSummary(e) : null, k = slice ? Math.log(K / slice.F) : null, kq = slice && Array.isArray(e.smile.kq) ? e.smile.kq : null, reach = Boolean(kq) && k >= kq[0] - 1e-3 && k <= kq[1] + 1e-3, same = sameQuotes(card, row), curve = slice && reach ? sliceVolK(slice, k) : null;
@@ -83,7 +83,9 @@ export function contractLook(card, { ticker: t, right = "C", strike: K, when = n
 const NO_REPORT = Object.freeze({ far: "No two expiries stand close enough to its report to price it.", noisy: "The report's premium is within the noise of the quotes.", "no-premium": "The expiries around its report carry no extra premium." });
 const medianOf = (a) => { const x = a.slice().sort((p, q) => p - q), m = x.length >> 1; return x.length ? (x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2) : null; };
 
-function reportMove(t, card, cardX, q) {
+const inside = (d, when) => { const from = dayOf(when && when.from), to = dayOf(when && when.to); return from && to ? d >= from && d <= to : null; };
+
+function reportMove(t, card, cardX, q, when) {
   const E = cardX && cardX.earnings, next = E && E.next, term = cardX && cardX.term, sd = fin(term && term.eventMove && term.eventMove.sd), day = dayOf(card.sessionDate), at = str(card.generatedAt);
   const past = (E && Array.isArray(E.events) ? E.events : []).filter((r) => Array.isArray(r) && dayOf(r[0]) && fin(r[3]) !== null).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-12).map((r) => [r[0], kept(r[3])]), mid = medianOf(past.map((r) => Math.abs(r[1])));
   const due = next && dayOf(next.d), n = next && Number.isInteger(next.sessions) ? next.sessions : null;
@@ -97,14 +99,14 @@ function reportMove(t, card, cardX, q) {
   return { facts, used: facts.length, view: envelope("move", t + ", the move for its report", { at, session: day, live: false, t, sub: due ? "Next on " + shortDay(due) + (next.confirmed === true ? "" : ", not confirmed") : null, open: [["PRICE", t], ["EARN", null]],
     figures: [sd > 0 ? figure("One deviation, report alone", sd, "pm", { k: "erImplied", note: price(lo) + " to " + price(hi) }) : null, mid === null ? null : figure("Median past move", mid, "pm", { k: "pastMove", note: "over " + count(past.length, "report") })].filter(Boolean),
     report: due, sd: kept(sd), past, rows: [], spot: round(q.px, 4), closes: [], n: null, read: { t, exp: due, today: false, joined: null, dates: [] }, note: sd > 0 ? null : whyNot,
-    line: sd > 0 ? "Options price " + pct(sd) + " either way for " + t + "'s report, one deviation." : mid === null ? whyNot : t + " moved " + pct(mid) + " at the median over its last " + count(past.length, "report") + "." }) };
+    line: due && inside(due, when) !== null ? t + "'s next report is dated " + shortDay(due) + ", " + (inside(due, when) ? "inside" : "outside") + " the dates asked about." : sd > 0 ? "Options price " + pct(sd) + " either way for " + t + "'s report, one deviation." : mid === null ? whyNot : t + " moved " + pct(mid) + " at the median over its last " + count(past.length, "report") + "." }) };
 }
 
-export function moveLook(card, { ticker: t, sessions = null, report = false } = {}, { cardX = null, strips = null, universe = null, now = null } = {}) {
+export function moveLook(card, { ticker: t, sessions = null, report = false, when = null } = {}, { cardX = null, strips = null, universe = null, now = null } = {}) {
   const row = rowOf(universe, t);
   if (!card || !card.panels) { if (!row) return nothing("No card is stored for " + t + ", so nothing about it was drawn."); if (report) return nothing("No report history is stored for " + t + "."); }
   const q = card && card.panels ? quoteOf(card, strips, t, { now }) : { px: row("px"), chg: row("chg"), src: "universe", live: false, running: false, at: str(universe.generatedAt), session: dayOf(universe.sessionDate), closes: {} };
-  if (report) return reportMove(t, card, cardX, q);
+  if (report) return reportMove(t, card, cardX, q, when);
   const s = stripOf(strips, t), day = q.session, fresh = q.src === "strips" && s && s.iv30 > 0 ? s.iv30 : null, iv = fresh ?? fin(card && card.x && card.x.vol && card.x.vol.iv30) ?? (row ? row("iv30") : null), at = q.at || str(card && card.generatedAt);
   if (!(iv > 0) || !(q.px > 0)) return nothing("No implied volatility is stored for " + t + ".");
   const days = VIEW.moves1.includes(sessions) || !Number.isInteger(sessions) || sessions < 1 || sessions > 63 ? VIEW.moves1.slice() : [...VIEW.moves1, sessions].sort((a, b) => a - b), n = Number.isInteger(sessions) && days.includes(sessions) ? sessions : 5;
