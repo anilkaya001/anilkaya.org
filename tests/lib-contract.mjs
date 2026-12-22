@@ -56,7 +56,7 @@ const notes = [];
   for (const f of ["worker.js", "wrangler.toml", "schema.sql", "AGENTS.md", "CLAUDE.md", "tests/contracts.mjs", "tests/lib/served-tree.mjs", "shared/flows-pages.js", "scripts/bump-assets.mjs", ".assetsignore", ".gitignore", "_headers", "CNAME", "articles/_template/index.html", "assets/js/curriculum.js"]) {
     ok(!set.has(f), `served tree: ${f} is not served`);
   }
-  for (const f of ["index.html", "404.html", "assets/css/base.css", "assets/js/nav.js", "assets/version.txt", "assets/fonts-version.txt", "lab/course.html", "robots.txt"]) {
+  for (const f of ["index.html", "404.html", "assets/css/base.css", "assets/js/site.js", "assets/version.txt", "assets/fonts-version.txt", "lab/course.html", "robots.txt"]) {
     ok(set.has(f), `served tree: ${f} is served`);
   }
   ok(!served.some((f) => f.endsWith(".md")), "served tree: no Markdown file is served");
@@ -237,9 +237,10 @@ const notes = [];
   const base = path.join(tree, "assets/css/base.css");
   writeFileSync(base, readFileSync(base, "utf8").replace(`GoogleSans-latin.woff2?v=${fv}`, `GoogleSans-latin.woff2?v=${v + 1}`));
   const lab = path.join(tree, "lab/index.html");
-  writeFileSync(lab, readFileSync(lab, "utf8").replace(`/assets/js/nav.js?v=${v + 1}`, `/assets/js/nav.js?v=${v}`));
+  const labText = readFileSync(lab, "utf8"), left = labText.match(/\/assets\/js\/([\w-]+\.js)\?v=/)[1];
+  writeFileSync(lab, labText.replace(`/assets/js/${left}?v=${v + 1}`, `/assets/js/${left}?v=${v}`));
   const stale = run("--check");
-  ok(stale.status === 1 && /GoogleSans-latin\.woff2 at \d+, expected/.test(stale.stderr) && /nav\.js at \d+, expected/.test(stale.stderr), "bump-assets --check: a font moved by a blanket rewrite and a reference left behind both fail it: " + stale.stderr.trim().split("\n").join(" | "));
+  ok(stale.status === 1 && /GoogleSans-latin\.woff2 at \d+, expected/.test(stale.stderr) && new RegExp(`${left.replace(".", "\\.")} at \\d+, expected`).test(stale.stderr), "bump-assets --check: a font moved by a blanket rewrite and a reference left behind both fail it: " + stale.stderr.trim().split("\n").join(" | "));
   const again = run();
   ok(again.status === 0 && /1 font reference\(s\) set back/.test(again.stdout), "bump-assets: the next bump sets the font back to its token and reports it");
   const settled = run("--check");

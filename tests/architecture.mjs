@@ -421,6 +421,7 @@ const real = run(realTree);
   deep(real.leaf, [], "the declared leaves import exactly their declared set");
   const dynamicLiteral = real.g.nodes.filter((f) => (real.g.edges.get(f) || []).some((e) => e.dynamic));
   ok(dynamicLiteral.length >= 1, `${dynamicLiteral.length} modules use a literal dynamic import(), and the cycle walk follows them`);
+  deep(parseImports('export const STAGES = [{"title":"Choose the year to measure from","skillIds":[]}];\nexport { a } from "./a.js";', "x").map((i) => i.spec), ["./a.js"], "a title that ends in from is a lesson's name and no import");
 }
 
 {

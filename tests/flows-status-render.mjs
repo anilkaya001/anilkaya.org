@@ -336,7 +336,7 @@ try {
 
   {
     const { page } = await open(browser, { view: "latency" });
-    eq(flat(await text(page, "#stSay")), "All 12 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
+    eq(flat(await text(page, "#stSay")), "All 13 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
     eq((await rowsOf(page, "lFeeds")).map((r) => [r.nm, r.p5, r.p9]), [["Prices", "1.8 s", "4.9 s"], ["Flagged alerts", "2.3 s", "7.4 s"], ["Dealer gamma", "21.0 s", "50.0 s"], ["Market tide", "31.0 s", "58.0 s"], ["News", "40.0 s", "4 min"]], "the rail topic by topic, alerts and news against the item's own time");
     const rulers = await page.evaluate(() => [...document.querySelectorAll("#lFeeds .lx-tb .lx-tr")].map((n) => { const svg = n.querySelector("svg.lx-mk"); return svg ? svg.querySelectorAll("path").length : 0; }));
     ok(rulers.every((n) => n >= 3), "each with its lag drawn against its own late line: " + rulers.join(" "));
@@ -346,7 +346,7 @@ try {
     ok(bars.length >= 6 && offLine(bars) < 0, "EACH STORED FEED IS A BAR TOWARDS ITS OWN LATE LINE, at its age's share of it: " + JSON.stringify([bars, due.slice(0, bars.length)]));
     const stored = await rowsOf(page, "lStored"), ages = await page.evaluate(() => [...document.querySelectorAll("#lStored .lx-tb .lx-tr")].length);
     ok(stored.length === ages && stored[0].nm === "Funds" && stored[0].ag === "4 min" && stored[0].la === "25 min" && stored[0].be === "5.0 s", "stored feeds, the nearest to late first: " + JSON.stringify(stored[0]));
-    eq(await text(page, "#lStoredMeta"), "all 12 on time", "counted beside the title");
+    eq(await text(page, "#lStoredMeta"), "all 13 on time", "counted beside the title");
     const time = await factsOf(page, "#lFeedsCard");
     eq([time["Last Tier 2 pass"], time["Feed socket"]], ["1 min, 44 calls, 1 failed", "connected, 412,000 messages"], "the last pass and the feed's socket");
     ok(/^(?:\d+ ms|\d+\.\d s) each$/.test(time["This page's reads"]) && /^[+\u2212](?:\d+ ms|\d+\.\d s)$/.test(time["Clock, site less browser"]), "this page's own reads, and the two clocks apart: " + JSON.stringify(time));

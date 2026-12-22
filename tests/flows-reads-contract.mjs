@@ -845,7 +845,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/now?n=board:long,board:short,meta,focus", 4], ["/api/flows/lk?k=market", 1], ["/api/flows/lk?k=funds", 3, { funds: true }],
     ["/api/flows/card?t=NVDA", 2], ["/api/flows/hist?t=IDX", 3], ["/api/flows/summary?t=NVDA", 20], ["/api/flows/summary?t=LITE", names.length + 70], ["/api/flows/summary?t=ZZZZ", names.length + 70],
     ["/api/flows/meta", 1], ["/api/flows/universe", 1], ["/api/flows/universe-prev", 1], ["/api/flows/universe-x", 1], ["/api/flows/universe?cols=t,sec,chg,iv30p,ed", 1], ["/api/flows/roster", 1], ["/api/flows/ideas", 3], ["/api/flows/movers", 1],
-    ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/political?part=trail", 1 + TRAIL.namesMax], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 1], ["/api/flows/tide-daily", 1],
+    ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/political?part=trail", 1 + TRAIL.namesMax], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 2], ["/api/flows/relations?own=1", 2], ["/api/flows/tide-daily", 1],
     ["/api/flows/quotes?t=NVDA&exp=2026-10-16", 1], [`/api/flows/quotes?t=NVDA&exp=2026-10-16&session=${SESSION}`, 2], ["/api/flows/quotes?t=ZZZZ&exp=2026-10-16", 1],
     ["/api/flows/card-x?t=NVDA", 2], ["/api/flows/card-x?t=ZZZZ", 3], ["/api/flows/brief", 7], ["/api/flows/ai-usage", 4], ["/api/flows/neuron-live", 2],
     ["/api/flows/ask", 9, { init: ASK({ question: "what is the market doing" }) }],

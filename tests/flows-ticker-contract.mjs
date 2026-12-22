@@ -195,8 +195,8 @@ const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow"
   const body = block.slice(0, block.indexOf("};"));
   const map = new Map([...body.matchAll(/([A-Za-z_][A-Za-z0-9_]*): "([a-zA-Z-]+)"/g)].map((m) => [m[1], m[2]]));
   const built = new Set([...TICKER_SRC.matchAll(/mod\(\{ id: "(m-[a-z]+)"/g)].map((m) => m[1]).filter((id) => id !== "m-ideas"));
-  eq([...built].sort().join(" "), [...MODULES, "m-screen", "m-private", "m-fin"].sort().join(" "),
-     "the page builds exactly the thirteen dossier modules this contract sweeps, plus the private-markets lens and the Financials module, each of which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
+  eq([...built].sort().join(" "), [...MODULES, "m-screen", "m-private", "m-fin", "m-days"].sort().join(" "),
+     "the page builds exactly the thirteen dossier modules this contract sweeps, plus the private-markets lens, the Financials module and Days like this, each of which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
   for (const p of TICKER_PANELS) {
     ok(map.has(p.key), `registry panel "${p.key}" is placed in a module by the page's panel map — a panel no module reads is a feed call nobody sees`);
     ok(built.has(map.get(p.key)) || map.get(p.key) === "ftHero", `and "${p.key}" is placed in ${map.get(p.key)}, a module the page actually builds`);
@@ -365,7 +365,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1071, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3)`);
+    ok(words < 1077, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3), and 1,076 once Days like this put its three-word name in the dock and in the section index (6)`);
     await page.close();
   }
 
@@ -1653,13 +1653,15 @@ try {
         const jumped = await seen();
         let kept = null;
         if (expiry === undefined) {
-          const third = jumped.segs.find((l) => l !== jumped.on);
+          const third = jumped.segs.find((l) => l !== jumped.on && l !== other);
           if (third) {
             await page.locator("#m-worlds .ui-seg-i", { hasText: new RegExp("^" + third + "$") }).evaluate((b) => b.click());
+            await page.waitForFunction((l) => { const v = document.querySelector("#m-worlds .ft-view"); return v && v.dataset.view === l; }, third, { timeout: 15000 });
             await settleMotion(page);
             await open("m-hedge");
-            await open("m-worlds");
-            kept = { want: third, got: (await seen()).on };
+            const at = await page.evaluate(() => { document.querySelector('.ft-sheet-tab[data-mod="m-worlds"]').click(); return (document.querySelector("#m-worlds .ui-seg-i[aria-selected=true]") || {}).textContent; });
+            await settleMotion(page);
+            kept = { want: third, at, got: (await seen()).on };
           }
         }
         await page.close();
@@ -1670,7 +1672,7 @@ try {
       ok(good.fresh.on && good.fresh.on !== good.other, `a sheet opened with no page expiry picked starts on its own default horizon (${good.fresh.on})`);
       eq(good.jumped.on, good.other, `a sheet opened after the reader picked an expiry on the page starts on that expiry's horizon (${good.jumped.on})`);
       ok(good.jumped.svg, "and the chart is drawn for it");
-      eq(good.kept.got, good.kept.want, `a horizon the reader picks inside the sheet is kept when the sheet is left and opened again (${good.kept.got})`);
+      eq([good.kept.at, good.kept.got].join(), [good.kept.want, good.kept.want].join(), `a horizon the reader picks inside the sheet is kept when the sheet is left and opened again, as it opens and once it is still (${good.kept.at}, ${good.kept.got})`);
       eq(good.errors.length, 0, `the jump throws nothing (${good.errors.join("; ")})`);
       const outside = await run(null, "2031-01-17");
       eq(outside.jumped.on, outside.fresh.on, "an expiry that is not one of the kept horizons leaves the lead horizon selected");
@@ -1681,7 +1683,7 @@ try {
       for (const [why, patch, check] of [
         ["the sheet never asks Two worlds to follow the page", [[SEAT, ""]], (r) => r.jumped.on === r.other],
         ["the redraw that leaves the segmented knob where it was", [[GO, "show(i, true);"]], (r) => r.jumped.on === r.other],
-        ["a jump that overrides the reader's own horizon", [[PICK, ""]], (r) => r.kept && r.kept.got === r.kept.want],
+        ["a jump that overrides the reader's own horizon", [[PICK, ""]], (r) => r.kept && r.kept.at === r.kept.want && r.kept.got === r.kept.want],
       ]) {
         const r = await run(patch);
         ok(!check(r), `the planted build "${why}" fails the Two worlds assertions`);
