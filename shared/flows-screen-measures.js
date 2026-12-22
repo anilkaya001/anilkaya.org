@@ -2,12 +2,14 @@ export const YEAR = 252;
 export const MONTH = 21;
 
 export const SCREEN_GROUPS = Object.freeze([
-  ["price", "Price"], ["vol", "Volatility"], ["flow", "Flow"], ["deal", "Dealers"], ["event", "Events"], ["own", "Ownership"],
+  ["vol", "Volatility"], ["flow", "Flow"], ["deal", "Dealers"], ["event", "Events"], ["price", "Price"], ["own", "Ownership"], ["trade", "Trading"],
 ].map(Object.freeze));
 
 export const KINDS = Object.freeze({
   usd: { base: 1, stored: "usd", said: "$" },
   cap: { base: 1, stored: "usd", said: "$" },
+  cash: { base: 1, stored: null, said: "$" },
+  count: { base: 1, stored: "contracts", said: "contracts" },
   pct: { base: 0.01, stored: "fraction", said: "%" },
   vol: { base: 0.01, stored: "vol", said: "% a year" },
   pts: { base: 0.01, stored: "vol", said: "vol points" },
@@ -24,12 +26,12 @@ export const KINDS = Object.freeze({
   tday: { base: 1, stored: null, said: "typical days" },
 });
 
-const CAP_CELL = 1e8;
+const PER = Object.freeze({ cap: 1 / 1e8, cash: 1 / 1e4, count: 1 / 100 });
 
 const M = (k, g, label, head, kind, dp, shape, def, words, o) => Object.freeze({
   k, g, label, head, kind, dp, shape, def, words: Object.freeze(words),
-  per: kind === "cap" ? 1 / CAP_CELL : 10 ** dp,
-  sub: KINDS[kind].said, signed: false, tone: null, from: null, zero: false, dom: null, ticks: null, first: -1, note: null, ...o,
+  per: PER[kind] || 10 ** dp,
+  sub: KINDS[kind].said, signed: false, tone: null, from: null, zero: false, dom: null, ticks: null, first: -1, note: null, late: false, ...o,
 });
 
 export const MEASURES = Object.freeze([
@@ -82,7 +84,7 @@ export const MEASURES = Object.freeze([
     ["realised volatility", "realised vol", "realised", "rv", "historical volatility", "historical vol", "hv"], { sub: "% a year, one month" }),
   M("rvr", "vol", "Realised vs typical", "RV ratio", "rx", 2, "log", "A month's realised volatility over that of the name's typical day.",
     ["realised vs typical", "realised to typical", "realised against typical", "realised volatility vs typical", "realised vol vs typical", "realised ratio", "rv vs typical"],
-    { from: ["rv20", "sig"], sub: "× its typical year" }),
+    { from: ["rv20", "sig"], sub: "× typical-day volatility", note: "The middle name is near 1.2×." }),
   M("dIv1d", "vol", "1-day IV change", "IV 1d", "pts", 1, "sym", "30-day implied volatility against the previous session.",
     ["1-day iv change", "iv change 1 day", "iv change on the day", "iv change in a day", "daily iv change", "day iv change", "one-day iv change"],
     { signed: true }),
@@ -98,17 +100,17 @@ export const MEASURES = Object.freeze([
   M("fs", "vol", "Front slope", "7/30", "pct", 1, "sym", "7-day over 30-day implied volatility, less one.",
     ["front slope", "front stress", "front end slope", "7 over 30", "7/30", "7/30 slope"],
     { signed: true, sub: "%, 7 over 30 days", note: "Above zero, the first week stands over the month." }),
-  M("im5", "vol", "5-day priced move", "5d move", "pct", 1, "lin", "The move options price over 5 days, either way.",
+  M("im5", "vol", "5-day priced move", "5d move", "pct", 1, "lin", "The range options price to hold about half the time, 5 days out.",
     ["5-day priced move", "5-day implied move", "5-day expected move", "implied move 5 days", "priced move 5 days", "weekly implied move"],
-    { zero: true, sub: "± % of price" }),
-  M("im30", "vol", "30-day priced move", "30d move", "pct", 1, "lin", "The move options price over 30 days, either way.",
+    { zero: true, sub: "± % of price, half the time" }),
+  M("im30", "vol", "30-day priced move", "30d move", "pct", 1, "lin", "The range options price to hold about half the time, 30 days out.",
     ["30-day priced move", "30-day implied move", "30-day expected move", "implied move 30 days", "priced move 30 days", "monthly implied move"],
-    { zero: true, sub: "± % of price" }),
+    { zero: true, sub: "± % of price, half the time" }),
 
-  M("tilt", "flow", "Flow tilt", "Tilt", "pct", 0, "lin", "Net call premium less net put premium, over all premium traded.",
-    ["flow tilt", "tilt", "premium tilt", "net tilt", "net flow tilt", "option flow tilt", "options flow tilt"],
-    { signed: true, tone: "ud", sub: "% of premium traded" }),
-  M("secDiv", "flow", "Tilt vs sector", "Vs sector", "tpts", 0, "lin", "The name's flow tilt less the tilt of its sector.",
+  M("tilt", "flow", "Net premium tilt", "Tilt", "pct", 0, "lin", "Calls bought and puts sold, less the reverse, over all premium.",
+    ["net premium tilt", "premium tilt", "tilt", "flow tilt", "net tilt", "net flow tilt", "option flow tilt", "options flow tilt"],
+    { signed: true, tone: "ud", sub: "% of premium, bullish up" }),
+  M("secDiv", "flow", "Tilt vs sector", "Vs sector", "tpts", 0, "lin", "The name's net premium tilt less that of its sector.",
     ["tilt vs sector", "tilt vs its sector", "tilt against sector", "tilt against its sector", "tilt over its sector", "flow tilt vs sector", "flow tilt vs its sector", "sector divergence"],
     { signed: true, tone: "ud" }),
   M("dDelta", "flow", "Flow delta", "Flow Δ", "adv", 2, "sym", "Directional delta of the day's option flow, over average daily share volume.",
@@ -121,9 +123,9 @@ export const MEASURES = Object.freeze([
   M("gexAdv", "deal", "Dealer gamma", "Gamma", "adv", 2, "sym", "Hedging a 1% move asks of dealers, over average daily dollar volume.",
     ["dealer gamma", "gamma", "gex", "gamma exposure", "dealers gamma", "dealers' gamma", "net gamma"],
     { signed: true, tone: "ls", note: "By the feed's convention: dealers long calls, short puts." }),
-  M("dex", "deal", "Dealer delta", "Delta", "advx", 2, "sym", "Dealer delta over average daily dollar volume, as the feed states it.",
+  M("dex", "deal", "Dealer delta", "Delta", "advx", 2, "sym", "Dealer delta per 1% move over average daily dollar volume.",
     ["dealer delta", "delta exposure", "dealers delta", "dealers' delta"], { signed: true, note: "The feed states no convention for its sign." }),
-  M("vanna", "deal", "Dealer vanna", "Vanna", "adv", 2, "lin", "Dealer vanna over average daily dollar volume, as the feed states it.",
+  M("vanna", "deal", "Dealer vanna", "Vanna", "adv", 2, "lin", "Dealer vanna per 1% move over average daily dollar volume.",
     ["dealer vanna", "vanna", "vanna exposure"], { signed: true, note: "The feed states no convention for its sign." }),
 
   M("ed", "event", "Next report", "Report", "sess", 0, "lin", "Sessions to the next earnings report, from the nightly session.",
@@ -138,9 +140,28 @@ export const MEASURES = Object.freeze([
 
   M("si", "own", "Short interest", "Short int", "pct", 2, "log", "Shares sold short, as a share of the float.",
     ["short interest", "si", "short float", "shares short", "short percent of float", "shares sold short"], { sub: "% of the float" }),
+  M("insd", "own", "Insider net dollars", "Insiders $", "cash", 0, "sym", "Insider buys less sells over three months, at tonight's market value.",
+    ["insider net dollars", "insider dollars", "net insider dollars", "insider net buying in dollars"],
+    { signed: true, tone: "ud", from: ["ins3m", "mcap"], sub: "$, 3 months" }),
   M("ins3m", "own", "Insider net buying", "Insiders", "bp", 2, "sym", "Insider buys less sells over three months, against shares outstanding.",
     ["insider net buying", "net insider buying", "insider net", "insider buys less sells"],
     { signed: true, tone: "ud", sub: "bp of shares, 3 months" }),
+
+  M("ivr", "vol", "IV rank", "IV rank", "idx", 0, "lin", "Where 30-day IV sits between its lowest and highest of the past year.",
+    ["iv rank", "ivr", "implied volatility rank", "implied vol rank", "volatility rank", "vol rank"],
+    { dom: [0, 100], ticks: [0, 25, 50, 75], sub: "0 its low, 100 its high", late: true }),
+  M("skew", "vol", "25-delta skew", "Skew", "pts", 1, "sym", "Implied volatility of the 25-delta put less the call, near 30 days.",
+    ["25-delta skew", "skew", "put skew", "25 delta skew", "risk reversal", "volatility skew", "vol skew"],
+    { signed: true, sub: "vol points, puts over calls", late: true }),
+  M("vov", "vol", "Volatility of IV", "Vol of vol", "vol", 0, "log", "How much 30-day IV itself moves from day to day, annualised.",
+    ["volatility of iv", "volatility of volatility", "vol of vol", "vov", "vol of iv"], { sub: "% a year, last 60 days", late: true }),
+
+  M("spr", "trade", "Option spread", "Spread", "pct", 1, "log", "Median quoted spread of the name's options, over their mid price.",
+    ["option spread", "spread", "options spread", "median spread", "median option spread", "quoted spread", "option spreads"], { first: 1, sub: "% of the option's mid", late: true }),
+  M("ovr", "trade", "Option volume", "Opt vol", "x", 2, "log", "Contracts traded against the name's own 20-day average.",
+    ["option volume", "options volume", "relative option volume", "option volume vs average", "options volume vs average"], { sub: "× its 20-day average", late: true }),
+  M("oi", "trade", "Open interest", "OI", "count", 0, "log", "Option contracts open across every strike and expiry.",
+    ["open interest", "oi", "option open interest", "contracts open"], { sub: "contracts", late: true }),
 ]);
 
 export const MEASURE_AT = Object.freeze(Object.fromEntries(MEASURES.map((m, i) => [m.k, i])));
@@ -150,8 +171,8 @@ export const measureOf = (k) => (typeof k === "string" && Object.hasOwn(MEASURE_
 const KINSHIP = [
   ["chg", "zd", "mv"], ["zd", "mv"], ["mcap", "px"], ["rsi", "bb", "sma50"], ["bb", "sma50"], ["f2", "f3"],
   ["iv30", "sig", "atr", "rv20", "im5", "im30"], ["sig", "atr", "rv20", "im5", "im30"], ["atr", "rv20", "im5", "im30"], ["rv20", "im5", "im30"], ["im5", "im30"],
-  ["vrp", "rvr", "rv20"], ["rvr", "rv20"], ["ivp", "dIv1d", "dIv1w", "dIv1m"], ["dIv1d", "dIv1w", "dIv1m"], ["dIv1w", "dIv1m"], ["ts", "fs"],
-  ["tilt", "secDiv", "dDelta"], ["secDiv", "dDelta"], ["dGamma", "dVega"], ["gexAdv", "dex", "vanna"], ["dex", "vanna"], ["ed", "rd"],
+  ["vrp", "rvr", "rv20"], ["rvr", "rv20"], ["ivp", "ivr", "dIv1d", "dIv1w", "dIv1m"], ["ivr", "dIv1d", "dIv1w", "dIv1m"], ["dIv1d", "dIv1w", "dIv1m"], ["dIv1w", "dIv1m"], ["ts", "fs"],
+  ["tilt", "secDiv", "dDelta"], ["secDiv", "dDelta"], ["dGamma", "dVega"], ["gexAdv", "dex", "vanna"], ["dex", "vanna"], ["ed", "rd"], ["insd", "ins3m"],
 ];
 
 export const KIN = Object.freeze(Object.fromEntries(MEASURES.map((m) => [m.k, Object.freeze(MEASURES.map((x) => x.k)

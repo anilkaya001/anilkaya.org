@@ -45,7 +45,7 @@ export function universeOf(seed, n, { drop = ["adx", "sma50", "dIv1m", "gexRatio
   const cols = {}, units = {}, counts = {};
   for (const [k, [unit, scale]] of Object.entries(UNIT)) {
     if (drop.includes(k)) continue;
-    const share = k === "px" || k === "chg" || k === "mcap" ? 0 : k === "rd" ? Math.max(gaps, 0.2) : gaps;
+    const share = k === "px" || k === "chg" || k === "mcap" ? 0 : k === "rd" ? Math.max(gaps, 0.2) : k === "ed" && gaps > 0 ? Math.max(gaps, 0.09) : gaps;
     cols[k] = names.map((r) => (d.chance(share) ? null : Math.round(r[k] * scale) + 0));
     units[k] = [unit, scale];
     counts[k] = cols[k].filter((v) => v !== null).length;
@@ -61,7 +61,22 @@ export function relationsOf(seed, u, { groups = Math.max(1, Math.floor(u.n / 14)
   const p = t.map((x, i) => {
     const near = new Set();
     for (let j = 0; j < d.int(6); j++) { const q = d.int(t.length); if (q !== i) near.add(q); }
-    return [...near].flatMap((q) => [q, 30 + d.int(60)]);
+    return [...near].flatMap((q) => [q, 30 + ((Math.min(i, q) * 31 + Math.max(i, q) * 17 + seed) % 60)]);
   });
   return { v: 1, status: "ok", sessionDate: u.sessionDate, t, g, p, groups: { m: Array.from({ length: groups }, () => 0), r: Array.from({ length: groups }, () => 60), sec: Array.from({ length: groups }, () => null) } };
+}
+
+export const EXTRA_UNITS = Object.freeze({ ivr: ["index100", 1], skew: ["vol", 1000], vov: ["vol", 100], spr: ["fraction", 1000], ovr: ["ratio", 100], oi: ["contracts", 1] });
+
+export function extrasOf(seed, u, { gaps = 0.05, without = 0.1 } = {}) {
+  const d = drawer(seed ^ 0x33cc), t = u.t.filter(() => !d.chance(without)).sort(), cols = {}, counts = {};
+  const draw = { ivr: () => d.int(101), skew: () => Math.round(30 + 25 * d.t3()), vov: () => Math.round(90 * Math.exp(0.5 * d.z())), spr: () => Math.max(1, Math.round(80 * Math.exp(0.8 * d.z()))), ovr: () => Math.round(100 * Math.exp(0.6 * d.z())), oi: () => Math.round(60000 * Math.exp(1.6 * d.z())) };
+  for (const k of Object.keys(EXTRA_UNITS)) { cols[k] = t.map(() => (d.chance(gaps) ? null : draw[k]() + 0)); counts[k] = cols[k].filter((v) => v !== null).length; }
+  return { v: 1, status: "ok", generatedAt: u.generatedAt, sessionDate: u.sessionDate, n: t.length, t, units: EXTRA_UNITS, cols, counts };
+}
+
+export function nightBefore(seed, u, { sessionDate = "2026-08-21", moved = 0.3, gone = 0.03 } = {}) {
+  const d = drawer(seed ^ 0x7171), keep = u.t.map((_, i) => i).filter(() => !d.chance(gone)), pick = (list) => keep.map((i) => list[i]);
+  const cols = Object.fromEntries(Object.entries(u.cols).map(([k, list]) => [k, pick(list).map((v) => (v === null ? (d.chance(0.5) ? null : d.pick(list)) : d.chance(0.06) ? null : d.chance(moved) ? d.pick(list) : v))]));
+  return { ...u, sessionDate, generatedAt: sessionDate + "T21:45:00.000Z", n: keep.length, t: pick(u.t).map((t, i) => (d.chance(0.04) ? "SYY" + (100 + i) : t)), sec: pick(u.sec), cols };
 }

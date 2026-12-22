@@ -24,7 +24,7 @@
     function choose() {
       const play = ctx.inPlay(), W = wide, live = ctx.liveCount() > 0;
       if (phone) {
-        const own = (k) => K.measureOf(k) && k !== "px" && k !== "chg" && K.columnOf(ctx.S, k).open, lead = [ctx.state.sort[0].k, ...play].find(own) || "mcap";
+        const own = (k) => K.measureOf(k) && k !== "chg" && K.columnOf(ctx.S, k).open, asked = ctx.state.sort[0].k === "mcap" ? ctx.filters().map((f) => f.k).filter(Boolean) : [], lead = [...asked, ctx.state.sort[0].k, ...play].find(own) || "mcap";
         const spare = Math.max(0, Math.floor((W - PAD - WIDE.who - 158) / WIDE.m)), rest = [...new Set([...play, ...CONTEXT])].filter((k) => k !== lead && own(k)).slice(0, spare);
         return [{ id: "name", w: 0, grow: true }, { id: "m", k: lead, w: 88, play: true }, ...rest.map((k) => ({ id: "m", k, w: WIDE.m, play: play.includes(k) })), { id: "m", k: "chg", w: 70 }];
       }

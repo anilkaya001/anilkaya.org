@@ -7,14 +7,12 @@ export const WEEK = 5;
 const book = (table) => phraseBook(Object.entries(table).flatMap(([value, words]) => words.map((w) => [w, value])));
 const clean = (x) => Number(x.toPrecision(12)) + 0;
 
-const RANK_NOTE = "IV rank is read as the one-year percentile.";
 const DAY_NOTE = "Days are counted as trading sessions.";
 const WEEK_NOTE = "A week is counted as 5 sessions.";
 const MONTH_NOTE = `A month is counted as ${MONTH} sessions.`;
 
 export const MEASURE_BOOK = phraseBook([
   ...MEASURES.flatMap((m) => [m.label, ...m.words].map((w) => [w, { k: m.k }])),
-  ...["iv rank", "ivr", "implied volatility rank", "implied vol rank", "volatility rank"].map((w) => [w, { k: "ivp", note: RANK_NOTE }]),
 ]);
 
 const SECTOR_BOOK = phraseBook(SECTORS.flatMap(([name, , words]) => words.map((w) => [w, name])));
@@ -60,6 +58,8 @@ const PERCENTS = [1, PCT_WORDS];
 
 export const UNITS = Object.freeze({
   usd: unit([DOLLARS, [1e3, ["k", "thousand"]]]),
+  cash: unit([...Object.entries(SIZE_WORDS).map(([mul, words]) => [Number(mul), words]), [1e3, ["k", "thousand"]], DOLLARS]),
+  count: unit([[1e3, ["k", "thousand", "k contracts", "thousand contracts"]], [1e6, [...SIZE_WORDS[1e6], "m contracts", "million contracts"]], [1, ["contracts", "contract"]]]),
   cap: unit([...Object.entries(SIZE_WORDS).map(([mul, words]) => [Number(mul), words]), DOLLARS]),
   pct: unit([PERCENTS, [0.01, BP_WORDS]]),
   vol: unit([PERCENTS, [1, POINT_WORDS]]),
@@ -81,7 +81,7 @@ const ANY_UNIT = phraseBook([PCT_WORDS, POINT_WORDS, BP_WORDS, TIMES_WORDS, TYPI
   .flatMap((words) => words.map((w) => [w, w])));
 
 const EXAMPLE = Object.freeze({
-  usd: "over 100", cap: "over 50b", pct: "over 10%", vol: "over 50%", pts: "over 5 pts", tpts: "over 20 pts", bp: "over 1 bp", adv: "over 2%", advx: "over 1x",
+  usd: "over 100", cap: "over 50b", cash: "over $1m", count: "over 100k", pct: "over 10%", vol: "over 50%", pts: "over 5 pts", tpts: "over 20 pts", bp: "over 1 bp", adv: "over 2%", advx: "over 1x",
   x: "over 2x", rx: "under 1x", pctl: "under 20", idx: "under 30", sess: "within 5 sessions", days: "over 25", tday: "over 2",
 });
 
@@ -90,8 +90,8 @@ const STATE_BOOK = phraseBook([
   ...["dealers long gamma", "dealer long gamma", "dealers are long gamma", "long gamma"].map((w) => [w, { k: "gexAdv", side: 1 }]),
   ...["insiders buying", "insiders net buying", "insiders are buying", "insiders are net buyers", "insiders net buyers", "insider buying", "insiders bought", "insiders have been buying"].map((w) => [w, { k: "ins3m", side: 1 }]),
   ...["insiders selling", "insiders net selling", "insiders are selling", "insiders are net sellers", "insiders net sellers", "insider selling", "insider net selling", "insiders sold", "insiders have been selling"].map((w) => [w, { k: "ins3m", side: -1 }]),
-  ...["call tilt", "tilted to calls", "flow tilted to calls", "tilt to calls"].map((w) => [w, { k: "tilt", side: 1 }]),
-  ...["put tilt", "tilted to puts", "flow tilted to puts", "tilt to puts"].map((w) => [w, { k: "tilt", side: -1 }]),
+  ...["bullish tilt", "bullish premium tilt", "tilted bullish", "flow tilted bullish"].map((w) => [w, { k: "tilt", side: 1 }]),
+  ...["bearish tilt", "bearish premium tilt", "tilted bearish", "flow tilted bearish"].map((w) => [w, { k: "tilt", side: -1 }]),
   ...["inverted term structure", "inverted term slope", "term structure inverted", "term slope inverted", "term structure in backwardation", "backwardation"].map((w) => [w, { k: "ts", side: 1 }]),
   ...["term structure in contango", "contango"].map((w) => [w, { k: "ts", side: -1 }]),
   ...["risers", "gainers", "advancers"].map((w) => [w, { k: "chg", side: 1 }]),
@@ -104,6 +104,7 @@ const EVENT_BOOK = phraseBook(["earnings report", "earnings", "report", "reports
 const AHEAD_BOOK = phraseBook([["within the next", 1], ["within", 1], ["in the next", 1], ["inside the next", 1], ["inside", 1], ["over the next", 1], ["during the next", 1], ["for the next", 1], ["for at least", 1], ["for", 1], ["in", 0]]);
 const PAST_BOOK = phraseBook(["reported within the last", "reported within the past", "reported within", "reported in the last", "reported in the past", "reported over the last", "reported over the past", "reported inside"].map((w) => [w, true]));
 const NEAR_BOOK = phraseBook(["moves with", "move with", "moving with", "moved with", "related to", "linked to", "peers of"].map((w) => [w, true]));
+const GAIN_BOOK = book({ 1: ["gainers", "risers", "advancers", "winners"], "-1": ["losers", "fallers", "decliners"] });
 const NOT_BOOK = phraseBook(["not in", "not", "non", "no", "ex", "excluding", "except for", "except", "without", "outside", "other than"].map((w) => [w, true]));
 const SIGN_BOOK = book({ 1: ["positive"], "-1": ["negative"] });
 const SORT_BOOK = phraseBook(["sort by", "sorted by", "order by", "ordered by", "ranked by", "rank by"].map((w) => [w, true]));
@@ -113,17 +114,20 @@ const WAY_BOOK = book({
   1: ["low to high", "lowest first", "smallest first", "nearest first", "ascending", "asc", "up"],
 });
 
+const SIGN = "Puts sold count as much as calls bought. Say bullish tilt or bearish tilt.";
 const UNSURE = phraseBook([
   ...["volatility", "vol"].map((w) => [w, "Say 30-day IV or realised volatility."]),
   ["delta", "Say flow delta or dealer delta."], ["vega", "Say flow vega."], ["slope", "Say term slope or front slope."],
-  ["volume", "Say relative volume."], ["move", "Say up, down or moved, with a size."], ["premium", "Say IV less realised or flow tilt."],
+  ["volume", "Say relative volume or option volume."], ["move", "Say up, down or moved, with a size."], ["premium", "Say IV less realised or net premium tilt."],
   ["implied move", "Say 5-day priced move or 30-day priced move."], ["expected move", "Say 5-day priced move or 30-day priced move."],
   ["priced move", "Say 5-day priced move or 30-day priced move."], ["iv change", "Say 1-day IV change or 1-week IV change."],
   ...["large cap", "mega cap", "mid cap", "small cap", "large caps", "mega caps", "mid caps", "small caps"].map((w) => [w, "Say a size, such as cap over 50b."]),
   ["quiet", "Say how quiet, such as moved less than 1 typical day."],
   ...["oversold", "overbought"].map((w) => [w, "Say a level, such as RSI under 30."]),
   ...["cheap", "rich", "expensive", "high", "low", "heavy", "big", "small", "large", "volatile", "liquid"].map((w) => [w, "Say a measure and a number, such as IV percentile under 20."]),
-  ...["skew", "open interest", "beta", "dividend", "dividends", "dividend yield", "revenue", "eps", "p/e", "pe ratio", "sharpe"].map((w) => [w, "The nightly universe does not hold this measure."]),
+  ...["call tilt", "put tilt", "tilted to calls", "tilted to puts", "tilt to calls", "tilt to puts"].map((w) => [w, SIGN]),
+  ...["week", "month", "quarter", "year", "ytd", "yesterday", "since", "this week", "this month", "this year", "last week", "last month", "last year", "past week", "past month", "past year"].map((w) => [w, "The nightly read holds one day's change."]),
+  ...["beta", "dividend", "dividends", "dividend yield", "revenue", "eps", "p/e", "pe ratio", "sharpe"].map((w) => [w, "The nightly universe does not hold this measure."]),
 ]);
 
 const SAY = Object.freeze({
@@ -136,6 +140,8 @@ const SAY = Object.freeze({
   share: "Say a share, such as top 10%.",
   which: "Say which measure to rank.",
   name: "Say a ticker, such as moves with NVDA.",
+  not: "Not works with sectors only, such as not tech.",
+  many: "Say how many, such as top 10 gainers.",
 });
 
 const soft = (label) => (/^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
@@ -170,14 +176,14 @@ function reader(T, text, tickers) {
     const n = figure(i);
     if (!n) return null;
     const u = UNITS[kind].at(T, n.next), other = u ? null : ANY_UNIT.at(T, n.next);
-    if (n.usd && kind !== "usd" && kind !== "cap") return { bad: fail(`${label} is not in dollars, say ${EXAMPLE[kind]}.`, i) };
+    if (n.usd && kind !== "usd" && kind !== "cap" && kind !== "cash") return { bad: fail(`${label} is not in dollars, say ${EXAMPLE[kind]}.`, i) };
     if (other) return { bad: fail(`${label} takes another unit, say ${EXAMPLE[kind]}.`, i) };
-    const v = clean(n.v * (u ? u.value.mul : 1)), bare = kind === "cap" && (!u || u.value.mul === 1) && Math.abs(n.v) < 1e6 && n.v !== 0;
+    const v = clean(n.v * (u ? u.value.mul : 1)), bare = (kind === "cap" || (kind === "cash" && !n.usd)) && (!u || u.value.mul === 1) && Math.abs(n.v) < 1e6 && n.v !== 0;
     return { v, raw: n.v, next: u ? u.next : n.next, unit: Boolean(u), mul: u ? u.value.mul : 1, note: u ? u.value.note : null, bare, word: n.word };
   }
 
-  const inherit = (a, b, kind) => (kind === "cap" && a.bare && b.unit ? { ...a, v: clean(a.raw * b.mul), bare: false } : a);
-  const loose = (v, m) => (v.bare ? fail(`${m.label} needs a size, say ${EXAMPLE.cap}.`, null) : null);
+  const inherit = (a, b, kind) => ((kind === "cap" || kind === "cash") && a.bare && b.unit ? { ...a, v: clean(a.raw * b.mul), bare: false } : a);
+  const loose = (v, m) => (v.bare ? fail(`${m.label} needs a size, say ${EXAMPLE[m.kind]}.`, null) : null);
 
   function span(i, m, join) {
     const a = amount(i, m.kind, m.label);
@@ -248,7 +254,10 @@ function reader(T, text, tickers) {
   function ranked(i) {
     const s = share(i);
     if (!s) return null;
+    const lead = RANK_BOOK.at(T, fill(i)), who = s.bad ? GAIN_BOOK.at(T, fill(lead.next)) : GAIN_BOOK.at(T, fill(s.next));
+    if (who && s.bad) return { bad: fail(SAY.many, i), whole: true };
     if (s.bad) return s;
+    if (who) return s.side === "top" ? { items: [{ kind: "top", k: "chg", side: who.value === "1" ? "top" : "bottom", ...s.size }], next: who.next, notes: [] } : { bad: fail(SAY.many, i), whole: true };
     let j = fill(s.next);
     if (["by", "for", "on"].includes(w(j))) j = fill(j + 1);
     const m = MEASURE_BOOK.at(T, j);
@@ -268,15 +277,15 @@ function reader(T, text, tickers) {
     if (!op && !(T[from] && figure(from))) return null;
     for (const [key, kind] of kinds) {
       const a = amount(from, kind, measureOf(key).label);
-      if (a && !a.bad && a.v >= 0 && (a.unit || kinds.length === 1)) return { f: sided(key, side, op ? op.value : "ge", a.v), next: a.next, notes: [a.note], op: Boolean(op) };
+      if (a && !a.bad && a.v >= 0 && (a.unit || kinds.length === 1 || (kind === "cash" && !a.bare && a.v > 0))) return { f: sided(key, side, op ? op.value : "ge", a.v), next: a.next, notes: [a.note], op: Boolean(op) };
     }
-    return { bad: fail(kinds.length > 1 ? SAY.size : `Say a figure, such as ${EXAMPLE[kinds[0][1]]}.`, i), open: from >= T.length || (figure(from) || { next: 0 }).next >= T.length };
+    return { bad: fail(kinds.length > 1 ? (kinds[0][0] === "insd" ? "Say a size, such as insiders buying over $1m." : SAY.size) : `Say a figure, such as ${EXAMPLE[kinds[0][1]]}.`, i), open: from >= T.length || (figure(from) || { next: 0 }).next >= T.length };
   }
 
   function state(i) {
     const s = STATE_BOOK.at(T, i);
     if (!s) return null;
-    const { k, side } = s.value, big = OP_BOOK.at(T, s.next) ? magnitude(s.next, k, side, [[k, measureOf(k).kind]]) : null;
+    const { k, side } = s.value, big = OP_BOOK.at(T, s.next) ? magnitude(s.next, k, side, k === "ins3m" ? [["insd", "cash"], [k, "bp"]] : [[k, measureOf(k).kind]]) : null;
     if (big && big.bad) return big;
     if (big) return { items: [big.f], next: big.next, notes: big.notes };
     return { items: [sided(k, side, "gt", 0)], next: s.next, notes: [] };
@@ -339,7 +348,7 @@ function reader(T, text, tickers) {
   function near(i) {
     const n = NEAR_BOOK.at(T, i);
     if (!n) return null;
-    const j = fill(n.next);
+    const plain = T[n.next], j = tickers && plain && tickers.has(text.slice(plain.at, plain.end).toUpperCase()) ? n.next : fill(n.next);
     if (!T[j]) return { bad: fail(SAY.name, i), open: true };
     const raw = /^[A-Za-z][A-Za-z0-9]*(?:[.\-/][A-Za-z]{1,2})?(?![A-Za-z0-9])/.exec(text.slice(T[j].at));
     if (!raw) return { bad: fail(SAY.name, i) };
@@ -459,10 +468,11 @@ function reader(T, text, tickers) {
     }
     if (worst) return worst;
     const vague = UNSURE.at(T, i);
-    return vague ? { bad: fail(vague.value, i), open: false } : { bad: fail(null, i), open: false };
+    if (!vague && NOT_BOOK.at(T, i)) return { bad: fail(SAY.not, i), whole: true, open: false };
+    return vague ? { bad: fail(vague.value, i), whole: vague.value === SIGN, open: false } : { bad: fail(null, i), open: false };
   }
 
-  return { w, fill, clause };
+  return { w, fill, clause, comparison };
 }
 
 function join(a, b) {
@@ -480,19 +490,34 @@ function join(a, b) {
   return f.lo !== null && f.hi !== null && (f.lo > f.hi || (f.lo === f.hi && (f.loOpen || f.hiOpen))) ? null : f;
 }
 
-export function parseQuery(text, { tickers = null } = {}) {
+export function parseQuery(text, { tickers = null, strict = false } = {}) {
   const source = String(text || "").slice(0, 2000), T = lex(source), read = reader(T, source, tickers);
   const filters = [], left = [], notes = new Set();
-  let sort = null, i = 0, or = -1, any = false;
+  let sort = null, i = 0, or = -1, any = false, from = 0, was = [[], null], last = null;
   const drop = (from, to, say, open) => left.push({ at: T[from].at, end: T[to - 1].end, text: source.slice(T[from].at, T[to - 1].end), say, open: Boolean(open) });
   while (i < T.length) {
-    if (JOIN.has(read.w(i))) { i++; or = -1; continue; }
+    if (JOIN.has(read.w(i))) { if (read.w(i) === ",") last = null; i++; or = -1; from = i; was = [filters.slice(), sort]; continue; }
     if (read.w(i) === "or") { or = i; i++; continue; }
-    const r = read.clause(i);
+    let r = read.clause(i);
+    const more = r.bad && last && or < 0 ? read.comparison(i, measureOf(last)) : null;
+    if (more && !more.bad && more.f.kind === "range") r = { items: [more.f], next: more.next, notes: more.notes };
     if (r.bad && FILL.has(read.w(i))) { i++; continue; }
+    if (strict && (r.bad || (or >= 0 && any))) {
+      let end = r.next || i + 1;
+      while (end < T.length && !JOIN.has(read.w(end))) end++;
+      filters.splice(0, filters.length, ...was[0]);
+      sort = was[1];
+      drop(from, end, r.bad ? r.bad.say : SAY.or, r.open && end >= T.length);
+      let stop = r.next || i + 1;
+      while (r.bad && stop < end && (r.whole || read.clause(stop).bad)) stop++;
+      left[left.length - 1].word = source.slice(T[i].at, T[stop - 1].end);
+      i = end;
+      or = -1;
+      continue;
+    }
     if (r.bad) {
       let end = r.next || i + 1;
-      while (end < T.length && !JOIN.has(read.w(end)) && read.w(end) !== "or" && read.clause(end).bad) end++;
+      while (end < T.length && !JOIN.has(read.w(end)) && read.w(end) !== "or" && (r.whole || read.clause(end).bad)) end++;
       drop(or >= 0 ? or : i, end, r.bad.say, r.open && end >= T.length);
       i = end;
       or = -1;
@@ -508,6 +533,7 @@ export function parseQuery(text, { tickers = null } = {}) {
       else drop(i, r.next, both === undefined ? SAY.one : `This contradicts ${printFilter(filters[at])}.`, false);
     }
     if (r.sort) sort = r.sort;
+    last = r.items.length && r.items[r.items.length - 1].kind === "range" ? r.items[r.items.length - 1].k : null;
     for (const n of r.notes || []) if (n) notes.add(n);
     any = true;
     i = r.next;
@@ -524,9 +550,9 @@ const trimmed = (v) => {
 function printed(v, kind) {
   const s = trimmed(v), one = Math.abs(v) === 1;
   if (kind === "usd") return v < 0 ? MINUS + "$" + s.slice(1) : "$" + s;
-  if (kind === "cap") {
-    const a = Math.abs(v), [mul, tag] = a >= 1e12 ? [1e12, "T"] : a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : [1, ""];
-    return "$" + trimmed(a / mul) + tag;
+  if (kind === "cap" || kind === "cash" || kind === "count") {
+    const a = Math.abs(v), [mul, tag] = a >= 1e12 ? [1e12, "T"] : a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : a >= 1e3 && kind !== "cap" ? [1e3, "K"] : [1, ""];
+    return (v < 0 ? MINUS : "") + (kind === "count" ? "" : "$") + trimmed(a / mul) + tag;
   }
   if (kind === "pct" || kind === "vol" || kind === "adv") return s + "%";
   if (kind === "pts" || kind === "tpts") return s + " pts";
@@ -562,12 +588,14 @@ function phrase(f) {
   if ((over && lo === 0 && loOpen) || (under && hi === 0 && hiOpen)) {
     if (k === "gexAdv") return over ? "Dealers long gamma" : "Dealers short gamma";
     if (k === "ins3m") return over ? "Insiders net buying" : "Insiders net selling";
+    if (k === "tilt") return over ? "Bullish tilt" : "Bearish tilt";
     if (k === "chg") return over ? "Up on the day" : "Down on the day";
   }
   if (k === "chg" || k === "zd") {
     if (over && lo > 0) return `Up ${MORE(loOpen)} ${printed(lo, kind)}`;
     if (under && hi < 0) return `Down ${MORE(hiOpen)} ${printed(-hi, kind)}`;
   }
+  if (k === "insd" && ((over && lo > 0) || (under && hi < 0))) return `Insiders net ${over ? "buying" : "selling"} ${over ? OVER(loOpen) : OVER(hiOpen)} ${printed(over ? lo : -hi, kind)}`;
   if (k === "mv" && over) return `Moved ${MORE(loOpen)} ${printed(lo, kind)}`;
   if (k === "mv" && under) return `Moved ${LESS(hiOpen)} ${printed(hi, kind)}`;
   return null;
@@ -613,10 +641,9 @@ const fits = (typed, words) => {
 
 const TABLE = Object.freeze([
   ...MEASURES.map((m) => ({ kind: "measure", k: m.k, text: m.label, words: [m.label, ...m.words] })),
-  { kind: "measure", k: "ivp", text: "IV percentile", words: ["iv rank"] },
   ...SECTORS.map(([name, , words]) => ({ kind: "sector", text: name, words })),
-  ...[["Dealers short gamma"], ["Dealers long gamma"], ["Insiders net buying", "insiders buying"], ["Insiders net selling", "insiders selling"], ["Report within 5 sessions", "earnings within 5 sessions"],
-    [`No report within ${HORIZON_SESSIONS} sessions`, `no earnings within ${HORIZON_SESSIONS} sessions`], ["Reported within 5 sessions"], ["Up more than 2 typical days"], ["Down more than 2 typical days"], ["Moved less than 1 typical day"], ["Top 10% IV less realised"], ["Top 10% flow tilt"], ["Bottom 10% IV percentile"], ["Top 50 by market cap"]]
+  ...[["Dealers short gamma"], ["Dealers long gamma"], ["Insiders net buying over $1M", "insiders buying over $1m", "insiders buying"], ["Insiders net selling over $1M", "insiders selling over $1m", "insiders selling"], ["Top 10 gainers", "biggest gainers"], ["Top 10 losers", "biggest losers"], ["Bullish tilt over 25%"], ["Bearish tilt over 25%"], ["Report within 5 sessions", "earnings within 5 sessions"],
+    [`No report within ${HORIZON_SESSIONS} sessions`, `no earnings within ${HORIZON_SESSIONS} sessions`], ["Reported within 5 sessions"], ["Up more than 2 typical days"], ["Down more than 2 typical days"], ["Moved less than 1 typical day"], ["Top 10% IV less realised"], ["Top 10% net premium tilt"], ["Bottom 10% IV percentile"], ["Top 50 by market cap"]]
     .map(([text, ...words]) => ({ kind: "clause", text, words: [text, ...words] })),
 ].map((row) => Object.freeze({ ...row, read: row.words.map((x) => lex(x).map((t) => t.s)) })));
 

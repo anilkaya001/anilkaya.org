@@ -328,6 +328,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc .sc-act { min-width: 44px; height: 48px; padding: 0 12px; justify-content: center; color: var(--label-1); }
   :is(#scNamed, #scMap, #scCopy) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .sc-act .ui-g { font-size: var(--fs-lead); }
+  .sc-off { display: none; }
   .sc-t { --end: 14px; font-size: var(--fs-note); }
   .sc-t thead tr { height: 44px; }
   .sc-hb { min-height: 44px; padding-top: 0; }

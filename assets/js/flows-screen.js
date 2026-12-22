@@ -123,7 +123,7 @@
     put(b, text);
     const rest = n === all && !shown.length ? "names" : `of ${F.int(all)} names`;
     put(s, TIGHT.matches ? rest.replace(/^(of .*) names$/, "$1") : rest);
-    if (sheet) $("scSheetC").textContent = `${text} ${rest}`;
+    if (sheet === "rail") $("scSheetC").textContent = `${text} ${rest}`;
     const none = $("scNone"), was = none.contains(document.activeElement);
     if (none.hidden !== n > 0) none.hidden = n > 0;
     if (!n) empty(none); else if (was) $("scT").focus({ preventScroll: true });
@@ -182,7 +182,8 @@
   const off = (f) => (f.kind === "near" ? (ctx.linkState === "loading" ? "Related names are loading." : "Related names did not load, so this filter is not applied.") : "This measure was not published tonight, so the filter is not applied.");
 
   const named = new Map();
-  function read(q) { return K.parseQuery(q, { tickers }); }
+  function read(q, strict) { return K.parseQuery(q, { tickers, strict: strict === true }); }
+  let editing = null;
   function sizeOf(s) {
     if (!named.has(s.id)) named.set(s.id, K.runScreen(ctx.S, read(s.q).filters).n);
     return named.get(s.id);
@@ -216,14 +217,17 @@
   function revert() { if (held) state.filters = held; held = null; dragging = false; write(false); ask(false); }
   function drop(k) { remove(k); }
   function remove(id) {
+    if (state.draft.length) settleDraft();
+    editing = null;
     state.filters = state.filters.filter((f) => K.filterId(f) !== id);
-    if (state.draft.some((f) => K.filterId(f) === id)) { state.draft = []; setWords(""); }
     commit();
   }
-  function clear() { state.filters = []; state.draft = []; setWords(""); commit(); }
+  function clear() { state.filters = []; state.draft = []; state.pins = []; state.sort = FIRST.slice(); editing = null; setWords(""); commit(); }
   function add(list) { state.filters = K.mergeFilters(state.filters, list); commit(); }
   function edit(f) {
     const id = K.filterId(f);
+    if (state.draft.length) settleDraft();
+    editing = f;
     state.filters = state.filters.filter((x) => K.filterId(x) !== id);
     setWords(K.printFilter(f));
     typed();
@@ -267,7 +271,7 @@
     if (box.textContent !== text) box.textContent = text;
   }
   function typed() {
-    const q = $("scQ").value, got = read(q);
+    const q = $("scQ").value, loose = read(q), got = loose.left.every((l) => l.end >= q.trimEnd().length) ? loose : read(q, true);
     $("scQx").hidden = !q;
     state.draft = got.filters;
     offer(q, got);
@@ -276,14 +280,15 @@
     return got;
   }
   function settleDraft() {
-    const got = read($("scQ").value);
+    const got = read($("scQ").value, true);
+    editing = null;
     state.filters = K.mergeFilters(state.filters, got.filters);
     if (got.sort) state.sort = got.sort;
     state.draft = [];
     const rest = got.left.map((l) => l.text).join(", ");
     $("scQ").value = rest;
     $("scQx").hidden = !rest;
-    say(rest ? { left: got.left.map((l) => ({ ...l, open: false })), notes: [] } : got);
+    say(rest ? { left: got.left.map((l) => ({ ...l, text: l.word || l.text, open: false })), notes: [] } : got);
     return got;
   }
 
@@ -292,6 +297,8 @@
   function shut() { options = []; picked = -1; list.hidden = true; list.replaceChildren(); const q = $("scQ"); q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); }
   function offer(q, got) {
     const tail = K.tailOf(q, got), out = [];
+    const named = ctx.S && !tail.text ? ctx.S.at.get(q.trim().toUpperCase()) : undefined;
+    if (named !== undefined) out.push({ text: ctx.S.t[named], hint: ctx.company(named) || "", go: named });
     if (tail.text && ctx.S) {
       const up = tail.text.trim().toUpperCase(), row = ctx.S.at.get(up);
       if (row !== undefined) out.push({ text: up, hint: ctx.company(row) || "", go: row });
@@ -341,7 +348,7 @@
   $("scQ").addEventListener("input", typed);
   $("scQ").addEventListener("click", teach);
   $("scQ").addEventListener("focus", () => { if ($("scQ").value) typed(); });
-  $("scQ").addEventListener("blur", () => { shut(); if ($("scQ").value && state.draft.length) { settleDraft(); commit(); } });
+  $("scQ").addEventListener("blur", () => { shut(); if ($("scQ").value && state.draft.length) { settleDraft(); commit(); } else if (editing) { editing = null; commit(); } });
   $("scQ").addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" && options.length) { e.preventDefault(); choose((picked + 1) % options.length); return; }
     if (e.key === "ArrowUp" && options.length) { e.preventDefault(); choose(picked <= 0 ? options.length - 1 : picked - 1); return; }
@@ -354,9 +361,11 @@
       if ($("scQ").value.trim()) { const got = settleDraft(), last = got.filters.filter((f) => f.k).pop(); commit(); if (last) reveal(last.k); }
       return;
     }
-    if (e.key === "Escape") { if (!list.hidden) { e.preventDefault(); shut(); return; } if ($("scQ").value) { e.preventDefault(); state.draft = []; setWords(""); ask(false); } }
+    if (e.key === "Escape") { if (!list.hidden) { e.preventDefault(); shut(); return; } if ($("scQ").value || editing) { e.preventDefault(); const f = editing; editing = null; state.draft = []; setWords(""); if (f) add([f]); else ask(false); } }
   });
-  $("scQx").addEventListener("click", () => { state.draft = []; setWords(""); ask(false); $("scQ").focus(); });
+  $("scQx").addEventListener("pointerdown", (e) => e.preventDefault());
+  strip.addEventListener("pointerdown", (e) => { if (state.draft.length && e.target.closest(".sc-cx")) e.preventDefault(); });
+  $("scQx").addEventListener("click", () => { const was = editing; editing = null; state.draft = []; setWords(""); if (was) commit(); else ask(false); $("scQ").focus(); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
     const t = e.target instanceof Element ? e.target : null;
@@ -387,7 +396,7 @@
   function keep(text) { try { document.cookie = COOKIE + "=" + (text && text.length <= KEEP ? encodeURIComponent(text) + "; Max-Age=31536000" : "; Max-Age=0") + "; Path=/flows; SameSite=Lax"; } catch (_) { return; } }
   function kept() { const m = /(?:^|;\s*)fx_screen=([^;]*)/.exec(document.cookie || ""); try { return m ? decodeURIComponent(m[1]) : ""; } catch (_) { return ""; } }
   function restore(text) {
-    const p = new URLSearchParams(text), got = read(p.get("q") || ""), sort = parseSort(p.get("sort"));
+    const p = new URLSearchParams(text), got = read(p.get("q") || "", true), sort = parseSort(p.get("sort"));
     state.filters = got.filters;
     state.sort = sort.length ? sort : FIRST.slice();
     state.pins = String(p.get("cols") || "").split(",").filter((k, j, a) => K.measureOf(k) && a.indexOf(k) === j).slice(0, 8);
@@ -402,6 +411,7 @@
   }
   const fromHash = () => { restore(location.hash.slice(1)); toggleMap(state.map, true); ask(false); };
   window.addEventListener("popstate", fromHash);
+  window.addEventListener("pagehide", () => { if (!ctx.S) return; try { history.replaceState({ sc: { top: $("scRows").scrollTop, t: state.focus >= 0 ? ctx.S.t[state.focus] : null } }, ""); } catch (_) { return; } });
 
   let scatter = null;
   function toggleMap(on, quiet) {
@@ -497,7 +507,7 @@
     { title: "Keys", lines: ["Slash types, arrows move, Enter opens, Space peeks."] },
     { title: "Left out", lines: K.NOT_OFFERED.map(([name, reason]) => `${name}: ${reason}.`) },
   ] }), { small: true }));
-  const copied = (text, done) => Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => UI.announce(done), () => UI.announce("The browser refused to copy.")).then(() => { $("scCopy").toggleAttribute("data-done", true); setTimeout(() => $("scCopy").removeAttribute("data-done"), 1200); });
+  const copied = (text, done) => Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => { $("scCopy").toggleAttribute("data-done", true); setTimeout(() => $("scCopy").removeAttribute("data-done"), 1200); return done; }, () => "The browser refused to copy.").then((text2) => { UI.announce(text2); $("scSaid").dataset.kind = ""; $("scSaid").textContent = text2; });
   menu("scCopy", "Copy", () => {
     const names = [...K.rowsOf(order, ctx.run.pass)].map((i) => ctx.S.t[i]);
     return [
@@ -544,12 +554,16 @@
     sortTexts = ctx.S.text;
     root.dataset.state = "ok";
     rail.open();
+    const words = $("scQ").value;
     restore(location.hash.length > 1 ? location.hash.slice(1) : kept());
+    if (words.trim()) { $("scQ").value = words; typed(); }
     if (location.hash.length <= 1 && wrote) history.replaceState(null, "", location.pathname + location.search + "#" + wrote);
     stamp();
     seat();
     if (state.filters.some((f) => f.kind === "near")) related();
     paint(false);
+    const was = history.state && history.state.sc;
+    if (was) { if (ctx.S.at.has(was.t)) focus(ctx.S.at.get(was.t)); $("scRows").scrollTop = was.top; }
     if (state.map) toggleMap(true, true);
     if (UI.freshness) UI.freshness({ sessionDate: u.sessionDate, generatedAt: u.generatedAt, source: "universe", primary: true });
     if (UI.asset) UI.asset.load().then(() => { ctx.nameMark++; sortTexts = K.withNames(ctx.S, ctx.S.t.map((t) => UI.asset.name(t))); table.refresh(); table.layout(); ask(true); });

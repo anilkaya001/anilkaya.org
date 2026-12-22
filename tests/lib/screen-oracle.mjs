@@ -6,6 +6,7 @@ const DEFINED = Object.freeze({
   dIv1d: ["dIv1d", 100, 1], dIv1w: ["dIv1w", 100, 1], dIv1m: ["dIv1m", 100, 1], ts: ["ts", 100, 1], fs: ["fs", 100, 1], im5: ["im5", 100, 1], im30: ["im30", 100, 1],
   tilt: ["tilt", 100, 0], secDiv: ["secDiv", 100, 0], dDelta: ["dDelta", 100, 2], dGamma: ["dGamma", 10000, 2], dVega: ["dVega", 10000, 2], gexAdv: ["gexAdv", 100, 2], dex: ["dex", 1, 2],
   vanna: ["vanna", 100, 2], ed: ["ed", 1, 0], rd: ["rd", 1, 0], erq: ["erq", 1, 2], si: ["si", 100, 2], ins3m: ["ins3m", 10000, 2],
+  ivr: ["ivr", 1, 0], skew: ["skew", 100, 1], vov: ["vov", 100, 0], spr: ["spr", 100, 1], ovr: ["ovr", 1, 2], oi: ["oi", 1, -2],
 });
 
 const nearest = (x, dp) => { const s = Math.abs(x) * 10 ** dp, f = Math.floor(s), r = s - f >= 0.5 ? f + 1 : f; return x < 0 ? -r : r; };
@@ -16,7 +17,7 @@ export function truthOf(u) {
     const col = u.cols[from], unit = u.units[from];
     if (!col || !unit) { cells[k] = null; continue; }
     if (dp === null) { cells[k] = col.map((c) => (c === null ? null : c)); continue; }
-    const num = BigInt(mul) * 10n ** BigInt(dp), den = BigInt(Math.round(unit[1]));
+    const num = BigInt(mul) * 10n ** BigInt(Math.max(0, dp)), den = BigInt(Math.round(unit[1])) * 10n ** BigInt(Math.max(0, -dp));
     cells[k] = col.map((c) => (c === null ? null : away(BigInt(c) * num, den)));
   }
   const raw = (k, i) => (u.cols[k] && u.cols[k][i] !== null ? u.cols[k][i] / u.units[k][1] : null);
@@ -25,12 +26,22 @@ export function truthOf(u) {
   cells.zd = u.cols.chg && u.cols.sig ? derived(move, 2) : null;
   cells.mv = u.cols.chg && u.cols.sig ? derived((i) => { const m = move(i); return m === null ? null : Math.abs(m); }, 2) : null;
   cells.rvr = u.cols.rv20 && u.cols.sig ? derived((i) => { const r = raw("rv20", i), s = raw("sig", i); return r === null || s === null || !(s > 0) ? null : r / (s * Math.sqrt(252)); }, 2) : null;
+  cells.insd = u.cols.ins3m && u.cols.mcap ? u.t.map((_, i) => { const s = u.cols.ins3m[i], c = u.cols.mcap[i]; return s === null || c === null || !(c > 0) ? null : Math.fround(away(BigInt(s) * BigInt(c), BigInt(Math.round(u.units.ins3m[1] * u.units.mcap[1] * 1e4)))); }) : null;
   return cells;
 }
 
-const PER = Object.freeze(Object.fromEntries([...Object.entries(DEFINED).map(([k, [, , dp]]) => [k, dp === null ? 1e-8 : 10 ** dp]), ["zd", 100], ["mv", 100], ["rvr", 100]]));
+export function joinedBy(u, x) {
+  if (!x || x.sessionDate !== u.sessionDate) return u;
+  const cols = { ...u.cols }, units = { ...u.units };
+  for (const k of Object.keys(x.cols)) { units[k] = x.units[k]; cols[k] = u.t.map((t) => { const at = x.t.indexOf(t); return at < 0 ? null : x.cols[k][at]; }); }
+  return { ...u, cols, units };
+}
 
-export const shareAtOrBelow = (list, v) => { let n = 0, m = 0; for (const x of list) if (x !== null) { n++; if (x <= v) m++; } return m / n; };
+const PER = Object.freeze(Object.fromEntries([...Object.entries(DEFINED).map(([k, [, , dp]]) => [k, dp === null ? 1e-8 : 10 ** dp]), ["zd", 100], ["mv", 100], ["rvr", 100], ["insd", 1e-4]]));
+
+export const placeIn = (list, v) => { const held = list.filter((x) => x !== null); return (held.filter((x) => x < v).length + held.filter((x) => x === v).length / 2) / held.length; };
+
+export const medianOf = (list) => { const s = list.filter((x) => x !== null).sort((a, b) => a - b), h = s.length / 2; return !s.length ? null : Number.isInteger(h) ? (s[h - 1] + s[h]) / 2 : s[Math.floor(h)]; };
 
 const topSet = (list, take, side) => {
   const rows = list.map((v, i) => [v, i]).filter(([v]) => v !== null), out = new Set();
@@ -45,7 +56,10 @@ export function passes(world, f) {
     const col = cells[f.k], per = PER[f.k];
     if (!col) return new Set(u.t.map((_, i) => i));
     for (let i = 0; i < n; i++) {
-      if (col[i] === null) continue;
+      if (col[i] === null) {
+        if (f.k === "ed" && f.lo !== null && f.loOpen && f.hi === null && cells.rd && cells.rd[i] !== null && cells.rd[i] <= 40) out.add(i);
+        continue;
+      }
       const v = col[i] / per, e = 1e-7 / per;
       const low = f.lo === null || (f.loOpen ? v > f.lo + e : v >= f.lo - e), high = f.hi === null || (f.hiOpen ? v < f.hi - e : v <= f.hi + e);
       if (low && high) out.add(i);
@@ -69,12 +83,13 @@ export function passes(world, f) {
   }
   if (!rel) return new Set(u.t.map((_, i) => i));
   const me = f.t, at = rel.t.indexOf(me);
+  const strength = (b) => { let r = null; for (const [x, y] of [[at, b], [b, at]]) rel.p[x].forEach((q, j) => { if (j % 2 === 0 && q === y) r = rel.p[x][j + 1]; }); return r; };
+  const five = at < 0 ? [] : u.t.map((t, i) => [t, i]).filter(([t]) => t !== me && rel.t.includes(t)).map(([t, i]) => ({ t, i, r: strength(rel.t.indexOf(t)) })).filter((x) => x.r !== null).sort((a, b) => b.r - a.r || a.i - b.i).slice(0, 5).map((x) => x.t);
   u.t.forEach((t, i) => {
     const b = rel.t.indexOf(t);
     if (t === me) { out.add(i); return; }
     if (at < 0 || b < 0) return;
-    const lists = (a, c) => rel.p[a].some((q, j) => j % 2 === 0 && q === c);
-    if (lists(at, b) || lists(b, at) || (rel.g[at] >= 0 && rel.g[at] === rel.g[b])) out.add(i);
+    if (five.includes(t) || (rel.g[at] >= 0 && rel.g[at] === rel.g[b])) out.add(i);
   });
   return out;
 }
@@ -97,4 +112,23 @@ export function compareBy(world, sort, i, j) {
     if (a > b) return d < 0 ? -1 : 1;
   }
   return i - j;
+}
+
+export function changed(now, was, filters) {
+  const measured = filters.filter((f) => f.k), near = filters.some((f) => f.kind === "near");
+  if (near) return { why: "near" };
+  if (measured.some((f) => [now, was].some((w) => !w.cells[f.k] || w.cells[f.k].every((v) => v === null)))) return { why: "measure" };
+  const state = (w, t) => {
+    const i = w.u.t.indexOf(t);
+    if (i < 0) return "gone";
+    const lost = filters.filter((f) => !passes(w, f).has(i));
+    return !lost.length ? "in" : lost.every((f) => f.k && w.cells[f.k][i] === null) ? "unknown" : "out";
+  };
+  const out = { why: null, came: [], left: [], blind: [] };
+  for (const t of [...now.u.t, ...was.u.t.filter((x) => !now.u.t.includes(x))]) {
+    const a = state(now, t), b = state(was, t);
+    if ((a === "in") === (b === "in")) continue;
+    if (a === "unknown" || b === "unknown") out.blind.push(t); else (a === "in" ? out.came : out.left).push(t);
+  }
+  return out;
 }

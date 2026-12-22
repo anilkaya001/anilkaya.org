@@ -4,14 +4,17 @@ import { startsOf, makeAxis, binAt } from "./flows-screen-bins.js";
 export const STRIDE = 64;
 export const ABSENT = STRIDE - 1;
 export const NO_SECTOR = 255;
+export const CLOSEST = 5;
+export const UNDATED_SESSIONS = 40;
 
-const EPS = 1e-6;
+const EPS = 1e-6, TIE = 1 + 1e-12;
 const whole = (x) => (x < 0 ? -Math.round(-x) : Math.round(x)) + 0;
 
 const DERIVE = Object.freeze({
   zd: (chg, sig) => (sig > 0 && chg > -1 ? Math.log1p(chg) / sig : NaN),
   mv: (chg, sig) => (sig > 0 && chg > -1 ? Math.abs(Math.log1p(chg)) / sig : NaN),
   rvr: (rv, sig) => (sig > 0 ? rv / (sig * Math.sqrt(YEAR)) : NaN),
+  insd: (share, cap) => (cap > 0 ? share * cap : NaN),
 });
 
 const stored = (u, k, unit) => {
@@ -27,7 +30,7 @@ function cellsOf(m, u) {
     const [a, b] = src;
     for (let i = 0; i < n; i++) {
       const x = a.cells[i], y = b.cells[i];
-      if (Number.isFinite(x) && Number.isFinite(y)) out[i] = whole(fn(x / a.scale, y / b.scale) * m.per);
+      if (Number.isFinite(x) && Number.isFinite(y)) out[i] = whole(fn(x / a.scale, y / b.scale) * m.per * TIE);
     }
     return out;
   }
@@ -54,7 +57,8 @@ function openColumn(m, at, u) {
     while (b < count && sorted[b] === sorted[a]) b++;
     const middle = (a + b + 1) / 2;
     spread += (b - a) * (middle - (count + 1) / 2) ** 2;
-    for (let j = a; j < b; j++) { const i = order[j]; rank[i] = b / count; mid[i] = middle; pc[i] = Math.round((100 * b) / count); }
+    const at = (middle - 0.5) / count;
+    for (let j = a; j < b; j++) { const i = order[j]; rank[i] = at; mid[i] = middle; pc[i] = Math.round(100 * at); }
     a = b;
   }
   const axis = makeAxis(startsOf(sorted, m), count ? sorted[0] : 0, count ? sorted[count - 1] : 0);
@@ -88,6 +92,37 @@ export function openScreen(u) {
   });
 }
 
+export function extendScreen(S, u) {
+  return Object.freeze({ ...S, cols: S.cols.map((c) => (c.m.late ? openColumn(c.m, c.at, u) : c)) });
+}
+
+export function joinUniverse(u, x) {
+  if (!x || x.status !== "ok" || x.sessionDate !== u.sessionDate || !Array.isArray(x.t) || !x.cols || !x.units) return null;
+  const row = new Map(x.t.map((t, i) => [t, i])), at = u.t.map((t) => (row.has(t) ? row.get(t) : -1));
+  const cols = { ...u.cols }, units = { ...u.units };
+  for (const [k, cells] of Object.entries(x.cols)) {
+    if (!Array.isArray(cells) || cells.length !== x.t.length || !Array.isArray(x.units[k])) continue;
+    cols[k] = at.map((i) => (i < 0 || cells[i] === undefined ? null : cells[i]));
+    units[k] = x.units[k];
+  }
+  return { ...u, cols, units };
+}
+
+export function liveUniverse(u, quotes, elapsed = 0) {
+  const at = u.t.map((_, i) => i).filter((i) => { const q = quotes.get(u.t[i]); return Boolean(q) && q.px > 0; });
+  if (!at.length) return null;
+  const pick = (list) => at.map((i) => (list[i] === undefined ? null : list[i])), cols = Object.fromEntries(Object.entries(u.cols).map(([k, list]) => [k, Array.isArray(list) ? pick(list) : list]));
+  const t = pick(u.t), told = (k, get) => { const unit = u.units && u.units[k]; if (unit) cols[k] = t.map((x) => { const v = get(quotes.get(x)); return Number.isFinite(v) ? Math.round(v * unit[1]) : null; }); };
+  told("px", (q) => q.px);
+  told("chg", (q) => q.chg);
+  if (elapsed > 0 && cols.ed && cols.rd) {
+    const ed = cols.ed, rd = cols.rd;
+    cols.rd = rd.map((v, j) => (Number.isFinite(ed[j]) && ed[j] < elapsed ? elapsed - ed[j] : Number.isFinite(v) ? v + elapsed : null));
+    cols.ed = ed.map((v) => (Number.isFinite(v) && v >= elapsed ? v - elapsed : null));
+  }
+  return { ...u, n: at.length, t, sec: Array.isArray(u.sec) ? pick(u.sec) : u.sec, cols };
+}
+
 export const columnOf = (S, k) => (Object.hasOwn(MEASURE_AT, k) ? S.cols[MEASURE_AT[k]] : null);
 
 export const withNames = (S, list) => ({ ...S.text, nm: rankText(list) });
@@ -114,11 +149,19 @@ function fillRange(cells, n, lo, hi, out, base) {
   }
 }
 
+export const unreported = (f) => f.k === "ed" && f.kind === "range" && f.loOpen === true && f.lo !== null && (f.hi === null || f.hi === undefined);
+
+function fillUndated(S, out, base) {
+  const next = S.cols[MEASURE_AT.ed].cells, last = S.cols[MEASURE_AT.rd].cells;
+  for (let i = 0; i < S.n; i++) if (next[i] !== next[i] && last[i] <= UNDATED_SESSIONS) out[base + (i >> 5)] |= 1 << (i & 31);
+}
+
 function fillFilter(S, f, bound, links, out, base) {
   const { n, words, sec, full } = S;
   for (let w = 0; w < words; w++) out[base + w] = 0;
   if (bound) {
     fillRange(S.cols[MEASURE_AT[f.k]].cells, n, bound.lo, bound.hi, out, base);
+    if (unreported(f)) fillUndated(S, out, base);
     return true;
   }
   if (f.kind === "sector") {
@@ -208,6 +251,21 @@ function countSectors(S, rows, k, out) {
 
 export const holds = (mask, i) => ((mask[i >> 5] >>> (i & 31)) & 1) === 1;
 
+const bits = (x) => { let v = x - ((x >>> 1) & 0x55555555); v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; };
+
+export function aloneIn(S, run, j) {
+  let n = 0;
+  for (let w = 0; w < S.words; w++) n += bits(run.masks[j * S.words + w]);
+  return n;
+}
+
+export function valueless(S, run, j, k) {
+  const has = columnOf(S, k).has, W = S.words;
+  let n = 0;
+  for (let w = 0; w < W; w++) n += bits(run.others[j * W + w] & ~run.masks[j * W + w] & ~has[w]);
+  return n;
+}
+
 export const failing = (S, run, i) => {
   const out = [];
   for (let j = 0; j < run.live; j++) if (((run.masks[j * S.words + (i >> 5)] >>> (i & 31)) & 1) === 0) out.push(j);
@@ -263,29 +321,59 @@ export function linkScreen(S, rel) {
 
 export function nearRows(S, links, i) {
   const out = new Set([i]), g = links.group[i];
-  for (const [j] of links.near[i]) out.add(j);
+  for (const [j] of links.near[i].slice(0, CLOSEST)) out.add(j);
   if (g >= 0) for (let j = 0; j < S.n; j++) if (links.group[j] === g) out.add(j);
   return [...out].sort((a, b) => a - b);
 }
 
-export function profileOf(S, rows, k = rows.length) {
-  const seen = new Uint16Array(101);
+const below = (sorted, v) => { let a = 0, b = sorted.length; while (a < b) { const m = (a + b) >> 1; if (sorted[m] < v) a = m + 1; else b = m; } return a; };
+const upTo = (sorted, v) => { let a = 0, b = sorted.length; while (a < b) { const m = (a + b) >> 1; if (sorted[m] <= v) a = m + 1; else b = m; } return a; };
+
+export const standing = (c, v) => (c.n ? (100 * (below(c.sorted, v) + upTo(c.sorted, v))) / (2 * c.n) : null);
+
+export function middleOf(c, pass) {
+  let n = 0;
+  for (let w = 0; w < c.has.length; w++) n += bits(pass[w] & c.has[w]);
+  if (!n) return { n, value: null };
+  const lo = (n - 1) >> 1, hi = n >> 1;
+  let seen = 0, first = 0;
+  for (let j = 0; j < c.n; j++) {
+    const i = c.order[j];
+    if (((pass[i >> 5] >>> (i & 31)) & 1) === 0) continue;
+    if (seen === lo) first = c.sorted[j];
+    if (seen === hi) return { n, value: (first + c.sorted[j]) / 2 };
+    seen++;
+  }
+  return { n, value: null };
+}
+
+export function profileOf(S, pass, rows, k = rows.length) {
   return S.cols.map((c) => {
     if (!c.open) return null;
-    seen.fill(0);
-    let n = 0, sum = 0;
-    for (let j = 0; j < k; j++) { const i = rows[j], p = c.pc[i]; if (p <= 100) { seen[p]++; n++; sum += c.mid[i]; } }
-    if (!n) return { n: 0, median: null, z: null };
-    let at = 0, run = seen[0];
-    while (run * 2 < n) run += seen[++at];
+    const { n, value } = middleOf(c, pass);
+    if (!n) return { n: 0, value: null, median: null, z: null };
+    let sum = 0;
+    for (let j = 0; j < k; j++) sum += c.mid[rows[j]];
     const spread = c.n > 1 && n < c.n ? Math.sqrt((c.var / n) * ((c.n - n) / (c.n - 1))) : 0;
-    return { n, median: at, z: spread > 0 ? (sum / n - (c.n + 1) / 2) / spread : 0 };
+    return { n, value, median: standing(c, value), z: spread > 0 ? (sum / n - (c.n + 1) / 2) / spread : 0 };
   });
 }
 
-export function middleOf(c, rows, k, { n, median }) {
-  const held = [];
-  let nth = (n + 1) >> 1;
-  for (let j = 0; j < k; j++) { const i = rows[j], p = c.pc[i]; if (p < median) nth--; else if (p === median) held.push(c.cells[i]); }
-  return held.sort((a, b) => a - b)[nth - 1];
+export function compareScreens(now, was, filters) {
+  const measured = filters.filter((f) => f.k), linked = filters.find((f) => f.kind === "near");
+  if (linked) return { why: "near", f: linked };
+  const gone = measured.find((f) => !columnOf(was, f.k).open || !columnOf(now, f.k).open);
+  if (gone) return { why: "measure", f: gone };
+  const a = runScreen(now, filters), b = runScreen(was, filters), came = [], left = [], blind = [];
+  const silent = (S, run, i) => { const lost = failing(S, run, i); return lost.length > 0 && lost.every((j) => { const f = filters[j]; return f.k && !Number.isFinite(columnOf(S, f.k).cells[i]); }); };
+  for (let i = 0; i < now.n; i++) {
+    const t = now.t[i], j = was.at.get(t), here = holds(a.pass, i), there = j !== undefined && holds(b.pass, j);
+    if (here === there) continue;
+    if (here && j !== undefined && silent(was, b, j)) blind.push(t);
+    else if (here) came.push(t);
+    else if (silent(now, a, i)) blind.push(t);
+    else left.push(t);
+  }
+  for (let j = 0; j < was.n; j++) if (!now.at.has(was.t[j]) && holds(b.pass, j)) left.push(was.t[j]);
+  return { why: null, came, left, blind };
 }
