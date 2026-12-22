@@ -180,8 +180,10 @@ function notFound() {
   }
 }
 
-const GROWN = [...COURSE_TOPICS, ...[["design", "experiments-discontinuities-synthetic-controls", "Experiments, Discontinuities & Synthetic Controls"], ["causalml", "causal-machine-learning", "Causal Machine Learning"], ["bayes", "bayesian-econometrics", "Bayesian Econometrics"], ["implied", "what-option-prices-know", "What Option Prices Know"]].map(([id, slug, name]) => ({ id, slug, name, description: "A course that is still to come, with a sentence as long as the others have." }))];
-const grown = (own = {}) => Object.fromEntries(Object.keys(LISTS).map((f) => [f, [[read(f), LISTS[f](read(f), GROWN, () => true)]]]).concat(Object.entries(own)));
+const ROOM = 16;
+const madeUp = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => ({ id: `made-up-${i}`, slug: `made-up-course-${i}`, name: `Trials, Cut-offs & Made-up Controls ${i + 1}`, description: "A course that is still to come, with a sentence as long as the others have." }));
+const LONGER = [...COURSE_TOPICS, ...madeUp(2)], GROWN = [...COURSE_TOPICS, ...madeUp(ROOM - COURSE_TOPICS.length)];
+const grown = (own = {}) => Object.fromEntries(Object.keys(LISTS).map((f) => [f, [[read(f), LISTS[f](read(f), GROWN, () => true)]]]).filter(([, [[was, now]]]) => was !== now).concat(Object.entries(own)));
 
 function listFaults(edits = {}) {
   const out = [];
@@ -195,16 +197,17 @@ function lists() {
   eq(stale(), [], "WHAT THE PAGES LIST AND COUNT IS WRITTEN FROM THE CATALOGUE: node scripts/build-site-lists.mjs");
   eq(listFaults(), [], "both lists are the generator's, to the letter");
   eq(ideaRows().map((r) => r.id).sort(), COURSE_TOPICS.map((t) => t.id).filter(filmed).sort(), "an idea stands in the list when its film exists, and only then");
-  const some = ideaRows(GROWN, (id) => id !== "bayes"), all = lineRows(GROWN);
-  eq([some.length, some.some((r) => r.id === "bayes"), all.length], [GROWN.length - 1, false, lineRows().length + 4], "four more courses come after the ones that are there, a course without a film only on the line");
-  eq(some.slice(0, ideaRows(COURSE_TOPICS, () => true).length).map((r) => r.id), ideaRows(COURSE_TOPICS, () => true).map((r) => r.id), "the order of the ideas holds when the Lab grows");
-  const wide = LISTS["404.html"](read("404.html"), GROWN);
-  ok(wide.includes("Discontinuities &amp; Synthetic") && wide.includes(`--pages:${all.length};`) && LISTS["articles/index.html"](read("articles/index.html"), GROWN, () => true).includes(`--ideas:${GROWN.length}"`), "a grown list writes its own count and sets its names as text");
+  const now = ideaRows(COURSE_TOPICS, () => true), some = ideaRows(LONGER, (id) => id !== "made-up-1"), all = lineRows(LONGER);
+  eq([some.length, some.some((r) => r.id === "made-up-1"), all.length], [COURSE_TOPICS.length + 1, false, lineRows().length + 2], "two more courses come after the ones that are there, the one without a film only on the line");
+  eq(some.slice(0, now.length).map((r) => r.id), now.map((r) => r.id), "the order of the ideas holds when the Lab grows");
+  const wide = LISTS["404.html"](read("404.html"), LONGER);
+  ok(wide.includes("Cut-offs &amp; Made-up") && wide.includes(`--pages:${all.length};`) && LISTS["articles/index.html"](read("articles/index.html"), LONGER, () => true).includes(`--ideas:${LONGER.length}"`), "a grown list writes its own count and sets its names as text");
   ok(!/\b(twelve|sixteen|\d+) (ideas|courses|lessons|pages)\b/i.test(read("articles/index.html") + read("404.html")), "no total is typed into the words");
+  const row = /^ *<li[^>]*><a href="\/lab\/ordinary-least-squares\/".*<\/li>\n/m.exec(read("404.html"))[0], n = lineRows().length, words = COURSE_TOPICS.find((t) => t.id === "ols").description;
   for (const [title, edits] of [
-    ["a course gone from the line", { "404.html": [["          <li style=\"--i:9\"><a href=\"/lab/difference-in-differences/\" data-also=\"did\"><span>Difference-in-Differences</span></a></li>\n", ""]] }],
-    ["a line that miscounts its pages", { "404.html": [["--pages:23;", "--pages:22;"]] }],
-    ["an idea in words of its own", { "articles/index.html": [["The line of best fit, how it's computed", "The line of best fit, how it is computed"]] }],
+    ["a course gone from the line", { "404.html": [[row, ""]] }],
+    ["a line that miscounts its pages", { "404.html": [[`--pages:${n};`, `--pages:${n - 1};`]] }],
+    ["an idea in words of its own", { "articles/index.html": [[words, words + " And more."]] }],
   ]) caught("lists: " + title, listFaults(edits));
 }
 
@@ -355,8 +358,9 @@ const roomRead = () => {
 };
 async function room(browser, { patch = null } = {}) {
   const fails = [];
-  for (const [url, size, courses] of [["/articles/", "d", 12], ["/articles/", [1440, 830], 12], ["/articles/", [1280, 720], 12], ["/articles/", [1920, 1080], 12], ["/articles/", "d", 16], ["/articles/", [1440, 800], 16], ["/articles/", "t", 16], ["/articles/", "w", 16], ["/nope", "d", 16], ["/nope", "m", 16], ["/nope", "s", 16], ["/nope", "w", 16]]) {
-    const { page, ctx } = await open(browser, url, { size, patch: courses === 16 ? grown(patch || {}) : patch, touch: size === "m" || size === "s" });
+  const now = COURSE_TOPICS.length, more = GROWN.length;
+  for (const [url, size, courses] of [["/articles/", "d", now], ["/articles/", [1440, 830], now], ["/articles/", [1280, 720], now], ["/articles/", [1920, 1080], now], ["/articles/", "d", more], ["/articles/", [1440, 800], more], ["/articles/", "t", more], ["/articles/", "w", more], ["/nope", "d", more], ["/nope", "m", more], ["/nope", "s", more], ["/nope", "w", more]]) {
+    const { page, ctx } = await open(browser, url, { size, patch: courses === GROWN.length ? grown(patch || {}) : patch, touch: size === "m" || size === "s" });
     await page.waitForTimeout(120);
     checks++;
     for (const f of await page.evaluate(roomRead)) fails.push(`${url} with ${courses} courses at ${size}: ${f}`);
@@ -374,7 +378,7 @@ async function outlierPage(browser, { patch = null, sizes = ["d", "m", "s", "w"]
     const got = await page.evaluate(() => {
       const b = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top, r.bottom, r.left, r.right]; }, near = document.querySelector(".ol-pages .is-near a"), r = near.getBoundingClientRect(), fall = document.querySelector(".ol-fall").getBoundingClientRect(), say = document.querySelector(".ol-say").getBoundingClientRect(), last = document.querySelector(".ol-say .btns").getBoundingClientRect();
       const dots = [...document.querySelectorAll(".ol-pages a")].map((a) => { const q = a.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }), lb = document.querySelector(".ol-you p").getBoundingClientRect(), slot = document.querySelector(".ol-line"), turn = getComputedStyle(slot).rotate;
-      return { lead: document.querySelector(".ol .lead").textContent, near: near.getAttribute("href"), foot: [fall.left, fall.bottom], top: fall.top, dot: [r.left + r.width / 2, r.top + r.height / 2], you: b(".ol-you b"), letters: [...document.querySelectorAll(".ol-fall i")].map((i) => [i.textContent, i.getBoundingClientRect().top + i.getBoundingClientRect().height / 2]), go: [...document.querySelectorAll(".ol .btns a")].map((a) => [a.getAttribute("href"), a.textContent]), dots, label: [lb.left, lb.right, lb.top, lb.bottom, document.querySelector(".ol-you p").textContent, [...document.querySelectorAll(".ol-you mark")].map((m) => m.textContent).join("")], textEnds: [say.right, last.bottom], turn, W: innerWidth };
+      return { lead: document.querySelector(".ol .lead").textContent, near: near.getAttribute("href"), foot: [fall.left, fall.bottom], top: fall.top, dot: [r.left + r.width / 2, r.top + r.height / 2], you: b(".ol-you b"), letters: [...document.querySelectorAll(".ol-fall i")].map((i) => [i.textContent, i.getBoundingClientRect().top + i.getBoundingClientRect().height / 2]), go: [...document.querySelectorAll(".ol .btns a")].map((a) => [a.getAttribute("href"), a.textContent]), dots, label: [lb.left, lb.right, lb.top, lb.bottom, document.querySelector(".ol-you p").textContent, [...document.querySelectorAll(".ol-you mark")].map((m) => m.textContent).join("")], textEnds: [say.right, last.bottom], turn, W: innerWidth, small: matchMedia("(pointer: coarse)").matches ? [...document.querySelectorAll(".ol-sky a, .ol-sky button")].filter((a) => getComputedStyle(a).pointerEvents !== "none").map((a) => a.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length : 0 };
     });
     const at = `${asked} at ${size}`, page0 = line[best.i];
     need(got.near === page0.href, `${at}: the beam stands on ${got.near}`);
@@ -385,6 +389,7 @@ async function outlierPage(browser, { patch = null, sizes = ["d", "m", "s", "w"]
     need(got.letters.every(([c]) => rest.includes(c)) && got.letters.length >= Math.min(rest.length, 4), `${at}: the letters on the beam are ${got.letters.map(([c]) => c).join("")}`);
     need(got.letters.every(([, y], i, all) => !i || y - all[i - 1][1] >= 18), `${at}: two letters on the beam touch`);
     need(got.label[0] >= -0.5 && got.label[1] <= got.W + 0.5 && got.label[4] === asked, `${at}: the address leaves the window`);
+    need(got.small === 0, `${at}: ${got.small} targets under a finger are smaller than 44 px`);
     need(best.wrong.length === 0 || got.label[5] === best.wrong.join(""), `${at}: the lit letters are ${got.label[5]}`);
     need(got.go[0][0] === page0.href && got.go[1][0] === "/" && got.go.every((g) => g[1].length > 6), `${at}: the ways on lead to ${got.go.map((g) => g[0])}`);
     need(got.label[2] > got.textEnds[1] - 1 || got.label[0] > got.textEnds[0] - 1 || got.W >= 1024, `${at}: the address runs through the words`);
@@ -404,7 +409,7 @@ async function outlierPage(browser, { patch = null, sizes = ["d", "m", "s", "w"]
   need(await page.waitForURL((u) => u.pathname === "/lab/panel-fixed-random-effects/", { timeout: 4000 }).then(() => true, () => false), "brought to the line, the point does not open its page");
   await ctx.close();
   const plain = await open(browser, "/nope", { patch, script: false });
-  need((await plain.page.locator(".ol-pages a").count()) === 23 && (await plain.page.locator(".ol .btns a").count()) === 2 && (await plain.page.locator(".ol .lead").textContent()).trim().length > 10, "without a script the page offers no way on");
+  need((await plain.page.locator(".ol-pages a").count()) === lineRows().length && (await plain.page.locator(".ol .btns a").count()) === 2 && (await plain.page.locator(".ol .lead").textContent()).trim().length > 10, "without a script the page offers no way on");
   if (nameOf(browser) !== "firefox") need(await plain.page.evaluate(() => { const [a, z] = [...document.querySelectorAll(".ol-pages li")].filter((x, i, all) => !i || i === all.length - 1).map((x) => x.getBoundingClientRect()); return Math.abs(Number.parseFloat(getComputedStyle(document.querySelector(".ol-line")).rotate) - Math.atan2(z.top - a.top, z.left - a.left) * 180 / Math.PI) < 0.3; }), "without a script the line does not run through its pages");
   await plain.ctx.close();
   return fails;
@@ -566,7 +571,7 @@ const WRONG = {
   bar: [["a page that begins a pixel further in", { [CSS]: [["@media (min-width: 768px) { :root { --gutter: 28px;", "@media (min-width: 768px) { :root { --gutter: 29px;"]] }], ["a letter inside its box", { [CSS]: [["  margin-left: calc(var(--eps-box) * -0.27);\n", ""]] }], ["the tile again", { [CSS]: [["  border-radius: 9px;\n  color: var(--label-1);", "  border-radius: 9px;\n  background: var(--surface-2);\n  color: var(--label-1);"]] }], ["a letter without light", { [CSS]: [["  background: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150%", "  background: var(--label-1);\n  --was: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150%"]] }]],
   layout: [["a tab bar trapped in the bar", { [CSS]: [["  height: calc(var(--bar-h) + var(--safe-t));\n  padding: var(--safe-t)", "  height: calc(var(--bar-h) + var(--safe-t));\n  transform: translateZ(0);\n  padding: var(--safe-t)"]] }], ["a point nobody sees", { [CSS]: [["  width: 5px;\n  height: 5px;\n  margin-left: -2.5px;", "  width: 2px;\n  height: 2px;\n  margin-left: -1px;"]] }], ["a foot behind the tab bar", { [CSS]: [["  body { padding-bottom: var(--foot-room); }\n", ""]] }], ["rooms too low for a finger", { [CSS]: [["gap: 5px; height: auto; min-height: 44px; padding: 0;", "gap: 1px; height: 20px; min-height: 0; padding: 0;"]] }]],
   room: [["rows that do not shrink", { [READ]: [["--row: clamp(28px, calc((100svh - 290px - 5.4vw) / var(--ideas)), 76px);", "--row: clamp(38px, 5.1svh, 64px);"]] }], ["pages at a fixed step", { [READ]: [["--dx: calc(54cqw / (var(--pages) - 1));", "--dx: 2.45cqw;"]] }]],
-  outlier: [["a beam beside its page", { [READ]: [[".ol-fall { position: absolute; left: var(--px);", ".ol-fall { position: absolute; left: calc(var(--px) + 6px);"]] }], ["a line that leans too much", { [READ]: [["--turn: atan2(calc(-1 * var(--dy)), var(--dx));", "--turn: atan2(calc(-1.2 * var(--dy)), var(--dx));"]] }], ["a line turned too far by the script", { "assets/js/outlier.js": [["Math.atan2(z.top - a.top, z.left - a.left)", "Math.atan2(1.2 * (z.top - a.top), z.left - a.left)"]] }], ["an address that runs out of the window", { "assets/js/outlier.js": [["if (over > 0) label.style.left", "if (over > 9999) label.style.left"]] }], ["a point that stays where it is let go", { "assets/js/outlier.js": [["    root.dataset.free = \"1\";\n    sky.style.setProperty(\"--pull\", 0);", "    root.dataset.free = \"1\";"]] }]],
+  outlier: [["a beam beside its page", { [READ]: [[".ol-fall { position: absolute; left: var(--px);", ".ol-fall { position: absolute; left: calc(var(--px) + 6px);"]] }], ["a line that leans too much", { [READ]: [["--turn: atan2(calc(-1 * var(--dy)), var(--dx));", "--turn: atan2(calc(-1.2 * var(--dy)), var(--dx));"]] }], ["pages too close for a finger", { [READ]: [["@media (pointer: coarse) { .ol-pages a { pointer-events: none; } ", "@media (pointer: coarse) { "]] }], ["a line turned too far by the script", { "assets/js/outlier.js": [["Math.atan2(z.top - a.top, z.left - a.left)", "Math.atan2(1.2 * (z.top - a.top), z.left - a.left)"]] }], ["an address that runs out of the window", { "assets/js/outlier.js": [["if (over > 0) label.style.left", "if (over > 9999) label.style.left"]] }], ["a point that stays where it is let go", { "assets/js/outlier.js": [["    root.dataset.free = \"1\";\n    pull(0);", "    root.dataset.free = \"1\";"]] }]],
   reading: [["a number typed into the text", { "articles/_template/index.html": [["Without it the slope is <output data-out=\"without\"></output>.", "Without it the slope is <output data-out=\"without\">0.6</output>."], ["src=\"/assets/js/read-figure.js", "src=\"/assets/js/none.js"]] }], ["text as wide as the window", { [READ]: [[".read { --text: 544px;", ".read { --text: 760px;"]] }], ["a beam that starts half read", { [READ]: [["@keyframes read-down { from { transform: scaleY(0); }", "@keyframes read-down { from { transform: scaleY(0.5); }"]] }], ["the furthest note lights", { "assets/js/read.js": [["if (d < least) { least = d; best = x; }", "if (d > 1) { best = notes[0]; }"]] }]],
   ideas: [["a title that leads elsewhere", { "articles/index.html": [['<a class="ideas__t" href="/lab/logit-probit/#play" data-play="logit">', '<a class="ideas__t" href="/lab/logit/#play" data-play="logit">']] }], ["every title crossed is chosen", { "assets/js/ideas.js": [["const STAY = 90;", "const STAY = 0;"]] }]],
   travel: [["no leave in the head", { "articles/index.html": [[S.MOVE, ""]] }], ["a point without a name", { [CSS]: [["  .pill__here { view-transition-name: site-here; }\n", ""]] }], ["a bar without a name", { [CSS]: [["  .topbar { view-transition-name: lx-bar; }\n", ""]] }]],

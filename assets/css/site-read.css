@@ -54,6 +54,7 @@
   .ol-fall i { font-size: 15px; }
 }
 @media (max-width: 767.98px) and (max-height: 700px) { .ol-say .hero-t { font-size: 40px; } }
+@media (pointer: coarse) { .ol-pages a { pointer-events: none; } .ol-pages .is-near a { left: -22px; width: 44px; pointer-events: auto; } }
 @media (prefers-reduced-motion: no-preference) {
   .ol-you b { view-transition-name: site-here; }
   .ol-line { animation: ol-line 1000ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
@@ -115,6 +116,7 @@
 @media (max-width: 767.98px) { .read__h { padding-top: calc(var(--bar-h) + var(--safe-t) + var(--s-24)); } .read__h .hero-t { font-size: clamp(40px, 12vw, 56px); } .eq { font-size: 20px; } }
 @media (min-width: 1100px) {
   .read { --text: 544px; --in: max(196px, (100vw - 544px - var(--gap) - var(--side)) / 2); }
+  .read + .site-footer { padding-left: max(196px, (100vw - 880px) / 2); }
   .read .prose { grid-template-columns: [full-start] var(--in) [text-start] var(--text) [text-end] var(--gap) [side-start] var(--side) [side-end] minmax(0, 1fr) [full-end]; }
   .read .prose > .side { grid-column: side; height: 0; margin-top: calc(var(--s-4) + 1em); padding: 0; border: 0; color: var(--label-3); transition: color 260ms linear; }
   .read .prose > .side:is(.is-lit, :target, :hover, :focus-within) { color: var(--label-1); }
@@ -131,7 +133,7 @@
   .read__toc a:is(:hover, [aria-current])::before { width: 14px; background: var(--white-hot); }
 }
 @keyframes read-down { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-@media (min-width: 2000px) { .read { --side: 320px; --gap: 96px; } }
+@media (min-width: 2000px) { .read { --side: 320px; --gap: 96px; } .read + .site-footer { padding-left: calc((100vw - 960px) / 2); } }
 @media print { .read__bar, .read__toc { display: none; } .read .prose { display: block; } .read .prose > .side { height: auto; margin: 8px 0; padding-left: 12px; border-left: 1px solid; } }
 [data-figure] { position: relative; }
 .lv-line { stroke: var(--white); stroke-width: 1.5; }

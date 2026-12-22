@@ -134,7 +134,6 @@
 }
 @media (max-width: 767.98px) {
   .flows-body[data-lux="1"] > .fx-door-f { bottom: calc(var(--tab-h) + var(--safe-b)); padding-bottom: 10px; }
-  .flows-body[data-lux="1"] .fx-doc { padding-bottom: calc(var(--tab-h) + var(--safe-b) + 32px); }
   .flows-body[data-lux="1"] .fx-doc[data-doc="about"] { padding-bottom: calc(var(--tab-h) + var(--safe-b) + 32px); }
 }
 
@@ -272,7 +271,7 @@
 .flows-body[data-lux="1"] .fx-doc[data-doc="card"] .fx-doc-lede { max-width: 34ch; font: var(--lx-f-body); text-wrap: pretty; }
 @media (min-width: 1000px) { .flows-body[data-lux="1"] .fx-doc[data-doc="card"] { right: clamp(80px, 13vw, 380px); left: auto; translate: 0 -50%; } }
 @media (max-width: 999.98px) and (max-aspect-ratio: 4 / 5) {
-  .flows-body[data-lux="1"] .fx-doc[data-doc="card"] { position: fixed; top: auto; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); left: 16px; right: 16px; width: auto; max-width: 420px; margin: 0 auto; padding: 20px; translate: none; }
+  .flows-body[data-lux="1"] .fx-doc[data-doc="card"] { position: fixed; top: auto; bottom: calc(72px + var(--tab-h) + env(safe-area-inset-bottom, 0px)); left: 16px; right: 16px; width: auto; max-width: 420px; margin: 0 auto; padding: 20px; translate: none; }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
