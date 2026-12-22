@@ -569,6 +569,21 @@
     &.flows-body[data-lux="1"] .sw-days > i { corner-shape: round; border-radius: 1px; }
     &.flows-body[data-lux="1"] .sw-days > i::before { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-lux="1"] .nb-tag { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .sc-box { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .sc-box kbd { corner-shape: round; border-radius: 3px; }
+    .sc-chip { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .sc .sc-act { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .sc-th::after { corner-shape: round; border-radius: 1.5px; }
+    .sc-plot canvas:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .sc-p .dt { corner-shape: round; border-radius: 50%; }
+    @media (max-width: 899.98px) {
+      .sc .sc-pill { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+      .sc-acts { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
+      .sc .sc-act { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    }
+    @media (pointer: coarse) {
+      .sc-th::after { corner-shape: round; border-radius: 3.5px; }
+    }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ls-bar { corner-shape: round; border-radius: 2px; }
     &.flows-body[data-lux="1"] tr[data-lead] .ls-pick b::after { corner-shape: round; border-radius: 50%; }
@@ -1290,7 +1305,7 @@
       &.flows-body[data-lux="1"] .ft-claim, &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card, &.flows-body[data-lux="1"] .mk-tabs, &.flows-body[data-lux="1"] .fd-tabs, &.flows-body[data-lux="1"] .mc-tabs, &.flows-body[data-lux="1"] .fl-tabs { --g2-k: initial; --g2-f: initial; }
     }
     @media (max-width: 899.98px) {
-      .sc .sc-pill, .sc-acts, .sc .sc-act, .sc-gr::before { --g2-k: initial; --g2-f: initial; }
+      .sc .sc-pill, .sc-acts, .sc .sc-act { --g2-k: initial; --g2-f: initial; }
     }
     @media (pointer: coarse) {
       .sc-th::after { --g2-k: initial; --g2-f: initial; }
