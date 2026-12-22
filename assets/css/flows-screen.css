@@ -136,7 +136,9 @@
 .sc-x span[data-end="r"] { transform: none; left: auto; right: -8px; }
 
 .sc-main { position: relative; }
-.sc-t { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; font: var(--t-data); outline: none; }
+.sc-t { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; font: var(--t-data); }
+.flows-body .sc-t:focus-visible { outline-offset: -2px; }
+.flows-body .sc-t[aria-activedescendant]:focus-visible { outline: none; }
 .sc-t thead { display: block; flex: none; overflow: hidden; box-shadow: inset 0 -1px 0 var(--sep-strong); }
 .sc-t tbody { display: block; position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
 .sc-t :is(tr, td, th) { vertical-align: top; }

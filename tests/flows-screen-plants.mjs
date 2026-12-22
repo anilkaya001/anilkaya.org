@@ -89,6 +89,7 @@ const PLANTS = [
   ["one screen takes every tap", "sheet", [["  .sc-hold { position: relative;", "  .sc-hold {"]], "phone"],
   ["the scatter's menus do not say which way they run", "sheet", [["  .sc-sl small { display: block;", "  .sc-sl small { display: none;"]], "phone"],
   ["focus cannot be seen", "sheet", [["\n.sc-top { display: grid;", "\n.flows-body .sc :focus-visible { outline: none; }\n.sc-top { display: grid;"]], "access", { pick: ["keys"] }],
+  ["the table's ring is cut by its panel", "sheet", [[".flows-body .sc-t:focus-visible { outline-offset: -2px; }\n", ""]], "access", { pick: ["keys"] }],
   ["forced colours lose the bars", "sheet", [["  .sc { --sc-all: GrayText; --sc-on: CanvasText; --sc-pick: Highlight;", "  .sc { --sc-all: Canvas; --sc-on: Canvas; --sc-pick: Canvas;"]], "access", { pick: ["forced"] }],
 ];
 

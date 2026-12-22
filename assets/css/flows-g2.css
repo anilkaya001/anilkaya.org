@@ -1253,6 +1253,7 @@
     @media (max-width: 767.98px) {
       .sc-acts.ui-tag { border-radius: min(26.9299px, 43.1569%) / min(20.7153px, 43.1569%); --g2-k: var(--g2-p4800); --g2-f: -2px; }
     }
+    &.flows-body .sc-t:focus-visible { --g2-o: -2px; }
     .sc-kb.ui-tag { border-radius: 13.465px / 10.3577px; --g2-k: initial; --g2-f: initial; }
     @media (max-width: 767.98px) {
       .sc-kb.ui-tag { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }

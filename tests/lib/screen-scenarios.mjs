@@ -897,6 +897,12 @@ async function access(browser, o, { axe, pick = null } = {}) {
     b.must(rings.length > 12, `the keyboard reaches the page's parts: ${rings.length}`);
     b.same(rings.filter((r) => !r[1]).map((r) => r[0]), [], "each control shows its focus");
     b.same(rings.filter((r) => !r[2]).map((r) => r[0]), [], "and has a name");
+    const ring = () => page.evaluate(() => { const c = getComputedStyle(document.getElementById("scT")), r = document.querySelector('#scRows tr[aria-selected="true"]'); return [c.outlineStyle, c.outlineOffset, Boolean(r) && getComputedStyle(r).boxShadow !== "none"]; });
+    await page.focus("#scT");
+    b.same(await ring(), ["solid", "-2px", false], "the table's ring stands inside its panel, where nothing cuts it");
+    await page.keyboard.press("ArrowDown");
+    await quiet(page);
+    b.same([(await ring())[0], (await ring())[2]], ["none", true], "and the row carries the focus once one is chosen");
     b.must(await page.evaluate(() => { const t = document.getElementById("scT"); return t.tagName === "TABLE" && t.getAttribute("role") === "grid" && t.querySelectorAll("thead th[scope=col]").length > 5; }), "the table is a table");
     await until(page, () => /names pass\./.test(document.getElementById("scStatus").textContent), null, "the count said aloud", b.bad);
     await finish(b, s);
