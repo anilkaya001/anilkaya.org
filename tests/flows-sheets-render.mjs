@@ -13,13 +13,15 @@ const WORLDS = { desk: ["/flows/desk/" + DESK_QUERY, deskWorld()], strategy: ["/
 const PROBE = () => {
   const names = window.__names || (window.__names = [...getComputedStyle(document.body)].filter((n) => !n.startsWith("--")));
   const out = [], where = [];
+  const sides = { "margin-inline-start": "margin-left", "margin-inline-end": "margin-right", "margin-block-start": "margin-top", "margin-block-end": "margin-bottom" };
+  const free = (e, n) => n.startsWith("margin-") && String(e.computedStyleMap().get(sides[n] || n)) === "auto";
   const label = (e) => { const p = []; for (let x = e; x && x !== document.documentElement && p.length < 4; x = x.parentElement) p.unshift(x.tagName.toLowerCase() + (x.id ? "#" + x.id : "") + (typeof x.className === "string" && x.className ? "." + x.className.trim().split(/\s+/).slice(0, 3).join(".") : "")); return p.join(" > "); };
   for (const e of [document.documentElement, ...document.querySelectorAll("body, body *")]) {
     if (e.closest("svg") && e.tagName !== "svg" && e.tagName !== "text") continue;
     for (const ps of [null, "::before", "::after", ...(e.tagName === "DIALOG" ? ["::backdrop"] : [])]) {
       const cs = getComputedStyle(e, ps);
       where.push([e, ps]);
-      out.push(ps && ps !== "::backdrop" && (cs.content === "none" || cs.content === "normal") ? "none" : names.map((n) => cs.getPropertyValue(n)).join("\u0001"));
+      out.push(ps && ps !== "::backdrop" && (cs.content === "none" || cs.content === "normal") ? "none" : names.map((n) => (!ps && free(e, n) ? "auto" : cs.getPropertyValue(n))).join("\u0001"));
     }
   }
   return { out, say: (i) => label(where[i][0]) + (where[i][1] || "") };
