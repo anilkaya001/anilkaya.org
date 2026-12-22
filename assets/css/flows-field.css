@@ -118,7 +118,7 @@
 .flows-body[data-lux="1"] .fld-bars .n { fill: var(--s-gray); }
 .flows-body[data-lux="1"] .fld-bars .z { stroke: var(--sep); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .flows-body[data-lux="1"] .fld-bars .off { opacity: 0.26; }
-.flows-body[data-lux="1"] .fld-bars .on { clip-path: inset(0 calc(100% - var(--at, 100%)) 0 0); }
+.flows-body[data-lux="1"] .fld-bars .on { clip-path: inset(0 calc(100% - var(--lit, 100%)) 0 0); }
 .flows-body[data-lux="1"] .fld-read { position: absolute; bottom: -3px; width: 1px; height: 3px; background: var(--label-4); }
 .flows-body[data-lux="1"] .fld-bell { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--label-4); }
 .flows-body[data-lux="1"] .fld-track::after { content: ""; position: absolute; top: 0; bottom: 14px; left: var(--at, 100%); width: 1px; margin-left: -0.5px; background: var(--white); pointer-events: none; }
@@ -191,9 +191,10 @@
   .flows-body[data-lux="1"] .fld-rest { display: inline; }
   .flows-body[data-lux="1"] .fld-said { grid-area: say; align-self: start; padding: 0 2px; font: 450 17px / 22px var(--font-text); letter-spacing: -0.015em; }
   .flows-body[data-lux="1"] .fld-said span { display: block; font: 400 13px / 18px var(--font-text); letter-spacing: 0; }
-  .flows-body[data-lux="1"] .fld-tools { grid-area: map; z-index: 3; align-self: start; justify-self: end; flex-direction: column; gap: 2px; }
+  .flows-body[data-lux="1"] .fld-tools { grid-area: map; z-index: 3; align-self: start; justify-self: end; flex-direction: column; gap: 8px; }
   .flows-body[data-lux="1"] .fld-tools > .ui-seg, .flows-body[data-lux="1"] .fld-find { display: none; }
   .flows-body[data-lux="1"] .fld-tools .fld-sm { display: inline-grid; width: 36px; height: 36px; margin: 0; }
+  .flows-body[data-lux="1"] .fld-tools .fld-sm::after { inset: -4px; }
   .flows-body[data-lux="1"] .fld-tools .fld-sm .ui-g { font-size: var(--lx-g); }
   .flows-body[data-lux="1"] .fld[data-find] .fld-tools { align-items: stretch; justify-self: stretch; }
   .flows-body[data-lux="1"] .fld[data-find] .fld-tools > .fld-sm { display: none; }
@@ -207,8 +208,8 @@
   .flows-body[data-lux="1"] .fld-key-e span:first-child { order: 1; }
   .flows-body[data-lux="1"] .fld-key-b { order: 2; height: 26px; margin: 0; }
   .flows-body[data-lux="1"] .fld-key-e span:last-child { order: 3; }
-  .flows-body[data-lux="1"] .fld-key .ui-more { order: 4; color: var(--label-2); }
-  .flows-body[data-lux="1"] .fld-key .lx-ib { order: 5; margin: 0; }
+  .flows-body[data-lux="1"] .fld-key .ui-more { order: 4; grid-column: 4; color: var(--label-2); }
+  .flows-body[data-lux="1"] .fld-key .lx-ib { order: 5; grid-column: 5; margin: 0; }
   .flows-body[data-lux="1"] .fld-th { opacity: 0.8; }
   .flows-body[data-lux="1"] .fld-th::after { inset: -16px -14px -14px; }
   .flows-body[data-lux="1"] .fld .fld-top { display: none; }
@@ -222,7 +223,7 @@
   .flows-body[data-lux="1"] .fld-zoom .lx-ib { width: 36px; height: 36px; }
   .flows-body[data-lux="1"] .fld-bars { inset: 0 0 14px; }
   .flows-body[data-lux="1"] .fld-chips:not([hidden]) { grid-area: chips; display: flex; gap: 6px; min-width: 0; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .flows-body[data-lux="1"] .fld:has(> .fld-time[hidden]) .fld-chips:not([hidden]) { grid-area: time; align-self: start; height: 36px; }
+  .flows-body[data-lux="1"] .fld:has(> .fld-time[hidden]) .fld-chips:not([hidden]) { grid-row: time / chips; flex-wrap: wrap; align-self: start; max-height: 114px; overflow: hidden; }
   .flows-body[data-lux="1"] .fld-chips::-webkit-scrollbar { display: none; }
   .flows-body[data-lux="1"] .fld-chip { position: relative; display: inline-flex; flex: none; align-items: center; gap: 7px; height: 34px; padding: 0 11px; border: 0; border-radius: var(--lx-r-ctl); background: var(--fill-4); color: var(--label-3); font: var(--lx-f-label); cursor: pointer; }
   .flows-body[data-lux="1"] .fld-chip::after { content: ""; position: absolute; inset: -5px 0; }

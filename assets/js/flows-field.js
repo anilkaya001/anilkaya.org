@@ -162,7 +162,7 @@
   function refit(ms) {
     if (!S.spot) return;
     S.turn++;
-    const side = S.small ? 6 : 14, to = M.fitView(S.spot, S.W, S.H, { l: side, r: side, t: S.small ? 8 : 12, b: S.small ? 8 : 12 }), from = S.fit, v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), hx = S.field.hub * S.spot.A * v.s, hy = S.field.hub * S.spot.B * v.s;
+    const side = S.small ? 6 : 14, to = M.fitView(S.spot, S.W, S.H, { l: side, r: side, t: S.small ? 8 : S.big ? 40 : S.H > 640 ? 22 : 12, b: S.small ? 8 : 12 }), from = S.fit, v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), hx = S.field.hub * S.spot.A * v.s, hy = S.field.hub * S.spot.B * v.s;
     S.rects = boxes();
     S.sectorAt = M.sectorSpots(S.field, S.spot, v, N.sectorSizes(S.inkX, S), [...S.rects, { x: v.toX(0) - hx, y: v.toY(0) - hy, w: hx * 2, h: hy * 2 }], S.small);
     if (!from || !(ms > 0) || from.W !== to.W || from.H !== to.H) { S.fit = to; S.v = M.viewOf(S.fit, S.cam); wake(); return; }
@@ -258,7 +258,7 @@
     return id === "flow" ? "No premium has been read." : "No figure for this name.";
   }
   const whenOf = (i) => { const R = readingOf("move"); return R.priced[i] === READ ? (R.rep ? F.tick(R.at) + " TRT" : S.m.fresh ? F.time(S.m.readAt) : nightly() + " close") : R.priced[i] === HELD ? nightly() + " close" : ""; };
-  const placeOf = (i) => (S.field.sec[i] >= 0 ? S.field.sectors[S.field.sec[i]] : "");
+  const placeOf = (i) => (S.field.sec[i] >= 0 ? M.sectorName(S.field.sectors[S.field.sec[i]]) : "");
   function say(i) {
     const f = S.field, lens = S.lensNow, x = readAs(i, lens), R = readingOf("move"), name = UI.asset ? UI.asset.name(f.t[i]) : null;
     return [f.t[i], name, real(R.px[i]) ? F.px(R.px[i], 2) : null, real(R.chg[i]) ? F.pct(R.chg[i], 2, true) : null, whenOf(i), real(x.v) ? lens.label + " " + lens.say(x.v) + " " + lens.unit + (x.old ? " at the close of " + nightly() : "") : "no " + lens.label.toLowerCase() + " figure", placeOf(i)].filter(Boolean).join(", ");
@@ -300,7 +300,7 @@
     if (crown && S.R && !$("fldTop").hidden) crown.paint(S.R, inside);
     if (i < 0) { hand.paint(null); return; }
     const R = readingOf("move"), near = ([j, r], way) => ({ i: j, t: f.t[j], r: r * way });
-    hand.paint({ t: f.t[i], lens: S.lens, unit: S.lensNow.label, at: (j) => ({ ...readAs(j, S.lensNow), lens: S.lensNow }), px: R.px[i], chg: R.chg[i], place: placeOf(i), stamp: whenOf(i), of: (lens) => readAs(i, lens), partners: f.partners[i].map((p) => near(p, 1)), against: f.against[i].map((p) => near(p, -1)), near: Q.company(f, S.spot, i) });
+    hand.paint({ t: f.t[i], lens: S.lens, unit: S.lensNow.label, at: (j) => ({ ...readAs(j, S.lensNow), lens: S.lensNow }), px: R.px[i], chg: R.chg[i], place: placeOf(i), stamp: whenOf(i), of: (lens) => readAs(i, lens), partners: f.partners[i].map((p) => near(p, 1)), against: f.against[i].map((p) => near(p, -1)), near: Q.company(f, S.spot, i), night: nightly() });
   }
 
   const sizeSaid = () => (byFlow() ? "Area is the session's option premium." : S.field.size && S.field.size.floor > 0 ? "Area is market value; the smallest light is " + F.money(S.field.size.floor, false, 0) + " or less." : "Area is market value.");

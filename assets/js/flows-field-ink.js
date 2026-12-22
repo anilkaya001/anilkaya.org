@@ -3,9 +3,7 @@
 
   const UI = window.FlowsUI, M = UI && UI.fieldModel;
   if (!UI || !M || UI.fieldInk) return;
-  const F = UI.F, { real, soft, clamp } = M, TAU = Math.PI * 2;
-  const SHORT = Object.freeze({ "Communication Services": "Communications", "Consumer Cyclical": "Cyclicals", "Consumer Defensive": "Defensives", "Basic Materials": "Materials", "Financial Services": "Financials", Healthcare: "Health care", "Real Estate": "Real estate" });
-  const sectorName = (name) => SHORT[name] || name;
+  const F = UI.F, { real, soft, clamp, sectorName } = M, TAU = Math.PI * 2;
 
   const widths = new Map();
   function width(c, font, text) {
@@ -143,5 +141,5 @@
     return placed.map(({ key, kind, i, k, text, x, y, w, h: hh }) => ({ key, kind, i: i === undefined ? -1 : i, k, text, x, y, w, h: hh }));
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { fieldInk: Object.freeze({ draw, sectorSizes, sectorName, levels, toneInk, SHORT, forget: () => widths.clear() }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { fieldInk: Object.freeze({ draw, sectorSizes, levels, toneInk, forget: () => widths.clear() }) }));
 })();

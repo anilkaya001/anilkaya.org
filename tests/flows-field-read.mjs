@@ -5,6 +5,7 @@ import { DAY, NIGHT, afterBell, fieldWorld, landed } from "./lib/field-world.mjs
 import { bootModules } from "./lib/ui-boot.mjs";
 import { applyTransforms } from "./truth/mutants.mjs";
 
+const CALLED = { "Communication Services": "Communications", "Consumer Cyclical": "Cyclicals", "Consumer Defensive": "Defensives", "Basic Materials": "Materials", "Financial Services": "Financials", Healthcare: "Health care", "Real Estate": "Real estate" };
 const FILES = ["flows-field-model.js", "flows-field-read.js", "flows-field-ink.js"], MINUS = "\u2212", KERNEL = bootModules(["flows-ui.js"]).window.FlowsUI;
 const SOURCE = Object.fromEntries(FILES.map((f) => [f, fs.readFileSync(new URL("../assets/js/" + f, import.meta.url), "utf8")]));
 const boot = (patches = {}) => { const window = { FlowsUI: KERNEL }; for (const f of FILES) new Function("window", patches[f] ? applyTransforms(SOURCE[f], patches[f], f) : SOURCE[f])(window); return window.FlowsUI; };
@@ -121,6 +122,13 @@ function inspect(UI) {
       const lens = M.lensOf(id), R = Q.reading(A.f, A.m, lens, A.s, null), [a, b] = Q.headline(R, filter, 21), rows = truth(WORLD, A.f, id, null), own = rows.filter((w) => !Number.isNaN(w.now) && test(w.now)).length, old = rows.filter((w) => Number.isNaN(w.now) && !Number.isNaN(w.old) && test(w.old)).length, read = rows.filter((w) => !Number.isNaN(w.now)).length;
       say(a.startsWith(own + " of " + read + " names") && a.includes(want) && (!R.today || !old || b === old + " more stood there on Dec 18."), "filters: " + id + " " + filter + " says what it holds, and what is older apart: " + a + " " + b + " | " + own + " " + old + " " + want);
     }
+    const seen = new Set();
+    for (let from = 30; from <= 96; from += 3) {
+      const [, b] = Q.headline(Q.reading(A.f, A.m, M.lensOf("vol"), A.s, null), [from / 100, 1], 21), rows = truth(WORLD, A.f, "vol", null), by = A.f.sectors.map((name, k) => [CALLED[name] || name, rows.filter((w, i) => A.f.sec[i] === k && w.now >= from - 1e-9).length]).sort((x, y) => y[1] - x[1]), all = by.reduce((a, q) => a + q[1], 0);
+      seen.add(by[0][0]);
+      say(b === (all > 1 && by[0][1] > by[1][1] ? by[0][0] + (by[0][0].endsWith("s") ? " hold" : " holds") + " the most, " + by[0][1] + "." : ""), "filters: from " + from + " up, the sector that holds the most is called by the word the map uses: " + b + " | " + by[0]);
+    }
+    say([...seen].some((name) => !A.f.sectors.includes(name)), "filters: the trial meets a sector whose word the map uses is its own: " + [...seen]);
   });
 
   attempt("stamps", () => {
@@ -200,6 +208,7 @@ const wrong = [
   ["the market counted from the first read", { [MODEL]: [["from = own ? lastClose(own.px, own.chg) : NaN", "from = own && s ? s.base[t] : NaN"]] }, /rounding/],
   ["live said of a read of any age", { [READ]: [['return state === "live" ? {', "return state ? {"]] }, /past its time/],
   ["a percentile that counts the name itself", { [MODEL]: [["if (s[mid] < v) lo = mid + 1;", "if (s[mid] <= v) lo = mid + 1;"]] }, /strictly above/],
+  ["a sector called by two names", { [READ]: [["M.sectorName(per[0].name) + (", "per[0].name + ("]] }, /the word the map uses/],
   ["a filter's clamped end printed as a bound", { [READ]: [["low = filter[0] <= 0.0005", "low = false"]] }, /says what it holds/],
   ["older names counted in a filter", { [READ]: [["if (R.state[i] === READ && inside(lens, filter, values[i])) {", "if (inside(lens, filter, R.state[i] === READ ? values[i] : R.past[i])) {"]] }, /says what it holds/],
   ["the kept windows called the session's", { [READ]: [['(seen !== null ? " largest of " + F.int(seen) + (brief ? " windows" : " flagged windows") : cut ? " largest flagged windows" : " flagged windows")', '" flagged windows"']] }, /largest of those seen/],

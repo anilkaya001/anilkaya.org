@@ -54,7 +54,7 @@
         if (R.state[i] === READ && inside(lens, filter, values[i])) { own++; if (per[field.sec[i]]) per[field.sec[i]].n++; } else if (R.state[i] === HELD && inside(lens, filter, R.past[i])) old++;
       }
       per.sort((a, b) => b.n - a.n);
-      return [by + F.int(own) + " of " + F.int(c.read) + who + (own === 1 ? " sits " : " sit ") + bounds(lens, filter) + ".", R.today && old ? F.int(old) + " more stood there on " + night + "." : own > 1 && per[0].n > per[1].n ? per[0].name + " holds the most, " + F.int(per[0].n) + "." : ""];
+      return [by + F.int(own) + " of " + F.int(c.read) + who + (own === 1 ? " sits " : " sit ") + bounds(lens, filter) + ".", R.today && old ? F.int(old) + " more stood there on " + night + "." : own > 1 && per[0].n > per[1].n ? M.sectorName(per[0].name) + (M.sectorName(per[0].name).endsWith("s") ? " hold the most, " : " holds the most, ") + F.int(per[0].n) + "." : ""];
     }
     if (!c.read) return [R.rep ? "No price had been read by " + F.tick(R.minute) + "." : "No " + lens.label.toLowerCase() + " figure is stored yet.", ""];
     const top = standing(R, 1)[0], some = top ? part(top) : "", with_ = some ? ", " + some : "", lead = top ? pack(R, top) : "";

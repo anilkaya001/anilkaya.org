@@ -513,11 +513,14 @@
     return out.sort((a, b) => a.rank - b.rank || field.r[b.i] - field.r[a.i] || a.i - b.i).slice(0, limit).map((x) => x.i);
   }
 
+  const SHORT = Object.freeze({ "Communication Services": "Communications", "Consumer Cyclical": "Cyclicals", "Consumer Defensive": "Defensives", "Basic Materials": "Materials", "Financial Services": "Financials", Healthcare: "Health care", "Real Estate": "Real estate" });
+  const sectorName = (name) => SHORT[name] || name;
+
   window.FlowsUI = Object.freeze(Object.assign({}, UI, {
     fieldModel: Object.freeze({
       LENSES, LEAN, FLARE_MIN, EMBER_MIN, ZOOM_MAX, ZOOM_MIN, HUB_NAMES, HUB_FUNDS, lensOf, signedKind, swift, rising, strengthOf, heatOf, decode, unpackInts, unpackPairs, columns, liveRows, measures,
       ranked, middle, windowsOf, withSent, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, nearestTo, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, frameOf, standouts, within,
-      readHash, writeHash, find, clamp, mix, soft, real,
+      readHash, writeHash, find, sectorName, clamp, mix, soft, real,
     }),
   }));
 })();

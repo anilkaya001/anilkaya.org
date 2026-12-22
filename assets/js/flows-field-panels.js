@@ -171,7 +171,7 @@
         put(m.px, real(o.px) ? F.px(o.px, 2) : DASH);
         put(m.day, moved || DASH, real(o.chg) ? (o.chg > 0 ? "up" : o.chg < 0 ? "down" : "flat") : "flat");
         m.when.textContent = o.stamp;
-        m.near.textContent = o.near;
+        m.near.textContent = o.near + ([...o.partners, ...o.against].some((p) => o.at(p.i).old) ? " Figures in grey are of " + o.night + "." : "");
         if (m.kin) m.kin(o);
         for (const x of m.measures) {
           const { v, old, rank, note } = o.of(x.lens), has = real(v), said = has ? x.lens.say(v) : DASH;
@@ -220,6 +220,7 @@
         if (!session) return;
         const m = o.minute === null ? session.end : o.minute, span = session.stop - session.open;
         track.style.setProperty("--at", F.pct((m - session.open) / span, 3));
+        track.style.setProperty("--lit", F.pct(m >= session.end ? 1 : (m - session.open) / span, 3));
         input.value = String(Math.round(m - session.open));
         clock.textContent = F.tick(m) + " TRT";
         now.hidden = o.minute === null;
@@ -257,7 +258,7 @@
         o = next;
         if (!made) made = T.table(body, { label: "Every name on the field", key: (r) => r.t, scroll: true, sorts: true, cols, said: (r) => r.t + ", " + (nameOf(r.t) || r.place), pick: (r) => { on.pick(r.i); return true; }, on: (r) => r.i === o.sel, mark: (el, r) => attr(el, "data-old", o.of(o.lens.id).state[r.i] === Q.READ ? null : "1") });
         const lens = o.lens, R = o.of(lens.id), rows = [], key = lens.id + (o.filter ? o.filter.join() : "");
-        for (let i = 0; i < o.field.n; i++) if (o.inside(i)) rows.push({ i, t: o.field.t[i], place: o.field.sec[i] >= 0 ? UI.fieldInk.sectorName(o.field.sectors[o.field.sec[i]]) : "" });
+        for (let i = 0; i < o.field.n; i++) if (o.inside(i)) rows.push({ i, t: o.field.t[i], place: o.field.sec[i] >= 0 ? M.sectorName(o.field.sectors[o.field.sec[i]]) : "" });
         const v = (r) => (R.state[r.i] === Q.READ ? R.values[r.i] : NaN), way = M.rising(lens) ? 1 : -1;
         rows.sort((a, b) => { const x = v(a), y = v(b), p = real(x), q = real(y); return p && q ? (y - x) * way || o.cap[b.i] - o.cap[a.i] || a.i - b.i : p === q ? (o.cap[b.i] || 0) - (o.cap[a.i] || 0) || a.i - b.i : p ? -1 : 1; });
         none.hidden = rows.length > 0;
