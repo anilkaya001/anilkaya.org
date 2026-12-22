@@ -292,7 +292,7 @@ const CHECKS = {
     const stops = await page.evaluate(() => [...document.querySelectorAll(".sky-s-i")].filter((b) => b.tabIndex === 0).map((b) => b.dataset.skill));
     checks++;
     if (stops.length !== 1 || own(stops[0]).join() !== "mle,4") out.push(`one stop for all the stars, on the next one: ${stops}`);
-    await page.locator(".sky-s-i[tabindex='0']").focus();
+    await page.locator(".sky-s-i[tabindex='0']").first().focus();
     const spoken = await page.evaluate(() => document.activeElement.getAttribute("aria-label"));
     const mle = starsOf("mle").length, line = starsOf("ols").length, way = lessonsOf(LESSONS.mle[23].skillIds[0]);
     if (spoken !== `Likelihood identification. Likelihood, 4 of ${mle}. ${way.filter((l) => l.index < 23).length} of ${way.length} lessons`) out.push(`a star says its name, its place and its state: ${spoken}`);
@@ -573,7 +573,8 @@ for (const [title, check, patch, options] of WRONG) {
   if (!wanted(check) && !wanted("planted")) continue;
   if (only.length && !only.includes("planted")) continue;
   planted++;
-  const faults = await CHECKS[check]({ patch, ...(options || {}) });
+  const faults = await CHECKS[check]({ patch, ...(options || {}) }).catch((error) => { if (error.code === "ERR_ASSERTION") throw error; return [`the check could not go on: ${error.message.split("\n")[0]}`]; });
+  await Promise.all(browser.contexts().map((c) => c.close()));
   if (!faults.length) missed.push(`${title} (${check})`);
   else console.log(`  caught ${title}: ${faults[0].slice(0, 150)}`);
 }

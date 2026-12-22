@@ -813,11 +813,11 @@
       ends = [];
       for (const { other, line } of leaving) {
         const name = book[byId[other].courseId].name, w = wide(name), h = Math.ceil(em * 1.4);
-        const r = [1, 0.85, 1.15, 1.3].map((far) => {
+        const r = [1, 0.85, 1.15, 1.3].flatMap((far) => {
           let i = 1;
           while (i < line.length - 1 && Math.hypot(line[i][0] - line[0][0], line[i][1] - line[0][1]) < STUB * big * far + h / 2) i++;
-          const [x, y] = line[i], spot = { x: x - w / 2, y: y - h / 2, w, h };
-          return { ...spot, on: over(spot), cut: spot.x < 6 || spot.x + w > W - 6 || spot.y < 60 || spot.y + h > f.y + f.h || (kind !== "tall" && spot.x < f.x - 30) || hits(spot) };
+          const [x, y] = line[i];
+          return [0.5, 1, 0].map((k) => { const spot = { x: x - w * k, y: y - h / 2, w, h }; return { ...spot, on: over(spot) + (k === 0.5 ? 0 : 0.5), cut: spot.x < 6 || spot.x + w > W - 6 || spot.y < 60 || spot.y + h > f.y + f.h || (kind !== "tall" && spot.x < f.x - 30) || hits(spot) }; });
         }).filter((spot) => !spot.cut && spot.on < 5).sort((a, b) => a.on - b.on)[0];
         if (!r) continue;
         taken.push({ x: r.x - 5, y: r.y - 3, w: w + 10, h: h + 6 });
