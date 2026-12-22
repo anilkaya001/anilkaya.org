@@ -201,8 +201,12 @@
   .vw .vw-other { height: auto; min-height: 52px; padding-block: 8px; }
   .vw-other :is(b, small) { white-space: normal; }
 }
+@media (max-width: 379.98px) {
+  .vw .vw-find input { width: 74px; }
+}
 @media (max-width: 359.98px) {
   .vw .vw-title h1 > span { display: none; }
+  .vw #vwShare { display: none; }
   .vw .vw-other { grid-template-columns: minmax(0, 1fr) auto; }
   .vw .vw-other > .vw-mini { display: none; }
 }

@@ -452,6 +452,7 @@ if (runs("fit")) {
     if (w === 2560) ok(await m.page.locator("#vwTable").isVisible() && await m.page.locator("#vwRows tbody tr").count() >= 10, "2560x1440: the table stands beside every view");
     await m.ctx.close();
   }
+  const oneRow = (page) => page.evaluate(() => { const t = document.querySelector(".vw-title"), px = document.getElementById("vwPx"), was = px.innerHTML; px.replaceChildren(Object.assign(document.createElement("strong"), { textContent: "289.88" }), Object.assign(document.createElement("span"), { textContent: "Dec 21, 23:16 TRT" })); const tops = [...t.children].filter((e) => e.getClientRects().length && e.tagName !== "H1").map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className, r.top + r.height / 2]; }); px.innerHTML = was; const mid = tops[0][1]; return tops.filter(([, y]) => Math.abs(y - mid) > 12).map(([id]) => `${id} falls to a row of its own`); });
   for (const [w, h] of sizes([[390, 844], [360, 640], [320, 568]])) {
     const m = await W.open({ width: w, height: h, touch: true, dpr: 2 });
     clean([...await fits(m.page, `${w}x${h}`, { scrolls: true }), ...await clear(m.page, `${w}x${h}`)], `PHONE ${w}x${h}: no sideways scroll, nothing clipped or cut short`);
@@ -460,6 +461,7 @@ if (runs("fit")) {
     const d = await texts(m.page), t = truth(DAYS.month), c = t.cards[0], fit = worth(t.law, t.view, c.legs).fit;
     ok(d.trade && d.trade[0] === c.name && d.trade[1].startsWith("costs " + money(crossed(c.legs) * 100, false) + ", fit ") && near(Number(/fit (\d+)%$/.exec(d.trade[1])[1]), fit * 100, 0.55), `PHONE ${w}x${h}: the first screen names the trade: ${d.trade}`);
     clean(await numbers(m.page, t, "site", `${w}x${h}`, { slim: true }), `PHONE ${w}x${h}: and every figure is the one a desk prints`);
+    clean(await oneRow(m.page), `PHONE ${w}x${h}: the name, its price with a live time and the info stand in one row`);
     clean(await longest(m.page), `PHONE ${w}x${h}: the longest runner-up is read whole`);
     clean(await lean(w, h, { touch: true, dpr: 2 }), `PHONE ${w}x${h}: a name with few quoted strikes stands as whole, its longer legend in one piece`);
     for (const id of ["quiet", "wild", "lower"]) { await press(m.page, id); clean([...await longest(m.page), ...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await clear(m.page, `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
@@ -528,6 +530,7 @@ if (runs("fit")) {
     ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],
     ["the card is cut at 1024 by 768", swap(CSS, [[".vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }", ".vw-stake { flex: none; display: flex; flex-direction: column; min-height: 420px; }"]]), stand({}, "quiet"), small],
     ["a long runner-up is cut on a phone", swap(CSS, [["  .vw-other :is(b, small) { white-space: normal; }\n", ""]]), (m) => longest(m.page), { ...phone, width: 360, height: 640 }],
+    ["the way to copy the link falls to a second row on the smallest phone", swap(CSS, [["  .vw #vwShare { display: none; }\n", ""]]), (m) => oneRow(m.page), { ...phone, width: 320, height: 568 }],
     ["a phone is told to scroll", swap(VIEWJS, [["matchMedia(\"(pointer: coarse)\").matches ? \"Pinch to widen both ends.\" : \"Scroll or pinch to widen both ends.\"", "\"Scroll or pinch to widen both ends.\""]]), async (m) => { await press(m.page, "market"); return (await texts(m.page)).guide.filter((x) => /scroll/i.test(x)); }, phone],
     ["a phone does not name the trade first", swap(CSS, [[".vw-trade:not([hidden]) { display: flex;", ".vw-trade:not([hidden]) { display: none;"]]), async (m) => ((await texts(m.page)).trade ? [] : ["no trade is named"]), phone],
     ["a changed size leaves the picture empty until the next frame", swap(VIEWJS, [["goals(); paintCard(); ease(0); paint(); last = 0; wake();", "goals(); paintCard(); last = 0; wake();"]]), (m) => resized(m.page)],
