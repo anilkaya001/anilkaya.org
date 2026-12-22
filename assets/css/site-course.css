@@ -251,6 +251,7 @@
 .challenge-answer .cell__hl { margin-top: var(--s-8); padding-inline: 60px 0; }
 .cell__stream { display: block; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
 .cell__stream.is-table { white-space: pre; overflow-wrap: normal; }
+@supports (text-indent: 2ch hanging each-line) { .cell__stream:not(.is-table) { text-indent: 2ch hanging each-line; } }
 .cell__stream:empty { display: none; }
 .sig { color: var(--white-hot); font-weight: 600; }
 .insig { color: var(--label-3); }
