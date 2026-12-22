@@ -4595,9 +4595,9 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   ok(compute && compute.status === "ok" && compute.jobs === COMPUTE_JOBS.length && compute.over === 0 && compute.failed === 0,
      "the compute stage runs after card-x and records its jobs, none over budget and none failed");
   ok(compute.names > 0 && compute.names <= cardCount, "and with the Oracle registered it computes the carded names the run built");
-  ok(cardCount > 0 && /compute: \d+ of \d+ deep name\(s\), 1 job\(s\)/.test(log), "its log line counts the carded names it was offered");
+  ok(cardCount > 0 && new RegExp(`compute: \\d+ of \\d+ deep name\\(s\\), ${COMPUTE_JOBS.length} job\\(s\\)`).test(log), "its log line counts the carded names it was offered and the jobs it ran for each");
   ok(meta.stages.every((r) => Number.isInteger(r.cpu) && r.cpu >= 0), "every stage record carries whole-number CPU milliseconds");
-  ok(JSON.stringify(meta.stages).length < 4500, `and the records add under 4.5 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage with its four counts, the pre-close stage with its two and the rotation-flow stage being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
+  ok(JSON.stringify(meta.stages).length < 4500, `and the records add under 4.5 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage with its six counts, the pre-close stage with its two and the rotation-flow stage being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
   const early = meta.stages.find((r) => r.id === "preclose");
   ok(early && early.status === "ok" && early.keys === 0 && early.calls === 0 && Number.isInteger(early.held) && Number.isInteger(early.used) && early.used > 0 && early.used <= early.held,
      "the pre-close stage runs before the cards, reads the feed for nothing, publishes no key and records the snapshots it held and used");
@@ -4618,6 +4618,8 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   const related = meta.stages.find((r) => r.id === "relations");
   ok(related && related.status === "ok" && Number.isInteger(related.names) && Number.isInteger(related.groups) && Number.isInteger(related.read) && Number.isInteger(related.left) && related.keys === 1,
      "the relations stage runs after card-x, publishes its one key and records the names it related, its groups, the bars it read and the names left without bars");
+  ok(related.split > 0 && related.split <= related.names && related.days > 0 && related.days <= related.names,
+     "with the names whose day is split and those whose year could be read for days like this, all six counts inside the record's own limit (" + [related.split, related.days].join(", ") + ")");
   same(meta.health, { failures: 0, warnings: 0, first: [] }, "meta carries the gate's verdict: a clean dry run has none");
   const wrote = [...log.matchAll(/^ {2}\[dry-run\] (\S+): .*, \d+ bytes$/gm)].map((m) => m[1]);
   ok(wrote.length > 400, `the dry run printed ${wrote.length} writes`);
@@ -5408,7 +5410,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
   const idle = await computeNames({ names, jobs: [], cpu, turn: noTurn });
   same([idle.names, idle.jobs, idle.stopped, idle.over, idle.failed], [0, 0, null, [], []], "compute: no job registered spends no name");
-  same(COMPUTE_JOBS.map((j) => j.id), ["oracle"], "compute: the nightly registers the Oracle job and no other");
+  same(COMPUTE_JOBS.map((j) => j.id), ["oracle", "days"], "compute: the nightly registers the Oracle job and the year against today, and no other");
   ok(Object.isFrozen(COMPUTE_JOBS), "compute: the registry is frozen");
 
   used = 0;

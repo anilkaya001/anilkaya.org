@@ -1,8 +1,9 @@
+import { DAYS_JOB } from "../../flows-legs/days.mjs";
 import { ORACLE_JOB } from "../../flows-legs/oracle.mjs";
 
 export const COMPUTE_NAME_CPU_MS = 1000;
 
-export const COMPUTE_JOBS = Object.freeze([ORACLE_JOB]);
+export const COMPUTE_JOBS = Object.freeze([ORACLE_JOB, DAYS_JOB]);
 
 export function processCpuMs() {
   const used = process.cpuUsage();

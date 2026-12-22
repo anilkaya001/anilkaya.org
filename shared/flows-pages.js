@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "545";
+export const ASSET_VERSION = "546";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -1260,6 +1260,7 @@ export function movesPage({ username = "" } = {}) {
     styles: ["/assets/css/flows-moves.css"],
     scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-lux-moves.js", "/assets/js/flows-moves.js"],
     body: `
+  <i hidden data-defer="own" data-src="${v("/assets/js/flows-moves-own.js")}"></i>
   <p class="visually-hidden" id="mvStatus" role="status">Loading the universe\u2026</p>
   <div class="mv" id="mv" data-view="field">
     <div class="mv-title" data-fx-hero>
@@ -1577,6 +1578,9 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <i hidden data-defer="volread" data-src="${v("/assets/js/flows-ticker-vol.js")}"></i>
   <i hidden data-defer="movelab" data-src="${v("/assets/js/flows-ticker-movelab.js")}" id="ftMoveLab"></i>
   <i hidden data-defer="network" data-src="${v("/assets/js/flows-ticker-network.js")}" data-css="${v("/assets/css/flows-ticker-network.css")}" id="ftNetwork"></i>
+  <i hidden data-defer="why" data-src="${v("/assets/js/flows-ticker-why.js")}" data-css="${v("/assets/css/flows-ticker-why.css")}"></i>
+  <i hidden data-defer="days" data-src="${v("/assets/js/flows-quant-analogue.bundle.js")}"></i>
+  <i hidden data-defer="days" data-src="${v("/assets/js/flows-ticker-days.js")}" data-css="${v("/assets/css/flows-ticker-days.css")}" id="ftDays"></i>
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>
   <i hidden data-defer="live" data-src="${v("/assets/js/flows-ticker-live.js")}" id="ftLive"></i>${bars ? `
   <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars-ind.js")}" data-css="${v("/assets/css/flows-bars.css")}"></i>
@@ -1831,6 +1835,7 @@ export function railShell(html, cookie) {
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
+const DESIGN_MOVE = "<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>\n";
 const DESIGN_WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n`;
 const LUX_CSS = Object.freeze({
@@ -1882,12 +1887,23 @@ export function designOpen(html) {
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
+  const marked = html.replace("</head>", () => DESIGN_MOVE + (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
     .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"');
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
   const open = designOpen(html), door = open || html.includes('class="fx-door"');
   const lit = marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (open ? "\n" + doorCanvas : "")).replace("</body>", () => (open ? DOOR_FOOT + "\n" : "") + DESIGN_BOOT);
   return door ? lit.replace("</head>", () => DOOR_SHEET).replace("</body>", () => DOOR_BOOT) : lit;
+}
+
+const SHEET_LINK = /<link rel="stylesheet" href="\/assets\/css\/[\w.-]+\.css\?v=\d+">\n?/g;
+
+export function sheetShell(html, on) {
+  if (on !== true || typeof html !== "string" || !html.includes(' data-lux="1"')) return html;
+  const page = designPageOf(html);
+  if (!DESIGN_PAGES.includes(page)) return html;
+  const held = new Set();
+  const one = html.replace(SHEET_LINK, (m) => { held.add(/href="([^"]+)"/.exec(m)[1]); return held.size > 1 ? "" : `<link rel="stylesheet" href="${v(`/assets/css/pages/${page}.css`)}">\n`; });
+  return one.replace(/ data-css="([^"]*)"/g, (m, list) => { const rest = list.split(" ").filter((x) => !held.has(x)); return rest.length ? ` data-css="${rest.join(" ")}"` : ""; });
 }
 
 const SNOW_GLYPH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75 2.4 11.25M8 3.9 6.5 2.6M8 3.9l1.5-1.3M8 12.1l-1.5 1.3M8 12.1l1.5 1.3"/></svg>';

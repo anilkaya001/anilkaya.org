@@ -195,8 +195,8 @@ const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow"
   const body = block.slice(0, block.indexOf("};"));
   const map = new Map([...body.matchAll(/([A-Za-z_][A-Za-z0-9_]*): "([a-zA-Z-]+)"/g)].map((m) => [m[1], m[2]]));
   const built = new Set([...TICKER_SRC.matchAll(/mod\(\{ id: "(m-[a-z]+)"/g)].map((m) => m[1]).filter((id) => id !== "m-ideas"));
-  eq([...built].sort().join(" "), [...MODULES, "m-screen", "m-private", "m-fin"].sort().join(" "),
-     "the page builds exactly the thirteen dossier modules this contract sweeps, plus the private-markets lens and the Financials module, each of which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
+  eq([...built].sort().join(" "), [...MODULES, "m-screen", "m-private", "m-fin", "m-days"].sort().join(" "),
+     "the page builds exactly the thirteen dossier modules this contract sweeps, plus the private-markets lens, the Financials module and Days like this, each of which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
   for (const p of TICKER_PANELS) {
     ok(map.has(p.key), `registry panel "${p.key}" is placed in a module by the page's panel map — a panel no module reads is a feed call nobody sees`);
     ok(built.has(map.get(p.key)) || map.get(p.key) === "ftHero", `and "${p.key}" is placed in ${map.get(p.key)}, a module the page actually builds`);
@@ -365,7 +365,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1071, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3)`);
+    ok(words < 1077, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3), and 1,076 once Days like this put its three-word name in the dock and in the section index (6)`);
     await page.close();
   }
 

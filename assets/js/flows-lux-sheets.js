@@ -203,7 +203,7 @@
   }
 
   function frame(m, o) {
-    const was = m.querySelector(".ls-h .ui-info") || m.querySelector(".ui-mod-h .ui-info"), say = h("p", { class: "ls-say" }, o.say || "");
+    const was = m.querySelector(".ls-h .ui-info") || m.querySelector(".ui-mod-h .ui-info"), forms = (t) => (Array.isArray(t) ? t : shorter(t)), say = h("p", { class: "ls-say" }, forms(o.say || "")[0]);
     const body = h("div", { class: "ls-b", "data-sheet": m.id.slice(2) }, o.body);
     m.classList.add("ls");
     m.replaceChildren(h("header", { class: "ls-h" }, h("h2", { class: "ui-mod-t ls-t", id: m.id + "-t" }, o.title), say, h("span", { class: "ls-tools", "data-wide": o.tools ? "1" : null }, o.tools || null, was)), body);
@@ -211,11 +211,12 @@
     if (on) requestAnimationFrame(() => { seg.scrollLeft = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2; });
     let said = o.say || "";
     const fit = () => {
-      for (const t of phone.matches ? [said] : shorter(said)) { put(say, t); if (phone.matches || say.scrollWidth <= say.clientWidth) break; }
-      if (say.textContent === said) say.removeAttribute("title"); else say.title = said;
+      const all = forms(said);
+      for (const t of phone.matches ? all.slice(0, 1) : all) { put(say, t); if (phone.matches || say.scrollWidth <= say.clientWidth) break; }
+      if (say.textContent === all[0]) say.removeAttribute("title"); else say.title = all[0];
     };
     new ResizeObserver(fit).observe(say);
-    return { body, info: (b) => m.querySelector(".ls-tools").append(b), say: (t) => { said = t || o.say || ""; say.toggleAttribute("data-on", !!t); fit(); } };
+    return { body, info: (b) => m.querySelector(".ls-tools").append(b), say: (t) => { said = t || o.say || ""; say.toggleAttribute("data-on", !!t); fit(); }, rest: (t) => { o.say = said = t; say.removeAttribute("data-on"); fit(); } };
   }
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const dayName = (iso) => { const t = Date.parse(iso + "T00:00:00Z"); return Number.isFinite(t) ? DAYS[new Date(t).getUTCDay()] : "The session"; };
@@ -640,7 +641,7 @@
         h("div", null, h("span", null, rp.state === "reacted" ? "Reported" : "Next report"), h("b", { "data-tone": rp.date || rp.state === "reacted" ? "amber" : null }, rp.state === "reacted" ? (rp.age === 0 ? "today" : "1 day ago") : rp.date ? F.day(rp.date) : DASH), h("i", null, rp.state === "reacted" ? "" : rp.date ? [num(rp.sessions) === null ? null : rp.sessions + " sessions", rp.confirmed === null || rp.confirmed === undefined ? null : rp.confirmed ? "confirmed" : "estimated"].filter(Boolean).join(", ") : "none on record")));
       const cells = M.ladder.map((q) => { const c = q.count, how = c.how || "", one = /1 in (\d+) sessions/.exec(how), iv = /interval 1 in (\d+) to 1 in (\d+)/.exec(how), law = 252 * beyond(q.k); return h("tr", null, h("th", { scope: "row" }, h("b", null, q.k + "\u00d7"), h("i", null, "\u00b1" + F.pct(q.move, 1))), h("td", { "data-tone": "up" }, price(q.up)), h("td", { "data-tone": "down" }, price(q.down)), h("td", null, c.hits === undefined ? DASH : String(c.hits)), h("td", { class: "ls-dim" }, law >= 1 ? F.int(law) : law >= 0.1 ? F.px(law, 1) : "<0.1"), h("td", null, c.hits === undefined ? DASH : /rarer/.test(how) ? "under 1 in 250" : one ? "1 in " + one[1] : DASH, iv ? h("i", null, iv[1] + "\u2013" + iv[2]) : null)); });
       tab.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "How far, how often"), h("span", null, "days of the last 252")),
-        cells.length ? h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, [["Size"], ["Rise to"], ["Fall to"], ["Days"], ["Normal", "Days a normal law with the same typical day would give"], ["One in", "With its 95% interval"]].map(([t, d]) => h("th", { scope: "col", title: d || null }, t)))), h("tbody", null, cells)) : h("p", { class: "ls-none" }, M.why, lost ? h("button", { type: "button", class: "ui-btn", onclick: () => load() }, "Retry") : null));
+        cells.length ? h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, [["Size"], ["Rise to"], ["Fall to"], ["Days"], ["Normal", "Days a normal law with the same typical day would give"], ["One in", "With its 95% interval"]].map(([t, d]) => h("th", { scope: "col", title: d || null }, t)))), h("tbody", null, cells)) : h("p", { class: "ls-none" }, M.why, lost ? h("button", { type: "button", class: "ui-more", onclick: () => load() }, "Retry") : null));
       if (span && far.length > 60) {
         const at = far.filter((v) => v <= pm.impliedMove).length / far.length, plot = h("span", { class: "lx-plot ls-share", "aria-hidden": "true" });
         L.rule(plot, { lo: 0, hi: Math.max(...far, pm.impliedMove) * 1.02, v: pm.impliedMove, rug: far, tone: "ice", k: 0.9, fill: true });
@@ -677,7 +678,7 @@
     function drawKin() {
       const v = rel && rel.status === "ok" ? rel : null, basis = (rel && rel.basis) || {}, why = { pending: "The nightly writes this after the close.", absent: "Too little history: 120 of 126 sessions are needed.", market: "This is the market fund itself.", thin: "Too little history tonight.", failed: "The nightly relations could not be read." };
       kin.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "Moves with"), h("span", null, v ? "beyond the market, " + basis.window + " sessions" : "")),
-        !rel ? h("p", { class: "ls-none" }, "Reading\u2026") : !v ? h("p", { class: "ls-none" }, why[rel.status] || why.failed, rel.status === "failed" ? h("button", { type: "button", class: "ui-btn", onclick: () => { rel = null; drawKin(); readKin(); } }, "Retry") : null)
+        !rel ? h("p", { class: "ls-none" }, "Reading\u2026") : !v ? h("p", { class: "ls-none" }, why[rel.status] || why.failed, rel.status === "failed" ? h("button", { type: "button", class: "ui-more", onclick: () => { rel = null; drawKin(); readKin(); } }, "Retry") : null)
           : v.partners.length ? h("ul", { class: "ls-kin" }, v.partners.map((q) => h("li", null, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(q.t) }, q.t), h("i", { "aria-hidden": "true", style: { "--w": f3(Math.max(0, Math.min(1, q.r))) } }), h("b", null, F.px(q.r, 2))))) : h("p", { class: "ls-none" }, "No name moves with it beyond the market."),
         v ? h("p", { class: "ls-key" }, "Beta ", h("b", null, F.px(v.beta, 2)), " to " + basis.market + ", which explains ", h("b", null, F.pct(v.r2, 0)), " of its days.") : null);
     }
@@ -799,12 +800,18 @@
   }
 
   const skin = (m) => { m.classList.add("ls", "is-skin"); return true; };
-  const LAZY = { "m-movelab": "movelab", "m-network": "network" };
-  const PAINT = { "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
+  const LAZY = { "m-movelab": ["movelab", "Move lab"], "m-network": ["network", "Flow network"], "m-days": ["days", "Days like this", () => window.FlowsUI.daysLike.ready] };
+  const days = (m, x) => window.FlowsUI.daysLike.sheet(m, x, { frame });
+  const PAINT = { "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-days": days, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
   function paint(id, m, x) {
-    const fn = PAINT[id];
+    const fn = PAINT[id], lazy = LAZY[id];
     if (!fn || !m || !x.card || !x.card.panels) return Promise.resolve(false);
-    return Promise.all([styled, LAZY[id] ? UI.defer(LAZY[id]) : null]).then(() => { if (!m.isConnected && !m.parentNode) return false; try { return fn(m, x) !== false; } catch (e) { console.error("flows-lux-sheets: " + id + " failed", e); return false; } });
+    const slot = lazy ? h("div", { class: "ls-load" }, h("p", { class: "ls-wait" }, "Loading this view.")) : null, group = lazy ? UI.defer(lazy[0], { when: "now", el: slot, label: lazy[1] }) : null;
+    if (group) {
+      const late = setTimeout(() => styled.then(() => { if (!m.hasAttribute("data-dressing")) return; frame(m, { title: lazy[1], say: "", tools: null, body: [slot] }); m.removeAttribute("data-dressing"); }), 240);
+      group.then(() => clearTimeout(late));
+    }
+    return Promise.all([styled, group]).then(() => (lazy && lazy[2] ? lazy[2]() : true)).then((dressed) => { if (!m.isConnected && !m.parentNode) return false; if (!dressed) { frame(m, { title: lazy[1], say: "", tools: null, body: [h("p", { class: "ls-none" }, "The styles of this view could not be read.")] }); return true; } try { return fn(m, x) !== false; } catch (e) { console.error("flows-lux-sheets: " + id + " failed", e); return false; } });
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxSheets: Object.freeze({ gamma, paint, has: (id) => Object.prototype.hasOwnProperty.call(PAINT, id), model }) }));

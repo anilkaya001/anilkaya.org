@@ -165,6 +165,8 @@
 
   const RELATED = new Map();
   function related(ticker) {
+    const line = window.FlowsUI.tickerWhy;
+    if (line) return line.relations(ticker);
     if (!RELATED.has(ticker)) {
       RELATED.set(ticker, fetch("/api/flows/relations?t=" + encodeURIComponent(ticker), { credentials: "same-origin", headers: { Accept: "application/json" } })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
