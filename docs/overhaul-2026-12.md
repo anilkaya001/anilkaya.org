@@ -25,7 +25,7 @@ The rules every page follows:
 
 Kept from the owner's earlier directions: Home's bento to within one per cent, physically based glass and curvature-continuous corners, falling snow in Flows only, no rail at rest, the name page's candles, strike rail, surface, reading and cards, and a Neuron of clear glass. Removed as additions nobody asked for: the garland, the firs, the snow caps and the sill.
 
-The parts are in `assets/js/flows-lux.js` and `assets/css/flows-lux.css`; `node scripts/build-flows-lux.mjs` writes the glass rims.
+The guide is `docs/flows-light.md`; the parts are in `assets/js/flows-lux.js` and `assets/css/flows-lux.css`, and `node scripts/build-flows-lux.mjs` writes the glass rims.
 
 ## The instruments
 
@@ -64,6 +64,8 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | A company's short name is used in lists, its full name in titles; both come without legal forms or share classes. | A row has room for one name, and the legal form tells a reader nothing. |
 | A headline is cut of web addresses and relay codes and shows its outlet. | The feed relays headlines with the marks of the service they passed through. |
 | Each instrument is its own file and its own stylesheet, loaded when it is near the screen. | A page's first paint must not carry what a reader may never open. |
+| In Safari the page draws the falling snow itself. | Safari's engine crashed on 12 of 216 page visits while a background worker drew it, and on none of 144 since. |
+| A column of a table may state the least width it can live with. | A phone of 360 px lost the end of a last column. The table now takes what is missing from the columns that can give. |
 | Every flagship was reviewed by a second agent told to break it, then repaired, before it was dressed in the final design. | A model that is wrong and beautiful is worse than none. |
 
 ## State
@@ -71,15 +73,16 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | Part | Branch | State |
 |---|---|---|
 | Reading, live note, plain names | `claude/flows-plain-neuron` | Release 2.75.0. |
-| Market brief | `claude/flows-day-brief` | Release 2.76.0. The argued market reading that goes behind it is specified, not begun. |
-| Design | `claude/ov-lux` | Joined with the above, on release 2.74.2. |
-| Every page in the new design | `claude/ov-p-home`, `-name`, `-market`, `-macro`, `-tools`, `-shell` | Being built, each then reviewed. |
-| Pressure field | `claude/ov-press` | Built, under review. |
-| Why it moved, days like this one | `claude/ov-days` | Being built. |
-| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Being built. |
-| Draw your view, one bar | `claude/ov-view`, `claude/ov-neuron` | Being built. |
-| Book, judge | `claude/ov-book`, `claude/ov-judge` | Being built. |
-| Day in a minute, standing questions | `claude/ov-min`, `claude/ov-stand` | Built. They join once Home and the Screener are final. |
-| Workspace: panes a reader arranges | none yet | Specified. |
+| Market brief | `claude/flows-day-brief` | Release 2.76.0. The argued market reading goes behind it. |
+| Design, every page, the day in a minute, instant page changes | `claude/ov-lux`, joined from `claude/ov-p-home`, `-name`, `-market`, `-macro`, `-tools`, `-tools2`, `-shell` and `claude/ov-min` | Release 2.77.0. |
+| One compiled sheet a page | `claude/flows-sheets` | Release 2.77.1. `scripts/build-flows-sheets.mjs` writes the sheets; `FLOWS_SHEETS` is the way back. |
+| Volatility curves inside their quotes | `claude/ov-curve` | Built, chosen by held-out quotes against the present fit; under its last check. |
+| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Repaired after their reviews and joined to the design; under a second check. |
+| Pressure field | `claude/ov-press2` | Built and reviewed. It opens for the owner first. |
+| Why it moved, days like this one | `claude/ov-days` | Reviewed; being repaired and joined to the design. |
+| Draw your view, one bar, Book, judge of headlines | `claude/ov-view`, `claude/ov-neuron`, `claude/ov-book`, `claude/ov-judge` | Reviewed; being repaired and joined to the design. |
+| Standing questions | `claude/ov-stand` | Built. They join once the Screener and the bar are final. |
+| The argued market reading behind the brief | `claude/ov-market-read` | Being built. |
+| Workspace: panes a reader arranges | `claude/ov-work` | Its layout engine is built and proved. Panes and page follow the bar. |
 
-Order of release: 2.75.0 is the reading, the live note and plain names, and 2.76.0 the market brief, none of which depends on the design. The design for every member is next. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace. A performance release then gives each page only the styles it uses.
+Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace.

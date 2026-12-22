@@ -345,7 +345,7 @@ assert.equal(labCourse.match(/<html[^>]+data-asset-version="(\d+)"/)?.[1], versi
 assert.equal(labReview.match(/<html[^>]+data-asset-version="(\d+)"/)?.[1], version, "review payload version must match asset version");
 assert.equal(labPlacement.match(/<html[^>]+data-asset-version="(\d+)"/)?.[1], version, "placement payload version must match asset version");
 const documents = [...filesUnder("articles", (file) => file.endsWith(".html")), ...filesUnder("lab", (file) => file.endsWith(".html")), "index.html", "404.html"];
-const referenceFiles = [...documents, "assets/css/base.css"];
+const referenceFiles = [...documents, "assets/css/base.css", "assets/css/site.css"];
 let referenceCount = 0;
 let fontReferenceCount = 0;
 for (const file of referenceFiles) {
@@ -941,8 +941,13 @@ assert(read("wrangler.toml").includes('run_worker_first = ["/*", "!/assets/*"]')
     assert.deepEqual(Object.fromEntries(rules.get(pattern) || []), { "Cache-Control": value },
       `_headers ${pattern} must carry exactly Cache-Control: ${value}`);
   }
-  assert.deepEqual([...rules.keys()].sort(), ["/assets/*", ...Object.keys(policy)].sort(),
-    "_headers holds exactly the asset rules; any other response policy belongs in worker.js");
+  const typed = { "/assets/data/flows-speculation.json": "application/speculationrules+json" };
+  for (const [file, type] of Object.entries(typed)) {
+    assert.deepEqual(Object.fromEntries(rules.get(file) || []), { "Content-Type": type }, `_headers ${file} must carry exactly Content-Type: ${type}`);
+    assert(existsSync(path.join(ROOT, file)), `_headers names ${file}, which is not in the tree`);
+  }
+  assert.deepEqual([...rules.keys()].sort(), ["/assets/*", ...Object.keys(policy), ...Object.keys(typed)].sort(),
+    "_headers holds exactly the asset rules and one file's own type; any other response policy belongs in worker.js");
   const children = readdirSync(path.join(ROOT, "assets"))
     .map((name) => statSync(path.join(ROOT, "assets", name)).isDirectory() ? `/assets/${name}/*` : `/assets/${name}`).sort();
   assert.deepEqual(children, Object.keys(policy).sort(), "every entry under assets/ needs its own Cache-Control rule in _headers");
