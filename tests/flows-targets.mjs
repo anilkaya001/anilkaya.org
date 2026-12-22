@@ -175,7 +175,7 @@ const alternating = (n, a = 0.01) => Array.from({ length: n }, (_, i) => (i % 2 
   const from30 = T.threshold("move.im2.h1", { sigmaQ1: 0.028, source: "iv30_ex" });
   deep([from30.ok, from30.grade, from30.label], [true, 1, "from 30-day IV"], "the fallback to the 30-day volatility is graded 1 at most and labelled as such");
   const vendor = T.threshold("move.im1.h1", { sigmaQ1: 0.5, source: "implied_move_perc" });
-  ok(!vendor.ok && /0\.85-straddle/.test(vendor.reason), "A SOURCE TAGGED implied_move_perc IS REFUSED: it is a band to the nearest Friday, never a one-day scale");
+  ok(!vendor.ok && /0\.85-straddle/.test(vendor.reason), "A SOURCE TAGGED implied_move_perc IS REFUSED: it is a band over 30 days, never a one-day scale");
   ok(!T.validateRecord({ target: "move.im1.h1", source: "implied_move_perc" }).ok, "and a record that carries it is refused");
   ok(T.validateRecord({ target: "move.im1.h1", source: "sigma_q1", clock: "sess-v0" }).ok, "while the registered sources pass");
   ok(!T.validateRecord({ target: "move.k3.h1", source: "mystery" }).ok && !T.validateRecord({ target: "move.k3.h1", clock: "sess-v7" }).ok, "an unknown source or clock version is refused");

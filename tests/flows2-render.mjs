@@ -21,6 +21,17 @@ const KEYS = ["market", "pulse", "regime", "flowalerts", "movers", "brief", "new
 const F = bootUI().F;
 const dir = nightlyEmit();
 const EMIT = Object.fromEntries(KEYS.map((k) => [k, emitRead(dir, k)]));
+const pricedFor = (E, r) => {
+  const cal = E.earningsCalendar || {}, hits = [];
+  const look = (part, day) => { for (const x of (part && part.rows) || []) if (x.t === r.t && (x.d || day) === r.d && x.em > 0) hits.push(x.em); };
+  look(cal.tonight, E.sessionDate);
+  for (const s of cal.sessions || []) { look(s.premarket, s.date); look(s.afterhours, s.date); }
+  return hits.length ? hits[hits.length - 1] : null;
+};
+const soonest = EMIT.events.rows.slice().sort((a, b) => (a.d === b.d ? (a.t < b.t ? -1 : 1) : a.d < b.d ? -1 : 1))[0];
+if (soonest && pricedFor(EMIT.events, soonest) === null) {
+  EMIT.events = { ...EMIT.events, earningsCalendar: { ...(EMIT.events.earningsCalendar || {}), sessions: [...((EMIT.events.earningsCalendar || {}).sessions || []), { date: soonest.d, premarket: { rows: [{ t: soonest.t, d: soonest.d, when: "premarket", em: 0.0733 }] }, afterhours: { rows: [] } }] } };
+}
 
 {
   eq((HTML.match(/<h1[ >]/g) || []).length, 1, "PAGE: one h1");
@@ -151,7 +162,8 @@ async function audit(page, E, label) {
   assert.deepEqual(nw.map((r) => r.cells[0]), E.news.rows.slice(0, 5).map((r) => r.headline), `${label}: the first five headlines`);
   const nx = await rows(page, "f2next");
   const ev = E.events.rows.slice().sort((a, b) => (a.d === b.d ? (a.t < b.t ? -1 : 1) : a.d < b.d ? -1 : 1)).slice(0, 7);
-  assert.deepEqual(nx.map((r) => r.cells), ev.map((r) => [r.t, F.day(r.d), r.im === null ? DASH : "±" + F.pct(r.im, 1)]), `${label}: the next reports by date, each with its implied move or a dash`);
+  assert.deepEqual(nx.map((r) => r.cells), ev.map((r) => { const em = pricedFor(E.events, r); return [r.t, F.day(r.d), em === null ? DASH : "±" + F.pct(em, 1)]; }), `${label}: the next reports by date, each with the move priced for that report or a dash`);
+  assert.ok(ev.some((r) => r.im !== null && r.im !== pricedFor(E.events, r)), `${label}: (setup) the row's 30-day move differs from the report's own`);
   const vol = await text(page, "f2vol");
   assert.ok(vol.includes(F.pct(m.vol.iv30dMedian, 1)) && vol.includes(F.pct(m.vol.ivRankMedian, 0)), `${label}: the volatility medians`);
   const vr = (await rows(page, "f2vol")).filter((r) => r.cells[0] !== "Index");
@@ -480,6 +492,7 @@ for (const [name, transforms] of LV_MUTANTS) {
 }
 
 const MUTANTS = [
+  ["next-prints-the-30-day-move", [['em === undefined ? DASH : "±" + pct(em, 1)', 'num(r.im) === null ? DASH : "±" + pct(r.im, 1)']]],
   ["tide-summed-again", [["    return out.sort((a, b) => a.at - b.at);", "    let run = 0;\n    return out.sort((a, b) => a.at - b.at).map((p) => ({ at: p.at, v: (run += p.v) }));"]]],
   ["tide-upside-down", [["((hi - v) / span)", "((v - lo) / span)"]]],
   ["stocks-only-headline-parts", [["const calls = fu ? sumOr(st.calls, fu.calls) : num(st.calls)", "const calls = num(st.calls)"]]],

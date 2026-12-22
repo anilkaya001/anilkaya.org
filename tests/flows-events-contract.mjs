@@ -456,22 +456,9 @@ const gateDteFrom = (origin) => (date) =>
   const priced = eventRow(nameAt("PREM", "2026-09-04").row,
     tiltOf({ iv30: 0.40, impliedMovePerc: 0.09 }), { gateOrigin: GATE_ORIGIN });
   ok(priced.ev !== null && priced.im !== null, "both horizons are measured on this row");
-  near(priced.evp, Number((priced.im / priced.ev).toFixed(2)),
-    "the event premium is the feed's quote over the benchmark, exactly");
-  ok(priced.evp > 1,
-     `and on a 40% name reporting in ${priced.sdte} sessions the feed's quote is ` +
-     `${priced.evp}x the constant-vol benchmark — which is the whole reason the ` +
-     "benchmark may not be labelled a market quote");
-  ok(Math.abs(priced.evp - (priced.im + priced.ev) / 2) > 0.01,
-     "it is NOT the average of the two horizons, which EVENTS_NOTES.vendorMove refuses " +
-     "because an average of two numbers quoted to two horizons is quoted to neither");
-
-  eq(eventRow(nameAt("NOIM", "2026-09-04").row, tiltOf({ impliedMovePerc: null }),
-    { gateOrigin: GATE_ORIGIN }).evp, null,
-    "with no feed quote there is no premium to state, and none is stated");
-  eq(eventRow(nameAt("NOIV", "2026-09-04").row, tiltOf({ iv30: null }),
-    { gateOrigin: GATE_ORIGIN }).evp, null,
-    "and with no benchmark to divide by, likewise — never an infinity and never a 1.0");
+  ok(!("evp" in priced),
+     "NO EVENT PREMIUM IS PUBLISHED: a 30-day move over a benchmark to the report date is a function of the date alone, " +
+     "0.68 x sqrt(30/365) / sqrt(sessions/252) for every name, and says nothing about the report");
 
   const built = buildEvents([nameAt("FLOW", "2026-09-04")],
     { gateOrigin: GATE_ORIGIN, sessionDate: SESSION_DATE });
@@ -485,10 +472,8 @@ const gateDteFrom = (origin) => (date) =>
      "the flow note says what it cost");
   ok(/CONSTANT-VOL/.test(EVENTS_NOTES.priced) && /variance accrues/.test(EVENTS_NOTES.priced),
      "the priced note now names the assumption a scheduled report violates");
-  ok(/below the feed/.test(EVENTS_NOTES.priced),
-     "and states which side of the feed's quote the benchmark is expected to sit");
-  ok(/ratio of two published numbers/.test(EVENTS_NOTES.eventPremium),
-     "the event-premium note names its construction");
+  ok(/never the move priced for the report/.test(EVENTS_NOTES.priced) && !("eventPremium" in EVENTS_NOTES),
+     "and says it is not the move priced for the report");
   ok(/ENDS/.test(EVENTS_NOTES.cap) && /never attributed to the window/.test(EVENTS_NOTES.cap),
      "and the cap note refuses the attribution the old drawing made");
 }
@@ -740,9 +725,8 @@ const gateDteFrom = (origin) => (date) =>
      "which is a different fact from having none");
   ok(/[Nn]ever by the priced move/.test(EVENTS_NOTES.order),
      "notes.order states the sort is never by the priced move");
-  ok(/quoted to neither/i.test(EVENTS_NOTES.vendorMove),
-     "notes.vendorMove states why the two implied moves are not averaged: an average of two " +
-     "numbers quoted to two horizons is quoted to neither");
+  ok(/30-DAY figure/.test(EVENTS_NOTES.vendorMove) && /never the move priced for the report/.test(EVENTS_NOTES.vendorMove),
+     "notes.vendorMove says what the row's implied move is: a 30-day figure, whatever the report's date");
   ok(/enriched/i.test(EVENTS_NOTES.coverage),
      "and notes.coverage states that realized vol is enriched-only, which is what rvMeasured counts");
 }
