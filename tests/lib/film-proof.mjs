@@ -59,6 +59,25 @@ export function grips(t, own, name, values, { sizes = Object.keys(SIZES), error 
   }
 }
 
+const WIDE = { i: 0.25, l: 0.25, j: 0.26, t: 0.34, f: 0.33, r: 0.37, m: 0.85, w: 0.78, " ": 0.25, ".": 0.27, ",": 0.27, "%": 0.82 };
+export function boxesOf(tags, box) {
+  const big = box.W > 2000, base = big ? 17 : box.W < 700 && !box.bare && box.H > 500 ? 12 : 13, high = big ? 22 : 16;
+  return tags.filter((q) => q.o.k === undefined || q.o.k > 0.15).map((q) => {
+    const size = q.o.fig ? base * 1.2 : base, pad = box.small ? 8 : 16, w = [...q.text].reduce((a, c) => a + (WIDE[c] || (/[a-z\u03c7]/.test(c) ? 0.56 : /[A-Z]/.test(c) ? 0.68 : 0.6)), 0) * size, raw = q.x - (q.o.align === "c" ? w / 2 : q.o.align === "r" ? w : 0), x = Math.min(Math.max(raw, pad), Math.max(pad, box.W - pad - w)), y = q.y - (q.o.mid ? high / 2 : q.o.up ? high : 0);
+    return { id: q.id, text: q.text, x0: x, x1: x + w, y0: y, y1: y + high };
+  });
+}
+export function labels(t, own, { sizes = Object.keys(SIZES).filter((q) => q !== "poster"), steps = 12 } = {}) {
+  for (const p of own.film.pictures) {
+    const h = p.touch, states = [null, ...(h ? Array.from({ length: steps + 1 }, (_, i) => ({ [h.key]: h.min + (h.max - h.min) * i / steps })) : [])];
+    for (const size of sizes) for (const held of states) {
+      const b = SIZES[size], all = boxesOf(own.draw(p.id, b, undefined, held).tags, b), where = `${size}, ${p.id}${held ? " at " + Object.values(held)[0].toFixed(3) : ""}`;
+      for (const q of all) t(q.y0 >= b.y - 0.5, `${where}: "${q.text}" stands ${(b.y - q.y0).toFixed(0)} px above its picture`);
+      all.forEach((a, i) => { for (const c of all.slice(i + 1)) t(a.y1 <= c.y0 + 1 || c.y1 <= a.y0 + 1 || a.x1 + 6 <= c.x0 || c.x1 + 6 <= a.x0, `${where}: "${a.text}" and "${c.text}" meet`); });
+    }
+  }
+}
+
 export function kin(t, own, sizes = ["phone", "desk"]) {
   for (const size of sizes) {
     let was = null;

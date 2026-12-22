@@ -74,7 +74,8 @@
       p.as("beam").beam(x, b.y - 6, x, b.y + b.h + 5, beamOf(b));
       p.me(X(s.x[0][0]), b.y + (s.rank[0][0] + 0.5) * b.h / N);
       ticks(p, b, X, [2, 3, 4, 5, 6, 7, 8]);
-      p.label("beam", x + 9, b.y - 6, two(s.theta), { hot: true });
+      const before = s.theta < Math.min(...s.x[0]) + 0.2;
+      p.label("beam", x + (before ? -9 : 9), b.y, two(s.theta), { hot: true, align: before ? "r" : "l" });
     },
     touch: {
       key: "theta", min: TRUTH - 2.6, max: TRUTH + 2.6, step: 0.05, back: true, after: 4200, label: "The answer", hint: "Pull the beam and let go",
@@ -141,7 +142,7 @@
       p.as("beam").beam(X(s.theta), b.y - 4, X(s.theta), Y(s.q), { k: 0.55, w: b.phone ? 1 : 1.3 });
       p.as("left").beam(X(s.even), base, X(s.even), Y(s.floor), { tone: "amber", core: 2.4 * s.show, glow: 1.2 * s.show, heat: 0.7, w: b.phone ? 1.8 : 2.6 });
       p.me(X(s.theta), Y(s.q));
-      p.label("floor", X(s.even) + 9, base + 12, two(s.floor) + " stays", { tone: "amber", mid: true, k: s.show });
+      p.label("floor", X(s.even) + 9, base + 12, two(s.floor) + " stays", { tone: "amber", mid: true, k: b.foot - base < 20 ? 0 : s.show });
       ticks(p, b, X, [3, 4, 5, 6, 7]);
     },
     touch: {

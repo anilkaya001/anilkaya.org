@@ -1,5 +1,5 @@
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
-import { answer, census, grips, kin, ordinary, prove, reference, speaks } from "./lib/film-proof.mjs";
+import { answer, census, grips, kin, labels, ordinary, prove, reference, speaks } from "./lib/film-proof.mjs";
 
 const FILM = "coint";
 const stats = (w, P) => ({ apart: Math.abs(w.lead[P.DAYS - 1] - w.free[P.DAYS - 1]), widest: w.big, half: w.home.half === null ? 99 : w.home.half, follower: w.home.follower, leader: Math.abs(w.home.leader), reading: w.raw, found: P.missOf(P.filter(w.seen, w.best), w.lead) });
@@ -66,6 +66,7 @@ function judge(own, t) {
   grips(t, own, "pull", [-6.5, -2, 0.5, 3, 6.5]);
   grips(t, own, "found", [0.02, 0.28, 0.6, 1]);
   kin(t, own);
+  labels(t, own);
   speaks(t, own);
   for (const line of lint(own)) t(false, line);
 }
@@ -89,6 +90,7 @@ prove(FILM, judge, [
   ["a hand that says the gap and not the step", "s.move = s.home.follower * s.g;", "s.move = s.g;"],
   ["a band that leaves its picture", "inside = (v) => clamp(Y(v), b.y - 8, b.y + b.h + 8)", "inside = (v) => Y(v)"],
   ["a finger on another scale", "clamp((x - b.x - b.w / 2) / (b.w / 2), -0.97, 0.97) * top;", "clamp((x - b.x - b.w / 2) / b.w, -0.97, 0.97) * top;"],
+  ["words above the picture", "inset = head(b)", "inset = 8"],
   ["a sample chosen by hand", "SEED = \"coint-215\"", "SEED = \"coint-2\""],
   ["a sentence of fifteen words", "\"Nothing brings the follower back.\"", "\"Nothing at all ever brings the follower back to the leader once the two have parted.\""],
 ], "every figure of the cointegration film is the one statsmodels, scipy and a direct sum give for the walks on the screen");
