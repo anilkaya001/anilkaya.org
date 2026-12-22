@@ -506,7 +506,8 @@
     add(M.plotted.find((x) => x.t === S.sel));
     for (const x of M.pins) add(x);
     for (const x of M.plotted.filter((y) => okSet.has(y.t)).sort(byA)) add(x);
-    const boxes = [];
+    const boxes = [], dots = M.plotted.map((x) => [px(x.z), py(x.a), x.t]);
+    const over = (t, x0, x1, y0, y1) => dots.some(([x, y, id]) => id !== t && x > x0 - 3 && x < x1 + 3 && y > y0 - 1 && y < y1 + 1);
     let out = "";
     let n = 0;
     const cap = compact ? 4 : W > 1600 ? 24 : 14;
@@ -517,11 +518,10 @@
       const w = text.length * 6.4 + 4, h = 13;
       const cx = px(x.z), cy = py(x.a);
       const rr = pin ? 7 : radiusOf(x.cap, M.capMax, geo.rMax) * TRI + (x.event ? 8 : 4);
-      let bx = cx + rr, anchor = "start";
-      if (bx + w > W - R) { bx = cx - rr; anchor = "end"; }
-      const x0 = anchor === "start" ? bx : bx - w, y0 = cy - h / 2 - 1;
-      const hitBox = boxes.some((b) => x0 < b.x1 && x0 + w > b.x0 && y0 < b.y1 && y0 + h > b.y0);
-      if (hitBox && !selected && !pin) continue;
+      const y0 = cy - h / 2 - 1, sides = [["start", cx + rr, cx + rr], ["end", cx - rr, cx - rr - w]].filter((q) => (q[0] === "start" ? q[2] + w <= W - R : q[2] >= L || cx + rr + w > W - R));
+      const clear = sides.find((q) => !boxes.some((b) => q[2] < b.x1 && q[2] + w > b.x0 && y0 < b.y1 && y0 + h > b.y0) && !over(x.t, q[2], q[2] + w, y0, y0 + h));
+      if (!clear && !selected && !pin) continue;
+      const [anchor, bx, x0] = clear || sides[0];
       boxes.push({ x0, x1: x0 + w, y0, y1: y0 + h });
       if (!selected && !pin) n++;
       out += '<text class="lab' + (selected ? " sel" : "") + '" data-lab="' + esc(x.t) + '" x="' + Math.max(L, bx).toFixed(1) + '" y="' + (cy + 4).toFixed(1) + '" text-anchor="' + anchor + '" aria-hidden="true">' + esc(x.t) + ' <tspan class="' + dirOf(x.m) + '">' + esc(pct(x.chg)) + "</tspan></text>";

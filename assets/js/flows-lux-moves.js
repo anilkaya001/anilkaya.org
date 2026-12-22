@@ -155,7 +155,7 @@
         const want = g.lights.filter((l) => l.q.z * side > 2 && l.q.lit !== false).sort((a, b) => Math.abs(b.q.z) - Math.abs(a.q.z)).slice(0, g.narrow ? 7 : 60);
         const items = want.map((l) => {
           const off = Math.abs(l.q.z) > g.lim && l.q.mult, a = l.q.id, b = " " + (off ? l.q.mult : l.q.move), c = g.narrow ? "" : " " + (off ? l.q.move : l.q.how), one = widthOf(a, 500) + 8, two = one + widthOf(b, 500) + 1, r = coreOf(l.q.cap, 0, g.p) + 5;
-          return { id: l.id, x: l.x, y: Math.min(g.base - l.y - r, g.topOf(l.col) - 5), foot: g.base - l.y - r + 2, w: [two + (c ? widthOf(c, 400) + 2 : 0), two, one], a, b, c };
+          return { id: l.id, x: l.x, y: Math.min(g.base - l.y - r, g.topOf(l.col) - 5), foot: g.base - l.y - r + 2, w: [two + (c ? widthOf(c, 400) + 2 : 0), two, one], a, b, c, off };
         });
         const placed = flags(items, { side, row: 14, top: g.narrow ? 74 : 4, x0: 0, x1: g.W, keep });
         for (const f of placed) {
@@ -163,8 +163,8 @@
           s("path", { d: `M${f1(f.x)} ${f1(f.foot)}V${f1(f.y - 9)}`, stroke: hue(tone), "stroke-opacity": 0.42, "stroke-width": 1, fill: "none" }, out);
           const t = s("text", { class: "lx-tx-1 mv-flag", x: f1(f.x + side * 4), y: f1(f.y - 1), "text-anchor": side > 0 ? "start" : "end", "data-t": f.id }, out);
           s("tspan", { text: q.a }, t);
-          if (f.cut < 2) s("tspan", { class: "is-" + tone, text: q.b }, t);
-          if (f.cut < 1 && q.c) s("tspan", { class: "is-how", text: q.c }, t);
+          const after = f.cut < 1 && q.c ? (q.off ? [q.c, q.b] : [q.b, q.c]) : f.cut < 2 ? [q.b] : [];
+          after.forEach((text, i) => s("tspan", { class: i ? "is-how" : "is-" + tone, text }, t));
           taken.push({ x0: f.x0 - 3, x1: f.x1 + 3, y0: f.y - 14, y1: f.y + 2 }, { x0: f.x - 3, x1: f.x + 3, y0: f.y - 9, y1: f.foot });
         }
       }
