@@ -7,6 +7,7 @@ import { answer, placeIn } from "./screen-oracle.mjs";
 import { printFilter, printQuery } from "../../shared/flows-screen-query.js";
 import { NAMED_SCREENS } from "../../shared/flows-screen-named.js";
 import { MEASURES } from "../../shared/flows-screen-measures.js";
+import { openScreen } from "../../shared/flows-screen.js";
 
 const U = TRUTH.u, N = U.n, CAP = [{ k: "mcap", d: -1 }], DASH = "\u2014";
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -42,7 +43,7 @@ export async function openPage({ files = {} } = {}, { size = [1440, 900], hash =
     "/api/flows/meta": body({ status: "ok", sessionDate: world.u.sessionDate, generatedAt: world.u.generatedAt }), ...answers,
   };
   const p = boot({
-    html: await pageHTML(env), url: `${ORIGIN}/flows/screen/${hash ? "#" + hash : ""}`, size, touch, cookie, layout,
+    html: await pageHTML(env), url: `${ORIGIN}/flows/screen/${hash ? "#" + hash : ""}`, size, touch, cookie, layout, styles: { "--row": phone ? "52px" : "28px" },
     files: (f) => (Object.hasOwn(files, f) ? files[f] : source(f)),
     answers: async (u) => { const at = u.pathname; seen[at] = (seen[at] || 0) + 1; return table[at] ? table[at](u, seen[at]) : { status: 404, body: {} }; },
   });
@@ -297,6 +298,7 @@ async function brush(o) {
   at(42, "pointerdown");
   at(60);
   at(72);
+  b.same(p.count(), `${N} names`, "a move waits for the next frame");
   await p.still();
   const text = p.chips().map((c) => c.text).join(", "), names = namesOf(text), none = TRUTH.cells.atr.filter((v) => v === null).length;
   b.must(p.chips().length === 1 && names.length > 0 && names.length < N, `a drag across a histogram makes one filter that cuts the set: ${text}`);
@@ -306,16 +308,27 @@ async function brush(o) {
   at(72, "pointerup");
   await p.still();
   b.same([p.hash(), p.history.length], ["#q=" + printQuery(filtersOf(text)), first[1] + 1], "the release writes the words as one step of history");
+  at(73, "pointerdown");
+  at(96);
+  at(96, "pointerup");
+  await p.still();
+  const [wide] = filtersOf(p.chips()[0].text), [held] = filtersOf(text), kept = p.chips()[0].text;
+  b.must(wide.lo === held.lo && wide.hi > held.hi, `a limit drawn along takes the other nowhere: ${kept}`);
   at(110, "pointerdown");
   at(80);
   at(80, "pointercancel");
   await p.still();
-  b.same(p.chips().map((c) => c.text), [text], "a cancelled drag puts the old limits back");
+  b.same(p.chips().map((c) => c.text), [kept], "a cancelled drag puts the old limits back");
   const lo = p.$('.sc-m[data-k="rsi"] [data-side="lo"]'), was = p.history.length;
   for (let i = 0; i < 5; i++) lo.dispatchEvent(new Ev("keydown", { key: "ArrowRight", bubbles: true }));
   await p.still();
   b.same([p.history.length - was, p.chips().length, /RSI/.test(p.hash()), /RSI/.test(decodeURIComponent(p.jar()))], [1, 2, true, true], "five presses of an arrow are one step of history, in the address and the next visit");
   b.same(p.count(), counted(p.chips().map((c) => c.text).join(", ")), "and the count is right");
+  const once = p.chips()[1].text;
+  p.key("Escape", '.sc-m[data-k="rsi"] [data-side="lo"]');
+  await p.still();
+  for (let i = 0; i < 5; i++) { p.key("ArrowRight", '.sc-m[data-k="rsi"] [data-side="lo"]'); await p.still(); }
+  b.same(p.chips()[1].text, once, "five presses inside one frame go as far as five that are spaced");
   at(128, "pointermove");
   host.dispatchEvent(new Ev("dblclick", { bubbles: true }));
   await p.still();
@@ -323,6 +336,90 @@ async function brush(o) {
   const gone = p.$('.sc-m[data-k="rd"] .sc-h');
   gone.dispatchEvent(new Ev("pointermove", { bubbles: true, pointerType: "mouse", clientX: 180 + 126, clientY: 210 }));
   b.must(p.txt('.sc-m[data-k="rd"] .sc-mu').startsWith(`${TRUTH.cells.rd.filter((v) => v === null).length} names have no value, `), `the outlined bar reads the names without a value: ${p.txt('.sc-m[data-k="rd"] .sc-mu')}`);
+  return finish(b, p);
+}
+
+async function keys(o) {
+  const b = book(), p = await openPage(o), k = "rsi", of = (side) => p.$(`.sc-m[data-k="${k}"] [data-side="${side}"]`), press = async (side, key, more) => { of(side).focus(); p.key(key, `.sc-m[data-k="${k}"] [data-side="${side}"]`, more); await p.still(); }, f = () => (p.chips()[0] ? filtersOf(p.chips()[0].text)[0] : null), now = (side) => Number(of(side).getAttribute("aria-valuenow"));
+  of("lo").focus();
+  const stops = p.$$('.sc-m [tabindex="0"]').filter((x) => !x.closest(".sc-m").hidden);
+  b.same(stops.map((x) => x.closest(".sc-m").dataset.k), [k, k, k], "one measure at a time holds the tab stops: its name and its two limits");
+  for (let i = 0; i < 3; i++) await press("lo", "ArrowRight");
+  const one = f().lo;
+  b.must(f().hi === null && one > 0 && now("lo") === one, `the slider says the limit it stands on: ${now("lo")}, ${one}`);
+  await press("lo", "ArrowRight");
+  const step = f().lo - one;
+  await press("lo", "ArrowRight", { shiftKey: true });
+  b.must(step > 0 && f().lo === 5 * step * Math.round((one + 6 * step) / (5 * step)) && now("lo") === f().lo, `with shift a press goes five times as far, to a round figure: ${one}, ${step}, ${f().lo}`);
+  const lo = f().lo;
+  await press("hi", "PageDown");
+  b.must(f().lo === lo && f().hi > lo && now("hi") === f().hi, `the other slider sets the other limit: ${p.chips()[0].text}`);
+  await press("hi", "End");
+  b.same([f().lo, f().hi], [lo, null], "End lifts it");
+  await press("lo", "Home");
+  b.same(p.chips(), [], "Home lifts the lower one, and with it the filter");
+  await press("lo", "ArrowRight");
+  await press("lo", "Escape");
+  b.same(p.chips(), [], "and so does Escape");
+  for (const s of ["Energy", "Utilities"]) p.press(`.sc-sec[data-s="${s}"]`);
+  await p.still();
+  b.same([p.count(), p.$$('.sc-sec[aria-pressed="true"]').map((x) => x.dataset.s).sort()], [counted("Energy or Utilities"), ["Energy", "Utilities"]], "two sectors add, and stand pressed");
+  return finish(b, p);
+}
+
+async function bars(o) {
+  const b = book(), S = openScreen(U), text = "IV percentile from 20 to 60, Energy or Technology or Healthcare", p = await openPage(o), pass = new Set(answer(TRUTH, filtersOf(text)).pass), others = new Set(answer(TRUTH, filtersOf("Energy or Technology or Healthcare")).pass);
+  const ink = (k) => p.$(`.sc-m[data-k="${k}"] canvas`).getContext("2d").log, shown = OPEN.filter((m) => !m.late), col = (k) => S.cols.find((c) => c.k === k), root = (v) => Math.round(v * 2) / 2;
+  const tall = Math.max(...ink("ivp").map((r) => r.h)), foot = ink("ivp")[0].y + ink("ivp")[0].h;
+  b.must(tall > 15, `the tallest bar fills its box: ${tall}`);
+  const whole = (c, v, from) => Math.max(1.5, Math.sqrt(v / from) * tall), peak = (c) => Math.max(c.peak, c.missing > c.peak ? 0 : c.missing);
+  for (const m of shown) {
+    const c = col(m.k), want = [...c.all].filter((v) => v), got = ink(m.k).filter((r) => r.tone === "--sc-all");
+    b.same(got.map((r) => r.h), want.map((v) => root(whole(c, v, peak(c)))), `${m.k}: one bar for each bin that holds a name, by the root of its count`);
+    b.must(got.every((r) => r.y + r.h === foot), `${m.k}: every bar stands on the line`);
+  }
+  await p.go(text, b);
+  await p.still();
+  const [lim] = filtersOf(text);
+  for (const m of shown) {
+    const c = col(m.k), own = m.k === "ivp", held = new Array(c.axis.count).fill(0), wrong = [];
+    (own ? others : pass).forEach((i) => { if (c.bin[i] < c.axis.count) held[c.bin[i]]++; });
+    held.forEach((v, q) => {
+      const from = q ? c.axis.starts[q] : -Infinity, to = q < c.axis.count - 1 ? c.axis.starts[q + 1] - 1 : Infinity, within = !own || (from >= lim.lo && to <= lim.hi), beyond = own && (to < lim.lo || from > lim.hi);
+      if (!v || (!within && !beyond)) return;
+      const x = Math.round((q * 120) / c.axis.count), got = ink(m.k).filter((r) => r.x === x && r.tone === (within ? "--sc-lit" : "--sc-out")).map((r) => r.h), want = root(Math.max(1, (whole(c, c.all[q], peak(c)) * v) / c.all[q]));
+      if (got.length !== 1 || got[0] !== want) wrong.push(`bin ${q} ${within ? "inside" : "outside"}: ${got} is not ${want}`);
+    });
+    b.same(wrong, [], `${m.k}: the names that pass are lit as their part of the bar, and those this limit alone keeps out are told apart`);
+  }
+  return finish(b, p);
+}
+
+async function table(o) {
+  const b = book(), p = await openPage(o), want = namesOf(""), tall = 28, box = p.$("#scRows"), inOrder = () => { const l = p.$$("#scRows tr").filter((r) => r._i >= 0).map((r) => Number(r.getAttribute("aria-rowindex"))); return l.every((v, i) => !i || v > l[i - 1]); };
+  const told = () => { const n = p.doc.getElementById(p.$("#scT").getAttribute("aria-activedescendant") || "none"); return n ? [n.getAttribute("aria-selected"), n.querySelector(".sc-tk").textContent] : null; };
+  const roll = async (y) => { box.scrollTop = y; box.dispatchEvent(new Ev("scroll")); await p.still(); };
+  p.$("#scT").focus();
+  for (let i = 0; i < 3; i++) p.key("ArrowDown", "#scT");
+  await p.still();
+  b.same([told(), p.peek()], [["true", want[2]], want[2]], "the arrows move a row at a time, a screen reader is told which, and the quick look follows");
+  p.key("End", "#scT");
+  await p.still();
+  b.same([p.rows().slice(-3).map((r) => r.t), told()], [want.slice(-3), ["true", want.at(-1)]], "End reaches the last row");
+  b.same(p.$("#scRows .sc-end").style.transform, `translateY(${want.length * tall - 1}px)`, "the list is as long as its names");
+  await roll(1800);
+  const at = p.$$("#scRows tr").filter((r) => r._i >= 0).map((r) => r._at).sort((x, y) => x - y);
+  b.must(at[0] * tall <= 1800 && at.at(-1) * tall >= 1800 + 700 - tall && p.rows().length < 60, `a scroll fills the view with the rows it needs: ${at[0]} to ${at.at(-1)}`);
+  b.same(p.rows().map((r) => r.t), want.slice(at[0], at[0] + at.length), "and they are the right ones");
+  await p.until(inOrder, "the rows after a scroll in the order read aloud", b);
+  await roll(2120);
+  await p.until(inOrder, "and after the next", b);
+  p.key("Escape", "#scT");
+  await p.still();
+  b.same([told(), p.peek()], [null, "Screens"], "Escape lets the row go");
+  p.key("Home", "#scT");
+  p.key("Enter", "#scT");
+  b.same(p.left, ["/flows/ticker/?t=" + want[0]], "Enter opens the name's page");
   return finish(b, p);
 }
 
@@ -585,4 +682,4 @@ async function phone(o) {
   return finish(b, row);
 }
 
-export const WALKS = Object.freeze({ rest, words, doors, address, sorting, brush, look, since, extras, live, states, menus, phone });
+export const WALKS = Object.freeze({ rest, words, doors, address, sorting, brush, keys, bars, table, look, since, extras, live, states, menus, phone });

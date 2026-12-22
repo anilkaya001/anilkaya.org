@@ -169,11 +169,12 @@ function compile(selector) {
 }
 
 function ink() {
-  const none = () => undefined, wash = () => ({ addColorStop: none }), sheet = (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) });
-  return new Proxy({}, {
-    get: (o, k) => (k in o ? o[k] : k === "measureText" ? (s) => ({ width: 6 * String(s).length }) : /Gradient$|Pattern$/.test(String(k)) ? wash : k === "getImageData" ? (x, y, w, h) => sheet(w, h) : k === "createImageData" ? sheet : none),
-    set: (o, k, v) => { o[k] = v; return true; },
-  });
+  const log = [], none = () => undefined, wash = () => ({ addColorStop: none }), sheet = (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) });
+  const own = {
+    log, fillStyle: "", globalAlpha: 1, measureText: (s) => ({ width: 6 * String(s).length }), getImageData: (x, y, w, h) => sheet(w, h), createImageData: sheet,
+    clearRect: () => { log.length = 0; }, fillRect: (x, y, w, h) => { log.push({ x, y, w, h, tone: own.fillStyle, a: own.globalAlpha }); },
+  };
+  return new Proxy(own, { get: (o, k) => (k in o ? o[k] : /Gradient$|Pattern$/.test(String(k)) ? wash : none), set: (o, k, v) => { o[k] = v; return true; } });
 }
 
 class PageElement extends PageNode {
@@ -276,7 +277,7 @@ function parse(doc, html) {
   return root.childNodes.slice();
 }
 
-export function boot({ html, url, answers, files, size = [1440, 900], touch = false, cookie = "", layout, skip = /flows-early|flows-glass|flows-dock/ }) {
+export function boot({ html, url, answers, files, size = [1440, 900], touch = false, cookie = "", styles = {}, layout, skip = /flows-early|flows-glass|flows-dock/ }) {
   const doc = new PageNode(null), win = new Target(), asked = [], errors = [], left = [], saved = [], wrote = [], timers = new Set();
   let ended = false, jar = cookie, context = null;
   const guard = (f) => (...a) => { if (ended) return; try { f(...a); } catch (e) { errors.push(e.stack || String(e)); } };
@@ -339,14 +340,14 @@ export function boot({ html, url, answers, files, size = [1440, 900], touch = fa
     if (m) { const v = size[m[2] === "width" ? 0 : 1]; return m[1] === "max" ? v <= Number(m[3]) : v >= Number(m[3]); }
     return /pointer: coarse|hover: none/.test(c) ? touch : /reduced-motion: reduce/.test(c);
   };
-  const watch = (say) => class { constructor(f) { this.f = f; } observe(e) { later(() => this.f([say(e)], this)); } unobserve() { return undefined; } disconnect() { return undefined; } };
+  const watch = (say) => class { constructor(f) { this.f = f; this.held = new Map(); } observe(e) { const size = () => String(e._box().slice(2)); if (this.held.get(e) === size()) return; this.held.set(e, size()); later(() => this.f([say(e)], this)); } unobserve(e) { this.held.delete(e); } disconnect() { this.held.clear(); } };
   class PageURL extends URL { static createObjectURL(b) { saved.push(b); return "blob:page"; } static revokeObjectURL() { return undefined; } }
   Object.assign(win, {
     window: win, self: win, document: doc, location, history, innerWidth: size[0], innerHeight: size[1], devicePixelRatio: 1, performance, console, Blob, Intl, URLSearchParams, AbortController, AbortSignal, Response, Headers, TextEncoder, TextDecoder, structuredClone, queueMicrotask, URL: PageURL,
     navigator: { userAgent: "node", onLine: true, connection: { saveData: false }, clipboard: { writeText: async (t) => { win._clip = t; } } },
     matchMedia: (q) => ({ matches: q.split(",").some((p) => p.split(" and ").every(clause)), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }),
     setTimeout: later, clearTimeout: stop, setInterval: every, clearInterval: stop, requestAnimationFrame: (f) => later(() => f(performance.now())), cancelAnimationFrame: stop, requestIdleCallback: (f) => later(() => f({ timeRemaining: () => 9, didTimeout: false }), 4), cancelIdleCallback: stop,
-    getComputedStyle: () => new Proxy({}, { get: (_, k) => (k === "getPropertyValue" ? (n) => (n === "--row" ? (size[0] < 900 ? "52px" : "28px") : "rgba(200,200,200,0.5)") : "") }),
+    getComputedStyle: () => new Proxy({}, { get: (_, k) => (k === "getPropertyValue" ? (n) => (styles[n] || (/^--sc-/.test(n) ? n : "rgba(200,200,200,0.5)")) : "") }),
     ResizeObserver: watch((e) => ({ target: e, contentRect: { width: e._box()[2], height: e._box()[3] } })), IntersectionObserver: watch((e) => ({ target: e, isIntersecting: true, intersectionRatio: 1, boundingClientRect: e.getBoundingClientRect() })),
     MutationObserver: class { observe() { return undefined; } disconnect() { return undefined; } takeRecords() { return []; } },
     Node: PageNode, Element: PageElement, HTMLElement: PageElement, HTMLInputElement: PageElement, SVGElement: PageElement, Event: Ev, CustomEvent: Ev, KeyboardEvent: Ev, PointerEvent: Ev, CSS: { supports: () => false, escape: (s) => s },

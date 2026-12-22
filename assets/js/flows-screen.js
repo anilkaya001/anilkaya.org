@@ -24,7 +24,7 @@
     peekShown: () => beside,
     busy: () => dragging,
     filters: () => shown,
-    boundOf(k) { const at = shown.findIndex((f) => f.k === k); return at < 0 || !ctx.run.applied[at] ? null : ctx.run.bounds[at]; },
+    boundOf(k) { if (frame) compute(); const at = shown.findIndex((f) => f.k === k); return at < 0 || !ctx.run.applied[at] ? null : ctx.run.bounds[at]; },
     company: (i) => firm(ctx.S.t[i]),
     sector: (i) => (ctx.S.sec[i] === K.NO_SECTOR ? null : K.sectorShort(ctx.S.sectors[ctx.S.sec[i]])),
     text: (k, i) => cached(texts, k, i, whole),
@@ -702,7 +702,7 @@
     rail.open();
     pane.reset();
     if (scatter) scatter.reset();
-    table.refresh();
+    table.refresh(K.rowsOf(order, ctx.run.pass));
   }
 
   const switches = () => [...root.querySelectorAll(".sc-on")];

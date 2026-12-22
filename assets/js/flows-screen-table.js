@@ -255,7 +255,7 @@
 
     return {
       show, paint, step: (by) => move(rows.indexOf(ctx.state.focus) + by), layout: () => { sig = ""; show(rows, true); },
-      refresh() { version++; paint(); },
+      refresh(list) { version++; if (list) rows = list; paint(); },
       at: (i) => rows.indexOf(i),
       reveal: (i) => { const at = rows.indexOf(i); if (at >= 0) { reveal(at); paint(); } },
       columns: () => cols.filter((c) => c.id === "m").map((c) => c.k),

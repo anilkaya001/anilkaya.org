@@ -284,7 +284,7 @@
             node.setAttribute("aria-valuemin", String(col.sorted[0] / r.m.per));
             node.setAttribute("aria-valuemax", String(col.sorted[col.n - 1] / r.m.per));
           }
-          r.w = 0;
+          if (r.w) ticks(r);
           watcher.observe(r.el);
           sizes.observe(r.host);
         }
