@@ -218,12 +218,12 @@
       "</header>" +
       '<div class="stage" id="cStage"></div>' +
       '<footer class="course-foot">' +
-        '<button class="btn btn--quiet course-back" id="cPrev" type="button">Back</button>' +
+        '<button class="btn btn--quiet course-back" id="cPrev" type="button" aria-keyshortcuts="Alt+ArrowLeft" title="Alt and the left arrow">Back</button>' +
         '<span class="course-foot__pos" id="cPos"></span>' +
         '<p class="course-turn" id="cTurn" role="status"></p>' +
         '<p class="course-lit" id="cLit" role="status"></p>' +
         '<span class="course-foot__then" id="cThen" aria-hidden="true"></span>' +
-        '<button class="btn" id="cNext" type="button">Next</button>' +
+        '<button class="btn" id="cNext" type="button" aria-keyshortcuts="Enter Alt+ArrowRight" title="Enter">Next</button>' +
       "</footer>" +
     "</section>";
 

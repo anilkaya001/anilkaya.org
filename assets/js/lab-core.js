@@ -574,8 +574,8 @@ def _grab_figs():
   function snug(stream) {
     if (!stream || !stream.classList.contains("is-table")) return;
     stream.style.removeProperty("font-size");
-    const need = stream.scrollWidth, have = stream.clientWidth;
-    if (have && need > have) stream.style.fontSize = Math.max(11, Math.floor(130 * have / need) / 10 - 0.1).toFixed(1) + "px";
+    const need = stream.scrollWidth, have = stream.clientWidth, full = parseFloat(getComputedStyle(stream).fontSize) || 13;
+    if (have && need > have) stream.style.fontSize = Math.max(11, Math.floor(10 * full * have / need) / 10 - 0.1).toFixed(1) + "px";
   }
 
   let way = null;
@@ -652,7 +652,7 @@ def _grab_figs():
   const HREF = "http://www.w3.org/1999/xlink";
   let drawn = 0;
 
-  const signs = (text) => String(text || "").replace(/ ?-> ?/g, " \u2192 ").replace(/<=/g, "\u2264").replace(/>=/g, "\u2265").replace(/!=/g, "\u2260").replace(/\+\/-/g, "\u00b1").replace(/(^|[\s=(,[])-(?=\d)/g, "$1\u2212");
+  const signs = (text) => String(text || "").replace(/ {2,}/g, "\u2003").replace(/ ?-> ?/g, " \u2192 ").replace(/<=/g, "\u2264").replace(/>=/g, "\u2265").replace(/!=/g, "\u2260").replace(/\+\/-/g, "\u00b1").replace(/(^|[\s=(,[])-(?=\d)/g, "$1\u2212");
 
   function vector(text) {
     const doc = new DOMParser().parseFromString(text, "image/svg+xml"), svg = doc.documentElement;

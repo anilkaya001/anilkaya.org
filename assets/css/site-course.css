@@ -235,6 +235,7 @@
 .cell__light > i { position: absolute; left: 0; top: 0; width: 28%; height: 2px; background: linear-gradient(90deg, transparent, var(--white-hot) 70%, transparent); opacity: 0; }
 .is-running > .cell__light > i { opacity: 1; animation: cell-run 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @keyframes cell-run { from { transform: translateX(-100%); } to { transform: translateX(360%); } }
+.cell:has(.boot.show) > .cell__bar::after { opacity: 0; }
 .boot { position: fixed; left: 50%; bottom: calc(var(--s-24) + var(--foot-room)); z-index: 90; display: none; align-items: baseline; gap: var(--s-12); max-width: 92vw; transform: translateX(-50%); color: var(--label-2); font: var(--t-13); }
 .boot.show { display: flex; }
 .boot::after { content: attr(data-s); flex: none; color: var(--label-3); }
@@ -539,6 +540,7 @@
   .stage__touch .fm-room { height: clamp(280px, 46vw, 420px); }
 }
 @media (pointer: coarse) {
+  .quiz__hint { min-width: 44px; }
   .cell__run.btn, .cell__reset { min-height: 44px; min-width: 44px; }
   .cell__again { min-height: 44px; min-width: 44px; top: -14px; }
   .cell__hint { display: none; }
@@ -548,6 +550,8 @@
 @media (max-width: 999.98px) and (min-height: 760px) { .bench .desk__see { position: sticky; top: calc(var(--bar-h) + var(--safe-t) - 8px); } }
 @media (min-width: 2000px) {
   .stage { padding-top: var(--s-64); }
+  .cell__editwrap, .challenge-answer { font: 400 16px / 26px var(--font-mono); }
+  .cell__out, .stage__out { font-size: 15px; line-height: 23px; }
   .stage__text { max-width: 44rem; font: 400 19px / 32px var(--font-text); }
   .bk--statement > :not(.bk__t, .mx--d, .tablewrap) { font-size: 21px; line-height: 35px; }
   .bk :is(.bk__t, summary), .stage__text h3 { font-size: 19px; line-height: 30px; }
