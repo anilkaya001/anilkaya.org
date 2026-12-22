@@ -17,6 +17,7 @@ const OWN = Object.freeze({
   ivrank: (card) => { const v = fin(card.panels.pricedMove && card.panels.pricedMove.ivRank); return v === null ? null : { v: 100 * v, text: formatFixed(100 * v, { dp: 0 }) + " of 100", rail: 100 * v }; },
 });
 
+const low = (s) => (/^[A-Z]{2}/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
 const at2 = (a, k) => { const v = fin(a && a[k]); return v === null ? null : { v, text: formatFixed(v, { dp: 2 }) }; };
 const share = (a, k, signed) => { const v = fin(a && a[k]); return v === null ? null : { v, text: pct(v, 1, signed) }; };
 export const MARKET_OWN = Object.freeze({
@@ -29,10 +30,10 @@ export function defineLook(card, { ticker: t = "", key = "" } = {}, { universe =
   if (!d) return nothing("That word is not one the site defines.");
   const see = d.see && defOf(d.see) ? d.see : key, whole = !t && night && night.status === "ok" && Object.hasOwn(MARKET_OWN, see) ? night : null, base = whole || universe || card, at = str(base && base.generatedAt), day = dayOf(base && base.sessionDate), ready = Boolean(card && card.panels), own = whole ? MARKET_OWN[see](whole) : t && ready && Object.hasOwn(OWN, see) ? OWN[see](card, { ticker: t }, { universe, strips, cardX, quotes, now, today }) : null, p = placed(see, universe, t || null), text = own ? own.text : p && p.said, v = own ? own.v : p && p.value;
   const measured = defOf(see), about = see === key ? d.title : measured.title, facts = [fact("define/" + key, d.title + ": " + d.what + " " + d.how, "define", at, t ? [t] : [])], has = text !== null && text !== undefined && text !== "";
-  if (whole && has) facts.push(fact("define/" + key + "/market", "Across the screened names it was " + text + " in the session of " + shortDay(day) + ".", "market", at, [], [put(null, key, text, about.toLowerCase(), { v, side: signOf(v) })]));
-  if (t && has) facts.push(fact("define/" + key + "/" + t, t + "'s " + about.toLowerCase() + " was " + text + " in the session of " + shortDay(day) + (p && !own && p.pct !== null ? ", above " + p.pct + "% of " + p.n + " names" : "") + ".", own ? "card" : "universe", at, [t], [put(t, "own", text, about.toLowerCase(), { v, side: signOf(v) })]));
+  if (whole && has) facts.push(fact("define/" + key + "/market", "Across the screened names it was " + text + " in the session of " + shortDay(day) + ".", "market", at, [], [put(null, key, text, low(about), { v, side: signOf(v) })]));
+  if (t && has) facts.push(fact("define/" + key + "/" + t, t + "'s " + low(about) + " was " + text + " in the session of " + shortDay(day) + (p && !own && p.pct !== null ? ", above " + p.pct + "% of " + p.n + " names" : "") + ".", own ? "card" : "universe", at, [t], [put(t, "own", text, low(about), { v, side: signOf(v) })]));
   const place = p && p.dist && p.pct !== null ? { pct: p.pct, n: p.n, dist: p.dist, v: kept(p.value) } : null;
   return { facts, used: facts.length, view: envelope("define", d.title, { at, session: day, live: false, t: t || null, sub: null, open: [], key, what: d.what, how: d.how,
-    figures: (t || whole) && has ? [figure(t ? t + ", " + about.toLowerCase() : "On " + shortDay(day), text, "text", { k: Object.hasOwn(measured, "see") ? null : see, note: p && p.year !== null && p.year !== undefined && !own ? ofYear(p.year) : place ? "above " + place.pct + "% of " + place.n + " names" : null, rail: own ? own.rail ?? null : p && p.year !== null && p.year !== undefined ? p.year : place ? place.pct : null })] : [],
+    figures: (t || whole) && has ? [figure(t ? t + ", " + low(about) : "On " + shortDay(day), text, "text", { k: Object.hasOwn(measured, "see") ? null : see, note: p && p.year !== null && p.year !== undefined && !own ? ofYear(p.year) : place ? "above " + place.pct + "% of " + place.n + " names" : null, rail: own ? own.rail ?? null : p && p.year !== null && p.year !== undefined ? p.year : place ? place.pct : null })] : [],
     place, next: askable(key, t || null), note: t && !has && ready ? "No figure of its own is stored for " + t + "." : null, line: d.what }) };
 }

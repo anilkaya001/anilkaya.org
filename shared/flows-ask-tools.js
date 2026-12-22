@@ -650,7 +650,7 @@ const RUN = Object.freeze({
   tide: (d, c) => tideLook(d.market, c, d),
   sectors: (d, c) => sectorsLook(d.breadth, d.market, c, d),
   board: (d, c) => boardLook((d.boards && d.boards.get(c.side === "down" ? "short" : "long")) || null, c),
-  reports: (d, c) => (c.ticker ? ofCard(moveLook)(d, { ...c, report: true }) : { ...reportsFacts(d.universe, c, { events: d.events || null }), view: reportsView(d.universe, c, { events: d.events || null }) }),
+  reports: (d, c) => (c.ticker ? ofCard(moveLook)(d, { ...c, report: true, dated: true }) : { ...reportsFacts(d.universe, c, { events: d.events || null }), view: reportsView(d.universe, c, { events: d.events || null }) }),
   relations: relationsLook,
   neuron: (d) => neuronFacts(d.neuron),
   waterfall: (d, c) => waterfallFacts(d.waterfall, c, d.sel || null),
@@ -669,7 +669,7 @@ export function runTools(plan, data) {
     let out;
     try { out = RUN[c.name](d, c); } catch { out = { facts: [], silence: "A stored row was broken, so that part was not read.", broken: true }; }
     for (const f of out.facts) if (!seen.has(f.id)) { seen.add(f.id); facts.push(f); }
-    if (out.silence) silences.push({ tool: c.name, say: out.silence });
+    if (out.silence) silences.push({ tool: c.name, say: out.silence, ...(out.read ? { read: out.read } : {}) });
     if (out.view) views.push({ ...out.view, id: own(c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : c.sector ? ":" + c.sector : c.name === "board" ? ":" + c.side : "")) });
     ran.push({ ...c, facts: out.facts.length, ...(out.broken ? { broken: true } : {}) });
   }

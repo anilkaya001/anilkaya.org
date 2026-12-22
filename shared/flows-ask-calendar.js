@@ -53,9 +53,9 @@ export function reportsView(universe, { days = 5, when = null, sector = null, ti
   const held = new Set(near.map((c) => c.d)), beyond = (span ? rows : rows.length < 12 && !TIMED[time] ? reportRows(universe, { sector, days: Number.isInteger(universe.hz) ? universe.hz : HORIZON_SESSIONS }).rows : []).filter((x) => !held.has(x.d) && x.m !== null).slice(0, span && !near.length ? VIEW.rank : 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, x.d, Math.round(x.m), null]);
   const first = rows[0], n = rows.length;
   if (!near.length && !beyond.length && !span) return null;
-  return envelope("reports", (sector ? sector + " reports" : "Reports") + (TIMED[time] || "") + ", " + (span ? spanSaid(span) : "next " + count(days, "session")), { at: str(universe.generatedAt), session: base, sub: count(n, "name") + ", largest first", open: [["EARN", null]],
+  return envelope("reports", (sector ? sector + " reports" : "Reports") + (TIMED[time] || "") + ", " + (span ? spanSaid(span) : "next " + count(days, "session")), { at: str(universe.generatedAt), session: base, sub: n > 1 ? count(n, "name") + ", largest first" : null, open: [["EARN", null]],
     days: near, total: n, later: beyond, span, note: TIMED[time] ? "Names whose time is not stated are left out." : "Each name sits on the session that trades its report.",
-    line: first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session")) + "." });
+    line: first && n === 1 ? first.t + " is the only screened name" + (sector ? " of " + sector : "") + " reporting" + (TIMED[time] || "") + (span ? " " + spanSaid(span) : " by " + shortDay(first.d)) + "." : first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session")) + "." });
 }
 
 const RELEASE = Object.freeze({

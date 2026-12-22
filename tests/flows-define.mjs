@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as DEFINE from "../shared/flows-define.js";
 import { MEASURES } from "../shared/flows-ask-kit.js";
+import { MARKET_OWN } from "../shared/flows-ask-define.js";
 import { SIGMA_REF_WINDOW } from "../shared/flows-targets.js";
 import { FALL_RULE } from "../shared/flows-fall.js";
 import * as W from "./lib/ask-world.mjs";
@@ -13,14 +14,16 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
-const PAGES = fs.readdirSync(path.join(ROOT, "assets/js")).filter((f) => /^flows-.*\.js$/.test(f) && !/^flows-(?:define|bar-kit)\.bundle|^flows-bar-define/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, "assets/js", f), "utf8")).concat(fs.readdirSync(path.join(ROOT, "shared")).filter((f) => /^flows-(?:pages|page-|ask-names|ask-market|ask-kit)/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, "shared", f), "utf8"))).join("\n").toLowerCase();
+const PAGES = fs.readdirSync(path.join(ROOT, "assets/js")).filter((f) => /^flows-.*\.js$/.test(f) && !/^flows-(?:define|bar-kit)\.bundle|^flows-bar-define/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, "assets/js", f), "utf8")).concat(fs.readdirSync(path.join(ROOT, "shared")).filter((f) => /^flows-(?:pages|page-|ask-)/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, "shared", f), "utf8"))).join("\n").toLowerCase();
+const SHELL = fs.readFileSync(path.join(ROOT, "shared/flows-pages.js"), "utf8") + fs.readdirSync(path.join(ROOT, "shared")).filter((f) => /^flows-page-/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, "shared", f), "utf8")).join("");
 const words = (s) => s.trim().split(/\s+/).length;
 const U = W.universe({ n: 120, seed: 17 });
 
 const PRINTED = [["Net calls", "netCalls"], ["Net puts", "netPuts"], ["0DTE", "odte"], ["Flow bias", "bias"], ["Breadth", "breadth"], ["Put/Call", "pc"], ["30-day implied", "iv30"], ["IV percentile", "ivp"], ["IV rank", "ivrank"], ["Max pain", "pain"], ["Call wall", "callWall"], ["Put wall", "putWall"], ["Gamma flip", "flip"], ["Dealer \u03b3", "gex"], ["Short interest", "si"],
   ["Next report", "report"], ["Relative volume", "rvol"], ["Market value", "mcap"], ["Implied less realised", "vrp"], ["25\u0394 put less call", "skew"], ["At the money", "atm"], ["Move, in typical days", "days"], ["Score", "score"], ["Agreement", "agr"], ["Conviction", "agr"], ["Side unknown", "noSide"], ["Bought, ask side", "bought"], ["Sold, bid side", "bidSide"], ["Win % (implied)", "win"], ["Premium \u00f7 collateral", "ratio"], ["  RSI : ", "rsi"], ["MAX PAIN.", "pain"],
   ["Next report, not confirmed", "report"], ["30-day implied, 23:16 TRT", "iv30"], ["Day change, 23:16 TRT", "chg"], ["One deviation, 5 sessions", "move5"], ["Implied, 10 sessions", "move10"], ["10d move", "move10"], ["Implied, 1 session", "move1"], ["Dealer gamma, all expiries", "gex"], ["Nearest 8, per 1%", "gexNear"], ["Touches it on the way", "touch"], ["Quotes allow", "quotes"], ["All 11 sectors", "sectorNet"], ["Bid and ask", "quote"]];
-const UNKEYED = ["Implied, 5 days", "Implied, 9 sessions", "Bought, bid side", "Calls, last hour", "IV rank, 9 days"];
+const HERE = [["long", "In its year", "range52"], ["market", "In its year", "ivp"], ["long", "Implied", "move10"], ["market", "Implied", "iv30"], ["events", "Implied", "erImplied"], ["watch", "Mon net", "prem"], ["short", "Today", "prem"], ["positioning", "Bought", null], ["market", "Bought", "breadth"], ["ledger", "Tilt", null], ["ledger", "Premium", "held"], ["flowlab", "Premium", "gross"], ["flowlab", "Calls", null], ["ticker", "Price", null], ["moves", "Latest flow", "prem"], ["overview", "IV", "iv30"], ["now", "IV", null]];
+const UNKEYED = ["Median", "Change", "Today", "SPY", "Implied, 5 days", "Implied, 9 sessions", "Bought, bid side", "Calls, last hour", "IV rank, 9 days"];
 
 function battery(D) {
   const fails = [], check = (c, m) => { if (!c) fails.push(m); }, same = (a, b, m) => { try { assert.deepEqual(a, b); } catch { fails.push(m + " (got " + JSON.stringify(a) + ", wanted " + JSON.stringify(b) + ")"); } };
@@ -38,7 +41,7 @@ function battery(D) {
     check(d.year === null || Object.hasOwn(MEASURES, d.year), k + ": and so is its own year's");
     for (const n of d.names) { const key = n.toLowerCase(); check(!owner.has(key), "the label \u201c" + n + "\u201d names one figure, not two (" + k + ", " + owner.get(key) + ")"); owner.set(key, k); }
     for (const q of [d.ask, d.all]) check(q === null || (/\?$/.test(q) && q.length <= 90 && !/\b(?:should|buy it|sell it)\b/i.test(q)), k + ": the question it offers is a question (" + q + ")");
-    const shown = d.col !== null || d.names.some((n) => PAGES.includes(n)) || D.PLACES.some(([, x]) => x === k) || Object.values(D.COLUMN_KEYS).includes(k);
+    const shown = d.col !== null || d.names.some((n) => PAGES.includes(n)) || D.PLACES.some(([, x]) => x === k) || D.LOCAL.some(([, x]) => Object.values(x).includes(k)) || Object.hasOwn(MARKET_OWN, k) || Object.values(D.COLUMN_KEYS).includes(k);
     check(shown, k + ": it is printed somewhere on the site under one of its names");
     same(D.keyOf(k), k, k + ": it is found by its own name");
   }
@@ -51,9 +54,12 @@ function battery(D) {
     check(Object.hasOwn(D.DEFS, k), "the place " + selector + " is defined");
     for (const part of selector.split(",")) { const last = /([#.])([A-Za-z][\w-]*)(?:\[[^\]]*\])?$/.exec(part.trim()); check(last && PAGES.includes(last[2].toLowerCase()), "the place " + part.trim() + " is on a page"); }
   }
-  const place = new Map(D.PLACES), moves = fs.readFileSync(path.join(ROOT, "assets/js/flows-moves.js"), "utf8");
-  check(/signed\(x\.m\) \+ " IV-days/.test(moves) && /mv-v" data-k="m">' \+ signed\(x\.m\)/.test(moves) && place.get(".mv-v") === "ivdays", "on Moves the ranked figure is the move in IV-days, and is explained as that");
-  check(/mv-chip2" data-k="how"/.test(moves) && place.get(".mv-chip2") === "rare", "and the chip beside it is how often the name has moved that far");
+  for (const [q, names] of D.LOCAL) {
+    for (const [label, k] of Object.entries(names)) check(k === null || Object.hasOwn(D.DEFS, k), q + ": \u201c" + label + "\u201d is defined or said to be nothing");
+    for (const part of q.split(",")) { const slug = /data-flows-page="(\w+)"/.exec(part), last = /\.([a-z][\w-]*)/.exec(part); check(slug ? SHELL.includes(slug[1]) : last && PAGES.includes(last[1]), "the place " + part.trim() + " is on a page"); }
+  }
+  for (const [page, label, k] of HERE) same(D.keyOfLabel(label, (q) => q.includes('data-flows-page="' + page + '"')), k, "ONE WORD, TWO PAGES, TWO MEANINGS: \u201c" + label + "\u201d on " + page);
+  same(D.keyOfLabel("Health Care", (q) => q === ".nb-tags"), "held", "a light of the flow network carries the premium of the windows it holds");
   for (const [col, k] of Object.entries(D.COLUMN_KEYS)) check(Object.hasOwn(D.DEFS, k), "the board column " + col + " is defined");
 
   check(new RegExp("\\b" + SIGMA_REF_WINDOW + " sessions").test(D.DEFS.sig.how), "the typical day's window is the one it is computed on (" + SIGMA_REF_WINDOW + ")");
@@ -92,12 +98,14 @@ const PLANTS = [
   ["a definition of two sentences in one", [['"The strike that holds the most call gamma."', '"The strike that holds the most call gamma. It is a level."']]],
   ["a forecast in a definition", [['"The strike that holds the most put gamma."', '"The strike where the price will find support."']]],
   ["a figure no page prints", [['["max pain"], { ask: GAMMA }', '["utmost pain"], { ask: GAMMA }']]],
-  ["a missing figure read as zero", [["typeof v === \"number\" && Number.isFinite(v) ? v / unit[1] : null", "(v || 0) / unit[1]"]]],
+  ["a missing figure read as zero", [["(typeof v === \"number\" && Number.isFinite(v) ? (d.h ? moveOver(v / unit[1], d.h) : v / unit[1]) : null)", "(d.h ? moveOver((v || 0) / unit[1], d.h) : (v || 0) / unit[1])"]]],
   ["a place among the names above", [["pct: v === null || v === undefined ? null : shareBelow(vals, v)", "pct: v === null || v === undefined ? null : 100 - shareBelow(vals, v)"]]],
   ["the first name's year for every name", [["universe.cols[d.year][i] : null", "universe.cols[d.year][0] : null"]]],
   ["the market's question on a name", [["return t && d.ask ? d.ask.replaceAll(\"{t}\", t) : d.all || null;", "return d.all || null;"]]],
   ["a place that is not on a page", [["[\".hm-qiv\", \"iv30\"]", "[\".hm-iv-old\", \"iv30\"]"]]],
-  ["IV-days explained as typical days", [["[\".mv-v\", \"ivdays\"]", "[\".mv-v\", \"days\"]"]]],
+  ["one page's word taken for another's", [["for (const [q, names] of at && own ? LOCAL : []) {", "for (const [q, names] of []) {"]]],
+  ["a word that is nothing here given a meaning", [["{ bought: null, sold: null }", "{ bought: \"breadth\", sold: \"breadth\" }"]]],
+  ["the last hour read as the session", [["days?|hours?|expir", "days?|expir"]]],
   ["the wrong window for a typical day", [["log return of 252 sessions", "log return of 63 sessions"]]],
   ["labels matched to the letter", [["String(s || \"\").toLowerCase()", "String(s || \"\")"]]],
 ];

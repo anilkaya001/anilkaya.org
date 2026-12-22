@@ -90,6 +90,9 @@ function nameRules(T) {
     same([l.view.now, l.view.iv, l.view.figures[0].value, l.view.figures[1].value, l.view.figures[1].note], [{ v: 0.3, at: new Date(NOW).toISOString() }, 0.4512, 0.4512, 0.3, "\u221215.1 points since"], "a live reading is carried beside the close, not in its place");
     check(l.facts.length === r.facts.length + 1 && placeOf(l, A + ".iv30.now").said === "30.0%" && placeOf(l, A + ".iv30").said === "45.1%", "and the model is told both, each under its own name");
     same(look({ name: "vol", ticker: A }, DATA({ strips: { ...LIVE, session: DAY } })).view.now, null, "a live reading of the close's own session adds nothing");
+    const row = look({ name: "vol", ticker: B }, DATA({ cards: new Map() })).view, iv = cell("iv30", B), real = cell("rv20", B);
+    same([row && row.iv, row && row.rv, row && row.session, row && noteOf(row, "iv30"), row && row.tenors], [KIT.kept(iv), KIT.kept(real), DAY, "above " + cell("ivp", B) + "% of its year", []], "A NAME WITH NO CARD HAS ITS VOLATILITY READ from the night's own row");
+    check(row && row.word === KIT.richness(cell("ivp", B), iv - real) && row.line.startsWith(B + "'s volatility is " + row.word + ": above " + cell("ivp", B) + "% of its year, "), "and rich or cheap is judged on it the same way (" + (row && row.line) + ")");
   });
 
   step("gamma", () => {
@@ -112,6 +115,10 @@ function nameRules(T) {
     same(look({ name: "gamma", ticker: A }, withCard(thin)).view.levels.pain, undefined, "a thin max pain is not drawn");
     check(r.facts[0].say.startsWith("On the feed's convention") && v.note === "Dealers long calls, short puts: the feed's convention.", "the convention is said with it");
     same(look({ name: "gamma", ticker: A }, withCard(W.card(A, { grid: false }))).view, undefined, "with no grid nothing is drawn");
+    const asked = (level, c = CARD) => look({ name: "gamma", ticker: A, level }, withCard(c)).view.line, away = (k) => (100 * Math.abs(k / CARD.engine.spot - 1)).toFixed(1) + "% " + (k > CARD.engine.spot ? "above" : "below") + " the price.";
+    same([asked("call"), asked("put"), asked("flip")], [A + "'s call wall stood at 225, " + away(225), A + "'s put wall stood at 200, " + away(200), A + "'s dealer gamma changed sign at " + KIT.price(CARD.zeroGamma) + ", " + away(CARD.zeroGamma)], "ASKED FOR ONE LEVEL THE SENTENCE LEADS WITH IT and how far it stands");
+    check(/^No max pain of SYA101 is printed: too little expires/.test(asked("pain", thin)), "a level that is not printed says why (" + asked("pain", thin) + ")");
+    check(/; bright is [A-Z][a-z]{2} \d+ alone$/.test(v.sub), "and what the bright part of a bar is stands on the card (" + v.sub + ")");
   });
 
   step("compare", () => {
@@ -137,6 +144,10 @@ function nameRules(T) {
     check(says(t.view.figures[0].value, cell("tilt")) && t.view.place.pct === KIT.shareBelow(W.cellsOf(U, "tilt"), cell("tilt")) && placeOf(t, A + ".own") !== null, "with the name's own figure beside it, placed among the names");
     same(f.view.figures[0].value, KIT.price(CARD.zeroGamma), "or the card's, where the figure is the card's");
     check(look({ name: "define", key: "weather", ticker: A }).view === undefined, "a word the site does not define is not made up");
+    const M = { status: "ok", generatedAt: BUILT, sessionDate: DAY, n: 480, breadth: { bull: 250, tilt: 0.12 }, pcr: { volume: 0.83, premium: 1.21 }, vol: { iv30dMedian: 0.416 }, capTide: { value: 0.143 }, premium: { tilt: -0.056 } }, whole = (key) => look({ name: "define", key, ticker: "" }, DATA({ night: M })).view.figures.map((x) => [x.label, x.value]);
+    same([whole("breadth"), whole("pc"), whole("pcPrem"), whole("ivmed"), whole("capTide"), whole("bias")], [["250 of 480 net bought"], ["0.83"], ["1.21"], ["41.6%"], ["+14.3%"], ["\u22125.6%"]].map((x) => [["On Dec 7", x[0]]]), "A MEASURE OF THE WHOLE MARKET CARRIES THE MARKET'S OWN FIGURE");
+    const own = 0.4437, ranked = { ...CARD, panels: { ...CARD.panels, pricedMove: { ...CARD.panels.pricedMove, ivRank: own } } }, rank = look({ name: "define", key: "ivrank", ticker: A }, withCard(ranked)).view.figures[0];
+    same([rank && rank.label, rank && rank.value], [A + ", IV rank", Math.round(100 * own) + " of 100"], "IV RANK IS THE CARD'S OWN, on its scale of a hundred, and keeps its capitals");
     for (const [q, k] of [["what is vanna", "vannaT"], ["what does flow tilt mean", "tilt"], ["explain gamma flip", "flip"], ["whats max pain??", "pain"], ["define iv rank", "ivrank"], ["what is an implied move", "moveT"], ["what are gamma walls", "wallT"], ["wtf is charm", "charmT"], ["what is a cat", null], ["what is net delta", "delta"], ["what is the put/call ratio", "pc"], ["what does IV mean", "impliedT"], ["what is privacy", null]]) same((DEFINE.keyOfWords(q) || { key: null }).key, k, "\u201c" + q + "\u201d finds its word");
   });
   return fails;
@@ -190,6 +201,9 @@ function marketRules(T) {
       check(r.facts.some((f) => f.id === "tool:board/" + side + "/climb" && f.say.includes("up 7 places")), "the furthest climb is said");
     }
     same(look({ name: "board", side: "up" }, DATA({ boards: new Map() })).view, undefined, "a board not published is not drawn");
+    const b = W.board("long"), third = b.rows[2], put = look({ name: "board", side: "up", ticker: third.t }).view, off = look({ name: "board", side: "up", ticker: "SYZ999" }).view;
+    check(put.line === third.t + " is number 3 of 26 on the Bullish board, at +" + third.s + "." && put.t === third.t, "ASKED FOR ONE NAME'S PLACE THE SENTENCE IS THAT PLACE (" + put.line + ")");
+    check(/^SYZ999 is not on the Bullish board/.test(off.line), "and a name that is not on it is said so (" + off.line + ")");
     same(look({ name: "board", side: "up" }, DATA({ boards: new Map([["long", { ...W.board(), rows: [] }]]) })).facts.length, 1, "an empty board is said to be empty");
   });
 
@@ -241,6 +255,8 @@ function marketRules(T) {
     const some = look({ name: "relations", ticker: A }, DATA({ strips: LIVE })).view;
     check(some.chg === KIT.kept(cell("chg")) && some.moved.day === DAY && some.note === "Moves are of Dec 7.", "MOVES OF TWO SESSIONS ARE NEVER SET SIDE BY SIDE: with one partner not live, all are the close's");
     same([fig(v, "Group"), fig(v, "Mean correlation"), fig(v, "Moves the market explains"), look({ name: "relations", ticker: A }, DATA({ relations: () => ({ status: "absent", ticker: A }) })).view], ["7", 0.57, 0.34, undefined], "and the group's own figures");
+    const beta = look({ name: "relations", ticker: A, beta: true });
+    check(beta.view.line.startsWith(A + "'s beta is " + rel.beta.toFixed(2) + " over ") && (placeOf(beta, A + ".beta") || {}).said === rel.beta.toFixed(2), "ASKED FOR ITS BETA THE SENTENCE IS ITS BETA, with its window (" + beta.view.line + ")");
   });
 
   step("ledger", () => {
@@ -266,6 +282,8 @@ function calendarRules(T) {
     check(v.days.flatMap((d) => d.rows).concat(v.later).every((r) => r[2] === null || Number.isInteger(r[2])) && !/%/.test(v.line), "NO MOVE OF THE FEED'S OWN STANDS BESIDE A REPORT");
     const jan = { from: "2026-12-14", to: "2026-12-31" }, r = look({ name: "reports", days: 5, when: jan }), want = pool.filter((x) => x[3] >= jan.from && x[3] <= jan.to).sort((a, b) => b[2] - a[2]);
     check(r.view.total === want.length && r.view.line === want[0][0] + " is the largest, trading its report on " + KIT.shortDay(want[0][3]) + "." && r.view.days.every((d) => d.d >= jan.from && d.d <= jan.to) && r.view.later.every((x) => x[1] >= jan.from && x[1] <= jan.to), "THE DATES ASKED FOR ARE THE DATES ANSWERED (" + r.view.line + ")");
+    const alone = pool.filter((x) => pool.filter((y) => y[3] === x[3]).length === 1)[0], one = alone && look({ name: "reports", days: 5, when: { from: alone[3], to: alone[3] } }).view;
+    check(!alone || (one.line === alone[0] + " is the only screened name reporting on " + KIT.shortDay(alone[3]) + "." && one.sub === null), "A LIST OF ONE IS NOT CALLED THE LARGEST (" + (one && one.line) + ")");
     const none = look({ name: "reports", days: 5, when: { from: "2027-05-03", to: "2027-05-04" } }).view;
     check(none.total === 0 && /^No screened name trades a report from May 3 to May 4\.$/.test(none.line), "a window with none says so (" + none.line + ")");
     const marked = look({ name: "reports", days: 5 }, DATA({ universe: { ...U, edUnstated: Object.fromEntries(U.t.map((t) => [t, 99])) } })).view;
@@ -441,6 +459,10 @@ const PLANTS = [
   [nameRules, f("gamma"), "a wall outside the window", [[".concat([lv.call, lv.put].filter((k) => k !== undefined && !within(k)).map((k) => [k, null, null]))", ""]]],
   [nameRules, f("gamma"), "a strike that was not read as a zero", [[".map((k) => [k, null, null])", ".map((k) => [k, 0, 0])"]]],
   [nameRules, f("gamma"), "a missing gamma as a figure", [[".map(fin), got = cells.filter((v) => v !== null)", ".map((v) => fin(v) ?? 7), got = cells"]]],
+  [nameRules, f("gamma"), "a level asked for and the book answered", [["level = null } = {}", "level: unused = null, level2: level = null } = {}"]]],
+  [nameRules, f("names"), "no volatility for a name with no card", [["if (!card || !card.x || !card.x.vol) return volFromRow(t, universe, strips, now);", "if (!card || !card.x || !card.x.vol) return missing(t);"]]],
+  [nameRules, f("define"), "the market's own figure left out", [["whole = !t && night && night.status === \"ok\"", "whole = false && night && night.status === \"ok\""]]],
+  [nameRules, f("define"), "a rank out of one", [["formatFixed(100 * v, { dp: 0 }) + \" of 100\"", "formatFixed(v, { dp: 0 }) + \" of 100\""]]],
   [nameRules, f("beside"), "the lines not started together", [["round(x / a[0] - 1, 5)", "round(x / a[a.length - 1] - 1, 5)"]]],
   [nameRules, f("beside"), "two sessions under one day", [["one = quotes.every((q) => q.session === quotes[0].session)", "one = true"]]],
   [nameRules, f("define"), "a figure in place of a meaning", [["place, next: askable(key, t || null), note: t && !has && ready ? \"No figure of its own is stored for \" + t + \".\" : null, line: d.what", "place, next: null, note: null, line: d.title + \".\""]]],
@@ -449,6 +471,8 @@ const PLANTS = [
   [marketRules, f("market"), "a name asked about but not placed", [["i0 = mark ? rows.findIndex((x) => x.t === mark) : -1", "i0 = -1"]]],
   [marketRules, f("market"), "a percentile on its own scale", [["full: m.unit === \"of100\" ? [0, 100] : null", "full: null"]]],
   [marketRules, f("market"), "the cheapest by the year alone", [["rows = rated.filter((x) => x.w === word)", "rows = rated.filter((x) => (low ? x.p <= 25 : x.p >= 75))"]]],
+  [marketRules, f("market"), "a name asked about on a board and the leader answered", [["line: mine ? ticker + \" is number \"", "line: false ? ticker + \" is number \""]]],
+  [marketRules, f("market"), "a beta asked for and a partner answered", [["line: beta && fin(rel.beta) !== null ?", "line: false ?"]]],
   [marketRules, f("market"), "every row called new", [["r.nw === true ? \"new\" : fin(r.dr)]), full", "\"new\"]), full"]]],
   [marketRules, f("market"), "the calls' share by count", [["if (r.cp === \"C\") sum.calls += r.prem;", "if (r.cp === \"C\") sum.calls += 1;"]]],
   [marketRules, f("market"), "puts bought counted as bullish", [["sum.bull += r.prem * (r.cp === \"C\" ? ask : bid);", "sum.bull += r.prem * ask;"]]],
@@ -463,6 +487,7 @@ const PLANTS = [
   [marketRules, f("market"), "an unknown net as a zero", [["fin(r.takerC) === null ? null : Math.round(r.takerC / 100)", "Math.round((r.takerC || 0) / 100)"]]],
   [marketRules, f("market"), "the ledger's reason dropped", [["note: other || why || ", "note: other || "]]],
   [calendarRules, f("calendar"), "the month asked for ignored", [["(!span || (d >= span.from && d <= span.to))", "(!span || true)"]]],
+  [calendarRules, f("calendar"), "one name called the largest", [["line: first && n === 1 ?", "line: false ?"]]],
   [calendarRules, f("calendar"), "a release already out", [["ms <= now ||", ""]]],
   [calendarRules, f("calendar"), "the feed's odd reading printed raw", [["!RAW.test(t) ? null :", "false ? null :"]]],
   [calendarRules, f("calendar"), "every release for the one asked", [[" || (event && !isRelease(event, r))", ""]]],

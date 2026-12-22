@@ -122,6 +122,8 @@ function battery(T, deck = DECK) {
     const past = view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2028-01-21") }, closed).silence;
     check(/ end on Jun 18\.$/.test(past), "A DATE PAST THE LAST CURVE IS REFUSED, NEVER ANSWERED FOR ANOTHER (" + past + ")");
     check(/has passed/.test(view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2026-12-01") }, closed).silence), "and a date behind it too");
+    const offer = run({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2028-01-21") }, closed).silences[0].read;
+    check(offer && offer.t === A && offer.exp === "2027-06-18" && offer.dates.some((x) => x.e === EXP), "A REFUSAL OFFERS THE LAST DAY THAT CAN BE READ (" + JSON.stringify(offer && offer.exp) + ")");
     const jan = view({ name: "odds", ticker: A, price: 230, dir: "above", when: { kind: "month", from: "2027-01-01", to: "2027-01-31", aim: "2027-01-15" } }, closed), rep = view({ name: "odds", ticker: A, price: 230, dir: "above", when: { kind: "report" } }, closed);
     check(jan.exp === EXP, "a month is its own expiry");
     const eve = view({ name: "odds", ticker: A, price: 230, dir: "above", when: { kind: "report", how: "before" } }, closed), blank = world(card); blank.cards.get(A).cardX.earnings = {};
@@ -170,6 +172,12 @@ function battery(T, deck = DECK) {
     const G = Object.fromEntries(v.greeks.map((g) => [g[0], g[1]])), q = e.forward.qImpl, delta = Math.exp(-q * T0) * Phi(d1), vega = card.engine.spot * Math.exp(-q * T0) * n1 * Math.sqrt(T0);
     check(near(Number(G.Delta), delta, 0.0051) && near(Number(G.Vega.replace(/[+$]/g, "")), vega, 0.51), "ITS GREEKS ARE FOR ONE CONTRACT: delta for a dollar, vega for a point (" + G.Delta + ", " + G.Vega + ")");
     check(near(v.even, K + (row[1] + row[2]) / 2, 1e-3) && v.open[0][0] === "VIEW", "its breakeven is the strike and the middle of its quote");
+    const asked = (o) => run({ name: "contract", ticker: A, right: "C", strike: K, when: whole(EXP), ...o }, closed).views[0].line, two = (x) => x.toFixed(2);
+    check(v.line === "SYA101 Jan 15 230 call was quoted at " + two(row[1]) + " bid, " + two(row[2]) + " ask. Options price a " + share(at(K)) + " chance that SYA101 finishes above 230 on Jan 15.", "A CONTRACT ANSWERS WITH ITS QUOTE, then its chance (" + v.line + ")");
+    check(asked({ greek: "delta" }) === "One SYA101 Jan 15 230 call has a delta of " + two(delta) + ".", "ASKED FOR ONE GREEK IT LEADS WITH THAT GREEK (" + asked({ greek: "delta" }) + ")");
+    check(near(Number(/gains \$(\d+) for one volatility point\.$/.exec(asked({ greek: "vega" }))?.[1]), vega, 0.51) && /^One SYA101 Jan 15 230 call loses \$\d+ a day if nothing moves\.$/.test(asked({ greek: "theta" })), "in dollars for one contract (" + asked({ greek: "vega" }) + ")");
+    const gone = Number(/ an? (\d+)% chance the SYA101 Jan 15 230 call expires worthless\.$/.exec(asked({ end: "worthless" }))?.[1]), kept = Number(/ an? (\d+)% chance the SYA101 Jan 15 230 call expires in the money\.$/.exec(asked({ end: "money" }))?.[1]);
+    check(near(gone / 100, 1 - at(K), 0.0051) && near(kept / 100, at(K), 0.0051), "EXPIRING WORTHLESS IS THE OTHER SIDE OF FINISHING PAST THE STRIKE (" + gone + ", " + kept + ")");
     const put = run({ name: "contract", ticker: A, right: "P", strike: 200, when: whole(EXP) }, closed).views[0];
     check(near(put.p, 1 - at(200), 5e-5) && / below 200 /.test(put.line) && put.even < 200, "a put finishes below (" + put.line + ")");
     check(/No 231 call .* nearest are 230 and 235\./.test(view({ name: "contract", ticker: A, right: "C", strike: 231, when: whole(EXP) }, closed).silence), "a strike that is not listed names the two beside it");
@@ -185,7 +193,9 @@ function battery(T, deck = DECK) {
     const live = view({ name: "move", ticker: A, sessions: 10 }, open);
     check(near(live.rows[2][1], 0.3 * Math.sqrt(10 / 252), 1e-7) && live.live === true && near(live.spot, 220.5, 1e-9), "in the session it is the live volatility at the live price");
     const X = { ...W.cardX(), term: { eventMove: { sd: 0.071 }, silent: {} }, earnings: { next: { d: "2026-12-16", sessions: 7, confirmed: true }, events: [["2026-09-10", "postmarket", 0.05, -0.04], ["2026-06-11", "postmarket", 0.05, 0.09], ["2026-03-12", "postmarket", 0.05, 0.02]] } }, w = { ...closed, cards: new Map([[A, { card, cardX: X }]]) }, rep = run({ name: "move", ticker: A, report: true }, w);
-    check(rep.views[0].line === "Options price 7.1% either way for SYA101's report, one deviation." && said(rep, A + ".move.past").said === "4.0%", "for a report it is the report's own move, beside what its reports did (" + rep.views[0].line + ")");
+    check(rep.views[0].line === "Options price 7.1% either way for SYA101's report; past ones moved 4.0%." && said(rep, A + ".move.past").said === "4.0%", "for a report it is the report's own move, beside what its reports did (" + rep.views[0].line + ")");
+    const due = run({ name: "reports", ticker: A }, w).views[0].line;
+    check(due === "SYA101's next report is dated Dec 16. Options price 7.1% either way for it.", "ASKED WHEN IT REPORTS THE DATE COMES FIRST (" + due + ")");
     const none = view({ name: "move", ticker: A, report: true }, { ...closed, cards: new Map([[A, { card, cardX: { ...X, term: { eventMove: { sd: null }, silent: { eventMove: "far" } } } }]]) });
     check(none.sd === null && /^No two expiries/.test(none.note) && !/\b0\.0%/.test(none.line), "a report with no price of its own says why, never zero");
   });
@@ -229,7 +239,7 @@ const PLANTS = [
   ["a range read as its upper end", CH, [["const p = [Math.max(0, a[0] - b[1]), Math.max(0, a[1] - b[0])];", "const p = flip(b);"]]],
   ["a day between two expiries answered for the nearer", CH, [["if (x) return found(x);\n  let s = 0;", "if (x || nearest(all, when.to)) return found(x || nearest(all, when.to));\n  let s = 0;"]]],
   ["a date past the curves answered for the last", CH, [["if (when.from > end) {", "if (when.from > \"9999\") {"]]],
-  ["today read as the next expiry", CH, [["return x ? found(x) : no(\"No option of \" + t + \" with a sound curve expires today.\");", "return found(x || all[0]);"]]],
+  ["today read as the next expiry", CH, [["return x ? found(x) : no(\"No option of \" + t + \" with a sound curve expires today.\", all[0]);", "return found(x || all[0]);"]]],
   ["curves of last week read today", CH, [["lag: 2,", "lag: 9,"]]],
   ["the fit left out", N, [["sub: [fitSaid(fit), s === 0 ?", "sub: [s === 0 ?"]]],
   ["a loose curve that leads", N, [["leads = loose && w !== null", "leads = false && w !== null"]]],
@@ -243,6 +253,11 @@ const PLANTS = [
   ["a put read as a call", X, [["dir: cp === \"C\" ? \"above\" : \"below\" }, S), p = sound", "dir: \"above\" }, S), p = sound"]]],
   ["the strike of another", X, [["if (!leg && strikes.length) {", "if (false) {"]]],
   ["greeks for one share under a contract's name", X, [["g = G && dollarGreeks(G, card.engine.spot)", "g = G && { ...dollarGreeks(G, card.engine.spot), vegaPt: G.vega / 100 }"]]],
+  ["the greek asked for left out", X, [["Object.hasOwn(GREEK, greek || \"\")", "false"]]],
+  ["worthless read as in the money", X, [["end === \"worthless\" ? [1 - p[1], 1 - p[0]] : p", "p"]]],
+  ["a contract that opens on the chance and leaves its quote", X, [["two ? name + \" was quoted at \"", "false ? name + \" was quoted at \""]]],
+  ["the date of a report left for the move", X, [["line: dated && due", "line: false && due"]]],
+  ["a refusal with nothing to press", CH, [["offer: x && {", "offer: null && {"]]],
   ["a breakeven at the ask on both sides", X, [["cp === \"C\" ? K + mid : K - mid", "K + mid"]]],
 ];
 let planted = 0;

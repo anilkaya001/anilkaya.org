@@ -170,7 +170,7 @@ const readBack = (t, picked, model, asked) => ({ t, touch: Boolean(asked && aske
 export function smileLook(card, { ticker: t, when = null } = {}, { cardX = null, strips = null, quotes = null, now = null, today = null } = {}) {
   if (!card || !card.engine) return missing(t);
   const at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: quoteOf(card, strips, t, { bars: 2, now }), now }), picked = why ? { why } : pickDay(model, when, { t, today, report: reportOf(cardX) });
-  if (picked.why) return nothing(picked.why);
+  if (picked.why) return nothing(picked.why, picked.offer);
   if (picked.joined) return nothing("No option of " + t + " expires on " + shortDay(picked.day) + ", so no smile is drawn for it.");
   const e = engineAt(card, picked.day), slice = e && sliceFromSummary(e), kq = e && Array.isArray(e.smile.kq) && fin(e.smile.kq[0]) !== null && fin(e.smile.kq[1]) !== null ? e.smile.kq : null;
   if (!slice || !kq) return nothing("The " + shortDay(picked.day) + " curve of " + t + " could not be read.");
@@ -194,7 +194,7 @@ export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes 
   const q = quoteOf(card, strips, t, { bars: 2, now }), at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: q, now });
   if (why) return nothing(why + " No chance is read for " + t + ".");
   const picked = pickDay(model, call.when || null, { t, today, report: reportOf(cardX) });
-  if (picked.why) return nothing(picked.why);
+  if (picked.why) return nothing(picked.why, picked.offer);
   const s = picked.s, S = spotAt(model, s), asked = askedOf(call, S, q.chg > -1 ? q.px / (1 + q.chg) : null), day = dayOf(card.sessionDate), on = shortDay(picked.day);
   if (!asked) return nothing("That price could not be read for " + t + ".");
   if (asked.stay && asked.side && (asked.side === "above" ? S <= asked.k : S >= asked.k)) return nothing(t + " is already " + (asked.side === "above" ? "below " : "above ") + strikeOf(round(asked.k, 2)) + ", at " + price(S) + ".");

@@ -41,7 +41,7 @@ export function gammaLook(card, { ticker: t, level = null } = {}, { strips = nul
     lv.flip === undefined ? null : figure("Gamma flip", price(lv.flip), "text", { k: "flip", note: q.px === null ? null : pct(lv.flip / q.px - 1, 1, true) + " from the price" }),
   ].filter(Boolean);
   const split = side !== null && side !== part, nearest = n === 1 ? "in the nearest expiry" : "in the nearest " + n, one = Object.hasOwn(ASKED, level || "") ? level : null, own = one && lv[one], where = own === undefined || own === null || q.px === null ? null : one === "flip" ? t + "'s dealer gamma changed sign at " + price(own) + ", " + apart(own, q.px) + "." : t + "'s " + ASKED[one] + " stood at " + strikeOf(own) + ", " + apart(own, q.px) + ".";
-  return { facts, used: facts.length, view: envelope("gamma", t + " dealer gamma by strike", { at, session: day, live: false, t, sub: "Open interest, " + count(n, "nearest expiry", "nearest expiries") + (held.last ? ", to " + shortDay(held.last) : ""), open: [["GEX", t], ["HEDGE", t]],
+  return { facts, used: facts.length, view: envelope("gamma", t + " dealer gamma by strike", { at, session: day, live: false, t, sub: "Open interest, " + count(n, "nearest expiry", "nearest expiries") + (held.last ? ", to " + shortDay(held.last) : "") + (held.front ? "; bright is " + shortDay(held.front) + " alone" : ""), open: [["GEX", t], ["HEDGE", t]],
     figures, rows, front: held.front, spot: round(q.px ?? readSpot(card), 4), levels: { ...lv }, cover, note: "Dealers long calls, short puts: the feed's convention.",
     line: where ? where
       : one ? "No " + ASKED[one] + " of " + t + (one === "pain" ? " is printed: too little expires to read one." : " is stored.")
