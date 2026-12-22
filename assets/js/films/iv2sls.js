@@ -206,8 +206,8 @@
 
   function spread(s, box) {
     const w = box.w, X = (v) => box.x + (v - LO) / (HI - LO) * w, ppu = w / (HI - LO), high = box.h * (box.phone ? 0.94 : 0.98), base = box.y + box.h;
-    const p = clamp(Math.sqrt(high * 0.86 * TIGHT * ppu * 2.5066 / REPS), 3, 22), cols = Math.round(w / p), pw = w / cols,
-      inside = s.sorted.filter((v) => v >= LO && v < HI), pile = math.pile(inside, LO, HI, cols), dy = Math.min(p, high * 0.97 / pile.most);
+    const each = high * 0.86 * TIGHT * ppu * 2.5066 / REPS, p = clamp(Math.sqrt(each), 3, 22), cols = Math.round(w / p), pw = w / cols,
+      inside = s.sorted.filter((v) => v >= LO && v < HI), pile = math.pile(inside, LO, HI, cols), dy = Math.min(p, each / pw, high * 0.97 / pile.most);
     let skip = 0;
     while (skip < REPS && s.sorted[skip] < LO) skip++;
     const phone = box.phone, iw = phone ? box.w * 0.34 : Math.min(box.w * 0.24, 380), ih = phone ? box.h * 0.3 : Math.min(box.h * 0.5, 300),
