@@ -239,7 +239,8 @@ async function judged([opts, view, judge], patch = {}, extra = {}) {
 }
 for (const [name, held] of Object.entries(HOLD)) eq(await judged(held), [], name + " holds on the stored board");
 
-const withheld = macroPayload("limited"), empty = macroPayload("failed"), thin = macroPayload("odds-thin"), old = structuredClone(PAY), cut = structuredClone(PAY), few = macroPayload("season-few"), points = structuredClone(PAY);
+const withheld = macroPayload("limited"), empty = macroPayload("failed"), thin = macroPayload("odds-thin"), old = structuredClone(PAY), cut = structuredClone(PAY), few = macroPayload("season-few"), points = structuredClone(PAY), franc = structuredClone(PAY);
+franc.fx.pairs.USDCHF.spark = franc.fx.pairs.USDCHF.spark.map((q, i) => (i ? q : [q[0], q[1] * 0.8]));
 old.economy.unemployment.ageDays = 720;
 points.economy.unemployment = { ...points.economy.unemployment, unit: "Percent", last: ["2026-09-01", 4], prev: ["2026-08-01", 4.1] };
 for (const x of Object.values(cut.futures.products)) if (x.label) x.label = x.label.replace(" 20", " ");
@@ -253,6 +254,7 @@ eq(await judged(HOLD.economy, {}, { payload: old }), [], "a series last read yea
 eq(await judged(HOLD.economy, {}, { payload: points }), [], "a rate changes in points");
 eq(await judged(HOLD.markets, {}, { payload: cut }), [], "a contract stored with a two-digit year is written in full");
 eq(await judged(HOLD.seasons, {}, { payload: few }), [], "a fund with too few years shows no share");
+eq(await judged(HOLD.markets, {}, { payload: franc }), [], "a dollar that gained most is told as the dollar's gain on the franc");
 async function told(o) {
   const bad = new Bad(), rows = (await tableOf(o.page, "#mcSeaB")).map((r) => r.t.parts.filter(Boolean));
   bad.that(rows.length > 9 && rows.every((r) => r.length === 2 && r[1] !== r[0]), "each fund's name stands under its ticker: " + JSON.stringify(rows.filter((r) => r.length !== 2).slice(0, 3)));
@@ -411,7 +413,7 @@ const PLANTS = [
   ["a release an hour off", HOLD.calendar, { [PAGE]: [['f: (n, r) => put(n, F.time(r.at, false)) },', 'f: (n, r) => put(n, F.time(Date.parse(r.at) - 36e5, false)) },']] }],
   ["two readings of one release on two rows", HOLD.calendar, { [HELP]: [['name = tidy(String(r.event).replace(RATE, ""))', "name = tidy(String(r.event))"]] }],
   ["a phone's funds by ticker alone", [{ size: "m" }, "odds", told], { [HELP]: [["n.classList.add(\"is-over\"); c.f(n, r, q);", "T.cell.name({ ...o, firm: false }).f(n, r, q);"]] }],
-  ["the dollar's gain told as the other currency's", HOLD.markets, { [PAGE]: [["\"the dollar\" + went(r) + \" on \" + SAID[r.k].replace(\"Swiss \", \"\")", "SAID[r.k] + went(r)"]] }],
+  ["the dollar's gain told as the other currency's", HOLD.markets, { [PAGE]: [["\"the dollar\" + went(r) + \" on \" + SAID[r.k].replace(\"Swiss \", \"\")", "SAID[r.k] + went(r)"]] }, { payload: franc }],
   ["a loss told as a gain", HOLD.markets, { [PAGE]: [["(r.q1 < 0 ? \" lost \" : \" gained \")", "(r.q1 < 1 ? \" gained \" : \" lost \")"]] }],
   ["a sentence about the yen when the euro moved most", HOLD.answer, { [PAGE]: [["Math.abs(y.z) - Math.abs(x.z))[0]", "Math.abs(x.z) - Math.abs(y.z))[0]"]] }],
   ["a rate change printed as a relative percent", HOLD.economy, { [PAGE]: [['pt = /percent/i.test(x.unit || "")', "pt = false"]] }, { payload: points }],
