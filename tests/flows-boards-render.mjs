@@ -55,15 +55,18 @@ const listed = (side) => async (page, t, v) => {
 const drawnOn = (lit) => async (page, t) => {
   const g = await page.evaluate(() => {
     const host = document.getElementById("bdField"), svgs = [...host.querySelectorAll("svg")], cv = host.querySelector("canvas"), c = cv.getContext("2d"), k = cv.width / host.clientWidth;
-    const word = (x) => /^[A-Z]/.test(x.textContent), text = [...host.querySelectorAll("text")].map((x) => ({ s: x.textContent, x: Number(x.getAttribute("x")), y: Number(x.getAttribute("y")), word: word(x), on: x.classList.contains("lx-tx-1") }));
+    const word = (x) => /^[A-Z]/.test(x.textContent), text = [...host.querySelectorAll("text:not(.bd-nm)")].map((x) => ({ s: x.textContent, x: Number(x.getAttribute("x")), y: Number(x.getAttribute("y")), word: word(x), on: x.classList.contains("lx-tx-1") })), box = (x) => { const b = x.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; }, said = [...host.querySelectorAll(".bd-nm")].map((x) => ({ s: x.textContent, box: box(x) })), names = [...host.querySelectorAll("text:not(.bd-nm)")].filter(word).map((x) => ({ s: x.textContent, box: box(x) }));
     const mid = Number(/M\S+ (\S+)H/.exec(svgs[0].querySelector(".lx-rule-l").getAttribute("d"))[1]);
-    return { W: host.clientWidth, H: host.clientHeight, text, mid, lit: (() => { const d = c.getImageData(0, 0, cv.width, cv.height).data, out = []; for (let x = 0; x < cv.width; x++) { let up = 0, down = 0; for (let y = 0; y < cv.height; y++) { const a = d[4 * (y * cv.width + x) + 3]; if (a > 90) { if (y / k < mid) up++; else down++; } } out.push([up / k, down / k]); } return out; })(), k };
+    return { W: host.clientWidth, H: host.clientHeight, text, said, names, mid, lit: (() => { const d = c.getImageData(0, 0, cv.width, cv.height).data, out = []; for (let x = 0; x < cv.width; x++) { let up = 0, down = 0; for (let y = 0; y < cv.height; y++) { const a = d[4 * (y * cv.width + x) + 3]; if (a > 90) { if (y / k < mid) up++; else down++; } } out.push([up / k, down / k]); } return out; })(), k };
   });
   const ticks = g.text.filter((x) => !x.word).map((x) => [Number(x.s.replace(MINUS, "-")), x.x]).sort((a, b) => a[0] - b[0]), lo = ticks[0], hi = ticks[ticks.length - 1], X = (v) => lo[1] + (v - lo[0]) / (hi[0] - lo[0]) * (hi[1] - lo[1]);
   t(ticks.length >= 4 && ticks.every(([v, x], i) => Math.abs(X(v) - x) < 1.1 && (!i || x > ticks[i - 1][1])) && ticks.some(([v]) => v === 0), "the field's scale is even, runs through zero and puts bullish on the right", ticks);
   const tags = g.text.filter((x) => x.word), edge = (x) => x < 40 || x > g.W - 40;
   t(tags.length >= 8 && tags.every((x) => T.name.has(x.s) && (edge(x.x) || Math.abs(X(T.name.get(x.s).score) - x.x) < 9)), "a name in the field stands at its own score", tags.filter((x) => !edge(x.x) && Math.abs(X(T.name.get(x.s).score) - x.x) >= 9));
   t(tags.every((a, i) => tags.every((b, j) => i >= j || Math.abs(a.y - b.y) >= 10 || Math.abs(a.x - b.x) >= 3.4 * (a.s.length + b.s.length) - 2)), "no name in the field stands on another");
+  const meets = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
+  t(g.said.length === 2 && /^\u25b2 net (premium )?bought/.test(g.said[0].s) && g.said[0].box[3] < g.mid && /^\u25bc net sold; lines /.test(g.said[1].s) && g.said[1].box[1] > g.mid && g.said.every((a) => a.box[0] >= 0 && a.box[2] <= g.W), "the half above the line says bought and the half below says sold", g.said);
+  t(g.said.every((a) => g.names.every((b) => !meets(a.box, b.box))), "no name in the field stands on what the two halves say", g.names.filter((b) => g.said.some((a) => meets(a.box, b.box))));
   const strong = names.filter((q) => q.score !== null && Math.abs(q.tilt) > 0.3 && names.filter((o) => o.score === q.score).length === 1 && Math.abs(q.score) < 80);
   t(strong.filter((q) => sideOf(q) === lit).length >= 2 && strong.every((q) => { const c = Math.round(X(q.score) * g.k), near = g.lit.slice(c - 2, c + 3), up = Math.max(...near.map((z) => z[0])), down = Math.max(...near.map((z) => z[1])); return sideOf(q) === lit ? (q.tilt > 0 ? up > 8 && up > down : down > 8 && down > up) : true; }), "light rises for premium bought and falls for premium sold", strong.length);
   return X;
@@ -237,10 +240,10 @@ async function visited(page, t) {
 
 async function single(page, t, v) {
   await page.waitForFunction(() => /Implied, 30 days/.test(document.getElementById("bdBody").innerText), null, { timeout: 30000 });
-  const g = await page.evaluate(() => { const own = document.querySelector("#bdBody .bd-pk, #bdBody .bd-own"), b = own.getBoundingClientRect(), body = document.getElementById("bdBody").getBoundingClientRect(); return { text: own.innerText.replace(/\s+/g, " "), share: b.height / body.height, facts: [...document.querySelectorAll(".bd-fact")].map((n) => n.innerText.replace(/\s+/g, " ").trim()), first: document.querySelector(".bd-panes").firstElementChild.className }; }), q = T.name.get("SYA101"), rank = onSide(sideOf(q)).findIndex((x) => x.score === q.score) + 1;
+  const g = await page.evaluate(() => { const own = document.querySelector("#bdBody .bd-pk, #bdBody .bd-own"), b = own.getBoundingClientRect(), body = document.getElementById("bdBody").getBoundingClientRect(); return { text: own.innerText.replace(/\s+/g, " "), share: b.height / body.height, facts: [...document.querySelectorAll(".bd-fact")].map((n) => n.innerText.replace(/\s+/g, " ").trim()), first: [...document.querySelector(".bd-panes").children].filter((n) => n.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((n) => n.className) }; }), q = T.name.get("SYA101"), rank = onSide(sideOf(q)).findIndex((x) => x.score === q.score) + 1;
   t(g.text.includes("Open SYA101") && (v.size === "phone" || g.share > 0.4), "one name opens its own preview and fills the page", g.share);
   t(g.facts[0].includes(signed(q.score)) && g.facts[0].includes("was " + signed(q.prev)) && new RegExp("^Rank " + rank + " of").test(g.facts[1]), "the readings beside the field are that name's", g.facts);
-  if (v.size === "phone") t(/bd-tools|bd-list/.test(g.first), "on a phone the name stands above the field", g.first);
+  if (v.size === "phone") t(g.first[0] === "bd-lede" && /bd-tools|bd-list/.test(g.first[1]), "on a phone the answer comes first, then the name, then the field", g.first);
 }
 
 async function alone(page, t) {
@@ -354,6 +357,7 @@ async function run(job, patch) {
 const B = "/assets/js/flows-boards.js", MN = "/assets/js/flows-boards-mine.js", PK = "/assets/js/flows-boards-peek.js";
 const PLANTED = [
   ["the field drawn from the wrong end", B, "X = (v) => pad + (v + lim) / (2 * lim) * (W - 2 * pad), cell", "X = (v) => pad + (lim - v) / (2 * lim) * (W - 2 * pad), cell", "/flows/long/", [drawn], /bullish on the right/],
+  ["the two halves named the wrong way round", B, "notes = [[14, \"\\u25b2 net \"", "notes = [[H - foot - 5, \"\\u25b2 net \"", "/flows/long/", [drawn], /half above the line says bought/],
   ["light falls for premium bought", B, "y = dir ? mid - dir * tall : mid; p.dir", "y = dir ? mid + dir * tall : mid; p.dir", "/flows/long/", [drawn], /light rises/],
   ["a drag leaves the table alone", B, "S.range = hi - lo < 2 ? null : [lo, hi]; paintAll();", "S.range = hi - lo < 2 ? null : [lo, hi];", "/flows/long/", [dragged], /drag over the field/],
   ["a closing price in the colour of a live one", B, "r.lit || !live ? toneOf(r.chg) : \"flat\"); T.attr(n, \"data-held\", r.lit || !live ? null : \"1\"); } }", "toneOf(r.chg)); T.attr(n, \"data-held\", null); } }", "/flows/long/", [async (page, t) => { const rows = await rowsOf(page); t(rows.every((r) => T.live.has(r.t) || !r.chg.tone || r.chg.tone === "flat"), "a price that is not live is dimmed"); }], /not live is dimmed/],

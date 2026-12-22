@@ -748,7 +748,7 @@ ${shell(word, "overview", username, `
     <div class="hm-kpis" id="hmKpis" data-page="now" role="group" aria-label="Session readings">${homeKpi("bias", "hmKpiBias", "Flow bias")}${homeKpi("breadth", "hmKpiBreadth", "Breadth")}${homeKpi("pc", "hmKpiPc", "Put/Call")}
     </div>
 ${neuronBento(summary, etDayOf(now).slice(0, 4))}
-    <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i>${homePane("hmNews", "Headlines", { page: "now", kind: "l", said: "Open every headline" })}${homeBeams(net)}${homePane("hmBull", "Bullish", { page: "names", kind: "t", code: "BULL", to: "/flows/long/", said: "Open the bullish board" })}${homePane("hmBear", "Bearish", { page: "names", kind: "t", code: "BEAR", to: "/flows/short/", said: "Open the bearish board" })}${homePane("hmLeaders", "Leaders", { page: "names", kind: "t", said: "Open every leader" })}${homePane("hmLean", "Sectors", { page: "flow", kind: "p", code: "SECT", to: "/flows/market/#view=sectors", said: "Open the sector tides", act: '<div class="hx-seg" id="hmLeanS"></div>' })}${homePane("hmMetals", "Metals", { page: "glance", kind: "l", code: "ROT", to: "/flows/rotation/", said: "Open the rotation of the metal funds" })}${homePane("hmVol", "Volatility", { page: "glance", kind: "p", code: "VOL", to: "/flows/market/#view=voldesk", said: "Open the volatility desk" })}${homePane("hmChg", "What changed", { page: "glance", kind: "p", said: "Open every name that changed side" })}${homePane("hmEvents", "Reporting", { page: "glance", kind: "t", code: "EARN", to: "/flows/events/", said: "Open the calendar of reports" })}${homePane("hmWatch", "Nearly in", { page: "glance", kind: "l", code: "WATCH", to: "/flows/watch/", said: "Open the watch board" })}
+    <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i><i hidden data-defer="home-headline" data-src="${v("/assets/js/flows-headline.js")}"></i>${homePane("hmNews", "Headlines", { page: "now", kind: "l", said: "Open every headline" })}${homeBeams(net)}${homePane("hmBull", "Bullish", { page: "names", kind: "t", code: "BULL", to: "/flows/long/", said: "Open the bullish board" })}${homePane("hmBear", "Bearish", { page: "names", kind: "t", code: "BEAR", to: "/flows/short/", said: "Open the bearish board" })}${homePane("hmLeaders", "Leaders", { page: "names", kind: "t", said: "Open every leader" })}${homePane("hmLean", "Sectors", { page: "flow", kind: "p", code: "SECT", to: "/flows/market/#view=sectors", said: "Open the sector tides", act: '<div class="hx-seg" id="hmLeanS"></div>' })}${homePane("hmMetals", "Metals", { page: "glance", kind: "l", code: "ROT", to: "/flows/rotation/", said: "Open the rotation of the metal funds" })}${homePane("hmVol", "Volatility", { page: "glance", kind: "p", code: "VOL", to: "/flows/market/#view=voldesk", said: "Open the volatility desk" })}${homePane("hmChg", "What changed", { page: "glance", kind: "p", said: "Open every name that changed side" })}${homePane("hmEvents", "Reporting", { page: "glance", kind: "t", code: "EARN", to: "/flows/events/", said: "Open the calendar of reports" })}${homePane("hmWatch", "Nearly in", { page: "glance", kind: "l", code: "WATCH", to: "/flows/watch/", said: "Open the watch board" })}
   </div>
   </div>
   <i hidden data-defer="minute" data-src="${v("/assets/js/flows-light.js")}" data-css="${v("/assets/css/flows-minute.css")}" id="mnGroup"></i>
@@ -1707,7 +1707,6 @@ export function strategyPage({ username = "" } = {}) {
 export const FLOWS_SPRITE = SPRITE;
 
 export function statusPage({ username = "" } = {}) {
-  const wait = `<p class="st-miss">Reading…</p>`;
   const later = `<p class="st-miss">Loads when this tab opens.</p>`;
   const dlg = (id, title, parts) => `
     <dialog class="st-dlg" id="${id}Dlg" aria-labelledby="${id}DT">
@@ -1716,11 +1715,12 @@ export function statusPage({ username = "" } = {}) {
         <section class="st-dsec" aria-labelledby="${pid}T"><h3 id="${pid}T">${ptitle}<span class="st-asof" id="${pid}Asof"></span></h3><div id="${pid}">${later}</div></section>`).join("")}
       </div>
     </dialog>`;
-  const card = (id, title, body, parts, host = id) => `
-    <section class="ui-card st-card" id="${id}Card" aria-labelledby="${id}T">
-      <header class="st-ch"><h2 id="${id}T">${title}</h2><span class="st-asof" id="${host}Asof"></span>${parts.length ? `<button type="button" class="st-more" data-dlg="${id}Dlg" aria-haspopup="dialog" aria-label="Details, ${title}">Details</button>` : ""}</header>
-      <div class="st-cb" id="${host}">${wait}</div>
-    </section>${parts.length ? dlg(id, title, parts) : ""}`;
+  const pane = (id, title, body, acts = "", read = "") => `
+    <section class="ui-card ui-mod st-card sw-card" id="${id}Card" aria-labelledby="${id}T">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="${id}T">${title}</h2><span class="lx-meta" id="${id}Meta"></span>${read ? `<span class="lx-meta pw-read" id="${read}"></span>` : ""}<span class="ui-mod-sp"></span>${acts}</header>
+      ${body}
+    </section>`;
+  const list = (id, more = false) => `<div class="pw-host sw-list" id="${id}"></div>${more ? `<span class="ui-more pw-more" id="${id}More" hidden></span>` : ""}`;
   const detail = (id, word, what = word.toLowerCase()) => `<button type="button" class="ui-more st-more" data-dlg="${id}Dlg" aria-haspopup="dialog" aria-label="Details, ${what}">${word}</button>`;
   const panel = (view, hidden, cards) => `
   <div class="st-panel" id="stPanel-${view}" role="tabpanel" aria-labelledby="stTab-${view}" data-view="${view}"${hidden ? " hidden" : ""}>
@@ -1762,19 +1762,22 @@ export function statusPage({ username = "" } = {}) {
       <header class="ui-mod-h"><h2 class="ui-mod-t" id="hDaysT">Last sessions</h2><span class="lx-meta" id="swDaysMeta"></span><span class="ui-mod-sp"></span></header>
       <div class="pw-host" id="swDays"></div>
     </section>${dlg("hEng", "Engines", [["stEng", "Engine detail"]])}${dlg("hRail", "Real-time rail", [["stRail", "Rail detail"]])}${dlg("hNight", "Nightly run", [["stNight", "Nightly stage ledger"]])}${dlg("hSw", "Switches", [["stSw", "All switches"]])}`)}${panel("capacity", true, `
-${card("cVendor", "Feed API", later, [["stConsumers", "Feed calls by consumer"], ["stMix", "Nightly calls by operation"]])}
-${card("cAi", "Model day", later, [["stAi", "Model spend by model"], ["stOutcomes", "Model outcomes"]])}
-${card("cPlat", "Platform meters", later, [["stMeters", "All meters"]])}
-${card("cLimits", "Limits enforced", later, [["stLimits", "Limits enforced today"], ["stPlan", "Plan lines and sources"]])}`)}${panel("latency", true, `
-${card("lFeeds", "Feed latency now", later, [["stFeeds", "Feed latency, per topic"]])}
-${card("lSession", "Through the session", later, [["stSessionTbl", "Quote age, every pass"]], "stSession")}
-${card("lStored", "Stored feeds", later, [["stStored", "Stored feeds"]])}
-${card("lTime", "Timing and socket", later, [["stTiming", "Engines' timing"], ["stSocket", "Socket upstream"], ["stBrowser", "This browser"]])}`)}${panel("coverage", true, `
-${card("kStore", "Payload store", later, [["stCover", "Every stored key"]])}
-${card("kNight", "Nightly coverage", later, [])}
-${card("kDeep", "Deepening rotation", later, [["stDeep", "Deepening rotation"]])}`)}
+${pane("cVendor", "Feed calls", `<div id="cVendor">${later}</div>
+      <div class="lx-plot lx-bleed sw-plot" id="cLoad"></div>
+      <div class="sw-two"><div class="sw-col">${list("cCallers", true)}</div><div class="sw-col">${list("cOps", true)}</div></div>`, detail("cVendor", "Details", "feed calls"))}
+${pane("cAi", "Model day", `<div class="sw-gauges" id="cAi">${later}</div>
+      ${list("cSurf")}<p class="st-miss" id="cSurfNone" hidden></p>`, detail("cAi", "Details", "model day"))}
+${pane("cLimits", "Limits", `<div id="cLimitsNone">${later}</div>${list("cLimits", true)}`, detail("cLimits", "Details", "limits"))}
+${pane("cDays", "The key, session by session", `<div class="lx-plot lx-bleed sw-plot" id="cDays"></div>`)}${dlg("cVendor", "Feed calls", [["stConsumers", "Feed calls by consumer"], ["stMix", "Nightly calls by operation"]])}${dlg("cAi", "Model day", [["stAi", "Model spend by model"], ["stOutcomes", "Model outcomes"]])}${dlg("cLimits", "Limits", [["stLimits", "Limits enforced today"], ["stMeters", "All meters"], ["stPlan", "Plan lines and sources"]])}`)}${panel("latency", true, `
+${pane("lSession", "How old a price was", `<p class="st-miss" id="stSessionNone">Loads when this tab opens.</p><div class="lx-plot lx-bleed sw-plot" id="stSession"></div>`, detail("lSession", "Details", "price ages"), "stSessionRead")}
+${pane("lStored", "Stored feeds", `<p class="st-miss" id="lStoredNone">Loads when this tab opens.</p>${list("lStored", true)}`, detail("lStored", "Details", "stored feeds"))}
+    <div class="st-side">${pane("lFeeds", "The rail", `<p class="st-miss" id="lFeedsNone">Loads when this tab opens.</p>${list("lFeeds")}<dl class="sw-kv" id="lTime"></dl>`, detail("lFeeds", "Topics", "rail topics") + detail("lTime", "Engines", "engines and socket"))}
+${pane("lReads", "This page's reads", list("lReads", true))}</div>${dlg("lFeeds", "The rail", [["stFeeds", "Lag, topic by topic"]])}${dlg("lSession", "How old a price was", [["stSessionTbl", "Every pass"]])}${dlg("lStored", "Stored feeds", [["stStored", "Every stored feed"]])}${dlg("lTime", "Engines and socket", [["stTiming", "Engines' timing"], ["stSocket", "Socket upstream"], ["stBrowser", "This browser"]])}`)}${panel("coverage", true, `
+${pane("kStore", "What the night wrote", `<div id="kStoreNone">${later}</div><div class="lx-plot lx-bleed sw-plot" id="kStore"></div>`, "", "kStoreRead")}
+${pane("kKeys", "Payloads", `<div class="sw-pair">${list("kKeys")}${list("kRest")}</div><span class="ui-more pw-more" id="kKeysMore" hidden></span>`, detail("kStore", "Details", "every payload"))}
+${pane("kNight", "Names", `<div class="sw-strip sw-names" id="kNames" role="img" aria-label="The universe by how each name's card was built"></div><div id="kNight">${later}</div>`, detail("kDeep", "Details", "deepening rotation"))}${dlg("kStore", "Payloads", [["stCover", "Every stored key"]])}${dlg("kDeep", "Names", [["stDeep", "Deepening rotation"]])}`)}
   </div>
-  <i hidden data-defer="status-panels" data-src="${v("/assets/js/flows-chart.js")}"></i>
+  </div>
   <i hidden data-defer="status-panels" data-src="${v("/assets/js/flows-status-latency.js")}"></i>
   <i hidden data-defer="status-panels" data-src="${v("/assets/js/flows-status-capacity.js")}"></i>
   <i hidden data-defer="status-panels" data-src="${v("/assets/js/flows-status-coverage.js")}"></i>

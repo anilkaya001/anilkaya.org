@@ -5,6 +5,7 @@
 .bd-top-h { display: flex; min-width: 0; }
 .bd-tabs > a { display: inline-flex; align-items: center; text-decoration: none; }
 .bd-meta { margin: 0; overflow: hidden; color: var(--label-3); font: var(--lx-f-label); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.bd-lede { display: none; }
 .bd-hero { display: flex; flex: none; flex-direction: column; gap: 6px; margin: 0; padding: 12px var(--lx-in) 10px; }
 .bd-hero > .ui-mod-h { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-height: 28px; margin: 0; padding-right: var(--tools, 330px); }
 .bd-hero > .ui-mod-h > .ui-mod-t { min-width: 0; overflow: hidden; font: var(--lx-f-s); letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
@@ -21,7 +22,8 @@
 .bd-edge { stroke: var(--white-hot); stroke-width: 1; fill: none; }
 .bd-field .lx-rule-b { fill-opacity: 0.5; }
 .bd-lead { stroke: var(--label-3); stroke-width: 1; stroke-dasharray: 1 2; fill: none; }
-.bd-field .lx-tx-1 { paint-order: stroke; stroke: var(--lx-void); stroke-width: 3px; stroke-linejoin: round; }
+.bd-nm { fill: var(--label-3); font: 400 11px / 1 var(--font-text); font-variant-numeric: tabular-nums; }
+.bd-field .lx-tx-1, .bd-nm { paint-order: stroke; stroke: var(--lx-void); stroke-width: 3px; stroke-linejoin: round; }
 .bd-sel { fill: var(--white); fill-opacity: 0.08; }
 .bd-facts { display: grid; align-content: space-evenly; min-width: 0; }
 .bd-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--label-3); font: var(--lx-f-label); white-space: nowrap; }
@@ -43,7 +45,9 @@
 .bd-clear:hover { color: var(--label-1); }
 .bd-lists { display: flex; align-items: center; gap: 10px; }
 .flows-body[data-lux="1"] .ui-card.bd-list { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: 6px 0 0; overflow: hidden; }
-.flows-body[data-lux="1"] .bd-body .lx-table { --lx-row: 28px; height: auto; }
+.flows-body[data-lux="1"] .bd-body .lx-table { --lx-row: 25px; height: auto; }
+.bd-drv { display: grid; grid-template-columns: repeat(5, 13.5px); margin-left: -0.75px; }
+.bd-drv > i { font-style: normal; text-align: center; }
 .bd-body { position: relative; flex: 1; min-width: 0; min-height: 0; padding: 0 30px 8px var(--lx-in); }
 .bd-body .lx-tg { position: sticky; top: 0; z-index: 3; margin: 0 -26px 0 -8px; padding: 2px 26px 0 8px; }
 .bd-body.has-more { mask-image: linear-gradient(var(--lx-void) calc(100% - 34px), transparent); }
@@ -55,10 +59,8 @@
 .bd-more:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--lx-r-cell); }
 .flows-body[data-lux="1"] .bd-body .lx-ts:focus-visible { outline-offset: 0; }
 .bd-mv { color: var(--label-3); font: var(--lx-f-micro); font-style: normal; font-variant-numeric: tabular-nums; }
-.lx-table[data-fresh="few"] .bd-mv[data-new] { color: var(--ice); }
 .bd-g { font-style: normal; }
 .bd-g[data-side="short"] { color: var(--warn); }
-.bd-g + span { margin-left: 5px; }
 .lx-tc[data-held] { color: var(--label-3); }
 .flows-body[data-lux="1"] .bd-body .bd-strips { --lx-row: 72px; }
 .bd-strips { position: relative; }
@@ -124,6 +126,7 @@
   .bd-body { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
 }
 @media (min-width: 2000px) {
+  .flows-body[data-lux="1"] .bd-body > .lx-table:not(.bd-strips) { --lx-row: 28px; }
   .bd-hero-b { grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; }
   .bd-field { height: 190px; }
 }
@@ -135,6 +138,7 @@
   .flows-body[data-lux="1"] .bd-tabs > a { position: relative; flex: none; min-height: 36px; padding: 0 12px; }
   .bd-tabs > a:not([aria-selected="true"])::after { content: ""; position: absolute; inset: -4px 0; }
   .bd-hero { padding: 12px; }
+  .flows-body[data-flows-page="watch"] .bd-lede { display: block; min-height: 2lh; margin: 0 2px; color: var(--label-1); font: var(--lx-f-s); letter-spacing: -0.01em; }
   .bd-hero > .ui-mod-h { padding-right: 0; }
   .bd-hero > .ui-mod-h > .ui-mod-t { min-height: 2lh; overflow: visible; white-space: normal; }
   .flows-body[data-flows-page="watch"] .bd-panes > .bd-hero { order: 1; }

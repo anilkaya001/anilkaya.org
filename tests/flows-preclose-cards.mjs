@@ -172,8 +172,9 @@ if (runs(0)) {
   ok(preCard && thinCard, "the run holds a priced card on each basis to read on the page");
   const shadowCard = { t: thinCard.t, card: { ...thinCard.card, engine: withoutQuotes(thinCard.eng) }, eng: withoutQuotes(thinCard.eng) };
   const trt = (iso) => { const d = new Date(Date.parse(iso) + 3 * 3600000); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
+  const dated = (iso) => new Date(Date.parse(iso)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const WANT = [
-    [preCard, `read ${trt(preCard.eng.quotes.at)} TRT · ${preCard.eng.quotes.before} min before the close · spot ${preCard.eng.quotes.px.toFixed(2)}`],
+    [preCard, `read ${dated(preCard.eng.quotes.at)} ${trt(preCard.eng.quotes.at)} TRT · ${preCard.eng.quotes.before} min before the close · spot ${preCard.eng.quotes.px.toFixed(2)}`],
     [thinCard, "read after the close · under half of its contracts were quoted before the close"],
     [shadowCard, "read after the close"],
   ];

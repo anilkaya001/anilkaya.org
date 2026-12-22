@@ -53,8 +53,10 @@
     const by = new Map();
     for (const r of list) {
       if (r.prem === null) continue;
-      const n = by.get(r.t) || { t: r.t, prem: 0, up: 0, down: 0, none: 0, n: 0 };
+      const n = by.get(r.t) || { t: r.t, prem: 0, up: 0, down: 0, none: 0, n: 0, top: r, last: null };
       n.prem += r.prem; n.up += r.up; n.down += r.down; n.none += r.none; n.n += 1;
+      if (r.prem > n.top.prem) n.top = r;
+      if (r.at !== null && (n.last === null || r.at > n.last)) n.last = r.at;
       by.set(r.t, n);
     }
     return [...by.values()].map((n) => ({ ...n, lean: (n.up - n.down) / n.prem, lo: (n.up - n.down - n.none) / n.prem, hi: (n.up - n.down + n.none) / n.prem }))
@@ -72,25 +74,39 @@
     return [["Last 15 minutes: "], [near.length + (near.length === 1 ? " window" : " windows"), 1], [", " + F.money(s.all) + "."]];
   }
 
-  function scale(lo, hi) {
-    const out = [];
-    for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const q of [1, 3]) { const v = q * 10 ** e; if (v >= lo && v <= hi) out.push(v); }
+  const STEPS = [1, 2, 5, 10];
+  function rungs(top, room) {
+    const raw = top / room, p = 10 ** Math.floor(Math.log10(raw)), step = STEPS.find((k) => k * p >= raw * (1 - 1e-9)) * p, out = [];
+    for (let v = step; v <= top * 1.0001; v += step) out.push(v);
     return out;
+  }
+
+  function running(list) {
+    let sum = 0, since = null, side = 0;
+    const steps = list.filter((r) => r.at !== null && r.prem !== null).sort((a, b) => a.at - b.at || a.i - b.i).map((r) => {
+      sum += r.net;
+      const now = sum > 0 ? 1 : sum < 0 ? -1 : 0;
+      if (now !== side) { side = now; since = now ? r.at : null; }
+      return { at: r.at, sum };
+    });
+    return { steps, sum, side, since };
   }
 
   function scene(list, W, H, day, F) {
     const lit = list.filter((r) => r.prem !== null && r.at !== null).map((r) => ({ r, m: F.axis(r.at, day) })).filter((q) => q.m !== null);
     if (!lit.length) return null;
-    const open = F.open(day), mins = lit.map((q) => q.m), prem = lit.map((q) => q.r.prem);
-    const from = open === null ? Math.min(...mins) : Math.min(open, ...mins), to = Math.max(open === null ? from + 30 : open + SESSION_MIN, ...mins);
-    const lo = Math.min(...prem) * 0.82, hi = Math.max(...prem) * 1.3, a = Math.log(lo), b = Math.log(hi), pad = { l: 58, r: 18, t: 8, b: 20 };
-    const X = (m) => pad.l + (m - from) / (to - from || 1) * (W - pad.l - pad.r), Y = (v) => pad.t + (b - Math.log(v)) / (b - a || 1) * (H - pad.t - pad.b), top = Math.max(...prem);
-    const marks = lit.map(({ r, m }) => ({ r, x: X(m), y: Y(r.prem), s: 1.5 + 2.8 * Math.sqrt(r.prem / top), k: r.word === null || r.word === "thin" ? 0.5 : 0.45 + 0.55 * Math.abs(r.net / r.prem), tone: r.word === "bullish" ? "up" : r.word === "bearish" ? "down" : "white", hollow: r.word === null || r.word === "thin" }))
-      .sort((p, q) => p.r.prem - q.r.prem);
+    const open = F.open(day), mins = lit.map((q) => q.m), from = open === null ? Math.min(...mins) : Math.min(open, ...mins), to = Math.max(open === null ? from + 30 : open + SESSION_MIN, ...mins);
+    const pad = { l: 14, r: W > 620 ? 96 : 14, t: 14, b: 20 }, low = H > 200 ? clamp(H * 0.25, 44, 150) : 0, gap = low ? 26 : 0, floor = H - pad.b - low - gap;
+    const above = (r) => r.up + r.none / 2, below = (r) => r.down + r.none / 2, high = Math.max(1, ...lit.map(({ r }) => above(r))), deep = Math.max(1, ...lit.map(({ r }) => below(r))), room = floor - pad.t, mid = pad.t + clamp(high / (high + deep), 0.3, 0.7) * room, unit = Math.min((mid - pad.t) / high, (floor - mid) / deep), most = Math.max(...lit.map((q) => q.r.prem));
+    const X = (m) => 52 + (m - from) / (to - from || 1) * (W - 52 - pad.r), Y = (v) => mid - v * unit;
+    const marks = lit.map(({ r, m }) => {
+      const hollow = r.word === null || r.word === "thin", up = r.net >= 0;
+      return { r, x: X(m), y: hollow ? Y(above(r)) : up ? Y(above(r)) : Y(-below(r)), y0: Y(above(r)), y1: Y(r.up), y2: Y(-r.down), y3: Y(-below(r)), s: 1.4 + 2.8 * Math.sqrt(r.prem / most), k: hollow ? 0.5 : 0.35 + 0.65 * Math.abs(r.net / r.prem), tone: r.word === "bullish" ? "up" : r.word === "bearish" ? "down" : "white", hollow, up };
+    }).sort((p, q) => p.r.prem - q.r.prem);
     const hours = [];
     for (let h = Math.ceil(from / 60) * 60; h <= to; h += 60) hours.push({ x: X(h), text: F.tick(h) });
-    const step = Math.max(1, Math.ceil(46 / ((W - pad.l - pad.r) / Math.max(1, (to - from) / 60))));
-    return { marks, pad, X, Y, from, to, hours: hours.filter((q, i) => i % step === 0), rungs: scale(lo, hi).map((v) => ({ y: Y(v), v })) };
+    const step = Math.max(1, Math.ceil(46 / ((W - 52 - pad.r) / Math.max(1, (to - from) / 60)))), run = running(lit.map((q) => q.r)), sums = run.steps.map((q) => q.sum), hi = Math.max(0, ...sums), lo = Math.min(0, ...sums), B = (v) => H - pad.b - (v - lo) / (hi - lo || 1) * low;
+    return { marks, pad, X, Y, B, from, to, mid, floor, low, run, line: low ? run.steps.map((q) => ({ x: X(F.axis(q.at, day)), y: B(q.sum), v: q.sum })) : [], hours: hours.filter((q, i) => i % step === 0), rungs: rungs(Math.max(high, deep), room > 180 ? 3 : 2).flatMap((v) => [{ y: Y(v), v }, { y: Y(-v), v: -v }]).filter((q) => q.y >= pad.t && q.y <= floor + 1) };
   }
 
   function labels(marks, W, wide, room = 6) {
@@ -100,14 +116,14 @@
       if (out.some((o) => o.m.r.t === m.r.t)) continue;
       const w = wide(m.r.t), right = m.x + m.s + 6 + w < W - 8, x = right ? m.x + m.s + 6 : m.x - m.s - 6 - w, box = [x - 3, m.y - 8, x + w + 3, m.y + 8];
       if (at.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;
-      if (marks.some((q) => q !== m && q.s > 2.2 && q.x > box[0] - q.s && q.x < box[2] + q.s && q.y > box[1] - q.s && q.y < box[3] + q.s)) continue;
+      if (marks.some((q) => q !== m && q.x > box[0] - q.s && q.x < box[2] + q.s && Math.min(q.y0, q.y3) < box[3] && Math.max(q.y0, q.y3) > box[1])) continue;
       at.push(box);
       out.push({ m, x, y: m.y + 4 });
     }
     return out;
   }
 
-  const pure = Object.freeze({ instant, keyOf, shape, order, sums, names, balance, lately, scale, scene, labels });
+  const pure = Object.freeze({ instant, keyOf, shape, order, sums, names, balance, lately, rungs, running, scene, labels });
   if (typeof document === "undefined") { globalThis.__FlowsNowTest = pure; return; }
 
   const UI = window.FlowsUI, $ = (id) => document.getElementById(id), host = $("pwHost");
@@ -142,21 +158,22 @@
     },
   });
   const SIGN = { bullish: ["\u25b2", "up"], bearish: ["\u25bc", "down"], mixed: ["\u25c6", null], thin: ["\u25c7", null] };
-  const arrow = { k: "ar", t: "", min: 15, w: "15px", p: 1, by: (r) => (r.stated && r.prem ? r.net / r.prem : null), f(n, r) { const [mark, tone] = SIGN[r.word] || ["\u25c7", null]; T.put(n, mark, tone); T.why(n, leanSaid(r)); } };
+  const signOf = (r) => SIGN[r.word] || ["\u25c7", null];
+  const money = { k: "pr", t: "Premium", min: 74, p: 0, by: (r) => r.prem, said: "Up is bullish and down bearish, by convention; an open mark has no stated side", f(n, r) { const [sign, tone] = signOf(r); T.put(n, r.prem === null ? null : sign + " " + F.money(r.prem), tone); T.why(n, r.prem === null ? "The window carries no premium" : "$" + F.int(r.prem) + ", " + leanSaid(r)); } };
+  const amount = (v) => (v === null ? null : v < 1e5 ? F.int(v) : F.num(v));
+  const none = (what) => (r) => (what(r) === null ? (r.px === null && r.oi !== null ? "An index has no share price here" : "The feed sent none for this window") : null);
   const columns = (w) => [
     cell.text((r) => (r.at === null ? null : F.time(r.at, false)), { k: "at", t: "TRT", l: true, min: 36, w: "36px", p: 0, by: (r) => r.at, said: "Start of the window, T\u00fcrkiye time", why: (r) => (r.at === null ? "The window carries no start time" : null) }),
-    cell.name({ min: w > 760 ? 176 : 70, fr: w > 760 ? 1.2 : 0.7, firm: w > 760 }),
+    cell.name({ min: w > 700 ? 168 : 70, fr: w > 700 ? 1.6 : 0.7, firm: w > 700 }),
     what(w),
-    w > 900 ? cell.bar((r) => ({ v: r.prem === null || !S.top ? null : r.prem / S.top, text: r.prem === null ? null : F.money(r.prem), why: "The window carries no premium", said: r.prem === null ? null : "$" + F.int(r.prem) }), { k: "pr", t: "Premium", min: 118, w: "minmax(118px, 1fr)", p: 0, room: 58, by: (r) => r.prem })
-      : cell.text((r) => (r.prem === null ? null : F.money(r.prem)), { k: "pr", t: "Premium", min: 56, p: 0, by: (r) => r.prem, why: (r) => (r.prem === null ? "The window carries no premium" : "$" + F.int(r.prem)) }),
-    w <= 440 ? arrow : cell.range((r) => ({ v: r.up + r.down > 0 ? r.net / r.prem : null, lo: r.prem ? (r.net - r.none) / r.prem : null, hi: r.prem ? (r.net + r.none) / r.prem : null, said: r.said, why: "No premium in this window has a stated side" }), { min: 62, w: "minmax(62px, 0.7fr)", half: 1, p: 1, by: (r) => (r.stated && r.prem ? r.net / r.prem : null), said: "Bullish right, bearish left, by convention; brackets hold the premium with no side" }),
-    w > 520 ? cell.text((r) => (r.share === null ? null : r.share >= 0.5 ? F.pct(r.share, 0) + " ask" : F.pct(1 - r.share, 0) + " bid"), { k: "sd", t: "Side", min: 58, p: 3, by: (r) => r.share, why: (r) => r.said || "No premium split into ask and bid" }) : null,
-    w > 520 ? cell.text((r) => (r.size === null ? null : F.num(r.size)), { k: "sz", t: "Contracts", min: 60, p: 4, by: (r) => r.size }) : null,
-    w > 620 ? cell.text((r) => (r.of === null ? null : r.of === Infinity ? "new" : r.of < 0.05 ? "<0.1\u00d7" : F.px(r.of, 1) + "\u00d7"), { k: "of", t: "Of open", min: 52, p: 5, by: (r) => r.of, said: "Contracts in the window over the contracts open before the session" }) : null,
-    w > 700 ? cell.text((r) => (days(r) === null ? null : F.int(days(r))), { k: "dy", t: "Days", min: 36, p: 5, by: days, first: "asc", said: "Calendar days to expiry" }) : null,
-    w > 760 ? cell.text((r) => (r.away === null ? null : F.pct(Math.abs(r.away), 1) + (r.away >= 0 ? " out" : " in")), { k: "aw", t: "Strike", min: 68, p: 6, by: (r) => r.away, said: "Strike against the stock at the time of the window" }) : null,
-    w > 860 ? cell.text((r) => (r.px === null ? null : F.px(r.px, 2)), { k: "px", t: "Stock then", min: 64, p: 7, by: (r) => r.px }) : null,
-    w > 940 ? cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV", min: 44, p: 8, by: (r) => r.iv }) : null,
+    money,
+    w > 520 ? cell.text((r) => (r.share === null ? null : r.share >= 0.5 ? F.pct(r.share, 0) + " ask" : F.pct(1 - r.share, 0) + " bid"), { k: "sd", t: "Side", min: 58, p: 1, by: (r) => r.share, why: (r) => r.said || "No premium split into ask and bid" }) : null,
+    w > 520 ? cell.text((r) => amount(r.size), { k: "sz", t: "Contracts", min: 56, p: 2, by: (r) => r.size, why: (r) => (r.size === null ? "The feed sent no size for this window" : null) }) : null,
+    w > 600 ? cell.text((r) => (r.of === null ? null : r.of === Infinity ? "new" : r.of < 0.05 ? "<0.1\u00d7" : F.px(r.of, 1) + "\u00d7"), { k: "of", t: "Of open", min: 50, p: 3, by: (r) => r.of, said: "Contracts in the window over the contracts open before the session", why: (r) => (r.of === null ? "The feed sent no open interest for this contract" : null) }) : null,
+    w > 660 ? cell.text((r) => (days(r) === null ? null : F.int(days(r))), { k: "dy", t: "Days", min: 34, p: 4, by: days, first: "asc", said: "Calendar days to expiry", why: (r) => (days(r) === null ? "The window carries no expiry" : null) }) : null,
+    w > 720 ? cell.text((r) => (r.away === null ? null : F.pct(Math.abs(r.away), 1) + (r.away >= 0 ? " out" : " in")), { k: "aw", t: "Strike", min: 68, p: 5, by: (r) => r.away, said: "Strike against the stock at the time of the window", why: none((r) => r.away) }) : null,
+    w > 800 ? cell.text((r) => (r.px === null ? null : F.px(r.px, 2)), { k: "px", t: "Stock then", min: 60, p: 6, by: (r) => r.px, why: none((r) => r.px) }) : null,
+    w > 880 ? cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV", min: 42, p: 7, by: (r) => r.iv, why: (r) => (r.iv === null ? "The feed sent no volatility for this window" : null) }) : null,
   ];
 
   function mark(el, r) {
@@ -172,10 +189,15 @@
   const people = T ? T.table(at.nhost, {
     label: "Flagged premium by name", key: (r) => r.t, said: (r) => r.t + ", " + F.money(r.prem) + " flagged in " + r.n + (r.n === 1 ? " window" : " windows") + ". Brings its windows to the top.", pick(r) { pick(S.want === r.t ? null : r.t, true); return true; }, on: lit, fill: [24, 28],
     cols: (w) => [
-      cell.name({ min: w > 440 ? 168 : 72, fr: w > 440 ? 1.6 : 0.7, firm: w > 440 }),
-      cell.text((r) => F.money(r.prem), { k: "pr", t: "Flagged", min: 56, p: 0 }),
+      cell.name({ min: w > 440 ? 168 : 72, fr: w > 440 ? 1.2 : 0.7, firm: w > 440 }),
+      cell.text((r) => F.money(r.prem), { k: "fl", t: "Flagged", min: 56, p: 0 }),
+      w > 900 ? cell.text((r) => F.money(r.up), { k: "bu", t: "Bullish", min: 60, p: 4 }) : null,
+      w > 900 ? cell.text((r) => F.money(r.down), { k: "bd", t: "Bearish", min: 60, p: 5 }) : null,
+      w > 900 ? cell.text((r) => F.money(r.none), { k: "ns", t: "No side", min: 60, p: 6 }) : null,
       cell.range((r) => ({ v: r.lean, lo: r.lo, hi: r.hi }), { min: 62, w: "minmax(62px, 1fr)", half: 1, p: 1, said: "Bullish right, bearish left, by convention; brackets hold the premium with no side" }),
       cell.text((r) => String(r.n), { k: "n", t: "Windows", min: 48, p: 2 }),
+      w > 900 ? { k: "bg", t: "Largest window", l: true, min: 150, w: "150px", p: 7, f(n, r) { T.put(n, contract(r.top)); } } : null,
+      w > 900 ? cell.text((r) => (r.last === null ? null : F.time(r.last, false)), { k: "lt", t: "Newest", min: 44, p: 8, said: "Start of its newest window, T\u00fcrkiye time" }) : null,
     ], fit(shown, total) { foot(at.nmore, total - shown, total - shown === 1 ? " more name" : " more names"); },
   }) : null;
 
@@ -212,28 +234,45 @@
   }).set(names(S.list))));
 
   let over = null;
+  const REST = ["Above the line bullish, below it bearish, by convention; length is premium.", "Above bullish, below bearish; length is premium.", "Above bullish, below bearish."];
   function drawSky(el, W, H) {
     const G = S.G = S.day && S.list.length ? scene(S.list, W, H, S.day, F) : null;
     over = null;
     if (S.why) el.replaceChildren(h("p", { class: "pw-none", "data-empty": S.state }, S.why));
     if (!G) return;
-    const total = sums(S.list), svg = L.svgIn(el, W, H, S.list.length + " flagged windows by start time and premium: " + F.money(total.up) + " bullish, " + F.money(total.down) + " bearish. The list holds every one.");
-    for (const q of G.rungs) { s("path", { class: "lx-hair", d: "M0 " + L.f1(q.y) + "H" + W }, svg); s("text", { class: "lx-tx-3", x: 14, y: L.f1(q.y - 4), text: F.scaled(q.v, () => 0, "$") }, svg); }
+    const total = sums(S.list), svg = L.svgIn(el, W, H, S.list.length + " flagged windows by start time. Bullish premium stands above the line, " + F.money(total.up) + ", and bearish below it, " + F.money(total.down) + ". The list holds every one."), y = (v) => Math.round(v) + 0.5;
+    for (const q of G.rungs) { s("path", { class: "lx-hair", d: "M0 " + y(q.y) + "H" + W }, svg); s("text", { class: "lx-tx-3", x: 14, y: L.f1(q.y + (q.v > 0 ? -4 : 11)), text: F.scaled(Math.abs(q.v), () => 0, "$") }, svg); }
     for (const q of G.hours) s("text", { class: "lx-tx-3", x: L.f1(clamp(q.x, 14, W - 22)), y: H - 5, "text-anchor": "middle", text: q.text }, svg);
     const here = F.axis(Date.now(), S.day);
-    if (here !== null && here > G.from && here < G.to) s("path", { class: "lx-ref", d: "M" + L.f1(G.X(here)) + " " + G.pad.t + "V" + (H - G.pad.b) }, svg);
+    if (here !== null && here > G.from && here < G.to) s("path", { class: "lx-ref", d: "M" + y(G.X(here)) + " " + G.pad.t + "V" + (H - G.pad.b) }, svg);
+    const dims = (m) => S.want !== null && !lit(m.r), stems = (part) => G.marks.filter((m) => !dims(m)).map(part).join(""), quiet = G.marks.filter(dims);
+    if (quiet.length) s("path", { d: quiet.map((m) => "M" + L.f1(m.x) + " " + L.f1(m.y0) + "V" + L.f1(m.y3)).join(""), stroke: "var(--label-4)", "stroke-width": 1, "stroke-opacity": 0.5, fill: "none" }, svg);
+    s("path", { d: stems((m) => (m.r.none > 0 ? "M" + L.f1(m.x) + " " + L.f1(m.y0) + "V" + L.f1(m.y1) + "M" + L.f1(m.x) + " " + L.f1(m.y2) + "V" + L.f1(m.y3) : "")), stroke: "var(--label-3)", "stroke-width": 1, fill: "none" }, svg);
+    for (const [tone, a, b, has] of [["up", "y1", null, (r) => r.up > 0], ["down", null, "y2", (r) => r.down > 0]]) s("path", { d: stems((m) => (has(m.r) ? "M" + L.f1(m.x) + " " + L.f1(G.mid) + "V" + L.f1(m[a || b]) : "")), stroke: L.hue(tone), "stroke-width": 1.5, "stroke-opacity": 0.85, fill: "none" }, svg);
+    s("path", { class: "lx-rule-m", d: "M0 " + y(G.mid) + "H" + W }, svg);
     const g = L.canvasIn(el, W, H);
-    for (const m of G.marks) { const dim = S.want !== null && !lit(m.r); L.light(g, m.x, m.y, m.s, { tone: m.tone, k: dim ? m.k * 0.22 : m.k, hollow: m.hollow }); }
+    for (const m of G.marks) if (!dims(m)) { L.light(g, m.x, m.y, m.s, { tone: m.tone, k: m.k, hollow: m.hollow }); if (m.hollow) L.light(g, m.x, m.y3, m.s, { tone: m.tone, k: m.k, hollow: true }); }
     const top = L.svgIn(el, W, H, "");
     top.classList.add("pw-over");
-    for (const q of labels(S.want === null ? G.marks : G.marks.filter((m) => lit(m.r)), W, (t) => textWide(t, 11), W > 1600 ? 12 : W > 700 ? 8 : 4)) s("text", { class: "lx-tx-2", x: L.f1(q.x), y: L.f1(q.y), text: q.m.r.t }, top);
+    if (G.pad.r > 60) for (const [text, v, tone] of [["Bullish", total.up, "up"], ["Bearish", total.down, "down"]]) { const at = tone === "up" ? G.mid - 24 : G.mid + 18; s("text", { class: "lx-tx-" + tone, x: W - 14, y: L.f1(at), "text-anchor": "end", text }, top); s("text", { class: "lx-tx-2", x: W - 14, y: L.f1(at + 14), "text-anchor": "end", text: F.money(v) }, top); }
+    if (G.line.length) {
+      const end = G.line[G.line.length - 1], d = "M" + L.f1(G.X(G.from)) + " " + L.f1(G.B(0)) + G.line.map((q) => "H" + L.f1(q.x) + "V" + L.f1(q.y)).join(""), tone = L.toneOf(end.v);
+      s("path", { class: "lx-hair", d: "M0 " + y(G.B(0)) + "H" + W }, top);
+      s("path", { d: d + "V" + L.f1(G.B(0)) + "Z", fill: L.hue(tone), "fill-opacity": 0.12 }, top);
+      L.beam(top, d, { tone: "white", w: 1.4, k: 0.5 });
+      L.point(top, end.x, end.y, { tone, r: 2.4, k: 1 });
+      const beside = W - end.x > 130, x = beside ? end.x + 10 : W - 14, yy = clamp(beside ? end.y : end.y - G.B(0) > 24 ? end.y - 12 : end.y + 18, H - G.pad.b - G.low + 12, H - G.pad.b - 6);
+      s("text", { class: "lx-tx-3", x: 14, y: L.f1(H - G.pad.b - G.low - 5), text: "Running balance" }, top);
+      s("text", { class: "lx-tx-" + (tone === "flat" ? "2" : tone), x: L.f1(x), y: L.f1(yy), "text-anchor": beside ? "start" : "end", text: F.money(end.v, true) }, top);
+    }
+    for (const q of labels(S.want === null ? G.marks : G.marks.filter((m) => lit(m.r)), W - G.pad.r + 8, (t) => textWide(t, 11), W > 1600 ? 14 : W > 700 ? 9 : 4)) s("text", { class: "lx-tx-2", x: L.f1(q.x), y: L.f1(q.y), text: q.m.r.t }, top);
     over = s("g", null, top);
     aim(S.hot && G.marks.find((m) => m.r.key === S.hot) || null);
   }
 
   function aim(m) {
     S.hot = m ? m.r.key : null;
-    at.read.replaceChildren(...(m ? [h("b", null, m.r.t), " " + contract(m.r) + ", " + F.money(m.r.prem) + ", " + leanSaid(m.r) + ", " + F.time(m.r.at)] : [at.sky.clientWidth > 620 ? "Height is premium, on a log scale; brighter is more one-sided." : "Height is premium, log scale."]));
+    at.read.replaceChildren(...(m ? [h("b", null, m.r.t), " " + contract(m.r) + ", " + F.money(m.r.prem) + ", " + leanSaid(m.r) + ", " + F.time(m.r.at)] : [REST[at.sky.clientWidth > 620 ? 0 : at.sky.clientWidth > 420 ? 1 : 2]]));
     at.read.toggleAttribute("data-on", Boolean(m));
     if (!over || !S.G) return;
     over.replaceChildren();
@@ -245,7 +284,7 @@
     if (!S.G) return null;
     const b = at.sky.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
     let best = null, d = reach * reach;
-    for (const m of S.G.marks) { const q = (m.x - x) ** 2 + (m.y - y) ** 2; if (q < d) { d = q; best = m; } }
+    for (const m of S.G.marks) { const lo = Math.min(m.y0, m.y3), hi = Math.max(m.y0, m.y3), dy = y < lo ? lo - y : y > hi ? y - hi : 0, q = (m.x - x) ** 2 * 4 + dy ** 2; if (q < d) { d = q; best = m; } }
     return best;
   };
   at.sky.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") aim(nearest(e, 40)); });
@@ -281,7 +320,8 @@
     at.nmeta.textContent = who.length === 1 ? "1 name" : who.length + " names";
     const words = (parts) => parts.map(([text, strong]) => (strong ? h("b", null, text) : text)), top = list.reduce((a, b) => ((b.prem || 0) > (a.prem || 0) ? b : a));
     at.say.replaceChildren(...words(balance(list, F)));
-    at.last.replaceChildren(...words(lately(list, now, F) || (top.prem === null ? [] : [["Largest: "], [top.t + " " + contract(top), 1], [", " + F.money(top.prem) + "."]])));
+    const run = running(list), held = run.since !== null && Math.max(...run.steps.map((q) => q.at)) - run.since >= RECENT_MS ? [[run.side > 0 ? "Bullish" : "Bearish"], [" since "], [F.time(run.since, false), 1], [". "]] : [];
+    at.last.replaceChildren(...words(held), ...words(lately(list, now, F) || (top.prem === null ? [] : [["Largest: "], [top.t + " " + contract(top), 1], [", " + F.money(top.prem) + "."]])));
     at.meta.textContent = [F.day(S.day), carried(), S.since ? "and " + S.since + " since" : null].filter(Boolean).join(" \u00b7 ");
     if (stage) stage.set(drawSky);
   }

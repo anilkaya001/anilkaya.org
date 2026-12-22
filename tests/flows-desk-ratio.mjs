@@ -615,7 +615,7 @@ try {
     await showView(page, w > 600 ? "frontier" : "plan");
     await page.waitForTimeout(300);
     const m = await page.evaluate(() => { const n = document.querySelector("#deskPlan .ui-metrics"); return { tracks: getComputedStyle(n).gridTemplateColumns.split(" ").length, over: [...n.querySelectorAll(".ui-metric-v, .ui-metric-l")].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent) }; });
-    eq([m.tracks, m.over], [4, []], `${w}px: the four plan metrics sit in four tracks and none is wider than its track`);
+    eq([m.tracks, m.over], [w > 600 ? 2 : 1, []], `${w}px: the four plan metrics stand as a label and its figure, two a row where there is room, and none is wider than its track`);
     await page.close();
   }
   {
@@ -674,7 +674,7 @@ try {
     ["a tiny ratio prints 0.00%", "assets/js/flows-desk.js", [["if (hundredths === 0) return \"<0.01%\";", "if (hundredths === 0) return \"0.00%\";"]]],
     ["the premium is read off the ask", "assets/js/flows-desk.js", [["const bid = isNum(row && row.bid);\n    if (bid === null || !(bid > 0)) return none(\"no-bid\");\n    const premiumC", "const bid = isNum(row && row.ask);\n    if (bid === null || !(bid > 0)) return none(\"no-bid\");\n    const premiumC"]]],
     ["the rank sorts by the annualised yield", "assets/js/flows-desk.js", [["rank === \"premiumRatio\" ? (r) => r.__pc.ratio", "rank === \"premiumRatio\" ? (r) => r.annualized"]]],
-    ["the frontier tooltip drops the ratio", "assets/js/flows-desk.js", [["C.part(pcText + \" of collateral\", \"k\"), ", ""]]],
+    ["the frontier tooltip drops the ratio", "assets/js/flows-desk.js", [["C.part(pcText + \" of collateral\", one ? null : \"k\"), ", ""]]],
     ["the plan drops the ratio", "assets/js/flows-desk.js", [[", UI.metric(\"Prem. ÷ coll.\", planRatio(best))", ""]]],
     ["a missing premium prints zero", "assets/js/flows-desk.js", [["cell(\"dk-prem\", \"Premium\", DASH, \"silent\", T(\"pc-no-bid\"))", "cell(\"dk-prem\", \"Premium\", \"$0.00\", \"silent\", T(\"pc-no-bid\"))"]]],
     ["the next best heading is unchanged", "assets/js/flows-desk.js", [["\"Next best, by Earns\"", "\"Next best\""]]],

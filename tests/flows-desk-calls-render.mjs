@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { chromium } from "playwright";
 import * as P from "../shared/flows-premium.js";
 import { carryOf, deltaBand } from "../shared/flows-quant-forward.js";
-import { syxChain, NODE_Q, REPO, openDesk, showView } from "./desk-fixtures.mjs";
+import { syxChain, NODE_Q, REPO, openDesk, showView, landed } from "./desk-fixtures.mjs";
 import { ratioTextExact, dollarsTextExact, ratioMicroExact } from "./lib/pc-oracle.mjs";
 
 let checks = 0;
@@ -225,7 +225,7 @@ try {
       if (pm ? !(r.cells.pq.startsWith(pq + " ± ") && /^\d+%$/.test(r.cells.pq.slice(pq.length + 3))) : r.cells.pq !== pq) bad++;
       if (w.e && w.e.ev.p !== null && l.n > 0) {
         const ev = w.e.ev.p * l.n;
-        const txt = (ev < 0 ? "−" : ev > 0 ? "+" : "") + "$" + Math.abs(Math.round(ev)).toLocaleString("en-US");
+        const txt = (ev < 0 ? "−" : ev > 0 ? "+" : "") + "$" + Math.round(Math.abs(ev)).toLocaleString("en-US");
         if (r.cells.ev !== txt) bad++;
       }
       if (Math.abs(Number(r.ratio) - l.ratio) > 1e-6) bad++;
@@ -442,7 +442,7 @@ try {
     await ready(page, 48);
     eq(await page.$eval("#dkTerms", (n) => n.textContent.trim()), "250 × · Reg-T style", "the URL carries the terms and the pill reads them");
     await page.locator("#dkTerms").click();
-    await page.waitForSelector("#dkScDialog[open]");
+    await landed(page, "#dkScDialog[open]");
     eq(await page.$eval("#dkScN", (n) => n.value), "250", "the dialog shows contracts");
     eq(await page.$eval("#dkScCv-regt", (n) => n.checked), true, "and the convention");
     eq(await page.$eval("#dkTerms", (n) => getComputedStyle(n, "::before").content), '"Terms: "', "the pill is labelled Terms by generated content");
@@ -673,7 +673,7 @@ try {
           if (!text.includes("Expected profit per contract sold into the bid, per share times 100")) bad.push("no ev definition");
         } else {
           await page.locator("#dkTerms").click();
-          await page.waitForSelector("#dkScDialog[open]");
+          await landed(page, "#dkScDialog[open]");
           if (!flat(await page.locator("#dkScFormula").textContent()).endsWith("The floor is a share of 100 × spot.")) bad.push("no floor sentence");
         }
         await page.close();

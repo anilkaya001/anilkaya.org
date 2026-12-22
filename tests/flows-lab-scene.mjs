@@ -51,6 +51,7 @@ function faults(L) {
     want(tags.every((t, i) => tags.every((u, j) => i === j || !meet(t, u))), "two labels meet");
     want(tags.every((t) => !meet(t, keep[0])), "a label crosses the line it must leave free");
     want(tags.every((t) => items.every((q) => q.id === t.id || !meet(t, { x0: q.x - q.r, x1: q.x + q.r, y0: q.y - q.r, y1: q.y + q.r }))), "a label covers another mark");
+    want(tags.every((t) => items.every((q) => q.id === t.id || q.y + q.r <= t.y0 || q.y - q.r >= t.y1 || ((t.anchor === "start" || q.x + q.r > t.x0 || t.x0 - q.x - q.r >= 12) && (t.anchor === "end" || q.x - q.r < t.x1 || q.x - q.r - t.x1 >= 12)))), "a label's free end touches a mark that is not its own");
     want(tags.every((t) => { const q = items.find((p) => p.id === t.id); return near(t.x1 - t.x0, q.w, 1e-6) && (near(t.x0, q.x + q.r + 5, 1e-6) || near(t.x1, q.x - q.r - 5, 1e-6) || near((t.x0 + t.x1) / 2, q.x, 1e-6)); }), "a label stands away from its own mark");
     const at = tags.map((t) => Number(t.id.slice(1)));
     want(at.every((v, i) => i === 0 || v > at[i - 1]), "labels are given out of order");
@@ -93,6 +94,7 @@ const PLANTS = [
   ["ticks past the axis", [["if (v >= o.lo && v <= o.hi) out.push(v);", "out.push(v);"]]],
   ["labels that meet", [["&& !taken.some((t) => meets(t, b)))", ")"]]],
   ["labels over other marks", [["if (!spots.length || spots[0].over > (o.over === undefined ? 1 : o.over)) continue;", "if (!spots.length) continue;"]]],
+  ["labels that lean on another mark", [["(meets(m, b) || hugs(m, b))", "meets(m, b)"]]],
   ["labels out of the picture", [["b.x0 >= o.x0 && b.x1 <= o.x1 && ", ""]]],
   ["more labels than allowed", [["if (out.length >= o.most) break;", ""]]],
   ["the line's own room not kept", [["taken = (o.keep || []).slice()", "taken = []"]]],

@@ -19,7 +19,7 @@
   }
 
   const rowsThatFit = (height, head, row, n) => clamp(Math.floor((height - head + 1) / row), 1, Math.max(1, n));
-  const rowHeight = (height, head, n, lo, hi) => (n > 0 ? clamp(Math.floor((height - head) / n), lo, hi) : lo);
+  const rowHeight = (height, head, n, lo, hi) => (n > 0 ? clamp(Math.floor((height - head) / Math.max(1, Math.min(n, Math.floor((height - head + 1) / lo)))), lo, hi) : lo);
 
   function sortRows(rows, get, first) {
     const up = first === "asc" ? 1 : -1, tag = rows.map((r, i) => [r, get(r), i]);
@@ -38,10 +38,10 @@
     return rows.map((r) => { const at = was(r); if (at === undefined) return [after, ++i, r]; after = at; i = 0; return [at, 0, r]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q) => q[2]);
   }
 
-  function impliedDay(w, v, im) {
+  function impliedDay(w, v, im, lim = 2) {
     if (!known(v) || !known(im) || im <= 0) return null;
-    const c = (w - 1) / 2, u = c / 2, z = v / im;
-    return { z, c, lo: c - u, hi: c + u, at: clamp(c + z * u, 1, w - 2), past: Math.abs(z) > 2 };
+    const c = (w - 1) / 2, u = c / lim, z = v / im;
+    return { z, c, lo: c - u, hi: c + u, at: clamp(c + z * u, 1, w - 2), past: Math.abs(z) > lim };
   }
 
   function impliedPast(w, im, past, top) {
@@ -168,6 +168,18 @@
       all[to].focus();
     }
 
+    function rove(at) {
+      if (!o.rove) return;
+      const all = [...body.children], own = at || all.find((el) => el.contains(document.activeElement)) || all.find((el) => el.lxOn) || all[0];
+      for (const el of all) {
+        const on = el === own, set = el.querySelectorAll("a, button");
+        if (el.lxOn === on && el.lxC === set.length) continue;
+        el.lxOn = on;
+        el.lxC = set.length;
+        for (const b of set) b.tabIndex = on ? 0 : -1;
+      }
+    }
+
     function places(list) {
       if (CALM.matches || !made.size) return null;
       const at = new Map(list.map(o.key).filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
@@ -228,6 +240,7 @@
       });
       settle([...body.querySelectorAll(".lx-tf")], () => wide.get("t") || 0);
       if (from) glide(list, from, H);
+      rove();
       shown = list.length;
       if (born === null && shown) born = performance.now();
       if (o.fit) o.fit(shown, sorted.length);
@@ -235,10 +248,12 @@
 
     const ask = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
     if (window.ResizeObserver) new ResizeObserver(ask).observe(host);
+    if (document.fonts && document.fonts.status === "loading") document.fonts.ready.then(() => { set = 1; ask(); });
     COARSE.addEventListener("change", ask);
     body.addEventListener("pointerenter", (e) => { over = e.pointerType === "mouse"; });
     body.addEventListener("pointerleave", () => { if (over) { over = false; ask(); } });
     body.addEventListener("focusout", ask);
+    body.addEventListener("focusin", (e) => { const row = e.target instanceof Element ? e.target.closest(".lx-tr") : null; if (row && row.parentNode === body) rove(row); });
     return Object.freeze({
       root, set(next) { rows = Array.isArray(next) ? next : []; paint(); }, paint, ask,
       get shown() { return shown; }, get rows() { return inOrder(); }, order: () => ({ ...order }),
@@ -257,7 +272,7 @@
   };
 
   const listed = new Set();
-  let asking = false;
+  let asking = false, set = 0;
   const assets = () => window.FlowsUI.asset || null;
   const firm = (t) => { const a = assets(), n = (a && (a.short ? a.short(t) : plainName(a.name(t)))) || ""; return n.toUpperCase() === t ? "" : n; };
   const firmSaid = (t, name) => { const n = name ? plainName(name) : firm(t); return n.toUpperCase() === t ? "" : n; };
@@ -272,15 +287,23 @@
     }).catch(() => {});
   }
 
+  const ruler = document.createRange(), LONE = /^(?:Advanced|American|Applied|Bank|Canadian|Core|Digital|Direct|Eastern|Federal|First|General|Global|International|Johnson|Live|National|New|Northern|Royal|Southern|Space|Standard|Super|Texas|Union|United|Universal|Western|World)$/;
+  const shorter = (text) => text.split(" ").slice(0, -1).join(" ").replace(/(?:\s+(?:of|and|the|&|de))+$/i, "");
+
   function settle(nodes, width) {
-    const due = nodes.filter((n) => n.lxF !== undefined).map((n) => [n, n.lxF + "|" + width(n)]).filter(([n, at]) => n.lxS !== at), long = [];
+    const due = nodes.filter((n) => n.lxF !== undefined).map((n) => [n, n.lxF + "|" + width(n) + "|" + set]).filter(([n, at]) => n.lxS !== at), long = [];
     for (const [n, at] of due) {
       n.lxS = at;
       if (n.textContent !== n.lxF) n.textContent = n.lxF;
       if (plainName(n.lxF) !== n.lxF) long.push(n);
     }
-    const cut = long.map((n) => n.scrollWidth > n.clientWidth);
-    long.forEach((n, i) => { if (cut[i]) n.textContent = plainName(n.lxF); });
+    const over = (list) => { const cut = list.map((n) => { ruler.selectNodeContents(n); return ruler.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.05; }); return list.filter((_, i) => cut[i]); };
+    for (const n of over(long)) n.textContent = plainName(n.lxF);
+    let open = due.map(([n]) => n).filter((n) => n.textContent.includes(" "));
+    for (let pass = 0; pass < 5 && open.length; pass++) {
+      open = over(open).filter((n) => n.textContent.includes(" ") && !LONE.test(shorter(n.textContent)));
+      for (const n of open) n.textContent = shorter(n.textContent);
+    }
   }
 
   function name(node, r, c, o = {}) {
@@ -365,7 +388,7 @@
       k: "z", t: "Implied day", said: "Today's move inside the one-day move options implied", min: 72, w: "minmax(72px, 0.8fr)", ...o,
       by: o.by || ((r) => { const d = get(r) || {}; return known(d.v) && known(d.im) && d.im > 0 ? Math.abs(d.v / d.im) : null; }),
       f(n, r, c) {
-        const d = get(r) || {}, m = impliedDay(c.w, d.v, d.im), y = Math.round(c.h / 2) + 0.5;
+        const d = get(r) || {}, m = impliedDay(c.w, d.v, d.im, o.lim), y = Math.round(c.h / 2) + 0.5;
         why(n, m ? "Moved " + F.px(Math.abs(m.z), 1) + " of its " + (o.unit || "one-day implied move") : d.why || "No implied volatility for this name");
         box(n, c.w, c.h, m ? [c.w, c.h, d.v, d.im].join("|") : "none" + c.w, (svg) => {
           if (!m) { s("text", { class: "lx-tx-3", x: c.w, y: f1(y + 3.5), "text-anchor": "end", text: DASH }, svg); return; }
