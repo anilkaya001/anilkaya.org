@@ -920,9 +920,9 @@
     document.dispatchEvent(new CustomEvent("ft:focus", { bubbles: true, detail: { id, source } }));
   }
 
-  function citeIndex(read) {
+  function citeIndex(read, first) {
     const sec = read && read.sections && typeof read.sections === "object" ? read.sections : {};
-    const items = [sec.identity, sec.now].concat(arr(sec.drivers), arr(sec.tensions), arr(sec.watch)).filter(Boolean);
+    const items = arr(first).concat([sec.identity, sec.now], arr(sec.drivers), arr(sec.tensions), arr(sec.watch)).filter(Boolean);
     const list = [], at = new Map();
     for (const it of items) for (const c of citesOf(it)) if (!at.has(c.id)) { at.set(c.id, list.length + 1); list.push(c); }
     return { list, at };
@@ -932,12 +932,12 @@
     const sec = read && read.sections && typeof read.sections === "object" ? read.sections : {};
     const items = [["now", sec.now]].concat(["drivers", "tensions", "watch"].flatMap((k) => arr(sec[k]).map((it) => [k, it])))
       .filter(([, it]) => it && typeof it.text === "string" && it.text.trim() && citesOf(it).length);
-    return items.slice(0, 4).map(([list, it], i) => ({ it, list, id: String(i + 1) }));
+    return (UI.luxName ? UI.luxName.claims(items) : items.slice(0, 4)).map(([list, it], i) => ({ it, list, id: String(i + 1) }));
   }
 
   const citeText = (c) => c.label + " " + (c.untrusted === true ? "“" + c.display + "”" : c.display);
   const nums = (it, idx) => citesOf(it).map((c) => idx.at.get(c.id));
-  const sup = (list) => (list.length ? h("sup", { "aria-label": "sources " + list.join(", ") }, UI.luxName ? UI.luxName.runs(list) : list.join(" ")) : null);
+  const sup = (list) => (list.length ? h("sup", { "aria-label": "sources " + (UI.luxName ? list.map((n) => UI.luxName.runs([n])) : list).join(", ") }, UI.luxName ? UI.luxName.runs(list) : list.join(" ")) : null);
 
   function engineWord(card, neuron) {
     const eng = engineOf(card);
@@ -997,7 +997,7 @@
   }
 
   function citeList(read, idx) {
-    return h("ul", null, idx.list.map((c, i) => h("li", null, h("span", null, String(i + 1)),
+    return h("ul", null, idx.list.map((c, i) => h("li", null, h("span", null, UI.luxName ? UI.luxName.runs([i + 1]) : String(i + 1)),
       h("div", null, h("b", null, citeText(c)), h("span", { class: "ft-pop-id" }, c.id)),
       h("i", null, c.asOf ? F.time(c.asOf) : "no source time"))));
   }
@@ -1120,7 +1120,7 @@
       return;
     }
     const sec = read.sections && typeof read.sections === "object" ? read.sections : {};
-    const idx = citeIndex(read), claims = claimsOf(read);
+    const claims = claimsOf(read), idx = citeIndex(read, UI.luxName ? claims.map((c) => c.it) : null);
     Object.assign(GLANCE, { read, idx, claims });
     const lead = sec.now || sec.identity;
     const bare = read.status === "absent" || read.status === "unavailable" || ((read.status === "generating" || read.status === "fallback") && !lead);
@@ -1149,7 +1149,7 @@
       const ol = h("ol", { class: "ft-claims", "aria-label": "What the reading rests on", role: "list" });
       if (window.matchMedia && matchMedia("(max-width: 599.98px)").matches) { ol.setAttribute("role", "region"); ol.setAttribute("aria-label", "What the reading rests on, swipe for more"); ol.tabIndex = 0; }
       for (const c of claims) {
-        const b = h("button", { class: "ft-claim", type: "button", "data-claim": c.id, "data-list": c.list, style: { "--c": "var(" + CLAIM_TONES[Number(c.id) - 1] + ")" } },
+        const b = h("button", { class: "ft-claim", type: "button", "data-claim": c.id, "data-list": c.list, style: { "--c": "var(" + CLAIM_TONES[(Number(c.id) - 1) % CLAIM_TONES.length] + ")" } },
           h("span", { class: "ft-claim-n", "aria-hidden": "true" }, c.id), h("span", { class: "ft-claim-t" }, UI.luxName ? UI.luxName.spans(typo(String(c.it.text))) : typo(String(c.it.text)), sup(nums(c.it, idx))));
         if (UI.luxName) b.addEventListener("click", () => { if (!b.hasAttribute("aria-expanded")) return; if (b.dataset.open) delete b.dataset.open; else b.dataset.open = "1"; fitClaims(); });
         b.addEventListener("mouseenter", () => emitFocus(c.id, "claim"));
@@ -1160,8 +1160,9 @@
       }
       railEl.append(ol);
     }
-    const dis = UI.luxName ? UI.luxName.cited(idx.list) : disagreeBlock(read, idx, claims);
+    const dis = UI.luxName ? UI.luxName.cited(idx.list, new Set(claims.flatMap((c) => citesOf(c.it).map((x) => x.id)))) : disagreeBlock(read, idx, claims);
     if (dis) railEl.append(dis);
+    if (claims.length && typeof read.convention === "string" && read.convention) railEl.append(h("p", { class: "ft-conv", title: read.convention }, UI.luxName && /dealers long calls, short puts/i.test(read.convention) ? "Dealers long calls, short puts, by the feed\u2019s convention." : read.convention));
     railEl.append(h("div", { class: "ft-foot" }));
     if (STATE.ticker && window.FlowsUI.oracle) window.FlowsUI.oracle.glance(railEl, STATE.ticker);
     paintFoot();
@@ -1231,7 +1232,7 @@
     if (SURF.api) { SURF.api.repaint(); return; }
     if (SURF.load) return;
     const seq = ++SURF.seq;
-    host.replaceChildren(mute(ST("pending", "The surface and terrain load when this tab opens."), "Surface and terrain", 140));
+    host.replaceChildren(mute(ST("pending", UI.luxName ? "Loading the surface." : "The surface and terrain load when this tab opens."), "Surface and terrain", 140));
     SURF.load = UI.defer("surface", { when: "visible", el: host, label: "The surface and terrain" }).then(() => {
       if (seq !== SURF.seq || (SURF.view !== "surface" && !SURF.pair)) { SURF.load = null; return; }
       const api = window.FlowsUI && window.FlowsUI.tickerSurface;

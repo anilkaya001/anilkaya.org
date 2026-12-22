@@ -47,6 +47,7 @@
 .flows-body[data-lux="1"] .ls-bar[data-tone="down"] { background-image: linear-gradient(90deg, transparent calc(100% - var(--w) * 100%), var(--down-mark) 0); }
 
 .flows-body[data-lux="1"] [data-sheet="ideas"] { grid-template-columns: minmax(0, 1fr); }
+.flows-body[data-lux="1"] .ls-tb.ls-st { width: calc(100% + 20px); margin-inline: -10px; }
 .flows-body[data-lux="1"] .ls-st tbody tr { cursor: pointer; }
 .flows-body[data-lux="1"] .ls-st tbody :is(th, td) { height: 46px; }
 .flows-body[data-lux="1"] .ls-st td i { display: block; margin: 2px 0 0; font: var(--lx-f-micro); }
@@ -68,16 +69,15 @@
 .flows-body[data-lux="1"] .ls-gr i { width: 5px; height: 11px; margin: 0; border-radius: 1.5px; background: var(--fill-1); }
 .flows-body[data-lux="1"] .ls-gr [data-g="1"] i:nth-child(-n + 1), .flows-body[data-lux="1"] .ls-gr [data-g="2"] i:nth-child(-n + 2), .flows-body[data-lux="1"] .ls-gr [data-g="3"] i:nth-child(-n + 3) { background: var(--white); }
 .flows-body[data-lux="1"] .ls-more { display: flex; flex-direction: column; gap: 14px; }
-.flows-body[data-lux="1"] .ls-f { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; margin: 0; padding: 0 10px; }
+.flows-body[data-lux="1"] .ls-f { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
 .flows-body[data-lux="1"] .ls-f dt { color: var(--label-3); font: var(--lx-f-micro); }
 .flows-body[data-lux="1"] .ls-f dd { margin: 3px 0 0; color: var(--label-1); font: 500 13px / 1.2 var(--font-text); font-variant-numeric: tabular-nums; }
-.flows-body[data-lux="1"] .ls-why { margin: 0; padding: 0 10px; color: var(--label-3); font: var(--lx-f-label); line-height: 1.4; }
+.flows-body[data-lux="1"] .ls-why { margin: 0; color: var(--label-3); font: var(--lx-f-label); line-height: 1.4; }
 .flows-body[data-lux="1"] .ls-why b { color: var(--label-2); font-weight: 400; }
 .flows-body[data-lux="1"] .ls-pay { height: max(280px, calc(var(--sr) - 26px)); }
 .flows-body[data-lux="1"] .ls-ph > .ls-odd { margin-left: auto; }
 .flows-body[data-lux="1"] .ls-odd b { margin: 0 4px 0 12px; color: var(--label-1); font: 500 13px / 1 var(--font-text); font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .ls-odd b[data-tone="ice"] { color: var(--ice-hot); }
-.flows-body[data-lux="1"] .ls-scen { padding: 0 10px; }
 .flows-body[data-lux="1"] .ls-scen:empty, .flows-body[data-lux="1"] .ls-scen[data-extra] { display: none; }
 .flows-body[data-lux="1"] .ls-scen .ls-ph { margin-bottom: 4px; }
 .flows-body[data-lux="1"] .ls-heat { width: 100%; table-layout: fixed; border-spacing: 2px; border-collapse: separate; font: var(--lx-f-label); font-variant-numeric: tabular-nums; }
@@ -355,18 +355,16 @@
   .flows-body[data-lux="1"] .ls-shelf { height: 280px; flex: none; }
   .flows-body[data-lux="1"] .ls-every { flex: none; height: 150px; }
   .flows-body[data-lux="1"] .ls-where { height: 170px; }
-  .flows-body[data-lux="1"] .ls-scen { padding: 0; }
   .flows-body[data-lux="1"] .ls-ph { flex-wrap: wrap; }
   .flows-body[data-lux="1"] .ls-ph > .ls-odd { flex: 1 1 100%; margin-left: 0; }
   .flows-body[data-lux="1"] .ls-odd b:first-of-type { margin-left: 8px; }
   .flows-body[data-lux="1"] .ls-two { grid-template-columns: minmax(0, 1fr); }
-  .flows-body[data-lux="1"] .ls-f { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; padding: 0; }
+  .flows-body[data-lux="1"] .ls-f { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
   .flows-body[data-lux="1"] .ls-f > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 30px; box-shadow: 0 -1px 0 var(--sep); }
   .flows-body[data-lux="1"] .ls-f dd { margin: 0; font-size: 12px; }
   .flows-body[data-lux="1"] [data-sheet="ideas"] > .ls-c { display: contents; }
   .flows-body[data-lux="1"] [data-sheet="ideas"] > .ls-p { order: 1; }
   .flows-body[data-lux="1"] [data-sheet="ideas"] :is(.ls-more, .ls-scen) { order: 2; }
-  .flows-body[data-lux="1"] .ls-why { padding: 0; }
   .flows-body[data-lux="1"] .ls-st :is(th, td):nth-child(2), .flows-body[data-lux="1"] .ls-st :is(th, td):nth-child(3), .flows-body[data-lux="1"] .ls-st :is(th, td):nth-child(4), .flows-body[data-lux="1"] .ls-st :is(th, td):nth-child(5), .flows-body[data-lux="1"] .ls-st :is(th, td):nth-child(7) { display: none; }
   .flows-body[data-lux="1"] .ls-wh { display: none; }
   .flows-body[data-lux="1"] .ls-ev { min-width: 0; }

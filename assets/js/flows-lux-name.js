@@ -90,6 +90,19 @@
     return { d, x: d.map((k) => by.get(k)) };
   }
 
+  function volYear(card, cardX) {
+    const vr = ok(cardX && cardX.vrp), { day, px } = bars(card), rv = realised(px, 21), at = new Map(day.map((d, i) => [d, rv[i]])), near = new Map(vols(card).map((r) => [r.date, r.vol])), by = new Map(), off = [];
+    if (vr && vr.series && Array.isArray(vr.series.d) && Array.isArray(vr.series.x)) vr.series.d.forEach((d, i) => {
+      const x = num(vr.series.x[i]), r = num(at.get(d) ?? null);
+      if (x === null || r === null || !(x + r > 0)) return;
+      by.set(d, x + r);
+      if (near.has(d)) off.push(Math.abs(x + r - near.get(d)));
+    });
+    if (off.length < LEAST || quant(off, 0.9) > 0.01) return [];
+    for (const [d, v] of near) by.set(d, v);
+    return [...by.keys()].sort().map((d) => by.get(d));
+  }
+
   const FIELD = Object.freeze({ px: "px", prev: "prev", chg: "chg", net: "net", iv: "iv30", ivp: "iv30p", rank: "ivRank", pcr: "pcr", cv: "cv", pv: "pv" });
   function today(body, ticker) {
     const r = body && body.status === "ok" && body.rows ? body.rows[ticker] : null, at = body && body.fresh ? Date.parse(body.fresh.readAt) : NaN;
@@ -139,13 +152,13 @@
     }
 
     const cone = ok(X.cone), t30 = cone && Array.isArray(cone.tenors) ? cone.tenors.find((t) => t.days === 30) : null, pm = ok(P.pricedMove);
-    const near = ivs.map((r) => r.vol), ivWas = t30 && num(t30.iv) !== null ? t30.iv : pm ? num(pm.iv30) : null, ivLive = lit(T && T.iv), iv = ivLive ? T.iv : ivWas;
+    const near = ivs.map((r) => r.vol), ivs1y = volYear(card, X), dense = ivs1y.length >= 5 * LEAST, ivWas = t30 && num(t30.iv) !== null ? t30.iv : pm ? num(pm.iv30) : null, ivLive = lit(T && T.iv), iv = ivLive ? T.iv : ivWas;
     if (iv !== null) {
       const box = t30 && ["min", "q1", "median", "q3", "max", "pct"].every((k) => num(t30[k]) !== null) ? t30 : null, wide = box ? (box.q3 - box.q1) * 3.5 : 0;
       const at = box && !ivLive ? { p: box.pct, n: box.samples, top: box.pct >= 1, low: iv <= box.min } : ivLive && T.rank !== null ? { p: T.rank / 100 } : null;
       add("iv", { live: ivLive, fig: F.pct(iv, 1), v: iv, tone: "ice", k: 0.35 + 0.65 * far(at), wait: !box && wait, refs: ivLive && ivWas !== null ? [{ v: ivWas }] : [],
-        ...(box ? { lo: Math.max(box.min, Math.min(iv, box.q1 - wide)), hi: Math.min(box.max, Math.max(iv, box.q3 + wide)), rug: [], band: [box.q1, box.q3], mid: box.median, note: ivLive ? (T.rank === null ? "" : "rank " + Math.round(T.rank) + " \u00b7 ") + was + " " + F.pct(ivWas, 1) : placed(at),
-          lead: "The box is the middle half of its own year at 30 days; the line is the whole year.", facts: [["Median", F.pct(box.median, 1)], ["Middle half", F.pct(box.q1, 1) + " to " + F.pct(box.q3, 1)], ["Lowest", F.pct(box.min, 1)], ["Highest", F.pct(box.max, 1)], ["Sessions", String(box.samples)]] } : near.length >= LEAST ? { ...span(near, iv), rug: near, k: 0.35 + 0.65 * far(place(near, iv)), note: placed(place(near, iv)), lead: "Each line is one of the card\u2019s last sessions.", ...spread(near, (q) => F.pct(q, 1)) } : {}) });
+        ...(box ? { lo: Math.max(box.min, Math.min(iv, box.q1 - wide)), hi: Math.min(box.max, Math.max(iv, box.q3 + wide)), ...(dense ? { rug: ivs1y } : { rug: [], band: [box.q1, box.q3], mid: box.median }), note: ivLive ? (T.rank === null ? "" : "rank " + Math.round(T.rank) + " \u00b7 ") + was + " " + F.pct(ivWas, 1) : placed(at),
+          lead: dense ? "Each line is one session of the past year, at 30 days." : "The box is the middle half of its own year at 30 days; the line is the whole year.", facts: [["Median", F.pct(box.median, 1)], ["Middle half", F.pct(box.q1, 1) + " to " + F.pct(box.q3, 1)], ["Lowest", F.pct(box.min, 1)], ["Highest", F.pct(box.max, 1)], ["Sessions", String(box.samples)]] } : near.length >= LEAST ? { ...span(near, iv), rug: near, k: 0.35 + 0.65 * far(place(near, iv)), note: placed(place(near, iv)), lead: "Each line is one of the card\u2019s last sessions.", ...spread(near, (q) => F.pct(q, 1)) } : {}) });
     }
 
     const rv = realised(px, 21), rvNow = num(rv[rv.length - 1]);
@@ -205,11 +218,13 @@
     return out;
   }
 
+  const letter = (n) => (n > 26 ? letter(Math.floor((n - 1) / 26)) : "") + String.fromCharCode(97 + (n - 1) % 26);
+
   function runs(list) {
     const out = [];
     for (let i = 0, j; i < list.length; i = j + 1) {
       for (j = i; j + 1 < list.length && list[j + 1] === list[j] + 1;) j++;
-      out.push(j - i > 1 ? list[i] + "\u2013" + list[j] : list.slice(i, j + 1).join(" "));
+      out.push(j - i > 1 ? letter(list[i]) + "\u2013" + letter(list[j]) : list.slice(i, j + 1).map(letter).join(" "));
     }
     return out.join(" ");
   }
@@ -235,7 +250,16 @@
     return null;
   }
 
-  const model = Object.freeze({ onCurve, reads, strip, place, placed, quant, realised, unpack, premium, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
+  function choose(items, most) {
+    const kinds = ["now", "drivers", "tensions", "watch"].map((k) => items.map((it, i) => (it[0] === k ? i : -1)).filter((i) => i >= 0)), out = [];
+    for (let k = 0; out.length < most && kinds.some((q) => q.length > k); k++) for (const q of kinds) if (q.length > k && out.length < most) out.push(q[k]);
+    return out.sort((a, b) => a - b).map((i) => items[i]);
+  }
+
+  const passed = (days, from, to) => new Set(days.filter((d) => d > from && d <= to)).size;
+  const nearer = (unit, by) => String(unit).replace(/^in (\d+) sessions?$/, (all, n) => (n - by > 0 ? "in " + (n - by) + (n - by === 1 ? " session" : " sessions") : n - by === 0 ? "today" : ""));
+
+  const model = Object.freeze({ passed, nearer, choose, onCurve, reads, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -405,9 +429,9 @@
       let at = rows[0];
       for (const r of rows) if (Math.abs(r.d - 30) < Math.abs(at.d - 30)) at = r;
       point(svg, X(at.d), Y(at.v), { tone: "ice", r: 2.6, k: 1 });
-      const e = pts[pts.length - 1], falls = Math.min(...pts.filter((p) => p[0] > x1 - 46).map((p) => p[1])) < e[1] - 5, under = falls || (band.length > 1 && e[1] < Y(band[band.length - 1].q3));
-      text(svg, x1, under || e[1] < 22 ? e[1] + 14 : e[1] - 7, F.pct(end.v, 1), "lx-tx-1", "end");
-      if (band.length > 1 && W > 170) { const b = band[band.length - 1], y = (Y(b.q1) + Y(b.q3)) / 2 + 4; if (Math.abs(y - (under ? e[1] + 14 : e[1] - 7)) > 13) text(svg, x1, Math.min(H - FOOT - 4, Math.max(y, Y(b.q1) - 3)), "its year", "lx-tx-3", "end"); }
+      const e = pts[pts.length - 1], tail = pts.filter((p) => p[0] > x1 - 46).map((p) => p[1]), above = Math.min(...tail) - 6, below = Math.max(...tail) + 14, under = above < 11 || (below < H - FOOT - 4 && band.length > 1 && e[1] < Y(band[band.length - 1].q3)), ly = under ? below : above;
+      text(svg, x1, ly, F.pct(end.v, 1), "lx-tx-1", "end");
+      if (band.length > 1 && W > 170) { const b = band[band.length - 1], y = Math.min(H - FOOT - 4, Math.max((Y(b.q1) + Y(b.q3)) / 2 + 4, Y(b.q1) - 3)); if (Math.abs(y - ly) > 13 && (y - 11 > Math.max(...tail) || y + 4 < Math.min(...tail))) text(svg, x1, y, "its year", "lx-tx-3", "end"); }
     });
   }
 
@@ -579,16 +603,33 @@
     for (const c of list) if (!c.missing) out.push(c); else if (more.length) out.push(more.shift());
     while (out.length < room && more.length) out.splice(Math.min(2, out.length), 0, more.shift());
     const t = now(cd);
-    if (t) for (const c of out) if (c.id !== "earnings") c.sub = c.id === "flow" ? t.was : [c.sub, t.was].filter(Boolean).join(" \u00b7 ");
+    if (t) {
+      const cal = document.getElementById("ftCal"), by = cal ? passed([cal.dataset.past, cal.dataset.sessions].join(",").split(","), cd.sessionDate, t.session) : 0;
+      for (const c of out) if (c.id === "earnings") c.unit = nearer(c.unit, by); else c.sub = c.id === "flow" ? t.was : [c.sub, t.was].filter(Boolean).join(" \u00b7 ");
+    }
     return out.length ? out : list;
   }
 
   const spans = (t) => sentences(t).map((x, i) => h("span", { class: "ln-s" }, (i ? " " : "") + x));
 
-  function cited(list) {
-    const rows = list.map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => c.untrusted !== true && /\d/.test(c.display) && String(c.display).length < 26);
+  const SAID = {
+    "options.state": "Dealer state", "flow.strip.lean": "Lean, \u22121 bearish to +1 bullish", "flow.strip.npp": "Net put premium today", "peers.tilt": "Own tilt, \u22121 puts to +1 calls",
+    "peers.vsSector": (l) => "Own tilt " + (/above/.test(l) ? "above" : "below") + " its sector\u2019s", "options.engine.iv.pctile.30.1y": "30-day implied in its own year",
+    "options.engine.vrp.rel.21": (l) => "Implied " + (/above/.test(l) ? "above" : "below") + " modelled realised", "analysts.target.upside": "Median price objective from here",
+    "positioning.inst.change": "Largest holders\u2019 shares, change", "positioning.inst.share": "Held by the largest institutions", "positioning.congress.lag": "Congress, median days to disclose",
+  };
+  function named(c) {
+    const own = Object.hasOwn(SAID, c.id) ? SAID[c.id] : null, whole = String(c.label).replace(/\s*\([^)]*\)$/, "");
+    if (own) return typeof own === "function" ? own(whole) : own;
+    return whole.length > 40 && whole.indexOf(", ") > 8 ? whole.slice(0, whole.indexOf(", ")) : whole;
+  }
+
+  const claims = (items) => choose(items, matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches ? 6 : 4);
+
+  function cited(list, ids) {
+    const rows = list.map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => (!ids || ids.has(c.id)) && c.untrusted !== true && (/\d/.test(c.display) ? String(c.display).length < 26 : String(c.display).length < 14));
     if (!rows.length) return null;
-    return h("ol", { class: "ln-cited", "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { value: n, title: c.label + " " + c.display + (c.asOf ? ", as of " + F.time(c.asOf) : "") }, h("i", null, String(n)), h("span", null, String(c.label).replace(/\s*\([^)]*\)$/, "")), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.display))));
+    return h("ol", { class: "ln-cited", "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.label + " " + c.display + (c.asOf ? ", as of " + F.time(c.asOf) : "") }, h("i", null, letter(n)), h("span", null, named(c)), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.display))));
   }
 
   let watched = null;
@@ -657,5 +698,5 @@
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, claims, cited, runs, spans, fitReading, say, model }) }));
 })();

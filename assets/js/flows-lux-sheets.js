@@ -318,7 +318,7 @@
     const eng = x.eng, w = world(eng, (eng.expiries || []).find((e) => e.expiry === st.expiry), window.FlowsQuant);
     if (!w) { host.replaceChildren(); return; }
     const line = expiryLine(st, w.S * 0.2, w.S * 3), at = (v) => atOf(line, v);
-    const rows = odds(w, (st.breakevens || []).map((b, i) => ({ id: "be" + i, label: "break-even", px: b })).concat(levelsOf(x)), at).filter((r) => r.pay !== null), here = at(w.S);
+    const rows = odds(w, (st.breakevens || []).map((b, i) => ({ id: "be" + i, label: "break-even", px: b })).concat(levelsOf(x)), at).filter((r) => r.pay !== null).map((r) => (/^be\d+$/.test(r.id) ? { ...r, pay: 0 } : r)), here = at(w.S);
     if (rows.length < 3) { host.replaceChildren(); return; }
     const top = Math.max(1, ...rows.map((r) => Math.abs(r.pay)));
     const row = (name, px, pay, q, p, on) => h("tr", { "data-on": on ? "1" : null }, h("th", { scope: "row" }, name), h("td", null, F.px(px)), h("td", { class: "ls-ice" }, q), h("td", null, p), h("td", { "data-tone": toneOf(pay) }, bar(pay, top, toneOf(pay)), lot(pay, true)));

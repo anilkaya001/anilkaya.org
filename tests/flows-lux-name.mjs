@@ -89,7 +89,13 @@ function judgeName(N) {
   t(day.rug.length === 251 && day.rug.every((v, i) => near(v, ret[i])), "the day stands among the year\u2019s own returns");
   const iv = by.get("iv");
   t(iv.fig === "51.0%" && iv.band[0] === 0.36 && iv.band[1] === 0.46 && iv.mid === 0.41 && iv.note === "87th pct of 251" && iv.tone === "ice", "implied volatility stands in the box of its own year");
-  const real = N.realised(closes, 21);
+  const real = N.realised(closes, 21), full = DATES.map((_, i) => 0.3 + 0.0009 * i), rows = card.panels.volContext.ivRank.rows, kept = new Map(rows.map((q) => [q.date, q.vol]));
+  const own = full.map((v, i) => kept.get(DATES[i]) ?? v), series = (tilt) => ({ ...CARDX, vrp: { status: "ok", series: { d: DATES.slice(0, 250), x: DATES.slice(0, 250).map((_, i) => (real[i] === null ? 0.01 : own[i] - real[i] + tilt)) } } });
+  const yr = N.volYear(card, series(0)), lined = N.strip(card, series(0), HIST, F, null).find((c) => c.id === "iv");
+  t(yr.length === 231 && yr.every((v, i) => near(v, own[i + 21], 1e-9)), "a year of implied volatility is the stored premium plus the realised it was taken from");
+  t(lined.rug.length === 231 && !lined.band && lined.mid === undefined && lined.note === "87th pct of 251" && lined.lead === "Each line is one session of the past year, at 30 days.", "implied volatility stands among its own sessions and keeps the stored percentile");
+  t(N.volYear(card, series(0.05)).length === 0 && N.strip(card, series(0.05), HIST, F, null).find((c) => c.id === "iv").band[0] === 0.36, "a year that does not agree with the card\u2019s own rows is not drawn");
+  t(N.volYear(card, CARDX).length === 0 && N.volYear(makeCard({ panels: { ...card.panels, volContext: { status: "quiet" } } }), series(0)).length === 0, "nor is one that cannot be checked");
   t(by.get("rv").fig === F.pct(real[251], 1) && by.get("rv").note === N.placed(N.place(real, real[251])), "realised volatility is the last of its own windows");
   const g = HIST.gex.g.x.map((v, i) => v * 100 * closes[i] ** 2 / 100);
   t(near(by.get("gex").v, g[251]) && by.get("gex").rug.every((v, i) => near(v, g[i])) && by.get("gex").fig === F.money(g[251], true), "dealer gamma is dollars per 1% at each day\u2019s own close");
@@ -127,7 +133,12 @@ function judgeName(N) {
   }
   t(N.whole(TEXT, () => true) === "The premium is balanced: calls lead by $4.2M." && N.whole(TEXT, () => false) === null, "and does not repeat the score that stands in the strip");
   t(N.sentences("It fell 0.4%. It rose. e.g. nothing").join("|") === "It fell 0.4%.|It rose. e.g. nothing", "a decimal point does not end a sentence");
-  t(N.runs([1, 2, 3, 5, 7, 8]) === "1\u20133 5 7 8" && N.runs([4]) === "4" && N.runs([]) === "", "sources in a row are a range");
+  t(N.passed(["2026-12-17", "2026-12-18", "2026-12-21", "2026-12-21", "2026-12-22", ""], "2026-12-18", "2026-12-22") === 2 && N.passed([""], "2026-12-18", "2026-12-22") === 0, "sessions passed are the calendar\u2019s, each once");
+  t(N.nearer("in 44 sessions", 1) === "in 43 sessions" && N.nearer("in 2 sessions", 1) === "in 1 session" && N.nearer("in 1 session", 1) === "today" && N.nearer("in 1 session", 2) === "" && N.nearer("in 44 sessions", 0) === "in 44 sessions" && N.nearer("", 1) === "", "a report is counted from the session that runs");
+  const items = [["now", 1], ["drivers", 2], ["drivers", 3], ["drivers", 4], ["tensions", 5], ["watch", 6], ["watch", 7]], pick = (list, n) => N.choose(list, n).map((q) => q[1]).join();
+  t(pick(items, 4) === "1,2,5,6" && pick(items, 6) === "1,2,3,5,6,7" && pick(items, 9) === "1,2,3,4,5,6,7", "four claims are one of each kind before a second of any, in the order they were written");
+  t(pick(items.slice(0, 4), 4) === "1,2,3,4" && pick([["drivers", 2], ["watch", 6]], 4) === "2,6" && pick([], 4) === "", "a kind that is absent leaves its place to the next");
+  t(N.runs([1, 2, 3, 5, 7, 8]) === "a\u2013c e g h" && N.runs([4]) === "d" && N.runs([26, 27, 28]) === "z\u2013ab" && N.runs([52, 53]) === "az ba" && N.runs([]) === "", "sources in a row are a range, and carry letters where claims carry numbers");
   return bad;
 }
 
@@ -270,6 +281,14 @@ const WRONG = [
   [NAME, /says so in the strip/, ['...(reads(card, v).split ? { note: "signs disagree" } : {}), ', ""]],
   [NAME, /marked as the last session/, ["was: T && !c.live,", "was: false,"]],
   [NAME, /does not hold together/, ["hi < Math.max(o, c) || lo > Math.min(o, c) || ", ""]],
+  [NAME, /premium plus the realised/, ["by.set(d, x + r);", "by.set(d, x);"]],
+  [NAME, /own sessions/, ["dense ? { rug: ivs1y } : ", ""]],
+  [NAME, /does not agree/, ["quant(off, 0.9) > 0.01", "quant(off, 0.9) > 1"]],
+  [NAME, /cannot be checked/, ["off.length < LEAST || ", ""]],
+  [NAME, /each once/, ["d > from && d <= to", "d >= from && d <= to"]],
+  [NAME, /session that runs/, ['n - by === 0 ? "today" : ""', 'n - by === 0 ? "" : ""']],
+  [NAME, /one of each kind/, ["for (let k = 0; out.length < most && kinds.some((q) => q.length > k); k++) for (const q of kinds) if (q.length > k && out.length < most) out.push(q[k]);", "for (let i = 0; i < Math.min(most, items.length); i++) out.push(i);"]],
+  [NAME, /order they were written/, ["out.sort((a, b) => a - b)", "out"]],
   [NAME, /repeat the score/, ["for (const x of (rest ? stems(rest) : []).concat(stems(t)))", "for (const x of stems(t))"]],
   [NAME, /range/, ["j - i > 1 ?", "j - i > 9 ?"]],
   [SHEETS, /hundred times/, ["Math.max(0, x - l.k)", "Math.max(0, l.k - x)"]],

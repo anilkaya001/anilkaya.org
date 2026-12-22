@@ -216,7 +216,7 @@
     return { x0, x1, y0, y1 };
   }
 
-  function restWidth(s, w, hh, box, mx, my, dist, at) {
+  function restWidth(s, w, hh, box, mx, my, dist, at, cap) {
     const key = w + "x" + hh;
     if (s.rest && s.rest.key === key) return s.rest.xr;
     const want = (w - 2 * mx) / (hh - 2 * my);
@@ -226,7 +226,7 @@
       const q = bounds(at.yaw, at.pitch, box(mid), dist);
       if ((q.x1 - q.x0) / (q.y1 - q.y0) < want) a = mid; else b = mid;
     }
-    s.rest = { key, xr: (a + b) / 2 };
+    s.rest = { key, xr: Math.min(cap, (a + b) / 2) };
     return s.rest.xr;
   }
 
@@ -493,7 +493,8 @@
         h("p", { class: "ftsf-cap" }, "This card holds neither a fitted smile nor gamma by strike and expiry, so there is no surface or terrain to draw."));
       return { destroy() {}, reset() {}, setExpiry() {}, expiry: () => null, model: { surface: sm, terrain: tm }, repaint() {}, update: () => false, motion: () => ({ moving: false, paints: 0 }) };
     }
-    const REST = input.wide ? { yaw: -36 * DEG, pitch: 30 * DEG, zoom: 1 } : PRESETS.reset, LIFT = input.wide ? 2.1 : 1, SETS = { ...PRESETS, reset: REST };
+    const REST = input.wide ? { yaw: -36 * DEG, pitch: 27 * DEG, zoom: 1 } : PRESETS.reset, SETS = { ...PRESETS, reset: REST };
+    const WORLD = input.wide ? { bars: 1.05, sheet: 1.35, barsTo: 2.9, sheetTo: 1.9, edge: 16 } : { bars: 1, sheet: 1, barsTo: 12, sheetTo: 12, edge: 0 };
     const view = { ...REST };
     const mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
     const M = {
@@ -688,15 +689,15 @@
 
     function terrainDraw(ctx, w, hh, s, out) {
       const phone = w < 380;
-      const mx = phone ? 26 : 34, my = phone ? 30 : 34;
+      const mx = phone ? 26 : 34, my = WORLD.edge || (phone ? 30 : 34);
       const lab = labeler(ctx, w, hh, (phone ? 10 : 11) + "px \"Google Sans\", system-ui, sans-serif", out);
       if (tm.hMax === undefined) { let mx1 = 0, mn1 = 0; for (const c of tm.cells) if (c.h !== null) { if (c.h > mx1) mx1 = c.h; if (c.h < mn1) mn1 = c.h; } tm.hMax = mx1; tm.hMin = mn1; }
       const hMax = tm.hMax, hMin = tm.hMin;
       const deep = (r) => clamp(r * 0.62, 2.4, 4.6);
-      const sy = (r) => clamp(r * 0.36, 0.9, 1.6) * LIFT;
+      const sy = (r) => clamp(r * 0.36, 0.9, 1.6) * WORLD.bars;
       const y0 = (r) => hMin * sy(r) - (hMin < 0 ? 0.1 : 0), y1 = (r) => hMax * sy(r) + 0.15;
       const box = (r) => [-r, r].flatMap((x) => [-deep(r), deep(r)].flatMap((z) => [[x, y0(r), z], [x, y1(r), z]]));
-      const xr = restWidth(s, w, hh, box, mx, my, 24, REST);
+      const xr = restWidth(s, w, hh, box, mx, my, 24, REST, WORLD.barsTo);
       const zr = deep(xr), gk = sy(xr), Y0 = y0(xr), Y1 = y1(xr);
       const cam = fitCam(view, w, hh, box(xr), mx, my, 24);
       const X = (K) => ((K - sm.K0) / (sm.K1 - sm.K0) - 0.5) * 2 * xr;
@@ -862,16 +863,16 @@
 
     function surfaceDraw(ctx, w, hh, s, out) {
       const phone = w < 380;
-      const mx = phone ? 26 : 34, my = phone ? 30 : 34;
+      const mx = phone ? 26 : 34, my = WORLD.edge || (phone ? 30 : 34);
       const lab = labeler(ctx, w, hh, (phone ? 10 : 11) + "px \"Google Sans\", system-ui, sans-serif", out, s.reserve ? s.reserve(w) : null);
       const eT = EASE.out(M.tw);
       const loc = M.mode === "lv" ? sm.local() : null;
       const pv = !loc && M.prev && M.tw < 1 ? M.prev : null;
       const lo = loc ? loc.lo : pv && pv.ivLo !== null ? lerp(pv.ivLo, sm.ivLo, eT) : sm.ivLo, hi = loc ? loc.hi : pv && pv.ivHi !== null ? lerp(pv.ivHi, sm.ivHi, eT) : sm.ivHi;
       const deep = (r) => clamp(r * 0.62, 2.4, 4.6);
-      const tall = (r) => clamp(r * 0.5, 1.1, 2.2) * LIFT;
+      const tall = (r) => clamp(r * 0.5, 1.1, 2.2) * WORLD.sheet;
       const box = (r) => [-r, r].flatMap((x) => [-deep(r), deep(r)].flatMap((z) => [[x, 0, z], [x, tall(r), z]]));
-      const xr = restWidth(s, w, hh, box, mx, my, 24, REST);
+      const xr = restWidth(s, w, hh, box, mx, my, 24, REST, WORLD.sheetTo);
       const zr = deep(xr), yr = tall(xr);
       const cam = fitCam(view, w, hh, box(xr), mx, my, 24);
       const X = (K) => ((K - sm.K0) / (sm.K1 - sm.K0) - 0.5) * 2 * xr;

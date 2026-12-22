@@ -64,7 +64,7 @@
   const citeId = (c) => (typeof c === "string" ? c : c && typeof c.id === "string" ? c.id : "");
 
   function claimsOf(reading, given) {
-    if (Array.isArray(given)) return given.slice(0, 4).map((c, i) => ({ id: String(c.id || i + 1), cites: (c.cites || []).map(citeId).map(normId).filter(Boolean) }));
+    if (Array.isArray(given)) return given.slice(0, 6).map((c, i) => ({ id: String(c.id || i + 1), cites: (c.cites || []).map(citeId).map(normId).filter(Boolean) }));
     const sec = reading && reading.sections;
     if (!sec || typeof sec !== "object") return [];
     const items = [sec.now].concat(sec.drivers || [], sec.tensions || [], sec.watch || []).filter((x) => x && Array.isArray(x.cites) && x.cites.length);
