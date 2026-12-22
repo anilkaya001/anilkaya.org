@@ -168,6 +168,7 @@
     S.scope = h.scope;
     S.period = h.period;
     S.w = h.w;
+    if (/[#&]view=books(&|$)/.test(location.hash)) S.tab = "ledger";
   }
 
   function writeHash() {

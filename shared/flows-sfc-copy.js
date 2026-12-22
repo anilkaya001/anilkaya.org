@@ -98,7 +98,7 @@ export const INFO = Object.freeze([
   "Delta-dollars are taker contracts times 100 times delta times the stock price.",
   "Tilt is set against market-cap share, not against usual options activity.",
   "Index & ETF and No sector have no benchmark, so they carry no verdict.",
-  "The beam is all held premium: paid by takers at the left, received at the right.",
+  "The beam is all held premium. Takers paid the left part and received the right.",
   "The hatched span is side unknown, drawn as a range, not a bucket.",
   "Every smaller beam reads the same way. Its thickness is that row's premium.",
   "Every range is rounded outward, so it never claims more than the figures prove.",
