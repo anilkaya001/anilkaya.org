@@ -570,7 +570,8 @@
   };
   const lineOf = (t) => { const c = closes.get(t); return c && c.c ? { values: c.c.slice(-42) } : null; };
 
-  const nameCols = (all) => (w) => {
+  const counted = (rows) => S.view !== "own" || rows.some((r) => rarityParts(r) !== null);
+  const nameCols = (all, often = true) => (w) => {
     const { cell, put, why } = T, own = S.view === "own";
     const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : (o.print || signed)(v), v === null ? null : openSign(r) ? "mut" : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
     return [
@@ -581,7 +582,8 @@
       own ? { k: "own", t: "On its own", min: 74, by: (r) => Math.abs(r.own), f: (n, r) => { put(n, F.pct(r.own, 2, true), openSign(r) ? "mut" : toneOf(dirOf(r.own))); why(n, openSign(r) ? "Within \u00b1" + F.pct(r.span, 2) + ", so its sign is not decided." : null); }, said: "The move less its market part and its group part" } : cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)", lim: 5 }),
       own ? { ...sided("m", "Usual days", 66, 0, (r) => r.m, { print: usual }), said: "The own part over the name\u2019s usual day on its own" } : { ...sided("m", "Implied days", 66, 0, (r) => r.m), said: "The move over the move options priced for one day" },
       own ? null : sided("td", "Typical days", 66, 4, (r) => r.z, { none: "No typical day is published for this name.", said: "The move over the name's own ordinary daily move" }),
-      { k: "how", t: "How often", min: 102, p: 1, by: (r) => { const q = rarityParts(r); return q ? q.hits : null; }, first: "asc", said: "Sessions like this in the last year, for this name", f: (n, r) => { const q = rarityParts(r); put(n, q ? q.short : DASH + " " + whyShort(r)); n.classList.toggle("is-none", !q); why(n, q ? q.text : rarityWhy(r)); } },
+      own ? { k: "rng", t: "Range", min: 62, p: often ? 6 : 1, by: (r) => num(r.span), f: (n, r) => put(n, r.span === null ? null : "\u00b1" + F.pct(r.span, 2), "mut"), said: "What the fitted beta and loading leave open, nineteen times in twenty" } : null,
+      !often ? null : { k: "how", t: "How often", min: 102, p: 1, by: (r) => { const q = rarityParts(r); return q ? q.hits : null; }, first: "asc", said: "Sessions like this in the last year, for this name", f: (n, r) => { const q = rarityParts(r); put(n, q ? q.short : DASH + " " + whyShort(r)); n.classList.toggle("is-none", !q); why(n, q ? q.text : rarityWhy(r)); } },
       { k: "ev", t: "Report", min: 84, p: 2, by: (r) => (r.away === null ? null : r.away), first: "asc", f: (n, r) => { put(n, tagShort(r) || "clear"); n.classList.toggle("is-none", r.event !== true); why(n, r.event === true ? tagText(r) : W ? "No report within " + W.n + " sessions" : NO_HORIZON); } },
       { k: "sec", t: "Sector", l: true, min: 150, p: 7, by: (r) => r.sector, first: "asc", f: (n, r) => put(n, r.sector || NO_SECTOR) },
     ].filter((c) => c && (c.k !== "ev" || S.earn));
@@ -597,7 +599,7 @@
   function paintNames() {
     const M = S.model, host = $("mvNow");
     if (!M) return;
-    const rows = lists(M).now, sig = [S.earn, WIDE.matches, S.view === "own"].join();
+    const rows = lists(M).now, often = counted(rows), sig = [S.earn, WIDE.matches, S.view === "own", often].join();
     $("mvNowH").textContent = S.earn ? "Around a report" : "Largest moves";
     if (S.view === "own" && !S.earn) $("mvNowH").textContent = "On their own";
     note(rows.length ? "" : S.view === "own" && !M.own ? S.ownWhy || "Reading the split of every name." : S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.");
@@ -611,7 +613,7 @@
       host.replaceChildren();
       made.sig = sig;
       made.table = T.table(host, {
-        label: S.view === "own" ? "Largest own moves in usual days" : "Largest moves in implied days", cols: nameCols(false), key: (r) => r.t, sorts: true, said: nameSaid, on: (r) => r.t === S.sel,
+        label: S.view === "own" ? "Largest own moves in usual days" : "Largest moves in implied days", cols: nameCols(false, often), key: (r) => r.t, sorts: true, said: nameSaid, on: (r) => r.t === S.sel,
         pick: (r) => select(r.t, { now: true, open: true }), peek: (r) => { if (field && (S.view === "field" || S.view === "own")) field.look(r ? r.t : null); },
         fit: footer,
       });
@@ -641,7 +643,7 @@
     dlg.addEventListener("close", () => dlg.remove());
     document.querySelector(".flows-main").append(dlg);
     dlg.showModal();
-    T.table(host, { label: "Every name in this list", cols: nameCols(true), key: (r) => r.t, sorts: true, scroll: true, said: nameSaid, pick: (r) => { dlg.close(); select(r.t, { now: true, open: true }); } }).set(rows);
+    T.table(host, { label: "Every name in this list", cols: nameCols(true, counted(rows)), key: (r) => r.t, sorts: true, scroll: true, said: nameSaid, pick: (r) => { dlg.close(); select(r.t, { now: true, open: true }); } }).set(rows);
   }
 
   function wantCloses(rows) {
