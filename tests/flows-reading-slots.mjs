@@ -9,26 +9,27 @@ let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 
 const MINUS = String.fromCharCode(0x2212);
-const CLAUSE = "on the feed's convention (dealers long calls, short puts)";
 const DS = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 const GLM = "@cf/zai-org/glm-4.7-flash";
 const LLAMA = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-const FILES = { r: "shared/flows-reading.js", s: "shared/flows-reading-slots.js", a: "shared/flows-ai.js" };
+const FILES = { b: "shared/flows-reading-brief.js", r: "shared/flows-reading.js", s: "shared/flows-reading-slots.js", a: "shared/flows-ai.js" };
 const dataUrl = (body) => "data:text/javascript;base64," + Buffer.from(body).toString("base64");
 let salt = 0;
 
 async function loadSet(plant = {}) {
   salt++;
   const src = (rel, tr) => applyTransforms(readFileSync(path.join(ROOT, rel), "utf8"), tr || [], rel);
-  const rBody = absolutise(src(FILES.r, plant.r), path.dirname(path.join(ROOT, FILES.r))) + "\n".repeat(salt);
+  const bUrl = dataUrl(src(FILES.b, plant.b) + "\n".repeat(salt));
+  const link = (text) => text.replace(/from "\.\/flows-reading-brief\.js"/g, () => "from \"" + bUrl + "\"");
+  const rBody = absolutise(link(src(FILES.r, plant.r)), path.dirname(path.join(ROOT, FILES.r))) + "\n".repeat(salt);
   const rUrl = dataUrl(rBody);
-  const sText = src(FILES.s, plant.s);
+  const sText = link(src(FILES.s, plant.s));
   const sLinked = sText.replace(/from "\.\/flows-reading\.js"/g, () => "from \"" + rUrl + "\"");
   const sBody = absolutise(sLinked, path.dirname(path.join(ROOT, FILES.s))) + "\n".repeat(salt);
   const aBody = absolutise(src(FILES.a, plant.a), path.dirname(path.join(ROOT, FILES.a))) + "\n".repeat(salt);
-  return { R: await import(rUrl), S: await import(dataUrl(sBody)), A: await import(dataUrl(aBody)) };
+  return { R: await import(rUrl), S: await import(dataUrl(sBody)), A: await import(dataUrl(aBody)), B: await import(bUrl) };
 }
 
 function patched(dossier, patches) {
@@ -53,7 +54,7 @@ const BAND = "Options price a one-standard-deviation move of " + String.fromChar
 const NEAR = "Nearest: strike-sum crossing at 126.50, 0.7% below spot 127.40 " + String.fromCharCode(0x2014) + " 0.30 ATR.";
 
 async function battery(M) {
-  const { R, S, A } = M;
+  const { R, S, A, B } = M;
   const bad = [];
   const want = (c, m) => { if (!c && !bad.includes(m)) bad.push(m); };
   const run = async (fn) => { try { await fn(); } catch (e) { bad.push("crash: " + String(e && e.message).slice(0, 120)); } };
@@ -65,9 +66,9 @@ async function battery(M) {
 
   await run(() => {
     const r = fill("The last close is {{price.last}}, up {{price.change}} on the day.", ["price.last"]);
-    want(r.item && r.item.text === "The last close is $127.40, up +1.27% on the day.", "fill: a slot prints the fact's own display, exactly");
+    want(r.item && r.item.text === "The last close is $127.40, up 1.27% on the day.", "fill: a slot prints the fact's own display, the sign given to the word that says it");
     want(r.item && JSON.stringify(r.item.cites) === JSON.stringify(["price.last", "price.change"]), "fill: the ids a sentence prints are cited first, each once");
-    want(r.room === "$127.40".length + "+1.27%".length, "fill: the room is the length of what the site printed");
+    want(r.room === "$127.40".length + "1.27%".length, "fill: the room is the length of what the site printed");
     const spaced = fill("The last close is {{ price.last }}.");
     want(spaced.item && spaced.item.text === "The last close is $127.40.", "fill: spaces inside the braces are allowed");
   });
@@ -75,7 +76,7 @@ async function battery(M) {
   await run(() => {
     const r = fill("The nearest level is {{options.f.levels}}.", ["options.f.levels"]);
     want(r.item === null && r.refused.some((x) => x.why === "slot" && x.detail === "options.f.levels"), "frame: a line that is a sentence is never slotted, and its sentence goes");
-    want(/^\[options\.f\.levels\] \(cite only\) /m.test(prompt.user) && /^\[price\.last\] Last price/m.test(prompt.user), "frame: the prompt marks sentence lines (cite only) and leaves short figures unmarked");
+    want(/^\[options\.f\.path\] \(cite only\) /m.test(prompt.user) && /^\[price\.last\] Last price/m.test(prompt.user), "frame: the prompt marks sentence lines (cite only) and leaves short figures unmarked");
     want(!R.atomicDisplay("Nearest: put wall at 120.00, 5.8% below spot 127.40.") && R.atomicDisplay("$127.40") && R.atomicDisplay("10 sessions (the priced-move window)") && !R.atomicDisplay("x".repeat(R.SLOT_MAX_DISPLAY + 1)), "frame: a short figure is a slot, a sentence or a long line is not");
   });
 
@@ -101,45 +102,97 @@ async function battery(M) {
   });
 
   await run(() => {
-    const shed = new Set([...prompt.shown].filter((id) => id !== "price.hi52"));
-    const r = S.fillItem({ text: "The high is {{price.hi52}}.", cites: [] }, "now", index, shed);
-    want(r.item === null && r.refused.some((x) => x.why === "slot" && x.detail === "price.hi52"), "unshown: an id the model was not shown is not slotted");
+    const shed = new Set([...prompt.shown].filter((id) => id !== "price.last"));
+    const r = S.fillItem({ text: "The close is {{price.last}}.", cites: [] }, "now", index, shed);
+    want(r.item === null && r.refused.some((x) => x.why === "slot" && x.detail === "price.last"), "unshown: an id the model was not shown is not slotted");
   });
 
   await run(() => {
     const d = fill("Dealers are long gamma above {{options.engine.level.flip}}.");
-    want(d.item && d.item.text === "Dealers are long gamma above $124.00, " + CLAUSE + ".", "clause: a dealer sentence gets the convention before its full stop");
-    want(d.room === "$124.00".length + 2 + CLAUSE.length, "clause: the room counts the clause too");
-    const once = fill("Dealers are long gamma above {{options.engine.level.flip}} " + CLAUSE + ".");
-    want(once.item && once.item.text.split(CLAUSE).length === 2, "clause: a sentence that already says it gets it once");
-    const silent = fill("The state ends near {{options.engine.level.flip}}.");
-    want(silent.item && silent.item.text.endsWith(", " + CLAUSE + "."), "clause: a dealer figure with no dealer word still gets it");
-    const plain = fill("The last close is {{price.last}}.");
-    want(plain.item && !plain.item.text.includes(CLAUSE), "clause: a sentence with nothing of dealers gets none");
-    const quoted = S.withClause("The book reads pinned.”");
-    want(quoted.text === "The book reads pinned, " + CLAUSE + ".”", "clause: it goes inside the closing quote, before the stop");
+    want(d.item && d.item.text === "Dealers are long gamma above $124.00.", "bare: a dealer sentence is printed as written, with no convention added");
+    want(d.room === "$124.00".length, "bare: and the room is the figure's alone");
+  });
+
+  await run(() => {
+    const down = patched(base, [["price.change", { label: "Change on the session", display: MINUS + "2.21%", v: -0.0221, unit: "fraction" }], ["price.sma50", { label: "Close against its 50-day average", display: MINUS + "2.90%", v: -0.029, unit: "fraction" }], ["options.engine.vrp.rel.21", { label: "x", display: MINUS + "19.9%", v: -0.199, unit: "fraction" }]]);
+    const di = R.readIndex(R.forReading(down));
+    const ds = R.promptForReading(down, R.heldTags(down)).shown;
+    const say = (text) => S.fillItem({ text, cites: [] }, "now", di, ds);
+    const is = (text, want2) => { const r = say(text); return Boolean(r.item) && r.item.text === want2; };
+    want(is("Shares fell {{price.change}} today.", "Shares fell 2.21% today."), "sign: a fall written as fell drops the minus");
+    want(is("The session change is {{price.change}}.", "The session change is " + MINUS + "2.21%."), "sign: a figure with no word for its direction keeps its sign");
+    want(is("Up {{price.r21}} in a month, the shares then fell {{price.change}}.", "Up 6.30% in a month, the shares then fell 2.21%."), "sign: each figure agrees with its own word");
+    for (const text of ["Shares rose {{price.change}} today.", "Shares are up {{price.change}}.", "Shares are down {{price.r21}} in a month."]) {
+      const r = say(text);
+      want(r.item === null && r.refused.some((x) => x.why === "sign"), "sign: a word against the figure's own direction takes the sentence (" + text + ")");
+    }
+    want(is("The close sits {{price.sma50}} below its 50-day average.", "The close sits 2.90% below its 50-day average."), "side: a gap prints bare beside its own word");
+    want(is("The close sits {{price.sma50}} against its 50-day average.", "The close sits 2.90% below its 50-day average."), "side: against becomes below when the close is below");
+    want(is("The premium over modelled realised is {{options.engine.vrp.rel.21}}.", "The premium over modelled realised is " + MINUS + "19.9%."), "side: with no word for the side the sign comes back");
+    const lie = say("The close sits {{price.sma50}} above its 50-day average.");
+    want(lie.item === null && lie.refused.some((x) => x.why === "sign"), "side: above is refused when the close is below");
+    const facts = Object.fromEntries(R.forReading(down).packets.price.facts.map((x) => [x.k, x]));
+    want(facts.sma50.label === "How far the close sits below its 50-day average" && facts.sma50.display === "2.90%" && facts.sma50.v === -0.029, "side: the line the model reads names the side, and the value keeps its sign");
+    want(down.packets.price.facts.find((x) => x.k === "sma50").display === MINUS + "2.90%", "side: the stored dossier is untouched");
+  });
+
+  await run(() => {
+    const is = (text, want2) => { const r = fill(text); return Boolean(r.item) && r.item.text === want2; };
+    want(is("The report is {{events.sessions}} sessions away.", "The report is " + index.get("events.sessions").display + " away."), "echo: a unit the figure carries is not printed twice");
+    want(is("RSI reads {{price.rsi}} of 100.", "RSI reads " + index.get("price.rsi").display + "."), "echo: nor a scale");
+    want(is("The state is {{options.state}} and the price moves little.", "The state is " + index.get("options.state").display + " and the price moves little."), "echo: a word the site prints once stands");
+    want(is("The book leans pinned at {{options.state}} today.", "The book leans pinned today."), "echo: a word already written is not repeated by its slot");
+    const g = B.dropEcho("$1.86M per 1% move", " of gamma per 1% move, long");
+    want(g.display + g.after === "$1.86M per 1% move of gamma, long", "echo: a longer unit a few words on goes too");
+    want(B.dropEcho("25 days", "-day horizon").display === "25", "echo: a figure used as an adjective loses its plural unit");
+    want(B.dropEcho("$57.50", " a share").after === " a share", "echo: a word that is not the figure's stays");
+  });
+
+  await run(() => {
+    const five = fill("One {{price.last}}, {{price.rsi}}, {{price.rvol}}, {{price.adx}}, {{price.atr}} line.");
+    want(five.item === null && five.refused.some((x) => x.why === "dense"), "dense: a sentence with five figures is a list, and goes");
+    const four = fill("One {{price.last}}, {{price.rsi}}, {{price.rvol}}, {{price.adx}} line.");
+    want(four.item !== null, "dense: four stand");
+  });
+
+  await run(() => {
+    const kept = B.briefDossier(R.forReading(base));
+    const ks = (kind) => kept.packets[kind].facts.map((x) => x.k);
+    want(JSON.stringify(ks("price").slice(0, 3)) === JSON.stringify(["last", "change", "r21"].filter((k) => ks("price").includes(k)).slice(0, 3)) || ks("price")[0] === "last", "brief: the price leads its packet");
+    const op = ks("options");
+    want(op.indexOf("engine.iv.pctile.30.1y") >= 0 && op.indexOf("engine.iv.pctile.30.1y") < op.findIndex((k) => k.startsWith("f.")), "brief: implied volatility stands before the panel sentences, so a cap never cuts it first");
+    want(!op.includes("tier") && !op.includes("engine.iv.rank.1y") && !ks("identity").includes("currency"), "brief: what the reading never needs is left out");
+    want(prompt.shown.has("options.engine.iv.pctile.30.1y") && !prompt.shown.has("identity.currency"), "brief: and the model is shown what the brief holds");
+    const evidence = tags.flatMap((t) => t.evidence);
+    want(evidence.length > 0 && evidence.every((id) => prompt.shown.has(id)), "brief: a held tag's evidence is always citable");
+    want(R.readIndex(R.forReading(base)).has("identity.currency"), "brief: the index the tags are read from still holds every fact");
+    want(Object.values(kept.packets).every((p) => !p.facts.length || p.withheld.length === 0), "brief: a packet that holds figures does not spend room on what it lacks");
+    want(Object.entries(B.BRIEF).every(([, b]) => b.first.every((k) => !b.skip.includes(k))), "brief: nothing is both wanted and left out");
+    want(B.proseDates("2027-01-15, 25 days out") === "15 Jan 2027, 25 days out" && B.proseMoney("$1395.42") === "$1,395.42" && B.proseIndustry("AUTO & TRUCK DEALERSHIPS") === "Auto & truck dealerships", "brief: dates, money and an industry in capitals print as prose");
+    want([1, 2, 3, 4, 11, 12, 13, 21, 22, 62, 101, 111].map(B.ordinal).join(" ") === "1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 62nd 101st 111th", "brief: an ordinal ends as it is said");
   });
 
   await run(() => {
     const ids = [...prompt.shown].filter((id) => /^(?:price|flow|analysts|events)\./.test(id) && S.slotFact(index, prompt.shown, id) && !/^[\u2212+-]?\$/.test(index.get(id).display)).slice(0, R.SECTION_COUNTS.cites + 1);
     const text = ids.map((id) => "One figure here is {{" + id + "}}.").join(" ");
     const r = fill(text);
-    want(ids.length === R.SECTION_COUNTS.cites + 1 && r.item && r.item.cites.length === R.SECTION_COUNTS.cites && r.refused.some((x) => x.why === "cites"), "limit: the sentence that brings a thirteenth id goes, twelve stay (" + ids.length + " ids)");
+    want(ids.length === R.SECTION_COUNTS.cites + 1 && r.item && r.item.cites.length === R.SECTION_COUNTS.cites && r.refused.some((x) => x.why === "cites"), "limit: the sentence that brings an id past the limit goes, eight stay (" + ids.length + " ids)");
     const own = S.fillItem({ text: "The close is {{price.last}}.", cites: ids }, "now", index, prompt.shown);
-    want(own.item && own.item.cites.length === R.SECTION_COUNTS.cites && own.item.cites[0] === "price.last", "limit: the model's own cites fill the rest of the twelve after the printed ones");
+    want(own.item && own.item.cites.length === R.SECTION_COUNTS.cites && own.item.cites[0] === "price.last", "limit: the model's own cites fill the rest of the eight after the printed ones");
   });
 
   await run(() => {
-    const ids = ["price.last", "price.change", "price.r5", "price.r21", "price.rsi", "price.rvol", "price.adx", "price.atr", "price.rv20", "flow.strip.lean"];
+    const groups = [["price.last", "price.change", "price.rsi"], ["price.rvol", "price.adx", "price.atr"], ["price.rv20", "flow.strip.lean"]];
+    const ids = groups.map((_, i) => i);
     const words = ["and", "that", "is", "the", "figure", "the", "page", "reads", "for", "it", "in", "plain", "terms", "here"];
     const pads = ids.map(() => []);
-    const build = () => ids.map((id, i) => (i ? "The next one is {{" : "The first one is {{") + id + "}}" + (pads[i].length ? " " + pads[i].join(" ") : "") + ".").join(" ");
+    const build = () => groups.map((g, i) => (i ? "The next ones are " : "The first ones are ") + g.map((id) => "{{" + id + "}}").join(" and ") + (pads[i].length ? " " + pads[i].join(" ") : "") + ".").join(" ");
     let filled = S.fillItem({ text: build(), cites: [] }, "now", index, prompt.shown);
     for (let w = 0; filled.item && filled.item.text.length - filled.room < R.SECTION_CAPS.now - 30; w++) {
       pads[w % ids.length].push(words[Math.floor(w / ids.length) % words.length]);
       filled = S.fillItem({ text: build(), cites: [] }, "now", index, prompt.shown);
     }
-    const reply = { now: { text: build(), cites: [] }, drivers: [{ text: "The close is {{price.sma50}} against its 50-day average.", cites: [] }], tensions: [], tags: [], watch: [] };
+    const reply = { now: { text: build(), cites: [] }, drivers: [{ text: "The close sits {{price.sma50}} against its 50-day average.", cites: [] }], tensions: [], tags: [], watch: [] };
     const prose = filled.item.text.length - filled.room;
     want(filled.item.text.length > R.SECTION_CAPS.now && prose <= R.SECTION_CAPS.now, "room: (setup) the printed text is over the cap and the prose is not (" + filled.item.text.length + ", " + prose + ")");
     const v = S.vetSlotted(reply, base, tags, { shown: prompt.shown, rendered: prompt.user });
@@ -154,7 +207,7 @@ async function battery(M) {
     const f = S.fillSlots(value, index, prompt.shown);
     const twin = f.masks.get(f.value.now);
     want(twin && twin.get(f.value.now.text) === "There was " + S.MASK + " upgrade in the last 30 days, against 21 sessions to the report.", "mask: the twin hides exactly what the site printed and keeps every word the model typed");
-    const reply = { now: { text: "The gamma flip sits at {{options.engine.level.flip}}, and the state ends at {{options.invalidation}}.", cites: [] }, drivers: [{ text: "The close is {{price.sma50}} against its 50-day average.", cites: [] }], tensions: [], tags: [], watch: [] };
+    const reply = { now: { text: "The gamma flip sits at {{options.engine.level.flip}}, and the state ends at {{options.invalidation}}.", cites: [] }, drivers: [{ text: "The close sits {{price.sma50}} against its 50-day average.", cites: [] }], tensions: [], tags: [], watch: [] };
     const v = S.vetSlotted(reply, base, tags, { shown: prompt.shown, rendered: prompt.user });
     want(v.ok && v.sections.now && v.sections.now.text.includes("$120.00"), "mask: a printed figure next to another level's word is not read as mislabelled");
     const typed = { ...reply, now: { text: "The last close is {{price.last}} and the figure is 412.55.", cites: [] } };
@@ -197,7 +250,7 @@ async function battery(M) {
     const b = R.framedFacts({ k: "f.pricedMove", display: BAND, grade: 2 });
     want(b.length === 4 && at(b, "priced.move").display === String.fromCharCode(0xb1) + "4.8%" && at(b, "priced.window").display === "1 session" && at(b, "priced.low").display === "$49.93", "derived: the symmetric band and a window of one session");
     const n = R.framedFacts({ k: "f.levels", display: NEAR, grade: 2 });
-    want(n.length === 3 && at(n, "nearest.level").display === "strike-sum crossing" && at(n, "nearest.price").display === "$126.50" && at(n, "nearest.price").levelKind === "strike_sum_crossing" && at(n, "nearest.gap").display === "0.7% below spot" && at(n, "nearest.gap").v === -0.7, "derived: the nearest level, its price and its distance");
+    want(n.length === 3 && at(n, "nearest.level").display === "strike-sum crossing" && at(n, "nearest.price").display === "$126.50" && at(n, "nearest.price").levelKind === "strike_sum_crossing" && at(n, "nearest.gap").display === "0.7%" && at(n, "nearest.gap").label === "How far the strike-sum crossing sits below spot" && at(n, "nearest.gap").v === -0.7, "derived: the nearest level, its price and its distance");
     want(R.framedFacts({ k: "f.pricedMove", display: "Options price something else entirely.", grade: 2 }).length === 0 && R.framedFacts({ k: "f.levels", display: "Nearest: nothing.", grade: 2 }).length === 0, "derived: a line in another shape gives nothing, never a guess");
     const d = patched(base, [["options.f.pricedMove", { label: "The priced move", display: WINGS, v: WINGS, grade: 2 }]]);
     const di = R.readIndex(R.forReading(d));
@@ -209,7 +262,7 @@ async function battery(M) {
     const s = sc.schema;
     const ids = S.citableIds(index, prompt.shown);
     want(sc.name === "reading" && s.additionalProperties === false && JSON.stringify(s.required) === JSON.stringify(["identity", "now", "drivers", "tensions", "tags", "watch"]) && !("unknown" in s.properties), "schema: six sections, no list of unknowns, nothing else");
-    want(JSON.stringify(s.properties.now.properties.cites.items.enum) === JSON.stringify(ids) && s.properties.now.properties.cites.maxItems === R.SECTION_COUNTS.cites && s.properties.now.additionalProperties === false, "schema: a cite is one of the ids the model was shown, at most twelve");
+    want(JSON.stringify(s.properties.now.properties.cites.items.enum) === JSON.stringify(ids) && s.properties.now.properties.cites.maxItems === R.SECTION_COUNTS.cites && s.properties.now.additionalProperties === false, "schema: a cite is one of the ids the model was shown, at most eight");
     want(JSON.stringify(s.properties.tags.items.enum) === JSON.stringify([...new Set(tags.map((t) => t.code))]) && s.properties.drivers.maxItems === R.SECTION_COUNTS.drivers, "schema: a tag is one of the held codes");
     const none = S.readingSchema(index, prompt.shown, []).schema.properties.tags;
     want(none.maxItems === 0 && !("enum" in none.items), "schema: with no held tag the list must be empty");
@@ -259,13 +312,22 @@ const PLANTS = [
   { id: "text-slottable", plant: { s: [["  if (!f || f.withheld || !f.usable || f.text !== null) return null;", "  if (!f || f.withheld || !f.usable) return null;"]] }, why: "slot" },
   { id: "unshown-slottable", plant: { s: [["  if (shown && !shown.has(id)) return null;\n  if (!atomicDisplay", "  if (!atomicDisplay"]] }, why: "unshown" },
   { id: "broken-slot-kept", plant: { s: [["    if (SLOT_ANY.test(span.text)) { refused.push({ section: where, ...bad(\"slot\", \"a slot that is not an id\") }); continue; }\n", ""]] }, why: "slot" },
-  { id: "no-clause", plant: { s: [["    if ((usesDealer || DEALER_WORDS.test(sentence)) && !dealerClauseOk(sentence)) {", "    if (false) {"]] }, why: "clause" },
-  { id: "clause-after-stop", plant: { s: [["  return { text: s.slice(0, end.index) + CLAUSE_JOIN + DEALER_CLAUSE + end[1], added: CLAUSE_JOIN.length + DEALER_CLAUSE.length };", "  return { text: s + \" \" + DEALER_CLAUSE + \".\", added: DEALER_CLAUSE.length + 2 };"]] }, why: "clause" },
-  { id: "clause-by-words-only", plant: { s: [["    if ((usesDealer || DEALER_WORDS.test(sentence)) && !dealerClauseOk(sentence)) {", "    if (DEALER_WORDS.test(sentence) && !dealerClauseOk(sentence)) {"]] }, why: "clause" },
+  { id: "sign-kept", plant: { b: [["  return { display: m[2], after: a, clash: null };", "  return { display: said, after: a, clash: null };"]] }, why: "sign" },
+  { id: "clash-ignored", plant: { s: [["    if (clash) { refused.push({ section: where, ...bad(\"sign\", clash) }); continue; }\n", ""]] }, why: "sign" },
+  { id: "words-swapped", plant: { b: [["  const down = fell || (!rose && UNDER.test(a));", "  const down = rose || (!fell && UNDER.test(a));"]] }, why: "sign" },
+  { id: "side-unread", plant: { b: [["  const way = Object.hasOwn(RELATIVE, id) && typeof value === \"number\" && value !== 0 ? (value < 0 ? \"\\u2212\" : \"+\") : \"\";", "  const way = \"\";"]] }, why: "side" },
+  { id: "against-kept", plant: { b: [["    return link ? {", "    return false ? {"]] }, why: "side" },
+  { id: "side-in-the-store", plant: { r: [["  if (turned) return { ...f, ...turned };", "  if (turned) return Object.assign(f, turned);"]] }, why: "side" },
+  { id: "unit-doubled", plant: { s: [["dropEcho(signed.display, signed.after)", "{ display: signed.display, after: signed.after }"]] }, why: "echo" },
+  { id: "word-doubled", plant: { s: [["    if (echo !== null) out = echo;\n", ""], ["echo !== null ? { display: \"\", after } : ", ""]] }, why: "echo" },
+  { id: "lists-kept", plant: { s: [["    if (mine.length > SECTION_COUNTS.slots) {", "    if (false) {"]] }, why: "dense" },
+  { id: "brief-unordered", plant: { b: [["    .sort((a, b) => a.at - b.at || a.i - b.i)\n", ""]] }, why: "brief" },
+  { id: "brief-keeps-all", plant: { b: [["  return SKIP[kind].has(k) || Boolean(BRIEF[kind].drop && BRIEF[kind].drop.test(k));", "  return false;"]] }, why: "brief" },
+  { id: "every-ordinal-th", plant: { b: [["[\"th\", \"st\", \"nd\", \"rd\"][Math.abs(n) % 10] || \"th\"", "\"th\""]] }, why: "brief" },
   { id: "no-figure-limit", plant: { s: [["    if (ids.length + fresh.length > SECTION_COUNTS.cites) {", "    if (false) {"]] }, why: "limit" },
   { id: "room-ignored", plant: { s: [["{ ...opts, rooms: filled.rooms, masks: filled.masks }", "{ ...opts, masks: filled.masks }"]] }, why: "room" },
   { id: "masks-ignored", plant: { s: [["{ ...opts, rooms: filled.rooms, masks: filled.masks }", "{ ...opts, rooms: filled.rooms }"]] }, why: "mask" },
-  { id: "mask-by-string", plant: { s: [["    twins.set(sentence, twin);", "    twins.set(sentence, mine.reduce((acc, x) => acc.split(x.display).join(MASK), sentence));"]] }, why: "mask" },
+  { id: "mask-by-string", plant: { s: [["    twins.set(span.text, maskSpan(span, mine));", "    twins.set(span.text, mine.reduce((acc, x) => acc.split(x.fact.display).join(MASK), span.text));"]] }, why: "mask" },
   { id: "label-check-off", plant: { s: [["    if (label) { refused.push({ section: where, ...bad(\"mislabeled\", label) }); continue; }", ""]] }, why: "label" },
   { id: "relation-not-excused", plant: { s: [["  if (kind === \"spot\" && RELATION.test(head.slice(0, head.length - m[1].length))) return null;\n", ""]] }, why: "label" },
   { id: "nearest-not-a-level", plant: { r: [["  if (near && near.usable && isNum(near.value) && typeof near.levelKind === \"string\") out.push({ kind: near.levelKind, px: near.value });\n", ""]] }, why: "label" },
@@ -287,4 +349,4 @@ for (const p of PLANTS) {
   ok(got.some((m) => m.startsWith(p.why + ":")), `PLANTED WRONG BUILD ${p.id} is caught by the ${p.why} probe (failed: ${got.join(" | ") || "none"})`);
 }
 
-console.log(`✓ flows-reading-slots: ${checks} checks — the model writes {{id}} where a figure goes and the site prints it: short figures only, the sentence lines marked cite only, a bad slot taking its sentence with it, the dealer convention added by the site before the stop, twelve ids an item, the cap counting the model's own words, the printed figures masked from the figure checks by position, level labels checked against the slot, the site's own list of what is not known, the priced move and nearest level read from the site's own lines, a strict schema for the one model that keeps it, its own model and rates; and ${PLANTS.length} planted wrong builds that each fail`);
+console.log(`✓ flows-reading-slots: ${checks} checks — the model writes {{id}} where a figure goes and the site prints it: short figures only, the sentence lines marked cite only, a bad slot taking its sentence with it, every sign in step with its word, no unit printed twice, a gap told by its side, eight ids an item, four figures a sentence, the brief in order of use, the cap counting the model's own words, the printed figures masked from the figure checks by position, level labels checked against the slot, the site's own list of what is not known, the priced move and nearest level read from the site's own lines, a strict schema for the one model that keeps it, its own model and rates; and ${PLANTS.length} planted wrong builds that each fail`);

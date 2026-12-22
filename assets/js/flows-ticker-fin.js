@@ -26,7 +26,7 @@
   };
   const SERIES = [["rev", "Revenue"], ["gp", "Gross profit"], ["oi", "Operating income"], ["ni", "Net income"], ["ebitda", "EBITDA"]];
   const MARGINS = [["gp", "Gross"], ["oi", "Operating"], ["ni", "Net"]];
-  const GROUPS = { product: "by product", locations: "by region", revenue: "by line", rewards: "by reward", memberships: "by membership" };
+  const GROUPS = { product: "by product", locations: "by region", segments: "by segment", revenue: "by line", rewards: "by reward", memberships: "by membership" };
   const READ = [["profile", "Profile"], ["financials", "Statements"], ["breakdown", "Segments"], ["analysts", "Analysts"], ["ownership", "Holders"]];
   const DAY_MS = 86400000;
   const SM = [160, 56], WIDE = [320, 72];
