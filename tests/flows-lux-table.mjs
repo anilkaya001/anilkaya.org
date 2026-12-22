@@ -143,11 +143,13 @@ async function judgePage(o = {}) {
     t((await page.evaluate(() => { const c = getComputedStyle(document.activeElement); return c.outlineStyle !== "none" && parseFloat(c.outlineWidth) >= 2; })), "the row in focus shows it");
     t((await page.evaluate(() => window.said.slice(-1)[0])) === "SYT100", "and is the row the page previews");
     const order = async () => page.evaluate(() => ({ t: [...document.querySelectorAll(".lx-tk")].map((e) => e.textContent), s: [...document.querySelectorAll("[role=columnheader]")].map((e) => [e.dataset.k, e.getAttribute("aria-sort")]).filter((q) => q[1]), f: document.activeElement.closest("[role=columnheader]") ? document.activeElement.closest("[role=columnheader]").dataset.k : null }));
+    const reported = () => page.evaluate(() => window.T.rows.map((r) => r.t).join());
     const by = (first) => rows.map((r, i) => [r.t, r.net, i]).sort((a, b) => (a[1] === null) - (b[1] === null) || (first === "asc" ? a[1] - b[1] : b[1] - a[1]) || a[2] - b[2]).map((q) => q[0]);
     for (const [say, want] of [["descending", by("desc")], ["ascending", by("asc")], [null, NAMES]]) {
       await page.click('[role=columnheader][data-k="net"] button');
       const q = await order();
       t(q.t.join() === want.slice(0, q.t.length).join() && (say ? q.s.join() === "net," + say : !q.s.length) && q.f === "net", "a heading sorts the whole list, " + (say || "then lets go") + ", and keeps the focus");
+      t((await reported()) === want.join(), "and the table reports every row in the order it shows them, " + (say || "as handed in"));
     }
     await page.evaluate(() => { document.getElementById("host").style.width = "430px"; });
     await page.waitForFunction(() => document.querySelectorAll("[role=columnheader]").length < 6);
@@ -256,6 +258,7 @@ const PAGE = [
   ["an order never taken back", [["if (over) { over = false; ask(); }", ""]]],
   ["another list in the old one's order", [["!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length", "!at"]]],
   ["a ruler wider than its column", [["const w = Math.max(16, c.w - Math.max(ROOM, o.room || 0))", "const w = Math.max(16, c.w - (o.room || ROOM))"]]],
+  ["rows reported in the order they were handed in", [["get rows() { return inOrder(); }", "get rows() { return rows; }"]]],
   ["a list cut at a heading", [["while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;", ""]]],
 ];
 
