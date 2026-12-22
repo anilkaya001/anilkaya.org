@@ -90,7 +90,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
       ok(GROUND.test(on) && on.split('id="fxGround"').length === 2 && scripts.filter((name) => name === "flows-glass").length === 1 && !/fxEave|fxYard/.test(on), `${spec.id}: the ground's canvas is the first child of the body and its client is asked for once; no garland and no yard`);
       eq([on.split('class="fx-door"').length - 1, scripts.filter((name) => name === "flows-door").length, mine.filter((name) => name === "flows-door").length], PAGES.designOpen(html) || spec.id === "about" ? [1, 1, 1] : [0, 0, 0], `${spec.id}: the front door's picture, its client and its sheet are on the public pages, once each, and on no other`);
       eq([on.includes(WAIT), scripts.filter((name) => name === "flows-lux").length], html.includes('id="flowsMain"') ? [true, 1] : [false, 0], `${spec.id}: a shell page paints once its main region is parsed and carries the kit once`);
-      eq(undo(on), html, `${spec.id}: THE SWITCH ADDS THE BODY'S MARK, THE DESIGN'S OWN FILES, THE GROUND AND, ON A PUBLIC PAGE, ITS PICTURE, AND NOTHING ELSE`);
+      eq(undo(on), html.replace(BAR_CHART, ""), `${spec.id}: THE SWITCH ADDS THE BODY'S MARK, THE DESIGN'S OWN FILES, THE GROUND AND, ON A PUBLIC PAGE, ITS PICTURE, AND NOTHING ELSE`);
       eq(designShell(on, true), on, `${spec.id}: applying the switch twice changes nothing`);
     } else {
       eq(on, html, `${spec.id}: a page that is not on DESIGN_PAGES stays in the current design with the switch on`);

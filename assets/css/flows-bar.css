@@ -143,6 +143,7 @@ button.qb-ch:hover, button.qb-ch[aria-expanded="true"] { background: var(--fill-
   .qb-cr { border-bottom: 0; border-top: 1px solid var(--sep); }
   .qb-chips { flex-wrap: nowrap; min-height: 52px; padding: 4px var(--sp-5); overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-mask: linear-gradient(90deg, transparent, var(--mask-on, #000) 14px calc(100% - 22px), transparent); mask: linear-gradient(90deg, transparent, var(--mask-on, #000) 14px calc(100% - 22px), transparent); }
   .qb-ch { min-height: 44px; padding: 0 13px; border-radius: 11px; font: var(--t-callout); }
+  .qb-ch[data-s="unread"] { flex: none; max-width: 60vw; }
   .qb-mn { top: auto; bottom: calc(100% - 2px); left: 8px; min-width: 0; width: calc(100% - 16px); max-width: none; max-height: 46dvh; }
   .qb-mn [role="option"], .qb-lv input, .qb-lv button, .qb-nf { min-height: 44px; font: var(--t-callout); }
   .qb[data-view="list"] .ui-pal-list { display: flex; flex-direction: column-reverse; padding-top: max(var(--sp-3), var(--safe-t)); }

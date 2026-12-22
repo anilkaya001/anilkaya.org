@@ -169,16 +169,18 @@ function frame(ctx, a, b, shared) {
       return { price: x.v, dir: turn(side) };
     }
     if (pcts.length) {
-      const x = pcts[0], m = before(x) || after(x), dirs = [up.length > 0, down.length > 0];
-      if (x.kind === "pcts") { if (dirs[0] === dirs[1]) return null; eat(x); up.concat(down).forEach(eat); return { range: dirs[0] ? { lo: x.lo, hi: x.hi, unit: "pct", out: false } : { lo: -x.hi, hi: -x.lo, unit: "pct", out: false } }; }
+      const x = pcts[0], m = before(x) || after(x), lost = Boolean(m) && /^los(?:es?|ing)$/.test(m.text), dirs = [up.length > 0, down.length > 0 || lost];
+      if (x.kind === "pcts") { if (dirs[0] === dirs[1]) return null; eat(x); up.concat(down).forEach(eat); if (between) eat(between); return { range: dirs[0] ? { lo: x.lo, hi: x.hi, unit: "pct", out: false } : { lo: -x.hi, hi: -x.lo, unit: "pct", out: false } }; }
+      const y = pcts[1], signed = (p) => p.sign || (/^(?:up|plus|higher)$/.test(word(p.i - 1)) ? 1 : /^(?:down|minus|lower)$/.test(word(p.i - 1)) ? -1 : 0), join = y && y.kind === "pct" && y.i - x.j <= 2 ? word(x.j) : "", ends = join === "to" || join === "or" || join === "and" && (between || outside) ? [signed(x) * x.v, signed(y) * y.v].sort((p, q) => p - q) : null;
+      if (ends && ends[0] !== 0 && ends[1] !== 0 && ends[1] > ends[0] && (join !== "or" || ends[0] < 0 && ends[1] > 0)) { marks.filter((q) => q.i >= x.i && q.j <= y.j).concat([x, y, between, outside]).forEach(eat); range(x.i, y.j).forEach((k) => used.add(k)); up.concat(down).forEach(eat); eatNeg(); return { range: { lo: ends[0], hi: ends[1], unit: "pct", out: (Boolean(outside) || join === "or") !== flipped } }; }
       eat(x); eat(m); eatNeg();
-      const two = either || word(x.i - 1) === "\u00b1" || dirs[0] && dirs[1] || !dirs[0] && !dirs[1] && x.sign === 0, small = within || m && sideOf(m) === "below" && !dirs[0] && !dirs[1];
+      const two = either || word(x.i - 1) === "\u00b1" || dirs[0] && dirs[1] && !y || !dirs[0] && !dirs[1] && x.sign === 0, small = within || m && sideOf(m) === "below" && !dirs[0] && !dirs[1];
       if (word(x.i - 1) === "\u00b1") used.add(x.i - 1);
       if (within) eat(within); if (either) eat(either);
       if (small) { of("move").forEach(eat); return { range: { lo: -x.v, hi: x.v, unit: "pct", out: flipped } }; }
       if (two) { const sure = either || is("move") || word(x.i - 1) === "\u00b1" || dirs[0] && dirs[1]; of("move").forEach(eat); up.concat(down).forEach(eat); return { range: { lo: -x.v, hi: x.v, unit: "pct", out: !flipped }, ...(sure ? {} : { guess: "level" }) }; }
-      const rise = x.sign ? x.sign > 0 : dirs[0]; up.concat(down).forEach(eat); of("move").forEach(eat);
-      const less = m && sideOf(m) === "below", dir = rise !== (flipped !== Boolean(less)) ? "above" : "below";
+      const own = signed(x), rise = own ? own > 0 : dirs[0]; up.concat(down).forEach(eat); of("move").forEach(eat);
+      const less = !lost && m && sideOf(m) === "below", dir = rise !== (flipped !== Boolean(less)) ? "above" : "below";
       return { move: (rise ? 1 : -1) * x.v, dir };
     }
     const last = whens.find((x) => x.when.text === "yesterday" && !used.has(x.j - 1)), edge = last && marks.find((y) => y.j <= last.i && last.i - y.j <= 1 && sideOf(y));

@@ -111,7 +111,10 @@ export function numbersIn(toks, taken = () => false) {
   for (let i = 0; i < n; i++) {
     if (taken(i)) continue;
     const raw = toks[i].raw.toLowerCase(), next = i + 1 < n && !taken(i + 1) ? toks[i + 1].w : "", prev = i > 0 ? toks[i - 1].w : "", put = (o, j = i + 1) => { out.push({ i, j, ...o }); i = j - 1; };
-    let m = /^([+\-\u2212])?(\d{1,3}(?:\.\d{1,2})?)%$/.exec(raw);
+    let m = /^(\d{1,3}(?:\.\d{1,2})?)%?$/.exec(raw);
+    const end = m && /^(?:to|and)$/.test(next) && i + 2 < n && !taken(i + 2) ? /^(\d{1,3}(?:\.\d{1,2})?)(%?)$/.exec(toks[i + 2].raw) : null, spelt = end && !end[2] && i + 3 < n && /^(?:%|percent|pct|percents)$/.test(toks[i + 3].w);
+    if (end && (end[2] || spelt) && Number(end[1]) > Number(m[1])) { put({ kind: "pcts", lo: Number(m[1]) / 100, hi: Number(end[1]) / 100 }, i + (spelt ? 4 : 3)); continue; }
+    m = /^([+\-\u2212])?(\d{1,3}(?:\.\d{1,2})?)%$/.exec(raw);
     if (m) { put({ kind: "pct", v: Number(m[2]) / 100, sign: m[1] === "+" ? 1 : m[1] ? -1 : 0 }); continue; }
     m = /^([+\-\u2212])?(\d{1,3}(?:\.\d{1,2})?)$/.exec(raw);
     if (m && /^(?:%|percent|pct|percents)$/.test(next)) { put({ kind: "pct", v: Number(m[2]) / 100, sign: m[1] === "+" ? 1 : m[1] ? -1 : 0 }, i + 2); continue; }
