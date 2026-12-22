@@ -2,7 +2,8 @@ import { gzipSync } from "node:zlib";
 import { composer, hasMaths, plain } from "./compose.mjs";
 import { walk } from "./markdown.mjs";
 import { lookup } from "./maths-file.mjs";
-import { labIndexWith, sitemapWith } from "./pages.mjs";
+import { written as labIndex } from "../build-lab-home.mjs";
+import { sitemapWith } from "./pages.mjs";
 import { stagePayload } from "./payload.mjs";
 import { PLANNED } from "./places.mjs";
 import { POINTS, QUESTIONS, eachInline } from "./source.mjs";
@@ -12,6 +13,7 @@ export const SITE = "https://anilkaya.org";
 const json = (value) => `${JSON.stringify(value)}\n`;
 const js = (value) => JSON.stringify(value);
 const gz = (text) => gzipSync(text).length;
+const digits = (entries, of) => entries.map((e) => { const n = of(e); if (!(Number.isInteger(n) && n >= 0 && n < 36)) throw new Error(`${e.id}: ${n} is no single digit of base 36`); return n.toString(36); }).join("");
 
 const INITIALS = /^(?:[A-ZÀ-Þ][\p{L}]?\.?[- ]?){1,4}$/u;
 export function shortNames(authors) {
@@ -87,7 +89,7 @@ function question(stage, tools) {
   return { ...out, ...html, glyphs: make.used };
 }
 
-export function build({ courses, paths, scripts, pages = {}, cap = MODULE_CAP, bankCap = BANK_CAP }) {
+export function build({ courses, paths, scripts, pages = {}, ideas = [], cap = MODULE_CAP, bankCap = BANK_CAP }) {
   const files = new Map(), report = { modules: [], notes: [] };
   courses = [...courses].sort((a, b) => a.card.num.localeCompare(b.card.num));
   const seen = (what, key) => { const got = new Set(); for (const c of courses) { const v = key(c); if (got.has(v)) throw new Error(`two courses have the ${what} ${v}`); got.add(v); } };
@@ -156,7 +158,7 @@ export function build({ courses, paths, scripts, pages = {}, cap = MODULE_CAP, b
     }));
     files.set(`assets/data/courses/${course.id}.json`, json({ id: course.id, title: card.title, schemaVersion: 2, modules }));
     stageCatalogue[course.id] = entries; stagePoints[course.id] = points;
-    topics.push({ id: course.id, slug: card.slug, num: card.num, title: card.title, shortTitle: card.shortTitle, level: card.level, stages: index, modules: modules.length, blurb: card.blurb, tags: card.tags, prerequisites: card.prerequisites, outcomes: card.outcomes });
+    topics.push({ id: course.id, slug: card.slug, num: card.num, title: card.title, shortTitle: card.shortTitle, level: card.level, stages: index, modules: modules.length, ways: digits(entries, (e) => skillById.get(e.skillIds[0]).order), times: digits(entries, (e) => e.estimatedMinutes), blurb: card.blurb, tags: card.tags, prerequisites: card.prerequisites, outcomes: card.outcomes });
     seo.push({ id: course.id, slug: card.slug, number: card.num, name: card.title, pageTitle: `${card.title} — Econometrics Lab`, description: card.blurb, image: `/assets/img/${card.image}`, level: card.level, modules: modules.map(({ id, title, summary }) => ({ id, title, summary })) });
     for (const skill of course.skills) {
       const seed = skillById.get(skill.id);
@@ -202,7 +204,7 @@ export function build({ courses, paths, scripts, pages = {}, cap = MODULE_CAP, b
 
   const total = topics.reduce((n, t) => n + t.stages, 0);
   if (pages["sitemap.xml"]) files.set("sitemap.xml", sitemapWith(pages["sitemap.xml"], topics, SITE));
-  if (pages["lab/index.html"]) files.set("lab/index.html", labIndexWith(pages["lab/index.html"], topics, { courses: topics.length, stages: total, skills: skills.length }, SITE));
-  Object.assign(report, { courses: topics.length, stages: total, skills: skills.length, questions: review.length, variants: challenge.length, topics });
+  if (pages["lab/index.html"]) files.set("lab/index.html", labIndex(pages["lab/index.html"], { topics, first: paths[0].courses, skills: skills.length, ideas }));
+  Object.assign(report, { courses: topics.length, stages: total, skills: skills.length, questions: review.length, variants: challenge.length, topics, seo });
   return { files, report };
 }

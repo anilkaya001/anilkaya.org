@@ -21,7 +21,7 @@ export async function planted(file, edits) {
   const root = scratch("planted");
   mkdirSync(path.join(root, "scripts"));
   cpSync(path.join(ROOT, "scripts/lab"), path.join(root, "scripts/lab"), { recursive: true, filter: (from) => !/[\\/]typeset$/.test(from) });
-  for (const name of ["courses", "assets", "lab", "sitemap.xml"]) symlinkSync(path.join(ROOT, name), path.join(root, name));
+  for (const name of ["courses", "assets", "lab", "shared", "sitemap.xml", "scripts/build-lab-home.mjs", "scripts/build-site-lists.mjs"]) symlinkSync(path.join(ROOT, name), path.join(root, name));
   const target = path.join(root, "scripts/lab", file);
   let text = readFileSync(target, "utf8");
   for (const [from, to] of edits) {

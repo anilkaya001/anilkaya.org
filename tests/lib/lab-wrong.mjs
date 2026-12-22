@@ -10,7 +10,7 @@ export const WRONG = Object.freeze([
   row("a stage line with two parts", MEAN, "=== quiz | madeup-mean-quiz | Which number moved?", "=== quiz | madeup-mean-quiz", /=== type \| id \| title/),
   row("no skills", SPREAD, "skills: madeup.spread\nminutes: 6\n", "minutes: 6\n", /needs skills:/, "=== read"),
   row("no minutes", SPREAD, "minutes: 6\n", "", /needs minutes:/, "=== read"),
-  row("minutes in words", MEAN, "minutes: 7", "minutes: seven", /not a whole number from 1 to 90/),
+  row("minutes in words", MEAN, "minutes: 7", "minutes: seven", /not a whole number from 1 to 35/),
   row("a level nobody knows", MEAN, "minutes: 7\nlevel: core", "minutes: 7\nlevel: easy", /level: easy is none of core, applied, advanced/, "level: easy"),
   row("a setting nobody knows", MEAN, "minutes: 7", "minutes: 7\nmood: good", /mood/, "mood: good"),
   row("a setting twice", MEAN, "minutes: 7", "minutes: 7\nminutes: 8", /minutes/, "minutes: 8"),
