@@ -6,9 +6,9 @@
   const HALO = Object.freeze([[6.5, 0.035], [3.4, 0.08], [2, 0.16]]), TONES = Object.freeze(["ice", "white", "up", "down"]);
   const COUNTS = Object.freeze([scene.COUNT.few, 500, scene.COUNT.many, 2000]), PITCH = 9.5, FONT = Object.freeze({ s: "400 11px ", m: "500 13px ", n: "500 11px " });
 
-  function layout(W, H) {
-    const phone = W < 620, short = H < 420, top = phone ? 50 : 54, foot = H - 22, room = Math.max(90, foot - top), gap = phone || short ? 14 : 20, pay = Math.round(room * (phone ? 0.32 : 0.31));
-    return { W, H, phone, top, base: foot - pay - gap, payTop: foot - pay, payBot: foot - (short ? 12 : 18), foot };
+  function layout(W, H, split = 1) {
+    const phone = W < 620, short = H < 420, top = phone ? 58 : 62, foot = H - 22, room = Math.max(90, foot - top), gap = phone || short ? 14 : 20, pay = Math.round(room * (phone ? 0.32 : 0.31));
+    return { W, H, phone, top, base: foot - (pay + gap) * split, payTop: foot - pay, payBot: foot - (short ? 12 : 18), foot };
   }
   const countFor = (area) => COUNTS.reduce((best, n) => (Math.sqrt(area / n) >= PITCH ? n : best), COUNTS[0]);
 
@@ -16,7 +16,7 @@
     const g = canvas.getContext("2d"), svg = s("svg", { class: "vw-svg", "aria-hidden": "true", focusable: "false" });
     canvas.after(svg);
     const under = s("g", { class: "vw-lines" }, svg), over = s("g", { class: "vw-texts" }, svg);
-    let L = layout(320, 320), dpr = 1, n = 0, lo = 1, hi = 2, S = new Float64Array(0), sprites = null, last = null;
+    let L = layout(320, 320), dpr = 1, part = 1, seen = [0, 0], n = 0, lo = 1, hi = 2, S = new Float64Array(0), sprites = null, last = null;
     let market = S, yours = S, pay = S, ideal = S, texts = [];
     const widths = new Map(), face = getComputedStyle(document.body).fontFamily, pen = document.createElement("canvas").getContext("2d");
     const wide = (text, font = "s") => { const key = font + text; if (!widths.has(key)) { pen.font = FONT[font] + face; widths.set(key, pen.measureText(text).width); } return widths.get(key); };
@@ -30,7 +30,7 @@
       const w = Math.round(W * dpr), h = Math.round(H * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
-      L = layout(W, H);
+      L = layout(W, H, part);
       n = Math.max(64, Math.round(W / (L.phone ? 2 : 4)));
       [S, market, yours, pay, ideal] = Array.from({ length: 5 }, () => new Float64Array(n + 1));
       range(lo, hi);
@@ -101,7 +101,7 @@
     }
 
     const hits = (q, wall) => lineBox(market, q) || lineBox(yours, q) || (wall !== null && wall > q.x0 - 3 && wall < q.x1 + 3);
-    const lineBox = (ys, q) => { const a = Math.max(0, Math.floor(q.x0 / L.W * n)), b = Math.min(n, Math.ceil(q.x1 / L.W * n)); for (let i = a; i <= b; i++) { const y = ys[i], z = ys[Math.min(n, i + 1)]; if (Math.max(y, z) > q.y0 && Math.min(y, z) < q.y1) return true; } return false; };
+    const lineBox = (ys, q) => { const a = Math.max(ys === ideal ? seen[0] : 0, Math.floor(q.x0 / L.W * n)), b = Math.min(ys === ideal ? seen[1] : n, Math.ceil(q.x1 / L.W * n)); for (let i = a; i <= b; i++) { const y = ys[i], z = ys[Math.min(n, i + 1)]; if (Math.max(y, z) > q.y0 && Math.min(y, z) < q.y1) return true; } return false; };
     const boxOf = (t) => { const w = t.w, x0 = t.anchor === "start" ? t.x : t.anchor === "end" ? t.x - w : t.x - w / 2, h = t.font === "m" ? 13 : 11; return { x0, x1: x0 + w, y0: t.y - h + 1, y1: t.y + 3 }; };
 
     function words(o) {
@@ -134,8 +134,8 @@
       }
 
       if (o.odds) for (const q of o.odds) {
-        const left = q.side === "left", x = left ? 0 : L.W, size = L.phone ? 28 : 34, y = L.top + (L.phone ? 8 : 10);
-        const big = { text: q.text, x, y, anchor: left ? "start" : "end", cls: "vw-n is-" + q.tone, id: "odds-" + q.tone, w: q.text.length * size * 0.56, big: size };
+        const left = q.side === "left", x = left ? 0 : L.W, size = L.phone ? 22 : 34, y = L.top + (L.phone ? 6 : 8);
+        const big = { text: q.text, x, y, anchor: left ? "start" : "end", cls: "vw-n is-" + q.tone + (L.phone ? " is-s" : ""), id: "odds-" + q.tone, w: q.text.length * size * 0.56, big: size };
         list.push(big);
         taken.push({ x0: left ? 0 : L.W - big.w, x1: left ? big.w : L.W, y0: y - size, y1: y + 4 });
         (L.phone ? q.said.split("; ") : [q.said]).forEach((line, i) => put({ text: line, x, y: y + 16 + 14 * i, anchor: big.anchor, cls: "lx-tx-3", id: "odds-said", sure: true }));
@@ -203,13 +203,14 @@
       if (i1 < n) beam(trace(market, i1, n), "ice", 1.3, 0, 0.45);
       if (i1 > i0) beam(trace(market, i0, i1), "ice", 1.3, 0.5);
       beam(trace(yours), "white", 1.8, 1, o.own);
+      seen = [i0, i1];
       payoff(o, i0, i1);
       words(o);
       if (o.hover !== null && o.shown > 0.5) { const x = xOf(o.hover), v = o.value(o.hover); g.save(); g.fillStyle = hot(toneOf(v)); g.beginPath(); g.arc(x, at(pay, x), 3, 0, 2 * Math.PI); g.fill(); g.restore(); }
     }
 
     return Object.freeze({
-      resize, range, draw, xOf, priceAt, at, wide, hits,
+      resize, range, draw, split(k) { if (k !== part) { part = k; L = layout(L.W, L.H, k); } }, xOf, priceAt, at, wide, hits,
       get layout() { return L; }, get count() { return n; }, get prices() { return S; }, get span() { return [lo, hi]; },
       get market() { return market; }, get yours() { return yours; }, get pay() { return pay; }, get ideal() { return ideal; },
       get texts() { return texts.filter((t) => !t.dot).map((t) => ({ text: t.text, id: t.id, cls: t.cls, ...boxOf(t) })); }, get frame() { return last; },

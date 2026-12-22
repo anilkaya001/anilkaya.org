@@ -122,7 +122,7 @@
   let info = null;
   function about(opener, count) {
     const T = (k) => { const el = $("vwCopy").querySelector(`[data-k="${k}"]`); return el ? el.textContent.replace("{n}", F.int(count)) : ""; }, say = (...ks) => h("ul", null, ks.map((k) => h("li", null, T(k))));
-    if (!info) info = L.sheet({ id: "vwAbout", title: "How to read this page" });
+    if (!info) { info = L.sheet({ id: "vwAbout", title: "How to read this page" }); info.body.classList.add("vw-about"); }
     info.body.replaceChildren(h("h3", null, "The picture"), say("line", "light", "ring", "now", "end"), h("h3", null, "Your hand"), say("hand", "mean", "keys"), h("h3", null, "The structure"), say("ideal", "near", "cost", "rank"), h("h3", null, "The stake"), say("stake", "fit", "if", "not"));
     info.open(opener);
   }

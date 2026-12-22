@@ -10,7 +10,7 @@
   const st = {
     t: null, card: null, list: [], at: -1, law: null, search: null, quotes: null, why: null, base: null, market: null, site: null, report: null, live: null, dead: null,
     view: null, preset: null, asked: 0, out: null, pick: 0, tween: null, drag: null, touches: new Map(), pinch: null, dirty: false, deep: false, hover: null, table: false,
-    axis: null, goal: null, edge: null, tall: null, wantTall: 0, scale: null, want: null, shown: 0, ideal: 0, mix: 1, mixAt: 0, old: null, slow: 0, crossed: [0, 0, 0], ready: false, user: false, fresh: true, zero: 0, odds: null,
+    axis: null, goal: null, edge: null, tall: null, wantTall: 0, scale: null, want: null, shown: 0, ideal: 0, mix: 1, mixAt: 0, old: null, slow: 0, crossed: [0, 0, 0], ready: false, user: false, fresh: true, zero: 0, odds: null, split: null, count: 0,
   };
 
   const get = async (path) => {
@@ -35,8 +35,8 @@
 
   function note(text) { put($("vwNote"), text || ""); show($("vwNote"), !!text); }
   function clear(t) {
-    st.ready = false; st.at = -1; st.out = null; st.tween = null; st.hover = null; st.live = null;
     root.dataset.state = "next";
+    st.ready = false; st.at = -1; st.out = null; st.tween = null; st.hover = null; st.live = null;
     $("vwCard").setAttribute("aria-busy", "true");
     $("vwPx").replaceChildren(); $("vwExps").replaceChildren(); put($("vwAt"), "");
     put($("vwSum"), "Reading " + t + ".");
@@ -51,7 +51,7 @@
     root.dataset.state = "off";
     $("vwCard").setAttribute("aria-busy", "false");
     put($("vwSum"), word + ".");
-    plot.append(h("div", { class: "vw-off", id: "vwOff" }, h("p", null, lead), h("div", { class: "vw-acts" }, retry ? h("button", { type: "button", class: "lx-btn", onclick: retry }, "Retry") : null,
+    $("vwNote").before(h("div", { class: "vw-off", id: "vwOff" }, h("p", null, lead), h("div", { class: "vw-acts" }, retry ? h("button", { type: "button", class: "lx-btn", onclick: retry }, "Retry") : null,
       st.t ? h("a", { class: "lx-btn", href: K.strategyHref(st.t) }, "Open " + st.t + " in Strategy") : null, !retry && st.t !== "SPY" ? h("a", { class: "lx-btn", href: "/flows/draw/?t=SPY" }, "Draw SPY") : null)));
     UI.announce(word + ". " + lead);
   }
@@ -92,7 +92,7 @@
     if (asked) mine();
     st.view = moved || (first ? { ...st.base } : asked || presetView(id));
     $("vwCard").setAttribute("aria-busy", "true");
-    if (first) { st.scale = null; st.tall = null; }
+    if (first) { st.scale = null; st.tall = null; st.split = null; }
     st.count = 0;
     st.ready = true;
     chips(); paintHead(); presets();
@@ -269,7 +269,11 @@
   function peaks() {
     const law = st.law, S = stage.prices, L = stage.layout, top = [(x) => law.pdf(x), (x) => V.viewPdf(law, st.view, x)].map((f) => { let v = 0; for (let i = 0; i <= stage.count; i += 2) v = Math.max(v, f(Math.log(S[i] / law.F)) / S[i]); return v; });
     st.wantTall = Math.max(...top);
-    if (!st.count || !st.user) st.count = UI.viewStage.countFor((L.base - L.top) * L.W / (st.goal[1] - st.goal[0]) / top[0]);
+    if (st.count && st.user) return;
+    let crest = 0;
+    const [a, b] = st.goal, full = UI.viewStage.layout(L.W, L.H);
+    for (let i = 0; i <= 80; i++) { const S = a + (b - a) * i / 80; crest = Math.max(crest, law.pdf(Math.log(S / law.F)) / S); }
+    st.count = UI.viewStage.countFor((full.base - full.top) * L.W / (b - a) / crest);
   }
 
   function ease(dt) {
@@ -284,6 +288,9 @@
     if (!st.tall) st.tall = st.wantTall;
     if (near(st.tall, st.wantTall, st.wantTall * 2e-3)) st.tall = st.wantTall; else { st.tall = Math.max(st.tall + (st.wantTall - st.tall) * soft, st.wantTall * CREST); moving = true; }
     if (!st.scale) st.scale = { ...st.want };
+    const open = st.out.kl > V.VIEW.SAME_KL ? 1 : 0;
+    if (st.split === null || near(st.split, open, 0.004)) st.split = open; else { st.split += (open - st.split) * soft; moving = true; }
+    stage.split(st.split);
     const reach = st.want.hi - st.want.lo, n = stage.count;
     for (const e of ["hi", "lo"]) if (near(st.scale[e], st.want[e], reach * 2e-3)) st.scale[e] = st.want[e]; else { st.scale[e] += (st.want[e] - st.scale[e]) * quick; moving = true; }
     for (const [key, to] of [["shown", card() ? 1 : 0], ["ideal", st.out.kl > V.VIEW.SAME_KL ? 1 : 0]]) if (near(st[key], to, 0.01)) st[key] = to; else { st[key] += (to - st[key]) * quick; moving = true; }
@@ -362,7 +369,7 @@
     show(el, on); show($("vwSay"), !on);
     if (!on) return;
     const p = st.hover, x = Math.log(p / st.law.F), c = card(), v = c ? K.payAt(c, p) : null;
-    el.replaceChildren(h("b", null, F.px(p)), " below it: options " + K.odds(st.law.cdf(x)) + (kind() === "market" ? "" : ", " + (kind() === "site" ? "the site's law " : "you ") + K.odds(V.viewCdf(st.law, st.view, x))), v === null ? "" : h("b", { "data-tone": UI.lux.toneOf(v) }, " " + P.whole(v)));
+    el.replaceChildren(h("b", null, F.px(p)), h("span", null, "below it: options " + K.odds(st.law.cdf(x)) + (kind() === "market" ? "" : ", " + (kind() === "site" ? "site's law " : "you ") + K.odds(V.viewCdf(st.law, st.view, x)))), v === null ? "" : h("span", null, "pays ", h("b", { "data-tone": UI.lux.toneOf(v) }, P.whole(v))));
   }
 
   const WHY = Object.freeze({
@@ -385,10 +392,11 @@
     return out;
   }
   function outcomes(count) {
-    const law = st.law, c = card(), [a, b] = st.goal, rows = P.ticksOf(a, b, count).map((p) => {
+    const law = st.law, c = card(), [a, b] = st.goal, ps = P.ticksOf(a, b, count), rows = ps.map((p) => {
       const x = Math.log(p / law.F), v = c ? K.payAt(c, p) : null;
       return [F.strike(p), K.odds(law.cdf(x)), K.odds(V.viewCdf(law, st.view, x)), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", v === null ? DASH : [P.whole(v), UI.lux.toneOf(v)]];
     });
+    if (kind() === "market") return [["Price", "Options, below", "Options, above"], rows.map((r, i) => [r[0], r[1], K.odds(1 - law.cdf(Math.log(ps[i] / law.F)))])];
     return [["Price", "Options, below", kind() === "site" ? "Site's law, below" : "You, below", "Ideal pays", "Structure"], rows];
   }
   function paintCard() {
@@ -570,6 +578,7 @@
   $("vwAll").addEventListener("click", () => {
     if (!st.ready || !st.out) return;
     if (!prices) { prices = UI.lux.sheet({ id: "vwPrices", title: "Price by price" }); prices.body.append(h("div", { class: "vw-rows" })); }
+    put(prices.meta, st.t + ", " + day());
     prices.open($("vwAll"));
     C.table(prices.body.firstElementChild, ...outcomes(12));
   });
