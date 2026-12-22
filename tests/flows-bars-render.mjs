@@ -466,6 +466,7 @@ const openMarket = async (mutate = {}) => {
         await window.FlowsUI.defer("live");
         window.FlowsUI.tickerLive.start({ t: "AAPL", LIVE: {}, glance: window.__glance, take: () => {}, quote: () => null });
       });
+      await w.page.waitForFunction(() => { const n = document.querySelector(".ftg-gx"); return n && n.getClientRects().length > 0 && Number(getComputedStyle(n).opacity) > 0; }, null, { timeout: 10000 }).catch(() => {});
       await w.page.waitForTimeout(500);
       await settle(w.page);
       const r = await w.page.evaluate(() => {

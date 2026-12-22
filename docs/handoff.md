@@ -2,7 +2,7 @@
 
 What is live, what is in flight and what comes next. A session reads this first and rewrites it in every pull request, so a restart loses nothing. The owner's standing rules are in `AGENTS.md`; the audit, the order of work and the decisions taken on the owner's behalf are in `docs/programme-2026-12.md`.
 
-Last written: 2026-12-22, with release 2.86.0, the judge of headlines, for the owner first.
+Last written: 2026-12-22, 19:40 UTC, after release 2.86.0. The builders are stopped; "In flight" in `AGENTS.md` says what is where.
 
 ## The owner's direction, 2026-12-05
 
