@@ -39,7 +39,7 @@ function night(M, w, word) {
     const rows = w.expiries.flatMap((e) => e.rows.map(([K, type, bid, ask]) => ({ option_symbol: symbol(w.id, later(e.days), type, K), nbbo_bid: String(bid), nbbo_ask: String(ask), open_interest: "500", volume: "100" }))), rate = { r: w.r, method: "given", n: 1 };
     const prep = M.preparePass({ rowsByTicker: new Map([[w.id, rows]]), sessionDate: FROM, rate, spotOf: () => w.spot, atrOf: () => null, expiriesOf: () => [] }).preps.get(w.id);
     const got = M.engineBlock({ ticker: w.id, sessionDate: FROM, spot: w.spot, atr: null, card: {}, prep, rate, garch: null, law: null, event: null, state: { state: "trending", direction: "bullish", g: 3 }, strikes: [] });
-    return { facts: prep.built.map((b) => b.F), stored: got.expiries.map((e) => e.forward.F), text: JSON.stringify(got) };
+    return { facts: prep.built.map((b) => b.F), stored: got.expiries.map((e) => e.forward.F), says: got.assumptions.early, text: JSON.stringify(got) };
   } finally { if (was === undefined) delete process.env.FLOWS_EXERCISE; else process.env.FLOWS_EXERCISE = was; }
 }
 
@@ -98,6 +98,7 @@ function battery(M, stopAtFirst = false) {
   {
     const w = FIX.worlds[1], off = night(M, w, undefined), on = night(M, w, "on"), near = (list) => list.every((F, i) => Math.abs(F / w.expiries[i].F - 1) < 2e-3);
     rule("THE NIGHT READS BOTH THE FACTS AND THE STRUCTURES THAT WAY, or neither", near(on.facts) && near(on.stored) && !near(off.facts) && !near(off.stored) && night(M, w, "off").text === off.text);
+    rule("AND THE CARD SAYS WHICH", on.says === "priced" && off.says === undefined);
   }
   {
     const told = (leg) => { const c = card({ engine: block({ structures: [structure({ legs: [{ ...structure().legs[0], ...leg }] })] }) }), r = M.callsFor(c, null, { ticker: "SYO001" }); return r.calls[0]; };
@@ -139,6 +140,7 @@ const PLANTS = [
   ["a quote with no bid marked down", { [LEAF]: [["const quoted = (row) => fin(row.bid) && row.bid > 0 && ", "const quoted = (row) => fin(row.bid) && "]] }],
   ["the facts read off the quotes as they stand", { [PIPE]: [["curve: curveSolver(process.env.FLOWS_CURVE), exercise: exerciseSolver(process.env.FLOWS_EXERCISE, ticker) });", "curve: curveSolver(process.env.FLOWS_CURVE) });"]] }],
   ["the structures priced off the quotes as they stand", { [PIPE]: [["curve: curveSolver(process.env.FLOWS_CURVE), exercise: exerciseSolver(process.env.FLOWS_EXERCISE, ticker),", "curve: curveSolver(process.env.FLOWS_CURVE),"]] }],
+  ["the card silent about it", { [CARD]: [["...(extra.early ? { early: \"priced\" } : {}), ", ""]] }],
   ["any word turns it on", { [LEG]: [["value.trim().toLowerCase() === \"on\" ? \"on\" : \"off\"", "value.trim().toLowerCase() !== \"off\" ? \"on\" : \"off\""]] }],
   ["index options marked down too", { [LEG]: [[" && !AT_EXPIRY.has(ticker) ? KEEPER.take : null", " ? KEEPER.take : null"]] }],
   ["each fit works it out again", { [LEG]: [["      held.set(key, Float64Array.from(got, (row) => (row.eep > 0 ? row.eep : 0)));\n", ""]] }],

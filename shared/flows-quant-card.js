@@ -572,7 +572,7 @@ export function compactEngine(out, extra = {}) {
     v: QUANT_CARD_VERSION, engine: ENGINE_VERSION, asOf: out.asOf, spot: out.spot,
     atr: fin(extra.atr) ? dp(extra.atr, 4) : null,
     rate: extra.rate ? { r: extra.rate.r, method: extra.rate.method, n: extra.rate.n || 0 } : null,
-    assumptions: { exercise: "european", carry: "continuous", drift: "forward", equityPremium: 0, intraday: "time-uniform" },
+    assumptions: { exercise: "european", ...(extra.early ? { early: "priced" } : {}), carry: "continuous", drift: "forward", equityPremium: 0, intraday: "time-uniform" },
     liquidity: out.liquidity, ...(out.surface ? { surface: out.surface } : {}), expiries: out.expiries,
     facts: extra.facts || [], state: extra.state || null, levels: extra.levels || null, event: extra.event || null,
     zeroGamma: extra.zeroGamma || null, pLaw: extra.pLaw || null,
@@ -601,7 +601,7 @@ export function runCardEngine(input) {
   });
   const block = compactEngine(out, {
     atr: input.atr, rate: input.rate, facts: input.facts, state: engineState(input.state), levels: input.levels,
-    event: input.event, zeroGamma: input.zeroGamma, pLaw: input.publishLaw === false ? null : compactLaw(input.pLaw),
+    event: input.event, zeroGamma: input.zeroGamma, pLaw: input.publishLaw === false ? null : compactLaw(input.pLaw), early: typeof input.exercise === "function",
   });
   if (input.fits) Object.assign(block, { asOfMs, stale: !!input.stale, fits: out.fits });
   return block;
