@@ -29,6 +29,7 @@ export const SKY = skyOf({
   "live:strips": { session: "2026-08-24", fields: ["px", "net", "ivRank"], rows: strips },
 });
 export const SKY_COOKIE = "fx_sky=" + skyCookie(SKY);
+export const NO_SKY = skyOf({});
 
 const table = createRouter(flowsPageRows({
   currentFlowsUser: async (request) => { const who = request.headers.get("X-Test-User"); return who ? { username: who } : null; },
