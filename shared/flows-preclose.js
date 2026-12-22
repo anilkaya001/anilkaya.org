@@ -24,11 +24,7 @@ export const PRECLOSE = Object.freeze({
 
 export const QUOTES_KIND = "quotes";
 
-export const QUOTES_PREV_KIND = "quotes-prev";
-
 export const quotesKey = (ticker) => QUOTES_KIND + ":" + ticker;
-
-export const quotesPrevKey = (ticker) => QUOTES_PREV_KIND + ":" + ticker;
 
 const num = (v) => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
@@ -135,16 +131,6 @@ export function precloseStamp({ at = null, px = null, closeMs = null } = {}) {
   return { basis: "preclose", at: new Date(atMs).toISOString(), px: spot, before: Math.round((closeMs - atMs) / 60000) };
 }
 
-export function fundPrep({ ticker, rows, spot, quotes, fit }) {
-  const body = (quotes && quotes.bodies.get(ticker)) || null, laid = body ? overlayQuotes(rows, body) : null;
-  const stamp = laid && laid.usable ? precloseStamp({ at: body.generatedAt, px: body.px, closeMs: quotes.closeMs }) : null;
-  let early = null;
-  if (stamp) { try { early = fit(laid.rows, stamp.px); } catch { early = null; } }
-  if (early) return { ...early, spot: stamp.px, stamp, why: null, matched: laid.matched, quoted: laid.quoted };
-  const night = fit(rows, spot);
-  return night ? { ...night, spot, stamp: null, why: !body ? (quotes && quotes.whyOf.get(ticker)) || "none" : laid.usable ? "unpriced" : "thin", matched: laid ? laid.matched : 0, quoted: laid ? laid.quoted : 0 } : null;
-}
-
 export function nightStamp(why) {
   return { basis: "night", why: PRECLOSE.NIGHT_WHY.includes(why) ? why : "absent" };
 }
@@ -221,12 +207,11 @@ export function precloseSummary({ mode, sessionDate, names, post, pre, cards = n
   return out;
 }
 
-export function orderNames({ funds = [], today = null, stored = [] } = {}) {
+export function orderNames({ today = null, stored = [] } = {}) {
   const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
   const seen = new Set();
   const out = [];
   const add = (list) => { for (const t of Array.isArray(list) ? list : []) if (typeof t === "string" && TICKER.test(t) && !seen.has(t)) { seen.add(t); out.push(t); } };
-  add(funds);
   add(today);
   add(stored);
   return out;
