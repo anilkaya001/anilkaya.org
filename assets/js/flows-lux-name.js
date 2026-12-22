@@ -141,12 +141,12 @@
     return { list, split: said.some((r) => r[1] > 0) && said.some((r) => r[1] < 0) };
   }
 
-  function stand(card, feed, F) {
-    const zg = card && ok(card.panels && card.panels.levels) ? card.panels.levels.zeroGamma : null, flip = num(zg && zg.px), spot = num(card && card.spot), r = reads(card, feed);
-    const g = r.list.reduce((a, q) => (Math.abs(q[1]) > Math.abs(a) ? q[1] : a), 0);
-    if (flip === null || !(spot > 0) || r.split || !g) return null;
-    const d = flip / spot - 1;
-    return "Dealers are " + (g > 0 ? "long" : "short") + " gamma; the flip is " + (Math.abs(d) < 5e-4 ? "at the price, " : F.pct(Math.abs(d), 1) + (d < 0 ? " below, at " : " above, at ")) + F.px(flip) + ".";
+  function stand(card, feed, F, own) {
+    const zg = card && ok(card.panels && card.panels.levels) ? card.panels.levels.zeroGamma : null, flip = num(zg && zg.px), spot = num(card && card.spot) ?? num(last(bars(card).px)), r = reads(card, feed);
+    const g = r.list.reduce((a, q) => (Math.abs(q[1]) > Math.abs(a) ? q[1] : a), 0), d = flip === null || !(spot > 0) ? null : flip / spot - 1;
+    if (!g || (r.split && !own)) return null;
+    const side = r.split ? "The reads of dealer gamma disagree" : "Dealers are " + (g > 0 ? "long" : "short") + " gamma";
+    return side + (d === null ? ", with no flip on record." : "; the flip is " + (Math.abs(d) < 5e-4 ? "at the price, " : F.pct(Math.abs(d), 1) + (d < 0 ? " below, at " : " above, at ")) + F.px(flip) + ".");
   }
 
   function strip(card, cardX, hist, F, now) {
@@ -267,6 +267,11 @@
     return null;
   }
 
+  function bar(card, feed, F, text, own, fits) {
+    const told = whole(text, fits), plain = card ? stand(card, feed, F, own || !told || /gamma/i.test(told)) : null;
+    return plain && fits(plain) ? plain : told;
+  }
+
   function choose(items, most) {
     const kinds = ["now", "drivers", "tensions", "watch"].map((k) => items.map((it, i) => (it[0] === k ? i : -1)).filter((i) => i >= 0)), out = [];
     for (let k = 0; out.length < most && kinds.some((q) => q.length > k); k++) for (const q of kinds) if (q.length > k && out.length < most) out.push(q[k]);
@@ -286,7 +291,7 @@
   const passed = (days, from, to) => new Set(days.filter((d) => d > from && d <= to)).size;
   const nearer = (unit, by) => String(unit).replace(/^in (\d+) sessions?$/, (all, n) => (n - by > 0 ? "in " + (n - by) + (n - by === 1 ? " session" : " sessions") : n - by === 0 ? "today" : ""));
 
-  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, stand, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, first, today, whenOf, sentences, stems, whole, runs, CELLS });
+  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, stand, bar, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, first, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -768,7 +773,7 @@
     strapEl.append(h("div", { class: "ln-strip", role: "group", "aria-label": "Today inside its own year", style: { "--n": "9" } }, EMPTY.map((id) => { const n = h("span", { class: "ln-cell", "data-wait": "" }); if (id) n.append(h("span", { class: "ln-l" }, h("span", { class: "ln-k" }, LABEL[id][0]))); return n; })));
   }
 
-  let body = "";
+  let body = "", mine = false;
   const roomy = matchMedia("(min-width: 1800px)");
   function measure() {
     if (!idEl || !gap) return;
@@ -781,13 +786,12 @@
     const line = sayEl && sayEl.querySelector(".ft-strip-line");
     if (!line) return;
     const left = Math.round(a.right) + 28, room = Math.floor(g.right) - left - 24;
-    const plain = NOW.card ? stand(NOW.card, TOTAL.v, F) : null, fits = (t) => { line.textContent = t; return line.scrollWidth <= room; };
     let one = null;
-    if (roomy.matches && fixed && (plain || body) && room > 260) {
+    if (roomy.matches && fixed && (NOW.card || body) && room > 260) {
       sayEl.style.setProperty("--say-l", left + "px");
       sayEl.style.setProperty("--say-w", room + "px");
       sayEl.dataset.say = "on";
-      one = plain && fits(plain) ? plain : whole(body, fits);
+      one = bar(NOW.card, TOTAL.v, F, body, mine, (t) => { line.textContent = t; return line.scrollWidth <= room; });
     }
     sayEl.dataset.say = one === null ? "off" : "on";
     line.textContent = one === null ? body : one;
@@ -795,7 +799,7 @@
   }
   let soon = 0;
   const ask = () => { cancelAnimationFrame(soon); soon = requestAnimationFrame(measure); };
-  function say(t) { body = String(t || "").trim(); ask(); }
+  function say(t, own) { body = String(t || "").trim(); mine = !!own; ask(); }
   if (idEl && gap && window.ResizeObserver) { const o = new ResizeObserver(ask); o.observe(idEl); o.observe(gap); }
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
