@@ -255,7 +255,7 @@ checks += 5;
 for (const [title, transforms] of [
   ["a planner asked for a question read whole", [["const whole = read.whole && own.calls.length > 0", "const whole = false && own.calls.length > 0"]]],
   ["a wall taken for another", [["levelsOf(card)[c.at]", "levelsOf(card).put"]]],
-  ["the second question's line dropped", [["answers(own.lead).slice(0, 2)", "answers(own.lead).slice(0, 1)"]]],
+  ["the second question's line dropped", [["answers(own.lead).slice(0, 3)", "answers(own.lead).slice(0, 1)"]]],
   ["work that goes on after the reader left", [["const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted)", "const pointed = Boolean(page && page.sel), gone = () => false"]]],
 ]) ok((await lookBattery(await loadMutated("server/ask-tools.js", transforms))).length > 0, "PLANTED (the look-up): " + title + " must fail");
 

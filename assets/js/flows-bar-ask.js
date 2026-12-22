@@ -49,8 +49,9 @@
     const flip = h("button", { type: "button", class: "qb-flip", "aria-pressed": "false", title: "Show as a table", "aria-label": v.title + " as a table" }, glyph("list"));
     const el = h("article", { class: "qb-v", "data-kind": v.kind, "data-ticker": v.t || null, "data-fit": FITS[v.kind] ? "1" : null, "aria-labelledby": id },
       h("header", { class: "qb-vh" }, UI.asset ? (v.t ? [v.t] : v.names || []).slice(0, 4).map((t) => UI.asset.mark(t, { size: 28 })) : null, h("div", null, h("h3", { id }, v.title), under(v)), flip, openLink(v)),
-      figs.length ? h("dl", { class: "qb-vf" }, figs) : null, host, v.note ? h("p", { class: "qb-vn" }, v.note) : null);
-    const c = { v, el, host, drawn: null, table: false };
+      figs.length ? h("dl", { class: "qb-vf" }, figs) : null, host);
+    const note = v.note ? h("p", { class: "qb-vn" }, v.note) : null, c = { v, el, host, note, drawn: null, table: false };
+    if (note) el.append(note);
     flip.addEventListener("click", () => { c.table = !c.table; flip.setAttribute("aria-pressed", String(c.table)); paint(c); });
     return c;
   }
@@ -60,9 +61,13 @@
   function paint(c) {
     if (c.drawn) c.drawn.destroy();
     c.drawn = V.draw(c.v, c.host, { table: c.table, rows: FITS[c.v.kind] || 0 });
+    if (c.note) c.note.hidden = c.host.textContent.includes(c.v.note);
   }
 
+  const plain = (c) => !c.host.querySelector("svg, canvas, table, ol, ul, dl") && !c.el.querySelector(".qb-vf");
+
   const bare = (on) => { if (on) dlg.dataset.bare = "1"; else delete dlg.dataset.bare; };
+  const slim = (on) => { if (on) dlg.dataset.slim = "1"; else delete dlg.dataset.slim; };
   const drop = () => { for (const c of S.cards) { if (c.drawn) c.drawn.destroy(); c.el.remove(); } S.cards = []; };
 
   function add(views) {
@@ -78,6 +83,8 @@
     grid.removeAttribute("data-wait");
     grid.append(...S.cards.slice(from).map((c) => c.el));
     for (const c of S.cards) paint(c);
+    bare(S.cards.length === 1 && plain(S.cards[0]));
+    slim(!dlg.dataset.bare && S.cards.every((c) => !c.host.querySelector("svg, canvas, table, ol, ul, dl")));
     if (S.first === null) S.first = performance.now() - S.at;
   }
 
@@ -88,7 +95,12 @@
       h("div", null, quiet.map((q) => h("p", null, q)), h("ul", null, facts.map((f) => h("li", null, f.say, f.at && F.stamp(f.at) ? h("small", null, F.stamp(f.at)) : null)))));
   }
 
-  const speak = (...lines) => said.replaceChildren(...lines.filter(Boolean).map((x) => h("p", null, x)));
+  const speak = (...lines) => {
+    const kept = lines.filter(Boolean);
+    if (S.lead.length > 1 && kept[1] === S.lead[1]) said.dataset.n = String(kept.length);
+    else delete said.dataset.n;
+    said.replaceChildren(...kept.map((x) => h("p", null, x)));
+  };
   const headline = () => (S.lead.length ? S.lead : [S.lines[0] || S.quiet[0] || ""]);
   const WORDY = /[a-z]{2,}/g, SMALL = new Set("best worst good time with from that this what when will should could would have does than then them they your is are was the and for how why who buy sell month last now next say way name price side market all any".split(" "));
 

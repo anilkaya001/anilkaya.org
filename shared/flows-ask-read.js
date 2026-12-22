@@ -35,6 +35,38 @@ function clausesOf(toks, items) {
   return cuts.map((a, i) => [a, i + 1 < cuts.length ? cuts[i + 1] : n]).filter(([a, b]) => b > a);
 }
 
+const BROAD = new Set(["event", "drug", "tide", "sectors", "moved", "board", "ledger", "notes"]), OWN = new Set(["wall", "gamma", "iv", "smile", "flow", "report", "partners", "measure", "beta", "expected"]);
+const VOLS = new Set(["iv30", "ivp", "rv20", "vrp", "ts", "dIv1d", "dIv1w"]), HINGE = /^(?:after|before|into|through|around|during|until|till|post|pre|on)$/, LINK = /^(?:and|also|plus|then)$/;
+
+function topicOf(x) {
+  if (x.type === "num") return /^(?:price|pct|span|pcts)$/.test(x.kind) ? { f: "level", level: true } : null;
+  if (x.type !== "mark") return null;
+  for (const [t, v] of x.tags) {
+    if (BROAD.has(t)) return { f: t === "event" ? t + v : t, broad: true };
+    if (OWN.has(t)) return { f: t === "iv" || t === "measure" && VOLS.has(v) ? "vol" : t === "measure" || t === "wall" ? t + v : t };
+  }
+  return null;
+}
+
+function topicCuts(toks, items, a, b) {
+  const list = items.filter((x) => x.i >= a && x.j <= b), names = list.filter((x) => x.type === "name"), tops = list.map((x) => ({ x, t: topicOf(x) })).filter((x) => x.t).sort((p, q) => p.x.i - q.x.i), cuts = [a];
+  if (tops.length < 2 || range(a, b).some((k) => /^(?:compare|vs|versus)$/.test(toks[k].w))) return [{ a, b, given: null }];
+  const hinged = (x) => { let k = x.i - 1; while (k >= a && /^(?:the|its|their|next|this)$/.test(toks[k].w)) k--; return k >= a && HINGE.test(toks[k].w); };
+  for (let k = 1; k < tops.length && cuts.length < 3; k++) {
+    const p = tops[k - 1], q = tops[k];
+    if (p.t.f === q.t.f || !names.length && !p.t.broad && !q.t.broad || q.t.level && !p.t.broad || /^(?:report|expected)$/.test(p.t.f) && /^(?:report|expected)$/.test(q.t.f) || hinged(p.x)) continue;
+    let at = -1;
+    for (let i = p.x.j; i <= q.x.i && at < 0; i++) at = toks[i - 1].stop.includes(",") ? i : i < q.x.i && LINK.test(toks[i].w) ? i + 1 : -1;
+    if (at > cuts[cuts.length - 1] && at <= q.x.i) cuts.push(at);
+  }
+  const parts = cuts.map((from, i) => ({ a: from, b: i + 1 < cuts.length ? cuts[i + 1] : b })), own = (c) => names.filter((x) => x.i >= c.a && x.j <= c.b);
+  return parts.map((c, i) => {
+    if (parts.length === 1 || own(c).length || tops.some((x) => x.x.i >= c.a && x.x.j <= c.b && x.t.broad)) return { ...c, given: null };
+    const from = parts.slice(0, i).reverse().concat(parts.slice(i + 1)).find((x) => own(x).length);
+    return { ...c, given: from ? own(from) : null };
+  }).map((c) => ({ ...c, group: parts.length > 1 ? a : null }));
+}
+
 function struckRanges(toks, a, b, marks, whens) {
   const out = [], has = (m, tag) => m.tags.some(([t]) => t === tag);
   for (const m of marks) {
@@ -66,6 +98,7 @@ function frame(ctx, a, b, shared) {
   const name = (h) => ({ t: h.t, state: "read", i: h.i, j: h.j, ...(h.index ? { index: h.index } : {}), ...(h.alias ? { alias: h.alias } : {}), ...(h.word ? { word: h.word } : {}), ...(h.typo ? { typo: true } : {}), ...(h.rivals && h.rivals.length ? { rivals: h.rivals } : {}) });
   let names = [];
   for (const h of hits) if (!names.some((x) => x.t === h.t && x.index === h.index)) names.push(name(h));
+  if (!names.length && !lost.length && shared.given) names = shared.given.map((h) => ({ ...name(h), i: undefined, j: undefined }));
   names = names.slice(0, 4);
   const theme = names.length === 1 && names[0].alias && Object.hasOwn(THEME, names[0].alias) && word(names[0].i - 1) === "in" && marks.some((m) => SUPER.test(m.text)) ? THEME[names[0].alias] : null;
   if (theme) names = [];
@@ -411,12 +444,14 @@ function frame(ctx, a, b, shared) {
     return true;
   }
 
+  const ownOf = (key) => (subject && !WIDE_TERMS.has(key) ? [{ t: subject, state: "assumed" }] : []);
+
   function termOnly() {
     if (names.length || lost.length || is("cause", "advice", "report", "event", "macro", "drug")) return false;
     const text = range(a, b).map((k) => toks[k].w).join(" "), hit = keyOf(text), rest = hit ? range(a, b).filter((k) => !hit.words.includes(toks[k].w) && !GLUE.has(toks[k].w) && !QUIET.has(toks[k].w) && !whens.some((x) => k >= x.i && k < x.j)) : [];
     if (!hit || !nothing && (rest.length || !WIDE_TERMS.has(hit.key))) return false;
     if (!rest.length) marks.forEach(eat); range(a, b).filter((k) => hit.words.includes(toks[k].w)).forEach((k) => used.add(k));
-    asks.push(ask("define", { key: hit.key, said: hit.title || hit.key, names: [], when: null }));
+    asks.push(ask("define", { key: hit.key, said: hit.title || hit.key, names: ownOf(hit.key), when: null }));
     return true;
   }
 
@@ -440,7 +475,7 @@ function frame(ctx, a, b, shared) {
     if (names.length && !on && !strong()) return false;
     marks.forEach((m) => { if (hit.words.some((w) => m.text.split(" ").includes(w))) eat(m); }); use("define", "all");
     range(a, b).forEach((k) => { if (hit.words.includes(toks[k].w)) used.add(k); });
-    asks.push(ask("define", { key, said: hit.title || key, names: names.length ? [on || names[0]] : [] }));
+    asks.push(ask("define", { key, said: hit.title || key, names: names.length ? [on || names[0]] : ownOf(key) }));
     return true;
   }
 
@@ -514,13 +549,17 @@ export function readQuestion(input, { table = EMPTY_TABLE, subject = null, today
   for (const x of osi) x.when = (whensIn([{ raw: x.day, w: x.day, a: 0, b: 10, cap: false, stop: "" }], today)[0] || { when: null }).when;
   const items = [...hits.map((x) => ({ ...x, type: "name" })), ...lost.map((x) => ({ ...x, type: "name" })), ...whens.map((x) => ({ ...x, type: "when" })), ...nums.map((x) => ({ ...x, type: "num" })), ...marks.filter((m) => !m.tags.every(([t]) => SOFT_TAGS.has(t))).map((x) => ({ ...x, type: "mark" })), ...osi.map((x) => ({ ...x, type: "num", kind: "strike" }))];
   const ctx = { text, toks, hits, lost, whens, nums, marks, osi, today, subject, keyOf, titleOf }, clauses = [], shared = { names: [] };
-  for (const [a, b] of clausesOf(toks, items).slice(0, 3)) {
-    const c = frame(ctx, a, b, shared), said = c.asks.flatMap((q) => q.names).filter((n) => n.state === "read");
+  for (const { a, b, given, group } of clausesOf(toks, items).slice(0, 3).flatMap(([a, b]) => topicCuts(toks, items, a, b)).slice(0, 3)) {
+    const c = { ...frame(ctx, a, b, { ...shared, given }), group: group ?? null }, said = c.asks.flatMap((q) => q.names).filter((n) => n.state === "read");
     if (said.length) shared.names = said;
     clauses.push(c);
   }
   const dated = clauses.flatMap((c) => c.asks).filter((q) => q.kind === "odds" && q.when && !q.when.guess);
   if (dated.length) for (const c of clauses) for (const q of c.asks) if (q.kind === "odds" && !q.when) q.when = dated[dated.length - 1].when;
+  clauses.forEach((c, i) => {
+    const end = c.group === null ? null : clauses.filter((x) => x.group === c.group).pop(), when = end && end !== c ? (end.asks.find((q) => q.when) || {}).when : null;
+    if (when) for (const q of c.asks) if (!q.when && /^(?:reports?|events|moves|tide|sectors|market)$/.test(q.kind)) q.when = when;
+  });
   const live = clauses.filter((c) => c.asks.some((q) => q.kind !== "none")), parts = live.length ? live : clauses.slice(0, 1), idle = clauses.filter((c) => !parts.includes(c));
   if (parts.length) for (const c of idle) parts[parts.length - 1].unread.push(...c.unread);
   const asks = parts.flatMap((c) => c.asks.map((q, i) => ({ ...q, unread: i === c.asks.length - 1 ? c.unread : [], lost: i === 0 ? c.lost : [] }))).slice(0, 3);
