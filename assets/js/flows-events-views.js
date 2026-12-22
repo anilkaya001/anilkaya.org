@@ -438,7 +438,9 @@
   function fdaHost() {
     const host = hostOf("evFdaB");
     if (!due || due.parentNode !== host) { due = h("div", { class: "lx-plot ev-due", "aria-hidden": "true" }); host.replaceChildren(due, h("div", { class: "bx-b ev-due-l" })); }
-    return due.nextElementSibling;
+    const list = due.nextElementSibling, need = Math.ceil(S.model.fda.length / 2) * 26 + 28;
+    list.style.flex = B.WIDE.matches ? "0 0 " + Math.max(180, Math.min(need, host.clientHeight - 300)) + "px" : "";
+    return list;
   }
   function drawDue(el, W, H) {
     const z = horizon(), slim = W < 480, rows = S.model.fda.filter((r) => r.tgt && known(r.mcap) && r.mcap > 0).sort((a, b) => b.fixed - a.fixed || b.mcap - a.mcap), svg = L.svgIn(el, W, H, ""), g = s("g", null, svg);

@@ -134,6 +134,7 @@
 .flows-body[data-lux="1"] .bx-market > .lx-plot { height: 16px; }
 @media (min-width: 2000px) {
   .flows-body[data-lux="1"] .bx-wide { display: flex; }
+  .flows-body[data-lux="1"] #evFda .ev-due { flex: 1; height: auto; min-height: 0; }
   .flows-body[data-lux="1"] #mcOneB { flex-direction: column; gap: 14px; }
   .flows-body[data-lux="1"] .bx-one-l { flex-direction: row; align-items: center; gap: 44px; width: auto; }
   .flows-body[data-lux="1"] .bx-one-l > .bx-big { flex: none; width: 150px; }
