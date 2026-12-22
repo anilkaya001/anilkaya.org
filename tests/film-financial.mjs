@@ -55,6 +55,8 @@ function judge(own, t) {
       t(curves.length === 250 / step && curves.every((c) => Math.abs(c.area / curves[0].area - 1) < 1e-3), `${size}: every day's curve covers the same area`);
       t(curves.every((c) => Math.abs(c.wide / curves[0].wide - 1) < 1e-3 && Math.abs(c.tall / curves[0].tall - 1) < 1e-3), `${size}: as wide as its deviation, and as much lower as it is wider`);
       t(curves.every((c) => c.day > 248 || Math.hypot(up.f[crest[c.day] * F] - c.top[0], up.f[crest[c.day] * F + 1] - c.top[1]) < 0.02), `${size}: the bright line runs from top to top`);
+      const axis = up.groups.get("axis").at, low = (id, y) => (up.tags.find((g) => g.id === id).y - y) / box.h, first = low("left", up.f[axis[0] * F + 1]), last = low("right", up.f[axis.at(-1) * F + 3]);
+      t(first > 0 && first < 0.08 && last > 0 && last < 0.16, `${size}: the first and the last day are named beside their ends (${first.toFixed(3)}, ${last.toFixed(3)})`);
     }
     const row = own.draw("band", SIZES.desk), veil = row.groups.get("veil").at.slice(0, 22), foot = (i) => [row.f[veil[i] * F], row.f[veil[i] * F + 1]], last = veil[21] * F, [x0, y0] = foot(0);
     const rise = (i) => { const [x, y] = foot(i); return y0 + (row.f[last + 3] - y0) * (x - x0) / (row.f[last + 2] - x0) - y; }, law = (z) => (1 + z * z / 3) ** -3, edge = law(3.2);
@@ -124,6 +126,7 @@ prove(FILM, judge, [
   ["calm days as low as wild ones", "high[j] * s.calm / sd), core", "high[j]), core"],
   ["a crest that keeps its height in the storm", "bell(z) * s.calm / sig[t]), edge", "bell(z)), edge"],
   ["normal curves for shocks that are not", "const bell = (z) => (1 + z * z / (NU - 2)) ** (-(NU + 1) / 2)", "const bell = (z) => Math.exp(-0.5 * z * z)"],
+  ["a first day named at the foot of the page", "mix(b.foot, at(b.x, 0)[1] + 8 + 0.02 * b.h, s.lift), \"day \"", "b.foot, \"day \""],
   ["a finger that pulls the day by half", "/ (du * du + dy * dy) * top;", "/ (du * du + dy * dy) * top / 2;"],
   ["a band drawn lower than it is wide", "p.as(\"low\", { from: null }).path(edge(-1, s.sig), line);", "p.as(\"low\", { from: null }).path(edge(-0.9, s.sig), line);"],
   ["a finger that reads the level from the wrong day", "return 1 - math.cdf(Math.max(0, (y - zero) / u / s.sigma[DAYS - 1])); },", "return 1 - math.cdf(Math.max(0, (y - zero) / u / s.sigma[0])); },"],

@@ -267,7 +267,7 @@
       const word = per(s.next) + " the day after", aside = b.phone ? s.lift : 0, end = on(last - 1, -REACH, s.sig)[1];
       p.label("next", x1 + arm + 5, y1, word, { mid: true, tone: "ice", k: s.open * clamp(1 - 4 * aside, 0, 1) });
       p.label("after", b.x + b.w, y1 + 30, word, { tone: "ice", align: "r", k: clamp(4 * aside - 3, 0, 1) });
-      p.label("left", b.x, b.foot, "day " + fixed(s.from + 1));
+      p.label("left", b.x, mix(b.foot, at(b.x, 0)[1] + 8 + 0.02 * b.h, s.lift), "day " + fixed(s.from + 1));
       p.label("right", b.x + b.w, mix(b.foot, end + (b.phone ? 0.097 * b.h : 10), s.lift), "day " + fixed(last), { align: "r" });
     },
     touch: {
