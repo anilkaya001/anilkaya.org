@@ -428,7 +428,6 @@
   .flows-body[data-lux="1"] .fx-bar .ui-fresh .fx-fresh-l[data-short]::after { content: attr(data-short) / ""; font: var(--lx-f-label); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
   .flows-body[data-lux="1"] .topbar.fx-bar { view-transition-name: lx-bar; }
   .flows-body[data-lux="1"] :is(.fx-tabbar, .fx-tabs) { view-transition-name: lx-tabs; }
   .flows-body[data-lux="1"] [data-lx-open] { view-transition-name: lx-name; }
@@ -627,6 +626,7 @@
   .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn) { inset: auto 0 0; width: 100%; max-width: none; max-height: min(88dvh, calc(100dvh - var(--safe-t) - 24px)); margin: 0; padding-top: 14px; padding-bottom: var(--safe-b); border-radius: var(--lx-r) var(--lx-r) 0 0; }
   .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn)::before, .flows-body[data-lux="1"] :is(.ui-pop, .ak-dock-panel)::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); z-index: 4; display: block; width: 36px; height: 4px; margin: 0; border-radius: 2px; background: var(--fill-1); }
   .flows-body[data-lux="1"] .lx-x, .flows-body[data-lux="1"] .ui-pop-x { width: 44px; height: 44px; margin: -12px -12px -12px auto; }
+  .flows-body[data-lux="1"] :is(.lx-x, .ui-pop-x)::after { inset: 0; }
   .flows-body[data-lux="1"] :is(dialog, .ak-dock) { --dg-x: 16px; --dg-t: 10px; }
   .flows-body[data-lux="1"] .ak-dock-panel { inset: auto 0 0; width: 100%; max-height: min(88dvh, calc(100dvh - var(--safe-t) - 24px)); padding: 14px 0 var(--safe-b); border-radius: var(--lx-r) var(--lx-r) 0 0; }
   .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x) { width: 44px; height: 44px; margin: -12px -12px -12px auto; }
