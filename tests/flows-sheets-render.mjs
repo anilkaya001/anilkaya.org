@@ -77,7 +77,7 @@ const at = async ({ page: slug, size, html }, css) => {
 };
 
 for (const job of jobs) {
-  const said = `${job.page} on the ${job.size.id}`, still = (g) => g.same && g.moved < g.boxes * 0.02;
+  const said = `${job.page} on the ${job.size.id}`, still = (g) => g.same && g.moved < g.boxes * 0.02 && g.count === 0;
   let got = null;
   for (let i = 0; i < 4 && !(got && still(got)); i++) got = await at(job, files.get(`${B.SHEETS_DIR}/${job.page}.css`));
   ok(got.sheets === B.sheetsOf(job.html).length, `${said}: every source sheet was set aside (${got.sheets})`);

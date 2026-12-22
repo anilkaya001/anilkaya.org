@@ -452,6 +452,39 @@ const knobAt = async (mutate = {}) => {
 ok(await knobAt(), "THE TAB KNOB follows the view: Surface chosen and then folded into the wide pair leaves the knob on Price, the tab now shown");
 ok(!(await knobAt({ [TICKER_JS]: [["      if (want >= 0 && typeof SURF.tabs.pick === \"function\" && SURF.tabs.index() !== want) SURF.tabs.pick(want);\n", ""]] })), "and a build that leaves the knob on the hidden tab fails it");
 
+const LIVE_JS = "/assets/js/flows-ticker-live.js", LUX_NAME_CSS = "/assets/css/flows-lux-name.css";
+const openMarket = async (mutate = {}) => {
+  const html = FLOWS_PAGES.designShell(String(FLOWS_PAGES.tickerPage({ username: "u", bars: true, scenes: true, research: true, design: true })), true), bad = [];
+  const spot = "BARS.api = window.FlowsUI.bars.mount(host, {", shown = { ...mutate, [TICKER_JS]: [[spot, "window.__glance = () => GLANCE.mount; " + spot]] };
+  for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 640]]) {
+    const w = await world({ html, mutate: shown, viewport: { width, height }, touch: width < 600 });
+    try {
+      await drawn(w.page);
+      await w.page.evaluate(async () => {
+        const U = window.FlowsUI;
+        window.FlowsUI = Object.freeze({ ...U, freshFrom: null, freshness: Object.freeze({ ...U.freshness, market: () => ({ open: true }) }), rt: Object.freeze({ ...U.rt, on: () => () => {}, fresh: () => ({ state: "live", session: null }), quote: () => ({ price: 151.5, prevClose: 150, tapeTime: new Date().toISOString() }), gex: () => ({ gOi: -12.3e6, at: Date.now(), lagS: 1 }), alerts: () => null, prints: () => null }) });
+        await window.FlowsUI.defer("live");
+        window.FlowsUI.tickerLive.start({ t: "AAPL", LIVE: {}, glance: window.__glance, take: () => {}, quote: () => null });
+      });
+      await w.page.waitForTimeout(500);
+      await settle(w.page);
+      const r = await w.page.evaluate(() => {
+        const box = (e) => { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); return { t: e.textContent, l: b.left, r: b.right, y0: b.top, y1: b.bottom }; };
+        const seen = (e) => !!e && e.getClientRects().length > 0 && Number(getComputedStyle(e).opacity) > 0, panel = document.querySelector(".ft-gchart").getBoundingClientRect();
+        const note = document.querySelector(".ftg-gx"), n = seen(note) ? box(note) : null, all = [...document.querySelectorAll(".ftg-rh, .ftg-railbox svg text, .fb-read > *, .fb-chip, .ftg-xchip")].filter(seen).map(box);
+        return { n, last: seen(document.querySelector(".ftg-live")), words: all.length, hit: n ? all.filter((o) => o.l < n.r && o.r > n.l && o.y0 < n.y1 - 2 && o.y1 > n.y0 + 2).map((o) => o.t) : null, within: !!n && n.l >= panel.left && n.r <= panel.right };
+      });
+      if (!r.n || !/now \u2212\$12\.3M/.test(r.n.t) || r.last || r.hit.length || !r.within || r.words < 5 || w.errors.length) bad.push(width + ": " + JSON.stringify([r, w.errors[0]]));
+    } finally { await w.close(); }
+  }
+  return bad;
+};
+eq(await openMarket(), [], "AN OPEN MARKET WRITES NOTHING OVER THE CHART'S OTHER WORDS: the dealers' gamma of the moment stands by its own column and the last price is left to the header, on a desk, a tablet and two phones");
+for (const [name, mutate] of [
+  ["the last price printed over the headings", { [LIVE_JS]: [["if (a.hidden !== (!lv || within)) a.hidden = !lv || within;", "if (a.hidden !== !lv) a.hidden = !lv;"]] }],
+  ["the gamma of the moment left in the headings' row", { [LUX_NAME_CSS]: [[".is-cdl .ftg-gx { position: absolute; font: var(--lx-f-micro);", ".is-cdl .ftg-gx { font: var(--lx-f-micro);"]] }],
+]) { ok((await openMarket(mutate)).length > 0, `PLANTED WRONG BUILD FAILS: ${name}`); planted++; }
+
 const PLANTS = [
   ["the Price tab left out of the switch", { [TICKER_JS]: [['const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] :', "const views = false ? [] :"]] }],
   ["the month-ahead tab kept beside the chart", { [TICKER_JS]: [['const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [', 'const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }, { key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: "Month ahead" }] : [']] }],
