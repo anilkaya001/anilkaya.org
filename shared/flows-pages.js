@@ -6,6 +6,7 @@ import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
 import { RESET_SAID } from "./flows-ai.js";
 import { clock as trtClock, stamp as trtStamp } from "./flows-time.js";
 import { etDayOf, isSession, shiftDay } from "./flows-quant-time.js";
+import { lastCompletedSession, phaseAt } from "./flows-freshness.js";
 import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from "./flows-page-ledger.js";
 import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_STYLES, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
@@ -43,6 +44,8 @@ const reads = (...paths) => paths.map((path) => "/api/flows/" + path);
 export const FIRST_READS = Object.freeze({
   overview: reads("board?side=long", "board?side=short", "lk?k=market,vol,breadth,strips,strips:series,focus", "board?side=watch", "market", "flowalerts", "events", "scoretrack",
     "universe?cols=t,sec,chg,iv30p,ed,rd", "sector-premium", "news", "pulse", "regime", "focus"),
+  home: reads("board?side=long", "board?side=short", "lk?k=market,vol,breadth,strips,strips:series,focus", "board?side=watch", "market", "flowalerts", "events", "scoretrack",
+    "universe?cols=t,sec,chg,iv30p,ed,rd,tilt", "sector-premium", "news", "pulse", "tide-daily", "macro?part=strip", "focus"),
   long: reads("board?side=long", "ideas"),
   short: reads("board?side=short", "ideas"),
   watch: reads("board?side=watch", "scoretrack"),
@@ -647,16 +650,39 @@ const HOME_LEAD = `
     <p class="hm-meta"><time id="ccMetaDate"></time><span id="hmStale"></span><span id="ccMetaScreened" hidden></span></p>
   </div>`;
 
-const KPI_GLYPHS = {
-  bias: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
-  breadth: '<path d="M12 4 3.5 8.4 12 12.8l8.5-4.4z"/><path d="M3.5 12.4 12 16.8l8.5-4.4"/><path d="M3.5 16.2 12 20.6l8.5-4.4"/>',
-  pc: '<path d="M12 4.5v15M8 19.5h8M5.5 7.5h13"/><path d="M5.5 7.5 3 13.4a2.9 2.9 0 0 0 5 0zM18.5 7.5 16 13.4a2.9 2.9 0 0 0 5 0z"/>',
-};
-
 const homeKpi = (key, id, label) => `
-      <button type="button" class="hm-kpi" id="${id}" data-kpi="${key}" data-empty="pending" aria-haspopup="dialog" aria-controls="fxPop"><span class="hm-kpi-l"><svg class="ui-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${KPI_GLYPHS[key]}</svg><span class="hm-kpi-k">${label}</span></span><b class="hm-kpi-v" data-tone="silent">\u2014</b></button>`;
+      <button type="button" class="hm-kpi" id="${id}" data-kpi="${key}" data-empty="pending" aria-haspopup="dialog" aria-controls="fxPop"><span class="hm-kpi-l"><span class="hm-kpi-k">${label}</span></span><b class="hm-kpi-v" data-tone="silent">\u2014</b></button>`;
 
-function neuronBento(summary) {
+const homeTo = (title, href, said) => (href ? `<a class="hx-to" href="${href}" title="${said}">${title}${glyph("next")}</a>` : `<button type="button" class="hx-to" title="${said}" aria-haspopup="dialog">${title}${glyph("next")}</button>`);
+
+const homeMeta = (id, title) => `<button type="button" class="lx-meta" id="${id}M" data-bare aria-label="About ${title}" aria-haspopup="dialog" aria-controls="fxPop">${glyph("info")}</button>`;
+
+const homePane = (id, title, { page, kind, to = "", said, code = "", near = "", act = "" }) => `
+    <section class="ui-card ui-mod hx is-${kind}" id="${id}" data-page="${page}" aria-labelledby="${id}T">
+      <header class="ui-mod-h"${code ? ` data-code="${code}"` : ""}><h2 class="ui-mod-t" id="${id}T">${homeTo(title, to, said)}</h2>${near}${homeMeta(id, title)}<span class="ui-mod-sp"></span>${act}</header>
+      <div class="hx-b" id="${id}B"></div>
+    </section>`;
+
+const homeTide = `
+    <section class="ui-card ui-mod hx" id="hmHero" data-page="now" data-tide="session" aria-labelledby="hmHeroT">
+      <header class="ui-mod-h" data-code="TIDE"><h2 class="ui-mod-t" id="hmHeroT">${homeTo("Market tide", "/flows/market/#view=tide", "Open the market tide")}</h2>${homeMeta("hmHero", "Market tide")}<span class="hx-read" id="hmHeroR"></span><span class="ui-mod-sp"></span><div class="hx-seg" id="hmTideSeg"></div><span class="hx-when" id="hmTideState"></span></header>
+      <div class="hx-hero-h"><b class="hx-fig" id="hmTideV" data-tone="silent">\u2014</b><div class="hx-f" id="hmTideF"></div></div>
+      <div class="hx-hero-c"><div class="lx-plot hx-scrub" id="hmTide"></div><div class="lx-plot hx-scrub" id="hmTideD"></div></div>
+    </section>`;
+
+const homeBeams = (net) => net ? `
+    <section class="ui-card ui-mod hx" id="hmNet" data-page="flow" aria-labelledby="hmNetT">
+      <header class="ui-mod-h" data-code="NET"><h2 class="ui-mod-t" id="hmNetT">${homeTo("Flow network", "/flows/market/#view=network", "Open the flow network")}</h2><span class="ui-mod-sp"></span></header>
+      <div class="fn-host" id="hmNetHost"></div>
+      <i hidden data-defer="home-net" data-src="${v("/assets/js/flows-net.js")}"></i>
+      <i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>
+    </section>` : "";
+
+const HOME_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const daysInWords = (text, year) => String(text).replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, (iso, y, m, d) => (HOME_MONTHS[m - 1] ? HOME_MONTHS[m - 1] + " " + Number(d) + (y === year ? "" : ", " + y) : iso));
+const homeWord = (now) => { const p = phaseAt(now); return p && (p.phase === "rth" || lastCompletedSession(now) === p.day) ? "Today" : "Last session"; };
+
+function neuronBento(summary, year) {
   const has = Boolean(summary && typeof summary.text === "string" && summary.text.trim());
   const orb = `<span class="hm-verdict-g nn-orb nn-mirror is-44" aria-hidden="true"><i></i><i></i><i></i>${glyph("neuron")}</span>`;
   if (!has) {
@@ -672,12 +698,12 @@ function neuronBento(summary) {
       </div>
     </section>`;
   }
-  const text = String(summary.text).trim();
+  const text = daysInWords(String(summary.text).trim(), year);
   const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(text);
   const headline = cut ? cut[1] : text;
   const rest = cut ? text.slice(cut[1].length).trim() : "";
   const at = typeof summary.generatedAt === "string" && summary.generatedAt ? summary.generatedAt : null;
-  const when = at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(trtStamp(at) || "")}</time>` : "";
+  const when = at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(daysInWords(trtStamp(at) || "", year))}</time>` : "";
   const night = nightShown(summary) ? nightParts(summary, { headline, rest, src: neuronProvenance(summary), at }) : null;
   const llm = night ? night.llm : summary.llm;
   const said = night ? night.more : rest;
@@ -697,49 +723,24 @@ function neuronBento(summary) {
     </section>`;
 }
 
-function homeBento({ username, summary, net }) {
-  return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
-${shell("Session", "overview", username, `
+function homeBento({ username, summary, net, now }) {
+  const word = homeWord(now);
+  return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", ["/assets/css/flows-nn.css"], "home")}
+${shell(word, "overview", username, `
   <div class="hm" id="hm" data-bento>
   <p class="visually-hidden" id="flowsStatus" role="status">Loading the latest session\u2026</p>
   <p class="visually-hidden" id="flowsStale" role="status" hidden></p>
+  <nav class="hx-strip" id="hmStrip" aria-label="Markets"></nav>
   <div class="hm-pager" id="hmPager" role="group" aria-label="Home pages" hidden>${HOME_PAGES.map(([k, t], i) => `<button type="button" data-page="${k}"${i === 0 ? ' aria-current="true"' : ""}>${t}</button>`).join("")}</div>
-  <div class="hm-stage" id="hmStage" data-page="now" data-bento${net ? " data-net" : ""}>
-    <section class="ui-card hm-hero" id="hmHero" data-page="now" data-tide="session" aria-labelledby="hmHeroT">
-      <header class="ui-mod-h hm-tide-h"><h2 class="ui-mod-t hm-hero-t" id="hmHeroT">Market tide</h2><span class="ui-mod-sp"></span><div class="hm-seg" id="hmTideSeg"></div><span id="hmTideState"></span></header>
-      <div class="hm-hero-in">
-        <div class="hm-hero-id">
-          <div class="hm-hero-v" id="hmTideV" data-tone="silent">\u2014</div>
-          <div class="hm-hero-sub"><div class="hm-hero-cap" id="hmTideCap"></div><p class="hm-cw" id="hmTideCw" hidden></p></div>
-          <div class="hm-hero-legs" id="hmTideLegs"></div>
-        </div>
-        <div class="hm-hero-chart" id="hmTide"></div>
-        <div class="hm-hero-chart hm-tide-d" id="hmTideD" hidden></div>
-      </div>
-    </section>
+  <div class="hm-stage" id="hmStage" data-page="now" data-bento${net ? " data-net" : ""}>${homeTide}
     <div class="hm-kpis" id="hmKpis" data-page="now" role="group" aria-label="Session readings">${homeKpi("bias", "hmKpiBias", "Flow bias")}${homeKpi("breadth", "hmKpiBreadth", "Breadth")}${homeKpi("pc", "hmKpiPc", "Put/Call")}
     </div>
-${neuronBento(summary)}
-    <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i>
-${homeModule("hmNews", "Headlines", "ccNews", { page: "now", sub: `<span class="hm-count" id="ccNewsSub"></span>` })}
-${homeNetModule(net)}
-${homeModule("hmBull", "Bullish", "ccBull", { page: "names", big: true, sub: `<a class="hm-count cc-bull" href="/flows/long/" id="ccBullSub" hidden></a>` })}
-${homeModule("hmBear", "Bearish", "ccBear", { page: "names", big: true, sub: `<a class="hm-count cc-bear" href="/flows/short/" id="ccBearSub" hidden></a>` })}
-${homeModule("hmLeaders", "Leaders", "ccLeaders", { page: "glance", big: true, sub: `<span class="hm-when" id="ccLeadersWhen"></span>`, seg: `<div class="hm-seg" id="ccLeadSeg"></div>` })}
-${homeModule("hmLean", "Sectors", "ccLean", { page: "flow", big: true, nofit: true, sub: `<span class="hm-count" id="ccLeanSub"></span>`, seg: `<div class="hm-seg" id="ccLeanSeg"></div>` })}
-${homeModule("hmMetals", "Metals", "ccMetals", { page: "glance", sub: `<span class="hm-when" id="ccMetalsWhen"></span>` })}
-${homeModule("hmVol", "Volatility", "ccVol", { page: "glance" })}
-${homeModule("hmChg", "What changed", "ccChg", { page: "glance", sub: `<span class="hm-count" id="ccChgSub"></span>`,
-    body: `<div class="hm-body" id="ccChg"><div id="ccChgStats"></div><div class="hm-spine" id="spinePlot" data-more></div><div id="ccChgNote" data-more></div><div id="ccChgList" data-more></div></div>` })}
-${homeModule("hmEvents", "Reporting", "ccEvents", { page: "glance", big: true, sub: `<a class="hm-count" href="/flows/events/" id="ccEventsSub"></a>` })}
-${homeModule("hmWatch", "Nearly in", "ccWatch", { page: "glance", big: true, sub: `<a class="hm-count" href="/flows/watch/" id="ccWatchSub"></a>` })}
+${neuronBento(summary, etDayOf(now).slice(0, 4))}
+    <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i>${homePane("hmNews", "Headlines", { page: "now", kind: "l", said: "Open every headline" })}${homeBeams(net)}${homePane("hmBull", "Bullish", { page: "names", kind: "t", code: "BULL", to: "/flows/long/", said: "Open the bullish board" })}${homePane("hmBear", "Bearish", { page: "names", kind: "t", code: "BEAR", to: "/flows/short/", said: "Open the bearish board" })}${homePane("hmLeaders", "Leaders", { page: "names", kind: "t", said: "Open every leader" })}${homePane("hmLean", "Sectors", { page: "flow", kind: "p", code: "SECT", to: "/flows/market/#view=sectors", said: "Open the sector tides", act: '<div class="hx-seg" id="hmLeanS"></div>' })}${homePane("hmMetals", "Metals", { page: "glance", kind: "l", code: "ROT", to: "/flows/rotation/", said: "Open the rotation of the metal funds" })}${homePane("hmVol", "Volatility", { page: "glance", kind: "p", code: "VOL", to: "/flows/market/#view=voldesk", said: "Open the volatility desk" })}${homePane("hmChg", "What changed", { page: "glance", kind: "p", said: "Open every name that changed side" })}${homePane("hmEvents", "Reporting", { page: "glance", kind: "t", code: "EARN", to: "/flows/events/", said: "Open the calendar of reports" })}${homePane("hmWatch", "Nearly in", { page: "glance", kind: "l", code: "WATCH", to: "/flows/watch/", said: "Open the watch board" })}
   </div>
   </div>
-
-  <i hidden data-defer="home-below" data-src="${v("/assets/js/flows-overview-below.js")}"></i>
-  <i hidden data-defer="home-tide" data-src="${v("/assets/js/flows-overview-tide.js")}"></i>
-`, { chrome: false, bar: HOME_LEAD })}
-${UI_CHART_SCRIPTS}
+`, { chrome: false, bar: HOME_LEAD.replace(">Session<", `>${word}<`) })}
+${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
 <script src="${v("/assets/js/flows-overview.js")}" defer></script>
@@ -747,8 +748,8 @@ ${UI_CHART_SCRIPTS}
 </html>`;
 }
 
-export function overviewPage({ username = "", summary = null, net = false, design = false } = {}) {
-  if (design === true) return homeBento({ username, summary, net });
+export function overviewPage({ username = "", summary = null, net = false, design = false, now = Date.now() } = {}) {
+  if (design === true) return homeBento({ username, summary, net, now });
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
 ${shell("Session", "overview", username, `
   <div class="hm" id="hm">
@@ -2063,8 +2064,6 @@ const LUX_SHEETS = Object.freeze({
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
-const LUX_NET = `<i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>\n      `;
-const NET_MAP = `<i hidden data-defer="home-netmap"`;
 const FLOOR_MAP = `<i hidden data-defer="floor"`;
 const LUX_FLOOR = `<i hidden data-defer="floor" data-src="${v("/assets/js/flows-lux-floor.js")}"></i>\n  `;
 const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>`;
@@ -2072,7 +2071,6 @@ const LUX_MARKET = `\n<script src="${v("/assets/js/flows-lux-market.js")}" defer
 const LUX_BOARD = `\n<script src="${v("/assets/js/flows-lux-board.js")}" defer></script>`;
 const LUX_MACRO = `\n<script src="${v("/assets/js/flows-lux-macro.js")}" defer></script>`;
 const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, market: LUX_MARKET, macro: LUX_MACRO, long: LUX_BOARD, short: LUX_BOARD, watch: LUX_BOARD });
-const LUX_READS = "universe?cols=t,sec,chg,iv30p,ed,rd";
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
@@ -2103,10 +2101,8 @@ export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
   const marked = html.replace("</head>", () => (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
-    .replace(NET_MAP, () => LUX_NET + NET_MAP)
     .replace(FLOOR_MAP, () => LUX_FLOOR + FLOOR_MAP)
-    .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"')
-    .replace(LUX_READS + " ", () => LUX_READS + (designPageOf(html) === "overview" ? ",tilt " : " "));
+    .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"');
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
   const open = designOpen(html), door = open || html.includes('class="fx-door"');
   const lit = marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (open ? "\n" + doorCanvas : "")).replace("</body>", () => (open ? DOOR_FOOT + "\n" : "") + DESIGN_BOOT);
