@@ -1966,7 +1966,7 @@ const CARD = {
       await Promise.all(bg);
     };
     const board = (scope = "board") => f.db.prepare("SELECT text, llm, model, fingerprint, guard, generated_at FROM flows_ai_summary WHERE scope = ?").get(scope);
-    await fire("2026-10-02T14:45:00.000Z");
+    await fire("2026-10-02T14:45:30.000Z");
     const b1 = board();
     ok(b1 && b1.llm === 1 && b1.text === ai.text, "THE BOARD SUMMARY: a vetted model summary is written for the session");
     ai.text = "44 names lean bullish today and 87 names will rally tomorrow.";
@@ -2013,7 +2013,7 @@ const CARD = {
       await Promise.all(bg);
     };
     const board = () => f.db.prepare("SELECT text, llm, model, guard FROM flows_ai_summary WHERE scope = 'board'").get();
-    await fire("2026-10-02T14:45:00.000Z");
+    await fire("2026-10-02T14:45:30.000Z");
     same(ai.models, [MODEL],
       "THE SCHEDULED BOARD SUMMARY ASKS THE PRIMARY ONLY: with a fallback configured and the primary out of capacity, no second model is asked");
     const b1 = board();
@@ -2053,7 +2053,7 @@ const CARD = {
     };
     const board = () => f.db.prepare("SELECT text, llm, model, guard, generated_at FROM flows_ai_summary WHERE scope = 'board'").get();
     const guard = finish === "length" ? "unreachable:length" : "unreachable:empty";
-    await fire("2026-10-02T14:45:00.000Z");
+    await fire("2026-10-02T14:45:30.000Z");
     same(ai.models, [MODEL],
       "A PRIMARY THAT ANSWERS WITH NO TEXT (finish " + finish + ") IS NOT FAILED OVER EITHER: with a fallback configured, the models asked are the primary alone");
     const b1 = board();
@@ -2113,7 +2113,7 @@ const CARD = {
       };
       const board = () => f.db.prepare("SELECT text, llm, model, guard, generated_at FROM flows_ai_summary WHERE scope = 'board'").get();
       const tag = (live ? "overlay on" : "no overlay") + ", finish " + finish;
-      await fire("2026-10-02T14:45:00.000Z");
+      await fire("2026-10-02T14:45:30.000Z");
       same(ai.models, [MODEL], "a billed no-text reply on the board asks the primary alone (" + tag + ")");
       const b1 = board();
       ok(b1 && b1.llm === 0 && b1.guard === (finish === "length" ? "unreachable:length" : "unreachable:empty"),

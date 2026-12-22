@@ -434,19 +434,27 @@
   addEventListener("scroll", lift, { passive: true });
   lift();
 
+  const ACROSS = ".ui-chart, .hm-stage, .hx-scrub, .bx-scrub, .bd-field, .sc-h, .sg-scene, .fb-canvas, .fl-plot, .fn-stage, .ftg-svg, .ftsf-cv, .vm-svg, .vw-plot, .bk-plot";
+  let touch = {};
+  const hold = (e) => {
+    const [a, b] = e.touches, x = Math.abs(a.clientX - touch.x), y = Math.abs(a.clientY - touch.y);
+    if (touch.way === "pan-y" && x + y > 7) touch.way = !b && x > y && "none";
+    if (touch.way === "none" && e.cancelable) e.preventDefault();
+  };
+  const holdTouch = (el) => el.addEventListener("touchmove", hold, { passive: false });
   const SHEET = matchMedia("(max-width: 767.98px)");
   let pull = null;
-  const sheetOf = (e) => {
-    const t = e.target instanceof Element ? e.target.closest("dialog[open]:not(.ui-pal, .mn), .ui-pop:popover-open, .has-side-open > .fx-side") : null;
-    if (!t || !SHEET.matches || e.pointerType === "mouse") return null;
-    return e.clientY - t.getBoundingClientRect().top < 56 && !e.target.closest("button, a, input, select, textarea") ? t : null;
-  };
   addEventListener("pointerdown", (e) => {
-    const el = sheetOf(e);
-    if (!el) return;
-    pull = { el, y: e.clientY, at: e.timeStamp, d: 0, id: e.pointerId };
-    el.style.touchAction = "none";
-  });
+    if (!/touch|pen/.test(e.pointerType)) return;
+    const on = e.target;
+    let el = on, way = on.matches("input") ? "" : "auto";
+    while (el && way === "auto") { const c = getComputedStyle(el); way = c.touchAction; el = !/auto|scroll/.test(c.overflow) && el.parentElement; }
+    touch = { x: e.clientX, y: e.clientY, way: way.split(" ")[0] };
+    if (touch.way !== "none") return;
+    holdTouch(on);
+    el = SHEET.matches && !on.closest("button, a, input, select, textarea") && on.closest("dialog:not(.ui-pal, .mn), .ui-pop, .ak-dock-panel, .orc-sheet, .fx-side");
+    if (el && touch.y - el.getBoundingClientRect().top < 56) pull = { el, y: touch.y, at: e.timeStamp, d: 0, id: e.pointerId };
+  }, true);
   addEventListener("pointermove", (e) => {
     if (!pull || e.pointerId !== pull.id) return;
     pull.d = Math.max(0, e.clientY - pull.y);
@@ -455,11 +463,11 @@
   }, { passive: true });
   const drop = (e) => {
     if (!pull || e.pointerId !== pull.id) return;
-    const { el, d, at } = pull, fast = d / Math.max(1, e.timeStamp - at) > 0.6;
+    const { el, d, at } = pull, shut = e.type === "pointerup" && (d > 96 || (d > 24 && d / Math.max(1, e.timeStamp - at) > 0.6));
     pull = null;
-    el.style.transition = el.style.touchAction = "";
-    el.style.translate = "";
-    if (e.type === "pointerup" && (d > 96 || (d > 24 && fast))) { if (el.matches("dialog")) el.close(); else if (el.matches(".fx-side")) UI.shell.closeSidebar(); else el.hidePopover(); }
+    el.style.transition = "";
+    setTimeout(() => { el.style.translate = ""; }, shut && !el.close && !el.popover ? 400 : 0);
+    if (shut) { const x = el.querySelector(".ak-dock-close, .orc-close"); if (x) x.click(); else if (el.close) el.close(); else if (el.popover) el.hidePopover(); else UI.shell.closeSidebar(); }
   };
   addEventListener("pointerup", drop);
   addEventListener("pointercancel", drop);
@@ -486,10 +494,10 @@
   addEventListener("resize", () => { for (const list of document.querySelectorAll("[data-lx]")) centre(list); });
 
   let lampAt = 0;
-  const lampSoon = () => { clearTimeout(lampAt); lampAt = setTimeout(lampOn, 120); };
+  const lampSoon = () => { clearTimeout(lampAt); lampAt = setTimeout(() => { lampOn(); document.querySelectorAll(ACROSS).forEach(holdTouch); }, 120); };
   addEventListener("resize", lampSoon);
   addEventListener("load", lampSoon);
-  if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
+  if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.body, { childList: true, subtree: true });
 
   const lux = Object.freeze({ stage, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, sheet, canvasIn, light, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));

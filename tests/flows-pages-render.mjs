@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const WIDTHS = [320, 390, 1440];
 const SPECS = ROUTES;
-ok(SPECS.length >= 23 && new Set(SPECS.map((s) => s.id)).size === SPECS.length, `every page of the route table is in the list once (${SPECS.length})`);
+ok(SPECS.length >= 24 && new Set(SPECS.map((s) => s.id)).size === SPECS.length, `every page of the route table is in the list once (${SPECS.length})`);
 
 const RULES = {
   contrast: ["color-contrast"],
@@ -49,9 +49,10 @@ const measure = () => {
     const own = e.getBoundingClientRect();
     if (own.width >= 44 && own.height >= 44) return own;
     let r = own;
-    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) { e.scrollIntoView({ block: "center", inline: "center" }); r = e.getBoundingClientRect(); }
-    const x = r.left + r.width / 2, y = r.top + r.height / 2, mine = (i, j) => { const at = document.elementFromPoint(i, j); return Boolean(at && (e.contains(at) || at.contains(e) && at.closest("label"))); };
-    if (!mine(x, y)) return own;
+    const mine = (i, j) => { const at = document.elementFromPoint(i, j); return Boolean(at && (e.contains(at) || at.contains(e) && at.closest("label"))); }, open = () => mine(r.left + r.width / 2, r.top + r.height / 2);
+    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth || !open()) { e.scrollIntoView({ block: "center", inline: "center" }); r = e.getBoundingClientRect(); }
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (!open()) return own;
     const far = (dx, dy) => { let k = 0; while (k < 22 && mine(x + dx * (k + 1), y + dy * (k + 1))) k++; return k; };
     return { width: Math.max(own.width, far(-1, 0) + far(1, 0) + 1), height: Math.max(own.height, far(0, -1) + far(0, 1) + 1) };
   };

@@ -510,7 +510,7 @@ async function pageBlock(browser, js, P, same) {
     await check("the field");
     await press(page, "mvView", 1);
     await check("two scales");
-    await press(page, "mvView", 2);
+    await press(page, "mvView", 3);
     await check("sectors");
     await press(page, "mvView", 0);
     for (const [name, act] of [["up", () => press(page, "mvDir", 1)], ["down", () => press(page, "mvDir", 2)], ["report near", async () => { await press(page, "mvDir", 0); await press(page, "mvEarn", 1); }], ["a sector", async () => { await press(page, "mvEarn", 0); await page.selectOption("#mvSector", "Technology"); await settle(page); }]]) { await act(); await check(name); }
@@ -968,7 +968,7 @@ async function sectorsBlock(browser, js, P, same) {
   const want = leafSectors(DEC);
   for (const [w, h, extra] of VIEWPORTS) {
     const phone = w < 900, tag = w + "x" + h, { ctx, page, errors } = await mount(browser, w, h, { context: extra, js });
-    await press(page, "mvView", 2);
+    await press(page, "mvView", 3);
     same(await params(page), { view: "sectors" }, tag + ": the picture is kept in the address");
     const rows = await secRead(page, "#mvSec");
     same(rows.map(secKey), want.slice(0, rows.length).map(secExpect), tag + ": each row is the leaf's name, count, median and share beyond two");
@@ -1009,7 +1009,7 @@ async function sectorsBlock(browser, js, P, same) {
   {
     const { ctx, page } = await mount(browser, 1440, 820, { js, body: FX.universe(SEC_LIST), now: NOW });
     await strips(page, SEC_STRIPS, "2026-10-19");
-    await press(page, "mvView", 2);
+    await press(page, "mvView", 3);
     const rows = await secRead(page, "#mvSec");
     same(rows.map(secKey), [["Tie A", "Tie A", "1 name", "+1.0", "0 \u00b7 0%", false], ["Tie B", "Tie B", "1 name", "+1.0", "0 \u00b7 0%", false], ["Line", "Line", "6 names", "+0.2", "2 \u00b7 33%", false], ["Flat", "Flat", "1 name", "0.0", "0 \u00b7 0%", false], ["Ghost", "Ghost", M.WHY_NO_IV, DASH, DASH, true], ["Soon", "Soon", M.WHY_ALL_EVENT, DASH, DASH, false]], "hand worked: ties by name, 0 and 0.4 give 0.2, two of six beyond 2 are 33%, -0.04 is a flat 0.0, the dashes with their reasons, SPY left out");
     const line = (await page.evaluate(() => window.__strip)).filter((q) => q[0] === "Line").pop();
@@ -1329,7 +1329,7 @@ const MUTANTS = [
   ["hash", "a filter change drops the other parameters", "const q = new URLSearchParams(location.hash.slice(1));\n    for (const k in o)", "const q = new URLSearchParams();\n    for (const k in o)"],
 ];
 const SCENE_MUTANTS = [
-  ["risers drawn red", 'const toneOf = (z) => (z > 0 ? "up" : z < 0 ? "down" : "flat");', 'const toneOf = (z) => (z > 0 ? "down" : z < 0 ? "up" : "flat");'],
+  ["risers drawn red", 'q.z > 0 ? "up" : q.z < 0 ? "down" : "flat");', 'q.z > 0 ? "down" : q.z < 0 ? "up" : "flat");'],
   ["a filtered name still lit", "(l.q.lit === false ? 0.13 : 1)", "1"],
   ["the corner figures swapped", 'put(0, "start", e.two.down, "down", "fell");', 'put(0, "start", e.two.up, "down", "fell");'],
   ["each corner beside both tails", '"options priced " + F.int(e.two.want / 2)', '"options priced " + F.int(e.two.want)'],
