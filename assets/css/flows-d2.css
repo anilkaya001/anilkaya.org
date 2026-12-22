@@ -193,7 +193,6 @@
 }
 .flows-body[data-design="2"] :is(.pl-ph, .sf-ph, .ffx-ph, .ffx-ib-ph, .st-ch, .mv-bh, .pos-pane, .fl-mh) h2, .flows-body[data-design="2"] :is(.pl-ph, .sf-ph, .ffx-ph, .ffx-ib-ph, .st-ch, .mv-bh, .pos-pane, .fl-mh) h3 { font: var(--d2-h2); letter-spacing: 0; }
 .flows-body[data-design="2"] :is(.mc-mod, .pos-mod) .ui-mod-t { font: var(--d2-h2); letter-spacing: 0; }
-.flows-body[data-design="2"] .mc-hero:not(:has(> .mc-cell:not([hidden]))) { display: none; }
 
 .flows-body[data-design="2"] .ui-seg, .flows-body[data-design="2"] .pl-seg, .flows-body[data-design="2"] .mv-seg, .flows-body[data-design="2"] .rt-seg, .flows-body[data-design="2"] .sf-seg, .flows-body[data-design="2"] .mc-seg, .flows-body[data-design="2"] .ffx-seg, .flows-body[data-design="2"] .ffx-ib-filters, .flows-body[data-design="2"] .fl-rank, .flows-body[data-design="2"] .fl-greek-tools, .flows-body[data-design="2"] .nm-seg, .flows-body[data-design="2"] .rl-seg, .flows-body[data-design="2"] .f2-tabs { padding: 2px; border-radius: 8px; background: var(--fill-3); box-shadow: none; }
 .flows-body[data-design="2"] .ui-seg-knob { border-radius: 6px; }
@@ -670,25 +669,6 @@
   .flows-body[data-design="2"] .st-mt[data-what="engines"] th, .flows-body[data-design="2"] .st-mt[data-what="engines"] td { max-width: none; padding: 0; border: 0; }
   .flows-body[data-design="2"] .st-mt[data-what="engines"] td:last-child { grid-column: 1 / -1; text-align: left; }
   .flows-body[data-design="2"] .st-mt[data-what="engines"] .st-t { color: var(--label-2); font: var(--t-caption); }
-}
-
-.flows-body[data-design="2"] .mc-hero { gap: 0; height: auto; padding: 0 4px; border-radius: var(--r-md); background: var(--d2-pane); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); box-shadow: var(--d2-edge); }
-.flows-body[data-design="2"] .mc[data-fit="XS"] .mc-hero { height: auto; gap: 0; }
-.flows-body[data-design="2"] .mc-cell { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto; grid-template-areas: "k k" "v c" "s s"; align-items: baseline; gap: 0 8px; padding: 6px 10px; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
-.flows-body[data-design="2"] .mc-ck { grid-area: k; color: var(--label-3); font: var(--t-caption); }
-.flows-body[data-design="2"] .mc-cv { grid-area: v; font: 600 15px / 1.25 var(--font-text); }
-.flows-body[data-design="2"] .mc-cc { grid-area: c; min-width: 0; min-height: 0; overflow: hidden; font: 500 11px / 1.2 var(--font-text); text-overflow: ellipsis; }
-.flows-body[data-design="2"] .mc-cs { grid-area: s; font: 400 10.5px / 1.25 var(--font-text); }
-.flows-body[data-design="2"] .mc[data-fit="XS"] .mc-cell { grid-template-areas: "k k" "v v" "c c" "s s"; grid-template-rows: auto auto auto auto; padding: 5px 8px; }
-.flows-body[data-design="2"] .mc[data-fit="XS"] .mc-cv { font-size: 15px; }
-.flows-body[data-design="2"] .mc-sub { gap: 2px; width: fit-content; max-width: 100%; padding: 2px; border-radius: 8px; background: var(--fill-3); }
-.flows-body[data-design="2"] .mc-sub button { min-height: 24px; padding: 0 9px; border-radius: 6px; background: none; font: 500 12px / 1.2 var(--font-text); }
-.flows-body[data-design="2"] .mc[data-fit="XS"] .mc-sub { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: auto; padding: 3px; border-radius: var(--r-sm); }
-.flows-body[data-design="2"] .mc[data-fit="XS"] .mc-sub:has(> :last-child:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.flows-body[data-design="2"] .mc[data-fit="XS"] .mc-sub:has(> :last-child:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.flows-body[data-design="2"] .mc[data-fit="XS"] .mc-sub button { min-height: 32px; padding: 0 4px; border-radius: 8px; font: 500 12.5px / 1 var(--font-text); text-align: center; }
-@media (pointer: coarse) {
-  .flows-body[data-design="2"] .mc-sub button, .flows-body[data-design="2"] .mc[data-fit="XS"] .mc-sub button { min-height: 44px; }
 }
 
 .flows-body[data-design="2"] .fl-tk, .flows-body[data-design="2"] .fl-act { gap: 6px; }
