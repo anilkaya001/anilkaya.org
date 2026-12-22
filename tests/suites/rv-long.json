@@ -1,0 +1,1 @@
+{"name": "rv-long", "class": "C", "group": "shard", "timing": false, "medianS": 120, "timeoutS": 1300, "shard": 1, "command": "node rv-c.mjs --part=long", "files": ["rv-c.mjs"], "covers": []}

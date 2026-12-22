@@ -1,0 +1,1 @@
+{"name": "rv-targets", "class": "C", "group": "shard", "timing": false, "medianS": 120, "timeoutS": 1300, "shard": 1, "command": "node rv-c.mjs --part=targets", "files": ["rv-c.mjs"], "covers": []}

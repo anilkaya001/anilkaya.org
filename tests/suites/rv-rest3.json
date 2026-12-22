@@ -1,0 +1,1 @@
+{"name": "rv-rest3", "class": "C", "group": "shard", "timing": false, "medianS": 170, "timeoutS": 900, "shard": 1, "command": "node rv-c3.mjs rest", "files": ["rv-c3.mjs"], "covers": []}

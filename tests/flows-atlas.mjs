@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { createRouter } from "../server/router.js";
+import { flowsPageRows, FLOWS_PAGE_SLUGS } from "../server/routes/flows-pages.js";
+import { FLOWS_NAV } from "../shared/flows-pages.js";
+import * as ATLAS from "../shared/flows-atlas.js";
+import { loadMutated } from "./truth/mutants.mjs";
+
+let checks = 0, planted = 0;
+const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
+const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
+
+const FILE = "shared/flows-atlas.js", COLUMNS = 8;
+const GATES = { owner: "/flows/status/", hasMacro: "/flows/macro/", hasFlowLab: "/flows/flowlab/", hasMoves: "/flows/moves/", hasRotation: "/flows/rotation/", hasLedger: "/flows/ledger/", hasPositioning: "/flows/positioning/", hasWaterfall: "/flows/waterfall/", hasScreen: "/flows/screen/", hasField: "/flows/field/" };
+const KEYS = Object.keys(GATES), OPEN = Object.fromEntries(KEYS.map((k) => [k, true]));
+const table = createRouter(flowsPageRows({ currentFlowsUser: async () => null, readFlowsSummary: async () => null, isOwner: () => false }));
+const links = (html) => [...html.matchAll(/<a class="am-t" href="([^"]+)"/g)].map((m) => m[1]);
+const words = (s) => s.trim().split(/\s+/).length;
+
+function problems(M) {
+  const bad = [], say = (cond, msg) => { if (!cond) bad.push(msg); };
+  const html = M.atlasBody(OPEN), all = links(html), want = FLOWS_PAGE_SLUGS.filter((s) => s !== "atlas").map((s) => "/flows/" + (s ? s + "/" : ""));
+  say(JSON.stringify([...all].sort()) === JSON.stringify([...want].sort()), "the map holds every page of the site once and no other: " + want.filter((h) => !all.includes(h)).concat(all.filter((h) => !want.includes(h))).join(", "));
+  say(all.every((h) => { const row = table.find(h); return row && row.methods.includes("GET"); }), "every tool on the map has a route");
+  say(FLOWS_NAV.flatMap((g) => g.items).every((it) => all.includes(it.href)), "every page the sidebar links is on the map");
+  for (let bits = 0; bits < 1 << KEYS.length; bits++) {
+    const access = Object.fromEntries(KEYS.map((k, i) => [k, Boolean(bits & (1 << i))])), shut = KEYS.filter((k) => !access[k]).map((k) => GATES[k]), page = M.atlasBody(access), got = links(page);
+    if (got.some((h) => shut.includes(h)) || got.length !== want.length - shut.length) { bad.push("a closed tool is on the map, or an open one is not: " + shut.join(", ")); break; }
+    if (!page.includes(">" + got.length + " tools, by the question each one answers<")) { bad.push("the count does not say " + got.length + " tools"); break; }
+    let at = 0;
+    for (const g of M.atlasGroups(access)) {
+      if (g.span < g.tools.length || at + g.span > COLUMNS) { bad.push("a question's tools do not fit its columns: " + g.ask + " with " + shut.join(", ") + " closed"); break; }
+      at = (at + g.span) % COLUMNS;
+    }
+    if (at) { bad.push("a row ends in a hole of " + (COLUMNS - at) + " columns with " + shut.join(", ") + " closed"); break; }
+  }
+  for (const access of [undefined, {}, { hasMoves: "yes", owner: 1 }]) say(links(M.atlasBody(access)).every((h) => !Object.values(GATES).includes(h)), "only a gate that is exactly open shows its tool");
+  const art = [...html.matchAll(/<svg viewBox="0 0 (\d+) 90"[^>]*aria-hidden="true"[^>]*>(.*?)<\/svg>/g)];
+  say(art.length === all.length && new Set(art.map((a) => a[2])).size === art.length, "every tool has a drawing of its own, hidden from assistive technology");
+  say(art.every((a) => /<path /.test(a[2]) && !/NaN|undefined|Infinity|<text/.test(a[2]) && [...a[2].matchAll(/-?\d+(?:\.\d+)?/g)].every((n) => Math.abs(Number(n[0])) <= Number(a[1]) + 40)), "a drawing is lines inside its own frame, with no words and no broken coordinate");
+  const said = [...html.matchAll(/<b>([^<]+)<\/b><span>([^<]+)<\/span>/g)];
+  say(said.length === all.length && said.every((m) => words(m[1]) <= 3 && words(m[2]) <= 14 && !/\d/.test(m[2])), "each tool has its name and one line that claims no figure");
+  say((html.match(/<h1/g) || []).length === 1 && (html.match(/<h2/g) || []).length === M.atlasGroups(OPEN).length && M.atlasGroups(OPEN).every((g) => g.ask.endsWith("?")), "one title, and each group is a question");
+  return bad;
+}
+
+eq(problems(ATLAS), [], "the map holds its tools, its gates, its rows and its drawings");
+
+const PLANTS = [
+  ["a closed tool is shown", [["access[t[4]] === true", "access[t[4]] !== null"]]],
+  ["a gate that is merely truthy opens", [["access[t[4]] === true", "Boolean(access[t[4]])"]]],
+  ["a row ends in a hole", [["(g === wide ? left : 0)", "0"]]],
+  ["a question spills over its row", [["if (used + g.tools.length > COLUMNS)", "if (used + g.tools.length > COLUMNS + 2)"]]],
+  ["the count is of the questions", [["count = groups.reduce((n, g) => n + g.tools.length, 0)", "count = groups.length"]]],
+  ["a tool leads nowhere", [['"/flows/moves/"', '"/flows/move/"']]],
+  ["a page is missing", [['    ["Rotation", "/flows/rotation/", "Which funds lead and fade", rotation, "hasRotation"],\n', ""]]],
+  ["two tools share a drawing", [['"What Congress disclosed", political]', '"What Congress disclosed", positioning]']]],
+  ["a coordinate is not a number", [["fixedHalfUp(Math.abs(v), 1).replace(/\\.0$/, \"\")", "String(v * undefined)"]]],
+];
+for (const [name, edits] of PLANTS) { ok(problems(await loadMutated(FILE, edits)).length > 0, "a planted wrong build is caught: " + name); planted++; }
+console.log(`flows-atlas: ${checks} checks over ${1 << KEYS.length} sets of open tools, ${planted} planted wrong builds caught`);

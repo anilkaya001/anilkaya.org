@@ -261,7 +261,7 @@ const recipe = (Q, p, r) => {
   return Q.priceStructure(setup, { family: r.strategy === "cc" ? "covered-call" : "short-put", expiry: r.expiry, legs, basis: "natural" });
 };
 const pct0 = (v) => (v === null || v === undefined ? DASH : (v < 0 ? MINUS : "") + (Math.abs(v) * 100).toFixed(0) + "%");
-const usd = (v) => (v === null || v === undefined ? DASH : (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + Math.abs(Math.round(v)).toLocaleString("en-US"));
+const usd = (v) => (v === null || v === undefined ? DASH : (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US"));
 
 const browser = await chromium.launch();
 try {
@@ -293,7 +293,15 @@ try {
   const factsOf = (pg = page) => pg.$$eval("#fxPop dt", (dts) =>
     Object.fromEntries(dts.map((dt) => [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()])));
   const rowInfo = async (sel, pg = page) => {
-    const text = await openInfo(pg.locator(sel + " .ui-info").first(), pg);
+    const phone = await pg.evaluate(() => innerWidth < 900), row = pg.locator(sel).first(), own = row.locator(":scope > .ui-info");
+    const who = await row.evaluate((r) => r.dataset.t + " " + r.querySelector(".dk-k b").textContent + (r.dataset.strategy === "cc" ? " covered call" : " cash-secured put"));
+    eq(await own.isVisible(), !phone, phone ? `on a phone the row of ${who} has no button of its own: a tap chooses the line and the pane above reads it` : `at desk width the row of ${who} carries its own information button`);
+    if (phone) {
+      if (await row.getAttribute("data-on") === null) await row.locator(".dk-go").click();
+      await pg.waitForFunction((s) => document.querySelector(s).hasAttribute("data-on"), sel, { timeout: 5000 });
+    }
+    const text = await openInfo(phone ? pg.locator('#dkReadM [aria-label="About this line"]') : own, pg);
+    eq(flat(await pg.locator("#fxPopT").textContent()), who, "and what opens is about that very line");
     const facts = await factsOf(pg);
     await closeInfo(pg);
     return { text, facts };
@@ -302,9 +310,10 @@ try {
   const statusShown = (pg = page) => pg.$eval("#deskStatus", (n) => !n.classList.contains("visually-hidden"));
 
   {
-    await page.goto(server.baseURL + "/flows/desk/", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => /Add a symbol/.test(document.getElementById("deskStatus").textContent), null, { timeout: 15000 });
     eq(await page.locator("#dkList").count(), 1, "the list of lines is present");
-    eq(await page.locator("#dkLinesM").isHidden(), true, "and hidden before a symbol is added — no empty table shell");
+    eq(await page.locator("#dkList .dk-head, #dkList .dk-row").count(), 0, "and with no idea and no board published to open on it draws no empty table");
     ok(/Add a symbol/.test(await statusText()), "and the status invites one");
     eq(await page.locator("#deskAll").isDisabled(), true, "select-all is disabled with nothing to select");
     eq(await page.locator("#deskBP").count(), 1,
@@ -359,8 +368,7 @@ try {
     ok(!(await strikesOf()).includes(30),
        "the zero-bid contract is absent — no bid is no sale, not a cheap one");
 
-    await page.evaluate(() => { location.hash = "view=lines"; });
-    await page.waitForFunction(() => !document.getElementById("dkP-lines").inert);
+    await showView(page, "lines");
     const lines = await openInfo(page.locator('#dkLinesM [aria-label="About lines"]'));
     ok(/of 3 quoted contracts/.test(lines) && /first gate it failed/.test(lines),
        "and the same partition is one tap away in the Lines disclosure, where a sighted reader finds it");
@@ -376,7 +384,7 @@ try {
       return {
         cols,
         rows: Array.from(document.querySelectorAll("#dkList .dk-row")).map((r) =>
-          r.querySelectorAll(":scope > .ui-badge, :scope > .dk-main, :scope > .dk-cells > .dk-c, :scope > .ui-info").length),
+          r.querySelectorAll(":scope > .dk-go, :scope > .dk-main > .dk-name, :scope > .dk-main > .dk-meta, :scope > .dk-main > .dk-earn, :scope > .dk-cells > .dk-c, :scope > .ui-info").length),
       };
     });
     ok(shape.cols > 0 && shape.rows.length > 0, "there is a list with a header to check");
@@ -548,12 +556,12 @@ try {
   {
     await page.click("#deskClear");
     await page.waitForFunction(() => document.querySelectorAll(".desk-chip").length === 0, null, { timeout: 8000 });
-    eq(await page.locator("#dkLinesM").isHidden(), true, "clearing hides the list");
+    eq(await page.locator("#dkList .dk-head, #dkList .dk-row").count(), 0, "clearing empties the list");
     eq(new URL(page.url()).searchParams.get("t"), null, "and empties the watchlist in the URL");
   }
 
   {
-    await page.goto(server.baseURL + "/flows/desk/?t=AAA,BBB&rank=premium&strategy=csp", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB&rank=premium&strategy=csp", { waitUntil: "domcontentloaded" });
     await settle(1);
     const syms = (await page.locator(".desk-chip__sym").allTextContents()).map((s) => s.trim());
     assert.deepEqual(syms, ["AAA", "BBB"], "a shared URL restores the whole watchlist"); checks++;
@@ -568,23 +576,28 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length > 0, null, { timeout: 8000 });
     const wide = await page.evaluate(() => {
       const list = document.getElementById("dkList");
-      const head = Array.from(document.querySelectorAll("#dkList .dk-head > span"));
+      const head = Array.from(document.querySelectorAll("#dkList .dk-head > span")).slice(1, -1), stands = (n) => n.getClientRects().length > 0;
+      const rows = Array.from(document.querySelectorAll("#dkList .dk-row:not([hidden])"));
       return {
         pageOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
         listScrolls: list.scrollWidth > list.clientWidth + 1,
         headShown: head.length > 0 && getComputedStyle(head[0].parentElement).display !== "none",
-        minHeadW: Math.min(...head.slice(1, -1).map((h) => Math.round(h.getBoundingClientRect().width))),
+        gone: head.filter((n) => !stands(n)).map((n) => n.dataset.c),
+        minHeadW: Math.min(...head.filter(stands).map((n) => Math.round(n.getBoundingClientRect().width))),
+        dollars: rows.map((r) => { const n = r.querySelector(".dk-pc .dk-sub"); return n && stands(n) ? n.textContent : ""; }),
       };
     });
     eq(wide.pageOverflow, false, "the desk overflows nothing at 1440px");
     ok(wide.headShown, "at desk width the lines read as a table, under one header row");
-    ok(wide.minHeadW >= 24, `no column is crushed to an unreadable sliver (${wide.minHeadW}px)`);
+    same(wide.gone, ["Premium"], "beside Sizing the list gives up one column, the premium, and no other");
+    ok(wide.dollars.length > 0 && wide.dollars.every((t) => /^\$[\d,]+(?:\.\d\d)? \u00f7 \$[\d,]+/.test(t)), `because every line already prints its premium in dollars beside the ratio it makes (${wide.dollars.join(", ")})`);
+    ok(wide.minHeadW >= 24, `no column on show is crushed to an unreadable sliver (${wide.minHeadW}px)`);
     eq(wide.listScrolls, false, "and every column fits without a horizontal scroller");
   }
 
   {
     const BP = 10000;
-    await page.goto(server.baseURL + "/flows/desk/?t=AAA,BBB&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(3);
 
     const chainOf = async (symbol) => {
@@ -712,7 +725,7 @@ try {
       try { got.push(await res.json()); } catch { return; }
     });
     await probe.setViewportSize({ width: 1440, height: 1000 });
-    await probe.goto(server.baseURL + "/flows/desk/?t=AAA,BBB&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
+    await probe.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(3, probe);
     await probe.waitForFunction(() => !!document.querySelector("#dkScatter svg"), null, { timeout: 10000 });
     const aaa = got.find((p) => p && p.ticker === "AAA");
@@ -815,7 +828,7 @@ try {
       try { got.push(await res.json()); } catch { return; }
     });
     await wired.setViewportSize({ width: 1440, height: 1000 });
-    await wired.goto(server.baseURL + "/flows/desk/?t=AAA,EEE,OPP&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
+    await wired.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,EEE,OPP&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(8, wired);
     for (let i = 0; i < 60 && !["AAA", "EEE", "OPP"].every((t) => got.some((p) => p && p.ticker === t)); i++) await wired.waitForTimeout(250);
     await showView(wired, "lines");
@@ -872,18 +885,16 @@ try {
   }
 
   {
-    await page.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(120);
     await showView(page, "lines");
-    const sticky = await page.evaluate(() => {
-      const head = document.querySelector("#dkList .dk-head");
-      const cs = getComputedStyle(head);
-      return { position: cs.position, top: parseFloat(cs.top), bg: cs.backgroundColor, pageScroll: document.documentElement.scrollHeight > window.innerHeight + 1 };
+    const held = await page.evaluate(() => {
+      const box = document.getElementById("dkList"), at = (n) => n.getBoundingClientRect(), rows = [...box.querySelectorAll(".dk-row:not([hidden])")];
+      return { gap: at(box.querySelector(".dk-head")).top - at(box).top, first: at(rows[0]).top - at(box.querySelector(".dk-head")).bottom, last: at(box).bottom - at(rows[rows.length - 1]).bottom, hides: box.scrollHeight - box.clientHeight, scrolls: getComputedStyle(box).overflowY, rows: rows.length, pageScroll: document.documentElement.scrollHeight > window.innerHeight + 1 };
     });
-    eq(sticky.position, "sticky", "the column header is pinned at the top of its own list");
-    eq(sticky.top, 0, `at the list's top edge, because the page no longer scrolls under a fixed bar (${sticky.top}px)`);
-    eq(sticky.pageScroll, false, "the desk is one screen: nothing scrolls the page");
-    ok(!/, 0\)$/.test(sticky.bg) && sticky.bg !== "transparent", `with a ground the rows cannot show through (${sticky.bg})`);
+    ok(Math.abs(held.gap) <= 1 && held.first >= -1 && held.first <= 8, `the column header stands at the top edge of its own list with the first line under it (${held.gap.toFixed(1)}px, ${held.first.toFixed(1)}px)`);
+    ok(held.scrolls === "hidden" && held.hides <= 1 && held.last >= -1 && held.rows > 0 && held.rows < 120, `and it needs no pin there: the list holds the ${held.rows} lines that fit, whole, and never scrolls under it (${held.scrolls}, ${held.hides}px)`);
+    eq(held.pageScroll, false, "the desk is one screen: nothing scrolls the page");
     await page.setViewportSize({ width: 1440, height: 560 });
     await page.waitForFunction(() => !document.getElementById("dkShowAll").hidden, null, { timeout: 10000 });
     await page.locator("#dkShowAll").click();
@@ -895,10 +906,11 @@ try {
       const was = Math.round(first.getBoundingClientRect().top);
       box.scrollTop = 400;
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      return { was, rowTop: Math.round(first.getBoundingClientRect().top), headTop: Math.round(head.getBoundingClientRect().top), boxTop: Math.round(box.getBoundingClientRect().top), scrolled: box.scrollTop, headPos: getComputedStyle(head).position };
+      return { was, rowTop: Math.round(first.getBoundingClientRect().top), headTop: Math.round(head.getBoundingClientRect().top), boxTop: Math.round(box.getBoundingClientRect().top), scrolled: box.scrollTop, headPos: getComputedStyle(head).position, bg: getComputedStyle(head).backgroundColor };
     });
     ok(stuck.scrolled > 0 && stuck.rowTop < stuck.was, `in the dialog that holds every line the rows scroll up (${stuck.rowTop}px from ${stuck.was}px)`);
-    eq(stuck.headPos, "sticky", "while the header row is sticky there too");
+    eq(stuck.headPos, "sticky", "while the header row is pinned there, where the lines do scroll");
+    ok(/^rgb\(/.test(stuck.bg), `on a ground the rows cannot show through (${stuck.bg})`);
     ok(Math.abs(stuck.headTop - stuck.boxTop) <= 2, `pinned at the top of the scrolling list (${stuck.headTop}px against ${stuck.boxTop}px)`);
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector(".dk-all-dlg[open]"));
@@ -907,10 +919,12 @@ try {
 
   {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(server.baseURL + "/flows/desk/?t=CCC,DDD&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=CCC,DDD&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(3);
-    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => !document.getElementById("dkT-smile").hidden, null, { timeout: 10000 });
+    eq(await page.locator("#deskSurface .ivs").count(), 0, "a smile nobody has opened is not drawn");
     await showView(page, "smile");
+    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
 
     const smileNote = async () => {
       const text = await openInfo(page.locator('#deskSurface [aria-label="About smile"]'));
@@ -1088,14 +1102,14 @@ try {
 
   {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(120);
     eq(await rowCount(), 120, "the route sends its top 120 and the desk holds all of them");
     await showView(page, "lines");
     await page.waitForFunction(() => !document.getElementById("dkShowAll").hidden, null, { timeout: 5000 });
     const fitted = await page.locator(ROWS + ":not([hidden])").count();
     ok(fitted >= 1 && fitted < 120, `and shows the lines that fit the panel (${fitted}) until asked`);
-    eq((await page.locator("#dkShowAll").textContent()).trim(), "Show all 120", "one tap offers all 120");
+    eq((await page.locator("#dkShowAll").textContent()).trim(), "All 120", "one tap offers all 120");
     await page.locator("#dkShowAll").click();
     await page.waitForSelector(".dk-all-dlg[open]");
     eq(await page.locator(".dk-all-dlg .dk-row").count(), 120, "in a dialog that holds every line");
@@ -1173,7 +1187,7 @@ try {
     twin.on("pageerror", (e) => pageErrors.push(String(e)));
     const asked = [];
     twin.on("request", (req) => { if (req.url().includes("/api/flows/chain")) asked.push(new URL(req.url()).searchParams.get("rank")); });
-    await twin.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=yieldOnCollateral&bp=50000", { waitUntil: "domcontentloaded" });
+    await twin.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=yieldOnCollateral&bp=50000", { waitUntil: "domcontentloaded" });
     await twin.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length === 120, null, { timeout: 20000 });
     await showView(twin, "lines");
     eq(asked.length, 1, `the first load asks the route once (${asked.join(",")})`);
@@ -1200,7 +1214,7 @@ try {
       if (rank === "premium") await new Promise((r) => setTimeout(r, 1500));
       await route.continue();
     });
-    await racer.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
+    await racer.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
     await racer.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length === 120, null, { timeout: 20000 });
     await showView(racer, "lines");
     await racer.selectOption("#deskRank", "premium");
@@ -1223,7 +1237,7 @@ try {
       asked.push(new URL(route.request().url()).searchParams.get("rank"));
       await route.continue();
     });
-    await stepper.goto(server.baseURL + "/flows/desk/?t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
+    await stepper.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF&strategy=csp&rank=annualized", { waitUntil: "domcontentloaded" });
     await stepper.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length === 120, null, { timeout: 20000 });
     await showView(stepper, "lines");
     const settled = asked.length;
@@ -1256,7 +1270,7 @@ try {
         .filter(([k]) => !["x-chain-age", "content-length"].includes(k.toLowerCase())));
       await route.fulfill({ status: res.status(), headers, body: await res.body() });
     });
-    await bare.goto(server.baseURL + "/flows/desk/?t=AAA", { waitUntil: "domcontentloaded" });
+    await bare.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA", { waitUntil: "domcontentloaded" });
     await bare.waitForFunction(() => /sellable/.test(document.querySelector(".desk-chip__note")?.textContent || ""), null, { timeout: 20000 });
     const note = await bare.locator(".desk-chip__note").first().textContent();
     ok(!/just now/.test(note), `an unstated age is not reported as a fresh one (${note})`);
@@ -1274,7 +1288,7 @@ try {
       await route.fulfill({ status: 200, headers: { "content-type": "application/json; charset=utf-8", "x-chain-age": "0" },
         body: "<!doctype html><title>a captive portal, with a 200 on it</title>" });
     });
-    await junk.goto(server.baseURL + "/flows/desk/?t=AAA", { waitUntil: "domcontentloaded" });
+    await junk.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA", { waitUntil: "domcontentloaded" });
     await junk.waitForFunction(() => {
       const t = document.querySelector(".desk-chip__note")?.textContent || "";
       return t !== "" && !/loading/.test(t);
@@ -1299,7 +1313,7 @@ try {
       const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => k.toLowerCase() !== "content-length"));
       await route.fulfill({ status: res.status(), headers, body: JSON.stringify(body) });
     });
-    await thin.goto(server.baseURL + "/flows/desk/?t=FFF,AAA&strategy=csp", { waitUntil: "domcontentloaded" });
+    await thin.goto(server.baseURL + "/flows/desk/?risk=any&t=FFF,AAA&strategy=csp", { waitUntil: "domcontentloaded" });
     await thin.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length === 121, null, { timeout: 20000 });
     const foot = await thin.locator("#deskFoot").textContent();
     ok(/10 lines below the cut are not on this list/.test(foot),
@@ -1315,7 +1329,7 @@ try {
     const clockErrors = [];
     clockPage.on("pageerror", (e) => clockErrors.push(String(e)));
     await clockPage.clock.install({ time: new Date("2026-08-25T14:00:00Z") });
-    await clockPage.goto(server.baseURL + "/flows/desk/?t=GGG", { waitUntil: "domcontentloaded" });
+    await clockPage.goto(server.baseURL + "/flows/desk/?risk=any&t=GGG", { waitUntil: "domcontentloaded" });
     const noteText = () => clockPage.evaluate(() => { const n = document.querySelector(".desk-chip__note"); return n ? n.textContent : ""; });
     const until = async (test, what) => {
       let last = "";
@@ -1341,35 +1355,38 @@ try {
 
   {
     eq(pageErrors.length, 0, `no uncaught page error across the whole session (${pageErrors[0] || ""})`);
-    await page.goto(server.baseURL + "/flows/desk/?t=AAA,BBB&bp=10000", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB&bp=10000", { waitUntil: "domcontentloaded" });
     await settle(3);
     eq(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, "the desk does not overflow a 390px viewport");
     eq(await page.locator("#dkList").getAttribute("role"), "list", "the lines are announced as a list");
     ok(await page.locator("#dkList").getAttribute("aria-label"), "with a name");
     eq(await page.locator("#dkList .dk-row").first().getAttribute("role"), "listitem", "and each line as an item of it");
-    const labels = await page.$$eval("#dkList .dk-row:not([hidden]) .dk-c small", (n) => n.map((x) => x.textContent));
-    ok(labels.includes("Win % (real-world)") && labels.includes("Win % (implied)"),
-       "on a phone every figure is printed under its own label, because the header row is gone at this width; " +
-       "the labels say these are chances of profit, since a bare \u201cImplied\u201d read as implied volatility");
-    const cellsVisible = await page.$eval("#dkList .dk-row .dk-c small", (n) => getComputedStyle(n).position !== "absolute");
-    ok(cellsVisible, "and the labels are on the surface, not only in the accessibility tree");
+    const cells = await page.$$eval("#dkList .dk-row:not([hidden])", (rows) => rows.map((r) => [...r.querySelectorAll(".dk-c")].filter((c) => c.getClientRects().length > 0).map((c) => {
+      const under = c.querySelector(".dk-sub"), after = getComputedStyle(c, "::after").content;
+      return { named: c.querySelector("small").textContent, word: under && under.getClientRects().length > 0 ? under.textContent : after === "none" ? "" : after.replace(/^"|"$/g, "") };
+    })));
+    ok(cells.length >= 3 && cells.every((r) => r.map((c) => c.named).join() === "Premium \u00f7 collateral,Win % (implied)"),
+       "on a phone a line prints two figures, the ratio and the chance of profit, each named in full for a screen reader, " +
+       "since a bare \u201cImplied\u201d read as implied volatility");
+    ok(cells.every((r) => /^\$[\d,]+(?:\.\d\d)? \u00f7 \$[\d,]+/.test(r[0].word) && r[1].word === "win"),
+       `and each says what it is on the surface too, because the header row is gone at this width: the ratio under its own two amounts, the chance over the word win (${cells[0].map((c) => c.word).join(", ")})`);
   }
 
   {
-    await page.goto(server.baseURL + "/flows/desk/?t=AAA,BBB,CCC,DDD", { waitUntil: "domcontentloaded" });
+    await page.goto(server.baseURL + "/flows/desk/?risk=any&t=AAA,BBB,CCC,DDD", { waitUntil: "domcontentloaded" });
     await settle(4);
     const fade = (to) => page.$eval(".dk-chipw", (w, end) => new Promise((res) => {
-      const s = w.firstChild;
-      s.scrollLeft = end ? s.scrollWidth : 0;
-      setTimeout(() => res({ scrollable: s.scrollWidth > s.clientWidth + 2, left: getComputedStyle(w, "::before").opacity, right: getComputedStyle(w, "::after").opacity }), 350);
-    }), to === "end");
-    const start = await fade("start");
+      const s = w.firstChild, clear = "rgba(0, 0, 0, 0)";
+      s.scrollLeft = end * (s.scrollWidth - s.clientWidth);
+      setTimeout(() => { const m = getComputedStyle(s).maskImage; res({ scrollable: s.scrollWidth > s.clientWidth + 2, left: m.startsWith("linear-gradient(90deg, " + clear), right: m.endsWith(clear + ")"), m }); }, 350);
+    }), to);
+    const start = await fade(0);
     ok(start.scrollable, "on a phone four names scroll inside their own row instead of the page");
-    ok(Number(start.left) < 0.05 && Number(start.right) > 0.5,
-       `and at its start the row fades only on the right, where names are hidden (${start.left}/${start.right})`);
-    const end = await fade("end");
-    ok(Number(end.left) > 0.5 && Number(end.right) < 0.05,
-       `and at its end only on the left (${end.left}/${end.right}) — a name cut off at the edge with no fade reads as the last name`);
+    same([start.left, start.right], [false, true], `and at its start the row fades only on the right, where names are hidden (${start.m})`);
+    const middle = await fade(0.5);
+    same([middle.left, middle.right], [true, true], `between its ends it fades on both sides (${middle.m})`);
+    const end = await fade(1);
+    same([end.left, end.right], [true, false], `and at its end only on the left (${end.m}) — a name cut off at the edge with no fade reads as the last name`);
   }
 
   {
