@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { walkImports } from "./suite-registry.mjs";
+import { walk } from "./import-walk.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -18,7 +18,7 @@ let hooked = false;
 export const ENTRY = "scripts/flows-pipeline.mjs";
 
 export function sourceFiles(root = ROOT) {
-  const modules = walkImports(root, [ENTRY]).files, out = new Set(modules);
+  const modules = walk(root, [ENTRY]).files, out = new Set(modules);
   for (const rel of modules) {
     const at = path.join(root, rel);
     for (const m of readFileSync(at, "utf8").matchAll(/["'`]([\w./-]+\.json)["'`]/g)) {
