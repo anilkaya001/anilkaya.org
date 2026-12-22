@@ -184,29 +184,84 @@ async function wires(edits) {
 }
 
 const LONG = () => {
-  const payload = JSON.parse(read("assets/data/courses/ols/ols-line.json")), glyph = (w) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}ex" height="2ex" viewBox="0 0 ${w * 10} 20" style="vertical-align:-0.4ex"><path d="M0 0H${w * 10}V20H0Z"/></svg>`;
-  payload.module.stages[0].html = `<h2>Long</h2><p id="line">Write it as <span class="mx">${glyph(9)}</span> with care <a class="cite" href="#ref-one">[1]</a>.</p><div class="mx mx--d">${glyph(90)}<span class="mx__n">(1)</span></div><section class="bk bk--statement"><h4 class="bk__t">Claim</h4><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>`;
-  payload.module.refs = [{ key: "one", n: 1, html: "A first reference." }];
-  payload.module.stages[1].proof = { out: "slope 0.84", figs: [] };
+  const payload = JSON.parse(read("assets/data/courses/ols/ols-line.json")), stages = payload.module.stages;
+  const inline = (w) => `<span class="mx" role="img" aria-label="y" style="width:${w}em;vertical-align:-0.2em"><svg viewBox="0 -700 ${w * 1000} 900" aria-hidden="true" focusable="false"><g transform="scale(1 -1)"><use href="#mA"/></g></svg></span>`;
+  const shown = (w, key) => `<div class="mx mx--d" data-eq="${key}" style="--w:${w}em"><span role="img" aria-label="y"><svg viewBox="0 -700 ${w * 1000} 900" aria-hidden="true" focusable="false"><g transform="scale(1 -1)"><use href="#mA"/></g></svg></span><span class="mx__n">(1)</span></div>`;
+  payload.module.glyphs = { mA: "M0 0H3000V700H0Z" };
+  payload.module.refs = [{ key: "one", n: 1, authors: "A. Reader", year: 1999, title: "A first reference", where: "A Journal 1(1)", href: "https://doi.org/10.1000/1" }];
+  stages[0].figure = "ols/nobody-drew-this";
+  stages[0].html = `<p id="line">Write it as ${inline(3)} with care <a class="cite" href="https://doi.org/10.1000/1" data-ref="one">[1]</a> and <a class="mx-ref" id="near" href="#eq-a" data-eq="a">(1)</a>.</p>${shown(21, "a")}<div class="tablewrap"><table><thead><tr><th scope="col">F</th><th scope="col">Centre of the estimate</th><th scope="col">Share of the bias left</th><th scope="col">Its interval covers the truth</th></tr></thead><tbody><tr><td>1</td><td>0.80</td><td>all of it</td><td>0 %</td></tr></tbody></table></div><section class="bk bk--statement"><h3 class="bk__t">Claim</h3><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>${"<p>Words that go on and on, line after line, until the formula has left the screen for good.</p>".repeat(24)}<p>Read <a class="mx-ref" id="far" href="#eq-a" data-eq="a">(1)</a> again.</p>`;
+  stages[1].proof = { out: "slope 0.84", figs: [] };
+  stages[1].after = "<p>Now you know why.</p>";
+  stages[3].why = stages[3].choices.map((_, k) => "Reason " + k + ".");
+  stages[3].hints = ["First.", "Second."];
   return payload;
 };
 async function long(edits) {
   const { page, errors, close } = await open(course("ols", 0), { edits, width: 390, height: 844, touch: true, mocks: { "assets/data/courses/ols/ols-line.json": LONG() } });
   try {
-    const line = await page.evaluate(() => { const p = document.querySelector("#line"), mx = p.querySelector("svg").getBoundingClientRect(), r = document.createRange(); r.setStart(p.firstChild, 0); r.setEnd(p.firstChild, 5); const w = r.getBoundingClientRect(); return Math.abs(mx.top + mx.height / 2 - w.top - w.height / 2); });
-    ok(line < 14, `a formula stands in its line, not ${line.toFixed(1)} px away`);
-    const wide = await page.evaluate(() => { const box = document.querySelector(".mx--d"); return { fit: Number(box.style.getPropertyValue("--fit")), page: document.documentElement.scrollWidth - innerWidth, room: box.getBoundingClientRect().right <= innerWidth }; });
+    const line = await page.evaluate(() => { const p = document.querySelector("#line"), mx = p.querySelector("svg").getBoundingClientRect(), ink = p.querySelector("use").getBoundingClientRect(), r = document.createRange(); r.setStart(p.firstChild, 0); r.setEnd(p.firstChild, 5); const w = r.getBoundingClientRect(); return { off: Math.abs(mx.top + mx.height / 2 - w.top - w.height / 2), ink: Math.min(ink.width, ink.height) }; });
+    ok(line.off < 10 && line.ink > 5, `a formula is drawn, and stands in its line: ${JSON.stringify(line)}`);
+    const wide = await page.evaluate(() => { const box = document.querySelector(".mx--d"); return { fit: Number(box.style.getPropertyValue("--fit")), page: document.documentElement.scrollWidth - innerWidth, room: box.scrollWidth <= box.clientWidth + 1 }; });
     ok(wide.fit >= 0.72 && wide.fit < 1 && wide.page <= 0 && wide.room, `a formula wider than the phone is scaled to it: ${JSON.stringify(wide)}`);
     ok(await page.locator(".bk--proof p").isHidden(), "a proof is folded until it is asked for");
     await page.locator(".bk--proof summary").click();
     ok(await page.locator(".bk--proof p").isVisible(), "and opens in place");
     await page.locator(".cite").click();
-    same(await page.locator(".cite__note").innerText(), "A first reference.", "a citation opens its reference where it stands");
+    ok(/A first reference/.test(await page.locator(".cite__note").innerText()) && await page.locator('.cite__note a[href="https://doi.org/10.1000/1"]').count() === 1, "a citation opens its reference where it stands");
+    same(page.url().replace(/#.*/, ""), HOST + "/lab/course.html?m=ols", "and does not leave the page");
     await page.locator(".cite").click();
     same(await page.locator(".cite__note").count(), 0, "and closes it again");
+    await page.locator("#near").click();
+    ok(await page.locator(".mx--d.is-lit").count() === 1 && await page.locator(".cite__note").count() === 0, "a numbered formula in sight lights up");
+    await page.locator("#far").click();
+    ok(await page.locator(".cite__note .mx--d").count() === 1, "one that has left the screen comes to the reader");
+    ok(/#s0$|m=ols$/.test(page.url()), "and the address still names the lesson");
+    same(await page.locator(".stage__touch").count(), 0, "a picture nobody has drawn leaves no hole");
     await page.locator("#cNext").click(); await at(page, "2 / 20");
     ok(/slope 0\.84/.test(await page.locator(".cell__stream").innerText()) && await page.evaluate(() => window.__runs.length) === 0, "a first result stands before Python has started");
+    ok(await page.locator(".stage__after").isHidden(), "the words after a run wait for the run");
+    await page.locator(".cell__editor").fill('print("x")'); await page.locator(".cell__run").click();
+    await page.locator(".stage__after").waitFor();
+    ok(/Now you know why/.test(await page.locator(".stage__after").innerText()), "and come once it has ended");
+    await page.goto(HOST + course("ols", 3)); await page.reload(); await at(page, "4 / 20");
+    await page.locator(".quiz__hint").click(); await page.locator(".quiz__hint").click();
+    same(await page.locator(".quiz__feedback").innerText(), "Second.", "hints come one by one");
+    await page.locator(".quiz__choice").nth(0).click(); await page.locator(".quiz__check").click();
+    same((await page.locator(".quiz__feedback").innerText()).trim(), "Reason 0.", "a wrong answer is told its own reason");
+    await page.locator(".quiz__choice").nth(2).click(); await page.locator(".quiz__check").click();
+    same(await page.locator(".quiz__why").allInnerTexts(), ["Reason 0.", "Reason 1.", "Reason 2.", "Reason 3."].slice(0, await page.locator(".quiz__choice").count()), "once it is solved every answer says why");
+    ok(await page.evaluate(() => { const r = document.querySelector(".quiz__feedback").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), "and the explanation is on the screen");
     same(errors, [], "a long lesson raises no error");
+  } finally { await close(); }
+}
+
+async function figure(edits) {
+  const { page, errors, close } = await open(course("var", 0), { edits });
+  try {
+    await page.waitForFunction(() => document.querySelector(".stage__touch")?.dataset.film === "on" && document.querySelector(".fm-figline span")?.textContent);
+    const first = await page.evaluate(() => { document.querySelector(".stage__touch").dataset.me = "kept"; return document.querySelector(".fm-figline span").textContent; });
+    await page.locator("#cNext").click(); await at(page, "2 / 30");
+    ok(await page.locator('.stage__touch[data-me="kept"]').count() === 1, "between two readings the figure stays and only its picture turns");
+    await page.waitForFunction((was) => document.querySelector(".fm-figline span").textContent !== was, first);
+    same(await page.locator(".stage__touch").count(), 1, "one reading has one figure");
+    same(errors, [], "a figure that stays raises no error");
+  } finally { await close(); }
+}
+
+async function decisions(edits) {
+  const { page, errors, close } = await open(course("foundations", 4), { edits });
+  try {
+    const steps = await page.evaluate(async () => (await (await fetch("/assets/data/courses/foundations/probability.json")).json()).module.stages[4].steps);
+    for (const [k, step] of steps.entries()) {
+      same(await page.locator(".case-study__step").innerText(), `Decision ${k + 1} of ${steps.length}`, "a case goes one decision at a time");
+      await page.locator(`.case-study__choice[data-answer="${step.answer}"]`).click();
+      await page.waitForFunction((n) => document.querySelectorAll(".case-study__past li").length === n, k + 1);
+      ok((await page.locator(".case-study__past li").nth(k).innerText()).includes(step.explain), "a decision that is made stays on the page with its reason");
+    }
+    ok(await page.locator(".case-study__complete").count() === 1, "and the case ends");
+    same(await done(page), { foundations: { done: [4] } }, "a case that is decided completes its lesson");
+    same(errors, [], "a case raises no error");
   } finally { await close(); }
 }
 
@@ -247,7 +302,7 @@ async function fits() {
   }
 }
 
-const PARTS = { spine, keys, editor, figures, wires, long, project };
+const PARTS = { spine, keys, editor, figures, wires, long, figure, decisions, project };
 const only = process.env.LAB_ONLY;
 for (const [name, run] of Object.entries(PARTS)) if (!only || only === name) await run({});
 if (!only || only === "fits") await fits();
@@ -264,7 +319,13 @@ const PLANTED = [
   ["figures share their ids", "figures", { [CORE]: [['const mark = "f" + (++drawn) + "-"', 'const mark = "f-"']] }],
   ["evidence serves two roles", "wires", { [COURSE]: [["if (k !== index && rights.indexOf(select.value) === to)", "if (false)"]] }],
   ["lines end beside their points", "wires", { [COURSE]: [["a.left + a.width / 2 - o.left", "a.left - o.left - 9"]] }],
-  ["a formula breaks its line", "long", { [CSS]: [[".mx svg { display: inline-block; max-width: none; }", ".mx svg { display: block; max-width: none; }"]] }],
+  ["a formula breaks its line", "long", { [CSS]: [[".mx { display: inline-block; white-space: nowrap; }", ".mx { display: block; white-space: nowrap; }"]] }],
+  ["the shared outlines are never put on the page", "long", { [COURSE]: [["      ink(payload.module.glyphs);\n", ""]] }],
+  ["a numbered formula cannot be called back", "long", { [COURSE]: [["else unfold(link, box.outerHTML);", "else return true;"]] }],
+  ["the explanation comes before the run", "long", { [COURSE]: [["words.hidden = !doneSet().has(i);", "words.hidden = false;"]] }],
+  ["the reasons stay unsaid", "long", { [COURSE]: [["markCorrect(st, q, name); reasons(", "markCorrect(st, q, name); void ("]] }],
+  ["every reading builds its figure anew", "figure", { [COURSE]: [["alive.film === film[0] && alive.host.dataset.film", "false && alive.host.dataset.film"]] }],
+  ["a decision disappears once it is made", "decisions", { [COURSE]: [["past.append(typeset(", "void (typeset("]] }],
   ["a wide formula pushes the page", "long", { [COURSE]: [['if (have && need > have + 1) box.style.setProperty', 'if (false) box.style.setProperty']] }],
   ["a task leaves the figure alone", "project", { [DESK]: [["const picture = desk.shows[taskId];", "const picture = desk.shows[project.tasks[0].id];"]] }],
 ];

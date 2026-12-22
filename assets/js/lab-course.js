@@ -129,7 +129,18 @@
     quiz: "Question", truefalse: "True or false", multi: "Several answers", numeric: "Number", fillblank: "Missing word",
   });
   const TOUCH = Object.freeze({
-    ols: ["squares", "bowl", "intervals", "bell"],
+    ols: ["squares", "bowl", "bell", "intervals"],
+    iv2sls: [["hidden", "hidden"], ["lottery", "first"], ["second", "second"], ["weak", ["gmm", "test"]]],
+    did: [["step", "law"], ["law", "path"], ["path", "path"], ["leads", "placebo"]],
+    var: [["surprise", "series"], "surprise", "shock", "series"],
+    panel: [["levels", "levels"], ["pooled", "levels"], "slide", ["dial", "dial"]],
+    logit: [["outcomes", "line"], ["curve", "curve"], ["slope", "slope"], ["likelihood", null]],
+    gmm: [["one", "three"], ["one", "one"], ["valley", "test"], ["weights", "weights"]],
+    foundations: ["many", "averages", "funnel", "averages", "bootstrap"],
+    mle: ["product", "hill", "hill", "newton", "sure"],
+    forecast: ["series", "past", "fan", "memory", "promise"],
+    coint: ["walks", "gap", "tied", "pull", "found"],
+    financial: ["steps", "company", "band", "tail", "line"],
   });
   const rich = (of, key, k) => { const twin = of[key + "_html"], html = k === undefined ? twin : twin && twin[k]; return html || esc((k === undefined ? of[key] : of[key][k]) || ""); };
   const para = (html) => (/^\s*<(?:p|div|section|details|table|ul|ol|pre|h\d)\b/i.test(html) ? html : "<p>" + html + "</p>").replace(/<p>\s*<\/p>/g, "");
@@ -743,6 +754,7 @@
       if (r.ok) {
         fb.className = "quiz__feedback ok"; fb.innerHTML = "<p><b>Correct.</b> " + (st.explain || "") + "</p>"; typeset(fb);
         q.classList.add("is-solved"); markCorrect(st, q, name); reasons(q.querySelectorAll(".quiz__choice"), st);
+        checkBtn.textContent = "Checked"; fb.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         mark(i, checkBtn);
       } else {
         fb.className = "quiz__feedback err"; fb.innerHTML = wrongMsg(st, r); typeset(fb);
@@ -865,16 +877,19 @@
         wireResize(body, handle);
       } else body.append(w);
     }
-    if (alive) { alive.end(); alive = null; }
-    const film = filmOf(st), host = film ? el("div", "stage__touch") : null;
+    const film = filmOf(st), stays = Boolean(film && alive && alive.film === film[0] && alive.host.dataset.film === "on" && alive.hand.show);
+    if (alive && !stays) { alive.hand.end(); alive = null; }
+    const host = film ? (stays ? alive.host : el("div", "stage__touch")) : null;
     if (host) { body.classList.add("has-touch"); seat(body, host); }
     stageEl.appendChild(body);
     if (st.si === topic.modules[st.mi].stages.length - 1) stageEl.append(...referencesOf(st.mi));
     pin(bench ? body.querySelector(st.type === "interactive" ? ".interactive__stand" : ".stage__guide") : null);
     fitMaths();
-    if (host) {
-      alive = window.Light.touch(host, film[0], film[1]);
-      window.Light.warm(film[0]).catch(() => { host.remove(); body.classList.remove("has-touch"); });
+    if (stays) { alive.kept = true; alive.hand.show(film[1]); }
+    else if (host) {
+      const mine = alive = { hand: window.Light.touch(host, film[0], film[1]), host, film: film[0], kept: false };
+      window.Light.warm(film[0]).then((found) => { if (!found.pictures.some((picture) => picture.id === film[1])) throw new Error("no such picture"); })
+        .catch(() => { mine.hand.end(); host.remove(); body.classList.remove("has-touch"); if (alive === mine) alive = null; });
     }
     shown = i;
     seen = -1;
@@ -942,7 +957,7 @@
       const h = stageEl.querySelector(".stage__guide h2, .stage__guide h1, .stage__kicker");
       if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
     };
-    if (window.FX && window.FX.pageTurn) window.FX.pageTurn(stageEl, dir, swap, { here });
+    if (window.FX && window.FX.pageTurn) window.FX.pageTurn(stageEl, dir, swap, { here, stays: () => (alive && alive.kept ? alive.host : null) });
     else swap();
   }
 

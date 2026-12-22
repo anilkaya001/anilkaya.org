@@ -21,7 +21,8 @@ from matplotlib.text import Text as _Text
 _WHITE, _ICE, _AMBER, _UP, _DOWN, _VIOLET, _TEAL, _GREY = "#f3f5f9", "#8dbbff", "#ffb35a", "#3ddc9a", "#ff6f66", "#b9a3ff", "#63d3d6", "#9aa1b0"
 _INK2, _HAIR = "#a4a9b4", (0.878, 0.902, 0.953, 0.24)
 _GOLD, _CREAM, _BRASS, _OLIVE = "#da9100", "#c9c6ac", "#af983f", "#6f6b57"
-_QUIET = {_OLIVE: _GREY, "#8a8a8a": _GREY, "#888888": _GREY, "#8fa3b0": _GREY, "#2b2b2b": _GREY, "#000000": _WHITE, "#8888aa": _WHITE}
+_OWN = (_WHITE, _ICE, _AMBER, _GREY, _VIOLET, _TEAL, _UP, _DOWN)
+_QUIET = {**{c: c for c in _OWN}, _OLIVE: _GREY, "#8a8a8a": _GREY, "#888888": _GREY, "#8fa3b0": _GREY, "#2b2b2b": _GREY, "#000000": _WHITE, "#8888aa": _WHITE}
 
 plt.rcParams.update({
     "figure.facecolor": "none", "axes.facecolor": "none", "savefig.facecolor": "none", "savefig.edgecolor": "none",
@@ -37,7 +38,7 @@ plt.rcParams.update({
     "legend.frameon": False, "legend.handlelength": 1.4, "legend.borderaxespad": 0.2,
     "figure.dpi": 72, "savefig.dpi": 72, "figure.figsize": (7.0, 4.2), "svg.fonttype": "none",
     "lines.linewidth": 2, "lines.markersize": 5, "lines.solid_capstyle": "round", "patch.linewidth": 0,
-    "axes.prop_cycle": matplotlib.cycler(color=[_ICE, _WHITE, _AMBER, _VIOLET, _TEAL, _UP, _DOWN, _GREY]),
+    "axes.prop_cycle": matplotlib.cycler(color=[_WHITE, _ICE, _AMBER, _GREY, _VIOLET, _TEAL, _UP, _DOWN]),
 })
 
 def _room():
@@ -100,7 +101,7 @@ def _table(f, warm):
         if not drawn and not any(c == _OLIVE for c, solid, w in flat) and any(c == _OLIVE and solid and w >= 1.2 for c, solid, w in curves):
             t[_OLIVE] = _ICE
     bright = [c for c in used if c not in t and _family(c) != "grey"]
-    lead = not any(c in used for c in (_GOLD, _CREAM, _BRASS))
+    lead = not any(c in used for c in (_GOLD, _CREAM, _BRASS, *_OWN))
     taken = {t[c] for c in used if c in t}
     want = {"red": (_AMBER, _DOWN, _VIOLET), "gold": (_AMBER, _VIOLET, _ICE), "green": (_TEAL, _ICE, _VIOLET), "blue": (_ICE, _TEAL, _VIOLET), "violet": (_VIOLET, _ICE, _TEAL)}
     for i, c in enumerate(bright):
