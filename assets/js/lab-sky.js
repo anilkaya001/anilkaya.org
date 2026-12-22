@@ -639,7 +639,7 @@
           if (!born) return;
           const id = list[i], s = light.stars[id], [x, y] = X(p), hit = found && found.skills.has(id), pick = id === chosen || id === near, v = lately(id);
           const sight = (hit ? 1 : sh) * born, which = s.due ? "amber" : "white", lv = v < 0 ? (fresh.was.get(id) || 0) : s.level, bright = lv > 0 || (s.due && v > 0);
-          if (q.stems) { trace([q.feet[i], p]); g.lineWidth = 0.75 * big; g.strokeStyle = css(tone.white[0], (bright ? 0.36 : 0.12) * hot * sh * born); g.stroke(); }
+          if (q.stems) { trace([q.feet[i], p]); g.lineWidth = 0.75 * big; g.strokeStyle = css(tone.white[0], Math.max((bright ? 0.36 : 0.12) * hot * sh, 0.4 * wish) * born); g.stroke(); }
           if (wish > 0.01) { lamp(x, y, 40 * soft * thin, 0.9 * wish * born, "white"); dot(x, y, 1.4 * grow, tone.white[1], wish * born); }
           if (bright) {
             const k = Math.max(0.2, lv / 5), more = Math.max(1, v);

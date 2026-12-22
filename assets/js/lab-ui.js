@@ -365,6 +365,7 @@
       el("a", { class: "model-card", href: hrefFor(topic) }, el("h3", null, titles[topic.id] || topic.title), el("p", { class: "lb-meta" }, el("span", { class: "model-card__badge" }, topic.level), " ", el("span", null, topic.stages + " lessons")))));
     for (const root of grid.querySelectorAll(".lb-idea")) {
       const topic = byId[root.dataset.course];
+      root.removeAttribute("style");
       if (!topic) continue;
       const card = root.querySelector(".model-card"), still = root.querySelector(".lb-still"), mark = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       mark.setAttribute("class", "lb-mark");

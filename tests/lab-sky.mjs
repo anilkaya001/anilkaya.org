@@ -259,7 +259,7 @@ judge(boot());
 
 const page = read("lab/index.html"), light = vm.createContext({ console });
 vm.runInContext(read("assets/js/light.js"), light);
-const ideas = vm.runInContext("globalThis.__LightTest.IDEAS", light), cards = [...page.matchAll(/<div class="lb-idea" data-course="([a-z0-9]+)"><a class="lb-play" href="([^"]+)#play" data-play="([a-z0-9]+)" aria-label="Play the idea of ([^"]+)">[\s\S]*?<a class="model-card" href="([^"]+)"><h3>([^<]+)<\/h3><p class="lb-meta"><span class="model-card__badge">([^<]+)<\/span> <span>(\d+) lessons<\/span>/g)];
+const ideas = vm.runInContext("globalThis.__LightTest.IDEAS", light), cards = [...page.matchAll(/<div class="lb-idea" data-course="([a-z0-9]+)" style="order:\d+"><a class="lb-play" href="([^"]+)#play" data-play="([a-z0-9]+)" aria-label="Play the idea of ([^"]+)">[\s\S]*?<a class="model-card" href="([^"]+)"><h3>([^<]+)<\/h3><p class="lb-meta"><span class="model-card__badge">([^<]+)<\/span> <span>(\d+) lessons<\/span>/g)];
 assert.equal(cards.length, COURSES.length, "every idea stands in the page without a script");
 assert.equal(written(page, catalogue()), page, "lab/index.html says what the catalogue has: node scripts/build-lab-home.mjs");
 {

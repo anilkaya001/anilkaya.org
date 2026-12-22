@@ -254,6 +254,23 @@ const CHECKS = {
     return out;
   },
 
+  async leave({ patch } = {}) {
+    const out = [], { page, ctx, errors } = await open("some", { patch, motion: true });
+    await page.evaluate(() => addEventListener("pageswap", (event) => {
+      const place = (n) => { const b = n.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, host = document.querySelector("#sky"), next = window.SKILL_CATALOG.find((s) => s.title === "Likelihood identification").id, at = window.Lab.sky.of(host).at(next), box = host.getBoundingClientRect();
+      localStorage.setItem("left", JSON.stringify({ moves: !!event.viewTransition, named: [...document.querySelectorAll("*")].filter((n) => getComputedStyle(n).viewTransitionName === "site-here").map(place), star: [box.left + at[0], box.top + at[1]] }));
+    }));
+    await page.locator(".pill a[href='/articles/']").first().click();
+    await page.waitForURL("**/articles/");
+    const told = JSON.parse(await page.evaluate(() => localStorage.getItem("left")) || "null");
+    checks++;
+    if (told && !told.moves) console.log("  this browser does not carry a change of page, so the star's flight is not seen here");
+    else if (!told || told.named.length !== 1 || Math.hypot(told.named[0][0] - told.star[0], told.named[0][1] - told.star[1]) > 2) out.push(`the next star is the one point that travels to the next page: ${JSON.stringify(told)}`);
+    out.push(...errors);
+    await ctx.close();
+    return out;
+  },
+
   async keys({ patch } = {}) {
     const out = [], { page, ctx, errors } = await open("some", { patch });
     const own = (id) => { const s = SKILL_BY_ID[id]; return [s.courseId, s.order]; };
@@ -350,8 +367,10 @@ const CHECKS = {
     await page.fill("#courseSearch", "kalman");
     const hits = await page.evaluate(() => ({ skills: document.querySelectorAll("#skillHits .lb-star").length, rings: document.querySelector("#skillHits h3")?.textContent }));
     if (hits.skills !== 1 || hits.rings !== "1 skill") out.push(`a search finds the skill, too: ${JSON.stringify(hits)}`);
-    const card = await page.evaluate(() => { const c = document.querySelector("[data-course='ols']"); return c ? null : document.querySelector("#courseEmptyState").hidden; });
-    if (card === true) out.push("a search without a course says so");
+    const empty = () => page.evaluate(() => [document.querySelectorAll("#labGrid .lb-idea").length, !document.querySelector("#courseEmptyState").hidden]);
+    if ((await empty()).join() !== "1,false") out.push(`one course teaches the Kalman filter: ${await empty()}`);
+    await page.fill("#courseSearch", "astrology");
+    if ((await empty()).join() !== "0,true") out.push(`a search that finds nothing says so: ${await empty()}`);
     out.push(...errors);
     await ctx.close();
     return out;
@@ -483,6 +502,7 @@ const WRONG = [
   ["links without a name", "links", { [SKY]: [["        ends.push({ x, y, id: other });\n", "        continue;\n"]] }],
   ["a name that leads nowhere", "links", { [SKY]: [["let id = end ? end.id : nearest", "let id = nearest"]] }],
   ["other constellations in the close view", "links", { [SKY]: [["id !== on_ ? 1 - zoom : 1);", "id !== on_ ? 1 - 0.5 * zoom : 1);"]] }],
+  ["two points that travel", "leave", { [UI]: [['point.style.viewTransitionName = on ? "none" : "";', ""]] }],
   ["a flick that turns the wrong way", "flick", { [SKY]: [["turn(dx < 0 ? 1 : -1);", "turn(dx < 0 ? -1 : 1);"]] }],
   ["a finger that cannot scroll", "flick", { [SKY]: [["if (grip.side < 1) return;", ""]] }],
   ["84 stops for the keyboard", "keys", { [SKY]: [["        b.tabIndex = -1;\n", "        b.tabIndex = 0;\n"]] }],
