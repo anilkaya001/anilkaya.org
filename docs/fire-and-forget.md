@@ -14,7 +14,7 @@ Three planes:
 | Reconcile | whether the store holds what was written | `scripts/flows-nightly/store.mjs` (`reconcile`), `shared/flows-transport.js` (`reconcilePlan`, `reconcileVerdict`) |
 
 The real-time rail is the fourth hop, from the store to a reader. It already has this shape (a sequence number per topic, an
-epoch, a snapshot on a gap) and is specified in `docs/handbook.md` under "Real-time rail".
+epoch, a snapshot on a gap) and is specified in `AGENTS.md` under "Real-time rail".
 
 ## 1. What is known about the feed's limit
 
