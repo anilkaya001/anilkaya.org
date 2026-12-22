@@ -22,11 +22,11 @@ const GOOD = {
   identity: { text: "Example Technologies Inc sells subscription software and cloud infrastructure to mid-sized enterprises, with revenue mostly from recurring contracts.", cites: ["identity.name", "identity.description"] },
   now: { text: "The last price is $127.40, up 1.27%, with RSI at 72.0 of 100 and the close 9.40% above its 50-day average. Net option premium today is +$9.40M and the next earnings report is dated 7 Oct 2026, 4 sessions after the last close.", cites: ["price.last", "price.change", "price.rsi", "price.sma50", "flow.strip.net", "events.next", "events.sessions"] },
   drivers: [
-    { text: "Earnings are close: the report is 4 sessions away and the move priced for it, 7.00%, is above the 5.20% median move after past reports.", cites: ["events.sessions", "events.impliedMove", "earnings.react.medianMove"] },
+    { text: "Earnings are close: the report is 4 sessions away and the move priced for it, 7.00%, is above the 5.20% median move after past reports.", cites: ["events.sessions", "earnings.next.priced", "earnings.react.medianMove"] },
     { text: "News flow is heavy: 8 headlines in the last 24 hours, 2 of them marked major by the feed, and Reuters reports that the company lifts guidance.", cites: ["news.count24h", "news.major24h", "news.h1"] },
     { text: "Option flow leans to calls: bullish against bearish premium is +0.62.", cites: ["flow.strip.lean"] },
   ],
-  tensions: [{ text: "Hedging pins the price near a level, while the move priced for the report, 7.00%, is above the median past move, 5.20%.", cites: ["options.state", "events.impliedMove", "earnings.react.medianMove"] }],
+  tensions: [{ text: "Hedging pins the price near a level, while the move priced for the report, 7.00%, is above the median past move, 5.20%.", cites: ["options.state", "earnings.next.priced", "earnings.react.medianMove"] }],
   unknown: [{ text: "Several options items are withheld, so only what is shown is known about options structure.", missing: ["options"] }],
   tags: ["event-priced", "trend-extended-up", "flow-led-calls"],
   watch: [{ text: "Below the gamma flip at $124.00 the dealer book is net short gamma.", cites: ["options.engine.level.flip"] }],
