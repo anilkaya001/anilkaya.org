@@ -96,12 +96,15 @@
 .flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section[aria-labelledby="aAccess"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; grid-column: 1 / -1; }
 .flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section[aria-labelledby="aAccess"] > :is(h2, p) { margin: 0; }
 .flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section[aria-labelledby="aAccess"] > .fx-doc-actions { margin-left: auto; }
-@media (min-width: 1200px) {
-  .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li { grid-column: span 3; }
-  .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li:first-child { grid-area: span 2 / span 6; grid-template-rows: minmax(0, 1fr) auto auto; }
+@media (min-width: 900px) {
+  .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li:first-child { grid-area: span 2 / span 8; grid-template-rows: minmax(0, 1fr) auto auto; }
   .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li:first-child > .ab-art { align-self: center; }
   .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li:first-child > strong { font: var(--lx-f-m); }
   .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li:first-child > span { max-width: none; padding-bottom: 18px; font: var(--lx-f-body); }
+}
+@media (min-width: 1200px) {
+  .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li { grid-column: span 3; }
+  .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li:first-child { grid-column: span 6; }
   .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul:has(> li:nth-child(4n):last-child) > li:last-child, .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul:has(> li:nth-child(4n + 3):last-child) > li:nth-last-child(-n + 2), .flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul:has(> li:nth-child(4n + 2):last-child) > li:nth-last-child(-n + 3) { --ab-at: 1 / 1 / 5 / 2; --ab-h-at: 2 / 2; --ab-t-at: 3 / 2; grid-column: span 6; grid-template: 1fr auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (min-width: 2200px) {
@@ -118,7 +121,7 @@
 }
 @media (max-width: 1199.98px) {
   .flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section:not(.fx-tools) { grid-column: span 6; }
-  .flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section[aria-labelledby="aFilm"] { grid-column: 1 / -1; }
+  .flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section:is([aria-labelledby="aFilm"], [aria-labelledby="aAccess"]) { grid-column: 1 / -1; }
 }
 @media (max-width: 899.98px) {
   .flows-body[data-lux="1"] .fx-doc[data-doc="about"] { gap: 10px; padding-inline: max(16px, var(--safe-l)) max(16px, var(--safe-r)); }
