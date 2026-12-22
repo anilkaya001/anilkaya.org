@@ -484,7 +484,7 @@
       const t = e.target, k = e.key;
       if (k === "Enter" && !pressing(t)) { e.preventDefault(); on.go(); return; }
       if (typing(t)) return;
-      const open = film.querySelector(".q-input:not(:disabled), .q-blank:not(:disabled)");
+      const open = film.querySelector(".q-live :is(.q-input, .q-blank):not(:disabled)");
       if (open && k.length === 1 && k !== " " && !pressing(t)) { open.focus({ preventScroll: true }); return; }
       if (/^[1-9]$/.test(k)) { if (on.pick(Number(k) - 1)) e.preventDefault(); return; }
       if (k === "ArrowDown" || k === "ArrowUp") { if (on.walk(k === "ArrowDown" ? 1 : -1, t)) e.preventDefault(); return; }

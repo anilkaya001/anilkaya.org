@@ -47,6 +47,8 @@
     return questions.slice(0, courseId ? 12 : 6);
   }
 
+  function saveMode() { return window.Auth?.isSignedIn?.() ? "Account sync on" : "Saved on this device"; }
+
   function top() {
     const head = el("header", "q-top"), row = el("div", "q-head"), item = state.items[state.index], topic = window.TOPIC_BY_ID?.[item.courseId];
     const progress = document.createElement("progress"), course = el("p"), link = el("a", "review-question__course", topic?.title || item.courseId), out = el("a", "iconbtn iconbtn--close");
@@ -60,7 +62,7 @@
     out.setAttribute("aria-label", "Leave the challenge");
     const position = el("span", "q-pos", `Question ${state.index + 1} of ${state.items.length}`);
     position.id = "challengePosition";
-    row.append(position, course, el("span", "q-save review-save-mode", "Saved on this device"), out);
+    row.append(position, course, el("span", "q-save review-save-mode", saveMode()), out);
     if (bars) { bars.set(state.index, state.marks); head.append(bars.host); }
     head.append(progress, row);
     return head;
@@ -224,5 +226,6 @@
     film = quiz.stage(app);
     quiz.hands(app, { live: () => !!act && document.body.dataset.story === "on", go: () => act.go(), pick: (n) => quiz.pick(act.form, n), walk: (step, target) => quiz.walk(act.form, step, target) });
   }
+  document.addEventListener("iewt:auth-state", () => { const at = app.querySelector(".q-head .q-save"); if (at && !app.querySelector("#challengeFeedback .q-note")) at.textContent = saveMode(); });
   void init();
 })();
