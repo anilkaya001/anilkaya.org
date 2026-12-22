@@ -847,7 +847,7 @@ const MUTANTS = [
   [110, "screen-foot", FLOWLAB_JS, 'const parts = [STATES["min-volume"], " ",', 'const parts = ["The feed returns contracts with 200 or more contracts only.", " ",'],
   [111, "strike-later", "flows-flowlab.css", ".fl-note { flex: none; ", ".fl-note { flex: none; max-height: 16px; overflow: hidden; "],
   [117, "field", FLOWLAB_JS, ".concat(fresh.map((r) => ({ r, x: xs.hi })))", ""],
-  [118, "field", FLOWLAB_JS, "({ id: r.c, x, y: r.premC,", "({ id: r.c, x, y: r.vol || 1,"],
+  [118, "field", FLOWLAB_JS, "({ id: r.c, x, y: r.premC,", "({ id: r.c, x, y: r.oi || 1,"],
   [119, "field", FLOWLAB_JS, "left: F.int(rows.length - past)", "left: F.int(rows.length)"],
   [120, "field", SCENE_JS, "const to = { ArrowRight: from + 1, ArrowUp: from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, PageUp: from + 10, PageDown: from - 10, Home: 0,", "const to = { ArrowRight: from + 1, ArrowUp: from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, PageUp: from + 10, PageDown: from - 10, Home: 1,"],
   [121, "field", SCENE_JS, "      select(id) { if (S.sel === id) return; S.sel = id; mark(); },\n      look,\n", "      select(id) { if (S.sel === id) return; S.sel = id; mark(); },\n"],
