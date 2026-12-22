@@ -576,6 +576,7 @@
     }
     var m = U.freshness && typeof U.freshness.market === "function" ? U.freshness.market() : null;
     if (m && !m.open) box.append(h("p", { class: "orc-quiet" }, "The regular session is closed. Live flow is watched while it is open."));
+    else if (!streamsFlow() && host.getAttribute("data-page") === "overview") box.append(h("p", { class: "orc-quiet" }, "Live flow is not reaching this page."));
     else if (!streamsFlow()) box.append(h("p", { class: "orc-quiet" }, "This page does not stream flow. ", h("a", { class: "orc-open", href: "/flows/" }, "Home"), " watches it live."));
     else box.append(h("p", { class: "orc-quiet" }, "The flow feed is not live right now."));
     return box;
@@ -788,10 +789,19 @@
     if (changed) paint();
   }
 
+  function rowEnd(left) {
+    var main = document.getElementById("flowsMain"), bar = document.getElementById("fxBar").getBoundingClientRect(), end = left;
+    if (main) main.querySelectorAll('h1, h1 ~ *, [role="tablist"], nav').forEach(function (el) {
+      var b = el.getBoundingClientRect();
+      if (b.width > 1 && b.bottom > bar.top + 4 && b.top < bar.bottom - 4 && b.right > end && getComputedStyle(el).visibility !== "hidden") end = b.right + 8;
+    });
+    return end;
+  }
+
   function placeSay() {
     var sp = document.querySelector("#fxBar .fx-bar-sp");
     var r = sp ? sp.getBoundingClientRect() : null;
-    var w = r ? Math.floor(r.width) - 8 : 0;
+    var w = r ? Math.floor(r.right - rowEnd(r.left)) - 8 : 0;
     var need = 96;
     if (restore && restore.classList.contains("is-undo") && !restore.hidden) {
       host.setAttribute("data-room", "1");

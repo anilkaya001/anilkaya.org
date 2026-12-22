@@ -260,7 +260,7 @@
   };
 
   function head() {
-    return h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Prem. ÷ coll.", "Ann.", "Premium", "Collateral", "Net Δ", WIN_Q, EV_P, ""].map((x) => h("span", null, x)));
+    return h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Collateral", "Net delta", "Win, options", "Average", "Report", ""].map((x) => h("span", { "data-c": x }, x)));
   }
 
   function cellOf(cls, label, text, tone, title, sub) {
@@ -280,7 +280,7 @@
     const evOn = ev !== null && sc.n > 0;
     const premium = sc.premiumC === null ? cellOf("dk-prem", "Premium", DASH, "silent", bad || T("sc-premium"))
       : sc.n === 0 ? cellOf("dk-prem is-unaffordable", "Premium", "$0", "silent", T("col-no", { c: usdC(sc.m1C), b: K.fmtMoney(st.buyingPower) }), sc.limited ? groupN(sc.n) + " of " + groupN(sc.asked) + " · cash" : null)
-        : cellOf("dk-prem", "Premium", usdC(sc.premiumC), "up", (sc.limited ? "Buying power limits this line to " + groupN(sc.n) + " of " + groupN(sc.asked) + " contracts. " : "") + T("sc-premium"), sc.limited ? groupN(sc.n) + " of " + groupN(sc.asked) + " · cash" : groupN(sc.n) + " × · bid " + fmt2(r.bid));
+        : cellOf("dk-prem", "Premium", usdC(sc.premiumC), "up", (sc.limited ? "Buying power limits this line to " + groupN(sc.n) + " of " + groupN(sc.asked) + " contracts. " : "") + T("sc-premium"), sc.limited ? groupN(sc.n) + " of " + groupN(sc.asked) + " · cash" : "bid " + fmt2(r.bid));
     const collat = sc.ok ? cellOf("dk-collat", "Collateral", usdC(sc.collateralC), null, T("t-collat"), collateralSub(sc)) : cellOf("dk-collat", "Collateral", DASH, "silent", bad);
     const nd = sc.netDelta;
     const band = r.__band && r.__band.band === "pm" ? " ± " + fmt2(r.__band.half) : "";
@@ -289,14 +289,14 @@
     return h("div", {
       class: "dk-row" + (K.isItm(r) ? " is-itm" : ""), role: "listitem", "data-t": r.ticker, "data-strike": String(r.strike), "data-strategy": "sc", "data-expiry": r.expiry, "data-days": String(r.days), "data-i": String(i),
       "data-n": sc.ok ? String(sc.n) : null, "data-m1": sc.ok ? String(sc.m1C) : null, "data-bind": sc.ok ? sc.binding : null, "data-ratio": sc.ok ? sc.ratio.toFixed(6) : null, "data-pc": sc.ok ? pcOf(sc) : null, "data-premium-c": Number.isSafeInteger(sc.bidC) ? String(sc.bidC) : null,
-      "data-earn": earn, "data-away": away,
+      "data-earn": earn, "data-away": away, "data-key": K.keyOf(r),
       onpointerenter: () => K.focusPoint(r), onpointerleave: () => K.focusPoint(null),
     },
-    h("span", { class: "ui-badge", "data-tone": "down", "aria-label": "Short call" }, "C"),
+    K.goFor(r, "Short call", "C"),
     h("span", { class: "dk-main" },
-      h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
-      h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: terms.cv === "shares" ? "covered call" : "uncovered short call", e: r.expiry }) }, h("b", null, kf(r.strike)), h("span", null, "call")),
-      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d" + (away ? " · " + away : "")),
+      h("span", { class: "dk-name" }, h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
+      h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: terms.cv === "shares" ? "covered call" : "uncovered short call", e: r.expiry }) }, h("b", null, kf(r.strike)), h("span", null, "call"))),
+      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d", away ? h("span", { class: "dk-away" }, " · " + away) : null),
       K.reportMark(r)),
     h("span", { class: "dk-cells" },
       sc.ok ? cellOf("dk-ratio", "Premium ÷ collateral", pcOf(sc), sc.intrC * 2 > sc.bidC ? "silent" : null, sc.intrC * 2 > sc.bidC ? T("t-pc-itm") : T("t-ratio"), centsText(sc.bidC, true) + " ÷ " + centsText(sc.m1C)) : cellOf("dk-ratio", "Premium ÷ collateral", DASH, "silent", bad),
@@ -380,7 +380,7 @@
     const uncovered = terms.cv === "shares" ? [] : [h("p", { class: "dk-hint dk-uncovered" }, T("sc-uncovered"))];
     if (bp === null || !rows.length) {
       const top = lines[0];
-      if (!top) { plan.hidden = true; plan.replaceChildren(); mods.best.append(h("p", { class: "dk-hint" }, rows.length || bp !== null ? "" : T(st.bpBad ? "bp-bad" : "bp-ask")), K.reportNode(rows), ...uncovered); return; }
+      if (!top) { plan.hidden = true; plan.replaceChildren(); mods.best.append(h("p", { class: "dk-hint" }, rows.length || bp !== null ? "" : T(st.bpBad ? "bp-bad" : "bp-ask")), ...uncovered); return; }
       const z = top.__sc;
       plan.hidden = false;
       plan.className = "dk-plan";
@@ -406,7 +406,6 @@
         : T("plan-tv0", { bp: K.fmtMoney(bp), a: affordable });
       plan.className = "dk-plan is-empty";
       plan.replaceChildren(UI.metrics([UI.metric("Best line", DASH, { state: { state: "quiet", reason: sentence } })]));
-      mods.best.append(K.reportNode(rows));
     } else {
       const z = bestRow.__sc;
       sentence = T("sc-plan", { bp: K.fmtMoney(bp), a: affordable, m: lines.length, n: z.n, t: bestRow.ticker, k: fmt2(bestRow.strike), e: bestRow.expiry, c: usdC(z.timeValueC), d: usdC(z.collateralC), i: usdC(z.idleC), conv: convText(), N: groupN(terms.n) });
@@ -417,7 +416,7 @@
         K.reportCaption(bestRow),
         UI.metrics([UI.metric("Earns", usdC(z.timeValueC), { tone: "up" }), UI.metric("Deploys", usdC(z.collateralC)), UI.metric("Idle", usdC(z.idleC)), UI.metric("Prem. ÷ coll.", pcOf(z))], { min: 72 }),
         UI.split([{ color: "--accent", value: z.collateralC / (bp * 100) }, { color: "--fill-2", value: z.idleC / (bp * 100) }], "Deploys " + usdC(z.collateralC) + " of " + K.fmtMoney(bp) + ", " + usdC(z.idleC) + " idle"),
-        h("p", { class: "dk-hint" }, affordable + " of " + lines.length + " lines affordable" + (z.limited ? " · Limited by buying power: " + z.n + " of " + z.asked : "")),
+        h("p", { class: "dk-hint dk-aff" }, affordable + " of " + lines.length + " lines affordable" + (z.limited ? " · Limited by buying power: " + z.n + " of " + z.asked : "")),
         z.premiumC > z.timeValueC ? h("p", { class: "dk-hint dk-itm" }, T("plan-itm", { x: usdC(z.premiumC - z.timeValueC), t: usdC(z.timeValueC) })) : null]);
       const next = lines.filter((r) => r !== bestRow && r.__sc.affordable && r.__sc.timeValueC > 0).sort((a, b) => (betterDeployment(a.__sc, b.__sc) ? -1 : betterDeployment(b.__sc, a.__sc) ? 1 : 0)).slice(0, 2);
       if (next.length) {
@@ -425,102 +424,49 @@
           next.map((r) => h("div", { class: "dk-alt", role: "listitem" }, h("span", null, r.__sc.n + "× " + r.ticker + " " + kf(r.strike) + " call"), h("span", { class: "dk-alt-d" }, F.day(r.expiry)), h("span", { class: "dk-alt-r", title: "Premium ÷ collateral" + (r.__sc.premiumC > r.__sc.timeValueC ? ", incl. " + usdC(r.__sc.premiumC - r.__sc.timeValueC) + " in the money" : "") }, h("span", { class: "visually-hidden" }, "Premium over collateral "), pcOf(r.__sc)), h("b", { title: "Earns: time value" }, h("span", { class: "visually-hidden" }, "Earns "), usdC(r.__sc.timeValueC)), K.reportAlt(r)))));
       }
     }
+    K.pickSized(bestRow);
     mods.best.append(...uncovered);
     plan.dataset.plan = sentence;
   }
 
-  function drawScatter(host, w, animate) {
-    const st = K.st();
-    const view = st.view, axis = st.axis, focused = st.focused;
-    const rows = (view.shown || []).filter((r) => r.__sc);
-    const phone = w < 600;
-    const H = K.chartHeight(w);
-    mods.legend.replaceChildren();
-    if (!rows.length) { K.emptyFrontier(host, H, phone); return; }
-    const xf = xOf(axis);
-    const pts = rows.map((r) => ({ r, x: xf(r), y: yOf(r) })).filter((p) => p.x !== null && p.y !== null);
+  const best = (rows) => {
+    const lines = rows.filter((r) => r.__sc && r.__sc.ok), top = planShortCalls(lines.map((r) => r.__sc)).best;
+    return top ? lines.find((r) => r.__sc === top) || null : null;
+  };
+  const word = () => (terms.cv === "shares" ? "covered call" : "short call");
+  const reading = (r) => {
+    const sc = r.__sc || {}, some = (v) => (v === undefined ? null : v);
+    return { y: sc.ok ? sc.ratio : null, win: some(sc.popQ), winP: some(sc.popP), nd: some(sc.netDelta), eng: sc.eng || null, struct: structFor(r), premiumC: some(sc.bidC), collateralC: sc.ok ? sc.m1C : null, ann: sc.ok ? sc.annRatio : null, on: "its collateral" };
+  };
+
+  function drawScatter(host, w) {
+    const st = K.st(), view = st.view, axis = st.axis, rows = (view.all || []).filter((r) => r.__sc), H = host.clientHeight || 300;
+    if (!rows.length) { K.emptyFrontier(host, H); return; }
+    const xf = xOf(axis), pts = rows.map((r) => ({ r, x: xf(r), y: yOf(r) })).filter((p) => p.x !== null && p.y !== null);
     const noDelta = terms.cv === "delta" && rows.every((r) => r.__sc.why === "no-delta" || r.__sc.why === "fwd-dash");
     if (!pts.length) {
+      K.blankFrontier();
       host.append(UI.silent({ state: "withheld", reason: noDelta ? T("sc-no-delta-all") : T("fr-none") }, "Frontier", H));
       if (noDelta) mods.legend.replaceChildren(h("p", { class: "dk-hint" }, T("sc-no-delta-all")));
       return;
     }
-    const ys = pts.map((p) => p.y).sort((a, b) => a - b);
-    const ax = returnAxis(ys), cap = ax.cap;
-    const left = 54, right = 16, top = 24, bottom = 26;
-    const x0 = axis === 0 ? 0 : Math.max(0, Math.min(...pts.map((p) => p.x)) - 0.03);
-    const x1 = axis === 0 ? Math.min(1, Math.max(0.1, Math.max(...pts.map((p) => p.x)) * 1.08)) : 1;
-    const x = C.lin(x0, x1, left, w - right), yl = C.lin(ax.lo, cap, H - bottom, top);
-    const y = (v) => yl(Math.max(ax.lo, v));
-    const quick = !!st.quick;
-    const box = h("div", { class: "tl-scrub" });
-    host.append(box);
-    const svg = C.svgRoot(box, w, H, animate && !quick, T("sc-fr-aria", { x: axis === 0 ? "net delta, short call magnitude" : "the implied chance of profit", n: pts.length, conv: CONV_LABEL[terms.cv] }));
-    s("line", { x1: left, x2: w - right, y1: y(0), y2: y(0), class: "base" }, svg);
-    let lastY = Infinity;
-    for (const t of ax.ticks) {
-      if (lastY - y(t.v) < 24) continue;
-      lastY = y(t.v);
-      s("text", { x: left - 8, y: y(t.v) + 4, text: t.text, "text-anchor": "end", "data-v": String(t.v) }, svg);
-    }
-    s("text", { x: 2, y: 11, text: phone ? "Return on cash, not annualised" : "Return on cash: time value ÷ collateral, not annualised", class: "tx-3" }, svg);
-    for (const t of C.niceTicks(x0, x1, phone ? 4 : 6)) {
-      if (x(t) < left + 8 || x(t) > w - right - 8) continue;
-      s("text", { x: x(t), y: H - 7, text: axis === 0 ? t.toFixed(2).replace(/^0/, "") : Math.round(t * 100) + "%", "text-anchor": "middle" }, svg);
-    }
-    s("text", { x: w - right, y: H - bottom - 6, text: axis === 0 ? (terms.cv === "shares" ? "Net delta" : "Net delta, short (magnitude)") : WIN_Q, "text-anchor": "end", class: "tx-3" }, svg);
     const guide = terms.f / terms.h;
-    if (axis === 0 && terms.cv === "delta" && guide > 0 && guide < x1) {
-      s("line", { x1: x(guide), x2: x(guide), y1: top, y2: H - bottom, class: "dk-floor", "data-at": String(guide) }, svg);
-      s("text", { x: x(guide) + 4, y: top + 10, text: "Floor ends", class: "tx-3 dk-floor-l" }, svg);
-    }
-    const frs = frontiersOf(pts, axis === 1);
-    const frSet = new Set(frs.flat());
-    for (const fr of frs) {
-      if (fr.length < 2) continue;
-      const P = fr.map((p) => [x(p.x), y(Math.min(p.y, cap))]);
-      const inScale = fr.findIndex((p) => p.y > cap);
-      const cut = inScale < 0 ? P.length : Math.max(1, inScale);
-      s("path", { d: C.pathOf(P.slice(0, cut)), class: "ln dk-front" + (animate && !quick ? " draw" : ""), pathLength: 1, "data-expiry": fr[0].r.expiry }, svg);
-      if (cut < P.length) s("path", { d: C.pathOf(P.slice(cut - 1)), class: "ln dk-front is-off", "data-expiry": fr[0].r.expiry }, svg);
-    }
-    const syms = [...new Set(pts.map((p) => p.r.__sym))];
-    const g = s("g", { class: animate && !quick ? "fade" : null }, svg);
-    for (const p of pts) {
-      const over = p.y > cap;
-      const cx = x(p.x), cy = y(over ? cap : p.y);
-      const col = UI.cssVar(colorOf(p.r.__sym));
-      const on = focused === p.r;
-      const flo = p.r.__sc.binding === "floor";
-      const mk = over ? "tri" : flo ? "dia" : "dot";
-      const n = C.marker(g, mk, cx, cy, col, on ? 5.5 : frSet.has(p) ? 4.2 : 3.2);
-      n.setAttribute("fill-opacity", frSet.has(p) || on ? "1" : "0.55");
-      n.setAttribute("data-bind", p.r.__sc.binding);
-      if (frSet.has(p)) C.marker(g, "ring", cx, cy, UI.cssVar("--label-1"), 7);
-    }
-    const order = pts.slice().sort((a, b) => a.x - b.x);
-    const at = focused ? order.findIndex((q) => q.r === focused) : -1;
-    if (at >= 0) box._scrubAt = at;
-    C.scrub(box, svg, {
-      xs: order.map((p) => x(p.x)), ys: order.map((p) => y(Math.min(p.y, cap))), reach: 30, first: true, xh: 0, top, bottom: H - bottom, label: T("fr-key"),
-      onMove: (i) => {
-        const p = order[i], r = p.r, sc = r.__sc;
+    K.plotFrontier(host, w, {
+      pts, total: rows.length, axisText: axis === 0 ? (terms.cv === "shares" ? "against net delta" : "against net delta, short") : "against the chance options price",
+      said: T("sc-fr-aria", { x: axis === 0 ? "net delta, short call magnitude" : "the implied chance of profit", n: pts.length, conv: CONV_LABEL[terms.cv] }),
+      guide: axis === 0 && terms.cv === "delta" && guide > 0 ? { v: guide, text: "Floor ends" } : null,
+      shape: (r) => (r.__sc.binding === "floor" ? "dia" : "dot"), bind: (r) => r.__sc.binding,
+      keys: terms.cv === "regt" ? [["--label-2", "dot", "20% rule sets collateral"], ["--label-2", "dia", "10% floor sets collateral"]] : terms.cv === "shares" ? [] : [["--label-2", "dot", "Delta sets collateral"], ["--label-2", "dia", "Floor sets collateral"]],
+      notes: [groupN(terms.n) + " contracts · collateral: " + convText() + " · premium = the bid", ...(noDelta ? [T("sc-no-delta-all")] : [])],
+      read: (p) => {
+        const r = p.r, sc = r.__sc;
         return {
-          noLine: true, top: Math.max(0, y(Math.min(p.y, cap)) - 40), say: r.ticker + " " + kf(r.strike) + ", " + fmtRatio(sc.ratio) + " return on cash over " + r.days + " days, time value over collateral, not annualised, premium over collateral " + pcOf(sc),
+          say: r.ticker + " " + kf(r.strike) + ", " + fmtRatio(sc.ratio) + " return on cash over " + r.days + " days, time value over collateral, not annualised, premium over collateral " + pcOf(sc),
           parts: [C.part(r.ticker + " " + kf(r.strike) + " call", null), C.part(F.day(r.expiry), "k"), C.part(pcOf(sc) + " of collateral", "k"),
             h("b", null, fmtRatio(sc.ratio)), C.part("over " + r.days + "d", "k"), C.part(axis === 0 ? "Net Δ " + signedD(sc.netDelta) : "Win " + fmtPct(p.x, 0), "k")],
         };
       },
     });
-    box.setAttribute("aria-label", T("fr-key"));
-    const floorKeys = terms.cv === "regt" ? [["--label-2", "dot", "20% rule sets collateral"], ["--label-2", "dia", "10% floor sets collateral"]]
-      : terms.cv === "shares" ? [] : [["--label-2", "dot", "Delta sets collateral"], ["--label-2", "dia", "Floor sets collateral"]];
-    const unplotted = rows.length - pts.length;
-    mods.legend.replaceChildren(
-      UI.legend([...syms.map((sym) => [colorOf(sym), "dot", sym]), ...floorKeys, ["--label-1", "ln", "Frontier, one per expiry"]]),
-      h("p", { class: "dk-assume" }, groupN(terms.n) + " contracts · collateral: " + convText() + " · premium = the bid"),
-      ...(noDelta ? [h("p", { class: "dk-hint" }, T("sc-no-delta-all"))] : []),
-      ...(unplotted > 0 ? [h("p", { class: "dk-hint" }, T("unplotted", { n: unplotted }))] : []));
   }
 
   const EXPORT_COLS = [
@@ -600,8 +546,8 @@
       return r;
     });
     const formula = h("p", { class: "dk-sc-formula", id: "dkScFormula", "aria-live": "polite" });
-    const reset = h("button", { type: "button", class: "dk-pill", id: "dkScReset" }, "Reset to defaults");
-    const done = h("button", { type: "button", class: "dk-pill dk-pill-main", id: "dkScDone" }, "Done");
+    const reset = h("button", { type: "button", class: "link", id: "dkScReset" }, "Reset to defaults");
+    const done = h("button", { type: "button", class: "link", id: "dkScDone" }, "Done");
     const text = (input, parse, limits, key, msg) => {
       input.addEventListener("input", () => {
         input.dataset.dirty = "1";
@@ -621,7 +567,7 @@
       for (const i of [n.input, hh.input, ff.input]) { i.dataset.dirty = "0"; setError(i, "", false); }
       commit();
     });
-    const dlg = h("dialog", { class: "dk-sc-dialog", id: "dkScDialog", "aria-labelledby": "dkScTitle" },
+    const dlg = h("dialog", { class: "ui-card tl-dlg dk-sc-dialog", id: "dkScDialog", "aria-labelledby": "dkScTitle" },
       h("div", { class: "dk-sc-body" },
         h("h2", { id: "dkScTitle" }, "Short-call terms"),
         n.node, hint,
@@ -630,13 +576,13 @@
           SC_CONVENTIONS.map((v, i) => h("label", { for: "dkScCv-" + v }, radios[i], h("span", null, CONV_LABEL[v])))),
         h("div", { class: "dk-sc-pair" }, hh.node, ff.node),
         formula,
-        h("div", { class: "dk-sc-act" }, reset, done)));
+        h("div", { class: "x dk-sc-act" }, reset, done)));
     done.addEventListener("click", () => dlg.close());
     dlg.addEventListener("close", () => { if (pill) pill.focus(); });
     dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
     for (const i of [hh.input, ff.input]) i.setAttribute("aria-describedby", i.getAttribute("aria-describedby") + " dkScFormula");
     ui = { n: n.input, h: hh.input, f: ff.input, hint, radios, formula };
-    document.body.append(dlg);
+    document.querySelector(".flows-main").append(dlg);
     return dlg;
   }
 
@@ -648,7 +594,7 @@
 
   function attach() {
     readTerms();
-    pill = h("button", { type: "button", class: "dk-pill dk-terms", id: "dkTerms", "aria-haspopup": "dialog", title: "Contracts sold and the collateral convention" }, termsSummary());
+    pill = h("button", { type: "button", class: "ui-more dk-terms", id: "dkTerms", "aria-haspopup": "dialog", title: "Contracts sold and the collateral convention" }, termsSummary());
     dialog = buildDialog();
     refreshDialog();
     pill.addEventListener("click", () => { refreshDialog(); if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", ""); });
@@ -658,7 +604,7 @@
 
   attach();
   const api = Object.freeze({
-    terms: () => ({ ...terms }), annotate, key, head, rowFor, renderPlan, drawScatter, exportSpec, frontierInfo, linesInfo, sync, labHref,
+    terms: () => ({ ...terms }), annotate, key, head, rowFor, rowInfo, renderPlan, drawScatter, exportSpec, frontierInfo, linesInfo, sync, labHref, best, word, reading, yieldOf: yOf, risk: (r, axis) => xOf(axis)(r),
     fmt: Object.freeze({ ratio: fmtRatio, ann: fmtAnn, usdC }),
   });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { deskCalls: api }));

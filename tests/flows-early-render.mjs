@@ -26,6 +26,7 @@ const KINDS = {
   watch: { url: "/flows/watch/", html: () => P.watchPage({ username: "test" }), reads: FIRST.watch },
   market: { url: "/flows/market/", html: () => P.marketPage({ username: "test", scenes: true }), reads: FIRST.market },
   moves: { url: "/flows/moves/", html: () => P.movesPage({ username: "test" }), reads: FIRST.moves },
+  strategy: { url: "/flows/strategy/", html: () => PAGES.designShell(P.strategyPage({ username: "test" }), true), reads: FIRST.strategy },
   ticker: { url: "/flows/ticker/?t=AAPL", html: () => P.tickerPage({ username: "test" }), reads: FIRST.ticker.map((u) => u.replace("{t}", "AAPL")) },
 };
 
@@ -261,7 +262,7 @@ for (const [key, list] of Object.entries(FIRST)) {
   ok(new Set(list).size === list.length, key + ": no read is declared twice");
   ok(!list.some((u) => /\/api\/flows\/(chain|strategy|live|tape|dossier|now|ask|ingest)\b/.test(u)), key + ": no read that spends a member's or the feed's allowance is started before the page asks");
 }
-for (const name of ["eventsPage", "politicalPage", "aboutPage", "loginPage", "statusPage", "deskPage", "strategyPage"]) {
+for (const name of ["eventsPage", "politicalPage", "aboutPage", "loginPage", "statusPage", "deskPage"]) {
   ok(!/fxEarly|flows-early\.js/.test(P[name]({ username: "test" })), name + ": a page that declares no first read carries no early script");
 }
 {

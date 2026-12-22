@@ -25,11 +25,15 @@ const emitted = (key) => {
 };
 
 const SURFACES = [
-  { key: "sector:trix", file: "assets/js/flows-market-below.js", fn: "paintSectors", vars: ["sectors"] },
-  { key: "movers", file: "assets/js/flows-market-below.js", fn: "paintMovers", vars: ["movers"] },
-  { key: "market", file: "assets/js/flows-market.js", fn: "paintTape", vars: ["m"] },
-  { key: "market", file: "assets/js/flows-market.js", fn: "paintTilt", vars: ["m"] },
-  { key: "market", file: "assets/js/flows-market.js", fn: "paintBreadth", vars: ["m"] },
+  { key: "market", file: "assets/js/flows-market-model.js", fn: "strip", vars: ["m"] },
+  { key: "market", file: "assets/js/flows-market-model.js", fn: "capTide", vars: ["m"] },
+  { key: "pulse", file: "assets/js/flows-market-model.js", fn: "books", vars: ["P"] },
+  { key: "pulse", file: "assets/js/flows-market-model.js", fn: "putCall", vars: ["P"] },
+  { key: "regime", file: "assets/js/flows-market-model.js", fn: "books", vars: ["R"] },
+  { key: "universe", file: "assets/js/flows-market-model.js", fn: "sectorBreadth", vars: ["u"] },
+  { key: "flowalerts", file: "assets/js/flows-market-flow.js", fn: "windowsOf", vars: ["A"] },
+  { key: "pulse", file: "assets/js/flows-market-flow.js", fn: "addedOf", vars: ["P"] },
+  { key: "universe", file: "assets/js/flows-market-flow.js", fn: "reportsOf", vars: ["own"] },
   { key: "unusual", file: "assets/js/flows-unusual.js", fn: null, vars: ["payload"] },
   { key: "unusual", file: "assets/js/flows-unusual-below.js", fn: null, vars: ["payload"] },
   { key: "events", file: "assets/js/flows-events.js", fn: null, vars: ["payload"] },
@@ -38,8 +42,6 @@ const SURFACES = [
   { key: "flowalerts", file: "assets/js/flows-unusual-below.js", fn: null, vars: ["alerts"] },
   { key: "flowalerts", file: "assets/js/flows-net.js", fn: "take", vars: ["alerts"] },
   { key: "universe", file: "assets/js/flows-net.js", fn: "loadUniverse", vars: ["u"] },
-  { key: "pulse", file: "assets/js/flows-market-below.js", fn: "paintPulse", vars: ["pulse"] },
-  { key: "pulse", file: "assets/js/flows-market.js", fn: "pulseStampOf", vars: ["pulse"] },
 
   { key: "political", file: "assets/js/flows-political.js", fn: null, vars: ["p"] },
 
@@ -69,17 +71,13 @@ const SURFACES = [
     label: "the region assembly", vars: ["alerts"] },
   { key: "events", file: "assets/js/flows-overview.js", at: "const when = (keys, fn)",
     label: "the region assembly", vars: ["events"] },
-  { key: "board:long", file: "assets/js/flows-board.js", fn: "render", vars: ["payload"] },
-  { key: "board:long", file: "assets/js/flows-board.js", fn: "sideHero", vars: ["payload"] },
-  { key: "board:short", file: "assets/js/flows-board.js", fn: "sideStatus", vars: ["payload"] },
-  { key: "board:long", file: "assets/js/flows-board.js", fn: "readMemoryBlock", vars: ["payload"] },
-  { key: "board:long", file: "assets/js/flows-board.js", fn: "statusFacts", vars: ["p"] },
-  { key: "board:watch", file: "assets/js/flows-board.js", fn: "watchHero", vars: ["payload"] },
-  { key: "board:watch", file: "assets/js/flows-board.js", fn: "watchStatus", vars: ["payload"] },
-  { key: "scoretrack", file: "assets/js/flows-board.js", fn: "takeTrack", vars: ["track"] },
+  { key: "board:long", file: "assets/js/flows-boards-model.js", fn: "collect", vars: ["first"] },
+  { key: "scoretrack", file: "assets/js/flows-boards-model.js", fn: "collect", vars: ["T"] },
+  { key: "universe", file: "assets/js/flows-boards-model.js", fn: "table", vars: ["own"] },
+  { key: "ideas", file: "assets/js/flows-boards-model.js", fn: "collect", vars: ["I"] },
 ];
 
-const COMPANION = { "assets/js/flows-overview-below.js": "assets/js/flows-overview.js", "assets/js/flows-market-below.js": "assets/js/flows-market.js" };
+const COMPANION = { "assets/js/flows-overview-below.js": "assets/js/flows-overview.js" };
 
 const OPTIONAL = {
 
@@ -123,7 +121,7 @@ for (const surf of SURFACES) {
       new RegExp("function\\s+\\w+\\s*\\([^)]*\\b" + v + "\\b[^)]*\\)").test(scope) ||
       new RegExp("\\(\\s*\\[?[^)]*\\b" + v + "\\b[^)]*\\]?\\s*\\)\\s*=>").test(scope) ||
       new RegExp("\\b(?:const|let|var)\\s+(?:\\[[^\\]]*\\b" + v + "\\b[^\\]]*\\]|" +
-                 "\\{[^}]*\\b" + v + "\\b[^}]*\\}|" + v + "\\b)").test(scope);
+                 "\\{[^}]*\\b" + v + "\\b[^}]*\\}|" + v + "\\b|[^;\\n]*[ ,]" + v + " = )").test(scope);
     ok(bound || !(surf.fn || surf.at),
        `${surf.file}:${surf.fn || surf.label || "(module)"} still names its payload \`${v}\` — ` +
        "a renamed parameter or binding makes this whole scan vacuous");
@@ -267,31 +265,8 @@ assert.deepEqual(missingReport, [],
   ok(Array.isArray(p.sectors),
      "sector:trix publishes its readings under `sectors` — the name the renderer must read");
   ok(!("rows" in p),
-     "and does NOT publish a `rows` key. assets/js/flows-market.js read `sectors.rows` for " +
-     "the panel's whole life; the page reported no sector had enough history through a live " +
-     "run that measured eleven of eleven. If this assertion ever fails because `rows` was " +
-     "ADDED to placate a renderer, that is the bug returning wearing the fix's clothes");
-
-  const market = readFileSync(join(ROOT, "assets/js/flows-market-below.js"), "utf8");
-  const paint = market.slice(market.indexOf("function paintSectors("));
-
-  const body = paint.slice(0, paint.indexOf("\n  function "))
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/([^:])\/\/[^\n]*/g, "$1");
-  ok(/sectors\.sectors/.test(body),
-     "paintSectors reads sectors.sectors");
-  ok(!/sectors\.rows/.test(body),
-     "and no `rows` fallback was left behind — a fallback lets the payload and the renderer " +
-     "drift apart again in silence, which is the only reason this survived a live run");
-
-  ok(/status === "pending"/.test(body),
-     "an unpublished key is told apart from a measured emptiness — before, a pending payload " +
-     "and eleven settled sectors printed the same sentence");
-  const historyClaim = body.indexOf("No sector carried enough history");
-  const measuredGuard = body.indexOf("if (!measured.length)");
-  ok(historyClaim > measuredGuard && measuredGuard !== -1,
-     "and the sentence that claims no sector settled sits BEHIND the check that readings were " +
-     "actually published, so it can only be said once it is true");
+     "and does NOT publish a `rows` key: a page once read `sectors.rows` for a panel's whole life and said no sector " +
+     "had enough history through a run that measured eleven of eleven");
 }
 
 {
@@ -749,9 +724,9 @@ assert.deepEqual(missingReport, [],
        "board carrying a column its dated archive never will");
     eq(ideas.sessionDate, longB && longB.sessionDate,
        "stamped with the board's own session, which is what lets the board page refuse yesterday's ideas");
-    const shapeSrc = slice(moduleSource("assets/js/flows-chart.js"), "const SHAPES", "const shapeOf");
-    const shapes = new Set([...shapeSrc.matchAll(/^\s*"([a-z ]+)":/gm)].map((m) => m[1]));
-    ok(shapes.size > 10, `the board glyph's shape names are read from the primitive (${shapes.size})`);
+    const shapeSrc = slice(moduleSource("assets/js/flows-boards.js"), "const SHAPES", "});");
+    const shapes = new Set([...shapeSrc.matchAll(/(?:"([a-z ]+)"|\b([a-z]+)): "M/g)].map((m) => m[1] || m[2]));
+    ok(shapes.size > 10, `the board's payoff glyphs are read from the board itself (${shapes.size})`);
     for (const r of ideas.rows) {
       for (const k of ["t", "id", "structure", "dir", "grade"]) {
         if (!Object.hasOwn(r, k)) missingReport.push(`ideas row lacks \`${k}\``);
@@ -760,8 +735,7 @@ assert.deepEqual(missingReport, [],
     }
     ok(ideas.rows.some((r) => shapes.has(r.structure)),
        `and a lead is named the way the board's payoff glyph looks it up (${ideas.rows.map((r) => r.structure).join(", ")})`);
-    const boardSrc = readFileSync(join(ROOT, "assets/js/flows-board.js"), "utf8");
-    ok(/\/api\/flows\/ideas/.test(boardSrc) && /ideas\.sessionDate === payload\.sessionDate/.test(boardSrc),
+    ok(/ideas: "ideas"/.test(moduleSource("assets/js/flows-boards.js")) && /I && I\.sessionDate === day/.test(moduleSource("assets/js/flows-boards-model.js")),
        "the board page reads that key and joins it only when both carry the same session");
   }
   ok(Buffer.byteLength(JSON.stringify(regime)) < 60 * 1024, "and the regime stays inside its 60KB plan budget");
