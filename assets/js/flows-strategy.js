@@ -1062,6 +1062,8 @@
     try { res = await fetch("/api/flows/payoffs", { credentials: "same-origin", deadlineMs: 15000, headers: { Accept: "application/json" } }); } catch { res = null; }
     if (res && res.status === 401) { location.replace("/flows/"); return; }
     const body = res && res.ok ? await res.json().catch(() => null) : null;
+    const unwritten = Boolean(body) && body.status === "pending";
+    if (unwritten && !Array.isArray(body.rows)) body.rows = [];
     if (!body || !Array.isArray(body.rows)) { night.state = "failed"; night.error = res ? "The request failed (HTTP " + res.status + ")." : "The request did not reach the server."; if (st.mode === "ideas") paint(); return; }
     night.body = body;
     night.state = body.status !== "ok" ? "pending" : body.rows.length ? "ok" : "none";
