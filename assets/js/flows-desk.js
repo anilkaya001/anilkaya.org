@@ -1363,7 +1363,7 @@
     const ax = returnAxis(pts.map((p) => p.y).sort((a, b) => a - b));
     const x0 = axis === 0 ? 0 : Math.max(0, Math.min(...pts.map((p) => p.x)) - 0.03), x1 = axis === 0 ? Math.min(1, Math.max(0.1, Math.max(...pts.map((p) => p.x)) * 1.08)) : 1;
     const many = new Set(pts.map((p) => p.r.__sym)).size > 1, syms = many ? [...new Set(pts.map((p) => p.r.__sym))].map((sym) => [colorOf(sym), "dot", sym]) : [];
-    $("dkFrontierS").textContent = "return on cash, " + axisText;
+    $("dkFrontierS").replaceChildren("return on cash", h("span", { class: "dk-lim" }, ", " + axisText));
     mods.legend.replaceChildren(...(syms.length + o.keys.length ? [UI.legend([...syms, ...o.keys])] : []), ...(o.notes || []).map((t) => h("p", { class: "dk-assume" }, t)), ...(unread > 0 ? [h("p", { class: "dk-hint" }, T("unplotted", { n: unread }))] : []));
     const H = host.clientHeight || 300;
     const fronts = frontiersOf(pts, axis === 1), efficient = new Set(fronts.flat());

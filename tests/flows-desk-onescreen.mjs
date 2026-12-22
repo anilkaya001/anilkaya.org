@@ -40,7 +40,7 @@ const measure = () => {
     const a = mods[i].getBoundingClientRect(), b = mods[j].getBoundingClientRect();
     if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(`${mods[i].id} and ${mods[j].id} overlap`);
   }
-  for (const n of document.querySelectorAll(".dk-say, .dk-fact dt, .dk-fact dd, .dk-pairs dt, .dk-row .dk-sub, .dk-row .dk-k, .dk-row .dk-meta, .dk-c, .dk-step > *, .dk-plan .ui-metric-l, .dk-plan .ui-metric-v, .dk-head > span, #dkLinesS, .dk-rep-l")) {
+  for (const n of document.querySelectorAll(".dk-say, .dk-fact dt, .dk-fact dd, .dk-pairs dt, .dk-row .dk-sub, .dk-row .dk-k, .dk-row .dk-meta, .dk-c, .dk-step > *, .dk-plan .ui-metric-l, .dk-plan .ui-metric-v, .dk-head > span, #dkFrontierS, #dkLinesS, .dk-rep-l")) {
     if (!seen(n) || n.closest("[hidden]")) continue;
     const s = getComputedStyle(n);
     if (n.scrollWidth > n.clientWidth + 1 && s.overflowX !== "visible") bad.push(`cut: "${n.textContent.slice(0, 40)}"`);
@@ -188,6 +188,7 @@ try {
     ["a line's name cut off beside Sizing", "assets/css/flows-desk.css", [["  .dk-cov { display: none; }\n", ""]], RISK, [1440, 900]],
     ["a balance that keeps every column on a laptop", "assets/css/flows-desk.css", [["@container dk-list (max-width: 905px) {", "@container dk-list (max-width: 5px) {"]], BOTH, [1280, 800]],
     ["a short tablet window that squeezes the desk", "assets/css/flows-desk.css", [["  .flows-body[data-flows-page=\"desk\"] .flows-main { min-height: 760px; }\n", ""]], BOTH, [900, 700]],
+    ["a caption cut off beside its switch", "assets/css/flows-desk.css", [["  .dk-lim { display: none; }\n", ""]], BOTH, [900, 700]],
     ["a ladder left as long as it was drawn", "assets/js/flows-desk.js", [["mods.best.append(ladder(view.pick.r));\n      fitPlan();\n", "mods.best.append(ladder(view.pick.r));\n"]], RISK, [1440, 900]],
     ["a chip's hidden words left to widen the page", "assets/css/flows-desk.css", [[".dk-chipw { position: relative; ", ".dk-chipw { "], [".dk-chips { position: relative; ", ".dk-chips { "]], RISK, [390, 844]],
     ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["fits = spots.filter(inside);", "fits = spots;"]], RISK.replace("d30", "any"), [320, 568]],
