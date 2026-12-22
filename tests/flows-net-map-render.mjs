@@ -246,21 +246,37 @@ async function focusFaults(page, id, viewport) {
 const browser = await launch();
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
 const KEEPER = "/assets/js/flows-focus-keep.js";
-const HOST = [['id="pnNetHost"', 'id="mkNet"'], ['$("pnNetHost")', '$("mkNet")']];
+const CONTROL = "/assets/js/flows-popout.js", HOST_CSS = "body[data-flows-page=\"network\"] .flows-main { display: flex; flex-direction: column; height: 100dvh; min-height: 0; box-sizing: border-box; } .pn { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; } .pn-head { flex: none; margin: 0; } .pn-mod { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } .pn-mod > .ui-mod-h { flex: none; } .pn-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } .pn-host > .nm { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } .pn-host .nm-bar, .pn-host .nm-read, .pn-host .nm-legend { flex: none; } .pn-host .nm-stage { flex: 1 1 auto; min-height: 0; } .mk-pop { margin-inline-start: 8px; padding: 4px 12px; border: 1px solid var(--label-3); border-radius: 999px; background: none; color: var(--label-1); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; } a.mk-pop { display: inline-flex; align-items: center; text-decoration: none; } .mk-pop[hidden] { display: none; } .mk-pop:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; } @media (pointer: coarse) { .mk-pop { min-width: 44px; min-height: 44px; } }";
+const HOST_JS = `(() => {
+  "use strict";
+  const host = document.getElementById("mkNet"), get = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  const load = (src) => new Promise((done, lost) => { const s = document.createElement("script"); s.src = src; s.onload = done; s.onerror = lost; document.head.append(s); });
+  load("/assets/js/flows-net.js").then(() => load("/assets/js/flows-net-map.js")).then(() => get("/api/flows/universe?cols=t,sec")).then((sectors) => {
+    const map = window.FlowsUI.netMap.mount(host, { sectors });
+    get("/api/flows/flowalerts").then((a) => { if (a.status === "pending") map.take(null, { state: "pending", reason: "The pipeline has not published the flagged windows yet." }); else map.take(a, { state: "ok" }); }).catch((e) => map.take(null, { state: "unavailable", reason: "The flagged windows could not be loaded (" + e.message + ")." }));
+  });
+})();`;
+function hostPage() {
+  const html = PAGES.networkPage({ username: "test" }), from = html.indexOf('<div class="pn'), to = html.indexOf('<i hidden data-defer="net"');
+  if (from < 0 || to < from || !html.includes("</head>")) throw new Error("the page the host is cut from moved");
+  return html.slice(0, from).replace("</head>", '<link rel="stylesheet" href="/assets/css/flows-net-map.css"><style>' + HOST_CSS + "</style></head>")
+    + '<div class="pn" id="pn"><header class="flows-head pn-head"><h1 id="fxTitle">Flow network</h1></header><section class="ui-card ui-mod pn-mod" id="pnNet" aria-labelledby="pnNetT"><header class="ui-mod-h"><h2 class="ui-mod-t" id="pnNetT">Flagged premium</h2><span class="ui-mod-sp"></span></header><div class="pn-host" id="mkNet"></div></section></div>'
+    + html.slice(to).replace(/<i hidden data-defer=[^>]*><\/i>/g, "");
+}
 
 async function openMap(browser, { viewport = { width: 1440, height: 820 }, coarse = false, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, patch = null } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: coarse, isMobile: coarse, reducedMotion: "no-preference" }), page = await context.newPage(), errors = [], json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   page.on("pageerror", (e) => errors.push(String(e)));
-  const html = PAGES.networkPage({ username: "test" });
-  if (html.split(HOST[0][0]).length !== 2) throw new Error("the pop-out's host moved");
+  const html = hostPage();
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname === KEEPER) return route.fulfill({ body: "", contentType: MIME[".js"] });
+    if (u.pathname === CONTROL) return route.fulfill({ body: HOST_JS, contentType: MIME[".js"] });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
-      const edits = ((patch && patch[u.pathname]) || []).concat(u.pathname.endsWith("/flows-popout.js") ? [HOST[1]] : []);
+      const edits = (patch && patch[u.pathname]) || [];
       if (!edits.length) return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
       let src = fs.readFileSync(f, "utf8");
       for (const [from, to] of edits) { if (!src.includes(from)) throw new Error("mutant anchor missing: " + from); src = src.replaceAll(from, to); }
@@ -270,7 +286,7 @@ async function openMap(browser, { viewport = { width: 1440, height: 820 }, coars
     if (u.pathname === "/api/flows/flowalerts") return json(route, alertsStatus === 200 ? alerts : {}, alertsStatus);
     if (u.pathname === "/api/flows/universe") return json(route, universe);
     if (u.pathname.startsWith("/api/")) return json(route, { status: "pending", rows: [] });
-    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html.replace(...HOST[0]) });
+    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
     return route.fulfill({ status: 404, body: "" });
   });
   await page.goto("https://example.test/flows/network/");
