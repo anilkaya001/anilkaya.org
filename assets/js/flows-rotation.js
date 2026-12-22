@@ -73,7 +73,7 @@
       beam(g, B.curved(P), { tone: "white", w: 1.4, k: 0.35, a: 0.8 });
       for (let i = P.length - 2; i >= 0; i--) s("circle", { class: "rt-week", cx: f1(P[i][0]), cy: f1(P[i][1]), r: 1.9 }, g);
     }
-    const tone = (r) => (r.now.y >= 0 ? "up" : "down");
+    const tone = (r) => L.toneOf(r.now.y);
     for (const r of rows) if (r !== picked) comet(g, tails.get(r.t).map((p) => [X(p.x), Y(p.y)]), tone(r), false);
     const dots = rows.map((r) => ({ r, name: r.t, x: X(r.now.x), y: Y(r.now.y), on: r === picked }));
     for (const d of dots.slice().sort((a, b) => a.on - b.on)) {
@@ -109,7 +109,7 @@
         s("path", { d: line, fill: "none", stroke: "var(--label-2)", "stroke-width": 1.2, "stroke-linejoin": "round" }, svg);
         const i = k - D.warm, e = pts[i];
         if (i < N - 1) s("path", { class: "lx-rule-r", d: `M${Math.round(e[0]) + 0.5} 0V${c.h}` }, svg);
-        point(svg, e[0], e[1], { tone: r.now.y >= 0 ? "up" : "down", r: 2.4, k: 0.8 });
+        point(svg, e[0], e[1], { tone: L.toneOf(r.now.y), r: 2.4, k: 0.8 });
       });
     },
   });

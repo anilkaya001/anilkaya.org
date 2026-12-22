@@ -273,7 +273,7 @@ try {
   let caught = 0;
   for (const [name, file, from, to, hash, view, steps, want, o] of PLANTED) {
     if (ONLY && !ONLY.test("planted " + name)) continue;
-    const { settle, ...rest } = o || {}, own = settle ? [async (page) => page.waitForTimeout(settle), ...steps] : steps, bad = await run({ hash, view, steps: own, o: rest }, { [file]: [[from, to]] });
+    const { settle, ...rest } = (typeof o === "function" ? o() : o) || {}, own = settle ? [async (page) => page.waitForTimeout(settle), ...steps] : steps, bad = await run({ hash, view, steps: own, o: rest }, { [file]: [[from, to]] });
     if (ONLY) console.log((bad.some((x) => want.test(x)) ? "caught " : "MISSED ") + name + "\n  " + bad.join("\n  "));
     else assert.ok(bad.some((x) => want.test(x)), "PLANTED WRONG BUILD NOT CAUGHT: " + name + " \u2014 " + JSON.stringify(bad));
     caught++;

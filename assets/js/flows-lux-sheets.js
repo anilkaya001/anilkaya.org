@@ -500,7 +500,7 @@
     const f = frame(m, { title: "Hedging grid", say: "What dealers would trade by the next close to stay hedged.", tools: null, body: [
       h("div", { class: "ls-c ls-hc" }, G ? pic : none("No scenario grid: it needs the open-interest book."), where ? h("section", { class: "ls-p" }, h("header", { class: "ls-ph" }, h("h3", null, "Where the book sits"), h("span", null, "share by expiry; dealers long calls, short puts")), where) : null),
       h("div", { class: "ls-c" }, h("div", { class: "ls-hrs" }, bars),
-        split.length ? pane("What moves it", "share of the variance", h("div", { class: "ls-split" }, split.map(([k, v]) => h("div", null, h("span", null, k), h("i", { "data-s": v < 0 ? "down" : "up", style: { "--w": f3(Math.abs(v) / big) } }), h("b", null, F.pct(v, 0, true)))))) : null,
+        split.length ? pane("What moves it", "share of the variance", h("div", { class: "ls-split" }, split.map(([k, v]) => h("div", null, h("span", null, k), h("i", { "data-s": toneOf(v), style: { "--w": f3(Math.abs(v) / big) } }), h("b", null, F.pct(v, 0, true)))))) : null,
         gp && Array.isArray(gp.g) ? pane("Through the session", "dealer gamma per 1%", clock) : null)] });
     if (G) stage(pic, (el, W, H) => {
       const rs = G.rows.map((r, i) => ({ ...r, i })).sort((a, b) => a.price - b.price), vals = G.cells.flat().filter(Boolean).map((c) => num(c.flow)).filter((v) => v !== null), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), y0 = 22, y1 = H - 34, x0 = 14, x1 = W - 118;

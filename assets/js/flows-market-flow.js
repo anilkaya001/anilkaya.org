@@ -89,7 +89,7 @@
         const at = (key, t, min, fr, get) => ({ k: key, t, l: true, min, w: `minmax(${min}px, ${fr}fr)`, by: get, first: "asc", f(n, r) { T.put(n, get(r)); } });
         T.table(box, { label: "Paths of the flow network", scroll: true, sorts: true, key: (r) => r.k, cols: () => [
           { ...at("c", "Name", 70, 1, (r) => r.c), lead: true }, at("a", "Sector", 90, 1.2, (r) => r.a), at("b", "Side", 96, 1, (r) => r.b), at("d", last, 66, 0.8, (r) => r.d),
-          { k: "v", t: "Premium", min: 70, by: (r) => r.v, f(n, r) { T.put(n, usd(r.v), r.tone ? (r.tone > 0 ? "up" : "down") : null); } },
+          { k: "v", t: "Premium", min: 70, by: (r) => r.v, f(n, r) { T.put(n, usd(r.v), r.tone ? L.toneOf(r.tone) : null); } },
           T.cell.text((r) => F.pct(r.v / m.total, 1), { k: "s", t: "Share", min: 48, by: (r) => r.v }),
         ] }).set(rows);
       });

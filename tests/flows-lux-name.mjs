@@ -85,11 +85,21 @@ function judgeName(N) {
     t(q.split === split && q.list.length === n, "reads of one book disagree when two of size have opposite signs: " + [feed, strikes, at].join());
   }
 
-  const stood = (spot, flip, feed, strikes) => { const c = makeCard(); c.spot = spot; c.regime.bookGamma = strikes; c.panels.levels.zeroGamma = { px: flip, profile: null }; return N.stand(c, feed, F); };
+  const stood = (spot, flip, feed, strikes, own) => { const c = makeCard(); c.spot = spot; c.regime.bookGamma = strikes; c.panels.levels.zeroGamma = flip === null ? undefined : { px: flip, profile: null }; return N.stand(c, feed, F, own); };
   t(stood(141.22, 129.03, 334e6, 135e6) === "Dealers are long gamma; the flip is 8.6% below, at 129.03.", "the bar says where the book stands and how far its flip is");
   t(stood(100, 103.5, -9e6, -3e6) === "Dealers are short gamma; the flip is 3.5% above, at 103.50.", "a short book says where the book stands from below its flip");
   t(stood(100, 100.03, -9e6, null) === "Dealers are short gamma; the flip is at the price, 100.03.", "a flip at the price is not a distance of nothing");
-  t([[141.22, null, 334e6, 135e6], [141.22, 129.03, null, null], [141.22, 129.03, 334e6, -135e6], [null, 129.03, 334e6, 135e6], [0, 129.03, 334e6, 135e6], [141.22, 129.03, 0, 0]].every((q) => stood(...q) === null) && N.stand(null, 1, F) === null, "the bar says nothing of a book it cannot place, or whose reads disagree");
+  t(stood(100, null, 9e6, 3e6) === "Dealers are long gamma, with no flip on record." && stood(0, 103.5, 9e6, 3e6) === "Dealers are long gamma, with no flip on record.", "a book without a curve has no flip on record");
+  t(stood(141.22, 129.03, 334e6, -135e6) === null && stood(141.22, 129.03, 334e6, -135e6, true) === "The reads of dealer gamma disagree; the flip is 8.6% below, at 129.03.", "a book whose reads disagree leaves the bar to the Neuron, and says so when the Neuron has nothing");
+  t([[141.22, 129.03, null, null], [141.22, 129.03, 0, 0]].every((q) => stood(...q) === null && stood(...q, true) === null) && N.stand(null, 1, F) === "Dealers are long gamma, with no flip on record.", "the bar says nothing of a book it cannot place");
+  const divided = makeCard(), calm = makeCard(), HEDGE = "Next session, time alone moves dealer hedges to buy $3.27B of SYA101.", BOOK = "Dealer gamma across the open-interest book is short; total dealer gamma changes sign at 129.03.";
+  for (const c of [divided, calm]) { c.spot = 141.22; c.panels.levels.zeroGamma = { px: 129.03, profile: null }; c.regime.bookGamma = c === divided ? -135e6 : 135e6; }
+  const barOf = (c, text, own, w = 200) => N.bar(c, 334e6, F, text, own, (x) => x.length <= w);
+  t(barOf(calm, HEDGE, false) === "Dealers are long gamma; the flip is 8.6% below, at 129.03." && barOf(null, HEDGE, false) === HEDGE && barOf(calm, HEDGE, false, 20) === null, "the bar opens with the book, else with what the Neuron wrote, else with nothing");
+  t(barOf(divided, HEDGE, false) === HEDGE, "a book whose reads disagree gives the bar to the Neuron");
+  t([[BOOK, false], ["", false], [HEDGE, true]].every(([x, own]) => barOf(divided, x, own) === "The reads of dealer gamma disagree; the flip is 8.6% below, at 129.03."), "but never to a sentence that takes one side of them");
+  const bareCard = makeCard(); delete bareCard.spot; bareCard.panels.levels.zeroGamma = { px: closes[251] * 0.95, profile: null };
+  t(N.stand(bareCard, 334e6, F) === "Dealers are long gamma; the flip is 5.0% below, at " + F.px(closes[251] * 0.95) + ".", "a stored card carries no spot of its own, and the bar measures from its last close");
 
   const card = makeCard(), cells = N.strip(card, CARDX, HIST, F, null), by = new Map(cells.map((c) => [c.id, c]));
   t(cells.map((c) => c.id).join() === "day,iv,rv,np,gex,vol,pc,oi,score", "nine figures in one order");
@@ -290,9 +300,12 @@ const WRONG = [
   [NAME, /missing close/, ["if (w.includes(null)) return null;", "if (w.every((q) => q === null)) return null;"]],
   [NAME, /never past them/, ["pts.length < 2 || x < pts[0][0] || x > pts[pts.length - 1][0]", "pts.length < 2"]],
   [NAME, /opposite signs/, [">= 0.1 * top", ">= 0"]],
-  [NAME, /where the book stands/, ['(g > 0 ? "long" : "short") + " gamma;', '(g < 0 ? "long" : "short") + " gamma;']],
+  [NAME, /where the book stands/, ['"Dealers are " + (g > 0 ? "long"', '"Dealers are " + (g < 0 ? "long"']],
   [NAME, /where the book stands/, ['(d < 0 ? " below, at " : " above, at ")', '(d > 0 ? " below, at " : " above, at ")']],
-  [NAME, /reads disagree/, ["|| r.split || !g) return null;", "|| !g) return null;"]],
+  [NAME, /no flip on record/, ['d === null ? ", with no flip on record."', 'd === null ? "."']],
+  [NAME, /takes one side of them/, ["own || !told || /gamma/i.test(told)", "own || !told"]],
+  [NAME, /reads disagree/, ["if (!g || (r.split && !own)) return null;", "if (!g) return null;"]],
+  [NAME, /carries no spot of its own/, ["spot = num(card && card.spot) ?? num(last(bars(card).px)), r = reads", "spot = num(card && card.spot), r = reads"]],
   [NAME, /implied by the previous close/, ["ivs.find((r) => r.date < card.sessionDate)", "ivs.find((r) => r.date <= card.sessionDate)"]],
   [NAME, /each day\u2019s own close/, ["v * at.get(on[i]) ** 2 / 100", "v * px[px.length - 1] ** 2 / 100"]],
   [NAME, /lone figure/, ["near.length >= LEAST ?", "near.length >= 999 ?"]],

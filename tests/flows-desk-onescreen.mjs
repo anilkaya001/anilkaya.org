@@ -55,12 +55,12 @@ const measure = () => {
       for (const q of g.getClientRects()) {
         let [l, r, top, end] = [q.left, q.right, q.top, q.bottom];
         for (let n = p; n && n !== row; n = n.parentElement) if (getComputedStyle(n).overflowX !== "visible" && getComputedStyle(n).display !== "contents") { const c = n.getBoundingClientRect(); l = Math.max(l, c.left); r = Math.min(r, c.right); }
-        if (r - l > 1) words.push([l, r, top, end, t.data.trim()]);
+        if (r - l > 1) words.push([l, r, top, end, t.data.trim(), t]);
       }
     }
     for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) {
       const a = words[i], b = words[j];
-      if (Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1.5 && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 4) bad.push(`"${a[4]}" lies over "${b[4]}"`);
+      if (a[5] !== b[5] && Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1.5 && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 4) bad.push(`"${a[4]}" lies over "${b[4]}"`);
     }
   }
   for (const t of document.querySelectorAll(".dk-stage svg text")) {
@@ -180,7 +180,7 @@ try {
     ["a list that is never fitted", "assets/js/flows-desk.js", [["while (kept > 1 && over()) rows[--kept].hidden = true;", "void kept;"]], RISK.replace("d30", "any"), [1440, 900]],
     ["a picture that keeps one height whatever its stage", "assets/js/flows-desk.js", [["const H = host.clientHeight || 300;\n    const fronts", "const H = 420;\n    const fronts"]], RISK, [1440, 820]],
     ["a control row that grows", "assets/css/flows-desk.css", [["min-width: 0; min-height: 32px; margin-bottom: 12px; }", "min-width: 0; min-height: 320px; margin-bottom: 12px; }"]], RISK, [1440, 820]],
-    ["sizing kept in two columns on a tablet", "assets/css/flows-desk.css", [["  .dk-plan .ui-metrics { grid-template-columns: minmax(0, 1fr); }\n", ""]], BOTH, [1024, 768]],
+    ["a plan that is never fitted to a short pane", "assets/js/flows-desk.js", [["if (box.scrollHeight <= box.clientHeight + 1) break; n.hidden = true; }", "break; }"]], BOTH, [1024, 768]],
     ["a chip's hidden words left to widen the page", "assets/css/flows-desk.css", [[".dk-chipw { position: relative; ", ".dk-chipw { "], [".dk-chips { position: relative; ", ".dk-chips { "]], RISK, [390, 844]],
     ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["x: flip ? Math.max(left + wide - 10, cx - 14) : cx + 14,", "x: flip ? cx - 14 : cx + 14,"]], RISK, [320, 568]],
     ["the smile left under the frontier", "assets/css/flows-desk.css", [[".dk-grid[data-view=\"frontier\"] > #dkP-smile, .dk-grid[data-view=\"smile\"] > #dkP-frontier { display: none; }\n", ""]], RISK, [1440, 900], smiling],

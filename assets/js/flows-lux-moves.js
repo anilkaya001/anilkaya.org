@@ -158,7 +158,7 @@
         });
         const placed = flags(items, { side, row: 14, top: g.narrow ? 74 : 4, x0: 0, x1: g.W, keep });
         for (const f of placed) {
-          const q = items.find((i) => i.id === f.id), tone = side > 0 ? "up" : "down";
+          const q = items.find((i) => i.id === f.id), tone = toneOf(side);
           s("path", { d: `M${f1(f.x)} ${f1(f.foot)}V${f1(f.y - 9)}`, stroke: hue(tone), "stroke-opacity": 0.42, "stroke-width": 1, fill: "none" }, out);
           const t = s("text", { class: "lx-tx-1 mv-flag", x: f1(f.x + side * 4), y: f1(f.y - 1), "text-anchor": side > 0 ? "start" : "end", "data-t": f.id }, out);
           s("tspan", { text: q.a }, t);

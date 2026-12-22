@@ -59,7 +59,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.labScene) return;
   const { s, F } = UI;
-  const { f1, f3, hue, hot, beam, stage, svgIn, canvasIn, light } = L;
+  const { f1, f3, hue, hot, beam, stage, svgIn, canvasIn, light, toneOf } = L;
   const TONE = { up: "up", down: "down", open: "white", none: "flat", dot: "white" };
 
   const pen = document.createElement("canvas").getContext("2d");
@@ -214,7 +214,7 @@
           if (!known(v) || v === 0) return;
           const x = GUT + j * cw, y = TOP + r * rh;
           if (map.decided[i][j] !== true) { s("rect", { class: "und", x: f1(x + cw / 2 - 1.2), y: f1(y + rh / 2 - 1.2), width: 2.4, height: 2.4 }, cells); return; }
-          s("rect", { x: f1(x + 0.75), y: f1(y + 0.75), width: f1(Math.max(1, cw - 1.5)), height: f1(Math.max(1, rh - 1.5)), rx: 2, fill: hue(v > 0 ? "up" : "down"), "fill-opacity": f3(inkOf(v, cap)) }, cells);
+          s("rect", { x: f1(x + 0.75), y: f1(y + 0.75), width: f1(Math.max(1, cw - 1.5)), height: f1(Math.max(1, rh - 1.5)), rx: 2, fill: hue(toneOf(v)), "fill-opacity": f3(inkOf(v, cap)) }, cells);
         });
       });
       const stop = map.buckets[n - 1] + 15 * MINUTE;
@@ -338,7 +338,7 @@
       s("text", { class: "lx-tx-3 tick", x: W, y: H - 24, "text-anchor": "end", "data-t": String(t1), text: F.time(t1) }, svg);
       for (const q of d.signs || []) {
         const x = X(hold(q.t + 15 * MINUTE, t0, t1));
-        if (q.delta) s("path", { class: "pt " + (q.delta > 0 ? "up" : "dn"), d: triangle(x, H - 10, 4, q.delta), fill: hue(q.delta > 0 ? "up" : "down"), "data-t": String(q.t) }, svg);
+        if (q.delta) s("path", { class: "pt " + (toneOf(q.delta) === "up" ? "up" : "dn"), d: triangle(x, H - 10, 4, q.delta), fill: hue(toneOf(q.delta)), "data-t": String(q.t) }, svg);
         else s("rect", { class: "pt fl", x: f1(x - 4), y: H - 11, width: 8, height: 2, fill: hue("flat"), "data-t": String(q.t) }, svg);
       }
     });

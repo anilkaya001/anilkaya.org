@@ -418,7 +418,7 @@ function politicalFacts(p, at, note) {
       { latestFiled: latest, freshFilings: fresh }));
   }
 
-  const census = blockCensus(p, "disclosure block", note);
+  const census = blockCensus(p, "political", "disclosure block", note);
   if (census.total > 0) {
     out.push(f("political/blocks", ["political", "congress", "blocks", "coverage"],
       census.answered + " of the " + census.total +
@@ -431,7 +431,7 @@ function politicalFacts(p, at, note) {
 function pulseFacts(p, at, note) {
   const f = maker("pulse", at);
   const out = [];
-  const census = blockCensus(p, "pulse feed", note);
+  const census = blockCensus(p, "pulse", "pulse feed", note);
   if (census.total === 0) return out;
   out.push(f("pulse/coverage", ["pulse", "feeds", "tide", "darkpool", "insiders", "coverage"],
     census.answered + " of the " + census.total +
@@ -461,7 +461,16 @@ function metaFacts(p, at) {
   return out;
 }
 
-function blockCensus(payload, label, note) {
+const BLOCK_SAID = {
+  "political/buyers": "disclosed buyer list", "political/assets": "disclosed asset list", "political/clusters": "joint disclosure list",
+  "political/recent": "newest disclosure list", "political/holders": "Congress holder list", "political/late": "late disclosure list",
+  "political/unusual": "unusual disclosure list", "political/money": "disclosed dollar table", "political/held": "disclosed holding list",
+  "pulse/tide": "market tide", "pulse/totals": "session premium total", "pulse/oiChange": "open interest change list",
+  "pulse/netImpact": "net premium by name", "pulse/insiders": "insider trade list", "pulse/darkpool": "off-exchange print list",
+  "pulse/seasonality": "seasonality table", "pulse/totalsHistory": "premium history",
+};
+
+function blockCensus(payload, source, label, note) {
   let answered = 0, total = 0;
   for (const key of Object.keys(payload)) {
     const block = payload[key];
@@ -469,7 +478,7 @@ function blockCensus(payload, label, note) {
     if (typeof block.status !== "string") continue;
     total++;
 
-    const what = key + " " + label;
+    const what = BLOCK_SAID[source + "/" + key] || key + " " + label;
     if (PUBLISHED_QUIET.has(block.status)) {
       note("quiet", what, silenceOf({ status: "ok", rows: [] }, what).say, block.reason);
       continue;

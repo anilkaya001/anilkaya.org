@@ -35,7 +35,7 @@
     sideKey: "Plus (+): takers bought. The Ledger shows it as minus (−).",
     leanNone: "Waiting for the first held window.",
     by: { all: "By tilt", sector: "By premium", name: "By premium" },
-    names: (n) => n + " names by premium",
+    names: (n, shown) => (shown < n ? "largest " + shown + " of " + grouped(n) + " by premium" : grouped(n) + " names by premium"),
     none: (list) => "No held windows: " + list + ".",
     openSession: (label) => "Open the " + label,
     paidHead: { all: "Sector", sector: "Name", name: "Contract" },
@@ -742,7 +742,7 @@
     put($("sfPaidCap"), WORDS.by[kind]);
     data(root, "names", P.names.length ? "1" : "0");
     put($("sfPaidNone"), d.paid.empty.length ? WORDS.none(d.paid.empty.join(", ")) : "");
-    put($("sfNamesCap"), P.names.length ? WORDS.names(grouped(d.paid.of)) : "");
+    put($("sfNamesCap"), P.names.length ? WORDS.names(d.paid.of, P.names.length) : "");
     const tree = kind === "all" && WALL.matches && P.names.length > 0;
     P.flat = tree || (kind !== "all" && !small());
     setList(listOn("paid", $("sfPaidList"), mainCols, $("sfPaidAll")), tree ? treeOf(P.rows, P.names, 4) : P.rows, 24, P.flat ? [24, 34] : [32, 84]);

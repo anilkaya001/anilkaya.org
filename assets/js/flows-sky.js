@@ -80,7 +80,7 @@
   const tone = (token) => X.ink(token);
   const lamp = (l) => {
     if (!inks) inks = { white: tone("--white"), whiteHot: tone("--white-hot"), up: tone("--up"), upHot: tone("--up-hot"), down: tone("--down"), downHot: tone("--down-hot") };
-    const side = l.hue < 0 ? "down" : "up", k = Math.abs(l.hue);
+    const side = l.hue < 0 ? "down" : l.hue > 0 ? "up" : "white", k = Math.abs(l.hue);
     return { ink: mix(inks.white, inks[side], k), hot: mix(inks.whiteHot, inks[side + "Hot"], k), reach: l.reach, calm: l.calm, power: l.power };
   };
 

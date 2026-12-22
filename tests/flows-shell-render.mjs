@@ -33,7 +33,7 @@ const OVER = [
   { id: "the search", on: "dwt", at: "#fxSearch", find: true },
   { id: "the Neuron", on: "dwtm", at: ".orc-orb", sheet: ".orc-sheet" },
   { id: "the rail", on: "dwtm", at: "#fxSideBtn", rail: true },
-  { id: "a pane's info button", on: "dwt", path: "/flows/", at: 'main button.lx-meta[aria-controls="fxPop"]', pop: true },
+  { id: "a pane's info button", on: "dwt", path: "/flows/", at: 'main button.lx-meta[aria-controls="fxPop"]:not([data-bare])', pop: true },
 ];
 
 async function overlays(browser, size, { patch = null, only = null } = {}) {
