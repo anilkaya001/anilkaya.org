@@ -1504,7 +1504,7 @@ ${UI_CHART_SCRIPTS}
 </html>`;
 }
 
-export function tickerPage({ username = "", scenes = false, privateLens = false, research = false, design = false, bars = false, now = Date.now() } = {}) {
+export function tickerPage({ username = "", scenes = false, privateLens = false, research = false, design = false, bars = false, odds = false, now = Date.now() } = {}) {
   return flowsDocument({
     title: "Ticker",
     description: "One name's options dossier: price against the priced move, the Neuron verdict with priced structures, and the dealer book, volatility, flow and positioning behind it.",
@@ -1580,7 +1580,9 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>
   <i hidden data-defer="live" data-src="${v("/assets/js/flows-ticker-live.js")}" id="ftLive"></i>${bars ? `
   <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars-ind.js")}" data-css="${v("/assets/css/flows-bars.css")}"></i>
-  <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars.js")}" id="ftBars"></i>` : ""}${research ? `
+  <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars.js")}" id="ftBars"></i>` : ""}${bars && odds ? `
+  <i hidden data-defer="odds" data-src="${v("/assets/js/flows-quant-odds.bundle.js")}"></i>
+  <i hidden data-defer="odds" data-src="${v("/assets/js/flows-ticker-odds.js")}" data-layer="odds" data-label="Odds" data-sizes="1d 1w" data-lost="The field did not load." id="ftOdds"></i>` : ""}${research ? `
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-research-model.bundle.js")}" data-css="${v("/assets/css/flows-ticker-response.css")}"></i>
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-ticker-response.js")}" id="ftResponse"></i>` : ""}${privateLens ? `
   <i hidden data-defer="private" data-src="${v("/assets/js/flows-ticker-private.js")}" data-css="${v("/assets/css/flows-ticker-private.css")}" id="ftPrivate"></i>` : ""}${scenes ? `
