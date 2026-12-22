@@ -422,7 +422,7 @@
     }
     pane.evRows = rows;
     const count = () => { B.hang(pane, pane.evAll); const n = named(pane.evRows) - pane.evT.reduce((a, t) => a + named(t.rows.slice(0, t.shown)), 0); pane.evAll.hidden = n < 1; pane.evAll.textContent = "+" + n + " more"; if (o.axis) o.axis(host); };
-    if (pane.evSplit !== split) {
+    if (pane.evSplit !== split || !host.firstChild) {
       pane.evSplit = split;
       host.replaceChildren();
       host.classList.toggle("is-split", split > 0);
