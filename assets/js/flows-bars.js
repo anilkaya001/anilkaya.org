@@ -245,7 +245,7 @@
     const S = { ...readPref(), levels: levelsOf(opts && opts.levels), raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: null, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const cache = new Map();
     const pts = new Map();
-    let drag = null, timer = null, told = null, axis = null, lay = null;
+    let drag = null, timer = null, told = null, axis = null, lay = null, show = null;
     const reach = (span) => S.t.length + (S.far ? S.far.gap(span) - GEO.RIGHT : 0);
     const zoomView = (v, n, f, at) => pure.zoomView(v, reach((v.to - v.from) * f), f, at);
     const openView = (n) => (S.home = S.far ? S.far.home() : pure.openView(n));
@@ -311,7 +311,7 @@
       const hit = cache.get(tf);
       if (hit && Date.now() - hit.at < 60000) { S.failed = null; take(hit.p, false); return; }
       if (!S.b || !S.raw || S.raw.tf !== tf) showState("pending", "Reading the bars.");
-      return fetch("/api/flows/bars?t=" + encodeURIComponent(ticker) + "&tf=" + tf, { headers: { Accept: "application/json" } })
+      fetch("/api/flows/bars?t=" + encodeURIComponent(ticker) + "&tf=" + tf, { headers: { Accept: "application/json" } })
         .then((r) => r.json().then((j) => ({ r, j }), () => ({ r, j: null })))
         .then(({ r, j }) => {
           if (seq !== S.seq || S.dead) return;
@@ -345,6 +345,7 @@
       });
       S.view = reset || !S.view ? openView(S.b.n) : clampView(S.view, reach());
       if (reset) { S.cross = null; S.keyed = false; }
+      if (!S.styled) show();
       hideState();
       chrome();
       size();
@@ -699,8 +700,9 @@
     const redo = () => { if (S.b && !S.dead) rebuild(S.view === S.home); };
     const met = layer && layer.then((o) => o.attach({ S, plot, canvas, slot, note, opts, redo, paint, keep: () => writePref(S) })).then((l) => { if (S.dead) l.destroy(); else { lay = l; redo(); } }).catch(console.error);
     chrome();
-    const first = load();
-    Promise.all([styled, met && Promise.race([met, first.then(() => new Promise((done) => setTimeout(done, 600)))])]).then(() => { S.styled = true; if (S.b) paint(); });
+    const due = new Promise((done) => { show = () => setTimeout(done, 600); });
+    load();
+    Promise.all([styled, met && Promise.race([met, due])]).then(() => { S.styled = true; if (S.b) paint(); });
 
     const api = Object.freeze({
       repaint: () => { if (S.b) paint(); },

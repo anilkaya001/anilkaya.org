@@ -112,7 +112,7 @@
 
   const UI = window.FlowsUI, FQ = window.FlowsQuant;
   if (!UI || !FQ || !FQ.odds) return;
-  const { h, F } = UI, Q = FQ.odds, { share, rest } = words(F.pct);
+  const { h, F } = UI, Q = FQ.odds, { share, rest } = words(F.pct), AXIS = UI.bars.pure.GEO.AXIS;
   const holder = document.querySelector('i[data-defer="odds"][data-css]');
   const href = holder ? holder.getAttribute("data-css") : null;
   const styled = new Promise((done) => {
@@ -141,6 +141,7 @@
     const sheet = h("canvas", { class: "fo-light", "aria-hidden": "true" });
     const g = sheet.getContext("2d");
     canvas.before(sheet);
+    plot.style.setProperty("--fo-r", AXIS + 6 + "px");
     const pick = h("select", { class: "fo-pick", "aria-label": "Expiry at the field's right edge", onchange: () => { choose(pick.value, "odds"); } });
     const head = h("div", { class: "fo-head", hidden: "" }, pick, h("span", { "aria-hidden": "true" }, "at or above"));
     plot.append(head);
@@ -214,7 +215,7 @@
       return { t: slots.map((s) => secs(model.dates[s])), gap: (span) => (gutter() * (span === undefined ? S.view.to - S.view.from : span)) / width(), home: () => homeOf(S.b.n, slots.length, width(), gutter(), S.tf === "1w"), fit };
     }
 
-    const width = () => (S.L ? S.L.x1 - S.L.x0 : Math.max(200, plot.clientWidth - 62));
+    const width = () => (S.L ? S.L.x1 - S.L.x0 : Math.max(200, plot.clientWidth - AXIS));
     const roomy = () => width() >= LOOK.ROOMY;
     function gutter() {
       const key = [H.expiry, S.tf, pin, roomy(), S.fr ? S.fr.dp : 2].join();

@@ -143,6 +143,7 @@ const facts = (page) => page.evaluate(() => {
     pick: shown(pick) ? { value: pick.value, options: [...pick.options].map((o) => [o.value, o.textContent]), name: pick.getAttribute("aria-label") } : null, hash: location.hash, cookie: m ? decodeURIComponent(m[1]) : null, live: (document.getElementById("fxLive") || {}).textContent || "", label: c.getAttribute("aria-label"),
     hint: (document.getElementById(c.getAttribute("aria-describedby")) || {}).innerText || "", overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, texts: { light: window.__ink.texts.get("light") || [], chart: window.__ink.texts.get("chart") || [] }, clears: window.__ink.clears, puts: window.__ink.puts, anims: window.__ink.anims, focus: document.activeElement ? document.activeElement.className : "",
     tall: document.documentElement.scrollHeight,
+    edge: (() => { const q = document.querySelector(".fo-head"); return shown(q) ? q.getBoundingClientRect().right - r.left - st.layout.x1 : null; })(),
     over: (() => { const o = document.querySelector(".fb-over").getBoundingClientRect(), q = document.querySelector(".fo-head"), h = q ? q.getBoundingClientRect() : { width: 0 }; return h.width > 0 ? o.right <= h.left + 0.5 : null; })(),
   };
 });
@@ -189,6 +190,7 @@ const SECTIONS = {
     const wanted = LINES.map((p, k) => [px(fan[k][37]), pct(p)]).concat(f.levels.map((l) => [l.label, px(l.px), pct(above(m, 38, l.px))]));
     await rule("each line and each level ends with its price and its chance of a finish at or above", () => f.L.x1 - f.L.x0 >= PURE.LOOK.ROOMY && ladder.length === wanted.length && wanted.every((x) => ladder.some((r) => same(r, x))));
     await rule("the labels read down in price", () => { const at = ladder.map((r) => Number(r[r.length - 2])); return at.every((v, i) => !i || v <= at[i - 1]); });
+    await rule("the heading over the ladder ends with it, clear of the price axis", () => f.edge !== null && f.edge <= 0.5 && f.edge > -12);
     await rule("no label touches another, the light or the strike rail", () => labels.every((a, i) => a.l >= end + 8 && a.r <= f.L.x1 && labels.every((b, j) => i >= j || a.r + 1 < b.l || b.r + 1 < a.l || Math.abs(a.y - b.y) >= 11)) && (f.railLeft === null || f.railLeft >= f.L.x1) && f.over === true);
     await rule("the report stands on its own session with its date, and the band steps there", () => { const t = f.texts.chart.find((q) => q.t === "Report Oct 2, est."), w1 = (j) => Math.log(fan[0][j] / fan[4][j]); return !!t && Math.abs((t.l > G.X(n + 27) ? t.l : t.r) - G.X(n + 27)) < 9 && !f.texts.chart.some((q) => q.t === "no separate move") && m.report.session === 28 && w1(27) - w1(26) > 4 * (w1(26) - w1(25)); });
     const stroke = await pixels(page, ".fo-light", [f.L.price.y0 + 3, f.L.vol.y0 + 3].map((y) => [Math.round(G.X(n + 27)) + 0.5, y]));
@@ -560,6 +562,7 @@ const PLANTS = [
   ["levels left without names once the ladder is gone", "field", { [ODDS_JS]: [["if (!cols.name || G.end > L.x1) {", "if (!cols.name) {"]] }],
   ["the levels named by the chart and by the ladder", "field", { [BARS_JS]: [["S.far ? [] : S.levels, S.ydom", "S.levels, S.ydom"]] }],
   ["a waiting chart that prints the word null", "kept", { [BARS_JS]: [["\"Retry\") : \"\");", "\"Retry\") : null);"]] }],
+  ["a heading laid over the price axis", "field", { [ODDS_JS]: [["AXIS + 6 + \"px\"", "AXIS - 30 + \"px\""]] }],
   ["the price not handed to the rail", "field", { [BARS_JS]: [["if (cp !== S.crossPx) { S.crossPx = cp;", "if (at !== null && at < b.n && cp !== S.crossPx) { S.crossPx = cp;"]] }],
   ["the pin not in the address", "pin", { [ODDS_JS]: [["if (!quiet) { const to = pinTo(location.hash, v);", "if (false) { const to = pinTo(location.hash, v);"]] }],
   ["Escape that leaves the pin", "pin", { [ODDS_JS]: [["if (e.key === \"Escape\" && pin !== null) { setPin(null); return true; }", ""]] }],
@@ -572,7 +575,7 @@ const PLANTS = [
   ["a field that outlives its chart", "states", { [BARS_JS]: [["if (S.dead) l.destroy(); else { lay = l; redo(); }", "lay = l; redo();"]] }],
   ["old curves drawn over newer prices", "states", { [ODDS_JS]: [["if (behind >= LOOK.LAG && (model.ok || model.why === \"moved\")) return SAY.late(behind);", ""]] }],
   ["a fault in the field that takes the chart with it", "states", { [ODDS_JS]: [["      if (broken && f !== ahead) return none;\n", "      if (broken || f !== none) return f(...a);\n"]] }],
-  ["a chart that waits for the field for ever", "states", { [BARS_JS]: [["met && Promise.race([met, first.then(() => new Promise((done) => setTimeout(done, 600)))])", "met"]] }],
+  ["a chart that waits for the field for ever", "states", { [BARS_JS]: [["met && Promise.race([met, due])", "met"]] }],
   ["a withheld move drawn as a step's line", "weekly", { [ODDS_JS]: [["if (!r.step) put(", "if (false) put("]] }],
   ["the page's record of the report never read", "weekly", { [ODDS_JS]: [["term: x.term || null, now:", "term: null, now:"]] }],
   ["a report after the close dated by the session that trades on it", "states", { [ODDS_JS]: [["e.eventDay === r.date && e.date < r.date ? e.date : null", "null"]] }],
