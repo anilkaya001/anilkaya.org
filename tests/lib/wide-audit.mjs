@@ -74,6 +74,12 @@ export const wideRead = ({ modules, gutter }) => {
     if (body) { const br = body.getBoundingClientRect(); share = r.width * r.height / Math.max(1, br.width * br.height); spare = (br.bottom - Math.min(br.bottom, inkBottom(body))) / Math.max(1, br.height); }
     charts.push({ id: name(mod || el.closest("[id]") || el), kind: el.tagName.toLowerCase(), w: Math.round(r.width), h: Math.round(r.height), fill, share, spare });
   }
+  for (const host of main.querySelectorAll(".lx-plot")) {
+    const q = host.getBoundingClientRect(), pictures = [...host.querySelectorAll("svg, canvas")];
+    if (!shown(host) || !pictures.length || q.width * q.height < 9000 || q.height < 36) continue;
+    const over = (r) => Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)) / (q.width * q.height);
+    charts.push({ id: name(host.closest(".ui-mod") || host.closest("[id]") || host), kind: "plot", w: Math.round(q.width), h: Math.round(q.height), fill: Math.max(...pictures.map((p) => over(p.getBoundingClientRect()))), share: 0, spare: 0 });
+  }
   return { cover: lit / grid.length, band, area: [Math.round(area.r - area.l), Math.round(area.b - area.t)], lists, charts };
 };
 
