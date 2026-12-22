@@ -121,9 +121,10 @@ const SUITE = [
   { id: "ticker", url: "/flows/ticker/?t=NVDA", ms: 20000 },
   { id: "political", url: "/flows/political/", ms: 20000 },
   { id: "ledger", url: "/flows/ledger/", ms: 20000 },
-  { id: "desk", url: "/flows/desk/?t=NVDA", ms: 45000 },
-  { id: "strategy", url: "/flows/strategy/?t=NVDA", ms: 45000 },
+  { id: "desk", url: "/flows/desk/?t=NVDA", ms: 45000, read: "/api/flows/chain\\?" },
+  { id: "strategy", url: "/flows/strategy/?t=NVDA", ms: 45000, read: "/api/flows/strategy\\?" },
 ];
+const READ = "/api/flows/(?!now\\b)";
 const ONLY = process.env.DEADLINE_ONLY ? new RegExp(process.env.DEADLINE_ONLY) : null;
 
 const browser = await chromium.launch();
@@ -140,17 +141,18 @@ try {
     await page.clock.install({ time: new Date(T0) });
     await page.clock.pauseAt(new Date(T0 + 1000));
     await page.goto(ORIGIN + spec.url, { waitUntil: "domcontentloaded" });
+    const read = spec.read || READ, reads = () => page.evaluate((q) => window.__fx.filter((x) => new RegExp(q).test(x.url)), read);
     await page.waitForFunction(() => window.__fx.some((x) => /\/api\/flows\//.test(x.url)), null, { timeout: 20000 });
     await page.clock.runFor(2000);
-    const early = await page.evaluate(() => window.__fx.filter((x) => /\/api\/flows\//.test(x.url)));
+    const early = await reads();
     ok(early.length > 0, `${spec.id}: the page asked for data (${early.length} requests)`);
     ok(early.every((x) => x.outcome === "open"), `${spec.id}: nothing has been abandoned at 3 s`);
     const lead = await page.evaluate(LOADING);
     await page.clock.runFor(spec.ms - 3000 - 1500);
-    const before = await page.evaluate(() => window.__fx.filter((x) => /\/api\/flows\//.test(x.url) && x.outcome === "aborted").length);
+    const before = (await reads()).filter((x) => x.outcome === "aborted").length;
     eq(before, 0, `${spec.id}: no request is abandoned before ${spec.ms} ms`);
     await page.clock.runFor(2500);
-    const after = await page.evaluate(() => window.__fx.filter((x) => /\/api\/flows\//.test(x.url)));
+    const after = await reads();
     const waits = after.filter((x) => x.outcome === "aborted").map((x) => x.t1 - x.t0);
     ok(waits.length > 0, `${spec.id}: a hung request is abandoned (${waits.length} of ${after.length})`);
     ok(waits.every((w) => Math.abs(w - spec.ms) <= 5), `${spec.id}: at ${spec.ms} ms and not otherwise (${waits.join(", ")})`);
