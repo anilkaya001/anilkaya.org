@@ -45,6 +45,24 @@ const measure = () => {
     const s = getComputedStyle(n);
     if (n.scrollWidth > n.clientWidth + 1 && s.overflowX !== "visible") bad.push(`cut: "${n.textContent.slice(0, 40)}"`);
   }
+  for (const row of [...document.querySelectorAll("#dkList .dk-row")].filter(seen).slice(0, 6)) {
+    const words = [], walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    for (let t; (t = walk.nextNode());) {
+      const p = t.parentElement;
+      if (!t.data.trim() || !seen(p) || p.closest("small, .dk-earn-t, .visually-hidden")) continue;
+      const g = document.createRange();
+      g.selectNodeContents(t);
+      for (const q of g.getClientRects()) {
+        let [l, r, top, end] = [q.left, q.right, q.top, q.bottom];
+        for (let n = p; n && n !== row; n = n.parentElement) if (getComputedStyle(n).overflowX !== "visible" && getComputedStyle(n).display !== "contents") { const c = n.getBoundingClientRect(); l = Math.max(l, c.left); r = Math.min(r, c.right); }
+        if (r - l > 1) words.push([l, r, top, end, t.data.trim()]);
+      }
+    }
+    for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) {
+      const a = words[i], b = words[j];
+      if (Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1.5 && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 4) bad.push(`"${a[4]}" lies over "${b[4]}"`);
+    }
+  }
   for (const t of document.querySelectorAll(".dk-stage svg text")) {
     const q = t.getBoundingClientRect(), b = t.ownerSVGElement.getBoundingClientRect();
     if (q.width && (q.left < b.left - 1 || q.right > b.right + 1)) bad.push(`"${t.textContent}" leaves the picture`);
@@ -167,6 +185,7 @@ try {
     ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["x: flip ? Math.max(left + wide - 10, cx - 14) : cx + 14,", "x: flip ? cx - 14 : cx + 14,"]], RISK, [320, 568]],
     ["the smile left under the frontier", "assets/css/flows-desk.css", [[".dk-grid[data-view=\"frontier\"] > #dkP-smile, .dk-grid[data-view=\"smile\"] > #dkP-frontier { display: none; }\n", ""]], RISK, [1440, 900], smiling],
     ["a phone that keeps the desk's columns", "assets/css/flows-desk.css", [["  .dk-four { grid-template-columns: minmax(0, 1fr); gap: 8px; }\n", "  .dk-four { grid-template-columns: repeat(4, 200px); gap: 8px; }\n"]], RISK, [390, 844]],
+    ["a short call's premium laid over its ratio on a phone", "assets/css/flows-desk.css", [["  .dk-row[data-strategy=\"sc\"][data-ratio] .dk-prem { display: none; }\n", ""]], SC, [390, 844]],
     ["a wide sheet on a phone", "assets/css/flows-lux-tools.css", [["{ width: 100vw; max-width: 100vw; margin: auto 0 0; }", "{ width: 1080px; max-width: none; margin: auto; }"]], BOTH, [390, 844]],
     ["terms that open in a corner", "assets/css/flows-lux-tools.css", [["max-height: calc(100dvh - 24px); margin: auto; padding: 0;", "max-height: calc(100dvh - 24px); margin: 0; padding: 0;"]], SC, [1440, 900]],
   ];

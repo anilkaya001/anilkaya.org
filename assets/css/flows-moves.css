@@ -139,6 +139,7 @@
 @media (max-width: 899px) {
   .mv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .mv-title { justify-content: space-between; min-height: 32px; }
+  .mv-view .ui-seg { grid-auto-columns: auto; }
   .mv-stamp { display: none; }
   .mv-lead { display: grid; gap: 12px; min-height: 0; margin: 0; }
   .mv-facts { justify-content: space-between; gap: 8px; }
