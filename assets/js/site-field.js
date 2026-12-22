@@ -5,7 +5,7 @@
   const WIDE = 0.8, EDGE_X = 1.95, DEEP = 0.5, EDGE_Z = 1.2, TRUE_B = 0.4, TRUE_C = 0.12, SD = 0.19, WILD = 0.4, WILD_SHARE = 0.16;
   const REST = Object.freeze([1.08, 1.02]), REST_TALL = Object.freeze([-0.62, 0.44]), REACH_Y = 1.7;
   const LAND = 0.62, FALL = 1.35, ARRIVED = 1.6;
-  const D0 = 6, PITCH = 0.25, PITCH_TALL = 0.3, BREATH = 0.05, BREATH_S = 17;
+  const D0 = 6, PITCH = 0.25, PITCH_TALL = 0.3, BREATH = 0.05, BREATH_S = 17, NOD = 0.6, NOD_AT = 2.2, NOD_S = 2;
 
   function sfc32(seed) {
     let a = 0x9e3779b9 ^ seed, b = 0x243f6a88 + seed | 0, c = 0xb7e15162, d = 1;
@@ -91,12 +91,13 @@
     return;
   }
 
-  const cv = document.getElementById("field"), pin = cv && cv.closest(".you__pin"), scene = cv && cv.closest(".you");
+  let cv = document.getElementById("field");
+  const pin = cv && cv.closest(".you__pin"), scene = cv && cv.closest(".you");
   if (!cv || !pin || !scene) return;
 
   const STILL = matchMedia("(prefers-reduced-motion: reduce)"), PLAIN = ["(prefers-contrast: more)", "(forced-colors: active)"].map((q) => matchMedia(q));
   const want = (/[?&]light=(gl|2d)\b/.exec(location.search) || [])[1] || null;
-  const tall = innerWidth / innerHeight < 0.8, small = Math.min(innerWidth, innerHeight) < 600;
+  const small = Math.min(innerWidth, innerHeight) < 600, upright = () => innerWidth / innerHeight < 0.8;
   const N = small ? PHONE : DESK, data = cloud(N), W0 = N * SHARE;
 
   const base = new Float64Array(3), F = new Float64Array(3), F0 = new Float64Array(3), D = new Float64Array(3), V = new Float64Array(3), inv = new Float64Array(6), M0 = new Float64Array(10), M1 = new Float64Array(10);
@@ -107,10 +108,11 @@
   const lag = (() => { const r = sfc32(SEED ^ 7); return Float32Array.from(xs, (x) => delayOf(x, r())); })();
   const sigma = Math.sqrt(squares(moments(xs, raw, zs, N, M0), base, 1).rss / (N - 3));
 
+  let tall = upright();
   const home = tall ? REST_TALL : REST;
   const S = {
     W: 0, H: 0, roll: 0, dpr: 1, unit: 1, f: 1, cx: 0, cy: 0, foot: 0, age: 0, t: 0, yaw: 0, pitch: PITCH, dip: 0, dipTo: 0, dipV: 0,
-    me: home.slice(), goal: home.slice(), want: home.slice(), up: 0, dim: 1, k: 1, at: null, edge: EDGE_X, high: REACH_Y, deepest: -REACH_Y, pull: 0, grip: 0, spread: 1, spreadV: 0, squash: 1, manual: false, held: false, touched: false, sea: 1e5, lift: 0, r2: 0, from: 0, to: 0, front: 9, on: false, live: null, frames: 0, zones: [], kept: false,
+    me: home.slice(), goal: home.slice(), want: home.slice(), up: 0, dim: 1, k: 1, at: null, edge: EDGE_X, high: REACH_Y, deepest: -REACH_Y, pull: 0, grip: 0, spread: 1, spreadV: 0, squash: 1, manual: false, held: false, touched: false, sea: 1e5, lift: 0, r2: 0, from: 0, to: 0, front: 9, on: false, live: null, frames: 0, zones: [], kept: false, most: 9, slow: 0, home: home[1],
   };
   const cam = { c: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] };
   let qx = 0, qy = 0, qd = 1;
@@ -593,7 +595,7 @@ void main() {
     const [dip, dipV] = calm ? [STILL.matches ? 0 : S.dipTo, 0] : spring(S.dip, S.dipV, S.dipTo, 9, 1, dt);
     S.dip = dip; S.dipV = dipV;
     const rest = tall ? PITCH_TALL : PITCH;
-    const way = soft(S.dip), alive = calm ? 0 : 1 - way;
+    const way = soft(S.dip), alive = STILL.matches ? 0 : 1 - way;
     S.pitch = rest + (-Math.atan(D[2]) - rest) * way + 0.012 * alive * Math.sin(S.t * 0.53);
     S.yaw = BREATH * alive * Math.sin(S.t * 2 * Math.PI / BREATH_S);
     S.roll = Math.atan(D[1]) * way;
@@ -605,6 +607,7 @@ void main() {
     S.pull = soft((S.age - 0.92) / 0.4);
     S.up = 1.1 * (1 - out3((S.age - 0.86) / 0.5));
     if (S.aim && !S.held) S.goal = worldOf(S.aim[0], S.aim[1]);
+    if (!S.touched && !calm) { const u = clamp((S.age - NOD_AT) / NOD_S, 0, 1); S.goal[1] = S.home - NOD * Math.sin(Math.PI * u) ** 2; if (u > 0 && u < 1) S.want[1] = S.goal[1]; }
     if (!S.held) {
       S.grip = S.aim ? Math.min(1, S.grip + dt / 0.38) : S.grip;
       const k = calm || !S.aim ? 1 : S.grip >= 1 ? 1 : 1 - Math.exp(-dt * (7 + 40 * S.grip * S.grip));
@@ -639,6 +642,7 @@ void main() {
   function place() {
     const W = pin.clientWidth, H = pin.clientHeight;
     if (!W || !H) return;
+    tall = upright();
     const under = scene.querySelector(".day"), words = pin.querySelector(".hero");
     S.lift = 0;
     if (under && words) {
@@ -646,7 +650,7 @@ void main() {
       S.lift = Math.max(0, Math.round(-free));
       scene.style.setProperty("--lift", S.lift + "px");
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, small ? 2.5 : 2, Math.sqrt((small ? 2.4e6 : 4.2e6) / (W * H)));
+    const dpr = Math.min(window.devicePixelRatio || 1, small ? 2.5 : 2, S.most, Math.sqrt((small ? 2.4e6 : 4.2e6) / (W * H)));
     S.W = W; S.H = H; S.dpr = Math.max(0.75, dpr);
     const cw = Math.round(W * S.dpr), ch = Math.round(H * S.dpr);
     if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; if (S.light) S.light.resize(); }
@@ -661,12 +665,22 @@ void main() {
     for (const el of seen(scene.querySelectorAll(".day__say, .day__zone, .disclaimer__summary"))) { const q = box(el, 4); if (q[3] < top + 2) S.zones.push({ r: [q[0], q[1] - top, q[2], Math.min(q[3], top - 6) - top], cap: 0.2, day: true }); }
     S.zones.length = Math.min(10, S.zones.length);
     const hero = pin.querySelector(".hero"), foot = say.box && !say.box.hidden ? box(say.box, 0)[1] : H * 0.86;
-    S.cyRest = tall && hero ? (box(hero, 0)[3] + foot) / 2 + H * 0.01 : H * 0.575;
+    const over = hero ? box(hero, 0)[3] : 0;
+    S.cyRest = tall && hero ? (over + foot) / 2 + H * 0.01 : H * 0.575;
+    if (!S.touched) {
+      const rest = tall ? REST_TALL : REST;
+      S.home = tall ? clamp((S.cyRest - over - 34) / S.unit, 0.1, rest[1]) : rest[1];
+      S.goal = [rest[0], S.home]; S.want = S.goal.slice();
+    }
     const day = scene.querySelector(".day");
     S.cyFold = day && line ? H - day.offsetHeight + line.offsetTop + line.offsetHeight / 2 + S.lift : H * 0.62;
   }
 
   let raf = 0, last = 0, due = 0;
+  function pace(gap) {
+    S.slow = Math.max(0, S.slow + (gap > 26 ? 1 : -0.5));
+    if (S.slow > 40 && S.dpr > 1) { S.most = Math.max(1, S.dpr * 0.75); S.slow = 0; place(); }
+  }
   const awake = () => S.on && !document.hidden && !STILL.matches && !S.kept && !S.manual;
   function tick(now) {
     raf = 0;
@@ -674,6 +688,7 @@ void main() {
     raf = requestAnimationFrame(tick);
     const gap = last ? now - last : 16;
     if (now < due && gap < 30) return;
+    if (last && !due && S.age > 0.4) pace(gap);
     last = now;
     const busy = advance(Math.min(0.05, gap / 1000));
     due = busy || now - (S.moved || -1e9) < 900 ? 0 : now + 30;
@@ -740,7 +755,8 @@ void main() {
   function scrolled() {
     const run = scene.offsetHeight - pin.offsetHeight, y = -scene.getBoundingClientRect().top;
     S.dipTo = run > 8 ? clamp(y / run, 0, 1) : 0;
-    pin.style.setProperty("--gone", soft(S.dipTo * 3.2).toFixed(3));
+    pin.style.setProperty("--gone", soft(S.dipTo * 5).toFixed(3));
+    scene.style.setProperty("--come", run > 8 ? soft(S.dipTo * 4).toFixed(3) : "1");
     sea();
     if (S.kept && !STILL.matches) redraw();
     if (awake()) wake();
@@ -751,7 +767,7 @@ void main() {
     if (say.box) say.box.hidden = false;
     try { S.light = want === "2d" ? null : glow(); } catch (err) { S.light = null; cv.dataset.fault = String(err && err.message).slice(0, 300); }
     if (!S.light) {
-      if (cv.dataset.fault) { const next = cv.cloneNode(false); cv.replaceWith(next); }
+      if (cv.dataset.fault) { const next = cv.cloneNode(false); cv.replaceWith(next); cv = next; cv.field = handle; }
       S.light = brush();
     }
     if (!S.light) return;
@@ -781,7 +797,7 @@ void main() {
     pin.dataset.ready = "1";
   }
 
-  cv.field = Object.freeze({
+  const handle = cv.field = Object.freeze({
     seek(sec) { S.manual = true; cancelAnimationFrame(raf); raf = 0; if (sec < S.age) { S.age = 0; S.fell = 0; D[0] = 0.3; D[1] = D[2] = 0; V.fill(0); } while (S.age < sec) advance(Math.min(1 / 60, sec - S.age)); paint(); return this.state(); },
     aim(x, y) { S.aim = x === null ? null : [x, y]; S.grip = 1; },
     hold(on) { S.held = !!on; },
