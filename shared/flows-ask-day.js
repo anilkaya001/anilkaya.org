@@ -77,7 +77,7 @@ function fundsOnly(doc, sector, now) {
     line: r.t + "'s options lean" + (st.running ? "" : "ed") + (mine ? " " : " most ") + way(r.lean) + on + ", " + pct(r.lean, 1, true) + (r.gross === null ? "." : ", on " + money(r.gross) + ".") }) };
 }
 
-export function sectorsLook(breadth, market, { sector = null, when = null } = {}, { now = null } = {}) {
+export function sectorsLook(breadth, market, { sector = null, when = null, order = null } = {}, { now = null } = {}) {
   const rows = sectorRows(breadth), day = dayOf(breadth && breadth.session);
   if (rows.length < DAY_VIEW.least || !day) return fundsOnly(market, sector, now);
   const at = readOf(breadth), st = standing("breadth", { session: day, at }, now), last = rows.reduce((m, r) => Math.max(m, r.at ?? 0), 0) || instantOf(at), same = dayOf(market && market.session) === day, funds = new Map(same ? fundRows(market).map((r) => [r.name, r]) : []), n = rows.length, sum = rows.reduce((a, r) => a + r.net, 0), sold = rows.filter((r) => r.net < 0).length;
@@ -90,7 +90,8 @@ export function sectorsLook(breadth, market, { sector = null, when = null } = {}
     own ? fact("sectors/" + own.fund, own.name + " ranked number " + (mine + 1) + " of " + n + " from the most bullish, at " + money(own.net, true) + ".", "sectors", at) : null,
     other ? fact("sectors/other", other, "sectors", at) : null,
   ].filter(Boolean);
-  const lead = st.live ? "Premium leans" : st.running ? "Premium leaned" : "On " + shortDay(day) + " premium leaned", pair = low.net < 0 ? lead + " most bearish in " + low.name + ", " + money(low.net, true) + ". " + (first.net > 0 ? "Most bullish " + (st.live ? "is " : "was ") : "Least " + (st.live ? "is " : "was ")) + first.name + ", " + money(first.net, true) + "." : lead + " most bullish in " + first.name + ", " + money(first.net, true) + ". Least " + (st.live ? "is " : "was ") + low.name + ", " + money(low.net, true) + ".";
+  const apart = first.net > 0 && low.net < 0, ends = [[first, apart ? ["leads", "led"] : ["stands highest", "stood highest"]], [low, apart ? ["trails", "trailed"] : ["stands lowest", "stood lowest"]]], told = order === "low" ? [ends[1], ends[0]] : ends;
+  const pair = (st.running ? "" : "On " + shortDay(day) + " ") + told.map(([r, verb], i) => r.name + " " + verb[st.live ? 0 : 1] + ", " + money(r.net, true) + (i ? "." : " of net premium.")).join(" ");
   return { facts, used: n, view: envelope("sectors", "Premium by sector", { at, session: day, ...clocked(st), sub: "Every name's net option premium, " + shortDay(day), open: [["SECT", null], ["TIDE", null]],
     figures: [figure("All " + n + " sectors", sum, "money", { k: "sectorNet", signed: true }), figure("Below zero", sold + " of " + n, "text", { k: "sectorSold" }), of ? figure(of.t + "'s own options", of.lean, "pct", { k: "sector", signed: true, note: of.gross === null ? null : "on " + money(of.gross) }) : null].filter(Boolean),
     rows: rows.map((r) => { const f = funds.get(r.name); return [r.name, Math.round(r.net), r.fund, f ? round(f.lean, 6) : null, f ? kept(f.chg) : null, f ? f.gross : null]; }), mark: own ? own.name : null, floor: DAY_VIEW.floor,

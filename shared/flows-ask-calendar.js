@@ -1,4 +1,4 @@
-import { VIEW, columnOf, count, dayOf, envelope, fin, kept, pct, shortDay, str, universeOk } from "./flows-ask-kit.js";
+import { VIEW, columnOf, count, dayOf, envelope, fin, kept, listed, pct, shortDay, str, universeOk } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { addSessions } from "./flows-calendar.js";
 import { cleanLabel } from "./flows-dossier.js";
@@ -51,6 +51,22 @@ export function timedRows(universe, call, events) {
 }
 
 const TIMED = Object.freeze({ bmo: " before the open", amc: " after the close" });
+const SAID = Object.freeze({ names: 4, words: 14 });
+const brief = (s) => (s.split(" ").length <= SAID.words ? s : null);
+const daysOf = (rows) => [...new Set(rows.map((x) => x.d))].sort();
+
+function dueSaid(due, traded, { span, sector, timed, days }) {
+  const on = daysOf(due), n = due.length, big = due[0], over = on.length > 1 ? "from " + shortDay(on[0]) + " to " + shortDay(on[on.length - 1]) : "on " + shortDay(on[0]), before = !traded.length ? "" : " " + count(traded.length, "name") + " already traded " + (traded.length === 1 ? "its own." : "theirs.");
+  const each = on.map((d, i) => { const names = due.filter((x) => x.d === d).map((x) => x.t); return listed(names) + (i ? "" : (names.length === 1 ? " reports" : " report") + timed) + " on " + shortDay(d); }).join(", ") + ".", all = listed(due.map((x) => x.t)) + " report" + timed + " " + over + ".";
+  const named = n > SAID.names ? null : brief(each) || brief(all);
+  if (named) return named + before;
+  return n + " " + (sector || "screened") + " names report" + timed + " " + (traded.length ? over : span ? spanSaid(span) : "in the next " + count(days, "session")) + ". " + big.t + " is the largest" + (on.length > 1 ? ", on " + shortDay(big.d) : "") + ".";
+}
+
+function tradedSaid(rows, span) {
+  const n = rows.length, big = rows[0], day = big.c === null ? "." : ", " + pct(big.c, 2, true) + " that day.", named = n > SAID.names || n === 1 ? null : brief(listed(rows.map((x) => x.t)) + " traded reports " + spanSaid(span) + ".");
+  return named ? named + " " + big.t + " is the largest" + day : count(n, "screened name") + (n === 1 ? " traded a report " : " traded reports ") + spanSaid(span) + ". " + (n === 1 ? "It is " : "The largest is ") + big.t + day;
+}
 
 export function reportsView(universe, { days = 5, when = null, sector = null, time = null } = {}, { events = null } = {}) {
   const got = timedRows(universe, { days, when, sector, time }, events);
@@ -73,7 +89,7 @@ export function reportsView(universe, { days = 5, when = null, sector = null, ti
   if (!near.length && !beyond.length && !span) return null;
   return envelope("reports", (sector ? sector + " reports" : "Reports") + timed + ", " + (span ? spanSaid(span) : "next " + count(days, "session")), { at: str(universe.generatedAt), session: base, sub: n > 1 ? count(n, "name") + (due.length && traded.length ? ", " + traded.length + " already traded" : "") : null, open: [["EARN", null]],
     days: near, total: n, later: beyond, span, note: got.timeless ? "Whether a past report came before the open is not stored." : timed ? "Names whose time is not stated are left out." : "Each name sits on the session that trade" + (was ? "d" : "s") + " its report.",
-    line: was ? count(n, "screened name") + (n === 1 ? " traded a report " : " traded reports ") + spanSaid(span) + ". " + (n === 1 ? "It is " : "The largest is ") + first.t + (first.c === null ? "." : ", " + pct(first.c, 2, true) + " that day.") : first && n === 1 ? first.t + " is the only screened name" + (sector ? " of " + sector : "") + " reporting" + timed + (span ? " " + spanSaid(span) : " by " + shortDay(first.d)) + "." : first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : (span && span.to <= base ? "No screened name" + of + " with a stated time traded a report " + spanSaid(span) : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session"))) + "." + then });
+    line: was ? tradedSaid(rows, span) : first && n === 1 ? first.t + " is the only screened name" + (sector ? " of " + sector : "") + " reporting" + timed + (span ? " " + spanSaid(span) : " by " + shortDay(first.d)) + "." : first ? dueSaid(due, traded, { span, sector, timed, days }) : (span && span.to <= base ? "No screened name" + of + " with a stated time traded a report " + spanSaid(span) : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session"))) + "." + then });
 }
 
 const TIDY = [[/^Conference (?:Bd|Board) - /i, ""], [/\bIdx\b/gi, "index"], [/\bAvg\b/gi, "average"], [/\bEst\b/gi, "estimate"]];
