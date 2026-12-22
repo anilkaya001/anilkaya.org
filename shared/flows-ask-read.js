@@ -120,7 +120,8 @@ function frame(ctx, a, b, shared) {
     if (c) return { num: c, strike: c.v, right: c.right };
     if (right === null || is("struct")) return null;
     const m = of(right === "C" ? "call" : "put")[0], p = priced.find((x) => x.kind === "price" && (x.j === m.i || x.j + 1 === m.i && /^(?:strike|dollar|dollars|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/.test(word(x.j)) || m.j === x.i || m.j + 1 === x.i && /^(?:at|with|strike|struck|@)$/.test(word(m.j)) || whens.some((w) => x.j === w.i && w.j === m.i || m.j === w.i && w.j === x.i)));
-    return p ? { num: p, mark: m, strike: p.v, right } : null;
+    const far = p || is("above", "below", "chance", "finish", "touch") ? null : priced.find((x) => x.kind === "price" && x.j <= m.i && m.i - x.j <= 4 && of("strike").some((y) => y.i >= x.j && y.j <= m.i) && range(x.j, m.i).every((k) => /^(?:strike|dollar|dollars|the|on|for)$/.test(toks[k].w) || hits.some((h) => k >= h.i && k < h.j) || whens.some((w) => k >= w.i && k < w.j)));
+    return p || far ? { num: p || far, mark: m, strike: (p || far).v, right } : null;
   }
 
   function contract() {
@@ -504,6 +505,8 @@ function frame(ctx, a, b, shared) {
     used.clear(); before.forEach((k) => used.add(k)); marks.forEach((m) => { delete m.done; }); asks.length = n;
   }
   if (!asks.length) asks.push(ask("none", {}));
+  if (names.length && names[0].i === a + 1 && word(a) === "open") used.add(a);
+  if (/^(?:rank|moves|board|flagged|reports|sectors)$/.test(asks[0].kind)) for (const x of nums) if (!used.has(x.i) && x.v <= 50 && Number.isInteger(x.v) && /^(?:top|best|worst|first|bottom|biggest|largest|highest|lowest|richest|cheapest)$/.test(word(x.i - 1))) eat(x);
   if (sectorHit && SECTOR_PARTS.has(sectorHit.text)) for (const q of asks) if (q.sector === sector) q.part = sectorHit.text;
   const none = asks[0].kind === "none";
   for (const n of none ? [] : names) if (n.i !== undefined && !asks.some((q) => q.names.some((x) => x.t === n.t))) for (const k of range(n.i, n.j)) used.delete(k);

@@ -199,7 +199,7 @@ const PLANTS = [
   ["the VIX is read as SPY", "read-names", [["...STAND_IN, VIX: null", '...STAND_IN, VIX: "SPY"']], ["keyed"]],
   ["a range is one tail", "read", [["return { range: { lo, hi, unit: \"price\", out: flipped ? !far : far } };", "return { price: lo, dir: \"above\" };"]], ["keyed", "carried"]],
   ["up or down is half", "read", [["return { range: { lo: -x.v, hi: x.v, unit: \"pct\", out: !flipped }, ...(sure ? {} : { guess: \"level\" }) };", "return { move: x.v, dir: \"above\" };"]], ["keyed"]],
-  ["hits is read as finishes", "read-words", [['E("touch", 1, "hit|hits|hitting|', 'E("touch", 1, "hitting|']], ["keyed", "grammar"]],
+  ["hits is read as finishes", "read-words", [['E("touch", 1, "a shot at|shot at|hit|hits|hitting|', 'E("touch", 1, "hitting|']], ["keyed", "grammar"]],
   ["a lower-case word is a company", "read-names", [["    if (!said && !slot && !firm) continue;", ""]], ["listings"]],
   ["a word's second name is enough", "read-names", [["if (t && !common && (table.size > 0 || t === subject || FUNDS.has(t))) claim(t, p, 1);", "if (t) claim(t, p, 1);"]], ["keyed", "listings"]],
   ["Disney is not on the list", "read-names", [["disney DIS|", ""]], ["keyed", "grammar"]],
