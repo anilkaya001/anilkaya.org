@@ -29,6 +29,7 @@ export const CURVE_LINES = Object.freeze({
   FOLDS: 5,
   DENSITY_POINTS: 2000,
   DENSITY_REACH: 1.5,
+  SLICE_REACH: 8,
   CAL_POINTS: 800,
   CAL_MARGIN: 5e-4,
   CAL_SLOPE: 4e-3,
@@ -347,14 +348,24 @@ export function heldOutScore({ points, T, base, floor = null, cap = null, firm =
 
 const AT = new Float64Array(3);
 
-export function lowestDensity(slice, points = CURVE_LINES.DENSITY_POINTS) {
-  const sp = curveSpline(slice);
-  if (!sp) return -Infinity;
-  const lo = sp.x[0] * CURVE_LINES.DENSITY_REACH, hi = sp.x[sp.n - 1] * CURVE_LINES.DENSITY_REACH;
-  let worst = Math.max(Math.abs(sp.left), Math.abs(sp.right)) <= 2 && sp.left <= 0 && sp.right >= 0 ? Infinity : -1;
+function lowestOver(slice, lo, hi, points) {
+  let worst = Infinity;
   for (let i = 0; i <= points; i++) {
     const k = lo + (hi - lo) * i / points, v = sliceAt(slice, k, AT);
     worst = Math.min(worst, v[0] > 0 ? gatheralG(k, v[0], v[1], v[2]) : -1);
   }
   return worst;
+}
+
+export function lowestDensity(slice, points = CURVE_LINES.DENSITY_POINTS) {
+  const sp = curveSpline(slice), L = CURVE_LINES;
+  if (!sp) return -Infinity;
+  const outward = Math.max(Math.abs(sp.left), Math.abs(sp.right)) <= 2 && sp.left <= 0 && sp.right >= 0;
+  return Math.min(outward ? Infinity : -1, lowestOver(slice, sp.x[0] * L.DENSITY_REACH, sp.x[sp.n - 1] * L.DENSITY_REACH, points));
+}
+
+export function hasDensity(slice, points = CURVE_LINES.DENSITY_POINTS) {
+  if (slice.method === "mixture") return true;
+  const reach = CURVE_LINES.SLICE_REACH * Math.sqrt(sliceTotalVariance(slice, 0));
+  return lowestOver(slice, -reach, reach, points) >= 0;
 }

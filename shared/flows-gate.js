@@ -53,7 +53,7 @@ export const OWN_CURVE_QUOTES = 8;
 export function ownFit(smile) {
   if (!smile) return false;
   if (smile.method !== "curve") return smile.method === "svi";
-  return smile.base === "svi" || fin(smile.twoSided) >= OWN_CURVE_QUOTES;
+  return smile.base === "svi" || (fin(smile.twoSided) >= OWN_CURVE_QUOTES && fin(smile.fitInTwoSided) >= SMILE_GATE.WIDE_IN_SPREAD);
 }
 
 export function missLine(smile) {

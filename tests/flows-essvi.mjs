@@ -17,11 +17,6 @@ const gOf = (q, k) => {
 };
 const minG = (q) => { let m = Infinity; const p = q.psi / q.theta; for (let i = 0; i <= 6000; i++) { const x = Math.sinh(-12 + 24 * i / 6000); m = Math.min(m, gOf(q, x / p)); } return m; };
 const rawW = (r, k) => r.a + r.b * (r.rho * (k - r.m) + Math.sqrt((k - r.m) * (k - r.m) + r.sigma * r.sigma));
-const rawG = (r, k) => {
-  const x = k - r.m, R = Math.sqrt(x * x + r.sigma * r.sigma), w = rawW(r, k), w1 = r.b * (r.rho + x / R), w2 = r.b * r.sigma * r.sigma / (R * R * R);
-  return (1 - k * w1 / (2 * w)) ** 2 - (w1 * w1 / 4) * (1 / w + 1 / 4) + w2 / 2;
-};
-const lowest = (f, from, to, n = 4000) => { let m = Infinity; for (let i = 0; i <= n; i++) m = Math.min(m, f(from + (to - from) * i / n)); return m; };
 const minGap = (lo, hi, from = -3, to = 3, n = 6000) => { let m = Infinity; for (let i = 0; i <= n; i++) { const k = from + (to - from) * i / n; m = Math.min(m, wOf(hi, k) - wOf(lo, k)); } return m; };
 
 async function battery(E) {
@@ -135,22 +130,12 @@ async function battery(E) {
     const rk = E.refineSlice(e(T1), { method: "svi", T: T1, params: at(G, T1) }, pk, s0, null);
     rule("a candidate the page's gate would withhold as kinked is never taken, though it fits its quotes best", rk === null || rk.params.sigma >= 0.45 * 0.025);
   }
-  {
-    const T = 0.5, far = { a: -0.12, b: 0.9, rho: 0.85, m: 0.8, sigma: 0.35 }, reach = (p) => 8 * Math.sqrt(rawW(p, 0)), low = (p) => lowest((k) => rawG(p, k), -reach(p), reach(p));
-    const points = Array.from({ length: 11 }, (_, i) => { const k = -0.4 + 0.055 * i, iv = Math.sqrt(rawW(far, k) / T); return { k, iv, w: iv * iv * T, ivBid: iv - 0.004, ivAsk: iv + 0.004, weight: 1 }; });
-    const start = E.calibrateSurface([{ T, F: 100, D: 1, points }]).slices[0], settle = (o) => E.refineChain([{ slice: start, orig: { method: "svi", T, params: far }, points }], o).slices[0], near = settle(), wide = settle({ wide: true });
-    rule("an own fit whose density turns negative six deviations out is taken whole on the look over its quotes, as it always was", lowest((k) => rawG(far, k), -0.9, 0.65) > 0.3 && low(far) < -0.5 && near.method === "svi" && near.params.m === far.m);
-    rule("and refused on the wide look: what stands has a positive density out to eight deviations and lies inside every quote", wide.fitInSpread === 1 && low(wide.params) > 0);
-    const lower = { a: 0.01, b: 0.053, rho: 0.223, m: 0.999, sigma: 0.363 }, upper = { a: -0.013, b: 0.062, rho: 0.251, m: 1.369, sigma: 0.843 }, gap = (k) => rawW(upper, k) - rawW(lower, k), slice = (params, t) => ({ method: "svi", T: t, params });
-    const seen = (w) => [E.sliceInSurface(lower, 0.4, -0.35, 0.2, null, slice(upper, 0.5), w), E.sliceInSurface(upper, 0.5, -0.35, 0.2, slice(lower, 0.4), null, w)];
-    rule("a crossing beyond the quotes is seen by the wide look alone, against the next expiry and against the one before", lowest(gap, -0.85, 0.7) > 0.005 && lowest(gap, -reach(lower), reach(lower)) < -0.01 && Math.min(low(lower), low(upper)) > 0 && seen(false).join() === "true,true" && seen(true).join() === "false,false");
-  }
   return bad;
 }
 
 const base = await battery(await loadMutated(LEAF));
 assert.deepEqual(base, [], "THE ESSVI LEAF passes every rule");
-checks += 20;
+checks += 17;
 
 const PLANTS = [
   ["the Gatheral-Jacquier sufficient bound in place of the exact one", [["  return Math.min(lee, Math.sqrt(best)) * (1 - ESSVI_LINES.MARGIN);", "  return Math.min(lee, 2 * Math.sqrt(theta / (1 + Math.abs(rho)))) * (1 - ESSVI_LINES.MARGIN);"]]],
@@ -165,18 +150,13 @@ PLANTS.push(
   ["no search toward an own fit the surface blocks", [["for (let i = 0; i < ESSVI_LINES.REFINE_STEPS; i++) {", "for (let i = 0; i < 0; i++) {"]]],
   ["one refinement pass only", [["pass < ESSVI_LINES.REFINE_PASSES", "pass < 1"]]],
   ["a blend kept without the surface check", [["if (fits(p)) { lo = mid; found = p; } else hi = mid;", "{ lo = mid; found = p; }"]]],
-  ["a candidate taken without the page's gate", [["    if (!smileGate({ method, n: pts.length, rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100, ...twoSidedOf(st), params, dk, kq: [kMin, kMax] }).sound) return false;\n", ""]]],
-  ["the wide look no wider than the quotes and their pad", [["  WIDE_SD: 8,", "  WIDE_SD: 1,"]]],
-  ["the wide look taken without being asked for", [["const [from, to] = wide ? wideRange(params, kMin, kMax) : [kMin, kMax];", "const [from, to] = wideRange(params, kMin, kMax);"]]],
-  ["the next expiry compared over the quotes alone", [["    const lo = from - SMILE_LINES.CHECK_PAD, hi = to + SMILE_LINES.CHECK_PAD;", "    const lo = kMin - SMILE_LINES.CHECK_PAD, hi = kMax + SMILE_LINES.CHECK_PAD;"]]],
-  ["the chain keeps the wide look to itself", [["out[j + 1] : null, wide);", "out[j + 1] : null);"]]],
+  ["a candidate taken without the page's gate", [["    if (!smileGate({ method, n: pts.length, rmseIvPts: st.rmseIv === null ? null : st.rmseIv * 100, params, dk, kq: [kMin, kMax] }).sound) return false;\n", ""]]],
 );
 const only = process.env.ESSVI_PLANT ? new RegExp(process.env.ESSVI_PLANT) : null;
 for (const [name, transforms] of PLANTS) {
   if (only && !only.test(name)) continue;
   let bad;
-  const build = await loadMutated(LEAF, transforms, { salt: ++planted });
-  try { bad = await battery(build); } catch (e) { bad = ["crashed: " + String(e.message).slice(0, 100)]; }
+  try { bad = await battery(await loadMutated(LEAF, transforms, { salt: ++planted })); } catch (e) { bad = ["crashed: " + String(e.message).slice(0, 100)]; }
   assert.ok(bad.length > 0, "PLANTED WRONG BUILD FAILS: " + name + " (nothing was reported)");
   if (process.env.ESSVI_SHOW) console.log("  " + name + " -> " + bad.join(" | "));
 }

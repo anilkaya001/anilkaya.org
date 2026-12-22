@@ -791,7 +791,7 @@ export function heldCalendar(a, b, n = 200) {
   return { worst, at };
 }
 
-function settleSlices(list, wide) {
+function settleSlices(list) {
   const held = (e) => !!(e && e.slice && EVENT_HELD.includes(e.slice.method));
   const idx = [];
   list.forEach((e, i) => { if (!held(e)) idx.push(i); });
@@ -799,7 +799,7 @@ function settleSlices(list, wide) {
   const cal = idx.length ? calibrateSurface(idx.map((i) => ({ T: list[i].T, F: list[i].F, D: list[i].D, points: list[i].points }))) : null;
   if (!cal && idx.length === list.length) return { list, surface: null, clean: true };
   const next = list.slice();
-  const tuned = cal ? refineChain(idx.map((i, j) => ({ slice: cal.slices[j], orig: list[i].slice, points: list[i].points })), { wide }) : null;
+  const tuned = cal ? refineChain(idx.map((i, j) => ({ slice: cal.slices[j], orig: list[i].slice, points: list[i].points }))) : null;
   if (cal) idx.forEach((i, j) => { const sl = tuned.slices[j]; if (sl) next[i] = expiryFromFit({ ...list[i], slice: sl }); });
   const r6 = (v) => (fin(v) ? Math.round(v * 1e6) / 1e6 : null);
   const violations = [];
@@ -841,8 +841,8 @@ function takeCurves({ list, surface, clean }, curve) {
 
 export function settleExpiries(list, { curve = null } = {}) {
   if (!Array.isArray(list) || !list.length) return { list, surface: null };
-  const drawn = typeof curve === "function", settled = settleSlices(list, drawn);
-  return drawn ? takeCurves(settled, curve) : { list: settled.list, surface: settled.surface };
+  const settled = settleSlices(list);
+  return typeof curve === "function" ? takeCurves(settled, curve) : { list: settled.list, surface: settled.surface };
 }
 
 export function expiryFit(e) {

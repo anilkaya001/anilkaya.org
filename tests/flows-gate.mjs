@@ -56,9 +56,10 @@ function battery(G) {
   say(st({ method: "ssvi", n: 4, params: { rho: 0 } }) === "sound" && st({ method: "ssvi", n: 3, params: { rho: 0 } }) === "thin", "an SSVI curve needs four");
   say(st({ method: "mixture", n: 6, params: {} }) === "sound" && st({ method: "mixture", n: 5, params: {} }) === "thin", "a mixture needs six");
   say(st({ method: "curve", base: "essvi", n: 6, rmseIvPts: 0.2, atmIv: 0.15, dk: 0.02, kq: [-0.2, 0.1], params: { sigma: 0.0001 } }) === "sound" && st({ method: "curve", base: "essvi", n: 5, rmseIvPts: 0.2, atmIv: 0.15, params: { sigma: 0.3 } }) === "thin", "A QUOTED CURVE NEEDS SIX, and the corner of the slice beneath it is not its own: it is read at its knots");
-  const own = (o) => G.ownFit({ method: "curve", base: "essvi", twoSided: 8, ...o });
+  const own = (o) => G.ownFit({ method: "curve", base: "essvi", twoSided: 8, fitInTwoSided: 1, ...o });
   say(own() === true && own({ twoSided: 7 }) === false && own({ twoSided: null }) === false && own({ twoSided: undefined }) === false, "A CURVE IS THE EXPIRY'S OWN FIT FROM EIGHT TWO-SIDED QUOTES: on six or seven it is drawn, and still leans on the slice its neighbours shaped");
-  say(own({ base: "svi", twoSided: 7 }) === true && G.ownFit(svi()) === true && ["essvi", "essvi-interp", "svi-af", "svi-repaired", "mixture", "flat"].every((method) => G.ownFit({ method, twoSided: 40 }) === false) && G.ownFit(null) === false, "as an SVI fitted to its quotes alone is, with a curve on it or without, and as no borrowed, repaired or mixed fit is");
+  say(own({ fitInTwoSided: 0.8 }) === true && [0.799, null, undefined].every((fitInTwoSided) => own({ fitInTwoSided }) === false), "AND ONLY WHERE FOUR OF THEM IN FIVE LIE INSIDE: a slice whose wing alone was bent is no fit of its own where it missed its quotes before");
+  say(own({ base: "svi", twoSided: 7, fitInTwoSided: 0.5 }) === true && G.ownFit(svi()) === true && ["essvi", "essvi-interp", "svi-af", "svi-repaired", "mixture", "flat"].every((method) => G.ownFit({ method, twoSided: 40 }) === false) && G.ownFit(null) === false, "as an SVI fitted to its quotes alone is, with a curve on it or without, and as no borrowed, repaired or mixed fit is");
   const at = (level, rmse) => st(svi({ atmIv: level, rmseIvPts: rmse }));
   say(at(0.6, 3) === "sound" && at(0.6, 3.001) === "loose", "a fit more than three volatility points from its quotes is loose");
   say(at(0.15, 1.2) === "sound" && at(0.15, 1.201) === "loose", "AND SO IS ONE THAT MISSES BY MORE THAN EIGHT PER CENT OF ITS LEVEL: at fifteen per cent of volatility the line is 1.2 points, where three would be a fifth of the level");
@@ -159,6 +160,7 @@ const PLANTS = [
   ["a level of zero withholds everything", [["level !== null && level > 0 ?", "level !== null ?"]]],
   ["a quoted curve on five quotes", [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7, curve: 5 }"]]],
   ["a curve on six quotes is the expiry's own fit", [["fin(smile.twoSided) >= OWN_CURVE_QUOTES", "fin(smile.twoSided) >= 6"]]],
+  ["a curve that misses its quotes is the expiry's own fit", [[" && fin(smile.fitInTwoSided) >= SMILE_GATE.WIDE_IN_SPREAD);", ");"]]],
   ["a card that stores no count passes as its own fit", [["fin(smile.twoSided) >= OWN_CURVE_QUOTES", "!Number.isInteger(smile.twoSided) || smile.twoSided >= OWN_CURVE_QUOTES"]]],
   ["a quoted curve is not known", [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7 }"]]],
   ["a quoted curve is held to the corner of its slice", [["if (method === \"svi\" || method === \"svi-repaired\"", "if (method === \"curve\" || method === \"svi\" || method === \"svi-repaired\""]]],

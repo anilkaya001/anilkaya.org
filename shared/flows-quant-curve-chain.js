@@ -1,4 +1,4 @@
-import { CURVE_LINES, curveSlice, fitCurve, heldOutScore, isTwoSided, quoteScore } from "./flows-quant-curve-fit.js";
+import { CURVE_LINES, curveSlice, fitCurve, hasDensity, heldOutScore, isTwoSided, quoteScore } from "./flows-quant-curve-fit.js";
 import { curveSpline, pava, sliceSvi, sliceTotalVariance, storedParams } from "./flows-quant-smile.js";
 
 export const CURVE_WHY = Object.freeze({
@@ -42,7 +42,7 @@ function wall(slice, reach) {
 function boundary(rows, i, side) {
   const j = i + side, other = rows[j], L = CURVE_LINES;
   if (!other) return null;
-  const shapes = rows.map((row) => (row.mode === "curve" ? row.free : row.own)), reach = calendarReach(shapes[i], shapes[j]);
+  const shapes = rows.map((row) => (row.mode === "slice" ? row.own : row.free || row.own)), reach = calendarReach(shapes[i], shapes[j]);
   if (other.mode === "slice") return wall(other.own, reach);
   const lo = Math.min(i, j), hi = Math.max(i, j), firm = Math.max(rows[i].firm, other.firm);
   const between = (values, weigh, gap) => {
@@ -65,11 +65,11 @@ export function curveChain(list) {
   const rows = list.map((e) => {
     const own = e && e.slice ? e.slice : null, points = e && Array.isArray(e.points) ? e.points : [], two = points.filter(isTwoSided);
     const base = own && own.method !== "curve" ? { ...own, params: storedParams(own), raw: undefined } : null;
-    const row = { own, points, base, why: null, mode: "slice", slice: own, free: null, held: null, score: null, gain: 0, firm: 1, bends: false, kLo: Infinity, kHi: -Infinity };
+    const row = { own, points, base, why: null, mode: "slice", slice: own, free: null, held: null, score: null, gain: 0, firm: 1, bends: false, whole: true, kLo: Infinity, kHi: -Infinity };
     if (!base || !(sliceTotalVariance(base, 0) > 0)) return { ...row, why: "slice" };
     if (two.length < L.MIN_QUOTES) return { ...row, why: "few" };
     const score = quoteScore(base, points);
-    return { ...row, score, bends: true, why: score.inside === score.n ? "inside" : null, kLo: two[0].k, kHi: two[two.length - 1].k };
+    return { ...row, score, bends: true, whole: hasDensity(base), why: score.inside === score.n ? "inside" : null, kLo: two[0].k, kHi: two[two.length - 1].k };
   });
   const drop = (row, why) => { if (row.mode === "curve") row.why = why; row.mode = "slice"; row.slice = row.own; row.bends = false; };
   const drawn = (row, floor, cap, firm) => {
@@ -91,11 +91,12 @@ export function curveChain(list) {
     const why = draw(row, null, null) || (predicts(row) ? null : "held");
     if (why) { drop(row, why); row.bends = why === "held"; } else row.free = row.slice;
   }
-  const chain = rows.filter((row) => row.own), tied = new Set();
-  for (let i = 1; i < chain.length; i++) {
-    const pair = [chain[i - 1], chain[i]];
-    if (pair.some((row) => row.own.method === "mixture") && calendarRoom(pair[0].slice, pair[1].slice) < 0) for (const row of pair) if (row.mode === "slice" && row.bends) { row.mode = "wing"; row.bends = false; }
+  const chain = rows.filter((row) => row.own), tied = new Set(), bend = (row) => { if (row.mode === "slice" && row.bends) { row.mode = "wing"; row.bends = false; } };
+  for (const row of chain) if (row.mode === "slice" && row.bends && !row.whole) {
+    bend(row);
+    if (draw(row, null, null)) drop(row); else row.free = row.slice;
   }
+  for (let i = 1; i < chain.length; i++) if (calendarRoom(chain[i - 1].slice, chain[i].slice) < 0) { bend(chain[i - 1]); bend(chain[i]); }
   const crossed = () => chain.map((row, i) => i).filter((i) => i > 0 && (chain[i - 1].mode !== "slice" || chain[i].mode !== "slice") && calendarRoom(chain[i - 1].slice, chain[i].slice) < 0);
   for (let pass = 0; pass < 8 * chain.length; pass++) {
     const bad = crossed();
@@ -105,7 +106,7 @@ export function curveChain(list) {
       for (const i of poor) drop(chain[i], "calendar");
     } else {
       const fresh = bad.flatMap((i) => [i - 1, i]).filter((i) => (chain[i].mode === "slice" ? chain[i].bends : !tied.has(i)));
-      for (const i of fresh) { tied.add(i); if (chain[i].mode === "slice") { chain[i].mode = "wing"; chain[i].bends = false; } }
+      for (const i of fresh) { tied.add(i); bend(chain[i]); }
       if (!fresh.length) for (const i of bad) {
         const live = [chain[i - 1], chain[i]].filter((row) => row.mode !== "slice");
         if (!live.length) continue;
@@ -116,18 +117,19 @@ export function curveChain(list) {
     for (const i of tied) if (chain[i].mode !== "slice" && draw(chain[i], boundary(chain, i, -1), boundary(chain, i, 1))) drop(chain[i], "calendar");
   }
   const clear = (i, slice) => (i === 0 || calendarRoom(chain[i - 1].slice, slice) >= 0) && (i + 1 === chain.length || calendarRoom(slice, chain[i + 1].slice) >= 0);
-  chain.forEach((row, i) => { if (row.mode === "wing" && clear(i, row.own)) drop(row); });
-  const roomier = (row, i) => {
-    if (row.mode !== "curve" || row.gain === row.score.n - row.score.inside) return false;
+  chain.forEach((row, i) => { if (row.mode === "wing" && row.whole && clear(i, row.own)) drop(row); });
+  const redrawn = (row, i) => {
+    const curve = row.mode === "curve", mode = curve ? "curve" : "wing";
+    if (!row.score || row.mode === "wing" || (curve ? row.gain === row.score.n - row.score.inside : clear(i, row.slice))) return false;
     const [floor, cap] = [chain[i - 1], chain[i + 1]].map((other) => (other ? wall(other.slice, calendarReach(row.slice, other.slice)) : null));
     for (let firm = 1; firm <= L.CAL_FIRMEST; firm *= L.CAL_FIRMER) {
-      const next = { ...row, ...drawn(row, floor, cap, firm) };
-      if (next.why || !(next.gain > row.gain)) return false;
+      const { why, ...got } = drawn({ ...row, mode }, floor, cap, firm), next = { ...row, mode, ...got };
+      if (why || (curve && !(next.gain > row.gain))) return false;
       if (clear(i, next.slice)) return predicts(next) && !!Object.assign(row, next);
     }
     return false;
   };
-  for (let pass = 0; pass < L.SWEEPS && chain.map(roomier).some(Boolean); pass++);
+  for (let pass = 0; pass < L.SWEEPS && chain.map(redrawn).some(Boolean); pass++);
   for (let bad = crossed(); bad.length; bad = crossed()) for (const i of bad) for (const j of [i - 1, i]) drop(chain[j], "calendar");
   const beside = (row) => { const i = chain.indexOf(row), room = [[i - 1, i], [i, i + 1]].filter(([a, b]) => a >= 0 && b < chain.length).map(([a, b]) => calendarRoom(chain[a].slice, chain[b].slice)); return room.length ? { ok: true, worstGap: Math.min(...room) } : null; };
   return rows.map((row) => ({

@@ -157,6 +157,9 @@ function battery(M, stopAtFirst = false) {
     rule("A REPORT WEEK'S TWO-PEAKED EXPIRY AND THE ONE BEFORE IT BEND THEIR UNQUOTED WINGS UNTIL NEITHER CROSSES, AND IT IS STILL READ AS A REPORT WEEK", lift(M, rising, report) < -0.03 && bent[1].mode === "wing" && M.shapeOf(stand[1]) === "mixture" && lift(M, stand[0], stand[1]) >= 0 && week.every((x, i) => inside(M, stand[i], x.points).hit === 12 && dense(M, stand[i]) >= -1e-6));
     const quiet = M.curveChain([{ ...week[0], slice: flat(0.05, 0.25), points: quotesOf(() => 0.05 * 0.0625, 0.05, zs(-1.2, 1.2, 12), 0.25 * Math.sqrt(0.05), 0.004) }, week[1]]);
     rule("AND KEEP THEIR SLICES WHERE THEY DO NOT CROSS", quiet.every((g) => g.slice === null && g.why === "inside"));
+    const steep = { method: "svi", T: 0.05, F: 100, D: 1, params: { a: 0.0033, b: 0.07, rho: -0.63, m: 0, sigma: 0.03 } }, peaks = { method: "mixture", T: 0.063, F: 100, D: 1, params: { J: 0.09, sigmaD: 0.42 } };
+    const pair = [[steep, 1.4], [peaks, 0.3]].map(([slice, z]) => { const w = (k) => M.sliceTotalVariance(slice, k); return { T: slice.T, slice, points: quotesOf(w, slice.T, zs(-z, z, 8), Math.sqrt(w(0)), 0.004) }; }), lone = M.curveChain(pair), left = lone.map((g, i) => g.slice || pair[i].slice);
+    rule("WHERE THE TWO CANNOT BOTH BEND, THE ONE NOT QUOTED THERE BENDS ALONE", lift(M, steep, peaks) < -0.05 && lone[0].slice === null && lone[1].mode === "wing" && lone[1].why === "inside" && lift(M, left[0], left[1]) >= 0 && dense(M, left[1]) >= -1e-6 && inside(M, left[1], pair[1].points).hit === 8);
     const tight = CLOSE.map((list) => { const got = M.curveChain(list); return { list, got, final: got.map((g, i) => g.slice || list[i].slice) }; });
     rule("NO EXPIRY HOLDS FEWER QUOTES THAN A CURVE DRAWN BETWEEN ITS NEIGHBOURS AS THEY STAND WOULD", tight.every(({ list, got, final }) => got.every((g, i) => g.mode === "curve" && roomLeft(M, list, final, i) === 0)));
     rule("AND THAT ROOM IS USED WITHOUT A CROSSING OR A NEGATIVE DENSITY", tight.every(({ final }) => final.every((s, i) => dense(M, s) >= -1e-6 && (i === 0 || lift(M, final[i - 1], s) >= 0))));
@@ -186,6 +189,9 @@ function battery(M, stopAtFirst = false) {
     const list = [row(0.25, calm, -0.25, 0.15), row(0.5, far, -0.4, 0.15)], off = M.settleExpiries(list).list.map((x) => x.slice), on = M.settleExpiries(list, { curve: M.curveChain }).list.map((x) => x.slice);
     rule("WITH NO CURVE ASKED FOR THE SLICES ARE THE ONES THEY WERE, A WING THAT IS NO DENSITY INCLUDED", off[1].method === "svi" && off[1].params.m === far.m && dense(M, off[1]) < -0.5);
     rule("WITH CURVES EVERY EXPIRY OF THE SURFACE HAS A DENSITY OUT TO ITS WINGS, THE SLICES THAT STAY SLICES TOO", on.every((x, i) => dense(M, x, 9000) >= -1e-6 && inside(M, x, list[i].points).hit === 11) && lift(M, on[0], on[1]) >= 0);
+    const alone = M.settleExpiries([list[1]], { curve: M.curveChain }).list[0].slice, vol = (x, p) => Math.sqrt(M.sliceTotalVariance(x, p.k) / x.T);
+    rule("SUCH A WING IS BENT WITH NO NEIGHBOUR TO ASK FOR IT, AND THE SLICE IS KEPT AT EVERY QUOTE", alone.method === "curve" && alone.base === "svi" && alone.params.m === far.m && dense(M, alone, 9000) >= -1e-6 && list[1].points.every((p) => Math.abs(vol(alone, p) - vol(off[1], p)) < 1e-3));
+    rule("AND A SLICE THAT NEEDS NEITHER A CURVE NOR A BENT WING IS THE ONE IT IS WITH NO CURVE ASKED FOR", JSON.stringify(M.settleExpiries([list[0]], { curve: M.curveChain }).list[0].slice) === JSON.stringify(M.settleExpiries([list[0]]).list[0].slice));
   }
   return bad;
 }
@@ -214,7 +220,7 @@ const PLANTS = [
   ["any code accepted", { [FORM]: [["  if (!code.every(Number.isInteger) || Math.abs(code[0]) > CURVE_FORM.MAX_INDEX) return null;\n", ""]] }],
   ["no density constraint", { [FIT]: [["    keepPositive(job, y);\n", ""]] }],
   ["the density of the stored form never checked", { [FIT]: [["checks: { ok: minG >= 0, butterfly: { ok: minG >= 0, minG }", "checks: { ok: true, butterfly: { ok: true, minG: 1 }"]] }],
-  ["wings free to turn down", { [FIT]: [["  addRow(rows, knots, \"p\", n - 1, L.STEEP, L.OUTWARD, L.HOLD);\n", ""], ["  addRow(rows, knots, \"p\", 0, -L.STEEP, -L.OUTWARD, L.HOLD);\n", ""], ["Math.max(Math.abs(sp.left), Math.abs(sp.right)) <= 2 && sp.left <= 0 && sp.right >= 0 ? Infinity : -1", "Infinity"]] }],
+  ["wings free to turn down", { [FIT]: [["  addRow(rows, knots, \"p\", n - 1, L.STEEP, L.OUTWARD, L.HOLD);\n", ""], ["  addRow(rows, knots, \"p\", 0, -L.STEEP, -L.OUTWARD, L.HOLD);\n", ""], ["Math.min(outward ? Infinity : -1, ", "Math.min(Infinity, "]] }],
   ["no floor under the variance", { [FIT]: [["  for (let i = 0; i < n; i++) addRow(rows, knots, \"w\", i, 1 / prior[i], L.LOW * prior[i], L.HOLD);\n", ""]] }],
   ["the band ignored, only the middle pulled", { [FIT]: [["  BREACH: 20,", "  BREACH: 1e-9,"]] }],
   ["a broken band priced without limit", { [FIT]: [["  BREACH: 20,", "  BREACH: 1000,"]] }],
@@ -228,14 +234,15 @@ const PLANTS = [
   ["one fold held out of five", { [FIT]: [["for (let f = 0; f < F; f++) {", "for (let f = 0; f < 1; f++) {"]] }],
   ["the calendar not checked", { [CHAIN]: [["  let worst = Infinity;\n  for (let i = 0; i <= points; i++) {", "  let worst = Infinity;\n  for (let i = 0; i < 0; i++) {"]] }],
   ["the calendar checked near the money alone", { [CHAIN]: [["const reach = calendarReach(lower, upper);", "const reach = calendarReach(lower, upper) / 12;"]] }],
-  ["the last sweep between the final neighbours left out", { [CHAIN]: [["pass < L.SWEEPS && chain.map(roomier)", "pass < 0 && chain.map(roomier)"]] }],
+  ["the last sweep between the final neighbours left out", { [CHAIN]: [["pass < L.SWEEPS && chain.map(redrawn)", "pass < 0 && chain.map(redrawn)"]] }],
+  ["the last sweep passes over the slices that still cross", { [CHAIN]: [["row.gain === row.score.n - row.score.inside : clear(i, row.slice))) return false;", "row.gain === row.score.n - row.score.inside : true)) return false;"]] }],
   ["the last sweep takes a curve that crosses its neighbour", { [CHAIN]: [["if (clear(i, next.slice)) return predicts(next)", "if (i >= 0) return predicts(next)"]] }],
   ["the last sweep measures against the slices its neighbours no longer have", { [CHAIN]: [["(other ? wall(other.slice, calendarReach(row.slice, other.slice)) : null)", "(other ? wall(other.own, calendarReach(row.slice, other.own)) : null)"]] }],
   ["quotes and wings weighed alike between two expiries", { [CHAIN]: [["return off <= 0 ? 1 : L.UNQUOTED * Math.exp(-L.FADE / firm * Math.min(off / widest, 20));", "return 1;"]] }],
   ["beyond both ranges the longer quoted expiry gives way as much as the shorter", { [CHAIN]: [["L.UNQUOTED * Math.exp(-L.FADE / firm * Math.min(off / widest, 20))", "L.UNQUOTED"]] }],
   ["the calendar priced above the density", { [FIT]: [["  DENSITY_FIRST: 10,", "  DENSITY_FIRST: 0.1,"]] }],
-  ["a report week left to cross the expiry before it", { [CHAIN]: [["if (pair.some((row) => row.own.method === \"mixture\") && ", "if (false && "]] }],
-  ["a report week bent whether it crosses or not", { [CHAIN]: [["&& calendarRoom(pair[0].slice, pair[1].slice) < 0) for (const row of pair)", "&& true) for (const row of pair)"], ["  chain.forEach((row, i) => { if (row.mode === \"wing\" && clear(i, row.own)) drop(row); });\n", ""]] }],
+  ["slices left to cross where neither takes a curve", { [CHAIN]: [["if (calendarRoom(chain[i - 1].slice, chain[i].slice) < 0) { bend(chain[i - 1]); bend(chain[i]); }", "if (false) { bend(chain[i - 1]); bend(chain[i]); }"], [" : clear(i, row.slice))) return false;", " : true)) return false;"]] }],
+  ["slices bent whether they cross or not", { [CHAIN]: [["row.bends && !row.whole) {", "row.bends) {"], ["  chain.forEach((row, i) => { if (row.mode === \"wing\" && row.whole && clear(i, row.own)) drop(row); });\n", ""]] }],
   ["an inside slice never bends its wing", { [CHAIN]: [["return { ...row, score, bends: true,", "return { ...row, score, bends: false,"]] }],
   ["a bent wing free to leave its slice", { [FIT]: [["own = wing ? sliceTotalVariance(base, q.k) / w0 : q.mid;", "own = wing ? 1.1 * sliceTotalVariance(base, q.k) / w0 : q.mid;"]] }],
   ["any curve taken, better or not", { [CHAIN]: [["if (wing ? s.inside < row.score.inside : s.inside <= row.score.inside) return { why: \"share\" };", ""], ["why: score.inside === score.n ? \"inside\" : null", "why: null"]] }],
@@ -243,8 +250,10 @@ const PLANTS = [
   ["a curve on any number of quotes", { [FIT]: [["  MIN_QUOTES: 6,", "  MIN_QUOTES: 3,"]] }],
   ["the curve fitted to a slice the reader does not have", { [CHAIN]: [["params: storedParams(own), raw: undefined", "params: own.params, raw: undefined"]] }],
   ["the reader's slice rounded to four places", { [SMILE]: [["const PARAM_PLACES = 8;", "const PARAM_PLACES = 4;"]] }],
-  ["the slices beside the curves looked at over their quotes alone", { "shared/flows-quant-engine.js": [["settled = settleSlices(list, drawn);", "settled = settleSlices(list, false);"]] }],
-  ["the older slices changed with no curve asked for", { "shared/flows-quant-engine.js": [["settled = settleSlices(list, drawn);", "settled = settleSlices(list, true);"]] }],
+  ["a wing that is no density left as it is", { [CHAIN]: [["row.bends && !row.whole) {", "row.bends && false) {"]] }],
+  ["a wing bent for its density handed back because it crosses nothing", { [CHAIN]: [["if (row.mode === \"wing\" && row.whole && clear(i, row.own)) drop(row);", "if (row.mode === \"wing\" && clear(i, row.own)) drop(row);"]] }],
+  ["a slice's density looked for near the money alone", { [FIT]: [["  SLICE_REACH: 8,", "  SLICE_REACH: 1,"]] }],
+  ["the curves taken whether they were asked for or not", { "shared/flows-quant-engine.js": [["return typeof curve === \"function\" ? takeCurves(settled, curve) :", "return true ? takeCurves(settled, curve || CURVES) :"], ["export function settleExpiries(", "import { curveChain as CURVES } from \"./flows-quant-curve-chain.js\";\nexport function settleExpiries("]] }],
   ["the curve read as its slice", { [SMILE]: [["  if (s.method === \"curve\") { const sp = curveSpline(s); return sp ? splineAt(sp, k, out) : null; }\n", "  if (s.method === \"curve\") return curveSpline(s) ? sliceAt(curveBase(s), k, out) : null;\n"]] }],
 ];
 const only = process.env.CURVE_PLANT ? new RegExp(process.env.CURVE_PLANT) : null;

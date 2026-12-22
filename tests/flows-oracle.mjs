@@ -91,11 +91,11 @@ const ivOf = (price, F, D, K, T, type) => {
   const repaired = card({}, { expiries: [{ expiry: "2026-11-20", T: 0.0959, forward: { F: 100, D: 0.995 }, smile: { method: "svi-repaired", n: 12 } }] });
   eq(callsFor(repaired, null, { ticker: "SYO001" }).calls.length, 0, "a repaired slice is refused");
   const on = (smile) => card({}, { expiries: [{ expiry: "2026-11-20", T: 0.0959, forward: { F: 100, D: 0.995 }, smile: { n: 12, checks: { ok: true }, ...smile } }] });
-  const curved = on({ method: "curve", base: "essvi", twoSided: 8, knots: [-9, ...Array(19).fill(0)] });
+  const curved = on({ method: "curve", base: "essvi", twoSided: 8, fitInTwoSided: 1, knots: [-9, ...Array(19).fill(0)] });
   same(callsFor(curved, null, { ticker: "SYO001" }).calls, callsFor(card(), null, { ticker: "SYO001" }).calls, "A PRICE STRUCK ON A QUOTED CURVE STANDS as one on the expiry's own fit does");
   eq(callsFor(curved, null, { ticker: "SYO001" }).calls.length, 1, "and is a call");
   eq(callsFor(on({ method: "essvi" }), null, { ticker: "SYO001" }).calls.length, 0, "while a slice that borrowed its shape from its neighbours is still refused");
-  const thin = on({ method: "curve", base: "essvi", twoSided: 7, knots: [-9, ...Array(19).fill(0)] });
+  const thin = on({ method: "curve", base: "essvi", twoSided: 7, fitInTwoSided: 1, knots: [-9, ...Array(19).fill(0)] });
   eq(callsFor(thin, null, { ticker: "SYO001" }).calls.length, 0, "A CURVE ON SEVEN QUOTES IS DRAWN AND NEVER A CALL: it still leans on the slice its neighbours shaped");
   const eager = await loadMutated("shared/flows-oracle.js", [["if (!ownFit(ex.smile)) return", "if (ex.smile.method !== \"svi\" && ex.smile.method !== \"curve\") return"]]);
   eq(eager.callsFor(thin, null, { ticker: "SYO001" }).calls.length, 1, "PLANTED: an Oracle that takes any curve calls on it, and this suite would see it");
