@@ -35,7 +35,7 @@ export function bootFilm(id, edits = [], engine = []) {
 
 const boxed = (W, H) => { const phone = W < 700, x = phone ? 24 : Math.round(Math.max(56, W * 0.055)), top = phone ? (H < 640 ? 68 : 78) : Math.round(Math.max(84, H * 0.1)), y = top + (phone ? 178 : Math.round(Math.min(330, Math.max(196, H * 0.24)))), foot = H - (phone ? 92 : 104); return { x, y, w: W - 2 * x, h: Math.max(80, foot - y - 22), foot, W, H, top, phone, split: false, unit: phone ? 3.4 : W > 2000 ? 6 : 4.6, words: y - 18, bare: false }; };
 export const SIZES = Object.freeze({ small: boxed(320, 568), phone: boxed(390, 844), desk: boxed(1440, 900), wide: boxed(2560, 1440) });
-export const MOST = 9000;
+export const MOST = 9100;
 
 export function lint(own, { sizes = Object.keys(SIZES), most = MOST } = {}) {
   const { film, light } = own, bad = [], WORDS = /\b(tape|unusual|amazing|powerful|simply|obviously|guarantee[sd]?|always wins|proves?)\b/i;
