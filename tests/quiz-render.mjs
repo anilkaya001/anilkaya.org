@@ -6,8 +6,10 @@ import { launch } from "./lib/browser.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const ORIGIN = "https://example.test";
-const PLACEMENT = JSON.parse(readFileSync(resolve(ROOT, "assets/data/placement-bank.json"), "utf8")).questions;
-const CHALLENGE = JSON.parse(readFileSync(resolve(ROOT, "assets/data/challenge-bank.json"), "utf8")).items;
+const data = (name) => JSON.parse(readFileSync(resolve(ROOT, "assets/data/" + name + ".json"), "utf8"));
+const bankOf = (name) => { const whole = data(name); return whole.courses ? whole.courses.flatMap((id) => data(name + "/" + id).items) : whole.items; };
+const PLACEMENT = data("placement-bank").questions, CHALLENGE = bankOf("challenge-bank"), REVIEWS = bankOf("review-bank");
+const split = (items, schemaVersion, name) => { const ids = [...new Set(items.map((i) => i.courseId))]; return { [name]: { schemaVersion, courses: ids }, ...Object.fromEntries(ids.map((id) => [name + "/" + id, { schemaVersion, items: items.filter((i) => i.courseId === id) }])) }; };
 const TYPES = { ".css": "text/css", ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".png": "image/png" };
 const SIGNED_OUT = JSON.stringify({ user: null });
 const PHONE = [390, 844], SMALL = [320, 640], TABLET = [1024, 768], DESK = [1440, 900], LARGE = [2560, 1440];
@@ -19,8 +21,14 @@ const REVIEW = [
   { type: "fillblank", title: "Complete the statement", prompt: "A mean-reverting series is often called ___.", accept: ["stationary"], explain: "Stationarity describes stable behaviour over time.", skillIds: ["ols.robust-standard-errors"] },
 ].map((q, i) => ({ id: `ols:quiz-render-${i}`, courseId: "ols", courseTitle: "Ordinary Least Squares", courseSlug: "ordinary-least-squares", stageIndex: i, ...q }));
 
+const OUTLINES = { "mI-beta": "M0 0H500V700H0Z" }, BETA = '<span class="mx" role="img" aria-label="beta hat" style="width:1.5em;vertical-align:-0.2em;position:fixed;inset:0;background:url(https://elsewhere.test/x)"><svg viewBox="0 -700 1500 900" aria-hidden="true" onload="window.__bad=1"><g transform="scale(1 -1)"><use href="#mI-beta" x="100"/></g></svg></span>';
+const RICH = ["endogeneity", "instrument-relevance", "exclusion-restriction", "first-stage", "two-stage-least-squares", "weak-instrument-diagnostics", "overidentification"].map((name, i) => {
+  const skillId = "iv2sls." + name, choices = [0, 1, 2, 3].map((k) => `Choice ${k + 1} of ${name}`), why = [0, 1, 2, 3].map((k) => `Because of ${k + 1} in ${name}.`);
+  return { id: skillId + ":v1", variantId: "v1", skillId, courseId: "iv2sls", type: "quiz", title: name, prompt: `Case ${i + 1}: what is β̂ here?`, promptHtml: `Case ${i + 1}: <em>what</em> is ${BETA} here<img src="https://elsewhere.test/i.png" onerror="window.__bad=1"><script>window.__bad=1</script><a href="javascript:window.__bad=1" onclick="window.__bad=1">?</a>${i === 2 ? '</p><div class="tablewrap" style="position:fixed"><table><thead><tr><th scope="col">z</th><th scope="col">b</th><th scope="col">F</th></tr></thead><tbody><tr><th scope="row">rain</th><td>1</td><td class="is-right q-you">9</td></tr></tbody></table></div><pre><code>coef 1\nse 2</code></pre><p>' : ""}`, choices, choicesHtml: choices.map((c, k) => (k === 1 ? c.replace("Choice", BETA + "Choice") : c)), ...(i === 4 ? {} : { why, whyHtml: why.map((w) => w.replace("Because", "<strong>Because</strong>")) }), answer: (i + 1) % 4, hint: "Look again.", explain: `The first sentence of ${name}. The second one follows.`, explainHtml: `The <em>first</em> sentence of ${name}. The second one follows.` };
+});
+
 let browser;
-async function open(path, { size = DESK, touch = false, motion = false, edits = {}, missing = [], seed, bank } = {}) {
+async function open(path, { size = DESK, touch = false, motion = false, edits = {}, missing = [], seed, banks = {} } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch, isMobile: touch, reducedMotion: motion ? "no-preference" : "reduce" });
   if (seed) await context.addInitScript(seed);
   const page = await context.newPage(), asked = [], errors = [];
@@ -31,7 +39,8 @@ async function open(path, { size = DESK, touch = false, motion = false, edits = 
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 200, contentType: "application/json", body: SIGNED_OUT });
-    if (bank && url.pathname === "/assets/data/review-bank.json") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schemaVersion: 2, items: bank }) });
+    const bank = banks[(/^\/assets\/data\/(.+)\.json$/.exec(url.pathname) || [])[1]];
+    if (bank) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(bank) });
     if (missing.some((name) => url.pathname.endsWith(name))) return route.fulfill({ status: 404, body: "" });
     const file = resolve(ROOT, "." + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname));
     if (!file.startsWith(ROOT + sep) || !existsSync(file) || !statSync(file).isFile()) return route.fulfill({ status: 404, body: "" });
@@ -103,7 +112,7 @@ const STEPS = {
   },
   async review(edits) {
     const seed = () => { localStorage.setItem("iewt:progress", JSON.stringify({ ols: { done: [0, 1, 2, 3, 4] } })); };
-    const { page, errors, close } = await open("/lab/review/", { size: PHONE, touch: true, seed, bank: REVIEW, edits: { ...edits, "quiz.js": [...(edits["quiz.js"] || []), SHOWN] } }), title = (t) => page.waitForFunction((want) => document.querySelector("#reviewQuestionTitle")?.textContent === want, t);
+    const { page, errors, close } = await open("/lab/review/", { size: PHONE, touch: true, seed, banks: { "review-bank": { schemaVersion: 2, items: REVIEW } }, edits: { ...edits, "quiz.js": [...(edits["quiz.js"] || []), SHOWN] } }), title = (t) => page.waitForFunction((want) => document.querySelector("#reviewQuestionTitle")?.textContent === want, t);
     await title(REVIEW[0].title); const go = page.locator(".q-acts .btn").first(), seen = () => page.evaluate(() => { const f = document.querySelector(".review-feedback").getBoundingClientRect(), a = document.querySelector(".q-acts").getBoundingClientRect(); return f.top >= 0 && f.bottom <= a.top + 26; });
     await page.locator(".q-row").first().tap(); await go.click(); await page.locator(".review-feedback.is-wrong").waitFor(); assert.equal(await page.locator(".q-row.is-right").count(), 0, "a wrong try shows the answer"); assert.equal(await page.locator(".q-row.is-tried").count(), 1); assert.equal(await page.locator(".q-row:visible").count(), 3); assert.equal((await film(page)).bars[0], "miss"); assert(await seen(), "the reason lies under the bar");
     let p = await plate(page); beside(p.spot, p.slip || p.off, "a wrong try lies off the line"); assert(p.box.h >= 60);
@@ -120,7 +129,40 @@ const STEPS = {
       const hit = i !== 2, row = hit ? item.answer : (item.answer + 1) % item.choices.length; right += hit ? 1 : 0; await page.keyboard.press(String(row + 1)); await page.keyboard.press("Enter"); await page.locator(`#challengeFeedback.${hit ? "is-correct" : "is-incorrect"}`).waitFor(); assert.equal(await page.locator(".q-row.is-right input").getAttribute("value"), String(item.answer)); assert.equal(await page.locator(".q-row.is-miss").count(), hit ? 0 : 1); assert.equal((await film(page)).bars[i], hit ? "on" : "off");
       await page.waitForFunction(() => !document.querySelector(".review-form button[type='submit']").disabled); await page.keyboard.press("Enter");
     }
-    await page.getByRole("heading", { name: "83% correct" }).waitFor(); assert.equal(right, 5); assert.equal(await page.locator(".q-back-on li").count(), 3); assert.match(await page.locator(".q-back-on").textContent(), /level 0 to 2 of 5/); await page.locator(".q-pic--sky canvas").waitFor(); assert.deepEqual(errors, []); await close();
+    await page.getByRole("heading", { name: "83% correct" }).waitFor(); assert.equal(right, 5); assert.equal(await page.locator(".q-back-on li").count(), 3); assert.match(await page.locator(".q-back-on").textContent(), /level 0 to 2 of 5/); await page.locator(".q-pic--sky .sky-cv").waitFor(); assert.deepEqual(errors, []); await close();
+  },
+  async reasons(edits) {
+    const { page, asked, errors, close } = await open("/lab/challenge/?course=iv2sls", { edits, banks: { "challenge-bank": { schemaVersion: 1, items: RICH, glyphs: OUTLINES } } }), text = (q) => page.locator(q).evaluateAll((all) => all.map((n) => n.textContent)); let held = null;
+    for (const [i, item] of RICH.entries()) {
+      await page.waitForFunction((want) => document.querySelector("#challengePosition")?.textContent === want, `Question ${i + 1} of ${RICH.length}`);
+      const set = await page.evaluate(() => { const own = document.querySelector(".q-line .mx"), use = own.querySelector("use"), r = own.getBoundingClientRect(), line = document.querySelector(".q-line"); return { said: own.getAttribute("aria-label"), role: own.getAttribute("role"), outline: document.querySelector(use.getAttribute("href"))?.getAttribute("d"), em: r.width / parseFloat(getComputedStyle(line).fontSize), place: getComputedStyle(own).position, words: line.textContent, tags: [...document.querySelectorAll(".q-film :is(img, a[href^='javascript'], script, iframe, style)")].length, on: [...document.querySelectorAll(".q-line *")].some((n) => [...n.attributes].some((a) => /^on|^srcset$/.test(a.name))), row: document.querySelectorAll(".q-row .mx").length }; });
+      assert.equal(set.said, "beta hat"); assert.equal(set.role, "img"); assert.equal(set.outline, OUTLINES["mI-beta"], "a formula has no outline"); assert(Math.abs(set.em - 1.5) < 0.06, "a formula of another size: " + set.em); assert.equal(set.place, "static", "a question can lay itself over the page"); assert.equal(set.words, item.promptHtml.replace(/<script.*?<\/script>/g, "").replace(/<[^>]*>/g, ""), "the words of a question changed"); assert.equal(set.tags, 0); assert.equal(set.on, false); assert.equal(set.row, 1);
+      if (i === 2) held = await page.evaluate(() => { const t = document.querySelector(".q-line .q-table table"), p = document.querySelector(".q-line pre code"); return [t.rows.length, t.rows[0].cells.length, p.textContent.split("\n").length - 1, t.rows[0].cells[0].scope, t.rows[1].cells[0].scope, t.rows[1].cells[2].className]; });
+      const taken = i % 2 ? item.answer : (item.answer + 1) % 4; await page.keyboard.press(String(taken + 1)); await page.keyboard.press("Enter"); await page.locator(`#challengeFeedback.${i % 2 ? "is-correct" : "is-incorrect"}`).waitFor();
+      assert.deepEqual(await text(".q-because"), !item.why ? [] : [...(i % 2 ? [] : ["Your answer: " + item.why[taken]]), "The right answer: " + item.why[item.answer]], "the reason of the choice taken comes first, then the right one's"); assert.equal(await page.locator(".q-row:visible").count(), !item.why ? 4 : i % 2 ? 1 : 2);
+      const after = await text("#challengeFeedback > p:not(.q-because, .q-note)"); assert.equal(after.join(" "), item.explain, "the explanation lost a word"); assert.equal(after.length, item.why ? 1 : 2, "without reasons its first sentence stands apart");
+      await page.waitForFunction(() => !document.querySelector(".review-form button[type='submit']").disabled); await page.keyboard.press("Enter");
+    }
+    assert.deepEqual(held, [2, 3, 1, "col", "row", "is-right"], "a table or an output lost its shape"); await page.getByRole("heading", { name: "43% correct" }).waitFor(); assert.equal(await page.evaluate(() => window.__bad), undefined, "a question ran a script"); assert(asked.every((r) => r.url.startsWith(ORIGIN)), "a question asked another site"); assert.deepEqual(errors, []); await close();
+  },
+  async nudge(edits) {
+    const seed = () => { localStorage.setItem("iewt:progress", JSON.stringify({ iv2sls: { done: [0] } })); }, item = { ...RICH[0], id: "iv2sls:quiz-render-why", stageIndex: 0, skillIds: [RICH[0].skillId] };
+    const { page, errors, close } = await open("/lab/review/", { edits, seed, banks: { "review-bank": { schemaVersion: 2, items: [item], glyphs: OUTLINES } } }), text = (q) => page.locator(q).evaluateAll((all) => all.map((n) => n.textContent));
+    await page.locator(".q-fig .mx").count().then((n) => assert.equal(n, 0, "a letter is set as the picture of the question")); await page.locator("#reviewQuestionTitle").waitFor(); const wrong = (item.answer + 2) % 4;
+    await page.keyboard.press(String(wrong + 1)); await page.keyboard.press("Enter"); await page.locator(".review-feedback.is-wrong").waitFor(); assert.deepEqual(await text(".q-because"), ["Your answer: " + item.why[wrong]], "a wrong try hears the reason of its own choice and no other"); assert(!(await text(".review-feedback")).join(" ").includes(item.why[item.answer])); assert.equal(await page.locator(".q-row:visible").count(), 4);
+    await page.keyboard.press(String(item.answer + 1)); await page.keyboard.press("Enter"); await page.locator(".review-feedback.is-correct").waitFor(); assert.deepEqual(await text(".q-because"), ["The right answer: " + item.why[item.answer]]); assert.equal(await page.locator(".q-row:visible").count(), 1);
+    assert.deepEqual(errors, []); await close();
+  },
+  async courses(edits) {
+    const parts = (asked, name) => asked.filter((r) => r.path.startsWith("/assets/data/" + name)).map((r) => r.path.slice(("/assets/data/" + name).length).replace(/\.json$/, "")).sort();
+    const few = await open("/lab/challenge/?course=did", { edits, banks: split(CHALLENGE, 1, "challenge-bank") }); await few.page.locator("#challengePosition").waitFor(); assert.deepEqual(parts(few.asked, "challenge-bank"), ["", "/did"], "one course asks for one course's questions"); assert.match(await few.page.locator("#challengePosition").textContent(), new RegExp(`of ${Math.min(12, new Set(CHALLENGE.filter((q) => q.courseId === "did").map((q) => q.skillId)).size)}$`)); assert.deepEqual(few.errors, []); await few.close();
+    const three = await open("/lab/challenge/", { edits, banks: split(CHALLENGE, 1, "challenge-bank") }); await three.page.locator("#challengePosition").waitFor(); const got = parts(three.asked, "challenge-bank"); assert(got.length >= 2 && got.length <= 4, "three skills ask for at most three courses: " + got); await three.close();
+    const seed = () => { localStorage.setItem("iewt:progress", JSON.stringify({ ols: { done: Array.from({ length: 20 }, (_, i) => i) }, gmm: { done: Array.from({ length: 20 }, (_, i) => i) } })); };
+    const held = await open("/lab/review/", { edits, seed, banks: split(REVIEWS, 2, "review-bank") }); await held.page.locator("#reviewQuestionTitle").waitFor(); assert.deepEqual(parts(held.asked, "review-bank"), ["", "/gmm", "/ols"], "the review asks for the courses that were begun"); assert.deepEqual(held.errors, []); await held.close();
+    const wide = await open("/lab/review/", { edits, seed: new Function(`localStorage.setItem("iewt:progress", ${JSON.stringify(JSON.stringify(Object.fromEntries([...new Set(REVIEWS.map((q) => q.courseId))].map((id) => [id, { done: Array.from({ length: 12 }, (_, i) => i) }]))))});`), banks: split(REVIEWS, 2, "review-bank") }); await wide.page.locator("#reviewQuestionTitle").waitFor();
+    const due = await wide.page.evaluate(() => { const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; return window.MasteryScheduler.selectSession(window.REVIEW_ITEMS, {}, window.IEWTStorage.progress(), day, 5).map((item) => ({ id: item.courseId, title: item.title })); });
+    assert.deepEqual(parts(wide.asked, "review-bank"), ["", ...new Set(due.map((q) => "/" + q.id))].sort(), "the review asks for the courses of its five questions and no other"); assert.equal(await wide.page.locator("#reviewQuestionTitle").textContent(), due[0].title); assert.equal((await film(wide.page)).bars.length, due.length); assert.deepEqual(wide.errors, []); await wide.close();
+    const none = await open("/lab/review/", { edits, banks: split(REVIEWS, 2, "review-bank") }); await none.page.locator("#reviewEmptyTitle").waitFor(); assert.equal(await none.page.locator("#reviewEmptyTitle").textContent(), "Complete an assessment to unlock review."); assert.deepEqual(parts(none.asked, "review-bank"), [""]); assert.deepEqual(none.errors, []); await none.close();
   },
   async layout(edits) {
     for (const size of [SMALL, PHONE, TABLET, DESK, LARGE]) {
@@ -138,6 +180,15 @@ const STEPS = {
   async still(edits) {
     const { page, close } = await open("/lab/placement/", { edits }); await begin(page); await page.keyboard.press("1"); await page.waitForTimeout(120);
     assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length), 0, "something moves for a reader who asked for stillness"); assert.equal(await page.evaluate(() => document.querySelector("#quizFrame").frame.reduced()), true); await close();
+  },
+  async light(edits) {
+    const own = { ...edits, "quiz.js": [...(edits["quiz.js"] || []), SHOWN] }, lit = (page) => page.evaluate(() => { const c = document.querySelector(".q-cv"), g = document.createElement("canvas"); g.width = c.width; g.height = c.height; const k = g.getContext("2d"); k.drawImage(c, 0, 0); const d = k.getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150) n++; return n; });
+    const flat = await open("/lab/placement/", { edits: { ...own, "flows-light.js": [["canvas.getContext(\"webgl2\"", "canvas.getContext(\"no-such-context\""]] } }); await begin(flat.page); assert.equal(await flat.page.evaluate(() => window.__film.state().live), false); assert(await lit(flat.page) > 600, "a reader without WebGL2 has no picture"); assert.deepEqual(flat.errors, []); await flat.close();
+    const { page, errors, close } = await open("/lab/placement/", { edits: own }); await begin(page); if (await page.evaluate(() => { document.getElementById("quizFrame").frame.accept(true); return window.__film.state().live; })) {
+      assert(await lit(page) > 600, "the light draws nothing"); const lost = await page.evaluate(async () => { const c = document.querySelector(".q-cv"), gl = c.getContext("webgl2"); gl.getExtension("WEBGL_lose_context").loseContext(); await new Promise((r) => setTimeout(r, 600)); return { same: c === document.querySelector(".q-cv"), live: window.__film.state().live, marks: window.__film.state().marks }; });
+      assert.deepEqual(lost, { same: false, live: true, marks: lost.marks }, "a lost context stays lost"); assert(lost.marks > 50); assert(await lit(page) > 600, "the picture does not come back"); await page.keyboard.press("2"); await page.keyboard.press("Enter"); await question(page, 2);
+    }
+    assert.deepEqual(errors, []); await close();
   },
   async bare(edits) {
     for (const missing of [["/quiz-art.js"], ["/quiz.js"], ["/flows-light.js"], ["/lab-sky.js"]]) {
@@ -163,6 +214,16 @@ const PLANTED = [
   ["a missed question looks like a clean one", "review", { "lab-review.js": [["(state.missed.has(item.id) ? \"off\" : \"on\")", "\"on\""]] }],
   ["a phone keeps every row", "review", { "site-quiz.css": [[".is-marked .q-row:not(.is-right, .is-miss) { display: none; }", ""]] }],
   ["a challenge that marks the chosen row right", "challenge", { "challenge.js": [["row.classList.toggle(\"is-right\", index === item.answer);", "row.classList.toggle(\"is-right\", index === Number(selected.value));"]] }],
+  ["a question written into the page as it comes", "reasons", { "quiz.js": [["    copy(made.content, host);", "    host.innerHTML = html;"]] }],
+  ["formulas without their outlines", "reasons", { "challenge.js": [["      if (quiz) parts.forEach((part) => quiz.glyphs(part.glyphs));\n", ""]] }],
+  ["the right one's reason first", "reasons", { "quiz.js": [["\"The right answer: \")].filter(Boolean);", "\"The right answer: \")].reverse().filter(Boolean);"]] }],
+  ["the reason of the row below", "reasons", { "quiz.js": [["const p = say(el(\"p\", \"q-because is-\" + kind), item, \"why\", at);", "const p = say(el(\"p\", \"q-because is-\" + kind), item, \"why\", (at + 1) % item.why.length);"]] }],
+  ["an explanation that ends at its first sentence", "reasons", { "quiz.js": [["      return [lead, more];", "      return [lead];"]] }],
+  ["a wrong try that hears why the right one is right", "nudge", { "lab-review.js": [["const nudge = reasons(item, taken, -1);", "const nudge = reasons(item, taken, item.answer);"]] }],
+  ["every course for one course", "courses", { "challenge.js": [["whole.courses.filter((id) => wanted.has(id))", "whole.courses"]] }],
+  ["a review that fetches all it might ever ask", "courses", { "lab-review.js": [["if (due) met = met.filter((id) => due.has(id));", "void due;"]] }],
+  ["no picture without WebGL2", "light", { "quiz.js": [["      if (!S.lamp) return null;", "      if (!S.lamp || !S.lamp.live) return null;"]] }],
+  ["a lost light that never returns", "light", { "quiz.js": [["setTimeout(renew, 0); } });", "void renew; } });"]] }],
   ["a row wider than a phone", "layout", { "site-quiz.css": [[".q-rows { min-width: 0;", ".q-rows { min-width: 460px;"]] }],
   ["a picture that gives way to the words", "layout", { "site-quiz.css": [[".q-pic { flex: 1 1 auto; min-height: 132px;", ".q-pic { flex: 0 1 auto; min-height: 0; max-height: 90px;"]] }],
   ["motion for a reader who asked for none", "still", { "site-quiz.css": [["@media (prefers-reduced-motion: no-preference) {\n  .q-ask.is-new", "@keyframes q-turn { to { rotate: 360deg; } }\n.q-you::after { animation: q-turn 9s linear infinite !important; animation-duration: 9s !important; }\n@media (prefers-reduced-motion: no-preference) {\n  .q-ask.is-new"]] }],

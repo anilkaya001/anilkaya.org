@@ -5,7 +5,7 @@
   const live = document.getElementById("challengeLive");
   const frame = document.getElementById("quizFrame"), quiz = frame && frame.frame;
   const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text != null) node.textContent = String(text); return node; };
-  const said = (node, text) => { if (quiz) quiz.typeset(node, text); else node.textContent = text; return node; };
+  const said = (node, item, key, at) => { if (quiz) quiz.say(node, item, key, at); else node.textContent = at === undefined ? item[key] : item[key][at]; return node; };
   const mode = (on) => { document.body.dataset.story = on ? "on" : "off"; scrollTo(0, 0); };
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const courseId = new URLSearchParams(location.search).get("course");
@@ -14,11 +14,29 @@
   let bars = null;
   let act = null;
 
-  function choose(items) {
+  function chosen() {
     const skills = window.SKILL_CATALOG || [];
     const eligible = courseId && window.TOPIC_BY_ID?.[courseId] ? skills.filter((skill) => skill.courseId === courseId).map((skill) => skill.id) : skills.map((skill) => skill.id);
-    const mastery = window.IEWTStorage.skillMastery();
-    const selected = courseId ? eligible.slice(0, 12) : window.SkillMasteryScheduler.selectWeakestSkills(eligible, mastery, day(), 3);
+    return courseId ? eligible.slice(0, 12) : window.SkillMasteryScheduler.selectWeakestSkills(eligible, window.IEWTStorage.skillMastery(), day(), 3);
+  }
+
+  async function read(name) {
+    const version = document.documentElement.dataset.assetVersion;
+    const response = await fetch(`/assets/data/${name}.json${version ? `?v=${version}` : ""}`, { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("challenge-bank-unavailable");
+    const payload = await response.json();
+    if (!payload || payload.schemaVersion !== 1 || !Array.isArray(payload.items || payload.courses)) throw new Error("invalid-challenge-bank");
+    return payload;
+  }
+
+  async function bank(skills) {
+    const whole = await read("challenge-bank");
+    if (!whole.courses) return [whole];
+    const wanted = new Set(skills.map((id) => window.SKILL_BY_ID?.[id]?.courseId));
+    return Promise.all(whole.courses.filter((id) => wanted.has(id)).map((id) => read(`challenge-bank/${id}`)));
+  }
+
+  function choose(items, selected) {
     const rotation = Number(day().replaceAll("-", "")) % 3;
     const questions = [];
     for (const skillId of selected) {
@@ -51,7 +69,7 @@
   function why(host, kind, title, lines, note) {
     host.hidden = false;
     host.className = "q-why review-feedback is-new is-" + kind;
-    host.replaceChildren(el("strong", "", title), ...lines.filter(Boolean).map((line) => said(el("p"), line)));
+    host.replaceChildren(el("strong", "", title), ...lines);
     if (note) host.append(el("p", "q-note review-feedback__save", note));
     host.focus({ preventScroll: true });
     if (quiz) quiz.reveal(host);
@@ -62,15 +80,15 @@
     const item = state.items[state.index], form = el("form", "q-ask review-form is-new"), words = el("div", "q-say");
     app.dataset.view = "ask";
     form.noValidate = true;
-    const title = el("h2", "q-name is-big", item.title);
+    const title = said(el("h2", "q-name is-big"), item, "title");
     title.id = "challengeQuestion";
     title.tabIndex = -1;
     form.setAttribute("aria-labelledby", title.id);
-    words.append(title, said(el("p", "q-line review-question__prompt"), item.prompt));
-    const picture = el("div", "q-pic"), answers = el("div", "q-ans"), rows = el("fieldset", "q-rows review-options"), feedback = el("div", "q-why review-feedback"), hint = said(el("p", "q-hint"), item.hint);
+    words.append(title, said(el("div", "q-line review-question__prompt"), item, "prompt"));
+    const picture = el("div", "q-pic"), answers = el("div", "q-ans"), rows = el("fieldset", "q-rows review-options"), feedback = el("div", "q-why review-feedback"), hint = said(el("p", "q-hint"), item, "hint");
     picture.setAttribute("aria-hidden", "true");
     rows.append(el("legend", "visually-hidden", "Choose one answer"));
-    item.choices.forEach((choice, index) => {
+    item.choices.forEach((_, index) => {
       const row = el("label", "q-row review-option"), input = document.createElement("input"), dot = el("i", "q-at"), key = el("span", "q-key", index + 1);
       input.type = "radio";
       input.name = "answer";
@@ -79,7 +97,7 @@
       row.style.setProperty("--i", String(4 + index));
       dot.setAttribute("aria-hidden", "true");
       key.setAttribute("aria-hidden", "true");
-      row.append(input, dot, said(el("span", "q-txt"), choice), key);
+      row.append(input, dot, said(el("span", "q-txt"), item, "choices", index), key);
       rows.append(row);
     });
     hint.hidden = true;
@@ -113,7 +131,7 @@
     });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (answered) { if (!submit.disabled) { state.index++; render(); } return; }
+      if (answered) { if (!submit.disabled) { submit.disabled = true; state.index++; if (quiz && state.index < state.items.length) quiz.turn(form, render); else render(); } return; }
       const selected = form.querySelector('input[name="answer"]:checked');
       if (!selected) { why(feedback, "hint", "Choose an answer first.", []); return; }
       answered = true;
@@ -130,7 +148,9 @@
       [...rows.querySelectorAll(".q-row")].forEach((row, index) => { row.classList.toggle("is-right", index === item.answer); row.classList.toggle("is-miss", index === Number(selected.value) && !correct); });
       hint.hidden = true;
       help.hidden = true;
-      why(feedback, correct ? "correct" : "incorrect", correct ? "On the line" : "Off the line", quiz ? quiz.first(item.explain) : [item.explain], "Saving…");
+      const own = quiz ? quiz.reasons(item, Number(selected.value), item.answer) : [];
+      form.classList.toggle("has-why", own.length > 0);
+      why(feedback, correct ? "correct" : "incorrect", correct ? "On the line" : "Off the line", [...own, ...(quiz ? quiz.tell(item, own.length > 0) : [el("p", "", item.explain)])], "Saving…");
       if (film) film.verdict(correct);
       if (quiz) quiz.reveal(feedback);
       const result = window.Auth?.recordSkillAttempt ? await window.Auth.recordSkillAttempt(item.skillId, item.id, { correct, hinted }) : null;
@@ -180,12 +200,8 @@
 
   async function init() {
     try {
-      const version = document.documentElement.dataset.assetVersion;
-      const response = await fetch(`/assets/data/challenge-bank.json${version ? `?v=${version}` : ""}`, { headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("challenge-bank-unavailable");
-      const payload = await response.json();
-      if (!payload || payload.schemaVersion !== 1 || !Array.isArray(payload.items)) throw new Error("invalid-challenge-bank");
-      const items = choose(payload.items);
+      const skills = chosen(), parts = await bank(skills), items = choose(parts.flatMap((part) => part.items), skills);
+      if (quiz) parts.forEach((part) => quiz.glyphs(part.glyphs));
       if (!items.length) throw new Error("empty-challenge");
       state = { items, index: 0, correct: 0, marks: items.map(() => ""), before: {} };
       bars = quiz ? quiz.bars(items.length) : null;

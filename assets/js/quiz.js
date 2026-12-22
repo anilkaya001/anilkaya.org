@@ -77,6 +77,107 @@
     return host;
   }
 
+  const SVG = "http://www.w3.org/2000/svg", WORDS = new Set(["em", "strong", "b", "i", "code", "sub", "sup", "br", "p", "ul", "ol", "li", "pre", "table", "thead", "tbody", "tr", "th", "td"]), GONE = new Set(["script", "style", "template", "iframe", "object"]);
+  const DRAWN = { svg: ["viewBox", "x", "y", "width", "height", "preserveAspectRatio"], g: ["transform"], use: ["href", "x", "y", "transform"], path: ["d", "transform"] };
+  const SHAPE = /^[\w\s.,()+-]*$/, OUTLINE = /^m[\w-]*$/;
+  function rich(host, html) {
+    const made = document.createElement("template");
+    made.innerHTML = html;
+    const copy = (from, to) => {
+      for (const n of from.childNodes) {
+        if (n.nodeType === 3) { to.append(n.data); continue; }
+        if (n.nodeType !== 1 || GONE.has(n.localName)) continue;
+        let next = to;
+        if (n.namespaceURI === SVG && DRAWN[n.localName]) {
+          next = document.createElementNS(SVG, n.localName);
+          for (const name of DRAWN[n.localName]) { const v = n.getAttribute(name); if (v !== null && (name === "href" ? v[0] === "#" && OUTLINE.test(v.slice(1)) : SHAPE.test(v))) next.setAttribute(name, v); }
+          if (n.localName === "svg") { next.setAttribute("aria-hidden", "true"); next.setAttribute("focusable", "false"); }
+        } else if (n.localName === "span" && n.classList.contains("mx")) {
+          next = el("span", "mx");
+          next.setAttribute("role", "img");
+          next.setAttribute("aria-label", n.getAttribute("aria-label") || "");
+          for (const name of ["width", "verticalAlign"]) if (/^-?[\d.]+em$/.test(n.style[name])) next.style[name] = n.style[name];
+        } else if (n.localName === "div" && n.classList.contains("tablewrap")) next = el("div", "q-table");
+        else if (WORDS.has(n.localName) && !(n.localName === "p" && !n.hasChildNodes())) {
+          next = document.createElement(n.localName);
+          if (n.localName === "th") next.scope = n.scope === "row" ? "row" : "col";
+          if (/^t[hd]$/.test(n.localName)) next.className = [...n.classList].filter((c) => c === "is-right" || c === "is-center").join(" ");
+          if (n.localName === "pre") next.tabIndex = 0;
+        }
+        if (next !== to) to.append(next);
+        copy(n, next);
+      }
+    };
+    host.replaceChildren();
+    copy(made.content, host);
+    return host;
+  }
+  function glyphs(list) {
+    let home = document.getElementById("quizGlyphs");
+    if (!home) { const cover = document.createElementNS(SVG, "svg"); home = document.createElementNS(SVG, "defs"); home.id = "quizGlyphs"; cover.setAttribute("class", "q-glyphs"); cover.setAttribute("aria-hidden", "true"); cover.append(home); document.body.append(cover); }
+    for (const [id, d] of Object.entries(list || {})) {
+      if (!OUTLINE.test(id) || !SHAPE.test(d) || document.getElementById(id)) continue;
+      const path = document.createElementNS(SVG, "path");
+      path.id = id;
+      path.setAttribute("d", d);
+      home.append(path);
+    }
+  }
+  const part = (value, at) => (at === undefined ? value : Array.isArray(value) ? value[at] : undefined);
+  function say(host, item, key, at) {
+    const html = part(item[key + "Html"], at), text = part(item[key], at);
+    return typeof html === "string" && html ? rich(host, html) : typeset(host, text === undefined || text === null ? "" : text);
+  }
+  function gap(host, item, key, node) {
+    say(host, item, key);
+    const texts = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+    for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+      const at = t.data.indexOf("___");
+      if (at < 0) continue;
+      const rest = t.splitText(at);
+      rest.data = rest.data.slice(3);
+      rest.before(node);
+      return host;
+    }
+    host.append(" ", node);
+    return host;
+  }
+  function tell(item, whole) {
+    if (!item.explainHtml && !whole) return first(item.explain || "").filter(Boolean).map((t) => typeset(el("p"), t));
+    const lead = say(el("p"), item, "explain");
+    if (whole) return lead.hasChildNodes() ? [lead] : [];
+    for (const n of lead.childNodes) {
+      const at = n.nodeType === 3 ? n.data.search(/(?<=[^.\s]{2}[.!?])\s+(?=[A-Z\u0391-\u03a9\u201c"(])/u) : -1;
+      if (at < 0) continue;
+      const more = el("p");
+      for (let k = n.splitText(at); k;) { const next = k.nextSibling; more.append(k); k = next; }
+      more.firstChild.data = more.firstChild.data.trimStart();
+      return [lead, more];
+    }
+    return [lead];
+  }
+  function reasons(item, taken, right) {
+    const own = (at, kind, word) => {
+      if (!Array.isArray(item.why) || typeof item.why[at] !== "string" || !item.why[at].trim()) return null;
+      const p = say(el("p", "q-because is-" + kind), item, "why", at);
+      p.prepend(el("span", "visually-hidden", word));
+      return p;
+    };
+    return [taken === right ? null : own(taken, "taken", "Your answer: "), own(right, "right", "The right answer: ")].filter(Boolean);
+  }
+  function big(item, own) {
+    const line = own || (item.promptHtml ? "" : figure(item.prompt)), host = el("p", "q-fig");
+    host.setAttribute("aria-hidden", "true");
+    if (line) return size(typeset(host, line), line);
+    if (!item.promptHtml) return null;
+    const wide = (n) => parseFloat(n.style.width) || 0, set = [...rich(el("div"), item.promptHtml).querySelectorAll(".mx:not(table .mx, pre .mx)")].filter((n) => wide(n) >= 3.6 && wide(n) <= 12.4).sort((a, b) => wide(b) - wide(a))[0];
+    if (!set) return null;
+    host.dataset.size = wide(set) > 10 ? "s" : wide(set) > 6.6 ? "m" : "l";
+    host.classList.add("is-set");
+    host.append(set);
+    return host;
+  }
+
   function bars(total, groups) {
     const host = el("div", "q-bars");
     host.setAttribute("aria-hidden", "true");
@@ -106,8 +207,25 @@
 
     function lamp() {
       const make = window.FlowsUI && window.FlowsUI.light;
-      if (!S.lamp && make) S.lamp = make(cv, { n: N, accept, keep: accept, lost: () => { S.lamp = null; } });
+      if (!S.lamp && make) {
+        S.lamp = make(cv, { n: N, accept, keep: accept, lost: () => { S.lamp = null; if ((S.lost = (S.lost || 0) + 1) < 4) setTimeout(renew, 0); } });
+        S.size = null;
+      }
+      if (!S.lamp) return null;
+      if (!S.W) measure();
+      if (S.size !== S.W + "x" + S.H) { S.size = S.W + "x" + S.H; S.lamp.resize(S.W, S.H, devicePixelRatio || 1); }
       return S.lamp;
+    }
+
+    function renew() {
+      if (S.lamp) S.lamp.end();
+      S.lamp = null;
+      seen.unobserve(cv);
+      const next = cv.cloneNode(false);
+      cv.replaceWith(next);
+      cv = next;
+      seen.observe(cv);
+      lay();
     }
 
     function measure() {
@@ -202,7 +320,7 @@
     function draw(o = {}) {
       measure();
       const L = lamp();
-      if (L) { L.room[0] = S.box ? (S.box.x + S.box.w / 2) / S.W : 0.5; L.room[1] = S.box ? 1 - (S.box.y + S.box.h / 2) / S.H : 0.5; L.room[2] = 0.9; if (S.size !== S.W + "x" + S.H) { S.size = S.W + "x" + S.H; L.resize(S.W, S.H, devicePixelRatio || 1); } }
+      if (L) { L.room[0] = S.box ? (S.box.x + S.box.w / 2) / S.W : 0.5; L.room[1] = S.box ? 1 - (S.box.y + S.box.h / 2) / S.H : 0.5; L.room[2] = 0.9; }
       if (!S.spec || !S.box) return;
       S.plate = typeof S.spec === "function" ? S.spec(S.box) : ART.plate(S.spec, S.box);
       const part = S.plate[S.state] || S.plate.ask;
@@ -274,6 +392,7 @@
       const made = window.Lab.sky(host, { kind: (W, H) => (W > H * 1.15 ? "wide" : "tall"), box: inside, free: inside }), stars = o.stars || [], held = { progress: o.progress || {}, mastery: { ...(o.before || o.after || {}) }, today: o.today || "" };
       const seat = (id) => { const p = id && made.at(id); if (!p) return null; const f = film.getBoundingClientRect(), r = host.getBoundingClientRect(); return [r.left - f.left + p[0], r.top - f.top + p[1]]; };
       S.sky = { made, id: null, seat };
+      measure();
       made.update(held);
       const home = (id) => window.SKILL_BY_ID && window.SKILL_BY_ID[id] && window.SKILL_BY_ID[id].courseId, one = stars.length > 0 && stars.every((id) => home(id) === home(stars[0]));
       if (one) made.choose(stars[0], true);
@@ -309,14 +428,25 @@
       clear() { lower(); S.spec = null; S.extra = null; tags([]); beat([], false); hide(); },
       state: () => ({ marks: S.marks.length, moving: S.raf !== 0, spot: S.spot, plate: S.plate, box: S.box, live: !!(S.lamp && S.lamp.live) }),
     });
-    stages.push(() => { if (S.lamp) S.lamp.end(); S.lamp = null; S.size = null; seen.unobserve(cv); const next = cv.cloneNode(false); cv.replaceWith(next); cv = next; seen.observe(cv); lay(); });
+    stages.push(renew);
     return api;
+  }
+
+  let leaving = false;
+  function turn(form, go) {
+    if (leaving) return;
+    if (!form || !form.animate || REDUCED.matches) { go(); return; }
+    leaving = true;
+    form.inert = true;
+    for (const n of form.children) if (!n.classList.contains("q-pic")) n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "linear", fill: "forwards" });
+    setTimeout(() => { leaving = false; go(); }, 120);
   }
 
   function hands(film, on) {
     const typing = (t) => t && t.matches && t.matches("input[type='text'], textarea, select");
     const pressing = (t) => t && t.closest && t.closest("button, a, summary");
     document.addEventListener("keydown", (e) => {
+      if (leaving && e.key !== "Tab") { e.preventDefault(); return; }
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !film.isConnected || !on.live()) return;
       const t = e.target, k = e.key;
       if (k === "Enter" && !pressing(t)) { e.preventDefault(); on.go(); return; }
@@ -334,7 +464,7 @@
     film.addEventListener("pointerup", (e) => {
       const p = from;
       from = null;
-      if (!p || !on.live()) return;
+      if (!p || leaving || !on.live()) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 1.4) return;
       if (dx < 0) on.go(); else if (on.back) on.back();
@@ -367,5 +497,5 @@
     if (box.bottom > room) scrollBy({ top: Math.min(box.bottom - room + 12, box.top - 80), behavior: REDUCED.matches ? "auto" : "smooth" });
   }
 
-  me.frame = Object.freeze({ stage, bars, typeset, figure, size, hands, pick, walk, first, reveal, art: ART, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
+  me.frame = Object.freeze({ stage, bars, typeset, say, gap, big, tell, reasons, glyphs, turn, hands, pick, walk, reveal, art: ART, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
 })();

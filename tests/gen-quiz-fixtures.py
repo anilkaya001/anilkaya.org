@@ -7,7 +7,7 @@ import numpy as np
 import scipy
 import statsmodels
 import statsmodels.api as sm
-from scipy import linalg, optimize, special, stats
+from scipy import integrate, linalg, optimize, special, stats
 from statsmodels.tsa.vector_ar.var_model import VARProcess
 
 HERE = pathlib.Path(__file__).resolve()
@@ -68,6 +68,27 @@ def rates():
     return out
 
 
+def beliefs():
+    out = []
+    grid = np.linspace(-30, 30, 400001)
+    for m, s, avg, se in ((-1.05, 1.0, 1.25, 0.5666666666666667), (0.0, 2.0, 3.0, 0.4), (1.5, 0.3, -0.7, 1.1), (0.2, 1.0, 0.2, 1.0)):
+        density = stats.norm.pdf(grid, m, s) * stats.norm.pdf(grid, avg, se)
+        density /= integrate.simpson(density, x=grid)
+        mean = integrate.simpson(grid * density, x=grid)
+        out.append({"m": m, "s": s, "avg": avg, "se": se, "mean": mean, "sd": float(np.sqrt(integrate.simpson((grid - mean) ** 2 * density, x=grid)))})
+    return out
+
+
+def pools():
+    out = []
+    for n in (3, 40, 72):
+        se = rng.uniform(0.3, 0.65, n)
+        e = rng.normal(0.62, 0.62, n) + se * rng.standard_normal(n)
+        fit = sm.WLS(e, np.ones(n), weights=1 / se**2).fit()
+        out.append({"e": e.tolist(), "se": se.tolist(), "mean": fit.params[0]})
+    return out
+
+
 z = np.linspace(-6, 6, 97)
 roots = np.linalg.eigvals(A)
 body = {
@@ -88,6 +109,8 @@ body = {
     "curves": {"z": z.tolist(), "logistic": special.expit(z).tolist(), "slope": (special.expit(z) * special.expit(-z)).tolist(), "density": stats.norm.pdf(z).tolist()},
     "ar": {"coefficient": 0.82, "sd": [float(np.sqrt(sum(0.82 ** (2 * j) for j in range(k)))) for k in range(15)], "closed": [float(np.sqrt((1 - 0.82 ** (2 * k)) / (1 - 0.82 ** 2))) for k in range(15)]},
     "tail": {"p": 0.01, "z": float(-stats.norm.ppf(0.01))},
+    "beliefs": beliefs(),
+    "pools": pools(),
 }
 OUT.write_text(json.dumps(body, separators=(",", ":")) + "\n")
 print(OUT.name, OUT.stat().st_size)

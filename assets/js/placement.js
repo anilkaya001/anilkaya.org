@@ -234,7 +234,8 @@
     if (text != null) node.textContent = String(text);
     return node;
   }
-  function said(node, text) { if (quiz) quiz.typeset(node, text); else node.textContent = text; return node; }
+  function plain(node, text) { if (quiz) quiz.typeset(node, text); else node.textContent = text; return node; }
+  function said(node, item, key, at) { return quiz ? quiz.say(node, item, key, at) : plain(node, at === undefined ? item[key] : item[key][at]); }
 
   function announce(message, tone = "") {
     const status = byId("placementStatus");
@@ -496,8 +497,8 @@
   function makeRows(question, response, key, still) {
     const fieldset = el("fieldset", `q-rows placement-options${question.type === "boolean" ? " q-rows--two" : ""}`);
     fieldset.append(el("legend", "visually-hidden", question.type === "multi" ? "Select every correct answer" : "Choose one answer"));
-    const choices = question.type === "boolean" ? ["True", "False"] : question.choices;
-    choices.forEach((choice, index) => {
+    const own = question.type === "boolean" ? { choices: ["True", "False"] } : question;
+    own.choices.forEach((_, index) => {
       const value = question.type === "boolean" ? index === 0 : index;
       const id = `placement-answer-${key}-${index}`;
       const row = el("label", "q-row placement-option");
@@ -513,7 +514,7 @@
       const dot = el("i", "q-at"), tap = el("span", "q-key", String(index + 1));
       dot.setAttribute("aria-hidden", "true");
       tap.setAttribute("aria-hidden", "true");
-      row.append(input, dot, said(el("span", "q-txt"), choice), tap);
+      row.append(input, dot, said(el("span", "q-txt"), own, "choices", index), tap);
       row.classList.toggle("is-on", input.checked);
       fieldset.append(row);
     });
@@ -569,18 +570,21 @@
     if (first) first.focus();
   }
 
+  function leave(page, go) { if (quiz) quiz.turn(page, go); else go(); }
+
   function promptLine(question, blank) {
-    const prompt = el("p", "q-line placement-question__prompt");
+    const prompt = el("div", "q-line placement-question__prompt");
     prompt.id = "placementQuestionPrompt";
-    if (!blank) return said(prompt, question.prompt);
-    const at = question.prompt.indexOf("___");
-    prompt.append(said(el("span"), question.prompt.slice(0, at)), blank, said(el("span"), question.prompt.slice(at + 3)));
+    if (!blank) return said(prompt, question, "prompt");
+    if (quiz) return quiz.gap(prompt, question, "prompt", blank);
+    const [before, ...after] = question.prompt.split("___");
+    prompt.append(before, blank, after.join("___"));
     return prompt;
   }
 
   function wordsFor(question, blank) {
     const words = el("div", "q-say"), spec = quiz && quiz.art.OWN[question.id];
-    if (spec && spec.figure) { const figure = quiz.size(said(el("p", "q-fig"), spec.figure), spec.figure); figure.setAttribute("aria-hidden", "true"); words.append(figure); }
+    if (spec && spec.figure) words.append(quiz.big(question, spec.figure));
     const prompt = promptLine(question, blank);
     prompt.classList.toggle("is-lone", !words.firstChild);
     words.append(prompt);
@@ -647,7 +651,7 @@
       const draft = readResponse(form, question);
       if (draft.answered) session.responses[session.index] = draft.value;
       session.index -= 1;
-      renderQuestion();
+      leave(form, renderQuestion);
     };
     back.addEventListener("click", goBack);
     session.back = goBack;
@@ -668,7 +672,7 @@
       session.responses[session.index] = answer.value;
       if (!last) {
         session.index += 1;
-        renderQuestion();
+        leave(form, renderQuestion);
       } else {
         void finishDiagnostic(next);
       }
@@ -727,14 +731,16 @@
       if (!detail.correct) told.append(" ", el("b", "", correctAnswerText(question)));
       answers.append(told);
     }
-    answers.append(whyBlock(detail));
+    const why = whyBlock(detail);
+    page.classList.toggle("has-why", !!why.querySelector(".q-because"));
+    answers.append(why);
     page.append(answers);
     const actions = el("div", "q-acts"), next = el("button", "btn", at === list.length - 1 ? "Back to the result" : "Next"), back = el("button", "btn btn--quiet q-back");
     next.type = back.type = "button";
     back.setAttribute("aria-label", "Back");
     back.hidden = at === 0;
-    replay.go = () => { if (replay.at === list.length - 1) showResult(); else { replay.at += 1; renderMarked(); } };
-    replay.back = () => { if (replay.at > 0) { replay.at -= 1; renderMarked(); } };
+    replay.go = () => { if (replay.at === list.length - 1) showResult(); else { replay.at += 1; leave(page, renderMarked); } };
+    replay.back = () => { if (replay.at > 0) { replay.at -= 1; leave(page, renderMarked); } };
     next.addEventListener("click", replay.go);
     back.addEventListener("click", replay.back);
     actions.append(next, back);
@@ -746,9 +752,10 @@
   }
 
   function whyBlock(detail) {
-    const why = el("div", "q-why is-new"), [lead, more] = quiz ? quiz.first(detail.question.explanation) : [detail.question.explanation, ""];
-    why.append(el("strong", "", detail.correct ? "On the line" : "Off the line"), said(el("p"), lead));
-    if (more) why.append(said(el("p"), more));
+    const why = el("div", "q-why is-new"), { question } = detail, item = { why: question.why, whyHtml: question.whyHtml, explain: question.explanation, explainHtml: question.explanationHtml };
+    why.append(el("strong", "", detail.correct ? "On the line" : "Off the line"));
+    const own = quiz && question.type === "choice" ? quiz.reasons(item, detail.response, question.answer) : [];
+    why.append(...own, ...(quiz ? quiz.tell(item, own.length > 0) : [el("p", "", question.explanation)]));
     return why;
   }
 
@@ -774,14 +781,14 @@
       disclosure.className = `placement-explanation ${detail.correct ? "is-correct" : "is-review"}`;
       const summary = document.createElement("summary");
       summary.append(el("span", "placement-explanation__number", String(index + 1)),
-        said(el("span", "placement-explanation__topic"), detail.question.prompt.replace(/___\.?/, "…")),
+        plain(el("span", "placement-explanation__topic"), detail.question.prompt.replace(/___\.?/, "…")),
         el("strong", "", detail.correct ? "On the line" : "Off the line"));
       const body = el("div", "placement-explanation__body");
-      body.append(said(el("p", "placement-explanation__prompt"), detail.question.prompt));
+      body.append(said(el("div", "placement-explanation__prompt"), detail.question, "prompt"));
       const answers = el("dl", "placement-explanation__answers");
-      answers.append(el("dt", "", "Your answer"), said(el("dd"), responseText(detail.question, detail.response)),
-        el("dt", "", "Correct answer"), said(el("dd"), correctAnswerText(detail.question)));
-      body.append(answers, said(el("p"), detail.question.explanation));
+      answers.append(el("dt", "", "Your answer"), detail.question.type === "choice" && Number.isInteger(detail.response) ? said(el("dd"), detail.question, "choices", detail.response) : plain(el("dd"), responseText(detail.question, detail.response)),
+        el("dt", "", "Correct answer"), detail.question.type === "choice" ? said(el("dd"), detail.question, "choices", detail.question.answer) : plain(el("dd"), correctAnswerText(detail.question)));
+      body.append(answers, said(el("p"), detail.question, "explanation"));
       disclosure.append(summary, body);
       section.append(disclosure);
     });

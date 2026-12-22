@@ -71,6 +71,8 @@
     for (const [p, q, v] of rows) { a[0][0] += p * p; a[0][1] += p * q; a[1][0] += p * q; a[1][1] += q * q; c[0] += p * v; c[1] += q * v; }
     return solve2(a, c);
   }
+  function blend(m, s, avg, se) { const a = 1 / (s * s), b = 1 / (se * se); return { mean: (a * m + b * avg) / (a + b), sd: 1 / Math.sqrt(a + b) }; }
+  function pooled(e, se) { const w = se.map((v) => 1 / (v * v)), all = w.reduce((q, v) => q + v, 0); return e.reduce((q, v, i) => q + v * w[i], 0) / all; }
   const pairs = (n) => { const out = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) out.push([i, j]); return out; };
 
   const line = (key, x0, y0, x1, y1, hw, k, e, tone, more) => ({ key, p: [x0, y0, x1, y1], hw, k, e, tone, ...more });
@@ -115,7 +117,7 @@
   }
 
   function nodes(b, o) {
-    const z = size(b), r = rng(o.seed), y = b.y + b.h * (b.phone ? 0.62 : 0.58), A = [b.x + b.w * 0.06, y], B = [b.x + b.w * 0.5, y], C = [b.x + b.w * 0.94, y];
+    const z = size(b), r = rng(o.seed), y = b.y + b.h * (b.phone ? 0.68 : 0.65), A = [b.x + b.w * 0.06, y], B = [b.x + b.w * 0.5, y], C = [b.x + b.w * 0.94, y];
     const bundle = (key, p, q, n, wide, k, d, tone) => range(n, (s) => {
       const off = n === 1 ? 0 : (s / (n - 1) * 2 - 1) * wide, a = 0.75 + 0.5 * r.uniform();
       return strip(key + s + "_", curve(b.phone ? 14 : 20, (t) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t) + off * Math.sin(Math.PI * t) ** a]), z.fine, k * (1 - 0.5 * Math.abs(off / (wide || 1))), 0.05, tone || "white", { d: d + 0.012 * s, run: 0.55, heat: 0.3 });
@@ -313,6 +315,43 @@
     return { ask: { marks: [...seen, ...band], tags: [{ x: b.x, y: b.foot, text: k + " of " + n + " days past the line", align: "l" }] }, done: null, on: [X(at), Y(-2.33 * s[at])], off: [X(at), Math.min(b.y + b.h, Y(-2.33 * s[at] - top * 0.3))], foot: [X(at), Y(-2.33 * s[at])], rest: [X(n - 1), mid], past: k, y, s };
   }
 
+  function jump(b, o) {
+    const r = rng(o.seed), z = size(b), n = b.phone ? 56 : 104, hop = 1.15, cut = 0.42, pts = range(n, (i) => { const x = -1 + 2 * (i + 0.15 + 0.7 * r.uniform()) / n; return { x, y: 1 + 0.9 * x + (x < 0 ? 0 : hop) + cut * r.normal() }; });
+    const sides = [pts.filter((p) => p.x < 0), pts.filter((p) => p.x >= 0)], [L, R] = sides.map((q) => ols(q.map((p) => p.x), q.map((p) => p.y))), ys = pts.map((p) => p.y), lo = Math.min(...ys) - 0.12, hi = Math.max(...ys) + 0.12;
+    const X = (v) => b.x + (v + 1) / 2 * b.w, Y = (v) => b.y + b.h - (v - lo) / (hi - lo) * b.h, fit = (f, v) => f.level + f.slope * v, gap = R.level - L.level;
+    const seen = pts.map((p, i) => dot("o" + i, X(p.x), Y(p.y), z.dot * 0.95, 0.55, 0.06, "white", { d: 0.5 * r.uniform(), dur: 0.9, curl: 0.3 * (r.uniform() - 0.5), heat: 0.3 }));
+    const fits = [...strip("l", curve(30, (u) => [X(u - 1), Y(fit(L, u - 1))]), z.beam * 1.1, 1.7, 0.42, "white", { d: 0.3, run: 0.5 }), ...strip("r", curve(30, (u) => [X(u), Y(fit(R, u))]), z.beam * 1.1, 1.7, 0.42, "white", { d: 0.85, run: 0.5 })], post = rail("cut", X(0), b.y + b.h, X(0), b.y, 0.34);
+    const tags = [{ x: X(0), y: b.foot, text: "the cutoff", align: "c" }], at = 0.42, y = Y(fit(R, at));
+    return { ask: { marks: [post, ...seen, ...fits], tags }, done: { marks: [post, ...seen.map((m) => ({ ...m, d: 0, dur: 0.6, k: 0.4, e: 0 })), ...fits.map((m) => ({ ...m, from: undefined, d: 0, dur: 0.6 })), line("gap", X(0), Y(L.level), X(0), Y(R.level), z.beam * 2, 2.1, 1, "ice", { from: [X(0), Y(L.level), X(0), Y(L.level)], d: 0.35, dur: 0.6, heat: 0.8 })], tags: [...tags, { x: X(0) - 14, y: Y((L.level + R.level) / 2), text: gap.toFixed(2), align: "r", mid: true, tone: "ice", cls: "fig", wait: 700 }] }, on: [X(at), y], off: [X(at), Y(fit(R, at) - hop * 0.9)], foot: [X(at), y], rest: [X(pts[0].x), Y(pts[0].y)], gap, x: pts.map((p) => p.x), y: ys };
+  }
+
+  function posterior(b, o) {
+    const r = rng(o.seed), z = size(b), n = 9, sd = 1.7, prior = { mean: -1.05, sd: 1 }, x = range(n, () => 1.25 + sd * r.normal()), avg = mean(x), se = sd / Math.sqrt(n), post = blend(prior.mean, prior.sd, avg, se), lo = Math.min(-4, avg - 4 * se), hi = Math.max(3.4, avg + 3.4 * se), peak = phi(0) / post.sd;
+    const X = (v) => b.x + (clamp(v, lo, hi) - lo) / (hi - lo) * b.w, base = b.y + b.h, Y = (d) => base - d / peak * b.h * 0.92, den = (q, v) => phi((v - q.mean) / q.sd) / q.sd, data = { mean: avg, sd: se };
+    const fade = (q) => (u) => clamp(den(q, lerp(lo, hi, u)) / peak * 16, 0, 1), hump = (key, q, hw, k, e, tone, more) => strip(key, curve(90, (u) => { const v = lerp(lo, hi, u); return [X(v), Y(den(q, v))]; }), hw, (u) => k * fade(q)(u), (u) => e * fade(q)(u), tone, more), m = b.phone ? 60 : 110;
+    const veil = range(m, (i) => { const v = lerp(post.mean - 3 * post.sd, post.mean + 3 * post.sd, i / (m - 1)); return line("v" + i, X(v), base, X(v), Y(den(post, v)), z.fine, 0.14, 0.01, "white", { from: [X(v), base, X(v), base], d: 0.6 + 0.6 * i / m, dur: 0.5 }); });
+    const seeds = x.map((v, i) => line("x" + i, X(v), base + 1, X(v), base - b.h * 0.035, z.beam * 0.8, 1.1, 0.2, "ice", { from: [X(v), b.y, X(v), b.y], d: 0.05 * i, dur: 0.7 }));
+    const side = (q, k) => ({ x: X(q.mean + k * q.sd) + (k < 0 ? -10 : 10), y: Y(den(q, q.mean + k * q.sd)), align: k < 0 ? "r" : "l", mid: true });
+    return { ask: { marks: [rail("ax", b.x, base + 1, b.x + b.w, base + 1, 0.2), ...seeds, ...hump("p", prior, z.beam * 0.8, 0.9, 0.12, "white", { d: 0.15, run: 0.7, dash: true }), ...hump("d", data, z.beam * 0.9, 1.2, 0.26, "ice", { d: 0.35, run: 0.7 }), ...veil, ...hump("q", post, z.beam * 1.2, 1.9, 0.5, "white", { d: 0.7, run: 0.8 })], tags: [{ ...side(prior, -0.9), text: "before" }, { ...side(data, 1.25), text: "the data", tone: "ice" }, { x: X(post.mean), y: Y(peak) - 12, text: "after", align: "c", up: true, hot: true, wait: 900 }] }, done: null, on: [X(post.mean), Y(peak)], off: [X(post.mean - 2.5 * post.sd), Y(peak * 0.62)], foot: [X(post.mean - 2.5 * post.sd), Y(den(post, post.mean - 2.5 * post.sd))], rest: [X(prior.mean), Y(den(prior, prior.mean))], x, avg, se, prior, post };
+  }
+
+  function smile(b, o) {
+    const r = rng(o.seed), z = size(b), n = b.phone ? 17 : 27, turn = 0.1 + (o.seed % 5) / 60, vol = (k) => Math.sqrt(0.02 + turn * (-0.45 * (k - 0.02) + Math.hypot(k - 0.02, 0.14))), lo = -0.5, hi = 0.42;
+    const quotes = range(n, (i) => { const k = lerp(lo, hi, (i + 0.5) / n), half = 0.004 + 0.03 * Math.abs(k); return { k, half, mid: vol(k) + half * 0.7 * (2 * r.uniform() - 1) }; }), high = Math.max(vol(lo), ...quotes.map((q) => q.mid + q.half)), low = Math.min(...quotes.map((q) => q.mid - q.half)) - 0.012, top = high + (high - low) * (b.phone ? 0.1 : 0.07);
+    const X = (k) => b.x + (k - lo) / (hi - lo) * b.w, Y = (v) => b.y + b.h - (v - low) / (top - low) * b.h;
+    const bars = quotes.map((q, i) => line("q" + i, X(q.k), Y(q.mid - q.half), X(q.k), Y(q.mid + q.half), z.beam * 1.2, 0.75, 0.05, "ice", { from: [X(q.k), Y(q.mid), X(q.k), Y(q.mid)], d: 0.05 + 0.6 * i / n, dur: 0.5 }));
+    const best = strip("f", curve(80, (u) => [X(lerp(lo, hi, u)), Y(vol(lerp(lo, hi, u)))]), z.beam * 1.15, 1.8, 0.45, "white", { d: 0.45, run: 0.8 }), at = -0.24;
+    return { ask: { marks: [rail("ax", b.x, b.y + b.h, b.x + b.w, b.y + b.h), rail("ay", b.x, b.y + b.h, b.x, b.y), ...bars, ...best], tags: [{ x: b.x + b.w, y: b.foot, text: "strike", align: "r" }, { x: b.x + 10, y: b.y, text: "volatility", align: "l" }] }, done: null, on: [X(at), Y(vol(at))], off: [X(at), Y(lerp(vol(at), top, 0.72))], foot: [X(at), Y(vol(at))], rest: [X(hi), Y(vol(hi))], quotes, vol };
+  }
+
+  function sorted(b, o) {
+    const r = rng(o.seed), z = size(b), n = b.phone ? 40 : 72, own = range(n, () => { const se = 0.3 + 0.35 * r.uniform(); return { se, e: 0.62 + 0.62 * r.normal() + se * r.normal() }; }).sort((p, q) => p.e - q.e), avg = pooled(own.map((p) => p.e), own.map((p) => p.se)), ends = own.flatMap((p) => [p.e - 1.96 * p.se, p.e + 1.96 * p.se]), lo = Math.min(0, ...ends) - 0.1, hi = Math.max(...ends) + 0.1;
+    const X = (i) => b.x + (i + 0.5) / n * b.w, Y = (v) => b.y + b.h - (v - lo) / (hi - lo) * b.h, up = own.map((p) => p.e - 1.96 * p.se > 0), gain = up.filter(Boolean).length;
+    const spans = own.map((p, i) => line("s" + i, X(i), Y(p.e - 1.96 * p.se), X(i), Y(p.e + 1.96 * p.se), z.fine, up[i] ? 0.62 : 0.24, up[i] ? 0.05 : 0, "white", { from: [X(i), Y(p.e), X(i), Y(p.e)], d: 0.1 + 0.8 * i / n, dur: 0.5 })), dots = own.map((p, i) => dot("o" + i, X(i), Y(p.e), z.dot * 0.95, up[i] ? 1.9 : 0.6, up[i] ? 0.6 : 0.03, "white", { d: 0.1 + 0.8 * i / n, dur: 0.5, heat: up[i] ? 0.8 : 0.2 }));
+    const middle = strip("a", curve(40, (u) => [b.x + u * b.w, Y(avg)]), z.beam, 1.4, 0.36, "ice", { d: 0.5, run: 0.7 }), at = Math.round(n * 0.3);
+    return { ask: { marks: [rail("zero", b.x, Y(0), b.x + b.w, Y(0), 0.4), ...spans, ...dots, ...middle], tags: [{ x: b.x, y: b.foot, text: gain + " of " + n + " intervals lie above zero", align: "l" }, { x: b.x + 2, y: Y(avg) - 8, text: "average", align: "l", up: true, tone: "ice", wait: 800 }] }, done: null, on: [X(at), Y(avg)], off: [X(at), Y(lerp(avg, hi, 0.62))], foot: [X(at), Y(avg)], rest: [X(0), Y(own[0].e)], own, avg, gain };
+  }
+
   function map(b, o) {
     const z = size(b), n = o.total, rows = o.topics.length, gap = b.h / rows, X = (i) => b.x + (i + 0.5) / n * b.w, Y = (t) => b.y + (o.topics.indexOf(t) + 0.72) * gap, up = gap * 0.42;
     const lines = o.topics.map((t, j) => { const y = Y(t), own = o.marks.filter((m) => m.topic === t), got = own.length ? own.filter((m) => m.state === "on").length / own.length : 0; return strip("m" + t, curve(12, (u) => [b.x + u * b.w, y]), z.fine, 0.16 + 1.2 * got, 0.01 + 0.2 * got, "white", { d: 0.05 * j, run: 0.5, heat: got * 0.6 }); }).flat();
@@ -341,7 +380,7 @@
     return { ask: { marks: [...axis, ...ticks, ...beams], tags }, done: null, rest: [b.x, base] };
   }
 
-  const MAKE = { cloud, nodes, did, paths, panel, series, response, sCurve, beams, bars, ellipse, thousand, bell, hill, fan, walks, returns };
+  const MAKE = { cloud, nodes, did, paths, panel, series, response, sCurve, beams, bars, ellipse, thousand, bell, hill, fan, walks, returns, jump, posterior, smile, sorted };
 
   const OWN = Object.freeze({
     "ols-slope-meaning": { of: "cloud", a: 2, slope: 0.5, step: true, figure: "y = 2 + 0.5x" },
@@ -360,7 +399,7 @@
     "gmm-j-degrees-freedom": { of: "bars", m: 7, k: 3 },
     "gmm-efficient-weight": { of: "ellipse" },
   });
-  const COURSE = Object.freeze({ ols: ["cloud"], iv2sls: ["nodes"], did: ["paths"], var: ["series", "response"], panel: ["panel"], logit: ["sCurve"], gmm: ["beams", "ellipse"], foundations: ["bell"], mle: ["hill"], forecast: ["fan"], coint: ["walks"], financial: ["returns"] });
+  const COURSE = Object.freeze({ ols: ["cloud"], iv2sls: ["nodes"], did: ["paths"], var: ["series", "response"], panel: ["panel"], logit: ["sCurve"], gmm: ["beams", "ellipse"], foundations: ["bell"], mle: ["hill"], forecast: ["fan"], coint: ["walks"], financial: ["returns"], design: ["jump"], bayes: ["posterior"], implied: ["smile"], causalml: ["sorted"] });
 
   function specFor(item) {
     const own = OWN[item.id];
@@ -373,11 +412,12 @@
     if (o.of === "beams") { const n = ask.match(/(\d+)\s+(?:moment|instrument)/); o.m = clamp(n ? Number(n[1]) : 4, 3, 7); }
     if (item.courseId === "did") {
       const n = [...ask.matchAll(/(\d+(?:\.\d+)?)\s*(?:→|to)\s*(\d+(?:\.\d+)?)/g)];
-      if (n.length === 2) { o.of = "did"; o.values = [Number(n[0][1]), Number(n[0][2]), Number(n[1][1]), Number(n[1][2])]; }
+      const [a0, a1, c0, c1] = n.length === 2 ? n.flatMap((m) => [Number(m[1]), Number(m[2])]) : [];
+      if (n.length === 2 && Math.abs(a1 - a0 - c1 + c0) > 0.12 * (Math.max(a0, a1, c0, c1) - Math.min(a0, a1, c0, c1))) { o.of = "did"; o.values = [a0, a1, c0, c1]; }
     }
     if (item.courseId === "var" && /order|cholesky|impulse|irf|shock|identif/.test(text)) o.of = "response";
     if (item.courseId === "gmm" && /weight|efficien|two-step/.test(text)) o.of = "ellipse";
-    if (item.courseId === "gmm") { const m = ask.match(/m = (\d+) moment/), k = ask.match(/k = (\d+) param/); if (m && k) { o.of = "bars"; o.m = Number(m[1]); o.k = Number(k[1]); } }
+    if (item.courseId === "gmm") { const m = ask.match(/m = (\d+) moment/), k = ask.match(/k = (\d+) param/); if (m && k && Number(m[1]) <= 14 && Number(k[1]) < Number(m[1])) { o.of = "bars"; o.m = Number(m[1]); o.k = Number(k[1]); } }
     const p = ask.match(/\(?p(?:-value)?\s*[=≈]\s*(0\.0\d+)/);
     if (p && /test|granger|p-value/.test(text) && Math.round(Number(p[1]) * 1000) === Number(p[1]) * 1000) { o.of = "thousand"; o.p = Number(p[1]); }
     return o;
@@ -389,7 +429,7 @@
     return made;
   }
 
-  const art = Object.freeze({ plate, map, horizon, specFor, seedOf, rng, OWN, COURSE, curve, strip, line, dot, clamp, lerp, stats: Object.freeze({ ols, eigen2, irf, agree, logistic, phi, VA, VS }) });
+  const art = Object.freeze({ plate, map, horizon, specFor, seedOf, rng, OWN, COURSE, curve, strip, line, dot, clamp, lerp, stats: Object.freeze({ ols, eigen2, irf, agree, blend, pooled, logistic, phi, VA, VS }) });
   if (typeof document === "undefined") { globalThis.__QuizArtTest = art; return; }
   if (!window.FlowsUI) window.FlowsUI = Object.freeze({});
   const me = document.getElementById("quizArt");

@@ -6,8 +6,11 @@ import vm from "node:vm";
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const FIX = JSON.parse(read("tests/fixtures-quiz-art.json"));
 const PLACEMENT = JSON.parse(read("assets/data/placement-bank.json")).questions;
-const REVIEW = JSON.parse(read("assets/data/review-bank.json")).items;
-const CHALLENGE = JSON.parse(read("assets/data/challenge-bank.json")).items;
+const bank = (name) => { const whole = JSON.parse(read(`assets/data/${name}.json`)); return whole.courses ? whole.courses.flatMap((id) => JSON.parse(read(`assets/data/${name}/${id}.json`)).items) : whole.items; };
+const REVIEW = bank("review-bank");
+const CHALLENGE = bank("challenge-bank");
+const TABLE = { id: "did:a-table-of-means", courseId: "did", type: "numeric", prompt: "A 2×2 DiD: the treated group's mean goes 40 → 62, the control group's mean goes 38 → 45. Enter the DiD estimate (treated change minus control change), in points.", answer: 15 };
+const COUNT = { id: "gmm:a-count-of-moments", courseId: "gmm", type: "numeric", prompt: "A GMM model has m = 5 moment conditions and k = 2 parameters. How many over-identifying restrictions does it have? (enter a whole number)", answer: 3 };
 const ART = read("assets/js/quiz-art.js");
 const FRAME = read("assets/js/quiz.js");
 
@@ -65,6 +68,25 @@ const JUDGES = {
       close(s.ols(w.x, w.y).slope, w.pooled, "pooled slope", 1e-9);
     }
   },
+  weighing(art) {
+    for (const w of FIX.beliefs) { const g = art.stats.blend(w.m, w.s, w.avg, w.se); close(g.mean, w.mean, "belief after the data", 1e-8); close(g.sd, w.sd, "its width", 1e-8); }
+    for (const w of FIX.pools) close(art.stats.pooled(w.e, w.se), w.mean, "weighted average", 1e-10);
+    for (const course of ["design", "bayes", "implied", "causalml"]) for (const b of BOXES) for (let n = 0; n < 12; n++) {
+      const p = pageOf(b, art.specFor({ id: `${course}:${n}`, courseId: course, prompt: "Which reading is sound?" }), art), at = (key) => p.ask.marks.find((m) => m.key === key).p, floor = b.y + b.h;
+      if (course === "design") {
+        const [L, R] = [p.x.map((v, i) => [v, p.y[i]]).filter((q) => q[0] < 0), p.x.map((v, i) => [v, p.y[i]]).filter((q) => q[0] >= 0)].map((q) => solve(q.map((v) => [1, v[0]]), q.map((v) => v[1])));
+        close(p.gap, R[0] - L[0], "the jump is the distance between the two fits at the cutoff"); assert.equal(said(p.done).pop(), (R[0] - L[0]).toFixed(2)); assert(!said(p.ask).some((t) => /\d/.test(t)));
+        const gap = p.done.marks.find((m) => m.key === "gap").p, dots = p.ask.marks.filter((m) => m.key.startsWith("o")), scale = (dots[0].p[1] - dots[1].p[1]) / (p.y[1] - p.y[0]); close((gap[1] - gap[3]) / scale, p.gap, "the lit jump is to scale", 1e-6); close(gap[0], b.x + b.w / 2, "the cutoff");
+      }
+      if (course === "bayes") {
+        const w = 1 / p.prior.sd ** 2, v = 1 / p.se ** 2, top = p.ask.marks.filter((m) => /^q\d/.test(m.key)).reduce((m, q) => (q.p[1] < m[1] ? q.p : m), [0, 1e9]), peak = (key) => floor - Math.min(...p.ask.marks.filter((m) => new RegExp("^" + key + "\\d").test(m.key)).map((m) => m.p[1]));
+        close(p.avg, p.x.reduce((s, q) => s + q, 0) / 9, "the data's average"); close(p.post.mean, (w * p.prior.mean + v * p.avg) / (w + v), "the belief after"); assert(p.post.sd < Math.min(p.prior.sd, p.se)); assert(Math.abs(top[0] - p.on[0]) < b.w / 80, "the light sits on the summit"); close(peak("p") / peak("q"), p.post.sd / p.prior.sd, "heights are densities", 0.01);
+      }
+      if (course === "implied") { for (const [i, q] of p.quotes.entries()) { const bar = at("q" + i), y0 = Math.max(bar[1], bar[3]), y1 = Math.min(bar[1], bar[3]), f = p.ask.marks.filter((m) => /^f\d/.test(m.key)).find((m) => m.p[0] <= bar[0] && m.p[2] >= bar[0]).p, y = f[1] + (f[3] - f[1]) * (bar[0] - f[0]) / (f[2] - f[0]); assert(y >= y1 - 0.6 && y <= y0 + 0.6, "the curve leaves a quote"); assert(q.half > 0); } }
+      if (course === "causalml") { const W = p.own.map((q) => 1 / q.se ** 2), sum = W.reduce((s, q) => s + q, 0); close(p.avg, p.own.reduce((s, q, i) => s + q.e * W[i], 0) / sum, "the weighted average"); assert.equal(said(p.ask)[0], `${p.own.filter((q) => q.e > 1.96 * q.se).length} of ${p.own.length} intervals lie above zero`); assert(p.own.every((q, i) => !i || p.own[i - 1].e <= q.e), "effects out of order"); assert.equal(p.ask.marks.filter((m) => /^o\d/.test(m.key) && m.k > 1).length, p.gain); }
+      const words = tagsOf(p.ask).concat(tagsOf(p.done)); assert(words.every((t) => t.x >= b.x - 4 && t.x <= b.x + b.w + 4 && t.y >= 0 && t.y <= b.H), "a word leaves the picture");
+    }
+  },
   draws(art) {
     const r = art.rng(77), n = 40000, z = Array.from({ length: n }, () => r.normal()), m = (k) => z.reduce((s, v) => s + v ** k, 0) / n;
     assert(Math.abs(m(1)) < 4 / Math.sqrt(n), "the normal draws have a mean"); assert(Math.abs(m(2) - 1) < 4 * Math.sqrt(2 / n), "the normal draws have another variance");
@@ -100,8 +122,9 @@ const JUDGES = {
     const y = (part, key) => part.marks.find((m) => m.key === "end" + key).p[1], per = (y(p.ask, "t0") - y(p.ask, "t1")) / 11;
     close((y(p.ask, "c0") - y(p.ask, "c1")) / 5, per, "one scale for both groups", 1e-9);
     const gap = p.done.marks.find((m) => m.key === "gap").p; close((gap[1] - gap[3]) / per, item.answer, "the lit gap is the estimate to scale", 1e-9);
-    const other = REVIEW.find((q) => /40 → 62/.test(q.prompt)), spec = art.specFor(other);
-    assert.equal(spec.of, "did"); assert.equal(pageOf(BOXES[1], spec, art).gap, other.answer, "the review's own table");
+    const spec = art.specFor(TABLE);
+    assert.equal(spec.of, "did"); assert.equal(pageOf(BOXES[1], spec, art).gap, TABLE.answer, "the review's own table");
+    for (const prompt of ["Both groups move alike: treated 40 → 47, control 38 → 45.", "One group only: 40 → 62."]) assert.notEqual(art.specFor({ ...TABLE, prompt }).of, "did", "a table that shows no effect is drawn as one");
   },
   series(art) {
     for (const b of BOXES) {
@@ -145,7 +168,7 @@ const JUDGES = {
       assert.equal(m - k, item.answer); assert.equal(p.free, item.answer); assert.equal(bars(p.ask), m, "one beam a condition"); assert.equal(bars(p.done), m - k, "the beams left are the degrees of freedom");
       assert(said(p.done).includes(`${item.answer} left to test`)); assert(!said(p.ask).some((t) => t.includes("left")), "the picture gives the count away");
     }
-    const q = REVIEW.find((i) => /m = 5 moment/.test(i.prompt)), spec = art.specFor(q); assert.equal(spec.of, "bars"); assert.equal(pageOf(BOXES[1], spec, art).free, q.answer);
+    const spec = art.specFor(COUNT); assert.equal(spec.of, "bars"); assert.equal(pageOf(BOXES[1], spec, art).free, COUNT.answer); for (const prompt of ["Take m = 90 moment conditions and k = 2 parameters.", "Take m = 2 moment conditions and k = 5 parameters."]) assert.notEqual(art.specFor({ ...COUNT, prompt }).of, "bars", "a count that cannot be drawn is drawn");
     for (const b of BOXES) {
       const p = pageOf(b, own(art, "panel-hausman-choice"), art), dots = p.ask.marks.filter((m) => m.key.startsWith("o")), lit = dots.filter((m) => m.k > 1);
       assert.equal(dots.length, 1000, "a thousand points"); assert.equal(lit.length, 2, "two of them lit"); assert.equal(said(p.ask)[0], "2 in 1,000");
@@ -205,8 +228,9 @@ const JUDGES = {
   },
   honest(art) {
     let plates = 0;
-    const specs = [...PLACEMENT.map((q) => [q.id, art.specFor(q)]), ...REVIEW.map((q) => [q.id, art.specFor(q)]), ...CHALLENGE.map((q) => [q.id, art.specFor(q)])];
-    assert.equal(specs.length, 15 + 106 + 252);
+    const news = ["design", "bayes", "implied", "causalml", "a-course-not-yet-written"].flatMap((courseId) => Array.from({ length: 6 }, (_, n) => ({ id: courseId + n, courseId, title: "New", prompt: "What do you report?" })));
+    const specs = [...news.map((q) => [q.id, art.specFor(q)]), ...PLACEMENT.map((q) => [q.id, art.specFor(q)]), ...REVIEW.map((q) => [q.id, art.specFor(q)]), ...CHALLENGE.map((q) => [q.id, art.specFor(q)])];
+    assert(REVIEW.length && CHALLENGE.length);
     for (const [id, spec] of specs) for (const b of BOXES) {
       const p = pageOf(b, spec, art); plates++;
       for (const part of [p.ask, p.done]) {
@@ -217,7 +241,7 @@ const JUDGES = {
       for (const [x, y] of [p.on, p.off, p.foot, p.rest]) assert(x >= -1 && x <= b.W + 1 && y >= b.y - 60 && y <= b.y + b.h + 60, id + " sends the light out of the picture");
       assert(Math.hypot(p.off[0] - p.on[0], p.off[1] - p.on[1]) > 8, id + ": right and wrong look the same");
     }
-    assert.equal(plates, 373 * 4);
+    assert.equal(plates, specs.length * BOXES.length);
     for (const q of PLACEMENT) assert(art.OWN[q.id], q.id + " has no picture of its own"); assert.equal(Object.keys(art.OWN).length, 15);
     for (const q of PLACEMENT.filter((q) => art.OWN[q.id].figure)) { const flat = (s) => s.normalize("NFC").replace(/[\s()]/g, ""); assert(flat(q.prompt).includes(flat(art.OWN[q.id].figure).replace("β=", "")), q.id + ": the large figure is not in the question"); }
   },
@@ -234,16 +258,15 @@ const JUDGES = {
 const FRAMES = {
   words(q) {
     const texts = [...PLACEMENT, ...REVIEW, ...CHALLENGE].flatMap((i) => [i.prompt, i.title, i.explanation, i.explain, i.hint, i.lead, ...(i.choices || [])]).filter((t) => typeof t === "string");
-    assert(texts.length > 2000);
+    assert(texts.length > 5 * (PLACEMENT.length + REVIEW.length + CHALLENGE.length));
     for (const t of texts) { assert.equal(q.runs(t).map((r) => r.s).join(""), t, "typesetting changed a text: " + t.slice(0, 80)); assert(q.runs(t).every((r) => r.s.length && (!r.as || r.c))); }
     const set = (t) => q.runs(t).filter((r) => r.as).map((r) => [r.as, r.c, r.hat ? 1 : 0].join(""));
     assert.deepEqual(set("A fitted model is y = 2 + 0.5x."), ["vary0", "varx0"]); assert.deepEqual(set("the slope β̂ and xᵀx"), ["varβ1", "varx0", "upT", "varx0"].slice(0, 1).concat(set("the slope β̂ and xᵀx").slice(1)));
     assert.deepEqual(set("ḡ′Sḡ and x̄ₜ₋₁"), ["barg0", "varS0", "barg0", "varx1", "lot0", "lo−0"]); assert.deepEqual(set("don't take a word as a letter, it's A I"), []); assert.deepEqual(set("the 1990s and the 3rd, e.g. a t-test, i.e. the U.S. case"), ["vart0"]); assert.deepEqual(set("yᵢₜ = αᵢ + βxᵢₜ"), ["vary0", "loi0", "lot0", "varα0", "loi0", "varβ0", "varx0", "loi0", "lot0"]); assert.deepEqual(set("an S-shaped curve of P(y=1), S = ḡḡ′"), ["vary0", "varS0", "barg0", "barg0"]); assert.deepEqual(set("(XᵀX)⁻¹Xᵀy"), ["varX0", "upT0", "varX0", "varX0", "upT0", "vary0"]);
   },
   figures(q) {
-    let shown = 0;
-    for (const i of [...REVIEW, ...CHALLENGE]) { const f = q.figure(i.prompt); if (!f) continue; shown++; const flat = (s) => s.replace(/\s/g, ""); assert(flat(i.prompt).includes(flat(f)), "a figure the question does not have: " + f); assert(f.length <= 34 && !/[a-z]{4,}/i.test(f), "a figure made of words: " + f); assert.equal((f.match(/[([]/g) || []).length, (f.match(/[)\]]/g) || []).length, "an open bracket: " + f); }
-    assert(shown >= 10, "hardly a formula is set large: " + shown);
+    for (const i of [...REVIEW, ...CHALLENGE]) { const f = q.figure(i.prompt); if (!f) continue; const flat = (s) => s.replace(/\s/g, ""); assert(flat(i.prompt).includes(flat(f)), "a figure the question does not have: " + f); assert(f.length <= 34 && !/[a-z]{4,}/i.test(f), "a figure made of words: " + f); assert.equal((f.match(/[([]/g) || []).length, (f.match(/[)\]]/g) || []).length, "an open bracket: " + f); }
+    assert.equal(q.figure("For y = Xβ + ε with E[ε|X] = 0, is OLS unbiased?"), "y = Xβ + ε"); assert.equal(q.figure("You computed β̂ = (XᵀX)⁻¹Xᵀy from the data."), "β̂ = (XᵀX)⁻¹Xᵀy");
     assert.equal(q.figure("A fitted model is y = 2 + 0.5x. What now?"), "y = 2 + 0.5x"); assert.equal(q.figure("Which statement is right?"), ""); assert.equal(q.figure("Let treated = 1 after the reform."), "", "a word is not a formula"); assert.equal(q.figure("Suppose f(x = 2 holds."), "", "half a bracket is not a formula");
   },
   reasons(q) {
@@ -291,6 +314,11 @@ const PLANTED = [
   ["two marks of one name", "honest", [["dot(\"d\" + i, X(gap[i]), tops[i]", "dot(\"b\" + i, X(gap[i]), tops[i]"], ["strip(\"t\", range(n, (t) => [X(t), Y(c[t])])", "strip(\"s\", range(n, (t) => [X(t), Y(c[t])])"]]],
   ["a loss coloured red", "honest", [["\"two walks, one tie\"", "\"two walks, one tie at NaN\""]]],
   ["labels in one place", "labels", [["y: Y(1) + 8, text: \"1\", align: \"l\" }, { x: b.x + b.w, y: Y(0) - 8, text: \"0\", align: \"r\", up: true }", "y: Y(1) + 8, text: \"1\", align: \"l\" }, { x: b.x, y: Y(1) + 8, text: \"0\", align: \"l\" }"]]],
+  ["a belief that ignores the prior", "weighing", [["mean: (a * m + b * avg) / (a + b)", "mean: avg"]]],
+  ["an average that forgets the weights", "weighing", [["const w = se.map((v) => 1 / (v * v))", "const w = se.map(() => 1)"]]],
+  ["a jump read off the last points", "weighing", [["gap = R.level - L.level", "gap = fit(R, 0.05) - fit(L, -0.05)"]]],
+  ["a curve outside its quotes", "weighing", [["mid: vol(k) + half * 0.7 * (2 * r.uniform() - 1)", "mid: vol(k) + half * 1.9 * (2 * r.uniform() - 1)"]]],
+  ["intervals counted on both sides", "weighing", [["p.e - 1.96 * p.se > 0), gain", "Math.abs(p.e) > 1.96 * p.se * 0.8), gain"]]],
   ["a generator with a lean", "draws", [["spare = v * m;\n      return u * m;", "spare = v * m;\n      return Math.abs(u * m) * 0.2 + u * m;"]]],
 ];
 const BROKEN = [
@@ -306,4 +334,4 @@ let caught = 0;
 for (const [name, judge, changes] of PLANTED) { const hit = failures({ [judge]: JUDGES[judge] }, boot(edited(ART, changes), "__QuizArtTest")); assert.deepEqual(hit, [judge], "a planted wrong build passed: " + name); caught++; }
 for (const [name, judge, changes] of BROKEN) { const hit = failures({ [judge]: FRAMES[judge] }, boot(edited(FRAME, changes), "__QuizTest")); assert.deepEqual(hit, [judge], "a planted wrong build passed: " + name); caught++; }
 
-console.log(`Quiz pictures OK: 373 questions drawn at four sizes, every figure held to numpy ${FIX.provenance.numpy}, scipy ${FIX.provenance.scipy} and statsmodels ${FIX.provenance.statsmodels}, ${caught} planted wrong builds caught.`);
+console.log(`Quiz pictures OK: ${PLACEMENT.length + REVIEW.length + CHALLENGE.length} questions drawn at four sizes, every figure held to numpy ${FIX.provenance.numpy}, scipy ${FIX.provenance.scipy} and statsmodels ${FIX.provenance.statsmodels}, ${caught} planted wrong builds caught.`);

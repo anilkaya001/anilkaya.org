@@ -11,7 +11,7 @@
   });
 
   let initialized = false;
-  let bankPromise = null;
+  const files = new Map();
   let startGeneration = 0;
   let state = null;
 
@@ -27,7 +27,7 @@
     if (text != null) node.textContent = String(text);
     return node;
   }
-  function said(node, text) { if (quiz) quiz.typeset(node, text); else node.textContent = text; return node; }
+  function said(node, item, key, at) { if (quiz) quiz.say(node, item, key, at); else node.textContent = at === undefined ? item[key] : item[key][at]; return node; }
   function mode(on) { document.body.dataset.story = on ? "on" : "off"; scrollTo(0, 0); }
 
   function localDay(date = new Date()) {
@@ -71,33 +71,57 @@
     return Array.isArray(item.accept) && item.accept.length > 0 && item.accept.every(hasText);
   }
 
-  function normalizeBank(payload) {
-    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-        payload.schemaVersion !== 2 || !Array.isArray(payload.items)) {
-      throw new Error("invalid-review-bank");
+  const suffix = document.documentElement.dataset.assetVersion ? `?v=${encodeURIComponent(document.documentElement.dataset.assetVersion)}` : "";
+
+  function readFile(name) {
+    if (files.has(name)) return files.get(name);
+    const wanted = fetch(`/assets/data/${name}.json${suffix}`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    }).then(async (response) => {
+      if (!response.ok) throw new Error("review-bank-unavailable");
+      const payload = await response.json();
+      if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+          payload.schemaVersion !== 2 || !Array.isArray(payload.items || payload.courses)) {
+        throw new Error("invalid-review-bank");
+      }
+      return payload;
+    });
+    files.set(name, wanted);
+    wanted.catch(() => files.delete(name));
+    return wanted;
+  }
+
+  function readCatalogue() {
+    if (window.REVIEW_ITEMS) return Promise.resolve(window.REVIEW_ITEMS);
+    return new Promise((done) => {
+      const script = document.createElement("script");
+      script.src = `/assets/js/review-catalog.js${suffix}`;
+      script.onload = () => done(window.REVIEW_ITEMS || null);
+      script.onerror = () => { script.remove(); done(null); };
+      document.head.append(script);
+    });
+  }
+
+  async function loadBank(progress, mastery, today) {
+    const whole = await readFile("review-bank");
+    let met = whole.courses && whole.courses.filter((id) => Array.isArray(progress[id] && progress[id].done) && progress[id].done.length);
+    if (met && met.length > 3) {
+      const list = await readCatalogue();
+      const due = list && new Set(window.MasteryScheduler.selectSession(list, mastery, progress, today, 5).map((item) => item.courseId));
+      if (due) met = met.filter((id) => due.has(id));
     }
+    if (met && !met.length) return [];
+    const parts = met ? await Promise.all(met.map((id) => readFile(`review-bank/${id}`))) : [whole];
     const seen = new Set();
-    const items = payload.items.filter((item) => {
+    const items = parts.flatMap((part) => part.items).filter((item) => {
       if (!validItem(item) || seen.has(item.id)) return false;
       seen.add(item.id);
       return true;
     });
     if (!items.length) throw new Error("empty-review-bank");
+    if (quiz) parts.forEach((part) => quiz.glyphs(part.glyphs));
     return items;
-  }
-
-  async function loadBank() {
-    if (bankPromise) return bankPromise;
-    const version = document.documentElement.dataset.assetVersion;
-    const suffix = version ? `?v=${encodeURIComponent(version)}` : "";
-    bankPromise = fetch(`/assets/data/review-bank.json${suffix}`, {
-      credentials: "same-origin",
-      headers: { Accept: "application/json" },
-    }).then(async (response) => {
-      if (!response.ok) throw new Error("review-bank-unavailable");
-      return normalizeBank(await response.json());
-    });
-    return bankPromise;
   }
 
   function courseMeta(item) {
@@ -228,8 +252,8 @@
   function makeChoiceField(item, name, sessionKey) {
     const fieldset = el("fieldset", `q-rows review-options${item.type === "truefalse" ? " q-rows--two" : ""}`);
     fieldset.append(el("legend", "visually-hidden", item.type === "multi" ? "Select every correct answer" : "Choose one answer"));
-    const choices = item.type === "truefalse" ? ["True", "False"] : item.choices;
-    choices.forEach((choice, index) => {
+    const choices = item.type === "truefalse" ? { choices: ["True", "False"] } : item;
+    choices.choices.forEach((_, index) => {
       const id = `review-${sessionKey}-${state.index}-${index}`;
       const label = el("label", "q-row review-option");
       label.htmlFor = id;
@@ -242,7 +266,7 @@
       const dot = el("i", "q-at"), key = el("span", "q-key", String(index + 1));
       dot.setAttribute("aria-hidden", "true");
       key.setAttribute("aria-hidden", "true");
-      label.append(input, dot, said(el("span", "q-txt"), choice), key);
+      label.append(input, dot, said(el("span", "q-txt"), choices, "choices", index), key);
       fieldset.append(label);
     });
     return fieldset;
@@ -272,9 +296,11 @@
   }
 
   function promptLine(item, blank) {
-    const prompt = el("p", "q-line review-question__prompt"), marker = blank ? item.prompt.indexOf("___") : -1;
-    if (marker < 0) { said(prompt, item.prompt); if (blank) prompt.append(" ", blank); return prompt; }
-    prompt.append(said(el("span"), item.prompt.slice(0, marker)), blank, said(el("span"), item.prompt.slice(marker + 3)));
+    const prompt = el("div", "q-line review-question__prompt");
+    if (!blank) return said(prompt, item, "prompt");
+    if (quiz) return quiz.gap(prompt, item, "prompt", blank);
+    const [before, ...after] = item.prompt.split("___");
+    prompt.append(before, blank, after.join("___"));
     return prompt;
   }
 
@@ -328,20 +354,18 @@
     return Math.abs(actual - expected) <= tolerance;
   }
 
-  function explanationFor(item) {
+  function told(item, whole) {
     const parts = [];
-    if (hasText(item.explain)) parts.push(item.explain.trim());
-    if (hasText(item.why) && !parts.includes(item.why.trim())) parts.push(item.why.trim());
+    if (hasText(item.explain)) parts.push(...(quiz ? quiz.tell(item, whole) : [el("p", "", item.explain.trim())]));
+    if (hasText(item.why) && item.why.trim() !== String(item.explain || "").trim()) parts.push(said(el("p"), item, "why"));
     return parts;
   }
 
-  function setFeedback(feedback, kind, title, paragraphs = [], saveText = "") {
+  function reasons(item, taken, right) { return quiz ? quiz.reasons(item, taken, right) : []; }
+
+  function setFeedback(feedback, kind, title, lines = [], saveText = "") {
     feedback.className = `q-why review-feedback is-new${kind ? ` is-${kind}` : ""}`;
-    feedback.replaceChildren(el("strong", "", title));
-    paragraphs.filter(hasText).forEach((paragraph, i) => {
-      const parts = i === 0 && quiz ? quiz.first(paragraph) : [paragraph, ""];
-      parts.filter(Boolean).forEach((part) => feedback.append(said(el("p"), part)));
-    });
+    feedback.replaceChildren(el("strong", "", title), ...lines);
     if (saveText) feedback.append(el("p", "q-note review-feedback__save", saveText));
     feedback.hidden = false;
     feedback.focus({ preventScroll: true });
@@ -397,17 +421,17 @@
     const form = el("form", "q-ask review-form is-new");
     form.noValidate = true;
     form.setAttribute("aria-labelledby", "reviewQuestionTitle");
-    const words = el("div", "q-say"), title = el("h2", `q-name${/^check$/i.test(item.title.trim()) ? " visually-hidden" : ""}`, item.title);
+    const words = el("div", "q-say"), title = said(el("h2", `q-name${/^check$/i.test(item.title.trim()) ? " visually-hidden" : ""}`), item, "title");
     title.id = "reviewQuestionTitle";
     title.tabIndex = -1;
     const sessionKey = state.sessionKey, rows = item.type === "quiz" || item.type === "truefalse" || item.type === "multi";
-    const written = rows ? null : makeWritten(item, sessionKey), figure = quiz ? quiz.figure(item.prompt) : "";
+    const written = rows ? null : makeWritten(item, sessionKey), figure = quiz && quiz.big(item);
     words.append(title);
-    if (figure) { const big = quiz.size(said(el("p", "q-fig"), figure), figure); big.setAttribute("aria-hidden", "true"); words.prepend(big); }
+    if (figure) words.prepend(figure);
     const prompt = promptLine(item, item.type === "fillblank" ? written.input : null);
     prompt.classList.toggle("is-lone", !figure && item.prompt.length < 150);
     words.append(prompt);
-    if (hasText(item.lead)) words.append(said(el("p", "q-lead review-question__lead"), item.lead.trim()));
+    if (hasText(item.lead)) words.append(said(el("p", "q-lead review-question__lead"), item, "lead"));
     const picture = el("div", "q-pic");
     picture.setAttribute("aria-hidden", "true");
     const answers = el("div", "q-ans");
@@ -428,7 +452,7 @@
       hintButton.dataset.plain = "";
       hintButton.setAttribute("aria-expanded", "false");
       hintButton.setAttribute("aria-controls", "reviewHint");
-      hint = said(el("p", "q-hint review-hint"), item.hint.trim());
+      hint = said(el("p", "q-hint review-hint"), item, "hint");
       hint.id = "reviewHint";
       hint.hidden = true;
       hintButton.addEventListener("click", () => {
@@ -506,7 +530,9 @@
           form.classList.add("is-marked");
           rightRows(item).forEach((i) => chosen[i] && chosen[i].classList.add("is-right"));
           if (hint) hint.hidden = true;
-          setFeedback(feedback, "correct", "On the line", explanationFor(item), resultSaveText(result));
+          const own = item.type === "quiz" ? reasons(item, item.answer, item.answer) : [];
+          form.classList.toggle("has-why", own.length > 0);
+          setFeedback(feedback, "correct", "On the line", [...own, ...told(item, own.length > 0)], resultSaveText(result));
           submit.hidden = true;
           if (hintButton) hintButton.hidden = true;
           const next = el("button", "btn", state.index === state.items.length - 1 ? "See session summary" : "Next question");
@@ -516,18 +542,18 @@
             if (state.index === state.items.length - 1) finishSession();
             else {
               state.index += 1;
-              renderQuestion();
+              if (quiz) quiz.turn(form, renderQuestion); else renderQuestion();
             }
           }, { once: true });
           actions.prepend(next);
           if (film) film.verdict(true);
           if (quiz) quiz.reveal(feedback);
         } else {
-          const at = Number(savedPending.answer);
-          const nudge = Array.isArray(item.why) && Number.isInteger(at) && hasText(item.why[at]) ? [item.why[at].trim()] : [];
+          const taken = item.type === "multi" ? savedPending.answer.find((at) => !item.answers.includes(at)) : item.type === "quiz" ? Number(savedPending.answer) : -1;
+          const nudge = reasons(item, taken, -1);
           state.missed.add(item.id);
           updateSessionHeader(state.index);
-          setFeedback(feedback, "wrong", "Off the line. Adjust your answer and try again.", itemAttempts >= 2 ? [...nudge, ...explanationFor(item)] : nudge, resultSaveText(result));
+          setFeedback(feedback, "wrong", "Off the line. Adjust your answer and try again.", itemAttempts >= 2 ? [...nudge, ...told(item, nudge.length > 0)] : nudge, resultSaveText(result));
           disableInputs(false);
           controls.forEach((control) => { const row = control.closest(".q-row"); if (row) { row.classList.toggle("is-tried", item.type !== "multi" && control.checked || row.classList.contains("is-tried")); row.classList.remove("is-on"); } if (control.type !== "text") control.checked = false; });
           submit.disabled = false;
@@ -538,7 +564,7 @@
         }
       } catch {
         setFeedback(feedback, "error", "Your answer was graded, but it could not be saved.", [
-          "Retry the save before continuing. The same attempt identifier will be reused, so a delayed response cannot count it twice.",
+          el("p", "", "Retry the save before continuing. The same attempt identifier will be reused, so a delayed response cannot count it twice."),
         ]);
         submit.disabled = false;
         submit.textContent = "Retry saving answer";
@@ -659,12 +685,14 @@
     try {
       if (!dependenciesReady()) throw new Error("review-dependencies-unavailable");
       const authReady = typeof window.Auth.whenReady === "function" ? window.Auth.whenReady() : Promise.resolve();
-      const [bank] = await Promise.all([loadBank(), authReady]);
+      await Promise.all([readFile("review-bank"), authReady]);
       if (generation !== startGeneration) return;
 
       const mastery = readMastery();
       const progress = readProgress();
       const today = localDay();
+      const bank = await loadBank(progress, mastery, today);
+      if (generation !== startGeneration) return;
       const selected = window.MasteryScheduler.selectSession(bank, mastery, progress, today, 5);
       const eligible = Array.isArray(selected) ? selected.filter(validItem).slice(0, 5) : [];
       if (!eligible.length) {
