@@ -282,7 +282,7 @@
     const past = rows.filter(opens), ratios = rows.map((r) => r.ratios.voi).filter((v) => num(v) !== null), up = rows.filter((r) => r.ratios.lean === 1).length, down = rows.filter((r) => r.ratios.lean === -1).length;
     return [
       [FACT.past, F.int(past.length) + " of " + F.int(rows.length)], [FACT.pastPrem, money(past.reduce((a, r) => a + r.premC, 0))],
-      [FACT.median, times(median(ratios))], [FACT.lean, F.int(up) + ", " + F.int(down)],
+      [FACT.median, times(median(ratios))], [FACT.lean, F.int(up) + " up, " + F.int(down) + " down"],
       [FACT.packages, F.int(rows.filter((r) => (r.flags || {}).multi).length) + " of " + F.int(rows.length)],
     ];
   }
@@ -337,7 +337,7 @@
       .map(({ r, x }) => ({ id: r.c, x, y: r.premC, size: (r.vol || 0) / top, kind: leanKind(r), a: r.t, b: " " + shortOf(r) + " " + money(r.premC) }));
     const past = rows.filter(opens).length, yt = SCENE.logTicks(ys, [1, 2, 5]), xt = SCENE.logTicks(xs, [1]);
     field.set({
-      items, x: { ...xs, ticks: xt.map((v) => ({ v, text: v < 1 ? F.px(v, v < 0.1 ? 2 : 1) + "×" : F.int(v) + "×" })).concat(fresh.length ? [{ v: xs.hi, text: "new" }] : []) }, y: { ...ys, ticks: (yt.length > 5 ? SCENE.logTicks(ys, [1, 5]) : yt).map((v) => ({ v, text: money(v) })) },
+      items, x: { ...xs, ticks: xt.map((v) => ({ v, text: v < 1 ? F.px(v, v < 0.1 ? 2 : 1) + "×" : F.int(v) + "×" })).concat(fresh.length ? [{ v: xs.hi, text: "new", keep: true }] : []) }, y: { ...ys, ticks: (yt.length > 5 ? SCENE.logTicks(ys, [1, 5]) : yt).map((v) => ({ v, text: money(v) })) },
       guide: { v: 1, left: F.int(rows.length - past) + " " + HEAD.within, right: F.int(past) + " " + HEAD.past },
     });
   }
@@ -375,7 +375,7 @@
     const voi = num(x.voi) === null || x.voi <= 0 ? null : Math.log10(x.voi);
     const meters = [
       line(LAB.ratio, voi, { lo, hi, v: voi, rug: lv, refs: [{ v: 0, tall: 13 }], tone: "white", label: LAB.ratio }, times(x.voi)),
-      line(LAB.askShare, null, { lo: 0, hi: 1, band: a ? [x.askLo, x.askHi] : null, v: null, refs: [{ v: 0.5, tall: 13 }], label: LAB.askShare }, a ? a.text : DASH, x.lean === 1 ? "up" : x.lean === -1 ? "down" : null),
+      line(LAB.askShare, null, { lo: 0, hi: 1, band: a ? [x.askLo, x.askHi] : null, v: null, refs: [{ v: 0.5, tall: 13 }], label: LAB.askShare }, a ? (x.lean === 1 ? "\u25b2 " : x.lean === -1 ? "\u25bc " : "") + a.text : DASH, x.lean === 1 ? "up" : x.lean === -1 ? "down" : null),
       line(LAB.nameShare, null, { lo: 0, hi: Math.max(0.02, ...rows.map((q) => num(q.ratios.nameShare) || 0)), v: num(x.nameShare), rug: rows.map((q) => q.ratios.nameShare), tone: "white", label: LAB.nameShare }, num(x.nameShare) === null ? DASH : F.pct(x.nameShare, 1)),
       line(LAB.sweeps, null, { lo: 0, hi: 1, v: num(x.sweepShare), rug: rows.map((q) => q.ratios.sweepShare), tone: "white", label: LAB.sweeps }, pct0(x.sweepShare)),
     ];
@@ -442,7 +442,7 @@
   function strikeLead(T, rail) {
     const st = rail ? rail.strikes.filter((q) => q.net !== null) : [], clear = st.filter((q) => q.decided && q.net !== 0).sort((a, b) => Math.abs(b.net) - Math.abs(a.net)), rec = DATA["recent:" + T], ex = rec && !why(rec) ? rec.body.x : null;
     const gross = ex ? ex.rows.map((r) => ({ e: r.e, c: (num(r.callC) || 0) + (num(r.putC) || 0) })).sort((a, b) => b.c - a.c) : [];
-    lead("strikes", !st.length ? [h("b", null, T), " has no strike row to read."] : clear.length ? tell(SAY.strikes, { T, k: F.strike(clear[0].k), net: F.num(clear[0].net, true) }) : tell(SAY.strikesOpen, { T }), [
+    lead("strikes", !st.length ? [h("b", null, T), " has no trade to map by strike."] : clear.length ? tell(SAY.strikes, { T, k: F.strike(clear[0].k), net: F.num(clear[0].net, true) }) : tell(SAY.strikesOpen, { T }), [
       st.length ? [FACT.clear, F.int(clear.length) + " of " + F.int(st.length)] : null, rail && num(rail.sidedShare) !== null ? [FACT.sided, pct0(rail.sidedShare)] : null,
       gross.length ? [FACT.premium, money(gross.reduce((a, q) => a + q.c, 0))] : null, gross.length ? [FACT.expiry, F.day(gross[0].e)] : null,
     ]);
@@ -508,6 +508,7 @@
       loadExpiries(T, base, refresh),
       get(base + "levels", refresh).then((r) => { DATA["levels:" + T] = r; paintLadder(T); }),
     ]);
+    if (S.tab === "strikes") alone("strikes", ["strikes:", "recent:", "levels:"].every((k) => why(DATA[k + T]) === "quiet"));
   }
 
   function chooseExpiry(x, day) {
@@ -653,7 +654,7 @@
     const venues = [...total.entries()].sort((a, b) => b[1] - a[1]).map((q) => q[0]);
     const rows = names.map((t) => ({ t: t.t, total: t.total, hhi: num(t.hhi), n: t.exchanges.length, top: t.exchanges.slice().sort((a, b) => b.contracts - a.contracts)[0], at: new Map(t.exchanges.map((e) => [e.x, t.total > 0 ? e.contracts / t.total : 0])) }));
     $("flRouteT").textContent = "Where each name trades";
-    meta("flRoute", stampOf(rec.body, "share of its contracts, %"));
+    meta("flRoute", rec.held ? "share of its contracts, %" : stampOf(rec.body, "share of its contracts, %"));
     list("flRoute", {
       label: "Names by exchange", key: (r) => r.t, sorts: true, fill: [24, 32], pick: (r) => setTicker(r.t, true), mark: (el, r) => el.setAttribute("data-t", r.t), said: (r) => r.t + ", " + F.int(r.n) + " exchanges",
       cols: (W) => [cell.name({ min: 82, firm: false }), { k: "total", t: LAB.contracts, min: 58, by: (r) => r.total, f: (n, r) => put(n, F.num(r.total)) },
@@ -765,12 +766,13 @@
       lead("lit", tell(SAY.lit, { T: top.t, prem: money(top.premC), TRT: F.time(top.at) }), [[FACT.prints, F.int(x.list.length)], [FACT.value, money(value)], [FACT.share, value > 0 ? pct0(same / value) : DASH], [FACT.names, F.int(new Set(live.map((r) => r.t)).size)]]);
       near = near || top.t;
     }
-    if (!near) { say("flLitTicker", emptyBlock(STATES["choose-ticker"])); return; }
+    if (!near) { alone("lit", st === "quiet"); say("flLitTicker", emptyBlock(STATES["choose-ticker"])); return; }
     const key = "lit:" + near;
     if (!DATA[key]) say("flLitTicker", waitBlock());
     DATA[key] = await get("/api/flows/flowlab/name?t=" + encodeURIComponent(near) + "&view=lit", refresh);
     const one = DATA[key], st2 = why(one);
     meta("flLitTicker", near);
+    alone("lit", st === "quiet" && st2 === "quiet");
     if (st2) { say("flLitTicker", blockOf(one)); return; }
     say("flLitTicker", null);
     list("flLitTicker", { label: LAB.litTicker, key: litKey, sorts: true, cols: litCols(true), mark: litMark });
@@ -803,6 +805,7 @@
 
   function groupLine(rec) {
     const b = rec.body;
+    if (rec.held) return b.expiry ? (LAB.expiry || "Expiry") + " " + dayOf(b.expiry) : "";
     return (b.source === "read" ? fill(NOTES.groupRead, { TRT: b.asOf ? F.time(b.asOf) : DASH }) : fill(NOTES.groupSession, { date: sessionOf(b) })) + (b.expiry ? " " + (LAB.expiry || "Expiry") + " " + dayOf(b.expiry) + "." : "");
   }
 

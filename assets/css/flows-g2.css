@@ -1194,7 +1194,7 @@
       .fn-lw { clip-path: inset(50%) !important; }
     }
     .wf-dot[data-state="live"] { --g2-k: initial !important; --g2-f: initial !important; }
-    .wf-k[data-k="read"] { clip-path: inset(50%) !important; }
+    .wf-k:not([data-k="lag"]) { clip-path: inset(50%) !important; }
     .wf-live[data-state="live"] .wf-live-at > i { --g2-k: initial !important; --g2-f: initial !important; }
     .ak-ask-go { --g2-k: initial !important; --g2-f: initial !important; }
     .fb-dlg { --g2-k: initial !important; --g2-f: initial !important; }
