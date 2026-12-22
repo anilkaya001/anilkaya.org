@@ -247,42 +247,30 @@ async function stateProblems({ patch = null, only = null } = {}) {
   return bad;
 }
 
-async function popProblems() {
+async function popProblems(patch = null) {
   const bad = [];
   for (const [w, h, coarse] of [[1440, 820, false], [390, 844, true]]) {
-    const tag = w + "x" + h;
-    const { context, page, errors } = await openMarket(browser, { viewport: { width: w, height: h }, coarse, alerts: ALERTS });
+    const tag = w + "x" + h, { context, page, errors } = await openMarket(browser, { viewport: { width: w, height: h }, coarse, alerts: ALERTS, hash: "#view=flow", patch });
     try {
-      await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.link && typeof window.FlowsUI.link.join === "function"), null, { timeout: 15000 });
-      await page.evaluate(() => { window.FlowsUI.link.join("probe", { on() {} }); });
-      const loaded = await page.waitForFunction(() => typeof window.FlowsUI.link.popout === "function", null, { timeout: 15000 }).then(() => true).catch(() => false);
-      if (!loaded) { bad.push(tag + ": the link body never offered popout"); continue; }
-      await page.evaluate(() => {
-        window.__opened = [];
-        window.open = (...args) => { window.__opened.push(args.map(String)); return null; };
-        window.FlowsUI.link.emit("probe", { kind: "ticker", value: "NVDA", source: "probe" });
-      });
-      await page.click("#mkT-network");
-      const shown = await page.waitForSelector("#mkNetPop:not([hidden])", { timeout: 15000 }).then(() => true).catch(() => false);
-      if (!shown) { bad.push(tag + ": the Pop out button is hidden although popout exists"); continue; }
-      const box = await page.evaluate(() => {
-        const b = document.getElementById("mkNetPop");
-        const r = b.getBoundingClientRect();
-        return { w: r.width, h: r.height, tab: b.tabIndex, inert: Boolean(b.closest("[inert]")), name: b.getAttribute("aria-label") || b.textContent };
-      });
-      if (box.tab < 0 || box.inert) bad.push(tag + ": the Pop out button is not keyboard reachable");
-      if (!/Pop out/.test(box.name)) bad.push(tag + ": the button's name does not say Pop out");
-      if (coarse && (box.w < 43.5 || box.h < 43.5)) bad.push(tag + ": the Pop out button is " + Math.round(box.w) + "x" + Math.round(box.h) + " on a coarse pointer");
-      await page.focus("#mkNetPop");
+      const drawn = await page.waitForSelector('#mkNet .nb-tag[data-id="n:NVDA"]', { timeout: 20000 }).then(() => true).catch(() => false);
+      if (!drawn) { bad.push(tag + ": Market's Flow view draws no network"); continue; }
+      await page.evaluate(() => { window.__opened = []; window.open = (...args) => { window.__opened.push(args.map(String)); return null; }; });
+      const pop = page.locator("#mkNet .mk-out");
+      if (coarse) { if (await pop.isVisible()) bad.push(tag + ": a phone is offered a second window"); continue; }
+      if (!(await pop.isVisible())) { bad.push(tag + ": the Pop out button is missing"); continue; }
+      if (!/Pop out/.test(await pop.getAttribute("aria-label"))) bad.push(tag + ": the button's name does not say Pop out");
+      await page.focus('#mkNet .nb-tag[data-id="n:NVDA"]');
       await page.keyboard.press("Enter");
-      await page.waitForTimeout(300);
+      await pop.focus();
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => window.__opened.length > 0, null, { timeout: 8000 }).catch(() => null);
       const opened = await page.evaluate(() => window.__opened);
       if (opened.length !== 1) bad.push(tag + ": the button opened " + opened.length + " windows");
       else {
-        const [url, target] = opened[0];
-        if (!/^\/flows\/network\/#l=A:t=NVDA;w=[0-9a-f]{16}$/.test(url)) bad.push(tag + ": the pop-out opened " + url + ", not the Network on the current selection");
-        if (target !== "_blank") bad.push(tag + ": the pop-out did not open a new window");
+        if (!/^\/flows\/network\/#l=A:t=NVDA;w=[0-9a-f]{16}$/.test(opened[0][0])) bad.push(tag + ": the pop-out opened " + opened[0][0] + ", not the Network on the current selection");
+        if (opened[0][1] !== "_blank") bad.push(tag + ": the pop-out did not open a new window");
       }
+      if (!/#view=flow$/.test(page.url())) bad.push(tag + ": opening it moved Market's own address to " + page.url());
       if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
     } finally {
       await context.close();
@@ -502,6 +490,8 @@ const WORD_MUTANTS = [
 ];
 
 const MUTANTS = [
+  ["Market's Pop out forgets what is selected", () => popProblems({ "/assets/js/flows-market-flow.js": [["if (at && at.startsWith(\"n:\")) link.emit(", "if (false) link.emit("]] })],
+  ["Market offers a phone a second window", () => popProblems({ "/assets/css/flows-lux-market.css": [["  .flows-body[data-lux=\"1\"] .mk-out { display: none; }\n", ""]] })],
   ["the chip labels and headings are not forced to the text colour", () => forcedProblems({ patch: anchored({ "/assets/css/flows-net-map.css": [[".nm-lb, .nm-fg, .nm-cap { fill: CanvasText; }", ""]] }) })],
   ["a received selection is sent back to the peer", () => linkProblems({ patch: anchored({ [POPOUT]: [["want = { kind: s.kind, value: s.value };", "want = { kind: s.kind, value: s.value }; L.emit(OWNER, { kind: s.kind, value: s.value, source: \"network\" });"]] }) })],
   ["a failed alerts read is swallowed", () => stateProblems({ only: "a failed read", patch: anchored({ [POPOUT]: [[".catch((error) => ALERTS.emit(null, {", ".catch((error) => error || ALERTS.emit(null, {"]] }) })],
@@ -517,7 +507,7 @@ try {
   eq(await pickProblems(), [], "A READER'S PICK OF A SECTOR, SIDE, LEAN, EXPIRY OR OTHER CHIP STAYS THROUGH A REFRESH AND A RESIZE; A PEER'S PICK LANDS ONCE AND THE READER'S OWN PICK IS NEVER UNDONE; A SECTOR CLICK REACHES THE PEER ONCE BY ITS FEED NAME");
   eq(await wordingProblems(), [], "THE READOUT AND THE CHIP TITLE NAME A NAME'S SECTOR WITH THE SAME WORDS AS THE SECTOR CHIP AND THE FEED");
   eq(await stateProblems(), [], "A FAILED, AN UNPUBLISHED AND AN EMPTY FEED EACH SAY WHAT THEY ARE WITH THEIR REASON");
-  eq(await popProblems(), [], "THE MARKET NETWORK'S POP OUT BUTTON OPENS /flows/network/ ON THE CURRENT SELECTION, FROM THE KEYBOARD, 44 PX ON A COARSE POINTER");
+  eq(await popProblems(), [], "THE MARKET NETWORK'S POP OUT BUTTON OPENS /flows/network/ ON THE CURRENT SELECTION, FROM THE KEYBOARD, AND A PHONE IS OFFERED NONE");
   for (const [name, patch, scene] of PICK_MUTANTS) ok((await pickProblems({ patch: anchored(patch), only: scene })).length > 0, `PLANTED WRONG BUILD FAILS ITS SCENARIO ${scene}: ${name}`);
   for (const [name, patch] of WORD_MUTANTS) ok((await wordingProblems({ patch: anchored(patch) })).length > 0, `PLANTED WRONG BUILD FAILS THE SECTOR WORDING: ${name}`);
   for (const [name, run] of MUTANTS) ok((await run()).length > 0, `PLANTED WRONG BUILD FAILS: ${name}`);

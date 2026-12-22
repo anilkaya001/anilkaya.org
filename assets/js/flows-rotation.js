@@ -1,365 +1,223 @@
 (() => {
   "use strict";
-  const QUADS = ["Above norm, gaining", "Above norm, losing", "Below norm, losing", "Below norm, gaining"];
-  const SVG = "http://www.w3.org/2000/svg";
-  const DASH = "—";
-  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-  const quadOf = (p) => (p[0] >= 0 ? (p[1] >= 0 ? 0 : 1) : (p[1] >= 0 ? 3 : 2));
-  const dayLabel = (d) => {
-    const x = new Date(d + "T00:00:00Z");
-    return `${DOW[x.getUTCDay()]} ${x.getUTCDate()} ${MON[x.getUTCMonth()]} ${x.getUTCFullYear()}`;
-  };
-  const niceStep = (raw) => {
-    const p = Math.pow(10, Math.floor(Math.log10(raw)));
-    const m = raw / p;
-    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
-  };
-  const rangeOf = (funds, axis) => {
-    let m = 0;
-    for (const f of funds) for (const tail of Object.values(f.tails)) for (const p of tail) if (p) m = Math.max(m, Math.abs(p[axis]));
-    if (!(m > 0)) return { max: 1, step: 0.5 };
-    const step = niceStep(m / 3);
-    return { max: Math.ceil((m * 1.08) / step) * step, step };
-  };
-  const stateAt = (f, convs, week) => {
-    const quads = convs.map((c) => { const p = f.tails[c.norm + "|" + c.vel][week]; return p ? quadOf(p) : null; });
-    return { quads, held: quads.filter((q) => q !== null).length, robust: quads[0] !== null && quads.every((q) => q === quads[0]) };
-  };
-  const agree = (st, q) => st.quads.filter((x) => x === q).length;
+  const NORMS = Object.freeze([126, 63]), VELS = Object.freeze([10, 5, 21]), WEEK = 5, TAIL = 10, PATH = 40;
+  const QUADS = Object.freeze(["Above its norm, gaining", "Above its norm, losing", "Below its norm, losing", "Below its norm, gaining"]);
+  const known = (v) => typeof v === "number" && Number.isFinite(v);
 
-  if (typeof document === "undefined") {
-    globalThis.__RotationTest = { QUADS, quadOf, dayLabel, niceStep, rangeOf, stateAt, agree };
-    return;
+  const pointOf = (gap, k, vel, warm) => (!gap || k < warm || k - vel < 0 || !known(gap[k]) || !known(gap[k - vel]) ? null : { x: gap[k], y: (gap[k] - gap[k - vel]) * WEEK / vel });
+  const quadOf = (p) => (p.x >= 0 ? (p.y >= 0 ? 0 : 1) : p.y >= 0 ? 3 : 2);
+  function stand(fund, k, norm, vel, warm) {
+    const p = pointOf(fund.gap[norm], k, vel, warm);
+    if (!p) return null;
+    const q = quadOf(p), all = NORMS.flatMap((n) => VELS.map((v) => pointOf(fund.gap[n], k, v, warm))), held = all.filter((o) => o && quadOf(o) === q).length;
+    return { ...p, q, held, of: all.length, firm: held === all.length };
   }
-
-  const F = window.FlowsUI.F;
-  const signed = (v, dp = 2) => (typeof v === "number" && Number.isFinite(v) ? F.signed(v, dp) : DASH);
-  const $ = (id) => document.getElementById(id);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const sv = (tag, attrs, text) => { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
-
-  const S = { data: null, lens: "prices", norm: null, vel: null, week: 0, sel: null };
-  const status = $("rtStatus"), plot = $("rtPlot"), list = $("rtList"), card = $("rtCard"), stage = $("rtStage");
-
-  const key = () => S.norm + "|" + S.vel;
-  const flowOk = () => Boolean(S.data && S.data.flow && S.data.flow.status === "ok" && Array.isArray(S.data.flow.funds) && S.data.flow.funds.length);
-  const flows = () => S.lens === "flows" && flowOk();
-  const cur = () => (flows() ? S.data.flow : S.data);
-  const share = (n, g) => (typeof n === "number" && typeof g === "number" && g > 0 ? F.pct(n / g, 1, true) : DASH);
-  const flowWhy = () => {
-    const fl = S.data && S.data.flow;
-    if (!fl || fl.status === "pending") return "stored from the next nightly";
-    if (fl.why === "short_history") return "too few sessions stored";
-    if (fl.why === "too_few") return "too few funds have stored flow";
-    return "the stored flow could not be read";
-  };
-  const pointOf = (f) => f.tails[key()][S.week];
-
-  function message(host, text, retry) {
-    host.replaceChildren();
-    const box = el("div", "rt-empty");
-    box.append(el("span", "", text));
-    if (retry) { const b = el("button", "rt-retry", "Retry"); b.type = "button"; b.addEventListener("click", load); box.append(b); }
-    host.append(box);
-  }
-
-  function whole(text, retry) {
-    status.textContent = text;
-    $("rtStamp").textContent = "";
-    message(plot, text, retry);
-    list.replaceChildren();
-    card.replaceChildren();
-    $("rtFoot").replaceChildren();
-    $("rt").dataset.ready = retry ? "failed" : "empty";
-  }
-
-  function seg(host, values, current, label, pick) {
-    host.replaceChildren();
-    for (const v of values) {
-      const b = el("button", "", label(v));
-      b.type = "button";
-      b.dataset.v = String(v);
-      b.setAttribute("aria-pressed", String(v === current));
-      b.addEventListener("click", () => pick(v));
-      host.append(b);
+  function groups(dots, near) {
+    const out = [];
+    for (const d of dots) {
+      const g = out.find((o) => Math.hypot(o.x - d.x, o.y - d.y) < near);
+      if (g) { g.all.push(d); g.name += ", " + d.name; g.on = g.on || d.on; } else out.push({ ...d, all: [d] });
     }
+    return out;
   }
 
-  function lensButtons() {
-    for (const b of $("rtLens").querySelectorAll("button")) {
-      const isFlow = b.dataset.lens === "flows";
-      b.setAttribute("aria-pressed", String(b.dataset.lens === (flows() ? "flows" : "prices")));
-      if (isFlow) {
-        b.disabled = !flowOk();
-        if (flowOk()) b.removeAttribute("title");
-        else b.title = "Flows: " + flowWhy();
-      }
+  const pure = Object.freeze({ NORMS, VELS, QUADS, pointOf, quadOf, stand, groups });
+  if (typeof document === "undefined") { globalThis.__RotationTest = pure; return; }
+
+  const U = window.FlowsUI, B = U && U.bench, root = document.getElementById("rt");
+  if (!root) return;
+  const status = document.getElementById("rtStatus");
+  if (!B) { if (status) status.textContent = "This page needs the current design."; return; }
+  const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $ } = B, { beam, point, f1, clamp } = L;
+  const hash = () => new URLSearchParams(location.hash.replace(/^#/, "")), asked = hash();
+  const S = {
+    P: null, pending: true, bad: false, refocus: false, k: null,
+    lens: asked.get("lens") === "flows" ? "flows" : "prices", norm: NORMS.includes(+asked.get("norm")) ? +asked.get("norm") : NORMS[0], vel: VELS.includes(+asked.get("speed")) ? +asked.get("speed") : VELS[0], pick: asked.get("t"), day: asked.get("d"),
+  };
+  const keep = () => { const D = lens(), q = new URLSearchParams(); if (S.lens !== "prices") q.set("lens", S.lens); if (S.norm !== NORMS[0]) q.set("norm", S.norm); if (S.vel !== VELS[0]) q.set("speed", S.vel); if (S.pick) q.set("t", S.pick); if (D && S.k !== null && S.k < D.days.length - 1) q.set("d", D.days[S.k]); history.replaceState(null, "", "#" + q); };
+  const flows = () => S.lens === "flows";
+  const lens = () => { const D = S.P ? (flows() ? S.P.flow : S.P) : null; return D && D.status === "ok" ? D : null; };
+  const at = () => { const D = lens(); return D ? (S.k === null ? D.days.length - 1 : S.k) : 0; };
+  const amount = (v, signed) => (flows() ? F.px(Math.abs(v), 1) + (signed ? "" : " typical days") : F.pct(Math.abs(v) / 100, 1));
+  const gapSaid = (v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + (flows() ? F.px(Math.abs(v), 2) : F.pct(Math.abs(v) / 100, 1));
+  const speedSaid = (v) => F.signed(v, flows() ? 2 : 1);
+  const ROOM = matchMedia("(min-width: 1200px)");
+
+  function rowsOf() {
+    const D = lens(), k = at();
+    return D.funds.map((f) => ({ t: f.t, name: f.group, key: f.t, f, now: stand(f, k, S.norm, S.vel, D.warm) })).filter((r) => r.now).sort((a, b) => b.now.x - a.now.x);
+  }
+  const rowSaid = (r) => r.t + ": " + amount(r.now.x) + (r.now.x >= 0 ? " above" : " below") + " its norm, " + (r.now.y >= 0 ? "gaining" : "losing") + " " + (flows() ? F.px(Math.abs(r.now.y), 2) : F.px(Math.abs(r.now.y), 1)) + " a week; " + r.now.held + " of " + r.now.of + " windows agree";
+
+  function comet(g, pts, tone, on) {
+    if (pts.length < 2) return;
+    const d = B.curved(pts);
+    for (const [part, a] of [[1, 0.1], [0.72, 0.14], [0.46, 0.2], [0.24, 0.3]]) s("path", { d, pathLength: 1, fill: "none", stroke: L.hue(tone), "stroke-width": on ? 2 : 1.6, "stroke-linecap": "butt", "stroke-opacity": a * (on ? 1.5 : 1), "stroke-dasharray": `0 ${(1 - part).toFixed(3)} ${part.toFixed(3)} 1` }, g);
+  }
+
+  function drawPlane(el, W, H) {
+    const D = lens(), k = at(), rows = rowsOf(), slim = W < 480, svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), foot = 18, x0 = 2, x1 = W - 2, y0 = 4, y1 = H - foot;
+    const path = (r, n) => { const out = []; for (let i = k - n; i <= k; i += WEEK) { const p = pointOf(r.f.gap[S.norm], i, S.vel, D.warm); if (p) out.push(p); } return out; };
+    const tails = new Map(rows.map((r) => [r.t, path(r, TAIL)])), all = [...tails.values()].flat(), mx = Math.max(flows() ? 1 : 4, ...all.map((p) => Math.abs(p.x))) * 1.14, my = Math.max(flows() ? 0.2 : 1, ...all.map((p) => Math.abs(p.y))) * 1.16;
+    const X = (v) => x0 + (v + mx) / (2 * mx) * (x1 - x0), Y = (v) => y0 + (my - v) / (2 * my) * (y1 - y0), zx = Math.round(X(0)) + 0.5, zy = Math.round(Y(0)) + 0.5;
+    for (const v of B.ticks(-mx, mx, slim ? 4 : 6).at) if (v) { const x = Math.round(X(v)) + 0.5; if (x < 20 || x > W - 20) continue; s("path", { class: "lx-hair", d: `M${x} ${y0}V${y1}` }, g); s("text", { class: "lx-tx-3", x, y: H - 4, "text-anchor": "middle", text: flows() ? F.signed(v, Math.abs(v) < 1 ? 1 : 0) : F.pct(v / 100, 0, true) }, g); }
+    let unit = " a week";
+    for (const v of B.ticks(-my, my, 5).at.slice().reverse()) if (v) { const y = Math.round(Y(v)) + 0.5; if (y < 32 || y > y1 - 22) continue; s("path", { class: "lx-hair", d: `M${x0} ${y}H${x1}` }, g); s("text", { class: "lx-tx-3", x: x0 + 2, y: y - 4, text: F.signed(v, Math.abs(v) < 1 ? 1 : 0) + unit }, g); unit = ""; }
+    s("path", { class: "rt-zero", d: `M${zx} ${y0}V${y1}M${x0} ${zy}H${x1}` }, g);
+    s("text", { class: "lx-tx-3", x: zx, y: H - 4, "text-anchor": "middle", text: "its norm" }, g);
+    for (const [q, x, y, a] of [[3, x0 + 2, y0 + 10, "start"], [0, x1 - 2, y0 + 10, "end"], [2, x0 + 2, y1 - 6, "start"], [1, x1 - 2, y1 - 6, "end"]]) s("text", { class: "lx-tx-2", x, y, "text-anchor": a, text: slim ? QUADS[q].replace(" its norm", "") : QUADS[q] }, g);
+    const picked = rows.find((r) => r.t === S.pick);
+    if (picked) {
+      const long = path(picked, PATH), P = long.map((p) => [clamp(X(p.x), x0, x1), clamp(Y(p.y), y0, y1)]);
+      beam(g, B.curved(P), { tone: "white", w: 1.4, k: 0.35, a: 0.8 });
+      for (let i = P.length - 2; i >= 0; i--) s("circle", { class: "rt-week", cx: f1(P[i][0]), cy: f1(P[i][1]), r: 1.9 }, g);
     }
+    const tone = (r) => (r.now.y >= 0 ? "up" : "down");
+    for (const r of rows) if (r !== picked) comet(g, tails.get(r.t).map((p) => [X(p.x), Y(p.y)]), tone(r), false);
+    const dots = rows.map((r) => ({ r, name: r.t, x: X(r.now.x), y: Y(r.now.y), on: r === picked }));
+    for (const d of dots.slice().sort((a, b) => a.on - b.on)) {
+      const t = tone(d.r);
+      if (d.r.now.firm) point(g, d.x, d.y, { tone: t, r: d.on ? 4.4 : 3.6, k: d.on ? 1 : 0.75 });
+      else s("circle", { cx: f1(d.x), cy: f1(d.y), r: d.on ? 4.4 : 3.6, fill: "var(--lx-void)", stroke: L.hot(t), "stroke-width": 1.6 }, g);
+      if (d.on) s("circle", { class: "po-ring", cx: f1(d.x), cy: f1(d.y), r: 9 }, g);
+    }
+    const taken = dots.map((d) => { const q = d.on ? 11 : 6; return [d.x - q, d.y - q, d.x + q, d.y + q]; }).concat([[zx - 24, y1 - 2, zx + 24, H]], picked ? path(picked, PATH).map((p) => [X(p.x) - 3, Y(p.y) - 3, X(p.x) + 3, Y(p.y) + 3]) : []), free = (b) => b[0] > x0 && b[2] < x1 && b[1] > y0 + 14 && b[3] < y1 - 16 && !taken.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    for (const d of groups(dots.slice().sort((a, b) => b.on - a.on), 9)) {
+      const w = d.name.length * 7.6, out = d.on ? 13 : 8, spots = [];
+      for (const r of [0, 10, 20]) spots.push([d.x + out, d.y - 6 - r, "start"], [d.x + out, d.y - 6 + r, "start"], [d.x - out - w, d.y - 6 - r, "end"], [d.x - out - w, d.y - 6 + r, "end"], [d.x - w / 2, d.y - out - 13 - r, "middle"], [d.x - w / 2, d.y + out + r, "middle"]);
+      const hit = spots.find(([x, y]) => free([x, y, x + w, y + 12]));
+      if (!hit) continue;
+      taken.push([hit[0], hit[1], hit[0] + w, hit[1] + 12]);
+      const x = hit[2] === "start" ? hit[0] : hit[2] === "end" ? hit[0] + w : d.x;
+      s("text", { class: d.on ? "bx-n1" : "lx-tx-1", x: f1(x), y: f1(hit[1] + 10), "text-anchor": hit[2], text: d.name }, g);
+    }
+    el.rtAt = (x, y) => { let best = null; for (const d of dots) { const q = Math.hypot(d.x - x, d.y - y); if (q < 24 && (!best || q < best.q)) best = { q, d }; } return best ? best.d.r : null; };
   }
 
-  function lens(v) {
-    if (!S.data || (v === "flows" && !flowOk())) return;
-    const was = cur().weeks[S.week];
-    S.lens = v;
-    const d = cur();
-    S.week = Math.max(0, d.weeks.filter((w) => w <= was).length - 1);
-    if (!d.funds.some((f) => f.t === S.sel)) S.sel = farOf(d).t;
+  const bandCell = (o) => ({
+    k: "b", t: "", min: 130, w: "minmax(130px, 1fr)", ...o,
+    f(n, r, c) {
+      const D = lens(), k = at();
+      if (r.none) { box(n, c.w, c.h, "none" + r.none + c.w, (svg) => s("text", { class: "lx-tx-3", x: 0, y: f1(c.h / 2 + 4), text: r.none }, svg)); return; }
+      why(n, rowSaid(r));
+      box(n, c.w, c.h, [c.w, c.h, S.lens, S.norm, S.band, k, D.asOf].join("|"), (svg) => {
+        const v = r.f.gap[S.norm].slice(D.warm), N = v.length, X = (i) => i / (N - 1) * (c.w - 8) + 1, y0 = c.h / 2, Y = (q) => y0 - q / S.band * (y0 - 3), pts = v.map((q, i) => [X(i), Y(q)]), line = L.pathOf(pts), under = line + `L${f1(X(N - 1))} ${f1(y0)}L${f1(X(0))} ${f1(y0)}Z`;
+        s("path", { d: under, fill: L.hue("up"), "fill-opacity": 0.16, "clip-path": L.clip(svg, 0, 0, c.w, y0) }, svg);
+        s("path", { d: under, fill: L.hue("down"), "fill-opacity": 0.16, "clip-path": L.clip(svg, 0, y0, c.w, y0) }, svg);
+        s("path", { class: "lx-hair", d: `M0 ${Math.round(y0) + 0.5}H${c.w}` }, svg);
+        s("path", { d: line, fill: "none", stroke: "var(--label-2)", "stroke-width": 1.2, "stroke-linejoin": "round" }, svg);
+        const i = k - D.warm, e = pts[i];
+        if (i < N - 1) s("path", { class: "lx-rule-r", d: `M${Math.round(e[0]) + 0.5} 0V${c.h}` }, svg);
+        point(svg, e[0], e[1], { tone: r.now.y >= 0 ? "up" : "down", r: 2.4, k: 0.8 });
+      });
+    },
+  });
+  const cols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
+    cell.name({ min: 72, fr: 0.01, firm: false, size: 16 }), bandCell(),
+    { k: "g", t: "Gap", min: 78, f(n, r) { if (r.none) return put(n, null); if (!n.rtA) { n.rtA = h("b"); n.rtB = h("small"); n.replaceChildren(n.rtA, n.rtB); n.classList.add("is-two"); } put(n.rtA, gapSaid(r.now.x)); put(n.rtB, speedSaid(r.now.y) + " a week", L.toneOf(r.now.y)); } },
+  ] : [
+    cell.name({ min: 150, fr: 0.3 }), bandCell(),
+    { k: "g", t: flows() ? "Gap, days" : "Gap", said: flows() ? "Typical days of option premium above or below its norm" : "Its price against the other funds, above or below its own norm", min: 56, by: (r) => (r.now ? r.now.x : null), f: (n, r) => put(n, r.now ? gapSaid(r.now.x) : null, r.now ? L.toneOf(r.now.x) : undefined) },
+    { k: "y", t: "A week", said: "How far the gap moves in five sessions", min: 48, by: (r) => (r.now ? r.now.y : null), f: (n, r) => put(n, r.now ? speedSaid(r.now.y) : null, r.now ? L.toneOf(r.now.y) : undefined) },
+    { k: "h", t: "Windows", said: "Norm and speed windows that put it in the same corner, of six", min: 52, p: 1, by: (r) => (r.now ? r.now.held : null), f: (n, r) => { put(n, r.now ? r.now.held + " of " + r.now.of : null); why(n, r.now ? (r.now.firm ? "Every window agrees: " : "The windows disagree; the most common is not certain: ") + QUADS[r.now.q].toLowerCase() : r.none); } },
+  ]);
+  function axis(host) {
+    const D = lens();
+    if (!D) return;
+    const days = D.days.slice(D.warm);
+    B.headScale(host, "b", D.asOf + S.lens, (svg, w) => { let held = days[0].slice(0, 7), end = -9; days.forEach((d, i) => { if (d.slice(0, 7) === held) return; held = d.slice(0, 7); const x = i / (days.length - 1) * (w - 8) + 1; if (x < end || x > w - 24) return; end = x + 34; s("text", { class: "lx-tx-3", x: f1(x), y: 11, text: F.day(d).slice(0, 3) }, svg); }); });
+  }
+
+  let plot = null, slide = null, when = null, bands = null, read = null, segs = null;
+  function choose(t, said) {
+    S.pick = t;
+    keep();
     paint();
+    if (said) { const r = rowsOf().find((x) => x.t === t); if (r) U.announce(rowSaid(r)); }
   }
-
   function controls() {
-    const d = cur();
-    lensButtons();
-    const norms = [...new Set(d.conventions.map((c) => c.norm))].sort((a, b) => a - b), vels = [...new Set(d.conventions.map((c) => c.vel))].sort((a, b) => a - b);
-    seg($("rtNorm"), norms, S.norm, (v) => v + " sessions", (v) => { S.norm = v; paint(); });
-    seg($("rtVel"), vels, S.vel, (v) => v + " sessions", (v) => { S.vel = v; paint(); });
-    const r = $("rtWeek");
-    r.max = String(d.weeks.length - 1);
-    r.value = String(S.week);
-    $("rtPrev").disabled = S.week <= 0;
-    $("rtNext").disabled = S.week >= d.weeks.length - 1;
-    $("rtWkT").textContent = dayLabel(d.weeks[S.week]);
-    r.setAttribute("aria-valuetext", $("rtWkT").textContent);
+    if (segs) segs.remove();
+    const wide = ROOM.matches, head = $("rtPl").querySelector(".ui-mod-h"), pick = (k, v) => { S[k] = v; if (k === "lens") S.k = null; keep(); paint(); };
+    const speed = h("select", { class: "rt-sel", id: "rtVel", "aria-label": "Speed measured over", onchange: (e) => pick("vel", +e.target.value) }, VELS.map((v) => h("option", { value: v, selected: v === S.vel || null }, wide ? "speed over " + v + " days" : v + " days")));
+    segs = h("div", { class: "rt-ctl" },
+      U.segmented("Measured by", [{ label: "Prices" }, { label: "Flows", title: "Option premium, bought less sold" }], (i) => pick("lens", i ? "flows" : "prices"), flows() ? 1 : 0),
+      U.segmented("Norm", [{ label: "Slow norm", title: "Half-life of 126 sessions" }, { label: wide ? "Fast norm" : "Fast", title: "Half-life of 63 sessions" }], (i) => pick("norm", NORMS[i]), NORMS.indexOf(S.norm)), speed);
+    head.append(segs);
+  }
+  function lay() {
+    const host = $("rtPlB");
+    plot = h("div", { class: "lx-plot bx-fill ev-hero", tabindex: "0", role: "group" });
+    slide = h("input", { type: "range", class: "rt-range", id: "rtDay", "aria-label": "Session shown", step: 1 });
+    when = h("b", { class: "rt-when" });
+    read = h("p", { class: "lx-meta rt-read" });
+    host.replaceChildren(plot, read, h("div", { class: "rt-time" }, slide, when));
+    const near = (e) => { const b = plot.getBoundingClientRect(); return plot.rtAt ? plot.rtAt(e.clientX - b.left, e.clientY - b.top) : null; };
+    plot.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const r = near(e); B.read(read, r ? rowSaid(r) : null); });
+    plot.addEventListener("pointerleave", () => B.read(read, null));
+    plot.addEventListener("click", (e) => { const r = near(e); if (r) choose(r.t, true); });
+    plot.addEventListener("keydown", (e) => {
+      const rows = rowsOf(), i = rows.findIndex((r) => r.t === S.pick), to = e.key === "ArrowRight" || e.key === "ArrowUp" ? i - 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? i + 1 : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : null;
+      if (to === null) return;
+      e.preventDefault();
+      choose(rows[clamp(to, 0, rows.length - 1)].t, true);
+    });
+    slide.addEventListener("input", () => { const D = lens(), v = +slide.value; S.k = v === D.days.length - 1 ? null : v; keep(); paint(); });
   }
 
-  function drawPlane() {
-    const d = cur();
-    const held = document.activeElement;
-    const heldT = held && held.classList && held.classList.contains("rt-dot") && plot.contains(held) ? held.dataset.t : null;
-    plot.replaceChildren();
-    const W = plot.clientWidth - 16, H = plot.clientHeight;
-    if (W < 120 || H < 120) return;
-    const mL = 46, mR = 14, mT = 14, mB = 34;
-    const rx = rangeOf(d.funds, 0), ry = rangeOf(d.funds, 1);
-    const X = (v) => mL + ((v + rx.max) / (2 * rx.max)) * (W - mL - mR);
-    const Y = (v) => mT + ((ry.max - v) / (2 * ry.max)) * (H - mT - mB);
-    const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": `Rotation plane, week ending ${dayLabel(d.weeks[S.week])}` });
-    for (let v = -rx.max; v <= rx.max + 1e-9; v += rx.step) {
-      const zero = Math.abs(v) < 1e-9;
-      svg.append(sv("line", { class: zero ? "rt-ax" : "rt-grid", x1: X(v), x2: X(v), y1: mT, y2: H - mB }));
-      svg.append(sv("text", { class: "rt-tick", x: X(v), y: H - mB + 14, "text-anchor": "middle" }, signed(v, rx.step < 1 ? 1 : 0)));
-    }
-    for (let v = -ry.max; v <= ry.max + 1e-9; v += ry.step) {
-      const zero = Math.abs(v) < 1e-9;
-      svg.append(sv("line", { class: zero ? "rt-ax" : "rt-grid", x1: mL, x2: W - mR, y1: Y(v), y2: Y(v) }));
-      svg.append(sv("text", { class: "rt-tick", x: mL - 6, y: Y(v) + 4, "text-anchor": "end" }, signed(v, ry.step < 1 ? 1 : 0)));
-    }
-    const unit = flows() ? "typical days" : "log %";
-    svg.append(sv("text", { class: "rt-at", x: W - mR, y: H - 4, "text-anchor": "end" }, (flows() ? "Excess against its norm, " : "Gap from its own norm, ") + unit));
-    svg.append(sv("text", { class: "rt-at", x: mL, y: 10 }, (flows() ? "Change per 5 sessions, " : "Change of the gap per 5 sessions, ") + unit));
-    const corners = [[W - mR - 6, mT + 16, "end"], [W - mR - 6, H - mB - 8, "end"], [mL + 6, H - mB - 8, "start"], [mL + 6, mT + 16, "start"]];
-    QUADS.forEach((q, i) => svg.append(sv("text", { class: "rt-qn", x: corners[i][0], y: corners[i][1] + (i === 0 || i === 3 ? 6 : 0), "text-anchor": corners[i][2] }, q)));
-    const placed = [];
-    const dots = [];
-    for (const f of d.funds) {
-      const tail = f.tails[key()].slice(0, S.week + 1).filter(Boolean);
-      const p = pointOf(f);
-      if (!p) continue;
-      if (tail.length > 1) {
-        svg.append(sv("polyline", { class: "rt-tail" + (S.sel === f.t ? " sel" : ""), points: tail.map((q) => Math.round(X(q[0]) * 10) / 10 + "," + Math.round(Y(q[1]) * 10) / 10).join(" "), "data-t": f.t }));
-        tail.slice(0, -1).forEach((q) => svg.append(sv("circle", { class: "rt-tp", cx: X(q[0]), cy: Y(q[1]), r: 1.8 })));
-      }
-      dots.push({ f, p, x: X(p[0]), y: Y(p[1]) });
-    }
-    for (const o of dots) {
-      const st = stateAt(o.f, d.conventions, S.week);
-      const q = quadOf(o.p);
-      const g = sv("g", { class: "rt-dot", role: "button", tabindex: "0", "data-t": o.f.t, "data-q": String(q), "data-robust": st.robust ? "1" : "0", "aria-pressed": String(S.sel === o.f.t),
-        "aria-label": `${o.f.t}, ${st.robust ? QUADS[q] : "window-dependent"}, gap ${signed(o.p[0])}, change ${signed(o.p[1])}` });
-      g.append(sv("circle", { cx: o.x, cy: o.y, r: 6.5 }));
-      g.addEventListener("click", () => select(o.f.t, true));
-      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(o.f.t, true); } });
-      svg.append(g);
-    }
-    plot.append(svg);
-    for (const o of dots.slice().sort((a, b) => (a.f.t === S.sel ? -1 : b.f.t === S.sel ? 1 : 0))) {
-      const lab = sv("text", { class: "rt-lab", x: 0, y: 0, "data-t": o.f.t }, o.f.t);
-      svg.append(lab);
-      const w = lab.getComputedTextLength() + 4;
-      const tries = [[o.x + 10, o.y + 4], [o.x - 10 - w, o.y + 4], [o.x - w / 2, o.y - 11], [o.x - w / 2, o.y + 22]];
-      let put = false;
-      for (const [lx, ly] of tries) {
-        lab.setAttribute("x", lx + 2);
-        lab.setAttribute("y", ly);
-        const r = lab.getBBox();
-        const box = { x0: r.x - 1, y0: r.y, x1: r.x + r.width + 1, y1: r.y + r.height };
-        if (box.x0 < mL || box.x1 > W - mR || box.y0 < mT || box.y1 > H - mB) continue;
-        if (placed.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
-        if (dots.some((q) => q !== o && q.x + 7 > box.x0 && q.x - 7 < box.x1 && q.y + 7 > box.y0 && q.y - 7 < box.y1)) continue;
-        placed.push(box);
-        put = true;
-        break;
-      }
-      if (!put) lab.remove();
-    }
-    const again = heldT ? plot.querySelector(`.rt-dot[data-t="${heldT}"]`) : null;
-    if (again) again.focus();
+  function sentence() {
+    if (!S.P) return S.pending ? "" : S.bad ? "The stored closes could not be read just now." : "Too few funds hold a year of closes.";
+    const D = lens();
+    if (!D) return flows() ? "No year of option flow is stored for these funds yet." : "Too few funds hold a year of closes.";
+    const rows = rowsOf(), a = rows[0], b = rows[rows.length - 1], last = at() === D.days.length - 1, go = (r) => (r.now.y >= 0 ? "gaining" : "losing"), lead = last ? "" : F.day(D.days[at()]) + ": ";
+    if (flows()) return lead + a.t + " buying " + (last ? "runs " : "ran ") + F.px(a.now.x, 1) + " typical days above its norm; " + b.t + " " + F.px(Math.abs(b.now.x), 1) + " below.";
+    return lead + a.t + (last ? " stands " : " stood ") + F.pct(a.now.x / 100, 0) + " above its norm, " + go(a) + "; " + b.t + " " + F.pct(Math.abs(b.now.x) / 100, 0) + " below, " + go(b) + ".";
   }
-
-  function drawList() {
-    const d = cur();
-    list.replaceChildren();
-    const head = el("div", "rt-lh");
-    head.append(el("h2", "", "Funds"), el("span", "note", `${d.funds.length} drawn` + (d.absent.length ? `, ${d.absent.length} set aside` : "") + " · figures in " + (flows() ? "typical days" : "log %")));
-    const rows = el("div", "rt-rows");
-    const h = el("div", "rt-row h");
-    h.append(el("span", "", "Fund"), el("span", "", "State"), el("span", "n", "Gap"), el("span", "n", "Change"));
-    rows.append(h);
-    const order = d.funds.slice().sort((a, b) => { const pa = pointOf(a), pb = pointOf(b); return (pb ? pb[0] : -Infinity) - (pa ? pa[0] : -Infinity); });
-    for (const f of order) {
-      const p = pointOf(f);
-      const st = stateAt(f, d.conventions, S.week);
-      const b = el("button", "rt-row");
-      b.type = "button";
-      b.dataset.t = f.t;
-      b.setAttribute("aria-pressed", String(S.sel === f.t));
-      const x = el("span", "n " + (p && p[0] > 0 ? "rt-up" : p && p[0] < 0 ? "rt-down" : ""), p ? signed(p[0]) : DASH);
-      const y = el("span", "n " + (p && p[1] > 0 ? "rt-up" : p && p[1] < 0 ? "rt-down" : ""), p ? signed(p[1]) : DASH);
-      const say = !p ? "Not drawn this week" : st.robust ? QUADS[st.quads[0]] : "Window-dependent";
-      const qc = el("span", "q", say);
-      qc.title = say;
-      b.append(el("b", "", f.t), qc, x, y);
-      b.addEventListener("click", () => select(f.t, true));
-      rows.append(b);
-    }
-    for (const a of d.absent) {
-      const r = el("div", "rt-row abs");
-      r.dataset.t = a.t;
-      r.append(el("b", "", a.t), el("span", "q", DASH + " " + a.say));
-      r.title = a.say;
-      rows.append(r);
-    }
-    list.append(head, rows);
-  }
-
-  function drawCard() {
-    const d = cur();
-    card.replaceChildren();
-    const f = d.funds.find((x) => x.t === S.sel);
-    if (!f) { message(card, "Select a fund on the plane or in the list."); return; }
-    const p = pointOf(f);
-    const st = stateAt(f, d.conventions, S.week);
-    const q = p ? quadOf(p) : null;
-    card.append(el("h2", "", f.t), el("div", "sub", `${f.group} · week ending ${dayLabel(d.weeks[S.week])}`));
-    const state = el("div", "state");
-    state.id = "rtState";
-    state.textContent = !p ? "Not drawn this week." : st.robust ? QUADS[q] + "." : `Window-dependent: ${QUADS[q]} in ${agree(st, q)} of ${d.conventions.length} windows.`;
-    card.append(state);
-    const kv = el("dl", "rt-kv");
-    const add = (k, v) => { kv.append(el("dt", "", k), el("dd", "", v)); };
-    if (flows()) {
-      const L = f.last || {}, G = d.group || {};
-      add("Against its norm", p ? signed(p[0]) + " typical days" : DASH);
-      add("Change per 5 sessions", p ? signed(p[1]) + " typical days" : DASH);
-      add(`Excess, ${F.day(d.asOf)}`, typeof L.x === "number" ? F.money(L.x, true) + (typeof L.g === "number" ? " of " + F.money(L.g) + " premium" : "") : DASH);
-      add(`Excess, ${G.stockSessions || DASH} sessions to ${F.day(d.asOf)}`, typeof L.stock === "number" ? F.money(L.stock, true) : DASH);
-      add(`Lean ${F.day(d.asOf)}, fund · all funds`, share(L.n, L.g) + " · " + share(G.n, G.g));
-    } else {
-      add("Gap from its own norm", p ? signed(p[0]) + " log %" : DASH);
-      add("Change of the gap per 5 sessions", p ? signed(p[1]) + " log %" : DASH);
-      add("Windows that agree", p ? `${agree(st, q)} of ${d.conventions.length}` : DASH);
-      add(`Last stored close, ${dayLabel(d.asOf)}`, typeof f.close === "number" ? F.px(f.close, 2) : DASH);
-    }
-    card.append(kv);
-    const a = el("a", "link", `Open ${f.t}`);
-    a.href = "/flows/ticker/?t=" + encodeURIComponent(f.t);
-    card.append(a);
-  }
-
-  function foot() {
-    const host = $("rtFoot");
-    host.replaceChildren();
-    const k = (cls, text) => { const s = el("span", "k"); s.append(el("i", cls), el("span", "", text)); return s; };
-    host.append(k("", "Same state under every window"), k("h", "Window-dependent"), k("t", "Weekly path"));
-    if (flows()) host.append(el("span", "", "In dollars the funds' excess flows add to zero each session."));
-    else if (!flowOk()) host.append(el("span", "", "Flows lens: " + DASH + " " + flowWhy() + "."));
-  }
-
   function paint() {
-    const d = cur();
-    controls();
-    drawPlane();
-    drawList();
-    drawCard();
-    foot();
-    const b = document.createElement("b");
-    b.textContent = dayLabel(d.asOf);
-    $("rtStamp").replaceChildren(flows() ? "Option flow through " : "Closes through ", b, ` · ${d.sessions} sessions · ${d.funds.length} funds`);
-    $("rt").dataset.ready = "ok";
-    status.textContent = `Rotation plane by ${flows() ? "option flow" : "price"} for the week ending ${dayLabel(d.weeks[S.week])}, ${d.funds.length} funds.`;
-  }
-
-  function farOf(d) {
-    return d.funds.slice().sort((a, b) => Math.abs((pointOf(b) || [0])[0]) - Math.abs((pointOf(a) || [0])[0]))[0];
-  }
-
-  function select(t, show) {
-    const held = document.activeElement;
-    const onRow = Boolean(held && held.classList && held.classList.contains("rt-row"));
-    S.sel = t;
-    paint();
-    if (show && window.matchMedia("(max-width: 899px)").matches) view("detail");
-    const again = onRow ? list.querySelector(`button.rt-row[data-t="${t}"]`) : null;
-    if (again && again.offsetParent !== null) again.focus();
-  }
-
-  function view(v) {
-    stage.dataset.view = v;
-    for (const b of $("rtSeg3").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.v === v));
-    if (v === "plane" && S.data) drawPlane();
+    const D = lens(), again = !S.P && S.bad && !S.pending ? h("button", { type: "button", class: "ui-more", id: "rtRetry", onclick: retry }, "Retry") : null;
+    B.say("rt", sentence(), again || (D ? [h("span", null, "Each against the other"), h("b", null, String(D.funds.length - 1)), h("span", null, "funds")] : null), !!again);
+    $("rtMeta").textContent = S.P && S.P.asOf ? F.day(S.P.asOf) + " close" : "";
+    if (S.P && !segs) controls();
+    if (!D) {
+      plot = bands = null;
+      for (const id of ["rtPlB", "rtBaB"]) { const n = $(id); if (S.pending) B.wait(n); else B.absent(n, S.P ? (flows() ? "The flow of these funds is not stored yet." : "Fewer than three funds hold 200 closes.") : "not read"); }
+      return;
+    }
+    for (const id of ["rtPlB", "rtBaB"]) B.present($(id));
+    if (!plot) lay();
+    const rows = rowsOf(), k = at(), n = D.days.length;
+    if (S.pick && !rows.some((r) => r.t === S.pick)) S.pick = null;
+    S.band = Math.max(1, ...D.funds.flatMap((f) => f.gap[S.norm].slice(D.warm).map(Math.abs)));
+    plot.setAttribute("aria-label", "Each fund by its gap from its norm, across, and the speed of that gap, up. " + rows.map(rowSaid).join(". ") + ". Arrow keys go through the funds.");
+    L.stage(plot, drawPlane);
+    slide.min = D.warm; slide.max = n - 1; slide.value = k;
+    slide.setAttribute("aria-valuetext", F.day(D.days[k]));
+    when.textContent = F.day(D.days[k]);
+    const p = rows.find((r) => r.t === S.pick);
+    B.rest(read, p ? rowSaid(p) + "; the line is its last eight weeks" : "tails are two weeks; hollow where the windows disagree");
+    if (!bands) bands = T.table($("rtBaB"), { label: "Each fund's gap from its own norm", key: (r) => r.key, fill: [28, 120], sorts: true, cols, get scroll() { return B.flow(); }, said: (r) => (r.none ? r.t + ": " + r.none : rowSaid(r)), href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), on: (r) => r.t === S.pick, pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey || r.none) return false; choose(S.pick === r.t ? null : r.t, false); return true; }, fit: () => axis($("rtBaB")) });
+    bands.set(rows.concat((D.absent || []).map((a) => ({ t: a.t, name: a.group, key: a.t, none: a.say || "Not stored." }))));
+    B.rest($("rtBaM"), !ROOM.matches ? "one scale, since " + F.day(D.days[D.warm]) : (flows() ? "typical days of premium, " : "price against the others, ") + F.day(D.days[D.warm]) + " to " + F.day(D.days[n - 1]) + ", one scale");
   }
 
   async function load() {
-    whole("Loading the stored closes…", false);
-    let res;
-    try { res = await fetch("/api/flows/rotation", { credentials: "same-origin" }); } catch { return whole("The stored closes could not be read. Try again.", true); }
-    if (res.status === 404) return whole("Rotation is switched off.", false);
-    if (!res.ok) return whole("The stored closes could not be read. Try again.", true);
-    let d;
-    try { d = await res.json(); } catch { return whole("The stored closes could not be read. Try again.", true); }
-    if (!d || d.status !== "ok" || !Array.isArray(d.funds) || !d.funds.length) {
-      const gone = d && Array.isArray(d.absent) ? d.absent : [];
-      whole((d && d.why === "short_history" ? "Too few sessions are stored to draw the plane yet." : "Too few funds have stored closes to draw the plane.") + (gone.length ? ` ${gone.length} set aside.` : ""), false);
-      const rows = el("div", "rt-rows");
-      for (const a of gone) { const r = el("div", "rt-row abs"); r.append(el("b", "", a.t), el("span", "q", DASH + " " + (a.say || ""))); rows.append(r); }
-      if (gone.length) plot.append(rows);
-      return;
-    }
-    S.data = d;
-    S.lens = "prices";
-    S.norm = d.conventions[0].norm;
-    S.vel = d.conventions[0].vel;
-    S.week = d.weeks.length - 1;
-    S.sel = farOf(d).t;
+    S.pending = true;
+    S.bad = false;
+    const r = await B.json("/api/flows/rotation");
+    S.P = r.body && r.body.v === 2 ? r.body : null;
+    S.bad = !r.body;
+    S.pending = false;
+    const D = lens(), i = D && S.day ? D.days.indexOf(S.day) : -1;
+    if (D && i >= D.warm && i < D.days.length - 1) S.k = i;
     paint();
+    status.textContent = S.P ? "Closes loaded." : sentence();
+    if (S.refocus) { S.refocus = false; const to = $("rtRetry"); if (to) to.focus(); else { status.tabIndex = -1; status.focus(); } }
   }
+  function retry() { if (S.pending) return; S.refocus = true; load(); }
 
-  $("rtWeek").addEventListener("input", (e) => { if (!S.data) return; S.week = Number(e.target.value); paint(); });
-  $("rtPrev").addEventListener("click", () => { if (S.data && S.week > 0) { S.week--; paint(); } });
-  $("rtNext").addEventListener("click", () => { if (S.data && S.week < cur().weeks.length - 1) { S.week++; paint(); } });
-  for (const b of $("rtLens").querySelectorAll("button")) b.addEventListener("click", () => lens(b.dataset.lens));
-  for (const b of $("rtSeg3").querySelectorAll("button")) b.addEventListener("click", () => view(b.dataset.v));
-  const dlg = $("rtInfoDlg");
-  $("rtInfoBtn").addEventListener("click", () => {
-    const body = $("rtInfoB");
-    if (!body.childElementCount) {
-      for (const t of [
-        "Each dot is a fund. Its price is compared with the other funds drawn, so the plane shows who is ahead of the group and who is behind, never the market's direction.",
-        "Across is the gap between that relative price and its own norm, a weighted average of earlier sessions. Up is the gap's change per five sessions, measured over the Velocity span.",
-        "The norm has two half-lives to choose from and the change three spans, as the buttons show. A dot is filled only when every one of those six windows gives the same state. A hollow dot is window-dependent.",
-        "The path behind a dot is its last weeks. The Prices lens reads stored daily closes only.",
-        "The Flows lens reads each fund's option premium. A fund's excess is its premium times its lean above all funds' lean.",
-        "In dollars, the excesses add to zero each session.",
-        "Directional premium is calls bought less calls sold, less puts bought less puts sold. Lean is that as a share of the fund's total option premium. Across is the excess accumulated against its own norm, in typical days of the fund's own premium.",
-        "This page shows states, not a forecast.",
-      ]) body.append(el("p", "", t));
-    }
-    dlg.showModal();
-  });
-  $("rtInfoX").addEventListener("click", () => dlg.close());
-  let raf = 0;
-  new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (S.data) drawPlane(); }); }).observe(plot);
+  B.PHONE.addEventListener("change", paint);
+  ROOM.addEventListener("change", () => { if (segs) controls(); paint(); });
+  if (window.FlowsUI.asset) window.FlowsUI.asset.load();
+  paint();
   load();
 })();

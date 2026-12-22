@@ -3,7 +3,8 @@ import path from "node:path";
 import { chromium } from "playwright";
 import * as PAGES from "../shared/flows-pages.js";
 import { memberShell } from "../shared/flows-member-shell.js";
-import { SPECS, mount, dropEmit } from "./lib/page-world.mjs";
+import { skyShell } from "../shared/flows-sky-shell.js";
+import { SPECS, NOW, mount, dropEmit } from "./lib/page-world.mjs";
 import { open, settle, waitOracle, harnessHtml } from "./lib/oracle-world.mjs";
 import * as FX from "./lib/oracle-fixtures.mjs";
 
@@ -19,6 +20,8 @@ const SIZES = [[1920, 1080], [1440, 820], [1024, 768], [390, 844]];
 const BARLESS = new Set(["login", "about"]);
 const SLUG = { "political-layers": "political" };
 const slugOf = (spec) => SLUG[spec.id] || spec.id;
+const rawOf = (spec) => String(PAGES[spec.fn]({ username: "anilkaya", design: true, ...(spec.args || {}) }));
+const served = (spec) => skyShell(PAGES.railShell(PAGES.designShell(memberShell(PAGES.oracleShell(rawOf(spec), "on", slugOf(spec)), { slug: slugOf(spec), on: true }), true), ""), "", NOW);
 
 const pageFunctions = Object.keys(PAGES.FLOWS_PAGES).filter((k) => typeof PAGES.FLOWS_PAGES[k] === "function").sort();
 eq(SPECS.map((s) => s.fn).filter((fn, i, all) => all.indexOf(fn) === i).sort(), pageFunctions, "every page function in FLOWS_PAGES is swept, Macro and Positioning included");
@@ -167,9 +170,7 @@ async function sweepSpec(spec, width, height, patch = null) {
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
   const tag = `${spec.id}@${width}x${height}`;
   try {
-    const raw = String(PAGES[spec.fn]({ username: "anilkaya", ...(spec.args || {}) }));
-    const html = memberShell(PAGES.oracleShell(raw, "on", slugOf(spec)), { slug: slugOf(spec), on: true });
-    await mount(page, html, spec.url, patch);
+    await mount(page, served(spec), spec.url, patch);
     await page.waitForFunction(() => { const o = document.getElementById("fxOracle"); return o && !o.hidden && o.querySelector(".orc-orb"); }, null, { timeout: 20000 });
     await page.waitForTimeout(300);
     const tabs = await page.$$eval("main [role=tablist] [role=tab]", (l) => l.filter((t) => t.getBoundingClientRect().width > 0).map((t) => t.id || t.dataset.tab || t.textContent.trim()));
@@ -212,7 +213,7 @@ try {
   for (const [i, spec] of SPECS.entries()) {
     if (!mine(i) || process.env.MUTANTS_ONLY) continue;
     if (BARLESS.has(spec.id)) {
-      const raw = String(PAGES[spec.fn]({ username: "anilkaya", ...(spec.args || {}) }));
+      const raw = rawOf(spec);
       eq(PAGES.oracleShell(raw, "on", spec.id), raw, `${spec.id}: a page with no bar carries no orb, so there is nothing to cover`);
       continue;
     }
@@ -257,8 +258,7 @@ try {
 
   if (!ONLY && mine(0)) {
     const spec = SPECS.find((x) => x.id === "long");
-    const raw = String(PAGES[spec.fn]({ username: "anilkaya", ...(spec.args || {}) }));
-    const html = memberShell(PAGES.oracleShell(raw, "on", slugOf(spec)), { slug: slugOf(spec), on: true });
+    const html = served(spec);
     ok(/<\/header>\n<div id="fxOracle"/.test(html), "the orb's host follows the top bar in the page, so keyboard order reaches it straight after the bar's controls");
     for (const touch of [false, true]) {
       const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: touch, isMobile: false, reducedMotion: "reduce" });

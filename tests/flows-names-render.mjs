@@ -20,7 +20,8 @@ const NAMED = new Map([
   ["NVDA", { nm: "Example Lantern Devices Corp", lg: 11 }], ["SPY", { nm: "Example Broad Market Trust", lg: 0 }], ["AVGO", { nm: HOSTILE, lg: 12 }],
   ["MSFT", { nm: "Example Harbor Software Corp", lg: 13 }], ["GOOGL", { nm: "Example Meadow Search Holdings Incorporated", lg: 14 }], ["AAPL", { nm: "Example Orchard Works Inc", lg: 15 }],
 ]);
-const names = buildNames({ at: NOW, session: "2026-08-24", names: TICKERS, updates: new Map([...NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload;
+const names = JSON.parse(namesServed(JSON.stringify(buildNames({ at: NOW, session: "2026-08-24", names: TICKERS, updates: new Map([...NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload)));
+for (const k of ["nm", "sn"]) names[k][names.t.indexOf("AVGO")] = HOSTILE;
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -28,9 +29,8 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
 const browser = await launch();
 
-async function world({ design = true, hold = false, patch = null, viewport = { width: 1440, height: 820 } } = {}) {
-  const base = String(P.FLOWS_PAGES.sidePage({ username: "test", side: "long" }));
-  const html = P.assetShell(design ? P.designShell(base, true) : base, true);
+async function world({ hold = false, patch = null, viewport = { width: 1440, height: 820 } } = {}) {
+  const html = P.assetShell(P.designShell(String(P.FLOWS_PAGES.sidePage({ username: "test", side: "long" })), true), true);
   const ctx = await browser.newContext({ viewport, reducedMotion: "reduce" });
   const page = await ctx.newPage();
   const errors = [];
@@ -64,45 +64,37 @@ async function world({ design = true, hold = false, patch = null, viewport = { w
   });
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.goto("https://example.test/flows/long/", { waitUntil: "load" });
-  await page.waitForFunction((n) => document.querySelectorAll("#bdMod .bd-row .bd-open").length >= n, TICKERS.length, { timeout: 15000 });
+  await page.waitForFunction((n) => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length >= n, TICKERS.length, { timeout: 15000 });
   return { page, asked, errors, release, close: () => ctx.close() };
 }
 
-const rows = (page) => page.evaluate(() => [...document.querySelectorAll("#bdMod .bd-body .bd-row")].filter((r) => r.querySelector(".bd-open") && r.getClientRects().length).map((r) => {
-  const box = r.getBoundingClientRect();
-  const mark = r.querySelector(".ui-logo");
-  const line = r.querySelector(".bd-sec");
-  const m = mark ? mark.getBoundingClientRect() : null;
+const rows = (page) => page.evaluate(() => [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")].filter((r) => r.getClientRects().length).map((r) => {
+  const box = r.getBoundingClientRect(), mark = r.querySelector(".ui-logo"), line = r.querySelector(".lx-tf"), m = mark ? mark.getBoundingClientRect() : null;
   return {
-    t: r.querySelector(".bd-open").textContent, top: Math.round(box.top * 2) / 2, h: Math.round(box.height * 2) / 2,
-    mark: mark ? [mark.dataset.state, Math.round(m.width), Math.round(m.height), mark.dataset.t] : null, img: !!(mark && mark.querySelector("img")),
-    glyph: !!r.querySelector(".bd-sg"), line: line ? line.textContent : null, title: line ? line.getAttribute("title") : null, cut: line ? line.scrollWidth > line.clientWidth + 1 : false,
+    t: r.querySelector(".lx-tk").textContent, top: Math.round(box.top * 2) / 2, h: Math.round(box.height * 2) / 2, href: r.querySelector("a.lx-go").getAttribute("href"),
+    mark: mark ? [mark.dataset.state, Math.round(m.width), Math.round(m.height), mark.dataset.t] : null, img: !!(mark && mark.querySelector("img")), line: line ? line.textContent : null, inside: !m || (m.top >= box.top - 0.5 && m.bottom <= box.bottom + 0.5),
   };
 }));
-
-const sectors = new Map(BOARD.rows.map((r) => [r.t, r.sector]));
+const SHORT = new Map([["NVDA", "Example Lantern Devices"], ["SPY", "Example Broad Market Trust"], ["AVGO", HOSTILE], ["MSFT", "Example Harbor Software"], ["GOOGL", "Example Meadow Search"], ["AAPL", "Example Orchard Works"]]);
 
 {
   const w = await world({ hold: true });
   const before = await rows(w.page);
-  eq(before.map((r) => r.t).sort(), TICKERS.slice().sort(), "UNDER THE SWITCH THE BULLISH BOARD lists every name, and the ticker is still the row's link");
-  ok(before.every((r) => r.mark && r.mark[0] === "mono" && r.mark[1] === 24 && r.mark[2] === 24 && r.mark[3] === r.t && !r.glyph), "before the names list has arrived every row carries a monogram in a 24 px box where the sector glyph stood");
-  eq(before.map((r) => r.line), before.map((r) => sectors.get(r.t)), "and its second line is the sector, as it was");
+  eq(before.map((r) => [r.t, r.href]).sort(), TICKERS.map((t) => [t, "/flows/ticker/?t=" + t]).sort(), "THE BULLISH VIEW lists every name, and the ticker is still the row's link");
+  ok(before.every((r) => r.mark && r.mark[0] === "mono" && r.mark[1] === 18 && r.mark[2] === 18 && r.mark[3] === r.t && r.inside), "before the names list has arrived every row carries a monogram in an 18 px box inside its row");
+  ok(before.every((r) => r.line === ""), "and no name in place of the one it does not know yet");
   w.release();
-  await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
-  await w.page.waitForFunction(() => { const m = document.querySelector('#bdMod .ui-logo[data-t="AVGO"]'); return m && m.dataset.state === "mono" && !m.querySelector("img"); }, null, { timeout: 15000 });
+  await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
+  await w.page.waitForFunction(() => { const m = document.querySelector('#bdBody .ui-logo[data-t="AVGO"]'); return m && m.dataset.state === "mono" && !m.querySelector("img"); }, null, { timeout: 15000 });
   const after = await rows(w.page);
   const by = new Map(after.map((r) => [r.t, r]));
-  for (const [t, x] of NAMED) {
-    eq(by.get(t).line, x.nm, `WHEN THE LIST ARRIVES ${t}'s second line is the company's name`);
-    eq(by.get(t).title, x.nm + " · " + sectors.get(t), "with the name and the sector in its title, since a long name is cut with an ellipsis");
-  }
+  for (const [t] of NAMED) eq(by.get(t).line, SHORT.get(t), `WHEN THE LIST ARRIVES ${t}'s row names the company beside the ticker, without its legal form`);
   eq([by.get("NVDA").img, by.get("NVDA").mark[0], by.get("SPY").img, by.get("SPY").mark[0], by.get("AVGO").img, by.get("AVGO").mark[0]], [true, "img", false, "mono", false, "mono"],
     "a name with a stored logo shows it, a name with none keeps its monogram, and a logo that fails to load falls back to the monogram");
-  eq([by.get("CAT").line, by.get("CAT").title, by.get("CAT").mark[0]], [sectors.get("CAT"), null, "mono"], "a name the list does not hold keeps its sector line and a monogram");
+  eq([by.get("CAT").line, by.get("CAT").mark[0]], ["", "mono"], "a name the list does not hold keeps its monogram and prints no name");
   eq(after.map((r) => [r.t, r.top, r.h]), before.map((r) => [r.t, r.top, r.h]), "NOTHING MOVED when the names and the logos arrived: every row is where it was, at the height it had");
-  ok(after.every((r) => r.mark[1] === 24 && r.mark[2] === 24), "and every mark kept its box");
-  eq(await w.page.evaluate(() => [typeof window.__pwned, document.querySelectorAll("#bdMod .bd-sec img").length]), ["undefined", 0], "a name is written as text");
+  ok(after.every((r) => r.mark[1] === 18 && r.mark[2] === 18), "and every mark kept its box");
+  eq(await w.page.evaluate(() => [typeof window.__pwned, document.querySelectorAll("#bdBody .lx-tf img").length]), ["undefined", 0], "a name is written as text");
   eq([w.asked.names, w.asked.logo.includes("SPY")], [1, false], "one request for the list serves the whole board, and no logo is asked for a name that has none");
   eq(w.errors, [], "no page error");
   await w.close();
@@ -110,18 +102,10 @@ const sectors = new Map(BOARD.rows.map((r) => [r.t, r.sector]));
 
 {
   const w = await world({ viewport: { width: 390, height: 844 } });
-  await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
+  await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
   const phone = await rows(w.page);
-  ok(phone.length >= 4 && phone.every((r) => r.mark && r.mark[1] === 24 && r.mark[2] === 24) && phone.find((r) => r.t === "NVDA").line === NAMED.get("NVDA").nm, `ON A PHONE the ${phone.length} rows that fit carry the same mark and name`);
+  ok(phone.length >= 4 && phone.every((r) => r.mark && r.mark[1] === 26 && r.mark[2] === 26 && r.inside) && phone.find((r) => r.t === "NVDA").line === SHORT.get("NVDA"), `ON A PHONE the ${phone.length} rows carry the mark at the size a thumb reads, and the name under the ticker`);
   eq(await w.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, "and the page gains no sideways scroll");
-  await w.close();
-}
-
-{
-  const w = await world({ design: false });
-  await w.page.waitForTimeout(400);
-  const off = await rows(w.page);
-  ok(off.length >= 5 && off.every((r) => r.glyph && !r.mark && r.line === sectors.get(r.t) && r.title === null), "WITH THE SWITCH OFF a row is what it was: the sector glyph, the sector line, no mark and no name");
   await w.close();
 }
 
@@ -172,13 +156,14 @@ ok(homeNames.sn.filter(Boolean).length >= 3 && homeNames.t.every((t, i) => homeN
   await w.context.close();
 }
 
+const TB = "/assets/js/flows-lux-table.js";
 const PLANTED = [
-  ["rows painted before the list arrived never get their names", ["/assets/js/flows-board.js", "if (!named || n.textContent === named) continue;", "if (named || !named) continue;"],
-    async (w) => { w.release(); await w.page.waitForFunction(() => document.querySelectorAll('#bdMod .bd-row .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await rows(w.page)).find((r) => r.t === "NVDA").line === NAMED.get("NVDA").nm; }, { hold: true }],
-  ["a mark larger than the box it replaces", ["/assets/js/flows-board.js", "ASSET.mark(t, { size: 24 })", "ASSET.mark(t, { size: 34 })"],
-    async (w) => (await rows(w.page)).every((r) => r.mark && r.mark[1] === 24 && r.mark[2] === 24), {}],
-  ["the switch ignored: marks and names in the current design", ["/assets/js/flows-board.js", 'document.body.dataset.design === "2" && UI.asset', "UI.asset"],
-    async (w) => { await w.page.waitForTimeout(400); return (await rows(w.page)).every((r) => r.glyph && !r.mark); }, { design: false }],
+  ["rows painted before the list arrived never get their names", [TB, "for (const n of listed) if (n.isConnected) n.textContent", "for (const n of listed) if (!n.isConnected) n.textContent"],
+    async (w) => { w.release(); await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await rows(w.page)).find((r) => r.t === "NVDA").line === SHORT.get("NVDA"); }, { hold: true }],
+  ["a mark larger than its row", [TB, "assets().mark(r.t, { size: o.size || 18 })", "assets().mark(r.t, { size: 34 })"],
+    async (w) => (await rows(w.page)).every((r) => r.mark && r.mark[1] === 18 && r.mark[2] === 18 && r.inside), {}],
+  ["a name written as markup", [TB, "if (n.isConnected) n.textContent = firm", "if (n.isConnected) n.innerHTML = firm"],
+    async (w) => { await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await w.page.evaluate(() => document.querySelectorAll("#bdBody .lx-tf img").length)) === 0; }, {}],
 ];
 const LUX_HOME = "/assets/js/flows-lux-home.js";
 {

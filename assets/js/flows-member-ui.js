@@ -189,6 +189,10 @@
   })();
 
   const coarse = () => !!window.matchMedia && matchMedia("(pointer: coarse)").matches;
+  const coOf = (name) => {
+    const { asset, luxTable } = window.FlowsUI, full = asset ? asset.name(name) : null;
+    return full && luxTable && luxTable.plainName ? luxTable.plainName(full) : full;
+  };
   const nameLink = (name) => h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(name), class: "fm-t" }, name);
   const button = (label, onclick, cls) => h("button", { type: "button", class: "fm-btn" + (cls ? " " + cls : ""), onclick }, label);
 
@@ -280,7 +284,7 @@
       const known = S.universe;
       list.replaceChildren(...S.names.map((n, i) => h("li", { class: "fm-row" },
         nameLink(n),
-        known && !known.has(n) ? h("span", { class: "fm-mut" }, "Not in today's universe.") : null,
+        known && !known.has(n) ? h("span", { class: "fm-mut" }, "Not in today's universe.") : coOf(n) ? h("span", { class: "fm-co" }, coOf(n)) : null,
         h("button", { type: "button", class: "fm-rm", "aria-label": "Remove " + n, onclick: () => remove(n, i) }, glyph("x")))));
       sw.setAttribute("aria-checked", String(S.mode !== "server"));
       sw.setAttribute("aria-disabled", String(keyAbsent || block));
@@ -403,12 +407,13 @@
       idle().focus();
     });
 
-    body.append(count, form, hint, err, offer, fix, store, list, h("div", { class: "fm-actions" }, copy, data, hist), sw, swNote, disclose, del);
+    body.append(count, form, hint, err, offer, fix, store, list, h("div", { class: "fm-actions" }, copy, data, hist), sw, swNote, h("details", { class: "fm-why" }, h("summary", null, "How it is kept"), disclose), del);
     idle();
     paint();
     d._repaint = () => { if (d.isConnected) paint(); };
     listeners.add(d._repaint);
     universe().then(() => d.isConnected && paint());
+    if (window.FlowsUI.asset) window.FlowsUI.asset.load().then(() => d.isConnected && paint(), () => {});
     if (coarse() || form.hidden) head.focus(); else input.focus();
   }
 

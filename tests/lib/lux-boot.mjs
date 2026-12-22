@@ -37,14 +37,15 @@ export class Node {
 
 export function recorder() {
   const calls = [];
-  return { calls, globalAlpha: 1, fillStyle: "", fillRect(x, y, w, h) { calls.push({ x, y, w, h, a: this.globalAlpha, fill: this.fillStyle }); }, getImageData: () => ({ data: [1, 2, 3, 255] }) };
+  const none = () => {}, wash = () => ({ addColorStop: none }), idle = Object.fromEntries(["beginPath", "closePath", "moveTo", "lineTo", "arc", "ellipse", "rect", "fill", "stroke", "clip", "save", "restore", "translate", "scale", "rotate", "setTransform", "clearRect", "strokeRect", "quadraticCurveTo", "bezierCurveTo", "drawImage", "putImageData", "fillText", "setLineDash"].map((k) => [k, none]));
+  return { ...idle, createRadialGradient: wash, createLinearGradient: wash, createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(4 * w * h) }), measureText: (t) => ({ width: 7 * String(t).length }), calls, globalAlpha: 1, fillStyle: "", fillRect(x, y, w, h) { calls.push({ x, y, w, h, a: this.globalAlpha, fill: this.fillStyle }); }, getImageData: () => ({ data: [1, 2, 3, 255] }) };
 }
 
-export function bootLux(patches = [], { tokens = {}, reduced = true } = {}) {
+export function bootLux(patches = [], { tokens = {}, reduced = true, files = [], more = {} } = {}) {
   const body = new Node("body");
   body.dataset.lux = "1";
   const document = {
-    body, documentElement: new Node("html"), styleSheets: [], getElementById: () => null, querySelectorAll: () => [], addEventListener() {},
+    body, documentElement: new Node("html"), styleSheets: [], getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
     createElement: (t) => new Node(t), createElementNS: (ns, t) => new Node(t),
   };
   const win = { matchMedia: () => ({ matches: reduced, addEventListener() {}, addListener() {} }), addEventListener() {}, location: { pathname: "/flows/" }, devicePixelRatio: 1, innerWidth: 1440, innerHeight: 900 };
@@ -55,12 +56,26 @@ export function bootLux(patches = [], { tokens = {}, reduced = true } = {}) {
   win.window = win;
   win.document = document;
   vm.createContext(ctx);
-  vm.runInContext('"use strict";\n' + readFileSync(new URL("flows-ui.js", JS), "utf8"), ctx);
+  let kernel = readFileSync(new URL("flows-ui.js", JS), "utf8");
+  for (const [from, to] of more["flows-ui.js"] || []) {
+    if (kernel.split(from).length !== 2) throw new Error("mutant anchor must occur exactly once in flows-ui.js: " + from.slice(0, 80));
+    kernel = kernel.replace(from, () => to);
+  }
+  vm.runInContext('"use strict";\n' + kernel, ctx);
   let text = readFileSync(new URL("flows-lux.js", JS), "utf8");
   for (const [from, to] of patches) {
     if (text.split(from).length !== 2) throw new Error("mutant anchor must occur exactly once in flows-lux.js: " + from.slice(0, 80));
     text = text.replace(from, () => to);
   }
   vm.runInContext(text, ctx);
+  for (const file of files) {
+    if (typeof file === "function") { file(win); continue; }
+    let own = readFileSync(new URL(file, JS), "utf8");
+    for (const [from, to] of more[file] || []) {
+      if (own.split(from).length !== 2) throw new Error("mutant anchor must occur exactly once in " + file + ": " + from.slice(0, 80));
+      own = own.replace(from, () => to);
+    }
+    vm.runInContext(own, ctx);
+  }
   return { UI: win.FlowsUI, lux: win.FlowsUI.lux, host: (w, h) => { const n = new Node("div"); n.clientWidth = w; n.clientHeight = h; return n; } };
 }

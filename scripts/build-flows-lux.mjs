@@ -38,6 +38,7 @@ export function buildLux(field = LAMP, lighting = LAMPLIGHT) {
     "}",
     `${GLASS_DROP} {`,
     `  ${LUX_PREFIX} { ${[...names, ...rims.map((r) => r.name)].map((n) => `${n}: initial;`).join(" ")} }`,
+    `  :root:has(> ${LUX_PREFIX}) { ${[1, 2, 3].map((n) => `--aur-${n}: transparent;`).join(" ")} }`,
     "}",
     "",
   ].join("\n");

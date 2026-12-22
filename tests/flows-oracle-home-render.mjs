@@ -66,8 +66,16 @@ try {
   {
     const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-14T15:30:00Z" });
     const sheet = await sheetText(w.page);
-    ok(/This page does not stream flow\./.test(sheet.now), `IN THE REGULAR SESSION ON A PAGE THAT STREAMS NO FLOW, RIGHT NOW SAYS SO (${sheet.now})`);
+    ok(/Live flow is not reaching this page\./.test(sheet.now), `IN THE REGULAR SESSION WITH NO STREAM ON HOME, RIGHT NOW SAYS SO (${sheet.now})`);
     ok(!/or the session is closed/.test(sheet.now), "instead of guessing between two reasons");
+    eq(sheet.links, [], "and does not point the reader to the page they are on");
+    await w.close();
+  }
+
+  {
+    const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-14T15:30:00Z", url: "/flows/rotation/", slug: "rotation", html: harnessHtml({ slug: "rotation", body: HOME_BODY, active: "rotation" }) });
+    const sheet = await sheetText(w.page);
+    ok(/This page does not stream flow\./.test(sheet.now), `ON A PAGE THAT STREAMS NO FLOW, RIGHT NOW SAYS SO (${sheet.now})`);
     eq(sheet.links, ["/flows/"], "and points to Home, which watches it live");
     await w.close();
   }
@@ -100,19 +108,20 @@ try {
   const board = { ...base, rows, cleared: 64 };
   for (const [width, height] of [[1920, 1080], [1440, 820], [390, 844]]) {
     for (const side of ["long", "short"]) {
-      const html = PAGES.oracleShell(PAGES.sidePage({ username: "test", side }), "on", side);
+      const html = PAGES.designShell(PAGES.oracleShell(PAGES.sidePage({ username: "test", side }), "on", side), true);
       const w = await open(browser, {
         width, height, url: `/flows/${side}/`, html, topBody: EMPTY_TOP, records: {}, reduced: true,
         extraRoutes: (route, u) => (u.pathname === "/api/flows/board" ? route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...board, side }) }) : false),
       });
       await waitOracle(w.page);
+      await w.page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length >= 3, null, { timeout: 15000 });
       await settle(w.page, 1200);
       await sleep(300);
       const g = await w.page.evaluate(() => {
         const orb = document.querySelector("#fxOracle .orc-orb").getBoundingClientRect();
         const hit = (b) => b.bottom > orb.top && b.top < orb.bottom && b.right > orb.left && b.left < orb.right;
-        const cells = [...document.querySelectorAll("#flowsBody .bd-row:not([hidden]) .bd-c")].filter((c) => c.offsetWidth > 0 && c.textContent.trim());
-        return { rows: document.querySelectorAll("#flowsBody .bd-row:not([hidden])").length, covered: cells.filter((c) => hit(c.getBoundingClientRect())).map((c) => c.textContent.trim().slice(0, 16)) };
+        const cells = [...document.querySelectorAll("#bdBody .lx-tb .lx-tr .lx-tc")].filter((c) => c.offsetWidth > 0 && c.textContent.trim());
+        return { rows: document.querySelectorAll("#bdBody .lx-tb .lx-tr").length, covered: cells.filter((c) => hit(c.getBoundingClientRect())).map((c) => c.textContent.trim().slice(0, 16)) };
       });
       ok(g.rows >= 3, `the ${side} board draws rows at ${width}x${height} (${g.rows})`);
       eq(g.covered, [], `THE ORB COVERS NO FIGURE OF A VISIBLE BOARD ROW at ${width}x${height} on ${side}`);

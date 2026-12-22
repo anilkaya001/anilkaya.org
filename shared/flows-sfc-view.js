@@ -278,6 +278,45 @@ function windowsTable(accepted, name) {
   };
 }
 
+const PAID_NAMES = 40;
+
+function paidLine(head, { T, A, B, U, n }) {
+  const net = A - B;
+  const proof = netProof(net, U);
+  const short = (cents) => `${sign(cents)}${moneyShort(Math.abs(cents))}`;
+  return {
+    ...head, windows: n, T, A, B, U, lo: T > 0 ? A / T : null, hi: T > 0 ? (A + U) / T : null, premium: moneyShort(T), net: short(net), from: moneyOut(net - U, "down", { plus: true }), to: moneyOut(net + U, "up", { plus: true }), proof, glyph: C.HERO.cells.glyph[proof],
+    exact: C.PAID.exact({ paid: exactDollars(A), unknown: exactDollars(U), received: exactDollars(B) }),
+  };
+}
+
+const sidesOf = (t) => ({ T: t.T, A: t.AC + t.AP, B: t.BC + t.BP, U: unsidedOf(t), n: t.n });
+
+const byPremium = (p, q) => (q.T - p.T) || rank(p.key, q.key);
+
+function paidView({ scope, books, columns, accepted, tilt }) {
+  if (scope.kind === "name") {
+    const rows = accepted.filter((a) => a.row.t === scope.name).map((w, i) => paidLine({
+      key: String(i), kind: "window", label: `${w.row.exp || DASH} ${w.row.k ?? DASH}${w.right}`, short: `${w.row.k ?? DASH}${w.right}`, sub: `${trtStamp(Date.parse(w.row.spanStart))}–${trtStamp(Date.parse(w.row.spanEnd || w.row.spanStart))}`,
+    }, { T: w.entry.T, A: w.entry.A, B: w.entry.B, U: w.entry.T - w.entry.A - w.entry.B, n: 1 })).sort(byPremium);
+    return { rows, names: [], empty: [], top: rows.length ? rows[0].T : 0 };
+  }
+  const nameRow = (b) => paidLine({ key: b.ticker, kind: "name", label: b.ticker, short: b.ticker, sub: b.column }, sidesOf(b));
+  if (scope.kind === "sector") {
+    const rows = [...books.values()].filter((b) => b.column === scope.sector).map(nameRow).sort(byPremium);
+    return { rows, names: [], empty: [], top: rows.length ? rows[0].T : 0 };
+  }
+  const tilts = new Map((tilt.rows || []).map((r) => [r.key, r]));
+  const place = (r) => (r.kind === "sector" ? 0 : r.kind === "fund" ? 1 : 2);
+  const rows = COLUMNS.filter((c) => columns.has(c)).map((c) => {
+    const t = tilts.get(c);
+    return { ...paidLine({ key: c, kind: kindOf(c), label: c, short: C.SECTOR_SHORT[c] || c, sub: null }, sidesOf(columns.get(c))), tilt: t ? { c: t.r, band: t.w, text: `${sign(t.r)}${moneyShort(Math.abs(t.r))}`, verdict: t.verdict, word: t.word, glyph: t.glyph, exact: t.exact } : null };
+  }).sort((p, q) => place(p) - place(q) || (p.tilt && q.tilt ? q.tilt.c - p.tilt.c : p.tilt ? -1 : q.tilt ? 1 : 0) || byPremium(p, q));
+  const names = [...books.values()].map(nameRow).sort(byPremium).slice(0, PAID_NAMES);
+  const scale = tilt.status === "ok" && tilt.rows.length ? niceScale(Math.max(...tilt.rows.map((r) => Math.abs(r.r) + r.w))) : null;
+  return { rows, names, of: books.size, empty: COLUMNS.filter((c) => !columns.has(c)), top: rows.reduce((m, r) => Math.max(m, r.T), 0), tiltScale: scale };
+}
+
 function flowView(totals, outside) {
   const money = moneyShort;
   const arrow = (id, label, from, to, cents) => ({ id, label, from, to, cents, text: money(cents), exact: exactDollars(cents) });
@@ -385,7 +424,7 @@ function readingView({ scope, totals, tilt, shed }) {
     if (below) bits.push(`Below share: ${below.label} ${MINUS}${money(Math.abs(below.r))}.`);
     parts.push(bits.length ? bits.join(" ") : "No sector is above or below its share beyond the band.");
   }
-  if (shed !== null && shed > 0) parts.push(`${shed} windows were shed; their premium is not in these figures.`);
+  if (shed !== null && shed > 0) parts.push(C.SHED_LINE(shed));
   return parts;
 }
 
@@ -472,6 +511,7 @@ export function ledgerView(input) {
       tilt: checks.tiltFail ? { status: "absent", reason: tiltHold, rows: [], unweighted: [] } : { ...tilt, lines: [C.TILT_LINES.definition, C.TILT_LINES.total(tilt.weighted.length), C.TILT_LINES.reading, C.TILT_LINES.funds, ...(shed ? [C.TILT_LINES.shed(shed)] : [])] },
       flow: flowView(totals, outside),
       hero,
+      paid: paidView({ scope, books, columns, accepted, tilt: checks.tiltFail ? { status: "absent", rows: [] } : tilt }),
       tide: { at: tides.lastAt === null ? null : trtStamp(tides.lastAt, session), groups: tides.sectors.size },
       stock: { status: "absent", reason: NO_OPEN_INTEREST, line: C.PANEL_LINES.stock, memo: { sameSession: safe(totals.sameDay), text: `Premium in held windows that expire at the session close: ${money(totals.sameDay)}.`, exact: exactDollars(totals.sameDay) }, notBuilt: C.NOT_BUILT_LINE },
       align: aligner ? { on: true, at: tides.lastAt, atText: tides.lastAt === null ? null : trtStamp(tides.lastAt, session), newer: tides.lastAt === null ? null : aligner.newer(tides.lastAt) } : { on: false, at: null, atText: null, newer: null },
