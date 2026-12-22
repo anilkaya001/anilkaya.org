@@ -1980,7 +1980,7 @@
     ph.style.gridArea = getComputedStyle(mod).gridArea;
     ph.dataset.page = mod.dataset.page || "";
     mod.before(ph);
-    held = { mod, ph, expand, glance: mod.classList.contains("is-glance") };
+    held = { mod, ph, expand, glance: mod.classList.contains("is-glance"), from: LX ? document.activeElement : null };
     mod.setAttribute("data-sheet", "");
     mod.removeAttribute("data-row");
     mod.removeAttribute("data-strip");
@@ -1998,13 +1998,14 @@
   }
   sheet.addEventListener("close", () => {
     if (!held) return;
-    const { mod, ph, expand, glance } = held;
+    const { mod, ph, expand, glance, from } = held;
     held = null;
     mod.removeAttribute("data-sheet");
     if (glance) mod.classList.add("is-glance");
     glanceAria(mod);
     if (expand) expand(false);
     ph.replaceWith(mod);
+    if (from && from.isConnected && from !== document.body) from.focus({ preventScroll: true });
     scheduleFit(mod);
     netDecide();
   });

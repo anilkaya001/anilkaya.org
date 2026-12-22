@@ -119,7 +119,7 @@
 .flows-body[data-lux="1"] .hx.is-t .lx-tr.lx-th { box-sizing: border-box; height: 22px; padding-bottom: 14px; align-items: end; }
 .flows-body[data-lux="1"] .hx .lx-table { --lx-gap: 10px; }
 .flows-body[data-lux="1"] #hmEventsB .lx-table { --lx-gap: 8px; }
-.flows-body[data-lux="1"] .hx .lx-tc[data-old] { opacity: 0.58; }
+.flows-body[data-lux="1"] .hx .lx-tb .lx-tc[data-old], .flows-body[data-lux="1"] .hx .lx-tb .lx-tc[data-old] > small { color: var(--label-3); }
 .flows-body[data-lux="1"] .hx .lx-go { inset: 0 -8px; }
 .flows-body[data-lux="1"] .hx-none { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 0 20px; color: var(--label-3); font: var(--lx-f-body); text-align: center; text-wrap: balance; }
 .flows-body[data-lux="1"] .hx-none b { font-weight: 400; }
@@ -357,12 +357,12 @@
   .flows-body[data-lux="1"] .hx-near-p { flex: 1 0 40px; }
 }
 @container hm not (((min-width: 960px) and (min-height: 520px)) or ((min-width: 700px) and (min-height: 780px))) {
-  .flows-body[data-lux="1"] .hm-stage[data-bento] { --now: calc(100% - 98px); --names: calc((100% - 104px) / 2); --glance: calc(100% - 104px); }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] { --now: calc(100% - 98px); --neu: max(82px, calc(var(--now) * 0.19)); --tide: calc(var(--now) * 0.74 - var(--neu)); --names: calc((100% - 104px) / 2); --glance: calc(100% - 104px); }
   .flows-body[data-lux="1"] .hm-stage[data-bento] > :is(.hx, .hm-kpis, .hm-verdict) { position: absolute; inset-inline: 0; visibility: hidden; }
   .flows-body[data-lux="1"] .hm-stage[data-page="now"] > [data-page="now"], .flows-body[data-lux="1"] .hm-stage[data-page="flow"] > [data-page="flow"], .flows-body[data-lux="1"] .hm-stage[data-page="names"] > [data-page="names"], .flows-body[data-lux="1"] .hm-stage[data-page="glance"] > [data-page="glance"] { visibility: visible; }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmHero { top: 0; height: calc(var(--now) * 0.55); }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmKpis { top: calc(var(--now) * 0.55 + 8px); height: 74px; }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmVerdict { top: calc(var(--now) * 0.55 + 90px); height: calc(var(--now) * 0.19); }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmHero { top: 0; height: var(--tide); }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmKpis { top: calc(var(--tide) + 8px); height: 74px; }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmVerdict { top: calc(var(--tide) + 90px); height: var(--neu); }
   .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmNews { bottom: 0; height: calc(var(--now) * 0.26); }
   .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmNet { top: 0; height: calc(62% - 4px); }
   .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmLean { bottom: 0; height: calc(38% - 4px); }
@@ -499,7 +499,8 @@
   .flows-body[data-lux="1"] #hmLeanS .ui-seg button { padding: 0 6px; }
 }
 .flows-body[data-lux="1"] .hm-verdict[data-cut] .hm-verdict-text:is(p, div, .hm-verdict-text) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: var(--hx-lines, 2); line-clamp: var(--hx-lines, 2); }
-.flows-body[data-lux="1"] .hx .lx-tb .lx-tc[data-k="pc"] { display: grid; gap: 5px; color: var(--label-1); }
+.flows-body[data-lux="1"] .hx .lx-tb .lx-tc[data-k="pc"] { display: grid; gap: 5px; }
+.flows-body[data-lux="1"] .hx .lx-tb .lx-tc[data-k="pc"]:not([data-old]) { color: var(--label-1); }
 .flows-body[data-lux="1"] .hx .lx-tc[data-k="pc"] > small { color: var(--tone, var(--label-2)); font: 400 12px / 1 var(--font-text); }
 @media (pointer: coarse) {
   .flows-body[data-lux="1"] .hx .lx-tb .lx-tc[data-k="t"]:has(> .lx-tf) { display: grid; grid-template: "m t" auto "m f" auto / auto minmax(0, 1fr); align-content: center; gap: 4px 10px; }
@@ -530,10 +531,12 @@
 @media (max-width: 359.98px) {
   .flows-body[data-lux="1"] .hm-meta .hx-wd { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@container hm (max-width: 339.98px) {
+@container hm (max-width: 347.98px) {
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi { grid-template: "l l" auto "i i" minmax(0, 1fr) "v x" auto / auto minmax(0, 1fr); padding: 7px 9px; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-x { justify-content: flex-end; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-x > .is-slim { display: none; }
+}
+@container hm (max-width: 339.98px) {
   .flows-body[data-lux="1"] #hmTideState .hx-stat { font-size: 0; }
   .flows-body[data-lux="1"] .hx-fig { font-size: 28px; }
   .flows-body[data-lux="1"] .hx-f { gap: 10px; }

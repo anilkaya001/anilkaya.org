@@ -731,7 +731,7 @@ function neuronBento(summary, year) {
     </section>`;
 }
 
-function homeBento({ username, summary, net, now = Date.now() }) {
+function homeBento({ username, summary, net, now }) {
   const word = homeWord(now);
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", ["/assets/css/flows-nn.css"], "home")}
 ${shell(word, "overview", username, `
@@ -756,8 +756,8 @@ ${UI_SCRIPT}
 </html>`;
 }
 
-export function overviewPage({ username = "", summary = null, net = false, design = false } = {}) {
-  if (design === true) return homeBento({ username, summary, net });
+export function overviewPage({ username = "", summary = null, net = false, design = false, now = Date.now() } = {}) {
+  if (design === true) return homeBento({ username, summary, net, now });
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
 ${shell("Session", "overview", username, `
   <div class="hm" id="hm">

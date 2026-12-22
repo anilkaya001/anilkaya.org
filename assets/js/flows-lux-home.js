@@ -35,7 +35,7 @@
   }
 
   const WIRES = Object.freeze(["prnewswire", "businesswire", "globenewswire", "accesswire", "accessnewswire", "newsfile", "newsfilecorp", "einpresswire", "prweb", "cision"]);
-  const NOTICE = /\b(class action|shareholder alert|investor alert|lead plaintiff|securities fraud|securities litigation|investigation notice|law firm|law offices?|llp|deadline alert)\b/i;
+  const NOTICE = /\b(class action|shareholder alert|investor alert|lead plaintiff|securities fraud|securities litigation|investigation notice|law firm|law offices?|llp|on behalf of (investors|shareholders)|(reminds|encourages|urges|notifies|alerts) (investors|shareholders))\b/i;
   const sourceKey = (v) => (typeof v === "string" ? v.toLowerCase().replace(/[^a-z0-9]+/g, "") : "");
   function newsTier(row, names) {
     const about = row.major === true || (Array.isArray(row.tickers) && row.tickers.some((t) => names.has(t)));
@@ -69,6 +69,13 @@
   const phone = () => $("hmStage").dataset.fit === "s";
   const inSheet = (id) => Boolean($(id) && $(id).hasAttribute("data-sheet"));
   const mark = (t, size) => { const A = window.FlowsUI.asset; return A && A.mark ? A.mark(t, { size }) : null; };
+  function called(a, t) {
+    const A = window.FlowsUI.asset;
+    if (!a || !A || (a.hxT === t && a.title)) return;
+    const say = () => attr(a, "title", T.plainName(A.name(t)) || null);
+    a.hxT = t;
+    if (A.name(t)) say(); else { attr(a, "title", null); A.load().then(() => { if (a.hxT === t) say(); }).catch(() => {}); }
+  }
   const list = (x) => (Array.isArray(x) ? x : []);
   const nums = (x) => list(x).filter(known);
   const dated = (d) => F.day(d) + (d.slice(0, 4) === UI.freshness.market().today.slice(0, 4) ? "" : ", " + d.slice(0, 4));
@@ -407,6 +414,15 @@
     x.replaceChildren(h("span", { class: "is-wide" }, main && wide ? wide : ""), h("span", { class: "is-main" }, main || wide || ""), h("span", { class: "is-slim" }, slim || main || wide || ""), h("span", { class: "hx-day" }, on ? on.textContent.trim() : ""));
   };
 
+  function halves(el, W, H, sold, bought) {
+    const svg = svgIn(el, W, H, sold + " names net sold, " + bought + " net bought"), all = sold + bought;
+    if (!all) return;
+    const x = Math.round(W * sold / all), y = Math.round(H * 0.45);
+    s("rect", { x: 0, y, width: Math.max(0, x - 1), height: H - y, fill: hue("down"), "fill-opacity": 0.42 }, svg);
+    s("rect", { x: x + 1, y, width: Math.max(0, W - x - 1), height: H - y, fill: hue("up"), "fill-opacity": 0.42 }, svg);
+    beam(svg, `M${x} 0V${H}`, { tone: "white", w: 1.6, k: 0.6, cap: "butt" });
+  }
+
   function kpis(o) {
     if (!$("hmKpiBias")) return;
     for (const id of ["hmKpiBias", "hmKpiBreadth", "hmKpiPc"]) {
@@ -418,9 +434,10 @@
       const m = median(tilts);
       rule(bias.d, { lo: -0.5, hi: 0.5, v: o.bias, tone: toneOf(o.bias), k: 0.9, tall, rug: tilts.length ? tilts : null, rugTall, refs: tilts.length ? [] : [{ v: 0, tall: 8 }], label: "Flow bias " + pct(o.bias, 1) + " among the tilt of " + tilts.length + " names" });
       words(bias.x, tilts.length ? F.int(tilts.length) + " names" : "", m === null ? "" : "median " + pct(m, 0));
+      if (Math.abs(o.bias) >= 0.0995) $("hmKpiBias").querySelector(".hm-kpi-v").replaceChildren(h("span", { class: "hm-v-full" }, pct(o.bias, 1)), h("span", { class: "hm-v-short", "aria-hidden": "true" }, pct(o.bias, 0)));
     }
     if (o.bull !== null && o.bear !== null) {
-      if (tilts.length) spectrum(br.d, tilts, { label: "Every screened name by net over gross premium, most sold first" });
+      if (tilts.length) spectrum(br.d, tilts, { label: "Every screened name by net over gross premium, most sold first" }); else stage(br.d, (el, W, H) => halves(el, W, H, o.bear, o.bull));
       words(br.x, o.flat ? F.int(o.flat) + " level" : "", o.bull + o.bear > 0 ? F.pct(o.bull / (o.bull + o.bear), 0) + " bought" : "", o.bull + "/" + o.bear);
     }
     if (o.pc && isNum(o.pc.now) !== null) {
@@ -432,14 +449,14 @@
   }
 
   const colsFor = (W, coarse, spec) => (coarse ? spec.touch : W >= 640 ? spec.wide : W >= 510 && spec.mid ? spec.mid : spec.fine);
-  const quiet = (n, live) => attr(n, "data-old", live ? null : "1");
-  const priced = (get, o) => { const c = cell.price(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r.live); }; return c; };
-  const dayed = (get, o) => { const c = cell.day(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r.live); }; return c; };
-  const monied = (get, o) => { const c = cell.money(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r.live); }; return c; };
-  const both = (n, r) => { if (!n.firstChild) n.append(h("span"), h("small")); put(n.firstChild, r.px === null ? null : F.px(r.px)); put(n.lastChild, r.chg === null ? null : pct(r.chg), toneOf(r.chg)); quiet(n, r.live); };
+  const quiet = (n, r) => attr(n, "data-old", r.old ? "1" : null);
+  const priced = (get, o) => { const c = cell.price(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r); }; return c; };
+  const dayed = (get, o) => { const c = cell.day(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r); }; return c; };
+  const monied = (get, o) => { const c = cell.money(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r); }; return c; };
+  const both = (n, r) => { if (!n.firstChild) n.append(h("span"), h("small")); put(n.firstChild, r.px === null ? null : F.px(r.px)); put(n.lastChild, r.chg === null ? null : pct(r.chg), toneOf(r.chg)); quiet(n, r); };
   const stacked = { k: "pc", t: "Last", min: 72, w: "72px", f: both };
   const inDay = (r) => ({ v: r.chg, im: r.day1 });
-  const named = (o) => ({ ...cell.name(o), t: "" });
+  const named = (o) => { const c = cell.name(o), f = c.f; return { ...c, t: "", own: o, f: (n, r, x) => { f(n, r, x); if (!r.band) called(n.querySelector(".lx-go"), r.t); } }; };
   const ranks = (o = {}) => ({ k: "i", t: "", min: 12, w: "12px", f: (n, r, c) => put(n, String(r.r || c.i + 1)), ...o });
 
   const SIDE = {
@@ -453,7 +470,14 @@
     wide: [named({ size: 20, min: 150, fr: 1.4 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 96, w: "minmax(96px, 1.2fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 88, w: "88px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV 30d", min: 48, w: "48px", p: 4, by: (r) => r.iv }), cell.text((r) => (r.rank === null ? null : F.pct(r.rank, 0)), { k: "ir", t: "IV rank", min: 46, w: "46px", p: 5, by: (r) => r.rank })],
     touch: [named({ size: 26, min: 104, fr: 1.3 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 72, w: "minmax(72px, 0.8fr)", p: 3 }), stacked, monied((r) => r.net, { t: "Net prem", min: 60, w: "60px" })],
   };
-  const tables = {}, made = {};
+  const tables = {}, made = {}, LONG = {}, pen = document.createElement("canvas").getContext("2d");
+  const widest = (rows) => { pen.font = "500 13px " + getComputedStyle(document.body).fontFamily; return Math.ceil(Math.max(20, ...rows.map((r) => (r.band ? 0 : pen.measureText(r.t).width)))); };
+  const widen = (cols, px) => cols.map((c) => { const need = c.own ? (c.own.mark === false ? 0 : c.own.size + 8) + px : 0; return need > c.min ? { ...c, min: need, w: `minmax(${need}px, ${c.own.fr || 1}fr)` } : c; });
+  function fill(id, o, rows) {
+    const t = tableIn(id, o);
+    LONG[id] = widest(rows);
+    t.set(rows);
+  }
   const plain = (r) => r.t + ", last " + F.px(r.px) + ", " + pct(r.chg) + " on the day, net premium " + usd(r.net);
   function tableIn(id, o) {
     if (tables[id]) return tables[id];
@@ -464,8 +488,9 @@
       const lo = parseFloat(getComputedStyle(host).getPropertyValue("--hx-row")) || 24, H = host.clientHeight - t.root.firstChild.offsetHeight, n = Math.max(1, Math.floor((H + 1) / lo));
       t.root.style.setProperty("--lx-row", f1(o.scroll ? lo : clamp(H / n, lo, lo + (lo >= 40 ? 14 : 3))) + "px");
     };
-    const own = o.fit, head = $(id).querySelector(".ui-mod-h");
+    const own = o.fit, cols = o.cols, head = $(id).querySelector(".ui-mod-h");
     let held = "";
+    o.cols = (W, coarse) => widen(cols(W, coarse), LONG[id] || 0);
     o.fit = (n, all) => {
       if (own) own(n, all);
       const th = t.root.firstChild.firstChild, key = t.root.clientWidth + "|" + th.childNodes.length + "|" + o.scroll;
@@ -487,15 +512,15 @@
       if (!host || !asked(side === "long" ? "lng" : "sht")) continue;
       define(id, () => { const q = side === "long" ? K.R.lng : K.R.sht; return { title: word, lead: "Names past the dead band on the " + word.toLowerCase() + " board, in the board's rank order.",
         facts: [["Cleared", String(K.poolCount(q) ?? DASH)], ["Scored", isNum(q && q.scored) === null ? null : String(q.scored)], ["Session", q && q.sessionDate ? F.day(q.sessionDate) : DASH], ["Line", "Daily close, 42 sessions"]],
-        notes: ["Last, Day and Net premium are read live where the name is on the live roster; a dimmed figure is the board's own session.", "Scores rank attention from \u2212100 to +100. They are not a forecast."] }; });
+        notes: ["Last, Day and Net premium are read live where the name is on the live roster; a grey figure is the board's own session.", "Scores rank attention from \u2212100 to +100. They are not a forecast."] }; });
       if (why) { delete tables[id]; meta(id); none(host, why, "The " + word.toLowerCase() + " board"); continue; }
       const ranked = K.ranked(p.rows).filter((r) => r && r.t);
       if (!ranked.length) { delete tables[id]; meta(id, "0"); none(host, "empty", "The " + word.toLowerCase() + " board"); continue; }
-      const rows = ranked.slice(0, 24).map((r) => {
+      const past = Boolean(K.stampFor(p.sessionDate)), rows = ranked.slice(0, 24).map((r) => {
         const v = K.focusRows([String(r.t)])[0], live = Boolean(v && v.src === "live"), path = nums(unpack(r.spark));
-        return { t: String(r.t), r: isNum(r.r), s: isNum(r.s), spark: r.spark, end: path.length > 1 ? toneOf(path[path.length - 1] - path[0]) : "white", live, px: live && v.px !== null ? v.px : isNum(r.px), chg: live && v.chg !== null ? v.chg : isNum(r.chg), net: live && v.net !== null ? v.net : isNum(r.netPrem), day1: day1(v), ivr: isNum(r.ivr) };
+        return { t: String(r.t), r: isNum(r.r), s: isNum(r.s), spark: r.spark, end: path.length > 1 ? toneOf(path[path.length - 1] - path[0]) : "white", old: past && !live, px: live && v.px !== null ? v.px : isNum(r.px), chg: live && v.chg !== null ? v.chg : isNum(r.chg), net: live && v.net !== null ? v.net : isNum(r.netPrem), day1: day1(v), ivr: isNum(r.ivr) };
       });
-      tableIn(id, { label: word + " candidates, ranked", cols: (W, coarse) => colsFor(W, coarse, SIDE), key: (r) => r.t, href: (r) => nameHref(r.t), said: (r) => plain(r) + ", score " + fmtSigned(r.s) }).set(rows);
+      fill(id, { label: word + " candidates, ranked", cols: (W, coarse) => colsFor(W, coarse, SIDE), key: (r) => r.t, href: (r) => nameHref(r.t), said: (r) => plain(r) + ", score " + fmtSigned(r.s) }, rows);
       meta(id, String(K.poolCount(p) ?? ranked.length), day(p.sessionDate));
     }
   }
@@ -512,11 +537,11 @@
     const rows = have.flatMap(([label, tickers]) => {
       const own = K.focusRows(tickers).filter((v) => v.src && !seen.has(v.t)).map((v) => { seen.add(v.t); return v; });
       if (!LD.src || seen.size === own.length) LD.src = own[0] || null;
-      return (open && own.length ? [{ band: label, t: "band:" + label }] : []).concat(own.map((v) => ({ t: v.t, live: v.src === "live", px: v.px, chg: v.chg, net: v.net, iv: v.iv30, rank: at >= 0 && rank[v.t] ? (isNum(rank[v.t][at]) === null ? null : rank[v.t][at] / 100) : null, path: v.spark, ref: v.intraday ? v.prev : null, day1: day1(v) })));
+      return (open && own.length ? [{ band: label, t: "band:" + label }] : []).concat(own.map((v) => ({ t: v.t, old: v.src !== "live" && Boolean(K.stampFor(v.day)), px: v.px, chg: v.chg, net: v.net, iv: v.iv30, rank: at >= 0 && rank[v.t] ? (isNum(rank[v.t][at]) === null ? null : rank[v.t][at] / 100) : null, path: v.spark, ref: v.intraday ? v.prev : null, day1: day1(v) })));
     });
     sheets("hmLeaders", () => { delete tables.hmLeaders; leaders(); });
     if (slim) { delete tables.hmLeaders; leadBand(host, rows.slice(0, 7)); meta("hmLeaders", have[0][0], LD.src ? day(LD.src.day) : null, late(LD.src && LD.src.s)); return; }
-    tableIn("hmLeaders", { label: "Leaders", scroll: open, cols: (W, coarse) => colsFor(W, coarse, LEAD), key: (r) => r.t, href: (r) => (r.band ? null : nameHref(r.t)), said: plain, fit: (n, all) => meta("hmLeaders", open ? null : n < all ? n + " of " + all : String(all), LD.src ? day(LD.src.day) : null, late(LD.src && LD.src.s)) }).set(rows);
+    fill("hmLeaders", { label: "Leaders", scroll: open, cols: (W, coarse) => colsFor(W, coarse, LEAD), key: (r) => r.t, href: (r) => (r.band ? null : nameHref(r.t)), said: plain, fit: (n, all) => meta("hmLeaders", open ? null : n < all ? n + " of " + all : String(all), LD.src ? day(LD.src.day) : null, late(LD.src && LD.src.s)) }, rows);
   }
 
   function leadBand(host, rows) {
@@ -763,9 +788,9 @@
     });
     const past = cell.report((r) => ({ im: r.im, past: r.mv }), () => top, { t: "", min: 14, w: "minmax(14px, 1fr)", p: 1 }), said = cell.text((r) => "\u00b1" + F.pct(r.im, 1), { k: "v", t: slim ? "" : "Implied", said: "The move options imply either way", min: 42, w: "42px" });
     const date = { k: "d", t: "", l: true, min: 38, w: "38px", f: (n, r) => { put(n, r.first ? when(r.d) : "\u2060"); attr(n, "data-near", r.near ? "1" : null); } };
-    tableIn("hmEvents", { label: "Next reports with the move options imply", key: (r) => r.t + r.d, href: (r) => (r.band ? null : nameHref(r.t)), said: (r) => r.t + " reports " + F.day(r.d) + ", options imply " + F.pct(r.im, 1) + " either way" + (r.mv === null ? "" : ", past median " + F.pct(r.mv, 1)),
+    fill("hmEvents", { label: "Next reports with the move options imply", key: (r) => r.t + r.d, href: (r) => (r.band ? null : nameHref(r.t)), said: (r) => r.t + " reports " + F.day(r.d) + ", options imply " + F.pct(r.im, 1) + " either way" + (r.mv === null ? "" : ", past median " + F.pct(r.mv, 1)),
       fit: () => { if ((host.clientWidth < 158) !== EV.slim) requestAnimationFrame(() => reporting(EV.today)); },
-      cols: (W, coarse) => (W < 130 ? [named({ size: coarse ? 22 : 16, firm: false, min: 60 }), said] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said] : [date, coarse ? named({ size: 26, min: 108 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72, fr: 0.6 } : { mark: false, firm: false, min: 36, fr: 0.4 }), past, said]) }).set(held);
+      cols: (W, coarse) => (W < 130 ? [named({ size: coarse ? 22 : 16, firm: false, min: 60 }), said] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said] : [date, coarse ? named({ size: 26, min: 108 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72, fr: 0.6 } : { mark: false, firm: false, min: 36, fr: 0.4 }), past, said]) }, held);
     meta("hmEvents", day(ev.sessionDate));
   }
 
@@ -856,10 +881,12 @@
       for (const p of parts) p.hidden = false;
       box.removeAttribute("data-cut");
       if (!open) {
-        const floor = box.getBoundingClientRect().bottom - 4, room = () => { const last = parts.filter((p) => !p.hidden).pop() || box.querySelector(".hm-verdict-line"); return last.getBoundingClientRect().bottom <= floor; };
+        const pane = box.querySelector(".hm-verdict-h"), line = parseFloat(getComputedStyle(wrap).lineHeight), top = wrap.getBoundingClientRect().top;
+        const lines = Math.max(1, Math.floor((pane.getBoundingClientRect().bottom - parseFloat(getComputedStyle(pane).paddingBottom) - top + 0.5) / line));
+        const room = () => { const last = parts.filter((p) => !p.hidden).pop() || box.querySelector(".hm-verdict-line"); return last.getBoundingClientRect().bottom <= top + lines * line + 1; };
         for (let i = parts.length - 1; i >= 0 && !room(); i--) parts[i].hidden = true;
         if (!room()) {
-          wrap.style.setProperty("--hx-lines", String(Math.max(1, Math.floor((floor - wrap.getBoundingClientRect().top) / parseFloat(getComputedStyle(wrap).lineHeight)))));
+          wrap.style.setProperty("--hx-lines", String(lines));
           box.setAttribute("data-cut", "");
         }
       }
@@ -883,6 +910,7 @@
       new ResizeObserver(strip).observe(host);
       for (const e of ["pointerdown", "wheel", "keydown"]) host.addEventListener(e, () => { host.hxOwn = true; }, { passive: true });
     }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const [id, t] of Object.entries(tables)) if (id in LONG) { LONG[id] = widest(t.rows); t.ask(); } });
     let was = roomy();
     const again = () => { names(); if (TD.t) tide(TD.t); };
     addEventListener("resize", () => { if (roomy() !== was) { was = roomy(); again(); } });
