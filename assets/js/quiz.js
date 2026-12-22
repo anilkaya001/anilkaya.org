@@ -69,6 +69,15 @@
   const packed = (m, share) => [m.p[0], m.p[1], m.p[2], m.p[3], m.hw, m.k * share, m.e * share, TONE[m.tone]];
   const ease = (x) => { const t = clamp(x, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };
 
+  let wanted = null;
+  function ready() {
+    if (window.Lab && window.Lab.sky && window.SKILL_CATALOG && window.TOPIC_META) return Promise.resolve();
+    if (wanted) return wanted;
+    const version = document.documentElement.dataset.assetVersion, tail = version ? "?v=" + version : "", need = [["course-catalog", window.TOPIC_META], ["skill-catalog", window.SKILL_CATALOG], ["lab-sky", window.Lab && window.Lab.sky]].filter((n) => !n[1]);
+    wanted = need.reduce((before, [name]) => before.then(() => new Promise((done, fail) => { const n = document.createElement("script"); n.src = "/assets/js/" + name + ".js" + tail; n.onload = done; n.onerror = () => { n.remove(); wanted = null; fail(new Error(name)); }; document.head.append(n); })), Promise.resolve());
+    return wanted;
+  }
+
   function stage(film) {
     let cv = el("canvas", "q-cv");
     const tagHost = el("div", "q-tags"), you = el("i", "q-you");
@@ -204,6 +213,7 @@
 
     function lay() {
       if (!film.isConnected) return;
+      if (!S.spec) { draw({ cut: true }); if (S.sky && S.sky.host.isConnected && S.spot) { const p = S.sky.made.at(S.sky.id), f = film.getBoundingClientRect(), r = S.sky.host.getBoundingClientRect(); if (p) put(r.left - f.left + p[0], r.top - f.top + p[1]); } return; }
       const seat = S.seat;
       draw({ cut: true });
       if (seat && seat.isConnected) put(...centre(seat));
@@ -215,8 +225,27 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden && S.lamp && !S.raf) S.raf = requestAnimationFrame(tick); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.spec) lay(); });
 
+    async function sky(host, o) {
+      S.spec = null; S.extra = null; S.where = null; S.seat = null;
+      tags([]);
+      beat([], false);
+      try { await ready(); } catch { hide(); return null; }
+      if (!host.isConnected || !window.Lab || !window.Lab.sky) return null;
+      const inside = (W, H) => ({ x: W * 0.05, y: H * 0.05, w: W * 0.9, h: H * 0.86 });
+      const made = window.Lab.sky(host, { kind: (W, H) => (W > H * 1.15 ? "wide" : "tall"), box: inside, free: inside }), first = o.first || (o.stars && o.stars[0]) || null;
+      made.update({ progress: o.progress || {}, mastery: o.before || o.after || {}, today: o.today || "", next: first });
+      const still = REDUCED.matches;
+      const land = (id, ms) => { const p = id && made.at(id); if (!p) { hide(); return Promise.resolve(); } const f = film.getBoundingClientRect(), r = host.getBoundingClientRect(); return fly(r.left - f.left + p[0], r.top - f.top + p[1], { ms: ms || 1000, bow: 0.2, cut: still }); };
+      if (o.route) made.path(o.route, still);
+      if (o.stars && o.stars.length) { made.find(o.stars); for (const id of o.stars) { if (!host.isConnected) return made; await land(id, 520); } }
+      if (o.after && o.before && host.isConnected) { made.update({ progress: o.progress || {}, mastery: o.after, today: o.today || "", next: first }); if (made.arrive) made.arrive({ lessons: [], stars: o.stars || [] }); }
+      if (o.route) await land(first, 1200);
+      S.sky = { made, host, id: o.route ? first : o.stars && o.stars[o.stars.length - 1] };
+      return made;
+    }
+
     const api = Object.freeze({
-      show, sit, verdict, lay, hide, fly, centre, tags,
+      sky, show, sit, verdict, lay, hide, fly, centre, tags,
       clear() { S.spec = null; S.extra = null; tags([]); beat([], false); hide(); },
       state: () => ({ marks: S.marks.length, moving: S.raf !== 0, spot: S.spot, plate: S.plate, box: S.box, live: !!(S.lamp && S.lamp.live) }),
     });
@@ -273,14 +302,16 @@
 
   const MATH = /(?:[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2\u00b9\u207b()[\]|\u2032'⁄√Σ·.\d]+(?:\s*[=∝≠≈><≤≥]\s*))[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2\u00b9\u207b()[\]|\u2032'⁄√Σ·.\d]+(?:\s*[+\-−·*/]\s*[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2()[\]|\u2032'⁄√Σ·.\d]+)*/gu;
   function figure(prompt) {
-    const seen = [...String(prompt).matchAll(MATH)].map((m) => m[0].replace(/[.,;]+$/, "").trim()).filter((m) => m.length <= 26 && !/[a-z]{4,}/i.test(m) && (m.match(/[([]/g) || []).length === (m.match(/[)\]]/g) || []).length);
+    const seen = [...String(prompt).matchAll(MATH)].map((m) => m[0].replace(/[.,;]+$/, "").trim().replace(/^\((.*)\)$/, "$1").replace(/\s*([=∝≠≈><≤≥])\s*/g, " $1 ")).filter((m) => m.length <= 34 && !/[a-z]{4,}|^P\(/i.test(m) && (m.match(/[([]/g) || []).length === (m.match(/[)\]]/g) || []).length);
     return seen.sort((a, b) => b.length - a.length)[0] || "";
   }
+
+  function size(node, text) { const n = [...String(text)].filter((c) => !/[\u0300-\u036f]/.test(c)).length; node.dataset.size = n > 21 ? "s" : n > 14 ? "m" : "l"; return node; }
 
   function first(text) {
     const s = String(text).trim(), cut = s.search(/(?<=[a-z0-9)\]’'%²⁾₁ᵢ][.!?])\s+(?=[A-ZΑ-Ω“"'β(])/u);
     return cut < 0 ? [s, ""] : [s.slice(0, cut), s.slice(cut).trim()];
   }
 
-  me.frame = Object.freeze({ stage, bars, typeset, figure, hands, pick, walk, first, art: ART, reach: REACH, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
+  me.frame = Object.freeze({ stage, bars, typeset, figure, size, hands, pick, walk, first, art: ART, reach: REACH, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
 })();

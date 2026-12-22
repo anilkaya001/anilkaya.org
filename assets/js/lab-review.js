@@ -400,7 +400,7 @@
     const sessionKey = state.sessionKey, rows = item.type === "quiz" || item.type === "truefalse" || item.type === "multi";
     const written = rows ? null : makeWritten(item, sessionKey), figure = quiz ? quiz.figure(item.prompt) : "";
     words.append(title);
-    if (figure) { const big = said(el("p", "q-fig"), figure); big.setAttribute("aria-hidden", "true"); words.prepend(big); }
+    if (figure) { const big = quiz.size(said(el("p", "q-fig"), figure), figure); big.setAttribute("aria-hidden", "true"); words.prepend(big); }
     const prompt = promptLine(item, item.type === "fillblank" ? written.input : null);
     prompt.classList.toggle("is-lone", !figure && item.prompt.length < 150);
     words.append(prompt);

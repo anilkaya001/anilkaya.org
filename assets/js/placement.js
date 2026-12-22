@@ -568,7 +568,7 @@
 
   function wordsFor(question, blank) {
     const words = el("div", "q-say"), spec = quiz && quiz.art.OWN[question.id];
-    if (spec && spec.figure) { const figure = said(el("p", "q-fig"), spec.figure); figure.setAttribute("aria-hidden", "true"); words.append(figure); }
+    if (spec && spec.figure) { const figure = quiz.size(said(el("p", "q-fig"), spec.figure), spec.figure); figure.setAttribute("aria-hidden", "true"); words.append(figure); }
     const prompt = promptLine(question, blank);
     prompt.classList.toggle("is-lone", !words.firstChild);
     words.append(prompt);
@@ -873,7 +873,11 @@
     answers.append(el("p", "note placement-results__no-points", "The result awards no points, completes no lesson and leaves the review queue as it is."));
     live.replaceChildren(wrap, answers);
     mode(false);
-    if (film) film.show((box) => quiz.art.sky(box, { route: courseRoute(outcome.band, outcome.recommendedTopic), shares: Object.fromEntries(TOPIC_ORDER.map((topic) => [topic, outcome.topicStats[topic].total ? outcome.topicStats[topic].correct / outcome.topicStats[topic].total : 0])) }));
+    if (film) {
+      const route = courseRoute(outcome.band, outcome.recommendedTopic), lit = {};
+      TOPIC_ORDER.forEach((topic) => { const stats = outcome.topicStats[topic]; if (stats.total && stats.correct) (quiz.skills[topic] || []).slice(0, Math.round(7 * stats.correct / stats.total)).forEach((id) => { lit[id] = { level: 5, dueDay: null }; }); });
+      film.sky(picture, { after: lit, route, first: (quiz.skills[route[0]] || [])[0] });
+    }
     focusHeading(heading);
   }
 
