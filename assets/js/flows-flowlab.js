@@ -251,16 +251,16 @@
 
   const contractCols = (W, coarse) => [
     W >= 720 ? cell.rank() : null,
-    { ...cell.name({ min: 58, fr: 0.5, firm: W >= 1080 }), min: W < 460 ? 58 : 80, w: W >= 1080 ? "minmax(120px, 0.7fr)" : W < 460 ? "minmax(58px, 0.4fr)" : "minmax(80px, 0.4fr)" },
-    { k: "c", t: "Contract", l: true, min: 92, w: "minmax(92px, 0.6fr)", by: (r) => r.e + String(r.k).padStart(9, "0"), first: "asc", f: (n, r) => { put(n, shortOf(r)); n.title = labelOf(r); } },
-    { k: "prem", t: "Premium", min: 60, by: (r) => num(r.premC), f: (n, r) => put(n, money(r.premC)) },
-    { k: "voi", t: W < 460 ? "Over open" : "Volume over open", said: "Volume over open interest; the tick is one", min: W < 460 ? 58 : 116, w: W < 460 ? "58px" : "minmax(116px, 0.9fr)", by: (r) => num(r.ratios.voi), f: ratioCell },
+    { ...cell.name({ min: 58, fr: 0.5, firm: W >= 1080, mark: W >= 322 }), min: W < 322 ? 52 : W < 460 ? 76 : 80, w: W >= 1080 ? "minmax(120px, 0.7fr)" : W < 322 ? "minmax(52px, 0.4fr)" : W < 460 ? "minmax(76px, 0.4fr)" : "minmax(80px, 0.4fr)" },
+    { k: "c", t: "Contract", l: true, min: 92, lo: 84, w: "minmax(92px, 0.6fr)", by: (r) => r.e + String(r.k).padStart(9, "0"), first: "asc", f: (n, r) => { put(n, shortOf(r)); n.title = labelOf(r); } },
+    { k: "prem", t: "Premium", min: 60, lo: 50, by: (r) => num(r.premC), f: (n, r) => put(n, money(r.premC)) },
+    { k: "voi", t: W < 460 ? "Over open" : "Volume over open", said: "Volume over open interest; the tick is one", min: W < 460 ? 58 : 116, lo: W < 460 ? 50 : 0, w: W < 460 ? "58px" : "minmax(116px, 0.9fr)", p: W < 300 ? 1 : 0, by: (r) => num(r.ratios.voi), f: ratioCell },
     { k: "ask", t: LAB.askShare, said: "Share of volume bought on the ask, as a range", min: 128, w: "minmax(128px, 0.9fr)", p: 1, by: (r) => num(r.ratios.askLo), f: askCell },
     { k: "vol", t: LAB.volume, min: 54, p: 3, by: (r) => num(r.vol), f: (n, r) => put(n, num(r.vol) === null ? null : F.num(r.vol)) },
     { k: "oi", t: LAB.openInterest, min: 72, p: 4, by: (r) => num(r.oi), f: (n, r) => put(n, num(r.oi) === null ? null : F.num(r.oi)) },
     { k: "name", t: "Of its name", said: "Share of its name's option volume", min: 64, p: 2, by: (r) => num(r.ratios.nameShare), f: (n, r) => put(n, num(r.ratios.nameShare) === null ? null : F.pct(r.ratios.nameShare, 1)) },
     { k: "sweep", t: "Sweeps", min: 46, p: 5, by: (r) => num(r.ratios.sweepShare), f: (n, r) => put(n, num(r.ratios.sweepShare) === null ? null : pct0(r.ratios.sweepShare)) },
-    { k: "kind", t: "Also", l: true, said: "Kinds of trade in its volume", min: 104, p: 6, f: (n, r) => put(n, kindsOf(r) || null) },
+    { k: "kind", t: "Also", l: true, said: "Kinds of trade in its volume", min: 148, p: 6, f: (n, r) => put(n, kindsOf(r) || null) },
     { k: "fill", t: LAB.lastFill, min: 50, p: 7, by: (r) => num(r.lastFill), f: (n, r) => put(n, num(r.lastFill) === null ? null : F.time(r.lastFill, false)) },
   ];
 
@@ -722,7 +722,7 @@
   }
 
   const litCols = (one) => (W) => [
-    { k: "at", t: "Time", l: true, min: 42, by: (r) => r.at, f: (n, r) => put(n, F.time(r.at, false)) }, one ? null : cell.name({ min: 58, firm: W >= 640 }),
+    { k: "at", t: "Time", l: true, min: 42, by: (r) => r.at, f: (n, r) => put(n, F.time(r.at, false)) }, one ? null : cell.name({ min: W < 350 ? 50 : 76, firm: W >= 640, mark: W >= 350 }),
     { k: "prem", t: LAB.premium, min: 62, by: (r) => r.premC, f: (n, r) => put(n, money(r.premC)) }, { k: "px", t: "Price", min: 62, p: 1, by: (r) => r.px, f: (n, r) => put(n, F.px(r.px / 100, 2)) },
     { k: "size", t: "Shares", min: 54, p: 1, by: (r) => r.size, f: (n, r) => put(n, F.num(r.size)) }, { k: "venue", t: "Venue", min: 56, p: 2, w: one ? "minmax(56px, 1fr)" : "minmax(56px, 0.5fr)", f: (n, r) => put(n, (r.venue || DASH) + (r.canceled ? ", " + (COPY.drill ? COPY.drill.cancelled.toLowerCase() : "canceled") : "")) },
   ];

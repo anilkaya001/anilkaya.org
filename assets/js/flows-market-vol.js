@@ -326,10 +326,10 @@
     const turned = kit.list(corr, {
       label: "Pairs whose correlation moved most", key: (r) => r.k, fill: [23, 28],
       cols: () => [
-        { k: "t", t: "Furthest from their year", l: true, lead: true, min: 120, w: "minmax(120px, 1fr)", f(n, r) { if (n.mkL === r.k) return; n.mkL = r.k; n.replaceChildren(h("b", { class: "lx-tk" }, r.a), h("small", { class: "lx-tf" }, "with " + r.b)); } },
-        T.cell.text((r) => F.px(r.now, 2).replace("-", "\u2212"), { k: "q", t: "3 months", min: 54, by: (r) => r.now }),
-        T.cell.text((r) => F.px(r.year, 2).replace("-", "\u2212"), { k: "y", t: "1 year", min: 46, by: (r) => r.year }),
-        T.cell.text((r) => F.signed(r.now - r.year, 2), { k: "c", t: "Change", min: 50, by: (r) => r.now - r.year }),
+        { k: "t", t: "Furthest from their year", l: true, lead: true, min: 120, lo: 98, w: "minmax(120px, 1fr)", f(n, r) { if (n.mkL === r.k) return; n.mkL = r.k; n.replaceChildren(h("b", { class: "lx-tk" }, r.a), h("small", { class: "lx-tf" }, "with " + r.b)); } },
+        T.cell.text((r) => F.px(r.now, 2).replace("-", "\u2212"), { k: "q", t: "3 months", min: 54, lo: 50, by: (r) => r.now }),
+        T.cell.text((r) => F.px(r.year, 2).replace("-", "\u2212"), { k: "y", t: "1 year", min: 46, lo: 40, by: (r) => r.year }),
+        T.cell.text((r) => F.signed(r.now - r.year, 2), { k: "c", t: "Change", min: 50, lo: 46, by: (r) => r.now - r.year }),
       ],
     }, { title: "Pairs furthest from their year", word: "more pairs", few: 5 });
     kit.seg("Corr", "Window", ["3 months", "1 year"], (i) => { months = i; pairs(); });

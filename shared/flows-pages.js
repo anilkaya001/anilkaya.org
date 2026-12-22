@@ -869,7 +869,7 @@ export function deskPage({ username = "" } = {}) {
       </form>
       <div class="dk-chipw"><div class="dk-chips" id="deskList" role="group" aria-label="Watchlist"></div></div>
       <div class="dk-acts">
-        <label class="dk-all" title="Show every symbol in the list"><input type="checkbox" id="deskAll"><span>All</span></label>
+        <label class="dk-all" title="Show every symbol in the list"><input type="checkbox" id="deskAll" aria-label="All symbols"><span>All</span></label>
         <button type="button" class="ui-more" id="deskRefresh">Refresh</button>
         <button type="button" class="ui-more" id="deskClear">Remove all</button>
       </div>

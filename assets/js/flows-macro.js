@@ -61,7 +61,7 @@
     const up = g === "fx" ? (b && b.n ? "dollar up on " + b.up + " of " + b.n + (brief ? "" : ", lira not counted") : "too few pairs to count the dollar") : got.length ? got.filter((r) => r.day > 0).length + " of " + got.length + " up" : "not read tonight";
     const live = rows.find((r) => r.at), days = [...new Set(rows.filter((r) => r.d).map((r) => r.d))].sort();
     const when = live ? "read " + F.time(live.at) : days.length ? F.day(days[0]) + (days.length > 1 ? " and " + F.day(days[days.length - 1]) : "") : "";
-    return (brief && g !== "fx" && got.length ? [when] : [up, when]).filter(Boolean).join(MID);
+    return (brief && got.length ? [g === "fx" ? up : when] : [up, when]).filter(Boolean).join(MID);
   }
 
   const grouped = (rows, brief) => GROUPS.flatMap(([g, title]) => { const own = rows.filter((r) => r.g === g); return own.length ? [{ band: title, note: noteOf(g, own, brief), g }, ...own] : []; });
@@ -74,7 +74,7 @@
   }
   const pctCol = (k, t, get, dp, min, o = {}) => ({ k, t, min, ...o, by: (r) => num(get(r)), f: (n, r) => { const v = get(r); put(n, known(v) ? F.pct(v, dp, true) : null, o.tone ? L.toneOf(v) : undefined); if (r.none) T.why(n, r.none); } });
   const COL = {
-    name: (min, fr) => ({ k: "t", t: "Name", l: true, lead: true, min, w: `minmax(${min}px, ${fr}fr)`, f: nameCell }),
+    name: (min, fr) => ({ k: "t", t: "Name", l: true, lead: true, min, lo: Math.min(min, 98), w: `minmax(${min}px, ${fr}fr)`, f: nameCell }),
     last: { k: "px", t: "Last", min: 72, f: (n, r) => { put(n, r.px); T.why(n, r.none || (r.at ? "Read " + F.time(r.at) : r.d ? "Close of " + F.day(r.d) : null)); } },
     day: pctCol("chg", "Day", (r) => r.day, 2, 56, { tone: true }),
     typical: (o) => cell.implied((r) => ({ v: r.day, im: r.typ, why: r.none || "No typical day yet" }), { k: "z", t: "Typical day", said: "Today's move inside one standard day of the last 21 sessions", unit: "typical day over 21 sessions", min: 76, w: "minmax(76px, 0.5fr)", ...o }),
@@ -83,7 +83,7 @@
     rug: (o) => cell.rug((r) => ({ values: r.sp, why: r.none }), { k: "rg", t: "Low to high, 63 closes", min: 96, w: "minmax(96px, 0.9fr)", ...o }),
     vol: (p) => ({ k: "v", t: "Vol", said: "Realised volatility of 21 sessions, a year", min: 44, p, f: (n, r) => put(n, known(r.rv) ? F.pct(r.rv, 1) : null) }),
     path: (o) => cell.spark((r) => ({ values: r.sp, tone: L.toneOf(r.day) }), { k: "sp", t: "63 sessions", min: 84, w: "minmax(84px, 0.9fr)", none: "Withheld", ...o }),
-    two: { k: "two", t: "Last", min: 78, w: "78px", f: B.stacked((r) => ({ a: r.px, b: known(r.day) ? F.pct(r.day, 2, true) : null, tone: L.toneOf(r.day) })) },
+    two: { k: "two", t: "Last", min: 78, lo: 72, w: "78px", f: B.stacked((r) => ({ a: r.px, b: known(r.day) ? F.pct(r.day, 2, true) : null, tone: L.toneOf(r.day) })) },
   };
   const said = (r) => r.name + (r.none ? ". " + r.none : ", " + r.px + ", " + (known(r.day) ? F.pct(r.day, 2, true) + " on the day" : "no day change") + (known(r.q1) ? ", " + F.pct(r.q1, 1, true) + " over 63 sessions" : ""));
 
@@ -101,12 +101,12 @@
           clearTimeout(hover);
           hover = setTimeout(() => { S.lead = r && !r.none ? r.k : null; if (S.lead) S.group = r.g; paintCompare(); }, r ? 60 : 160);
         },
-        cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [COL.name(112, 1), COL.path({ t: "63 sessions", min: 84, w: "84px" }), COL.two]
+        cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [COL.name(112, 1), COL.path({ t: "63 sessions", min: 84, lo: 56, w: "84px" }), COL.two]
           : w < 520 ? [COL.name(100, 1), COL.last, COL.day, COL.path({ p: 1, min: 64 })]
           : [COL.name(150, 1.1), COL.last, COL.day, COL.typical({ p: 1 }), COL.m1(5), COL.q1(4), COL.rug({ p: 3 }), COL.vol(6), COL.path({ p: 2 })]),
       }), () => grouped(S.rows));
     }
-    monitor.set(grouped(S.rows));
+    monitor.set(grouped(S.rows, host.clientWidth < 340));
     B.rest($("mcMonM"), S.rows.filter((r) => !r.none).length + " series");
   }
 
@@ -157,10 +157,11 @@
   }
   const curveSaid = (d) => "Treasury yields on " + d.day + ": " + d.rows.map((r) => r.k + " " + F.px(r.v, 2) + "%").join(", ") + (known(d.s.v) ? ". The 10-year less the 2-year is " + bp(d.s.v) + " basis points" : "") + ".";
 
+  const brief = (t) => t.replace(/ 20(\d{2})$/, " \u2019$1");
   function drawCurve(d, big) {
     return (el, W, H) => {
-      const svg = L.svgIn(el, W, H, curveSaid(d)), slim = W < 420, left = slim ? 74 : big ? 104 : 88, right = slim ? 46 : 62, line = big ? 20 : 17;
-      const far = W - left - right, put = new Map(B.spread(d.rows.map((r) => ({ t: r.t, y: left + Math.sqrt(r.t / 30) * far })), slim ? 34 : 38, left, left + far).map((q) => [q.t, q.y])), X = (t) => put.get(t) ?? left + Math.sqrt(t / 30) * far, strips = big ? [["m", "Since " + d.month + ", bp"], ["y", "Since " + d.year + ", bp"]].filter(([q]) => d.rows.some((r) => known(r[q]))) : [];
+      const svg = L.svgIn(el, W, H, curveSaid(d)), slim = W < 420, tiny = W < 330, left = tiny ? 62 : slim ? 74 : big ? 104 : 88, right = slim ? 46 : 62, line = big ? 20 : 17;
+      const far = W - left - right, put = new Map(B.spread(d.rows.map((r) => ({ t: r.t, y: left + Math.sqrt(r.t / 30) * far })), tiny ? 30 : slim ? 34 : 38, left, left + far).map((q) => [q.t, q.y])), X = (t) => put.get(t) ?? left + Math.sqrt(t / 30) * far, strips = big ? [["m", "Since " + d.month + ", bp"], ["y", "Since " + d.year + ", bp"]].filter(([q]) => d.rows.some((r) => known(r[q]))) : [];
       const tall = big ? clamp(H * 0.19, 74, 190) : 0, foot = big ? 24 + strips.length * tall : line * 4 + 4, base = H - foot;
       const all = d.rows.flatMap((r) => [r.v, r.m, r.y]).filter(known).concat(known(d.fund) ? [d.fund] : []), lo = Math.min(...all), hi = Math.max(...all);
       const Y = (v) => (big ? 26 : 12) + (hi - v) / ((hi - lo) || 1) * (base - (big ? 26 : 12) - 12), g = s("g", null, svg);
@@ -182,11 +183,11 @@
         const x2 = X(2), x10 = X(10), a = Y(d.two.v), b = Y(d.ten.v);
         s("path", { class: "lx-ref", d: `M${f1(x2)} ${f1(a)}H${f1(x10 + 6)}` }, g);
         s("path", { class: "lx-rule-r", d: `M${f1(x10 + 6)} ${f1(a)}V${f1(b)}M${f1(x10 + 3)} ${f1(a)}h6M${f1(x10 + 3)} ${f1(b)}h6` }, g);
-        s("text", { class: "bx-n2", x: f1(x10 + 14), y: f1((a + b) / 2 + (Math.abs(a - b) < 14 ? 10 : 4)), text: (slim ? "" : "2s10s ") + bp(d.s.v) + " bp" }, g);
+        s("text", { class: "bx-n2", x: f1(x10 + 14), y: f1((a + b) / 2 + (Math.abs(a - b) < 14 ? 10 : 4)), text: (slim ? "" : "2s10s ") + bp(d.s.v) + (tiny ? "" : " bp") }, g);
       }
       for (const r of d.rows) point(g, X(r.t), Y(r.v), { tone: "white", r: big ? 2.8 : 2.2, k: 0.7 });
       const end = d.rows[d.rows.length - 1], tags = [["Now", end.v, 1], [d.month, end.m, 3], [d.year, end.y, 3]].filter((t) => known(t[1])).map(([t, v, n], o) => ({ t, n, o, y: Y(v) + 4 }));
-      for (const t of B.spread(tags, 13, 10, base - 4)) s("text", { class: "lx-tx-" + t.n, x: f1(X(end.t) + 9), y: f1(t.y), text: slim ? t.t.replace(/ 20(\d{2})$/, " \u2019$1") : t.t }, g);
+      for (const t of B.spread(tags, 13, 10, base - 4)) s("text", { class: "lx-tx-" + t.n, x: f1(X(end.t) + 9), y: f1(t.y), text: slim ? brief(t.t) : t.t }, g);
       if (big) return drawStrips(g, d, strips, { X, W, H, base, tall, Y, right, slim });
       const at = (k) => base + 13 + k * line;
       s("path", { class: "lx-hair", d: `M0 ${Math.round(at(0) + 5) + 0.5}H${W}` }, g);
@@ -196,10 +197,10 @@
         if (sum !== null) s("text", { class: cls, x: W, y: at(k), "text-anchor": "end", text: sum }, g);
       };
       const diff = (r, q) => (known(r[q]) ? bp(Math.round((r.v - r[q]) * 100)) : U.DASH), sum = (q) => (known(d.s.v) && known(d.s[q]) ? bp(Math.round(d.s.v) - d.s[q]) : U.DASH);
-      put3(0, "", (r) => r.k, "lx-tx-3", "2s10s");
+      put3(0, tiny ? "%, bp" : "", (r) => r.k, "lx-tx-3", "2s10s");
       put3(1, d.day, (r) => F.px(r.v, 2), "bx-n1", known(d.s.v) ? bp(d.s.v) : U.DASH);
-      put3(2, "bp, " + d.month, (r) => diff(r, "m"), "bx-n2", sum("m"));
-      put3(3, "bp, " + d.year, (r) => diff(r, "y"), "bx-n2", sum("y"));
+      put3(2, (tiny ? "" : "bp, ") + d.month, (r) => diff(r, "m"), "bx-n2", sum("m"));
+      put3(3, tiny ? brief(d.year) : "bp, " + d.year, (r) => diff(r, "y"), "bx-n2", sum("y"));
     };
   }
 
@@ -308,9 +309,9 @@
   const econNote = () => "jobs, sales and GDP keep their season; read the year";
   const econOld = () => fresh().old.map((r) => r.name.split(",")[0] + " was last read for " + r.d.slice(0, 4) + " and is left out.").join(" ");
   const econCols = () => [
-    { k: "t", t: "Series", l: true, min: 104, w: "minmax(104px, 1fr)", f: (n, r) => { put(n, r.name); T.why(n, r.none || (r.unit ? "Unit: " + r.unit : null)); } },
-    { k: "px", t: "Last", min: 62, f: (n, r) => { put(n, r.v); T.why(n, r.none); } },
-    { k: "y", t: "Year", min: 58, said: "Against the same reading a year before", f: (n, r) => put(n, moveSaid(r, r.yr)) },
+    { k: "t", t: "Series", l: true, min: 104, lo: 88, w: "minmax(104px, 1fr)", f: (n, r) => { put(n, r.name); T.why(n, r.none || (r.unit ? "Unit: " + r.unit : null)); } },
+    { k: "px", t: "Last", min: 62, lo: 56, f: (n, r) => { put(n, r.v); T.why(n, r.none); } },
+    { k: "y", t: "Year", min: 58, lo: 52, said: "Against the same reading a year before", f: (n, r) => put(n, moveSaid(r, r.yr)) },
     { k: "c", t: "On the last", min: 62, p: 1, said: "Against the reading before it", f: (n, r) => put(n, moveSaid(r, r.ch)) },
     cell.rug((r) => ({ values: r.sp, why: r.none }), { k: "rg", t: "24 readings", said: "Each reading from the lowest to the highest, the last one lit", min: 84, w: "minmax(84px, 0.8fr)", p: 3, of: "readings" }),
     cell.spark((r) => ({ values: r.sp }), { k: "sp", t: "Path", min: 64, w: "minmax(64px, 0.6fr)", p: 2 }),
@@ -365,7 +366,7 @@
       const list = h("div", { class: "bx-list" }), plot = h("div", { class: "lx-plot bx-fill" });
       host.append(plot, list);
       bondLines = B.lines(plot, { label: "Treasury futures, 63 sessions, rebased", read: $("mcRfuM") });
-      bonds = T.table(list, { label: "Treasury futures", key: (r) => r.k, get scroll() { return true; }, pick: (r) => { open(r.k); }, said, cols: () => (B.flow() ? [COL.name(112, 1), COL.path({ min: 84, w: "84px" }), COL.two] : [COL.name(130, 1.1), COL.last, COL.day, COL.typical({ p: 1 }), COL.q1(3), COL.rug({ p: 2 }), COL.vol(4)]) });
+      bonds = T.table(list, { label: "Treasury futures", key: (r) => r.k, get scroll() { return true; }, pick: (r) => { open(r.k); }, said, cols: () => (B.flow() ? [COL.name(112, 1), COL.path({ min: 84, lo: 56, w: "84px" }), COL.two] : [COL.name(130, 1.1), COL.last, COL.day, COL.typical({ p: 1 }), COL.q1(3), COL.rug({ p: 2 }), COL.vol(4)]) });
     }
     const own = S.rows.filter((r) => r.g === "bond");
     bonds.set(own);

@@ -609,13 +609,20 @@ try {
     eq(hits.slice(0, 5), [], "no text node anywhere on the desk, hidden panels and popovers included, reads null, undefined, NaN or [object, for every side, every rank, every view, at 1440 and 390");
   }
 
-  for (const w of [1440, 390]) {
-    const page = await openDesk(browser, { payloads: payloads(), query: QUERY + "&bp=25000", errors, viewport: { width: w, height: w > 600 ? 820 : 844 } });
+  for (const [w, height, tracks] of [[1440, 820, 2], [1024, 768, 1], [390, 844, 2], [320, 568, 2]]) {
+    const page = await openDesk(browser, { payloads: payloads(), query: QUERY + "&bp=25000", errors, viewport: { width: w, height } });
     await waitRows(page, 6);
     await showView(page, w > 600 ? "frontier" : "plan");
     await page.waitForTimeout(300);
-    const m = await page.evaluate(() => { const n = document.querySelector("#deskPlan .ui-metrics"); return { tracks: getComputedStyle(n).gridTemplateColumns.split(" ").length, over: [...n.querySelectorAll(".ui-metric-v, .ui-metric-l")].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent) }; });
-    eq([m.tracks, m.over], [w > 600 ? 2 : 1, []], `${w}px: the four plan metrics stand as a label and its figure, two a row where there is room, and none is wider than its track`);
+    const m = await page.evaluate(() => {
+      const n = document.querySelector("#deskPlan .ui-metrics"), span = (x) => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect(); };
+      const over = [...n.querySelectorAll(".ui-metric")].filter((x) => x.getClientRects().length > 0).filter((x) => {
+        const box = x.getBoundingClientRect(), key = span(x.querySelector(".ui-metric-l")), value = span(x.querySelector(".ui-metric-v"));
+        return key.left < box.left - 1 || value.right > box.right + 1 || value.left < key.right + 4;
+      }).map((x) => x.textContent);
+      return { tracks: getComputedStyle(n).gridTemplateColumns.split(" ").length, over };
+    });
+    eq([m.tracks, m.over], [tracks, []], `${w}px: the four plan metrics stand as a label and its figure, two a row but for the narrow pane of a tablet, and in every one the label, the figure and a gap fit the track`);
     await page.close();
   }
   {
@@ -633,8 +640,11 @@ try {
     await waitRows(page, 6);
     await showView(page, "lines");
     await page.waitForTimeout(300);
-    const m = await page.evaluate(() => [...document.querySelectorAll("#dkList .dk-row:not([hidden])")].map((r) => [...new Set([...r.querySelectorAll(".dk-c")].map((c) => (() => { const b = c.getBoundingClientRect(); return Math.round((b.top + b.height / 2) / 12); })()))].length));
-    ok(m.length > 0 && m.every((n) => n === 1), `at 1060 px every cell of a line sits on one row of the grid, so the narrower grid never wraps a cell onto a second row (${m.join(",")})`);
+    const m = await page.evaluate(() => [...document.querySelectorAll("#dkList .dk-row:not([hidden])")].map((r) => {
+      const shown = [...r.querySelectorAll(".dk-c")].filter((c) => c.getClientRects().length > 0), mids = shown.map((c) => { const b = c.getBoundingClientRect(); return b.top + b.height / 2; });
+      return [shown.map((c) => c.classList[1]).join(), Math.round((Math.max(...mids) - Math.min(...mids)) * 10) / 10];
+    }));
+    ok(m.length > 0 && m.every(([cells, off]) => cells === "dk-pc,dk-ann,dk-pq" && off <= 3), `at 1060 px a line keeps its ratio, its annualised yield and the chance options price, all three on one row, so the narrower grid never wraps a cell onto a second row (${m.map((q) => q.join(" within ") + " px").join("; ")})`);
     await page.close();
   }
 

@@ -434,7 +434,7 @@
 @media (forced-colors: active) {
   .orc-restore { background: Canvas; color: CanvasText; border: 1px solid ButtonBorder; box-shadow: none; opacity: 1; }
   .orc-disc, .orc-pill, .orc-sheet, .orc-toast { background: Canvas; color: CanvasText; border: 1px solid ButtonBorder; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .orc-badge { background: CanvasText; color: Canvas; box-shadow: none; }
+  .orc-badge { forced-color-adjust: none; background: CanvasText; color: Canvas; box-shadow: none; }
 }
 .flows-body[data-lux="1"] .orc-sheet { width: 380px; border-radius: var(--lx-r); }
 .flows-body[data-lux="1"] .orc-head { gap: 10px; padding: 14px 18px 8px; }
@@ -491,8 +491,8 @@
 .flows-body[data-lux="1"] .orc-pill { gap: 9px; clip-path: inset(0 0 0 calc(100% - 32px) round 8px); }
 .flows-body[data-lux="1"] .orc.has-pill .orc-pill { clip-path: inset(0 round 8px); }
 .flows-body[data-lux="1"] .orc-pill-t { font: inherit; letter-spacing: 0; }
-.flows-body[data-lux="1"] .orc-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--white); box-shadow: 0 0 0 2px var(--lx-void); font: 500 11px / 1 var(--font-text); }
-@media (forced-colors: active) { .flows-body[data-lux="1"] .orc-badge { background: CanvasText; color: Canvas; box-shadow: none; } }
+.flows-body[data-lux="1"] .orc-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; corner-shape: round; background: var(--white); box-shadow: 0 0 0 2px var(--lx-void); font: 500 11px / 1 var(--font-text); }
+@media (forced-colors: active) { .flows-body[data-lux="1"] .orc-badge { forced-color-adjust: none; background: CanvasText; color: Canvas; box-shadow: none; } }
 .flows-body[data-lux="1"] .orc-restore-u { color: var(--label-1); font-weight: 500; text-decoration: underline; text-decoration-color: var(--label-4); text-underline-offset: 3px; }
 @media (pointer: coarse) {
   .flows-body[data-lux="1"] :is(.orc-pill, .orc-toast), .flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { top: calc(var(--safe-t) + (var(--bar-h) - 44px) / 2); height: 44px; min-height: 44px; line-height: 44px; }

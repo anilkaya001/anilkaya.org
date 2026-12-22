@@ -64,6 +64,8 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | A company's short name is used in lists, its full name in titles; both come without legal forms or share classes. | A row has room for one name, and the legal form tells a reader nothing. |
 | A headline is cut of web addresses and relay codes and shows its outlet. | The feed relays headlines with the marks of the service they passed through. |
 | Each instrument is its own file and its own stylesheet, loaded when it is near the screen. | A page's first paint must not carry what a reader may never open. |
+| In Safari the page draws the falling snow itself. | Safari's engine crashed on 12 of 216 page visits while a background worker drew it, and on none of 144 since. |
+| A column of a table may state the least width it can live with. | A phone of 360 px lost the end of a last column. The table now takes what is missing from the columns that can give. |
 | Every flagship was reviewed by a second agent told to break it, then repaired, before it was dressed in the final design. | A model that is wrong and beautiful is worse than none. |
 
 ## State

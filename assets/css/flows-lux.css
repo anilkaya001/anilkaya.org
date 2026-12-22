@@ -324,6 +324,7 @@
 .flows-body[data-lux="1"] .ui-silent { gap: 4px; padding: 12px; border-radius: 0; background: none; box-shadow: none; }
 .flows-body[data-lux="1"] .ui-silent > .ui-g { display: none; }
 .flows-body[data-lux="1"] .ui-silent-t { color: var(--label-2); font: var(--lx-f-body); }
+@media (max-width: 340px) { .flows-body[data-lux="1"] .ui-seg button { padding: 0 5px; } }
 .flows-body[data-lux="1"] .ui-silent button { min-height: 24px; color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] select { padding-right: 22px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-position: right 12px center, right 8px center; background-size: 4px 4px; background-repeat: no-repeat; -webkit-appearance: none; appearance: none; }
 .flows-body[data-lux="1"] .ui-silent button:hover { background: none; color: var(--label-1); }
@@ -454,6 +455,7 @@
 }
 .flows-body[data-lux="1"] .lx-table { --lx-row: 24px; --lx-gap: 12px; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: var(--label-2); font: 400 13px / 1 var(--font-text); font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .lx-tg { position: relative; z-index: 2; flex: none; }
+.flows-body[data-lux="1"] .lx-table.is-tight { --lx-gap: 8px; }
 .flows-body[data-lux="1"] .lx-tr { position: relative; display: grid; grid-template-columns: var(--cols); align-items: center; gap: 0 var(--lx-gap); height: var(--lx-row); }
 .flows-body[data-lux="1"] .lx-tr.lx-th { height: 18px; }
 .flows-body[data-lux="1"] .lx-tb > * + * { background: linear-gradient(var(--sep), var(--sep)) 0 0 / 100% 1px no-repeat; }
@@ -651,7 +653,7 @@
 @keyframes lx-dim { from { opacity: 0; } }
 @media (forced-colors: active) {
   .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x)::before { forced-color-adjust: none; background: ButtonText; }
-  .flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 1px solid CanvasText; }
+  .flows-body[data-lux="1"][data-flows-page] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 1px solid CanvasText; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }

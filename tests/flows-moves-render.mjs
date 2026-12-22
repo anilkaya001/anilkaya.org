@@ -28,6 +28,7 @@ const HTML = PAGES.designShell(PAGES.movesPage({ username: "test" }), true);
 const JS = fs.readFileSync(path.join(ROOT, "assets/js/flows-moves.js"), "utf8");
 const SCENE = fs.readFileSync(path.join(ROOT, "assets/js/flows-lux-moves.js"), "utf8");
 const CSS = fs.readFileSync(path.join(ROOT, "assets/css/flows-moves.css"), "utf8");
+const BASE = fs.readFileSync(path.join(ROOT, "assets/css/base.css"), "utf8");
 const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\(|(?<![-\w])(?:white|black|red|green|blue|gray|grey|orange|yellow)(?![-\w])/;
 const COLOUR_FN = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\(/;
 const FORBID = /\b(unusual|alert|alerts|screen|rare|sigma|radar)\b|\bat (the )?(ask|bid)\b/i;
@@ -386,7 +387,7 @@ const FAKE_RT = `(() => { const UI = window.FlowsUI; const cbs = {};
   window.FlowsUI = Object.freeze({ ...UI, rt: { connect: () => ({ on: (k, f) => { (cbs[k] = cbs[k] || []).push(f); } }), feeds: () => Boolean(window.__strips), strips: () => window.__strips } }); })();`;
 
 const CLOSES = (t) => Array.from({ length: 60 }, (_, i) => (i < 18 ? 200 - i : 40 + i) + (t.length % 3));
-let CSS_OVERRIDE = null, SCENE_OVERRIDE = null;
+let CSS_OVERRIDE = null, SCENE_OVERRIDE = null, BASE_OVERRIDE = null;
 async function mount(browser, w, h, o = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce", ...(o.context || {}) });
   if (o.init) await ctx.addInitScript(o.init);
@@ -400,6 +401,7 @@ async function mount(browser, w, h, o = {}) {
     if (u.pathname === "/assets/js/flows-lux-moves.js") return r.fulfill({ contentType: "text/javascript", body: (SCENE_OVERRIDE || SCENE) + TAP });
     if (u.pathname === "/assets/js/flows-moves.js" && o.js) return r.fulfill({ contentType: "text/javascript", body: o.js });
     if (u.pathname === "/assets/css/flows-moves.css" && CSS_OVERRIDE !== null) return r.fulfill({ contentType: "text/css", body: CSS_OVERRIDE });
+    if (u.pathname === "/assets/css/base.css" && BASE_OVERRIDE !== null) return r.fulfill({ contentType: "text/css", body: BASE_OVERRIDE });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: "" });
@@ -544,8 +546,13 @@ async function pageBlock(browser, js, P, same) {
   P(!/UTC|GMT/.test(await page.locator("body").innerText()), "no other zone is named");
   P(!FORBID.test(text) && !NOT_BUILT.test(text), "no forbidden word in the rendered text");
   P(!/(^|[\s(])-\d/.test(text) && !/NaN|undefined|\bnull\b/.test(text), "no hyphen for a minus, no NaN, undefined or null");
-  const moving = await page.evaluate(() => document.getAnimations().map((a) => (a.animationName || a.transitionProperty || "?") + " on " + (a.effect && a.effect.target ? a.effect.target.id || a.effect.target.className.baseVal || a.effect.target.className || a.effect.target.tagName : "?") + (a.effect && a.effect.pseudoElement ? a.effect.pseudoElement : "")));
-  P(moving.length === 0, "reduced motion: nothing animates" + (moving.length ? ": " + moving.slice(0, 5).join(", ") : ""));
+  await page.waitForFunction(() => document.body.dataset.ground === "on", null, { timeout: 15000 });
+  const still = await page.evaluate(() => ({
+    fades: [...document.querySelectorAll("body > canvas")].filter((c) => getComputedStyle(c).transitionDuration.split(",").some((d) => parseFloat(d) > 0)).map((c) => c.id),
+    moving: document.getAnimations().map((a) => (a.animationName || a.transitionProperty || "?") + " on " + (a.effect && a.effect.target ? a.effect.target.id || a.effect.target.className.baseVal || a.effect.target.className || a.effect.target.tagName : "?") + (a.effect && a.effect.pseudoElement ? a.effect.pseudoElement : "")),
+  }));
+  P(still.fades.length === 0, "reduced motion: the drawn ground stands at once, with no fade to play" + (still.fades.length ? ": " + still.fades.join(", ") : ""));
+  P(still.moving.length === 0, "reduced motion: nothing animates" + (still.moving.length ? ": " + still.moving.slice(0, 5).join(", ") : ""));
   await page.click("#mvInfoBtn");
   const info = await txt(page, "mvInfoB");
   P([M.X_LINE, M.Y_LINE, M.SIZE_LINE, M.REF_LINE, ...M.PARTS_SENTENCES, ...SIG.SIG_INFO_SENTENCES].every((l) => info.includes(l)), "the reading dialog holds the leaf's reading, parts and test sentences");
@@ -1005,6 +1012,8 @@ async function sectorsBlock(browser, js, P, same) {
     await press(page, "mvView", 2);
     const rows = await secRead(page, "#mvSec");
     same(rows.map(secKey), [["Tie A", "Tie A", "1 name", "+1.0", "0 \u00b7 0%", false], ["Tie B", "Tie B", "1 name", "+1.0", "0 \u00b7 0%", false], ["Line", "Line", "6 names", "+0.2", "2 \u00b7 33%", false], ["Flat", "Flat", "1 name", "0.0", "0 \u00b7 0%", false], ["Ghost", "Ghost", M.WHY_NO_IV, DASH, DASH, true], ["Soon", "Soon", M.WHY_ALL_EVENT, DASH, DASH, false]], "hand worked: ties by name, 0 and 0.4 give 0.2, two of six beyond 2 are 33%, -0.04 is a flat 0.0, the dashes with their reasons, SPY left out");
+    const line = (await page.evaluate(() => window.__strip)).filter((q) => q[0] === "Line").pop();
+    same(line ? line[1].map((q) => q[0]).sort() : null, ["L1", "L2", "L3", "L4", "L5", "L6"], "the row draws the six names it counts, and not SPY, which carries the same sector");
     P(rows[4].title === M.WHY_NO_IV && rows[5].title === M.WHY_ALL_EVENT && rows[4].label === "Ghost, no median. " + M.WHY_NO_IV, "a dash carries its reason, spoken too");
     await page.evaluate(() => document.querySelector('#mvSec .mv-srow[data-sector="Ghost"]').click());
     same(await page.locator("#mvSector").inputValue(), "", "a sector nothing was measured in cannot be chosen");
@@ -1335,17 +1344,19 @@ const CSS_MUTANTS = [
   ["a short window squeezes the panes", "min-height: 680px; overflow: hidden; }", "min-height: 0; overflow: hidden; }"],
   ["the picture has no height on a phone", "  .mv-field { flex: none; height: 296px; }\n", ""],
 ];
+const BASE_MUTANTS = [["the ground fades in for a reader who asked for no motion", ":root { --dur-fade-slow: 0ms; }", ""]];
 const only = process.env.MV_PLANT ? new RegExp(process.env.MV_PLANT) : null;
-const PLANTS = [...MUTANTS.map(([block, name, from, to]) => ({ block, name, from, to, of: "page" })), ...SCENE_MUTANTS.map(([name, from, to]) => ({ block: "field", name, from, to, of: "picture" })), ...CSS_MUTANTS.map(([name, from, to]) => ({ block: "short", name, from, to, of: "sheet" }))];
-const SOURCE = { page: JS, picture: SCENE, sheet: CSS };
+const PLANTS = [...MUTANTS.map(([block, name, from, to]) => ({ block, name, from, to, of: "page" })), ...SCENE_MUTANTS.map(([name, from, to]) => ({ block: "field", name, from, to, of: "picture" })), ...CSS_MUTANTS.map(([name, from, to]) => ({ block: "short", name, from, to, of: "sheet" })), ...BASE_MUTANTS.map(([name, from, to]) => ({ block: "page", name, from, to, of: "site's sheet" }))];
+const SOURCE = { page: JS, picture: SCENE, sheet: CSS, "site's sheet": BASE };
 for (const p of PLANTS) ok(SOURCE[p.of].split(p.from).length === 2 && p.from !== p.to, "the planted build changes the " + p.of + " exactly once: " + p.name);
 for (const [i, p] of PLANTS.entries()) {
   if (!mine(i) || (only && !only.test(p.name))) continue;
   const wrong = SOURCE[p.of].replace(p.from, p.to);
   if (p.of === "picture") SCENE_OVERRIDE = wrong;
   if (p.of === "sheet") CSS_OVERRIDE = wrong;
+  if (p.of === "site's sheet") BASE_OVERRIDE = wrong;
   const problems = await exercise(browser, p.of === "page" ? wrong : undefined, true, [p.block]);
-  SCENE_OVERRIDE = CSS_OVERRIDE = null;
+  SCENE_OVERRIDE = CSS_OVERRIDE = BASE_OVERRIDE = null;
   ok(problems.length > 0, "PLANTED WRONG BUILD CAUGHT: " + p.name);
   if (process.env.MV_SAY) console.log("  " + p.name + " -> " + String(problems[0]).slice(0, 150));
 }

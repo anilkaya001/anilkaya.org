@@ -449,15 +449,15 @@
   }
   let chosen = null, segHost = null;
   function mine() {
-    const all = lists(), want = all.find((q) => q.key === chosen) || all[0], small = PHONE.matches, kept = all.some((q) => q.key === "own");
+    const all = lists(), want = all.find((q) => q.key === chosen) || all[0], small = PHONE.matches, kept = all.some((q) => q.key === "own"), brief = small && (kept || innerWidth < 386);
     S.names = want ? want.names : [];
     S.ready = want && want.key !== "own" ? want.label : null;
     if (!segHost) { segHost = h("div", { class: "bd-lists" }); }
-    const key = all.map((q) => q.key + q.names.length).join() + (want ? want.key : "") + small;
+    const key = all.map((q) => q.key + q.names.length).join() + (want ? want.key : "") + small + brief;
     if (segHost.dataset.k !== key) {
       segHost.dataset.k = key;
       const edit = document.getElementById("fxMember") ? h("button", { type: "button", class: "ui-more", "data-member-open": "list", "aria-haspopup": "dialog", "aria-label": kept ? "Edit my list" : "Start my list" }, kept ? (small ? "Edit" : "Edit my list") : "Start my list") : null;
-      segHost.replaceChildren(...[UI.segmented("List", all.map((q) => ({ label: small && kept ? q.brief || q.label : q.label })), (i) => { chosen = all[i].key; paintAll(); }, Math.max(0, all.indexOf(want))), edit].filter(Boolean));
+      segHost.replaceChildren(...[UI.segmented("List", all.map((q) => ({ label: brief ? q.brief || q.label : q.label })), (i) => { chosen = all[i].key; paintAll(); }, Math.max(0, all.indexOf(want))), edit].filter(Boolean));
     }
     if (segHost.parentElement !== tools) tools.prepend(segHost);
   }

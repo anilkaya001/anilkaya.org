@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { ROUTES, openShell } from "./lib/shell-world.mjs";
-import { scrollsAt } from "./lib/design2-audit.mjs";
+import { audit, scrollsAt } from "./lib/design2-audit.mjs";
 
 const ONLY = process.env.LAYOUT_SWEEP_ONLY ? new RegExp(process.env.LAYOUT_SWEEP_ONLY) : null;
 
@@ -15,6 +15,7 @@ const SPECS = ROUTES;
 ok(SPECS.length >= 23 && new Set(SPECS.map((s) => s.id)).size === SPECS.length, `every page of the route table is swept (${SPECS.length})`);
 
 const SIZES = (process.env.SIZES || "1920x1080,1440x820,1024x768,390x844").split(",").map((s) => s.split("x").map(Number));
+const SMALL = process.env.SIZES ? null : [360, 780];
 const LISTS = ".bd-body";
 
 const SWEEP = (lists) => {
@@ -32,6 +33,7 @@ const SWEEP = (lists) => {
   const d = document.documentElement;
   if (d.scrollHeight > innerHeight + 1) out.scroll.push("page height " + d.scrollHeight + " over " + innerHeight);
   if (d.scrollWidth > innerWidth + 1) out.scroll.push("page width " + d.scrollWidth + " over " + innerWidth);
+  for (const e of document.querySelectorAll(".ui-roll")) if (vis(e) && e.scrollWidth > e.clientWidth + 1) out.clipped.push(name(e) + " " + e.scrollWidth + ">" + e.clientWidth + ", a rolling figure");
   for (const e of document.querySelectorAll("body *")) {
     if (!vis(e) || e.closest("svg, dialog, #fxPop, .ui-roll")) continue;
     const cs = getComputedStyle(e);
@@ -45,8 +47,9 @@ const SWEEP = (lists) => {
     if (p && p !== document.body) {
       const pc = getComputedStyle(p);
       if (/(hidden|clip)/.test(pc.overflow) && !/(auto|scroll)/.test(pc.overflow) && cs.position !== "absolute" && cs.position !== "fixed") {
-        const r = e.getBoundingClientRect(), q = p.getBoundingClientRect();
-        if ((r.bottom > q.bottom + 1.5 || r.right > q.right + 1.5 || r.top < q.top - 1.5 || r.left < q.left - 1.5) && r.width > 2 && r.height > 2 && !p.closest(".fd-cut")) out.outside.push(name(e) + " in " + name(p) + " by " + Math.round(Math.max(r.bottom - q.bottom, r.right - q.right, q.top - r.top, q.left - r.left)));
+        const r = e.getBoundingClientRect(), q = p.getBoundingClientRect(), left = pc.flexWrap === "wrap" && pc.display.includes("flex") && (r.top >= q.bottom - 0.5 || r.bottom <= q.top + 0.5);
+        if (left) { if ([e, ...e.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]")].some((n) => n.tabIndex >= 0 && !n.disabled)) out.outside.push(name(e) + " is left out of " + name(p) + " and Tab still reaches it"); }
+        else if ((r.bottom > q.bottom + 1.5 || r.right > q.right + 1.5 || r.top < q.top - 1.5 || r.left < q.left - 1.5) && r.width > 2 && r.height > 2 && !p.closest(".fd-cut")) out.outside.push(name(e) + " in " + name(p) + " by " + Math.round(Math.max(r.bottom - q.bottom, r.right - q.right, q.top - r.top, q.left - r.left)));
       }
     }
     if (e.tagName === "CANVAS" && !e.matches(".fx-ground, .fx-eave, .fx-yard, .fx-snow") && e.clientWidth > 40 && e.clientHeight > 40) {
@@ -57,12 +60,12 @@ const SWEEP = (lists) => {
   return out;
 };
 
-const STANDARD = ["1440x820", "1024x768", "390x844", "1920x1080"];
+const STANDARD = ["1440x820", "1024x768", "390x844", "1920x1080", "360x780"];
 const gate = (e) => e.fatal || (STANDARD.includes(e.size) && e.scroll.length) || (e.one && STANDARD.includes(e.size) && e.inner.length) || e.canvas.length || (STANDARD.includes(e.size) && (e.clipped.length || e.outside.length)) || (e.errors || []).length > 0;
 
 const launchBrowser = async () => chromium.launch();
 let browser = await launchBrowser();
-async function sweepSpec(spec, width, height, patch = null) {
+async function sweepSpec(spec, width, height, patch = null, first = false) {
   const out = [];
   const coarse = width < 600;
   let ctx = null;
@@ -70,13 +73,14 @@ async function sweepSpec(spec, width, height, patch = null) {
     const world = await openShell(browser, spec.url, { size: [width, height], user: "anilkaya", patch }), { page, errors } = world;
     ctx = world.ctx;
     const tabs = await page.$$eval("main [role=tablist] [role=tab], .flows-main [role=tablist] [role=tab]", (l) => l.filter((t) => t.getBoundingClientRect().width > 0).map((t) => t.id || t.dataset.tab || t.textContent.trim()));
-    for (const v of [null, ...tabs]) {
+    for (const v of [null, ...(first ? [] : tabs)]) {
       if (v) {
         const sel = await page.evaluate((name) => { const t = [...document.querySelectorAll("[role=tab]")].find((x) => (x.id || x.dataset.tab || x.textContent.trim()) === name); if (!t) return false; t.click(); return true; }, v);
         if (!sel) continue;
         await page.waitForTimeout(500);
       }
       const r = await page.evaluate(SWEEP, LISTS);
+      if (coarse) r.clipped.push(...(await page.evaluate(audit)).clipped);
       if (coarse || scrollsAt(spec.id, width)) r.scroll = r.scroll.filter((x) => x.startsWith("page width"));
       if (process.env.SHOTS && !patch) await page.screenshot({ path: path.join(process.env.SHOTS, `${spec.id}-${width}x${height}${v ? "-" + v.replace(/\W+/g, "_") : ""}.png`) });
       out.push({ page: spec.id, size: width + "x" + height, view: v, one: !spec.open, ...r, errors });
@@ -95,13 +99,14 @@ const mutantsFailed = [];
 try {
   for (const [i, spec] of SPECS.entries()) {
     if (!inPart(i)) continue;
-    for (const [width, height] of SIZES) {
+    for (const [width, height] of SMALL ? [...SIZES, SMALL] : SIZES) {
       if (ONLY && !ONLY.test(`${spec.id}@${width}`)) continue;
-      let swept = await sweepSpec(spec, width, height).catch((error) => [{ page: spec.id, size: width + "x" + height, fatal: String(error).slice(0, 200) }]);
+      const first = SMALL !== null && width === SMALL[0];
+      let swept = await sweepSpec(spec, width, height, null, first).catch((error) => [{ page: spec.id, size: width + "x" + height, fatal: String(error).slice(0, 200) }]);
       if (swept.some((r) => r.fatal) && !browser.isConnected()) {
         await browser.close().catch(() => {});
         browser = await launchBrowser();
-        swept = await sweepSpec(spec, width, height);
+        swept = await sweepSpec(spec, width, height, null, first);
       }
       report.push(...swept);
     }
@@ -114,7 +119,12 @@ try {
       ["the Market glance strip is shorter than its cells", "market", 390, 844, { "/assets/css/flows-lux-market.css": [[".lx-st-v { flex: none;", ".lx-st-v { flex: none; width: 24px; overflow: hidden;"]] }],
       ["a table that scrolls inside itself on a phone", "long", 390, 844, { [LUX]: [[TABLE, '.flows-body[data-lux="1"] .lx-tb { max-height: 240px; overflow-y: auto; } ' + TABLE]] }],
       ["a name wider than its cell", "long", 1440, 820, { [LUX]: [[TABLE, TABLE + " width: 20px; overflow: hidden;"]] }],
-      ["a canvas drawn at another shape than it is shown", "market", 1440, 820, { "/assets/js/flows-lux.js": [["height: Math.round(H * dpr)", "height: Math.round(H * dpr * 0.8)"]] }],
+      ["a call left out of the bar's line that Tab still reaches", "overview", 1440, 820, { "/assets/css/flows-lux-home.css": [['.orc-home-i[data-out] { visibility: hidden; }', ".orc-home-i[data-out] { visibility: visible; }"]] }],
+      ["a reading cut at the end of its line", "overview", 1024, 768, { "/assets/css/flows-lux-home.css": [['.hx-f1 { display: flex; flex: 0 1 auto; flex-wrap: wrap;', ".hx-f1 { display: flex; flex: 0 1 auto; flex-wrap: nowrap;"]] }],
+      ["a card whose last figures are cut", "moves", 1024, 768, { "/assets/css/flows-moves.css": [['.mv[data-view="sectors"] .mv-card .mv-year.lx-plot:not(.is-none) { min-height: 56px; }', ""]] }],
+      ["a premium cut at the edge of a small phone", "now", 360, 780, { "/assets/js/flows-now.js": [["w < 326 ? 50 : 76, fr: w > 700 ? 1.6 : 0.7, firm: w > 700, mark: w >= 326 })", "70, fr: w > 700 ? 1.6 : 0.7, firm: w > 700 })"]] }],
+      ["a price that gives way to the words beside it", "ticker", 360, 780, { "/assets/css/flows-lux-name.css": [['grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "px chg" "px last";', 'grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "px chg" "px last";']] }],
+      ["a canvas drawn at another shape than it is shown", "moves", 1440, 820, { "/assets/js/flows-lux.js": [["height: Math.round(H * dpr)", "height: Math.round(H * dpr * 0.8)"]] }],
     ];
     for (const [name, id, w, h, patch] of MUTANTS) {
       const seen = await sweepSpec(byId(id), w, h, patch);
@@ -126,7 +136,9 @@ try {
 }
 const bad = report.filter(gate);
 if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify(report, null, 1));
-for (const e of bad) console.log(e.page, e.size, e.view || "-", JSON.stringify({ fatal: e.fatal, scroll: e.scroll, inner: (e.inner || []).slice(0, 4), clipped: (e.clipped || []).slice(0, 4), outside: (e.outside || []).slice(0, 4), canvas: e.canvas }));
+const line = (e) => [e.page, e.size, e.view || "-", JSON.stringify({ fatal: e.fatal, scroll: e.scroll, inner: (e.inner || []).slice(0, 4), clipped: (e.clipped || []).slice(0, 4), outside: (e.outside || []).slice(0, 4), canvas: e.canvas })];
+for (const e of bad) console.log(...line(e));
+for (const e of report) if (!gate(e) && !STANDARD.includes(e.size) && (e.scroll.length || (e.clipped || []).length || (e.outside || []).length)) console.log("another size, not gated:", ...line(e));
 for (const name of mutantsFailed) console.log("PLANTED WRONG BUILD NOT CAUGHT: " + name);
 console.log(`flows-layout-sweep${PART ? " (part " + PART + ")" : ""}: ${report.length} views swept, ${bad.length} with findings, ${mutantsFailed.length} planted wrong builds uncaught`);
 process.exit(process.env.REPORT_ONLY === "1" || (bad.length === 0 && mutantsFailed.length === 0) ? 0 : 1);

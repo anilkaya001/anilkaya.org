@@ -18,6 +18,8 @@ const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, 
 const MARKET_TABS = ["floor", "session", "tide", "sectors", "indices", "voldesk", "network", "extremes", "relations", "prints", "context"];
 const PENDING = Object.freeze({});
 
+const DRAWN = Object.freeze({ ticker: ".ftg-cb .lx-plot > svg", overview: ".hx-b svg" });
+
 const spec = (id) => SPECS.find((s) => s.id === id);
 const render = (s) => PAGES.designShell(String(PAGES[s.fn]({ ...ARGS, ...(s.args || {}) })), true);
 
@@ -28,6 +30,7 @@ async function open(browser, s, [width, height], { hash = "", patch = null } = {
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
   await mount(page, render(s), s.url + hash, patch, null);
   await page.evaluate(() => (document.fonts && document.fonts.ready ? document.fonts.ready.then(() => null) : null));
+  if (DRAWN[s.id]) await page.waitForFunction((sel) => document.querySelectorAll(sel).length >= 3, DRAWN[s.id], { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(900);
   return { ctx, page, errors };
 }
@@ -99,7 +102,7 @@ try {
     const wrong = [
       ["a centred 1440 column", "ticker", "", { [LUX]: [[HOOK, HOOK + ' .flows-body[data-lux="1"][data-flows-page="ticker"] .flows-main > * { max-width: 1440px !important; margin-inline: auto !important; }']] }, /MODULES COVER/],
       ["a list cut at the 1440 row count", "overview", "", { "/assets/js/flows-lux-table.js": [["rowsThatFit(H, hh, rh, sorted.length));", "rowsThatFit(H, hh, rh, sorted.length), 6);"]] }, /A LIST SHOWS \d+ OF \d+/],
-      ["a strip of markets left out of the room it takes", "overview", "", { "/assets/js/flows-lux-home.js": [["  function strip() {", "  function strip() { $(\"hmStrip\").hidden = true; return;"]] }, /MODULES COVER/],
+      ["a strip of markets left out of the room it takes", "overview", "", { "/assets/js/flows-lux-home.js": [["  function strip() {", "  function strip() { $(\"hmStrip\").style.visibility = \"hidden\"; return;"]] }, /AN EMPTY BAND/],
       ["a picture drawn for a box narrower than its own", "ticker", "", { "/assets/js/flows-lux.js": [["paint(host, W, H);", "paint(host, Math.round(W * 0.6), H);"]] }, /A CHART LEAVES \d+% OF ITS BOX EMPTY/],
       ["a chart held at its old height", "overview", "", { "/assets/css/flows-lux-home.css": [[".hx-vol-p { flex: 1; min-height: 0; }", ".hx-vol-p { flex: none; height: 90px; }"]] }, /A CHART'S MODULE IS \d+% EMPTY/],
     ];
