@@ -156,9 +156,9 @@ async function dialogs(browser, size, { patch = null, list = DIALOGS } = {}) {
   return { fails, opened, away };
 }
 
-const BARS = ["/flows/", "/flows/long/", "/flows/watch/", "/flows/market/", "/flows/moves/", "/flows/rotation/", "/flows/2/", "/flows/atlas/", "/flows/political/", "/flows/positioning/", "/flows/events/", "/flows/macro/", "/flows/flowlab/", "/flows/waterfall/", "/flows/ledger/", "/flows/desk/", "/flows/strategy/?t=NVDA", "/flows/ticker/?t=NVDA", "/flows/status/"];
+const BARS = ["/flows/", "/flows/long/", "/flows/watch/", "/flows/market/", "/flows/moves/", "/flows/rotation/", "/flows/atlas/", "/flows/political/", "/flows/positioning/", "/flows/events/", "/flows/macro/", "/flows/flowlab/", "/flows/waterfall/", "/flows/ledger/", "/flows/desk/", "/flows/strategy/?t=NVDA", "/flows/ticker/?t=NVDA", "/flows/status/"];
 
-const OWN_TITLE = new Set(["/flows/2/", "/flows/strategy/"]);
+const OWN_TITLE = new Set(["/flows/strategy/"]);
 
 async function bars(browser, { patch = null, list = BARS, sizes = ["d", "n", "w", "t", "m", "k"] } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };

@@ -269,7 +269,7 @@ const sidebar = (active, username) => {
       <a href="/">anilkaya.org</a><a href="/articles/">Articles</a><a href="/lab/">Lab</a><a href="/flows/" aria-current="true">Flows</a>
     </nav>
     <nav class="fx-site" aria-label="About Flows">
-      <a href="/flows/atlas/">All pages</a><a href="/flows/2/">Flows 2</a><a href="/flows/about/">About</a>
+      <a href="/flows/atlas/">All pages</a><a href="/flows/about/">About</a>
     </nav>
     ${brandMark(active === "status" ? BRAND_OWNER : BRAND_MEMBER)}
     <div class="fx-who">
@@ -1450,48 +1450,6 @@ export function movesPage({ username = "" } = {}) {
   });
 }
 
-export function flows2Page({ username = "" } = {}) {
-  return flowsDocument({
-    title: "Flows 2",
-    description: "The session on one screen: whole-session premium, the tide, volatility, sectors, alerts, movers, the brief, ideas and what reports next; and a Levels view of each board name against its dealer crossing.",
-    active: "flows2",
-    username,
-    chrome: false,
-    styles: ["/assets/css/flows2.css"],
-    scripts: ["/assets/js/flows2.js"],
-    body: `
-  <p class="visually-hidden" id="f2Status" role="status">Loading the session\u2026</p>
-  <div class="f2" id="f2">
-    <div class="f2-title" data-fx-hero>
-      <h1 id="fxTitle">Now</h1>
-      <div class="f2-stamp" id="f2Stamp"></div>
-      <div class="f2-views" role="tablist" aria-label="View" id="f2Views"><button type="button" role="tab" aria-selected="true" data-view="now">Now</button><button type="button" role="tab" aria-selected="false" data-view="levels">Levels</button></div>
-    </div>
-    <div class="f2-seg" role="tablist" aria-label="Panels" id="f2Seg">
-      <button type="button" role="tab" aria-selected="true" data-v="a">Session</button><button type="button" role="tab" aria-selected="false" data-v="b">Flow</button><button type="button" role="tab" aria-selected="false" data-v="c">Ahead</button>
-    </div>
-    <div class="f2-grid" id="f2Grid" data-view="a">
-      <section class="f2-pane" data-a="hero" aria-labelledby="f2heroT"><div class="f2-ph"><h2 id="f2heroT">Session premium</h2><span class="f2-ps" id="f2heroS">Every option dollar the feed reports for the session</span></div><div class="f2-pb" id="f2hero"></div></section>
-      <section class="f2-pane" data-a="tide" aria-labelledby="f2tideT"><div class="f2-ph"><h2 id="f2tideT">Tide</h2><span class="f2-ps" id="f2tideS">The feed's running net call premium less net put premium</span></div><div class="f2-pb" id="f2tide"></div></section>
-      <section class="f2-pane" data-a="vol" aria-labelledby="f2volT"><div class="f2-ph"><h2 id="f2volT">Volatility</h2><span class="f2-ps" id="f2volS">Implied volatility across the screened names</span></div><div class="f2-pb" id="f2vol"></div></section>
-      <section class="f2-pane" data-a="map" aria-labelledby="f2mapT"><div class="f2-ph"><h2 id="f2mapT">Sectors</h2><span class="f2-ps" id="f2mapS">Net option premium by sector</span></div><div class="f2-pb" id="f2map"></div></section>
-      <section class="f2-pane" data-a="sig" aria-labelledby="f2sigT"><div class="f2-ph"><h2 id="f2sigT">Alerts</h2><span class="f2-ps" id="f2sigS">An alert is a short window of trading the feed flagged as unusual</span></div><div class="f2-pb" id="f2sig"></div></section>
-      <section class="f2-pane" data-a="mov" aria-labelledby="f2movT"><div class="f2-ph"><h2 id="f2movT">Movers</h2><span class="f2-ps" id="f2movS">Largest price changes among screened names</span></div><div class="f2-pb" id="f2mov"></div></section>
-      <section class="f2-pane" data-a="brief" aria-labelledby="f2briefT"><div class="f2-ph"><h2 id="f2briefT">Brief</h2><span class="f2-ps" id="f2briefS">What the session measured</span></div><div class="f2-pb" id="f2brief"></div></section>
-      <section class="f2-pane" data-a="news" aria-labelledby="f2newsT"><div class="f2-ph"><h2 id="f2newsT">Ideas</h2><span class="f2-ps" id="f2newsS">The engine's lead structure by name</span><span class="f2-tabs" id="f2NewsTabs" role="group" aria-label="Ideas or news"><button type="button" data-p="ideas" aria-pressed="true">Ideas</button><button type="button" data-p="news" aria-pressed="false">News</button></span></div><div class="f2-pb" id="f2ideas"></div><div class="f2-pb" id="f2news" hidden></div></section>
-      <section class="f2-pane" data-a="next" aria-labelledby="f2nextT"><div class="f2-ph"><h2 id="f2nextT">Reporting next</h2><span class="f2-ps" id="f2nextS">Earnings ahead</span></div><div class="f2-pb" id="f2next"></div></section>
-    </div>
-    <div class="f2-lv" id="f2Lv" hidden>
-      <section class="f2-pane" data-a="lmap" aria-labelledby="f2lmapT"><div class="f2-ph"><h2 id="f2lmapT">Crossing map</h2><span class="f2-ps">Each board name: its strike-sum crossing against price, by score</span></div><div class="f2-pb" id="f2lmap"></div></section>
-      <section class="f2-pane" data-a="lst" aria-labelledby="f2lstT"><div class="f2-ph"><h2 id="f2lstT">Dealer gamma</h2><span class="f2-ps">On the feed's convention: dealers long calls, short puts</span></div><div class="f2-pb" id="f2lst"></div></section>
-      <section class="f2-pane" data-a="lnear" aria-labelledby="f2lnearT"><div class="f2-ph"><h2 id="f2lnearT">Closest to the crossing</h2><span class="f2-ps">Smallest distance first</span></div><div class="f2-pb" id="f2lnear"></div></section>
-      <section class="f2-pane" data-a="lshort" aria-labelledby="f2lshortT"><div class="f2-ph"><h2 id="f2lshortT">Short gamma, widest move</h2><span class="f2-ps">Dealers short gamma, by implied move</span></div><div class="f2-pb" id="f2lshort"></div></section>
-    </div>
-  </div>
-`,
-  });
-}
-
 export function rotationPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Rotation",
@@ -2088,7 +2046,7 @@ const LUX_SHEETS = Object.freeze({
   overview: LUX_CSS.home, ticker: LUX_CSS.name, market: LUX_CSS.market, long: LUX_CSS.board, short: LUX_CSS.board, watch: LUX_CSS.board,
   macro: LUX_CSS.macro, rotation: LUX_CSS.macro, positioning: LUX_CSS.macro, events: LUX_CSS.macro, political: LUX_CSS.macro,
   moves: LUX_CSS.tools, flowlab: LUX_CSS.tools, ledger: LUX_CSS.tools, waterfall: LUX_CSS.tools, desk: LUX_CSS.tools, strategy: LUX_CSS.tools,
-  flows2: LUX_CSS.tools, now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own,
+  now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own,
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
@@ -2104,7 +2062,7 @@ const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, market: L
 const LUX_READS = "universe?cols=t,sec,chg,iv30p,ed,rd";
 
 export const DESIGN_PAGES = Object.freeze([
-  "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
+  "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
   "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "login", "doc",
 ]);
 
@@ -2210,6 +2168,6 @@ export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, flows2Page, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
 };
 
