@@ -174,7 +174,7 @@ async function battery(patch = {}, only = null) {
       const w = await open(size, { patch: shown, view });
       await w.page.evaluate(async (t) => {
         const U = window.FlowsUI;
-        window.FlowsUI = Object.freeze({ ...U, freshFrom: null, freshness: Object.freeze({ ...U.freshness, market: () => ({ open: true }) }), rt: Object.freeze({ ...U.rt, on: () => () => {}, fresh: () => ({ state: "live", session: null }), quote: () => ({ price: 142.5, prevClose: 140, tapeTime: new Date().toISOString() }), gex: () => ({ gOi: -97.5e6, at: Date.now(), lagS: 1 }), alerts: () => null, prints: () => null }) });
+        window.FlowsUI = Object.freeze({ ...U, freshFrom: null, freshness: Object.freeze({ ...U.freshness, market: () => ({ open: true }) }), rt: Object.freeze({ ...U.rt, on: () => () => {}, fresh: () => ({ state: "live", session: null }), quote: () => ({ price: 151.5, prevClose: 150, tapeTime: new Date().toISOString() }), gex: () => ({ gOi: -12.3e6, at: Date.now(), lagS: 1 }), alerts: () => null, prints: () => null }) });
         await window.FlowsUI.defer("live");
         window.FlowsUI.tickerLive.start({ t, LIVE: {}, glance: window.__glance, take: () => {}, quote: () => null });
       }, NAME);
@@ -185,7 +185,7 @@ async function battery(patch = {}, only = null) {
         const note = document.querySelector(".ftg-gx"), n = seen(note) ? box(note) : null, all = [...document.querySelectorAll(".ftg-rh, .ftg-railbox svg text, .fb-read > *, .fb-chip, .ftg-xchip")].filter(seen).map(box);
         return { n, last: seen(document.querySelector(".ftg-live")), hit: n ? all.filter((o) => o.l < n.r && o.r > n.l && o.y0 < n.y1 - 2 && o.y1 > n.y0 + 2).map((o) => o.t) : null, in: !!n && n.l >= panel.left && n.r <= panel.right, count: all.length };
       });
-      rule("live " + view[0] + ": THE DEALERS' GAMMA NOW STANDS BY ITS OWN COLUMN AND ON NO OTHER WORD, AND THE LAST PRICE IS LEFT TO THE HEADER", !!r.n && /now \u2212\$97\.5M/.test(r.n.t) && !r.last && r.hit.length === 0 && r.in && r.count > 4, JSON.stringify(r));
+      rule("live " + view[0] + ": THE DEALERS' GAMMA NOW STANDS BY ITS OWN COLUMN AND ON NO OTHER WORD, AND THE LAST PRICE IS LEFT TO THE HEADER", !!r.n && /now \u2212\$12\.3M/.test(r.n.t) && !r.last && r.hit.length === 0 && r.in && r.count > 4, JSON.stringify(r));
       rule("live " + view[0] + ": NOTHING FAILED", w.errors.length === 0, w.errors[0]);
       await w.close();
     }
