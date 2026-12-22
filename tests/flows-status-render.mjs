@@ -116,7 +116,7 @@ async function core(page, asked) {
   const neurons = rows.find((m) => /^Model neurons/.test(m.nm)) || {};
   expect(/Flagged alerts\s+socket\s+yes\s+2\.1 s ago\s+2\.3 s\s+7\.4 s/.test(rail), "the flagged-alert row prints the item lag 2.3 s and 7.4 s: " + rail.slice(0, 900));
   expect(/Landed 19:51 TRT/.test(eng) && /Last tick 21:40 TRT/.test(eng), "engine times are TRT: " + eng.slice(0, 300));
-  expect(/Read at 21:41:07 TRT/.test(meta), "the read time is 21:41:07 TRT: " + meta);
+  expect(/Read at 21:41:(?:0[7-9]|1\d) TRT/.test(meta), "the read time is 21:41:07 TRT, or the seconds the page took: " + meta);
   expect(!/\b(UTC|EDT|EST|GMT)\b|\bET\b/.test(all), "no other time zone is named");
   expect(new RegExp("All " + uniq(asked).length + " sources read\\.").test(note), "the source count is the number of routes asked (" + uniq(asked).length + "): " + note);
   expect(neurons.at === "14,900" && neurons.of === "30,000" && neurons.sh === "50%", "the model's neurons are measured against the enforced cap: " + JSON.stringify(neurons));
@@ -256,7 +256,7 @@ try {
     const sw = await switchesOf(page);
     ok(/Read-only/.test(sw) && /FLOWS_RT_UPSTREAM\s+socket/.test(sw) && OPS_SWITCHES.every((k) => sw.includes(k)), "the switches are read-only and every one is listed: " + sw.slice(0, 240));
     eq(await page.evaluate(() => [...document.querySelectorAll("#stSw tbody tr")].filter((r) => r.lastElementChild.textContent.trim().length < 12).map((r) => r.firstElementChild.textContent)), [], "and every one says what it does, none a bare dash");
-    for (const id of ["stEng", "stRail", "stNight", "stSw"]) eq(await page.evaluate((x) => document.getElementById(x + "Asof").textContent, id), "read 21:41:07 TRT", id + " states when it was read, in TRT");
+    for (const id of ["stEng", "stRail", "stNight", "stSw"]) ok(/^read 21:41:(?:0[7-9]|1\d) TRT$/.test(await page.evaluate((x) => document.getElementById(x + "Asof").textContent, id)), id + " states when it was read, in TRT");
     eq(await page.evaluate(() => document.getElementById("stReady").textContent), "Readiness: Ready. US session open.", "the readiness line");
     ok(await page.evaluate(() => document.getElementById("stWhy").hidden), "no blockers, no blockers button");
     await page.close();
@@ -339,7 +339,11 @@ try {
     eq(flat(await text(page, "#stSay")), "All 12 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
     eq((await rowsOf(page, "lFeeds")).map((r) => [r.nm, r.p5, r.p9]), [["Prices", "1.8 s", "4.9 s"], ["Flagged alerts", "2.3 s", "7.4 s"], ["Dealer gamma", "21.0 s", "50.0 s"], ["Market tide", "31.0 s", "58.0 s"], ["News", "40.0 s", "4 min"]], "the rail topic by topic, alerts and news against the item's own time");
     const rulers = await page.evaluate(() => [...document.querySelectorAll("#lFeeds .lx-tr")].map((n) => { const svg = n.querySelector("svg.lx-mk"); return svg ? svg.querySelectorAll("path").length : 0; }));
-    ok(rulers.every((n) => n >= 3), "each with its lag drawn on the one log scale: " + rulers.join(" "));
+    ok(rulers.every((n) => n >= 3), "each with its lag drawn against its own late line: " + rulers.join(" "));
+    const barsOf = (p) => p.evaluate(() => [...document.querySelectorAll("#lStored .lx-tr")].map((n) => { const ds = [...n.querySelectorAll("svg.lx-mk path")].map((q) => q.getAttribute("d")), late = Number(ds.map((d) => /^M([\d.]+) 0V/.exec(d)).find(Boolean)[1]) - 0.5, ends = ds.map((d) => /^M0 [\d.]+H([\d.]+)$/.exec(d)).filter(Boolean).map((m) => Number(m[1])); return Math.round(Math.min(...ends) / late * 200) / 200; }));
+    const due = opsFor().live.filter((l) => l.present !== false).map((l) => l.ageS / l.staleS).sort((x, y) => y - x), offLine = (bars) => bars.findIndex((b, i) => Math.abs(b - due[i]) > 0.012);
+    const bars = await barsOf(page);
+    ok(bars.length >= 6 && offLine(bars) < 0, "EACH STORED FEED IS A BAR TOWARDS ITS OWN LATE LINE, at its age's share of it: " + JSON.stringify([bars, due.slice(0, bars.length)]));
     const stored = await rowsOf(page, "lStored"), ages = await page.evaluate(() => [...document.querySelectorAll("#lStored .lx-tr")].length);
     ok(stored.length === ages && stored[0].nm === "Funds" && stored[0].ag === "4 min" && stored[0].la === "25 min" && stored[0].be === "5.0 s", "stored feeds, the nearest to late first: " + JSON.stringify(stored[0]));
     eq(await text(page, "#lStoredMeta"), "all 12 on time", "counted beside the title");
@@ -361,6 +365,9 @@ try {
     const t = await openDialog(page, "lTimeDlg");
     ok(/Retries 14, rate limited 2/.test(t) && /Channels 11 wanted, 11 joined, 10 acknowledged, 1 refused/.test(t) && /Messages 412,000, 83\.9 MiB/.test(t), "timing detail: " + t.slice(0, 300));
     await page.close();
+    const one = await open(browser, { view: "latency", mutate: (x, f) => (f === "flows-status-latency.js" ? x.replace("line = num(d.stale), key", "line = 2700, key") : x) });
+    ok(offLine(await barsOf(one.page)) >= 0, "PLANTED WRONG BUILD, every feed drawn against one line, fails the bars");
+    await one.page.close();
   }
 
   {

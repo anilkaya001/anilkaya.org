@@ -163,19 +163,23 @@
     aim(null);
   }
 
-  const SCALE = [1, 3600], place = (v, w) => 1 + (Math.log(Math.min(SCALE[1], Math.max(SCALE[0], v))) - Math.log(SCALE[0])) / (Math.log(SCALE[1]) - Math.log(SCALE[0])) * (w - 3);
+  const LATE = 0.84, toLate = (v, line, w) => (num(v) === null || !(line > 0) ? null : Math.min(w - 1, Math.max(0, v) / line * Math.round(w * LATE)));
   const ruler = (get, o) => ({ k: "ru", l: true, min: 96, w: "minmax(96px, 1.7fr)", p: 0, ...o, f(n, r, c) {
-    const d = get(r) || {}, key = [c.w, c.h, d.v, d.hi, d.live, d.stale].join("|"), y = Math.round(c.h / 2) + 0.5;
+    const d = get(r) || {}, line = num(d.stale), key = [c.w, c.h, d.v, d.hi, d.live, line].join("|"), y = Math.round(c.h / 2) + 0.5;
     T.attr(n, "title", d.said || null);
     if (n.ruK === key) return;
     n.ruK = key;
     const svg = s("svg", { class: "lx-mk", width: c.w, height: c.h, viewBox: `0 0 ${c.w} ${c.h}`, "aria-hidden": "true", focusable: "false" });
-    s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` + [1, 10, 60, 600, 3600].map((v) => "M" + Y0(place(v, c.w)) + " " + (y - 2) + "V" + y).join("") }, svg);
-    for (const [v, tall] of [[d.live, 5], [d.stale, 8]]) if (num(v) !== null) s("path", { class: "lx-rule-r", d: "M" + Y0(place(v, c.w)) + " " + (y - tall) + "V" + (y + 2) }, svg);
-    if (num(d.v) !== null) {
-      const tone = num(d.stale) !== null && d.v >= d.stale ? "down" : num(d.live) !== null && d.v > d.live ? "amber" : "white", a = place(d.v, c.w), b = num(d.hi) === null ? null : place(d.hi, c.w);
-      if (b !== null) L.beam(svg, "M" + L.f1(a) + " " + y + "H" + L.f1(Math.max(a + 1, b)), { tone, w: 1.8, k: 0.5, cap: "butt" });
-      L.beam(svg, "M" + L.f1(a) + " " + (y - 6) + "V" + y, { tone, w: 2, k: 0.9, cap: "butt" });
+    s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
+    if (line > 0) {
+      const at = toLate(d.v, line, c.w), far = toLate(d.hi, line, c.w), live = toLate(d.live, line, c.w);
+      s("path", { class: "lx-rule-r", d: "M" + (Math.round(c.w * LATE) + 0.5) + " 0V" + c.h }, svg);
+      if (live !== null) s("path", { class: "lx-rule-r", d: "M" + Y0(live) + " " + (y - 4) + "V" + (y + 4) }, svg);
+      if (at !== null) {
+        const tone = d.v >= line ? "down" : num(d.live) !== null && d.v > d.live ? "amber" : "white", end = Math.max(2, at);
+        if (far !== null && far > end + 1) L.beam(svg, "M" + L.f1(end) + " " + y + "H" + L.f1(far), { tone, w: 1.4, k: 0.35, cap: "butt" });
+        L.beam(svg, "M0 " + y + "H" + L.f1(end), { tone, w: 2.4, k: 0.9, cap: "butt" });
+      }
     }
     n.replaceChildren(svg);
   } });
@@ -183,10 +187,10 @@
   const first = (o) => ({ k: "nm", l: true, lead: true, min: 104, w: "minmax(104px, 1fr)", p: 0, f(n, r) { T.put(n, r.name); T.attr(n, "title", r.id); }, ...o });
   const listOf = (id, label, cols) => { const el = $(id), foot = $(id + "More"), t = T.table(el, { label, key: (r) => r.id, cols, fill: [24, 30], fit(shown, total) { if (!foot) return; foot.hidden = total <= shown; if (total > shown) foot.textContent = "+" + (total - shown) + " more"; } }); return { set(rows) { el.style.setProperty("--n", String(rows.length)); t.set(rows); } }; };
   const stored = listOf("lStored", "Stored feeds, the nearest to late first", () => [first({ t: "Feed" }),
-    ruler((r) => ({ v: r.age, live: r.live, stale: r.stale, said: r.name + " is " + (r.age === null ? "not stored" : span(r.age * 1000) + " old; live up to " + span(r.live * 1000) + ", late after " + span(r.stale * 1000)) }), { t: "Age, from 1 s to 1 h", said: "One log scale for every feed. The short mark ends its live window, the tall one is where it is late." }),
+    ruler((r) => ({ v: r.age, live: r.live, stale: r.stale, said: r.name + " is " + (r.age === null ? "not stored" : span(r.age * 1000) + " old; live up to " + span(r.live * 1000) + ", late after " + span(r.stale * 1000)) }), { t: "Age against its late line", said: "Each feed against its own line, the one that runs down the list. The short mark ends its live window." }),
     T.cell.text((r) => (r.age === null ? null : span(r.age * 1000)), { k: "ag", t: "Now", min: 48, p: 0, why: (r) => (r.age === null ? "No row is stored" : null) }), T.cell.text((r) => (r.stale === null ? null : span(r.stale * 1000)), { k: "la", t: "Late after", min: 58, p: 1 }),
     T.cell.text((r) => (r.behind === null ? null : span(r.behind * 1000)), { k: "be", t: "Read behind", min: 70, p: 2, said: "How far behind the feed's own stamp the row was when it was read", why: (r) => (r.behind === null ? "The feed puts no stamp on this one" : null) })]);
-  const topics = listOf("lFeeds", "The rail, topic by topic", () => [first({ t: "Topic" }), ruler((r) => ({ v: r.p50, hi: r.p95, live: r.live, stale: r.stale, said: r.said }), { t: "Lag, from 1 s to 1 h", said: "From the typical lag to the slowest twentieth, on the scale of the stored feeds" }),
+  const topics = listOf("lFeeds", "The rail, topic by topic", () => [first({ t: "Topic" }), ruler((r) => ({ v: r.p50, hi: r.p95, live: r.live, stale: r.stale, said: r.said }), { t: "Lag against its late line", said: "The typical lag, then the slowest twentieth, each topic against its own line" }),
     T.cell.text((r) => (r.p50 === null ? null : span(r.p50 * 1000)), { k: "p5", t: "Typical", min: 48, p: 0, why: (r) => r.said }), T.cell.text((r) => (r.p95 === null ? null : span(r.p95 * 1000)), { k: "p9", t: "Slow", min: 48, p: 1, said: "Nineteen in twenty were faster", why: (r) => r.said })]);
 
   const READ_NAME = { rail: "Rail status", ops: "Engines and limits", opsAi: "Model outcomes", cover: "Stored payloads", hb: "Heartbeat", series: "Price ages", meta: "Run record", ready: "Readiness", ai: "Model spend" };
