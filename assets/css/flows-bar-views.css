@@ -198,6 +198,7 @@
   .qv-pair.is-fl[data-few] > .qv-c { display: block; }
   .qv-side { justify-content: space-evenly; }
   .qv-rows.is-led { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  .qv-rows.is-led > li, .qb-ans .qv-th.is-led { grid-template-columns: 132px minmax(16px, 1fr) 66px 52px; }
   .qb-ans .qv-th.is-led { width: calc(50% - 16px); }
 }
 @container qbv (min-width: 640px) and (max-width: 899.98px) {
