@@ -75,6 +75,23 @@
   const across = (box, n) => (i) => box.x + i / (n - 1) * box.w;
   const place = (box, n) => (x) => clamp(Math.round((x - box.x) / box.w * (n - 1)), 0, n - 1);
   const lane = (y, h, lo, hi) => (v) => y + h - (v - lo) / (hi - lo) * h;
+  function seat(line, other, X, Y, foot, want, half) {
+    const step = X(1) - X(0), reach = Math.ceil(half / step), base = Y(1);
+    let best = null;
+    for (let i = reach + 2; i < line.length - reach - 2; i++) {
+      let top = Infinity, low = -Infinity;
+      for (let j = i - reach; j <= i + reach; j++) { const y = Y(line[j]); top = Math.min(top, y); low = Math.max(low, y); }
+      for (const up of [true, false]) {
+        const a = up ? top - 22 : low + 6, b = a + 16;
+        if (b > foot) continue;
+        let over = Infinity, under = Infinity;
+        for (let j = i - reach - 1; j <= i + reach; j++) { const y = j < i - reach ? base : Y(other[j]); if (y < b) over = Math.min(over, a - y); if (y > a) under = Math.min(under, y - b); }
+        const score = Math.min(over, under, 26) - 0.6 * Math.abs(Y(line[i]) - (up ? b : a)) - 0.03 * step * Math.abs(i - want);
+        if (!best || score > best.score) best = { i, y: up ? b : a, up, score };
+      }
+    }
+    return best;
+  }
   function lanes(box) { const each = box.h / 3, room = box.phone ? 20 : 26; return { top: (j) => box.y + j * each, Y: (j, v) => lane(box.y + j * each + room, each - room - (j < 2 ? 14 : 4), Math.min(...v), Math.max(...v)) }; }
   function years(p, box, date, X, every, of = (i) => i) {
     date.forEach((d, i) => {
@@ -316,8 +333,9 @@
           p.as("kept", { from: null }).path(s.kept.map((v, i) => [X(i), Y(v)]), { upto: seen / s.n, w: 1.3, k: 0.88, glow: 0.12 });
           p.as("now", { from: null }).beam(X(s.i), Y(s.kept[s.i]), X(s.i), Y(s.market[s.i]), { w: 0.7, k: 0.4 });
           p.me(X(s.i), Y(s.kept[s.i]));
-          const g = s.apart, around = (v, f) => f(...v.slice(Math.max(0, g - 7), g + 8).map(Y));
-          if (seen >= g) { p.label("kept", X(g), around(s.kept, Math.min) - 10, "portfolio", { align: "c", up: true, hot: true }); const low = around(s.market, Math.max) + 10, high = around(s.market, Math.min) - 8, gap = high - around(s.kept, Math.max) > 34; p.label("market", X(g), gap ? high : Math.abs(low + 8 - Y(1)) < 14 ? Y(1) + 8 : low, "market", { align: "c", up: gap }); }
+          const size = [box.x, box.y, box.w, box.h].map(Math.round).join(" "), foot = box.y + box.h;
+          if (!s.seats || s.seats.size !== size) s.seats = { size, kept: seat(s.kept, s.market, X, Y, foot, s.apart, 28), market: seat(s.market, s.kept, X, Y, foot, s.apart, 24) };
+          for (const [key, word] of [["kept", "portfolio"], ["market", "market"]]) { const at = s.seats[key]; if (at && seen >= Math.min(s.n, at.i + 12)) p.label(key, X(at.i), at.y, word, { align: "c", up: at.up, hot: key === "kept" }); }
           years(p, box, s.date, X, [4, 5]);
         },
         touch: { key: "t", min: 0, max: 240, step: 1, after: 5800, label: "Month", hint: "Take any month", at: (s, box) => { const all = [...s.kept, ...s.market]; return [across(box, s.n + 1)(s.i), lane(box.y, box.h, Math.log(Math.min(...all)), Math.log(Math.max(...all)))(Math.log(s.kept[s.i]))]; }, of: (x, y, s, box) => place(box, s.n + 1)(x), near: () => true, text: (s) => `${s.when}, ${fixed(s.kept[s.i], 2)} dollars` },
@@ -384,6 +402,7 @@
         draw(p, s, box) {
           const X = across(box, s.n + 1), Y = lane(box.y, box.h * 0.86, -0.45, 1.36), seen = s.held ? s.n : s.t;
           p.as("line", { from: null }).dash(box.x, Y(0), box.x + box.w, Y(0), { k: 0.4 });
+          if (box.h > 380) p.label("zero", box.x, Y(0) - 5, "zero", { up: true, quiet: true });
           [["market", 1, 0.9], ["size", 2, 0.66], ["value", 3, 0.66]].forEach(([name, j, k]) => {
             p.as("all" + j, { from: null }).hairline(box.x, Y(s.three.b[j]), box.x + box.w, Y(s.three.b[j]), { k: 0.06 });
             p.as(j === 1 ? "month" : name, j === 1 ? { lag: 0.6 } : { from: "month", lag: 0.6 }).path(s.roll.map((b, i) => [X(i + WINDOW), Y(b[j])]), { upto: (seen - WINDOW) / (s.n - WINDOW), tone: "ice", w: j === 1 ? 1.4 : 1, k, glow: j === 1 ? 0.2 : 0.08 });
