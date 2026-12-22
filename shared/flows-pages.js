@@ -48,6 +48,7 @@ export const FIRST_READS = Object.freeze({
   market: reads("flowalerts", "market", "sectors", "movers", "pulse", "board?side=long", "board?side=short", "regime", "universe", "lk?k=market,breadth,vol,strips"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
+  draw: reads("card?t={t}"),
 });
 const early = (key) => (FIRST_READS[key] ? `<script id="fxEarly" src="${v("/assets/js/flows-early.js")}" data-reads="${FIRST_READS[key].join(" ")}"></script>\n` : "");
 
@@ -1822,11 +1823,11 @@ const VIEW_PRESETS = Object.freeze([
 const viewHandle = (k, name) => `<button type="button" class="vw-h" data-h="${k}" role="slider" aria-orientation="horizontal" aria-label="${name}" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" hidden><i></i><b></b></button>`;
 
 export function viewPage({ username = "", name = "" } = {}) {
-  const t = /^[A-Z][A-Z0-9.-]{0,9}$/.test(String(name)) ? String(name) : "";
+  const t = /^[A-Z][A-Z0-9.-]{0,9}$/.test(String(name)) ? String(name) : "", known = /^[A-Z.-]+$/.test(t) ? t : "{t}";
   return flowsDocument({
     title: "Draw your view",
     description: "Move the market's distribution and see the payoff and the listed structure nearest to your view.",
-    active: "strategy", username, chrome: false,
+    active: "strategy", username, chrome: false, first: "draw",
     styles: ["/assets/css/flows-view-tabs.css", "/assets/css/flows-view.css"],
     scripts: ["/assets/js/flows-quant-view.bundle.js", "/assets/js/flows-view-kit.js", "/assets/js/flows-view-stage.js", "/assets/js/flows-view-card.js", "/assets/js/flows-view.js"],
     body: `
@@ -1879,7 +1880,7 @@ export function viewPage({ username = "", name = "" } = {}) {
     </div></section>
   </div>
   <dialog class="vw-dialog" id="vwDialog" aria-labelledby="vwDialogH"><h2 id="vwDialogH">Your view as a table</h2><p>Fit is the structure's best growth over the most your view is worth.</p><div class="vw-rows" id="vwRows" tabindex="0"></div><form method="dialog"><button type="submit" class="vw-btn">Close</button></form></dialog>`,
-  });
+  }).replace("card?t={t}", "card?t=" + known);
 }
 
 export function strategyPage({ username = "" } = {}) {
