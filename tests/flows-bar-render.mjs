@@ -536,13 +536,14 @@ async function press(browser, S, t) {
   await page.locator("#fxPalX").click();
   await until(page, () => window.FlowsUI.define);
   await linked(page, "s");
-  const at = await page.evaluate(() => { const n = [...document.querySelectorAll('#bdBody .lx-tc[data-k="s"]')].find((x) => { const r = x.getBoundingClientRect(); return /\d/.test(x.textContent) && r.width > 0 && r.top > 80 && r.bottom < 760; }), r = n.getBoundingClientRect(); window.__cell = n; return [r.left + r.width / 2, r.top + r.height / 2]; });
+  const at = await page.evaluate(() => { const n = [...document.querySelectorAll('#bdBody .lx-tc[data-k="s"]')].find((x) => { const r = x.getBoundingClientRect(); return /\d/.test(x.textContent) && r.width > 0 && r.top > 80 && r.bottom < 760; }), r = n.getBoundingClientRect(); window.__cell = n; window.__clicks = 0; window.addEventListener("click", () => { window.__clicks += 1; }, true); return [r.left + r.width / 2, r.top + r.height / 2]; });
   const cdp = await ctx.newCDPSession(page), touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
   await touch("touchStart", [{ x: at[0], y: at[1] }]);
   await page.waitForTimeout(700);
   await touch("touchEnd", []);
   t.ok(await until(page, () => document.querySelector("#fxPop:popover-open .qd")), "ON A PHONE a long press explains the figure under the finger");
-  await page.evaluate(() => window.__cell.querySelector("a").click());
+  await page.waitForTimeout(120);
+  await page.evaluate(() => { if (!window.__clicks) window.__cell.querySelector("a").click(); }).catch(() => null);
   await page.waitForTimeout(300);
   t.eq(new URL(page.url()).pathname, "/flows/long/", "and letting go does not follow the link it stands in, in a browser that sends the click as well");
   await shot(page, "phone-explained");
