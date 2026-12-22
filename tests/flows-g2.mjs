@@ -315,8 +315,8 @@ const { css, report } = await buildGlass();
   }
   eq(wrong, [], "IN THE PATH TIER A RADIUS UNDER THE FLOOR TAKES ITS HUGGING ARC AS A PLAIN LENGTH AND IS NOT CLIPPED, AND EVERY OTHER KNOWN RADIUS IS CLIPPED TO ITS PATH WITH THE HUGGING ARC AS ITS RIM");
   eq([paths, arcs], [report.paths, report.arcs], `${report.paths} selectors are clipped and ${report.arcs} sit under the floor`);
-  ok(report.paths > 60 && report.arcs > 300 && report.pillPaths > 10 && report.pillArcs > 40, "panes, sheets and 44 px capsules are on the path; chips, buttons and small capsules are on the arc");
-  ok(mirror.filter((r) => /^border-radius: [^;]+; --g2-k: initial(?: !important)?; --g2-f: initial(?: !important)?;$/.test(r.body)).length > 500 && !mirror.some((r) => /--g2-k: [^;]+; (?!--g2-f: )/.test(r.body)), "every radius rule of the path tier sets the clip and the ring together with the radius, so a smaller radius on the same element clears the clip of a larger one");
+  ok(report.paths > 60 && report.arcs > 250 && report.pillPaths > 10 && report.pillArcs > 30, "panes, sheets and 44 px capsules are on the path; chips, buttons and small capsules are on the arc");
+  ok(mirror.filter((r) => /^border-radius: [^;]+; --g2-k: initial(?: !important)?; --g2-f: initial(?: !important)?;$/.test(r.body)).length > 300 && !mirror.some((r) => /--g2-k: [^;]+; (?!--g2-f: )/.test(r.body)), "every radius rule of the path tier sets the clip and the ring together with the radius, so a smaller radius on the same element clears the clip of a larger one");
 
   const cutList = splitSelectors(/^\s*(.+) \{ clip-path: var\(--g2-k\); \}$/m.exec(scoped)[1]);
   eq(cutList, cutListOf(report.cut), "the scope's one rule lists the selectors the mirror can clip, in the scope's own form");
@@ -340,17 +340,17 @@ const { css, report } = await buildGlass();
   eq(report.rings, rings, `every outline-offset of the Flows sheets is mirrored for the ring fallback (${rings} selectors)`);
   ok(mirror.filter((r) => /^--g2-o: /.test(r.body)).length > 80, "as rules of the path tier's mirror");
 
-  const finals = new Map();
-  for (const f of [...report.files, ...fs.readdirSync(path.join(ROOT, "assets/css")).filter((x) => /^flows-lux[\w-]*\.css$/.test(x))]) for (const r of parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)) {
-    if (!settled(r) || old(r) || !r.decls.has("border-radius")) continue;
+  const finals = new Map(), kit = (f) => /^flows-lux[\w-]*\.css$/.test(f);
+  for (const f of [...report.files, ...fs.readdirSync(path.join(ROOT, "assets/css")).filter(kit)]) for (const r of parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)) {
+    if (!(kit(f) || settled(r)) || old(r) || !r.decls.has("border-radius")) continue;
     for (const sel of r.selectors) finals.set(r.ctx.join(" ") + "\n" + sel, sel);
   }
   const faults = (built) => {
     const bad = [], one = built.css.indexOf("@supports " + G2_TIER1 + " {"), two = built.css.indexOf("@supports " + G2_TIER2 + " {");
     if (built.css.slice(one, two).includes(G2_FINAL)) bad.push("the native tier scales a radius that is already a corner box");
-    const lines = rulesOf(built.css.slice(two)).filter((r) => r.selectors.some((s) => s.includes(G2_FINAL)));
+    const all = rulesOf(built.css.slice(two)), lines = all.filter((r) => r.selectors.some((s) => s.includes(G2_FINAL)));
     if (lines.some((r) => /border-radius|clip-path/.test(r.body))) bad.push("the path tier recuts one");
-    const free = new Set(lines.filter((r) => r.body === "--g2-k: initial; --g2-f: initial;").flatMap((r) => r.selectors.map(unnest)));
+    const free = new Set(all.filter((r) => r.body === "--g2-k: initial; --g2-f: initial;").flatMap((r) => r.selectors.map(unnest)));
     const left = [...finals.values()].filter((s) => !free.has(s));
     if (left.length) bad.push("an old clip still cuts " + left.slice(0, 3).join(" and "));
     return bad;

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRouter } from "../../server/router.js";
-import { flowsPageRows } from "../../server/routes/flows-pages.js";
+import { flowsPageRows, FLOWS_GONE, FLOWS_PAGE_SLUGS, FLOWS_PUBLIC_SLUGS } from "../../server/routes/flows-pages.js";
 import { skyCookie, skyOf } from "../../shared/flows-sky.js";
 import { NOW, answersFrom } from "./page-answers.mjs";
 import { nightlyEmit } from "./nightly-emit.mjs";
@@ -43,6 +43,14 @@ export async function pageOf(pathname, { user = "member.alpha", cookie = "", env
   const res = await table.handle({ request: new Request(url, { headers }), url, env: { ...ENV, ...env }, ctx: {} });
   return { status: res.status, body: await res.text(), location: res.headers.get("Location") };
 }
+
+const QUERY = { ticker: "?t=NVDA", strategy: "?t=NVDA" };
+const kept = (slug) => !(slug in FLOWS_GONE);
+export const ROUTES = Object.freeze([
+  { id: "login", url: "/flows/login/", open: true },
+  ...FLOWS_PUBLIC_SLUGS.filter(kept).map((slug) => ({ id: slug, url: `/flows/${slug}/`, open: true })),
+  ...FLOWS_PAGE_SLUGS.filter(kept).map((slug) => ({ id: slug === "" ? "overview" : slug, url: `/flows/${slug ? slug + "/" : ""}${QUERY[slug] || ""}`, open: false })),
+]);
 
 const NAMES = { v: 1, sessionDate: "2026-08-24", t: ["AAPL", "AMD", "MSFT", "NVDA", "SPY"], nm: ["Apple", "Advanced Micro Devices", "Microsoft", "NVIDIA", "SPDR S&P 500"], lg: [null, null, null, null, null], d: ["2026-08-24", "2026-08-24", "2026-08-24", "2026-08-24", "2026-08-24"] };
 

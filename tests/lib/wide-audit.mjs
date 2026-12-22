@@ -1,5 +1,5 @@
 export const COVER = 0.9, GUTTER = 8, EMPTY = 0.15, ROOM = 4;
-export const MODULES = ".ui-card, .ui-mod, .ft-gchart, .ft-rail, .ftg-card, .ft-strip, .ft-verdict, .ft-dock, .mc-hero, .mk-hero, .flows-head, .fx-tabs";
+export const MODULES = ".ui-card, .ui-mod, .ft-gchart, .ft-rail, .ftg-card, .ft-strip, .ft-verdict, .ft-dock, .mc-hero, .mk-hero, .flows-head, .fx-tabs, #hmStrip";
 
 export const wideRead = ({ modules, gutter }) => {
   const main = document.getElementById("flowsMain") || document.querySelector(".flows-main");
@@ -21,7 +21,7 @@ export const wideRead = ({ modules, gutter }) => {
   }
   let lit = 0;
   for (const v of grid) lit += v;
-  const bodyOf = (mod) => mod.querySelector(":scope > .hm-body, :scope > .mk-body") || null;
+  const bodyOf = (mod) => mod.querySelector(":scope > .hm-body, :scope > .mk-body, :scope > .hx-b") || null;
   const inkBottom = (body) => {
     let low = body.getBoundingClientRect().top;
     const walk = document.createTreeWalker(body, NodeFilter.SHOW_ELEMENT);
@@ -43,13 +43,13 @@ export const wideRead = ({ modules, gutter }) => {
     if (!body) continue;
     const br = body.getBoundingClientRect();
     let count = 0, rowH = 0;
-    for (const list of body.querySelectorAll(".ui-list, .hm-qlist, ul, ol, tbody, [role=list]")) {
+    for (const list of body.querySelectorAll(".ui-list, .hm-qlist, ul, ol, tbody, [role=list], .lx-tb")) {
       if (list.closest("[hidden]") || getComputedStyle(list).display === "none") continue;
       const vis = [...list.children].filter((c) => !c.hidden && c.tagName !== "BUTTON" && c.getBoundingClientRect().height > 1);
       if (vis.length > count) { count = vis.length; rowH = vis[vis.length - 1].getBoundingClientRect().height; }
     }
     const all = mod.querySelector(":scope > .ui-mod-h > :is(.hm-all, .mk-all)");
-    const said = mod.querySelector(":scope > .ui-mod-h .hm-count");
+    const said = mod.querySelector(":scope > .ui-mod-h :is(.hm-count, .lx-meta)");
     const nums = said ? (said.textContent.match(/\d+/g) || []).map(Number) : [];
     const free = br.bottom - Math.min(br.bottom, inkBottom(body));
     lists.push({ id: mod.id, rows: count, rowH, free, cut: Boolean(all && !all.hidden && getComputedStyle(all).display !== "none"), total: nums.length ? Math.max(...nums) : 0, tall: br.height });

@@ -4,7 +4,7 @@
   if (!UI || UI.floor) return;
   const { h, F, DASH } = UI;
   const LEAN_WHY = { none: "None of its premium carries a side, so no lean is read.", rest: "The feed reports this remainder only as a total, with no side." };
-  const SWEEP_ETFS = "Other ETFs", SWEEP_INDICES = "Other indices", REST_LABEL = "Not read";
+  const SWEEP_ETFS = "Other ETFs", SWEEP_INDICES = "Other indices", REST_LABEL = "The rest";
   const MEASURES = [
     { id: "premium", label: "Premium", noun: "flagged premium", nounS: "whole-session premium" },
     { id: "volume", label: "Volume", noun: "flagged contracts", nounS: "whole-session contracts" },
@@ -20,7 +20,7 @@
     { id: "other", label: "Other funds" },
     { id: "stocks", label: "Stocks by sector" },
     { id: "etf", label: "Sector ETFs" },
-    { id: "rest", label: "Not read" },
+    { id: "rest", label: "The rest" },
   ];
   const FUNDS = ["SPY", "QQQ", "IWM", "DIA"];
   const SECTOR_ETFS = [["XLK", "Tech"], ["XLC", "Comms"], ["XLY", "Cyclicals"], ["XLF", "Financials"], ["XLV", "Health care"], ["XLI", "Industrials"], ["XLP", "Staples"], ["XLE", "Energy"], ["XLB", "Materials"], ["XLU", "Utilities"], ["XLRE", "Real estate"]];
@@ -479,6 +479,7 @@
     }
   }
 
+  const HOLD_MS = 1200;
   const WEEK = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday" };
 
   K.view("floor", (panel, kit) => {
@@ -515,18 +516,20 @@
       for (const t of list) {
         const net = netOf(t), prem = valueOf(t, "premium"), who = names(t), b = boundsOf(t);
         const was = past && past.get(t.id);
-        out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "the rest" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
+        out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "only a total" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
         if (S.sel === t.id && who.length && !(who.length === 1 && who[0].t === t.label)) for (const x of who) { const nb = leanBounds(x.net, x.prem, x.sided); out.push({ id: t.id + "/" + x.t, child: x.t, prem: x.prem, vol: null, share: x.prem / model3.total, rel: x.prem / model3.total / top, net: x.net, lean: isNum(x.net) && x.prem > 0 ? x.net / x.prem : null, b: nb, who: "" }); }
       }
       return out;
     }
 
-    const label = (n, r) => {
-      const was = n.mkL;
-      if (was === (r.child || r.label)) return;
-      n.mkL = r.child || r.label;
+    const label = (n, r, c) => {
+      const small = r.small && (!r.rest || c.w > 128) ? r.small : "", key = (r.child || r.label) + "|" + small;
+      if (n.mkL === key) return;
+      n.mkL = key;
+      n.title = r.rest ? "The feed gives this part only as a total, with no class and no side." : "";
       const go = n.querySelector(".lx-go"), A = window.FlowsUI.asset;
-      n.replaceChildren(...[go, r.child ? h("span", { class: "mk-ind", "aria-hidden": "true" }) : null, r.child && A ? A.mark(r.child, { size: 16 }) : null, h("b", { class: "lx-tk" + (r.child || r.rest ? " is-kid" : "") }, r.child || r.label), r.small ? h("small", { class: "lx-tf" }, r.small) : null].filter(Boolean));
+      if (r.child && A) A.load().catch(() => null);
+      n.replaceChildren(...[go, r.child ? h("span", { class: "mk-ind", "aria-hidden": "true" }) : null, r.child && A ? A.mark(r.child, { size: 16 }) : null, h("b", { class: "lx-tk" + (r.child || r.rest ? " is-kid" : "") }, r.child || r.label), small ? h("small", { class: "lx-tf" }, small) : null].filter(Boolean));
     };
     let top = 1;
     const cols = (w, coarse) => [
@@ -536,7 +539,7 @@
       when ? T.cell.text((r) => (isNum(r.was) && isNum(r.share) ? (Math.abs(r.share - r.was) < 0.0005 ? "0.0" : F.signed((r.share - r.was) * 100, 1)) : r.child ? "\u2060" : null), { k: "pv", t: "vs " + when.slice(0, 3), min: 46, p: 4, by: (r) => (isNum(r.was) && isNum(r.share) ? r.share - r.was : null), said: "Change in share since " + when + ", in points" }) : null,
       T.cell.range((r) => ({ v: r.lean, lo: r.b && r.b[0], hi: r.b && r.b[1], why: r.why }), { t: "Lean, \u00b150%", min: 92, w: "minmax(92px, 1.1fr)", p: 3, half: 0.5, said: "Bullish less bearish premium over all premium, by convention; the bracket allows for premium with no stated side" }),
       T.cell.text((r) => (isNum(r.lean) ? F.pct(r.lean, 0, true) : r.child ? "" : null), { k: "ln", t: w < 420 ? "Lean" : "", min: 40, p: 1, by: (r) => r.lean, tone: true }),
-      T.cell.money((r) => r.net, { k: "nt", t: "Net", min: 66, p: 5 }),
+      T.cell.money((r) => r.net, { k: "nt", t: "Net lean", min: 66, p: 5, said: "Bullish less bearish premium, by convention. The tide's net is calls less puts." }),
       T.cell.text((r) => (isNum(r.vol) ? F.num(r.vol) : r.child ? "" : null), { k: "vl", t: "Contracts", min: 62, p: 6, by: (r) => r.vol }),
       { k: "wh", t: "Largest names", min: 190, w: "minmax(190px, 1.1fr)", l: true, p: 7, f(n, r, c) { const all = r.who ? r.who.split(/\s+/) : [], out = []; let left = c.w; for (const t of all) { left -= 8 * t.length + 8; if (left < 0) break; out.push(t); } T.put(n, out.length ? out.join("  ") : "\u2060"); T.why(n, all.length > out.length ? all.join(", ") : null); } },
     ];
@@ -562,7 +565,7 @@
       const t = S.over || S.sel ? tileOf(S.over || S.sel) : null;
       if (!t) { kit.read("Floor", null); return; }
       const net = netOf(t), prem = valueOf(t, "premium"), vol = valueOf(t, "volume");
-      kit.read("Floor", [h("b", { class: "mk-rd-t" }, fullOf(t)), isNum(prem) ? kit.pair("premium", F.money(prem)) : h("span", { class: "mk-rd" }, whyNull(t, S.measure)), t.share === null ? null : kit.pair("share", F.pct(t.share, 1)), isNum(net) ? kit.pair("net", moneyS(net), base.toneOf(net)) : null, isNum(vol) ? kit.pair("contracts", F.num(vol)) : null]);
+      kit.read("Floor", [h("b", { class: "mk-rd-t" }, fullOf(t)), isNum(prem) ? kit.pair("premium", F.money(prem)) : h("span", { class: "mk-rd" }, whyNull(t, S.measure)), t.share === null ? null : kit.pair("share", F.pct(t.share, 1)), isNum(net) ? kit.pair("net lean", moneyS(net), base.toneOf(net)) : null, isNum(vol) ? kit.pair("contracts", F.num(vol)) : null]);
     }
 
     function refresh() { table.set(build()); draw(); note(); }
@@ -603,6 +606,16 @@
     }
     if (window.ResizeObserver) new ResizeObserver(() => { if (plot.clientWidth !== W || plot.clientHeight !== H) draw(); }).observe(plot);
     kit.need("funds");
-    return { paint(changed) { if (!model3 || ["alerts", "market", "funds", "universe"].some((k) => changed.has(k))) remake(); }, leave() { S.over = null; kit.read("Floor", null); } };
+    const PARTS = ["alerts", "market", "funds", "universe"];
+    let held = 0;
+    return {
+      paint(changed) {
+        const late = !model3 && PARTS.some((k) => D[k] === undefined);
+        if (late) { if (!held && PARTS.some((k) => D[k] !== undefined)) held = setTimeout(remake, HOLD_MS); return; }
+        clearTimeout(held);
+        if (!model3 || PARTS.some((k) => changed.has(k))) remake();
+      },
+      leave() { S.over = null; kit.read("Floor", null); },
+    };
   });
 })();

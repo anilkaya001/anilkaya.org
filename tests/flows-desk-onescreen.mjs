@@ -30,7 +30,7 @@ const measure = () => {
     if (r.left < -1 || r.right > innerWidth + 1) bad.push(`${m.id} is wider than the window`);
     if (wide && (r.top < 0 || r.bottom > innerHeight + 1)) bad.push(`${m.id} runs past the window's end`);
     if (m.scrollHeight > m.clientHeight + 1) bad.push(`${m.id} hides ${m.scrollHeight - m.clientHeight} px of itself`);
-    for (const c of m.querySelectorAll(".ui-mod-h > *, .dk-right > *, svg.ui-chart, .dk-stage svg, .dk-pay svg, .dk-legend, .dk-pairs > div, .dk-row, .dk-head, .dk-plan, .dk-step, .dk-alt")) {
+    for (const c of m.querySelectorAll(".ui-mod-h > *, .dk-right > *, svg.ui-chart, .dk-stage svg, .dk-pay svg, .dk-legend, .dk-pairs > div, .dk-row, .dk-row .dk-c, .dk-row > .ui-info, .dk-head, .dk-head > span, .dk-plan, .dk-step, .dk-alt")) {
       if (!seen(c)) continue;
       const q = c.getBoundingClientRect();
       if (q.left < r.left - 1 || q.right > r.right + 1 || q.bottom > r.bottom + 1) bad.push(`${m.id}: ${String(c.className.baseVal === undefined ? c.className : c.className.baseVal || "svg").slice(0, 24)} leaves its pane`);
@@ -44,6 +44,24 @@ const measure = () => {
     if (!seen(n) || n.closest("[hidden]")) continue;
     const s = getComputedStyle(n);
     if (n.scrollWidth > n.clientWidth + 1 && s.overflowX !== "visible") bad.push(`cut: "${n.textContent.slice(0, 40)}"`);
+  }
+  for (const row of [...document.querySelectorAll("#dkList .dk-row")].filter(seen).slice(0, 6)) {
+    const words = [], walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    for (let t; (t = walk.nextNode());) {
+      const p = t.parentElement;
+      if (!t.data.trim() || !seen(p) || p.closest("small, .dk-earn-t, .visually-hidden")) continue;
+      const g = document.createRange();
+      g.selectNodeContents(t);
+      for (const q of g.getClientRects()) {
+        let [l, r, top, end] = [q.left, q.right, q.top, q.bottom];
+        for (let n = p; n && n !== row; n = n.parentElement) if (getComputedStyle(n).overflowX !== "visible" && getComputedStyle(n).display !== "contents") { const c = n.getBoundingClientRect(); l = Math.max(l, c.left); r = Math.min(r, c.right); }
+        if (r - l > 1) words.push([l, r, top, end, t.data.trim(), t]);
+      }
+    }
+    for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) {
+      const a = words[i], b = words[j];
+      if (a[5] !== b[5] && Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1.5 && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 4) bad.push(`"${a[4]}" lies over "${b[4]}"`);
+    }
   }
   for (const t of document.querySelectorAll(".dk-stage svg text")) {
     const q = t.getBoundingClientRect(), b = t.ownerSVGElement.getBoundingClientRect();
@@ -66,6 +84,8 @@ const dialogRead = (sel) => {
   return bad;
 };
 
+const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+
 async function sweep(page, w, { deep = true } = {}) {
   const out = [];
   const first = await page.evaluate(measure);
@@ -79,7 +99,7 @@ async function sweep(page, w, { deep = true } = {}) {
     if ((await page.locator("#dkShowAll").textContent()).trim() !== "All " + first.total) out.push("the button does not count every line");
     await page.locator("#dkShowAll").click();
     await page.waitForSelector(".dk-all-dlg[open]");
-    await page.waitForTimeout(120);
+    await settled(page);
     out.push(...(await page.evaluate(dialogRead, ".dk-all-dlg")).map((x) => "every line: " + x));
     if ((await page.locator(".dk-all-dlg .dk-row").count()) !== first.total) out.push("the sheet does not hold every line");
     await page.keyboard.press("Escape");
@@ -89,7 +109,7 @@ async function sweep(page, w, { deep = true } = {}) {
   if (await page.locator("#dkTerms").isVisible()) {
     await page.locator("#dkTerms").click();
     await page.waitForSelector("#dkScDialog[open]");
-    await page.waitForTimeout(120);
+    await settled(page);
     out.push(...(await page.evaluate(dialogRead, "#dkScDialog")).map((x) => "terms: " + x));
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("#dkScDialog[open]"));
@@ -154,28 +174,31 @@ try {
   }
 
   const SRC = (rel) => fs.readFileSync(new URL(rel, REPO), "utf8");
-  const BOTH = STATES[2][1], RISK = STATES[1][1], SC = STATES[3][1];
+  const BOTH = STATES[2][1], RISK = STATES[1][1], SC = STATES[3][1], three = payloads(RISK);
+  const smiling = { ...three, SYX101: { ...three.SYX101, ivSurface: { status: "thin", asOf: "2026-09-29", expiries: [], rows: [], reason: "too few quotes" } } };
   const MUT = [
     ["a list that is never fitted", "assets/js/flows-desk.js", [["while (kept > 1 && over()) rows[--kept].hidden = true;", "void kept;"]], RISK.replace("d30", "any"), [1440, 900]],
-    ["a picture that keeps one height whatever its stage", "assets/js/flows-desk.js", [["const H = host.clientHeight || 300;\n    geo = DS.frontier", "const H = 420;\n    geo = DS.frontier"]], RISK, [1440, 820]],
+    ["a picture that keeps one height whatever its stage", "assets/js/flows-desk.js", [["const H = host.clientHeight || 300;\n    const fronts", "const H = 420;\n    const fronts"]], RISK, [1440, 820]],
     ["a control row that grows", "assets/css/flows-desk.css", [["min-width: 0; min-height: 32px; margin-bottom: 12px; }", "min-width: 0; min-height: 320px; margin-bottom: 12px; }"]], RISK, [1440, 820]],
-    ["sizing kept in two columns on a tablet", "assets/css/flows-desk.css", [["  .dk-plan .ui-metrics { grid-template-columns: minmax(0, 1fr); }\n", ""]], BOTH, [1024, 768]],
+    ["a plan that is never fitted to a short pane", "assets/js/flows-desk.js", [["if (box.scrollHeight <= box.clientHeight + 1) break; n.hidden = true; }", "break; }"]], BOTH, [1024, 768]],
     ["a chip's hidden words left to widen the page", "assets/css/flows-desk.css", [[".dk-chipw { position: relative; ", ".dk-chipw { "], [".dk-chips { position: relative; ", ".dk-chips { "]], RISK, [390, 844]],
     ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["x: flip ? Math.max(left + wide - 10, cx - 14) : cx + 14,", "x: flip ? cx - 14 : cx + 14,"]], RISK, [320, 568]],
-    ["the smile left under the frontier", "assets/css/flows-desk.css", [[".dk-grid[data-view=\"frontier\"] > #dkP-smile, .dk-grid[data-view=\"smile\"] > #dkP-frontier { display: none; }\n", ""]], RISK, [1440, 900]],
+    ["the smile left under the frontier", "assets/css/flows-desk.css", [[".dk-grid[data-view=\"frontier\"] > #dkP-smile, .dk-grid[data-view=\"smile\"] > #dkP-frontier { display: none; }\n", ""]], RISK, [1440, 900], smiling],
     ["a phone that keeps the desk's columns", "assets/css/flows-desk.css", [["  .dk-four { grid-template-columns: minmax(0, 1fr); gap: 8px; }\n", "  .dk-four { grid-template-columns: repeat(4, 200px); gap: 8px; }\n"]], RISK, [390, 844]],
+    ["a short call's premium laid over its ratio on a phone", "assets/css/flows-desk.css", [["  .dk-row[data-strategy=\"sc\"][data-ratio] .dk-prem { display: none; }\n", ""]], SC, [390, 844]],
+    ["short calls that keep every column on a tablet", "assets/css/flows-desk.css", [["  .dk-list.is-sc :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(90px, 1fr) minmax(130px, 1fr) minmax(146px, 1.1fr) minmax(46px, 0.6fr) minmax(52px, 0.7fr) minmax(62px, 0.8fr) 16px 20px; }\n  .dk-list.is-sc :is(.dk-prem, .dk-collat, [data-c=\"Premium\"], [data-c=\"Collateral\"]) { display: none; }\n", ""]], SC, [1024, 768]],
     ["a wide sheet on a phone", "assets/css/flows-lux-tools.css", [["{ width: 100vw; max-width: 100vw; margin: auto 0 0; }", "{ width: 1080px; max-width: none; margin: auto; }"]], BOTH, [390, 844]],
     ["terms that open in a corner", "assets/css/flows-lux-tools.css", [["max-height: calc(100dvh - 24px); margin: auto; padding: 0;", "max-height: calc(100dvh - 24px); margin: 0; padding: 0;"]], SC, [1440, 900]],
   ];
   let planted = 0;
-  for (const [name, rel, edits, query, [w, h]] of MUT) {
+  for (const [name, rel, edits, query, [w, h], world] of MUT) {
     let text = SRC(rel);
     for (const [from, to] of edits) {
       eq(text.split(from).length - 1, 1, `the planted build "${name}" applies exactly once`);
       text = text.replace(from, () => to);
     }
     if (!mine()) continue;
-    const page = await openDesk(browser, { payloads: payloads(query), query, errors: [], viewport: { width: w, height: h },
+    const page = await openDesk(browser, { payloads: world || payloads(query), query, errors: [], viewport: { width: w, height: h },
       before: (p) => p.route(new RegExp("/" + rel.replace(/[.]/g, "\\.") + "(\\?.*)?$"), (r) => r.fulfill({ contentType: rel.endsWith(".css") ? "text/css" : "text/javascript", body: text })) });
     let bad = [];
     try { await ready(page, 1); bad = (await sweep(page, w)).bad; } catch (e) { bad = ["stopped: " + String(e.message).split("\n")[0]]; }

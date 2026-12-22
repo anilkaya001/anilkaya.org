@@ -16,7 +16,7 @@
   const LABEL = Object.freeze({ day: ["Day"], iv: ["Implied", "30d"], rv: ["Realised", "21d"], np: ["Net premium"], gex: ["Dealer \u03b3", "1%"], vol: ["Volume", "lots"], pc: ["Put/call", "lots"], oi: ["Open interest"], score: ["Score"],
     vrp: ["IV \u2212 RV", "pts"], skew: ["Skew", "25\u0394"], flow: ["Net premium"], flip: ["Gamma flip"], corr: ["Spot\u2013vol"], range: ["In its year"] });
 
-  const SHORT = Object.freeze({ np: ["Premium", "Prem."], flow: ["Premium", "Prem."], gex: ["Gamma", "\u03b3"], ts: ["Term"], rvol: ["Vol."], si: ["Short"], pc: ["P/C"], oi: ["Open int.", "OI"], flip: ["Flip"], corr: ["Corr."], range: ["Year"], rv: ["Real."] });
+  const SHORT = Object.freeze({ np: ["Premium", "Prem.", "Net"], flow: ["Premium", "Prem.", "Net"], gex: ["Gamma", "\u03b3"], ts: ["Term"], rvol: ["Vol."], si: ["Short"], pc: ["P/C"], oi: ["Open int.", "OI"], flip: ["Flip"], corr: ["Corr."], range: ["Year"], rv: ["Real."] });
 
   function quant(xs, p) {
     const v = known(xs).sort((a, b) => a - b);
@@ -35,7 +35,8 @@
   }
 
   const th = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
-  const placed = (r) => (!r ? "" : r.top ? "highest of " + r.n : r.low ? "lowest of " + r.n : th(bound(Math.round(r.p * 100), 1, 99)) + " pct of " + r.n);
+  const centile = (p) => Math.floor(100 * p + 0.5 + 1e-9);
+  const placed = (r) => (!r ? "" : r.top ? "highest of " + r.n : r.low ? "lowest of " + r.n : th(bound(centile(r.p), 1, 99)) + " pct of " + r.n);
   const far = (r) => (r ? Math.abs(2 * r.p - 1) : 0.4);
 
   function unpack(series) {
@@ -140,6 +141,14 @@
     return { list, split: said.some((r) => r[1] > 0) && said.some((r) => r[1] < 0) };
   }
 
+  function stand(card, feed, F, own) {
+    const zg = card && ok(card.panels && card.panels.levels) ? card.panels.levels.zeroGamma : null, flip = num(zg && zg.px), spot = num(card && card.spot) ?? num(last(bars(card).px)), r = reads(card, feed);
+    const g = r.list.reduce((a, q) => (Math.abs(q[1]) > Math.abs(a) ? q[1] : a), 0), d = flip === null || !(spot > 0) ? null : flip / spot - 1;
+    if (!g || (r.split && !own)) return null;
+    const side = r.split ? "The reads of dealer gamma disagree" : "Dealers are " + (g > 0 ? "long" : "short") + " gamma";
+    return side + (d === null ? ", with no flip on record." : "; the flip is " + (Math.abs(d) < 5e-4 ? "at the price, " : F.pct(Math.abs(d), 1) + (d < 0 ? " below, at " : " above, at ")) + F.px(flip) + ".");
+  }
+
   function strip(card, cardX, hist, F, now) {
     const T = now && card && now.session > card.sessionDate ? now : null, was = T ? whenOf(card.sessionDate, T.session, F) : "", going = T && T.going ? " so far" : "";
     const P = (card && card.panels) || {}, X = settled(cardX) || {}, H = settled(hist), fund = card.depth === "index" || card.depth === "fund", wait = !settled(cardX) || (!fund && !settled(hist));
@@ -169,10 +178,10 @@
           lead: dense ? "Each line is one session of the past year, at 30 days." : "The box is the middle half of its own year at 30 days; the line is the whole year.", facts: [["Median", F.pct(box.median, 1)], ["Middle half", F.pct(box.q1, 1) + " to " + F.pct(box.q3, 1)], ["Lowest", F.pct(box.min, 1)], ["Highest", F.pct(box.max, 1)], ["Sessions", String(box.samples)]] } : near.length >= LEAST ? { ...span(near, iv), rug: near, k: 0.35 + 0.65 * far(place(near, iv)), note: placed(place(near, iv)), lead: "Each line is one of the card\u2019s last sessions.", ...spread(near, (q) => F.pct(q, 1)) } : {}) });
     }
 
-    const rv = realised(px, 21), rvNow = num(rv[rv.length - 1]);
+    const rv = realised(px, 21), rvNow = num(rv[rv.length - 1]), rvHeld = ok(X.rv) ? num(X.rv.cc21) : null;
     if (rvNow !== null && known(rv).length >= LEAST) {
       const r = place(rv, rvNow);
-      add("rv", { fig: F.pct(rvNow, 1), v: rvNow, k: 0.35 + 0.65 * far(r), ...span(rv, rvNow), rug: rv, note: placed(r), lead: "Each line is a 21-session window of this card\u2019s closes, annualised.", ...spread(rv, (v) => F.pct(v, 1)) });
+      add("rv", { fig: F.pct(rvHeld !== null && Math.abs(rvHeld - rvNow) < 0.002 ? rvHeld : rvNow, 1), v: rvNow, k: 0.35 + 0.65 * far(r), ...span(rv, rvNow), rug: rv, note: placed(r), lead: "Each line is a 21-session window of this card\u2019s closes, annualised.", ...spread(rv, (v) => F.pct(v, 1)) });
     }
 
     const V = (H && H.volume) || {}, on = daysOf(H), at = new Map(day.map((d, i) => [d, px[i]])), live = H && !H.off;
@@ -258,6 +267,11 @@
     return null;
   }
 
+  function bar(card, feed, F, text, own, fits) {
+    const told = whole(text, fits), plain = card ? stand(card, feed, F, own || !told || /gamma/i.test(told)) : null;
+    return plain && fits(plain) ? plain : told;
+  }
+
   function choose(items, most) {
     const kinds = ["now", "drivers", "tensions", "watch"].map((k) => items.map((it, i) => (it[0] === k ? i : -1)).filter((i) => i >= 0)), out = [];
     for (let k = 0; out.length < most && kinds.some((q) => q.length > k); k++) for (const q of kinds) if (q.length > k && out.length < most) out.push(q[k]);
@@ -277,13 +291,13 @@
   const passed = (days, from, to) => new Set(days.filter((d) => d > from && d <= to)).size;
   const nearer = (unit, by) => String(unit).replace(/^in (\d+) sessions?$/, (all, n) => (n - by > 0 ? "in " + (n - by) + (n - by === 1 ? " session" : " sessions") : n - by === 0 ? "today" : ""));
 
-  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, first, today, whenOf, sentences, stems, whole, runs, CELLS });
+  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, stand, bar, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, first, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxName) return;
   const { h, s, F, DASH } = UI;
-  const { stage, svgIn, beam, point, smooth, pathOf, rule, fam, toneOf, hue, f1, fade, nextId } = L;
+  const { stage, svgIn, beam, point, smooth, pathOf, rule, fam, toneOf, hue, f1, f3, fade, nextId } = L;
   const POP = { "aria-haspopup": "dialog", "aria-controls": "fxPop", "aria-expanded": "false" };
   const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 
@@ -307,7 +321,7 @@
   function fitLabels(row) {
     let open = [...row.children].filter((n) => n.lnc && n.lnl);
     for (const n of open) { put(n.lnk, n.lnc.label); put(n.lnu, n.lnc.unit); }
-    for (let k = -1; open.length && k < 2; k++) {
+    for (let k = -1; open.length && k < 3; k++) {
       open = open.filter((n) => n.lnl.scrollWidth > n.lnl.clientWidth);
       for (const n of open) { const alt = SHORT[n.lnc.id] || []; put(n.lnu, ""); if (k >= 0) put(n.lnk, alt[Math.min(k, alt.length - 1)] || n.lnc.label); }
     }
@@ -318,35 +332,38 @@
     for (const n of over()) put(n.lnn, n.lnn.textContent.replace(/^\S+ \u00b7 /, ""));
   }
 
-  const NOW = { row: null, asked: 0, args: null, wake: null };
+  const NOW = { row: null, asked: 0, card: null, paint: null, wake: null };
   function now(card) {
     const r = NOW.row, m = UI.freshness.market();
     return r && card && r.ticker === card.ticker && r.session > card.sessionDate ? { ...r, going: m.open && m.today === r.session, was: whenOf(card.sessionDate, r.session, F) } : null;
   }
   function take(body) {
-    if (!NOW.args) return;
-    const card = NOW.args[1], t = today(body, card.ticker), had = now(card);
+    const card = NOW.card;
+    if (!card) return;
+    const t = today(body, card.ticker), had = now(card);
     if (!t || !(t.session > card.sessionDate) || (had && had.at > t.at)) return;
     NOW.row = t;
     const got = now(card);
     if (had && Object.keys(t).every((k) => t[k] === had[k])) return;
-    paintStrip(...NOW.args);
+    if (NOW.paint) NOW.paint();
     if (NOW.wake) NOW.wake(!had || had.session !== got.session);
   }
   function read() {
-    const m = UI.freshness.market(), card = NOW.args && NOW.args[1];
+    const m = UI.freshness.market(), card = NOW.card;
     if (!card || !m.weekday || !(m.today > card.sessionDate) || Date.now() - NOW.asked < 24e4) return;
     NOW.asked = Date.now();
     fetch("/api/flows/lk?k=strips", { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {});
   }
-  const follow = (wake) => { NOW.wake = wake; read(); };
+  const follow = (wake, card) => { NOW.wake = wake; if (card && !NOW.card) NOW.card = card; read(); };
 
   const TOTAL = { v: null };
   function paintStrip(host, card, cardX, hist, info) {
-    NOW.args = [host, card, cardX, hist, info];
+    NOW.card = card;
+    NOW.paint = () => paintStrip(host, card, cardX, hist, info);
     const cells = strip(card, cardX, hist, F, now(card)), gex = cells.find((c) => c.id === "gex");
     TOTAL.v = gex ? num(gex.v) : null;
     paintCells(host, cells, info, "Today inside its own year");
+    ask();
   }
   function paintCells(host, cells, info, label) {
     let row = host.querySelector(":scope > .ln-strip");
@@ -377,6 +394,56 @@
     if (row.scrollLeft !== left) row.scrollLeft = left;
   }
 
+  const LEVEL = Object.freeze({ call_wall: ["Call", "call"], put_wall: ["Put", "put"], gamma_flip: ["Flip", "flip"], max_pain: ["Pain", "pain"] });
+  function berths(list, room) {
+    const kept = [];
+    for (const l of list) { const a = bound(l.x - l.w / 2, 0, room - l.w), b = a + l.w; if (l.x >= 0 && l.x <= room && kept.every((k) => b + 7 <= k.a || a >= k.b + 7)) kept.push({ ...l, a, b }); }
+    return kept;
+  }
+  function strikes(d) {
+    const el = h("div", { class: "lx-plot ln-strikes" }), { row, dom, lo, hi, spot, marks } = d;
+    stage(el, (host, W, H) => {
+      const svg = svgIn(host, W, H, d.say), R = W - 34, X = (K) => (K - lo) / (hi - lo) * R, inside = (K) => num(K) !== null && K >= lo && K <= hi;
+      const a0 = 18, a1 = 18 + Math.round((H - 62) * 0.56), b0 = a1 + 30, b1 = H - 18, id = nextId("h");
+      s("rect", { width: 2, height: 4, class: "ftg-hatch" }, s("pattern", { id, width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, s("defs", null, svg)));
+      if (num(row.sd) !== null && num(spot) !== null) { const p = bound(X(spot * Math.exp(-row.sd)), 0, R), q = bound(X(spot * Math.exp(row.sd)), 0, R); s("path", { class: "ftg-sig", d: "M" + f1(p) + " " + a0 + "H" + f1(q) + "V" + a1 + "H" + f1(p) + "ZM" + f1(p) + " " + b0 + "H" + f1(q) + "V" + b1 + "H" + f1(p) + "Z" }, svg); }
+      const lines = marks.filter((m) => LEVEL[m.kind] && inside(m.px));
+      for (const m of lines) s("path", { class: "ftg-lv ftg-lv-" + m.kind, d: "M" + f1(X(m.px)) + " " + a0 + "V" + a1 + "M" + f1(X(m.px)) + " " + b0 + "V" + b1 }, svg);
+      if (inside(spot)) s("path", { class: "ftg-spotline", d: "M" + f1(X(spot)) + " " + a0 + "V" + a1 + "M" + f1(X(spot)) + " " + b0 + "V" + b1 }, svg);
+
+      text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held : ""), "lx-tx-2 ln-over");
+      if (dom.lo === null) text(svg, R / 2, (a0 + a1) / 2, d.why.smile || "No smile at this expiry", "lx-tx-3", "middle");
+      else {
+        const Y = (v) => a1 - (bound(v, dom.lo, dom.hi) - dom.lo) / (dom.hi - dom.lo) * (a1 - a0);
+        for (const v of d.ticks) { s("path", { class: "lx-hair", d: "M0 " + f1(Y(v)) + "H" + f1(R) }, svg); text(svg, W, Y(v) + 4, F.pct(v, 0), "lx-tx-3", "end"); }
+        const run = dom.pts.filter((p) => p[1] !== null).map((p) => [X(p[0]), Y(p[1])]);
+        if (run.length > 1) beam(svg, smooth(run), { tone: "white", w: 1.5, k: 0.45 });
+        else if (num(row.atm) !== null) s("path", { class: "ftg-nf", d: "M0 " + f1(Y(row.atm)) + "H" + f1(R) }, svg);
+        for (const [K, v] of row.quotes) if (inside(K) && v >= dom.lo && v <= dom.hi) s("circle", { class: "ftg-qd", cx: f1(X(K)), cy: f1(Y(v)), r: 1.8 }, svg);
+        for (const [K, v, cls] of dom.sk ? [[dom.sk.Kp, dom.sk.ivp, "ftg-d25p"], [dom.sk.Kc, dom.sk.ivc, "ftg-d25c"]] : []) if (inside(K) && v >= dom.lo && v <= dom.hi) s("circle", { class: cls, cx: f1(X(K)), cy: f1(Y(v)), r: 3.6 }, svg);
+      }
+
+      const seen = d.strikes.map((K, i) => [K, row.gamma ? row.gamma[i] : null]).filter(([K, g]) => inside(K) && g !== undefined), big = seen.filter(([, g]) => num(g) !== null && g !== 0).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
+      text(svg, 0, b0 - 8, d.traded ? "Traded by strike" : "Dealer gamma by strike, per 1%", "lx-tx-2 ln-over");
+      if (!big) { text(svg, R / 2, (b0 + b1) / 2, row.gamma ? "No gamma at these strikes" : d.why.gamma || "No gamma at this expiry", "lx-tx-3", "middle"); s("path", { class: "lx-hair", d: "M0 " + b1 + "H" + f1(R) }, svg); }
+      else {
+        const up = Math.max(0, ...seen.map(([, g]) => g || 0)), dn = Math.min(0, ...seen.map(([, g]) => g || 0)), top = b0 + (big[1] > 0 ? 13 : 3), foot = b1 - (big[1] < 0 ? 13 : 3), G = (g) => top + (up - g) / (up - dn) * (foot - top);
+        const pitch = seen.reduce((m, [K], i) => (i ? Math.min(m, Math.abs(X(K) - X(seen[i - 1][0]))) : m), Infinity), w = bound(pitch * 0.7, 1.5, 9), z = G(0);
+        s("path", { class: "lx-hair", d: "M0 " + f1(z) + "H" + f1(R) }, svg);
+        for (const [K, g] of seen) {
+          if (num(g) === null) { s("rect", { class: "ftg-gn", x: f1(X(K) - w / 2), y: f1(z - 3.5), width: f1(w), height: 7 }, svg); continue; }
+          const y = G(g);
+          s("rect", { class: g >= 0 ? "ftg-gl" : "ftg-gs", x: f1(X(K) - w / 2), y: f1(Math.min(y, z)), width: f1(w), height: f1(Math.max(1, Math.abs(y - z))), ...(g < 0 ? { fill: "url(#" + id + ")" } : {}) }, svg);
+        }
+        const say = d.word(big[1]);
+        text(svg, bound(X(big[0]), say.length * 3.2, R - say.length * 3.2), big[1] > 0 ? G(big[1]) - 4 : G(big[1]) + 11, say, "lx-tx-1 ln-over", "middle");
+      }
+      const wide = (t) => t.length * 6, names = (inside(spot) ? [{ x: X(spot), t: F.px(spot), cls: "lx-tx-1" }] : []).concat(["call_wall", "put_wall", "gamma_flip", "max_pain"].flatMap((k) => lines.filter((m) => m.kind === k).map((m) => ({ x: X(m.px), t: LEVEL[k][0] + " " + F.px(m.px, m.px % 1 ? 2 : 0), cls: "ln-lv-" + LEVEL[k][1] })))).concat(d.axis.map((K) => ({ x: X(K), t: F.px(K, K % 1 ? 1 : 0), cls: "lx-tx-3" })));
+      for (const l of berths(names.map((q) => ({ ...q, w: wide(q.t) })), W)) text(svg, l.a + l.w / 2, H - 4, l.t, l.cls, "middle");
+    });
+    return el;
+  }
+
   const cell = (k, text, tone) => h("span", { class: "lx-cell", "data-tone": tone || null }, h("span", null, k), h("b", null, text));
   const signedPts = (v) => (num(v) === null ? DASH : F.signed(v * 100, 1));
   const share = (v, dp) => (num(v) === null ? DASH : F.pct(v, dp));
@@ -399,6 +466,14 @@
     list.sort((a, b) => a.y - b.y);
     for (let i = 1; i < list.length; i++) list[i].y = Math.max(list[i].y, list[i - 1].y + gap);
     for (let i = list.length - 1, lim = bot; i >= 0; i--) { list[i].y = Math.max(top, Math.min(list[i].y, lim)); lim = list[i].y - gap; }
+    return list;
+  };
+
+  const seats = (list, W) => {
+    list.sort((a, b) => a.x - b.x);
+    for (const g of list) { g.w = g.t.length * 6; g.at = bound(g.x - g.w / 2, IN, W - IN - g.w); }
+    for (let i = 1; i < list.length; i++) list[i].at = Math.min(Math.max(list[i].at, list[i - 1].at + list[i - 1].w + 8), W - IN - list[i].w);
+    for (let i = list.length - 2; i >= 0; i--) list[i].at = Math.min(list[i].at, list[i + 1].at - 8 - list[i].w);
     return list;
   };
 
@@ -549,7 +624,7 @@
       point(svg, e[0], e[1], { r: 2.2, k: 1 });
       for (const g of apart([{ y: Y(hi) + 4, t: F.px(hi, hi < 20 ? 1 : 0), c: "lx-tx-3" }, { y: Y(now) + 4, t: F.px(now, now < 20 ? 1 : 0), c: "lx-tx-1" }, { y: Y(lo) + 4, t: F.px(lo, lo < 20 ? 1 : 0), c: "lx-tx-3" }], 13, 10, H - FOOT)) text(svg, W - IN, g.y, g.t, g.c, "end");
       const { day } = bars(card), from = day.slice(-cs.length)[0];
-      if (from) { text(svg, IN, H - 4, F.day(from).slice(0, 3) + " \u2019" + String(from).slice(2, 4)); text(svg, x1 - 6, H - 4, F.day(card.sessionDate).slice(0, 3), null, "end"); }
+      if (from) { text(svg, IN, H - 4, F.day(from).slice(0, 3) + " \u2019" + String(from).slice(2, 4)); if (x1 - 6 - 22 > IN + 42 + 8) text(svg, x1 - 6, H - 4, F.day(card.sessionDate).slice(0, 3), null, "end"); }
     });
   }
 
@@ -572,9 +647,7 @@
       point(svg, x, Y(c.at), { r: 2.4, k: 1 });
       const list = [{ x, t: F.px(c.spot, c.spot < 20 ? 2 : 0), c: "lx-tx-1" }];
       if (num(c.flip) !== null && c.flip > p.x[0] && c.flip < p.x[p.x.length - 1]) { const fx = X(c.flip); s("path", { class: "ln-flip", d: `M${f1(fx)} ${zero - 5}V${zero + 5}` }, svg); list.push({ x: fx, t: "flip " + F.px(c.flip, c.flip < 20 ? 2 : 0), c: "ln-tx-flip" }); }
-      list.sort((a, b) => a.x - b.x);
-      const tight = list.length > 1 && list[1].x - list[0].x < 66;
-      list.forEach((g, i) => text(svg, bound(g.x, IN, W - IN), H - 4, g.t, g.c, list.length === 1 ? "middle" : tight ? (i ? "start" : "end") : g.x < 40 ? "start" : g.x > W - 40 ? "end" : "middle"));
+      for (const g of seats(list, W)) text(svg, g.at, H - 4, g.t, g.c);
     });
   }
 
@@ -586,7 +659,7 @@
     stage(el, (host, W, H) => {
       const svg = svgIn(host, W, H, "The score over its last " + rows.length + " scored sessions"), zero = Math.round(H / 2) + 0.5, X = (i) => (i + 0.5) / rows.length * W, half = Math.max(1, Math.min(5, W / rows.length * 0.42));
       s("path", { class: "lx-rule-l", d: `M0 ${zero}H${W}` }, svg);
-      rows.forEach((r, i) => { const y = zero - r.score / 100 * (H / 2 - 2), on = i === rows.length - 1; if (on) beam(svg, `M${f1(X(i))} ${zero}V${f1(y)}`, { tone: toneOf(r.score), w: half * 1.6, k: 0.8, cap: "butt" }); else s("rect", { x: f1(X(i) - half / 2), y: f1(Math.min(y, zero)), width: f1(half), height: f1(Math.max(1, Math.abs(y - zero))), fill: hue(toneOf(r.score)), "fill-opacity": (0.28 + 0.5 * Math.abs(r.score) / 100).toFixed(2) }, svg); });
+      rows.forEach((r, i) => { const y = zero - r.score / 100 * (H / 2 - 2), on = i === rows.length - 1; if (on) beam(svg, `M${f1(X(i))} ${zero}V${f1(y)}`, { tone: toneOf(r.score), w: half * 1.6, k: 0.8, cap: "butt" }); else s("rect", { x: f1(X(i) - half / 2), y: f1(Math.min(y, zero)), width: f1(half), height: f1(Math.max(1, Math.abs(y - zero))), fill: hue(toneOf(r.score)), "fill-opacity": f3(0.28 + 0.5 * Math.abs(r.score) / 100) }, svg); });
     });
     return h("div", { class: "ln-sig" }, el, list);
   }
@@ -644,7 +717,10 @@
     "options.engine.vrp.rel.21": (l) => "Implied " + (/above/.test(l) ? "above" : "below") + " modelled realised", "analysts.target.upside": "Median price objective from here",
     "positioning.inst.change": "Largest holders\u2019 shares, change", "positioning.inst.share": "Held by the largest institutions", "positioning.congress.lag": "Congress, median days to disclose",
   };
-  function named(c) {
+  const WALL = Object.freeze({ "options.engine.level.callWall": "call_wall", "options.engine.level.putWall": "put_wall" });
+  function named(c, levels) {
+    const lv = levels && Object.hasOwn(WALL, c.id) ? levels[WALL[c.id]] : null;
+    if (lv && Math.abs(lv.px - Number(String(c.display).replace(/[^\d.]/g, ""))) > 0.005) return c.label + ", engine\u2019s own book";
     const own = Object.hasOwn(SAID, c.id) ? SAID[c.id] : null, whole = String(c.label).replace(/\s*\([^)]*\)$/, "");
     if (own) return typeof own === "function" ? own(whole) : own;
     return whole.length > 40 && whole.indexOf(", ") > 8 ? whole.slice(0, whole.indexOf(", ")) : whole;
@@ -652,10 +728,10 @@
 
   const claims = (items) => choose(once(items), matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches ? 6 : 4);
 
-  function cited(list, ids) {
+  function cited(list, ids, levels) {
     const rows = list.map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => (!ids || ids.has(c.id)) && c.untrusted !== true && (/\d/.test(c.display) ? String(c.display).length < 26 : String(c.display).length < 14));
     if (!rows.length) return null;
-    return h("ol", { class: "ln-cited", "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.label + " " + c.display + (c.asOf ? ", as of " + F.time(c.asOf) : "") }, h("i", null, letter(n)), h("span", null, named(c)), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.display))));
+    return h("ol", { class: "ln-cited", "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.label + " " + c.display + (c.asOf ? ", as of " + F.time(c.asOf) : "") }, h("i", null, letter(n)), h("span", null, named(c, levels)), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.id === "options.state" ? c.display.charAt(0).toLowerCase() + c.display.slice(1) : c.display))));
   }
 
   let watched = null;
@@ -697,22 +773,25 @@
     strapEl.append(h("div", { class: "ln-strip", role: "group", "aria-label": "Today inside its own year", style: { "--n": "9" } }, EMPTY.map((id) => { const n = h("span", { class: "ln-cell", "data-wait": "" }); if (id) n.append(h("span", { class: "ln-l" }, h("span", { class: "ln-k" }, LABEL[id][0]))); return n; })));
   }
 
-  let body = "";
+  let body = "", mine = false;
   const roomy = matchMedia("(min-width: 1800px)");
   function measure() {
     if (!idEl || !gap) return;
-    const a = idEl.getBoundingClientRect(), g = gap.getBoundingClientRect(), fixed = getComputedStyle(idEl).position === "fixed", was = parseFloat(gap.style.marginLeft) || 0;
+    delete idEl.dataset.tight;
+    const g = gap.getBoundingClientRect(), fixed = getComputedStyle(idEl).position === "fixed", was = parseFloat(gap.style.marginLeft) || 0;
+    for (const k of ["1", "2", "3"]) { if (fixed ? idEl.getBoundingClientRect().right + 12 <= g.right : idEl.scrollWidth <= idEl.clientWidth + 1) break; idEl.dataset.tight = k; }
+    const a = idEl.getBoundingClientRect();
     const want = fixed ? bound(Math.round(a.right + 16 - g.left + was), 0, Math.floor(g.right - g.left + was)) : 0;
     if (want !== was) gap.style.marginLeft = want ? want + "px" : "";
     const line = sayEl && sayEl.querySelector(".ft-strip-line");
     if (!line) return;
     const left = Math.round(a.right) + 28, room = Math.floor(g.right) - left - 24;
     let one = null;
-    if (roomy.matches && fixed && body && room > 260) {
+    if (roomy.matches && fixed && (NOW.card || body) && room > 260) {
       sayEl.style.setProperty("--say-l", left + "px");
       sayEl.style.setProperty("--say-w", room + "px");
       sayEl.dataset.say = "on";
-      one = whole(body, (t) => { line.textContent = t; return line.scrollWidth <= room; });
+      one = bar(NOW.card, TOTAL.v, F, body, mine, (t) => { line.textContent = t; return line.scrollWidth <= room; });
     }
     sayEl.dataset.say = one === null ? "off" : "on";
     line.textContent = one === null ? body : one;
@@ -720,10 +799,10 @@
   }
   let soon = 0;
   const ask = () => { cancelAnimationFrame(soon); soon = requestAnimationFrame(measure); };
-  function say(t) { body = String(t || "").trim(); ask(); }
-  if (idEl && window.ResizeObserver) new ResizeObserver(ask).observe(idEl);
+  function say(t, own) { body = String(t || "").trim(); mine = !!own; ask(); }
+  if (idEl && gap && window.ResizeObserver) { const o = new ResizeObserver(ask); o.observe(idEl); o.observe(gap); }
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, claims, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, claims, cited, runs, spans, fitReading, say, model }) }));
 })();

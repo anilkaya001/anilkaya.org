@@ -57,10 +57,8 @@ const atlasAccess = (env, owner, macroOn) => ({
   hasFlowLab: flowlabMode(env, owner) === "on",
   hasMoves: pageGateOpen(gateWord(env, "FLOWS_MOVES"), owner),
   hasRotation: pageGateOpen(gateWord(env, "FLOWS_ROTATION"), owner),
-  hasFlows2: pageGateOpen(gateWord(env, "FLOWS_2"), owner),
   hasLedger: pageGateOpen(gateWord(env, "FLOWS_LEDGER"), owner),
   hasPositioning: pageGateOpen(gateWord(env, "FLOWS_POSITIONING"), owner),
-  hasResearch: researchOn(env, owner),
   hasWaterfall: fallOpen(env, owner),
 });
 
@@ -90,7 +88,6 @@ const PAGES = Object.freeze([
   { slug: "moves", gate: "FLOWS_MOVES", render: (username) => FLOWS_PAGES.movesPage({ username }) },
   { slug: "rotation", gate: "FLOWS_ROTATION", render: (username) => FLOWS_PAGES.rotationPage({ username }) },
   { slug: "waterfall", gate: "FLOWS_FALL", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.waterfallPage({ username, push: pushOpen(env, owner) }) },
-  { slug: "2", gate: "FLOWS_2", render: (username) => FLOWS_PAGES.flows2Page({ username }) },
   { slug: "flowlab", flowlab: true, render: (username) => FLOWS_PAGES.flowlabPage({ username }) },
   { slug: "ledger", gate: "FLOWS_LEDGER", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.ledgerPage({ username, live: ledgerLiveOn(env, owner), books: gates.asked.get("v") === "books" }) },
   { slug: "macro", open: "macro", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.macroPage({ username, live: gates.macroLiveOn(env, owner) }) },
@@ -109,7 +106,7 @@ export const FLOWS_PAGE_SLUGS = Object.freeze(PAGES.map((page) => page.slug));
 
 export const FLOWS_PUBLIC_SLUGS = Object.freeze(PUBLIC_PAGES.map((page) => page.slug));
 
-export const FLOWS_GONE = Object.freeze({ ask: "/flows/", track: "/flows/", history: "/flows/", unusual: "/flows/", glossary: "/flows/about/" });
+export const FLOWS_GONE = Object.freeze({ 2: "/flows/", ask: "/flows/", track: "/flows/", history: "/flows/", unusual: "/flows/", glossary: "/flows/about/" });
 
 export const FLOWS_GONE_SLUGS = Object.freeze(Object.keys(FLOWS_GONE));
 

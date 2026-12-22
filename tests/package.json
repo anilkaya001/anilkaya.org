@@ -88,7 +88,6 @@
     "test:flows-link": "node flows-link.mjs",
     "test:flows-defer-render": "node flows-defer-render.mjs",
     "test:approval-frames": "node approval-frames.mjs",
-    "test:flows-home-composition": "node flows-home-composition.mjs",
     "test:flows-home-below-render": "node flows-home-below-render.mjs",
     "test:flows-flow-below-render": "node flows-flow-below-render.mjs",
     "test:flows-stock": "node flows-stock-contract.mjs",

@@ -31,12 +31,12 @@
   const closes = new Map();
 
   const lack = () => (S.pending ? "" : S.bad ? "The disclosures could not be read just now." : S.P && S.P.status === "unavailable" ? "The feed did not answer for the disclosures." : "Tonight's run has not published this yet.");
-  const usd = (v) => (Math.abs(v) >= 1e6 ? F.money(v, false, Number.isInteger(Math.round(v / 1e4) / 100) ? 0 : 1) : F.money(v, false, 0));
-  const net = (v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + usd(Math.abs(v));
-  const range = (lo, hi) => (known(lo) && known(hi) ? usd(lo - (lo % 1000 === 1 ? 1 : 0)) + " to " + usd(hi) : known(lo) ? "over " + usd(lo - (lo % 1000 === 1 ? 1 : 0)) : known(hi) ? "up to " + usd(hi) : null);
+  const edge = (v) => (Math.abs(v) >= 1e6 ? F.money(v, false, Number.isInteger(Math.round(v / 1e4) / 100) ? 0 : 1) : F.money(v, false, 0));
+  const net = (v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + edge(Math.abs(v));
+  const range = (lo, hi) => (known(lo) && known(hi) ? edge(lo - (lo % 1000 === 1 ? 1 : 0)) + " to " + edge(hi) : known(lo) ? "over " + edge(lo - (lo % 1000 === 1 ? 1 : 0)) : known(hi) ? "up to " + edge(hi) : null);
   const HOUSE = Object.freeze({ H: "House", S: "Senate", X: "Executive" });
   const days = (x) => Math.round(at(x[4]) - at(x[3])), did = (v) => (v > 0 ? "bought" : "sold");
-  const way = (v) => h("i", { class: "pl-way", "data-tone": v > 0 ? "up" : "down", "aria-hidden": "true" }, v > 0 ? "\u25b2" : "\u25bc");
+  const way = (v) => h("i", { class: "pl-way", "data-tone": L.toneOf(v), "aria-hidden": "true" }, v > 0 ? "\u25b2" : "\u25bc");
   function sided(n, side, lo, hi) {
     const k = [side, lo, hi].join("|");
     if (n.plK === k) return;
@@ -45,7 +45,8 @@
     n.replaceChildren(h("b", null, way(side), side > 0 ? "Bought" : "Sold"), h("small", null, range(lo, hi) || "amount not stated"));
   }
   const tradeSaid = (t, x) => t + ": " + did(x[0]) + " " + (range(x[1], x[2]) || "an unstated amount") + ", traded " + F.day(x[3]) + ", filed " + F.day(x[4]) + ", " + days(x) + " days";
-  const netSaid = (r) => (r.lo === null ? "No range is stated" : "Bought less sold: " + net(r.lo) + " to " + net(r.hi) + ", from the ranges stated");
+  const netSaid = (r) => (r.lo === null ? "No range is stated" : "Bought less sold: " + net(r.lo) + " to " + net(r.hi) + ", from the ranges stated" + (r.open ? "; " + r.open + (r.open > 1 ? " have" : " has") + " no upper end" : ""));
+  const sideOf = (r) => (r.open || r.lo === null ? null : r.lo > 0 ? "up" : r.hi < 0 ? "down" : null);
   const rowSaid = (r) => r.t + ": " + (r.b + r.s) + " filings by " + r.f + ", " + netSaid(r).toLowerCase();
 
   function comet(svg, g, x0, x1, y, tall, tone, on) {
@@ -63,7 +64,7 @@
       const own = xs.filter((x) => x[0] === way), spans = own.map((x) => [X(x[3]), Math.max(X(x[3]) + 6, X(x[4]) + 5)]), fit = Math.max(1, Math.floor(room / 3.4)), lane = lanes(spans, fit), pitch = Math.min(H > 60 ? 13 : 5, room / Math.max(1, lane.n));
       own.map((x, i) => ({ x, i })).sort((p, q) => heft(p.x[1], p.x[2]) - heft(q.x[1], q.x[2])).forEach(({ x, i }) => {
         const y = mid - way * (pitch * (lane.at[i] + 0.55) + 1), tall = Math.min(pitch * 1.25, 1.3 + heft(x[1], x[2]) * (H > 60 ? 11 : 6));
-        comet(svg, g, X(x[3]), X(x[4]), y, tall, way > 0 ? "up" : "down", heft(x[1], x[2]) > 0.55 || o.on);
+        comet(svg, g, X(x[3]), X(x[4]), y, tall, L.toneOf(way), heft(x[1], x[2]) > 0.55 || o.on);
         hits.push({ x, a: X(x[3]), b: X(x[4]), y });
       });
     }
@@ -84,8 +85,8 @@
     k: "net", t: "Net, as ranges", said: "Bought less sold: the least and the most the stated ranges allow", min: 96, w: "minmax(96px, 0.16fr)", ...o, by: (r) => r.mid,
     f(n, r, c) {
       why(n, netSaid(r));
-      box(n, c.w, c.h, [c.w, c.h, r.lo, r.hi, S.top].join("|"), (svg) => {
-        const X = (v) => c.w / 2 + wide(v, S.top) * (c.w / 2 - 3), y = Math.round(c.h / 2) + 0.5, tone = r.lo > 0 ? "up" : r.hi < 0 ? "down" : null, ink = tone ? L.hot(tone) : "var(--label-2)";
+      box(n, c.w, c.h, [c.w, c.h, r.lo, r.hi, r.open, S.top].join("|"), (svg) => {
+        const X = (v) => c.w / 2 + wide(v, S.top) * (c.w / 2 - 3), y = Math.round(c.h / 2) + 0.5, tone = sideOf(r), ink = tone ? L.hot(tone) : "var(--label-2)";
         s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${Math.round(c.w / 2) + 0.5} ${y - 6}v12` }, svg);
         if (r.lo === null) return;
         s("path", { d: `M${f1(X(r.lo))} ${y}H${f1(X(r.hi))}M${f1(X(r.lo))} ${y - 4}v8M${f1(X(r.hi))} ${y - 4}v8`, stroke: ink, "stroke-width": tone ? 1.8 : 1.3, fill: "none" }, svg);
@@ -96,7 +97,7 @@
     cell.name({ min: 66, fr: 0.01, firm: false, size: 16 }), trailCell({ min: 150 }), { k: "f", t: "Filers", min: 34, by: (r) => r.f, f: (n, r) => put(n, F.int(r.f)) },
   ] : [
     cell.name({ min: 150, fr: 0.26 }), trailCell({ min: w > 1100 ? 520 : w > 760 ? 400 : 240 }), netCell(),
-    { k: "nt", t: "Least to most", l: false, min: 116, p: 3, by: (r) => r.hi, f: (n, r) => put(n, r.lo === null ? null : net(r.lo) + " to " + net(r.hi)) },
+    { k: "nt", t: "Least to most", l: false, min: 128, p: 3, by: (r) => r.hi, f: (n, r) => put(n, r.lo === null ? null : net(r.lo) + " to " + net(r.hi)) },
     { k: "f", t: "Filers", said: "People who disclosed a trade", min: 38, by: (r) => r.f, f: (n, r) => put(n, F.int(r.f)) },
     { k: "n", t: "Filings", min: 40, p: 1, by: (r) => r.b + r.s, f: (n, r) => put(n, F.int(r.b + r.s)) },
     { k: "g", t: "Delay, days", said: "The median of its filings, from the trade to the filing", min: 58, p: 2, by: (r) => r.g, f: (n, r) => put(n, known(r.g) ? F.px(r.g, Number.isInteger(r.g) ? 0 : 1) : null) },
@@ -106,14 +107,14 @@
     const w = S.P.window;
     B.headScale(host, "tr", w.from + w.to, (svg, W) => {
       const a = at(w.from), b = at(w.to), X = (d) => 2 + (d - a) / (b - a) * (W - 9);
-      for (let i = 0, m = w.from.slice(0, 7); i < 8; i++) { const next = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)).toISOString().slice(0, 10); m = next.slice(0, 7); const x = X(at(next)); if (x > W - 46) break; s("path", { class: "lx-rule-m", d: `M${Math.round(x) + 0.5} 8v6` }, svg); s("text", { class: "lx-tx-3", x: f1(x + 4), y: 11, text: F.day(next).slice(0, 3) }, svg); }
+      for (let i = 0, m = w.from.slice(0, 7); i < 8; i++) { const next = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)).toISOString().slice(0, 10); m = next.slice(0, 7); const x = X(at(next)); if (x > W - 72) break; s("path", { class: "lx-rule-m", d: `M${Math.round(x) + 0.5} 8v6` }, svg); s("text", { class: "lx-tx-3", x: f1(x + 4), y: 11, text: F.day(next).slice(0, 3) }, svg); }
       s("text", { class: "lx-tx-3", x: W, y: 11, "text-anchor": "end", text: F.day(w.to) }, svg);
     });
   }
 
   let list = null, all = null, one = null, fresh = null, newest = [];
   const tableOf = (host, fit) => T.table(host, {
-    label: "Stocks members traded, with each trade from the day it was made to the day it was filed", key: (r) => r.t, sorts: true, fill: fit ? [26, 44] : null, cols, said: rowSaid, on: (r) => !B.flow() && r.t === S.one, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t),
+    label: "Stocks members traded, with each trade from the day it was made to the day it was filed", key: (r) => r.t, sorts: true, get fill() { return fit && !B.flow() ? [26, 44] : null; }, cols, said: rowSaid, on: (r) => !B.flow() && r.t === S.one, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t),
     get scroll() { return !fit || B.flow(); }, pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return false; choose(r.t); return true; }, fit(shown, n) { axis(host); if (fit) fit(shown, n); },
   });
   function choose(t) {
@@ -127,7 +128,7 @@
   }
   function hover(host) {
     const go = (e) => {
-      const c = e.target.closest ? e.target.closest('.lx-tr > .lx-tc[data-k="tr"]') : null, tr = c ? c.parentNode : null, q = c && c.plHit ? (() => { const b = c.getBoundingClientRect(); return nearest(c.plHit, e.clientX - b.left, e.clientY - b.top); })() : null;
+      const tr = e.target.closest ? e.target.closest(".lx-tb > .lx-tr") : null, c = tr ? tr.querySelector('.lx-tc[data-k="tr"]') : null, q = c && c.plHit ? (() => { const b = c.getBoundingClientRect(); return nearest(c.plHit, e.clientX - b.left, e.clientY - b.top); })() : null;
       B.read($("plTrM"), q ? tradeSaid(tr.plT, q.x) : null);
     };
     host.addEventListener("pointermove", go);
@@ -138,8 +139,7 @@
     B.present(host);
     if (!list) {
       all = B.more("All", () => B.sheet("Traded, then filed", F.day(P.window.from) + " to " + F.day(P.window.to), (body) => tableOf(body, null).set(S.P.rows)), "Every stock");
-      $("plTr").querySelector(".ui-mod-h").append(all);
-      list = tableOf(host, (shown, n) => { const rest = S.P.rows.length - shown; all.textContent = rest > 0 ? "+" + rest + " more" : "All"; for (const [i, el] of [...host.querySelectorAll(".lx-tb > .lx-tr")].entries()) { const go = el.querySelector(".lx-go"), m = go && /[?&]t=([^&]+)/.exec(go.getAttribute("href")); el.plT = m ? decodeURIComponent(m[1]) : String(i); } });
+      list = tableOf(host, (shown) => { const rest = S.P.rows.length - shown; B.hang($("plTr"), all); all.hidden = rest <= 0 && B.flow(); all.textContent = rest > 0 ? "+" + rest + " more" : "All"; for (const [i, el] of [...host.querySelectorAll(".lx-tb > .lx-tr")].entries()) { const go = el.querySelector(".lx-go"), m = go && /[?&]t=([^&]+)/.exec(go.getAttribute("href")); el.plT = m ? decodeURIComponent(m[1]) : String(i); } });
       hover(host);
     }
     list.set(B.flow() ? P.rows.slice(0, FIRST) : P.rows);
@@ -203,7 +203,7 @@
         rows.hidden = !xs.length;
         table.set(xs);
         read.plCut = r.cut;
-        B.rest(read, r.x.length ? r.x.length + (r.cut ? " of " + (r.b + r.s) : "") + " filings" + MID + "median delay " + F.px(r.g, Number.isInteger(r.g) ? 0 : 1) + " days" : r.read ? "None was filed in the window" : "This name's dates are not stored yet");
+        B.rest(read, r.x.length ? r.x.length + (r.cut ? " of " + (r.b + r.s) : "") + " filings" + (known(r.g) ? MID + "median delay " + F.px(r.g, Number.isInteger(r.g) ? 0 : 1) + " days" : "") : r.read ? "None was filed in the window" : "This name's dates are not stored yet");
       },
     };
   }
@@ -216,6 +216,7 @@
   function paintOne() {
     const r = S.P.rows.find((x) => x.t === S.one), host = $("plOneB");
     B.present(host);
+    if (B.PHONE.matches) return;
     if (!r) return B.absent(host, "Pick a stock to read its filings.");
     if (!one) one = onePane(host, false);
     $("plOneT").textContent = r.t;
@@ -247,7 +248,7 @@
     if (!rows.length) { fresh = null; return B.absent(host, "None of the newest filings names a stock."); }
     B.present(host);
     newest = rows;
-    if (!fresh) fresh = B.whole("plNew", "Newest filings", "filings that name a stock", (at, fit) => T.table(at, { label: "Newest filings that name a stock", key: (r) => r.key, fill: fit ? [24, 34] : null, cols: newCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), get scroll() { return !fit || B.flow(); }, fit, said: (r) => r.t + ", " + did(r.side) + " " + (range(r.lo, r.hi) || "") + ", filed " + F.day(r.filed) }), () => newest);
+    if (!fresh) fresh = B.whole("plNew", "Newest filings", "filings that name a stock", (at, fit) => T.table(at, { label: "Newest filings that name a stock", key: (r) => r.key, get fill() { return fit && !B.flow() ? [24, 34] : null; }, cols: newCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), get scroll() { return !fit || B.flow(); }, fit, said: (r) => r.t + ", " + did(r.side) + " " + (range(r.lo, r.hi) || "") + ", filed " + F.day(r.filed) }), () => newest);
     fresh.set(rows);
     B.rest($("plNewM"), P.unlisted ? P.unlisted + " others name no stock" : "to " + F.day(P.latest));
   }
@@ -256,7 +257,7 @@
     const P = S.P;
     if (!P || P.status !== "ok") return P && P.status === "quiet" ? "No filing in the window names a stock." : lack();
     const top = P.rows.reduce((a, r) => (!a || r.f > a.f ? r : a), null);
-    return top ? top.t + " drew " + top.f + " filers; the typical trade was " + F.px(P.delay, 0) + " days old when filed." : "No filing in the window names a stock.";
+    return top ? top.t + " drew " + F.int(top.f) + (top.f === 1 ? " filer; " : " filers; ") + (known(P.delay) ? "the typical trade was " + F.px(P.delay, 0) + " days old when filed." : "no filing states its delay.") : "No filing in the window names a stock.";
   }
   function paint() {
     const ok = S.P && S.P.status === "ok" && S.P.rows.length, again = !S.P && S.bad && !S.pending ? h("button", { type: "button", class: "ui-more", id: "plRetry", onclick: retry }, "Retry") : null;

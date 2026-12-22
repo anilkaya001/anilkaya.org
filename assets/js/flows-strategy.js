@@ -399,7 +399,7 @@
   const lower = (id) => (NAMES[id] || "position").toLowerCase();
   const toneOf = (v) => (isNum(v) === null ? null : v > 0 ? "up" : v < 0 ? "down" : null);
   const symText = (l) => (l.type === "S" ? "shares" : kf(l.K) + " " + (l.type === "C" ? "call" : "put"));
-  const flagText = (l) => (l.side > 0 ? "+" : MINUS) + (l.qty > 1 ? l.qty + " " : "") + kf(l.K) + " " + (l.type === "C" ? "call" : "put");
+  const flagText = (l) => sg(l.side) + (l.qty > 1 ? l.qty + " " : "") + kf(l.K) + " " + (l.type === "C" ? "call" : "put");
 
   function status(text, kind) {
     if (statusEl.textContent !== text) statusEl.textContent = text;
@@ -500,7 +500,7 @@
       [pays ? "Pays you" : "Costs", lotMoney(P.cost), null, "For one lot, at " + (P.basis === "fill" ? "the mid plus a quarter of the spread" : P.basis === "mid" ? "the mid of each leg" : "the ask on buys and the bid on sales")],
       [few ? "At most" : "Most it makes", P.pu ? "no cap" : P.maxP === null ? DASH : whole(P.maxP), P.pu ? "up" : toneOf(P.maxP), P.pu ? T("payoff-pu") : null],
       [few ? "At worst" : "Most it loses", P.lu ? "no floor" : P.maxL === null ? DASH : whole(P.maxL), P.lu ? "down" : toneOf(P.maxL), P.lu ? T("payoff-lu") : null],
-      [few ? "Per $1 risked" : "Per dollar at risk", isNum(P.score) === null ? DASH : (P.score < 0 ? MINUS : "+") + "$" + Math.abs(P.score).toFixed(2), toneOf(P.score), "The average divided by the capital it ties up"],
+      [few ? "Per $1 risked" : "Per dollar at risk", usd(P.score, true), toneOf(P.score), "The average divided by the capital it ties up"],
       ["Grade", isNum(P.grade) === null ? DASH : P.grade + " of 3", null, P.why.map(gradeText).join(" ")],
     ];
     facts.replaceChildren(...rows.map(([k, v, tone, why]) => h("div", { class: "sg-fact", title: why || null }, h("dt", null, k), h("dd", { "data-tone": tone || null }, v))));
@@ -554,7 +554,7 @@
   function legsRead(P) {
     return h("table", { class: "sg-legs" }, h("caption", { class: "visually-hidden" }, "Legs of the position"),
       h("thead", null, h("tr", null, ["Leg", "Bid", "Ask", "IV", "Delta", "OI"].map((t, i) => h("th", { scope: "col", class: i ? null : "is-l" }, t)))),
-      h("tbody", null, P.legs.map((l) => h("tr", null, h("th", { scope: "row", class: "is-l" }, h("b", { "data-tone": l.side > 0 ? "up" : "down" }, l.side > 0 ? "Buy" : "Sell"), " " + (l.type === "S" ? l.qty * LOT + " shares" : l.qty + " × " + F.day(l.expiry) + " " + symText(l))),
+      h("tbody", null, P.legs.map((l) => h("tr", null, h("th", { scope: "row", class: "is-l" }, h("b", { "data-tone": toneOf(l.side) }, l.side > 0 ? "Buy" : "Sell"), " " + (l.type === "S" ? l.qty * LOT + " shares" : l.qty + " × " + F.day(l.expiry) + " " + symText(l))),
         [l.type === "S" ? cents(P.S) : isNum(l.bid) === null ? DASH : cents(l.bid), l.type === "S" ? cents(P.S) : isNum(l.ask) === null ? DASH : cents(l.ask), isNum(l.iv) === null ? DASH : pct(l.iv, 1), isNum(l.delta) === null ? DASH : sg(l.delta * l.side) + Math.abs(l.delta).toFixed(2), isNum(l.oi) === null ? DASH : F.compact ? F.compact(l.oi) : F.int(l.oi)].map((v) => h("td", null, v))))));
   }
 
@@ -562,7 +562,7 @@
     return h("div", { class: "sg-edit", role: "list", "aria-label": "Legs" }, P.legs.map((l, i) => {
       const what = legName(l), ks = l.type === "S" ? [] : strikesFor(l), j = ks.indexOf(l.K), step = (d) => { const k = ks[Math.max(0, Math.min(ks.length - 1, j + d))]; st.domain = null; if (k !== undefined && setStrike(i, k)) UI.announce(legName(st.legs[i]) + " strike " + kf(k)); };
       return h("div", { class: "sg-leg", role: "listitem", "data-leg": String(i) },
-        h("button", { type: "button", class: "sg-side", "data-tone": l.side > 0 ? "up" : "down", "aria-label": (l.side > 0 ? "Buy" : "Sell") + ": " + what + ", switch to " + (l.side > 0 ? "sell" : "buy"), onclick: () => flip(i) }, l.side > 0 ? "Buy" : "Sell"),
+        h("button", { type: "button", class: "sg-side", "data-tone": toneOf(l.side), "aria-label": (l.side > 0 ? "Buy" : "Sell") + ": " + what + ", switch to " + (l.side > 0 ? "sell" : "buy"), onclick: () => flip(i) }, l.side > 0 ? "Buy" : "Sell"),
         h("span", { class: "sg-step" }, h("button", { type: "button", "aria-label": "One fewer of " + what, onclick: () => bump(i, -1) }, MINUS), h("b", null, String(l.type === "S" ? l.qty * LOT : l.qty)), h("button", { type: "button", "aria-label": "One more of " + what, onclick: () => bump(i, 1) }, "+")),
         l.type === "S" ? h("span", { class: "sg-strike" }, h("b", null, "shares")) : h("span", { class: "sg-step sg-strike" }, h("button", { type: "button", "aria-label": "Next strike down for " + what, disabled: j <= 0, onclick: () => step(-1) }, "‹"), h("b", null, kf(l.K)), h("button", { type: "button", "aria-label": "Next strike up for " + what, disabled: j < 0 || j >= ks.length - 1, onclick: () => step(1) }, "›")),
         h("span", { class: "sg-kind" }, l.type === "S" ? "at " + cents(P.S) : (l.type === "C" ? "call" : "put") + ", " + F.day(l.expiry)),
@@ -642,8 +642,8 @@
       f(n, r, c) {
         const at = (v) => (v === null || !r.cap ? null : v / r.cap), v = isNum(r.score), lo = at(r.lo), hi = at(r.hi), m = top();
         if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
-        TB.put(n.lxS, v === null ? null : (v < 0 ? MINUS : "+") + "$" + Math.abs(v).toFixed(2), toneOf(v));
-        TB.why(n, lo === null ? "No spread between models is stored" : "Between " + (lo < 0 ? MINUS : "+") + "$" + Math.abs(lo).toFixed(2) + " and " + (hi < 0 ? MINUS : "+") + "$" + Math.abs(hi).toFixed(2) + " across the models tried");
+        TB.put(n.lxS, v === null ? null : usd(v, true), toneOf(v));
+        TB.why(n, lo === null ? "No spread between models is stored" : "Between " + usd(lo, true) + " and " + usd(hi, true) + " across the models tried");
         const w = Math.max(40, c.w - 52), y = Math.round(c.h / 2) + 0.5, X = (q) => 2 + ((q - m[0]) / (m[1] - m[0])) * (w - 4);
         TB.box(n, w, c.h, [w, c.h, v, lo, hi, m].join("|"), (svg) => {
           s("path", { class: "lx-rule-l", d: `M0 ${y}H${w}M${Math.round(X(0)) + 0.5} ${y - 4}V${y + 4}` }, svg);
@@ -1002,7 +1002,7 @@
         rail.append(b);
       }
       if (b.dataset.text !== txt) { b.dataset.text = txt; b.replaceChildren(h("span", null, txt)); }
-      b.dataset.tone = l.side > 0 ? "up" : "down";
+      b.dataset.tone = toneOf(l.side);
       b.setAttribute("aria-label", legName(l) + " strike");
       b.setAttribute("aria-valuenow", String(l.K));
       b.setAttribute("aria-valuetext", kf(l.K) + " " + (l.type === "C" ? "call" : "put"));

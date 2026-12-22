@@ -97,7 +97,7 @@
         if (v === null || P.mins[i] === null) { pts.push(null); return; }
         const px = x(P.mins[i]), py = y(v), k = Math.min(1, Math.abs(py - mid) / (H / 2));
         pts.push([px, py]);
-        if (v) by[v > 0 ? "up" : "down"][k > 0.55 ? 2 : k > 0.22 ? 1 : 0] += `M${Math.round(px) + 0.5} ${mid}V${f1(py)}`;
+        if (v) by[toneOf(v)][k > 0.55 ? 2 : k > 0.22 ? 1 : 0] += `M${Math.round(px) + 0.5} ${mid}V${f1(py)}`;
       });
       for (const side of ["up", "down"]) by[side].forEach((d, i) => { if (d) s("path", { d, stroke: hue(side), "stroke-width": 1, "stroke-opacity": [0.3, 0.5, 0.8][i], fill: "none" }, svg); });
       const parts = runs(pts).filter((q) => q.length), d = parts.filter((q) => q.length > 1).map(smooth).join(""), end = parts.length ? parts[parts.length - 1][parts[parts.length - 1].length - 1] : null;
@@ -179,7 +179,7 @@
         { k: "td", t: "Net premium " + (today ? "today" : "that day"), l: true, min: 150, w: "minmax(150px, 0.9fr)", p: 3, by: (r) => { const own = P.at(r.t), list = own ? own.net.filter((v) => v !== null) : []; return list.length ? list[list.length - 1] : null; }, said: "Calls less puts, summed since the open, on one square-root scale", f: net },
         { k: "s", t: "Score", min: 56, w: "56px", p: 1, by: (r) => r.s, f: score },
         { k: "hs", t: "42 sessions", l: true, min: 88, w: wide ? "168px" : "88px", p: 2, said: "The score at each of the last 42 sessions", f: o.paint.history },
-        { k: "fm", t: "F P D O V", l: true, min: 66, w: "66px", p: 5, said: "Flow, positioning, path, quality, volatility", f: o.paint.family },
+        { k: "fm", t: "Drivers", l: true, min: 66, w: "66px", p: 5, said: "Flow, positioning, path, quality, volatility", f: o.paint.family },
         wide ? { k: "g", t: "To flip", min: 84, w: "84px", p: 6, said: "Dealer gamma, and how far price is from where their book turns", by: (r) => r.flip, f: o.paint.gamma } : null,
         wide ? T.cell.share((r) => ({ v: r.ivr === null ? r.ivp : r.ivr, text: r.ivr === null && r.ivp === null ? undefined : String(Math.round((r.ivr === null ? r.ivp : r.ivr) * 100)), why: "No year of implied volatility" }), { k: "iv", t: "IV rank", l: true, min: 100, w: "100px", room: 28, p: 7 }) : null,
         { k: "wh", t: o.head(), l: true, min: 226, w: "minmax(226px, 1.05fr)", p: 0, f: (n, r, c) => news(n, r, c, clamp(Math.floor((c.h - 8) / 18), 1, 4)) },

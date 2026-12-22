@@ -185,6 +185,7 @@ const boardBody = () => ({
   rows: BOARD.map((t, i) => ({ t, r: i + 1, s: 90 - i * 7, cnv: 80 - i * 3, px: 100 + i, chg: 0.01 * (i + 1), purity: 0.02, sector: "Technology",
     gRegime: "long", gFlipDist: -0.1, netPrem: NIGHT[i], fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20 + i })),
 });
+const TWO_FRAMES = 40;
 const boardRows = (page) => page.evaluate(() => [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")].map((r) => {
   const at = (k) => r.querySelector('[data-k="' + k + '"]'), text = (k) => (at(k) ? at(k).textContent.trim() : null);
   return { t: r.querySelector(".lx-tk").textContent, px: text("px"), chg: text("chg"), net: text("net"), td: text("td"), held: at("px").dataset.held === "1", mark: at("px").dataset.chg || null, moves: at("px").getAnimations().length };
@@ -1089,14 +1090,14 @@ try {
     await page.clock.runFor(3000);
     const marks = (await boardRows(page)).map((r) => r.mark);
     R.send(c1, R.delta("px", [quote("NVDA", 201, 190, R.now - 500)]));
-    await R.pump(30);
+    await R.pump(TWO_FRAMES);
     const up = await boardRows(page);
-    eq(up[0].px, "201.00", "a delta repaints the one row");
+    eq(up[0].px, "201.00", "a delta repaints the one row, a frame for the rail and a frame for the page");
     ok(up[0].mark !== marks[0] && up[0].moves === 1, `and lights it once (${marks[0]} to ${up[0].mark}, ${up[0].moves})`);
     deep(up.slice(1).map((r) => r.mark), marks.slice(1), "the untouched rows are not touched");
     await page.evaluate(() => { window.__rows = [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")]; });
     R.send(c1, R.delta("px", [quote("NVDA", 202, 190, R.now - 400)]));
-    await R.pump(30);
+    await R.pump(TWO_FRAMES);
     eq(await page.evaluate(() => [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")].every((r, i) => r === window.__rows[i])), true, "no row element is rebuilt: the cells of the changed row are swapped in place");
 
     const restHits = () => page.asked.filter((a) => a.key.startsWith("lk?k=strips") && !a.key.includes("series")).length;
@@ -1137,7 +1138,7 @@ try {
     calm.R.now += 3000;
     await calm.page.clock.runFor(3000);
     calm.R.send(k1, calm.R.delta("px", [quote("NVDA", 203, 190, calm.R.now - 500)]));
-    await calm.R.pump(30);
+    await calm.R.pump(TWO_FRAMES);
     const still = await boardRows(calm.page);
     eq(still[0].px, "203.00", "reduced motion still gets the new price");
     eq(still[0].moves, 0, "WITH prefers-reduced-motion NOTHING MOVES: the change is underlined for its two seconds");

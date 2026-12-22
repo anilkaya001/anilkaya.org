@@ -29,7 +29,7 @@
   if (!root) return;
   const status = document.getElementById("rtStatus");
   if (!B) { if (status) status.textContent = "This page needs the current design."; return; }
-  const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $ } = B, { beam, point, f1, clamp } = L;
+  const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $ } = B, { beam, point, f1, f3, clamp } = L;
   const hash = () => new URLSearchParams(location.hash.replace(/^#/, "")), asked = hash();
   const S = {
     P: null, pending: true, bad: false, refocus: false, k: null,
@@ -53,7 +53,7 @@
   function comet(g, pts, tone, on) {
     if (pts.length < 2) return;
     const d = B.curved(pts);
-    for (const [part, a] of [[1, 0.1], [0.72, 0.14], [0.46, 0.2], [0.24, 0.3]]) s("path", { d, pathLength: 1, fill: "none", stroke: L.hue(tone), "stroke-width": on ? 2 : 1.6, "stroke-linecap": "butt", "stroke-opacity": a * (on ? 1.5 : 1), "stroke-dasharray": `0 ${(1 - part).toFixed(3)} ${part.toFixed(3)} 1` }, g);
+    for (const [part, a] of [[1, 0.1], [0.72, 0.14], [0.46, 0.2], [0.24, 0.3]]) s("path", { d, pathLength: 1, fill: "none", stroke: L.hue(tone), "stroke-width": on ? 2 : 1.6, "stroke-linecap": "butt", "stroke-opacity": a * (on ? 1.5 : 1), "stroke-dasharray": `0 ${f3(1 - part)} ${f3(part)} 1` }, g);
   }
 
   function drawPlane(el, W, H) {
@@ -73,7 +73,7 @@
       beam(g, B.curved(P), { tone: "white", w: 1.4, k: 0.35, a: 0.8 });
       for (let i = P.length - 2; i >= 0; i--) s("circle", { class: "rt-week", cx: f1(P[i][0]), cy: f1(P[i][1]), r: 1.9 }, g);
     }
-    const tone = (r) => (r.now.y >= 0 ? "up" : "down");
+    const tone = (r) => L.toneOf(r.now.y);
     for (const r of rows) if (r !== picked) comet(g, tails.get(r.t).map((p) => [X(p.x), Y(p.y)]), tone(r), false);
     const dots = rows.map((r) => ({ r, name: r.t, x: X(r.now.x), y: Y(r.now.y), on: r === picked }));
     for (const d of dots.slice().sort((a, b) => a.on - b.on)) {
@@ -109,7 +109,7 @@
         s("path", { d: line, fill: "none", stroke: "var(--label-2)", "stroke-width": 1.2, "stroke-linejoin": "round" }, svg);
         const i = k - D.warm, e = pts[i];
         if (i < N - 1) s("path", { class: "lx-rule-r", d: `M${Math.round(e[0]) + 0.5} 0V${c.h}` }, svg);
-        point(svg, e[0], e[1], { tone: r.now.y >= 0 ? "up" : "down", r: 2.4, k: 0.8 });
+        point(svg, e[0], e[1], { tone: L.toneOf(r.now.y), r: 2.4, k: 0.8 });
       });
     },
   });
@@ -177,7 +177,8 @@
     const D = lens(), again = !S.P && S.bad && !S.pending ? h("button", { type: "button", class: "ui-more", id: "rtRetry", onclick: retry }, "Retry") : null;
     B.say("rt", sentence(), again || (D ? [h("span", null, "Each against the other"), h("b", null, String(D.funds.length - 1)), h("span", null, "funds")] : null), !!again);
     $("rtMeta").textContent = S.P && S.P.asOf ? F.day(S.P.asOf) + " close" : "";
-    if (S.P && !segs) controls();
+    if ((S.P || S.pending) && !segs) controls();
+    if (segs && !S.P && !S.pending) { segs.remove(); segs = null; }
     if (!D) {
       plot = bands = null;
       for (const id of ["rtPlB", "rtBaB"]) { const n = $(id); if (S.pending) B.wait(n); else B.absent(n, S.P ? (flows() ? "The flow of these funds is not stored yet." : "Fewer than three funds hold 200 closes.") : "not read"); }
@@ -195,7 +196,7 @@
     when.textContent = F.day(D.days[k]);
     const p = rows.find((r) => r.t === S.pick);
     B.rest(read, p ? rowSaid(p) + "; the line is its last eight weeks" : "tails are two weeks; hollow where the windows disagree");
-    if (!bands) bands = T.table($("rtBaB"), { label: "Each fund's gap from its own norm", key: (r) => r.key, fill: [28, 120], sorts: true, cols, get scroll() { return B.flow(); }, said: (r) => (r.none ? r.t + ": " + r.none : rowSaid(r)), href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), on: (r) => r.t === S.pick, pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey || r.none) return false; choose(S.pick === r.t ? null : r.t, false); return true; }, fit: () => axis($("rtBaB")) });
+    if (!bands) bands = T.table($("rtBaB"), { label: "Each fund's gap from its own norm", key: (r) => r.key, get fill() { return B.flow() ? null : [28, 120]; }, sorts: true, cols, get scroll() { return B.flow(); }, said: (r) => (r.none ? r.t + ": " + r.none : rowSaid(r)), href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), on: (r) => r.t === S.pick, pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey || r.none) return false; choose(S.pick === r.t ? null : r.t, false); return true; }, fit: () => axis($("rtBaB")) });
     bands.set(rows.concat((D.absent || []).map((a) => ({ t: a.t, name: a.group, key: a.t, none: a.say || "Not stored." }))));
     B.rest($("rtBaM"), !ROOM.matches ? "one scale, since " + F.day(D.days[D.warm]) : (flows() ? "typical days of premium, " : "price against the others, ") + F.day(D.days[D.warm]) + " to " + F.day(D.days[n - 1]) + ", one scale");
   }

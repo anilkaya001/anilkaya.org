@@ -132,7 +132,7 @@
     const { x, y, w, h } = c.pic, yr = sc.year, n = yr.length, part = c.phone ? 0.68 : 0.72, cw = w * part, vh = h * 0.13, ph = h - vh - 14;
     const lo = Math.min(...yr.map((r) => (r.lo === null ? r.c : r.lo))), hi = Math.max(...yr.map((r) => (r.hi === null ? r.c : r.hi))), top = Math.max(1, ...yr.map((r) => r.vol || 0));
     const X = (i) => x + i / (n - 1) * cw, Y = (v) => y + (hi - v) / ((hi - lo) || 1) * ph, base = y + h, pts = yr.map((r, i) => [X(i), Y(r.c)]), end = pts[n - 1], marks = [];
-    const late = (i) => 0.75 + 1.5 * (n - 1 - i) / n, up = sc.z >= 0 ? "up" : "down";
+    const late = (i) => 0.75 + 1.5 * (n - 1 - i) / n, up = toneOf(sc.z);
     yr.forEach((r, i) => {
       if (r.hi !== null && r.lo !== null) marks.push(line("w" + i, X(i), Y(r.hi), X(i), Y(r.lo), c.phone ? 0.4 : 0.7, 0.2, 0.03, "white", { from: [X(i), Y(r.c), X(i), Y(r.c)], d: late(i) + 0.1, dur: 0.5, info: () => F.day(r.d) + " " + F.px(r.c) }));
       if (r.vol) marks.push(line("q" + i, X(i), base, X(i), base - vh * r.vol / top, c.phone ? 0.4 : 0.8, 0.13, 0.02, "white", { from: [X(i), base, X(i), base], d: late(i) + 0.25, dur: 0.5 }));

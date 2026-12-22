@@ -143,7 +143,7 @@
       UI.freshness({ sessionDate: m.sessionDate, generatedAt: m.generatedAt, updatedAt: m.__updatedAt, source: "market" });
       const verdict = typeof UI.staleness === "function" ? UI.staleness(m, Date.now(), { subject: "This market level" }) : null;
       document.body.classList.toggle("is-stale", Boolean(verdict && verdict.message));
-      status.textContent = F.int(n) + " screened names, session " + (newest || m.sessionDate) + "." + (verdict && verdict.message ? " " + verdict.message : "");
+      status.textContent = F.int(n) + " screened names, session of " + F.day(newest || m.sessionDate) + "." + (verdict && verdict.message ? " " + verdict.message : "");
     } else if (M.unread(D.market)) status.textContent = "The market level could not be read.";
     else if (D.market !== undefined) status.textContent = "No session has been measured yet.";
     if (u && u.sessionDate) root.dataset.close = u.sessionDate;
@@ -187,10 +187,12 @@
   function fit(el) {
     const all = el.mkSay;
     if (all) for (const text of all) { if (el.textContent !== text) el.textContent = text; if (!over(el)) break; }
-    const cut = over(el);
-    if (cut) el.title = all ? all[0] : el.textContent;
+    const cut = over(el), short = all && el.textContent !== all[0];
+    if (cut || short) el.title = all ? all[0] : el.textContent;
     else if (el.title) el.removeAttribute("title");
-    if (!all) el.style.visibility = cut ? "hidden" : "";
+    if (!el.classList.contains("lx-meta")) return;
+    const way = el.querySelector("button");
+    el.style.visibility = cut && !(way && way.offsetWidth) ? "hidden" : "";
   }
   let turn = 0;
   const refit = () => { room(); for (const el of root.querySelectorAll(".mk-panel:not([inert]) .ui-mod-h > :is(.ui-mod-t, .lx-meta)")) fit(el); };
@@ -199,7 +201,7 @@
     D, $, h, s, UI, L, F, M, MID, DASH, need, put,
     view(key, make) { makers.set(key, make); if (view === key) wake(key); },
     say(id, text, ...shorter) { const el = $("mk" + id + "T"); if (!el || !text) return; const all = [text, ...shorter.filter(Boolean)]; el.mkSay = all; fit(el); },
-    note(id, ...nodes) { const el = $("mk" + id + "M"); if (!el) return; el.replaceChildren(...nodes.filter((x) => x !== null && x !== undefined && x !== "")); fit(el); },
+    note(id, ...nodes) { const el = $("mk" + id + "M"); if (!el) return; el.mkSay = Array.isArray(nodes[0]) ? nodes[0].filter(Boolean) : null; el.replaceChildren(...(el.mkSay ? [el.mkSay[0]] : nodes.filter((x) => x !== null && x !== undefined && x !== ""))); fit(el); },
     body: (id) => $("mk" + id + "B"),
     seg(id, label, items, pick, start) { const host = $("mk" + id + "S"), el = UI.segmented(label, items.map((x) => (typeof x === "string" ? { label: x } : x)), pick, start || 0); host.append(el); return el; },
     hush(host, reason, key) {

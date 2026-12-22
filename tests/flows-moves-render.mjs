@@ -522,7 +522,7 @@ async function pageBlock(browser, js, P, same) {
     await check("every name");
     await page.keyboard.press("Escape");
     if (phone) {
-      const small = await page.evaluate(() => Array.from(document.querySelectorAll("#mv .ui-seg-i, #mv .ui-more, #mv .mv-ibtn, #mv select, #mvNow .lx-tr"), (b) => { const r = b.getBoundingClientRect(); return r.width && Math.min(r.width, r.height) < 39.5 ? (b.id || b.className) + ":" + b.textContent.slice(0, 12) + ":" + Math.round(r.width) + "x" + Math.round(r.height) : null; }).filter(Boolean));
+      const small = await page.evaluate(() => Array.from(document.querySelectorAll("#mv .ui-seg-i, #mv .ui-more, #mv .mv-ibtn, #mv select, #mvNow .lx-tb .lx-tr"), (b) => { const r = b.getBoundingClientRect(), a = getComputedStyle(b, "::after"), grow = a.content !== "none" && a.position === "absolute" ? -parseFloat(a.top || 0) * 2 : 0; return r.width && Math.min(r.width + grow, r.height + grow) < 39.5 ? (b.id || b.className) + ":" + b.textContent.slice(0, 12) + ":" + Math.round(r.width) + "x" + Math.round(r.height) : null; }).filter(Boolean));
       P(small.length === 0, "a thumb's controls are 40 px and more: " + small.join(" | "));
       await pickRow(page, ranked[2].t);
       await page.waitForSelector("#mvCardDlg[open]", { timeout: 4000 }).catch(() => {});

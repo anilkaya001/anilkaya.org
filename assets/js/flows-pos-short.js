@@ -6,7 +6,7 @@
   const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $, known } = B, { beam, point, f1, clamp } = L, K = V.kit;
   const S = V.state(), MID = " \u00b7 ", NAMES = 40;
   const drill = new Map();
-  let fails = null, sold = null, field = null, one = null;
+  let fails = null, sold = null, field = null, kin = null, one = null, seeking = false;
 
   const open = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
   const tops = () => { const X = S.P.shorts || {}; return { fails: (X.ftd && X.ftd.top) || [], sold: (X.venues && X.venues.top) || [], X }; };
@@ -39,12 +39,20 @@
   }
   const failSaid = (r) => r.t + ": " + F.num(r.q) + " shares failed, settled " + F.day(r.date) + (known(r.share) ? ", " + F.pct(r.share, 1) + " of a day" : "");
 
+  const bySector = () => ((tops().X.ftd && tops().X.ftd.sectors) || []).filter((r) => known(r.notional)).sort((a, b) => b.notional - a.notional);
+  const kinCols = () => [
+    { k: "s", t: "Sector", l: true, min: 104, w: "minmax(104px, 0.6fr)", f: (n, r) => put(n, K.short(r.s)) },
+    { k: "n", t: "Over 0.5% of a day", said: "Names whose fails passed half a percent of a day's volume, of all read", min: 104, f: (n, r) => put(n, r.heavy + " of " + r.n) },
+    cell.share((r) => ({ v: r.notional / bySector()[0].notional, text: F.money(r.notional), said: "Dollars of shares that failed, over every name read" }), { k: "v", t: "Dollars failed", min: 132, w: "minmax(132px, 1fr)", room: 58 }),
+  ];
   function paintField() {
     const host = K.ready("poFtB"), rows = tops().fails;
-    if (!rows.length) { field = null; return B.absent(host, K.WHY[(S.P.shorts || {}).why] || "No failure to deliver was read."); }
+    if (!rows.length) { field = kin = null; return B.absent(host, K.WHY[(S.P.shorts || {}).why] || "No failure to deliver was read."); }
     if (!field) {
       field = h("div", { class: "lx-plot bx-fill ev-hero", tabindex: "0", role: "group" });
-      host.replaceChildren(field);
+      const side = h("div", { class: "po-kin" });
+      host.replaceChildren(field, side);
+      kin = T.table(side, { label: "Fails by sector, in dollars", key: (r) => r.s, fill: [28, 64], cols: kinCols });
       const at = (e) => { const b = field.getBoundingClientRect(); return field.poAt ? field.poAt(e.clientX - b.left, e.clientY - b.top) : null; };
       field.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const r = at(e); B.read($("poFtM"), r ? failSaid(r) : null); });
       field.addEventListener("pointerleave", () => B.read($("poFtM"), null));
@@ -60,6 +68,7 @@
     }
     field.setAttribute("aria-label", "Fails against volume: the " + rows.length + " names with the largest share of a day. " + failSaid(rows[0]) + ". Arrow keys go through them.");
     L.stage(field, drawField);
+    kin.set(bySector());
     B.rest($("poFtM"), B.flow() ? "dollars across, share of a day up" : "across: dollars failed; up: share of an average day; the " + rows.length + " largest of " + F.int(S.P.shorts.ftd.names));
   }
 
@@ -74,21 +83,21 @@
     { k: "d", t: "Settled", min: 48, p: 2, by: (r) => r.date, f: (n, r) => put(n, F.day(r.date)) },
     { k: "q", t: "Shares", min: 52, by: (r) => r.q, f: (n, r) => put(n, F.num(r.q)) },
     { k: "v", t: "Value", min: 56, p: 1, by: (r) => r.notional, f: (n, r) => { put(n, known(r.notional) ? F.money(r.notional) : null); why(n, known(r.notional) ? "At " + F.px(r.pxC / 100, 2) : "The feed gave no price"); } },
-    cell.share((r) => ({ v: r.share / Math.max(...tops().fails.map((q) => q.share)), text: F.pct(r.share, 1), said: "Shares failed over the shares traded on an average day" }), { k: "p", t: "Of a day", said: "Shares failed over an average day's volume", min: 112, w: "minmax(112px, 0.6fr)", by: (r) => r.share, room: 46 }),
+    cell.share((r) => ({ v: r.share / Math.max(...tops().fails.map((q) => q.share)), text: F.pct(r.share, 1), said: "Shares failed over the shares traded on an average day" }), { k: "p", t: "Of a day", said: "Shares failed over an average day's volume", min: 112, w: "minmax(112px, 0.6fr)", by: (r) => r.share, room: 52 }),
   ]);
   const soldCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
     cell.name({ min: 96, firm: false }),
+    cell.share((r) => ({ v: r.ratio, mark: 0.5, said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", min: 108, w: "minmax(108px, 1fr)", room: 52 }),
     { k: "a", t: "Ten days", min: 56, f: (n, r) => put(n, known(r.ratio10) ? F.pct(r.ratio10, 0) : null) },
-    cell.share((r) => ({ v: r.ratio, mark: 0.5, said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", min: 108, w: "minmax(108px, 1fr)" }),
   ] : [
     cell.name({ min: 128, fr: 1 }),
     { k: "x", t: "Sector", l: true, min: 92, p: 4, by: (r) => r.sec, first: "asc", f: (n, r) => put(n, r.sec ? K.short(r.sec) : null) },
     { k: "a", t: "Ten days", said: "Sold short over volume, ten sessions together", min: 54, by: (r) => r.ratio10, f: (n, r) => put(n, known(r.ratio10) ? F.pct(r.ratio10, 1) : null) },
     { k: "c", t: "Change", said: "The last day less the ten days, points", min: 48, p: 1, by: (r) => r.ratio - r.ratio10, f: (n, r) => put(n, known(r.ratio10) ? F.signed((r.ratio - r.ratio10) * 100, 1) : null) },
-    cell.share((r) => ({ v: r.ratio, mark: 0.5, text: F.pct(r.ratio, 1), said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", said: "Sold short over volume on the last day", min: 128, w: "minmax(128px, 0.8fr)", by: (r) => r.ratio, room: 46 }),
+    cell.share((r) => ({ v: r.ratio, mark: 0.5, text: F.pct(r.ratio, 1), said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", said: "Sold short over volume on the last day", min: 128, w: "minmax(128px, 0.8fr)", by: (r) => r.ratio, room: 52 }),
   ]);
   const listOf = (id, label, cols, said, rows) => B.whole(id, label, () => $(id + "M").textContent, (at, fit) => T.table(at, {
-    label, key: (r) => r.t, sorts: true, fill: fit ? [24, 34] : null, cols, said, on: (r) => r.t === S.one, href: (r) => open(r.t), get scroll() { return !fit || B.flow(); }, fit,
+    label, key: (r) => r.t, sorts: true, get fill() { return fit && !B.flow() ? [24, 34] : null; }, cols, said, on: (r) => r.t === S.one, href: (r) => open(r.t), get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few() : undefined; }, fit,
     pick: (r, e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return false; if (!fit) B.shut(); choose(r.t, true); return true; },
   }), rows);
 
@@ -137,8 +146,31 @@
     };
   }
 
+  const has = (d) => !!d && Array.isArray(d.fails) && (d.fails.length > 0 || d.days.length > 1);
+  const ask = (t) => { drill.set(t, "wait"); return B.json("/api/flows/positioning?t=" + encodeURIComponent(t)).then((r) => { drill.set(t, r.body ? parts(r.body.ps) : "bad"); }); };
+  async function seek(list) {
+    seeking = true;
+    await ask(list[0]);
+    if (!has(drill.get(list[0])) && drill.get(list[0]) !== "bad" && !S.one) await Promise.all(list.slice(1).map(ask));
+    seeking = false;
+    if (!S.one) S.one = list.find((t) => has(drill.get(t))) || list[0];
+    if (S.view === "short") paint();
+  }
+  function standing(host, t, f, v, none) {
+    const { fails: a, sold: b } = tops(), rows = [];
+    if (f && known(f.share)) rows.push(["Failed, share of a day", a.map((r) => r.share).filter(known), f.share, 1]);
+    if (v) rows.push(["Sold short on the last day", b.map((r) => r.ratio).filter(known), v.ratio, 0]);
+    host.className = "bx-stand";
+    host.replaceChildren(h("p", { class: "bx-none" }, h("b", { "aria-hidden": "true" }, U.DASH), " " + none + "."), ...rows.map(([name, ks, q, dp]) => {
+      const el = h("div", { class: "lx-plot" }), lo = Math.min(...ks), hi = Math.max(...ks);
+      queueMicrotask(() => L.rule(el, { lo, hi, v: q, rug: ks, rugTall: 14, tall: 20, tone: "white", k: 0.9, ends: [F.pct(lo, dp), F.pct(hi, dp)], label: t + ", " + F.pct(q, 1) + ", among " + ks.length + " names" }));
+      return h("div", { class: "bx-place" }, h("p", { class: "bx-sub" }, h("b", null, name), h("span", { class: "lx-meta" }, "among the " + ks.length + " largest")), el);
+    }));
+  }
+
   function paintOne() {
     const host = K.ready("poOnB"), { fails: a, sold: b } = tops(), t = S.one, f = a.find((r) => r.t === t), v = b.find((r) => r.t === t), got = drill.get(t);
+    if (!t && seeking) return B.wait(host);
     if (!t) return B.absent(host, "Pick a name to read its history.");
     $("poOnT").textContent = t;
     const head = $("poOn").querySelector(".ui-mod-h"), had = head.querySelector("a.ui-more");
@@ -159,21 +191,21 @@
       { k: "Insiders sold", v: d && d.ins.length ? F.int(gone) : null, why: d && d.ins.length ? "Since " + F.day(d.ins[d.ins.length - 1][0]) : none },
     ]);
     one.facts.classList.add("bx-facts", "ev-facts");
-    const has = d && (d.fails.length || d.days.length > 1);
-    one.plot.hidden = !has;
-    one.note.hidden = !!has;
-    one.note.replaceChildren(h("p", { class: "bx-none" }, h("b", { "aria-hidden": "true" }, U.DASH), " " + none + "."));
+    const own = has(d);
+    one.plot.hidden = !own;
+    one.note.hidden = own;
+    if (own) one.note.replaceChildren(); else standing(one.note, t, f, v, none);
     B.rest($("poOnM"), d && d.fails.length ? "fails and price, " + F.day(d.fails[0][0]) + " to " + F.day(last[0]) : f ? "settled " + F.day(f.date) : "");
-    if (has) L.stage(one.plot, drawOne(t, d));
+    if (own) L.stage(one.plot, drawOne(t, d));
     if (got) return;
-    drill.set(t, "wait");
-    B.json("/api/flows/positioning?t=" + encodeURIComponent(t)).then((r) => { drill.set(t, r.body ? parts(r.body.ps) : "bad"); if (S.one === t && S.view === "short") paintOne(); });
+    ask(t).then(() => { if (S.one === t && S.view === "short") paintOne(); });
   }
 
   function paint() {
     if (!S.P) { for (const n of document.querySelectorAll("#poV-short .bx-b")) K.blank(n); return; }
     const { fails: a, sold: b } = tops(), asked = K.views.param("t");
-    if (!S.one) S.one = asked || (a[0] && a[0].t) || (b[0] && b[0].t) || null;
+    if (!S.one) S.one = asked || null;
+    if (!S.one && !seeking) { const list = [...new Set([...a.slice(0, 3), ...b.slice(0, 2)].map((r) => r.t))]; if (list.length) seek(list); }
     paintField();
     paintLists();
     paintOne();

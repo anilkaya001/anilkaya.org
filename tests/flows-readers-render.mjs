@@ -406,7 +406,7 @@ try {
         gRegime: "long", gFlipDist: -0.1, netPrem: 1e7, fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20 })),
     };
     const answer = (key) => (key.startsWith("board?side=long") ? { body: board } : null);
-    const html = PAGES.sidePage({ username: "test", side: "long" });
+    const html = PAGES.designShell(PAGES.sidePage({ username: "test", side: "long" }), true);
     const noPopover = () => {
       for (const k of ["popover", "showPopover", "hidePopover", "togglePopover"]) delete HTMLElement.prototype[k];
       const m = Element.prototype.matches;
@@ -415,7 +415,12 @@ try {
         return m.call(this, sel);
       };
     };
+    const disclose = (page) => page.evaluate(() => {
+      const U = window.FlowsUI;
+      document.querySelector("#bdHero .ui-mod-h").append(U.infoButton("the score", { title: "The score", lead: "Five families on one scale." }), U.infoButton("the band", { title: "The band", lead: "A score inside it leans neither way." }));
+    });
     const tapAll = async (page) => {
+      await disclose(page);
       await page.click("#fxFresh");
       const infos = await page.$$("#flowsMain [data-info]");
       for (const b of infos.slice(0, 6)) { await b.scrollIntoViewIfNeeded(); await b.click(); }
@@ -443,7 +448,7 @@ try {
       await mount(page, { html, url: "/flows/long/", answer });
       ok(await page.evaluate(() => !("popover" in HTMLElement.prototype) && typeof HTMLElement.prototype.showPopover === "undefined"), "the emulated browser has no Popover API");
       const n = await tapAll(page);
-      ok(n > 0, `the board offers disclosures to tap (${n})`);
+      ok(n >= 2, `the kernel's own disclosures stand on the page to be tapped (${n})`);
       const seen = await look(page);
       eq(errors.length, 0, `A BROWSER WITHOUT THE POPOVER API: tapping the freshness pill and ${Math.min(n, 6)} disclosures, a tap outside and Escape throw nothing at ${width} px (${errors.join("; ")})`);
       ok(seen.old && seen.old.w > 0 && seen.old.labelW > 0 && /Old browser/.test(seen.old.shown), `THE BAR SAYS SO: the old-browser banner is shown with its label at ${width} px (${JSON.stringify(seen.old)})`);
@@ -501,6 +506,7 @@ try {
     page.on("pageerror", (e) => errors.push(String(e)));
     await mount(page, { html, url: "/flows/long/", answer });
     eq(await page.evaluate(() => !!document.getElementById("fxOld")), false, "A BROWSER WITH THE POPOVER API shows no old-browser banner");
+    await disclose(page);
     const b = await page.$("#flowsMain [data-info]");
     await b.click();
     ok(await page.evaluate(() => document.getElementById("fxPop").matches(":popover-open")), "and a tapped disclosure still opens its popover");
@@ -516,7 +522,7 @@ try {
         gRegime: "long", gFlipDist: -0.1, netPrem: 1e7, fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20 })),
     };
     const answer = (key) => (key.startsWith("board?side=long") ? { body: board } : null);
-    const html = PAGES.sidePage({ username: "test", side: "long" });
+    const html = PAGES.designShell(PAGES.sidePage({ username: "test", side: "long" }), true);
     const lostFrom = (before, after) => before.all.filter((k) => !after.all.includes(k));
     const state = (page) => page.evaluate(() => {
       const dock = document.getElementById("askDock");

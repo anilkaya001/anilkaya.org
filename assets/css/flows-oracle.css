@@ -13,7 +13,7 @@
 .orc[data-state="signal"] { --orc-tint: var(--accent); }
 .orc[data-state="conflict"] { --orc-tint: var(--warn); }
 .orc[data-state="stale"] { --orc-tint: var(--label-3); }
-@media (max-width: 767.98px) {
+@media (max-width: 1199.98px) {
   .has-dock-open .orc:not(.is-open) { visibility: hidden; }
 }
 @media (max-width: 599.98px) {
@@ -481,6 +481,7 @@
 .flows-body[data-lux="1"] .orc.has-pill .orc-pill { clip-path: inset(0 round 8px); }
 .flows-body[data-lux="1"] .orc-pill-t { font: inherit; letter-spacing: 0; }
 .flows-body[data-lux="1"] .orc-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--white); box-shadow: 0 0 0 2px var(--lx-void); font: 500 11px / 1 var(--font-text); }
+@media (forced-colors: active) { .flows-body[data-lux="1"] .orc-badge { background: Highlight; color: HighlightText; box-shadow: none; } }
 .flows-body[data-lux="1"] .orc-restore-u { color: var(--label-1); font-weight: 500; text-decoration: underline; text-decoration-color: var(--label-4); text-underline-offset: 3px; }
 @media (pointer: coarse) {
   .flows-body[data-lux="1"] :is(.orc-pill, .orc-toast), .flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { top: calc(var(--safe-t) + (var(--bar-h) - 44px) / 2); height: 44px; min-height: 44px; line-height: 44px; }

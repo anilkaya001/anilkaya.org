@@ -139,8 +139,16 @@ export const barRead = () => {
   }
   const met = new Set();
   for (const x of held.filter((h) => h.side === "row")) for (const y of held.filter((h) => h.side === "bar")) if (Math.min(x.r, y.r) - Math.max(x.l, y.l) > 1 && Math.min(x.b, y.b) - Math.max(x.t, y.t) > 2) met.add(`${x.by} over ${y.by} at ${n(Math.max(x.l, y.l))}`);
+  const reach = [];
+  if (matchMedia("(pointer: coarse)").matches) for (const e of bar.querySelectorAll("button, a")) {
+    if (!shown(e) || e.closest("[inert]")) continue;
+    const c = e.getBoundingClientRect(), x = c.left + c.width / 2, y = c.top + c.height / 2, mine = (i, j) => { const at = document.elementFromPoint(i, j); return Boolean(at && e.contains(at)); };
+    if (!mine(x, y)) continue;
+    const far = (dx, dy) => { let k = 0; while (k < 120 && mine(x + dx * (k + 1) / 4, y + dy * (k + 1) / 4)) k++; return k / 4; };
+    reach.push([name(e), far(-1, 0) + far(1, 0), far(0, -1) + far(0, 1)]);
+  }
   const h1 = document.querySelector("#flowsMain h1, .fx-bar-lead h1"), q = h1 && h1.getBoundingClientRect();
-  return { vw, bar: [n(b.top), n(b.bottom)], items: held.length, met: [...met], cut: [...new Set(cut)], h1: q ? { said: h1.textContent.trim(), l: n(q.left), t: n(q.top), r: n(q.right), b: n(q.bottom), size: parseFloat(getComputedStyle(h1).fontSize) } : null, end: getComputedStyle(document.body).getPropertyValue("--bar-end"), wide: document.documentElement.scrollWidth - vw };
+  return { vw, bar: [n(b.top), n(b.bottom)], items: held.length, reach, met: [...met], cut: [...new Set(cut)], h1: q ? { said: h1.textContent.trim(), l: n(q.left), t: n(q.top), r: n(q.right), b: n(q.bottom), size: parseFloat(getComputedStyle(h1).fontSize) } : null, end: getComputedStyle(document.body).getPropertyValue("--bar-end"), wide: document.documentElement.scrollWidth - vw };
 };
 
 export function barFaults(r, inBar = true) {
@@ -149,6 +157,7 @@ export function barFaults(r, inBar = true) {
   for (const m of r.met) bad.push("THE TITLE ROW LIES OVER THE BAR: " + m);
   for (const m of r.cut) bad.push("A LINE OF THE BAR IS CUT WITHOUT SAYING SO: " + m);
   if (r.wide > 1) bad.push(`THE PAGE SCROLLS SIDEWAYS BY ${r.wide}px`);
+  for (const [who, w, h] of r.reach) if (Math.min(w, h) < 43) bad.push(`A CONTROL OF THE BAR IS TOO SMALL FOR A FINGER: ${who} ${w}x${h}`);
   if (r.h1 && inBar && (r.vw >= 1200 || r.vw < 900) && (r.h1.t < r.bar[0] - 1 || r.h1.b > r.bar[1] + 1)) bad.push(`THE TITLE STANDS OUTSIDE THE BAR (${r.h1.t} to ${r.h1.b})`);
   return bad;
 }

@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
 import { FX, LIVE, NOW, RELEASES, STORED, eventsPayload, loaded, macroPayload, openMacro } from "./lib/macro-world.mjs";
-import { DASH, MINUS, clock, day, layoutFaults, money, num, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-rig.mjs";
+import { DASH, MINUS, clock, crowdFaults, day, layoutFaults, money, num, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-rig.mjs";
 import { KEEPER_PATH } from "./lib/inert-keeper.mjs";
 import { macroPage, macroNav } from "../shared/flows-pages.js";
 
 let checks = 0;
-const ok = (c, m) => { assert.ok(c, m); checks++; };
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const misses = [];
+const ok = (c, m) => { checks++; if (!c) misses.push(m); };
+const eq = (a, b, m) => { checks++; try { assert.deepEqual(a, b, m); } catch (e) { misses.push(e.message); } };
+process.on("exit", () => { if (misses.length) { console.error(misses.join("\n\n") + `\n\n${misses.length} of ${checks} assertions failed`); process.exitCode = 1; } });
 const PAGE = "/assets/js/flows-macro.js", VIEWS = "/assets/js/flows-macro-views.js", HELP = "/assets/js/flows-lux-macro.js", UI = "/assets/js/flows-ui.js", TABLE = "/assets/js/flows-lux-table.js", CSS = "/assets/css/flows-lux-macro.css";
 const TABS = ["overview", "rates", "markets", "odds"];
 const PAY = macroPayload("ok");
@@ -151,7 +153,9 @@ async function seasons(o, p = PAY) {
   }
   const told = src.filter((f) => f[2] !== null && (f[3] > 0.5 || f[4] < 0.5)).length, said = await o.page.textContent("#mcSay .bx-say-t"), all = src.filter((f) => f[2] !== null && f[2] !== undefined).length;
   bad.is(said, !all ? "Too few years were read to show a share." : told ? `In October, ${told} of ${all} funds ${told === 1 ? "differs" : "differ"} from a coin flip.` : "In October no fund's record can be told from a coin flip.", "the sentence counts the funds whose interval leaves one half out");
-  bad.that(/^The feed picked these \d+ from every name, so luck remains\.$/.test(await o.page.textContent("#mcScrB .bx-foot")), "a list the feed picked says that luck remains");
+  const picked = p.seasonality.performers.this.rows, ways = (n, k) => { let c = 1n; for (let i = 1n; i <= BigInt(k); i++) c = c * (BigInt(n) - i + 1n) / i; return c; };
+  const tail = ([, , n, k]) => { let sum = 0n; for (let i = k; i <= n; i++) sum += ways(n, i); return Number(sum) / 2 ** n; }, easiest = Math.max(...picked.map(tail));
+  bad.is(await o.page.textContent("#mcScrB .bx-foot"), `Among ${px(Math.ceil(picked.length / easiest), 0)} names flipping coins, ${picked.length} would do as well.`, "a list the feed picked says how many coins would do as well");
   return bad.list;
 }
 
@@ -164,6 +168,22 @@ holed.futures.products.ES.spark = holed.futures.products.ES.spark.map((q, i) => 
 
 const browser = await launch();
 const SIZES = { d: false, w: false, t: true, m: true };
+async function settles(size, view, patch = {}) {
+  let go = null;
+  const held = new Promise((done) => { go = done; }), o = await openMacro(browser, { size, patch, hash: "#view=" + view, answer: (p) => held.then(() => p) });
+  const most = { overview: 4, rates: 4, markets: 4, odds: 3 }[view];
+  const boxes = () => o.page.evaluate(([phone, n]) => [...document.querySelectorAll("#mcTabs, #mcSay, .bx-view:not([hidden]) .bx-p")].slice(0, n).map((e) => { const b = e.getBoundingClientRect(); return [e.id, Math.round(b.left), Math.round(b.top), Math.round(b.width), phone ? 0 : Math.round(b.height)]; }), [size === "m", size === "m" || view === "odds" ? most : 99]);
+  await o.page.waitForFunction(() => window.FlowsUI && window.FlowsUI.macro);
+  await o.page.evaluate(() => document.fonts.ready);
+  await o.page.waitForTimeout(400);
+  await still(o.page);
+  const was = await boxes();
+  go();
+  await loaded(o.page, view);
+  const now = await boxes();
+  await o.close();
+  return now.filter((b, i) => JSON.stringify(b) !== JSON.stringify(was[i])).map((b) => b.join(" "));
+}
 const near = (page, tab) => page.evaluate((t) => { const x = document.querySelector("#mcV-" + t); return Boolean(x && !x.hidden && document.querySelectorAll('#mc [role="tabpanel"]:not([hidden])').length === 1); }, tab);
 
 const html = macroPage({ username: "t", live: true });
@@ -185,6 +205,14 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   ok(!o.requests.some((r) => r.startsWith(LIVE)), `${size}: with the live switch off nothing asks for a live figure`);
   await o.close();
 }
+const MOUSE = { size: [720, 3000], touch: false };
+async function narrow(patch = {}, tab = "overview") {
+  const o = await openMacro(browser, { ...MOUSE, patch, hash: "#view=" + tab });
+  try { await loaded(o.page, tab); return await crowdFaults(o.page); } finally { await o.close(); }
+}
+for (const tab of TABS) eq(await narrow({}, tab), [], `a narrow window with a mouse, ${tab}: two lines never share one line's height`);
+
+for (const size of ["d", "m"]) for (const tab of TABS) eq(await settles(size, tab), [], `${size} ${tab}: nothing on the page moves when the figures land`);
 
 const HOLD = {
   monitor: [{}, "overview", monitor], curve: [{}, "overview", curve], calendar: [{}, "overview", calendar], answer: [{}, "overview", answer],
@@ -258,11 +286,11 @@ eq(await judged([{}, "overview", pickRow]), [], "a row of the monitor opens that
 async function sheets(o) {
   const bad = new Bad(), { page } = o;
   await page.click("#mcCrv .ui-more");
-  const rows = await page.$$eval("dialog.bx-sheet[open] tbody tr", (a) => a.map((r) => [...r.children].map((c) => c.textContent)));
+  const rows = await page.$$eval("#bxSheet[open] tbody tr", (a) => a.map((r) => [...r.children].map((c) => c.textContent)));
   bad.is(rows.map((r) => r[1]), PAY.rates.curve.map((r) => px(r[1], 2) + "%"), "the curve's table holds every maturity");
   bad.is(rows.map((r) => r[4]), PAY.rates.curve.map((r) => signed(Math.round((r[1] - r[3]) * 100))), "and its change over the month");
   await page.keyboard.press("Escape");
-  bad.is(await page.evaluate(() => [document.querySelector("dialog.bx-sheet").open, document.activeElement.textContent]), [false, "Table"], "Escape closes it and focus returns to its button");
+  bad.is(await page.evaluate(() => [document.querySelector("#bxSheet").open, document.activeElement.textContent]), [false, "Table"], "Escape closes it and focus returns to its button");
   return bad.list;
 }
 eq(await judged([{}, "overview", sheets]), [], "the curve has a table a keyboard can open and leave");
@@ -333,15 +361,16 @@ const LIVE_VIEW = [{ live: true }, "overview", liveHold];
 eq(await judged(LIVE_VIEW), [], "the live read is shared, slow and quiet when the page is hidden");
 
 const PLANTS = [
+  ["the luck of an exact count and not of one as good", HOLD.seasons, { [VIEWS]: [["for (let i = n; i >= k; i--) { all += c; c = c * i / (n - i + 1); }", "for (let i = n; i >= k; i--) { all = c; c = c * i / (n - i + 1); }"]] }],
   ["the spread printed without its unit", HOLD.curve, { [PAGE]: [['text: (slim ? "" : "2s10s ") + bp(d.s.v) + " bp" }', 'text: (slim ? "" : "2s10s ") + bp(d.s.v) }']] }],
   ["the curve's changes with no date they are measured from", HOLD.curve, { [PAGE]: [['put3(2, "bp, " + d.month,', 'put3(2, "bp, month",']] }],
   ["the 2s10s taken the wrong way round", HOLD.curve, { [PAGE]: [["Math.round((ten[q] - two[q]) * 100)", "Math.round((two[q] - ten[q]) * 100)"]] }],
   ["a missing value drawn as zero", HOLD.monitor, { [PAGE]: [["put(n, known(v) ? F.pct(v, dp, true) : null, o.tone ? L.toneOf(v) : undefined)", "put(n, F.pct(known(v) ? v : 0, dp, true), o.tone ? L.toneOf(v) : undefined)"]] }, { payload: withheld }],
   ["a typical day of a coin counted in trading days", HOLD.monitor, { [PAGE]: [['g === "coin" ? YEAR_COIN : YEAR', "YEAR"]] }],
   ["the dollar count off by one", HOLD.monitor, { [PAGE]: [['"dollar up on " + b.up + " of " + b.n', '"dollar up on " + b.up + " of " + (b.n + 1)']] }],
-  ["the lira's exclusion not said", HOLD.monitor, { [PAGE]: [[' + ", lira not counted"', ""]] }],
+  ["the lira's exclusion not said", HOLD.monitor, { [PAGE]: [['(brief ? "" : ", lira not counted")', '""']] }],
   ["21 sessions counted as 20", HOLD.monitor, { [PAGE]: [["m1: back(sp, 21)", "m1: back(sp, 20)"]] }],
-  ["a thin market drawn solid", HOLD.calendar, { [HELP]: [['F.pct(m.price, 0) + (m.thin ? " \\u25cb" : "")', "F.pct(m.price, 0)"]] }, { payload: thin }],
+  ["a thin market drawn solid", HOLD.calendar, { [HELP]: [['chance(m.price) + (m.thin ? " \\u25cb" : "")', "chance(m.price)"]] }, { payload: thin }],
   ["odds with no question behind them", HOLD.calendar, { [HELP]: [['const marketSaid = (m) => (m.outcome ? m.outcome + ": " : "") + m.question + (m.thin ? " Thin market." : "");', "const marketSaid = () => null;"]] }],
   ["the zone named Eastern", HOLD.calendar, { [UI]: [['(zone === false ? "" : " TRT")', '(zone === false ? "" : " ET")']] }],
   ["a release an hour off", HOLD.calendar, { [PAGE]: [['f: (n, r) => put(n, F.time(r.at, false)) },', 'f: (n, r) => put(n, F.time(Date.parse(r.at) - 36e5, false)) },']] }],
@@ -386,7 +415,9 @@ for (const [name, patch, size, view] of [
   ["the pairs called majors", said("The dollar rose on 3 of 7 majors."), "d", "overview"],
   ["the most active contract called the front month", { [VIEWS]: [['r.d ? "close of " + F.day(r.d) : ""].filter(Boolean).join(MID)', 'r.d ? "front month" : ""].filter(Boolean).join(MID)']] }, "d", "markets"],
 ]) ok((await layoutPlant(patch, size, view)).length > 0, "PLANTED WRONG BUILD caught: " + name);
+ok((await settles("m", "overview", { [CSS]: [[".bx-b[data-wait] { min-height: var(--bx-wait, 544px); }", ".bx-b[data-wait] { min-height: 40px; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a phone page that moves when its figures land");
+ok((await narrow({ [PAGE]: [["get fill() { return B.flow() ? null : [24, B.WIDE.matches ? 44 : 26]; }", "fill: [24, 26]"]] })).length > 0, "PLANTED WRONG BUILD caught: two lines at one line's height");
 
 ok(macroNav("<nav></nav>").length > 0, "the page keeps its place in the sidebar");
 await browser.close();
-console.log(`\u2713 flows-macro-render: ${checks} assertions: Macro's four views at four sizes, every figure against the stored board, its states and its live read, ${PLANTS.length + 12} planted wrong builds caught`);
+if (!misses.length) console.log(`\u2713 flows-macro-render: ${checks} assertions: Macro's four views at four sizes, every figure against the stored board, its states and its live read, ${PLANTS.length + 14} planted wrong builds caught`);

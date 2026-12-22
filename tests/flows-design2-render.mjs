@@ -47,12 +47,14 @@ const FOOT = /<footer class="fx-door-f">[\s\S]*?<\/footer>\n/;
 const PIN = /<button type="button" class="fx-pin" id="fxPin"[\s\S]*?<\/button>/;
 const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
 const SKY = [/\n<i class="fx-sky" id="fxSky"[^>]*><\/i>/, /<button type="button" class="fx-sky-b" id="fxSkyB"[\s\S]*?<\/button>\s*/, /\s*<div class="lx-line" id="fxSkyL"[\s\S]*?<\/div>/, /<i hidden data-defer="sky" data-src="[^"]+"><\/i>\n/];
-const PIECES = [new RegExp(`\\n<script src="/assets/js/flows-lux(?:-[a-z]+)*\\.js\\?v=\\d+" defer></script>`, "g"), new RegExp(`<script src="/assets/js/flows-(?:glass|door)\\.js\\?v=\\d+" defer></script>\\n`, "g"), new RegExp(`<i hidden data-defer="[a-z-]+" data-src="/assets/js/flows-lux(?:-[a-z]+)*\\.js\\?v=\\d+"(?: data-css="[^"]+")?></i>\\s*`, "g")];
+const PIECES = [/\n<script src="\/assets\/js\/flows-lux(?:-(?:table|home|name|macro))?\.js\?v=\d+" defer><\/script>/g, /<script src="\/assets\/js\/flows-(?:glass|door)\.js\?v=\d+" defer><\/script>\n/g, /<i hidden data-defer="(?:sheets|wall)" data-src="[^"]+" data-css="[^"]+"><\/i>\s*/g];
 const undo = (html) => {
-  let out = html.replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"').replace("ed,rd,tilt ", "ed,rd ");
+  let out = html.replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
   for (const re of [...PIECES, ...SKY]) out = out.replace(re, "");
   return PAGES.designOpen(html) ? out.replace(DOOR, "").replace(FOOT, "") : out;
 };
+const HOME_OWN = [/ data-reads="[^"]*"/, /<link rel="stylesheet" href="\/assets\/css\/flows-home\.css\?v=\d+">\n/, /<span class="fx-bar-t" id="fxBarT" aria-hidden="true">[^<]*<\/span>/, /<script src="\/assets\/js\/flows-(?:chart|minute-boot)\.js\?v=\d+" defer><\/script>\n?/];
+const homeFrame = (html) => HOME_OWN.reduce((text, re) => text.replace(re, ""), frame(html)).trimEnd();
 const sheetsOf = (html) => [...html.matchAll(/<link rel="stylesheet" href="\/assets\/css\/([a-z0-9-]+)\.css\?v=\d+">/g)].map((m) => m[1]);
 const COMMON = ["flows-d2", "flows-g2", "flows-glass", "flows-lux-glass", "flows-lux"];
 const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</main>"); return i < 0 || j < 0 ? html : html.slice(0, i).replace(LEAD, "").replace('class="topbar fx-bar has-hero"', 'class="topbar fx-bar"') + html.slice(j); };
@@ -97,11 +99,11 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
   eq(DESIGN_PAGES.filter((k) => !covered.has(k)), [], "every page on DESIGN_PAGES is rendered by a spec of this suite");
   eq([...new Set(DESIGN_PAGES)].length, DESIGN_PAGES.length, "DESIGN_PAGES names each page once");
   eq(designShell(PAGES.notFoundPage(), true) !== PAGES.notFoundPage(), DESIGN_PAGES.includes("doc"), "the not-found page follows the public documents");
-  ok(DESIGN_PAGES.length >= 24, `${DESIGN_PAGES.length} page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them`);
+  ok(DESIGN_PAGES.length >= 23, `${DESIGN_PAGES.length} page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them`);
   eq(ALL.filter((spec) => !DESIGN_PAGES.includes(designPageOf(render(spec)))).map((s) => s.id), [], "NO FLOWS PAGE IS LEFT IN THE CURRENT DESIGN WITH THE SWITCH ON");
 }
 
-const OPEN = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_2: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
+const OPEN = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
 const routes = (rows) => {
   const table = createRouter(rows({
     currentFlowsUser: async (request) => { const who = request.headers.get("X-Test-User"); return who ? { username: who } : null; },
@@ -133,7 +135,7 @@ async function routeFailures(rows) {
         for (const value of ["1", "", "on", "off", "two", "20"]) {
           if (await call(pathname, user, { ...OPEN, FLOWS_DESIGN: value }) !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=${JSON.stringify(value)} moved the page`);
         }
-        if (/data-lux|data-design|fxGround|fxSky|\/flows-lux/.test(base)) fails.push(`${pathname} as ${user}: with no switch the page carries a piece of the design`);
+        if (/data-lux="|data-design|fxGround|fxSky|\/flows-lux(?:-table)?\.(?:js|css)/.test(base)) fails.push(`${pathname} as ${user}: with no switch the page carries a piece of the design`);
         const key = designPageOf(base);
         const listed = DESIGN_PAGES.includes(key);
         const all = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2" });
@@ -142,7 +144,7 @@ async function routeFailures(rows) {
         if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
         const fin = FIN.test(all);
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
-        if (bento ? frame(undo(all)) !== frame(base) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage and its title and, on a name's page, the financials group`);
+        if (bento ? homeFrame(undo(all)) !== homeFrame(base) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
         if (listed && all.includes('id="fxSide"') !== PIN.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${PIN.test(all) ? "pinned a page with no rail" : "left a rail without its pin"}`);
         const mine = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" });
         const signedInOwner = user === "anilkaya" && !base.includes('<main class="flows-auth"') && !base.includes('<main class="fx-doc"');
@@ -156,7 +158,7 @@ async function routeFailures(rows) {
 }
 
 {
-  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head, on Home the stage and its title and, on a name's page, the declaration of its financials group; owner reaches a signed-in owner alone, and never the public pages, which read no session");
+  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head, on Home the stage, its title and its own files and, on a name's page, the declaration of its financials group; owner reaches a signed-in owner alone, and never the public pages, which read no session");
   const wrongRoute = [
     ["the shipped value 1 turns the design on", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "1" || mode === "2" || (mode === "owner" && owner === true);']]],
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],

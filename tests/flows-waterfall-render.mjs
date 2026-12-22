@@ -463,6 +463,8 @@ const PLANTS = [
 
 const only = process.env.WF_PLANT ? new RegExp(process.env.WF_PLANT) : null;
 const mine = PLANTS.filter((p, k) => k % PART.n === PART.i - 1 && (!only || only.test(p.id)));
+const still = (page) => page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
   if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, keys, closed, off and link");
@@ -483,6 +485,7 @@ try {
     if (width < 900) {
       await o.page.click("#wfList .wf-rb");
       await o.page.waitForSelector("#wfCardDlg[open] .wf-comp", { timeout: 4000 });
+      await still(o.page);
       const card = await o.page.evaluate(() => { const r = document.getElementById("wfCardDlg").getBoundingClientRect(); return { inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && Math.abs(r.bottom - innerHeight) < 1.5, comps: document.querySelectorAll("#wfCardDlg .wf-comp").length }; });
       eq(card, { inside: true, comps: 5 }, `a tap on a print opens its card from the bottom at ${width}x${height}`);
       await o.page.click("#wfCardX");

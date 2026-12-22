@@ -158,11 +158,11 @@ ok(homeNames.sn.filter(Boolean).length >= 3 && homeNames.t.every((t, i) => homeN
 
 const TB = "/assets/js/flows-lux-table.js";
 const PLANTED = [
-  ["rows painted before the list arrived never get their names", [TB, "for (const n of listed) if (n.isConnected) n.textContent", "for (const n of listed) if (!n.isConnected) n.textContent"],
+  ["rows painted before the list arrived never get their names", [TB, "const late = [...listed].filter((n) => n.isConnected);", "const late = [...listed].filter((n) => !n.isConnected);"],
     async (w) => { w.release(); await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await rows(w.page)).find((r) => r.t === "NVDA").line === SHORT.get("NVDA"); }, { hold: true }],
   ["a mark larger than its row", [TB, "assets().mark(r.t, { size: o.size || 18 })", "assets().mark(r.t, { size: 34 })"],
     async (w) => (await rows(w.page)).every((r) => r.mark && r.mark[1] === 18 && r.mark[2] === 18 && r.inside), {}],
-  ["a name written as markup", [TB, "if (n.isConnected) n.textContent = firm", "if (n.isConnected) n.innerHTML = firm"],
+  ["a name written as markup", [TB, "if (n.textContent !== (n.lxF || \"\")) n.textContent = n.lxF || \"\";", "if (n.textContent !== (n.lxF || \"\")) n.innerHTML = n.lxF || \"\";"],
     async (w) => { await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await w.page.evaluate(() => document.querySelectorAll("#bdBody .lx-tf img").length)) === 0; }, {}],
 ];
 const LUX_HOME = "/assets/js/flows-lux-home.js";
@@ -185,7 +185,7 @@ const LUX_HOME = "/assets/js/flows-lux-home.js";
   await w.context.close();
 }
 const MV_BODY = MV.universe(MV.names(120, 7));
-const MV_NAMED = new Map([["BIGUP", "Example Upland Instruments Corp"], ["BIGDN", "Example Downs Financial Group"], ["EARNUP", HOSTILE]]);
+const MV_NAMED = new Map([["BIGUP", "Example Upland Instruments Corp"], ["BIGDN", "Example Downs Financial Group"], ["REACT2", HOSTILE]]);
 const mvNames = buildNames({ at: NOW, session: MV.NIGHT, names: MV_BODY.t, updates: new Map([...MV_NAMED].map(([t, nm]) => [t, { nm, lg: 0, d: epochDay(NOW) }])) }).payload;
 async function movesWorld({ hold = false, viewport = { width: 1440, height: 820 }, patch = null } = {}) {
   const html = P.assetShell(P.designShell(String(P.FLOWS_PAGES.movesPage({ username: "test" })), true), true);
@@ -216,43 +216,54 @@ async function movesWorld({ hold = false, viewport = { width: 1440, height: 820 
   });
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.goto("https://example.test/flows/moves/", { waitUntil: "load" });
-  if (viewport.width < 900) await page.click('#mvSeg5 [data-v="lists"]');
-  await page.waitForFunction(() => document.querySelectorAll("#mvNow .mv-row").length >= 3, null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll("#mvNow .lx-tb .lx-tr").length >= 6, null, { timeout: 60000 });
   return { page, errors, release, close: () => ctx.close() };
 }
-const mvRows = (page) => page.evaluate(() => [...document.querySelectorAll("#mvNow .mv-row, #mvApart .mv-row")].map((r) => {
-  const b = r.getBoundingClientRect(), tk = r.querySelector(".mv-tk"), m = r.querySelector(".ui-logo"), mb = m ? m.getBoundingClientRect() : null;
-  return { t: r.dataset.t, top: Math.round(b.top * 2) / 2, title: r.title, label: r.getAttribute("aria-label"), mark: m ? [m.dataset.state, Math.round(mb.width), m.dataset.t] : null,
-    cut: [...r.children].filter((c) => c !== tk || r.dataset.t.length <= 5).map((c) => c.scrollWidth > c.clientWidth + 1 && getComputedStyle(c).textOverflow !== "ellipsis" ? c.className : null).filter(Boolean).concat(r.dataset.t.length <= 5 && tk.getBoundingClientRect().right > r.querySelector(".mv-v").getBoundingClientRect().left + 0.5 ? ["tk"] : []).join() };
+const mvRows = (page) => page.evaluate(() => [...document.querySelectorAll("#mvNow .lx-tb .lx-tr")].filter((r) => r.getClientRects().length).map((r) => {
+  const b = r.getBoundingClientRect(), tk = r.querySelector(".lx-tk"), tf = r.querySelector(".lx-tf"), m = r.querySelector(".ui-logo"), mb = m.getBoundingClientRect(), kb = tk.getBoundingClientRect();
+  const cells = [...r.children].filter((c) => c.getClientRects().length).map((c) => { const q = document.createRange(); q.selectNodeContents(c); const t = c.getBoundingClientRect(), own = [...q.getClientRects()].filter((x) => x.width > 0 && x.height > 1); return { k: c.dataset.k || c.className, left: t.left, right: t.right, ink: own.length ? Math.max(...own.map((x) => x.right)) : t.left, lead: c.contains(tk) }; });
+  return {
+    t: tk.textContent, top: Math.round(b.top * 2) / 2, h: Math.round(b.height * 2) / 2, name: tf ? tf.textContent : null, label: r.querySelector(".lx-go").getAttribute("aria-label"),
+    mark: [m.dataset.state, Math.round(mb.width), Math.round(mb.height), m.dataset.t], inside: mb.top >= b.top - 0.5 && mb.bottom <= b.bottom + 0.5 && mb.right <= kb.left + 0.5,
+    cut: cells.filter((c) => !c.lead && c.ink > c.right + 1).map((c) => c.k).concat(kb.right > cells.find((c) => c.lead).right + 0.5 || tk.scrollWidth > tk.clientWidth + 1 ? ["ticker"] : []),
+  };
 }));
 {
   const w = await movesWorld({ hold: true });
   const before = await mvRows(w.page);
-  ok(before.length >= 4 && before.every((r) => r.mark && r.mark[0] === "mono" && r.mark[1] === 16 && r.mark[2] === r.t && !r.cut), `MOVES' LISTS: before the names arrive each of the ${before.length} rows carries a 16 px monogram before its ticker, and no cell is cut`);
+  ok(before.length >= 6 && before.every((r) => r.mark[0] === "mono" && r.mark[1] === 18 && r.mark[2] === 18 && r.mark[3] === r.t && r.inside && r.name === ""), `MOVES' LIST: before the names arrive each of the ${before.length} rows carries an 18 px monogram before its ticker and no name in place of the one it does not know (${JSON.stringify(before[0])})`);
+  eq(before.flatMap((r) => r.cut), [], "and no cell of any row is cut or runs into the next");
   w.release();
-  await w.page.waitForFunction(() => [...document.querySelectorAll("#mvNow .mv-row")].some((r) => r.dataset.co), null, { timeout: 15000 });
-  const after = await mvRows(w.page);
-  const big = after.find((r) => r.t === "BIGUP");
-  ok(big && big.title.startsWith(MV_NAMED.get("BIGUP") + " \u00b7 ") && big.label.startsWith("BIGUP, " + MV_NAMED.get("BIGUP") + ". "), "when the list arrives a named row carries the company's name first in its title and after the ticker in its spoken label");
-  eq(after.map((r) => [r.t, r.top]), before.map((r) => [r.t, r.top]), "and no row moved");
-  ok(after.every((r) => !r.cut), "and no cell of any row is cut or runs into the next");
-  await w.page.click('#mvNow .mv-row[data-t="EARNUP"], #mvApart .mv-row[data-t="EARNUP"]');
-  await w.page.waitForFunction(() => document.querySelector("#mvRail .mv-co"), null, { timeout: 15000 });
-  eq(await w.page.evaluate(() => [document.querySelector("#mvRail .mv-co").textContent, document.querySelectorAll("#mvRail .mv-rhead > .ui-logo").length, typeof window.__pwned]), [HOSTILE, 1, "undefined"], "the selected name's panel shows its mark and its company's name, written as text");
+  await w.page.waitForFunction(() => [...document.querySelectorAll("#mvNow .lx-tf")].some((n) => n.textContent), null, { timeout: 15000 });
+  const after = await mvRows(w.page), at = (t) => after.find((r) => r.t === t);
+  eq([at("BIGUP").name, at("BIGDN").name, at("REACT2").name], ["Example Upland Instruments", "Example Downs Financial", HOSTILE], "when the list arrives a named row says the company beside its ticker, without its legal form");
+  ok(at("BIGUP").label.startsWith("BIGUP up "), "and its spoken label still opens with the ticker and the way it moved");
+  eq(after.map((r) => [r.t, r.top, r.h]), before.map((r) => [r.t, r.top, r.h]), "and no row moved");
+  eq(after.flatMap((r) => r.cut), [], "and still no cell of any row is cut or runs into the next");
+  await w.page.evaluate(() => [...document.querySelectorAll("#mvNow .lx-tb .lx-tr")].find((r) => r.querySelector(".lx-tk").textContent === "REACT2").querySelector(".lx-go").click());
+  await w.page.waitForFunction(() => document.getElementById("mvCardT").textContent === "REACT2" && document.querySelector("#mvRail .mv-co").textContent, null, { timeout: 15000 });
+  eq(await w.page.evaluate(() => [document.querySelector("#mvRail .mv-co").textContent, [...document.querySelectorAll("#mvRail .ui-logo")].map((m) => m.dataset.t), document.querySelectorAll("#mv .mv-co img, #mv .lx-tf img").length, typeof window.__pwned]), [HOSTILE, ["REACT2"], 0, "undefined"], "the selected name's panel shows its mark and its company, and a name that holds markup is written as text there and in the list");
   eq(w.errors, [], "no page error on Moves");
   await w.close();
 }
 for (const viewport of [{ width: 1280, height: 720 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]) {
   const w = await movesWorld({ viewport });
+  await w.page.waitForFunction(() => [...document.querySelectorAll("#mvNow .lx-tf")].some((n) => n.textContent), null, { timeout: 15000 });
   const at = await mvRows(w.page);
-  ok(at.length >= 3 && at.every((r) => r.mark && !r.cut), `AT ${viewport.width} x ${viewport.height} Moves' ${at.length} rows carry the mark and nothing is cut ${JSON.stringify(at.filter((r) => r.cut).map((r) => [r.t, r.cut]))}`);
+  ok(at.length >= 6 && at.every((r) => r.inside && !r.cut.length) && at.find((r) => r.t === "BIGUP").name === "Example Upland Instruments", `AT ${viewport.width} x ${viewport.height} Moves' ${at.length} rows carry the mark and the name, and nothing is cut ${JSON.stringify(at.filter((r) => r.cut.length || !r.inside).map((r) => [r.t, r.cut]))}`);
   eq(await w.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, "and the page gains no sideways scroll");
   await w.close();
 }
 {
-  const from = '.flows-body[data-design="2"] .mv-row.mv-nm { grid-template-columns: 16px 84px 48px 50px minmax(0, 1fr); gap: 5px; }';
-  const w = await movesWorld({ patch: ["/assets/css/flows-d2.css", from, ""] });
-  ok((await mvRows(w.page)).some((r) => r.cut), "PLANTED WRONG BUILD FAILS: Moves' mark put in the ticker's column with no room made for it, so a ticker runs into its figure");
+  const w = await movesWorld({ patch: ["/assets/js/flows-moves.js", "cell.name({ min: 132, fr: 1.7 }),", "{ ...cell.name({ min: 132, fr: 1.7 }), min: 30, w: \"44px\" },"] });
+  ok((await mvRows(w.page)).some((r) => r.cut.includes("ticker")), "PLANTED WRONG BUILD FAILS: Moves' mark put in the ticker's column with no room made for it, so a ticker runs into its figure");
+  await w.close();
+}
+{
+  const w = await movesWorld({ patch: ["/assets/js/flows-moves.js", "co.textContent = n; co.title = n;", "co.innerHTML = n; co.title = n;"] });
+  await w.page.evaluate(() => [...document.querySelectorAll("#mvNow .lx-tb .lx-tr")].find((r) => r.querySelector(".lx-tk").textContent === "REACT2").querySelector(".lx-go").click());
+  await w.page.waitForFunction(() => document.getElementById("mvCardT").textContent === "REACT2" && document.querySelector("#mvRail .mv-co").childNodes.length, null, { timeout: 15000 });
+  ok(await w.page.evaluate(() => document.querySelectorAll("#mvRail .mv-co img").length > 0), "PLANTED WRONG BUILD FAILS: the selected name's company written as markup");
   await w.close();
 }
 
@@ -263,4 +274,4 @@ for (const [name, patch, holds, opts] of PLANTED) {
 }
 
 await browser.close();
-console.log(`✓ flows-names-render: ${checks} assertions — names and logos where a ticker is the subject, under the design switch: Moves' lists and its selected name at four sizes, the Bullish board's rows carry the asset's mark in the sector glyph's 24 px box and the company's name on the second line, a monogram and the sector until the list arrives and for a name it does not hold, a failed logo back to the monogram, nothing moved when they arrive, a name as text, one request for the list, a phone, the current design untouched with the switch off; Home's Bullish and Bearish rows with the mark before the ticker at the picture's size the name beside it on a 2560 px screen, and no row past its tile at 1440 x 820; and six planted wrong builds`);
+console.log(`\u2713 flows-names-render: ${checks} assertions \u2014 names and logos where a ticker is the subject: Moves' list and its selected name at four sizes, the Bullish board's rows with the asset's mark in an 18 px box and the company beside its ticker, a monogram and no name until the list arrives and for a name it does not hold, a failed logo back to the monogram, nothing moved when they arrive, a name as text, one request for the list, a phone; Home's Bullish and Bearish rows with the mark before the ticker at the picture's size, the name beside it on a 2560 px screen, and no row past its tile at 1440 x 820; and eight planted wrong builds`);

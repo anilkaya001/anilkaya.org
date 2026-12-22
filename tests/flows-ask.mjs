@@ -1174,10 +1174,20 @@ import { chromium } from "playwright";
     const chipText = host.infos.filter((i) => i.fact).map((i) => i.text).join(" \n ");
     const how = (host.infos.find((i) => /ak-how/.test(i.cls)) || { text: "" }).text;
 
-    eq(times(host.open, "The long board cleared 44 names."), 0,
+    eq(times(host.open, "The long board cleared 44 names."), 1,
+       "a fact that carries no figure is drawn as its sentence, once: a dash over the word " +
+       "Reading told the reader nothing, and the answer's dashed lines are not painted beside it");
+    const figured = await ask(page, {
+      answer: plainAnswer, llm: false, guard: null, capped: false,
+      facts: facts.map((f, i) => ({ ...f, n: { cleared: [44, 53][i] } })),
+      silences: null, why: "", model: null, note: null,
+    }, "what cleared?");
+    eq(times(figured.open, "The long board cleared 44 names."), 0,
        "when the answer IS the fact list, no sentence is painted on the surface: the " +
        "deterministic answer's dashed lines become the figures, and the list below them used " +
        "to restate every one of them, so the page said everything it had to say twice");
+    eq(times(figured.infos.filter((i) => i.fact).map((i) => i.text).join(" \n "), "The long board cleared 44 names."), 1,
+       "and the sentence of a fact with a figure is one tap away on that figure");
     eq(times(chipText, "The long board cleared 44 names."), 1,
        "and each sentence is carried ONCE, in the disclosure of the figure that draws it — " +
        "never a second copy wearing the authority of evidence for the first");
