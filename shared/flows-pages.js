@@ -1356,59 +1356,57 @@ ${UI_SCRIPT}
 export function movesPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Moves",
-    description: "Every name's move today against its own typical day and its options-implied day, with earnings names ringed and no error rate claimed.",
+    description: "Every name's move today in its own implied days, against the curve options priced, with how often each name moves that far.",
     active: "moves", first: "moves",
     username,
     chrome: false,
     styles: ["/assets/css/flows-moves.css"],
-    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-moves.js"],
+    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-lux-moves.js", "/assets/js/flows-moves.js"],
     body: `
   <p class="visually-hidden" id="mvStatus" role="status">Loading the universe\u2026</p>
-  <div class="mv" id="mv">
+  <div class="mv" id="mv" data-view="field">
     <div class="mv-title" data-fx-hero>
-      <h1 id="fxTitle">Large moves</h1>
+      <h1 id="fxTitle">Moves</h1>
+      <div class="mv-view" id="mvView"></div>
       <div class="mv-stamp" id="mvStamp"></div>
-      <button type="button" class="mv-ibtn" id="mvInfoBtn" aria-label="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
+      <div class="mv-tools">
+        <button type="button" class="ui-more mv-hold" id="mvFreeze" aria-pressed="false" title="Hold the scores as they stand">Freeze</button>
+        <span class="mv-export" id="mvExportSlot"></span>
+        <button type="button" class="lx-ib mv-ibtn" id="mvInfoBtn" aria-label="How to read this page" title="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
+      </div>
     </div>
     <p class="mv-note" id="mvNote" hidden></p>
-    <div class="mv-seg5" role="tablist" aria-label="Panels" id="mvSeg5">
-      <button type="button" role="tab" aria-selected="true" aria-controls="mvMain" data-v="field">Field</button><button type="button" role="tab" aria-selected="false" aria-controls="mvLists" data-v="lists">Lists</button><button type="button" role="tab" aria-selected="false" aria-controls="mvRail" data-v="detail">Detail</button>
+    <div class="mv-lead">
+      <p class="mv-say" id="mvSay">Reading every name.</p>
+      <dl class="mv-facts" id="mvFacts" hidden></dl>
     </div>
-    <div class="mv-stage" id="mvStage" data-view="field">
-      <section class="mv-panel" id="mvMain" aria-label="Every name, this snapshot">
-        <div class="mv-ph">
-          <div class="mv-seg" role="group" aria-label="Direction" id="mvDir"><button type="button" data-dir="up" aria-pressed="false">\u25b2 Up</button><button type="button" data-dir="down" aria-pressed="false">\u25bc Down</button></div>
-          <button type="button" class="mv-tog" id="mvEarn" aria-pressed="false">Earnings soon</button>
-          <label class="mv-sel"><span class="visually-hidden">Sector</span><select id="mvSector" aria-label="Sector"><option value="">All sectors</option></select></label>
-          <button type="button" class="link" id="mvClear">Clear</button>
-          <div class="r"><span class="mv-count" id="mvCount"></span><button type="button" class="mv-tog" id="mvFreeze" aria-pressed="false">Freeze</button></div>
-        </div>
-        <div class="mv-plot" id="mvPlot"></div>
-        <div class="mv-foot"><div class="mv-lg" id="mvLegend"></div><span class="mv-fnote" id="mvFnote"></span></div>
-      </section>
-      <section class="mv-panel mv-lists" id="mvLists" aria-label="Largest moves">
-        <div class="mv-lh"><div class="mv-seg" role="group" aria-label="List" id="mvListSeg"><button type="button" data-lv="names" aria-pressed="true">Names</button><button type="button" data-lv="sectors" aria-pressed="false">Sectors</button></div></div>
-        <div class="mv-box mv-box-now">
-          <div class="mv-bh"><h2 id="mvNowH">Large now, IV-days</h2><span class="note" id="mvNowNote"></span><button type="button" class="link" id="mvMore" aria-haspopup="dialog">Show more</button></div>
-          <div class="mv-listbox" id="mvNow" role="group" aria-label="Largest moves in IV-days"></div>
-        </div>
-        <div class="mv-box mv-box-apart">
-          <div class="mv-bh"><h2 id="mvApartH">Earnings within ${HORIZON_SESSIONS} sessions</h2><span class="note" id="mvApartNote"></span></div>
-          <div class="mv-listbox" id="mvApart" role="group" aria-label="Largest moves among names reporting within ${HORIZON_SESSIONS} sessions"></div>
-        </div>
-        <div class="mv-box mv-box-sec" id="mvSecBox" hidden>
-          <div class="mv-bh"><h2>Sectors</h2><span class="note" id="mvSecNote"></span><button type="button" class="link" id="mvSecMore" aria-haspopup="dialog">Show all</button></div>
-          <p class="mv-sline">Each sector&#39;s median move, and its names beyond 2 IV-days.</p>
-          <div class="mv-sh" aria-hidden="true"><span>Sector</span><span>Median</span><span>Beyond 2</span></div>
-          <div class="mv-listbox" id="mvSec" role="group" aria-label="Sectors by median move in IV-days"></div>
-        </div>
-      </section>
-      <section class="mv-panel mv-rail" id="mvRail" aria-label="Selected name"></section>
-    </div>
+    <section class="ui-card ui-mod mv-hero" id="mvMain" aria-labelledby="mvHeroT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="mvHeroT">Every name</h2><span class="lx-meta" id="mvHeroM"></span><span class="mv-count" id="mvCount"></span></header>
+      <div class="mv-field lx-plot" id="mvField" tabindex="0" role="group" aria-label="Every name along one axis of implied days, stacked where they crowd, under the curve options priced. Arrow keys move from name to name, Enter reads one."></div>
+      <div class="mv-plot" id="mvPlot" hidden></div>
+      <div class="mv-secs" id="mvSecBox" hidden>
+        <div class="mv-sh" aria-hidden="true"><span>Sector</span><span class="mv-sax lx-plot" id="mvSecAxis"></span><span>Median</span><span>Beyond 2</span></div>
+        <div class="mv-seclist" id="mvSec" role="group" aria-label="Sectors by median move in implied days"></div>
+      </div>
+      <footer class="mv-foot"><span class="mv-fnote" id="mvFnote"></span><span class="mv-secnote" id="mvSecNote"></span><button type="button" class="ui-more" id="mvSecMore" aria-haspopup="dialog" hidden>Show all</button></footer>
+      <p class="visually-hidden" id="mvFieldSaid" aria-live="polite"></p>
+    </section>
+    <section class="ui-card ui-mod mv-names" id="mvLists" aria-labelledby="mvNowH">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="mvNowH">Largest moves</h2>
+        <div class="mv-ctl"><div id="mvEarn"></div><div id="mvDir"></div><label class="mv-sel"><span class="visually-hidden">Sector</span><select id="mvSector" aria-label="Sector"><option value="">All sectors</option></select></label><button type="button" class="ui-more" id="mvClear" hidden>Clear</button></div>
+      </header>
+      <div class="mv-table" id="mvNow"></div>
+      <p class="mv-empty" id="mvEmpty" hidden></p>
+      <footer class="mv-foot" id="mvNowNote"></footer>
+    </section>
+    <section class="ui-card ui-mod mv-card" id="mvRail" aria-labelledby="mvCardT">
+      <header class="ui-mod-h mv-chead" id="mvCardH"><h2 class="ui-mod-t mv-ct" id="mvCardT">The name</h2></header>
+      <div class="mv-detail" id="mvDetail"></div>
+    </section>
   </div>
-  <dialog class="mv-dlg" id="mvMoreDlg" aria-labelledby="mvMoreT"><div class="dg"><h2 id="mvMoreT"></h2><p id="mvMoreP"></p><div class="mv-grid3" id="mvMoreG"></div><div class="x"><button type="button" class="link" id="mvMoreX">Close</button></div></div></dialog>
-  <dialog class="mv-dlg" id="mvSecDlg" aria-labelledby="mvSecT"><div class="dg"><h2 id="mvSecT"></h2><p id="mvSecP"></p><div class="mv-secg" id="mvSecG"></div><div class="x"><button type="button" class="link" id="mvSecX">Close</button></div></div></dialog>
-  <dialog class="mv-dlg" id="mvInfoDlg" aria-labelledby="mvInfoT"><div class="dg"><h2 id="mvInfoT">How to read this page</h2><div class="body" id="mvInfoB"></div><div class="x"><button type="button" class="link" id="mvInfoX">Close</button></div></div></dialog>
+  <dialog class="mv-dlg tl-dlg is-wide" id="mvSecDlg" aria-labelledby="mvSecT"><div class="dg"><h2 id="mvSecT"></h2><p id="mvSecP"></p><div class="mv-secg" id="mvSecG"></div><div class="x"><button type="button" class="link" id="mvSecX">Close</button></div></div></dialog>
+  <dialog class="mv-dlg tl-dlg" id="mvInfoDlg" aria-labelledby="mvInfoT"><div class="dg"><h2 id="mvInfoT">How to read this page</h2><div class="body" id="mvInfoB"></div><div class="x"><button type="button" class="link" id="mvInfoX">Close</button></div></div></dialog>
+  <dialog class="mv-dlg tl-dlg tl-sheet mv-sheet" id="mvCardDlg" aria-labelledby="mvCardT"><div class="dg"><div id="mvCardIn"></div><div class="x"><button type="button" class="link" id="mvCardX">Close</button></div></div></dialog>
 `,
   });
 }
@@ -1505,67 +1503,74 @@ export function waterfallPage({ username = "", push = false } = {}) {
     username,
     chrome: false,
     styles: ["/assets/css/flows-waterfall.css"],
-    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-waterfall.js"],
+    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-lux-fall.js", "/assets/js/flows-waterfall.js"],
     body: `
   <p class="visually-hidden" id="wfStatus" role="status">Connecting to the prints…</p>
-  <div class="wf" id="wf">
+  <div class="wf" id="wf" data-source="none">
     <div class="wf-title" data-fx-hero>
       <h1 id="fxTitle">Waterfall</h1>
-      <span class="wf-sub">Option prints scored as they print</span>
       <div class="wf-stamp" id="wfStamp"><span class="wf-dot" data-state="pending" aria-hidden="true"></span><span id="wfStampT">Connecting</span></div>
+      <div class="wf-tools">${bell ? `
+        <button type="button" class="lx-ib wf-ibtn" id="wfPushBtn" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">${glyph("bell")}</button>` : ""}
+        <button type="button" class="lx-ib wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog" title="How a print is scored">${glyph("info")}</button>
+      </div>
     </div>
-    <dl class="wf-strip" id="wfStrip">
-      <div class="wf-k"><dt><span class="wf-kl">Prints read</span><span class="wf-ks" aria-hidden="true">Read</span></dt><dd id="wfRead">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Passed every gate</span><span class="wf-ks" aria-hidden="true">Passed</span></dt><dd id="wfPass">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Flagged</span><span class="wf-ks" aria-hidden="true">Flagged</span></dt><dd id="wfFlag">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Strong</span><span class="wf-ks" aria-hidden="true">Strong</span></dt><dd id="wfStrong">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Clusters</span><span class="wf-ks" aria-hidden="true">Clusters</span></dt><dd id="wfClu">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Behind the print</span><span class="wf-ks" aria-hidden="true">Behind</span></dt><dd id="wfLag">—</dd></div>
-    </dl>
-    <div class="wf-seg3" id="wfSeg3"></div>
-    <div class="wf-stage" id="wfStage" data-view="prints">
-      <section class="ui-card ui-mod wf-main" id="wfMain" aria-labelledby="wfMainT">
-        <header class="ui-mod-h wf-ph">
-          <h2 class="ui-mod-t" id="wfMainT">Prints</h2>
-          <div class="wf-ctl" id="wfLevel"></div>
-          <div class="wf-ctl" id="wfRight"></div>
-          <label class="wf-find"><span class="visually-hidden">Show one ticker</span><input id="wfFind" type="search" placeholder="Ticker" autocomplete="off" spellcheck="false" maxlength="10" inputmode="text"></label>
-        </header>
-        <section class="wf-live" id="wfLive" data-state="pending" aria-labelledby="wfLiveT">
-          <span class="wf-live-g" aria-hidden="true">${glyph("neuron")}</span>
-          <div class="wf-live-b">
-            <div class="wf-live-h"><h3 class="wf-live-t" id="wfLiveT">Neuron live read</h3><span class="wf-live-at" id="wfLiveAt"><i aria-hidden="true"></i><span>Waiting for the first read</span></span></div>
-            <p class="wf-live-x" id="wfLiveX">The Neuron reads the windows the feed flags every five minutes in the session and writes what it sees here.</p>
-          </div>
-          <button type="button" class="wf-btn wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Reads</button>
-        </section>
-        <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
+    <div class="wf-lead">
+      <p class="wf-say" id="wfSay">Reading the last session.</p>
+      <span class="wf-days-k" id="wfDaysK" hidden>Strong clusters<br>by session</span>
+      <ol class="wf-days" id="wfDays" aria-label="Sessions"></ol>
+    </div>
+    <section class="ui-card ui-mod wf-hero" id="wfHero" aria-labelledby="wfHeroT">
+      <header class="ui-mod-h wf-hh"><h2 class="ui-mod-t" id="wfHeroT">Gates</h2><span class="lx-meta" id="wfHeroM">prints left, log scale</span></header>
+      <header class="ui-mod-h wf-hh is-field"><h2 class="ui-mod-t" id="wfFieldT">Strong clusters</h2><span class="lx-meta" id="wfFieldM">by time and score</span><span class="wf-sides" id="wfSides"><span class="wf-side is-up" title="Clusters of calls bought, with their premium"></span><span class="wf-side is-down" title="Clusters of puts bought, with their premium"></span></span></header>
+      <div class="wf-scene lx-plot lx-bleed" id="wfScene" tabindex="0" role="group" aria-roledescription="chart" aria-label="Prints left after each gate, then the strong clusters by time. Arrow keys read each one."></div>
+      <dl class="wf-strip" id="wfStrip">
+        <div class="wf-k" data-k="read"><dt>Read</dt><dd id="wfRead">—</dd></div>
+        <div class="wf-k" data-k="pass"><dt>Passed</dt><dd id="wfPass">—</dd></div>
+        <div class="wf-k" data-k="flag"><dt>Flagged</dt><dd id="wfFlag">—</dd></div>
+        <div class="wf-k" data-k="strong"><dt>Strong</dt><dd id="wfStrong">—</dd></div>
+        <div class="wf-k" data-k="clu"><dt>Clusters</dt><dd id="wfClu">—</dd></div>
+        <div class="wf-k" data-k="lag"><dt>Behind the print</dt><dd id="wfLag">—</dd></div>
+      </dl>
+      <div class="visually-hidden"><p id="wfSceneSaid" role="status"></p><table id="wfFunnel"><caption>Where every print stopped</caption><thead><tr><th scope="col">Gate</th><th scope="col">Prints</th><th scope="col">Share</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section class="ui-card ui-mod wf-main" id="wfMain" aria-labelledby="wfMainT">
+      <header class="ui-mod-h wf-ph">
+        <h2 class="ui-mod-t" id="wfMainT">Clusters</h2>
+        <div class="wf-ctl" id="wfView" hidden></div>
+        <div class="wf-ctl" id="wfLevel" hidden></div>
+        <div class="wf-ctl" id="wfRight"></div>
+        <label class="wf-find"><span class="visually-hidden">Show one ticker</span><input id="wfFind" type="search" placeholder="Ticker" autocomplete="off" spellcheck="false" maxlength="10" inputmode="text"></label>
+      </header>
+      <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
+      <div class="wf-clu" id="wfClusters"></div>
+      <div class="wf-prints" id="wfPrints" hidden>
         <div class="wf-cols" aria-hidden="true"><span>Time</span><span>Contract</span><span class="n">Premium</span><span class="n">Size</span><span class="n">Vol ÷ OI</span><span>Score</span></div>
-        <ol class="wf-list" id="wfList" aria-labelledby="wfMainT"></ol>
-        <div class="wf-empty" id="wfEmpty" hidden></div>
-        <div class="wf-footrow"><div class="wf-foot" id="wfFoot"></div><div class="wf-tools">
-      <button type="button" class="wf-ibtn" id="wfPastBtn" aria-label="Past sessions" aria-haspopup="dialog" title="Past sessions">${glyph("cal")}</button>${bell ? `
-      <button type="button" class="wf-ibtn" id="wfPushBtn" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">${glyph("bell")}</button>` : ""}
-      <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog" title="How a print is scored">${glyph("info")}</button>
-        </div></div>
+        <ol class="wf-list" id="wfList" aria-label="Prints"></ol>
+      </div>
+      <div class="wf-empty" id="wfEmpty" hidden></div>
+      <div class="wf-foot" id="wfFoot"></div>
+    </section>
+    <section class="ui-card ui-mod wf-card" id="wfCard" aria-labelledby="wfCardT">
+      <header class="ui-mod-h wf-ph" id="wfCardH"><h2 class="ui-mod-t" id="wfCardT">The cluster</h2></header>
+      <div class="wf-detail" id="wfDetail" aria-live="polite"></div>
+    </section>
+    <section class="ui-card ui-mod wf-aside" id="wfAside" aria-label="The Neuron and the record">
+      <section class="wf-live" id="wfLive" data-state="pending" aria-labelledby="wfLiveT">
+        <header class="ui-mod-h wf-live-h"><h2 class="ui-mod-t" id="wfLiveT">Neuron live read</h2><span class="lx-meta wf-live-at" id="wfLiveAt"><i aria-hidden="true"></i><span>Waiting for the first read</span></span><button type="button" class="ui-more wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Reads</button></header>
+        <p class="wf-live-x" id="wfLiveX">The Neuron reads the flagged windows every five minutes in the session.</p>
       </section>
-      <section class="ui-card ui-mod wf-aside" id="wfAside" aria-labelledby="wfAsideT">
-        <header class="ui-mod-h wf-ph"><h2 class="ui-mod-t visually-hidden" id="wfAsideT">The session</h2><div class="wf-ctl" id="wfTabs"></div></header>
-        <div class="wf-nns" id="wfNotes"></div>
-        <div class="wf-clu" id="wfClusters" hidden></div>
-        <div class="wf-fun" id="wfFunnel" hidden></div>
-        <div class="wf-rec" id="wfRecord" hidden></div>
+      <div class="wf-nns" id="wfNotes" hidden></div>
+      <section class="wf-recs" aria-labelledby="wfRecT">
+        <header class="ui-mod-h"><h2 class="ui-mod-t" id="wfRecT">The record</h2><div class="wf-ctl wf-rec-c" id="wfRecM"></div></header>
+        <div class="wf-rec" id="wfRecord"></div>
       </section>
-      <section class="ui-card ui-mod wf-card" id="wfCard" aria-labelledby="wfCardT">
-        <header class="ui-mod-h wf-ph"><h2 class="ui-mod-t" id="wfCardT">The print</h2></header>
-        <div class="wf-detail" id="wfDetail" aria-live="polite"></div>
-      </section>
-    </div>
+    </section>
   </div>
   <dialog class="wf-dlg" id="wfInfoDlg" aria-labelledby="wfInfoT"><div class="dg"><h2 id="wfInfoT">How a print is scored</h2><div class="body" id="wfInfoB"></div><div class="x"><button type="button" class="link" id="wfInfoX">Close</button></div></div></dialog>
   <dialog class="wf-dlg" id="wfLiveDlg" aria-labelledby="wfLiveDlgT"><div class="dg"><h2 id="wfLiveDlgT">The Neuron's reads this session</h2><ol class="wf-lives" id="wfLiveList"></ol><div class="x"><button type="button" class="link" id="wfLiveDlgX">Close</button></div></div></dialog>
-  <dialog class="wf-dlg wf-past" id="wfPastDlg" aria-labelledby="wfPastT"><div class="dg"><h2 id="wfPastT">Past sessions</h2><div class="wf-pb" id="wfPastB"><p class="wf-pmsg" role="status">Reading the kept sessions…</p></div><div class="x"><button type="button" class="link" id="wfPastCsv" disabled>Download CSV</button><button type="button" class="link" id="wfPastX">Close</button></div></div></dialog>
-  <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-export.js")}" data-css="${v("/assets/css/flows-waterfall-past.css")}"></i>
+  <dialog class="wf-dlg wf-cardd" id="wfCardDlg" aria-labelledby="wfCardT"><div class="dg"><div id="wfCardIn"></div><div class="x"><button type="button" class="link" id="wfCardX">Close</button></div></div></dialog>
+  <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-export.js")}"></i>
   <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-waterfall-past.js")}"></i>${bell ? `
   <dialog class="wf-dlg wf-push" id="wfPushDlg" aria-labelledby="wfPushT"><div class="dg"><h2 id="wfPushT">Notifications</h2><div class="body"><p class="wf-pmsg" id="wfPushMsg" role="status">Reading this device.</p><p>When a cluster turns strong in the session, this device is told its ticker, side, score, premium and time in TRT. The message is encrypted for this device and passes through its browser's push service.</p></div><div class="x"><button type="button" class="link" id="wfPushRetry" hidden>Try again</button><button type="button" class="link" id="wfPushOn" hidden>Turn on</button><button type="button" class="link" id="wfPushOff" hidden>Turn off</button><button type="button" class="link" id="wfPushTest" hidden>Send a test</button><button type="button" class="link" id="wfPushX">Close</button></div></div></dialog>
   <i hidden data-defer="fall-push" data-src="${v("/assets/js/flows-waterfall-push.js")}"></i>` : ""}
