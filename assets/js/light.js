@@ -493,9 +493,9 @@
     draw(p, s, box) {
       if (!mark) mark = letter();
       const k = Math.min(box.W * 0.62, box.H * 0.38, 420) / 24, cx = box.W / 2, cy = box.H * (box.phone ? 0.38 : 0.36),
-        pts = mark.map(([x, y]) => [cx + x * k, cy + y * k]), e = pts[pts.length - 1];
-      p.as("letter", { lag: 0.5, curl: 0.5 }).path(pts, { w: Math.max(1.6, k * 0.26), core: 1.9, glow: 0.9, heat: 0.8 });
-      p.me(e[0], e[1], { r: Math.max(2.4, k * 0.42), glow: 2.4 });
+        pts = mark.map(([x, y]) => [cx + x * k, cy + y * k]), e = pts[pts.length - 1], w = Math.max(1.6, k * 0.26), r = Math.max(2.4, k * 0.42);
+      p.as("letter", { lag: 0.5, curl: 0.5 }).path(pts, { w, core: 1.9, glow: Math.min(0.9, 2.2 / (w * p.z)), heat: 0.8 });
+      p.me(e[0], e[1], { r, glow: Math.min(2.4, 60 / (r * p.z) ** 2) });
     },
   });
 
