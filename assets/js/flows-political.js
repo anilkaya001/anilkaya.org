@@ -128,7 +128,7 @@
   }
   function hover(host) {
     const go = (e) => {
-      const c = e.target.closest ? e.target.closest('.lx-tr > .lx-tc[data-k="tr"]') : null, tr = c ? c.parentNode : null, q = c && c.plHit ? (() => { const b = c.getBoundingClientRect(); return nearest(c.plHit, e.clientX - b.left, e.clientY - b.top); })() : null;
+      const tr = e.target.closest ? e.target.closest(".lx-tb > .lx-tr") : null, c = tr ? tr.querySelector('.lx-tc[data-k="tr"]') : null, q = c && c.plHit ? (() => { const b = c.getBoundingClientRect(); return nearest(c.plHit, e.clientX - b.left, e.clientY - b.top); })() : null;
       B.read($("plTrM"), q ? tradeSaid(tr.plT, q.x) : null);
     };
     host.addEventListener("pointermove", go);

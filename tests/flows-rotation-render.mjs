@@ -222,6 +222,23 @@ async function retried(patch = {}) {
 }
 eq(await retried(), [], "a failed read is one press from the page");
 
+async function settles(size, patch = {}) {
+  let go = null;
+  const held = new Promise((done) => { go = done; }), o = await openBench(browser, { html, url: "/flows/rotation/", size, patch, api: (u) => (u.pathname === "/api/flows/rotation" ? held.then(() => BODY) : undefined) });
+  const boxes = () => o.page.evaluate((phone) => ["#fxTitle", "#rtSay", "#rtPl", "#rtBa"].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(b.left), Math.round(b.top), Math.round(b.width), phone && q === "#rtBa" ? 0 : Math.round(b.height)]; }), size === "m");
+  await o.page.evaluate(() => document.fonts.ready);
+  await o.page.waitForTimeout(400);
+  await still(o.page);
+  const was = await boxes();
+  go();
+  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 15000 });
+  await still(o.page);
+  const now = await boxes();
+  await o.close();
+  return now.filter((b, i) => JSON.stringify(b) !== JSON.stringify(was[i])).map((b) => b.join(" "));
+}
+for (const size of ["d", "w", "m"]) eq(await settles(size), [], size + ": nothing on the page moves when the closes land");
+
 const cornersOf = (f, k) => [126, 63].flatMap((h) => [10, 5, 21].map((v) => cornerOf(f.gap[h][k], f.gap[h][k] - f.gap[h][k - v])));
 const SPLIT = BODY.days.find((d, k) => k >= BODY.warm + 21 && BODY.funds.some((f) => { const q = cornersOf(f, k), n = (c) => q.filter((x) => x === c).length; return n(q[0]) !== n(q[3]); }));
 ok(SPLIT, "the fixture holds a session on which the two norms count different windows for a fund");
@@ -243,6 +260,7 @@ const PLANTS = [
 for (const [name, [opts, judge, view], patch] of PLANTS) { const o = await open({ ...opts, patch }); const bad = await judge(o, view).catch((e) => [String(e)]); await o.close(); ok(bad.length > 0, "PLANTED WRONG BUILD caught: " + name); }
 { const o = await open({ patch: { [PAGE]: [["if (S.pick && !rows.some((r) => r.t === S.pick)) S.pick = null;", "S.pick = null;"]] } }); ok((await steering(o).catch((e) => [String(e)])).length > 0, "PLANTED WRONG BUILD caught: a choice that is forgotten"); await o.close(); }
 ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refocus = true; load(); }", "function retry() { if (S.pending) return; S.refocus = true; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a Retry that reads nothing");
+ok((await settles("m", { [CSS]: [[".bx-b[data-wait] { min-height: var(--bx-wait, 544px); }", ".bx-b[data-wait] { min-height: 40px; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a phone page that moves when its closes land");
 for (const [name, patch, size, hash] of [
   ["a page taller than the screen", { [CSS]: [[".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 12px; overflow: hidden; }", ".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 130dvh; }"]] }, "d"],
   ["names written over each other", { [PAGE]: [["const hit = spots.find(([x, y]) => free([x, y, x + w, y + 12]));", "const hit = spots[0];"], ["for (const d of groups(dots.slice().sort((a, b) => b.on - a.on), 9)) {", "for (const d of dots) {"]] }, "m", "#d=" + CROWD],
@@ -250,4 +268,4 @@ for (const [name, patch, size, hash] of [
 ]) { const o = await open({ size, patch, hash }); ok([...await layoutFaults(o.page, { scrolls: SIZES[size] }), ...await wordFaults(o.page, { never: NEVER })].length > 0, "PLANTED WRONG BUILD caught: " + name); await o.close(); }
 
 await browser.close();
-console.log(`\u2713 flows-rotation-render: ${checks} assertions: Rotation in both lenses at four sizes, every light, row and band against its own sum of the closes, its controls, its keys and its states, ${PLANTS.length + 5} planted wrong builds caught`);
+console.log(`\u2713 flows-rotation-render: ${checks} assertions: Rotation in both lenses at four sizes, every light, row and band against its own sum of the closes, its controls, its keys and its states, ${PLANTS.length + 6} planted wrong builds caught`);

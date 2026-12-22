@@ -166,6 +166,22 @@ holed.futures.products.ES.spark = holed.futures.products.ES.spark.map((q, i) => 
 
 const browser = await launch();
 const SIZES = { d: false, w: false, t: true, m: true };
+async function settles(size, view, patch = {}) {
+  let go = null;
+  const held = new Promise((done) => { go = done; }), o = await openMacro(browser, { size, patch, hash: "#view=" + view, answer: (p) => held.then(() => p) });
+  const most = { overview: 4, rates: 4, markets: 4, odds: 3 }[view];
+  const boxes = () => o.page.evaluate(([phone, n]) => [...document.querySelectorAll("#mcTabs, #mcSay, .bx-view:not([hidden]) .bx-p")].slice(0, phone ? n : 99).map((e) => { const b = e.getBoundingClientRect(); return [e.id, Math.round(b.left), Math.round(b.top), Math.round(b.width), phone ? 0 : Math.round(b.height)]; }), [size === "m", most]);
+  await o.page.waitForFunction(() => window.FlowsUI && window.FlowsUI.macro);
+  await o.page.evaluate(() => document.fonts.ready);
+  await o.page.waitForTimeout(400);
+  await still(o.page);
+  const was = await boxes();
+  go();
+  await loaded(o.page, view);
+  const now = await boxes();
+  await o.close();
+  return now.filter((b, i) => JSON.stringify(b) !== JSON.stringify(was[i])).map((b) => b.join(" "));
+}
 const near = (page, tab) => page.evaluate((t) => { const x = document.querySelector("#mcV-" + t); return Boolean(x && !x.hidden && document.querySelectorAll('#mc [role="tabpanel"]:not([hidden])').length === 1); }, tab);
 
 const html = macroPage({ username: "t", live: true });
@@ -193,6 +209,8 @@ async function narrow(patch = {}, tab = "overview") {
   try { await loaded(o.page, tab); return await layoutFaults(o.page, { scrolls: true }); } finally { await o.close(); }
 }
 for (const tab of TABS) eq(await narrow({}, tab), [], `a narrow window with a mouse, ${tab}: two lines never share one line's height`);
+
+for (const size of ["d", "m"]) for (const tab of TABS) eq(await settles(size, tab), [], `${size} ${tab}: nothing on the page moves when the figures land`);
 
 const HOLD = {
   monitor: [{}, "overview", monitor], curve: [{}, "overview", curve], calendar: [{}, "overview", calendar], answer: [{}, "overview", answer],
@@ -350,7 +368,7 @@ const PLANTS = [
   ["the dollar count off by one", HOLD.monitor, { [PAGE]: [['"dollar up on " + b.up + " of " + b.n', '"dollar up on " + b.up + " of " + (b.n + 1)']] }],
   ["the lira's exclusion not said", HOLD.monitor, { [PAGE]: [['(brief ? "" : ", lira not counted")', '""']] }],
   ["21 sessions counted as 20", HOLD.monitor, { [PAGE]: [["m1: back(sp, 21)", "m1: back(sp, 20)"]] }],
-  ["a thin market drawn solid", HOLD.calendar, { [HELP]: [['F.pct(m.price, 0) + (m.thin ? " \\u25cb" : "")', "F.pct(m.price, 0)"]] }, { payload: thin }],
+  ["a thin market drawn solid", HOLD.calendar, { [HELP]: [['chance(m.price) + (m.thin ? " \\u25cb" : "")', "chance(m.price)"]] }, { payload: thin }],
   ["odds with no question behind them", HOLD.calendar, { [HELP]: [['const marketSaid = (m) => (m.outcome ? m.outcome + ": " : "") + m.question + (m.thin ? " Thin market." : "");', "const marketSaid = () => null;"]] }],
   ["the zone named Eastern", HOLD.calendar, { [UI]: [['(zone === false ? "" : " TRT")', '(zone === false ? "" : " ET")']] }],
   ["a release an hour off", HOLD.calendar, { [PAGE]: [['f: (n, r) => put(n, F.time(r.at, false)) },', 'f: (n, r) => put(n, F.time(Date.parse(r.at) - 36e5, false)) },']] }],
@@ -395,8 +413,9 @@ for (const [name, patch, size, view] of [
   ["the pairs called majors", said("The dollar rose on 3 of 7 majors."), "d", "overview"],
   ["the most active contract called the front month", { [VIEWS]: [['r.d ? "close of " + F.day(r.d) : ""].filter(Boolean).join(MID)', 'r.d ? "front month" : ""].filter(Boolean).join(MID)']] }, "d", "markets"],
 ]) ok((await layoutPlant(patch, size, view)).length > 0, "PLANTED WRONG BUILD caught: " + name);
+ok((await settles("m", "overview", { [CSS]: [[".bx-b[data-wait] { min-height: var(--bx-wait, 544px); }", ".bx-b[data-wait] { min-height: 40px; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a phone page that moves when its figures land");
 ok((await narrow({ [PAGE]: [["get fill() { return B.flow() ? null : [24, B.WIDE.matches ? 44 : 26]; }", "fill: [24, 26]"]] })).length > 0, "PLANTED WRONG BUILD caught: two lines at one line's height");
 
 ok(macroNav("<nav></nav>").length > 0, "the page keeps its place in the sidebar");
 await browser.close();
-console.log(`\u2713 flows-macro-render: ${checks} assertions: Macro's four views at four sizes, every figure against the stored board, its states and its live read, ${PLANTS.length + 13} planted wrong builds caught`);
+console.log(`\u2713 flows-macro-render: ${checks} assertions: Macro's four views at four sizes, every figure against the stored board, its states and its live read, ${PLANTS.length + 14} planted wrong builds caught`);
