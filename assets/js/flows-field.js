@@ -825,7 +825,7 @@
       h("p", null, "Area is market value. In Flow it is the session's option premium, for the names read live."),
       h("dl", null, [
         ["Move", "The move in the name's own typical days."], ["Flow", "Call premium less put premium, over all of it."], ["Volatility", "Implied volatility against its own past year."],
-        ["Premium", "Implied volatility less the last 20 sessions' realised."], ["Dealers", "Dealer gamma per 1% move, over daily dollar volume."], ["Reports", "Trading sessions to the next earnings report."],
+        ["Premium", "Implied volatility less the last 20 sessions' realised."], ["Dealers", "Dealer gamma per 1% move over daily dollar volume, on the feed's convention."], ["Reports", "Trading sessions to the next earnings report."],
       ].map(([a, b]) => [h("dt", null, a), h("dd", null, b)])),
       h("p", null, "A ring holds an older reading. In the replay, a flare is a flagged window, its area the premium. Index and index-fund windows flare at the centre."),
       S.windows && S.windows.rows.length ? h("p", null, S.windows.full ? "The replay holds the day's " + F.int(S.windows.rows.length) + " largest flagged windows, each " + F.money(S.windows.floor, false, 1) + " or more." : "The replay holds every flagged window read so far, " + F.int(S.windows.rows.length) + ".") : null,

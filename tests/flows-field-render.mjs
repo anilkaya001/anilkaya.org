@@ -77,12 +77,15 @@ async function judgeLabels(page, { W, H, far = false, name = "" }) {
   say(hidden.length === 0, "labels" + name + ": a label covers a lit light: " + hidden.slice(0, 4));
   const adrift = placed.filter((a) => a.kind === "name" && Math.hypot(Math.max(a.x - L[a.i].x, 0, L[a.i].x - a.x - a.w), Math.max(a.y - L[a.i].y, 0, L[a.i].y - a.y - a.h)) > L[a.i].r + 62);
   say(adrift.length === 0, "labels" + name + ": a ticker stands away from its light: " + adrift.map((a) => P.t[a.i]));
+  const apart = placed.filter((a) => a.kind === "name" && P.t[a.i] !== now.figure).map((a) => { const l = L[a.i], nx = Math.max(a.x + 3, Math.min(a.x + a.w - 3, l.x)), ny = Math.max(a.y + 3, Math.min(a.y + a.h - 2, l.y)), d = Math.hypot(nx - l.x, ny - l.y), k = d > 0 ? (l.r + (d - l.r) / 2) / d : 0; return { i: a.i, gap: d - l.r, x: l.x + (nx - l.x) * k, y: l.y + (ny - l.y) * k }; }).filter((q) => q.gap > 14);
+  const drawn = await page.evaluate((own) => { const c = document.querySelector("canvas.fld-ink"), x = c.getContext("2d"), k = c.width / c.clientWidth; return own.map((q) => Math.max(...[-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => x.getImageData(Math.round((q.x + dx) * k), Math.round((q.y + dy) * k), 1, 1).data[3])))); }, apart), bare = apart.filter((q, k) => !(drawn[k] > 70));
+  say(bare.length === 0, "labels" + name + ": a ticker set apart from its light has no leader to it: " + bare.map((q) => P.t[q.i]));
   if (far) {
     say(placed.filter((a) => a.kind === "sector").length === 11 && placed.filter((a) => a.kind === "hub").length === 1, "labels" + name + ": the eleven sectors and the market are named: " + placed.filter((a) => a.kind === "sector").length);
     const mid = placed.filter((a) => a.kind === "sector").map((a) => { const s = Number(a.key.slice(1)), own = L.filter((_, i) => P.s[i] === s), xs = own.map((l) => l.x).sort((p, q) => p - q), ys = own.map((l) => l.y).sort((p, q) => p - q); return Math.hypot(a.x + a.w / 2 - xs[own.length >> 1], a.y + a.h / 2 - ys[own.length >> 1]); });
     say(Math.max(...mid) < Math.min(W, H) * 0.34, "labels" + name + ": a sector's name stands by its names: " + Math.max(...mid).toFixed(0));
   }
-  return { faults, kinds: Object.fromEntries(["sector", "group", "name", "hub", "tie", "flare"].map((k) => [k, placed.filter((a) => a.kind === k).length])) };
+  return { faults, apart: apart.length, kinds: Object.fromEntries(["sector", "group", "name", "hub", "tie", "flare"].map((k) => [k, placed.filter((a) => a.kind === k).length])) };
 }
 
 async function judgeLens(page, id) {
@@ -674,7 +677,7 @@ try {
     const kindOf = (file) => (file.endsWith(".css") ? "assets/css/" : "assets/js/"), source = (file) => fs.readFileSync(path.join(ROOT, kindOf(file), file), "utf8");
     const planted = async (file, edits, judge) => { const body = applyTransforms(source(file), edits, file); return judge({ serve: (p) => (p === "/" + kindOf(file) + file ? body : null) }); };
     const on = (judge) => async (opts) => { const { page, context } = await openField(browser, { world: WORLD, ...opts }); const v = await page.evaluate(() => { const q = window.FlowsUI.field.view(); return { W: q.W, H: q.H }; }); try { const out = await judge(page, { ...v, touch: false }); return Array.isArray(out) ? out : out.faults; } finally { await context.close(); } };
-    const place = on(judgePlace), labels = on((page, size) => judgeLabels(page, { ...size, far: true })), crowd = on(async (page, size) => { await lens(page, "premium"); return judgeLabels(page, { ...size, far: true }); }), move = on((page) => judgeLens(page, "move")), pixels = on(judgePixels), flow = on(async (page) => { await lens(page, "flow"); return judgeLens(page, "flow"); }), by = (judge) => (opts) => judge(browser, opts);
+    const place = on(judgePlace), labels = on((page, size) => judgeLabels(page, { ...size, far: true })), crowd = on(async (page, size) => { await lens(page, "premium"); const out = await judgeLabels(page, { ...size, far: true }); return out.apart ? out.faults : [...out.faults, "labels: a crowded lens sets no ticker apart"]; }), move = on((page) => judgeLens(page, "move")), pixels = on(judgePixels), flow = on(async (page) => { await lens(page, "flow"); return judgeLens(page, "flow"); }), by = (judge) => (opts) => judge(browser, opts);
     for (const [name, judge] of [["place", place], ["labels", labels], ["crowded labels", crowd], ["move", move], ["pixels", pixels], ["flow", flow]]) if (mine(4) && wanted("RIGHT")) eq(await judge({}), [], "the right build passes the " + name + " judge the plants are held to");
     const wrong = [
       ["the field drawn upside down", "flows-field-model.js", [["toY: (y) => fit.oy + (y - cam.y) * s,", "toY: (y) => fit.oy - (y - cam.y) * s,"]], place, /place/],
@@ -682,7 +685,8 @@ try {
       ["radius by the square of the zoom", "flows-field-model.js", [["k: fit.s0 * Math.sqrt(cam.z)", "k: fit.s0 * fit.s0"]], place, /size/],
       ["the column laid over the lights", "flows-field.js", [["if (free(fit, [box])) to = fit;", "to = fit;"]], place, /control/],
       ["labels laid without looking", "flows-field-model.js", [["r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "r.x + r.w > W - 2 || r.y + r.h > H - 2) continue;"]], labels, /meet|covers|control/],
-      ["every name forced over its neighbours", "flows-field-ink.js", [["must: card || ((r > (small ? 9 : 12) || S.tops.has(i)) && !(kin && !kin.has(i))),", "must: true,"]], crowd, /only a large light/],
+      ["every name forced over its neighbours", "flows-field-ink.js", [["must = card || ((r > (small ? 9 : 12) || S.tops.has(i)) && !(kin && !kin.has(i)));", "must = true;"]], crowd, /only a large light/],
+      ["a ticker set apart with no leader", "flows-field-ink.js", [["if (!card && o.side >= 8) {", "if (false) {"]], crowd, /no leader/],
       ["sector names left out", "flows-field-ink.js", [["if (L.far > 0.02) for (const q of S.sectorAt) {", "if (L.far > 0.02) for (const q of S.sectorAt.slice(1)) {"]], labels, /eleven/],
       ["red for up", "flows-field.js", [["lens.kind === \"sign\" ? (p > 0 ? I.up : I.down)", "lens.kind === \"sign\" ? (p > 0 ? I.down : I.up)"]], move, /wrong side/],
       ["an older reading drawn as live", "flows-field.js", [["t.ring[i] = held || !has || (live && !(S.m.prem[i] > 0)) ? 1 : 0;", "t.ring[i] = 0;"]], move, /ring/],

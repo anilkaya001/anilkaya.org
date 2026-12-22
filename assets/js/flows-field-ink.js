@@ -54,12 +54,23 @@
       const r = R(i), near = L.near > 0.5 || i === S.sel || i === S.hover, full = near && (!kin || kin.has(i) || i === S.hover), value = S.values[i], shown = S.shown(i);
       const fs = near ? (big ? 14 : 13) : small ? 11 : big ? 13 : 12, head = S.font(600, fs), line = S.font(500, fs - (near ? 1 : 0.5)), t = f.t[i], first = near ? "" : shown;
       const second = full ? [real(S.px[i]) ? F.px(S.px[i]) : "", real(S.chg[i]) ? F.pct(S.chg[i], 2, true) : ""].filter(Boolean).join("  ") : "";
-      const w0 = width(c, head, t), w1 = first ? width(c, line, first) + 5 : 0, w2 = second ? width(c, line, second) : 0, w = Math.max(w0 + w1, w2), hgt = second ? fs * 2 + 5 : fs + 3, x = X(i), y = Y(i), card = i === S.figure && L.near > 0.02, g = r + (i === S.sel || i === S.hover ? 11 : 4);
+      const w0 = width(c, head, t), w1 = first ? width(c, line, first) + 5 : 0, w2 = second ? width(c, line, second) : 0, w = Math.max(w0 + w1, w2), hgt = second ? fs * 2 + 5 : fs + 3, x = X(i), y = Y(i), card = i === S.figure && L.near > 0.02, g = r + (i === S.sel || i === S.hover ? 11 : 4), must = card || ((r > (small ? 9 : 12) || S.tops.has(i)) && !(kin && !kin.has(i)));
+      const out = g + (small ? 13 : 16), lift = hgt / 2 + out * 0.62, wide = !must || card ? [] : [[x + out, y - lift - hgt / 2], [x + out, y + lift - hgt / 2], [x - out - w, y - lift - hgt / 2], [x - out - w, y + lift - hgt / 2], [x - w / 2, y - out - hgt], [x - w / 2, y + out], [x + out + 6, y - hgt / 2], [x - out - 6 - w, y - hgt / 2]];
       return {
-        key: "t" + i, kind: "name", i, prio, w, h: hgt, near, must: card || ((r > (small ? 9 : 12) || S.tops.has(i)) && !(kin && !kin.has(i))),
-        at: card ? [[x - w / 2, y - ringOf(r) - 13 - hgt], [x - w / 2, y + ringOf(r) + 14]] : [[x + g, y - hgt / 2], [x - g - w, y - hgt / 2], [x - w / 2, y + g], [x - w / 2, y - g - hgt], [x + g * 0.75, y + g * 0.5], [x + g * 0.75, y - g * 0.5 - hgt], [x - g * 0.75 - w, y + g * 0.5], [x - g * 0.75 - w, y - g * 0.5 - hgt]],
+        key: "t" + i, kind: "name", i, prio, w, h: hgt, near, must,
+        at: card ? [[x - w / 2, y - ringOf(r) - 13 - hgt], [x - w / 2, y + ringOf(r) + 14]] : [[x + g, y - hgt / 2], [x - g - w, y - hgt / 2], [x - w / 2, y + g], [x - w / 2, y - g - hgt], [x + g * 0.75, y + g * 0.5], [x + g * 0.75, y - g * 0.5 - hgt], [x - g * 0.75 - w, y + g * 0.5], [x - g * 0.75 - w, y - g * 0.5 - hgt], ...wide],
         paint: (o) => {
           const own = card || i === S.sel || i === S.hover, old = S.held[i] === 1 && !own, dim = (kin && !kin.has(i) ? 0.35 : 1) * (old ? 0.72 : 1), strong = own || (!old && (near || look.glow[i] > 0.2));
+          if (!card && o.side >= 8) {
+            const ex = clamp(x, o.x + 3, o.x + w - 3), ey = clamp(y, o.y + 3, o.y + hgt - 2), len = Math.hypot(ex - x, ey - y) || 1, ux = (ex - x) / len, uy = (ey - y) / len;
+            c.globalAlpha = dim * 0.8;
+            c.lineWidth = 1;
+            c.strokeStyle = strong ? S.ink.l2 : S.ink.l3;
+            c.beginPath();
+            c.moveTo(x + ux * (r + 1.5), y + uy * (r + 1.5));
+            c.lineTo(ex - ux * 1.5, ey - uy * 1.5);
+            c.stroke();
+          }
           say(o.x, o.y + fs - 1, t, head, strong ? S.ink.l1 : S.ink.l2, dim);
           if (first) say(o.x + w0 + 5, o.y + fs - 1, first, line, toneInk(S, lens, value), dim);
           if (second) { const p = second.split("  "), a = p.length > 1 ? width(c, line, p[0]) + 6 : 0; if (a) say(o.x, o.y + fs * 2 + 2, p[0], line, S.ink.l2, dim); say(o.x + a, o.y + fs * 2 + 2, p[p.length - 1], line, p.length > 1 || !real(S.px[i]) ? (S.chg[i] > 0 ? S.ink.upInk : S.chg[i] < 0 ? S.ink.downInk : S.ink.l2) : S.ink.l2, dim); }
