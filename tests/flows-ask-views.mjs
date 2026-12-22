@@ -214,6 +214,13 @@ function nameRules(T) {
 function marketRules(T) {
   const { fails, check, same, step } = bench(), look = looker(T), rank = (o, d) => look({ name: "rank", column: "iv30", order: "high", sector: null, ...o }, d);
 
+  step("a ranking of a day gone by", () => {
+    const on = (d) => ({ kind: "day", from: d, to: d, aim: d, text: d }), nightly = rank({ column: "chg", order: "low", sector: null }).view, now = rank({ column: "chg", order: "low", sector: null }, DATA({ strips: LIVE })).view, gone = rank({ column: "chg", order: "low", sector: null, when: on(U.sessionDate) }, DATA({ strips: LIVE })).view, far = rank({ column: "chg", order: "low", sector: null, when: on("2026-11-24") }, DATA({ strips: LIVE })).view;
+    check(now.session === TODAY && JSON.stringify(now.rows) !== JSON.stringify(nightly.rows), "today's ranking is today's");
+    same([gone.session, gone.rows, gone.live], [U.sessionDate, nightly.rows, false], "A RANKING OF A DAY GONE BY IS THAT DAY'S OWN CLOSES, not today's prices");
+    check(/ on Dec 7, /.test(gone.line) && !/priced live|not stored/.test(gone.line), "and says its day (" + gone.line + ")");
+    check(far.line.startsWith("The ranking of Nov 24 is not stored; this is Dec 7's. ") && JSON.stringify(far.rows) === JSON.stringify(nightly.rows), "a day that is not kept is said first (" + far.line + ")");
+  });
   step("rank", () => {
     for (const [column, order, sector] of [["iv30", "high", null], ["si", "high", null], ["chg", "low", null], ["mcap", "high", "Energy"], ["tilt", "low", null], ["rvol", "high", "Healthcare"]]) {
       const vals = W.cellsOf(U, column), si = sector ? U.sectors.indexOf(sector) : -1, pool = U.t.map((t, i) => [t, vals[i], U.sec[i]]).filter((x) => x[1] !== null && (si < 0 || x[2] === si));
@@ -604,6 +611,8 @@ const PLANTS = [
   [nameRules, f("beside"), "the lines not started together", [["round(x / a[0] - 1, 5)", "round(x / a[a.length - 1] - 1, 5)"]]],
   [nameRules, f("beside"), "two sessions under one day", [["one = quotes.every((q) => q.session === quotes[0].session)", "one = true"]]],
   [nameRules, f("define"), "a figure in place of a meaning", [["place, next: askable(key, t || null), note: t && !has && ready ? \"No figure of its own is stored for \" + t + \".\" : null, line: d.what", "place, next: null, note: null, line: d.title + \".\""]]],
+  [marketRules, f("tools"), "Friday's losers answered with today's", [["otherDay(c.when, sessionOf(u)) ? d.universe : u; };", "false ? d.universe : u; };"]]],
+  [marketRules, f("market"), "one day's ranking passed off as another's", [["other: notKept(\"The ranking\", when, day), ", ""]]],
   [marketRules, f("market"), "the ranking turned round", [["rows.sort((a, b) => (order === \"low\" ? a.v - b.v : b.v - a.v)", "rows.sort((a, b) => (order === \"low\" ? b.v - a.v : a.v - b.v)"]]],
   [marketRules, f("market"), "an absent market value ranked as the smallest", [["&& (column !== \"mcap\" || v > 0)", ""]]],
   [marketRules, f("market"), "the day of a ranking never said", [["[lead + on + tail, lead + tail + \" That was\" + on + \".\"].find(", "[lead + tail, lead + tail].find("]]],

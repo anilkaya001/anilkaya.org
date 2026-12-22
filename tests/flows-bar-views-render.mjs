@@ -84,8 +84,8 @@ function judge(got, { w, h }) {
     if (g.table) t(g.table.rows >= 1 && g.table.caption && g.table.heads && !g.table.bad, at(g) + "the same thing stands as a table with a caption and headings");
     if (h && g.rows && LISTS.includes(g.k)) t(g.room[0] <= 1.5 && g.rows >= 3 && (g.rows === v.rows.length || g.rows >= 20 || g.room[1] - g.rows * 46 < 60 + 46 || w > 900), at(g) + "A LIST FITS ITS OWN ROWS: none cut, no room left over (" + g.rows + " of " + v.rows.length + ", " + g.room.map(Math.round) + ")");
   }
-  for (const k of ["above", "below", "between", "outside", "contract"]) if (of[k] && of[k].labels.length) {
-    const g = of[k], v = VIEW[k], x = scaleOf(g.labels), clampX = (q) => Math.max(0, Math.min(g.w, q)), m = v.marks, want = k === "above" || k === "contract" ? [[x(v.k), g.w]] : k === "below" ? [[0, x(v.k)]] : k === "between" ? [[x(m[0]), x(m[1])]] : [[0, x(m[0])], [x(m[1]), g.w]];
+  for (const k of ["above", "below", "between", "outside", "contract", "touch"]) if (of[k] && of[k].labels.length) {
+    const g = of[k], v = VIEW[k], x = scaleOf(g.labels), clampX = (q) => Math.max(0, Math.min(g.w, q)), m = v.marks, want = k === "above" || k === "contract" || (k === "touch" && v.k > v.spot) ? [[x(v.k), g.w]] : k === "below" || k === "touch" ? [[0, x(v.k)]] : k === "between" ? [[x(m[0]), x(m[1])]] : [[0, x(m[0])], [x(m[1]), g.w]];
     t(g.asked.length === want.length && want.every((p, i) => g.asked[i] && Math.abs(g.asked[i][0] - clampX(p[0])) < 2.5 && Math.abs(g.asked[i][1] - clampX(p[1])) < 2.5), at(g) + "THE PART ASKED ABOUT IS THE PART THAT IS LIT, on the price axis (" + JSON.stringify(g.asked.map((p) => p && p.map(Math.round))) + " for " + JSON.stringify(want.map((p) => p.map((q) => Math.round(clampX(q))))) + ")");
   }
   if (of.gamma) {
@@ -146,7 +146,7 @@ const PLANTS = [
   ["labels set where they fall", FILE, [["let r = rows.findIndex((q) => q.every((b) => Math.abs(b[0] - cx) > b[1] + half + 6));", "let r = 0; if (!rows.length) r = -1;"]], { sizes: [{ w: 374 }], keys: ["contract", "gamma", "smile"] }],
   ["the axis laid over the picture", FILE, [["text(svg, end ? x1 + 8 : x0 - 8, y(k.q) + 3.8, k.t, \"lx-tx-3 is-ax\", end ? \"start\" : \"end\");", "text(svg, end ? x1 - 2 : x0 + 2, y(k.q) + 3.8, k.t, \"lx-tx-3 is-ax\", end ? \"end\" : \"start\");"]], { sizes: [{ w: 495 }], keys: ["tide", "vol", "smile", "compare", "move"] }],
   ["the two references named on top of the curve", FILE, [["text(svg, lead + 18, 11.8, t, \"lx-tx-2\");", "text(svg, x30 + 11, y(r.v) + 3.8, t, \"lx-tx-2\");"]], { sizes: [{ w: 495 }], keys: ["near"] }],
-  ["the first horizon leads whatever was asked", FILE, [["lead = i === Math.max(0, all.findIndex((q) => q.on))", "lead = i === 0"]], { sizes: [{ w: 495 }], keys: ["move"] }],
+  ["the first horizon leads whatever was asked", FILE, [["lead = skip < 0 && i === Math.max(kept[0].i, all.findIndex((q) => q.on))", "lead = i === 0"]], { sizes: [{ w: 495 }], keys: ["move"] }],
   ["one name's moves on the other's axis", FILE, [["cx: fx(x(p[1])), cy: fx(y(p[2]))", "cx: fx(x(p[2])), cy: fx(y(p[1]))"]], { sizes: [{ w: 495 }], keys: ["pair"] }],
   ["a line of another slope", FILE, [["x(hi), y(c + m * hi))", "x(hi), y(c + 0.5 * m * hi))"]], { sizes: [{ w: 495 }], keys: ["pair"] }],
   ["a name's label under its own line", FILE, [["text(svg, m < 0 ? w - 12 : left + 6, top + 9, a + \", daily move\", \"lx-tx-3\", m < 0 ? \"end\" : null);", "text(svg, left + 6, top + 9, a + \", daily move\", \"lx-tx-3\");"]], { sizes: [{ w: 495 }], keys: ["apart"] }],

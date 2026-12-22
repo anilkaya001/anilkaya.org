@@ -114,6 +114,7 @@ function frame(ctx, a, b, shared) {
   const ask = (kind, o = {}) => ({ kind, names: [], when: null, ...o });
   const date = (o = {}) => { const w = rawWhen.find((x) => !used.has(x.j - 1) && (!x.when.past || o.past) && !(x.when.dte && o.nodte)); if (w) { eat(w); return w.when; } return null; };
   const today1 = () => { const w = whens.find((x) => x.when.kind === "today" && !x.when.dte && !used.has(x.j - 1)); if (w) { eat(w); return w.when; } return null; };
+  const back1 = () => { const w = whens.find((x) => x.when.past && x.when.from === x.when.to && !used.has(x.j - 1)); if (w) { eat(w); return w.when; } return null; }, day1 = () => back1() || today1();
   const wide = is("wide", "gainers") || range(a, b).some((k) => /^(?:most|top)$/.test(toks[k].w));
   const sectorHit = names.length ? null : of("sector")[0] || null, sector = sectorHit ? val(sectorHit, "sector") : theme;
   const right = is("call") === is("put") ? null : is("call") ? "C" : "P";
@@ -353,7 +354,7 @@ function frame(ctx, a, b, shared) {
       const same = ms.filter((x) => x === m || tagsOf(x).includes("measure") && tag.includes("measure") && val(x, "measure") === column).map((x) => x.text).join(" "), own = /oversold|put heavy|insiders? (?:selling|sellers|sales|dumping|unloading)|contango|crush|falling|down$/.test(same) ? "low" : /overbought|call heavy|inverted|backwardat|heavily|insiders? buying|squeeze|rising|up$|spike|jump|pop$|movers/.test(same) ? "high" : null;
       const order = short ? "low" : own || (near ? near.order : end || "high");
       eat(m); if (near) eat(near.mark);
-      asks.push(ask("rank", { column, order, value: Boolean(near && near.value && column === "iv30" && !tag.includes("expected")), sector, when: null, ...(sided ? { guess: "measure" } : {}), ...(tag.includes("expected") ? { move: h ? h.h : 5, guess: h && h.exact ? null : "h" } : {}) }));
+      asks.push(ask("rank", { column, order, value: Boolean(near && near.value && column === "iv30" && !tag.includes("expected")), sector, when: back1(), ...(sided ? { guess: "measure" } : {}), ...(tag.includes("expected") ? { move: h ? h.h : 5, guess: h && h.exact ? null : "h" } : {}) }));
       if (asks.length >= 2) break;
     }
     if (when) asks.forEach((q) => { q.when = when; });
@@ -379,11 +380,11 @@ function frame(ctx, a, b, shared) {
     const sig = of("measure").some((m) => val(m, "measure") === "sig"), dirs = is("up") !== is("down") ? (is("up") ? "up" : "down") : "both", most = is("high") && !sig, asked = is("moved") || is("gainers") || counted || Boolean(sector) && pcts.length > 0 && is("up", "down") || plural || sig && is("up", "down", "move") || is("up", "down") && (is("wide") || /^(?:what|which|who|whats)$/.test(word(a))) || is("measure") && of("measure").some((m) => val(m, "measure") === "chg");
     if (!asked) return false;
     const gain = of("gainers")[0], ends = new Set(of("gainers").map((m) => val(m, "gainers")));
-    if (ends.size === 2) { use("gainers", "wide", "high", "low"); if (sectorHit) eat(sectorHit); const when = today1(); for (const order of ["high", "low"]) asks.push(ask("rank", { column: "chg", order, sector, when })); return true; }
+    if (ends.size === 2) { use("gainers", "wide", "high", "low"); if (sectorHit) eat(sectorHit); const when = day1(); for (const order of ["high", "low"]) asks.push(ask("rank", { column: "chg", order, sector, when })); return true; }
     if (gain || pcts.length || most && dirs !== "both" || sector || of("measure").some((m) => val(m, "measure") === "chg")) {
       const order = gain ? val(gain, "gainers") : dirs === "down" ? "low" : is("low") && !is("high") ? "low" : "high";
       use("gainers", "up", "down", "moved", "high", "low", "wide", "move"); of("measure").filter((m) => val(m, "measure") === "chg").forEach(eat); if (sectorHit) eat(sectorHit);
-      asks.push(ask("rank", { column: "chg", order, sector, when: today1() }));
+      asks.push(ask("rank", { column: "chg", order, sector, when: day1() }));
       return true;
     }
     const t = typical();

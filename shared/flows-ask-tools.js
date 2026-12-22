@@ -648,7 +648,7 @@ function flaggedLook(d, c) {
   return orNone({ ...flaggedFacts(record, c, d), view: flaggedView(record, c, d) });
 }
 
-const ranked = (d, c) => (c.column === "chg" ? newest(d) : d.universe);
+const ranked = (d, c) => { const u = c.column === "chg" ? newest(d) : d.universe; return u && u !== d.universe && otherDay(c.when, sessionOf(u)) ? d.universe : u; };
 
 const RUN = Object.freeze({
   flagged: flaggedLook,

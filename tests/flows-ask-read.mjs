@@ -224,6 +224,7 @@ const PLANTS = [
   ["a band across the price is its nearer side", "read", [["join === \"and\" && (between || outside)", "join === \"never\""]], ["keyed"]],
   ["the far end of a percent range is dropped", "read-toks", [["if (end && (end[2] || spelt)", "if (false && (end[2] || spelt)"]], ["keyed"]],
   ["a date no lookup uses is shown as read", "plan", [["name: \"name\", ticker: tickerOf(q), ...(q.when && q.when.kind !== \"today\" ? whenOf(q) : {}) }]", "name: \"name\", ticker: tickerOf(q) }]"]], ["carried"]],
+  ["the day of a ranking struck", "read", [["sector, when: day1() }));\n      return true;", "sector, when: today1() }));\n      return true;"]], ["keyed"]],
   ["the week so far begins at the close", "read", [["when: back ? soFar(back.when, today) : today1()", "when: back ? back.when : today1()"]], ["spans"]],
   ["the year so far begins in the wrong year", "read-when", [["year: Y + \"-01-01\" }[", "year: (Number(Y) - 1) + \"-01-01\" }["]], ["spans"]],
   ["a condition that holds the only name is thrown away", "read", [["out.push(told ? [lead, m.j, \"cond\"] : [m.i, e, \"cond\"]);", "out.push([m.i, e, \"cond\"]);"]], ["keyed"]],

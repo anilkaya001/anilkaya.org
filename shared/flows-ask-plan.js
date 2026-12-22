@@ -40,7 +40,7 @@ const LEAD = {
   name: (q) => [{ name: "name", ticker: tickerOf(q), ...(q.when && q.when.kind !== "today" ? whenOf(q) : {}) }],
   compare: (q) => (PAIR(q) ? [{ name: "pair", tickers: q.names.map((n) => n.t), beta: q.topic === "beta" }] : each(q) || [sideBySide(q)]),
   flagged: (q) => [{ ...flaggedOf(tickerOf(q), q.right, q.sector), ...whenOf(q) }],
-  rank: (q) => [{ name: "rank", column: q.column, order: q.order, sector: q.sector || null, ...(q.value ? { value: true } : {}), ...(q.move ? { move: q.move } : {}) }],
+  rank: (q) => [{ name: "rank", column: q.column, order: q.order, sector: q.sector || null, ...(q.value ? { value: true } : {}), ...(q.move ? { move: q.move } : {}), ...(q.when && q.when.past ? whenOf(q) : {}) }],
   moves: (q) => [{ name: "moves", k: q.k, side: q.side, ...(q.count ? { count: true } : {}), ...whenOf(q) }],
   reports: (q) => [{ name: "reports", days: 5, ...(q.sector ? { sector: q.sector } : {}), ...(q.time ? { time: q.time } : {}), ...whenOf(q) }],
   events: (q) => [{ name: "events", ticker: tickerOf(q) || "", days: 5, ...(q.about ? { about: q.about } : {}), ...(q.event ? { event: q.event } : {}), ...whenOf(q) }],

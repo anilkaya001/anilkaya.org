@@ -308,9 +308,9 @@ async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS }
   await close();
 }
 
-async function led(browser, S, t, { sizes = [[1440, 900], [390, 844], [2560, 1440]], sets = ["odds", "compare", "vol"] } = {}) {
+async function led(browser, S, t, { sizes = [[1440, 900], [390, 844], [2560, 1440]], sets = ["odds", "compare", "vol", "rank"] } = {}) {
   for (const [width, height] of sizes) for (const set of sets) {
-    const views = set === "odds" ? B.viewsOf("odds", "name", "smile") : set === "vol" ? B.viewsOf("vol", "smile") : B.viewsOf("compare", "name").map((v) => (v.kind === "compare" ? { ...v, line: "On Dec 7 " + v.names[0] + "'s volatility was 45.1%, " + v.names[1] + "'s 62.3%.", rows: v.rows.map((r) => (r.key === "iv30" ? { ...r, v: [0.4512, 0.6231] } : r)) } : v)), at = width + " px, " + set + ": ";
+    const views = set === "odds" ? B.viewsOf("odds", "name", "smile") : set === "vol" ? B.viewsOf("vol", "smile") : set === "rank" ? B.viewsOf("rank", "moves") : B.viewsOf("compare", "name").map((v) => (v.kind === "compare" ? { ...v, line: "On Dec 7 " + v.names[0] + "'s volatility was 45.1%, " + v.names[1] + "'s 62.3%.", rows: v.rows.map((r) => (r.key === "iv30" ? { ...r, v: [0.4512, 0.6231] } : r)) } : v)), at = width + " px, " + set + ": ";
     S.ask = async (body, res, { object }) => object(res, B.answerOf(views));
     const { page, errors, close } = await B.open(browser, S, { width, height });
     await askFor(page, "is " + A + " vol rich");
@@ -324,6 +324,7 @@ async function led(browser, S, t, { sizes = [[1440, 900], [390, 844], [2560, 144
     t.ok(got.shown && got.mute === "true" && got.figs.length === (set === "compare" ? 2 : 1) && got.size >= (width < 768 ? 42 : 42) && got.whole, at + "THE FIGURE A QUESTION ASKS FOR STANDS AT ITS OWN SIZE, whole, and is read once by a screen reader (" + JSON.stringify([got.figs, got.size]) + ")");
     if (set === "vol") t.ok(["Rich", "Cheap", "Mixed", "Ordinary"].includes(got.figs[0]) && got.said.includes(got.figs[0].toLowerCase()), at + "a verdict is the word the sentence says (" + got.figs[0] + " / " + got.said + ")");
     else t.ok(got.figs.every((x) => got.said.includes(x)), at + "IT IS A FIGURE THE SENTENCE SAYS (" + got.figs + " / " + got.said + ")");
+    if (set === "rank") t.ok(got.names.length === 1 && got.names[0] === views[0].rows[0][0] && got.said.includes(got.names[0]), at + "THE NAME A RANKING FOUND STANDS OVER ITS OWN FIGURE (" + got.names + " " + got.figs + ")");
     if (set === "odds") t.ok(!got.first.includes(got.figs[0]) && got.first.length > 0, at + "AND IT IS NOT PRINTED AGAIN beside its own curve (" + got.first + ")");
     if (set === "compare") {
       t.eq([got.names, got.figs], [views[0].names, ["45.1%", "62.3%"]], at + "TWO NAMES, EACH OVER ITS OWN FIGURE, in the order of the table");
@@ -623,6 +624,7 @@ const PLANTS = [
   ["the figure printed twice", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["odds"] }), { "flows-bar-views.js": [["i !== skip && (!only", "i >= 0 && (!only"]] }],
   ["a large figure the sentence does not say", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["odds"] }), { "flows-bar-views.js": [["const quoted = (line, said) => new RegExp(", "const quoted = (line, said) => !new RegExp("]] }],
   ["one name's figure over the other", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["compare"] }), { "flows-bar-views.js": [["const said = say(r.unit, r.v[i], r), to", "const said = say(r.unit, r.v[1 - i], r), to"]] }],
+  ["the second name over the first one's figure", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["rank"] }), { "flows-bar-views.js": [["h(\"small\", null, r[0]), h(\"b\"", "h(\"small\", null, list(v.rows)[1][0]), h(\"b\""]] }],
   ["a comparison whose cards repeat its table", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["compare"] }), { "flows-bar-ask.js": [["first === \"compare\" ? BESIDE : null", "first === \"compare\" ? null : null"]] }],
   ["three left edges in one column", (b, S, t) => led(b, S, t, { sizes: [[1440, 900]], sets: ["odds"] }), { "flows-bar.css": [["padding: 8px var(--sp-6) 8px 60px;", "padding: 8px var(--sp-6) 8px 48px;"]] }],
   ["a tall screen with its facts folded", (b, S, t) => led(b, S, t, { sizes: [[2560, 1440]], sets: ["odds"] }), { "flows-bar-ask.js": [["facts.length > 0 && TALL.matches", "facts.length < 0 && TALL.matches"]] }],

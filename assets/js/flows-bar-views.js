@@ -213,7 +213,7 @@
     if (v.kind2 === "between") return [[m[0], m[1]]];
     if (v.kind2 === "outside") return [[lo, m[0]], [m[1], hi]];
     if (k === null) return [];
-    const under = v.kind2 === "below" || (v.kind2 === "touch" && v.read && v.read.dir === "below") || (v.kind === "contract" && v.right === "P");
+    const under = v.kind2 === "below" || (v.kind2 === "touch" && num(v.spot) !== null && k < v.spot) || (v.kind === "contract" && v.right === "P");
     return under ? [[lo, k]] : [[k, hi]];
   }
 
@@ -589,8 +589,15 @@
     const own = list(v.figures).find((f) => f.k === "iv30"), share = own ? num(own.rail) : null;
     return { at: -1, nodes: [h("b", { "data-long": v.word.length > 6 ? "1" : null }, cap(v.word)), share === null ? null : gauge(share, "ice")].filter(Boolean) };
   }
+  function ranked(v, line) {
+    const f = v.kind === "moves" ? { unit: "pct", dp: 2, signed: true, k: "chg" } : { unit: v.unit, dp: v.dp, signed: v.signed, k: v.column }, r = list(v.rows).concat(v.mark && v.mark.t ? [[v.mark.t, v.mark.v]] : []).find((q) => num(q[1]) !== null && line.split(/[^A-Za-z0-9.]+/).includes(q[0]) && quoted(line, say(f.unit, q[1], f)));
+    if (!r) return null;
+    const said = say(f.unit, r[1], f), to = toneOf({ ...f, value: r[1] });
+    return { at: -1, nodes: [h("div", { class: "qb-duo" }, h("div", null, h("small", null, r[0]), h("b", { "data-long": said.length > 7 ? "1" : null, "data-tone": to }, X ? X.fig(said, { size: "xl", tone: to }) : said)))] };
+  }
   function hero(v, line) {
     if (v.kind === "compare") return duo(v, line);
+    if (v.kind === "screen" || v.kind === "moves") return ranked(v, line);
     if (v.kind === "vol" && v.word) return verdict(v, line);
     const all = list(v.figures).map((f) => say(f.unit, f.value, f)), at = [list(v.figures).findIndex((f, i) => f.on && quoted(line, all[i])), all.findIndex((x) => /\d/.test(x) && x.length <= 14 && quoted(line, x))].find((i) => i >= 0);
     if (at === undefined) return null;
