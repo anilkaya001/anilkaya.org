@@ -460,6 +460,7 @@
 .flows-body[data-lux="1"] :is(.orc-retry, .orc-tog, .orc-info, .orc-open) { color: var(--label-2); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] :is(.orc-retry, .orc-tog, .orc-info, .orc-open):hover { color: var(--label-1); }
 .flows-body[data-lux="1"] .orc-foot { gap: 8px; padding: 10px 18px 14px; }
+.flows-body[data-lux="1"] .orc-sheet:not(:has(.orc-card, .orc-top)) :is(.orc-model, .orc-info, .orc-foot > .orc-note) { display: none; }
 @media (pointer: coarse) {
   .flows-body[data-lux="1"] .orc-close { width: 44px; height: 44px; margin: -12px -14px 0 0; }
 }

@@ -265,7 +265,7 @@ const sidebar = (active, username) => {
   </div>
   <nav class="flows-rail" aria-label="Flows">${FLOWS_NAV.filter((g) => !g.only || g.only === active).map((g) => railGroup(g, active)).join("")}${RAIL_END}
     <nav class="fx-site" aria-label="Site">
-      <a href="/">Home</a><a href="/articles/">Articles</a><a href="/lab/">Lab</a><a href="/flows/" aria-current="true">Flows</a>
+      <a href="/">anilkaya.org</a><a href="/articles/">Articles</a><a href="/lab/">Lab</a><a href="/flows/" aria-current="true">Flows</a>
     </nav>
     <nav class="fx-site" aria-label="About Flows">
       <a href="/flows/atlas/">All pages</a><a href="/flows/2/">Flows 2</a><a href="/flows/about/">About</a>

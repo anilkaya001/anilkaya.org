@@ -678,6 +678,9 @@
   .flows-body[data-lux="1"] .fx-bar .fx-mem .fx-search-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 599.98px) { .flows-body[data-lux="1"] .fx-bar .fx-mem { width: 40px; } }
+@media (min-width: 2200px) {
+  .flows-body[data-lux="1"] .fx-bar .fx-mem[data-member-open="since"] .fx-search-l { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
+}
 @media (max-width: 899px) { .flows-body[data-lux="1"] > .fx-sky { --sky-h: calc(58px + var(--safe-t, 0px)); } .flows-body[data-lux="1"] .fx-bar .fx-sky-b { display: none; } }
 @media (prefers-reduced-motion: reduce) { .flows-body[data-lux="1"] :is(.fx-sky, .fx-sky-b, .lx-line) { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .flows-body[data-lux="1"] > .fx-sky { display: none; } }

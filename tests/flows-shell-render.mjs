@@ -8,7 +8,9 @@ const [part, parts] = (/^--part=(\d+)\/(\d+)$/.exec(process.argv[2] || "") || [0
 const here = (n) => !parts || part === n;
 const ONLY = process.env.SHELL_ONLY ? new RegExp(process.env.SHELL_ONLY) : null;
 const wanted = (name) => !ONLY || ONLY.test(name);
-const LUX = "/assets/css/flows-lux.css", KIT = "/assets/js/flows-lux.js", UI = "/assets/js/flows-ui.js", MEMBER = "/assets/js/flows-member-ui.js", GLASS = "/assets/js/flows-glass.js", LIGHT = "/assets/js/flows-sky.js";
+const PLANT = process.env.SHELL_PLANT ? new RegExp(process.env.SHELL_PLANT) : null;
+const plants = (list) => list.filter(([title]) => !PLANT || PLANT.test(title));
+const LUX = "/assets/css/flows-lux.css", KIT = "/assets/js/flows-lux.js", UI = "/assets/js/flows-ui.js", MEMBERS = "/assets/css/flows-member.css", GLASS = "/assets/js/flows-glass.js", LIGHT = "/assets/js/flows-sky.js";
 let checks = 0;
 
 const shut = (page) => page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); for (const p of document.querySelectorAll(":popover-open")) p.hidePopover(); });
@@ -278,8 +280,8 @@ const WRONG = {
     ["the page behind the rail still answers", "d", RAIL, { [UI]: [["for (const n of behind) n.inert = body.fxDrawer = modal;", "body.fxDrawer = modal;"]] }],
     ["the rail opens again under a still pointer", "d", RAIL, { [GLASS]: [["if (at(e) === spot) return;", ""]] }],
     ["Escape leaves the rail open", "m", RAIL, { [UI]: [['if (e.key === "Escape") closeDrawer(true, true);', ""]] }],
-    ["the cross off the title's line", "d", LIST, { [LUX]: [[".lx-sheet-h { display: flex; align-items: center;", ".lx-sheet-h { display: flex; align-items: flex-end;"], ["height: 28px; margin: -4px -7px -4px auto;", "height: 28px; margin: -4px -7px -14px auto;"]] }],
-    ["a cross too small for a finger", "t", LIST, { [LUX]: [["::after { content: \"\"; position: absolute; inset: -8px; }", "::after { content: none; }"]] }],
+    ["the cross off the title's line", "d", LIST, { [MEMBERS]: [[".fm-h { gap: 10px; min-height: 20px; padding: var(--dg-t) var(--dg-x) 10px; border: 0; }", ".fm-h { gap: 10px; min-height: 20px; padding: var(--dg-t) var(--dg-x) 10px; border: 0; align-items: flex-start; } .flows-body[data-lux=\"1\"] .fm-h > :last-child { position: relative; top: 12px; }"]] }],
+    ["a cross too small for a finger", "t", LIST, { [MEMBERS]: [[".fm-x { width: 44px; height: 44px; margin: -12px -12px -12px 0; }", ".fm-x { width: 28px; height: 28px; margin: -4px -7px -4px 0; }"]] }],
   ],
   dialogs: [
     ["the close is a word again", "d", { [LUX]: [["color: var(--label-3); font-size: 0; line-height: 0;", "color: var(--label-3);"]] }],
@@ -303,7 +305,7 @@ const WRONG = {
     ["an early press opens the older words", { [KIT]: [["if (held || window.FlowsUI.sky) return;", "return;"]] }],
   ],
 };
-const caught = (title, fails) => { assert.ok(fails.length > 0, "PLANTED WRONG BUILD FAILS: " + title); planted++; };
+const caught = (title, fails) => { assert.ok(fails.length > 0, "PLANTED WRONG BUILD FAILS: " + title); planted++; if (PLANT) console.log(`  ${title}: ${fails[0].slice(0, 180)}`); };
 let planted = 0;
 
 const browser = await chromium.launch();
@@ -313,7 +315,7 @@ try {
       const fails = await overlays(browser, size);
       assert.deepEqual(fails, [], `EVERY OVERLAY OPENS WHERE IT SHOULD, SAYS WHAT IT IS, CLOSES ON ESCAPE AND HANDS THE KEYBOARD BACK (${size})`);
     }
-    if (wanted("planted")) for (const [title, size, only, patch] of WRONG.overlays) caught(title, await overlays(browser, size, { patch, only }));
+    if (wanted("planted")) for (const [title, size, only, patch] of plants(WRONG.overlays)) caught(title, await overlays(browser, size, { patch, only }));
   }
   if (here(2)) {
     for (const size of ["d", "m", "t"]) if (wanted("dialogs-" + size)) {
@@ -323,11 +325,11 @@ try {
       console.log(`  ${opened} dialogs at ${size}${away.length ? "; no button for " + away.join(", ") : ""}`);
     }
     const few = DIALOGS.filter(([path, re]) => (path === "/flows/moves/" && re === "^how to read") || path === "/flows/market/#view=floor" || path === "/flows/long/");
-    if (wanted("planted")) for (const [title, size, patch] of WRONG.dialogs) caught(title, (await dialogs(browser, size, { patch, list: few })).fails);
+    if (wanted("planted")) for (const [title, size, patch] of plants(WRONG.dialogs)) caught(title, (await dialogs(browser, size, { patch, list: few })).fails);
   }
   if (here(3)) {
     if (wanted("bars")) assert.deepEqual(await bars(browser), [], "ON EVERY PAGE AND WIDTH THE TITLE ROW KEEPS OUT OF THE BAR'S CONTROLS AND NOTHING IN IT IS CUT WITHOUT SAYING SO");
-    if (wanted("planted")) for (const [title, list, sizes, patch] of WRONG.bars) caught(title, await bars(browser, { list, sizes, patch }));
+    if (wanted("planted")) for (const [title, list, sizes, patch] of plants(WRONG.bars)) caught(title, await bars(browser, { list, sizes, patch }));
   }
   if (here(4)) {
     if (wanted("travel")) {
@@ -336,8 +338,8 @@ try {
     }
     if (wanted("states")) assert.deepEqual(await states(browser), [], "THE SHELL SAYS WHAT IT KNOWS, AND SAYS SO WHEN IT DOES NOT");
     if (wanted("planted")) {
-      for (const [title, patch] of WRONG.travel) caught(title, await travel(browser, "d", { patch }));
-      for (const [title, patch] of WRONG.states) caught(title, await states(browser, { patch }));
+      for (const [title, patch] of plants(WRONG.travel)) caught(title, await travel(browser, "d", { patch }));
+      for (const [title, patch] of plants(WRONG.states)) caught(title, await states(browser, { patch }));
     }
   }
 } finally { await browser.close(); }

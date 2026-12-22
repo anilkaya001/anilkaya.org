@@ -27,7 +27,7 @@ const SCENE = O.sceneOf(O.LAMP, O.LAMPLIGHT);
 const DESK = { width: 1440, height: 820 }, SMALL = { width: 900, height: 640 }, SHORT = { width: 900, height: 260 }, PHONE = { width: 390, height: 844 };
 const LOGIN = () => String(PAGES.loginPage());
 const BOARD = () => String(PAGES.sidePage({ username: "anilkaya", side: "long" }));
-const ABOUT = () => String(PAGES.aboutPage());
+const LOST = () => String(PAGES.notFoundPage());
 const HOME = () => String(PAGES.overviewPage({ username: "anilkaya", net: true, design: true }));
 const dress = (html, { caveat = true, snow = false } = {}) => {
   let out = PAGES.railShell(PAGES.snowShell(PAGES.designShell(html, true), snow), "fn_rail=pin").replace(/<canvas class="fx-door"[^>]*><\/canvas>/, "");
@@ -582,7 +582,7 @@ try {
   }
 
   if (on("clear")) {
-    const where = [["the sign-in page", LOGIN, "/flows/login", SMALL], ["a board", BOARD, "/flows/long/", DESK], ["About", ABOUT, "/flows/about/", DESK], ["Home", HOME, "/flows/", DESK], ["Home at 2560x1440", HOME, "/flows/", { width: 2560, height: 1440 }], ["Home on a phone", HOME, "/flows/", PHONE]];
+    const where = [["the sign-in page", LOGIN, "/flows/login", SMALL], ["a board", BOARD, "/flows/long/", DESK], ["the not-found page", LOST, "/flows/zzz/", DESK], ["Home", HOME, "/flows/", DESK], ["Home at 2560x1440", HOME, "/flows/", { width: 2560, height: 1440 }], ["Home on a phone", HOME, "/flows/", PHONE]];
     for (const [name, html, url, viewport] of where) {
       const world = await open(browser, dress(html()), url, { viewport });
       try {

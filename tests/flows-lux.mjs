@@ -229,6 +229,10 @@ for (const [title, css, k] of [
 ]) ok(scan(css)[k].length === 1, "THE SCAN SEES " + title);
 for (const css of [`${PREFIX} #ftGChart .a { margin: 0; }`, `${PREFIX} .a { font-size: 13px; border-radius: var(--lx-r-ctl); background: url("data:image/svg+xml,%23fff"); }`, `${PREFIX} .a { font: 400 56px / 1 var(--font-text); }`, `${PREFIX} .a { font-size: 0; }`]) eq(Object.values(scan(css)).flat(), [], "and leaves a clean rule alone: " + css.slice(PREFIX.length, 70));
 
+const twice = (text) => { const seen = new Map(); for (const m of text.matchAll(/^ {2}(?:async )?function (\w+)\(/gm)) seen.set(m[1], (seen.get(m[1]) || 0) + 1); return [...seen].filter(([, n]) => n > 1).map(([k]) => k); };
+for (const f of fs.readdirSync(path.join(ROOT, "assets/js")).filter((n) => /^flows-lux(?:-[a-z]+)?\.js$/.test(n))) eq(twice(read("assets/js/" + f)), [], `${f}: NO NAME IS DECLARED TWICE: the later declaration wins in silence, which is what two branches that each add one leave behind`);
+ok(twice("  function sheet(o) {\n  }\n\n  function sheet(host, W, H) {\n  }\n").join() === "sheet", "PLANTED WRONG KIT FAILS: a sheet of glass and a sheet of paper under one name");
+
 eq(kitFaults(), [], "THE KIT: the smooth line, runs, rugs, places, figures, rules, small series, the spectrum and facts, against independent arithmetic");
 const WRONG = [
   ["a reference's word under the lit mark", [["aside = at !== null && r.text &&", "aside = false && r.text &&"]]],
