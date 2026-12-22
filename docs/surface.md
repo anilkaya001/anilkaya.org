@@ -79,7 +79,7 @@ On the 891 expiries: 237 take a curve, 47 keep their slice with a wing bent, 347
 
 ## The gate's line
 
-`SMILE_GATE` called a fit loose when it missed its quotes by three volatility points. Three points is a fifth of an index fund's level and a twentieth of a biotech's. The line is now the smaller of three points and 8% of the at-the-money level; the two meet at 37.5%. A curve inside four of its quotes in five is still never loose, however wide they are.
+`SMILE_GATE` called a fit loose when it missed its quotes by three volatility points. Three points is a fifth of an index fund's level and a twentieth of a biotech's. For a curve the line is the smaller of three points and 8% of the at-the-money level; the two meet at 37.5%. A curve inside four of its quotes in five is still never loose, however wide they are. A slice keeps the three points and is judged as it always was, at every level: the cards already stored, a night with curves off and every live chain hold slices, and the new line would have withheld four and five of the ten smiles of the two index funds from the day of the deploy until the next night.
 
 8% comes from the same quotes. Over 820 expiries, those with four quotes in five inside miss by 1.1% of their level at the median and 4.0% at the 97th percentile; those with under half inside miss by 3.8% at the median and 17% at the 97th. Twice the first group's 97th percentile withholds 17 of the 820, nine of them with under half inside and none with four in five; five of the 17 passed before.
 

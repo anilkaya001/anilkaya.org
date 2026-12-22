@@ -88,6 +88,14 @@ function build(M, id, curve) {
   return { stored: JSON.parse(JSON.stringify(block)), text: JSON.stringify(block), fits, rows: expiries, asOfMs, spot: at.spot };
 }
 
+function indexSlices(M) {
+  const w = FIX.worlds.find((v) => v.id === "SYA105"), from = "2026-12-21";
+  const expiries = w.expiries.map((e) => ({ expiry: later(from, e.days), rows: e.rows.map(([K, type, bid, ask]) => ({ K, type, bid, ask, oi: 500, volume: 100, sym: null, ivSeed: null })) }));
+  return M.buildSlices(expiries, { spot: 700, asOfMs: M.closeUtcMs(from), rate: 0.04, curve: null }).built.map((e) => e.slice);
+}
+const wasSound = (s) => s.rmseIvPts <= 3 || (s.rmseIvPts <= 8 && s.twoSided >= 3 && s.fitInTwoSided >= 0.8);
+const wasGrade = (s) => (!wasSound(s) ? 0 : s.fitInSpread < 0.6 || s.why ? 1 : !["svi", "essvi", "svi-af"].includes(s.method) ? 2 : s.fitInSpread >= 0.8 && s.rmseIvPts <= 1 ? 3 : 2);
+
 const blocks = (M) => Object.fromEntries(Object.keys(WORLD).map((id) => [id, { on: build(M, id, M.curveChain), off: build(M, id, null) }]));
 
 function battery(M, B, stopAtFirst = false) {
@@ -97,6 +105,10 @@ function battery(M, B, stopAtFirst = false) {
   rule("THE NIGHTLY'S CARD CARRIES A CURVE WHERE ONE IS TAKEN, WITH THE SLICE BENEATH IT", list.every((e, i) => e.smile.method === "curve" && e.smile.base === B.SYA103.off.stored.expiries[i].smile.method && JSON.stringify(e.smile.params) === JSON.stringify(B.SYA103.off.stored.expiries[i].smile.params) && Array.isArray(e.smile.knots)) && sya.stored.surface.curves === 8);
   rule("AND TEN OF THEM ADD AT MOST A KILOBYTE AND A HALF", Object.values(B).every(({ on, off }) => { const n = on.stored.expiries.filter((e) => e.smile.method === "curve").length; return n > 0 && (JSON.stringify(bare(on.stored.expiries)).length - JSON.stringify(off.stored.expiries).length) / n <= 153; }));
   rule("WITH THE SWITCH OFF NOTHING ON THE CARD KNOWS OF A CURVE", Object.values(B).every(({ off }) => !/curve|knots|bands/.test(off.text) && off.stored.expiries.every((e) => Math.abs(e.T * 1e4 - Math.round(e.T * 1e4)) < 1e-9)) && Object.values(B).every(({ on, off }) => JSON.stringify(on.stored.expiries.map((e) => [e.expiry, e.dte, e.sessions, e.hSessions, e.forward])) === JSON.stringify(off.stored.expiries.map((e) => [e.expiry, e.dte, e.sessions, e.hSessions, e.forward]))));
+  {
+    const plain = indexSlices(M);
+    rule("NOR DOES AN INDEX LOSE ONE OF ITS SLICES TO A LINE DRAWN FOR CURVES: with curves off, tonight or on a live chain, each verdict and each grade is the one it was", plain.length === 7 && plain.every((s) => ["svi", "essvi", "svi-af", "essvi-interp"].includes(s.method) && M.sliceGate(s).sound === wasSound(s) && M.fitGrade(s, true).g === wasGrade(s)) && plain.filter((s) => wasSound(s) && s.rmseIvPts > 8 * M.sliceVolK(s, 0)).length >= 3);
+  }
   {
     const read = list.map((e) => M.sliceFromSummary(e)), ks = refs.map((r) => grid(r.x[0] * 1.4, r.x[r.x.length - 1] * 1.4, 401));
     rule("EVERY READER GETS THE STORED CURVE, NOT THE SLICE BENEATH IT", read.every((s, i) => s && max(ks[i].map((k) => Math.abs(M.sliceTotalVariance(s, k) / refs[i].w(k) - 1))) < 1e-9) && refs.some((r, i) => max(ks[i].map((k) => Math.abs(r.slice(k) / r.w(k) - 1))) > 0.02));
@@ -213,6 +225,7 @@ const PLANTS = [
   ["the curve's slope is its slice's", { [SMILE]: [["  if (s.method === \"curve\") { const sp = curveSpline(s); return sp ? splineAt(sp, k, out) : null; }\n", "  if (s.method === \"curve\") { const sp = curveSpline(s); if (!sp) return null; splineAt(sp, k, out); const v = out[0], p = sliceSvi(curveBase(s)); if (p) sviAt(p, k, out); out[0] = v; return out; }\n"]] }],
   ["the local volatility with a slope of zero", { [DUPIRE]: [["{ w: v.w, w1: v.w1, w2: v.w2 }", "{ w: v.w, w1: 0, w2: v.w2 }"]] }],
   ["a fact on any curve has the top grade", { [CARD]: [["  if (ownFit(slice) && !slice.why &&", "  if ((slice.method === \"svi\" || slice.method === \"curve\") && !slice.why &&"]] }],
+  ["the curve's line asked of an index's slices", { [GATE]: [["smile && smile.method === \"curve\" ? fin(smile.atmIv) : null;", "fin(smile && smile.atmIv);"]] }],
   ["the gate does not know the curve", { [GATE]: [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7 }"]] }],
   ["the desk loses the expiries that hold a curve", { [PREMIUM]: [["const method = smile && smile.method === \"curve\" ? smile.base : smile && smile.method;", "const method = smile && smile.method;"]] }],
   ["a live contract finds no shape beside a curve", { [CARD]: [["if (!smile || !isRawSvi(shapeOf(smile)) || !smile.params) return null;", "if (!smile || !isRawSvi(smile.method) || !smile.params) return null;"]] }],

@@ -60,13 +60,15 @@ function battery(G) {
   say(own() === true && own({ twoSided: 7 }) === false && own({ twoSided: null }) === false && own({ twoSided: undefined }) === false, "A CURVE IS THE EXPIRY'S OWN FIT FROM EIGHT TWO-SIDED QUOTES: on six or seven it is drawn, and still leans on the slice its neighbours shaped");
   say(own({ fitInTwoSided: 0.8 }) === true && [0.799, null, undefined].every((fitInTwoSided) => own({ fitInTwoSided }) === false), "AND ONLY WHERE FOUR OF THEM IN FIVE LIE INSIDE: a slice whose wing alone was bent is no fit of its own where it missed its quotes before");
   say(own({ base: "svi", twoSided: 7, fitInTwoSided: 0.5 }) === true && G.ownFit(svi()) === true && ["essvi", "essvi-interp", "svi-af", "svi-repaired", "mixture", "flat"].every((method) => G.ownFit({ method, twoSided: 40 }) === false) && G.ownFit(null) === false, "as an SVI fitted to its quotes alone is, with a curve on it or without, and as no borrowed, repaired or mixed fit is");
-  const at = (level, rmse) => st(svi({ atmIv: level, rmseIvPts: rmse }));
-  say(at(0.6, 3) === "sound" && at(0.6, 3.001) === "loose", "a fit more than three volatility points from its quotes is loose");
-  say(at(0.15, 1.2) === "sound" && at(0.15, 1.201) === "loose", "AND SO IS ONE THAT MISSES BY MORE THAN EIGHT PER CENT OF ITS LEVEL: at fifteen per cent of volatility the line is 1.2 points, where three would be a fifth of the level");
+  const quoted = (o = {}) => svi({ method: "curve", base: "essvi", ...o });
+  const at = (level, rmse) => st(quoted({ atmIv: level, rmseIvPts: rmse }));
+  say(at(0.6, 3) === "sound" && at(0.6, 3.001) === "loose" && st(svi({ rmseIvPts: 3 })) === "sound" && st(svi({ rmseIvPts: 3.001 })) === "loose", "a fit more than three volatility points from its quotes is loose");
+  say(at(0.15, 1.2) === "sound" && at(0.15, 1.201) === "loose", "AND SO IS A CURVE THAT MISSES BY MORE THAN EIGHT PER CENT OF ITS LEVEL: at fifteen per cent of volatility the line is 1.2 points, where three would be a fifth of the level");
   say(at(1.5, 3) === "sound" && at(1.5, 3.001) === "loose" && at(0.375, 3) === "sound" && at(0.374, 3) === "loose", "whichever is nearer: from 37.5 per cent up the three points stand");
-  say([null, undefined, 0, -0.2, "0.15"].every((level) => at(level, 3) === "sound" && at(level, 3.001) === "loose") && G.missLine(null) === 3 && Math.abs(G.missLine({ atmIv: 0.2 }) - 1.6) < 1e-12, "a card that stores no level keeps the three points alone");
+  say([null, undefined, 0, -0.2, "0.15"].every((level) => at(level, 3) === "sound" && at(level, 3.001) === "loose") && G.missLine(null) === 3 && Math.abs(G.missLine({ method: "curve", atmIv: 0.2 }) - 1.6) < 1e-12, "a card that stores no level keeps the three points alone");
+  say(["svi", "svi-repaired", "ssvi", "mixture", "essvi", "essvi-interp", "svi-af"].every((method) => [0.05, 0.13, 0.15, 0.37, 0.8, 2].every((atmIv) => [0.5, 1.21, 2.4, 2.99, 3, 3.001, 4].every((rmseIvPts) => st(svi({ method, atmIv, rmseIvPts, fitInTwoSided: 0.2, twoSided: 40 })) === (rmseIvPts > 3 ? "loose" : "sound")))), "A SLICE'S VERDICT IS WHAT IT WAS BEFORE THERE WERE CURVES, AT EVERY LEVEL: the cards in the store, a night with curves off and a live chain hold slices, and none of them is withheld by a curve's line");
   const wide = (o = {}) => svi({ rmseIvPts: 5, fitInSpread: 1, fitInTwoSided: 0.8, twoSided: 10, ...o });
-  say(st(wide({ atmIv: 0.15, rmseIvPts: 1.5 })) === "sound" && st(wide({ atmIv: 0.15, rmseIvPts: 1.5, fitInTwoSided: 0.2 })) === "loose", "at a low level too, a miss past the line is excused only inside the spreads of four in five of its quotes");
+  say(["sound", "loose"].every((state, i) => st(wide({ method: "curve", base: "essvi", atmIv: 0.15, rmseIvPts: 1.5, fitInTwoSided: [0.8, 0.2][i] })) === state), "at a low level too, a curve's miss past the line is excused only inside the spreads of four in five of its quotes");
   say(st(wide()) === "sound" && G.insideWideQuotes(wide()) === true,
     "A FIT FIVE POINTS FROM THE MIDS IS DRAWN WHEN IT SITS INSIDE THE SPREAD OF FOUR IN FIVE OF ITS TWO-SIDED QUOTES: the quotes are wide and do not contradict it");
   say(st(wide({ fitInTwoSided: 0.7999 })) === "loose" && st(wide({ fitInTwoSided: 0.8 })) === "sound", "the share's line is four in five, from both sides");
@@ -158,6 +160,8 @@ const PLANTS = [
   ["the wider of the two lines", [["? Math.min(SMILE_GATE.RMSE_PTS, 100", "? Math.max(SMILE_GATE.RMSE_PTS, 100"]]],
   ["the level read as points", [["100 * SMILE_GATE.RMSE_OF_LEVEL * level", "SMILE_GATE.RMSE_OF_LEVEL * level"]]],
   ["a level of zero withholds everything", [["level !== null && level > 0 ?", "level !== null ?"]]],
+  ["the curve's line asked of the slices too", [["  const level = smile && smile.method === \"curve\" ? fin(smile.atmIv) : null;", "  const level = fin(smile && smile.atmIv);"]]],
+  ["the curve's line asked of the calibrated slices alone", [["smile.method === \"curve\" ? fin(smile.atmIv) : null;", "smile.method !== \"svi\" ? fin(smile.atmIv) : null;"]]],
   ["a quoted curve on five quotes", [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7, curve: 5 }"]]],
   ["a curve on six quotes is the expiry's own fit", [["fin(smile.twoSided) >= OWN_CURVE_QUOTES", "fin(smile.twoSided) >= 6"]]],
   ["a curve that misses its quotes is the expiry's own fit", [[" && fin(smile.fitInTwoSided) >= SMILE_GATE.WIDE_IN_SPREAD);", ");"]]],

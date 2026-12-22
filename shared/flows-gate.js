@@ -57,7 +57,7 @@ export function ownFit(smile) {
 }
 
 export function missLine(smile) {
-  const level = fin(smile && smile.atmIv);
+  const level = smile && smile.method === "curve" ? fin(smile.atmIv) : null;
   return level !== null && level > 0 ? Math.min(SMILE_GATE.RMSE_PTS, 100 * SMILE_GATE.RMSE_OF_LEVEL * level) : SMILE_GATE.RMSE_PTS;
 }
 
