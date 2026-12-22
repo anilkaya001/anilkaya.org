@@ -328,7 +328,7 @@
       const wide = evens.map((b) => measure(b.text, 500)), pinch = evens.length === 2 && evens[0].side > 0 && evens[1].side < 0 && evens[1].x - evens[0].x < wide[0] + wide[1] + 26;
       const low = zero + 15 < L.H - 8;
       for (const b of evens) { const out = pinch || !low, dir = out ? -b.side : b.side; label(b.text, b.x + dir * 8, out ? zero - 13 : zero + 15, ink(P.one, 1), { align: dir > 0 ? "left" : "right" }); }
-      for (const t of d.tags) { const [x, y] = clear(t, measure(t.text, 500) / 2, d); label(t.text, x, y, ink(P[t.tone] || P.one, 1)); }
+      for (const t of d.tags) { const [x, y, inside] = clear(t, measure(t.text, 500) / 2, d); label(t.text, x, y, ink(inside ? P.one : P[t.tone] || P.one, 1)); }
       for (const k of d.legs) if (k.K > lo && k.K < hi) label(d.tick(k.K), xOf(k.K) + k.dir * 5, k.y + (k.over ? -11 : 12), ink(P.two, 1), { weight: 400, align: k.dir > 0 ? "left" : k.dir < 0 ? "right" : "center", soft: true });
       if (d.ideal > 0.5) name(L.phone ? "Ideal" : "Ideal payoff", d.quoted);
     }
@@ -340,8 +340,8 @@
       if (off(mid, y) > 13) return [mid, y];
       const past = t.over ? Math.min(...soft(mid)) - 11 : Math.max(...soft(mid)) + 12;
       if ((t.over ? y - past : past - y) <= 20 && past >= L.crest && past < L.payBot + 14) return [mid, past];
-      const inside = t.y + (t.over ? 14 : -13), rows = Math.abs(d.zero - t.y) > 30 ? [y, inside] : [y];
-      if (b > a) for (const h of rows) for (const k of [0.5, 0.36, 0.64, 0.22, 0.78, 0.08, 0.92, 0, 1]) if (off(a + (b - a) * k, h) > 13) return [a + (b - a) * k, h];
+      const inside = t.y + (t.over ? 16 : -15), rows = Math.abs(d.zero - t.y) > 32 ? [y, inside] : [y];
+      if (b > a) for (const h of rows) for (const k of [0.5, 0.36, 0.64, 0.22, 0.78, 0.08, 0.92, 0, 1]) if (off(a + (b - a) * k, h) > 13) return [a + (b - a) * k, h, h === inside];
       return [mid, y];
     }
 

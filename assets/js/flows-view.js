@@ -4,7 +4,7 @@
   if (!UI || !UI.viewKit || !UI.viewStage || !UI.viewCard || !V || !root) return;
   const { F, h, clamp, DASH } = UI, K = UI.viewKit, C = UI.viewCard, { usd, put } = C;
   const FUNDS = Object.freeze(["SPY", "QQQ", "IWM", "GLD", "SLV", "GDX"]);
-  const HOLD = 0.01, SLOW = 12;
+  const HOLD = 0.01, SLOW = 12, CREST = 0.94;
   const MS = Object.freeze({ RISE: 460, GLIDE: 640, WAIT: 240, SOFT: 85, QUICK: 55 });
   const canvas = $("vwCanvas"), plot = $("vwPlot"), stage = UI.viewStage.create(plot, canvas), grips = [...plot.querySelectorAll(".vw-h")];
   const st = {
@@ -202,7 +202,7 @@
       if (k >= 1) { st.view = { ...st.tween.to }; st.tween = null; }
       st.dirty = true; busy = true;
     }
-    if (st.dirty) { if (st.deep || !st.out || st.slow < SLOW || (turns++ & 1)) { think(); st.dirty = false; } busy = true; }
+    if (st.dirty) { if (st.deep || !st.out || st.slow < SLOW || (turns++ & 1)) { think(); st.dirty = false; } else peaks(); busy = true; }
     busy = ease(dt) || busy;
     paint();
     if (busy || st.tween) wake();
@@ -248,8 +248,12 @@
     if (!(hi > lo)) { hi = 1; lo = -1; }
     const span = hi - lo, L = stage.layout, floor = Math.min(lo, -0.24 * span) * 1.06, head = (L.crest + 13 - L.payTop) / (L.payBot - L.payTop);
     st.want = { hi: Math.max(Math.max(hi, 0.42 * span) * 1.1, c && c.best !== null ? (hi - head * floor) / (1 - head) : 0), lo: floor };
+    peaks();
+  }
+  function peaks() {
+    const law = st.law, S = stage.prices;
     st.wantTall = 0;
-    for (const f of [(x) => law.pdf(x), (x) => V.viewPdf(law, st.view, x)]) for (let i = 0; i <= n; i += 2) st.wantTall = Math.max(st.wantTall, f(Math.log(S[i] / law.F)) / S[i]);
+    for (const f of [(x) => law.pdf(x), (x) => V.viewPdf(law, st.view, x)]) for (let i = 0; i <= stage.count; i += 2) st.wantTall = Math.max(st.wantTall, f(Math.log(S[i] / law.F)) / S[i]);
   }
 
   function ease(dt) {
@@ -262,7 +266,7 @@
     }
     if (moving || stage.span[0] !== st.axis[0] || stage.span[1] !== st.axis[1]) { stage.range(st.axis[0], st.axis[1]); goals(); }
     if (!st.tall) st.tall = st.wantTall;
-    if (near(st.tall, st.wantTall, st.wantTall * 2e-3)) st.tall = st.wantTall; else { st.tall += (st.wantTall - st.tall) * soft; moving = true; }
+    if (near(st.tall, st.wantTall, st.wantTall * 2e-3)) st.tall = st.wantTall; else { st.tall = Math.max(st.tall + (st.wantTall - st.tall) * soft, st.wantTall * CREST); moving = true; }
     if (!st.scale) st.scale = { ...st.want };
     const reach = st.want.hi - st.want.lo;
     for (const e of ["hi", "lo"]) if (near(st.scale[e], st.want[e], reach * 2e-3)) st.scale[e] = st.want[e]; else { st.scale[e] += (st.want[e] - st.scale[e]) * quick; moving = true; }

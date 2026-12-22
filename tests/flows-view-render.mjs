@@ -124,6 +124,18 @@ async function headFaults(page, phone) {
   return (phone ? Math.abs(row[0] - row[2]) < 6 && row[1] > row[0] + 30 : Math.max(...row) - Math.min(...row) < 6) ? [] : [`the title, the name and the switch stand at ${row}`];
 }
 
+const towers = (page) => page.evaluate(() => new Promise((done) => {
+  const s = window.FlowsUI.view.stage, L = s.layout, plot = document.getElementById("vwPlot"), real = performance.now.bind(performance);
+  let late = 0, most = 0, n = 0;
+  performance.now = () => real() + 40 * late++;
+  const tick = () => {
+    most = Math.max(most, (L.top - Math.min(...s.yours)) / (L.base - L.top));
+    if (n < 24) for (let k = 0; k < 4; k++) plot.dispatchEvent(new WheelEvent("wheel", { deltaY: n % 6 < 3 ? -60 : 60, bubbles: true, cancelable: true }));
+    if (++n < 28) requestAnimationFrame(tick); else { performance.now = real; done(most > 0.08 ? [`the curve stands ${Math.round(most * 100)}% above its place while the search is slow`] : []); }
+  };
+  requestAnimationFrame(tick);
+}));
+
 async function drag(page, h, dx, { steps = 8, from = null } = {}) {
   const [x, y] = from || await page.evaluate((k) => { const r = document.querySelector(`.vw-h[data-h="${k}"] i`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, h);
   const was = await state(page);
@@ -266,6 +278,9 @@ if (runs("look")) {
   eq(h[0], px(h[1]) + "Below it: market-implied " + odds(lawM.cdf(x)) + ", yours " + odds(viewCdf(lawM, v.view, x)) + whole(Math.round(pay(v.cards[0].legs, v.cards[0].cost, h[1]))), "HOVER: the price, both chances below it and the structure's result, in the title's place");
   clean(m.errors, "nor here");
   await m.ctx.close();
+  const slow = await W.open();
+  clean(await towers(slow.page), "SLOW SEARCH: the curve keeps its place in the frames that skip the search");
+  await slow.ctx.close();
 }
 
 if (runs("keys")) {
@@ -390,6 +405,7 @@ if (runs("plants-a") || runs("plants-b")) {
   const sketch = async (page) => ((await texts(page)).at === "on the curve, before costs" ? [] : ["the card does not say it has no quotes"]);
   const squeezed = async (page) => { await after(page, () => page.click('#vwPresets [data-p="quiet"]')); return [...await fits(page, "plant", { scrolls: true }), ...await labelsClear(page, "plant")]; };
   const PLANTS = [
+    ["a slow frame lets the curve leave the stage", VIEWJS, [["st.dirty = false; } else peaks(); busy = true; }", "st.dirty = false; } busy = true; }"]], towers],
     ["an expiry of today is offered", VIEWJS, [["if (!(days >= 1) ||", "if (!(days >= 0) ||"]], chips],
     ["a kinked curve is offered", VIEWJS, [["!V.smileGate(row.smile).sound || ", ""]], chips],
     ["the runner-up is printed as the winner", VIEWJS, [["const card = () => (st.out && st.out.cards[st.pick]) || null;", "const card = () => (st.out && (st.out.cards[1] || st.out.cards[0])) || null;"], ["pick: st.pick, span: st.goal", "pick: Math.min(1, st.out.cards.length - 1), span: st.goal"]], opened],

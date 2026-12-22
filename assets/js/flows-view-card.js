@@ -116,7 +116,7 @@
       ["Growth-best stake", F.pct(Math.min(card.share, cap), 0), null, (card.share > cap ? "capped" : "arithmetic") + ", not advice"],
     ]);
     const rest = cards.map((c, i) => [c, i]).filter(([, i]) => i !== pick);
-    if (settled && !same(others, rest.map(([c]) => c.name + legsSaid(c) + F.pct(c.fit, 0)).join("|") + span.join()))
+    if ((settled || !others.firstChild) && !same(others, rest.map(([c]) => c.name + legsSaid(c) + F.pct(c.fit, 0)).join("|") + span.join()))
       others.replaceChildren(...(rest.length ? [h("h3", null, "Next nearest"), ...rest.map(([c, i]) => h("button", { type: "button", class: "vw-other", "data-i": String(i) }, spark(c, span), h("span", null, h("b", null, c.name), h("small", null, c.legs.map((l) => legWords(l).replace(/ /g, "\u00a0")).join(", "))), h("strong", null, F.pct(c.fit, 0))))] : []));
     stake(stakes, card, kl, cap);
     lab.hidden = false;
