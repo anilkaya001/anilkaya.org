@@ -23,6 +23,7 @@ export const WRONG = Object.freeze([
   row("two modules with one id", SPREAD, "module: madeup-spread", "module: madeup-mean", [/stands in a file named for madeup-spread/, /the module madeup-mean stands already/]),
   row("a module without a summary", MEAN, "summary: What one number says about many, and what it hides.\n", "", /summary/, "---"),
 
+  row("a formula in a summary", MEAN, "summary: What one number says", "summary: What $n$ numbers say", /summary: is plain words/),
   row("raw HTML", MEAN, "The mean is 25.", "The mean is<br> 25.", /raw HTML <br>/),
   row("a formula that never closes", MEAN, "Choose one number $m$ to", "Choose one number $m to", /\$/),
   row("bold that never closes", MEAN, "A **mean** is", "A **mean is", /\*\*/),
@@ -66,6 +67,7 @@ export const WRONG = Object.freeze([
 
   row("two questions for a skill", "skills.md", /--- v3\nA report says[\s\S]*$/, "", /has 2 questions, not three/, "=== skill | madeup.spread"),
   row("a skill without a practice", "skills.md", "practice: Divide the standard deviation by the square root of the sample size.\n", "", /practice/, "=== skill | madeup.spread"),
+  row("a formula in a practice", "skills.md", "practice: Divide the standard deviation by", "practice: Divide $s$ by", /practice: is plain words/),
   row("a skill of another course", "skills.md", "=== skill | madeup.spread |", "=== skill | other.spread | Not ours\npractice: Do.\ndiagnostic: a look\nrisk: a slip\n\n=== skill | madeup.spread |", /"other\.spread" is no skill of this course/),
   row("a question called v4", "skills.md", "--- v3\nA report", "--- v4\nA report", /in this order, not v4/),
   row("five parts in a reference", "refs.md", " | Biometrika 6(1)", "", [/here are 5 parts/, /has no reference student1908/]),

@@ -8,7 +8,7 @@ export const unseen = (course, proof) => course.refs.filter((ref) => proof.refs?
 export const bare = (text) => String(text).replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
   .replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/ize\b/g, "ise").replace(/ization/g, "isation");
 export function sameTitle(ours, theirs) {
-  const a = bare(ours), b = bare(theirs);
+  const a = bare(ours), given = bare(theirs), b = given === a ? a : given.replace(/(\p{L}{3})\d{1,2}$/u, "$1");
   if (a === b) return "same";
   const [short, long] = a.length < b.length ? [a, b] : [b, a];
   if (short.split(" ").length >= 3 && long.startsWith(`${short} `)) return "shorter";

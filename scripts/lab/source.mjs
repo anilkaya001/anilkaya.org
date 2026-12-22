@@ -32,6 +32,7 @@ function reporter(file) {
   return { problems, say };
 }
 
+const MARKED = /[$`<>]|\*\*|\[@|\]\(/;
 function frontMatter(lines, say, allowed, needed) {
   const meta = { at: {} };
   if (lines[0]?.s.trim() !== "---") { say(1, "the file starts with --- and its settings"); return { meta, next: 0 }; }
@@ -44,6 +45,7 @@ function frontMatter(lines, say, allowed, needed) {
     if (!allowed.includes(m[1])) { say(row.n, `there is no setting "${m[1]}" here: ${allowed.join(", ")}`); continue; }
     if (m[1] in meta) say(row.n, `${m[1]} is written twice`);
     if (!m[2].trim()) say(row.n, `${m[1]} is empty`);
+    if (MARKED.test(m[2])) say(row.n, `${m[1]}: is plain words, without a formula or a mark`);
     meta[m[1]] = m[2].trim(); meta.at[m[1]] = row.n;
   }
   if (k >= lines.length) say(1, "the settings at the top never close with ---");
@@ -388,7 +390,7 @@ export function readSkills(text, file, course) {
     const cut = section.body.findIndex((row) => /^---\s*v?\d/.test(row.s));
     const head = { ...section, body: cut < 0 ? section.body : section.body.slice(0, cut) };
     const { set } = settingsOf(head, say, ["practice", "diagnostic", "risk", "after"]);
-    for (const name of ["practice", "diagnostic", "risk"]) if (!(name in set)) say(section.n, `${section.id} needs ${name}:`);
+    for (const name of ["practice", "diagnostic", "risk"]) { if (!(name in set)) say(section.n, `${section.id} needs ${name}:`); else if (MARKED.test(set[name])) say(set.at[name], `${name}: is plain words, without a formula or a mark`); }
     const skill = { id: section.id, course, title: section.title, practice: set.practice || "", diagnostic: set.diagnostic || "", risk: set.risk || "", after: set.after ? set.after.split(",").map(strip) : null, at: set.at, n: section.n, file, variants: [] };
     if (cut >= 0) {
       let current = null;
