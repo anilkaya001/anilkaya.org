@@ -594,8 +594,6 @@
 @container nv (max-width: 399.98px) {
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.is-night) .hm-play.is-tile span span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@container nv (max-width: 337.98px) {
-  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.is-night) .hm-play.is-tile { padding: 0 8px; }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.is-night) .hm-play.is-tile > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h .is-night > i { display: none; }
+@container nv (max-width: 351.98px) {
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.is-night) .hm-verdict-by { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
