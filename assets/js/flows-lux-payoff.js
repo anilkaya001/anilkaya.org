@@ -230,7 +230,8 @@
         const q = at(want);
         if (!q) return;
         const a = X(q[0]), b = X(q[1]), y = Y(want) + dy;
-        if (a <= 1 && b >= W - 1) put(text, 2, y, "start", cls);
+        if (dy > 0) { const half = wide(text, 500, 13) / 2 + 2; put(text, hold((Math.max(0, a) + Math.min(W, b)) / 2, half, W - half), y, "middle", cls); }
+        else if (a <= 1 && b >= W - 1) put(text, 2, y, "start", cls);
         else if (a <= 1) put(text, 2, y, "start", cls);
         else if (b >= W - 1) put(text, W - 2, y, "end", cls);
         else put(text, (a + b) / 2, y, "middle", cls);
