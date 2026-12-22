@@ -298,6 +298,10 @@ function marketRules(T) {
     const some = look({ name: "relations", ticker: A }, DATA({ strips: LIVE })).view;
     check(some.chg === KIT.kept(cell("chg")) && some.moved.day === DAY && some.note === "Moves are of Dec 7.", "MOVES OF TWO SESSIONS ARE NEVER SET SIDE BY SIDE: with one partner not live, all are the close's");
     same([fig(v, "Group"), fig(v, "Mean correlation"), fig(v, "Moves the market explains"), look({ name: "relations", ticker: A }, DATA({ relations: () => ({ status: "absent", ticker: A }) })).view], ["7", 0.57, 0.34, undefined], "and the group's own figures");
+    const stand = look({ name: "relations", ticker: "XLK" }, DATA({ relations: (t) => (t === "XLK" ? { status: "absent", ticker: t } : W.relations(t)) })).view;
+    check(stand && stand.t !== "XLK" && stand.line.startsWith("XLK itself is not measured. " + stand.t + " tracks ") && stand.note.startsWith(stand.t + " is the largest "), "A NAME READ IN PLACE OF THE ONE ASKED IS SAID SO FIRST (" + (stand && stand.line) + ")");
+    const moved5 = [rank({ move: 5 }).view, rank({ move: 5, order: "low" }).view];
+    check(/ had the largest 5-session implied move on Dec 7, /.test(moved5[0].line) && / had the smallest 5-session implied move on Dec 7, /.test(moved5[1].line), "a move is large or small, not high or low (" + moved5[1].line + ")");
     const beta = look({ name: "relations", ticker: A, beta: true });
     check(beta.view.line.startsWith(A + "'s beta is " + rel.beta.toFixed(2) + " over ") && (placeOf(beta, A + ".beta") || {}).said === rel.beta.toFixed(2), "ASKED FOR ITS BETA THE SENTENCE IS ITS BETA, with its window (" + beta.view.line + ")");
   });
@@ -542,12 +546,13 @@ const PLANTS = [
   [marketRules, f("market"), "an absent market value ranked as the smallest", [["&& (column !== \"mcap\" || v > 0)", ""]]],
   [marketRules, f("market"), "the day of a ranking never said", [["[lead + on + tail, lead + tail + \" That was\" + on + \".\"].find(", "[lead + tail, lead + tail].find("]]],
   [marketRules, f("market"), "the day of a long ranking left out to save words", [["lead + tail + \" That was\" + on + \".\"]", "lead + tail]"]]],
+  [marketRules, f("market"), "another name's partners with no word of it", [["(asked ? asked.t + \" itself is not measured. \" : \"\") + (beta", "(beta"]]],
   [marketRules, f("market"), "selling called the lowest buying", [["m.turned && order === \"low\" && first.v < 0 ? m.turned : null", "null"]]],
   [marketRules, f("market"), "the names with a live price told as the market", [["\" names priced \" + (st.running ? \"live\" : on.trim())", "\" names \" + (st.running ? \"now\" : on.trim())"]]],
   [marketRules, f("market"), "a quiet part of the market told as the whole", [["whole = live && st.running ? \"Of \" + count(all.length, \"name\") + \" priced live, \"", "whole = live && st.running ? \"So far \""]]],
   [nameRules, f("beside"), "short interest asked about and volatility answered", [["rows.some((r) => r.key === by) && by !== \"iv30\" ?", "false ?"]]],
   [nameRules, f("beside"), "a pair's correlation with the market left in", [["got = x && y ? rankCorr(x.e, y.e) : null", "got = x && y ? rankCorr(raw[0], raw[1]) : null"]]],
-  [nameRules, f("beside"), "a pair that is not listed called unmeasured", [["(by === \"partners\" ? pairOf(cards, a, b, session) : null, p", "(null, p"]]],
+  [nameRules, f("beside"), "a pair that is not listed called unmeasured", [["own = by === \"partners\" ? pairOf(cards, a, b, session) : null, p", "own = null, p"]]],
   [nameRules, f("beside"), "the calmer name first", [[".sort((a, b) => b[1] - a[1]) : null, old = past(session, now)", ".sort((a, b) => a[1] - b[1]) : null, old = past(session, now)"]]],
   [nameRules, f("beside"), "the share of the year for the level", [["names.map((t, i) => [t, iv.v[i]])", "names.map((t, i) => [t, ivp.v[i] / 100])"]]],
   [nameRules, f("names"), "the days asked about ignored", [["span = beside ? null : spanOf(card, q, when, today), asks", "span = null, asks"]]],
@@ -560,7 +565,7 @@ const PLANTS = [
   [marketRules, f("market"), "a percentile on its own scale", [["full: m.unit === \"of100\" ? [0, 100] : null", "full: null"]]],
   [marketRules, f("market"), "the cheapest by the year alone", [["rows = rated.filter((x) => x.w === word)", "rows = rated.filter((x) => (low ? x.p <= 25 : x.p >= 75))"]]],
   [marketRules, f("market"), "a name asked about on a board and the leader answered", [["line: mine ? (old ? \"On \" + old + \" \" + ticker", "line: false ? (old ? \"On \" + old + \" \" + ticker"]]],
-  [marketRules, f("market"), "a beta asked for and a partner answered", [["line: beta && fin(rel.beta) !== null ?", "line: false ?"]]],
+  [marketRules, f("market"), "a beta asked for and a partner answered", [["+ (beta && fin(rel.beta) !== null ?", "+ (false ?"]]],
   [marketRules, f("market"), "every row called new", [["r.nw === true ? \"new\" : fin(r.dr)]), full", "\"new\"]), full"]]],
   [marketRules, f("market"), "the calls' share by count", [["if (r.cp === \"C\") sum.calls += r.prem;", "if (r.cp === \"C\") sum.calls += 1;"]]],
   [marketRules, f("market"), "puts bought counted as bullish", [["sum.bull += r.prem * (r.cp === \"C\" ? ask : bid);", "sum.bull += r.prem * ask;"]]],
