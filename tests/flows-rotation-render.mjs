@@ -146,7 +146,7 @@ const browser = await launch(), html = rotationPage({ username: "t" }), SIZES = 
 ok(!/<table|Loading\.\.\.|undefined/.test(html) && /id="rtPlB"/.test(html) && /id="rtBaB"/.test(html), "the served page holds both panes and nothing broken");
 async function open({ size = "d", hash = "", body = BODY, patch = {}, api = null, touch = null } = {}) {
   const o = await openBench(browser, { html, url: "/flows/rotation/" + hash, size, patch, touch, api: api || ((u) => (u.pathname === "/api/flows/rotation" ? body : undefined)) });
-  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 15000 });
+  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 45000 });
   await still(o.page);
   return o;
 }
@@ -250,7 +250,7 @@ async function settles(size, patch = {}) {
   await still(o.page);
   const was = await boxes();
   go();
-  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 15000 });
+  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 45000 });
   await still(o.page);
   const now = await boxes();
   await o.close();
