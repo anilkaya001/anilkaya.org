@@ -1218,7 +1218,7 @@
   }
 
   function surfaceInput() {
-    return { card: STATE.card, cardX: STATE.cardX, ticker: STATE.card.ticker, wide: SURF.pair && !!UI.luxName, expiry: GLANCE.mount && GLANCE.mount.expiry ? GLANCE.mount.expiry() : GLANCE.expiry };
+    return { card: STATE.card, cardX: STATE.cardX, ticker: STATE.card.ticker, wide: SURF.pair && !!UI.luxName, head: SURF.pair ? null : $("ftGTabs").parentElement, expiry: GLANCE.mount && GLANCE.mount.expiry ? GLANCE.mount.expiry() : GLANCE.expiry };
   }
 
   function dropSurface() {

@@ -451,6 +451,20 @@
 .flows-body[data-lux="1"] .orc-sheet :is(.orc-line, .orc-quiet, .orc-empty, .orc-gain, .orc-expl) { color: var(--label-1); font: var(--lx-f-body); }
 .flows-body[data-lux="1"] .orc-sheet :is(.orc-prov, .orc-wh, .orc-row dt, .orc-row dd, .orc-as, .orc-note, .orc-facts li, .orc-toph) { font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .orc-sheet :is(.orc-fine, .orc-time, .orc-note-by, .orc-fig dt, .orc-fig small) { font: var(--lx-f-micro); }
+.flows-body[data-lux="1"] .orc-sheet .orc-sec-t { display: flex; align-items: baseline; gap: 8px; }
+.flows-body[data-lux="1"] .orc-when { margin-left: auto; color: var(--label-3); font: var(--lx-f-label); font-variant-numeric: tabular-nums; }
+.flows-body[data-lux="1"] .orc-sub { display: flex; align-items: center; gap: 7px; }
+.flows-body[data-lux="1"] .orc-sub[data-on="1"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--up); }
+.flows-body[data-lux="1"] .orc-say { margin: 0; color: var(--label-2); font: var(--lx-f-body); line-height: 1.55; text-wrap: pretty; }
+.flows-body[data-lux="1"] .orc-say b { color: var(--label-1); font-weight: 400; }
+.flows-body[data-lux="1"] .orc-usual { display: grid; gap: 0; margin: 2px 0 0; }
+.flows-body[data-lux="1"] .orc-usual > div { display: flex; align-items: center; justify-content: space-between; min-height: 26px; border-top: 1px solid var(--sep); }
+.flows-body[data-lux="1"] .orc-usual dt { color: var(--label-2); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .orc-usual dd { margin: 0; color: var(--label-1); font: var(--lx-f-row); font-variant-numeric: tabular-nums; }
+.flows-body[data-lux="1"] .orc-ask { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; margin: 2px 0 4px; padding: 0 12px; border: 0; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); background: var(--fill-4); box-shadow: inset 0 0 0 1px var(--sep); color: var(--label-2); font: var(--lx-f-body); text-align: left; cursor: text; }
+.flows-body[data-lux="1"] .orc-ask:hover { background: var(--fill-3); color: var(--label-1); }
+.flows-body[data-lux="1"] .orc-ask .ui-g { font-size: var(--lx-g-s); }
+@media (pointer: coarse) { .flows-body[data-lux="1"] .orc-ask { min-height: 44px; } }
 .flows-body[data-lux="1"] .orc-card { gap: 8px; padding: 12px; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); box-shadow: none; }
 .flows-body[data-lux="1"] .orc-hl { font: var(--lx-f-title); letter-spacing: 0; }
 .flows-body[data-lux="1"] .orc-fig dd { font: var(--lx-f-s); letter-spacing: -0.01em; }
