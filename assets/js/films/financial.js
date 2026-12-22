@@ -101,6 +101,7 @@
     for (const r of w.r) w.far = Math.max(w.far, Math.abs(r - w.p.m) / w.p.sd);
     w.tall = 0;
     for (let t = w.from; t < w.from + VIEW; t++) w.tall = Math.max(w.tall, Math.abs(w.r[t]), WIDE * w.sigma[t]);
+    w.calm = Math.min(...w.sigma.slice(w.from, w.from + VIEW));
     w.full = company(w, 1);
     w.calmly = crossed(w.r, w.sigma, zOf(0.01));
     return w;
@@ -198,13 +199,30 @@
     },
   };
 
-  function bandBox(s, b) {
-    const top = s.tall * 1.12, mid = b.y + b.h / 2, u = b.h / 2 / top;
-    return { top, mid, u, X: (t) => b.x + (t - s.from + 0.5) / VIEW * b.w, Y: (v) => mid - v * u };
+  const SIDE = { turn: 0.5, tilt: 1.15, units: 1, up: 0.5, low: 0.12, days: (q) => 1.05 - 0.35 * q };
+  const FRONT = { turn: 1.08, tilt: 0.9, units: 0.55, up: 0.32, low: 0.08, days: (q) => 1.02 * q };
+  function relief(b, top, lift) {
+    const o = b.h > b.w ? FRONT : SIDE, turn = o.turn * lift, tilt = o.tilt * lift, half = b.h / 2, away = Math.sin(Math.PI * lift), far = 1 - 0.18 * away;
+    const long = far * mix(1, o.days(b.h / b.w), lift * lift), unit = far * mix(1, o.units, lift * (2 - lift)) * half / top, up = far * o.up * b.h * Math.sin(tilt);
+    const cx = b.x + b.w / 2, cy = b.y + half + (o.low * lift - 0.09 * away) * b.h, c = Math.cos(turn), n = Math.sin(turn), flat = Math.cos(tilt);
+    const at = (x, v, h = 0) => {
+      const g = long * (x - cx), q = unit * v;
+      return [cx + g * c - q * n, cy - (g * n + q * c) * flat - h * up];
+    };
+    const back = (x, y, from) => {
+      const [u0, y0] = at(from, 0), [u1, y1] = at(from, top), du = u1 - u0, dy = y1 - y0;
+      return ((x - u0) * du + (y - y0) * dy) / (du * du + dy * dy) * top;
+    };
+    return { at, back };
   }
+  function bandBox(s, b) {
+    const top = s.tall * 1.12, X = (t) => b.x + (t - s.from + 0.5) / VIEW * b.w;
+    return { ...relief(b, top, s.lift), top, X };
+  }
+  const bell = (z) => (1 + z * z / (NU - 2)) ** (-(NU + 1) / 2), REACH = 3.2, WEEK = 5;
   const breath = {
-    id: "band", kind: "The band that breathes", enter: 1500, hold: 9800, after: 2500,
-    drive: { open: [[700, 0], [3200, 1, "line"]] },
+    id: "band", kind: "The band that breathes", enter: 1500, hold: 13000, after: 2500,
+    drive: { open: [[700, 0], [3200, 1, "line"]], lift: [[5200, 0], [7800, 1]] },
     at(s) {
       if (s.value === undefined) s.value = s.end;
       s.sig = band(s, s.worst, s.value);
@@ -212,38 +230,46 @@
     },
     figure: (s) => per(s.next),
     say: (s) => "After a day of " + (s.value > 0 ? "+" : "") + per(simple(s.value)) + ", the band reaches down to " + per(s.next) + ".",
-    note: "Two deviations. Each day\u2019s band knows only the days before it.",
+    note: (s) => (s.lift > 0.5 ? "One curve a day, all of one area: calm days tall, wild days flat. Each" : "Two deviations. Each day\u2019s band") + " knows only the days before it.",
     draw(p, s, b) {
-      const { mid, u, X, Y } = bandBox(s, b), last = s.from + VIEW, w = (b.phone ? 0.55 : clamp(b.w / VIEW * 0.16, 0.8, 1.5)) * p.z;
-      const line = { tone: "ice", k: 0.78, w: b.phone ? 0.95 : 1.25, upto: s.open };
-      p.as("axis", { from: "rail" }).hairline(b.x, mid, b.x + b.w, mid);
+      const { at, X } = bandBox(s, b), last = s.from + VIEW, w = (b.phone ? 0.55 : clamp(b.w / VIEW * 0.16, 0.8, 1.5)) * p.z;
+      const line = { tone: "ice", k: mix(0.78, 0.34, s.lift), w: (b.phone ? 0.95 : 1.25) * mix(1, 0.7, s.lift), upto: s.open }, low = mix(1, 0.7, s.lift);
+      const on = (t, z, sig) => at(X(t), z * sig[t], bell(z) * s.calm / sig[t]), edge = (q, sig) => each(VIEW, (i) => on(s.from + i, q * WIDE, sig));
+      p.as("axis", { from: "rail" }).hairline(...at(b.x, 0), ...at(b.x + b.w, 0));
       p.as("days");
       for (let t = 0; t < DAYS; t++) {
-        const on = t >= s.from && t < last, r = t === s.worst ? s.value : s.r[t], big = Math.min(1, Math.abs(r) / s.tall);
-        const x = on ? X(t) : t < s.from ? b.x - 12 : b.x + b.w + 12;
-        p.mark(x, mid, x, Y(r), w, on ? 0.5 + 0.8 * big : 0, on ? 0.05 + 0.45 * big * big : 0, 0.5 * big, 0, 0);
+        const seen = t >= s.from && t < last, r = t === s.worst ? s.value : s.r[t], big = Math.min(1, Math.abs(r) / s.tall);
+        const x = seen ? X(t) : t < s.from ? b.x - 12 : b.x + b.w + 12;
+        p.mark(...at(x, 0), ...at(x, r), w, seen ? (0.5 + 0.8 * big) * low : 0, seen ? 0.05 + 0.45 * big * big : 0, 0.5 * big, 0, 0);
       }
-      const edge = (q, sig) => each(VIEW, (i) => [X(s.from + i), Y(q * WIDE * sig[s.from + i])]);
       p.as("ghost", { from: null });
       for (const q of [-1, 1]) p.path(edge(q, s.sigma), { tone: "ice", core: s.held ? 0.3 : 0, glow: 0, heat: 0, w: 0.6 });
       p.as("up", { from: null }).path(edge(1, s.sig), line);
       p.as("low", { from: null }).path(edge(-1, s.sig), line);
       p.as("veil", { from: null });
-      const gap = (b.phone ? 3 : 4.6) * p.z, n = Math.floor(b.w / gap);
-      for (let i = 0; i <= n; i++) {
-        const x = b.x + i * gap, day = s.from + Math.floor(i / n * (VIEW - 1)), h = WIDE * s.sig[Math.min(last - 1, day)] * u, on = i <= n * s.open;
-        p.mark(x, mid - h, x, mid + h, 0.6 * p.z, on ? 0.085 : 0, on ? 0.012 : 0, 0, 1, 0);
+      const step = b.small ? 2.5 : 1, rows = b.small ? 18 : 22;
+      for (let i = 0; i < VIEW / step; i++) {
+        const t = s.from + Math.floor(i * step), k = i * step <= VIEW * s.open ? 1 : 0, week = i * step % WEEK ? 0.25 : 1.5;
+        for (let j = 0, [u0, y0] = on(t, -REACH, s.sig); j < rows; j++) {
+          const z = REACH * (2 * (j + 1) / rows - 1), m = z - REACH / rows, [u1, y1] = on(t, z, s.sig);
+          const core = k * mix(Math.abs(m) < WIDE ? 0.085 : 0, week * 0.95 * bell(m) * (0.25 + 0.75 * Math.min(1, s.calm / s.sig[t])), s.lift);
+          p.mark(u0, y0, u1, y1, 0.6 * p.z, core, 0.14 * core, 0, 1, 0);
+          u0 = u1; y0 = y1;
+        }
       }
-      const x1 = X(s.worst + 1), y1 = Y(-WIDE * s.sig[s.worst + 1]), arm = (b.phone ? 12 : 22) * p.z;
+      p.as("crest", { from: null }).path(each(VIEW, (i) => on(s.from + i, 0, s.sig)), { tone: "ice", k: 0.85 * s.lift, w: b.phone ? 1 : 1.4 });
+      const [x1, y1] = on(s.worst + 1, -WIDE, s.sig), arm = (b.phone ? 12 : 22) * p.z;
       p.as("next", { from: null }).beam(x1, y1, x1 + arm, y1, { tone: "ice", k: 0.85 * s.open, w: 1.1 });
-      p.me(X(s.worst), Y(s.value));
-      p.label("next", x1 + arm + 5, y1, per(s.next) + " the day after", { mid: true, tone: "ice", k: s.open });
-      ends(p, b, "day " + fixed(s.from + 1), "day " + fixed(last));
+      p.me(...at(X(s.worst), s.value));
+      const word = per(s.next) + " the day after", aside = b.phone ? s.lift : 0, end = on(last - 1, -REACH, s.sig)[1];
+      p.label("next", x1 + arm + 5, y1, word, { mid: true, tone: "ice", k: s.open * clamp(1 - 4 * aside, 0, 1) });
+      p.label("after", b.x + b.w, y1 + 30, word, { tone: "ice", align: "r", k: clamp(4 * aside - 3, 0, 1) });
+      p.label("left", b.x, b.foot, "day " + fixed(s.from + 1)).label("right", b.x + b.w, mix(b.foot, end + (b.phone ? 36 : 10), s.lift), "day " + fixed(last), { align: "r" });
     },
     touch: {
-      key: "value", min: -0.12, max: 0.12, step: 0.005, back: true, after: 3300, label: "The worst day\u2019s return", hint: "Take the worst day and pull it",
-      at(s, b) { const { X, Y } = bandBox(s, b); return [X(s.worst), Y(s.value)]; },
-      of(x, y, s, b) { const { mid, u, top } = bandBox(s, b); return clamp((mid - y) / u, -0.98 * top, 0.98 * top); },
+      key: "value", min: -0.12, max: 0.12, step: 0.005, back: true, after: 7900, label: "The worst day\u2019s return", hint: "Take the worst day and pull it",
+      at(s, b) { const { at, X } = bandBox(s, b); return at(X(s.worst), s.value); },
+      of(x, y, s, b) { const { back, top, X } = bandBox(s, b); return clamp(back(x, y, X(s.worst)), -0.98 * top, 0.98 * top); },
       text: (s) => per(simple(s.value)) + ", the day after " + breath.figure(s),
     },
   };
