@@ -278,8 +278,8 @@
     st.dollars = c ? P.ticksOf(st.want.lo, st.want.hi, clamp(Math.floor(room / 44), 2, 5)).filter((v) => v !== 0) : ideal ? P.ticksOf(0, st.want.hi + 1, 3).map((v) => v - 1) : [];
     st.odds = null;
     if (c) {
-      const w = c.chance.view, win = K.odds(w), k = parseInt(win, 10), side = P.sides(P.split(K.payPoints(c, S[0], S[n])), S[0], S[n]), whose = st.preset === "site" ? "the site's law" : "your view";
-      st.odds = [{ side, tone: "up", text: win, said: "in profit, " + whose + "; options say " + K.odds(c.chance.market) }, { side: side === "left" ? "right" : "left", tone: "down", text: win[0] === ">" || k === 0 || k === 100 ? K.odds(1 - w) : 100 - k + "%", said: "at a loss" }];
+      const w = c.chance.view, win = K.odds(w), k = parseInt(win, 10), side = P.sides(P.split(K.payPoints(c, S[0], S[n])), S[0], S[n]), whose = st.preset === "site" ? "the site's law" : "your view", past = c.breakevens.some((b) => Math.log(b / law.F) < law.lo || Math.log(b / law.F) > law.hi);
+      st.odds = [{ side, tone: "up", text: win, said: "in profit, " + whose + "; options say " + (past ? "about " : "") + K.odds(c.chance.market) }, { side: side === "left" ? "right" : "left", tone: "down", text: win[0] === ">" || k === 0 || k === 100 ? K.odds(1 - w) : 100 - k + "%", said: "at a loss" }];
     }
     peaks();
   }
@@ -373,12 +373,11 @@
       evens: c ? c.breakevens.map((b) => ({ at: b, up: K.payAt(c, b * 1.0002) > K.payAt(c, b * 0.9998) })) : [], tags: c ? tagsOf(c) : [], dollars: st.dollars, odds: st.odds, hover: st.drag ? null : st.hover, keep, labels,
       quoted: [law.F * Math.exp(law.lo), law.F * Math.exp(law.hi)],
     });
-    const say = $("vwSay").children;
+    const box = $("vwSay"), say = box.children, priced = K.reachSaid(st.market, law), drawn = K.reachSaid(prices), fit = [L.W, priced.length, drawn.length, kind()].join();
     words(prices);
-    const key = L.W + st.t + K.reachSaid(prices).length + kind();
-    if ($("vwSay").dataset.fit !== key) { $("vwSay").dataset.fit = key; put(say[2], "eight in ten outcomes"); if ($("vwSay").scrollWidth > $("vwSay").clientWidth) put(say[2], "8 in 10"); }
-    put(say[0].lastElementChild, K.reachSaid(st.market, law)); put(say[1].lastElementChild, K.reachSaid(prices)); put(say[1].querySelector("em"), kind() === "site" ? "site's law" : "you");
+    put(say[0].lastElementChild, priced); put(say[1].lastElementChild, drawn); put(say[1].querySelector("em"), kind() === "site" ? "site's law" : "you");
     show(say[1], kind() !== "market");
+    if (box.dataset.fit !== fit) { box.dataset.fit = fit; for (const note of ["eight in ten outcomes", "8 in 10", ""]) { put(say[2], note); if (box.scrollWidth <= box.clientWidth) break; } }
     paintRead();
   }
 
@@ -387,7 +386,7 @@
     show(el, on); show($("vwSay"), !on);
     if (!on) return;
     const p = st.hover, x = Math.log(p / st.law.F), c = card(), v = c ? K.payAt(c, p) : null;
-    el.replaceChildren(h("b", null, F.px(p)), h("span", null, "below it: options " + K.odds(st.law.cdf(x)) + (kind() === "market" ? "" : ", " + (kind() === "site" ? "site's law " : "you ") + K.odds(V.viewCdf(st.law, st.view, x)))), v === null ? "" : h("span", null, "pays ", h("b", { "data-tone": UI.lux.toneOf(v) }, P.whole(v))));
+    el.replaceChildren(h("b", null, F.px(p)), h("span", null, "below it: options " + K.belowSaid(st.law, x) + (kind() === "market" ? "" : ", " + (kind() === "site" ? "site's law " : "you ") + K.odds(V.viewCdf(st.law, st.view, x)))), v === null ? "" : h("span", null, "pays ", h("b", { "data-tone": UI.lux.toneOf(v) }, P.whole(v))));
   }
 
   const WHY = Object.freeze({
@@ -407,17 +406,17 @@
     }[st.why] || { why: "The quotes could not be read.", retry: again };
   }
   function implied() {
-    const law = st.law, S = st.card.engine.spot, below = (p) => law.cdf(Math.log(p / law.F)), out = [["Two in three outcomes, within", "\u00b1" + F.pct(law.half, 1)]];
-    for (const f of flagsOf()) if (f.id === "call_wall") out.push(["Above the call wall, " + F.strike(f.at), K.odds(1 - below(f.at))]); else if (f.id === "put_wall") out.push(["Below the put wall, " + F.strike(f.at), K.odds(below(f.at))]);
-    out.push(["Up 10%, above " + F.px(S * 1.1), K.odds(1 - below(S * 1.1))], ["Down 10%, below " + F.px(S * 0.9), K.odds(below(S * 0.9))]);
+    const law = st.law, S = st.card.engine.spot, at = (p) => Math.log(p / law.F), below = (p) => K.belowSaid(law, at(p)), above = (p) => K.aboveSaid(law, at(p)), out = [["Two in three outcomes, within", K.middleSaid(law)]];
+    for (const f of flagsOf()) if (f.id === "call_wall") out.push(["Above the call wall, " + F.strike(f.at), above(f.at)]); else if (f.id === "put_wall") out.push(["Below the put wall, " + F.strike(f.at), below(f.at)]);
+    out.push(["Up 10%, above " + F.px(S * 1.1), above(S * 1.1)], ["Down 10%, below " + F.px(S * 0.9), below(S * 0.9)]);
     return out;
   }
   function outcomes(count) {
     const law = st.law, c = card(), [a, b] = st.goal, ps = P.ticksOf(a, b, count), rows = ps.map((p) => {
       const x = Math.log(p / law.F), v = c ? K.payAt(c, p) : null;
-      return [F.strike(p), K.odds(law.cdf(x)), K.odds(V.viewCdf(law, st.view, x)), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", v === null ? DASH : [P.whole(v), UI.lux.toneOf(v)]];
+      return [F.strike(p), K.belowSaid(law, x), K.odds(V.viewCdf(law, st.view, x)), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", v === null ? DASH : [P.whole(v), UI.lux.toneOf(v)]];
     });
-    if (kind() === "market") return [["Price", "Below", "Above"], rows.map((r, i) => [r[0], r[1], K.odds(1 - law.cdf(Math.log(ps[i] / law.F)))])];
+    if (kind() === "market") return [["Price", "Below", "Above"], rows.map((r, i) => [r[0], r[1], K.aboveSaid(law, Math.log(ps[i] / law.F))])];
     const heads = ["Price", "Options", kind() === "site" ? "Site's law" : "You", "Ideal"];
     return c ? [[...heads, "Structure"], rows] : [heads, rows.map((r) => r.slice(0, 4))];
   }

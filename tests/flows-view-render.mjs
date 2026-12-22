@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { ROOT, NAME, OTHER, DAYS, GONE, LIVE, SPOT, WALLS, card, quotes, quoteRows, strips, truth, worth, crossed, payOf, world, settled, after, state } from "./lib/view-world.mjs";
-import { texts, numbers, picture, clear, fits, drag, sentence, px, odds, money, MINUS, DASH } from "./lib/view-checks.mjs";
+import { ROOT, NAME, OTHER, DAYS, GONE, LIVE, SPOT, WALLS, card, quotes, quoteRows, strips, truth, worth, crossed, payOf, world, settled, after, state, thin, thinLaw } from "./lib/view-world.mjs";
+import { texts, numbers, picture, clear, fits, drag, sentence, px, odds, bounded, money, MINUS, DASH } from "./lib/view-checks.mjs";
 import { VIEW, presetView, viewCdf, ratioAt, pricesOf } from "../shared/flows-quant-view.js";
 import { focusAudit } from "./lib/design2-audit.mjs";
 
@@ -37,6 +37,22 @@ async function plants(rows) {
   clean(missed, "EVERY PLANTED WRONG BUILD fails its check");
 }
 
+function impliedBy(law) {
+  const at = (S) => Math.log(S / law.F), low = law.cdf(law.lo) > 0.16, high = 1 - law.cdf(law.hi) > 0.16, half = ((high ? law.hi : law.at(0.84)) - (low ? law.lo : law.at(0.16))) / 2;
+  return {
+    "Two in three outcomes, within": ["\u00b1" + (half * 100).toFixed(1) + "%" + (low || high ? " or more" : ""), ""], [`Above the call wall, ${WALLS.call}`]: [bounded(law, at(WALLS.call), true), ""], [`Below the put wall, ${WALLS.put}`]: [bounded(law, at(WALLS.put)), ""],
+    ["Up 10%, above " + px(SPOT * 1.1)]: [bounded(law, at(SPOT * 1.1), true), ""], ["Down 10%, below " + px(SPOT * 0.9)]: [bounded(law, at(SPOT * 0.9)), ""],
+  };
+}
+async function few(page) {
+  const d = await texts(page), law = thinLaw(), want = impliedBy(law), out = [], ends = [law.lo, law.hi].map((x) => px(law.F * Math.exp(x)));
+  if (JSON.stringify(d.figs) !== JSON.stringify(want)) out.push(`the card says ${JSON.stringify(d.figs)}, not ${JSON.stringify(want)}`);
+  if (!d.say[0].includes(`under ${ends[0]} to over ${ends[1]}`)) out.push(`the legend says "${d.say[0]}"`);
+  for (const [p, a] of (d.rows || []).slice(1)) if (a !== bounded(law, Math.log(Number(p) / law.F))) out.push(`at ${p} the table says ${a}, not ${bounded(law, Math.log(Number(p) / law.F))}`);
+  if (d.rows && !["<", ">"].every((c) => d.rows.slice(1).some((r) => r[1][0] === c))) out.push("no row of the table lies past the quotes on one of the sides");
+  return out;
+}
+
 if (runs("open")) {
   const live = { lk: () => strips() };
   const m = await W.open({ search: "" });
@@ -51,7 +67,7 @@ if (runs("open")) {
   clean(await clear(m.page, "site"), "LABELS: none lies on another, on a grip or under the payoff, and none leaves the picture");
   eq([d.px, d.rowsN, d.rows[0]], ["100.40Dec 18, 23:38 TRT", "chance below, and what it pays", ["Price", "Options", "Site's law", "Ideal", "Structure"]], "the price has its day and time in TRT, and the table says what it holds");
   const c0 = want.cards[0], cost = crossed(c0.legs) * 100;
-  clean(d.rows.slice(1).filter(([p, a, b, r, z]) => { const S = Number(p), x = Math.log(S / want.law.F); return a !== odds(want.law.cdf(x)) || b !== odds(viewCdf(want.law, want.view, x)) || !near(Number(r.replace("\u00d7", "")), ratioAt(want.law, want.view, x), 0.0051) || z !== money(payOf(c0.legs, S) * 100 - cost); }), "TABLE: every row from the laws and the legs");
+  clean(d.rows.slice(1).filter(([p, a, b, r, z]) => { const S = Number(p), x = Math.log(S / want.law.F); return a !== bounded(want.law, x) || b !== odds(viewCdf(want.law, want.view, x)) || !near(Number(r.replace("\u00d7", "")), ratioAt(want.law, want.view, x), 0.0051) || z !== money(payOf(c0.legs, S) * 100 - cost); }), "TABLE: every row from the laws and the legs");
   eq([d.url, (await state(m.page)).user], [`?t=${NAME}&e=${DAYS.month}`, false], "ADDRESS: name and expiry, and no prices until the reader acts");
   ok((await m.ctx.cookies()).some((c) => c.name === "fx_name" && c.value === NAME && c.path === "/flows"), "the name is kept in a first-party cookie for the next visit");
   for (const id of ["market", "higher", "lower", "quiet", "wild"]) {
@@ -60,8 +76,8 @@ if (runs("open")) {
     clean([...await numbers(m.page, t, kind, id), ...await picture(m.page, t, kind, id), ...await clear(m.page, id)], `PRESET ${id}: its words, figures and picture`);
     eq((await texts(m.page)).pressed, [id], `PRESET ${id}: is the one pressed`);
     if (id !== "market") continue;
-    const e = await texts(m.page), law = t.law, below = (S) => law.cdf(Math.log(S / law.F)), two = (law.at(0.84) - law.at(0.16)) / 2;
-    eq([e.why, e.guide.length, e.figs], ["Your view is the market's.", 3, { "Two in three outcomes, within": ["\u00b1" + (two * 100).toFixed(1) + "%", ""], [`Above the call wall, ${WALLS.call}`]: [odds(1 - below(WALLS.call)), ""], [`Below the put wall, ${WALLS.put}`]: [odds(below(WALLS.put)), ""], ["Up 10%, above " + px(SPOT * 1.1)]: [odds(1 - below(SPOT * 1.1)), ""], ["Down 10%, below " + px(SPOT * 0.9)]: [odds(below(SPOT * 0.9)), ""] }], "with the market's own view it says how to draw and what options imply, at the same walls");
+    const e = await texts(m.page);
+    eq([e.why, e.guide.length, e.figs], ["Your view is the market's.", 3, impliedBy(t.law)], "with the market's own view it says how to draw and what options imply, at the same walls");
   }
   await press(m.page, "site");
   await after(m.page, () => m.page.click("#vwOthers button"));
@@ -106,6 +122,10 @@ if (runs("open")) {
   eq(await ring(calm.page), null, "nor at all for a reader who asked for less motion");
   await calm.ctx.close();
 
+  const lone = await W.open({ api: thin() });
+  clean(await few(lone.page), "FEW STRIKES: past the last one that is quoted the page says what the quotes bound and nothing finer, in the card, the legend and the table");
+  await lone.ctx.close();
+
   const rich = await W.open({ api: { quotes: (u) => quotes(u.searchParams.get("exp"), { off: 0.04 }) } });
   await press(rich.page, "higher");
   clean(await numbers(rich.page, truth(DAYS.month, "higher", { rows: quoteRows(DAYS.month, { off: 0.04 }) }), "mine", "dear quotes"), "DEAR QUOTES: the same holds where the quotes stand above the curve");
@@ -131,6 +151,8 @@ if (runs("open")) {
     ["the two curves are swapped", swap(VIEWJS, [["stage.market[i] = L.base - a / S[i] * k;", "stage.market[i] = L.base - b / S[i] * k;"], ["stage.yours[i] = L.base - b / S[i] * k;", "stage.yours[i] = L.base - a / S[i] * k;"]]), site],
     ["the lights that gain are red", swap(STAGE, [['v > 0 ? "up" : "down", k = v === null', 'v > 0 ? "down" : "up", k = v === null']]), site],
     ["the lights are the options' and not the view's", swap(STAGE, [["top = Math.ceil(c.has - 0.04);", "top = Math.ceil(c.had - 0.04);"], ["g.globalAlpha = k * clamp(c.has - r, 0, 1);", "g.globalAlpha = k * clamp(c.had - r, 0, 1) * 0;"]]), site],
+    ["a chance past the quotes is printed as if it were priced", swap(KIT, [["x < law.lo ? most(law.left) : x > law.hi ? least(1 - law.right) : odds(law.cdf(x))", "odds(law.cdf(x))"]]), (m) => few(m.page), { api: thin() }],
+    ["two in three are placed past the quotes", swap(KIT, [["const low = law.left > 0.16, high = law.right > 0.16;", "const low = false, high = false;"]]), (m) => few(m.page), { api: thin() }],
     ["a figure stands on another", swap(STAGE, [["const row = lanes.findIndex((r) => r.every(([a, b]) => left + w + 6 < a || left - 6 > b));", "const row = 0;"]]), (m) => clear(m.page, "plant"), { api: live, width: 390, height: 844, touch: true }],
     ["the time of the quotes is not theirs", swap(VIEWJS, [["F.time(body.generatedAt)", "F.time(Date.now())"]]), site],
     ["the chips count their days from today", swap(VIEWJS, [["(Number.isInteger(x.row.dte) ? x.row.dte : x.days)", "x.days"]]), async (m) => ((await texts(m.page)).chips[1][2] === "Jan 1528d" ? [] : ["the chip counts from today"])],
@@ -253,7 +275,7 @@ if (runs("hand")) {
   const box = await v.page.locator("#vwPlot").boundingBox();
   await v.page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.8);
   const h = await v.page.evaluate(() => [document.getElementById("vwRead").textContent, window.FlowsUI.view.state().hover]), sv = await state(v.page), lawM = truth(DAYS.month).law, x = Math.log(h[1] / lawM.F), c = sv.cards[0];
-  eq(h[0], px(h[1]) + "below it: options " + odds(lawM.cdf(x)) + ", you " + odds(viewCdf(lawM, sv.view, x)) + "pays " + money(payOf(c.legs, h[1]) * 100 - c.cost), "HOVER: the price, both chances below it and what the structure pays, in the ranges' place");
+  eq(h[0], px(h[1]) + "below it: options " + bounded(lawM, x) + ", you " + odds(viewCdf(lawM, sv.view, x)) + "pays " + money(payOf(c.legs, h[1]) * 100 - c.cost), "HOVER: the price, both chances below it and what the structure pays, in the ranges' place");
   await v.page.click("#vwInfo");
   ok(await v.page.evaluate(() => { const d = document.getElementById("vwAbout"); return d.open && d.querySelectorAll("li").length > 10 && !/\{n\}/.test(d.textContent) && d.contains(document.activeElement); }), "HOW TO READ: opens with its focus inside");
   await v.page.keyboard.press("Escape");
@@ -411,12 +433,15 @@ if (runs("fit")) {
     if (v.getClientRects().length && v.offsetHeight > 26) out.push(`"${v.textContent}" breaks in its middle`);
     return out;
   });
+  const legend = (page) => page.evaluate(() => { const e = document.getElementById("vwSay"), r = e.getBoundingClientRect(), out = []; for (const x of e.children) { const q = x.getBoundingClientRect(); if (x.textContent && x.getClientRects().length && q.right > r.right + 0.5) out.push(`"${x.textContent.trim()}" is cut ${Math.round(q.right - r.right)} px short`); } return out; });
+  const lean = async (width, height, o = {}) => { const m = await W.open({ width, height, ...o, api: thin() }), out = [...await legend(m.page), ...await fits(m.page, "few strikes", { scrolls: Boolean(o.touch) }), ...await clear(m.page, "few strikes")]; await m.ctx.close(); return out; };
   for (const [w, h] of sizes([[2560, 1440], [1920, 1080], [1440, 900], [1024, 768]])) {
     const m = await W.open({ width: w, height: h, api: { lk: () => strips() } });
     clean([...await fits(m.page, `${w}x${h}`), ...await clear(m.page, `${w}x${h}`)], `${w}x${h}: one screen, nothing clipped, no small target, the card and its table show all of themselves`);
     const tall = [await height(m.page)];
     for (const id of ["quiet", "wild", "lower", "market"]) { await press(m.page, id); tall.push(await height(m.page)); clean([...await fits(m.page, `${w}x${h} ${id}`), ...await clear(m.page, `${w}x${h} ${id}`)], `${w}x${h}: and with the ${id} view`); }
     eq(tall.filter((x) => x !== tall[0]), [], `${w}x${h}: THE PICTURE KEEPS ONE HEIGHT whatever the view, so nothing moves under the hand`);
+    clean(await lean(w, h), `${w}x${h}: a name with few quoted strikes stands as whole, its longer legend in one piece`);
     if (w === 2560) ok(await m.page.locator("#vwTable").isVisible() && await m.page.locator("#vwRows tbody tr").count() >= 10, "2560x1440: the table stands beside every view");
     await m.ctx.close();
   }
@@ -429,6 +454,7 @@ if (runs("fit")) {
     ok(d.trade && d.trade[0] === c.name && d.trade[1].startsWith("costs " + money(crossed(c.legs) * 100, false) + ", fit ") && near(Number(/fit (\d+)%$/.exec(d.trade[1])[1]), fit * 100, 0.55), `PHONE ${w}x${h}: the first screen names the trade: ${d.trade}`);
     clean(await numbers(m.page, t, "site", `${w}x${h}`, { slim: true }), `PHONE ${w}x${h}: and every figure is the one a desk prints`);
     clean(await longest(m.page), `PHONE ${w}x${h}: the longest runner-up is read whole`);
+    clean(await lean(w, h, { touch: true, dpr: 2 }), `PHONE ${w}x${h}: a name with few quoted strikes stands as whole, its longer legend in one piece`);
     for (const id of ["quiet", "wild", "lower"]) { await press(m.page, id); clean([...await longest(m.page), ...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await clear(m.page, `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
     await press(m.page, "market");
     eq((await texts(m.page)).guide, ["Drag the curve to move it.", "Drag an end to widen or lean it.", "Pinch to widen both ends."], `PHONE ${w}x${h}: the guide names what a thumb can do, not a wheel`);
@@ -488,6 +514,7 @@ if (runs("fit")) {
   const small = { width: 1024, height: 768 }, phone = { width: 390, height: 844, touch: true, dpr: 2 }, stand = (o, id) => async (m) => { if (id) await press(m.page, id); return [...await fits(m.page, "plant", o), ...await clear(m.page, "plant")]; };
   await plants([
     ["the page scrolls on a desk", swap(CSS, [["height: 100vh; height: 100dvh; min-height: 680px; overflow: hidden;", "height: 108dvh; min-height: 680px; overflow: hidden;"]]), stand()],
+    ["the legend is measured before its words are in it", swap(VIEWJS, [["    if (box.dataset.fit !== fit) {", "    if (false) {"]]), (m) => legend(m.page), { api: thin() }],
     ["the table's last column runs off", swap(VIEWJS, [["const heads = [\"Price\", \"Options\", kind() === \"site\" ? \"Site's law\" : \"You\", \"Ideal\"];", "const heads = [\"Price\", \"Options, below\", kind() === \"site\" ? \"Site's law, below\" : \"You, below\", \"Ideal pays\"];"]]), stand(), small],
     ["the table's words are cut short", swap(VIEWJS, [["const headed = () => \"chance below, and \"", "const headed = () => \"the chance of a price below each one, and \""]]), stand({ scrolls: true }), { ...phone, width: 320, height: 568 }],
     ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],

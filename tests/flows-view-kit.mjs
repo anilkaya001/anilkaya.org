@@ -81,6 +81,21 @@ const BATTERY = {
     eq([K.reachSaid([88.126, 100, 112.5], law), K.reachSaid([70, 100, 112.5], { ...law, left: 0.12 }), K.reachSaid([88, 100, 140], { ...law, right: 0.14 }), K.reachSaid([88, 100, 112])], ["88.13 to 112.50", "under 80.00 to 112.50", "88.00 to over 125.00", "88.00 to 112.00"], "an end past the strikes that were quoted is said as under or over the last one, never as a price");
   },
 
+  ends({ K }) {
+    const law = { lo: Math.log(0.8), hi: Math.log(1.25), left: 0.134, right: 0.171, half: 0.34, cdf: (x) => 0.5 + x, at: (u) => u - 0.5 };
+    eq([0.7, 0.9, 1.1, 1.4].map((m) => K.belowSaid(law, Math.log(m))), ["<14%", "39%", "60%", ">82%"], "the chance below: past the last strike, what the last strike bounds");
+    eq([0.7, 0.9, 1.1, 1.4].map((m) => K.aboveSaid(law, Math.log(m))), [">86%", "61%", "40%", "<18%"], "and the chance above");
+    eq([K.belowSaid(law, law.lo), K.aboveSaid(law, law.hi)], ["28%", "28%"], "the last strikes themselves are quoted");
+    const fine = { ...law, left: 0.004, right: 0.004 }, even = { ...law, left: 0.14, right: 0.2 };
+    eq([K.belowSaid(fine, -1), K.belowSaid(fine, 1), K.aboveSaid(fine, 1), K.aboveSaid(fine, -1), K.belowSaid(even, -1), K.belowSaid(even, 1)], ["<1%", ">99%", "<1%", ">99%", "<14%", ">80%"], "a bound is never rounded past what it bounds, and a whole per cent stays itself");
+    const r = rng(29);
+    for (let t = 0; t < 400; t++) {
+      const left = r() * 0.2, right = r() * 0.2, l = { ...law, left, right }, n = (text) => Number(text.slice(1, -1)) / 100;
+      ok(n(K.belowSaid(l, -1)) >= left - 1e-9 && n(K.belowSaid(l, -1)) < left + 0.0101 && n(K.belowSaid(l, 1)) <= 1 - right + 1e-9 && n(K.aboveSaid(l, 1)) >= right - 1e-9 && n(K.aboveSaid(l, -1)) <= 1 - left + 1e-9, "every bound holds, by less than a point");
+    }
+    eq([K.middleSaid(law), K.middleSaid({ ...law, right: 0.1 }), K.middleSaid({ ...law, left: 0.18, right: 0.1 })], ["\u00b128.2% or more", "\u00b134.0%", "\u00b128.2% or more"], "two in three reach at least as far as the quotes do");
+  },
+
   payoff({ K }) {
     const r = rng(17);
     for (let t = 0; t < 500; t++) {
@@ -185,6 +200,10 @@ const WRONG = [
   ["the site's law is called your view", ["words"], [['if (kind === "site") return', 'if (kind === "nobody") return']]],
   ["the market's curve is called your view", ["words"], [['if (kind === "market") return', 'if (kind === "nobody") return']]],
   ["an end past the quotes is printed as a price", ["words"], [["const low = law && law.left > 0.1, high = law && law.right > 0.1", "const low = false, high = false"]]],
+  ["a chance past the quotes is printed as if it were priced", ["ends"], [["x < law.lo ? most(law.left) : x > law.hi ? least(1 - law.right) : odds(law.cdf(x))", "odds(law.cdf(x))"]]],
+  ["a bound is rounded to the nearest", ["ends"], [["Math.ceil(v * 100 - 1e-9)", "Math.round(v * 100)"]]],
+  ["the two sides of a bound are swapped", ["ends"], [["x < law.lo ? least(1 - law.left) : x > law.hi ? most(law.right)", "x < law.lo ? most(law.left) : x > law.hi ? least(1 - law.right)"]]],
+  ["two in three are placed past the quotes", ["ends"], [["const low = law.left > 0.16, high = law.right > 0.16;", "const low = false, high = false;"]]],
   ["one contract is one share", ["payoff"], [["LOT = 100;", "LOT = 1;"]]],
   ["a put pays like a call", ["payoff"], [["Math.max(l.K - S, 0)), 0) * LOT", "Math.max(S - l.K, 0)), 0) * LOT"]]],
   ["a level takes the first flat piece", ["payoff"], [["(!best || xs[i] - xs[i - 1] > best[1] - best[0])", "!best"]]],

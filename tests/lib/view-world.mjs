@@ -19,10 +19,10 @@ export const LIVE = Object.freeze({ px: 103.15, at: "2026-12-21T15:05:00.000Z", 
 const RATE = 0.041, T0 = 0.0767, YEAR = 365 * 864e5, SESSIONS = Object.freeze({ [DAYS.today]: 1, [DAYS.week]: 8, [DAYS.kinked]: 13, [DAYS.month]: 18, [DAYS.late]: 42 });
 const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 
-export function expiryRow(expiry, { kinked = false } = {}) {
+export function expiryRow(expiry, { kinked = false, reach = null } = {}) {
   const T = (Date.parse(expiry + "T21:00:00Z") - Date.parse(READ_AT)) / YEAR, k = T / T0, w = Math.sqrt(k), D = Math.exp(-RATE * T);
   const params = { a: 0.00498278 * k, b: 0.047 * w, rho: -0.42, m: 0.0540638 * w, sigma: kinked ? 0.004 : 0.1168196 * w };
-  const kq = [round(-0.3 * w, 4), round(0.26 * w, 4)];
+  const kq = reach || [round(-0.3 * w, 4), round(0.26 * w, 4)];
   return {
     expiry, dte: Math.round((Date.parse(expiry) - Date.parse(SESSION)) / 864e5), sessions: SESSIONS[expiry] || 20, hSessions: SESSIONS[expiry] || 20, T, forward: { F: SPOT / D, D, r: RATE, qImpl: 0, pairs: 8, method: "fixed-discount" },
     smile: { method: "svi", n: 24, fitInSpread: 0.9, twoSided: 24, rmseIvPts: 0.4, atmIv: 0.397, params, kq, dk: round((kq[1] - kq[0]) / 23, 4), checks: { ok: true, minG: 0.3 }, why: null, cal: 1 },
@@ -40,7 +40,7 @@ export function card(o = {}) {
     v: 3, ticker: o.ticker || NAME, depth: "focus", generatedAt: "2026-12-18T22:32:24.000Z", sessionDate: SESSION, score: 12, conviction: 60,
     panels: { levels: { levels: [{ kind: "call_wall", px: WALLS.call }, { kind: "put_wall", px: WALLS.put }, { kind: "zero_gamma", px: 98 }] } },
     engine: {
-      v: 1, asOf: READ_AT, spot: SPOT, expiries: days.map((d) => expiryRow(d, { kinked: d === DAYS.kinked || Boolean(o.kinked) })), pLaw: o.law === false ? null : pLaw,
+      v: 1, asOf: READ_AT, spot: SPOT, expiries: days.map((d) => expiryRow(d, { kinked: d === DAYS.kinked || Boolean(o.kinked), reach: d === DAYS.month ? o.reach : null })), pLaw: o.law === false ? null : pLaw,
       event: { date: REPORT_DAY, confirmed: true, moves: [0.03, -0.05, 0.02], jq: JUMP }, levels: { callWall: 105, putWall: 95, magnet: 100, flip: 98, maxPain: 100 },
       quotes: { basis: "preclose", at: READ_AT, px: SPOT, before: 22 }, ...(o.engine || {}),
     },
@@ -92,6 +92,9 @@ export function truth(expiry, view = "site", { rows = quoteRows(expiry) } = {}) 
 }
 
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
+export const THIN = (() => { const law = truth(DAYS.month).law; return Object.freeze([round(law.at(0.1775), 4), round(law.at(0.884), 4)]); })();
+export const thinLaw = () => { const row = expiryRow(DAYS.month, { reach: THIN }); return marketLaw(sliceFromSummary(row), row.smile.kq); };
+export const thin = () => ({ card: () => card({ reach: THIN }), quotes: () => ({ status: "absent", ticker: NAME, rows: [], expiries: [] }) });
 export const pageHTML = (o = {}) => assetShell(designShell(FLOWS_PAGES.drawPage({ username: "test", ...o }), true), true);
 export const NAMES = Object.freeze({ v: 1, t: [NAME, OTHER], nm: ["<img src=x onerror=alert(1)> Ayla Works", "Birch Tools"], lg: [0, 0], fr: [0, 0], d: ["2026-12-01", "2026-12-01"] });
 

@@ -7,6 +7,13 @@ export const MINUS = "\u2212", DASH = "\u2014";
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
 export const px = (v) => v.toFixed(2), strike = (v) => String(Number(v.toFixed(2)));
 export const odds = (v) => (v >= 0.995 && v < 1 ? ">99%" : v > 0 && v < 0.005 ? "<1%" : Math.round(v * 100) + "%");
+export const past = (law, x) => (x < law.lo ? -1 : x > law.hi ? 1 : 0);
+export function bounded(law, x, up = false) {
+  const side = past(law, x);
+  if (!side) return odds(up ? 1 - law.cdf(x) : law.cdf(x));
+  const tail = Math.ceil(100 * (side < 0 ? law.cdf(law.lo) : 1 - law.cdf(law.hi)));
+  return (side < 0) !== up ? "<" + tail + "%" : ">" + (100 - tail) + "%";
+}
 export const money = (v, signed = true) => (signed ? (v < 0 ? MINUS : v > 0 ? "+" : "") : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US");
 const DAY = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const RANKS = ["Nearest structure", "Second nearest", "Third nearest"];
@@ -100,10 +107,10 @@ export async function numbers(page, want, kind, label = kind, { pick = 0, slim =
   for (let i = 1; i < ranked.length; i++) if (ranked[i].worth.fit > ranked[i - 1].worth.fit + 1e-4 && (i > 1 || pick > 0)) out.push(`${label}: a runner-up with a better fit stands under a worse one`);
   const link = new URL(d.lab || "/", "https://example.test");
   miss("the way to Strategy", [link.pathname, link.searchParams.get("t"), link.searchParams.get("s"), link.searchParams.get("expiry"), link.searchParams.get("legs")], ["/flows/strategy/", NAME, "custom", day, legs.map((l) => optionSymbol(NAME, day, l.type, l.K) + "@" + l.qty).join(",")]);
-  const seen = await page.evaluate(() => window.FlowsUI.view.stage.texts.filter((t) => t.id.startsWith("odds") || t.id === "breakeven" || t.id === "best" || t.id === "worst").map((t) => [t.id, t.text, t.x0])), win = chanceOf((x) => viewCdf(law, view, x), law.F, own), theirs = chanceOf(law.cdf, law.F, own), big = (id) => (seen.find((t) => t[0] === id) || [])[1];
+  const seen = await page.evaluate(() => window.FlowsUI.view.stage.texts.filter((t) => t.id.startsWith("odds") || t.id === "breakeven" || t.id === "best" || t.id === "worst").map((t) => [t.id, t.text, t.x0])), win = chanceOf((x) => viewCdf(law, view, x), law.F, own), theirs = chanceOf(law.cdf, law.F, own), big = (id) => (seen.find((t) => t[0] === id) || [])[1], about = own.turns.some((b) => past(law, Math.log(b / law.F))) ? "about " : "";
   close("the chance of profit", String(big("odds-up")).replace(/[<>]/, ""), win * 100); close("the chance of a loss", String(big("odds-down")).replace(/[<>]/, ""), (1 - win) * 100);
   const who = seen.filter((t) => t[0] === "odds-said").map((t) => t[1]).join("; ");
-  if (!who.replace(/[;,] /g, " ").includes(`in profit ${kind === "site" ? "the site's law" : "your view"} options say ${odds(theirs)}`) || !who.includes("at a loss")) out.push(`${label}: the chances are said as ${JSON.stringify(who)}, options say ${odds(theirs)}`);
+  if (!who.replace(/[;,] /g, " ").includes(`in profit ${kind === "site" ? "the site's law" : "your view"} options say ${about}${odds(theirs)}`) || !who.includes("at a loss")) out.push(`${label}: the chances are said as ${JSON.stringify(who)}, options say ${about}${odds(theirs)}`);
   for (const t of seen.filter((v) => v[0] === "breakeven")) if (!own.turns.some((b) => px(b) === t[1])) out.push(`${label}: ${t[1]} is marked as a breakeven`);
   for (const [id, v] of [["best", own.best], ["worst", own.worst]]) { const t = big(id); if (t && t !== (v === null ? "no cap" : money(v))) out.push(`${label}: the picture calls ${t} its ${id}`); }
   return out;

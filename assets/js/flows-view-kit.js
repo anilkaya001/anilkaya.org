@@ -64,6 +64,13 @@
     const low = law && law.left > 0.1, high = law && law.right > 0.1, at = (x) => F.px(law.F * Math.exp(x));
     return (low ? "under " + at(law.lo) : F.px(prices[0])) + " to " + (high ? "over " + at(law.hi) : F.px(prices[2]));
   }
+  const most = (v) => "<" + F.pct(Math.ceil(v * 100 - 1e-9) / 100, 0), least = (v) => ">" + F.pct(Math.floor(v * 100 + 1e-9) / 100, 0);
+  const belowSaid = (law, x) => (x < law.lo ? most(law.left) : x > law.hi ? least(1 - law.right) : odds(law.cdf(x)));
+  const aboveSaid = (law, x) => (x < law.lo ? least(1 - law.left) : x > law.hi ? most(law.right) : odds(1 - law.cdf(x)));
+  function middleSaid(law) {
+    const low = law.left > 0.16, high = law.right > 0.16;
+    return "\u00b1" + (low || high ? F.pct(((high ? law.hi : law.at(0.84)) - (low ? law.lo : law.at(0.16))) / 2, 1) + " or more" : F.pct(law.half, 1));
+  }
 
   const payAt = (card, S) => card.legs.reduce((v, l) => v + l.qty * (l.type === "C" ? Math.max(S - l.K, 0) : Math.max(l.K - S, 0)), 0) * LOT - card.cost;
   const strikesOf = (card) => [...new Set(card.legs.map((l) => l.K))].sort((x, y) => x - y);
@@ -101,6 +108,6 @@
 
   const RANKS = Object.freeze(["Nearest structure", "Second nearest", "Third nearest"]);
   const times = (v) => (v > 0 ? F.strike(v) : "0") + "\u00d7";
-  const viewKit = Object.freeze({ TICKER, DAY, LOT, RANKS, times, COUNTS, PITCH, countFor, layout, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, payAt, payPoints, level, liveOf, lattice });
+  const viewKit = Object.freeze({ TICKER, DAY, LOT, RANKS, times, COUNTS, PITCH, countFor, layout, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, belowSaid, aboveSaid, middleSaid, payAt, payPoints, level, liveOf, lattice });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { viewKit }));
 })();
