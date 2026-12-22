@@ -145,9 +145,10 @@ function world(rows = {}, { failing = new Set(), kept = null } = {}) {
         fs.writeFileSync(path.join(dir, f), execFileSync("git", ["show", base + ":" + f], { cwd: root, maxBuffer: 64 * 1024 * 1024 }));
       }
       const old = await import(pathToFileURL(path.join(dir, "shared/flows-pages.js")).href);
-      const norm = (html) => html.replace(/\?v=\d+/g, "?v=N");
+      const norm = (html) => { const own = html.replace(/\?v=\d+/g, "?v=N"), at = own.search(/<main\b[^>]*id="flowsMain"/), end = own.indexOf("</main>", at); return at < 0 || end < at ? null : own.slice(at, end) + (own.match(/<i hidden data-defer="er"[^>]*>/g) || []).join(""); };
       const today = norm(old.eventsPage({ username: "member-2" }));
-      ok(norm(eventsPage({ username: "member-2" })) === today, "eventsPage with the switch closed is byte for byte the base's page (asset token aside)");
+      ok(today !== null && today.length > 2000, "the base's Events page has a main region to hold this one to");
+      ok(norm(eventsPage({ username: "member-2" })) === today, "eventsPage with the switch closed is byte for byte the base's page (its main region and its event-risk group; the shell around it is every page's and is held elsewhere)");
       ok(norm(eventsPage({ username: "member-2", eventrisk: false, halts: true })) === today, "and so is it with the halts switch on");
       ok(eventsPage({ username: "member-2", eventrisk: true }).includes('data-defer="er"'), "the open page declares the er group");
     } finally {

@@ -446,7 +446,6 @@
     .nn-orb > canvas { corner-shape: round; border-radius: 50%; }
     .nn-edge { corner-shape: inherit; border-radius: inherit; }
     .nn-edge::after { corner-shape: inherit; border-radius: inherit; }
-    .nn-veil { corner-shape: round; border-radius: 0px; }
     .nn-app { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     .nn-calc { corner-shape: superellipse(1.6); border-radius: calc(30% * 1.3); }
     .fx-index a { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
@@ -1349,11 +1348,10 @@
     .nn-orb > canvas { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .nn-edge { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
     .nn-edge::after { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
-    .nn-veil { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     .nn-app { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     .nn-calc { border-radius: calc(min(calc(30% * 1.3), 50%) * 0.69785); --g2-k: shape(from 0 min(calc(30% * 1.3), 50%), curve to calc(min(calc(30% * 1.3), 50%) * 0.204396) calc(min(calc(30% * 1.3), 50%) * 0.204396) with 0 calc(min(calc(30% * 1.3), 50%) * 0.73621) / 0 calc(min(calc(30% * 1.3), 50%) * 2 * 0.204396), curve to min(calc(30% * 1.3), 50%) 0 with calc(min(calc(30% * 1.3), 50%) * 2 * 0.204396) 0 / calc(min(calc(30% * 1.3), 50%) * 0.73621) 0, hline to calc(100% - min(calc(30% * 1.3), 50%)), curve to calc(100% - calc(min(calc(30% * 1.3), 50%) * 0.204396)) calc(min(calc(30% * 1.3), 50%) * 0.204396) with calc(100% - calc(min(calc(30% * 1.3), 50%) * 0.73621)) 0 / calc(100% - calc(min(calc(30% * 1.3), 50%) * 2 * 0.204396)) 0, curve to 100% min(calc(30% * 1.3), 50%) with 100% calc(min(calc(30% * 1.3), 50%) * 2 * 0.204396) / 100% calc(min(calc(30% * 1.3), 50%) * 0.73621), vline to calc(100% - min(calc(30% * 1.3), 50%)), curve to calc(100% - calc(min(calc(30% * 1.3), 50%) * 0.204396)) calc(100% - calc(min(calc(30% * 1.3), 50%) * 0.204396)) with 100% calc(100% - calc(min(calc(30% * 1.3), 50%) * 0.73621)) / 100% calc(100% - calc(min(calc(30% * 1.3), 50%) * 2 * 0.204396)), curve to calc(100% - min(calc(30% * 1.3), 50%)) 100% with calc(100% - calc(min(calc(30% * 1.3), 50%) * 2 * 0.204396)) 100% / calc(100% - calc(min(calc(30% * 1.3), 50%) * 0.73621)) 100%, hline to min(calc(30% * 1.3), 50%), curve to calc(min(calc(30% * 1.3), 50%) * 0.204396) calc(100% - calc(min(calc(30% * 1.3), 50%) * 0.204396)) with calc(min(calc(30% * 1.3), 50%) * 0.73621) 100% / calc(min(calc(30% * 1.3), 50%) * 2 * 0.204396) 100%, curve to 0 calc(100% - min(calc(30% * 1.3), 50%)) with 0 calc(100% - calc(min(calc(30% * 1.3), 50%) * 2 * 0.204396)) / 0 calc(100% - calc(min(calc(30% * 1.3), 50%) * 0.73621)), close); --g2-f: -2px; }
     @media (forced-colors: active) {
-      .nn-host:is([data-nn="think"], [data-nn="refresh"]):not(.nn-veil) { --g2-o: -3px; }
+      .nn-host:is([data-nn="think"], [data-nn="refresh"]) { --g2-o: -3px; }
     }
     .fx-index a { border-radius: 20.1975px / 15.5365px; --g2-k: initial; --g2-f: initial; }
     @media (pointer: coarse) {

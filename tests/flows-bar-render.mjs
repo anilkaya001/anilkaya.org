@@ -346,7 +346,28 @@ async function late(browser, S, t) {
   await close();
 }
 
-const ANSWER = [["steps", steps], ["guarded", guarded], ["onward", onward], ["failing", failing], ["late", late], ["answer manners", answerManners]];
+async function grown(browser, S, t) {
+  reply(S, "vol");
+  const { page, errors, close } = await B.open(browser, S, { context: { reducedMotion: "no-preference" } });
+  const bar = () => page.evaluate(() => { const r = document.getElementById("fxSearch").getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10); });
+  const button = await bar();
+  await page.evaluate(() => { const was = Element.prototype.animate; window.__g = []; Element.prototype.animate = function (k, o) { const a = was.call(this, k, o); if (this.id === "fxPal") window.__g.push([a, this.getBoundingClientRect().toJSON()]); return a; }; });
+  await page.keyboard.press("/");
+  await opened(page);
+  await until(page, () => !document.getElementById("fxPal").getAnimations().length);
+  const from = await box(page, "#fxPal");
+  await page.fill("#fxPalQ", "is " + A + " vol rich");
+  await page.keyboard.press("Control+Enter");
+  await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done");
+  const seen = await page.evaluate(() => window.__g.map(([a, r]) => { const v = /inset\(([^)]*?) round/.exec(a.effect.getKeyframes()[0].clipPath)[1].trim().split(/\s+/).map(parseFloat), q = [v[0], v[1] ?? v[0], v[2] ?? v[0], v[3] ?? v[1] ?? v[0]]; return [r.left + q[3], r.top + q[0], r.width - q[1] - q[3], r.height - q[0] - q[2]]; }));
+  t.ok(seen.length === 1 && seen[0].every((v, i) => Math.abs(v - from[i]) <= 1.5), "THE SHEET GROWS out of the finder it was: its first frame is the finder's own outline (" + JSON.stringify(seen) + " against " + from + ")");
+  t.ok(await until(page, () => window.__g[0][0].playState === "finished" && !document.getElementById("fxPal").getAnimations().some((a) => a.playState === "running")), "and then it stands still");
+  t.eq(await bar(), button, "the button it was opened from keeps its place and size behind it");
+  t.eq(errors, [], "no error");
+  await close();
+}
+
+const ANSWER = [["steps", steps], ["guarded", guarded], ["onward", onward], ["failing", failing], ["late", late], ["grown", grown], ["answer manners", answerManners]];
 
 async function light(browser, S, t) {
   const { page, errors, close } = await B.open(browser, S);
@@ -441,6 +462,8 @@ const EXPLAIN = [["light", light], ["press", press], ["inside", inside], ["kinds
 const pair = (...list) => (b, S, t) => kinds(b, S, t, { list: [list] });
 const PLANTS = [
   ["an instrument without its figures", pair("name", "vol"), { "flows-bar-ask.js": [["figs.length ? h(\"dl\", { class: \"qb-vf\" }, figs) : null", "null"]] }],
+  ["a sheet that snaps to its new size", grown, { "flows-bar-ask.js": [["    if (from) grow(from);\n", ""]] }],
+  ["an opener that wears the answer's own class", grown, { "flows-bar-ask.css": [[".qb-flip, .qb-open { display: inline-flex;", ".qb-flip, .qb-open, .fx-search { display: inline-flex;"]] }],
   ["a way on that leads home", pair("name", "vol"), { "flows-bar-ask.js": [["codes.find((x) => x.code === code)", "codes.find((x) => x.code === \"HOME\")"]] }],
   ["a table with no caption", pair("name", "gamma"), { "flows-bar-views.js": [["h(\"caption\", { class: \"visually-hidden\" }, v.title), ", ""]] }],
   ["dealer gamma in the hues of a rise", pair("name", "gamma"), { "flows-bar-views.js": [["f.hue === \"gamma\"", "f.hue === \"none\""]] }],

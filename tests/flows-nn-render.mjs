@@ -147,7 +147,7 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
   ok(!/neuronMark|\.ak-nn/.test(served.map(read).join("\n")), "neuronMark and .ak-nn are absent");
   ok(/id="fxSearch"[^>]*>[\s\S]{0,120}?<use href="#g-neuron"\/>/.test(PAGES.tickerPage({ username: "t" })), "the top bar's one field wears #g-neuron");
   ok(/<a href="[^"]*" data-fx-search aria-haspopup="dialog" aria-label="Search or ask"[^>]*>[\s\S]{0,120}?<use href="#g-neuron"\/>/.test(SAMPLE.slice(SAMPLE.indexOf('id="fxTabs"'))), "and so does its slot in the phone tab bar");
-  ok(/id="fxPalN" data-nn="idle"/.test(SAMPLE) && /id="nnScreen"/.test(SAMPLE) && /data-css="[^"]*flows-bar\.css[^"]* [^"]*flows-nn\.css[^"]*"/.test(SAMPLE), "the bar carries its head host, the screen edge and both stylesheets");
+  ok(/id="fxPalN" data-nn="idle"/.test(SAMPLE) && /data-css="[^"]*flows-bar\.css[^"]* [^"]*flows-nn\.css[^"]*"/.test(SAMPLE), "the bar carries its head host and both stylesheets");
   ok(SAMPLE.indexOf("flows-ticker.css") < SAMPLE.indexOf("flows-nn.css"), "flows-nn.css links after flows-ticker.css on the ticker");
 
   const sizes = [15, 18, 22, 32, 56];
@@ -466,7 +466,7 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
     assert.ok(!/--nn-ribbon-x:[^;]*--up/.test(css));
   });
   await attempt("glow 40px", () => assert.ok(/--nn-glow-w: 22px/.test(NN_CSS.replace("--nn-glow-w: 22px", "--nn-glow-w: 40px"))));
-  await attempt("glows visible under forced colours", () => assert.ok(/@media \(forced-colors: active\)[\s\S]*display: none/.test(NN_CSS.replace(".nn-edge, .nn-veil, .nn-orb > i, .nn-orb > canvas, .nn-orb::before, .nn-orb::after { display: none; }", ""))));
+  await attempt("glows visible under forced colours", () => assert.ok(/@media \(forced-colors: active\)[\s\S]*display: none/.test(NN_CSS.replace(".nn-edge, .nn-orb > i, .nn-orb > canvas, .nn-orb::before, .nn-orb::after { display: none; }", ""))));
   await attempt("spoke on animationend", () => assert.ok(!/animationend/.test(UI_JS.replace("setTimeout(() => { if (el.dataset.nn", "el.addEventListener('animationend', () => { if (el.dataset.nn"))));
   await attempt("missing reduced-motion branch", () => assert.ok(/prefers-reduced-motion: reduce\) \{ \.nn-host\[data-nn="think"\]/.test(NN_CSS.replace("@media (prefers-reduced-motion: reduce)", "@media (prefers-reduced-motion: none)"))));
   await attempt("think not cleared at give-up", () => assert.ok(/NN\.strip = 0; return settle/.test(read("assets/js/flows-ticker.js").replace("NN.strip = 0; return settle", "return settle"))));

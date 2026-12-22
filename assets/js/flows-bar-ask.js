@@ -24,7 +24,7 @@
   const root = h("section", { class: "qb-ans", id: "fxPalA", "aria-label": "Answer", hidden: true }, read, grid, more);
   body.append(root);
 
-  const nn = (state) => { UI.nn(head, state, "ask"); UI.nn(read, state); const veil = $("nnScreen"); if (veil) UI.nn(veil, state === "think" || state === "spoke" ? state : "off"); };
+  const nn = (state) => { UI.nn(head, state, "ask"); UI.nn(read, state); };
 
   const when = (v) => (v.live && v.at ? "read " + F.time(v.at) : v.session ? "close of " + F.day(v.session) : "");
 
@@ -213,10 +213,20 @@
     }
   }
 
+  function grow(from) {
+    const to = dlg.getBoundingClientRect(), left = from.left - to.left, top = from.top - to.top;
+    if (UI.reduced() || !dlg.animate || left < 8 || !from.width) return;
+    const o = { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" }, round = " round " + getComputedStyle(dlg).borderTopLeftRadius + ")";
+    dlg.animate([{ clipPath: "inset(" + [top, to.right - from.right, Math.max(0, to.bottom - from.bottom), left].map((v) => v.toFixed(1) + "px").join(" ") + round }, { clipPath: "inset(0px 0px 0px 0px" + round }], o);
+    for (const n of head.querySelectorAll(":scope > .ui-g, :scope > input")) n.animate([{ transform: "translate(" + left.toFixed(1) + "px, " + top.toFixed(1) + "px)" }, { transform: "none" }], o);
+  }
+
   function show() {
+    const from = dlg.open && dlg.dataset.mode === "find" ? dlg.getBoundingClientRect() : null;
     root.hidden = false;
     bar.mode("answer");
     for (const c of S.cards) paint(c);
+    if (from) grow(from);
   }
 
   const back = () => { if (!S.q || S.state === "idle") return false; input.value = S.q; show(); return true; };
@@ -226,7 +236,6 @@
   RO.observe(grid);
 
   root.addEventListener("click", (e) => { const a = e.target.closest("a[href]"); if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); bar.follow(a.getAttribute("href")); } });
-  dlg.addEventListener("close", () => { const veil = $("nnScreen"); if (veil) UI.nn(veil, "off"); });
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { barAsk: Object.freeze({ ask, back, stats: () => ({ state: S.state, first: S.first, done: S.done, n: S.cards.length, q: S.q }), views: () => S.cards.map((c) => c.v) }) }));
 })();

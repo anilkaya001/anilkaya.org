@@ -30,7 +30,7 @@ export const CALLS = Object.freeze({
 export const viewsOf = (...keys) => recast(runTools(keys.map((k) => CALLS[k]), DATA).views);
 export const answerOf = (views, o = {}) => ({ step: "answer", question: "q", answer: "The implied stands above most of its year.", llm: true, model: "@cf/zai-org/glm-4.7-flash", guard: { ok: true }, matched: true, facts: [{ id: "tool:x", say: A + " traded at 214.36.", at: W.BUILT }], tools: { by: "site", ran: views.map((v) => ({ name: v.kind === "screen" ? "rank" : v.kind === "partners" ? "relations" : v.kind, ticker: v.t || "", facts: 1 })), silences: [] }, views, spend: { neurons: 41 }, ...o });
 
-const ROW = (t, i) => ({ t, r: i + 1, s: 92 - 3 * i, cnv: 80 - i, px: 40 + 11.5 * i, chg: (i % 2 ? -1 : 1) * 0.0123 * (1 + i), purity: 0.02, sector: "Technology", gRegime: "long", gFlipDist: -0.1, netPrem: 1.2e7 - 1e6 * i, fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20, ivr: 61, rvol: 1.4 });
+const ROW = (t, i) => ({ t, r: i + 1, s: 92 - 3 * i, cnv: 80 - i, px: 40 + 11.5 * i, chg: (i % 2 ? -1 : 1) * 0.0123 * (1 + i), purity: 0.02, sector: "Technology", gRegime: "long", gFlipDist: -0.1, netPrem: 1.2e7 - 1e6 * i, fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20, ivr: 0.61, rvol: 1.4 });
 export const BOARD = { side: "long", status: "ok", generatedAt: W.BUILT, sessionDate: W.DAY, universe: 264, enriched: 60, rows: U.t.slice(0, 14).map(ROW) };
 
 const ON = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_FALL: "on", FLOWS_2: "on", FLOWS_FLOWLAB: "on", FLOWS_LEDGER: "on", FLOWS_POSITIONING: "on", FLOWS_RESEARCH: "off", FLOWS_EVENTRISK: "on", FLOWS_EVENTRISK_HALTS: "off", FLOWS_DESIGN: "2", FLOWS_FRONT_DOOR: "on", FLOWS_ASSETS: "on", FLOWS_HOME_NET: "off" };

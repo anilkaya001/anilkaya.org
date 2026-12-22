@@ -286,7 +286,7 @@ const toolbar = (title, active, hero, lead = "") => `
           aria-expanded="false" aria-label="Sidebar">${glyph("sidebar")}</button>
   <span class="fx-bar-t" id="fxBarT" aria-hidden="true">${title}</span>${lead}
   <span class="fx-bar-sp"></span>
-  <a class="fx-search qb-open" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search or ask"
+  <a class="fx-search" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search or ask"
      aria-keyshortcuts="Meta+K Control+K /">${glyph("neuron")}<span class="fx-search-l">Search or ask</span><kbd>&#8984;K</kbd></a>
   <button type="button" class="ui-fresh" id="fxFresh" data-state="pending"
           aria-haspopup="dialog" aria-label="Freshness">${glyph("pending")}<span class="fx-fresh-l">Session</span></button>
@@ -319,8 +319,7 @@ ${CHARTED.has(active) ? "" : `<i hidden data-defer="bar-ask" data-src="${v("/ass
 `}<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")}"></i>
 <i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>
 <i hidden data-defer="define" data-src="${v("/assets/js/flows-define.bundle.js")}"></i>
-<i hidden data-defer="define" data-src="${v("/assets/js/flows-bar-define.js")}"></i>
-<i class="nn-host nn-veil" id="nnScreen" data-nn="off" aria-hidden="true"><i class="nn-edge"><i></i><i></i><i></i><i></i></i></i>`;
+<i hidden data-defer="define" data-src="${v("/assets/js/flows-bar-define.js")}"></i>`;
 
 export function barShell(html, open) {
   if (typeof html !== "string" || !Array.isArray(open)) return html;
