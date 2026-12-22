@@ -573,13 +573,16 @@ async function peek(browser, o, { pick = null } = {}) {
         many.add(found.length);
         b.same(await toldOf(page), found, `what else is true of ${text}, the value first and its place in words`);
         b.same(await page.evaluate(() => document.querySelector("#scPeek .sc-same h3").textContent), found.length ? "Where they stand apart" : "No other measure stands out.", `and a set with nothing to say says that`);
-        b.must(await page.evaluate(() => { const a = document.querySelector("#scPeek .sc-same").getBoundingClientRect().bottom, c = document.querySelector("#scPeek .sc-pl:not(.sc-rest)").getBoundingClientRect().top; return c - a < 16; }), `no hole stands between what is said and the lines under ${text}`);
+        b.must(await page.evaluate(() => { const a = document.querySelector("#scPeek .sc-same").lastElementChild.getBoundingClientRect().bottom, c = document.querySelector("#scPeek .sc-pl:not(.sc-rest)").getBoundingClientRect().top; return c - a < 16; }), `no hole stands between what is said and the lines under ${text}`);
       }
       b.must(many.has(0) && many.size > 1, `sets with and without a finding were read, not ${[...many]}`);
-      const own = await hostOf(page, "ivp"), tops = [];
-      await page.mouse.move(own.x + own.w * 0.9, own.y + 12);
+      await go(page, "Price over 1");
+      await counted(page, namesOf("Price over 1").length, b.bad);
+      const own = await hostOf(page, "iv30"), tops = [], found = [];
+      await page.mouse.move(own.x + own.w * 0.985, own.y + 12);
       await page.mouse.down();
-      for (let i = 8; i >= 0; i--) { await page.mouse.move(own.x + own.w * (0.02 + i / 10), own.y + 12); await quiet(page); tops.push(await firstLine(page)); }
+      for (let i = 8; i >= 0; i--) { await page.mouse.move(own.x + own.w * (0.02 + i / 10), own.y + 12); await quiet(page); tops.push(await firstLine(page)); found.push((await toldOf(page)).length); }
+      b.must(found[0] > 0 && found[8] === 0, `the drag passes from sets that stand apart to sets that do not: ${found}`);
       b.must(tops.every((v, i) => !i || v >= tops[i - 1]), `while a limit is dragged the lines never jump back up: ${tops}`);
       await page.mouse.up();
       await go(page, filter);
@@ -1083,8 +1086,8 @@ async function since(browser, o, { pick = null } = {}) {
     const s = await openScreen(browser, { ...o, world: WORLD, size: DESK }), { page } = s, text = "IV percentile under 40, Up at least 0.5%", want = sinceText(text), named = NAMED_SCREENS.find((x) => x.id === "cheap");
     await page.focus("#scQ");
     await page.keyboard.type(text);
-    await page.keyboard.press("Enter");
     const began = Date.now();
+    await page.keyboard.press("Enter");
     await page.waitForTimeout(700);
     b.same([asked(s, PREV), (await stateOf(page)).since], [0, null], "a screen just opened does not ask for the night before");
     await until(page, () => !document.getElementById("scSince").hidden, null, "the line under the count", b.bad);
@@ -1404,7 +1407,7 @@ async function access(browser, o, { axe, pick = null } = {}) {
     await f.page.focus("#scT");
     await f.page.keyboard.press("ArrowDown");
     await barsOf(f.page, "ivp");
-    const seen = await f.page.evaluate(() => { const c = document.querySelector('.sc-m[data-k="ivp"] canvas'), px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 200) ink++; const back = (e) => getComputedStyle(e).backgroundColor, root = getComputedStyle(document.body).backgroundColor; return { ink, dot: back(document.querySelector(".sc-p .dt:not([hidden])")) !== root, hand: getComputedStyle(document.querySelector('.sc-m[data-on] .sc-th'), "::before").backgroundColor !== root, row: getComputedStyle(document.querySelector('#scRows tr[aria-selected="true"]')).outlineStyle }; });
+    const seen = await f.page.evaluate(() => { const c = document.querySelector('.sc-m[data-k="ivp"] canvas'), px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, probe = document.createElement("i"); probe.style.cssText = "position:fixed;background-color:Canvas"; document.body.append(probe); const ground = getComputedStyle(probe).backgroundColor.match(/[\d.]+/g).map(Number); let ink = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200 && Math.abs(px[i] - ground[0]) + Math.abs(px[i + 1] - ground[1]) + Math.abs(px[i + 2] - ground[2]) > 120) ink++; const back = (e) => getComputedStyle(e).backgroundColor, root = getComputedStyle(document.body).backgroundColor; return { ink, dot: back(document.querySelector(".sc-p .dt:not([hidden])")) !== root, hand: getComputedStyle(document.querySelector('.sc-m[data-on] .sc-th'), "::before").backgroundColor !== root, row: getComputedStyle(document.querySelector('#scRows tr[aria-selected="true"]')).outlineStyle }; });
     b.must(seen.ink > 200 && seen.dot && seen.hand && seen.row === "solid", `forced colours keep the bars, the lights, the handles and the row in focus: ${JSON.stringify(seen)}`);
     await finish(b, f);
   }

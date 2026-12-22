@@ -118,8 +118,8 @@ const PLANTS = [
   ["the phone's header stands off its columns", "sheet", [["  .sc-t { --row: 52px; --end: 12px;", "  .sc-t { --row: 52px; --end: 12px; } .sc-t thead tr { --end: 2px; } .sc-t {"]], "fit", M],
   ["a handle is too thin for a thumb", "sheet", [["  .sc-th { width: 44px; margin-left: -22px;", "  .sc-th { width: 16px; margin-left: -8px;"]], "phone"],
   ["a phone is told to drag", "sheet", [['  .sc-chips[data-kind="named"] .sc-hint { display: none; }\n', ""]], "phone"],
-  ["a strip that cannot scroll cuts its filters", "sheet", [["overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none;", "overflow: hidden;"]], "fit", T],
-  ["the strip does not say there is more", "page", [["if (more) strip.dataset.more = more; else delete strip.dataset.more;", ""]], "fit", T],
+  ["a strip that cannot scroll cuts its filters", "sheet", [["overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none;", "overflow: hidden;"]], "fit", M],
+  ["the strip does not say there is more", "page", [["if (more) strip.dataset.more = more; else delete strip.dataset.more;", ""]], "fit", M],
   ["the newest filter is out of sight", "page", [["if (far > 0) strip.scrollLeft += far + 32;", ""]], "words"],
   ["the bar lies over the last names", "sheet", [["+ var(--safe-b) + 66px); }", "+ var(--safe-b) + 8px); }"]], "fit", M],
   ["a phone on its side shows no names", "sheet", [["  .sc { flex: none; height: 440px; }", "  .sc { flex: 1; }"]], "small"],
@@ -131,7 +131,7 @@ const PLANTS = [
   ["forced colours lose the bars", "sheet", [["  .sc { --sc-all: GrayText; --sc-lit: CanvasText; --sc-hand: Highlight; --sc-out: GrayText;", "  .sc { --sc-all: Canvas; --sc-lit: Canvas; --sc-hand: Canvas; --sc-out: Canvas;"]], "access", { pick: ["forced"] }],
 ];
 
-const SIGHT = new Set(["the lines jump while a limit is dragged"]);
+const SIGHT = new Set(["the lines jump while a limit is dragged", "the newest filter is out of sight"]);
 const STANDS = { rest: ["rest", "bars"], brush: ["brush", "bars", "words"], thumbs: ["keys", "brush"], peek: ["look", "live"], small: ["phone"] };
 const told = ([name, file, change, scenario, opts]) => ({ name, scenario, opts, walks: STANDS[scenario] || [scenario], files: () => ({ [FILES[file]]: applyTransforms(source[file], change, FILES[file]) }) });
 const seen = ([name, file, , scenario]) => file === "sheet" || SIGHT.has(name) || ["scatter", "fit"].includes(scenario);
