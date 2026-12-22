@@ -14,7 +14,7 @@
 
   const S = {
     READ, field: null, uni: null, env: null, night: null, streamed: null, clock: null, cols: null, live: null, m: null, windows: null, session: null, series: null, lead: null,
-    lens: "move", lensNow: M.lensOf("move"), view: "map", filter: null, sel: -1, hover: -1, trace: -1, rest: -1, want: null, due: null, minute: null, mark: "now", playing: false, zGoal: 1,
+    lens: "move", lensNow: M.lensOf("move"), view: "map", filter: null, sel: -1, group: -1, hover: -1, trace: -1, rest: -1, want: null, due: null, minute: null, mark: "now", playing: false, zGoal: 1,
     reads: new Map(), ranks: new Map(), R: null, packs: [], told: -1, packAt: [], sectorAt: [], hub: [], hubDay: "", tops: new Set(), stay: new Set(), placed: [],
     cam: { x: 0, y: 0, z: 1 }, fit: null, v: null, spot: null, shape: "", W: 0, H: 0, dpr: 1, min: 1.2, small: false, big: false, rects: [],
     look: null, sure: null, flow: null, seq: 0, ties: null, flares: [], embers: [], warm: [], arrivals: [], loud: Infinity, paints: 0, ink: null, inkX: null, sign: "", turn: 0, inks: 0, loudly: false, painter: null, faults: {},
@@ -94,14 +94,14 @@
   }
 
   function target() {
-    const f = S.field, n = f.n, R = S.R, lens = S.lensNow, far = mix(0.3, 0.62, soft(2, 5, S.zGoal)), kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null, sized = byFlow(), rad = sized ? flowSpot().rad : f.r;
+    const f = S.field, n = f.n, R = S.R, lens = S.lensNow, far = mix(0.3, 0.62, soft(2, 5, S.zGoal)), kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : S.group >= 0 ? new Set(f.groups[S.group].m) : null, sized = byFlow(), rad = sized ? flowSpot().rad : f.r;
     const t = { rgb: new Float32Array(n * 3), glow: new Float32Array(n), alpha: new Float32Array(n), rad: new Float32Array(n), ring: new Float32Array(n) };
     for (let i = 0; i < n; i++) {
       const st = R.state[i], heat = tint(lens, st === READ ? R.values[i] : NaN, t.rgb, i * 3);
       let a = st === READ ? (heat > 0 ? 0.74 + 0.26 * heat : 0.5) : st === HELD ? 0.2 : 0.14, g = heat > 0 ? 0.22 + 0.78 * heat : 0;
       if (R.late) { a *= 0.5; g = 0; }
       if (S.filter) { if (inside(i)) a = Math.max(a, 0.8); else { a = 0.08; g = 0; } }
-      if (kin) { if (kin.has(i)) a = Math.max(a, 0.78); else { a *= far; g *= far * 0.4; } }
+      if (kin) { if (kin.has(i)) a = Math.max(a, S.sel >= 0 ? 0.78 : 0); else { a *= far; g *= far * 0.4; } }
       t.alpha[i] = a;
       t.glow[i] = g;
       t.rad[i] = rad[i];
@@ -266,7 +266,9 @@
     S.zGoal = goal.z;
     glide("cam", ms === undefined ? clamp(240 * path.S + 180, 220, 1100) : ms, (k) => { S.cam = k >= 1 ? goal : path.at(k); }, keep);
   }
-  const whole = () => fly({ x: 0, y: 0, z: 1 });
+  const ring = (k) => { S.group = k; restyle(260); notes(); }, leave = () => { if (S.group >= 0) ring(-1); };
+  const dive = (k) => { const to = M.frameOf(S.spot, S.field.groups[k].m, 0, 3, 7); if (S.sel >= 0) select(-1); ring(k); if (to) fly(to); };
+  const whole = () => { leave(); fly({ x: 0, y: 0, z: 1 }); };
   const reveal = (i, z) => fly({ x: S.spot.x[i], y: S.spot.y[i], z: z || S.cam.z });
   const covered = (i) => { const x = S.v.toX(S.spot.x[i]), y = S.v.toY(S.spot.y[i]); return x < 24 || y < 24 || x > S.W - 24 || y > S.H - 24; };
 
@@ -274,6 +276,7 @@
   function select(i, o = {}) {
     if (!S.field || i === S.sel) { if (i >= 0 && o.dive && S.view === "map") reveal(i, Math.max(S.cam.z, 5.5)); return; }
     S.sel = i;
+    S.group = -1;
     S.hover = -1;
     S.trace = -1;
     tie(280);
@@ -314,7 +317,7 @@
   const ranking = () => { if (crown && !$("fldTop").hidden) crown.paint(S.R, inside, S.view === "list"); };
   let told = null;
   function notes() {
-    const f = S.field, own = Q.troubles({ want: S.want, hub: S.small ? M.HUB_FUNDS.slice(0, 1) : M.HUB_FUNDS, map: S.faults.map, live: S.faults.live, placed: f && f.truth && f.truth.pairs === 0 ? "sector" : null, mapDay: f ? f.day : null, night: S.m ? S.m.night : null, windows: S.lead && S.lead.status === "ok" && S.windows ? S.windows.rows.length : null }), text = own.map((o) => o.text).join(" ");
+    const f = S.field, own = Q.troubles({ want: S.want, hub: S.small ? M.HUB_FUNDS.slice(0, 1) : M.HUB_FUNDS, map: S.faults.map, live: S.faults.live, placed: f && f.truth && f.truth.pairs === 0 ? "sector" : null, mapDay: f ? f.day : null, night: S.m ? S.m.night : null, windows: S.lead && S.lead.status === "ok" && S.windows ? S.windows.rows.length : null }), text = (S.group >= 0 && S.R && own.unshift({ id: "group", text: Q.groupSaid(S.R, S.group) }), own.map((o) => o.text).join(" "));
     if (text === told) return;
     told = text;
     const box = $("fldNotes");
@@ -327,6 +330,7 @@
     key.paint({ R: S.R, filter: S.filter, css: cssOf, dpr: S.dpr, size: sizeSaid(), hz: S.m.hz });
     ranking();
     chips.paint(S.R, inside);
+    if (S.group >= 0) notes();
   }
   function table() {
     const R = readingOf("move");
@@ -450,7 +454,9 @@
       return stay ? { i: stay.i, to: stay.i < 0 ? stay : null } : { i: M.pick(S.v, S.spot, S.look.rad, S.min, x, y, COARSE.matches ? 22 : 9), to: null };
     };
     const enter = (o) => {
-      const k = o.k, f = S.field, group = o.kind === "group", own = group ? f.groups[k].m : f.sec.flatMap((q, i) => (q === k ? [i] : [])), to = M.frameOf(S.spot, own, group ? 0 : 0.1, group ? 3 : 1.9, group ? 7 : 4);
+      if (o.kind === "group") { dive(o.k); return; }
+      const to = M.frameOf(S.spot, S.field.sec.flatMap((q, i) => (q === o.k ? [i] : [])), 0.1, 1.9, 4);
+      leave();
       if (to) fly(to);
     };
     const zoomAt = (x, y, k) => {
@@ -543,7 +549,7 @@
         fly({ x: S.v.planeX(p[0]) - (p[0] - S.fit.ox) / s, y: S.v.planeY(p[1]) - (p[1] - S.fit.oy) / s, z });
         return;
       }
-      if (i >= 0) { select(i); cursor.focus({ preventScroll: true }); } else if (to) { deaf = e.timeStamp + 360; tap = null; enter(to); } else if (S.sel >= 0) select(-1);
+      if (i >= 0) { select(i); cursor.focus({ preventScroll: true }); } else if (to) { deaf = e.timeStamp + 360; tap = null; enter(to); } else if (S.sel >= 0) select(-1); else leave();
     };
     plane.addEventListener("pointerup", up);
     plane.addEventListener("pointercancel", up);
@@ -644,7 +650,7 @@
     $("fldSeek").addEventListener("click", () => seek(""));
     $("fldViewB").addEventListener("click", () => setView(S.view === "list" ? "map" : "list"));
     key = B.keyPanel($("fldKey"), { filter: (range) => { S.filter = range; redraw(120); keep(); }, about });
-    crown = B.topPanel($("fldTop"), { pick: (i) => { select(i); if (S.view === "map") cursor.focus({ preventScroll: true }); }, point, group: (k) => { setView("map"); const to = M.frameOf(S.spot, S.field.groups[k].m, 0, 3, 7); if (to) fly(to); cursor.focus({ preventScroll: true }); } });
+    crown = B.topPanel($("fldTop"), { pick: (i) => { select(i); if (S.view === "map") cursor.focus({ preventScroll: true }); }, point, group: (k) => { setView("map"); dive(k); cursor.focus({ preventScroll: true }); } });
     chips = B.chipsPanel($("fldChips"), { pick: (i) => { select(i); hand.focus(); } });
     hand = B.peekPanel($("fldPeek"), { lens: setLens, point, go: (i) => { select(i); hand.focus(); }, close: () => { select(-1); if (S.view === "map") cursor.focus({ preventScroll: true }); } });
     bar = B.timePanel({ play: () => play(!S.playing), now: () => { play(false); setMinute(null); $("fldPlay").focus({ preventScroll: true }); }, seek: (m) => { if (S.playing) play(false); setMinute(m, { ms: 160 }); } });
@@ -750,7 +756,7 @@
       S.uni = uni;
       S.spot = null;
       S.shape = "";
-      if (again) { S.look = null; S.sel = held && f.at.has(held) ? f.at.get(held) : -1; S.hover = S.trace = -1; S.ties = null; }
+      if (again) { S.look = null; S.sel = held && f.at.has(held) ? f.at.get(held) : -1; S.hover = S.trace = S.group = -1; S.ties = null; }
       if (!S.painter) painterFor(plane.dataset.paint || "auto");
       if (!S.painter) { root.dataset.state = "failed"; wait("This browser cannot draw the field.", false); return; }
       let begun = again;

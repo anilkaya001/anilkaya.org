@@ -496,19 +496,27 @@ async function judgeSectors(browser, opts = {}) {
 
 async function judgeGroups(browser, opts = {}) {
   const { page, context, errors } = await openField(browser, { world: WORLD, hash: "#v=list", ...opts }), faults = [], say = (c, m) => { if (!c) faults.push(m); };
+  let lead = null;
   for (const id of ["move", "premium"]) {
     if (id !== "move") await lens(page, id);
     await page.waitForTimeout(250);
     const got = await page.evaluate(() => { const own = [...document.querySelectorAll("#fldTop .lx-tr:not(.lx-th)")].filter((r) => r.checkVisibility()); return { title: document.getElementById("fldTopT").textContent, rows: own.map((r) => [...r.querySelectorAll(".lx-tc")].map((c) => c.textContent)) }; });
-    const all_ = P.groups.map((g, k) => { const own = P.t.map((_, i) => i).filter((i) => P.g[i] === k), at = own.filter((i) => !Number.isNaN(truth(id, P.t[i]))), by = at.slice().sort((a, b) => (cell("mcap", P.t[b]) || 0) - (cell("mcap", P.t[a]) || 0) || a - b).slice(0, 2); return { v: median(at.map((i) => truth(id, P.t[i]))), n: at.length, of: own.length, name: by.map((i) => P.t[i]).join(", ") }; }).filter((g) => g.n >= 3 && (g.n >= 5 || g.n * 2 >= g.of)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || b.n - a.n);
+    const all_ = P.groups.map((g, k) => { const own = P.t.map((_, i) => i).filter((i) => P.g[i] === k), at = own.filter((i) => !Number.isNaN(truth(id, P.t[i]))), by = at.slice().sort((a, b) => (cell("mcap", P.t[b]) || 0) - (cell("mcap", P.t[a]) || 0) || a - b).slice(0, 2); return { k, v: median(at.map((i) => truth(id, P.t[i]))), n: at.length, of: own.length, name: by.map((i) => P.t[i]).join(", ") }; }).filter((g) => g.n >= 3 && (g.n >= 5 || g.n * 2 >= g.of)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || b.n - a.n);
     const dp = id === "move" ? 1 : 0, sign = (v) => { const q = (Math.floor(Math.abs(v) * 10 ** dp + 0.5) / 10 ** dp).toFixed(dp); return Number(q) === 0 ? null : (v > 0 ? "+" : MINUS) + q; };
+    lead = { ...all_.find((g) => g.name === got.rows[0][0]), sign };
     say(got.title === "Groups" && got.rows.length >= Math.min(all_.length, 6) && got.rows.every((r, k) => { const g = all_.find((q) => q.name === r[0]); return g && Math.abs(Math.abs(g.v) - Math.abs(all_[k].v)) < 1e-9 && r[1] === (g.n < g.of ? whole(g.n) + " of " + whole(g.of) : whole(g.of) + " names") && (sign(g.v) === null || r[2] === sign(g.v)); }), "groups: beside the list in " + id + " are the groups, the furthest median first, each with the names it has read: " + JSON.stringify(got.rows.slice(0, 5)) + " | " + all_.slice(0, 5).map((g) => g.name + " " + g.n + "/" + g.of + " " + g.v.toFixed(3)));
   }
   await page.evaluate(() => [...document.querySelectorAll("#fldTop .lx-tr:not(.lx-th)")].find((r) => r.checkVisibility()).querySelector(".lx-go").click());
   await page.waitForTimeout(900);
   await settle(page);
-  const s = await state(page), first = await page.evaluate(() => { const r = [...document.querySelectorAll("#fldTop .lx-tr:not(.lx-th)")][0]; return r ? r.textContent : ""; }), who = P.groups.map((g, k) => P.t.filter((_, i) => P.g[i] === k)), L = await page.evaluate(() => { const v = window.FlowsUI.field.view(); return [v.W, v.H]; }), all = await lights(page), inside = who.map((own) => own.filter((t) => { const l = all[AT.get(t)]; return l.x > 0 && l.y > 0 && l.x < L[0] && l.y < L[1]; }).length / own.length);
-  say(s.view === "map" && s.cam.z >= 2.9 && inside.some((q) => q === 1), "groups: a press shows the group whole on the map: " + JSON.stringify([s.view, s.cam.z, Math.max(...inside), first.slice(0, 20)]));
+  const s = await state(page), box = await page.evaluate(() => { const v = window.FlowsUI.field.view(); return [v.W, v.H]; }), L = await lights(page), own = L.filter((_, i) => P.g[i] === lead.k), rest = L.filter((_, i) => P.g[i] !== lead.k), dimmest = median(own.map((l) => l.alpha)), loudest = Math.max(...rest.map((l) => l.alpha)), note = await text(page, "fldNotes");
+  say(s.view === "map" && s.cam.z >= 2.9 && own.every((l) => l.x > 0 && l.y > 0 && l.x < box[0] && l.y < box[1]), "groups: a press shows the group whole on the map: " + JSON.stringify([s.view, s.cam.z, lead.name, own.length]));
+  say(dimmest > loudest * 1.2, "groups: and its lights stand out from all the others: " + [dimmest.toFixed(2), loudest.toFixed(2)]);
+  say(note === lead.name + " and peers: median " + lead.sign(lead.v) + ", " + (lead.n < lead.of ? whole(lead.n) + " of " + whole(lead.of) + " read" : whole(lead.of) + " names") + ".", "groups: a line on the map says which group it is and where it stands: " + note);
+  await page.click("#fldAll");
+  await page.waitForTimeout(900);
+  await settle(page);
+  say((await text(page, "fldNotes")) === "" && Math.max(...(await lights(page)).filter((_, i) => P.g[i] !== lead.k).map((l) => l.alpha)) > 0.9, "groups: the whole field lets the group go: " + (await text(page, "fldNotes")));
   if (errors.length) faults.push("groups: page error " + errors[0]);
   await context.close();
   const small = await openField(browser, { world: WORLD, hash: "#v=list", width: 1024, height: 768, ...opts });
@@ -697,7 +705,9 @@ try {
       ["groups in the order of the map", "flows-field-read.js", [["const listed = (R) => judged(R).sort(order(R.lens));", "const listed = (R) => judged(R);"]], judgeGroups, /furthest median first/],
       ["a name between its own light and a brighter one", "flows-field-ink.js", [[", lit: look.glow[i] > 0.05 }", " }"]], inLens("vol", "reports"), /light that is not its own/],
       ["a group's median cut at the pane's edge", "flows-field-panels.js", [["min: 96, w: \"minmax(96px, 1fr)\"", "min: 130, w: \"minmax(130px, 1fr)\""], ["min: 58, p: 1 }", "min: 58 }"]], judgeGroups, /stands whole inside the pane/],
-      ["a group's press that shows another place", "flows-field.js", [["if (to) fly(to); cursor.focus", "cursor.focus"]], judgeGroups, /group whole on the map/],
+      ["a pressed group lost in the crowd", "flows-field.js", [["S.group >= 0 ? new Set(f.groups[S.group].m) : null, sized", "null, sized"]], judgeGroups, /stand out from all the others/],
+      ["a group's line left behind", "flows-field.js", [["const whole = () => { leave(); fly(", "const whole = () => { fly("]], judgeGroups, /lets the group go/],
+      ["a group's press that shows another place", "flows-field.js", [["ring(k); if (to) fly(to); };", "ring(k); };"]], judgeGroups, /group whole on the map/],
       ["a bar without its day", "flows-field.js", [["day: F.day(S.session.day) }", "day: \"\" }"]], judgeReplay, /which day it holds/],
       ["an index said to be read in the middle", "flows-field.js", [["hub: S.small ? M.HUB_FUNDS.slice(0, 1) : M.HUB_FUNDS", "hub: M.HUB_NAMES"]], judgeAddress, /only where its figure stands/],
       ["the phone's hand over the map", "flows-field.css", [["grid-row: key / chips;", "grid-row: map / chips;"]], phone, /lane|moves nothing/],

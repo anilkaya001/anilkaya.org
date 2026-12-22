@@ -33,6 +33,7 @@
   const order = (lens) => (a, b) => (M.signedKind(lens) ? Math.abs(b.v) - Math.abs(a.v) : M.rising(lens) ? b.v - a.v : a.v - b.v) || b.read - a.read || a.k - b.k;
   const judged = (R) => R.groups.map((g, k) => ({ ...g, k })).filter((g) => g.ok && g.read >= PACK);
   const past = (R, v) => M.heatOf(R.lens, v, R.hz) > 0;
+  const groupSaid = (R, k) => { const g = { ...R.groups[k], k }, name = pack(R, g); return g.ok && g.read >= PACK ? name + ": median " + R.lens.say(g.v) + ", " + (part(g) || F.int(g.of) + " names") + "." : name + ": too few are read for a median."; };
   const listed = (R) => judged(R).sort(order(R.lens));
   const standing = (R, count) => listed(R).filter((g) => past(R, g.v)).slice(0, count);
   const leads = (R, g, count = 2) => g.at.slice().sort((a, b) => (R.cap[b] || 0) - (R.cap[a] || 0) || a - b).slice(0, count).map((i) => R.field.t[i]);
@@ -163,6 +164,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, judged, past, listed, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, furthest, kin, kinSaid, restSaid, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
+    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, judged, past, listed, groupSaid, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, furthest, kin, kinSaid, restSaid, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
   }));
 })();

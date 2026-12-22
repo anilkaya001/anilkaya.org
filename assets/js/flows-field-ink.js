@@ -44,7 +44,7 @@
       c.globalAlpha = 1;
     };
     const X = (i) => v.toX(spot.x[i]), Y = (i) => v.toY(spot.y[i]), R = (i) => Math.max(S.min, rad[i] * v.k), within = (i, pad) => { const x = X(i), y = Y(i); return x > -pad && y > -pad && x < W + pad && y < H + pad; };
-    const kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null, quiet = (i) => (kin && !kin.has(i) ? 0.4 + 0.35 * soft(2, 5, v.z) : 1);
+    const kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null, pack = !kin && S.group >= 0 ? new Set(f.groups[S.group].m) : null, quiet = (i) => ((kin && !kin.has(i)) || (pack && !pack.has(i)) ? 0.4 + 0.35 * soft(2, 5, v.z) : 1);
 
     const ticker = (i, soft_) => {
       const r = R(i), own = i === S.sel || i === S.hover, near = L.near > 0.5 || own, t = f.t[i], fs = near ? (big ? 14 : 13) : big ? 13 : small ? 11 : 12, head = S.font(500, fs), w0 = width(c, head, t), shown = near ? S.shown(i) : "", sub = S.font(400, fs - 1), w1 = shown ? width(c, sub, shown) : 0;
@@ -82,7 +82,7 @@
       items.push({ key: "f" + e.key, kind: "flare", i: e.i, text: e.said, w, h: 14, at: [[x + g, y - 7], [x - g - w, y - 7], [x - w / 2, y - g - 14], [x - w / 2, y + g]], paint: (o) => { const a = 1 - soft(0.45, 0.62, e.age); say(o.x, o.y + 11.5, e.said, head, e.lean > 0 ? S.ink.upInk : e.lean < 0 ? S.ink.downInk : S.ink.l1, a, a < 1 ? 0 : 3); } });
     }
 
-    const told = !kin && S.told >= 0 && S.told !== S.hover && within(S.told, 0) ? [S.told] : [], stars = [...told, ...(kin || L.near > 0.5 ? [] : Array.from(look.glow, (g, i) => [g * R(i), i]).filter(([q, i]) => q > 0.6 && i !== S.hover && !told.includes(i) && within(i, 0)).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i))];
+    const told = !kin && !pack && S.told >= 0 && S.told !== S.hover && within(S.told, 0) ? [S.told] : [], stars = [...told, ...(kin || L.near > 0.5 ? [] : Array.from(look.glow, (g, i) => [g * R(i), i]).filter(([q, i]) => q > 0.6 && i !== S.hover && !told.includes(i) && within(i, 0)).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i))];
     stars.forEach((i, k) => items.push(k > told.length ? ticker(i) : { ...ticker(i), must: true }));
 
     if (L.near < 0.5) S.packs.forEach((p) => {
@@ -92,7 +92,7 @@
       for (const gap of [6, 14, 24, 36]) { for (const dx of [0, -w * 0.25, w * 0.25, -w * 0.5, w * 0.5]) spots.push([x - w / 2 + dx, y0 - gap - h], [x - w / 2 + dx, y1 + gap]); spots.push([x1 + gap, y - h / 2], [x0 - gap - w, y - h / 2]); }
       const at = spots.map(([a, q]) => [clamp(a, RIM[0], Math.max(RIM[0], W - w - RIM[0])), q]), away = ([a, q]) => Math.hypot(Math.max(0, x0 - a - w, a - x1), Math.max(0, y0 - q - h, q - y1));
       items.push({ key: "g" + p.k, kind: "group", k: p.k, text: p.name + " " + p.said + (p.part ? " " + p.part : ""), must: true, over: true, tax: (q) => Math.max(0, away(at[q]) - 6) ** 2 * ADRIFT, w, h, at, paint: (o) => {
-        const a = kin ? 0.4 : 1;
+        const a = kin || (pack && p.k !== S.group) ? 0.4 : 1;
         say(o.x + AIR, o.y + h - 5 - dy, p.name, head, S.ink.l1, a, 4);
         say(o.x + AIR + at0, o.y + h - 5, p.said, head, toneInk(S, lens, p.v), a, 4);
         if (p.part) say(o.x + AIR + at0 + w2 + 8, o.y + h - 5, p.part, sub, S.ink.l3, a, 4);
@@ -117,7 +117,7 @@
     const room = small ? 9 : big ? 40 : 24, want = Math.min(small ? 30 : 220, Math.round(room * Math.pow(v.z, 1.5))), queue = [];
     if (!kin || v.z > 3) for (let i = 0; i < f.n; i++) {
       if (i === S.sel || i === S.hover || stars.includes(i) || (kin && kin.has(i)) || !within(i, 0) || look.alpha[i] < 0.1) continue;
-      queue.push([look.glow[i] * 2.6 + Math.log(1 + R(i)) * 0.42 + soft(8, 17, R(i)) * 1.6 + (S.tops.has(i) ? 3 : 0) + (S.held(i) ? -0.9 : 0) + (S.stay.has(i) ? 0.12 : 0), i]);
+      queue.push([look.glow[i] * 2.6 + Math.log(1 + R(i)) * 0.42 + soft(8, 17, R(i)) * 1.6 + (S.tops.has(i) ? 3 : 0) + (S.held(i) ? -0.9 : 0) + (S.stay.has(i) ? 0.12 : 0) + (pack && pack.has(i) ? 4 : 0), i]);
     }
     queue.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
     queue.forEach(([, i], k) => { if (k < want * 3 || R(i) > 12) items.push(ticker(i, true)); });
