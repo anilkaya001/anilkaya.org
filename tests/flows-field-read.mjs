@@ -5,7 +5,7 @@ import { DAY, NIGHT, afterBell, fieldWorld, landed } from "./lib/field-world.mjs
 import { bootModules } from "./lib/ui-boot.mjs";
 import { applyTransforms } from "./truth/mutants.mjs";
 
-const FILES = ["flows-field-model.js", "flows-field-read.js"], MINUS = "\u2212", KERNEL = bootModules(["flows-ui.js"]).window.FlowsUI;
+const FILES = ["flows-field-model.js", "flows-field-read.js", "flows-field-ink.js"], MINUS = "\u2212", KERNEL = bootModules(["flows-ui.js"]).window.FlowsUI;
 const SOURCE = Object.fromEntries(FILES.map((f) => [f, fs.readFileSync(new URL("../assets/js/" + f, import.meta.url), "utf8")]));
 const boot = (patches = {}) => { const window = { FlowsUI: KERNEL }; for (const f of FILES) new Function("window", patches[f] ? applyTransforms(SOURCE[f], patches[f], f) : SOURCE[f])(window); return window.FlowsUI; };
 const WORLD = fieldWorld({ n: 420, seed: 5 }), SAME = landed(WORLD), LATE = afterBell(WORLD.alerts), PAYLOAD = buildField({ relations: WORLD.relations, universe: WORLD.universe }), PLACED = buildField({ relations: SAME.relations, universe: SAME.universe });
@@ -139,8 +139,14 @@ function inspect(UI) {
     const total = "$" + (A.w.rows.reduce((a, r) => a + r.p, 0) / 1e6).toFixed(1) + "M", n = A.w.rows.length, at = 1170, some = A.w.rows.filter((r) => r.m <= at);
     say(Q.windowsSaid(A.s, A.w, null) === total + " in the " + n + " largest of " + WORLD.alerts.seen + " flagged windows", "windows in words: the kept are said to be the largest of those seen: " + Q.windowsSaid(A.s, A.w, null));
     say(Q.windowsSaid(A.s, A.w, at) === "$" + (some.reduce((a, r) => a + r.p, 0) / 1e6).toFixed(1) + "M by " + tick(at) + ", in " + some.length + " of the day's " + n + " largest windows", "windows in words: and a minute says how many of them had come: " + Q.windowsSaid(A.s, A.w, at));
+    say(Q.windowsSaid(A.s, A.w, null, true) === total + " in the " + n + " largest of " + WORLD.alerts.seen + " windows" && Q.windowsSaid(A.s, A.w, at, true).endsWith(" by " + tick(at) + ", in " + some.length + " of " + n + " windows"), "windows in words: the phone says the same in one line: " + Q.windowsSaid(A.s, A.w, null, true) + " | " + Q.windowsSaid(A.s, A.w, at, true));
     const all = M.windowsOf(A.f, { ...WORLD.alerts, rows: WORLD.alerts.rows.slice(0, 40), seen: 40, shed: 0 }), s = M.sessionOf(DAY, all, WORLD.series, WORLD.alerts.readAt);
     say(Q.windowsSaid(s, all, null).endsWith("in the " + all.rows.length + " flagged windows") && Q.windowsSaid(s, all, 1050) === "No flagged window by 17:30" && Q.windowsSaid(null, all, null) === "", "windows in words: a whole record is not called the largest of anything: " + Q.windowsSaid(s, all, null));
+  });
+
+  attempt("one colour a side", () => {
+    const S = { ink: { l2: "plain", upInk: "up", downInk: "down", coolInk: "cool", warmInk: "warm" } }, far = { move: 1.2, flow: 0.3, premium: 31, dealers: 0.05 }, want = { move: ["up", "down"], flow: ["up", "down"], premium: ["cool", "warm"], dealers: ["cool", "warm"] };
+    for (const [id, v] of Object.entries(far)) { const lens = M.lensOf(id), got = [UI.fieldInk.toneInk(S, lens, v), UI.fieldInk.toneInk(S, lens, -v)]; say(got.join() === want[id].join() && UI.fieldInk.toneInk(S, lens, 0) === "plain", "one colour a side: a figure in " + id + " has the colour of its lights: " + got); }
   });
 
   attempt("faults", () => {
@@ -178,7 +184,7 @@ function inspect(UI) {
 const right = inspect(boot());
 assert.deepEqual(right.faults, [], "WHAT THE FIELD SAYS passes every check of this file");
 let checks = right.count;
-const ok = (c, m) => { assert.ok(c, m); checks++; }, [MODEL, READ] = FILES;
+const ok = (c, m) => { assert.ok(c, m); checks++; }, [MODEL, READ, INK] = FILES;
 
 const wrong = [
   ["yesterday's figures in a sector's median", { [READ]: [["const at = own.filter((i) => state[i] === READ), v = M.middle(at.map((i) => values[i]));", "const at = own.filter((i) => state[i] !== NONE), v = M.middle(at.map((i) => (state[i] === READ ? values[i] : past[i])));"]] }, /sector's figure/],
@@ -196,12 +202,13 @@ const wrong = [
   ["a percentile that counts the name itself", { [MODEL]: [["if (s[mid] < v) lo = mid + 1;", "if (s[mid] <= v) lo = mid + 1;"]] }, /strictly above/],
   ["a filter's clamped end printed as a bound", { [READ]: [["low = filter[0] <= 0.0005", "low = false"]] }, /says what it holds/],
   ["older names counted in a filter", { [READ]: [["if (R.state[i] === READ && inside(lens, filter, values[i])) {", "if (inside(lens, filter, R.state[i] === READ ? values[i] : R.past[i])) {"]] }, /says what it holds/],
-  ["the kept windows called the session's", { [READ]: [['(seen !== null ? " largest of " + F.int(seen) + " flagged windows" : cut ? " largest flagged windows" : " flagged windows")', '" flagged windows"']] }, /largest of those seen/],
+  ["the kept windows called the session's", { [READ]: [['(seen !== null ? " largest of " + F.int(seen) + (brief ? " windows" : " flagged windows") : cut ? " largest flagged windows" : " flagged windows")', '" flagged windows"']] }, /largest of those seen/],
   ["a refresh that waits for silence", { [READ]: [["return () => { if (due) return; due = true; later(() => { due = false; run(); }, ms); };", "let turn = 0; return () => { const own = ++turn; later(() => { if (own === turn) run(); }, ms); };"]] }, /drawn at least every second/],
   ["the streamed read kept after the rail falls", { [READ]: [["readOf(streamed) > readOf(polled) ? streamed : polled", "true ? streamed : polled"]] }, /newer one stands/],
   ["an old read replayed as a fresh one", { [READ]: [["minute - at > GAP_MIN", "false"]] }, /past twenty minutes/],
   ["the replay's minute given as the read's", { [READ]: [['"Replay, read at " + F.tick(R.at)', '"Replay, read at " + F.tick(R.minute)']] }, /time of its read/],
   ["near zero counted on a side", { [MODEL]: [["line: 0.1, flat: 0.005, near: 0.05,", "line: 0.1, flat: 0.005, near: 0,"]] }, /count is its own|counts are/],
+  ["a figure in the other side's colour", { [INK]: [["v > 0 ? S.ink.coolInk : S.ink.warmInk", "(v > 0) === (lens.kind === \"gamma\") ? S.ink.coolInk : S.ink.warmInk"]] }, /colour of its lights/],
   ["ties to report dropped", { [READ]: [["if (v === first) next.push(i);", "if (v === first && !next.length) next.push(i);"]] }, /ties told/],
   ["partners said to be near that are not", { [READ]: [["near = new Set(M.nearestTo(spot, i, k))", "near = new Set(own)"]] }, /stand near it/],
   ["the end of the replay a view of its own", { [READ]: [["minute < session.end ? M.replayAt", "minute <= session.end ? M.replayAt"]] }, /resting view/],

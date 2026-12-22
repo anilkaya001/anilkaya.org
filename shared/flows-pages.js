@@ -217,7 +217,7 @@ export const FLOWS_TABS = Object.freeze([
   { href: "/flows/", label: "Home", glyph: "home", keys: ["overview"] },
   { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), "watch"] },
   { href: "/flows/ticker/", label: "Search", glyph: "search", keys: ["ticker"], search: true },
-  { href: "/flows/market/", label: "Market", glyph: "market", group: "railMarket", keys: groupKeys("railMarket") },
+  { href: "/flows/market/", label: "Market", glyph: "market", group: "railMarket", keys: [...groupKeys("railMarket"), "field"] },
 ].map((tab) => Object.freeze({ ...tab, keys: Object.freeze(tab.keys) })));
 
 const TABS = FLOWS_TABS;

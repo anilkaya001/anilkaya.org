@@ -8,7 +8,7 @@
   const COLS = "t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", LIVE = "strips,strips:series,alerts", PLAY_S = 36, STEP_MS = 700, PULSE_MS = 900, PACKS = 3, FLARE_PX = 5;
   const plane = $("fldPlane"), cursor = $("fldCur"), status = $("fldStatus"), tabs = [...$("fldLens").querySelectorAll('[role="tab"]')], inkC = h("canvas", { class: "fld-c fld-ink", "aria-hidden": "true" });
   plane.insertBefore(inkC, cursor);
-  const HALF = new Set((root.dataset.half || "").split(" ").filter(Boolean)), FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)"), PHONE = matchMedia("(max-width: 899.98px)");
+  const HALF = new Set((root.dataset.half || "").split(" ").filter(Boolean)), FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)"), PHONE = matchMedia("(max-width: 899.98px)"), BRIEF = matchMedia("(max-width: 1199.98px)");
   const still = () => UI.reduced(), set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const get = (url) => fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
 
@@ -17,7 +17,7 @@
     lens: "move", lensNow: M.lensOf("move"), view: "map", filter: null, sel: -1, hover: -1, trace: -1, rest: -1, want: null, minute: null, mark: "now", playing: false, zGoal: 1,
     reads: new Map(), ranks: new Map(), R: null, packs: [], packAt: [], sectorAt: [], hub: [], hubDay: "", tops: new Set(), stay: new Set(), placed: [],
     cam: { x: 0, y: 0, z: 1 }, fit: null, v: null, spot: null, shape: "", W: 0, H: 0, dpr: 1, min: 1.2, small: false, big: false, rects: [],
-    look: null, sure: null, flow: null, seq: 0, ties: null, flares: [], embers: [], arrivals: [], loud: Infinity, paints: 0, ink: null, inkX: null, painter: null, faults: {},
+    look: null, sure: null, flow: null, seq: 0, ties: null, flares: [], embers: [], warm: [], arrivals: [], loud: Infinity, paints: 0, ink: null, inkX: null, painter: null, faults: {},
   };
 
   const jobs = new Map();
@@ -74,7 +74,7 @@
   function gather() {
     const R = S.R = readingOf(S.lens), lens = S.lensNow = R.lens;
     S.packs = S.filter ? [] : Q.standing(R, S.small ? 2 : PACKS).map((g) => ({ k: g.k, name: Q.pack(R, g), said: lens.say(g.v), part: S.small ? "" : Q.part(g), v: g.v }));
-    S.hub = Q.hubSaid(R, S.small);
+    S.hub = Q.hubSaid(R);
     S.hubDay = R.live ? "" : F.day(S.m.day || "");
     S.tops = new Set(M.standouts(lens, R.values, (i) => R.state[i] === READ && inside(i), S.field.r, (M.signedKind(lens) ? 2 : 4) / (S.small ? 2 : 1)).flat());
   }
@@ -206,7 +206,7 @@
   function discs(now) {
     const out = [], f = S.field, core = Math.min(f.hub * S.spot.A * S.v.s, f.hub * S.spot.B * S.v.s) * 1.02;
     out.push({ x: 0, y: 0, r: core, w: 1, rgb: S.ink.quiet, a: 0.3 });
-    for (const e of S.embers) { const mid = e.i === f.n, r = flareR(e.p) * 1.9 + 4; out.push({ x: mid ? 0 : S.spot.x[e.i], y: mid ? 0 : S.spot.y[e.i], r: mid ? Math.max(core * 1.25, r) : r, w: 0, glow: true, rgb: leanInk(e.lean), a: (mid ? 0.22 : 0.66) * e.heat * (S.sel >= 0 && e.i !== S.sel ? 0.4 : 1) }); }
+    for (const e of S.embers) { const mid = e.i === f.n, r = flareR(e.p) * 1.9 + 4; out.push({ x: mid ? 0 : S.spot.x[e.i], y: mid ? 0 : S.spot.y[e.i], r: mid ? Math.max(core * 1.25, r) : r, w: 0, glow: true, ember: true, rgb: leanInk(e.lean), a: (mid ? 0.22 : 0.66) * e.heat * (S.sel >= 0 && e.i !== S.sel ? 0.4 : 1) }); }
     S.flares = [];
     const flare = (r, age) => {
       if (r.i < 0 && !r.hub) return;
@@ -220,6 +220,7 @@
     const ring = (i, pad, w, al) => { if (i >= 0) out.push({ x: S.spot.x[i], y: S.spot.y[i], r: Math.max(S.min, S.look.rad[i] * S.v.k) + pad, w, rgb: S.ink.white, a: al }); };
     if (S.hover !== S.sel) ring(S.hover, 4, 1.25, 0.75);
     ring(S.sel, 5, 1.75, 0.95);
+    S.warm = out.filter((d) => d.ember);
     return out;
   }
 
@@ -295,7 +296,7 @@
     $("fldTop").hidden = i >= 0;
     if (i < 0) { hand.paint(null); if (crown && S.R) crown.paint(S.R, inside); return; }
     const R = readingOf("move"), near = ([j, r], way) => ({ i: j, t: f.t[j], r: r * way });
-    hand.paint({ t: f.t[i], lens: S.lens, px: R.px[i], chg: R.chg[i], place: placeOf(i), stamp: whenOf(i), of: (lens) => readAs(i, lens), partners: f.partners[i].map((p) => near(p, 1)), against: f.against[i].map((p) => near(p, -1)), near: Q.company(f, S.spot, i) });
+    hand.paint({ t: f.t[i], lens: S.lens, unit: S.lensNow.label, at: (j) => ({ ...readAs(j, S.lensNow), lens: S.lensNow }), px: R.px[i], chg: R.chg[i], place: placeOf(i), stamp: whenOf(i), of: (lens) => readAs(i, lens), partners: f.partners[i].map((p) => near(p, 1)), against: f.against[i].map((p) => near(p, -1)), near: Q.company(f, S.spot, i) });
   }
 
   const sizeSaid = () => (byFlow() ? "Area is the session's option premium." : S.field.size && S.field.size.floor > 0 ? "Area is market value; the smallest light is " + F.money(S.field.size.floor, false, 0) + " or less." : "Area is market value.");
@@ -303,7 +304,7 @@
   function words() {
     if (!S.m || !S.R) return;
     clearTimeout(wake2);
-    const R = S.R, now = Date.now(), [a, b] = Q.headline(R, S.filter, S.m.hz), st = Q.stamp(R, S.m, S.clock, now), said = $("fldSaid"), stamp = $("fldStamp"), next = S.clock && st.kind === "live" ? S.clock.nextAt(now) : null;
+    const R = S.R, now = Date.now(), [a, b] = Q.headline(R, S.filter, S.m.hz), st = Q.stamp(R, S.m, UI.rt && typeof UI.rt.feeds === "function" && UI.rt.feeds("px") ? S.clock : null, now), said = $("fldSaid"), stamp = $("fldStamp"), next = S.clock && st.kind === "live" ? S.clock.nextAt(now) : null;
     if (said.textContent !== a + (b ? " " + b : "")) said.replaceChildren(...rich(a), b ? h("span", null, " ", rich(b)) : "");
     if (!stamp.firstChild) stamp.append(h("span"), h("span", { class: "fld-rest" }));
     set(stamp.firstChild, st.text);
@@ -331,7 +332,7 @@
   }
   function table() {
     const R = readingOf("move");
-    list.show({ field: S.field, lens: S.lensNow, of: readingOf, px: R.px, chg: R.chg, priced: R.priced, cap: S.m.cap, filter: S.filter, inside, sel: S.sel, night: nightly(), why });
+    list.show({ field: S.field, lens: S.lensNow, of: readingOf, px: R.px, chg: R.chg, priced: R.priced, cap: S.m.cap, filter: S.filter, inside, sel: S.sel, night: nightly(), why, small: PHONE.matches });
   }
   function resting() {
     const f = S.field, R = S.R;
@@ -359,7 +360,7 @@
   }
 
   const markOf = (m) => { if (m === null) return "now"; const r = M.readAtMinute(S.session, m); return r ? r.m + (m - r.m > Q.GAP_MIN ? "l" : "") : "no" + Math.floor(m); };
-  const clock = () => { if (S.session) bar.paint({ minute: S.minute, playing: S.playing, said: Q.windowsSaid(S.session, S.windows, S.minute), lean: Q.leanSaid(S.session, S.minute) }); };
+  const clock = () => { if (S.session) bar.paint({ minute: S.minute, playing: S.playing, said: Q.windowsSaid(S.session, S.windows, S.minute, BRIEF.matches), lean: Q.leanSaid(S.session, S.minute) }); };
   function setMinute(m, o = {}) {
     if (!S.session) return;
     const to = m === null || m >= S.session.end - 0.01 ? null : Math.max(m, S.session.open), mark = markOf(to), turn = mark !== S.mark || o.force;
@@ -430,7 +431,7 @@
     if (S.session && (o.m !== null || S.minute !== null)) setMinute(o.m, { ms: first ? 0 : 260 });
     redraw(first ? 0 : 260);
     select(i === undefined ? -1 : i);
-    if (o.z !== null) { const cam = M.held({ x: o.c ? o.c[0] : 0, y: o.c ? o.c[1] : 0, z: o.z }, S.spot); if (first) { S.cam = cam; S.zGoal = cam.z; } else fly(cam); } else if (!first) whole();
+    if (o.z !== null) { const at = o.c || (i === undefined ? [0, 0] : [S.spot.x[i], S.spot.y[i]]), cam = M.held({ x: at[0], y: at[1], z: o.z }, S.spot); if (first) { S.cam = cam; S.zGoal = cam.z; } else fly(cam); } else if (!first) whole();
     setView(o.v === "list" ? "list" : "map");
     keep();
   }
@@ -651,7 +652,8 @@
   function about(opener) {
     if (!dlg) dlg = UI.lux.sheet({ id: "fldInfoDlg", title: "How to read the field", wide: true });
     const f = S.field, t = f && f.truth, own = t ? t[S.shape || "wide"] : null, p = (text) => h("p", { class: "fld-dp" }, text), head = (text) => h("h3", { class: "fld-dh" }, text), rows = (own_) => h("dl", { class: "fld-dl" }, own_.map(([a, b]) => [h("dt", null, a), h("dd", null, b)])), pc = (v) => F.pct(v, 0), n = f && f.night ? f.night[S.shape || "wide"] : null, w = S.windows;
-    dlg.body.replaceChildren(...[
+    const col = (...kids) => h("div", null, kids.filter(Boolean));
+    dlg.body.replaceChildren(h("div", { class: "fld-dg" }, col(
       head("Where a light stands"),
       p("Names whose daily moves track each other, beyond the market, sit close together. Names that move against each other are kept apart. Only a light's nearest neighbours say something; farther off, distance means nothing."),
       own && real(own.near) ? rows([
@@ -662,6 +664,10 @@
         n && real(n.mid) ? [F.pct(n.mid, 1), "of the width is the median move of a light since " + F.day(f.night.from) + "."] : null,
       ].filter(Boolean)) : null,
       p("A line joins a name to its five closest partners."),
+      head("The replay"),
+      p("A flare is a flagged window, its area the premium, five pixels at least. Its glow fades over a quarter of an hour. Index and index-fund windows flare at the centre."),
+      w && w.rows.length ? p((w.full ? "It holds the day's " + F.int(w.rows.length) + " largest flagged windows, each " + F.money(w.floor, false, 1) + " or more." : "It holds every flagged window read so far, " + F.int(w.rows.length) + ".") + (w.off.length ? " " + Q.names(w.off.length) + " in them " + (w.off.length === 1 ? "is" : "are") + " not on the field: " + w.off.slice(0, 6).join(", ") + (w.off.length > 6 ? " and " + F.int(w.off.length - 6) + " more" : "") + "." : "")) : null,
+    ), col(
       head("What the colour says"),
       rows([
         ["Move", "The move since the last close, in the name's own typical days."], ["Flow", "Calls bought less sold, minus puts bought less sold, over all premium."], ["Volatility", "Implied volatility against its own past year."],
@@ -669,11 +675,9 @@
       ]),
       p("A light carries colour once it passes the line in the key. The figure by a group is the median of its names read now. It needs five of them, or half."),
       p(sizeSaid() + " A dim ring keeps an older figure, with its date."),
-      head("The replay"),
-      p("A flare is a flagged window, its area the premium, five pixels at least. Its glow fades over a quarter of an hour. Index and index-fund windows flare at the centre."),
-      w && w.rows.length ? p((w.full ? "It holds the day's " + F.int(w.rows.length) + " largest flagged windows, each " + F.money(w.floor, false, 1) + " or more." : "It holds every flagged window read so far, " + F.int(w.rows.length) + ".") + (w.off.length ? " " + Q.names(w.off.length) + " in them " + (w.off.length === 1 ? "is" : "are") + " not on the field: " + w.off.slice(0, 6).join(", ") + (w.off.length > 6 ? " and " + F.int(w.off.length - 6) + " more" : "") + "." : "")) : null,
+      head("Getting around"),
       p("Drag to pan, scroll or pinch to zoom, double-click to dive. Type a ticker to fly to it. Space plays the session."),
-    ].filter(Boolean));
+    )));
     dlg.open(opener);
   }
 
@@ -811,7 +815,7 @@
       state: () => ({ lens: S.lens, view: S.view, sel: S.sel >= 0 ? S.field.t[S.sel] : null, minute: S.minute, playing: S.playing, cam: { ...S.cam }, filter: S.filter, paints: S.paints, moving: jobs.size, painter: S.painter ? S.painter.kind : null, shape: S.shape, faults: { ...S.faults }, session: S.session ? { open: S.session.open, close: S.session.close, end: S.session.end, stop: S.session.stop } : null }),
       view: () => (S.v ? { s: S.v.s, k: S.v.k, x: S.v.x, y: S.v.y, z: S.v.z, ox: S.v.ox, oy: S.v.oy, W: S.W, H: S.H, s0: S.fit.s0 } : null),
       light: (t) => { const i = S.field ? S.field.at.get(t) : undefined; return i === undefined || !S.v ? null : { i, x: S.v.toX(S.spot.x[i]), y: S.v.toY(S.spot.y[i]), r: Math.max(S.min, S.look.rad[i] * S.v.k), rgb: Array.from(S.look.rgb.slice(i * 3, i * 3 + 3)), glow: S.look.glow[i], alpha: S.look.alpha[i], ring: S.look.ring[i], value: S.R.values[i], state: S.R.state[i] }; },
-      labels: () => S.placed.slice(), flares: () => S.flares.slice(), boxes: () => boxes(), read: (x, y) => S.painter.read(x, y, S.dpr), repaint: (kind) => { painterFor(kind); measure(); refit(0); paint(performance.now()); return S.painter.kind; }, frame: () => paint(performance.now()),
+      labels: () => S.placed.slice(), flares: () => S.flares.slice(), embers: () => S.warm.map((e) => ({ x: S.v.toX(e.x), y: S.v.toY(e.y), r: e.r })), boxes: () => boxes(), read: (x, y) => S.painter.read(x, y, S.dpr), repaint: (kind) => { painterFor(kind); measure(); refit(0); paint(performance.now()); return S.painter.kind; }, frame: () => paint(performance.now()),
     }),
   }));
 })();

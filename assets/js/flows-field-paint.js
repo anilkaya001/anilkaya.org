@@ -13,9 +13,9 @@
   const padOf = (R) => HALO_PAD * smooth(0, 13, R + 2.5);
   const reachOf = (R, g) => R + (R * HALO_REACH + padOf(R)) * Math.pow(g, 0.7);
   const haloAt = (u) => Math.pow(1 - clamp(u, 0, 1), HALO_FALL);
-  const hollowOf = (ring, R) => ring * smooth(2.1, 3.6, R);
+  const hollowOf = (ring, R) => ring * smooth(4, 7, R);
   const orbAt = (u, R, g, a, hollow) => {
-    const q = Math.sqrt(g), solid = smooth(2.2, 5.5, R), body = 1 + (0.44 + 0.5 * q + (0.2 * q - 0.18 - 0.36 * q) * u * u - 1) * solid;
+    const q = Math.sqrt(g), solid = smooth(2.2, 5.5, R), body = 1 + (0.6 + 0.36 * q + (0.08 * q - 0.42) * u * u - 1) * solid;
     return { a: a * body * (1 - hollow * (1 - RING_FILL)), heart: HEART * Math.pow(g, 0.7) * a * (1 - hollow) * (1 - smooth(0, 0.82, u)) * (0.45 + 0.55 * solid) };
   };
   const rimOf = (R, g, hollow) => smooth(2.2, 5.5, R) * (0.5 + 0.4 * Math.sqrt(g)) * (1 - hollow) + hollow * 0.95;
@@ -144,9 +144,9 @@ uniform int uHalo;in vec2 vD;flat in vec4 fC;flat in vec4 fK;flat in float fH;ou
 void main(){
   float d=length(vD),R=fK.x;
   if(uHalo==1){float u=clamp(d/max(fK.w,.001),0.,1.),i=${exact(HALO_GAIN)}*fK.y*fH*pow(1.-u,${exact(HALO_FALL)});oC=vec4(fC.rgb*i,i);return;}
-  float hollow=fK.z*smoothstep(2.1,3.6,R),cut=clamp(R-d+.5,0.,1.),edge=cut*clamp(d-(R-${exact(RIM)})+.5,0.,1.);
+  float hollow=fK.z*smoothstep(4.,7.,R),cut=clamp(R-d+.5,0.,1.),edge=cut*clamp(d-(R-${exact(RIM)})+.5,0.,1.);
   float g=clamp(fK.y,0.,1.),q=sqrt(g),u=clamp(d/max(R,.001),0.,1.),solid=smoothstep(2.2,5.5,R);
-  float body=1.+(.44+.5*q+(.2*q-.18-.36*q)*u*u-1.)*solid,A=fC.a*body*(1.-hollow*(1.-${exact(RING_FILL)}));
+  float body=1.+(.6+.36*q+(.08*q-.42)*u*u-1.)*solid,A=fC.a*body*(1.-hollow*(1.-${exact(RING_FILL)}));
   float h=${exact(HEART)}*pow(g,.7)*fC.a*(1.-hollow)*(1.-smoothstep(0.,.82,u))*(.45+.55*solid);
   vec4 orb=vec4(fC.rgb*A*(1.-h)+vec3(h),A*(1.-h)+h)*cut;
   float line=edge*fC.a*(solid*(.5+.4*q)*(1.-hollow)+hollow*.95);

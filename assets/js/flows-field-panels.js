@@ -105,7 +105,7 @@
     return {
       paint(R, inside) {
         lens = R.lens;
-        const signed = M.signedKind(lens), tall = body.clientHeight || 300, most = clamp(Math.floor((tall - (signed ? 2 : 1) * 24) / 24), 4, 24), sets = M.standouts(lens, R.values, (i) => R.state[i] === Q.READ && inside(i), R.field.r, signed ? Math.floor(most / 2) : most);
+        const signed = M.signedKind(lens), tall = body.clientHeight || 300, step = tall > 640 ? 30 : tall > 240 ? 24 : 22, most = clamp(Math.floor(tall / step) - (signed ? 2 : 1), 4, 40), sets = M.standouts(lens, R.values, (i) => R.state[i] === Q.READ && inside(i), R.field.r, signed ? Math.floor(most / 2) : most);
         put(meta, lens.unit);
         list().set(sets.flatMap((own, k) => (own.length ? [{ band: ENDS[lens.id][k] }, ...own.map((i) => row(R, i))] : [])));
       },
@@ -128,23 +128,39 @@
     };
   }
 
+  function kinTable(host, on, o) {
+    let now = o;
+    const said = (r) => (r.r < 0 ? MINUS : "") + F.px(Math.abs(r.r), 2), own = T.table(host, {
+      label: "Names " + o.t + " moves with", key: (r) => (r.band === undefined ? r.t : "band"), fill: [21, 28],
+      cols: () => [{ ...cell.name({ size: 18, min: 58 }), t: now.partners.length ? "Moves with" : "Moves against" }, { k: "r", t: "Corr.", min: 38, said: "Correlation of daily moves, beyond the market", f: (n, r) => put(n, said(r)) }, { k: now.lens, t: now.unit, min: Math.max(46, now.unit.length * 6), f: (n, r) => { const x = now.at(r.i), has = real(x.v), text = has ? x.lens.say(x.v) : null; put(n, text, has && !x.old ? toneOf(x.lens, text) || "flat" : "flat"); attr(n, "data-old", x.old ? "1" : null); why(n, x.note || null); } }],
+      said: (r) => r.t + ", correlation " + said(r), pick: (r) => { on.go(r.i); return true; }, peek: (r) => on.point(r && r.band === undefined ? r.i : -1),
+    });
+    return (next) => {
+      now = next;
+      const room = Math.floor((host.clientHeight - 18) / 21);
+      let a = next.partners.length, b = next.against.length;
+      while (a + b + (a && b ? 1 : 0) > room && (a > 2 || b > 1)) { if (b > 1 && b >= a - 2) b--; else if (a > 2) a--; else b--; }
+      own.set([...next.partners.slice(0, a), ...(a && b ? [{ band: "Moves against" }] : []), ...next.against.slice(0, b)]);
+    };
+  }
+
   function peekPanel(host, on) {
     let made = null;
     const build = (o) => {
-      const t = o.t, link = h("a", { href: ticker(t) }, t), firm = h("p", { class: "fld-pk-n" }), px = h("b", { class: "fld-pk-px" }), day = h("span", { class: "fld-pk-d" }), when = h("small"), near = h("p", { class: "fld-pk-s" });
+      const t = o.t, link = h("a", { href: ticker(t) }, t), firm = h("p", { class: "fld-pk-n" }), px = h("b", { class: "fld-pk-px" }), day = h("span", { class: "fld-pk-d" }), when = h("small"), near = h("p", { class: "fld-pk-s" }), more = o.partners.length || o.against.length ? h("div", { class: "fld-kin-t" }) : null;
       const measures = M.LENSES.map((lens) => {
         const v = h("b"), bar = h("i"), el = h("button", { type: "button", class: "fld-m", "data-lens": lens.id, onclick: () => on.lens(lens.id) }, h("span", null, lens.label), bar, v);
         return { lens, v, bar, el };
       });
       const kin = (rows, sign) => h("ul", { class: "fld-ps" }, rows.map((p) => h("li", null, h("a", { class: "fld-p", href: "#s=" + encodeURIComponent(p.t), "aria-label": p.t + ", correlation " + (p.r < 0 ? MINUS : "") + F.px(Math.abs(p.r), 2), onclick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); on.go(p.i); }, onpointerenter: () => on.point(p.i), onpointerleave: () => on.point(-1) }, h("b", null, p.t), h("span", null, sign + F.px(Math.abs(p.r), 2))))));
       host.replaceChildren(
-        h("header", { class: "ui-mod-h fld-pk-h" }, mark(t, 22), h("h2", { class: "ui-mod-t", id: "fldPeekT" }, link), firm, h("span", { class: "ui-mod-sp" }), h("button", { type: "button", class: "lx-x", "aria-label": "Let go of " + t, onclick: on.close }, UI.glyph("x"))),
+        h("header", { class: "ui-mod-h fld-pk-h" }, mark(t, 22), h("h2", { class: "ui-mod-t", id: "fldPeekT" }, link), firm, h("span", { class: "ui-mod-sp" }), h("a", { class: "ui-more fld-open", href: ticker(t), "aria-label": "Open " + t }, "Open"), h("button", { type: "button", class: "lx-x", "aria-label": "Let go of " + t, onclick: on.close }, UI.glyph("x"))),
         h("p", { class: "fld-pk-p" }, px, day, when),
         h("ul", { class: "fld-ms" }, measures.map((m) => h("li", null, m.el))),
-        h("div", { class: "fld-kin" }, h("h3", null, o.partners.length ? "Moves with" : "No name moves with it closely"), o.partners.length ? kin(o.partners, "") : null, o.against.length ? h("h3", null, "Moves against") : null, o.against.length ? kin(o.against, MINUS) : null, near),
-        h("a", { class: "ui-more fld-open", href: ticker(t) }, "Open " + t),
+        h("div", { class: "fld-kin" }, o.partners.length ? kin(o.partners, "") : null, o.against.length ? kin(o.against, MINUS) : null),
+        ...[more, near].filter(Boolean),
       );
-      return { t, firm, px, day, when, near, measures };
+      return { t, firm, px, day, when, near, measures, kin: more ? kinTable(more, on, o) : null };
     };
     return {
       paint(o) {
@@ -156,6 +172,7 @@
         put(m.day, moved || DASH, real(o.chg) ? (o.chg > 0 ? "up" : o.chg < 0 ? "down" : "flat") : "flat");
         m.when.textContent = o.stamp;
         m.near.textContent = o.near;
+        if (m.kin) m.kin(o);
         for (const x of m.measures) {
           const { v, old, rank, note } = o.of(x.lens), has = real(v), said = has ? x.lens.say(v) : DASH;
           put(x.v, said, old ? "flat" : toneOf(x.lens, said) || "flat");
@@ -219,6 +236,8 @@
     const title = h("h2", { class: "ui-mod-t", id: "fldListT" }, "Every name"), meta = h("span", { class: "lx-meta" }), body = h("div", { class: "fld-list-b" }), none = h("p", { class: "fld-empty", hidden: true }, "No name sits in this range.");
     host.replaceChildren(h("header", { class: "ui-mod-h" }, title, meta), body, none);
     let o = null, made = null, was = "";
+    const edge = () => { body.toggleAttribute("data-moved", body.scrollTop > 1); body.toggleAttribute("data-more", body.scrollHeight - body.scrollTop - body.clientHeight > 24); };
+    body.addEventListener("scroll", edge, { passive: true });
     const lensCol = (lens, p) => ({
       k: lens.id, t: lens.label, min: Math.max(54, lens.label.length * 7), p, by: (r) => { const R = o.of(lens.id); return R.state[r.i] === Q.READ ? R.values[r.i] : null; },
       f: (n, r) => {
@@ -244,9 +263,10 @@
         none.hidden = rows.length > 0;
         body.hidden = !rows.length;
         const rest = rows.length - rows.filter((r) => R.state[r.i] === Q.READ).length;
-        put(meta, Q.names(rows.length) + " by " + lens.unit + (rest && R.count.held ? "; " + F.int(rest) + " of them at the close of " + o.night : ""));
+        put(meta, Q.names(rows.length) + " by " + lens.unit + (rest && R.count.held && !o.small ? "; " + F.int(rest) + " of them at the close of " + o.night : ""));
         if (key !== was) { was = key; made.sortBy(null, null); body.scrollTop = 0; }
         made.set(rows);
+        edge();
       },
       size() { if (made) made.ask(); },
       find(t) { const go = [...body.querySelectorAll(".lx-tr")].find((r) => { const k = r.querySelector(".lx-tk"); return k && k.textContent === t; }); if (go) { go.scrollIntoView({ block: "center" }); const b = go.querySelector(".lx-go"); if (b) b.focus({ preventScroll: true }); } },

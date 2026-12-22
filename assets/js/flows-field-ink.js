@@ -20,12 +20,12 @@
     return w;
   }
 
-  const SHIFTS = [[0, 0], [12, 0], [-12, 0], [0, 9], [0, -9], [12, 9], [-12, 9], [12, -9], [-12, -9], [26, 0], [-26, 0], [0, 18], [0, -18], [26, 18], [-26, 18], [26, -18], [-26, -18]];
+  const SHIFTS = [[0, 0], [12, 0], [-12, 0], [0, 9], [0, -9], [12, 9], [-12, 9], [12, -9], [-12, -9], [26, 0], [-26, 0], [0, 18], [0, -18], [26, 18], [-26, 18], [26, -18], [-26, -18], [0, 28], [0, -28], [48, 0], [-48, 0], [30, 30], [-30, 30], [30, -30], [-30, -30], [0, 42], [0, -42]], AIR = 8;
   const levels = (z) => ({ far: 1 - soft(1.7, 2.6, z), near: soft(4.2, 6, z) });
 
   function toneInk(S, lens, v) {
     if (!real(v) || !M.signedKind(lens) || Math.abs(v) < lens.flat) return S.ink.l2;
-    return lens.kind === "sign" ? (v > 0 ? S.ink.upInk : S.ink.downInk) : (v > 0) === (lens.kind === "gamma") ? S.ink.coolInk : S.ink.warmInk;
+    return lens.kind === "sign" ? (v > 0 ? S.ink.upInk : S.ink.downInk) : v > 0 ? S.ink.coolInk : S.ink.warmInk;
   }
 
   const sectorPx = (S) => (S.big ? 15 : S.small ? 11 : 13);
@@ -62,11 +62,11 @@
     };
 
     if (S.hub.length) {
-      const x = v.toX(0), y = v.toY(0), reach = f.hub * spot.A * v.s, head = S.font(400, big ? 15 : small ? 11 : 12), line = S.font(500, big ? 17 : small ? 11 : 12), lh = big ? 24 : small ? 14 : 16, rows = S.hub, top = [S.hubDay ? "Market, " + S.hubDay : "Market"], w = Math.max(width(c, head, top[0]), ...rows.map((r) => width(c, line, r.t + "  " + r.said))), h = lh * (rows.length + 1) + 2;
-      if (x > -reach && y > -reach && x < W + reach && y < H + reach) items.push({ key: "hub", kind: "hub", text: [top[0], ...rows.map((r) => r.t + " " + r.said)].join(" "), over: true, w, h, at: [[x - w / 2, y - h / 2]], paint: (o) => {
+      const x = v.toX(0), y = v.toY(0), reach = f.hub * spot.A * v.s, tight = Math.min(reach, f.hub * spot.B * v.s) < 46, head = S.font(400, big ? 15 : tight ? 11 : 12), line = S.font(500, big ? 17 : 12), lh = big ? 24 : tight ? 14 : 16, rows = tight ? [{ t: "", said: S.hub[0].said, v: S.hub[0].v }, S.hubDay ? { t: "", said: S.hubDay, v: 0 } : null].filter(Boolean) : S.hub, top = [tight ? S.hub[0].t : S.hubDay ? "Market, " + S.hubDay : "Market"], w = Math.max(width(c, head, top[0]), ...rows.map((r) => width(c, line, r.t + "  " + r.said))), h = lh * (rows.length + 1) + 2;
+      if (x > -reach && y > -reach && x < W + reach && y < H + reach) items.push({ key: "hub", kind: "hub", text: [top[0], ...rows.map((r) => (r.t ? r.t + " " : "") + r.said)].join(" "), over: true, w, h, at: [[x - w / 2, y - h / 2]], paint: (o) => {
         const mid = o.x + w / 2, a = kin ? 0.45 : 1, tw = width(c, head, top[0]);
         say(mid - tw / 2, o.y + lh - 4, top[0], head, S.ink.l3, a);
-        rows.forEach((r, k) => { const p = width(c, line, r.t), q = width(c, line, r.said), at = mid - (p + 7 + q) / 2, yy = o.y + lh * (k + 2) - 4; say(at, yy, r.t, line, S.ink.l2, a); say(at + p + 7, yy, r.said, line, r.v > 0 ? S.ink.upInk : r.v < 0 ? S.ink.downInk : S.ink.l2, a); });
+        rows.forEach((r, k) => { const p = r.t ? width(c, line, r.t) + 7 : 0, q = width(c, line, r.said), at = mid - (p + q) / 2, yy = o.y + lh * (k + 2) - 4; if (p) say(at, yy, r.t, line, S.ink.l2, a); say(at + p, yy, r.said, line, r.v > 0 ? S.ink.upInk : r.v < 0 ? S.ink.downInk : S.ink.l2, a); });
       } });
     }
 
@@ -85,24 +85,26 @@
     for (const i of stars) items.push(ticker(i));
 
     if (L.near < 0.5) S.packs.forEach((p) => {
-      const b = S.packAt[p.k], head = S.font(500, big ? 16 : small ? 12 : 13), sub = S.font(400, big ? 14 : 12), w1 = width(c, head, p.name), w2 = width(c, head, p.said), w3 = p.part ? width(c, sub, p.part) + 8 : 0, w = w1 + 7 + w2 + w3, x = v.toX(b.x), up = v.toY(b.y0) - 6 - b.r * v.k, dn = v.toY(b.y1) + 6 + b.r * v.k, h = big ? 20 : 17;
+      const b = S.packAt[p.k], head = S.font(500, big ? 16 : small ? 12 : 13), sub = S.font(400, big ? 14 : 12), w1 = width(c, head, p.name), w2 = width(c, head, p.said), w3 = p.part ? width(c, sub, p.part) + 8 : 0, w = w1 + 7 + w2 + w3 + AIR * 2, x = v.toX(b.x), up = v.toY(b.y0) - 6 - b.r * v.k, dn = v.toY(b.y1) + 6 + b.r * v.k, h = big ? 20 : 17;
       if (x < 0 || x > W || dn < 0 || up > H) return;
       const spots = [];
       for (const dx of [0, -w * 0.3, w * 0.3, -w * 0.5, w * 0.5]) spots.push([x - w / 2 + dx, up - h], [x - w / 2 + dx, dn]);
       for (const dy of [14, 28, 44]) spots.push([x - w / 2, up - h - dy], [x - w / 2, dn + dy]);
       items.push({ key: "g" + p.k, kind: "group", k: p.k, text: p.name + " " + p.said + (p.part ? " " + p.part : ""), must: true, w, h, at: spots.map(([a, q]) => [clamp(a, 4, Math.max(4, W - w - 4)), q]), paint: (o) => {
         const a = kin ? 0.4 : 1;
-        say(o.x, o.y + h - 5, p.name, head, S.ink.l1, a, 4);
-        say(o.x + w1 + 7, o.y + h - 5, p.said, head, toneInk(S, lens, p.v), a, 4);
-        if (p.part) say(o.x + w1 + 7 + w2 + 8, o.y + h - 5, p.part, sub, S.ink.l3, a, 4);
+        say(o.x + AIR, o.y + h - 5, p.name, head, S.ink.l1, a, 4);
+        say(o.x + AIR + w1 + 7, o.y + h - 5, p.said, head, toneInk(S, lens, p.v), a, 4);
+        if (p.part) say(o.x + AIR + w1 + 7 + w2 + 8, o.y + h - 5, p.part, sub, S.ink.l3, a, 4);
       } });
     });
 
     if (L.far > 0.02) for (const q of S.sectorAt) {
-      const name = sectorName(f.sectors[q.s]), head = S.font(400, sectorPx(S)), { w, h } = q, x = v.toX(q.x) - w / 2, y = v.toY(q.y) - h / 2;
-      items.push({ key: "s" + q.s, kind: "sector", k: q.s, text: name, must: true, w, h, at: SHIFTS.map(([dx, dy]) => [x + dx, y + dy]), paint: (o) => say(o.x, o.y + h - 5, name, head, S.ink.l3, L.far * (kin ? 0.5 : 1)) });
+      const name = sectorName(f.sectors[q.s]), head = S.font(400, sectorPx(S)), pad = small ? 4 : 10, w = q.w + pad * 2, h = q.h, x = v.toX(q.x) - w / 2, y = v.toY(q.y) - h / 2;
+      items.push({ key: "s" + q.s, kind: "sector", k: q.s, text: name, must: true, w, h, at: SHIFTS.map(([dx, dy]) => [x + dx, y + dy]), paint: (o) => say(o.x + pad, o.y + h - 5, name, head, S.ink.l3, L.far * (kin ? 0.5 : 1)) });
     }
 
+    const ring = Math.min(f.hub * spot.A, f.hub * spot.B) * v.s * 0.94;
+    blocked.push({ x: v.toX(0) - ring, y: v.toY(0) - ring, w: ring * 2, h: ring * 2, of: "hub" });
     for (let i = 0; i < f.n; i++) {
       const r = R(i);
       if (!(look.glow[i] > 0.02 && r > 1.6) && r < 6) continue;

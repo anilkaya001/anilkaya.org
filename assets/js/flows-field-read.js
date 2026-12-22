@@ -86,12 +86,12 @@
     return names(c.none) + (c.none === 1 ? " has" : " have") + " no reading " + (R.rep && R.at !== null ? "during the session." : "yet.");
   }
 
-  function windowsSaid(session, windows, minute) {
+  function windowsSaid(session, windows, minute, brief) {
     if (!session || !session.rows.length) return "";
     const all = session.rows.length, seen = real(windows.seen) && windows.seen > all ? windows.seen : null, cut = windows.full || seen !== null;
-    if (minute !== null && minute < session.end) { const t = M.tally(session, minute); if (!t.n) return "No flagged window by " + F.tick(minute); return F.money(t.all, false, 1) + " by " + F.tick(minute) + ", in " + F.int(t.n) + " of the day's " + F.int(all) + (cut ? " largest windows" : " flagged windows"); }
+    if (minute !== null && minute < session.end) { const t = M.tally(session, minute); if (!t.n) return "No flagged window by " + F.tick(minute); return F.money(t.all, false, 1) + " by " + F.tick(minute) + ", in " + F.int(t.n) + (brief ? " of " : " of the day's ") + F.int(all) + (brief ? " windows" : cut ? " largest windows" : " flagged windows"); }
     const t = M.tally(session, session.end);
-    return F.money(t.all, false, 1) + " in the " + F.int(all) + (seen !== null ? " largest of " + F.int(seen) + " flagged windows" : cut ? " largest flagged windows" : " flagged windows");
+    return F.money(t.all, false, 1) + " in the " + F.int(all) + (seen !== null ? " largest of " + F.int(seen) + (brief ? " windows" : " flagged windows") : cut ? " largest flagged windows" : " flagged windows");
   }
   function leanSaid(session, minute) {
     if (!session) return "";
@@ -124,9 +124,8 @@
     return F.int(by) + " of its " + F.int(own.length) + (own.length === 1 ? " partner is among its " : " partners are among its ") + F.int(k) + " nearest lights.";
   }
 
-  function hubSaid(R, small) {
-    const rows = M.HUB_FUNDS.map((t) => { const x = R.hub[t], v = x && real(x.chg) ? x.chg : null; return v === null ? null : { t, v, said: F.pct(v, 2, true) }; }).filter(Boolean);
-    return small ? rows.slice(0, 2) : rows;
+  function hubSaid(R) {
+    return M.HUB_FUNDS.map((t) => { const x = R.hub[t], v = x && real(x.chg) ? x.chg : null; return v === null ? null : { t, v, said: F.pct(v, 2, true) }; }).filter(Boolean);
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
