@@ -9,16 +9,20 @@ const COURSES = Object.freeze([
   ["ols", "Ordinary least squares", "Ordinary Least Squares", "ols regression"],
   ["iv2sls", "Instrumental variables", "Instrumental Variables", "iv 2sls iv2sls instruments"],
   ["did", "Difference in differences", "Difference-in-Differences", "did"],
+  ["design", "Experiments and synthetic controls", "Experiments", "design discontinuity synthetic rdd"],
+  ["causalml", "Causal machine learning", "Causal Machine Learning", "causalml"],
   ["panel", "Panel data", "Panel Data", "panel fe re"],
   ["logit", "Logit and probit", "Logit and Probit", "logit probit"],
   ["gmm", "Method of moments", "GMM", "gmm moments"],
   ["mle", "Maximum likelihood", "Maximum Likelihood", "mle likelihood"],
+  ["bayes", "Bayesian econometrics", "Bayesian Econometrics", "bayes bayesian"],
   ["forecast", "Forecasting", "Forecasting", "forecast forecasting arima arma"],
   ["var", "Vector autoregression", "Vector Autoregression", "var irf"],
   ["coint", "Cointegration", "Cointegration", "coint cointegration vecm kalman"],
   ["financial", "Financial econometrics", "Financial Econometrics", "financial garch arch risk"],
+  ["implied", "What option prices know", "Option Prices", "implied options volatility"],
 ].map(([id, idea, name, also]) => Object.freeze({ id, idea, name, also })));
-const LINE = Object.freeze(["foundations", "ols", "iv2sls", "did", "var", "panel", "logit", "gmm", "mle", "forecast", "coint", "financial"]);
+const LINE = Object.freeze(["foundations", "ols", "iv2sls", "did", "design", "causalml", "var", "panel", "logit", "gmm", "mle", "bayes", "forecast", "coint", "financial", "implied"]);
 const BEFORE = Object.freeze([["/", "Home", "", "index home main default"], ["/articles/", "Articles"], ["/flows/", "Flows"], ["/flows/about/", "About Flows"], ["/lab/", "Lab", "the Lab"], ["/lab/placement/", "Placement", "", "level test diagnostic"]]);
 const AFTER = Object.freeze([["/lab/review/", "Daily review", "the daily review"], ["/lab/challenge/", "Challenge", "the challenge"], ["/lab/projects/factor-pricing-lab/", "Factor pricing", "", "projects project factor"], ["/lab/projects/fx-volatility-risk/", "FX volatility", "", "fx"], ["/lab/projects/macro-forecasting-desk/", "Macro forecasting", "", "macro"]]);
 const LATE = 0.6;

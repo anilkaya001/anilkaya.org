@@ -180,8 +180,10 @@ function notFound() {
   }
 }
 
-const GROWN = [...COURSE_TOPICS, ...[["design", "experiments-discontinuities-synthetic-controls", "Experiments, Discontinuities & Synthetic Controls"], ["causalml", "causal-machine-learning", "Causal Machine Learning"], ["bayes", "bayesian-econometrics", "Bayesian Econometrics"], ["implied", "what-option-prices-know", "What Option Prices Know"]].map(([id, slug, name]) => ({ id, slug, name, description: "A course that is still to come, with a sentence as long as the others have." }))];
-const grown = (own = {}) => Object.fromEntries(Object.keys(LISTS).map((f) => [f, [[read(f), LISTS[f](read(f), GROWN, () => true)]]]).concat(Object.entries(own)));
+const ROOM = 16;
+const madeUp = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => ({ id: `made-up-${i}`, slug: `made-up-course-${i}`, name: `Trials, Cut-offs & Made-up Controls ${i + 1}`, description: "A course that is still to come, with a sentence as long as the others have." }));
+const LONGER = [...COURSE_TOPICS, ...madeUp(2)], GROWN = [...COURSE_TOPICS, ...madeUp(ROOM - COURSE_TOPICS.length)];
+const grown = (own = {}) => Object.fromEntries(Object.keys(LISTS).map((f) => [f, [[read(f), LISTS[f](read(f), GROWN, () => true)]]]).filter(([, [[was, now]]]) => was !== now).concat(Object.entries(own)));
 
 function listFaults(edits = {}) {
   const out = [];
@@ -195,16 +197,17 @@ function lists() {
   eq(stale(), [], "WHAT THE PAGES LIST AND COUNT IS WRITTEN FROM THE CATALOGUE: node scripts/build-site-lists.mjs");
   eq(listFaults(), [], "both lists are the generator's, to the letter");
   eq(ideaRows().map((r) => r.id).sort(), COURSE_TOPICS.map((t) => t.id).filter(filmed).sort(), "an idea stands in the list when its film exists, and only then");
-  const some = ideaRows(GROWN, (id) => id !== "bayes"), all = lineRows(GROWN);
-  eq([some.length, some.some((r) => r.id === "bayes"), all.length], [GROWN.length - 1, false, lineRows().length + 4], "four more courses come after the ones that are there, a course without a film only on the line");
-  eq(some.slice(0, ideaRows(COURSE_TOPICS, () => true).length).map((r) => r.id), ideaRows(COURSE_TOPICS, () => true).map((r) => r.id), "the order of the ideas holds when the Lab grows");
-  const wide = LISTS["404.html"](read("404.html"), GROWN);
-  ok(wide.includes("Discontinuities &amp; Synthetic") && wide.includes(`--pages:${all.length};`) && LISTS["articles/index.html"](read("articles/index.html"), GROWN, () => true).includes(`--ideas:${GROWN.length}"`), "a grown list writes its own count and sets its names as text");
+  const now = ideaRows(COURSE_TOPICS, () => true), some = ideaRows(LONGER, (id) => id !== "made-up-1"), all = lineRows(LONGER);
+  eq([some.length, some.some((r) => r.id === "made-up-1"), all.length], [COURSE_TOPICS.length + 1, false, lineRows().length + 2], "two more courses come after the ones that are there, the one without a film only on the line");
+  eq(some.slice(0, now.length).map((r) => r.id), now.map((r) => r.id), "the order of the ideas holds when the Lab grows");
+  const wide = LISTS["404.html"](read("404.html"), LONGER);
+  ok(wide.includes("Cut-offs &amp; Made-up") && wide.includes(`--pages:${all.length};`) && LISTS["articles/index.html"](read("articles/index.html"), LONGER, () => true).includes(`--ideas:${LONGER.length}"`), "a grown list writes its own count and sets its names as text");
   ok(!/\b(twelve|sixteen|\d+) (ideas|courses|lessons|pages)\b/i.test(read("articles/index.html") + read("404.html")), "no total is typed into the words");
+  const row = /^ *<li[^>]*><a href="\/lab\/ordinary-least-squares\/".*<\/li>\n/m.exec(read("404.html"))[0], n = lineRows().length, words = COURSE_TOPICS.find((t) => t.id === "ols").description;
   for (const [title, edits] of [
-    ["a course gone from the line", { "404.html": [["          <li style=\"--i:9\"><a href=\"/lab/difference-in-differences/\" data-also=\"did\"><span>Difference-in-Differences</span></a></li>\n", ""]] }],
-    ["a line that miscounts its pages", { "404.html": [["--pages:23;", "--pages:22;"]] }],
-    ["an idea in words of its own", { "articles/index.html": [["The line of best fit, how it's computed", "The line of best fit, how it is computed"]] }],
+    ["a course gone from the line", { "404.html": [[row, ""]] }],
+    ["a line that miscounts its pages", { "404.html": [[`--pages:${n};`, `--pages:${n - 1};`]] }],
+    ["an idea in words of its own", { "articles/index.html": [[words, words + " And more."]] }],
   ]) caught("lists: " + title, listFaults(edits));
 }
 
@@ -355,8 +358,9 @@ const roomRead = () => {
 };
 async function room(browser, { patch = null } = {}) {
   const fails = [];
-  for (const [url, size, courses] of [["/articles/", "d", 12], ["/articles/", [1440, 830], 12], ["/articles/", [1280, 720], 12], ["/articles/", [1920, 1080], 12], ["/articles/", "d", 16], ["/articles/", [1440, 800], 16], ["/articles/", "t", 16], ["/articles/", "w", 16], ["/nope", "d", 16], ["/nope", "m", 16], ["/nope", "s", 16], ["/nope", "w", 16]]) {
-    const { page, ctx } = await open(browser, url, { size, patch: courses === 16 ? grown(patch || {}) : patch, touch: size === "m" || size === "s" });
+  const now = COURSE_TOPICS.length, more = GROWN.length;
+  for (const [url, size, courses] of [["/articles/", "d", now], ["/articles/", [1440, 830], now], ["/articles/", [1280, 720], now], ["/articles/", [1920, 1080], now], ["/articles/", "d", more], ["/articles/", [1440, 800], more], ["/articles/", "t", more], ["/articles/", "w", more], ["/nope", "d", more], ["/nope", "m", more], ["/nope", "s", more], ["/nope", "w", more]]) {
+    const { page, ctx } = await open(browser, url, { size, patch: courses === GROWN.length ? grown(patch || {}) : patch, touch: size === "m" || size === "s" });
     await page.waitForTimeout(120);
     checks++;
     for (const f of await page.evaluate(roomRead)) fails.push(`${url} with ${courses} courses at ${size}: ${f}`);
@@ -405,7 +409,7 @@ async function outlierPage(browser, { patch = null, sizes = ["d", "m", "s", "w"]
   need(await page.waitForURL((u) => u.pathname === "/lab/panel-fixed-random-effects/", { timeout: 4000 }).then(() => true, () => false), "brought to the line, the point does not open its page");
   await ctx.close();
   const plain = await open(browser, "/nope", { patch, script: false });
-  need((await plain.page.locator(".ol-pages a").count()) === 23 && (await plain.page.locator(".ol .btns a").count()) === 2 && (await plain.page.locator(".ol .lead").textContent()).trim().length > 10, "without a script the page offers no way on");
+  need((await plain.page.locator(".ol-pages a").count()) === lineRows().length && (await plain.page.locator(".ol .btns a").count()) === 2 && (await plain.page.locator(".ol .lead").textContent()).trim().length > 10, "without a script the page offers no way on");
   if (nameOf(browser) !== "firefox") need(await plain.page.evaluate(() => { const [a, z] = [...document.querySelectorAll(".ol-pages li")].filter((x, i, all) => !i || i === all.length - 1).map((x) => x.getBoundingClientRect()); return Math.abs(Number.parseFloat(getComputedStyle(document.querySelector(".ol-line")).rotate) - Math.atan2(z.top - a.top, z.left - a.left) * 180 / Math.PI) < 0.3; }), "without a script the line does not run through its pages");
   await plain.ctx.close();
   return fails;
