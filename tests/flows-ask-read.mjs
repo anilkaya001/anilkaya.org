@@ -68,7 +68,7 @@ function saidOfCall(c) {
   if (c.name === "flagged") return ["flagged flow", ...(c.ticker ? [c.ticker] : []), ...(c.right === "both" ? [] : [c.right]), ...(c.sector ? ["in " + c.sector] : []), ...when];
   if (c.name === "compare") return c.tickers;
   if (c.name === "board") return [c.side === "down" ? "Bearish board" : "Bullish board"];
-  if (c.name === "reports") return ["reports", ...when];
+  if (c.name === "reports") return c.ticker ? [c.ticker, ...when] : ["reports", ...(c.sector ? ["in " + c.sector] : []), ...(c.time ? [{ bmo: "before the open", amc: "after the close" }[c.time]] : []), ...when];
   if (c.name === "events" || c.name === "tide") return when;
   if (c.name === "sectors") return [...(c.sector ? ["in " + c.sector] : []), ...when];
   if (c.ticker) return [c.ticker];
@@ -200,11 +200,12 @@ const PLANTS = [
   ["a condition is passed over", "read", [['out.push([m.i, e, "cond"]);', ""]], ["keyed"]],
   ["except is passed over", "read", [['out.push([m.i, e, "exc"]);', ""]], ["keyed"]],
   ["low goes to the farthest measure", "read", [[".sort((p, q) => dist(p) - dist(q))[0];", ".sort((p, q) => dist(q) - dist(p))[0];"]], ["keyed"]],
-  ["the date of a calendar question is dropped", "plan", [['reports: (q) => [{ name: "reports", days: 5, ...(q.sector ? { sector: q.sector } : {}), ...whenOf(q) }]', 'reports: (q) => [{ name: "reports", days: 5 }]']], ["carried"], true],
+  ["the date of a calendar question is dropped", "plan", [['reports: (q) => [{ name: "reports", days: 5, ...(q.sector ? { sector: q.sector } : {}), ...(q.time ? { time: q.time } : {}), ...whenOf(q) }]', 'reports: (q) => [{ name: "reports", days: 5 }]']], ["carried"], true],
   ["a contract is a name", "read", [["const steps = [contract, ", "const steps = ["]], ["keyed"]],
   ["a put is a call", "read", [['right === "C" ? "call" : "put")[0]', 'right === "C" ? "call" : "put")[0]'], ['return { num: c, strike: c.v, right: c.right };', 'return { num: c, strike: c.v, right: "C" };']], ["keyed"]],
-  ["what is vanna draws SPY", "read", [["    const key = keyOf(text);", "    const key = null;"]], ["keyed"]],
+  ["what is vanna draws SPY", "read", [["    const hit = keyOf(text), key", "    const hit = null, key"]], ["keyed"]],
   ["nothing says above for you", "read", [["      return { price: x.v, dir: turn(side) };", "      return { price: x.v, dir: turn(side) || \"above\" };"]], ["keyed", "carried"]],
+  ["before its report is after it", "read", [['how: near ? "before" : null', 'how: null'], ['text: near ? "its report" : "after its report"', 'text: "after its report"']], ["keyed"]],
   ["never is not", "read", [['const never = negs.some((q) => q.text === "never");', "const never = false;"]], ["keyed"]],
   ["the row and the call part ways", "plan", [["{ move: q.move, dir: q.dir }", "{ move: Math.abs(q.move), dir: \"above\" }"]], ["carried"]],
   ["a sector is lost on the way", "plan", [["rank: (q) => [{ name: \"rank\", column: q.column, order: q.order, sector: q.sector || null,", "rank: (q) => [{ name: \"rank\", column: q.column, order: q.order, sector: null,"]], ["carried"]],

@@ -174,7 +174,8 @@ function frame(ctx, a, b, shared) {
     if (!l) return false;
     use("chance", "finish", "strike", "price", "option", "market", "day"); of("define").forEach(eat);
     const report = of("report")[0]; let when = date();
-    if (!when && report && /^(?:after|on|over|through|into|post)$/.test(word(report.i - 1) || "") || !when && report && /^(?:its|their|the|next)$/.test(word(report.i - 1)) && /^(?:after|on|over|through|by|post|into)$/.test(word(report.i - 2))) { eat(report); when = { kind: "report", from: today, to: null, aim: null, text: "after its report", how: null }; range(Math.max(a, report.i - 2), report.i).forEach((k) => used.add(k)); }
+    const edge = report ? /^(?:its|their|the|next|her|his)$/.test(word(report.i - 1)) ? word(report.i - 2) : word(report.i - 1) : "", near = /^(?:before|into|until|till|ahead|pre)$/.test(edge) || edge === "of" && word(report.i - 3) === "ahead";
+    if (!when && report && (near || /^(?:after|on|over|through|by|post)$/.test(edge))) { eat(report); when = { kind: "report", from: today, to: null, aim: null, text: near ? "its report" : "after its report", how: near ? "before" : null }; range(Math.max(a, report.i - 3), report.i).filter((k) => /^(?:its|their|the|next|her|his|before|into|until|till|ahead|pre|of|after|on|over|through|by|post)$/.test(toks[k].w)).forEach((k) => used.add(k)); }
     const verb = l.stay ? (l.dir ? "stays" : "never touches") : l.touch ? "touches" : "finishes", said = l.touch || is("finish");
     for (const n of who.length ? who : [null]) asks.push(ask("odds", { names: n ? [n] : [], when, verb, verbSaid: Boolean(said), ...l }));
     return true;
@@ -359,8 +360,10 @@ function frame(ctx, a, b, shared) {
   function reports() {
     if (!is("report")) return false;
     use("report", "define"); if (is("wide")) use("wide");
-    if (names.length || !wide && pronoun && carried.length) { asks.push(ask("report", { names: [one()] })); return true; }
-    asks.push(ask("reports", { when: date({ past: true, nodte: true }) }));
+    if (names.length || !wide && pronoun && carried.length) { asks.push(ask("report", { names: [one()], when: date({ nodte: true }) })); return true; }
+    const slot = of("slot")[0], night = !slot && range(a, b).some((k) => toks[k].w === "tonight");
+    eat(slot); eat(sectorHit);
+    asks.push(ask("reports", { sector, time: slot ? val(slot, "slot") : night ? "amc" : null, when: date({ past: true, nodte: true }) }));
     return true;
   }
 
@@ -394,16 +397,15 @@ function frame(ctx, a, b, shared) {
   function define() {
     if (!is("define") || is("cause")) return false;
     const text = range(a, b).filter((k) => !names.some((h) => h.i !== undefined && k >= h.i && k < h.j) && !whens.some((w) => k >= w.i && k < w.j)).map((k) => toks[k].w).join(" ");
-    const key = keyOf(text);
+    const hit = keyOf(text), key = hit && hit.key;
     if (!key) return false;
-    const list = text.split(" "), hit = { key, words: list.filter((w, i) => keyOf(list.filter((_, k) => k !== i).join(" ")) !== key) };
     const on = names[0] && names[0].i > a && /^(?:on|for|in|of|at)$/.test(word(names[0].i - 1)) ? names[0] : null, own = /^(?:iv30|ivp|ivrank|vrp|skew|px|gex|move\w*|impliedT|gammaT|report|erImplied|tide|odds|si|flip|callWall|putWall|pain)$/.test(hit.key);
     if (names.length && !strong() && own) return false;
     if (!names.length && !strong() && (whens.length || /^(?:tide|px)$/.test(hit.key) || is("high", "low", "value", "wide"))) return false;
     if (names.length && !on && !strong()) return false;
     marks.forEach((m) => { if (hit.words.some((w) => m.text.split(" ").includes(w))) eat(m); }); use("define", "all");
     range(a, b).forEach((k) => { if (hit.words.includes(toks[k].w)) used.add(k); });
-    asks.push(ask("define", { key, said: titleOf(key) || key, names: names.length ? [on || names[0]] : [] }));
+    asks.push(ask("define", { key, said: hit.title || key, names: names.length ? [on || names[0]] : [] }));
     return true;
   }
 
