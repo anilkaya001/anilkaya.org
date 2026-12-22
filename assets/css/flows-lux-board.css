@@ -32,8 +32,8 @@
 .bd-q { flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--label-1); font: var(--lx-f-label); }
 .bd-q::placeholder { color: var(--label-3); }
 .bd-q::-webkit-search-cancel-button { display: none; }
-.bd-tools .ui-exp-b { height: 28px; min-height: 0; padding: 0 10px; border: 0; border-radius: var(--lx-r-ctl); background: none; box-shadow: none; color: var(--label-2); font: var(--lx-f-label); }
-.bd-tools .ui-exp-b:hover { color: var(--label-1); background: var(--fill-4); }
+.flows-body[data-lux="1"] .bd-tools .ui-exp-b { height: 28px; min-height: 0; padding: 0 10px; border: 0; border-radius: var(--lx-r-ctl); background: none; box-shadow: none; color: var(--label-2); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .bd-tools .ui-exp-b:hover { color: var(--label-1); background: var(--fill-4); }
 .bd-count { display: flex; align-items: center; gap: 10px; height: 24px; padding-left: 10px; border-radius: var(--lx-r-ctl); background: var(--fill-3); color: var(--label-2); font: var(--lx-f-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bd-count[hidden] { display: none; }
 .bd-clear { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--label-2); font-size: 12px; cursor: pointer; }
@@ -93,6 +93,7 @@
 .bd-pk-c { min-height: 0; }
 .bd-pk-k { color: var(--label-3); font: var(--lx-f-micro); }
 .bd-pk-k.is-next { margin-top: 10px; }
+.bd-pk-0 { margin: 0; color: var(--label-3); font: var(--lx-f-label); }
 .bd-pk-m { flex: 1; min-height: 40px; }
 .bd-pk.is-sheet { position: static; display: flex; flex-direction: column; gap: 14px; height: auto; padding: 0 16px 20px; background: none; box-shadow: none; }
 .bd-pk.is-sheet.bd-own { margin: 12px 0 0; padding: 14px 0 12px; border-top: 1px solid var(--sep); border-radius: 0; }
@@ -138,7 +139,7 @@
   .bd-tools { position: static; height: auto; flex-wrap: wrap; }
   .bd-find { flex: 1; height: 44px; font-size: 15px; }
   .bd-q { font-size: 16px; }
-  .bd-tools .ui-exp-b { height: 44px; padding: 0 14px; background: var(--fill-4); }
+  .flows-body[data-lux="1"] .bd-tools .ui-exp-b { height: 44px; padding: 0 14px; background: var(--fill-4); }
   .bd-lists { flex: 1 1 100%; }
   .bd-body { padding: 0 12px 8px; }
   .bd-body .lx-tg { position: static; }

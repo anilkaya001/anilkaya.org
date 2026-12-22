@@ -201,7 +201,7 @@
         let t = null;
         if (key.startsWith("stock:")) { const sec = key.slice(6); t = ensure("stocks:" + sec, "stocks", SHORT[sec] || sec, sec, 0); }
         else if (key === "etfs") t = ensure("other:" + SWEEP_ETFS, "other", SWEEP_ETFS, "ETFs outside the fund table", 0, []);
-        else if (key === "indices") t = ensure("index:" + SWEEP_INDICES, "index", SWEEP_INDICES, "Index roots outside the fund table", INDEX_ROOTS.length, []);
+        else if (key === "indices") t = ensure("index:" + SWEEP_INDICES, "index", SWEEP_INDICES, "smaller roots", INDEX_ROOTS.length, []);
         if (t) t.sw = c;
       }
     }
@@ -512,7 +512,7 @@
       for (const t of list) {
         const net = netOf(t), prem = valueOf(t, "premium"), who = names(t), b = boundsOf(t);
         const was = past && past.get(t.id);
-        out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
+        out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "outside these classes" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
         if (S.sel === t.id && who.length && !(who.length === 1 && who[0].t === t.label)) for (const x of who) { const nb = leanBounds(x.net, x.prem, x.sided); out.push({ id: t.id + "/" + x.t, child: x.t, prem: x.prem, vol: null, share: x.prem / model3.total, rel: x.prem / model3.total / top, net: x.net, lean: isNum(x.net) && x.prem > 0 ? x.net / x.prem : null, b: nb, who: "" }); }
       }
       return out;
@@ -530,12 +530,12 @@
       { k: "t", t: "Class", l: true, lead: true, min: coarse ? 108 : 104, w: `minmax(${coarse ? 108 : 104}px, 1fr)`, p: 0, f: label },
       T.cell.text((r) => (isNum(r.prem) ? F.money(r.prem) : null), { k: "pr", t: "Premium", min: 60, p: 0, by: (r) => r.prem }),
       T.cell.bar((r) => ({ v: r.rel, mark: r.was === null || r.was === undefined ? null : r.was / top, text: r.share === null ? null : r.share < 0.005 ? "<1%" : F.pct(r.share, 0), said: "Share of the premium" + (isNum(r.was) ? "; the tick is " + when + ", " + F.pct(r.was, 1) : "") }), { t: "Share", min: coarse ? 40 : 88, w: coarse ? "40px" : "minmax(88px, 1fr)", room: coarse ? 40 : 38, p: coarse ? 3 : 2, by: (r) => r.share }),
-      when ? T.cell.text((r) => (isNum(r.was) && isNum(r.share) ? (Math.abs(r.share - r.was) < 0.0005 ? "\u2060" : F.signed((r.share - r.was) * 100, 1)) : r.child ? "\u2060" : null), { k: "pv", t: "vs " + when.slice(0, 3), min: 46, p: 4, by: (r) => (isNum(r.was) && isNum(r.share) ? r.share - r.was : null), said: "Change in share since " + when + ", in points" }) : null,
+      when ? T.cell.text((r) => (isNum(r.was) && isNum(r.share) ? (Math.abs(r.share - r.was) < 0.0005 ? "0.0" : F.signed((r.share - r.was) * 100, 1)) : r.child ? "\u2060" : null), { k: "pv", t: "vs " + when.slice(0, 3), min: 46, p: 4, by: (r) => (isNum(r.was) && isNum(r.share) ? r.share - r.was : null), said: "Change in share since " + when + ", in points" }) : null,
       T.cell.range((r) => ({ v: r.lean, lo: r.b && r.b[0], hi: r.b && r.b[1], why: r.why }), { t: "Lean, \u00b150%", min: 92, w: "minmax(92px, 1.1fr)", p: 3, half: 0.5, said: "Bullish less bearish premium over all premium, by convention; the bracket allows for premium with no stated side" }),
       T.cell.text((r) => (isNum(r.lean) ? F.pct(r.lean, 0, true) : r.child ? "" : null), { k: "ln", t: w < 420 ? "Lean" : "", min: 40, p: 1, by: (r) => r.lean, tone: true }),
       T.cell.money((r) => r.net, { k: "nt", t: "Net", min: 66, p: 5 }),
       T.cell.text((r) => (isNum(r.vol) ? F.num(r.vol) : r.child ? "" : null), { k: "vl", t: "Contracts", min: 62, p: 6, by: (r) => r.vol }),
-      T.cell.text((r) => r.who || "\u2060", { k: "wh", t: "Largest names", min: 190, w: "minmax(190px, 1.1fr)", l: true, p: 7 }),
+      { k: "wh", t: "Largest names", min: 190, w: "minmax(190px, 1.1fr)", l: true, p: 7, f(n, r, c) { const all = r.who ? r.who.split(/\s+/) : [], out = []; let left = c.w; for (const t of all) { left -= 8 * t.length + 8; if (left < 0) break; out.push(t); } T.put(n, out.length ? out.join("  ") : "\u2060"); T.why(n, all.length > out.length ? all.join(", ") : null); } },
     ];
     table = kit.list(side, {
       label: "Classes by premium, share and lean", cols, key: (r) => r.id, fill: [24, 30],
@@ -558,9 +558,8 @@
     function note() {
       const t = S.over || S.sel ? tileOf(S.over || S.sel) : null;
       if (!t) { kit.read("Floor", null); return; }
-      const net = netOf(t), v = valueOf(t, S.measure), prem = valueOf(t, "premium"), vol = valueOf(t, "volume");
+      const net = netOf(t), prem = valueOf(t, "premium"), vol = valueOf(t, "volume");
       kit.read("Floor", [h("b", { class: "mk-rd-t" }, fullOf(t)), isNum(prem) ? kit.pair("premium", F.money(prem)) : h("span", { class: "mk-rd" }, whyNull(t, S.measure)), t.share === null ? null : kit.pair("share", F.pct(t.share, 1)), isNum(net) ? kit.pair("net", moneyS(net), base.toneOf(net)) : null, isNum(vol) ? kit.pair("contracts", F.num(vol)) : null]);
-      void v;
     }
 
     function refresh() { table.set(build()); draw(); note(); }

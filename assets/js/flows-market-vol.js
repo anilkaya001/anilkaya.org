@@ -67,7 +67,7 @@
         const q = line(k);
         if (!q) continue;
         s("path", { class: "lx-ref", d: `M${f1(q[0])} ${f1(q[1])}L${f1(q[2])} ${f1(q[3])}` }, under);
-        s("text", { class: "lx-tx-3", x: f1(Math.min(W - right - 4, q[2] + 6)), y: f1(q[3] + 11), "text-anchor": q[2] + 40 > W - right ? "end" : "start", text }, under);
+        if (!small) s("text", { class: "lx-tx-3", x: f1(Math.min(W - right - 4, q[2] + 6)), y: f1(q[3] + 11), "text-anchor": q[2] + 40 > W - right ? "end" : "start", text }, under);
       }
       const d = line(1);
       beam(under, `M${f1(d[0])} ${f1(d[1])}L${f1(d[2])} ${f1(d[3])}`, { tone: "white", w: 1.1, k: 0.35, a: 0.75 });
@@ -289,7 +289,7 @@
       if (!m) { kit.gone(kit.body("Dear"), "universe", "Implied and realised volatility"); return; }
       kit.back(kit.body("Dear"), large);
       const rows = m.rows.filter((r) => r.mcap >= LARGE).sort((a, b) => (side ? a.ratio - b.ratio : b.ratio - a.ratio)), top = rows[0];
-      kit.say("Dear", top ? top.t + " is " + (side ? "cheapest" : "dearest") + ": " + pct(top.iv) + " implied, " + pct(top.rv) + " realised." : "Implied against realised");
+      kit.say("Dear", top ? top.t + " is " + (side ? "cheapest" : "dearest") + ": " + pct(top.iv) + " implied, " + pct(top.rv) + " realised." : "Implied against realised", top ? top.t + " is " + (side ? "cheapest." : "dearest.") : null);
       kit.note("Dear", rows.length + " names over $50B");
       large.set(rows);
     }

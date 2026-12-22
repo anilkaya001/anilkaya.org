@@ -82,21 +82,22 @@
       const head = h("header", { class: "bd-pk-h" }, UI.asset ? UI.asset.mark(r.t, { size: 26 }) : null, h("h3", null, r.t), h("span", { class: "bd-pk-n" }, o.firm(r.t)), h("b", { class: "bd-pk-s", "data-tone": toneOf(r.s) }, r.s === null ? "not scored" : F.signed(Math.round(r.s))));
       const said = state === "failed" ? "The card could not be read." : m && m.say ? m.say : state === "wait" ? "" : "No card is built for this name tonight; the score history stands in.";
       const go = h("a", { class: "lx-btn", "data-kind": "main", href: o.href(r.t) }, "Open " + r.t);
-      const plot = h("div", { class: "lx-plot bd-pk-c" }), fam = h("div", { class: "bd-pk-d" }, h("span", { class: "bd-pk-k" }, "What pulls the score"), L.fam(rows, "What pulls the score"), h("span", { class: "bd-pk-k is-next" }, "42 sessions"), h("div", { class: "lx-plot bd-pk-m" }));
+      const plot = h("div", { class: "lx-plot bd-pk-c" }), fam = h("div", { class: "bd-pk-d" }, h("span", { class: "bd-pk-k" }, "What pulls the score"), own ? L.fam(rows, "What pulls the score") : h("p", { class: "bd-pk-0" }, "No breakdown is stored for this name."), h("span", { class: "bd-pk-k is-next" }, "42 sessions"), h("div", { class: "lx-plot bd-pk-m" }));
       host.replaceChildren(h("div", { class: "bd-pk-l" }, head, h("p", { class: "bd-pk-t" }, said), facts, go), plot, fam);
       if (m && m.closes.length > 20) chart(plot, m, r); else if (state !== "wait") scores(plot, r);
       scores(fam.querySelector(".bd-pk-m"), r);
       if (!r.hist.some((v) => num(v) !== null)) fam.querySelector(".bd-pk-m").previousSibling.remove();
     }
 
-    function place(anchor, room) {
-      box.style.height = room > 252 ? room + "px" : "";
+    function place(anchor, dock) {
+      box.style.height = dock ? dock.height + "px" : "";
+      if (dock) { box.style.top = dock.top + "px"; return; }
       const root = o.root, foot = anchor.nextElementSibling ? null : root.querySelector(".bd-ax"), row = anchor.offsetTop + anchor.offsetParent.offsetTop * (anchor.offsetParent === root ? 0 : 1), tall = box.offsetHeight, top = row + anchor.offsetHeight + (foot ? foot.offsetHeight : 0), view = root.scrollTop + root.clientHeight;
       box.style.top = top + "px";
       if (top + tall > view) root.scrollTop = Math.min(row - 24, top + tall - root.clientHeight + 8);
     }
 
-    function show(r, anchor, from, room) {
+    function show(r, anchor, from, dock) {
       const mine = ++turn;
       at = r.t;
       if (from) back = from;
@@ -113,7 +114,7 @@
         box.setAttribute("aria-label", r.t + ", preview");
         if (box.parentElement !== o.root) o.root.append(box);
         fill(box, r, null, "wait");
-        place(anchor, room);
+        place(anchor, dock);
       }
       card(r.t).then((c) => {
         if (mine !== turn || at !== r.t) return;

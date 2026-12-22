@@ -193,6 +193,7 @@
       if (!now) { kit.hush(body, "The session has one reading so far"); return; }
       pick = now.k;
       books.set(list);
+      kit.say("Books", M.booksSaid(list) || "Tide by book");
       const whole = now.k === "market", span = M.known(now.b.net), at = now.b.at;
       kit.say("Tide", whole ? M.tideSaid(t) : now.name + ": net tide is " + usdS(now.net) + ".");
       kit.note("Tide", now.b.day ? F.day(now.b.day) + (at && F.time(at) !== DASH ? ", " + F.time(at) : "") : "", whole ? null : h("button", { type: "button", class: "ui-more mk-back", onclick: () => { pick = "market"; paint(); } }, "Whole market"));
@@ -230,7 +231,8 @@
       if (b0) crowd.h.replaceChildren(h("span", null, h("b", { "data-tone": "down" }, F.int(b0.bear)), " sold"), h("span", null, "bought ", h("b", { "data-tone": "up" }, F.int(b0.bull))));
       if (big.length > 12) crowd.f.replaceChildren(ends(big.slice(0, 4)), ends(big.slice(-4).reverse()));
       L.spectrum(crowd.p, tilt, { label: "Every screened name by net premium over its own premium, most sold first." });
-      kit.say("Breadth", M.breadthSaid(m, rows) || "Breadth by sector");
+      const told = M.breadthSaid(m, rows);
+      kit.say("Breadth", told || "Breadth by sector", told ? told.replace(/;.*$/, ".") : null);
       kit.note("Breadth", D.universe && D.universe.sessionDate ? F.day(D.universe.sessionDate) + " close" : "");
     }
 

@@ -340,16 +340,17 @@
   let glance = null;
   const rowOf = (t) => { const own = [...bodyHost.querySelectorAll(".lx-tr .lx-tk")].find((n) => n.textContent === t); return own ? own.closest(".lx-tr") : null; };
   const keep = () => glance || (glance = window.FlowsUI.boardPeek.create({ root: bodyHost, phone: () => PHONE.matches, href, firm, closed: () => { S.open = null; face().paint(); sync(); } }));
-  function peek(t, from, room) {
+  function peek(t, from) {
     if (S.open === t && !PHONE.matches) { shut(true); return; }
-    if (!window.FlowsUI.boardPeek) { UI.defer("bd-peek", { when: "now", label: "The preview" }).then(() => peek(t, from, room)); return; }
+    if (!window.FlowsUI.boardPeek) { UI.defer("bd-peek", { when: "now", label: "The preview" }).then(() => peek(t, from)); return; }
     S.open = t;
     keep();
     face().paint();
     sync();
     const r = S.rows.find((q) => q.t === t) || model.scored.find((q) => q.t === t) || model.build(t), anchor = rowOf(t);
-    if (anchor || PHONE.matches) glance.open(r, anchor, from, room);
+    if (anchor || PHONE.matches) glance.open(r, anchor, from, dock());
   }
+  const dock = () => (few() && own && own.room() ? { top: own.foot(), height: own.room() } : null);
   function alone(r) {
     let host = bodyHost.querySelector(":scope > .bd-own");
     if (!r) { if (host) host.remove(); return; }
@@ -363,12 +364,10 @@
   function settle(rows) {
     const key = S.view + "|" + (S.names || []).join();
     alone(PHONE.matches && rows.length === 1 ? rows[0] : null);
-    if (PHONE.matches || S.auto === key || S.open || !rows.length) return;
-    const tb = own.grid.root, room = bodyHost.clientHeight - tb.offsetHeight - 16;
-    if (!D.series || room < 260) return;
+    if (PHONE.matches || S.auto === key || S.open || !D.series || !own.room()) return;
     S.auto = key;
-    const last = [...bodyHost.querySelectorAll(".lx-tb .lx-tk")].pop();
-    if (last) peek(last.textContent, null, Math.min(460, room));
+    const lead = bodyHost.querySelector(".lx-tb .lx-tk");
+    if (lead) peek(lead.textContent);
   }
   const shut = (focus) => { if (glance) glance.close(focus); };
   const sync = () => { for (const b of bodyHost.querySelectorAll(".bd-more")) { const tk = b.parentElement.querySelector(".lx-tk"); b.setAttribute("aria-expanded", String(Boolean(tk && tk.textContent === S.open))); } };

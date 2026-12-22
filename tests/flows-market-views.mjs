@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import { build, answer, SECTORS, INDEXES } from "./lib/bench-world.mjs";
+import { bootLux } from "./lib/lux-boot.mjs";
+
+const KIT = (win) => { win.FlowsUI = Object.freeze({ ...win.FlowsUI, marketKit: Object.freeze({ view() {}, pair: () => null, trace() {}, open: (t) => "/flows/ticker/?t=" + t, phone: () => false }) }); };
+const FILES = ["flows-lux-table.js", "flows-market-model.js", KIT, "flows-market-sectors.js", "flows-market-vol.js", "flows-market-flow.js"];
+const boot = (more = {}) => { const { UI } = bootLux([], { files: FILES, more }); return { M: UI.marketModel, S: UI.marketSectors, V: UI.marketVol, W: UI.marketFlow, F: UI.F }; };
+const get = (w, path) => answer(w, new URL("https://x.test/api/flows/" + path));
+const feeds = (w) => ({ market: get(w, "market"), pulse: get(w, "pulse"), regime: get(w, "regime"), universe: get(w, "universe"), daily: get(w, "tide-daily"), alerts: get(w, "flowalerts"), voldesk: get(w, "voldesk"), live: w.live.market, breadth: w.live.breadth, vol: w.live.vol, strips: w.live.strips, series: w.live["strips:series"], funds: w.live.funds });
+const near = (a, b, e = 1e-9) => a === b || (typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= e * Math.max(1, Math.abs(b)));
+const FORBIDDEN = /\b(?:will|should|shall|expect|likely|forecast|predict|target|tape|unusual|conviction)\b|\u2014|vendor/i, words = (s) => s.split(/\s+/).filter(Boolean).length;
+const middle = (list) => { const v = list.filter((x) => x !== null).sort((a, b) => a - b); return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : null; };
+const nth = (n) => n + (Math.floor(n / 10) % 10 === 1 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const YEAR = Math.sqrt(252), MINUS = "\u2212";
+let checks = 0;
+
+function judge({ M, S, V, W, F }) {
+  const bad = [], t = (ok, why) => { checks++; if (!ok && !bad.includes(why)) bad.push(why); }, plain = (line, why) => t(typeof line === "string" && words(line) <= 14 && !FORBIDDEN.test(line) && !/undefined|null|NaN/.test(line), why || "a sentence keeps to the house's words: " + line);
+  for (let seed = 1; seed <= 8; seed++) {
+    const w = build({ seed }), D = feeds(w), U = D.universe, all = [...w.truth.name.values()], col = (k) => all.map((q) => q[k]);
+
+    const tide = M.tideNow(D), net = w.truth.tide.net, now = net[net.length - 1], past = w.truth.days.map((d) => d[3]), below = past.filter((v) => v < now).length;
+    t(tide.net === now && tide.hi === Math.max(...net) && tide.lo === Math.min(...net) && tide.live === true && tide.day === w.session, "the tide is the live session's last reading, with its own high and low");
+    t(tide.past.length === 252 && tide.prev.d === w.last && tide.prev.net === past[251] && near(tide.mid, middle(past)), "a live session is set against every stored day, the last one named");
+    t(tide.stand.pct === Math.max(1, Math.min(99, Math.round(100 * below / 252))) && tide.stand.place === Math.min(below, 252 - below) + 1 && tide.stand.low === below < 252 - below, "a standing counts the days under it");
+    const line = M.tideSaid(tide), place = Math.min(below, 252 - below) + 1;
+    plain(line);
+    t(line.endsWith(`${place === 1 ? "the most" : "the " + nth(place) + " most"} ${below < 252 - below ? "bearish" : "bullish"} of 253 sessions.`), "the sentence says the place among the year and today");
+    const close = M.tideNow({ ...D, live: { ...D.live, session: w.last, tide: { ...D.live.tide, date: w.last } }, breadth: undefined, pulse: undefined });
+    t(close.live === false && close.past.length === 251 && close.prev.d === w.truth.days[250][0], "at the close the day is not compared with itself");
+
+    const strip = M.strip(D).cells, by = Object.fromEntries(strip.map((c) => [c.k, c]));
+    t(strip.length === 8 && ["tide", "cap", "breadth", "pcr", "SPY", "QQQ", "IWM", "iv"].every((k, i) => strip[i].k === k), "the strip keeps its eight readings in their order");
+    const bull = all.filter((q) => q.tilt > 0).length, bear = all.filter((q) => q.tilt < 0).length;
+    t(by.breadth.left === `${bull} bought, ${bear} sold` && by.breadth.v === F.pct(bull / all.length, 0), "breadth counts names, over every name");
+    for (const k of ["SPY", "QQQ", "IWM"]) { const q = w.truth.live.get(k); t(by[k].v === M.usdS(q.net) && by[k].left === F.px(q.px, 2) && by[k].right === F.pct(q.chg, 2, true) && by[k].inst[0] === "path" && by[k].inst[1].values.every((v, i) => v === q.path[i]) && q.net === q.path[q.path.length - 1], "an index fund prints its own live row and its own path"); }
+    t(by.pcr.v === F.px(0.645, 2) && /under its year$/.test(by.pcr.left), "put to call is said against its year, on the right side");
+    t(by.iv.left.startsWith(nth(Math.round(middle(col("ivp"))))), "the volatility cell gives the middle percentile");
+    const lit = M.capTide({ ...D, breadth: { ...D.breadth, __ff: { stateAt: () => "live" } } }), dark = M.capTide(D);
+    t(lit.src === "live" && lit.value === 0.0052 && dark.src === "nightly" && dark.value === 0.0139, "the cap-weighted tide is live only while its key is live");
+    t(M.strip({}).cells.every((c) => c.none === "" || c.none) && M.strip({ market: { __unreadable: true } }).cells.find((c) => c.k === "breadth").none === "Could not be read" && M.strip({ market: { status: "pending" } }).cells.find((c) => c.k === "breadth").none === "Not published yet", "a cell with nothing to print gives its reason");
+
+    const groups = M.sectorBreadth(U);
+    for (const g of groups) {
+      const own = all.filter((q) => q.sector === g.name), b = own.filter((q) => q.tilt > 0).length, d = own.filter((q) => q.tilt < 0).length;
+      t(g.bought === b && g.sold === d && near(g.share, b / (b + d)) && near(g.day, middle(own.map((q) => q.chg))) && near(g.iv, middle(own.map((q) => q.iv30))), "a sector's breadth is its own names'");
+    }
+    t(groups.length > 3 && groups.every((g, i) => !i || groups[i - 1].share >= g.share), "sectors run from the most bought");
+    plain(M.breadthSaid(D.market, groups));
+
+    const model = S.rowsOf(D), index = model.rows.find((q) => q.funds);
+    t(model.live && model.day === w.session && model.rows.length === 12, "eleven sectors and the index funds stand on one clock");
+    for (const name of SECTORS) { const r = model.rows.find((q) => q.name === name), own = D.breadth.sectors.rows[name].net; t(r.last === own[own.length - 1] && r.net.length === own.length && r.mins[0] === 1050 && r.mins[1] === 1055, "a sector's line is the stored line, on the session's minutes"); const c = D.funds.sweep && D.funds.sweep.classes ? D.funds.sweep.classes["stock:" + name] : null; t(r.prem === (c ? c.cp + c.pp : null) && (r.prem ? near(r.size, r.last / r.prem) : r.size === null), "a tilt divides by the sector's own premium, or is absent"); }
+    t(index.net.every((v, i) => near(v, INDEXES.reduce((a, k) => a + w.truth.live.get(k).path[i], 0), 1e-9)), "the index line sums the four funds at each read");
+    t(S.steps([1, 4, null, 9]).join() === "1,3,,5", "a step across a missing read is measured from the last one held");
+    const ends = model.rows.filter((q) => !q.funds).map((q) => q.last), told = S.said(model.rows, "usd");
+    plain(told);
+    t(Math.max(...ends) > 0 && Math.min(...ends) < 0 ? told.includes(M.usdS(Math.min(...ends))) && told.includes(M.usdS(Math.max(...ends))) && told.indexOf("sold most") < told.indexOf("bought most") : told.startsWith("Every sector was " + (Math.min(...ends) >= 0 ? "bought" : "sold")), "the sector sentence names both ends");
+
+    const cloud = V.cloudOf(D), dear = all.filter((q) => q.iv30 > q.rv20).length, cheap = all.filter((q) => q.iv30 < q.rv20).length;
+    t(cloud.rows.length === all.length && cloud.dear === dear && cloud.cheap === cheap && cloud.funds.length === 4, "every name with both volatilities is in the cloud, and the four funds");
+    t(cloud.rows.every((r) => { const q = w.truth.name.get(r.t); return near(r.iv, q.iv30) && near(r.rv, q.rv20) && near(r.ratio, q.iv30 / q.rv20) && r.ed === q.ed; }) && near(cloud.iv, middle(col("iv30"))) && near(cloud.rv, middle(col("rv20"))), "a name stands at its implied and its realised volatility");
+    plain(V.cloudSaid(cloud));
+    t(V.cloudSaid(cloud).includes(`${cheap >= dear ? "below" : "above"} the last month's realised in ${Math.max(cheap, dear)} of ${all.length} names`), "the volatility sentence counts the larger side");
+    const curves = V.curvesOf(D), spy = curves.find((c) => c.t === "SPY");
+    t(curves.length === 4 && spy.now && spy.iv30 === D.vol.index.SPY.v30 && spy.was === D.voldesk.term.funds.SPY.iv30 && spy.pts.length === 9 && spy.before.length === 8 && near(spy.place, (spy.iv30 - 0.11) / 0.22), "a live curve keeps last night's beside it, and its place in the year");
+    t(V.curvesOf({ ...D, vol: undefined }).every((c) => !c.now && c.before.length === 0 && c.iv30 === D.voldesk.term.funds[c.t].iv30), "with no live read the stored curve stands alone");
+    plain(V.curveSaid(curves));
+    const m3 = V.matrixOf(D, "3M"), y1 = V.matrixOf(D, "1Y"), cells = D.voldesk.matrix["3M"].cells, n = 7;
+    let k = 0, same = true;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const v = cells[k++][0]; if (m3.v[i][j] !== v || m3.v[j][i] !== v) same = false; }
+    t(same && m3.t.join() === D.voldesk.matrix.tickers.join() && m3.v.every((r, i) => r[i] === null), "a correlation stands on both sides of the diagonal, in the payload's order");
+    const far = V.shifts(D);
+    t(far.length === 21 && far.every((r, i) => !i || Math.abs(far[i - 1].now - far[i - 1].year) >= Math.abs(r.now - r.year)) && far.every((r) => r.now === m3.v[m3.t.indexOf(r.a)][m3.t.indexOf(r.b)] && r.year === y1.v[y1.t.indexOf(r.a)][y1.t.indexOf(r.b)]), "pairs run from the furthest from their year");
+
+    const flow = W.windowsOf(D), raw = D.alerts.rows.filter((r) => r.prem > 0);
+    t(flow.rows.length === raw.length && near(flow.total, raw.reduce((a, r) => a + r.prem, 0)) && flow.rows.every((r, i) => !i || flow.rows[i - 1].prem >= r.prem), "every flagged window is listed once, the largest first");
+    for (const r of flow.rows) { const q = raw.find((x) => r.k.startsWith(x.oc + "|" + x.spanStart)), call = q.cp === "C"; t(near(r.up, call ? q.askPrem : q.bidPrem) && near(r.down, call ? q.bidPrem : q.askPrem) && near(r.up + r.down + r.none, q.prem, 1e-6), "a call bought is bullish, a put bought bearish, and the rest has no side"); }
+    const names = W.namesOf(flow), root = (x) => (x === "SPXW" ? "SPX" : x);
+    for (const q of names) { const own = raw.filter((r) => root(r.t) === q.t), prem = own.reduce((a, r) => a + r.prem, 0), up = own.reduce((a, r) => a + (r.cp === "C" ? r.askPrem : r.bidPrem), 0), down = own.reduce((a, r) => a + (r.cp === "C" ? r.bidPrem : r.askPrem), 0); t(q.n === own.length && near(q.prem, prem) && near(q.lean, (up - down) / prem, 1e-6) && near(q.lo, (up - down - (prem - up - down)) / prem, 1e-6) && near(q.hi, (up - down + (prem - up - down)) / prem, 1e-6), "a name's lean carries the range its unsided premium allows"); }
+    t(!names.some((q) => q.t === "SPXW"), "weekly index contracts belong to their index");
+    const days = W.daysOf(D);
+    t(days.live && days.rows.length === w.truth.live.size - 4 && days.rows.every((r) => { const q = w.truth.live.get(r.t); return near(r.z, q.chg / (q.iv30p / YEAR), 1e-9); }) && days.rows.every((r, i) => !i || Math.abs(days.rows[i - 1].z) >= Math.abs(r.z)), "implied days divide the move by the last close's one-day volatility");
+    const added = W.addedOf(D), kept = D.pulse.oiChange.rows.filter((r) => r.exp > w.last);
+    t(added.rows.length === kept.length && added.gone === 1 && added.rows.every((r) => r.now - r.was >= 0 && r.exp > w.last), "a contract that has expired is not new open interest");
+  }
+  const a = (net, k = "x", name = "This week") => ({ k, name, net });
+  for (const [rows, want] of [[[a(-5, "market"), a(-1), a(-2)], "Every book leans bearish."], [[a(5, "market"), a(1), a(2)], "Every book leans bullish."], [[a(-5, "market"), a(-1), a(-2), a(3, "z", "0DTE")], "Only 0DTE leans bullish."], [[a(-1), a(-2), a(3), a(4), a(5)], "2 of 5 books lean bearish."], [[a(-5, "market"), a(1)], null]]) t(M.booksSaid(rows) === want, "the books sentence counts the smaller side");
+  t(M.standing([1, 2, 3, 4], 9).place === 1 && M.standing([1, 2, 3, 4], 9).low === false && M.standing([], 3) === null && M.standing([1], null) === null, "a standing needs a past and a figure");
+  t(M.ticks(0, 10, 5).join() === "0,2,4,6,8,10" && M.ticks(-0.013, 0.021, 4).every((v) => near(v * 100, Math.round(v * 100), 1e-9)), "ticks land on round figures");
+  t(M.hourTicks({ day: "2026-12-08", t: ["2026-12-08T14:30:00Z", "2026-12-08T15:40:00Z", "2026-12-08T18:05:00Z"] }).ticks.map((q) => q.label).join() === "18:00,19:00,20:00,21:00", "hours are said in TRT");
+  const spread = M.spread([{ y: 10 }, { y: 11 }, { y: 12 }, { y: 90 }], 14, 0, 100).map((q) => q.y).sort((x, y) => x - y);
+  t(spread.every((v, i) => !i || v - spread[i - 1] >= 13.9) && spread[0] >= 0 && spread[3] <= 100, "labels are spread apart inside their box");
+  t(M.root("SPXW") === "SPX" && M.root("NVDA") === "NVDA", "an index root is its index");
+  return bad;
+}
+
+const sound = judge(boot());
+assert.deepEqual(sound, [], "the market's figures hold: " + sound.join("; "));
+const MODEL = "flows-market-model.js", SECT = "flows-market-sectors.js", VOL = "flows-market-vol.js", FLOW = "flows-market-flow.js";
+const PLANTED = [
+  ["a percentile from the wrong end", { [MODEL]: [["pct: Math.max(1, Math.min(99, Math.round(100 * (below + same) / n)))", "pct: Math.max(1, Math.min(99, Math.round(100 * above / n)))"]] }],
+  ["a place that forgets itself", { [MODEL]: [["place: (low ? below : above) + 1", "place: (low ? below : above)"]] }],
+  ["bearish and bullish swapped", { [MODEL]: [["(st.low ? low : high)", "(st.low ? high : low)"]] }],
+  ["the day compared with itself", { [MODEL]: [["m.day === last.d ? days.slice(0, -1) : days", "m.day === last.d ? days : days"]] }],
+  ["breadth over the priced names alone", { [MODEL]: [["v: F.pct(bull / all, 0), tone: null", "v: F.pct(bull / (all + 9), 0), tone: null"]] }],
+  ["a stale live read shown as live", { [MODEL]: [["live && state === \"live\" &&", "live &&"]] }],
+  ["the sector counted by every name", { [MODEL]: [["if (tilt[i] > 0) g.bought += 1; else if (tilt[i] < 0) g.sold += 1;", "g.bought += 1;"]] }],
+  ["put to call on the wrong side of its year", { [MODEL]: [["(q.z < 0 ? \"under\" : \"over\")", "(q.z < 0 ? \"over\" : \"under\")"]] }],
+  ["the books sentence counts the larger side", { [MODEL]: [["up.length <= down.length ? up : down", "up.length <= down.length ? down : up"]] }],
+  ["a weekly root left on its own", { [MODEL]: [["SPXW: \"SPX\"", "SPXX: \"SPX\""]] }],
+  ["the index line drops a fund", { [SECT]: [["for (const f of FUNDS) {", "for (const f of FUNDS.slice(0, 3)) {"]] }],
+  ["a step across a gap measured from zero", { [SECT]: [["return v - net[j]; return v;", "return v; return v;"]] }],
+  ["the sector sentence with its ends swapped", { [SECT]: [["return full(down) + \" was sold most, \" + usdS(of(down))", "return full(up) + \" was sold most, \" + usdS(of(up))"]] }],
+  ["implied and realised swapped", { [VOL]: [["dear: rows.filter((r) => r.iv > r.rv)", "dear: rows.filter((r) => r.iv < r.rv)"]] }],
+  ["a correlation from the wrong pair", { [VOL]: [["at.set(i + \":\" + j, c[0]);", "at.set(i + \":\" + (j === 6 ? 6 : j + 1), c[0]);"]] }],
+  ["pairs in the payload's order", { [VOL]: [["return out.sort((x, y) => Math.abs(y.now - y.year) - Math.abs(x.now - x.year));", "return out;"]] }],
+  ["last night's curve printed as now", { [VOL]: [["iv30 = now && num(l.v30) ? l.v30 : f ? num(f.iv30) : null", "iv30 = f ? num(f.iv30) : null"]] }],
+  ["a put bought counted as bullish", { [FLOW]: [["(r.cp === \"C\" ? sp.ask : sp.bid)", "(sp.ask)"]] }],
+  ["a lean with no range", { [FLOW]: [["lo: (net - un) / n.prem", "lo: net / n.prem"]] }],
+  ["implied days on the year's volatility", { [FLOW]: [["im: iv / YEAR, z: chg / (iv / YEAR)", "im: iv / YEAR, z: chg / iv"]] }],
+  ["an expired contract kept as new", { [FLOW]: [["r.exp > P.sessionDate)", "true)"]] }],
+];
+for (const [name, more] of PLANTED) {
+  let found;
+  try { found = judge(boot(more)); } catch (error) { if (/mutant anchor/.test(error.message)) throw error; found = ["threw: " + error.message]; }
+  assert.ok(found.length > 0, "the planted build must fail: " + name);
+  console.log("  ✓ caught: " + name + " (" + found[0] + ")");
+}
+console.log(`flows-market-views: ${checks} checks over eight worlds, ${PLANTED.length} planted wrong builds caught.`);

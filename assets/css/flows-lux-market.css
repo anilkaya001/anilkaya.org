@@ -141,6 +141,9 @@
 
 .mk-net { position: relative; flex: 1; min-height: 0; margin: 0 -4px -6px; }
 .mk-ct { font-variant-numeric: tabular-nums; }
+.flows-body[data-lux="1"] .mk-panel .lx-tag { font-size: 13px; }
+.flows-body[data-lux="1"] .mk-panel .lx-tag.is-net { font-size: 20px; }
+.flows-body[data-lux="1"] .nb-tag::before { content: ""; position: absolute; inset: -5px 0; }
 .flows-body[data-lux="1"] .nb { position: absolute; inset: 0; overflow: hidden; }
 .flows-body[data-lux="1"] .nb > .lx-cv { opacity: 0; }
 .flows-body[data-lux="1"] .nb[data-on] > .lx-cv { opacity: 1; }
@@ -184,6 +187,7 @@
 .lx-rug[data-n="4"] { stroke-opacity: 0.7; }
 
 @media (max-width: 899px) {
+  .flows-body[data-lux="1"] .mk-panel .lx-tag.is-net { font-size: 15px; }
   .flows-body[data-lux="1"] .mk-meta { display: none; }
   .mk-basis { display: inline; min-height: 0; color: var(--label-2); }
   #mkFloorS > .ui-seg:first-child { display: none; }

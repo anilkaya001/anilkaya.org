@@ -40,11 +40,11 @@ export function recorder() {
   return { calls, globalAlpha: 1, fillStyle: "", fillRect(x, y, w, h) { calls.push({ x, y, w, h, a: this.globalAlpha, fill: this.fillStyle }); }, getImageData: () => ({ data: [1, 2, 3, 255] }) };
 }
 
-export function bootLux(patches = [], { tokens = {}, reduced = true } = {}) {
+export function bootLux(patches = [], { tokens = {}, reduced = true, files = [], more = {} } = {}) {
   const body = new Node("body");
   body.dataset.lux = "1";
   const document = {
-    body, documentElement: new Node("html"), styleSheets: [], getElementById: () => null, querySelectorAll: () => [], addEventListener() {},
+    body, documentElement: new Node("html"), styleSheets: [], getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
     createElement: (t) => new Node(t), createElementNS: (ns, t) => new Node(t),
   };
   const win = { matchMedia: () => ({ matches: reduced, addEventListener() {}, addListener() {} }), addEventListener() {}, location: { pathname: "/flows/" }, devicePixelRatio: 1, innerWidth: 1440, innerHeight: 900 };
@@ -62,5 +62,14 @@ export function bootLux(patches = [], { tokens = {}, reduced = true } = {}) {
     text = text.replace(from, () => to);
   }
   vm.runInContext(text, ctx);
+  for (const file of files) {
+    if (typeof file === "function") { file(win); continue; }
+    let own = readFileSync(new URL(file, JS), "utf8");
+    for (const [from, to] of more[file] || []) {
+      if (own.split(from).length !== 2) throw new Error("mutant anchor must occur exactly once in " + file + ": " + from.slice(0, 80));
+      own = own.replace(from, () => to);
+    }
+    vm.runInContext(own, ctx);
+  }
   return { UI: win.FlowsUI, lux: win.FlowsUI.lux, host: (w, h) => { const n = new Node("div"); n.clientWidth = w; n.clientHeight = h; return n; } };
 }

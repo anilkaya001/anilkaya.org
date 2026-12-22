@@ -115,6 +115,8 @@
     });
   }
 
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { marketSectors: Object.freeze({ rowsOf, said, steps }) }));
+
   K.view("sectors", (panel, kit) => {
     const { D } = kit, S = { on: null, mode: "usd" }, body = kit.body("Sectors");
     body.classList.add("mk-sec");

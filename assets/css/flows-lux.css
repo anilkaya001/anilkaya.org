@@ -373,7 +373,7 @@
   .flows-body[data-lux="1"] :is(.lx-fam-b, .hm-ap-b, .mk-bf-c em, .mk-fl-list li, .mk-fl-k) { forced-color-adjust: none; }
 }
 .flows-body[data-lux="1"] .lx-table { --lx-row: 24px; --lx-gap: 12px; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: var(--label-2); font: 400 13px / 1 var(--font-text); font-variant-numeric: tabular-nums; }
-.flows-body[data-lux="1"] .lx-tg { flex: none; }
+.flows-body[data-lux="1"] .lx-tg { position: relative; z-index: 2; flex: none; }
 .flows-body[data-lux="1"] .lx-tr { position: relative; display: grid; grid-template-columns: var(--cols); align-items: center; gap: 0 var(--lx-gap); height: var(--lx-row); }
 .flows-body[data-lux="1"] .lx-tr.lx-th { height: 18px; }
 .flows-body[data-lux="1"] .lx-tb > * + * { background: linear-gradient(var(--sep), var(--sep)) 0 0 / 100% 1px no-repeat; }
@@ -395,7 +395,8 @@
 .flows-body[data-lux="1"] .lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .flows-body[data-lux="1"] .lx-tb > .lx-tr:is(:hover, [data-on]):has(.lx-go) { background-color: var(--fill-4); box-shadow: -8px 0 0 var(--fill-4), 8px 0 0 var(--fill-4); }
 .flows-body[data-lux="1"] .lx-tb > .lx-tr[data-on] { background-color: var(--fill-3); box-shadow: -8px 0 0 var(--fill-3), 8px 0 0 var(--fill-3); }
-.flows-body[data-lux="1"] .lx-ts { height: 18px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.flows-body[data-lux="1"] .lx-ts { position: relative; height: 18px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.flows-body[data-lux="1"] .lx-ts::before { content: ""; position: absolute; inset: -3px min(0px, (100% - 24px) / 2); }
 .flows-body[data-lux="1"] .lx-ts:hover, .flows-body[data-lux="1"] .lx-tc[aria-sort] .lx-ts { color: var(--label-1); }
 .flows-body[data-lux="1"] .lx-ts:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 3px; }
 .flows-body[data-lux="1"] .lx-tc[aria-sort="descending"] .lx-ts::after { content: "\2193"; margin-left: 3px; }

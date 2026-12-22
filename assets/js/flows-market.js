@@ -8,8 +8,8 @@
   const $ = (id) => document.getElementById(id);
   const { rule, spark, spectrum, emission, f1 } = L;
 
-  const NIGHT = Object.freeze({ market: "market", pulse: "pulse", regime: "regime", universe: "universe", daily: "tide-daily", alerts: "flowalerts", voldesk: "voldesk", movers: "movers", trix: "sectors" });
-  const LIVE = Object.freeze({ live: "market", breadth: "breadth", vol: "vol", strips: "strips", series: "strips:series", funds: "funds", liveMovers: "movers" });
+  const NIGHT = Object.freeze({ market: "market", pulse: "pulse", regime: "regime", universe: "universe", daily: "tide-daily", alerts: "flowalerts", voldesk: "voldesk" });
+  const LIVE = Object.freeze({ live: "market", breadth: "breadth", vol: "vol", strips: "strips", series: "strips:series", funds: "funds" });
   const FIRST_LIVE = Object.freeze(["live", "breadth", "vol", "strips", "series"]);
   const FIRST_NIGHT = Object.freeze(["alerts", "market", "pulse", "regime", "universe", "daily"]);
   const LK = "/api/flows/lk?k=";
@@ -89,6 +89,7 @@
 
   const said = (c) => c.said || (c.title || c.name) + ": " + (c.none ? c.none : [c.v, c.left, c.right].filter(Boolean).join(", ") + (c.day ? ", from " + c.day : "")) + ".";
 
+  const room = () => { for (const n of cells.values()) n.r.style.visibility = n.r.offsetTop > n.l.offsetTop + 6 ? "hidden" : ""; };
   function paintStrip() {
     const model = M.strip(D);
     model.cells.forEach((c, i) => {
@@ -109,6 +110,7 @@
       n.key = key;
       DRAW[c.inst[0]](n.i, c.inst[1], c.tone && c.tone !== "flat" ? c.tone : "white", "");
     });
+    room();
     return model;
   }
 
@@ -170,11 +172,21 @@
     return { root: host, nodes: [inner, more], t, set(rows) { own.rows = rows; fill(); }, paint: () => t.paint() };
   }
 
+  const over = (el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
+  function fit(el) {
+    const all = el.mkSay;
+    if (all) for (const text of all) { if (el.textContent !== text) el.textContent = text; if (!over(el)) break; }
+    if (over(el)) el.title = all ? all[0] : el.textContent;
+    else if (el.title) el.removeAttribute("title");
+  }
+  let turn = 0;
+  const refit = () => { room(); for (const el of root.querySelectorAll(".mk-panel:not([inert]) .ui-mod-h > :is(.ui-mod-t, .lx-meta)")) fit(el); };
+  addEventListener("resize", () => { clearTimeout(turn); turn = setTimeout(refit, 160); });
   const kit = {
     D, $, h, s, UI, L, F, M, MID, DASH, need, put,
     view(key, make) { makers.set(key, make); if (view === key) wake(key); },
-    say(id, text) { const el = $("mk" + id + "T"); if (el && text && el.textContent !== text) el.textContent = text; },
-    note(id, ...nodes) { const el = $("mk" + id + "M"); if (el) el.replaceChildren(...nodes.filter((x) => x !== null && x !== undefined && x !== "")); },
+    say(id, text, ...shorter) { const el = $("mk" + id + "T"); if (!el || !text) return; const all = [text, ...shorter.filter(Boolean)]; el.mkSay = all; fit(el); },
+    note(id, ...nodes) { const el = $("mk" + id + "M"); if (!el) return; el.replaceChildren(...nodes.filter((x) => x !== null && x !== undefined && x !== "")); fit(el); },
     body: (id) => $("mk" + id + "B"),
     seg(id, label, items, pick, start) { const host = $("mk" + id + "S"), el = UI.segmented(label, items.map((x) => (typeof x === "string" ? { label: x } : x)), pick, start || 0); host.append(el); return el; },
     hush(host, reason, key) {
@@ -275,6 +287,7 @@
     if (was !== view || !quiet) scrollTo(0, 0);
     UI.defer("mk-" + view, { when: "now", el: $("mkP-" + view), label: "The " + tab.textContent + " view" });
     wake(view);
+    requestAnimationFrame(refit);
   }
 
   const warm = (key) => UI.defer("mk-" + key, { when: "now", label: key });

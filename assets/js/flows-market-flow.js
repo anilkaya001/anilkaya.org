@@ -97,7 +97,7 @@
 
     const lean = (o = {}) => T.cell.range((r) => ({ v: r.lean, lo: r.lo, hi: r.hi }), { min: 62, w: "minmax(62px, 1fr)", half: 1, p: 1, said: "Bullish less bearish premium; the brackets hold premium with no stated side", ...o });
     const sided = (n, r) => { if (n.mkK === r.k) return; n.mkK = r.k; n.replaceChildren(h("span", { class: "mk-ct" }, r.what)); };
-    const what = (w) => ({ k: "ct", t: "Contract", l: true, min: w > 440 ? 150 : 92, w: "minmax(92px, 1fr)", p: 0, f: sided });
+    const what = (w) => ({ k: "ct", t: "Contract", l: true, min: w > 440 ? 150 : 108, w: "minmax(108px, 1fr)", p: 0, f: sided });
 
     const big = kit.list(kit.body("Big"), {
       label: "Largest flagged names", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + usd(r.prem) + " flagged in " + times(r.n, "window") + ". Open its page.", fill: [24, 28],

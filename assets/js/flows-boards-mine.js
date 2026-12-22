@@ -186,8 +186,9 @@
       ];
     };
 
+    const room = (n) => { const left = o.host.clientHeight - 54 - 104 * n; return !phone() && n > 0 && left >= 240 ? Math.min(460, left - 4) : 0; };
     const grid = T.table(o.host, {
-      label: "Your names", key: (r) => r.t, href: (r) => o.href(r.t), scroll: true, sorts: true, sort: "z", fill: { 0: 52, get 1() { return count > 2 ? 200 : 104; } }, spare: 28, cols: columns,
+      label: "Your names", key: (r) => r.t, href: (r) => o.href(r.t), scroll: true, sorts: true, sort: "z", fill: { 0: 52, get 1() { return room(count) ? 104 : 200; } }, spare: 28, cols: columns,
       said: (r) => [r.t, r.s === null ? "not scored" : "score " + F.signed(Math.round(r.s)), r.chg === null ? null : F.pct(r.chg, 2, true) + " today"].concat(o.lines(r).slice(0, 2).map((q) => q.text)).filter(Boolean).join(", ") + ". Open its page.",
       on: o.on, peek: o.peek, pick: o.pick, mark: o.mark, fit: () => axis(),
     });
@@ -247,7 +248,7 @@
     });
 
     return Object.freeze({
-      grid,
+      grid, room: () => room(count), foot: () => grid.root.offsetTop + grid.root.offsetHeight,
       set(rows, next) {
         P = next;
         const own = rows.map((r) => P.at(r.t)).filter(Boolean), zs = own.flatMap((q) => q.z).filter((v) => v !== null).map(Math.abs), ns = own.flatMap((q) => q.net).filter((v) => v !== null).map(Math.abs);

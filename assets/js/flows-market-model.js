@@ -260,6 +260,14 @@
     return items;
   }
 
+  function booksSaid(rows) {
+    const own = rows.filter((r) => r.k !== "market" && num(r.net) !== null && r.net !== 0), up = own.filter((r) => r.net > 0), down = own.filter((r) => r.net < 0);
+    if (own.length < 2) return null;
+    if (!up.length || !down.length) return "Every book leans " + (up.length ? "bullish." : "bearish.");
+    const few = up.length <= down.length ? up : down, word = few === up ? "bullish." : "bearish.";
+    return few.length === 1 ? "Only " + few[0].name + " leans " + word : few.length + " of " + own.length + " books lean " + word;
+  }
+
   function hourTicks(series) {
     const mins = series.t.map((t) => F.axis(t, series.day)), ok = mins.length > 1 && mins.every((m, i) => m !== null && (i === 0 || m > mins[i - 1]));
     if (!ok) return { x: series.t.map((_, i) => i), ticks: [], timed: false };
@@ -269,7 +277,7 @@
   }
 
   const model = Object.freeze({
-    num, nums, known, lastOf, unread, pending, okFeed, isDay, usd, usdS, toneOf, SHORT, short, ROOTS, root, weekday, nth, times, column, median, standing, readAt, dayOf, books, ledger, tideNow, placed, tideSaid, capTide, CAP_COPY, CAP_WHY, fund, roundUp, putCall, awaits, strip, sectorBreadth, breadthSaid, ticks, spread, hourTicks,
+    num, nums, known, lastOf, unread, pending, okFeed, isDay, usd, usdS, toneOf, SHORT, short, ROOTS, root, weekday, nth, times, column, median, standing, readAt, dayOf, books, ledger, booksSaid, tideNow, placed, tideSaid, capTide, CAP_COPY, CAP_WHY, fund, roundUp, putCall, awaits, strip, sectorBreadth, breadthSaid, ticks, spread, hourTicks,
   });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { marketModel: model }));
 })();
