@@ -908,6 +908,15 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     stageOf: (t) => STAGES[t] || "screened",
   });
   CAL.generatedAt = BUILT_AT;
+  CAL.earningsCalendar = {
+    status: "ok",
+    tonight: { status: "quiet", rows: [] },
+    sessions: ["2026-08-26", "2026-08-27", "2026-08-28", "2026-08-31", "2026-09-01"].map((date, i) => ({
+      date,
+      premarket: { status: "ok", rows: i === 0 ? [{ t: "ZERO", em: 0.04, when: "premarket" }] : [] },
+      afterhours: { status: "ok", rows: i === 4 ? [{ t: "OPEN", d: plusDays(GATE_ORIGIN, 17), em: 0.2, when: "postmarket" }] : [] },
+    })),
+  };
 
   const byT = (t) => CAL.rows.find((r) => r.t === t);
   eq(byT("ZERO").sdte, 0, "the fixture has a name with zero sessions left to price");
@@ -931,7 +940,7 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
             glyph: use ? use.getAttribute("href") : null,
             glyphCls: use ? use.parentNode.getAttribute("class") : null,
             realized: r.dataset.realized,
-            realizedGlyph: (r.querySelector(".ui-dash .ui-state") || {}).dataset?.state || null,
+            realizedGlyph: ((r.querySelectorAll(".fu-v")[1] || r).querySelector(".ui-dash .ui-state") || {}).dataset?.state || null,
           };
         }
         const legend = [...document.querySelectorAll("#evWeek .fe-legend .ui-key b")].map((b) => Number(b.textContent));

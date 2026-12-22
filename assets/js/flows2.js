@@ -292,7 +292,7 @@
       box.append(row);
     }
     host.replaceChildren(box);
-    $("f2nextS").textContent = "Date and the move priced for the report";
+    $("f2nextS").textContent = "Date and priced move";
   }
 
   function pricedReports(e) {
