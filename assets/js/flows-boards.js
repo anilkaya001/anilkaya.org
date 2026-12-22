@@ -322,7 +322,7 @@
   }
   function paintRows() {
     const rows = S.rows = M.pick(model, S.view, { range: S.range, q: S.q, names: S.names, firm: called }), B = window.FlowsUI.boardMine;
-    if (S.view === "watch" && rows.length && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.dataset.state = "wait"; bodyHost.replaceChildren(); return; }
+    if (S.view === "watch" && rows.length && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.dataset.state = "wait"; reserve(); bodyHost.replaceChildren(); return; }
     if (bodyHost.dataset.state !== "ready") bodyHost.dataset.state = "ready";
     if (S.view === "watch" && B) { flagged = B.flags(D.flags, model.live ? model.liveDay : model.day); visit = B.since(S.since); }
     const listKey = S.view + "|" + (S.names || []).join();
@@ -456,15 +456,16 @@
     if (segHost.parentElement !== tools) tools.prepend(segHost);
   }
 
+  const told = () => { S.told = true; if (S.view !== "watch") return; if (bodyHost.dataset.state === "ready") paintAll(); else if (model) again(); else reserve(); };
   function member() {
     if (!document.getElementById("fxMember") || S.asked) return;
     S.asked = true;
     UI.defer("member", { when: "now", label: "Your list" }).then(() => {
       const kit = window.FlowsUI.memberKit;
       if (!kit) return;
-      const adopt = () => { S.mine = { names: kit.S.names.slice() }; tally("watch", S.mine.names.length || null); if (chosen === null || chosen === "own" || !S.mine.names.length) chosen = S.mine.names.length ? "own" : chosen; if (S.view === "watch" && model) paintAll(); };
+      const adopt = () => { S.mine = { names: kit.S.names.slice() }; tally("watch", S.mine.names.length || null); if (chosen === null || chosen === "own" || !S.mine.names.length) chosen = S.mine.names.length ? "own" : chosen; told(); };
       kit.listeners.add(adopt);
-      kit.ensure().then(adopt, () => null);
+      kit.ensure().then(adopt, told);
       kit.call("GET", "/api/me/since").then((r) => { if (r && r.ok && r.json) { S.since = r.json; if (S.view === "watch" && model) paintAll(); } }, () => null);
     }).catch(() => null);
   }
@@ -496,9 +497,11 @@
     edge();
   }
 
+  const listed = () => S.view !== "watch" || S.told || !document.getElementById("fxMember");
+  const reserve = () => { const n = S.view !== "watch" ? 0 : (S.names || []).length || (S.mine && S.mine.names.length) || M.READY.seven.names.length; bodyHost.style.setProperty("--names", n > 1 && n <= 16 ? n : 9); };
   const LABELS = Object.freeze({ long: ["Median score", "Net premium", "Premium against the score", "Dealers short gamma"], watch: ["Bullish", "Bearish", "Median day", "Reports ahead"] });
   function silent() {
-    const wait = LEAD.some((k) => D[k] === undefined), bad = !wait && LEAD.some((k) => M.unread(D[k]));
+    const wait = LEAD.some((k) => D[k] === undefined) || (!late && !listed()), bad = !wait && LEAD.some((k) => M.unread(D[k]));
     const text = wait ? "Every scored name" : bad ? "The boards could not be read." : "The boards publish after the next close.";
     $("bdHeroT").textContent = text;
     if (!wait) $("bdStatus").textContent = text;
@@ -514,6 +517,7 @@
     search = null;
     if (segHost) { segHost.remove(); segHost.dataset.k = ""; }
     bodyHost.dataset.state = wait ? "wait" : "none";
+    reserve();
     bodyHost.replaceChildren();
   }
 
@@ -528,7 +532,7 @@
   const streams = () => Boolean(UI.rt && UI.rt.feeds("px"));
   const covered = () => { const own = streams() ? UI.rt.strips() : null; return Boolean(own && model && !model.scored.some((r) => !own.rows[r.t])); };
 
-  const fills = () => Boolean(model && (late || LEAD.every((k) => D[k] !== undefined)) && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
+  const fills = () => Boolean(model && (late || (listed() && LEAD.every((k) => D[k] !== undefined))) && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
   function paint() {
     raf = 0;
     quiet = null;

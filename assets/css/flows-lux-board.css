@@ -154,6 +154,8 @@
   .bd-body .lx-tg { position: static; }
   .bd-more { display: none; }
   .bd-body[data-state="wait"] { min-height: 100vh; }
+  .flows-body[data-flows-page="watch"] .bd-body[data-state="wait"] { min-height: calc(var(--names, 9) * 146px + 28px); }
+  .flows-body[data-flows-page="watch"] .bd-panes:has(.bd-body[data-state="wait"]) > .bd-hero { visibility: hidden; }
   .bd-list:has(> [data-state="none"]) { display: none; }
   .bd-tools.is-few .ui-exp { display: none; }
   .flows-body[data-lux="1"] .bd-body .lx-table { --lx-row: 48px; }

@@ -267,6 +267,7 @@ const quiet = (sentence, retry) => async (page, t) => {
 const arrived = async (page, t, v) => {
   await page.waitForFunction(() => document.querySelectorAll("#bdField .lx-hair").length > 3, null, { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready);
+  if (page.url().endsWith("/flows/watch/")) await page.waitForFunction((n) => document.getElementById("bdBody").style.getPropertyValue("--names") === String(n), LIST.length, { timeout: 20000 });
   const ids = ["bdHero", "bdField", "bdFacts", "bdPanel"], was = await places(page, ids);
   v.gate.go();
   await settle(page);
@@ -274,6 +275,16 @@ const arrived = async (page, t, v) => {
   const now = await places(page, ids), moved = (await shifts(page)).filter((q) => q[0] >= 0.0005);
   t(JSON.stringify(now) === JSON.stringify(was), "the page keeps its places when the figures arrive", [was, now]);
   t(moved.length === 0, "nothing shifts on the way", moved);
+};
+const whose = async (page, t, v) => {
+  await page.waitForFunction(() => ["board?side=long", "board?side=short", "scoretrack"].every((k) => performance.getEntriesByType("resource").some((e) => e.name.endsWith(k) && e.responseEnd > 0)), null, { timeout: 20000 });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 90)))));
+  const held = await page.evaluate(() => [document.getElementById("bdHeroT").textContent, document.getElementById("bdBody").dataset.state]);
+  t(held[0] === "Every scored name" && held[1] === "wait", "the page waits for the reader's own list before it shows a ready one", held);
+  v.gate.go();
+  await page.waitForFunction((n) => document.querySelectorAll("#bdBody .bd-strips .lx-tb .lx-tr").length === n, LIST.length, { timeout: 20000 }).catch(() => null);
+  const own = await page.evaluate(() => [...document.querySelectorAll("#bdBody .lx-tb .lx-tk")].map((n) => n.textContent).sort());
+  t(own.join() === LIST.slice().sort().join(), "the reader's own names stand once their list is read", own);
 };
 const FIRST = new Map(), either = (id, back) => async (page, t, v) => {
   const order = await v.gate.release(page);
@@ -302,6 +313,7 @@ const FAILS = { on: true }, mine = { over: { "me/state": mineState(LIST) } }, ST
   { id: "mine-one", path: "/flows/watch/", o: { over: { "me/state": mineState(["SYA101"]) } }, steps: [single, laws()] },
   { id: "mine-one-phone", path: "/flows/watch/", o: { over: { "me/state": mineState(["SYA101"]) }, size: "phone" }, steps: [single, laws()] },
   { id: "mine-ready", path: "/flows/watch/", o: { fail: /^me\// }, steps: [alone] },
+  { id: "mine-first", path: "/flows/watch/", o: () => ({ ...mine, hold: gate(/^me\//), wait: false, patch: { "/assets/js/flows-boards.js": [["HOLD_MS = 1200", "HOLD_MS = 12000"]] } }), steps: [whose] },
   { id: "arrival", ...later("/flows/long/") },
   { id: "arrival-wide", ...later("/flows/short/", { size: "wide" }) },
   { id: "arrival-phone", ...later("/flows/long/", { size: "phone" }) },
@@ -340,6 +352,8 @@ const PLANTED = [
   ["strips in the order they were saved", MN, 'sorts: true, sort: "z"', "sorts: true", "/flows/watch/", [stripped(LIST)], /largest move/, mine],
   ["the thin level drawn like the rest", PK, "&& !(q.kind === \"max_pain\" && q.thin)", "", "/flows/long/", [glimpsed], /thin one is left out/],
   ["the field deaf to the premium that lands late", B, "D.uni && D.uni.generatedAt, ", "", "/flows/long/", [either("long", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(false), wait: false })],
+  ["a ready list shown before the reader's own", B, 'S.view !== "watch" || S.told || !document.getElementById("fxMember")', "true", "/flows/watch/", [whose], /own list before it shows/, () => ({ ...mine, hold: gate(/^me\//), wait: false })],
+  ["a waiting list taller than the names it will hold", "/assets/css/flows-lux-board.css", "var(--names, 9) * 146px + 28px", "var(--names, 9) * 146px + 260px", "/flows/watch/", [arrived], /keeps its places/, () => ({ ...mine, size: "phone", hold: gate(/^(?!me\/)/), wait: false })],
   ["a failed page with no way back", B, 'h("button", { type: "button", class: "lx-btn", onclick: () => { for (const k of Object.keys(FEEDS)) { D[k] = undefined; take(k); } silent(); } }, "Try again")', "", "/flows/long/", [quiet("The boards could not be read.", true)], /asked for again/, { fail: /^(board|scoretrack)/, wait: false }],
 ];
 
