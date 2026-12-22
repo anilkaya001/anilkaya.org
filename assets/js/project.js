@@ -317,7 +317,7 @@
           p.as("now", { from: null }).beam(X(s.i), Y(s.kept[s.i]), X(s.i), Y(s.market[s.i]), { w: 0.7, k: 0.4 });
           p.me(X(s.i), Y(s.kept[s.i]));
           const g = s.apart, around = (v, f) => f(...v.slice(Math.max(0, g - 7), g + 8).map(Y));
-          if (seen >= g) { p.label("kept", X(g), around(s.kept, Math.min) - 10, "portfolio", { align: "c", up: true, hot: true }); const low = around(s.market, Math.max) + 10; p.label("market", X(g), Math.abs(low + 8 - Y(1)) < 14 ? Y(1) + 8 : low, "market", { align: "c" }); }
+          if (seen >= g) { p.label("kept", X(g), around(s.kept, Math.min) - 10, "portfolio", { align: "c", up: true, hot: true }); const low = around(s.market, Math.max) + 10, high = around(s.market, Math.min) - 8, gap = high - around(s.kept, Math.max) > 34; p.label("market", X(g), gap ? high : Math.abs(low + 8 - Y(1)) < 14 ? Y(1) + 8 : low, "market", { align: "c", up: gap }); }
           years(p, box, s.date, X, [4, 5]);
         },
         touch: { key: "t", min: 0, max: 240, step: 1, after: 5800, label: "Month", hint: "Take any month", at: (s, box) => { const all = [...s.kept, ...s.market]; return [across(box, s.n + 1)(s.i), lane(box.y, box.h, Math.log(Math.min(...all)), Math.log(Math.max(...all)))(Math.log(s.kept[s.i]))]; }, of: (x, y, s, box) => place(box, s.n + 1)(x), near: () => true, text: (s) => `${s.when}, ${fixed(s.kept[s.i], 2)} dollars` },
