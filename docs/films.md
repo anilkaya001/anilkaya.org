@@ -24,9 +24,11 @@ own.wake(); own.rest(); own.paint(); own.end(); own.box; own.live;
 ```
 `draw` gets a pen, the seconds since it began and the box. It runs while the canvas is on the screen and the tab is seen; return `false` when nothing moves and it rests until `wake()`. Reduced motion calls `still` once (or `draw` with `t = Infinity`). `ground: false` paints on black: give the canvas `mix-blend-mode: screen` and the page shows through. `labels` is an empty positioned element over the canvas where `pen.label` writes real text.
 
+Where a browser gives no WebGL2 the same marks are drawn by the same law on a 2D canvas: posters look the same, and a film becomes the deck of its finished pictures, as under reduced motion.
+
 ## The box
 
-`{ x, y, w, h }` is the place of the picture, `W` and `H` the whole canvas, `foot` the line for words under an axis, `top` where the words begin. Choose the **layout** by `box.phone` (the box is taller than wide), the **size of dots and the length of labels** by `box.small` (there is little room). `box.bare` is a poster: no words will be written. `box.split` is a phone on its side: the words stand left of the picture.
+`{ x, y, w, h }` is the place of the picture, `W` and `H` the whole canvas, `foot` the line for words under an axis, `top` where the words begin. Choose the **layout** by `box.phone` (the box is taller than wide), the **size of dots and the length of labels** by `box.small` (there is little room). `box.bare` is a poster: no words will be written. `box.split` is a phone on its side (a window under 520 px tall that is wider than tall): the words stand left of the picture, `box.small` is true, `box.phone` is not. Nothing may stand above `box.y`, the three controls are there.
 
 ## The pen: strength is a number from 0 to 1
 

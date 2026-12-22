@@ -150,6 +150,7 @@
       for (let g = 0; g < G; g++) {
         const x0 = f.X(s.gx[g]), y0 = f.Y(s.gy[g]), x1 = f.X(s.q.mx + l * (s.gx[g] - s.q.mx)), y1 = f.Y(s.q.my + l * (s.gy[g] - s.q.my));
         p.beam(x0, y0, x1, y1, { w: 0.6, k: 0.5 * Math.sqrt(s.pull * l), tone: "flat", glow: 0 });
+        p.point(x0, y0, { r: box.small ? 1.6 : 2.2, k: 0.7 * Math.sqrt(s.pull * l), tone: "flat", glow: 0 });
       }
       p.as("star");
       const o = { w: 0.6, k: 0 };
@@ -164,7 +165,8 @@
       p.as("turned", { from: null });
       across(p, f, s.q.mx, s.q.my, s.b, { tone: "ice", w, core: 2 * turn, glow: 1.1 * turn, heat: 0.75 });
       crowd(p, s, f, l, 1, { lit: true });
-      const lean = Math.max(0, s.b) * (f.Y(0) - f.Y(1)) / (f.X(1) - f.X(0)), room = box.W >= 2000 ? 34 : 26, aside = s.b < 0 ? 4 : clamp(room / Math.max(lean, 0.01), 16, 64);
+      const lean = Math.max(0, s.b) * (f.Y(0) - f.Y(1)) / (f.X(1) - f.X(0)), room = box.W >= 2000 ? 34 : 26,
+        aside = s.b < 0 ? 4 : clamp(room / Math.max(lean, 0.01), 16, 64);
       p.label("slope", e[0] - aside, s.b < 0 ? e[1] + 14 : Math.min(e[1], e[1] + aside * lean - room), "slope " + signed(s.b, 2), { align: "r", hot: true, tone: turn > 0.5 ? "ice" : "amber" });
     },
     touch: {
@@ -272,6 +274,9 @@
         p.label(name, name === "random" ? x + 28 : x, name === "within" ? y - 10 : name === "random" ? y - 4 : y + 16, (name === "random" ? "random effects" : name) + " " + signed(v, 2), { align: u === 1 ? "r" : u === 0.5 ? "c" : "l", up: name === "within", mid: name === "random", hot: on, tone: on ? "white" : "" });
       }
       p.label("truth", box.x + box.w * (phone ? 0.46 : 0.6), g.Y(TRUE_B) + 6, box.small ? "truth " + signed(TRUE_B, 2) : "true effect " + signed(TRUE_B, 2), { align: "r" });
+      p.label("zero", box.x + box.w, g.Y(0) - 5, "slope 0", { align: "r", up: true })
+        .label("left", box.x, box.foot, "only changes inside firms", {})
+        .label("right", box.x + box.w, box.foot, "only firm averages", { align: "r" });
       p.me(g.X(s.u), g.Y(s.b));
     },
     touch: {
