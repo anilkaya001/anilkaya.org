@@ -7,6 +7,7 @@
 .flows-body[data-lux="1"] .lw-t { margin: 0; color: var(--label-1); font: 500 20px / 1 var(--font-text); letter-spacing: -0.02em; }
 .flows-body[data-lux="1"] .lw-say { margin: 0; color: var(--label-2); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .ft-stale, .flows-body[data-lux="1"] .ft-stale b { color: var(--warn); font-weight: 400; }
+.flows-body[data-lux="1"] .ls-figs i[data-tone="amber"] { color: var(--amber-hot); }
 .flows-body[data-lux="1"] .ln-mute { display: grid; flex: 1; place-items: center; min-height: var(--silent-h, 140px); padding: 0 24px; color: var(--label-3); font: var(--lx-f-label); text-align: center; }
 .flows-body[data-lux="1"] .ln-mute p { max-width: 52ch; margin: 0; }
 .flows-body[data-lux="1"] .ft-rail-state { color: var(--label-3); font: var(--lx-f-label); }

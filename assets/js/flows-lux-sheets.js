@@ -735,11 +735,12 @@
     while (n < Math.min(120, bars.length) && bars[bars.length - n - 1].c >= lo && bars[bars.length - n - 1].c <= hi) n++;
     const shown = bars.slice(-n), book = card.panels.levels && card.panels.levels.book ? card.panels.levels.book : {}, kinds = new Map(((card.panels.levels || {}).levels || []).map((l) => [l.kind, l.px]));
     const lines = [["Call wall", num(book.callWall) ?? num(kinds.get("call_wall")), "--lvl-call"], ["Put wall", num(book.putWall) ?? num(kinds.get("put_wall")), "--lvl-put"], ["Flip", pr.flip, "--lvl-flip"], ["Max pain", num(kinds.get("max_pain")), "--lvl-pain"]].filter((l) => l[1] !== null && l[1] > lo && l[1] < hi);
-    const rest = here === null ? "Dealer gamma by price." : here < 0 ? "Short gamma here: hedges push with the move." : "Long gamma here: hedges lean against the move.";
+    const three = window.FlowsUI.luxName ? window.FlowsUI.luxName.model.reads(card, all) : { list: [], split: false }, own = three.list.filter((r) => r[0] !== "curve").map((r) => r[0] + " " + F.money(r[1], true)).join(", ");
+    const rest = here === null ? "Dealer gamma by price." : three.split ? "The reads of this book disagree on its sign." : here < 0 ? "Short gamma here: hedges push with the move." : "Long gamma here: hedges lean against the move.";
     const tell = (t) => { put(say, t || rest); say.toggleAttribute("data-on", !!t); };
     const gone = (v) => F.pct(v / S - 1, 1, true), rows = lines.map(([t, v]) => [t, v]).concat([0.9, 0.95, 1.05, 1.1].map((k) => [F.pct(k - 1, 0, true), S * k])).filter(([, v]) => v >= lo && v <= hi).concat([["Spot", S]]).sort((a, b) => b[1] - a[1]), top = Math.max(1, ...rows.map((r) => Math.abs(at(r[1]) || 0)));
     side.replaceChildren(h("div", { class: "ls-figs" },
-      h("div", null, h("span", null, "At spot, per 1%"), h("b", { "data-tone": here < 0 ? "amber" : "ice" }, F.money(here, true)), h("i", null, (here < 0 ? "short" : "long") + (all === null ? " gamma" : ", feed total " + F.money(all, true)))),
+      h("div", null, h("span", null, "At spot, per 1%"), h("b", { "data-tone": here < 0 ? "amber" : "ice" }, F.money(here, true)), h("i", { "data-tone": three.split ? "amber" : null }, own || (here < 0 ? "short gamma" : "long gamma"))),
       h("div", null, h("span", null, "Of a day\u2019s volume"), h("b", null, adv ? F.pct(Math.abs(here) / adv, 2) : DASH), h("i", null, adv ? F.money(adv) + " a day" : "no volume held")),
       h("div", null, h("span", null, "Flip"), h("b", null, pr.flip === null ? DASH : F.px(pr.flip)), h("i", null, pr.flip === null ? "no sign change held" : gone(pr.flip) + " from spot"))),
     h("section", { class: "ls-p" }, h("header", { class: "ls-ph" }, h("h3", null, "At each level"), h("span", null, "dealer gamma per 1%")),

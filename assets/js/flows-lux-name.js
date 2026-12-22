@@ -16,7 +16,7 @@
   const LABEL = Object.freeze({ day: ["Day"], iv: ["Implied", "30d"], rv: ["Realised", "21d"], np: ["Net premium"], gex: ["Dealer \u03b3", "1%"], vol: ["Volume", "lots"], pc: ["Put/call", "lots"], oi: ["Open interest"], score: ["Score"],
     vrp: ["IV \u2212 RV", "pts"], skew: ["Skew", "25\u0394"], flow: ["Net premium"], flip: ["Gamma flip"], corr: ["Spot\u2013vol"], range: ["In its year"] });
 
-  const SHORT = Object.freeze({ np: ["Premium", "Prem."], flow: ["Premium", "Prem."], gex: ["Gamma"], ts: ["Term"], rvol: ["Vol."], si: ["Short"], pc: ["P/C"], oi: ["Open int.", "OI"], flip: ["Flip"], corr: ["Corr."], range: ["Year"], rv: ["Real."] });
+  const SHORT = Object.freeze({ np: ["Premium", "Prem."], flow: ["Premium", "Prem."], gex: ["Gamma", "\u03b3"], ts: ["Term"], rvol: ["Vol."], si: ["Short"], pc: ["P/C"], oi: ["Open int.", "OI"], flip: ["Flip"], corr: ["Corr."], range: ["Year"], rv: ["Real."] });
 
   function quant(xs, p) {
     const v = known(xs).sort((a, b) => a - b);
@@ -105,11 +105,26 @@
     return d > 0 && d < 7 ? DAYS[new Date(a).getUTCDay()] : F.day(day);
   }
 
+  function onCurve(pf, x) {
+    const pts = pf && Array.isArray(pf.x) && Array.isArray(pf.g) ? pf.x.map((v, i) => [num(v), num(pf.g[i])]).filter((p) => p[0] !== null && p[1] !== null).sort((a, b) => a[0] - b[0]) : [];
+    if (num(x) === null || pts.length < 2 || x < pts[0][0] || x > pts[pts.length - 1][0]) return null;
+    const i = Math.max(1, pts.findIndex((p) => p[0] >= x)), [xa, a] = pts[i - 1], [xb, b] = pts[i];
+    return xb === xa ? b : a + (b - a) * (x - xa) / (xb - xa);
+  }
+
+  function reads(card, feed) {
+    const P = (card && card.panels) || {}, zg = ok(P.levels) ? P.levels.zeroGamma : null, spot = num(card && card.spot) !== null ? card.spot : last(bars(card).px);
+    const list = [["feed", num(feed ?? null)], ["strikes", num(card && card.regime ? card.regime.bookGamma : null)], ["curve", onCurve(zg && zg.profile, spot)]].filter((r) => r[1] !== null);
+    const top = Math.max(0, ...list.map((r) => Math.abs(r[1]))), said = list.filter((r) => top > 0 && Math.abs(r[1]) >= 0.1 * top);
+    return { list, split: said.some((r) => r[1] > 0) && said.some((r) => r[1] < 0) };
+  }
+
   function strip(card, cardX, hist, F, now) {
     const T = now && card && now.session > card.sessionDate ? now : null, was = T ? whenOf(card.sessionDate, T.session, F) : "", going = T && T.going ? " so far" : "";
     const P = (card && card.panels) || {}, X = settled(cardX) || {}, H = settled(hist), fund = card.depth === "index" || card.depth === "fund", wait = !settled(cardX) || (!fund && !settled(hist));
     const { day, px } = bars(card), cells = new Map(), tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : "flat");
-    const add = (id, c) => cells.set(id, { id, label: LABEL[id][0], unit: LABEL[id][1] || "", tone: "white", k: 0.6, note: "", ...c, was: T && !c.live, note: T && !c.live ? [was, c.note].filter(Boolean).join(" \u00b7 ") : c.note || "" });
+    const dated = (c, t) => (t && T && !c.live ? was + " \u00b7 " + t : t || (T && !c.live ? was : ""));
+    const add = (id, c) => cells.set(id, { id, label: LABEL[id][0], unit: LABEL[id][1] || "", tone: "white", k: 0.6, ...c, was: T && !c.live, note: dated(c, c.note), brief: c.brief ? dated(c, c.brief) : "" });
     const lit = (v) => T !== null && num(v) !== null, sofar = (r) => (r ? (going ? placed(r).replace(/ of \d+$/, "") + going : placed(r)) : "");
     const spread = (xs, say, more) => ({ facts: (more || []).concat([["Median", say(quant(xs, 0.5))], ["Middle half", say(quant(xs, 0.25)) + " to " + say(quant(xs, 0.75))], ["Lowest", say(quant(xs, 0))], ["Highest", say(quant(xs, 1))], ["Sessions", String(known(xs).length)]]) });
     const span = (xs, v) => { const a = Math.min(quant(xs, 0.01), v), b = Math.max(quant(xs, 0.99), v), pad = (b - a) * 0.02; return { lo: a - pad, hi: b + pad }; };
@@ -149,7 +164,7 @@
     };
     if (live) {
       past("np", unpack(V.np), (v) => F.money(v, true), (v) => ({ tone: tone(v), zero: true, lead: "Net call premium less net put premium, one line a session." }), T && T.net, ok(P.path) && V.np ? { v: P.path.netPremium, unit: 10 ** (num(V.np.s) || 0) } : null);
-      past("gex", g, (v) => F.money(v, true), (v) => ({ tone: v < 0 ? "amber" : "ice", zero: true, lead: "Dollars of stock dealers trade per 1% move, at each day\u2019s own close." }));
+      past("gex", g, (v) => F.money(v, true), (v) => ({ tone: v < 0 ? "amber" : "ice", zero: true, ...(reads(card, v).split ? { note: "signs disagree" } : {}), lead: "Dollars of stock dealers trade per 1% move, at each day\u2019s own close." }));
       past("vol", unpack(V.vol), (v) => F.num(v), () => ({}), T && T.vol);
       past("pc", unpack(V.pc), (v) => F.px(v, 2), () => ({}), T && T.pcr);
       past("oi", unpack(V.oi), (v) => F.num(v), () => ({}));
@@ -175,9 +190,9 @@
       else add("flow", { fig: F.money(v, true), v, tone: tone(v), lo: a, hi: b, from: 0, rug: [], zero: true, k: bound(Math.abs(v) / (Math.max(-a, b) || 1), 0.3, 1), note: F.money(a, true) + " to " + F.money(b, true), lead: "Where the session ended between its own low and high." });
     }
     const zg = ok(P.levels) && P.levels.zeroGamma ? num(P.levels.zeroGamma.px) : null, spot = T ? T.px : num(card.spot) !== null ? card.spot : last(px);
-    if (zg !== null && spot) add("flip", { live: T !== null, fig: F.px(zg), v: spot, lo: spot * 0.9, hi: spot * 1.1, rug: [], refs: [{ v: zg }], k: 0.6, note: "spot " + F.pct(spot / zg - 1, 1, true), lead: "The tick is the price where dealer gamma changes sign; the light is spot." });
+    if (zg !== null && spot) add("flip", { live: T !== null, fig: F.px(zg), v: spot, lo: spot * 0.9, hi: spot * 1.1, rug: [], refs: [{ v: zg }], k: 0.6, note: reads(card, null).split ? "signs disagree" : "spot " + F.pct(spot / zg - 1, 1, true), lead: "The tick is the price where dealer gamma changes sign; the light is spot." });
     const dyn = ok(X.ivDyn), rho = dyn ? num(dyn.spotVolCorr) : null;
-    if (rho !== null) add("corr", { fig: F.signed(rho, 2), v: rho, lo: -1, hi: 1, from: 0, rug: [], zero: true, k: Math.abs(rho), note: "correlation, " + (num(dyn.changes) || 60) + " days", lead: "Daily changes of price against changes of 30-day volatility." });
+    if (rho !== null) add("corr", { fig: F.signed(rho, 2), v: rho, lo: -1, hi: 1, from: 0, rug: [], zero: true, k: Math.abs(rho), note: "correlation, " + (num(dyn.changes) || 60) + " days", brief: (num(dyn.changes) || 60) + " days", lead: "Daily changes of price against changes of 30-day volatility." });
     const year = px.slice(-252);
     if (known(year).length >= LEAST) {
       const v = T ? T.px : last(year), a = Math.min(quant(year, 0), v), b = Math.max(quant(year, 1), v), pos = !T && ctx && num(ctx.week52Pos) !== null ? ctx.week52Pos : b > a ? (v - a) / (b - a) : null;
@@ -220,14 +235,7 @@
     return null;
   }
 
-  function onCurve(pf, x) {
-    const pts = pf && Array.isArray(pf.x) && Array.isArray(pf.g) ? pf.x.map((v, i) => [num(v), num(pf.g[i])]).filter((p) => p[0] !== null && p[1] !== null).sort((a, b) => a[0] - b[0]) : [];
-    if (num(x) === null || pts.length < 2 || x < pts[0][0] || x > pts[pts.length - 1][0]) return null;
-    const i = Math.max(1, pts.findIndex((p) => p[0] >= x)), [xa, a] = pts[i - 1], [xb, b] = pts[i];
-    return xb === xa ? b : a + (b - a) * (x - xa) / (xb - xa);
-  }
-
-  const model = Object.freeze({ onCurve, strip, place, placed, quant, realised, unpack, premium, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
+  const model = Object.freeze({ onCurve, reads, strip, place, placed, quant, realised, unpack, premium, daysOf, bars, held, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -263,7 +271,9 @@
     }
     const said = [...row.children].filter((n) => n.lnc && n.lnn && n.lnc.note);
     for (const n of said) put(n.lnn, n.lnc.note);
-    for (const n of said.filter((q) => q.lnn.scrollWidth > q.lnn.clientWidth)) put(n.lnn, n.lnc.note.replace(/ of \d+$/, ""));
+    const over = () => said.filter((q) => q.lnn.scrollWidth > q.lnn.clientWidth);
+    for (const n of over()) put(n.lnn, n.lnc.brief || n.lnc.note.replace(/ of \d+$/, ""));
+    for (const n of over()) put(n.lnn, n.lnn.textContent.replace(/^\S+ \u00b7 /, ""));
   }
 
   const NOW = { row: null, asked: 0, args: null, wake: null };
@@ -558,7 +568,7 @@
       said: "30-day implied less 21-session realised volatility over " + pr.x.length + " sessions, now " + signedPts(ex.vrp) + " points", cells: [["Sellers won", num(vr.hitRate) === null ? DASH : F.pct(vr.hitRate, 0)], ["z", num(ex.z) === null ? DASH : F.signed(ex.z, 1)]], foot: "Implied less realised " + signedPts(ex.vrp) + " points" });
     const zg = ok(cd.panels && cd.panels.levels) ? cd.panels.levels.zeroGamma : null, pf = zg && zg.profile, spot = num(cd.spot) !== null ? cd.spot : last(bars(cd).px);
     const here = onCurve(pf, spot);
-    if (here !== null && pf.x.length > 2) out.push({ id: "gamma", title: "Dealer gamma", sub: "by price", fig: { text: F.money(here, true), tone: here < 0 ? "warn" : "flat" }, unit: "per 1%", profile: pf, at: here, flip: num(zg.px), spot, cells: [["Flip", num(zg.px) === null ? DASH : F.px(zg.px)], ["From spot", num(zg.px) === null ? DASH : F.pct(zg.px / spot - 1, 1, true)]], foot: "Dealers long calls, short puts" });
+    if (here !== null && pf.x.length > 2) out.push({ id: "gamma", title: "Dealer gamma", sub: reads(cd, null).split ? "signs disagree" : "by price", fig: { text: F.money(here, true), tone: here < 0 ? "warn" : "flat" }, unit: "per 1%", profile: pf, at: here, flip: num(zg.px), spot, cells: [["Flip", num(zg.px) === null ? DASH : F.px(zg.px)], ["From spot", num(zg.px) === null ? DASH : F.pct(zg.px / spot - 1, 1, true)]], foot: "Dealers long calls, short puts" });
     const sk = ok(X.skew), rr = sk && sk.series ? sk.series.rr25 : null;
     if (sk && num(sk.rr25) !== null && known(rr).length >= LEAST) out.push({ id: "skew", title: "Skew", sub: "25\u0394 put less call", fig: { text: signedPts(sk.rr25), tone: "flat" }, unit: "points", values: rr, mid: quant(rr, 0.5), from: F.day(sk.series.d[0]), to: F.day(sk.series.d[sk.series.d.length - 1]), said: "The 25-delta risk reversal over " + rr.length + " sessions, now " + signedPts(sk.rr25) + " points", cells: [["10\u0394", signedPts(sk.rr10)], ["z", num(sk.z) === null ? DASH : F.signed(sk.z, 1)]], foot: "Put less call volatility " + signedPts(sk.rr25) + " points" });
     return out;
