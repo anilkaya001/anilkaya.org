@@ -79,6 +79,7 @@
 .flows-body[data-lux="1"] .hm-head > .orc-strip .orc-home-k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .flows-body[data-lux="1"] .hm-head > .orc-strip .orc-home-i { flex: none; min-height: 24px; padding: 0; background: none; color: var(--label-2); font: var(--lx-f-label); line-height: 24px; }
 .flows-body[data-lux="1"] .hm-head > .orc-strip .orc-home-i b { color: var(--label-1); font-weight: 500; }
+.flows-body[data-lux="1"] .hm-head > .orc-strip .orc-home-i[data-out] { visibility: hidden; }
 
 .flows-body[data-lux="1"] .hx-strip { flex: none; box-sizing: border-box; display: grid; grid-template-columns: repeat(var(--n, 9), minmax(0, 1fr)); height: calc(11.16vh - var(--bar-h) - var(--safe-t) - var(--sp-2)); min-height: 36px; padding-bottom: 6px; }
 .flows-body[data-lux="1"] .hx-m { position: relative; display: grid; grid-template: "k v" minmax(0, 1fr) "p c" minmax(0, 1fr) / minmax(0, 1fr) auto; align-items: center; gap: 0 8px; min-width: 0; padding: 0 12px; color: var(--label-2); font: var(--lx-f-label); font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; }

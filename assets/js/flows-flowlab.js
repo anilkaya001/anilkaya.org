@@ -251,7 +251,7 @@
 
   const contractCols = (W, coarse) => [
     W >= 720 ? cell.rank() : null,
-    { ...cell.name({ min: 58, fr: 0.5, firm: W >= 1080 }), min: W < 460 ? 58 : 80, w: W >= 1080 ? "minmax(120px, 0.7fr)" : W < 460 ? "minmax(58px, 0.4fr)" : "minmax(80px, 0.4fr)" },
+    { ...cell.name({ min: 58, fr: 0.5, firm: W >= 1080, mark: W >= 322 }), min: W < 322 ? 58 : W < 460 ? 76 : 80, w: W >= 1080 ? "minmax(120px, 0.7fr)" : W < 322 ? "minmax(58px, 0.4fr)" : W < 460 ? "minmax(76px, 0.4fr)" : "minmax(80px, 0.4fr)" },
     { k: "c", t: "Contract", l: true, min: 92, w: "minmax(92px, 0.6fr)", by: (r) => r.e + String(r.k).padStart(9, "0"), first: "asc", f: (n, r) => { put(n, shortOf(r)); n.title = labelOf(r); } },
     { k: "prem", t: "Premium", min: 60, by: (r) => num(r.premC), f: (n, r) => put(n, money(r.premC)) },
     { k: "voi", t: W < 460 ? "Over open" : "Volume over open", said: "Volume over open interest; the tick is one", min: W < 460 ? 58 : 116, w: W < 460 ? "58px" : "minmax(116px, 0.9fr)", by: (r) => num(r.ratios.voi), f: ratioCell },
@@ -260,7 +260,7 @@
     { k: "oi", t: LAB.openInterest, min: 72, p: 4, by: (r) => num(r.oi), f: (n, r) => put(n, num(r.oi) === null ? null : F.num(r.oi)) },
     { k: "name", t: "Of its name", said: "Share of its name's option volume", min: 64, p: 2, by: (r) => num(r.ratios.nameShare), f: (n, r) => put(n, num(r.ratios.nameShare) === null ? null : F.pct(r.ratios.nameShare, 1)) },
     { k: "sweep", t: "Sweeps", min: 46, p: 5, by: (r) => num(r.ratios.sweepShare), f: (n, r) => put(n, num(r.ratios.sweepShare) === null ? null : pct0(r.ratios.sweepShare)) },
-    { k: "kind", t: "Also", l: true, said: "Kinds of trade in its volume", min: 104, p: 6, f: (n, r) => put(n, kindsOf(r) || null) },
+    { k: "kind", t: "Also", l: true, said: "Kinds of trade in its volume", min: 148, p: 6, f: (n, r) => put(n, kindsOf(r) || null) },
     { k: "fill", t: LAB.lastFill, min: 50, p: 7, by: (r) => num(r.lastFill), f: (n, r) => put(n, num(r.lastFill) === null ? null : F.time(r.lastFill, false)) },
   ];
 

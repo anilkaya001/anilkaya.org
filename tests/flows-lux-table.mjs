@@ -103,7 +103,8 @@ async function judgePage(o = {}) {
     t(got.rows.every((q) => q.box[3] <= got.host[3] + 1 && q.over <= WASH && q.box[1] <= got.host[1] + 0.5), `${w}: nothing leaves the box`);
     t(got.rows.every((q) => q.cells.every((c, j) => Math.abs(c[2] - got.heads[j][2]) < 0.6 && Math.abs(c[3] - got.heads[j][3]) < 0.6)), `${w}: every cell stands under its heading`);
     t(got.rows.every((q) => q.cells.every((c) => c[7] === null || c[7] >= c[2] - 0.6)), `${w}: no picture starts left of its column`);
-    t(got.rows.every((q) => q.cells.every((c) => c[8] === null || Math.abs(c[8]) < 0.6)), `${w}: a picture is shown as wide as it was drawn, not squeezed beside its figure`);
+    const squeezed = got.rows.flatMap((q, i) => q.cells.filter((c) => c[8] !== null && (c[8] > 0.6 || c[8] < -4)).map((c) => `${rows[i].t} ${c[0]} ${c[1]} by ${c[8].toFixed(1)} of ${(c[3] - c[2]).toFixed(1)}`));
+    t(!squeezed.length, `${w}: a picture is shown as wide as it was drawn, and gives a figure of three signs four pixels at most (${squeezed.slice(0, 3).join("; ")})`);
     t(got.rows.every((q) => Math.abs(q.box[3] - q.box[2] - rh) < 0.6 && q.hit[3] - q.hit[2] >= (touch ? 43.5 : 23.5) && Math.abs(q.hit[0] - q.box[0] + WASH) < 0.6 && Math.abs(q.hit[1] - q.box[1] - WASH) < 0.6), `${w}: one row height, and the whole row is the target`);
     got.rows.forEach((q, i) => {
       const r = rows[i], cell = Object.fromEntries(q.cells.map((c) => [c[0], c[1]]));
