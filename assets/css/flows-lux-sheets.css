@@ -81,7 +81,7 @@
 .flows-body[data-lux="1"] .ls-heat thead th { height: 30px; line-height: 1.25; }
 .flows-body[data-lux="1"] .ls-heat thead i { display: block; color: var(--label-3); font: var(--lx-f-micro); }
 .flows-body[data-lux="1"] .ls-heat [data-on] { color: var(--white-hot); font-weight: 500; }
-.flows-body[data-lux="1"] .ls-heat td { border-radius: 5px; background: color-mix(in srgb, var(--label-1) calc(var(--a, 0) * 40%), transparent); color: var(--label-1); }
+.flows-body[data-lux="1"] .ls-heat td { border-radius: var(--lx-r-cell); corner-shape: superellipse(1.6); background: color-mix(in srgb, var(--label-1) calc(var(--a, 0) * 40%), transparent); color: var(--label-1); }
 .flows-body[data-lux="1"] .ls-heat td[data-tone="up"] { background: color-mix(in srgb, var(--up) calc(var(--a) * 100%), transparent); }
 .flows-body[data-lux="1"] .ls-heat td[data-tone="down"] { background: color-mix(in srgb, var(--down) calc(var(--a) * 100%), transparent); }
 

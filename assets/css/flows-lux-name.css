@@ -44,7 +44,7 @@
 .flows-body[data-lux="1"] .ft-claim[aria-expanded] { cursor: pointer; }
 .flows-body[data-lux="1"] .ft-claim-n { width: auto; height: auto; margin: 0; border: 0; border-radius: 0; color: var(--label-3); font: var(--lx-f-micro); line-height: 19px; justify-items: start; }
 .flows-body[data-lux="1"] .ft-claim-t { display: block; overflow: visible; }
-.flows-body[data-lux="1"] .ft-claim sup { color: var(--label-3); font: 400 10px / 1 var(--font-text); letter-spacing: 0.02em; }
+.flows-body[data-lux="1"] .ft-claim sup { color: var(--label-3); font: var(--lx-f-micro); line-height: 1; }
 .flows-body[data-lux="1"] .ft-claim[aria-expanded="false"] sup::before { content: "+ "; color: var(--label-1); }
 .flows-body[data-lux="1"] .ft-claim:hover, .flows-body[data-lux="1"] .ft-claim.is-on { background: linear-gradient(90deg, transparent, var(--fill-4) 6%, var(--fill-4) 94%, transparent); box-shadow: none; }
 .flows-body[data-lux="1"] .ft-claim.is-on .ft-claim-n { color: var(--label-1); }
@@ -149,7 +149,7 @@
 .flows-body[data-lux="1"] .ft-dock-a:hover { color: var(--label-1); }
 .flows-body[data-lux="1"] .ftsf-chip { min-height: 0; height: 28px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 9px; border-radius: var(--lx-r-cell); background: none; box-shadow: none; color: var(--label-2); font: 400 12px / 1 var(--font-text); }
 .flows-body[data-lux="1"] .ftsf-chip b { font: inherit; }
-.flows-body[data-lux="1"] .ftsf-chip .ftsf-fit { overflow: hidden; color: var(--label-3); font: 400 10px / 1 var(--font-text); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+.flows-body[data-lux="1"] .ftsf-chip .ftsf-fit { overflow: hidden; color: var(--label-3); font: var(--lx-f-micro); text-overflow: ellipsis; white-space: nowrap; }
 .flows-body[data-lux="1"] .ftsf-chip[data-state="fit"] .ftsf-fit { display: none; }
 .flows-body[data-lux="1"] .ftsf-chip:hover { background: var(--fill-4); }
 .flows-body[data-lux="1"] .ftsf-chip[aria-pressed="true"] { background: var(--fill-2); box-shadow: none; color: var(--label-1); }
