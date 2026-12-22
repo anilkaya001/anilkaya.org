@@ -371,7 +371,7 @@
       s("path", { class: "lx-rule-l", d: `M0 ${mid}H${W}` }, svg);
       v.forEach((q, i) => {
         const x = (i + 0.5) * cw;
-        if (known(q) && q !== 0 && max > 0) beam(svg, `M${f1(x)} ${mid}V${f1(mid - (q / max) * (mid - 4))}`, { tone: q > 0 ? "up" : "down", w: Math.min(3.5, cw * 0.3), k: Math.abs(q) / max, cap: "butt" });
+        if (known(q) && q !== 0 && max > 0) beam(svg, `M${f1(x)} ${mid}V${f1(mid - (q / max) * (mid - 4))}`, { tone: "white", w: Math.min(3, cw * 0.3), k: Math.abs(q) / max, cap: "butt" });
         if (known(bars[i].t) && new Date(bars[i].t).getUTCMinutes() === 0 && (cw >= 26 || i % 4 === 1)) s("text", { class: "lx-tx-3", x: f1(i * cw), y: H - 3, "text-anchor": i ? "middle" : "start", text: F.time(bars[i].t, false) }, svg);
       });
     });

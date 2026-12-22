@@ -184,7 +184,7 @@ export const NOTES = Object.freeze({
   greekNone: "No expiry to read: Premium by expiry has no rows.",
   groupSided: "The feed sends no sided share for a group.",
   groupAll: "Groups cover the whole market; the ticker box does not apply.",
-  groupSpark: "Sparkline: relative shape only; the feed states no unit.",
+  groupSpark: "Half hours show relative shape only; the feed states no unit.",
 });
 
 export const EMPTY_TITLES = Object.freeze({
@@ -218,7 +218,7 @@ export const FACTS = Object.freeze({
   past: "Past open interest",
   pastPrem: "Premium in them",
   median: "Median ratio",
-  lean: "Bought, sold",
+  lean: "Lean up, down",
   packages: "Partly in packages",
   sided: "Side known",
   clear: "Strikes clear of zero",
@@ -232,8 +232,8 @@ export const FACTS = Object.freeze({
   value: "Their value",
   share: "In that name",
   groups: "Groups read",
-  up: "Net up",
-  down: "Net down",
+  up: "Net above zero",
+  down: "Net below zero",
 });
 
 export const HEADS = Object.freeze({
@@ -322,7 +322,7 @@ export const LABELS = Object.freeze({
   volume: "Volume",
   openInterest: "Open interest",
   ratio: "Volume over open",
-  askShare: "Bought on the ask",
+  askShare: "On the ask",
   nameShare: "Of its name's volume",
   sweeps: "In sweeps",
   concentration: "Concentration",
@@ -333,8 +333,6 @@ export const LABELS = Object.freeze({
   readOk: "Read",
   litMarket: "Lit prints over $500K, all names",
   litTicker: "Newest prints for this ticker",
-  litMarketTab: "Market prints",
-  litTickerTab: "This ticker",
 });
 
 export const STATE_MAP = Object.freeze({

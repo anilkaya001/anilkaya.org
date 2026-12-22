@@ -785,7 +785,7 @@
       const w = Math.max(24, c.w - 72), y = Math.round(c.h / 2) + 0.5, mid = Math.round(w / 2) + 0.5, at = v === null ? mid : mid + (v / max()) * (w / 2 - 2);
       box(n, w, c.h, [w, c.h, v, max()].join("|"), (svg) => {
         s("path", { class: "lx-rule-l", d: `M0 ${y}H${w}M${mid} ${y - 5}V${y + 5}` }, svg);
-        if (v !== null && v !== 0) beam(svg, `M${mid} ${y}H${f1(at)}`, { tone: v > 0 ? "up" : "down", w: 3, k: Math.abs(v) / max(), cap: "butt" });
+        if (v !== null && v !== 0) beam(svg, `M${mid} ${y}H${f1(at)}`, { tone: "white", w: 2.4, k: Math.abs(v) / max(), cap: "butt" });
       });
     };
   }
@@ -795,7 +795,7 @@
     box(n, c.w, c.h, r.g + "|" + c.w + "|" + c.h + "|" + v.join(), (svg) => {
       const y = Math.round(c.h / 2) + 0.5, cw = c.w / Math.max(1, v.length || 13);
       s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
-      if (top > 0) v.forEach((q, i) => { if (q) s("path", { d: `M${f1((i + 0.5) * cw)} ${y}V${f1(y - (q / top) * (c.h / 2 - 3))}`, stroke: hue(q > 0 ? "up" : "down"), "stroke-opacity": (0.35 + 0.65 * Math.abs(q) / top).toFixed(2), "stroke-width": f1(Math.min(5, cw * 0.4)), fill: "none" }, svg); });
+      if (top > 0) v.forEach((q, i) => { if (q) s("path", { d: `M${f1((i + 0.5) * cw)} ${y}V${f1(y - (q / top) * (c.h / 2 - 3))}`, stroke: hue("white"), "stroke-opacity": (0.3 + 0.6 * Math.abs(q) / top).toFixed(2), "stroke-width": f1(Math.min(5, cw * 0.4)), fill: "none" }, svg); });
     });
   }
 
