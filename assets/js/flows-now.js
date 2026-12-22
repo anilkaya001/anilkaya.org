@@ -272,7 +272,7 @@
 
   function aim(m) {
     S.hot = m ? m.r.key : null;
-    at.read.replaceChildren(...(m ? [h("b", null, m.r.t), " " + contract(m.r) + ", " + F.money(m.r.prem) + ", " + leanSaid(m.r) + ", " + F.time(m.r.at)] : [REST[at.sky.clientWidth > 620 ? 0 : 1]]));
+    at.read.replaceChildren(...(m ? [h("b", null, m.r.t), " " + contract(m.r) + ", " + F.money(m.r.prem) + ", " + leanSaid(m.r) + ", " + F.time(m.r.at)] : [REST[at.sky.clientWidth > 620 ? 0 : at.sky.clientWidth > 420 ? 1 : 2]]));
     at.read.toggleAttribute("data-on", Boolean(m));
     if (!over || !S.G) return;
     over.replaceChildren();

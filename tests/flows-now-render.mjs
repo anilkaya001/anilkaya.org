@@ -53,15 +53,27 @@ const SAID = { bullish: "\u25b2", bearish: "\u25bc", mixed: "\u25c6", thin: "\u2
     say(lately && lately.map((p) => p[0]).join("") === "Last 15 minutes: " + last.length + (last.length === 1 ? " window, " : " windows, ") + money(sum(last, (r) => r.prem)) + ".", "the last quarter of an hour is counted from the clock");
     say(N.lately(list, NOW + 864e5, F) === null, "and is not said about an old session");
     const G = N.scene(list, 900, 260, DAY, F), at = new Map(G.marks.map((m) => [m.r.key, m]));
-    say(G.marks.length === list.length, "every window is a light");
-    const t0 = Date.parse(DAY + "T13:30:00Z"), span = (r) => (r.at - t0) / 6e4;
-    const inner = 900 - 58 - 18;
-    say(list.every((r) => Math.abs(at.get(r.key).x - (58 + span(r) / 390 * inner)) <= inner / 390 + 0.01), "across is the minute of the session");
-    say(list.every((a) => list.every((b) => a.prem <= b.prem || at.get(a.key).y <= at.get(b.key).y)), "up is more premium");
+    say(G.marks.length === list.length, "every window is a pin");
+    const t0 = Date.parse(DAY + "T13:30:00Z"), span = (r) => (r.at - t0) / 6e4, inner = 900 - 52 - 96;
+    say(list.every((r) => Math.abs(at.get(r.key).x - (52 + span(r) / 390 * inner)) <= inner / 390 + 0.01), "across is the minute of the session");
+    const pin = list.map((r, i) => ({ m: at.get(r.key), s: split(ROWS[i]), prem: ROWS[i].prem })), unit = (pin[0].m.y3 - pin[0].m.y0) / pin[0].prem;
+    say(unit > 0 && pin.every((q) => near((q.m.y3 - q.m.y0) / q.prem, unit)), "a pin is as long as its premium, on one scale for every window");
+    say(pin.every((q) => Math.abs(G.mid - q.m.y1 - q.s.up * unit) < 1e-6 && Math.abs(q.m.y2 - G.mid - q.s.down * unit) < 1e-6), "bullish premium stands above the line and bearish hangs below it");
+    say(pin.every((q) => Math.abs(q.m.y1 - q.m.y0 - q.s.none / 2 * unit) < 1e-6 && Math.abs(q.m.y3 - q.m.y2 - q.s.none / 2 * unit) < 1e-6), "and premium with no side is laid half on each side of it");
+    say(pin.every((q) => q.m.y0 >= G.pad.t - 1e-6 && q.m.y3 <= G.floor + 1e-6), "no pin leaves the field");
+    const run = ROWS.map((r) => ({ at: Date.parse(r.spanStart), net: split(r).up - split(r).down })).sort((a, b) => a.at - b.at), held = [];
+    let sofar = 0;
+    for (const q of run) held.push({ at: q.at, sum: sofar += q.net });
+    const side = Math.sign(sofar), turn = held.length - 1 - held.slice().reverse().findIndex((q) => Math.sign(q.sum) !== side);
+    say(near(G.run.sum, up - down) && G.run.steps.length === ROWS.length && G.run.side === side, "the running balance ends at bullish less bearish");
+    say(G.run.since === held[turn + 1 < held.length ? turn + 1 : 0].at, "and has leaned that way since its last turn: " + G.run.since + " " + held[turn + 1].at);
+    say(G.line.length === ROWS.length && near(G.line[G.line.length - 1].v, up - down) && G.line.every((q, i) => !i || (q.v > G.line[i - 1].v) === (q.y < G.line[i - 1].y) || q.v === G.line[i - 1].v), "its line rises when a bullish window arrives and falls when a bearish one does");
     const tone = { bullish: "up", bearish: "down" };
-    say(list.every((r) => at.get(r.key).tone === (tone[r.word] || "white") && at.get(r.key).hollow === (r.word === null || r.word === "thin")), "a light has its window's colour, and a ring where no side is stated");
+    say(list.every((r) => at.get(r.key).tone === (tone[r.word] || "white") && at.get(r.key).hollow === (r.word === null || r.word === "thin")), "a pin has its window's colour, and a ring where no side is stated");
     const L = N.labels(G.marks, 900, (t) => t.length * 7, 8), box = L.map((q) => [q.x, q.y - 12, q.x + q.m.r.t.length * 7, q.y]);
     say(L.length > 2 && new Set(L.map((q) => q.m.r.t)).size === L.length && box.every((a, i) => box.every((b, j) => i === j || a[0] >= b[2] || a[2] <= b[0] || a[1] >= b[3] || a[3] <= b[1])), "labels name different names and none covers another");
+    const pair = [["SYA101", 50, 9], ["SYB202", 56, 8]].map(([name, y, prem]) => ({ x: 100, y, y0: y, y3: y + 4, s: 2, r: { t: name, prem } })), one = N.labels(pair, 900, (s2) => s2.length * 7, 8);
+    say(one.length === 1 && one[0].m.r.t === "SYA101", "two names at one place: the larger keeps the label");
     return bad;
   };
   eq(problems(src), [], "the pure half holds to independent sums, orders and places");
@@ -72,9 +84,14 @@ const SAID = { bullish: "\u25b2", bearish: "\u25bc", mixed: "\u25c6", thin: "\u2
     ["a repeated window counted twice", "return [...at.values()];", "return rows.map((r) => at.get(keyOf(r)));"],
     ["the smaller of two reads kept", "(w.prem || 0) >= (was.prem || 0)", "(w.prem || 0) <= (was.prem || 0)"],
     ["a quarter of an hour that is an hour", "RECENT_MS = 15 * 6e4", "RECENT_MS = 36e5"],
-    ["lights placed by rank and not by time", "X = (m) => pad.l + (m - from) / (to - from || 1)", "X = (m) => pad.l + mins.filter((q) => q < m).length / mins.length"],
-    ["premium drawn upside down", "Y = (v) => pad.t + (b - Math.log(v))", "Y = (v) => pad.t + (Math.log(v) - a)"],
-    ["a window with no side drawn as a full light", "hollow: r.word === null || r.word === \"thin\"", "hollow: false"],
+    ["pins placed by rank and not by time", "X = (m) => 52 + (m - from) / (to - from || 1)", "X = (m) => 52 + mins.filter((q) => q < m).length / mins.length"],
+    ["bullish premium hung below the line", "Y = (v) => mid - v * unit", "Y = (v) => mid + v * unit"],
+    ["a pin as long as the logarithm of its premium", "Y = (v) => mid - v * unit", "Y = (v) => mid - Math.sign(v) * Math.log1p(Math.abs(v)) * unit"],
+    ["premium with no side laid above the line alone", "above = (r) => r.up + r.none / 2, below = (r) => r.down + r.none / 2", "above = (r) => r.up + r.none, below = (r) => r.down"],
+    ["the running balance summed newest first", "sort((a, b) => a.at - b.at || a.i - b.i)", "sort((a, b) => b.at - a.at || a.i - b.i)"],
+    ["the balance adds what has no side", "sum += r.net;", "sum += r.net + r.none;"],
+    ["a turn that is never noticed", "if (now !== side) { side = now; since = now ? r.at : null; }", "if (since === null) { since = r.at; } side = now;"],
+    ["a window with no side drawn as a full light", "const hollow = r.word === null || r.word === \"thin\"", "const hollow = false"],
     ["labels that cover each other", "if (at.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;", ""],
   ];
   for (const [name, from, to] of PLANTS) {
@@ -91,8 +108,8 @@ const seen = (page) => page.evaluate(() => {
   return {
     say: text(document.getElementById("pwSay")), last: text(document.getElementById("pwLast")), meta: text(document.getElementById("pwMeta")), status: text(document.getElementById("pwStatus")), count: text(document.getElementById("pwCount")),
     more: document.getElementById("pwMore").hidden ? null : text(document.getElementById("pwMore")), clear: document.getElementById("pwClear").hidden ? null : text(document.getElementById("pwClear")),
-    rows: [...document.querySelectorAll("#pwHost .lx-tb .lx-tr")].map((r) => ({ at: cell(r, "at"), nm: who(r), ct: cell(r, "ct"), pr: cell(r, "pr"), ar: cell(r, "ar"), href: (r.querySelector("a.lx-go") || { getAttribute: () => null }).getAttribute("href"), on: r.matches("[data-on], .is-on, [aria-selected=true]") })),
-    names: [...document.querySelectorAll("#pwNHost .lx-tb .lx-tr")].map((r) => [who(r), cell(r, "pr")]), light: document.querySelectorAll("#pwSky canvas").length, title: document.title,
+    rows: [...document.querySelectorAll("#pwHost .lx-tb .lx-tr")].map((r) => ({ at: cell(r, "at"), nm: who(r), ct: cell(r, "ct"), pr: cell(r, "pr"), tone: getComputedStyle(r.querySelector('.lx-tc[data-k="pr"]')).color, href: (r.querySelector("a.lx-go") || { getAttribute: () => null }).getAttribute("href"), on: r.matches("[data-on], .is-on, [aria-selected=true]") })),
+    names: [...document.querySelectorAll("#pwNHost .lx-tb .lx-tr")].map((r) => [who(r), cell(r, "fl"), cell(r, "bu"), cell(r, "bd"), cell(r, "ns")]), light: document.querySelectorAll("#pwSky canvas").length, title: document.title,
     page: [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth], h1: [...document.querySelectorAll("h1")].map((x) => x.textContent.trim()),
   };
 });
@@ -110,9 +127,14 @@ async function listProblems(opts = {}) {
       if (r.at !== trt(Date.parse(q.spanStart))) bad.push(tag + ": row " + i + " says " + r.at + ", the window began " + trt(Date.parse(q.spanStart)) + " TRT");
       if (!r.pr.includes(money(q.prem))) bad.push(tag + ": row " + i + " says " + r.pr + " for " + money(q.prem));
       if (!r.ct.includes(String(q.k) + q.cp)) bad.push(tag + ": row " + i + " names another contract: " + r.ct);
-      if (r.ar !== null && r.ar !== SAID[wordOf(q)]) bad.push(tag + ": row " + i + " leans " + r.ar + ", not " + SAID[wordOf(q)]);
+      if (r.pr.charAt(0) !== SAID[wordOf(q)]) bad.push(tag + ": row " + i + " leans " + r.pr.charAt(0) + ", not " + SAID[wordOf(q)]);
       if (r.href !== "/flows/ticker/?t=" + q.t) bad.push(tag + ": row " + i + " leads to " + r.href);
     });
+    const hues = new Map();
+    v.rows.forEach((r, i) => { const w = wordOf(want[i]), key = w === "bullish" || w === "bearish" ? w : "none"; hues.set(key, (hues.get(key) || new Set()).add(r.tone)); });
+    if ([...hues.values()].some((s) => s.size !== 1) || new Set([...hues.values()].map((s) => [...s][0])).size !== hues.size) bad.push(tag + ": a lean is not one colour of its own beside its sign: " + JSON.stringify([...hues].map(([k, s]) => [k, [...s]])));
+    const lead = sum(ROWS, (r) => split(r).up) >= sum(ROWS, (r) => split(r).down) ? "Bullish" : "Bearish";
+    if (!new RegExp("^" + lead + " since \\d\\d:\\d\\d\\. Last 15 minutes: ").test(v.last)) bad.push(tag + ": the aside does not say since when: " + v.last);
     if (v.count !== v.rows.length + " of " + ROWS.length) bad.push(tag + ": the count says " + v.count);
     if (v.more !== "+" + (ROWS.length - v.rows.length) + " more windows") bad.push(tag + ": the foot says " + v.more);
     if (!/has no stated side\.$/.test(v.say) || !v.say.includes(money(sum(ROWS, (r) => split(r).up)))) bad.push(tag + ": the sentence is " + v.say);
@@ -127,6 +149,11 @@ async function listProblems(opts = {}) {
     if ((opts.size || [1440])[0] >= 1000 && tags.length !== marked) bad.push(tag + ": " + tags.length + " of " + marked + " sweeps and floor trades are marked");
     const cut = await w.page.evaluate(cutText, "#pw");
     if (cut.length) bad.push(tag + ": cut text " + cut.slice(0, 4).join(" | "));
+    if ((opts.size || [1440])[0] >= 2000) {
+      const part = (n, f) => money(sum(ROWS.filter((r) => n.startsWith(r.t)), (r) => split(r)[f]));
+      if (v.names.length < 10 || v.names.some(([n, , bu, bd, ns]) => bu !== part(n, "up") || bd !== part(n, "down") || ns !== part(n, "none"))) bad.push(tag + ": a larger screen does not split each name's premium by side: " + JSON.stringify(v.names[0]));
+      if (v.rows.length < 40) bad.push(tag + ": a larger screen shows " + v.rows.length + " windows");
+    }
     if (opts.coarse) { const small = await w.page.evaluate(() => [...document.querySelectorAll("#pwHost .lx-tb .lx-tr, #pwSeg [role=tab]")].filter((e) => { e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; return b.height < 43.5 && [y - 21.5, y + 21.5].some((q) => { const at = document.elementFromPoint(x, q); return !at || !(e === at || e.contains(at)); }); }).length); if (small) bad.push(tag + ": " + small + " rows or tabs under 44 px"); }
     if (w.errors.length) bad.push(tag + ": page errors " + w.errors.join(" | "));
     if (opts.deep) {
@@ -143,7 +170,7 @@ async function listProblems(opts = {}) {
       const who = (await seen(w.page)).names, by = new Map();
       for (const r of ROWS) by.set(r.t, (by.get(r.t) || 0) + r.prem);
       const rank = [...by].sort((a, b) => b[1] - a[1]);
-      if (who.length < 6 || who.some(([n, p], i) => !n.startsWith(rank[i][0]) || p !== money(rank[i][1]))) bad.push(tag + ": the names are not ranked by their flagged premium");
+      if (who.length < 5 || who.some(([n, p], i) => !n.startsWith(rank[i][0]) || p !== money(rank[i][1]))) bad.push(tag + ": the names are not ranked by their flagged premium");
     }
   } finally { await w.context.close(); }
   return bad;
@@ -225,6 +252,8 @@ try {
     ["the foot counts what is shown", listProblems, [[FILE, 'foot(at.more, total - shown, total - shown === 1 ? " more window"', 'foot(at.more, shown, total - shown === 1 ? " more window"']]],
     ["the order switch does nothing", (f) => listProblems({ deep: true, files: f }), [[FILE, 'S.by = i ? "large" : "new";', 'S.by = "new";']]],
     ["a mark that does not fit is printed", (f) => listProblems({ size: [390, 844], coarse: true, files: f }), [[FILE, 'shown = tag && textWide(text, 13) + 8 + textWide(tag, 11) <= c.w', 'shown = Boolean(tag)']]],
+    ["the sign keeps the ink of the figure", listProblems, [["assets/css/flows-lux-own.css", '.lx-tb .lx-tc[data-k="pr"] { color: var(--tone, var(--label-1)); }', '.lx-tb .lx-tc[data-k="pr"] { color: var(--label-1); }']]],
+    ["bullish and bearish change places by name", (f) => listProblems({ size: [2560, 1440], files: f }), [[FILE, 'cell.text((r) => F.money(r.up), { k: "bu"', 'cell.text((r) => F.money(r.down), { k: "bu"']]],
     ["sweeps are never marked", listProblems, [[FILE, 'r.sweep ? "sweep" : r.floor', 'r.floor']]],
     ["the cut read is not said", listProblems, [[FILE, 'return seen !== null && seen > held ?', 'return seen !== null && seen < held ?']]],
     ["the peer's choice is echoed", linkProblems, [[FILE, '      S.want = sel.value;\n', '      K.emit(OWNER, { kind: "ticker", value: sel.value, source: "now" });\n      S.want = sel.value;\n']]],

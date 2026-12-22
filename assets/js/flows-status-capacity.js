@@ -19,7 +19,7 @@
     return now < w.end ? ms >= w.start && ms < w.end : ms >= w.end && ms <= now;
   };
   const pct = (used, cap) => (num(used) === null || !(num(cap) > 0) ? null : used / cap);
-  const pctText = (p) => (p === null ? DASH : (p * 100 < 10 ? (p * 100).toFixed(1) : Math.round(p * 100)) + "%");
+  const pctText = (p) => (p === null ? DASH : F.pct(p, Math.abs(p) < 0.1 ? 1 : 0));
 
   function gauge(used, cap, marks) {
     const p = pct(used, cap);

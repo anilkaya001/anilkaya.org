@@ -5,12 +5,12 @@
   const kit = UI && UI.statusKit;
   if (!kit) return;
   const { h, DASH, num, whole, count, cardsOf, trt, clock, clockSec, ago, span, bytes, table, fill, unread, chip, okBody, whyOf, state, sameDay, dayOf, landing, landedSaid, everyOf } = kit;
-  const { s, lux: L, luxTable: T } = UI;
+  const { s, F, lux: L, luxTable: T } = UI;
   if (!L || !T) return;
   const $ = (id) => document.getElementById(id);
   const NEAR = 0.8, SLACK_MS = 12e4;
 
-  const pctOf = (p) => (num(p) === null ? DASH : (p * 100 < 10 ? (p * 100).toFixed(1) : Math.round(p * 100)) + "%");
+  const pctOf = (p) => (num(p) === null ? DASH : F.pct(p, Math.abs(p) < 0.1 ? 1 : 0));
   const named = (key) => (kit.panels.keyName ? kit.panels.keyName(key) : key);
   const stageName = (id) => (kit.panels.titled ? kit.panels.titled(id) : id);
 

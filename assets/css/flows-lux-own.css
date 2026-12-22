@@ -114,8 +114,8 @@
 .flows-body[data-lux="1"] #kKeysCard:not([data-two]) #kRest { display: none; }
 .flows-body[data-lux="1"] .sw-pair small { margin-left: 6px; color: var(--tone, var(--label-3)); font: var(--lx-f-micro); }
 .flows-body[data-lux="1"] #kNight { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.flows-body[data-lux="1"] #kNight > .sw-kv { flex: 1; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(26px, 34px); align-content: start; }
-.flows-body[data-lux="1"] #kNight > .sw-kv > div { align-items: center; }
+.flows-body[data-lux="1"] #kNight > .sw-kv { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.flows-body[data-lux="1"] #kNight > .sw-kv > div { flex: 0 1 34px; align-items: center; min-height: 20px; padding-block: 0; }
 .flows-body[data-lux="1"] :is(#lSessionCard, #kStoreCard) { grid-column: 1 / -1; }
 .flows-body[data-lux="1"] .sw-plot { flex: 1; min-height: 0; }
 .flows-body[data-lux="1"] :is(#lSessionCard, #kStoreCard, #cVendorCard, #cDaysCard) .sw-plot > svg { position: absolute; inset: 0; }
@@ -247,7 +247,7 @@
   .flows-body[data-lux="1"] .px { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1.35fr) minmax(0, 1fr); }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
-  .flows-body[data-lux="1"] #lFeedsCard { flex: 1; }
+  .flows-body[data-lux="1"] .st-side > #lFeedsCard { flex: 1; }
   .flows-body[data-lux="1"] .st-side > #lReadsCard { display: none; }
 }
 @media (max-width: 899.98px) {

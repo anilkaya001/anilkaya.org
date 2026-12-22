@@ -29,10 +29,10 @@ const ROUTES = {
   latency: ["/api/flows/lk?k=heartbeat", "/api/flows/lk?k=strips:series", "/api/flows/meta", "/api/flows/ops", "/api/flows/ops?part=ai", "/api/flows/ops?part=coverage", "/api/flows/ready", "/api/rt/status"],
   coverage: ["/api/flows/meta", "/api/flows/ops", "/api/flows/ops?part=coverage", "/api/flows/ready", "/api/rt/status"],
 };
-const READY_ASOF = { health: "#stEngAsof", capacity: "#cVendorAsof", latency: "#lFeedsAsof", coverage: "#kStoreAsof" };
+const READY_ASOF = { health: "#stEngAsof", capacity: "#stMetersAsof", latency: "#stFeedsAsof", coverage: "#stCoverAsof" };
 const ALLOWED = /^\/api\/(rt\/status|flows\/(ops|lk|meta|ready|ai-usage))/;
 const VIEWPORTS = [[1440, 820], [1024, 768], [820, 1180], [768, 1024], [390, 844]];
-const SHOWN = { health: ["hWorry", "hNight", "hDays"], capacity: ["cVendor", "cAi", "cPlat", "cLimits"], latency: ["lFeeds", "stSession", "lStored", "lTime"], coverage: ["kStore", "kNight", "kDeep"] };
+const SHOWN = { health: ["hWorry", "hNight", "hDays"], capacity: ["cVendor", "cAi", "cLimits"], latency: ["lSession", "lStored", "lFeeds"], coverage: ["kStore", "kKeys", "kNight"] };
 
 async function open(browser, { width = 1440, height = 820, view = "health", map = world(), serveOpts = {}, mutate = null, pause = false, touch = false } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
@@ -70,6 +70,10 @@ const nightOf = (page) => inDialog(page, "hNightDlg", "#stNight");
 const needsOf = (page) => page.evaluate(() => [...document.querySelectorAll("#swNeeds li")].map((li) => [li.dataset.s, li.textContent.replace(/\s+/g, " ").trim()]));
 const measuresOf = (page) => page.evaluate(() => [...document.querySelectorAll("#swHost .lx-tb .lx-tr")].map((n) => Object.fromEntries([...n.querySelectorAll(".lx-tc")].map((c) => [c.dataset.k, c.textContent.replace(/\s+/g, " ").trim()]))));
 const uniq = (list) => [...new Set(list)].sort();
+const rowsOf = (page, ...ids) => page.evaluate((list) => list.flatMap((id) => [...document.querySelectorAll("#" + id + " .lx-tb > *")].map((n) => (n.classList.contains("lx-band") ? { band: n.querySelector("b").textContent } : Object.fromEntries([...n.querySelectorAll(".lx-tc")].map((c) => [c.dataset.k, c.textContent.replace(/\s+/g, " ").trim()]))))), ids);
+const factsOf = (page, sel) => page.evaluate((s) => Object.fromEntries([...document.querySelectorAll(s + " .sw-kv > div")].map((n) => [n.querySelector("dt").textContent, n.querySelector("dd").textContent])), sel);
+const flat = (s) => s.replace(/\s+/g, " ").trim();
+const openDialog = async (page, id) => { await page.click('[data-dlg="' + id + '"]'); await page.waitForFunction((d) => document.getElementById(d).open, id); return flat(await text(page, "#" + id)); };
 const fail = (map, p, status, code) => { map[p] = { status, body: { error: { code, message: code } } }; };
 
 async function screen(page) {
@@ -82,7 +86,12 @@ async function screen(page) {
       across: de.scrollWidth - de.clientWidth,
       main: main.scrollHeight - main.clientHeight,
       mainWide: main.scrollWidth - main.clientWidth,
-      clipped: cards.filter((c) => { const b = c.querySelector(".st-cb") || c, edge = b.getBoundingClientRect().right - parseFloat(getComputedStyle(b).paddingRight); if ([...c.querySelectorAll(".st-cb > .st-mt")].some((t) => t.getBoundingClientRect().right > edge + 1)) return true; return b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1; }).map((c) => c.id),
+      clipped: cards.filter((c) => {
+        const box = c.getBoundingClientRect(), pad = getComputedStyle(c), right = box.right - parseFloat(pad.paddingRight) + 1.5, low = box.bottom - 2, seen = (n) => n.getClientRects().length > 0 && getComputedStyle(n).visibility !== "hidden";
+        if ([...c.querySelectorAll(".sw-kv > div, .sw-kv dd, .lx-lead, .lx-lead > *, .sw-lead .lx-pair, .st-miss, .st-line, .lx-tr, .lx-band, .pw-more, .sw-strip")].some((n) => seen(n) && (n.getBoundingClientRect().right > right || n.getBoundingClientRect().bottom > low))) return true;
+        if ([...c.querySelectorAll(".pw-host")].some((host) => seen(host) && [...host.querySelectorAll(".lx-tr, .lx-band")].some((r) => seen(r) && r.getBoundingClientRect().bottom > host.getBoundingClientRect().bottom + 1))) return true;
+        return c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1;
+      }).map((c) => c.id),
       visible: cards.map((c) => c.id),
       stacked: cards.filter((c, i) => { const a = i ? cards[i - 1].getBoundingClientRect() : null, b = c.getBoundingClientRect(); return a && (b.top < a.bottom - 0.5 || Math.abs(b.left - a.left) > 0.5 || Math.abs(b.width - a.width) > 0.5); }).map((c) => c.id),
       inner: [...document.querySelectorAll(".st-panel:not([hidden]) *")].filter((n) => !n.closest("dialog") && /auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1).map((n) => n.id || n.className),
@@ -100,7 +109,7 @@ async function core(page, asked) {
   const all = await page.evaluate(() => document.getElementById("stMain").textContent);
   const neurons = rows.find((m) => /^Model neurons/.test(m.nm)) || {};
   expect(/Flagged alerts\s+socket\s+yes\s+2\.1 s ago\s+2\.3 s\s+7\.4 s/.test(rail), "the flagged-alert row prints the item lag 2.3 s and 7.4 s: " + rail.slice(0, 900));
-  expect(/Landed 03:30 TRT/.test(eng) && /Last tick 21:40 TRT/.test(eng), "engine times are TRT: " + eng.slice(0, 300));
+  expect(/Landed 19:51 TRT/.test(eng) && /Last tick 21:40 TRT/.test(eng), "engine times are TRT: " + eng.slice(0, 300));
   expect(/Read at 21:41:07 TRT/.test(meta), "the read time is 21:41:07 TRT: " + meta);
   expect(!/\b(UTC|EDT|EST|GMT)\b|\bET\b/.test(all), "no other time zone is named");
   expect(new RegExp("All " + uniq(asked).length + " sources read\\.").test(note), "the source count is the number of routes asked (" + uniq(asked).length + "): " + note);
@@ -204,7 +213,7 @@ try {
       ok(s.across <= 0 && s.mainWide <= 0, "no horizontal scroll on " + tag);
       eq(s.clipped, [], "no card clips its own content on " + tag);
       eq(s.h1, 1, "one h1 on " + tag);
-      eq(s.visible, SHOWN[view].map((id) => (id === "stSession" ? "lSessionCard" : id + "Card")), "every card of the tab is on the page on " + tag);
+      eq(s.visible, SHOWN[view].map((id) => id + "Card"), "every card of the tab is on the page on " + tag);
       await page.close();
     }
   }
@@ -222,20 +231,20 @@ try {
     eq(rows.slice(0, 3).map((m) => [m.nm, m.sh, m.at, m.of]), [["Events calendarsize", "97%", "116.9 KiB", "120.0 KiB"], ["Universesize", "79%", "98.3 KiB", "124.0 KiB"], ["Tier 2longest gap", "67%", "30 min", "45 min"]], "THE TABLE IS IN THE ORDER OF WORRY, each measure beside its own limit");
     const parts = rows.map((m) => parseFloat(m.sh));
     ok(parts.every((v, i) => i === 0 || v <= parts[i - 1]), "and it never rises down the page: " + parts.join(" "));
-    eq(await page.evaluate(() => [...document.querySelectorAll("#swStrip i")].map((n) => [n.title, n.dataset.s || null, n.style.getPropertyValue("--w")])), [["universe, 4.2 s, 12 calls", null, "4200"], ["roster, 900 ms, 3 calls", "bad", "900"]], "the run is a strip of its stages, each as wide as it was long, the failed one marked");
+    eq(await page.evaluate(() => [...document.querySelectorAll("#swStrip i")].map((n) => [n.title, n.dataset.s || null, n.style.getPropertyValue("--w")])), [["Universe, 4.2 s, 12 calls", null, "4200"], ["Roster, 900 ms, 3 calls", "bad", "900"]], "the run is a strip of its stages, each as wide as it was long, the failed one marked");
     eq((await text(page, "#swFacts")).replace(/\s+/g, " ").trim(), "670 names 500 cards 2 failed 4,100 feed calls", "the run's own figures count every card it built, not the boards' alone");
-    eq(await text(page, "#swNightMeta"), "Oct 9, landed 03:30 TRT, ran 5.1 s", "with its session, its landing in TRT and its length");
+    eq(await text(page, "#swNightMeta"), "Oct 9, landed 19:51 TRT, ran 5.1 s", "with its session, the minute it landed in TRT, not the minute it began, and its length");
     const days = await page.evaluate(() => [...document.querySelectorAll("#swDays .lx-tb .lx-tr")].map((n) => [...n.querySelectorAll(".lx-tc")].map((c) => c.textContent.trim())));
-    eq(days.map((d) => [d[0], d[2], d[3]]), [["Tier 1 writes", "180", "\u2014"], ["Focus writes", "120", "\u2014"], ["Tier 2 passes", "21", "\u2014"], ["Longest gap", "10 min", "\u2014"], ["Failed reads", "10", "\u2014"], ["Feed calls", "21.4K", "\u2014"]], "the last sessions engine by engine, with a dash for the median of one day");
+    eq(days.map((d) => [d[0], d[2], d[3]]), [["Tier 1 writes", "180", "\u2014"], ["Focus writes", "120", "\u2014"], ["Tier 2 passes", "21", "\u2014"], ["Longest gap", "10 min", "\u2014"], ["Failed reads", "10", "\u2014"], ["Feed calls by the close", "21.4K", "\u2014"]], "the last sessions engine by engine, with a dash for the median of one day");
     const eng = await enginesOf(page);
-    ok(/Nightly\s+failures\s+Landed 03:30 TRT, 18\.2 h ago/.test(eng), "the nightly state and its landing in TRT: " + eng.slice(0, 300));
+    ok(/Nightly\s+failures\s+Landed 19:51 TRT, 1\.8 h ago/.test(eng), "the nightly state and its landing in TRT: " + eng.slice(0, 300));
     ok(/Tier 1\s+writing\s+Last tick 21:40 TRT, 1 min ago/.test(eng), "Tier 1");
     ok(/Tier 2\s+passing\s+Last pass finished 21:37 TRT/.test(eng), "Tier 2");
     const rail = await railOf(page);
     ok(/Rail\s+running/.test(rail) && /Upstream\s+composite, socket connected/.test(rail) && /Sockets\s+3 of 40 \(3 a member\)/.test(rail) && /Feed calls, this minute\s+26 of 240 a minute/.test(rail), "rail summary: " + rail.slice(0, 400));
     ok(/Prices\s+socket\s+yes\s+2\.1 s ago\s+1\.8 s\s+4\.9 s/.test(rail), "rail topics with p50 and p95");
     const night = await nightOf(page);
-    ok(/Written\s+03:30 TRT \(18\.2 h ago\)\s+Session\s+Oct 9/.test(night) && /670 names/.test(night) && /500 built \(64 boards and focus, 435 rotation, 1 cross-section\), 2 failed, 8 skipped/.test(night), "the run's record counts every card and splits them: " + night.slice(0, 400));
+    ok(/Began\s+03:30 TRT\s+Landed\s+19:51 TRT \(1\.8 h ago\)\s+Session\s+Oct 9/.test(night) && /670 names/.test(night) && /500 built \(64 boards and focus, 435 rotation, 1 cross-section\), 2 failed, 8 skipped/.test(night), "the run's record counts every card and splits them: " + night.slice(0, 400));
     ok(/1 failure, 2 warnings/.test(night) && /cards: 2 failed/.test(night), "with the health counts in the singular where they are one, and the first health line in words");
     const sw = await switchesOf(page);
     ok(/Read-only/.test(sw) && /FLOWS_RT_UPSTREAM\s+socket/.test(sw) && OPS_SWITCHES.every((k) => sw.includes(k)), "the switches are read-only and every one is listed: " + sw.slice(0, 240));
@@ -281,114 +290,113 @@ try {
 
   {
     const { page } = await open(browser, { view: "capacity" });
-    const cv = await text(page, "#cVendor");
-    ok(/Whole key today\s+21,400 of 60,000 calls · 36%/.test(cv) && /Rail, this minute\s+26 of 240 calls · 11%/.test(cv), "feed calls against the advisory day line and the rail's minute: " + cv.slice(0, 400));
-    ok(/Cap: 60,000 per day/.test(cv), "the cap line carries its plan and source");
-    {
-      const wide = await open(browser, { view: "capacity", width: 1920, height: 1080 });
-      const cw = await text(wide.page, "#cVendor");
-      ok(/Nightly\s+4,100/.test(cw) && /Tier 1\s+366/.test(cw) && /Focus\s+125/.test(cw) && /Tier 2\s+920/.test(cw) && /Everything else \(rail, on-demand, MCP\)\s+15,889/.test(cw),
-        "AT 1920 THE CARD'S CALLERS SUM TO THE WHOLE KEY'S 21,400, the rail and other callers named rather than left out: " + cw.slice(0, 600));
-      await wide.page.close();
-    }
-    ok(!/\b[PFA]\d?-\d+\b|\buw\.[a-z]|\(page,|; page,/.test(cv), "and the copy carries no plan-row code or source id: " + cv.slice(0, 600));
-    ok(/Nightly operation\s+Calls\s+Of the run\s+Not answered\s+option-contracts\s+9,800\s+41%\s+12\s+ohlc-1d\s+5,200\s+22%\s+3/.test(cv), "the nightly calls by operation, each with its part of the run: " + cv.slice(0, 700));
-    const ai = await text(page, "#cAi");
-    ok(/Neurons today\s+14,900 of 30,000 neurons · 50%/.test(ai) && /Calls today\s+268 of 2,500 calls · 11%/.test(ai), "model use against the enforced cap, not the free allowance: " + ai.slice(0, 400));
-    ok(/Beyond the free allowance: 4,900 neurons, about \$0\.054/.test(ai) && /readings stop at 22,500/.test(ai), "the allowance excess in dollars and where readings stop");
-    ok(/Wording refusals today: 24 of 188 calls/.test(ai), "the day's wording refusals from the outcome block");
-    const plat = await text(page, "#cPlat");
-    ok(/D1 rows read\s+25,000,000,000 per month\s+\u2014/.test(plat) && /Cloudflare reports none to the Worker/.test(plat), "D1 shows its allowance and a dash for use with the reason: " + plat.slice(0, 400));
-    ok(/Tier 1 180 ok, 3 failed/.test(plat) && /Tier 2 21 passes/.test(plat), "cron ticks come from the ledger");
-    const lim = await text(page, "#cLimits");
-    ok(/UW_ONDEMAND\s+120 \/ min\s+all members together/.test(lim), "limits enforced: " + lim.slice(0, 300));
-    await page.click("#cAiCard .st-more");
-    await page.waitForFunction(() => document.getElementById("cAiDlg").open);
-    const dlg = await text(page, "#cAiDlg");
-    ok(/14,900 of 30,000 \(site cap\)/.test(dlg) && /15,100 neurons/.test(dlg) && !/10,000 free a day/.test(dlg), "the model detail: " + dlg.slice(0, 300));
-    ok(/ask\s+47\s+46\s+40\s+0\s+6\s+0\s+1\s+13%\s+1\.2 s\s+3\.1 s/.test(dlg) && /will rise/.test(dlg), "outcomes by surface and the latest refusals");
+    eq(await text(page, "#stSay"), "21,400 feed calls today, 36% of the day's line; 14,900 of 30,000 neurons spent.", "CAPACITY OPENS WITH ITS OWN ANSWER: the day's calls against the line and the model's spend against the cap");
+    const cv = flat(await text(page, "#cVendor"));
+    ok(/^21,400 calls today, 36% of the day's 60,000/.test(cv) && /26 of 240 rail, this minute/.test(cv), "the key's calls against the advisory day line and the rail's minute: " + cv);
+    eq(await text(page, "#cVendorMeta"), "the whole key, read 21:40 TRT", "with when the counter was read");
+    const callers = await rowsOf(page, "cCallers");
+    eq(callers, [{ nm: "Nightly run", n: "4,100" }, { nm: "Tier 1", n: "366" }, { nm: "Focus", n: "125" }, { nm: "Tier 2", n: "920" }, { nm: "Everything else", n: "15,889" }, { band: "The night, by stage" }, { nm: "Universe", n: "12" }, { nm: "Roster", n: "3" }], "every caller of the day, then the night's stages, the most calls first");
+    eq(callers.slice(0, 5).reduce((a, r) => a + Number(r.n.replace(/,/g, "")), 0), 21400, "THE CALLERS SUM TO THE WHOLE KEY'S 21,400, what no engine claims named rather than left out");
+    eq((await rowsOf(page, "cOps")).map((r) => [r.nm, r.n, r.bd]), [["Option contracts", "9,800", "12"], ["Daily bars", "5,200", "3"], ["Flow by strike", "3,100", "0"], ["Quotes", "1,500", "25"], ["Every other", "4,500", "0"]], "the night's calls by operation and what was not answered, the rest of the 24,100 in one row");
+    const load = await page.evaluate(() => ({ said: document.querySelector("#cLoad > svg").getAttribute("aria-label"), words: [...document.querySelectorAll("#cLoad text")].map((n) => n.textContent) }));
+    ok(/The most is 200 a minute in Roster/.test(load.said) && load.words.includes("500 a minute, the working line"), "the skyline is each stage's calls a minute, 3 in 0.9 s being 200, against the working line: " + JSON.stringify(load));
+    const ai = flat(await text(page, "#cAi"));
+    ok(/^14,900 neurons today of 30,000, 50%/.test(ai) && /268 calls today of 2,500, 11%/.test(ai), "model use against the enforced cap, not the free allowance: " + ai);
+    ok(/billed from 10,000/.test(ai) && /readings stop at 22,500/.test(ai) && /4,900 neurons past the free allowance, about \$0\.054 today\./.test(ai), "where billing starts, where readings stop, and what the excess costs");
+    eq((await rowsOf(page, "cSurf")).map((r) => [r.nm, r.n, r.mn, r.lg, r.bd]), [["Ask", "47", "1.2 s", "3.1 s", "6"], ["Market brief", "47", "1.2 s", "3.1 s", "6"], ["The Neuron", "47", "1.2 s", "3.1 s", "6"], ["Readings", "47", "1.2 s", "3.1 s", "6"]], "what the model wrote today, surface by surface");
+    const lim = await rowsOf(page, "cLimits");
+    eq(lim.slice(0, 3), [{ band: "Kept by the site" }, { nm: "On demand, all members", cp: "120 a minute", ps: "Kept copy" }, { nm: "On demand, one member", cp: "60 a minute", ps: "Kept copy" }], "the limits in words, each with what happens past it");
+    ok(!/\b[PFA]\d?-\d+\b|\buw\.[a-z]|UW_|_VENDOR|\(page,|; page,/.test(await text(page, "#stPanel-capacity")), "and no plan-row code, source id or variable name on the page");
+    const model = await openDialog(page, "cAiDlg");
+    ok(/14,900 of 30,000 \(site cap\)/.test(model) && /15,100 neurons/.test(model) && !/10,000 free a day/.test(model), "the model detail: " + model.slice(0, 300));
+    ok(/ask 47 46 40 0 6 0 1 13% 1\.2 s 3\.1 s/.test(model) && /will rise/.test(model), "outcomes by surface and the latest refusals: " + model.slice(0, 900));
     await page.keyboard.press("Escape");
-    await page.click("#cVendorCard .st-more");
-    await page.waitForFunction(() => document.getElementById("cVendorDlg").open);
-    const cons = await text(page, "#cVendorDlg");
-    ok(/option-contracts\s+9,800\s+41%\s+12/.test(cons) && /stock-state\s+1,500\s+6\.2%\s+25/.test(cons), "the call mix detail lists each operation with its share and failures: " + cons.slice(0, 900));
-    ok(/Nightly run\s+4,100/.test(cons) && /Tier 1 \(Worker\)\s+366/.test(cons) && /Everything else on the key\s+15,889/.test(cons), "feed calls by consumer, the remainder worked from the feed's count: " + cons.slice(0, 500));
+    const cons = await openDialog(page, "cVendorDlg");
+    ok(/option-contracts 9,800 41% 12/.test(cons) && /stock-state 1,500 6\.2% 25/.test(cons), "the call mix detail lists each operation with its share and failures: " + cons.slice(0, 900));
+    ok(/Nightly run 4,100/.test(cons) && /Tier 1 \(Worker\) 366/.test(cons) && /Everything else on the key 15,889/.test(cons), "feed calls by consumer, the remainder worked from the feed's count: " + cons.slice(0, 500));
     await page.keyboard.press("Escape");
-    await page.click("#cPlatCard .st-more");
-    await page.waitForFunction(() => document.getElementById("cPlatDlg").open);
-    const m = await text(page, "#cPlatDlg");
-    ok(/Not measured on the site: D1 counts rows per account/.test(m) && /Durable Object requests/.test(m) && /paid through Oct 29/.test(m), "platform detail: " + m.slice(0, 200));
+    const m = await openDialog(page, "cLimitsDlg");
+    ok(/UW_ONDEMAND all members together 120 minute/.test(m), "every enforced limit by the name the code gives it: " + m.slice(0, 300));
+    ok(/Not measured on the site: D1 counts rows per account/.test(m) && /Durable Object requests/.test(m) && /paid through Oct 29/.test(m), "and the platform's meters, a dash with its reason for use nobody reports: " + m.slice(0, 200));
     await page.close();
+    const wide = await open(browser, { view: "capacity", width: 2560, height: 1440 });
+    eq((await screen(wide.page)).visible, ["cVendorCard", "cAiCard", "cLimitsCard", "cDaysCard"], "A LARGER SCREEN SHOWS MORE: the key session by session");
+    const all = await rowsOf(wide.page, "cLimits");
+    eq([all.length, all.filter((r) => r.band).map((r) => r.band), all.find((r) => r.nm === "Store rows read").cp], [16, ["Kept by the site", "Included in the plan"], "25.0B a month"], "and every limit, the plan's own among them");
+    ok(await wide.page.evaluate(() => document.getElementById("cLimitsMore").hidden), "with no row left out");
+    await wide.page.close();
   }
 
   {
     const { page } = await open(browser, { view: "latency" });
-    const feeds = await text(page, "#lFeeds");
-    ok(/Prices\s+1\.8 s\s+4\.9 s\s+15\.0 s\s+live/.test(feeds) && /Flagged alerts\s+2\.3 s\s+7\.4 s/.test(feeds), "feed latency, alerts read the item lag: " + feeds.slice(0, 300));
-    ok(/Behind the feed's stamp; alerts and news behind the item's own time\./.test(feeds), "and what each is measured against");
-    const stored = await text(page, "#lStored");
-    ok(/All 12 keys are inside their lines|keys are stale or missing/.test(stored) && /live:(heartbeat|funds)/.test(stored), "stored feeds, worst first: " + stored.slice(0, 300));
-    const timing = await text(page, "#lTime");
-    ok(/Tier 2 pass\s+Took 1 min, 44 calls, 1 failed/.test(timing) && /Feed socket\s+connected, 412,000 messages/.test(timing), "timing summary: " + timing.slice(0, 300));
-    ok(/Worker clock vs browser\s+[+\u2212]\d+ ms/.test(timing), "the clock offset is an estimate in ms");
-    await page.waitForFunction(() => !!document.querySelector("#stSession svg"), null, { timeout: 15000 }).catch(() => null);
-    ok(await page.evaluate(() => !!document.querySelector("#stSession svg")), "the Tier 2 chart is drawn");
-    ok(/passes had p90 past it/.test(await text(page, "#stSession")) && /not recorded/.test(await text(page, "#stSession")), "the chart says what it shows and what is not recorded: " + (await text(page, "#stSession")).slice(0, 300));
-    const sess = await page.evaluate(() => {
-      const host = document.getElementById("stSession");
-      const svg = host.querySelector("svg");
-      return { host: host.clientHeight, svg: svg ? svg.getBoundingClientRect().height : 0, key: [...host.querySelectorAll(".lt-key span")].map((n) => n.textContent),
-        ticks: svg ? [...svg.querySelectorAll("text.tx-3")].length : 0, text: host.innerText };
-    });
-    ok(sess.svg >= 100 && sess.svg >= 0.45 * sess.host, "THE SESSION CHART FILLS ITS CARD: " + sess.svg + " px of a " + sess.host + " px body, not a fixed strip");
-    ok(sess.key.length >= 3 && sess.key.some((k) => /^p50/.test(k)) && sess.key.some((k) => /^p90/.test(k)) && sess.key.some((k) => /^Largest/.test(k)), "a legend names the three series: " + sess.key.join(" | "));
-    ok(sess.ticks >= 1, "and the chart carries a value axis");
-    ok(!/is \u2014 not recorded/.test(sess.text), "the caption says plainly that the rail's latency is not recorded");
-    await page.click("#lFeedsCard .st-more");
-    await page.waitForFunction(() => document.getElementById("lFeedsDlg").open);
-    const d = await text(page, "#lFeedsDlg");
-    ok(/Prices[\s\S]*p50 1\.8 s · p95 4\.9 s · 256 samples/.test(d) && /Live share of watched time\s+96% of 3\.0 h/.test(d) && /The rail carries no feed of single option prints/.test(d), "per-topic detail: " + d.slice(0, 300));
+    eq(await text(page, "#stSay"), "All 12 stored feeds are on time; a price is typically 4.0 s old.", "LATENCY OPENS WITH ITS OWN ANSWER");
+    eq((await rowsOf(page, "lFeeds")).map((r) => [r.nm, r.p5, r.p9]), [["Prices", "1.8 s", "4.9 s"], ["Flagged alerts", "2.3 s", "7.4 s"], ["Dealer gamma", "21.0 s", "50.0 s"], ["Market tide", "31.0 s", "58.0 s"], ["News", "40.0 s", "4 min"]], "the rail topic by topic, alerts and news against the item's own time");
+    const rulers = await page.evaluate(() => [...document.querySelectorAll("#lFeeds .lx-tr")].map((n) => { const svg = n.querySelector("svg.lx-mk"); return svg ? svg.querySelectorAll("path").length : 0; }));
+    ok(rulers.every((n) => n >= 3), "each with its lag drawn on the one log scale: " + rulers.join(" "));
+    const stored = await rowsOf(page, "lStored"), ages = await page.evaluate(() => [...document.querySelectorAll("#lStored .lx-tr")].length);
+    ok(stored.length === ages && stored[0].nm === "Funds" && stored[0].ag === "4 min" && stored[0].la === "25 min" && stored[0].be === "5.0 s", "stored feeds, the nearest to late first: " + JSON.stringify(stored[0]));
+    eq(await text(page, "#lStoredMeta"), "all 12 on time", "counted beside the title");
+    const time = await factsOf(page, "#lFeedsCard");
+    eq([time["Last Tier 2 pass"], time["Feed socket"]], ["1 min, 44 calls, 1 failed", "connected, 412,000 messages"], "the last pass and the feed's socket");
+    ok(/^\d+ ms each$/.test(time["This page's reads"]) && /^[+\u2212]\d+ ms$/.test(time["Clock, site less browser"]), "this page's own reads, and the two clocks apart: " + JSON.stringify(time));
+    const plot = await page.evaluate(() => { const host = document.getElementById("stSession"), svg = host.querySelector("svg"), pane = document.getElementById("lSessionCard"); return { svg: svg.getBoundingClientRect().height, pane: pane.clientHeight, said: svg.getAttribute("aria-label"), words: [...svg.querySelectorAll("text")].map((n) => n.textContent) }; });
+    ok(plot.svg >= 100 && plot.svg >= 0.6 * plot.pane, "THE SESSION'S DRAWING FILLS ITS PANE: " + plot.svg + " px of " + plot.pane);
+    ok(["the oldest 5 min", "nine in ten 20.0 s", "typical 3.0 s", "live up to 20 min", "1 s", "10 s", "1 min", "10 min"].every((w) => plot.words.includes(w)), "each line is named where it ends, on a log scale from a second: " + plot.words.join(" | "));
+    ok(/21 passes of the session, on a log scale/.test(plot.said), "and the drawing says how many passes it holds: " + plot.said);
+    const d = await openDialog(page, "lFeedsDlg");
+    ok(/Prices.*p50 1\.8 s · p95 4\.9 s · 256 samples/.test(d) && /Live share of watched time 96% of 3\.0 h/.test(d) && /The rail carries no feed of single option prints/.test(d), "per-topic detail: " + d.slice(0, 300));
     ok(!/\b[PFA]\d?-\d+\b/.test(d), "with no plan-row code");
     ok(await page.evaluate(() => document.querySelectorAll("#stFeeds svg.lt-bar").length === 5), "five range bars in the detail");
     await page.keyboard.press("Escape");
-    await page.click("#stSession").catch(() => {});
-    await page.click("#lSessionCard .st-more");
-    await page.waitForFunction(() => document.getElementById("lSessionDlg").open);
-    ok(/Quote age, every pass/.test(await text(page, "#lSessionDlg")) && /16:31/.test(await text(page, "#lSessionDlg")), "the chart's numbers are in a table");
+    const every = await openDialog(page, "lSessionDlg");
+    ok(/Pass Typical Nine in ten under Oldest 16:31 3\.0 s 8\.0 s 1 min/.test(every), "every pass is in a table: " + every.slice(0, 200));
     await page.keyboard.press("Escape");
-    await page.click("#lTimeCard .st-more");
-    await page.waitForFunction(() => document.getElementById("lTimeDlg").open);
-    const t = await text(page, "#lTimeDlg");
-    ok(/Retries 14, rate limited 2/.test(t) && /Channels\s+11 wanted, 11 joined, 10 acknowledged, 1 refused/.test(t) && /Messages\s+412,000, 83\.9 MiB/.test(t), "timing detail: " + t.slice(0, 300));
+    const t = await openDialog(page, "lTimeDlg");
+    ok(/Retries 14, rate limited 2/.test(t) && /Channels 11 wanted, 11 joined, 10 acknowledged, 1 refused/.test(t) && /Messages 412,000, 83\.9 MiB/.test(t), "timing detail: " + t.slice(0, 300));
     await page.close();
   }
 
   {
     const { page } = await open(browser, { view: "coverage" });
-    const st = await text(page, "#kStore");
-    ok(new RegExp("10 of " + COVERAGE_KEYS.length + " expected keys present · 495\\.9 KiB stored · 1 behind the nightly session Oct 9 · each key against its own cap").test(st), "payload store headline: " + st.slice(0, 300));
-    ok(/events\s+116\.9 KiB\s+97% of 120\.0 KiB\s+19:51 TRT/.test(st), "events against the 120 KiB its fitter keeps under, not a flat 100 KiB, written time in TRT: " + st.slice(0, 500));
-    ok(/universe\s+98\.3 KiB\s+79% of 124\.0 KiB/.test(st), "and the universe against its own shedding budget");
-    ok(!/1\d\d%/.test(st), "so no key reads as over a budget it does not have");
-    ok(/Missing: board:watch/.test(st), "the missing keys are named");
-    const nc = await text(page, "#kNight");
-    ok(/Names in the universe\s+670/.test(nc) && /Cards built\s+500 \(75% of the universe\)/.test(nc) && /Health gate\s+1 failure, 2 warnings/.test(nc), "nightly coverage counts the rotation's cards with the boards': " + nc.slice(0, 400));
-    ok(/Of which\s+64 boards and focus, 435 rotation, 1 cross-section/.test(nc), "and splits them by where they came from");
-    const kd = await text(page, "#kDeep");
-    ok(/Names with a deep read\s+612 of 856 \(71%\)/.test(kd) && /Oldest deep read\s+Oct 5/.test(kd) && /Tonight, planned and read\s+530 planned, 530 read/.test(kd), "rotation card: " + kd.slice(0, 400));
-    ok(/Feed calls, this run\s+24,100/.test(kd) && /Feed calls, the key today\s+31,200 of 60,000 \(52%\), read 19:51 TRT/.test(kd), "rotation calls against the day line, dated: " + kd.slice(0, 500));
-    await page.click("#kDeepCard .st-more");
-    await page.waitForFunction(() => document.getElementById("kDeepDlg").open);
-    ok(/Ledger session\s+Oct 9/.test(await text(page, "#kDeepDlg")), "the detail keeps every figure");
+    const N = COVERAGE_KEYS.length, held = COVERAGE_ROWS.length;
+    eq(await text(page, "#stSay"), held + " of " + N + " payloads are stored; 500 of 670 names have a card.", "COVERAGE OPENS WITH ITS OWN ANSWER");
+    eq(await text(page, "#kKeysMeta"), held + " of " + N + " stored, 495.9 KiB, " + (N - held) + " missing, 1 behind", "the store counted beside the title");
+    const keys = await rowsOf(page, "kKeys", "kRest"), row = (nm) => keys.find((r) => r.nm === nm);
+    eq(keys.slice(0, N - held).map((r) => [r.sh, r.sz, r.wr]).flat().filter((v) => v !== "\u2014"), [], "THE MISSING STAND FIRST, each figure a dash and never zero bytes");
+    eq(keys[N - held], { nm: "Political filingsfor Oct 8", sh: "25%", sz: "29.7 KiB", wr: "19:51" }, "then the one a session behind, said beside its name");
+    eq([row("Events calendar"), row("Universe")].map((r) => [r.sh, r.sz]), [["97%", "116.9 KiB"], ["79%", "98.3 KiB"]], "then the fullest, each against its own cap: events against the size its fitter keeps under, the universe against its shedding budget");
+    ok(!keys.some((r) => /1\d\d%/.test(r.sh)) && row("Unusual screenno session") !== undefined, "no key reads as over a budget it does not have, and one with no session of its own says so");
+    const shown = keys.length, more = await page.evaluate(() => { const m = document.getElementById("kKeysMore"); return m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0]); });
+    eq(shown + more, N, "AND WHAT DOES NOT FIT IS COUNTED: " + shown + " shown, " + more + " more");
+    eq(await page.evaluate(() => [...document.querySelectorAll("#kNames i")].map((n) => [n.title, n.dataset.s || null])), [["64 boards and focus", null], ["435 read in rotation", null], ["1 cross-section", null], ["2 failed", "bad"], ["168 no card", "none"]], "the universe as one strip, by how each name's card was built, the names with none among them");
+    const names = await factsOf(page, "#kNight");
+    eq(names, { "Cards built": "500 of 670", "Failed, skipped": "2, 8", "Stages not finished": "1 of 2", "Health gate": "1 failure, 2 warnings", "Oldest deep read": "Oct 5", "Read in turn tonight": "530 of 530", "Feed calls, the run": "24,100", "The whole key after it": "31,200" }, "the night in eight figures, the rotation's cards counted with the boards'");
+    const drawn = await page.evaluate(() => ({ said: document.querySelector("#kStore > svg").getAttribute("aria-label"), lights: document.querySelectorAll("#kStore svg circle").length, words: [...document.querySelectorAll("#kStore text")].map((n) => n.textContent) }));
+    ok(new RegExp("^" + held + " payloads written between 03:30 TRT and 19:51 TRT").test(drawn.said) && drawn.words.includes("Events calendar") && drawn.words.includes("its cap"), "THE NIGHT IS DRAWN FROM ITS BEGINNING TO ITS LANDING, each payload at the minute it was written: " + drawn.said);
+    ok(drawn.words.filter((w) => /^\d\d:\d\d$/.test(w)).length <= 20, "a long night keeps its clock readable: " + drawn.words.filter((w) => /^\d\d:\d\d$/.test(w)).join(" "));
+    const deep = await openDialog(page, "kDeepDlg");
+    ok(/Names with a deep read 612 of 856 \(71%\)/.test(deep) && /Oldest deep read Oct 5/.test(deep) && /Tonight, planned and read 530 planned, 530 read/.test(deep) && /Ledger session Oct 9/.test(deep), "the rotation's detail: " + deep.slice(0, 400));
+    ok(/Feed calls, this run 24,100/.test(deep) && /Feed calls, the key today 31,200 of 60,000 \(52%\), read 19:51 TRT/.test(deep), "its calls against the day line, dated: " + deep.slice(0, 500));
     await page.keyboard.press("Escape");
-    await page.click("#kStoreCard .st-more");
-    await page.waitForFunction(() => document.getElementById("kStoreDlg").open);
-    const all = await text(page, "#kStoreDlg");
-    ok(new RegExp("political\\s+behind Oct 9").test(all), "a key a session behind is marked behind: " + all.slice(0, 600));
-    ok(/unusual\s+no session stamp/.test(all) && /board:watch\s+no row\s+\u2014\s+128\.0 KiB\s+\u2014/.test(all), "an unstamped key and a missing key are not shown as fresh or as zero bytes");
+    const all = await openDialog(page, "kStoreDlg");
+    ok(/political behind Oct 9/.test(all), "a key a session behind is marked behind: " + all.slice(0, 600));
+    ok(/unusual no session stamp/.test(all) && /board:watch no row \u2014 128\.0 KiB \u2014/.test(all), "an unstamped key and a missing key are not shown as fresh or as zero bytes");
     ok(/Cap/.test(all) && !/Of 100 KiB/.test(all), "the detail names each key's cap in its own column");
     ok(/counting them scans the table/.test(all), "the footnote says why no card rows are counted");
     await page.close();
+  }
+
+  {
+    const run = (nightly_at) => { const body = opsFor(); body.ledger.days.push({ ...JSON.parse(JSON.stringify(body.ledger.days[0])), day: "2026-10-09", nightly: { at: nightly_at, runs: 1 } }); return body; };
+    const map = world();
+    map["/api/flows/ops"] = { body: run("2026-10-12T01:37:10.000Z") };
+    const said = async (opts = {}) => { const o = await open(browser, { map, ...opts }), got = await text(o.page, "#swNightMeta"); await o.page.close(); return got; };
+    eq(await said(), "Oct 9, landed 04:37 TRT, ran 5.1 s", "THE RUN LANDED WHEN THE LEDGER SAYS IT DID: 04:37, not 03:30 when it began nor 19:51 when its record was last written");
+    const before = world();
+    before["/api/flows/ops"] = { body: run("2026-10-11T22:00:00.000Z") };
+    before["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.filter((r) => r.id !== "meta") }, { part: "coverage" }) };
+    eq(await said({ map: before }), "Oct 9, began 03:30 TRT, ran 5.1 s", "a landing from before this run began is another run's, and with no other record only the beginning is said");
+    ok((await said({ mutate: (t, f) => (f === "flows-status.js" ? t.replace(/landedSaid = \(now\) => \{[\s\S]*?\n  \};/, 'landedSaid = (now) => "landed " + trt(landing().began, now);') : t) })) !== "Oct 9, landed 04:37 TRT, ran 5.1 s", "PLANTED WRONG BUILD, the run's beginning printed as its landing, fails the ledger's time");
   }
 
   {
@@ -397,7 +405,7 @@ try {
     map["/api/flows/ops?part=coverage"].body.coverage = null;
     map["/api/flows/ops?part=coverage"].body.why = "store";
     const { page } = await open(browser, { view: "coverage", map });
-    ok(/was not read: the store could not be read/.test(await text(page, "#kStore")), "an unreadable store is a dash with the reason, never an empty table");
+    ok(/was not read: the store could not be read/.test(await text(page, "#kStoreNone")), "an unreadable store is a dash with the reason, never an empty table");
     await page.close();
     const long = world(), figures = JSON.stringify({ ...JSON.parse(COVERAGE_ROWS.find((r) => r.id === "deepen").summary), planned: 732, read: 732, calls: 33843, dailySeen: 136275, dayLine: 100000000 });
     long["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => ({ ...r, updated_at: NOW - 30 * 36e5, ...(r.id === "deepen" ? { summary: figures } : {}) })) }, { part: "coverage" }) };
@@ -407,30 +415,32 @@ try {
       eq((await screen(w.page)).clipped, [], "THE LONGEST FIGURES STAY INSIDE THEIR PANE on " + view + " at " + width);
       await w.page.close();
     }
-    const cutOff = await open(browser, { view: "coverage", map: long, width: 1024, height: 768, mutate: (t, f) => (f === "flows-lux-own.css" ? t.replace(":is(#kNight, #kDeep) .st-mt td { white-space: normal; }", ":is(#kNight, #kDeep) .st-mt td { white-space: nowrap; }") : t) });
-    ok((await screen(cutOff.page)).clipped.length > 0, "PLANTED WRONG BUILD, a reading that may not wrap, runs out of its pane");
+    const cutOff = await open(browser, { view: "coverage", map: long, width: 1024, height: 768, mutate: (t, f) => (f === "flows-lux-own.css" ? t.replace("#kNight > .sw-kv > div { flex: 0 1 34px;", "#kNight > .sw-kv > div { flex: none; height: 60px;") : t) });
+    ok((await screen(cutOff.page)).clipped.length > 0, "PLANTED WRONG BUILD, facts that keep their height in a short pane, run out of it");
     await cutOff.page.close();
     const noLedger = world();
     noLedger["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.filter((r) => r.id !== "deepen") }, { part: "coverage" }) };
     const nl = await open(browser, { view: "coverage", map: noLedger });
-    ok(/was not read: the ledger has never been written/.test(await text(nl.page, "#kDeep")), "a rotation with no ledger is a dash with its reason");
+    ok(/was not read: the ledger has never been written/.test(await text(nl.page, "#kNight")), "a rotation with no ledger is a dash with its reason");
     await nl.page.close();
     const bare = world();
     bare["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => (r.id === "deepen" ? { ...r, summary: null } : r)) }, { part: "coverage" }) };
     const bl = await open(browser, { view: "coverage", map: bare });
-    ok(/the ledger carries no summary yet/.test(await text(bl.page, "#kDeep")), "a ledger from before the summary is a dash with its reason");
+    ok(/the ledger carries no summary yet/.test(await text(bl.page, "#kNight")), "a ledger from before the summary is a dash with its reason");
     await bl.page.close();
     const map2 = world();
     fail(map2, "/api/flows/ops?part=coverage", 404, "ops_off");
     const b = await open(browser, { view: "coverage", map: map2 });
-    ok(/HTTP 404 ops_off/.test(await text(b.page, "#kStore")), "a switched-off ops route says so");
+    ok(/HTTP 404 ops_off/.test(await text(b.page, "#kStoreNone")), "a switched-off ops route says so");
     await b.page.close();
   }
 
   {
     const { page } = await open(browser, { width: 390, height: 844, view: "capacity" });
     eq(await page.evaluate(() => [document.querySelectorAll("#stTabs [role=tab]").length, document.querySelectorAll("#stMain [role=tablist]").length]), [4, 1], "a phone keeps one switch, the four views");
-    eq(await page.evaluate(() => [...document.querySelectorAll("#stPanel-capacity .st-cb tr")].filter((x) => x.hidden).length), 0, "and sets no row aside, since the page can scroll");
+    const honest = await page.evaluate(() => ["cCallers", "cOps", "cLimits"].map((id) => { const more = document.getElementById(id + "More"); return [id, document.querySelectorAll("#" + id + " .lx-tr").length + (more.hidden ? 0 : Number(more.textContent.match(/\d+/)[0]))]; }));
+    eq(honest, [["cCallers", 7], ["cOps", 5], ["cLimits", 14]], "and every list says how many rows it leaves out, so none is lost without a word");
+    eq(await page.evaluate(() => [document.getElementById("stSay"), document.getElementById("stTabs"), document.getElementById("cVendorCard"), document.getElementById("stAgain")].map((n) => n.getBoundingClientRect().top + scrollY).every((y, i, all) => i === 0 || y > all[i - 1])), true, "THE ANSWER COMES FIRST ON A PHONE, then the views, the panes, and reading again last");
     await page.locator("#stTabs [role=tab]").nth(2).click();
     await page.waitForFunction(() => !document.getElementById("stPanel-latency").hidden);
     const w = await page.waitForFunction(() => { const s = document.querySelector("#stSession svg"); const r = s && s.getBoundingClientRect(); return r && r.width > 150 ? r.width : 0; }, null, { timeout: 8000 }).then((h) => h.jsonValue()).catch(() => page.evaluate(() => { const s = document.querySelector("#stSession svg"); return s ? s.getBoundingClientRect().width : 0; }));
@@ -447,19 +457,15 @@ try {
     advanced.vendor.own.current = false;
     map["/api/flows/ops"] = { body: advanced };
     const { page } = await open(browser, { view: "capacity", map });
-    const cv = await text(page, "#cVendor");
-    ok(/Whole key today\s+21,400 of 100,000,000 calls · 0\.0%/.test(cv), "THE RECORDED ADVANCED PLAN: the whole key is set against the 100M day its dashboard states: " + cv.slice(0, 400));
-    ok(/Cap: 100,000,000 per day; sources in Details/.test(cv), "and the card's cap line is the plan's day line, its sources in Details: " + cv.slice(0, 600));
+    const cv = flat(await text(page, "#cVendor"));
+    ok(/^21,400 calls today, <0\.1% of the day's 100,000,000/.test(cv), "THE RECORDED ADVANCED PLAN: the whole key is set against the 100M day its dashboard states, and a share too small to print is never a zero: " + cv);
     await page.click("#cLimitsCard .st-more");
     await page.waitForFunction(() => document.getElementById("cLimitsDlg").open);
     await page.locator("#cLimitsDlg details summary").first().click();
     const plan = await text(page, "#cLimitsDlg");
     ok(/uw\.min\s+calls\s+500\s+minute\s+advanced\s+observed\s+uw\.dashboard\s+advisory from uw\.working/.test(plan), "the unread minute line is the 500 working line and says where it comes from: " + plan.slice(Math.max(0, plan.indexOf("uw.min") - 40), plan.indexOf("uw.min") + 200));
     ok(/Feed plan\s+advanced(?! \(not recorded)/.test(plan), "and the feed plan is recorded");
-    await page.keyboard.press("Escape");
-    await page.click("#cPlatCard .st-more");
-    await page.waitForFunction(() => document.getElementById("cPlatDlg").open);
-    const platDlg = await text(page, "#cPlatDlg");
+    const platDlg = plan;
     ok(/The feed's day turns at Oct 13, 03:00 TRT, as its dashboard states \(read Oct 19\)\./.test(platDlg), "THE FEED'S DAY TURNS WHEN THE DASHBOARD SAYS, printed in TRT");
     ok(/Cap: 100,000,000 per day \(advanced plan, the plan's figure; the feed's dashboard, observed on the key\)/.test(platDlg), "and in Details the cap names the plan and the dashboard readback, in words: " + platDlg.slice(0, 900));
     await page.keyboard.press("Escape");
@@ -477,8 +483,8 @@ try {
     old.vendor.reading.current = false;
     map["/api/flows/ops"] = { body: old };
     const { page } = await open(browser, { view: "capacity", map });
-    const cv = await text(page, "#cVendor");
-    ok(/Whole key today\s+\u2014 of 60,000/.test(cv) && /last counter read 21:40 TRT, before today/.test(cv), "A READING FROM AN EARLIER FEED WINDOW IS NOT TODAY'S, even on the same UTC day, and it is never set against the day line: " + cv.slice(0, 300));
+    const cv = flat(await text(page, "#cVendor"));
+    ok(/^\u2014 last counted 21:40 TRT, in an earlier day of the feed/.test(cv) && !/21,400/.test(cv), "A READING FROM AN EARLIER FEED WINDOW IS NOT TODAY'S, even on the same UTC day, and it is never set against the day line: " + cv.slice(0, 300));
     await page.close();
     const hp = await open(browser, { map });
     ok(!(await hp.page.evaluate(() => document.getElementById("swHost").textContent)).includes("Feed calls"), "nor does it stand among the measures in the order of worry");
@@ -493,7 +499,7 @@ try {
     delete bare.vendor.reading.current;
     map["/api/flows/ops"] = { body: bare };
     const { page } = await open(browser, { view: "capacity", map });
-    const plat = await inDialog(page, "cPlatDlg", "#stMeters");
+    const plat = await inDialog(page, "cLimitsDlg", "#stMeters");
     ok(/21,400[\s\S]*The feed's day is assumed to turn at 03:00 TRT/.test(plat), "an ops body from before the window was stated keeps the old reading and says the boundary is assumed: " + plat.slice(0, 500));
     await page.close();
   }
@@ -523,9 +529,9 @@ try {
     ok(/idle, no viewer/.test(rail) && /Feed calls, this minute\s+\u2014 of \u2014 a minute/.test(rail), "absent counters are dashes, not 0 of 0: " + rail.slice(0, 300));
     ok(/Prices: no open page asks for it, so it is not polled/.test(rail), "and the idle rail says why there are no figures: " + rail.slice(-400));
     await page.locator("#stTabs [role=tab]").nth(1).click();
-    await page.waitForFunction(() => /Whole key today/.test(document.getElementById("cVendor").innerText));
-    const cv = await text(page, "#cVendor");
-    ok(/Whole key today\s+\u2014 of 60,000/.test(cv) && /no Tier 1 or focus tick has recorded/.test(cv), "the feed bar is a dash with its reason: " + cv.slice(0, 300));
+    await page.waitForFunction(() => /rail, this minute/.test(document.getElementById("cVendor").innerText));
+    const cv = flat(await text(page, "#cVendor"));
+    ok(/^\u2014 no engine has read the feed's counter yet/.test(cv), "the day's calls are a dash with its reason: " + cv.slice(0, 300));
     eq(errors, [], "no page error");
     await page.close();
   }
@@ -770,12 +776,15 @@ try {
     ok((await noteOf(o.page))[0] === "All 7 sources read." && !/rail/.test((await noteOf(o.page))[1].split(" \u00b7 ")[0]), "a rail that answers off is a read that worked: the banner names nothing");
     await o.page.close();
     const cap = await open(browser, { view: "capacity", map: only });
-    const capText = await text(cap.page, "#cVendor");
-    ok(/Rail, this minute/.test(capText) && /switched off by FLOWS_RT_MODE/.test(capText) && !/HTTP 404/.test(capText), "Capacity's rail bar says switched off, never HTTP 404: " + capText.replace(/\n/g, "|"));
+    const capText = await cap.page.evaluate(() => { const n = [...document.querySelectorAll("#cVendor .lx-pair")].find((x) => /rail, this minute/.test(x.textContent)); return [n.textContent, n.title]; });
+    eq(capText, ["\u2014 rail, this minute", "The rail was not read: switched off by FLOWS_RT_MODE"], "Capacity's rail count is a dash, and its reason is the switch, never HTTP 404");
     await cap.page.close();
     const lat = await open(browser, { view: "latency", map: only });
     const latText = await lat.page.evaluate(() => document.getElementById("stSession").parentElement.innerText + document.body.innerText);
-    ok(/The real-time rail was not read: switched off by FLOWS_RT_MODE/.test(latText) && !/HTTP 404 rt_off/.test(latText), "Latency's rail card says switched off, never HTTP 404");
+    ok(/The real-time rail is switched off\. Pages read the stored feeds instead\./.test(latText) && !/HTTP 404/.test(latText), "Latency's rail pane says it is switched off and what pages do instead, never HTTP 404");
+    eq((await screen(lat.page)).visible, ["lSessionCard", "lStoredCard", "lFeedsCard", "lReadsCard"], "and this page's own reads take the room the topics leave");
+    const reads = await rowsOf(lat.page, "lReads");
+    ok(reads.length >= 3 && reads.every((r) => /^\d+ ms$|^\d+\.\d s$/.test(r.ms) && /^21:41:\d\d$/.test(r.at)), "each with what it took and when it finished: " + JSON.stringify(reads.slice(0, 2)));
     await lat.page.close();
     for (const [name, mutate] of [["an off rail read as an HTTP failure", (t, f) => (f === "flows-status.js" ? t.replace('if (code === "rt_off" && path.startsWith("/api/rt/"))', 'if (false)') : t)]]) {
       const pl = await open(browser, { map: only, mutate });
@@ -789,7 +798,7 @@ try {
     const stores = world();
     stores["/api/flows/ops"] = { body: opsDown() };
     const lt = await open(browser, { view: "latency", map: stores });
-    ok(/The stored feeds were not read/.test(await text(lt.page, "#lStored")), "the stored feeds agree in number");
+    ok(/The stored feeds were not read/.test(await text(lt.page, "#lStoredNone")), "the stored feeds agree in number");
     await lt.page.close();
     const bare = world();
     const o2 = opsFor();
@@ -806,7 +815,7 @@ try {
     const covDown = world();
     covDown["/api/flows/ops?part=coverage"] = { body: opsDown("coverage") };
     const single = await open(browser, { view: "coverage", map: covDown });
-    ok(/The payload store was not read/.test(await text(single.page, "#kStore")) && /The deepening ledger was not read/.test(await text(single.page, "#kDeep")), "a singular subject keeps was");
+    ok(/The payload store was not read/.test(await text(single.page, "#kStoreNone")) && /The deepening ledger was not read/.test(await text(single.page, "#kNight")), "a singular subject keeps was");
     await single.page.close();
     const pl = await open(browser, { map: down, mutate: (t, f) => (f === "flows-status.js" ? t.replace('(/s$/.test(what) ? " were" : " was")', '" was"') : t) });
     ok(!/The switch values were not read/.test(await switchesOf(pl.page)), "PLANTED WRONG BUILD, plural verb dropped, fails the switches");
@@ -854,13 +863,13 @@ try {
     const cap = world();
     for (const p of ["/api/flows/ops", "/api/flows/ops?part=ai", "/api/flows/ops?part=coverage"]) cap[p] = { body: opsDown(p.includes("ai") ? "ai" : p.includes("coverage") ? "coverage" : null) };
     const c = await open(browser, { view: "capacity", map: cap });
-    ok(/was not read: the store could not be read/.test(await text(c.page, "#cVendor")) && /were not read: the store could not be read/.test(await text(c.page, "#cLimits")), "Capacity says the store could not be read on its feed and limits cards");
-    ok(/The enforced limits were not read/.test(await text(c.page, "#cLimits")), "the enforced limits agree in number");
-    ok(!/no ledger day yet/.test(await text(c.page, "#cPlat")), "and the platform card does not claim there is no ledger day");
+    ok(/was not read: the store could not be read/.test(await text(c.page, "#cVendor")) && /were not read: the store could not be read/.test(await text(c.page, "#cLimitsNone")), "Capacity says the store could not be read on its feed and limits cards");
+    ok(/The enforced limits were not read/.test(await text(c.page, "#cLimitsNone")), "the enforced limits agree in number");
+    ok(!/no ledger day yet/.test(await inDialog(c.page, "cLimitsDlg", "#stMeters")), "and the platform detail does not claim there is no ledger day");
     await c.page.close();
 
     const cv = await open(browser, { view: "coverage", map: cap });
-    for (const id of ["#kStore", "#kDeep"]) ok(/was not read: the store could not be read/.test(await text(cv.page, id)) && !/the answer carried no coverage/.test(await text(cv.page, id)), id + " on Coverage names the store, not an empty answer");
+    for (const id of ["#kStoreNone", "#kNight"]) ok(/was not read: the store could not be read/.test(await text(cv.page, id)) && !/the answer carried no coverage/.test(await text(cv.page, id)), id + " on Coverage names the store, not an empty answer");
     await cv.page.close();
 
     const fix = world();
@@ -869,7 +878,7 @@ try {
     fix["/api/flows/ops"] = { body: opsFor() };
     await r.page.click("#stAgain");
     await r.page.waitForFunction(() => document.getElementById("stNote").textContent === "All 7 sources read.");
-    ok(/Landed 03:30 TRT/.test(await enginesOf(r.page)), "the next read recovers: the banner is clean and the engines are back");
+    ok(/Landed 19:51 TRT/.test(await enginesOf(r.page)), "the next read recovers: the banner is clean and the engines are back");
     await r.page.close();
 
     const plant = world();
@@ -1027,21 +1036,21 @@ try {
   }
 
   {
-    const screenMutants = [
-      ["the fit never trims a card", (t, f) => (f === "flows-status.js" ? t.replace("    fitAll();\n  }", "  }") : t), 1024, 768, "latency"],
-      ["the trimmed rows leave no note", (t, f) => (f === "flows-status.js" ? t.replace('note.textContent = cut.length ? cut.map((x) => "+" + (x.rows.length - x.n) + " more " + (x.rows.length - x.n === 1 ? x.what.replace(/s$/, "") : x.what)).join(", ") + " in Details" : "";', 'note.textContent = "";') : t), 1024, 768, "latency"],
-    ];
-    const clean = await open(browser, { width: 1024, height: 768, view: "latency" });
-    const cut = await clean.page.evaluate(() => [[...document.querySelectorAll("#lFeeds .st-mt tr[hidden]")].length, (document.querySelector("#lFeeds .st-rest:not([hidden])") || { textContent: "" }).textContent]);
-    ok(cut[0] > 0 && cut[1] === "+" + cut[0] + (cut[0] === 1 ? " more feed in Details" : " more feeds in Details"), "a table that does not fit its pane sets rows aside and says how many: " + cut.join(", "));
-    await clean.page.close();
-    for (const [name, mutate, width, height, view] of screenMutants) {
-      const { page } = await open(browser, { mutate, width, height, view });
+    const cutOf = async (mutate) => {
+      const { page } = await open(browser, { width: 1024, height: 768, view: "capacity", mutate });
+      const got = await page.evaluate(() => { const m = document.getElementById("cLimitsMore"); return [document.querySelectorAll("#cLimits .lx-tr").length, m.hidden ? "" : m.textContent]; });
       const s = await screen(page);
-      const note = await page.evaluate(() => [...document.querySelectorAll(".st-mt tr[hidden]")].length > 0 && ![...document.querySelectorAll(".st-rest")].some((n) => !n.hidden && /more/.test(n.textContent)));
-      ok(s.clipped.length > 0 || note, "PLANTED WRONG BUILD, " + name + ", is caught by the screen checks");
       await page.close();
-    }
+      return { shown: got[0], note: got[1], clipped: s.clipped };
+    };
+    const honest = (r) => r.clipped.length === 0 && r.shown < 14 && r.note === "+" + (14 - r.shown) + " limits";
+    const clean = await cutOf();
+    ok(honest(clean), "A LIST THAT DOES NOT FIT ITS PANE LEAVES ROWS OUT AND SAYS HOW MANY, the band's own line not counted among them: " + JSON.stringify(clean));
+    for (const [name, mutate] of [
+      ["the rows left out are not counted", (t, f) => (f === "flows-status-capacity.js" ? t.replace("foot.hidden = n === 0;", "foot.hidden = true;") : t)],
+      ["a band is counted as a limit", (t, f) => (f === "flows-status-capacity.js" ? t.replace("all.slice(shown).filter((r) => r.band === undefined).length", "all.length - shown") : t)],
+      ["the list is as tall as its rows", (t, f) => (f === "flows-lux-own.css" ? t.replace(".sw-list { min-height: 0; }", ".sw-list { min-height: 420px; }") : t)],
+    ]) ok(!honest(await cutOf(mutate)), "PLANTED WRONG BUILD, " + name + ", is caught by the screen checks");
     const mutants = [
       ["flagged alerts read the frame lag", (t, f) => (f === "flows-status.js" ? t.replace("const series = EVENT[k] ? t && t.itemLagMs : t && t.lagMs;", "const series = t && t.lagMs;") : t)],
       ["the time zone is Eastern", (t, f) => (f === "flows-status.js" ? t.replace('+ ":" + pad(t.getUTCSeconds()) + " TRT"', '+ ":" + pad(t.getUTCSeconds()) + " ET"') : t)],
@@ -1056,48 +1065,45 @@ try {
       await page.close();
     }
     const capMutants = [
-      ["the model bar measures against the free allowance", (t, f) => (f === "flows-status-capacity.js" ? t.replace('bar("Neurons today", neurons, cap ? cap.neurons : null', 'bar("Neurons today", neurons, cap ? cap.allowanceNeurons : null') : t), /Neurons today\s+14,900 of 30,000 neurons · 50%/],
+      ["the model gauge measures against the free allowance", (t, f) => (f === "flows-status-capacity.js" ? t.replace('gaugeRow("cNeurons", "neurons today", neurons, cap ? cap.neurons : null', 'gaugeRow("cNeurons", "neurons today", neurons, cap ? cap.allowanceNeurons : null') : t), /^14,900 neurons today of 30,000, 50%/],
     ];
     for (const [name, mutate, want] of capMutants) {
       const { page } = await open(browser, { mutate, view: "capacity" });
-      ok(!want.test(await text(page, "#cAi")), "PLANTED WRONG BUILD, " + name + ", fails the capacity reading");
+      ok(!want.test(flat(await text(page, "#cAi"))), "PLANTED WRONG BUILD, " + name + ", fails the capacity reading");
       await page.close();
     }
     const covMutants = [
-      ["a missing key prints as zero bytes", (t, f) => (f === "flows-status-coverage.js" ? t.replace('k.present ? bytes(k.bytes) : DASH', 'bytes(k.bytes || 0)') : t), /board:watch\s+no row\s+\u2014\s+\u2014/],
-      ["the share is taken against one mebibyte", (t, f) => (f === "flows-status-coverage.js" ? t.replace('pctOf(k.share) + " of " + capOf(k)', 'pctOf(k.bytes / 1048576) + " of " + capOf(k)') : t), /universe\s+98\.3 KiB\s+79% of 124\.0 KiB/],
-      ["every key against the universe's 100 KiB", (t, f) => (f === "flows-status-coverage.js" ? t.replace('pctOf(k.share) + " of " + capOf(k)', 'pctOf(k.bytes / 102400) + " of 100.0 KiB"') : t), /events\s+116\.9 KiB\s+97% of 120\.0 KiB/],
+      ["a missing key prints as zero bytes", (t, f) => (f === "flows-status-coverage.js" ? t.replace("bytes: k.present ? num(k.bytes) : null", "bytes: num(k.bytes) || 0") : t), (rows) => rows[0].sz === "\u2014"],
+      ["the share is taken against one mebibyte", (t, f) => (f === "flows-status-coverage.js" ? t.replace("share: k.present ? num(k.share) : null", "share: k.present ? k.bytes / 1048576 : null") : t), (rows) => rows.find((r) => r.nm === "Universe").sh === "79%"],
+      ["every key against one 100 KiB", (t, f) => (f === "flows-status-coverage.js" ? t.replace("share: k.present ? num(k.share) : null", "share: k.present ? k.bytes / 102400 : null") : t), (rows) => rows.find((r) => r.nm === "Events calendar").sh === "97%"],
+      ["a key behind the run is not said", (t, f) => (f === "flows-status-coverage.js" ? t.replace('? "for " + dayOf(k.session) : ""', '? "" : ""') : t), (rows) => rows.some((r) => r.nm === "Political filingsfor Oct 8")],
     ];
-    for (const [name, mutate, want] of covMutants) {
+    for (const [name, mutate, holds] of [["the clean build", null, null], ...covMutants]) {
       const { page } = await open(browser, { mutate, view: "coverage" });
-      await page.click("#kStoreCard .st-more");
-      await page.waitForFunction(() => document.getElementById("kStoreDlg").open);
-      const both = (await text(page, "#kStore")) + (await text(page, "#kStoreDlg"));
-      ok(!want.test(both), "PLANTED WRONG BUILD, " + name + ", fails the coverage reading");
+      const rows = await rowsOf(page, "kKeys", "kRest");
+      if (!mutate) ok(covMutants.every((m) => m[2](rows)), "the clean build holds every coverage reading");
+      else ok(!holds(rows), "PLANTED WRONG BUILD, " + name + ", fails the coverage reading");
       await page.close();
     }
-    const nightMutants = [
-      ["cards built read from the boards' count alone", (t, f) => (f === "flows-status-coverage.js" ? t.replace("const built = cards.total;", "const built = num(meta.cardsBuilt);") : t), "#kNight", /Cards built\s+500 \(75% of the universe\)/, "coverage"],
-      ["the run's key count labelled as today's", (t, f) => (f === "flows-status-coverage.js" ? t.replace('const keyLabel = runToday ? "Feed calls, the key today" : "Feed calls, the key on the run\'s day";', 'const keyLabel = "Feed calls, the key today";') : t), "#kDeep", /the key on the run's day\s+31,200/, "coverage", true],
-      ["the session chart kept at a strip", (t, f) => (f === "flows-status-latency.js" ? t.replace("const height = Math.max(64, Math.min(760, room));", "const height = 88;") : t), "#stSession", null, "latency"],
-    ];
-    for (const [name, mutate, sel, want, view, yesterday] of nightMutants) {
-      const map = world();
-      if (yesterday) map["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => (r.id === "deepen" ? { ...r, updated_at: NOW - 30 * 36e5 } : r)) }, { part: "coverage" }) };
-      const { page } = await open(browser, { mutate, view, map });
-      if (want) ok(!want.test(await text(page, sel)), "PLANTED WRONG BUILD, " + name + ", fails its reading");
-      else {
-        await page.waitForFunction(() => document.querySelector("#stSession svg") !== null);
-        const r = await page.evaluate(() => ({ host: document.getElementById("stSession").clientHeight, svg: document.querySelector("#stSession svg").getBoundingClientRect().height }));
-        ok(!(r.svg >= 100 && r.svg >= 0.45 * r.host), "PLANTED WRONG BUILD, " + name + ", fails the chart-height check (" + r.svg + " of " + r.host + ")");
-      }
+    {
+      const { page } = await open(browser, { view: "coverage", mutate: (t, f) => (f === "flows-status-coverage.js" ? t.replace("built = cards.total,", "built = num(meta.cardsBuilt),") : t) });
+      ok((await factsOf(page, "#kNight"))["Cards built"] !== "500 of 670", "PLANTED WRONG BUILD, cards built read from the boards' count alone, fails its reading");
       await page.close();
+      const old = world();
+      old["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => (r.id === "deepen" ? { ...r, updated_at: NOW - 30 * 36e5 } : r)) }, { part: "coverage" }) };
+      const o = await open(browser, { view: "coverage", map: old, mutate: (t, f) => (f === "flows-status-coverage.js" ? t.replace('runToday ? "Feed calls, the key today" : "Feed calls, the key on the run\'s day"', '"Feed calls, the key today"') : t) });
+      ok(!/the key on the run's day\s+31,200/.test(await inDialog(o.page, "kDeepDlg", "#stDeep")), "PLANTED WRONG BUILD, the run's key count labelled as today's, fails its reading");
+      await o.page.close();
+      const strip = await open(browser, { view: "latency", mutate: (t, f) => (f === "flows-lux-own.css" ? t.replace(".sw-plot { flex: 1; min-height: 0; }", ".sw-plot { flex: none; height: 88px; }") : t) });
+      const r = await strip.page.evaluate(() => [document.querySelector("#stSession svg").getBoundingClientRect().height, document.getElementById("lSessionCard").clientHeight]);
+      ok(!(r[0] >= 100 && r[0] >= 0.6 * r[1]), "PLANTED WRONG BUILD, the session's drawing kept at a strip, fails its height (" + r.join(" of ") + ")");
+      await strip.page.close();
     }
     {
       const map = world();
       map["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => (r.id === "deepen" ? { ...r, updated_at: NOW - 30 * 36e5 } : r)) }, { part: "coverage" }) };
       const { page } = await open(browser, { view: "coverage", map });
-      const kd = await text(page, "#kDeep");
+      const kd = await inDialog(page, "kDeepDlg", "#stDeep");
       ok(/Feed calls, the key on the run's day\s+31,200 of 60,000 \(52%\), read Oct 11, 15:41 TRT/.test(kd), "A RUN FROM AN EARLIER DAY IS NOT CALLED TODAY'S: the key's count is labelled with the run's day and dated: " + kd.slice(0, 500));
       await page.close();
     }
