@@ -95,7 +95,76 @@
     return a;
   }
 
-  const model = Object.freeze({ calm, payAt, gridOf, atOf, expiryLine, runs, world, odds, leanOf, spans });
+  function movesOf(closes, breaks, span) {
+    const list = (Array.isArray(closes) ? closes : []).filter((r) => Array.isArray(r) && /^\d{4}-\d{2}-\d{2}/.test(String(r[0])) && num(r[1]) > 0).map((r) => ({ d: r[0].slice(0, 10), c: r[1] })).sort((a, b) => (a.d < b.d ? -1 : 1));
+    const cut = new Set(breaks || []), n = span || 1, joined = list.map((q, i) => { if (!i) return false; const p = list[i - 1], gap = (Date.parse(q.d) - Date.parse(p.d)) / 864e5; return !cut.has(p.d) && !cut.has(q.d) && gap >= 1 && gap <= 4; }), out = [];
+    for (let i = Math.max(n, list.length - 252); i < list.length; i++) if (joined.slice(i - n + 1, i + 1).every(Boolean)) out.push({ d: list[i].d, r: Math.log(list[i].c / list[i - n].c) });
+    return out;
+  }
+
+  function beyond(k) {
+    const n = 240, w = 9 / n;
+    let a = 0;
+    for (let i = 0; i <= n; i++) { const z = k + i * w; a += (i === 0 || i === n ? 1 : i % 2 ? 4 : 2) * Math.exp(-z * z / 2); }
+    return 2 * a * w / 3 / Math.sqrt(2 * Math.PI);
+  }
+
+  function pile(xs, step) {
+    const tall = new Map();
+    return xs.map((x) => { const col = Math.round(x / step), lvl = tall.get(col) || 0; tall.set(col, lvl + 1); return { col, lvl }; });
+  }
+
+  function reacted(events, dates) {
+    const out = new Set();
+    for (const e of Array.isArray(events) ? events : []) {
+      const w = String(e[1] || "").toLowerCase(), late = /post|after/.test(w), at = late ? dates.find((d) => d > e[0]) : /pre|before/.test(w) ? dates.find((d) => d >= e[0]) : null;
+      if (at) out.add(at);
+    }
+    return out;
+  }
+
+  const BOUGHT = new Set(["side:ca", "side:pb"]);
+  function river(net, o) {
+    const cols = net.columns, most = Math.max(...cols.map((c) => c.nodes.length)), k = (o.H - o.top - o.gap * (most - 1)) / net.total, pos = new Map(), bands = [];
+    cols.forEach((c, j) => {
+      const tall = net.total * k + o.gap * (c.nodes.length - 1);
+      let y = o.top + (o.H - o.top - tall) / 2;
+      for (const n of c.nodes) { const up = net.parts.filter((p) => p.nodes[c.index] === n.id && BOUGHT.has(p.nodes[0])).reduce((a, p) => a + p.v, 0); pos.set(n.id, { x: o.xs[j], y, h: n.v * k, up: up * k, col: j }); y += n.v * k + o.gap; }
+    });
+    for (let j = 0; j + 1 < cols.length; j++) {
+      const A = cols[j], B = cols[j + 1], flow = new Map();
+      for (const p of net.parts) { const key = p.nodes[A.index] + "|" + p.nodes[B.index] + "|" + (BOUGHT.has(p.nodes[0]) ? 1 : -1); (flow.get(key) || flow.set(key, { v: 0, parts: [] }).get(key)).parts.push(p); flow.get(key).v += p.v; }
+      const ya = new Map(), yb = new Map();
+      for (const a of A.nodes) { let y = pos.get(a.id).y; for (const t of [1, -1]) for (const b of B.nodes) { const f = flow.get(a.id + "|" + b.id + "|" + t); if (f) { ya.set(f, y); y += f.v * k; } } }
+      for (const b of B.nodes) { let y = pos.get(b.id).y; for (const t of [1, -1]) for (const a of A.nodes) { const f = flow.get(a.id + "|" + b.id + "|" + t); if (f) { yb.set(f, y); y += f.v * k; } } }
+      for (const [key, f] of flow) { const [a, b, t] = key.split("|"); bands.push({ a, b, up: t === "1", v: f.v, parts: f.parts, ya: ya.get(f), yb: yb.get(f), h: f.v * k, xa: o.xs[j] + o.bar, xb: o.xs[j + 1] }); }
+    }
+    return { pos, bands, k };
+  }
+
+  function profileOf(card) {
+    const lv = card && card.panels ? ok(card.panels.levels) : null, z = lv && lv.zeroGamma, p = z && z.profile;
+    if (!p || !Array.isArray(p.x) || !Array.isArray(p.g)) return null;
+    const pts = p.x.map((v, i) => [num(v), num(p.g[i])]).filter((q) => q[0] > 0 && q[1] !== null).sort((a, b) => a[0] - b[0]);
+    return pts.length < 5 ? null : { pts, spot: num(lv.spot) > 0 ? lv.spot : null, flip: num(z.px) > 0 ? z.px : null };
+  }
+
+  function signs(pts) {
+    const out = [];
+    let from = pts[0][0], sg = Math.sign(pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      const [xa, a] = pts[i - 1], [xb, b] = pts[i];
+      if (Math.sign(b) === sg) continue;
+      const at = b === a ? (xa + xb) / 2 : xa - a * (xb - xa) / (b - a);
+      out.push({ lo: from, hi: at, sign: sg });
+      from = at;
+      sg = Math.sign(b);
+    }
+    out.push({ lo: from, hi: pts[pts.length - 1][0], sign: sg });
+    return out.filter((r) => r.sign !== 0 && r.hi > r.lo);
+  }
+
+  const model = Object.freeze({ profileOf, signs, movesOf, beyond, pile, reacted, river, calm, payAt, gridOf, atOf, expiryLine, runs, world, odds, leanOf, spans });
   if (typeof document === "undefined") { globalThis.__SheetsTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -132,7 +201,7 @@
     m.replaceChildren(h("header", { class: "ls-h" }, h("h2", { class: "ui-mod-t ls-t", id: m.id + "-t" }, o.title), say, h("span", { class: "ls-tools", "data-wide": o.tools ? "1" : null }, o.tools || null, was)), body);
     const seg = o.tools && o.tools.classList && o.tools.classList.contains("ui-seg") ? o.tools : null, on = seg && seg.querySelector('[aria-selected="true"]');
     if (on) requestAnimationFrame(() => { seg.scrollLeft = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2; });
-    return { body, say: (t) => { put(say, t || o.say || ""); say.toggleAttribute("data-on", !!t); } };
+    return { body, info: (b) => m.querySelector(".ls-tools").append(b), say: (t) => { put(say, t || o.say || ""); say.toggleAttribute("data-on", !!t); } };
   }
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const dayName = (iso) => { const t = Date.parse(iso + "T00:00:00Z"); return Number.isFinite(t) ? DAYS[new Date(t).getUTCDay()] : "The session"; };
@@ -429,7 +498,6 @@
       s("rect", { x: 0, y: f1(zero), width: x1, height: f1(y1 - zero), fill: fade(svg, "down", 0, 0.07, nextId("h")) }, svg);
       s("path", { class: "lx-hair", d: rs.map((r) => `M${Math.round(X(r.price)) + 0.5} ${y0 - 8}V${y1}`).join("") }, svg);
       s("path", { class: "lx-rule-l", d: `M0 ${zero}H${x1}` }, svg);
-      txt(svg, 4, 14, "Dealers buy"); txt(svg, 4, y1 - 5, "Dealers sell");
       const ends = [];
       const bandOf = (c, j) => rs.map((r) => [r, G.cells[r.i] && G.cells[r.i][j] ? num(G.cells[r.i][j].flow) : null]).filter((p) => p[1] !== null).map(([r, v]) => [X(r.price), Y(v)]);
       const by = G.cols.map((c, j) => ({ c, pts: bandOf(c, j) })).filter((b) => b.pts.length > 1).sort((a, b) => a.c.kV - b.c.kV);
@@ -442,6 +510,8 @@
         if (mid) for (const p of pts) point(svg, p[0], p[1], { r: 2, k: 0.4 });
         ends.push({ y: pts[pts.length - 1][1], t: "vol " + F.pct(c.vol, 1), c: mid ? "lx-tx-1" : "lx-tx-2" });
       });
+      const high = by.length ? by.map((b) => b.pts).reduce((a, b) => (b[0][1] < a[0][1] ? b : a)) : null, falls = high ? high[0][1] < high[high.length - 1][1] : true;
+      txt(svg, falls ? x1 - 8 : 8, 14, "Dealers buy", "lx-tx-3", falls ? "end" : "start"); txt(svg, falls ? 8 : x1 - 8, y1 - 6, "Dealers sell", "lx-tx-3", falls ? "start" : "end");
       ends.sort((a, b) => a.y - b.y);
       for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 14);
       for (const e of ends) txt(svg, x1 + 8, e.y + 4, e.t, e.c);
@@ -469,7 +539,7 @@
 
   const right = (cp) => h("span", { class: "ls-cp", "data-cp": cp, "aria-label": cp === "C" ? "Call" : "Put" }, cp);
   const contract = (k, cp, day) => h("th", { scope: "row" }, h("b", null, strike(k)), right(cp), h("i", null, F.day(day)));
-  const bar = (v, top, tone) => h("span", { class: "ls-bar", style: { "--w": top ? Math.min(1, Math.abs(v) / top).toFixed(3) : "0" }, "data-tone": tone || null, "aria-hidden": "true" });
+  const bar = (v, top, tone) =>  h("span", { class: "ls-bar", style: { "--w": top ? Math.min(1, Math.abs(v) / top).toFixed(3) : "0" }, "data-tone": tone || null, "aria-hidden": "true" });
 
   const sc = (table) => { const el = h("div", { class: "ls-sc" }, table); requestAnimationFrame(() => whole(el)); return el; };
 
@@ -507,7 +577,20 @@
     if (dl || (dp && dp.rows && dp.rows.length)) {
       const rows = dp ? dp.rows.filter((r) => num(r.prem) !== null && r.canceled !== true) : [], prof = dl ? (dl.profile || []).filter((q) => num(q.px) !== null).sort((a, b) => b.px - a.px) : [], pic = h("div", { class: "lx-plot ls-shelf" });
       const list = rows.length ? sc(h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, ["Print", "Price", "Size"].map((t) => h("th", { scope: "col" }, t)))), h("tbody", null, rows.slice(0, 12).map((r) => h("tr", null, h("th", { scope: "row" }, h("b", null, F.money(r.prem)), h("i", null, F.time(r.at, false))), h("td", null, F.px(r.px)), h("td", null, F.num(r.size))))))) : null;
-      panes.push(pane("Off exchange", dl && num(dl.darkShare) !== null ? F.pct(dl.darkShare, 0) + " of the volume near spot" : rows.length + " largest prints", h("div", { class: prof.length > 3 ? "ls-two" : "ls-one" }, prof.length > 3 ? pic : null, list)));
+      panes.push(pane("Off exchange", dl && num(dl.darkShare) !== null ? F.pct(dl.darkShare, 0) + " of the volume near spot" : rows.length + " largest prints", h("div", { class: prof.length > 3 || rows.length > 2 ? "ls-two" : "ls-one" }, prof.length > 3 || rows.length > 2 ? pic : null, list)));
+      if (prof.length <= 3 && rows.length > 2) stage(pic, (el, W, H) => {
+        const at = rows.map((r) => ({ r, t: Date.parse(r.at) })).filter((q) => Number.isFinite(q.t) && num(q.r.px) > 0), ps = at.map((q) => q.r.px), ts = at.map((q) => q.t), x1 = W - 52, y1 = H - 18, big = Math.max(...at.map((q) => q.r.prem));
+        let lo = Math.min(...ps), hi = Math.max(...ps), a = Math.min(...ts), b = Math.max(...ts);
+        const pad = Math.max((hi - lo) * 0.18, hi * 0.0004), gap = Math.max((b - a) * 0.06, 6e4);
+        lo -= pad; hi += pad; a -= gap; b += gap;
+        const X = (t) => 6 + (t - a) / (b - a) * (x1 - 12), Y = (v) => 6 + (hi - v) / (hi - lo) * (y1 - 10), R = (v) => 2.5 + 13 * Math.sqrt(v / big), svg = svgIn(el, W, H, "The largest off-exchange prints by time and price"), order = at.slice().sort((p, q) => p.t - q.t);
+        const marks = ticks(lo, hi, 4).filter((v) => v > lo && v < hi);
+        s("path", { class: "lx-hair", d: marks.map((v) => `M0 ${Math.round(Y(v)) + 0.5}H${x1}`).join("") }, svg);
+        for (const v of marks) txt(svg, W, Y(v) + 4, F.px(v), "lx-tx-3", "end");
+        for (const k of [0, 0.5, 1]) { const t = a + gap + (b - a - 2 * gap) * k; txt(svg, X(t), H - 4, F.time(new Date(t).toISOString(), false), "lx-tx-3", k === 0 ? "start" : k === 1 ? "end" : "middle"); }
+        for (const q of at) s("circle", { cx: f1(X(q.t)), cy: f1(Y(q.r.px)), r: f1(R(q.r.prem)), fill: hue("white"), "fill-opacity": 0.16, stroke: hue("white"), "stroke-opacity": 0.8, "stroke-width": 1 }, svg);
+        scrub(svg, { n: order.length, x: (i) => X(order[i].t), say: (t) => say(t), draw: (g, i) => { const q = order[i]; s("circle", { cx: f1(X(q.t)), cy: f1(Y(q.r.px)), r: f1(R(q.r.prem) + 3), fill: "none", stroke: hue("--label-1"), "stroke-width": 1.4 }, g); }, read: (i) => { const q = order[i].r; return F.money(q.prem) + " at " + F.px(q.px) + ", " + F.time(q.at, false) + " TRT, " + F.num(q.size) + " shares."; } });
+      });
       if (prof.length > 3) stage(pic, (el, W, H) => {
         const top = Math.max(...prof.map((q) => (num(q.dark) || 0) + (num(q.lit) || 0))) || 1, hi = prof[0].px, lo = prof[prof.length - 1].px, y1 = H - 8, X = (v) => 52 + v / top * (W - 56), Y = (v) => 8 + (hi - v) / ((hi - lo) || 1) * (y1 - 8), shelf = new Set((dl.shelves || []).map((q) => q.px)), th = clamp((y1 - 8) / prof.length * 0.7, 2, 8);
         const svg = svgIn(el, W, H, "Off-exchange and exchange volume by price"), used = [];
@@ -521,12 +604,190 @@
     return true;
   }
 
-  const PAINT = { "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
+  function movelab(m, x) {
+    const ML = window.FlowsUI.moveLab;
+    if (!ML || !ML.read) return false;
+    const T = x.card.ticker, input = ML.inputOf({ card: x.card, cardX: x.cardX, spot: x.spot, closes: x.closes }), days = movesOf(input.closes, input.breaks, 1), S = num(x.spot);
+    if (days.length < 60 || !(S > 0)) return false;
+    const pm = ok(x.card.panels.pricedMove), span = pm && num(pm.sessions) > 1 && num(pm.impliedMove) !== null ? pm.sessions : null, far = span ? movesOf(input.closes, input.breaks, span).map((q) => Math.abs(q.r)) : [];
+    const E = x.cardX.earnings, hot = reacted(E && E.events, days.map((q) => q.d)), last = days[days.length - 1];
+    const pic = h("div", { class: "lx-plot ls-days" }), figs = h("div", { class: "ls-figs" }), tab = h("section", { class: "ls-p" }), year = h("section", { class: "ls-p" }), kin = h("section", { class: "ls-p" });
+    const f = frame(m, { title: "Move lab", say: "Each dot is a day of the past year, from the last price.", tools: null, body: [pic, h("div", { class: "ls-c" }, figs, tab, year, kin)] });
+    let row = null, lost = false, rel = null;
+    const signed = (v) => F.pct(v, Math.abs(v) < 0.1 ? 1 : 0, true);
+    const price = (v) => F.px(v, S < 20 ? 2 : S < 1000 ? 1 : 0);
+
+    function draw() {
+      const M = row ? ML.model(input, row) : { ladder: [], sig: null, why: lost ? "The nightly universe could not be read." : "Reading the typical day\u2026", report: ML.model(input, { why: "" }).report, implied: ML.model(input, { why: "" }).implied }, sig = M.sig, rp = M.report || {};
+      figs.replaceChildren(
+        h("div", null, h("span", null, "Typical day"), h("b", null, sig === null ? DASH : "\u00b1" + F.pct(sig, 2)), h("i", null, sig === null ? "" : "\u00b1$" + F.px(S * sig, 2))),
+        h("div", null, h("span", null, span ? "Options, " + span + " sessions" : "Options"), h("b", { "data-tone": "ice" }, span ? "\u00b1" + F.pct(pm.impliedMove, 1) : DASH), h("i", null, span && num(pm.impliedLow) !== null ? price(pm.impliedLow) + " to " + price(pm.impliedHigh) : "not priced")),
+        h("div", null, h("span", null, rp.state === "reacted" ? "Reported" : "Next report"), h("b", { "data-tone": rp.date || rp.state === "reacted" ? "amber" : null }, rp.state === "reacted" ? (rp.age === 0 ? "today" : "1 day ago") : rp.date ? F.day(rp.date) : DASH), h("i", null, rp.state === "reacted" ? "" : rp.date ? [num(rp.sessions) === null ? null : rp.sessions + " sessions", rp.confirmed === null || rp.confirmed === undefined ? null : rp.confirmed ? "confirmed" : "estimated"].filter(Boolean).join(", ") : "none on record")));
+      const cells = M.ladder.map((q) => { const c = q.count, how = c.how || "", one = /1 in (\d+) sessions/.exec(how), iv = /interval 1 in (\d+) to 1 in (\d+)/.exec(how), law = 252 * beyond(q.k); return h("tr", null, h("th", { scope: "row" }, h("b", null, q.k + "\u00d7"), h("i", null, "\u00b1" + F.pct(q.move, 1))), h("td", { "data-tone": "up" }, price(q.up)), h("td", { "data-tone": "down" }, price(q.down)), h("td", null, c.hits === undefined ? DASH : String(c.hits)), h("td", { class: "ls-dim" }, law >= 1 ? F.int(law) : law >= 0.1 ? F.px(law, 1) : "<0.1"), h("td", null, c.hits === undefined ? DASH : /rarer/.test(how) ? "under 1 in 250" : one ? "1 in " + one[1] : DASH, iv ? h("i", null, iv[1] + "\u2013" + iv[2]) : null)); });
+      tab.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "How far, how often"), h("span", null, "days of the last 252")),
+        cells.length ? h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, [["Size"], ["Rise to"], ["Fall to"], ["Days"], ["Normal", "Days a normal law with the same typical day would give"], ["One in", "With its 95% interval"]].map(([t, d]) => h("th", { scope: "col", title: d || null }, t)))), h("tbody", null, cells)) : h("p", { class: "ls-none" }, M.why, lost ? h("button", { type: "button", class: "ui-btn", onclick: () => load() }, "Retry") : null));
+      if (span && far.length > 60) {
+        const at = far.filter((v) => v <= pm.impliedMove).length / far.length, plot = h("span", { class: "lx-plot ls-share", "aria-hidden": "true" });
+        L.rule(plot, { lo: 0, hi: Math.max(...far, pm.impliedMove) * 1.02, v: pm.impliedMove, rug: far, tone: "ice", k: 0.9, fill: true });
+        year.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "Is it priced"), h("span", null, "the year\u2019s " + span + "-session moves")), plot, h("p", { class: "ls-key" }, "The priced move is larger than ", h("b", null, F.pct(at, 0)), " of them."));
+      } else year.replaceChildren();
+      drawKin();
+      stage(pic, (el, W, H) => {
+        const top = sig ? Math.max(4.35 * sig, ...days.map((q) => Math.abs(q.r) * 1.04)) : Math.max(...days.map((q) => Math.abs(q.r))) * 1.05, lim = sig ? Math.min(top, 5.4 * sig) : top, near = days.slice().sort((a, b) => Math.abs(a.r) - Math.abs(b.r)), y0 = sig ? 34 : 8, base = H - 44, mid = W / 2, X = (r) => mid + clamp(r, -lim, lim) / lim * (mid - 12);
+        let step = clamp(W / 38, 11, 26), laid;
+        do { step -= 0.5; laid = pile(near.map((q) => X(q.r) - mid), step); } while (step > 4 && Math.max(...laid.map((p) => p.lvl)) + 1.5 > (base - y0) / step);
+        const R = step / 2 - Math.max(0.5, step * 0.08), svg = svgIn(el, W, H, "Daily moves of the past year at the price each would give"), at = near.map((q, i) => ({ q, x: mid + laid[i].col * step, y: base - (laid[i].lvl + 0.5) * step - 2 }));
+        if (sig) {
+          for (const k of [1, 2, 3, 4]) for (const t of [1, -1]) { const px = X(t * k * sig); if (k * sig > lim) continue; s("path", { class: "lx-hair", d: `M${Math.round(px) + 0.5} ${y0 - 6}V${base}` }, svg); txt(svg, px, 13, (t > 0 ? "+" : MINUS) + k + "\u00d7", "lx-tx-2", "middle"); if (W > 560 || k % 2 === 0) { txt(svg, px, base + 17, price(S * Math.exp(t * k * sig)), "lx-tx-2", "middle"); txt(svg, px, base + 31, signed(Math.expm1(t * k * sig)), "lx-tx-3", "middle"); } }
+          const bin = step / (mid - 12) * lim, curve = Array.from({ length: 97 }, (_, i) => { const z = -4 + i / 12, days252 = days.length * Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * bin / sig; return [X(z * sig), base - 2 - days252 * step]; });
+          s("path", { d: smooth(curve), class: "ls-law" }, svg);
+          const lip = curve[55]; if (W > 560) txt(svg, lip[0] + 12, lip[1] - 7, "a normal law", "lx-tx-3");
+        }
+        s("path", { class: "ls-spot", d: `M${f1(mid)} ${y0 - 6}V${base}` }, svg);
+        txt(svg, mid, base + 17, F.px(S), "lx-tx-1", "middle");
+        s("path", { class: "lx-rule-l", d: `M0 ${base + 0.5}H${W}` }, svg);
+        for (const p of at) { const z = sig ? Math.abs(p.q.r) / sig : 1, tone = toneOf(p.q.r); s("circle", { cx: f1(p.x), cy: f1(p.y), r: f1(R), class: "ls-day", "data-tone": z >= 1 ? tone : null, "data-far": z >= 2 ? "1" : null, "data-hot": hot.has(p.q.d) ? "1" : null }, svg); }
+        const im = input.implied && num(input.implied.low) !== null && num(input.implied.high) !== null ? [Math.log(input.implied.low / S), Math.log(input.implied.high / S)] : null;
+        if (im) { const a = f1(X(im[0])), b = f1(X(im[1])), y = base - 2; s("path", { class: "ls-jaw", d: `M${a} ${y}v-15m0 0h5M${a} ${y}h5M${b} ${y}v-15m0 0h-5M${b} ${y}h-5` }, svg); }
+        const now = at.find((p) => p.q === last); point(svg, now.x, now.y, { r: R, k: 1 });
+        const used = im ? im.map((v) => [X(v) - 6, base - 18, X(v) + 6, base]) : [], tag = (p, cls) => { const t = F.day(p.q.d) + " " + F.pct(p.q.r, 1, true), w = t.length * 6, side = p.x > mid ? -1 : 1; for (const [dx, dy] of [[0, -R - 7], [side * (w / 2 + R + 4), 4], [0, -R - 21]]) { const cx = clamp(p.x + dx, w / 2 + 2, W - w / 2 - 2), y = p.y + dy, b = [cx - w / 2, y - 11, cx + w / 2, y + 3]; if (b[1] < y0 || used.some((u) => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]) || at.some((q) => q !== p && q.x + R > b[0] && q.x - R < b[2] && q.y + R > b[1] && q.y - R < b[3])) continue; used.push(b); txt(svg, cx, y, t, cls, "middle"); return; } };
+        const order = at.slice().sort((a, b) => a.q.r - b.q.r);
+        tag(now, "lx-tx-1");
+        for (const p of [order[0], order[order.length - 1], order[1], order[order.length - 2]]) if (p !== now) tag(p, "lx-tx-2");
+        scrub(svg, { n: order.length, x: (i) => order[i].x, start: order.indexOf(now), say: f.say, draw: (g, i) => { s("circle", { cx: f1(order[i].x), cy: f1(order[i].y), r: f1(R + 2.5), fill: "none", stroke: hue("--label-1"), "stroke-width": 1.4 }, g); },
+          read: (i) => { const q = order[i].q; return F.day(q.d) + ": " + F.pct(Math.expm1(q.r), 2, true) + (sig ? ", " + F.px(Math.abs(q.r) / sig, 1) + " typical days" : "") + (hot.has(q.d) ? ", after a report" : "") + ". From here " + F.px(S * Math.exp(q.r)) + "."; } });
+      });
+    }
+
+    function drawKin() {
+      const v = rel && rel.status === "ok" ? rel : null, basis = (rel && rel.basis) || {}, why = { pending: "The nightly writes this after the close.", absent: "Too little history: 120 of 126 sessions are needed.", market: "This is the market fund itself.", thin: "Too little history tonight.", failed: "The nightly relations could not be read." };
+      kin.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "Moves with"), h("span", null, v ? "beyond the market, " + basis.window + " sessions" : "")),
+        !rel ? h("p", { class: "ls-none" }, "Reading\u2026") : !v ? h("p", { class: "ls-none" }, why[rel.status] || why.failed, rel.status === "failed" ? h("button", { type: "button", class: "ui-btn", onclick: () => { rel = null; drawKin(); readKin(); } }, "Retry") : null)
+          : v.partners.length ? h("ul", { class: "ls-kin" }, v.partners.map((q) => h("li", null, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(q.t) }, q.t), h("i", { "aria-hidden": "true", style: { "--w": Math.max(0, Math.min(1, q.r)).toFixed(3) } }), h("b", null, F.px(q.r, 2))))) : h("p", { class: "ls-none" }, "No name moves with it beyond the market."),
+        v ? h("p", { class: "ls-key" }, "Beta ", h("b", null, F.px(v.beta, 2)), " to " + basis.market + ", which explains ", h("b", null, F.pct(v.r2, 0)), " of its days.") : null);
+    }
+    const readKin = () => ML.read.related(T).then((v) => { rel = v && typeof v.status === "string" ? v : { status: "failed" }; }, () => { rel = { status: "failed" }; }).then(() => { if (m.contains(kin)) drawKin(); });
+    const load = () => { lost = false; draw(); ML.read.universe().then((u) => { row = ML.rowOf(u, T); }, () => { lost = true; }).then(() => { if (m.contains(pic)) draw(); }); };
+    readKin();
+    load();
+    return true;
+  }
+
+  function network(m, x) {
+    const N = window.FlowsUI.flowNet, X = x.cardX, vc = x.card.panels.volContext;
+    if (!N || !X.alerts) return false;
+    const net = N.model(X.alerts, { session: x.card.sessionDate, spot: x.spot, term: vc && vc.term && Array.isArray(vc.term.rows) ? vc.term.rows : null, iv30: num(vc && vc.iv30) });
+    if (net.state !== "ok" && net.state !== "thin") { frame(m, { title: "Flow network", say: net.reason, tools: null, body: [] }); return true; }
+    const name = new Map(net.columns.flatMap((c) => c.nodes.map((n) => [n.id, n]))), money = (v) => F.money(v), share = (n) => (n.pct === 0 ? "<1%" : n.pct + "%");
+    const pic = h("div", { class: "lx-plot ls-net" }), dots = X.alerts.dots.filter((d) => num(d.p) > 0).sort((a, b) => b.p - a.p), o = F.open(x.card.sessionDate);
+    const info = UI.infoButton("the flow network", () => ({ title: "Flow network", lead: "Where the flagged premium went: side, expiry, strike and flags of the same windows.", notes: ["Green is premium that gains if the stock rises: calls on the ask side and puts on the bid side. Red is the reverse. This is a convention.", "Premium with no stated side is left out" + (net.excluded.noSidePrem > 0 ? ": " + money(net.excluded.noSidePrem) + " here." : "."), "Near the money is within a quarter of a standard deviation to the window\u2019s own expiry."] }));
+    const at = h("span", { class: "ls-at" }, net.windows + " largest of " + F.int(net.n === null ? net.windows : net.n) + " windows" + (net.cover === null ? "" : DOT + F.pct(net.cover, 0) + " of the flagged premium"));
+    const cols = net.columns.map((c) => c.title), top = net.paths[0].v;
+    const paths = pane("Largest paths", "of " + net.paths.length, sc(h("table", { class: "ls-tb ls-path" }, h("thead", null, h("tr", null, cols.concat("Premium").map((t) => h("th", { scope: "col" }, t === "Strike against spot" ? "Strike" : t)))), h("tbody", null, net.paths.map((p) => { const up = BOUGHT.has(p.ids[0]) ? "up" : "down"; return h("tr", null, p.ids.map((id, i) => h(i ? "td" : "th", { scope: i ? null : "row" }, i ? name.get(id).label : h("b", { "data-tone": up }, name.get(id).label))), h("td", null, bar(p.v, top, up), money(p.v))); })))));
+    const lab = document.getElementById("fxFlowlab"), osi = (d) => x.card.ticker + d.e.slice(2, 4) + d.e.slice(5, 7) + d.e.slice(8, 10) + d.cp + String(Math.round(d.k * 1000)).padStart(8, "0");
+    const open = (d) => { const c = osi(d), go = () => window.FlowsUI.drill && window.FlowsUI.drill.open({ c }); if (window.FlowsUI.drill) go(); else UI.defer("drill").then(go); };
+    const wins = pane("Largest windows", lab ? "open one for its prints" : "", sc(h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, ["Contract", "Time", "Ask side", "Flags", "Premium"].map((t) => h("th", { scope: "col" }, t)))), h("tbody", null, dots.map((d) => { const t = leanOf(d), tone = t > 0 ? "up" : t < 0 ? "down" : null, head = contract(d.k, d.cp, d.e); if (lab && /^\d{4}-\d{2}-\d{2}$/.test(String(d.e))) { const b = h("button", { type: "button", class: "ls-open" }, ...head.childNodes); b.addEventListener("click", () => open(d)); head.replaceChildren(b); } return h("tr", null, head, h("td", null, o === null || num(d.m) === null ? DASH : F.tick(o + d.m)), h("td", { "data-tone": tone }, num(d.a) === null ? DASH : F.pct(d.a, 0)), h("td", { class: "ls-dim" }, [d.sw ? "sweep" : null, d.op ? "opening" : null].filter(Boolean).join(", ") || DASH), h("td", null, bar(d.p, dots[0].p, tone), money(d.p))); })))));
+    const f = frame(m, { title: "Flow network", say: "Where the flagged premium went.", tools: at, body: [net.state === "ok" ? pic : null, h("div", { class: "ls-two ls-nets" }, paths, wins)] });
+    f.info(info);
+    if (net.state === "thin") return true;
+    let sel = net.columns[0].nodes.slice().sort((a, b) => b.v - a.v)[0].id;
+    const saidOf = (id) => { const r = N.readout(net, id), best = r.others.map((q) => q.rows[0] && [q.rows[0].label, q.rows[0].v / r.v]).filter(Boolean); return r.label.replace(" \u00b7 ", ", ") + ": " + money(r.v) + ", " + share(name.get(id)) + " of the premium. Most: " + best.map(([t, v]) => t.toLowerCase().replace(" \u00b7 ", ", ") + " " + F.pct(v, 0)).join("; ") + "."; };
+    stage(pic, (el, W, H) => {
+      const btns = new Map(), narrow = W < 640;
+      el.toggleAttribute("data-list", narrow);
+      if (narrow) {
+        el.replaceChildren(...net.columns.map((c) => h("section", { class: "ls-nl" }, h("h4", null, c.title), c.nodes.map((n) => { const up = net.parts.filter((p) => p.nodes[c.index] === n.id && BOUGHT.has(p.nodes[0])).reduce((a, p) => a + p.v, 0), big = Math.max(...c.nodes.map((q) => q.v)); return h("div", null, h("span", null, n.label), h("i", { "aria-hidden": "true", style: { "--w": (n.v / big).toFixed(3), "--u": (up / n.v).toFixed(3) } }), h("b", null, money(n.v)), h("em", null, share(n))); }))));
+        return;
+      }
+      const label = 148, xs = net.columns.map((c, j) => Math.round(j * (W - label - 12) / Math.max(1, net.columns.length - 1))), g = river(net, { H: H - 6, top: 30, gap: 16, xs, bar: 7 });
+      const svg = svgIn(el, W, H, "Flagged premium by side, expiry, strike and flags"), base = s("g", null, svg), lit = s("g", null, svg);
+      net.columns.forEach((c, j) => txt(svg, xs[j], 12, c.title, "lx-tx-3"));
+      const ribbon = (b, dy, hh) => { const c = (b.xb - b.xa) * 0.45, y1 = b.ya + dy, y2 = b.yb + dy; return `M${f1(b.xa)} ${f1(y1)}C${f1(b.xa + c)} ${f1(y1)} ${f1(b.xb - c)} ${f1(y2)} ${f1(b.xb)} ${f1(y2)}v${f1(hh)}C${f1(b.xb - c)} ${f1(y2 + hh)} ${f1(b.xa + c)} ${f1(y1 + hh)} ${f1(b.xa)} ${f1(y1 + hh)}Z`; };
+      for (const b of g.bands) s("path", { d: ribbon(b, 0, Math.max(0.6, b.h)), class: "ls-band", "data-tone": b.up ? "up" : "down" }, base);
+      const ys = net.columns.map((c) => { const at = c.nodes.map((n) => { const p = g.pos.get(n.id); return p.y + p.h / 2; }); for (let i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + 32); const over = at.length ? at[at.length - 1] - (H - 16) : 0; if (over > 0) for (let i = at.length - 1; i >= 0; i--) at[i] = Math.min(at[i] - (i === at.length - 1 ? over : 0), i === at.length - 1 ? Infinity : at[i + 1] - 32); return at; });
+      net.columns.forEach((c, j) => c.nodes.forEach((n, i) => {
+        const p = g.pos.get(n.id);
+        for (const [t, a, b] of [["up", p.y, p.y + p.up], ["down", p.y + p.up, p.y + p.h]]) if (b - a > 0.4) s("rect", { x: p.x, y: f1(a), width: 7, height: f1(b - a), class: "ls-node", "data-tone": t }, svg);
+        const b = h("button", { type: "button", class: "ls-nb", "aria-pressed": "false", "aria-label": c.title + ", " + n.label + ": " + money(n.v) + ", " + share(n), style: { left: p.x + 13 + "px", top: ys[j][i] - 16 + "px" } }, h("b", null, n.label), h("span", null, money(n.v), h("em", null, share(n))));
+        b.addEventListener("click", () => pick(n.id)); b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") light(n.id); }); b.addEventListener("pointerleave", () => light(sel)); b.addEventListener("focus", () => pick(n.id));
+        b.addEventListener("keydown", (e) => { const to = e.key === "ArrowDown" ? c.nodes[i + 1] : e.key === "ArrowUp" ? c.nodes[i - 1] : e.key === "ArrowRight" ? (net.columns[j + 1] || { nodes: [] }).nodes[0] : e.key === "ArrowLeft" ? (net.columns[j - 1] || { nodes: [] }).nodes[0] : null; if (to) { e.preventDefault(); btns.get(to.id).focus(); } });
+        btns.set(n.id, b); el.append(b);
+      }));
+      function light(id) {
+        lit.replaceChildren();
+        for (const b of g.bands) { const v = b.parts.filter((p) => p.nodes.includes(id)).reduce((a, p) => a + p.v, 0); if (v > 0) s("path", { d: ribbon(b, 0, Math.max(0.8, v * g.k)), class: "ls-band is-on", "data-tone": b.up ? "up" : "down" }, lit); }
+        for (const [k, b] of btns) { b.setAttribute("aria-pressed", String(k === id)); }
+        f.say(saidOf(id));
+      }
+      function pick(id) { sel = id; light(id); }
+      light(sel);
+    });
+    return true;
+  }
+
+  function gamma(card, ticker) {
+    const pr = profileOf(card), pic = h("div", { class: "lx-plot ls-gvp" }), side = h("aside", { class: "ls-c ls-gvs" }), say = h("p", { class: "ls-say" }), el = h("div", { class: "ls-gv" }, say, pic, side);
+    if (!pr || pr.spot === null) return { el, has: false, repaint() {} };
+    const S = pr.spot, at = (v) => atOf(pr.pts, v), here = at(S), lo = pr.pts[0][0], hi = pr.pts[pr.pts.length - 1][0], zones = signs(pr.pts);
+    const c = card.panels.context || {}, keys = Array.isArray(c.candleKeys) ? c.candleKeys : ["date", "open", "high", "low", "close", "volume"], di = keys.indexOf("date"), ci = keys.indexOf("close"), vi = keys.indexOf("volume");
+    const bars = (Array.isArray(c.candles) ? c.candles : []).filter((r) => Array.isArray(r) && num(r[ci]) > 0).map((r) => ({ d: r[di], c: r[ci], v: num(r[vi]) })), day = bars.slice(-20).filter((r) => r.v > 0), adv = day.length > 4 ? day.reduce((a, r) => a + r.c * r.v, 0) / day.length : null;
+    let n = 15;
+    while (n < Math.min(120, bars.length) && bars[bars.length - n - 1].c >= lo && bars[bars.length - n - 1].c <= hi) n++;
+    const shown = bars.slice(-n), book = card.panels.levels && card.panels.levels.book ? card.panels.levels.book : {}, kinds = new Map(((card.panels.levels || {}).levels || []).map((l) => [l.kind, l.px]));
+    const lines = [["Call wall", num(book.callWall) ?? num(kinds.get("call_wall")), "--lvl-call"], ["Put wall", num(book.putWall) ?? num(kinds.get("put_wall")), "--lvl-put"], ["Flip", pr.flip, "--lvl-flip"], ["Max pain", num(kinds.get("max_pain")), "--lvl-pain"]].filter((l) => l[1] !== null && l[1] > lo && l[1] < hi);
+    const rest = here === null ? "Dealer gamma by price." : here < 0 ? "Short gamma here: hedges push with the move." : "Long gamma here: hedges lean against the move.";
+    const tell = (t) => { put(say, t || rest); say.toggleAttribute("data-on", !!t); };
+    const gone = (v) => F.pct(v / S - 1, 1, true), rows = lines.map(([t, v]) => [t, v]).concat([0.9, 0.95, 1.05, 1.1].map((k) => [F.pct(k - 1, 0, true), S * k])).filter(([, v]) => v >= lo && v <= hi).concat([["Spot", S]]).sort((a, b) => b[1] - a[1]), top = Math.max(1, ...rows.map((r) => Math.abs(at(r[1]) || 0)));
+    side.replaceChildren(h("div", { class: "ls-figs" },
+      h("div", null, h("span", null, "At spot, per 1%"), h("b", { "data-tone": here < 0 ? "amber" : "ice" }, F.money(here, true)), h("i", null, here < 0 ? "short gamma" : "long gamma")),
+      h("div", null, h("span", null, "Of a day\u2019s volume"), h("b", null, adv ? F.pct(Math.abs(here) / adv, 2) : DASH), h("i", null, adv ? F.money(adv) + " a day" : "no volume held")),
+      h("div", null, h("span", null, "Flip"), h("b", null, pr.flip === null ? DASH : F.px(pr.flip)), h("i", null, pr.flip === null ? "no sign change held" : gone(pr.flip) + " from spot"))),
+    h("section", { class: "ls-p" }, h("header", { class: "ls-ph" }, h("h3", null, "At each level"), h("span", null, "dealer gamma per 1%")),
+      h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, ["Level", "Price", "From spot", "Gamma"].map((t) => h("th", { scope: "col" }, t)))), h("tbody", null, rows.map(([t, v]) => { const g = at(v); return h("tr", { "data-on": t === "Spot" ? "1" : null }, h("th", { scope: "row" }, t), h("td", null, F.px(v)), h("td", { class: "ls-dim" }, t === "Spot" ? "" : gone(v)), h("td", { class: g < 0 ? "ls-amb" : "ls-ice" }, bar(g, top, g < 0 ? "amber" : "ice"), F.money(g, true))); })))),
+    h("p", { class: "ls-key" }, "Dealers long calls and short puts, the feed\u2019s convention."));
+    tell(null);
+    stage(pic, (host, W, H) => {
+      const y0 = 22, y1 = H - 22, xr = W - 84, xs = Math.round(xr * 0.58), xg = xs + 20, big = Math.max(...pr.pts.map((q) => Math.abs(q[1]))) || 1, gLo = Math.min(0, ...pr.pts.map((q) => q[1])), gHi = Math.max(0, ...pr.pts.map((q) => q[1]));
+      const Y = (v) => y0 + (hi - v) / (hi - lo) * (y1 - y0), G = (g) => xg + (g - gLo) / ((gHi - gLo) || big) * (xr - xg - 8), X = (i) => 4 + i / Math.max(1, shown.length - 1) * (xs - 12), svg = svgIn(host, W, H, ticker + " dealer gamma by price beside the last " + shown.length + " closes");
+      for (const z of zones) s("rect", { x: 0, y: f1(Y(z.hi)), width: xr, height: f1(Y(z.lo) - Y(z.hi)), fill: hue(z.sign < 0 ? "amber" : "ice"), "fill-opacity": 0.045 }, svg);
+      const grid = ticks(lo, hi, (y1 - y0) / 52).filter((v) => v > lo && v < hi);
+      s("path", { class: "lx-hair", d: grid.map((v) => `M0 ${Math.round(Y(v)) + 0.5}H${xr}`).join("") }, svg);
+      const used = [Y(S)], put2 = (y, t, cls, tone) => { if (used.some((u) => Math.abs(u - y) < 13)) return false; used.push(y); const q = txt(svg, xr + 8, y + 4, t, cls); if (tone) q.setAttribute("style", "fill:var(" + tone + ")"); return true; };
+      for (const [t, v, token] of lines) s("path", { d: `M0 ${Math.round(Y(v)) + 0.5}H${xr}`, stroke: `var(${token})`, "stroke-width": 1, "stroke-opacity": 0.75, "stroke-dasharray": t === "Max pain" ? "4 3" : null }, svg);
+      for (const [t, v, token] of lines) put2(Y(v), t.replace(" wall", "").replace("Max pain", "Pain") + " " + strike(v), "lx-tx-2", token);
+      for (const v of grid) put2(Y(v), F.px(v, v < 20 ? 2 : 0), "lx-tx-3");
+      const P = shown.map((r, i) => [X(i), Y(clamp(r.c, lo, hi))]);
+      s("path", { d: pathOf(P) + `L${f1(P[P.length - 1][0])} ${y1}L${f1(P[0][0])} ${y1}Z`, fill: fade(svg, "white", 0.1, 0, nextId("c")) }, svg);
+      beam(svg, pathOf(P), { w: 1.5, k: 0.5 });
+      point(svg, ...P[P.length - 1], { r: 2.4, k: 1 });
+      txt(svg, 4, 13, shown.length + " closes"); txt(svg, 4, H - 5, F.day(shown[0].d)); txt(svg, xs - 8, H - 5, F.day(shown[shown.length - 1].d), "lx-tx-3", "end");
+      const z0 = Math.round(G(0)) + 0.5, line = pr.pts.map((q) => [G(q[1]), Y(q[0])]), d = pathOf(line);
+      s("path", { class: "lx-rule-l", d: `M${z0} ${y0}V${y1}` }, svg);
+      for (const [tone, a, b] of [["amber", 0, z0], ["ice", z0, W]]) { const cp = clip(svg, a, 0, b - a, H); s("path", { d: d + `L${z0} ${f1(line[line.length - 1][1])}L${z0} ${f1(line[0][1])}Z`, fill: hue(tone), "fill-opacity": 0.14, "clip-path": cp }, svg); beam(svg, d, { tone, w: 1.8, k: 0.7, clip: cp }); }
+      txt(svg, xg, 13, "Gamma per 1%");
+      for (const g of [gLo, 0, gHi]) if (g === 0 || Math.abs(G(g) - z0) > 54) txt(svg, clamp(G(g), xg, xr - 4), H - 5, g === 0 ? "0" : F.money(g, true), "lx-tx-3", g === 0 ? "middle" : g < 0 ? "start" : "end");
+      s("path", { class: "ls-spot", d: `M0 ${f1(Y(S))}H${xr}` }, svg);
+      point(svg, G(here), Y(S), { tone: here < 0 ? "amber" : "ice", r: 3.4, k: 1 });
+      txt(svg, xr + 8, Y(S) + 4, F.px(S), "lx-tx-1");
+      const N = 121, px = (i) => hi - (hi - lo) * i / (N - 1), g = s("g", { "aria-hidden": "true" }, svg);
+      let cur = null;
+      const go = (i) => { cur = i; g.replaceChildren(); if (i === null) { svg.removeAttribute("data-esc"); tell(null); return; } svg.dataset.esc = "first"; const v = px(i), q = at(v); s("path", { class: "ls-cross", d: `M0 ${f1(Y(v))}H${xr}` }, g); if (q !== null) point(g, G(q), Y(v), { tone: q < 0 ? "amber" : "ice", r: 3, k: 1 }); tell("At " + F.px(v) + ", " + gone(v) + ": " + (q < 0 ? "short" : "long") + ", " + F.money(q, true) + " per 1%."); };
+      const near = (e) => { const r = svg.getBoundingClientRect(), y = (e.clientY - r.top) * H / r.height; go(y < y0 || y > y1 ? null : Math.round((y - y0) / (y1 - y0) * (N - 1))); };
+      svg.addEventListener("pointermove", near); svg.addEventListener("pointerdown", near); svg.addEventListener("pointerleave", () => go(null)); svg.addEventListener("blur", () => go(null));
+      svg.tabIndex = 0;
+      svg.addEventListener("keydown", (e) => { const k = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : null; if (k === null && !(e.key === "Escape" && cur !== null)) return; e.preventDefault(); if (e.key === "Escape") { e.stopPropagation(); go(null); return; } go(clamp((cur === null ? Math.round((hi - S) / (hi - lo) * (N - 1)) : cur) + (cur === null ? 0 : k * (e.shiftKey ? 10 : 1)), 0, N - 1)); UI.announce(say.textContent); });
+    });
+    return { el, has: true, repaint() {} };
+  }
+
+  const skin = (m) => { m.classList.add("ls", "is-skin"); return true; };
+  const LAZY = { "m-movelab": "movelab", "m-network": "network" };
+  const PAINT = { "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
   function paint(id, m, x) {
     const fn = PAINT[id];
     if (!fn || !m || !x.card || !x.card.panels) return Promise.resolve(false);
-    return styled.then(() => { if (!m.isConnected && !m.parentNode) return false; try { return fn(m, x) !== false; } catch (e) { console.error("flows-lux-sheets: " + id + " failed", e); return false; } });
+    return Promise.all([styled, LAZY[id] ? UI.defer(LAZY[id]) : null]).then(() => { if (!m.isConnected && !m.parentNode) return false; try { return fn(m, x) !== false; } catch (e) { console.error("flows-lux-sheets: " + id + " failed", e); return false; } });
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxSheets: Object.freeze({ paint, has: (id) => Object.prototype.hasOwnProperty.call(PAINT, id), model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxSheets: Object.freeze({ gamma, paint, has: (id) => Object.prototype.hasOwnProperty.call(PAINT, id), model }) }));
 })();

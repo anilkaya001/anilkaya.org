@@ -1242,7 +1242,7 @@
     if (RESPONSE.api) { RESPONSE.api.repaint(); return; }
     if (RESPONSE.load) return;
     host.replaceChildren(UI.silent(ST("pending", "Loading the response workspace."), "Price response", 140));
-    RESPONSE.load = UI.defer("response", { when: "visible", el: host, label: "Price response" }).then(() => {
+    RESPONSE.load = Promise.all([UI.defer("response", { when: "visible", el: host, label: "Price response" }), UI.luxName ? UI.defer("sheets", { when: "now", el: host, label: "This view" }) : null]).then(() => {
       if (SURF.view !== "response") return;
       try {
         RESPONSE.api = window.FlowsUI.tickerResponse.mount(host, { ticker: STATE.card.ticker, card: STATE.card });
@@ -1386,10 +1386,10 @@
     return true;
   }
 
-  const DRESSED = ["m-ideas", "m-worlds", "m-hedge", "m-tape"];
+  const DRESSED = ["m-ideas", "m-worlds", "m-hedge", "m-tape", "m-movelab", "m-network", "m-volmap", "m-fin", "m-private"];
   function sheetOf(card) {
     const eng = engineOf(card), entries = shownIdeas(card, STATE.neuron).filter((e) => e.kind === "engine");
-    return { card, eng, cardX: STATE.cardX || {}, hist: STATE.hist || {}, tape: STATE.tape || null, ideas: entries, levels: levelsOf(card), expiry: GLANCE.expiry || null, quotes: eng ? quotesSaid(eng) : "", grade: vettedGrade, copy: T };
+    return { card, eng, cardX: STATE.cardX || {}, hist: STATE.hist || {}, tape: STATE.tape || null, spot: spotOf(card), closes: candlesOf(card).map((r) => [r.d, r.c]), ideas: entries, levels: levelsOf(card), expiry: GLANCE.expiry || null, quotes: eng ? quotesSaid(eng) : "", grade: vettedGrade, copy: T };
   }
   function dress(id) {
     const m = $(id), card = STATE.card;
@@ -1474,7 +1474,7 @@
     if (on) on.focus();
   }
 
-  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
+  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": UI.luxName ? "Not on this card: no flagged windows read." : "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
 
   function paintDock() {
     if (!dockEl) return;
@@ -1632,6 +1632,7 @@
     const had = !!(old && document.activeElement && old.contains(document.activeElement));
     if (old && (old.parentNode === gridEl || old.closest(".ft-sheet-b"))) old.replaceWith(sec); else gridEl.append(sec);
     if (had) { const b = sec.querySelector(".ui-seg-i[aria-selected=true]"); if (b) b.focus({ preventScroll: true }); }
+    if (old && old.classList.contains("ls")) dress(o.id);
     return sec;
   }
 
@@ -3136,6 +3137,7 @@
 
   function buildPrivate(card) {
     if (isIndex(card) || !UI.defer || !$("ftPrivate")) return;
+    if (UI.luxName && !(STATE.cardX && STATE.cardX.pm && STATE.cardX.pm.match)) return;
     const host = PRIVATE.host || (PRIVATE.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The private-markets lens loads when this module comes into view."), "Private markets", 140)));
     const raw = { pm: STATE.cardX && STATE.cardX.pm ? STATE.cardX.pm : null, sector: typeof card.sector === "string" && card.sector ? card.sector : null };
     mod({ id: "m-private", title: "Private markets", span: [12, 12], st: OK, body: [host], index: 5 });
@@ -3146,6 +3148,8 @@
 
   function buildNetwork(card) {
     if (!UI.defer || !$("ftNetwork")) return;
+    const X = STATE.cardX;
+    if (UI.luxName && X && !X.loading && X.status !== "pending" && !(X.alerts && X.alerts.status === "ok" && Array.isArray(X.alerts.dots) && X.alerts.dots.length)) return;
     const host = NETWORK.host || (NETWORK.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The flow network loads when this module comes into view."), "Flow network", 140)));
     const raw = { card, cardX: STATE.cardX, spot: spotOf(card) };
     mod({ id: "m-network", title: "Flow network", span: [12, 12], st: OK, body: [host], index: 4 });
@@ -3169,7 +3173,9 @@
     const engine = card.engine;
     if (!UI.defer || !$("ftVolMap") || !engine || !Array.isArray(engine.expiries) || !engine.expiries.length) return;
     const host = VOLMAP.host || (VOLMAP.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The volatility map loads when this module comes into view."), "Volatility map", 140)));
-    const raw = { card, cardX: STATE.cardX && !STATE.cardX.off && typeof STATE.cardX.sessionDate === "string" ? STATE.cardX : null, expiry: () => (GLANCE.mount && typeof GLANCE.mount.expiry === "function" ? GLANCE.mount.expiry() : GLANCE.expiry) };
+    const lv = levelsOf(card), at = (k) => (lv[k] ? lv[k].px : null);
+    const drawn = UI.luxName ? { ...card, engine: { ...engine, levels: { ...engine.levels, callWall: at("call_wall"), putWall: at("put_wall"), flip: at("gamma_flip"), maxPain: at("max_pain") } } } : card;
+    const raw = { card: drawn, cardX: STATE.cardX && !STATE.cardX.off && typeof STATE.cardX.sessionDate === "string" ? STATE.cardX : null, expiry: () => (GLANCE.mount && typeof GLANCE.mount.expiry === "function" ? GLANCE.mount.expiry() : GLANCE.expiry) };
     mod({ id: "m-volmap", title: "Volatility map", span: [12, 12], st: OK, body: [host], index: 4, infoLabel: "the volatility map",
       info: () => { const f = window.FlowsUI.volMap; return f && f.info ? f.info() : { lead: "The volatility map loads when this module comes into view." }; } });
     UI.defer("volmap", { when: "visible", el: host, label: "The volatility map" }).then(() => { const f = window.FlowsUI.volMap; if (f) f.mount(host, raw); });
@@ -3211,6 +3217,7 @@
     }
     for (const [x, ids] of [[STATE.cardX, ["gamma","hedge","vol","flow","pos","tape"]], [STATE.hist, ["gamma","flow"]]]) if (x.off && x.status !== "absent")
       for (const id of ids) { const t = document.querySelector("#m-" + id + " .ui-mod-t"); if (t && !t.textContent.includes(day(x.off))) t.append(tag(day(x.off))); }
+    if (STATE.all && STATE.glance) for (const id of DRESSED) dress(id);
   }
 
   function paintAll() {

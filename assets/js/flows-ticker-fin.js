@@ -118,7 +118,7 @@
     };
 
     const f = fin.x;
-    const cur = f ? text(f.currency) : null;
+    const cur = f && /^[A-Z]{3}$/.test(text(f.currency) || "") ? text(f.currency) : null;
     const quarterly = !!f && rows(f.q && f.q.inc).length > 0;
     const side = f ? (quarterly ? f.q : f.a) || {} : {};
     const inc = rows(side.inc), bal = rows(side.bal), cf = rows(side.cf);
@@ -168,7 +168,7 @@
         kids: list.filter((r) => r.up === t).map((r) => ({ m: r.parts.filter((x) => !t.parts.includes(x)).join(" · ") || r.m, raw: r.raw, v: r.v, of: r.v / t.v })) })) };
     })();
 
-    const epsAsc = f ? rows(f.eps).slice().reverse().map((r) => { const rep = num(r.rep), est = num(r.est); return { d: r.d, rd: r.rd, rep, est, beat: rep !== null && est !== null ? Math.sign(rep - est) : null }; }) : [];
+    const epsAsc = f ? rows(f.eps).filter((r, i, all) => !isDay(r.rd) || all.findIndex((q) => q.rd === r.rd) === i).reverse().map((r) => { const rep = num(r.rep), est = num(r.est); return { d: r.d, rd: r.rd, rep, est, beat: rep !== null && est !== null ? Math.sign(rep - est) : null }; }) : [];
     const judged = epsAsc.filter((r) => r.beat !== null);
     const lastRep = judged[judged.length - 1] || null;
     const eps = !f ? { why: fin.why } : !epsAsc.length ? { why: WHY.empty } : {
@@ -204,7 +204,7 @@
   }
 
   const moneyOf = (cur) => (v, signed) => (v === null ? DASH : cur === "USD" ? F.money(v, !!signed) : F.num(v, !!signed) + (cur ? " " + cur : ""));
-  const unit = (cur) => " · " + (cur || "currency not stated");
+  const unit = (cur, once) => (cur || !UI.lux || once ? " · " + (cur || "currency not stated") : "");
   const perShare = (cur) => (v) => (v === null ? DASH : cur === "USD" ? (v < 0 ? UI.MINUS : "") + "$" + F.px(Math.abs(v), 2) : F.px(v, 2));
   const none = (why) => h("p", { class: "fin-na" }, h("span", { class: "fin-dash", "aria-hidden": "true" }, DASH), h("span", null, cap(why)));
   const block = (cls, title, period, why, body) => h("section", { class: "fin-b fin-" + cls, "data-b": cls, "data-state": why ? "none" : "ok" },
@@ -291,7 +291,7 @@
 
   function quarters(m) {
     const q = m.q;
-    return block("q", q.span === "year" ? "Years" : "Quarters", q.why ? null : (q.span === "year" ? "Year" : "Quarter") + " ended " + dayY(q.end) + unit(q.cur), q.why, () => {
+    return block("q", q.span === "year" ? "Years" : "Quarters", q.why ? null : (q.span === "year" ? "Year" : "Quarter") + " ended " + dayY(q.end) + unit(q.cur, true), q.why, () => {
       const money = moneyOf(q.cur);
       const tiles = q.series.map((x) => h("figure", { class: "fin-sm", "data-k": x.k },
         h("figcaption", null, h("span", { class: "fin-kl" }, x.label), h("span", { class: "fin-kv" }, money(x.latest)),
@@ -352,7 +352,7 @@
   function earnings(m) {
     const e = m.eps;
     const per = perShare(m.cur);
-    return block("eps", "Earnings per share", e.why ? null : "Reported against estimated" + (m.cur === "USD" ? "" : " · currency not stated"), e.why, () => h("div", { class: "fin-col" },
+    return block("eps", "Earnings per share", e.why ? null : "Reported against estimated" + (m.cur === "USD" || UI.lux ? "" : " · currency not stated"), e.why, () => h("div", { class: "fin-col" },
       h("div", { class: "fin-ks-row fin-three" },
         h("div", { class: "fin-k", "data-k": "beats" }, h("span", { class: "fin-kl" }, "Beat"), h("span", { class: "fin-kv" }, e.n ? e.beats + " of " + e.n : DASH), e.n ? null : h("span", { class: "fin-ks" }, cap(WHY.none))),
         h("div", { class: "fin-k", "data-k": "last" }, h("span", { class: "fin-kl" }, e.last ? "Reported " + monY(e.last.d) : "Reported"), h("span", { class: "fin-kv" }, e.last ? per(e.last.rep) : DASH),
