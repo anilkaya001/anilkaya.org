@@ -717,7 +717,7 @@
   function cited(list, ids, levels) {
     const rows = list.map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => (!ids || ids.has(c.id)) && c.untrusted !== true && (/\d/.test(c.display) ? String(c.display).length < 26 : String(c.display).length < 14));
     if (!rows.length) return null;
-    return h("ol", { class: "ln-cited", "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.label + " " + c.display + (c.asOf ? ", as of " + F.time(c.asOf) : "") }, h("i", null, letter(n)), h("span", null, named(c, levels)), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.display))));
+    return h("ol", { class: "ln-cited", "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.label + " " + c.display + (c.asOf ? ", as of " + F.time(c.asOf) : "") }, h("i", null, letter(n)), h("span", null, named(c, levels)), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.id === "options.state" ? c.display.charAt(0).toLowerCase() + c.display.slice(1) : c.display))));
   }
 
   let watched = null;
@@ -765,7 +765,7 @@
     if (!idEl || !gap) return;
     delete idEl.dataset.tight;
     const g = gap.getBoundingClientRect(), fixed = getComputedStyle(idEl).position === "fixed", was = parseFloat(gap.style.marginLeft) || 0;
-    if (fixed) for (const k of ["1", "2", "3"]) { if (idEl.getBoundingClientRect().right + 12 <= g.right) break; idEl.dataset.tight = k; }
+    for (const k of ["1", "2", "3"]) { if (fixed ? idEl.getBoundingClientRect().right + 12 <= g.right : idEl.scrollWidth <= idEl.clientWidth + 1) break; idEl.dataset.tight = k; }
     const a = idEl.getBoundingClientRect();
     const want = fixed ? bound(Math.round(a.right + 16 - g.left + was), 0, Math.floor(g.right - g.left + was)) : 0;
     if (want !== was) gap.style.marginLeft = want ? want + "px" : "";

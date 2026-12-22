@@ -13,7 +13,7 @@ const EMIT = nightlyEmit(), NOW = Date.parse("2026-08-25T14:30:00.000Z"), at = (
 const rd = (key) => { const f = path.join(EMIT, "-" + key + ".json"); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
 const HTML = PAGES.designShell(PAGES.tickerPage({ username: "test", scenes: true, privateLens: true, research: true, design: true, bars: true }), true);
-const SIZE = { desk: [1440, 900], wide: [2560, 1440], tablet: [1024, 768], narrow: [900, 820], phone: [390, 844] };
+const SIZE = { desk: [1440, 900], wide: [2560, 1440], tablet: [1024, 768], narrow: [900, 820], upright: [820, 1180], phone: [390, 844] };
 
 const cite = (id, label, display) => ({ id, label, display, asOf: at(10), kind: id.split(".")[0], grade: 2 });
 const C = {
@@ -79,7 +79,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
 
 const lookFirst = (page) => page.evaluate(() => {
   const bad = [], t = (c, m) => { if (!c && !bad.includes(m)) bad.push(m); }, box = (e) => e.getBoundingClientRect(), all = (q, r = document) => [...r.querySelectorAll(q)], shown = (e) => e && e.getClientRects().length > 0 && box(e).width > 0;
-  const W = innerWidth, H = innerHeight, phone = W < 700, whole = (e) => e.scrollWidth <= e.clientWidth + 1;
+  const W = innerWidth, H = innerHeight, phone = W < 700, stacked = W < 900, whole = (e) => e.scrollWidth <= e.clientWidth + 1;
   const cells = all(".ln-strip .ln-cell"), said = (c, q) => c.querySelector(q).textContent.trim();
   t(cells.length === 9, "nine figures stand in the strip, not " + cells.length);
   for (const c of cells) {
@@ -90,10 +90,10 @@ const lookFirst = (page) => page.evaluate(() => {
   }
   t(document.documentElement.scrollWidth <= W, "the page moves sideways");
   const last = document.querySelector("#ftDock");
-  if (!phone) t(document.scrollingElement.scrollHeight <= H + 1 && shown(last) && box(last).bottom <= H + 1, "a desk page runs past its window: " + Math.max(document.scrollingElement.scrollHeight, Math.round(box(last).bottom)) + " of " + H);
+  if (!stacked) t(document.scrollingElement.scrollHeight <= H + 1 && shown(last) && box(last).bottom <= H + 1, "a desk page runs past its window: " + Math.max(document.scrollingElement.scrollHeight, Math.round(box(last).bottom)) + " of " + H);
 
   const plot = document.querySelector("#ftGlanceChart .fb-canvas"), strip = box(document.querySelector(".ln-strip"));
-  t(shown(plot) && box(plot).height >= (phone ? 260 : 0.3 * H), "the chart is " + Math.round(plot ? box(plot).height : 0) + " px tall");
+  t(shown(plot) && box(plot).height >= (stacked ? 260 : 0.3 * H), "the chart is " + Math.round(plot ? box(plot).height : 0) + " px tall");
   const price = document.querySelector("#ftPxV");
   t(shown(price) && price.textContent && box(price).bottom <= strip.top + 1 && strip.bottom <= box(plot).top, "the price, the strip and the chart run down the page in that order");
   if (phone) t(box(plot).bottom <= box(document.querySelector("#fxTabs")).top, "the phone's first screen holds the whole chart");
@@ -112,7 +112,7 @@ const lookFirst = (page) => page.evaluate(() => {
   t(cited.every((li, i) => li.querySelector("i").textContent === abc[i]) && cited.every((li) => li.querySelector("b").textContent && li.querySelector("span").textContent), "the table under the claims lists the figures they cite, in their order");
   const kinds = claims.map((li) => li.querySelector("button").dataset.list + li.querySelector("sup").getAttribute("aria-label").replace("sources ", "").split(", ").sort().join());
   t(new Set(kinds).size === kinds.length, "one thing is said twice");
-  if (!phone) t(rail.scrollHeight <= rail.clientHeight + 1, "the reading runs " + (rail.scrollHeight - rail.clientHeight) + " px past its rail");
+  if (!stacked) t(rail.scrollHeight <= rail.clientHeight + 1, "the reading runs " + (rail.scrollHeight - rail.clientHeight) + " px past its rail");
   t(all(".ft-rail-cv", rail).filter(shown).length === 1 && /long calls, short puts/.test(document.querySelector(".ft-rail-cv").textContent), "the convention behind every dealer figure is said once");
 
   const cards = all(".ftg-card").filter(shown);
@@ -124,7 +124,8 @@ const lookFirst = (page) => page.evaluate(() => {
     words.forEach(([w, a], i) => { for (const [v, b] of words.slice(i + 1)) t(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 3 || b.bottom <= a.top + 3, "two labels of the card " + n + " meet: " + w + " and " + v); });
   }
   const me = box(document.querySelector(".ft-id")), tools = all("#fxBar > *:not(.fx-bar-sp)").filter(shown).map(box).filter((b) => b.left > me.left + 60), heads = all(".ftg-rh").filter(shown).map(box);
-  if (!phone) t(tools.length > 2 && tools.every((b) => b.left >= me.right), "the name's line runs under the toolbar by " + Math.round(me.right - Math.min(...tools.map((b) => b.left))) + " px");
+  if (stacked) t(document.querySelector(".ft-id").scrollWidth <= document.querySelector(".ft-id").clientWidth + 1, "the name's line is wider than the page");
+  else t(tools.length > 2 && tools.every((b) => b.left >= me.right), "the name's line runs under the toolbar by " + Math.round(me.right - Math.min(...tools.map((b) => b.left))) + " px");
   t(heads.every((a, i) => heads.slice(i + 1).every((b) => a.right + 4 <= b.left || b.right + 4 <= a.left)), "the two headings of the strike rail meet");
   t(!/\bundefined\b|\bNaN\b|\bnull\b|Infinity|\[object/.test(document.body.innerText), "a broken value is printed");
   return bad;
@@ -234,6 +235,7 @@ await clean("first screen, desk", () => first("desk"));
 await clean("first screen, wide", () => first("wide"));
 await clean("first screen, tablet", () => first("tablet"));
 await clean("first screen, narrow", () => first("narrow"));
+await clean("first screen, upright", () => first("upright"));
 await clean("first screen, phone", () => first("phone"));
 await clean("every sheet, desk", () => dock("desk", { keys: true }));
 await clean("every sheet, tablet", () => dock("tablet"));
@@ -251,6 +253,7 @@ const NAME = "flows-lux-name.js", SHEETS = "flows-lux-sheets.js", WALLJS = "flow
 const WRONG = [
   ["labels of the strip are never shortened", /word of the strip is cut/, NAME, "for (let k = -1; open.length && k < 2; k++) {", "for (let k = 2; open.length && k < 2; k++) {", (o) => first("tablet", o)],
   ["the name's line is not fitted to its bar", /under the toolbar/, NAME, "for (const k of [\"1\", \"2\", \"3\"]) {", "for (const k of []) {", (o) => first("narrow", o)],
+  ["the strip is squeezed into an upright tablet", /word of the strip is cut/, CSS, "grid-auto-columns: 118px;", "grid-auto-columns: 88px;", (o) => first("upright", o)],
   ["the rail says its date twice whatever its room", /headings of the strike rail meet/, GLANCE, "meet ? \"Gamma\" : gHead", "gHead", (o) => first("narrow", o)],
   ["the year's two ends are named whatever their room", /labels of the card Range meet/, NAME, "if (x1 - 6 - 22 > IN + 42 + 8) text(", "if (true) text(", (o) => first("narrow", o)],
   ["the reading is not fitted to its rail", /past its rail/, NAME, "if (over()) {\n      says.forEach(", "if (false) {\n      says.forEach(", (o) => first("desk", o)],
