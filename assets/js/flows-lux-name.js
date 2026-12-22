@@ -343,6 +343,8 @@
     const t = today(body, card.ticker), had = now(card);
     if (!t || !(t.session > card.sessionDate) || (had && had.at > t.at)) return;
     NOW.row = t;
+    const read = new Date(t.at);
+    if (Number.isFinite(read.getTime())) UI.freshness({ readAt: read.toISOString(), live: true, source: "strips" });
     const got = now(card);
     if (had && Object.keys(t).every((k) => t[k] === had[k])) return;
     if (NOW.paint) NOW.paint();
@@ -788,7 +790,7 @@
     if (want !== was) gap.style.marginLeft = want ? want + "px" : "";
     const line = sayEl && sayEl.querySelector(".ft-strip-line");
     if (!line) return;
-    const left = Math.round(a.right) + 28, room = Math.floor(g.right) - left - 24;
+    const left = Math.round(a.right) + 28, room = Math.floor(g.right) - left - 24 - (parseFloat(document.body.style.getPropertyValue("--orc-pill-w")) || 0);
     let one = null;
     if (roomy.matches && fixed && (NOW.card || body) && room > 260) {
       sayEl.style.setProperty("--say-l", left + "px");
@@ -805,6 +807,7 @@
   function say(t, own) { body = String(t || "").trim(); mine = !!own; ask(); }
   if (idEl && gap && window.ResizeObserver) { const o = new ResizeObserver(ask); o.observe(idEl); o.observe(gap); }
   addEventListener("resize", ask);
+  document.addEventListener("oracle:pill", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, claims, cited, runs, spans, fitReading, say, model }) }));

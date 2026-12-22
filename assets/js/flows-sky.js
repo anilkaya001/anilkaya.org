@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const K = Object.freeze({ HUE_FROM: 0.12, HUE_SPAN: 0.33, FLOOR: 0.45, LOW: 33, HIGH: 60, HALF: 0.5, FRAME_MS: 84, EASE_MS: 4000, POLL_MS: 300000, COST_MS: 4, LINE: 5, CORE: 0.54, VEIL: 1.02, TEXT_PX: 17, TEXT_LUM: 0.0205, GROUND: Object.freeze([7, 8, 11]) });
+  const K = Object.freeze({ HUE_FROM: 0.12, HUE_SPAN: 0.33, FLOOR: 0.45, LOW: 33, HIGH: 60, HALF: 0.5, FRAME_MS: 84, EASE_MS: 4000, POLL_MS: 300000, COST_MS: 4, LINE: 11, CORE: 0.4, VEIL: 0.56, EDGE: 0.34, TEXT_PX: 17, TEXT_LUM: 0.0205, GROUND: Object.freeze([7, 8, 11]) });
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   const hueOf = (tau) => soft(K.HUE_FROM, K.HUE_FROM + K.HUE_SPAN, Math.abs(tau));
@@ -39,10 +39,10 @@
     for (let i = 0; i < W; i++) {
       const u = (i + 0.5) / W, px = u * wide;
       const fold = wave(px / 210 + t * 0.05), ray = wave(px / 34 + fold * 3 - t * 0.09), fine = wave(px / 9 + ray * 2 + t * 0.21);
-      const lit = light.reach === null ? 0 : 1 - soft(light.reach - 0.09, light.reach + 0.004, u);
+      const lit = light.reach === null ? 0 : 1 - soft(light.reach - K.EDGE, light.reach + 0.02, u);
       const body = 0.5 * fold + 0.34 * ray + 0.16 * fine;
       gain[i] = lit * light.power * ((1 - amp) * 0.62 + amp * clamp(0.1 + 1.7 * body * body, 0, 1));
-      fall[i] = 0.55 + 0.6 * ((1 - amp) * 0.5 + amp * (0.55 * fold + 0.45 * ray));
+      fall[i] = 0.3 + 1.1 * ((1 - amp) * 0.5 + amp * (0.55 * fold + 0.45 * ray));
     }
     return { gain, fall };
   }
@@ -50,7 +50,7 @@
   function paint(out, W, H, tall, wide, light, t) {
     const { gain, fall } = columns(W, wide, light, t), rows = tall / H, quiet = capOf(light.ink);
     for (let y = 0; y < H; y++) {
-      const py = (y + 0.5) * rows, end = 1 - soft(0.42, 0.98, py / tall), near = Math.exp(-py / K.LINE), hot = 0.62 * near;
+      const py = (y + 0.5) * rows, end = 1 - soft(0.42, 0.98, py / tall), near = Math.exp(-py / K.LINE), hot = 0.08 * near;
       const r = light.ink[0] + (light.hot[0] - light.ink[0]) * hot, g = light.ink[1] + (light.hot[1] - light.ink[1]) * hot, b = light.ink[2] + (light.hot[2] - light.ink[2]) * hot;
       for (let x = 0; x < W; x++) {
         const a = gain[x] * end * (K.CORE * near + K.VEIL * quiet * Math.exp(-py / (tall * fall[x]))) * 254, d = 52.9829189 * ((0.06711056 * x + 0.00583715 * y) % 1), i = (y * W + x) * 4;
@@ -61,7 +61,13 @@
     return out;
   }
 
-  if (typeof document === "undefined") { globalThis.__FlowsSkyTest = Object.freeze({ K, hueOf, powerOf, mix, lumOf, capOf, columns, paint }); return; }
+  function nightsOf(days, due, most) {
+    const on = new Map(), late = days.filter(([, d]) => d < due);
+    for (const [, d] of days) if (d >= due) on.set(d, (on.get(d) || 0) + 1);
+    return { on: [...on].sort((a, b) => (a[0] < b[0] ? 1 : -1)), late: late.slice(0, most), more: Math.max(0, late.length - most) };
+  }
+
+  if (typeof document === "undefined") { globalThis.__FlowsSkyTest = Object.freeze({ K, hueOf, powerOf, mix, lumOf, capOf, columns, paint, nightsOf }); return; }
 
   const UI = window.FlowsUI, body = document.body, band = document.getElementById("fxSky"), btn = document.getElementById("fxSkyB"), told = document.getElementById("fxSkyL");
   if (!UI || !UI.lux || UI.sky || !band) return;
@@ -196,6 +202,8 @@
   const keepFull = (box) => { fill(box, report); if (!report) heard.push((r) => { if (box.isConnected) fill(box, r); }); return box; };
   const title = () => (known() ? report.said : "The session\u2019s light");
   const details = () => ({ title: title(), node: keepFull(h("div", { class: "lx-panel lx-sky" })) });
+  const NIGHTLY = { Market: "Market totals", Pulse: "Tide by minute", Regime: "Sectors and funds", Universe: "All names", "Tide-daily": "Tide by day", Scoretrack: "Score history", "Card-x": "Company detail", Hist: "Price history", Flowalerts: "Flagged windows", Meta: "Nightly run" };
+  const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], dayOf = (d) => WEEK[new Date(d + "T12:00:00Z").getUTCDay()] + ", " + F.day(d);
   const MIN = 60000, age = (s) => (s < 60 ? Math.floor(s) + " s" : s < 3600 ? Math.floor(s / 60) + " min" : s < 172800 ? Math.floor(s / 3600) + " h" : Math.floor(s / 86400) + " days");
   function session(m) {
     const now = Date.now(), box = h("div", { class: "lx-panel lx-ses" }), [state, till] = m.said.split(" " + UI.MID + " ");
@@ -217,13 +225,13 @@
     }
     const row = (dot, k, v) => h("li", null, h("i", { "data-state": dot, "aria-hidden": "true" }), h("span", null, k), h("b", null, v));
     const streams = reads.filter((r) => r.klass !== "nightly").sort((a, b) => a.age - b.age), on = streams.filter((r) => r.state === "live"), off = streams.filter((r) => r.state !== "live");
-    const late = m.days.filter(([, d]) => d < m.session), whole = m.days.length - late.length, one = on.length && age(on[0].age), last = on.length && age(on[on.length - 1].age);
+    const nights = nightsOf(m.days, m.expected || m.session, 4), one = on.length && age(on[0].age), last = on.length && age(on[on.length - 1].age);
     box.append(h("ul", { class: "lx-ses-l" },
       on.length ? row("live", on.length === 1 ? on[0].name : on.length + " live reads", one === last ? one : one + " to " + last) : null,
       off.slice(0, 5).map((r) => row(r.state, r.name, age(r.age))),
-      whole ? row(m.session < m.expected ? "stale" : "fresh", whole + (whole === 1 ? " nightly read" : " nightly reads"), F.day(m.session)) : null,
-      late.slice(0, 4).map(([k, d]) => row("stale", k + ", nightly", F.day(d)))));
-    if (m.built) box.append(h("p", { class: "lx-ses-n" }, "Built " + F.when(m.built, now)));
+      nights.on.map(([d, n]) => row("fresh", n + (n === 1 ? " nightly read" : " nightly reads"), dayOf(d))),
+      nights.late.map(([k, d]) => row("stale", NIGHTLY[k] || k, dayOf(d))),
+      nights.more ? row("stale", nights.more + " more nightly reads", "late") : null));
     if (![btn, told].some((e) => e && e.offsetWidth)) box.append(h("p", { class: "lx-ses-h" }, title()), keepFull(h("div", { class: "lx-sky" })));
     return { title: state, node: box };
   }

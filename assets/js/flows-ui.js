@@ -939,10 +939,11 @@
     else state = "closed";
     return { state, market: m, S, behind };
   }
+  const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const PHW = { rth: ["Open", "closes"], pre: ["Pre-market", "opens"], post: ["After hours", "ends"] };
   const marketSaid = (open) => {
     const w = PHW[SRV.ph], d = trt(SRV.next);
-    if (!open && SRV.ph === "closed" && d && SRV.next > Date.now()) return "Closed \u00b7 opens " + ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + " " + F.time(SRV.next);
+    if (!open && SRV.ph === "closed" && d && SRV.next > Date.now()) return "Closed \u00b7 opens " + WEEK[d.getUTCDay()] + " " + F.time(SRV.next);
     return w && SRV.until > Date.now() && (SRV.ph === "rth") === open ? w[0] + " \u00b7 " + w[1] + " " + F.time(SRV.until) : open ? "Open" : "Closed";
   };
   function freshDetails() {
@@ -1251,9 +1252,9 @@
     if (PAL.loading) return PAL.loading;
     if (GATE.on === "out") return [];
     const get = (u) => (nativeFetch ? nativeFetch(u, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null));
-    PAL.loading = Promise.all(["board?side=long", "board?side=short", "board?side=watch", "scoretrack", "roster"].map((k) => get("/api/flows/" + k)))
+    PAL.loading = Promise.all(["board?side=long", "board?side=short", "board?side=watch", "scoretrack", "roster", "lk?k=strips"].map((k) => get("/api/flows/" + k)))
       .then((all) => {
-        const [L, S, W, T, R] = all;
+        const [L, S, W, T, R, V] = all;
         if (!all.some(Boolean)) { PAL.loading = null; return []; }
         const by = new Map();
         const add = (r, side, session) => {
@@ -1263,11 +1264,16 @@
           if (!by.has(t)) by.set(t, { t, side, sector: r.sector || null, px: num(r.px), s: num(r.s), session });
         };
         for (const [p, side] of [[L, "Bullish"], [S, "Bearish"], [W, "Watch"]]) if (p && Array.isArray(p.rows)) for (const r of p.rows) add(r, side, p.sessionDate);
-        if (T && Array.isArray(T.names)) for (const n of T.names) add({ t: n.t, s: n.last }, "Scored", T.sessionDate);
+        if (T && Array.isArray(T.names)) for (const n of T.names) add({ t: n.t, s: n.last }, "Score", T.sessionDate);
         const D = (R && R.depth) || {};
         for (const t in D) add({ t }, null, R.sessionDate);
         const rows = [...by.values()];
-        for (const r of rows) r.d = PAL_G[D[r.t]];
+        const now = V && V.rows && Array.isArray(V.fields) && V.session >= ((L && L.sessionDate) || "") ? V : null;
+        const at = (r, k) => (now && now.rows[r.t] ? num(now.rows[r.t][now.fields.indexOf(k)]) : null);
+        for (const r of rows) {
+          r.d = PAL_G[D[r.t]];
+          if (at(r, "px") !== null) { r.px = at(r, "px"); r.chg = at(r, "chg"); r.session = null; }
+        }
         return rows;
       });
     return PAL.loading;
@@ -1302,9 +1308,9 @@
       L.replaceChildren(...shown.map((r, i) => {
         const opt = h("li", { class: "ui-pal-opt", role: "option", id: "fxPo" + i, "aria-selected": String(i === sel) },
           h("b", null, r.t),
-          h("span", null, r.d ? glyph(r.d[0]) : null, r.open ? "Open this name" : [r.sector, r.side || (r.d && r.d[1])].filter(Boolean).join(" " + MID + " "), r.session ? h("i", null, " " + MID + " " + F.day(r.session)) : null),
+          h("span", null, r.d ? glyph(r.d[0]) : null, r.open ? "Not screened, opens its quote" : [r.sector, r.side ? r.side + (r.s === null ? "" : " " + F.signed(r.s)) : r.d && r.d[1]].filter(Boolean).join(" " + MID + " ")),
           h("span", { class: "ui-pal-px" }, r.px === null ? "" : F.px(r.px)),
-          h("span", { class: "ui-num", "data-tone": r.s === null ? null : tone(r.s) }, r.s === null ? "" : F.signed(r.s)),
+          h("span", { class: "ui-num", "data-tone": num(r.chg) === null ? null : tone(r.chg) }, num(r.chg) !== null ? F.pct(r.chg, 2, true) : r.px !== null && r.session ? WEEK[new Date(r.session + "T12:00Z").getUTCDay()] : ""),
           h("span", { class: "ui-pal-n" }, called(r.t)), A ? A.mark(r.t, { size: 24 }) : null);
         opt.addEventListener("click", () => go(r.t));
         opt.addEventListener("pointermove", () => { if (sel !== i) { sel = i; paintSel(); } });

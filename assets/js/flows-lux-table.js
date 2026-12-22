@@ -235,6 +235,7 @@
 
     const ask = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
     if (window.ResizeObserver) new ResizeObserver(ask).observe(host);
+    if (document.fonts && document.fonts.status === "loading") document.fonts.ready.then(() => { set = 1; ask(); });
     COARSE.addEventListener("change", ask);
     body.addEventListener("pointerenter", (e) => { over = e.pointerType === "mouse"; });
     body.addEventListener("pointerleave", () => { if (over) { over = false; ask(); } });
@@ -257,7 +258,7 @@
   };
 
   const listed = new Set();
-  let asking = false;
+  let asking = false, set = 0;
   const assets = () => window.FlowsUI.asset || null;
   const firm = (t) => { const a = assets(), n = (a && (a.short ? a.short(t) : plainName(a.name(t)))) || ""; return n.toUpperCase() === t ? "" : n; };
   const firmSaid = (t, name) => { const n = name ? plainName(name) : firm(t); return n.toUpperCase() === t ? "" : n; };
@@ -272,15 +273,22 @@
     }).catch(() => {});
   }
 
+  const shorter = (text) => text.split(" ").slice(0, -1).join(" ").replace(/(?:\s+(?:of|and|the|&|de))+$/i, "");
+
   function settle(nodes, width) {
-    const due = nodes.filter((n) => n.lxF !== undefined).map((n) => [n, n.lxF + "|" + width(n)]).filter(([n, at]) => n.lxS !== at), long = [];
+    const due = nodes.filter((n) => n.lxF !== undefined).map((n) => [n, n.lxF + "|" + width(n) + "|" + set]).filter(([n, at]) => n.lxS !== at), long = [];
     for (const [n, at] of due) {
       n.lxS = at;
       if (n.textContent !== n.lxF) n.textContent = n.lxF;
       if (plainName(n.lxF) !== n.lxF) long.push(n);
     }
-    const cut = long.map((n) => n.scrollWidth > n.clientWidth);
-    long.forEach((n, i) => { if (cut[i]) n.textContent = plainName(n.lxF); });
+    const over = (list) => { const cut = list.map((n) => n.scrollWidth > n.clientWidth); return list.filter((_, i) => cut[i]); };
+    for (const n of over(long)) n.textContent = plainName(n.lxF);
+    let open = due.map(([n]) => n).filter((n) => n.textContent.includes(" "));
+    for (let pass = 0; pass < 5 && open.length; pass++) {
+      open = over(open).filter((n) => n.textContent.includes(" "));
+      for (const n of open) n.textContent = shorter(n.textContent);
+    }
   }
 
   function name(node, r, c, o = {}) {
