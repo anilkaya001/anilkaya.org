@@ -97,6 +97,14 @@
     el.querySelectorAll(".vw-of").forEach((of, k) => { const c = rest[k][0]; put(of.firstElementChild, F.pct(c.fit, 0)); put(of.lastElementChild, (c.cost < 0 ? "pays " : "costs ") + dollars(c.cost)); });
   }
 
+  function squeeze(flow, box) {
+    const rows = [...box.querySelectorAll(".vw-other")];
+    if (!rows.length || same(flow, [$("vwLegs").rows.length, $("vwUsed").textContent.length > 62, box.dataset.key, innerWidth, innerHeight].join())) return;
+    const list = [box.querySelector("h3"), ...rows];
+    list.forEach((e) => show(e, true));
+    for (let i = rows.length; i > 0 && flow.scrollHeight > flow.clientHeight + 1; i--) { show(list[i], false); if (i === 1) show(list[0], false); }
+  }
+
   function trade(card, why = "") {
     const el = $("vwTrade");
     show(el, !!card || !!why);
@@ -119,6 +127,7 @@
     facts(card);
     stake(own ? stakes : null, card);
     others(cards, pick, span, spot);
+    squeeze($("vwFlow"), $("vwOthers"));
     show($("vwLab"), true);
     if ($("vwLab").getAttribute("href") !== href) $("vwLab").setAttribute("href", href);
   }

@@ -300,7 +300,7 @@
     st.dollars = c ? P.ticksOf(st.want.lo, st.want.hi, clamp(Math.floor(room / 44), 2, 5)).filter((v) => v !== 0) : ideal ? P.ticksOf(0, st.want.hi + 1, 3).map((v) => v - 1) : [];
     st.odds = null;
     if (c) {
-      const w = c.chance.view, win = K.odds(w), k = parseInt(win, 10), side = P.sides(P.split(K.payPoints(c, S[0], S[n])), S[0], S[n]), whose = st.preset === "site" ? "the model's curve" : "your view", past = c.breakevens.some((b) => Math.log(b / law.F) < law.lo || Math.log(b / law.F) > law.hi);
+      const w = c.chance.view, win = K.odds(w), k = parseInt(win, 10), side = P.sides(P.split(K.payPoints(c, S[0], S[n])), S[0], S[n]), whose = st.preset === "site" ? "the model" : "your view", past = c.breakevens.some((b) => Math.log(b / law.F) < law.lo || Math.log(b / law.F) > law.hi);
       st.odds = [{ side, tone: "up", text: win, said: "in profit, " + whose + "; options say " + (past ? "about " : "") + K.odds(c.chance.market) }, { side: side === "left" ? "right" : "left", tone: "down", text: win[0] === ">" || k === 0 || k === 100 ? K.odds(1 - w) : 100 - k + "%", said: "at a loss" }];
     }
     peaks();
@@ -454,7 +454,7 @@
   function tables() {
     put($("vwTableN"), headed());
     if (st.table) {
-      const tall = slim.matches ? 0 : $("vwRows").clientHeight - 24, [heads, rows] = outcomes(slim.matches ? 9 : clamp(Math.floor(tall / 28), 3, 40));
+      const tall = slim.matches ? 0 : $("vwRows").clientHeight - 24, [heads, rows] = outcomes(slim.matches ? 9 : clamp(Math.floor(tall / (tall < 112 ? 24 : 28)), 2, 40));
       C.table($("vwRows"), heads, rows);
       $("vwRows").style.setProperty("--row", (slim.matches ? 36 : clamp(Math.floor(tall / Math.max(1, rows.length)), 24, 48)) + "px");
     }

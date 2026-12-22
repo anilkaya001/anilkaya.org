@@ -86,7 +86,7 @@ if (runs("open")) {
   const link = (await texts(m.page)).url;
   ok(new URLSearchParams(link).get("s") === want.cards[1].shape, "ADDRESS: the structure picked goes with it");
   await expiry(m.page, DAYS.late);
-  clean([...await numbers(m.page, truth(DAYS.late), "site", "Feb 19"), ...await clear(m.page, "Feb 19")], "EXPIRY: another expiry keeps the site's law and asks its own quotes");
+  clean([...await numbers(m.page, truth(DAYS.late), "site", "Feb 19"), ...await clear(m.page, "Feb 19")], "EXPIRY: another expiry keeps the model and asks its own quotes");
   await press(m.page, "report");
   clean([...await numbers(m.page, truth(DAYS.late, "report"), "mine", "report"), ...await picture(m.page, truth(DAYS.late, "report"), "mine", "report")], "PRESET report: the report's implied variance, half as much again");
   eq(await m.page.getAttribute('#vwPresets [data-p="report"]', "title"), "The Feb 3 reaction moves half as much again as options imply", "and it names the day of the reaction, not of the report");
@@ -415,7 +415,7 @@ if (runs("sad")) {
     miss("the last table stands", d.rows, [[]]); miss("the last curve stands", d.drawn, false); miss("the last expiries stand", d.chips, []); miss("a grip can be taken", d.grips.map((g) => g.hidden), [true, true, true]); miss("the heading names the last expiry", d.top, "Price by expiry"); miss("the picture is an empty pane", await ghost(page), true);
     await page.mouse.move(400, 400); await page.mouse.down(); await page.mouse.move(520, 400, { steps: 4 }); await page.mouse.up();
     const after2 = await texts(page);
-    if (after2.url !== d.url || after2.url.includes(OTHER)) out.push(`a drag wrote ${after2.url}`);
+    miss("the address reads", d.url, "?t=" + OTHER); if (after2.url !== d.url) out.push(`a drag wrote ${after2.url}`);
     if (asked && !asked.some((a) => a === "card?t=" + OTHER)) out.push("the next name is not read");
     return out;
   };
@@ -498,7 +498,7 @@ if (runs("sad")) {
   eq([p.title, p.why, p.fit, p.stake], [DASH, "At these quotes nothing listed gains on this view.", null, null], "WIDE QUOTES: where nothing pays for its costs no structure is named");
   await poor.ctx.close();
   const plain = await W.open({ api: { card: () => card({ law: false }) } }), b = await texts(plain.page);
-  eq([b.pressed, b.shut.sort(), b.sum], [["market"], ["report", "site"], "What options price for Jan 15. Drag the curve to draw your view."], "NO STORED LAW: opens on what options price, never on a direction, and the site's law cannot be pressed");
+  eq([b.pressed, b.shut.sort(), b.sum], [["market"], ["report", "site"], "What options price for Jan 15. Drag the curve to draw your view."], "NO STORED LAW: opens on what options price, never on a direction, and the model cannot be pressed");
   await plain.ctx.close();
 
   const why = (say, o) => async (x) => reasons(x.page, say, o), none = NO[0][2], other = NO[2][2], fifty = { quotes: () => ({ status: 503, body: {} }) };
@@ -549,6 +549,34 @@ if (runs("fit")) {
     if (w === 2560) ok(await m.page.locator("#vwTable").isVisible() && await m.page.locator("#vwRows tbody tr").count() >= 10, "2560x1440: the table stands beside every view");
     await m.ctx.close();
   }
+  const column = (page) => page.evaluate(() => ({ cards: ["vwCard", "vwTable", "vwAll"].filter((id) => document.getElementById(id).getClientRects().length > 0).join(), rows: document.querySelectorAll("#vwRows tbody tr").length, stake: document.querySelector(".vw-stake-p").clientHeight, more: [...document.querySelectorAll("#vwOthers .vw-other")].filter((e) => e.getClientRects().length).length }));
+  const laptop = async (m, least = 0) => {
+    const was = await column(m.page), out = [];
+    if (was.cards !== "vwCard,vwTable,vwAll" || was.rows < 5) out.push(`it opens with ${was.cards} and ${was.rows} rows`);
+    for (const id of ["higher", "quiet", "wild", "lower"]) {
+      await press(m.page, id);
+      const is = await column(m.page);
+      if (is.cards !== was.cards || is.rows < (least ? 3 : 2)) out.push(`the ${id} view turns ${was.cards} into ${is.cards} with ${is.rows} rows`);
+      if (!(is.stake >= 72 && is.stake <= 100)) out.push(`the ${id} view's stake is ${is.stake} px tall`);
+      if (is.more < least) out.push(`the ${id} view names ${is.more} runners-up`);
+      out.push(...await fits(m.page, id), ...await clear(m.page, id));
+    }
+    return out;
+  };
+  for (const [w, h] of sizes([[1440, 820], [1366, 768], [1280, 720]])) { const m = await W.open({ width: w, height: h, api: { lk: () => strips() } }); clean(await laptop(m, h >= 820 ? 1 : 0), `LAPTOP ${w}x${h}: the first touch leaves the column as it was, card, table and link, with a stake of one height and nothing cut`); await m.ctx.close(); }
+  const leaves = async (m) => { await press(m.page, "quiet"); return m.page.evaluate(() => {
+    const s = window.FlowsUI.view.stage, L = s.layout, cv = document.getElementById("vwCanvas"), g = cv.getContext("2d"), k = cv.width / L.W, Y = L.foot - 3, out = [];
+    let ends = 0;
+    for (let x = 3; x < L.W - 3; x++) {
+      const a = s.at(s.ideal, x) - Y, b = s.at(s.ideal, x + 1) - Y;
+      if (a * b > 0 || a === b) continue;
+      ends++;
+      const d = g.getImageData(Math.round((x - 2) * k), Math.round((Y - 1) * k), Math.round(6 * k), Math.round(2 * k)).data; let most = 0; for (let i = 3; i < d.length; i += 4) most = Math.max(most, d[i]);
+      if (!(most > 60)) out.push(`the ideal leaves the picture at ${Math.round(x)} px and its line stops above the axis`);
+    }
+    return ends ? out : ["the ideal never leaves the picture, so nothing was judged"];
+  }); };
+  for (const o of [{}, { width: 390, height: 844, touch: true, dpr: 2 }]) if (sizes([[o.width || 1440, o.height || 900]]).length) { const m = await W.open(o); clean(await leaves(m), `${o.width || 1440} px: a line that runs out of the picture runs to its edge`); await m.ctx.close(); }
   const lowest = async (m) => { const out = []; for (const id of ["quiet", "wild"]) { await press(m.page, id); out.push(...await fits(m.page, `1440x880 ${id}`), ...await beside(m.page)); } return out; };
   for (const [w, h] of sizes([[1440, 880]])) { const m = await W.open({ width: w, height: h }); clean(await lowest(m), `${w}x${h}: the lowest desk that keeps the table shows four legs, the runners-up and every row whole`); await m.ctx.close(); }
   const oneRow = (page) => page.evaluate(() => { const t = document.querySelector(".vw-title"), px = document.getElementById("vwPx"), was = px.innerHTML; px.replaceChildren(Object.assign(document.createElement("strong"), { textContent: "289.88" }), Object.assign(document.createElement("span"), { textContent: "Dec 21, 23:16 TRT" })); const tops = [...t.children].filter((e) => e.getClientRects().length && e.tagName !== "H1").map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className, r.top + r.height / 2]; }); px.innerHTML = was; const mid = tops[0][1]; return tops.filter(([, y]) => Math.abs(y - mid) > 12).map(([id]) => `${id} falls to a row of its own`); });
@@ -627,8 +655,12 @@ if (runs("fit")) {
     ["the table's last column runs off", swap(VIEWJS, [["const heads = [\"Price\", \"Options\", kind() === \"site\" ? \"Model\" : \"You\", \"Ideal\"];", "const heads = [\"Price\", \"Options, below\", kind() === \"site\" ? \"The model, below\" : \"You, below\", \"Ideal pays\"];"]]), stand(), small],
     ["the table's words are cut short", swap(VIEWJS, [["const headed = () => \"chance below, and \"", "const headed = () => \"the chance of a price below each one, and \""]]), stand({ scrolls: true }), { ...phone, width: 320, height: 568 }],
     ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],
-    ["the table leaves when the reader takes the curve", swap(CSS, [["  .vw > .vw-table, .vw:not([data-bare]) > .vw-table { display: flex; }\n", ""]]), async (m) => { await press(m.page, "higher"); return beside(m.page); }],
+    ["the table leaves when the reader takes the curve", swap(CSS, [["grid-row: 4; margin-bottom: 12px; }\n  .vw > .vw-table, .vw:not([data-bare]) > .vw-table { display: flex; }\n", "grid-row: 4; margin-bottom: 12px; }\n"]]), async (m) => { await press(m.page, "higher"); return beside(m.page); }],
     ["a long runner-up is cut on a small desk", swap(CSS, [[".vw-other b { display: block; color: var(--label-1); font-weight: 500; }", ".vw-other b { display: block; overflow: hidden; color: var(--label-1); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }"]]), async (m) => { await press(m.page, "wild"); return longest(m.page); }, { width: 1024, height: 768 }],
+    ["the first touch takes the table from a laptop", swap(CSS, [["  .vw > .vw-table, .vw:not([data-bare]) > .vw-table { display: flex; }\n  .vw[data-bare] #vwAll { display: inline-flex; }\n", ""]]), (m) => laptop(m, 1), { height: 820 }],
+    ["a laptop's stake pushes the runners-up out", swap(CSS, [["  .vw-stake-p { flex: none; height: 96px; }\n", "  .vw-stake-p { flex: none; height: 190px; }\n"]]), (m) => laptop(m, 1), { height: 820 }],
+    ["a laptop's card is cut at its foot", swap(CARD, [["    squeeze($(\"vwFlow\"), $(\"vwOthers\"));\n", ""]]), (m) => laptop(m), { width: 1280, height: 720 }],
+    ["the ideal's line stops above the axis", swap(STAGE, [["tall = L.foot - y0;", "tall = L.payBot - y0 + 6;"]]), leaves],
     ["the lowest desk cuts the table's last row", swap(VIEWJS, [["rows.length)), 24, 48)", "rows.length)), 28, 48)"]]), (m) => lowest(m), { height: 880 }],
     ["the stake takes the table's room", swap(CSS, [["height: clamp(120px, 14vh, 216px);", "height: 380px;"]]), async (m) => { await press(m.page, "quiet"); return [...await fits(m.page, "plant"), ...await beside(m.page)]; }],
     ["the best of a narrow structure is not named", swap(STAGE, [[".concat([{ x: b + 9, y: y + 4, anchor: \"start\" }, { x: a - 9, y: y + 4, anchor: \"end\" }])", ""]]), async (m) => { await press(m.page, "quiet"); return numbers(m.page, truth(DAYS.month, "quiet"), "mine"); }, { api: { lk: () => strips() } }],

@@ -180,6 +180,18 @@
   .vw-stake { flex: none; min-height: 0; }
   .vw-stake-p { flex: none; height: clamp(120px, 14vh, 216px); }
 }
+@media (min-width: 1200px) and (max-height: 879.98px) {
+  .vw { grid-template-rows: auto auto auto auto minmax(151px, 1fr); }
+  .vw-card, .vw[data-bare] .vw-card { grid-row: 4; min-height: 0; margin-bottom: 12px; }
+  .vw > .vw-table, .vw:not([data-bare]) > .vw-table { display: flex; }
+  .vw[data-bare] #vwAll { display: inline-flex; }
+  .vw-stake { flex: none; min-height: 0; }
+  .vw-stake-p { flex: none; height: 96px; }
+}
+@media (min-width: 1200px) and (max-height: 739.98px) {
+  .vw { grid-template-rows: auto auto auto auto minmax(127px, 1fr); }
+  .vw-stake-p { height: 72px; }
+}
 @media (min-width: 2000px) and (min-height: 1100px) {
   .vw { grid-template-columns: minmax(0, 1fr) 680px; }
 }

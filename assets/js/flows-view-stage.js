@@ -75,7 +75,7 @@
       g.clip("evenodd");
     }
     function payoff(o, i0, i1) {
-      const zero = o.zero, y0 = L.payTop - 8, tall = L.payBot - y0 + 6;
+      const zero = o.zero, y0 = L.payTop - 8, tall = L.foot - y0;
       g.save();
       g.beginPath(); g.rect(0, y0, L.W, tall); g.clip();
       if (o.shown > 0.01) for (const [tone, a, b] of [["up", y0, zero], ["down", zero, L.payBot + 6]]) {
