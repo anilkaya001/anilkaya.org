@@ -6,6 +6,8 @@
 .bench .lab { padding: calc(var(--bar-h) + var(--safe-t)) var(--page-r) 0 var(--page-l); }
 
 .course-main { display: flex; flex-direction: column; min-height: calc(100vh - var(--bar-h) - var(--safe-t) - var(--foot-room)); min-height: calc(100dvh - var(--bar-h) - var(--safe-t) - var(--foot-room)); }
+.course { min-height: calc(100vh - var(--bar-h) - var(--safe-t)); min-height: calc(100dvh - var(--bar-h) - var(--safe-t)); }
+.course-main.is-empty .course-foot { visibility: hidden; }
 .course-head { padding-top: var(--s-12); }
 .course-head__line { display: flex; align-items: center; gap: 0 var(--s-24); min-height: 44px; }
 .course-head h1 { font: 500 20px / 28px var(--font-text); letter-spacing: -0.015em; }
@@ -109,6 +111,7 @@
 .bk--proof[open]::after { content: ""; position: absolute; right: 2px; bottom: 10px; width: 6px; height: 6px; background: var(--white-hot); box-shadow: var(--lit); }
 @keyframes bk-in { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes bk-grow { from { transform: scaleY(0); } }
+.mx svg { display: inline-block; max-width: none; }
 .mx--d { display: flex; align-items: center; justify-content: space-between; gap: var(--s-24); margin-block: var(--s-24); overflow-x: auto; overflow-y: hidden; padding-block: 4px; scrollbar-width: none; color: var(--white-hot); font-size: calc(22px * var(--fit, 1)); }
 .mx--d svg { flex: none; }
 .mx__n { flex: none; color: var(--label-3); font: var(--t-15); }
@@ -363,7 +366,8 @@
 .course-foot__then b { margin-right: 4px; color: var(--label-2); font-weight: 500; }
 #cNext { grid-column: 4; }
 
-.course-sheet { width: min(640px, calc(100vw - 48px)); }
+.course-sheet { background: var(--surface-2); }
+@media (min-width: 768px) { .course-sheet { width: min(640px, calc(100vw - 48px)); } }
 .course-sheet__facts { color: var(--label-2); font: var(--t-15); }
 .course-sheet__can { margin-top: var(--s-12); padding: 0; list-style: none; color: var(--label-2); font: var(--t-15); }
 .course-sheet__can li + li { margin-top: 4px; }
@@ -450,6 +454,7 @@
   .stage__split .stage__figs[data-draws]:empty { min-height: 0; margin: 0; border: 0; }
   .stage__split .stage__figs[data-draws]:empty::after { content: none; }
   .stage__solo.has-touch { grid-template-columns: minmax(0, 1fr); gap: var(--s-32) 0; }
+  .stage__text .stage__touch { margin-block: var(--s-32); }
   .stage__touch { position: relative; top: 0; }
   .desk, .desk__code { grid-template-columns: minmax(0, 1fr); }
   .desk { padding-top: 0; }

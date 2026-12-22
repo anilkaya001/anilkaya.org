@@ -165,7 +165,7 @@
     : "None. Start here.";
 
   root.innerHTML =
-    '<section class="course-main">' +
+    '<section class="course-main is-empty">' +
       '<header class="course-head">' +
         '<div class="course-head__line">' +
           "<h1>" + esc(topic.title) + "</h1>" +
@@ -257,7 +257,7 @@
     if (!seg) return;
     seg.classList.add("is-read");
     const i = +seg.dataset.i, box = navEl.getBoundingClientRect(), r = seg.getBoundingClientRect();
-    reading.innerHTML = "<b>" + (i + 1) + "</b> " + esc(stages[i].title) + " <span>" + KIND[stages[i].type].toLowerCase() + "</span>";
+    reading.innerHTML = "<b>" + (i + 1) + "</b> " + setting(stages[i].title, false) + " <span>" + KIND[stages[i].type].toLowerCase() + "</span>";
     const room = box.width - reading.offsetWidth;
     reading.style.transform = "translateX(" + Math.max(0, Math.min(room, r.left - box.left)).toFixed(1) + "px)";
   }
@@ -328,7 +328,7 @@
       '<p class="course-sheet__facts">' + esc(meta.level) + ". Needs: " + prerequisiteHTML + "</p>" +
       '<ul class="course-sheet__can">' + (meta.outcomes || []).map((line) => "<li>" + esc(line) + "</li>").join("") + "</ul>" +
       topic.modules.map((m, mi) => "<h3>" + esc(m.title) + '</h3><ol class="course-sheet__rows">' + stages.map((s, i) => (s.mi !== mi ? "" :
-        '<li><button type="button" data-go="' + i + '"' + (i === shown ? ' aria-current="step"' : "") + (done.has(i) ? ' class="is-done"' : "") + '><i aria-hidden="true"></i><span>' + esc(s.title) + "</span><small>" + KIND[s.type] + (done.has(i) ? ", done" : "") + "</small></button></li>")).join("") + "</ol>").join("") + "</div>";
+        '<li><button type="button" data-go="' + i + '"' + (i === shown ? ' aria-current="step"' : "") + (done.has(i) ? ' class="is-done"' : "") + '><i aria-hidden="true"></i><span>' + setting(s.title, false) + "</span><small>" + KIND[s.type] + (done.has(i) ? ", done" : "") + "</small></button></li>")).join("") + "</ol>").join("") + "</div>";
     sheet.showModal();
     const here = sheet.querySelector('[aria-current="step"]');
     if (here) here.scrollIntoView({ block: "center" });
@@ -353,6 +353,12 @@
     const note = el(block.matches("li") ? "div" : "p", "cite__note", ref.html); note.setAttribute("role", "note");
     if (block.matches("li, td")) block.append(note); else block.after(note);
   }
+  const narrow = matchMedia("(max-width: 999.98px)");
+  function seat(body, host) {
+    const text = body.querySelector(".stage__text"), lines = text ? [...text.children].filter((node) => node.matches("p, .mx--d")) : [];
+    if (narrow.matches && lines.length > 1) lines[1].after(host); else body.append(host);
+  }
+  narrow.addEventListener("change", () => { const body = stageEl.querySelector(".has-touch"), host = stageEl.querySelector(".stage__touch"); if (body && host) seat(body, host); });
   function fitMaths() {
     stageEl.querySelectorAll(".mx--d").forEach((box) => {
       box.style.removeProperty("--fit");
@@ -758,7 +764,7 @@
       ? (remaining > 0 ? (readPending ? "Complete & next unfinished" : "Next unfinished, " + remaining + " left") : (readPending ? "Complete & finish" : "Finish"))
       : (readPending ? "Complete & next" : "Next");
     nextBtn.classList.toggle("btn--soft", st.type !== "read" && !done.has(shown));
-    thenEl.innerHTML = last ? "" : "<b>" + (shown + 2) + "</b> " + esc(stages[shown + 1].title);
+    thenEl.innerHTML = last ? "" : "<b>" + (shown + 2) + "</b> " + setting(stages[shown + 1].title, false);
   }
 
   function workFor(st, i) {
@@ -800,7 +806,7 @@
     }
     if (alive) { alive.end(); alive = null; }
     const film = filmOf(st), host = film ? el("div", "stage__touch") : null;
-    if (host) { body.classList.add("has-touch"); body.append(host); }
+    if (host) { body.classList.add("has-touch"); seat(body, host); }
     stageEl.appendChild(body);
     if (st.si === topic.modules[st.mi].stages.length - 1) stageEl.append(...referencesOf(st.mi));
     fitMaths();
@@ -810,6 +816,7 @@
     }
     shown = i;
     seen = -1;
+    stageEl.parentElement.classList.remove("is-empty");
     requestAnimationFrame(() => requestAnimationFrame(() => { if (shown === i) seen = i; }));
 
     prevBtn.disabled = i === 0;
