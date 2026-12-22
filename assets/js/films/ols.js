@@ -62,7 +62,7 @@
     drive: { land: [[1000, 0], [3600, N + 8, "line"]] },
     at(s) { s.count = Math.round(clamp(s.land - 7, 0, N - 1)) + 1; },
     figure: (s) => (s.held ? `${fixed(s.px, 1)}, ${fixed(s.py, 1)}` : fixed(s.count)),
-    say: (s) => (s.held ? "How far along is its x, how far up is its y." : s.count < 2 ? "One observation: an x and a y." : "Each light is one observation: an x and a y."),
+    say: (s) => (s.held ? "Across is its x. Up is its y." : s.count < 2 ? "One observation: an x and a y." : "Each light is one observation: an x and a y."),
     note: "Simulated here: y = 1 + 0.8x + noise, so the truth is known.",
     draw(p, s, box) {
       const c = cloud(box, true), mx = c.X(s.px), my = c.Y(s.py), o = { r: box.small ? 2.1 : 2.8, k: 0, glow: 0 };
