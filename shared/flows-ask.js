@@ -567,7 +567,7 @@ function oneCard(t, card, at, st) {
 
     const n = { score, convictionOf100: conv, convictionScale: 100, regime: label };
     if (st !== null && st.rank !== null && st.rows !== null) {
-      say += " It sits at rank " + st.rank + " of " + st.rows + " on the " + st.side + " board.";
+      say += " It sits at rank " + st.rank + " of " + st.rows + " on the " + (st.side === "short" ? "Bearish" : "Bullish") + " board.";
       n.boardRank = st.rank; n.boardRows = st.rows; n.side = st.side;
     }
     out.push(f("card:" + t + "/standing", [t, "score", "conviction", "agreement", "rank", "regime"], say, n));
@@ -1183,7 +1183,7 @@ export function selectFacts(index, question, options) {
       (capped ? ", cut at the cap." : ".");
   }
 
-  return { picked, capped, why, withheld, subjectApplied: subject.length > 0 };
+  return { picked, capped, why, withheld, matched: matched.length, subjectApplied: subject.length > 0 };
 }
 
 const WORD_NUMBERS = new Map([

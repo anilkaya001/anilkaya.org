@@ -140,6 +140,7 @@
     has: function (t) { return version(t) > 0; },
     framed: framed,
     status: function () { return S.status; },
+    rows: function () { return S.at; },
     plain: function () { var out = new Map(); S.at.forEach(function (e, t) { if (e[3]) out.set(t, e[3]); }); return out; },
     mark: mark,
     monogram: monogram,

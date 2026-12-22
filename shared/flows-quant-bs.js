@@ -363,6 +363,8 @@ export function parityForward(input) {
   return { F, D, r, q: r - Math.log(F / S) / T, pairs: pairs.length, method: "regression" };
 }
 
+export const asEuropean = (row) => (row.eep > 0 ? { ...row, bid: Math.max(0, row.bid - row.eep), ask: Math.max(0, row.ask - row.eep) } : row);
+
 export function impliedCarry(input) {
   const { S, F, r = 0, T } = input || {};
   if (!(S > 0) || !(F > 0) || !(T > 0)) return null;

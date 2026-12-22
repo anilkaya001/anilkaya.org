@@ -11,6 +11,9 @@ export const VOLMAP = Object.freeze({
     Object.freeze({ id: "maxPain", label: "Max pain" }),
   ]),
   HISTORY_MIN: 20,
+  CURVE_N: 60,
+  SMILE_PAD: 0.08,
+  SMILE_MIN: 0.04,
 });
 
 export const VOLMAP_WHY = Object.freeze({
@@ -63,6 +66,24 @@ function historyOf(term, expiry) {
   return band;
 }
 
+function smileOf(e, row, slice, readers) {
+  const bands = typeof readers.readBands === "function" ? readers.readBands(e.bands) : [];
+  const reach = VOLMAP.Z_MAX + VOLMAP.Z_STEP / 2;
+  const quotes = bands.map((b) => ({ strike: b.K, z: zOf(b.K, row.F, row.sd), lo: b.lo, hi: b.hi })).filter((q) => Math.abs(q.z) <= reach);
+  if (!quotes.length) return null;
+  const curve = [];
+  if (slice && row.zq !== null) {
+    const from = Math.max(-reach, row.zq[0]), to = Math.min(reach, row.zq[1]);
+    for (let i = 0; i <= VOLMAP.CURVE_N; i++) {
+      const z = from + ((to - from) * i) / VOLMAP.CURVE_N, iv = fin(readers.sliceVolK(slice, z * row.sd));
+      if (iv !== null) curve.push([z, iv]);
+    }
+  }
+  const seen = quotes.map((q) => (q.lo + q.hi) / 2).concat(curve.map((p) => p[1]));
+  const lo = Math.min(...seen), hi = Math.max(...seen), pad = Math.max(VOLMAP.SMILE_PAD * (hi - lo), VOLMAP.SMILE_MIN / 2 - (hi - lo) / 2);
+  return { quotes, curve, share: slice ? fin(e.smile.fitInTwoSided) : null, two: fin(e.smile.twoSided), kept: bands.length, lo: Math.max(0, lo - pad), hi: hi + pad };
+}
+
 function rowOf(e, readers, z, term, eventDay) {
   const dte = fin(e.dte), T = pos(e.T), F = pos(isObj(e.forward) ? e.forward.F : null);
   if (!isDay(e.expiry) || dte === null || !(dte > 0) || T === null || F === null) return null;
@@ -80,9 +101,10 @@ function rowOf(e, readers, z, term, eventDay) {
     iv: z.map(() => null), inside: z.map(() => false), strike: z.map((v) => (sd === null ? null : F * Math.exp(v * sd))),
     rr25: null, bf25: null, put25: null, call25: null,
     event: eventDay !== null && e.expiry === eventDay, history: historyOf(term, e.expiry),
-    lo: sd === null ? null : F * Math.exp(-sd), hi: sd === null ? null : F * Math.exp(sd),
+    lo: sd === null ? null : F * Math.exp(-sd), hi: sd === null ? null : F * Math.exp(sd), smile: null,
   };
   if (sd === null) return row;
+  if (smile) row.smile = smileOf(e, row, slice, readers);
   if (slice) {
     for (let j = 0; j < z.length; j++) {
       const k = z[j] * sd;

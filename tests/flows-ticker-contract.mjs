@@ -68,6 +68,8 @@ async function mount(page, card, o = {}) {
     meta: o.meta || { status: "pending" },
     events: o.events || { status: "pending", rows: [] },
     roster: o.roster || { status: "pending" },
+    names: o.names,
+    universe: o.universe,
     now: o.now || { serverNow: Date.parse("2026-08-24T22:00:00Z"), phase: { phase: "closed", session: card ? card.sessionDate : "2026-08-24", trading: false, endsAt: null }, keys: {} },
   };
   const requested = [];
@@ -195,8 +197,8 @@ const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow"
   const body = block.slice(0, block.indexOf("};"));
   const map = new Map([...body.matchAll(/([A-Za-z_][A-Za-z0-9_]*): "([a-zA-Z-]+)"/g)].map((m) => [m[1], m[2]]));
   const built = new Set([...TICKER_SRC.matchAll(/mod\(\{ id: "(m-[a-z]+)"/g)].map((m) => m[1]).filter((id) => id !== "m-ideas"));
-  eq([...built].sort().join(" "), [...MODULES, "m-screen", "m-private", "m-fin"].sort().join(" "),
-     "the page builds exactly the thirteen dossier modules this contract sweeps, plus the private-markets lens and the Financials module, each of which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
+  eq([...built].sort().join(" "), [...MODULES, "m-screen", "m-private", "m-fin", "m-days"].sort().join(" "),
+     "the page builds exactly the thirteen dossier modules this contract sweeps, plus the private-markets lens, the Financials module and Days like this, each of which exists only behind its switch and has its own suite, plus the lite page's Screen, swept by its own block below, and the glance's Ideas tab, which only holds the verdict");
   for (const p of TICKER_PANELS) {
     ok(map.has(p.key), `registry panel "${p.key}" is placed in a module by the page's panel map — a panel no module reads is a feed call nobody sees`);
     ok(built.has(map.get(p.key)) || map.get(p.key) === "ftHero", `and "${p.key}" is placed in ${map.get(p.key)}, a module the page actually builds`);
@@ -241,9 +243,10 @@ const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow"
   const at = (s) => served.indexOf(s);
   ok(at(`/assets/css/flows-ticker.css?v=${VERSION}`) > at(`/assets/css/flows.css?v=${VERSION}`),
      "the route stylesheet is linked after the shared one, at the canonical asset version, through the per-route stylesheet hook");
-  const ui = at(`/assets/js/flows-ui.js?v=${VERSION}`), chart = at(`/assets/js/flows-chart.js?v=${VERSION}`);
-  const fresh = at(`/assets/js/flows-fresh.js?v=${VERSION}`);
-  const quant = at(`/assets/js/flows-quant-read.bundle.js?v=${VERSION}`), tick = at(`/assets/js/flows-ticker.js?v=${VERSION}`);
+  const runs = (f) => at('<script src="/assets/js/' + f);
+  const ui = runs(`flows-ui.js?v=${VERSION}`), chart = runs(`flows-chart.js?v=${VERSION}`);
+  const fresh = runs(`flows-fresh.js?v=${VERSION}`);
+  const quant = runs(`flows-quant-read.bundle.js?v=${VERSION}`), tick = runs(`flows-ticker.js?v=${VERSION}`);
   ok(ui > 0 && ui < chart && chart < fresh && fresh < quant && quant < tick,
      "the scripts load in dependency order: the Depth primitives, the chart library, the freshness layer, the pricing bundle, then the controller");
   for (const gone of ["flows-panels.js", "flows-drawers.js", "flows-cursor.js"]) ok(!served.includes(gone), `the page no longer links ${gone}`);
@@ -365,7 +368,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1071, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3)`);
+    ok(words < 1077, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3), and 1,076 once Days like this put its three-word name in the dock and in the section index (6)`);
     await page.close();
   }
 
@@ -674,28 +677,31 @@ try {
 
   {
     const card = withChain[0];
-    const boards = { long: { deep: 2, rows: [{ t: "AAA", r: 1, s: 40, dp: 1 }, { t: "BBB", r: 2, s: 30, dp: 1 }] } };
+    const universe = { v: 1, status: "ok", sessionDate: card.sessionDate, generatedAt: card.generatedAt, hz: 21, ahead: [], n: 3, t: [card.ticker, "GLD", "QQQ"], sectors: ["Technology"], sec: [0, null, null],
+      units: { px: ["usd", 100], chg: ["frac", 10000], mcap: ["usd", 1e-6], iv30: ["frac", 1000], ivp: ["pct", 1], im5: ["frac", 1000], sig: ["frac", 100000], ed: ["sessions", 1] },
+      cols: { px: [12345, 24050, 51020], chg: [123, -45, null], mcap: [9e5, null, null], iv30: [412, 181, 205], ivp: [77, 40, 52], im5: [31, 14, 16], sig: [1800, 700, 900], ed: [9, null, null] } };
     const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await mount(page, card, { boards, roster: { v: 1, sessionDate: card.sessionDate, depth: { AAA: "board", GLD: "fund", NVDA: "focus", COST: "cross" } } });
+    await mount(page, card, { universe, names: { v: 1, status: "ok", t: [card.ticker, "GLD", "QQQ"], nm: ["Example Holdings", "Example Gold Trust", "Example Index Trust"], lg: ["", "", ""], d: ["2026-08-20", "2026-08-20", "2026-08-20"] } });
     await page.waitForTimeout(400);
-    eq(page._requested.filter((u) => u.startsWith("board")).length, 0, "loading a named ticker page fetches NO board — the name switcher's cost is paid only by the readers who use it");
-    ok(await page.evaluate(() => !!document.getElementById("fxSearch")), "but the switcher is there, in the toolbar, on every width");
+    const reads = (u) => u.startsWith("universe?cols=t,px,chg");
+    eq(page._requested.filter((u) => u.startsWith("board") || reads(u)).length, 0, "loading a named ticker page fetches no board and none of the bar's prices: their cost is paid only by the readers who open it");
+    ok(await page.evaluate(() => !!document.getElementById("fxSearch")), "but the bar's opener is there, in the toolbar, on every width");
     await page.click("#fxSearch");
-    await page.waitForFunction(() => /AAA/.test((document.querySelector(".ui-pal") || {}).textContent || ""), null, { timeout: 5000 });
-    ok(page._requested.some((u) => u.startsWith("board")), "opening it fetches the boards, then");
-    await page.waitForFunction(() => /COST/.test((document.querySelector(".ui-pal") || {}).textContent || ""), null, { timeout: 5000 }).catch(() => {});
-    const pal = await page.evaluate(() => [...document.querySelectorAll(".ui-pal-opt")].map((o) => [o.querySelector("b").textContent, o.children[1].textContent, !!o.children[1].querySelector("svg")]));
-    eq(pal.slice(0, 2).map((r) => r[0]).sort().join(" "), "GLD NVDA", `T10: the palette reads the roster, focus names and funds one keystroke away (${pal.map((r) => r[0]).join(" ")})`);
-    const word = Object.fromEntries(pal.map((r) => [r[0], r[1]]));
-    ok(/Focus/.test(word.NVDA) && /ETF/.test(word.GLD) && /Card/.test(word.COST) && !/\b(focus|fund|cross)\b/.test(pal.map((r) => r[1]).join(" ")),
-       `each roster row says its depth in the picker's own short words, never the raw depth (${JSON.stringify(word)})`);
-    ok(pal.filter((r) => ["GLD", "NVDA", "COST"].includes(r[0])).every((r) => r[2]), "beside its depth glyph");
+    await page.waitForSelector('#fxPalL [data-sec="subject"] [role="option"]', { timeout: 15000 });
+    const mine = await page.evaluate(() => [...document.querySelectorAll('#fxPalL [data-sec="subject"] [role="option"]')].map((o) => [o.querySelector("kbd").textContent, o.getAttribute("href")]));
+    ok(mine.length >= 12 && mine.every(([code, href]) => /^[A-Z0-9]{2,6}$/.test(code) && href.includes(encodeURIComponent(card.ticker))), `T10: ON A NAME'S PAGE THE BAR OPENS ON ITS FUNCTIONS, each addressed to it (${mine.map((r) => r[0]).join(" ")})`);
+    ok(new Set(mine.map((r) => r[0])).size === mine.length, "no function twice");
+    await page.waitForFunction(() => /close|Live/.test((document.getElementById("fxPalF") || {}).textContent || ""), null, { timeout: 8000 });
+    eq(page._requested.filter(reads).length, 1, "opening it reads the prices, once");
+    await page.keyboard.type("gld");
+    const first = await page.waitForFunction(() => { const r = document.querySelector('#fxPalL [aria-selected="true"]'); return r && /GLD/.test(r.textContent) && /240\.50/.test(r.textContent) ? [r.getAttribute("href"), r.textContent] : null; }, null, { timeout: 8000 }).then((h) => h.jsonValue());
+    ok(first[0] === "/flows/ticker/?t=GLD" && /240\.50/.test(first[1]) && first[1].includes("\u22120.45%"), `T10: a typed name is one keystroke away with its price and its move (${JSON.stringify(first)})`);
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
     ok(await page.evaluate((n) => document.querySelectorAll("#ftGrid > section:not(#m-ideas)").length === n && !document.getElementById("ftGrid").hidden, MODULES.length), "and closing it leaves the dossier exactly where it was");
-    eq(errors.length, 0, `the switcher throws nothing (${errors.join("; ")})`);
+    eq(errors.length, 0, `the bar throws nothing (${errors.join("; ")})`);
     await page.close();
   }
 

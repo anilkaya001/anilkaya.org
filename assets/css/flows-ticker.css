@@ -498,6 +498,7 @@ button.ft-idea-t:hover { color: var(--accent-ink); }
 .ftg-cross-h { stroke: var(--label-2); stroke-opacity: 1; stroke-dasharray: 4 4; }
 .ftg-xtag[hidden] { display: none; }
 .ftg-xtag rect { fill: var(--label-2); }
+.ftg-xtag rect:first-child { fill: var(--surface-1); }
 .ftg-xtag text, .ftg-ptag text { fill: var(--surface-1); font-size: 11px; font-weight: 600; }
 .ftg-ptag rect { fill: var(--up-mark); }
 .ftg-ptag.is-down rect { fill: var(--down-mark); }
@@ -513,6 +514,9 @@ button.ft-idea-t:hover { color: var(--accent-ink); }
 .ftg-nf { stroke: var(--label-3); stroke-width: 1.4; stroke-dasharray: 5 4; }
 .ftg-nf-t { fill: var(--label-2); font-size: 10.5px; }
 .ftg-qd { fill: var(--label-1); stroke: var(--surface-1); stroke-width: 0.8; }
+.ftg-wk { fill: none; stroke: var(--label-1); stroke-width: 1.5; stroke-opacity: 0.6; }
+.ftg-wo { fill: none; stroke: var(--label-1); stroke-width: 1; stroke-opacity: 0.85; }
+.ftg-in-n { fill: var(--label-1); }
 .ftg-d25p { fill: var(--down); stroke: var(--surface-1); stroke-width: 1; }
 .ftg-d25c { fill: var(--up); stroke: var(--surface-1); stroke-width: 1; }
 .ftg-d25p-t { fill: var(--down); font-size: 10.5px; font-weight: 600; }

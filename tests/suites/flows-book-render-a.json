@@ -1,0 +1,1 @@
+{"name": "flows-book-render-a", "class": "C", "group": "shard", "timing": false, "medianS": 120, "timeoutS": 900, "shard": 20, "command": "node --disable-warning=ExperimentalWarning flows-book-render.mjs --part=1/7", "files": ["flows-book-render.mjs"], "covers": ["schema.sql","worker.js"]}
