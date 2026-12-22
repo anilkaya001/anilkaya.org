@@ -129,7 +129,7 @@ function curveFaults(dir) {
   const told = readJson(dir, "-meta.json").curves || null, all = engines(dir).filter((x) => x.eng && Array.isArray(x.eng.expiries));
   const rows = all.flatMap((x) => x.eng.expiries.map((e) => ({ x, e }))).filter(({ e }) => e.smile);
   const names = rows.filter(({ x }) => !["fund", "index"].includes(x.card.depth)), curves = rows.filter(({ e }) => e.smile.method === "curve");
-  say(told && told.failed === 0 && told.expiries === names.length && told.curve === names.filter(({ e }) => e.smile.method === "curve").length, `THE RUN RECORD COUNTS THE CURVES AS THEY WERE PUBLISHED (${told && told.curve} of ${told && told.expiries} against ${names.length})`);
+  say(told && told.failed === 0 && told.expiries === names.length && told.curve === names.filter(({ e }) => e.smile.method === "curve" && e.smile.bent !== true).length, `THE RUN RECORD COUNTS THE CURVES AS THEY WERE PUBLISHED, and a slice with a bent wing as none (${told && told.curve} of ${told && told.expiries} against ${names.length})`);
   say(curves.length >= 10 && curves.every(({ e }) => { const s = sliceFromSummary(e); return s && s.method === "curve" && smileGate(e.smile).sound; }), `each published curve is read back as a curve and passes the gate (${curves.length})`);
   say(told && told.quoted > 0 && told.inside[2] >= 0.9, "the median expiry with twenty two-sided quotes or more has nine in ten of them inside");
   say(all.every(({ eng }) => eng.assumptions.early === "priced"), "every card says its quotes were read less the right to exercise early");
