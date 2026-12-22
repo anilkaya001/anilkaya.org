@@ -61,7 +61,7 @@ eq(table.rows.filter((r) => r.path.length > "/flows/".length && !r.path.endsWith
   ok(!/style=|<script|\d\.\d{2,}/.test(owner) && !/#[0-9a-f]{3,8}\b/i.test(owner.replace(/&#\d+;/g, "")), "the drawings carry no colour, no script and no coordinate finer than a tenth");
   ok((owner.match(/<h2 id="am-q\d+">[^<]+\?<\/h2>/g) || []).length === 7 && (member.match(/<h2 /g) || []).length === 6, "each group is the question it answers, and a group with nothing open is left out");
   const spans = (html) => [...html.matchAll(/data-n="(\d)" data-span="(\d)"/g)].map((m) => +m[2]).reduce((x, y) => x + y, 0);
-  eq([spans(owner) % 7, spans(member) % 7], [0, 0], "Home takes the columns the other groups leave, so the last row is full");
+  eq([spans(owner) % 8, spans(member) % 8], [0, 0], "Home takes the columns the other groups leave, so the last row of the eight is full");
   const disabled = map(await (await call("anilkaya", "/flows/atlas/", { FLOWS_MOVES: "off" })).text());
   ok(!links(disabled).includes("/flows/moves/") && links(disabled).includes("/flows/rotation/"), "an explicit off hides a tool from the owner too");
 }
