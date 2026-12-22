@@ -1,5 +1,5 @@
 import {
-  ROTATION_FUNDS, ROTATION_MIN_FUNDS, ROTATION_WARMUP, conventions, gapSeries, lambdaOf, pointAt, quadOf, weekEnds,
+  ROTATION_FIRST, ROTATION_FUNDS, ROTATION_MIN_FUNDS, ROTATION_NORMS, ROTATION_WARMUP, conventions, gapSeries, lambdaOf, pointAt, quadOf, sinceFirst, weekEnds,
 } from "./flows-rotation.js";
 import { centsOf } from "./flows-sides.js";
 import { apportion } from "./flows-sfc.js";
@@ -191,8 +191,9 @@ export function flowPlane(p) {
     const s = stockSeries(x[t], aligned.g[t]);
     const by = {};
     const lastQuads = [];
+    const gaps = Object.fromEntries(ROTATION_NORMS.map((norm) => [norm, gapSeries(s, norm).map((v) => (v === null ? null : v / 100))]));
     for (const c of convs) {
-      const gap = gapSeries(s, c.norm).map((v) => (v === null ? null : v / 100));
+      const gap = gaps[c.norm];
       by[c.norm + "|" + c.vel] = weeks.map((k) => pointAt(gap, k, c.vel));
       const pt = pointAt(gap, last, c.vel);
       lastQuads.push(pt ? quadOf(pt) : null);
@@ -202,13 +203,13 @@ export function flowPlane(p) {
     let stock = 0;
     for (let k = from; k <= last; k++) stock += x[t][k];
     return {
-      t, group: ROTATION_FUNDS.find((f) => f.t === t).group, tails: by, quads: lastQuads, held, robust,
+      t, group: ROTATION_FUNDS.find((f) => f.t === t).group, gap: sinceFirst(gaps), tails: by, quads: lastQuads, held, robust,
       last: { g: aligned.g[t][last], n: aligned.n[t][last], x: x[t][last], stock },
     };
   });
   return {
     v: ROTATION_FLOW_VERSION, status: "ok", asOf: dates[last], sessions: dates.length, from: dates[0],
-    conventions: convs, weeks: weeks.map((k) => dates[k]), funds, absent,
+    conventions: convs, weeks: weeks.map((k) => dates[k]), days: dates.slice(ROTATION_FIRST), warm: ROTATION_WARMUP - ROTATION_FIRST, funds, absent,
     group: { g: gross[last], n: net[last], stockFrom: dates[from], stockSessions: last - from + 1 },
   };
 }

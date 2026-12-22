@@ -3,7 +3,7 @@ import { vnum, isoDay, sessionsBetween } from "./flows-cross.js";
 import { median } from "./flows-stats.js";
 import { askShareRead } from "./flows-tape-stats.js";
 import { opById } from "./flows-vendor-ops.js";
-import { formatScaled, wholePercent } from "./flows-display-round.js";
+import { fixedHalfUp, formatScaled, wholePercent } from "./flows-display-round.js";
 import { usableX, exSplit, ETF_TOP } from "./flows-vendor-extras.js";
 import { easternDay, phaseAt, sessionClose } from "./flows-freshness.js";
 import { stamp as trtStamp } from "./flows-time.js";
@@ -219,23 +219,24 @@ export function showValue(v, unit, o = {}) {
   if (!isNum(v)) return "";
   const plus = o.signed === true && v > 0 ? "+" : "";
   const d = isNum(o.digits) ? o.digits : null;
+  const fixed = (dp, shift) => fixedHalfUp(Math.abs(v), dp, shift);
   switch (unit) {
     case "usd": {
       const c = compact(v);
-      const body = c !== null ? "$" + c : "$" + Math.abs(v).toFixed(d ?? (Math.abs(v) >= 100 ? 0 : 2));
+      const body = c !== null ? "$" + c : "$" + fixed(d ?? (Math.abs(v) >= 100 ? 0 : 2));
       return plus + (v < 0 ? MINUS : "") + body;
     }
-    case "usd/share": return plus + (v < 0 ? MINUS : "") + "$" + Math.abs(v).toFixed(d ?? 2);
+    case "usd/share": return plus + (v < 0 ? MINUS : "") + "$" + fixed(d ?? 2);
     case "fraction": {
       const p = v * 100;
       const digits = d ?? (Math.abs(p) >= 100 ? 0 : Math.abs(p) >= 10 ? 1 : 2);
-      return plus + signed(p, Math.abs(p).toFixed(digits)) + "%";
+      return plus + signed(p, fixed(digits, 2)) + "%";
     }
-    case "pct": return plus + signed(v, Math.abs(v).toFixed(d ?? 1)) + "%";
-    case "vol": return signed(v * 100, Math.abs(v * 100).toFixed(d ?? 1)) + "% annualised";
-    case "ratio": return plus + signed(v, Math.abs(v).toFixed(d ?? 2));
-    case "x": return plus + signed(v, Math.abs(v).toFixed(d ?? 1)) + "x";
-    case "index100": return Math.abs(v).toFixed(d ?? 1) + " of 100";
+    case "pct": return plus + signed(v, fixed(d ?? 1)) + "%";
+    case "vol": return signed(v, fixed(d ?? 1, 2)) + "% annualised";
+    case "ratio": return plus + signed(v, fixed(d ?? 2));
+    case "x": return plus + signed(v, fixed(d ?? 1)) + "x";
+    case "index100": return fixed(d ?? 1) + " of 100";
     case "bp": return plus + signed(v, String(Math.abs(Math.round(v)))) + " bp";
     case "pctile": return ordinal(v) + " percentile";
     case "sessions": return Math.round(v) + (Math.round(v) === 1 ? " session" : " sessions");
@@ -249,7 +250,7 @@ export function showValue(v, unit, o = {}) {
       return (v < 0 ? MINUS : "") + (c !== null ? c : String(Math.abs(Math.round(v)))) + " contracts";
     }
     case "count": return String(Math.round(v));
-    case "z": return plus + signed(v, Math.abs(v).toFixed(d ?? 2)) + " sd";
+    case "z": return plus + signed(v, fixed(d ?? 2)) + " sd";
     default: return String(v);
   }
 }

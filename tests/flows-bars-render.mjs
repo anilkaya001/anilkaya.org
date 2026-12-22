@@ -183,7 +183,7 @@ const facts = (page) => page.evaluate(() => {
 });
 const closeTo = (p, rgb) => !!p && p[3] > 200 && Math.abs(p[0] - rgb[0]) < 40 && Math.abs(p[1] - rgb[1]) < 40 && Math.abs(p[2] - rgb[2]) < 40;
 const tab = (page) => page.click("#ftTabBars");
-const drawn = (page) => page.waitForFunction(() => { const h = document.querySelector("#ftGlanceChart .ftg-cdl"), a = h && window.FlowsUI && window.FlowsUI.bars && window.FlowsUI.bars.of(h); const s = document.querySelector(".fb-state"); return !!a && ((a.scene() && a.state().n > 0) || (s && !s.hidden && s.querySelector(".fb-why"))); }, null, { timeout: 15000 });
+const drawn = (page) => page.waitForFunction(() => { const h = document.querySelector("#ftGlanceChart .ftg-cdl"), a = h && window.FlowsUI && window.FlowsUI.bars && window.FlowsUI.bars.of(h); const s = document.querySelector(".fb-state"); return !!a && ((a.scene() && a.state().n > 0) || (s && !s.hidden && s.querySelector(".fb-why") && s.querySelector(".fb-why").textContent !== "Reading the bars.")); }, null, { timeout: 15000 }).catch(() => null);
 const size = async (page, label) => { await page.click(`#ftGBarsCtl .ui-seg-i:text-is("${label}")`); await settle(page); };
 
 async function battery(mutate = {}) {
@@ -452,6 +452,39 @@ const knobAt = async (mutate = {}) => {
 ok(await knobAt(), "THE TAB KNOB follows the view: Surface chosen and then folded into the wide pair leaves the knob on Price, the tab now shown");
 ok(!(await knobAt({ [TICKER_JS]: [["      if (want >= 0 && typeof SURF.tabs.pick === \"function\" && SURF.tabs.index() !== want) SURF.tabs.pick(want);\n", ""]] })), "and a build that leaves the knob on the hidden tab fails it");
 
+const LIVE_JS = "/assets/js/flows-ticker-live.js", LUX_NAME_CSS = "/assets/css/flows-lux-name.css";
+const openMarket = async (mutate = {}) => {
+  const html = FLOWS_PAGES.designShell(String(FLOWS_PAGES.tickerPage({ username: "u", bars: true, scenes: true, research: true, design: true })), true), bad = [];
+  const spot = "BARS.api = window.FlowsUI.bars.mount(host, {", shown = { ...mutate, [TICKER_JS]: [[spot, "window.__glance = () => GLANCE.mount; " + spot]] };
+  for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 640]]) {
+    const w = await world({ html, mutate: shown, viewport: { width, height }, touch: width < 600 });
+    try {
+      await drawn(w.page);
+      await w.page.evaluate(async () => {
+        const U = window.FlowsUI;
+        window.FlowsUI = Object.freeze({ ...U, freshFrom: null, freshness: Object.freeze({ ...U.freshness, market: () => ({ open: true }) }), rt: Object.freeze({ ...U.rt, on: () => () => {}, fresh: () => ({ state: "live", session: null }), quote: () => ({ price: 151.5, prevClose: 150, tapeTime: new Date().toISOString() }), gex: () => ({ gOi: -12.3e6, at: Date.now(), lagS: 1 }), alerts: () => null, prints: () => null }) });
+        await window.FlowsUI.defer("live");
+        window.FlowsUI.tickerLive.start({ t: "AAPL", LIVE: {}, glance: window.__glance, take: () => {}, quote: () => null });
+      });
+      await w.page.waitForTimeout(500);
+      await settle(w.page);
+      const r = await w.page.evaluate(() => {
+        const box = (e) => { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); return { t: e.textContent, l: b.left, r: b.right, y0: b.top, y1: b.bottom }; };
+        const seen = (e) => !!e && e.getClientRects().length > 0 && Number(getComputedStyle(e).opacity) > 0, panel = document.querySelector(".ft-gchart").getBoundingClientRect();
+        const note = document.querySelector(".ftg-gx"), n = seen(note) ? box(note) : null, all = [...document.querySelectorAll(".ftg-rh, .ftg-railbox svg text, .fb-read > *, .fb-chip, .ftg-xchip")].filter(seen).map(box);
+        return { n, last: seen(document.querySelector(".ftg-live")), words: all.length, hit: n ? all.filter((o) => o.l < n.r && o.r > n.l && o.y0 < n.y1 - 2 && o.y1 > n.y0 + 2).map((o) => o.t) : null, within: !!n && n.l >= panel.left && n.r <= panel.right };
+      });
+      if (!r.n || !/now \u2212\$12\.3M/.test(r.n.t) || r.last || r.hit.length || !r.within || r.words < 5 || w.errors.length) bad.push(width + ": " + JSON.stringify([r, w.errors[0]]));
+    } finally { await w.close(); }
+  }
+  return bad;
+};
+eq(await openMarket(), [], "AN OPEN MARKET WRITES NOTHING OVER THE CHART'S OTHER WORDS: the dealers' gamma of the moment stands by its own column and the last price is left to the header, on a desk, a tablet and two phones");
+for (const [name, mutate] of [
+  ["the last price printed over the headings", { [LIVE_JS]: [["if (a.hidden !== (!lv || within)) a.hidden = !lv || within;", "if (a.hidden !== !lv) a.hidden = !lv;"]] }],
+  ["the gamma of the moment left in the headings' row", { [LUX_NAME_CSS]: [[".is-cdl .ftg-gx { position: absolute; font: var(--lx-f-micro);", ".is-cdl .ftg-gx { font: var(--lx-f-micro);"]] }],
+]) { ok((await openMarket(mutate)).length > 0, `PLANTED WRONG BUILD FAILS: ${name}`); planted++; }
+
 const PLANTS = [
   ["the Price tab left out of the switch", { [TICKER_JS]: [['const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] :', "const views = false ? [] :"]] }],
   ["the month-ahead tab kept beside the chart", { [TICKER_JS]: [['const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [', 'const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }, { key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: "Month ahead" }] : [']] }],
@@ -466,22 +499,22 @@ const PLANTS = [
   ["the crosshair not handed to the rail", { [TICKER_JS]: [[', onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });', " });"]] }],
   ["a vertical drag that leaves the price scale alone", { [BARS_JS]: [["if (drag.mouse && drag.dom && (drag.vert || Math.abs(dy) > 12)) {", "if (false) {"]] }],
   ["the price scale not stretched from its axis", { [BARS_JS]: [["if (drag.moved && drag.axis && drag.dom) {", "if (false) {"]] }],
-  ["a double click that keeps the dragged scale", { [BARS_JS]: [["const onDouble = () => { if (S.b) { S.view = openView(S.b.n); S.ydom = null; paint(); } };", "const onDouble = () => { if (S.b) { S.view = openView(S.b.n); paint(); } };"]] }],
+  ["a double click that keeps the dragged scale", { [BARS_JS]: [["const fitted = () => { if (S.b) { S.home = true; S.ydom = null; S.view", "const fitted = () => { if (S.b) { S.home = true; S.view"]] }],
   ["Fit chart never offered", { [BARS_JS]: [["if (fitBtn.hidden === away) fitBtn.hidden = !away;", "void away;"]] }],
   ["the old price line still drawn under the candles", { [GLANCE_JS]: [["const pts = L.cdl ? [] : m.hist.map(", "const pts = m.hist.map("]] }],
   ["no way left to choose the expiry", { [GLANCE_JS]: [["      if (!c || !(c.L.stack || c.L.cdl) || !st.m.xp.rows.length) return;", "      if (!c || !c.L.stack || !st.m.xp.rows.length) return;"]] }],
   ["the old chart left as the opening view", { [TICKER_JS]: [['    if (opening && $("ftBars") && SURF.view === "price" && !/^(response|surface)$/.test(new URLSearchParams(location.search).get("chart") || "")) setView("bars");\n', ""]] }],
-  ["the reading rail hidden under the chart", { [TICKER_JS]: [['railEl.hidden = !STATE.glance || (view !== "price" && view !== "bars");', 'railEl.hidden = !STATE.glance || view !== "price";']] }],
+  ["the reading rail hidden under the chart", { [TICKER_JS]: [['STATE.glance && (view === "price" || view === "bars" || ', 'STATE.glance && (view === "price" || ']] }],
   ["the chart's controls kept out of the panel's header", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels, top: 26,', "levels, top: 26,"]] }],
   ["the card's levels not handed to the chart", { [TICKER_JS]: [['bar: $("ftGBarsCtl"), levels, top: 26,', 'bar: $("ftGBarsCtl"), levels: [], top: 26,']] }],
   ["the chart given the whole row", { [TICKER_CSS]: [['.ft-gmain:is([data-view="surface"], [data-view="response"]) > .ft-rail { display: none; }', '.ft-gmain:is([data-view="surface"], [data-view="response"], [data-view="bars"]) > .ft-rail { display: none; }']] }],
   ["the sheet never loaded", { [BARS_JS]: [["    document.head.append(Object.assign(document.createElement(\"link\"), { rel: \"stylesheet\", href, onload: done, onerror: done }));", "    done();"]] }],
   ["rising and falling colours swapped", { [BARS_JS]: [["const color = c.up ? C.up : C.down, x = Math.round(c.x) + 0.5;", "const color = c.up ? C.down : C.up, x = Math.round(c.x) + 0.5;"]] }],
-  ["the reading stuck on the newest bar", { [BARS_JS]: [["      readout(shownAt);", "      readout(b.n - 1);"]] }],
+  ["the reading stuck on the newest bar", { [BARS_JS]: [["      readout(shownAt, at);", "      readout(b.n - 1, null);"]] }],
   ["a keyboard move not read out", { [BARS_JS]: [["      if (keyed) UI.announce(said(j));\n", ""]] }],
-  ["a drag that pans the wrong way", { [BARS_JS]: [["S.view = panView(drag.view, n, -dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));", "S.view = panView(drag.view, n, dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));"]] }],
+  ["a drag that pans the wrong way", { [BARS_JS]: [["S.view = pan(drag.view, -dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));", "S.view = pan(drag.view, dx / ((S.L.x1 - S.L.x0) / (drag.view.to - drag.view.from)));"]] }],
   ["extended hours pressed and nothing redrawn", { [BARS_JS]: [["writePref(S); if (S.raw) rebuild(true); } }, \"Extended hours\");", "writePref(S); } }, \"Extended hours\");"]] }],
-  ["what the reader chose never kept", { [BARS_JS]: [["    try { document.cookie = \"fx_bars=\" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode)) + \"; Path=/flows; Max-Age=31536000; SameSite=Lax\"; } catch (e) { void e; }", "    void S;"]] }],
+  ["what the reader chose never kept", { [BARS_JS]: [["    try { document.cookie = \"fx_bars=\" + encodeURIComponent(prefText(S.tf, S.ext, S.list, IND.encode, S.pick)) + \"; Path=/flows; Max-Age=31536000; SameSite=Lax\"; } catch (e) { void e; }", "    void S;"]] }],
   ["a failed read called Not on card", { [UI_JS]: [['unavailable: { g: "unavailable", word: "Unavailable" },', 'unavailable: { g: "unavailable", word: "Not on card" },']] }],
   ["the month-ahead description under the candles", { [GLANCE_JS]: [['(m.cdl ? out.slice(4, -2) : out).join(" ")', 'out.join(" ")']] }],
   ["a retry that loses the keyboard focus", { [BARS_JS]: [["      if (had) (stateEl.querySelector(\"button.ft-gbtn\") || stateEl.querySelector(\"button\")).focus();\n", ""]] }],
@@ -489,7 +522,7 @@ const PLANTS = [
   ["a refused read drawn as an empty chart with no reason", { [BARS_JS]: [["      showState(\"unavailable\", why, status !== 404);\n", ""]] }],
   ["every size read again on every visit", { [BARS_JS]: [["      if (hit && Date.now() - hit.at < 60000) { S.failed = null; take(hit.p, false); return; }\n", ""]] }],
   ["the same line allowed twice", { [BARS_JS]: [["if (S.list.some((x, q) => q !== k && IND.keyOf(x) === IND.keyOf(cand))) { e.target.value = String(it.params[j]); return; }", "if (false) return;"]] }],
-  ["a bar with no volume counted nowhere", { [BARS_JS]: [["        if (p.counts && p.counts.noVolume) bits.push(p.counts.noVolume + \" with no volume\");\n", ""]] }],
+  ["a bar with no volume counted nowhere", { [BARS_JS]: [["      if (p.counts && p.counts.noVolume) bits.push(p.counts.noVolume + \" with no volume\");\n", ""]] }],
 ];
 const only = process.env.BARS_PLANT ? new RegExp(process.env.BARS_PLANT) : null;
 for (const [name, mutate] of PLANTS) {
