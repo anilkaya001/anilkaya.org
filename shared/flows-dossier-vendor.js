@@ -1,6 +1,7 @@
 import { vnum, isoDay } from "./flows-cross.js";
 import { cleanLabel, tms, isoOf, VENDOR_ROUTES, EXTRACT_VERSIONS } from "./flows-dossier.js";
 import { newsSource } from "./flows-news.js";
+import { headlineOf } from "./flows-headline.js";
 import { unwrap, VENDOR_ENVELOPE } from "./flows-vendor-core.js";
 
 export { unwrap };
@@ -318,13 +319,16 @@ export function reduceNews(raw, ticker) {
   const want = String(ticker || "").toUpperCase();
   const rows = list
     .filter((r) => Array.isArray(r.tickers) && r.tickers.some((t) => typeof t === "string" && t.trim().toUpperCase() === want))
-    .map((r) => ({
-      at: isoOf(tms(r.created_at)),
-      h: str(r.headline, 260),
-      src: cleanLabel(newsSource(r.source), 28),
-      sent: pick(r.sentiment, SENTIMENTS),
-      major: bool(r.is_major),
-    }))
+    .map((r) => {
+      const said = headlineOf(r.headline);
+      return {
+        at: isoOf(tms(r.created_at)),
+        h: str(said.text, 260),
+        src: cleanLabel(said.outlet || newsSource(r.source), 28),
+        sent: pick(r.sentiment, SENTIMENTS),
+        major: bool(r.is_major),
+      };
+    })
     .filter((r) => r.at && r.h)
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
     .slice(0, 12);
