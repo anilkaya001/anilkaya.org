@@ -356,7 +356,9 @@
   }
 
   function privacy() {
-    return el("p", "note placement-privacy", "No points are awarded. Your answers stay on this page and are never stored or sent. Only the five-field placement summary is saved.");
+    const note = el("p", "note placement-privacy", "No points are awarded. Your answers stay on this page and are never stored or sent. Only the ");
+    note.append(el("span", "q-nb", "five-field"), " placement summary is saved.");
+    return note;
   }
 
   function methodMap() {

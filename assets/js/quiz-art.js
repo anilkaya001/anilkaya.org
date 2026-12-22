@@ -426,8 +426,8 @@
     ["gmm", /iv-as/, "nodes"], ["gmm", /weight|variance|efficien/, "ellipse"], ["gmm", /./, "beams"],
     ["foundations", /large-numbers|estimator|monte|influence/, "settle"], ["mle", /robust/, "bell"],
     ["forecast", /stationar/, "series"], ["forecast", /acf|arma|diagnostic|transform/, "memory"],
-    ["coint", /spurious|unit-root/, "walks", { loose: true }], ["coint", /kalman|nowcast|filter/, "fan"], ["financial", /factor/, "cloud"],
-    ["design", /experiment|random/, "settle"], ["design", /synthetic|sdid/, "paths"], ["causalml", /selection|orthogonal|adjust/, "cloud"], ["bayes", /hierarch|shrink|pool/, "sorted"],
+    ["coint", /spurious|unit-root/, "walks", { loose: true }], ["coint", /kalman|nowcast|filter/, "fan"], ["financial", /factor|depend|copula|correlat/, "cloud"],
+    ["design", /experiment|random/, "settle"], ["design", /synthetic|sdid/, "paths"], ["causalml", /selection|orthogonal|adjust/, "cloud"], ["causalml", /propens|overlap|robust/, "sCurve"], ["implied", /premium|variance/, "returns"], ["implied", /signal|flow|predict/, "cloud"], ["bayes", /sampl|chain|metropolis|gibbs|hamilton/, "settle"], ["bayes", /hierarch|shrink|pool/, "sorted"],
   ]);
 
   function specFor(item) {
