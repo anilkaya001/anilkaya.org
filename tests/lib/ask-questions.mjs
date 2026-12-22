@@ -863,4 +863,7 @@ export const QUESTIONS = Object.freeze([
   ["did aapl close above 340 yesterday", {}, "AAPL · price and levels · yesterday · ~close above 340~", "open"],
   ["did nvda finish below 140 on friday", {}, "NVDA · price and levels · Fri Dec 18 · ~finish below 140~", "open"],
   ["was spy above 730 yesterday", {}, "SPY · price and levels · yesterday · ~above 730~", "open"],
+  ["how far could nvda move in two weeks", {}, "NVDA · expected move · over 10 sessions"],
+  ["nvda expected move in the next 5 days", {}, "NVDA · expected move · over 5 sessions"],
+  ["expected move for spy in 3 weeks", {}, "SPY · expected move · over 15 sessions"],
 ]);

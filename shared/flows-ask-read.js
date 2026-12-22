@@ -287,7 +287,7 @@ function frame(ctx, a, b, shared) {
     if (n !== null) { const h = near(n); return { h, exact: h === n }; }
     const w = rawWhen.find((x) => !x.when.past);
     if (!w) return null;
-    const k = w.when.unit === "session" ? w.when.n : w.when.kind === "today" || w.when.text === "tomorrow" ? 1 : /week$/.test(w.when.text) ? 5 : /month$/.test(w.when.text) ? MONTH_SESSIONS : today ? sessionsTo(today, w.when.aim) : null, h = k === null ? 5 : near(k);
+    const k = w.when.n && /^(?:session|day|week)$/.test(w.when.unit) ? w.when.n * (w.when.unit === "week" ? 5 : 1) : w.when.kind === "today" || w.when.text === "tomorrow" ? 1 : /week$/.test(w.when.text) ? 5 : /month$/.test(w.when.text) ? MONTH_SESSIONS : today ? sessionsTo(today, w.when.aim) : null, h = k === null ? 5 : near(k);
     if (h === k) { eat(w); return { h, exact: true }; }
     return { h, exact: false };
   }

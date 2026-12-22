@@ -343,6 +343,7 @@ const PLANTS = [
   ["the ranking by price does not reach the call", "plan", [["...(q.by ? { by: q.by, order: q.order } : {}), ...whenOf(q) }],\n  define", "...whenOf(q) }],\n  define"]], ["carried"]],
   ["a close gone by is answered with a chance", "read", [["whens.every((x) => x.when.past)) return false;", "false) return false;"]], ["keyed"]],
   ["a day three weeks ago is next year's", "read", [["back = once ? { ...once, when: yearBefore(once.when, today) } : today", "back = today"]], ["keyed"]],
+  ["two weeks run to the end of the third", "read", [["/^(?:session|day|week)$/.test(w.when.unit) ?", "/^session$/.test(w.when.unit) ?"]], ["keyed"]],
   ["the best stocks to buy are answered", "read", [["&& !range(a, b).some((k) => WISHED.test(word(k)))", ""]], ["keyed"]],
   ["the worst names are not a ranking", "read", [["asked = crowd || is(\"moved\")", "asked = is(\"moved\")"]], ["keyed"]],
   ["flow expiring today is struck", "read", [["due = dte || range(a, b)", "due = range(a, b)"], ["const seen = dte ? {", "const seen = false ? {"], ["    if (dte) eat(dte);\n", ""]], ["keyed"]],
