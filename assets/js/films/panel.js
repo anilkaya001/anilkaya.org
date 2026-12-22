@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
+  const L = typeof document === "undefined" ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, rng, math, fixed, signed, TONE } = L;
   const G = 8, T = 12, N = G * T, TRUE_B = 0.7, REACH = 1.3;
 
@@ -47,12 +47,12 @@
   }
   function crowd(p, s, f, b, w, o) {
     p.as("obs", o);
-    const q = { r: f.box.phone ? 2.1 : 2.8, k: 0.5, glow: 0.02 };
+    const q = { r: f.box.small ? 2.1 : 2.8, k: 0.5, glow: 0.02 };
     for (let i = 0; i < N; i++) { const [x, y] = seen(s, i, b, w); q.k = i === s.mine ? 0 : (o.lit && ((i / T) | 0) === s.own ? 0.7 : 0.46); p.point(f.X(x), f.Y(y), q); }
     const m = seen(s, s.mine, b, w);
     p.me(f.X(m[0]), f.Y(m[1]));
   }
-  const strong = (box) => (box.phone ? 1.1 : 1.6);
+  const strong = (box) => (box.small ? 1.1 : 1.6);
 
   const pooled = {
     id: "pooled", kind: "One slope for everyone", enter: 1500, hold: 7800, after: 1900,
@@ -75,7 +75,7 @@
     const reach = REACH;
     for (let g = 0; g < G; g++) {
       const mx = s.q.mx + b * (s.gx[g] - s.q.mx), my = s.q.my + b * (s.gy[g] - s.q.my) + (g === s.own ? lift : 0), mine = g === s.own;
-      p.beam(f.X(mx - reach), f.Y(my - reach * s.within), f.X(mx + reach), f.Y(my + reach * s.within), { tone: "ice", w: f.box.phone ? 0.9 : 1.2, k: (mine ? 0.9 : 0.66) * k });
+      p.beam(f.X(mx - reach), f.Y(my - reach * s.within), f.X(mx + reach), f.Y(my + reach * s.within), { tone: "ice", w: f.box.small ? 0.9 : 1.2, k: (mine ? 0.9 : 0.66) * k });
     }
   }
   const share = (v) => (v > 0 && v < 0.005 ? "under 1%" : fixed(v * 100) + "%");
@@ -101,7 +101,7 @@
       const e = across(p, f, s.q.mx, s.my, s.wrong, { tone: "amber", w: strong(box) * 0.8, k: 0.62 });
       eight(p, s, f, 1, 1, s.part, s.lift);
       p.as("obs");
-      const q = { r: box.phone ? 2.1 : 2.8, k: 0.5, glow: 0.02 };
+      const q = { r: box.small ? 2.1 : 2.8, k: 0.5, glow: 0.02 };
       for (let i = 0; i < N; i++) { const g = (i / T) | 0; q.k = i === s.mine ? 0 : g === s.own ? 0.72 : 0.44; p.point(f.X(s.x[i]), f.Y(s.y[i] + (g === s.own ? s.lift : 0)), q); }
       p.me(f.X(s.x[s.mine]), f.Y(s.y[s.mine] + s.lift));
       p.label("slope", e[0], e[1] + 12, "pooled " + signed(s.wrong, 2), { align: "r", hot: true, tone: "amber" });
@@ -161,10 +161,10 @@
       p.as("axis").hairline(box.x, mix(box.y + box.h, cy, z), box.x + box.w, mix(box.y + box.h, cy, z), { k: 0.17 }).hairline(mix(box.x, cx, z), box.y, mix(box.x, cx, z), box.y + box.h, { k: 0.14 });
       p.label("ax", box.x + box.w, box.foot, z > 0.5 ? "advertising, against its own average" : "advertising", { align: "r" }).label("ay", mix(box.x, cx, z) + 8, box.y, z > 0.5 ? "sales, against its own average" : "sales", {});
       p.as("band", { from: null });
-      const n = box.phone ? 36 : 72;
+      const n = box.small ? 36 : 72;
       for (let i = 0; i <= n; i++) { const v = f.x0 + (f.x1 - f.x0) * i / n, d = v - s.q.mx, m = s.q.my + s.b * d, q = Math.abs(d) * s.half * s.band; p.mark(f.X(v), clamp(f.Y(m - q), box.y - 8, box.y + box.h + 8), f.X(v), clamp(f.Y(m + q), box.y - 8, box.y + box.h + 8), 0.7, 0.13 * s.band, 0.02 * s.band, 0, TONE.ice, 0); }
       p.as("obs", { lag: 0.2 });
-      const o = { r: box.phone ? 2.4 : 3.2, k: 0.5, glow: 0.02 };
+      const o = { r: box.small ? 2.4 : 3.2, k: 0.5, glow: 0.02 };
       for (let i = 0; i < N; i++) { const g = (i / T) | 0, [x, y] = seen(s, i, 0, 1), d = g === s.own ? -s.move / T : 0; o.k = i === s.mine ? 0 : g === s.own ? 0.74 : 0.46; p.point(f.X(x), clamp(f.Y(y + d), box.y - 20, box.y + box.h + 20), o); }
       p.as("turned");
       across(p, f, s.q.mx, s.q.my, s.b, { tone: "ice", w: strong(box) * 1.15, core: 2, glow: 1.1, heat: 0.75 });
@@ -200,14 +200,14 @@
       for (let i = 0; i <= 140; i++) { const u = i / 140; pts.push([g.X(u), g.Y(slopeAt(s.q, u > 0.9999 ? 1e9 : u / (1 - u)))]); }
       p.as("curve", { from: "band" }).path(pts, { tone: "ice", w: strong(box), k: 0.8 });
       p.as("obs", { lag: 0.3 });
-      const o = { r: phone ? 1.3 : 1.8, k: 0.42, glow: 0 };
+      const o = { r: box.small ? 1.3 : 1.8, k: 0.42, glow: 0 };
       for (let i = 0; i < N; i++) { const [x, y] = seen(s, i, b, w); p.point(f.X(x), f.Y(y), o); }
       p.as("turned");
       across(p, f, s.q.mx, s.q.my, s.b, { tone: s.b < 0 ? "amber" : "ice", w: 1.2, core: 1.8, glow: 0.6, heat: 0.6 });
       const marks = [["within", 0, s.within], ["random", spotOf(s.keep), s.random], ["pooled", 0.5, s.pooled], ["between", 1, s.between]];
       p.as("stops", { from: null });
-      for (const [name, u, v] of marks) { const x = g.X(u), y = g.Y(v), on = s.near === name; p.point(x, y, { r: phone ? 2.6 : 3.4, k: on ? 0.9 : 0.55, tone: "ice" }); p.label(name, name === "random" ? x + 28 : x, name === "within" ? y - 10 : name === "random" ? y - 4 : y + 16, (name === "random" ? "random effects" : name) + " " + signed(v, 2), { align: u === 1 ? "r" : u === 0.5 ? "c" : "l", up: name === "within", mid: name === "random", hot: on, tone: on ? "white" : "" }); }
-      p.label("truth", box.x + box.w * (phone ? 0.46 : 0.6), g.Y(TRUE_B) + 6, phone ? "truth " + signed(TRUE_B, 2) : "true effect " + signed(TRUE_B, 2), { align: "r" });
+      for (const [name, u, v] of marks) { const x = g.X(u), y = g.Y(v), on = s.near === name; p.point(x, y, { r: box.small ? 2.6 : 3.4, k: on ? 0.9 : 0.55, tone: "ice" }); p.label(name, name === "random" ? x + 28 : x, name === "within" ? y - 10 : name === "random" ? y - 4 : y + 16, (name === "random" ? "random effects" : name) + " " + signed(v, 2), { align: u === 1 ? "r" : u === 0.5 ? "c" : "l", up: name === "within", mid: name === "random", hot: on, tone: on ? "white" : "" }); }
+      p.label("truth", box.x + box.w * (phone ? 0.46 : 0.6), g.Y(TRUE_B) + 6, box.small ? "truth " + signed(TRUE_B, 2) : "true effect " + signed(TRUE_B, 2), { align: "r" });
       p.me(g.X(s.u), g.Y(s.b));
     },
     touch: {
@@ -219,7 +219,7 @@
     },
   };
 
-  const film = { title: "Panel data", poster: "slide", make, pictures: [pooled, levels, slide, inner, dial], pure: { G, T, N, TRUE_B, sums, slopeAt, seen } };
-  if (node) { globalThis.__FilmTest = film; return; }
+  const film = { title: "Panel data", poster: "levels", make, pictures: [pooled, levels, slide, inner, dial], pure: { G, T, N, TRUE_B, sums, slopeAt, seen } };
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("panel", film);
 })();
