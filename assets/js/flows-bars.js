@@ -262,7 +262,7 @@
     const onScale = opts && typeof opts.onScale === "function" ? opts.onScale : null;
     const onCross = opts && typeof opts.onCross === "function" ? opts.onCross : null;
     const padTop = opts && Number.isFinite(opts.top) ? Math.max(6, Math.min(60, Math.round(opts.top))) : 6;
-    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, pick: pref.pick, raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: true, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, span: 0, seq: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
+    const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, pick: pref.pick, raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: true, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, span: 0, seq: 0, asked: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const width = () => (S.L ? S.L.x1 - S.L.x0 : Math.max(200, plot.clientWidth - GEO.AXIS));
     const beyond = () => !!S.far && S.far.t.length > 0;
     const openView = (n) => (beyond() ? aheadView(n, S.far.t.length, width(), S.tf === "1w") : pure.openView(n, S.span));
@@ -340,6 +340,7 @@
       const hit = cache.get(tf);
       if (hit && Date.now() - hit.at < 60000) { S.failed = null; take(hit.p, false); return; }
       if (!S.b || !S.raw || S.raw.tf !== tf) { if (held && held.tf === tf) take(held, false); else showState("pending", "Reading the bars."); }
+      S.asked = Date.now();
       fetch("/api/flows/bars?t=" + encodeURIComponent(ticker) + "&tf=" + tf, { headers: { Accept: "application/json" } })
         .then((r) => r.json().then((j) => ({ r, j }), () => ({ r, j: null })))
         .then(({ r, j }) => {
@@ -648,7 +649,9 @@
       let cp = null;
       if (at !== null) {
         const x = Math.round(L.x0 + (at + 0.5 - S.view.from) * fr.px) + 0.5;
-        line(x, 0, x, bottom, C.soft, [4, 4]);
+        const low = G && at >= b.n ? G.low : 0;
+        line(x, G ? L.price.y0 : 0, x, low ? L.price.y1 : bottom, C.soft, [4, 4]);
+        if (low) line(x, low, x, bottom, C.soft, [4, 4]);
         if (aim !== null) {
           const v = fr.dom[1] - ((S.cross.y - L.price.y0) / (L.price.y1 - L.price.y0)) * (fr.dom[1] - fr.dom[0]);
           cp = v;
@@ -839,11 +842,12 @@
     canvas.addEventListener("wheel", onWheel, { passive: false });
     const ro = new ResizeObserver(() => { if (S.b && !canvas.hidden) paint(); });
     ro.observe(plot);
+    const running = () => (S.raw.unit === "bar" ? Date.now() / 1000 - S.raw.t[S.raw.n - 1] < SECONDS[S.raw.tf] + 1800 : UI.freshness.market().open);
     const fresh = () => {
-      if (S.dead || document.visibilityState !== "visible" || !S.raw || S.raw.unit !== "bar" || !S.raw.n || !plot.getClientRects().length) return;
-      const hit = cache.get(S.raw.tf), every = Math.min(300, Math.max(60, SECONDS[S.raw.tf] / 5)) * 1000;
-      if (hit && Date.now() - hit.at < every) return;
-      if (Date.now() / 1000 - S.raw.t[S.raw.n - 1] < SECONDS[S.raw.tf] + 1800) { cache.delete(S.raw.tf); load(); }
+      if (S.dead || document.visibilityState !== "visible" || !S.raw || !S.raw.n || !plot.getClientRects().length || legend.contains(document.activeElement)) return;
+      if (Date.now() - S.asked < Math.min(300, Math.max(60, SECONDS[S.raw.tf] / 5)) * 1000 || !running()) return;
+      cache.delete(S.raw.tf);
+      load();
     };
     timer = setInterval(fresh, 30000);
     document.addEventListener("visibilitychange", fresh);

@@ -52,6 +52,7 @@ async function battery(files = {}, only = null) {
     const w = world("report"), r = await open(w, { expiry: "2027-01-29" }), s = seen(r), m = truth(w), n = 27, H = horizonOf(m, "2027-01-29");
     rule("THE COLUMN OF CHANCES NAMES ITS DATE, AND THE DATE IS THE PANEL'S OWN", () => s.when === "Jan 29" && s.all.includes("Implied finish at or above") && r.events.filter((e) => e[0] === "ft:expiry").length === 0);
     rule("EACH LEVEL AND THE LAST PRICE CARRY THE CHANCE OF A FINISH AT OR ABOVE THEM ON THAT DATE", () => s.tags.length === 4 && w.levels.every((l) => s.tags.some((t) => t.name === l.label && t.price === px(l.px) && t.p === chance(m, H.s, l.px))) && s.tags.some((t) => t.name === "" && t.price === px(w.last) && t.p === chance(m, H.s, w.last)));
+    rule("THE MIDDLE LINE IS THE STRONGEST AND THE OUTER TWO THE FAINTEST, AND ALL ARE SEEN", () => { const five = r.ink().filter((q) => q.t === "line" && q.p.length > 3 && near(q.p.at(-1)[0], x(r, n), 0.6)).map((q) => q.alpha); return five.length === 5 && five[2] >= 0.9 && five[1] < five[2] && five[0] < five[1] && five[0] === five[4] && five[1] === five[3] && five[0] >= 0.35; });
     rule("FIVE LINES END THERE, EACH WITH ITS PRICE AND ITS OWN CHANCE", () => JSON.stringify(s.rungs.map((g) => [g.price, g.p])) === JSON.stringify(ODDS.LINES.map((p) => [px(quantile(m, H.s, 1 - p)), pct(p)])));
     rule("PRICES AND CHANCES STAND IN TWO COLUMNS WITH ROOM BETWEEN THEM", () => s.rungs.every((g) => g.gap >= 8 && near(g.end, s.rungs[0].end, 0.01) && near(g.col, s.rungs[0].col, 0.01)));
     rule("A LABEL OVER THE LIGHT STANDS ON THE OUTER SIDE OF ITS LINE AND ENDS AT THE DATE", () => s.rungs.every((g) => { const out = Number(g.p.slice(0, -1)) > 50 ? g.y - Y(r, Number(g.price)) : Y(r, Number(g.price)) - g.y; return near(out, 8, 7) && g.end <= s.L.x1; }));
@@ -75,6 +76,15 @@ async function battery(files = {}, only = null) {
     rule("ONE REQUEST BRINGS THE QUOTES' RANGES", () => r.asked.filter((u) => u.startsWith("/api/flows/odds?t=SYA")).length === 1);
     rule("NOTHING OF THE AXIS SHOWS UNDER THE CROSSHAIR'S PLATE", () => { const T = r.texts(), own = T.find((t) => t.x > L.x1 && t.text === px(v)); return !!own && T.filter((t) => t.x > L.x1 && Math.abs(t.y - own.y) <= 16).length === 2; });
     rule("THE FIVE LABELS STEP ASIDE FOR THE CROSSHAIR AND ITS DATE COVERS NO OTHER HALFWAY", () => { const T = r.texts(), tag = T.find((t) => t.text === "Jan 22, 2027"); return seen(r).rungs.length === 0 && !!tag && T.every((t) => t === tag || Math.abs(t.y - tag.y) > 4 || t.x + t.w < tag.x - 6 || t.x > tag.x + tag.w + 6); });
+    rule("BOTH PLATES OF THE CROSSHAIR ARE LAID ON THE OPAQUE GROUND FIRST", () => { const all = r.ink().filter((q) => q.t === "rect"), ground = r.tokens["--surface-1"], soft = r.tokens["--label-2"], pairs = all.filter((q, i) => i && q.c === soft && all[i - 1].c === ground && JSON.stringify(q.r) === JSON.stringify(all[i - 1].r)); return pairs.length === 2 && pairs.some((q) => q.r[0] > L.x1) && pairs.some((q) => q.r[1] > L.vol.y1); });
+    rule("ITS DATE LINE STANDS CLEAR OF THE HEADING ABOVE THE LIGHT AND OF THE WORDS UNDER IT", () => { const at = Math.round(X(260 + 21)) + 0.5, own = r.ink().filter((q) => q.t === "line" && q.dash && q.dash.length === 2 && q.dash[0] === 4 && q.p.length === 2 && q.p[0][0] === at && q.p[1][0] === at).map((q) => [q.p[0][1], q.p[1][1]]), T = r.texts(), words = T.filter((t) => t.y < L.price.y0 || (t.y > L.price.y1 && t.y < L.vol.y1)); return own.length === 2 && own[0][0] === L.price.y0 && own[0][1] === L.price.y1 && own[1][1] === L.vol.y1 && words.some((t) => /^Report/.test(t.text)) && words.every((t) => own.every(([a, b]) => b <= t.y - 5 || a >= t.y + 5)); });
+    rule("THE SHAPE IS FILLED BRIGHTER FROM ITS PRICE UP, WHICH IS THE CHANCE THE READING GIVES", () => { const two = r.ink().filter((q) => q.t === "shape" && q.p.length > 20), mean = (q) => q.p.reduce((a, [, y]) => a + y, 0) / q.p.length, hot = two.reduce((a, q) => (q.alpha > a.alpha ? q : a), two[0]), dim = two.find((q) => q !== hot); return two.length === 2 && hot.alpha > 2 * dim.alpha && mean(hot) < mean(dim) && Math.max(...hot.p.map(([, y]) => y)) <= 151 && Math.min(...dim.p.map(([, y]) => y)) >= 149; });
+    const outline = () => r.ink().filter((q) => q.t === "line" && q.p.length > 100).at(-1).p.map(([x]) => x), near22 = Math.round(X(260 + 21)) + 0.5, was = outline().map((v) => Math.abs(v - near22));
+    await r.point(X(260 + 4), 150);
+    rule("MOVED TO ANOTHER DATE IT IS THAT DATE'S SHAPE", () => { const at = Math.round(X(260 + 4)) + 0.5, now = outline().map((v) => Math.abs(v - at)); return Math.max(...now.map((v, i) => Math.abs(v - was[i]))) > 6; });
+    await r.point(X(260 + 17), L.vol.y1 - 4);
+    rule("OFF THE PRICES THE READING SAYS WHERE HALF OF THAT DATE'S FINISHES LIE", () => r.read() === `Jan 1518 sessionshalf within ${px(quantile(m, 18, 0.25))} to ${px(quantile(m, 18, 0.75))}`);
+    await r.point(X(260 + 21), 150);
     rule("THE CROSSHAIR'S PRICE LINE STOPS AT THE AXIS", () => { const flat = r.ink().filter((q) => q.t === "line" && q.p.length === 2 && q.p[0][1] === q.p[1][1] && near(q.p[0][1], 150.5, 0.6)); return flat.length > 0 && flat.every((q) => Math.max(q.p[0][0], q.p[1][0]) <= L.x1); });
     rule("THE HEADING, EVERY LEVEL AND THE PRICE UNDER THE POINTER SPEAK OF THE POINTER'S OWN DATE, AS THE READING DOES", () => { const q = seen(r), own = r.texts().find((t, i, all) => t.text === px(v) && all[i + 1] && all[i + 1].y === t.y && /%$/.test(all[i + 1].text)), all = r.texts(); return q.when === "Jan 22" && !!own && all[all.indexOf(own) + 1].text === pct(at22) && r.read().includes(px(v) + pct(at22)) && q.tags.length >= 2 && q.tags.filter((t) => t.price !== px(v)).every((t) => t.p === chance(m, 22, Number(t.price))) && chance(m, 22, w.levels[0].px) !== chance(m, H.s, w.levels[0].px); });
     rule("THE SHAPE UNDER THE CROSSHAIR IS THAT DATE'S OWN DENSITY", () => { const shape = r.ink().filter((q) => q.t === "line" && q.p.length > 100).at(-1), x0 = Math.round(X(260 + 21)) + 0.5, top = Math.max(...shape.p.map(([x]) => Math.abs(x - x0))), f = (y) => { const K = fr.dom[1] - ((y - L.price.y0) / (L.price.y1 - L.price.y0)) * (fr.dom[1] - fr.dom[0]); return density(m, 22, K) * K; }, peak = Math.max(...shape.p.map(([, y]) => f(y))); return shape.p.every(([x, y]) => near(Math.abs(x - x0) / top, f(y) / peak, 0.03)); });
@@ -110,15 +120,21 @@ async function battery(files = {}, only = null) {
     rule("WHERE THE LINES LIE CLOSE ONLY THE LABELS THAT FIT ARE SET, EACH BESIDE ITS OWN LINE", () => { const q = seen(steep), all = steep.api.layer().state().rungs, ys = all.map((g) => Y(steep, g.px)), date = x(steep, 18); return ys.some((v, i) => i && v - ys[i - 1] < 11) && q.rungs.length >= 3 && q.rungs.length < all.length && q.rungs[0].p === pct(all[0].p) && q.rungs.at(-1).p === pct(all.at(-1).p) && q.rungs.some((g) => g.p === "50%") && q.rungs.every((g) => near(Math.abs(Y(steep, Number(g.price)) - g.y), g.x > date ? 0 : 8, 4)); });
     rule("AND A CURVE QUOTED ONLY NEAR THE MONEY DOES NOT STRETCH THE CHART", () => { const [lo, hi] = thin.api.scene().dom; return !!film(thin) && hi / lo < 1.42; });
     rule("NO LINE IS DRAWN WHERE ITS PRICE IS NOT QUOTED", () => { const x18 = (260 + 17.5 - q.api.state().view.from) * q.api.scene().px, lines = q.ink().filter((i) => i.t === "line" && i.p.length > 6 && near(i.p.at(-1)[0], x18, 0.6)); return lines.length === 3; });
+    rule("WHAT IS SPOKEN GIVES NO NINE TENTHS WHERE THE QUOTES DO NOT REACH THEM, AND NAMES THE DATE READ", () => { const cut = q.canvas.getAttribute("aria-label"), full = r.canvas.getAttribute("aria-label"); return /read on Jan 15\./.test(cut) && /Half of it lies between/.test(cut) && !/Nine tenths/.test(cut) && /read on Jan 15\./.test(full) && full.includes(`Nine tenths lie between ${px(quantile(m, 18, 0.05))} and ${px(quantile(m, 18, 0.95))}.`); });
+    rule("UNDER THE AXIS THE DATE STANDS AT THE DATE READ, NOT AT THE LIGHT'S END", () => { const T = r.texts().filter((t) => t.y > L.vol.y1), own = T.find((t) => t.text === "Jan 15"); return !!own && near(own.x + own.w / 2, x(r, 18), 1) && !T.some((t) => t.text === day(m.dates[26])); });
     await q.point(x(q, 18), s.L.price.y0 + 3);
     rule("THE READING SAYS SO TOO", () => /past the last quoted strike$/.test(q.read()) && !/%/.test(q.read()));
+    rule("AND THE PLATE BESIDE THE CROSSHAIR'S PRICE HAS A DASH", () => { const T = q.texts(), i = T.findIndex((z) => z.x > s.L.x1 && z.x < s.L.x1 + 20 && q.read().includes(z.text)); return i >= 0 && T[i + 1].y === T[i].y && T[i + 1].text === "—"; });
+    await q.tap(x(q, 18), s.L.price.y0 + 3); await q.leave();
+    rule("PINNED THERE, NEITHER THE AXIS NOR WHAT IS ANNOUNCED CLAIMS A CHANCE", () => { const at = Number(/pin=([\d.]+)/.exec(q.hash())[1]), tag = seen(q).tags.find((z) => z.price === px(at)); return !!tag && tag.p === "—" && q.said.at(-1) === `${px(at)} pinned. It is past the last quoted strike.`; });
+    await q.press("Escape");
     const pair = world("skew"), eTwo = pair.card.engine.expiries[1]; eTwo.T = 28 / 365; eTwo.smile = { method: "mixture", params: { J: 0.13, sigmaD: 0.25 }, n: 21, dk: 0.02, rmseIvPts: 0.4, kq: [-0.35, 0.35] };
     const both = await open(pair, { expiry: "2027-01-15" }), mb = truth(pair), bf = film(both), bfr = both.api.scene(), hump = [-0.13, 0, 0.13].map((k) => Math.exp(mb.twos[0].lnF + k));
     rule("AN EXPIRY FITTED WITH TWO OUTCOMES SHOWS TWO HUMPS IN ITS OWN LIGHT, AND THE DAYS BESIDE IT ONE", () => { const [low, mid, high] = hump.map((K) => at(bf, bfr, 18, K)), [l0, m0, h0] = hump.map((K) => at(bf, bfr, 16, K)); return density(mb, 18, hump[0]) > density(mb, 18, hump[1]) && low > mid + 8 && high > mid + 8 && m0 > l0 && m0 > h0; });
     await both.point(x(both, 18), 150);
     rule("AND TWO IN THE SHAPE UNDER THE CROSSHAIR, AS ITS CHANCES HAVE", () => { const Lb = both.api.state().layout, shape = both.ink().filter((z) => z.t === "line" && z.p.length > 100).at(-1), x0 = Math.round(x(both, 18)) + 0.5, wide = shape.p.map(([a]) => Math.abs(a - x0)), rowAt = (K) => Math.round(Y(both, K) - Math.ceil(Lb.price.y0)); return wide[rowAt(hump[0])] > wide[rowAt(hump[1])] + 1 && wide[rowAt(hump[2])] > wide[rowAt(hump[1])] + 1; });
     const cell = (r2) => { r2.ctl.children.at(-1).fire("click"); return r2.host.querySelectorAll('[data-t="levels"] tr').map((tr) => tr.children.map((c) => c.textContent)); };
-    rule("THE DATA TABLE HOLDS THE LEVELS, WITH A DASH AND ITS REASON WHERE NONE IS QUOTED", () => { const rows = cell(q); return rows.length === 3 && rows[1].join() === `Call,${px(t.levels[0].px)},—` && rows[2].join() === `Put,${px(t.levels[1].px)},${chance(mt, 18, t.levels[1].px)}` && /A dash is past the last quoted strike\./.test(q.host.querySelector(".fb-far").textContent); });
+    rule("THE DATA TABLE HOLDS THE LEVELS, WITH A DASH AND ITS REASON WHERE NONE IS QUOTED", () => { const rows = cell(q); return rows.length === 3 && rows[0].join() === "Level,Price,Finish at or above" && rows[1].join() === `Call,${px(t.levels[0].px)},—` && rows[2].join() === `Put,${px(t.levels[1].px)},${chance(mt, 18, t.levels[1].px)}` && /A dash is past the last quoted strike\./.test(q.host.querySelector(".fb-far").textContent); });
     rule("AND EVERY DATE'S FIVE PRICES", () => { const rows = r.ctl.children.at(-1).fire("click") || r.host.querySelectorAll('[data-t="odds"] tr').map((tr) => tr.children.map((c) => c.textContent)); return rows.length === slots + 1 && rows[18][0] === "Jan 15" && rows[18].slice(1).join() === ODDS.LINES.map((p) => px(quantile(m, 18, 1 - p))).join(); });
   });
 
@@ -139,11 +155,32 @@ async function battery(files = {}, only = null) {
     const hourly = await open(world("flat"), { cookie: "fx_bars=" + encodeURIComponent("1h|0|"), expiry: "2027-01-15" });
     rule("ON AN INTRADAY SIZE IT IS NOT LOADED AND THE SWITCH SAYS WHICH SIZES HAVE IT", () => hourly.win.FlowsQuant.odds === undefined && hourly.pick("odds").title === "Daily and weekly sizes only." && hourly.pick("odds").getAttribute("aria-disabled") === "true");
     const week = await open(world("skew"), { cookie: "fx_bars=" + encodeURIComponent("1w|0|"), expiry: "2027-02-19" }), mw = truth(world("skew")), sw = seen(week);
+    await week.point((110 + 8 + 0.5 - week.api.state().view.from) * week.api.scene().px, 150); const far41 = week.read(); await week.leave();
+    rule("ON WEEKLY BARS THE READING STILL COUNTS SESSIONS", () => /^Feb 1941 sessions/.test(far41));
+    const bare = await open(world("flat", { change: (c) => { for (const e of c.engine.expiries) e.smile.kq = [-0.004, 0.004]; } }), { expiry: "2027-01-15", hash: "#pin=150" });
+    rule("A PRICE IN THE ADDRESS OF A NAME WITH NO FIELD PUTS NOTHING ON THE CHIPS", () => bare.events.filter((e) => e[0] === "ft:odds").at(-1)[1] === null && /^Dec 18, 2026O/.test(bare.read()));
     rule("ON WEEKLY BARS IT HAS ONE SLOT A WEEK AND THE SAME FIGURES", () => !!film(week) && week.api.state().view.to - 110 <= 10 && sw.when === "Feb 19" && sw.rungs[2].price === px(quantile(mw, 41, 0.5)));
     const lag = world("skew"), short = { ...lag, bars: (tf) => (tf === "1w" ? { ...lag.bars("1w"), ...["t", "o", "h", "l", "c", "vol"].reduce((o, k) => ({ ...o, [k]: lag.bars("1w")[k].slice(0, -1).map((v, i, a) => (k === "c" && i === a.length - 1 ? 0.97 * v : v)) }), {}), n: lag.bars("1w").n - 1 } : lag.bars(tf)) }, sw1 = await open(short, { cookie: "fx_bars=" + encodeURIComponent("1w|0|"), expiry: "2027-02-19" });
     rule("ITS LINES START AT THE PRICE THE CURVES ARE CARRIED TO, ALSO WHERE THE LAST WEEKLY BAR IS A WEEK OLD", () => { const five = sw1.ink().filter((q) => q.t === "line" && q.p.length > 4 && q.c === sw1.tokens["--label-1"]); return five.length >= 3 && near(five[1].p[0][1], Y(sw1, lag.last), 0.6) && Math.abs(Y(sw1, 0.97 * lag.last) - Y(sw1, lag.last)) > 3; });
     const gone = world("flat", { ahead: 3 }), old = await open(gone, { expiry: "2027-01-15" });
     rule("CURVES SESSIONS BEHIND THE PRICE ARE NOT DRAWN", () => !film(old) && old.pick("odds").title === "The option curves are 3 sessions behind the price.");
+  });
+
+  await run("live", async () => {
+    const at = Date.parse("2026-12-21T16:00:00Z"), w = world("skew", { ahead: 1 }), moved = (f) => (tf) => { const p = copy(w.bars(tf)); p.asOf = new Date(at).toISOString(); p.c[p.n - 1] *= f; p.h[p.n - 1] = Math.max(p.h[p.n - 1], p.c[p.n - 1]); return p; };
+    let f = 1; const r = await open(w, { expiry: "2027-01-15", now: at, bars: (tf) => moved(f)(tf), hash: "#pin=150" }), asked = () => r.asked.filter((u) => u.startsWith("/api/flows/bars")).length, last = w.last, model = (g) => oddsModel(w.card, { smileGate, ...readsOf(w.cardX), now: { day: "2026-12-21", px: last * g, at } });
+    const before = { asked: asked(), view: JSON.stringify(r.api.state().view), light: r.ink().find((q) => q.t === "image").img.image, said: seen(r).tags.find((t) => t.price === px(last)) };
+    await r.point(x(r, 6), 150);
+    f = 1.05; await r.settle(240000); const early = asked(); await r.settle(120000);
+    const held = r.api.state().cross; await r.leave();
+    const after = seen(r), light = r.ink().find((q) => q.t === "image").img.image, s17 = sessionOf(model(f), "2027-01-15");
+    rule("WHILE THE MARKET IS OPEN THE LAST PRICE IS READ AGAIN EVERY FIVE MINUTES, AND NOT SOONER", () => before.asked === 1 && early === 1 && asked() === 2);
+    rule("THE LIGHT AND EVERY CHANCE START FROM THE NEW PRICE", () => light !== before.light && !!before.said && after.tags.some((t) => t.price === px(last * f)) && r.events.filter((e) => e[0] === "ft:odds").at(-1)[1].said["2027-01-15"] === chance(model(f), s17, 150) && chance(model(f), s17, 150) !== chance(model(1), s17, 150));
+    rule("THE VIEW, THE PIN AND THE POINTER STAY WHERE THE READER LEFT THEM", () => JSON.stringify(r.api.state().view) === before.view && /pin=150/.test(r.hash()) && held === 260 + 5 && r.errors.length === 0);
+    const shut = await open(world("skew"), { expiry: "2027-01-15" }); await shut.settle(1300000);
+    rule("WITH THE MARKET SHUT NOTHING IS ASKED FOR AGAIN", () => shut.asked.filter((u) => u.startsWith("/api/flows/bars")).length === 1);
+    let n = 0; const down = await open(w, { expiry: "2027-01-15", now: at, bars: (tf) => (n++ ? null : moved(1)(tf)) }); await down.settle(640000);
+    rule("A READ THAT FAILS LEAVES THE PICTURE, SAYS SO AND WAITS ITS FIVE MINUTES", () => n === 3 && !!film(down) && /^Last read failed: /.test(down.host.querySelector(".fb-note").textContent));
   });
 
   await run("two", async () => {
@@ -231,12 +268,20 @@ async function battery(files = {}, only = null) {
     p.host.querySelector(".fb-unpin").fire("click"); await p.settle(20);
     rule("CLEARED, THE CHIPS GET THEIR DAYS BACK AND THE REST OF THE ADDRESS STAYS", () => said() === null && p.hash() === "#l=A:t=SYA101" && /^Dec 18, 2026O/.test(p.read()));
     const L = p.api.state().layout; await p.tap(x(p, 10), (L.price.y0 + L.price.y1) / 2); await p.leave();
-    const pinned = /pin=([\d.]+)/.exec(p.hash());
+    const pinned = /pin=([\d.]+)/.exec(p.hash()), rail = p.ink().filter((q) => q.t === "line" && q.p.length === 2 && q.p[0][1] === q.p[1][1] && !(q.dash || []).length && near(q.p[1][0], L.x1, 0.6) && q.alpha > 0.8);
+    rule("THE PINNED PRICE HAS ONE UNBROKEN LINE THROUGH THE LIGHT AT ITS OWN HEIGHT", () => rail.length === 1 && near(rail[0].p[0][1], Y(p, Number(pinned[1])), 0.51) && near(rail[0].p[0][0], x(p, 0), 0.6));
     rule("A TAP IN THE LIGHT PINS A PRICE AND A TAP ON THE CANDLES DOES NOT", () => !!pinned && Number(pinned[1]) > 0 && p.texts().some((t) => t.text === px(Number(pinned[1]))));
+    await p.tap(x(p, 14), Y(p, Number(pinned[1]))); await p.leave();
+    rule("A SECOND TAP ON ITS LINE LETS IT GO", () => !/pin=/.test(p.hash()) && p.said.at(-1) === "Pin cleared.");
+    await p.tap(x(p, 10), (L.price.y0 + L.price.y1) / 2); await p.leave();
     await p.press("Escape"); await p.tap(60, 120);
     rule("ESCAPE LETS IT GO", () => !/pin=/.test(p.hash()));
     await p.press("End"); await p.press("ArrowRight"); const one = p.said.at(-1); await p.press("ArrowUp"); const two = p.said.at(-1); await p.press("Enter");
-    rule("THE ARROWS WALK INTO THE FIELD AND ARE SPOKEN, WITH NOTHING CLAIMED PAST THE QUOTES", () => /^Dec 21, 1 session ahead\. [\d.]+: \d+% finish at or above, interpolated\. \d+% below\.$/.test(one) && two !== one && /pin=/.test(p.hash()) && / pinned\. (<1%|>99%|\d+%) finish at or above on Jan 15\.$/.test(p.said.at(-1)));
+    rule("THE ARROWS WALK INTO THE FIELD AND ARE SPOKEN, WITH NOTHING CLAIMED PAST THE QUOTES", () => /^Dec 21, 1 session ahead\. [\d.]+: \d+% finish at or above, interpolated\. \d+% below\.$/.test(one) && Number(/: ([\d.]+)\./.exec(two)?.[1] || /\. ([\d.]+):/.exec(two)[1]) > Number(/\. ([\d.]+):/.exec(one)[1]) && /pin=/.test(p.hash()) && / pinned\. (<1%|>99%|\d+%) finish at or above on Jan 15\.$/.test(p.said.at(-1)));
+    await p.press("ArrowLeft"); const back = p.read();
+    rule("AND LEFT LEAVES IT FOR THE LAST BAR", () => p.api.state().cross === p.api.state().n - 1 && /^Dec 18, 2026O/.test(back));
+    const [ld, hd] = (await open(w, { expiry: "2027-01-15" })).api.scene().dom, high = Math.round(hd * 1.08), tall = await open(w, { expiry: "2027-01-15", hash: "#pin=" + high }), sky = await open(w, { expiry: "2027-01-15", hash: "#pin=" + 10 * high });
+    rule("A PINNED PRICE JUST OUT OF THE PICTURE IS BROUGHT INTO IT, AND ONE FAR OUT DOES NOT FLATTEN IT", () => tall.api.scene().dom[1] > high && tall.api.scene().dom[0] <= ld + 1e-9 && near(sky.api.scene().dom[1], hd, 1e-9));
     const blind = await open(w, { expiry: "2027-01-15", hash: "#pin=150" }), jump = blind.host.querySelectorAll("span").find((n) => /^Arrow keys/.test(n.textContent)).textContent; await blind.press("End"); await blind.press("End");
     rule("A READER WHO HEARS THE CHART IS TOLD THE KEYS AND WHAT THE QUOTES ALLOW", () => { const g = wholeRange(rangeAt(w.bounds, "2027-01-15", 150 * Math.exp(-m.read.move), w.card.engine.expiries[1].forward.D)); return /up and down choose a price and Enter pins it\.$/.test(jump) && blind.said.at(-1) === `Jan 15, 18 sessions ahead. 150.00: ${pct(above(m, 18, 150))} finish at or above, quotes ${g.lo} to ${g.hi}. ${100 - parseInt(pct(above(m, 18, 150)), 10)}% below.`; });
     let tries = 0; const cutOff = await open(w, { expiry: "2027-01-15", answers: { "/api/flows/odds": () => { tries++; throw new Error("offline"); } } }); for (let i = 0; i < 12; i++) await cutOff.point(x(cutOff, 3 + i), 150);
@@ -280,12 +325,42 @@ async function battery(files = {}, only = null) {
   return bad;
 }
 const x = (r, s) => (r.api.state().n + s - 0.5 - r.api.state().view.from) * r.api.scene().px;
+const sessionOf = (m, expiry) => m.knots.find((q) => q.expiry === expiry).s;
 const Y = (r, v) => { const fr = r.api.scene(), L = r.api.state().layout; return L.price.y0 + ((fr.dom[1] - v) / (fr.dom[1] - fr.dom[0])) * (L.price.y1 - L.price.y0); };
 const lines = (r, at) => r.ink().filter((q) => q.t === "line" && q.p.length > 3 && near(q.p.at(-1)[0], at, 0.6)).map((q) => q.p);
 const struck = (p, [a, b, c, d]) => p.some((q, i) => { if (!i) return false; const [x0, y0] = p[i - 1], [x1, y1] = q; for (let k = 0; k <= 20; k++) { const u = x0 + ((x1 - x0) * k) / 20, v = y0 + ((y1 - y0) * k) / 20; if (u >= a && u <= c && v >= b && v <= d) return true; } return false; });
 
 if (PART[0] === 0) { const bad = await battery(); assert.deepEqual(bad, [], "the drawn field passes every rule"); checks++; }
 const PLANTS = [
+  ["the pinned price's tag past the quotes", PAGE, "light", [["p: put(chanceAt(aimed(), pin)), pin: true", "p: put(Q.above(model, aimed(), pin)), pin: true"]]],
+  ["the plate's chance past the quotes", PAGE, "light", [["const chance = (v) => put(chanceAt(aimed(), v));", "const chance = (v) => put(Q.above(model, aimed(), v));"]]],
+  ["a level's chance past the quotes", PAGE, "light", [["q.p = put(chanceAt(aimed(), q.px));", "q.p = put(Q.above(model, aimed(), q.px));"]]],
+  ["a chip's chance past the quotes", PAGE, "panel", [["const p = chanceAt(q.s, pin); said", "const p = Q.above(model, q.s, pin); said"]]],
+  ["the table's chance past the quotes", PAGE, "light", [["p: chanceAt(H.s, lv.px) }", "p: Q.above(model, H.s, lv.px) }"]]],
+  ["the last quotes spoken as nine tenths", PAGE, "light", [["r.line === line && !r.last)", "r.line === line)"]]],
+  ["a chance announced past the quotes", PAGE, "light", [["(chanceAt(H.s, v) === null ? \"It is past the last quoted strike.\" : share(chanceAt(H.s, v)) +", "(share(Q.above(model, H.s, v)) +"]]],
+  ["a plate one can see through", CHART, "read", [["for (const c of [C.ground, fill])", "for (const c of [fill])"]]],
+  ["the crosshair's date line through the words", CHART, "read", [["line(x, G ? L.price.y0 : 0, x, low ? L.price.y1 : bottom, C.soft, [4, 4]);", "line(x, 0, x, bottom, C.soft, [4, 4]);"]]],
+  ["the table's heading without the word finish", PAGE, "light", [["\"Finish at or above\"]), h(\"tbody\", null, lv.map", "\"At or above\"]), h(\"tbody\", null, lv.map"]]],
+  ["the axis dates the light's end", PAGE, "light", [["text: day(H.expiry), shown:", "text: day(model.dates[slots[slots.length - 1]]), shown:"]]],
+  ["another date spoken", PAGE, "light", [["\"The market-implied field is read on \" + day(H.expiry)", "\"The market-implied field is read on \" + day(model.dates[model.last])"]]],
+  ["a price that is never read again", CHART, "live", [[": UI.freshness.market().open);", ": false);"]]],
+  ["a price read again at every tick of the clock", CHART, "live", [["if (Date.now() - S.asked < Math.min(300, Math.max(60, SECONDS[S.raw.tf] / 5)) * 1000 || !running()) return;", "if (!running()) return;"]]],
+  ["bars asked for through the night", CHART, "live", [[": UI.freshness.market().open);", ": true);"]]],
+  ["a light that keeps the old price", PAGE, "live", [["film = null; ridge = null;\n      if (panel", "ridge = null;\n      if (panel"], ["companion = JSON.stringify(r); film = null;", "companion = JSON.stringify(r);"]]],
+  ["a shape that keeps the old date", PAGE, "read", [["const key = [s, G.fr.dom[0]", "const key = [G.fr.dom[0]"]]],
+  ["the shape filled from its price down", PAGE, "read", [["fill(0, c, 0.34); fill(c, n, 0.1);", "fill(0, c, 0.1); fill(c, n, 0.34);"]]],
+  ["half within the outer lines", PAGE, "read", [["money(fan[3][j]) + \" to \" + money(fan[1][j])", "money(fan[4][j]) + \" to \" + money(fan[0][j])"]]],
+  ["five lines nobody can see", PAGE, "read", [["k === 2 ? 0.95 : k % 4 ? 0.6 : 0.42", "0.05"]]],
+  ["sessions counted in weeks", PAGE, "states", [["const n = weekly() ? s : i === null", "const n = i === null"]]],
+  ["chances on the chips of a name with no field", PAGE, "states", [["const on = !why && pin !== null", "const on = pin !== null"]]],
+  ["a second tap that lets nothing go", PAGE, "panel", [["if (pin !== null && Math.abs(G.Y(pin) - p.y) <=", "if (false && Math.abs(G.Y(pin) - p.y) <="]]],
+  ["the pinned price with no line", PAGE, "panel", [["if (pin !== null) { const y = Math.round(G.Y(pin)) + 0.5;", "if (false) { const y = Math.round(G.Y(pin)) + 0.5;"]]],
+  ["the pinned line at another height", PAGE, "panel", [["if (pin !== null) { const y = Math.round(G.Y(pin)) + 0.5;", "if (pin !== null) { const y = Math.round(G.Y(pin * 1.01)) + 0.5;"]]],
+  ["up that lowers the price", PAGE, "panel", [["(e.key === \"ArrowUp\" ? 1 : -1)", "(e.key === \"ArrowUp\" ? -1 : 1)"]]],
+  ["left that never leaves the light", PAGE, "panel", [["if (e.key === \"ArrowLeft\" && i - (e.shiftKey ? 10 : 1) >= n)", "if (e.key === \"ArrowLeft\")"]]],
+  ["a pinned price left out of the picture", PAGE, "panel", [["if (pin !== null && pin > lo * 0.7 && pin < hi * 1.4)", "if (false)"]]],
+  ["a scale flattened by a pinned price", PAGE, "panel", [["if (pin !== null && pin > lo * 0.7 && pin < hi * 1.4)", "if (pin !== null)"]]],
   ["the panel's date ignored", PAGE, "panel", [["H = why ? null : Q.horizonOf(model, panel);", "H = why ? null : Q.horizonOf(model, null);"]]],
   ["labels struck through by their own lines", PAGE, "read", [["(right ? 0 : r.p > 0.505 ? 8 : -8)", "(right ? 0 : -8)"]]],
   ["the panel's chances under a pointer on another date", PAGE, "read", [["&& slots[i - S.b.n]) || H.s; };", "&& false) || H.s; };"]]],

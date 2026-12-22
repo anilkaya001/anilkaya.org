@@ -28,8 +28,8 @@ function setting(name = "report", more = {}) {
 }
 
 const browser = await launch();
-async function open(size, { use = setting(), patch = {}, hold = null, hash = "", cookie = null, motion = false } = {}) {
-  const [width, height] = SIZE[size], touch = size === "phone", ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: motion ? "no-preference" : "reduce" });
+async function open(size, { use = setting(), patch = {}, hold = null, hash = "", cookie = null, motion = false, view = SIZE[size] } = {}) {
+  const [width, height] = view, touch = size === "phone", ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: motion ? "no-preference" : "reduce" });
   if (cookie) await ctx.addCookies([{ name: "fx_bars", value: encodeURIComponent(cookie), url: "https://example.test/flows/" }]);
   const page = await ctx.newPage(), errors = [], asked = [], gate = {};
   gate.wait = new Promise((r) => { gate.go = r; });
@@ -76,7 +76,8 @@ async function swipe(page, x, y, by) {
   await page.waitForTimeout(250);
   await cdp.detach();
 }
-const cross = (page) => page.evaluate(() => { const b = document.querySelector(".fb-unpin"), r = b.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2; let n = 0; for (let d = -30; d <= 30; d++) { const e = document.elementFromPoint(x, y + d); if (e && e.closest(".fb-unpin")) n++; } return n; });
+const cross = (page) => page.evaluate(() => { const b = document.querySelector(".fb-unpin"), r = b.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2; const reach = (dx, dy) => { let n = 0; for (let d = -34; d <= 34; d++) { const e = document.elementFromPoint(x + dx * d, y + dy * d); if (e && e.closest(".fb-unpin")) n++; } return n; }; return Math.min(reach(0, 1), reach(1, 0)); });
+const finger = (page, x, y) => page.evaluate(([x, y]) => { const c = document.querySelector(".fb-canvas"); for (const [type, dx] of [["pointerdown", -12], ["pointermove", -6], ["pointermove", 0]]) c.dispatchEvent(new PointerEvent(type, { clientX: x + dx, clientY: y, pointerId: 5, pointerType: "touch", bubbles: true })); }, [x, y]);
 const beat = async (page, n = 4) => { for (let i = 0; i < n; i++) { await page.clock.runFor(100); await page.waitForTimeout(30); } };
 
 const facts = (page, points = []) => page.evaluate((pts) => {
@@ -131,10 +132,10 @@ async function battery(patch = {}, only = null) {
     if (SHOTS) await w.page.screenshot({ path: path.join(SHOTS, size + "-pin.png") });
     rule(size + ": A PINNED PRICE SAYS ITS CHANCE ON EVERY EXPIRY, AND NOTHING MOVES", pin > 0 && before.group === "Expiry" && /^Finish at or above [\d.,]+, by expiry$/.test(g.group) && g.chips.length === before.chips.length && g.chips.filter((t) => /%/.test(t)).length >= 3 && w.use.card.engine.expiries.filter((e) => m.knots.some((k) => k.expiry === e.expiry)).slice(0, 3).every((e) => { const k = m.knots.find((z) => z.expiry === e.expiry); return g.chips.some((t) => t.includes(pct(above(m, k.s, pin)))); }) && Math.abs(g.canvas.h - before.canvas.h) < 0.5 && Math.abs(g.canvas.y - before.canvas.y) < 0.5 && g.chipH === before.chipH, pin + " " + g.chips.join());
     const read = m.knots.find((k) => g.read.startsWith(day(k.expiry))), head = g.texts[g.texts.findIndex((t) => t.t === "Implied finish at or above") - 1];
-    rule(size + ": AND THE READING SAYS THAT PRICE'S CHANCE ON THE DATE OVER THE COLUMN, WITH WHAT THE QUOTES ALLOW", !!read && !!head && head.t === day(read.expiry) && g.read.includes(pct(above(m, read.s, pin)) + " finish at or above, quotes ") && /quotes \d+( to \d+)?/.test(g.read), g.read + " | " + (head && head.t));
+    rule(size + ": AND THE READING SAYS THAT PRICE'S CHANCE ON THE DATE OVER THE COLUMN, WITH WHAT THE QUOTES ALLOW", !!read && !!head && head.t === day(read.expiry) && g.read.includes(pct(above(m, read.s, pin)) + " finish at or abovequotes ") && /quotes \d+( to \d+)?/.test(g.read), g.read + " | " + (head && head.t));
     if (size === "phone") {
       const tall = await cross(w.page);
-      rule("phone: THE CROSS THAT LETS A PIN GO TAKES A FINGER", tall >= 24, tall + " px");
+      rule("phone: THE CROSS THAT LETS A PIN GO TAKES A FINGER", tall >= 44, tall + " px");
       const was = await address(w.page);
       await swipe(w.page, x, y, 170); await beat(w.page, 3);
       const now = await address(w.page);
@@ -181,16 +182,24 @@ async function battery(patch = {}, only = null) {
     const line = () => w.page.evaluate(() => { const e = document.querySelector(".fb-read"), at = e.getBoundingClientRect(), c = document.querySelector(".fb-canvas").getBoundingClientRect(), head = window.__ink.find((t) => t.t === "Implied finish at or above"), all = [...e.children].map((n) => ({ t: n.textContent, b: n.getBoundingClientRect() })), own = all.filter((n) => n.b.width && n.b.top < at.top + 8); return { free: c.left + head.l, said: own.map((n) => n.t), right: Math.max(...own.map((n) => n.b.right)), lost: all.filter((n) => n.b.width && !own.includes(n)).length, out: all.filter((n) => !own.includes(n)).every((n) => { const hit = document.elementFromPoint((n.b.left + n.b.right) / 2, (n.b.top + n.b.bottom) / 2); return !hit || !e.contains(hit); }) }; });
     const bar = await line();
     if (SHOTS) await w.page.screenshot({ path: path.join(SHOTS, "dear.png") });
-    rule("dear: FOUR FIGURES BEFORE THE POINT DO NOT RUN THE LAST BAR'S READING INTO THE COLUMN'S HEADING", bar.right <= bar.free - 3 && bar.out && bar.said.length >= 6 && /^C1[34]\d\d\./.test(bar.said[4]) && /%\)$/.test(bar.said[5]), JSON.stringify(bar));
+    rule("dear: FOUR FIGURES BEFORE THE POINT DO NOT RUN THE LAST BAR'S READING INTO THE COLUMN'S HEADING", bar.right <= bar.free - 3 && bar.out && bar.said.length >= 6 && /^C\d{4}\.\d\d$/.test(bar.said[4]) && /%\)$/.test(bar.said[5]), JSON.stringify(bar));
     const f = await facts(w.page), c = f.canvas, X = (s) => c.x + f.X0 + (s - 0.5) * ((f.plot - f.X0) / (f.view.to - 260)), y = c.y + 0.3 * c.h;
     await w.page.mouse.move(X(w.use.model.report.session), y); await beat(w.page, 4);
     const over = await line();
-    rule("dear: NOR DOES A READING IN THE LIGHT, AND THE REPORT'S DAY IS STILL NAMED", over.right <= over.free - 3 && over.lost === 0 && over.said.some((t) => /finish at or above/.test(t)) && /^(report day|after the report)/.test(over.said.at(-1)), JSON.stringify(over));
+    rule("dear: NOR DOES A READING IN THE LIGHT, AND THE REPORT'S DAY IS STILL NAMED", over.right <= over.free - 3 && over.out && over.said.some((t) => /% finish at or above$/.test(t)) && over.said.some((t) => /^(report day|after the report)/.test(t)), JSON.stringify(over));
     await w.page.mouse.click(X(6), y); await w.page.mouse.move(4, 4); await beat(w.page, 6);
     const held = await line();
     rule("dear: NOR A PINNED ONE, AND ITS CROSS STAYS IN REACH", held.right <= held.free - 3 && held.lost === 0 && held.said.at(-1) === "×" && (await cross(w.page)) >= 24, JSON.stringify(held));
     rule("dear: NOTHING FAILED", w.errors.length === 0, w.errors[0]);
     await w.close();
+    for (const view of [[390, 844], [320, 640]]) {
+      const z = await open("phone", { patch, view, use: setting("report", { times: 10, step: 50 }) }), g = await facts(z.page), at = (n) => g.canvas.x + g.X0 + (n - 0.5) * ((g.plot - g.X0) / (g.view.to - 260)), read = () => z.page.evaluate(() => { const e = document.querySelector(".fb-read"), a = e.getBoundingClientRect(), all = [...e.children].map((n) => ({ t: n.textContent, b: n.getBoundingClientRect() })).filter((n) => n.b.width), own = all.filter((n) => n.b.top < a.top + 8); return { own: own.map((n) => n.t), right: Math.max(...own.map((n) => n.b.right)), edge: document.querySelector(".fb-canvas").getBoundingClientRect().right, all: all.map((n) => n.t) }; });
+      const days = [z.use.model.report.session, z.use.model.knots[1].s, 3], seen = [];
+      for (const n of days) { await finger(z.page, at(n), g.canvas.y + 0.35 * g.canvas.h); await beat(z.page, 5); seen.push(await read()); }
+      if (SHOTS) await z.page.screenshot({ path: path.join(SHOTS, "dear-" + view[0] + ".png") });
+      rule("dear: UNDER A FINGER AT " + view[0] + " PIXELS THE DATE, THE PRICE AND ITS CHANCE STAY, WHATEVER ELSE HAS TO GO", seen.every((r, i) => r.own[0] === day(z.use.model.dates[days[i]]) && /^[\d,]{4,}\.\d\d$/.test(r.own[1]) && /% finish at or above$/.test(r.own[2]) && r.right <= r.edge + 0.5 && r.all.length > 3), JSON.stringify(seen));
+      await z.close();
+    }
   });
 
   await run("lack", async () => {
@@ -243,10 +252,12 @@ if (!ONLY) for (const [name, group, patch] of [
   ["a dim switch that says nothing to a finger", "lack", { "flows-bars.js": [["if (more) more.click(); else UI.announce(b.title);", "UI.announce(b.title);"]] }],
   ["a scroll taken for a tap", "phone", { "flows-bars.js": [["cut = e.type === \"pointercancel\"", "cut = false"]] }],
   ["a crosshair left where a finger pinned", "phone", { "flows-bars.js": [["S.cross = own ? null : {", "S.cross = {"]] }],
-  ["indicators under the column's heading", "legend", { "flows-bars.css": [[".fb-legend { max-width: calc(100% - 172px); }", ".fb-legend { }"]] }],
-  ["a long reading run into the column's heading", "dear", { "flows-bars.css": [["height: 1lh; row-gap: 14px; clip-path: inset(-6px -4px); max-width: calc(100% - 172px);", ""]] }],
+  ["indicators under the column's heading", "legend", { "flows-bars.css": [[".fb-legend { max-width: calc(100% - 180px); }", ".fb-legend { }"]] }],
+  ["a long reading run into the column's heading", "dear", { "flows-bars.css": [["height: 1lh; row-gap: 14px; clip-path: inset(-6px -4px); max-width: calc(100% - 180px);", ""]] }],
   ["what does not fit left standing on the chips", "dear", { "flows-bars.css": [["height: 1lh; row-gap: 14px; clip-path: inset(-6px -4px); max-width", "height: 1lh; max-width"]] }],
   ["a cross cut to the height of its line", "phone", { "flows-lux-name.css": [["height: 1lh; clip-path: inset(-6px -4px); white-space: nowrap;", "height: 1lh; overflow: hidden; white-space: nowrap;"]] }],
+  ["a cross a finger misses", "phone", { "flows-bars.css": [[".fb-read .fb-unpin::after { content: \"\"; position: absolute; inset: -4px -10px -16px; }", ""]] }],
+  ["a chance that goes with its note", "dear", { [PAGE]: [["h(\"span\", { class: \"fb-soft\" }, \" finish at or above\")));", "h(\"span\", { class: \"fb-soft\" }, \" finish at or above\" + (beside(m) && \", \" + beside(m)))));"], ["if (m.p !== null && beside(m)) out.push(", "if (false) out.push("]] }],
   ["a record the first opening leaves out", "info", { [PAGE]: [["if (since && info.getAttribute(\"aria-expanded\") === \"true\") UI.openInfo(info);", ""]] }],
   ["a rail that reads without its date", "tablet", { "flows-ticker-glance.js": [["[F.day(st.chart.selRow().expiry)].concat(railParts(st.m, st.chart.selRow(), K))", "railParts(st.m, st.chart.selRow(), K)"]] }],
   ["the candles held back by a late file", "late", { "flows-bars.js": [["Promise.race([bring(first), new Promise((done) => setTimeout(done, GEO.WAIT))])", "bring(first)"]] }],

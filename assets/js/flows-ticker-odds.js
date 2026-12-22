@@ -347,6 +347,7 @@
       };
       if (rep >= 0) { const { on, when: hour, est } = filed(); note(rep, ["Report " + on + est + (roomy ? hour : "")].concat(lone()), UI.cssVar("--lvl-flip")); }
       if (paid >= 0 && ((model.spot * (1 - Math.exp(model.ex.fall))) / (G.fr.dom[1] - G.fr.dom[0])) * (L.price.y1 - L.price.y0) >= 3) note(paid, ["Ex-dividend " + day(model.ex.date)], C.soft);
+      G.low = row ? L.vol.y0 + 3 + 13 * row : 0;
       if (mark !== null && mark >= G.n && mark - G.n < slots.length) shape(ctx, G, mark);
       ctx.restore();
     }
