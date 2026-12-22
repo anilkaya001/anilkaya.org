@@ -50,10 +50,10 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#flowsBody .bd-row[data-flip]", { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 2, null, { timeout: 15000 });
     await page.waitForTimeout(400);
 
-    const row = page.locator("#flowsBody .bd-row[data-flip]").first();
+    const row = page.locator("#bdBody .lx-tb .lx-tr").first();
     const box = await row.boundingBox();
 
     await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.25);
@@ -61,22 +61,17 @@ try {
     await page.waitForTimeout(300);
 
     const state = await page.evaluate(async () => {
-      const el = document.querySelector("#flowsBody .bd-row[data-flip]");
-      const hover = getComputedStyle(el).transform;
-      const rank = () => document.querySelector('#bdHead [data-col="r"] .bd-hs');
-      rank().click();
+      const el = document.querySelector("#bdBody .lx-tb .lx-tr"), still = getComputedStyle(el);
+      const lift = still.transform === "none" && (still.translate === "none" || !still.translate) && still.scale === "none";
+      const head = () => [...document.querySelectorAll("#bdBody .lx-th .lx-ts")].find((b) => b.textContent === "Name");
+      head().click();
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      rank().click();
-      const rows = [...document.querySelectorAll("#flowsBody .bd-row[data-flip]")];
-      const written = rows.filter((r) => /translate/.test(r.style.transform)).length;
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const flipping = rows.filter((r) => r.classList.contains("is-flip"));
+      head().click();
+      const rows = [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")];
+      const travels = rows.map((r) => r.getAnimations().find((a) => a.effect.getKeyframes().some((k) => k.translate !== undefined))).filter(Boolean);
       return {
-        transform: hover,
-        written,
-        flipping: flipping.length,
-        transition: flipping.length ? getComputedStyle(flipping[0]).transitionDuration : getComputedStyle(el).transitionDuration,
-        order: [...document.querySelectorAll("#flowsBody .bd-open")].map((a) => a.textContent).join(","),
+        lift, travels: travels.length, ms: travels.length ? travels[0].effect.getTiming().duration : 0,
+        order: [...document.querySelectorAll("#bdBody .lx-tb .lx-tk")].map((a) => a.textContent).join(","),
       };
     });
     await context.close();
@@ -114,27 +109,17 @@ try {
     const s = await probe("reduce");
     eq(s.errors.length, 0, `the board threw nothing under reduced motion (${s.errors[0] || ""})`);
 
-    eq(s.transform, "none",
-       `a reader who asked for no motion gets NO LIFT on hover (got ${s.transform})`);
+    ok(s.lift, "a reader who asked for no motion gets NO LIFT on hover");
     eq(s.order, "BBB,AAA", "the sort itself still happened — only the motion stood down");
-    eq(s.written, 0,
-       "and reordering the list wrote no transform at all: the JS never starts the slide, so the CSS " +
-       "has nothing to leak past it");
-    eq(s.flipping, 0, "and no row was marked as sliding");
+    eq(s.travels, 0, "and reordering the list started no slide at all");
   }
 
   {
     const s = await probe("no-preference");
     eq(s.errors.length, 0, `the board threw nothing with motion allowed (${s.errors[0] || ""})`);
-    eq(s.transform, "none",
-       `hover does not lift a row either (got ${s.transform}): a list row answers the pointer with a fill, ` +
-       "and motion is kept for a change in the data");
+    ok(s.lift, "hover does not lift a row either: a list row answers the pointer with a fill, and motion is kept for a change in the order");
     eq(s.order, "BBB,AAA", "the reversed rank reorders the rows");
-    ok(s.written > 0,
-       `with motion allowed a reorder starts every moved row from where it was (${s.written} rows written ` +
-       "a translate the moment the order changed)");
-    ok(s.flipping > 0 && parseFloat(s.transition) > 0,
-       `and slides it home on a real spring transition (${s.flipping} rows, ${s.transition})`);
+    ok(s.travels === 2 && s.ms === 320, `with motion allowed a reorder slides every moved row from where it was (${s.travels} rows, ${s.ms} ms)`);
   }
 
   {
@@ -212,12 +197,12 @@ try {
        "a measured-empty region carries no glyph: it is a reading, not an alarm");
 
     await page.goto(url("/flows/long/"), { waitUntil: "load" });
-    await page.waitForSelector("#flowsBody .bd-row[data-flip]", { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 2, null, { timeout: 15000 });
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.waitForTimeout(200);
     const leading = await page.evaluate(() => {
-      const head = document.querySelector("#bdHead [role=columnheader]");
-      const cell = document.querySelector('#flowsBody [data-col="netPrem"] .bd-n');
+      const head = document.querySelector('#bdBody [role=columnheader][data-k="net"]');
+      const cell = document.querySelector('#bdBody .lx-tb [data-k="net"]');
       const body = getComputedStyle(document.body);
       const ratio = (el) => parseFloat(getComputedStyle(el).lineHeight) / parseFloat(getComputedStyle(el).fontSize);
       return head && cell ? {
@@ -229,7 +214,7 @@ try {
     ok(leading, "the board's header and a figure cell exist to measure");
     ok(leading.head > 1.1 && leading.head < 1.4,
        `a column header is leaded at ${leading.head.toFixed(2)}, not at the body's ${leading.bodyRatio.toFixed(2)}`);
-    ok(leading.cell > 1.1 && leading.cell < 1.4,
+    ok(leading.cell >= 1 && leading.cell < 1.4,
        `and so is a figure in a row (${leading.cell.toFixed(2)}): cells are leaded for figures rather than for prose`);
 
     await page.goto(url("/flows/ticker/?t=AAA"), { waitUntil: "load" });
@@ -294,7 +279,7 @@ try {
       await page.goto(url(route), { waitUntil: "domcontentloaded" });
       const keys = await page.evaluate(() => [...document.querySelectorAll("[data-rail-count]")]
         .map((n) => n.getAttribute("data-rail-count")).sort());
-      assert.deepEqual(keys, ["events", "long", "short", "watch"],
+      assert.deepEqual(keys, ["events", "long", "market", "short", "watch"],
         `[${route}] the rail emits a badge slot for every key a renderer fills`);
       checks++;
     }

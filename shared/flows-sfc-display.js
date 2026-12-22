@@ -16,7 +16,7 @@ export function unitFor(maxAbsCents) {
   const names = { 0: "USD", 3: "USD thousands", 6: "USD millions", 9: "USD billions" };
   const step = 10 ** e;
   const shift = e === 0 ? 0 : div - e;
-  const stepLabel = step >= 1e9 ? `$${step / 1e9}B` : step >= 1e6 ? `$${step / 1e6}M` : step >= 1e3 ? `$${step / 1e3}k` : `$${step}`;
+  const stepLabel = step >= 1e9 ? `$${step / 1e9}B` : step >= 1e6 ? `$${step / 1e6}M` : step >= 1e3 ? `$${step / 1e3}K` : `$${step}`;
   return { e, unitCents: step * 100, shift, scaleName: names[e === 0 ? 0 : div], stepLabel };
 }
 
@@ -60,7 +60,7 @@ export function moneyShort(cents) {
   const dollars = abs / 100;
   if (dollars >= 1e9) return `${sign}$${(dollars / 1e9).toFixed(2)}B`;
   if (dollars >= 1e6) return `${sign}$${(dollars / 1e6).toFixed(2)}M`;
-  if (dollars >= 1e3) return `${sign}$${(dollars / 1e3).toFixed(1)}k`;
+  if (dollars >= 1e3) return `${sign}$${(dollars / 1e3).toFixed(1)}K`;
   return `${sign}$${dollars.toFixed(0)}`;
 }
 
@@ -70,7 +70,7 @@ const ceilDiv = (n, d) => -floorDiv(-n, d);
 
 const TIERS = Object.freeze([
   Object.freeze({ min: 0n, step: 100n, decimals: 0, suffix: "" }),
-  Object.freeze({ min: 100000n, step: 10000n, decimals: 1, suffix: "k" }),
+  Object.freeze({ min: 100000n, step: 10000n, decimals: 1, suffix: "K" }),
   Object.freeze({ min: 100000000n, step: 1000000n, decimals: 2, suffix: "M" }),
   Object.freeze({ min: 100000000000n, step: 1000000000n, decimals: 2, suffix: "B" }),
 ]);
@@ -151,7 +151,7 @@ export function scaleText(cents) {
   const pick = (v, suffix) => "$" + Number(v.toPrecision(3)) + suffix;
   if (d >= 1e9) return pick(d / 1e9, "B");
   if (d >= 1e6) return pick(d / 1e6, "M");
-  if (d >= 1e3) return pick(d / 1e3, "k");
+  if (d >= 1e3) return pick(d / 1e3, "K");
   return pick(d, "");
 }
 
