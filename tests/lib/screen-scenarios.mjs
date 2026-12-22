@@ -892,10 +892,12 @@ async function phone(browser, o) {
   await page.tap("#scMeas");
   await page.waitForTimeout(400);
   const grip = await page.evaluate(() => { const r = document.querySelector("#scSheet .sc-sh").getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; });
+  await page.evaluate(() => { const at = performance.now(), log = (window.__heard = []); for (const k of ["pointerdown", "pointerup", "pointercancel", "click", "close", "popstate"]) addEventListener(k, (e) => log.push([Math.round(performance.now() - at), k, e.target.id || String(e.target.className || "") || e.target.tagName || "page", document.getElementById("scSheet").open].join(" ")), true); });
   await drag(grip, [grip[0], grip[1] + 240]);
   await until(page, () => !document.getElementById("scSheet").open, null, "a pull closes the sheet", b.bad);
+  await until(page, () => window.__heard.some((x) => / popstate /.test(x)), null, "and takes its own step of history back", b.bad);
+  await page.waitForTimeout(120);
   await quiet(page);
-  await page.evaluate(() => { const at = performance.now(), log = (window.__heard = []); for (const k of ["pointerdown", "pointerup", "pointercancel", "click", "close", "popstate"]) addEventListener(k, (e) => log.push([Math.round(performance.now() - at), k, e.target.id || String(e.target.className || "") || e.target.tagName || "page", document.getElementById("scSheet").open].join(" ")), true); });
   await page.locator('#scRows tr[aria-rowindex="3"]').tap();
   await quiet(page);
   const p = await stateOf(page);
