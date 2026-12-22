@@ -43,7 +43,7 @@ const row = (name, handler) => ({ id: "flows." + name, path: "/api/flows/" + nam
 
 export function flowsReadRows(deps) {
   const { readServed, readFlowsPayload, readWithOverlay, passthrough, recallLastGood, storeGone, absentKey, cardWithEngine,
-    briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark, positioningOpen = null, erClosed, pickCards = null } = deps;
+    briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark, positioningOpen = null, erClosed, pickCards = null, judgedName = null } = deps;
 
   const strip = (stored, mark, keys) => {
     if (typeof stored.payload !== "string" || !stored.payload.includes(mark)) return stored;
@@ -149,8 +149,8 @@ export function flowsReadRows(deps) {
     return new Response(text, { status: 200, headers: headersOf(stored.updatedAt, stored.fresh) });
   };
 
-  const overlaid = (name) => async ({ env }) => {
-    const { stored, overlaid: live, failed } = await readWithOverlay(env, name);
+  const overlaid = (name) => async ({ env, session }) => {
+    const { stored, overlaid: live, failed } = await readWithOverlay(env, name, session);
     if (live) return live;
     if (failed) throw storeGone();
     if (stored === null) return json(name === "news" ? PENDING_ROWS : PENDING);
@@ -185,19 +185,28 @@ export function flowsReadRows(deps) {
     return passthrough(stored);
   };
 
+  const withName = (stored, judge) => (judge === null || !stored.payload.startsWith('{"') ? stored : { ...stored, payload: '{"judge":' + JSON.stringify(judge) + "," + stored.payload.slice(1) });
+
+  const beside = async (answer, judge) => {
+    const body = judge === null || answer.status !== 200 ? null : await answer.clone().json();
+    return body && body.status === "ok" ? new Response(JSON.stringify({ judge, ...body }), { status: 200, headers: answer.headers }) : answer;
+  };
+
   const card = (kind) => async (rc) => {
     const { env, ctx, url, session } = rc;
     const ticker = requireTicker(url);
+    const asked = kind === "card" && typeof judgedName === "function" ? judgedName(env, session, ticker) : null;
     let stored = await readServed(env, kind + ":" + ticker);
-    if (stored === null) return absentKey(env, ctx, kind, ticker, session);
+    const judge = asked === null ? null : await asked;
+    if (stored === null) return beside(await absentKey(env, ctx, kind, ticker, session), judge);
     if (kind === "card-x" && gated(rc)) stored = strip(stored, '"ps":', ["ps"]);
     if (kind === "card-x" && typeof erClosed === "function" && erClosed(env, session)) stored = stripEr(stored);
-    if (!stored.payload.includes(splitEngineMark)) return passthrough(stored);
+    if (!stored.payload.includes(splitEngineMark)) return passthrough(withName(stored, judge));
     const trace = {};
     const merged = await cardWithEngine(env, ticker, stored, trace);
     if (trace.failed) throw storeGone();
-    if (!merged.card) return passthrough(stored);
-    return json(merged.card, 200, { "X-Payload-Updated": String(stored.updatedAt || 0) });
+    if (!merged.card) return passthrough(withName(stored, judge));
+    return json(judge === null ? merged.card : { judge, ...merged.card }, 200, { "X-Payload-Updated": String(stored.updatedAt || 0) });
   };
 
   const brief = async ({ env }) => {

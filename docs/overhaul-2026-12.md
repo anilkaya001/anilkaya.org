@@ -51,9 +51,60 @@ Each reads only what the site already stores, makes no new read of the feed whil
 |---|---|---|
 | A name's reading | The site states facts with their comparison (its own year, its peers, the previous session) and the model writes only prose around slots. A second model reads each sentence against its facts, and a sentence it cannot support is removed. | Twelve names of the production store: every sentence that was kept stated only figures the site printed. |
 | The live note | The site finds at most three things worth saying in the last minutes, weighed by the flow behind them. The model words them. | One production session: 26 of 28 model notes kept, about 23 neurons each. |
-| The judge | A decision model says what a headline is about, how much it matters and what may explain a move, as probabilities. | In progress. |
+| The judge | Two decision models say what a headline is: its kind, whom it is about and how much news it is, asked twice near a boundary. The site measures how much of the move came after it. Nobody guesses a cause. | 22 held-out headlines asked as the site asks: 14 names right and 1 wrong, 20 of 20 kinds and 21 of 22 classes right, 23 neurons a headline. |
 
 The daily ceiling of 30,000 neurons stands. No reader's list, question or position reaches a model.
+
+## The headline beside the move
+
+One contract for every page that prints a headline or a move. The leaf is `shared/flows-reaction.js` (pure, reference in numpy, 42 planted wrong builds); the server draws the sentence, a page only prints it. No sentence says why.
+
+**What is measured.** The stored prices `live:strips:series`: one read a quarter of an hour, 126 names and the market fund on one clock. A name's own path is its log move since the previous close less beta times the fund's (`relations.bm / 100`, or 1), less its group's part once one is handed in (`basis` says `market` or `group`). It is split at the time of the story's first telling. A price moved when it went beyond one usual move of its own over the time it had: `own usual day x sqrt(minutes / 390)` between the two stored prices the move is measured from, and a whole usual day where it is measured from the last close (`usualMove`, the one rule of the sentence, the state, the lists and the picture). It replaced a floor of two five-minute moves, under which a price that only wandered was given a share of a move in more than half of all hours; by arithmetic a walk with the usual day's own spread still passes one usual move about one time in three, so a line is a size and not a test. On the stored prices of 21 December 2026 108 of 2,530 pairs of a name and a time did, 4 per cent, so most headlines of such a day read "within its usual move". The move a share is taken of is the day's own where the price had moved before the headline, else what came since. The one step of the reads that holds the headline is given to neither side.
+
+| `state` | When | `said` |
+|---|---|---|
+| `within` | the move since the headline is inside its usual one | +0.7% since, within its usual move. |
+| `after` | both sides moved, the same way | 70% of the move came after it. |
+| `most` | more than half after it, wherever the step around it is put | Most of the move came after it. |
+| `with` | half or more in the step around it | 82% of the move came around it. |
+| `still` | nothing before, a move after | Beyond the market it had not moved. |
+| `late` | both sides moved, less than half of it after | Most of the move came before it. |
+| `turn` | two moves, opposite ways | Up 2.3% before it, down 1.4% after. |
+| `gap` | told between two sessions, the day and its first price beyond a usual day | +3.1% on its own by 17:41 TRT. |
+| `gap`, later | told between two sessions, the first price inside a usual day and the day beyond it: the time is the last price's | +3.3% on its own by 22:41 TRT. |
+| `gap`, taken back | told between two sessions, and the day has crossed the last close since | +0.9% on its own by 17:41 TRT, −0.7% by 23:16 TRT. |
+
+**Where a page finds it.** No page makes a request for it. `GET /api/flows/card?t=` carries `judge` for a name, `GET /api/flows/news` carries `judge` for the day, `GET /api/flows/headlines` and `?t=` are the same as routes of their own (`?t=` with thirty days in `heads`).
+
+```
+card.judge  { status, session, asOf, moved: story | null, none: { since, upto, said } | null, count, heads: [story], path }   newest first, at most six, the one that stands beside the move always among them
+news.judge  { status, session, asOf, prices, count, stories: [story], paths }                                   by class and age, at most 24
+path        { from, close, span, m: [minutes after from], bp: [own move in basis points or null], usual, whole: basis points | null }
+paths       { from, span, m, of: { ticker: bp } }                                                                     the names of the stories sent
+story       { id, h, s, at, from, kind, word, class, n, names, unread?, wait?, of?, line }
+line        { state, said, share, before, after, near, day, by, asOf, step, basis } | null
+```
+
+- `status` is `ok`, `stale` (the judge has not answered for an hour) or `pending`. Anything but `ok`: draw nothing of it. `session` other than the session the page shows: draw nothing of it.
+- Every time is ISO in UTC and printed in TRT; a move is a fraction and a simple return (0.0230 is +2.3%); `share` is a fraction of the own move and null in every state but `after` and `with`. A null is never a zero.
+- `h` is the newest telling, `s` its source, `at` its time, `from` the first telling's time (the line is measured from it, so print that time beside the line), `n` the number of tellings.
+- `word` is the kind in a reader's word, null for the thirteenth kind or when two answers differ; `class` is `major`, `real`, `minor` or null. `names` holds only names two answers agree on. `of` says whose line it is on a list.
+- `moved` is the headline that stands beside the name's move: of the real and the major ones, that with the largest own move in the first quarter of an hour after it (`near`), if what came since and the day went the same way as that step. Of two alike the heavier stands, then the newer. A headline the price first ran against stands beside nothing; where that leaves none, the name has none. Market's list picks by the same rule.
+- On Home (`news.judge`) a story whose line went beyond its usual move weighs 1.1 times its class and age (`VIEW.MEASURED`); one within it, one still waiting and one without a line weigh what they are, and no other list is ordered so. On a list a story that names several shows the line of a name that went beyond its usual move before one that stayed within it.
+- `none.said` is a whole sentence with both ends of its hours (`since`, `upto`), because after the bell "since the last close" is another close: "No headline from Dec 18’s close to 23:16 TRT names it." It stands only when every headline between them was read and none of them holds a word the name could be meant by, whatever the model answered. Print it beside a move past the name's implied day.
+- `path` is the name's own part of the session, the market's taken out, one figure a stored read; `close` is the day whose close it is measured from and `span` the session's length in minutes, 210 on a half day. `usual` is the name's own usual day and `whole` its whole move at the newest price, so `(1 + whole) / (1 + the last bp) - 1` is the market's part. The picture draws the one rule itself: a cone of one usual move that starts at the price the headline is measured from, and before the bell a band of one usual day. A line that ends inside it is the one the sentence calls within its usual move, held equal on 400 invented days. `count` is the whole number of stories, of the day in `news.judge` and of the name in `card.judge`. A row with `unread: true` came after the judge's last firing: show it plain, with no kind and no class. `path.m` is minutes since `path.from`, to a hundredth, so `from + round(m x 60)` seconds is the second a price was stored in. `wait: true` says the prices that would measure a headline have not come yet: none since it, or fewer than two of its day. A null `line` without it means the stored prices do not measure it: the name is outside the live roster or has no usual day, the day's first price came late or after the headline, or its move stands on both sides of it with half of it inside one step.
+- A reader for whom `FLOWS_JUDGE` is closed gets a body with no `judge` key at all, and a page with no `<i data-defer="story">`.
+
+**How a page draws it.** Every picture cuts the path at the last price stored before the headline, because `before` ends and `after` begins there; a headline told between two sessions starts from the last close. The kit does the refusing: `L.judged(block, session)` gives the block back or null (status, session, and an hour of age while the market trades), `L.measured(story)` the line or null (forty-five minutes after its last price). For the block that stands beside a move, load the group and ask for it:
+
+```
+if (card.judge && document.querySelector('i[data-defer="story"]')) UI.defer("story").then(() => FlowsUI.story.styled).then(() => {
+  const el = FlowsUI.story.beside(card.judge, { session, past, report });      session of the figure beside it; past: the move is over one implied day; report: it reported this session
+  if (el) host.append(el);
+});
+```
+
+It answers an element (kind, time, headline, small picture, sentence), a sentence that no headline names it, or null. A real or major headline that nothing measured is given without a picture or a sentence. `href` is the name's page with `#m-news`; the element adds `=` and the story's id, and that page opens the sheet at that headline, also for a name the nightly holds no card for. Moves' drill does exactly this.
 
 ## Decisions taken on the owner's behalf
 
@@ -75,12 +126,13 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | Reading, live note, plain names | `claude/flows-plain-neuron` | Release 2.75.0. |
 | Market brief | `claude/flows-day-brief` | Release 2.76.0. The argued market reading goes behind it. |
 | Design, every page, the day in a minute, instant page changes | `claude/ov-lux`, joined from `claude/ov-p-home`, `-name`, `-market`, `-macro`, `-tools`, `-tools2`, `-shell` and `claude/ov-min` | Release 2.77.0. |
-| One compiled sheet a page | `claude/ov-sheets` | Built and proved equal on every page; it follows as a performance release if its measure says it is worth its bytes. |
+| One compiled sheet a page | `claude/flows-sheets` | Release 2.77.1. `scripts/build-flows-sheets.mjs` writes the sheets; `FLOWS_SHEETS` is the way back. |
 | Volatility curves inside their quotes | `claude/ov-curve` | Built, chosen by held-out quotes against the present fit; under its last check. |
 | Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Repaired after their reviews and joined to the design; under a second check. |
 | Pressure field | `claude/ov-press2` | Built and reviewed. It opens for the owner first. |
 | Why it moved, days like this one | `claude/ov-days` | Reviewed; being repaired and joined to the design. |
-| Draw your view, one bar, Book, judge of headlines | `claude/ov-view`, `claude/ov-neuron`, `claude/ov-book`, `claude/ov-judge` | Reviewed; being repaired and joined to the design. |
+| Draw your view, one bar, Book | `claude/ov-view`, `claude/ov-neuron`, `claude/ov-book` | Reviewed; being repaired and joined to the design. |
+| The judge and the headline beside the move | `claude/ov-judge` | Reviewed, repaired and joined to the design. Ships for the owner first. |
 | Standing questions | `claude/ov-stand` | Built. They join once the Screener and the bar are final. |
 | The argued market reading behind the brief | `claude/ov-market-read` | Being built. |
 | Workspace: panes a reader arranges | `claude/ov-work` | Its layout engine is built and proved. Panes and page follow the bar. |

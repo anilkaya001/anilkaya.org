@@ -633,6 +633,9 @@
     &.flows-body[data-lux="1"] .orc-pref-b { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .orc-badge { corner-shape: round; border-radius: 8px; }
+    &.flows-body[data-lux="1"] a.hl:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    &.flows-body[data-lux="1"] .hl-plot > svg:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    &.flows-body[data-lux="1"] .hl-i:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
   }
 }
 
@@ -1432,6 +1435,9 @@
     &.flows-body[data-lux="1"] .orc-pref-b { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-badge { border-radius: 8px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] a.hl:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hl-plot > svg:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hl-i:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .dk .tl-scrub:focus-visible { --g2-o: -2px; }
     .dk .dk-step:focus-visible { --g2-o: -2px; }
     .fl-plot:focus-visible { --g2-o: 2px; }
@@ -1480,6 +1486,9 @@
     &.flows-body[data-lux="1"] .flows-auth__card .flows-submit:focus-visible { --g2-o: 3px; }
     &.flows-body[data-lux="1"] .fx-still:focus-visible { --g2-o: 1px; }
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-lux="1"] a.hl:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-lux="1"] .hl-plot > svg:focus-visible { --g2-o: 4px; }
+    &.flows-body[data-lux="1"] .hl-i:focus-visible { --g2-o: -2px; }
     .visually-hidden { clip-path: inset(50%) !important; }
     .pill { --g2-k: initial !important; --g2-f: initial !important; }
     .pill__ind { --g2-k: initial !important; --g2-f: initial !important; }

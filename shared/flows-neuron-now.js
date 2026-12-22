@@ -1,4 +1,4 @@
-import { CHAT, DIGIT, LEXICON, MARKUP, SLOT_RE, parseNote, splitSentences } from "./flows-fall-note.js";
+import { CHAT, DIGIT, LEXICON, MARKUP, SLOT_RE, flaggedAs, parseNote, splitSentences } from "./flows-fall-note.js";
 import { guardText } from "./flows-ask.js";
 import { compactDp, formatFixed, formatScaled } from "./flows-display-round.js";
 import { addEntry, emptyTotals, leanRead, windowEntry } from "./flows-sides.js";
@@ -328,7 +328,7 @@ export function fillNow(raw, facts) {
   return text.replace(/(^|[.!?] )([a-z])/g, (_, a, b) => a + b.toUpperCase());
 }
 
-export function vetNow(text, facts) {
+export function vetNow(text, facts, { flagged = null } = {}) {
   const raw = parseNote(text);
   if (raw === null) return { ok: false, why: "unparsable", culprit: "", dropped: [] };
   if (CHAT.test(raw)) return { ok: false, why: "chat", culprit: "", dropped: [] };
@@ -336,7 +336,7 @@ export function vetNow(text, facts) {
   const kept = [];
   const dropped = [];
   for (const s of splitSentences(raw)) {
-    const v = vetNowSentence(s, facts);
+    const v = flagged && flagged.has(s) ? flaggedAs(flagged, s) : vetNowSentence(s, facts);
     if (v.ok) kept.push({ s, used: v.used });
     else dropped.push({ why: v.why, culprit: v.culprit });
   }
@@ -348,7 +348,7 @@ export function vetNow(text, facts) {
   if (used.size < NOW_READ.slotsMin) return { ok: false, why: "ungrounded", culprit: [...used].join(","), dropped };
   const filled = fillNow(out, facts);
   if (filled.length > NOW_READ.textMax) return { ok: false, why: "overlong", culprit: "", dropped };
-  return { ok: true, raw: out, text: filled, dropped: dropped.concat(kept.slice(NOW_READ.sentencesMax).map(() => ({ why: "extra", culprit: "" }))) };
+  return { ok: true, raw: out, text: filled, sentences: kept.map((k) => k.s), dropped: dropped.concat(kept.slice(NOW_READ.sentencesMax).map(() => ({ why: "extra", culprit: "" }))) };
 }
 
 export function ruleNow(facts) {

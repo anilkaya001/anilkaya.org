@@ -6,6 +6,7 @@ import { flowsOpsRows } from "../server/routes/flows-ops.js";
 import { opsBody, opsStatements, readOps, liveView, limitsOf, switchesOf, coverageView, rotationView, vendorWindow, vendorView, capBytesOf, COVERAGE_KEYS, OPS_SWITCHES, OPS_LEDGER_DAYS } from "../server/ops.js";
 import { UNIVERSE_BUDGET_BYTES } from "../shared/flows-cross.js";
 import { LIVE_KEYS } from "../shared/flows-live.js";
+import { emptyView, newsWindow } from "../shared/flows-judge-view.js";
 import { fakeD1 } from "./lib/d1-fake.mjs";
 import { workerSource, expect, moduleSource } from "./lib/source-scan.mjs";
 
@@ -346,6 +347,18 @@ function build(f, over = {}) {
   }
   ok(/FLOWS_OPS = "on"/.test(toml), "wrangler.toml ships the switch on");
   ok(Object.keys(LIVE_KEYS).length === 12, "twelve live keys, so the live read is at most twelve rows");
+}
+
+{
+  const f = fakeD1(), { table, rc } = build(f), w = newsWindow(NOW), ops = async (mode) => { const n = f.trips.length, body = (await (await table.find("/api/flows/ops").handler(rc("/api/flows/ops", { FLOWS_JUDGE: mode }, "owner.one"))).json()); return { ...body, sqls: f.trips[n].sqls.length, rows: f.rowsRead(n), trips: f.trips.length - n }; };
+  const put = (more) => f.db.prepare("INSERT OR REPLACE INTO flows_neuron (scope, version, fingerprint, summary, ideas, llm, model, guard, generated_at) VALUES ('headlines', 2, 'x', '', ?, 1, 'judge', NULL, 'x')").run(JSON.stringify({ ...emptyView(w), rows: { "1.a": "s", "2.b": "s" }, ...more }));
+  const none = await ops("owner");
+  eq([none.judge.status, none.judge.heard, none.trips], ["pending", null, 1], "THE JUDGE OF HEADLINES has a line of its own; before it has read anything it is pending");
+  put({ at: NOW - 60000, heard: NOW - 120000, left: 1 });
+  const on = await ops("owner"), off = await ops("off");
+  eq([on.judge, on.sqls - off.sqls, on.rows - off.rows, off.judge], [{ mode: "owner", status: "ok", session: DAY, at: NOW - 60000, heard: NOW - 120000, wait: null, left: 1, read: 2 }, 1, 1, { mode: "off" }], "with what it read, what waits and when it last answered, at one row in the same trip, and nothing when it is off");
+  put({ at: NOW - 60000, heard: NOW - 7200000, wait: NOW - 3600000, left: 9 });
+  eq((await ops("on")).judge.status, "stale", "a judge that has had no answer for an hour says so");
 }
 
 console.log(`server-ops: ${checks} checks`);

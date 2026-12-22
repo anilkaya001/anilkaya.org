@@ -180,6 +180,7 @@
 .flows-body[data-lux="1"] .lx-rule-r { stroke: var(--label-2); stroke-width: 1; fill: none; }
 .flows-body[data-lux="1"] .lx-ref { stroke: var(--label-4); stroke-width: 1; stroke-dasharray: 1 3; fill: none; }
 .flows-body[data-lux="1"] .lx-hair { stroke: var(--sep); stroke-width: 1; fill: none; }
+.flows-body[data-lux="1"] .lx-split-b { stroke: var(--label-3); stroke-width: 1.2; stroke-linejoin: round; fill: none; }
 .flows-body[data-lux="1"] .lx-tx-1 { fill: var(--label-1); font: 500 11px / 1 var(--font-text); font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .lx-tx-2 { fill: var(--label-2); font: 400 11px / 1 var(--font-text); font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .lx-tx-3 { fill: var(--label-3); font: 400 11px / 1 var(--font-text); font-variant-numeric: tabular-nums; }
@@ -428,7 +429,6 @@
   .flows-body[data-lux="1"] .fx-bar .ui-fresh .fx-fresh-l[data-short]::after { content: attr(data-short) / ""; font: var(--lx-f-label); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
   .flows-body[data-lux="1"] .topbar.fx-bar { view-transition-name: lx-bar; }
   .flows-body[data-lux="1"] :is(.fx-tabbar, .fx-tabs) { view-transition-name: lx-tabs; }
   .flows-body[data-lux="1"] [data-lx-open] { view-transition-name: lx-name; }

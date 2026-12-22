@@ -75,9 +75,9 @@ export const ENGINE_CEILINGS = Object.freeze({
 
 export const COLD_START = Object.freeze({
   trips: 6,
-  written: 25,
+  written: 28,
   startsPerWeekday: 312,
-  source: "worst case: every one of the 312 Tier 1, focus, housekeeping and summary firings (the funds tick runs no bootstrap) on a fresh isolate runs the schema bootstrap batch (27 statements, 24 of them CREATE, three column probes); whether D1 bills a DDL statement as a row written is unmeasured (PLAN.final.md section 12), so each is counted as one",
+  source: "worst case: every one of the 312 Tier 1, focus, housekeeping and summary firings (the funds tick runs no bootstrap) on a fresh isolate runs the schema bootstrap batch (30 statements, 27 of them CREATE, three column probes); whether D1 bills a DDL statement as a row written is unmeasured (PLAN.final.md section 12), so each is counted as one",
 });
 
 export const TIER2 = Object.freeze({
@@ -119,6 +119,7 @@ export const PLANNED = Object.freeze([
   Object.freeze({ id: "fall.day", row: "W4, W8, W17", written: 2, read: 3062, source: "server/fall-day.js: the Waterfall's archive writes one flows_fall_day row a session (an insert that reads one) and, in the same batch, upserts the Neuron's debrief row of flows_neuron (one written, reading one), having read the record's stats for the debrief once (at most 720 rows); each of the twelve housekeeping firings of the six hours after the close reads the session's row by primary key (12 rows) and the first asks the hub for the session's book; the owner's past-sessions list reads at most thirty rows a load and a session one row, a few dozen loads a day; the Ask box's Waterfall lookup reads the newest or a named session's row only when the hub cannot be read; the owner's repeat index reads the twenty newest kept rows in key order once a cache miss, at most every fifteen minutes (96 a day, 1,920 rows); the rail's hub reads the same twenty rows once a session for the Neuron's notes (20 rows), and while that read fails at most once every five minutes" }),
   Object.freeze({ id: "fall.out", row: "W6", written: 6, read: 4000, source: "server/fall-out.js: the Waterfall's track record runs in the archive's window (twelve housekeeping firings after the close); each reads the universe's session and the eight newest kept sessions by primary key and the held outcomes of those sessions (at most 48 rows), about 57 rows a firing; the night the universe lands it reads the universe's columns, the relations row's betas and at most six kept sessions and writes one flows_fall_out row for each kept session the close measures, at most six; the owner's Record tab reads at most 720 rows of stats a load and a kept session its six horizons, a few loads a day" }),
   Object.freeze({ id: "ai.meter", row: "N6", written: 600, read: 3600, source: "docs/neuron-ai.md section 6, server/ai-meter.js: at 200 model calls a day (production made 9 to 33 a day from 2026-12-02 to 2026-12-07, and the live read adds at most 96 a session) each call inserts its hold and deletes it (two rows; the hold table has no secondary index) and upserts one meter row (three written, reading one), in place of the two usage rows a call wrote before; the reservation reads the day's meter rows, live holds and the old usage row twice (about twelve rows at three models and a call in flight), and a spend view reads about six rows" }),
+  Object.freeze({ id: "judge", row: "DIR-2026-12-21 judge", written: 3600, read: 30000, source: "server/judge.js, server/routes/flows-headlines.js: tests/server-judge.mjs drives a weekday's 156 firings over 320 headlines, which change about 2,300 rows and read about 4,500 with the row each upsert finds; after 180 days the prune drops a day's 420 kept rows and reads as many; for the pages the day's list is one row a minute in one data centre (1,440), the news and card reads gain one row each (twelve members at 200 a day, 2,400) and a name's thirty days about 40 rows of at most 121 (twelve members at thirty names, 14,400)" }),
   Object.freeze({ id: "archive.ideas", row: "P0-42, P3-01", written: 3, read: 0, source: "PLAN.final.md 5.3" }),
   Object.freeze({ id: "lab.attempt-index", row: "P0-10", written: 200, read: 0, source: "PLAN.final.md 5.3: one index row per attempt" }),
   Object.freeze({ id: "dossier.slow-kinds", row: "P3-11", written: 800, read: 0, source: "PLAN.final.md 5.3" }),
@@ -146,6 +147,7 @@ export const D1_USERS = Object.freeze({
   "server/ai-meter.js": ["ai.meter"],
   "server/fall-day.js": ["fall.day"],
   "server/fall-out.js": ["fall.out"],
+  "server/judge.js": ["judge"],
   "server/flows-live-tier2.js": ["tier2.ingest", "tier2.native-clock"],
   "server/member-store.js": ["member.state"],
   "server/neuron-night.js": ["neuron.night"],

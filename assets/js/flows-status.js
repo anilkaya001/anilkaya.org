@@ -346,6 +346,15 @@
     return [chip("stale", why), "the last dispatch outcome was " + why];
   };
 
+  function JUDGE(j, now) {
+    if (j.status === "pending") return [chip("pending", "no list yet"), [DASH + " it has read no headline yet"]];
+    const heard = j.heard === null ? "Last answer: " + DASH + " none recorded" : "Last answer " + trt(j.heard, now) + ", " + ago(j.heard, now);
+    const lines = [heard, count(j.read, "headline") + " read, " + whole(j.left) + " waiting"];
+    if (j.status === "stale") lines.push("Its marks have left the pages");
+    if (j.mode === "owner") lines.push("Shown to the owner alone");
+    return [j.status === "stale" ? chip("unavailable", "silent") : chip("live", "answering"), lines];
+  }
+
   function engineData(full, now) {
     const cards = [];
     const card = (name, state, lines) => ({ name, state, lines });
@@ -424,6 +433,7 @@
           : [seen ? "No stored feed ran past its stale line on a Tier 1 tick on " + dayOf(day.day) : DASH + " no Tier 1 tick is recorded" + (day ? " on " + dayOf(day.day) : "")]));
       const [dc, dl] = DISPATCH(ops.clock ? ops.clock.dispatchWhy : null, now);
       cards.push(card("GitHub dispatch", dc, [dl]));
+      if (ops.judge && ops.judge.mode !== "off") cards.push(card("Judge of headlines", ...JUDGE(ops.judge, now)));
     }
     if (full) {
       const block = okBody("opsAi") && okBody("opsAi").ai ? okBody("opsAi").ai.block : null;
@@ -453,6 +463,7 @@
     FLOWS_MOVES: "on opens the Moves page to members; owner opens it to owners only; off closes it",
     FLOWS_HOME_NET: "on shows the flow network on Home to members; owner shows it to owners only",
     FLOWS_SPECULATE: "on prepares a page while the pointer rests on its link; anything else prepares none",
+    FLOWS_SHEETS: "built sends each page one compiled stylesheet; anything else sends the design's own sheets",
     FLOWS_FRONT_DOOR: "off turns the About page into the unknown-page 404",
     FLOWS_FALL: "on opens the Waterfall to members; off closes it; anything else is owners only",
     FLOWS_FALL_WATCH: "always reads every print with no page open; anything else reads while someone watches",
@@ -461,6 +472,8 @@
     FLOWS_NOW_READ: "model asks a model for the live note; rule writes it by rule; anything else is off",
     FLOWS_NIGHT_READ: "model asks a model for each board name's note; rule writes them by rule; anything else is off",
     FLOWS_DAY_BRIEF: "on writes the market brief on Home; anything else leaves the older summary",
+    FLOWS_JUDGE: "on shows every member what a headline is and what the price did after it; owner keeps it to owners; anything else stops it",
+    FLOWS_GUARD: "names the surfaces whose sentences a second model reads for forecasts and advice; on is all of them, off none",
     FLOWS_ASK_TOOLS: "model plans what to look up before an answer; rule plans it by rule; anything else looks nothing up",
     FLOWS_PRECLOSE_DISPATCH: "on starts the pre-close quote read from the Worker; anything else leaves it to its schedule",
     FLOWS_FLOOR_FUNDS: "on puts every fund's whole session on the Floor; owner is owners only; anything else is off",

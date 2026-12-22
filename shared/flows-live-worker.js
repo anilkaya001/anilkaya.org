@@ -693,12 +693,12 @@ export function premarketNewsDue(at, clock = null) {
 const NO_NAMES = new Set();
 
 export function shapePremarketNews(raw, { at, session, writer = PREMARKET_NEWS.writer }) {
-  const news = shapeNews(raw, { cap: PREMARKET_NEWS.rows, requested: PREMARKET_NEWS.limit, names: NO_NAMES });
+  const news = shapeNews(raw, { cap: PREMARKET_NEWS.rows, requested: PREMARKET_NEWS.limit, names: NO_NAMES, rest: true });
   return {
     v: 1, key: "live:news", session,
     fresh: freshEnvelope({ readAt: at, source: "worker", cadenceS: PREMARKET_NEWS.everyMin * 60, session, writer }),
     rows: news.rows, requested: news.requested, returned: news.returned, kept: news.kept,
-    keep: news.keep, tiers: news.tiers,
+    keep: news.keep, tiers: news.tiers, rest: news.rest,
     status: news.status,
   };
 }
@@ -1480,14 +1480,14 @@ export function overlayPulse(nightly, live, now, clock, { json }) {
     "X-Live-Overlay": "live:market", ...headers });
 }
 
-export function overlayNews(nightly, live, now, clock, { json }) {
+export function overlayNews(nightly, live, now, clock, { json, shape = (body) => body }) {
   if (!live || !liveNewsWins(nightly && nightly.fresh, live.session, live.readAt)) return null;
   let news;
   try { news = JSON.parse(live.payload); } catch { return null; }
   const merged = newsWithLive(news, live);
   if (!merged) return null;
   const { headers } = freshHeaders(liveMeta(live), now, clock);
-  return json(merged, 200, { "X-Payload-Updated": String(live.updatedAt || 0), "X-Live-Overlay": "live:news", ...headers });
+  return json(shape(merged), 200, { "X-Payload-Updated": String(live.updatedAt || 0), "X-Live-Overlay": "live:news", ...headers });
 }
 
 export const NIGHTLY_ROW_SQL =
@@ -1495,17 +1495,19 @@ export const NIGHTLY_ROW_SQL =
   "COALESCE(json_extract(payload, '$.readAt'), json_extract(payload, '$.generatedAt')) AS read_iso " +
   "FROM flows_payload WHERE id = ?";
 
-export async function readOverlayRows(db, nightlyKey, liveKey, now = Date.now()) {
+export async function readOverlayRows(db, nightlyKey, liveKey, now = Date.now(), beside = null) {
   const withClock = clockDue(now);
   const statements = [db.prepare(NIGHTLY_ROW_SQL).bind(nightlyKey), db.prepare(LIVE_ROW_SQL).bind(liveKey)];
   if (withClock) statements.push(db.prepare(CLOCK_ROW_SQL));
-  const [a, b, c] = await db.batch(statements);
+  if (beside) statements.push(beside);
+  const results = await db.batch(statements), [a, b] = results, c = withClock ? results[2] : null;
   if (withClock) memoClock(normalizeClock(firstOf(c)), now);
   const n = firstOf(a), l = firstOf(b);
   return {
     nightly: n && n.payload ? { payload: n.payload, updatedAt: n.updated_at, fresh: nightlyFreshMeta(n) } : null,
     live: l && l.payload ? liveRow(l) : null,
     clock: clockMemo.clock,
+    ...(beside ? { beside: firstOf(results[results.length - 1]) || null } : {}),
   };
 }
 

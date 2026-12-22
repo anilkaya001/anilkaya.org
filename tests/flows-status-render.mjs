@@ -381,7 +381,9 @@ try {
     eq(row("Political filingsfor Oct 8"), { nm: "Political filingsfor Oct 8", sh: "25%", sz: "29.7 KiB", wr: "19:51" }, "one a session behind says so beside its name");
     eq([row("Events calendar"), row("Universe")].map((r) => [r.sh, r.sz]), [["97%", "116.9 KiB"], ["79%", "98.3 KiB"]], "then the fullest, each against its own cap: events against the size its fitter keeps under, the universe against its shedding budget");
     ok(!keys.some((r) => /1\d\d%/.test(r.sh)) && row("Unusual screenno session") !== undefined, "no key reads as over a budget it does not have, and one with no session of its own says so");
-    const shown = keys.length, more = await page.evaluate(() => { const m = document.getElementById("kKeysMore"); return m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0]); });
+    const TALLY = () => { const m = document.getElementById("kKeysMore"); return [document.querySelectorAll("#kKeys .lx-tb > *, #kRest .lx-tb > *").length, m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0])]; };
+    await page.waitForFunction(`(() => { const [a, b] = (${TALLY})(); return a + b === ${N}; })()`, null, { timeout: 5000 }).catch(() => null);
+    const [shown, more] = await page.evaluate(TALLY);
     eq(shown + more, N, "AND WHAT DOES NOT FIT IS COUNTED: " + shown + " shown, " + more + " more");
     eq(await page.evaluate(() => [...document.querySelectorAll("#kNames i")].map((n) => [n.title, n.dataset.s || null])), [["64 boards and focus", null], ["435 read in rotation", null], ["1 cross-section", null], ["2 failed", "bad"], ["168 no card", "none"]], "the universe as one strip, by how each name's card was built, the names with none among them");
     const names = await factsOf(page, "#kNight");
@@ -902,6 +904,19 @@ try {
     const [pn] = await noteOf(p.page);
     ok(/All 7 sources read\./.test(pn), "PLANTED WRONG BUILD, the store failure read as a good answer, shows the false 'All 7 sources read.' that the clean build refuses");
     await p.page.close();
+  }
+
+  {
+    const judgeOf = (page) => page.evaluate(() => { const e = [...document.querySelectorAll("#stEng .st-eng")].find((x) => x.querySelector(".st-eng-n").textContent === "Judge of headlines"); return e ? { chip: e.querySelector(".ds-st").textContent, lines: [...e.querySelectorAll("li")].map((l) => l.textContent) } : null; });
+    const run = async (judge, mutate) => { const r = await open(browser, { map: Object.assign(world(), { "/api/flows/ops": { body: opsFor({ judge }) } }), mutate }), out = { ...(await judgeOf(r.page)), needs: (await needsOf(r.page)).map((x) => x.join(" ")) }; await r.page.close(); return out; }, named = (list) => list.filter((x) => /Judge of headlines/.test(x));
+    const plain = await open(browser), none = await judgeOf(plain.page);
+    await plain.page.close();
+    const well = await run({ at: NOW - 60000, heard: NOW - 240000, left: 2, rows: { "1.a": "s", "2.b": "s", "3.c": "s" } }), silent = await run({ at: NOW - 60000, heard: NOW - 2 * 3600000, wait: NOW - 3600000, left: 9 });
+    eq(none, null, "a judge that is off has no card");
+    ok(well.chip === "answering" && /^Last answer \d\d:\d\d TRT, 4 min(?:utes)? ago$/.test(well.lines[0]) && well.lines[1] === "3 headlines read, 2 waiting" && well.lines.includes("Shown to the owner alone") && well.needs.length > 0 && !named(well.needs).length, "THE JUDGE OF HEADLINES says when it last answered: " + JSON.stringify(well.lines));
+    ok(silent.chip === "silent" && silent.lines.includes("Its marks have left the pages") && named(silent.needs).length === 1 && silent.needs.length === well.needs.length + 1 && named(silent.needs)[0] === "bad Judge of headlines No answer for an hour, so its marks left the pages.", "and one that has had no answer for an hour stands among what needs the owner: " + JSON.stringify([silent.lines, silent.needs]));
+    const planted = await run({ at: NOW - 60000, heard: NOW - 2 * 3600000, wait: NOW - 3600000, left: 9 }, (t, f) => (f === "flows-status-worry.js" ? t.replace('if (judge && judge.status === "stale")', "if (false)") : t));
+    ok(planted.needs.length === well.needs.length && !named(planted.needs).length, "PLANTED WRONG BUILD, a silent judge that nobody is told of, lacks the line the clean build has");
   }
 
   {

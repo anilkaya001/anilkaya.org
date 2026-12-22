@@ -1,6 +1,6 @@
 import { aiChain } from "./flows-ai.js";
 
-export const AI_SURFACES = Object.freeze(["board", "neuron", "ask", "read", "fall", "now", "plan", "night"]);
+export const AI_SURFACES = Object.freeze(["board", "neuron", "ask", "read", "fall", "now", "plan", "night", "judge", "guard", "truth"]);
 
 export const AI_OUTCOMES = Object.freeze([
   "clean", "trimmed", "refused", "unparsable", "overlong", "empty", "length",
@@ -32,6 +32,15 @@ export function transportOutcome(said) {
   return { outcome: "unreachable", reason: "" };
 }
 
+export function decisionOutcome(said) {
+  if (said && said.ok === true) return { outcome: "clean", reason: "" };
+  const why = said && typeof said.why === "string" ? said.why : "";
+  if (why === "unshaped") return { outcome: "unparsable", reason: reasonOf(String(said.at || "").split(":")[0]) };
+  if (why === "request") return { outcome: "refused", reason: "request" };
+  if (why === "late") return { outcome: "unreachable", reason: "late" };
+  return { outcome: TRANSPORT.has(why) ? why : "unreachable", reason: "" };
+}
+
 export function reasonOf(raw) {
   if (typeof raw !== "string") return "";
   return raw.replace(/\d+/g, "N").replace(/[^A-Za-z0-9:_ .-]/g, "").trim().slice(0, AI_REASON_MAX);
@@ -61,7 +70,7 @@ export function guardOutcome(verdict) {
   if (guard === "read:overlong") return { outcome: "overlong", reason: "" };
   if (guard === "summary:empty") return { outcome: "empty", reason: "summary" };
   if (guard === "read:refused" || guard === "read:unsupported" || guard === "engine:refused" || guard === "fall:refused" || guard === "now:refused") return { outcome: "refused", reason: reasonOf(guard) };
-  if (["invented", "forecast", "mislabeled", "unsafe"].includes(guard)) return { outcome: "refused", reason: guard };
+  if (["invented", "forecast", "advice", "mislabeled", "unsafe"].includes(guard)) return { outcome: "refused", reason: guard };
   return { outcome: llm ? "trimmed" : "refused", reason: reasonOf(guard) };
 }
 

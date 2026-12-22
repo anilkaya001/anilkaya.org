@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "545";
+export const ASSET_VERSION = "546";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -1831,6 +1831,7 @@ export function railShell(html, cookie) {
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
+const DESIGN_MOVE = "<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>\n";
 const DESIGN_WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n`;
 const LUX_CSS = Object.freeze({
@@ -1882,12 +1883,32 @@ export function designOpen(html) {
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
+  const marked = html.replace("</head>", () => DESIGN_MOVE + (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
     .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"');
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
   const open = designOpen(html), door = open || html.includes('class="fx-door"');
   const lit = marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (open ? "\n" + doorCanvas : "")).replace("</body>", () => (open ? DOOR_FOOT + "\n" : "") + DESIGN_BOOT);
   return door ? lit.replace("</head>", () => DOOR_SHEET).replace("</body>", () => DOOR_BOOT) : lit;
+}
+
+const STORY = `<i hidden data-defer="story" data-src="${v("/assets/js/flows-story.js")}" data-css="${v("/assets/css/flows-story.css")}"></i>`;
+export const STORY_PAGES = Object.freeze(["ticker", "moves", "market"]);
+
+export function storyShell(html, on) {
+  if (on !== true || typeof html !== "string" || !html.includes(' data-lux="1"') || html.includes('data-defer="story"')) return html;
+  if (!STORY_PAGES.includes(designPageOf(html)) || html.split("</body>").length !== 2) return html;
+  return html.replace("</body>", () => STORY + "\n</body>");
+}
+
+const SHEET_LINK = /<link rel="stylesheet" href="\/assets\/css\/[\w.-]+\.css\?v=\d+">\n?/g;
+
+export function sheetShell(html, on) {
+  if (on !== true || typeof html !== "string" || !html.includes(' data-lux="1"')) return html;
+  const page = designPageOf(html);
+  if (!DESIGN_PAGES.includes(page)) return html;
+  const held = new Set();
+  const one = html.replace(SHEET_LINK, (m) => { held.add(/href="([^"]+)"/.exec(m)[1]); return held.size > 1 ? "" : `<link rel="stylesheet" href="${v(`/assets/css/pages/${page}.css`)}">\n`; });
+  return one.replace(/ data-css="([^"]*)"/g, (m, list) => { const rest = list.split(" ").filter((x) => !held.has(x)); return rest.length ? ` data-css="${rest.join(" ")}"` : ""; });
 }
 
 const SNOW_GLYPH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75 2.4 11.25M8 3.9 6.5 2.6M8 3.9l1.5-1.3M8 12.1l-1.5 1.3M8 12.1l1.5 1.3"/></svg>';

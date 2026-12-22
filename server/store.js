@@ -105,6 +105,13 @@ export const NIGHT_BOARDS_SQL = Object.freeze([
   "SELECT payload FROM flows_payload WHERE id = 'universe'",
 ]);
 
+export const JUDGE_SQL = Object.freeze({
+  stamps: "SELECT id, updated_at FROM flows_payload WHERE id = 'news'",
+  stored: "SELECT payload FROM flows_payload WHERE id = ?",
+  sectors: "SELECT json_extract(payload, '$.t') AS t, json_extract(payload, '$.sec') AS sec, json_extract(payload, '$.sectors') AS sectors FROM flows_payload WHERE id = 'universe'",
+  usual: "SELECT json_extract(payload, '$.t') AS t, json_extract(payload, '$.cols.sig') AS sig, json_extract(payload, '$.units.sig[1]') AS scale FROM flows_payload WHERE id = 'universe'",
+});
+
 export const NAME_LIST_MAX_NAMES = 1000;
 
 export const NAME_LIST_CHUNK = 90;

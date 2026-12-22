@@ -56,6 +56,21 @@
     return { rows: out, clean: out.filter((r) => !r.apart).length, day, live: Boolean(own), hz: R.hz, known: R.known };
   }
 
+  function storiesBy(J, measured, tidy) {
+    if (!J || !Array.isArray(J.stories)) return null;
+    const of = new Map(), size = (x) => (x.near === null ? -1 : Math.abs(x.near)), weight = (x) => (x.class === "major" ? 1 : 0), goes = (l) => l.near * l.after > 0 && l.after * l.day > 0;
+    for (const x of J.stories) {
+      if (!x || x.class !== "major" && x.class !== "real") continue;
+      for (const t of Array.isArray(x.names) ? x.names : []) {
+        const line = x.of === t ? measured(x) : null;
+        if (x.of === t && !(line && goes(line))) continue;
+        const y = { h: tidy(x.h), what: [x.word || "Headline", L.toldAt(x.from, J.session)].join(", "), said: line ? line.said : null, after: line ? num(line.after) : null, near: line ? num(line.near) : null, tone: line && L.litTone(line) !== "white" ? L.litTone(line) : "flat", wait: x.wait === true, weight: weight(x), from: Date.parse(x.from) }, had = of.get(t);
+        if (!had || size(y) - size(had) > 0 || size(y) === size(had) && (y.weight - had.weight || y.from - had.from) > 0) of.set(t, y);
+      }
+    }
+    return { of, day: J.session };
+  }
+
   function addedOf(D) {
     const P = M.okFeed(D.pulse), own = P && P.oiChange && Array.isArray(P.oiChange.rows) ? P.oiChange.rows : null;
     if (!own) return null;
@@ -129,7 +144,15 @@
       ],
     }, { title: "Flagged windows", word: "more windows", few: 6 });
 
-    let apart = "more names";
+    const told = { of: null, day: null, asked: false };
+    function learn() {
+      if (told.asked || !document.querySelector('i[data-defer="story"]')) return Promise.resolve(false);
+      told.asked = true;
+      return Promise.all([fetch("/api/flows/headlines", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)), UI.defer("story")]).then(([b]) => { const T1 = window.FlowsUI.story, got = T1 ? storiesBy(L.judged(b), L.measured, T1.tidy) : null; told.of = got && got.of; told.day = got && got.day; return Boolean(got && got.of.size); }).catch(() => { told.asked = false; return false; });
+    }
+    const teller = (r) => (told.of && told.of.get(r.t)) || null;
+
+    let apart = "more names", seen = null;
     const days = kit.list(kit.body("Days"), {
       label: "Moves against the implied day", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + F.px(Math.abs(r.z), 1) + " implied days. Open its page.", fill: PITCH,
       cols: (w, coarse) => [
@@ -139,9 +162,13 @@
         T.cell.implied((r) => ({ v: r.chg, im: r.im }), { l: true, t: "Implied day", min: 64, w: "minmax(64px, 1fr)", p: 1 }),
         T.cell.text((r) => F.px(Math.abs(r.z), 1) + "\u00d7", { k: "zx", t: "", min: 34, p: 0, by: (r) => Math.abs(r.z) }),
         w > 440 ? T.cell.text((r) => REPORT[r.state] || (r.left === null ? null : times(r.left, "session")), { k: "rp", t: "Report in", min: 88, p: 3, by: (r) => (REPORT[r.state] ? 0 : r.left), first: "asc", said: "Trading sessions to the next report", why: (r) => (REPORT[r.state] || r.left !== null ? null : "No dated report") }) : null,
+        ...(w > 800 && told.of && told.of.size && told.day === seen ? [
+          { k: "hl", t: "Headline", l: true, min: 220, w: "minmax(220px, 1.7fr)", p: 4, said: "The headline with the largest step right after it, the way the day went", f(n, r) { const x = teller(r); if (!x) { if (n.firstChild) n.replaceChildren(); T.attr(n, "title", null); return; } if (n.textContent !== x.h) n.replaceChildren(h("span", { class: "mk-ct mk-hl" }, x.h)); T.attr(n, "title", x.what + ". " + x.h); } },
+          { k: "ha", t: "After it", min: 52, p: 5, said: "Its own move after the headline", by: (r) => { const x = teller(r); return x && x.after !== null ? Math.abs(x.after) : null; }, f(n, r) { const x = teller(r); if (x) T.put(n, x.after === null ? null : F.pct(x.after, 1, true), x.tone); else if (n.firstChild) n.replaceChildren(); T.attr(n, "title", x ? x.said || (x.wait ? "Not measured yet." : "The stored prices do not measure it.") : null); } },
+        ] : []),
       ],
       mark: (el, r) => T.attr(el, "data-apart", r.apart ? "1" : null),
-    }, { title: "Moves against the implied day", word: () => apart, few: 6 });
+    }, { title: "Moves against the implied day", word: () => apart, few: 6, learn });
 
     const oi = kit.list(kit.body("Oi"), {
       label: "Open interest added", key: (r) => r.k, href: (r) => kit.open(r.t), said: (r) => r.t + " " + r.what + ", " + count(r.diff) + " contracts added. Open its page.", fill: PITCH,
@@ -189,6 +216,7 @@
       const m = daysOf(D);
       if (!m) { if (D.strips !== undefined && D.universe !== undefined) kit.gone(kit.body("Days"), M.unread(D.universe) ? "universe" : "strips", "The day's moves"); return; }
       kit.back(kit.body("Days"));
+      seen = m.day;
       const a = m.rows[0], near = m.rows.length - m.clean;
       kit.say("Days", a.t + (a.chg >= 0 ? " rose " : " fell ") + F.px(Math.abs(a.z), 1) + " implied days.");
       kit.note("Days", F.int(m.clean || m.rows.length) + " names, " + F.day(m.day));
@@ -216,5 +244,5 @@
     };
   });
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { marketFlow: Object.freeze({ windowsOf, namesOf, daysOf, addedOf, netSaid, contract }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { marketFlow: Object.freeze({ windowsOf, namesOf, daysOf, storiesBy, addedOf, netSaid, contract }) }));
 })();

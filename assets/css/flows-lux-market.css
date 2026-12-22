@@ -164,6 +164,7 @@
 
 .mk-net { position: relative; flex: 1; min-height: 0; margin: 0 -4px -6px; }
 .mk-ct { font-variant-numeric: tabular-nums; }
+.mk-hl { display: block; overflow: hidden; color: var(--label-2); text-overflow: ellipsis; }
 .flows-body[data-lux="1"] .mk-panel .lx-tag { font-size: 13px; }
 .flows-body[data-lux="1"] .mk-panel .lx-tag.is-net { font-size: 20px; }
 .flows-body[data-lux="1"] .nb-tag::before { content: ""; position: absolute; inset: -5px 0; }
