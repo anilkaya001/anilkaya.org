@@ -13,11 +13,11 @@
     const host = $("mcInsB");
     B.present(host);
     if (!list) {
-      list = T.table(host, {
-        label: "Instruments", key: (r) => (r.band ? "=" + r.band : r.k), fill: [22, 34], get scroll() { return B.flow(); }, said: K.said, on: (r) => r.k === S.pick,
-        pick: (r) => { S.pick = r.k; K.tabs.set("i", r.k); span = "days"; paint("markets"); K.loadLive(K.needed().filter((p) => p !== "board")); if (B.flow()) $("mcOne").scrollIntoView({ block: "start" }); },
+      list = B.whole("mcIns", "Instruments", "pick one", (at, fit) => T.table(at, {
+        label: "Instruments", key: (r) => (r.band ? "=" + r.band : r.k), fill: fit ? [22, 34] : null, get scroll() { return !fit || B.flow(); }, fit, said: K.said, on: (r) => r.k === S.pick,
+        pick: (r) => { if (!fit) B.shut(); S.pick = r.k; K.tabs.set("i", r.k); span = "days"; paint("markets"); K.loadLive(K.needed().filter((p) => p !== "board")); if (B.flow()) $("mcOne").scrollIntoView({ block: "start" }); },
         cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [K.COL.name(112, 1), K.COL.path({ min: 84, w: "84px" }), K.COL.two] : w < 380 ? [K.COL.name(130, 1), K.COL.last, K.COL.day] : [K.COL.name(130, 1.2), K.COL.last, K.COL.day, K.COL.typical({ p: 3 }), K.COL.q1(1), K.COL.rug({ p: 4 }), K.COL.path({ p: 2, min: 70, w: "minmax(70px, 0.7fr)" })]),
-      });
+      }), () => K.grouped(S.rows, false));
     }
     list.set(K.grouped(S.rows, host.clientWidth < 400));
     B.rest($("mcInsM"), "pick one");
@@ -107,7 +107,7 @@
   }
 
   const GOODS = [["wti", "Crude, WTI"], ["brent", "Crude, Brent"], ["natural-gas", "Natural gas"], ["copper", "Copper"], ["aluminum", "Aluminum"], ["wheat", "Wheat"], ["corn", "Corn"], ["cotton", "Cotton"], ["sugar", "Sugar"], ["coffee", "Coffee"], ["all-commodities", "All commodities"]];
-  let goods = null;
+  let goods = null, goodsRows = [];
   function paintGoods() {
     const host = $("mcGdsB"), C = (S.macro && S.macro.commodities) || {};
     const rows = GOODS.map(([k, name]) => {
@@ -118,9 +118,10 @@
     });
     const day = rows.filter((r) => r.daily), month = rows.filter((r) => !r.daily), at = (own) => { const d = own.find((r) => r.d); return d ? d.d : null; };
     B.present(host);
+    goodsRows = [...(day.length ? [{ band: "Spot, by day", note: at(day) ? F.day(at(day)) : "" }, ...day] : []), ...(month.length ? [{ band: "By month", note: at(month) ? LONG[F.day(at(month)).slice(0, 3)] : "" }, ...month] : [])];
     if (!goods) {
-      goods = T.table(host, {
-        label: "Goods, last price and change", key: (r) => (r.band ? "=" + r.band : r.k), fill: [21, 42], get scroll() { return B.flow(); },
+      goods = B.whole("mcGds", "Goods", "last price and change", (to, fit) => T.table(to, {
+        label: "Goods, last price and change", key: (r) => (r.band ? "=" + r.band : r.k), fill: fit ? [21, 42] : null, get scroll() { return !fit || B.flow(); }, fit,
         cols: () => [
           { k: "t", t: "Name", l: true, min: 104, w: "minmax(104px, 1fr)", f: (n, r) => { put(n, r.name); T.why(n, r.none || (r.unit ? "In " + r.unit : null)); } },
           { k: "px", t: "Last", min: 62, f: (n, r) => { put(n, r.px); T.why(n, r.none || (r.unit ? "In " + r.unit : null)); } },
@@ -129,10 +130,10 @@
           cell.rug((r) => ({ values: r.sp, why: r.none }), { k: "rg", t: "Low to high", min: 72, w: "minmax(72px, 0.8fr)", p: 2, of: "readings" }),
           cell.spark((r) => ({ values: r.sp, tone: L.toneOf(r.ch) }), { k: "sp", t: "Path", min: 60, w: "minmax(60px, 0.6fr)", p: 1 }),
         ],
-        fit: (shown, n) => B.rest($("mcGdsM"), shown < n ? shown + " of " + n + " rows" : C.brentWti && known(C.brentWti.value) ? "Brent less WTI " + F.px(C.brentWti.value, 2) : ""),
-      });
+      }), () => goodsRows);
     }
-    goods.set([...(day.length ? [{ band: "Spot, by day", note: at(day) ? F.day(at(day)) : "" }, ...day] : []), ...(month.length ? [{ band: "By month", note: at(month) ? LONG[F.day(at(month)).slice(0, 3)] : "" }, ...month] : [])]);
+    goods.set(goodsRows);
+    B.rest($("mcGdsM"), C.brentWti && known(C.brentWti.value) ? "Brent less WTI " + F.px(C.brentWti.value, 2) : "");
   }
 
   function drawContracts(every) {
@@ -226,7 +227,7 @@
     };
   }
   const FUND = Object.freeze({ SPY: "S&P 500", QQQ: "Nasdaq-100", IWM: "Russell 2000", DIA: "Dow", XLK: "Technology", XLC: "Communication", XLY: "Cyclical", XLP: "Staples", XLV: "Health care", XLF: "Financials", XLI: "Industrials", XLE: "Energy", XLB: "Materials", XLU: "Utilities", XLRE: "Real estate" });
-  let season = null;
+  let season = null, seasonRows = [];
   function paintSeason() {
     const host = $("mcSeaB"), q = S.macro && S.macro.seasonality, a = q && q.funds ? q.funds.this || [] : [], b = q && q.funds ? q.funds.next || [] : [];
     if (!a.length) return B.absent(host, K.withheld(q));
@@ -236,13 +237,14 @@
     const one = monthName(q.month), two = monthName(q.next), mean = (d) => (d && known(d.mean) ? F.pct(d.mean, 1, true) : null), range = (d) => (d && known(d.ml) ? "Between " + F.pct(d.ml, 1, true) + " and " + F.pct(d.mh, 1, true) + " at 95%" : null);
     seasonTop = Math.max(0.01, ...rows.flatMap((r) => [r.a, r.b]).filter((d) => d && known(d.ml)).flatMap((d) => [Math.abs(d.ml), Math.abs(d.mh)]));
     const wide = B.WIDE.matches, axis = "\u2212" + F.pct(seasonTop, 0) + ", 0, +" + F.pct(seasonTop, 0);
-    season = season || T.table(host, {
-      label: "Share of past years in which each fund rose in the month", key: (r) => r.t, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), fill: [26, 46], get scroll() { return B.flow(); },
+    seasonRows = rows;
+    season = season || B.whole("mcSea", "Seasonality", "first open to last close, past years, 95% interval", (at, fit) => T.table(at, {
+      label: "Share of past years in which each fund rose in the month", key: (r) => r.t, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), fill: fit ? [26, 46] : null, get scroll() { return !fit || B.flow(); }, fit,
       said: (r) => r.t + (r.a ? ": up in " + r.a.k + " of " + r.a.n + " years in " + one : ": too few years"),
       cols: () => (B.flow() ? [{ ...cell.name({ firm: false, min: 72 }), w: "72px" }, interval((r) => r.a, { k: "a", t: one + ", 0 to 100%", min: 96 }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }]
         : [{ ...cell.name({ min: 150, fr: 0.5 }) }, interval((r) => r.a, { k: "a", t: one + ": 0%, coin flip, 100%" }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }, wide ? averages((r) => r.a, { k: "aa", t: one + ", average return: " + axis }) : null, { k: "am", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.a)); T.why(n, range(r.a)); } },
           interval((r) => r.b, { k: "b", t: two + ": 0%, coin flip, 100%", p: 1 }), { k: "bk", t: "Up", min: 54, p: 1, f: (n, r) => put(n, r.b ? r.b.k + " of " + r.b.n : null) }, wide ? averages((r) => r.b, { k: "ba", t: two + ", average return: " + axis, p: 1 }) : null, { k: "bm", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.b)); T.why(n, range(r.b)); } }]),
-    });
+    }), () => seasonRows);
     season.set(rows);
     B.rest($("mcSeaM"), "first open to last close, past years, 95% interval");
   }
@@ -302,10 +304,10 @@
     if (!screens.has(id)) {
       const list = h("div", { class: "bx-grow" }), foot = h("p", { class: "bx-foot" });
       host.append(list, foot);
-      screens.set(id, { foot, t: T.table(list, {
-        label: "Names the feed picked for the month", key: (r) => r[0], href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r[0]), get scroll() { return B.flow(); }, fill: [24, 46], said: (r) => r[0] + ": up in " + r[3] + " of " + r[2] + " years",
+      screens.set(id, { foot, t: B.whole(id, "Names the feed picked", month, (at, fit) => T.table(at, {
+        label: "Names the feed picked for the month", key: (r) => r[0], href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r[0]), get scroll() { return !fit || B.flow(); }, fill: fit ? [24, 46] : null, fit, said: (r) => r[0] + ": up in " + r[3] + " of " + r[2] + " years",
         cols: (w) => [{ ...cell.name({ min: 72 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
-      }) });
+      }), () => S.macro.seasonality.performers[slot].rows, list) });
     }
     const own = screens.get(id);
     own.t.set(p.rows);

@@ -111,6 +111,16 @@
 
   const span = (a, b) => (a && b ? F.day(F.trtDay(a)) + " " + F.time(a, false) + " to " + F.day(F.trtDay(b)) + " " + F.time(b) : "");
   const more = (text, onclick, label) => h("button", { type: "button", class: "ui-more", "aria-haspopup": "dialog", "aria-label": label || null, onclick }, text);
+  const shut = () => { if (dlg && dlg.open) dlg.close(); };
+  function whole(id, title, note, make, rows, host) {
+    const go = more("", () => sheet(title, typeof note === "function" ? note() : note, (body) => make(body, null).set(rows())));
+    const pane = $(id);
+    go.hidden = true;
+    if (pane.bxMore) pane.bxMore.remove();
+    pane.bxMore = go;
+    pane.querySelector(".ui-mod-h").append(go);
+    return make(host || $(id + "B"), (shown, n) => { go.hidden = shown >= n; go.textContent = "+" + (n - shown) + " more"; go.setAttribute("aria-label", n - shown + " more: " + title); });
+  }
 
   function say(id, text, right, again) {
     const box = $(id + "Say");
@@ -305,5 +315,5 @@
   const upNext = (rows, now) => { const n = rows.find((r) => Date.parse(r.at) > now); return n ? [h("span", null, "Next"), h("b", null, n.name), h("span", null, F.day(n.day) + " " + F.time(n.at))] : null; };
 
   const flow = () => PHONE.matches;
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, more, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, headScale, weekday, dated, releases, markets, marketSaid, marketPx, upNext, flow, PHONE, WIDE }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, shut, more, whole, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, headScale, weekday, dated, releases, markets, marketSaid, marketPx, upNext, flow, PHONE, WIDE }) }));
 })();

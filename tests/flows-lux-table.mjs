@@ -84,14 +84,15 @@ async function judgePage(o = {}) {
     const { page, context, errors } = await mount({ ...o, w, h, touch });
     const got = await page.evaluate(() => {
       const host = document.getElementById("host").getBoundingClientRect(), root = document.querySelector(".lx-table"), head = [...root.querySelectorAll("[role=columnheader]")], body = [...root.querySelectorAll(".lx-tb > [role=row]")], R = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; };
-      return { role: root.getAttribute("role"), label: root.getAttribute("aria-label"), groups: root.querySelectorAll("[role=rowgroup]").length, heads: head.map((e) => [e.dataset.k, e.textContent, ...R(e)]), n: body.length, host: [host.left, host.right, host.top, host.bottom],
+      return { sorts: [...root.querySelectorAll(".lx-ts")].map((e) => e.getBoundingClientRect().height), role: root.getAttribute("role"), label: root.getAttribute("aria-label"), groups: root.querySelectorAll("[role=rowgroup]").length, heads: head.map((e) => [e.dataset.k, e.textContent, ...R(e)]), n: body.length, host: [host.left, host.right, host.top, host.bottom],
         rows: body.map((e) => ({ box: R(e), over: e.scrollWidth - e.clientWidth, go: e.querySelector(".lx-go").getAttribute("aria-label"), href: e.querySelector(".lx-go").getAttribute("href"), hit: R(e.querySelector(".lx-go")), cells: [...e.querySelectorAll("[role=cell]")].map((c) => [c.dataset.k, c.textContent, ...R(c), c.scrollWidth - c.clientWidth]) })), shown: window.T.shown };
     });
     const T = pureOf(), meant = T.fitColumns([{ k: "i", p: 5, min: 18 }, { k: "t", min: 130 }, { k: "sp", p: 3, min: 72 }, { k: "px", min: 56 }, { k: "chg", min: 54 }, { k: "z", p: 2, min: 72 }, { k: "net", p: 1, min: 72 }, { k: "q", p: 4, min: 76 }, { k: "s", min: 40 }], w).map((c) => c.k);
     const rh = touch ? 44 : 24;
     t(got.role === "table" && got.label === "Rows" && got.groups === 2, "a table to a screen reader");
     t(got.heads.map((c) => c[0]).join() === meant.join(), `${w}: the columns that fit, in their order`);
-    t(got.n === T.rowsThatFit(h, 18, rh, 40) && got.shown === got.n, `${w}: the rows that fit (${got.n})`);
+    t(got.sorts.length > 2 && got.sorts.every((x) => x >= 23.5), `${w}: a heading that sorts is 24 pixels tall or more`);
+    t(got.n === T.rowsThatFit(h, 24, rh, 40) && got.shown === got.n, `${w}: the rows that fit (${got.n})`);
     t(got.rows.every((q) => q.box[3] <= got.host[3] + 1 && q.over <= 0 && q.box[1] <= got.host[1] + 0.5), `${w}: nothing leaves the box`);
     t(got.rows.every((q) => q.cells.every((c, j) => Math.abs(c[2] - got.heads[j][2]) < 0.6 && Math.abs(c[3] - got.heads[j][3]) < 0.6)), `${w}: every cell stands under its heading`);
     t(got.rows.every((q) => Math.abs(q.box[3] - q.box[2] - rh) < 0.6 && q.hit[3] - q.hit[2] >= (touch ? 43.5 : 23.5) && Math.abs(q.hit[0] - q.box[0]) < 0.6 && Math.abs(q.hit[1] - q.box[1]) < 0.6), `${w}: one row height, and the whole row is the target`);
@@ -147,6 +148,15 @@ async function judgePage(o = {}) {
     await context.close();
   }
   {
+    const plain = rows.slice(0, 9), banded = plain.flatMap((r, i) => (i === 3 || i === 6 ? [{ t: "band" + i, band: "Part " + i, note: "of three" }, r] : [r]));
+    for (const [h, want] of [[96, 3], [120, 3], [144, 5], [168, 6], [192, 7], [216, 7], [240, 9], [600, 11]]) {
+      const { page, context } = await mount({ ...o, w: 900, h, rows: banded });
+      const got = await page.evaluate(() => [...document.querySelectorAll(".lx-tb > [role=row]")].map((e) => e.classList.contains("lx-band")));
+      t(got.length === want && !(got[got.length - 1] && want < banded.length), `a list that is cut never ends on a heading: ${h} holds ${got.length}`);
+      await context.close();
+    }
+  }
+  {
     const evil = [{ t: "SYT100", name: "<img src=x onerror=window.evil=1>", px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 }], { page, context } = await mount({ ...o, w: 900, rows: evil, calm: true });
     t((await page.evaluate(() => !window.evil && document.querySelector(".lx-tf").textContent.startsWith("<img") && !document.querySelector(".lx-tb img"))), "a name is text, never markup");
     t((await page.evaluate(() => { const c = document.querySelector('[data-k="px"]'); c.dataset.chg = "a"; return getComputedStyle(c).animationName; })) === "none", "nothing moves when the reader asked for stillness");
@@ -176,6 +186,7 @@ const PAGE = [
   ["the marker on the wrong side", [["at: clamp(c + z * u, 1, w - 2)", "at: clamp(c - z * u, 1, w - 2)"]]],
   ["no words for an absent implied day", [['d.why || "No implied volatility for this name"', '""']]],
   ["the arrow keys unheard", [['go.addEventListener("keydown", (e) => step(e, go));', ""]]],
+  ["a list cut at a heading", [["while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;", ""]]],
   ["columns that never adapt", [["const key = next.map((c) => c.k + \":\" + (c.w || c.min)).join(\"|\")", "const key = \"one\""]]],
 ];
 

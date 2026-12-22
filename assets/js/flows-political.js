@@ -111,7 +111,7 @@
     });
   }
 
-  let list = null, all = null, one = null, fresh = null;
+  let list = null, all = null, one = null, fresh = null, newest = [];
   const tableOf = (host, fit) => T.table(host, {
     label: "Stocks members traded, with each trade from the day it was made to the day it was filed", key: (r) => r.t, sorts: true, fill: fit ? [26, 44] : null, cols, said: rowSaid, on: (r) => !B.flow() && r.t === S.one, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t),
     get scroll() { return !fit || B.flow(); }, pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return false; choose(r.t); return true; }, fit(shown, n) { axis(host); if (fit) fit(shown, n); },
@@ -187,7 +187,9 @@
   function onePane(host, sheet) {
     const plot = h("div", { class: "lx-plot pl-plot" }), rows = h("div", { class: "pl-rows" }), note = h("p", { class: "lx-meta pl-read" }, "\u2060");
     host.append(plot, sheet ? note : "", rows);
-    const read = sheet ? note : $("plOneM"), table = T.table(rows, { label: "Its filings in the window", key: (x) => x.plI, cols: oneCols, get scroll() { return !!sheet || B.flow(); }, fill: null });
+    const read = sheet ? note : $("plOneM"), go = sheet ? null : B.more("", () => openOne(S.one), "All of its filings");
+    const table = T.table(rows, { label: "Its filings in the window", key: (x) => x.plI, cols: oneCols, get scroll() { return !!sheet || B.flow(); }, fill: null, fit(shown, n) { if (go) { go.hidden = shown >= n; go.textContent = "+" + (n - shown) + " more"; } } });
+    if (go) $("plOne").querySelector(".ui-mod-h").append(go);
     const move = (e) => { const b = plot.getBoundingClientRect(); B.read(read, plot.plAt ? plot.plAt(e.clientX - b.left, e.clientY - b.top) : null); };
     plot.addEventListener("pointermove", move);
     plot.addEventListener("pointerdown", move);
@@ -244,9 +246,10 @@
     const P = S.P, host = $("plNewB"), rows = P.newest.filter((r) => r.side !== null).map((r, i) => ({ ...r, key: i + r.t }));
     if (!rows.length) { fresh = null; return B.absent(host, "None of the newest filings names a stock."); }
     B.present(host);
-    if (!fresh) fresh = T.table(host, { label: "Newest filings that name a stock", key: (r) => r.key, fill: [24, 34], cols: newCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), get scroll() { return B.flow(); }, said: (r) => r.t + ", " + did(r.side) + " " + (range(r.lo, r.hi) || "") + ", filed " + F.day(r.filed), fit: () => {} });
+    newest = rows;
+    if (!fresh) fresh = B.whole("plNew", "Newest filings", "filings that name a stock", (at, fit) => T.table(at, { label: "Newest filings that name a stock", key: (r) => r.key, fill: fit ? [24, 34] : null, cols: newCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), get scroll() { return !fit || B.flow(); }, fit, said: (r) => r.t + ", " + did(r.side) + " " + (range(r.lo, r.hi) || "") + ", filed " + F.day(r.filed) }), () => newest);
     fresh.set(rows);
-    B.rest($("plNewM"), P.unlisted ? P.unlisted + " more name no stock" : "to " + F.day(P.latest));
+    B.rest($("plNewM"), P.unlisted ? P.unlisted + " others name no stock" : "to " + F.day(P.latest));
   }
 
   function sentence() {

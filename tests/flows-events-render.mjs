@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
 import { AHEAD, EXPECTED, NOW, OWN, PAST, RELEASES, ROUTES, SESSION, eventsWorld, loadedEvents, openEvents } from "./lib/events-world.mjs";
-import { DASH, clock, day, layoutFaults, money, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-world.mjs";
+import { DASH, clock, day, layoutFaults, money, patched, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-world.mjs";
 import { KEEPER_PATH } from "./lib/inert-keeper.mjs";
 import { eventsPage } from "../shared/flows-pages.js";
+import { mulberry32 } from "../shared/flows-stats.js";
+import vm from "node:vm";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -27,13 +29,16 @@ function names(w) {
   const ev = new Map(((w.eventrisk && w.eventrisk.risk && w.eventrisk.risk.rows) || []).map((r) => [r.t, r.ev]));
   return w.events.rows.map((r) => {
     const all = ev.get(r.t) || [], moves = all.map((e) => e[2]), logs = all.filter((e) => e[2] !== 0).map((e) => Math.log(Math.abs(e[2]) / e[1])), known = moves.length >= ENOUGH;
-    const priced = w.ahead && w.ahead.reports && w.ahead.reports[r.t] !== undefined ? w.ahead.reports[r.t] : EXPECTED[r.t] ?? null;
+    const risk = w.eventrisk && w.eventrisk.v >= 2 ? w.eventrisk.risk.rows.find((q) => q.t === r.t) : null, priced = w.ahead && w.ahead.reports && w.ahead.reports[r.t] !== undefined ? w.ahead.reports[r.t] : EXPECTED[r.t] ?? (risk ? risk.emNow : null);
     return { t: r.t, d: r.d, when: r.when, raw: r, ev: all, moves, priced, past: known ? mid(moves.map(Math.abs)) : null, beat: known ? all.filter((e) => Math.abs(e[2]) > e[1]).length : null, mean: known ? Math.exp(logs.reduce((a, v) => a + v, 0) / logs.length) : null };
   });
 }
 const stepsOf = (w, t) => ((w.ahead.funds[t] || {}).days || []).map(([from, , until, move]) => ({ a: from, b: AHEAD.indexOf(until), move }));
 const moveOn = (w, t, d) => { const i = AHEAD.indexOf(d), q = stepsOf(w, t).find((x) => i >= x.a && i <= x.b); return q ? q.move : null; };
-const pricedNote = (w, d) => FUNDS.map((t) => [t, moveOn(w, t, d)]).filter((q) => q[1] !== null).map(([t, v]) => t + " " + both(v, 2)).join(MID);
+const pricedNote = (w, d) => (moveOn(w, "SPY", d) === null ? "" : "SPY " + both(moveOn(w, "SPY", d), 2));
+const ratiosOf = (w) => ((w.eventrisk && w.eventrisk.risk.rows) || []).flatMap((r) => r.ev.filter((e) => e[1] > 0).map((e) => Math.abs(e[2]) / e[1]));
+const busy = (w, d) => RELEASES.some((r) => r.day === d) || w.events.rows.some((r) => r.d === d) || w.events.fda.rows.some((r) => r.tgt.p === "day" && r.tgt.from === d) || (w.eventrisk && w.eventrisk.issues.ipos.rows.some((r) => r.d === d));
+const nextBusy = (w, d, by = 1) => { for (let i = AHEAD.indexOf(d) + by; AHEAD[i]; i += by) if (busy(w, AHEAD[i])) return AHEAD[i]; return null; };
 
 const TIDY = { "Conference Bd - Consumer Confidence": "Consumer confidence", "Consumer Price Index, Y/Y%": "Consumer price index", "Consumer Price Index, M/M%": "Consumer price index", "Weekly Jobless Claims": "Weekly jobless claims", "Retail Sales": "Retail sales", "FOMC Minutes": "FOMC minutes", "Personal Income": "Personal income" };
 function agendaOf(w, from) {
@@ -69,12 +74,20 @@ const axis = (text, re) => {
   return (v) => a[1] + (v - a[0]) * k;
 };
 
+const rootAxis = (text) => {
+  const at = text.filter((t) => t.x === 0 && /^\d+%$/.test(t.s)).map((t) => [Number(t.s.slice(0, -1)) / 100, t.y - 4]).sort((a, b) => a[0] - b[0]), a = at[0], b = at[at.length - 1];
+  if (at.length < 3) return null;
+  const k = (a[1] - b[1]) / (Math.sqrt(b[0]) - Math.sqrt(a[0])), z = (v) => a[1] - (Math.sqrt(v) - Math.sqrt(a[0])) * k;
+  return Object.assign(z, { off: Math.max(...at.map(([v, y]) => Math.abs(z(v) - y))) });
+};
+
 async function horizon(o, w = W) {
   const bad = new Bad(), S = await svgOf(o.page, "#evHzB"), days = S.text.filter((t) => t.a === "middle" && /^(Today|Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/.test(t.s)).sort((a, b) => a.x - b.x);
   bad.is(days.map((t) => t.s), AHEAD.map((d, i) => (i ? dated(d).slice(0, 3) : "Today")), "the sessions stand in the exchange's order, holiday left out");
-  const col = (days[days.length - 1].x - days[0].x) / (days.length - 1), Y = axis(S.text, /^\d\.\d%$/), Z = axis(S.text, /^\d+%$/), edge = (i) => days[0].x + (i - 0.5) * col;
+  const col = (days[days.length - 1].x - days[0].x) / (days.length - 1), Y = axis(S.text, /^\d\.\d%$/), Z = rootAxis(S.text), edge = (i) => days[0].x + (i - 0.5) * col;
   bad.that(Boolean(Y && Z), "both scales are labelled");
   if (!Y || !Z) return bad.list;
+  bad.that(Z.off < 1.2, "the reports' scale is the root of the move: " + Z.off);
   const runs = (sw) => S.paths.filter((p) => p.sw === sw && !p.c.includes("lx-halo")).map((p) => /^M([\d.]+) ([\d.]+)H([\d.]+)$/.exec(p.d)).filter(Boolean).map((m) => m.slice(1).map(Number));
   const spy = runs(1.8).sort((a, b) => a[0] - b[0]), want = stepsOf(w, "SPY").filter((q) => q.move !== null);
   bad.is(spy.length, want.length, "SPY has one step for each expiry read, and none where the variance falls");
@@ -84,13 +97,23 @@ async function horizon(o, w = W) {
   bad.is(S.text.filter((t) => t.s === "not priced").length, want.length < stepsOf(w, "SPY").length ? 1 : 0, "a session whose variance falls says that it is not priced");
   const peak = want.reduce((a, q) => (q.move > a.move ? q : a));
   bad.that(S.text.some((t) => t.s === pct(peak.move, 2) && Math.abs(t.x - (edge(peak.a) + edge(peak.b + 1)) / 2) < 1), "the largest step prints its figure over itself");
-  const all = names(w), lights = S.dots.filter((q) => q.r === 2.5 && !q.c.includes("lx-halo")), dots = S.dots.filter((q) => q.c === "ev-past");
-  bad.is([lights.length, dots.length], [all.filter((r) => r.priced !== null).length, all.filter((r) => r.past !== null).length], "a light for each priced report, a dot for each with six past ones");
-  for (const r of all) {
-    const i = AHEAD.indexOf(r.d), inside = (q) => q.x > edge(i) && q.x < edge(i + 1);
-    if (r.priced !== null) bad.that(lights.some((q) => inside(q) && Math.abs(q.y - Z(r.priced)) < 1.2) && S.text.some((t) => t.s === r.t && t.c === "lx-tx-1"), r.t + "'s light stands on its day at the move priced for it, named");
-    if (r.past !== null) bad.that(dots.some((q) => inside(q) && Math.abs(q.y - Z(r.past)) < 1.2), r.t + "'s dot stands at the median of its past moves");
-  }
+  const all = names(w), lights = S.dots.filter((q) => q.r === 2.6 && !q.c.includes("lx-halo")), across = (re) => S.paths.filter((p) => re.test(p.c)).map((p) => /^M([\d.]+) ([\d.]+)h([\d.]+)$/.exec(p.d)).filter(Boolean).map((m) => ({ x: Number(m[1]) + Number(m[3]) / 2, y: Number(m[2]) }));
+  const ticks = across(/^ev-tick$/), mids = across(/^ev-tick is-mid$/), spines = S.paths.filter((p) => p.c === "ev-spine").map((p) => /^M([\d.]+) ([\d.]+)V([\d.]+)$/.exec(p.d).slice(1).map(Number)), poles = S.paths.filter((p) => p.c === "ev-pole").map((p) => Number(/^M([\d.]+)/.exec(p.d)[1]));
+  bad.is([lights.length, ticks.length, mids.length, spines.length], [all.filter((r) => r.priced !== null).length, all.reduce((a, r) => a + r.moves.length, 0), all.filter((r) => r.past !== null).length, all.length], "a light for each priced report, a tick for each past move, a thick one for each median, a spine for each name");
+  AHEAD.forEach((d, i) => {
+    const own = all.filter((r) => r.d === d).sort((a, b) => (b.priced ?? b.past ?? 0) - (a.priced ?? a.past ?? 0)), stems = spines.filter((q) => q[0] > edge(i) && q[0] < edge(i + 1)).sort((a, b) => a[0] - b[0]);
+    bad.is(stems.length, own.length, d + " holds its own reports and no other");
+    own.forEach((r, k) => {
+      if (!stems[k]) return;
+      const at = stems[k][0], near = (q) => Math.abs(q.x - at) < 0.35, sizes = r.moves.map(Math.abs).sort((a, b) => a - b), drawn = ticks.filter(near).map((q) => q.y).sort((a, b) => b - a);
+      bad.that(drawn.length === sizes.length && drawn.every((y, j) => Math.abs(y - Z(sizes[j])) < 1.4), `${r.t}'s ticks stand at its ${sizes.length} past moves: ${drawn.slice(0, 3)} for ${sizes.slice(0, 3).map((v) => Z(v).toFixed(1))}`);
+      bad.that(r.past === null ? !mids.some(near) : mids.some((q) => near(q) && Math.abs(q.y - Z(r.past)) < 1.2), r.t + "'s thick tick stands at its median, or there is none");
+      bad.that(Math.abs(stems[k][1] - Z(sizes[0])) < 1.2 && Math.abs(stems[k][2] - Z(Math.max(sizes[sizes.length - 1], r.priced || 0))) < 1.2, r.t + "'s spine runs from its smallest move to its largest or the priced one");
+      const lit = lights.filter((q) => Math.abs(q.x - at) < 0.35);
+      bad.that(r.priced === null ? !lit.length : lit.length === 1 && Math.abs(lit[0].y - Z(r.priced)) < 1.2, r.t + "'s light stands at the move priced for it, or there is none");
+      if (r.priced !== null) bad.that(poles.some((x) => Math.abs(x - at) < 0.35) && S.text.some((t) => t.s === r.t + " " + both(r.priced, 1) && t.c === "lx-tx-1" && Math.abs(Math.abs(t.x - at) - 4) < 0.35), r.t + " is named with its priced move, on a pole over its light");
+    });
+  });
   const marks = S.text.map((t) => t.s);
   for (const s of ["18:00 Consumer confidence", "16:30 Consumer price index +1", "22:00 FOMC minutes", "SYF301 FDA", "SYL390 lists", "SYE109 report", "SYE113 report"]) bad.that(marks.includes(s), "the row of marks holds " + s + ": " + marks.filter((q) => / /.test(q)).join(" | "));
   bad.that(marks.includes("last expiry read, " + day(AHEAD[18])), "the page says how far the priced sessions reach");
@@ -120,13 +143,13 @@ async function agenda(o, w = W, from = "2026-11-10") {
   return bad.list;
 }
 
-const sayOf = async (page) => [(await page.textContent("#evSay .bx-say-t")).trim(), (await page.textContent("#evSay .bx-say-r")).replace(/\s+/g, " ").trim()];
+const sayOf = async (page) => [(await page.textContent("#evSay .bx-say-t")).replace(/\s+/g, " ").trim(), (await page.textContent("#evSay .bx-say-r")).replace(/\s+/g, " ").trim()];
 async function odds(o) {
   const bad = new Bad(), said = () => o.page.evaluate(() => [...document.querySelectorAll("#evAgB .lx-tr:not(.lx-th)")].map((r) => [r.querySelector('[data-k="t"]').textContent, r.querySelector('[data-k="g"]')]).filter((q) => q[1]).map(([t, g]) => [t, g.textContent.trim(), g.title]));
   await o.page.waitForFunction(() => window.FlowsUI.events.state().odds, null, { timeout: 8000 }).catch(() => {});
   await still(o.page);
   await o.page.focus("#evHzB .ev-hero");
-  await o.page.keyboard.press("ArrowRight");
+  while ((await o.page.evaluate(() => window.FlowsUI.events.state().day)) < "2026-11-12") await o.page.keyboard.press("ArrowRight");
   bad.is((await said()).filter((r) => r[1].startsWith("odds")), [["Consumer price index", "odds 62%", "Yes: Will consumer prices rise by more than 3% over the year?"], ["FOMC minutes", "odds 40% \u25cb", "Yes: Will the minutes mention a cut? Thin market."]], "a release with a matched market carries its price and its question, hollow when thin, and no other row does");
   bad.is(o.requests.filter((r) => r.startsWith(ROUTES.odds)), [ROUTES.odds + "?part=odds"], "read once");
   return bad.list;
@@ -139,10 +162,11 @@ async function answers(o, w = W) {
 }
 
 const LEVELS = (rows) => { const own = rows.filter((r) => r.mean !== null); return own; };
+const leftOf = (page, id) => page.evaluate((q) => { const b = document.querySelector(q + " .ui-mod-h > button.ui-more"), m = b && !b.hidden ? /^\+(\d+) more$/.exec(b.textContent) : null; return m ? Number(m[1]) : 0; }, id);
 async function reports(o, w = W) {
   const bad = new Bad(), rows = await tableOf(o.page, "#evRepB"), all = names(w), hist = new Map(w.eventrisk.risk.rows.map((r) => [r.t, r.hist]));
   bad.is(rows.map((r) => r.t.parts.filter(Boolean)[0]), all.map((r) => r.t).slice(0, rows.length), "the names stand in the order they report");
-  bad.is(rows.length, all.length, "every name has a row");
+  bad.is(rows.length + await leftOf(o.page, "#evRep"), all.length, "every name has a row or is counted on the button");
   rows.forEach((r, i) => {
     const x = all[i];
     bad.is([r.d.text, r.h.text, r.p.text], [day(x.d), { premarket: "open", postmarket: "close" }[x.when] || DASH, x.priced === null ? DASH : both(x.priced, 1)], x.t + " prints its day, its hour and its priced move");
@@ -162,8 +186,8 @@ async function reports(o, w = W) {
       bad.that(g.band && Math.abs(g.band[0] - X(Math.exp(p.lo))) < 1 && Math.abs(g.band[0] + g.band[1] - X(Math.exp(p.hi))) < 1, "the pooled interval runs down every row");
     }
   }
-  const p = w.eventrisk.risk.pooled, said = await sayOf(o.page);
-  bad.is(said[0], `Past report moves averaged ${px(Math.exp(p.meanLog), 2)} of the implied move, over ${p.n} names.`, "the sentence is the pooled average");
+  const p = w.eventrisk.risk.pooled, told = await sayOf(o.page);
+  bad.is(told[0], `Past report moves averaged ${px(Math.exp(p.meanLog), 2)} of the implied move, over ${p.n} names.`, "the sentence is the pooled average");
   return bad.list;
 }
 
@@ -183,33 +207,44 @@ async function single(o, w = W, t = "SYE101") {
 }
 
 async function reaction(o, w = W) {
-  const bad = new Bad(), src = w.events.earningsCalendar.reaction.rows.slice().sort((a, b) => (b[3] ?? -1) - (a[3] ?? -1)), S = await svgOf(o.page, "#evReaB .bx-fill"), Y = axis(S.text, /^[+\u2212]\d+%$/);
-  const over = src.filter((r) => r[3] !== null && r[3] > 1).length;
-  bad.is((await sayOf(o.page))[0], `${over} of ${src.length} reporters moved more than options had implied.`, "the sentence counts who went past what was implied");
-  bad.is(S.text.filter((q) => q.y === S.h - 20).sort((a, b) => a.x - b.x).map((q) => q.s), src.map((r) => r[0]), "the reporters stand by how far past their implied move they went");
-  bad.is(S.text.filter((q) => q.y === S.h - 4).sort((a, b) => a.x - b.x).map((q) => q.s), src.map((r) => (r[3] === null ? DASH : px(r[3], 2) + "\u00d7")), "each with that ratio under it, a dash when nothing was implied");
-  const lights = S.dots.filter((q) => q.r === 3.4).sort((a, b) => a.x - b.x), bars = S.rects.filter((q) => q.c === "ev-col").sort((a, b) => a.x - b.x), had = src.filter((r) => r[2] !== null);
-  bad.is([lights.length, bars.length], [src.length, had.length], "a light each, and a range only where one was implied");
-  if (Y && lights.length === src.length) src.forEach((r, i) => bad.that(Math.abs(lights[i].y - Y(r[1])) < 1.2, r[0] + " stands at its own move"));
-  if (Y && bars.length === had.length) had.forEach((r, i) => bad.that(Math.abs(bars[i].y - Y(r[2])) < 1.2, r[0] + "'s range is its own"));
-  const strip = await svgOf(o.page, "#evReaB .ev-strip"), all = names(w).filter((r) => r.mean !== null);
-  bad.is([strip.paths.filter((p) => p.c === "ev-stem").length, strip.dots.filter((q) => q.r === 3).length], [all.length, src.filter((r) => r[3] !== null).length], "the ratio axis holds every screened name's average and last session's reporters");
-  bad.that(strip.text.some((q) => q.s === "usual " + px(Math.exp(w.eventrisk.risk.pooled.meanLog), 2) + "\u00d7") && strip.text.some((q) => q.s === "as implied"), "and names the usual average beside one");
+  const bad = new Bad(), src = w.events.earningsCalendar.reaction.rows.slice().sort((a, b) => (b[3] ?? -1) - (a[3] ?? -1)), own = src.filter((r) => r[3] !== null), past = ratiosOf(w).sort((a, b) => a - b), more = past.filter((q) => q > 1).length, S = await svgOf(o.page, "#evReaB .bx-fill");
+  bad.is((await sayOf(o.page))[0], `${own.filter((r) => r[3] > 1).length} of ${own.length} reporters moved more than implied${past.length >= 40 ? "; " + pct(more / past.length, 0) + " of past reports did." : "."}`, "the sentence sets the day against what past reports did");
+  const foot = new Map(S.text.filter((t) => t.y === S.h - 4 && /^<?[\d.]+\u00d7$/.test(t.s)).map((t) => [Number(t.s.replace(/[<\u00d7]/g, "")), t.x])), one = foot.get(1), half = foot.get(0.5);
+  bad.that(one > 0 && half > 0, "the scale is labelled at one and at half of the implied move");
+  if (!(one > 0 && half > 0)) return bad.list;
+  const X = (v) => one + Math.log(Math.max(v, 0.05)) * (one - half) / Math.log(2), dots = S.dots.filter((q) => /^ev-dot/.test(q.c)).sort((a, b) => a.x - b.x), cols = [...new Set(dots.map((q) => q.x))], cell = Math.min(...cols.slice(1).map((x, i) => x - cols[i]));
+  bad.is([dots.length, dots.filter((q) => q.c === "ev-dot is-over").length], [past.length, more], "one dot for each past report, bright past the implied move");
+  if (dots.length === past.length) bad.that(dots.every((q, i) => Math.abs(q.x - X(past[i])) <= cell / 2 + 0.3), "each dot stands in the column of its own ratio");
+  const heaps = cols.map((x) => dots.filter((q) => q.x === x).map((q) => q.y).sort((a, b) => b - a)), base = heaps[0][0], step = Math.max(...heaps.flatMap((h) => h.slice(1).map((y, i) => h[i] - y)));
+  bad.that(heaps.every((h) => Math.abs(h[0] - base) < 0.2 && h.slice(1).every((y, i) => Math.abs(h[i] - y - step) < 0.2)), "every column is a heap from the same floor, one step a report");
+  bad.is(S.text.filter((t) => t.c === "lx-tag is-net").map((t) => t.s), [pct(1 - more / past.length, 0), pct(more / past.length, 0)], "both sides are counted");
+  bad.that(S.text.some((t) => t.s === "median " + px(mid(past), 2) + "\u00d7" && Math.abs(t.x - X(mid(past))) < 0.6), "the median is marked where it stands");
+  const lights = S.dots.filter((q) => q.r === 3.4).sort((a, b) => b.x - a.x);
+  bad.is(lights.length, own.length, "a light for each reporter with an implied move");
+  if (lights.length === own.length) own.forEach((r, i) => bad.that(Math.abs(lights[i].x - X(r[3])) < 0.6, r[0] + " stands at its own ratio: " + lights[i].x + " for " + X(r[3]).toFixed(1)));
+  const told = own.filter((r) => S.text.some((t) => t.s === r[0] + " " + pct(r[1], 1, true)));
+  bad.that(told.length >= 10 && own.slice(0, 6).every((r) => told.includes(r)), "the reporters are named with their moves, the furthest first: " + told.length);
   return bad.list;
 }
 
+const LATER = "Implied is stored for the last session only";
 async function after(o, w = W) {
   const bad = new Bad();
   await o.page.waitForFunction(() => document.querySelectorAll('#evJstB [data-k="sp"] svg').length > 2, null, { timeout: 8000 }).catch(() => {});
-  const rows = await tableOf(o.page, "#evJstB"), src = w.events.earningsCalendar.reaction.rows, sig = new Map(w.events.recent.rows.map((r) => [r[0], r[2]])), C = w.closes.names;
-  const want = src.slice().sort((a, b) => (b[3] ?? -1) - (a[3] ?? -1)).map(([t, v]) => ({ t, v, ago: 0 })).concat(w.events.recent.laterRows.map(([t, ago]) => ({ t, ago, v: C[t] ? C[t].c[49 - ago] / C[t].c[48 - ago] - 1 : null })));
-  bad.is(rows.map((r) => r.t.parts.filter(Boolean)[0]), want.map((r) => r.t).slice(0, rows.length), "last session's reporters, then the four sessions before");
-  bad.is(rows.length, want.length, "every one has a row");
+  await still(o.page);
+  const rows = await tableOf(o.page, "#evJstB"), src = w.events.earningsCalendar.reaction.rows, sig = new Map(w.events.recent.rows.map((r) => [r[0], r[2]])), C = w.closes.names, past = ratiosOf(w);
+  const later = w.events.recent.laterRows.map(([t, ago]) => ({ t, ago, im: null, z: null, v: C[t] ? C[t].c[49 - ago] / C[t].c[48 - ago] - 1 : null })), want = src.slice().sort((a, b) => (b[3] ?? -1) - (a[3] ?? -1)).map(([t, v, im, z]) => ({ t, v, im, z, ago: 0 })).concat(later.filter((r) => r.v !== null));
+  bad.is(rows.map((r) => r.t.parts.filter(Boolean)[0]), want.map((r) => r.t).slice(0, rows.length), "last session's reporters by how far past the implied move, then the sessions before");
+  bad.is(rows.length + await leftOf(o.page, "#evJst"), want.length, "every one with a stored move has a row or is counted on the button");
+  bad.is(await o.page.textContent("#evJstM"), "five sessions to " + day(SESSION) + (later.length > later.filter((r) => r.v !== null).length ? MID + later.filter((r) => r.v === null).length + " more reported without a stored close" : ""), "and the names left out are counted");
   rows.forEach((r, i) => {
-    const x = want[i], d = PAST[PAST.length - 1 - x.ago], c = C[x.t] && C[x.t].c;
-    bad.is([r.d.text, r.v.text, r.g ? r.g.text : null], [day(d), x.v === null ? DASH : pct(x.v, 1, true), r.g ? (sig.has(x.t) ? px(Math.abs(sig.get(x.t)), 1) + "\u00d7" : DASH) : null], x.t + " prints the session it reacted in, its move and its typical days");
-    bad.is(r.c.text, x.ago && c ? pct(c[49] / c[49 - x.ago] - 1, 1, true) : DASH, x.t + " says what it did since");
-    bad.is([r.sp.marks, r.sp.text], c ? [1, ""] : [0, DASH], x.t + " draws its closes, or a dash where none are stored");
+    const x = want[i], c = C[x.t] && C[x.t].c;
+    bad.is([r.d.text, r.v.text, r.i.text, r.q.text], [day(PAST[PAST.length - 1 - x.ago]), pct(x.v, 1, true), x.im === null ? DASH : both(x.im, 1), x.z === null ? DASH : px(x.z, 2) + "\u00d7"], x.t + " prints the session it reacted in, its move and what was implied");
+    if (x.im === null) bad.is([r.i.title, r.q.title], x.ago ? [LATER, LATER] : ["The feed gave no implied move", "The feed gave no implied move"], x.t + " says why nothing was implied");
+    if (r.z) bad.is(r.z.text, x.z === null ? DASH : pct(past.filter((q) => q < x.z).length / past.length, 0), x.t + " is placed among the past reports");
+    if (r.y) bad.is(r.y.text, sig.has(x.t) ? px(Math.abs(sig.get(x.t)), 1) + "\u00d7" : DASH, x.t + "'s move in its typical days");
+    if (r.c) bad.is(r.c.text, x.ago && c ? pct(c[49] / c[49 - x.ago] - 1, 1, true) : DASH, x.t + " says what it did since");
+    if (r.sp) bad.is([r.sp.marks, r.sp.text], c ? [1, ""] : [0, DASH], x.t + " draws its closes, or a dash where none are stored");
   });
   return bad.list;
 }
@@ -230,9 +265,10 @@ async function rest(o, w = W) {
     const iss = await tableOf(o.page, "#evIssB"), q = w.eventrisk.issues, funds = q.listed.rows.filter((r) => r.kind === "etf").length;
     bad.is(iss.filter((r) => r.band).slice(0, 2).map((r) => [r.band, bare(r.note)]), [["To list", ""], ["Listed", `${q.listed.rows.length} of ${q.listed.total}, ${funds} funds`]], "listings say how many were read of how many");
     bad.is(iss.slice(1, 3).map((r) => [r.t.parts.filter(Boolean)[0], r.v.text, r.d.text]), [["SYL390", "$14 to $16", day("2026-11-12")], ["SYL391", DASH, day("2026-11-10")]], "an offer range that is not stated is a dash and never zero");
-    const pol = await tableOf(o.page, "#evPolB");
-    bad.is(pol.filter((r) => r.band).map((r) => r.band), ["Schedule", "Posts"], "policy is a schedule and posts");
-    bad.is([pol[1].d.text, pol[1].x.text, pol[2 + w.eventrisk.policy.schedule.rows.length].x.title === w.eventrisk.policy.posts.rows[0].text], [day("2026-11-06") + " 18:00", w.eventrisk.policy.schedule.rows[0].text, true], "quoted whole, with its time in TRT");
+    const pol = await o.page.evaluate(() => [...document.querySelectorAll("#evPolB section")].map((x) => [x.querySelector("h3").firstChild.textContent, x.querySelector("h3 span").textContent, [...x.querySelectorAll("li")].map((li) => [li.querySelector("time").textContent, li.querySelector("p").textContent])]));
+    const plan = w.eventrisk.policy.schedule.rows, due = plan.filter((r) => !["Executive Time", "In-House Pool Call Time"].includes(r.text)), posts = w.eventrisk.policy.posts.rows, meant = posts.filter((r) => r.tags.length || r.tickers.length), quote = (r) => [day(trt(r.at).slice(0, 10)) + " " + clock(r.at), r.text];
+    bad.is(pol, [["Schedule", plan.length - due.length + " routine left out", due.slice(0, 4).map(quote)], ["Posts", meant.length + " of " + posts.length + " name a market topic", meant.slice(0, 4).map(quote)]], "policy is what is due and what names a market topic, quoted whole with its time in TRT");
+    bad.is(await o.page.textContent("#evPol .ui-more"), "+" + (plan.length + posts.length - Math.min(4, due.length) - Math.min(4, meant.length)) + " more", "and the rest is counted, one press away");
     bad.is(await o.page.evaluate(() => document.getElementById("evHal").hidden), true, "with no halt read there is no list of halts");
   }
   return bad.list;
@@ -296,15 +332,21 @@ async function choosing(o) {
   const bad = new Bad(), { page } = o, first = async () => (await tableOf(page, "#evAgB"))[0].band, hash = () => page.evaluate(() => location.hash);
   await page.focus("#evHzB .ev-hero");
   await page.keyboard.press("ArrowRight");
-  bad.is([await first(), await hash()], [dated("2026-11-12"), "#d=2026-11-12"], "the right arrow goes to the next session with something in it");
+  const from = AHEAD.find((d) => busy(W, d)), next = nextBusy(W, from);
+  bad.is([await first(), await hash()], [dated(next), "#d=" + next], "the right arrow goes to the next session with something in it");
+  await page.keyboard.press("ArrowLeft");
+  bad.is(await first(), dated(from), "and the left arrow comes back");
   await page.keyboard.press("End");
   bad.is(await first(), dated(AHEAD[20]), "End goes to the last session");
   await page.keyboard.press("Home");
   bad.is((await tableOf(page, "#evAgB")).slice(0, 2).map((r) => r.band || r.t.text), ["Today", "Nothing is scheduled."], "a day with nothing on it says so");
   const box = await page.locator("#evHzB .ev-hero").boundingBox(), S = await svgOf(page, "#evHzB"), days = S.text.filter((t) => t.a === "middle" && /^(Today|Mon|Tue|Wed|Thu|Fri)$/.test(t.s)).sort((a, b) => a.x - b.x);
-  await page.mouse.move(box.x + days[3].x, box.y + 200);
+  await page.mouse.move(box.x + days[3].x, box.y + box.height - 60);
   bad.that((await page.textContent("#evHzM")).startsWith(dated("2026-11-12") + MID + "SPY " + both(0.01187, 2)), "the pointer reads a session in the pane's own line: " + await page.textContent("#evHzM"));
-  await page.mouse.click(box.x + days[4].x, box.y + 200);
+  const r = names(W).find((q) => q.t === "SYE101"), flag = S.text.find((t) => t.s.startsWith("SYE101 ")), light = S.dots.filter((q) => q.r === 2.6 && !q.c.includes("lx-halo")).sort((a, b) => Math.abs(a.x - flag.x) - Math.abs(b.x - flag.x))[0];
+  await page.mouse.move(box.x + light.x, box.y + light.y);
+  bad.is(await page.textContent("#evHzM"), ["SYE101, " + dated(r.d), "priced " + both(r.priced, 1), "median past " + both(r.past, 1)].join(MID), "over a report it reads that report");
+  await page.mouse.click(box.x + days[4].x, box.y + box.height - 60);
   bad.is([await first(), await hash()], [dated("2026-11-13"), "#d=2026-11-13"], "and a click opens its agenda");
   return bad.list;
 }
@@ -345,9 +387,10 @@ async function onPhone(o) {
 eq(await judged([{ size: "m" }, "reports", onPhone]), [], "a phone opens the reports of a name in a sheet");
 async function short(o) {
   const bad = new Bad(), more = () => o.page.$$eval("#evV-more .ui-more", (a) => a.map((x) => (x.hidden ? "" : x.textContent)));
-  bad.is(await more(), ["+18 more", "+31 more", "+12 more"], "a phone shows the head of each list and says how many are left");
+  const q = W.eventrisk.issues, all = q.ipos.rows.length + q.listed.rows.length + q.delisted.rows.length;
+  bad.is(await more(), ["+18 more", `+${all - 6} more`, "+14 more"], "a phone shows the head of each list and says how many are left");
   await o.page.tap("#evIss .ui-more");
-  bad.is(await o.page.$$eval("dialog.bx-sheet[open] .lx-tr:not(.lx-th)", (a) => a.length), 37, "and the rest is one tap away");
+  bad.is(await o.page.$$eval("dialog.bx-sheet[open] .lx-tr:not(.lx-th)", (a) => a.length), all, "and the rest is one tap away");
   return bad.list;
 }
 eq(await judged([{ size: "m" }, "more", short]), [], "the lists of a phone are short and whole");
@@ -384,7 +427,7 @@ async function unpriced(o) {
   const bad = new Bad(), S = await svgOf(o.page, "#evHzB"), said = await sayOf(o.page);
   bad.is(said[0], `${W.events.rows.length} names report and 6 releases are due by ${day(AHEAD[20])}.`, "with no priced session the sentence counts the calendar");
   bad.that(S.text.some((t) => t.s === "The move priced for each session was not read.") && !S.text.some((t) => /^\d\.\d%$/.test(t.s)), "the picture says which part is missing and draws no empty scale");
-  bad.is(S.dots.filter((q) => q.r === 2.5 && !q.c.includes("lx-halo")).length, 2, "the two reports the feed prices keep their light");
+  bad.is(S.dots.filter((q) => q.r === 2.6 && !q.c.includes("lx-halo")).length, 2, "the two reports the feed prices keep their light");
   bad.is(bare((await tableOf(o.page, "#evAgB"))[0].note), "", "and the agenda claims no price");
   return bad.list;
 }
@@ -465,44 +508,116 @@ async function retry(patch = {}, second = null) {
 eq(await retry(), [], "Retry works");
 eq(await retry({}, true), [], "and a failed Retry can be pressed again");
 
+function flagFaults(M) {
+  const bad = new Bad(), rnd = mulberry32(7);
+  bad.that([0, 0.01, 0.04, 0.09, 0.2].every((v) => Math.abs(M.rootOf(v, 0.16) - Math.sqrt(Math.min(v, 0.16) / 0.16)) < 1e-12) && M.rootOf(-0.02, 0.16) === 0, "the root scale starts at nothing and stops at its top");
+  for (let k = 0; k < 400; k++) {
+    const W = 300 + Math.floor(900 * rnd()), rows = 2 + Math.floor(4 * rnd()), list = Array.from({ length: 3 + Math.floor(14 * rnd()) }, (_, i) => ({ id: i, x: Math.round(W * rnd()), w: 20 + Math.round(90 * rnd()) })), out = M.flags(list, W, rows);
+    bad.that(out.every((q) => q.box[0] >= 0 && q.box[1] <= W && q.box[1] - q.box[0] === q.w && (q.flip ? q.box[1] : q.box[0]) === q.x && q.row >= 0 && q.row < rows), "a flag hangs from its own pole, inside the picture");
+    bad.that(out.every((a, i) => out.every((b, j) => i === j || a.row !== b.row || a.box[1] <= b.box[0] || b.box[1] <= a.box[0])), "two flags of a row never meet");
+    bad.that(out.every((a) => out.every((b) => a.row <= b.row || a.x <= b.box[0] + 0.5 || a.x >= b.box[1] - 0.5)), "no pole runs through a flag below its own");
+    bad.is(out.map((q) => q.id), out.map((q) => q.id).slice().sort((a, b) => a - b), "the first in the list is placed first");
+    if (list[0].w <= W / 2) bad.that(out[0] && out[0].id === 0 && out[0].row === 0, "and the first always has the lowest row");
+  }
+  return bad.list;
+}
+const pureOf = (list = []) => { const at = {}; at.globalThis = at; vm.runInNewContext(patched(PAGE, list), at); return at.__EventsTest; };
+eq(flagFaults(pureOf()), [], "the flags keep apart");
+for (const [name, list] of [
+  ["flags placed on taken rows", [["(q.row === r && box[0] < q.box[1] && box[1] > q.box[0])", "false"]]],
+  ["poles through the flags below", [["|| (q.row > r && within(q.x, box)) || (q.row < r && within(f.x, q.box))", ""]]],
+  ["flags past the edge", [["if (box[0] < 0 || box[1] > x1) return false;", ""]]],
+  ["a scale that is not a root", [["Math.sqrt(Math.max(0, Math.min(v, top)) / top)", "Math.max(0, Math.min(v, top)) / top"]]],
+]) ok(flagFaults(pureOf(list)).length > 0, "PLANTED WRONG BUILD caught: " + name);
+
+const second = structuredClone(W);
+second.eventrisk.v = 2;
+eq(await judged([{ world: second }, "ahead", horizon]), [], "a record of the second version prices every report it states a move for");
+const sparse = structuredClone(W);
+sparse.eventrisk.risk.rows = sparse.eventrisk.risk.rows.slice(0, 3).map((r) => ({ ...r, ev: r.ev.slice(0, 12) }));
+eq(await judged([{ world: sparse }, "reaction", reaction]), [], "with few past reports the sentence names no usual share");
+
+async function slim(o, w = W) {
+  const bad = new Bad(), S = await svgOf(o.page, "#evHzB"), all = names(w);
+  bad.is([S.dots.filter((q) => q.r === 2.2 && !q.c.includes("lx-halo")).length, S.paths.filter((p) => p.c === "ev-tick").length], [all.filter((r) => r.priced !== null).length, all.filter((r) => r.past !== null).length], "a phone keeps one tick a report, its median, and the light of each priced one");
+  for (const r of all.filter((q) => q.priced !== null)) bad.that(S.text.some((t) => t.s === r.t), r.t + " is named");
+  return bad.list;
+}
+eq(await judged([{ size: "m" }, "ahead", slim]), [], "the horizon stands on a phone");
+
+const boxes = (page) => page.evaluate(() => ["#fxTitle", "#evTabs", "#evSay", "#evHz", "#evAg"].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; }));
+async function settles(patch = {}, size = "d") {
+  let let_go;
+  const gate = new Promise((r) => { let_go = r; }), o = await openEvents(browser, { patch, size, answer: async (k) => { if (k === "events") await gate; return undefined; } });
+  try {
+    await o.page.waitForFunction(() => window.FlowsUI && window.FlowsUI.events);
+    await o.page.evaluate(() => document.fonts.ready);
+    await still(o.page);
+    const was = await boxes(o.page);
+    let_go();
+    await loadedEvents(o.page);
+    const now = await boxes(o.page);
+    return now.filter((b, i) => (size === "m" && b[0] === "#evAg" ? b[1] !== was[i][1] || b[2] !== was[i][2] : JSON.stringify(b) !== JSON.stringify(was[i]))).map((b, i) => b.join(" "));
+  } finally { await o.close(); }
+}
+for (const size of ["d", "m"]) eq(await settles({}, size), [], size + ": nothing on the page moves when the calendar lands");
+ok((await settles({ [PAGE]: [['status.textContent = S.events ? "Calendar loaded." : lack();', 'status.textContent = S.events ? "Calendar loaded." : lack(); root.style.paddingTop = "24px";']] })).length > 0, "PLANTED WRONG BUILD caught: a page that moves when its data lands");
+
 const PLANTS = [
   ["a step one session late", HOLD.horizon, { [PAGE]: [["return { a: Math.max(0, e - (to - from) + 1), b:", "return { a: Math.max(0, e - (to - from) + 2), b:"]] }],
   ["a falling variance bridged", HOLD.horizon, { [PAGE]: [['if (!known(q.move)) { if (lead) s("text", { class: "lx-tx-3", x: f1(X(q.a) - col / 2 + 3), y: f1(base - 8), text: "not priced" }, g); was = null; continue; }', "if (!known(q.move)) continue;"]] }],
-  ["the priced move of a report at its median", HOLD.horizon, { [PAGE]: [["y1 = known(r.priced) ? Z(r.priced) : null, y0", "y1 = known(r.priced) ? Z(r.past) : null, y0"]] }],
-  ["the screener's thirty-day move taken for the report's", HOLD.horizon, { [PAGE]: [["known(cal.em) ? cal.em : null;", "known(cal.em) ? cal.em : r.im;"]] }],
+  ["the priced move of a report at its median", HOLD.horizon, { [PAGE]: [["point(g, px, Z(r.priced), { tone: \"white\", r: slim", "point(g, px, Z(r.past ?? r.priced), { tone: \"white\", r: slim"]] }],
+  ["the screener's thirty-day move taken for the report's", HOLD.horizon, { [PAGE]: [["feed = known(cal.em) ? cal.em : S.risk", "feed = known(cal.em) ? cal.em : known(r.im) ? r.im : S.risk"]] }],
+  ["an older record's thirty-day figure read as the report's", HOLD.horizon, { [PAGE]: [["S.risk && S.risk.v >= 2 && known(q.emNow)", "S.risk && S.risk.v >= 1 && known(q.emNow)"]] }],
+  ["a newer record's own figure ignored", [{ world: second }, "ahead", horizon], { [PAGE]: [["S.risk && S.risk.v >= 2 && known(q.emNow)", "S.risk && S.risk.v >= 3 && known(q.emNow)"]] }],
+  ["past moves on a straight scale", HOLD.horizon, { [PAGE]: [["Math.sqrt(Math.max(0, Math.min(v, top)) / top)", "Math.max(0, Math.min(v, top)) / top"]] }],
+  ["the newest past move left out", HOLD.horizon, { [PAGE]: [["all = r.moves.map(Math.abs), line", "all = r.moves.slice(1).map(Math.abs), line"]] }],
+  ["a flag with the median for the priced move", HOLD.horizon, { [PAGE]: [["\" \" + both(q.r.priced, 1) : \"\"), wanted", "\" \" + both(q.r.past, 1) : \"\"), wanted"]] }],
   ["a median over fewer than six reports", HOLD.horizon, { [PAGE]: [["ENOUGH = 6", "ENOUGH = 1"]] }],
-  ["a report on the wrong day", HOLD.horizon, { [PAGE]: [["const x = place(r.d); if (x) x.reports.push(r);", "const x = place(r.d); if (x) days[Math.min(days.length - 1, x.i + 1)].reports.push(r);"]] }],
+  ["a report on the wrong day", HOLD.horizon, { [PAGE]: [["const x = place(r.d); if (x) x.reports.push(r); }", "const x = place(r.d); if (x) days[Math.min(days.length - 1, x.i + 1)].reports.push(r); }"]] }],
   ["the holiday drawn as a session", HOLD.horizon, { [PAGE]: [['.split(",").filter(Boolean);\n  const FUNDS', '.split(",").filter(Boolean).flatMap((d) => (d === "2026-11-27" ? ["2026-11-26", d] : d));\n  const FUNDS']] }],
   ["the release's hour in another zone", HOLD.agenda, { [PAGE]: [['put(n, r.type === "release" ? F.time(r.at, false)', 'put(n, r.type === "release" ? F.time(Date.parse(r.at) - 288e5, false)']] }],
   ["two readings of one release on two rows", HOLD.agenda, { [HELP]: [['name = tidy(String(r.event).replace(RATE, ""))', "name = tidy(String(r.event))"]] }],
   ["an unpriced report printed as zero", HOLD.agenda, { [PAGE]: [["(r.priced === null ? null : both(r.priced, 1))", "both(r.priced ?? 0, 1)"]] }],
   ["a past move drawn without its sign", HOLD.agenda, { [PAGE]: [["d: `M${f1(X(m))} ${f1(y - tall + 1)}V${f1(y + tall - 1)}`", "d: `M${f1(X(Math.abs(m)))} ${f1(y - tall + 1)}V${f1(y + tall - 1)}`"]] }],
   ["the bracket drawn at half its size", HOLD.agenda, { [PAGE]: [["M${f1(X(-d.im) + 3)}", "M${f1(X(-d.im / 2) + 3)}"]] }],
-  ["the day's price left out of its heading", HOLD.agenda, { [PAGE]: [["note: pricedSaid(x) });", "note: \"\" });"]] }],
+  ["the day's price left out of its heading", HOLD.agenda, { [PAGE]: [["note: x.move && x.move.SPY && known(x.move.SPY.move) ? \"SPY \" + both(x.move.SPY.move) : \"\" });", "note: \"\" });"]] }],
   ["the smallest step called the largest", HOLD.answers, { [PAGE]: [["(!a || q.move > a.move ? q : a)", "(!a || q.move < a.move ? q : a)"]] }],
   ["the zone named Eastern", HOLD.answers, { [UI]: [['(zone === false ? "" : " TRT")', '(zone === false ? "" : " ET")']] }],
   ["the beaten count taken from the wrong share", HOLD.reports, { [VIEWS]: [["Math.round(r.hist.beat * r.hist.n)", "Math.round((1 - r.hist.beat) * r.hist.n)"]] }],
   ["an average of logs left as a log", HOLD.reports, { [VIEWS]: [["(enough(r) ? Math.exp(r.hist.meanLog) : null)", "(enough(r) ? 1 + r.hist.meanLog : null)"]] }],
   ["the interval's ends swapped for the average", HOLD.reports, { [VIEWS]: [["d: `M${f1(X(Math.exp(r.hist.lo)))} ${y}H${f1(X(Math.exp(r.hist.hi)))}` }, svg);\n        point", "d: `M${f1(X(mean(r)))} ${y}H${f1(X(mean(r)))}` }, svg);\n        point"]] }],
-  ["the ratio's axis labelled for another scale", HOLD.reports, { [VIEWS]: [["if (!w || c.evSig === w + \"|\" + sig) return;", "if (!w || c.evSig) return;"]] }],
-  ["the feed's figure called the name's own", HOLD.reports, { [PAGE]: [['from: known(own) ? "own" : known(cal.em) ? "feed" : null', 'from: "own"']] }],
+  ["the ratio's axis labelled for another scale", HOLD.reports, { [HELP]: [["if (!w || c.bxSig === w + \"|\" + sig) return;", "if (!w || c.bxSig) return;"]] }],
+  ["the feed's figure called the name's own", HOLD.reports, { [PAGE]: [['from: known(own) ? "own" : feed !== null ? "feed" : null', 'from: "own"']] }],
   ["the reports of a name newest first", HOLD.single, { [VIEWS]: [[".slice(0, 12).reverse();", ".slice(0, 12);"]] }],
   ["what was implied then replaced by what is priced now", HOLD.single, { [VIEWS]: [["const x = X(i), im = e[1], v = e[2]", "const x = X(i), im = r.priced, v = e[2]"]] }],
   ["a missing surprise printed as zero", HOLD.single, { [VIEWS]: [["text: known(e[3]) ? (Math.abs(e[3])", "text: known(e[3] ?? 0) ? (Math.abs(e[3] ?? 0)"], ["F.pct(e[3], 0, true).replace", "F.pct(e[3] ?? 0, 0, true).replace"]] }],
-  ["a ratio of one counted as more", HOLD.reaction, { [PAGE]: [["rows.filter((r) => known(r[3]) && r[3] > 1).length", "rows.filter((r) => known(r[3]) && r[3] > 0.6).length"]] }],
-  ["a range drawn where none was implied", HOLD.reaction, { [VIEWS]: [["im: known(im) && im > 0 ? im : null", "im: known(im) && im > 0 ? im : 0.05"]] }],
-  ["the reporters in the order they were read", HOLD.reaction, { [VIEWS]: [[".sort((a, b) => (b.ratio ?? -1) - (a.ratio ?? -1));", ";"]] }],
+  ["a ratio of one counted as more", HOLD.reaction, { [PAGE]: [["over = own.filter((r) => r[3] > 1).length", "over = own.filter((r) => r[3] > 0.6).length"]] }],
+  ["the day's own share told as the usual one", HOLD.reaction, { [PAGE]: [["usual = base.filter((q) => q > 1).length / base.length", "usual = over / own.length"]] }],
+  ["a usual share from a handful of reports", [{ world: sparse }, "reaction", reaction], { [PAGE]: [["base.length >= 40", "base.length >= 1"]] }],
+  ["a heap on the wrong side of the implied move", HOLD.reaction, { [VIEWS]: [["k < 0 ? \"ev-dot\"", "k < 1 ? \"ev-dot\""]] }],
+  ["dots thrown out of their columns", HOLD.reaction, { [VIEWS]: [["cx: f1(one + (k + 0.5) * cell)", "cx: f1(one + (k + 2.5) * cell)"]] }],
+  ["a reporter lit at its move instead of its ratio", HOLD.reaction, { [VIEWS]: [["x: X(q.ratio), text:", "x: X(Math.abs(q.v) * 10), text:"]] }],
+  ["the two shares swapped", HOLD.reaction, { [VIEWS]: [["[[past.length - over, -1, \"moved less than implied\"], [over, 1, \"moved more\"]]", "[[over, -1, \"moved less than implied\"], [past.length - over, 1, \"moved more\"]]"]] }],
+  ["a range drawn where none was implied", HOLD.after, { [VIEWS]: [["im: known(im) && im > 0 ? im : null", "im: known(im) && im > 0 ? im : 0.05"]] }],
+  ["a rank counted from the wrong end", HOLD.after, { [VIEWS]: [["past.filter((q) => q < r.ratio).length / past.length", "past.filter((q) => q > r.ratio).length / past.length"]] }],
+  ["a name with no stored move kept as a row of dashes", HOLD.after, { [VIEWS]: [["closes === null ? list : list.filter((r) => known(moveOf(r)))", "list"]] }],
+  ["rows cut with nothing said", HOLD.after, { [HELP]: [["go.hidden = shown >= n;", "go.hidden = true;"]] }],
+  ["the reporters in the order they were read", HOLD.after, { [VIEWS]: [[".sort((a, b) => (b.ratio ?? -1) - (a.ratio ?? -1));", ";"]] }],
   ["the reaction measured a session late", HOLD.after, { [VIEWS]: [["return k > 0 ? c[k] / c[k - 1] - 1 : null; };", "return k > 0 ? c[k + 1] / c[k] - 1 : null; };"]] }],
   ["the drift since counted from before the report", HOLD.after, { [VIEWS]: [["c[c.length - 1] / c[c.length - 1 - r.ago] - 1; };", "c[c.length - 1] / c[c.length - 2 - r.ago] - 1; };"]] }],
   ["an FDA date read twice shown twice", HOLD.rest, { [PAGE]: [["return !seen.has(k) && seen.add(k); })", "return seen.add(k); })"]] }],
   ["a window's end a quarter early", HOLD.rest, { [VIEWS]: [["H${f1(X(b))}` }, svg);\n        if (b <=", "H${f1(X((a + b) / 2))}` }, svg);\n        if (b <="]] }],
   ["a range that is not stated printed as zero", HOLD.rest, { [VIEWS]: [['v: r.lo > 0 && r.hi > 0 ? "$"', 'v: true ? "$"']] }],
-  ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, n))", "b.set(pane.evRows.slice(n + 1))"]] }],
+  ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.shown))", "b.set(pane.evRows.slice(a.shown + 1))"]] }],
   ["a failed read worded as unpublished", [only("events", CASES[500]), "ahead", failed], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = false;"]] }],
   ["an unpublished calendar worded as a failure", [only("events", () => ({ status: "pending" })), "ahead", unpublished], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = !S.events;"]] }],
   ["an empty scale for sessions nobody priced", [only("ahead", CASES[503]), "ahead", unpriced], { [PAGE]: [["const read = FUNDS.some(([t]) => M.steps[t].length), tall", "const read = true, tall"]] }],
   ["too little history worded as unread", [only("eventrisk", CASES[503]), "reports", unscored], { [VIEWS]: [['const few = () => (S.risk ? ', 'const few = () => (true ? ']] }],
-  ["a post written as markup", [{ world: hostile }, "more", quoted], { [VIEWS]: [['n.classList.add("bx-cut"); put(n, r.text); why(n, r.text); }', 'n.classList.add("bx-cut"); n.innerHTML = r.text; why(n, r.text); }']] }],
+  ["a post written as markup", [{ world: hostile }, "more", quoted], { [VIEWS]: [['h("p", null, r.text));', 'Object.assign(h("p"), { innerHTML: r.text }));']] }],
+  ["a routine entry read as policy", HOLD.rest, { [VIEWS]: [["due = plan.filter((r) => !ROUTINE.test(r.text))", "due = plan.slice()"]] }],
+  ["a post on nothing the market trades", HOLD.rest, { [VIEWS]: [["meant = posts.filter((r) => (r.tags || []).length || (r.tickers || []).length)", "meant = posts.slice()"]] }],
+  ["odds given to every release of the hour", HOLD.odds, { [HELP]: [["x.market || priced.get(r.at + \"|\" + r.event) || null", "x.market || [...priced].filter((q) => q[0].startsWith(r.at)).map((q) => q[1])[0] || null"]] }],
   ["a thin market drawn solid", HOLD.odds, { [HELP]: [['F.pct(m.price, 0) + (m.thin ? " \\u25cb" : "")', "F.pct(m.price, 0)"]] }],
   ["odds with no question behind them", HOLD.odds, { [PAGE]: [["said: B.marketSaid(r.market)", "said: null"]] }],
   ["a chosen day the agenda ignores", [{}, "ahead", choosing], { [PAGE]: [["agenda.set(agendaRows(S.day));", "agenda.set(agendaRows(S.model.days[0].d));"]] }],
@@ -521,10 +636,11 @@ async function layoutPlant(patch, size, view) {
 const told = (text) => ({ [PAGE]: [["if (!S.events) return lack();\n    const M = S.model, E = S.events;", `if (!S.events) return lack();\n    if (S.view) return ${JSON.stringify(text)};\n    const M = S.model, E = S.events;`]] });
 for (const [name, patch, size, view] of [
   ["a page taller than the screen", { [CSS]: [[".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 12px; overflow: hidden; }", ".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 130dvh; }"]] }, "d", "ahead"],
-  ["labels that run into each other", { [PAGE]: [["if (hits(b) || over(b, t.o)) continue;", ""]] }, "m", "ahead"],
+  ["flags that run into each other", { [PAGE]: [["for (let r = 0; r < rows; r++) if (free(f, box, r)) return", "for (let r = 0; r < rows; r++) return"]] }, "d", "ahead"],
+  ["marks that run into each other", { [PAGE]: [["let r = rows.findIndex((row) => row.every((q) => box[1] <= q[0] || box[0] >= q[1]));", "let r = rows.length ? 0 : -1;"]] }, "d", "ahead"],
   ["a sentence of fifteen words", told("One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen."), "d", "ahead"],
   ["a forecast", told("SPY will move most on Nov 12."), "d", "ahead"],
 ]) ok((await layoutPlant(patch, size, view)).length > 0, "PLANTED WRONG BUILD caught: " + name);
 
 await browser.close();
-console.log(`\u2713 flows-events-render: ${checks} assertions: Events' four views at four sizes, every figure against the stored calendar, its states and its keys, ${PLANTS.length + 7} planted wrong builds caught`);
+console.log(`\u2713 flows-events-render: ${checks} assertions: Events' four views at four sizes, every figure against the stored calendar, its states and its keys, ${PLANTS.length + 13} planted wrong builds caught`);

@@ -87,16 +87,19 @@
     { k: "c", t: "Change", said: "The last day less the ten days, points", min: 48, p: 1, by: (r) => r.ratio - r.ratio10, f: (n, r) => put(n, known(r.ratio10) ? F.signed((r.ratio - r.ratio10) * 100, 1) : null) },
     cell.share((r) => ({ v: r.ratio, mark: 0.5, text: F.pct(r.ratio, 1), said: "Sold short over volume; the tick is half" }), { k: "p", t: "Last day", said: "Sold short over volume on the last day", min: 128, w: "minmax(128px, 0.8fr)", by: (r) => r.ratio, room: 46 }),
   ]);
-  const listOf = (id, label, cols, said) => T.table($(id + "B"), { label, key: (r) => r.t, sorts: true, fill: [24, 34], cols, said, on: (r) => r.t === S.one, href: (r) => open(r.t), get scroll() { return B.flow(); }, pick: (r, e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return false; choose(r.t, true); return true; }, fit: (shown, n) => { const m = $(id + "M"); if (m) B.rest(m, (shown < n ? shown + " of " : "") + n + " names" + (m.poNote || "")); } });
+  const listOf = (id, label, cols, said, rows) => B.whole(id, label, () => $(id + "M").textContent, (at, fit) => T.table(at, {
+    label, key: (r) => r.t, sorts: true, fill: fit ? [24, 34] : null, cols, said, on: (r) => r.t === S.one, href: (r) => open(r.t), get scroll() { return !fit || B.flow(); }, fit,
+    pick: (r, e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return false; if (!fit) B.shut(); choose(r.t, true); return true; },
+  }), rows);
 
   function paintLists() {
     const { fails: a, sold: b, X } = tops(), first = K.ready("poFnB"), second = K.ready("poSvB");
-    $("poFnM").poNote = X.ftd && X.ftd.asOf ? MID + "settled to " + F.day(X.ftd.asOf) : "";
-    $("poSvM").poNote = X.venues && X.venues.asOf ? MID + (B.flow() ? F.day(X.venues.asOf) : F.day(X.venues.asOf) + ", not short interest") : "";
+    B.rest($("poFnM"), a.length ? a.length + " names" + (X.ftd && X.ftd.asOf ? MID + "settled to " + F.day(X.ftd.asOf) : "") : "");
+    B.rest($("poSvM"), b.length ? b.length + " names" + (X.venues && X.venues.asOf ? MID + F.day(X.venues.asOf) + (B.flow() ? "" : ", not short interest") : "") : "");
     if (!a.length) { fails = null; B.absent(first, "No failure to deliver was read."); }
-    else { if (!fails) fails = listOf("poFn", "Shares that failed to deliver", failCols, failSaid); fails.set(a); }
+    else { if (!fails) fails = listOf("poFn", "Shares that failed to deliver", failCols, failSaid, () => tops().fails); fails.set(a); }
     if (!b.length) { sold = null; B.absent(second, "No short-sale volume was read."); }
-    else { if (!sold) sold = listOf("poSv", "Short sales in volume", soldCols, (r) => r.t + ": " + F.pct(r.ratio, 1) + " of volume sold short"); sold.set(b); }
+    else { if (!sold) sold = listOf("poSv", "Short sales in volume", soldCols, (r) => r.t + ": " + F.pct(r.ratio, 1) + " of volume sold short", () => tops().sold); sold.set(b); }
   }
 
   function parts(ps) {
@@ -142,7 +145,7 @@
     if (had) had.remove();
     head.append(h("a", { class: "ui-more", href: open(t) }, "Open " + t));
     if (!one) {
-      one = { facts: h("div"), plot: h("div", { class: "lx-plot bx-fill" }), note: h("p", { class: "bx-none" }) };
+      one = { facts: h("div"), plot: h("div", { class: "lx-plot bx-fill" }), note: h("div") };
       host.replaceChildren(one.facts, one.plot, one.note);
     }
     const d = got && got !== "wait" && got !== "bad" ? got : null, last = d && d.fails.length ? d.fails[d.fails.length - 1] : null, days = d ? d.days : [], day = days[days.length - 1], ten = days.length ? days.reduce((q, x) => q + x[1], 0) / days.reduce((q, x) => q + x[2], 0) : null, bought = d ? d.ins.reduce((q, r) => q + (r[1] || 0), 0) : null, gone = d ? d.ins.reduce((q, r) => q + (r[2] || 0), 0) : null;
@@ -159,7 +162,7 @@
     const has = d && (d.fails.length || d.days.length > 1);
     one.plot.hidden = !has;
     one.note.hidden = !!has;
-    one.note.replaceChildren(h("b", { "aria-hidden": "true" }, U.DASH), " " + none + ".");
+    one.note.replaceChildren(h("p", { class: "bx-none" }, h("b", { "aria-hidden": "true" }, U.DASH), " " + none + "."));
     B.rest($("poOnM"), d && d.fails.length ? "fails and price, " + F.day(d.fails[0][0]) + " to " + F.day(last[0]) : f ? "settled " + F.day(f.date) : "");
     if (has) L.stage(one.plot, drawOne(t, d));
     if (got) return;

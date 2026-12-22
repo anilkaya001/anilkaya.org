@@ -220,11 +220,12 @@
     clear.hidden = !who;
     B.rest($("poSlM"), who ? "points of its own book" + (who.filed ? ", filed " + F.day(who.filed) : "") : B.flow() ? "mean of " + M.filers.length + " filers" : "a dot is one of " + M.filers.length + " filers, its change in points" + MID + "prices move weights too");
     books.draw();
-    if (!crew) crew = T.table($("poFiB"), {
-      label: "Filers by how far their book moved", key: (r) => r.key, sorts: true, sort: "m", fill: [24, 36], cols: crewCols, on: (r) => r.key === S.who, said: crewSaid, get scroll() { return B.flow(); },
-      pick: (r) => pickFiler(S.who === r.key ? null : r.key, true), fit: (shown, n) => { B.rest($("poFiM"), (shown < n ? shown + " of " : "") + n + " filers, pick one"); },
-    });
+    if (!crew) crew = B.whole("poFi", "Who moved", "pick one", (at, fit) => T.table(at, {
+      label: "Filers by how far their book moved", key: (r) => r.key, sorts: true, sort: "m", fill: fit ? [24, 36] : null, cols: crewCols, on: (r) => r.key === S.who, said: crewSaid, get scroll() { return !fit || B.flow(); },
+      pick: (r) => { if (!fit) B.shut(); return pickFiler(S.who === r.key ? null : r.key, true); }, fit,
+    }), () => S.model.filers);
     crew.set(M.filers);
+    B.rest($("poFiM"), M.filers.length + " filers, pick one");
   }
   function pickFiler(key, user) {
     S.who = key;

@@ -224,7 +224,7 @@
     };
   }
 
-  let pile = null, after = null, closes = null, asked = "";
+  let pile = null, after = null, shownAfter = [], closes = null, asked = "";
   function paintReaction() {
     const E = S.events, rows = reacted(), host = hostOf("evReaB"), day = E.recent && E.recent.asOf ? E.recent.asOf : E.sessionDate, past = K.past();
     if (!rows.length && !past.length) { pile = null; host.replaceChildren(); B.absent(host, "No reporter reacted on " + F.day(day) + "."); }
@@ -287,10 +287,10 @@
     for (const [t, v, sig] of (E.recent && E.recent.rows) || []) add({ t, v, sig, ago: 0, day });
     for (const [t, ago] of (E.recent && E.recent.laterRows) || []) add({ t, ago, day: dayOf(ago) });
     if (!list.length) { after = null; host.replaceChildren(); B.absent(host, "No screened name reported in the last five sessions."); return; }
-    if (!after) after = T.table(host, { label: "After the report", key: (r) => r.t, sorts: true, get scroll() { return B.flow(); }, fill: [24, 46], cols: afterCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), said: (r) => r.t + ", reacted " + (r.day ? F.day(r.day) : r.ago + " sessions ago") });
+    if (!after) after = B.whole("evJst", "After the report", () => $("evJstM").textContent, (at, fit) => T.table(at, { label: "After the report", key: (r) => r.t, sorts: true, get scroll() { return !fit || B.flow(); }, fill: fit ? [24, 46] : null, cols: afterCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), said: (r) => r.t + ", reacted " + (r.day ? F.day(r.day) : r.ago + " sessions ago"), fit }), () => shownAfter);
     const show = () => {
       const has = closes === null ? list : list.filter((r) => known(moveOf(r))), left = list.length - has.length;
-      after.set(has);
+      after.set(shownAfter = has);
       B.rest($("evJstM"), "five sessions to " + F.day(day) + (left && !B.flow() ? MID + left + " more reported without a stored close" : ""));
     };
     show();
