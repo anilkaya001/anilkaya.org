@@ -44,9 +44,9 @@
   function verdict(q, F) {
     if (q.status === "thin") return { head: "Too few sessions to compare.", lines: [q.eligible + " of the 100 needed have ten sessions after them."] };
     if (q.status === "unread" || !q.today) return { head: "This session cannot be compared.", lines: ["Its last 63 sessions hold a gap or a split."] };
-    const day = F.day(q.today.day);
-    if (q.status === "none") { const m = furthest(q); return { head: "No session since " + F.day(q.from) + " is close enough.", lines: [m ? "What sets " + day + " apart: " + m[2] + "." : null].filter(Boolean) }; }
-    return { head: "The " + many(q.cases.length, "nearest session") + " since " + F.day(q.from) + ".", lines: ["To " + day + ", six or more apart; moves at its typical day, " + F.pct(Math.expm1(q.typical), 1) + "."] };
+    const day = F.day(q.today.day), typical = "typical day, " + F.pct(Math.expm1(q.typical), 1) + ".";
+    if (q.status === "none") { const m = furthest(q); return { head: "No session since " + F.day(q.from) + " is close enough.", lines: m ? ["What sets " + day + " apart: " + m[2] + ".", "Moves at its " + typical] : ["Moves at " + day + "\u2019s " + typical] }; }
+    return { head: "The " + many(q.cases.length, "nearest session") + " since " + F.day(q.from) + ".", lines: ["To " + day + ", six or more apart; moves at its " + typical] };
   }
 
   function finding(q, night, F) {
@@ -278,6 +278,8 @@
       const on = long !== null && NARROW.matches;
       f.say(NARROW.matches ? null : long);
       if (!on && !n.classList.contains("is-read")) return;
+      if (on && !n.classList.contains("is-read")) n.style.minHeight = n.getBoundingClientRect().height + "px";
+      if (!on) n.style.minHeight = "";
       n.classList.toggle("is-read", on);
       n.replaceChildren(...(on ? [short] : rest));
     };
