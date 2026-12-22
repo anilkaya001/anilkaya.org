@@ -6,8 +6,9 @@ export const READ = Object.freeze({ v: 1, text: 400, tokens: 60 });
 
 const MONTH_DIGITS = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*(\d{1,2})$/i;
 const KEEP_S = wordSet("what how who where when why it that there here let she he");
-const DATED = wordSet("january february march april june july august september october november december monday tuesday wednesday thursday friday saturday sunday today tomorrow yesterday tonight session sessions weeks month months quarter christmas expiry expiration");
-const OTHER = wordSet("beta alpha theta rho vanna charm delta vega gamma veta color speed yolo hodl weather poem story joke recipe music movie football basketball bitcoin crypto dollar rates bonds yields dividend dividends buyback split splits ceo cfo cuts beats misses guidance revenue margin sales lawsuit merger deal tariffs election war president congress senate");
+const DATED = wordSet("january february march april june july august september october november december monday tuesday wednesday thursday friday saturday sunday today tomorrow yesterday tonight session sessions weeks month months quarter christmas expiry expiration opex monthlies weeklies witching summer spring");
+const MENDS = wordSet("volatility volatile implied expected probability chance chances likely likelihood finish finishes close closes closing above below between under over touch touches reach reaches earnings report reports reporting premium premiums option options calls puts call contract contracts strike strikes expiry expiries expiration gamma skew smile cheap cheapest rich richest expensive overpriced highest lowest largest biggest smallest higher lower dealer dealers sector sectors energy technology healthcare financials utilities industrials market markets flow flows flagged unusual insider insiders buying selling bullish bearish oversold overbought interest short squeeze support resistance moves moved move movers moving gainers losers rally percent today tomorrow yesterday tonight week weeks weekly month months monthly january february march april august september october november december monday tuesday wednesday thursday friday inflation payrolls compare against versus correlated history straddle strangle spread condor butterfly breakeven delta theta names stocks stock price prices before after within outside double");
+const OTHER = wordSet("contrast intercept isolation closest corrected contradict contradicts squeezed recording marker markers marked selector selectors shocks spelling spellings reached touched doubled supported supports beta alpha theta rho vanna charm delta vega gamma veta color speed yolo hodl weather poem story joke recipe music movie football basketball bitcoin crypto dollar rates bonds yields dividend dividends buyback split splits ceo cfo cuts beats misses guidance revenue margin sales lawsuit merger deal tariffs election war president congress senate");
 
 export const PHRASES = (() => {
   const by = new Map();
@@ -30,7 +31,7 @@ function pieces(chunk, at) {
   const tail = /[)"'\u201d\u2019\]}?!;:,.\u2026*]+$/.exec(s);
   if (tail) { s = s.slice(0, -tail[0].length); stop = tail[0]; }
   if (!s) return stop && out.length === 0 ? [{ raw: "", a, b: a, stop }] : out;
-  const op = /^(\+\/-|\u00b1|<=|>=|<|>|\u2264|\u2265|=|@|~)(.*)$/.exec(s);
+  const op = /^(\+\/?-|\u00b1|<=|>=|<|>|\u2264|\u2265|=|@|~)(.*)$/.exec(s);
   if (op) { push(op[1], a); s = op[2]; a += op[1].length; }
   const split = (re, f) => { const m = re.exec(s); if (!m) return false; let x = a; for (const part of f(m)) { const k = s.indexOf(part, x - a); push(part, a + k); x = a + k + part.length; } return true; };
   if (s && !(split(/^([A-Za-z]+)(&)([A-Za-z]+)$/, (m) => [m[1], m[2], m[3]]) || split(/^([A-Za-z.]{2,})\/([A-Za-z.]{3,})$/, (m) => [m[1], m[2]]) || split(MONTH_DIGITS, (m) => [s.slice(0, s.length - m[2].length), m[2]]) ||
@@ -43,12 +44,23 @@ const wordOf = (raw) => {
   if (raw === "&") return "and";
   if (/^(?:<=|<|\u2264)$/.test(raw)) return "below";
   if (/^(?:>=|>|\u2265)$/.test(raw)) return "above";
-  if (/^(?:\+\/-|\u00b1)$/.test(raw)) return "\u00b1";
+  if (/^(?:\+\/?-|\u00b1)$/.test(raw)) return "\u00b1";
   if (/^[@=~]$/.test(raw)) return raw === "@" ? "@" : "";
   if (/\d/.test(raw)) return raw.toLowerCase().replace(/^['\u2019]/, "");
   const s = /^(.*)['\u2019]s$/i.exec(raw), base = s && !KEEP_S.has(s[1].toLowerCase()) ? s[1] : raw;
   return fold(base).replace(/[.$]/g, "").replace(/ /g, "");
 };
+
+const swapped = (a, b) => { if (a.length !== b.length) return false; const i = [...a].findIndex((c, k) => c !== b[k]); return i >= 0 && a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2); };
+const single = (w) => w.replace(/(.)\1+/g, "$1");
+export function mend(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 2) return 0;
+  if (swapped(a, b)) return 0.5;
+  if (single(a) === single(b) || a.length >= 4 && b.length === a.length + 1 && b.startsWith(a)) return 0.6;
+  if (a[0] !== b[0] || a.length < 6 && b.length < 7) return 0;
+  const d = nearEdit(a, b);
+  return d === 2 && a.length < 9 ? 0 : d;
+}
 
 export function tokenize(input, table = null) {
   const text = String(input ?? "").replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, " ").slice(0, READ.text), toks = [];
@@ -65,9 +77,8 @@ export function tokenize(input, table = null) {
   for (const t of toks) {
     if (!/^[a-z]{4,}$/.test(t.w) || COMMON.has(t.w) || GLUE.has(t.w) || LEX.has(t.w) || OTHER.has(t.w) || BRAND_WORDS.has(t.w) || listed(t.w) || (t.raw === t.raw.toUpperCase() && t.raw.length <= 5)) continue;
     let best = null;
-    for (const w of LEX) {
-      if (t.w.length === 4 && (w.length < 4 || w[0] !== t.w[0] || w.length > 5)) continue;
-      const d = nearEdit(t.w, w), s = d === 0 ? 9 : d + (w[0] === t.w[0] ? 0 : 0.5) + (w.length === t.w.length ? 0 : 0.1);
+    for (const w of MENDS) {
+      const d = mend(t.w, w), s = d === 0 ? 9 : d + (w.length === t.w.length ? 0 : 0.1);
       if (s < 3 && (best === null || s < best[0])) best = [s, w];
     }
     if (best) { t.was = t.w; t.w = best[1]; }
