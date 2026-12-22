@@ -332,7 +332,7 @@
   const afterCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
     B.under({ min: w < 320 ? 78 : 98 }),
     { k: "v", t: "Move", min: 54, f: B.stacked((r) => ({ a: moveOf(r) === null ? U.DASH : F.pct(moveOf(r), 1, true), b: r.day ? F.day(r.day) : r.ago + " back" })) },
-    K.moves((r) => ({ im: r.im, v: moveOf(r), k: r.ratio > 1 ? 1 : 0.2 }), { k: "g", t: "Against implied", min: 86, w: "minmax(86px, 1fr)" }),
+    K.moves((r) => ({ im: r.im, v: moveOf(r), k: r.ratio > 1 ? 1 : 0.2 }), { k: "g", t: "Against implied", min: 86, lo: 60, w: "minmax(86px, 1fr)" }),
     { k: "q", t: "Of it", min: 44, f: (n, r) => { put(n, r.ratio === null ? null : ofIt(r.ratio)); why(n, impliedWhy(r)); } },
   ] : [
     nameOf({ min: 150, fr: 0.7 }),
