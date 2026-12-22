@@ -52,6 +52,16 @@
       box.innerHTML = setting(node.data, math);
       node.replaceWith(box.content);
     }
+    for (const mx of root.querySelectorAll("span.mx")) {
+      if (mx.closest(".mx--d, .mx-end")) continue;
+      const next = mx.nextSibling, last = mx.previousSibling, close = next && next.nodeType === 3 && /^[.,;:!?)\]\u2019\u201d%]+/.exec(next.data), open = last && last.nodeType === 3 && /[(\[\u2018\u201c]+$/.exec(last.data);
+      if (!close && !open) continue;
+      const box = el("span", "mx-end");
+      mx.before(box);
+      if (open) { last.data = last.data.slice(0, -open[0].length); box.append(open[0]); }
+      box.append(mx);
+      if (close) { next.data = next.data.slice(close[0].length); box.append(close[0]); }
+    }
     return root;
   }
 

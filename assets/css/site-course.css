@@ -116,6 +116,7 @@
 .mat__r { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0 0.9em; text-align: center; }
 .mx-glyphs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .mx { display: inline-block; white-space: nowrap; }
+.mx-end { white-space: nowrap; }
 .mx svg { display: block; width: 100%; height: auto; overflow: visible; fill: currentColor; }
 .mx--d > [role="img"] { flex: none; width: var(--w); }
 .mx--d { display: flex; align-items: center; justify-content: space-between; gap: var(--s-24); margin-block: var(--s-24); overflow-x: auto; overflow-y: hidden; padding-block: 4px; scrollbar-width: none; color: var(--white-hot); font-size: calc(22px * var(--fit, 1)); }

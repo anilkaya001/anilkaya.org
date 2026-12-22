@@ -337,7 +337,8 @@ async function project(edits) {
     const grip = page.locator(".fm-grip"); await grip.focus();
     const before = await page.locator(".fm-figline b").innerText();
     for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowLeft");
-    ok(await page.locator(".fm-figline b").innerText() !== before && /^\d+ of 539$/.test(await page.locator(".fm-figline b").innerText()), "the line can be moved with the keyboard, and the count follows");
+    await page.waitForFunction((was) => document.querySelector(".fm-figline b").textContent !== was, before);
+    ok(/^\d+ of 539$/.test(await page.locator(".fm-figline b").innerText()), "the line can be moved with the keyboard, and the count follows");
     await page.locator('[data-task="build-returns"] input').check();
     ok(await page.locator('[data-task="build-returns"].is-done').count() === 1 && /1 of 6 done/.test(await page.locator("#projectProgressText").innerText()), "a task that is done is lit and counted");
     same(await page.evaluate(() => window.IEWTStorage.projects()["fx-volatility-risk"]), { mode: "guided", done: ["build-returns"] }, "and kept");

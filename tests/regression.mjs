@@ -28,10 +28,10 @@ const PAGES = ["/", "/lab/", "/lab/placement/", "/lab/review/", "/lab/challenge/
 const stageRoute = (topic, index, nonce = index) => `${courseRoute(topic)}?test=${nonce}#s${index}`;
 
 function watch(page, ignored = () => false) {
-  const errors = [];
+  const errors = [], cut = [];
   const issued = new WeakMap();
   let turns = 0;
-  page.on("request", (request) => { if (request.isNavigationRequest()) turns++; issued.set(request, turns); });
+  page.on("request", (request) => { if (request.isNavigationRequest()) turns++; issued.set(request, { turn: turns, url: page.url() }); });
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !ignored(message.text())) errors.push("console: " + message.text());
@@ -41,13 +41,17 @@ function watch(page, ignored = () => false) {
     const target = new URL(request.url());
     const navigationAborted = reason === "net::ERR_ABORTED" && request.method() === "GET" && target.origin === new URL(BASE).origin &&
       (target.pathname.startsWith("/assets/data/") || target.pathname.startsWith("/assets/fonts/") || target.pathname.startsWith("/api/"));
-    const groundLeft = (reason === "net::ERR_ABORTED" || reason === "net::ERR_BLOCKED_BY_RESPONSE") && request.method() === "GET" &&
+    const mayBeLeft = (reason === "net::ERR_ABORTED" || reason === "net::ERR_BLOCKED_BY_RESPONSE") && request.method() === "GET" &&
       target.origin === new URL(BASE).origin && (target.pathname === "/assets/js/flows-glass.js" || target.pathname === "/assets/css/film.css" || target.pathname.startsWith("/assets/js/films/")) &&
-      issued.has(request) && issued.get(request) < turns;
+      issued.has(request);
     const detail = `request failed: ${request.url()} (${reason})`;
-    if (!navigationAborted && !groundLeft && !ignored(detail)) errors.push(detail);
+    if (navigationAborted || ignored(detail)) return;
+    if (mayBeLeft) cut.push({ detail, from: issued.get(request) }); else errors.push(detail);
   });
-  return () => assert.deepEqual([...new Set(errors)], [], "unexpected browser errors");
+  return () => {
+    const stayed = cut.filter(({ from }) => from.turn === turns && from.url === page.url()).map(({ detail }) => detail);
+    assert.deepEqual([...new Set([...errors, ...stayed])], [], "unexpected browser errors");
+  };
 }
 
 const contrast = (a, b) => {
@@ -199,18 +203,22 @@ try {
     for (const foreign of ["http://127.0.0.1:1/api/me", "https://example.com/assets/data/placement-bank.json", "https://cdn.jsdelivr.net/api/me"]) {
       assert.equal(failure(aborted, foreign), true, `${foreign}: another origin is not ours to forgive`);
     }
-    const left = (reason, moved, target = BASE + "/assets/js/flows-glass.js?v=1") => {
+    const left = (reason, moved, target = BASE + "/assets/js/flows-glass.js?v=1", late = false) => {
       const handlers = {};
-      const clean = watch({ on: (event, handler) => { handlers[event] = handler; } });
+      let at = BASE + "/lab/ordinary-least-squares/?test=1#s1";
+      const clean = watch({ on: (event, handler) => { handlers[event] = handler; }, url: () => at });
       const request = { url: () => target, method: () => "GET", isNavigationRequest: () => false, failure: () => ({ errorText: reason }) };
       handlers.request({ isNavigationRequest: () => true });
+      if (moved && late) handlers.request({ isNavigationRequest: () => true });
       handlers.request(request);
-      if (moved) handlers.request({ isNavigationRequest: () => true });
+      if (moved && !late) handlers.request({ isNavigationRequest: () => true });
       handlers.requestfailed(request);
+      if (moved && late) at = BASE + "/lab/ordinary-least-squares/?test=2#s2";
       try { clean(); return false; } catch { return true; }
     };
     for (const reason of [aborted, "net::ERR_BLOCKED_BY_RESPONSE"]) {
       assert.equal(left(reason, true), false, `the ground's worker script cut off by the next page (${reason}) is not a browser error`);
+      assert.equal(left(reason, true, undefined, true), false, `nor is one that was asked for while the next page was already on its way (${reason})`);
       assert.equal(left(reason, false), true, `the same failure on a page the test has not left (${reason}) is still reported`);
       assert.equal(left(reason, true, BASE + "/assets/js/films/ols.js?v=1"), false, `a lesson's film cut off by the next page (${reason}) is not a browser error`);
       assert.equal(left(reason, false, BASE + "/assets/js/films/ols.js?v=1"), true, `a film that fails on a page the test has not left (${reason}) is still reported`);
