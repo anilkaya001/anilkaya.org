@@ -354,14 +354,14 @@ try {
       t(read.net === tNow, `the figure ${read.net} is not the last read ${tNow}`);
       t(f.Percentile === nth(Math.max(1, Math.round(100 * below))), `the percentile says ${f.Percentile} where ${nth(Math.max(1, Math.round(100 * below)))} is counted`);
       t(f.Median === tMed, `the median says ${f.Median}, not ${tMed}`);
-      t(Object.entries(f).some(([k, v]) => !["Percentile", "Median", "0DTE", "Cap-weighted", "QQQ agrees"].includes(k) && v === tPrev), "the session before is not named with its net " + JSON.stringify(f));
-      t(f["QQQ agrees"] === "61%", "the share of days QQQ agreed is " + f["QQQ agrees"]);
+      t(Object.entries(f).some(([k, v]) => !["Percentile", "Median", "0DTE", "Cap-weighted", "NDX agrees"].includes(k) && v === tPrev), "the session before is not named with its net " + JSON.stringify(f));
+      t(f["NDX agrees"] === "61%", "the share of days the ledger's own index agreed is " + JSON.stringify(f));
       await page.focus("#hmTideD");
       await page.keyboard.press("End");
       const lines = [], want = await money(page, old.map((r) => r[2]));
       for (let i = 0; i < old.length; i++) { lines.unshift(await page.evaluate(() => [...document.querySelectorAll("#hmHeroR > *")].map((e) => e.textContent).join(" | "))); await page.keyboard.press("ArrowLeft"); }
       await page.keyboard.press("Escape");
-      const wrong = lines.findIndex((l, i) => !l.startsWith(day(old[i][1]) + " | net " + want[i]) || (old[i][0] === null ? /QQQ/.test(l) : !l.endsWith("QQQ " + old[i][0].toLocaleString("en-US", { minimumFractionDigits: 2 }))));
+      const wrong = lines.findIndex((l, i) => !l.startsWith(day(old[i][1]) + " | net " + want[i]) || (old[i][0] === null ? /NDX|QQQ/.test(l) : !l.endsWith("NDX " + old[i][0].toLocaleString("en-US"))));
       t(wrong < 0, `the keyboard reads "${lines[wrong]}" for ${old[Math.max(0, wrong)]}`);
       const drawn = await page.evaluate(() => { const svg = document.querySelector("#hmTideD svg"), zero = Number(/V?([\d.]+)H/.exec([...svg.querySelectorAll(".lx-rule-l")].pop().getAttribute("d").replace(/^M\S+ /, "V"))[1]), segs = []; for (const p of svg.querySelectorAll("path[stroke-opacity]")) for (const g of p.getAttribute("d").matchAll(/M([\d.]+) ([\d.]+)V([\d.]+)/g)) if (p.getAttribute("fill") === "none" && Number(g[2]) === zero && !p.closest(".hx-cross")) segs.push({ x: Number(g[1]), up: zero - Number(g[3]), tone: p.getAttribute("stroke") }); return segs.sort((a, b) => a.x - b.x); });
       const top = Math.max(...old.map((r) => Math.abs(r[2]))), per = Math.max(...drawn.map((q) => Math.abs(q.up))) / top;
@@ -373,7 +373,7 @@ try {
     {
       const w = await open(BODY), first = await tide(w.page);
       eq([first.view, first.picked, first.session, first.daily], ["daily", ["Session:false", "Daily:true"], false, true], "WITH THE SESSION CLOSED AND THE LEDGER HELD, THE TIDE OPENS ON ITS YEAR");
-      eq(await judge(w.page), [], "THE TIDE'S FACTS AND ITS YEAR ARE THE LEDGER'S: place, median, the session before, how often QQQ agreed, every day's net and close by keyboard, every bar on one scale");
+      eq(await judge(w.page), [], "THE TIDE'S FACTS AND ITS YEAR ARE THE LEDGER'S: place, median, the session before, how often its index agreed, every day's net and the index's close by keyboard, every bar on one scale");
       ok(/Net tide of the last \d+ sessions/.test(await w.page.evaluate(() => document.querySelector("#hmTideD svg").getAttribute("aria-label"))), "the drawing says what it holds");
       await w.page.click("#hmTideSeg [role=tab]:first-of-type");
       await w.page.waitForTimeout(250);
@@ -392,17 +392,18 @@ try {
       await w.page.waitForTimeout(250);
       const shown = await tide(w.page), f = await facts(w.page);
       eq([shown.view, shown.note], ["daily", note], `${title}: Daily says so and draws nothing`);
-      ok(shown.net !== "\u2014" && f["QQQ agrees"] === (title.includes("one day") ? "61%" : undefined) && (title.includes("one day") || f.Percentile === "\u2014"), `${title}: the figure stands and the place in the year is a dash ${JSON.stringify(f)}`);
+      ok(shown.net !== "\u2014" && f["NDX agrees"] === (title.includes("one day") ? "61%" : undefined) && (title.includes("one day") || f.Percentile === "\u2014"), `${title}: the figure stands and the place in the year is a dash ${JSON.stringify(f)}`);
       await w.context.close();
     }
     {
       const w = await open({ ...BODY, cols: ["d", "net"], days: old.map((r) => [r[1], r[2]]), index: null, follow: { ...BODY.follow, sameSign: null } });
       await w.page.focus("#hmTideD");
       await w.page.keyboard.press("End");
-      eq([await w.page.evaluate(() => document.getElementById("hmHeroR").children.length), (await facts(w.page))["QQQ agrees"]], [2, undefined], "without the index the year is the tide alone and claims nothing about QQQ");
+      eq([await w.page.evaluate(() => document.getElementById("hmHeroR").children.length), Object.keys(await facts(w.page)).filter((k) => k.endsWith("agrees"))], [2, []], "without the index the year is the tide alone and claims nothing about one");
       await w.context.close();
     }
     for (const [title, edits, want] of [
+      ["the fund's name on the index's closes", [['shown[i].close === null ? null : says(indexName(), ', 'shown[i].close === null ? null : says("QQQ", ']], /the keyboard reads/],
       ["a column read by its place", [['iN = at("net")', "iN = 3"]], /the median|the keyboard/],
       ["a year left off an old day", [['h("time", null, dated(shown[i].d))', 'h("time", null, F.day(shown[i].d))']], /the keyboard reads/],
       ["today counted in its own year", [["TD.led.rows.filter((r) => !t.session || r.d < t.session)", "TD.led.rows"]], /the session before|percentile/],
@@ -501,4 +502,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`✓ flows-home-bento-render: ${checks} assertions: Home in the owner's placement at 1672x941, 1920x1080 and 2560x1440 within 1% of the frame, seven sizes from 320 to 1440 with every tile whole, a short phone under its pager, the headlines and the three reading tiles against their payloads, the tide's facts and its year against the ledger by keyboard and by bar, the rail, and nineteen planted wrong builds`);
+console.log(`✓ flows-home-bento-render: ${checks} assertions: Home in the owner's placement at 1672x941, 1920x1080 and 2560x1440 within 1% of the frame, seven sizes from 320 to 1440 with every tile whole, a short phone under its pager, the headlines and the three reading tiles against their payloads, the tide's facts and its year against the ledger by keyboard and by bar, the rail, and twenty-two planted wrong builds`);

@@ -16,6 +16,8 @@ export function luxHomeWorld({ off = [] } = {}) {
   const dir = nightlyEmit(), read = (k) => JSON.parse(readFileSync(path.join(dir, "-" + k + ".json"), "utf8"));
   const night = { "board?side=long": friday(read("board-long")), "board?side=short": friday(read("board-short")), "board?side=watch": friday(read("board-watch")) };
   for (const k of ["market", "pulse", "events", "scoretrack", "focus", "sector-premium", "universe"]) night[k] = friday(read(k));
+  const track = night.scoretrack, still = track.names.filter((n) => n.lastAt === track.sessions.length - 1 && n.d1 && n.d1.cross !== "flipped").sort((a, b) => Math.abs(a.last) - Math.abs(b.last)).slice(0, 3);
+  for (const n of still) { n.d1 = { ...n.d1, v: n.d1.v - n.last }; n.last = 0; }
   night.news = read("news");
   night.flowalerts = read("flowalerts");
   const macro = read("macro");
@@ -58,4 +60,7 @@ export async function openLuxHome(browser, world, { mode = null, patch = null, t
   return w;
 }
 
-export const drawn = (page) => page.waitForFunction(() => document.querySelectorAll("#hmBullB .lx-tr").length > 2 && document.querySelector("#hmEventsB .lx-tr") && document.querySelector("#hmChgB svg") && document.querySelector("#hmLeanB svg") && document.querySelector("#hmWatchB svg"), null, { timeout: 30000 });
+export const drawn = async (page) => {
+  await page.waitForFunction(() => document.querySelectorAll("#hmBullB .lx-tr").length > 2 && document.querySelector("#hmEventsB .lx-tr") && document.querySelector("#hmChgB svg") && document.querySelector("#hmLeanB svg") && document.querySelector("#hmWatchB svg"), null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector("#hmStrip .hx-m") && [...document.querySelectorAll('#hmBullB [data-k="px"]')].some((c) => !c.hasAttribute("data-old")), null, { timeout: 10000 }).catch(() => null);
+};

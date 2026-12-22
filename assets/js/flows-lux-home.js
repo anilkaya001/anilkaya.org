@@ -92,7 +92,7 @@
     if (!n) return;
     n.toggleAttribute("data-bare", !have.length);
     const nodes = have.map((p) => (typeof p === "string" ? h("span", null, p) : p)), said = nodes.map((c) => c.textContent).join(", ");
-    n.replaceChildren(...(nodes.length ? nodes.reverse() : [UI.glyph("info")]));
+    n.replaceChildren(nodes.length ? h("span", { class: "hx-w" }, ...nodes.reverse()) : UI.glyph("info"));
     n.setAttribute("aria-label", "About " + $(id + "T").textContent.trim() + (said ? ", " + said : ""));
   }
   function define(id, build) {
@@ -215,6 +215,9 @@
   }
 
   const TD = { t: null, led: null, view: null, own: false, seg: null, both: false };
+  const indexName = () => { const i = TD.led && TD.led.index, s2 = i && i.symbol; return typeof s2 === "string" && /^[A-Z][A-Z.]{0,5}$/.test(s2) ? s2 : "Index"; };
+  const level = (v) => (Math.abs(v) >= 1000 ? F.int(v) : F.px(v));
+
   function ledger() {
     const p = K.ans(K.R.days), c = list(p && p.cols), at = (k) => c.indexOf(k), iD = at("d"), iN = at("net"), iC = at("close");
     if (!p || p.status !== "ok" || iD < 0 || iN < 0) return null;
@@ -258,7 +261,7 @@
     const right = slim ? [] : [
       zero,
       { k: capDay ? "Cap-wtd " + capDay.text : "Cap-weighted", v: cap && cap.value !== null ? pct(cap.value, 1) : null, tone: cap ? toneOf(cap.value) : null, why: (cap ? K.capShown(cap) + ". " : "") + K.CAP_COPY[0] },
-      share === null ? null : { k: "QQQ agrees", v: F.pct(share, 0), why: typeof follow.said === "string" ? follow.said : "Share of sessions in which both had the same sign" },
+      share === null ? null : { k: indexName() + " agrees", v: F.pct(share, 0), why: typeof follow.said === "string" ? follow.said : "Share of sessions in which both had the same sign" },
     ];
     if (f1Host.children.length !== 2) f1Host.replaceChildren(h("span"), h("span"));
     facts(f1Host.firstChild, left);
@@ -382,8 +385,8 @@
       beam(svg, broken(pts), { tone: "white", w: 1.4, k: 0.55 });
       point(svg, e[0], e[1], { tone: "white", r: 2.2, k: 0.9 });
       const g = s("text", { class: "lx-tx-1", x: x1 + 10, y: f1(clamp(e[1] + 4, 12, cut)) }, svg);
-      s("tspan", { class: "lx-tx-3", text: String((TD.led.index && TD.led.index.label) || "QQQ").split(" ")[0] + " " }, g);
-      s("tspan", { class: "lx-tx-2", text: F.px(cs[cs.length - 1]) }, g);
+      s("tspan", { class: "lx-tx-3", text: indexName() + " " }, g);
+      s("tspan", { class: "lx-tx-2", text: level(cs[cs.length - 1]) }, g);
     }
     const rug = new Map(), rx = x1 + 10, rw = 16;
     for (const v of nets) { const y = Math.round(Y(v)); rug.set(y, (rug.get(y) || 0) + 1); }
@@ -399,7 +402,7 @@
     scrub(el, {
       n, near: nearest(xs), read: (nodes, spoken) => reading("hmHero", nodes, spoken),
       at: (i) => ({ x: xs[i], top: 2, bottom: H - 17, dots: [{ y: cy(shown[i].close), tone: "white" }],
-        nodes: [h("time", null, dated(shown[i].d)), says("net", usdS(shown[i].net), toneOf(shown[i].net)), shown[i].close === null ? null : says("QQQ", F.px(shown[i].close))].filter(Boolean) }),
+        nodes: [h("time", null, dated(shown[i].d)), says("net", usdS(shown[i].net), toneOf(shown[i].net)), shown[i].close === null ? null : says(indexName(), level(shown[i].close))].filter(Boolean) }),
     });
   }
 
@@ -448,7 +451,7 @@
     }
   }
 
-  const colsFor = (W, coarse, spec) => (coarse ? spec.touch : W >= 640 ? spec.wide : W >= 510 && spec.mid ? spec.mid : spec.fine);
+  const colsFor = (W, coarse, spec) => (coarse ? spec.touch : W >= 640 ? spec.wide : W >= 510 && spec.mid ? spec.mid : W < 420 && spec.slim ? spec.slim : spec.fine);
   const quiet = (n, r) => attr(n, "data-old", r.old ? "1" : null);
   const priced = (get, o) => { const c = cell.price(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r); }; return c; };
   const dayed = (get, o) => { const c = cell.day(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r); }; return c; };
@@ -466,6 +469,7 @@
     touch: [named({ size: 26, min: 98, fr: 1.3 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 72, w: "minmax(72px, 0.8fr)", p: 3 }), stacked, cell.score((r) => r.s, { min: 36, w: "36px" })],
   };
   const LEAD = {
+    slim: [named({ size: 18, firm: false, min: 64 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "", said: "Today's path against the previous close", min: 44, w: "minmax(44px, 1.4fr)", p: 2 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 58, w: "58px", p: 1 })],
     fine: [named({ size: 18, firm: false, min: 76 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "", said: "Today's path against the previous close", min: 56, w: "minmax(56px, 1.1fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), cell.implied(inDay, { t: "Implied day", min: 66, w: "66px", p: 2 }), monied((r) => r.net, { t: "Net prem", min: 58, w: "58px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV", min: 40, w: "40px", p: 4, by: (r) => r.iv })],
     wide: [named({ size: 20, min: 150, fr: 1.4 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 96, w: "minmax(96px, 1.2fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 88, w: "88px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV 30d", min: 48, w: "48px", p: 4, by: (r) => r.iv }), cell.text((r) => (r.rank === null ? null : F.pct(r.rank, 0)), { k: "ir", t: "IV rank", min: 46, w: "46px", p: 5, by: (r) => r.rank })],
     touch: [named({ size: 26, min: 104, fr: 1.3 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 72, w: "minmax(72px, 0.8fr)", p: 3 }), stacked, monied((r) => r.net, { t: "Net prem", min: 60, w: "60px" })],
@@ -654,7 +658,7 @@
       return (a || b || []).filter((p) => p[1] !== null);
     };
     const rows = [["SPY", "white", 0.9], ["QQQ", "ice", 0.3], ["IWM", "flat", 0]].map(([t, tone, k]) => ({ t, tone, k, p: read(t) })).filter((r) => r.p.length > 2);
-    if (!rows.length) { none(host, live || night ? "unavailable" : "unreadable", "Index volatility"); return; }
+    if (!rows.length) { none(host, !live && !night ? "unreadable" : [live, night].some((p) => p && p.status === "pending") ? "pending" : "unavailable", "Index volatility"); return; }
     const top = rows[0], iv = (top.p.find((p) => p[0] === 30) || top.p[0])[1], from = idx && idx[top.t] ? idx[top.t] : nightly && nightly[top.t], rv = from ? isNum(from.rv) ?? isNum(from.rv20) : null, rank = idx && idx[top.t] ? isNum(idx[top.t].ivRank) : null;
     define("hmVol", () => ({ title: "Volatility", lead: "Implied volatility by days to expiry for the three index funds.",
       facts: rows.map((r) => [r.t, F.pct((r.p.find((p) => p[0] === 30) || r.p[0])[1], 1) + " at 30 days"]).concat([[top.t + " rank in its year", rank === null ? null : F.pct(rank / 100, 0)], [top.t + " realised, a month", rv === null ? null : F.pct(rv, 1)]]) }));
@@ -786,11 +790,11 @@
       const first = !i || rows[i - 1].d !== r.d, row = { t: r.t, d: r.d, im: r.im, mv: isNum((hist[r.t] || {}).mv), first, near: r.d === today };
       return slim && first ? [{ band: when(r.d), t: "band:", d: r.d }, row] : [row];
     });
-    const past = cell.report((r) => ({ im: r.im, past: r.mv }), () => top, { t: "", min: 14, w: "minmax(14px, 1fr)", p: 1 }), said = cell.text((r) => "\u00b1" + F.pct(r.im, 1), { k: "v", t: slim ? "" : "Implied", said: "The move options imply either way", min: 42, w: "42px" });
+    const past = cell.report((r) => ({ im: r.im, past: r.mv }), () => top, { t: "", min: 24, w: "minmax(24px, 2fr)", p: 1 }), said = cell.text((r) => "\u00b1" + F.pct(r.im, 1), { k: "v", t: slim ? "" : "Implied", said: "The move options imply either way", min: 42, w: "42px" });
     const date = { k: "d", t: "", l: true, min: 38, w: "38px", f: (n, r) => { put(n, r.first ? when(r.d) : "\u2060"); attr(n, "data-near", r.near ? "1" : null); } };
     fill("hmEvents", { label: "Next reports with the move options imply", key: (r) => r.t + r.d, href: (r) => (r.band ? null : nameHref(r.t)), said: (r) => r.t + " reports " + F.day(r.d) + ", options imply " + F.pct(r.im, 1) + " either way" + (r.mv === null ? "" : ", past median " + F.pct(r.mv, 1)),
       fit: () => { if ((host.clientWidth < 158) !== EV.slim) requestAnimationFrame(() => reporting(EV.today)); },
-      cols: (W, coarse) => (W < 130 ? [named({ size: coarse ? 22 : 16, firm: false, min: 60 }), said] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said] : [date, coarse ? named({ size: 26, min: 108 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72, fr: 0.6 } : { mark: false, firm: false, min: 36, fr: 0.4 }), past, said]) }, held);
+      cols: (W, coarse) => (W < 130 ? [named({ mark: W >= (LONG.hmEvents || 40) + (coarse ? 84 : 78), size: coarse ? 22 : 16, firm: false, min: 36 }), said] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said] : [date, coarse ? named({ size: 26, min: 108 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72 } : { mark: false, firm: false, min: 36 }), past, said]) }, held);
     meta("hmEvents", day(ev.sessionDate));
   }
 

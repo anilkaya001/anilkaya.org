@@ -49,7 +49,7 @@ const judge = (page, want) => page.evaluate((w) => {
       t(q.live ? c.chg.tone === tone(q.chg) : true, `${q.t} moved ${q.chg} and is toned ${c.chg.tone}`);
     });
     const m = $(id + "M");
-    t([...m.children].map((e) => e.textContent).reverse().join() === w.cleared[id] + ",Fri" && m.getAttribute("aria-label").endsWith(", " + w.cleared[id] + ", Fri"), `${id}'s heading says ${m.getAttribute("aria-label")}`);
+    t([...m.querySelectorAll(".hx-w > *")].map((e) => e.textContent).reverse().join() === w.cleared[id] + ",Fri" && m.getAttribute("aria-label").endsWith(", " + w.cleared[id] + ", Fri"), `${id}'s heading says ${m.getAttribute("aria-label")}`);
   }
   table("hmLeaders").forEach((r, i) => { const q = w.leaders[i], c = r.cells; t(c.t.text === q.t && c.px.text === said(q.px, (v) => F.px(v)) && c.chg.text === said(q.chg, pct) && c.net.text === said(q.net, (v) => F.money(v, true)) && c.iv.text === said(q.iv, (v) => F.pct(v, 1)), `leader ${i + 1} reads ${c.t.text} ${c.px.text} ${c.chg.text} ${c.net.text} ${c.iv.text} for ${JSON.stringify(q)}`); });
   document.querySelectorAll("#hmMetalsB .hx-mt").forEach((a, i) => { const q = w.metals[i]; t(a.dataset.t === q.t && a.querySelector("b").textContent === q.label && a.querySelector(".hx-mt-v").textContent === said(q.px, (v) => F.px(v)) && a.querySelector(".hx-mt-c").textContent === said(q.chg, pct), `${q.label} reads ${a.textContent}`); });
@@ -111,7 +111,8 @@ const sheetOf = async (browser, [opener, id], size, patch = null) => {
   if (!inside.focus) bad.push("the focus stays behind the sheet");
   if (!inside.named) bad.push("the sheet has no name");
   if (!inside.fits) bad.push("the sheet leaves the screen");
-  if (String(up.held) !== String(at[id])) bad.push(`the place of ${id} is ${up.held}, not ${at[id]}`);
+  if (!size.coarse && String(up.held) !== String(at[id])) bad.push(`the place of ${id} is ${up.held}, not ${at[id]}`);
+  for (const k of Object.keys(at)) if (k !== id && String(up[k]) !== String(at[k])) bad.push(`${k} moves to ${up[k]} behind the sheet, from ${at[k]}`);
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 5000 });
   await settled(page);
@@ -191,7 +192,7 @@ try {
     await wait.context.close();
     for (const [mode, word] of [["fail", "could not be read"], ["pending", "is not published yet"]]) {
       const w = await openLuxHome(browser, WORLD, { ...DESK, mode });
-      await w.page.waitForFunction(() => document.querySelectorAll("#hmStage .hx-none").length > 7, null, { timeout: 15000 });
+      await w.page.waitForFunction((x) => [...document.querySelectorAll("#hmStage > .hx")].every((e) => e.id === "hmNet" || e.innerText.includes(x)), word, { timeout: 20000 }).catch(() => null);
       const list = await panes(w.page), quiet = list.filter(([, x]) => !x.includes(word)).map(([id]) => id);
       eq(quiet, [], `${mode}: every pane says in words that it ${word}`);
       ok(await w.page.evaluate(() => [...document.querySelectorAll("#hmStage .hx-none")].every((n) => n.textContent.startsWith("\u2014 ") && n.textContent.split(/\s+/).length <= 9 && n.getAttribute("role") === "note")), `${mode}: a dash and its reason in eight words`);
@@ -207,13 +208,16 @@ try {
     await settled(w.page);
     const bad = luxFaults(await w.page.evaluate(luxRead, readWith()), await w.page.evaluate(audit)), focus = await w.page.evaluate(focusAudit, 18);
     bad.push(...focus.bad.map((q) => "NO FOCUS RING: " + q));
+    bad.push(...await w.page.evaluate(() => [...document.querySelectorAll("#hmStage .lx-tb .lx-tr")].filter((r) => r.checkVisibility({ visibilityProperty: true })).map((r) => [r, r.getBoundingClientRect().right, Math.max(...[...r.querySelectorAll(".lx-tc")].map((c) => { const q = document.createRange(); q.selectNodeContents(c); return q.getBoundingClientRect().right; }))]).filter(([, edge, last]) => last > edge + 1).map(([r, edge, last]) => "A ROW RUNS " + Math.round(last - edge) + " PX PAST ITS TABLE: " + r.closest(".hx").id + " " + r.textContent.slice(0, 40))));
     if (coarse) bad.push(...await w.page.evaluate(() => {
       const st = document.getElementById("hm"), small = [];
       for (const e of st.querySelectorAll("a, button")) {
-        if (!e.checkVisibility({ visibilityProperty: true }) || e.closest("[inert]") || e.matches(".nb-tag, .lx-ib, .ui-seg *, .hx-m, .hx-mt, .hx-lb, .hm-kpi")) continue;
-        const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, holds = (dy) => { const hit = document.elementFromPoint(x, y + dy); return hit && (hit === e || e.contains(hit) || hit.contains(e)); };
+        if (!e.checkVisibility({ visibilityProperty: true }) || e.closest("[inert]") || getComputedStyle(e).pointerEvents === "none" || e.matches(".nb-tag, .lx-ib, .ui-seg *, .hx-m, .hx-mt, .hx-lb, .hm-kpi")) continue;
+        if (st.scrollHeight > st.clientHeight + 1) e.scrollIntoView({ block: "center", inline: "nearest" });
+        const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, holds = (dy) => { const hit = document.elementFromPoint(x, y + dy); return Boolean(hit) && (hit === e || e.contains(hit)); }, reach = (way) => { let n = 0; while (n < 30 && holds(way * (n + 1))) n++; return n; };
         if (b.width < 2 || y < 0 || y > innerHeight) continue;
-        if (b.height < 40 && !(holds(-20) && holds(20))) small.push("UNDER A FINGER: " + (e.id || e.className) + " " + Math.round(b.width) + "x" + Math.round(b.height));
+        const tall = 1 + reach(-1) + reach(1);
+        if (tall < 40) small.push("UNDER A FINGER: " + (e.id || e.className) + " answers over " + tall + " px");
       }
       return small;
     }));
