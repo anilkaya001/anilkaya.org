@@ -413,6 +413,10 @@ function mended(press) {
   const maths = whole("maths.json"), lines = maths.split("\n"), k = lines.findIndex((row) => row.startsWith('"i:')) + 2, without = (...gone) => lines.filter((_, i) => !gone.includes(i)).join("\n");
   tear("maths.json", [without(k), without(k, k + 1), without(k + 1)]);
   if (press.writeMaths(press.loadMaths(path.join(at, "maths.json"))) !== maths) wrong.push("a torn maths.json does not hold the formulas of both sides");
+  const letter = lines.find((row) => row.startsWith('"mN-') && lines.filter((other) => other.includes(`#${row.split('"')[1]}\\"`)).length === 1).split('"')[1], poor = press.readMaths(lines.filter((row) => !row.startsWith(`"${letter}":`)).join("\n").replace(/,\n\}/, "\n}"));
+  const full = press.readMaths(maths), gone = Object.keys(full.formulas).filter((key) => !Object.hasOwn(poor.formulas, key));
+  if (poor.lost !== 1 || gone.length !== 1 || !full.formulas[gone[0]].svg.includes(`#${letter}"`)) wrong.push(`a formula whose letter ${letter} a merge took is still held as drawn`);
+  if (full.lost) wrong.push("a whole maths.json has lost letters");
   const proof = whole("proof.json"), now = /"madeup-mean-code":\{"h":"(\w+)"/.exec(proof)[1], other = (h) => proof.replace(now, h);
   for (const sides of [[proof, other("0".repeat(20)), other("1".repeat(20))], [other("1".repeat(20)), other("0".repeat(20)), proof]]) {
     tear("proof.json", sides);
@@ -480,6 +484,7 @@ const PLANTED = [
   ["a crossed frame passes", "maths-file.mjs", [["if (open.pop() !== m[2]) return false;", "open.pop();"]], crossed],
   ["an older file stays crossed", "maths-file.mjs", [['if (!nested(f.svg)) f.svg =', "if (false) f.svg ="]], crossed],
   ["a torn proof takes the last side", "prove.mjs", [["if (own) proof.stages[stage.id] = own;", ""]], mended],
+  ["a formula that lost a letter in a merge stays", "maths-file.mjs", [["for (const key of lost) delete maths.formulas[key];", ""]], mended],
   ["a torn maths.json keeps its outlines alone", "maths-file.mjs", [['formulas: Object.fromEntries(rows.filter(([, value]) => typeof value === "object"))', "formulas: {}"]], mended],
   ["any title will do", "refs.mjs", [['else if (same === "other") wrong.push(', 'else if (same === "never") wrong.push(']], looked],
   ["any year will do", "refs.mjs", [["Math.abs(year - ref.year) > 1 ? wrong : note", "false ? wrong : note"]], looked],

@@ -35,12 +35,12 @@ function rowsOf({ maths, stages, refs: all }, i) {
     else if (node.t === "box") { rows.push(words(node.title)); blocks(node.body); }
   } };
   blocks(stage.body); blocks(stage.note); blocks(stage.prompt);
-  return { rows: rows.map(tight).filter(Boolean), choices: ["quiz", "multi"].includes(stage.type) ? stage.choices.map((c) => tight(words(c.c))) : [] };
+  return { rows: rows.flatMap((row) => tight(row).split("___")).filter(Boolean), choices: ["quiz", "multi"].includes(stage.type) ? stage.choices.map((c) => tight(words(c.c))) : [] };
 }
 
 const browser = await launch();
 function stillPython() { window.loadPyodide = () => new Promise(() => {}); }
-async function open(world, i, { width = 1440, height = 900, touch = false, bend = null } = {}) {
+async function open(world, i, { width = 1440, height = 900, touch = false, bend = null, script = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1, reducedMotion: "reduce" });
   await context.addInitScript(stillPython);
   const page = await context.newPage(), errors = [];
@@ -52,7 +52,7 @@ async function open(world, i, { width = 1440, height = 900, touch = false, bend 
     const file = decodeURIComponent(url.pathname).replace(/^\//, "").replace(/\/$/, "/index.html"), type = TYPES[path.extname(file)] || "application/octet-stream";
     if (files.has(file)) return route.fulfill({ status: 200, contentType: type, body: world.files.includes(file) && bend ? bend(files.get(file)) : files.get(file) });
     if (!existsSync(path.join(ROOT, file))) return route.fulfill({ status: 404, contentType: "text/plain", body: "none" });
-    return route.fulfill({ status: 200, contentType: type, body: readFileSync(path.join(ROOT, file)) });
+    return route.fulfill({ status: 200, contentType: type, body: script && file === "assets/js/lab-course.js" ? script(readFileSync(path.join(ROOT, file), "utf8")) : readFileSync(path.join(ROOT, file)) });
   });
   await page.goto(`${HOST}/lab/course.html?m=${world.id}#s${i}`, { waitUntil: "load" });
   await page.waitForFunction((want) => document.querySelector("#cPos")?.textContent.trim() === want && document.querySelector(".stage__h2"), `${i + 1} / ${world.stages.length}`);
@@ -154,9 +154,10 @@ const PLANTED = [
   ["a formula in a colour of its own", (text) => once(text, /<svg viewBox/g, '<svg style=\\"fill:#8fd3ff\\" viewBox'), /a colour of its own/],
   ["an arrow whose frame is crossed", (text) => once(text, /<\/svg><\/g>/g, "</g></svg>"), /is drawn with \d+ letters of/, MADEUP],
   ["a display four times as wide as its letters", (text) => once(text, /--w:([\d.]+)em/g, (all, w) => `--w:${Number(w) * 4}em`), /does not fit|times the x/],
+  ["a fold that opens without a look at its formulas", (text) => text, /does not fit: scaled to 1,/, MADEUP, (text) => once(text, /\n *stageEl\.addEventListener\("toggle", fitMaths, true\);/, "")],
 ];
-for (const [what, bend, says, world = EXEMPLAR] of PLANTED) {
-  const wrong = await lesson(world, world === EXEMPLAR ? 0 : 5, { ...SIZES[1], bend });
+for (const [what, bend, says, world = EXEMPLAR, script] of PLANTED) {
+  const wrong = await lesson(world, world === EXEMPLAR ? 0 : 5, { ...SIZES[1], bend, script });
   ok(wrong.some((row) => says.test(row)), `the planted build "${what}" passes: ${wrong.slice(0, 3).join(" / ") || "nothing said"}`);
 }
 await browser.close();

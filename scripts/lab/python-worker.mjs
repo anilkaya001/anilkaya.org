@@ -19,6 +19,17 @@ import matplotlib as _m
 import scipy.stats, scipy.optimize, scipy.linalg, statsmodels.api, statsmodels.formula.api, statsmodels.tsa.api
 _m.rcParams["svg.hashsalt"] = "lab"
 _rc = {k: v for k, v in _m.rcParams.items() if k != "backend"}
+_slips, _page_vector = [], _vector
+def _vector(f, W, warm):
+    try:
+        return _page_vector(f, W, warm)
+    except Exception as e:
+        _slips.append(type(e).__name__ + ": " + str(e).strip().split("\\n")[0])
+        raise
+def _slip():
+    said = "; ".join(dict.fromkeys(_slips))
+    _slips.clear()
+    return said
 def _fresh():
     plt.close("all")
     with _w.catch_warnings():
@@ -56,9 +67,9 @@ parentPort.on("message", async (job) => {
     catch (error) { return done({ ok: false, ms: performance.now() - from, error: String(error?.message || error), figs: [] }); }
     finally { hush(); }
     const ms = performance.now() - from;
-    let figs = [], answer;
-    if (job.draw) { const got = await py.runPythonAsync("_grab_figs()"); figs = got.toJs(); got.destroy(); }
+    let figs = [], slip = "", answer;
+    if (job.draw) { const got = await py.runPythonAsync("_grab_figs()"); figs = got.toJs(); got.destroy(); slip = py.runPython("_slip()"); }
     if (job.ask) { const value = space.get(job.ask); answer = value?.toJs ? value.toJs() : value; answer = answer === undefined ? undefined : Number(answer); }
-    return done({ ok: true, ms, figs, answer });
+    return done({ ok: true, ms, figs, slip, answer });
   } catch (error) { return done({ ok: false, ms: 0, error: String(error?.message || error), figs: [] }); }
 });
