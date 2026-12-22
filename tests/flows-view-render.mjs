@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { ROOT, NAME, OTHER, DAYS, GONE, LIVE, SESSION, SPOT, WALLS, card, quotes, quoteRows, strips, truth, worth, crossed, payOf, world, settled, after, state, thin, thinLaw, HEAVY } from "./lib/view-world.mjs";
-import { texts, numbers, picture, clear, fits, drag, sentence, px, odds, bounded, money, MINUS, DASH } from "./lib/view-checks.mjs";
+import { texts, numbers, picture, edges, clear, fits, drag, sentence, px, odds, bounded, money, MINUS, DASH } from "./lib/view-checks.mjs";
 import { VIEW, presetView, viewCdf, ratioAt, pricesOf } from "../shared/flows-quant-view.js";
 import { focusAudit } from "./lib/design2-audit.mjs";
 
@@ -161,7 +161,7 @@ if (runs("open")) {
     ["the fit is worked at the dearer price and not at the quotes printed", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, fit: d.usedFit }; };"), site],
     ["a fit over the ideal's is printed as 100%", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, fit: Math.min(1, d.fit) }; };"), site],
     ["the growth of a larger stake stands beside the capped one", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, growth: d.full.growth }; };"), mine("lower")],
-    ["lights past an edge are not counted where the options' curve is in the way", swap(STAGE, [["[over(yours), both, both - 14].map((y) => ({ y }))", "[over(yours)].map((y) => ({ y }))"]]), judge("higher", "mine")],
+    ["lights past an edge are not counted where the options' curve is in the way", swap(STAGE, [["[over(yours), ...[0, 14, 28, 42, 56].map((d) => both - d)].map((y) => ({ y }))", "[over(yours)].map((y) => ({ y }))"]]), judge("higher", "mine")],
     ["a runner-up names another strike", swap(CARD, [["F.strike(l.K) + (alike(i + 1) ? \"\" : side)", "F.strike(l.K + (i ? 5 : 0)) + (alike(i + 1) ? \"\" : side)"]]), site],
     ["a runner-up calls its puts calls", swap(CARD, [["(l.type === \"C\" ? \" call\" : \" put\") + (alike(i - 1)", "\" call\" + (alike(i - 1)"]]), judge("lower", "mine")],
     ["the runners-up stand in the order of another price", leaf("out.read = (...b) => { const r = s.read(...b); return { ...r, others: r.others.slice().reverse() }; };"), site],
@@ -595,7 +595,8 @@ if (runs("fit")) {
     clean(await oneRow(m.page), `PHONE ${w}x${h}: the name, its price with a live time and the info stand in one row`);
     clean(await longest(m.page), `PHONE ${w}x${h}: the longest runner-up is read whole`);
     clean(await lean(w, h, { touch: true, dpr: 2 }), `PHONE ${w}x${h}: a name with few quoted strikes stands as whole, its longer legend in one piece`);
-    for (const id of ["quiet", "wild", "lower"]) { await press(m.page, id); clean([...await longest(m.page), ...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await clear(m.page, `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
+    clean(await edges(m.page, t, `${w}x${h}`), `PHONE ${w}x${h}: the outcomes past each edge are counted there`);
+    for (const id of ["quiet", "wild", "lower"]) { await press(m.page, id); clean([...await longest(m.page), ...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await clear(m.page, `${w}x${h} ${id}`), ...await edges(m.page, truth(DAYS.month, id), `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
     await press(m.page, "market");
     eq((await texts(m.page)).guide, ["Drag the curve to move it.", "Drag an end to widen or lean it.", "Pinch to widen both ends."], `PHONE ${w}x${h}: the guide names what a thumb can do, not a wheel`);
     await m.ctx.close();
@@ -670,6 +671,7 @@ if (runs("fit")) {
     ["the stake takes the table's room", swap(CSS, [["height: clamp(120px, 14vh, 216px);", "height: 380px;"]]), async (m) => { await press(m.page, "quiet"); return [...await fits(m.page, "plant"), ...await beside(m.page)]; }],
     ["the best of a narrow structure is not named", swap(STAGE, [[".concat([{ x: b + 9, y: y + 4, anchor: \"start\" }, { x: a - 9, y: y + 4, anchor: \"end\" }])", ""]]), async (m) => { await press(m.page, "quiet"); return numbers(m.page, truth(DAYS.month, "quiet"), "mine"); }, { api: { lk: () => strips() } }],
     ["the card is cut at 1024 by 768", swap(CSS, [[".vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }", ".vw-stake { flex: none; display: flex; flex-direction: column; min-height: 420px; }"]]), stand({}, "quiet"), small],
+    ["a grip's price on a phone hides the count at its edge", swap(STAGE, [["[over(yours), ...[0, 14, 28, 42, 56].map((d) => both - d)].map((y) => ({ y }))", "[over(yours)].map((y) => ({ y }))"]]), async (m) => { const out = await edges(m.page, truth(DAYS.month), "plant"); for (const id of ["quiet", "wild", "lower"]) { await press(m.page, id); out.push(...await edges(m.page, truth(DAYS.month, id), id)); } return out; }, phone],
     ["a long runner-up is cut on a phone", swap(CSS, [[".vw-other small { display: block; color", ".vw-other small { display: block; overflow: hidden; white-space: nowrap; color"], [".vw-other b { display: block; color", ".vw-other b { display: block; overflow: hidden; white-space: nowrap; color"]]), (m) => longest(m.page), { ...phone, width: 360, height: 640 }],
     ["the way to copy the link falls to a second row on the smallest phone", swap(CSS, [["  .vw #vwShare { display: none; }\n", ""]]), (m) => oneRow(m.page), { ...phone, width: 320, height: 568 }],
     ["a phone is told to scroll", swap(VIEWJS, [["matchMedia(\"(pointer: coarse)\").matches ? \"Pinch to widen both ends.\" : \"Scroll or pinch to widen both ends.\"", "\"Scroll or pinch to widen both ends.\""]]), async (m) => { await press(m.page, "market"); return (await texts(m.page)).guide.filter((x) => /scroll/i.test(x)); }, phone],
