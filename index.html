@@ -7,12 +7,23 @@
   <title>Anıl Kaya | Econometrics Lab &amp; Interactive Courses</title>
   <meta name="description" content="Anıl Kaya's Econometrics Lab offers free, interactive courses in OLS, IV/2SLS, DiD, VAR, panel data, logit/probit and GMM with browser-based Python.">
   <meta name="author" content="Anıl Kaya">
-  <meta name="theme-color" content="#0a0a08">
-  <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://anilkaya.org/">
 
+  <meta name="theme-color" content="#07080b">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
   <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=428" as="font" type="font/woff2" crossorigin>
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <link rel="expect" href="#main" blocking="render">
+  <link rel="stylesheet" href="/assets/css/site.css?v=547">
+  <link rel="stylesheet" href="/assets/css/site-home.css?v=547">
+  <script src="/assets/js/site.js?v=547" defer></script>
+  <script src="/assets/js/site-field.js?v=547" defer></script>
+  <script src="/assets/js/market-clock.js?v=547" defer></script>
+  <script src="/assets/js/market-ticker.js?v=547" defer></script>
+  <script src="/assets/js/site-home.js?v=547" defer></script>
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="Anıl Kaya | Econometrics Lab &amp; Interactive Courses">
@@ -27,16 +38,6 @@
   <meta name="twitter:description" content="Econometrics and interactive courses with real Python models running in your browser.">
   <meta name="twitter:image" content="https://anilkaya.org/assets/img/og.png">
 
-  <link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=428" as="font" type="font/woff2" crossorigin>
-
-  <link rel="stylesheet" href="/assets/css/base.css?v=550">
-  <link rel="stylesheet" href="/assets/css/home.css?v=550">
-  <link rel="stylesheet" href="/assets/css/ground.css?v=550">
-
-  <script src="/assets/js/particles.js?v=550" defer></script>
-  <script src="/assets/js/nav.js?v=550" defer></script>
-  <script src="/assets/js/market-clock.js?v=550" defer></script>
-  <script src="/assets/js/market-ticker.js?v=550" defer></script>
 
   <script type="application/ld+json">
   {
@@ -75,68 +76,87 @@
   }
   </script>
 </head>
-
 <body class="home">
-  <canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="/assets/js/flows-glass.js?v=550"></canvas>
-  <canvas id="field" class="field" aria-hidden="true"></canvas>
-  <div class="grain" aria-hidden="true"></div>
-
+  <a class="skip" href="#main">Skip to the content</a>
   <header class="topbar">
-    <a class="topbar__brand" href="/" aria-label="Home">&#949;</a>
+    <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
     <nav class="pill" aria-label="Primary">
-      <a href="/" class="is-active" aria-current="page">Home</a>
-      <a href="/articles/">Articles</a>
-      <a href="/lab/"><span class="lab-full">Econometrics&nbsp;Lab</span><span class="lab-short">Lab</span></a>
+      <a href="/" class="is-active" aria-current="page">Home<i class="pill__here" aria-hidden="true"></i></a>
+      <a href="/lab/">Lab</a>
       <a href="/flows/">Flows</a>
+      <a href="/articles/">Articles</a>
     </nav>
-    <a class="topbar__social social-btn" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#c9c6ac"/><stop offset=".55" stop-color="#da9100"/><stop offset="1" stop-color="#af983f"/>
-        </linearGradient></defs>
-        <path fill="url(#lkg)" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/>
-      </svg>
-    </a>
+    <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
   </header>
-
-  <main class="hero">
-    <h1 class="hero__title">In Econometrics<br>We Trust</h1>
-    <p class="hero__lede">Interactive courses in OLS, IV/2SLS, difference-in-differences,
-      time series, panel data, binary outcomes, and GMM — with real Python models running in your browser.</p>
-    <a class="btn btn--gold hero__cta" href="/lab/">Enter the Econometrics Lab&nbsp;→</a>
-    <p class="hero__hint" aria-hidden="true">Hold anywhere to collapse the field</p>
-  </main>
-
-  <section class="market-board" id="marketBoard" aria-label="Live countdown to major stock-market opens, shown in İstanbul time">
-    <div class="market-board__label" aria-hidden="true"><span>Market opens</span><span>İstanbul time</span></div>
-  </section>
-
-  <footer class="home-foot">
-    <span class="home-foot__byline">Anıl Kaya · <a href="/articles/">Articles</a> · <a href="/lab/">Econometrics Lab</a></span>
-    <details class="disclaimer" id="marketDisclaimer">
-      <summary class="disclaimer__summary">Data disclaimer</summary>
-      <div class="disclaimer__body">
-        <h2 class="disclaimer__title">Market data disclaimer</h2>
-        <p>The market figures and session times shown on this page are provided for general
-          information and educational purposes only. They are obtained from third-party sources,
-          are <strong>not real time</strong>, and may be delayed, interrupted, incomplete, or
-          inaccurate.</p>
-        <p>Nothing on this page is investment, financial, legal, or tax advice, nor an offer,
-          solicitation, or recommendation to buy or sell any security or other instrument. No
-          warranty of any kind, express or implied, is given as to the accuracy, completeness,
-          timeliness, or fitness for any purpose of this data.</p>
-        <p>Opening and closing times are the scheduled regular sessions and are shown for
-          reference only: they exclude public holidays, intraday breaks, auctions, and ad-hoc
-          changes, so a market shown as open may not be trading.</p>
-        <p>To the fullest extent permitted by law, Anıl Kaya and anilkaya.org accept no liability
-          for any loss or damage, direct or indirect, arising from use of, or reliance on, this
-          data. Verify every figure with the relevant exchange or your broker before acting on
-          it. Index names and marks are the property of their respective owners.</p>
+  <main id="main" tabindex="-1">
+    <section class="you" id="you" aria-labelledby="youTitle">
+      <div class="you__pin">
+        <canvas id="field" class="you__field" aria-hidden="true"></canvas>
+        <div class="hero">
+          <h1 class="hero__title" id="youTitle"><span data-cap="0.42">In Econometrics</span><br><span data-cap="0.42">We Trust</span></h1>
+          <p class="hero__lede" data-cap="0.24">Free courses with real Python in your browser, and a terminal for options.</p>
+          <p class="btns hero__act" data-cap="0.3"><button type="button" class="btn btn--big" id="playSite" data-play="site">Play the site</button> <a class="btn btn--quiet" href="/lab/">Open the Lab</a></p>
+        </div>
+        <div class="truth" id="truth" data-mode="free" data-cap="0.22" hidden>
+          <p class="truth__who">You are one of <span id="truthN">1,401</span>, with the weight of <span id="truthW">140</span>.</p>
+          <p class="truth__free">You move the slope from <b id="truthFrom">0.418</b> to <b id="truthTo">0.463</b>.</p>
+          <p class="truth__held">All of them on the plane: R&sup2; <b id="truthR">1.000</b>.</p>
+          <p class="truth__hint">Press and hold: they all fall on the plane.</p>
+        </div>
+        <p class="you__me" id="youMe" aria-hidden="true">You</p>
+        <div class="you__grip" id="youGrip" role="slider" tabindex="0" aria-label="Your observation" aria-valuemin="-1.95" aria-valuemax="1.95" aria-valuenow="1.12"></div>
       </div>
-    </details>
+      <section class="day" id="marketBoard" aria-label="Eight stock markets across one day, in İstanbul time">
+        <div class="day__top">
+          <p class="day__say"><b id="daySaid"></b> <span id="dayThen"></span></p>
+          <p class="day__zone">İstanbul time</p>
+          <details class="disclaimer" id="marketDisclaimer">
+            <summary class="disclaimer__summary">Data disclaimer</summary>
+            <div class="disclaimer__body">
+              <h2 class="disclaimer__title">Market data disclaimer</h2>
+              <p>The market figures and session times shown on this page are provided for general information and educational purposes only. They are obtained from third-party sources, are <strong>not real time</strong>, and may be delayed, interrupted, incomplete, or inaccurate.</p>
+              <p>Nothing on this page is investment, financial, legal, or tax advice, nor an offer, solicitation, or recommendation to buy or sell any security or other instrument. No warranty of any kind, express or implied, is given as to the accuracy, completeness, timeliness, or fitness for any purpose of this data.</p>
+              <p>Opening and closing times are the scheduled regular sessions and are shown for reference only: they exclude public holidays, intraday breaks, auctions, and ad-hoc changes, so a market shown as open may not be trading.</p>
+              <p>To the fullest extent permitted by law, Anıl Kaya and anilkaya.org accept no liability for any loss or damage, direct or indirect, arising from use of, or reliance on, this data. Verify every figure with the relevant exchange or your broker before acting on it. Index names and marks are the property of their respective owners.</p>
+            </div>
+          </details>
+        </div>
+        <div class="day__line" id="dayLine" aria-hidden="true"><span class="day__at" id="dayClock"></span></div>
+        <div class="day__marks" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+        <ol class="day__rows" id="dayRows"></ol>
+        <div class="day__foot" id="marketTicker"></div>
+      </section>
+    </section>
+    <section class="room room--lab" id="roomLab" aria-labelledby="roomLabT">
+      <div class="room__say">
+        <h2 class="room__t" id="roomLabT">The Lab</h2>
+        <p class="room__p">Courses with real Python, in your browser. Each skill you learn lights a star.</p>
+        <p class="btns"><a class="btn" id="roomLabPlay" href="/lab/instrumental-variables-2sls/#play" data-play="iv2sls">Instrumental variables</a> <a class="btn btn--quiet" href="/lab/">Open the Lab</a></p>
+        <p class="room__note" id="roomSkyNote"></p>
+      </div>
+      <div class="room__see room__sky" id="roomSky" aria-hidden="true"></div>
+    </section>
+    <section class="room room--flows" id="roomFlows" aria-labelledby="roomFlowsT">
+      <div class="room__say">
+        <h2 class="room__t" id="roomFlowsT">Flows</h2>
+        <p class="room__p">A terminal for the options market, by invitation.</p>
+        <p class="btns"><button type="button" class="btn" data-play="site" data-at="prices">The chance of a fall</button> <a class="btn btn--quiet" href="/flows/">Enter Flows</a></p>
+        <p class="room__note">Drawn from a formula, not market data.</p>
+      </div>
+      <div class="room__see room__surface"><canvas class="fx-door" id="roomSurface" aria-hidden="true" data-vol="0.24" data-rho="-0.55" data-day="45" data-move="0.07"></canvas></div>
+    </section>
+    <section class="room room--read" id="roomRead" aria-labelledby="roomReadT">
+      <div class="room__say">
+        <h2 class="room__t" id="roomReadT">Articles</h2>
+        <p class="room__p">Nothing is published yet. Until then, one idea a day.</p>
+        <p class="btns"><a class="btn" id="roomPlay" href="/lab/ordinary-least-squares/#play" data-play="ols">Least squares</a> <a class="btn btn--quiet" href="/articles/">Open Articles</a></p>
+      </div>
+      <div class="room__see room__idea" aria-hidden="true"><div id="roomIdea"></div></div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <p>&copy; Anıl Kaya</p>
+    <p>In Econometrics We Trust</p>
   </footer>
-
-  <div class="market-ticker" id="marketTicker" hidden role="region" aria-label="World index prices, each with its change from the previous close and its own quote time, indicative only"></div>
-  <script src="/assets/js/flows-glass.js?v=550" defer></script>
 </body>
 </html>

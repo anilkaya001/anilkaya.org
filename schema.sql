@@ -458,14 +458,6 @@ CREATE TABLE IF NOT EXISTS member_export (
 );
 CREATE INDEX IF NOT EXISTS member_export_by_member ON member_export (member_id, at_ms);
 CREATE INDEX IF NOT EXISTS member_export_by_at ON member_export (at_ms);
-CREATE TABLE IF NOT EXISTS member_books (
-  member_id TEXT PRIMARY KEY NOT NULL CHECK (length(member_id) BETWEEN 3 AND 32 AND member_id NOT GLOB '*[^a-z0-9_.-]*'),
-  kid INTEGER NOT NULL CHECK (typeof(kid) = 'integer' AND kid BETWEEN 0 AND 4294967295),
-  iv TEXT NOT NULL CHECK (typeof(iv) = 'text' AND length(iv) = 16 AND iv NOT GLOB '*[^A-Za-z0-9_-]*'),
-  ct TEXT NOT NULL CHECK (typeof(ct) = 'text' AND length(ct) = 65536 AND ct NOT GLOB '*[^A-Za-z0-9_-]*'),
-  ver INTEGER NOT NULL CHECK (typeof(ver) = 'integer' AND ver >= 1),
-  updated_ms INTEGER NOT NULL
-);
 CREATE TABLE IF NOT EXISTS ff_wire (
   id TEXT PRIMARY KEY NOT NULL,
   layer TEXT NOT NULL CHECK (layer IN ('house', 'member')),
