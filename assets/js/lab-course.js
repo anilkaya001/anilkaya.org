@@ -209,7 +209,7 @@
       '<header class="course-head">' +
         '<div class="course-head__line">' +
           "<h1>" + esc(topic.title) + "</h1>" +
-          (TOUCH[topic.id] ? '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play="' + esc(topic.id) + '"><span>Play<i> the idea</i></span></button>' : "") +
+          (TOUCH[topic.id] || (window.Light && window.Light.ideas || []).some((idea) => idea.id === topic.id) ? '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play="' + esc(topic.id) + '"><span>Play<i> the idea</i></span></button>' : "") +
           '<span class="course-head__side"><span class="gamify" data-gamify></span>' +
           '<button class="course-list" id="cList" type="button" aria-haspopup="dialog"><span class="course-list__mod" id="cMod"></span><span class="course-list__n" id="cPctL"></span>All lessons</button></span>' +
         "</div>" +
