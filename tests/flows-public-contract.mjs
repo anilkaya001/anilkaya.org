@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import * as PAGES from "../shared/flows-pages.js";
 import { FLOWS_NAV } from "../shared/flows-pages.js";
 import { workerSource } from "./lib/source-scan.mjs";
+import { ALONE, ON } from "./lib/alone-pages.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -93,31 +94,34 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
 }
 
 {
-  const html = await (await call("/flows/about/", {}, { FLOWS_DESIGN: "2", FLOWS_POSITIONING: "on", FLOWS_FALL: "on", FLOWS_SCREEN: "on" })).text();
+  const html = await (await call("/flows/about/", {}, { FLOWS_DESIGN: "2", ...ON, FLOWS_POSITIONING: "on", FLOWS_FALL: "on" })).text();
   for (const env of [{}, { FLOWS_POSITIONING: "owner" }, { FLOWS_POSITIONING: "off" }, { FLOWS_POSITIONING: "yes" }]) {
-    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_DESIGN: "2", FLOWS_FALL: "on", FLOWS_SCREEN: "on" })).text();
+    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_DESIGN: "2", ...ON, FLOWS_FALL: "on" })).text();
     ok(!shut.includes("Positioning</strong>"), "the about page does not describe Positioning while the page is not open to members (" + JSON.stringify(env) + ")");
     eq(html.replace(/\n      <li><strong>Positioning<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference the switch makes");
   }
   for (const env of [{}, { FLOWS_FALL: "owner" }, { FLOWS_FALL: "off" }, { FLOWS_FALL: "yes" }]) {
-    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_DESIGN: "2", FLOWS_POSITIONING: "on", FLOWS_SCREEN: "on" })).text();
+    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_DESIGN: "2", ...ON, FLOWS_POSITIONING: "on" })).text();
     ok(!shut.includes("Waterfall</strong>"), "the about page does not describe the Waterfall while the page is not open to members (" + JSON.stringify(env) + ")");
     eq(html.replace(/\n      <li><strong>Waterfall<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference the waterfall switch makes");
   }
-  for (const env of [{ FLOWS_DESIGN: "2" }, { FLOWS_DESIGN: "2", FLOWS_SCREEN: "owner" }, { FLOWS_DESIGN: "2", FLOWS_SCREEN: "off" }, { FLOWS_DESIGN: "2", FLOWS_SCREEN: "yes" }]) {
-    const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_POSITIONING: "on", FLOWS_FALL: "on" })).text();
-    ok(!shut.includes("Screener</strong>"), "the about page does not describe the Screener while the page is not open to members (" + JSON.stringify(env) + ")");
-    eq(html.replace(/\n      <li><strong>Screener<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference the Screener's switch makes");
-  }
-  for (const FLOWS_DESIGN of ["1", "owner"]) {
-    const old = await (await call("/flows/about/", {}, { FLOWS_DESIGN, FLOWS_POSITIONING: "on", FLOWS_FALL: "on", FLOWS_SCREEN: "on" })).text();
-    ok(!old.includes("Screener</strong>"), "nor while the design it is drawn in is not every reader's (FLOWS_DESIGN " + FLOWS_DESIGN + ")");
+  for (const p of ALONE) {
+    const line = new RegExp(`\\n      <li><strong>${p.name}</strong>.*?</li>`);
+    for (const word of [undefined, "owner", "off", "yes"]) {
+      const env = { FLOWS_DESIGN: "2", ...ON, FLOWS_POSITIONING: "on", FLOWS_FALL: "on", [p.gate]: word }, shut = await (await call("/flows/about/", {}, env)).text();
+      ok(!shut.includes(`${p.name}</strong>`), `the about page does not describe ${p.name} while the page is not open to members (${word})`);
+      eq(html.replace(line, ""), shut, "and that line is the only difference its switch makes");
+    }
+    for (const FLOWS_DESIGN of ["1", "owner"]) {
+      const old = await (await call("/flows/about/", {}, { FLOWS_DESIGN, ...ON, FLOWS_POSITIONING: "on", FLOWS_FALL: "on" })).text();
+      ok(!old.includes(`${p.name}</strong>`), `nor while the design it is drawn in is not every reader's (FLOWS_DESIGN ${FLOWS_DESIGN})`);
+    }
   }
   const NEEDLE = {
     overview: "<strong>Home</strong>", watch: "(the Watchlist)", long: "<strong>Boards</strong>", short: "<strong>Boards</strong>",
-    market: "<strong>Market</strong>", moves: "<strong>Moves</strong>", field: "<strong>Field</strong>", rotation: "<strong>Rotation</strong>", flowlab: "<strong>Flow Lab</strong>", ledger: "<strong>Ledger</strong>", macro: "<strong>Macro</strong>", events: "<strong>Events</strong>",
+    market: "<strong>Market</strong>", moves: "<strong>Moves</strong>", rotation: "<strong>Rotation</strong>", flowlab: "<strong>Flow Lab</strong>", ledger: "<strong>Ledger</strong>", macro: "<strong>Macro</strong>", events: "<strong>Events</strong>",
     political: "<strong>Political</strong>", strategy: "<strong>Strategy</strong>", desk: "<strong>Premium desk</strong>",
-    positioning: "<strong>Positioning</strong>", waterfall: "<strong>Waterfall</strong>", screen: "<strong>Screener</strong>",
+    positioning: "<strong>Positioning</strong>", waterfall: "<strong>Waterfall</strong>", ...Object.fromEntries(ALONE.map((p) => [p.key, `<strong>${p.name}</strong>`])),
   };
   const members = FLOWS_NAV.filter((g) => !g.only).flatMap((g) => g.items.map((i) => i.key)).sort();
   eq(Object.keys(NEEDLE).sort().join(","), members.join(","), "the about page's table names every page the members' sidebar links, so a new page cannot ship unlisted");

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { freshHeaders } from "../../shared/flows-freshness.js";
 import { nightlyEmit } from "./nightly-emit.mjs";
 import { NOW, answersFrom } from "./page-answers.mjs";
+import { ALONE } from "./alone-pages.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
@@ -18,16 +19,15 @@ export const SPECS = [
   { id: "long", fn: "sidePage", args: { side: "long" }, url: "/flows/long/" },
   { id: "short", fn: "sidePage", args: { side: "short" }, url: "/flows/short/" },
   { id: "watch", fn: "watchPage", url: "/flows/watch/" },
-  { id: "market", fn: "marketPage", args: { voldesk: true }, url: "/flows/market/" },
+  { id: "market", fn: "marketPage", args: { voldesk: true, field: true }, url: "/flows/market/" },
   { id: "network", fn: "networkPage", url: "/flows/network/" },
   { id: "now", fn: "nowPage", url: "/flows/now/" },
 
   { id: "unusual", fn: "unusualPage", url: "/flows/unusual/" },
   { id: "events", fn: "eventsPage", url: "/flows/events/" },
   { id: "moves", fn: "movesPage", url: "/flows/moves/" },
-  { id: "field", fn: "fieldPage", url: "/flows/field/" },
   { id: "rotation", fn: "rotationPage", url: "/flows/rotation/" },
-  { id: "screen", fn: "screenPage", url: "/flows/screen/" },
+  ...ALONE.map((p) => ({ id: p.key, fn: p.page, url: p.path })),
   { id: "waterfall", fn: "waterfallPage", url: "/flows/waterfall/" },
   { id: "atlas", fn: "atlasPage", url: "/flows/atlas/" },
   { id: "political", fn: "politicalPage", url: "/flows/political/" },

@@ -12,8 +12,8 @@
     "risk.undefined": "A short option's loss is not capped, so grade stops at 2.",
     "edge.none": "No edge can be computed without a real-world figure.",
     "edge.small": "The real-world expected value is under twice the cost of trading.",
-    "edge.sign-flips": "The edge changes sign between the real-world laws tried.",
-    "model.none": "This name's card publishes no real-world law.",
+    "edge.sign-flips": "The edge changes sign between the models tried.",
+    "model.none": "This name's card carries no model of its moves.",
     "card.stale": "The card is older than the session it describes, which caps the grade.",
     "liq.not-tight": "The spread is over 5% of the mid or open interest is under 500.",
     "liq.slippage": "Crossing the spread costs over a fifth of the debit or maximum profit.",
@@ -93,7 +93,8 @@
   };
   const BASES = ["mid", "fill", "natural"];
 
-  const symOf = (l) => (l.type === "S" ? st.t : st.t + l.expiry.slice(2).replace(/-/g, "") + l.type + String(Math.round(l.K * 1000)).padStart(8, "0"));
+  const rootOf = () => st.t.replace(/[^A-Z0-9]/g, "");
+  const symOf = (l) => (l.type === "S" ? st.t : rootOf() + l.expiry.slice(2).replace(/-/g, "") + l.type + String(Math.round(l.K * 1000)).padStart(8, "0"));
   const SYM_RE = /^([A-Z0-9]+)(\d{2})(\d{2})(\d{2})([PC])(\d{8})$/;
   function parseLeg(raw) {
     const at = raw.lastIndexOf("@");
@@ -104,7 +105,7 @@
     const qty = Math.min(999, Math.abs(q)), side = q > 0 ? 1 : -1;
     if (sym === st.t) return { type: "S", K: null, side, qty, expiry: null };
     const m = SYM_RE.exec(sym);
-    if (!m || m[1] !== st.t) return null;
+    if (!m || m[1] !== rootOf()) return null;
     const K = Number(m[6]) / 1000;
     if (!(K > 0)) return null;
     return { type: m[5], K, side, qty, expiry: "20" + m[2] + "-" + m[3] + "-" + m[4] };
@@ -524,7 +525,7 @@
     return d;
   }
 
-  const SPOTS = [0, 1, 2, 3, 4, 5, 6], SPOTS_FEW = [0, 1, 3, 5, 6], SD = ["2 sd down", "1 sd down", "half an sd down", "the price now", "half an sd up", "1 sd up", "2 sd up"];
+  const SPOTS = [0, 1, 2, 3, 4, 5, 6], SPOTS_FEW = [0, 1, 3, 5, 6], SD = ["2 sd down", "1 sd down", "half an sd down", "the last price", "half an sd up", "1 sd up", "2 sd up"];
   function heat(P) {
     const g = P.grid;
     if (!g || !Array.isArray(g.pnl)) return null;
@@ -830,12 +831,13 @@
   }
 
   function acts(P) {
-    const box = $("sgActs"), key = [st.mode, P ? P.t : "", night.sel].join("|");
+    const box = $("sgActs"), key = [st.mode, P ? P.t : "", P ? P.expiry : "", night.sel].join("|");
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     if (!P) { box.replaceChildren(); return; }
     const open = h("a", { class: "ui-more", href: "/flows/ticker/?t=" + encodeURIComponent(P.t), title: "Open " + P.t }, "Open " + P.t);
-    box.replaceChildren(...(st.mode === "ideas" ? [act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" }), open] : [open]));
+    const draw = document.querySelector('.fx-side a[href="/flows/draw/"]') ? [h("a", { class: "ui-more", href: "/flows/draw/?t=" + encodeURIComponent(P.t) + (/^\d{4}-\d\d-\d\d$/.test(P.expiry || "") ? "&e=" + P.expiry : ""), title: "Draw your view of " + P.t }, "Draw your view")] : [];
+    box.replaceChildren(...(st.mode === "ideas" ? [act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" })] : []), ...draw, open);
   }
 
   function rework(P) {
@@ -1127,7 +1129,7 @@
     add(0, "the stock at zero");
     for (const l of P.legs) if (l.type !== "S") add(l.K, "a strike");
     for (const b of P.be) add(b, "breakeven");
-    if (P.S !== null) add(P.S, "the price now");
+    if (P.S !== null) add(P.S, "the last price");
     return [h("h3", null, "At each turning point"), pairs([...pts].sort((a, b) => a[0] - b[0]).map(([x, what]) => { const raw = Q.payoffValue(norm, x) * LOT - P.cost, v = Math.abs(raw) < 0.02 ? 0 : raw; return ["$" + kf(x) + ", " + [...new Set(what)].join(", "), usd(v, true), toneOf(v)]; }))];
   }
 

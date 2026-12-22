@@ -13,15 +13,15 @@ This file is the short version and stays under 130 lines. The long one is `docs/
 ## Where we stand
 
 <!-- gen:state -->
-Newest release here: **2.79.0** (2026-12-22). Every volatility curve passes inside its quotes and is drawn with them, the right to exercise early is priced, and a finger pulls any sheet shut.
+Newest release here: **2.80.0** (2026-12-22). Draw your view: bend the options' own curve by hand, and read what it is worth and the listed structure nearest to it.
 
+- 2.79.0 (2026-12-22): Every volatility curve passes inside its quotes and is drawn with them, the right to exercise early is priced, and a finger pulls any sheet shut.
 - 2.78.0 (2026-12-22): The odds on every name's chart, the Screener over every name and measure, the Field, and the mark without its box.
 - 2.77.1 (2026-12-22): Each page is sent one stylesheet holding only the rules it can use, and every change of page is carried.
 - 2.77.0 (2026-12-22): Every page of Flows rebuilt in one design, for every member, on the desktop and the phone.
 - 2.76.0 (2026-12-22): The Neuron's market brief says what the day did, what stands out and what is next.
-- 2.75.0 (2026-12-22): The Neuron makes one argument about a name and opens its live note with what changed; companies and headlines read plainly.
 
-413 test suites, 12 courses with 365 lessons.
+421 test suites, 12 courses with 365 lessons.
 <!-- /gen:state -->
 
 What is live can be older than `main`, because a weekday deploy waits for 21:35 UTC. Ask the site: `curl -s https://anilkaya.org/flows/about/ | grep -o 'Release [0-9.]*'`.
@@ -30,7 +30,6 @@ What is live can be older than `main`, because a weekday deploy waits for 21:35 
 
 | Work | State | Copy on the remote |
 |---|---|---|
-| Release 2.80.0, Draw your view: bend the market's odds and see what your view is worth | Ready. Goes out next. | `claude/wip/ov-draw` |
 | Release 2.81.0, the whole site outside Flows in the new design, each course opening with a film | Joined. Three fresh readers' findings are being repaired. | `claude/wip/ov-site` |
 | The Lab, second edition: twelve courses written again and extended, four new ones | An author and a referee each. Goes out in slices, old lessons first. | `claude/wip/lab-<course>`, `claude/wip/lab-press` |
 | One bar for search and questions, the Book, Days like this one, the judge of headlines | Built and checked. Being joined into one tree. | `claude/wip/ov-neuron`, `ov-book`, `ov-days`, `ov-judge` |

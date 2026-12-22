@@ -14,7 +14,12 @@ export const LSV_GLOBAL = "FlowsQuant.lsv";
 export const ODDS_BUNDLE_ENTRY = "shared/flows-quant-odds-browser.js";
 export const ODDS_BUNDLE_OUT = "assets/js/flows-quant-odds.bundle.js";
 export const ODDS_GLOBAL = "FlowsQuant.odds";
-export const BUNDLES = Object.freeze([[BUNDLE_ENTRY, BUNDLE_OUT], [READ_BUNDLE_ENTRY, READ_BUNDLE_OUT], [LSV_BUNDLE_ENTRY, LSV_BUNDLE_OUT, LSV_GLOBAL], [ODDS_BUNDLE_ENTRY, ODDS_BUNDLE_OUT, ODDS_GLOBAL]]);
+export const VIEW_BUNDLE_ENTRY = "shared/flows-quant-view-browser.js";
+export const VIEW_BUNDLE_OUT = "assets/js/flows-quant-view.bundle.js";
+export const VIEW_GLOBAL = "FlowsQuant.view";
+export const BUNDLES = Object.freeze([
+  [BUNDLE_ENTRY, BUNDLE_OUT], [READ_BUNDLE_ENTRY, READ_BUNDLE_OUT], [LSV_BUNDLE_ENTRY, LSV_BUNDLE_OUT, LSV_GLOBAL], [ODDS_BUNDLE_ENTRY, ODDS_BUNDLE_OUT, ODDS_GLOBAL], [VIEW_BUNDLE_ENTRY, VIEW_BUNDLE_OUT, VIEW_GLOBAL],
+]);
 
 const LEAVES = Object.freeze({
   name: "leaves",
