@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { launch } from "./lib/browser.mjs";
-import { FIXTURES, ROOT, folder, press } from "./lib/lab-press.mjs";
+import { FIXTURES, ROOT, courseOf, folder, press } from "./lib/lab-press.mjs";
 
 const HOST = "https://lab.test", TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
 let checks = 0;
@@ -13,13 +13,16 @@ const dir = path.join(FIXTURES, "exemplar/iv2sls"), { course } = P.readCourse({ 
 const stands = sources.courses.find((old) => old.id === "iv2sls"), set = P.loadMaths(path.join(dir, "maths.json"));
 course.skills = [...stands.skills, ...course.skills.filter((skill) => !stands.skills.some((old) => old.id === skill.id))];
 course.maths = { ...set, glyphs: { ...stands.maths.glyphs, ...set.glyphs }, formulas: { ...stands.maths.formulas, ...set.formulas } };
-const MODULE = course.modules[0], FILE = `assets/data/courses/iv2sls/${MODULE.id}.json`, STAGES = MODULE.stages;
-const { files } = P.build({ ...sources, courses: sources.courses.map((old) => (old.id === "iv2sls" ? course : old)) });
-const refs = new Map(JSON.parse(files.get(FILE)).module.refs.map((ref) => [ref.key, `Reference ${ref.n}: ${P.shortNames(ref.authors)}, ${ref.year}`]));
+const { files } = P.build({ ...sources, courses: [...sources.courses.map((old) => (old.id === "iv2sls" ? course : old)), courseOf(P)] });
+const worldOf = (made) => ({
+  id: made.id, maths: made.maths, stages: made.modules.flatMap((module) => module.stages), files: made.modules.map((module) => `assets/data/courses/${made.id}/${module.id}.json`),
+  refs: made.modules.flatMap((module) => module.stages.map(() => new Map((JSON.parse(files.get(`assets/data/courses/${made.id}/${module.id}.json`)).module.refs || []).map((ref) => [ref.key, `Reference ${ref.n}: ${P.shortNames(ref.authors)}, ${ref.year}`])))),
+});
+const EXEMPLAR = worldOf(course), MADEUP = worldOf(courseOf(P));
 
-const said = (tex, display) => course.maths.formulas[P.mathsKey(tex, display)].said;
 const tight = (text) => text.replace(/[\s\u00a0\u200b]+/g, "");
-function rowsOf(stage) {
+function rowsOf({ maths, stages, refs: all }, i) {
+  const stage = stages[i], refs = all[i], said = (tex, display) => maths.formulas[P.mathsKey(tex, display)].said;
   const eqs = new Map(), rows = [];
   const number = (list) => { for (const node of list || []) { if (node.t === "math" && node.key) eqs.set(node.key, eqs.size + 1); if (node.t === "box") number(node.body); } };
   for (const list of [stage.body, stage.note, stage.after, stage.prompt]) number(list);
@@ -37,7 +40,7 @@ function rowsOf(stage) {
 
 const browser = await launch();
 function stillPython() { window.loadPyodide = () => new Promise(() => {}); }
-async function open(i, { width = 1440, height = 900, touch = false, bend = null } = {}) {
+async function open(world, i, { width = 1440, height = 900, touch = false, bend = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1, reducedMotion: "reduce" });
   await context.addInitScript(stillPython);
   const page = await context.newPage(), errors = [];
@@ -47,12 +50,12 @@ async function open(i, { width = 1440, height = 900, touch = false, bend = null 
     if (url.origin !== HOST) return route.abort();
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 200, contentType: "application/json", body: '{"user":null}' });
     const file = decodeURIComponent(url.pathname).replace(/^\//, "").replace(/\/$/, "/index.html"), type = TYPES[path.extname(file)] || "application/octet-stream";
-    if (files.has(file)) return route.fulfill({ status: 200, contentType: type, body: file === FILE && bend ? bend(files.get(file)) : files.get(file) });
+    if (files.has(file)) return route.fulfill({ status: 200, contentType: type, body: world.files.includes(file) && bend ? bend(files.get(file)) : files.get(file) });
     if (!existsSync(path.join(ROOT, file))) return route.fulfill({ status: 404, contentType: "text/plain", body: "none" });
     return route.fulfill({ status: 200, contentType: type, body: readFileSync(path.join(ROOT, file)) });
   });
-  await page.goto(`${HOST}/lab/course.html?m=iv2sls#s${i}`, { waitUntil: "load" });
-  await page.waitForFunction((want) => document.querySelector("#cPos")?.textContent.trim() === want && document.querySelector(".stage__h2"), `${i + 1} / ${STAGES.length}`);
+  await page.goto(`${HOST}/lab/course.html?m=${world.id}#s${i}`, { waitUntil: "load" });
+  await page.waitForFunction((want) => document.querySelector("#cPos")?.textContent.trim() === want && document.querySelector(".stage__h2"), `${i + 1} / ${world.stages.length}`);
   await page.evaluate(() => document.fonts.ready);
   for (const fold of await page.locator("details.bk > summary").all()) await fold.click();
   await page.waitForTimeout(300);
@@ -80,7 +83,7 @@ function measure() {
   for (const mx of document.querySelectorAll(".mx")) {
     const svg = mx.querySelector("svg"), box = svg.getBoundingClientRect();
     if (!box.width) continue;
-    const style = getComputedStyle(mx), em = parseFloat(style.fontSize), display = mx.classList.contains("mx--d"), row = { name: (mx.getAttribute("aria-label") || mx.querySelector("[aria-label]")?.getAttribute("aria-label") || "").slice(0, 60), display, em, missing: [], colour: getComputedStyle(svg).fill === style.color };
+    const style = getComputedStyle(mx), em = parseFloat(style.fontSize), display = mx.classList.contains("mx--d"), row = { name: (mx.getAttribute("aria-label") || mx.querySelector("[aria-label]")?.getAttribute("aria-label") || ""), display, em, drawn: svg.querySelectorAll("use").length, missing: [], colour: getComputedStyle(svg).fill === style.color };
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const use of svg.querySelectorAll("use")) {
       const id = use.getAttribute("href").slice(1);
@@ -91,47 +94,54 @@ function measure() {
     }
     row.out = [box.left - left, box.top - top, right - box.right, bottom - box.bottom].map((v) => Math.round(v / em * 1000) / 1000);
     if (!display) {
-      const mark = document.createElement("span"), line = mx.closest(".mx-end") || mx;
-      mark.style.cssText = "display:inline-block;width:0;height:0"; mx.before(mark);
-      const base = mark.getBoundingClientRect().bottom, m = svg.getScreenCTM(); mark.remove();
-      row.base = Math.round((m.f - base) * 100) / 100; row.block = getComputedStyle(line).display;
-    } else { row.fit = Number(getComputedStyle(mx).getPropertyValue("--fit") || 1); row.over = mx.scrollWidth - mx.clientWidth; }
+      const mark = document.createElement("span"), hold = document.createElement("span");
+      hold.style.whiteSpace = "nowrap"; mark.style.cssText = "display:inline-block;width:0;height:0"; mx.before(hold); hold.append(mark, mx);
+      row.base = Math.round((svg.getScreenCTM().f - mark.getBoundingClientRect().bottom) * 100) / 100;
+      hold.before(mx); hold.remove();
+    } else { row.fit = Number(style.getPropertyValue("--fit") || 1); row.over = mx.scrollWidth - mx.clientWidth; row.rolls = /auto|scroll/.test(style.overflowX); }
     out.rows.push(row);
   }
   return out;
 }
 
 const worst = { base: 0, letter: [9, 0], fit: 1, formulas: 0, rows: 0 };
-async function lesson(i, options = {}) {
-  const wrong = [], { page, errors, close } = await open(i, options), stage = STAGES[i], at = `${stage.id} at ${options.width || 1440}`;
+async function lesson(world, i, options = {}) {
+  const wrong = [], { page, errors, close } = await open(world, i, options), stage = world.stages[i], at = `${stage.id} at ${options.width || 1440}`;
+  const drawn = new Map(Object.values(world.maths.formulas).map((f) => [f.said, (f.svg.match(/<use /g) || []).length]));
   try {
-    const list = await heard(page), all = tight(list.map((node) => node.name).join("")), { rows, choices } = rowsOf(stage), names = list.filter((node) => node.role === "choice").map((node) => tight(node.name));
+    const list = await heard(page), all = tight(list.map((node) => node.name).join("")), { rows, choices } = rowsOf(world, i), names = list.filter((node) => node.role === "choice").map((node) => tight(node.name));
     for (const row of rows) if (!all.includes(row)) wrong.push(`${at}: nobody hears "${row.slice(0, 90)}"`);
     for (const choice of choices) if (!names.some((name) => name.includes(choice))) wrong.push(`${at}: no answer is called "${choice.slice(0, 90)}"`);
     if (/\\[a-z]{2,}|mI-1D|\bformula\d*undefined/i.test(all)) wrong.push(`${at}: a formula is read out as code`);
     const got = await page.evaluate(measure);
     if (got.wide > 0) wrong.push(`${at}: the page is ${got.wide} px wider than the window`);
     for (const row of got.rows) {
-      const say = (text) => wrong.push(`${at}: "${row.name}" ${text}`);
+      const say = (text) => wrong.push(`${at}: "${row.name.slice(0, 60)}" ${text}`);
       if (!row.name) say("has no words");
+      else if (drawn.has(row.name) && drawn.get(row.name) !== row.drawn) say(`is drawn with ${row.drawn} letters of ${drawn.get(row.name)}`);
       if (row.missing.length) { say(`draws with ${row.missing[0]}, which the page does not have`); continue; }
       if (!row.colour) say("has a colour of its own");
       if (row.out.some((v) => v > 0.12)) say(`leaves its box by ${Math.max(...row.out)} em`);
       if (!row.display && Math.max(-row.out[0], -row.out[2]) > 0.3) say(`stands in a box with ${Math.max(-row.out[0], -row.out[2])} em of nothing beside it`);
       if (!row.display && Math.abs(row.base) > 0.6) say(`stands ${row.base} px off the line`);
       if (row.letter !== undefined && (row.letter < 0.86 || row.letter > 1.2)) say(`has an x ${row.letter.toFixed(2)} times the x of the text`);
-      if (row.display && (row.fit < 0.72 || row.over > 1)) say(`does not fit: scaled to ${row.fit}, ${row.over} px too wide`);
+      if (row.display && (row.fit < 0.72 || (row.over > 1 && (row.fit > 0.721 || !row.rolls)))) say(`does not fit: scaled to ${row.fit}, ${row.over} px too wide`);
+      if (options.bend) continue;
       if (!row.display) worst.base = Math.max(worst.base, Math.abs(row.base)); else worst.fit = Math.min(worst.fit, row.fit);
       if (row.letter !== undefined) worst.letter = [Math.min(worst.letter[0], row.letter), Math.max(worst.letter[1], row.letter)];
     }
-    worst.formulas += got.rows.length; worst.rows += rows.length + choices.length;
+    if (options.width === 390) {
+      const told = P.formulaWidths(stage, world.maths, P.mathsKey).advice.map((row) => Number(/is (\d+) px wider/.exec(row.text)[1])), seen = got.rows.filter((row) => row.display && row.over > 1).map((row) => row.over);
+      if (told.length !== seen.length || told.some((px, k) => Math.abs(px - seen[k]) > 6)) wrong.push(`${at}: the check says ${told.join(", ") || "none"} px too wide and the page ${seen.join(", ") || "none"}`);
+    }
+    if (!options.bend) worst.formulas += got.rows.length; if (!options.bend) worst.rows += rows.length + choices.length;
     for (const error of errors) wrong.push(`${at}: ${error}`);
   } finally { await close(); }
   return wrong;
 }
 
 const SIZES = [{}, { width: 390, height: 844, touch: true }, { width: 342, height: 700, touch: true }];
-for (const size of SIZES) { const wrong = []; for (let i = 0; i < STAGES.length; i++) wrong.push(...await lesson(i, size)); clean(wrong, "every formula is heard, stands on its line and fits"); }
+for (const [world, size] of [...SIZES.map((size) => [EXEMPLAR, size]), [MADEUP, SIZES[1]]]) { const wrong = []; for (let i = 0; i < world.stages.length; i++) wrong.push(...await lesson(world, i, size)); clean(wrong, `${world.id}: every formula is heard, stands on its line and fits`); }
 ok(worst.formulas > 250 && worst.rows > 300, `the module was looked at: ${worst.formulas} formulas, ${worst.rows} rows`);
 
 const once = (text, from, to) => { const next = text.replace(from, to); assert.notEqual(next, text, `the planted build does not apply: ${from}`); return next; };
@@ -142,10 +152,11 @@ const PLANTED = [
   ["outlines left at home", (text) => { const made = JSON.parse(text); delete made.module.glyphs; return JSON.stringify(made); }, /which the page does not have/],
   ["a letter in a box of one em", (text) => once(text, /style=\\"width:([\d.]+)em;/g, (all, w) => `style=\\"width:${Math.max(1, Number(w))}em;`), /of nothing beside it|times the x|off the line/],
   ["a formula in a colour of its own", (text) => once(text, /<svg viewBox/g, '<svg style=\\"fill:#8fd3ff\\" viewBox'), /a colour of its own/],
-  ["a display twice as wide as its letters", (text) => once(text, /--w:([\d.]+)em/g, (all, w) => `--w:${Number(w) * 4}em`), /does not fit|times the x/],
+  ["an arrow whose frame is crossed", (text) => once(text, /<\/svg><\/g>/g, "</g></svg>"), /is drawn with \d+ letters of/, MADEUP],
+  ["a display four times as wide as its letters", (text) => once(text, /--w:([\d.]+)em/g, (all, w) => `--w:${Number(w) * 4}em`), /does not fit|times the x/],
 ];
-for (const [what, bend, says] of PLANTED) {
-  const wrong = await lesson(0, { ...SIZES[1], bend });
+for (const [what, bend, says, world = EXEMPLAR] of PLANTED) {
+  const wrong = await lesson(world, world === EXEMPLAR ? 0 : 5, { ...SIZES[1], bend });
   ok(wrong.some((row) => says.test(row)), `the planted build "${what}" passes: ${wrong.slice(0, 3).join(" / ") || "nothing said"}`);
 }
 await browser.close();

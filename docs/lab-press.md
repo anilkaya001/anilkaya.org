@@ -27,7 +27,7 @@ node scripts/generate-course-payloads.mjs             # payloads, catalogues, ba
 - `--run` needs the lab's own Python: `LAB_PYTHON` names a folder with the full Pyodide 0.26.4 distribution. CI has none, and needs none: it holds `proof.json` against the code.
 - A new formula needs the typesetter once: `npm ci --prefix scripts/lab/typeset`. Its result is committed in `maths.json`, so neither CI nor production installs it, and the generator refuses a formula that is not in the file. When the setter changes (`BY` in `scripts/lab/maths-file.mjs`) the next check sets every formula of the course again.
 - After the generator run `node scripts/gen-docs.mjs`, because the handbook counts the courses too. `node scripts/generate-course-payloads.mjs --check` writes nothing and exits 1 on drift.
-- If a merge stops at `maths.json` or `proof.json`, take either side and run the check again. If it stops at a generated file, take either side and run the generator.
+- If a merge stops at `maths.json` or `proof.json`, leave the file as git left it and run the check: it puts both sides together, keeps for every lesson the run of the code that stands, and writes the file whole. If a merge stops at a generated file, take either side and run the generator.
 
 ## What never changes
 
@@ -118,7 +118,7 @@ What stops a commit is printed as `file:line: reason`. "Could be better" is advi
 
 From `courses/`, `scripts/lab/paths.json` (the guided paths) and the browser scripts it bundles: the payload of every module, manifests, whole-course files, `skill-graph.json`, both question banks, `course-catalog.js`, `skill-catalog.js`, `stage-catalog.js`, `review-catalog.js`, `lab-suite.bundle.js`, the five Worker manifests under `shared/`, new courses in `sitemap.xml`, `lab/index.html` through `scripts/build-lab-home.mjs`, and `articles/index.html` and `404.html` through `scripts/build-site-lists.mjs`. No total is written down anywhere: pages, catalogues and tests count, and the tests keep a floor.
 
-- A module's file holds its stages, `glyphs` (the outlines its formulas draw with, `{ id: path }`) and `refs` (numbered in the order they are cited). At most `MODULE_CAP` bytes compressed.
+- A module's file holds its stages, `glyphs` (the outlines its formulas draw with, `{ id: path }`) and `refs` (numbered in the order they are cited). At most `MODULE_CAP` bytes compressed; the author's check says so when a module comes near.
 - A field that carries typeset maths has a twin with `Html` behind its name (`promptHtml`, `choicesHtml`, `whyHtml`, `hintHtml`, `explainHtml`, ...). The plain field is always there, with the maths in Unicode.
 - A question bank over `BANK_CAP` bytes compressed becomes `{ schemaVersion, courses }` with one file a course under `assets/data/<name>-bank/`.
 - In the catalogue, `ways` and `times` are one digit of base 36 a lesson: the order of the skill it leads to, and its minutes.

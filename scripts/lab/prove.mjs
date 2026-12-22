@@ -1,13 +1,22 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { makersIn, rowsIn, torn } from "./heal.mjs";
 import { interpreter } from "./python.mjs";
 
 export const VERSION = 1, SLOW = 2000, TOO_SLOW = 6000;
 export const GRADER = "\n\n# Deterministic local grader\n";
 const sha = (text) => createHash("sha256").update(text).digest("hex").slice(0, 20);
 export const proofFile = (dir) => path.join(dir, "proof.json");
-export function readProof(text) { const got = JSON.parse(text); if (got.v !== VERSION || !got.stages) throw new Error("proof.json is not of this version"); return got; }
+export function readProof(text) {
+  if (torn(text)) {
+    const got = { v: VERSION, by: makersIn(text)[0] || "", stages: {}, refs: {}, twins: {} };
+    for (const [key, value] of rowsIn(text)) { if (typeof value === "string") got.refs[key] = value; else { got.stages[key] = value; (got.twins[key] ||= []).push(value); } }
+    return got;
+  }
+  const got = JSON.parse(text); if (got.v !== VERSION || !got.stages) throw new Error("proof.json is not of this version");
+  return got;
+}
 export const loadProof = (dir) => (existsSync(proofFile(dir)) ? readProof(readFileSync(proofFile(dir), "utf8")) : { v: VERSION, by: "", stages: {} });
 const rows = (map) => Object.keys(map).sort().map((id) => `${JSON.stringify(id)}:${JSON.stringify(map[id])}`).join(",\n");
 export const writeProof = (proof) => `{"v":${VERSION},"by":${JSON.stringify(proof.by)},${Object.keys(proof.refs || {}).length ? `"refs":{\n${rows(proof.refs)}\n},` : ""}"stages":{\n${rows(proof.stages)}\n}}\n`;
@@ -28,6 +37,14 @@ export function codeHash(stage) {
   return sha(JSON.stringify([stage.type, stage.code?.v, stage.template?.v, stage.params?.map(({ name, min, max, step, value }) => [name, min, max, step, value]), stage.starter?.v, stage.tests?.v, stage.solution?.v, checks, stage.type === "numeric" ? [stage.answer, stage.tol, stage.rtol] : null]));
 }
 export const stale = (dir, stages) => { const proof = loadProof(dir); return stages.filter((stage) => hasPython(stage) && proof.stages[stage.id]?.h !== codeHash(stage)); };
+
+export function mend(dir, stages) {
+  if (!existsSync(proofFile(dir)) || !torn(readFileSync(proofFile(dir), "utf8"))) return false;
+  const proof = loadProof(dir);
+  for (const stage of stages) { const own = proof.twins[stage.id]?.find((entry) => entry.h === codeHash(stage)); if (own) proof.stages[stage.id] = own; }
+  saveProof(dir, proof);
+  return true;
+}
 
 const lineOf = (error, from) => { let line = 0; for (const m of String(error).matchAll(/File "<exec>", line (\d+)/g)) line = Number(m[1]); return line ? from + line - 1 : from; };
 const lastOf = (error) => String(error).trim().split("\n").filter((row) => /\S/.test(row)).pop() || "it failed";

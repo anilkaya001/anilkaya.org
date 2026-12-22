@@ -240,7 +240,7 @@ assert.throws(() => applyMastery(null, { correct: true, today: "2026-07-15", att
     else assert.fail(`the id the course player sends (${key}) for ${skillId} was refused: ${r.status} ${JSON.stringify(r.body)}`);
     assert.equal(stored(r.attemptId).item_id, key, "and is stored as sent");
   }
-  assert.equal(accepted, 191, "191 of 191 pairs the course player sends are accepted");
+  assert.equal(accepted, pairs.length, "every pair the course player sends is accepted");
 
   let aliased = 0;
   for (const { key, skillId, variantId } of pairs) {
@@ -249,7 +249,7 @@ assert.throws(() => applyMastery(null, { correct: true, today: "2026-07-15", att
     else assert.fail(`the variant id ${variantId} for ${skillId} was refused: ${r.status} ${JSON.stringify(r.body)}`);
     assert.equal(stored(r.attemptId).item_id, key, "a variant id is stored as its course:stage id");
   }
-  assert.equal(aliased, 191, "every queued variant event is accepted too: 181 variants over their 191 skill pairs");
+  assert.equal(aliased, pairs.length, "every queued variant event is accepted too");
 
   const first = pairs[0];
   const base = await put(first.skillId, first.variantId, "same-attempt");

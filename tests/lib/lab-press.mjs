@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const FIXTURES = path.join(ROOT, "tests/fixtures-lab");
-const PARTS = ["source", "markdown", "compose", "plain-maths", "payload", "build", "pages", "load", "files", "maths-file", "moved", "rules", "words", "places", "prove", "refs"];
+const PARTS = ["source", "markdown", "compose", "plain-maths", "payload", "build", "pages", "load", "files", "maths-file", "moved", "rules", "words", "places", "prove", "refs", "heal"];
 const made = [];
 process.on("exit", () => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
 export const scratch = (name = "lab") => { const dir = mkdtempSync(path.join(tmpdir(), `${name}-`)); made.push(dir); return dir; };
