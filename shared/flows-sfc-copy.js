@@ -160,7 +160,7 @@ export const CHECKS = Object.freeze({
     label: "Same session",
     pass: (date, tideAt, windowsAt) => `Windows and tide are both from ${date}. Tide at ${tideAt}, windows at ${windowsAt}.`,
     fail: (date) => `Sector tide is from ${date}; outside rows withheld.`,
-    absent: "— · no sector tide in this scope",
+    absent: "— · No sector tide in this scope.",
     hover: "Outside rows need the tide and the windows from one session.",
   }),
   stock: Object.freeze({

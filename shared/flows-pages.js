@@ -1716,12 +1716,12 @@ export function statusPage({ username = "" } = {}) {
         <section class="st-dsec" aria-labelledby="${pid}T"><h3 id="${pid}T">${ptitle}<span class="st-asof" id="${pid}Asof"></span></h3><div id="${pid}">${later}</div></section>`).join("")}
       </div>
     </dialog>`;
-  const card = (id, title, short, body, parts, host = id) => `
-    <section class="ui-card st-card" id="${id}Card" data-short="${short}" aria-labelledby="${id}T">
+  const card = (id, title, body, parts, host = id) => `
+    <section class="ui-card st-card" id="${id}Card" aria-labelledby="${id}T">
       <header class="st-ch"><h2 id="${id}T">${title}</h2><span class="st-asof" id="${host}Asof"></span>${parts.length ? `<button type="button" class="st-more" data-dlg="${id}Dlg" aria-haspopup="dialog" aria-label="Details, ${title}">Details</button>` : ""}</header>
       <div class="st-cb" id="${host}">${wait}</div>
     </section>${parts.length ? dlg(id, title, parts) : ""}`;
-  const detail = (id, word) => `<button type="button" class="ui-more st-more" data-dlg="${id}Dlg" aria-haspopup="dialog">${word}</button>`;
+  const detail = (id, word, what = word.toLowerCase()) => `<button type="button" class="ui-more st-more" data-dlg="${id}Dlg" aria-haspopup="dialog" aria-label="Details, ${what}">${word}</button>`;
   const panel = (view, hidden, cards) => `
   <div class="st-panel" id="stPanel-${view}" role="tabpanel" aria-labelledby="stTab-${view}" data-view="${view}"${hidden ? " hidden" : ""}>
     <div class="st-grid st-grid-${view}">${cards}
@@ -1744,36 +1744,35 @@ export function statusPage({ username = "" } = {}) {
   <div class="ow-top st-ready"><p class="ow-say" id="stSay">Reading…</p><div class="ow-aside"><p id="stReady" role="status">Reading readiness…</p><button type="button" class="ui-more st-more" id="stWhy" data-dlg="stReadyDlg" aria-haspopup="dialog" hidden>Blockers</button></div></div>
   <dialog class="st-dlg" id="stReadyDlg" aria-labelledby="stReadyDT"><header class="st-dh"><h2 id="stReadyDT">Readiness blockers</h2><button type="button" class="st-x" data-close>Close</button></header><div class="st-db" id="stReadyBody"></div></dialog>
   <div class="st-tabs" id="stTabs"></div>
-  <div class="st-sub" id="stSub"></div>
   <div class="st-stage">${panel("health", false, `
-    <section class="ui-card ui-mod st-card sw-card is-on" id="hWorryCard" data-short="Worry" aria-labelledby="hWorryT">
+    <section class="ui-card ui-mod st-card sw-card" id="hWorryCard" aria-labelledby="hWorryT">
       <header class="ui-mod-h"><h2 class="ui-mod-t" id="hWorryT">In order of worry</h2><span class="lx-meta" id="swMeta"></span><span class="ui-mod-sp"></span>${detail("hEng", "Engines")}${detail("hRail", "Rail")}${detail("hSw", "Switches")}</header>
       <ul class="sw-needs" id="swNeeds" hidden></ul>
       <div class="pw-host" id="swHost"></div>
       <button type="button" class="ui-more pw-more" id="swMore" aria-haspopup="dialog" hidden></button>
     </section>
-    <section class="ui-card ui-mod st-card sw-card" id="hNightCard" data-short="Nightly" aria-labelledby="hNightT">
-      <header class="ui-mod-h"><h2 class="ui-mod-t" id="hNightT">Nightly run</h2><span class="lx-meta" id="swNightMeta"></span><span class="ui-mod-sp"></span>${detail("hNight", "Details")}</header>
+    <section class="ui-card ui-mod st-card sw-card" id="hNightCard" aria-labelledby="hNightT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="hNightT">Nightly run</h2><span class="lx-meta" id="swNightMeta"></span><span class="ui-mod-sp"></span>${detail("hNight", "Details", "nightly run")}</header>
       <div class="sw-strip" id="swStrip" role="img" aria-label="The run from its first stage to its last, each as wide as it was long and as bright as it read the feed"></div>
       <p class="sw-facts" id="swFacts"></p>
       <div class="pw-host" id="hNight"></div>
       <span class="ui-more pw-more" id="swNightMore" hidden></span>
     </section>
-    <section class="ui-card ui-mod st-card sw-card" id="hDaysCard" data-short="Sessions" aria-labelledby="hDaysT">
+    <section class="ui-card ui-mod st-card sw-card" id="hDaysCard" aria-labelledby="hDaysT">
       <header class="ui-mod-h"><h2 class="ui-mod-t" id="hDaysT">Last sessions</h2><span class="lx-meta" id="swDaysMeta"></span><span class="ui-mod-sp"></span></header>
       <div class="pw-host" id="swDays"></div>
     </section>${dlg("hEng", "Engines", [["stEng", "Engine detail"]])}${dlg("hRail", "Real-time rail", [["stRail", "Rail detail"]])}${dlg("hNight", "Nightly run", [["stNight", "Nightly stage ledger"]])}${dlg("hSw", "Switches", [["stSw", "All switches"]])}`)}${panel("capacity", true, `
-${card("cVendor", "Feed API", "Feed", later, [["stConsumers", "Feed calls by consumer"], ["stMix", "Nightly calls by operation"]])}
-${card("cAi", "Model day", "Model", later, [["stAi", "Model spend by model"], ["stOutcomes", "Model outcomes"]])}
-${card("cPlat", "Platform meters", "Platform", later, [["stMeters", "All meters"]])}
-${card("cLimits", "Limits enforced", "Limits", later, [["stLimits", "Limits enforced today"], ["stPlan", "Plan lines and sources"]])}`)}${panel("latency", true, `
-${card("lFeeds", "Feed latency now", "Feeds", later, [["stFeeds", "Feed latency, per topic"]])}
-${card("lSession", "Through the session", "Session", later, [["stSessionTbl", "Quote age, every pass"]], "stSession")}
-${card("lStored", "Stored feeds", "Stored", later, [["stStored", "Stored feeds"]])}
-${card("lTime", "Timing and socket", "Timing", later, [["stTiming", "Engines' timing"], ["stSocket", "Socket upstream"], ["stBrowser", "This browser"]])}`)}${panel("coverage", true, `
-${card("kStore", "Payload store", "Store", later, [["stCover", "Every stored key"]])}
-${card("kNight", "Nightly coverage", "Coverage", later, [])}
-${card("kDeep", "Deepening rotation", "Rotation", later, [["stDeep", "Deepening rotation"]])}`)}
+${card("cVendor", "Feed API", later, [["stConsumers", "Feed calls by consumer"], ["stMix", "Nightly calls by operation"]])}
+${card("cAi", "Model day", later, [["stAi", "Model spend by model"], ["stOutcomes", "Model outcomes"]])}
+${card("cPlat", "Platform meters", later, [["stMeters", "All meters"]])}
+${card("cLimits", "Limits enforced", later, [["stLimits", "Limits enforced today"], ["stPlan", "Plan lines and sources"]])}`)}${panel("latency", true, `
+${card("lFeeds", "Feed latency now", later, [["stFeeds", "Feed latency, per topic"]])}
+${card("lSession", "Through the session", later, [["stSessionTbl", "Quote age, every pass"]], "stSession")}
+${card("lStored", "Stored feeds", later, [["stStored", "Stored feeds"]])}
+${card("lTime", "Timing and socket", later, [["stTiming", "Engines' timing"], ["stSocket", "Socket upstream"], ["stBrowser", "This browser"]])}`)}${panel("coverage", true, `
+${card("kStore", "Payload store", later, [["stCover", "Every stored key"]])}
+${card("kNight", "Nightly coverage", later, [])}
+${card("kDeep", "Deepening rotation", later, [["stDeep", "Deepening rotation"]])}`)}
   </div>
   <i hidden data-defer="status-panels" data-src="${v("/assets/js/flows-chart.js")}"></i>
   <i hidden data-defer="status-panels" data-src="${v("/assets/js/flows-status-latency.js")}"></i>

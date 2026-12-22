@@ -1545,6 +1545,7 @@ try {
       const got = await route.fetch();
       await route.fulfill({ response: got, body: designShell(await got.text(), true) });
     });
+    await page.route("**/api/flows/scoretrack*", (route) => route.fulfill({ contentType: "application/json", body: '{"status":"pending"}' }));
     await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 5, null, { timeout: 15000 });
     const onBoard = await page.evaluate(() => {
@@ -1561,6 +1562,7 @@ try {
     eq(onBoard.status, "The strongest 5 of 12 names that lean bullish.",
        "and the board's own title and status line reconcile that pool against the rows it drew");
     await page.unroute(url("/flows/long/"));
+    await page.unroute("**/api/flows/scoretrack*");
 
     await post("board:long", board("long", bullRows, SESSION, { deep: 4 }));
     await post("board:short", board("short", bearRows, SESSION, { deep: 4 }));

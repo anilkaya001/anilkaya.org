@@ -34,14 +34,14 @@
         const crossed = P.some((q, i) => i && P[i - 1].x < wideText && ["c", "p"].some((k) => Math.min(P[i - 1][k], q[k]) < gy + 1 && Math.max(P[i - 1][k], q[k]) > gy - 16));
         if (!crossed) s("text", { class: "lx-tx-3", x: 14, y: gy - 5, text }, svg);
       }
-      const fill = { up: "", down: "" }, rays = { up: [], down: [] }, big = Math.max(...P.map((q) => Math.abs(q.net))) || 1, poly = (list) => "M" + list.map((q) => f1(q[0]) + " " + f1(q[1])).join("L") + "Z", side = (v) => (v >= 0 ? "up" : "down");
+      const fill = { up: "", down: "", flat: "" }, rays = { up: [], down: [], flat: [] }, big = Math.max(...P.map((q) => Math.abs(q.net))) || 1, poly = (list) => "M" + list.map((q) => f1(q[0]) + " " + f1(q[1])).join("L") + "Z";
       for (let i = 1; i < P.length; i++) {
         const a = P[i - 1], z = P[i];
         if (z.gap) continue;
-        if (a.net * z.net >= 0) { fill[side(a.net + z.net)] += poly([[a.x, a.c], [z.x, z.c], [z.x, z.p], [a.x, a.p]]); continue; }
+        if (a.net * z.net >= 0) { fill[toneOf(a.net + z.net)] += poly([[a.x, a.c], [z.x, z.c], [z.x, z.p], [a.x, a.p]]); continue; }
         const u = a.net / (a.net - z.net), m = [a.x + (z.x - a.x) * u, a.c + (z.c - a.c) * u];
-        fill[side(a.net)] += poly([[a.x, a.c], m, [a.x, a.p]]);
-        fill[side(z.net)] += poly([m, [z.x, z.c], [z.x, z.p]]);
+        fill[toneOf(a.net)] += poly([[a.x, a.c], m, [a.x, a.p]]);
+        fill[toneOf(z.net)] += poly([m, [z.x, z.c], [z.x, z.p]]);
       }
       const defs = svg.querySelector("defs") || s("defs", null, svg);
       for (const tone of ["up", "down"]) {
@@ -51,7 +51,7 @@
         s("stop", { offset: 1, "stop-color": hue(tone), "stop-opacity": 0.2 }, g);
         s("path", { d: fill[tone], fill: `url(#${id})` }, svg);
       }
-      P.forEach((q, i) => { if (i === P.length - 1) return; const tone = side(q.net), k = Math.min(3, Math.floor(4 * Math.abs(q.net) / big)); (rays[tone][k] = rays[tone][k] || []).push(`M${f1(q.x)} ${f1(q.c)}V${f1(q.p)}`); });
+      P.forEach((q, i) => { if (i === P.length - 1) return; const tone = toneOf(q.net), k = Math.min(3, Math.floor(4 * Math.abs(q.net) / big)); (rays[tone][k] = rays[tone][k] || []).push(`M${f1(q.x)} ${f1(q.c)}V${f1(q.p)}`); });
       for (const tone of ["up", "down"]) rays[tone].forEach((d, k) => { if (d) s("path", { d: d.join(""), stroke: hue(tone), "stroke-width": 1, "stroke-opacity": [0.1, 0.18, 0.28, 0.4][k], fill: "none" }, svg); });
       const e = P[P.length - 1], end = pts[pts.length - 1], net = end.c - end.p, tn = toneOf(net);
       for (const run of each((q) => [q.x, q.c])) beam(svg, pathOf(run), { tone: "up", w: 1.7, k: 0.7 });
@@ -102,8 +102,8 @@
       const strong = nets.map(Math.abs).sort((a, b) => a - b)[Math.floor(0.98 * (nets.length - 1))] || 1, bins = new Map();
       const turns = shown.map((r, i) => [r.d.slice(0, 7), i]).filter((q, i, all) => i && q[0] !== all[i - 1][0]), every = Math.max(1, Math.ceil(44 / Math.max(1, turns.length > 1 ? (x(turns[turns.length - 1][1]) - x(turns[0][1])) / (turns.length - 1) : 99))), named = new Map(turns.filter((q, i) => (turns.length - 1 - i) % every === 0).map((q) => [q[1], q[0]]));
       shown.forEach((r, i) => {
-        const k = Math.min(3, Math.floor(4 * Math.min(1, Math.abs(r.net) / strong))), key = (r.net >= 0 ? "up" : "down") + k, end = y(r.net);
-        if (!r.run && r !== at) bins.set(key, (bins.get(key) || "") + `M${x(i) + bw / 2} ${zero}V${Math.abs(end - zero) < 1 ? zero + (r.net >= 0 ? -1 : 1) : end}`);
+        const k = Math.min(3, Math.floor(4 * Math.min(1, Math.abs(r.net) / strong))), way = toneOf(r.net), key = way + k, end = y(r.net);
+        if (!r.run && r !== at && way !== "flat") bins.set(key, (bins.get(key) || "") + `M${x(i) + bw / 2} ${zero}V${Math.abs(end - zero) < 1 ? zero + (r.net >= 0 ? -1 : 1) : end}`);
         if (!named.has(i) || x(i) > x1 - 12 || x(i) < 16) return;
         s("text", { class: "lx-tx-3", x: x(i), y: H - 5, "text-anchor": "middle", text: F.day(r.d).split(" ")[0] }, svg);
       });

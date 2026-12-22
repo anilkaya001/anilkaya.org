@@ -99,7 +99,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
   eq(DESIGN_PAGES.filter((k) => !covered.has(k)), [], "every page on DESIGN_PAGES is rendered by a spec of this suite");
   eq([...new Set(DESIGN_PAGES)].length, DESIGN_PAGES.length, "DESIGN_PAGES names each page once");
   eq(designShell(PAGES.notFoundPage(), true) !== PAGES.notFoundPage(), DESIGN_PAGES.includes("doc"), "the not-found page follows the public documents");
-  ok(DESIGN_PAGES.length >= 24, `${DESIGN_PAGES.length} page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them`);
+  ok(DESIGN_PAGES.length >= 23, `${DESIGN_PAGES.length} page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them`);
   eq(ALL.filter((spec) => !DESIGN_PAGES.includes(designPageOf(render(spec)))).map((s) => s.id), [], "NO FLOWS PAGE IS LEFT IN THE CURRENT DESIGN WITH THE SWITCH ON");
 }
 

@@ -12,7 +12,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
 
 const SPECS = ROUTES;
-ok(SPECS.length >= 20 && new Set(SPECS.map((s) => s.id)).size === SPECS.length, `every page of the route table is swept (${SPECS.length})`);
+ok(SPECS.length >= 23 && new Set(SPECS.map((s) => s.id)).size === SPECS.length, `every page of the route table is swept (${SPECS.length})`);
 
 const SIZES = (process.env.SIZES || "1920x1080,1440x820,1024x768,390x844").split(",").map((s) => s.split("x").map(Number));
 const LISTS = ".bd-body";
