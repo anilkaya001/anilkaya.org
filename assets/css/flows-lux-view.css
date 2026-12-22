@@ -169,6 +169,7 @@
   .vw { grid-template-columns: minmax(0, 1fr) 312px; }
   .vw-title { min-height: 32px; margin-bottom: 8px; }
   .vw-lead { flex-wrap: wrap; align-content: flex-start; min-height: 67px; }
+  .vw[data-state="off"] .vw-lead { min-height: 0; }
   .vw-facts { flex: 1 1 100%; gap: 32px; }
   .flows-body .vw #vwTop { flex-wrap: wrap; }
   .vw #vwTop > .vw-presets { flex: 1 1 100%; margin: 0 -8px; }

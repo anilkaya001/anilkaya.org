@@ -29,7 +29,7 @@ async function plants(rows) {
   for (const [name, files, judge, o = {}] of rows.filter(([n]) => flag("plant").test(n))) {
     const m = await W.open({ ...o, files, settle: false });
     let faults;
-    try { await settled(m.page); faults = await judge(m); } catch (e) { faults = [String(e.message).split("\n")[0]]; }
+    try { await settled(m.page); faults = await judge(m); } catch (e) { const why = String(e.message).split("\n")[0]; if (/^page\.click: Timeout/.test(why)) throw new Error(`${name}: the page could not be pressed, so nothing was judged`); faults = [why]; }
     if (faults.length) planted++; else missed.push(name);
     if (process.env.PLANTS) console.log(`  ${name}: ${faults.length ? faults[0].slice(0, 200) : "NOT CAUGHT"}`);
     await m.ctx.close();
@@ -446,12 +446,14 @@ if (runs("sad")) {
   const lost = await W.open({ search: "?t=ZZZ", api: { universe: () => ({ status: 503, body: {} }) } });
   eq((await roll(lost.page)).map((r) => r[0]).join(), "SPY,QQQ,NVDA,AAPL,TSLA,MSFT,AMZN,META", "A NAME WITHOUT A CARD on a night whose names cannot be read offers eight that always have one");
   await lost.ctx.close();
-  const dated = (page) => page.evaluate(() => { const p = document.querySelector("#vwOff .vw-names-t"), all = [...document.querySelectorAll("#vwOff .vw-names a")], bottom = Math.max(...all.map((a) => a.getBoundingClientRect().bottom)); return [...(p && p.textContent === "Largest first, with each name's move on Dec 18." ? [] : [`the moves stand under ${JSON.stringify(p && p.textContent)}`]), ...(bottom <= innerHeight ? [] : [`the last row ends ${Math.round(bottom - innerHeight)} px under the window`])]; });
+  const dated = (page) => page.evaluate(() => { const p = document.querySelector("#vwOff .vw-names-t"), all = [...document.querySelectorAll("#vwOff .vw-names a")], bottom = Math.max(...all.map((a) => a.getBoundingClientRect().bottom)); return [...(p && p.textContent === "Largest first, with each name's move on Dec 18." ? [] : [`the moves stand under ${JSON.stringify(p && p.textContent)}`]), ...(bottom <= innerHeight ? [] : [`the last row ends ${Math.round(bottom - innerHeight)} px under the window`]), ...((gap) => (gap <= 40 ? [] : [`${Math.round(gap)} px of nothing stand under the sentence`]))(document.getElementById("vwOff").getBoundingClientRect().top - document.getElementById("vwSum").getBoundingClientRect().bottom)]; });
   const nights = Array.from({ length: 900 }, (_, i) => `SY${String.fromCharCode(65 + i % 26)}${100 + i}`), full = { universe: () => ({ status: "ok", sessionDate: SESSION, t: nights, units: { chg: ["fraction", 1e4], mcap: ["usd", 1e-8] }, cols: { chg: nights.map((_, i) => i % 700 - 300), mcap: nights.map((_, i) => 9000 - i) } }) };
-  const whole = await W.open({ search: "?t=ZZZ", api: full });
-  await whole.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100);
-  clean([...await dated(whole.page), ...await fits(whole.page, "a full night")], "A NAME WITHOUT A CARD: a full night's names fill the window and no more, under a line that says what the moves are and of which day");
-  await whole.ctx.close();
+  for (const o of [{}, { width: 1024, height: 768 }]) {
+    const whole = await W.open({ search: "?t=ZZZ", api: full, ...o });
+    await whole.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100);
+    clean([...await dated(whole.page), ...await fits(whole.page, "a full night")], `A NAME WITHOUT A CARD at ${o.width || 1440} px: a full night's names fill the window and no more, under a line that says what the moves are and of which day`);
+    await whole.ctx.close();
+  }
   const undated = await W.open({ search: "?t=ZZZ", api: { universe: () => ({ ...full.universe(), sessionDate: null }) } });
   await undated.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100);
   eq((await roll(undated.page)).filter((r) => r[1]).length, 0, "and moves whose day is not known are not shown");
@@ -517,6 +519,7 @@ if (runs("sad")) {
     ["and its address is rewritten", swap(VIEWJS, [["if (!st.dead && !st.bent && next", "if (!st.dead && next"]]), (x) => bent(x.page), { search: FAR }],
     ["a name that fails leaves no way back", swap(VIEWJS, [["    if (push && asks !== location.search) history.pushState(null, \"\", asks);\n", ""]]), (x) => undo(x)],
     ["the names' moves carry no day", swap(VIEWJS, [["    if (on) put(said, \"Largest first, with each name's move on \" + F.day(on) + \".\");\n", ""]]), async (x) => { await x.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100); return dated(x.page); }, { search: "?t=ZZZ", api: full }],
+    ["an empty band stands over the names of a small desk", swap(CSS, [["  .vw[data-state=\"off\"] .vw-lead { min-height: 0; }\n", ""]]), async (x) => { await x.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100); return dated(x.page); }, { search: "?t=ZZZ", api: full, width: 1024, height: 768 }],
     ["the names run on under the window", swap(VIEWJS, [["getBoundingClientRect().top - 16) / 24)", "getBoundingClientRect().top + 60) / 24)"]]), async (x) => { await x.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100); return dated(x.page); }, { search: "?t=ZZZ", api: full }],
     ["the last price is never read again", swap(VIEWJS, [["if (!document.hidden && st.ready && Date.now() - st.priced > MS.PRICE) price(st.opened);", ""]]), (x) => again(x.page), { api: { lk: moving() } }],
     ["the last name's curve stands under the next one", swap(CSS, [[".vw:is([data-state=\"next\"], [data-state=\"off\"], [data-state=\"loading\"]) :is(#vwCanvas,", ".vw:is([data-state=\"off\"], [data-state=\"loading\"]) :is(#vwCanvas,"]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
