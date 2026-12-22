@@ -142,7 +142,7 @@
     coint: ["walks", "gap", "tied", "pull", "found"],
     financial: ["steps", "company", "band", "tail", "line"],
   });
-  const rich = (of, key, k) => { const twin = of[key + "_html"], html = k === undefined ? twin : twin && twin[k]; return html || esc((k === undefined ? of[key] : of[key][k]) || ""); };
+  const rich = (of, key, k) => { const twin = of[key + "Html"], html = k === undefined ? twin : twin && twin[k]; return html || esc((k === undefined ? of[key] : of[key][k]) || ""); };
   const para = (html) => (/^\s*<(?:p|div|section|details|table|ul|ol|pre|h\d)\b/i.test(html) ? html : "<p>" + html + "</p>").replace(/<p>\s*<\/p>/g, "");
   const SVG = "http://www.w3.org/2000/svg";
   let glyphs = null;
@@ -426,7 +426,7 @@
     return node;
   }
   function reasons(rows, st) {
-    if (!st.why && !st.why_html) return;
+    if (!st.why && !st.whyHtml) return;
     rows.forEach((row, k) => { const html = rich(st, "why", k); if (html) row.append(typeset(el("span", "quiz__why", html))); });
   }
 
@@ -531,7 +531,7 @@
         if (settled) return;
         const picked = Number(button.dataset.answer), ok = picked === current.answer;
         if (!ok) clean = false;
-        const fb = now.querySelector(".quiz__feedback"); fb.className = "quiz__feedback " + (ok ? "ok" : "err"); fb.innerHTML = ok ? rich(current, "explain") : (current.why || current.why_html) && rich(current, "why", picked) || "That action is not defensible here. Choose again."; typeset(fb);
+        const fb = now.querySelector(".quiz__feedback"); fb.className = "quiz__feedback " + (ok ? "ok" : "err"); fb.innerHTML = ok ? rich(current, "explain") : (current.why || current.whyHtml) && rich(current, "why", picked) || "That action is not defensible here. Choose again."; typeset(fb);
         if (!ok) { button.classList.add("is-out"); recordSkills(st, false, false); return; }
         settled = true;
         const held = box.contains(document.activeElement);
@@ -698,7 +698,7 @@
   }
   function wrongMsg(st, r) {
     if (r.invalid) return "That is not a number yet. Use digits, with a point or a comma.";
-    if ((st.why || st.why_html) && r.sel && rich(st, "why", +r.sel.value)) return rich(st, "why", +r.sel.value);
+    if ((st.why || st.whyHtml) && r.sel && rich(st, "why", +r.sel.value)) return rich(st, "why", +r.sel.value);
     if (st.type === "multi") return "Some are right, some are not. Try again.";
     return "Not quite. Try again.";
   }
