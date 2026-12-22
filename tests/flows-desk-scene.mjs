@@ -359,7 +359,7 @@ const MUT = [
   ["risk", "a win chance read off the model instead of the options", DESK, [["return dc ? dc.risk(r, axis) : axis === 0 ? netOf(r) : popQ(r); };", "return dc ? dc.risk(r, axis) : axis === 0 ? netOf(r) : popP(r); };"]]],
   ["risk", "the lines inside the risk repeated under the list", DESK, [["DS.past(view.all, limitNow(), riskX)", "view.shown"]]],
   ["risk", "every expiry named over the lights", SCENE, [["> 1), 2), 15,", "> 1), 99), 15,"]]],
-  ["short", "a short call's distance measured to its strike", "assets/js/flows-desk-calls.js", [["to = r.strike + r.bid;", "to = r.strike;"]]],
+  ["short", "a short call's distance measured in a year's volatility", "assets/js/flows-desk-calls.js", [["Math.log(to / r.__spot) / (iv * Math.sqrt(T)) : null;", "Math.log(to / r.__spot) / iv : null;"]]],
   ["choice", "an in-the-money bid called income", DESK, [["itm > 0 ? [\"Time value\"", "false ? [\"Time value\""]]],
   ["unset", "a desk that opens on nothing when no line is inside the usual limit", DESK, [["    if (!ownRisk) limit[axis] = DS.reach(v.all.map(riskX), axis, LIMIT[axis]);\n", ""]]],
   ["unset", "a limit that moves although the reader set it", DESK, [["    if (!ownRisk) limit[axis] =", "    limit[axis] ="]]],
