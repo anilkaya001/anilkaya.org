@@ -2,35 +2,31 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { startWorker, SESSION_SECRET } from "./worker-server.mjs";
 import { signSession } from "../shared/session.js";
+import { COURSE_STAGE_POINTS } from "../shared/course-points.js";
+import { COURSE_TOPICS } from "../shared/course-seo.js";
+import { pageLab } from "../scripts/lab/python.mjs";
 import { readFileSync } from "node:fs";
 
 const server = await startWorker();
 const BASE = server.baseURL;
 let browser;
-const TOPICS = { ols: 20, iv2sls: 31, did: 29, var: 30, panel: 30, logit: 32, gmm: 33, foundations: 32, mle: 32, forecast: 32, coint: 32, financial: 32 };
-const SLUGS = {
-  ols: "ordinary-least-squares",
-  iv2sls: "instrumental-variables-2sls",
-  did: "difference-in-differences",
-  var: "vector-autoregression",
-  panel: "panel-fixed-random-effects",
-  logit: "logit-probit",
-  gmm: "generalized-method-of-moments",
-  foundations: "statistical-foundations-simulation-asymptotics",
-  mle: "maximum-likelihood-numerical-econometrics",
-  forecast: "univariate-time-series-forecasting",
-  coint: "cointegration-vecm-state-space",
-  financial: "financial-econometrics-risk-factor-models",
-};
+const LESSONS = Object.fromEntries(COURSE_TOPICS.map(({ id }) => [id, JSON.parse(readFileSync(new URL(`../assets/data/courses/${id}.json`, import.meta.url), "utf8")).modules.flatMap((module) => module.stages)]));
+const TOPICS = Object.fromEntries(Object.entries(LESSONS).map(([id, stages]) => [id, stages.length]));
+const TOTAL = Object.values(TOPICS).reduce((sum, count) => sum + count, 0);
+const SLUGS = Object.fromEntries(COURSE_TOPICS.map(({ id, slug }) => [id, slug]));
+const at = (topic, place) => `${place} / ${TOPICS[topic]}`;
+const worth = (topic, index) => COURSE_STAGE_POINTS[topic][index];
+const packages = (code) => [...pageLab().packagesFor(code)];
 const courseRoute = (topic) => `/lab/${SLUGS[topic]}/`;
 const PAGES = ["/", "/lab/", "/lab/placement/", "/lab/review/", "/lab/challenge/", courseRoute("ols"), courseRoute("foundations"),
   "/lab/projects/macro-forecasting-desk/", "/lab/projects/fx-volatility-risk/", "/lab/projects/factor-pricing-lab/", "/articles/"];
 const stageRoute = (topic, index, nonce = index) => `${courseRoute(topic)}?test=${nonce}#s${index}`;
 
 function watch(page, ignored = () => false) {
-  const errors = [];
+  const errors = [], cut = [];
   const issued = new WeakMap();
-  page.on("request", (request) => issued.set(request, page.url()));
+  let turns = 0;
+  page.on("request", (request) => { if (request.isNavigationRequest()) turns++; issued.set(request, { turn: turns, url: page.url() }); });
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !ignored(message.text())) errors.push("console: " + message.text());
@@ -40,12 +36,17 @@ function watch(page, ignored = () => false) {
     const target = new URL(request.url());
     const navigationAborted = reason === "net::ERR_ABORTED" && request.method() === "GET" && target.origin === new URL(BASE).origin &&
       (target.pathname.startsWith("/assets/data/") || target.pathname.startsWith("/assets/fonts/") || target.pathname.startsWith("/api/"));
-    const groundLeft = (reason === "net::ERR_ABORTED" || reason === "net::ERR_BLOCKED_BY_RESPONSE") && request.method() === "GET" &&
-      target.origin === new URL(BASE).origin && target.pathname === "/assets/js/flows-glass.js" && issued.has(request) && issued.get(request) !== page.url();
+    const mayBeLeft = (reason === "net::ERR_ABORTED" || reason === "net::ERR_BLOCKED_BY_RESPONSE") && request.method() === "GET" &&
+      target.origin === new URL(BASE).origin && (target.pathname === "/assets/js/light.js" || target.pathname === "/assets/js/flows-glass.js" || target.pathname === "/assets/css/film.css" || target.pathname.startsWith("/assets/js/films/")) &&
+      issued.has(request);
     const detail = `request failed: ${request.url()} (${reason})`;
-    if (!navigationAborted && !groundLeft && !ignored(detail)) errors.push(detail);
+    if (navigationAborted || ignored(detail)) return;
+    if (mayBeLeft) cut.push({ detail, from: issued.get(request) }); else errors.push(detail);
   });
-  return () => assert.deepEqual([...new Set(errors)], [], "unexpected browser errors");
+  return () => {
+    const stayed = cut.filter(({ from }) => from.turn === turns && from.url === page.url()).map(({ detail }) => detail);
+    assert.deepEqual([...new Set([...errors, ...stayed])], [], "unexpected browser errors");
+  };
 }
 
 const contrast = (a, b) => {
@@ -197,19 +198,27 @@ try {
     for (const foreign of ["http://127.0.0.1:1/api/me", "https://example.com/assets/data/placement-bank.json", "https://cdn.jsdelivr.net/api/me"]) {
       assert.equal(failure(aborted, foreign), true, `${foreign}: another origin is not ours to forgive`);
     }
-    const left = (reason, moved, target = BASE + "/assets/js/flows-glass.js?v=1") => {
+    const left = (reason, moved, target = BASE + "/assets/js/flows-glass.js?v=1", late = false) => {
       const handlers = {};
       let at = BASE + "/lab/ordinary-least-squares/?test=1#s1";
       const clean = watch({ on: (event, handler) => { handlers[event] = handler; }, url: () => at });
-      const request = { url: () => target, method: () => "GET", failure: () => ({ errorText: reason }) };
+      const request = { url: () => target, method: () => "GET", isNavigationRequest: () => false, failure: () => ({ errorText: reason }) };
+      handlers.request({ isNavigationRequest: () => true });
+      if (moved && late) handlers.request({ isNavigationRequest: () => true });
       handlers.request(request);
-      if (moved) at = BASE + "/lab/ordinary-least-squares/?test=2#s2";
+      if (moved && !late) handlers.request({ isNavigationRequest: () => true });
       handlers.requestfailed(request);
+      if (moved && late) at = BASE + "/lab/ordinary-least-squares/?test=2#s2";
       try { clean(); return false; } catch { return true; }
     };
     for (const reason of [aborted, "net::ERR_BLOCKED_BY_RESPONSE"]) {
       assert.equal(left(reason, true), false, `the ground's worker script cut off by the next page (${reason}) is not a browser error`);
+      assert.equal(left(reason, true, undefined, true), false, `nor is one that was asked for while the next page was already on its way (${reason})`);
       assert.equal(left(reason, false), true, `the same failure on a page the test has not left (${reason}) is still reported`);
+      assert.equal(left(reason, true, BASE + "/assets/js/films/ols.js?v=1"), false, `a lesson's film cut off by the next page (${reason}) is not a browser error`);
+      assert.equal(left(reason, false, BASE + "/assets/js/films/ols.js?v=1"), true, `a film that fails on a page the test has not left (${reason}) is still reported`);
+      assert.equal(left(reason, true, BASE + "/assets/js/light.js?v=1"), false, `the films' engine, which the front page asks for late, cut off by the next page (${reason}) is not a browser error`);
+      assert.equal(left(reason, false, BASE + "/assets/js/light.js?v=1"), true, `the engine failing on a page the test has not left (${reason}) is still reported`);
       assert.equal(left(reason, true, BASE + "/assets/js/lab-core.js?v=1"), true, `another script cut off by the next page (${reason}) is still reported`);
     }
     for (const reason of ["net::ERR_CONNECTION_REFUSED", "net::ERR_FAILED", "unknown"]) {
@@ -225,8 +234,8 @@ try {
     const clean = watch(page);
     for (const route of PAGES) {
       await page.goto(BASE + route, { waitUntil: "load" });
-      if (route === courseRoute("ols")) await waitForCourse(page, "1 / 20");
-      if (route === courseRoute("foundations")) await waitForCourse(page, "1 / 32");
+      if (route === courseRoute("ols")) await waitForCourse(page, at("ols", 1));
+      if (route === courseRoute("foundations")) await waitForCourse(page, at("foundations", 1));
       if (route === "/lab/") await waitForAcademy(page);
       if (route === "/lab/review/") await page.locator("#reviewApp[aria-busy='false']").waitFor();
       if (route === "/lab/challenge/") await page.locator(".review-form").waitFor();
@@ -262,30 +271,25 @@ try {
           `[${width}px] nav tab off-screen on ${route}: ${offscreen.map((t) => `${t.label}@${Math.round(t.right)}`).join(", ")}`);
       }
       if (route === "/lab/") {
-        const today = await settledBox(page.locator(".today"));
         const heroAction = await settledBox(page.locator("#heroPrimaryCta"));
+        const summary = await settledBox(page.locator("#dashboardSummary"));
         const session = await settledBox(page.locator(".session-control"));
-        const resumeCard = await settledBox(page.locator(".dashboard-resume"));
-        const resumeAction = await settledBox(page.locator(".dashboard-resume .btn"));
+        const library = await settledBox(page.locator("#courseLibrary"));
 
         const firstCourseEl = page.locator("#labGrid .model-card").first();
         await firstCourseEl.waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
         const firstCourse = await firstCourseEl.boundingBox();
-        assert(today && today.y + today.height <= height, `[${width}px] Today surface falls below the initial viewport`);
         assert(heroAction && heroAction.height >= 44, `[${width}px] hero action is not a 44px touch target`);
         assert(session && session.height >= 44, `[${width}px] session planner is not a 44px touch target`);
-        assert(resumeAction && resumeAction.height >= 44, `[${width}px] resume action is not a 44px touch target`);
-        if (width >= 390) {
-          assert(resumeCard && resumeCard.y + resumeCard.height <= height,
-            `[${width}px] personalized next-action card falls below the fold at ${Math.round((resumeCard?.y || 0) + (resumeCard?.height || 0))}px`);
-        }
+        assert(summary && summary.y + summary.height <= height && heroAction.y + heroAction.height <= height,
+          `[${width}px] the next step falls below the initial viewport`);
         if ([390, 1024, 1280, 1440, 2048].includes(width)) {
 
           assert(firstCourse,
             `[${width}px] no course card was laid out in #labGrid within 10s — the grid ` +
             "is filled asynchronously, so this is an absent element, not a misplaced one");
-          assert(firstCourse.y <= height - 100,
-            `[${width}px] first course preview begins too late at ${Math.round(firstCourse.y)}px`);
+          assert(library && library.y <= height,
+            `[${width}px] the ideas begin too late at ${Math.round(library?.y || 0)}px, below the sky's one screen`);
         }
       }
       if (route === courseRoute("foundations") && width === 1280) {
@@ -303,9 +307,9 @@ try {
     const page = await context.newPage();
     await page.goto(BASE + "/lab/", { waitUntil: "load" });
     assert.equal(new URL(await page.locator("#heroPrimaryCta").getAttribute("href"), BASE).pathname, courseRoute("foundations"));
-    assert.match(await page.locator("#heroPrimaryCta").textContent(), /Start learning/);
+    assert.match(await page.locator("#heroPrimaryCta").textContent(), /^Start Foundations · lesson 1$/);
     assert.equal(new URL(await page.locator(".lab-hero__diagnostic").getAttribute("href"), BASE).pathname, "/lab/placement/");
-    assert.equal(await page.locator("#labGrid .model-card").count(), 12, "no-JS course catalogue disappeared");
+    assert.equal(await page.locator("#labGrid .model-card").count(), COURSE_TOPICS.length, "no-JS course catalogue disappeared");
     await context.close();
   }
 
@@ -333,7 +337,7 @@ try {
     page.on("request", (request) => requested.push(request.url()));
     const clean = watch(page);
     await page.goto(BASE + stageRoute("foundations", 1, "native-formats"), { waitUntil: "load" });
-    await waitForCourse(page, "2 / 32");
+    await waitForCourse(page, at("foundations", 2));
 
     assert(await page.locator(".cell--interactive .control__range").count() >= 1, "interactive lab has no sliders");
     const labSlider = page.locator(".cell--interactive .control__range").first();
@@ -342,42 +346,53 @@ try {
     assert.equal(await page.evaluate(() => window.__pythonLoads), 0, "interactive lab eagerly loaded Python");
 
     await page.goto(BASE + stageRoute("foundations", 3, "native-code"));
-    await waitForCourse(page, "4 / 32");
+    await waitForCourse(page, at("foundations", 4));
     assert.equal(await page.evaluate(() => window.__pythonLoads), 0, "code challenge loaded Python before Run");
     await page.getByRole("button", { name: "Reveal hint 1" }).click();
     assert(await page.locator(".quiz__feedback.hint").isVisible());
     await page.locator(".cell__run").click();
     await page.locator(".quiz__feedback.ok").waitFor();
     assert.equal(await page.evaluate(() => window.__pythonLoads), 1, "code challenge did not use one lazy Python runtime");
-    assert.deepEqual(await page.evaluate(() => window.__pythonBoots), [["numpy"]], "a NumPy-only challenge did not boot Python with NumPy alone");
+    const challenge = LESSONS.foundations[3], lab = LESSONS.foundations[1], first = packages(`${challenge.starter}\n${challenge.tests}`), later = packages(lab.template).filter((name) => !first.includes(name));
+    assert.deepEqual(first, ["numpy"], "foundations-probability-challenge stays a challenge in NumPy alone: this suite proves the small boot with it");
+    assert(later.includes("matplotlib"), "foundations-probability-lab stays a lab that draws: this suite proves the second round with it");
+    assert.deepEqual(await page.evaluate(() => window.__pythonBoots), [first], "a NumPy-only challenge did not boot Python with NumPy alone");
     assert.deepEqual(await page.evaluate(() => window.__pythonPackageLoads), [], "a NumPy-only challenge loaded packages in a second round");
     assert(!(await page.evaluate(() => window.__pythonRuns.some((code) => code.includes("matplotlib") || code.includes("pandas") || code === "_grab_figs()"))), "a NumPy-only challenge set up Matplotlib or pandas");
     await page.locator("#cPrev").click();
-    await waitForCourse(page, "3 / 32");
+    await waitForCourse(page, at("foundations", 3));
     await page.locator("#cPrev").click();
-    await waitForCourse(page, "2 / 32");
+    await waitForCourse(page, at("foundations", 2));
     await page.locator(".cell--interactive .cell__run").click();
     await page.waitForFunction(() => document.querySelector(".cell--interactive .cell__run")?.textContent.includes("Re-run"));
     assert.equal(await page.evaluate(() => window.__pythonLoads), 1, "the second stage booted another Python runtime");
-    assert.deepEqual(await page.evaluate(() => window.__pythonPackageLoads), [["scipy", "matplotlib"]], "the interactive lab did not load its missing packages in one call");
+    assert.deepEqual(await page.evaluate(() => window.__pythonPackageLoads), [later], "the interactive lab did not load its missing packages in one call");
     const labRuns = await page.evaluate(() => window.__pythonRuns);
     const setupAt = labRuns.findIndex((code) => code.includes('matplotlib.use("AGG")'));
-    const templateAt = labRuns.findIndex((code) => code.includes("import scipy") || code.includes("from scipy"));
+    const templateAt = labRuns.findIndex((code) => code.includes(lab.template.split(/\{\{\w+\}\}/)[0]));
     assert(setupAt >= 0 && templateAt > setupAt, "the Matplotlib theme was not applied before the lab ran");
     assert.equal(labRuns.filter((code) => code.includes('matplotlib.use("AGG")')).length, 1, "the Matplotlib theme was applied more than once");
     assert.equal(labRuns.at(-1), "_grab_figs()", "figures were not captured once Matplotlib was loaded");
 
     await page.goto(BASE + stageRoute("foundations", 4, "native-case"));
-    await waitForCourse(page, "5 / 32");
-    await page.locator('.case-study__choice[data-answer="0"]').click();
-    await page.locator('.case-study__choice[data-answer="0"]').click();
+    await waitForCourse(page, at("foundations", 5));
+    const steps = LESSONS.foundations[4].steps, press = (answer) => page.locator(`.case-study__choice[data-answer="${answer}"]`);
+    await press(steps[0].answer).click();
+    assert.equal(await press(steps[0].answer).isDisabled(), true, "a decision that is settled can be pressed a second time");
+    for (const [i, step] of steps.entries()) {
+      if (!i) continue;
+      const wrong = step.answer ? 0 : 1;
+      await page.locator(".case-study__step", { hasText: `Decision ${i + 1} of ${steps.length}` }).waitFor();
+      await press(wrong).click();
+      assert(await page.locator(".quiz__feedback.err").isVisible(), "a wrong later decision was taken for a right one");
+      assert.equal(await page.locator(".case-study__complete").count(), 0, "a wrong later decision closed the case");
+      await press(step.answer).click();
+    }
     await page.locator(".case-study__complete").waitFor();
 
     await page.goto(BASE + stageRoute("foundations", 5, "native-match"));
-    await waitForCourse(page, "6 / 32");
-    await page.locator('.match-lab__rows label:has-text("Good practice") select').selectOption({ label: "Use expectations for location and variance for dispersion around the mean." });
-    await page.locator('.match-lab__rows label:has-text("Diagnostic evidence") select').selectOption({ label: "units, existence of moments, and covariance terms" });
-    await page.locator('.match-lab__rows label:has-text("Failure to guard against") select').selectOption({ label: "dropping dependence terms or confusing spread with level" });
+    await waitForCourse(page, at("foundations", 6));
+    for (const pair of LESSONS.foundations[5].pairs) await page.locator(".match-lab__rows label", { hasText: pair.left }).locator("select").selectOption({ label: pair.right });
     await page.getByRole("button", { name: "Check map" }).click();
     await page.locator(".match-lab .quiz__feedback.ok").waitFor();
     assert.equal(await page.evaluate(() => window.__pythonLoads), 1, "non-code interactions loaded Python");
@@ -502,8 +517,13 @@ try {
   {
     const page = await browser.newPage();
     await page.goto(BASE + "/lab/", { waitUntil: "load" });
-    const faint = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ink-faint").trim());
-    assert(contrast(faint, "#0a0a08") >= 4.5, `--ink-faint contrast is ${contrast(faint, "#0a0a08").toFixed(2)}`);
+    const [faint, ground] = await page.evaluate(() => {
+      const held = getComputedStyle(document.documentElement), g = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const over = (name, base) => { g.clearRect(0, 0, 1, 1); if (base) { g.fillStyle = base; g.fillRect(0, 0, 1, 1); } g.fillStyle = held.getPropertyValue(name).trim(); g.fillRect(0, 0, 1, 1); return "#" + [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join(""); };
+      const ground = over("--lx-void");
+      return [over("--label-3", ground), ground];
+    });
+    assert(contrast(faint, ground) >= 4.5, `--label-3 contrast is ${contrast(faint, ground).toFixed(2)}`);
     await page.close();
   }
 
@@ -519,9 +539,13 @@ try {
     await waitForAcademy(page);
 
     assert.equal(await page.locator("#learningPaths .path-card").count(), 5, "learning paths did not render");
-    assert.equal(await page.locator("#labGrid .model-card").count(), 12, "course catalogue did not render");
-    assert.match(await page.locator(".dashboard-resume").textContent(), /2 \/ 20 complete · next lesson 3/);
-    assert((await page.locator(".dashboard-resume a").getAttribute("href")).endsWith("#s2"), "resume link did not target the first unfinished lesson");
+    assert.equal(await page.locator("#labGrid .model-card").count(), COURSE_TOPICS.length, "course catalogue did not render");
+    const third = LESSONS.ols[2], star = await page.evaluate((id) => window.SKILL_BY_ID[id].title, third.skillIds[0]), more = LESSONS.ols.some((stage, index) => index > 2 && stage.skillIds[0] === third.skillIds[0]);
+    assert.equal((await page.locator("#skySay").textContent()).trim().toLowerCase(), `next, ${star.toLowerCase()}.`);
+    assert.match((await page.locator("#dashboardSummary").textContent()).trim(), new RegExp(`^${third.estimatedMinutes} minutes, ${more ? "then .+ more lessons?" : "the last step"} to its star\\.$`));
+    assert.equal(await page.locator("#figLessons").textContent(), `2 of ${TOTAL}`);
+    assert((await page.locator('#labGrid [data-course="ols"] .lb-meta').textContent()).includes(`2 of ${TOPICS.ols} lessons`), "the course's card did not count its lessons");
+    assert((await page.locator('#labGrid [data-course="ols"] .model-card').getAttribute("href")).endsWith("#s2"), "the course's card did not target the first unfinished lesson");
     assert.match(await page.locator("#heroPrimaryCta").textContent(), /Continue OLS · lesson 3/);
     assert((await page.locator("#heroPrimaryCta").getAttribute("href")).endsWith("#s2"), "hero action did not personalize to the next lesson");
     assert.equal(await page.locator("#dashboardFocus li").count(), 3, "focus plan did not render three steps");
@@ -539,7 +563,7 @@ try {
 
     await page.fill("#courseSearch", "binary outcomes");
     await page.waitForFunction(() => document.querySelector("#courseResults")?.textContent === "1 course");
-    assert.equal((await page.locator("#labGrid .model-card h3").textContent()).trim(), "Logit & Probit (Binary Outcomes)");
+    assert.equal((await page.locator("#labGrid .model-card h3").textContent()).trim(), "Logit and probit");
 
     await page.fill("#courseSearch", "");
     await page.selectOption("#levelFilter", "Advanced");
@@ -549,7 +573,7 @@ try {
     await page.selectOption("#levelFilter", "all");
     await page.selectOption("#statusFilter", "in-progress");
     await page.waitForFunction(() => document.querySelector("#courseResults")?.textContent === "1 course");
-    assert.equal(await page.locator('#labGrid .model-card[data-status="in-progress"] h3').textContent(), "Ordinary Least Squares");
+    assert.equal(await page.locator('#labGrid .model-card[data-status="in-progress"] h3').textContent(), "Ordinary least squares");
 
     await page.fill("#courseSearch", "no-such-econometrics-method");
     await page.waitForFunction(() => document.querySelector("#courseResults")?.textContent === "0 courses");
@@ -595,9 +619,11 @@ try {
     };
     const academyReady = () => document.querySelector("#academyDashboard")?.getAttribute("aria-busy") === "false";
     for (const width of [320, 390, 1440]) {
-      const held = await topBefore("/lab/", width, "lab-ui.js", ".today__bar");
-      const rendered = await topAfter("/lab/", width, academyReady, ".today__bar");
-      assert(Math.abs(rendered - held) <= 4, `the Lab command center moved the bar ${Math.round(rendered - held)} px when it rendered at ${width} px`);
+      for (const place of ["#heroPrimaryCta", "#courseLibrary"]) {
+        const held = await topBefore("/lab/", width, "lab-ui.js", place);
+        const rendered = await topAfter("/lab/", width, academyReady, place);
+        assert(Math.abs(rendered - held) <= 4, `the Lab's sky moved ${place} ${Math.round(rendered - held)} px when it rendered at ${width} px`);
+      }
     }
     const reviewReady = () => document.querySelector("#reviewApp")?.getAttribute("aria-busy") === "false" && !document.querySelector("#reviewLive")?.hidden;
     const heldReview = await topBefore("/lab/review/", 390, "lab-review.js", "#reviewApp");
@@ -606,7 +632,10 @@ try {
     const challenge = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const challengePage = await challenge.newPage();
     await challengePage.goto(BASE + "/lab/challenge/", { waitUntil: "load" });
-    assert.notEqual(await challengePage.locator(".review-brief").evaluate((node) => getComputedStyle(node).display), "none", "the challenge page lost its brief to the Daily Review's phone collapse");
+    await challengePage.locator(".review-form").waitFor();
+    assert(await challengePage.locator(".review-form .q-name").isVisible(), "the challenge does not name the skill it asks about on a phone");
+    assert((await challengePage.locator(".review-form .q-pic").boundingBox()).height >= 120, "the challenge lost its picture on a phone");
+    assert(await challengePage.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, "the challenge overflows at 390px");
     await challenge.close();
   }
 
@@ -722,7 +751,7 @@ try {
       window.IEWTStorage.setGuideWidth(61.4);
       document.dispatchEvent(new Event("iewt:synced"));
     });
-    await page.waitForFunction(() => document.querySelector(".dashboard-resume")?.textContent.includes("3 / 20 complete"));
+    await page.waitForFunction((total) => document.querySelector("#figLessons")?.textContent === `3 of ${total}`, TOTAL);
     await page.click("#resetProgressBtn");
     assert(await page.locator("#resetDialog").evaluate((dialog) => dialog.open), "reset confirmation did not open");
     assert.match(await page.locator("#resetScope").textContent(), /Only progress on this device/);
@@ -743,7 +772,8 @@ try {
       owner: null,
       dashboardFocused: true,
     });
-    assert.match(await page.locator(".dashboard-resume").textContent(), /Statistical Foundations[\s\S]*0 \/ 32 complete · next lesson 1/);
+    assert.match(await page.locator("#dashboardSummary").textContent(), /Begin with Foundations, lesson\s1/);
+    assert.equal(await page.locator("#figLessons").textContent(), `0 of ${TOTAL}`);
     clean();
     await context.close();
   }
@@ -766,7 +796,7 @@ try {
     await waitForAcademy(page);
     assert.match(await page.locator("#heroPrimaryCta").textContent(), /Start DiD · lesson 1/);
     assert.equal(new URL(await page.locator("#heroPrimaryCta").getAttribute("href"), BASE).pathname, courseRoute("did"));
-    assert.match(await page.locator(".dashboard-resume h2").textContent(), /Difference-in-Differences/);
+    assert.equal(await page.locator("#skyPlay").getAttribute("data-play"), "did");
     assert.match(await page.locator("#dashboardSummary").textContent(), /applied diagnostic result recommends DiD first/i);
     assert.equal((await page.locator(".lab-hero__diagnostic").textContent()).trim(), "Retake diagnostic");
     assert.deepEqual(await page.evaluate(() => window.IEWTStorage.progress()), {}, "placement seeded course completion");
@@ -996,14 +1026,12 @@ try {
     await page.locator(".course-loading").waitFor();
     assert.equal(await page.locator("#course").getAttribute("aria-busy"), "true");
     releasePayload();
-    await page.waitForFunction(() => document.querySelector("#cPos")?.textContent.trim() === "1 / 20");
+    await page.waitForFunction((said) => document.querySelector("#cPos")?.textContent.trim() === said, at("ols", 1));
     assert.equal(await page.locator("#course").getAttribute("aria-busy"), "false");
     assert.equal(requested.filter((path) => path === "/assets/data/courses/ols/manifest.json").length, 1, "course manifest was not fetched exactly once");
     assert.equal(requested.filter((path) => path === "/assets/data/courses/ols/ols-line.json").length, 1, "selected module payload was not fetched exactly once");
     assert(!requested.includes("/assets/data/courses/ols.json"), "course aggregate loaded despite a valid module manifest");
-    for (const script of ["/assets/js/curriculum.js", "/assets/js/curriculum-data.js", "/assets/js/curriculum-questions.js"]) {
-      assert(!requested.includes(script), `course downloaded authoring bundle ${script}`);
-    }
+    assert(!requested.some((path) => /^\/(?:courses|scripts)\/|\/(?:maths|proof)\.json$/.test(path)), "course downloaded a file of the lessons' source");
     assert(!requested.some((path) => /^\/assets\/data\/courses\/(?!ols\/)/.test(path)), "course downloaded another topic payload");
     assert(!requested.some((path) => /^\/assets\/data\/courses\/ols\/(?!manifest\.json$|ols-line\.json$)/.test(path)), "course downloaded an unrelated module payload");
     const firstModule = await page.evaluate(() => ({
@@ -1039,7 +1067,7 @@ try {
       };
     });
     releaseModule();
-    await waitForCourse(page, "1 / 20");
+    await waitForCourse(page, at("ols", 1));
     const top = await page.evaluate(() => Math.round(document.querySelector(".course-main").getBoundingClientRect().top));
     assert.deepEqual(skeleton, { stage: 0, modules: 4, current: "0", top }, "the module nav filled after the skeleton painted and pushed the first stage down");
     clean();
@@ -1057,7 +1085,7 @@ try {
     });
     const clean = watch(page);
     await page.goto(BASE + stageRoute("ols", 4, "module-crossing"), { waitUntil: "load" });
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     const crossing = await page.evaluate(() => new Promise((resolve) => {
       const stage = document.querySelector("#cStage");
       const left = stage.querySelector(".stage__kicker").textContent;
@@ -1077,7 +1105,7 @@ try {
       };
       requestAnimationFrame(tick);
     }));
-    assert.equal(crossing.pos, "5 / 20", "the next module resolved while it was held");
+    assert.equal(crossing.pos, at("ols", 5), "the next module resolved while it was held");
     assert(crossing.reshown < 0.05, `the stage just left faded back in to opacity ${crossing.reshown} while the next module loaded`);
     assert.equal(crossing.early, 0, "the loading status showed before the crossing had waited");
     await page.waitForFunction(() => document.querySelector("#cTurn")?.textContent === "Loading module…");
@@ -1095,7 +1123,7 @@ try {
     });
     assert.deepEqual(held, { inert: true, busy: "true", role: "status", hittable: false }, "the stage just left stayed interactive and unannounced while the next module loaded");
     releaseModule();
-    await waitForCourse(page, "6 / 20");
+    await waitForCourse(page, at("ols", 6));
     await page.waitForFunction(() => getComputedStyle(document.querySelector("#cStage")).opacity === "1");
     assert.notEqual(await page.locator("#cStage .stage__kicker").textContent(), crossing.left);
     assert.deepEqual(await page.evaluate(() => ({
@@ -1118,7 +1146,7 @@ try {
     });
     const clean = watch(page);
     await page.goto(BASE + stageRoute("ols", 4, "module-crossing-back"), { waitUntil: "load" });
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     const left = await page.locator("#cStage .stage__kicker").textContent();
     await page.click("#cNext");
     await page.waitForTimeout(400);
@@ -1149,7 +1177,7 @@ try {
       dimmed: await page.evaluate(() => Math.min(...window.__stageOpacity) < 0.99),
       focused: await page.evaluate(() => document.activeElement?.dataset.reading === "1"),
       y: await page.evaluate(() => Math.round(scrollY)),
-    }, { pos: "5 / 20", kicker: left, hash: "#s4", dimmed: false, focused: true, y: reading.y }, "a module that arrived after the reader turned back replaced, re-faded, refocused or scrolled the stage they returned to");
+    }, { pos: at("ols", 5), kicker: left, hash: "#s4", dimmed: false, focused: true, y: reading.y }, "a module that arrived after the reader turned back replaced, re-faded, refocused or scrolled the stage they returned to");
     clean();
     await context.close();
   }
@@ -1160,10 +1188,10 @@ try {
     await page.route("**/assets/data/courses/ols/ols-math.json*", (route) => route.abort());
     const clean = watch(page, (text) => text.includes("/assets/data/courses/ols/ols-math.json") || text === "Failed to load resource: net::ERR_FAILED");
     await page.goto(BASE + stageRoute("ols", 4, "module-crossing-failed"), { waitUntil: "load" });
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     await page.click("#cNext");
     await page.waitForFunction(() => document.querySelector("#cStage").style.opacity === "1" && getComputedStyle(document.querySelector("#cStage")).opacity === "1");
-    assert.equal((await page.locator("#cPos").textContent()).trim(), "5 / 20", "a failed module crossing moved the reader");
+    assert.equal((await page.locator("#cPos").textContent()).trim(), at("ols", 5), "a failed module crossing moved the reader");
     assert.equal(await page.locator("#cStage .stage__guide").count(), 1, "a failed module crossing left the stage empty");
     clean();
     await context.close();
@@ -1180,7 +1208,7 @@ try {
     });
     const clean = watch(page);
     await page.goto(BASE + stageRoute("ols", 4, "module-crossing-held-input"), { waitUntil: "load" });
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     await page.click("#cNext");
     await page.waitForFunction(() => document.querySelector("#cTurn")?.textContent === "Loading module…");
     assert.equal(await page.evaluate(() => {
@@ -1191,15 +1219,15 @@ try {
     await page.keyboard.press("Alt+ArrowRight");
     await page.waitForTimeout(300);
     releaseModule();
-    await page.waitForFunction(() => {
+    await page.waitForFunction((said) => {
       const stage = document.querySelector("#cStage");
-      return !stage.inert && getComputedStyle(stage).opacity === "1" && document.querySelector("#cPos").textContent.trim() !== "5 / 20";
-    });
+      return !stage.inert && getComputedStyle(stage).opacity === "1" && document.querySelector("#cPos").textContent.trim() !== said;
+    }, at("ols", 5));
     assert.deepEqual(await page.evaluate(() => ({
       pos: document.querySelector("#cPos").textContent.trim(),
       hash: location.hash,
       progress: window.IEWTStorage.progress(),
-    })), { pos: "6 / 20", hash: "#s5", progress: {} }, "Next or Alt+ArrowRight during a pending module crossing skipped or completed the stage the reader had not seen");
+    })), { pos: at("ols", 6), hash: "#s5", progress: {} }, "Next or Alt+ArrowRight during a pending module crossing skipped or completed the stage the reader had not seen");
     clean();
     await context.close();
   }
@@ -1211,7 +1239,7 @@ try {
     await page.route("**/assets/data/courses/ols/ols-math.json*", (route) => fail ? route.abort() : route.continue());
     const clean = watch(page, (text) => text.includes("/assets/data/courses/ols/ols-math.json") || text === "Failed to load resource: net::ERR_FAILED");
     await page.goto(BASE + stageRoute("ols", 4, "module-crossing-retry"), { waitUntil: "load" });
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     const next = (await page.locator("#cNext").textContent()).trim();
     await page.evaluate(() => {
       const control = document.querySelector("#cStage button:not([disabled])");
@@ -1226,18 +1254,18 @@ try {
       hash: location.hash,
       next: document.querySelector("#cNext").textContent.trim(),
       focused: document.activeElement?.dataset.reading === "1",
-    })), { pos: "5 / 20", hash: "#s4", next, focused: true }, "a failed module crossing left the URL on the stage that never showed or dropped the reader's focus");
+    })), { pos: at("ols", 5), hash: "#s4", next, focused: true }, "a failed module crossing left the URL on the stage that never showed or dropped the reader's focus");
     fail = false;
     await page.click("#cNext");
-    await page.waitForFunction(() => {
+    await page.waitForFunction((said) => {
       const stage = document.querySelector("#cStage");
-      return !stage.inert && getComputedStyle(stage).opacity === "1" && document.querySelector("#cPos").textContent.trim() !== "5 / 20";
-    });
+      return !stage.inert && getComputedStyle(stage).opacity === "1" && document.querySelector("#cPos").textContent.trim() !== said;
+    }, at("ols", 5));
     assert.deepEqual(await page.evaluate(() => ({
       pos: document.querySelector("#cPos").textContent.trim(),
       hash: location.hash,
       progress: window.IEWTStorage.progress(),
-    })), { pos: "6 / 20", hash: "#s5", progress: {} }, "retrying after a failed module crossing landed past the stage that never showed");
+    })), { pos: at("ols", 6), hash: "#s5", progress: {} }, "retrying after a failed module crossing landed past the stage that never showed");
     clean();
     await context.close();
   }
@@ -1266,7 +1294,7 @@ try {
       pos: document.querySelector("#cPos").textContent.trim(),
       hash: location.hash,
       progress: window.IEWTStorage.progress(),
-    })), { pos: "1 / 20", hash: "", progress: {} }, "a control pressed before the first stage painted moved or completed the course");
+    })), { pos: at("ols", 1), hash: "", progress: {} }, "a control pressed before the first stage painted moved or completed the course");
     clean();
     await context.close();
   }
@@ -1277,7 +1305,7 @@ try {
     const clean = watch(page);
     const prefetched = page.waitForResponse((response) => new URL(response.url()).pathname === "/assets/data/courses/ols/ols-math.json");
     await page.goto(BASE + stageRoute("ols", 4, "module-rapid-next"), { waitUntil: "load" });
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     await (await prefetched).finished();
     await page.waitForTimeout(300);
     await page.evaluate(() => {
@@ -1285,10 +1313,10 @@ try {
       next.click();
       next.click();
     });
-    await page.waitForFunction(() => {
+    await page.waitForFunction((said) => {
       const stage = document.querySelector("#cStage");
-      return !stage.inert && getComputedStyle(stage).opacity === "1" && document.querySelector("#cPos").textContent.trim() === "7 / 20";
-    });
+      return !stage.inert && getComputedStyle(stage).opacity === "1" && document.querySelector("#cPos").textContent.trim() === said;
+    }, at("ols", 7));
     assert.deepEqual(await page.evaluate(() => window.IEWTStorage.progress()), {}, "a rapid second Next completed a reading the reader never saw");
     clean();
     await context.close();
@@ -1319,7 +1347,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
     releaseModule();
-    await waitForCourse(page, "1 / 20");
+    await waitForCourse(page, at("ols", 1));
     await page.waitForTimeout(600);
     const shift = await page.evaluate(() => window.__shift);
     assert(shift < 0.05, `the course page shifted ${shift.toFixed(3)} while the first stage loaded on a 390 px viewport`);
@@ -1339,7 +1367,7 @@ try {
     });
     const clean = watch(page, (text) => text.includes("/assets/data/courses/ols/ols-math.json"));
     await page.goto(BASE + stageRoute("ols", 4, "module-crossing-stalled"), { waitUntil: "load" });
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     const left = await page.locator("#cStage .stage__kicker").textContent();
     await page.click("#cNext");
     await page.waitForFunction(() => document.querySelector("#cTurn")?.textContent === "Loading module…");
@@ -1351,7 +1379,7 @@ try {
       busy: document.querySelector("#cStage").getAttribute("aria-busy"),
       status: document.querySelector("#cTurn")?.textContent,
       toast: document.querySelector(".toast")?.textContent,
-    })), { pos: "5 / 20", kicker: left, busy: null, status: "", toast: "This module could not load. Your progress is safe." }, "a stalled module request never gave the reader their stage back");
+    })), { pos: at("ols", 5), kicker: left, busy: null, status: "", toast: "This module could not load. Your progress is safe." }, "a stalled module request never gave the reader their stage back");
     releaseModule();
     clean();
     await context.close();
@@ -1363,9 +1391,9 @@ try {
     const page = await context.newPage();
     const clean = watch(page);
     await page.goto(BASE + stageRoute("ols", 4, "module-no-timeout"), { waitUntil: "load" });
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     await page.click("#cNext");
-    await waitForCourse(page, "6 / 20");
+    await waitForCourse(page, at("ols", 6));
     clean();
     await context.close();
   }
@@ -1390,15 +1418,15 @@ try {
     page.on("request", (request) => requested.push(new URL(request.url()).pathname));
     const clean = watch(page);
     await page.goto(BASE + stageRoute("ols", 3, "module-prefetch"), { waitUntil: "load" });
-    await waitForCourse(page, "4 / 20");
+    await waitForCourse(page, at("ols", 4));
     await page.waitForTimeout(1600);
     assert(!requested.includes("/assets/data/courses/ols/ols-math.json"), "a stage inside a module prefetched the next module");
     const prefetch = page.waitForRequest((request) => new URL(request.url()).pathname === "/assets/data/courses/ols/ols-math.json", { timeout: 5000 });
     await page.click("#cNext");
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     await (await prefetch).response();
     await page.click("#cNext");
-    await waitForCourse(page, "6 / 20");
+    await waitForCourse(page, at("ols", 6));
     assert.equal(requested.filter((path) => path === "/assets/data/courses/ols/ols-math.json").length, 1, "the module crossing refetched the prefetched module");
     assert(!requested.some((path) => /^\/assets\/data\/courses\/ols\/ols-(inference|assumptions)\.json$/.test(path)), "the last stage of a module prefetched more than the next module");
     clean();
@@ -1410,21 +1438,21 @@ try {
     const page = await context.newPage();
     const clean = watch(page);
     await page.goto(BASE + stageRoute("ols", 0, "read-completion"), { waitUntil: "load" });
-    await page.waitForFunction(() => document.querySelector("#cPos")?.textContent.trim() === "1 / 20");
+    await page.waitForFunction((said) => document.querySelector("#cPos")?.textContent.trim() === said, at("ols", 1));
     assert.deepEqual(await page.evaluate(() => window.IEWTStorage.progress()), {}, "displaying a reading auto-completed it");
     assert.match((await page.locator("#cNext").textContent()).trim(), /^Complete & next/);
 
     await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(80);
-    assert.equal((await page.locator("#cPos").textContent()).trim(), "1 / 20", "bare ArrowRight navigated stages");
+    assert.equal((await page.locator("#cPos").textContent()).trim(), at("ols", 1), "bare ArrowRight navigated stages");
     await page.keyboard.press("Alt+ArrowRight");
-    await page.waitForFunction(() => document.querySelector("#cPos")?.textContent.trim() === "2 / 20");
+    await page.waitForFunction((said) => document.querySelector("#cPos")?.textContent.trim() === said, at("ols", 2));
     assert.deepEqual(await page.evaluate(() => window.IEWTStorage.progress()), {}, "keyboard navigation completed a reading");
     await page.keyboard.press("Alt+ArrowLeft");
-    await page.waitForFunction(() => document.querySelector("#cPos")?.textContent.trim() === "1 / 20");
+    await page.waitForFunction((said) => document.querySelector("#cPos")?.textContent.trim() === said, at("ols", 1));
 
     await page.click("#cNext");
-    await page.waitForFunction(() => document.querySelector("#cPos")?.textContent.trim() === "2 / 20");
+    await page.waitForFunction((said) => document.querySelector("#cPos")?.textContent.trim() === said, at("ols", 2));
     assert.deepEqual(await page.evaluate(() => window.IEWTStorage.progress()), { ols: { done: [0] } });
     assert.deepEqual(await page.locator("#cProgress").evaluate((node) => ({
       role: node.getAttribute("role"),
@@ -1432,7 +1460,7 @@ try {
       max: node.getAttribute("aria-valuemax"),
       now: node.getAttribute("aria-valuenow"),
       label: node.getAttribute("aria-label"),
-    })), { role: "progressbar", min: "0", max: "100", now: "5", label: "Course completion" });
+    })), { role: "progressbar", min: "0", max: "100", now: String(Math.round(100 / TOPICS.ols)), label: "Course completion" });
     clean();
     await context.close();
   }
@@ -1456,17 +1484,8 @@ try {
     const page = await context.newPage();
     await page.goto(BASE + "/lab/", { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
-    const metrics = await page.evaluate(() => {
-      const widths = [...document.querySelectorAll(".pill a")].map((link) => Math.round(link.getBoundingClientRect().width));
-      const indicator = document.querySelector(".pill__ind").getBoundingClientRect();
-      const current = document.querySelector(".pill a.is-current").getBoundingClientRect();
-      return {
-        equal: new Set(widths).size === 1,
-        aligned: Math.abs(indicator.left - current.left) < 2 && Math.abs(indicator.width - current.width) < 2,
-        transition: getComputedStyle(document.querySelector(".pill__ind")).transitionProperty,
-      };
-    });
-    assert(metrics.equal && metrics.aligned && metrics.transition === "transform", `pill metrics: ${JSON.stringify(metrics)}`);
+    const rooms = await page.evaluate(() => [...document.querySelectorAll(".pill a")].map((link) => [link.textContent.trim(), link.getAttribute("aria-current"), link.getBoundingClientRect().height >= 32]));
+    assert.deepEqual(rooms, [["Home", null, true], ["Lab", "page", true], ["Flows", null, true], ["Articles", null, true]], `rooms of the bar: ${JSON.stringify(rooms)}`);
     await context.close();
   }
 
@@ -1474,7 +1493,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     const page = await context.newPage();
     await page.goto(BASE + stageRoute("ols", 1, "touch-code"), { waitUntil: "load" });
-    await waitForCourse(page, "2 / 20");
+    await waitForCourse(page, at("ols", 2));
     const editor = await page.evaluate(() => {
       const input = getComputedStyle(document.querySelector(".cell__editor"));
       const overlay = getComputedStyle(document.querySelector(".cell__hl"));
@@ -1487,19 +1506,19 @@ try {
       assert(box && box.width >= 44 && box.height >= 44, `${selector} is ${box?.width}×${box?.height}`);
     }
     await page.goto(BASE + stageRoute("ols", 2, "touch-range"), { waitUntil: "load" });
-    await waitForCourse(page, "3 / 20");
+    await waitForCourse(page, at("ols", 3));
     const range = await page.locator(".control__range").first().boundingBox();
     assert(range && range.width >= 44 && range.height >= 44, `range input is ${range?.width}×${range?.height}`);
     await page.goto(BASE + stageRoute("ols", 4, "touch-choice"), { waitUntil: "load" });
-    await waitForCourse(page, "5 / 20");
+    await waitForCourse(page, at("ols", 5));
     const choice = await page.locator(".quiz__choice").first().boundingBox();
     assert(choice && choice.width >= 44 && choice.height >= 44, `quiz choice is ${choice?.width}×${choice?.height}`);
     await page.goto(BASE + stageRoute("ols", 13, "touch-numeric"), { waitUntil: "load" });
-    await waitForCourse(page, "14 / 20");
+    await waitForCourse(page, at("ols", 14));
     const numeric = await page.locator(".q-num").boundingBox();
     assert(numeric && numeric.width >= 44 && numeric.height >= 44, `numeric input is ${numeric?.width}×${numeric?.height}`);
     await page.goto(BASE + stageRoute("iv2sls", 20, "touch-blank"), { waitUntil: "load" });
-    await waitForCourse(page, "21 / 31");
+    await waitForCourse(page, at("iv2sls", 21));
     const blank = await page.locator(".q-blank").boundingBox();
     assert(blank && blank.width >= 44 && blank.height >= 44, `blank input is ${blank?.width}×${blank?.height}`);
     await context.close();
@@ -1507,7 +1526,7 @@ try {
     const wideTouch = await browser.newContext({ viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     const widePage = await wideTouch.newPage();
     await widePage.goto(BASE + stageRoute("ols", 1, "touch-splitter"), { waitUntil: "load" });
-    await waitForCourse(widePage, "2 / 20");
+    await waitForCourse(widePage, at("ols", 2));
     const splitter = await widePage.locator(".stage__handle").boundingBox();
     assert(splitter && splitter.width >= 44 && splitter.height >= 44, `splitter is ${splitter?.width}×${splitter?.height}`);
     await wideTouch.close();
@@ -1516,11 +1535,11 @@ try {
   {
     const page = await browser.newPage();
     await page.goto(BASE + courseRoute("ols"), { waitUntil: "load" });
-    await waitForCourse(page, "1 / 20");
-    assert.equal((await page.locator("#cPos").textContent()).trim(), "1 / 20");
+    await waitForCourse(page, at("ols", 1));
+    assert.equal((await page.locator("#cPos").textContent()).trim(), at("ols", 1));
     assert.equal(await page.locator('.course-nav__mod[aria-current="step"]').count(), 1);
     await page.click("#cNext"); await page.click("#cNext"); await page.click("#cNext");
-    await page.waitForFunction(() => document.querySelector("#cPos").textContent.trim() === "4 / 20");
+    await page.waitForFunction((said) => document.querySelector("#cPos").textContent.trim() === said, at("ols", 4));
     assert.equal(await page.locator('.course-nav__mod[aria-current="step"]').count(), 1);
     await page.locator(".course-nav__mod").nth(1).click();
     await page.waitForFunction(() => document.querySelectorAll(".course-nav__mod")[1]?.getAttribute("aria-current") === "step");
@@ -1546,16 +1565,16 @@ try {
     const page = await context.newPage();
     const clean = watch(page);
     await page.goto(BASE + stageRoute("ols", 3), { waitUntil: "load" });
-    await waitForCourse(page, "4 / 20");
+    await waitForCourse(page, at("ols", 4));
     await page.waitForFunction(() => window.Auth.status() === "ready" && !!window.Auth.user());
-    await page.check('input[value="2"]');
+    await page.check(`input[value="${stage.answer}"]`);
     await page.click(".quiz__check");
     await page.waitForSelector(".quiz__feedback.ok");
     await page.waitForFunction(() => window.IEWTStorage.skillOutbox().length === 0);
     const dump = await server.d1("SELECT item_id, skill_id FROM skill_attempts WHERE user_id = 'g_skill_e2e'");
     assert(dump.includes("ols:ols-line-04") && !dump.includes("ols-line-04-core"), "a graded course answer reached D1 under its course:stage id");
     await page.reload({ waitUntil: "load" });
-    await waitForCourse(page, "4 / 20");
+    await waitForCourse(page, at("ols", 4));
     await page.waitForFunction(() => window.Auth.status() === "ready" && !!window.Auth.user());
     const stored = await server.d1("SELECT skill_id || '=' || attempts || '/' || correct AS kv FROM skill_mastery WHERE user_id = 'g_skill_e2e'");
     assert(stored.includes(skillId + "=1/1"), "the server holds the skill record the answer made");
@@ -1589,7 +1608,7 @@ try {
   {
     const page = await browser.newPage();
     await page.goto(BASE + stageRoute("ols", 13), { waitUntil: "load" });
-    await waitForCourse(page, "14 / 20");
+    await waitForCourse(page, at("ols", 14));
     await page.fill(".q-num", "36");
     const state = await page.evaluate(() => {
       const input = document.querySelector(".q-num");
@@ -1601,7 +1620,7 @@ try {
         progress: document.querySelector("#cBar").style.width,
       };
     });
-    assert.deepEqual(state, { sameInput: true, answer: "36", progress: "5%" });
+    assert.deepEqual(state, { sameInput: true, answer: "36", progress: `${Math.round(100 / TOPICS.ols)}%` });
     await page.close();
   }
 
@@ -1628,7 +1647,7 @@ try {
     await context.addInitScript(() => localStorage.setItem("iewt:splitW", "61.4"));
     const page = await context.newPage();
     await page.goto(BASE + stageRoute("ols", 1), { waitUntil: "load" });
-    await waitForCourse(page, "2 / 20");
+    await waitForCourse(page, at("ols", 2));
     const migrated = await page.evaluate(() => ({
       width: document.querySelector(".stage__split").style.getPropertyValue("--guideW"),
       current: localStorage.getItem("iewt:guideW"), legacy: localStorage.getItem("iewt:splitW"),
@@ -1643,7 +1662,7 @@ try {
     assert.equal(await page.locator(".stage__handle").getAttribute("aria-valuenow"), "72");
     assert.equal((await page.locator("#cPos").textContent()).trim(), position);
     await page.reload({ waitUntil: "load" });
-    await waitForCourse(page, "2 / 20");
+    await waitForCourse(page, at("ols", 2));
     assert.equal(await page.locator(".stage__handle").getAttribute("aria-valuenow"), "72");
     await context.close();
   }
@@ -1658,8 +1677,8 @@ try {
     const page = await blocked.newPage();
     const clean = watch(page);
     await page.goto(BASE + stageRoute("ols", 1), { waitUntil: "load" });
-    await waitForCourse(page, "2 / 20");
-    assert.equal((await page.locator("#cPos").textContent()).trim(), "2 / 20");
+    await waitForCourse(page, at("ols", 2));
+    assert.equal((await page.locator("#cPos").textContent()).trim(), at("ols", 2));
     assert(await page.locator(".cell__editor").isVisible());
     clean();
     await blocked.close();
@@ -1671,7 +1690,7 @@ try {
     });
     const malformedPage = await malformed.newPage();
     await malformedPage.goto(BASE + courseRoute("ols"), { waitUntil: "load" });
-    await waitForCourse(malformedPage, "1 / 20");
+    await waitForCourse(malformedPage, at("ols", 1));
     const repaired = await malformedPage.evaluate(() => ({ progress: JSON.parse(localStorage.getItem("iewt:progress")), gamify: JSON.parse(localStorage.getItem("iewt:gamify")) }));
     assert.equal(typeof repaired.progress, "object");
     assert.deepEqual(Object.keys(repaired.gamify).sort(), ["last", "points", "streak"]);
@@ -1685,8 +1704,8 @@ try {
     });
     const quotaPage = await quota.newPage();
     await quotaPage.goto(BASE + stageRoute("ols", 4), { waitUntil: "load" });
-    await waitForCourse(quotaPage, "5 / 20");
-    await quotaPage.check('input[value="false"]');
+    await waitForCourse(quotaPage, at("ols", 5));
+    await quotaPage.check(`input[value="${LESSONS.ols[4].answer}"]`);
     await quotaPage.click(".quiz__check");
     const quotaState = await quotaPage.evaluate(() => ({
       done: window.IEWTStorage.progress().ols.done,
@@ -1718,7 +1737,7 @@ try {
     const page = await context.newPage();
     const clean = watch(page, (value) => value.includes("cdn.jsdelivr.net"));
     await page.goto(BASE + stageRoute("ols", 1), { waitUntil: "load" });
-    await waitForCourse(page, "2 / 20");
+    await waitForCourse(page, at("ols", 2));
     await page.click(".cell__run");
     const boot = page.locator("#labBoot.show");
     await boot.waitFor();
@@ -1726,7 +1745,7 @@ try {
     assert((await boot.textContent()).trim().length > 0, "boot status text missing");
     assert.equal((await boot.textContent()).trim(), "Loading Python · NumPy · pandas · SciPy · statsmodels · Matplotlib…", "boot status does not name the packages being loaded");
     await page.goto(BASE + stageRoute("ols", 2), { waitUntil: "load" });
-    await waitForCourse(page, "3 / 20");
+    await waitForCourse(page, at("ols", 3));
     const launch = page.locator(".cell--interactive .cell__run");
     await launch.click();
     await page.waitForFunction(() => document.querySelector(".cell--interactive .cell__run")?.textContent === "Running…");
@@ -1782,15 +1801,16 @@ try {
     const page = await context.newPage();
     const clean = watch(page);
     await page.goto(BASE + stageRoute("ols", 1, "lazy-statsmodels"), { waitUntil: "load" });
-    await waitForCourse(page, "2 / 20");
+    await waitForCourse(page, at("ols", 2));
     await page.locator(".stage__work .cell__run").click();
     await page.waitForFunction(() => { const b = document.querySelector(".stage__work .cell__run"); return !b.disabled && b.textContent.includes("Run") && !b.textContent.includes("Running"); });
+    assert.deepEqual(packages(LESSONS.ols[1].code), ["numpy", "pandas", "scipy", "statsmodels", "matplotlib"], "ols-line-02 stays a lesson that estimates with statsmodels and draws: this suite proves the full boot with it");
     assert.deepEqual(await page.evaluate(() => window.__pythonBoots), [["numpy", "pandas", "scipy", "statsmodels", "matplotlib"]], "a statsmodels stage did not resolve its whole package set at boot");
     assert.deepEqual(await page.evaluate(() => window.__pythonPackageLoads), [], "a statsmodels stage loaded packages in a second round");
     assert.equal(await page.evaluate(() => window.__pythonRuns.at(-1)), "_grab_figs()", "the statsmodels stage did not capture its figures");
 
     await page.goto(BASE + stageRoute("foundations", 2, "lazy-retry"), { waitUntil: "load" });
-    await waitForCourse(page, "3 / 32");
+    await waitForCourse(page, at("foundations", 3));
     const cell = page.locator(".stage__work .cell");
     const runEdited = async (code) => {
       await cell.locator(".cell__editor").fill(code);
@@ -1799,7 +1819,7 @@ try {
       await page.waitForFunction(() => { const b = document.querySelector(".stage__work .cell__run"); return !b.disabled && !b.textContent.includes("Running"); });
       return {
         runs: await page.evaluate((from) => window.__pythonRuns.slice(from), before),
-        error: await cell.locator(".cell__out .err").count() ? await cell.locator(".cell__out .err").textContent() : null,
+        error: await page.locator(".cell__out .err").count() ? await page.locator(".cell__out .err").textContent() : null,
       };
     };
     const count = (runs, code) => runs.filter((ran) => ran === code).length;
@@ -1831,14 +1851,14 @@ try {
     assert.equal((await page.locator("#labBoot .boot__txt").textContent()).trim().length > 0, true, "boot status text emptied");
 
     await page.goto(BASE + stageRoute("foundations", 2, "lazy-semicolon"), { waitUntil: "load" });
-    await waitForCourse(page, "3 / 32");
+    await waitForCourse(page, at("foundations", 3));
     result = await runEdited("import numpy as np; import scipy.stats as st\nprint('ok')");
     assert.equal(result.error, null, "a second import after a semicolon failed");
     assert.deepEqual(await page.evaluate(() => window.__pythonBoots), [["numpy", "scipy"]], "an import after a semicolon was not part of the boot set");
     assert.equal(count(result.runs, "import numpy as np; import scipy.stats as st\nprint('ok')"), 1, "an import after a semicolon needed a retry");
 
     await page.goto(BASE + stageRoute("foundations", 2, "lazy-continuation"), { waitUntil: "load" });
-    await waitForCourse(page, "3 / 32");
+    await waitForCourse(page, at("foundations", 3));
     const spread = "import numpy as np, \\\n    scipy.stats as st, \\\n    statsmodels.api as sm\nprint('ok')";
     result = await runEdited(spread);
     assert.equal(result.error, null, "two packages the scan missed were not both recovered by the one retry");
@@ -1883,7 +1903,7 @@ try {
     const page = await context.newPage();
     const clean = watch(page);
     await page.goto(BASE + stageRoute("foundations", 2, "overlap"), { waitUntil: "load" });
-    await waitForCourse(page, "3 / 32");
+    await waitForCourse(page, at("foundations", 3));
 
     const first = await page.evaluate(async () => {
       const cell = () => ({ out: document.createElement("div") });
@@ -1918,7 +1938,7 @@ try {
     assert.equal(second.after, "(hidden)", "the status stayed up after every run finished");
 
     await page.goto(BASE + stageRoute("foundations", 1, "focus"), { waitUntil: "load" });
-    await waitForCourse(page, "2 / 32");
+    await waitForCourse(page, at("foundations", 2));
     const launchButton = page.locator(".cell--interactive .cell__run");
     await launchButton.focus();
     await page.keyboard.press("Enter");
@@ -1926,7 +1946,7 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement === document.querySelector(".cell--interactive .cell__run")), true, "keyboard focus was lost when Launch ran");
 
     await page.goto(BASE + stageRoute("foundations", 2, "focus-cell"), { waitUntil: "load" });
-    await waitForCourse(page, "3 / 32");
+    await waitForCourse(page, at("foundations", 3));
     await page.locator(".stage__work .cell__run").focus();
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => { const b = document.querySelector(".stage__work .cell__run"); return !b.disabled && !b.textContent.includes("Running"); });
@@ -1968,23 +1988,27 @@ try {
     await context.close();
   }
 
-  await solve(stageRoute("ols", 4), (page) => page.check('input[value="false"]'), 10, true);
-  await solve(stageRoute("ols", 3), (page) => page.check('input[value="2"]'), 15, false);
-  await solve(stageRoute("ols", 13), (page) => page.fill(".q-num", "36"), 20, false);
-  await solve(stageRoute("ols", 19), async (page) => {
-    for (const value of [0, 1, 2]) await page.check(`input[value="${value}"]`);
-  }, 20, false);
-  await solve(stageRoute("iv2sls", 20), (page) => page.fill(".q-blank", "  THE fitted values. "), 15, false);
-  await solve(stageRoute("iv2sls", 29), (page) => page.fill(".q-num", "−3.6"), 20, false);
+  const pick = (values) => async (page) => { for (const value of values) await page.check(`input[value="${value}"]`); };
+  const type = (selector, text) => (page) => page.fill(selector, text);
+  const asked = (topic, index, kind) => { const lesson = LESSONS[topic][index]; assert.equal(lesson.type, kind, `${topic} ${index} is a ${kind}`); return lesson; };
+  await solve(stageRoute("ols", 4), pick([asked("ols", 4, "truefalse").answer]), worth("ols", 4), true);
+  await solve(stageRoute("ols", 3), pick([asked("ols", 3, "quiz").answer]), worth("ols", 3), false);
+  await solve(stageRoute("ols", 13), type(".q-num", String(asked("ols", 13, "numeric").answer).replace("-", "−")), worth("ols", 13), false);
+  await solve(stageRoute("ols", 19), pick(asked("ols", 19, "multi").answers), worth("ols", 19), false);
+  await solve(stageRoute("iv2sls", 20), type(".q-blank", `  THE ${asked("iv2sls", 20, "fillblank").accept[1].replace(/^the /i, "")}. `), worth("iv2sls", 20), false);
+  const [below, place] = Object.keys(LESSONS).flatMap((topic) => LESSONS[topic].map((lesson, index) => [topic, index, lesson])).find(([, , lesson]) => lesson.type === "numeric" && lesson.answer < 0) || [];
+  assert(below, "some lesson asks for a negative number: a true minus must be understood");
+  await solve(stageRoute(below, place), type(".q-num", String(LESSONS[below][place].answer).replace("-", "−")), worth(below, place), false);
 
   {
+    const { answer, tol, rtol } = asked("ols", 13, "numeric"), room = tol ?? rtol * Math.abs(answer);
     const page = await browser.newPage();
     await page.goto(BASE + stageRoute("ols", 13), { waitUntil: "load" });
-    await waitForCourse(page, "14 / 20");
-    await page.fill(".q-num", "36abc"); await page.click(".quiz__check");
+    await waitForCourse(page, at("ols", 14));
+    await page.fill(".q-num", `${answer}abc`); await page.click(".quiz__check");
     assert(await page.locator(".quiz__feedback.err").isVisible());
     assert.equal(await points(page), 0);
-    await page.fill(".q-num", "36.5"); await page.click(".quiz__check");
+    await page.fill(".q-num", String(Number((answer + room * 0.9).toPrecision(8)))); await page.click(".quiz__check");
     assert(await page.locator(".quiz__feedback.ok").isVisible());
     await page.close();
   }
