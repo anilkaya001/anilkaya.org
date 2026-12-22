@@ -272,8 +272,8 @@
   .sf-st td.tl .tw { flex-wrap: wrap; gap: 2px 6px; }
   .sf-st td.tl .sf-bar { order: 1; flex: 1 0 100%; max-width: none; height: 12px; }
   .sf-wt thead th { white-space: normal; }
-  .sf-wt th:first-child { width: 27.4%; }
-  .sf-wt .h-contract { width: 23.6%; }
+  .sf-wt th:first-child { width: 27.2%; }
+  .sf-wt .h-contract { width: 24.2%; }
   .sf-wt .h-premium { width: 20%; }
 }
 @container sfnames (max-width: 559.98px) {
