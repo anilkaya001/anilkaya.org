@@ -368,4 +368,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, ten sizes under the design's audit and thirty planted wrong builds`);
+console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, eleven sizes under the design's audit and thirty-two planted wrong builds`);
