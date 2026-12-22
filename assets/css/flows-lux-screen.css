@@ -411,7 +411,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-idx { height: 44px; padding: 0 16px; }
   .sc .sc-gi { min-height: 44px; font-size: 12px; }
   .sc-p { grid-template-columns: 132px minmax(0, 1fr) 82px; font-size: 13px; --lh: 28px; }
-  .sc .sc-kb, .sc-do :is(a, button), .sc-kin .sc-link { min-height: 44px; }
+  .sc .sc-kb, .sc-do :is(a, button), .sc .sc-do .sc-link, .sc-kin .sc-link { min-height: 44px; }
   .sc-on button { min-height: 40px; }
   .sc .sc-sm { min-height: 40px; }
 }

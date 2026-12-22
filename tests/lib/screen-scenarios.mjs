@@ -888,6 +888,7 @@ async function phone(browser, o) {
   b.same([p.sheet, p.peek], [true, namesOf(now.chips[0].text, [{ k: "si", d: -1 }])[1]], "a tap on a row peeks at it");
   b.same(s.left, [], "without leaving the page");
   const kin = page.locator("#scSheet .sc-do .sc-link", { hasText: "Names that move with it" });
+  b.same(await page.evaluate(() => [...document.querySelectorAll("#scSheet .sc-do :is(a, button), #scSheet .sc-kb")].filter((e) => e.offsetWidth && e.getBoundingClientRect().height < 44).map((e) => `${e.textContent} ${Math.round(e.getBoundingClientRect().height)}`)), [], "every way on from a name's quick look is a thumb tall");
   if (await kin.count()) {
     await kin.tap();
     await quiet(page);
@@ -1268,6 +1269,10 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
   for (const size of sizes) for (const hash of ["", FILTERED]) {
     const small = size[0] < 900, s = await openScreen(browser, { ...o, world: WORLD, size, hash, touch: small }), { page } = s, name = `${size.join("x")}${hash ? ", filtered" : ""}`;
     await page.waitForTimeout(250);
+    if (!hash && size[0] >= 2000) {
+      const spare = await page.evaluate(() => { const l = document.querySelector("#scPeek .sc-rest").getBoundingClientRect(), last = document.querySelector("#scPeek .sc-rest").lastElementChild.getBoundingClientRect(); return Math.round(l.bottom - last.bottom); });
+      b.must(spare >= 0 && spare < 64, `${name}: at rest the screens fill their pane, with ${spare} px to spare`);
+    }
     if (!hash) { await page.evaluate(() => { document.getElementById("scT").focus(); }); await page.keyboard.press("ArrowDown"); await quiet(page); }
     const look = () => page.evaluate(([ok, wide]) => {
       const out = [], doc = document.documentElement, sc = document.getElementById("sc").getBoundingClientRect(), vis = (e) => e.offsetWidth && e.offsetHeight && getComputedStyle(e).visibility !== "hidden";

@@ -112,7 +112,7 @@
   let sortTexts;
   function compute() {
     if (!ctx.S) return;
-    shown = K.mergeFilters(state.filters, state.draft);
+    shown = placed(state.draft);
     ctx.run = K.runScreen(ctx.S, shown, ctx.run || K.makeRun(ctx.S), ctx.links);
     ctx.stamp++;
     const key = JSON.stringify(state.sort) + ctx.nameMark;
@@ -270,7 +270,11 @@
   }
 
   function read(q, strict) { return K.parseQuery(q, { tickers, strict: strict === true }); }
-  let editing = null;
+  let editing = null, spot = 0;
+  function placed(list) {
+    const held2 = state.filters.length, next = K.mergeFilters(state.filters, list);
+    return editing && next.length > held2 ? [...next.slice(0, spot), ...next.slice(held2), ...next.slice(spot, held2)] : next;
+  }
   function sizeOf(s) {
     if (!named.has(s.id)) { const run = K.runScreen(ctx.S, read(s.q).filters); named.set(s.id, run.applied.every(Boolean) ? run.n : null); }
     return named.get(s.id);
@@ -327,6 +331,7 @@
   function edit(f) {
     const id = K.filterId(f);
     if (state.draft.length) settleDraft();
+    spot = Math.max(0, state.filters.findIndex((x) => K.filterId(x) === id));
     editing = f;
     state.filters = state.filters.filter((x) => K.filterId(x) !== id);
     setWords(K.printFilter(f));
@@ -389,8 +394,8 @@
   }
   function settleDraft() {
     const got = read($("scQ").value, true);
+    state.filters = placed(got.filters);
     editing = null;
-    state.filters = K.mergeFilters(state.filters, got.filters);
     const rank = got.filters.find((f) => f.kind === "top");
     if (got.sort) state.sort = got.sort; else if (rank && isFirst()) state.sort = [{ k: rank.k, d: rank.side === "bottom" ? 1 : -1 }];
     state.draft = [];
@@ -475,7 +480,7 @@
       if ($("scQ").value.trim()) { const got = settleDraft(), last = got.filters.filter((f) => f.k).pop(); commit(); if (last) reveal(last.k); }
       return;
     }
-    if (e.key === "Escape") { if (!list.hidden) { e.preventDefault(); shut(); return; } if ($("scQ").value || editing) { e.preventDefault(); const f = editing; editing = null; state.draft = []; setWords(""); if (f) add([f]); else ask(false); } }
+    if (e.key === "Escape") { if (!list.hidden) { e.preventDefault(); shut(); return; } if ($("scQ").value || editing) { e.preventDefault(); const f = editing; if (f) state.filters = placed([f]); editing = null; state.draft = []; setWords(""); if (f) commit(); else ask(false); } }
   });
   $("scQx").addEventListener("pointerdown", (e) => e.preventDefault());
   strip.addEventListener("pointerdown", (e) => { if (state.draft.length && e.target.closest(".sc-cx")) e.preventDefault(); });
