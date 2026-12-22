@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { revealBelow } from "./lib/below-fold.mjs";
 import { startWorker, FLOWS_PASSWORD, FLOWS_TEST_USER } from "./worker-server.mjs";
+import { designShell } from "../shared/flows-pages.js";
 import { buildScoreTrack } from "../shared/flows-scores.js";
 
 let checks = 0;
@@ -12,7 +13,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
 const deep = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
 const TOKEN = "overview-token-aaaaaaaaaaaaaaaa";
-const server = await startWorker({ extraVars: [`FLOWS_INGEST_TOKEN:${TOKEN}`] });
+const server = await startWorker({ extraVars: [`FLOWS_INGEST_TOKEN:${TOKEN}`, "FLOWS_DESIGN:1"] });
 const url = (p) => server.baseURL + p;
 const painted = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
 const settled = async (p) => { await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {}); await painted(p); };
@@ -194,8 +195,8 @@ const closesFor = (request) => {
   });
   return body;
 };
-const closesRoute = (delayMs = 0, onSent = null) => async (route) => {
-  if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+const closesRoute = (until = null, onSent = null) => async (route) => {
+  if (until) await until;
   if (onSent) onSent();
   await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(closesFor(route.request())) });
 };
@@ -313,18 +314,22 @@ const signIn = async (pg) => {
 
 const browser = revealBelow(await chromium.launch());
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  const reader = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  const page = await reader.newPage();
   const errors = [];
   const lk = await stubNewKeys(page);
 
   let allowFetchFailure = false;
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() !== "error") return;
-    const text = m.text();
-    if (allowFetchFailure && /Failed to load resource/.test(text)) return;
-    errors.push("console: " + text);
-  });
+  const listen = (pg) => {
+    pg.on("pageerror", (e) => errors.push(e.message));
+    pg.on("console", (m) => {
+      if (m.type() !== "error") return;
+      const text = m.text();
+      if (allowFetchFailure && /Failed to load resource/.test(text)) return;
+      errors.push("console: " + text);
+    });
+  };
+  listen(page);
 
   await signIn(page);
   await page.waitForSelector("#ccBull .hm-lrow", { timeout: 15000 });
@@ -531,8 +536,8 @@ try {
 
     const orcl = bull.find((r) => r.t === "ORCL");
     deep([orcl.rank, orcl.t, orcl.score, orcl.conv, orcl.chg, orcl.prem],
-      ["1", "ORCL", "+88", "conv 81", "+1.92%", "+$36.7M"],
-      "a row carries rank, score, conviction, session change and net premium");
+      ["1", "ORCL", "+88", "agree 81", "+1.92%", "+$36.7M"],
+      "a row carries rank, score, agreement, session change and net premium");
     ok(bull.every((r) => !r.hidden) && bear.every((r) => !r.hidden),
        "and a side of five or fewer is drawn whole, with nothing folded behind All");
   }
@@ -870,10 +875,10 @@ try {
   }
 
   {
-    const HOLD_MS = 2000;
-    let released = 0;
+    let released = 0, answer;
+    const held = new Promise((r) => { answer = r; });
     const hold = async (route) => {
-      await new Promise((r) => setTimeout(r, HOLD_MS));
+      await held;
       released = Date.now();
       await route.continue();
     };
@@ -890,13 +895,14 @@ try {
       status: document.getElementById("flowsStatus").textContent.trim(),
     }));
     eq(released, 0,
-       `with Headlines and Sectors held ${HOLD_MS} ms, the boards filled at ${filled} ms, before either answered`);
+       `with Headlines and Sectors held until the test lets them go, the boards filled at ${filled} ms, before either answered`);
     eq(early.news, 0, "and Headlines had not painted yet");
     eq(early.lean, 0, "nor Sectors");
     ok(early.bear > 0, `both boards filled together (${early.bear} bearish rows)`);
     ok(!/^Loading/.test(early.status), `and the status line already reads the boards (${early.status})`);
-    await page.waitForSelector("#ccVerdict [data-chip]", { timeout: 1000 });
+    await page.waitForSelector("#ccVerdict [data-chip]", { timeout: 10000 });
     eq(released, 0, "the verdict chips, whose inputs had all answered, painted without waiting for them either");
+    answer();
     await page.waitForSelector("#ccNews > *", { timeout: 15000 });
     await page.waitForSelector("#ccLean > *", { timeout: 15000 });
     ok(released > 0, "and the held modules still painted once they answered");
@@ -916,14 +922,14 @@ try {
     await page.waitForSelector("#ccEvents > *", { timeout: 15000 });
     const whole = await tally();
 
-    const HOLD_MS = 2000;
-    let released = 0;
+    let released = 0, answer;
+    const held = new Promise((r) => { answer = r; });
     const hold = async (route) => {
-      await new Promise((r) => setTimeout(r, HOLD_MS));
+      await held;
       released = Date.now();
       await route.continue();
     };
-    const heldCloses = closesRoute(HOLD_MS, () => { released = Date.now(); });
+    const heldCloses = closesRoute(held, () => { released = Date.now(); });
     await page.route("**/api/flows/scoretrack*", hold);
     await page.route("**/api/flows/closes*", heldCloses);
     await page.route("**/api/flows/events*", hold);
@@ -946,6 +952,7 @@ try {
        `every strip cell waits marked busy (${early.busy} of ${early.cells})`);
     eq(early.text, "", "and none shows the dash that means no stored closes, because nothing has been read yet");
     ok(early.focused, "a ranked row takes keyboard focus while the track is out");
+    answer();
 
     await page.waitForSelector("#spinePlot svg", { timeout: 15000 });
     await page.waitForSelector("#ccEvents > *", { timeout: 15000 });
@@ -1514,7 +1521,7 @@ try {
     eq(pooled.short, "9", "and nine on the bearish side, out of four published rows");
     eq(pooled.watch, "2",
        "while the watch badge is unchanged at its two rows: board:watch publishes `neutral` and " +
-       "no `cleared` at all (flows-pipeline.mjs:5824), and flows-board.js fills this same " +
+       "no `cleared` at all (flows-pipeline.mjs:5824), and the boards' page fills this same " +
        "slot from its own rows.length, so moving this one alone would open the split the two " +
        "board badges just closed");
 
@@ -1540,22 +1547,34 @@ try {
     ok(/^top 5 of 12 — /.test(onePop.bullLabel || ""), `in words to assistive tech (${onePop.bullLabel})`);
     eq(onePop.bearSub, "top 4 of 9", "on both sides");
 
-    await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#flowsBody .bd-row[data-flip]", { timeout: 15000 });
-    const onBoard = await page.evaluate(() => {
+    const long = await reader.newPage(), asked = [];
+    listen(long);
+    await stubNewKeys(long);
+    await long.route(url("/flows/long/"), async (route) => {
+      const got = await route.fetch();
+      await route.fulfill({ response: got, body: designShell(await got.text(), true) });
+    });
+    await long.route("**/api/flows/scoretrack*", (route) => route.fulfill({ contentType: "application/json", body: '{"status":"pending"}' }));
+    await long.routeWebSocket(/\/api\/rt\/ws/, (ws) => { asked.push(new URL(ws.url()).pathname); ws.close({ code: 4011, reason: "off" }); });
+    await long.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
+    await long.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 5, null, { timeout: 15000 });
+    const onBoard = await long.evaluate(() => {
       const el = document.querySelector('[data-rail-count="long"]');
       return {
         badge: el ? el.textContent.trim() : null,
-        status: document.getElementById("flowsStatus").textContent,
+        status: document.getElementById("bdStatus").textContent,
       };
     });
     eq(onBoard.badge, pooled.long,
        "/flows/long/ fills the same slot with the same number /flows/ did. Two routes wording " +
        "one quantity differently is how a reader concludes there are two quantities, and these " +
        "two are the pair the rail puts a link between");
-    ok(/\(5 of 12 shown\)/.test(onBoard.status),
-       `and the board's own status line reconciles that pool against the rows it drew ` +
-       `(${onBoard.status})`);
+    eq(onBoard.status, "The strongest 5 of 12 names that lean bullish.",
+       "and the board's own title and status line reconcile that pool against the rows it drew");
+    await long.waitForLoadState("load");
+    for (let i = 0; i < 100 && !asked.length; i++) await long.waitForTimeout(100);
+    deep([...new Set(asked)], ["/api/rt/ws"], "the board asks the rail once it has loaded, and is answered here: the test serves this document itself, so to the browser it has no address on this machine and may not dial one");
+    await long.close();
 
     await post("board:long", board("long", bullRows, SESSION, { deep: 4 }));
     await post("board:short", board("short", bearRows, SESSION, { deep: 4 }));
@@ -2392,10 +2411,10 @@ try {
        "in words that are not the mismatched-halves sentence");
 
     {
-      const HOLD_MS = 2000;
-      let released = 0;
+      let released = 0, answer;
+      const held = new Promise((r) => { answer = r; });
       const hold = async (route) => {
-        await new Promise((r) => setTimeout(r, HOLD_MS));
+        await held;
         released = Date.now();
         await route.continue();
       };
@@ -2413,6 +2432,7 @@ try {
       eq(s.body, true, "and the document was already marked stale when they did");
       eq(s.pill, true, "with the stale pill beside them");
       ok(date.length > 0 && !/unavailable/.test(date), `and the session date, which reads only the boards (${date})`);
+      answer();
       await page.waitForFunction(() => document.getElementById("ccMetaScreened").textContent.trim() !== "", null, { timeout: 15000 });
       ok(released > 0, "the screened count arrived with the market read");
       eq(await pillAt(), x0, "and did not move the stale pill when it did");

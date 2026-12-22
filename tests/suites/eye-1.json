@@ -1,0 +1,1 @@
+{"name": "eye-1", "class": "W", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 900, "shard": 1, "command": "node eye.mjs --part=1", "files": ["eye.mjs"], "covers": []}

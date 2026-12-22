@@ -164,6 +164,8 @@ export async function openWaterfall(browser, { viewport = { width: 1440, height:
     ws.onMessage(() => {});
     R.send(R.hello(s.rows, s.meta, state));
   });
+  const beat = setInterval(() => { if (R.conns.length) R.send(RT.ctlFrame("hb", { ep: R.ep, at: R.now, meta: { phase: state === "closed" ? "closed" : "rth" } })); }, 4000);
+  page.once("close", () => clearInterval(beat));
   if (typeof before === "function") await before(page);
   await page.goto(ORIGIN + "/flows/waterfall/" + hash);
   return { ctx, page, R, s };

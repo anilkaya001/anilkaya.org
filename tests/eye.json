@@ -1,0 +1,4 @@
+[[{"name":"spine-1","url":"/lab/statistical-foundations-simulation-asymptotics/#s0","size":[1000,700,1],"steps":[{"wait":1500,"shot":"rest"}]},
+{"name":"spine-4","url":"/lab/statistical-foundations-simulation-asymptotics/#s22","size":[1000,700,1],"steps":[{"wait":1500,"shot":"rest"}]},
+{"name":"gmm-fig-m","url":"/lab/generalized-method-of-moments/#s2","size":"m","steps":[{"wait":1500,"shot":"rest"}]},
+{"name":"macro-fan-m","url":"/lab/projects/macro-forecasting-desk/","size":"m","steps":[{"wait":1200,"eval":"document.querySelector('[data-task=\"publish-brief\"] .task__open').click()"},{"wait":5200,"shot":"fan"}]}]]
