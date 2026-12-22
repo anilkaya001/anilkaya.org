@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="456" height="235.9"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 208.4h456"/><path d="m39.8 154.5h456"/><path d="m39.8 100.6h456"/><path d="m39.8 46.7h456"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="134.388" y="280.251">3.4</text><text x="256.844" y="280.251">3.6</text><text x="379.3" y="280.251">3.8</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">log of the real price of copper</text><text x="30.825" y="212.982">8.25</text><text x="30.825" y="159.086">8.50</text><text x="30.825" y="105.189">8.75</text><text x="30.825" y="51.293">9.00</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m60.6 248.9 17 -7.3 114.9 9.8 17.5 -14.8 141.3 -24.1 47 -6.8 -229.4 -1.6 -93.1 -2.9 115.6 -16.8 16.4 -16.9 -39.7 -12.8 11.9 .1 1.9 -17.7 25.3 -21.2 43.8 -7.1 -.2 -8.2 32.8 8.9 40.2 -11.1 54.4 -19.3 96.9 -3.9 -89.5 .9 -37.2 -19.9 17 -19.3 56 9.8 -169.1 26.8"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m60.6 248.9 17 -7.3 114.9 9.8 17.5 -14.8 141.3 -24.1 47 -6.8 -229.4 -1.6 -93.1 -2.9 115.6 -16.8 16.4 -16.9 -39.7 -12.8 11.9 .1 1.9 -17.7 25.3 -21.2 43.8 -7.1 -.2 -8.2 32.8 8.9 40.2 -11.1 54.4 -19.3 96.9 -3.9 -89.5 .9 -37.2 -19.9 17 -19.3 56 9.8 -169.1 26.8"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m60.6 222.3 414.5 -167.7"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 262.1h456"/>
+<g style="fill:#f3f5f9;font-size:12px"><text x="66.674" y="259.639">1951</text><text x="258.463" y="84.273">1975</text></g>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">log of world consumption</text>
+</svg>

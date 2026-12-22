@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 540" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="1156" height="487.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 513.8h1156"/><path d="m39.8 401.6h1156"/><path d="m39.8 289.4h1156"/><path d="m39.8 177.1h1156"/><path d="m39.8 64.9h1156"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="325.9" y="531.918">AR(1) rolling</text><text x="909.725" y="531.918">naive (RW)</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="30.825" y="518.359">0.00</text><text x="30.825" y="406.134">0.25</text><text x="30.825" y="293.91">0.50</text><text x="30.825" y="181.685">0.75</text><text x="30.825" y="69.46">1.00</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m92.4 513.8h467v-429.7h-467z"/>
+<path clip-path="url(#a)" style="fill:#f3f5f9;fill-opacity:.13" d="m676.2 513.8h467.1v-464.4h-467.1z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m92.4 84.1h467"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m92.4 84.1h467"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m92.4 84.1h467"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m676.2 49.4h467.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m676.2 49.4h467.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m676.2 49.4h467.1"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 513.8h1156"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">out-of-sample RMSE</text>
+</svg>

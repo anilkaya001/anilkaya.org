@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { printedNulls } from "./lib/member-null-guard.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -205,7 +206,7 @@ const serverFiles = [...walk("shared", [".js"]), ...walk("server", [".js"]), ...
   }
   ok(!/Unattributed/i.test(net) && !/\bun[\s-]?sided\b/i.test(net), "and neither 'Unattributed' nor 'Unsided' names a peer bucket in the network");
   const BANNED = /\bun[\s\u2010-\u2015-]?sided\b|\bunattributed\b/i;
-  const SURFACES = ["assets/js/flows-net.js", "assets/js/flows-net-map.js", "assets/js/flows-market-river.js", "assets/js/flows-market-floor.js", "assets/js/flows-now.js", "assets/js/flows-ticker-network.js", "assets/js/flows-overview.js", "assets/js/flows-unusual.js", "shared/flows-flow-net.js"];
+  const SURFACES = ["assets/js/flows-net.js", "assets/js/flows-net-map.js", "assets/js/flows-market-flow.js", "assets/js/flows-market-model.js", "assets/js/flows-market-floor.js", "assets/js/flows-now.js", "assets/js/flows-ticker-network.js", "assets/js/flows-overview.js", "assets/js/flows-unusual.js", "shared/flows-flow-net.js"];
   for (const f of SURFACES) {
     const hit = fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").filter((line) => BANNED.test(line) && !/excluded\.unattributed|unattributed:/.test(line));
     eq(hit.length, 0, `${f} prints no unsided or unattributed bucket (${hit[0] ? hit[0].trim().slice(0, 80) : ""})`);
@@ -218,6 +219,14 @@ const serverFiles = [...walk("shared", [".js"]), ...walk("server", [".js"]), ...
   ok(/fill above the midpoint/.test(map) && /does not document the alert field/.test(map), "the condensed map's side definition carries the same two statements as the scene's");
   ok(!SIDE.test(map) && lintText(map, "browser").length === 0, "and its definition is clean under the lint's own rules");
   ok(lintText(map.replace("fill above the midpoint", "fill at the ask"), "browser").some((x) => x.rule === "side"), "a planted 'at the ask' in the map's definition is caught");
+}
+
+{
+  const files = browserFiles.filter((f) => f.endsWith(".js") && !f.endsWith(".bundle.js"));
+  ok(files.length > 80 && files.includes(path.join("assets/js", "flows-lux-sheets.js")), "every page script is read for a printed null");
+  eq(files.flatMap((f) => printedNulls(fs.readFileSync(path.join(ROOT, f), "utf8")).map((x) => f + ":" + x)).join("\n"), "", "NO PAGE PRINTS THE WORD null: a call that puts nodes on a page turns a null into that word");
+  eq([printedNulls('k.replaceChildren(h("p", null, "a"),\n v ? h("p", null, F.px(v.b, 2)) : null);').length, printedNulls("k.append(a, v && h('p'));").length, printedNulls("k.append(a ? null : b);").length].join(" "), "1 1 1", "a planted null, a planted condition alone and a planted null in the middle are found");
+  eq(printedNulls('k.replaceChildren(h("p", null, v ? 1 : null), ...(v ? [h("p", null)] : []), v ? a : b, x ? "null" : y);').length, 0, "a builder that drops its own nulls, a spread list and a word in quotes are not");
 }
 
 console.log(`✓ flows-copy-lint: ${checks} assertions — no 'at ask' or 'at bid' wording in any browser, Worker, pipeline or model-visible string with an empty allowlist, no NOW badge for the Screen in a browser file, no string, multi-line template or rendered page that names the data source by its trade or its company, a planted string of each rule caught, and the network's side names and legend sentence in the feed's terms`);

@@ -14,6 +14,9 @@
       Object.freeze({ id: "maxPain", label: "Max pain" }),
     ]),
     HISTORY_MIN: 20,
+    CURVE_N: 60,
+    SMILE_PAD: 0.08,
+    SMILE_MIN: 0.04,
   });
 
   const VOLMAP_WHY = Object.freeze({
@@ -66,6 +69,24 @@
     return band;
   }
 
+  function smileOf(e, row, slice, readers) {
+    const bands = typeof readers.readBands === "function" ? readers.readBands(e.bands) : [];
+    const reach = VOLMAP.Z_MAX + VOLMAP.Z_STEP / 2;
+    const quotes = bands.map((b) => ({ strike: b.K, z: zOf(b.K, row.F, row.sd), lo: b.lo, hi: b.hi })).filter((q) => Math.abs(q.z) <= reach);
+    if (!quotes.length) return null;
+    const curve = [];
+    if (slice && row.zq !== null) {
+      const from = Math.max(-reach, row.zq[0]), to = Math.min(reach, row.zq[1]);
+      for (let i = 0; i <= VOLMAP.CURVE_N; i++) {
+        const z = from + ((to - from) * i) / VOLMAP.CURVE_N, iv = fin(readers.sliceVolK(slice, z * row.sd));
+        if (iv !== null) curve.push([z, iv]);
+      }
+    }
+    const seen = quotes.map((q) => (q.lo + q.hi) / 2).concat(curve.map((p) => p[1]));
+    const lo = Math.min(...seen), hi = Math.max(...seen), pad = Math.max(VOLMAP.SMILE_PAD * (hi - lo), VOLMAP.SMILE_MIN / 2 - (hi - lo) / 2);
+    return { quotes, curve, share: slice ? fin(e.smile.fitInTwoSided) : null, two: fin(e.smile.twoSided), kept: bands.length, lo: Math.max(0, lo - pad), hi: hi + pad };
+  }
+
   function rowOf(e, readers, z, term, eventDay) {
     const dte = fin(e.dte), T = pos(e.T), F = pos(isObj(e.forward) ? e.forward.F : null);
     if (!isDay(e.expiry) || dte === null || !(dte > 0) || T === null || F === null) return null;
@@ -83,9 +104,10 @@
       iv: z.map(() => null), inside: z.map(() => false), strike: z.map((v) => (sd === null ? null : F * Math.exp(v * sd))),
       rr25: null, bf25: null, put25: null, call25: null,
       event: eventDay !== null && e.expiry === eventDay, history: historyOf(term, e.expiry),
-      lo: sd === null ? null : F * Math.exp(-sd), hi: sd === null ? null : F * Math.exp(sd),
+      lo: sd === null ? null : F * Math.exp(-sd), hi: sd === null ? null : F * Math.exp(sd), smile: null,
     };
     if (sd === null) return row;
+    if (smile) row.smile = smileOf(e, row, slice, readers);
     if (slice) {
       for (let j = 0; j < z.length; j++) {
         const k = z[j] * sd;
@@ -199,7 +221,7 @@
     return { expiry: row.expiry, dte: row.dte, z: z[j], strike: row.strike[j], iv, over: iv === null || row.atm === null ? null : iv - row.atm, why: iv === null ? (row.state === "sound" ? VOLMAP_WHY.quoted : row.why) : null };
   }
 
-  const GEO = Object.freeze({ ROW_MIN: 23, ROW_MAX: 36, ROWS_PX: 250, WIDE: Object.freeze([[2000, 1.4], [1500, 1.2]]), GAP: 2, TOP: 22, FOOT: 24, LEFT: 98, LEFT_NARROW: 60, NARROW: 560, RAIL_FROM: 900, RAIL: Object.freeze([150, 104, 96]), RAIL_GAP: 16, PAD: 6, DOT_MIN: 1.8, DOT_MAX: 5.5, TICK_PX: 80, TICKS_MIN: 4, TICKS_MAX: 16, WORD: 76, WORD_W: 62, WORD_GAP: 8 });
+  const GEO = Object.freeze({ ROW_MIN: 23, ROW_MAX: 36, ROW_TALL: 72, ROWS_PX: 250, WIDE: Object.freeze([[2000, 1.4], [1500, 1.2]]), GAP: 2, TOP: 22, FOOT: 24, LEFT: 98, LEFT_NARROW: 60, NARROW: 560, RAIL_FROM: 900, RAIL: Object.freeze([150, 104, 96]), RAIL_GAP: 16, PAD: 6, DOT_MIN: 1.8, DOT_MAX: 5.5, TICK_PX: 80, TICKS_MIN: 4, TICKS_MAX: 16, WORD: 76, WORD_W: 62, WORD_GAP: 8, STRIP: Object.freeze([72, 150]), STRIP_OF: 0.24, STRIP_HEAD: 20, STRIP_GAP: 6, COUNT: 340, WHISKER: 2.5, RING_UNDER: 4, RING: 2.4 });
   const HALF = VOLMAP.Z_STEP / 2;
   const SPAN = VOLMAP.Z_MAX + HALF;
 
@@ -208,6 +230,8 @@
     const f = raw / mag;
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
   }
+
+  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
   function layout(m, o) {
     const width = Math.max(240, Math.floor(o.width));
@@ -226,7 +250,12 @@
     const xOf = (r, z) => (cone ? xLog(Math.log(r.F) + z * r.sd) : x0 + ((z + SPAN) / (2 * SPAN)) * pw);
     const count = Math.max(1, m.rows.length);
     const wide = GEO.WIDE.find(([from]) => width >= from);
-    const rowH = Math.round(Math.max(GEO.ROW_MIN, Math.min(GEO.ROW_MAX, Math.floor(GEO.ROWS_PX / count) - GEO.GAP)) * (wide ? wide[1] : 1));
+    const open = m.rows.some((r) => r.smile);
+    const plot = open ? Math.max(GEO.STRIP[0], Math.min(GEO.STRIP[1], Math.round((Number.isFinite(o.tall) ? o.tall : 0) * GEO.STRIP_OF))) : 0;
+    const below = open ? GEO.STRIP_HEAD + plot + GEO.STRIP_GAP : 0;
+    const room = Number.isFinite(o.tall) ? o.tall - below : null;
+    const tall = room !== null && room > GEO.ROWS_PX;
+    const rowH = Math.round(Math.max(GEO.ROW_MIN, Math.min(tall ? GEO.ROW_TALL : GEO.ROW_MAX, Math.floor((tall ? room : GEO.ROWS_PX) / count) - GEO.GAP)) * (wide && !tall ? wide[1] : 1));
     const yOf = (i) => GEO.TOP + i * (rowH + GEO.GAP);
     const rows = m.rows.map((r, i) => {
       const y = yOf(i);
@@ -281,12 +310,26 @@
       ticks = [];
       for (let p = Math.ceil(pLo / step) * step; p <= pHi + 1e-9; p += step) ticks.push({ x: xLog(Math.log(p)), value: p, kind: "price", dp: step >= 1 ? 0 : 2 });
     } else ticks = [-2, -1, 0, 1, 2].map((z) => ({ x: x0 + ((z + SPAN) / (2 * SPAN)) * pw, value: z, kind: "sigma" }));
-    const height = GEO.TOP + count * (rowH + GEO.GAP) - GEO.GAP + GEO.FOOT;
+    const foot = GEO.TOP + count * (rowH + GEO.GAP) - GEO.GAP, base = foot + below;
+    const strip = open ? { head: foot + GEO.STRIP_HEAD - 6, y0: foot + GEO.STRIP_HEAD, y1: foot + GEO.STRIP_HEAD + plot } : null;
+    if (strip) rows.forEach((R, i) => {
+      const r = m.rows[i], q = r.smile;
+      if (!q) { R.smile = null; return; }
+      const Y = (v) => strip.y1 - clamp01((v - q.lo) / (q.hi - q.lo)) * plot;
+      const marks = q.quotes.filter((b) => b.hi >= q.lo && b.lo <= q.hi).map((b) => {
+        let a = Y(b.lo), c = Y(b.hi);
+        const tight = a - c < GEO.RING_UNDER;
+        if (a - c < GEO.WHISKER) { const at = (a + c) / 2; a = at + GEO.WHISKER / 2; c = at - GEO.WHISKER / 2; }
+        return [xOf(r, b.z), a, c, tight];
+      });
+      const step = niceStep((q.hi - q.lo) / 2.6), ticks = [];
+      for (let v = Math.ceil(q.lo / step - 1e-9) * step; v <= q.hi + 1e-12; v += step) ticks.push([Y(v), v]);
+      R.smile = { marks, line: q.curve.map(([z, v]) => [xOf(r, z), Y(v)]), ticks };
+    });
+    const height = base + GEO.FOOT;
     const railX = rail ? [x1 + GEO.RAIL_GAP, x1 + GEO.RAIL_GAP + GEO.RAIL[0], x1 + GEO.RAIL_GAP + GEO.RAIL[0] + GEO.RAIL[1]] : null;
-    return { width, height, rowH, view: cone ? "cone" : "grid", narrow, rail, left, x0, x1, rows, levels, dots, ticks, railX, spot: spotX, domain: cone ? [lo, hi] : null };
+    return { width, height, rowH, view: cone ? "cone" : "grid", narrow, rail, left, x0, x1, rows, levels, dots, ticks, railX, spot: spotX, domain: cone ? [lo, hi] : null, base, strip };
   }
-
-  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
   function tone(m, row, j) {
     const iv = row.iv[j];
@@ -350,8 +393,10 @@
     return TILE_NOTE[t.id] || "";
   }
 
+  const restRow = (m, want) => m.rows.find((r) => r.expiry === want && r.sd !== null) || m.rows.find((r) => r.state === "sound" && r.dte >= 7 && r.dte <= 60) || m.rows.find((r) => r.sd !== null) || null;
+
   function restSaid(m, want) {
-    const pick = m.rows.find((r) => r.expiry === want && r.sd !== null) || m.rows.find((r) => r.state === "sound" && r.dte >= 7 && r.dte <= 60) || m.rows.find((r) => r.sd !== null);
+    const pick = restRow(m, want);
     if (!pick) return "";
     const move = pick.sd === null ? "" : ", one standard deviation is " + F.px(pick.lo, 2) + " to " + F.px(pick.hi, 2);
     const wings = pick.put25 && pick.call25 ? ", 25Δ put " + vol(pick.put25.iv) + " and call " + vol(pick.call25.iv) : "";
@@ -366,11 +411,15 @@
     return head + " · implied " + vol(said.iv) + (said.over === null || Math.abs(said.z) < 1e-9 ? "" : " · " + points(said.over) + " pts against at the money");
   }
 
+  const whole = (v) => Math.floor(100 * v + 1e-6) / 100;
+  const insideSaid = (q) => (q.share === null ? null : F.pct(whole(q.share), 0) + " of quotes inside");
+  const counted = (r) => (r.smile && r.smile.two !== null ? { n: r.smile.two, share: r.smile.share === null ? null : whole(r.smile.share) } : { n: r.n, share: r.fitInSpread });
+
   function mount(host, raw) {
     const prev = MAPS.get(host);
     if (prev) prev.destroy();
     const S = prev ? prev.state : { view: null, ink: "level", levels: true, gamma: true, sel: null, hover: null };
-    const api = { state: S, model: null, layout: null, want: typeof raw.expiry === "function" ? raw.expiry : null, destroy() { S.dead = true; if (api.ro) api.ro.disconnect(); host.removeAttribute("aria-busy"); }, ro: null };
+    const api = { state: S, model: null, layout: null, want: typeof raw.expiry === "function" ? raw.expiry : null, quotes: raw.card && raw.card.engine ? raw.card.engine.quotes : null, destroy() { S.dead = true; if (api.ro) api.ro.disconnect(); host.removeAttribute("aria-busy"); }, ro: null };
     S.dead = false;
     MAPS.set(host, api);
     host.setAttribute("aria-busy", "true");
@@ -422,7 +471,7 @@
         h("td", null, r.sd === null ? DASH : F.px(r.lo, 2) + " to " + F.px(r.hi, 2)),
         h("td", null, r.put25 ? vol(r.put25.iv) : DASH), h("td", null, r.call25 ? vol(r.call25.iv) : DASH),
         h("td", null, r.rr25 === null ? DASH : points(r.rr25)), h("td", null, r.bf25 === null ? DASH : points(r.bf25)),
-        h("td", null, r.n === null ? DASH : String(r.n)), h("td", null, r.fitInSpread === null ? DASH : share(r.fitInSpread)),
+        h("td", null, counted(r).n === null ? DASH : String(counted(r).n)), h("td", null, counted(r).share === null ? DASH : share(counted(r).share)),
         h("td", { title: r.why || null }, WORD[r.state] || DASH)))));
     const twin = h("details", { class: "vm-twin" }, h("summary", null, "Table"), h("div", { class: "vm-twin-in" }, table));
 
@@ -430,7 +479,8 @@
     const checked = c && c.checked !== null ? "Arbitrage checks ran on " + c.checked + " strike and calendar pairs: " + (c.violations === 0 ? "none broken" : c.violations + " broken") + (c.repaired ? ", " + c.repaired + " " + (c.repaired === 1 ? "expiry" : "expiries") + " repaired" : "") + (c.flat ? ", " + c.flat + " left as one level" : "") + "." : null;
     const lastDay = m.rows.length ? m.rows[m.rows.length - 1].expiry : null;
     const eventLine = m.event.expiry === null || m.event.shown ? null : lastDay !== null && m.event.expiry < lastDay ? "The expiry holding the report, " + F.day(m.event.expiry) + ", is not mapped." : "The next report falls after the last expiry mapped.";
-    const foot = h("p", { class: "vm-foot" }, [checked, eventLine, m.more > 0 ? m.more + " later " + (m.more === 1 ? "expiry is" : "expiries are") + " not mapped." : null].filter(Boolean).join(" "));
+    const q = api.quotes, at = q && q.basis === "preclose" && q.at ? "Quotes read " + F.day(String(q.at).slice(0, 10)) + " " + F.time(q.at) + ", spot " + F.px(q.px) + "." : null;
+    const foot = h("p", { class: "vm-foot" }, [at, checked, eventLine, m.more > 0 ? m.more + " later " + (m.more === 1 ? "expiry is" : "expiries are") + " not mapped." : null].filter(Boolean).join(" "));
 
     wrap.append(bar, read, stage, keys, tiles, foot, twin, desc);
     host.replaceChildren(wrap);
@@ -444,13 +494,30 @@
       return null;
     };
 
+    function smile(L, i) {
+      const g = s("g", { class: "vm-smile" }, svg), r = m.rows[i], R = L.rows[i], q = r && r.smile, P = L.strip;
+      if (!r) return;
+      if (!q) { s("text", { class: "vm-smile-t", x: L.x0, y: P.head, text: F.day(r.expiry) + " · " + (r.sd === null ? WORD.none.toLowerCase() : "no quote with a bid and an ask") }, g); return; }
+      const said = insideSaid(q), cut = q.two !== null && q.kept < q.two && L.x1 - L.x0 >= GEO.COUNT ? " · " + F.num(q.kept) + " of " + F.num(q.two) + " drawn" : "";
+      for (const [y, v] of R.smile.ticks) {
+        s("path", { class: "vm-smile-g", d: "M" + L.x0 + " " + y + "H" + L.x1 }, g);
+        s("text", { class: "vm-smile-v", x: L.left - 10, y: Math.min(P.y1, Math.max(P.y0 + 8, y + 4)), "text-anchor": "end", text: F.pct(v, 0) }, g);
+      }
+      s("path", { class: "vm-wk", "data-n": R.smile.marks.length, d: R.smile.marks.map(([x, a, b]) => "M" + x + " " + a + "V" + b).join("") }, g);
+      if (R.smile.line.length > 1) s("path", { class: "vm-smile-c", d: "M" + R.smile.line.map(([x, y]) => x + " " + y).join("L") }, g);
+      const rings = R.smile.marks.filter((k) => k[3]), o = GEO.RING;
+      if (rings.length) s("path", { class: "vm-wo", d: rings.map(([x, a, b]) => "M" + (x - o) + " " + (a + b) / 2 + "a" + o + " " + o + " 0 1 0 " + 2 * o + " 0a" + o + " " + o + " 0 1 0 " + -2 * o + " 0").join("") }, g);
+      s("text", { class: "vm-smile-t", x: L.x0, y: P.head, text: F.day(r.expiry) + " · " + (said || (WORD[r.state] || WORD.none).toLowerCase() + ", no curve") + cut }, g)
+        .append(s("title", { text: F.num(R.smile.marks.length) + " of " + F.num(q.two === null ? q.quotes.length : q.two) + " two-sided quotes drawn, each from bid to ask" }));
+    }
+
     function legend() {
       const lv = m.scale.lo === null ? null : S.ink === "level"
         ? h("span", { class: "vm-key vm-ramp" }, h("i", { "aria-hidden": "true" }), vol(m.scale.lo) + " to " + vol(m.scale.hi))
         : h("span", { class: "vm-key vm-ramp is-skew" }, h("i", { "aria-hidden": "true" }), "below and above at the money, to " + points(m.scale.gap) + " pts");
       const key = (cls, text, title) => h("span", { class: "vm-key " + cls, title: title || null }, h("i", { "aria-hidden": "true" }), text);
       keys.replaceChildren(...[
-        lv, key("is-sigma", "one standard deviation"), m.rows.some((r) => r.put25) ? key("is-delta", "25Δ strikes") : null,
+        lv, m.rows.some((r) => r.smile) ? key("is-quote", "quotes, bid to ask") : null, key("is-sigma", "one standard deviation"), m.rows.some((r) => r.put25) ? key("is-delta", "25Δ strikes") : null,
         S.gamma && m.gamma.dots.some((d) => d.v > 0) ? key("is-long", "dealers long gamma") : null, S.gamma && m.gamma.dots.some((d) => d.v < 0) ? key("is-short", m.gamma.dots.some((d) => d.v > 0) ? "short" : "dealers short gamma") : null,
         ...(S.levels ? m.levels.map((l) => key("is-level", l.label + " " + F.px(l.strike, 2), null)).map((el, i) => { el.dataset.level = m.levels[i].id; return el; }) : []),
         m.event.shown ? key("is-event", "earnings expiry") : null,
@@ -460,7 +527,7 @@
     function paint() {
       if (S.dead || !stage.clientWidth) return;
       if (S.view === null) S.view = stage.clientWidth < GEO.NARROW ? "grid" : "cone";
-      const L = api.layout = layout(m, { width: stage.clientWidth, view: S.view });
+      const L = api.layout = layout(m, { width: stage.clientWidth, view: S.view, tall: UI.lux ? stage.clientHeight - GEO.TOP - GEO.FOOT : null });
       if (!api.seated) { api.seated = true; viewSeg.pick(S.view === "cone" ? 0 : 1); twin.open = !L.rail; }
       svg.setAttribute("viewBox", "0 0 " + L.width + " " + L.height);
       svg.setAttribute("width", L.width);
@@ -490,14 +557,33 @@
         for (const x of [R.put25, R.call25]) if (x !== null) s("path", { class: "vm-delta", d: "M" + (x - 3.5) + " " + R.y + "h7l-3.5 5z" }, gOver);
       });
       if (S.levels) for (const l of L.levels) for (const run of l.runs) s("path", { class: "vm-level", "data-level": l.id, d: "M" + run.map((p) => p[0] + " " + p[1]).join("L") }, gOver);
-      if (L.spot !== null && L.rows.length) s("path", { class: "vm-spot", d: "M" + L.spot + " " + (L.rows[0].y - 6) + "V" + (L.rows[L.rows.length - 1].y + L.rowH + 4) }, gOver);
+      if (L.spot !== null && L.rows.length) s("path", { class: "vm-spot", d: "M" + L.spot + " " + (L.rows[0].y - 6) + "V" + (L.strip ? L.strip.y1 : L.rows[L.rows.length - 1].y + L.rowH + 4) }, gOver);
       if (S.gamma) for (const d of L.dots) s("circle", { class: "vm-dot " + (d.long ? "is-long" : "is-short"), cx: d.x, cy: d.y, r: d.r }, gOver);
-      const base = L.rows.length ? L.rows[L.rows.length - 1].y + L.rowH : GEO.TOP;
+      const base = L.rows.length ? L.base : GEO.TOP, at = S.hover || S.sel;
+      if (L.strip) smile(L, at ? at[0] : m.rows.indexOf(restRow(m, api.want ? api.want() : null)));
       for (const t of L.ticks) {
         s("path", { class: "vm-tick", d: "M" + t.x + " " + (base + 3) + "v4" }, gAxis);
         s("text", { class: "vm-tick-t", x: t.x, y: base + 20, "text-anchor": "middle", text: t.kind === "price" ? F.px(t.value, t.dp) : Math.abs(t.value) < 1e-9 ? "ATM" : F.signed(t.value, 0) + " SD" }, gAxis);
       }
       if (L.spot !== null) s("text", { class: "vm-spot-t", x: L.spot, y: GEO.TOP - 10, "text-anchor": "middle", text: "Spot " + F.px(m.spot, 2) }, gAxis);
+      if (UI.lux && S.levels && L.levels.length) {
+        const spot = gAxis.querySelector(".vm-spot-t"), put = spot ? [{ a: L.spot - 36, b: L.spot + 36, el: spot, edge: "middle" }] : [], wait = [];
+        const free = (a, b, but) => a >= 0 && b <= L.width && !put.some((u) => u !== but && a < u.b + 6 && b > u.a - 6);
+        for (const l of L.levels) {
+          const run = l.runs[0], x = run && run[0] ? run[0][0] : null, t = l.label.replace(/ wall$/i, "").replace(/^Gamma flip$/i, "Flip").replace(/^Max pain$/i, "Pain") + " " + F.px(l.strike, l.strike % 1 ? 2 : 0), w = t.length * 5.6;
+          if (x === null) continue;
+          const at = [["end", x - 4 - w, x - 4], ["start", x + 4, x + 4 + w]].find((q) => free(q[1], q[2], null));
+          if (!at) { wait.push({ l, x, t, w }); continue; }
+          const el = s("text", { class: "vm-level-t", "data-level": l.id, x: at[0] === "end" ? at[2] : at[1], y: GEO.TOP - 10, "text-anchor": at[0], text: t }, gAxis);
+          put.push({ a: at[1], b: at[2], el, edge: at[0] });
+        }
+        for (const q of wait) {
+          const by = put.map((u) => { const g = q.w + 8; return { u, a: u.edge === "end" ? u.a - g : u.edge === "middle" ? u.a - g / 2 : u.a, b: u.edge === "start" ? u.b + g : u.edge === "middle" ? u.b + g / 2 : u.b }; }).filter((c) => free(c.a, c.b, c.u)).sort((c, d) => Math.abs((c.u.a + c.u.b) / 2 - q.x) - Math.abs((d.u.a + d.u.b) / 2 - q.x))[0];
+          if (!by) continue;
+          by.u.el.append(s("tspan", { class: "vm-level-t", "data-level": q.l.id, dx: 8, text: q.t }));
+          Object.assign(by.u, { a: by.a, b: by.b });
+        }
+      }
       if (L.rail) {
         const [xa, xr, xf] = L.railX;
         const head = (x, text) => s("text", { class: "vm-head", x, y: GEO.TOP - 10, text }, gRail);
@@ -523,11 +609,10 @@
             s("rect", { class: "vm-rr " + (r.rr25 >= 0 ? "is-put" : "is-call"), x: r.rr25 >= 0 ? mid : mid - len, y: y - 4, width: Math.max(1, len), height: 8, rx: 2 }, gRail);
           }
           s("text", { class: "vm-fig", x: xr + 58, y: y + 4, text: r.rr25 === null ? DASH : points(r.rr25) }, gRail);
-          s("text", { class: "vm-fig", x: xf, y: y + 4, text: r.n === null ? DASH : r.n + (r.fitInSpread === null ? "" : " · " + share(r.fitInSpread)) }, gRail);
+          s("text", { class: "vm-fig", x: xf, y: y + 4, text: counted(r).n === null ? DASH : counted(r).n + (counted(r).share === null ? "" : " · " + share(counted(r).share)) }, gRail);
         });
       }
       if (S.sel) svg.setAttribute("data-esc", "first"); else svg.removeAttribute("data-esc");
-      const at = S.hover || S.sel;
       if (at && L.rows[at[0]] && L.rows[at[0]].cells[at[1]]) {
         const [a, b] = L.rows[at[0]].cells[at[1]];
         s("rect", { class: "vm-sel", x: a, y: L.rows[at[0]].y, width: Math.max(2, b - a), height: L.rowH, rx: 2 }, gSel);
@@ -564,7 +649,7 @@
       paint();
     });
     const first = m.rows.find((r) => r.sd !== null), last = [...m.rows].reverse().find((r) => r.sd !== null);
-    desc.textContent = m.ticker + " implied volatility by strike and expiry as of " + F.day(m.asOf) + ". " + m.sound + " of " + m.rows.length + " expiries carry a fitted curve. At the money runs from " + vol(first.atm) + " at " + first.dte + " days to " + vol(last.atm) + " at " + last.dte + " days. The table below holds every row.";
+    desc.textContent = m.ticker + " implied volatility by strike and expiry as of " + F.day(m.asOf) + ". " + m.sound + " of " + m.rows.length + " expiries carry a fitted curve. At the money runs from " + vol(first.atm) + " at " + first.dte + " days to " + vol(last.atm) + " at " + last.dte + " days. " + (m.rows.some((r) => r.smile) ? "Under the map, one expiry's quotes are drawn from bid to ask. " : "") + "The table below holds every row.";
     paint();
     if (window.ResizeObserver) { api.ro = new ResizeObserver(() => paint()); api.ro.observe(stage); }
     api.repaint = paint;

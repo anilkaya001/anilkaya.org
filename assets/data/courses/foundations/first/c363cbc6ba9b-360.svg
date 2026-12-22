@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="84.1" y="4.2" width="267.9" height="185.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m84.1 36.7h267.9"/><path d="m84.1 97h267.9"/><path d="m84.1 157.3h267.9"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="114.722" y="207.918">10</text><text x="193.81" y="207.918">5</text><text x="272.899" y="207.918">0</text><text x="351.988" y="207.918">5</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="351.988" y="226.532">studies in 100 whose interval misses the truth</text><text x="75.075" y="41.299">textbook t</text><text x="75.075" y="101.559">percentile</text><text x="75.075" y="161.819">studentised</text></g>
+<g clip-path="url(#a)" style="fill:#ffb35a;fill-opacity:.13"><path d="m272.9 12.6h-178v48.2h178z"/><path d="m272.9 72.9h-167.7v48.2h167.7z"/><path d="m272.9 133.2h-93.3v48.2h93.3z"/></g>
+<g clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13"><path d="m272.9 12.6h7.1v48.2h-7.1z"/><path d="m272.9 72.9h19.8v48.2h-19.8z"/><path d="m272.9 133.2h28.5v48.2h-28.5z"/></g>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#ffb35a;stroke-width:15" d="m94.9 12.6v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:8" d="m94.9 12.6v48.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2.4" d="m94.9 12.6v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#ffb35a;stroke-width:15" d="m105.2 72.9v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:8" d="m105.2 72.9v48.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2.4" d="m105.2 72.9v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#ffb35a;stroke-width:15" d="m179.6 133.2v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:8" d="m179.6 133.2v48.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2.4" d="m179.6 133.2v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m280 12.6v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m280 12.6v48.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m280 12.6v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m292.7 72.9v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m292.7 72.9v48.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m292.7 72.9v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m301.4 133.2v48.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m301.4 133.2v48.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m301.4 133.2v48.2"/>
+<g clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#f3f5f9;stroke-width:2"><path d="m233.4 189.8v-185.6"/><path d="m312.4 189.8v-185.6"/></g>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m84.1 189.8h267.9"/>
+</svg>

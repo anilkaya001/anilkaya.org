@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="335" height="163.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 4.5c1.19 0 2.34 -.47 3.18 -1.32 .85 -.84 1.32 -1.99 1.32 -3.18 0 -1.19 -.47 -2.34 -1.32 -3.18 -.84 -.85 -1.99 -1.32 -3.18 -1.32 -1.19 0 -2.34 .47 -3.18 1.32 -.85 .84 -1.32 1.99 -1.32 3.18 0 1.19 .47 2.34 1.32 3.18 .84 .85 1.99 1.32 3.18 1.32z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 157.1h335"/><path d="m20.8 123.5h335"/><path d="m20.8 90h335"/><path d="m20.8 56.4h335"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="33.006" y="207.918">0</text><text x="154.815" y="207.918">20</text><text x="276.624" y="207.918">40</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">Sundays allowed in a year</text><text x="11.825" y="161.639">0</text><text x="11.825" y="128.08">1</text><text x="11.825" y="94.521">2</text><text x="11.825" y="60.962">3</text></g>
+<g clip-path="url(#a)" style="fill:none;stroke-dasharray:3.7,1.6;stroke:#9aa1b0"><path d="m33 157.1 95.6 -158.1"/><path d="m33 157.1 268 -73.8"/></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m33 118.4 268 -45.5"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m33 157.1 60.9 -100.7 182.7 33.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 189.8h335"/>
+<text x="87.82" y="49.859" style="fill:#f3f5f9;font-size:12px;text-anchor:end">coast</text>
+<text x="282.715" y="106.933" style="fill:#f3f5f9;font-size:12px">inland</text>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">staff added a shop</text>
+</svg>

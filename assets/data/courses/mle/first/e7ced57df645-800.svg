@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="46.1" y="26.2" width="749.7" height="347.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m46.1 339.7h749.7"/><path d="m46.1 241h749.7"/><path d="m46.1 142.3h749.7"/><path d="m46.1 43.6h749.7"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="64.266" y="391.918">0</text><text x="223.14" y="391.918">2</text><text x="382.013" y="391.918">4</text><text x="540.887" y="391.918">6</text><text x="699.761" y="391.918">8</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">λ</text><text x="37.075" y="344.233">−800</text><text x="37.075" y="245.554">−600</text><text x="37.075" y="146.875">−400</text><text x="37.075" y="48.196">−200</text></g>
+<defs><path id="b" d="m80.2 358 2.2 -21 2.3 -18.4 2.3 -16.2 2.3 -14.6 2.3 -13.2 2.2 -12 2.3 -11 2.3 -10.1 2.3 -9.4 2.2 -8.8 2.3 -8.1 2.3 -7.7 2.3 -7.2 2.3 -6.7 2.2 -6.4 2.3 -6 4.6 -11.2 4.5 -10 4.6 -9.1 4.6 -8.4 4.5 -7.6 4.6 -7 4.5 -6.5 4.6 -6 4.6 -5.5 4.5 -5.2 4.6 -4.7 4.5 -4.5 4.6 -4.1 4.6 -3.9 4.5 -3.6 4.6 -3.4 4.5 -3.1 4.6 -3 4.5 -2.7 4.6 -2.6 6.8 -3.5 6.9 -3.2 6.8 -2.9 6.9 -2.6 6.8 -2.3 6.8 -2 6.9 -1.9 6.8 -1.6 6.9 -1.4 6.8 -1.3 9.1 -1.3 9.1 -1.1 9.1 -.9 9.2 -.6 9.1 -.3 9.1 -.2 9.1 0 11.4 .4 11.4 .5 11.4 .8 11.4 1.1 11.4 1.2 11.4 1.5 13.7 1.9 13.7 2.3 13.6 2.4 13.7 2.7 16 3.3 15.9 3.6 16 3.8 15.9 4.1 18.3 4.8 18.2 5.1 18.2 5.4 20.6 6.2 20.5 6.5 20.5 6.7 22.8 7.7 22.8 7.9 22.8 8.2 25 9.2 25.1 9.5"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:5.55,2.4;stroke:#63d3d6;stroke-width:1.5" d="m333.6 373.8v-347.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:1.5,2.475;stroke:#9aa1b0;stroke-width:1.5" d="m302.6 373.8v-347.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m46.1 373.8h749.7"/>
+<text x="46.075" y="14.704" style="fill:#a4a9b4;font-size:12px">log-likelihood  ℓ(λ)</text>
+</svg>

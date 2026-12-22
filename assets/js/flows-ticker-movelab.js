@@ -165,6 +165,8 @@
 
   const RELATED = new Map();
   function related(ticker) {
+    const line = window.FlowsUI.tickerWhy;
+    if (line) return line.relations(ticker);
     if (!RELATED.has(ticker)) {
       RELATED.set(ticker, fetch("/api/flows/relations?t=" + encodeURIComponent(ticker), { credentials: "same-origin", headers: { Accept: "application/json" } })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
@@ -387,5 +389,5 @@
     else go();
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { moveLab: Object.freeze({ mount, model, inputOf, rowOf, returnsOf, counted, frequency, fmt: Object.freeze({ usd, pct: pctText }) }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { moveLab: Object.freeze({ read: Object.freeze({ universe, related }), mount, model, inputOf, rowOf, returnsOf, counted, frequency, fmt: Object.freeze({ usd, pct: pctText }) }) }));
 })();

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="335" height="163.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;fill-opacity:.25" d="m36.05 -87.26 0 28.3 11.71 -.75 11.72 6.07 11.71 -9.32 11.71 4.22 11.71 .05 11.72 -3.06 11.71 -4.3 11.71 4.6 11.71 -7.14 11.72 -3.41 11.71 -1.42 11.71 -3.78 11.71 .22 11.71 -7.89 11.72 -8.24 11.71 -3.99 11.71 -8.7 11.71 .94 11.72 -4.28 11.71 -20.64 11.71 -16.41 11.71 -9.51 11.72 -4.44 11.71 -7.14 11.71 -1.45 11.71 -10.28 0 -23.35 0 0 -11.71 5.6 -11.71 5.35 -11.71 8.25 -11.72 9.62 -11.71 3.9 -11.71 7.97 -11.71 36.74 -11.72 4.02 -11.71 -3.77 -11.71 12.85 -11.71 2.67 -11.72 7.86 -11.71 6.75 -11.71 2.38 -11.71 4.81 -11.71 1.15 -11.72 17.62 -11.71 -10.21 -11.71 -2.77 -11.71 -1.54 -11.72 -2.32 -11.71 1.38 -11.71 .12 -11.71 5.73 -11.72 .31 -11.71 -9.37z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 167.4h335"/><path d="m20.8 121.5h335"/><path d="m20.8 75.6h335"/><path d="m20.8 29.7h335"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="36.051" y="207.918">−10</text><text x="153.175" y="207.918">0</text><text x="270.299" y="207.918">10</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">years since the law</text><text x="11.825" y="171.973">0</text><text x="11.825" y="126.058">2</text><text x="11.825" y="80.143">4</text><text x="11.825" y="34.229">6</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m0 236h0"/>
+<defs><path id="c" d="m36.1 162.9 11.7 4.3 11.7 2.9 11.7 -7.5 11.7 2 11.7 -.7 11.7 -.3 11.7 -1.4 11.8 3.7 11.7 1.5 11.7 -10.5 11.7 -1.3 11.7 -4.3 11.7 -1.1 11.7 -7.3 11.7 -8 11.7 -3.4 11.8 -10.7 11.7 2.3 11.7 -4.1 11.7 -28.7 11.7 -12.2 11.7 -6.7 11.7 -7.1 11.7 -7.6 11.8 -3.4 11.7 -8"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#ffb35a;stroke-width:2" d="m36.1 148.3 11.7 3 11.7 3.5 11.7 -7.6 11.7 5.6 11.7 3.6 11.7 -.2 11.7 4.4 11.8 3.3 11.7 3.5 11.7 -10.7 11.7 0 11.7 -2.4 11.7 -6.2 11.7 -5.7 11.7 -6.1 11.7 -2.9 11.8 -10 11.7 .6 11.7 -6.2 11.7 -20.4 11.7 -11.3 11.7 -3.5 11.7 -9.2 11.7 -11.8 11.8 -4.7 11.7 -12.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m36.1 167.4 11.7 0 11.7 0 11.7 0 11.7 0 11.7 0 11.7 0 11.7 0 11.8 0 11.7 0 11.7 -4.6 11.7 -4.6 11.7 -4.6 11.7 -4.6 11.7 -4.5 11.7 -4.6 11.7 -4.6 11.8 -4.6 11.7 -4.6 11.7 -4.6 11.7 -29.8 11.7 -6.9 11.7 -6.9 11.7 -6.9 11.7 -6.9 11.8 -6.9 11.7 -6.9"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m147.3 189.8v-163.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 189.8h335"/>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">staff a shop</text>
+</svg>

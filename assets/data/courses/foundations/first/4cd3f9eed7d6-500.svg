@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="32.2" y="26.2" width="463.6" height="235.9"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m32.2 211.2h463.6"/><path d="m32.2 128.1h463.6"/><path d="m32.2 45h463.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="53.273" y="280.251">0</text><text x="158.636" y="280.251">200</text><text x="264" y="280.251">400</text><text x="369.364" y="280.251">600</text><text x="474.727" y="280.251">800</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">person-years left out, strongest supporters first</text><text x="23.2" y="215.74">0.0</text><text x="23.2" y="132.628">0.5</text><text x="23.2" y="49.515">1.0</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#9aa1b0;stroke-width:2" d="m53.3 36.9 13.1 27.3 13.2 16.7 13.2 12.3 13.2 10.1 13.1 8.9 13.2 7.8 13.2 7.1 13.1 6.5 13.2 6.1 13.2 5.8 13.1 5.5 13.2 5.1 13.2 4.8 13.2 4.6 13.1 4.5 13.2 4.5 13.2 3.9 13.1 4 13.2 3.9 13.2 3.9 13.2 3.4 13.1 3.3 13.2 3.3 13.2 3.3 13.1 3.4 13.2 3.1 13.2 2.7 13.1 2.7 13.2 2.7 13.2 2.7 13.2 2.7 13.1 2.8"/>
+<defs><path id="b" d="m53.3 36.9 13.1 27.4 13.2 16.9 13.2 12.6 13.2 10.5 13.1 9.3 13.2 8.3 13.2 7.6 13.1 7 13.2 6.7 13.2 6.4 13.1 6.2 13.2 5.8 13.2 5.5 13.2 5.3 13.1 5.4 13.2 5.3 13.2 4.8 13.1 4.7 13.2 4.9 13.2 4.9 13.2 4.3 13.1 4.2 13.2 4.4 13.2 4.3 13.1 4.4 13.2 4.2 13.2 3.8 13.1 3.8 13.2 3.9 13.2 3.9 13.2 3.9 13.1 3.9"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m32.2 211.2h463.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m32.2 262.1h463.6"/>
+<text x="474.727" y="174.612" style="fill:#9aa1b0;font-size:12px;text-anchor:end">from the pulls</text>
+<text x="279.805" y="231.128" style="fill:#8dbbff;font-size:12px;text-anchor:end">worked out again</text>
+<text x="32.2" y="14.704" style="fill:#a4a9b4;font-size:12px">visits added by free care</text>
+</svg>

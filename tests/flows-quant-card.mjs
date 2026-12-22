@@ -893,6 +893,8 @@ const FACT_INPUT = () => ({
   for (const k of tickerUses) ok(typeof FR[k] === "function", `and the read build it loads exports ${k}, so no dossier chart falls back to its silence for want of a function`);
   ok(typeof FR.repriceStructure !== "function" && typeof FR.priceStructure !== "function",
      "while it carries no re-pricer: the dossier reads what the Worker priced and prices nothing itself");
+  ok(committed.includes("call-credit-spread") && !readCommitted.includes("call-credit-spread"),
+     "and none of the engine's structure tables, which no reader uses: a module counts as a leaf, so a build holds what its entry reads");
   const withSmile = plain.expiries.filter((e) => e && e.smile && e.forward);
   ok(withSmile.length >= 1, `the card's engine block carries fitted smiles to read (${withSmile.length})`);
   let readSame = 0, readN = 0;

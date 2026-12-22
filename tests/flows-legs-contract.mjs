@@ -949,7 +949,7 @@ const deep = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
     deep(chainArgs[0], ["SPY", 101, 1, 2], "the chain reader is handed the features, so the smile fit has the name's range");
     deep(pricedOut.built, ["SPY", "GLD", "SLV"], "and a name with no engine block is still built");
     const src = nightlySource();
-    ok(/!\(deadline && Date\.now\(\) > deadline\)/.test(src) && /rowsByTicker: new Map\(\[\[ticker, merged\.rows\]\]\)/.test(src) && !/complete: false, pages: 1 \}/.test(src),
+    ok(/!\(deadline && Date\.now\(\) > deadline\)/.test(src) && /fundPrep\(\{ ticker, rows: merged\.rows, spot, quotes: early, fit \}\)/.test(src) && /rowsByTicker: new Map\(\[\[ticker, rows\]\]\)/.test(src) && !/complete: false, pages: 1 \}/.test(src),
       "the fund and index path reads the chain page by page and runs the engine, and no longer stops at one page");
   }
 }

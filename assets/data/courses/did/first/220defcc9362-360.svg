@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="325" height="163.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a;stroke:#ffb35a;stroke-linejoin:miter" d="m-5 5h10v-10h-10z"/></marker>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 174.2h325"/><path d="m30.8 135.3h325"/><path d="m30.8 96.3h325"/><path d="m30.8 57.4h325"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="72.454" y="207.918">−5</text><text x="206.741" y="207.918">0</text><text x="341.028" y="207.918">5</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">years since the law</text><text x="21.825" y="178.778">−2</text><text x="21.825" y="139.826">0</text><text x="21.825" y="100.873">2</text><text x="21.825" y="61.921">4</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-linecap:round" d="m30.8 135.3h325"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m193.3 189.8v-163.6"/>
+<g clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2"><path d="m45.6 142.9v-27"/><path d="m72.5 137.8v-27"/><path d="m99.3 139.3v-27"/><path d="m126.2 139.4v-27"/><path d="m153 135v-27"/></g>
+<g clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2"><path d="m206.7 140.1v-27"/><path d="m233.6 137.6v-27"/><path d="m260.5 125.9v-27"/><path d="m287.3 114.7v-27"/><path d="m314.2 113.8v-27"/><path d="m341 105.4v-27"/></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m179.9 135.3h0"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:3.7,1.6;stroke:#9aa1b0" d="m45.6 125.5 295.4 6.6"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" marker-mid="url(#c)" marker-end="url(#c)" d="m45.6 129.4 26.9 -5.1 26.8 1.5 26.9 .1 26.8 -4.4"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" marker-mid="url(#d)" marker-end="url(#d)" d="m206.7 126.6 26.9 -2.5 26.9 -11.7 26.8 -11.2 26.9 -.9 26.8 -8.4"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 189.8h325"/>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">A less B, against the base year</text>
+</svg>

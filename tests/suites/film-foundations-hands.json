@@ -1,0 +1,1 @@
+{"name": "film-foundations-hands", "class": "N", "group": "shard", "timing": false, "medianS": 4, "shard": 4, "command": "node film-foundations-hands.mjs", "files": ["film-foundations-hands.mjs"], "covers": ["assets/js/films/foundations-hands.js","assets/js/light.js","tests/fixtures-film-foundations-hands.json","tests/gen-films-c-fixtures.py","tests/gen-hands-a-fixtures.py"]}

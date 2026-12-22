@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="1215" height="681.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m8 0h-16"/></marker>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 707.8h1215"/><path d="m20.8 537.4h1215"/><path d="m20.8 367h1215"/><path d="m20.8 196.6h1215"/><path d="m20.8 26.2h1215"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="11.825" y="712.359">0</text><text x="11.825" y="541.959">1</text><text x="11.825" y="371.559">2</text><text x="11.825" y="201.159">3</text><text x="11.825" y="30.759">4</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2" d="m628.3 403.7v-101.6"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m628.3 403.7 0 -101.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:3.7,1.6;stroke:#ffb35a" d="m20.8 367h1215"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" d="m628.3 352.9h0"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 707.8h1215"/>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">beta1 estimate  ±95% CI</text>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 312.44" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="43.7" y="28.2" width="333.3" height="238"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+<clipPath id="c"><rect x="422.5" y="28.2" width="333.3" height="238"/></clipPath>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a;stroke:#ffb35a" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m43.7 256.6h333.3"/><path d="m43.7 163.4h333.3"/><path d="m43.7 70.3h333.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="48.402" y="284.363">0.0</text><text x="152.897" y="284.363">0.5</text><text x="257.391" y="284.363">1.0</text><text x="361.886" y="284.363">1.5</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="377.038" y="302.976">pi</text><text x="34.7" y="261.163">0</text><text x="34.7" y="167.996">500</text><text x="34.7" y="74.829">1000</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m58.9 255.3 10.4 .1 41.8 -7.2 104.5 -50.9 146.3 -158.3"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m58.9 255.3 10.4 .1 41.8 -7.2 104.5 -50.9 146.3 -158.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#f3f5f9;stroke-width:2" d="m43.7 254.7h333.3"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m43.7 266.2h333.3"/>
+<g clip-path="url(#c)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m422.5 262.6h333.3"/><path d="m422.5 178.4h333.3"/><path d="m422.5 94.1h333.3"/></g>
+<text x="43.7" y="14.2" style="fill:#f3f5f9;font-size:13px">first-stage F</text>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="427.165" y="284.363">0.0</text><text x="531.659" y="284.363">0.5</text><text x="636.154" y="284.363">1.0</text><text x="740.648" y="284.363">1.5</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="755.8" y="302.976">pi</text><text x="413.463" y="267.147">1</text><text x="413.463" y="182.912">2</text><text x="413.463" y="98.677">3</text></g>
+<path clip-path="url(#c)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" d="m437.6 39 10.5 216.4 41.8 -113.3 104.5 37.8 146.2 -1.6"/>
+<path clip-path="url(#c)" style="fill:none" marker-start="url(#d)" marker-mid="url(#d)" marker-end="url(#d)" d="m437.6 39 10.5 216.4 41.8 -113.3 104.5 37.8 146.2 -1.6"/>
+<path clip-path="url(#c)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#f3f5f9;stroke-width:2" d="m422.5 178.4h333.3"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m422.5 266.2h333.3"/>
+<text x="422.463" y="14.2" style="fill:#f3f5f9;font-size:13px">2SLS beta1_hat</text>
+</svg>
