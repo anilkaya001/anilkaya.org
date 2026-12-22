@@ -1,16 +1,24 @@
 {
-  "id": "/flows/waterfall/",
-  "name": "Flows Waterfall",
-  "short_name": "Waterfall",
-  "description": "Option prints with the shape of informed buying, scored by a stated rule the moment they print.",
-  "start_url": "/flows/waterfall/",
+  "id": "/flows/",
+  "name": "Flows",
+  "short_name": "Flows",
+  "description": "Options, financials and the model behind them, on one dark screen.",
+  "lang": "en",
+  "categories": ["finance"],
+  "start_url": "/flows/",
   "scope": "/flows/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#07090e",
-  "theme_color": "#07090e",
+  "background_color": "#07080b",
+  "theme_color": "#07080b",
   "icons": [
     { "src": "/assets/img/flows-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/assets/img/flows-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "/assets/img/flows-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/img/flows-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Market", "url": "/flows/market/", "icons": [{ "src": "/assets/img/flows-icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Watchlist", "url": "/flows/watch/", "icons": [{ "src": "/assets/img/flows-icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Waterfall", "url": "/flows/waterfall/", "icons": [{ "src": "/assets/img/flows-icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

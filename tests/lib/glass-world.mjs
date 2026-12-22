@@ -268,7 +268,7 @@ const judgeRuns = async ({ png, runs }) => {
   return out;
 };
 
-const PROBE = "[data-glass-probe] *, [data-glass-probe] *::before, [data-glass-probe] *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; text-shadow: none !important; } [data-glass-probe] [data-glass-grad] { background-image: none !important; }";
+const PROBE = "[data-glass-probe] *, [data-glass-probe] *::before, [data-glass-probe] *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; } [data-glass-probe] [data-glass-grad] { background-image: none !important; }";
 
 export async function measureText(page, { scrollSteps = 3, within = null } = {}) {
   await page.evaluate(() => { window.__glassSeen = new WeakSet(); window.scrollTo(0, 0); });

@@ -1,0 +1,1 @@
+{"name": "flows-boards", "class": "N", "group": "shard", "timing": false, "medianS": 5.2, "shard": 20, "command": "node flows-boards.mjs", "files": ["flows-boards.mjs"], "covers": ["assets/js/flows-boards-mine.js","assets/js/flows-boards-model.js","assets/js/flows-lux-table.js","assets/js/flows-lux.js","assets/js/flows-ui.js","wrangler.toml"]}

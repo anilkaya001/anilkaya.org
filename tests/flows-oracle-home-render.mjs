@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import * as PAGES from "../shared/flows-pages.js";
-import { launch, open, settle, waitOracle, ROOT, harnessHtml } from "./lib/oracle-world.mjs";
+import * as BENCH from "./lib/bench-world.mjs";
+import { launch, open, settle, waitOracle, harnessHtml } from "./lib/oracle-world.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/render-preview.fixtures.json"), "utf8"));
 const HOME_BODY = `
 <header class="flows-head hm-head" data-fx-hero><h1 id="fxTitle">Session</h1></header>
 <p class="visually-hidden" id="flowsStatus" role="status"></p>
@@ -31,7 +27,7 @@ async function sheetText(page) {
   const text = await page.evaluate(() => {
     const s = document.querySelector("#fxOracle .orc-sheet");
     const sec = (label) => { const n = s.querySelector(`[aria-label="${label}"]`); return n ? n.textContent : null; };
-    return { now: sec("Right now"), top: sec("Strongest today"), links: [...s.querySelectorAll('[aria-label="Right now"] a')].map((a) => a.getAttribute("href")) };
+    return { now: s.querySelector(".orc-sub").textContent, live: sec("Right now"), top: sec("Strongest calls") };
   });
   await page.keyboard.press("Escape");
   await settle(page, 300);
@@ -47,7 +43,7 @@ try {
     ok(/Resting\. No view is published yet\./.test(home.text), `and Home says no view is published (${home.text})`);
     ok(!/clears the bar/.test(home.text), "never that no call cleared the bar, which claims an evaluation that never ran");
     const sheet = await sheetText(w.page);
-    ok(/Neuron is resting\. No view is published yet\./.test(sheet.top), `the sheet's Strongest today says the same (${sheet.top})`);
+    ok(/Neuron is resting\. No view is published yet\./.test(sheet.top), `the sheet's strongest calls say the same (${sheet.top})`);
     ok(!/tonight/.test(sheet.top + home.text), "and nothing says tonight");
     eq(w.state.oracle, "ok", "the route answered 200, so the resting state comes from the body's own pending status");
     await w.close();
@@ -66,17 +62,22 @@ try {
   {
     const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-14T15:30:00Z" });
     const sheet = await sheetText(w.page);
-    ok(/This page does not stream flow\./.test(sheet.now), `IN THE REGULAR SESSION ON A PAGE THAT STREAMS NO FLOW, RIGHT NOW SAYS SO (${sheet.now})`);
-    ok(!/or the session is closed/.test(sheet.now), "instead of guessing between two reasons");
-    eq(sheet.links, ["/flows/"], "and points to Home, which watches it live");
+    eq(sheet.now, "Not watching flow on this page", "IN THE REGULAR SESSION WITH NO FLOW STREAM ON HOME, THE LINE UNDER THE TITLE SAYS SO");
+    eq(sheet.live, null, "in that one line, with no block of excuses under it");
+    await w.close();
+  }
+
+  {
+    const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-14T15:30:00Z", url: "/flows/rotation/", slug: "rotation", html: harnessHtml({ slug: "rotation", body: HOME_BODY, active: "rotation" }) });
+    const sheet = await sheetText(w.page);
+    eq([sheet.now, sheet.live], ["Not watching flow on this page", null], "ON A PAGE THAT STREAMS NO FLOW IT SAYS THE SAME, ONCE");
     await w.close();
   }
 
   {
     const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-17T15:30:00Z" });
     const sheet = await sheetText(w.page);
-    ok(/The regular session is closed\./.test(sheet.now), `ON A SATURDAY RIGHT NOW SAYS THE SESSION IS CLOSED (${sheet.now})`);
-    eq(sheet.links, [], "with no link to a feed that is not running");
+    eq([sheet.now, sheet.live], ["The session is closed", null], "ON A SATURDAY IT SAYS THE SESSION IS CLOSED");
     await w.close();
   }
 
@@ -86,37 +87,29 @@ try {
     await w.page.evaluate(() => { window.__flState = { state: "stale" }; });
     await settle(w.page, 400);
     const sheet = await sheetText(w.page);
-    ok(/The flow feed is not live right now\./.test(sheet.now), `ON THE FLOW PAGE, WHICH STREAMS FLOW, A FEED THAT IS NOT LIVE IS SAID AS SUCH (${sheet.now})`);
+    eq(sheet.now, "The flow feed is not live", "ON THE FLOW PAGE, WHICH STREAMS FLOW, A FEED THAT IS NOT LIVE IS SAID AS SUCH");
     await w.page.evaluate(() => { window.__flState = { state: "live" }; });
     await settle(w.page, 400);
     const live = await sheetText(w.page);
-    ok(/Watching live\./.test(live.now), `and a live feed is watched (${live.now})`);
+    eq([live.now, live.live], ["Watching flow live, nothing past its bar", null], "and a live feed is watched, said once");
     await w.close();
   }
 
-  const base = FIX.overview["board?side=long"];
-  const rows = [...base.rows];
-  for (let i = 0; rows.length < 53; i++) rows.push({ ...base.rows[i % base.rows.length], t: "SYX" + String(100 + i), r: rows.length + 1 });
-  const board = { ...base, rows, cleared: 64 };
-  for (const [width, height] of [[1920, 1080], [1440, 820], [390, 844]]) {
+  const boards = BENCH.build({ seed: 4 });
+  for (const size of ["wide", "desk", "phone"]) {
     for (const side of ["long", "short"]) {
-      const html = PAGES.oracleShell(PAGES.sidePage({ username: "test", side }), "on", side);
-      const w = await open(browser, {
-        width, height, url: `/flows/${side}/`, html, topBody: EMPTY_TOP, records: {}, reduced: true,
-        extraRoutes: (route, u) => (u.pathname === "/api/flows/board" ? route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...board, side }) }) : false),
-      });
-      await waitOracle(w.page);
-      await settle(w.page, 1200);
-      await sleep(300);
-      const g = await w.page.evaluate(() => {
+      const v = await BENCH.openPage(browser, boards, `/flows/${side}/`, { size, env: { FLOWS_ORACLE: "on" } });
+      await v.page.waitForFunction(() => document.querySelector("#bdBody").dataset.state === "ready" && document.querySelectorAll("#bdBody .lx-tb .lx-tr").length >= 3 && document.querySelector("#fxOracle .orc-orb"), null, { timeout: 20000 });
+      await v.page.waitForTimeout(900);
+      const g = await v.page.evaluate(() => {
         const orb = document.querySelector("#fxOracle .orc-orb").getBoundingClientRect();
         const hit = (b) => b.bottom > orb.top && b.top < orb.bottom && b.right > orb.left && b.left < orb.right;
-        const cells = [...document.querySelectorAll("#flowsBody .bd-row:not([hidden]) .bd-c")].filter((c) => c.offsetWidth > 0 && c.textContent.trim());
-        return { rows: document.querySelectorAll("#flowsBody .bd-row:not([hidden])").length, covered: cells.filter((c) => hit(c.getBoundingClientRect())).map((c) => c.textContent.trim().slice(0, 16)) };
+        const cells = [...document.querySelectorAll("#bdBody .lx-tb .lx-tr .lx-tc")].filter((c) => c.offsetWidth > 0 && c.textContent.trim());
+        return { rows: document.querySelectorAll("#bdBody .lx-tb .lx-tr").length, orb: Math.round(orb.width), covered: cells.filter((c) => hit(c.getBoundingClientRect())).map((c) => c.textContent.trim().slice(0, 16)) };
       });
-      ok(g.rows >= 3, `the ${side} board draws rows at ${width}x${height} (${g.rows})`);
-      eq(g.covered, [], `THE ORB COVERS NO FIGURE OF A VISIBLE BOARD ROW at ${width}x${height} on ${side}`);
-      await w.close();
+      ok(g.rows >= 3 && g.orb >= 40, `the ${side} board draws its rows and the orb at ${size} (${g.rows}, ${g.orb})`);
+      eq(g.covered, [], `THE ORB COVERS NO FIGURE OF A VISIBLE BOARD ROW at ${size} on ${side}`);
+      await v.done();
     }
   }
 } finally {

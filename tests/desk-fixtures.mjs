@@ -131,11 +131,28 @@ export function syxChain(ticker, { spot = 100, asOf = "2026-09-29", vol = 0.34, 
   return chain({ ticker, spot, asOf, lines, engine: card ? engineBlock(ticker, asOf, start, facts.length ? { facts } : {}) : null, source: "stock-state" });
 }
 
+export function bothChain(ticker, { spot = 100, asOf = "2026-09-29", vol = 0.34, expiries = SYX_EXPIRIES, steps = [0.84, 0.88, 0.92, 0.95, 0.98, 1, 1.02, 1.05, 1.08, 1.12], start = 50, minBid = 0.06, earnings = null, crosses = () => false, facts = [] } = {}) {
+  const lines = [];
+  for (const expiry of expiries) {
+    const years = (Date.parse(expiry) - Date.parse(asOf)) / DAY / 365;
+    for (const step of steps) {
+      const strike = Math.round(spot * step * 2) / 2, call = callValue(spot, strike, vol * (1 + 0.15 * Math.abs(Math.log(strike / spot))), years), put = call - spot + strike * Math.exp(-0.04 * years);
+      for (const [type, value] of [["P", put], ["C", call]]) {
+        const bid = Math.round(value * 100 - 1) / 100;
+        if (bid >= minBid) lines.push({ type, strike, expiry, bid, earnings: crosses(expiry) });
+      }
+    }
+  }
+  const body = chain({ ticker, spot, asOf, lines, engine: engineBlock(ticker, asOf, start, facts.length ? { facts } : {}), source: "stock-state", earnings });
+  for (const r of body.rows) r.yieldOnCollateral = (r.extrinsic * 100) / r.collateral;
+  return body;
+}
+
 const TYPES = { css: "text/css", js: "text/javascript", json: "application/json", woff2: "font/woff2", svg: "image/svg+xml" };
 
-export async function openDesk(browser, { root = REPO, payloads = {}, query = "", viewport = { width: 1440, height: 1000 }, init = null, errors = [], onChain = null, api = null, before = null } = {}) {
+export async function openDesk(browser, { root = REPO, payloads = {}, query = "", viewport = { width: 1440, height: 1000 }, touch = false, init = null, errors = [], onChain = null, api = null, before = null } = {}) {
   const pages = await import(pathToFileURL(new URL("shared/flows-pages.js", root).pathname).href);
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch });
   page.on("pageerror", (e) => errors.push(String(e && e.message || e)));
   if (init) await page.addInitScript(init);
   const asked = [];
@@ -159,14 +176,21 @@ export async function openDesk(browser, { root = REPO, payloads = {}, query = ""
       if (body === null) return route.fulfill({ status: 404, body: "" });
       return route.fulfill({ contentType: (TYPES[u.pathname.split(".").pop()] || "application/octet-stream"), body });
     }
-    return route.fulfill({ contentType: "text/html; charset=utf-8", body: pages.deskPage({ username: "tester" }) });
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: pages.designShell(pages.deskPage({ username: "tester" }), true) });
   });
   if (before) await before(page);
-  await page.goto("https://x.test/flows/desk/" + query, { waitUntil: "domcontentloaded" });
+  const at = /[?&]risk=/.test(query) ? query : query.startsWith("?") ? query.replace("?", "?risk=any&") : "?risk=any" + query;
+  await page.goto("https://x.test/flows/desk/" + at, { waitUntil: "domcontentloaded" });
   return Object.assign(page, { asked });
 }
 
-export async function showView(page, view) {
+export async function landed(page, selector) {
+  await page.waitForSelector(selector);
+  await page.evaluate((s) => Promise.all(document.querySelector(s).getAnimations().map((a) => a.finished.catch(() => null))), selector);
+}
+
+export async function showView(page, name) {
+  const view = name === "smile" ? "smile" : "frontier";
   await page.evaluate((v) => { location.hash = "view=" + v; }, view);
   await page.waitForFunction((v) => { const n = document.getElementById("dkP-" + v); return !!n && !n.inert && document.getElementById("dkGrid").dataset.view === v; }, view, { timeout: 5000 });
 }

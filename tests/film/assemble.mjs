@@ -1,541 +1,138 @@
-import { spawn } from 'node:child_process';
-import { promises as fs } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { BAND, FPS, HEIGHT, RIBBON, SCENES, STAGE, WIDTH } from "./storyboard.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(HERE, '..', '..');
-const FFMPEG = process.env.FFMPEG_PATH || '/usr/bin/ffmpeg';
-const FFPROBE = process.env.FFPROBE_PATH || '/usr/bin/ffprobe';
-const FPS = 15;
-const WIDTH = 1920;
-const HEIGHT = 1080;
-const XFADE_FRAMES = 12;
-const XFADE = XFADE_FRAMES / FPS;
-const MAX_BYTES = 8 * 1024 * 1024;
-const MIN_SECONDS = 20;
-const INTRO_FRAMES = 20;
-const BASENAME = 'flows-walkthrough-v2';
-const MAX_CAPTION_WORDS = 14;
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg", FFPROBE = process.env.FFPROBE_PATH || "ffprobe";
+export const BASENAME = "flows-walkthrough-v3", MAX_BYTES = 8 * 1024 * 1024, MIN_SECONDS = 30, MAX_WORDS = 14, FADE = 10;
+const nameOf = (i) => `f${String(i + 1).padStart(5, "0")}.jpg`;
 
-const SCENES = [
-  { scene: 1, card: 'title', seconds: 4, caption: 'Flows is an options-flow research site for US equities.' },
-  { scene: 2, caption: 'The Home page gathers the day\u2019s flow into a bento of cards.' },
-  { scene: 3, caption: 'The Market Floor view lays out flagged options activity across sectors.' },
-  { scene: 4, caption: 'The Session river shows how premium moved through the trading day.' },
-  { scene: 5, caption: 'A ticker page details one name\u2019s contracts, strikes and expiries.' },
-  { scene: 6, caption: 'The Premium desk plots yield against risk for each option line.' },
-  { scene: 7, caption: 'The Status page shows feed health and job timings for the owner.' },
-  { scene: 8, caption: 'The Ask dock opens on Home for questions about the flow.' },
-  { scene: 9, card: 'end', seconds: 5, caption: 'Fire and Forget. All figures are sample data and not advice.' }
-];
+const run = (cmd, args) => new Promise((done, fail) => {
+  const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+  let out = "", err = "";
+  p.stdout.on("data", (d) => { out += d; });
+  p.stderr.on("data", (d) => { err = (err + d).slice(-20000); });
+  p.on("error", fail);
+  p.on("close", (code) => (code === 0 ? done(out) : fail(new Error(`${path.basename(cmd)} ended with ${code}\n${err.split("\n").slice(-12).join("\n")}`))));
+});
 
-const CARDS = {
-  title: { title: 'Flows', subtitle: 'Options-flow research for US equities' },
-  end: { title: 'Fire &amp; Forget', subtitle: 'Sample data. Not advice.' }
-};
-
-const defaultLog = (...args) => console.log('[film:assemble]', ...args);
-
-function wordCount(text) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
-function checkCaptions() {
-  for (const s of SCENES) {
-    const n = wordCount(s.caption);
-    if (n > MAX_CAPTION_WORDS) {
-      throw new Error(`Caption for scene ${s.scene} has ${n} words, limit is ${MAX_CAPTION_WORDS}`);
-    }
-    if (/\btape\b/i.test(s.caption)) {
-      throw new Error(`Caption for scene ${s.scene} uses a forbidden word`);
-    }
+export function checkStory(scenes = SCENES) {
+  const faults = [];
+  for (const s of scenes) {
+    if (s.part) continue;
+    const words = String(s.said || "").trim().split(/\s+/).filter(Boolean).length;
+    if (!words) faults.push(`${s.id} has no caption`);
+    if (words > MAX_WORDS) faults.push(`${s.id}'s caption has ${words} words`);
+    if (/\btape\b|\bvendor\b|\b(?:will|should|forecast|predict)\b/i.test(s.said || "")) faults.push(`${s.id}'s caption says a word the site does not use`);
   }
+  return faults;
 }
 
-function cardHtml(kind) {
-  const card = CARDS[kind];
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<style>
-:root {
-  --card-bg-core: #16264d;
-  --card-bg-mid: #0b1530;
-  --card-bg-edge: #040814;
-  --card-glow: rgba(96, 140, 255, 0.22);
-  --card-glass: rgba(255, 255, 255, 0.06);
-  --card-glass-edge: rgba(255, 255, 255, 0.14);
-  --card-shadow: rgba(0, 0, 0, 0.45);
-  --card-title: #ffffff;
-  --card-subtitle: rgba(226, 234, 255, 0.78);
-  --card-rule: rgba(160, 190, 255, 0.55);
-  --card-ribbon-bg: #f2b33d;
-  --card-ribbon-ink: #1a1203;
-  --card-ribbon-shadow: rgba(0, 0, 0, 0.35);
-  --p: 1;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body {
-  width: ${WIDTH}px;
-  height: ${HEIGHT}px;
-  overflow: hidden;
-}
-body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, "Noto Sans", "Liberation Sans", sans-serif;
-  background: radial-gradient(ellipse 70% 80% at 50% 42%, var(--card-bg-core) 0%, var(--card-bg-mid) 52%, var(--card-bg-edge) 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  -webkit-font-smoothing: antialiased;
-}
-.glow {
-  position: absolute;
-  width: 1100px;
-  height: 1100px;
-  left: 50%;
-  top: 46%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--card-glow) 0%, transparent 62%);
-  opacity: var(--p);
-}
-.panel {
-  position: relative;
-  padding: 88px 132px 96px;
-  border-radius: 40px;
-  background: var(--card-glass);
-  border: 1px solid var(--card-glass-edge);
-  box-shadow: 0 40px 120px var(--card-shadow);
-  backdrop-filter: blur(24px);
-  text-align: center;
-  opacity: var(--p);
-  transform: translateY(calc((1 - var(--p)) * 28px)) scale(calc(0.97 + var(--p) * 0.03));
-}
-h1 {
-  color: var(--card-title);
-  font-size: 168px;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1;
-}
-.rule {
-  width: 120px;
-  height: 4px;
-  margin: 44px auto 40px;
-  border-radius: 2px;
-  background: var(--card-rule);
-}
-p {
-  color: var(--card-subtitle);
-  font-size: 48px;
-  font-weight: 400;
-  letter-spacing: -0.005em;
-}
-.ribbon {
-  position: absolute;
-  top: 58px;
-  right: -86px;
-  width: 400px;
-  transform: rotate(45deg);
-  background: var(--card-ribbon-bg);
-  color: var(--card-ribbon-ink);
-  text-align: center;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 14px 0;
-  box-shadow: 0 8px 24px var(--card-ribbon-shadow);
-}
-</style>
-</head>
-<body>
-<div class="glow"></div>
-<main class="panel">
-<h1>${card.title}</h1>
-<div class="rule"></div>
-<p>${card.subtitle}</p>
-</main>
-<div class="ribbon">Sample data</div>
-</body>
-</html>`;
-}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const FACE = async () => `@font-face{font-family:"Film";src:url(data:font/woff2;base64,${(await readFile(path.join(ROOT, "assets/fonts/GoogleSans-latin.woff2"))).toString("base64")}) format("woff2");font-weight:400 700}*{box-sizing:border-box;margin:0}`;
+const PAPER = async () => `${await FACE()}html,body{width:${WIDTH}px;height:${STAGE}px;overflow:hidden}body{font-family:"Film",system-ui,sans-serif;color:#fff;background:radial-gradient(60% 70% at 50% 0%,#141a26 0%,#0a0c12 48%,#050609 100%);-webkit-font-smoothing:antialiased}`;
 
-function ease(t) {
-  const c = Math.min(1, Math.max(0, t));
-  return 1 - Math.pow(1 - c, 3);
-}
+export const band = (item, face = "") => `<!doctype html><meta charset="utf-8"><style>${face}html,body{width:${WIDTH}px;height:${BAND}px;overflow:hidden}body{display:flex;align-items:center;justify-content:space-between;padding:0 32px;font-family:"Film",system-ui,sans-serif;background:#050609;color:rgba(243,246,255,.94);border-top:1px solid rgba(255,255,255,.1);-webkit-font-smoothing:antialiased}
+p{font-size:24px;line-height:32px;letter-spacing:-.005em}b{font-weight:500;font-size:18px;line-height:24px;color:rgba(224,230,243,.72)}</style><p>${item.card ? "" : esc(item.said)}</p><b>${RIBBON}</b>`;
 
-async function linkFile(src, dest) {
-  try {
-    await fs.symlink(src, dest);
-  } catch {
-    await fs.copyFile(src, dest);
-  }
-}
+const CARD = async (card) => `<!doctype html><meta charset="utf-8"><style>${await PAPER()}
+main{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:20px;opacity:var(--p);transform:translateY(calc((1 - var(--p))*14px))}
+h1{font-size:132px;font-weight:600;letter-spacing:-.04em;line-height:1}p{font-size:34px;line-height:44px;color:rgba(235,240,255,.72)}</style><main><h1>${esc(card.title)}</h1><p>${esc(card.line)}</p></main>`;
 
-async function renderCards(cards, stageDir, log) {
-  if (!cards.length) return;
-  const { launch } = await import('../lib/browser.mjs');
+const PHONES = async () => `<!doctype html><meta charset="utf-8"><style>${await PAPER()}
+main{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;gap:84px}
+figure{width:390px;height:844px;border-radius:46px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 0 9px #0d1017,0 0 0 10px rgba(255,255,255,.12),0 60px 120px rgba(0,0,0,.6)}
+img{display:block;width:390px;height:844px}</style><main><figure><img></figure><figure><img></figure><figure><img></figure></main>`;
+
+const soft = (u) => 1 - (1 - Math.min(1, Math.max(0, u))) ** 3;
+
+async function paint(items, stage, frames, log) {
+  const { launch } = await import("../lib/browser.mjs");
   const browser = await launch();
   try {
-    const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
-    const page = await context.newPage();
-    for (const item of cards) {
-      const total = Math.round(item.seconds * FPS);
-      const dir = path.join(stageDir, `s${String(item.scene).padStart(2, '0')}`);
-      await fs.mkdir(dir, { recursive: true });
-      await page.setContent(cardHtml(item.card), { waitUntil: 'load' });
-      await page.evaluate(() => document.fonts.ready);
-      const animated = Math.min(INTRO_FRAMES, total);
-      let lastPath = null;
-      for (let i = 0; i < animated; i += 1) {
-        const p = animated > 1 ? ease(i / (animated - 1)) : 1;
-        await page.evaluate((v) => document.documentElement.style.setProperty('--p', String(v)), p);
-        lastPath = path.join(dir, `${String(i + 1).padStart(5, '0')}.png`);
-        await page.screenshot({ path: lastPath, type: 'png', clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
-      }
-      for (let i = animated; i < total; i += 1) {
-        await linkFile(lastPath, path.join(dir, `${String(i + 1).padStart(5, '0')}.png`));
+    const page = await (await browser.newContext({ viewport: { width: WIDTH, height: STAGE } })).newPage(), strip = await (await browser.newContext({ viewport: { width: WIDTH, height: BAND } })).newPage(), face = await FACE();
+    for (const item of items) {
+      item.band = path.join(stage, item.id + ".png");
+      await strip.setContent(band(item, face), { waitUntil: "load" });
+      await strip.evaluate(() => document.fonts.ready.then(() => true));
+      const wide = await strip.evaluate(() => { const [p, b] = ["p", "b"].map((q) => document.querySelector(q).getBoundingClientRect()); return p.right + 24 <= b.left && b.right <= innerWidth && b.width > 40; });
+      if (!wide) throw new Error(`${item.id}: its sentence does not fit beside ${RIBBON}`);
+      await strip.screenshot({ path: item.band });
+      if (item.dir) continue;
+      const dir = path.join(stage, item.id);
+      await mkdir(dir, { recursive: true });
+      await page.setContent(item.card ? await CARD(item.card) : await PHONES(), { waitUntil: "load" });
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      for (let i = 0; i < item.frames; i++) {
+        if (item.card) await page.evaluate((p) => document.documentElement.style.setProperty("--p", String(p)), soft(i / 16));
+        else {
+          const src = await Promise.all(item.parts.map(async (id) => "data:image/jpeg;base64," + (await readFile(path.join(frames, id, nameOf(i)))).toString("base64")));
+          await page.evaluate((list) => Promise.all([...document.images].map((n, k) => { n.src = list[k]; return n.decode(); })).then(() => true), src);
+        }
+        await page.screenshot({ path: path.join(dir, nameOf(i)), type: "jpeg", quality: 94 });
       }
       item.dir = dir;
-      item.ext = '.png';
-      item.count = total;
-      log(`rendered ${item.card} card, ${total} frames`);
+      log(`${item.id}: ${item.frames} frames painted`);
     }
-    await context.close();
-  } finally {
-    await browser.close();
-  }
+  } finally { await browser.close(); }
 }
 
-function sortFrames(names) {
-  return names
-    .filter((n) => /\.(png|jpe?g)$/i.test(n))
-    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+const clock = (s) => { const ms = Math.max(0, Math.round(s * 1000)), two = (n) => String(n).padStart(2, "0"); return `${two(Math.floor(ms / 36e5))}:${two(Math.floor(ms / 6e4) % 60)}:${two(Math.floor(ms / 1000) % 60)}.${String(ms % 1000).padStart(3, "0")}`; };
+
+export function timeline(items) {
+  const fade = FADE / FPS;
+  let at = 0;
+  const out = items.map((item, i) => { const seconds = item.frames / FPS, start = i ? at - fade : 0; at = start + seconds; return { ...item, start, seconds }; });
+  return { items: out.map((x, i) => ({ ...x, from: i ? x.start + fade / 2 : 0, to: i === out.length - 1 ? at : x.start + x.seconds - fade / 2 })), total: at };
 }
 
-async function isDir(p) {
-  try {
-    return (await fs.stat(p)).isDirectory();
-  } catch {
-    return false;
-  }
-}
+export const captions = (items) => ["WEBVTT", "", ...items.flatMap((x, i) => [String(i + 1), `${clock(x.from)} --> ${clock(x.to)}`, x.said, ""])].join("\n");
 
-function frameNumber(name) {
-  const m = /(\d+)\.[a-z]+$/i.exec(name);
-  return m ? Number(m[1]) : NaN;
-}
-
-function boundIndex(files, marker, fallback) {
-  if (marker === undefined || marker === null) return fallback;
-  if (typeof marker === 'string') {
-    const base = path.basename(marker);
-    const idx = files.indexOf(base);
-    return idx >= 0 ? idx : fallback;
-  }
-  if (typeof marker === 'number') {
-    const idx = files.findIndex((f) => frameNumber(f) === marker);
-    return idx >= 0 ? idx : fallback;
-  }
-  return fallback;
-}
-
-async function resolveSceneFrames(entry, framesDir) {
-  const n = Number(entry.scene);
-  const pad = String(n).padStart(2, '0');
-  const candidates = [entry.dir, entry.path, entry.folder]
-    .filter((v) => typeof v === 'string' && v)
-    .map((v) => (path.isAbsolute(v) ? v : path.join(framesDir, v)));
-  candidates.push(
-    path.join(framesDir, `scene-${pad}`),
-    path.join(framesDir, `scene-${n}`),
-    path.join(framesDir, `scene${pad}`),
-    path.join(framesDir, `scene${n}`),
-    path.join(framesDir, `s${pad}`),
-    path.join(framesDir, pad),
-    path.join(framesDir, String(n)),
-    path.join(framesDir, String(entry.scene))
-  );
-  for (const dir of candidates) {
-    if (!(await isDir(dir))) continue;
-    let files = sortFrames(await fs.readdir(dir));
-    if (Array.isArray(entry.frames) && entry.frames.length) {
-      const wanted = new Set(entry.frames.map((f) => path.basename(String(f))));
-      const picked = files.filter((f) => wanted.has(f));
-      if (picked.length) files = picked;
-    }
-    if (!files.length) continue;
-    const start = boundIndex(files, entry.first, 0);
-    const end = boundIndex(files, entry.last, files.length - 1);
-    if (end >= start) files = files.slice(start, end + 1);
-    const ext = path.extname(files[0]).toLowerCase();
-    files = files.filter((f) => path.extname(f).toLowerCase() === ext);
-    return { dir, files, ext };
-  }
-  return null;
-}
-
-async function stageCapture(item, source, stageDir) {
-  const dir = path.join(stageDir, `s${String(item.scene).padStart(2, '0')}`);
-  await fs.mkdir(dir, { recursive: true });
-  for (let i = 0; i < source.files.length; i += 1) {
-    await linkFile(path.join(source.dir, source.files[i]), path.join(dir, `${String(i + 1).padStart(5, '0')}${source.ext}`));
-  }
-  item.dir = dir;
-  item.ext = source.ext;
-  item.count = source.files.length;
-}
-
-function run(cmd, args, log) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '';
-    let err = '';
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { err += d; if (err.length > 200000) err = err.slice(-100000); });
-    child.on('error', (e) => reject(new Error(`Failed to start ${cmd}: ${e.message}`)));
-    child.on('close', (code) => {
-      if (code === 0) {
-        resolve({ out, err });
-      } else {
-        const tail = err.split('\n').slice(-25).join('\n');
-        if (log) log(tail);
-        reject(new Error(`${path.basename(cmd)} exited with code ${code}\n${tail}`));
-      }
-    });
-  });
-}
-
-function vttTime(seconds) {
-  const ms = Math.max(0, Math.round(seconds * 1000));
-  const h = Math.floor(ms / 3600000);
-  const m = Math.floor((ms % 3600000) / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  const r = ms % 1000;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(r).padStart(3, '0')}`;
-}
-
-function buildTimeline(items) {
-  let acc = 0;
-  items.forEach((item, i) => {
-    item.duration = item.count / FPS;
-    item.start = i === 0 ? 0 : acc - XFADE;
-    acc = item.start + item.duration;
-  });
-  const total = acc;
-  items.forEach((item, i) => {
-    item.cueStart = i === 0 ? 0 : item.start + XFADE / 2;
-    item.cueEnd = i === items.length - 1 ? total : item.start + item.duration - XFADE / 2;
-  });
-  return total;
-}
-
-function buildFilter(items) {
-  const parts = items.map((item, i) =>
-    `[${i}:v]fps=${FPS},scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${WIDTH}:${HEIGHT}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,settb=AVTB[v${i}]`
-  );
-  let prev = 'v0';
-  for (let i = 1; i < items.length; i += 1) {
-    const label = i === items.length - 1 ? 'vout' : `x${i}`;
-    parts.push(`[${prev}][v${i}]xfade=transition=fade:duration=${XFADE.toFixed(3)}:offset=${items[i].start.toFixed(3)}[${label}]`);
-    prev = label;
-  }
-  if (items.length === 1) parts.push('[v0]null[vout]');
-  return parts.join(';');
-}
-
-function buildVtt(items) {
-  const lines = ['WEBVTT', ''];
-  items.forEach((item, i) => {
-    lines.push(String(i + 1));
-    lines.push(`${vttTime(item.cueStart)} --> ${vttTime(item.cueEnd)}`);
-    lines.push(item.caption);
-    lines.push('');
-  });
-  return lines.join('\n');
-}
-
-async function probe(file, log) {
-  const { out } = await run(FFPROBE, [
-    '-v', 'error',
-    '-select_streams', 'v:0',
-    '-show_entries', 'stream=width,height,codec_name,pix_fmt:format=duration,size',
-    '-of', 'json',
-    file
-  ], log);
-  const data = JSON.parse(out);
-  const stream = (data.streams || [])[0] || {};
-  const format = data.format || {};
-  return {
-    width: Number(stream.width),
-    height: Number(stream.height),
-    codec: stream.codec_name,
-    pixFmt: stream.pix_fmt,
-    duration: Number(format.duration),
-    size: Number(format.size)
-  };
-}
-
-async function readManifest(framesDir) {
-  const file = path.join(framesDir, 'manifest.json');
-  let raw;
-  try {
-    raw = await fs.readFile(file, 'utf8');
-  } catch (e) {
-    throw new Error(`Cannot read manifest at ${file}: ${e.message}`);
-  }
-  const data = JSON.parse(raw);
-  const list = Array.isArray(data) ? data : Array.isArray(data?.scenes) ? data.scenes : null;
-  if (!list) throw new Error(`Manifest at ${file} is not an array of scenes`);
-  return list;
-}
-
-export async function assembleFilm({ framesDir, outDir, log = defaultLog } = {}) {
-  if (!framesDir) throw new Error('framesDir is required');
-  if (!outDir) throw new Error('outDir is required');
-  checkCaptions();
-  const framesRoot = path.resolve(framesDir);
-  const outRoot = path.resolve(outDir);
-  await fs.mkdir(outRoot, { recursive: true });
-  const manifest = await readManifest(framesRoot);
-  const byScene = new Map();
-  for (const entry of manifest) {
-    const n = Number(entry?.scene);
-    if (Number.isFinite(n)) byScene.set(n, entry);
-  }
-  const stageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flows-film-'));
+export async function assembleFilm({ framesDir, outDir, log = console.log } = {}) {
+  if (!framesDir || !outDir) throw new Error("assembleFilm needs framesDir and outDir");
+  const faults = checkStory();
+  if (faults.length) throw new Error(faults.join("; "));
+  const frames = path.resolve(framesDir), out = path.resolve(outDir), shot = new Map(JSON.parse(await readFile(path.join(frames, "manifest.json"), "utf8")).scenes.map((s) => [s.id, s]));
+  const stage = await mkdtemp(path.join(os.tmpdir(), "flows-film-"));
   try {
     const items = [];
-    const cards = [];
-    for (const def of SCENES) {
-      if (def.card) {
-        const item = { scene: def.scene, card: def.card, seconds: def.seconds, caption: def.caption };
-        items.push(item);
-        cards.push(item);
-        continue;
-      }
-      const entry = byScene.get(def.scene);
-      if (!entry) {
-        log(`scene ${def.scene} skipped: not in manifest`);
-        continue;
-      }
-      if (entry.skipped) {
-        log(`scene ${def.scene} skipped: ${entry.reason || 'no reason given'}`);
-        continue;
-      }
-      const source = await resolveSceneFrames(entry, framesRoot);
-      if (!source) {
-        log(`scene ${def.scene} skipped: no frames found`);
-        continue;
-      }
-      if (source.files.length <= XFADE_FRAMES * 2) {
-        log(`scene ${def.scene} skipped: only ${source.files.length} frames`);
-        continue;
-      }
-      const item = { scene: def.scene, caption: def.caption };
-      await stageCapture(item, source, stageDir);
-      items.push(item);
-      log(`scene ${def.scene}: ${item.count} frames from ${source.dir}`);
+    for (const s of SCENES) {
+      if (s.part) continue;
+      if (s.parts) { const n = Math.min(...s.parts.map((id) => (shot.get(id) || { frames: 0 }).frames)); if (!n) throw new Error(`${s.id}: a phone was not captured`); items.push({ ...s, frames: n }); continue; }
+      if (s.card) { items.push({ ...s, frames: Math.round(s.seconds * FPS) }); continue; }
+      const got = shot.get(s.id);
+      if (!got) throw new Error(`${s.id} was not captured`);
+      const dir = path.join(stage, s.id);
+      await symlink(path.join(frames, s.id), dir);
+      items.push({ ...s, frames: got.frames, dir });
     }
-    await renderCards(cards, stageDir, log);
-    const total = buildTimeline(items);
-    log(`timeline ${total.toFixed(2)} s across ${items.length} scenes`);
-
-    const mp4 = path.join(outRoot, `${BASENAME}.mp4`);
-    const poster = path.join(outRoot, `${BASENAME}.jpg`);
-    const vtt = path.join(outRoot, `${BASENAME}.vtt`);
-
-    const inputs = [];
-    for (const item of items) {
-      inputs.push('-framerate', String(FPS), '-start_number', '1', '-f', 'image2', '-i', path.join(item.dir, `%05d${item.ext}`));
-    }
-    await run(FFMPEG, [
-      '-hide_banner', '-loglevel', 'error', '-y',
-      ...inputs,
-      '-filter_complex', buildFilter(items),
-      '-map', '[vout]',
-      '-an',
-      '-c:v', 'libx264',
-      '-preset', 'slow',
-      '-crf', '26',
-      '-pix_fmt', 'yuv420p',
-      '-profile:v', 'high',
-      '-r', String(FPS),
-      '-movflags', '+faststart',
-      mp4
-    ], log);
-    log(`wrote ${mp4}`);
-
-    const captured = items.filter((i) => !i.card);
-    const posterItem = captured.find((i) => i.scene === 2) || captured[0] || items[0];
-    const posterIndex = Math.min(40, posterItem.count);
-    const posterFrame = path.join(posterItem.dir, `${String(posterIndex).padStart(5, '0')}${posterItem.ext}`);
-    await run(FFMPEG, [
-      '-hide_banner', '-loglevel', 'error', '-y',
-      '-i', posterFrame,
-      '-vf', 'scale=1280:720:flags=lanczos,format=yuvj420p',
-      '-frames:v', '1',
-      '-update', '1',
-      '-q:v', '3',
-      poster
-    ], log);
-    log(`wrote ${poster} from scene ${posterItem.scene} frame ${posterIndex}`);
-
-    await fs.writeFile(vtt, buildVtt(items), 'utf8');
-    log(`wrote ${vtt}`);
-
-    const info = await probe(mp4, log);
-    const stat = await fs.stat(mp4);
-    const size = stat.size;
-    const problems = [];
-    if (size > MAX_BYTES) problems.push(`file is ${(size / 1048576).toFixed(2)} MB, limit is 8 MB`);
-    if (info.width !== WIDTH || info.height !== HEIGHT) problems.push(`resolution is ${info.width}x${info.height}, expected ${WIDTH}x${HEIGHT}`);
-    if (!Number.isFinite(info.duration) || info.duration < MIN_SECONDS) problems.push(`duration is ${info.duration} s, minimum is ${MIN_SECONDS} s`);
-    if (problems.length) throw new Error(`Film check failed for ${mp4}: ${problems.join('; ')}`);
-    log(`verified ${info.width}x${info.height}, ${info.duration.toFixed(2)} s, ${(size / 1048576).toFixed(2)} MB`);
-
-    return {
-      mp4,
-      poster,
-      vtt,
-      duration: info.duration,
-      size,
-      scenes: items.map((i) => ({ scene: i.scene, start: i.start, duration: i.duration, frames: i.count }))
-    };
-  } finally {
-    await fs.rm(stageDir, { recursive: true, force: true });
-  }
+    await paint(items, stage, frames, log);
+    const line = timeline(items), n = line.items.length;
+    const chain = line.items.map((x, i) => `[${i}:v]fps=${FPS},setsar=1,pad=${WIDTH}:${HEIGHT}:0:0:color=0x050609[s${i}];[s${i}][${n + i}:v]overlay=0:${STAGE}:shortest=1,format=yuv420p,settb=AVTB[v${i}]`);
+    let last = "v0";
+    line.items.forEach((x, i) => { if (!i) return; const to = i === line.items.length - 1 ? "film" : "x" + i; chain.push(`[${last}][v${i}]xfade=transition=fade:duration=${(FADE / FPS).toFixed(4)}:offset=${x.start.toFixed(4)}[${to}]`); last = to; });
+    await mkdir(out, { recursive: true });
+    const mp4 = path.join(out, BASENAME + ".mp4"), poster = path.join(out, BASENAME + ".jpg");
+    await run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", ...line.items.flatMap((x) => ["-framerate", String(FPS), "-start_number", "1", "-i", path.join(x.dir, "f%05d.jpg")]), ...line.items.flatMap((x) => ["-loop", "1", "-framerate", String(FPS), "-i", x.band]),
+      "-filter_complex", chain.join(";"), "-map", "[film]", "-an", "-c:v", "libx264", "-preset", "slow", "-crf", process.env.FILM_CRF || "24", "-x264-params", "aq-mode=3:aq-strength=0.9:keyint=96", "-pix_fmt", "yuv420p", "-profile:v", "high", "-movflags", "+faststart", mp4]);
+    const face = line.items.find((x) => x.poster) || line.items[0];
+    await run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-ss", (face.start + (face.poster || 1)).toFixed(3), "-i", mp4, "-vf", "scale=1280:720:flags=lanczos,format=yuvj420p", "-frames:v", "1", "-update", "1", "-q:v", "3", poster]);
+    await writeFile(path.join(out, BASENAME + ".vtt"), captions(line.items));
+    const info = JSON.parse(await run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", mp4])), bytes = (await stat(mp4)).size, wrong = [];
+    if (bytes > MAX_BYTES) wrong.push(`${(bytes / 1048576).toFixed(2)} MB is over 8`);
+    if (info.streams[0].width !== WIDTH || info.streams[0].height !== HEIGHT) wrong.push(`${info.streams[0].width}x${info.streams[0].height}`);
+    if (!(Number(info.format.duration) >= MIN_SECONDS)) wrong.push(`${info.format.duration} s is under ${MIN_SECONDS}`);
+    if (wrong.length) throw new Error("the film is not as stated: " + wrong.join("; "));
+    log(`${mp4}: ${Number(info.format.duration).toFixed(1)} s, ${(bytes / 1048576).toFixed(2)} MB`);
+    return { mp4, seconds: Number(info.format.duration), bytes };
+  } finally { await rm(stage, { recursive: true, force: true }); }
 }
 
-function parseArgs(argv) {
-  const opts = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === '--frames') opts.framesDir = argv[++i];
-    else if (a.startsWith('--frames=')) opts.framesDir = a.slice(9);
-    else if (a === '--out') opts.outDir = argv[++i];
-    else if (a.startsWith('--out=')) opts.outDir = a.slice(6);
-  }
-  return opts;
-}
-
-const invoked = process.argv[1] ? path.resolve(process.argv[1]) : '';
-if (invoked === fileURLToPath(import.meta.url)) {
-  const opts = parseArgs(process.argv.slice(2));
-  if (!opts.framesDir || !opts.outDir) {
-    console.error('Usage: node tests/film/assemble.mjs --frames <dir> --out <dir>');
-    process.exit(2);
-  }
-  assembleFilm({ framesDir: opts.framesDir, outDir: opts.outDir, log: defaultLog })
-    .then(() => process.exit(0))
-    .catch((e) => {
-      console.error(`[film:assemble] ${e.message}`);
-      process.exit(1);
-    });
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const arg = (k) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : null; };
+  if (!arg("frames") || !arg("out")) { console.error("node tests/film/assemble.mjs --frames <dir> --out <dir>"); process.exit(2); }
+  await assembleFilm({ framesDir: arg("frames"), outDir: arg("out") });
 }

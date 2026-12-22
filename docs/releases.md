@@ -5,6 +5,8 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.77.1 · 2026-12-22 · performance · Each page is sent one stylesheet holding only the rules it can use, and every change of page is carried
+## 2.77.0 · 2026-12-22 · feature · Every page of Flows rebuilt in one design, for every member, on the desktop and the phone
 ## 2.76.0 · 2026-12-22 · feature · The Neuron's market brief says what the day did, what stands out and what is next
 ## 2.75.0 · 2026-12-22 · feature · The Neuron makes one argument about a name and opens its live note with what changed; companies and headlines read plainly
 ## 2.74.2 · 2026-12-21 · performance · Revenue by segment reads for every name that files one
