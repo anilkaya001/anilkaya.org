@@ -71,7 +71,7 @@ function judge({ M, S, V, W, Q, F }) {
     t(Math.max(...ends) > 0 && Math.min(...ends) < 0 ? told.includes(M.usdS(Math.min(...ends))) && told.includes(M.usdS(Math.max(...ends))) && told.indexOf("sold most") < told.indexOf("bought most") : told.startsWith("Every sector was " + (Math.min(...ends) >= 0 ? "bought" : "sold")), "the sector sentence names both ends");
 
     const sized = S.said(model.rows, "size"), tilts = model.rows.filter((q) => !q.funds && q.size !== null).sort((x, y) => y.size - x.size);
-    if (tilts.length > 1) { const top = tilts[0].size, foot = tilts[tilts.length - 1].size; plain(sized); t(!/lean/.test(sized) && (top > 0 && foot < 0 ? sized.includes(F.pct(foot, 1, true)) && sized.includes(F.pct(top, 1, true)) && sized.indexOf("was sold most") < sized.indexOf("bought most") : sized.startsWith("Every sector was " + (foot >= 0 ? "bought" : "sold"))), "for their size a sector is still bought or sold, by its own share", sized); }
+    if (tilts.length > 1) { const top = tilts[0].size, foot = tilts[tilts.length - 1].size; plain(sized); t(!/lean/.test(sized) && (top > 0 && foot < 0 ? sized.includes(F.pct(foot, 1, true)) && sized.includes(F.pct(top, 1, true)) && sized.indexOf(" sold most") > 0 && sized.indexOf(" sold most") < sized.indexOf("bought most") : sized.startsWith("Every sector was " + (foot >= 0 ? "bought" : "sold"))), "for their size a sector is still bought or sold, by its own share", sized); }
 
     const site = D.voldesk.site;
     t(V.moved(site) === "The Nasdaq-100 moved together more than its options imply." && V.moved({ ...site, implied: 0.7 }) === "The Nasdaq-100 moved together less than its options imply." && V.moved({ ...site, implied: site.realized21 }) === "The Nasdaq-100 moved together as its options imply." && V.moved({ implied: null, realized21: 0.5 }) === null, "correlation is said for the index it is measured on, implied against realised");
@@ -193,7 +193,7 @@ const PLANTED = [
   ["the index line drops a fund", { [SECT]: [["for (const f of who) {", "for (const f of who.slice(0, 3)) {"]] }],
   ["the index row named for funds it does not hold", { [SECT]: [["who: listed(who),", "who: listed(FUNDS),"]] }],
   ["a step across a gap measured from zero", { [SECT]: [["return v - net[j]; return v;", "return v; return v;"]] }],
-  ["the sector sentence with its ends swapped", { [SECT]: [["return full(down) + \" was sold\" + most + put(down)", "return full(up) + \" was sold\" + most + put(up)"]] }],
+  ["the sector sentence with its ends swapped", { [SECT]: [["return full(down) + was(down) + \" sold\" + most(down) + put(down)", "return full(up) + was(up) + \" sold\" + most(up) + put(up)"]] }],
   ["shares created said to be redeemed", { [MODEL]: [["(r.usd > 0 ? \"created\" : \"redeemed\")", "(r.usd > 0 ? \"redeemed\" : \"created\")"]] }],
   ["a measured zero dropped as no read", { [MODEL]: [["}).filter((r) => r.usd !== null);", "}).filter((r) => r.usd);"]] }],
   ["a month's creations printed for the day's", { [MODEL]: [["usd: q ? num(q.changeUsd) : null", "usd: q ? num(q.cum20Usd) : null"]] }],

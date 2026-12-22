@@ -39,10 +39,10 @@
   function said(rows, mode) {
     const own = rows.filter((r) => !r.funds), of = (r) => (mode === "size" ? r.size : r.last), list = own.filter((r) => of(r) !== null).sort((a, b) => of(b) - of(a));
     if (list.length < 2) return null;
-    const up = list[0], down = list[list.length - 1], full = (r) => short(r.name), size = mode === "size", put = (r) => (size ? F.pct(of(r), 1, true) : usdS(of(r))), most = size ? " most for its size, " : " most, ";
-    if (of(up) <= 0) return "Every sector was sold; " + full(down) + most + put(down) + ".";
-    if (of(down) >= 0) return "Every sector was bought; " + full(up) + most + put(up) + ".";
-    return full(down) + " was sold" + most + put(down) + "; " + full(up) + " bought most, " + put(up) + ".";
+    const up = list[0], down = list[list.length - 1], full = (r) => short(r.name), size = mode === "size", put = (r) => (size ? F.pct(of(r), 1, true) : usdS(of(r))), many = (r) => /s$/.test(full(r)), was = (r) => (many(r) ? " were" : " was"), most = (r) => (size ? " most for " + (many(r) ? "their" : "its") + " size, " : " most, ");
+    if (of(up) <= 0) return "Every sector was sold; " + full(down) + most(down) + put(down) + ".";
+    if (of(down) >= 0) return "Every sector was bought; " + full(up) + most(up) + put(up) + ".";
+    return full(down) + was(down) + " sold" + most(down) + put(down) + "; " + full(up) + " bought most, " + put(up) + ".";
   }
 
   const steps = (net) => net.map((v, i) => { if (num(v) === null) return null; for (let j = i - 1; j >= 0; j--) if (num(net[j]) !== null) return v - net[j]; return v; });

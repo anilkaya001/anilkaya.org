@@ -292,7 +292,7 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["a note hidden with the way back it holds", A + ".js", "cut && !(way && way.offsetWidth)", "cut", "#view=tide", "tide", [backed], /holds the way back/],
   ["a switch the phone cannot see", "/assets/css/flows-lux-market.css", "  #mkFloorS > .ui-seg { flex: 2 1 0; }", "  #mkFloorS > .ui-seg:first-child { display: none; }", "", "floor", [based], /both of the Floor's switches/, { size: "phone" }],
   ["a month's shares under the day's heading", A + "-tide.js", "F.money(r.usd, true), { k: \"u\"", "F.money(r.sum, true), { k: \"u\"", "#view=tide", "tide", [shares], /beside its own options/],
-  ["correlation labels past the pane", A + "-vol.js", "for (let i = tags.length - 1, lim = x1; i >= 0; i--)", "for (let i = -1, lim = x1; i >= 0; i--)", "#view=volatility", "volatility", [scale], /inside the pane/, { size: "wide" }],
+  ["correlation labels over each other", A + "-vol.js", "i ? tags[i - 1].at + tags[i - 1].w + gap : x0)", "x0)", "#view=volatility", "volatility", [scale], /inside the pane/, { size: "wide" }],
   ["old addresses forgotten", A + ".js", "return MOVED.get(word) || word;", "return word;", "", "floor", [moved], /old address/],
   ["a failure with no way back", A + ".js", "      head.append(again);\n", "", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true)], /one way to ask again/, { fail: /./, wait: false }],
   ["a pane that never leaves its rest", A + "-floor.js", "      kit.back(body);\n", "", "", "floor", [floor], /the floor is drawn/, { wait: false, settle: 6000 }],

@@ -129,7 +129,7 @@
       { k: "Median score", v: mid === null ? null : F.signed(Math.round(mid)), of: null, tone: mid },
       run ? { k: "Net premium today", v: usdS(sum), of: prem.length ? weekday(m.day).slice(0, 3) + " " + usdS(net) : null, tone: sum } : { k: "Net premium", v: prem.length ? usdS(net) : null, of: prem.length ? times(prem.length, "name") : null, tone: prem.length ? net : null, why: "No net premium on this board" },
       { k: "Premium against the score", v: shares ? F.int(against) : null, of: shares ? "of " + F.int(shares) : null, why: "No premium share for these names" },
-      { k: "Dealers short gamma", v: known.length ? F.int(short) : null, of: known.length ? "of " + F.int(known.length) : null, why: "No dealer book for these names" },
+      { k: "Dealers short gamma", v: known.length ? F.int(short) : null, of: known.length ? "of " + F.int(known.length) + " books" : null, why: "No dealer book for these names", said: known.length ? "A dealer book is stored for " + F.int(known.length) + " of the " + F.int(own.length) + " names" : null },
     ];
   }
 

@@ -284,7 +284,7 @@
 
   function paintFacts() {
     const rows = S.view === "watch" ? mineFacts() : M.facts(model, S.view);
-    factHost.replaceChildren(...rows.map((f) => h("span", { class: "bd-fact", title: f.v === null ? f.why || null : null }, h("span", { class: "bd-fact-k" }, f.k), h("span", { class: "bd-fact-v" }, h("b", { "data-tone": f.tone !== undefined && f.tone !== null && toneOf(f.tone) !== "flat" ? toneOf(f.tone) : null }, f.v === null ? DASH : f.v), f.of ? h("i", null, " " + f.of) : null))));
+    factHost.replaceChildren(...rows.map((f) => h("span", { class: "bd-fact", title: (f.v === null ? f.why : f.said) || null }, h("span", { class: "bd-fact-k" }, f.k), h("span", { class: "bd-fact-v" }, h("b", { "data-tone": f.tone !== undefined && f.tone !== null && toneOf(f.tone) !== "flat" ? toneOf(f.tone) : null }, f.v === null ? DASH : f.v), f.of ? h("i", null, " " + f.of) : null))));
   }
 
   const ways = {
