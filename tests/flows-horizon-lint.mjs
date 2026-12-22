@@ -24,6 +24,7 @@ const REASONS = {
   sql: "a number in the Worker's SQL",
   age: "an age or a filing window in calendar days (the failures-to-deliver window, a stored part's maximum age), not a count of sessions",
   bits: "a bit rotation of a seeded generator: a count of bits, not of sessions",
+  letters: "how many letters a name in a picture has before it is set smaller",
 };
 
 const ALLOWED = [
@@ -39,7 +40,12 @@ const ALLOWED = [
   ["assets/js/flows-ticker-days.js", 1, "month"],
   ["assets/js/flows-ticker-volmap.js", 2, "month"],
   ["assets/js/flows-ticker.js", 1, "chart"],
+  ["assets/js/light.js", 1, "bits"],
   ["assets/js/mastery.js", 1, "repeat"],
+  ["assets/js/quiz-art.js", 1, "bits"],
+  ["assets/js/quiz.js", 1, "letters"],
+  ["assets/js/read-figure.js", 1, "bits"],
+  ["assets/js/site-field.js", 1, "bits"],
   ["assets/js/skill-mastery.js", 1, "repeat"],
   ["scripts/flows-legs/dispersion.mjs", 2, "month"],
   ["scripts/flows-legs/flow.mjs", 1, "month"],

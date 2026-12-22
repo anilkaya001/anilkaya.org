@@ -1,1 +1,1 @@
-{"name": "flows-lab-scene", "class": "N", "group": "shard", "timing": false, "medianS": 1.4, "shard": 21, "command": "node flows-lab-scene.mjs", "files": ["flows-lab-scene.mjs"], "covers": ["assets/js/flows-lux-lab.js"]}
+{"name": "flows-lab-scene", "class": "N", "group": "shard", "timing": false, "medianS": 1.4, "shard": 5, "command": "node flows-lab-scene.mjs", "files": ["flows-lab-scene.mjs"], "covers": ["assets/js/flows-lux-lab.js"]}

@@ -13,15 +13,15 @@ This file is the short version and stays under 130 lines. The long one is `docs/
 ## Where we stand
 
 <!-- gen:state -->
-Newest release here: **2.82.0** (2026-12-22). Days like this one, why a name moved, and which moves are its own.
+Newest release here: **2.83.0** (2026-12-22). The whole site in the design of Flows, and every idea in it can be played.
 
+- 2.82.0 (2026-12-22): Days like this one, why a name moved, and which moves are its own.
 - 2.81.0 (2026-12-22): The Book: your own positions as one picture of what can happen to them, day by day.
 - 2.80.0 (2026-12-22): Draw your view: bend the options' own curve by hand, and read what it is worth and the listed structure nearest to it.
 - 2.79.0 (2026-12-22): Every volatility curve passes inside its quotes and is drawn with them, the right to exercise early is priced, and a finger pulls any sheet shut.
 - 2.78.0 (2026-12-22): The odds on every name's chart, the Screener over every name and measure, the Field, and the mark without its box.
-- 2.77.1 (2026-12-22): Each page is sent one stylesheet holding only the rules it can use, and every change of page is carried.
 
-440 test suites, 12 courses with 365 lessons.
+467 test suites, 12 courses with 365 lessons.
 <!-- /gen:state -->
 
 What is live can be older than `main`, because a weekday deploy waits for 21:35 UTC. Ask the site: `curl -s https://anilkaya.org/flows/about/ | grep -o 'Release [0-9.]*'`.
@@ -30,7 +30,6 @@ What is live can be older than `main`, because a weekday deploy waits for 21:35 
 
 | Work | State | Copy on the remote |
 |---|---|---|
-| Release 2.83.0, the whole site outside Flows in the new design, each course opening with a film | Joined. Three fresh readers' findings are being repaired. | `claude/wip/ov-site` |
 | The Lab, second edition: twelve courses written again and extended, four new ones | An author and a referee each. Goes out in slices, old lessons first. | `claude/wip/lab-<course>`, `claude/wip/lab-press` |
 | One bar for search and questions, the judge of headlines | Built and checked. Being joined, one release each. | `claude/wip/ov-neuron`, `ov-judge` |
 | Hedging map, the argued market reading, standing questions | Built. They join after the row above. | `claude/wip/ov-market-read`, `ov-stand` |
@@ -78,7 +77,8 @@ The owner wants, in the order they came: a competitor to the established options
 | `shared/` | Logic used by the Worker, the nightly and the pages; `shared/flows-page*.js` writes the HTML of Flows |
 | `assets/js/`, `assets/css/` | What the browser runs; `flows-lux.js` and `flows-lux.css` are the kit of every Flows page |
 | `scripts/flows-pipeline.mjs`, `scripts/flows-nightly/`, `scripts/flows-legs/` | The nightly and its legs |
-| `lab/`, `articles/`, `index.html` | The site outside Flows |
+| `courses/` | The Lab's lessons as text; `docs/lab-press.md` says how a course is written and pressed |
+| `lab/`, `articles/`, `index.html`, `assets/js/films/` | The site outside Flows and its films |
 | `wrangler.toml` | Bindings, schedules and every switch (`FLOWS_*`) |
 | `schema.sql`, `migrations/` | The store |
 | `tests/`, `tests/suites/` | One file a suite; run one with `node run.mjs --only <name>` from `tests/` |
@@ -94,6 +94,8 @@ Never edit a generated file: `assets/css/pages/`, any `*.bundle.js`, `docs/index
 | How a part works: API, caching, sessions, rail, fixtures, tests | `docs/handbook.md` |
 | Which file does what, and which suites hold it | `docs/file-map.md`, `docs/index.md` |
 | Design: tokens, parts, rules | `docs/flows-light.md` |
+| The Lab: how a lesson is written, checked and pressed | `docs/lab-press.md` |
+| The films: how a picture is drawn, moved and touched | `docs/films.md` |
 | Volatility curves and the surface | `docs/surface.md` |
 | Formulas and their checks | `docs/math-audit.md` |
 | The model: budget, prompts, measurements | `docs/neuron-ai.md` |

@@ -4,7 +4,8 @@ import {
   parseCredentials, readMembers, memberOf, throttleBucket, throttleAddress, loginNameKey, staleFailureCutoff, verifyCredential,
   signFlowsSession, verifyFlowsSession, isLearnAudience, isLocked, nextFailureState, sessionEpoch, timingSafeEqual,
 } from "./shared/flows-auth.js";
-import { FLOWS_PAGES, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
+import { ASSET_VERSION, FLOWS_PAGES, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
+import { siteAhead, speculateOn, speculationHeader } from "./shared/flows-speculate.js";
 import * as FLOWS_ASK from "./shared/flows-ask.js";
 import * as FLOWS_NEURON from "./shared/flows-neuron.js";
 import * as FLOWS_SCREEN from "./shared/flows-neuron-screen.js";
@@ -979,6 +980,7 @@ async function loadAcademyBootstrapSnapshot(env, user) {
     stableProgress: unionStableProgress(stableProgressFromRows(results[7].results), projectLegacyProgress(legacy.progress)),
     skillMastery: mergeProjectedSkillMastery(storedSkills, legacy.mastery),
     preferences: preferencesRecord(results[9].results[0]),
+    preferencesStored: results[9].results.length > 0,
     projects: projectsFromRows(results[10].results),
   };
 }
@@ -4248,7 +4250,7 @@ async function route(request, env, url, ctx) {
   return env.ASSETS.fetch(request);
 }
 
-function finalize(response, request, url) {
+function finalize(response, request, url, env) {
   const out = new Response(response.body, response);
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) out.headers.set(name, value);
 
@@ -4269,6 +4271,7 @@ function finalize(response, request, url) {
   } else if (contentType.includes("text/html")) {
 
     out.headers.set("Cache-Control", "no-cache");
+    if (cacheableStatus && cacheableMethod && speculateOn(env) && siteAhead(url.pathname)) out.headers.set("Speculation-Rules", speculationHeader(ASSET_VERSION));
   } else if (cacheableStatus && cacheableMethod && url.searchParams.has("v") && url.pathname.startsWith("/assets/")) {
 
     out.headers.set("Cache-Control", "public, max-age=31536000, immutable");
@@ -4367,7 +4370,7 @@ export default {
     const url = new URL(request.url);
     const started = Date.now();
     const done = (response) => {
-      const out = finalize(response, request, url);
+      const out = finalize(response, request, url, env);
       if (meterOn(env) && url.pathname.startsWith("/api/")) out.headers.set("Server-Timing", "total;dur=" + Math.max(0, Date.now() - started));
       return out;
     };

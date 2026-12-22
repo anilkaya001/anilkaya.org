@@ -1,1 +1,1 @@
-{"name": "market-ticker", "class": "C", "group": "shard", "timing": false, "medianS": 1.8, "shard": 3, "files": ["market-ticker-render.mjs"], "covers": ["assets/js/market-ticker.js"]}
+{"name": "market-ticker", "class": "C", "group": "shard", "timing": false, "medianS": 3.6, "shard": 11, "files": ["market-ticker-render.mjs"], "covers": ["assets/js/market-ticker.js"]}

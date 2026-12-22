@@ -436,7 +436,7 @@
 .flows-body[data-lux="1"] :is(.bd-hero, .fd-chips) .ui-chips { gap: 0; padding: 0; background: var(--lx-pane); box-shadow: var(--d2-edge); border-image: var(--gl-rim-pane-14, none); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (max-width: 767.98px) {
   .flows-body[data-lux="1"] .fx-bar #fxSearch { display: none; }
-  .flows-body[data-lux="1"] .fx-tabs { background: var(--mat-side); }
+  .flows-body[data-lux="1"] .fx-tabs { background: var(--lx-void); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .flows-body[data-lux="1"] .fx-tabs :is(a, .fx-tab-ask) { color: var(--label-3); font: 400 11px / 1 var(--font-text); gap: 5px; }
   .flows-body[data-lux="1"] .fx-tabs :is(a, .fx-tab-ask) .ui-g { font-size: 20px; }
   .flows-body[data-lux="1"] .fx-tabs a[aria-current] { color: var(--label-1); }
@@ -465,8 +465,7 @@
   ::view-transition-group(*) { animation-duration: 380ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
   ::view-transition-old(root) { animation: 160ms cubic-bezier(0.4, 0, 1, 1) both lx-out; }
   ::view-transition-new(root) { animation: 420ms cubic-bezier(0.22, 1, 0.36, 1) both lx-in; }
-  ::view-transition-old(lx-bar) { animation-duration: 120ms; }
-  ::view-transition-new(lx-bar) { animation-duration: 240ms; }
+  ::view-transition-old(lx-bar), ::view-transition-new(lx-bar) { height: 100%; animation-duration: 240ms; animation-timing-function: linear; object-fit: none; object-position: left top; overflow: clip; }
   ::view-transition-old(lx-name), ::view-transition-new(lx-name) { height: 100%; object-fit: none; object-position: left center; overflow: clip; }
   .flows-body[data-lux="1"] .is-new > :is(.lx-svg, .lx-cv) { animation: lx-focus 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
   .flows-body[data-lux="1"] [data-lit]::before { animation: lx-land 1100ms cubic-bezier(0.22, 1, 0.36, 1) 1 both; }

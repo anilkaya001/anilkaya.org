@@ -1653,9 +1653,10 @@ try {
         const jumped = await seen();
         let kept = null;
         if (expiry === undefined) {
-          const third = jumped.segs.find((l) => l !== jumped.on);
+          const third = jumped.segs.find((l) => l !== jumped.on && l !== other);
           if (third) {
             await page.locator("#m-worlds .ui-seg-i", { hasText: new RegExp("^" + third + "$") }).evaluate((b) => b.click());
+            await page.waitForFunction((l) => { const v = document.querySelector("#m-worlds .ft-view"); return v && v.dataset.view === l; }, third, { timeout: 15000 });
             await settleMotion(page);
             await open("m-hedge");
             const at = await page.evaluate(() => { document.querySelector('.ft-sheet-tab[data-mod="m-worlds"]').click(); return (document.querySelector("#m-worlds .ui-seg-i[aria-selected=true]") || {}).textContent; });

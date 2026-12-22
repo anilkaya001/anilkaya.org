@@ -1,0 +1,1 @@
+{"name": "film-logit", "class": "N", "group": "shard", "timing": false, "medianS": 1.3, "shard": 7, "command": "node film-logit.mjs", "files": ["film-logit.mjs"], "covers": ["assets/js/films/logit.js","assets/js/light.js","tests/fixtures-film-logit.json","tests/gen-films-b-fixtures.py","tests/gen-films-c-fixtures.py"]}

@@ -198,7 +198,7 @@
       fan = whole.map((line) => line.map((v, j) => (within(slots[j], v) ? v : null)));
       rungs = Q.rungs(model, H.s);
       film = null; ridge = null;
-      if (panel && H.expiry !== panel && !picked) setTimeout(() => { if (!dead) send(H.expiry); }, 0);
+      if (panel && H.expiry !== panel && !picked) setTimeout(() => { if (!dead && !picked && H) send(H.expiry); }, 0);
       return { t: slots.map((s) => secs(model.dates[s])), fit, axis, top: (w) => (w < LOOK.ROOMY ? 14 : 0) };
     }
 
