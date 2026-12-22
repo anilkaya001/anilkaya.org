@@ -1,4 +1,4 @@
-import { FALL_DAY, fallDayDoc, fallDayDue, fallDayFit, fallDayText, readFallDay } from "../shared/flows-fall-day.js";
+import { FALL_DAY, fallDayDoc, fallDayDue, fallDayFit, fallDayGates, fallDayText, readFallDay } from "../shared/flows-fall-day.js";
 import { FALL_DEBRIEF, validDebrief } from "../shared/flows-fall-debrief.js";
 import { FALL_REPEAT, repeatIndex } from "../shared/flows-fall-repeat.js";
 import { fallMode, realDay } from "../shared/flows-fall.js";
@@ -7,7 +7,8 @@ import { RT_OBJECT_NAME, rtSwitches } from "../shared/flows-rt.js";
 export const FALL_DAY_SQL = Object.freeze({
   held: "SELECT session FROM flows_fall_day WHERE session = ?",
   write: "INSERT OR IGNORE INTO flows_fall_day (session, written_at, n, payload) VALUES (?, ?, ?, ?)",
-  list: "SELECT session, written_at, n FROM flows_fall_day ORDER BY session DESC LIMIT ?",
+  list: "SELECT session, written_at, n, CASE WHEN json_valid(payload) THEN json_extract(payload, '$.funnel') END AS funnel, " +
+    "CASE WHEN json_valid(payload) THEN json_extract(payload, '$.levels') END AS levels FROM flows_fall_day ORDER BY session DESC LIMIT ?",
   day: "SELECT session, written_at, n, payload FROM flows_fall_day WHERE session = ?",
   last: "SELECT session, written_at, n, payload FROM flows_fall_day ORDER BY session DESC LIMIT 1",
   repeat: "SELECT session, payload FROM flows_fall_day ORDER BY session DESC LIMIT ?",
@@ -75,7 +76,7 @@ export async function fallDayTick(env, at, { clock = null, hub = hubFallDay, deb
 export async function readFallDays(env, { limit = FALL_DAY.listMax } = {}) {
   const res = await env.DB.prepare(FALL_DAY_SQL.list).bind(Math.max(1, Math.min(FALL_DAY.listMax, limit))).all();
   const rows = res && Array.isArray(res.results) ? res.results : [];
-  return rows.filter((r) => r && realDay(r.session)).map((r) => ({ session: r.session, n: Number(r.n) || 0, writtenAt: new Date(Number(r.written_at)).toISOString() }));
+  return rows.filter((r) => r && realDay(r.session)).map((r) => ({ session: r.session, n: Number(r.n) || 0, writtenAt: new Date(Number(r.written_at)).toISOString(), ...fallDayGates(r.funnel, r.levels) }));
 }
 
 export async function readFallDayDoc(env, session) {

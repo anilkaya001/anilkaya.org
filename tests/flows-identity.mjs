@@ -407,7 +407,16 @@ same(await legBattery(LEG, LEAF), [], "the leg passes every rule");
 {
   const src = readFileSync(path.join(ROOT, "assets/js/flows-asset.js"), "utf8");
   const made = [];
-  const el = () => { const e = { dataset: {}, style: { setProperty() {} }, className: "", children: [], setAttribute() {}, addEventListener() {}, replaceChildren(...c) { e.children = c; } }; made.push(e); return e; };
+  const el = () => {
+    const e = {
+      dataset: {}, style: { setProperty() {} }, className: "", children: [], parentNode: null, on: {}, complete: false, naturalWidth: 0,
+      setAttribute() {}, addEventListener(type, fn) { e.on[type] = fn; }, decode: async () => {},
+      remove() { if (e.parentNode) e.parentNode.children = e.parentNode.children.filter((c) => c !== e); e.parentNode = null; },
+      replaceChildren(...c) { for (const o of e.children) o.parentNode = null; e.children = c; for (const o of c) o.parentNode = e; },
+    };
+    made.push(e);
+    return e;
+  };
   let answer = null;
   const ctx = vm.createContext({
     window: { FlowsUI: Object.freeze({ kept: 1 }) },
@@ -439,8 +448,16 @@ same(await legBattery(LEG, LEAF), [], "the leg passes every rule");
     eq(A.has(t), ix.has(t) && ix.get(t).lg > 0, "and whether it has one, " + t);
   }
   eq(early.dataset.state, "img", "the mark made before the list arrived becomes the image when it does");
-  eq(early.children[0].src, "/flows/logo?t=SYX101&v=4242", "asked from the site's own route with the list's version");
-  ok(early.children[0].width === 40 && early.children[0].height === 40 && early.children[0].alt === "" && early.children[0].loading === "lazy", "at the size asked, decorative, lazy");
+  const logo = early.children.find((c) => c.src);
+  eq(logo && logo.src, "/flows/logo?t=SYX101&v=4242", "asked from the site's own route with the list's version");
+  ok(logo.width === 40 && logo.height === 40 && logo.alt === "" && logo.loading === "lazy", "at the size asked, decorative, lazy");
+  same([early.children.length, early.children[0].textContent, early.dataset.wait], [2, "SY", "1"], "THE LETTERS STAY under a logo until it can be drawn, so the box is never empty");
+  logo.on.load();
+  await new Promise((r) => setImmediate(r));
+  same([early.children.length, early.children[0] === logo, early.dataset.wait], [1, true, undefined], "and leave once it is decoded");
+  const lost = A.mark("SYX101", { size: 24 });
+  lost.children.find((c) => c.src).on.error();
+  same([lost.dataset.state, lost.children.length, lost.children[0].textContent, lost.dataset.wait], ["mono", 1, "SY", undefined], "a logo that cannot be loaded leaves the letters alone in the box");
   eq(A.mark("SYX102").dataset.state, "mono", "a name with no logo keeps its monogram");
   eq(A.mark("not a ticker").dataset.t, "", "a mark for something that is not a ticker asks for nothing");
   eq(A.mark("not a ticker").children[0].textContent, "?", "and shows a question mark");

@@ -1,0 +1,1 @@
+{"name": "film-forecast", "class": "N", "group": "shard", "timing": false, "medianS": 15.4, "shard": 22, "command": "node film-forecast.mjs", "files": ["film-forecast.mjs"], "covers": ["assets/js/films/forecast.js","assets/js/light.js","tests/fixtures-film-forecast.json","tests/gen-films-c-fixtures.py"]}

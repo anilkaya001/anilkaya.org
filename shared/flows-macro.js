@@ -4,7 +4,6 @@ import { previousSession } from "./flows-calendar.js";
 import { instantOf } from "./flows-time.js";
 import { fixtureNameIn } from "./flows-fixture-names.js";
 import { sanitizeText } from "./flows-dossier.js";
-import { COPY } from "./flows-macro-copy.js";
 
 export const RATE_FLAT_BP = 5;
 export const MATURITIES = Object.freeze(["3month", "2year", "5year", "7year", "10year", "30year"]);
@@ -779,4 +778,3 @@ export function addressFree(value) {
   return true;
 }
 
-export { COPY };
