@@ -1,5 +1,5 @@
 export const RAIL = Object.freeze({
-  railToday: ["/flows/", "/flows/field/", "/flows/watch/", "/flows/waterfall/", "/flows/screen/"],
+  railToday: ["/flows/", "/flows/field/", "/flows/watch/", "/flows/book/", "/flows/waterfall/", "/flows/screen/"],
   railTools: ["/flows/draw/", "/flows/strategy/", "/flows/desk/"],
 });
 
@@ -7,6 +7,7 @@ export const ALONE = Object.freeze([
   { key: "field", name: "Field", gate: "FLOWS_FIELD", glyph: "field", group: "railToday", tab: "Market", member: false, led: ["/flows/market/"] },
   { key: "screen", name: "Screener", gate: "FLOWS_SCREEN", glyph: "sliders", group: "railToday", tab: "Boards", member: true },
   { key: "draw", name: "Draw your view", gate: "FLOWS_DRAW", glyph: "draw", group: "railTools", tab: null, member: true, asks: true },
+  { key: "book", name: "Book", gate: "FLOWS_BOOK", glyph: "book", group: "railToday", tab: null, member: false, lends: ["/flows/ticker/", "/flows/strategy/"] },
 ].map((p) => Object.freeze({ ...p, path: `/flows/${p.key}/`, page: p.key + "Page" })));
 
 const each = (f) => Object.freeze(Object.fromEntries(ALONE.map(f)));
@@ -31,3 +32,7 @@ export function withRow(html, p) {
   return next ? html.slice(0, next[1]) + rowOf(p) + "\n      " + html.slice(next[1]) : html.slice(0, rows.at(-1)[2]) + "\n      " + rowOf(p) + html.slice(rows.at(-1)[2]);
 }
 export const withoutRow = (html, p) => html.replace("\n      " + rowOf(p), "");
+
+const LENT = [/\n<script src="\/assets\/js\/flows-book-put\.js\?v=\d+" defer><\/script>/, /(?:<i hidden data-defer="book-store" data-src="[^"]+"><\/i>\n)+/];
+export const lent = (html) => LENT.filter((re) => re.test(html)).length;
+export const withoutLent = (html) => LENT.reduce((text, re) => text.replace(re, ""), html);

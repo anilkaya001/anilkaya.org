@@ -1,4 +1,4 @@
-const page = (row) => Object.freeze({ tab: "", member: true, named: false, ...row, path: `/flows/${row.key}/`, reads: Object.freeze([...(row.reads || [])]) });
+const page = (row) => Object.freeze({ tab: "", member: true, named: false, linked: false, ...row, path: `/flows/${row.key}/`, reads: Object.freeze([...(row.reads || [])]) });
 
 export const ALONE = Object.freeze([
   page({
@@ -15,6 +15,10 @@ export const ALONE = Object.freeze([
     key: "draw", label: "Draw your view", gate: "FLOWS_DRAW", glyph: "draw", group: "railTools", after: "", named: true, sheet: "/assets/css/flows-lux-view.css",
     reads: ["card?t={t}"],
     ask: "How would I trade it?", line: "Your curve, and its trade", plate: "positioning", said: "Bend the market's odds to yours and see the listed trade that fits.",
+  }),
+  page({
+    key: "book", label: "Book", gate: "FLOWS_BOOK", glyph: "book", group: "railToday", after: "watch", member: false, sheet: "/assets/css/flows-book.css", linked: true,
+    ask: "What do I hold?", line: "Your positions as one field", plate: "desk", said: "Your own positions as one field of profit and loss, kept on your device.",
   }),
 ]);
 

@@ -43,7 +43,8 @@ const VARIANTS = {
   "the rail keeps its roomy rhythm at every height": { css: (src) => swap(src, "grid-auto-rows: minmax(26px, 34px);", "grid-auto-rows: 34px;") },
   "the new design's rail keeps its roomy rhythm at every height": { lux: (src) => swap(src, "grid-auto-rows: minmax(26px, 32px);", "grid-auto-rows: 32px;") },
   "the rail fits by hiding an entry": { css: (src) => src + "\n.flows-rail a[data-pos-nav] { display: none; }\n" },
-  "a short window squeezes rows under their floor": { css: (src) => swap(swap(swap(src, ".rail-items:has(> :nth-child(8)) { min-height: 215px; }", ""), ".rail-items:has(> :nth-child(9)) { min-height: 242px; }", ""), ".rail-items:has(> :nth-child(10)) { min-height: 269px; }", "") + "\n.rail-items { min-height: 0; }\n.flows-rail a { min-height: 0; }\n.rail-items { grid-auto-rows: minmax(0, 34px); }\n" },
+  "a short window squeezes rows under their floor": { css: (src) => swap(src, "min-height: calc(26px * var(--n) + (var(--n) - 1) * var(--g));", "min-height: 0;") + "\n.flows-rail a { min-height: 0; }\n.rail-items { grid-auto-rows: minmax(0, 34px); }\n" },
+  "the new design's groups keep room for gaps they have not": { lux: (src) => swap(src, "--g: 0px;", "gap: 0;") },
 };
 
 const run = async (browser, variant = {}) => {

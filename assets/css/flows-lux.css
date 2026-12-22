@@ -246,7 +246,7 @@
 .flows-body[data-lux="1"] .fx-side-t { font: 500 15px / 1.2 var(--font-text); letter-spacing: -0.01em; }
 .flows-body[data-lux="1"] .flows-rail { gap: 0; padding: 2px 0 8px; }
 .flows-body[data-lux="1"] .rail-group { margin: 12px 10px 4px; color: var(--label-3); font: var(--lx-f-micro); letter-spacing: 0; text-transform: none; }
-.flows-body[data-lux="1"] .rail-items { grid-auto-rows: minmax(26px, 32px); gap: 0; }
+.flows-body[data-lux="1"] .rail-items { --g: 0px; grid-auto-rows: minmax(26px, 32px); }
 .flows-body[data-lux="1"] .flows-rail a { gap: 12px; padding: 0 10px; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); color: var(--label-2); font: var(--lx-f-body); line-height: 1.2; letter-spacing: 0; }
 .flows-body[data-lux="1"] .flows-rail a:hover { background: var(--fill-4); color: var(--label-1); }
 .flows-body[data-lux="1"] .flows-rail a.is-on { background: var(--fill-3); color: var(--label-1); font-weight: 500; }
@@ -271,6 +271,9 @@
 @media (max-height: 859.98px) and (pointer: fine) {
   .flows-body[data-lux="1"] .rail-group { height: 1px; margin: 6px 10px; font-size: 0; line-height: 0; color: transparent; }
   .flows-body[data-lux="1"] .rail-group:first-child { height: 0; margin: 0; }
+}
+@media (max-height: 799.98px) and (pointer: fine) {
+  .flows-body[data-lux="1"] .rail-group:not(:first-child) { margin-block: 4px; }
 }
 @media (min-width: 1025px) {
   .flows-body[data-lux="1"].has-rail:not([data-rail="pin"]) > .fx-side { top: 6px; bottom: 6px; left: 6px; width: 250px; }

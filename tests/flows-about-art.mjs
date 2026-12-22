@@ -97,7 +97,8 @@ ok(true, "every drawing");
   ok((html.match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length, "ABOUT SHOWS EVERY TOOL AS A PICTURE");
   ok(/Drawings from stated formulas, not market data\./.test(html), "and says that the pictures are not market data");
   ok((aboutPage({}).match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length - 2 - ALONE.length, "a page that is not open to members has no picture");
-  ok(html.length < 74000, `About weighs ${html.length} bytes before compression, under 74 KB`);
+  const most = 10000 + 3400 * LIVE.TOOLS.length;
+  ok(html.length < most, `About weighs ${html.length} bytes before compression, under ${most}: 10 KB of words and 3.4 KB a picture`);
 }
 
 const PLANTS = [
