@@ -30,7 +30,7 @@ const measure = () => {
     if (r.left < -1 || r.right > innerWidth + 1) bad.push(`${m.id} is wider than the window`);
     if (wide && (r.top < 0 || r.bottom > innerHeight + 1)) bad.push(`${m.id} runs past the window's end`);
     if (m.scrollHeight > m.clientHeight + 1) bad.push(`${m.id} hides ${m.scrollHeight - m.clientHeight} px of itself`);
-    for (const c of m.querySelectorAll(".ui-mod-h > *, .dk-right > *, svg.ui-chart, .dk-stage svg, .dk-pay svg, .dk-legend, .dk-pairs > div, .dk-row, .dk-head, .dk-plan, .dk-step, .dk-alt")) {
+    for (const c of m.querySelectorAll(".ui-mod-h > *, .dk-right > *, svg.ui-chart, .dk-stage svg, .dk-pay svg, .dk-legend, .dk-pairs > div, .dk-row, .dk-row .dk-c, .dk-row > .ui-info, .dk-head, .dk-head > span, .dk-plan, .dk-step, .dk-alt")) {
       if (!seen(c)) continue;
       const q = c.getBoundingClientRect();
       if (q.left < r.left - 1 || q.right > r.right + 1 || q.bottom > r.bottom + 1) bad.push(`${m.id}: ${String(c.className.baseVal === undefined ? c.className : c.className.baseVal || "svg").slice(0, 24)} leaves its pane`);
@@ -186,6 +186,7 @@ try {
     ["the smile left under the frontier", "assets/css/flows-desk.css", [[".dk-grid[data-view=\"frontier\"] > #dkP-smile, .dk-grid[data-view=\"smile\"] > #dkP-frontier { display: none; }\n", ""]], RISK, [1440, 900], smiling],
     ["a phone that keeps the desk's columns", "assets/css/flows-desk.css", [["  .dk-four { grid-template-columns: minmax(0, 1fr); gap: 8px; }\n", "  .dk-four { grid-template-columns: repeat(4, 200px); gap: 8px; }\n"]], RISK, [390, 844]],
     ["a short call's premium laid over its ratio on a phone", "assets/css/flows-desk.css", [["  .dk-row[data-strategy=\"sc\"][data-ratio] .dk-prem { display: none; }\n", ""]], SC, [390, 844]],
+    ["short calls that keep every column on a tablet", "assets/css/flows-desk.css", [["  .dk-list.is-sc :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(90px, 1fr) minmax(130px, 1fr) minmax(146px, 1.1fr) minmax(46px, 0.6fr) minmax(52px, 0.7fr) minmax(62px, 0.8fr) 16px 20px; }\n  .dk-list.is-sc :is(.dk-prem, .dk-collat, [data-c=\"Premium\"], [data-c=\"Collateral\"]) { display: none; }\n", ""]], SC, [1024, 768]],
     ["a wide sheet on a phone", "assets/css/flows-lux-tools.css", [["{ width: 100vw; max-width: 100vw; margin: auto 0 0; }", "{ width: 1080px; max-width: none; margin: auto; }"]], BOTH, [390, 844]],
     ["terms that open in a corner", "assets/css/flows-lux-tools.css", [["max-height: calc(100dvh - 24px); margin: auto; padding: 0;", "max-height: calc(100dvh - 24px); margin: 0; padding: 0;"]], SC, [1440, 900]],
   ];

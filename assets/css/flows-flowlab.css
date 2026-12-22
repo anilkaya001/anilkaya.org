@@ -102,6 +102,9 @@
   .fl-panel[data-view="lit"] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr); }
   .fl-hero { grid-column: 1 / -1; }
 }
+@media (min-width: 900px) {
+  :is(.fl-panel[data-alone], .fl:not([data-one]) .fl-panel[data-view="routing"]) > .fl-mod:has(.fl-state:not([data-code="loading"])) { align-self: start; }
+}
 @media (min-width: 900px) and (max-width: 1199.98px) {
   .flows-body[data-flows-page="flowlab"] .flows-main { min-height: 764px; }
   .fl-title { min-height: 32px; margin-bottom: 8px; }
@@ -141,7 +144,8 @@
   #flGreeksB > .fl-plot { flex: none; height: 220px; }
   #flLadderB > .fl-plot { flex: none; height: 420px; }
   .fl-host { flex: none; padding: 0; }
-  .fl .fl-list .ui-mod-h, .fl #flGreeks .ui-mod-h { flex-wrap: wrap; }
+  .flows-body .fl-panel .ui-mod-h { flex-wrap: wrap; }
+  .fl-panel .ui-mod-h > .lx-meta { overflow: visible; white-space: normal; }
   .fl-list .fl-right { flex: 1 1 100%; }
   .fl-sel { flex: 1; }
   .fl-sel select { width: 100%; max-width: none; height: 44px; font-size: 16px; }

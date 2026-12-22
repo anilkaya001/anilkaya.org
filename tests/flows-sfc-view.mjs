@@ -309,7 +309,7 @@ const throws = (f, type, m) => { assert.throws(f, type, m); checks++; };
       ok(f.endsWith(" · tilts sum to 0"), `${id}: the tilt footer ends by naming what sums to zero (${f})`);
       ok(!/\bbars\b/.test(f), `${id}: and never calls the tilts bars`);
     }
-    ok(feet.some(([, f]) => /^Over \+/.test(f)), "a view with sectors over their share prints their sum");
+    ok(feet.some(([, f]) => /^Under −[\d.,]+ · tilts sum to 0$/.test(f)), "a view with sectors on one side alone prints that side alone");
     ok(feet.some(([, f]) => f === "Every sector is within its band · tilts sum to 0"), "a view with none beyond its band says every sector is within it");
   }
   eq(views.get("all").checks.items.find((i) => i.id === "stock").text, "Not checked: open interest is not stored.", "the stock identity is neutral wording, not a pass");
@@ -414,7 +414,8 @@ const failClosedTilt = (V, input) => {
     const all = new Map(viewsOf(V.view.ledgerView));
     const feet = [...all].filter(([, v]) => v.status === "ok" && v.tilt && typeof v.tilt.footer === "string").map(([id, v]) => [id, v.tilt.footer]);
     for (const [id, f] of feet) if (!f.endsWith(" · tilts sum to 0") || /\bbars\b/.test(f)) bad.push(id + " tilt footer: " + f);
-    if (!feet.some(([, f]) => /^Over \+/.test(f))) bad.push("no over and under footer");
+    if (!feet.some(([, f]) => /^(Over \+|Under −)/.test(f))) bad.push("no footer that names a side");
+    for (const [id, f] of feet) if (/(Over \+|Under −)0[.0]* /.test(f)) bad.push(id + " names an empty side: " + f);
     if (!feet.some(([, f]) => f === "Every sector is within its band · tilts sum to 0")) bad.push("no within-band footer");
     const sc = all.get("sector").checks.items.find((i) => i.id === "sectors").text;
     if (sc !== "Not checked: sectors are only summed in the all-sectors view.") bad.push("sector check reason: " + sc);
@@ -422,7 +423,8 @@ const failClosedTilt = (V, input) => {
   };
   eq(wordFaults(await loadVariant(null, "words-good")), [], "the tilt footers name the tilts and the single-scope check says why in a sentence");
   const WORDS = [
-    ["the footer calling the tilts bars", { file: "shared/flows-sfc-view.js", transforms: [["unit)} · tilts sum to 0`", "unit)} · bars sum to 0`"]] }],
+    ["the footer calling the tilts bars", { file: "shared/flows-sfc-view.js", transforms: [["        \"tilts sum to 0\",\n", "        \"bars sum to 0\",\n"]] }],
+    ["a side with no sector on it printed as a sum of nothing", { file: "shared/flows-sfc-view.js", transforms: [["overRows.length ? `Over +", "underRows.length ? `Over +"]] }],
     ["the within-band footer reverted", { file: "shared/flows-sfc-view.js", transforms: [["\"Every sector is within its band · tilts sum to 0\"", "\"No sector is over or under beyond its band · bars sum to 0\""]] }],
     ["the sector check's reason as a table-cell fragment", { file: "shared/flows-sfc-copy.js", transforms: [["single: \"Not checked: sectors are only summed in the all-sectors view.\",", "single: \"— · one scope: the sector table is not summed\","]] }],
   ];
