@@ -10,8 +10,9 @@ import { lastCompletedSession, phaseAt } from "./flows-freshness.js";
 import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from "./flows-page-ledger.js";
 import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_STYLES, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
+import { marketBody, MARKET_DESCRIPTION } from "./flows-page-market.js";
+import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-boards.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
-import { COPY as VD_COPY } from "./flows-voldesk-copy.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
@@ -46,10 +47,10 @@ export const FIRST_READS = Object.freeze({
     "universe?cols=t,sec,chg,iv30p,ed,rd", "sector-premium", "news", "pulse", "regime", "focus"),
   home: reads("board?side=long", "board?side=short", "lk?k=market,vol,breadth,strips,strips:series,focus", "board?side=watch", "market", "flowalerts", "events", "scoretrack",
     "universe?cols=t,sec,chg,iv30p,ed,rd,tilt", "sector-premium", "news", "pulse", "tide-daily", "macro?part=strip", "focus"),
-  long: reads("board?side=long", "ideas"),
-  short: reads("board?side=short", "ideas"),
-  watch: reads("board?side=watch", "scoretrack"),
-  market: reads("flowalerts", "market", "sectors", "movers", "pulse", "board?side=long", "board?side=short", "regime", "universe", "lk?k=market,breadth,vol,strips"),
+  long: reads(...BOARDS_READS),
+  short: reads(...BOARDS_READS),
+  watch: reads(...MINE_READS),
+  market: reads("flowalerts", "market", "pulse", "regime", "universe", "tide-daily", "lk?k=market,breadth,vol,strips,strips:series"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
 });
@@ -95,6 +96,7 @@ const GLYPHS = {
   gamma: '<path d="M5 7c2.5 0 3.6 1.9 5 5.5L12 17l2-4.5C15.4 9 16.5 7 19 7"/><path d="M12 17c-1 1.4-1.1 3.1 0 3.4 1.1-.3 1-2 0-3.4"/>',
   vega: '<path d="M6 7l6 11c3.5-3 5.5-7 5.5-11"/>',
   expand: '<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>',
+  pop: '<path d="M13.5 5H19v5.5M19 5l-8 8M17.5 14v2.5a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2H10"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   chev: '<path d="M6 9l6 6 6-6"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
@@ -205,7 +207,7 @@ const groupKeys = (id) => FLOWS_NAV.find((g) => g.id === id).items.map((it) => i
 
 export const FLOWS_TABS = Object.freeze([
   { href: "/flows/", label: "Home", glyph: "home", keys: ["overview"] },
-  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: groupKeys("railBoards") },
+  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), "watch"] },
   { href: "/flows/ticker/", label: "Search", glyph: "search", keys: ["ticker"], search: true },
   { href: "/flows/market/", label: "Market", glyph: "market", group: "railMarket", keys: groupKeys("railMarket") },
 ].map((tab) => Object.freeze({ ...tab, keys: Object.freeze(tab.keys) })));
@@ -461,7 +463,7 @@ function neuronVerdict(summary) {
 
 const pageHead = (title, active) => `
   <header class="flows-head${active === "ticker" ? " flows-head--quiet" : ""}"${active === "ticker" ? "" : " data-fx-hero"}>
-    <h1 id="fxTitle">${title}</h1>${["long", "short", "watch"].includes(active) ? '\n    <p class="bd-meta" id="bdMeta"></p>' : ""}
+    <h1 id="fxTitle">${title}</h1>
   </header>`;
 
 const UI_SCRIPT = `<script src="${v("/assets/js/flows-ui.js")}" defer></script>`;
@@ -799,63 +801,22 @@ ${UI_CHART_SCRIPTS}
 </html>`;
 }
 
-const SECTOR_GLYPHS = {
-  tech: '<rect x="7" y="7" width="10" height="10" rx="2.2"/><path d="M10 3.5v3M14 3.5v3M10 17.5v3M14 17.5v3M3.5 10h3M3.5 14h3M17.5 10h3M17.5 14h3"/>',
-  health: '<path d="M9.6 4h4.8v5.6H20v4.8h-5.6V20H9.6v-5.6H4V9.6h5.6z"/>',
-  fin: '<path d="M4 20h16M5.5 17h13M7 10.5V17M10.3 10.5V17M13.7 10.5V17M17 10.5V17M3.8 9.5 12 4.5l8.2 5z"/>',
-  disc: '<path d="M5.6 8.5h12.8l-1.1 11.5H6.7z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
-  staples: '<path d="M4 9.5h16l-1.9 10H5.9z"/><path d="M8.5 9.5 11 4.5M15.5 9.5 13 4.5"/>',
-  ind: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M6 18l2.1-2.1M15.9 8.1 18 6"/>',
-  energy: '<path d="M12 3.5c1 3.4 5 5.2 5 9.8a5 5 0 0 1-10 0c0-2.5 1.3-3.9 2.5-5.2.3 1.5 1 2.5 2.1 3C11.4 8.6 11 6.2 12 3.5z"/>',
-  mat: '<path d="M12 3.8 19.2 7.7v8.6L12 20.2l-7.2-3.9V7.7z"/><path d="M4.8 7.7 12 11.6l7.2-3.9M12 11.6v8.6"/>',
-  re: '<path d="M4 10.4 12 4l8 6.4V19a1.2 1.2 0 0 1-1.2 1.2H14.5v-5.4h-5v5.4H5.2A1.2 1.2 0 0 1 4 19z"/>',
-  util: '<path d="M9 3.5v4.5M15 3.5v4.5M6.5 8h11v3a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5v4"/>',
-  comm: '<circle cx="12" cy="12" r="1.8"/><path d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8M5.7 5.7a8.9 8.9 0 0 0 0 12.6M18.3 5.7a8.9 8.9 0 0 1 0 12.6"/>',
-  none: '<circle cx="12" cy="12" r="3"/>',
-};
-
-const SECTOR_SPRITE = `<svg class="ui-sprite" aria-hidden="true" focusable="false" width="0" height="0">${
-  Object.entries(SECTOR_GLYPHS).map(([k, d]) => `<symbol id="g-sec-${k}" viewBox="0 0 24 24">${d}</symbol>`).join("")}</svg>`;
-
-const BOARD_SIDES = [
-  { key: "long", href: "/flows/long/", label: "Bullish", glyph: "long" },
-  { key: "short", href: "/flows/short/", label: "Bearish", glyph: "short" },
-  { key: "watch", href: "/flows/watch/", label: "Watch", glyph: "star" },
-];
-
-const boardBody = (key, { status, body, label }) => `
-  <nav class="bd-sides" aria-label="Boards">${BOARD_SIDES.map((b) =>
-    `<a href="${b.href}"${b.key === key ? ' aria-current="page"' : ""}>${glyph(b.glyph)}<span>${b.label}</span></a>`).join("")}</nav>
-  <div class="bd-hero" id="bdHero"><div class="ui-chips-w bd-hero-sk" aria-hidden="true"><div class="ui-chips"><span class="ui-gchip"><span class="ui-gchip-g"></span><span class="ui-chip-v">\u00a0</span><span class="ui-chip-l">\u00a0</span></span></div></div></div>
-  <section class="ui-card ui-mod bd-mod" id="bdMod" aria-labelledby="bdModT">
-    ${SECTOR_SPRITE}
-    <p class="visually-hidden" id="${status}" role="status">Loading the latest session\u2026</p>
-    <header class="ui-mod-h"><h2 class="ui-mod-t" id="bdModT">${key === "watch" ? "Near the edge" : "Names"}</h2><span class="ui-mod-sp"></span></header>
-    <div class="bd-tools" id="bdTools"></div>
-    <div class="bd-table" id="bdTable" data-board="${key === "watch" ? "watch" : "side"}" role="table" aria-label="${label}" aria-describedby="${status}">
-      <div class="bd-head" role="rowgroup"><div class="bd-row bd-hrow" role="row" id="bdHead"></div></div>
-      <div class="bd-body" role="rowgroup" id="${body}" aria-busy="true"></div>
-    </div>
-    ${key === "watch" ? "" : '<div class="bd-map" id="bdMap" hidden></div>'}
-    <div class="bd-empty" id="bdEmpty" hidden></div>
-  </section>
-`;
-
-export function sidePage({ username = "", side = "long" } = {}) {
-  const bear = side === "short";
-  const title = bear ? "Bearish candidates" : "Bullish candidates";
-  const lede = bear
-    ? "Names leaning bearish this session, ranked by score."
-    : "Names leaning bullish this session, ranked by score.";
-  return `${head("Flows \u2014 " + title, lede, ["/assets/css/flows-boards.css"], bear ? "short" : "long")}
-${shell(bear ? "Bearish" : "Bullish", bear ? "short" : "long", username,
-    boardBody(bear ? "short" : "long", { status: "flowsStatus", body: "flowsBody", label: "Ranked candidates" }))}
-${UI_CHART_SCRIPTS}
+const boardDocument = (view, username) => {
+  const b = BOARD_VIEWS.find((x) => x.key === view) || BOARD_VIEWS[0];
+  return `${head("Flows \u2014 " + b.title, b.description, [], b.key)}
+${shell(b.tab === "Mine" ? "Watchlist" : b.tab, b.key, username, boardsBody(v, b.key), { chrome: false })}
+${UI_SCRIPT}
+<script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
 <script src="${v("/assets/js/flows-export.js")}" defer></script>
-<script src="${v("/assets/js/flows-board.js")}" defer></script>
+<script src="${v("/assets/js/flows-boards-model.js")}" defer></script>
+<script src="${v("/assets/js/flows-boards.js")}" defer></script>
 </body>
 </html>`;
+};
+
+export function sidePage({ username = "", side = "long" } = {}) {
+  return boardDocument(side === "short" ? "short" : "long", username);
 }
 
 export function deskPage({ username = "" } = {}) {
@@ -1134,109 +1095,18 @@ export function deskPage({ username = "" } = {}) {
 }
 
 export function watchPage({ username = "" } = {}) {
-  const lede = "Scored names that did not clear the band on either side, " +
-    "ranked by how close they came. Nothing here is a candidate.";
-  return `${head("Flows \u2014 Watch", lede, ["/assets/css/flows-boards.css"], "watch")}
-${shell("Watchlist", "watch", username,
-    boardBody("watch", { status: "watchStatus", body: "watchBody", label: "Names inside the dead band" }))}
-${UI_CHART_SCRIPTS}
-<script src="${v("/assets/js/flows-rt.js")}" defer></script>
-<script src="${v("/assets/js/flows-export.js")}" defer></script>
-<script src="${v("/assets/js/flows-board.js")}" defer></script>
-</body>
-</html>`;
+  return boardDocument("watch", username);
 }
-
-const marketModule = (id, title, bodyId, { sub = "", seg = "", body = "", short = "" } = {}) => `
-    <section class="ui-card ui-mod mk-mod" id="${id}" aria-labelledby="${id}T"${short ? ` data-short="${short}"` : ""}>
-      <header class="ui-mod-h"><h2 class="ui-mod-t" id="${id}T">${title}</h2><span class="ui-mod-sp"></span>${sub}${seg}</header>
-      ${body || `<div class="mk-body" id="${bodyId}"></div>`}
-    </section>`;
-
-const dossier = (t) => `<a class="mk-dossier" href="/flows/ticker/?t=${t}">Dossier</a>`;
 
 const INDEX_NAV = `<nav class="fx-index" id="fxIndex" aria-label="On this page" hidden></nav>`;
 
-const MARKET_TABS = (scenes, voldesk = false) => [
-  ["floor", "Floor"], ["session", "Session"], ["tide", "Tide"], ["sectors", "Sectors"], ["indices", "Indices"], ...(voldesk ? [["voldesk", VD_COPY["title.tab"]]] : []), ["network", "Network"],
-  ["extremes", "Extremes"], ...(scenes ? [["relations", "Relations"]] : []), ["prints", "Prints"], ["context", "Context"],
-];
-
-export function marketPage({ username = "", owner = false, scenes = false, voldesk = false, funds = false } = {}) {
-  const tabs = MARKET_TABS(scenes, voldesk);
-  const panel = (key, body) => `
-    <div class="mk-panel" role="tabpanel" id="mkP-${key}" aria-labelledby="mkT-${key}" data-panel="${key}"${key === "floor" ? "" : " inert"}>${body}
-    </div>`;
-  return `${head("Flows \u2014 Market", "The market in one screen: the session tide, breadth, sectors, index ETFs, the flow network, extremes, relations and the market-wide feeds, each a tab.", ["/assets/css/flows-market.css", "/assets/css/flows-net-map.css", "/assets/css/flows-popout.css"], "market")}
-${shell("Market", "market", username, `
-  <div class="mk" id="mk"${funds ? ' data-funds="on"' : ""}>
-  <div class="mk-top">
-  <header class="flows-head mk-head" data-fx-hero>
-    <h1 id="fxTitle">Market</h1>
-    <p class="mk-meta" id="mkMeta"></p><span id="mkStalePill"></span>
-  </header>
-  <p class="visually-hidden" id="mktStatus" role="status">Loading the session\u2026</p>
-  <p class="visually-hidden" id="mktStale" role="status" hidden></p>
-  <p class="visually-hidden" id="mkPulseStamp"></p>
-  <div class="mk-tabs${voldesk ? " mk-dn" : ""}" role="tablist" aria-label="Market views" id="mkTabs">${tabs.map(([k, t], i) => `<button type="button" role="tab" id="mkT-${k}" aria-controls="mkP-${k}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${k}">${t}</button>`).join("")}</div>
-  </div>
-  <section class="mk-hero" id="mkHero" aria-label="The market at a glance"></section>
-  <div class="mk-sub" id="mkSub" role="tablist" aria-label="Modules in this view" hidden></div>
-  <div class="mk-stage" id="mkStage" data-view="floor">
-${panel("floor", `
-${marketModule("mkFloorCard", "Trading floor", "mkFloor", { sub: `<span class="mk-fl-sub" id="mkFloorSub">Funds, sector ETFs, other classes</span>`, seg: `<div class="mk-segc" id="mkFloorSeg"></div>` })}`)}
-${panel("session", `
-${marketModule("mkRiverCard", "Session", "mkRiver", { sub: `<span class="mk-rv-sub" id="mkRiverSub">Flow by sector lane and minute</span>` })}`)}
-${panel("tide", `
-${marketModule("mkTideCard", "Tide", "mkTide", { seg: `<div class="mk-segc" id="mkTideSeg"></div>`, body: `<div class="mk-body"><div id="mkTideLegs"></div><div id="mkTide"></div></div>` })}
-${marketModule("mkBreadthCard", "Breadth", "", { body: `<div class="mk-body"><div id="mktTilt"></div><div id="mktBreadth"></div></div>` })}
-${marketModule("mkTapeCard", "Prints", "mktTape")}`)}
-${panel("sectors", `
-${marketModule("mkSecTidesCard", "Sector net tides", "mkSecTides", { short: "Net tides" })}
-${marketModule("mkSectorsCard", "Momentum", "mktSectors")}
-${marketModule("mkGroupsCard", "Groups", "mkGroups")}`)}
-${panel("indices", `
-${["SPY", "QQQ", "IWM"].map((t) => marketModule("mkEtf" + t + "Card", t, "mkEtf" + t, { sub: dossier(t) })).join("")}
-${marketModule("mkExpiryCard", "Expiry", "mkExpiry")}
-${marketModule("mkVolCard", "Volatility", "mkVol")}`)}${voldesk ? panel("voldesk", `
-${marketModule("mkVdTermCard", VD_COPY["title.term"], "mkVdTerm", { short: "Term", seg: `<div class="mk-segc" id="mkVdTermSeg"></div>` })}
-${marketModule("mkVdIvrvCard", VD_COPY["title.ivrv"], "mkVdIvrv", { short: "Implied" })}
-${marketModule("mkVdCorrCard", VD_COPY["title.matrix"], "mkVdCorr", { short: "Correlation", seg: `<div class="mk-segc" id="mkVdCorrSeg"></div>` })}
-${marketModule("mkVdCharCard", VD_COPY["title.character"], "mkVdChar", { short: "Character" })}`) : ""}
-${panel("network", `
-${marketModule("mkNetCard", "Flow network", "mkNet", { sub: `<button type="button" class="mk-pop" id="mkNetPop" aria-label="Pop out the flow network into its own window" hidden>Pop out</button>`, seg: `<div class="mk-segc" id="mkNetSeg"></div>` })}`)}
-${panel("extremes", `
-${marketModule("mkMoversCard", "Extremes", "mktMovers", { seg: `<div class="mk-segc mk-seg-phone" id="mkMoversSeg"></div>`,
-    body: `<div class="mk-body" id="mktMovers" data-lens="ivdays"></div>` })}
-${scenes ? marketModule("mkSkylineCard", "Move skyline", "mkSkyline") : ""}`)}${scenes ? panel("relations", `
-${marketModule("mkRelationsCard", "Relations", "mkRelations")}`) : ""}
-${panel("prints", `
-${marketModule("mkOiCard", "Open interest", "mkOi", { short: "Open int" })}
-${marketModule("mkDarkCard", "Dark pool", "mkDark")}
-${marketModule("mkImpactCard", "Net impact", "mkImpact")}
-${marketModule("mkVolumeCard", "Volume", "mkVolume", { seg: `<div class="mk-segc" id="mkVolumeSeg"></div>` })}`)}
-${panel("context", `
-${marketModule("mkAgainstCard", "Against the prints", "mktAgainst", { short: "Against" })}
-${marketModule("mkAdvCard", "Advancers", "mkAdv", { short: "Adv/Dec" })}
-${marketModule("mkRadarCard", "Radar", "mkRadar", { seg: `<div class="mk-segc" id="mkRadarSeg"></div>` })}
-${marketModule("mkInsidersCard", "Insiders", "mkInsiders")}
-${marketModule("mkSeasonCard", "Seasonality", "mkSeason", { short: "Season", seg: `<div class="mk-segc" id="mkSeasonSeg"></div>` })}`)}
-  </div>
-  </div>
-  <i hidden data-defer="floor" data-src="${v("/assets/js/flows-market-floor.js")}"></i>
-  <i hidden data-defer="river" data-src="${v("/assets/js/flows-market-river.js")}"></i>
-  <i hidden data-defer="market-below" data-src="${v("/assets/js/flows-market-below.js")}"></i>
-  <i hidden data-defer="net" data-src="${v("/assets/js/flows-net.js")}"></i>
-  <i hidden data-defer="netmap" data-src="${v("/assets/js/flows-net-map.js")}"></i>${voldesk ? `
-  <i hidden data-defer="voldesk" data-src="${v("/assets/js/flows-voldesk.js")}" data-css="${v("/assets/css/flows-voldesk.css")}"></i>` : ""}${scenes ? `
-  <i hidden data-defer="skyline" data-src="${v("/assets/js/flows-skyline.js")}"></i>
-  <i hidden data-defer="relations" data-src="${v("/assets/js/flows-relations.js")}"></i>` : ""}
-  <p class="visually-hidden" id="mkPulseFoot"></p>
-  <p class="visually-hidden" id="mktFoot"></p>
-`, { chrome: false })}
-${UI_CHART_SCRIPTS}
+export function marketPage({ username = "", funds = false } = {}) {
+  return `${head("Flows \u2014 Market", MARKET_DESCRIPTION, [], "market")}
+${shell("Market", "market", username, marketBody(v, { funds }), { chrome: false })}
+${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
+<script src="${v("/assets/js/flows-market-model.js")}" defer></script>
 <script src="${v("/assets/js/flows-market.js")}" defer></script>
 </body>
 </html>`;
@@ -2064,13 +1934,9 @@ const LUX_SHEETS = Object.freeze({
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
-const FLOOR_MAP = `<i hidden data-defer="floor"`;
-const LUX_FLOOR = `<i hidden data-defer="floor" data-src="${v("/assets/js/flows-lux-floor.js")}"></i>\n  `;
 const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>\n<i hidden data-defer="sheets" data-src="${v("/assets/js/flows-lux-sheets.js")}" data-css="${v("/assets/css/flows-lux-sheets.css")}"></i>\n<i hidden data-defer="wall" data-src="${v("/assets/js/flows-lux-wall.js")}" data-css="${v("/assets/css/flows-lux-wall.css")}"></i>`;
-const LUX_MARKET = `\n<script src="${v("/assets/js/flows-lux-market.js")}" defer></script>`;
-const LUX_BOARD = `\n<script src="${v("/assets/js/flows-lux-board.js")}" defer></script>`;
 const LUX_MACRO = `\n<script src="${v("/assets/js/flows-lux-macro.js")}" defer></script>`;
-const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, market: LUX_MARKET, macro: LUX_MACRO, long: LUX_BOARD, short: LUX_BOARD, watch: LUX_BOARD });
+const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, macro: LUX_MACRO });
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
@@ -2101,7 +1967,6 @@ export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
   const marked = html.replace("</head>", () => (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
-    .replace(FLOOR_MAP, () => LUX_FLOOR + FLOOR_MAP)
     .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"');
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
   const open = designOpen(html), door = open || html.includes('class="fx-door"');

@@ -424,16 +424,16 @@
 @keyframes lx-focus { from { opacity: 0; filter: blur(5px); } }
 @keyframes lx-land { from { opacity: 0; } 38% { opacity: calc(var(--lit, 0.8) * 1.7); } to { opacity: var(--lit, 0.8); } }
 @media (forced-colors: active) {
-  .flows-body[data-lux="1"] :is(.hm-kpi, .ftg-card, .mk-hero, .bd-strip, .mc-hero) { border: 1px solid CanvasText; }
+  .flows-body[data-lux="1"] :is(.hm-kpi, .ftg-card, .mk-hero, .mc-hero) { border: 1px solid CanvasText; }
   .flows-body[data-lux="1"] :is(:is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs), .ui-seg) :is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"])) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-  .flows-body[data-lux="1"] :is(.lx-fam-b, .hm-ap-b, .mk-bf-c em, .mk-fl-list li, .mk-fl-k) { forced-color-adjust: none; }
+  .flows-body[data-lux="1"] :is(.lx-fam-b, .hm-ap-b) { forced-color-adjust: none; }
 }
 .flows-body[data-lux="1"] .lx-table { --lx-row: 24px; --lx-gap: 12px; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: var(--label-2); font: 400 13px / 1 var(--font-text); font-variant-numeric: tabular-nums; }
-.flows-body[data-lux="1"] .lx-tg { flex: none; }
+.flows-body[data-lux="1"] .lx-tg { position: relative; z-index: 2; flex: none; }
 .flows-body[data-lux="1"] .lx-tr { position: relative; display: grid; grid-template-columns: var(--cols); align-items: center; gap: 0 var(--lx-gap); height: var(--lx-row); }
 .flows-body[data-lux="1"] .lx-tr.lx-th { height: 18px; }
 .flows-body[data-lux="1"] .lx-tb > * + * { background: linear-gradient(var(--sep), var(--sep)) 0 0 / 100% 1px no-repeat; }
-.flows-body[data-lux="1"] .lx-tc { min-width: 0; overflow: hidden; text-align: right; white-space: nowrap; }
+.flows-body[data-lux="1"] .lx-tc { min-width: 0; overflow: clip visible; text-align: right; white-space: nowrap; }
 .flows-body[data-lux="1"] .lx-tc.is-l { text-align: left; }
 .flows-body[data-lux="1"] .lx-th .lx-tc { overflow: visible; }
 .flows-body[data-lux="1"] .lx-tc[data-tone] { color: var(--tone); }
@@ -447,11 +447,12 @@
 .flows-body[data-lux="1"] .lx-tc.is-pair > .lx-tv { order: 2; flex: none; min-width: 28px; }
 .flows-body[data-lux="1"] .lx-mk { display: block; flex: none; overflow: visible; }
 .flows-body[data-lux="1"] .lx-tc:has(> .lx-mk) { overflow: visible; }
-.flows-body[data-lux="1"] .lx-go { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: var(--lx-r-cell); background: none; cursor: pointer; }
+.flows-body[data-lux="1"] .lx-go { position: absolute; inset: 0 -8px; z-index: 1; padding: 0; border: 0; border-radius: var(--lx-r-cell); background: none; cursor: pointer; }
 .flows-body[data-lux="1"] .lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .flows-body[data-lux="1"] .lx-tb > .lx-tr:is(:hover, [data-on]):has(.lx-go) { background-color: var(--fill-4); box-shadow: -8px 0 0 var(--fill-4), 8px 0 0 var(--fill-4); }
 .flows-body[data-lux="1"] .lx-tb > .lx-tr[data-on] { background-color: var(--fill-3); box-shadow: -8px 0 0 var(--fill-3), 8px 0 0 var(--fill-3); }
-.flows-body[data-lux="1"] .lx-ts { height: 18px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.flows-body[data-lux="1"] .lx-ts { position: relative; height: 18px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.flows-body[data-lux="1"] .lx-ts::before { content: ""; position: absolute; inset: -3px min(0px, (100% - 24px) / 2); }
 .flows-body[data-lux="1"] .lx-ts:hover, .flows-body[data-lux="1"] .lx-tc[aria-sort] .lx-ts { color: var(--label-1); }
 .flows-body[data-lux="1"] .lx-ts:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 3px; }
 .flows-body[data-lux="1"] .lx-tc[aria-sort="descending"] .lx-ts::after { content: "\2193"; margin-left: 3px; }
