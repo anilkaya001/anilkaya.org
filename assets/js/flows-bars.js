@@ -311,7 +311,7 @@
       const hit = cache.get(tf);
       if (hit && Date.now() - hit.at < 60000) { S.failed = null; take(hit.p, false); return; }
       if (!S.b || !S.raw || S.raw.tf !== tf) showState("pending", "Reading the bars.");
-      fetch("/api/flows/bars?t=" + encodeURIComponent(ticker) + "&tf=" + tf, { headers: { Accept: "application/json" } })
+      return fetch("/api/flows/bars?t=" + encodeURIComponent(ticker) + "&tf=" + tf, { headers: { Accept: "application/json" } })
         .then((r) => r.json().then((j) => ({ r, j }), () => ({ r, j: null })))
         .then(({ r, j }) => {
           if (seq !== S.seq || S.dead) return;
@@ -698,9 +698,9 @@
 
     const redo = () => { if (S.b && !S.dead) rebuild(S.view === S.home); };
     const met = layer && layer.then((o) => o.attach({ S, plot, canvas, slot, note, opts, redo, paint, keep: () => writePref(S) })).then((l) => { if (S.dead) l.destroy(); else { lay = l; redo(); } }).catch(console.error);
-    Promise.all([styled, met && Promise.race([met, new Promise((done) => setTimeout(done, 800))])]).then(() => { S.styled = true; if (S.b) paint(); });
     chrome();
-    load();
+    const first = load();
+    Promise.all([styled, met && Promise.race([met, first.then(() => new Promise((done) => setTimeout(done, 600)))])]).then(() => { S.styled = true; if (S.b) paint(); });
 
     const api = Object.freeze({
       repaint: () => { if (S.b) paint(); },

@@ -120,6 +120,7 @@ async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mu
   await page.clock.install({ time: new Date(NOW) });
   await page.goto("https://example.test/flows/ticker/?t=AAPL" + hash, { waitUntil: "load" });
   await page.waitForFunction(() => { const c = document.querySelector(".fb-canvas"), a = c && window.FlowsUI.bars.of(c.closest(".fb").parentNode); return a && a.scene() && !c.hidden; }, null, { timeout: 25000 });
+  if (!missing.length) await page.waitForSelector(".fo-btn", { state: "attached", timeout: 15000 });
   await settle(page);
   return { page, errors, asked, together, use, close: () => ctx.close() };
 }
@@ -567,7 +568,7 @@ const PLANTS = [
   ["a field that outlives its chart", "states", { [BARS_JS]: [["if (S.dead) l.destroy(); else { lay = l; redo(); }", "lay = l; redo();"]] }],
   ["old curves drawn over newer prices", "states", { [ODDS_JS]: [["if (behind >= LOOK.LAG && (model.ok || model.why === \"moved\")) return SAY.late(behind);", ""]] }],
   ["a fault in the field that takes the chart with it", "states", { [ODDS_JS]: [["      if (broken && f !== ahead) return none;\n", "      if (broken || f !== none) return f(...a);\n"]] }],
-  ["a chart that waits for the field for ever", "states", { [BARS_JS]: [["met && Promise.race([met, new Promise((done) => setTimeout(done, 800))])", "met"]] }],
+  ["a chart that waits for the field for ever", "states", { [BARS_JS]: [["met && Promise.race([met, first.then(() => new Promise((done) => setTimeout(done, 600)))])", "met"]] }],
   ["a withheld move drawn as a step's line", "weekly", { [ODDS_JS]: [["if (!r.step) put(", "if (false) put("]] }],
   ["the page's record of the report never read", "weekly", { [ODDS_JS]: [["term: x.term || null, now:", "term: null, now:"]] }],
   ["a report after the close dated by the session that trades on it", "states", { [ODDS_JS]: [["e.eventDay === r.date && e.date < r.date ? e.date : null", "null"]] }],
