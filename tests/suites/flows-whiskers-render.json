@@ -1,1 +1,0 @@
-{"name": "flows-whiskers-render", "class": "N", "group": "shard", "timing": false, "medianS": 70, "shard": 13, "command": "node flows-whiskers-render.mjs", "files": ["flows-whiskers-render.mjs"], "covers": ["scripts/flows-pipeline.mjs","tests/fixtures-dossier-vendor.json"]}

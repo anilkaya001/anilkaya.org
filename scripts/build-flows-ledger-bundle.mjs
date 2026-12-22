@@ -13,9 +13,7 @@ export const SCREEN_BUNDLE_ENTRY = "shared/flows-screen-browser.js";
 
 export const SCREEN_BUNDLE_OUT = "assets/js/flows-screen.bundle.js";
 
-export const BOOK_BUNDLES = Object.freeze([["shared/flows-book-browser.js", "assets/js/flows-book-kit.bundle.js"], ["shared/flows-book-worker-browser.js", "assets/js/flows-book-worker.bundle.js"], ["shared/flows-book-put-browser.js", "assets/js/flows-book-put.bundle.js"]]);
-
-export const KIT_BUNDLES = Object.freeze([[LEDGER_BUNDLE_ENTRY, LEDGER_BUNDLE_OUT], [SCREEN_BUNDLE_ENTRY, SCREEN_BUNDLE_OUT], ...BOOK_BUNDLES]);
+export const KIT_BUNDLES = Object.freeze([[LEDGER_BUNDLE_ENTRY, LEDGER_BUNDLE_OUT], [SCREEN_BUNDLE_ENTRY, SCREEN_BUNDLE_OUT]]);
 
 export async function buildKitBundle(entry) {
   const esbuild = createRequire(path.join(ROOT, "tests", "package.json"))("esbuild");

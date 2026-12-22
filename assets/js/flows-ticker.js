@@ -748,8 +748,7 @@
           h("span", { class: "ft-slot-v", "data-tone": evP === null ? "silent" : tone(evP), "aria-label": evP === null ? null : "Expected P&L in the real world " + (evP > 0 ? "+" : "") + usd0(evP) },
             h("i", { class: "ft-k is-p", "aria-hidden": "true" }), evP === null ? UI.dash(noFig("real-world expected P&L"), "EV") : (evP > 0 ? "+" : "") + usd0(evP))),
         slot("Risk",
-          h("span", { class: "ft-slot-v", "data-tone": !st.lossUnbounded && num(st.maxLoss) === null ? "silent" : null }, st.lossUnbounded ? "Unbounded" : num(st.maxLoss) === null ? UI.dash(noFig("maximum loss"), "Risk") : usd0(st.maxLoss)))),
-      window.FlowsUI.bookPut ? window.FlowsUI.bookPut.idea(card.ticker, st) : null);
+          h("span", { class: "ft-slot-v", "data-tone": !st.lossUnbounded && num(st.maxLoss) === null ? "silent" : null }, st.lossUnbounded ? "Unbounded" : num(st.maxLoss) === null ? UI.dash(noFig("maximum loss"), "Risk") : usd0(st.maxLoss)))));
     const fmtPl = (v) => (v > 0 ? "+" : "") + usd0(v);
     requestAnimationFrame(() => {
       if (!pay || pay.points.length < 2) { chartHost.append(mute(NA("The engine published no expiry curve for this structure."), "Payoff", 96)); return; }
@@ -1403,7 +1402,7 @@
     tab.scrollIntoView({ inline: "center", block: "nearest" });
     s.body.setAttribute("aria-labelledby", tab.id);
     s.shell.setAttribute("aria-label", s.tabs.find((t) => t.dataset.mod === id).textContent);
-    for (const b of dockEl.querySelectorAll(".ft-dock-b[data-mod]")) b.setAttribute("aria-pressed", String(b.dataset.mod === id));
+    for (const b of dockEl.querySelectorAll(".ft-dock-b")) b.setAttribute("aria-pressed", String(b.dataset.mod === id));
     s.body.scrollTop = 0;
     if (id === "m-worlds" && GLANCE.worlds && GLANCE.expiry) GLANCE.worlds(GLANCE.expiry);
     dress(id);
@@ -1436,7 +1435,7 @@
     s.shell.remove();
     s.scrim.remove();
     for (const n of s.behind) n.inert = false;
-    for (const b of dockEl.querySelectorAll(".ft-dock-b[data-mod]")) b.setAttribute("aria-pressed", "false");
+    for (const b of dockEl.querySelectorAll(".ft-dock-b")) b.setAttribute("aria-pressed", "false");
     document.removeEventListener("keydown", s.key, true);
     if (quiet) return;
     const o = s.opener && s.opener.isConnected && s.opener.getClientRects().length ? s.opener : dockEl.querySelector(".ft-dock-b");
@@ -1500,8 +1499,6 @@
 
   const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": UI.luxName ? "Not on this card: no flagged windows read." : "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
 
-  const drawHref = () => (UI.luxName && document.querySelector('.fx-side a[href="/flows/draw/"]') && STATE.card && STATE.card.engine ? "/flows/draw/?t=" + encodeURIComponent(STATE.card.ticker) : null);
-
   function paintDock() {
     if (!dockEl) return;
     const mods = DOCK.filter(([m]) => $(m) || (GLANCE.sheet && GLANCE.sheet.cur === m));
@@ -1516,7 +1513,6 @@
     dockEl.replaceChildren(h("span", { class: "ft-dock-l" }, "Open in place"),
       ...mods.map(([m, label]) => { const b = h("button", { class: "ft-dock-b", type: "button", "data-mod": m, "aria-pressed": "false" }, label); b.addEventListener("click", () => openSheet(m, b)); return b; }),
       ...gone.map(([m, label]) => { const why = DOCK_WHY[m] || "Not built for this name."; return h("button", { class: "ft-dock-b", type: "button", "aria-disabled": "true", "data-mod": m, title: why, "aria-label": label + ": " + why, onclick: () => { const w = dockEl.querySelector(".ft-dock-why"); if (w) w.textContent = label + ": " + why; } }, label); }),
-      ...(drawHref() ? [h("a", { class: "ft-dock-b ft-dock-go", href: drawHref(), "aria-label": "Draw your view" }, "Draw", h("span", null, "\u00a0your view"))] : []),
       h("span", { class: "ft-dock-why", role: "status" }),
       h("span", { class: "ft-dock-sp" }),
       h("a", { class: "ft-dock-a", href: "#ftGrid", "aria-expanded": String(!!STATE.all), onclick: (e) => { e.preventDefault(); closeSheet(true); STATE.all = !STATE.all; showGrid(); paintDock(); if (STATE.all) enterGrid(); else window.scrollTo({ top: 0, behavior: "instant" }); } }, STATE.all ? "Back to one screen" : "Every module, as one page"));
@@ -1782,7 +1778,7 @@
         return {
           title: "Two worlds", asOf: eng.asOf || null,
           lead: "The market's price of the future against the future this name's own history implies, on one price axis at the " + e.expiry + " expiry (" + e.dte + " days, " + e.sessions + " sessions).",
-          facts: [["Implied (Q)", (e.smile.method === "flat" ? "a lognormal density at the one volatility published for this expiry" : "the risk-neutral density of " + (e.smile.method === "curve" && !e.smile.bent ? "the quoted curve" : "the fitted " + (e.smile.base || e.smile.method || "smile").toUpperCase() + " smile")) + ", forward " + F.px(e.forward.F)],
+          facts: [["Implied (Q)", (e.smile.method === "flat" ? "a lognormal density at the one volatility published for this expiry" : "the risk-neutral density of the fitted " + (e.smile.method || "smile").toUpperCase() + " smile") + ", forward " + F.px(e.forward.F)],
             ["Real world (P)", eng.pLaw ? "the engine's " + (eng.pLaw.model || "real-world").toUpperCase() + " law at " + e.sessions + " sessions, drift-neutral to the forward" : null],
             ["Implied 68% range", d.qBand ? F.px(d.qBand[0]) + " – " + F.px(d.qBand[1]) : null], ["Real-world 68% range", d.pBand ? F.px(d.pBand[0]) + " – " + F.px(d.pBand[1]) : null],
             ["Smile fit", e.smile ? "RMSE " + fx(e.smile.rmseIvPts, 3) + " vol pts" + SEP + e.smile.n + " strikes" : null], ["Law grade", eng.pLaw ? String(eng.pLaw.grade) + " of 3" : null],
