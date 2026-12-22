@@ -266,7 +266,7 @@ const ring = (f) => f.db.prepare("SELECT surface, slot, at, model, reason, culpr
   absent(w, /\baskModels\(/, { anchor: /\baiCall\(env/, why: "worker.js no longer asks a model itself" });
   absent(moduleSource("shared/flows-reading-worker.js"), /\baskModels\b/, { anchor: /deps\.call\(/, why: "nor does the reading" });
   eq(checkModelCalls(), [], "and the model-call guard reads the tree clean");
-  eq(count(w, /await aiCall\(env, aiDeps\(env\)/), 5, "five Worker sites go through the broker: the board summary, the engine Neuron, the legacy Neuron, Ask and its lookup plan");
+  eq(count(w, /await aiCall\(env, aiDeps\(env\)/), 6, "six Worker sites go through the broker: the board summary, the engine Neuron, the legacy Neuron, Ask, its lookup plan and the sentence beside its instruments");
   eq(count(moduleSource("shared/flows-reading-worker.js"), /await deps\.call\(/), 1, "and the reading through the dependency the Worker hands it");
   for (const surface of AI_SURFACES) ok(new RegExp('surface: "' + surface + '"').test(w + moduleSource("shared/flows-reading-worker.js")), "surface " + surface + " is asked for by name");
 }
