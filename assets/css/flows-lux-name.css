@@ -344,7 +344,7 @@
 @media (min-width: 900px) and (max-width: 1199.98px) {
   .flows-body[data-lux="1"] .is-lx .ftsf-sub i { display: none; }
   .flows-body[data-lux="1"][data-flows-page="ticker"] .fx-bar #fxSearch { width: 36px; margin-right: 0; background: none; box-shadow: none; }
-  .flows-body[data-lux="1"][data-flows-page="ticker"] .fx-bar :is(#fxSearch .fx-search-l, #fxSearch kbd, .ak-dock-tab-k) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .flows-body[data-lux="1"][data-flows-page="ticker"] .fx-bar :is(#fxSearch .fx-search-l, #fxSearch kbd) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-sub { display: none; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-id { gap: 14px; }
   .flows-body[data-lux="1"] .ln-cell { padding-inline: 7px; }

@@ -15,9 +15,9 @@ def optimize(path: Path, check_only: bool) -> tuple[bool, int, int]:
             return False, before, before
         if check_only:
             return True, before, before
-        rgb = im.convert("RGB")
-        palette = rgb.quantize(colors=COLORS, method=Image.MAXCOVERAGE, kmeans=3)
-        quantized = rgb.quantize(palette=palette, dither=Image.FLOYDSTEINBERG)
+        quantized = im.convert("RGB").quantize(
+            colors=COLORS, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG
+        )
         quantized.save(path, "PNG", optimize=True, compress_level=9)
     return True, before, path.stat().st_size
 

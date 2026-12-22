@@ -363,7 +363,7 @@ const WRONG = {
   states: [
     ["Home speaks with no reading", { [LIGHT]: [['told.hidden = r.status !== "ok";', "told.hidden = false;"]] }],
     ["the cross vanishes in forced colours", { [LUX]: [["::before { forced-color-adjust: none; background: ButtonText; }", "::before { background: Canvas; forced-color-adjust: none; }"]] }],
-    ["a dialog with no edge in forced colours", { [LUX]: [['[data-flows-page] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 1px solid CanvasText; }', ':is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 0; }']] }],
+    ["a dialog with no edge in forced colours", { [LUX]: [['[data-flows-page] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet) { border: 1px solid CanvasText; }', ':is(dialog, .ui-pop, .ft-sheet, .orc-sheet) { border: 0; }']] }],
     ["a change of page the browser gives up is thrown at the console", { [KIT]: [["[move.updateCallbackDone, move.ready, move.finished]", "[move.updateCallbackDone, move.finished]"]] }],
     ["a change of page given up before its page is shown is thrown at the console", { [KIT]: [['addEventListener("unhandledrejection"', 'addEventListener("unhandledrejections"']] }],
     ["every rejection that is an abort is swallowed", { [KIT]: [["&& /^Transition was /.test(e.reason.message)", ""]] }],

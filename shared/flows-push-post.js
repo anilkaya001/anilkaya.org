@@ -1,4 +1,4 @@
-import { PUSH, PUSH_STORE, makeVapid, newsMessage, newsPick, pushMessage, pushMode, pushOpen, pushPick, pushRequest, pushTestMessage, pushVerdict, storedSub, subscriptionCheck, subscriptionOf, vapidOf } from "./flows-push.js";
+import { PUSH, PUSH_STORE, PUSH_TOPICS, askPush, makeVapid, newsMessage, newsPick, pushMessage, pushMode, pushOpen, pushPick, pushRequest, pushTestMessage, pushVerdict, storedSub, subscriptionCheck, subscriptionOf, topicsOf, vapidOf } from "./flows-push.js";
 import { fallMode, fallRegular } from "./flows-fall.js";
 import { rtIsOwner, rtSwitches } from "./flows-rt.js";
 
@@ -65,8 +65,8 @@ export function createPushPost({ env = {}, store = () => null, clock = () => nul
     if (state.queue.length > cap) state.queue.splice(0, state.queue.length - cap);
   }
 
-  async function deliverAll(message, allowed, now) {
-    const subs = (state.subs || []).filter((x) => allowed(x.u));
+  async function deliverAll(message, allowed, now, topic = 0) {
+    const subs = (state.subs || []).filter((x) => allowed(x.u) && (topic === 0 || (x.k & topic) !== 0));
     const verdicts = await Promise.all(subs.map(async (x) => {
       let status = null;
       try {
@@ -100,7 +100,7 @@ export function createPushPost({ env = {}, store = () => null, clock = () => nul
       state.stats.lost += rows.length;
       return;
     }
-    if (!state.subs.some((x) => admitted(x.u))) return;
+    if (!state.subs.some((x) => admitted(x.u) && (x.k & PUSH_TOPICS.fall) !== 0)) return;
     const kept = await sentFor(session);
     if (!kept) {
       state.stats.lost += rows.length;
@@ -123,7 +123,7 @@ export function createPushPost({ env = {}, store = () => null, clock = () => nul
     for (const message of [pushMessage(pick), newsMessage(news.pick)]) {
       if (!message) continue;
       state.stats.messages++;
-      await deliverAll(message, admitted, now);
+      await deliverAll(message, admitted, now, PUSH_TOPICS.fall);
     }
   }
 
@@ -149,6 +149,7 @@ export function createPushPost({ env = {}, store = () => null, clock = () => nul
     if (!u || !admitted(u) || !db) return fail(404, "push_off", "Not found");
     if (!(await load())) return fail(503, "push_unavailable", "Notifications cannot be read right now");
     const mine = () => state.subs.filter((x) => x.u === u).length;
+    const asked = () => state.subs.filter((x) => x.u === u && (x.k & PUSH_TOPICS.asks) !== 0).length;
     const save = async (next) => {
       await db.put(PUSH_STORE.subs, next);
       state.subs = next;
@@ -156,12 +157,14 @@ export function createPushPost({ env = {}, store = () => null, clock = () => nul
     const body = async () => {
       try { return await request.json(); } catch { return null; }
     };
-    if (target === "/push" && request.method === "GET") return reply({ v: PUSH.v, mode: pushMode(env), key: state.vapid.pub, n: mine() });
+    if (target === "/push" && request.method === "GET") return reply({ v: PUSH.v, mode: pushMode(env), key: state.vapid.pub, n: mine(), asks: asked() });
     if (target === "/push" && request.method === "POST") {
-      const sub = subscriptionOf(await body());
+      const sent = await body(), sub = subscriptionOf(sent);
       if (sub.error || !(await subscriptionCheck(sub))) return fail(400, "invalid_subscription", "Send the browser's push subscription");
       const others = state.subs.filter((x) => x.endpoint !== sub.endpoint);
-      const own = [...others.filter((x) => x.u === u), { u, ...sub, at: now }].slice(-PUSH.subsPerMember);
+      const before = state.subs.find((x) => x.u === u && x.endpoint === sub.endpoint), topics = topicsOf(sent, before ? before.k : 0);
+      if (topics === null) return fail(400, "invalid_subscription", "Send the browser's push subscription");
+      const own = [...others.filter((x) => x.u === u), ...(topics ? [{ u, ...sub, at: now, k: topics }] : [])].slice(-PUSH.subsPerMember);
       try { await save([...others.filter((x) => x.u !== u), ...own].slice(-PUSH.subsMax)); } catch { return fail(503, "push_unavailable", "Notifications cannot be saved right now"); }
       return reply({ ok: true, n: mine() });
     }
@@ -179,6 +182,12 @@ export function createPushPost({ env = {}, store = () => null, clock = () => nul
       state.testAt.set(u, now);
       const tally = await deliverAll(pushTestMessage(now), (x) => x === u, now);
       return reply({ ok: true, tally });
+    }
+    if (target === "/push/asks" && request.method === "POST") {
+      const message = askPush(await body());
+      if (!message) return fail(400, "invalid_asks", "Not a message about standing questions");
+      state.stats.messages++;
+      return reply({ ok: true, tally: await deliverAll({ ...message, ts: now }, (x) => x === u, now, PUSH_TOPICS.asks) });
     }
     return fail(405, "method_not_allowed", "Method not allowed", { Allow: target === "/push" ? "GET, POST, DELETE" : "POST" });
   }

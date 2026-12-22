@@ -1670,15 +1670,6 @@
     }
   }
 
-  const askBtn = document.querySelector(".hm-ask");
-  if (askBtn) {
-    askBtn.addEventListener("click", () => {
-      const tab = $("askDockTab"), phone = $("fxTabAsk");
-      const via = tab && tab.getClientRects().length ? tab : phone && phone.getClientRects().length ? phone : tab || phone;
-      if (via) via.click();
-    });
-  }
-
   let resizeTimer = 0;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
@@ -2177,7 +2168,6 @@
     let rz = 0;
     new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(applyFit, 120); }).observe(hm);
   }
-  document.addEventListener("transitionend", (ev) => { if (ev.target.classList && ev.target.classList.contains("ak-dock-panel")) netDecide(); }, true);
 
   const netHost = $("hmNetHost");
   let netNow = null, netIn, netMode = null, netTimer = 0, netTok = 0;
@@ -2461,4 +2451,13 @@
   });
 
   when(Object.keys(P), ({ lk }) => live(lk.vol));
+
+  function newsMark(A) {
+    const line = A.line(), by = document.querySelector("#hmVerdict .hm-verdict-by"), had = document.querySelector(".hm-stand");
+    if (had) had.remove();
+    if (!line || !by) return;
+    const n = A.news().reduce((a, x) => a + x.fresh.length, 0);
+    by.after(h("a", { class: "hm-stand", href: line.href, title: line.label + ": " + line.text, "aria-label": "Standing question, " + line.label + ": " + line.text }, h("i", { "aria-hidden": "true" }), n + " new"));
+  }
+  if (LX && document.querySelector('i[data-defer="standing"]') && /(?:^|;\s*)fn_asks=[1-9]/.test(document.cookie || "")) UI.defer("standing").then(() => { const A = window.FlowsUI.standing; if (A) { A.on(() => newsMark(A)); A.load(); } });
 })();

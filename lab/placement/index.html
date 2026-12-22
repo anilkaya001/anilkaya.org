@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-asset-version="552">
+<html lang="en" data-asset-version="548">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,6 +7,8 @@
   <title>Econometrics Placement Diagnostic — Econometrics Lab</title>
   <meta name="description" content="Take a free 15-question econometrics placement diagnostic spanning OLS, IV, DiD, panel data, VAR, binary response models, and GMM, then receive a tailored three-course learning path.">
   <meta name="author" content="Anıl Kaya">
+  <meta name="theme-color" content="#0a0a08">
+  <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://anilkaya.org/lab/placement/">
 
   <meta property="og:type" content="website">
@@ -22,23 +24,17 @@
   <meta name="twitter:description" content="A free 15-question diagnostic with a tailored Econometrics Lab learning path.">
   <meta name="twitter:image" content="https://anilkaya.org/assets/img/og.png">
 
-  <meta name="theme-color" content="#07080b">
-  <meta name="color-scheme" content="dark">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=428" as="font" type="font/woff2" crossorigin>
-  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
-  <link rel="expect" href="#main" blocking="render">
-  <link rel="stylesheet" href="/assets/css/site.css?v=552">
-  <link rel="stylesheet" href="/assets/css/site-quiz.css?v=552">
-  <script src="/assets/js/site.js?v=552" defer></script>
-  <script src="/assets/js/storage.js?v=552" defer></script>
-  <script src="/assets/js/auth.js?v=552" defer></script>
-  <script id="quizArt" src="/assets/js/quiz-art.js?v=552" defer></script>
-  <script src="/assets/js/flows-light.js?v=552" defer></script>
-  <script id="quizFrame" src="/assets/js/quiz.js?v=552" defer></script>
-  <script src="/assets/js/placement.js?v=552" defer></script>
+  <link rel="stylesheet" href="/assets/css/base.css?v=548">
+  <link rel="stylesheet" href="/assets/css/placement.css?v=548">
+  <link rel="stylesheet" href="/assets/css/ground.css?v=548">
+
+  <script src="/assets/js/nav.js?v=548" defer></script>
+  <script src="/assets/js/storage.js?v=548" defer></script>
+  <script src="/assets/js/auth.js?v=548" defer></script>
+  <script src="/assets/js/placement.js?v=548" defer></script>
 
   <script type="application/ld+json">
   {
@@ -76,61 +72,95 @@
 </head>
 
 <body>
-  <a class="skip" href="#main">Skip to the diagnostic</a>
+  <canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="/assets/js/flows-glass.js?v=548"></canvas>
+  <a class="placement-skip" href="#placementApp">Skip to the diagnostic</a>
+
   <header class="topbar">
-    <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
+    <a class="topbar__brand" href="/" aria-label="Home">&#949;</a>
     <nav class="pill" aria-label="Primary">
       <a href="/">Home</a>
-      <a href="/lab/" class="is-active" aria-current="page">Lab<i class="pill__here" aria-hidden="true"></i></a>
-      <a href="/flows/">Flows</a>
       <a href="/articles/">Articles</a>
+      <a href="/lab/" class="is-active" aria-current="page"><span class="lab-full">Econometrics&nbsp;Lab</span><span class="lab-short">Lab</span></a>
+      <a href="/flows/">Flows</a>
     </nav>
-    <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
+    <a class="topbar__social social-btn" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <defs><linearGradient id="placementLinkedInGradient" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#c9c6ac"/><stop offset=".55" stop-color="#da9100"/><stop offset="1" stop-color="#af983f"/>
+        </linearGradient></defs>
+        <path fill="url(#placementLinkedInGradient)" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/>
+      </svg>
+    </a>
   </header>
-  <main id="main" tabindex="-1">
-    <section class="q-film placement-app" id="placementApp" data-view="cover" aria-labelledby="placementAppTitle" aria-describedby="placementAppDescription" aria-busy="false">
-      <h1 class="q-h1">Your level</h1>
-      <p class="q-status placement-status" id="placementStatus" role="status" aria-live="polite"></p>
-      <div class="q-live" id="placementLive" aria-live="polite">
-        <div class="q-cover placement-intro" id="placementFallback">
-          <div class="q-cover__say">
-            <h2 class="lead" id="placementAppTitle">A diagnostic, not an exam.</h2>
-            <p class="q-cover__more" id="placementAppDescription">Fifteen questions over seven methods find your first course.</p>
-            <div class="btns placement-intro__actions">
-              <button class="btn btn--big placement-primary" id="placementStartFallback" type="button" disabled aria-disabled="true">Begin</button>
-              <a class="btn btn--quiet" href="/lab/">Browse courses</a>
+
+  <main class="placement-page">
+    <nav class="placement-breadcrumb" aria-label="Breadcrumb">
+      <a href="/lab/">Econometrics Lab</a><span aria-hidden="true">/</span><span aria-current="page">Placement diagnostic</span>
+    </nav>
+
+    <div class="placement-command">
+      <header class="placement-hero">
+        <p class="placement-eyebrow">Placement diagnostic</p>
+        <h1>Start where the challenge is right.</h1>
+        <p>Calibrate your econometrics foundation across seven methods, then leave with one recommended course and a precise three-step route.</p>
+        <ul class="placement-hero__facts" aria-label="Diagnostic facts">
+          <li><strong>15</strong><span>questions</span></li>
+          <li><strong>7</strong><span>methods</span></li>
+          <li><strong>0</strong><span>downloads needed</span></li>
+        </ul>
+      </header>
+
+      <section class="placement-app" id="placementApp" aria-labelledby="placementAppTitle" aria-describedby="placementAppDescription" aria-busy="false">
+        <p class="placement-status" id="placementStatus" role="status" aria-live="polite"></p>
+        <div id="placementLive" aria-live="polite">
+          <div class="placement-intro" id="placementFallback">
+            <p class="placement-eyebrow">Your starting line</p>
+            <h2 id="placementAppTitle">A diagnostic, not an exam.</h2>
+            <p id="placementAppDescription">Move through one concise question at a time. The mix covers interpretation, identification, calculation, and model choice from foundation through advanced practice.</p>
+            <div class="placement-format-strip" aria-label="Question formats">
+              <span>Choice</span><span>True / false</span><span>Select all</span><span>Numeric</span><span>Fill in</span>
             </div>
-            <p class="note placement-privacy">No points are awarded. Your answers stay on this page and are never stored or sent. Only the <span class="q-nb">five-field</span> placement summary is saved.</p>
-            <noscript><p class="q-noscript placement-noscript">JavaScript is required to answer and grade the diagnostic. The courses below are open without it.</p></noscript>
-          </div>
-          <div class="q-map" id="placementMethods">
-            <div class="q-pic q-pic--map" data-foot="0" aria-hidden="true"></div>
-            <ul class="placement-method-grid" aria-label="Seven methods">
-              <li><a href="/lab/ordinary-least-squares/" title="Interpretation, assumptions, robust inference" aria-label="Ordinary Least Squares"><span class="q-long">Ordinary Least Squares</span><span class="q-short">OLS</span></a></li>
-              <li><a href="/lab/instrumental-variables-2sls/" title="Relevance, exclusion, endogeneity"><span>IV &amp; 2SLS</span></a></li>
-              <li><a href="/lab/difference-in-differences/" title="Counterfactual trends, leads, treatment effects" aria-label="Difference-in-Differences"><span class="q-long">Difference-in-Differences</span><span class="q-short">DiD</span></a></li>
-              <li><a href="/lab/panel-fixed-random-effects/" title="Within variation, heterogeneity, Hausman choice" aria-label="Panel FE &amp; RE"><span class="q-long">Panel FE &amp; RE</span><span class="q-short">Panel</span></a></li>
-              <li><a href="/lab/vector-autoregression/" title="Stability, prediction, impulse identification" aria-label="Vector Autoregression"><span class="q-long">Vector Autoregression</span><span class="q-short">VAR</span></a></li>
-              <li><a href="/lab/logit-probit/" title="Odds, marginal effects, model evaluation" aria-label="Logit &amp; Probit"><span class="q-long">Logit &amp; Probit</span><span class="q-short">Logit</span></a></li>
-              <li><a href="/lab/generalized-method-of-moments/" title="Moments, over-identification, efficiency"><span>GMM</span></a></li>
-            </ul>
+            <div class="placement-intro__actions">
+              <button class="btn btn--gold placement-primary" id="placementStartFallback" type="button" disabled aria-disabled="true">Start 15-question diagnostic <span aria-hidden="true">→</span></button>
+              <a class="btn btn--ghost" href="/lab/">Browse courses</a>
+            </div>
+            <p class="placement-privacy">No points are awarded. Answers stay only in this page session for review and are never stored or sent; only your five-field placement summary persists.</p>
+            <noscript><p class="placement-noscript">JavaScript is required to answer and grade the diagnostic. The method guide and course links below remain available.</p></noscript>
           </div>
         </div>
+      </section>
+    </div>
+
+    <section class="placement-coverage" aria-labelledby="placementCoverageTitle">
+      <div class="placement-section-head">
+        <div><p class="placement-eyebrow">Method map</p><h2 id="placementCoverageTitle">What the diagnostic calibrates</h2></div>
+        <p>Every result points into the same free, canonical course sequence. The assessment never modifies course completion or mastery points.</p>
+      </div>
+      <div class="placement-method-grid">
+        <a href="/lab/ordinary-least-squares/"><span>01 · Foundation</span><strong>Ordinary Least Squares</strong><small>Interpretation, assumptions, robust inference</small></a>
+        <a href="/lab/instrumental-variables-2sls/"><span>02 · Identification</span><strong>IV &amp; 2SLS</strong><small>Relevance, exclusion, endogeneity</small></a>
+        <a href="/lab/difference-in-differences/"><span>03 · Causal design</span><strong>Difference-in-Differences</strong><small>Counterfactual trends, leads, treatment effects</small></a>
+        <a href="/lab/panel-fixed-random-effects/"><span>04 · Repeated units</span><strong>Panel FE &amp; RE</strong><small>Within variation, heterogeneity, Hausman choice</small></a>
+        <a href="/lab/vector-autoregression/"><span>05 · Dynamics</span><strong>Vector Autoregression</strong><small>Stability, prediction, impulse identification</small></a>
+        <a href="/lab/logit-probit/"><span>06 · Limited outcomes</span><strong>Logit &amp; Probit</strong><small>Odds, marginal effects, model evaluation</small></a>
+        <a href="/lab/generalized-method-of-moments/"><span>07 · Estimation theory</span><strong>GMM</strong><small>Moments, over-identification, efficiency</small></a>
       </div>
     </section>
 
-    <section class="q-below placement-bands" aria-labelledby="placementBandsTitle">
-      <h2 id="placementBandsTitle">Three outcomes</h2>
-      <ul class="q-bands">
-        <li><strong>Foundation</strong><span>0 to 6</span> Build interpretation and regression before identification.</li>
-        <li><strong>Applied</strong><span>7 to 11</span> Strengthen the weakest method, then an adjacent design.</li>
-        <li><strong>Advanced</strong><span>12 to 15</span> Enter at the weakest edge and move toward synthesis.</li>
-      </ul>
+    <section class="placement-bands" aria-labelledby="placementBandsTitle">
+      <div class="placement-section-head">
+        <div><p class="placement-eyebrow">Three outcomes</p><h2 id="placementBandsTitle">A route, not a rank</h2></div>
+        <p>Your band determines the right depth. Your lowest-scoring method determines where the route should begin.</p>
+      </div>
+      <ol>
+        <li><span>01</span><div><h3>Foundation · 0–6</h3><p>Build interpretation and regression fluency before stacking identification strategies.</p></div></li>
+        <li><span>02</span><div><h3>Applied · 7–11</h3><p>Strengthen the method that needs attention, then connect it to an adjacent design.</p></div></li>
+        <li><span>03</span><div><h3>Advanced · 12–15</h3><p>Enter at the weakest edge and progress toward synthesis, diagnostics, and efficient estimation.</p></div></li>
+      </ol>
     </section>
+
+    <p class="placement-foot"><a href="/lab/">Return to the Econometrics Lab</a><span aria-hidden="true"> · </span>Been Free, Will be Free.</p>
   </main>
-  <footer class="site-footer">
-    <p>&copy; Anıl Kaya</p>
-    <p>In Econometrics We Trust</p>
-  </footer>
+  <script src="/assets/js/flows-glass.js?v=548" defer></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import { HttpError, fixtureRefused, redirect, tickerParam } from "../http.js";
-import { ASSET_VERSION, FLOWS_PAGES, assetShell, designShell, ownerNav, macroNav, oracleShell, railNav, railShell, sheetShell, sideShell, snowShell } from "../../shared/flows-pages.js";
+import { ASSET_VERSION, FLOWS_PAGES, assetShell, barShell, designShell, ownerNav, macroNav, oracleShell, railNav, railShell, sheetShell, sideShell, snowShell } from "../../shared/flows-pages.js";
 import { ALONE } from "../../shared/flows-alone.js";
 import { memberShell } from "../../shared/flows-member-shell.js";
 import { modeOf } from "../../shared/flows-member-state.js";
@@ -11,6 +11,7 @@ import { flowlabMode } from "../../shared/flows-flowlab.js";
 import { flowlabShell } from "../../shared/flows-flowlab-shell.js";
 import { skyShell } from "../../shared/flows-sky-shell.js";
 import { bookShell } from "../../shared/flows-book-shell.js";
+import { standingShell } from "../../shared/flows-standing-shell.js";
 import { floorFundsMode } from "../../shared/flows-floor-funds.js";
 import { TICKER_RE } from "../../shared/flows-live.js";
 import { barsMode } from "../../shared/flows-bars.js";
@@ -74,6 +75,11 @@ const atlasAccess = (env, owner, macroOn) => ({
   ...aloneOpen(env, owner),
 });
 
+export const standingOn = (env, owner) => {
+  const mode = modeOf(env && env.FLOWS_ASKS);
+  return (mode === "on" || (mode === "owner" && owner === true)) && aloneOpen(env, owner).screen;
+};
+
 export const memberOptions = (env, owner, slug) => {
   const state = modeOf(env && env.FLOWS_MEMBER_STATE);
   const exports = modeOf(env && env.FLOWS_EXPORTS);
@@ -116,6 +122,19 @@ const PUBLIC_PAGES = Object.freeze([
 ]);
 
 export const FLOWS_PAGE_SLUGS = Object.freeze(PAGES.map((page) => page.slug));
+
+export const barOpen = (env, username, owner, { scenesOn, voldeskOn, macroOn }) => {
+  const drawn = designOn(env, owner), pages = PAGES.filter((page) => (!page.gate || pageGateOpen(gateWord(env, page.gate), owner)) && (!page.drawn || drawn) &&
+    (page.open !== "macro" || macroOn(env, owner)) && (!page.flowlab || flowlabMode(env, owner) === "on") && (!page.ownerOnly || owner)).map((page) => page.slug || "overview");
+  const risk = eventRiskOpen(env, owner);
+  const parts = [
+    ["about", String(env.FLOWS_FRONT_DOOR || "on").trim().toLowerCase() !== "off"],
+    ["scenes", scenesOn(env, username)], ["voldesk", voldeskOn(env, username)],
+    ["eventrisk", risk], ["halts", risk && eventRiskHalts(env)],
+    ["design", drawn], ["research", researchOn(env, owner)],
+  ];
+  return pages.concat(parts.filter(([, on]) => on === true).map(([word]) => word));
+};
 
 export const FLOWS_PUBLIC_SLUGS = Object.freeze(PUBLIC_PAGES.map((page) => page.slug));
 
@@ -184,7 +203,8 @@ export function flowsPageRows(deps) {
         const shown = memberShell(oracleShell(flowlabShell(page.render(session.username, summary, owner, scenesOn(env, session.username), env, voldeskOn(env, session.username), { macroOn, macroLiveOn, asked: url.searchParams, cookie }), slug, labOn), oracleMode(env, owner), slug), memberOptions(env, owner, slug));
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
         const open = railOpen(env, owner), railed = assetShell(bookShell(railNav(shelled, open, slug), slug, open.book), assetsOn(env));
-        return html(skyShell(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie), cookie, now()), speculateOn(env) && designOn(env, owner) ? { "Speculation-Rules": speculationHeader(ASSET_VERSION) } : null);
+        const barred = standingShell(barShell(railed, barOpen(env, session.username, owner, { scenesOn, voldeskOn, macroOn })), standingOn(env, owner));
+        return html(skyShell(railShell(dressed(sideShell(owner ? ownerNav(barred) : barred, cookie), env, owner), cookie), cookie, now()), speculateOn(env) && designOn(env, owner) ? { "Speculation-Rules": speculationHeader(ASSET_VERSION) } : null);
       },
     });
     if (page.slug !== "") {

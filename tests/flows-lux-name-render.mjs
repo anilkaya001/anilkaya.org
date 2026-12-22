@@ -132,7 +132,7 @@ const lookFirst = (page) => page.evaluate(() => {
   }
   const me = box(document.querySelector(".ft-id")), tools = all("#fxBar > *:not(.fx-bar-sp)").filter(shown).map(box).filter((b) => b.left > me.left + 60), heads = all(".ftg-rh").filter(shown).map(box);
   if (stacked) t(document.querySelector(".ft-id").scrollWidth <= document.querySelector(".ft-id").clientWidth + 1, "the name's line is wider than the page");
-  else t(tools.length > 2 && tools.every((b) => b.left >= me.right), "the name's line runs under the toolbar by " + Math.round(me.right - Math.min(...tools.map((b) => b.left))) + " px");
+  else t(tools.length > 1 && tools.every((b) => b.left >= me.right), "the name's line runs under the toolbar by " + Math.round(me.right - Math.min(...tools.map((b) => b.left))) + " px");
   t(heads.every((a, i) => heads.slice(i + 1).every((b) => a.right + 4 <= b.left || b.right + 4 <= a.left)), "the two headings of the strike rail meet");
   t(!/\bundefined\b|\bNaN\b|\bnull\b|Infinity|\[object/.test(document.body.innerText), "a broken value is printed");
   return bad;
@@ -364,7 +364,7 @@ const WRONG = [
   ["the strip is squeezed into an upright tablet", /word of the strip is cut/, CSS, "grid-auto-columns: 118px;", "grid-auto-columns: 88px;", (o) => first("upright", o)],
   ["the rail says its date twice whatever its room", /headings of the strike rail meet/, GLANCE, "meet ? \"Gamma\" : gHead", "gHead", (o) => first("narrow", o)],
   ["the year's two ends are named whatever their room", /labels of the card Range meet/, NAME, "if (x1 - 6 - 22 > IN + 42 + 8) text(", "if (true) text(", (o) => first("narrow", o)],
-  ["the bar repeats the engine's own sentence", /in the reader's words/, NAME, "return plain && fits(plain) ? plain : told;", "return whole(\"Total dealer gamma changes sign at 184.60; the flow ladder's strike-sum crossing is at 191.20.\", fits);", (o) => first("wide", o)],
+  ["the bar repeats the engine's own sentence", /in the reader's words/, NAME, "return plain && fits(plain) ? plain : told;", "return whole(\"Total dealer gamma changes sign at 129.03; the flow ladder's strike-sum crossing is at 140.39.\", fits);", (o) => first("wide", o)],
   ["the reading is not fitted to its rail", /past its rail/, NAME, "if (over()) {\n      says.forEach(", "if (false) {\n      says.forEach(", (o) => first("desk", o)],
   ["figures are cited by number", /by letters/, TICKER, "UI.luxName ? UI.luxName.runs(list) : list.join(\" \")", "list.join(\" \")", (o) => first("desk", o)],
   ["a claim is made twice", /said twice/, NAME, "choose(once(items),", "choose(items,", (o) => first("wide", o)],

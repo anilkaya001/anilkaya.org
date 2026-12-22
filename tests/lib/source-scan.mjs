@@ -19,7 +19,7 @@ export function moduleSource(rel) {
   return text;
 }
 
-const STATIC = /(?:^|[;}])\s*(?:import|export)\b[^;"'=(]*?\bfrom\s*(["'])([^"'\n]+)\1|(?:^|[;}])\s*import\s*(["'])([^"'\n]+)\3/gm;
+const STATIC = /(?:^|[;}])\s*(?:import|export)\b[^;]*?\bfrom\s*(["'])([^"'\n]+)\1|(?:^|[;}])\s*import\s*(["'])([^"'\n]+)\3/gm;
 const DYNAMIC = /\bimport\s*\(\s*/g;
 const LITERAL = /^(?:"([^"\\\n]*)"|'([^'\\\n]*)'|`([^`\\$]*)`)\s*[,)]/;
 

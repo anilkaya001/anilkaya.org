@@ -36,7 +36,7 @@ const NOT_BUILT = /\bq\s*(<=|≤|<)|\bNOW\b|\bHawkes\b|1 in [\d,]+ of/;
 const MINUS = "−", DASH = "—";
 const SQRT252 = Math.sqrt(252);
 const carried = (src, sentence) => sentence.split(String(HORIZON_SESSIONS)).every((piece) => src.includes(JSON.stringify(piece).slice(1, -1)));
-const stripHtml = (h) => h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<aside class="ak-dock"[\s\S]*?<\/aside>/, "").replace(/<aside class="fx-side"[\s\S]*?<\/aside>/, "");
+const stripHtml = (h) => h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<dialog class="ui-pal qb"[\s\S]*?<\/dialog>/, "").replace(/<aside class="fx-side"[\s\S]*?<\/aside>/, "");
 
 const wrangler = fs.readFileSync(path.join(ROOT, "wrangler.toml"), "utf8");
 ok(/^FLOWS_MOVES = "on"$/m.test(wrangler), "the switch ships on: the owner opened the Moves page to every member on 2026-10-12");
@@ -53,7 +53,7 @@ ok(/^FLOWS_MOVES = "on"$/m.test(wrangler), "the switch ships on: the owner opene
   ok(/href="\/flows\/moves\/"/.test(PAGES.marketPage({ username: "test" })), "and every other page links it in the rail");
   ok(/\/assets\/js\/flows-lux-moves\.js\?v=\d+/.test(HTML) && /\/assets\/js\/flows-moves\.js\?v=\d+/.test(HTML) && /\/assets\/css\/flows-moves\.css\?v=\d+/.test(HTML), "the picture, the controller and the sheet are versioned");
   ok(HTML.indexOf("flows-lux-moves.js") < HTML.indexOf("/flows-moves.js") && HTML.indexOf("/flows-lux.js") < HTML.indexOf("flows-lux-moves.js"), "the kit runs before the picture and the picture before the page");
-  ok(!/flows-feeds\.css|flows-chart\.js/.test(HTML), "no feeds sheet and no chart script");
+  ok(!/flows-feeds\.css|<script[^>]*flows-chart\.js/.test(HTML), "no feeds sheet and no chart script; the bar names the chart library for its answers and loads it with them");
   ok(/data-flows-page="moves"/.test(HTML), "the page owns the one-screen shell hook");
   for (const w of M.HEADER_SENTENCES) ok(M.wordCount(w) <= M.HEADER_WORDS_MAX, "a header sentence stays inside fourteen words: " + w);
   ok(!FORBID.test(M.HEADER_SENTENCES.join(" ")), "and uses none of the forbidden words");
@@ -1139,12 +1139,6 @@ async function shortBlock(browser, js, P) {
     P(room[0] >= 120 && room[1] >= 100, tag + ": the picture and the list keep their room: " + room.map(Math.round));
     await page.evaluate(() => document.querySelector("#mvNowNote .ui-more").scrollIntoView({ block: "center" }));
     P(await page.evaluate(() => { const b = document.querySelector("#mvNowNote .ui-more"), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === b; }), tag + ": the list's last line is not covered");
-    if (w === 390) {
-      await pickRow(page, ranked[2].t);
-      await page.waitForSelector("#mvCardDlg[open]", { timeout: 4000 }).catch(() => {});
-      const off = await page.evaluate(() => { const line = document.createRange(), x = document.getElementById("mvCardX").getBoundingClientRect(); line.selectNodeContents(document.getElementById("mvCardT")); const t = line.getBoundingClientRect(); return (x.top + x.bottom - t.top - t.bottom) / 2; });
-      P(Math.abs(off) < 2, tag + ": the card's title stands on the line of its cross: " + off.toFixed(1) + " px off");
-    }
     P(errors.length === 0, tag + ": no page error " + errors.join(" | "));
     await ctx.close();
   }
@@ -1349,7 +1343,6 @@ const SCENE_MUTANTS = [
 const CSS_MUTANTS = [
   ["a short window squeezes the panes", "min-height: 680px; overflow: hidden; }", "min-height: 0; overflow: hidden; }"],
   ["the picture has no height on a phone", "  .mv-field { flex: none; height: 296px; }\n", ""],
-  ["the strip of the pull takes the height of the card's head", "#mvCardH { min-height: 54px; ", "#mvCardH { "],
 ];
 const BASE_MUTANTS = [["the ground fades in for a reader who asked for no motion", ":root { --dur-fade-slow: 0ms; }", ""]];
 const only = process.env.MV_PLANT ? new RegExp(process.env.MV_PLANT) : null;

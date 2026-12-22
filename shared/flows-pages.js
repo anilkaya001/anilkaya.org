@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "552";
+export const ASSET_VERSION = "548";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -177,14 +177,13 @@ const initials = (username) => {
 
 const sitePill = () => `
 <header class="topbar">
-  <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
+  <a class="topbar__brand" href="/" aria-label="Home">&#949;</a>
   <nav class="pill" aria-label="Primary">
     <a href="/">Home</a>
-    <a href="/lab/">Lab</a>
-    <a href="/flows/" class="is-active" aria-current="page">Flows<i class="pill__here" aria-hidden="true"></i></a>
     <a href="/articles/">Articles</a>
+    <a href="/lab/"><span class="lab-full">Econometrics&nbsp;Lab</span><span class="lab-short">Lab</span></a>
+    <a href="/flows/" class="is-active" aria-current="page">Flows</a>
   </nav>
-  <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
 </header>`;
 
 const RAIL = [
@@ -226,9 +225,10 @@ const tabKeys = (id) => ALONE.filter((p) => p.tab === id).map((p) => p.key);
 
 export const FLOWS_TABS = Object.freeze([
   { href: "/flows/", label: "Home", glyph: "home", keys: ["overview"] },
-  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), "watch", ...tabKeys("railBoards")] },
-  { href: "/flows/ticker/", label: "Search", glyph: "search", keys: ["ticker"], search: true },
+  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), ...tabKeys("railBoards")] },
+  { href: "/flows/ticker/", label: "Search", glyph: "neuron", keys: ["ticker"], search: true },
   { href: "/flows/market/", label: "Market", glyph: "market", group: "railMarket", keys: [...groupKeys("railMarket"), ...tabKeys("railMarket")] },
+  { href: "/flows/watch/", label: "Watch", glyph: "star", keys: ["watch"] },
 ].map((tab) => Object.freeze({ ...tab, keys: Object.freeze(tab.keys) })));
 
 const TABS = FLOWS_TABS;
@@ -313,41 +313,48 @@ const toolbar = (title, active, hero, lead = "") => `
           aria-expanded="false" aria-label="Sidebar">${glyph("sidebar")}</button>
   <span class="fx-bar-t" id="fxBarT" aria-hidden="true">${title}</span>${lead}
   <span class="fx-bar-sp"></span>
-  <a class="fx-search" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search"
-     aria-keyshortcuts="Meta+K Control+K">${glyph("search")}<span class="fx-search-l">Search</span><kbd>&#8984;K</kbd></a>${dockTab(active)}
+  <a class="fx-search" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search or ask"
+     aria-keyshortcuts="Meta+K Control+K /">${glyph("neuron")}<span class="fx-search-l">Search or ask</span><kbd>&#8984;K</kbd></a>
   <button type="button" class="ui-fresh" id="fxFresh" data-state="pending"
           aria-haspopup="dialog" aria-label="Freshness">${glyph("pending")}<span class="fx-fresh-l">Session</span></button>
 </header>`;
 
 const tabbar = (active) => `
 <nav class="fx-tabs" id="fxTabs" aria-label="Sections">${TABS.map((t) => `
-  <a href="${t.href}"${t.search ? " data-fx-search" : ""}${t.keys.includes(active) ? ' aria-current="true"' : ""}>${glyph(t.glyph)}<span>${t.label}</span></a>`).join("")}
-  ${active === "ask"
-    ? `<a href="/flows/ask/" aria-current="true">${glyph("neuron")}<span>Ask</span></a>`
-    : `<button type="button" id="fxTabAsk" class="fx-tab-ask" aria-controls="askDockPanel" aria-expanded="false">${glyph("neuron")}<span>Ask</span></button>`}
+  <a href="${t.href}"${t.search ? ' data-fx-search aria-haspopup="dialog" aria-label="Search or ask"' : ""}${t.keys.includes(active) ? ' aria-current="true"' : ""}>${glyph(t.glyph)}<span>${t.label}</span></a>`).join("")}
 </nav>`;
 
-const dockTab = (active) => (active === "ask" ? "" : `
-  <button type="button" class="ak-dock-tab" id="askDockTab"
-          aria-expanded="false" aria-controls="askDockPanel"
-          aria-keyshortcuts="?" title="Ask about what has been published — press ? to open">${glyph("neuron")}<span class="ak-dock-tab-l">Ask</span><span class="ak-dock-tab-k" aria-hidden="true">?</span></button>`);
+const BAR_OPEN = "overview long short watch market network now desk strategy ticker events political atlas about";
 
-const dock = (active) => (active === "ask" ? "" : `
-<aside class="ak-dock" id="askDock" data-src="${v("/assets/js/flows-ask.js")}" data-css="${v("/assets/css/flows-ask.css")} ${v("/assets/css/flows-nn.css")}">
-  <div class="ak-dock-scrim" hidden></div>
-  <div class="ak-dock-panel" id="askDockPanel" role="complementary"
-       aria-label="Ask about the published readings" hidden tabindex="-1">
-    <div class="ak-dock-head nn-host" id="askDockHead" data-nn="off">
-      <i class="nn-edge is-line" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
-      <p class="ak-dock-title">${glyph("neuron")}Ask</p>
-      <button type="button" class="ak-dock-close lx-x" aria-label="Close the assistant">${glyph("x")}</button>
-    </div>
-    <p class="visually-hidden" id="askStatus" role="status"></p>
-    <div id="askApp" data-mode="dock"></div>
+const BAR_CHART = `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-chart.js")}"></i>
+`;
+
+const barDialog = (active) => `
+<dialog class="ui-pal qb" id="fxPal" aria-label="Search or ask" data-mode="find">
+  <div class="ui-pal-in qb-in nn-host" id="fxPalN" data-nn="idle">
+    <i class="nn-edge is-line" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
+    ${glyph("neuron")}
+    <input id="fxPalQ" type="search" placeholder="Name, code or question" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="400" enterkeyhint="go" aria-label="Name, code or question" role="combobox" aria-expanded="true" aria-controls="fxPalL" aria-autocomplete="list">
+    <button type="button" class="fx-iconbtn qb-x" id="fxPalX" aria-label="Close">${glyph("x")}</button>
   </div>
-</aside>
-<i class="nn-host nn-veil" id="nnScreen" data-nn="off" aria-hidden="true"><i class="nn-edge"><i></i><i></i><i></i><i></i></i></i>
-<script src="${v("/assets/js/flows-dock.js")}" defer></script>`);
+  <div class="qb-b" id="fxPalB">
+    <ul class="ui-pal-list" id="fxPalL" role="listbox" aria-label="Results"></ul>
+  </div>
+</dialog>
+<i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar-kit.bundle.js")}" data-css="${v("/assets/css/flows-bar.css")} ${v("/assets/css/flows-nn.css")}" data-open="${BAR_OPEN}"></i>
+<i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar.js")}"></i>
+<i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-read.bundle.js")}"></i>
+<i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-row.js")}"></i>
+${BAR_CHART}<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")} ${v("/assets/css/flows-bar-views.css")}"></i>
+<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>
+<i hidden data-defer="define" data-src="${v("/assets/js/flows-define.bundle.js")}"></i>
+<i hidden data-defer="define" data-src="${v("/assets/js/flows-bar-define.js")}"></i>`;
+
+export function barShell(html, open) {
+  if (typeof html !== "string" || !Array.isArray(open)) return html;
+  const words = open.filter((w) => /^[a-z0-9]{1,16}$/.test(w)).join(" "), charted = /<script[^>]*\/assets\/js\/flows-chart\.js/.test(html);
+  return (charted ? html.replace(BAR_CHART, "") : html).replace(`data-open="${BAR_OPEN}"`, () => `data-open="${words}"`);
+}
 
 export function modelName(id) {
   if (typeof id !== "string" || !id) return "a language model";
@@ -448,7 +455,7 @@ function neuronVerdict(summary) {
           <span class="ui-state hm-mark" data-state="quiet" title="Quiet" aria-label="Quiet: the written summary for this session has not been generated yet.">${glyph("quiet")}</span></div>
       </div>
     </div>
-    <button type="button" class="hm-ask" aria-controls="askDockPanel">${glyph("neuron")}<span>Ask Neuron</span></button>
+    <button type="button" class="hm-ask" data-fx-search>${glyph("neuron")}<span>Ask Neuron</span></button>
   </section>`;
   }
   const text = String(summary.text).trim();
@@ -476,7 +483,7 @@ function neuronVerdict(summary) {
     : `${rest ? `<p class="hm-verdict-rest">${escapeHTML(rest)}</p>` : ""}
       <p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>`}
     </div>
-    <button type="button" class="hm-ask" aria-controls="askDockPanel">${glyph("neuron")}<span>Ask Neuron</span></button>
+    <button type="button" class="hm-ask" data-fx-search>${glyph("neuron")}<span>Ask Neuron</span></button>
   </section>`;
 }
 
@@ -503,7 +510,7 @@ ${lead}
 ${body}
 </main>
 ${tabbar(active)}
-${dock(active)}`;
+${barDialog(active)}`;
 };
 
 export function loginPage({ error = "", name = "" } = {}) {
@@ -533,7 +540,7 @@ ${sitePill()}
     <p class="flows-auth__lede">By invitation. <a href="/flows/about/" style="display:inline-flex;align-items:center;min-height:24px">What Flows is</a></p>
   </div>
 </main>
-<script src="${v("/assets/js/site.js")}" defer></script>
+<script src="${v("/assets/js/nav.js")}" defer></script>
 </body>
 </html>`;
 }
@@ -570,7 +577,7 @@ ${sitePill()}
 <main class="fx-doc" data-doc="${kind}" id="docMain" tabindex="-1">
 ${body}
 </main>
-<script src="${v("/assets/js/site.js")}" defer></script>
+<script src="${v("/assets/js/nav.js")}" defer></script>
 </body>
 </html>`;
 
@@ -622,8 +629,9 @@ ${doorHero()}
   <section aria-labelledby="aKeys">
     <h2 id="aKeys">Keyboard</h2>
     <ul>
-      <li><kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>&#8984;</kbd> <kbd>K</kbd> on a Mac) opens the search for a name.</li>
-      <li><kbd>?</kbd> opens Ask, and <kbd>Esc</kbd> closes whatever is open.</li>
+      <li><kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>&#8984;</kbd> <kbd>K</kbd> on a Mac) or <kbd>/</kbd> opens the bar. Type a name, a code or a question.</li>
+      <li><kbd>?</kbd> explains the figure in focus. Hold <kbd>Alt</kbd> to light every figure you can ask about. On a phone, press and hold one.</li>
+      <li><kbd>Esc</kbd> closes whatever is open.</li>
       <li>Tabs and switches take the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>.</li>
     </ul>
   </section>

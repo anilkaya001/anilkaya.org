@@ -279,7 +279,7 @@ function parse(doc, html) {
   return root.childNodes.slice();
 }
 
-export function boot({ html, url, answers, files, size = [1440, 900], touch = false, cookie = "", styles = {}, layout, skip = /flows-early|flows-glass|flows-dock/ }) {
+export function boot({ html, url, answers, files, size = [1440, 900], touch = false, cookie = "", styles = {}, layout, skip = /flows-early|flows-glass/ }) {
   const doc = new PageNode(null), win = new Target(), asked = [], errors = [], left = [], saved = [], wrote = [], timers = new Map();
   let ended = false, jar = cookie, context = null;
   const guard = (f) => (...a) => { if (ended) return; try { f(...a); } catch (e) { errors.push(e.stack || String(e)); } };

@@ -34,9 +34,11 @@ for (const f of fs.readdirSync(SCAN_DIR)) {
 {
   const ui = fs.readFileSync(path.join(SCAN_DIR, "flows-ui.js"), "utf8");
   ok(/deadlineMs/.test(ui) && /new AbortController\(\)/.test(ui), "the wrapper bounds its own GET with an AbortController and a deadlineMs option");
-  for (const f of ["flows-overview.js", "flows-ask.js"]) {
-    const src = fs.readFileSync(path.join(SCAN_DIR, f), "utf8");
-    ok(/deadlineMs:\s*15000/.test(src) && !/AbortSignal/.test(src), `${f} keeps its 15 s deadline through deadlineMs, not AbortSignal.timeout`);
+  {
+    const src = fs.readFileSync(path.join(SCAN_DIR, "flows-overview.js"), "utf8");
+    ok(/deadlineMs:\s*15000/.test(src) && !/AbortSignal/.test(src), "flows-overview.js keeps its 15 s deadline through deadlineMs, not AbortSignal.timeout");
+    const ask = fs.readFileSync(path.join(SCAN_DIR, "flows-bar-ask.js"), "utf8");
+    ok(/READ_MS = 30000/.test(ask) && /setTimeout\(\(\) => ctl\.abort\(\), READ_MS\)/.test(ask) && !/AbortSignal/.test(ask), "a question is a POST, which the wrapper leaves alone, so the answer bounds itself at 30 s with its own controller");
   }
 }
 

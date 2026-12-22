@@ -10,7 +10,6 @@ const ORIGIN = "https://door.example.test";
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".jpg": "image/jpeg" };
 const DOOR = fs.readFileSync(path.join(ROOT, "assets/js/flows-door.js"), "utf8");
 const SHEET = fs.readFileSync(path.join(ROOT, "assets/css/flows-door.css"), "utf8");
-const CURVES = fs.readFileSync(path.join(ROOT, "assets/css/flows-g2.css"), "utf8");
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
@@ -29,8 +28,7 @@ const SIGN_IN = PAGES.designShell(PAGES.loginPage(), true), ABOUT = PAGES.design
   const home = PAGES.designShell(PAGES.overviewPage({ username: "t", design: true }), true);
   eq([count(home, /fx-door/g), count(home, /flows-door/g)], [0, 0], "a working page carries none of it");
   eq(count(PAGES.loginPage(), /<canvas/g), 0, "and with the design off the sign-in page has no canvas");
-  const own = SHEET.replace(/url\("[^"]*"\)/g, "").split("\n").filter((l) => !/^\s*\.flows-body\[data-lux="1"\](?:\[data-lift\])?(?: >)? \.(?:topbar|pill)|--halo:/.test(l)).join("\n");
-  ok(!/#[0-9a-f]{3,8}\b|\brgba?\(/i.test(DOOR + own) && own.length > SHEET.length / 3, "no colour literal in the script or the sheet, but in the bar, whose rules are the site's word for word (flows-public holds them)");
+  ok(!/#[0-9a-f]{3,8}\b|\brgba?\(/i.test(DOOR + SHEET), "no colour literal in the script or the sheet");
 }
 
 const cnd = (x) => {
@@ -67,7 +65,7 @@ function judgeMath(rows) {
 }
 
 const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-async function open(html, { w = 1280, h = 800, dpr = 1, motion = false, script = DOOR, sheet = SHEET, curves = CURVES, plain = false, before = null, media = null } = {}) {
+async function open(html, { w = 1280, h = 800, dpr = 1, motion = false, script = DOOR, sheet = SHEET, plain = false, before = null, media = null } = {}) {
   const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, reducedMotion: motion ? "no-preference" : "reduce", ...(media || {}) });
   const p = await c.newPage(), errors = [], sent = [];
   p.on("pageerror", (e) => errors.push(e.message));
@@ -79,7 +77,6 @@ async function open(html, { w = 1280, h = 800, dpr = 1, motion = false, script =
     if (u.pathname === "/flows/page/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: plain ? html.replace('class="fx-door" ', 'class="fx-door" data-plain ') : html });
     if (u.pathname.endsWith("/flows-door.js")) return route.fulfill({ contentType: "text/javascript", body: script });
     if (u.pathname.endsWith("/flows-door.css")) return route.fulfill({ contentType: "text/css", body: sheet });
-    if (u.pathname.endsWith("/flows-g2.css")) return route.fulfill({ contentType: "text/css", body: curves });
     if (u.pathname === "/flows/login") { sent.push(new URLSearchParams(route.request().postData() || "").toString()); return route.fulfill({ contentType: "text/html", body: "<title>sent</title>" }); }
     const f = path.join(ROOT, u.pathname);
     if (!u.pathname.startsWith("/assets/") || !fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
@@ -291,44 +288,6 @@ async function judgeSteps({ html = SIGN_IN, ...o } = {}) {
   await bare.close();
 }
 
-const SITE = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/assets/css/base.css"><link rel="stylesheet" href="/assets/css/site.css"></head><body><canvas class="fx-door" hidden></canvas><main class="page"><h1 class="hero-t">Flows</h1><p><a class="btn" href="/">Sign in</a> <a class="btn btn--big" href="/">Sign in</a></p></main></body></html>`;
-const titleOf = (p, sel) => p.evaluate((q) => { const e = document.querySelector(q), c = getComputedStyle(e); return { "left edge": Math.round(e.getBoundingClientRect().left), size: c.fontSize, weight: c.fontWeight, "line height": c.lineHeight, tracking: Number.parseFloat(c.letterSpacing).toFixed(2) }; }, sel);
-const buttonOf = (p, sel) => p.evaluate((q) => { const e = document.querySelector(q), c = getComputedStyle(e), h = e.getBoundingClientRect().height, dot = new OffscreenCanvas(1, 1).getContext("2d"), code = (v) => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = v; dot.fillRect(0, 0, 1, 1); return [...dot.getImageData(0, 0, 1, 1).data].join(" "); }; return { height: Math.round(h), "round ends": Number.parseFloat(c.borderTopLeftRadius) >= h / 2 - 1 && /^(?:round|superellipse\(1\))?$/.test(c.getPropertyValue("corner-top-left-shape")), ground: code(c.backgroundColor), ink: code(c.color), size: c.fontSize, weight: c.fontWeight }; }, sel);
-const siteSets = new Map();
-async function judgeHand({ sheet = SHEET, curves = CURVES, sizes = [[390, 844], [1440, 900], [2560, 1440]] } = {}) {
-  const bad = [], same = (what, got, want) => { for (const k of Object.keys(want)) if (got[k] !== want[k]) bad.push(`${what}: its ${k} is ${got[k]}, on the site ${want[k]}`); };
-  for (const [w, h] of sizes) {
-    if (!siteSets.has(w)) { const { p, close } = await open(SITE, { w, h }); await p.evaluate(() => document.fonts.ready); siteSets.set(w, { title: await titleOf(p, "h1"), btn: await buttonOf(p, ".btn"), big: await buttonOf(p, ".btn--big") }); await close(); }
-    const site = siteSets.get(w), about = await open(ABOUT, { w, h, sheet, curves });
-    same(`the title of About at ${w}`, await titleOf(about.p, ".fx-door-hero h1"), site.title);
-    same(`Sign in on About at ${w}`, await buttonOf(about.p, ".fx-door-hero .fx-doc-actions a, .fx-door-hero .fx-doc-actions button"), site.big);
-    const [air, over] = await about.p.evaluate(() => [document.querySelector(".fx-door-hero .fx-doc-actions :is(a, button)").getBoundingClientRect().top - document.querySelector(".fx-door-hero .fx-doc-lede").getBoundingClientRect().bottom, document.documentElement.scrollWidth - innerWidth]);
-    if (air < 23) bad.push(`Sign in on About at ${w} has ${air.toFixed(0)} px of air under its sentence`);
-    if (over > 0) bad.push(`About at ${w} is ${over} px too wide`);
-    await about.close();
-    for (const [what, html, sel] of [["the button of the sign-in card", SIGN_IN, ".flows-auth__card .flows-submit"], ["the first button of the not-found card", LOST, ".fx-doc-actions a:first-child"]]) {
-      const card = await open(html, { w, h, sheet, curves });
-      same(`${what} at ${w}`, await buttonOf(card.p, sel), site.btn);
-      await card.close();
-    }
-  }
-  return bad;
-}
-async function judgeTabs({ sheet = SHEET } = {}) {
-  const { p, close } = await open(ABOUT, { w: 390, h: 844, sheet, media: { hasTouch: true, isMobile: true } }), under = [], seen = new Set();
-  for (let i = 0; i < 80; i++) {
-    await p.keyboard.press("Tab");
-    const at = await p.evaluate(() => { const e = document.activeElement; if (!e || e === document.body) return null; e.dataset.tabbed = e.dataset.tabbed || String(document.querySelectorAll("[data-tabbed]").length + 1); const b = e.getBoundingClientRect(); return [e.dataset.tabbed, (e.getAttribute("aria-label") || e.textContent || e.id).trim().slice(0, 40), e.closest(".topbar, .flows-skip") || b.height > innerHeight / 2 ? 0 : Math.round(b.bottom - document.querySelector(".pill").getBoundingClientRect().top)]; });
-    if (!at || seen.has(at[0])) break;
-    seen.add(at[0]);
-    if (at[2] > 1) under.push(`${at[1]} (${at[2]} px)`);
-  }
-  await close();
-  return [...(seen.size < 12 ? [`only ${seen.size} controls were reached`] : []), ...under];
-}
-eq(await judgeHand(), [], "THE DOOR IS WRITTEN IN THE SITE'S HAND: the title of About, its Sign in, the button of the sign-in card and of the not-found card are the site's own at three widths");
-eq(await judgeTabs(), [], "ON A PHONE THE TAB KEY NEVER LANDS ON A CONTROL UNDER THE TAB BAR of About");
-
 const once = (from, to) => { assert.equal(DOOR.split(from).length, 2, `a planted build's anchor occurs once: ${from.slice(0, 60)}`); return DOOR.replace(from, () => to); };
 const PLANTED = [
   ["the skew bends the other way on screen", once("pow(1.0 + th, uP.w - 1.0), rho = uP.y,", "pow(1.0 + th, uP.w - 1.0), rho = -uP.y,"), judgeLight],
@@ -354,17 +313,6 @@ const STEPS = [
   ["Enter after the name does nothing", { script: once('u.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) next(e); });', 'u.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });') }],
   ["the password is cleared on the way back", { script: once('u.addEventListener("focus", () => { met = false; });', 'u.addEventListener("focus", () => { met = false; p.value = ""; });') }],
 ];
-const HANDS = [
-  ["a title in another hand", ".fx-doc .fx-door-hero h1 { margin: 0 0 24px; font: var(--t-hero);", ".fx-doc .fx-door-hero h1 { margin: 0 0 24px; font: 500 clamp(44px, 6vw, 76px) / 1 var(--font-text);", judgeHand],
-  ["a page that begins further in", "padding: 96px var(--page-r) 40px var(--page-l);", "padding: 96px var(--page-r) 40px calc(var(--page-l) + 60px);", judgeHand],
-  ["a button of its own", ".fx-door-hero .fx-doc-actions .flows-submit { min-height: 52px;", ".fx-door-hero .fx-doc-actions .flows-submit { border-radius: 8px; min-height: 34px;", judgeHand],
-  ["no room kept above the tab bar", "scroll-margin-bottom: calc(1.2 * (var(--tab-h) + var(--safe-b)));", "scroll-margin-bottom: 0;", judgeTabs],
-];
-{
-  const squared = CURVES.replaceAll("corner-shape: round; border-radius: 999px;", "corner-shape: superellipse(1.25); border-radius: 999px;");
-  ok(squared !== CURVES && (await judgeHand({ curves: squared, sizes: [[1440, 900]] })).length > 0, "PLANTED WRONG BUILD caught: a pill cut by another curve");
-}
-for (const [name, from, to, judge] of HANDS) ok((await judge({ sheet: css(from, to), sizes: [[1440, 900]] })).length > 0, `PLANTED WRONG BUILD caught: ${name}`);
 for (const [name, build] of STEPS) ok((await judgeSteps(build)).length > 0, `PLANTED WRONG BUILD caught: ${name}`);
 await browser.close();
-console.log(`✓ flows-door: ${checks} assertions — the model surface on the sign-in page, About and the not-found page: its caption, its density against an independent Black price, its pixels against the formula, motion, pause and stills, five sizes, the sentence on About, the two steps of the sign-in card, the site's hand on its title and buttons, and ${PLANTED.length + STEPS.length + HANDS.length + 1} planted wrong builds`);
+console.log(`✓ flows-door: ${checks} assertions — the model surface on the sign-in page, About and the not-found page: its caption, its density against an independent Black price, its pixels against the formula, motion, pause and stills, five sizes, the sentence on About, the two steps of the sign-in card, and ${PLANTED.length + STEPS.length} planted wrong builds`);

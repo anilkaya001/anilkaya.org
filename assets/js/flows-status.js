@@ -458,6 +458,7 @@
     FLOWS_FALL: "on opens the Waterfall to members; off closes it; anything else is owners only",
     FLOWS_FALL_WATCH: "always reads every print with no page open; anything else reads while someone watches",
     FLOWS_FALL_NOTE: "model asks a model about a strong cluster; off writes no note; anything else writes it by rule",
+    FLOWS_ASKS: "on keeps standing questions for members; owner is owners only; anything else is off",
     FLOWS_FALL_PUSH: "on offers browser notices to members; owner offers them to owners only; anything else is off",
     FLOWS_NOW_READ: "model asks a model for the live note; rule writes it by rule; anything else is off",
     FLOWS_NIGHT_READ: "model asks a model for each board name's note; rule writes them by rule; anything else is off",

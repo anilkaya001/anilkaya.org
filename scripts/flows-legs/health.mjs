@@ -363,11 +363,14 @@ export function labCheck(clockRead, now) {
   return { note: `lab: the Lab's Google OAuth client was used within the last ${LAB_SIGN_IN.warnDays} days; nothing to do` };
 }
 
+const SEALED = Object.freeze([["lists", "list", "lists"], ["books", "book", "books"], ["asks", "set of questions", "sets of questions"]]);
+
 export function sealCheck(clockRead) {
   const left = clockRead && !clockRead.failed && clockRead.payload && clockRead.payload.sealsLeft;
-  if (!left || !Number.isInteger(left.lists) || !Number.isInteger(left.books)) return {};
-  if (left.lists + left.books === 0) return { note: "member key: every list and every book is under the new key; MEMBER_STATE_KEY_PREV can be deleted" };
-  return { warning: `WARNING: ${left.lists} list${left.lists === 1 ? "" : "s"} and ${left.books} book${left.books === 1 ? "" : "s"} are still sealed under the old member key; keep MEMBER_STATE_KEY_PREV until both read 0.` };
+  if (!left || !SEALED.every(([k]) => Number.isInteger(left[k]))) return {};
+  if (SEALED.every(([k]) => left[k] === 0)) return { note: "member key: every list, book and set of questions is under the new key; MEMBER_STATE_KEY_PREV can be deleted" };
+  const [lists, books, asks] = SEALED.map(([k, one, many]) => left[k] + " " + (left[k] === 1 ? one : many));
+  return { warning: `WARNING: ${lists}, ${books} and ${asks} are still sealed under the old member key; keep MEMBER_STATE_KEY_PREV until all read 0.` };
 }
 
 export function etTime(ms, day = null) {

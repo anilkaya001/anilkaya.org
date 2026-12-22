@@ -1,0 +1,1 @@
+{"name": "flows-ask-chance", "class": "N", "group": "shard", "timing": false, "medianS": 18, "timeoutS": 300, "shard": 22, "command": "node flows-ask-chance.mjs", "files": ["flows-ask-chance.mjs"], "covers": ["assets/js/flows-quant-odds.bundle.js","assets/js/flows-quant-read.bundle.js","assets/js/flows-ticker-odds.js"]}

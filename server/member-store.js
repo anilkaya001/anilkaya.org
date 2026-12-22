@@ -47,7 +47,8 @@ const RESEAL_SQL =
 
 const LEFT_SQL =
   "SELECT (SELECT count(*) FROM member_state WHERE wl_kid IS NOT NULL AND wl_kid <> ?1) AS lists, " +
-  "(SELECT count(*) FROM member_books WHERE kid <> ?1) AS books";
+  "(SELECT count(*) FROM member_books WHERE kid <> ?1) AS books, " +
+  "(SELECT count(*) FROM member_asks WHERE kid <> ?1) AS asks";
 
 const BOOKS_SQL = "SELECT member_id, kid, iv, ct, ver FROM member_books WHERE member_id = ?1";
 
@@ -62,6 +63,22 @@ const BOOKS_DELETE_SQL = "DELETE FROM member_books WHERE member_id = ?1";
 const BOOKS_SWEEP_SQL = "SELECT member_id, kid, iv, ct, ver FROM member_books WHERE kid <> ?1 LIMIT 50";
 
 const BOOKS_RESEAL_SQL = "UPDATE member_books SET kid = ?2, iv = ?3, ct = ?4 WHERE member_id = ?1 AND ver = ?5 AND kid = ?6";
+
+const ASKS_SQL = "SELECT member_id, kid, iv, ct, ver, session FROM member_asks WHERE member_id = ?1";
+
+const ASKS_PUT_SQL =
+  "INSERT INTO member_asks (member_id, kid, iv, ct, ver, session, updated_ms) " +
+  "SELECT ?1, ?2, ?3, ?4, ?6, ?7, ?8 WHERE ?5 = 0 OR EXISTS (SELECT 1 FROM member_asks WHERE member_id = ?1) " +
+  "ON CONFLICT(member_id) DO UPDATE SET kid = excluded.kid, iv = excluded.iv, ct = excluded.ct, " +
+  "ver = excluded.ver, session = excluded.session, updated_ms = excluded.updated_ms WHERE member_asks.ver = ?5";
+
+const ASKS_DUE_SQL = "SELECT member_id, kid, iv, ct, ver, session FROM member_asks WHERE session IS NULL OR session < ?1 ORDER BY member_id LIMIT ?2";
+
+const ASKS_DELETE_SQL = "DELETE FROM member_asks WHERE member_id = ?1";
+
+const ASKS_SWEEP_SQL = "SELECT member_id, kid, iv, ct, ver, session FROM member_asks WHERE kid <> ?1 LIMIT 50";
+
+const ASKS_RESEAL_SQL = "UPDATE member_asks SET kid = ?2, iv = ?3, ct = ?4 WHERE member_id = ?1 AND ver = ?5 AND kid = ?6";
 
 const changes = (result) => (result && result.meta && Number.isFinite(Number(result.meta.changes)) ? Number(result.meta.changes) : 0);
 const rowsOf = (result) => (result && Array.isArray(result.results) ? result.results : []);
@@ -89,6 +106,11 @@ export function shapeVault(raw) {
   return { memberId: String(raw.member_id), kid: int(raw.kid), iv: text(raw.iv), ct: text(raw.ct), version: int(raw.ver) || 0 };
 }
 
+export function shapeAsks(raw) {
+  const row = shapeVault(raw);
+  return row === null ? null : { ...row, session: text(raw.session) };
+}
+
 async function sweepVault(d, kid, secrets, current, vault, sweepSql, resealSql) {
   let resealed = 0;
   for (const raw of rowsOf(await d.prepare(sweepSql).bind(kid).all())) {
@@ -106,7 +128,7 @@ async function sweepVault(d, kid, secrets, current, vault, sweepSql, resealSql) 
 
 async function leftUnder(d, kid) {
   const row = await d.prepare(LEFT_SQL).bind(kid).first();
-  return { lists: int(row && row.lists) || 0, books: int(row && row.books) || 0 };
+  return { lists: int(row && row.lists) || 0, books: int(row && row.books) || 0, asks: int(row && row.asks) || 0 };
 }
 
 async function sweep(d, now, secrets) {
@@ -129,8 +151,9 @@ async function sweep(d, now, secrets) {
     }
   }
   const books = await sweepVault(d, kid, secrets, current, VAULTS.books, BOOKS_SWEEP_SQL, BOOKS_RESEAL_SQL);
+  const asks = await sweepVault(d, kid, secrets, current, VAULTS.asks, ASKS_SWEEP_SQL, ASKS_RESEAL_SQL);
   const left = await leftUnder(d, kid);
-  return { pruned, resealed, remaining: left.lists + left.books, books, left };
+  return { pruned, resealed, remaining: left.lists + left.books + left.asks, books, asks, left };
 }
 
 export function createMemberStore({ schemaSql }) {
@@ -174,9 +197,9 @@ export function createMemberStore({ schemaSql }) {
     async remove(env, memberId, now) {
       const d = await db(env);
       if (d === null) return undefined;
-      const [state, kept, books] = await d.batch([d.prepare(DELETE_SQL).bind(memberId, now), d.prepare(EXPORT_KEPT_SQL).bind(memberId), d.prepare(BOOKS_DELETE_SQL).bind(memberId)]);
+      const [state, kept, books, asks] = await d.batch([d.prepare(DELETE_SQL).bind(memberId, now), d.prepare(EXPORT_KEPT_SQL).bind(memberId), d.prepare(BOOKS_DELETE_SQL).bind(memberId), d.prepare(ASKS_DELETE_SQL).bind(memberId)]);
       const left = rowsOf(kept)[0] || {};
-      return { state: changes(state), books: changes(books), exports: int(left.n) || 0, lastExportMs: int(left.last_ms) };
+      return { state: changes(state), books: changes(books), asks: changes(asks), exports: int(left.n) || 0, lastExportMs: int(left.last_ms) };
     },
 
     async readBooks(env, memberId) {
@@ -201,6 +224,40 @@ export function createMemberStore({ schemaSql }) {
       const d = await db(env);
       if (d === null) return undefined;
       return changes(await d.prepare(BOOKS_DELETE_SQL).bind(memberId).run());
+    },
+
+    async readAsks(env, memberId) {
+      const d = await db(env);
+      if (d === null) return undefined;
+      const [asks, state] = await d.batch([d.prepare(ASKS_SQL).bind(memberId), d.prepare(STATE_SQL).bind(memberId)]);
+      const row = shapeRow(rowsOf(state)[0] || null);
+      return { row: shapeAsks(rowsOf(asks)[0] || null), deviceOnly: row !== null && row.deviceOnly };
+    },
+
+    async putAsks(env, memberId, { expected, kid, iv, ct, session, now }) {
+      const d = await db(env);
+      if (d === null) return undefined;
+      const [written, read] = await d.batch([
+        d.prepare(ASKS_PUT_SQL).bind(memberId, kid, iv, ct, expected, expected + 1, session, now),
+        d.prepare(ASKS_SQL).bind(memberId),
+      ]);
+      return { ok: changes(written) === 1, row: shapeAsks(rowsOf(read)[0] || null) };
+    },
+
+    async removeAsks(env, memberId) {
+      const d = await db(env);
+      if (d === null) return undefined;
+      return changes(await d.prepare(ASKS_DELETE_SQL).bind(memberId).run());
+    },
+
+    async dueAsks(env, session, limit) {
+      if (!env || !env.DB) return [];
+      try {
+        return rowsOf(await env.DB.prepare(ASKS_DUE_SQL).bind(session, limit).all()).map(shapeAsks);
+      } catch (error) {
+        if (/no such table/i.test(String(error && error.message))) return [];
+        throw error;
+      }
     },
 
     async exportsInWindow(env, memberId, now) {

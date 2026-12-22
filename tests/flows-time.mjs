@@ -3,7 +3,8 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { instantOf, clock, stamp, day, when, axisMinutes, tick, boundaries, sessionSaid, phaseSaid, nextOpenSaid,
   TRT_OFFSET_MIN, TRT_LABEL } from "../shared/flows-time.js";
-import { workerSource, expect } from "./lib/source-scan.mjs";
+import { nameTable } from "../shared/flows-ask-read-names.js";
+import { readQuestion } from "../shared/flows-ask-read.js";
 import { phaseAt, isTradingDay, isEarlyCloseDay, shiftDay, nextTradingDay, sessionClose, sessionOpen, easternInstant,
   PHASE_MINUTES } from "../shared/flows-freshness.js";
 
@@ -215,8 +216,11 @@ eq(phaseSaid("pre", "2026-10-10", null), null, "no pre-market wording on a Satur
 }
 
 {
-  const w = workerSource();
-  checks += expect(w, /const ASK_NOT_TICKERS = new Set\(\[[^\]]*"TRT"[^\]]*\]\)/, { min: 1, max: 1, why: "TRT is a real ticker, so Ask must not read the zone label as one" });
+  const table = nameTable({ t: ["SYA101", "TRT"], nm: [null, null] });
+  const named = (q) => readQuestion(q, { table }).asks.flatMap((x) => x.names.map((n) => n.t)).join(" ");
+  eq(named("SYA101 vol at 23:00 TRT"), "SYA101", "TRT is a real ticker, so the bar does not read a time's label as one");
+  eq(named("who reports at 16:30 TRT"), "", "nor where the question names nobody");
+  eq(named("$TRT vol"), "TRT", "and written as a ticker it is that name");
 }
 
 console.log(`✓ flows-time: ${checks} assertions — TRT as fixed UTC+3 arithmetic proven equal to Europe/Istanbul at every half hour 2026-2028, ` +

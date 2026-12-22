@@ -8,7 +8,7 @@ import { atlasBody } from "../shared/flows-atlas.js";
 import { DESIGN_PAGES, FLOWS_NAV, FLOWS_PAGES, FLOWS_TABS, railNav } from "../shared/flows-pages.js";
 import { MEMBER_SLUGS } from "../shared/flows-member-shell.js";
 import { loadMutated } from "./truth/mutants.mjs";
-import { ALL_OPEN, ALONE, RAIL, countRow, withRow } from "./lib/alone-pages.mjs";
+import { ALL_OPEN, ALONE, RAIL, countRow, withRail } from "./lib/alone-pages.mjs";
 
 const REPO = new URL("../", import.meta.url), read = (p) => readFileSync(new URL(p, REPO), "utf8"), there = (p) => existsSync(new URL(p, REPO));
 let checks = 0, planted = 0;
@@ -66,7 +66,7 @@ eq([placeAfter(["a", "b"], "a", "x", (v) => v), placeAfter(["a", "b"], "", "x", 
 function railFaults(nav) {
   const bare = FLOWS_PAGES.sidePage({ username: "m", side: "long" }), out = [], hrefs = (html) => [...html.slice(html.indexOf('<nav class="flows-rail"'), html.indexOf('<div class="fx-side-f">')).matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]);
   for (let bits = 0; bits < 1 << ALONE.length; bits++) {
-    const open = ALONE.filter((_, i) => bits & (1 << i)), got = nav(bare, Object.fromEntries(open.map((p) => [p.key, true])), "long"), want = open.reduce((html, p) => withRow(html, p), bare);
+    const open = ALONE.filter((_, i) => bits & (1 << i)), got = nav(bare, Object.fromEntries(open.map((p) => [p.key, true])), "long"), want = open.reduce((html, p) => withRail(html, p), bare);
     if (got !== want) out.push(`with ${open.map((p) => p.name).join(", ") || "none"} open the rail reads ${hrefs(got).join(" ")}`);
   }
   const all = nav(bare, { ...ALL_OPEN, positioning: true, waterfall: true }, "long"), listed = hrefs(all);

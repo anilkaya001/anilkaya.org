@@ -2109,7 +2109,7 @@ export class Pulse {
     }
     if (url.pathname === "/status") return jsonResponse(this.hub.status());
     if (url.pathname === "/fallday") return jsonResponse(await this.hub.fallDay());
-    if (url.pathname === "/push" || url.pathname === "/push/test") return this.hub.pushRoute(request, url.pathname, request.headers.get("X-RT-User") || "");
+    if (url.pathname === "/push" || url.pathname === "/push/test" || url.pathname === "/push/asks") return this.hub.pushRoute(request, url.pathname, request.headers.get("X-RT-User") || "");
     if (url.pathname === "/keep") {
       if (request.method !== "POST") return jsonResponse({ error: { code: "method_not_allowed", message: "Method not allowed" } }, 405);
       const ks = (url.searchParams.get("k") || "").split(",").filter((k) => RT_TOPIC_KEYS.includes(k));

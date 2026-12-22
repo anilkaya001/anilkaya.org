@@ -141,6 +141,7 @@
     const n = ctx.run.n, all = ctx.S.n, [b, s] = $("scCount").children, text = F.int(n), what = ctx.onLive() ? "live names" : "names";
     put(b, text);
     const rest = n === all && !shown.length ? what : `of ${F.int(all)} ${what}`;
+    keepShow();
     put(s, TIGHT.matches ? rest.replace(/^(of .*) names$/, "$1") : rest);
     if (sheet === "rail") $("scSheetC").textContent = `${text} ${rest}`;
     const none = $("scNone"), was = none.contains(document.activeElement);
@@ -195,6 +196,45 @@
     if (!shown.length || ctx.onLive() || before.state === "none") return;
     sinceTimer = setTimeout(() => readBefore().then(() => { sinceKey = ""; sinceSoon(); }), namedNow() ? 0 : OPEN_MS);
   }
+  const STANDS = Boolean(document.querySelector('i[data-defer="standing"]')), keepBox = STANDS ? h("button", { type: "button", class: "sc-act", id: "scKeep", "aria-pressed": "false", disabled: true, title: "Ask again after every close" }, UI.glyph("bell"), h("span", null, "Keep asking")) : null;
+  const standing = () => window.FlowsUI.standing || null, ruleNow = () => (ctx.run && shown.length && ctx.run.applied.every(Boolean) ? K.printQuery(shown) : "");
+  let told = "", shelf = null, keeping = false;
+  function keepShow() {
+    if (!keepBox) return;
+    const q = ruleNow(), A = standing(), row = q && A ? A.state().asks.find((x) => x.q === q) : null;
+    keepBox.disabled = !q || keeping;
+    keepBox.setAttribute("aria-pressed", String(Boolean(row)));
+    put(keepBox.lastElementChild, row ? "Asking" : "Keep asking");
+    if (!row || !row.fresh.length || told === q || dragging) return;
+    told = q;
+    note(`${F.int(row.fresh.length)} new since you last looked: ${row.fresh.slice(0, 6).join(", ")}${row.fresh.length > 6 ? ` and ${F.int(row.fresh.length - 6)} more` : ""}.`);
+    A.look(q);
+  }
+  if (keepBox) {
+    $("scMeas").before(keepBox);
+    keepBox.addEventListener("click", () => {
+      const q = ruleNow();
+      if (!q || keeping) return;
+      keeping = keepBox.disabled = true;
+      UI.defer("standing", { when: "now" }).then(async () => {
+        const A = standing();
+        if (!A) return "Standing questions did not load. Try again.";
+        await A.load();
+        const had = A.has(q), r = await (had ? A.drop(q) : A.keep(q));
+        return !r.ok ? r.said : had ? "No longer asked." : ["Asked again after every close.", r.said].filter(Boolean).join(" ");
+      }).catch(() => "Not saved. Try again.").then((text) => { keeping = false; keepShow(); note(text); });
+    });
+    UI.defer("standing").then(() => { const A = standing(); if (A) { A.on(() => { if (ctx.S) keepShow(); }); A.load(); } });
+  }
+  const shelved = () => {
+    const A = STANDS && standing(), host = h("div", { class: "sc-stand" });
+    if (shelf) shelf.stop();
+    shelf = null;
+    if (!A || !A.state().asks.length) return [];
+    shelf = A.mount(host);
+    host.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest("a")) UI.closeInfo(); });
+    return [h("h4", null, "Standing"), host, h("h4", null, "Ready to use")];
+  };
   sinceBox.addEventListener("click", (e) => {
     if (!change || sinceBox.dataset.kind === "note") return;
     const part = (title, list, note) => (list.length ? [h("h4", null, title), h("div", { class: "sc-who" }, ...list.map((t) => (ctx.S.at.has(t) ? h("button", { type: "button", onclick: () => { UI.closeInfo(); show(ctx.S.at.get(t)); } }, t) : h("span", null, t)))), note ? h("p", { class: "sc-pn" }, note) : null] : []);
@@ -494,7 +534,7 @@
     e.preventDefault();
     $("scQ").focus();
     teach();
-  });
+  }, true);
 
   const parseSort = (text) => String(text || "").split(",").map((x) => x.split(":")).filter(([k, d]) => (K.measureOf(k) || Object.hasOwn(FIELDS, k)) && (d === "1" || d === "-1")).slice(0, 4).map(([k, d]) => ({ k, d: Number(d) }));
   const isFirst = () => state.sort.length === 1 && state.sort[0].k === "mcap" && state.sort[0].d === -1;
@@ -663,7 +703,7 @@
     const rows = K.NAMED_SCREENS.map((s) => [s, row(s.name, whyOf(s), sizeText(s), () => apply(s))]);
     recount = () => { for (const [s, el] of rows) if (el.isConnected) { el.lastElementChild.textContent = sizeText(s); el.querySelector("small").textContent = whyOf(s); } };
     readBefore().then(() => { if (!before.S) return; for (const [s, el] of rows) { const c = ctx.onLive() ? null : compared(read(s.q).filters); if (c && el.isConnected && !c.why) el.querySelector("small").after(h("small", null, changeText(c))); } });
-    return rows.map((r) => r[1]);
+    return [...shelved(), ...rows.map((r) => r[1])];
   });
   menu("scSort", "Sort by", () => {
     const now = state.sort[0], play = inPlay(), line = (m) => row(m.label, m.sub, now.k === m.k ? (now.d < 0 ? "high first" : "low first") : null, () => sortBy(m.k, false));

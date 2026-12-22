@@ -316,6 +316,13 @@ const WORLDS = {
     rule("AND IS FILLED WHEN IT ARRIVES, without another press", (await pop(w.page)) !== null && (await pop(w.page)).title === "Why " + T + " moved");
     return w;
   },
+  async coded(open, rule) {
+    const w = await open({ hash: "#why", api: night(NIGHT) });
+    await drawn(w);
+    await w.run(800);
+    rule("THE BAR'S CODE WHY OPENS THE SPLIT ITSELF, not the page alone", (await pop(w.page)) !== null && (await pop(w.page)).title === "Why " + T + " moved");
+    return w;
+  },
   async phone(open, rule) {
     const w = await open({ size: "phone", api: night(NIGHT) });
     if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
@@ -354,6 +361,7 @@ const WORLDS = {
 
 const PLANTS = [
   ["two sentences run together and broken anywhere", ["report"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-how span { display: inline-block; }\n', "") }],
+  ["the bar's code opens the page and not the split", ["coded"], { ["/assets/js/flows-ticker.js"]: (s) => once(s, 'const HASH_CELL = { why: "day" };', "const HASH_CELL = {};") }],
   ["a narrow strip that cuts its words", ["mixed"], { [SCRIPT]: (s) => once(s, '.map((w) => dated + ": " + w).concat(dated)', '.map((w) => dated + ": " + w)') }],
   ["every bar drawn upward", ["night"], { [NAME]: (s) => once(s, "y: f1((m.v >= 0 ? mid - len : mid)", "y: f1((mid - len)") }],
   ["an undecided sign drawn as firmly as any", ["mixed"], { [SCRIPT]: (s) => once(s, 'sure: p.sure !== false, tone: tone(p.v)', "sure: true, tone: tone(p.v)") }],

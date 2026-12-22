@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, NOW, RAIL, META, world, serve, opsFor, opsDown, COVERAGE_ROWS } from "./lib/status-world.mjs";
 import { COVERAGE_KEYS, OPS_SWITCHES } from "../server/ops.js";
+import { LIVE_KEYS } from "../shared/flows-live.js";
 import { bootUI } from "./lib/ui-boot.mjs";
 import { KEEPER_PATH, INERT_SOURCE } from "./lib/inert-keeper.mjs";
 
@@ -125,6 +126,12 @@ async function core(page, asked) {
 }
 
 const WORRY = "assets/js/flows-status-worry.js";
+const unnamed = (src) => { const names = /const FEEDS = \{([^}]*)\}/.exec(src)[1]; return Object.keys(LIVE_KEYS).map((k) => k.slice(5)).filter((k) => !new RegExp('(?:^|[ "])' + k + '"?: "[A-Z]').test(names)); };
+{
+  const src = fs.readFileSync(path.join(ROOT, WORRY), "utf8");
+  eq(unnamed(src), [], "every stored feed has its own name on the page");
+  eq(unnamed(src.replace(' changes: "Day changes",', "")), ["changes"], "PLANTED WRONG BUILD: a feed added to the store without a name is found");
+}
 const HELD = { rail: "/api/rt/status", ops: "/api/flows/ops", cover: "/api/flows/ops?part=coverage", hb: "/api/flows/lk?k=heartbeat", meta: "/api/flows/meta", ready: "/api/flows/ready", ai: "/api/flows/ai-usage" };
 const SAID = { rail: "rail", ops: "ops view", cover: "coverage", hb: "heartbeat", meta: "nightly record", ready: "readiness", ai: "model spend" };
 const worryModule = (edits = []) => {

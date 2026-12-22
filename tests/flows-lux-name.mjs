@@ -26,7 +26,7 @@ function makeCard(over = {}) {
   const spot = closes[251], xs = Array.from({ length: 41 }, (_, i) => +(spot * (0.85 + 0.3 * i / 40)).toFixed(4));
   return {
     v: 21, ticker: "SYA101", status: "ok", depth: "board", sessionDate: LAST, generatedAt: LAST + "T22:30:00.000Z", spot, score: -32, conviction: 91,
-    regime: { label: "long", labelFrom: "book", bookGamma: 90e6 },
+    regime: { label: "long", labelFrom: "book", bookGamma: 135e6 },
     panels: {
       context: { status: "ok", changePct: closes[251] / closes[250] - 1, week52Pos: null, candleKeys: ["date", "open", "high", "low", "close", "volume"], candles: DATES.map((d, i) => [d, closes[i], closes[i] * 1.01, closes[i] * 0.99, closes[i], 1e6 + i]) },
       volContext: { status: "ok", ivRank: { status: "ok", rows: DATES.slice(-60).map((date, i) => ({ date, vol: 0.4 + 0.002 * i, rank1y: i })).reverse() } },
@@ -80,27 +80,27 @@ function judgeName(N) {
   t(N.onCurve(null, 5) === null && N.onCurve({ x: [1], g: [2] }, 1) === null, "no curve, no figure");
 
   const signs = (feed, strikes, at) => { const c = makeCard(); c.regime.bookGamma = strikes; const s = c.spot; c.panels.levels.zeroGamma.profile = at === null ? null : { x: [s * 0.9, s, s * 1.1], g: [at, at, at] }; return N.reads(c, feed); };
-  for (const [feed, strikes, at, split, n] of [[210e6, 90e6, 251e6, false, 3], [null, -3.82e9, 3.14e9, true, 2], [22e6, -7e6, 13e6, true, 3], [-0.1e6, 1.2e6, 8.3e6, false, 3], [-9e6, -3e6, 9e6, true, 3], [null, null, 5e6, false, 1], [null, null, null, false, 0], [-5e6, -5e6, -6e6, false, 3], [5e6, null, -0.6e6, true, 2], [5e6, null, -0.4e6, false, 2]]) {
+  for (const [feed, strikes, at, split, n] of [[334e6, 135e6, 251e6, false, 3], [null, -3.82e9, 3.14e9, true, 2], [22e6, -7e6, 13e6, true, 3], [-0.1e6, 1.2e6, 8.3e6, false, 3], [-9e6, -3e6, 9e6, true, 3], [null, null, 5e6, false, 1], [null, null, null, false, 0], [-5e6, -5e6, -6e6, false, 3], [5e6, null, -0.6e6, true, 2], [5e6, null, -0.4e6, false, 2]]) {
     const q = signs(feed, strikes, at);
     t(q.split === split && q.list.length === n, "reads of one book disagree when two of size have opposite signs: " + [feed, strikes, at].join());
   }
 
   const stood = (spot, flip, feed, strikes, own, at) => { const c = makeCard(); c.spot = spot; c.regime.bookGamma = strikes; c.panels.levels.zeroGamma = flip === null ? undefined : { px: flip, profile: null }; return N.stand(c, feed, F, own, at); };
-  t(stood(200, 184.6, 210e6, 90e6) === "Dealers are long gamma; the flip is 7.7% below, at 184.60.", "the bar says where the book stands and how far its flip is");
-  t(stood(200, 184.6, 210e6, 90e6, false, 199.5) === "Dealers are long gamma; the flip is 7.5% below, at 184.60.", "and measures it from the price printed beside it when the day has moved on");
+  t(stood(141.22, 129.03, 334e6, 135e6) === "Dealers are long gamma; the flip is 8.6% below, at 129.03.", "the bar says where the book stands and how far its flip is");
+  t(stood(141.22, 129.03, 334e6, 135e6, false, 141.05) === "Dealers are long gamma; the flip is 8.5% below, at 129.03.", "and measures it from the price printed beside it when the day has moved on");
   t(stood(100, 103.5, -9e6, -3e6) === "Dealers are short gamma; the flip is 3.5% above, at 103.50.", "a short book says where the book stands from below its flip");
   t(stood(100, 100.03, -9e6, null) === "Dealers are short gamma; the flip is at the price, 100.03.", "a flip at the price is not a distance of nothing");
   t(stood(100, null, 9e6, 3e6) === "Dealers are long gamma, with no flip on record." && stood(0, 103.5, 9e6, 3e6) === "Dealers are long gamma, with no flip on record.", "a book without a curve has no flip on record");
-  t(stood(200, 184.6, 210e6, -90e6) === null && stood(200, 184.6, 210e6, -90e6, true) === "The reads of dealer gamma disagree; the flip is 7.7% below, at 184.60.", "a book whose reads disagree leaves the bar to the Neuron, and says so when the Neuron has nothing");
-  t([[200, 184.6, null, null], [200, 184.6, 0, 0]].every((q) => stood(...q) === null && stood(...q, true) === null) && N.stand(null, 1, F) === "Dealers are long gamma, with no flip on record.", "the bar says nothing of a book it cannot place");
-  const divided = makeCard(), calm = makeCard(), HEDGE = "Next session, time alone moves dealer hedges to buy $1.40B of SYA101.", BOOK = "Dealer gamma across the open-interest book is short; total dealer gamma changes sign at 184.60.";
-  for (const c of [divided, calm]) { c.spot = 200; c.panels.levels.zeroGamma = { px: 184.6, profile: null }; c.regime.bookGamma = c === divided ? -90e6 : 90e6; }
-  const barOf = (c, text, own, w = 200) => N.bar(c, 210e6, F, text, own, (x) => x.length <= w);
-  t(barOf(calm, HEDGE, false) === "Dealers are long gamma; the flip is 7.7% below, at 184.60." && barOf(null, HEDGE, false) === HEDGE && barOf(calm, HEDGE, false, 20) === null, "the bar opens with the book, else with what the Neuron wrote, else with nothing");
+  t(stood(141.22, 129.03, 334e6, -135e6) === null && stood(141.22, 129.03, 334e6, -135e6, true) === "The reads of dealer gamma disagree; the flip is 8.6% below, at 129.03.", "a book whose reads disagree leaves the bar to the Neuron, and says so when the Neuron has nothing");
+  t([[141.22, 129.03, null, null], [141.22, 129.03, 0, 0]].every((q) => stood(...q) === null && stood(...q, true) === null) && N.stand(null, 1, F) === "Dealers are long gamma, with no flip on record.", "the bar says nothing of a book it cannot place");
+  const divided = makeCard(), calm = makeCard(), HEDGE = "Next session, time alone moves dealer hedges to buy $3.27B of SYA101.", BOOK = "Dealer gamma across the open-interest book is short; total dealer gamma changes sign at 129.03.";
+  for (const c of [divided, calm]) { c.spot = 141.22; c.panels.levels.zeroGamma = { px: 129.03, profile: null }; c.regime.bookGamma = c === divided ? -135e6 : 135e6; }
+  const barOf = (c, text, own, w = 200) => N.bar(c, 334e6, F, text, own, (x) => x.length <= w);
+  t(barOf(calm, HEDGE, false) === "Dealers are long gamma; the flip is 8.6% below, at 129.03." && barOf(null, HEDGE, false) === HEDGE && barOf(calm, HEDGE, false, 20) === null, "the bar opens with the book, else with what the Neuron wrote, else with nothing");
   t(barOf(divided, HEDGE, false) === HEDGE, "a book whose reads disagree gives the bar to the Neuron");
-  t([[BOOK, false], ["", false], [HEDGE, true]].every(([x, own]) => barOf(divided, x, own) === "The reads of dealer gamma disagree; the flip is 7.7% below, at 184.60."), "but never to a sentence that takes one side of them");
+  t([[BOOK, false], ["", false], [HEDGE, true]].every(([x, own]) => barOf(divided, x, own) === "The reads of dealer gamma disagree; the flip is 8.6% below, at 129.03."), "but never to a sentence that takes one side of them");
   const bareCard = makeCard(); delete bareCard.spot; bareCard.panels.levels.zeroGamma = { px: closes[251] * 0.95, profile: null };
-  t(N.stand(bareCard, 210e6, F) === "Dealers are long gamma; the flip is 5.0% below, at " + F.px(closes[251] * 0.95) + ".", "a stored card carries no spot of its own, and the bar measures from its last close");
+  t(N.stand(bareCard, 334e6, F) === "Dealers are long gamma; the flip is 5.0% below, at " + F.px(closes[251] * 0.95) + ".", "a stored card carries no spot of its own, and the bar measures from its last close");
 
   const card = makeCard(), cells = N.strip(card, CARDX, HIST, F, null), by = new Map(cells.map((c) => [c.id, c]));
   t(cells.map((c) => c.id).join() === "day,iv,rv,np,gex,vol,pc,oi,score", "nine figures in one order");
@@ -287,7 +287,8 @@ function judgeWall(W, N) {
   t(cells[0].fig === "+1.38%" && cells[0].note === F.px(0.0138 / (0.32 / YEAR), 1) + " implied days" && cells[1].note === N.placed(N.place(C.iv30, 0.3)) && cells[1].rug === C.iv30, "each percentile is counted on the names that are drawn");
   t(cells.every((c) => c.v >= c.lo && c.v <= c.hi), "the name lies on the screen\u2019s own scale");
   const deck = W.deck(card, C, M);
-  t(deck.length === 1 && deck[0].rows.length === 1 && deck[0].rows[0].fig === "40 sessions" && deck[0].rows[0].said === N.placed(N.place(C.ed, 40)), "a card holds only the rows it can fill");
+  t(deck.length === 2 && deck[1].rows.length === 1 && deck[1].rows[0].fig === "40 sessions" && deck[1].rows[0].said === N.placed(N.place(C.ed, 40)), "a card holds only the rows it can fill");
+  t(deck[0].rows.map((r) => r.fig).join() === [5, 21].map((n) => "\u00b1" + F.pct(0.3 * Math.sqrt(n / 252), 1)).join(), "the priced move is one deviation of the stored volatility, as everywhere on the site");
   return bad;
 }
 
@@ -356,6 +357,7 @@ const WRONG = [
   [SHEETS, /loses its last clause/, ['parts.slice(0, n).join("") + "."', 'parts.slice(0, n + 1).join("")']],
   [WALL, /the screen\u2019s own row/, ["[k, num(xs[i])]", "[k, num(xs[i + 1])]"]],
   [WALL, /units the screen states/, ["v / scale", "v * scale"]],
+  [WALL, /priced move is one deviation/, ["v * Math.sqrt(5 / 252)", "v * (5 / 252)"]],
   [WALL, /implied by the previous close/, ["chg / (iv / YEAR)", "chg / iv"]],
   [WALL, /on the wall once/, ["if (!seen.has(t) && ", "if ("]],
   [WALL, /index funds stand first/, ["first(a) - first(b) || ", ""]],

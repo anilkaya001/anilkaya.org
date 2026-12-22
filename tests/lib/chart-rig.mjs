@@ -67,7 +67,7 @@ function pen(canvas) {
   return new Proxy(c, { get: (o, k) => (k in o ? o[k] : st[k]), set: (o, k, v) => { st[k] = v; return true; } });
 }
 
-export async function chartRig({ files = {}, layers = [], bars, answers = {}, card, cardX = null, expiry = null, chosen = null, box = [636, 380], cookie = "", hash = "", levels = [], reduced = true, now = 0, dpr = 1 } = {}) {
+export async function chartRig({ files = {}, layers = [], bars, answers = {}, card, cardX = null, expiry = null, box = [636, 380], cookie = "", hash = "", levels = [], reduced = true, now = 0, dpr = 1 } = {}) {
   const doc = new N("html"), head = new N("head"), body = new N("body"), host = new N("div"), ctl = new N("div");
   doc.append(head, body); body.append(host, ctl); host.box = { left: 0, top: 0, width: box[0], height: box[1] }; ctl.box = { left: 0, top: 0, width: 400, height: 28 };
   for (const l of layers) { const i = new N("i"); for (const [k, v] of Object.entries(l)) i.setAttribute("data-" + k, v); body.append(i); }
@@ -97,7 +97,7 @@ export async function chartRig({ files = {}, layers = [], bars, answers = {}, ca
   const page = { card, cardX };
   const events = [];
   for (const t of ["ft:expiry", "ft:odds"]) doc.addEventListener(t, (e) => events.push([t, e.detail]));
-  const api = win.FlowsUI.bars.mount(host, { ticker: "SYA", bar: ctl, levels, top: 26, state: page, expiry: () => expiry, chosen: () => chosen });
+  const api = win.FlowsUI.bars.mount(host, { ticker: "SYA", bar: ctl, levels, top: 26, state: page, expiry: () => expiry });
   await settle(700);
   const canvas = host.querySelector(".fb-canvas");
   return {

@@ -89,6 +89,7 @@
 .sc-act:hover { background: var(--fill-4); color: var(--label-1); }
 .sc-act[aria-pressed="true"], .sc-act[data-done] { color: var(--label-1); }
 .sc-act[aria-pressed="true"] { background: var(--fill-3); }
+.sc .sc-act:disabled { background: none; color: var(--label-4); cursor: default; }
 #scMeas, #scSort { display: none; }
 
 .sc-body { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: 12px; min-height: 0; }
@@ -324,9 +325,6 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-p .md { top: calc(50% - 3px); height: 7px; }
 }
 @media (min-width: 1200px) and (max-width: 1899.98px) {
-  .has-dock-open .sc-body { grid-template-columns: var(--rail) minmax(0, 1fr); }
-  .flows-body[data-lux="1"].has-dock-open .sc .sc-side { display: none; }
-  .has-dock-open #scMap { display: inline-flex; }
   .sc-main > .sc-map { flex: 0 0 46%; border-bottom: 1px solid var(--sep); }
 }
 @media (min-width: 1200px) and (max-width: 1399.98px) {
@@ -336,9 +334,6 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 }
 @media (min-width: 1700px) {
   .sc { --side: 560px; --rail: 324px; }
-}
-@media (min-width: 1900px) {
-  .flows-body[data-lux="1"].has-dock-open .sc-top { margin-right: calc(var(--bar-end) - 416px - max(var(--gutter), var(--safe-r))); }
 }
 @media (min-width: 2200px) {
   .sc { --side: 720px; --rail: 616px; --rail-cols: 1fr 1fr; --rh: clamp(36px, calc((100dvh - 316px) / 24), 54px); }
@@ -399,6 +394,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   #scMeas, #scSort { display: inline-flex; }
   .sc-acts { position: fixed; bottom: calc(var(--tab-h) + var(--safe-b) + 8px); left: 50%; z-index: 40; gap: 0; padding: 0 4px; border-radius: var(--lx-r); background: linear-gradient(var(--lx-float), var(--lx-float)), var(--lx-void); box-shadow: var(--d2-edge), var(--lx-lift); translate: -50% 0; }
   .sc .sc-act { flex-direction: column; justify-content: center; gap: 4px; min-width: 72px; height: 50px; padding: 0 6px; border-radius: var(--lx-r-ctl); color: var(--label-2); font: var(--lx-f-micro); }
+  .sc .sc-acts:has(#scKeep) .sc-act { min-width: min(72px, calc((100vw - 24px) / 5)); }
   .sc-act .ui-g { font-size: var(--lx-g); }
   .sc-off { display: none; }
   .sc-t { --row: 52px; --end: 12px; font-size: 15px; }

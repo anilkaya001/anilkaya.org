@@ -26,7 +26,7 @@ const SAID = /\b(conviction|unlimited|guaranteed|will|should|expect(?:ed)? to|ta
   eq((HTML.match(/<h1[ >]/g) || []).length, 1, "one h1");
   for (const id of ["sgStatus", "sgMain", "sgTitle", "sgViews", "sgStamp", "sgEntry", "sgTicker", "sgInfo", "sgSay", "sgFacts", "sgNote", "sgPay", "sgPayT", "sgPayM", "sgActs", "sgRail", "sgPayoff", "sgPick", "sgExp", "sgList", "sgTiles", "sgAll", "sgPos", "sgPosB", "sgMore", "sgCopy", "sgRefusePanel"]) ok(new RegExp('id="' + id + '"').test(HTML), "the shell carries #" + id);
   const order = ["flows-quant.bundle.js", "flows-lux-payoff.js", "flows-strategy.js"].map((f) => HTML.indexOf("/assets/js/" + f));
-  ok(order.every((i, k) => i > 0 && (!k || i > order[k - 1])) && !/flows-chart\.js|flows-tools\.css/.test(HTML), "the engine runs before the picture and the picture before the page, and neither the old chart nor the old sheet is asked for");
+  ok(order.every((i, k) => i > 0 && (!k || i > order[k - 1])) && !/<script[^>]*flows-chart\.js|flows-tools\.css/.test(HTML), "the engine runs before the picture and the picture before the page, and neither the old chart nor the old sheet is asked for; the bar names the chart library for its answers and loads it with them");
   ok(!SAID.test(text.slice(text.indexOf('id="sgMain"'))), "no hype and no forecast in the page's own words");
   const copy = [...HTML.slice(HTML.indexOf('id="sgCopy"')).matchAll(/<p data-k="([a-z-]+)">([^<]+)<\/p>/g)].map((m) => [m[1], m[2]]);
   for (const [k, t] of copy) { ok(JS.includes('"' + k + '"'), "every sentence kept is printed somewhere: " + k); for (const line of t.split(/(?<=[.;:])\s+/)) ok(line.split(/\s+/).length <= 24, k + ": a sentence stays short: " + line.slice(0, 60)); }

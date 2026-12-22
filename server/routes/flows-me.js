@@ -24,7 +24,7 @@ const payloadOf = (map, key) => {
   return row && typeof row.payload === "string" ? parseJson(row.payload) : null;
 };
 
-const OFF_CODES = Object.freeze({ FLOWS_EXPORTS: "exports_off", FLOWS_BOOK: "book_off" });
+const OFF_CODES = Object.freeze({ FLOWS_EXPORTS: "exports_off", FLOWS_BOOK: "book_off", FLOWS_ASKS: "asks_off" });
 
 export const memberGate = (isOwner) => async (ctx, { limiter, flag, write }) => {
   const { request, env, session } = ctx;
@@ -142,7 +142,7 @@ export function flowsMeRows(deps) {
     const removed = await memberStore.remove(ctx.env, id, now());
     if (removed === undefined) throw HttpError.of("store_unreadable");
     return json({
-      deleted: { state: removed.state },
+      deleted: { state: removed.state, asks: removed.asks },
       kept: {
         exports: removed.exports,
         untilMs: removed.lastExportMs === null ? null : removed.lastExportMs + MEMBER_LIMITS.exportLogDays * DAY_MS,

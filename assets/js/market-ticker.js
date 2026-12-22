@@ -6,20 +6,18 @@
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "market-ticker__toggle";
-  const note = document.createElement("span");
-  note.className = "tk tk--note";
-  note.textContent = "Change from the previous close \u00b7 times in İstanbul \u00b7 Indicative only \u2014 not investment advice";
-  const spare = document.createElement("div");
-  spare.className = "market-ticker__spare";
-  mount.append(note, toggle, spare);
-  const slotOf = (q) => [...document.querySelectorAll(".market__quote")].find((el) => el.dataset.city === q.city) || spare;
+  const track = document.createElement("div");
+  track.className = "market-ticker__track";
+  const row = document.createElement("div");
+  row.className = "market-ticker__row";
+  track.appendChild(row);
+  mount.append(toggle, track);
 
-  let held = null, shown = 0;
+  let held = null;
   function setPaused(paused) {
     mount.dataset.paused = paused;
     toggle.textContent = paused ? "Play" : "Pause";
-    toggle.setAttribute("aria-label", toggle.textContent + " the index prices and the moving light");
-    document.dispatchEvent(new CustomEvent("site:still", { detail: paused }));
+    toggle.setAttribute("aria-label", toggle.textContent + " the index prices");
     if (!paused && held) { const h = held; held = null; render(h[0], h[1]); }
   }
   setPaused(false);
@@ -27,6 +25,7 @@
 
   const priceFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pctFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   const CLOSED_AFTER_MS = 25 * 60 * 1000;
   const FRESH_FOR_MS = 60 * 60 * 1000;
@@ -51,9 +50,7 @@
     return { closed, text: (closed ? "Close " : "") + when, full: (closed ? "close, " : "quote, ") + wd.format(at) + " " + dm.format(at) + " " + hm.format(at) + " İstanbul time" };
   }
 
-  const part = (cls, text) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
-
-  function item(q, updatedAt) {
+  function itemHTML(q, updatedAt) {
     const pct = Number(q.changePct);
     const based = "asOfDay" in q && q.changePct !== null && q.changePct !== undefined && Number.isFinite(pct);
     const flat = based && Math.abs(pct) < 0.005;
@@ -61,39 +58,56 @@
     const arrow = !based ? "" : flat ? "•" : pct > 0 ? "▲" : "▼";
     const stamp = stampOf(q, updatedAt);
     const basis = based && q.prevDay ? "against the close of " + q.prevDay : "against the previous close";
-    const change = pctFmt.format(pct).replace("-", "\u2212") + "%";
-    const el = part("tk", "");
-    el.dataset.dir = dir;
-    el.title = q.label + " " + priceFmt.format(Number(q.price)) + " " + q.currency + (based ? ", " + change + " " + basis : ", no previous close to compare with") + (stamp ? "; " + stamp.full : "");
-    const now = part("tk__now", "");
-    now.append(part("tk__name", q.label), " ", part("tk__price", priceFmt.format(Number(q.price))), " ", part("tk__cur", q.currency), " ", part("tk__chg", based ? arrow + " " + change : "\u2014"));
-    el.append(now);
-    if (stamp) { const at = part("tk__asof", stamp.text); at.dataset.closed = stamp.closed; el.append(" ", at); }
-    return el;
+    return (
+      '<span class="tk" data-dir="' + dir + '" title="' + esc(q.label + " " + priceFmt.format(Number(q.price)) + " " + q.currency +
+        (based ? ", " + pctFmt.format(pct).replace("-", "\u2212") + "% " + basis : ", no previous close to compare with") +
+        (stamp ? "; " + stamp.full : "")) + '">' +
+        '<span class="tk__name">' + esc(q.label) + "</span>" +
+        '<span class="tk__price">' + priceFmt.format(Number(q.price)) + "</span>" +
+        '<span class="tk__cur">' + esc(q.currency) + "</span>" +
+        '<span class="tk__chg">' + (based ? arrow + " " + pctFmt.format(pct).replace("-", "\u2212") + "%" : "\u2014") + "</span>" +
+        (stamp ? '<span class="tk__asof" data-closed="' + stamp.closed + '">' + esc(stamp.text) + "</span>" : "") +
+      "</span>"
+    );
+  }
+
+  function noteHTML() {
+    return '<span class="tk tk--note">Change from the previous close · times in İstanbul · Indicative only — not investment advice</span>';
   }
 
   function render(quotes, updatedAt) {
     const valid = (quotes || []).filter((q) => q && Number.isFinite(Number(q.price)));
-    shown = valid.length;
-    mount.dataset.quotes = shown;
-    if (!shown) return;
-    for (const old of document.querySelectorAll(".tk:not(.tk--note)")) old.remove();
-    for (const q of valid) slotOf(q).append(item(q, updatedAt));
+    if (!valid.length) { mount.hidden = true; return; }
+    const set = valid.map((q) => itemHTML(q, updatedAt)).join("") + noteHTML();
+
+    row.innerHTML =
+      '<span class="market-ticker__set">' + set + "</span>" +
+      '<span class="market-ticker__set" aria-hidden="true">' + set + "</span>";
+    mount.hidden = false;
+
+    requestAnimationFrame(() => {
+      const first = row.querySelector(".market-ticker__set");
+      const width = first ? first.getBoundingClientRect().width : 0;
+      if (width > 0) row.style.setProperty("--ticker-duration", Math.max(18, Math.round(width / 55)) + "s");
+    });
   }
+
+  const hiddenByViewport = () => typeof matchMedia === "function" && matchMedia("(max-height: 480px)").matches;
 
   let inFlight = false;
   async function load() {
-    if (inFlight) return;
+    if (inFlight || hiddenByViewport()) return;
     inFlight = true;
     try {
       const resp = await fetch("/api/markets", { headers: { Accept: "application/json" } });
       if (!resp.ok) throw new Error("markets " + resp.status);
       const data = await resp.json();
       const quotes = Array.isArray(data.quotes) ? data.quotes : [];
-      if (mount.dataset.paused === "true" && shown) held = [quotes, data.updatedAt];
+      if (mount.dataset.paused === "true" && row.childElementCount) held = [quotes, data.updatedAt];
       else render(quotes, data.updatedAt);
     } catch {
-      mount.dataset.quotes = shown;
+
+      if (!row.childElementCount) mount.hidden = true;
     } finally {
       inFlight = false;
     }

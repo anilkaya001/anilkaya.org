@@ -20,7 +20,7 @@
     projectsPrefix: "iewt:projects:v3:",
     flowsWatchlistPrefix: "iewt:flows-watchlist:v1:",
     flowsBooksPrefix: "iewt:flows-books:v1:",
-    skySeenPrefix: "iewt:sky-seen:v1:",
+    flowsAsksPrefix: "iewt:flows-asks:v1:",
     activeOwner: "iewt:activeOwner",
     guideWidth: "iewt:guideW",
     legacyGuideWidth: "iewt:splitW",
@@ -96,13 +96,13 @@
       kind === "projects" ? KEYS.projectsPrefix :
       kind === "flowsWatchlist" ? KEYS.flowsWatchlistPrefix :
       kind === "flowsBooks" ? KEYS.flowsBooksPrefix :
-      kind === "skySeen" ? KEYS.skySeenPrefix : KEYS.syncPrefix;
+      kind === "flowsAsks" ? KEYS.flowsAsksPrefix : KEYS.syncPrefix;
     return prefix + encodeURIComponent(owner);
   }
 
   const v3Kind = (kind) => ["stableProgress", "skillMastery", "skillOutbox", "preferences", "projects"].includes(kind);
-  const flowsKind = (kind) => kind === "flowsWatchlist" || kind === "flowsBooks";
-  const envelopeVersion = (kind) => flowsKind(kind) || kind === "skySeen" ? 1 : v3Kind(kind) ? 3 : FORMAT_VERSION;
+  const flowsKind = (kind) => kind === "flowsWatchlist" || kind === "flowsBooks" || kind === "flowsAsks";
+  const envelopeVersion = (kind) => flowsKind(kind) ? 1 : v3Kind(kind) ? 3 : FORMAT_VERSION;
 
   function cleanGeneration(value, fallback = null) {
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
@@ -130,7 +130,11 @@
     const topics = window.TOPIC_META || [];
     const meta = topics.find((topic) => topic.id === id);
     if (meta && Number.isInteger(meta.stages)) return meta.stages;
-    return !topics.length && /^[a-z0-9_-]{1,64}$/.test(id) ? 10000 : 0;
+    const curricula = window.CURRICULUM || {};
+    const course = Object.hasOwn(curricula, id) ? curricula[id] : null;
+    if (course) return course.modules.reduce((total, module) => total + module.stages.length, 0);
+
+    return !topics.length && !Object.keys(curricula).length && /^[a-z0-9_-]{1,64}$/.test(id) ? 10000 : 0;
   }
 
   function cleanProgress(value) {
@@ -299,24 +303,15 @@
     return books.length ? { v: 1, at: Math.min(books.length - 1, safeInteger(value.at, 0)), books: books.map((b) => ({ n: b.n, p: b.p.filter(Array.isArray).slice(0, 200) })) } : null;
   }
 
-  function cleanSkySeen(value) {
-    if (!plainObject(value) || !plainObject(value.done) || !plainObject(value.level)) return null;
-    const done = {};
-    const level = {};
-    for (const [courseId, marks] of Object.entries(value.done)) {
-      const lessons = topicLimit(courseId);
-      if (lessons && typeof marks === "string" && /^[01]+$/.test(marks)) done[courseId] = marks.slice(0, lessons);
-    }
-    for (const [skillId, held] of Object.entries(value.level).slice(0, 1000)) {
-      if (validItemId(skillId) && Number.isInteger(held) && held >= 1 && held <= 5) level[skillId] = held;
-    }
-    return { done, level };
+  function cleanFlowsAsks(value) {
+    const source = plainObject(value) && Array.isArray(value.asks) ? value.asks : [];
+    return { v: 1, asks: source.filter((x) => plainObject(x) && typeof x.q === "string" && x.q.length > 0 && x.q.length <= 160).slice(0, 8) };
   }
 
   function cleanFor(kind, value) {
-    if (kind === "skySeen") return cleanSkySeen(value);
     if (kind === "flowsWatchlist") return cleanFlowsWatchlist(value);
     if (kind === "flowsBooks") return cleanFlowsBooks(value);
+    if (kind === "flowsAsks") return cleanFlowsAsks(value);
     if (kind === "progress") return cleanProgress(value);
     if (kind === "stableProgress") return cleanStableProgress(value);
     if (kind === "gamify") return cleanGamify(value);
@@ -331,9 +326,10 @@
   function emptyFor(kind) {
     if (["progress", "stableProgress", "mastery", "skillMastery", "projects"].includes(kind)) return {};
     if (kind === "masteryOutbox" || kind === "skillOutbox") return [];
-    if (kind === "placement" || kind === "flowsBooks" || kind === "skySeen") return null;
+    if (kind === "placement" || kind === "flowsBooks") return null;
     if (kind === "preferences") return cleanPreferences({});
     if (kind === "flowsWatchlist") return { names: [], at: null };
+    if (kind === "flowsAsks") return { v: 1, asks: [] };
     return { points: 0, streak: 0, last: null };
   }
 
@@ -345,7 +341,7 @@
 
     const legacy = owner === ANONYMOUS && (kind === "progress" || kind === "gamify") ? parseRaw(KEYS[kind]) : null;
     const value = cleanFor(kind, legacy ?? emptyFor(kind));
-    if (kind !== "flowsWatchlist" && kind !== "skySeen") writeScoped(kind, value, owner);
+    if (!flowsKind(kind)) writeScoped(kind, value, owner);
     return value;
   }
 
@@ -404,7 +400,6 @@
       const anonymousSkillOutbox = readScoped("skillOutbox", ANONYMOUS);
       const anonymousProjects = readScoped("projects", ANONYMOUS);
       const anonymousPreferences = readScoped("preferences", ANONYMOUS);
-      const anonymousSky = readScoped("skySeen", ANONYMOUS);
       if (hasLearningState(anonymousProgress, anonymousGamify, anonymousMastery, anonymousMasteryOutbox, anonymousPlacement, anonymousStableProgress, anonymousSkillMastery, anonymousSkillOutbox, anonymousProjects)) {
         writeScoped("progress", anonymousProgress, next);
         writeScoped("gamify", anonymousGamify, next);
@@ -416,7 +411,6 @@
         writeScoped("skillOutbox", anonymousSkillOutbox, next);
         writeScoped("projects", anonymousProjects, next);
         writeScoped("preferences", anonymousPreferences, next);
-        if (anonymousSky) writeScoped("skySeen", anonymousSky, next);
         removeScoped("progress", ANONYMOUS);
         removeScoped("gamify", ANONYMOUS);
         removeScoped("mastery", ANONYMOUS);
@@ -426,10 +420,6 @@
         removeScoped("skillMastery", ANONYMOUS);
         removeScoped("skillOutbox", ANONYMOUS);
         removeScoped("projects", ANONYMOUS);
-        removeScoped("preferences", ANONYMOUS);
-        removeScoped("skySeen", ANONYMOUS);
-      } else if (JSON.stringify(anonymousPreferences) !== JSON.stringify(cleanPreferences({}))) {
-        writeScoped("preferences", anonymousPreferences, next);
         removeScoped("preferences", ANONYMOUS);
       }
     }
@@ -576,14 +566,6 @@
     return writeScoped("projects", value);
   }
 
-  function skySeen() {
-    return readScoped("skySeen");
-  }
-
-  function setSkySeen(value) {
-    return writeScoped("skySeen", value);
-  }
-
   function placement() {
     const clean = readScoped("placement");
     return writeScoped("placement", clean);
@@ -645,6 +627,23 @@
     try { return localStorage.getItem(key) === (memory.get(key) ?? null); } catch { return false; }
   }
 
+  function flowsAsks(ownerId) {
+    return readScoped("flowsAsks", flowsOwner(ownerId));
+  }
+
+  function setFlowsAsks(ownerId, value) {
+    return writeScoped("flowsAsks", value, flowsOwner(ownerId));
+  }
+
+  function clearFlowsAsks(ownerId) {
+    removeScoped("flowsAsks", flowsOwner(ownerId));
+  }
+
+  function flowsAsksSaved(ownerId) {
+    const key = scopedKey("flowsAsks", flowsOwner(ownerId));
+    try { return localStorage.getItem(key) === (memory.get(key) ?? null); } catch { return false; }
+  }
+
   function onScoped(kind, ownerId, handler) {
     const key = scopedKey(kind, flowsOwner(ownerId));
     const listener = (event) => { if (event.key === key || event.key === null) handler(); };
@@ -676,7 +675,6 @@
     removeScoped("skillMastery", owner);
     removeScoped("skillOutbox", owner);
     removeScoped("projects", owner);
-    removeScoped("skySeen", owner);
 
     const cleanProgress = writeScoped("progress", {}, owner);
     const cleanGamify = writeScoped("gamify", emptyFor("gamify"), owner);
@@ -791,10 +789,12 @@
     clearFlowsBooks,
     flowsBooksSaved,
     onFlowsBooks,
+    flowsAsks,
+    setFlowsAsks,
+    clearFlowsAsks,
+    flowsAsksSaved,
     placement,
     setPlacement,
-    skySeen,
-    setSkySeen,
     syncGeneration,
     setSyncGeneration,
     resetLearning,

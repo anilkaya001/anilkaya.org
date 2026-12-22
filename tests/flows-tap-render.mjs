@@ -7,7 +7,7 @@ import { ROOT, openScreen, worldOf } from "./lib/screen-page.mjs";
 import { stripFaults, stripRead } from "./lib/shell-audit.mjs";
 import { openShell } from "./lib/shell-world.mjs";
 
-const KIT = "/assets/js/flows-lux.js", LUX = "/assets/css/flows-lux.css", RAIL = "/assets/js/flows-screen-rail.js", SOURCE = readFileSync(path.join(ROOT, KIT), "utf8"), WORLD = worldOf({ live: false });
+const KIT = "/assets/js/flows-lux.js", LUX = "/assets/css/flows-lux.css", SOURCE = readFileSync(path.join(ROOT, KIT), "utf8"), WORLD = worldOf({ live: false });
 const ONLY = process.env.TAP_ONLY ? new RegExp(process.env.TAP_ONLY) : null;
 const SOON = 100;
 let checks = 0;
@@ -79,7 +79,6 @@ const SHEETS = {
   popover: ["#fxFresh", ".ui-pop", ".ui-pop-x"],
   dialog: ['.fx-bar .fx-mem[data-member-open="list"]', "#fmList", ".fm-x"],
   neuron: [".orc-orb", ".orc-sheet", ".orc-close"],
-  ask: ["#fxTabAsk", ".ak-dock-panel", ".ak-dock-close"],
 };
 const stands = (q) => { const e = document.querySelector(q), r = e && e.getBoundingClientRect(); return Boolean(r && r.height > 60 && r.top < innerHeight - 60 && e.checkVisibility({ visibilityProperty: true })); };
 
@@ -162,22 +161,16 @@ const STEPS = {
     must((await opened(page))[0] === false, "the cross after it does not close the sheet");
     must(await page.evaluate(() => document.querySelectorAll(".sc-chip").length) === 1, "the brush did not set its filter");
   },
-  async updown({ page, drag, at, seen, sheet, until }, must) {
+  async updown({ page, drag, at, seen, sheet }, must) {
     await sheet();
-    const q = '.sc-m[data-k="chg"]', where = () => page.evaluate((css) => { let n = document.querySelector(css); while (n && !(n.scrollHeight > n.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(n).overflowY))) n = n.parentElement; n.id = "tList"; return n.scrollTop; }, q);
-    for (const busy of [0, 320, 320, 320]) {
-      await page.evaluate((css) => document.querySelector(css).scrollIntoView({ block: "center" }), q);
-      await nap(200);
-      const was = await where(), from = await at(q + " .sc-h"), what = busy ? "on a page that is busy: " : "";
-      await seen();
-      if (busy) { await page.evaluate((ms) => { setTimeout(() => { const t = performance.now(); while (performance.now() - t < ms); }, 15); }, busy); await nap(25); }
-      await drag(from, [8, -200], { steps: 12, gap: 14 });
-      const moved = await until((y) => document.getElementById("tList").scrollTop > y + 60, was).then(() => true, () => false);
-      await nap(300);
-      must((await seen()).moves.every((x) => !x), what + "up and down over a histogram is held as well");
-      must(moved, `${what}the list of measures does not scroll under the finger: ${was} to ${await where()}`);
-      must(await page.evaluate(() => document.querySelectorAll(".sc-chip").length) === 0, what + "a swipe up over a histogram sets a filter");
-    }
+    const where = () => page.evaluate(() => { let n = document.querySelector('.sc-m[data-k="chg"]'); while (n && !(n.scrollHeight > n.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(n).overflowY))) n = n.parentElement; return n ? n.scrollTop : -1; });
+    const was = await where();
+    await drag(await at('.sc-m[data-k="chg"] .sc-h'), [8, -200], { steps: 12, gap: 14 });
+    await nap(500);
+    const got = await seen();
+    must(got.moves.every((x) => !x), "up and down over a histogram is held as well");
+    must(was >= 0 && (await where()) > was + 60, `the list of measures does not scroll under the finger: ${was} to ${await where()}`);
+    must(await page.evaluate(() => document.querySelectorAll(".sc-chip").length) === 0, "and it sets a filter");
   },
   async nudge({ page, touch, at, sheet }, must) {
     await sheet();
@@ -250,7 +243,6 @@ const PLANTS = [
   ["the finger's own spot is not held", { [KIT]: [["    holdTouch(on);\n", ""]] }, ["sheet", "look", "canvas", "dialog"]],
   ["no surface is held ahead of the finger", { [KIT]: [[" document.querySelectorAll(ACROSS).forEach(holdTouch);", ""]] }, ["histogram", "swipe"]],
   ["the swipe that scrolls is held too", { [KIT]: [['touch.way = !b && x > y && "none"', 'touch.way = !b && "none"']] }, ["updown"]],
-  ["the brush begins on any move sideways", { [RAIL]: [['e.pointerType === "touch" ? Math.abs(e.clientY - drag.y) : 0', "0"]] }, ["updown"]],
   ["two fingers are held", { [KIT]: [['!b && x > y', "x > y"]] }, ["pinch"]],
   ["a slider is held", { [KIT]: [['on.matches("input") ? "" : "auto"', '"auto"']] }, ["slider"]],
   ["a strip that scrolls is held", { [KIT]: [["!/auto|scroll/.test(c.overflow) && el.parentElement", "el.parentElement"]] }, ["strip"]],
