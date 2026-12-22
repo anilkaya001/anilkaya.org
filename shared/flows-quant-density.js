@@ -1,11 +1,10 @@
 import { normCdf, normPdf, normInv, black76 } from "./flows-quant-bs.js";
-import { asSlice, sliceAt, gatheralG, mixtureComponents, sliceCallU, slicePutU, sliceVol } from "./flows-quant-smile.js";
+import { asSlice, sliceSvi, sviW, sviW1, sviW2, gatheralG, mixtureComponents, sliceCallU, slicePutU, sliceVol } from "./flows-quant-smile.js";
 
 export const LAW_BINS = 64;
 export const MIN_HORIZON_SESSIONS = 1 / 390;
 export const ONE_SIGMA_LOW = normCdf(-1);
 export const ONE_SIGMA_HIGH = normCdf(1);
-const AT = new Float64Array(3);
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -55,7 +54,8 @@ export function riskNeutralCdf(input, K) {
     return v;
   }
   const k = Math.log(K / s.F);
-  const [w, w1] = sliceAt(s, k, AT);
+  const p = sliceSvi(s);
+  const w = sviW(p, k), w1 = sviW1(p, k);
   if (!(w > 0)) return k < 0 ? 0 : 1;
   const sq = Math.sqrt(w);
   const dm = -k / sq - sq / 2;
@@ -65,7 +65,8 @@ export function riskNeutralCdf(input, K) {
 export function riskNeutralDensityK(input, k) {
   const s = asSlice(input);
   if (s.method === "mixture") return riskNeutralPdf(s, s.F * Math.exp(k)) * s.F * Math.exp(k);
-  const [w, w1, w2] = sliceAt(s, k, AT);
+  const p = sliceSvi(s);
+  const w = sviW(p, k), w1 = sviW1(p, k), w2 = sviW2(p, k);
   if (!(w > 0)) return 0;
   const sq = Math.sqrt(w);
   const dm = -k / sq - sq / 2;
@@ -89,7 +90,8 @@ export function riskNeutralPdf(input, K) {
 
 function atmSd(s) {
   if (s.method === "mixture") return Math.sqrt(s.params.sigmaD * s.params.sigmaD * s.T + Math.pow(s.params.J || 0, 2));
-  return Math.sqrt(Math.max(sliceAt(s, 0, AT)[0], 1e-8));
+  const w = sviW(sliceSvi(s), 0);
+  return Math.sqrt(Math.max(w, 1e-8));
 }
 
 export function riskNeutralQuantile(input, u) {

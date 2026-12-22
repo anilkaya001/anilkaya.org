@@ -1,4 +1,3 @@
-import { ALONE } from "./flows-alone.js";
 import { fixedHalfUp } from "./flows-display-round.js";
 
 const W = 160, H = 90;
@@ -140,11 +139,6 @@ function political() {
   return lines(range(6, (i) => [[4, 10 + i * 14], [156, 10 + i * 14]]), "e") + lines(rows.map(([a, b], i) => [[a, 10 + i * 14], [b, 10 + i * 14]]), "b") + dots(rows.map(([a], i) => [a, 10 + i * 14]), "d2") + dots(rows.map(([, b], i) => [b, 10 + i * 14]), "d3");
 }
 
-function draw() {
-  const hill = (m, l, r, h) => (x) => 80 - h * Math.exp(-(((x - m) / (x < m ? l : r)) ** 2) / 2), own = hill(88, 22, 30, 58), theirs = hill(64, 19, 19, 68), on = (f) => range(38, (i) => [6 + i * 4, f(6 + i * 4)]);
-  return level(80) + lines(on(own).slice(3).map(([x, y]) => [[x, 80], [x, y]]), "r") + curve(on(theirs), "b") + curve(on(own), "c") + dots([[62, own(62)], [124, own(124)]], "d2") + dots([[90, own(90)]], "d3");
-}
-
 function strategy() {
   const bell = range(17, (i) => { const u = (i - 8) / 3.1; return [6 + i * 9.25, 82 - 46 * Math.exp(-u * u / 2)]; });
   return level(50) + lines(bell.map(([x, y]) => [[x, 82], [x, y]]), "r") + curve(bell, "b") + line([[4, 66], [46, 66], [74, 20], [98, 20], [126, 66], [156, 66]], "c") + dots([[55.7, 50], [116.3, 50]], "d2") + line([[86, 6], [86, 82]], "h");
@@ -166,9 +160,7 @@ function status() {
   return line([[138, 4], [138, 86]], "h") + lines(share.map((_, i) => [[6, 10 + i * 11.6], [154, 10 + i * 11.6]]), "e") + share.map((v, i) => line([[6, 10 + i * 11.6], [6 + 136 * v, 10 + i * 11.6]], i ? "k" : "c")).join("") + dots(share.slice(1).map((v, i) => [6 + 136 * v, 21.6 + i * 11.6]), "d2") + dots([[6 + 136 * share[0], 10]], "d3");
 }
 
-const OWN = Object.freeze({ field, screen, draw });
-
-const ASKED = Object.freeze([
+const GROUPS = Object.freeze([
   ["Where is the money going?", [
     ["Market", "/flows/market/", "The tide, sectors and the floor", market],
     ["Flagged now", "/flows/now/", "Every window as it arrives", flagged],
@@ -179,6 +171,7 @@ const ASKED = Object.freeze([
     ["Rotation", "/flows/rotation/", "Which funds lead and fade", rotation, "hasRotation"],
   ]],
   ["Which names stand out?", [
+    ["Screener", "/flows/screen/", "Every name, every measure", screen, "hasScreen"],
     ["Bullish", "/flows/long/", "Names that lean up, ranked", () => board(1)],
     ["Bearish", "/flows/short/", "Names that lean down, ranked", () => board(-1)],
     ["Watchlist", "/flows/watch/", "Names close to a side", watch],
@@ -199,16 +192,12 @@ const ASKED = Object.freeze([
   ]],
   ["What does it add up to?", [
     ["Home", "/flows/", "The session on one screen, with the Neuron's brief", home],
+    ["Field", "/flows/field/", "Every name as one light", field, "hasField"],
   ], "rest"],
   ["Is it working?", [
     ["Status", "/flows/status/", "Freshness and limits", status, "owner"],
   ]],
 ]);
-
-const GROUPS = Object.freeze(ASKED.map(([ask, tools, rest]) => {
-  const own = ALONE.filter((p) => p.ask === ask).map((p) => [p.label, p.path, p.line, OWN[p.key], p.key]);
-  return [ask, rest ? [...tools, ...own] : [...own, ...tools], rest];
-}));
 
 const COLUMNS = 8;
 

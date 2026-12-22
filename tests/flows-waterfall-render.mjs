@@ -5,7 +5,6 @@ import vm from "node:vm";
 import { chromium } from "playwright";
 import * as W from "./lib/waterfall-world.mjs";
 import { audit } from "./lib/design2-audit.mjs";
-import { dialogFaults, dialogRead } from "./lib/shell-audit.mjs";
 import { bootUI } from "./lib/ui-boot.mjs";
 import { FALL_RULE, FALL_FUNNEL, flagged } from "../shared/flows-fall.js";
 import { noteFacts, noteOf, notesSent, fillNote } from "../shared/flows-fall-note.js";
@@ -467,8 +466,6 @@ const only = process.env.WF_PLANT ? new RegExp(process.env.WF_PLANT) : null;
 const mine = PLANTS.filter((p, k) => k % PART.n === PART.i - 1 && (!only || only.test(p.id)));
 const still = (page) => page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
-const cardFaults = async (page) => [...dialogFaults(await page.evaluate(dialogRead)), ...(await page.evaluate(() => [...document.querySelectorAll("#wfCardH *")].filter((e) => getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1).map((e) => "ITS HEAD CUTS " + e.textContent)))];
-
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
   if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, keys, closed, off and link");
@@ -492,23 +489,10 @@ try {
       await still(o.page);
       const card = await o.page.evaluate(() => { const r = document.getElementById("wfCardDlg").getBoundingClientRect(); return { inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && Math.abs(r.bottom - innerHeight) < 1.5, comps: document.querySelectorAll("#wfCardDlg .wf-comp").length }; });
       eq(card, { inside: true, comps: 5 }, `a tap on a print opens its card from the bottom at ${width}x${height}`);
-      eq(await cardFaults(o.page), [], `its title stands on the line of its cross and nothing beside it is cut at ${width}x${height}`);
       await o.page.click("#wfCardX");
       ok(await o.page.waitForFunction(() => document.getElementById("wfCard").parentElement.id === "wf", null, { timeout: 4000 }).then(() => true, () => false), "and closing it puts the card back");
     }
     eq(o.R.errors, [], `no page error at ${width}x${height}`);
-    await o.ctx.close();
-  }
-
-  if (PART.i === 1 && !only) {
-    const css = fs.readFileSync(path.join(W.ROOT, "assets/css/flows-waterfall.css"), "utf8"), rule = "#wfCardIn > .wf-card { display: flex; padding: 0;", w = world();
-    ok(css.split(rule).length === 2, "the planted sheet changes one rule");
-    const o = await W.openWaterfall(browser, { viewport: { width: 390, height: 844 }, rows: w.rows, meta: w.meta, served: { "/assets/css/flows-waterfall.css": css.replace(rule, "#wfCardIn > .wf-card { display: flex;") } });
-    await o.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 });
-    await o.page.click("#wfList .wf-rb");
-    await o.page.waitForSelector("#wfCardDlg[open] .wf-comp", { timeout: 4000 });
-    await still(o.page);
-    ok((await cardFaults(o.page)).length > 0, "PLANTED: a card that keeps its own padding inside the sheet must fail");
     await o.ctx.close();
   }
 

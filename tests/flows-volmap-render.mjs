@@ -422,7 +422,7 @@ const PLANTS = [
   ["the narrow-container padding rule removed", { [SHEET]: (s) => once(s, "@container mod (max-width: 460px) { .vm-bar .ui-seg .ui-seg-i { padding: 0 10px; } }\n", "") }],
   ["equal columns kept", { [SHEET]: (s) => once(s, ".vm-bar .ui-seg { grid-auto-columns: auto; }\n", "") }],
   ["the dock offers a map the card cannot draw", { [TICKER_JS]: (s) => once(s, 'if (!UI.defer || !$("ftVolMap") || !engine || !Array.isArray(engine.expiries) || !engine.expiries.length) return;', 'if (!UI.defer || !$("ftVolMap")) return;') }],
-  ["the reading line ignores the page's expiry", { [SCRIPT]: (s) => once(s, "const restRow = (m, want) => m.rows.find((r) => r.expiry === want && r.sd !== null) || ", "const restRow = (m, want) => ") }],
+  ["the reading line ignores the page's expiry", { [SCRIPT]: (s) => once(s, "const pick = m.rows.find((r) => r.expiry === want && r.sd !== null) || ", "const pick = ") }],
   ["the map never keeps the page's expiry reader", { [SCRIPT]: (s) => once(s, 'want: typeof raw.expiry === "function" ? raw.expiry : null,', "want: null,") }],
   ["a report's expiry before the last mapped one called after it", { [SCRIPT]: (s) => once(s, "lastDay !== null && m.event.expiry < lastDay ? ", "false ? ") }],
   ["the page declares no sheet", { html: (h) => h }],

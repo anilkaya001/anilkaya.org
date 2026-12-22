@@ -2,7 +2,7 @@ import { nextTradingDay } from "../../shared/flows-freshness.js";
 import { blackScholesGreeks } from "../../shared/flows-variation.js";
 import { CHAIN_PAGE_SIZE } from "../../shared/flows-chain.js";
 import { black76 } from "../../shared/flows-quant-bs.js";
-import { snapBody, usableSnap } from "../../shared/flows-preclose.js";
+import { snapBody } from "../../shared/flows-preclose.js";
 import { ALERT_VENDOR_LIMIT, NEWS_VENDOR_LIMIT, UNIVERSE } from "./vendor-params.mjs";
 import { BOARD_SCHEMA_VERSION, SECTOR_ETFS } from "./rank.mjs";
 import { touch } from "../flows-legs/taint.mjs";
@@ -352,14 +352,6 @@ export function fakePreclose(ticker, rows, { sessionDate, closeMs, px }) {
   return snapBody({
     ticker, sessionDate, at: closeMs - FAKE_PRECLOSE.leadMin * 60000, px: kind === FAKE_PRECLOSE.noSpot ? null : px, rows: quoted, fixture: true,
   });
-}
-
-export function fakeFundQuotes(quotes, ticker, rows, { sessionDate, px }) {
-  touch("fakeFundQuotes");
-  if (!quotes) return quotes;
-  const { closeMs } = quotes, body = fakePreclose(ticker, rows, { sessionDate, closeMs, px });
-  const ok = Boolean(body) && usableSnap(body, { ticker, sessionDate, closeMs, allowFixture: true }).ok;
-  return { closeMs, bodies: new Map(ok ? [[ticker, body]] : []), whyOf: new Map(ok ? [] : [[ticker, body ? "unusable" : "absent"]]) };
 }
 
 export function fakeTreasury(sessionDate) {

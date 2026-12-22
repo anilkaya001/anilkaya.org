@@ -1,5 +1,3 @@
-import { ALONE, placeAfter } from "./flows-alone.js";
-
 export const ART = Object.freeze({ W: 320, H: 180 });
 
 const { W, H } = ART;
@@ -248,24 +246,6 @@ function strategy() {
   return path("ab-a ab-hill", hill) + path("ab-r", `M0 160H${W}`) + path("ab-k", `M0 98H${W}`) + lit(piece(62, zero[0]), "n") + lit(piece(zero[0], zero[1])) + lit(piece(zero[1], 138.8), "n") + zero.map((s) => dot(x(s), 98, 2.2)).join("");
 }
 
-export const VIEW = Object.freeze({ lights: 88, pitch: 11, base: 160 });
-const bent = (x, m, l, r) => 2 / ((l + r) * Math.sqrt(2 * Math.PI)) * Math.exp(-(((x - m) / (x < m ? l : r)) ** 2) / 2);
-export const ownView = (x) => bent(x, 178, 42, 66), oldView = (x) => bent(x, 138, 38, 38);
-export function viewLights() {
-  const { lights, pitch, base } = VIEW, out = [];
-  let sum = 0, put = 0;
-  for (let x = pitch / 2; x < W; x += pitch) {
-    for (let i = 0; i < pitch; i++) sum += ownView(x - pitch / 2 + i + 0.5);
-    for (let row = 0; put < Math.round(sum * lights); put++, row++) out.push({ x, y: base - (row + 0.5) * pitch });
-  }
-  return out;
-}
-function draw() {
-  const { lights, pitch, base } = VIEW, tall = lights * pitch * pitch, up = (f) => line(Array.from({ length: 41 }, (_, i) => [i * 8, f(i * 8) * tall]).filter(([x, high]) => x % W === 0 || high > 0.3).map(([x, high]) => [x, base - high]));
-  const own = viewLights().map((d, i, all) => (i && all[i - 1].x === d.x ? `m0-${pitch}h0` : `M${n1(d.x)} ${n1(d.y)}h0`)).join("");
-  return path("ab-r", `M0 ${base}H${W}`) + path("ab-t", up(oldView)) + path("ab-w", own) + lit(up(ownView)) + [124, 186, 264].map((x) => dot(x, base - ownView(x) * tall, 3)).join("");
-}
-
 export const frontier = (r) => 1 - Math.exp(-2.6 * r);
 export function deskDots(seed = 23) {
   const r = rng(seed);
@@ -307,15 +287,17 @@ function field() {
     [[0, "u"], [4, "n"], [6, "u"], [8, "n"]].map(([k, tone]) => dot(sectors[k][0].x, sectors[k][0].y, 2.6, tone)).join("") + dot(hub.x, hub.y, 3.4);
 }
 
-const DRAW = Object.freeze({ home, waterfall, boards, screen, market, moves, field, rotation, flowlab, ledger, macro, events, political, positioning, ticker, draw, strategy, desk, ask });
+const DRAW = Object.freeze({ home, waterfall, boards, screen, market, moves, field, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
 
-const PLATES = [
+export const TOOLS = Object.freeze([
   ["ticker", "Ticker", "One name: price, dealer gamma, volatility, flow and a written reading."],
   ["home", "Home", "The session on one screen: the tide, its leaders and who reports next."],
   ["market", "Market", "Where the session's premium went, by class, sector and index."],
   ["waterfall", "Waterfall", "Option prints scored by a stated rule as they print. A flag is a shape in the prints, not a claim about who traded."],
   ["boards", "Boards", "Names whose flow leans bullish or bearish, and those that nearly qualified (the Watchlist)."],
+  ["screen", "Screener", "Every name against every stored measure, by a drag or by one typed sentence."],
   ["moves", "Moves", "Every move against the name's typical day and the day its options implied."],
+  ["field", "Field", "Every name is a light, placed by how names move together. Replay the session."],
   ["rotation", "Rotation", "Twelve funds by price: how far from their norm, and how fast."],
   ["flowlab", "Flow Lab", "The contracts behind a name's flow: strikes, minutes, prints and venues."],
   ["ledger", "Ledger", "Flagged premium as a closed ledger: every row and column sums to zero."],
@@ -326,8 +308,7 @@ const PLATES = [
   ["strategy", "Strategy", "A structure priced on the name's own smile, over the density it implies."],
   ["desk", "Premium desk", "Every premium sale ranked by what it pays for its collateral."],
   ["ask", "Ask", "A question answered from the published figures, each one cited."],
-];
-export const TOOLS = Object.freeze(ALONE.reduce((list, p) => placeAfter(list, p.plate, [p.key, p.label, p.said], (row) => row[0]), PLATES).map((row) => Object.freeze(row)));
+].map((row) => Object.freeze(row)));
 
 export const drawing = (id) => (Object.hasOwn(DRAW, id) ? svg(DRAW[id]()) : "");
 let held = null;

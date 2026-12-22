@@ -1362,7 +1362,7 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
       if (size[0] >= 2000) b.same(lines.seen.length, lines.all, `${name}: a wide screen shows every measure of the pane at once`);
     }
     if (hash && size[0] >= 1200) {
-      await page.evaluate(() => { document.body.classList.add("has-dock-open"); document.querySelector("#fxFresh .fx-fresh-l").textContent = "Closed \u00b7 Aug 25"; });
+      await page.evaluate(() => document.body.classList.add("has-dock-open"));
       const due = size[0] >= 1900;
       await until(page, (want) => Boolean(document.getElementById("scSide").offsetWidth) === want, due, `${name}: the page making room for the dock`, b.bad);
       await page.waitForTimeout(300);
