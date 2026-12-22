@@ -4,7 +4,6 @@
   --ink-code: rgba(236, 240, 248, 0.9);
 }
 .bench .lab { padding: calc(var(--bar-h) + var(--safe-t)) var(--page-r) 0 var(--page-l); }
-html:has(> .bench):not(:has(> .bench > .fm[open])) { scrollbar-gutter: stable; }
 
 .course-main { display: flex; flex-direction: column; min-height: calc(100vh - var(--bar-h) - var(--safe-t) - var(--foot-room)); min-height: calc(100dvh - var(--bar-h) - var(--safe-t) - var(--foot-room)); }
 .course { min-height: calc(100vh - var(--bar-h) - var(--safe-t)); min-height: calc(100dvh - var(--bar-h) - var(--safe-t)); }
