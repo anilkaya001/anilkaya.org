@@ -697,7 +697,10 @@
     "options.engine.vrp.rel.21": (l) => "Implied " + (/above/.test(l) ? "above" : "below") + " modelled realised", "analysts.target.upside": "Median price objective from here",
     "positioning.inst.change": "Largest holders\u2019 shares, change", "positioning.inst.share": "Held by the largest institutions", "positioning.congress.lag": "Congress, median days to disclose",
   };
-  function named(c) {
+  const WALL = Object.freeze({ "options.engine.level.callWall": "call_wall", "options.engine.level.putWall": "put_wall" });
+  function named(c, levels) {
+    const lv = levels && Object.hasOwn(WALL, c.id) ? levels[WALL[c.id]] : null;
+    if (lv && Math.abs(lv.px - Number(String(c.display).replace(/[^\d.]/g, ""))) > 0.005) return c.label + ", engine\u2019s own book";
     const own = Object.hasOwn(SAID, c.id) ? SAID[c.id] : null, whole = String(c.label).replace(/\s*\([^)]*\)$/, "");
     if (own) return typeof own === "function" ? own(whole) : own;
     return whole.length > 40 && whole.indexOf(", ") > 8 ? whole.slice(0, whole.indexOf(", ")) : whole;
@@ -705,10 +708,10 @@
 
   const claims = (items) => choose(once(items), matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches ? 6 : 4);
 
-  function cited(list, ids) {
+  function cited(list, ids, levels) {
     const rows = list.map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => (!ids || ids.has(c.id)) && c.untrusted !== true && (/\d/.test(c.display) ? String(c.display).length < 26 : String(c.display).length < 14));
     if (!rows.length) return null;
-    return h("ol", { class: "ln-cited", "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.label + " " + c.display + (c.asOf ? ", as of " + F.time(c.asOf) : "") }, h("i", null, letter(n)), h("span", null, named(c)), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.display))));
+    return h("ol", { class: "ln-cited", "aria-label": "Figures the reading cites" }, rows.map(({ c, n }) => h("li", { title: c.label + " " + c.display + (c.asOf ? ", as of " + F.time(c.asOf) : "") }, h("i", null, letter(n)), h("span", null, named(c, levels)), h("b", null, /^20\d\d-\d\d-\d\d$/.test(c.display) ? F.day(c.display) : c.display))));
   }
 
   let watched = null;

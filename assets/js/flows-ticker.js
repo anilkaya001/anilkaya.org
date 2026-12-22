@@ -1162,7 +1162,7 @@
       }
       railEl.append(ol);
     }
-    const dis = UI.luxName ? UI.luxName.cited(idx.list, new Set(claims.flatMap((c) => citesOf(c.it).map((x) => x.id)))) : disagreeBlock(read, idx, claims);
+    const dis = UI.luxName ? UI.luxName.cited(idx.list, new Set(claims.flatMap((c) => citesOf(c.it).map((x) => x.id))), levelsOf(STATE.card)) : disagreeBlock(read, idx, claims);
     if (dis) railEl.append(dis);
     if (!bare && typeof read.convention === "string" && read.convention) railEl.append(h("p", { class: "ft-rail-cv" }, read.convention));
     railEl.append(h("div", { class: "ft-foot" }));

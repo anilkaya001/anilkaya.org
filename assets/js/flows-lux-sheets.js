@@ -765,7 +765,9 @@
       for (const z of zones) s("rect", { x: 0, y: f1(Y(z.hi)), width: xr, height: f1(Y(z.lo) - Y(z.hi)), fill: hue(z.sign < 0 ? "amber" : "ice"), "fill-opacity": 0.045 }, svg);
       const grid = ticks(lo, hi, (y1 - y0) / 52).filter((v) => v > lo && v < hi);
       s("path", { class: "lx-hair", d: grid.map((v) => `M0 ${Math.round(Y(v)) + 0.5}H${xr}`).join("") }, svg);
-      const used = [Y(S)], put2 = (y, t, cls, tone) => { if (used.some((u) => Math.abs(u - y) < 13)) return false; used.push(y); const q = txt(svg, xr + 8, y + 4, t, cls); if (tone) q.setAttribute("style", "fill:var(" + tone + ")"); return true; };
+      const used = [Y(S)], free = (y) => !used.some((u) => Math.abs(u - y) < 12.9);
+      const seat = (y) => [y].concat(used.flatMap((u) => [u - 13, u + 13])).filter((v) => free(v) && Math.abs(v - y) < 20 && v > y0 - 6 && v < y1 + 6).sort((p, q) => Math.abs(p - y) - Math.abs(q - y))[0];
+      const put2 = (y, t, cls, tone) => { const at = tone ? seat(y) : free(y) ? y : undefined; if (at === undefined) return; used.push(at); const q = txt(svg, xr + 8, at + 4, t, cls); if (tone) q.setAttribute("style", "fill:var(" + tone + ")"); };
       for (const [t, v, token] of lines) s("path", { d: `M0 ${Math.round(Y(v)) + 0.5}H${xr}`, stroke: `var(${token})`, "stroke-width": 1, "stroke-opacity": 0.75, "stroke-dasharray": t === "Max pain" ? "4 3" : null }, svg);
       for (const [t, v, token] of lines) put2(Y(v), t.replace(" wall", "").replace("Max pain", "Pain") + " " + strike(v), "lx-tx-2", token);
       for (const v of grid) put2(Y(v), F.px(v, v < 20 ? 2 : 0), "lx-tx-3");
