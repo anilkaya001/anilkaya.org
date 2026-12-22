@@ -370,7 +370,7 @@ const WRONG = [
   ["the phone's bar sizes have no place kept", /moves by/, CSS, "grid-template-rows: auto minmax(32px, auto); ", "", (o) => wait("phone", o)],
   ["Escape loses the reader's place", /returns to the button/, TICKER, "if (o) o.focus({ preventScroll: true });\n  }\n\n  function openSheet", "}\n\n  function openSheet", (o) => dock("desk", { ...o, most: 1 })],
   ["the page behind a sheet can still be reached", /out of reach/, TICKER, "for (const n of behind) n.inert = true;", "", (o) => dock("desk", { ...o, most: 1 })],
-  ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? [said] : shorter(said)", "[said]", (o) => dock("tablet", { ...o, only: "m-network" })],
+  ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? all.slice(0, 1) : all", "all.slice(0, 1)", (o) => dock("tablet", { ...o, only: "m-network" })],
   ["the Gamma table keeps every step on a short window", /Gamma view runs past/, "flows-lux-sheets.css", ".ls-gvs tr[data-step] { display: none; }", ".ls-gvs tr[data-step] { display: table-row; }", (o) => gammaView("tablet", o)],
   ["the gamma stands before the surface", /first and largest picture/, SURFACE, "colsEl.append(...(LX ? [vCol, sCol, gCol] : [gCol, vCol, sCol]));", "colsEl.append(...(LX ? [gCol, sCol, vCol] : [gCol, vCol, sCol]));", (o) => surfaceView("desk", o)],
   ["the sheet of volatility is drawn at half its box", /fill their picture/, SURFACE, "const scale = view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", "const scale = 0.5 * view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", (o) => surfaceView("desk", o)],

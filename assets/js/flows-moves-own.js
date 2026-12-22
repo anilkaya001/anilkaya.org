@@ -10,7 +10,7 @@
       const z = num(body.z[i]), own = num(body.own[i]), chg = num(body.chg[i]), span = num(body.span[i]), k = known.get(t) || {};
       if (z === null || own === null || chg === null) return null;
       const m = z / 100;
-      return { t, bp: { chg, own }, chg: chg / 1e4, own: own / 1e4, span: span === null ? null : span / 1e4, m, a: Math.abs(m), z: m, o2: num(body.o2[i]), o3: num(body.o3[i]), n: num(body.n[i]), iv: num(k.iv), sig: null, f2: null, f3: null, sector: k.sector || null, cap: k.cap || null, ed: num(k.ed), ...event(k) };
+      return { t, bp: { chg, own }, chg: chg / 1e4, own: own / 1e4, span: span === null ? null : span / 1e4, sure: span === null || Math.abs(own) > span, m, a: Math.abs(m), z: m, o2: num(body.o2[i]), o3: num(body.o3[i]), n: num(body.n[i]), iv: num(k.iv), sig: null, f2: null, f3: null, sector: k.sector || null, cap: k.cap || null, ed: num(k.ed), ...event(k) };
     }).filter(Boolean);
   }
 
@@ -56,6 +56,7 @@
     "A usual day is 1.48 times the middle distance from the middle day.",
     "The curve is every name\u2019s own days over the fitted year, not a bell.",
     "How often counts its own days that large, up or down.",
+    "Grey: the range of its own part holds zero, so no sign is decided.",
     "A name whose group has too few prices is not split or drawn.",
   ]);
 

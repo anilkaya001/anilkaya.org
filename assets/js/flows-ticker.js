@@ -2979,7 +2979,7 @@
 
   function buildDays(card) {
     if (!UI.defer || !$("ftDays") || !document.querySelector('i[data-defer="sheets"]') || !candlesOf(card).length) return;
-    mod({ id: "m-days", title: "Days like this", span: [12, 12], st: OK, body: [UI.silent(ST("quiet", "The comparison loads when this module comes into view.", "Loading"), "Days like this", 140)], index: 4,
+    mod({ id: "m-days", title: "Days like this", span: [12, 12], st: OK, body: [UI.silent(ST("quiet", "This loads when it comes into view.", "Loading"), "Days like this", 140)], index: 4,
       info: () => { const f = window.FlowsUI.daysLike; return f ? f.info() : { lead: "The comparison loads when this module comes into view." }; } });
   }
 

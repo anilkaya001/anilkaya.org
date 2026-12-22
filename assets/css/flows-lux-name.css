@@ -338,6 +338,7 @@
   .flows-body[data-lux="1"] .ln-cell { padding-inline: 7px; }
   .flows-body[data-lux="1"] .ln-l i { display: none; }
   .flows-body[data-lux="1"] .ln-v { font-size: 13px; }
+  .flows-body[data-lux="1"] .ft-dock-b { padding: 0 8px; }
   .flows-body[data-lux="1"] .ftg-card .lx-cell:nth-child(2):nth-last-child(2) { display: none; }
 }
 @media (pointer: coarse) {

@@ -399,7 +399,7 @@ const WORLDS = {
     await w.until(() => Boolean(document.querySelector('.ft-dock-b[data-mod="m-days"]')));
     await press(w);
     await w.run(1200, 100);
-    const first = await w.page.evaluate(() => { const m = document.getElementById("m-days"), p = m && m.querySelector(".ls-load .ls-none"), r = p && p.getBoundingClientRect(); return { title: m && m.querySelector("h2") ? m.querySelector("h2").textContent : null, says: p ? p.textContent : null, seen: Boolean(r && r.height > 0 && getComputedStyle(m.querySelector(".ls-b")).opacity !== "0") }; });
+    const first = await w.page.evaluate(() => { const m = document.getElementById("m-days"), p = m && m.querySelector(".ls-load .ls-wait"), r = p && p.getBoundingClientRect(); return { title: m && m.querySelector("h2") ? m.querySelector("h2").textContent : null, says: p ? p.textContent : null, seen: Boolean(r && r.height > 0 && getComputedStyle(m.querySelector(".ls-b")).opacity !== "0") }; });
     rule("WHILE ITS FILES ARE ON THE WAY the sheet is titled and says it is loading, never blank", first.title === "Days like this" && first.says === "Loading this view." && first.seen);
     bring();
     rule("and it is drawn when they arrive", await w.until(() => Boolean(document.querySelector("#m-days .dy-pic svg"))));
@@ -463,11 +463,15 @@ const WORLDS = {
     const w = await go({ size: "tablet", api: api() });
     if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
     sheetRules(rule, await read(w), X, "at 1024: ", { fits: true, short: true, bareLine: true });
-    await w.page.setViewportSize({ width: 900, height: 768 });
-    await w.run(600, 100);
-    const line = await w.page.evaluate(() => { const n = document.querySelector("#m-days .ls-say"); return { t: n.textContent, over: n.scrollWidth - n.clientWidth }; }), e = X.priced.reduce((b, p) => (Math.abs(p.sessions - 5) < Math.abs(b.sessions - 5) ? p : b)), figs = line.t.match(/^Priced \u00b1([\d.]+%) to (\w+ \d+); the year held (\d+%)\.$/);
-    if (SHOW) console.log("  at 900: " + JSON.stringify(line));
-    rule("WITH LESS ROOM THE FIRST LINE SAYS BOTH HALVES IN FEWER WORDS, and is never cut", line.over <= 0 && figs !== null && tells(figs[1], e.sd, 1) && figs[2] === dayOf(e.expiry) && figs[3] === pct(X.windows(e.sessions).filter((v) => Math.abs(v.move) <= e.sd).length / X.windows(e.sessions).length, 0));
+    const e = X.priced.reduce((b, p) => (Math.abs(p.sessions - 5) < Math.abs(b.sessions - 5) ? p : b)), all = X.windows(e.sessions), held = pct(all.filter((v) => Math.abs(v.move) <= e.sd).length / all.length, 0), said = [];
+    for (const width of [860, 800, 740, 680, 620, 560]) {
+      await w.page.evaluate((px) => { document.querySelector("#m-days .ls-h").style.width = px + "px"; }, width);
+      await w.run(300, 100);
+      said.push(await w.page.evaluate(() => { const n = document.querySelector("#m-days .ls-say"); return { t: n.textContent, over: n.scrollWidth - n.clientWidth }; }));
+    }
+    if (SHOW) console.log("  narrower: " + JSON.stringify(said.map((v) => [v.over, v.t])));
+    const long = /^Options price \u00b1([\d.]+%) to (\w+ \d+)\. The year stayed inside (\d+%) of the time\.$/, short = /^Priced \u00b1([\d.]+%) to (\w+ \d+); the year held (\d+%)\.$/;
+    rule("WITH LESS ROOM THE FIRST LINE SAYS BOTH HALVES IN FEWER WORDS, and is never cut", said.some((v) => short.test(v.t) && v.over <= 0) && said.every((v) => { const f = v.t.match(long) || v.t.match(short); return (v.over <= 0 || short.test(v.t)) && f !== null && tells(f[1], e.sd, 1) && f[2] === dayOf(e.expiry) && f[3] === held; }));
     return w;
   },
   async wide(go, rule) {

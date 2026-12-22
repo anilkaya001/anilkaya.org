@@ -806,7 +806,7 @@
   function paint(id, m, x) {
     const fn = PAINT[id], lazy = LAZY[id];
     if (!fn || !m || !x.card || !x.card.panels) return Promise.resolve(false);
-    const slot = lazy ? h("div", { class: "ls-load" }, h("p", { class: "ls-none" }, "Loading this view.")) : null, group = lazy ? UI.defer(lazy[0], { when: "now", el: slot, label: lazy[1] }) : null;
+    const slot = lazy ? h("div", { class: "ls-load" }, h("p", { class: "ls-wait" }, "Loading this view.")) : null, group = lazy ? UI.defer(lazy[0], { when: "now", el: slot, label: lazy[1] }) : null;
     if (group) {
       const late = setTimeout(() => styled.then(() => { if (!m.hasAttribute("data-dressing")) return; frame(m, { title: lazy[1], say: "", tools: null, body: [slot] }); m.removeAttribute("data-dressing"); }), 240);
       group.then(() => clearTimeout(late));

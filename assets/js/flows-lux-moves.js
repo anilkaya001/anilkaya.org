@@ -58,18 +58,19 @@
     return out;
   }
 
-  const pure = Object.freeze({ BEYOND, LIM, LIM_TALL, density, reading, pile, pricedAt, heightAt, coreOf, flags });
+  const toneOf = (q) => (q.sure === false ? "flat" : q.z > 0 ? "up" : q.z < 0 ? "down" : "flat");
+
+  const pure = Object.freeze({ BEYOND, LIM, LIM_TALL, density, reading, pile, pricedAt, heightAt, coreOf, toneOf, flags });
   if (typeof document === "undefined") { globalThis.__MovesSceneTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.movesScene) return;
   const { h, s, F } = UI;
   const { f1, hue, beam, stage, svgIn, fade, nextId, canvasIn, light } = L;
-  const toneOf = (z) => (z > 0 ? "up" : z < 0 ? "down" : "flat");
   const minus = (v) => String(v).replace("-", "\u2212");
 
   function lights(g, list, base, p, top) {
-    for (const l of list) light(g, l.x, base - l.y, coreOf(l.q.cap, top, p), { tone: toneOf(l.q.z), hollow: l.q.event, k: (0.3 + 0.7 * Math.min(1, Math.abs(l.q.z) / 2.2)) * (l.q.lit === false ? 0.13 : 1) });
+    for (const l of list) light(g, l.x, base - l.y, coreOf(l.q.cap, top, p), { tone: toneOf(l.q), hollow: l.q.event, k: (0.3 + 0.7 * Math.min(1, Math.abs(l.q.z) / 2.2)) * (l.q.lit === false ? 0.13 : 1) });
   }
 
   const pen = document.createElement("canvas").getContext("2d");
@@ -158,11 +159,11 @@
         const want = g.lights.filter((l) => l.q.z * side > 2 && l.q.lit !== false).sort((a, b) => Math.abs(b.q.z) - Math.abs(a.q.z)).slice(0, g.narrow ? 7 : 60);
         const items = want.map((l) => {
           const off = Math.abs(l.q.z) > g.lim && l.q.mult, a = l.q.id, b = " " + (off ? l.q.mult : l.q.move), c = g.narrow ? "" : " " + (off ? l.q.move : l.q.how), one = widthOf(a, 500) + 8, two = one + widthOf(b, 500) + 1, r = coreOf(l.q.cap, 0, g.p) + 5;
-          return { id: l.id, x: l.x, y: Math.min(g.base - l.y - r, g.topOf(l.col) - 5), foot: g.base - l.y - r + 2, w: [two + (c ? widthOf(c, 400) + 2 : 0), two, one], a, b, c, off };
+          return { id: l.id, x: l.x, y: Math.min(g.base - l.y - r, g.topOf(l.col) - 5), foot: g.base - l.y - r + 2, w: [two + (c ? widthOf(c, 400) + 2 : 0), two, one], a, b, c, off, tone: toneOf(l.q) };
         });
         const placed = flags(items, { side, row: 14, top: g.narrow ? 74 : 4, x0: 0, x1: g.W, keep });
         for (const f of placed) {
-          const q = items.find((i) => i.id === f.id), tone = toneOf(side);
+          const q = items.find((i) => i.id === f.id), tone = q.tone;
           s("path", { d: `M${f1(f.x)} ${f1(f.foot)}V${f1(f.y - 9)}`, stroke: hue(tone), "stroke-opacity": 0.42, "stroke-width": 1, fill: "none" }, out);
           const t = s("text", { class: "lx-tx-1 mv-flag", x: f1(f.x + side * 4), y: f1(f.y - 1), "text-anchor": side > 0 ? "start" : "end", "data-t": f.id }, out);
           s("tspan", { text: q.a }, t);
@@ -235,7 +236,7 @@
 
     return Object.freeze({
       set(rows, ends, how = null) {
-        const key = (how ? how.note : "") + JSON.stringify(rows.map((q) => [q.id, q.z, q.lit === false ? 0 : 1, q.event ? 1 : 0, q.how]));
+        const key = (how ? how.note : "") + JSON.stringify(rows.map((q) => [q.id, q.z, q.lit === false ? 0 : 1, q.event ? 1 : 0, q.how, q.sure === false ? 0 : 1]));
         if (key === S.key) return;
         const fresh = !S.key;
         S.key = key;

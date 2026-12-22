@@ -3849,8 +3849,8 @@ const cronMinutes = (cron) => {
   deep(calls[0], { path: "/api/screener/stocks", params: { ticker: names.join(","), limit: 500 } },
     "the screener read the Actions strip makes, for the focus names only");
   ok(read("shared/flows-live-pass.js").includes(
-    `read(pathFor("screener-stocks"), { ticker: plan.names.join(","), limit: ${W.FOCUS_READ.limit} })`),
-  "the same operation and parameters as the live leg's strip read, character for character");
+    `read(pathFor("screener-stocks"), { ticker: plan.names.concat(spare).join(","), limit: ${W.FOCUS_READ.limit} })`),
+  "the same operation and parameters as the live leg's strip read, character for character, whose list also asks for the names of the relations no other read of the pass holds");
   eq(W.FOCUS_READ.path, pathFor("screener-stocks"), "and the same registry path");
   const w = writes(db);
   eq(w.length, 1, "one write");

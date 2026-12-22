@@ -12,6 +12,7 @@ import { memberShell } from "../shared/flows-member-shell.js";
 import * as PAGES from "../shared/flows-pages.js";
 import { launch } from "./lib/browser.mjs";
 import * as FX from "./lib/moves-fixture.mjs";
+import { stepper } from "./lib/virtual-clock.mjs";
 import { makeRng } from "./truth/rng.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,11 +31,12 @@ const HTML = PAGES.designShell(memberShell(PAGES.movesPage({ username: "test" })
 const LIST = FX.names(150), BODY = FX.universe(LIST), KNOWN = new Map(FX.decoded(BODY).map((k) => [k.t, k])), MARKET = "SPY", N = 251;
 const year = new Array(2 * (ATTRIB.YEAR_EDGE / ATTRIB.YEAR_STEP) + 2).fill(0);
 { const rng = makeRng("own:year"); for (let i = 0; i < 40000; i++) year[yearBin(rng.normal() * (rng.uniform() < 0.1 ? 2.2 : 0.95))]++; }
+const UNSURE = { MIDUP: 4, N003: 30 };
 const PLANTED = { BIGUP: 4.35, N001: 2.05, N002: -3.15, N003: 0.02, BIGDN: -3.62, MIDUP: 2.4, EARNUP: 5.2, FLAT: 0, EDGE: -2.0, NOSIG: 1.99, NOIV: 3.0 };
 function ownBody({ live = false, readAt = null, day = FX.NIGHT, seed = "own:night", over = {} } = {}) {
   const rng = makeRng(seed), rows = BODY.t.filter((t) => t !== MARKET && t !== "NOCAP").map((t, i) => {
     const unsplit = i % 47 === 5, usual = 0.006 + rng.uniform() * 0.02, z = Object.hasOwn(over, t) ? over[t] : Object.hasOwn(PLANTED, t) ? PLANTED[t] : Math.round(rng.normal() * 105) / 100, own = Math.round(z * usual * 1e4), rest = Math.round(rng.normal() * 90);
-    return { t, z: unsplit ? null : Math.round(z * 100), own: unsplit ? null : own, chg: own + rest, span: unsplit ? null : 12 + (i % 40), o2: t === "MIDUP" ? null : i % 13, o3: t === "BIGUP" ? 0 : i % 4, n: N };
+    return { t, z: unsplit ? null : Math.round(z * 100), own: unsplit ? null : own, chg: own + rest, span: unsplit ? null : Object.hasOwn(UNSURE, t) ? Math.abs(own) + UNSURE[t] : Math.min(12 + (i % 40), Math.max(1, Math.abs(own) - 1)), o2: t === "MIDUP" ? null : i % 13, o3: t === "BIGUP" ? 0 : i % 4, n: N };
   });
   const col = (k) => rows.map((r) => r[k]);
   return { status: "ok", day, live, readAt, fitted: FX.NIGHT, market: { t: MARKET, chg: 63 }, t: col("t"), z: col("z"), own: col("own"), chg: col("chg"), span: col("span"), o2: col("o2"), o3: col("o3"), n: col("n"), year, reacted: [] };
@@ -50,7 +52,7 @@ const PURE = file(OWN);
 function battery(M) {
   const bad = [], rule = (name, pass) => { if (pass !== true) bad.push(name); };
   const got = plain(M.rowsOf(NIGHT, KNOWN, () => ({ event: false }))), want = rowsOf(NIGHT);
-  rule("EVERY SPLIT NAME BECOMES ONE ROW with its own part, its size in usual days and its place in the universe, and an unsplit one none", got.length === want.length && got.length < NIGHT.t.length && got.every((r, i) => { const w = want[i]; return r.t === w.t && near(r.m, w.m, 1e-12) && near(r.own, w.own, 1e-12) && near(r.chg, w.chg, 1e-12) && near(r.span, w.span, 1e-12) && r.sector === w.k.sector && r.cap === w.k.cap; }));
+  rule("EVERY SPLIT NAME BECOMES ONE ROW with its own part, its size in usual days and its place in the universe, and an unsplit one none", got.length === want.length && got.length < NIGHT.t.length && got.every((r, i) => { const w = want[i]; return r.t === w.t && near(r.m, w.m, 1e-12) && near(r.own, w.own, 1e-12) && near(r.chg, w.chg, 1e-12) && near(r.span, w.span, 1e-12) && r.sure === Math.abs(w.own) > w.span && r.sector === w.k.sector && r.cap === w.k.cap; }));
   const x = (a, o = {}) => ({ t: "Q", a, m: a, z: a, o2: 9, o3: 2, n: 250, event: false, ...o });
   rule("HOW OFTEN counts at the size the move reached, in the name's own sessions", M.rarity(x(1.99)) === null && M.rarity(x(2)).short === "1 in 28" && M.rarity(x(3)).short === "1 in 125" && M.rarity(x(3.4, { o3: 0 })).short === "none in 250" && M.rarity(x(2.5, { o2: null })) === null && M.rarity(x(2.5, { o2: 251 })) === null && M.rarity(x(2)).text === "2 usual days or more on its own: 9 of its last 250 sessions");
   rule("a missing count and a small move are two reasons", M.whyShort(x(1.2)) === "under 2x" && M.whyShort(x(2.4, { o2: null })) === "no count" && M.why(x(1.2)) !== M.why(x(2.4, { o2: null })));
@@ -75,6 +77,7 @@ for (const [name, from, to] of [
   ["a three-times move counted at two", "const levelOf = (x) => (x.a >= 3 ? 3 : x.a >= 2 ? 2 : 0);", "const levelOf = (x) => (x.a >= 2 ? 2 : 0);"],
   ["a count of none told as one in the year", '"none in " + x.n, text', '"1 in " + x.n, text'],
   ["a report's move put to the test", 'if (x.event === true) return { ...out, state: "event", level: null };', ""],
+  ["a range that holds zero taken as a decided sign", "sure: span === null || Math.abs(own) > span", "sure: true"],
   ["a chance of nothing", "p: (hits + 1) / (x.n + 1)", "p: hits / x.n"],
   ["small moves left out of the correction", 'if (!level) return { ...out, state: "below", p: 1 };', 'if (!level) return { ...out, state: "below", p: null };'],
   ["an ordinary day counted for one name", 'reduce((a, x) => a + (x.n > 0 && Number.isInteger(x[key]) ? x[key] / x.n : 0), 0)', 'reduce((a, x) => Math.max(a, x.n > 0 && Number.isInteger(x[key]) ? x[key] / x.n : 0), 0)'],
@@ -89,6 +92,14 @@ for (const [name, from, to] of [
   planted++;
 }
 ok(/<i hidden data-defer="own" data-src="[^"]+flows-moves-own\.js\?v=\d+"><\/i>/.test(HTML) && !/<script[^>]+flows-moves-own/.test(HTML), "the view's file is declared as its own group and is not on the page until it is asked for");
+
+{
+  const scene = (src) => { const ctx = { Math, Number, Array, Object, String, JSON, Map, Set }; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(src, ctx); return ctx.__MovesSceneTest.toneOf; };
+  const holds = (tone) => tone({ z: 2.4, sure: false }) === "flat" && tone({ z: 2.4, sure: true }) === "up" && tone({ z: -2.4 }) === "down" && tone({ z: 0 }) === "flat";
+  ok(holds(scene(file(SCENE))), "THE PICTURE LEAVES AN OPEN SIGN GREY, and a decided one its colour");
+  ok(!holds(scene(once(file(SCENE), 'q.sure === false ? "flat" : ', ""))), "PLANTED, a light coloured by a sign its range leaves open");
+  planted++;
+}
 
 const CLOSED = Date.parse("2026-10-16T22:10:00Z"), OPEN = Date.parse("2026-10-19T15:00:00Z"), MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json" };
 const CLOSES = (t) => Array.from({ length: 60 }, (_, i) => (i < 18 ? 200 - i : 40 + i) + (t.length % 3));
@@ -116,8 +127,8 @@ async function visit(browser, { size = [1440, 820], now = CLOSED, own = () => ({
     return json({ status: "pending" });
   });
   await page.clock.install({ time: new Date(now) });
+  W.run = stepper(page, W, { step: 200, rest: 30 });
   await page.goto("https://example.test/flows/moves/" + hash, { waitUntil: "load" });
-  W.run = async (ms, step = 200) => { for (let t = 0; t < ms; t += step) { W.gone += step; await page.clock.runFor(step); if (step < 5000) await page.waitForTimeout(8); } await page.waitForTimeout(30); };
   W.until = async (test, arg, most = 160) => { for (let i = 0; i < most; i++) { if (await page.evaluate(test, arg)) return true; W.gone += 100; await page.clock.runFor(100); await page.waitForTimeout(30); } return false; };
   return W;
 }
@@ -161,7 +172,9 @@ function viewRules(rule, g, b, where, o = {}) {
   } else rule(where + "the curve is drawn", false);
   const want = ordered(rows.filter((x) => !eventful(x)));
   rule(where + "THE LIST RUNS BY THE OWN PART IN USUAL DAYS, reports kept out of it", g.head === "On their own" && g.rows.length > 3 && g.rows.every((r, i) => r.t === want[i].t));
-  rule(where + "EACH ROW'S FIGURES ARE THE SPLIT'S: the day, its own part, its size and how often", g.rows.every((r, i) => { const x = want[i]; return (r.chg === null || r.chg === pct(x.chg, 1)) && r.own === pct(x.own, 2) && r.m === signed(x.m) && (r.how === null || r.how === often(x)) && r.tone === (x.m > 0 ? "up" : x.m < 0 ? "down" : null) && r.td === null; }));
+  rule(where + "EACH ROW'S FIGURES ARE THE SPLIT'S: the day, its own part, its size and how often", g.rows.every((r, i) => { const x = want[i]; return (r.chg === null || r.chg === pct(x.chg, 1)) && r.own === pct(x.own, 2) && r.m === signed(x.m) && (r.how === null || r.how === often(x)) && r.tone === (x.m === 0 || Math.abs(x.own) <= x.span ? "mut" : x.m > 0 ? "up" : "down") && r.td === null; }));
+  if (g.rows.some((r, i) => Math.abs(want[i].own) <= want[i].span)) rule(where + "A SIGN THE SPLIT LEAVES OPEN is left uncoloured in the list and said to be open", g.rows.every((r, i) => /Its sign is not decided\./.test(r.label) === Math.abs(want[i].own) <= want[i].span));
+  else if (o.open) rule(where + "a row whose sign is open is on the list", false);
   rule(where + "a row is spoken with both figures", g.rows.every((r, i) => r.label.includes(signed(want[i].m) + " usual days on its own, " + pct(want[i].own, 2) + " in a day of " + pct(want[i].chg, 2) + ".")));
   const test = flagged(rows);
   rule(where + "the foot says who was not split and what the correction left", g.foot.includes(b.t.length - rows.length + " names are not split: too few of the group priced, or no price.") && g.foot.includes("Corrected for " + test.m + " names, " + test.flagged + " of " + test.tested + " large moves" + (test.flagged === 1 ? " stands out." : " stand out.")));
@@ -181,8 +194,8 @@ const WORLDS = {
     await w.run(600);
     let g = await read(w);
     rule("one read brings every name, and the address keeps the view", w.asked.filter((a) => a.startsWith("relations")).join() === "relations?own=1" && /view=own/.test(g.hash) && g.on === "On its own");
-    viewRules(rule, g, NIGHT, "after the close: ", { one: true });
-    rule("the legend says what is taken out", /^each move less its market and group parts/.test(g.legend) && /own usual days/.test(g.label));
+    viewRules(rule, g, NIGHT, "after the close: ", { one: true, open: true });
+    rule("the legend says what is taken out and what grey means", /^each move less its market and group parts; hollow, a report within \d+ sessions; grey, no sign decided$/.test(g.legend) && /own usual days/.test(g.label));
     const first = rowsOf(NIGHT).find((x) => x.t === "BIGUP");
     await w.page.evaluate(() => { const r = [...document.querySelectorAll("#mvNow .lx-tb .lx-tr")].find((e) => e.querySelector(".lx-tk").textContent === "BIGUP"); r.querySelector(".lx-go").click(); });
     await w.until(() => document.getElementById("mvCardT").textContent === "BIGUP" && !/Reading the year/.test(document.getElementById("mvDetail").textContent));
@@ -215,13 +228,13 @@ const WORLDS = {
     if (!(await drawn(w))) { rule("the view is drawn", false); return w; }
     await w.run(600);
     viewRules(rule, await read(w), { ...first, readAt: new Date(OPEN - 7 * 6e4).toISOString() }, "in the session: ", { one: true });
-    const n = w.asked.filter((a) => a.startsWith("relations")).length;
+    const count = () => w.asked.filter((a) => a.startsWith("relations")).length, n = count();
     await w.run(7 * 6e4, 3e4);
-    rule("rows that are not yet old are not asked for again", w.asked.filter((a) => a.startsWith("relations")).length === n);
+    rule("rows that are not yet old are not asked for again", count() === n);
     await w.run(4 * 6e4, 3e4);
     await w.run(600);
     const g = await read(w);
-    rule("THE NEXT ROWS ARE READ A MINUTE AFTER THEY ARE DUE, once", w.asked.filter((a) => a.startsWith("relations")).length === n + 1);
+    rule("THE NEXT ROWS ARE READ A MINUTE AFTER THEY ARE DUE, once", count() === n + 1);
     viewRules(rule, g, { ...next, readAt: new Date(OPEN + 8 * 6e4).toISOString() }, "with the next rows: ", { one: true });
     return w;
   },
@@ -245,7 +258,7 @@ const WORLDS = {
     await w.page.evaluate(() => [...document.querySelectorAll("#mvSay button, #mvSay a")][0].click());
     if (!(await drawn(w))) { rule("a retry draws the view", false); return w; }
     await w.run(500);
-    viewRules(rule, await read(w), NIGHT, "after a retry: ", { one: true });
+    viewRules(rule, await read(w), NIGHT, "after a retry: ", { one: true, open: true });
     return w;
   },
   async tablet(go, rule) {
@@ -270,10 +283,12 @@ const WORLDS = {
     await w.run(500);
     const g = await read(w), seg = () => w.page.evaluate(() => {
       const s = document.querySelector("#mvView .ui-seg"), r = s.getBoundingClientRect(), tools = [...document.querySelectorAll(".mv-title .mv-tools :is(button, summary)")].map((e) => e.getBoundingClientRect()).filter((q) => q.width), stamp = document.getElementById("mvStamp"), of = stamp.getBoundingClientRect();
-      const all = [...s.querySelectorAll(".ui-seg-i")].map((b) => ({ q: b.getBoundingClientRect(), fits: b.scrollWidth <= b.clientWidth + 1 }));
+      const reach = (b, q, by) => { let k = 0; while (k < 22 && b.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2 + by * (k + 1)))) k++; return k; };
+      const all = [...s.querySelectorAll(".ui-seg-i")].map((b) => { const q = b.getBoundingClientRect(); return { q, fits: b.scrollWidth <= b.clientWidth + 1, tall: reach(b, q, -1) + reach(b, q, 1) + 1 }; });
       return {
         side: s.scrollWidth - s.clientWidth, wide: all.map((b) => Math.round(b.q.width * 10) / 10),
-        all: all.map((b) => b.fits && b.q.left >= r.left - 1 && b.q.right <= r.right + 1 && b.q.width >= 43.5),
+        tall: all.map((b) => b.tall),
+        all: all.map((b) => b.fits && b.tall >= 44 && b.q.left >= r.left - 1 && b.q.right <= r.right + 1 && b.q.width >= 43.5),
         stamp: [...stamp.querySelectorAll("span")].map((e) => ({ t: e.textContent, q: e.getBoundingClientRect() })).filter((e) => e.q.width && e.q.bottom <= of.bottom + 1).map((e) => ({ t: e.t, free: e.q.right <= of.right + 1 && tools.every((q) => e.q.right <= q.left + 4) })),
         clear: r.left >= 0 && r.right <= innerWidth && tools.length === 3 && tools.every((q) => q.right <= innerWidth && (q.left >= r.right || q.top >= r.bottom || q.bottom <= r.top)),
       };
@@ -281,7 +296,7 @@ const WORLDS = {
     viewRules(rule, g, NIGHT, "on a phone: ");
     const first = await seg();
     if (SHOW && !stands(first)) console.log(390, JSON.stringify(first));
-    rule("ON A PHONE all four pictures stand in the switch, whole and a thumb wide, the session's time beside the tools, over rows a thumb tall", stands(first) && g.rows.every((r) => r.h >= 43.5));
+    rule("ON A PHONE all four pictures stand in the switch, whole, a thumb wide and tall, the session's time beside the tools, over rows a thumb tall", stands(first) && g.rows.every((r) => r.h >= 43.5));
     for (const [width, height] of [[375, 667], [360, 740], [320, 568]]) {
       await w.page.setViewportSize({ width, height });
       await w.run(500);
@@ -296,7 +311,7 @@ const WORLDS = {
 const PLANTS = [
   ["the list ranked by the whole move", ["night"], { [MOVES]: (s) => once(s, "const byA = (a, b) => b.a - a.a || cmp(a.t, b.t);", "const byA = (a, b) => (b.own !== undefined ? Math.abs(b.chg) - Math.abs(a.chg) : b.a - a.a) || cmp(a.t, b.t);") }],
   ["a size rounded in binary", ["night"], { [MOVES]: (s) => once(s, "const usual = (m) => F.signed(m, 1);", "const usual = signed;") }],
-  ["the whole move printed as the name's own", ["night"], { [MOVES]: (s) => once(s, "f: (n, r) => put(n, F.pct(r.own, 2, true), toneOf(dirOf(r.own)))", "f: (n, r) => put(n, F.pct(r.chg, 2, true), toneOf(dirOf(r.own)))") }],
+  ["the whole move printed as the name's own", ["night"], { [MOVES]: (s) => once(s, "put(n, F.pct(r.own, 2, true), openSign(r)", "put(n, F.pct(r.chg, 2, true), openSign(r)") }],
   ["A BELL DRAWN AS IF IT WERE THEIR YEAR", ["night"], { [MOVES]: (s) => once(s, "{ curve: M.own ? OWN().curve(M.own.year) : null,", "{ curve: null,") }],
   ["what options priced printed in the tails", ["night"], { [MOVES]: (s) => once(s, 'want: "usually ", grow: true', 'want: "options priced ", grow: true') }],
   ["the split read on every visit", ["night"], { [MOVES]: (s) => once(s, 'if (S.view === "own" && !S.own && !S.ownAsked) loadOwn(false);', "if (!S.own && !S.ownAsked) loadOwn(false);") }],
@@ -306,8 +321,10 @@ const PLANTS = [
   ["last night's day on live rows", ["live"], { [MOVES]: (s) => once(s, '(b.live ? " \u00b7 " + F.time(b.readAt) : " \u00b7 at the close")', '" \u00b7 at the close"') }],
   ["a failed read with no way back", ["failed"], { [MOVES]: (s) => once(s, "S.ownRetry = true;", "") }],
   ["a night with no split drawn at zero", ["pending"], { [OWN]: (s) => once(s, 'const lack = (body) => (body && body.status === "ok" && Array.isArray(body.t) ? null :', 'const lack = (body) => (body && Array.isArray(body.t) ? null : body && body.status === "pending" ? "" :') }],
+  ["an open sign coloured like any other", ["night"], { [MOVES]: (s) => once(s, 'v === null ? null : openSign(r) ? "mut" : toneOf(dirOf(v)));', "v === null ? null : toneOf(dirOf(v)));") }],
   ["a night with no split shown as three empty frames", ["pending"], { [CSS]: (s) => once(s, ", .mv[data-bare] > :not(.mv-title, .mv-lead)", "") }],
   ["A SWITCH SQUEEZED BESIDE THE TOOLS, its words over one another", ["phone"], { [CSS]: (s) => once(s, "  .mv-view { flex: 1 0 100%; }\n", "") }],
+  ["a button under the switch that takes its presses", ["phone"], { [CSS]: (s) => once(s, "  .flows-body[data-lux=\"1\"] .mv .mv-ibtn::after { inset: 0; }\n", "") }],
   ["a phone that never says which session it shows", ["phone"], { [CSS]: (s) => once(s, "  .mv .mv-stamp { display: block; flex: 1 1 0; height: 44px; line-height: 44px; white-space: normal; }\n", "") }],
   ["reports mixed into the list of the day", ["night"], { [MOVES]: (s) => once(s, "return { now: S.earn ? ev : ok.filter((x) => !x.event).sort(byA)", "return { now: S.earn ? ev : ok.slice().sort(byA)") }],
 ];

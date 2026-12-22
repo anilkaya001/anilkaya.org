@@ -8,6 +8,7 @@ import { phaseView } from "../../shared/flows-live-worker.js";
 import * as PAGES from "../../shared/flows-pages.js";
 import { relationsOf } from "../../shared/flows-relations.js";
 import { nightlyEmit } from "./nightly-emit.mjs";
+import { stepper } from "./virtual-clock.mjs";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const T = "AAPL", DAY0 = "2026-08-24", DAY = "2026-08-25";
@@ -71,8 +72,8 @@ export async function openName(browser, { size = "desk", now = CLOSED, api = () 
     return json({ status: "pending" });
   });
   await page.clock.install({ time: new Date(now) });
+  W.run = stepper(page, W);
   await page.goto("https://example.test/flows/ticker/?t=" + ticker + hash, { waitUntil: "load" });
-  W.run = async (ms, step = 500) => { for (let t = 0; t < ms; t += step) { W.gone = (W.gone || 0) + step; await page.clock.runFor(step); if (step < 5000) await page.waitForTimeout(8); } await page.waitForTimeout(25); };
   W.until = async (test, arg, most = 160) => { for (let i = 0; i < most; i++) { if (await page.evaluate(test, arg)) return true; W.gone = (W.gone || 0) + 100; await page.clock.runFor(100); await page.waitForTimeout(35); } return false; };
   return W;
 }

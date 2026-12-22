@@ -178,6 +178,7 @@
 @media (pointer: coarse) {
   .mv-sel select { height: 44px; }
   .mv-hold, .mv .mv-ibtn, .mv-foot .ui-more, .mv-go .ui-more, .mv #mvClear { min-width: 44px; min-height: 44px; }
+  .flows-body[data-lux="1"] .mv .mv-ibtn::after { inset: 0; }
 }
 @media (forced-colors: active) {
   .mv-svg .pt[data-sel] { stroke: Highlight; }
