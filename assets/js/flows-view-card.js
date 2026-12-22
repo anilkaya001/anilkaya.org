@@ -71,7 +71,7 @@
     point(svg, X(card.share), Math.min(y1, Y(card.against)), { tone: "ice", r: 2.4, k: 0.8 });
     const w = 46, x = X(card.share), y = Y(card.growth), under = !cap && Y(0) - y > 30;
     s("text", { class: "vw-tag", x: f1(under ? Math.min(W - w / 2, Math.max(w / 2, x)) : Math.max(w, x - 9)), y: f1(under ? y + 20 : y - (cap ? 4 : 8)), "text-anchor": under ? "middle" : "end", text: gain(card.growth) }, svg);
-    if (cap && wide) s("text", { class: "lx-tx-3", x: f1(Math.min(W - 40, Math.max(44, X(card.full.share)))), y: 10, "text-anchor": "middle", text: gain(top) + " at " + F.pct(card.full.share, 0) }, svg);
+    if (cap && wide) s("text", { class: "lx-tx-3", x: f1(Math.min(W - 40, Math.max(x + 48, X(card.full.share)))), y: 10, "text-anchor": "middle", text: gain(top) + " at " + F.pct(card.full.share, 0) }, svg);
     const step = ticksOf(0, to, wide ? 4 : 3);
     for (const u of step) {
       const x = X(u), first = u === 0, last = x > W - 22;

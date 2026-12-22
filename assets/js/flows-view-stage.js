@@ -4,13 +4,7 @@
   if (!X || !scene || !UI.viewKit || UI.viewStage) return;
   const { s, F, clamp } = UI, { hue, hot, f1, toneOf } = X, K = UI.viewKit;
   const HALO = Object.freeze([[6.5, 0.035], [3.4, 0.08], [2, 0.16]]), TONES = Object.freeze(["ice", "white", "up", "down"]);
-  const COUNTS = Object.freeze([scene.COUNT.few, 500, scene.COUNT.many, 2000]), PITCH = 9.5, FONT = Object.freeze({ s: "400 11px ", m: "500 13px ", n: "500 11px " });
-
-  function layout(W, H, split = 1) {
-    const phone = W < 620, short = H < 420, top = phone ? 58 : 62, foot = H - 22, room = Math.max(90, foot - top), gap = phone || short ? 14 : 20, pay = Math.round(room * (phone ? 0.32 : 0.31));
-    return { W, H, phone, top, base: foot - (pay + gap) * split, payTop: foot - pay, payBot: foot - (short ? 12 : 18), foot };
-  }
-  const countFor = (area) => COUNTS.reduce((best, n) => (Math.sqrt(area / n) >= PITCH ? n : best), COUNTS[0]);
+  const FONT = Object.freeze({ s: "400 11px ", m: "500 13px ", n: "500 11px " }), { layout } = K;
 
   function create(host, canvas) {
     const g = canvas.getContext("2d"), svg = s("svg", { class: "vw-svg", "aria-hidden": "true", focusable: "false" });
@@ -224,5 +218,5 @@
     });
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { viewStage: Object.freeze({ create, layout, countFor }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { viewStage: Object.freeze({ create }) }));
 })();

@@ -92,6 +92,13 @@
     return { cols: out, below: count * a[0], above: count * (1 - a[n + 1]) };
   }
 
-  const viewKit = Object.freeze({ TICKER, DAY, LOT, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, payAt, payPoints, level, liveOf, lattice });
+  const COUNTS = Object.freeze([200, 500, 1000, 2000]), PITCH = 9.5;
+  const countFor = (area) => COUNTS.reduce((best, n) => (Math.sqrt(area / n) >= PITCH ? n : best), COUNTS[0]);
+  function layout(W, H, split = 1) {
+    const phone = W < 620, short = H < 420, top = phone ? 58 : 62, foot = H - 22, room = Math.max(90, foot - top), gap = phone || short ? 14 : 20, pay = Math.round(room * (phone ? 0.32 : 0.31));
+    return { W, H, phone, top, base: foot - (pay + gap) * split, payTop: foot - pay, payBot: foot - (short ? 12 : 18), foot };
+  }
+
+  const viewKit = Object.freeze({ TICKER, DAY, LOT, COUNTS, PITCH, countFor, layout, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, payAt, payPoints, level, liveOf, lattice });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { viewKit }));
 })();

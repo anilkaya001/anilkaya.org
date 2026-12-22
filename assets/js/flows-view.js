@@ -273,9 +273,9 @@
     st.wantTall = Math.max(...top);
     if (st.count && st.user) return;
     let crest = 0;
-    const [a, b] = st.goal, full = UI.viewStage.layout(L.W, L.H);
+    const [a, b] = st.goal, full = K.layout(L.W, L.H);
     for (let i = 0; i <= 80; i++) { const S = a + (b - a) * i / 80; crest = Math.max(crest, law.pdf(Math.log(S / law.F)) / S); }
-    st.count = UI.viewStage.countFor((full.base - full.top) * L.W / (b - a) / crest);
+    st.count = K.countFor((full.base - full.top) * L.W / (b - a) / crest);
   }
 
   function ease(dt) {
