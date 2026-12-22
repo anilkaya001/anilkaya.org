@@ -261,16 +261,20 @@ a:hover { text-decoration-color: currentColor; }
   position: absolute;
   inset: 0 0 -18px;
   z-index: -1;
-  background: linear-gradient(var(--lx-void) 30%, transparent);
+  background: var(--mat-chrome);
+  -webkit-backdrop-filter: blur(16px) saturate(1.8);
+  backdrop-filter: blur(16px) saturate(1.8);
+  -webkit-mask-image: linear-gradient(#000 62%, transparent);
+  mask-image: linear-gradient(#000 62%, transparent);
   opacity: 0;
   transition: opacity 200ms linear;
   pointer-events: none;
 }
-[data-lift] > .topbar::before { opacity: 0.92; }
+[data-lift] > .topbar::before { opacity: 1; }
 @supports (animation-timeline: scroll()) {
   .topbar::before { animation: site-lift linear both; animation-timeline: scroll(root); animation-range: 0 48px; }
 }
-@keyframes site-lift { to { opacity: 0.92; } }
+@keyframes site-lift { to { opacity: 1; } }
 .topbar__brand {
   position: relative;
   flex: none;
@@ -545,12 +549,12 @@ a:hover { text-decoration-color: currentColor; }
 @keyframes lx-in { from { opacity: 0; filter: blur(9px); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
-  .topbar::before { animation: none; }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root { --label-2: var(--lx-ink-2); --label-3: var(--lx-ink-3); --sep: var(--lx-rule); --sep-strong: var(--lx-rule-2); --lx-pane: var(--surface-1); --lx-pane-2: var(--surface-2); --lx-float: var(--surface-2); --mat-side: var(--surface-1); --ground: var(--lx-void); }
-  .pill { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .pill, .topbar::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topbar::before { background: var(--lx-void); }
 }
 @media (forced-colors: active) {
   body::before { display: none; }
