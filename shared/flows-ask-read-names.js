@@ -124,6 +124,7 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
   const sure = (i) => hits.some((h) => i >= h.i && i < h.j);
   for (let p = 0; p < n; p++) {
     if (used.has(p) || taken(p) || NEVER.has(w[p]) || NOT_A_NAME.has(w[p]) || w[p].length < 3 || n === 1 && TAGGED.has(w[p])) continue;
+    if (w[p] === "delta" && !VERB_NEXT.has(w[p + 1] || "") && (/^(?:whats|explain|define)$/.test(w[p - 1] || "") || w[p - 2] === "what" && /^(?:is|are|does)$/.test(w[p - 1]))) continue;
     const said = toks[p].cap && p > 0 && !titled && !shouted, own = table.first.get(w[p]) || [], more = said ? table.inside.get(w[p]) || [] : [], up = w[p].toUpperCase();
     const slot = slotted(w, p, 1, sure);
     const firm = p === 0 && LEVEL_NEXT.has(w[1] || "") && /^\$?\d/.test(w[2] || "") || p === 0 && /^(?:vs|versus)$/.test(w[1] || "") || p > 0 && p === n - 1 && /^(?:vs|versus)$/.test(w[p - 1]);

@@ -120,7 +120,7 @@ export function sayAsk(q) {
       return (lead + " " + (q.verb === "finishes" ? (q.verbSaid ? "finishes " : "") + s : q.verb + " " + (q.dir && q.stay && q.verb === "stays" ? q.dir + " " : "") + priceText(q)) + at(q)).replace(/ {2,}/g, " ");
     }
     case "contract": return (q.end === "worthless" ? "will " : "") + who(q) + " " + levelText(q.strike) + (q.right === "C" ? " call" : " put") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "") + (q.greek ? " " + greekText(q.greek) : "") + (q.judged ? " rich or cheap" : "") + (q.end === "worthless" ? " expire worthless" : q.end ? " in the money" : "");
-    case "move": return "expected move for " + who(q) + (q.report ? " earnings" : q.guess === "h" ? "" : " " + sessionsText(q.h));
+    case "move": return "expected move for " + who(q) + (q.report ? " earnings" : q.guess === "h" && q.h === 5 ? "" : " " + sessionsText(q.h));
     case "vol": return q.judged ? "is " + who(q) + " implied volatility rich or cheap" : who(q) + " implied volatility";
     case "smile": return who(q) + " smile" + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "gamma": return who(q) + (q.level ? " " + WALL_SAID[q.level] : " dealer gamma");

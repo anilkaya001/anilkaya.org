@@ -130,6 +130,8 @@ export function numbersIn(toks, taken = () => false) {
     if (m && plainNum(m[1]) > 0) { put({ kind: "strike", v: plainNum(m[1]), right: m[2].toUpperCase() }); continue; }
     if (/^\$?\d+(?:\.\d+)?(?:k|m|mm|bn|b|t|mn|million|billion)$/.test(raw)) { put({ kind: "amount" }); continue; }
     if (Object.hasOwn(SPELLED, raw) && /^(?:typical|sigma|standard|sd)$/.test(next)) { put({ kind: "count", v: SPELLED[raw] }); continue; }
+    m = /^\$?(\d[\d,]*(?:\.\d+)?)\+$/.exec(raw) || (/^(?:sub|sub-)$/.test(prev) ? /^\$?(\d[\d,]*(?:\.\d+)?)$/.exec(raw) : null);
+    if (m && plainNum(m[1]) > 0) { const below = !raw.endsWith("+"); put({ kind: "price", v: plainNum(m[1]), cash: raw.includes("$"), side: below ? "below" : "above", ...(below ? { lead: i - 1 } : {}) }); continue; }
     if (!PRICE.test(raw)) continue;
     const v = plainNum(raw), cash = raw.includes("$") || /^(?:dollars|dollar|bucks)$/.test(next);
     if (!(v > 0)) { put({ kind: "count", v }); continue; }
