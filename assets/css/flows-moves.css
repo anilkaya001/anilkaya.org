@@ -188,8 +188,8 @@
   .mv-view { flex: 1 0 100%; }
   .flows-body .mv .mv-view .ui-seg { width: 100%; grid-auto-columns: 1fr; }
   .flows-body .mv .mv-view .ui-seg button { padding: 0 4px; }
-  .mv .mv-stamp { display: block; flex: 1 1 0; height: 44px; line-height: 44px; white-space: normal; }
-  .mv-stamp span { display: inline-block; white-space: pre; }
+  .mv .mv-stamp { display: flex; flex-wrap: wrap; flex: 1 1 0; height: 44px; line-height: 44px; }
+  .mv-stamp span { white-space: pre; }
 }
 @media (max-width: 385.98px) {
   .flows-body .mv .mv-tools { gap: 4px; }

@@ -325,7 +325,7 @@ const PLANTS = [
   ["a night with no split shown as three empty frames", ["pending"], { [CSS]: (s) => once(s, ", .mv[data-bare] > :not(.mv-title, .mv-lead)", "") }],
   ["A SWITCH SQUEEZED BESIDE THE TOOLS, its words over one another", ["phone"], { [CSS]: (s) => once(s, "  .mv-view { flex: 1 0 100%; }\n", "") }],
   ["a button under the switch that takes its presses", ["phone"], { [CSS]: (s) => once(s, "  .flows-body[data-lux=\"1\"] .mv .mv-ibtn::after { inset: 0; }\n", "") }],
-  ["a phone that never says which session it shows", ["phone"], { [CSS]: (s) => once(s, "  .mv .mv-stamp { display: block; flex: 1 1 0; height: 44px; line-height: 44px; white-space: normal; }\n", "") }],
+  ["a phone that never says which session it shows", ["phone"], { [CSS]: (s) => once(s, "  .mv .mv-stamp { display: flex; flex-wrap: wrap; flex: 1 1 0; height: 44px; line-height: 44px; }\n", "") }],
   ["reports mixed into the list of the day", ["night"], { [MOVES]: (s) => once(s, "return { now: S.earn ? ev : ok.filter((x) => !x.event).sort(byA)", "return { now: S.earn ? ev : ok.slice().sort(byA)") }],
 ];
 for (const [name, , patch] of PLANTS) for (const [f, build] of Object.entries(patch)) ok(build(file(f)) !== file(f), `PLANTED, ${name}: the build applies`);
