@@ -26,7 +26,8 @@
         put = slant ? "<i" + (hat ? ' class="' + hat + '"' : "") + ">" + greek + "</i>" : hat ? '<span class="' + hat + '">' + greek + "</span>" : greek;
       } else if (barred) put = (math ? "<i>" : "") + (barred === "\u0233" ? "y\u0304" : "g\u0304") + (math ? "</i>" : "");
       else if (word && math && word.length === 1 && !(/[EP]/.test(word) && /^[[(]/.test(text.slice(m.index + all.length)))) put = "<i>" + word + (accent || "") + "</i>";
-      out += esc(text.slice(at, m.index)) + put;
+      const plain = esc(text.slice(at, m.index));
+      out += (table ? plain.replace(/ = $/, "\u00a0=\u00a0") : plain) + put;
       at = m.index + all.length;
     }
     return out + esc(text.slice(at));
@@ -793,7 +794,7 @@
 
   function wireResize(splitEl, handle) {
     const saved = store.guideWidth();
-    let lastP = (saved >= 25 && saved <= 72) ? saved : splitEl.classList.contains("is-figure") ? 30 : 46;
+    let lastP = (saved >= 25 && saved <= 72) ? saved : splitEl.classList.contains("is-figure") ? 30 : matchMedia("(min-width: 1200px)").matches ? 36 : 46;
     if (saved >= 25 && saved <= 72) splitEl.style.setProperty("--guideW", saved + "%");
     const persist = () => { if (lastP >= 25 && lastP <= 72) store.setGuideWidth(lastP); };
     const set = (p) => {

@@ -652,6 +652,8 @@ def _grab_figs():
   const HREF = "http://www.w3.org/1999/xlink";
   let drawn = 0;
 
+  const signs = (text) => String(text || "").replace(/ ?-> ?/g, " \u2192 ").replace(/<=/g, "\u2264").replace(/>=/g, "\u2265").replace(/!=/g, "\u2260").replace(/\+\/-/g, "\u00b1").replace(/(^|[\s=(,[])-(?=\d)/g, "$1\u2212");
+
   function vector(text) {
     const doc = new DOMParser().parseFromString(text, "image/svg+xml"), svg = doc.documentElement;
     if (!svg || svg.nodeName !== "svg" || doc.querySelector("parsererror")) return null;
@@ -678,6 +680,7 @@ def _grab_figs():
       const id = node.getAttribute("id");
       if (id && used.has(id)) node.setAttribute("id", mark + id); else node.removeAttribute("id");
     }
+    for (const node of svg.querySelectorAll("text, tspan")) if (!node.childElementCount) { const said = signs(node.textContent); if (said !== node.textContent) node.textContent = said; }
     const live = document.importNode(svg, true);
     live.removeAttribute("width"); live.removeAttribute("height"); live.removeAttribute("version");
     live.setAttribute("class", "plot__svg");
@@ -692,6 +695,8 @@ def _grab_figs():
     if (!made) { box.append(picture(String(item))); return box; }
     const svg = vector(made.svg);
     if (!svg) return null;
+    for (const key of ["title", "x", "y"]) if (made[key]) made[key] = signs(made[key]);
+    made.keys = made.keys.map(([name, ...rest]) => [signs(name), ...rest]);
     if (made.title || made.keys.length) {
       const cap = document.createElement("figcaption"); cap.className = "plot__cap";
       if (made.title) { const p = document.createElement("p"); p.className = "plot__title"; p.textContent = made.title; cap.append(p); }
