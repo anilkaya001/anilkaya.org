@@ -2,7 +2,7 @@ export const wordSet = (text) => new Set(text.split(/\s+/).filter(Boolean));
 
 export const COMMON = wordSet("a about above abs ace act add after again age ago ahead ai air all almost also am american amp an and angle another ant any anyone app apps are arm around art as ask at atm atr away back bad ball band bank banks be bear bearish beat beats been before being below best bet better beyond big bigger biggest bill bit block blue book both box brown bull bullish but buy buying by cake call calls can cap car care case cash cat cede change cheap check chip chips clear close closed code cost could cut cuts data date day days deal dealer dealers dec deck delta did do doc does down drop dte due each earn early eat economy edge end energy enough etf etfs eu even ever every ex expect expiry eye face fact fall fast fda fed feel few fig find fine first five flat flex flow flows fly fomc for form four free fresh friday from fun fund funds future fx gain gains gamma gap gas gdp get give global go going gold good got grab great group grow had has have he head hear her here high higher him his hit hold home hood hot hour how i if in inch index into iot ipo is it item its iv iv30 jan job jobs june just keep key know land large last late lead leader lean least less let level levels life light like line link list lite live long look love low lower lunar lunch lung mad made main make man many mar march mark market matter may me mean met might mind mod model moment monday money month months moon more most move moved moves much must my name names near need net never new news next night nine no none nor not note now of off office oi oil ok okay old on one only open opinion option options or order other otm our out over own pace pair part past path pattern pay pe peer peers pen people per pick pin place plan play please plug pm point pool poor pop post power ppi pre price prices prime print pull pure put puts question quick quiet race rally range rank rate rates ratio read real reason red rent rest rich right rise risk road rock roll room rose row rsi rule run rv safe sales same saw say says scale sea sec see sell selling sent set seven shake shares she shop short should show side sign silver since six size skew sky slow small smile snap snow so soft some son soon spend spot spread square star start stay step still stock stocks stop strategy strong such sun super swing ta take talk tap target team tech tell ten term test than that the their them then there these they thing things think this three ticker tide tile time times to today too top touch trade trades trading tree trend true trust try turn tuesday two uk under unity until up us usd use used using utc value vega very via view visa vol volume vrp vs wait wall walls want war was watch wave way we week weeks weather well went were wet what when where which while who whose why wide will win wing wise with wolf wood word words work world worth would write x year years yes yet yoga you young your ytd");
 
-export const GLUE = wordSet("a an the of for in on at to from by with into onto about as is are was were be been being am do does did done has have had can could would will shall may might must i me my mine we us our you your it its they them their he she this that these those there here so then just only even really very quite pretty please pls plz show give tell get see look looking find list let lets hey hi hello yo ok okay thanks thank ty want like know think think say much many some any all each every kind sort type bit lot right now currently rn atm still yet already ever again also too both and or but well actually basically maybe perhaps hmm um uh what whats which who whom whose when where how wanna gonna gotta going go goes one ones thing things me's stuff got need does's current latest recent overall general generally around near doing i'm im i'd id ill whats's");
+export const GLUE = wordSet("r u ur n than whats wheres whos hows whens a an the of for in on at to from by with into onto about as is are was were be been being am do does did done has have had can could would will shall may might must i me my mine we us our you your it its they them their he she this that these those there here so then just only even really very quite pretty please pls plz show give tell get see look looking find list let lets hey hi hello yo ok okay thanks thank ty want like know think much many some any all each every kind sort type bit lot right now currently rn atm still yet already ever again also too both and or but well actually basically maybe perhaps hmm um uh what whats which who whom whose when where how wanna gonna gotta going go goes one ones thing things me's stuff got need does's current latest recent overall general generally around near doing i'm im i'd id ill whats's");
 
 const phrases = (text) => text.split("|").map((x) => x.trim()).filter(Boolean);
 const E = (tag, val, text) => ({ tag, val, list: phrases(text) });
@@ -14,11 +14,11 @@ export const LEXICON = Object.freeze([
   E("cause", 1, "why|how come|reason|reasons|because|cause|causes|caused|causing|whats behind|what is behind|what drove|whats driving|what is driving|what made"),
   E("advice", 1, "should i|should we|would you|do you recommend|recommend|recommended|good time to|bad time to|worth buying|worth selling|a buy|a sell|what would you do|what should i|can i|is it smart|good idea"),
   E("chance", 1, "chance|chances|probability|probabilities|probable|prob|odds|likelihood|likely|how likely|unlikely|possible|possibility"),
-  E("above", 1, "above|over|past|beyond|exceed|exceeds|exceeding|exceeded|greater than|more than|higher than|at least|no less than|no lower than|not less than|not lower than|not below|not under|north of|upwards of|or more|or higher|or above|or better|or greater|and up|and above|and higher|or over|breaks|break|breaks above|break above|clear|clears|top|tops|topping|cross|crosses|crossing|crosses above"),
+  E("above", 1, "beat|beats|beating|above|over|past|beyond|exceed|exceeds|exceeding|exceeded|greater than|more than|higher than|at least|no less than|no lower than|not less than|not lower than|not below|not under|north of|upwards of|or more|or higher|or above|or better|or greater|and up|and above|and higher|or over|breaks|break|breaks above|break above|clear|clears|top|tops|topping|cross|crosses|crossing|crosses above"),
   E("below", 1, "below|under|beneath|less than|fewer than|lower than|smaller than|at most|no more than|no higher than|not more than|not higher than|not above|not over|south of|or less|or lower|or below|or under|or worse|and below|and lower|breaks below|break below|crosses below|loses|lose"),
   E("between", 1, "between|from|in the range|inside|in a range|range of|range"),
   E("outside", 1, "outside|outside of|out of the range"),
-  E("within", 1, "within|inside of|stay within|stays within|staying within"),
+  E("within", 1, "within|inside of"),
   E("either", 1, "either way|up or down|down or up|higher or lower|above or below|below or above|in either direction|either direction|both ways|both directions|plus or minus|either side|in any direction"),
   E("touch", 1, "hit|hits|hitting|touch|touches|touching|reach|reaches|reaching|get to|gets to|getting to|got to|tag|tags|make it to|makes it to|trade at|trades at|as high as|as low as|see|sees|go to|goes to|run to|runs to|up to|down to|back to|retest|retests"),
   E("stay", 1, "stay|stays|staying|hold|holds|holding|remain|remains|keep|keeps|never leave"),
@@ -32,15 +32,16 @@ export const LEXICON = Object.freeze([
   E("struct", 1, "straddle|straddles|strangle|strangles|spread|spreads|call spread|put spread|credit spread|debit spread|butterfly|butterflies|condor|condors|iron condor|iron condors|iron butterfly|collar|collars|calendar spread|diagonal|covered call|covered calls|cash secured put|cash secured puts|ratio spread|leap|leaps|structure|structures|strategy|strategies|hedge|hedges|hedging|protective put"),
   E("call", "C", "call|calls|c"), E("put", "P", "put|puts|p"),
   E("option", 1, "option|options|contract|contracts|premium|premiums"),
-  E("value", 1, "rich|richer|richest|cheap|cheaper|cheapest|expensive|dear|dearer|dearest|overpriced|underpriced|inexpensive|pricey|priciest|elevated|fairly priced|fair|high for|low for|costly|costliest"),
-  E("low", 1, "low|lower|lowest|least|smallest|bottom|quietest|quiet|fewest|cheap|cheapest|underpriced|inexpensive|minimum|min|weakest|weak|calmest"),
-  E("high", 1, "high|highest|most|largest|biggest|top|greatest|expensive|most expensive|rich|richest|dearest|overpriced|elevated|maximum|max|heaviest|heavily|strongest|strong|wildest|leading|leaders|leader board|widest|best|priciest"),
+  E("measure", "dIv1d", "one day iv change|iv change|change in iv|vol change|rising iv|rising vol|rising volatility|iv rising|vol rising|volatility rising|iv up|vol up|volatility up|iv pop|iv spike|vol spike|iv spikes|iv jump|vol jump|iv movers|vol movers|volatility movers|iv crush|vol crush|falling iv|falling vol|falling volatility|iv falling|vol falling|volatility falling|iv down|vol down|volatility down"),
+  E("value", 1, "most expensive|least expensive|rich|richer|richest|cheap|cheaper|cheapest|expensive|dear|dearer|dearest|overpriced|underpriced|inexpensive|pricey|priciest|elevated|fairly priced|fair|high for|low for|costly|costliest"),
+  E("low", 1, "least expensive|most negative|negative|low|lower|lowest|least|smallest|bottom|quietest|quiet|fewest|cheap|cheapest|underpriced|inexpensive|minimum|min|weakest|weak|calmest"),
+  E("high", 1, "most positive|positive|high|highest|most|largest|biggest|top|greatest|expensive|most expensive|rich|richest|dearest|overpriced|elevated|maximum|max|heaviest|heavily|strongest|strong|wildest|leading|leaders|leader board|widest|best|priciest"),
   E("iv", "iv30", "iv|ivs|implied vol|implied vols|implied volatility|implied volatilities|vol|vols|volatility|volatilities|volatile|implieds|implied|iv30|vega risk"),
   E("measure", "ivp", "iv rank|iv percentile|ivr|volatility rank|vol rank|volatility percentile|vol percentile|percentile"),
   E("measure", "vrp", "variance risk premium|volatility risk premium|vol premium|volatility premium|vrp|implied over realised|implied over realized|implied less realised|implied less realized|implied versus realised|implied versus realized|implied vs realized|implied vs realised|implied against realised|implied against realized"),
   E("measure", "rv20", "realised|realized|realised vol|realized vol|realised volatility|realized volatility|rv|historical volatility|historical vol|hv"),
   E("measure", "ts", "term structure|term slope|inverted|backwardated|backwardation|contango"),
-  E("measure", "si", "short interest|short float|shorted|most shorted|heavily shorted|si|shorts outstanding|days to cover"),
+  E("measure", "si", "short interest|short squeeze|short squeezes|squeeze candidates|short squeeze candidates|short float|shorted|most shorted|heavily shorted|si|shorts outstanding|days to cover"),
   E("measure", "ins3m", "insider|insiders|insider buying|insiders buying|insider net buying|insider selling|insiders selling|insider trades|insider activity"),
   E("measure", "rvol", "relative volume|rel vol|rvol|unusual volume|volume|trading volume"),
   E("measure", "rsi", "rsi|relative strength|relative strength index|overbought|oversold"),
@@ -50,10 +51,10 @@ export const LEXICON = Object.freeze([
   E("measure", "dDelta", "flow delta|directional delta"),
   E("measure", "erq", "beat their implied|beat its implied|beat the implied|exceed their implied|report moves over implied"),
   E("measure", "chg", "day change|daily change|change on the day|percent change"),
-  E("gainers", "high", "gainers|gainer|winners|winner|risers|advancers"), E("gainers", "low", "losers|loser|fallers|decliners|laggards"),
+  E("gainers", "high", "best performers|top performers|best performing|top performing|outperformers|gainers|gainer|winners|winner|risers|advancers"), E("gainers", "low", "worst performers|worst performing|losers|loser|fallers|decliners|laggards"),
   E("expected", 1, "expected move|expected moves|implied move|implied moves|priced move|priced moves|expected range|implied range|expected daily move|implied daily move|priced in|move is priced|how far|how much will|how much can|how much could|how big a move|how big of a move"),
   E("gamma", 1, "gamma|gex|gamma exposure|dealer gamma|dealers gamma|dealer|dealers|call wall|put wall|walls|wall|gamma flip|flip|zero gamma|max pain|pin|pinned|pinning|magnet|support|resistance|key levels|levels|long gamma|dealer hedging"),
-  E("shortgamma", 1, "short gamma|negative gamma"),
+  E("shortgamma", 1, "gamma squeeze|gamma squeeze candidates|short gamma|negative gamma"),
   E("smile", 1, "smile|smiles|skew|skews|skewed|vol surface|volatility surface|surface|wings|risk reversal|risk reversals|25 delta|put skew|call skew"),
   E("partners", 1, "moves with|move with|moves like|move together|moves together|moving with|trade with|trades with|trades like|trade like|tracks|track|follows|correlated|correlated to|correlated with|correlation|correlations|correlates|related|related to|relations|peers|peer|similar|similar to|sympathy|sympathy plays|partners|moving together"),
   E("report", 1, "report|reports|reporting|reported|earnings|earnings date|earnings report|earnings dates|results|quarterly results|er|eps|print date"),
@@ -67,8 +68,8 @@ export const LEXICON = Object.freeze([
   E("drug", 1, "fda|fda dates|fda date|fda decision|pdufa|pdufa dates|drug dates|drug|drugs|drug approval|clinical trial|trials|trial|catalyst|catalysts|biotech catalysts"),
   E("ledger", 1, "ledger|premium ledger|takers|taker|money lean|which way did the money lean|bought or sold|buying or selling|buyers or sellers|net buyers|net sellers|lean"),
   E("board", "both", "board|boards|the boards"), E("board", "up", "bullish board|long board|bullish names|bullish stocks|bullish list"), E("board", "down", "bearish board|short board|bearish names|bearish stocks|bearish list"),
-  E("tide", 1, "tide|market tide|risk on or risk off|risk on|risk off|risk on or off|risk appetite|sentiment|mood|net option premium"),
-  E("sectors", 1, "sectors|sector|which sector|which sectors|sector rotation|sector flows|sector funds|sector etfs|industry groups"),
+  E("tide", 1, "money coming in|money coming in or out|money coming out|money leaving|money entering|money in or out|tide|market tide|risk on or risk off|risk on|risk off|risk on or off|risk appetite|sentiment|mood|net option premium"),
+  E("sectors", 1, "rotation|rotating|where is money flowing|where is the money flowing|where is money going|where is the money going|wheres money going|wheres the money going|wheres money flowing|wheres the money flowing|money flowing|money going|money flow|money flows|sectors|sector|which sector|which sectors|sector rotation|sector flows|sector funds|sector etfs|industry groups"),
   E("market", 1, "the market|market|markets|stock market|the tape|the day|the session|equities|the indices|indices"),
   E("day", 1, "whats happening|what is happening|whats going on|what is going on|what happened|recap|wrap|roundup|summary|summarize|summarise|overview|brief|what matters|catch me up|whats new|what is new"),
   E("mood", 1, "bullish|bearish"),
@@ -76,12 +77,13 @@ export const LEXICON = Object.freeze([
   E("moved", 1, "moved|movers|mover|biggest movers|big movers|outliers|outlier|moved the most|moving the most"),
   E("notes", 1, "neuron|the neuron|live read|live reads|neurons notes"),
   E("waterfall", 1, "waterfall|strong cluster|strong clusters|informed flow|informed|suspicious|ahead of the news|before the news"),
-  E("price", 1, "price|prices|quote|chart|trading|worth|last price|price and levels"),
+  E("price", 1, "priced|pricing|quoted|cost|costs|price|prices|quote|chart|trading|worth|last price|price and levels"),
   E("all", 1, "everything|details|detail|full picture|run down|rundown|about"),
   E("define", 1, "what is|whats|what are|what does|what do|define|definition|definition of|meaning|meaning of|mean|means|explain|explained|how is it computed|how is it calculated|stand for|stands for"),
   E("wide", 1, "names|name|stocks|stock|tickers|ticker|companies|company|shares|anything|anyone|everyone|who|which|whole market|across the market|universe|candidates"),
   E("compare", 1, "compare|compared|comparing|comparison|versus|vs|against|side by side|next to|relative to"),
   E("new", 1, "new|changes|changed|latest"),
+  E("lead", 1, "lead|leads|led|leading|lag|lags|lagging|lagged|outperform|outperforms|outperforming|underperform|underperforms|underperforming|winning"),
   E("steep", 1, "steep|steeper|steepest|flat"),
 ]);
 
@@ -97,7 +99,7 @@ export const SECTOR_NAMES = Object.freeze(["Technology", "Communication Services
 export const SECTOR_WORDS = Object.freeze([
   ["Technology", "technology|tech|software|semis|semi|semiconductor|semiconductors|chipmakers|chip makers|chips|tech stocks"], ["Communication Services", "communication services|communications|telecom|telecoms|media"],
   ["Consumer Cyclical", "consumer cyclical|cyclicals|cyclical|consumer discretionary|discretionary|retail|retailers|autos|automakers"], ["Consumer Defensive", "consumer defensive|defensives|staples|consumer staples"],
-  ["Financial Services", "financial services|financials|financial|banks|bank stocks|insurers|brokers"], ["Healthcare", "healthcare|health care|biotech|biotechs|pharma|pharmaceuticals|drugmakers|drug makers"],
+  ["Financial Services", "financial services|financials|financial|bank|banks|bank stocks|insurers|brokers"], ["Healthcare", "healthcare|health care|biotech|biotechs|pharma|pharmaceuticals|drugmakers|drug makers"],
   ["Industrials", "industrials|industrial|airlines|defense stocks|defence stocks|railroads"], ["Energy", "energy|oil stocks|oil and gas|gas producers|drillers"],
   ["Basic Materials", "basic materials|materials|miners|mining|chemicals|metals"], ["Utilities", "utilities|utility"], ["Real Estate", "real estate|reits|reit"],
 ].map(([name, text]) => Object.freeze({ name, list: Object.freeze(phrases(text)) })));

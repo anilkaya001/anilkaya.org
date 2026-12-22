@@ -1,6 +1,6 @@
 import { ALIASES, fold } from "./flows-bar-rank.js";
 import { FLOOR_FUNDS } from "./flows-floor-funds.js";
-import { COMMON, nearEdit, wordSet } from "./flows-ask-read-words.js";
+import { COMMON, SECTOR_WORDS, nearEdit, wordSet } from "./flows-ask-read-words.js";
 
 export const BRANDS = Object.freeze(Object.fromEntries(("apple AAPL|amazon AMZN|microsoft MSFT|nvidia NVDA|tesla TSLA|google GOOGL|alphabet GOOGL|meta META|facebook META|netflix NFLX|disney DIS|exxon XOM|exxonmobil XOM|chevron CVX|jp morgan JPM|jpmorgan JPM|goldman GS|morgan stanley MS|citi C|citigroup C|bofa BAC|bank of america BAC|" +
   "alibaba BABA|intel INTC|broadcom AVGO|micron MU|qualcomm QCOM|oracle ORCL|palantir PLTR|coinbase COIN|microstrategy MSTR|robinhood HOOD|sofi SOFI|boeing BA|walmart WMT|costco COST|home depot HD|lowes LOW|nike NKE|starbucks SBUX|mcdonalds MCD|coca cola KO|pepsi PEP|pepsico PEP|" +
@@ -53,7 +53,7 @@ const runOf = (list, w, p) => list.map((c) => { let n = 0; while (n < c.words.le
 const TOPIC_NEXT = wordSet("vol vols volatility iv ivs implied skew smile gamma gex options calls puts call put earnings report reports reporting results flow flows price chart walls levels premium surface short");
 const VERB_NEXT = wordSet("is are was finish finishes close closes closing end ends hit hits reach reaches touch touches fall falls drop drops rise rises rally rallies gain gains move moves moved report reports doing trading looking up down above below over under cheap rich expensive dear overpriced stays holds beat beats go goes get gets pump rip crash");
 const AFTER = wordSet("with about versus vs against");
-const NOT_A_NAME = wordSet("it them this that there here they everything something anything nothing market markets stock stocks tech gamma vol volatility tide flow flows breadth premium sentiment skew option options people things today tomorrow life work everyone someone anyone names name companies company sector sectors dealers dealer macro inflation rates yields bonds");
+const NOT_A_NAME = wordSet(SECTOR_WORDS.flatMap((s) => s.list).join(" ") + " " + "it them this that there here they everything something anything nothing market markets stock stocks tech gamma vol volatility tide flow flows breadth premium sentiment skew option options people things today tomorrow life work everyone someone anyone names name companies company sector sectors dealers dealer macro inflation rates yields bonds");
 const VERDICT = wordSet("rich cheap expensive dear overpriced underpriced volatile");
 
 function slotted(w, p, n, sure) {
@@ -66,7 +66,7 @@ function slotted(w, p, n, sure) {
   if (L2 === "how" && /^(?:is|are|was|did|does|has)$/.test(L) || L === "hows" || L === "how's") return end || /^(?:doing|trading|looking|moving|today|do|end|fare|now|so|this|holding|been)$/.test(R);
   if (L2 === "when" && /^(?:does|do|is|will|did)$/.test(L)) return /^(?:report|reports|reporting|next|earnings|announce)$/.test(R);
   if (start) return TOPIC_NEXT.has(R);
-  if (/^(?:is|are|was|will|does|did|has|can)$/.test(L) && p === 1) return VERDICT.has(R) || /^(?:vol|vols|volatility|iv|options|premium|skew|gamma)$/.test(R) || (/^(?:up|down|above|below|over|under)$/.test(R));
+  if (/^(?:is|are|was|will|does|did|has|can)$/.test(L) && p === 1) return VERDICT.has(R) || /^(?:vol|vols|volatility|iv|implied|options|premium|skew|gamma)$/.test(R) || (/^(?:up|down|above|below|over|under)$/.test(R));
   if (AFTER.has(L) && end) return true;
   return false;
 }

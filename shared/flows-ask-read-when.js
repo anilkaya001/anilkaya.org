@@ -25,7 +25,7 @@ const weekdayText = (d, today) => cap(DAYS[new Date(d + "T00:00:00Z").getUTCDay(
 
 const HOW = Object.freeze({ by: "by", before: "by", until: "by", till: "by", til: "by", thru: "by", through: "by", come: "by", on: "on", in: "in", during: "in", within: "in" });
 const LEAD = wordSet("by before until till til thru through come on in during within at for the this next expiring expires exp expiry expiration dated of over coming around end late early mid from after into since");
-const SOFT = wordSet("for at expiring expires exp expiry expiration dated around the late early mid into over");
+const SOFT = wordSet("this next for at expiring expires exp expiry expiration dated around the late early mid into over");
 const PAST = wordSet("was were did moved fell rose dropped jumped rallied happened went closed reported gained lost sank had been yesterday");
 
 export const pastTense = (words) => words.some((w) => PAST.has(w)) && !words.some((w) => /^(?:chance|chances|odds|probability|likelihood|will|expected|implied|next)$/.test(w));
@@ -34,19 +34,22 @@ export function whensIn(toks, today, taken = () => false) {
   if (typeof today !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return [];
   const w = toks.map((t) => t.w), raw = toks.map((t) => t.raw.toLowerCase()), n = w.length, out = [], used = new Set();
   const Y = Number(today.slice(0, 4)), M = Number(today.slice(5, 7)), now = Date.parse(today + "T00:00:00Z"), wd = new Date(now).getUTCDay(), past = pastTense(w);
-  const day = (d, text = null) => ({ kind: "day", from: d, to: d, aim: d, text: text || dayText(d, today) });
+  const day = (d, text = null) => ({ kind: "day", from: d, to: d, aim: d, text: text || dayText(d, today), ...(d < today ? { past: true } : {}) });
   const month = (y, m, said) => ({ kind: "month", from: real(y, m, 1) < today ? today : real(y, m, 1), to: monthEnd(y, m), aim: thirdFriday(y, m) < today ? monthEnd(y, m) : thirdFriday(y, m), text: cap(MONTHS[m - 1]) + (said || y > Y + 1 || (y === Y + 1 && m >= M) ? " " + y : "") });
   const span = (from, to, text, kind = "span", aim = to) => ({ kind, from, to, aim, text });
+  const weekday = (k) => DAYS.includes(w[k]) || Object.hasOwn(DAY_WORDS, w[k]);
+  const dated = (k) => k + 1 < n && (/^\d{1,2}\/\d{1,2}(?:\/\d{2,4})?$/.test(raw[k]) || monthAt(w[k]) > 0 && /^\d{1,2}(?:st|nd|rd|th)?$/.test(w[k + 1])) || k < n && /^\d{1,2}\/\d{1,2}(?:\/\d{2,4})?$/.test(raw[k]);
   const add = (i, j, when) => {
-    let a = i, how = null;
-    while (a > 0 && !used.has(a - 1) && !taken(a - 1) && LEAD.has(w[a - 1]) && a > i - 3) { a--; if (HOW[w[a]] && how === null) how = HOW[w[a]]; }
+    let a = i > 0 && weekday(i - 1) && !used.has(i - 1) && !taken(i - 1) && when.kind === "day" && w[i - 1] !== w[i] ? i - 1 : i, how = null;
+    if (a < i) { i = a; when = { ...when, text: weekdayText(when.from, today) }; }
+    while (a > 0 && !used.has(a - 1) && !taken(a - 1) && LEAD.has(w[a - 1]) && a > i - 4) { a--; if (HOW[w[a]] && how === null) how = HOW[w[a]]; }
     while (a < i && how === null && !SOFT.has(w[a]) && !HOW[w[a]]) a++;
     for (let k = a; k < j; k++) used.add(k);
     out.push({ i: a, j, when: { ...when, how: when.how !== undefined ? when.how : how } });
   };
   const free = (i, j) => { for (let k = i; k < j; k++) if (used.has(k) || taken(k)) return false; return j <= n; };
   const yearAt = (i) => { if (i >= n || !free(i, i + 1)) return 0; if (/^20\d\d$/.test(w[i])) return Number(w[i]); const m = /^['\u2019](\d\d)$/.exec(raw[i]); return m ? 2000 + Number(m[1]) : 0; };
-  const near = (mo, d) => { const y = real(Y, mo, d); return y !== null && y < today && !past ? Y + 1 : Y; };
+  const near = (mo, d) => { const y = real(Y, mo, d); return y !== null && y < today && !past && now - Date.parse(y) > 20 * DAY ? Y + 1 : Y; };
   for (let i = 0; i < n; i++) {
     if (used.has(i) || taken(i)) continue;
     let m = /^(20\d\d)-(\d\d)-(\d\d)$/.exec(raw[i]);
@@ -57,6 +60,9 @@ export function whensIn(toks, today, taken = () => false) {
       if (mo > 12 && d <= 12) [mo, d] = [d, mo];
       if (mo >= 1 && mo <= 12) { const y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : near(mo, d), at = real(y, mo, d); if (at) { add(i, i + 1, day(at)); continue; } }
     }
+    if (/^(?:the|this)$/.test(w[i]) && i > 0 && /^(?:end|ends|ending|finish|finishes|finishing|close|closes|closing)$/.test(w[i - 1]) && i + 1 < n && /^(?:year|month|week|quarter)$/.test(w[i + 1]) && free(i, i + 2)) { add(i, i + 2, { ...ends(w[i + 1]) }); continue; }
+    if (w[i] === "end" && i + 2 < n && w[i + 1] === "of" && monthAt(w[i + 2]) && free(i, i + 3)) { const m2 = monthAt(w[i + 2]), y = yearAt(i + 3), yy = y || (monthEnd(Y, m2) < today ? Y + 1 : Y); add(i, i + (y ? 4 : 3), { ...month(yy, m2, y > 0), aim: monthEnd(yy, m2), text: "end of " + month(yy, m2, y > 0).text, how: "by" }); continue; }
+    if (/^(?:summer|spring)$/.test(w[i]) && i > 0 && (LEAD.has(w[i - 1]) || w[i - 1] === "next")) { const m2 = w[i] === "summer" ? 6 : 3, yy = monthEnd(Y, m2 + 2) < today ? Y + 1 : Y, by = /^(?:by|before|until)$/.test(w[i - 1]); add(i, i + 1, by ? { ...span(today, monthEnd(yy, m2), w[i], "month", thirdFriday(yy, m2)), how: "by" } : { ...span(real(yy, m2, 1) < today ? today : real(yy, m2, 1), monthEnd(yy, m2 + 2), w[i], "quarter", thirdFriday(yy, m2 + 1)) }); continue; }
     const mo = monthAt(w[i]);
     if (mo) {
       const nx = i + 1 < n ? /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(w[i + 1]) : null, pv = i > 0 && free(i - 1, i) ? /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(w[i - 1]) : null, pv2 = i > 1 && w[i - 1] === "of" && free(i - 2, i) ? /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(w[i - 2]) : null;
@@ -84,6 +90,7 @@ export function whensIn(toks, today, taken = () => false) {
       add(i, i + 2, { ...span(from, to, "last " + u, u === "week" || u === "month" ? u : "day"), how: null, past: true }); continue;
     }
     const wk = DAYS.indexOf(w[i]) >= 0 ? DAYS.indexOf(w[i]) : Object.hasOwn(DAY_WORDS, w[i]) && (!LOOSE.has(w[i]) || i > 0 && LEAD.has(w[i - 1])) ? DAY_WORDS[w[i]] : -1;
+    if (wk >= 0 && dated(i + 1)) continue;
     if (wk >= 0) {
       const last = i > 0 && w[i - 1] === "last" && free(i - 1, i), next = i > 0 && w[i - 1] === "next" && free(i - 1, i), ahead = ((wk - wd + 7) % 7) || (past ? 0 : 7), week = (wd + 6) % 7;
       const d = last || past ? iso(now - (((wd - wk + 7) % 7) || 7) * DAY) : next ? iso(now + (7 - week + ((wk + 6) % 7)) * DAY) : iso(now + ahead * DAY);
