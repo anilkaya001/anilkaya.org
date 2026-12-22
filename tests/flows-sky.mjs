@@ -104,6 +104,7 @@ function judgeLeaf(M) {
   for (const c of ["", "fx_sky=", "fx_sky=-58.52.28", "fx_sky=-158.52.28.20261221", "fx_sky=-58.101.28.20261221", "fx_sky=-58.52.128.20261221", "fx_sky=-58.52.28.20261341", "fx_sky=1.2.3.20260230", 'fx_sky="><i>.2.3.20261221', "xfx_sky=-58.52.28.20261221", "fx_sky=-58.52.28.202612211"]) t(M.skyLight(c, NOW) === null && M.skyStyle(M.skyLight(c, NOW)) === "", "a cookie that is not a reading draws no colour");
   t(M.skyStyle({ tau: -58, reach: 52, calm: 28 }) === "--sky-down:100%;--sky-up:0%;--sky-x:52%;--sky-t:-0.58;--sky-k:0.77;--sky-w:0.28", "the light of a bearish day, as the page's first paint has it");
   t(M.skyStyle({ tau: 100, reach: 80, calm: 90 }) === "--sky-down:0%;--sky-up:100%;--sky-x:80%;--sky-t:1;--sky-k:1;--sky-w:0.9" && /--sky-down:0%;--sky-up:0%/.test(M.skyStyle({ tau: 12, reach: 50, calm: 20 })), "colour begins past an eighth of the way and is full before a half");
+  t(M.skySaid(null) === "" && M.skySaid({ tau: -58, reach: 52, calm: 28 }) === "Bearish tide, mixed, calm" && M.skySaid({ tau: 0, reach: null, calm: null }) === "Level tide" && M.skySaid({ tau: 80, reach: 61, calm: 61 }) === "Heavy bullish tide, broad, rough", "the first paint's words come from the same table");
   return bad;
 }
 
@@ -161,6 +162,11 @@ async function judgeShell(shell) {
   t(out.indexOf('id="fxSky"') < out.indexOf("<header") && /id="fxSkyB"[^]*?<\/button>\s*<button type="button" class="ui-fresh"/.test(out), "the band lies under the page and the button stands beside the session's pill");
   t(out.split('data-sky="2026-12-21" style="--sky-down:100%;--sky-up:0%;--sky-x:52%;--sky-t:-0.58;--sky-k:0.77;--sky-w:0.28"').length === 3, "the first paint has the light on the band and on the button");
   t(!/data-sky=|--sky-x/.test(plain) && !/data-sky=/.test(shell(on, "fx_sky=-58.52.28.20261201", NOW)) && !/data-sky=/.test(shell(on, 'fx_sky="><script>.1.1.20261221', NOW)), "with no reading, an old one or a forged one the lamp is neutral");
+  const home = designShell(FLOWS_PAGES.overviewPage({ username: "SYA101", design: true }), true), told = shell(home, cookie, NOW), quiet = shell(home, "", NOW), words = (h) => (/id="fxSkyL"([^>]*)><button[^>]*id="fxSkyW"[^>]*>([^<]*)<\/button>/.exec(h) || []).slice(1);
+  t(!out.includes("fxSkyL") && words(told)[1] === "Bearish tide, mixed, calm" && /--sky-x:52%/.test(words(told)[0]), "Home's title line says the light in words at first paint, and no other page does");
+  t(words(quiet)[0] === " hidden" && words(quiet)[1] === "" && (told.match(/class="lx-line-i"/g) || []).length === 3, "with no reading the line waits, hidden, and it has three rules");
+  t(told.indexOf('class="hm-meta"') < told.indexOf('id="fxSkyL"') && told.indexOf('id="fxSkyL"') < told.indexOf('id="fxSearch"'), "it stands after the date and before the search");
+  for (const [c, want] of [["fx_sky=85.71.61.20261221", "Heavy bullish tide, broad, rough"], ["fx_sky=0.x.45.20261221", "Level tide, unsettled"], ["fx_sky=-30.44.x.20261221", "Bearish tide, narrow"]]) t(words(shell(home, c, NOW))[1] === want, "the words are the table's for the numbers in the cookie");
   return bad;
 }
 
@@ -213,6 +219,8 @@ const LEAF_PLANTS = [
   [["age <= SKY.KEEP_DAYS", "age < 30"]],
   [["age >= 0 &&", ""]],
   [["reach > 100 || calm > 100", "false"]],
+  [["light.calm === null ? \"\" : calmWord(light.calm)", "calmWord(light.calm)"]],
+  [["tideWord(light.tau / 100)", "tideWord(light.tau)"]],
   [["const part = (v) => (v === null ? \"x\" : String(v));", "const part = (v) => String(v === null ? 0 : v);"], ["(light.reach === null ? 0 : light.reach) + \"%\"", "(light.reach || 50) + \"%\""]],
   [["both ? up : 0, down: both ? down : 0", "up || 0, down: down || 0"]],
   [["(light.tau < 0 ? hue : \"0%\"),\n    \"--sky-up:\" + (light.tau > 0 ? hue : \"0%\")", "(light.tau > 0 ? hue : \"0%\"),\n    \"--sky-up:\" + (light.tau < 0 ? hue : \"0%\")"]],
@@ -241,6 +249,9 @@ for (const plant of [
   [["|| html.includes('id=\"fxSky\"')", ""]],
   [[".replace(FRESH, () => button(own) + FRESH)", ".replace(FRESH, () => button(\"\") + FRESH)"]],
   [["const light = skyLight(cookie, now)", "const light = skyLight(cookie, now) || { tau: -50, reach: 50, calm: 30, session: \"2026-12-21\" }"]],
+  [["${skySaid(light)}</button>", "</button>"]],
+  [["${own || \" hidden\"}", "${own}"]],
+  [[".replace(LEAD, (m) => m + line(own, light))", ""]],
 ]) if (!(await judgeShell((await loadMutated(SHELL, plant, { salt: salt++ })).skyShell)).length) alive.push("shell: " + plant[0][0].slice(0, 100));
 for (const plant of [
   [["if (stored === null) throw HttpError.of(\"store_unreadable\");", "if (stored === null) return json(skyOf({}));"]],
@@ -249,4 +260,4 @@ for (const plant of [
   [["if (hit) return", "if (false) return"]],
 ]) if (!(await judgeRoute((await loadMutated("server/routes/flows-sky.js", plant, { salt: salt++ })).flowsSkyRows)).length) alive.push("route: " + plant[0][0].slice(0, 100));
 assert.deepEqual(alive, [], "planted wrong builds that passed");
-console.log(`\u2713 flows-sky: ${checks} assertions \u2014 the light of the session from one session's three numbers, each word at its line, the cookie and its four days, the band's contrast and its reach, one minute's cache; ${LEAF_PLANTS.length + CLIENT_PLANTS.length + 8} planted wrong builds caught`);
+console.log(`\u2713 flows-sky: ${checks} assertions \u2014 the light of the session from one session's three numbers, each word at its line, the cookie and its four days, the band's contrast and its reach, one minute's cache; ${LEAF_PLANTS.length + CLIENT_PLANTS.length + 11} planted wrong builds caught`);

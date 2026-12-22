@@ -559,7 +559,7 @@
 @property --sky-t { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --sky-k { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --sky-w { syntax: "<number>"; inherits: true; initial-value: 0; }
-.flows-body[data-lux="1"] :is(.fx-sky, .fx-sky-b) {
+.flows-body[data-lux="1"] :is(.fx-sky, .fx-sky-b, .lx-line) {
   --sky-ink: color-mix(in oklab, color-mix(in oklab, var(--white), var(--down) var(--sky-down)), var(--up) var(--sky-up));
   --sky-hot: color-mix(in oklab, color-mix(in oklab, var(--white-hot), var(--down-hot) var(--sky-down)), var(--up-hot) var(--sky-up));
   transition: --sky-x 4s ease-in-out, --sky-down 4s ease-in-out, --sky-up 4s ease-in-out, --sky-t 4s ease-in-out, --sky-k 4s ease-in-out, --sky-w 4s ease-in-out;
@@ -590,6 +590,25 @@
 .flows-body[data-lux="1"] .fx-sky-b[data-sky] .fx-sky-g i:nth-child(3) { background: linear-gradient(90deg, var(--label-2) calc(100% * var(--sky-w)), var(--fill-1) 0); }
 .flows-body[data-lux="1"] .fx-sky-l { display: none; }
 @media (min-width: 1900px) { .flows-body[data-lux="1"] .fx-sky-l:not(:empty) { display: inline; } }
+.flows-body[data-lux="1"] .lx-line { display: none; flex: 0 1 auto; flex-wrap: wrap; align-self: center; align-items: center; gap: 0 18px; min-width: 0; height: 28px; margin-left: 4px; overflow: hidden; white-space: nowrap; }
+.flows-body[data-lux="1"] .lx-line-w { flex: none; height: 28px; padding: 0 8px; border: 0; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); background: none; color: var(--label-1); font: var(--lx-f-body); cursor: pointer; }
+.flows-body[data-lux="1"] .lx-line-w:hover, .flows-body[data-lux="1"] .lx-line-w[aria-expanded="true"] { background: var(--fill-3); }
+.flows-body[data-lux="1"] .lx-line-i { display: inline-flex; align-items: center; gap: 7px; height: 28px; color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .lx-line-i b { min-width: 4ch; color: var(--label-1); font: inherit; font-variant-numeric: tabular-nums; }
+.flows-body[data-lux="1"] .lx-line-i > span { display: none; }
+.flows-body[data-lux="1"] .lx-line-r { --at: var(--sky-x); --ink: var(--white-hot); position: relative; width: 56px; height: 11px; border-bottom: 1px solid var(--label-4); background: linear-gradient(90deg, var(--label-4) 1px, transparent 1px) 0 100% / 10% 3px repeat-x; }
+.flows-body[data-lux="1"] .lx-line-i:nth-of-type(1) .lx-line-r { --at: calc(50% + 50% * var(--sky-t)); --ink: var(--sky-hot); }
+.flows-body[data-lux="1"] .lx-line-i:nth-of-type(3) .lx-line-r { --at: calc(100% * var(--sky-w)); }
+.flows-body[data-lux="1"] .lx-line-r::after { content: ""; position: absolute; left: var(--at); bottom: 0; width: 2px; height: 11px; margin-left: -1px; background: var(--ink); }
+.flows-body[data-lux="1"] .lx-line-i.is-dark .lx-line-r::after { content: none; }
+@media (min-width: 1200px) {
+  .flows-body[data-lux="1"] .lx-line:not([hidden]) { display: flex; }
+  .flows-body[data-lux="1"] .fx-bar-lead:has(> .lx-line:not([hidden])) .hm-meta { flex-shrink: 0; }
+  .flows-body[data-lux="1"] .fx-bar:has(> .fx-bar-lead) > :is(button, .fx-search, .ui-fresh) { flex-shrink: 0; }
+  .flows-body[data-lux="1"][data-flows-page="overview"] .fx-bar .fx-sky-b { display: none; }
+}
+@media (max-width: 1899.98px) { .flows-body[data-lux="1"] .hm-head:has(> .orc-strip > .orc-home-i) .lx-line-i { display: none; } }
+@media (min-width: 1900px) { .flows-body[data-lux="1"] .lx-line-i > span { display: inline; } }
 .flows-body[data-lux="1"] .ui-pop .lx-sky-d { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 12px 0 0; }
 .flows-body[data-lux="1"] .lx-sky-d > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 .flows-body[data-lux="1"] .lx-sky-d :is(dt, dd) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 0; border: 0; text-align: left; }
@@ -619,7 +638,7 @@
 }
 @media (max-width: 599.98px) { .flows-body[data-lux="1"] .fx-bar .fx-mem { width: 40px; } }
 @media (max-width: 899px) { .flows-body[data-lux="1"] > .fx-sky { --sky-h: calc(58px + var(--safe-t, 0px)); } .flows-body[data-lux="1"] .fx-bar .fx-sky-b { display: none; } }
-@media (prefers-reduced-motion: reduce) { .flows-body[data-lux="1"] :is(.fx-sky, .fx-sky-b) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .flows-body[data-lux="1"] :is(.fx-sky, .fx-sky-b, .lx-line) { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .flows-body[data-lux="1"] > .fx-sky { display: none; } }
 @media (prefers-contrast: more) { .flows-body[data-lux="1"] > .fx-sky { display: none; } }
 @media (forced-colors: active) { .flows-body[data-lux="1"] > .fx-sky { display: none; } }

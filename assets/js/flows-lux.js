@@ -335,10 +335,13 @@
     }
   }
   let opened = null;
-  const NAMED = 'a[href*="/flows/ticker/"]';
+  const NAMED = 'a[href*="/flows/ticker/"]', ROW = 'tr, li, [role="listitem"], [role="row"]';
+  const named = (address) => {
+    try { const u = new URL(address, location.href); return u.origin === location.origin && u.pathname === "/flows/ticker/" ? (u.searchParams.get("t") || "").toUpperCase() : ""; } catch { return ""; }
+  };
   addEventListener("click", (e) => {
     const a = e.target instanceof Element ? e.target.closest(NAMED) : null;
-    opened = a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey ? a.closest('tr, li, [role="listitem"], [role="row"]') || a : null;
+    opened = a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey ? a.closest(ROW) || a : null;
   }, true);
   addEventListener("pageswap", (e) => {
     if (!e.viewTransition || !opened || !opened.isConnected) return;
@@ -349,6 +352,15 @@
     if (!e.persisted) return;
     delete document.body.dataset.lxFrom;
     for (const el of document.querySelectorAll("[data-lx-open]")) delete el.dataset.lxOpen;
+  });
+  addEventListener("pagereveal", (e) => {
+    const from = e.viewTransition && window.navigation && navigation.activation && navigation.activation.from, t = from && from.url ? named(from.url) : "";
+    if (!t || named(location.href)) return;
+    const a = [...document.querySelectorAll(NAMED)].find((x) => named(x.href) === t && x.checkVisibility({ visibilityProperty: true }) && x.getBoundingClientRect().bottom > 0 && x.getBoundingClientRect().top < innerHeight);
+    if (!a) return;
+    const row = a.closest(ROW) || a, done = () => { delete row.dataset.lxOpen; };
+    row.dataset.lxOpen = "1";
+    e.viewTransition.finished.then(done, done);
   });
 
   function room() {
@@ -432,14 +444,13 @@
   const lux = Object.freeze({ stage, sheet, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 
-  const skyB = document.getElementById("fxSkyB");
   if (document.getElementById("fxSky")) {
     const sky = UI.defer("sky");
     let asked = false;
-    if (skyB) skyB.addEventListener("click", () => {
-      if (skyB.dataset.info || asked) return;
+    for (const el of ["fxSkyB", "fxSkyW"].map((id) => document.getElementById(id))) if (el) el.addEventListener("click", () => {
+      if (el.dataset.info || asked) return;
       asked = true;
-      sky.then(() => skyB.click());
+      sky.then(() => el.click());
     });
   }
 })();

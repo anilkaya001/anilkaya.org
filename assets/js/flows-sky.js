@@ -63,7 +63,7 @@
 
   if (typeof document === "undefined") { globalThis.__FlowsSkyTest = Object.freeze({ K, hueOf, powerOf, mix, lumOf, capOf, columns, paint }); return; }
 
-  const UI = window.FlowsUI, body = document.body, band = document.getElementById("fxSky"), btn = document.getElementById("fxSkyB");
+  const UI = window.FlowsUI, body = document.body, band = document.getElementById("fxSky"), btn = document.getElementById("fxSkyB"), told = document.getElementById("fxSkyL");
   if (!UI || !UI.lux || UI.sky || !band) return;
   const { h, F, cssVar } = UI, X = UI.lux;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -130,7 +130,7 @@
   function dress(l, session) {
     const two = (v) => String(Math.round(v * 100) / 100);
     const own = { "--sky-down": l.hue < 0 ? pct(-l.hue) : "0%", "--sky-up": l.hue > 0 ? pct(l.hue) : "0%", "--sky-x": pct(l.reach || 0), "--sky-t": two(l.tau), "--sky-k": two(l.power), "--sky-w": two(l.calm || 0) };
-    for (const el of [band, btn]) {
+    for (const el of [band, btn, told]) {
       if (!el) continue;
       for (const [k, v] of Object.entries(own)) el.style.setProperty(k, v);
       el.dataset.sky = session;
@@ -227,28 +227,26 @@
     if (!btn || !btn.offsetWidth) box.append(h("p", { class: "lx-ses-h" }, title()), keepFull(h("div", { class: "lx-sky" })));
     return { title: state, node: box };
   }
-  function line(host) {
-    const put = (r) => {
-      if (!r || r.status !== "ok") { host.hidden = true; return; }
-      host.hidden = false;
-      const said = h("button", { type: "button", class: "lx-line-w", "aria-haspopup": "dialog", "aria-label": r.said + ". What the light says", onclick: (e) => UI.openInfo(e.currentTarget, details()) }, r.said);
-      host.classList.add("lx-line");
-      host.replaceChildren(said, ...rows(r).map((q) => {
-        const box = h("span", { class: "lx-line-r" });
-        const item = h("span", { class: "lx-line-i", title: q.n }, h("span", null, q.k), h("b", { "data-tone": q.tone && q.tone !== "white" ? q.tone : null }, q.v === null ? UI.DASH : q.v), box);
-        if (q.rule) X.rule(box, { ...q.rule, rug: undefined, ticks: 10, tall: 8, refs: [], label: "" });
-        return item;
-      }));
-    };
-    heard.push(put);
-    put(report);
+  const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  function tell(r) {
+    if (!told || !r) return;
+    told.hidden = r.status !== "ok";
+    if (told.hidden) return;
+    const [year, side, calm] = rows(r), short = [nth(Math.max(1, Math.min(99, Math.round(r.tide.rank * 100)))), side.v || UI.DASH, calm.v || UI.DASH];
+    told.querySelector(".lx-line-w").textContent = r.said;
+    told.querySelectorAll(".lx-line-i").forEach((el, i) => {
+      el.title = [year.v + " net, " + year.n, side.n, calm.n][i];
+      el.querySelector("b").textContent = short[i];
+      el.classList.toggle("is-dark", short[i] === UI.DASH);
+    });
   }
+  heard.push(tell);
 
-  if (btn) btn.dataset.info = UI.info(details);
+  for (const el of [btn, told && told.querySelector(".lx-line-w")]) if (el) el.dataset.info = UI.info(details);
   const pill = document.getElementById("fxFresh");
   if (pill && pill.getAttribute("aria-expanded") === "true") UI.openInfo(pill, session(UI.freshness.model()));
   const ask = () => fetch("/api/flows/sky", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {});
-  window.FlowsUI = Object.freeze({ ...window.FlowsUI, sky: Object.freeze({ get: () => report, on(f) { heard.push(f); if (report) f(report); }, line, details, rows, session }) });
+  window.FlowsUI = Object.freeze({ ...window.FlowsUI, sky: Object.freeze({ get: () => report, on(f) { heard.push(f); if (report) f(report); }, details, rows, session }) });
   wake();
   ask();
   setInterval(() => { if (!document.hidden) ask(); }, K.POLL_MS);

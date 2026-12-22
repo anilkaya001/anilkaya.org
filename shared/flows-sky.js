@@ -157,6 +157,8 @@ export function skyLight(cookie, now) {
   return age >= 0 && age <= SKY.KEEP_DAYS ? { tau, reach, calm, session } : null;
 }
 
+export const skySaid = (light) => (light ? [tideWord(light.tau / 100), light.reach === null ? "" : reachWord(light.reach / 100), light.calm === null ? "" : calmWord(light.calm)].filter(Boolean).join(", ") : "");
+
 export function skyStyle(light) {
   if (!light) return "";
   const hue = hueOf(light.tau) + "%";
