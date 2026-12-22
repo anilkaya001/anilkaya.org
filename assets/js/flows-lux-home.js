@@ -42,7 +42,7 @@
     return !WIRES.includes(sourceKey(row.source)) ? (about ? 0 : 1) : NOTICE.test(row.headline) ? 4 : about ? 2 : 3;
   }
   const credit = (text) => { const m = /^(.*\S)(\s[-\u2013\u2014]\s\S.{0,23})$/.exec(text); return m && m[2].trim().split(/\s+/).length <= 4 ? [m[1], m[2]] : [text, ""]; };
-  const tidy = (text) => String(text).replace(/\s+/g, " ").replace(/(?:\s+(?:https?:\/\/|www\.)\S*)+$/i, "").replace(/\s+[-\u2013\u2014|:]+$/, "").trim() || String(text).trim();
+  const tidy = (text) => String(text).replace(/&amp;/g, "&").replace(/\s+/g, " ").replace(/(?:\s+(?:https?:\/\/|www\.)\S*)+$/i, "").replace(/\s+[-\u2013\u2014|:]+$/, "").trim() || String(text).trim();
   const opening = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5).join(" ");
   function newsPick(rows, names, most) {
     const seen = new Set(), at = (r) => (known(r.createdAtMs) ? r.createdAtMs : -1);
@@ -861,13 +861,15 @@
   }
 
   const ago = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.floor(m / 60) + "h" : Math.floor(m / 1440) + "d"; };
-  const NW = { rows: [], all: [] };
+  const NW = { all: [], best: null };
   const KIND = ["newsroom", "newsroom", "wire", "wire", "notice"], KIND_SAID = { wire: "release", notice: "notice" };
   function newsRow({ r, tier }) {
-    const kind = KIND[tier], wire2 = KIND_SAID[kind];
-    const names = K.FOCUS.names || new Set(), t = list(r.tickers).find((x) => names.has(x)) || list(r.tickers)[0] || null, at = known(r.createdAtMs) ? r.createdAtMs : null;
-    const said = tidy(r.headline), [line, from] = credit(said);
-    const inside = [h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at))), h("span", { class: "hx-n-h", title: said }, line, from ? h("span", { class: "hx-n-f" }, from) : null), wire2 ? h("small", { class: "hx-n-s" }, wire2) : null, t ? h("span", { class: "hx-n-m", title: t }, mark(t, 20) || h("b", null, t)) : null];
+    const kind = KIND[tier], A = window.FlowsUI.asset, said = tidy(r.headline), [line, from] = credit(said), at = known(r.createdAtMs) ? r.createdAtMs : null;
+    const t = A && A.about ? A.about(said, r.tickers) : null, about = A && A.topic ? A.topic(said) : null;
+    const inside = [h("span", { class: "hx-n-m", title: t ? T.firm(t) || t : about ? about.said : null }, t ? A.mark(t, { size: 20 }) : about ? A.sign(about.k, { size: 20 }) : null),
+      h("span", { class: "hx-n-h", title: said }, line, from ? h("span", { class: "hx-n-f" }, from) : null),
+      h("span", { class: "hx-n-s" }, KIND_SAID[kind] || (t ? h("b", null, t) : about ? about.said : "")),
+      h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at)))];
     return h("li", { "data-kind": kind }, t ? h("a", { class: "hx-n", href: nameHref(t) }, inside) : h("div", { class: "hx-n" }, inside));
   }
   function news() {
@@ -875,9 +877,9 @@
     if (!host || !asked("news")) return;
     const names = K.FOCUS.names || new Set();
     NW.all = newsPick(body && body.rows, names, 60);
-    NW.rows = newsPick(body && body.rows, names, 24);
-    if (!NW.rows.length) { none(host, missing(p) || "empty", "The news wire"); meta("hmNews"); return; }
-    define("hmNews", () => ({ title: "Headlines", lead: "Newsroom rows first, releases after them, law-firm notices last; the newest of those on top.", facts: [["Held", String(list(body.rows).length)], ["Read", body.readAt ? F.time(body.readAt) : null]] }));
+    NW.best = (n) => newsPick(body.rows, names, n);
+    if (!NW.all.length) { none(host, missing(p) || "empty", "The news wire"); meta("hmNews"); return; }
+    define("hmNews", () => ({ title: "Headlines", lead: "The newsroom's major rows and the names screened here first; the newest on top.", facts: [["Held", String(list(body.rows).length)], ["Read", body.readAt ? F.time(body.readAt) : null]] }));
     let ul = host.querySelector("ul");
     if (!ul) { host.replaceChildren(ul = h("ul", { class: "hx-nl" })); new ResizeObserver(() => newsFit()).observe(host); }
     sheets("hmNews", () => requestAnimationFrame(newsFit));
@@ -885,14 +887,15 @@
   }
   function newsFit() {
     const host = $("hmNewsB"), ul = host && host.querySelector("ul");
-    if (!ul || !NW.rows.length) return;
-    const sheet = Boolean(host.closest("[data-sheet]")), rows = sheet ? NW.all : NW.rows;
-    ul.replaceChildren(...rows.map(newsRow));
-    if (!sheet) {
+    if (!ul || !NW.all.length) return;
+    const sheet = Boolean(host.closest("[data-sheet]"));
+    if (sheet) ul.replaceChildren(...NW.all.map(newsRow));
+    else {
       const H = host.clientHeight, over = () => ul.lastChild.offsetTop + ul.lastChild.offsetHeight > H + 1;
-      while (ul.children.length > 1 && over()) ul.lastChild.remove();
-      const next = rows[ul.children.length];
-      if (next) { ul.append(newsRow(next)); ul.lastChild.firstChild.classList.add("is-one"); if (over()) ul.lastChild.remove(); }
+      const draw = (n, one) => { ul.replaceChildren(...NW.best(n).map(newsRow)); if (one) ul.lastChild.firstChild.classList.add("is-one"); };
+      let n = Math.min(NW.all.length, Math.max(1, Math.ceil(H / 28)));
+      for (draw(n); n > 1 && over(); draw(n)) n--;
+      if (n < NW.all.length) { draw(n + 1, true); if (over()) draw(n); }
     }
     meta("hmNews", (sheet || ul.children.length === NW.all.length ? "" : ul.children.length + " of ") + NW.all.length);
   }
@@ -946,7 +949,8 @@
       new ResizeObserver(() => { saying = false; verdict(); }).observe(box);
       box.addEventListener("click", (e) => { if (box.hasAttribute("data-more") && e.target.closest(".hm-verdict-text") && getSelection().isCollapsed && $("hmNeuronMore")) $("hmNeuronMore").click(); });
     }
-    const host = $("hmStrip");
+    const host = $("hmStrip"), asset = window.FlowsUI.asset;
+    if (asset && asset.about) asset.load().then(newsFit).catch(() => {});
     if (host) {
       new ResizeObserver(strip).observe(host);
       for (const e of ["pointerdown", "wheel", "keydown"]) host.addEventListener(e, () => { host.hxOwn = true; }, { passive: true });
