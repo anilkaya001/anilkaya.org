@@ -66,9 +66,9 @@ const SOON = `\n;(() => { ${readFileSync(path.join(HERE, "lib/sky-grown.mjs"), "
 })();`;
 
 const browser = await launch();
-async function open(world = "fresh", { size = "d", patch = null, motion = false, api = null, seen = null, extra = null, wait = true, soon = false } = {}) {
+async function open(world = "fresh", { size = "d", patch = null, motion = false, api = null, seen = null, extra = null, wait = true, soon = false, forced = false } = {}) {
   const [width, height] = SIZES[size] || size, touch = width < 1000;
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, reducedMotion: motion ? "no-preference" : "reduce", timezoneId: "Europe/Istanbul" });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, reducedMotion: motion ? "no-preference" : "reduce", forcedColors: forced ? "active" : "none", timezoneId: "Europe/Istanbul" });
   const page = await ctx.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -426,7 +426,7 @@ const CHECKS = {
   },
 
   async close({ patch, sizes = ["m", "d", "w"] } = {}) {
-    const out = [], least = { m: 5, d: 6, w: 7 };
+    const out = [], least = { m: 6, d: 7, w: 7 };
     for (const size of sizes) {
       const { page, ctx, errors } = await open("some", { size, patch });
       for (const topic of COURSE_TOPICS) {
@@ -438,7 +438,7 @@ const CHECKS = {
           const box = (el) => el.getBoundingClientRect(), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, tags = [...document.querySelectorAll(".sky-g-i")], said = document.querySelector(".sky-c"), out = [], words = [...document.querySelectorAll("#skyWords > *")].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden").map(box);
           const list = [...tags, said].map((t) => [t.textContent, box(t)]);
           list.forEach(([name, b], i) => { if (b.left < 0 || b.right > innerWidth || b.top < 0) out.push(name + " is cut"); if (words.some((w) => hit(b, w))) out.push(name + " stands in the words"); list.slice(i + 1).forEach(([other, o]) => { if (hit(b, o)) out.push(name + " and " + other); }); });
-          return { n: tags.length, out, chosen: tags.some((t) => t.textContent === document.querySelector("#skySay").textContent), busy: window.Lab.sky.of(document.querySelector("#sky")).busy() };
+          return { n: tags.length, out, chosen: tags.some((t) => t.textContent.replace("\n", " ") === document.querySelector("#skySay").textContent), busy: window.Lab.sky.of(document.querySelector("#sky")).busy() };
         });
         if (got.n < least[size]) out.push(`${size} ${topic.id}: ${got.n} names in the close view`);
         if (!got.chosen) out.push(`${size} ${topic.id}: the chosen star has no name`);
@@ -456,6 +456,24 @@ const CHECKS = {
     if (await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)) out.push("with reduced motion nothing moves");
     const flown = await page.evaluate(() => { document.querySelector("[data-skill^='gmm.']").click(); const sky = window.Lab.sky.of(document.querySelector("#sky")); return [sky.busy(), sky.focus()]; });
     if (flown[0] || flown[1] !== "gmm") out.push(`with reduced motion the camera is there at once: ${flown}`);
+    out.push(...errors);
+    await ctx.close();
+    return out;
+  },
+
+  async forced({ patch } = {}) {
+    const out = [], { page, ctx, errors } = await open("some", { patch, forced: true });
+    checks += 3;
+    const seen = await page.evaluate(([lit, due]) => {
+      const cv = document.querySelector(".sky-cv"), g = cv.getContext("2d"), k = cv.width / cv.clientWidth, sky = window.Lab.sky.of(document.querySelector("#sky")), probe = document.createElement("i"), ink = (name) => { probe.style.color = name; return getComputedStyle(probe).color.match(/\d+/g).slice(0, 3).map(Number).join(); };
+      document.body.append(probe);
+      const at = (id) => { const [x, y] = sky.at(id), d = g.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; return { ink: [d[0], d[1], d[2]].join(), strength: d[3] / 255 }; };
+      const dark = window.SKILL_CATALOG.find((s) => s.courseId === "panel" && s.order === 3).id;
+      return { lit: at(lit), due: at(due), dark: at(dark), text: ink("CanvasText"), mark: ink("Highlight"), ground: ink("Canvas") };
+    }, [ols[0], ols[4]]);
+    if (seen.lit.ink !== seen.text || seen.lit.strength < 0.9) out.push(`with forced colours a lit star has the ink of the text: ${JSON.stringify(seen)}`);
+    if (seen.due.ink !== seen.mark) out.push(`and one due the ink of a mark: ${JSON.stringify(seen.due)}`);
+    if (seen.dark.ink !== seen.text || seen.dark.strength < 0.5) out.push(`and a dark star can be seen: ${JSON.stringify(seen.dark)}`);
     out.push(...errors);
     await ctx.close();
     return out;
@@ -518,8 +536,9 @@ const WRONG = [
   ["a sky that seats twelve", "soon", { [SKY]: [["if (ids.every((id) => sky.at[id])) return sky.at;", "return { ...Object.fromEntries(ids.map((id) => [id, [0.5, 0.5, 100]])), ...sky.at };"]] }, { sizes: ["d"] }],
   ["Play without a film", "soon", { [UI]: [["const on = filmed(topic);", "const on = true;"]] }, { sizes: ["d"] }],
   ["totals written by hand", "soon", { [UI]: [["META.reduce((sum, topic) => sum + topic.stages, 0)", "365"]] }, { sizes: ["m"] }],
-  ["names laid over each other in the close view", "close", { [SKY]: [["|| hits(r)) return;", ") return;"]] }, { sizes: ["m", "d"] }],
+  ["names laid over each other in the close view", "close", { [SKY]: [["|| !o || !meet(r, o, 10, 4))", "|| true)"]] }, { sizes: ["m", "d"] }],
   ["a flight for a reader who asked for none", "calm", { [SKY]: [["if (instant || REDUCED.matches) { cam = b;", "if (instant) { cam = b;"]] }],
+  ["white light on a white page", "forced", { [SKY]: [["    if (PLAIN.matches) {\n      const probe", "    if (false) {\n      const probe"]] }],
   ["another reader's words for a moment", "account", { [UI]: [["waiting = expected();", "waiting = false;"]] }],
   ["a page that waits for ever", "account", { [UI]: [["setTimeout(begin, 2500);", ""]] }],
 ];

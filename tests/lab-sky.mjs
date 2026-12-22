@@ -217,6 +217,37 @@ const BATTERY = {
       say(direct.laid < 0.7 * direct.on, `${name}: strands cross ${direct.laid} figures, straight ones would cross ${direct.on}`);
     }
   },
+  names(S) {
+    const wide = (words) => 6.1 * words.length + 2, word = (title, gap = 15) => { const two = wide(title) > 91 ? S.foldOf(title, wide) : null; return { gap, forms: [{ w: wide(title), h: 18 }, ...(two ? [{ w: two.w, h: 33, fold: true }] : [])] }; }, over = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    const frame = { x: 0, y: 0, w: 400, h: 300 }, put = (stars, titles, more = {}) => S.namesOf({ stars, own: [], links: [], words: titles.map((t) => word(t)), frame, taken: [], first: -1, ...more });
+    const cut = (title) => { const fold = S.foldOf(title, wide); return fold && [...fold.two]; };
+    say(JSON.stringify(cut("Panel serial-correlation pitfalls")) === JSON.stringify(["Panel serial-correlation", "pitfalls"]) && cut("Exogeneity") === null, "a long name folds where its longer half is shortest, one word never does");
+    const lone = put([[100, 150]], ["Heteroskedasticity and its cures"])[0];
+    say(lone && !lone.fold && lone.side === "left" && lone.x === 115 && lone.y === 141, `a star with room has its whole name at its right: ${JSON.stringify(lone)}`);
+    const edge = put([[380, 150]], ["Exogeneity"])[0];
+    say(edge && edge.side === "right" && edge.x + edge.w === 365, "at the picture's edge the name goes to the other side");
+    const strait = { frame: { x: 0, y: 128, w: 400, h: 44 } }, pair = put([[200, 150], [350, 150]], ["Moment conditions", "Overidentification"], strait);
+    say(pair[0] && pair[1] && !over(pair[0], pair[1]) && pair[0].side === "right" && pair[1].side === "right", `a name gives way so that its neighbour has one too: ${JSON.stringify(pair)}`);
+    const line = S.finely([[0, 150], [400, 150]]), across = put([[200, 150]], ["Exogeneity"], { own: line })[0];
+    say(across && (across.y > 152 || across.y + across.h < 148), "no name lies on its own figure while there is another place");
+    const veiled = put([[200, 150]], ["Exogeneity"], { taken: [{ x: 205, y: 120, w: 100, h: 60 }] })[0];
+    say(veiled && veiled.x + veiled.w < 205, "nor on the sentence under the figure");
+    const cross = ([x, y], r) => x > r.x && x < r.x + r.w && y > r.y + 2 && y < r.y + r.h - 2;
+    for (const [when, { courses, skills }, lost, laid, at] of [["now", NOW, 0.02, 0.02, [[390, 400], [1024, 768], [1440, 900], [2560, 1440]]], ["grown", SOON, 0.1, 0.07, [[390, 400], [1440, 900]]]]) for (const [W, H] of at) {
+      const tall = W < 700, box = tall ? { x: 10, y: 62, w: W - 20, h: H } : { x: 0, y: 52, w: W, h: H - 232 }, free = tall ? { x: 18, y: 64, w: W - 36, h: H + 10 } : { x: Math.max(0.36 * W, 470), y: 84, w: W - Math.max(0.36 * W, 470) - 56, h: H - 284 }, book = S.bookOf(courses, skills), P = S.placed(book, box.w, box.h, tall ? "tall" : "wide", box), em = Math.min(17, Math.max(13, 0.0036 * W + 7.8)), sum = { all: 0, lost: 0, laid: 0 };
+      for (const c of courses) {
+        const q = P[c.id], cam = S.closeOf(q, free, tall), X = (p) => [(p[0] - cam.x) * cam.s, (p[1] - cam.y) * cam.s], titles = skills.filter((s) => s.courseId === c.id).sort((a, b) => a.order - b.order).map((s) => s.title), stars = q.stars.map(X), own = q.segs.flatMap((seg) => S.finely(seg.map(X)));
+        say(own.concat(stars).every(([x, y]) => x > free.x && x < free.x + free.w && y > free.y - 1 && y < free.y + free.h), `${W}, ${when}: ${c.id} stands inside its frame close by`);
+        for (const first of [0, 3]) {
+          const said = titles.map((t, i) => { const long = (s) => 0.47 * em * s.length + 2, two = long(t) > 7 * em ? S.foldOf(t, long) : null; return { gap: i === first ? 9 + 8 * Math.sqrt(cam.s) : 2 + em, forms: [{ w: long(t), h: 1.4 * em }, ...(two ? [{ w: two.w, h: 2.5 * em, fold: true }] : [])] }; });
+          const got = S.namesOf({ stars, own, links: [], words: said, frame: { x: free.x - 8, y: 6, w: free.w + 16, h: free.h + 200 }, taken: [], first });
+          say(got[first], `${W}, ${when}, ${c.id}: the chosen star has its name`);
+          got.forEach((r, i) => { sum.all++; if (!r) { sum.lost++; return; } if (own.some((p) => cross(p, r))) sum.laid++; say(got.every((o, j) => j <= i || !o || !over(r, o)), `${W}, ${when}, ${c.id}: ${titles[i]} lies on another name`); say(r.x >= free.x - 8.01 && r.x + r.w <= free.x + free.w + 8.01, `${W}, ${when}, ${c.id}: ${titles[i]} is cut`); });
+        }
+      }
+      say(sum.lost <= lost * sum.all && sum.laid <= laid * sum.all, `${W}, ${when}: of ${sum.all} names ${sum.lost} found no place and ${sum.laid} lie on their figure`);
+    }
+  },
   room(S) {
     for (const [m, wide, want] of [[0, 4, ""], [1, 4, "1"], [7, 4, "4,3"], [8, 4, "4,4"], [10, 4, "3,4,3"], [12, 4, "4,4,4"], [13, 4, "3,4,3,3"], [9, 3, "3,3,3"]]) say(S.bricks(m, wide).join() === want, `${m} seats in rows of ${wide}: ${S.bricks(m, wide)}`);
     for (const [when, { courses, skills }, apart, off, tell] of [["now", NOW, 12, 3, 7], ["grown", SOON, 7, 0, 3.4]]) for (const { name: size, kind, W, box } of SIZES) {
@@ -334,6 +365,13 @@ const WRONG = [
   ["a strand that takes any detour", "paths", [["cost += 9 * (far / D - 1);", ""]]],
   ["strands out of order", "paths", [["strands.push({ from: line.length, to: line.length + strand.length, id: stops[n - 1], next: id })", "strands.unshift({ from: line.length, to: line.length + strand.length, id: stops[n - 1], next: id })"]]],
   ["a strand from the wrong end", "paths", [["const last = P[stops[n - 1]].segs.at(-1), strand", "const last = P[stops[n - 1]].segs[0], strand"]]],
+  ["the first name keeps the only place of the second", "names", [["turn < 4", "turn < 0"]]],
+  ["names on their own figure", "names", [["(near(p, r, 5, 2) ? 4 : 0)", "0"]]],
+  ["names on one another", "names", [["(a && b && meet(a, b, 10, 4)) || ", ""]]],
+  ["a long name that never folds", "names", [["(fold ? 3 : 0)", "(fold ? 300 : 0)"]]],
+  ["a name folded after its first word", "names", [["if (!best || w < best.w) best = { two, w };", "if (!best) best = { two, w };"]]],
+  ["a name over the picture's edge", "names", [["r.x + r.w <= frame.x + frame.w && ", ""]]],
+  ["a close view as large as it likes", "names", [["f.w / (q.w * 1.12)", "f.w / (q.w * 0.9)"]]],
   ["rows that leave a hole", "room", [["low + (long.has(i) ? 1 : 0)", "low"]]],
   ["two constellations on one place", "room", [["iv2sls: [0.482, 0.49, 162]", "iv2sls: [0.42, 0.72, 162]"]]],
   ["a phone's name under another shape", "room", [["gmm: [0.5, 0.095, 78]", "gmm: [0.5, 0.17, 78]"]]],
