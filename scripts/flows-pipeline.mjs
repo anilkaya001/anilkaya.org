@@ -32,6 +32,7 @@ import { runClose } from "./flows-nightly/sections/close.mjs";
 import { runContext } from "./flows-nightly/sections/context.mjs";
 import { runFocus } from "./flows-nightly/sections/focus.mjs";
 import { runRelationsStage } from "./flows-nightly/sections/relations.mjs";
+import { runScreenStage } from "./flows-nightly/sections/screen.mjs";
 import { runRotationFlowStage } from "./flows-nightly/sections/rotation-flow.mjs";
 import { runTideDailyStage } from "./flows-nightly/sections/tide-daily.mjs";
 import { runPreclose } from "./flows-nightly/sections/preclose.mjs";
@@ -319,6 +320,7 @@ async function main() {
     await runCompute(ctx);
     await runEventRisk(ctx);
     await runRelationsStage(ctx);
+    await runScreenStage(ctx);
     await runOraclePublish(ctx);
     await runPmSectors(ctx);
     await runVoldeskStage(ctx);

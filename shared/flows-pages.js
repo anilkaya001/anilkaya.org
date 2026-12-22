@@ -16,7 +16,7 @@ import { marketBody, MARKET_DESCRIPTION } from "./flows-page-market.js";
 import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-boards.js";
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
-import { screenBody, SCREEN_DESCRIPTION, SCREEN_STYLES, SCREEN_SCRIPTS } from "./flows-page-screen.js";
+import { screenBody, SCREEN_DESCRIPTION, SCREEN_SCRIPTS } from "./flows-page-screen.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
@@ -1458,7 +1458,6 @@ export function screenPage({ username = "" } = {}) {
     active: "screen",
     username,
     chrome: false,
-    styles: SCREEN_STYLES,
     scripts: SCREEN_SCRIPTS,
     first: "screen",
     body: screenBody(glyph, v),
@@ -1850,6 +1849,7 @@ const DESIGN_WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n`;
 const LUX_CSS = Object.freeze({
   home: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-home.css")}">\n`,
+  screen: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-screen.css")}">\n`,
   name: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-name.css")}">\n`,
   market: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-market.css")}">\n`,
   board: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-board.css")}">\n`,
@@ -1862,6 +1862,7 @@ const LUX_SHEETS = Object.freeze({
   macro: LUX_CSS.macro, rotation: LUX_CSS.macro, positioning: LUX_CSS.macro, events: LUX_CSS.macro, political: LUX_CSS.macro,
   moves: LUX_CSS.tools, flowlab: LUX_CSS.tools, ledger: LUX_CSS.tools, waterfall: LUX_CSS.tools, desk: LUX_CSS.tools, strategy: LUX_CSS.tools,
   now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own,
+  screen: LUX_CSS.screen,
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
