@@ -1,0 +1,1 @@
+{"name": "flows-odds-log", "class": "N", "group": "shard", "timing": false, "medianS": 2, "shard": 2, "command": "node flows-odds-log.mjs", "files": ["flows-odds-log.mjs"], "covers": ["tests/fixtures-odds.json"]}

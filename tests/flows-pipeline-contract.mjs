@@ -5408,7 +5408,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
   const idle = await computeNames({ names, jobs: [], cpu, turn: noTurn });
   same([idle.names, idle.jobs, idle.stopped, idle.over, idle.failed], [0, 0, null, [], []], "compute: no job registered spends no name");
-  same(COMPUTE_JOBS.map((j) => j.id), ["oracle"], "compute: the nightly registers the Oracle job and no other");
+  same(COMPUTE_JOBS.map((j) => j.id), ["oracle", "odds-log"], "compute: the nightly registers the Oracle job and the odds record, and no other");
   ok(Object.isFrozen(COMPUTE_JOBS), "compute: the registry is frozen");
 
   used = 0;

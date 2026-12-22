@@ -224,6 +224,11 @@ function carry(base, now) {
   return { ...base, asOf: base.dates[s0], spot: now.px, knots, twos, dates: base.dates.slice(s0), last, seg, L, lnF, report, ex, read: { ...base.read, move } };
 }
 
+export function readsOf(cardX) {
+  const x = cardX && typeof cardX === "object" ? cardX : {}, parts = x.vx && x.vx.parts, paid = parts && parts.dividends && parts.dividends.x;
+  return { term: x.term || null, usual: usualTime(x.earnings), ex: (paid && paid.nextEx) || null };
+}
+
 export function lastSession(at) {
   if (!fin(at)) return null;
   let day = etDayOf(at);
