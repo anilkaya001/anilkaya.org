@@ -291,10 +291,9 @@
 }
 @media (max-width: 767.98px) {
   .flows-body[data-lux="1"].has-rail > .fx-side { inset: auto 0 0; width: auto; height: auto; max-height: calc(100dvh - var(--safe-t) - 32px); padding: 20px 12px calc(6px + var(--safe-b)); border-radius: var(--lx-r) var(--lx-r) 0 0; transform: translateY(104%); }
-  .flows-body[data-lux="1"].has-rail > .fx-side::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--fill-1); pointer-events: none; }
-  .flows-body[data-lux="1"] .fx-side-h { position: absolute; inset: 0 0 auto; z-index: -1; height: 35px; min-height: 0; touch-action: none; }
-  .flows-body[data-lux="1"] .fx-side-h > * { display: none; }
-  .flows-body[data-lux="1"] .rail-group:first-child { margin: -2px 0 0; padding: 2px 10px 0; background: none; touch-action: none; }
+  .flows-body[data-lux="1"].has-rail > .fx-side::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--fill-1); }
+  .flows-body[data-lux="1"] .fx-side-h { display: none; }
+  .flows-body[data-lux="1"] .rail-group:first-child { margin-top: 0; }
 }
 .flows-body[data-lux="1"] :is(#fxSideBtn, .fx-mark, #fxSideBtn:hover, .fx-mark:hover) { border-radius: var(--lx-r-ctl); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 0; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--label-1) 36%, transparent)); }
 .flows-body[data-lux="1"] :is(#fxSideBtn, .fx-mark)::before { content: ""; width: var(--eps-box); height: var(--eps-box); -webkit-mask: var(--eps) center / contain no-repeat; mask: var(--eps) center / contain no-repeat; background: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150% / 70% 70% no-repeat, linear-gradient(color-mix(in srgb, var(--label-1) 34%, transparent) 60%, color-mix(in srgb, var(--label-1) 62%, transparent) 72%, var(--label-1) 92%) 0 100% / 100% 300% no-repeat; }
@@ -462,8 +461,7 @@
   ::view-transition-group(*) { animation-duration: 380ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
   ::view-transition-old(root) { animation: 160ms cubic-bezier(0.4, 0, 1, 1) both lx-out; }
   ::view-transition-new(root) { animation: 420ms cubic-bezier(0.22, 1, 0.36, 1) both lx-in; }
-  ::view-transition-old(lx-bar) { animation-duration: 120ms; }
-  ::view-transition-new(lx-bar) { animation-duration: 240ms; }
+  ::view-transition-old(lx-bar), ::view-transition-new(lx-bar) { height: 100%; animation-duration: 240ms; animation-timing-function: linear; object-fit: none; object-position: left top; overflow: clip; }
   ::view-transition-old(lx-name), ::view-transition-new(lx-name) { height: 100%; object-fit: none; object-position: left center; overflow: clip; }
   .flows-body[data-lux="1"] .is-new > :is(.lx-svg, .lx-cv) { animation: lx-focus 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
   .flows-body[data-lux="1"] [data-lit]::before { animation: lx-land 1100ms cubic-bezier(0.22, 1, 0.36, 1) 1 both; }
@@ -651,7 +649,7 @@
 .flows-body[data-lux="1"] .ui-pill { height: auto; padding: 0; gap: 5px; background: none; color: var(--label-3); font: var(--lx-f-label); }
 @media (max-width: 767.98px) {
   .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn) { inset: auto 0 0; width: 100%; max-width: none; max-height: min(88dvh, calc(100dvh - var(--safe-t) - 24px)); margin: 0; padding-top: 14px; padding-bottom: var(--safe-b); border-radius: var(--lx-r) var(--lx-r) 0 0; }
-  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn)::before, .flows-body[data-lux="1"] :is(.ui-pop, .ak-dock-panel)::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); z-index: 4; display: block; width: 36px; height: 4px; margin: 0; border-radius: 2px; background: var(--fill-1); pointer-events: none; }
+  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn)::before, .flows-body[data-lux="1"] :is(.ui-pop, .ak-dock-panel)::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); z-index: 4; display: block; width: 36px; height: 4px; margin: 0; border-radius: 2px; background: var(--fill-1); }
   .flows-body[data-lux="1"] .lx-x, .flows-body[data-lux="1"] .ui-pop-x { width: 44px; height: 44px; margin: -12px -12px -12px auto; }
   .flows-body[data-lux="1"] :is(dialog, .ak-dock) { --dg-x: 16px; --dg-t: 10px; }
   .flows-body[data-lux="1"] .ak-dock-panel { inset: auto 0 0; width: 100%; max-height: min(88dvh, calc(100dvh - var(--safe-t) - 24px)); padding: 14px 0 var(--safe-b); border-radius: var(--lx-r) var(--lx-r) 0 0; }
@@ -660,13 +658,11 @@
   .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x) { top: calc(var(--dg-t) + 2px); right: 4px; margin: 0; }
   .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:not(:last-child), .dk-sc-act > .dk-pill:not(.dk-pill-main)) { min-height: 44px; padding: 0 16px; }
   .flows-body[data-lux="1"] .lx-x .ui-g, .flows-body[data-lux="1"] .ui-pop-x .ui-g { font-size: var(--lx-g); }
-  .flows-body[data-lux="1"] :is(.lx-sheet-h, .fm-h, .ak-dock-head.nn-host, .fd-dlg-in > header, .er-sheet-in > header, .fl-dh, .st-dh, .fb-dlg-h) { margin-top: -14px; padding-top: 24px; touch-action: none; }
-  .flows-body[data-lux="1"] dialog :is(.dg, .nm-dg, .bd-dg, .dk-sc-body) > :is(h2, h3):first-child { margin: -24px -16px 0; padding: 24px 56px 0 16px; touch-action: none; }
-  .flows-body[data-lux="1"] .ui-pop-h { min-height: 40px; margin: -12px -16px 4px; padding: 12px 16px 0; touch-action: none; }
+  .flows-body[data-lux="1"] .lx-sheet-h { touch-action: none; }
+  .flows-body[data-lux="1"] .ui-pop-h { touch-action: none; }
 }
 @media (max-width: 599.98px) {
   .flows-body[data-lux="1"] :is(.ui-pop, .ui-pop:has(.lx-panel)) { inset: auto 0 0; width: 100%; max-height: min(84dvh, calc(100dvh - var(--safe-t) - 24px)); padding: 22px 16px calc(20px + var(--safe-b)); border-radius: var(--lx-r) var(--lx-r) 0 0; }
-  .flows-body[data-lux="1"] .ui-pop-h { min-height: 50px; margin-top: -22px; padding-top: 22px; }
   .flows-body[data-lux="1"] .ui-pop-h h3 { font: var(--lx-f-s); }
 }
 @media (prefers-reduced-motion: no-preference) {
