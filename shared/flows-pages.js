@@ -1299,20 +1299,30 @@ export function networkPage({ username = "" } = {}) {
 export function nowPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Flagged now",
-    description: "The session's flagged option windows, largest premium first, in their own window, sharing the selected ticker with the page that opened it.",
+    description: "The session's flagged option windows as they arrive, by time and premium, in a window of their own that follows the page that opened it.",
     active: "now", username, chart: false, chrome: false,
-    styles: ["/assets/css/flows-popout.css", "/assets/css/flows-now.css"],
     scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-now.js"],
     body: `
-  <div class="pn pw" id="pw">
+  <div class="pn ow pw" id="pw" data-state="pending">
     <header class="flows-head pn-head" data-fx-hero>
       <h1 id="fxTitle">Flagged now</h1>
-      <a class="mk-pop" href="/flows/">Back to Home</a>
+      <span class="lx-meta" id="pwMeta"></span>
     </header>
     <p class="visually-hidden" id="pwStatus" role="status">Loading the flagged windows\u2026</p>
-    <section class="ui-card ui-mod pn-mod" id="pwList" aria-labelledby="pwListT">
-      <header class="ui-mod-h"><h2 class="ui-mod-t" id="pwListT">Largest premium first</h2><span class="ui-mod-sp"></span><span class="pw-count" id="pwCount" title="Reading the flagged windows">\u2014</span></header>
+    <div class="ow-top"><p class="ow-say" id="pwSay"></p><p class="ow-aside" id="pwLast"></p></div>
+    <section class="ui-card ui-mod pw-field" id="pwField" aria-labelledby="pwFieldT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="pwFieldT">Through the session</h2><span class="lx-meta pw-read" id="pwRead"></span></header>
+      <div class="lx-plot lx-bleed pw-sky" id="pwSky"></div>
+    </section>
+    <section class="ui-card ui-mod pw-list" id="pwList" aria-labelledby="pwListT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="pwListT">Windows</h2><span class="lx-meta" id="pwCount"></span><button type="button" class="ui-more ow-clear" id="pwClear" title="Clear the selection" hidden></button><span class="ui-mod-sp"></span><div class="hm-seg" id="pwSeg"></div></header>
       <div class="pw-host" id="pwHost"></div>
+      <button type="button" class="ui-more pw-more" id="pwMore" aria-haspopup="dialog" hidden></button>
+    </section>
+    <section class="ui-card ui-mod pw-names" id="pwNames" aria-labelledby="pwNamesT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="pwNamesT">By name</h2><span class="lx-meta" id="pwNMeta"></span></header>
+      <div class="pw-host" id="pwNHost"></div>
+      <button type="button" class="ui-more pw-more" id="pwNMore" aria-haspopup="dialog" hidden></button>
     </section>
   </div>`,
   });
@@ -2067,12 +2077,13 @@ const LUX_CSS = Object.freeze({
   board: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-board.css")}">\n`,
   macro: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-macro.css")}">\n`,
   tools: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-tools.css")}">\n`,
+  own: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-own.css")}">\n`,
 });
 const LUX_SHEETS = Object.freeze({
   overview: LUX_CSS.home, ticker: LUX_CSS.name, market: LUX_CSS.market, long: LUX_CSS.board, short: LUX_CSS.board, watch: LUX_CSS.board,
   macro: LUX_CSS.macro, rotation: LUX_CSS.macro, positioning: LUX_CSS.macro, events: LUX_CSS.macro, political: LUX_CSS.macro,
   moves: LUX_CSS.tools, flowlab: LUX_CSS.tools, ledger: LUX_CSS.tools, waterfall: LUX_CSS.tools, desk: LUX_CSS.tools, strategy: LUX_CSS.tools,
-  flows2: LUX_CSS.tools, now: LUX_CSS.tools, network: LUX_CSS.tools, status: LUX_CSS.tools, atlas: LUX_CSS.tools,
+  flows2: LUX_CSS.tools, now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own,
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;

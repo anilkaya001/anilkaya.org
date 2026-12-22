@@ -45,6 +45,12 @@
     return { c, im: x(im), past: known(past) ? x(Math.abs(past)) : null, over: im > top };
   }
 
+  function rangeMark(w, v, lo, hi, half) {
+    if (!known(v) || !known(half) || half <= 0) return null;
+    const c = (w - 1) / 2, x = (q) => clamp(c + q / half * (c - 1), 1, w - 2);
+    return { c, at: x(v), lo: known(lo) && known(hi) ? x(lo) : null, hi: known(lo) && known(hi) ? x(hi) : null, over: Math.abs(v) > half };
+  }
+
   const PLAIN = /[\s,]+(?:Class [A-C]\b.*|(?:American )?Depositary (?:Shares?|Receipts?).*|Common (?:Stock|Shares?|Units?).*|Ordinary Shares?.*|Registered Shares?.*|N\.?V\.?|S\.?A\.?|S\.?E\.?|A\/S|A\.?G\.?|PLC|plc|L\.?P\.?|Inc\.?|Incorporated|Corp\.?|Corporation|Co\.?|Company|Companies|Ltd\.?|Limited|Holdings?|Group|International|Technolog(?:y|ies)|Laboratories|Semiconductors?)$/;
   function plainName(name) {
     let n = String(name || "").trim().replace(/^The\s+(?=\S)/, "");
@@ -56,7 +62,7 @@
     return n;
   }
 
-  const pure = Object.freeze({ fitColumns, rowsThatFit, rowHeight, sortRows, impliedDay, impliedPast, plainName });
+  const pure = Object.freeze({ fitColumns, rowsThatFit, rowHeight, sortRows, impliedDay, impliedPast, rangeMark, plainName });
   if (typeof document === "undefined") { globalThis.__LuxTableTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -281,6 +287,25 @@
       },
     }),
 
+    bar: (get, o = {}) => ({
+      k: "br", t: "", min: 76, w: "minmax(76px, 0.8fr)", ...o, by: o.by || ((r) => isNum((get(r) || {}).v)),
+      f(n, r, c) {
+        const d = get(r) || {}, v = isNum(d.v), y = Math.round(c.h / 2) + 0.5, room = o.room || 34, w = Math.max(0, c.w - room);
+        if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
+        put(n.lxS, d.text === undefined ? (v === null ? null : F.pct(v, 0)) : d.text);
+        why(n, v === null ? d.why || "Not on this row" : d.said);
+        box(n, w, c.h, [w, c.h, v, d.mark, d.tone].join("|"), (svg) => {
+          if (w < 12) return;
+          s("path", { class: "lx-hair", d: `M0 ${y}H${w}` }, svg);
+          if (v === null) return;
+          const k = Math.min(1, Math.abs(v)), end = Math.max(1.5, k * w), tone = d.tone || "white";
+          if (known(d.mark)) s("path", { class: "lx-rule-r", d: `M${f1(clamp(d.mark, 0, 1) * (w - 1) + 0.5)} ${y - 5}V${y + 5}` }, svg);
+          halo(svg, `M0 ${y}H${f1(end)}`, { tone, w: 1.8, k: 0.25 + 0.75 * k, cap: "butt" });
+          s("path", { d: `M0 ${y}H${f1(end)}`, stroke: hot(tone), "stroke-width": 2, "stroke-opacity": f1(0.45 + 0.55 * k), fill: "none" }, svg);
+        });
+      },
+    }),
+
     implied: (get, o = {}) => ({
       k: "z", t: "Implied day", said: "Today's move inside the one-day move options implied", min: 72, w: "minmax(72px, 0.8fr)", ...o,
       by: o.by || ((r) => { const d = get(r) || {}; return known(d.v) && known(d.im) && d.im > 0 ? Math.abs(d.v / d.im) : null; }),
@@ -296,6 +321,23 @@
           s("path", { class: "lx-halo", d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hue(tone), "stroke-width": 6, "stroke-opacity": 0.2, fill: "none" }, svg);
           s("path", { d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hot(tone), "stroke-width": 2, fill: "none" }, svg);
           if (m.past) s("path", { d: d.v > 0 ? `M${c.w - 4} ${y - 3}l3 3l-3 3` : `M4 ${y - 3}l-3 3l3 3`, fill: "none", stroke: hot(tone), "stroke-width": 1.2 }, svg);
+        });
+      },
+    }),
+
+    range: (get, o = {}) => ({
+      k: "rg", t: "Lean", l: true, min: 84, w: "minmax(84px, 1fr)", by: (r) => isNum((get(r) || {}).v), ...o,
+      f(n, r, c) {
+        const d = get(r) || {}, v = isNum(d.v), half = o.half || 1, m = v === null ? null : rangeMark(c.w, v, d.lo, d.hi, half), y = Math.round(c.h / 2) + 0.5;
+        why(n, m ? d.said || (known(d.lo) && known(d.hi) ? "Between " + F.pct(d.lo, 0, true) + " and " + F.pct(d.hi, 0, true) : null) : d.why || "Not on this row");
+        box(n, c.w, c.h, m ? [c.w, c.h, v, d.lo, d.hi].join("|") : "none" + c.w, (svg) => {
+          if (!m) { s("text", { class: "lx-tx-3", x: c.w, y: f1(y + 3.5), "text-anchor": "end", text: DASH }, svg); return; }
+          const tone = o.tone || toneOf(v), base = Math.round(m.c) + 0.5;
+          s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${base} ${y - 3}V${y + 3}` }, svg);
+          if (m.lo !== null) s("path", { d: `M${f1(m.lo + 3)} ${y - 5}h-3v10h3M${f1(m.hi - 3)} ${y - 5}h3v10h-3`, fill: "none", stroke: "var(--label-3)", "stroke-width": 1 }, svg);
+          s("path", { d: `M${base} ${y}H${f1(m.at)}`, stroke: hue(tone), "stroke-width": 1.6, fill: "none" }, svg);
+          s("path", { class: "lx-halo", d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hue(tone), "stroke-width": 6, "stroke-opacity": 0.2, fill: "none" }, svg);
+          s("path", { d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hot(tone), "stroke-width": 2, fill: "none" }, svg);
         });
       },
     }),
