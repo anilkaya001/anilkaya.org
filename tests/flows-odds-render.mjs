@@ -72,6 +72,7 @@ const pay = (tf, list) => barsPayload({ ticker: "AAPL", tf, body: { data: list }
 const SPOT = SOURCE.engine.spot;
 const DAILY = pay("1d", rows(260, 5, 1, AS_OF, SPOT * 1.004)), WEEKLY = pay("1w", rows(110, 6, 7, AS_OF, SPOT * 1.004));
 const HOURLY = pay("1h", Array.from({ length: 60 }, (_, i) => { const t = Date.parse("2026-08-24T13:30:00Z") - i * 3600000; return { start_time: new Date(t).toISOString().replace(".000Z", "Z"), end_time: new Date(t + 3600000).toISOString().replace(".000Z", "Z"), open: "250.00", high: "251.00", low: "249.00", close: "250.50", volume: 1000, total_volume: 1, market_time: "r" }; }));
+const HELD = pay("1d", rows(90, 5, 1, AS_OF, SPOT * 1.004));
 const LAST = { day: AS_OF, px: DAILY.c[DAILY.n - 1], at: NOW }, modelOf = (use, term = null, now = LAST) => oddsModel(use, { smileGate, term, now });
 assert.ok(LAST.px === WEEKLY.c[WEEKLY.n - 1] && Math.abs(LAST.px / SPOT - 1.004) < 1e-4, "the bars close four tenths of a per cent above the price the options were read at");
 assert.ok(DAILY.n === 260 && WEEKLY.n === 110 && HOURLY.n > 20, "the synthetic bars go through the route's own reducer");
@@ -81,10 +82,11 @@ assert.ok(DESIGNED !== PAGE && DESIGNED.includes('data-design="2"'), "the site's
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const browser = await chromium.launch();
 
-async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mutate = {}, viewport = { width: 1440, height: 820 }, touch = false, cookie = null, hash = "", motion = false, missing = [], designed = false } = {}) {
+async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mutate = {}, viewport = { width: 1440, height: 820 }, touch = false, cookie = null, hash = "", motion = false, missing = [], designed = false, late = false } = {}) {
   const ctx = await browser.newContext({ viewport, reducedMotion: motion ? "no-preference" : "reduce", hasTouch: touch, isMobile: touch });
   if (cookie !== null) await ctx.addCookies([{ name: "fx_bars", value: encodeURIComponent(cookie), url: "https://example.test/flows/" }]);
-  const page = await ctx.newPage(), errors = [], asked = [], together = [];
+  const page = await ctx.newPage(), errors = [], asked = [], together = [], wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  let reads = 0;
   page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => errors.push(String(e)));
   const api = {
@@ -107,11 +109,12 @@ async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mu
       const f = path.join(ROOT, u.pathname);
       if (/odds/.test(u.pathname)) asked.push(u.pathname);
       if (u.pathname === ODDS_BUNDLE) { for (let i = 0; i < 40 && asked.length < 3; i++) await new Promise((done) => setTimeout(done, 25)); together.push(asked.length); }
+      if (late && u.pathname === ODDS_JS) { for (let i = 0; i < 400 && !reads; i++) await wait(25); await wait(400); }
       if (missing.includes(u.pathname) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
       if (mutate[u.pathname]) return route.fulfill({ contentType: MIME[path.extname(f)], body: applyTransforms(fs.readFileSync(f, "utf8"), mutate[u.pathname], u.pathname) });
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
     }
-    if (u.pathname === "/api/flows/bars") { const tf = u.searchParams.get("tf"); return route.fulfill({ contentType: "application/json", body: JSON.stringify(tf === "1w" ? WEEKLY : tf === "1d" ? daily : HOURLY) }); }
+    if (u.pathname === "/api/flows/bars") { reads++; const tf = u.searchParams.get("tf"); return route.fulfill({ contentType: "application/json", body: JSON.stringify(tf === "1w" ? WEEKLY : tf === "1d" ? daily : HOURLY) }); }
     if (u.pathname.startsWith("/api/flows/")) { const key = u.pathname.slice("/api/flows/".length); return route.fulfill({ contentType: "application/json", body: JSON.stringify(api[key] === undefined ? { status: "pending" } : api[key]) }); }
     if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: designed ? DESIGNED : PAGE });
     return route.fulfill({ status: 404, body: "" });
@@ -342,7 +345,7 @@ const SECTIONS = {
 
   async kept(rule, mutate) {
     let w = await open({ mutate, hash: "#pin=250" });
-    const m = modelOf(w.use);
+    const m = modelOf(w.use), H = horizonOf(m, null);
     let f = await facts(w.page);
     await rule("a pin in the address is there on arrival", () => f.strip && f.strip.target === "250.00" && same(f.strip.cells.map((c) => c[0]), m.knots.map((q) => pct(above(m, q.s, 250)))));
     const wide = f.view;
@@ -363,6 +366,10 @@ const SECTIONS = {
     await w.page.click(".fo-btn", { force: true });
     await settle(w.page);
     await rule("pressed there, it answers in words", async () => (await w.page.evaluate(() => { const p = document.getElementById("fxPop"); return p && p.matches(":popover-open") ? p.innerText : ""; })).includes("Daily and weekly sizes only."));
+    await w.close();
+    w = await open({ late: true, mutate: { ...mutate, [BARS_JS]: (mutate[BARS_JS] || []).concat([["    load();\n    Promise.all([styled, met", "    take(" + JSON.stringify(HELD) + ", false);\n    load();\n    Promise.all([styled, met"]]) } });
+    f = await facts(w.page);
+    await rule("a chart opened on bars it held, then on those it read, still makes room for a late field", () => f.light && f.n === DAILY.n && near((f.n - f.view.from) / (f.n - f.view.from + H.s), 0.6, 0.02) && geometry(f).X(f.n + H.s) < f.L.x1);
     await w.close();
     w = await open({ mutate, hash: "#l=A:t=NVDA;pin=250" });
     f = await facts(w.page);
@@ -561,6 +568,8 @@ const PLANTS = [
   ["an axis figure under the last price's tag", "field", { [BARS_JS]: [["if (!last || Math.abs(t.y - last.y) > 13) ctx.fillText(", "ctx.fillText("]] }],
   ["levels left without names once the ladder is gone", "field", { [ODDS_JS]: [["if (!cols.name || G.end > L.x1) {", "if (!cols.name) {"]] }],
   ["the levels named by the chart and by the ladder", "field", { [BARS_JS]: [["S.far ? [] : S.levels, S.ydom", "S.levels, S.ydom"]] }],
+  ["a second read that forgets the chart was at its opening view", "kept", { [BARS_JS]: [["reset || !S.view || S.view === S.home ?", "reset || !S.view ?"]] }],
+  ["new bars that push a chart already at its opening view", "kept", { [BARS_JS]: [["refresh && edge && S.view !== S.home && S.b", "refresh && edge && S.b"]] }],
   ["a waiting chart that prints the word null", "kept", { [BARS_JS]: [["\"Retry\") : \"\");", "\"Retry\") : null);"]] }],
   ["a heading laid over the price axis", "field", { [ODDS_JS]: [["AXIS + 6 + \"px\"", "AXIS - 30 + \"px\""]] }],
   ["the price not handed to the rail", "field", { [BARS_JS]: [["if (cp !== S.crossPx) { S.crossPx = cp;", "if (at !== null && at < b.n && cp !== S.crossPx) { S.crossPx = cp;"]] }],

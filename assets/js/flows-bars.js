@@ -329,7 +329,7 @@
       S.raw = p;
       if (p.status !== "ok" || !(p.n > 0)) { S.b = null; showState("quiet", p.why || WHY.none); chrome(); return; }
       rebuild(!refresh);
-      if (refresh && edge && S.b && S.b.n > before) { S.view = panView(S.view, reach(), S.b.n - before); paint(); }
+      if (refresh && edge && S.view !== S.home && S.b && S.b.n > before) { S.view = panView(S.view, reach(), S.b.n - before); paint(); }
     }
 
     function rebuild(reset) {
@@ -343,7 +343,7 @@
         const spec = IND.byId(it.id), skip = !!spec.intraday && S.b.unit !== "bar";
         return { it, spec, key: IND.keyOf(it), color: PALETTE[k % PALETTE.length], skip, data: skip ? null : IND.compute(it.id, S.b, day, it.params) };
       });
-      S.view = reset || !S.view ? openView(S.b.n) : clampView(S.view, reach());
+      S.view = reset || !S.view || S.view === S.home ? openView(S.b.n) : clampView(S.view, reach());
       if (reset) { S.cross = null; S.keyed = false; }
       if (!S.styled) show();
       hideState();
