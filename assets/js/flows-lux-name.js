@@ -403,15 +403,15 @@
   function strikes(d) {
     const el = h("div", { class: "lx-plot ln-strikes" }), { row, dom, lo, hi, spot, marks } = d;
     stage(el, (host, W, H) => {
-      const svg = svgIn(host, W, H, d.say), R = W - 34, X = (K) => (K - lo) / (hi - lo) * R, inside = (K) => num(K) !== null && K >= lo && K <= hi;
-      const a0 = 18, a1 = 18 + Math.round((H - 62) * 0.56), b0 = a1 + 30, b1 = H - 18, id = nextId("h");
+      const svg = svgIn(host, W, H, d.say), R = W - (d.solo ? 44 : 34), X = (K) => (K - lo) / (hi - lo) * R, inside = (K) => num(K) !== null && K >= lo && K <= hi;
+      const solo = !!d.solo, a0 = solo ? 4 : 18, a1 = solo ? H - 18 : 18 + Math.round((H - 62) * 0.56), b0 = solo ? a1 : a1 + 30, b1 = H - 18, id = nextId("h");
       s("rect", { width: 2, height: 4, class: "ftg-hatch" }, s("pattern", { id, width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, s("defs", null, svg)));
       if (num(row.sd) !== null && num(spot) !== null) { const p = bound(X(spot * Math.exp(-row.sd)), 0, R), q = bound(X(spot * Math.exp(row.sd)), 0, R); s("path", { class: "ftg-sig", d: "M" + f1(p) + " " + a0 + "H" + f1(q) + "V" + a1 + "H" + f1(p) + "ZM" + f1(p) + " " + b0 + "H" + f1(q) + "V" + b1 + "H" + f1(p) + "Z" }, svg); }
       const lines = marks.filter((m) => LEVEL[m.kind] && inside(m.px));
       for (const m of lines) s("path", { class: "ftg-lv ftg-lv-" + m.kind, d: "M" + f1(X(m.px)) + " " + a0 + "V" + a1 + "M" + f1(X(m.px)) + " " + b0 + "V" + b1 }, svg);
       if (inside(spot)) s("path", { class: "ftg-spotline", d: "M" + f1(X(spot)) + " " + a0 + "V" + a1 + "M" + f1(X(spot)) + " " + b0 + "V" + b1 }, svg);
 
-      text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held : ""), "lx-tx-2 ln-over");
+      if (!solo) text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held : ""), "lx-tx-2 ln-over");
       if (dom.lo === null) text(svg, R / 2, (a0 + a1) / 2, d.why.smile || "No smile at this expiry", "lx-tx-3", "middle");
       else {
         const Y = (v) => a1 - (bound(v, dom.lo, dom.hi) - dom.lo) / (dom.hi - dom.lo) * (a1 - a0);
@@ -424,8 +424,9 @@
       }
 
       const seen = d.strikes.map((K, i) => [K, row.gamma ? row.gamma[i] : null]).filter(([K, g]) => inside(K) && g !== undefined), big = seen.filter(([, g]) => num(g) !== null && g !== 0).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
-      text(svg, 0, b0 - 8, d.traded ? "Traded by strike" : "Dealer gamma by strike, per 1%", "lx-tx-2 ln-over");
-      if (!big) { text(svg, R / 2, (b0 + b1) / 2, row.gamma ? "No gamma at these strikes" : d.why.gamma || "No gamma at this expiry", "lx-tx-3", "middle"); s("path", { class: "lx-hair", d: "M0 " + b1 + "H" + f1(R) }, svg); }
+      if (!solo) text(svg, 0, b0 - 8, d.traded ? "Traded by strike" : "Dealer gamma by strike, per 1%", "lx-tx-2 ln-over");
+      if (solo) s("path", { class: "lx-hair", d: "M0 " + b1 + "H" + f1(R) }, svg);
+      else if (!big) { text(svg, R / 2, (b0 + b1) / 2, row.gamma ? "No gamma at these strikes" : d.why.gamma || "No gamma at this expiry", "lx-tx-3", "middle"); s("path", { class: "lx-hair", d: "M0 " + b1 + "H" + f1(R) }, svg); }
       else {
         const up = Math.max(0, ...seen.map(([, g]) => g || 0)), dn = Math.min(0, ...seen.map(([, g]) => g || 0)), top = b0 + (big[1] > 0 ? 13 : 3), foot = b1 - (big[1] < 0 ? 13 : 3), G = (g) => top + (up - g) / (up - dn) * (foot - top);
         const pitch = seen.reduce((m, [K], i) => (i ? Math.min(m, Math.abs(X(K) - X(seen[i - 1][0]))) : m), Infinity), w = bound(pitch * 0.7, 1.5, 9), z = G(0);
