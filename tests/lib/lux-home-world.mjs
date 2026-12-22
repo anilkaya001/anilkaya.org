@@ -18,6 +18,14 @@ export function luxHomeWorld({ off = [] } = {}) {
   for (const k of ["market", "pulse", "events", "scoretrack", "focus", "sector-premium", "universe"]) night[k] = friday(read(k));
   const track = night.scoretrack, still = track.names.filter((n) => n.lastAt === track.sessions.length - 1 && n.d1 && n.d1.cross !== "flipped").sort((a, b) => Math.abs(a.last) - Math.abs(b.last)).slice(0, 3);
   for (const n of still) { n.d1 = { ...n.d1, v: n.d1.v - n.last }; n.last = 0; }
+  const ev = night.events;
+  ev.history = { ...ev.history };
+  ev.rows.slice(0, 12).forEach((r, i) => {
+    const day = ev.earningsCalendar.sessions.find((s) => s.date === r.d), late = i % 2 === 1, part = day && day[late ? "afterhours" : "premarket"];
+    if (i % 3 === 2 || !part) return;
+    part.rows = (part.rows || []).filter((q) => q.t !== r.t).concat({ t: r.t, d: r.d, when: late ? "postmarket" : "premarket", em: 0.031 + i * 0.0043 });
+    if (i % 4 !== 1) ev.history[r.t] = { ...ev.history[r.t], status: "ok", mv: 0.022 + i * 0.003 };
+  });
   night.news = read("news");
   night.flowalerts = read("flowalerts");
   const macro = read("macro");

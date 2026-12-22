@@ -251,7 +251,7 @@ try {
     ]) {
       const w = await openLuxHome(browser, WORLD, { ...DESK, patch: { [PAINT]: edits } });
       await drawn(w.page);
-      await w.page.waitForTimeout(900);
+      await settled(w.page);
       const bad = await judge(w.page, WANT);
       ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
       await w.context.close();
