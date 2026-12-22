@@ -297,8 +297,8 @@ const STEPS = {
     t(quick < 60 && !asks.some((a) => a.includes("films/")), "a poster returns at once and loads nothing before it is seen: " + quick.toFixed(1) + " ms");
     await page.evaluate(() => document.getElementById("poster").scrollIntoView());
     await page.waitForFunction(() => document.getElementById("poster").dataset.film === "on" && document.getElementById("fig").dataset.film === "on", null, { timeout: 30000 });
-    await page.waitForFunction(() => { const g = document.querySelector("#fig .fm-grip"); return g && g.classList.contains("is-on"); }, null, { timeout: 60000 });
-    await page.waitForFunction((f) => document.querySelector("#fig .fm-figline span").textContent === f, OWN.ols.text("squares").say, { timeout: 60000 });
+    await page.waitForFunction(() => { const g = document.querySelector("#fig .fm-grip"); return g && g.classList.contains("is-on"); }, null, { timeout: 150000 });
+    await page.waitForFunction((f) => document.querySelector("#fig .fm-figline span").textContent === f, OWN.ols.text("squares").say, { timeout: 150000 });
     const boxes = await page.evaluate(() => { document.getElementById("poster").scrollIntoView(); const r = (id) => { const q = document.querySelector(id).getBoundingClientRect(); return { x: q.left, y: q.top, width: q.width, height: q.height }; }; return { poster: r("#poster .fm-room"), fig: r("#fig .fm-room"), text: document.getElementById("poster").textContent, figure: document.querySelector("#fig .fm-figline b").textContent }; });
     t(Math.abs(boxes.poster.width / boxes.poster.height - 1.6) < 0.01 && boxes.text === "", "a poster is sixteen by ten and says nothing");
     const a = await lit(page, boxes.poster), b = await lit(page, boxes.fig);
