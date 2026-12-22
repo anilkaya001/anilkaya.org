@@ -156,7 +156,7 @@ The shell of every page outside Flows. `assets/css/site.css` is one self-contain
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/css/site.css` |  | contracts, flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d and 18 more |
+| `assets/css/site.css` |  | contracts, flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d and 19 more |
 | `assets/js/site.js` |  | site-shell-render |
 | `tests/lib/site-shell.mjs` | `tests/lib/site-shell.mjs#ASSETS`, `tests/lib/site-shell.mjs#DROPPED`, `tests/lib/site-shell.mjs#FONTS`, `tests/lib/site-shell.mjs#LINKEDIN`, `tests/lib/site-shell.mjs#MOVE`, `tests/lib/site-shell.mjs#ROOMS`, `tests/lib/site-shell.mjs#SHEETS`, `tests/lib/site-shell.mjs#problems`, `tests/lib/site-shell.mjs#roomOf`, `tests/lib/site-shell.mjs#shellBar`, `tests/lib/site-shell.mjs#shellFoot`, `tests/lib/site-shell.mjs#shellHead` | flows-public, site-shell-render |
 | `tests/site-shell-render.mjs` |  | site-shell-render |
@@ -295,7 +295,7 @@ Lightweight course metadata, prerequisites/outcomes, and learning paths (`TOPIC_
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/course-catalog.js` |  | contracts, docs, lab-sky, lab-source, light |
+| `assets/js/course-catalog.js` |  | contracts, docs, lab-sky, lab-source, light, quiz-render |
 
 ### `courses/**`
 
@@ -480,13 +480,13 @@ Committed, generated `schemaVersion: 2` payloads. The course page fetches the ma
 | `assets/data/courses/var/var-granger-forecasting.json` |  | lab-source |
 | `assets/data/courses/var/var-irf-fevd.json` |  | lab-source |
 
-### `assets/data/review-bank.json`
+### `assets/data/review-bank**`
 
 Generated question bank of the Daily Mastery Review: plain text with maths in Unicode, and `promptHtml`, `choicesHtml`, `whyHtml`, `hintHtml`, `explainHtml` where there is set maths. Above 60 KB compressed it becomes `{ schemaVersion, courses }` with one file a course beside it.
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/data/review-bank.json` |  | contracts, docs, lab-source, mastery, quiz-art |
+| `assets/data/review-bank.json` |  | contracts, docs, lab-source, mastery, quiz-art, quiz-render |
 
 ### `assets/data/placement-bank.json`
 
@@ -513,7 +513,7 @@ Validated owner-scoped v2 progress/mastery/placement persistence, retry outbox, 
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/storage.js` |  | contracts, flows-member-shell, lab-sky, lab-source |
+| `assets/js/storage.js` |  | contracts, flows-member-shell, lab-sky, lab-source, quiz-render |
 
 ### `assets/js/lab-core.js`
 
@@ -537,7 +537,7 @@ Account binding, one-request bootstrap hydration, serialized owner-checked synch
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/auth.js` |  | contracts |
+| `assets/js/auth.js` |  | contracts, quiz-render |
 
 ### `assets/js/gamify.js`
 
@@ -554,7 +554,7 @@ Browser mastery scheduler and lightweight answer-free dashboard catalogue.
 | File | Exports | Suites |
 |---|---|---|
 | `assets/js/mastery.js` |  | contracts, flows-horizon-lint, mastery |
-| `assets/js/review-catalog.js` |  | academy, lab-source, mastery |
+| `assets/js/review-catalog.js` |  | academy, lab-source, mastery, quiz-render |
 
 ### `assets/js/lab-review.js`
 
@@ -566,7 +566,7 @@ Review-bank loading, five assessment renderers, grading, feedback, and retry-saf
 
 ### `assets/js/films/did.js`, `tests/film-did.mjs`, `tests/fixtures-film-did.json`
 
-The difference in differences film: two regions of forty simulated shops over twelve quarters. Five pictures (`step`, `law`, `path`, `leads`, `placebo`): the regions walk in step; a law passes in one; the other's path, lifted by the old gap, is the dashed path nobody saw and the space above it the effect (the reader bends that path and the effect answers); every quarter against quarter 6 with its interval; a placebo date finds nothing. Intervals are over shops with unequal variances and Student t. `tests/film-did.mjs` holds every figure to statsmodels (HC2 on the changes, the panel regression clustered by shop, the event study) and the drawn lengths to the figures, with planted wrong builds.
+The difference in differences film: two regions of forty simulated shops over twelve quarters. Five pictures (`step`, `law`, `path`, `leads`, `placebo`): the regions walk in step; a law passes in one; the other's path, lifted by the old gap, is the dashed path nobody saw and the space above it the effect; every quarter against quarter 6 with its interval; a placebo date finds nothing. The reader lifts one region, walks the quarters, bends the path nobody saw, reads a quarter, moves the date, and every figure answers in the same frame. Intervals are over shops with unequal variances and Student t. `tests/film-did.mjs` holds every figure to statsmodels (HC2 on the changes, the panel regression clustered by shop, the event study) and the drawn lengths to the figures, with planted wrong builds.
 
 | File | Exports | Suites |
 |---|---|---|
@@ -576,7 +576,7 @@ The difference in differences film: two regions of forty simulated shops over tw
 
 ### `assets/js/films/var.js`, `tests/film-var.mjs`, `tests/fixtures-film-var.json`
 
-The vector autoregression film: output, prices and an interest rate, 160 simulated quarters, one lag. Five pictures (`series`, `surprise`, `shock`, `band`, `shares`): the rate slid back over output; one quarter opened to show what the three past values add up to and what nobody saw coming; a pulled string whose ripple runs through all three; the same ripple in a thousand histories re-made from the surprises, drawn as 39 quantile lines; whose surprises make the forecast error, horizon by horizon. One Cholesky factor of the cross products gives weights and shocks. `tests/film-var.mjs` holds weights, ripples, shares and every one of the thousand refits to statsmodels, with planted wrong builds.
+The vector autoregression film: output, prices and an interest rate, 160 simulated quarters, one lag. Five pictures (`series`, `surprise`, `shock`, `band`, `shares`): the rate slid back over output; one quarter opened to show what the three past values add up to and what nobody saw coming; a pulled string whose ripple runs through all three; the same ripple in a thousand histories re-made from the surprises, drawn as 39 quantile lines; whose surprises make the forecast error, horizon by horizon. The reader slides the rate, opens any quarter, pulls the string, reads the band and the shares at any horizon. One Cholesky factor of the cross products gives weights and shocks. `tests/film-var.mjs` holds weights, ripples, shares and every one of the thousand refits to statsmodels, with planted wrong builds.
 
 | File | Exports | Suites |
 |---|---|---|
@@ -586,7 +586,7 @@ The vector autoregression film: output, prices and an interest rate, 160 simulat
 
 ### `assets/js/films/logit.js`, `tests/film-logit.mjs`, `tests/fixtures-film-logit.json`
 
-The logit and probit film: 140 simulated students, passed or failed. Five pictures (`outcomes`, `line`, `curve`, `likelihood`, `slope`): zeros and ones; a straight line that promises 130 per cent; the curve that bends, with the probit beside it; the likelihood as 140 beams, each the chance the curve gave to what happened, over the hill their logs add up to; the marginal effect as the slope under the finger. `tests/film-logit.mjs` holds every figure to statsmodels, with planted wrong builds.
+The logit and probit film: 140 simulated students, passed or failed. Five pictures (`outcomes`, `line`, `curve`, `likelihood`, `slope`): zeros and ones; a straight line that promises 130 per cent; the curve that bends, with the probit beside it; the likelihood as 140 beams, each the chance the curve gave to what happened, over the hill their logs add up to; the marginal effect as the slope under the finger. The reader sorts zeros and ones with one cut, moves the student, bends the curve. `tests/film-logit.mjs` holds every figure to statsmodels, with planted wrong builds.
 
 | File | Exports | Suites |
 |---|---|---|
@@ -596,7 +596,7 @@ The logit and probit film: 140 simulated students, passed or failed. Five pictur
 
 ### `assets/js/films/mle.js`, `tests/film-mle.mjs`, `tests/fixtures-film-mle.json`
 
-The maximum likelihood film: the weights of simulated coffee bags under a normal curve. Five pictures (`one`, `product`, `hill`, `newton`, `sure`): the height over one bag; the product of a hundred heights, told by its zeros; its logarithm as a hill over centre and width, drawn front to back with its hidden lines left out; Newton's steps, each to the top of the parabola under it, and where he is lost; the hill turned to its ridge and cut 1.92 below the summit. `tests/film-mle.mjs` holds heights, zeros, steps and intervals to scipy and mpmath, with planted wrong builds.
+The maximum likelihood film: the weights of simulated coffee bags under a normal curve. Five pictures (`one`, `product`, `hill`, `newton`, `sure`): the height over one bag; the product of a hundred heights, told by its zeros; its logarithm as a hill over centre and width, drawn front to back with its hidden lines left out; Newton's steps, each to the top of the parabola under it, and where he is lost; the hill turned to its ridge and cut 1.92 below the summit, where the width is the interval. The reader slides and stretches the curve, walks on the hill, drops Newton's start elsewhere, and squeezes the interval by asking for more bags. `tests/film-mle.mjs` holds heights, zeros, steps and intervals to scipy and mpmath, with planted wrong builds.
 
 | File | Exports | Suites |
 |---|---|---|
@@ -614,12 +614,12 @@ Placement-bank loading, five accessible question renderers, deterministic scorin
 
 ### `assets/js/lab-sky.js`, `assets/js/lab-ui.js`, `assets/css/site-lab.css`, `scripts/build-lab-home.mjs`, `tests/lab-sky.mjs`, `tests/lab-home-render.mjs`, `tests/lib/sky-grown.mjs`, `tests/gen-sky-fixtures.py`, `tests/fixtures-sky.json`
 
-The Lab's home, `/lab/`: every skill of the catalogue as a star, every course as a constellation in the shape of what it teaches. `assets/js/lab-sky.js` is one piece, `Lab.sky` (`sky(host, options)`, `still(host, course)`, `mark(course, done, w, h)`, `book()`, `of(host)`); it carries its own look, reads its inks from the page's tokens and counts what the catalogue gives. `SHAPES` holds sixteen curves, twelve for the courses that stand and four for `design`, `causalml`, `bayes` and `implied`: the normal density, the least-squares line of its own stars with their residuals, the letter Z, an event study, an AR(2) impulse response, a saw whose pairs fall while the whole climbs, the logistic curve, a criterion and its minimum, a log-likelihood and its summit, an interval that widens with the root of time, two series that stay together, a GARCH path, a jump at a cutoff, a tree, a wide prior and its posterior, a smile that leans; a course without one gets `ownShape`. A curve is cut into as many ways as the course has skills, so it keeps its form when the course grows and a learner's light keeps its star. A way is divided by the lessons of its skill (`ways` and `times` of the catalogue, else `LESSONS` and `MINUTES`), a finished lesson lights its step (`runsOf`), a star is as bright as its mastery level over five, a skill due is amber, the next star breathes, and the links are the skill graph's. `placed` lays the sky out for any box from two tables (`SKIES`, wide and tall) and, for a catalogue the tables do not seat, in rows like bricks (`seatsOf`, `bricks`); names that would collide wait for the close view. Nothing is painted at rest. A press flies to a constellation, where the skills have their names (`foldOf`, `namesOf`: all names are placed together, a long one folds into two lines, none lies on its own figure while there is room), the curve says what it is, and a fading link names the course it rests on or opens and leads there; a path is one line of light through its numbered courses whose strands go round figures and names (`airOf`, `strandOf`, `routeOf`), and only the leg the reader is on is lit; what was learned since the last visit is lit once by one traveller (`IEWTStorage.skySeen`, `iewt:sky-seen:v1:<owner>`), and a reader with nothing lit sees the whole sky lit once before it goes dark. `assets/js/lab-ui.js` is the page: the sentence of what to do next with its one white control, four figures, the ideas as posters with Play (`Light.poster`, the constellation until a film is there), search and filters, the session, the reviews, the projects, the paths, the account with its reset, and the skill list as the sky's twin. The words of a known reader wait at most 2.5 s for the account. `scripts/build-lab-home.mjs` writes the cards, the totals and the structured data of `lab/index.html` from the catalogue (`--check` is held by the suite). `tests/lab-sky.mjs` holds curves, stars, links, lessons, brightness, ways, strands, the names close by and the room between shapes and names at fourteen sizes, for the catalogue that stands and for a made-up one of sixteen courses and 186 skills (`tests/lib/sky-grown.mjs`), to an independent reference (`tests/gen-sky-fixtures.py`: numpy, scipy, statsmodels) and fails fifty planted wrong builds; `tests/lab-home-render.mjs` (Chromium, no server) holds the page for five readers, the pixels of lit, dark and due stars, news told once, the promise to a new reader, the keyboard, the twin, the links, the paths, the library, Play, ten sizes, the names of every close view, the made-up catalogue, reduced motion, forced colours and the account, with thirty-four planted wrong builds.
+The Lab's home, `/lab/`: every skill of the catalogue as a star, every course as a constellation in the shape of what it teaches. `assets/js/lab-sky.js` is one piece, `Lab.sky` (`sky(host, options)`, `still(host, course)`, `mark(course, done, w, h)`, `book()`, `of(host)`); it carries its own look, reads its inks from the page's tokens and counts what the catalogue gives. `SHAPES` holds sixteen curves, twelve for the courses that stand and four for `design`, `causalml`, `bayes` and `implied`: the normal density, the least-squares line of its own stars with their residuals, the letter Z, an event study, an AR(2) impulse response, a saw whose pairs fall while the whole climbs, the logistic curve, a criterion and its minimum, a log-likelihood and its summit, an interval that widens with the root of time, two series that stay together, a GARCH path, a jump at a cutoff, a tree, a wide prior and its posterior, a smile that leans; a course without one gets `ownShape`. A curve is cut into as many ways as the course has skills, so it keeps its form when the course grows and a learner's light keeps its star. A way is divided by the lessons of its skill (`ways` and `times` of the catalogue, else `LESSONS` and `MINUTES`), a finished lesson lights its step (`runsOf`), a star is as bright as its mastery level over five, a skill due is amber, the next star breathes, and the links are the skill graph's. `placed` lays the sky out for any box from two tables (`SKIES`, wide and tall) and, for a catalogue the tables do not seat, in rows like bricks (`seatsOf`, `bricks`); names that would collide wait for the close view. Nothing is painted at rest. A press flies to a constellation, where the skills have their names (`foldOf`, `namesOf`: all names are placed together, a long one folds into two lines, none lies on its own figure while there is room), the curve says what it is, and a fading link names the course it rests on or opens and leads there; a path is one line of light through its numbered courses whose strands go round figures and names (`airOf`, `strandOf`, `routeOf`), and only the leg the reader is on is lit; what was learned since the last visit is lit once by one traveller (`IEWTStorage.skySeen`, `iewt:sky-seen:v1:<owner>`), and a reader with nothing lit sees the whole sky lit once before it goes dark. `assets/js/lab-ui.js` is the page: the sentence of what to do next with its one white control, four figures, the ideas as posters with Play (`Light.poster`, the constellation until a film is there), search and filters, the session, the reviews, the projects, the paths, the account with its reset, and the skill list as the sky's twin. The words of a known reader wait at most 2.5 s for the account. `scripts/build-lab-home.mjs` writes the cards, the totals and the structured data of `lab/index.html` from the catalogue (`--check` is held by the suite). `tests/lab-sky.mjs` holds curves, stars, links, lessons, brightness, ways, strands, the names close by and the room between shapes and names at fourteen sizes, for the catalogue that stands and for a made-up one of sixteen courses and 186 skills (`tests/lib/sky-grown.mjs`), to an independent reference (`tests/gen-sky-fixtures.py`: numpy, scipy, statsmodels) and fails fifty planted wrong builds; `tests/lab-home-render.mjs` (Chromium, no server) holds the page for five readers, the pixels of lit, dark and due stars, news told once, the promise to a new reader, the keyboard, the twin, the links, the paths, the library, Play, ten sizes, the names of every close view, the made-up catalogue, reduced motion, forced colours and the account, with thirty-six planted wrong builds.
 
 | File | Exports | Suites |
 |---|---|---|
 | `assets/css/site-lab.css` |  | flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d, flows-field-render-e and 15 more |
-| `assets/js/lab-sky.js` |  | lab-home-render, lab-sky, landing-motion |
+| `assets/js/lab-sky.js` |  | lab-home-render, lab-sky, landing-motion, quiz-render |
 | `assets/js/lab-ui.js` |  | contracts, lab-home-render |
 | `scripts/build-lab-home.mjs` | `scripts/build-lab-home.mjs#COUNT`, `scripts/build-lab-home.mjs#card`, `scripts/build-lab-home.mjs#shelf`, `scripts/build-lab-home.mjs#written` | contracts, lab-home-render, lab-press-render, lab-sky, lab-source |
 | `tests/fixtures-sky.json` |  | lab-sky |
@@ -701,7 +701,7 @@ Generated whole-course payloads, one per course, kept beside the split per-modul
 | `assets/data/courses/panel.json` |  | lab-source |
 | `assets/data/courses/var.json` |  | lab-source |
 
-### `assets/data/challenge-bank.json`, `assets/data/skill-graph.json`
+### `assets/data/challenge-bank**`, `assets/data/skill-graph.json`
 
 Generated skill-challenge bank (split by course like the review bank once it is heavy) and the skill graph.
 
@@ -728,10 +728,10 @@ Lab academy scripts: the skill-challenge page, the legacy lesson redirect, the s
 | File | Exports | Suites |
 |---|---|---|
 | `assets/js/challenge.js` |  | quiz-render |
-| `assets/js/lab-suite.bundle.js` |  | contracts, flows-member-shell, lab-home-render, lab-source |
+| `assets/js/lab-suite.bundle.js` |  | contracts, flows-member-shell, lab-home-render, lab-source, quiz-render |
 | `assets/js/lesson-redirect.js` |  | contracts |
 | `assets/js/project-catalog.js` |  | contracts, lab-bench |
-| `assets/js/skill-catalog.js` |  | contracts, lab-home-render, lab-sky, lab-source, quiz-art |
+| `assets/js/skill-catalog.js` |  | contracts, lab-home-render, lab-sky, lab-source, quiz-art, quiz-render |
 | `assets/js/skill-mastery.js` |  | academy, flows-horizon-lint |
 | `assets/js/stage-catalog.js` |  | contracts, lab-sky, lab-source |
 
@@ -768,7 +768,7 @@ Four films of five pictures each, on data simulated once from a seed and said to
 
 ### `assets/js/films/forecast.js`, `tests/film-forecast.mjs`, `tests/fixtures-film-forecast.json`
 
-The film on forecasting, six pictures drawn by `light.js`: 160 simulated days of a first-order autoregression, each day split into what it keeps of the one before and what chance adds, the same days over the day before (no point changes its height, so what is kept falls on the fitted line; a hand slides the days back to 24), the autocorrelations and the band of a series without memory (a hand pulls the first bar: the same shocks with another memory), the forecast fan of 24 days with 36 possible futures, a map that tilts until the chance is a height and stands as one normal curve a day, all of one area, so the ridge sinks as it spreads (a hand lifts today), the day that came, and a hundred one-day forecasts each made from the days before it (a hand moves the level promised). One estimate serves every picture, that of the Yule and Walker equations. The suite holds memory, fitted days, forecasts, errors and ranges to statsmodels, quantiles to scipy, the hundred forecasts to a rolling fit in Python, the light of the fan to the forecast's mean and error, the area, width and height of every day's curve to the error of that day at every size, and fails 31 planted wrong builds.
+The film on forecasting, six pictures drawn by `light.js`: 160 simulated days of a first-order autoregression, each day split into what it keeps of the one before and what chance adds, the same days over the day before (no point changes its height, so what is kept falls on the fitted line; a hand slides the days back to 24), the autocorrelations and the band of a series without memory (a hand pulls the first bar: the same shocks with another memory), the forecast fan of 24 days with 36 possible futures, a map that tilts until the chance is a height and stands as one normal curve a day, all of one area, so the ridge sinks as it spreads (a hand lifts today), the day that came, and a hundred one-day forecasts each made from the days before it (a hand moves the level promised). One estimate serves every picture, that of the Yule and Walker equations. The suite holds memory, fitted days, forecasts, errors and ranges to statsmodels, quantiles to scipy, the hundred forecasts to a rolling fit in Python, the light of the fan to the forecast's mean and error, the area, width and height of every day's curve to the error of that day at every size, and fails 32 planted wrong builds.
 
 | File | Exports | Suites |
 |---|---|---|
@@ -778,7 +778,7 @@ The film on forecasting, six pictures drawn by `light.js`: 160 simulated days of
 
 ### `assets/js/films/financial.js`, `tests/film-financial.mjs`, `tests/fixtures-film-financial.json`
 
-The film on financial econometrics, five pictures: a price breaks into its thousand daily steps, the days become a page on which the fifty wildest burn and those within two days of another are joined (a hand shuffles the days), the band of two deviations that knows only the days before it, which tilts into a range of mountains, one curve of Student's a day and all of one area, so that calm days stand tall and wild days lie flat (a hand pulls the worst day), the tail against a normal curve on an axis that turns logarithmic (a hand moves the threshold), and the line of a value at risk with the days that crossed it beside what luck alone gives (a hand moves the level). The days are a GARCH process with scaled t shocks whose parameters are known because we made them, and the page says simulated. The suite holds the band to scipy's filter, the area, width, height and shape of the daily curves to the deviation and the law of the shocks, the counts to numpy and to a set of neighbours counted in Python, the normal share and the binomial range to scipy, and fails 25 planted wrong builds.
+The film on financial econometrics, five pictures: a price breaks into its thousand daily steps, the days become a page on which the fifty wildest burn and those within two days of another are joined (a hand shuffles the days), the band of two deviations that knows only the days before it, which tilts into a range of mountains, one curve of Student's a day and all of one area, so that calm days stand tall and wild days lie flat (a hand pulls the worst day), the tail against a normal curve on an axis that turns logarithmic (a hand moves the threshold), and the line of a value at risk with the days that crossed it beside what luck alone gives (a hand moves the level). The days are a GARCH process with scaled t shocks whose parameters are known because we made them, and the page says simulated. The suite holds the band to scipy's filter, the area, width, height and shape of the daily curves to the deviation and the law of the shocks, the counts to numpy and to a set of neighbours counted in Python, the normal share and the binomial range to scipy, and fails 26 planted wrong builds.
 
 | File | Exports | Suites |
 |---|---|---|
@@ -3704,7 +3704,7 @@ The light the day in a minute is drawn with (`FlowsUI.light`): one set of filame
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-light.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-light, flows-shell-render-a and 4 more |
+| `assets/js/flows-light.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-light, flows-shell-render-a and 5 more |
 | `tests/flows-light.mjs` |  | flows-light |
 
 ### `shared/flows-screen-measures.js`, `shared/flows-screen-bins.js`, `shared/flows-screen.js`, `shared/flows-screen-lex.js`, `shared/flows-screen-query.js`, `shared/flows-screen-named.js`, `shared/flows-screen-browser.js`, `shared/flows-screen-night.js`, `shared/flows-page-screen.js`, `assets/js/flows-screen.js`, `assets/js/flows-screen-table.js`, `assets/js/flows-screen-rail.js`, `assets/js/flows-screen-peek.js`, `assets/js/flows-screen-scatter.js`, `assets/js/flows-screen.bundle.js`, `assets/css/flows-lux-screen.css`, `scripts/flows-legs/screen.mjs`, `scripts/flows-nightly/sections/screen.mjs`, `tests/flows-screen.mjs`, `tests/flows-screen-query.mjs`, `tests/flows-screen-page.mjs`, `tests/flows-screen-render.mjs`, `tests/flows-screen-plants.mjs`, `tests/lib/screen-variant.mjs`, `tests/lib/screen-world.mjs`, `tests/lib/screen-oracle.mjs`, `tests/lib/screen-phrases.mjs`, `tests/lib/screen-page.mjs`, `tests/lib/screen-scenarios.mjs`, `tests/lib/screen-walks.mjs`, `tests/lib/screen-plants.mjs`, `tests/lib/page-dom.mjs`, `tests/flows-screen-source.mjs`, `tests/flows-screen-night.mjs`
@@ -3939,7 +3939,7 @@ Suites, helpers and fixtures.
 
 ### `tests/lab-source.mjs`, `tests/lab-press-render.mjs`, `tests/lib/lab-press.mjs`, `tests/lib/lab-wrong.mjs`, `tests/lib/banks.mjs`, `tests/fixtures-lab/**`
 
-The press of the Lab held to its word, in Node alone, with no lab Python and no network. The reader on a made-up course (`fixtures-lab/madeup/`: two modules, twelve lessons, every type) and on a table of about seventy wrong files (`lab-wrong.mjs`), each refused for its own reason at its own line; the rules of the words and of the lessons; the 365 lessons of the first edition by id, type, place, module and points for ever and by their words as long as nobody has written them again (`scripts/lab/moved.json`, itself pinned by its hash); every formula set, used, drawn and said; every proof fresh against the code it proves, and every reference looked up; the markup of each Markdown form with the same line as plain text; no drift between `courses/` and what is committed; and a module and a whole course appended all the way: payloads, catalogues, places and points of an old learner, banks whole and split, sitemap, the Lab's page and the line of all pages, the Worker's pages, redirects and progress over a real SQLite, and the browser's storage. `fixtures-lab/exemplar/` is the module every author reads first and goes through the check without a word. More than thirty planted wrong builds of the press's own files must each fail (`lab-press.mjs` plants them in a copy of `scripts/lab`). `banks.mjs` reads a question bank whole or in its parts, for every suite that asks one. `tests/lab-press-render.mjs` (Chromium, `page.route`, no server) opens the exemplar as the generator writes it at 1440, 390 and 342 px: the tree a screen reader is given says every paragraph, reference and answer with each formula in words, and every formula stands on its line within 0.6 px, in the colour and size of the text, inside its box, a display at 72 % or more; seven planted wrong builds must fail.
+The press of the Lab held to its word, in Node alone, with no lab Python and no network. The reader on a made-up course (`fixtures-lab/madeup/`: two modules, twelve lessons, every type) and on a table of about seventy wrong files (`lab-wrong.mjs`), each refused for its own reason at its own line; the rules of the words and of the lessons; the 365 lessons of the first edition by id, type, place, module and points for ever and by their words as long as nobody has written them again (`scripts/lab/moved.json`, itself pinned by its hash); every formula set, used, drawn and said; every proof fresh against the code it proves, and every reference looked up; the markup of each Markdown form with the same line as plain text; no drift between `courses/` and what is committed; and a module and a whole course appended all the way: payloads, catalogues, places and points of an old learner, banks whole and split, sitemap, the Lab's page and the line of all pages, the Worker's pages, redirects and progress over a real SQLite, and the browser's storage. `fixtures-lab/exemplar/` is the module every author reads first and goes through the check without a word. More than thirty planted wrong builds of the press's own files must each fail (`lab-press.mjs` plants them in a copy of `scripts/lab`). `banks.mjs` reads a question bank whole or in its parts, for every suite that asks one. `tests/lab-press-render.mjs` (Chromium, `page.route`, no server) opens the exemplar as the generator writes it at 1440, 390 and 342 px and the made-up course at 390: the tree a screen reader is given says every paragraph, reference and answer with each formula in words, and every formula stands on its line within 0.6 px, in the colour and size of the text, whole and inside its box, a display at 72 % or more, one in a fold once the fold is open; where a display still scrolls, the check told its author so, to six pixels; nine planted wrong builds must fail.
 
 | File | Exports | Suites |
 |---|---|---|
@@ -3994,7 +3994,7 @@ Holds the words of a film apart: it draws every picture at rest and at seven pos
 
 | File | Exports | Suites |
 |---|---|---|
-| `tests/lib/film-apart.mjs` | `tests/lib/film-apart.mjs#apart`, `tests/lib/film-apart.mjs#meetings` | film-did, film-logit, film-mle, film-var |
+| `tests/lib/film-apart.mjs` | `tests/lib/film-apart.mjs#apart`, `tests/lib/film-apart.mjs#meetings` | film-did, film-foundations, film-iv2sls, film-logit, film-mle, film-ols and 2 more |
 
 ### `tests/gen-films-b-fixtures.py`
 
@@ -5036,8 +5036,8 @@ How the films on forecasting, financial econometrics, cointegration and moments 
 
 | File | Exports | Suites |
 |---|---|---|
-| `tests/gen-films-c-fixtures.py` |  | film-coint, film-did, film-financial, film-forecast, film-gmm, film-logit and 2 more |
-| `tests/lib/film-proof.mjs` | `tests/lib/film-proof.mjs#answer`, `tests/lib/film-proof.mjs#boxesOf`, `tests/lib/film-proof.mjs#census`, `tests/lib/film-proof.mjs#grips`, `tests/lib/film-proof.mjs#kin`, `tests/lib/film-proof.mjs#labels`, `tests/lib/film-proof.mjs#ordinary`, `tests/lib/film-proof.mjs#prove`, `tests/lib/film-proof.mjs#reach`, `tests/lib/film-proof.mjs#reference`, `tests/lib/film-proof.mjs#speaks` | film-coint, film-did, film-financial, film-forecast, film-gmm, film-logit and 2 more |
+| `tests/gen-films-c-fixtures.py` |  | film-coint, film-did, film-financial, film-forecast, film-foundations, film-gmm and 6 more |
+| `tests/lib/film-proof.mjs` | `tests/lib/film-proof.mjs#answer`, `tests/lib/film-proof.mjs#boxesOf`, `tests/lib/film-proof.mjs#census`, `tests/lib/film-proof.mjs#grips`, `tests/lib/film-proof.mjs#kin`, `tests/lib/film-proof.mjs#labels`, `tests/lib/film-proof.mjs#ordinary`, `tests/lib/film-proof.mjs#prove`, `tests/lib/film-proof.mjs#reach`, `tests/lib/film-proof.mjs#reference`, `tests/lib/film-proof.mjs#speaks` | film-coint, film-did, film-financial, film-forecast, film-foundations, film-gmm and 6 more |
 
 ## ci
 
