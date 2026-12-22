@@ -199,6 +199,8 @@
 .flows-body[data-lux="1"] [data-tone="down"] { --tone: var(--down); }
 .flows-body[data-lux="1"] .lx-fig[data-tone="up"], .flows-body[data-lux="1"] .lx-fig[data-tone="down"] { color: var(--tone); }
 .flows-body[data-lux="1"] .topbar.fx-bar { gap: 4px; }
+.flows-body[data-lux="1"] .fx-bar.has-hero { pointer-events: none; }
+.flows-body[data-lux="1"] .fx-bar.has-hero > * { pointer-events: auto; }
 .flows-body[data-lux="1"][data-flows-page] .fx-bar::before { opacity: 0; }
 .flows-body[data-lux="1"][data-flows-page][data-lift] .fx-bar::before { opacity: 1; }
 .flows-body[data-lux="1"] .fx-bar .fx-iconbtn { width: 32px; height: 32px; margin: 0 6px 0 -2px; border-radius: var(--lx-r-ctl); background: var(--fill-3); box-shadow: none; border-image: none; color: var(--label-1); }
