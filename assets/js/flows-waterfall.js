@@ -475,7 +475,7 @@
 
   function clusterDetail(src) {
     const c = src.clusters.find((q) => q.ck === S.ck) || null, seen = c && noteOf(c.ck);
-    const key = [src.kind, src.session, src.doc ? 1 : src.doc === null ? 2 : 0, c && [c.ck, c.s, c.n, c.pc, c.ss, c.ox, c.pf, c.na ? 1 : 0, seen ? seen.text : ""], src.clusters.length ? 1 : 0, detail.clientWidth, detail.clientHeight].join("|");
+    const key = [src.kind, src.session, src.doc ? 1 : src.doc === null ? 2 : 0, c && [c.ck, c.s, c.n, c.pc, c.ss, c.ox, c.pf, c.na ? 1 : 0, seen ? seen.text : ""], R.index ? 1 : 0, src.clusters.length ? 1 : 0, detail.clientWidth, detail.clientHeight].join("|");
     if (detail.dataset.key === key) return;
     detail.dataset.key = key;
     detail.replaceChildren();
@@ -495,16 +495,18 @@
       ["Sweeps", finite(c.sw) ? (c.sw === 0 ? "none" : F.int(c.sw)) : null],
       ["Distance", distanceOf(c.z), c.z === null ? "No typical move for this name in the nightly universe" : "From the price to the best print's strike", "no typical day"],
       ["IV vs 30-day", finite(c.ivg) ? F.signed(c.ivg, 1) + " pts" : null, "The best print's volatility less the name's 30-day level"],
-      ["IV percentile", finite(c.ivp) ? F.int(c.ivp) : null, "Where the 30-day level stood in the past year", "no history"],
+      ["IV percentile", finite(c.ivp) ? F.int(c.ivp) : src.clusters.some((q) => finite(q.ivp)) ? null : undefined, "Where the 30-day level stood in the past year", "not known"],
       ["Stock then", !finite(c.ss) ? undefined : finite(c.ssp) ? "$" + F.px(c.ssp) : null, "The stock's price when the cluster turned strong"],
       ["First print", clock(c.first).slice(0, 5) + " TRT"],
       ["Headlines before", before, "In the two hours before the first print"],
-      ["Headline after", after, "Minutes from the first print to the first headline after it"],
+      ["Headline after", after, "Minutes from the first print to the first headline after it", "not read"],
       ["Other expiries", Number.isSafeInteger(c.ox) ? (c.ox === 0 ? "none" : (c.oxf === 1 ? "≥" : "") + F.int(c.ox) + " · " + moneyOf(c.oxp)) : undefined, othersText(c)],
       ["Peers flagged", Number.isSafeInteger(c.pk) && c.pk > 0 && Number.isSafeInteger(c.pf) ? F.int(c.pf) + " of " + F.int(c.pk) : undefined, peersText(c)],
     ]));
-    const out = outcome(c, src.doc);
+    const out = outcome(c, src.doc), again = repeatText(c), past = el("div", "wf-notes");
     if (out) detail.append(out);
+    if (again) past.append(el("p", "", again));
+    if (again) detail.append(past);
     if (nn) {
       const box = el("div", "wf-note");
       box.setAttribute("role", "note");
@@ -513,11 +515,12 @@
       more.hidden = true;
       more.addEventListener("click", () => textSheet(c.t + " " + (c.r === "c" ? "calls" : "puts"), [nn.text], byText(nn)));
       const by = el("div", "wf-note-by");
-      by.append(nmark(), el("span", "", nn.by === "model" ? "Neuron" : "Rule"), el("small", "", "as it turned strong" + (finite(c.ss) ? ", " + clock(c.ss).slice(0, 5) + " TRT" : "")), more);
+      by.append(nmark(), el("span", "", nn.by === "model" ? "Neuron" : "Rule"), el("small", "", finite(c.ss) ? "written " + clock(c.ss).slice(0, 5) + " TRT, as it turned strong" : "written as it turned strong"), more);
       by.title = byText(nn);
       box.append(by, text);
       detail.append(box);
       fitText(text, nn.text, more);
+      if (again && text.textContent.includes(" also strong in ")) { past.remove(); fitText(text, nn.text, more); }
     }
   }
 
@@ -989,7 +992,7 @@
     if (src.kind === "none") return S.days === null ? ["Reading the last session."] : S.daysWhy ? [S.daysWhy + " ", retry(() => { S.days = null; readDays(); paint(); })] : [waiting()];
     if (!f) return ["Session of " + F.day(src.session) + ": the gates were not kept."];
     const passed = F.int(f.rows[f.rows.length - 1].n), made = src.kind === "kept" ? src.n : src.clusters.filter((c) => c.s >= STRONG_AT).length;
-    const rest = !lv.strong || !finite(made) ? [" passed every gate."] : [" passed every gate and formed ", b(made ? F.int(made) : "no"), made === 1 || !made ? " strong cluster." : " strong clusters."];
+    const rest = !lv.strong || !finite(made) ? [" passed every gate."] : [" passed and ", b((made ? F.int(made) : "no") + (made === 1 || !made ? " cluster" : " clusters")), " scored strong."];
     return src.kind === "live" ? [b(F.num(f.read)), " prints read so far; ", b(passed), ...rest] : ["Of " + F.num(f.read) + " prints on ", b(F.day(src.session)), ", ", b(passed), ...rest];
   }
 

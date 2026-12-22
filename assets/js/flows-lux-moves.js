@@ -84,6 +84,7 @@
       s("path", { class: "lx-rule-m", d: `M${x} ${y + 1}v${z % 2 ? 3 : 5}` }, svg);
       if (o.text !== false && !(o.sparse && z % 2)) s("text", { class: "lx-tx-3", x, y: y + 17, "text-anchor": "middle", text: z > 0 ? "+" + z : minus(z) }, svg);
     }
+    for (const k of o.ends || []) s("text", { class: "lx-tx-3 mv-end", x: f1(g.cx + k * g.lim * g.U), y: y + 17, "text-anchor": "middle", text: (k > 0 ? "\u2265 +" : "\u2264 \u2212") + F.px(g.lim, 1) }, svg);
   }
 
   function field(host, o) {
@@ -106,7 +107,7 @@
       lights(cv, G.lights, base, G.p, top);
       const svg = svgIn(el, W, H, "");
       beam(svg, line, { tone: "ice", w: 1.3, k: 0.5 });
-      axis(svg, G, W, base, { sparse: narrow });
+      axis(svg, G, W, base, { sparse: narrow, ends: narrow ? [-1, 1].filter((k) => S.rows.some((q) => q.z * k > lim)) : [] });
       const median = S.ends ? S.ends.median : null;
       if (median !== null) {
         const x = Math.round(X(median)) + 0.5;

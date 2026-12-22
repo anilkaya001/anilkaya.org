@@ -225,7 +225,7 @@ try {
       if (pm ? !(r.cells.pq.startsWith(pq + " ± ") && /^\d+%$/.test(r.cells.pq.slice(pq.length + 3))) : r.cells.pq !== pq) bad++;
       if (w.e && w.e.ev.p !== null && l.n > 0) {
         const ev = w.e.ev.p * l.n;
-        const txt = (ev < 0 ? "−" : ev > 0 ? "+" : "") + "$" + Math.abs(Math.round(ev)).toLocaleString("en-US");
+        const txt = (ev < 0 ? "−" : ev > 0 ? "+" : "") + "$" + Math.round(Math.abs(ev)).toLocaleString("en-US");
         if (r.cells.ev !== txt) bad++;
       }
       if (Math.abs(Number(r.ratio) - l.ratio) > 1e-6) bad++;

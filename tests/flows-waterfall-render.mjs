@@ -206,7 +206,8 @@ async function battery(browser, served = {}) {
   const rest = (k) => n(left.find(([q]) => q === k)[1]);
   want(JSON.stringify(scene.gates) === JSON.stringify([n(read_), rest("extended"), rest("fund"), rest("small"), rest("not-bought"), rest("not-otm"), rest("tenor"), rest("seasoned"), n(fun.pass), n(lv.flag.n + lv.strong.n), n(lv.strong.n)]), "cascade");
   want(scene.names.length > 0 && JSON.stringify([...scene.names].sort()) === JSON.stringify(listed.filter((c) => c.s >= FALL_RULE.strongAt).map((c) => c.ck).sort()), "lights");
-  want(scene.say === n(read_) + " prints read so far; " + n(fun.pass) + " passed every gate and " + n(lv.strong.n) + " scored strong.", "sentence");
+  const strongs = listed.filter((c) => c.s >= FALL_RULE.strongAt).length;
+  want(scene.say === n(read_) + " prints read so far; " + n(fun.pass) + " passed and " + n(strongs) + (strongs === 1 ? " cluster" : " clusters") + " scored strong.", "sentence");
   want(await tap("#wfFoot .wf-more"), "clusters");
   await page.waitForSelector("dialog.wf-every[open] .lx-tb .lx-tr", { timeout: 4000 }).catch(() => {});
   const ROWS = "dialog.wf-every .lx-tb .lx-tr";
