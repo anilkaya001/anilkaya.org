@@ -48,7 +48,7 @@
       const code = node.parentElement.closest("pre, code, textarea, option, .is-code");
       if (code && !code.classList.contains("is-math")) continue;
       const math = Boolean(code || node.parentElement.closest(".katexish"));
-      if (!math && !/\[\[|[\u0302\u0304\u0233\u1e21\u2070-\u209f\u1d40-\u1dbf\u2c7c\u02b0\u00b9\u00b2\u00b3^]|_(?:FE|RE|\u03b5|\u03b1)/.test(node.data)) continue;
+      if (!math && !/\[\[|[\u0302\u0304\u0233\u1e21\u2044\u2070-\u209f\u1d40-\u1dbf\u2c7c\u02b0\u00b9\u00b2\u00b3^]|_(?:FE|RE|\u03b5|\u03b1)/.test(node.data)) continue;
       const box = document.createElement("template");
       box.innerHTML = setting(node.data, math);
       node.replaceWith(box.content);

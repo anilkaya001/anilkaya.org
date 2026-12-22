@@ -366,19 +366,19 @@ async function project(edits) {
 async function fits() {
   const wrong = [], checked = [];
   for (const [width, height, touch] of [[320, 640, true], [390, 844, true], [768, 1024, true], [1024, 768, true], [1440, 900, false], [2560, 1440, false]]) {
-    for (const path of [course("ols", 0), course("ols", 1), course("ols", 2), course("var", 20), course("ols", 13), course("foundations", 4), course("financial", 30), "/lab/projects/factor-pricing-lab/"]) {
+    for (const path of [course("ols", 0), course("ols", 1), course("ols", 2), course("var", 20), course("ols", 14), course("foundations", 4), course("financial", 30), "/lab/projects/factor-pricing-lab/"]) {
       const { page, errors, close } = await open(path, { width, height, touch });
       const seen = await page.evaluate((touch) => {
         const small = [...document.querySelectorAll("main button, main input:not([type=range]), main select, main a.btn")].filter((node) => { const r = node.getBoundingClientRect(), s = getComputedStyle(node); return r.width && s.visibility !== "hidden" && !node.closest(".visually-hidden, [hidden]") && !node.matches(".spine__seg") && (r.width < (touch ? 44 : 24) - 0.5 || r.height < (touch ? 44 : 24) - 0.5) && !(node.closest("label") && node.closest("label").getBoundingClientRect().height >= 44); }).map((node) => (node.className || node.id || node.tagName + " " + node.textContent.trim().slice(0, 24)) + " " + Math.round(node.getBoundingClientRect().width) + "x" + Math.round(node.getBoundingClientRect().height));
         const levels = [...document.querySelectorAll("h1,h2,h3,h4")].filter((node) => node.getClientRects().length).map((node) => Number(node.tagName[1]));
-        return { over: document.documentElement.scrollWidth - innerWidth, small: [...new Set(small)], h1: levels.filter((n) => n === 1).length, skip: levels.some((n, i) => i && n > levels[i - 1] + 1), running: document.getAnimations().filter((a) => a.playState === "running" && a.effect.getTiming().iterations === Infinity).length };
+        return { through: /\u2044\u221a/.test(document.body.innerText), over: document.documentElement.scrollWidth - innerWidth, small: [...new Set(small)], h1: levels.filter((n) => n === 1).length, skip: levels.some((n, i) => i && n > levels[i - 1] + 1), running: document.getAnimations().filter((a) => a.playState === "running" && a.effect.getTiming().iterations === Infinity).length };
       }, touch);
       checked.push([path, width]);
-      if (JSON.stringify(seen) !== JSON.stringify({ over: 0, small: [], h1: 1, skip: false, running: 0 }) || errors.length) wrong.push({ path, width, ...seen, errors });
+      if (JSON.stringify(seen) !== JSON.stringify({ through: false, over: 0, small: [], h1: 1, skip: false, running: 0 }) || errors.length) wrong.push({ path, width, ...seen, errors });
       await close();
     }
   }
-  same(wrong, [], "at every size: no sideways scroll, no small target, one h1, no skipped heading, nothing turning at rest, no error");
+  same(wrong, [], "at every size: no sideways scroll, no small target, one h1, no skipped heading, nothing turning at rest, no root drawn through its slash, no error");
   same(checked.length, 48, "eight pages at six sizes were read");
 }
 
