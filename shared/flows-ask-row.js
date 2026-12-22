@@ -1,20 +1,26 @@
 import { EVENT_SAID, SECTOR_NAMES } from "./flows-ask-read-words.js";
 import { dayWhen, whenSaid } from "./flows-ask-read-when.js";
+import { formatFixed } from "./flows-display-round.js";
 
 export const MEASURE_SAID = Object.freeze({
-  iv30: "implied volatility", ivp: "IV percentile", vrp: "volatility premium", rv20: "realised volatility", dIv1d: "one-day IV change", ts: "term structure", si: "short interest", ins3m: "insider net buying", rvol: "relative volume", rsi: "RSI",
+  iv30: "implied volatility", ivp: "IV percentile", vrp: "volatility premium", rv20: "realised volatility", dIv1d: "one-day IV change", dIv1w: "one-week IV change", ts: "term structure", si: "short interest", ins3m: "insider net buying", rvol: "relative volume", rsi: "RSI",
   mcap: "market value", sig: "typical day", tilt: "flow tilt", dDelta: "flow delta", erq: "report moves over implied", chg: "day change", gexAdv: "dealer gamma",
 });
 const TOPICS = Object.freeze({ vol: "implied volatility", smile: "smile", gamma: "dealer gamma", report: "next report", flow: "flagged flow", partners: "what moves together" });
 const LARGE = new Set(["mcap", "chg"]);
 const EVERY = "every name";
 
-export const levelText = (v) => { const s = Number(v).toLocaleString("en-US", { maximumFractionDigits: 2, useGrouping: false }); return s; };
-export const pctText = (v) => String(Number((Math.abs(v) * 100).toFixed(2))) + "%";
+const plain = (text) => (text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text);
+export const levelText = (v) => plain(formatFixed(Number(v), { dp: 2 }));
+const percents = (v) => plain(formatFixed(Math.abs(v), { dp: 2, shift: 2 }));
+export const pctText = (v) => percents(v) + "%";
 
 export const orderWord = (q) => (q.column === "gexAdv" ? (q.order === "low" ? "most negative" : "most positive") : q.value ? (q.order === "low" ? "cheapest" : "richest") : q.move || q.column === "mcap" ? (q.order === "low" ? "smallest" : "largest") : q.order === "low" ? "lowest" : q.column === "chg" ? "largest" : "highest");
 export const measureWord = (q) => (q.move ? "implied move" : MEASURE_SAID[q.column] || q.column);
 export const sessionsText = (h) => "over " + h + (h === 1 ? " session" : " sessions");
+
+export const WALL_SAID = Object.freeze({ call: "the call wall", put: "the put wall", flip: "the gamma flip", pain: "max pain" });
+const priceText = (q) => (q.at ? WALL_SAID[q.at] : levelText(q.price));
 
 export function sideText(q) {
   if (q.range) {
@@ -29,15 +35,17 @@ export function sideText(q) {
     const rise = q.move > 0, less = rise !== (q.dir === "above");
     return (rise ? "up " : "down ") + pctText(q.move) + (less ? " or less" : " or more");
   }
-  if (q.touch && !(q.stay && q.dir)) return levelText(q.price);
-  return q.dir ? q.dir + " " + levelText(q.price) : "above or below " + levelText(q.price) + "?";
+  if (q.touch && !(q.stay && q.dir)) return priceText(q);
+  return q.dir ? q.dir + " " + priceText(q) : "above or below " + priceText(q) + "?";
 }
 
 const nameChip = (n, i) => ({ k: "name", at: i, text: n.index && !n.t ? n.index : n.t, state: n.state, ...(n.index ? { index: n.index } : {}), ...(n.word ? { word: n.word } : {}), ...(n.rivals ? { rivals: n.rivals } : {}), ...(n.typo ? { typo: true } : {}) });
+const TIMES = Object.freeze({ bmo: "before the open", amc: "after the close" });
+const ALL_SECTORS = "all sectors";
 const names = (q) => q.names.map(nameChip);
 const chip = (k, text, state = "read", o = {}) => ({ k, text, state, ...o });
 const dated = (q, fallback = null, o = {}) => (q.when ? [chip("date", whenSaid(q.when, o))] : fallback ? [chip("date", fallback, "assumed")] : []);
-const scope = (q) => chip("scope", q.sector ? "in " + q.sector : EVERY, q.sector ? "read" : "assumed");
+const scope = (q) => chip("scope", q.sector ? "in " + q.sector : EVERY, q.sector && !q.part ? "read" : "assumed", q.sector && q.part ? { note: "for " + q.part } : {});
 
 export function chipsOf(q) {
   switch (q.kind) {
@@ -49,19 +57,19 @@ export function chipsOf(q) {
     case "gamma": return [...names(q), chip("topic", "dealer gamma")];
     case "partners": return [...names(q), chip("topic", "what moves with it")];
     case "figure": return [...names(q), chip("measure", MEASURE_SAID[q.column] || q.column)];
-    case "report": return [...names(q), chip("topic", "next report")];
+    case "report": return [...names(q), chip("topic", "next report"), ...dated(q)];
     case "name": return [...names(q), chip("topic", "price and levels"), ...dated(q, null, { bare: true })];
     case "compare": return [...names(q), chip("topic", q.topic ? TOPICS[q.topic] : "side by side"), ...(q.right ? [chip("right", q.right === "C" ? "calls" : "puts")] : []), ...dated(q, null, { bare: true })];
-    case "flagged": return [...names(q), chip("topic", "flagged flow"), ...(q.names.length || q.right || q.sector || (q.lost || []).length ? [] : [scope(q)]), ...(q.right ? [chip("right", q.right)] : []), ...(q.sector ? [scope(q)] : []), ...dated(q, null, { bare: true })];
+    case "flagged": return [...names(q), chip("topic", "flagged flow"), ...(q.right ? [chip("right", q.right)] : []), ...(q.names.length || (q.lost || []).length ? [] : [scope(q)]), ...dated(q, null, { bare: true })];
     case "rank": return [chip("order", orderWord(q)), chip("measure", measureWord(q), q.guess === "measure" ? "assumed" : "read"), ...(q.move ? [chip("horizon", sessionsText(q.move), q.guess === "h" ? "assumed" : "read")] : []), scope(q), ...dated(q, null, { bare: true })];
     case "moves": return [chip("side", q.side === "up" ? "rose" : q.side === "down" ? "fell" : "moved"), chip("k", "beyond " + q.k + (q.k === 1 ? " typical day" : " typical days"), q.guess === "k" ? "assumed" : "read"), ...dated(q, null, { bare: true })];
-    case "reports": return [chip("topic", "reports"), ...dated(q, "next 5 sessions")];
+    case "reports": return [chip("topic", "reports"), scope(q), ...(q.time ? [chip("time", TIMES[q.time])] : []), ...dated(q, "next 5 sessions")];
     case "events": return [...names(q), chip("topic", q.event ? EVENT_SAID[q.event] : q.about === "drug" ? "drug dates" : "economic releases"), ...dated(q, q.event ? "next date" : "next 5 sessions")];
     case "ledger": return [chip("topic", "premium ledger"), ...dated(q, null, { bare: true })];
     case "board": return [chip("board", q.side === "down" ? "Bearish board" : "Bullish board")];
     case "tide": return [chip("topic", "market tide"), ...dated(q, null, { bare: true })];
     case "market": return [chip("topic", "the market"), ...dated(q, null, { bare: true })];
-    case "sectors": return [chip("topic", "sectors"), ...(q.sector ? [scope(q)] : []), ...dated(q, null, { bare: true })];
+    case "sectors": return [chip("topic", q.sector ? "sectors" : ALL_SECTORS), ...(q.sector ? [scope(q)] : []), ...dated(q, null, { bare: true })];
     case "define": return [chip("term", q.said || q.key), chip("topic", "what it is"), ...(q.names.length ? [chip("name", "on " + q.names[0].t, q.names[0].state, { at: 0 })] : [])];
     case "notes": return [chip("topic", "the Neuron's notes")];
     default: return [];
@@ -103,8 +111,8 @@ const inSector = (q) => (q.sector ? " in " + q.sector : "");
 export function sayAsk(q) {
   switch (q.kind) {
     case "odds": {
-      const lead = "chance " + who(q), s = q.range || q.move !== undefined || q.add !== undefined ? sideText(q) : q.dir && !(q.touch && !q.stay) ? q.dir + " " + levelText(q.price) : levelText(q.price);
-      return (lead + " " + (q.verb === "finishes" ? (q.verbSaid ? "finishes " : "") + s : q.verb + " " + (q.dir && q.stay && q.verb === "stays" ? q.dir + " " : "") + levelText(q.price)) + at(q)).replace(/ {2,}/g, " ");
+      const lead = "chance " + who(q), s = q.range || q.move !== undefined || q.add !== undefined ? sideText(q) : q.dir && !(q.touch && !q.stay) ? q.dir + " " + priceText(q) : priceText(q);
+      return (lead + " " + (q.verb === "finishes" ? (q.verbSaid ? "finishes " : "") + s : q.verb + " " + (q.dir && q.stay && q.verb === "stays" ? q.dir + " " : "") + priceText(q)) + at(q)).replace(/ {2,}/g, " ");
     }
     case "contract": return (q.end === "worthless" ? "will " : "") + who(q) + " " + levelText(q.strike) + (q.right === "C" ? " call" : " put") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "") + (q.end === "worthless" ? " expire worthless" : q.end ? " in the money" : "");
     case "move": return "expected move for " + who(q) + (q.report ? " earnings" : q.guess ? "" : " " + sessionsText(q.h));
@@ -113,13 +121,13 @@ export function sayAsk(q) {
     case "gamma": return who(q) + " dealer gamma";
     case "partners": return "what moves with " + who(q);
     case "figure": return who(q) + " " + MEASURE_SAID[q.column];
-    case "report": return who(q) + " next report";
+    case "report": return who(q) + " next report" + at(q);
     case "name": return who(q) + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "compare": return "compare " + who(q) + (q.topic ? " " + { vol: "implied volatility", smile: "smile", gamma: "dealer gamma", report: "next report", flow: "flagged flow", partners: "moves with" }[q.topic] : "") + (q.right ? (q.right === "C" ? " calls" : " puts") : "") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "flagged": return "flagged flow" + (q.right ? " " + q.right : "") + (q.names.length ? " in " + who(q) : inSector(q)) + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "rank": return orderWord(q) + " " + measureWord(q) + (q.move && !q.guess ? " " + sessionsText(q.move) : "") + inSector(q) + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "moves": return "what " + (q.side === "up" ? "rose" : q.side === "down" ? "fell" : "moved") + (q.guess ? "" : " beyond " + q.k + " typical days") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
-    case "reports": return "who reports" + at(q);
+    case "reports": return "who reports" + inSector(q) + (q.time ? " " + TIMES[q.time] : "") + at(q);
     case "events": return (q.names.length ? who(q) + " " : "") + (q.event ? EVENT_SAID[q.event] + " date" : q.about === "drug" ? "drug dates" : "economic releases") + at(q);
     case "ledger": return "premium ledger" + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "board": return q.side === "down" ? "Bearish board" : "Bullish board";
@@ -146,7 +154,9 @@ export function settle(row, views, more = []) {
     if (!DATED.has(q.kind) || !q.names.length) return { ...row.clauses[i], chips };
     const at = pool.findIndex((v) => v.kind === q.kind && v.read.t === q.names[0].t);
     if (at < 0) return { ...row.clauses[i], chips };
-    const got = pool.splice(at, 1)[0].read, exp = typeof got.exp === "string" ? got.exp : null, dates = (Array.isArray(got.dates) ? got.dates : []).filter((d) => d && typeof d.e === "string").map((d) => ({ e: d.e, n: d.n })), text = exp ? (got.today || exp === row.today ? "today" : (q.kind === "odds" ? "by " : "") + dayWhen(exp, row.today).text) : null;
+    const got = pool.splice(at, 1)[0].read, near = q.at && typeof got.at === "number" ? chips.find((x) => x.k === "side") : null;
+    if (near) near.note = "at " + levelText(got.at);
+    const exp = typeof got.exp === "string" ? got.exp : null, dates = (Array.isArray(got.dates) ? got.dates : []).filter((d) => d && typeof d.e === "string").map((d) => ({ e: d.e, n: d.n })), text = exp ? (got.today || exp === row.today ? "today" : (q.kind === "odds" ? "by " : "") + dayWhen(exp, row.today).text) : null;
     let c = chips.find((x) => x.k === "date");
     if (!c && text) { c = { k: "date", text, state: "assumed" }; const cut = chips.findIndex((x) => x.k === "unread"); chips.splice(cut < 0 ? chips.length : cut, 0, c); }
     if (!c) return { ...row.clauses[i], chips };
@@ -168,13 +178,14 @@ export function optionsOf(q, c, { today = null } = {}) {
   const now = c.text, mark = (list) => list.map((o) => ({ ...o, on: o.text === now }));
   switch (c.k) {
     case "name": return (c.rivals || []).filter((t) => !q.names.some((n) => n.t === t)).map((t) => opt(t, { names: q.names.map((n, i) => (i === c.at ? { t, state: "read" } : n)) }));
-    case "verb": return mark(q.price === undefined ? [] : [opt("finishes", { verb: "finishes", verbSaid: true, touch: undefined, stay: undefined, dir: q.dir || (q.touch ? "above" : q.dir) }), opt("touches", { verb: "touches", verbSaid: true, touch: true, stay: undefined, dir: undefined }), opt("stays", { verb: "stays", verbSaid: true, touch: true, stay: true, dir: q.dir || "above" })]);
+    case "verb": return mark(q.price === undefined && !q.at ? [] : [opt("finishes", { verb: "finishes", verbSaid: true, touch: undefined, stay: undefined, dir: q.dir || (q.touch ? "above" : q.dir) }), opt("touches", { verb: "touches", verbSaid: true, touch: true, stay: undefined, dir: undefined }), opt("stays", { verb: "stays", verbSaid: true, touch: true, stay: true, dir: q.dir || "above" })]);
     case "side": {
       if (q.kind === "moves") return mark([opt("moved", { side: "both" }), opt("rose", { side: "up" }), opt("fell", { side: "down" })]);
       const say = (set) => { const x = { ...q, ...set }; return opt(sideText(x), { ...set, guess: null }); }, none = { range: undefined, move: undefined, dir: undefined, price: undefined, add: undefined };
+      if (q.at) return mark(q.touch && !q.stay ? Object.keys(WALL_SAID).map((at) => say({ at })) : ["above", "below"].map((dir) => say({ dir, ...(q.stay ? { verb: "stays", verbSaid: true } : {}) })));
       if (q.touch && !q.stay) return [];
       if (q.range && q.range.unit === "price") return mark([say({ range: { ...q.range, out: false } }), say({ range: { ...q.range, out: true } }), say({ ...none, price: q.range.hi, dir: "above" }), say({ ...none, price: q.range.lo, dir: "below" })]);
-      if (q.price !== undefined) return mark([say({ dir: "above" }), say({ dir: "below" })]);
+      if (q.price !== undefined) return mark(["above", "below"].map((dir) => say({ dir, ...(q.stay ? { verb: "stays", verbSaid: true } : {}) })));
       if (q.move === 0) return mark([say({ dir: "above" }), say({ dir: "below" })]);
       if (q.add !== undefined) return mark([say({ add: Math.abs(q.add) }), say({ add: -Math.abs(q.add) })]);
       const p = q.range ? q.range.hi : Math.abs(q.move || 0);
@@ -183,7 +194,7 @@ export function optionsOf(q, c, { today = null } = {}) {
     }
     case "date": {
       if (c.dates && today) return c.dates.map((d) => { const w = dayWhen(d.e, today, q.kind === "odds" ? "by" : null); return opt(w.text, { when: w }, d.e === c.exp); });
-      if (/^(?:reports|events)$/.test(q.kind)) return mark(ahead(today).map(([text, when]) => opt(text, { when })));
+      if (/^(?:report|reports|events)$/.test(q.kind)) return mark(ahead(today).map(([text, when]) => opt(text, { when })));
       return [];
     }
     case "contract": return mark([opt(levelText(q.strike) + " call", { right: "C" }), opt(levelText(q.strike) + " put", { right: "P" })]);
@@ -195,7 +206,8 @@ export function optionsOf(q, c, { today = null } = {}) {
     }
     case "order": return mark(["high", "low"].map((order) => opt(orderWord({ ...q, order }), { order })));
     case "measure": return q.kind === "rank" && !q.move ? mark(Object.keys(MEASURE_SAID).filter((k) => k !== "sig" && k !== "erq").map((column) => opt(MEASURE_SAID[column], { column, value: false, guess: null }))) : [];
-    case "scope": return mark([opt(EVERY, { sector: null }), ...SECTOR_NAMES.map((s) => opt("in " + s, { sector: s }))]);
+    case "scope": return mark([opt(q.kind === "sectors" ? ALL_SECTORS : EVERY, { sector: null, part: null }), ...SECTOR_NAMES.map((s) => opt("in " + s, { sector: s, part: null }))]);
+    case "time": return mark(["bmo", "amc"].map((time) => opt(TIMES[time], { time })));
     case "right": return mark(q.kind === "flagged" ? [opt("calls", { right: "calls" }), opt("puts", { right: "puts" })] : [opt("calls", { right: "C" }), opt("puts", { right: "P" })]);
     case "k": return mark([2, 3, 4].map((k) => opt("beyond " + k + " typical days", { k, guess: null })));
     case "board": return mark([opt("Bullish board", { side: "up" }), opt("Bearish board", { side: "down" })]);
@@ -206,4 +218,4 @@ export function optionsOf(q, c, { today = null } = {}) {
 export const edited = (asks, i, set) => asks.map((q, k) => (k === i ? { ...q, ...set } : q)).filter((q) => q.kind !== "none");
 export const without = (asks, i) => asks.filter((q, k) => k !== i || q.kind !== "none");
 export const levelled = (q, v) => (q.kind === "contract" ? { strike: v } : q.range && q.range.lo === -q.range.hi ? { range: { ...q.range, lo: -v / 100, hi: v / 100 } } : q.move ? { move: Math.sign(q.move) * v / 100 } : q.price !== undefined ? { price: v } : null);
-export const levelNow = (q) => (q.kind === "contract" ? { v: q.strike, unit: "$" } : q.range && q.range.lo === -q.range.hi ? { v: Number((q.range.hi * 100).toFixed(2)), unit: "%" } : q.move ? { v: Number((Math.abs(q.move) * 100).toFixed(2)), unit: "%" } : q.price !== undefined ? { v: q.price, unit: "$" } : null);
+export const levelNow = (q) => (q.kind === "contract" ? { v: q.strike, unit: "$" } : q.range && q.range.lo === -q.range.hi ? { v: Number(percents(q.range.hi)), unit: "%" } : q.move ? { v: Number(percents(q.move)), unit: "%" } : q.price !== undefined ? { v: q.price, unit: "$" } : null);

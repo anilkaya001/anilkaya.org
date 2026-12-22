@@ -1,4 +1,7 @@
 import { CODE_GROUPS, addressOf } from "./flows-codes.js";
+import { ALIASES, STAND_IN, fold, oneEdit } from "./flows-ask-alias.js";
+
+export { ALIASES, fold };
 
 export const BAR = Object.freeze({
   NAMES: 7, CODES: 6, WITH: 6, FILL: 11, RECENT: 6, RECENT_KEEP: 12, TOKENS: 6, WEAK: 50, QUESTION_OVER: 20, MASS_FUND: 10.5, MASS_INDEX: 13.2, MASS_NONE: 6, TEXT: 400,
@@ -6,20 +9,11 @@ export const BAR = Object.freeze({
 
 export const INDEX_FUNDS = Object.freeze(["SPY", "QQQ", "IWM", "DIA"]);
 
-export const ALIASES = Object.freeze({
-  google: "GOOGL", facebook: "META", instagram: "META", youtube: "GOOGL", square: "XYZ", "s and p": "SPY", "s and p 500": "SPY", "sp500": "SPY", "s p 500": "SPY",
-  nasdaq: "QQQ", "nasdaq 100": "QQQ", "russell": "IWM", "russell 2000": "IWM", "dow": "DIA", "dow jones": "DIA", berkshire: "BRKB", "gold miners": "GDX", "junior gold miners": "GDXJ", "silver miners": "SIL", "copper miners": "COPX",
-  "bitcoin miners": "MARA", bitcoin: "IBIT", ether: "ETHA", ethereum: "ETHA", oil: "USO", "natural gas": "UNG", "long bonds": "TLT", treasuries: "TLT", "emerging markets": "EEM", gold: "GLD", silver: "SLV",
-});
-
 const FILLER = new Set("a an the of for in on at to me my it its it's is show open go goto see find give take please with and by".split(" "));
 const ASKING = new Set(("what whats what's who whos who's where wheres when why how which is are am was were do does did has have can compare versus vs chance probability tell explain describe rank list most least " +
   "highest lowest cheapest richest biggest largest any anything should will would could").split(" "));
 
 export const TICKER_SHAPE = /^[A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?$/;
-
-export const fold = (s) => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").toLowerCase()
-  .replace(/['\u2019\u02bc`]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9.$]+/g, " ").trim();
 
 const squash = (s) => fold(String(s ?? "").replace(/&/g, "")).replace(/[^a-z0-9]+/g, "");
 const bareTicker = (token) => String(token || "").replace(/^\$/, "").replace(/[?,;:!]+$/, "").toUpperCase();
@@ -36,23 +30,15 @@ export function indexNames(list, size = null) {
   for (let i = 0; i < n; i++) {
     const ticker = String(t[i]);
     at.set(ticker, i);
-    words[i] = fold(nm[i]).split(" ").filter(Boolean);
+    words[i] = fold(nm[i]).replace(/\.(?:com|net|org|io|ai)\b/g, "").replace(/\./g, " ").split(" ").filter(Boolean);
     flat[i] = squash(nm[i]);
     const cap = size ? (size instanceof Map ? size.get(ticker) : size[ticker]) : null;
     mass[i] = typeof cap === "number" && cap > 0 ? Math.log10(cap) : INDEX_FUNDS.includes(ticker) ? BAR.MASS_INDEX - INDEX_FUNDS.indexOf(ticker) / 100 : size ? BAR.MASS_FUND : BAR.MASS_NONE;
   }
-  return { n, t, nm, at, words, flat, mass };
+  const lone = new Map();
+  for (const w of words) if (w.length) lone.set(w[0], (lone.get(w[0]) || 0) + 1);
+  return { n, t, nm, at, words, flat, mass, lone };
 }
-
-const oneEdit = (a, b) => {
-  if (a === b) return true;
-  const la = a.length, lb = b.length;
-  if (Math.abs(la - lb) > 1) return false;
-  let i = 0;
-  while (i < la && i < lb && a[i] === b[i]) i++;
-  if (la === lb) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
-  return la > lb ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
-};
 
 const begins = (word, token) => (token.length === 1 ? word === token : word.startsWith(token));
 const inOrder = (tokens, list) => {
@@ -72,6 +58,8 @@ function nameTier(index, i, raw, folded, flat) {
   if (!folded.length) return null;
   const w = index.words[i];
   if (w.length) {
+    if (folded.length > 1 && folded.every((x, k) => k < w.length && w[k].startsWith(x))) return 6;
+    if (folded.length === 1 && w[0] === folded[0]) return index.lone.get(w[0]) === 1 ? 17 : 22;
     if (folded[0] && w[0].startsWith(folded[0]) && inOrder(folded, w)) return 28;
     if (flat.length >= 3 && index.flat[i].startsWith(flat)) return 30;
     if (folded.join("").length >= 2 && inOrder(folded, w)) return 36;
@@ -91,9 +79,10 @@ export function matchNames(index, said, limit = BAR.NAMES, recent = null) {
   }
   if (!hits.length && flat.length >= 5 && folded.length === 1) {
     for (let i = 0; i < index.n; i++) if (index.words[i].length && index.words[i][0].length >= 5 && oneEdit(flat, index.words[i][0])) hits.push([48, i]);
+    if (!hits.length) for (const k of Object.keys(ALIASES)) if (k.length >= 5 && !k.includes(" ") && index.at.has(ALIASES[k]) && oneEdit(flat, k)) { hits.push([48, index.at.get(ALIASES[k])]); break; }
   }
   const alias = Object.hasOwn(ALIASES, folded.join(" ")) ? ALIASES[folded.join(" ")] : null;
-  if (alias && index.at.has(alias) && !hits.some(([score, i]) => score < 1 || index.t[i] === alias && score < 21)) hits.push([19, index.at.get(alias)]);
+  if (alias && index.at.has(alias) && !hits.some(([score, i]) => score < 1 || index.t[i] === alias && score < 21)) hits.push([15, index.at.get(alias)]);
   hits.sort((a, b) => a[0] - b[0] || index.mass[b[1]] - index.mass[a[1]] || (index.t[a[1]] < index.t[b[1]] ? -1 : 1));
   return hits.slice(0, limit).map(([score, i]) => ({ score, t: index.t[i], nm: index.nm[i] ?? null }));
 }
@@ -114,6 +103,8 @@ export function codeTier(c, raw, named = false) {
   if (!kept.length || kept.join("").length < 2) return null;
   const w = wordsOf(c), title = named ? w.named : w.plain, long = kept.some((x) => x.length >= 3), phrase = said.join(" ");
   if (said.length > 1 && (phrase + " " + fold(named ? c.namedTitle || c.title : c.title) + " " + c.words).includes(" " + phrase)) return 18;
+  if (!named && c.href !== null && kept.length === 1 && title.includes(kept[0])) return 16;
+  if (!named && c.href !== null && kept.length === 1 && w.extra.includes(kept[0])) return 18;
   if (allPrefix(kept, title)) return (long ? 26 : 38) + (title[0].startsWith(kept[0]) ? 0 : 1);
   if (allPrefix(kept, title.concat(w.extra))) return long ? 37 : 43;
   return null;
@@ -172,10 +163,13 @@ export const tickersIn = (raw, index) => {
   return out;
 };
 
+const LEVEL = /(?:^|\s)(?:above|below|over|under|between|hits?|touch(?:es)?|reach(?:es)?|finish(?:es)?|closes?|at|@|>|<)\s+(?:\S+\s+){0,2}\$?\d/i, CONTRACT = /(?:^|\s)\$?\d+(?:\.\d+)?\s*(?:c|p|calls?|puts?)(?=\s|$|[?.,])/i;
+
 export function readsAsQuestion(text, raw, index) {
   if (/\?\s*$/.test(text) || /^\s*\?/.test(text)) return true;
   if (!raw.length) return false;
   if (raw.length > 1 && ASKING.has(raw[0].toLowerCase().replace(/[^a-z']/g, ""))) return true;
+  if (raw.length > 1 && (LEVEL.test(text) || CONTRACT.test(text))) return true;
   return raw.length > 1 && tickersIn(raw, index).length > 1;
 }
 
@@ -250,9 +244,17 @@ const topNames = (index, recent, limit) => {
   return order.slice(0, limit).map((i) => ({ t: index.t[i], nm: index.nm[i] ?? null }));
 };
 
+const standIn = (x) => { const up = bareTicker(x); return Object.hasOwn(STAND_IN, up) ? STAND_IN[up] : null; };
+
 export function rankBar(input, ctx) {
   const text = String(input ?? "").slice(0, BAR.TEXT), raw = text.trim().split(/\s+/).filter(Boolean);
   if (!raw.length) return { rows: openingRows(ctx), pick: 0, opening: true, question: false };
+  if (/^\?+$/.test(text.trim())) return { rows: openingRows({ ...ctx, recent: [] }).filter((r) => r.sec === "ask"), pick: 0, opening: true, question: true };
+  const swap = raw.findIndex((x) => standIn(x) && !ctx.index.at.has(bareTicker(x)));
+  if (swap >= 0) {
+    const from = bareTicker(raw[swap]), fund = standIn(raw[swap]), got = rankBar(raw.map((x, i) => (i === swap ? fund : x)).join(" ") + (/\s$/.test(text) ? " " : ""), ctx);
+    return { ...got, rows: got.rows.map((r) => (r.kind === "ask" ? { ...r, q: text.trim().replace(/^\?\s*/, "") } : r.kind === "name" && r.t === fund ? { ...r, nm: from + " is read through " + fund } : r)) };
+  }
   const { index, codes, subject = null } = ctx;
   const recent = new Set((ctx.recent || []).map((k) => splitKey(k).t).filter(Boolean));
   const trailing = /\s$/.test(text), said = text.trim();

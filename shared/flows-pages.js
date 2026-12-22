@@ -312,7 +312,8 @@ const tabbar = (active) => `
 
 const BAR_OPEN = "overview long short watch market network now desk strategy ticker events political atlas about";
 
-const CHARTED = new Set(["overview", "long", "short", "watch", "market", "ticker", "desk", "strategy", "macro", "flowlab", "unusual"]);
+const BAR_CHART = `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-chart.js")}"></i>
+`;
 
 const barDialog = (active) => `
 <dialog class="ui-pal qb" id="fxPal" aria-label="Search or ask" data-mode="find">
@@ -328,16 +329,17 @@ const barDialog = (active) => `
 </dialog>
 <i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar-kit.bundle.js")}" data-css="${v("/assets/css/flows-bar.css")} ${v("/assets/css/flows-nn.css")}" data-open="${BAR_OPEN}"></i>
 <i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar.js")}"></i>
-${CHARTED.has(active) ? "" : `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-chart.js")}"></i>
-`}<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")} ${v("/assets/css/flows-bar-views.css")}"></i>
+<i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-read.bundle.js")}"></i>
+<i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-row.js")}"></i>
+${BAR_CHART}<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")} ${v("/assets/css/flows-bar-views.css")}"></i>
 <i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>
 <i hidden data-defer="define" data-src="${v("/assets/js/flows-define.bundle.js")}"></i>
 <i hidden data-defer="define" data-src="${v("/assets/js/flows-bar-define.js")}"></i>`;
 
 export function barShell(html, open) {
   if (typeof html !== "string" || !Array.isArray(open)) return html;
-  const words = open.filter((w) => /^[a-z0-9]{1,16}$/.test(w)).join(" ");
-  return html.replace(`data-open="${BAR_OPEN}"`, () => `data-open="${words}"`);
+  const words = open.filter((w) => /^[a-z0-9]{1,16}$/.test(w)).join(" "), charted = /<script[^>]*\/assets\/js\/flows-chart\.js/.test(html);
+  return (charted ? html.replace(BAR_CHART, "") : html).replace(`data-open="${BAR_OPEN}"`, () => `data-open="${words}"`);
 }
 
 export function modelName(id) {

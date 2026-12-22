@@ -35,7 +35,7 @@ export function sayPlaces(facts) {
 
 const SYSTEM = [
   "You write one or two short sentences beside instruments that already print every figure.",
-  "Answer the question as it was read, from the listed places and nothing else.",
+  "The first line of the answer is already printed; add one thing that another listed place shows, and repeat nothing.",
   "Write a figure only as its place, copied exactly, such as [[ABC.iv30]]. Use at least one place.",
   "Never write a digit, a number word, or a ticker or company that is not in the list.",
   "Say above, below, up, down, rich, cheap, long or short only when that place's side says so, or when two places of one kind show it.",
@@ -46,8 +46,8 @@ const SYSTEM = [
 
 export const SAY_SCHEMA = Object.freeze({ name: "sentence", schema: { type: "object", additionalProperties: false, properties: { say: { type: "string" } }, required: ["say"] } });
 
-export function sayPrompt({ question, line, places, refused = null }) {
-  const lines = ["Question: " + String(question || "").replace(/\s+/g, " ").slice(0, 400), "Read as: " + line, "", "Places (place | figure | what it is | side):"];
+export function sayPrompt({ question, line, places, told = "", refused = null }) {
+  const lines = ["Question: " + String(question || "").replace(/\s+/g, " ").slice(0, 400), "Read as: " + line, "Already printed: " + (told || "nothing"), "", "Places (place | figure | what it is | side):"];
   for (const x of places.values()) lines.push("[[" + x.p + "]] | " + x.said + " | " + (x.t ? x.t + ", " : "") + x.say + " | " + (x.side || "none"));
   if (refused) lines.push("", "Your last answer was refused: " + refused + ". Write another that keeps every rule.");
   return { system: SYSTEM, user: lines.join("\n") };
@@ -61,7 +61,7 @@ export function parseSay(text) {
 const no = (code, why) => ({ ok: false, code, why, text: null });
 const known = (names, w) => names.get(w.toLowerCase()) || null;
 
-export function checkSay(raw, { places, names = new Map(), dates = "" } = {}) {
+export function checkSay(raw, { places, names = new Map(), dates = "", told = "" } = {}) {
   const say = typeof raw === "string" ? raw.trim() : "";
   if (!say) return no("empty", "it held no sentence");
   if (say.length > SAY.chars) return no("long", "it was too long");
@@ -71,6 +71,7 @@ export function checkSay(raw, { places, names = new Map(), dates = "" } = {}) {
   if (!used.length) return no("place", "it used no place");
   const missing = used.find((p) => !places.has(p));
   if (missing !== undefined) return no("place", "[[" + missing + "]] is not in the list");
+  if (told && used.every((p) => told.includes(places.get(p).said))) return no("repeat", "it repeats what is already printed");
   const at = used.map((p) => places.get(p)), labels = new Set(at.flatMap((x) => x.say.match(/\b\d+-[a-z]+\b/gi) || []).map((x) => x.toLowerCase()));
   const plain = guardText(bare.replace(MARK, " ")), numbers = bare.replace(MARK, " ").replace(DATE, (d) => (dates.includes(d) ? " " : d)).replace(/\b\d+-[a-z]+\b/gi, (w) => (labels.has(w.toLowerCase()) ? " " : w)).replace(/[A-Za-z&]+ ?\d+\b/g, (w) => (names.has(w.toLowerCase()) ? " " : w));
   if (/\d/.test(numbers)) return no("number", "a digit was written outside a place");

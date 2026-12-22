@@ -21,6 +21,7 @@ export function thirdFriday(y, m) {
 }
 
 const dayText = (d, today) => SHORT[Number(d.slice(5, 7)) - 1] + " " + Number(d.slice(8, 10)) + (Date.parse(d) - Date.parse(today) > 340 * DAY || d.slice(0, 4) !== today.slice(0, 4) && Date.parse(d) < Date.parse(today) - 300 * DAY ? " " + d.slice(0, 4) : "");
+const fridayOf = (d) => { const at = Date.parse(d); return iso(at + (4 - (new Date(at).getUTCDay() + 6) % 7) * DAY); };
 const weekdayText = (d, today) => cap(DAYS[new Date(d + "T00:00:00Z").getUTCDay()]).slice(0, 3) + " " + dayText(d, today);
 
 const HOW = Object.freeze({ by: "by", before: "by", until: "by", till: "by", til: "by", thru: "by", through: "by", come: "by", on: "on", in: "in", during: "in", within: "in" });
@@ -62,7 +63,7 @@ export function whensIn(toks, today, taken = () => false) {
     }
     if (/^(?:the|this)$/.test(w[i]) && i > 0 && /^(?:end|ends|ending|finish|finishes|finishing|close|closes|closing)$/.test(w[i - 1]) && i + 1 < n && /^(?:year|month|week|quarter)$/.test(w[i + 1]) && free(i, i + 2)) { add(i, i + 2, { ...ends(w[i + 1]) }); continue; }
     if (w[i] === "end" && i + 2 < n && w[i + 1] === "of" && monthAt(w[i + 2]) && free(i, i + 3)) { const m2 = monthAt(w[i + 2]), y = yearAt(i + 3), yy = y || (monthEnd(Y, m2) < today ? Y + 1 : Y); add(i, i + (y ? 4 : 3), { ...month(yy, m2, y > 0), aim: monthEnd(yy, m2), text: "end of " + month(yy, m2, y > 0).text, how: "by" }); continue; }
-    if (/^(?:summer|spring)$/.test(w[i]) && i > 0 && (LEAD.has(w[i - 1]) || w[i - 1] === "next")) { const m2 = w[i] === "summer" ? 6 : 3, yy = monthEnd(Y, m2 + 2) < today ? Y + 1 : Y, by = /^(?:by|before|until)$/.test(w[i - 1]); add(i, i + 1, by ? { ...span(today, monthEnd(yy, m2), w[i], "month", thirdFriday(yy, m2)), how: "by" } : { ...span(real(yy, m2, 1) < today ? today : real(yy, m2, 1), monthEnd(yy, m2 + 2), w[i], "quarter", thirdFriday(yy, m2 + 1)) }); continue; }
+    if (/^(?:summer|spring)$/.test(w[i]) && i > 0 && (LEAD.has(w[i - 1]) || w[i - 1] === "next")) { const m2 = w[i] === "summer" ? 6 : 3, yy = monthEnd(Y, m2 + 2) < today ? Y + 1 : Y, by = /^(?:by|before|until)$/.test(w[i - 1]); add(i, i + 1, by ? { ...span(real(yy, m2, 1), monthEnd(yy, m2), w[i], "month", thirdFriday(yy, m2)), how: "by" } : { ...span(real(yy, m2, 1) < today ? today : real(yy, m2, 1), monthEnd(yy, m2 + 2), w[i], "quarter", thirdFriday(yy, m2 + 1)) }); continue; }
     const mo = monthAt(w[i]);
     if (mo) {
       const nx = i + 1 < n ? /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(w[i + 1]) : null, pv = i > 0 && free(i - 1, i) ? /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(w[i - 1]) : null, pv2 = i > 1 && w[i - 1] === "of" && free(i - 2, i) ? /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(w[i - 2]) : null;
@@ -109,7 +110,7 @@ export function whensIn(toks, today, taken = () => false) {
       const c = Number(m[1]) || COUNT[m[1]] || 0, u = m[2], lead = i > 0 && /^(?:in|within|next|coming|over|for|the)$/.test(w[i - 1]) || /^(?:dte|d|w|wk|m|mo|y|yr)$/.test(u), j = i + (m[3] || 1), out2 = at(j - i, /^(?:out|from|away|expiry|ahead)$/) ? 1 : 0;
       if (c > 0 && c < 800 && (lead || out2) && !(j < n && /^(?:move|moves|expected|implied|high|low|average|change|return)$/.test(w[j]))) {
         const unit = /^(?:session)/.test(u) ? "session" : /^w/.test(u) ? "week" : /^m/.test(u) ? "month" : /^y/.test(u) ? "year" : "day", to = unit === "session" ? (covered(today) ? addSessions(today, c) : null) : iso(now + c * { day: 1, week: 7, month: 30, year: 365 }[unit] * DAY);
-        if (to) { let a = i; while (a > 0 && a > i - 3 && /^(?:in|within|next|coming|over|for|the)$/.test(w[a - 1]) && free(a - 1, a)) a--; for (let k = a; k < i; k++) used.add(k); add(a, j + out2, { ...span(today, to, "in " + c + " " + unit + (c === 1 ? "" : "s")), n: c, unit, how: null }); continue; }
+        if (to) { let a = i; while (a > 0 && a > i - 3 && /^(?:in|within|next|coming|over|for|the)$/.test(w[a - 1]) && free(a - 1, a)) a--; for (let k = a; k < i; k++) used.add(k); add(a, j + out2, { ...span(today, to, "in " + c + " " + unit + (c === 1 ? "" : "s"), "span", unit === "week" ? fridayOf(to) : to), n: c, unit, how: null }); continue; }
       }
     }
     m = /^q([1-4])$/.exec(w[i]);

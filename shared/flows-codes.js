@@ -54,7 +54,7 @@ const ROWS = [
   row("market", "REL", "Names moving together", "relations correlation groups partners cluster together", MARKET + "relations", null, { glyph: "bubble", need: "scenes" }),
   row("market", "PRINT", "Dark pool, large prints", "prints dark pool off exchange blocks insiders", MARKET + "prints", TICKER + "#topContracts", { glyph: "list", namedTitle: "Contracts, dark pool" }),
   row("market", "CONTX", "Breadth and expiries", "context breadth advancers expiry radar groups volatility", MARKET + "context", null, { glyph: "quad" }),
-  row("market", "VOL", "Volatility desk", "vol volatility desk iv rank implied realised term regime", MARKET + "voldesk", TICKER + "#vol", { glyph: "wave", need: "voldesk", namedTitle: "Volatility in depth" }),
+  row("market", "VOL", "Volatility desk", "vix vol volatility desk iv rank implied realised term regime", MARKET + "voldesk", TICKER + "#vol", { glyph: "wave", need: "voldesk", namedTitle: "Volatility in depth" }),
   row("market", "LEDG", "Premium ledger", "ledger premium bought sold side unknown sectors balance", "/flows/ledger/", "/flows/ledger/#scope=name%3A{t}", { glyph: "levels", namedTitle: "Premium ledger" }),
 
   row("find", "SCRN", "Screener", "screener screen filter measures every name rank", "/flows/screen/", null, { glyph: "list" }),

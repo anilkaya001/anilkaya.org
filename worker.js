@@ -2272,7 +2272,7 @@ const askSteps = (question, env, subject, ctx, session, page, site = false) =>
     question, site, ctx,
     read: () => askRead(env, question, subject),
     look: (asked, o) => askTools(env, question, subject, session, page, asked, o.step, o),
-    speak: env.AI && chainFor(env, "ask").length ? (prompt, opts) => askSpeak(env, prompt, opts) : null,
+    speak: !env.AI || !chainFor(env, "ask").length ? null : (prompt, opts) => askSpeak(env, prompt, opts),
     onError: (error) => {
       if (!(error instanceof HttpError)) logFailure("error", "ask failed", { surface: "ask" }, error);
       return error instanceof HttpError ? { code: error.code, message: error.message } : { code: "internal", message: "The answer could not be finished." };
