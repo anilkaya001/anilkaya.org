@@ -23,7 +23,7 @@
 .ol-fall i[data-miss] { color: var(--label-3); }
 .ol-fall i::before { content: ""; position: absolute; left: -20px; top: 50%; width: 9px; height: 1px; background: var(--label-3); }
 .ol-you { position: absolute; left: var(--px); top: calc(var(--py) - var(--h)); width: 0; height: 0; }
-.ol-you b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.85), 0 0 34px 10px rgba(223, 230, 245, 0.5), 0 0 110px 34px rgba(223, 230, 245, 0.2); }
+.ol-you b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.85), 0 0 34px 10px rgba(223, 230, 245, 0.5), 0 0 110px 34px rgba(223, 230, 245, 0.2); pointer-events: none; }
 .ol-you button { position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; }
 .ol-you button:active { cursor: grabbing; }
 .ol-you p { position: absolute; left: -6px; bottom: 26px; max-width: calc(100vw - var(--page-l) - var(--page-r)); overflow: hidden; color: var(--label-3); font: 400 20px / 28px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
