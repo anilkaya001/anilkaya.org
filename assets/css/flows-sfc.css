@@ -142,6 +142,7 @@
 .sf-mat, .sf-body { flex: 1 1 0; min-height: 0; position: relative; margin: 0 -6px; padding: 0 6px; overflow: hidden; container-type: size; }
 .sf-mat { overflow-x: hidden; overflow-y: auto; }
 .sf-side { container-type: inline-size; container-name: sfside; }
+.sf-names { container-type: inline-size; container-name: sfnames; }
 .sf-groups { display: none; }
 .sf-st tr.cut { display: none; }
 .sf-allbody { container-type: inline-size; container-name: sfside; }
@@ -223,7 +224,7 @@
 .sf-nm { color: var(--label-3); }
 .sf .sf-drill, .sf-dlg .sf-drill { min-height: 24px; max-width: 100%; overflow: hidden; color: var(--label-1); font-weight: 500; white-space: nowrap; }
 .sf .sf-drill:hover, .sf-dlg .sf-drill:hover { text-decoration: underline; text-underline-offset: 3px; }
-.sf-wt td.ct { text-align: left; }
+.sf-wt :is(td.ct, .h-contract) { text-align: left; }
 .sf-wt th:first-child { width: 30%; }
 .sf-wt .h-contract { width: 26%; }
 .sf-nt th:first-child { width: 24%; }
@@ -257,10 +258,30 @@
   .sf-st :is(.h-outside, .c-outside) { width: 17%; }
   .sf-st .h-tilt, .sf-st td.tl { width: 35%; }
   .sf-st tbody th, .sf .sf-drill { white-space: normal; line-height: 1.15; }
+  .sf-nt th:first-child { width: 26%; }
+  .sf-nt .h-windows { width: 12%; }
   .sf-wt { --st-min: 34px; --st-max: 40px; }
   .sf-wt th:first-child { width: 27%; }
   .sf-wt .h-contract { width: 25%; }
   .sf-wt :is(tbody th, td.ct) { white-space: normal; line-height: 15px; overflow-wrap: anywhere; }
+}
+@container sfside (max-width: 320px) {
+  .sf-st:not(.sf-nt, .sf-wt) :is(.h-taker, .c-taker, .h-outside, .c-outside) { width: 19%; }
+  .sf-st:not(.sf-nt, .sf-wt) :is(.h-tilt, td.tl) { width: 30%; }
+  .sf-st :is(.h-tilt, .h-tilt small) { line-height: 12px; white-space: normal; text-wrap: balance; }
+  .sf-st td.tl .tw { flex-wrap: wrap; gap: 2px 6px; }
+  .sf-st td.tl .sf-bar { order: 1; flex: 1 0 100%; max-width: none; height: 12px; }
+  .sf-wt thead th { white-space: normal; }
+  .sf-wt th:first-child { width: 27.4%; }
+  .sf-wt .h-contract { width: 23.6%; }
+  .sf-wt .h-premium { width: 20%; }
+}
+@container sfnames (max-width: 559.98px) {
+  .sf-names .lx-tf { display: none; }
+}
+@container sfside (max-width: 290px) {
+  .sf-fl .fl-lab { white-space: normal; }
+  .sf-fl .fl-lab b { margin-left: 0; }
 }
 
 .sf-fl { display: flex; flex-direction: column; gap: 12px; height: 100%; overflow: hidden; }

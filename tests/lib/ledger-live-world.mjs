@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeWorld } from "./sfc-world.mjs";
-import { storedInput, NOW_INTRADAY } from "./sfc-stored.mjs";
+import { storedInput, namesFor, NOW_INTRADAY } from "./sfc-stored.mjs";
 import { mulberry32, between, chance } from "./sfc-rng.mjs";
 import { ledgerView, parseScope } from "../../shared/flows-sfc-view.js";
 import { buildBook, notLive } from "../../shared/flows-ledger-live.js";
@@ -17,7 +17,7 @@ export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../
 
 export const NOW = NOW_INTRADAY;
 
-export const served = (over = {}) => PAGES.designShell(PAGES.ledgerPage({ username: "test", ...over }), true);
+export const served = (over = {}) => PAGES.designShell(PAGES.assetShell(PAGES.ledgerPage({ username: "test", ...over }), true), true);
 
 export const HTML = served({ live: true, books: true });
 
@@ -153,6 +153,7 @@ export async function mountLive(browser, w, h, o = {}) {
       const keys = state.beatKeys || {};
       return r.fulfill({ contentType: "application/json", body: JSON.stringify({ serverNow: NOW, phase: { phase: "rth", endsAt: iso(NOW + 3600000) }, keys }) });
     }
+    if (u.pathname === "/api/flows/names") return r.fulfill({ contentType: "application/json", body: JSON.stringify(namesFor(world)) });
     if (u.pathname === "/api/flows/meta") return r.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "pending" }) });
     if (u.pathname.startsWith("/api/rt/snap")) return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });
     if (u.pathname.startsWith("/api/")) return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });

@@ -41,7 +41,6 @@
     paidHead: { all: "Sector", sector: "Name", name: "Contract" },
     beamHead: "Paid, side unknown, received",
     beamShort: "Paid, received",
-    beamWord: "Sides",
     beamSaid: "Each beam is all of that row's premium. Its thickness is the premium.",
     netHead: "Taker net",
     rangeHead: "Range",
@@ -696,10 +695,11 @@
     P.flat ? { k: "g", t: WORDS.rangeHead, said: WORDS.netSaid, min: 140, w: "140px", f: (n, r) => TB.put(n, rangeOf(r)) } : null,
     P.kind === "all" && w > 640 ? { k: "tl", t: WORDS.tiltHead, said: WORDS.tiltSaid, by: (r) => (r.tilt ? r.tilt.c : null), min: 150, p: 2, w: "150px", f: (n, r, c) => tiltCell(n, r, c, P.scale) } : null,
   ].filter(Boolean);
+  const slim = (w) => (w < 300 ? 32 : w < 420 ? 46 : 72);
   const nameCols = (w) => [
-    TB.cell.name({ min: 64, fr: 0.9, firm: w > 420 }),
-    { k: "p", t: WORDS.premiumHead, by: (r) => r.T, min: 60, p: 1, w: "60px", f: (n, r) => TB.put(n, r.premium) },
-    { k: "b", t: w >= 420 ? WORDS.beamHead : w >= 298 && w < 322 ? WORDS.beamWord : WORDS.beamShort, said: WORDS.beamSaid, l: true, min: 56, w: "minmax(56px, 1.3fr)", f: (n, r, c) => drawBeam(n, r, c, P.topName, 9) },
+    TB.cell.name({ min: w < 300 ? 50 : 76, fr: 0.9, firm: w > 420, mark: w >= 300 }),
+    { k: "p", t: WORDS.premiumHead, by: (r) => r.T, min: 60, w: "60px", f: (n, r) => TB.put(n, r.premium) },
+    { k: "b", t: w < 420 ? WORDS.beamShort : WORDS.beamHead, said: WORDS.beamSaid, l: true, min: slim(w), w: "minmax(" + slim(w) + "px, 1.3fr)", f: (n, r, c) => drawBeam(n, r, c, P.topName, 9) },
     { k: "n", t: WORDS.netHead, said: WORDS.netSaid, by: net, min: 82, w: "82px", f: (n, r) => netCell(n, r, false) },
   ];
   const WALL = matchMedia("(min-width: 2000px) and (min-height: 1180px)");
