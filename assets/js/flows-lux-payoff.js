@@ -163,8 +163,8 @@
       S.geo = null;
       if (!d) return;
       const narrow = W < 640, foot = 22, base = H - foot, dens = d.p || d.q, hl = dens ? hold(H * 0.3, 56, 190) : 0;
-      const X = (v) => ((v - d.lo) / (d.hi - d.lo)) * W, flags = [];
-      if (finite(d.spot) && d.spot >= d.lo && d.spot <= d.hi) flags.push({ x: X(d.spot), w: wide("now " + F.px(d.spot), 500) + 6, spot: true, text: "now " + F.px(d.spot) });
+      const X = (v) => ((v - d.lo) / (d.hi - d.lo)) * W, flags = [], spot = "last " + F.px(d.spot);
+      if (finite(d.spot) && d.spot >= d.lo && d.spot <= d.hi) flags.push({ x: X(d.spot), w: wide(spot, 500) + 6, spot: true, text: spot });
       if (!d.edit) for (const l of d.legs || []) if (finite(l.K) && l.K >= d.lo && l.K <= d.hi) flags.push({ x: X(l.K), w: wide(l.text) + 6, text: l.text, K: l.K });
       const placed = rows(flags, W, 8).map((q) => ({ ...q, y: 11 + q.row * 14 })), deep = placed.reduce((m, q) => Math.max(m, q.y), 0);
       const floor = base - hl - (dens ? 12 : 0), top = Math.max(narrow || d.edit ? 32 : 30, (deep + 23 - HEAD * floor) / (1 - HEAD)), { lo: v0, hi: v1 } = reach(d), air = (v1 - v0) * AIR;

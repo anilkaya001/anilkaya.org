@@ -175,6 +175,10 @@
   .mv-parts { flex: 1 1 100%; justify-content: space-between; margin: 0; }
   .mv-kvs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
 }
+@media (max-width: 767.98px) {
+  #mvCardIn { margin-top: -24px; padding-top: 26px; }
+  #mvCardIn #mvCardH { margin-top: -26px; margin-inline: -16px; padding-top: 26px; padding-inline: 16px 52px; touch-action: none; }
+}
 @media (pointer: coarse) {
   .mv-sel select { height: 44px; }
   .mv-hold, .mv .mv-ibtn, .mv-foot .ui-more, .mv-go .ui-more, .mv #mvClear { min-width: 44px; min-height: 44px; }

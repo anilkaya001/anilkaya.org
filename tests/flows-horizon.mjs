@@ -306,12 +306,12 @@ for (const [name, patches] of BUILDS) {
   const readers = fs.readdirSync(jsDir).filter((f) => f.endsWith(".js") && !/bundle|curriculum|lab-suite|catalog/.test(f)).map((f) => [f, fs.readFileSync(path.join(jsDir, f), "utf8")]).filter(([, t]) => /\bedUnstated\b/.test(t));
   const sound = (text) => /edUnstatedThrough/.test(text) && /F\.later\(/.test(text) && !/edMax:\s*(?:eu|edUn)\[/.test(text) && !/edMax:\s*[A-Za-z_.]*edUnstated\[/.test(text);
   const names = readers.map(([f]) => f).sort();
-  eq(names, ["flows-market-flow.js", "flows-moves.js", "flows-overview.js", "flows-ticker-movelab.js"], "the pages that read the map of unstated forward reports");
+  eq(names, ["flows-field-model.js", "flows-market-flow.js", "flows-moves.js", "flows-overview.js", "flows-screen.js", "flows-ticker-movelab.js"], "the pages that read the map of unstated forward reports");
   for (const [f, text] of readers) {
     ok(sound(text), `${f} reads the horizon the map is complete through and the later candidate from F.later, never straight from the map`);
     ok((text.match(/F\.later\(/g) || []).length === 1, `${f} calls F.later once`);
   }
-  const [name, text] = readers[0];
+  const [name, text] = readers.find(([f]) => f === "flows-market-flow.js");
   const plants = [
     ["the horizon never read", (t) => t.replace(/\b[A-Za-z]+\.edUnstatedThrough/g, "null")],
     ["the later candidate read straight from the map", (t) => t.replace(/F\.later\(([A-Za-z]+), [^,]+, ([A-Za-z]+), [^)]*\)\)?/, (m, map, t2) => `${map}[${t2}] ?? null`)],

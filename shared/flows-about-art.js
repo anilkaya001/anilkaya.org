@@ -1,3 +1,5 @@
+import { ALONE, placeAfter } from "./flows-alone.js";
+
 export const ART = Object.freeze({ W: 320, H: 180 });
 
 const { W, H } = ART;
@@ -71,6 +73,28 @@ function market() {
       return `<path class="ab-g ab-${tone}" d="${box(x, foot - tall, w, tall)}"/>` + lit(`M${n1(x)} ${n1(foot - tall)}h${n1(w)}`, tone);
     }).join("");
   }).join("");
+}
+
+export function screenCloud(seed = 29) {
+  const z = normals(seed);
+  return Array.from({ length: 90 }, () => { const a = z(), b = -0.45 * a + 0.9 * z(); return { a: clamp(a, -2.6, 2.6), b: clamp(b, -2.6, 2.6) }; });
+}
+export const SCREEN_ASK = Object.freeze({ a: -0.35, b: 0.2 });
+const asked = (d) => d.a < SCREEN_ASK.a && d.b > SCREEN_ASK.b;
+export function screenBins(key, count = 16) {
+  const bins = Array.from({ length: count }, () => ({ all: 0, held: 0 }));
+  for (const d of screenCloud()) { const bin = bins[Math.min(count - 1, Math.floor((d[key] + 2.6) / 5.2 * count))]; bin.all++; if (asked(d)) bin.held++; }
+  return bins;
+}
+function screen() {
+  const cloud = screenCloud(), x = (v) => 214 + v * 35, y = (v) => 90 - v * 28;
+  const strip = (key, foot) => {
+    const bins = screenBins(key), top = Math.max(...bins.map((b) => b.all)), tall = (n) => n / top * 50, up = (k) => bins.map((b, i) => (b[k] ? `M${20 + i * 6} ${foot}v${n1(-tall(b[k]))}` : "")).join("");
+    return path("ab-r", `M16 ${foot}H114`) + path("ab-t", up("all")) + lit(up("held"));
+  };
+  const ring = (r) => (d) => `M${n1(x(d.a) - r)} ${n1(y(d.b))}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+  return strip("a", 80) + strip("b", 158) + path("ab-k", `M${n1(x(SCREEN_ASK.a))} 14V166M124 ${n1(y(SCREEN_ASK.b))}H306`) + path("ab-p", cloud.filter((d) => !asked(d)).map(ring(1.4)).join("")) +
+    path("ab-o ab-w", cloud.filter(asked).map(ring(5)).join("")) + path("ab-d ab-w", cloud.filter(asked).map(ring(1.9)).join(""));
 }
 
 export function moveDots(seed = 17) {
@@ -224,6 +248,24 @@ function strategy() {
   return path("ab-a ab-hill", hill) + path("ab-r", `M0 160H${W}`) + path("ab-k", `M0 98H${W}`) + lit(piece(62, zero[0]), "n") + lit(piece(zero[0], zero[1])) + lit(piece(zero[1], 138.8), "n") + zero.map((s) => dot(x(s), 98, 2.2)).join("");
 }
 
+export const VIEW = Object.freeze({ lights: 88, pitch: 11, base: 160 });
+const bent = (x, m, l, r) => 2 / ((l + r) * Math.sqrt(2 * Math.PI)) * Math.exp(-(((x - m) / (x < m ? l : r)) ** 2) / 2);
+export const ownView = (x) => bent(x, 178, 42, 66), oldView = (x) => bent(x, 138, 38, 38);
+export function viewLights() {
+  const { lights, pitch, base } = VIEW, out = [];
+  let sum = 0, put = 0;
+  for (let x = pitch / 2; x < W; x += pitch) {
+    for (let i = 0; i < pitch; i++) sum += ownView(x - pitch / 2 + i + 0.5);
+    for (let row = 0; put < Math.round(sum * lights); put++, row++) out.push({ x, y: base - (row + 0.5) * pitch });
+  }
+  return out;
+}
+function draw() {
+  const { lights, pitch, base } = VIEW, tall = lights * pitch * pitch, up = (f) => line(Array.from({ length: 41 }, (_, i) => [i * 8, f(i * 8) * tall]).filter(([x, high]) => x % W === 0 || high > 0.3).map(([x, high]) => [x, base - high]));
+  const own = viewLights().map((d, i, all) => (i && all[i - 1].x === d.x ? `m0-${pitch}h0` : `M${n1(d.x)} ${n1(d.y)}h0`)).join("");
+  return path("ab-r", `M0 ${base}H${W}`) + path("ab-t", up(oldView)) + path("ab-w", own) + lit(up(ownView)) + [124, 186, 264].map((x) => dot(x, base - ownView(x) * tall, 3)).join("");
+}
+
 export const frontier = (r) => 1 - Math.exp(-2.6 * r);
 export function deskDots(seed = 23) {
   const r = rng(seed);
@@ -251,9 +293,23 @@ function waterfall() {
   return parts + strong.map((s) => { const y = s.y + 6 + 20 * s.score; return lit(`M${n1(s.x)} ${n1(s.y)}V${n1(y)}`, "u") + dot(s.x, y, 2.2, "u"); }).join("");
 }
 
-const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
+export function fieldLights(seed = 26) {
+  const z = normals(seed), r = rng(seed + 1);
+  return Array.from({ length: 11 }, (_, k) => {
+    const a = -Math.PI / 2 + k * 2 * Math.PI / 11, x = 160 + 112 * Math.cos(a), y = 90 + 58 * Math.sin(a);
+    return Array.from({ length: 13 }, (_, i) => ({ x: clamp(x + 17 * z(), 5, W - 5), y: clamp(y + 12 * z(), 5, H - 5), s: r() ** 3, lead: i === 0 }));
+  });
+}
+function field() {
+  const sectors = fieldLights(), round = (q, s) => { const w = clamp(0.7 + 2.2 * s, 0.7, 2.6); return `M${n1(q.x - w)} ${n1(q.y)}a${n1(w)} ${n1(w)} 0 1 0 ${n1(2 * w)} 0a${n1(w)} ${n1(w)} 0 1 0 ${n1(-2 * w)} 0`; };
+  const hub = sectors[2][0], own = [...sectors[2].slice(1)].sort((a, b) => Math.hypot(a.x - hub.x, a.y - hub.y) - Math.hypot(b.x - hub.x, b.y - hub.y)).slice(0, 5);
+  return path("ab-k", own.map((q) => `M${n1(hub.x)} ${n1(hub.y)}L${n1(q.x)} ${n1(q.y)}`).join("")) + path("ab-p", sectors.flat().filter((q) => q !== hub).map((q) => round(q, q.s)).join("")) +
+    [[0, "u"], [4, "n"], [6, "u"], [8, "n"]].map(([k, tone]) => dot(sectors[k][0].x, sectors[k][0].y, 2.6, tone)).join("") + dot(hub.x, hub.y, 3.4);
+}
 
-export const TOOLS = Object.freeze([
+const DRAW = Object.freeze({ home, waterfall, boards, screen, market, moves, field, rotation, flowlab, ledger, macro, events, political, positioning, ticker, draw, strategy, desk, ask });
+
+const PLATES = [
   ["ticker", "Ticker", "One name: price, dealer gamma, volatility, flow and a written reading."],
   ["home", "Home", "The session on one screen: the tide, its leaders and who reports next."],
   ["market", "Market", "Where the session's premium went, by class, sector and index."],
@@ -270,7 +326,8 @@ export const TOOLS = Object.freeze([
   ["strategy", "Strategy", "A structure priced on the name's own smile, over the density it implies."],
   ["desk", "Premium desk", "Every premium sale ranked by what it pays for its collateral."],
   ["ask", "Ask", "A question answered from the published figures, each one cited."],
-].map((row) => Object.freeze(row)));
+];
+export const TOOLS = Object.freeze(ALONE.reduce((list, p) => placeAfter(list, p.plate, [p.key, p.label, p.said], (row) => row[0]), PLATES).map((row) => Object.freeze(row)));
 
 export const drawing = (id) => (Object.hasOwn(DRAW, id) ? svg(DRAW[id]()) : "");
 let held = null;
