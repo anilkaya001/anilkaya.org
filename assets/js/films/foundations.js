@@ -175,7 +175,7 @@
     },
     figure: (s) => (s.se === null ? min(s.mid, 2) : min(s.se, 2)),
     say: (s) => (s.done < 30 ? "One sample of thirty waits, drawn again with replacement." : s.held ? "The bootstrap knows the sample and nothing else." : "One sample, drawn again a thousand times, shows how far its average strays."),
-    note: (s) => (s.done < BOOT ? (s.done < 2 ? "Redrawn once." : `Redrawn ${fixed(s.done)} times.`) : `Formula ${fixed(s.plain, 2)}, truth ${fixed(MEAN / Math.sqrt(EACH), 2)}. The ghosts gather around our average, not around 5.`),
+    note: (s) => (s.done < BOOT ? (s.done < 1 ? `The true average is ${fixed(MEAN)}. We have only these thirty.` : s.done < 2 ? "Redrawn once." : `Redrawn ${fixed(s.done)} times.`) : `Formula ${fixed(s.plain, 2)}, truth ${fixed(MEAN / Math.sqrt(EACH), 2)}. The ghosts gather around our average, not around 5.`),
     draw(p, s, box) {
       const g = theatre(s, box), { c } = g, phone = box.small, r = phone ? 2 : 3, X = (i) => c.X(i ? s.own[i] : s.first);
       p.as("axis").hairline(box.x, g.floor + 1, box.x + box.w, g.floor + 1, { k: 0.2 }).hairline(box.x, g.stage + 1, box.x + box.w, g.stage + 1, { k: 0.12 });
