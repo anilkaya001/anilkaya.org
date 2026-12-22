@@ -9,6 +9,7 @@ import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from ".
 import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_STYLES, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { marketBody, MARKET_DESCRIPTION } from "./flows-page-market.js";
+import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-boards.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
@@ -42,9 +43,9 @@ const reads = (...paths) => paths.map((path) => "/api/flows/" + path);
 export const FIRST_READS = Object.freeze({
   overview: reads("board?side=long", "board?side=short", "lk?k=market,vol,breadth,strips,strips:series,focus", "board?side=watch", "market", "flowalerts", "events", "scoretrack",
     "universe?cols=t,sec,chg,iv30p,ed,rd", "sector-premium", "news", "pulse", "regime", "focus"),
-  long: reads("board?side=long", "ideas"),
-  short: reads("board?side=short", "ideas"),
-  watch: reads("board?side=watch", "scoretrack"),
+  long: reads(...BOARDS_READS),
+  short: reads(...BOARDS_READS),
+  watch: reads(...MINE_READS),
   market: reads("flowalerts", "market", "pulse", "regime", "universe", "tide-daily", "lk?k=market,breadth,vol,strips,strips:series"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
@@ -456,7 +457,7 @@ function neuronVerdict(summary) {
 
 const pageHead = (title, active) => `
   <header class="flows-head${active === "ticker" ? " flows-head--quiet" : ""}"${active === "ticker" ? "" : " data-fx-hero"}>
-    <h1 id="fxTitle">${title}</h1>${["long", "short", "watch"].includes(active) ? '\n    <p class="bd-meta" id="bdMeta"></p>' : ""}
+    <h1 id="fxTitle">${title}</h1>
   </header>`;
 
 const UI_SCRIPT = `<script src="${v("/assets/js/flows-ui.js")}" defer></script>`;
@@ -806,63 +807,22 @@ ${UI_CHART_SCRIPTS}
 </html>`;
 }
 
-const SECTOR_GLYPHS = {
-  tech: '<rect x="7" y="7" width="10" height="10" rx="2.2"/><path d="M10 3.5v3M14 3.5v3M10 17.5v3M14 17.5v3M3.5 10h3M3.5 14h3M17.5 10h3M17.5 14h3"/>',
-  health: '<path d="M9.6 4h4.8v5.6H20v4.8h-5.6V20H9.6v-5.6H4V9.6h5.6z"/>',
-  fin: '<path d="M4 20h16M5.5 17h13M7 10.5V17M10.3 10.5V17M13.7 10.5V17M17 10.5V17M3.8 9.5 12 4.5l8.2 5z"/>',
-  disc: '<path d="M5.6 8.5h12.8l-1.1 11.5H6.7z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
-  staples: '<path d="M4 9.5h16l-1.9 10H5.9z"/><path d="M8.5 9.5 11 4.5M15.5 9.5 13 4.5"/>',
-  ind: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M6 18l2.1-2.1M15.9 8.1 18 6"/>',
-  energy: '<path d="M12 3.5c1 3.4 5 5.2 5 9.8a5 5 0 0 1-10 0c0-2.5 1.3-3.9 2.5-5.2.3 1.5 1 2.5 2.1 3C11.4 8.6 11 6.2 12 3.5z"/>',
-  mat: '<path d="M12 3.8 19.2 7.7v8.6L12 20.2l-7.2-3.9V7.7z"/><path d="M4.8 7.7 12 11.6l7.2-3.9M12 11.6v8.6"/>',
-  re: '<path d="M4 10.4 12 4l8 6.4V19a1.2 1.2 0 0 1-1.2 1.2H14.5v-5.4h-5v5.4H5.2A1.2 1.2 0 0 1 4 19z"/>',
-  util: '<path d="M9 3.5v4.5M15 3.5v4.5M6.5 8h11v3a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5v4"/>',
-  comm: '<circle cx="12" cy="12" r="1.8"/><path d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8M5.7 5.7a8.9 8.9 0 0 0 0 12.6M18.3 5.7a8.9 8.9 0 0 1 0 12.6"/>',
-  none: '<circle cx="12" cy="12" r="3"/>',
-};
-
-const SECTOR_SPRITE = `<svg class="ui-sprite" aria-hidden="true" focusable="false" width="0" height="0">${
-  Object.entries(SECTOR_GLYPHS).map(([k, d]) => `<symbol id="g-sec-${k}" viewBox="0 0 24 24">${d}</symbol>`).join("")}</svg>`;
-
-const BOARD_SIDES = [
-  { key: "long", href: "/flows/long/", label: "Bullish", glyph: "long" },
-  { key: "short", href: "/flows/short/", label: "Bearish", glyph: "short" },
-  { key: "watch", href: "/flows/watch/", label: "Watch", glyph: "star" },
-];
-
-const boardBody = (key, { status, body, label }) => `
-  <nav class="bd-sides" aria-label="Boards">${BOARD_SIDES.map((b) =>
-    `<a href="${b.href}"${b.key === key ? ' aria-current="page"' : ""}>${glyph(b.glyph)}<span>${b.label}</span></a>`).join("")}</nav>
-  <div class="bd-hero" id="bdHero"><div class="ui-chips-w bd-hero-sk" aria-hidden="true"><div class="ui-chips"><span class="ui-gchip"><span class="ui-gchip-g"></span><span class="ui-chip-v">\u00a0</span><span class="ui-chip-l">\u00a0</span></span></div></div></div>
-  <section class="ui-card ui-mod bd-mod" id="bdMod" aria-labelledby="bdModT">
-    ${SECTOR_SPRITE}
-    <p class="visually-hidden" id="${status}" role="status">Loading the latest session\u2026</p>
-    <header class="ui-mod-h"><h2 class="ui-mod-t" id="bdModT">${key === "watch" ? "Near the edge" : "Names"}</h2><span class="ui-mod-sp"></span></header>
-    <div class="bd-tools" id="bdTools"></div>
-    <div class="bd-table" id="bdTable" data-board="${key === "watch" ? "watch" : "side"}" role="table" aria-label="${label}" aria-describedby="${status}">
-      <div class="bd-head" role="rowgroup"><div class="bd-row bd-hrow" role="row" id="bdHead"></div></div>
-      <div class="bd-body" role="rowgroup" id="${body}" aria-busy="true"></div>
-    </div>
-    ${key === "watch" ? "" : '<div class="bd-map" id="bdMap" hidden></div>'}
-    <div class="bd-empty" id="bdEmpty" hidden></div>
-  </section>
-`;
-
-export function sidePage({ username = "", side = "long" } = {}) {
-  const bear = side === "short";
-  const title = bear ? "Bearish candidates" : "Bullish candidates";
-  const lede = bear
-    ? "Names leaning bearish this session, ranked by score."
-    : "Names leaning bullish this session, ranked by score.";
-  return `${head("Flows \u2014 " + title, lede, ["/assets/css/flows-boards.css"], bear ? "short" : "long")}
-${shell(bear ? "Bearish" : "Bullish", bear ? "short" : "long", username,
-    boardBody(bear ? "short" : "long", { status: "flowsStatus", body: "flowsBody", label: "Ranked candidates" }))}
-${UI_CHART_SCRIPTS}
+const boardDocument = (view, username) => {
+  const b = BOARD_VIEWS.find((x) => x.key === view) || BOARD_VIEWS[0];
+  return `${head("Flows \u2014 " + b.title, b.description, [], b.key)}
+${shell(b.tab === "Mine" ? "Watchlist" : b.tab, b.key, username, boardsBody(v, b.key), { chrome: false })}
+${UI_SCRIPT}
+<script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
 <script src="${v("/assets/js/flows-export.js")}" defer></script>
-<script src="${v("/assets/js/flows-board.js")}" defer></script>
+<script src="${v("/assets/js/flows-boards-model.js")}" defer></script>
+<script src="${v("/assets/js/flows-boards.js")}" defer></script>
 </body>
 </html>`;
+};
+
+export function sidePage({ username = "", side = "long" } = {}) {
+  return boardDocument(side === "short" ? "short" : "long", username);
 }
 
 export function deskPage({ username = "" } = {}) {
@@ -1141,17 +1101,7 @@ export function deskPage({ username = "" } = {}) {
 }
 
 export function watchPage({ username = "" } = {}) {
-  const lede = "Scored names that did not clear the band on either side, " +
-    "ranked by how close they came. Nothing here is a candidate.";
-  return `${head("Flows \u2014 Watch", lede, ["/assets/css/flows-boards.css"], "watch")}
-${shell("Watchlist", "watch", username,
-    boardBody("watch", { status: "watchStatus", body: "watchBody", label: "Names inside the dead band" }))}
-${UI_CHART_SCRIPTS}
-<script src="${v("/assets/js/flows-rt.js")}" defer></script>
-<script src="${v("/assets/js/flows-export.js")}" defer></script>
-<script src="${v("/assets/js/flows-board.js")}" defer></script>
-</body>
-</html>`;
+  return boardDocument("watch", username);
 }
 
 const INDEX_NAV = `<nav class="fx-index" id="fxIndex" aria-label="On this page" hidden></nav>`;
@@ -1992,9 +1942,8 @@ const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></s
 const LUX_NET = `<i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>\n      `;
 const NET_MAP = `<i hidden data-defer="home-netmap"`;
 const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>`;
-const LUX_BOARD = `\n<script src="${v("/assets/js/flows-lux-board.js")}" defer></script>`;
 const LUX_MACRO = `\n<script src="${v("/assets/js/flows-lux-macro.js")}" defer></script>`;
-const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, macro: LUX_MACRO, long: LUX_BOARD, short: LUX_BOARD, watch: LUX_BOARD });
+const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, macro: LUX_MACRO });
 const LUX_READS = "universe?cols=t,sec,chg,iv30p,ed,rd";
 
 export const DESIGN_PAGES = Object.freeze([

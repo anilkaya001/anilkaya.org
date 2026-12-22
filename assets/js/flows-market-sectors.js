@@ -4,7 +4,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux, T = UI && UI.luxTable, K = UI && UI.marketKit, M = UI && UI.marketModel;
   if (!L || !T || !K || !M) return;
   const { h, s, F, DASH } = UI;
-  const { stage, svgIn, beam, point, smooth, toneOf, f1, ink, rgba } = L;
+  const { stage, svgIn, beam, point, smooth, runs, toneOf, f1, ink, rgba } = L;
   const { num, usdS, short, times } = M;
   const FUNDS = ["SPY", "QQQ", "IWM", "DIA"], INDEX = "Index funds";
   const ETF = Object.freeze({ Technology: "XLK", "Consumer Cyclical": "XLY", "Consumer Defensive": "XLP", "Communication Services": "XLC", "Financial Services": "XLF", Healthcare: "XLV", Industrials: "XLI", Energy: "XLE", "Basic Materials": "XLB", Utilities: "XLU", "Real Estate": "XLRE" });
@@ -72,10 +72,10 @@
       }
       const big = Math.max(...all.map((r) => Math.abs(of(r, r.last) || 0))) || 1, tags = [];
       for (const r of all.slice().sort((a, b) => Math.abs(of(a, a.last) || 0) - Math.abs(of(b, b.last) || 0))) {
-        const pts = r.net.map((v, i) => [x(r.mins[i]), num(v) === null ? null : of(r, v)]).filter((p) => num(p[1]) !== null).map((p) => [p[0], y(p[1])]);
-        if (pts.length < 2) continue;
-        const v = of(r, r.last), k = Math.abs(v) / big, on = o.on === r.name, tone = r.funds ? "white" : toneOf(v), e = pts[pts.length - 1];
-        beam(svg, smooth(pts), { tone, w: on ? 2.4 : r.funds ? 1.3 : 1.1 + 0.8 * k, k: on ? 1 : 0.12 + 0.75 * k, a: on ? null : f1(0.45 + 0.5 * k), dash: r.funds ? "1 4" : null });
+        const pts = r.net.map((v, i) => { const u = num(v) === null ? null : num(of(r, v)); return u === null ? null : [x(r.mins[i]), y(u)]; }), seen = pts.filter(Boolean);
+        if (seen.length < 2) continue;
+        const v = of(r, r.last), k = Math.abs(v) / big, on = o.on === r.name, tone = r.funds ? "white" : toneOf(v), e = seen[seen.length - 1];
+        for (const run of runs(pts)) if (run.length > 1) beam(svg, smooth(run), { tone, w: on ? 2.4 : r.funds ? 1.3 : 1.1 + 0.8 * k, k: on ? 1 : 0.12 + 0.75 * k, a: on ? null : f1(0.45 + 0.5 * k), dash: r.funds ? "1 4" : null });
         point(svg, e[0], e[1], { tone, r: on ? 3 : 2, k: on ? 1 : k });
         tags.push({ r, y0: e[1], y: e[1], x: e[0], tone, on });
       }

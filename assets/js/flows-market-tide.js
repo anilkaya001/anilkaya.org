@@ -4,13 +4,13 @@
   const UI = window.FlowsUI, L = UI && UI.lux, T = UI && UI.luxTable, K = UI && UI.marketKit, M = UI && UI.marketModel;
   if (!L || !T || !K || !M) return;
   const { h, s, F, DASH } = UI;
-  const { stage, svgIn, beam, point, pathOf, nextId, toneOf, hue, hot, f1 } = L;
+  const { stage, svgIn, beam, point, pathOf, runs, nextId, toneOf, hue, hot, f1 } = L;
   const { num, usdS, short, weekday } = M;
 
   function chart(host, b, o) {
     const pts = b.t.map((_, i) => ({ i, c: b.call[i], p: b.put[i], x: b.px ? b.px[i] : null })).filter((q) => num(q.c) !== null && num(q.p) !== null);
     if (pts.length < 2) return false;
-    const axis = M.hourTicks(b), day = b.day;
+    const axis = M.hourTicks(b);
     stage(host, (el, W, H) => {
       const wide = W >= 560, gut = wide ? 104 : 86, x1 = W - gut, foot = 22, price = o.price && o.price.length > 1 ? Math.min(110, Math.round(H * 0.2)) : 0, yT = price + 12, yB = H - foot - 4;
       const flat = pts.flatMap((q) => [q.c, q.p]).concat(0), hi0 = Math.max(...flat), lo0 = Math.min(...flat), pad = (hi0 - lo0) * 0.05 || 1, hi = hi0 + pad, lo = lo0 - pad;
@@ -24,7 +24,8 @@
         s("path", { class: "lx-hair", d: `M${Math.round(px) + 0.5} 0V${yB}` }, svg);
         s("text", { class: "lx-tx-3", x: f1(px), y: H - 8, "text-anchor": "middle", text: t.label }, svg);
       }
-      const P = pts.map((q) => ({ x: x(X[q.i]), c: y(q.c), p: y(q.p), net: q.c - q.p }));
+      const P = pts.map((q, i) => ({ x: x(X[q.i]), c: y(q.c), p: y(q.p), net: q.c - q.p, gap: i > 0 && q.i !== pts[i - 1].i + 1 }));
+      const each = (get) => runs(P.flatMap((q) => (q.gap ? [null, get(q)] : [get(q)]))).filter((run) => run.length > 1);
       for (const v of M.ticks(lo, hi, H > 420 ? 5 : 3)) {
         const gy = Math.round(y(v)) + 0.5;
         if (gy < yT + 6 || gy > yB - 4) continue;
@@ -36,6 +37,7 @@
       const fill = { up: "", down: "" }, rays = { up: [], down: [] }, big = Math.max(...P.map((q) => Math.abs(q.net))) || 1, poly = (list) => "M" + list.map((q) => f1(q[0]) + " " + f1(q[1])).join("L") + "Z", side = (v) => (v >= 0 ? "up" : "down");
       for (let i = 1; i < P.length; i++) {
         const a = P[i - 1], z = P[i];
+        if (z.gap) continue;
         if (a.net * z.net >= 0) { fill[side(a.net + z.net)] += poly([[a.x, a.c], [z.x, z.c], [z.x, z.p], [a.x, a.p]]); continue; }
         const u = a.net / (a.net - z.net), m = [a.x + (z.x - a.x) * u, a.c + (z.c - a.c) * u];
         fill[side(a.net)] += poly([[a.x, a.c], m, [a.x, a.p]]);
@@ -52,8 +54,8 @@
       P.forEach((q, i) => { if (i === P.length - 1) return; const tone = side(q.net), k = Math.min(3, Math.floor(4 * Math.abs(q.net) / big)); (rays[tone][k] = rays[tone][k] || []).push(`M${f1(q.x)} ${f1(q.c)}V${f1(q.p)}`); });
       for (const tone of ["up", "down"]) rays[tone].forEach((d, k) => { if (d) s("path", { d: d.join(""), stroke: hue(tone), "stroke-width": 1, "stroke-opacity": [0.1, 0.18, 0.28, 0.4][k], fill: "none" }, svg); });
       const e = P[P.length - 1], end = pts[pts.length - 1], net = end.c - end.p, tn = toneOf(net);
-      beam(svg, pathOf(P.map((q) => [q.x, q.c])), { tone: "up", w: 1.7, k: 0.7 });
-      beam(svg, pathOf(P.map((q) => [q.x, q.p])), { tone: "down", w: 1.7, k: 0.7 });
+      for (const run of each((q) => [q.x, q.c])) beam(svg, pathOf(run), { tone: "up", w: 1.7, k: 0.7 });
+      for (const run of each((q) => [q.x, q.p])) beam(svg, pathOf(run), { tone: "down", w: 1.7, k: 0.7 });
       beam(svg, `M${f1(e.x)} ${f1(e.c)}V${f1(e.p)}`, { tone: tn, w: 2.2, k: 1, cap: "butt" });
       point(svg, e.x, e.c, { tone: "up", r: 3, k: 1 });
       point(svg, e.x, e.p, { tone: "down", r: 3, k: 1 });
@@ -69,7 +71,7 @@
         const ps = o.price.map((v, i) => [i, num(v)]).filter((q) => q[1] !== null && q[0] < X.length), top = Math.max(...ps.map((q) => q[1])), low = Math.min(...ps.map((q) => q[1])), py = (v) => 14 + (top - v) / ((top - low) || 1) * (price - 26);
         line = new Map(ps.map((q) => [q[0], [x(X[q[0]]), py(q[1])]]));
         const path = [...line.values()], z = path[path.length - 1];
-        beam(svg, pathOf(path), { tone: "white", w: 1.2, k: 0.25 });
+        for (const run of runs(ps.flatMap((q, i) => (i && q[0] !== ps[i - 1][0] + 1 ? [null, line.get(q[0])] : [line.get(q[0])])))) if (run.length > 1) beam(svg, pathOf(run), { tone: "white", w: 1.2, k: 0.25 });
         point(svg, z[0], z[1], { tone: "white", r: 2, k: 0.6 });
         s("text", { class: "lx-tx-2", x: x1 + 13, y: f1(z[1] - 2), text: o.priceName }, svg);
         s("text", { class: "lx-tag", x: x1 + 13, y: f1(z[1] + 13), text: F.px(ps[ps.length - 1][1], 2) }, svg);
@@ -85,7 +87,6 @@
           };
         },
       });
-      void day;
     });
     return true;
   }

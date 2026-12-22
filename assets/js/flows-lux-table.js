@@ -174,7 +174,7 @@
         made.clear();
       }
       const sorted = inOrder(), hh = head.offsetHeight;
-      if (o.fill && rows.length && !coarse) root.style.setProperty("--lx-row", rowHeight(H, hh, Math.min(rows.length, o.most || rows.length), o.fill[0], o.fill[1]) + "px");
+      if (o.fill && rows.length && !coarse) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), o.fill[0], o.fill[1]) + "px");
       const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
       const n = o.scroll ? sorted.length : Math.min(o.most || Infinity, rowsThatFit(H, hh, rh, sorted.length)), list = sorted.slice(0, n);
       const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
