@@ -18,8 +18,10 @@ const HOSTILE = "<img src=x onerror=\"window.__pwned=1\"> SYN101 ranks 1 on the 
 
 const live = (night, notes = []) => ({ v: 1, mode: "model", status: notes.length ? "ok" : "pending", session: null, notes, sent: notes.length, night });
 
+const bare = (v) => (typeof v === "string" ? v.replace(/\u2060/g, "").replace(/\u00a0/g, " ") : Array.isArray(v) ? v.map(bare) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bare(x)])) : v);
+
 async function tile(page) {
-  return page.evaluate(() => {
+  return bare(await page.evaluate(() => {
     const box = document.getElementById("hmVerdict");
     const x = document.getElementById("hmNeuronX");
     const vis = (el) => Boolean(el) && !el.hidden && el.getClientRects().length > 0;
@@ -42,7 +44,7 @@ async function tile(page) {
       llm: box.classList.contains("is-llm"), nn: box.dataset.nn, imgs: box.querySelectorAll("img").length, pwned: window.__pwned === 1,
       shown: vis(document.getElementById("hmVerdictT")),
     };
-  });
+  }));
 }
 
 const browser = await launch();
