@@ -6,7 +6,7 @@ export const ANALOGUE = Object.freeze({
   NEAR: 3,
   GAP: 6,
   HORIZONS: Object.freeze([1, 5, 10]),
-  BLOCK: 42,
+  BLOCK: 36,
   LEVEL: 0.05,
   FDR: 0.1,
   YEAR: 252,
@@ -302,6 +302,38 @@ export function tonight(reads, { q = ANALOGUE.FDR } = {}) {
   const read = reads.filter((r) => r && typeof r.t === "string" && fin(r.p) && r.p > 0 && r.p <= 1).sort((a, b) => (a.t < b.t ? -1 : 1));
   const bh = benjaminiHochberg(read.map((r) => r.p), q), named = read.filter((_, i) => bh.reject[i] === true);
   return { q, names: reads.length, read: read.length, chance: read.filter((r) => r.p <= ANALOGUE.LEVEL).length, named: Object.fromEntries(named.map((r) => [r.t, [r.h, r.up ? 1 : 0, r.p]])) };
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const isDay = (v) => typeof v === "string" && DAY_RE.test(v);
+
+function unpacked(series, n) {
+  if (!series || !Array.isArray(series.x) || series.x.length !== n) return null;
+  const k = fin(series.s) ? series.s : 0, f = k >= 0 ? 10 ** k : 1 / 10 ** -k;
+  return series.x.map((v) => (fin(v) ? v * f : null));
+}
+
+export function sessionsOf(card, hist = null) {
+  const context = card && card.panels && card.panels.context, rows = context && Array.isArray(context.candles) ? context.candles.filter((k) => Array.isArray(k) && isDay(k[0])) : [];
+  const out = { days: rows.map((k) => k[0]), closes: rows.map((k) => (fin(k[4]) && k[4] > 0 ? k[4] : null)), breaks: (context && Array.isArray(context.breaks) ? context.breaks : []).map((b) => b && b.date).filter(isDay), hist: null };
+  if (!hist || !isDay(hist.d0) || !Array.isArray(hist.dd)) return out;
+  const t0 = Date.parse(hist.d0 + "T00:00:00Z"), n = hist.dd.length, V = hist.volume || {}, G = hist.gex || {};
+  out.hist = { days: hist.dd.map((d) => new Date(t0 + d * 864e5).toISOString().slice(0, 10)), g: unpacked(G.g, n), np: unpacked(V.np, n), pc: unpacked(V.pc, n) };
+  return out;
+}
+
+export function reactionDays(days, events) {
+  const out = new Set(), first = (d) => { const i = days.findIndex((x) => x >= d); return i < 0 ? null : i; };
+  for (const e of Array.isArray(events) ? events : []) {
+    if (!Array.isArray(e) || !isDay(e[0]) || !days.length || e[0] < days[0]) continue;
+    const i = first(e[0]), late = /^(postmarket|amc)$/i.test(String(e[1])), early = /^(premarket|bmo)$/i.test(String(e[1]));
+    if (i === null) continue;
+    const next = days[i] === e[0] ? i + 1 : i;
+    if (!late) out.add(days[i]);
+    if (!early && next < days.length) out.add(days[next]);
+  }
+  return [...out].sort();
 }
 
 export function windowsInside({ days, closes, breaks = [], reports = [] }, { sessions, move }) {

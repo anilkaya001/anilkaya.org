@@ -3,11 +3,12 @@ import json
 import math
 import sys
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import numpy as np
 
-WINDOW, MIN_DAYS, OTHERS, LOADING_T, LABEL_SHARE = 126, 120, 3, 2.0, 0.6
+WINDOW, MIN_DAYS, OTHERS, LOADING_T, LEAST_SHARE, LABEL_SHARE, SPAN = 126, 120, 3, 2.0, 0.05, 0.6, 1.96
 MARKET = "SPY"
 
 
@@ -28,29 +29,32 @@ def closes(returns, start):
     return [round(float(v), 4) for v in start * np.exp(np.concatenate([[0], np.cumsum(returns)]))]
 
 
-def half_up(v, shift):
-    scaled = abs(v) * 10 ** shift
-    return int(math.floor(scaled + 0.5 + 1e-12)) * (-1 if v < 0 else 1)
+def units(v, shift=0):
+    if v is None or (isinstance(v, float) and math.isnan(v)):
+        return None
+    n = int(Decimal(repr(float(abs(v)))).scaleb(shift).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    return -n if v < 0 else n
 
 
 def line(y, x):
     keep = ~(np.isnan(y) | np.isnan(x))
     a = np.c_[np.ones(keep.sum()), x[keep]]
-    coef, _, _, _ = np.linalg.lstsq(a, y[keep], rcond=None)
+    bread = np.linalg.inv(a.T @ a)
+    coef = bread @ a.T @ y[keep]
     e = np.full(len(y), np.nan)
     e[keep] = y[keep] - a @ coef
-    sse = float(np.nansum(e ** 2))
-    sst = float(((y[keep] - y[keep].mean()) ** 2).sum())
-    spread = float(((x[keep] - x[keep].mean()) ** 2).sum())
-    n = int(keep.sum())
-    return {"beta": float(coef[1]), "e": e, "r2": 1 - sse / sst, "n": n, "t": float(coef[1]) / math.sqrt(sse / (n - 2) / spread)}
+    hat = np.einsum("ij,jk,ik->i", a, bread, a)
+    meat = a.T @ np.diag((e[keep] / (1 - hat)) ** 2) @ a
+    sse, sst, n = float(np.nansum(e ** 2)), float(((y[keep] - y[keep].mean()) ** 2).sum()), int(keep.sum())
+    plain = math.sqrt(sse / (n - 2) * bread[1, 1])
+    return {"beta": float(coef[1]), "e": e, "r2": 1 - sse / sst, "n": n, "t": float(coef[1]) / plain, "se": math.sqrt(float((bread @ meat @ bread)[1, 1]))}
 
 
-def mean_of_others(E, members, i):
+def mean_of_others(E, members, i, least):
     rest = np.array([E[j] for j in members if j != i])
     seen = (~np.isnan(rest)).sum(axis=0)
     out = np.where(np.isnan(rest), 0, rest).sum(axis=0) / np.maximum(seen, 1)
-    out[seen < OTHERS] = np.nan
+    out[seen < least] = np.nan
     return out
 
 
@@ -72,11 +76,29 @@ def typical(e):
     return 1.4826 * float(np.median(np.abs(v - np.median(v))))
 
 
+def share_against(own_noise, load, m, side, rng_part):
+    r = 0.9 * m + load * side + own_noise * rng_part
+    f = line(r, m)
+    g = line(f["e"], side)
+    return (1 - f["r2"]) * g["r2"], g["t"], r
+
+
+def at_share(goal, m, side, noise):
+    low, high = 0.0, 3.0
+    for _ in range(60):
+        mid = (low + high) / 2
+        if share_against(0.012, mid, m, side, noise)[0] < goal:
+            low = mid
+        else:
+            high = mid
+    return share_against(0.012, high, m, side, noise)
+
+
 def build(seed):
     rng = np.random.default_rng(seed)
     days = sessions(date(2026, 11, 27), WINDOW + 1)
     m = 0.009 * student(rng, 6, WINDOW)
-    chips, oil, bank, care, metal, staples = (student(rng, 5, WINDOW) for _ in range(6))
+    chips, oil, bank, care, gold, silver, rail, water = (student(rng, 5, WINDOW) for _ in range(8))
     names = []
 
     def add(t, beta, factor, load, own, sector, industry, group=-1):
@@ -94,14 +116,23 @@ def build(seed):
     for k, load in enumerate((0.8, 0.7, 0.6, 0.7, -0.9)):
         add(f"SYD40{k + 1}", 0.6, care, load, 0.01, "Healthcare", f"Line {k + 1}")
     for k in range(4):
-        add(f"SYE50{k + 1}", 0.5 + 0.1 * k, staples, 0.0, 0.01, "Consumer defensive", None)
+        add(f"SYE50{k + 1}", 0.5 + 0.1 * k, water, 0.0, 0.01, "Consumer defensive", None)
     add("SYF601", 1.4, chips, 0.0, 0.02, "Real estate", None)
     add("SYG701", 0.9, chips, 0.0, 0.015, None, None)
+    for code, goal in (("SYH81", 0.0507), ("SYJ82", 0.0493)):
+        own = []
+        for k in range(4):
+            r = 0.9 * m + 0.012 * rail + 0.006 * student(rng, 5, WINDOW)
+            own.append(line(r, m)["e"])
+            names.append({"t": f"{code}{k + 2}", "r": r, "sector": None, "industry": f"Rail {code}", "group": -1, "breaks": []})
+        share, t, r = at_share(goal, m, np.mean(own, axis=0), student(rng, 8, WINDOW))
+        names.append({"t": f"{code}1", "r": r, "sector": None, "industry": f"Rail {code}", "group": -1, "breaks": []})
     funds = []
-    for k, load in enumerate((0.8, 0.9, 1.4, 1.2, 0.5)):
-        r = (0.3 + 0.2 * k) * m + 0.012 * load * metal + 0.004 * student(rng, 5, WINDOW)
-        funds.append({"t": f"SYM80{k + 1}", "r": r, "set": "Metals funds", "breaks": []})
-    funds.append({"t": "SYQ901", "r": 1.2 * m + 0.004 * student(rng, 5, WINDOW), "set": None, "breaks": []})
+    for t, beta, factor, load, own, kind, holds in (
+        ("SYM801", 0.1, gold, 1.0, 0.0005, "Gold", True), ("SYM802", 0.1, gold, 1.0, 0.0006, "Gold", True), ("SYM803", 0.3, silver, 1.8, 0.002, "Silver", True),
+        ("SYM804", 0.4, gold, 1.9, 0.004, "Miners", False), ("SYM805", 0.5, gold, 2.1, 0.005, "Miners", False), ("SYM806", 0.6, gold, 2.0, 0.006, "Miners", False), ("SYM807", 0.8, gold, 1.1, 0.01, "Miners", False),
+        ("SYQ901", 1.2, gold, 0.0, 0.004, None, False)):
+        funds.append({"t": t, "r": beta * m + 0.012 * load * factor + own * student(rng, 5, WINDOW), "set": kind, "holds": holds, "breaks": []})
     market = closes(m, 500)
     for x in names + funds:
         x["c"] = closes(x["r"], 50)
@@ -122,6 +153,9 @@ def returns(c, days, breaks):
     return out
 
 
+REACTS = {0: ["SYA104", "SYC302"], 1: ["SYA101", "SYD401", "SYD402"], 2: ["SYM805"]}
+
+
 def reference(days, market, names, funds):
     m = returns(market, days, [])
     rows = names + funds
@@ -131,73 +165,99 @@ def reference(days, market, names, funds):
     N = len(names)
     sectors = sorted({x["sector"] for x in names if x["sector"]})
     groups = [[i for i, x in enumerate(names) if x["group"] == g] for g in (0, 1)]
-    metal = [N + k for k, x in enumerate(funds) if x["set"]]
     out = []
     for i, x in enumerate(rows):
+        same = lambda key: [j for j, y in enumerate(names) if x.get(key) and y[key] == x[key]]
         if i >= N:
-            tries = [("funds", metal)] if x["set"] else []
-        elif x["group"] >= 0 and len(groups[x["group"]]) > OTHERS:
-            tries = [("group", groups[x["group"]])]
+            like = [N + k for k, y in enumerate(funds) if x["set"] and y["set"] == x["set"]]
+            tries = [("funds", like, 1 if x["holds"] else OTHERS)] if like else []
         else:
-            tries = [("industry", [j for j, y in enumerate(names) if x["industry"] and y["industry"] == x["industry"]]),
-                     ("sector", [j for j, y in enumerate(names) if x["sector"] and y["sector"] == x["sector"]])]
+            tries = ([("group", groups[x["group"]], OTHERS)] if x["group"] >= 0 else []) + [("industry", same("industry"), OTHERS), ("sector", same("sector"), OTHERS)]
         found = None
-        for by, members in tries:
-            if len(members) <= OTHERS:
+        for by, members, least in tries:
+            if len(members) <= least:
                 continue
-            f = line(E[i], mean_of_others(E, members, i))
-            if f["n"] >= MIN_DAYS and f["t"] >= LOADING_T:
-                found = (by, members, f)
+            f = line(E[i], mean_of_others(E, members, i, least))
+            if f["n"] >= MIN_DAYS and f["t"] >= LOADING_T and (1 - fits[i]["r2"]) * f["r2"] >= LEAST_SHARE:
+                found = (by, members, least, f)
                 break
-        by, members, f = found or (None, [], None)
+        by, members, least, f = found or (None, [], OTHERS, None)
         label = x.get("sector") if by == "sector" else x.get("industry") if by == "industry" else x.get("set") if by == "funds" else None
         if by == "group":
             lines = [names[j]["industry"] for j in members]
             top = max(sorted({v for v in lines if v}), key=lines.count)
             label = top if lines.count(top) / len(lines) >= LABEL_SHARE else None
-        share = half_up(fits[i]["r2"], 2), half_up((1 - fits[i]["r2"]) * f["r2"], 2) if f else 0
+        e = f["e"] if f else E[i]
+        usual = units(typical(e), 5)
+        past = lambda k: int(np.nansum(np.abs(e) >= k * usual / 1e5))
         out.append({
-            "t": x["t"], "by": by, "label": label, "beta": half_up(fits[i]["beta"], 2) / 100,
-            "loading": half_up(f["beta"], 2) / 100 if f else None, "shared": half_up(in_common(E, members), 3) / 1000 if f else None,
-            "market": share[0], "group": share[1], "typical": half_up(typical(f["e"] if f else E[i]), 5) / 1e5,
-            "last": None if math.isnan(R[i][-1]) else half_up(R[i][-1], 4) / 1e4, "others": [rows[j]["t"] for j in members if j != i],
+            "t": x["t"], "by": by, "label": label, "least": least, "beta": units(fits[i]["beta"], 2), "betaSe": units(fits[i]["se"], 3),
+            "loading": units(f["beta"], 2) if f else None, "loadingSe": units(f["se"], 3) if f else None, "shared": units(in_common(E, members), 3) if f else None,
+            "market": units(fits[i]["r2"], 2), "group": units((1 - fits[i]["r2"]) * f["r2"], 2) if f else 0, "typical": usual, "past": [past(2), past(3)],
+            "last": None if math.isnan(R[i][-1]) else units(math.expm1(R[i][-1]), 4), "others": [rows[j]["t"] for j in members if j != i],
+            "named": x["set"] if i >= N and x["holds"] and not by else None,
         })
     payload = {
-        "status": "ok", "basis": {"market": MARKET, "window": WINDOW, "from": days[0], "to": days[-1], "partners": 5},
+        "status": "ok", "sessionDate": days[-1], "basis": {"market": MARKET, "window": WINDOW, "from": days[0], "to": days[-1], "partners": 5},
         "t": [x["t"] for x in names], "sectors": sectors, "sec": [sectors.index(x["sector"]) if x["sector"] else -1 for x in names],
-        "bm": [half_up(f["beta"], 2) for f in fits[:N]], "r2": [half_up(f["r2"], 2) for f in fits[:N]], "n": [f["n"] for f in fits[:N]],
+        "bm": [units(f["beta"], 2) for f in fits[:N]], "r2": [units(f["r2"], 2) for f in fits[:N]], "n": [f["n"] for f in fits[:N]],
         "g": [x["group"] for x in names], "p": [[] for _ in names],
         "groups": [{"m": g, "r": 60, "sec": sectors.index(names[g[0]]["sector"])} for g in groups],
     }
-    return payload, out, half_up(m[-1], 5) / 1e5
+    return payload, out, units(math.expm1(m[-1]), 4)
+
+
+def hundredth(h, bp):
+    return units(h * bp, -2)
+
+
+def one(x, by_name, move, market, moves, elapsed):
+    R, M = units(move, 4), units(market, 4)
+    out = set(REACTS[elapsed])
+    wide = hundredth(x["beta"], M)
+    beyond = {t: units(v, 4) - hundredth(by_name[t]["beta"], M) for t, v in moves.items()}
+    inside = [t for t in x["others"] if t in beyond and t not in out]
+    K, n = len([t for t in x["others"] if t not in out]), len(inside)
+    e = {"move": R, "market": M, "priced": n, "of": K, "left": sorted(t for t in x["others"] if t in out and t in beyond)}
+    span_m = SPAN * x["betaSe"] / 1000 * abs(M)
+    told = lambda v, s: [v, units(float(s), 0), bool(abs(v) > s)]
+    if x["by"] and n >= x["least"]:
+        c = x["shared"] / 1000
+        kept = 1.0 if n >= K else (c + (1 - c) / K) / (c + (1 - c) / n)
+        load, mean = units(x["loading"] / 100 * kept, 2), units(sum(beyond[t] for t in inside) / n, 0)
+        group = hundredth(load, mean)
+        held = min(0.99, (x["group"] / 100) / (1 - x["market"] / 100))
+        day = x["typical"] / 1e5 * math.sqrt((1 - held * kept) / (1 - held))
+        span_g = SPAN * x["loadingSe"] / 1000 * abs(mean)
+        own = R - wide - group
+        return {**e, "parts": [told(wide, span_m), told(group, span_g), told(own, math.hypot(span_m, span_g))], "missing": None, "loading": load, "mean": mean, "times": own / 1e4 / day}
+    rest = R - wide
+    return {**e, "parts": [told(wide, span_m), told(rest, span_m)], "missing": "few" if x["by"] else None, "loading": None, "mean": None, "times": None if x["by"] else rest / 1e4 / (x["typical"] / 1e5)}
 
 
 def splits(rng, rows):
-    beta = {x["t"]: x["beta"] for x in rows}
-    out = []
-    for k in range(60):
+    by_name, out = {x["t"]: x for x in rows}, []
+    for k in range(90):
         x = rows[int(rng.integers(len(rows)))]
-        market, move = round(float(rng.normal(0, 0.01)), 5), round(float(rng.normal(0, 0.03)), 5)
-        priced = {t: round(float(rng.normal(0, 0.03)), 5) for t in x["others"] if rng.random() < (0.35 if k % 3 else 1.0)}
-        total, wide = math.log(1 + move), math.log(1 + market)
-        first = x["beta"] * wide
-        rest = [math.log(1 + v) - beta[t] * wide for t, v in priced.items()]
-        K, n = len(x["others"]), len(rest)
-        e = {"parts": None, "missing": None, "times": None}
-        scale = move / total if move != 0 else 1.0
-        if x["by"] and n >= OTHERS:
-            common = x["shared"]
-            loading = x["loading"] * (common + (1 - common) / K) / (common + (1 - common) / n)
-            second = loading * float(np.mean(rest))
-            told = min(0.99, (x["group"] / 100) / (1 - x["market"] / 100))
-            kept = (common + (1 - common) / K) / (common + (1 - common) / n)
-            day = x["typical"] * math.sqrt((1 - told * kept) / (1 - told))
-            e = {"parts": [first * scale, second * scale, (total - first - second) * scale], "missing": None, "times": (total - first - second) / day, "loading": loading}
-        elif x["by"]:
-            e = {"parts": [first * scale, (total - first) * scale], "missing": "few", "times": None, "loading": None}
-        else:
-            e = {"parts": [first * scale, (total - first) * scale], "missing": None, "times": (total - first) / x["typical"], "loading": None}
-        out.append({"t": x["t"], "move": move, "market": market, "moves": priced, "expect": {**e, "priced": n, "of": K}})
+        market, move, elapsed = round(float(rng.normal(0, 0.01)), 5), round(float(rng.normal(0, 0.03)), 5), int(rng.integers(3))
+        moves = {t: round(float(rng.normal(0, 0.03)), 5) for t in x["others"] if rng.random() < (0.35 if k % 3 == 1 else 1.0)}
+        out.append({"t": x["t"], "move": move, "market": market, "moves": moves, "elapsed": elapsed, "expect": one(x, by_name, move, market, moves, elapsed)})
+    return out
+
+
+def columns(rng, rows, count):
+    by_name, out = {x["t"]: x for x in rows}, []
+    for elapsed, missing in ((0, 0.0), (1, 0.1), (2, 0.5)):
+        market = round(float(rng.normal(0, 0.012)), 5)
+        change = {x["t"]: round(float(rng.normal(0, 0.03)), 5) for x in rows if rng.random() >= missing}
+        own, z, span = [], [], []
+        for x in rows[:count]:
+            e = one(x, by_name, change[x["t"]], market, {t: change[t] for t in x["others"] if t in change}, elapsed) if x["t"] in change else None
+            seen = e is not None and e["missing"] is None
+            own.append(e["parts"][-1][0] if seen else None)
+            span.append(e["parts"][-1][1] if seen else None)
+            z.append(units(e["times"], 2) if seen else None)
+        out.append({"elapsed": elapsed, "market": market, "change": change, "own": own, "z": z, "span": span})
     return out
 
 
@@ -205,18 +265,19 @@ def main():
     here = Path(__file__).resolve()
     days, market, names, funds = build(7)
     payload, rows, last = reference(days, market, names, funds)
+    rng = np.random.default_rng(99)
     out = {
         "provenance": {"generator": "tests/gen-attrib-fixtures.py", "sha256": hashlib.sha256(here.read_bytes()).hexdigest(), "numpy": np.__version__,
                        "note": "Synthetic returns only. The market fund's closes are invented and every other ticker is in the fixture namespace."},
-        "days": days, "market": market, "last": last,
+        "days": days, "market": market, "last": last, "reacts": REACTS,
         "names": [{"t": x["t"], "sector": x["sector"], "industry": x["industry"], "breaks": x["breaks"], "closes": x["c"]} for x in names],
-        "funds": [{"t": x["t"], "set": x["set"], "breaks": x["breaks"], "closes": x["c"]} for x in funds],
-        "payload": payload, "expect": rows, "splits": splits(np.random.default_rng(99), rows),
+        "funds": [{"t": x["t"], "set": x["set"], "holds": x["holds"], "breaks": x["breaks"], "closes": x["c"]} for x in funds],
+        "payload": payload, "expect": rows, "splits": splits(rng, rows), "columns": columns(rng, rows, len(names)),
     }
     target = here.parent / "fixtures-attrib.json"
     target.write_text(json.dumps(out, separators=(",", ":")) + "\n")
     for x in rows:
-        print(x["t"], x["by"], x["label"], "beta", x["beta"], "loading", x["loading"], "shared", x["shared"], "shares", x["market"], x["group"], "typical", x["typical"], "others", len(x["others"]))
+        print(x["t"], x["by"], x["label"], "beta", x["beta"], x["betaSe"], "loading", x["loading"], x["loadingSe"], "shared", x["shared"], "shares", x["market"], x["group"], "typical", x["typical"], x["past"], "others", len(x["others"]), x["named"] or "")
     print("bytes", target.stat().st_size)
 
 

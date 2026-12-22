@@ -1,6 +1,6 @@
 import { RELATIONS } from "../shared/flows-relations.js";
 import { industriesOf } from "../shared/flows-attrib.js";
-import { SPLIT_FUNDS, cardBars, runRelations, universeNames } from "./flows-legs/relations.mjs";
+import { SPLIT_FUNDS, cardBars, reactsOf, runRelations, universeNames } from "./flows-legs/relations.mjs";
 import { stampNow } from "./flows-legs/stamp.mjs";
 import { publish, readStored, targetRefusal } from "./flows-nightly/store.mjs";
 
@@ -24,7 +24,7 @@ export async function rebuildRelations({ read = readStored, write = publish, now
   if (day(meta) !== session) {
     throw new Error(`the stored universe is for ${session} and the run record for ${day(meta) || "no session"}: a nightly is in progress or did not finish, so nothing is rebuilt`);
   }
-  const names = universeNames(universe), prior = industriesOf((await read("relations")).payload);
+  const names = universeNames(universe), stored = (await read("relations")).payload, prior = industriesOf(stored), days = stored && stored.days && stored.days.day === session ? stored.days : null;
   const wanted = [...new Set([RELATIONS.MARKET, ...names.map((n) => n.t)])];
   const bars = new Map();
   const cards = { session: 0, older: 0, absent: 0, failed: 0 };
@@ -44,7 +44,7 @@ export async function rebuildRelations({ read = readStored, write = publish, now
   });
   const built = await runRelations({
     sessionDate: session, generatedAt: now(), universe: names, publish: write,
-    barsFor: async (t) => bars.get(t) || null, fetchBars: null, cap: 0, industryOf: (t) => prior.get(t) || null,
+    barsFor: async (t) => bars.get(t) || null, fetchBars: null, cap: 0, industryOf: (t) => prior.get(t) || null, reacts: reactsOf(universe), days,
   });
   return { ...built, session, cards, line: `${built.line}; cards: ${cards.session} of the session, ${cards.older} older, ${cards.absent} without bars` };
 }

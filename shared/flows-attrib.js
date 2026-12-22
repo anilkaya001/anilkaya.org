@@ -19,6 +19,8 @@ const has = (v) => v === v;
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const at = (v, shift) => (fin(v) ? (v < 0 ? -1 : 1) * Number(fixedHalfUp(Math.abs(v), 0, shift)) || 0 : null);
 
+const at100 = (v) => at(v, 2);
+
 export const bpOf = (v) => at(v, 4);
 export const timesHundredths = (h, bp) => at(h * bp, -2);
 
@@ -244,4 +246,41 @@ export function ownColumns(payload, { market = null, change = null, elapsed = 0 
     z[i] = typical ? at(own[i] / 1e4 / typical, 2) : null;
   }
   return { market: { t: payload.basis.market, chg: M }, t: payload.t.slice(), chg: chg.slice(0, N), own: own.slice(0, N), z: z.slice(0, N), span: span.slice(0, N), o2: s.o2.slice(0, N), o3: s.o3.slice(0, N), n: payload.n.slice(), reacted: Array.from(reacted.subarray(0, N), (v, i) => (v ? i : -1)).filter((i) => i >= 0) };
+}
+
+function namesMark(names) {
+  let v = 0x811c9dc5;
+  for (const c of names.join(",")) v = Math.imul(v ^ c.charCodeAt(0), 0x01000193);
+  return (v >>> 0).toString(36);
+}
+
+export function changesIndex(payload) {
+  const s = blockOf(payload);
+  if (!s) return null;
+  const names = payload.t.concat(s.more.t);
+  return { of: payload.basis.to + ":" + names.length + ":" + namesMark(names), market: payload.basis.market, names };
+}
+
+export function dayOf(payload, live = null, elapsed = null) {
+  const night = { day: payload.basis.to, live: false, readAt: null, elapsed: 0, market: null, change: null }, ix = live ? changesIndex(payload) : null;
+  if (!ix || live.of !== ix.of || !Array.isArray(live.c) || live.c.length !== ix.names.length || !fin(live.m)) return night;
+  if (!Number.isInteger(elapsed) || elapsed < 1 || elapsed > ATTRIB.AHEAD) return night;
+  const at = new Map(ix.names.map((t, i) => [t, live.c[i]])), of = (v) => (fin(v) ? v / 1e4 : null);
+  return { day: live.session, live: true, readAt: (live.fresh && live.fresh.readAt) || null, elapsed, market: of(live.m), change: (t) => of(at.get(t)) };
+}
+
+export function splitNow(payload, ticker, live = null, elapsed = null) {
+  const t = typeof ticker === "string" ? ticker.toUpperCase() : "", today = blockOf(payload) ? dayOf(payload, live, elapsed) : null;
+  if (!today) return null;
+  const at = today.live && today.change(t) === null ? { ...dayOf(payload), unpriced: today.day } : today, view = splitOf(payload, t, { elapsed: at.elapsed });
+  if (!view) return null;
+  const q = splitMove(view, at.live ? { move: at.change(t), market: at.market, others: at.change } : { move: view.last, market: view.market.last });
+  const { market, others, last, day, share, beta, betaSe, loading, loadingSe, shared, least, ...told } = view;
+  const head = { status: q ? "ok" : "unpriced", day: at.day, live: at.live, readAt: at.readAt, unpriced: at.unpriced || null, fitted: day, fund: market.t, ...told, share: { market: at100(share.market), group: at100(share.group), own: at100(share.own) } };
+  return q ? { ...head, ...q, betaSe, loadingSe } : head;
+}
+
+export function ownNow(payload, live = null, elapsed = null) {
+  const at = blockOf(payload) ? dayOf(payload, live, elapsed) : null, q = at ? ownColumns(payload, at.live ? { market: at.market, change: at.change, elapsed: at.elapsed } : {}) : null;
+  return q ? { status: "ok", day: at.day, live: at.live, readAt: at.readAt, fitted: payload.basis.to, ...q } : null;
 }

@@ -1,7 +1,8 @@
 import { HttpError, json, requireTicker, internalKey, edgeCache } from "../http.js";
 import { projectionColumns, projectUniverse } from "../../shared/flows-cross.js";
 import { relationsOf } from "../../shared/flows-relations.js";
-import { splitOf } from "../../shared/flows-attrib.js";
+import { ownNow, splitNow } from "../../shared/flows-attrib.js";
+import { sessionsBetween } from "../../shared/flows-calendar.js";
 import { stripEr } from "../../shared/flows-er-strip.js";
 import { TRAIL, trailBody, trailNames } from "../../shared/flows-political-trail.js";
 import * as FLOWS_ASK from "../../shared/flows-ask.js";
@@ -36,6 +37,7 @@ const CARDS = Object.freeze(["card", "card-x", "hist"]);
 const BOARD_SIDES = Object.freeze(["short", "watch"]);
 const UNIVERSE_COLS_TTL_S = 300;
 const RELATIONS_OF_TTL_S = 300;
+export const SPLIT_LIVE_TTL_S = 60;
 export const TRAIL_TTL_S = 900;
 export const TRAIL_ROW_CEILING = 1 + TRAIL.namesMax;
 const parseObject = (text) => { try { const v = JSON.parse(text); return v && typeof v === "object" ? v : null; } catch { return null; } };
@@ -44,7 +46,7 @@ const row = (name, handler) => ({ id: "flows." + name, path: "/api/flows/" + nam
 
 export function flowsReadRows(deps) {
   const { readServed, readFlowsPayload, readWithOverlay, passthrough, recallLastGood, storeGone, absentKey, cardWithEngine,
-    briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark, positioningOpen = null, erClosed, pickCards = null } = deps;
+    briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark, positioningOpen = null, erClosed, pickCards = null, readLiveRows = null } = deps;
 
   const strip = (stored, mark, keys) => {
     if (typeof stored.payload !== "string" || !stored.payload.includes(mark)) return stored;
@@ -120,11 +122,22 @@ export function flowsReadRows(deps) {
     return new Response(text, { status: 200, headers: headersOf(stored.updatedAt, stored.fresh) });
   };
 
+  const changesNow = async (env) => {
+    if (typeof readLiveRows !== "function" || !env.DB) return null;
+    const read = await readLiveRows(env.DB, ["live:changes"], Date.now()).catch(() => null), held = read && read.rows && read.rows[0];
+    return held && typeof held.payload === "string" ? parseObject(held.payload) : null;
+  };
+
+  const daysOf = (payload, ticker) => {
+    const d = payload.days;
+    return d && d.named && typeof d.named === "object" ? { day: d.day, q: d.q, names: d.names, read: d.read, chance: d.chance, named: Object.keys(d.named).length, mine: Object.hasOwn(d.named, ticker) ? d.named[ticker] : null } : null;
+  };
+
   const relations = async (rc) => {
-    const { env, ctx, url } = rc;
-    if (!url.searchParams.has("t")) return nightly("relations", PENDING)(rc);
-    const ticker = requireTicker(url);
-    const key = internalKey("relations-of", ticker);
+    const { env, ctx, url } = rc, whole = url.searchParams.get("own") === "1";
+    if (!whole && !url.searchParams.has("t")) return nightly("relations", PENDING)(rc);
+    const ticker = whole ? null : requireTicker(url), said = whole ? {} : { ticker };
+    const key = internalKey(whole ? "relations-own" : "relations-of", whole ? "all" : ticker);
     const headersOf = (updatedAt, fresh) => ({
       "Content-Type": "application/json; charset=utf-8",
       "X-Payload-Updated": String(updatedAt || 0),
@@ -136,13 +149,15 @@ export function flowsReadRows(deps) {
       const meta = parseObject(hit.headers.get("X-Nightly-Meta") || "");
       if (parseObject(text) && meta) return new Response(text, { status: 200, headers: headersOf(hit.headers.get("X-Payload-Updated"), meta) });
     }
-    const stored = await readServed(env, "relations");
-    if (stored === null) return json({ status: "pending", ticker });
+    const [stored, live] = await Promise.all([readServed(env, "relations"), changesNow(env)]);
+    if (stored === null) return json({ status: "pending", ...said });
     const payload = parseObject(stored.payload);
-    if (!payload) return json({ status: "unreadable", ticker });
-    const text = JSON.stringify({ ...relationsOf(payload, ticker), split: splitOf(payload, ticker) });
+    if (!payload) return json({ status: "unreadable", ...said });
+    const elapsed = live && payload.basis ? sessionsBetween(payload.basis.to, live.session) : null;
+    const split = whole ? ownNow(payload, live, elapsed) : splitNow(payload, ticker, live, elapsed);
+    const text = JSON.stringify(whole ? split || { status: payload.status === "ok" ? "unsplit" : payload.status || "pending" } : { ...relationsOf(payload, ticker), split, days: daysOf(payload, ticker) });
     const kept = new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "max-age=" + RELATIONS_OF_TTL_S, "X-Payload-Updated": String(stored.updatedAt || 0),
+      "Cache-Control": "max-age=" + (split && split.live ? SPLIT_LIVE_TTL_S : RELATIONS_OF_TTL_S), "X-Payload-Updated": String(stored.updatedAt || 0),
       "X-Nightly-Meta": JSON.stringify(stored.fresh || {}) } });
     const put = edgeCache.put(key, kept);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put);

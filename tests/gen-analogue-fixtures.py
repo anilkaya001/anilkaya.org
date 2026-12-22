@@ -1,4 +1,5 @@
 import hashlib
+import itertools
 import json
 import math
 import sys
@@ -12,12 +13,11 @@ from scipy import stats
 from scipy.spatial.distance import cdist
 from sklearn.covariance import ledoit_wolf
 
-CASES, GAP, HORIZONS, DRAWS, BLOCK, SEED = 20, 6, (1, 5, 10), 2000, 42, 20261221
+CASES, BAR, NEAR, GAP, HORIZONS, BLOCK, FDR = 12, 0.75, 3, 6, (1, 5, 10), 36, 0.1
 YEAR, WARM, WARM_FLOW, WEEK, MONTH, HIGH, CLIP = 252, 63, 42, 5, 21, 63, 4.0
 MIN_WORTH, MIN_SESSIONS, MIN_SHARE, LEVEL = 5, 100, 0.8, 0.05
-MEASURES = ("r1", "r5", "r21", "vol", "high", "gamma", "premium", "putcall", "interest")
+MEASURES = ("r1", "r5", "r21", "vol", "high", "gamma", "premium", "putcall")
 BANDS = (0.1, 0.25, 0.5, 0.75, 0.9)
-MASK = 0xFFFFFFFF
 
 
 def weekdays(first, count):
@@ -27,24 +27,6 @@ def weekdays(first, count):
             out.append(d.isoformat())
         d += timedelta(days=1)
     return out
-
-
-def imul(a, b):
-    return ((a & MASK) * (b & MASK)) & MASK
-
-
-def mulberry32(seed):
-    a = seed & MASK
-
-    def draw():
-        nonlocal a
-        a = (a + 0x6D2B79F5) & MASK
-        t = a
-        t = imul(t ^ (t >> 15), t | 1)
-        t ^= (t + imul(t ^ (t >> 7), t | 61)) & MASK
-        return ((t ^ (t >> 14)) & MASK) / 4294967296
-
-    return draw
 
 
 def spread(v):
@@ -76,14 +58,10 @@ def measured(w):
                 out[i] = hist[key][at[d]]
         return out
 
-    g, premium, pc, oi = (column(k) for k in ("g", "np", "pc", "oi"))
+    g, premium, pc = (column(k) for k in ("g", "np", "pc"))
     lpc = np.where(pc > 0, np.log(np.where(pc > 0, pc, 1.0)), math.nan)
-    doi = np.full(n, math.nan)
-    for i in range(1, n):
-        if oi[i] > 0 and oi[i - 1] > 0:
-            doi[i] = math.log(oi[i] / oi[i - 1])
     day = np.full(n, math.nan)
-    X = np.full((9, n), math.nan)
+    X = np.full((8, n), math.nan)
     for t in range(n):
         own = window(r, t, WARM)
         if math.isnan(r[t]) or own is None or spread(own) == 0:
@@ -99,7 +77,7 @@ def measured(w):
         level = np.concatenate([[0.0], np.cumsum(r[t - HIGH + 2: t + 1])])
         X[4, t] = (level[-1] - level.max()) / day[t]
     for t in range(n):
-        for j, series in ((5, g), (7, lpc), (8, doi)):
+        for j, series in ((5, g), (7, lpc)):
             if math.isnan(series[t]):
                 continue
             past = window(series, t, WARM_FLOW)
@@ -150,28 +128,21 @@ def middle_of(v, w):
 
 def permuted(R, picks, w):
     m = R.shape[1]
-    draw = mulberry32(SEED)
     nb = max(2, int(math.floor(m / BLOCK + 0.5)))
     cut = [int(math.floor(i * m / nb + 0.5)) for i in range(nb + 1)]
-    D = np.empty((DRAWS + 1, R.shape[0]))
-    seat = np.arange(m)
-    for q in range(DRAWS + 1):
-        order, shift = list(range(nb)), 0
-        if q:
-            shift = int(draw() * m)
-            for i in range(nb - 1, 0, -1):
-                j = int(draw() * (i + 1))
-                order[i], order[j] = order[j], order[i]
+    seat, first, D = np.arange(m), np.array(picks), []
+    for order in itertools.permutations(range(nb)):
         laid = np.concatenate([seat[cut[b]: cut[b + 1]] for b in order])
         home = np.empty(m, int)
         home[laid] = seat
-        D[q] = R[:, home[(np.array(picks) + shift) % m]] @ w / w.sum()
+        D.append(R[:, home[(first[None, :] + seat[:, None]) % m]] @ w / w.sum())
+    D = np.concatenate(D, axis=1).T
     z = (D - D.mean(axis=0)) / D.std(axis=0)
     top = np.abs(z).max(axis=1)
     edge = np.sort(top)[len(top) - 1 - int(math.floor(LEVEL * len(top)))]
     share = lambda v: float(np.mean(top >= v - 1e-12))
     band = [[float(m0 - edge * s0), float(m0 + edge * s0)] for m0, s0 in zip(D.mean(axis=0), D.std(axis=0))]
-    return D[0], z[0], [share(abs(v)) for v in z[0]], share(top[0]), band
+    return D[0], z[0], [share(abs(v)) for v in z[0]], share(top[0]), band, len(D)
 
 
 def number(v):
@@ -215,8 +186,10 @@ def reference(w):
     p = len(used)
     d2 = cdist(Z[:, el].T, Z[:, [T]].T, metric="mahalanobis", VI=np.linalg.inv(cov))[:, 0] ** 2
     where = np.array(el)
-    picks = cases_of(where, d2, 2 * p)
-    weight = 1 - d2[picks] / (2 * p)
+    bar = BAR * 2 * p
+    picks = cases_of(where, d2, bar)
+    weight = 1 - d2[picks] / bar
+    closest = sorted(range(len(el)), key=lambda e: (d2[e], -el[e]))[:NEAR]
     steps = range(-MONTH, 11)
 
     def path(t, to=10):
@@ -238,16 +211,18 @@ def reference(w):
         "cases": [{"day": w["days"][el[e]], "weight": float(weight[k]), "state": [number(v) for v in X[:, el[e]]],
                    "ahead": [float(ways[e, MONTH + h]) for h in HORIZONS],
                    "change": [w["closes"][el[e] + h] / w["closes"][el[e]] - 1 for h in HORIZONS]} for k, e in enumerate(picks)],
+        "near": [{"day": w["days"][el[e]], "far": float(math.sqrt(d2[e] / (2 * p))), "counted": e in picks, "change": [w["closes"][el[e] + h] / w["closes"][el[e]] - 1 for h in HORIZONS]} for e in closest],
+        "year": [[float(ways[e, MONTH + h]) for e in range(len(el))] for h in HORIZONS],
         "worth": [worth(where[picks], weight, h) if picks else 0.0 for h in HORIZONS],
         "usual": [float(np.median(ways[:, MONTH + h])) for h in HORIZONS],
     })
     if not picks or worth(where[picks], weight, 1) < MIN_WORTH:
         return {"status": "none", **out}
     R = np.array([(stats.rankdata(ways[:, MONTH + h]) - 0.5) / len(el) - 0.5 for h in HORIZONS])
-    stat, z, each, pv, band = permuted(R, picks, weight)
+    stat, z, each, pv, band, count = permuted(R, picks, weight)
     best = int(np.argmax(np.abs(z)))
     out.update({
-        "beat": [float(0.5 + v) for v in stat], "z": [float(v) for v in z], "each": each, "p": pv,
+        "beat": [float(0.5 + v) for v in stat], "z": [float(v) for v in z], "each": each, "p": pv, "arrangements": count,
         "band": [[0.5 + a, 0.5 + b] for a, b in band],
         "middle": [middle_of(ways[picks, MONTH + k], weight) for k in range(11)],
         "finding": {"horizon": HORIZONS[best], "up": bool(z[best] > 0)} if pv <= LEVEL else None,
@@ -272,7 +247,6 @@ def world(seed, n=251, hist=True, drift=0.0, start=0, drop=(), blank=(), breaks=
     r = 0.02 * student(rng, 5, n)
     premium = ar(rng, 0.1, n) * np.exp(0.8 * ar(rng, 0.5, n)) + 25 * r
     pc = np.exp(0.3 * ar(rng, 0.45, n))
-    grow = 0.01 * ar(rng, 0.2, n)
     g = ar(rng, 0.95, n)
     left = 0
     for t in range(n):
@@ -284,7 +258,6 @@ def world(seed, n=251, hist=True, drift=0.0, start=0, drop=(), blank=(), breaks=
             r[t] = 0.018 * (-2.6 + 0.4 * rng.standard_normal())
             premium[t] = -4.5 + 0.8 * rng.standard_normal()
             pc[t] = math.exp(0.9 + 0.12 * rng.standard_normal())
-            grow[t] = 0.028 + 0.004 * rng.standard_normal()
             left = 5
     if last is not None:
         for k, v in enumerate(last):
@@ -295,7 +268,6 @@ def world(seed, n=251, hist=True, drift=0.0, start=0, drop=(), blank=(), breaks=
         level[b:] *= 0.25
     out = {"days": days, "closes": [round(float(v), 4) for v in level], "breaks": [days[b] for b in breaks], "hist": None}
     if hist:
-        oi = 1e6 * np.exp(np.cumsum(grow))
         first = weekdays(date(2025, 12, 18), 1)
         keep = [t for t in range(start, n) if t not in drop]
         lead = [] if start else first
@@ -303,7 +275,7 @@ def world(seed, n=251, hist=True, drift=0.0, start=0, drop=(), blank=(), breaks=
         out["hist"] = {
             "days": lead + [days[t] for t in keep],
             "g": fill(None, lambda t: round(float(1e6 * g[t]), 1)), "np": fill(125000, lambda t: int(round(1e6 * premium[t]))),
-            "pc": fill(0.9, lambda t: round(float(pc[t]), 4)), "oi": fill(1000000, lambda t: int(round(oi[t]))),
+            "pc": fill(0.9, lambda t: round(float(pc[t]), 4)),
         }
     return out
 
@@ -313,13 +285,37 @@ def worlds():
     yield "fund", world(12, hist=False)
     yield "young", world(13, n=190, start=16, drop=(60, 61), blank=(90, 120, 121))
     yield "followed", world(35, drift=1.4)
-    yield "fell", world(46, drift=-1.4)
+    yield "fell", world(41, drift=-1.4)
     yield "split", world(15, breaks=(70,))
     yield "late", world(16, start=130)
     yield "apart", world(17, last=(-0.11, 0.09, -0.13, 0.10, -0.12))
     yield "short", world(18, n=160)
     yield "cut", world(19, breaks=(225,))
     yield "new", world(20, n=50)
+
+
+def inside(days, closes, breaks, reports, sessions, move):
+    c = np.array([math.nan if v is None else v for v in closes], float)
+    whole = np.array([d not in breaks for d in days]) & (np.nan_to_num(c) > 0)
+    kept = [i for i in range(len(days) - sessions) if whole[i: i + sessions + 1].all()]
+    moved = np.array([c[i + sessions] / c[i] - 1 for i in kept])
+    told = np.array([any(d in reports for d in days[i + 1: i + sessions + 1]) for i in kept], bool)
+    near = np.abs(moved) <= move
+    return {"sessions": sessions, "move": move, "windows": len(kept), "separate": max(1, len(kept) // sessions), "inside": int(near.sum()),
+            "share": float(near.mean()), "held": int(told.sum()), "heldInside": int((near & told).sum())}
+
+
+def rejected(p, q):
+    keep = stats.false_discovery_control(p, method="bh") <= q
+    return [int(k) for k in np.nonzero(keep)[0]]
+
+
+def nights():
+    rng = np.random.default_rng(77)
+    quiet = rng.uniform(size=60)
+    some = np.concatenate([10 ** -rng.uniform(3.2, 5, size=6), rng.uniform(size=54)])
+    tied = np.round(np.concatenate([[0.0008, 0.0008, 0.0021, 0.004], rng.uniform(size=36)]), 4)
+    return [{"p": trimmed([float(v) for v in ps]), "reject": rejected(np.array(trimmed([float(v) for v in ps])), FDR)} for ps in (quiet, some, tied)]
 
 
 def main():
@@ -331,7 +327,16 @@ def main():
             "note": "Synthetic sessions only. No row comes from the feed.",
         },
         "worlds": {},
+        "nights": nights(),
+        "inside": [],
     }
+    for name, seed, sessions, move, breaks in (("plain", 71, 5, 0.05, ()), ("tight", 71, 5, 0.012, ()), ("ten", 72, 10, 0.06, (90,)), ("one", 73, 1, 0.02, (40, 41))):
+        w = world(seed, breaks=breaks)
+        reports = [w["days"][k] for k in (30, 92, 155, 219)]
+        closes = [None if k in (12, 180) and name == "one" else v for k, v in enumerate(w["closes"])]
+        e = inside(w["days"], closes, w["breaks"], reports, sessions, move)
+        out["inside"].append({"name": name, "days": w["days"], "closes": closes, "breaks": w["breaks"], "reports": reports, "expect": trimmed(e)})
+        print(name, e)
     for key, w in worlds():
         e = reference(w)
         out["worlds"][key] = {**w, "expect": trimmed(e)}

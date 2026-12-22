@@ -3,6 +3,7 @@ import { businessDays, hansen, w1Garch } from "../truth/worlds.mjs";
 
 export const SESSIONS = 251;
 export const TYPICAL = 0.018;
+export const AMONG = 0.1 / 76;
 
 const t5 = hansen(5, 0);
 
@@ -25,24 +26,24 @@ function smooth(rng, rho, n) {
 }
 
 export function sessionsWorld(kind, seed, { n = SESSIONS, drift = 0, share = 0.09, flows = true } = {}) {
-  const rng = makeRng(`analogue:${kind}:${seed}`), r = returnsOf[drift ? "ordinary" : kind](rng, n);
+  const planted = kind === "planted", rng = makeRng(`analogue:${kind}:${seed}`), r = returnsOf[planted ? "ordinary" : kind](rng, n);
   const gamma = smooth(rng, 0.95, n), way = smooth(rng, 0.1, n), size = smooth(rng, 0.5, n);
   const premium = way.map((v, t) => v * Math.exp(0.8 * size[t]) + 25 * r[t]);
-  const ratio = smooth(rng, 0.45, n).map((v) => Math.exp(0.3 * v)), grow = smooth(rng, 0.2, n).map((v) => 0.01 * v);
-  if (drift) {
+  const ratio = smooth(rng, 0.45, n).map((v) => Math.exp(0.3 * v)), days = businessDays(n, "2025-12-19"), grow = smooth(rng, 0.2, n).map((v, t) => 0.006 * v + (new Date(days[t] + "T00:00:00Z").getUTCDay() === 1 ? -0.05 : 0.0125));
+  if (planted) {
     let left = 0;
     for (let t = 0; t < n; t++) {
-      const fear = t === n - 1 || (left <= 0 && t < n - 12 && rng.uniform() < share);
-      if (left > 0) { r[t] += drift * TYPICAL; left--; }
+      const fear = t === n - 1 || rng.uniform() < share, after = left > 0 ? drift * TYPICAL : 0;
+      left--;
+      r[t] += after;
       if (!fear) continue;
-      r[t] = TYPICAL * (-2.6 + 0.4 * rng.normal());
+      r[t] = TYPICAL * (-2.6 + 0.4 * rng.normal()) + after;
       premium[t] = -4.5 + 0.8 * rng.normal();
       ratio[t] = Math.exp(0.9 + 0.12 * rng.normal());
-      grow[t] = 0.028 + 0.004 * rng.normal();
       left = 5;
     }
   }
-  const days = businessDays(n, "2025-12-19"), closes = [], oi = [];
+  const closes = [], oi = [];
   let level = 0, open = 0;
   for (let t = 0; t < n; t++) {
     level += t ? r[t] : 0;
@@ -54,7 +55,7 @@ export function sessionsWorld(kind, seed, { n = SESSIONS, drift = 0, share = 0.0
 }
 
 export function flagRate(run, kind, names, options = {}) {
-  const out = { read: 0, flagged: 0, apart: 0, cases: 0, worth: 0, up: 0 };
+  const out = { read: 0, flagged: 0, among: 0, apart: 0, cases: 0, worth: 0, up: 0 };
   for (let k = 0; k < names; k++) {
     const q = run(sessionsWorld(kind, k, options));
     if (q.status !== "ok") { out.apart++; continue; }
@@ -62,6 +63,18 @@ export function flagRate(run, kind, names, options = {}) {
     out.cases += q.cases.length;
     out.worth += q.worth[1];
     if (q.finding) { out.flagged++; if (q.finding.up) out.up++; }
+    if (q.p <= AMONG) out.among++;
   }
   return { ...out, rate: out.flagged / out.read, cases: out.cases / out.read, worth: out.worth / out.read };
+}
+
+export function weekdayShare(run, names, n = 252) {
+  const day = (d) => new Date(d + "T00:00:00Z").getUTCDay(), out = { today: null, cases: 0, same: 0 };
+  for (let k = 0; k < names; k++) {
+    const q = run(sessionsWorld("ordinary", k, { n }));
+    if (!q.cases) continue;
+    out.today = day(q.today.day);
+    for (const c of q.cases) { out.cases++; if (day(c.day) === out.today) out.same++; }
+  }
+  return { ...out, share: out.same / out.cases };
 }

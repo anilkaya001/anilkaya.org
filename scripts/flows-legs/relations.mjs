@@ -1,6 +1,7 @@
 import { num } from "../../shared/flows-features.js";
 import { RELATIONS, buildRelations, fitRelations, relationsBytes } from "../../shared/flows-relations.js";
-import { buildSplit, industryLabel } from "../../shared/flows-attrib.js";
+import { ATTRIB, buildSplit, industryLabel } from "../../shared/flows-attrib.js";
+import { HORIZON_SESSIONS, earningsState, laterCandidate } from "../../shared/flows-horizon.js";
 
 export const RELATIONS_READS = 60;
 
@@ -38,6 +39,18 @@ export function universeNames(universe) {
     out.push({ t: t[i], sector: typeof s === "string" && s ? s : null });
   }
   return out;
+}
+
+export function reactsOf(universe) {
+  const u = universe && typeof universe === "object" ? universe : {}, cols = u.cols && typeof u.cols === "object" ? u.cols : {};
+  if (!Array.isArray(u.t) || !Array.isArray(cols.ed) || !Array.isArray(cols.rd)) return null;
+  const old = (u.rdBasis && u.rdBasis.unstated) || {}, at = new Map(u.t.map((t, i) => [t, i])), whole = (v) => (Number.isInteger(v) ? v : null);
+  return (ticker, j) => {
+    const i = at.get(ticker);
+    if (i === undefined || !Number.isInteger(j) || j < 0 || j > ATTRIB.AHEAD) return false;
+    const ed = whole(cols.ed[i]);
+    return earningsState({ ed, rd: whole(cols.rd[i]), rdMax: whole(old[ticker]), edMax: laterCandidate(u.edUnstated, u.edUnstatedThrough, ticker, ed) }, HORIZON_SESSIONS, j) === "reaction";
+  };
 }
 
 export async function runRelations({
