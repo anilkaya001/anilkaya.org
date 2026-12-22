@@ -887,6 +887,7 @@ const repairBattery = (Rx) => {
       want(said.length > 0 && /^[^.]*settled sign: (?:short|long) [^.]*, (?:long|short) [^.]*\. /.test(said[0][1].text), "its first sentence, all a short rail keeps, holds both signs");
       const prompt = M.promptForReading(d, r.tags);
       want(prompt.user.includes(text) && !/net short gamma|net long gamma/.test(prompt.user), "the model is handed the same claim and no settled one");
+      want(tag && tag.label === "Dealer gamma unsettled" && prompt.user.includes("- " + code + " (Dealer gamma unsettled): ") && !/\((?:Dealers short gamma|Dealers pinning)\)/.test(prompt.user), "under a name that does not settle it either");
       const v = M.vetReading(JSON.stringify({ now: r.fb.now, drivers: r.fb.drivers, tensions: r.fb.tensions, watch: r.fb.watch, unknown: r.fb.unknown, tags: r.fb.tags }), d, r.tags, { shown: new Set([...prompt.shown, ...r.all.flatMap(([, x]) => x.cites)]) });
       want(v.refused.length === 0, "and passes the checks a model's wording must pass");
       void name;
@@ -906,6 +907,7 @@ const repairBattery = (Rx) => {
     ["a pinned state that keeps its long book", "(gex !== null && gex < 0)) return null;\n      if (split !== null) return split;\n", "(gex !== null && gex < 0)) return null;\n", "it leads with the disagreement and names both readings"],
     ["the disagreement said twice", "const split = has(\"dealer-short-gamma\") || has(\"dealer-pinned\") ? null : signUnsettled(v);", "const split = signUnsettled(v);", "one claim"],
     ["the signs changed over", "side === \"above\" ? [\"short\", \"long\"] : [\"long\", \"short\"]", "side === \"above\" ? [\"long\", \"short\"] : [\"short\", \"long\"]", "it leads with the disagreement and names both readings"],
+    ["the claim under the name of a settled sign", "label: hit.label || label,", "label,", "under a name that does not settle it either"],
     ["the price left out of the evidence", "evidence: [\"options.engine.gex.book\", \"options.engine.level.flip\", \"price.last\"],", "evidence: [\"options.engine.gex.book\", \"options.engine.level.flip\"],", "it cites the sum, the flip and the price"],
     ["the disagreement lost where no dealer situation is held", "if (split !== null) add(split.sentence, split.evidence);", "", "with no dealer situation held it is said once, among the tensions"],
     ["every flip a disagreement", "book > 0 === px > flip) return null;", "false) return null;", "where both readings agree the book keeps its sign and the flip its line"],

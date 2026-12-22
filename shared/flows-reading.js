@@ -287,6 +287,7 @@ function signUnsettled(v) {
   if (side === null) return null;
   const [summed, here] = side === "above" ? ["short", "long"] : ["long", "short"];
   return {
+    label: "Dealer gamma unsettled",
     evidence: ["options.engine.gex.book", "options.engine.level.flip", "price.last"],
     sentence: "Dealer gamma has no settled sign: " + summed + " summed by strike, " + here + " at this price. Strikes sum to " + v.show("options.engine.gex.book") + "; price is " + side + " the flip at " + v.show("options.engine.level.flip") + ".",
   };
@@ -537,7 +538,7 @@ export function heldTags(dossier) {
     if (!hit) continue;
     const evidence = v.have(hit.evidence);
     if (!evidence.length) continue;
-    out.push({ code, label, sentence: hit.sentence, evidence });
+    out.push({ code, label: hit.label || label, sentence: hit.sentence, evidence });
   }
   const rv = v.num("price.rv20");
   const rvol = v.num("price.rvol");
