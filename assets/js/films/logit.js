@@ -7,6 +7,7 @@
   const one = (v) => Math.round(v * 10) / 10;
   const curve = (z) => 1 / (1 + Math.exp(-z));
 
+  const small = (box) => box.small || box.w < 560;
   function world() {
     const r = L.rng(SEED), rows = [];
     for (let i = 0; i < N; i++) {
@@ -47,7 +48,7 @@
   const STEEP = 4, SEG = 96;
 
   function seats(s, box) {
-    const pitch = box.phone ? 5.4 : box.W > 2000 ? 18 : 11.6, cols = Math.max(20, Math.round(box.w / pitch)), full = new Map(), out = [];
+    const pitch = small(box) ? 5.4 : box.W > 2000 ? 18 : 11.6, cols = Math.max(20, Math.round(box.w / pitch)), full = new Map(), out = [];
     for (const { h, y } of s.rows) { const col = Math.min(cols - 1, Math.floor(h / MOST * cols)), key = 2 * col + y, row = full.get(key) || 0; full.set(key, row + 1); out.push([box.x + (col + 0.5) / cols * box.w, row, key]); }
     for (const e of out) e.push(full.get(e[2]));
     return out;
@@ -56,17 +57,17 @@
   function scene(p, s, box, tight) {
     const hi = tight ? 1.03 : 1.42, lo = tight ? -0.03 : -0.3, H = box.h * (tight ? 0.64 : 1), X = (h) => box.x + h / MOST * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * H, deep = box.y + box.h;
     p.as("rail").hairline(box.x, Y(1), box.x + box.w, Y(1), { k: 0.3 }).hairline(box.x, Y(0), box.x + box.w, Y(0), { k: 0.3 });
-    if (!tight) { p.label("one", box.x, Y(1) + (box.phone ? 7 : 9), "passed, 100%"); p.label("nil", box.x + box.w, Y(0) + (box.phone ? 7 : 9), "failed, 0%", { align: "r" }); }
-    return { X, Y, deep, r: box.phone ? 2.1 : 3.7, dy: box.phone ? 5 : box.W > 2000 ? 14 : 8.8, lean: box.phone ? 1.5 : box.W > 2000 ? 4.4 : 3, seat: seats(s, box) };
+    if (!tight) { p.label("one", box.x, Y(1) + (small(box) ? 7 : 9), "passed, 100%"); p.label("nil", box.x + box.w, Y(0) + (small(box) ? 7 : 9), "failed, 0%", { align: "r" }); }
+    return { X, Y, deep, r: small(box) ? 2.1 : 3.7, dy: small(box) ? 5 : box.W > 2000 ? 14 : 8.8, lean: small(box) ? 1.5 : box.W > 2000 ? 4.4 : 3, seat: seats(s, box) };
   }
-  const hours = (p, box, at = box.foot) => { for (const h of box.phone ? [0, 6, 12] : [0, 3, 6, 9, 12]) p.label("h" + h, box.x + h / MOST * box.w, at, h === 12 ? "12 hours of study" : String(h), { align: h === 12 ? "r" : h ? "c" : "l" }); };
+  const hours = (p, box, at = box.foot) => { for (const h of small(box) ? [0, 6, 12] : [0, 3, 6, 9, 12]) p.label("h" + h, box.x + h / MOST * box.w, at, h === 12 ? "12 hours of study" : String(h), { align: h === 12 ? "r" : h ? "c" : "l" }); };
 
   function trace(p, f, X, Y, o = {}) {
     p.as(o.name || "curve", o.way);
     const seg = p.box.W < 520 ? SEG / 2 : SEG, to = seg * (o.upto === undefined ? 1 : o.upto);
     for (let i = 0; i < seg && i < to; i++) {
       const a = i / seg * MOST, b = (i + 1) / seg * MOST, u = f(a), v = f(b), out = u > 1.0001 || u < -0.0001;
-      p.lit(X(a), Y(u), X(b), Y(v), o.w || (p.box.phone ? 1.05 : 1.35), { tone: out ? "amber" : o.tone || "ice", k: o.k || 0.82 });
+      p.lit(X(a), Y(u), X(b), Y(v), o.w || (small(p.box) ? 1.05 : 1.35), { tone: out ? "amber" : o.tone || "ice", k: o.k || 0.82 });
     }
   }
   const crowd = (p, s, c, k) => { p.as("obs"); s.rows.forEach((q, i) => { if (i !== s.q.me) p.point(c.seat[i][0], c.Y(q.y) - (q.y ? 1 : -1) * (c.seat[i][1] + 0.9) * c.dy, { r: c.r, k }); }); };
@@ -100,7 +101,7 @@
       say: (s) => (s.v > 1 ? (s.held ? "After " + clock(s.h) + " the line promises" : "The line promises this student") + " a " + pct(s.v) + " chance of passing." : s.v < 0 ? "At " + clock(s.h) + " the line falls below zero. No chance can." : "At " + clock(s.h) + " the line promises " + pct(s.v) + "."),
       note: (s) => "Least squares on zeros and ones. " + s.q.over + " of its " + N + " promises lie outside 0 to 100%.",
       draw(p, s, box) {
-        const c = scene(p, s, box), f = (h) => s.q.line.my + s.q.line.b * s.turn * (h - s.q.line.mx), gap = box.phone ? 3 : 5;
+        const c = scene(p, s, box), f = (h) => s.q.line.my + s.q.line.b * s.turn * (h - s.q.line.mx), gap = small(box) ? 3 : 5;
         hours(p, box);
         crowd(p, s, c, 0.3);
         p.as("over", { from: "curve" });
@@ -123,7 +124,7 @@
         hours(p, box);
         crowd(p, s, c, 0.34);
         trace(p, f, c.X, c.Y);
-        if (s.twin > 0) { trace(p, s.q.too, c.X, c.Y, { name: "twin", way: { from: null }, upto: s.twin, tone: "violet", w: box.phone ? 0.7 : 0.9, k: 0.62 }); if (s.twin > 0.98) { const h = s.q.logit.mid + 1.5; p.label("logit", c.X(s.q.logit.mid - 1.25), c.Y(s.q.at(s.q.logit.mid - 0.9)), "logit", { tone: "ice", align: "r", up: true }); p.label("probit", c.X(h), c.Y(s.q.too(h)) + 14, "probit"); } }
+        if (s.twin > 0) { trace(p, s.q.too, c.X, c.Y, { name: "twin", way: { from: null }, upto: s.twin, tone: "violet", w: small(box) ? 0.7 : 0.9, k: 0.62 }); if (s.twin > 0.98) { const h = s.q.logit.mid + 1.5; p.label("logit", c.X(s.q.logit.mid - 1.25), c.Y(s.q.at(s.q.logit.mid - 0.9)), "logit", { tone: "ice", align: "r", up: true }); p.label("probit", c.X(h), c.Y(s.q.too(h)) + 14, "probit"); } }
         p.as("drop").beam(c.X(s.h), c.Y(0), c.X(s.h), c.Y(s.v), { w: 0.7, k: 0.36 });
         p.me(c.X(s.h), c.Y(s.v));
       },
@@ -138,7 +139,7 @@
       note: (s) => "Their logs add up to the height of the hill. Its top, " + fixed(s.q.top, 1) + ", is the logit fit.",
       strip(s, box) { const top = box.y + box.h * 0.73, H = box.h * 0.27, lo = -N * Math.LN2 * 1.04; return { X: (b) => box.x + b / STEEP * box.w, Y: (l) => top + (s.q.top - l) / (s.q.top - lo) * H }; },
       draw(p, s, box) {
-        const c = scene(p, s, box, true), z = this.strip(s, box), mid = s.q.logit.mid, w = box.phone ? 0.55 : 0.85;
+        const c = scene(p, s, box, true), z = this.strip(s, box), mid = s.q.logit.mid, w = small(box) ? 0.55 : 0.85;
         p.as("obs");
         s.rows.forEach((q, i) => {
           const v = curve(s.b * (q.h - mid)), g = q.y ? v : 1 - v, [x0, row, , n] = c.seat[i], x = x0 + (row - (n - 1) / 2) * c.lean, low = g < 0.2;
@@ -146,7 +147,7 @@
         });
         trace(p, (h) => curve(s.b * (h - mid)), c.X, c.Y, { k: 0.95 });
         const pts = Array.from({ length: SEG + 1 }, (_, i) => { const b = STEEP * i / SEG; return [z.X(b), z.Y(height(s.rows, b, mid))]; });
-        p.as("hill", { from: null }).path(pts, { tone: "ice", k: 0.5, w: box.phone ? 0.9 : 1.1 });
+        p.as("hill", { from: null }).path(pts, { tone: "ice", k: 0.5, w: small(box) ? 0.9 : 1.1 });
         p.as("fall", { from: null }).area(pts, box.y + box.h, { tone: "ice", core: 0.05, glow: 0.01 });
         p.label("flat", box.x, box.foot, "flat");
         p.label("step", box.x + box.w, box.foot, "a step", { align: "r" });
@@ -163,18 +164,18 @@
       say: (s) => "At " + clock(s.h) + " the curve climbs " + fixed(100 * s.m, 1) + " points an hour.",
       note: (s) => "Averaged over all " + N + " students: " + fixed(100 * s.q.mean, 1) + ". The straight line said " + fixed(100 * s.q.line.b, 1) + " to everyone.",
       draw(p, s, box) {
-        const c = scene(p, s, box, true), base = box.y + box.h, top = s.q.logit.b / 4, V = (m) => base - m / top * box.h * 0.26, w = box.phone ? 0.6 : 0.95;
+        const c = scene(p, s, box, true), base = box.y + box.h, top = s.q.logit.b / 4, V = (m) => base - m / top * box.h * 0.26, w = small(box) ? 0.6 : 0.95;
         hours(p, box);
         p.as("obs");
         s.rows.forEach((q, i) => { const m = s.q.slope(q.h), [x0, row, , n] = c.seat[i], x = x0 + (row - (n - 1) / 2) * c.lean; p.beam(x, base, x, V(m), { w, k: 0.14 + 0.36 * m / top }); });
         trace(p, s.q.at, c.X, c.Y, { k: 0.7 });
         const bell = Array.from({ length: SEG + 1 }, (_, i) => { const h = MOST * i / SEG; return [c.X(h), V(s.q.slope(h))]; });
-        p.as("hill").path(bell, { tone: "ice", k: 0.5, w: box.phone ? 0.9 : 1.1 });
+        p.as("hill").path(bell, { tone: "ice", k: 0.5, w: small(box) ? 0.9 : 1.1 });
         p.as("fall").area(bell, base, { tone: "ice", core: 0.05, glow: 0.01 });
         p.as("mean", { from: null }).dash(box.x, V(s.q.mean), box.x + box.w, V(s.q.mean), { tone: "ice", k: 0.4 });
         p.label("mean", box.x, V(s.q.mean) - 5, "average " + fixed(100 * s.q.mean, 1), { up: true, tone: "ice" });
-        const x = c.X(s.h), y = c.Y(s.v), far = box.phone ? 1.7 : 1.5, dx = far / MOST * box.w, dy = c.Y(s.v + s.m * far) - y;
-        p.as("touch", { from: "curve" }).beam(x - dx, y - dy, x + dx, y + dy, { w: box.phone ? 1.2 : 1.6, k: 0.95 });
+        const x = c.X(s.h), y = c.Y(s.v), far = small(box) ? 1.7 : 1.5, dx = far / MOST * box.w, dy = c.Y(s.v + s.m * far) - y;
+        p.as("touch", { from: "curve" }).beam(x - dx, y - dy, x + dx, y + dy, { w: small(box) ? 1.2 : 1.6, k: 0.95 });
         p.as("drop", { from: null }).beam(x, V(s.m), x, y, { w: 0.7, k: 0.3 });
         p.me(x, y);
       },

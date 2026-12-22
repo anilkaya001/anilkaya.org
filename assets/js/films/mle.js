@@ -6,6 +6,7 @@
   const N = 100, MOST = 400, LEAST = 25, SEED = "mle 22", CUT = 1.9207294103470625, FROM = [500, 2.4];
   const one = (v) => Math.round(v * 10) / 10;
 
+  const small = (box) => box.small || box.w < 560;
   function world() {
     const r = L.rng(SEED), out = [];
     for (let i = 0; i < MOST; i++) out.push(one(502.4 + 3.4 * r.normal()));
@@ -51,8 +52,8 @@
   };
 
   const G0 = 491, G1 = 514, TALL = 0.15, SEG = 120;
-  const flat = (box) => ({ X: (g) => box.x + (g - G0) / (G1 - G0) * box.w, Y: (v) => box.y + box.h - v / TALL * box.h, w: box.phone ? 1.1 : 1.45 });
-  const grams = (p, box) => { for (const g of box.phone ? [495, 500, 505, 510] : [492, 496, 500, 504, 508, 512]) p.label("g" + g, box.x + (g - G0) / (G1 - G0) * box.w, box.foot, g === (box.phone ? 510 : 512) ? g + " grams" : String(g), { align: "c" }); };
+  const flat = (box) => ({ X: (g) => box.x + (g - G0) / (G1 - G0) * box.w, Y: (v) => box.y + box.h - v / TALL * box.h, w: small(box) ? 1.1 : 1.45 });
+  const grams = (p, box) => { for (const g of small(box) ? [495, 500, 505, 510] : [492, 496, 500, 504, 508, 512]) p.label("g" + g, box.x + (g - G0) / (G1 - G0) * box.w, box.foot, g === (small(box) ? 510 : 512) ? g + " grams" : String(g), { align: "c" }); };
   function bell(p, s, c, box) {
     const pts = Array.from({ length: SEG + 1 }, (_, i) => { const g = G0 + (G1 - G0) * i / SEG; return [c.X(g), c.Y(tall(g, s.m, s.w))]; });
     p.as("veil", { from: null }).area(pts, box.y + box.h, { tone: "ice", core: 0.055, glow: 0.008 });
@@ -75,9 +76,9 @@
 
   const kept = new Map();
   function sheet(s, box, c, d) {
-    const id = [box.phone, box.x, box.y, box.w, box.h, s.yaw, s.pitch, s.mid, s.top0, s.wide, s.deep, s.near, s.turn, d.n].join();
+    const id = [small(box), box.x, box.y, box.w, box.h, s.yaw, s.pitch, s.mid, s.top0, s.wide, s.deep, s.near, s.turn, d.n].join();
     if (kept.has(id)) return kept.get(id);
-    const rows = box.phone ? 38 : 50, cols = box.phone ? 44 : 84, bins = Math.ceil(box.W / 2) + 2, sky = new Float32Array(bins).fill(1e9), X = new Float64Array(cols + 1), Y = new Float64Array(cols + 1), Z = new Float64Array(cols + 1), o = [0, 0], out = new Float32Array((rows + 1) * cols * 5);
+    const rows = small(box) ? 38 : 50, cols = small(box) ? 44 : 84, bins = Math.ceil(box.W / 2) + 2, sky = new Float32Array(bins).fill(1e9), X = new Float64Array(cols + 1), Y = new Float64Array(cols + 1), Z = new Float64Array(cols + 1), o = [0, 0], out = new Float32Array((rows + 1) * cols * 5);
     const bin = (x) => clamp(Math.round(x / 2), 0, bins - 1), band = Math.min(1, 1.6 * Math.sqrt((s.deep || DEEP) / d.n));
     for (let i = 0, q = 0; i <= rows; i++) {
       const t = -1 + 2 * i / rows, v = mix(t, clamp(c.V(d.s) + t * band, -1, 1), s.near || 0), w = c.W(v), peak = c.z(hill(d, d.m, w)), bend = peak - c.z(hill(d, d.m + 1, w)), foot = peak > 0 ? Math.sqrt(peak / bend) : 0, from = Math.max(-1, c.U(d.m - foot)), to = Math.min(1, c.U(d.m + foot));
@@ -95,7 +96,7 @@
     return made;
   }
   function surface(p, s, box, c, d, show = 1, dim = 1) {
-    const { rows, cols, out } = sheet(s, box, c, d), w = (box.phone ? 0.6 : 0.72) * p.z;
+    const { rows, cols, out } = sheet(s, box, c, d), w = (small(box) ? 0.6 : 0.72) * p.z;
     p.as("hill", { from: null });
     for (let i = 0, q = 0; i <= rows; i++) {
       const fog = i / rows <= show ? (1 - 0.42 * i / rows) * dim : 0;
@@ -106,7 +107,7 @@
     if (k <= 0) return;
     const line = (a, b) => { const q = c.put(...a), r = c.put(...b); p.hairline(q[0], q[1], r[0], r[1], { k: 0.3 * k }); };
     p.as("floor", { from: null }); line([-1, -1, 0], [1, -1, 0]); line([1, -1, 0], [1, 1, 0]);
-    for (const g of [500, 502, 504, 506]) { const u = c.U(g); if (u < -1.01 || u > 1.01) continue; const q = c.put(u, -1, 0); p.label("m" + g, q[0] - 4, q[1] + (box.phone ? 4 : 7), (g === 502 ? "centre " : "") + g + " g", { align: "r", k }); }
+    for (const g of [500, 502, 504, 506]) { const u = c.U(g); if (u < -1.01 || u > 1.01) continue; const q = c.put(u, -1, 0); p.label("m" + g, q[0] - 4, q[1] + (small(box) ? 4 : 7), (g === 502 ? "centre " : "") + g + " g", { align: "r", k }); }
     for (const w of [3, 4, 6]) { const q = c.put(1, c.V(w), 0); p.label("w" + w, q[0] + 7, q[1], (w === 3 ? "width " : "") + w + " g", { mid: true, k }); }
   }
   function find(c, x, y, s, d) {
@@ -119,13 +120,13 @@
   }
   const room = (s, box) => { const t = box.bare ? 1 : s.turn || 0; return slim(box) ? { ...box, y: box.y + box.h * 0.17 * (1 - t), h: box.h * (0.83 + 0.17 * t) } : { ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) }; };
   const view = (s, box) => camera(s, room(s, box), s.wide || WIDE, s.deep || DEEP);
-  function small(p, s, box, m, w, k = 1) {
+  function inset(p, s, box, m, w, k = 1) {
     if (box.bare) return;
-    const q = slim(box) ? { x: box.x, y: box.y + 2, w: box.w * 0.42, h: box.h * 0.17 } : { x: box.x, y: box.y + box.h * 0.26, w: box.w * 0.23, h: box.h * 0.5 }, X = (g) => q.x + (g - G0) / (G1 - G0) * q.w, base = q.y + q.h, Y = (v) => base - Math.min(1.12, v / 0.17) * q.h, top = tall(m, m, w), o = { w: box.phone ? 0.45 : 0.6 };
+    const q = slim(box) ? { x: box.x, y: box.y + 2, w: box.w * 0.42, h: box.h * 0.17 } : { x: box.x, y: box.y + box.h * 0.26, w: box.w * 0.23, h: box.h * 0.5 }, X = (g) => q.x + (g - G0) / (G1 - G0) * q.w, base = q.y + q.h, Y = (v) => base - Math.min(1.12, v / 0.17) * q.h, top = tall(m, m, w), o = { w: small(box) ? 0.45 : 0.6 };
     p.as("axis").hairline(q.x, base, q.x + q.w, base, { k: 0.3 * k });
     p.as("obs"); for (let i = 0; i < N; i++) { const h = tall(s.x[i], m, w); o.k = k * (0.1 + 0.4 * h / top); p.beam(X(s.x[i]), base, X(s.x[i]), Y(h), o); }
-    p.as("curve").path(Array.from({ length: SEG + 1 }, (_, i) => { const g = G0 + (G1 - G0) * i / SEG; return [X(g), Y(tall(g, m, w))]; }), { tone: "ice", w: box.phone ? 0.8 : 1.1, k: 0.8 * k });
-    if (k > 0.02) p.label("its", q.x, base + (box.phone ? 5 : 11), box.phone ? "its curve" : "its curve, a hundred bags", { k: k * clamp((s.sweep === undefined ? 1 : s.sweep) * 4, 0, 1) });
+    p.as("curve").path(Array.from({ length: SEG + 1 }, (_, i) => { const g = G0 + (G1 - G0) * i / SEG; return [X(g), Y(tall(g, m, w))]; }), { tone: "ice", w: small(box) ? 0.8 : 1.1, k: 0.8 * k });
+    if (k > 0.02) p.label("its", q.x, base + (small(box) ? 5 : 11), small(box) ? "its curve" : "its curve, a hundred bags", { k: k * clamp((s.sweep === undefined ? 1 : s.sweep) * 4, 0, 1) });
   }
 
   const pictures = [
@@ -141,7 +142,7 @@
         grams(p, box);
         p.as("axis").hairline(box.x, base, box.x + box.w, base, { k: 0.3 });
         bell(p, s, { ...c, Y: (v) => c.Y(v * s.show) }, box);
-        p.as("obs").beam(x, base, x, c.Y(s.v * s.show), { w: box.phone ? 1.2 : 1.8, k: 0.7 });
+        p.as("obs").beam(x, base, x, c.Y(s.v * s.show), { w: small(box) ? 1.2 : 1.8, k: 0.7 });
         p.label("me", x + 10, base - 8, fixed(s.x[0], 1) + " g", { up: true, hot: true });
         p.me(x, c.Y(s.v * s.show));
       },
@@ -156,7 +157,7 @@
       say: (s) => (s.k < N ? "Every height is below one: each bag makes the product smaller." : s.held && s.z !== s.best ? "They come before the first digit. The best curve leaves " + s.best + "." : "Multiply all hundred heights: " + s.z + " zeros before the first digit."),
       note: () => "The size of the product depends on the unit: it only ranks curves.",
       draw(p, s, box) {
-        const c = flat(box), base = box.y + box.h, w = box.phone ? 0.8 : 1.15;
+        const c = flat(box), base = box.y + box.h, w = small(box) ? 0.8 : 1.15;
         grams(p, box);
         p.as("axis").hairline(box.x, base, box.x + box.w, base, { k: 0.3 });
         bell(p, s, c, box);
@@ -178,7 +179,7 @@
         const c = view(s, box), me = c.spot(s.m, s.w, s.l);
         surface(p, s, box, c, s.d, s.sweep);
         ground(p, s, box, c, s.sweep);
-        small(p, s, box, s.m, s.w);
+        inset(p, s, box, s.m, s.w);
         const foot = c.spot(s.m, s.w, -1e9), front = c.put(c.U(s.m), -1, 0);
         p.as("drop", { from: null }).beam(me[0], me[1], foot[0], foot[1], { w: 0.6, k: 0.26 * s.sweep }).beam(foot[0], foot[1], front[0], front[1], { w: 0.6, k: 0.26 * s.sweep });
         p.me(me[0], me[1]);
@@ -191,23 +192,23 @@
       drive: { go: [[900, 0], [2300, 1], [3500, 2], [4500, 3], [5300, 4], [6000, 5]] },
       at(s) { s.mid = s.d.m; s.top0 = s.top; const own = s.m !== undefined; if (!own) { s.m = FROM[0]; s.w = FROM[1]; } s.climb = own ? climb(s.d, s.m, s.w) : s.way; s.last = s.climb.path.length - 1; s.i = own ? s.last : Math.min(s.last, s.go); },
       figure: (s) => (s.climb.ok ? Math.ceil(s.i - 1e-6) + (Math.ceil(s.i - 1e-6) === 1 ? " step" : " steps") : { text: "Lost", tone: "amber" }),
-      say: (s) => (s.climb.ok ? "Each step goes to the top of a parabola fitted underfoot." : "The parabola underfoot has no top here. Newton needs a better start."),
+      say: (s) => (s.climb.ok ? "Each step goes to the top of a parabola fitted underfoot." : (s.last ? "After " + s.last + (s.last === 1 ? " step" : " steps") + " the parabola" : "Here the parabola underfoot") + " has no top. Newton needs a better start."),
       note: (s) => { const q = s.climb.path, g = (i) => fixed(q[i + 1].l - q[i].l, 1); return !s.climb.ok ? "It only climbs where the hill curves down in every direction." : s.last > 2 ? "They gain " + g(0) + ", " + g(1) + " and " + g(2) + (s.last > 3 ? ", then almost nothing." : ".") : "From here the summit is almost in reach."; },
       draw(p, s, box) {
         const c = view(s, box), path = s.climb.path, li = Math.min(Math.floor(s.i), s.last), u = s.i - li, here = path[li], lift = (q, t) => q.l + 2 * q.gain * t - q.gain * t * t;
         surface(p, s, box, c, s.d, 1, 0.85);
         ground(p, s, box, c, 1);
-        const between = (q, t) => { const m = q.m + q.dm * t, w = q.s * Math.exp(q.dl * t); return [m, w]; };
+        const between = (q, t) => [q.m + q.dm * t, q.s * Math.exp(q.dl * t)], inside = (m, w) => Math.abs(c.U(m)) <= 1 && Math.abs(c.V(w)) <= 1;
         for (let i = 0; i < Math.min(5, s.last); i++) {
           const q = path[i], on = i < li ? 1 : i === li ? ease(u) : 0, pts = [], arc = [];
-          for (let k = 0; k <= 26; k++) { const t = k / 26, [m, w] = between(q, t * on); pts.push(c.spot(m, w, hill(s.d, m, w))); const a = -0.3 + 1.7 * t, [am, aw] = between(q, a), z = c.z(lift(q, a)), u0 = c.U(am), v0 = c.V(aw); arc.push(z < 0 || Math.abs(u0) > 1.1 || Math.abs(v0) > 1.1 ? [0, NaN] : c.put(u0, v0, z)); }
-          p.as("way" + i, { from: null }).path(pts, { w: box.phone ? 1.2 : 1.7, k: on ? 0.8 : 0 });
-          p.as("arc" + i, { from: null }).path(arc, { tone: "amber", w: box.phone ? 0.8 : 1, k: i === li && !s.held ? 0.66 : i < li ? 0.3 : 0 });
+          for (let k = 0; k <= 26; k++) { const t = k / 26, [m, w] = between(q, t * on); pts.push(inside(m, w) ? c.spot(m, w, hill(s.d, m, w)) : [0, NaN]); const a = -0.3 + 1.7 * t, [am, aw] = between(q, a), z = c.z(lift(q, a)); arc.push(z < 0 || z > 1.25 || !inside(am, aw) ? [0, NaN] : c.put(c.U(am), c.V(aw), z)); }
+          p.as("way" + i, { from: null }).path(pts, { w: small(box) ? 1.2 : 1.7, k: on ? 0.8 : 0 });
+          p.as("arc" + i, { from: null }).path(arc, { tone: "amber", w: small(box) ? 0.8 : 1, k: i === li && !s.held ? 0.66 : i < li ? 0.3 : 0 });
         }
-        p.as("stop", { from: null }); path.slice(0, li + 1).forEach((q) => { const a = c.spot(q.m, q.s, q.l); p.point(a[0], a[1], { r: box.phone ? 2 : 3, k: 0.7 }); });
-        const [m, w] = here.gain ? between(here, ease(u)) : [here.m, here.s], a = c.spot(m, w, hill(s.d, m, w));
-        if (s.held) { const b = c.spot(s.m, s.w, path[0].l); p.point(b[0], b[1], { r: box.phone ? 2.6 : 3.6, k: 0.9 }); }
-        small(p, s, box, m, clamp(w, 2, 9));
+        p.as("stop", { from: null }); path.slice(0, li + 1).forEach((q) => { const a = c.spot(q.m, q.s, q.l); p.point(a[0], a[1], { r: small(box) ? 2 : 3, k: inside(q.m, q.s) ? 0.7 : 0 }); });
+        const [m, w] = !s.climb.ok ? [s.m, s.w] : here.gain ? between(here, ease(u)) : [here.m, here.s], a = c.spot(m, w, hill(s.d, m, w));
+        if (s.held) { const b = c.spot(s.m, s.w, path[0].l); p.point(b[0], b[1], { r: small(box) ? 2.6 : 3.6, k: 0.9 }); }
+        inset(p, s, box, m, clamp(w, 2, 9));
         p.me(a[0], a[1]);
       },
       touch: { key: "m", key2: "w", limits: { m: [498, 506.8], w: [2.1, 7.2] }, step: 0.2, step2: 0.1, after: 6000, label: "Where Newton starts", hint: "Drop the start elsewhere", text: (s) => (s.climb.ok ? s.last + " steps" : "lost") + " from " + fixed(s.m, 1) + " and " + fixed(s.w, 1), at: (s, box) => view(s, box).spot(s.m, s.w, hill(s.d, s.m, s.w)), of: (x, y, s, box) => { const [m, w] = find(view(s, box), x, y, s, s.d); return { m, w }; } },
@@ -222,16 +223,16 @@
       draw(p, s, box) {
         const c = view(s, box), a = c.spot(s.b.m, s.b.s, s.top0);
         surface(p, s, box, c, s.b, 1, mix(0.85, 0.5, s.near));
-        small(p, s, box, s.d.m, s.d.s, 1 - s.turn);
+        inset(p, s, box, s.d.m, s.d.s, 1 - s.turn);
         ground(p, s, box, c, 1 - s.near);
         if (s.near > 0.5) for (const g of [500.5, 501, 501.5, 502, 502.5, 503, 503.5, 504]) { const u = c.U(g); if (Math.abs(u) <= 1) p.label("m" + g, c.put(u, -1, 0)[0], box.foot, g === 504 ? "504 grams" : g % 1 ? "" : String(g), { align: "c", k: s.near }); }
         const pts = [], high = [], foot = s.b.s * Math.sqrt(Math.exp(2 * s.deep / s.n) - 1), from = Math.max(-1, c.U(s.b.m - foot)), to = Math.min(1, c.U(s.b.m + foot)); for (let i = 0; i <= SEG; i++) { const m = c.M(mix(from, to, i / SEG)), l = s.top0 + ridge(s.b, m); pts.push(c.spot(m, Math.sqrt(s.b.v + (s.b.m - m) ** 2), l)); high.push(c.z(l)); }
-        p.as("ridge", { from: null }).path(pts, { tone: "ice", w: box.phone ? 1.2 : 1.7, k: (i) => s.turn * (0.3 + 0.62 * Math.max(0, high[i])) });
+        p.as("ridge", { from: null }).path(pts, { tone: "ice", w: small(box) ? 1.2 : 1.7, k: (i) => s.turn * (0.3 + 0.62 * Math.max(0, high[i])) });
         const lo = s.b.m - s.e.half, hi = s.b.m + s.e.half, y = c.spot(s.b.m, s.b.s, s.top0 - CUT)[1], base = c.put(0, -1, 0)[1], xl = c.put(c.U(lo), -1, 0)[0], xh = c.put(c.U(hi), -1, 0)[0], xm = c.put(c.U(s.b.m), -1, 0)[0];
         if (s.cut > 0) {
           const l = mix(xm, xl, s.cut), r = mix(xm, xh, s.cut);
-          p.as("chord", { from: null }).beam(l, y, r, y, { w: box.phone ? 1.6 : 2.4, k: 0.95 }).beam(l, y, l, mix(y, base, s.cut), { w: 0.7, k: 0.34 }).beam(r, y, r, mix(y, base, s.cut), { w: 0.7, k: 0.34 });
-          const roomy = xh - xl > (box.phone ? 84 : 120), ly = roomy ? y + 12 : base - 26, out = roomy ? -9 : 9;
+          p.as("chord", { from: null }).beam(l, y, r, y, { w: small(box) ? 1.6 : 2.4, k: 0.95 }).beam(l, y, l, mix(y, base, s.cut), { w: 0.7, k: 0.34 }).beam(r, y, r, mix(y, base, s.cut), { w: 0.7, k: 0.34 });
+          const roomy = xh - xl > (small(box) ? 84 : 120), ly = roomy ? y + 12 : base - 26, out = roomy ? -9 : 9;
           p.label("lo", l - out, ly, fixed(lo, 1), { align: roomy ? "l" : "r", fig: true, k: s.cut }); p.label("hi", r + out, ly, fixed(hi, 1), { align: roomy ? "r" : "l", fig: true, k: s.cut });
           p.label("cut", xm, (a[1] + y) / 2, "1.92", { align: "c", mid: true, k: s.cut });
         }
