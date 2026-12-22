@@ -186,6 +186,7 @@ export async function startWorker({ extraVars = [] } = {}) {
     "--var", "FLOWS_ASK_MODEL:",
     "--var", "FLOWS_ASK_FALLBACK_MODEL:",
     "--var", "FLOWS_DESIGN:2",
+    "--var", "FLOWS_SPECULATE:off",
     ...extraVars.flatMap((v) => ["--var", v]),
     "--inspector-port", "0", "--log-level", "error", "--show-interactive-dev-session=false",
   ], {

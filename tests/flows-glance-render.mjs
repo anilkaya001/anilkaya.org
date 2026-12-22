@@ -706,7 +706,7 @@ const MUTANTS = [
   ["a report step claimed for both bands whichever is drawn", "\" steps \" + (m.event.q === null ? (m.event.p === null ? \"no band\" : \"the real-world band\") : m.event.p === null ? \"the options band\" : \"both bands\") + (m.event.q", "\" steps both bands\" + (m.event.q"],
   ["a withheld report move blamed on a term read for another date", "term.earnings.date !== nx.d", "false"],
   ["a withheld report move said to be too far out", 'far: "expiries far apart"', 'far: "too far out"'],
-  ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both } });", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both } });"],
+  ["the realised median taken over every stored report", "parts: { priced: em, realised, beat, of: both,", "parts: { priced: em, realised: E ? num(E.medianAbsMove) : null, beat, of: both,"],
 ];
 async function phoneClearFailures(src) {
   const bad = [];

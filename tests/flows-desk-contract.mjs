@@ -376,7 +376,7 @@ try {
       return {
         cols,
         rows: Array.from(document.querySelectorAll("#dkList .dk-row")).map((r) =>
-          r.querySelectorAll(":scope > .ui-badge, :scope > .dk-main, :scope > .dk-cells > .dk-c, :scope > .ui-info").length),
+          r.querySelectorAll(":scope > .dk-go, :scope > .dk-main > .dk-name, :scope > .dk-main > .dk-meta, :scope > .dk-main > .dk-earn, :scope > .dk-cells > .dk-c, :scope > .ui-info").length),
       };
     });
     ok(shape.cols > 0 && shape.rows.length > 0, "there is a list with a header to check");

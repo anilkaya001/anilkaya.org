@@ -341,7 +341,8 @@ try {
       const o = await optics(world.page, faults);
       eq(faults, [], "THROUGH THE PAGE, THE SHADER IS THE LEAF'S PORT: its distance to the registered superellipse outline is the brute-force nearest point's at 200 points and more of a corner within 0.1 px; its displacement at fifty distances across the bevel on an edge and fifty on the corner diagonal, for red, green and blue, is the leaf's ray within 0.25 px; its reflectance is the exact Fresnel term; red and blue part by the leaf's dispersion; a tap at the bevel's inner edge and beyond answers nothing; and its ground is the leaf's field");
       console.log(`    optics: distance within ${o.far.toFixed(4)} px at ${o.points} corner points; displacement within ${o.worst.toFixed(4)} px over ${o.read} readings; reflectance within ${(o.mirror * 255).toFixed(2)} of 255; dispersion within ${o.spreadMiss.toFixed(4)} px; field within ${o.field.toFixed(2)} code values`);
-      ok(o.g.lw === 4 && o.g.t === 16 && o.g.lw <= 22 / 4, "the sign-in card wears the pane's lens: a 4 px bevel, 16 px deep");
+      const own = O.lensOf("pane", 14);
+      ok(o.g.lw === own.w && own.w === 3.5 && o.g.t === own.t && own.t === 16, `the sign-in card wears the pane's lens on its 14 px corner: a 3.5 px bevel, 16 px deep (${o.g.lw}, ${o.g.t})`);
       eq(world.errors, [], "and the page raised no error");
 
       if (on("pixels")) {

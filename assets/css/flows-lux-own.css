@@ -16,6 +16,7 @@
 .flows-body[data-lux="1"] .pw-sky > :is(svg, canvas) { position: absolute; inset: 0; }
 .flows-body[data-lux="1"] .pw-over { pointer-events: none; }
 .flows-body[data-lux="1"] .pw-ring { fill: none; stroke: var(--white-hot); stroke-width: 1.2; }
+.flows-body[data-lux="1"] .pw .lx-tb > .lx-tr[data-near] { background-color: var(--fill-3); box-shadow: -8px 0 0 var(--fill-3), 8px 0 0 var(--fill-3); }
 .flows-body[data-lux="1"] .pw-read { min-width: 0; overflow: hidden; }
 .flows-body[data-lux="1"] .pw-read[data-on] { color: var(--label-2); }
 .flows-body[data-lux="1"] .pw-read b { color: var(--label-1); font-weight: 500; }
@@ -311,6 +312,7 @@
   .flows-body[data-lux="1"] .ow .ui-mod-h .ui-seg-i::after { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
   .flows-body[data-lux="1"] .ow :is(.ow-clear, .pw-more, .st-more, .st-again)::after { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
   .flows-body[data-lux="1"] .ow :is(.ow-clear, .pw-more, .st-more, .st-again) { position: relative; }
+  .flows-body[data-lux="1"] .st-title .st-again { z-index: 1; }
   .flows-body[data-lux="1"] .sw-card > .pw-more { margin-bottom: 0; }
 }
 @media (max-width: 767.98px) and (pointer: coarse) {

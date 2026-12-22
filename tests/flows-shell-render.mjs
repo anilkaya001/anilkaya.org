@@ -183,7 +183,7 @@ async function bars(browser, { patch = null, list = BARS, sizes = ["d", "n", "w"
 
 const WATCH = `(() => {
   const names = () => [...document.querySelectorAll("*")].map((e) => [getComputedStyle(e).viewTransitionName, e]).filter(([n]) => n && n !== "none").map(([n, e]) => n + ":" + (e.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 60));
-  const keep = (k, v) => { const all = JSON.parse(sessionStorage.getItem("vt") || "[]"); all.push([k, v]); sessionStorage.setItem("vt", JSON.stringify(all)); };
+  const keep = (k, v) => { const all = JSON.parse(localStorage.getItem("vt") || "[]"); all.push([k, v]); localStorage.setItem("vt", JSON.stringify(all)); };
   addEventListener("pagereveal", (e) => { if (e.viewTransition) e.viewTransition.finished.then(() => {}, () => {}); keep("reveal", { moves: Boolean(e.viewTransition), names: names(), built: Boolean(document.getElementById("flowsMain") && document.querySelector("#flowsMain h1")) }); });
   addEventListener("load", () => addEventListener("pageswap", (e) => keep("swap", { moves: Boolean(e.viewTransition), names: names() })));
 })()`;
@@ -197,13 +197,13 @@ async function travel(browser, size, { patch = null, motion = true, tries = 3 } 
     await page.addInitScript(WATCH);
     await page.reload({ waitUntil: "load" });
     await quiet(page);
-    await page.evaluate(() => sessionStorage.setItem("vt", "[]"));
+    await page.evaluate(() => localStorage.setItem("vt", "[]"));
     const row = page.locator('main a[href*="/flows/ticker/?t="]').filter({ visible: true }).nth(2);
     const name = new URL(await row.getAttribute("href"), ORIGIN).searchParams.get("t");
     if (size === "m") await row.tap(); else await row.click();
     if (!(await page.waitForURL((u) => u.pathname === "/flows/ticker/", { timeout: 15000 }).then(() => true, () => false))) { need(false, `a pressed row of ${LEAVES[size]} does not open its page`); return fails; }
     await page.waitForTimeout(700);
-    const log = await page.evaluate(() => JSON.parse(sessionStorage.getItem("vt") || "[]")), swap = (log.find(([k]) => k === "swap") || [])[1], reveal = (log.find(([k]) => k === "reveal") || [])[1];
+    const log = await page.evaluate(() => JSON.parse(localStorage.getItem("vt") || "[]")), swap = (log.find(([k]) => k === "swap") || [])[1], reveal = (log.find(([k]) => k === "reveal") || [])[1];
     if (!swap || !reveal) { need(false, "the browser never told of the change of page"); return fails; }
     if (motion && !(swap.moves && reveal.moves) && tries > 1) return await travel(browser, size, { patch, motion, tries: tries - 1 });
     if (!motion) { need(!swap.moves && !reveal.moves, "it moves although less motion was asked for"); return fails; }

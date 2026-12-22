@@ -232,6 +232,8 @@ CHECKS["field"] = async (browser, mutate) => {
   const rows = (await memberBody("/api/flows/flowlab/screen?preset=premium", W)).x.rows;
   const shown = rows.filter((r) => r.premC > 0 && (r.ratios.voi > 0 || (r.oi === 0 && r.vol > 0)));
   const at = await s.page.evaluate(() => { const box = document.getElementById("flField").getBoundingClientRect(); return { dots: Object.fromEntries([...document.querySelectorAll("#flField .fl-dot")].map((g) => { const b = g.getBoundingClientRect(); return [g.getAttribute("data-c"), { x: b.left + b.width / 2 - box.left, y: b.top + b.height / 2 - box.top }]; })), text: [...document.querySelectorAll("#flField svg text")].map((t) => t.textContent) }; });
+  const under = await s.page.evaluate(() => { const box = (n) => n.getBoundingClientRect(), ticks = [...document.querySelectorAll("#flField svg text.lx-tx-3[x='0']")].map(box), tags = [...document.querySelectorAll("#flField .fl-tag")]; return { ticks: ticks.length, tags: tags.length, over: tags.filter((n) => { const b = box(n); return ticks.some((t) => b.left < t.right - 0.5 && t.left + 0.5 < b.right && b.top < t.bottom - 2 && t.top + 2 < b.bottom); }).map((n) => n.textContent) }; });
+  if (!under.ticks || !under.tags || under.over.length) bad.push("the field names " + under.tags + " contracts over " + under.ticks + " figures, these on a figure: " + under.over.join("|"));
   if (Object.keys(at.dots).sort().join() !== shown.map((r) => r.c).sort().join()) bad.push("the field draws " + Object.keys(at.dots).join() + " not " + shown.map((r) => r.c).join());
   const near = (a, b) => Math.abs(a - b) <= 3;
   for (const a of shown) for (const b of shown) {
@@ -245,6 +247,11 @@ CHECKS["field"] = async (browser, mutate) => {
   for (const r of ratios) {
     const want = at.dots[l.c].x + ((lg(r.ratios.voi) - lg(l.ratios.voi)) / (lg(h.ratios.voi) - lg(l.ratios.voi))) * (at.dots[h.c].x - at.dots[l.c].x);
     if (!near(at.dots[r.c].x, want)) bad.push(r.c + " stands at " + at.dots[r.c].x + " not " + want + " on a logarithmic axis");
+  }
+  const prem = shown.slice().sort((a, b) => a.premC - b.premC), [low, top] = [prem[0], prem[prem.length - 1]];
+  for (const r of prem) {
+    const want = at.dots[low.c].y + ((lg(r.premC) - lg(low.premC)) / (lg(top.premC) - lg(low.premC))) * (at.dots[top.c].y - at.dots[low.c].y);
+    if (!near(at.dots[r.c].y, want)) bad.push(r.c + " stands at the height " + at.dots[r.c].y + " not " + want + " by its premium");
   }
   const past = rows.filter((r) => r.oi !== null && r.vol !== null && r.vol > r.oi).length;
   for (const want of [rows.length - past + " " + HEADS.within, past + " " + HEADS.past]) if (!at.text.includes(want)) bad.push("the field does not count " + want + ": " + at.text.join("|"));
@@ -366,7 +373,7 @@ CHECKS["recent-net"] = async (browser, mutate) => {
     const g = got[q.e];
     if (!g) { bad.push("expiry " + q.e + " is not listed"); continue; }
     if (q.netC === null) {
-      if (g.sg || g.text !== "—" || !g.title) bad.push("a row with no net draws " + JSON.stringify(g));
+      if (g.dir !== "none" || g.sg || g.text !== "—" || !g.title) bad.push("a row with no net draws " + JSON.stringify(g));
       continue;
     }
     const want = !q.decided ? "und" : q.netC > 0 ? "up" : "down";
@@ -517,6 +524,21 @@ CHECKS["drill-classes"] = async (browser, mutate) => {
   const t = await s.page.evaluate(() => document.querySelector(".dr-b").textContent);
   const n = W["multi-leg"].data.length;
   if (!t.includes("None of the " + n + " packages read matched this contract.")) bad.push("an empty structure does not count the packages read: " + t.slice(0, 80));
+  await s.close();
+  return bad;
+};
+
+CHECKS["drill-profile"] = async (browser, mutate) => {
+  const bad = [], x = (await memberBody("/api/flows/flowlab/contract?c=" + CONTRACT, W)).x.profile.x;
+  const s = await open(browser, { mutate, width: 1440, height: 900, url: "/flows/flowlab/#view=screen&c=" + CONTRACT });
+  await until(s.page, () => !!document.querySelector(".dr-sheet[open] tbody tr"));
+  await s.page.evaluate(() => document.querySelector('.dr-sheet [data-view="profile"]').click());
+  await until(s.page, () => !!document.querySelector(".dr-sheet svg rect.bar"));
+  await settle(s.page, 300);
+  const cents = (c) => "$" + (c / 100).toFixed(2), said = new Set(x.levels.map((q) => cents(q.px)));
+  const got = await s.page.evaluate(() => ({ axis: [...document.querySelectorAll(".dr-b svg text")].map((n) => n.textContent), note: document.querySelector(".dr-n").textContent }));
+  if (got.axis.length < 2 || !got.axis.every((t) => said.has(t)) || new Set(got.axis).size !== got.axis.length) bad.push("the profile's prices read " + got.axis.join(" "));
+  if (got.note !== "Point of control " + cents(x.poc) + ". Volume-weighted price " + cents(x.vwapC) + ". Value area " + cents(x.valueArea.lo) + " to " + cents(x.valueArea.hi) + ".") bad.push("the profile's note reads " + got.note);
   await s.close();
   return bad;
 };
@@ -825,7 +847,7 @@ const MUTANTS = [
   [110, "screen-foot", FLOWLAB_JS, 'const parts = [STATES["min-volume"], " ",', 'const parts = ["The feed returns contracts with 200 or more contracts only.", " ",'],
   [111, "strike-later", "flows-flowlab.css", ".fl-note { flex: none; ", ".fl-note { flex: none; max-height: 16px; overflow: hidden; "],
   [117, "field", FLOWLAB_JS, ".concat(fresh.map((r) => ({ r, x: xs.hi })))", ""],
-  [118, "field", FLOWLAB_JS, "({ id: r.c, x, y: r.premC,", "({ id: r.c, x, y: r.vol || 1,"],
+  [118, "field", FLOWLAB_JS, "({ id: r.c, x, y: r.premC,", "({ id: r.c, x, y: r.oi || 1,"],
   [119, "field", FLOWLAB_JS, "left: F.int(rows.length - past)", "left: F.int(rows.length)"],
   [120, "field", SCENE_JS, "const to = { ArrowRight: from + 1, ArrowUp: from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, PageUp: from + 10, PageDown: from - 10, Home: 0,", "const to = { ArrowRight: from + 1, ArrowUp: from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, PageUp: from + 10, PageDown: from - 10, Home: 1,"],
   [121, "field", SCENE_JS, "      select(id) { if (S.sel === id) return; S.sel = id; mark(); },\n      look,\n", "      select(id) { if (S.sel === id) return; S.sel = id; mark(); },\n"],
@@ -837,6 +859,7 @@ const MUTANTS = [
   [38, "drill-prints", DRILL_JS, "p.canceled ? d.cancelled : sgn(p.side)", "sgn(p.side)"],
   [103, "drill-minutes", DRILL_JS, "net \" + F.num(x.cum[i], true)", "net \" + F.num(x.cum[i + 1], true)"],
   [104, "drill-minutes", DRILL_JS, "\" \\u00b7 net \" + F.num(x.cum[i], true)", "\"\""],
+  [125, "drill-profile", DRILL_JS, "text: price(q.px), \"text-anchor\"", "text: money(q.px), \"text-anchor\""],
   [105, "drill-minutes", DRILL_JS, "W < 520 ? 7200000 : 3600000)", "W < 520 ? 7200000 : 36000000)"],
   [106, "drill-minutes", DRILL_JS, "    note(\"Cumulative ask side minus bid side, in contracts.\");\n  }", "    note(\"Cumulative ask side minus bid side contracts. \" + ((copy().states || {})[\"no-unit\"] || \"\"));\n  }"],
   [107, "drill-minutes", DRILL_JS, "role: \"group\", tabindex: \"0\", ", "role: \"group\", "],
