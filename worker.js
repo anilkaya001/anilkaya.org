@@ -79,6 +79,9 @@ import { aiCall, pruneAiOutcomes } from "./server/ai.js";
 import { createMeter, pruneAiHolds, spendFrom, spendStatements } from "./server/ai-meter.js";
 import { nowReadTick, readNowBody } from "./server/neuron-now.js";
 import { NIGHT_ROW_SQL, nightBody, nightReadTick } from "./server/neuron-night.js";
+import { MARKET_SHARE, marketBody, marketMode, marketReadTick, readMarketRow } from "./server/market-read.js";
+import { flowsMarketReadRows } from "./server/routes/flows-market-read.js";
+import * as FLOWS_MARKET_ASK from "./shared/flows-market-ask.js";
 import { askToolData } from "./server/ask-tools.js";
 import { applySchema } from "./server/schema.js";
 import { chainFor } from "./shared/flows-ai-broker.js";
@@ -2020,6 +2023,30 @@ async function nightSayFor(env, facts) {
   return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, guard: trimmed };
 }
 
+function marketSayDeps(env) {
+  return {
+    ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * MARKET_SHARE)) }, aiMeter(env)),
+  };
+}
+
+async function marketSayFor(env, dossier, held) {
+  const chain = readChain(env);
+  if (!env.AI || !chain.length) return { ok: false, guard: "no-model" };
+  const deps = marketSayDeps(env), prompt = FLOWS_MARKET_ASK.marketPrompt(dossier, held);
+  let used = null, billed = null;
+  const said = await aiCall(env, aiDeps(env, deps.ai), { surface: "market", chain, messages: prompt.messages, opts: { ...prompt.opts, schema: prompt.schema }, onUsage: (model, usage) => { billed = model; used = usage; } });
+  const model = said.model || null, cost = FLOWS_READING.neuronCost(env, billed || model, used), neurons = cost ? cost.neurons : null;
+  if (!said.text) return { ok: false, guard: typeof said.guard === "string" ? said.guard : "unreachable", model, neurons };
+  const vet = FLOWS_MARKET_ASK.vetMarket(said.text, dossier, { themes: held });
+  if (!vet.ok) {
+    const guard = vet.why === "json" ? "market:unparsable" : "market:refused";
+    await said.call.settle({ llm: false, guard }, vet.why + " " + vet.detail);
+    return { ok: false, guard, model, neurons };
+  }
+  await said.call.settle({ llm: true, guard: null });
+  return { ok: true, reading: vet.reading, model, neurons };
+}
+
 function readingDeps(env, ctx, ticker, session) {
   const deps = {
     assemble: (opts) => FLOWS_DOSSIER.assembleDossier(env, ctx, ticker, dossierDeps(env, ctx, session), opts),
@@ -3500,6 +3527,7 @@ flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, b
 flowsAiRows({ askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer,
   readFlowsPayload, briefWithLive, askFloodPeriodS: ASK_FLOOD_PERIOD_S, aiCap: FLOWS_READING.aiCapOf,
   neuronLive: (env, session) => readNowBody(env, { label: modelName, owner: rtIsOwner(rtSwitches(env), session && session.username) }) }),
+flowsMarketReadRows({ ensureFlowsTables, modelName, marketMode, marketBody, readMarketRow }),
 flowsIngestRows({ store: FLOWS_STORE, ensureFlowsTables, storeGone, passthrough }),
 flowsReadyRows({ store: FLOWS_STORE, ensureFlowsTables, readClock: FLOWS_LIVE.readClock, railReadiness,
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
@@ -4315,6 +4343,12 @@ export default {
       if (FLOWS_NIGHT.nightMode(env) === "off") return;
       await ensureFlowsTables(env);
       return nightReadTick(env, at, { say: (facts) => nightSayFor(env, facts) });
+    })());
+
+    guard("flows market reading failed", (async () => {
+      if (marketMode(env) === "off") return;
+      await ensureFlowsTables(env);
+      return marketReadTick(env, at, { say: (dossier, held) => marketSayFor(env, dossier, held) });
     })());
 
     guard("flows waterfall archive failed", (async () => {

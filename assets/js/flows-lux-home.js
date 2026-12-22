@@ -1003,6 +1003,7 @@
       new ResizeObserver(() => { saying = false; verdict(); }).observe(box);
       box.addEventListener("click", (e) => { if (box.hasAttribute("data-more") && e.target.closest(".hm-verdict-text") && getSelection().isCollapsed && $("hmNeuronMore")) $("hmNeuronMore").click(); });
     }
+    if ($("mrGroup") && $("hmNeuronX")) UI.defer("market-read").then(() => window.FlowsUI.marketRead.home($("hmNeuronX")));
     const host = $("hmStrip");
     linked($("hmStage"));
     if (window.FlowsUI.asset) UI.defer("home-headline", { when: "now" }).then(() => window.FlowsUI.headline.read()).then(newsFit).catch(() => {});

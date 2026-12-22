@@ -17,6 +17,7 @@ const VIEWS = [
   { tag: "desk", width: 1440, height: 820, drop: 80 },
   { tag: "phone", width: 390, height: 844, drop: 30 },
 ];
+const DROPS = { desk: { market: 230 } };
 const COMBOS = VIEWS.map((view) => ({ view, name: view.tag }));
 const part = (process.argv.find((a) => a.startsWith("--part=")) || "").slice(7);
 const chosen = part ? [COMBOS[Number(part.split("/")[0]) - 1]] : COMBOS;
@@ -67,7 +68,7 @@ async function resize(raw, width, height) {
 }
 
 async function sweep(spec, combo, patch = null) {
-  const { view } = combo;
+  const { view } = combo, drop = (DROPS[view.tag] || {})[spec.id] || view.drop;
   const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const raw = await ctx.newPage();
   const page = memberPage(raw);
@@ -88,7 +89,7 @@ async function sweep(spec, combo, patch = null) {
     const before = await raw.evaluate(COLLECT);
     rec.n = before.length;
     if (!rec.kernel) return rec;
-    await resize(raw, view.width - view.drop, view.height);
+    await resize(raw, view.width - drop, view.height);
     if (REBUILDS[view.tag].includes(spec.id)) {
       await raw.waitForFunction(() => window.__cand.some((o) => !o.el.isConnected), null, { timeout: WAIT_REBUILD }).catch(() => {});
       await raw.waitForFunction(SETTLED, null, { timeout: 30000 });
@@ -117,7 +118,7 @@ async function sweep(spec, combo, patch = null) {
         return document.activeElement === o.el;
       }, sig);
       if (!focused) { rec.untouched++; continue; }
-      await raw.setViewportSize({ width: view.width - view.drop, height: view.height });
+      await raw.setViewportSize({ width: view.width - drop, height: view.height });
       const rebuilt = await raw.waitForFunction(() => !window.__first.isConnected, null, { timeout: WAIT_REBUILD }).then(() => true, () => false);
       if (!rebuilt) { rec.untouched++; await resize(raw, view.width, view.height); continue; }
       await raw.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: WAIT_FOCUS }).catch(() => {});

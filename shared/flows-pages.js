@@ -13,6 +13,7 @@ import { politicalBody, POLITICAL_DESCRIPTION, POLITICAL_SCRIPTS } from "./flows
 import { rotationPageBody, ROTATION_DESCRIPTION, ROTATION_SCRIPTS } from "./flows-page-rotation.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { marketBody, MARKET_DESCRIPTION } from "./flows-page-market.js";
+import { marketReadGroup } from "./flows-market-mount.js";
 import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-boards.js";
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
@@ -735,7 +736,7 @@ function neuronBento(summary, year) {
     </section>`;
 }
 
-function homeBento({ username, summary, net, now }) {
+function homeBento({ username, summary, net, now, read = false }) {
   const word = homeWord(now);
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", ["/assets/css/flows-nn.css"], "home")}
 ${shell(word, "overview", username, `
@@ -754,7 +755,7 @@ ${neuronBento(summary, etDayOf(now).slice(0, 4))}
   <i hidden data-defer="minute" data-src="${v("/assets/js/flows-light.js")}" data-css="${v("/assets/css/flows-minute.css")}" id="mnGroup"></i>
   <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute-model.js")}"></i>
   <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute-art.js")}"></i>
-  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute.js")}"></i>
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute.js")}"></i>${read ? "\n  " + marketReadGroup(v) : ""}
 `, { chrome: false, bar: HOME_LEAD.replace(">Session<", `>${word}<`) })}
 ${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
@@ -765,8 +766,8 @@ ${UI_SCRIPT}
 </html>`;
 }
 
-export function overviewPage({ username = "", summary = null, net = false, design = false, now = Date.now() } = {}) {
-  if (design === true) return homeBento({ username, summary, net, now });
+export function overviewPage({ username = "", summary = null, net = false, design = false, read = false, now = Date.now() } = {}) {
+  if (design === true) return homeBento({ username, summary, net, now, read });
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
 ${shell("Session", "overview", username, `
   <div class="hm" id="hm">
@@ -1145,9 +1146,9 @@ export function watchPage({ username = "" } = {}) {
 
 const INDEX_NAV = `<nav class="fx-index" id="fxIndex" aria-label="On this page" hidden></nav>`;
 
-export function marketPage({ username = "", funds = false } = {}) {
+export function marketPage({ username = "", funds = false, read = false } = {}) {
   return `${head("Flows \u2014 Market", MARKET_DESCRIPTION, [], "market")}
-${shell("Market", "market", username, marketBody(v, { funds }), { chrome: false })}
+${shell("Market", "market", username, marketBody(v, { funds, read }), { chrome: false })}
 ${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
