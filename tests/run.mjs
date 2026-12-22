@@ -253,11 +253,22 @@ export function remedian(dir, targets) {
   return { ...plan, files: files.length, measured: medians.size };
 }
 
+export function seatBrowsers(bins) {
+  const out = bins.map((b) => b.slice()), browsers = (b) => b.filter((s) => needsBrowser([s]));
+  for (const bare of out.filter((b) => !needsBrowser(b))) {
+    const spare = out.filter((b) => browsers(b).length > 1).flatMap((b) => browsers(b).map((s) => ({ b, s }))).sort((x, y) => (x.s.medianS || 0) - (y.s.medianS || 0) || (x.s.name < y.s.name ? -1 : 1))[0];
+    if (!spare) break;
+    spare.b.splice(spare.b.indexOf(spare.s), 1);
+    bare.push(spare.s);
+  }
+  return out;
+}
+
 export function repin(dir = DEFAULT_DIR) {
   const { entries, problems } = readSuiteFiles(dir);
   if (problems.length) throw new UsageError(problems.join("\n"));
   const suites = entries.map((e) => e.entry);
-  const bins = packShards(suites, CI_SHARDS, false);
+  const bins = seatBrowsers(packShards(suites, CI_SHARDS, false));
   const changed = [];
   bins.forEach((sh, i) => {
     for (const s of sh) {
