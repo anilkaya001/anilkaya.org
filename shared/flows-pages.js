@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "545";
+export const ASSET_VERSION = "547";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -16,7 +16,9 @@ import { marketBody, MARKET_DESCRIPTION } from "./flows-page-market.js";
 import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-boards.js";
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
+import { screenBody, SCREEN_DESCRIPTION, SCREEN_SCRIPTS } from "./flows-page-screen.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
+import { fieldBody, FIELD_DESCRIPTION, FIELD_GLYPH, FIELD_SCRIPTS, FIELD_SHEET, FIELD_STYLES, FIELD_TITLE } from "./flows-page-field.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
 export const CALENDAR_BACK_DAYS = 14;
@@ -55,6 +57,8 @@ export const FIRST_READS = Object.freeze({
   watch: reads(...MINE_READS),
   market: reads("flowalerts", "market", "pulse", "regime", "universe", "tide-daily", "lk?k=market,breadth,vol,strips,strips:series"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
+  screen: reads("universe", "names"),
+  field: reads("field", "universe?cols=t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", "lk?k=strips,strips:series,alerts"),
   strategy: reads("payoffs"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
 });
@@ -97,6 +101,7 @@ const GLYPHS = {
   up: '<path d="M12 4.5 21 19H3z" fill="currentColor" stroke="none"/>',
   down: '<path d="M12 19.5 3 5h18z" fill="currentColor" stroke="none"/>',
   flat: '<rect x="4" y="10" width="16" height="4" rx="2" fill="currentColor" stroke="none"/>',
+  field: FIELD_GLYPH,
   gamma: '<path d="M5 7c2.5 0 3.6 1.9 5 5.5L12 17l2-4.5C15.4 9 16.5 7 19 7"/><path d="M12 17c-1 1.4-1.1 3.1 0 3.4 1.1-.3 1-2 0-3.4"/>',
   vega: '<path d="M6 7l6 11c3.5-3 5.5-7 5.5-11"/>',
   expand: '<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>',
@@ -126,6 +131,7 @@ const GLYPHS = {
   market: '<path d="M5 19.5v-5M10 19.5V9M15 19.5v-7.5M20 19.5V5.5"/>',
   unusual: '<path d="M13.2 3 5.5 13.4h6L10.8 21l7.7-10.4h-6z"/>',
   flask: '<path d="M9.5 3.5h5M10.5 3.5v5.6L5.4 17.6A2 2 0 0 0 7.1 20.5h9.8a2 2 0 0 0 1.7-2.9l-5.1-8.5V3.5"/><path d="M7.6 14.5h8.8"/>',
+  sliders: '<path d="M4 7h8.5M17.5 7H20M4 12h2.5M11.5 12H20M4 17h6.5M15.5 17H20"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="13" cy="17" r="2.2"/>',
   payoff: '<path d="M3 17.5h3.4l3.4-9h4.4l3.4 9H21"/>',
   layers: '<path d="M12 4 3.5 8.4 12 12.8l8.5-4.4z"/><path d="M3.5 12.4 12 16.8l8.5-4.4"/><path d="M3.5 16.2 12 20.6l8.5-4.4"/>',
   bubble: '<path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.2l-4.3 3.4V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5z"/>',
@@ -179,8 +185,10 @@ const sitePill = () => `
 export const FLOWS_NAV = [
   { group: "Today", id: "railToday", items: [
     { key: "overview", href: "/flows/", label: "Home", glyph: "home", title: "Today" },
+    { key: "field", href: "/flows/field/", label: "Field", glyph: "field" },
     { key: "watch", href: "/flows/watch/", label: "Watchlist", glyph: "star", count: true },
     { key: "waterfall", href: "/flows/waterfall/", label: "Waterfall", glyph: "unusual", switched: true },
+    { key: "screen", href: "/flows/screen/", label: "Screener", glyph: "sliders", switched: true },
   ] },
   { group: "Boards", id: "railBoards", items: [
     { key: "long", href: "/flows/long/", label: "Bullish", glyph: "long", count: true },
@@ -211,9 +219,9 @@ const groupKeys = (id) => FLOWS_NAV.find((g) => g.id === id).items.map((it) => i
 
 export const FLOWS_TABS = Object.freeze([
   { href: "/flows/", label: "Home", glyph: "home", keys: ["overview"] },
-  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), "watch"] },
+  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), "watch", "screen"] },
   { href: "/flows/ticker/", label: "Search", glyph: "search", keys: ["ticker"], search: true },
-  { href: "/flows/market/", label: "Market", glyph: "market", group: "railMarket", keys: groupKeys("railMarket") },
+  { href: "/flows/market/", label: "Market", glyph: "market", group: "railMarket", keys: [...groupKeys("railMarket"), "field"] },
 ].map((tab) => Object.freeze({ ...tab, keys: Object.freeze(tab.keys) })));
 
 const TABS = FLOWS_TABS;
@@ -559,8 +567,8 @@ ${body}
 </body>
 </html>`;
 
-export function aboutPage({ positioning = false, waterfall = false } = {}) {
-  const shown = { positioning, waterfall };
+export function aboutPage({ positioning = false, waterfall = false, screen = false } = {}) {
+  const shown = { positioning, waterfall, screen };
   return doc("Flows — About", "What Flows is: options-flow research for US equities, what it promises about its figures, and what it is not.", `
 ${doorHero()}
   <section class="fx-tools" aria-labelledby="aWhat">
@@ -1309,6 +1317,13 @@ export function movesPage({ username = "" } = {}) {
   });
 }
 
+export function fieldPage({ username = "" } = {}) {
+  return flowsDocument({
+    title: FIELD_TITLE, description: FIELD_DESCRIPTION, active: "field", first: "field", username, chrome: false,
+    styles: FIELD_STYLES, scripts: FIELD_SCRIPTS, body: fieldBody(glyph),
+  });
+}
+
 export function rotationPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Rotation",
@@ -1448,6 +1463,19 @@ export function macroPage({ username = "", live = false } = {}) {
   });
 }
 
+export function screenPage({ username = "" } = {}) {
+  return flowsDocument({
+    title: "Screener",
+    description: SCREEN_DESCRIPTION,
+    active: "screen",
+    username,
+    chrome: false,
+    scripts: SCREEN_SCRIPTS,
+    first: "screen",
+    body: screenBody(glyph, v),
+  });
+}
+
 export function positioningPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Positioning",
@@ -1505,7 +1533,7 @@ ${UI_CHART_SCRIPTS}
 </html>`;
 }
 
-export function tickerPage({ username = "", scenes = false, privateLens = false, research = false, design = false, bars = false, now = Date.now() } = {}) {
+export function tickerPage({ username = "", scenes = false, privateLens = false, research = false, design = false, bars = false, odds = false, now = Date.now() } = {}) {
   return flowsDocument({
     title: "Ticker",
     description: "One name's options dossier: price against the priced move, the Neuron verdict with priced structures, and the dealer book, volatility, flow and positioning behind it.",
@@ -1584,7 +1612,9 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>
   <i hidden data-defer="live" data-src="${v("/assets/js/flows-ticker-live.js")}" id="ftLive"></i>${bars ? `
   <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars-ind.js")}" data-css="${v("/assets/css/flows-bars.css")}"></i>
-  <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars.js")}" id="ftBars"></i>` : ""}${research ? `
+  <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars.js")}" id="ftBars"></i>` : ""}${bars && odds ? `
+  <i hidden data-defer="odds" data-src="${v("/assets/js/flows-quant-odds.bundle.js")}"></i>
+  <i hidden data-defer="odds" data-src="${v("/assets/js/flows-ticker-odds.js")}" data-layer="odds" data-label="Odds" data-sizes="1d 1w" data-lost="The field did not load." id="ftOdds"></i>` : ""}${research ? `
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-research-model.bundle.js")}" data-css="${v("/assets/css/flows-ticker-response.css")}"></i>
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-ticker-response.js")}" id="ftResponse"></i>` : ""}${privateLens ? `
   <i hidden data-defer="private" data-src="${v("/assets/js/flows-ticker-private.js")}" data-css="${v("/assets/css/flows-ticker-private.css")}" id="ftPrivate"></i>` : ""}${scenes ? `
@@ -1835,22 +1865,26 @@ export function railShell(html, cookie) {
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
+const DESIGN_MOVE = "<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>\n";
 const DESIGN_WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n`;
 const LUX_CSS = Object.freeze({
   home: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-home.css")}">\n`,
+  screen: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-screen.css")}">\n`,
   name: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-name.css")}">\n`,
   market: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-market.css")}">\n`,
   board: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-board.css")}">\n`,
   macro: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-macro.css")}">\n`,
   tools: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-tools.css")}">\n`,
   own: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-own.css")}">\n`,
+  field: `<link rel="stylesheet" href="${v(FIELD_SHEET)}">\n`,
 });
 const LUX_SHEETS = Object.freeze({
   overview: LUX_CSS.home, ticker: LUX_CSS.name, market: LUX_CSS.market, long: LUX_CSS.board, short: LUX_CSS.board, watch: LUX_CSS.board,
   macro: LUX_CSS.macro, rotation: LUX_CSS.macro, positioning: LUX_CSS.macro, events: LUX_CSS.macro, political: LUX_CSS.macro,
   moves: LUX_CSS.tools, flowlab: LUX_CSS.tools, ledger: LUX_CSS.tools, waterfall: LUX_CSS.tools, desk: LUX_CSS.tools, strategy: LUX_CSS.tools,
   now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own,
+  screen: LUX_CSS.screen, field: LUX_CSS.field,
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
@@ -1859,8 +1893,8 @@ const LUX_MACRO = `\n<script src="${v("/assets/js/flows-lux-macro.js")}" defer><
 const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, macro: LUX_MACRO, rotation: LUX_MACRO, positioning: LUX_MACRO, events: LUX_MACRO, political: LUX_MACRO });
 
 export const DESIGN_PAGES = Object.freeze([
-  "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
-  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "login", "doc",
+  "overview", "field", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
+  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "screen", "login", "doc",
 ]);
 
 export function designPageOf(html) {
@@ -1886,12 +1920,23 @@ export function designOpen(html) {
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
+  const marked = html.replace("</head>", () => DESIGN_MOVE + (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
     .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"');
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
   const open = designOpen(html), door = open || html.includes('class="fx-door"');
   const lit = marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (open ? "\n" + doorCanvas : "")).replace("</body>", () => (open ? DOOR_FOOT + "\n" : "") + DESIGN_BOOT);
   return door ? lit.replace("</head>", () => DOOR_SHEET).replace("</body>", () => DOOR_BOOT) : lit;
+}
+
+const SHEET_LINK = /<link rel="stylesheet" href="\/assets\/css\/[\w.-]+\.css\?v=\d+">\n?/g;
+
+export function sheetShell(html, on) {
+  if (on !== true || typeof html !== "string" || !html.includes(' data-lux="1"')) return html;
+  const page = designPageOf(html);
+  if (!DESIGN_PAGES.includes(page)) return html;
+  const held = new Set();
+  const one = html.replace(SHEET_LINK, (m) => { held.add(/href="([^"]+)"/.exec(m)[1]); return held.size > 1 ? "" : `<link rel="stylesheet" href="${v(`/assets/css/pages/${page}.css`)}">\n`; });
+  return one.replace(/ data-css="([^"]*)"/g, (m, list) => { const rest = list.split(" ").filter((x) => !held.has(x)); return rest.length ? ` data-css="${rest.join(" ")}"` : ""; });
 }
 
 const SNOW_GLYPH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75 2.4 11.25M8 3.9 6.5 2.6M8 3.9l1.5-1.3M8 12.1l-1.5 1.3M8 12.1l1.5 1.3"/></svg>';
@@ -1958,10 +2003,18 @@ export function fallNav(html, on, slug) {
   return html.replace(FALL_NAV_ANCHOR, () => "\n      " + FALL_NAV_ITEM + FALL_NAV_ANCHOR);
 }
 
+const SCREEN_NAV_ITEM = `<a href="/flows/screen/" data-screen-nav>${glyph("sliders")}<span class="rail-label">Screener</span></a>`;
+
+export function screenNav(html, on, slug) {
+  if (typeof html !== "string" || on !== true || slug === "screen") return html;
+  if (html.includes("data-screen-nav") || !html.includes(FALL_NAV_ANCHOR)) return html;
+  return html.replace(FALL_NAV_ANCHOR, () => "\n      " + SCREEN_NAV_ITEM + FALL_NAV_ANCHOR);
+}
+
 export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, fieldPage, flowlabPage, ledgerPage, macroPage, screenPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
 };
 

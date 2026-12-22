@@ -109,6 +109,8 @@ export const MEMBERS = Object.freeze({
 
 export const PLANNED = Object.freeze([
   Object.freeze({ id: "oracle.nightly", row: "oracle", written: 1730, read: 1730, source: "docs/oracle.md: one oracle row for each of the 856 carded names, oracle-top and oracle-norm, each post adding one manifest row through the door trigger (written 862 x 2) and, in warn mode, reading two rows for its tuple" }),
+  Object.freeze({ id: "odds.nightly", row: "odds", written: 2, read: 2, source: "docs/file-map.md, the probability field: one row a session, odds-log:<date>, written once, with its manifest row through the door trigger" }),
+  Object.freeze({ id: "odds.read", row: "odds", written: 0, read: 480, source: "docs/file-map.md, the probability field: two rows a miss of GET /api/flows/odds (the name's stored quotes and the first record's key), none inside five minutes; twelve members at twenty names a day" }),
   Object.freeze({ id: "flowlab.nightly", row: "WP2", written: 10, read: 10, source: "docs/packages/WP2-flow-intelligence.md 7.3: five nightly keys, each post adding one manifest row through the door trigger (written 5 x 2) and, in warn mode, reading two rows for its tuple" }),
   Object.freeze({ id: "flowlab.nightly-read", row: "WP2", written: 0, read: 600, source: "docs/packages/WP2-flow-intelligence.md 7.3: one row a read of the nightly route; twelve members at fifty reads a day" }),
   Object.freeze({ id: "observer", row: "P1-25", written: 4, read: 672, source: "PLAN.final.md 5.3: transitions only; 48 firings of a 14-row batch" }),

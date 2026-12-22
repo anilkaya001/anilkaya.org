@@ -94,13 +94,13 @@ const STUB = new Proxy({}, { get: () => () => null });
 const table = createRouter(flowsReadRows(STUB));
 
 {
-  eq(table.rows.length, 27, "the flows-read family is 27 rows");
+  eq(table.rows.length, 29, "the flows-read family is 29 rows");
   ok(table.rows.every((r) => r.auth === "flows" && r.methods.length === 1 && r.methods[0] === "GET" && /^\/api\/flows\/[a-z-]+$/.test(r.path) && r.id === "flows." + r.path.slice("/api/flows/".length)),
     "every row is a GET behind the Flows session on /api/flows/<name> with the id flows.<name>");
-  eq(new Set(table.rows.map((r) => r.path)).size, 27, "and no path is twice");
+  eq(new Set(table.rows.map((r) => r.path)).size, 29, "and no path is twice");
   eq(table.rows.map((r) => r.path.slice("/api/flows/".length)).sort(), [
     "board", "brief", "calib", "card", "card-x", "dispersion", "events", "flowalerts", "focus", "hist", "ideas", "market", "meta", "movers", "news", "political",
-    "pulse", "record", "regime", "relations", "roster", "scoretrack", "sector-premium", "sectors", "tide-daily", "universe", "unusual"], "the names are the ones the chain served, relations and the daily tide");
+    "pulse", "record", "regime", "relations", "roster", "scoretrack", "sector-premium", "sectors", "tide-daily", "universe", "universe-prev", "universe-x", "unusual"], "the names are the ones the chain served, relations, the daily tide and the two tables of the Screener");
 }
 
 class Ref extends Error {
@@ -246,7 +246,7 @@ async function reference(path, rc, d, s) {
     if (stored === null) return json({ status: "pending", sectors: [] });
     return passthrough(stored);
   }
-  if (path === "/api/flows/universe" || path === "/api/flows/regime" || path === "/api/flows/ideas" || path === "/api/flows/focus" || path === "/api/flows/roster" || path === "/api/flows/tide-daily") {
+  if (path === "/api/flows/universe" || path === "/api/flows/regime" || path === "/api/flows/ideas" || path === "/api/flows/focus" || path === "/api/flows/roster" || path === "/api/flows/tide-daily" || path === "/api/flows/universe-prev" || path === "/api/flows/universe-x") {
     const key = path.slice("/api/flows/".length);
     const stored = await readServed(env, key);
     if (stored === null) return json({ status: "pending" });
@@ -302,7 +302,7 @@ const NO_FRESH = { payload: '{"plain":true}', updatedAt: 0 };
 const SPLIT = { payload: '{"engine":{"status":"split","key":"card-x:NVDA"}}', updatedAt: 99, fresh: { session: "2026-09-24" } };
 const BRIEF_ROW = { payload: JSON.stringify({ sessionDate: "2026-09-24", generatedAt: "2026-09-24T21:00:00Z", refreshedAt: "2026-09-25T12:00:00Z", facts: [1] }), updatedAt: 55, fresh: { session: "2026-09-24" } };
 const KEYS = ["board:long", "board:short", "board:watch", "market", "events", "scoretrack", "meta", "political", "unusual", "movers", "sector:trix",
-  "sector:premium", "universe", "regime", "ideas", "focus", "roster", "record", "brief", "card:NVDA", "card-x:NVDA", "hist:NVDA", "flowalerts", "pulse", "news", "relations", "tide-daily"];
+  "sector:premium", "universe", "regime", "ideas", "focus", "roster", "record", "brief", "card:NVDA", "card-x:NVDA", "hist:NVDA", "flowalerts", "pulse", "news", "relations", "tide-daily", "universe-prev", "universe-x"];
 const RELATIONS_ROW = { payload: JSON.stringify({ v: 1, generatedAt: "2026-09-24T22:00:00Z", sessionDate: "2026-09-24", status: "ok", reason: null,
   basis: { market: "SPY", window: 126, from: "2026-03-25", to: "2026-09-24", q: 0.05, floor: 0.3, groupAt: 0.5, names: 3 },
   t: ["AMD", "NVDA", "TSM"], sectors: ["Technology"], sec: [0, 0, 0], bm: [171, 214, 122], r2: [48, 55, 31], n: [126, 126, 124], g: [0, 0, 0],
