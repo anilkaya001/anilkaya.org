@@ -12,8 +12,8 @@ export const MACRO_TABS = Object.freeze([["overview", "Overview"], ["rates", "Ra
 
 export const MACRO_PANES = Object.freeze({
   overview: [["mcMon", "Monitor"], ["mcCrv", "Treasury curve"], ["mcCmp", "63 sessions, rebased"], ["mcCal", "Releases"], ["mcEco", "Economy", "bx-wide"]],
-  rates: [["mcRcv", "Curve and what moved it"], ["mcRfu", "Treasury futures"], ["mcRec", "Economy"]],
-  markets: [["mcIns", "Instruments"], ["mcOne", "Instrument"], ["mcGds", "Goods, spot and by month"], ["mcCtr", "Contract curve"], ["mcPrn", "Large futures prints"]],
+  rates: [["mcRcv", "Treasury curve"], ["mcRfu", "Treasury futures"], ["mcRec", "Economy"]],
+  markets: [["mcIns", "Instruments"], ["mcOne", "Instrument"], ["mcGds", "Goods, spot and by month"], ["mcCtr", "Price by contract month"], ["mcPrn", "Large futures prints"]],
   odds: [["mcSea", "Share of years a fund rose"], ["mcOdd", "Releases and their market prices"], ["mcScr", "Names the feed picked"], ["mcNxt", "Names the feed picked", "bx-wide"]],
 });
 

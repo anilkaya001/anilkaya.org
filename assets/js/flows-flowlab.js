@@ -95,7 +95,7 @@
     const top = [];
     if (rec.throttled) top.push(topBlock("throttled", fill(STATES.throttled, { TRT: at })));
     else if (rec.stale) top.push(topBlock("kept", fill(STATES.kept, { TRT: at }) + reasonText(rec.stale)));
-    if (rec.held) top.push(topBlock("earlier", fill(STATES.earlier, { date: sessionOf(rec.body) }) + reasonText(rec.held)));
+    if (rec.held) top.push(rec.held === "quiet" ? topBlock("stored", fill(STATES.stored, { date: sessionOf(rec.body) })) : topBlock("earlier", fill(STATES.earlier, { date: sessionOf(rec.body) }) + reasonText(rec.held)));
     if (top.length) slotOf(id).replaceChildren(...top);
   }
 
