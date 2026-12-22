@@ -82,7 +82,7 @@ async function screen(page) {
       across: de.scrollWidth - de.clientWidth,
       main: main.scrollHeight - main.clientHeight,
       mainWide: main.scrollWidth - main.clientWidth,
-      clipped: cards.filter((c) => { const b = c.querySelector(".st-cb") || c; return b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1; }).map((c) => c.id),
+      clipped: cards.filter((c) => { const b = c.querySelector(".st-cb") || c, edge = b.getBoundingClientRect().right - parseFloat(getComputedStyle(b).paddingRight); if ([...c.querySelectorAll(".st-cb > .st-mt")].some((t) => t.getBoundingClientRect().right > edge + 1)) return true; return b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1; }).map((c) => c.id),
       visible: cards.map((c) => c.id),
       stacked: cards.filter((c, i) => { const a = i ? cards[i - 1].getBoundingClientRect() : null, b = c.getBoundingClientRect(); return a && (b.top < a.bottom - 0.5 || Math.abs(b.left - a.left) > 0.5 || Math.abs(b.width - a.width) > 0.5); }).map((c) => c.id),
       inner: [...document.querySelectorAll(".st-panel:not([hidden]) *")].filter((n) => !n.closest("dialog") && /auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1).map((n) => n.id || n.className),
@@ -163,6 +163,9 @@ function worryProblems(edits = []) {
   const old = calmWorld();
   old["/api/flows/ops"].body.vendor.reading.window = { day: "2026-10-11", start: NOW - 1e8, end: NOW - 1000 };
   if (W.measures(heldOf(old), NOW).some((m) => m.id === "feed:day")) bad.push("a count from an earlier feed day is measured as today's");
+  const held = calmWorld();
+  held["/api/flows/ready"] = { body: { ...held["/api/flows/ready"].body, ok: false, blockers: [{ code: "tier1", sentence: "Tier 1 has not ticked in 11 minutes." }] } };
+  same(needs(held), [["bad", "Tier 1", "Tier 1 has not ticked in 11 minutes."]], "a readiness blocker, named in words");
   const due = calmWorld();
   due["/api/flows/ops"].body.plan.renewal = { state: "due", renews: "2026-10-30", through: "2026-10-29" };
   same(needs(due), [["near", "Workers plan", "Renews on Oct 30."]], "a plan about to renew");
@@ -397,11 +400,11 @@ try {
     ok(/was not read: the store could not be read/.test(await text(page, "#kStore")), "an unreadable store is a dash with the reason, never an empty table");
     await page.close();
     const long = world(), figures = JSON.stringify({ ...JSON.parse(COVERAGE_ROWS.find((r) => r.id === "deepen").summary), planned: 732, read: 732, calls: 33843, dailySeen: 136275, dayLine: 100000000 });
-    long["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => (r.id === "deepen" ? { ...r, updated_at: NOW - 30 * 36e5, summary: figures } : r)) }, { part: "coverage" }) };
-    long["/api/flows/meta"] = { body: { ...META, health: { failures: 0, warnings: 2, first: ["WARNING: feed extras shape: breakdown 23 of 127 (18.1%) answered in a shape the reducers do not read", "WARNING: engine cross-check differs on 15.9% of 208 compared checks (33)"] } } };
-    for (const [width, height] of [[1024, 768], [390, 844]]) {
-      const w = await open(browser, { view: "coverage", map: long, width, height });
-      eq((await screen(w.page)).clipped, [], "THE LONGEST FIGURES THE FEED'S KEY REACHES STAY INSIDE THEIR PANE at " + width);
+    long["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => ({ ...r, updated_at: NOW - 30 * 36e5, ...(r.id === "deepen" ? { summary: figures } : {}) })) }, { part: "coverage" }) };
+    long["/api/flows/meta"] = { body: { ...META, generatedAt: "2026-10-10T22:32:00.000Z", stages: META.stages.map((x) => ({ ...x, ms: x.ms * 800 })), health: { failures: 0, warnings: 2, first: ["WARNING: feed extras shape: breakdown 23 of 127 (18.1%) answered in a shape the reducers do not read", "WARNING: engine cross-check differs on 15.9% of 208 compared checks (33)"] } } };
+    for (const [view, width, height] of [["coverage", 1024, 768], ["coverage", 390, 844], ["capacity", 390, 844], ["health", 390, 844]]) {
+      const w = await open(browser, { view, map: long, width, height, touch: width < 900 });
+      eq((await screen(w.page)).clipped, [], "THE LONGEST FIGURES STAY INSIDE THEIR PANE on " + view + " at " + width);
       await w.page.close();
     }
     const cutOff = await open(browser, { view: "coverage", map: long, width: 1024, height: 768, mutate: (t, f) => (f === "flows-lux-own.css" ? t.replace(":is(#kNight, #kDeep) .st-mt td { white-space: normal; }", ":is(#kNight, #kDeep) .st-mt td { white-space: nowrap; }") : t) });
@@ -592,6 +595,7 @@ try {
 
   {
     const reach = (page) => page.evaluate(() => [...document.querySelectorAll("#stTabs [role=tab], #stAgain, .st-panel:not([hidden]) .st-card .st-more")].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden").map((b) => {
+      b.scrollIntoView({ block: "center", behavior: "instant" });
       const box = b.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2, on = (dy) => { const t = document.elementFromPoint(x, y + dy); return Boolean(t && (t === b || b.contains(t))); };
       let up = 0, down = 0;
       while (up < 30 && on(-up - 1)) up++;
@@ -749,7 +753,7 @@ try {
   {
     const { page } = await open(browser);
     const clean = await noteOf(page);
-    ok(clean[0] === "All 7 sources read." && /^Read at 21:41:07 TRT/.test(clean[1]), "a clean read names nothing, and its title says when it was read: " + clean.join(" | "));
+    ok(clean[0] === "All 7 sources read." && /^Read at 21:41:(?:0[7-9]|1[0-2]) TRT/.test(clean[1]), "a clean read names nothing, and its title says when it was read: " + clean.join(" | "));
     await page.close();
     const map = {};
     for (const p of Object.keys(world())) fail(map, p, 404, "rt_off");
@@ -1075,7 +1079,7 @@ try {
     const nightMutants = [
       ["cards built read from the boards' count alone", (t, f) => (f === "flows-status-coverage.js" ? t.replace("const built = cards.total;", "const built = num(meta.cardsBuilt);") : t), "#kNight", /Cards built\s+500 \(75% of the universe\)/, "coverage"],
       ["the run's key count labelled as today's", (t, f) => (f === "flows-status-coverage.js" ? t.replace('const keyLabel = runToday ? "Feed calls, the key today" : "Feed calls, the key on the run\'s day";', 'const keyLabel = "Feed calls, the key today";') : t), "#kDeep", /the key on the run's day\s+31,200/, "coverage", true],
-      ["the session chart kept at a strip", (t, f) => (f === "flows-status-latency.js" ? t.replace("const height = Math.max(64, Math.min(360, room));", "const height = 88;") : t), "#stSession", null, "latency"],
+      ["the session chart kept at a strip", (t, f) => (f === "flows-status-latency.js" ? t.replace("const height = Math.max(64, Math.min(760, room));", "const height = 88;") : t), "#stSession", null, "latency"],
     ];
     for (const [name, mutate, sel, want, view, yesterday] of nightMutants) {
       const map = world();

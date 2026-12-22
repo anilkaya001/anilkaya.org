@@ -25,6 +25,16 @@ const MINUS = "−", DASH = "—";
 const COPY_TOTAL_ALL = "Total, all rows";
 const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\(|(?<![-\w])(?:white|black|red|green|blue|gray|grey|orange|yellow)(?![-\w])/;
 const booked = (b, w, h, o = {}) => mount(b, w, h, { html: BOOKS, ...o });
+const beams = (page) => page.$$eval("#sfPaidList .lx-tb .lx-tr, #sfNamesList .lx-tb .lx-tr", (a) => a.filter((r) => r.getClientRects().length > 0).map((r) => {
+  const cell = r.querySelector('[data-k="b"]'), svg = cell && cell.querySelector("svg");
+  return svg ? [Math.round(cell.getBoundingClientRect().width), Math.round(svg.getBoundingClientRect().width), svg.querySelectorAll("path, rect").length] : [0, 0, 0];
+}));
+const whole = (page) => page.$$eval(".sf-st tbody th", (a) => a.length > 0 && a.every((th) => {
+  const range = document.createRange();
+  range.selectNodeContents(th);
+  return range.getBoundingClientRect().right <= th.getBoundingClientRect().right + 0.5;
+}));
+const lit = (list) => list.length > 1 && list.every(([cell, svg, marks]) => cell >= 60 && Math.abs(cell - svg) <= 2 && marks > 1);
 const SIZES = [[1920, 1080], [1920, 940], [1440, 820], [1024, 768], [390, 844], [390, 664]];
 const STATIC_DIALOG = /<dialog[\s\S]*?<\/dialog>/g;
 
@@ -218,6 +228,7 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   const m = await booked(browser, 1440, 820);
   const view = expected(world, "/api/flows/ledger?scope=all");
   const rows = await tableCells(m.page, ".sf-lt");
+  ok(await whole(m.page), "every sector's name stands whole inside its cell");
   const L = view.ledger;
   eq(rows.length, 12, "the ledger shows ten entries, net before balancing and the balancing entry");
   eq(rows.map((r) => r.cells[0].t), [...L.rows.slice(0, 10).map((r) => r.short), L.net.label, L.rows[10].label], "row labels in order, net before balancing above the balancing entry");
@@ -471,6 +482,7 @@ for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, n
   eq(await m.page.$$eval("#sfTabs button", (a) => a.map((b) => [b.dataset.v, b.getAttribute("aria-selected")])), [["balance", "true"], ["ledger", "false"]], "two views, who paid first");
   eq([await heroShown(), await panels()], [true, ["sfPaid", "sfNames"]], "the first view is the hero, the sectors and the names");
   eq(await audit(m.page), [], "with nothing cut and nothing outside its panel");
+  ok(lit(await beams(m.page)), "every row draws its beam over its whole width: " + JSON.stringify(await beams(m.page)).slice(0, 200));
   eq(await m.page.textContent("#sfLeanV"), expected(world, "/api/flows/ledger").hero.lean.bar, "and it opens on the share of premium takers bought");
   await m.page.click('#sfTabs [data-v="ledger"]');
   eq([await heroShown(), await panels()], [false, ["sfLedger", "sfSide", "sfRead"]], "the books are the ledger, the sectors and the reading, without the hero");
@@ -781,6 +793,7 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["the summary that says the checks are folded when they are open", "js", [["attr($(\"sfCheckLine\"), \"aria-expanded\", String(on));", ""]], async (page) => { await page.click("#sfCheckLine"); return page.$eval("#sfCheckLine", (e) => e.getAttribute("aria-expanded") === String(!document.getElementById("sfChecks").hidden)); }],
     ["the sub-heading of the side-unknown rows left blank", "js", [["put(sub, L.groupRows.side.label);", 'put(sub, "");']], async (page) => (await page.$eval("tr.sub td", (e) => e.textContent)) === COPY.GROUP_ROWS.side.label],
     ["rows given padding they cannot fit, so the last ones are cut", "css", [[".sf-t th, .sf-t td { padding: 0 4px;", ".sf-t th, .sf-t td { padding: 12px 4px;"]], async (page) => (await audit(page)).length === 0],
+    ["a phone's sector rows measured on a head that is not laid out", "css", [[".flows-body .sf .sf-paid .sf-list .lx-tr.lx-th { height: 0; overflow: hidden; visibility: hidden; }", ".flows-body .sf .sf-paid .sf-list .lx-tr.lx-th { display: none; }"]], async (page) => lit(await beams(page)), "", { w: 390, h: 844, mount: { html: HTML } }],
     ["the row fitter switched off, so a long table is cut silently", "js", [["if (!table || !table.tBodies[0] || host.clientHeight === 0 || small()) {", "if (true) {"]], async (page) => (await audit(page)).length === 0, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
     ["the total keeps its plain name when rows are set aside", "js", [["label(cut ? WORDS.totalAll : WORDS.total);", "label(WORDS.total);"]], async (page) => (await page.$eval(".sf-st tfoot th", (e) => e.textContent)) === COPY_TOTAL_ALL, "", { w: 1000, h: 540 }],
     ["the dialog holds only the rows that were shown", "js", [["$(\"sfAllBody\").innerHTML = S.sideHtml;", "$(\"sfAllBody\").innerHTML = $(\"sfBody\").innerHTML;"]], async (page) => { await page.click("#sfAll"); return (await page.$$eval("#sfAllBody .sf-st tbody tr", (a) => a.filter((r) => getComputedStyle(r).display !== "none").length)) === DEEP_ROWS; }, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
@@ -793,14 +806,14 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["the last poll never goes late", "js", [["if (age >= late) {", "if (false) {"]], async (page) => { await page.route("**/api/flows/now*", (r) => r.abort()); await page.route("**/api/flows/ledger*", (r) => r.abort()); await page.clock.runFor(100000); return (await page.$eval('#sfStrip [data-k="poll"]', (e) => e.dataset.s)) === "stale"; }, "", { mount: { clock: "2026-10-23T14:50:00Z", phase: { phase: "rth", endsAt: "2026-10-23T20:00:00Z" } } }],
     ["every figure flashes on the first read", "js", [["return put(td, text) && was !== undefined && was !== \"pending\";", "return put(td, text);"], ["const quiet = S.key !== key || first;", "const quiet = false;"]], async (page) => (await page.$$eval(".sf-lt td.chg", (a) => a.length)) === 0],
     ["a new view flashes like a refresh", "js", [["const quiet = S.key !== key || first;", "const quiet = false;"]], async (page) => { await page.click('.sf-drill[data-scope="sector:Energy"]'); await page.waitForFunction(() => document.getElementById("sfSideT").textContent === "Names"); return (await page.$$eval("td.chg", (a) => a.length)) === 0; }],
-    ["a see-through strip floats over the panels and takes no clicks", "css", [[".sf-strip { display: flex; align-items: center;", ".sf-strip { position: fixed; right: 12px; bottom: 140px; width: 70%; pointer-events: none; z-index: 4; display: flex; align-items: center;"]], async (page) => (await obscured(page)).length === 0],
-    ["the strip floats over the panels and covers what can take focus", "css", [[".sf-strip { display: flex; align-items: center;", ".sf-strip { position: fixed; right: 12px; bottom: 140px; width: 70%; background: var(--mat-opaque); z-index: 4; display: flex; align-items: center;"]], async (page) => (await obscured(page)).length === 0],
+    ["a see-through strip floats over the panels and takes no clicks", "css", [[".sf-strip { display: flex; align-items: center;", ".sf-strip { position: fixed; right: 12px; bottom: 240px; width: 70%; pointer-events: none; z-index: 4; display: flex; align-items: center;"]], async (page) => (await obscured(page)).length === 0],
+    ["the strip floats over the panels and covers what can take focus", "css", [[".sf-strip { display: flex; align-items: center;", ".sf-strip { position: fixed; right: 12px; bottom: 240px; width: 70%; background: var(--mat-opaque); z-index: 4; display: flex; align-items: center;"]], async (page) => (await obscured(page)).length === 0],
     ["the reason left out of the resting line", "js", [["const zero = gone ? WORDS.outsideWhy + gone.r + \" \" + L.zeroLine : L.zeroLine;", "const zero = L.zeroLine;"]], async (page) => (await page.textContent("#sfCellLine")).startsWith("Outside held: "), "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
     ["a rebuilt sector table drops the keyboard's place", "js", [["if (back) back.focus({ preventScroll: true });", ""]], async (page) => { await page.focus('.sf-drill[data-scope="sector:Energy"]'); const before = await page.$eval("#sfBody", (e) => e.innerHTML); flipped = true; await page.evaluate(() => { location.hash = "#period=intraday"; }); await page.waitForFunction((b) => document.getElementById("sfBody").innerHTML !== b, before); await page.waitForTimeout(200); return (await page.evaluate(() => document.activeElement && document.activeElement.dataset.scope)) === "sector:Energy"; }, "", { mount: { respond: (u) => respondWith(flipped ? BUMPED : world)(u) } }],
     ["an undecided sign left silent for a screen reader", "js", [["'</span><span class=\"visually-hidden\">, ' + esc(pf[1].toLowerCase()) + \"</span>\" : \"\") + \"</td>\";", "'</span>' : \"\") + \"</td>\";"]], async (page) => (await page.$$eval(".sf-st td.c-taker .visually-hidden", (a) => a.length)) > 0],
     ["the ledger slot scrolls but tells no keyboard", "js", [['attr(mat, "tabindex", "0");', 'mat.removeAttribute("tabindex");']], async (page) => { await page.setViewportSize({ width: 1000, height: 540 }); await page.waitForTimeout(300); return (await page.$eval("#sfMatrix", (e) => e.scrollHeight > e.clientHeight + 1 && e.getAttribute("tabindex") === "0")); }],
     ["the label column squeezed", "css", [["@media (min-width: 1280.01px) {\n  .sf-lt .gr > td:first-child, .sf-lt .corner { width: 30%; }", "@media (min-width: 1280.01px) {\n  .sf-lt .gr > td:first-child, .sf-lt .corner { width: 6%; }"]], async (page) => (await audit(page)).length === 0],
-    ["the sector column squeezed", "css", [[".sf-st th:first-child { width: 28%; }", ".sf-st th:first-child { width: 6%; }"]], async (page) => (await audit(page)).length === 0],
+    ["the sector column squeezed", "css", [[".sf-st th:first-child { width: 25%; }", ".sf-st th:first-child { width: 6%; }"], [".sf-st th:first-child { width: 28%; }", ".sf-st th:first-child { width: 6%; }"]], (page) => whole(page)],
     ["the sign key left out of the Sectors caption", "js", [['kind === "all" && !asFlow ? capList.map(', 'false ? capList.map(']], async (page) => (await page.textContent("#sfSideCap")).startsWith("Plus (+)")],
     ["a period that is not kept drawn as an unreadable feed", "js", [['const bad = !d || d.status === "failed";', 'const bad = !d || d.status === "failed" || d.status === "unavailable";']], async (page) => (await page.$eval('#sfStrip [data-k="windows"]', (e) => e.dataset.s)) === "withheld", "#period=five"],
     ["the verdict word removed from the tilt cell on a narrow panel", "css", [["  .sf-st td.tl .vd em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }", "  .sf-st td.tl .vd em { display: none; }"]], async (page) => { const w = await page.$$eval(".sf-st td.tl .vd em", (a) => a.map((e) => getComputedStyle(e).display)); return w.length > 0 && w.every((d) => d !== "none") && (await page.$$eval(".sf-st td.tl", (a) => a.some((e) => /share|band/i.test(e.innerText)))); }, "", { mount: { world: tight } }],

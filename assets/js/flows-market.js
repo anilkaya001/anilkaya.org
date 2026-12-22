@@ -190,7 +190,9 @@
     const cut = over(el), short = all && el.textContent !== all[0];
     if (cut || short) el.title = all ? all[0] : el.textContent;
     else if (el.title) el.removeAttribute("title");
-    if (el.classList.contains("lx-meta")) el.style.visibility = cut ? "hidden" : "";
+    if (!el.classList.contains("lx-meta")) return;
+    const way = el.querySelector("button");
+    el.style.visibility = cut && !(way && way.offsetWidth) ? "hidden" : "";
   }
   let turn = 0;
   const refit = () => { room(); for (const el of root.querySelectorAll(".mk-panel:not([inert]) .ui-mod-h > :is(.ui-mod-t, .lx-meta)")) fit(el); };
