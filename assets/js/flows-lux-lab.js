@@ -91,9 +91,10 @@
       }
       s("path", { class: "lx-rule-l", d: `M0 ${base + 0.5}H${W}` }, back);
       let last = -99;
+      const kept = d.x.ticks.find((t) => t.keep), wall = kept ? Math.min(X(kept.v), W - widthOf(kept.text) / 2) - widthOf(kept.text) / 2 - 6 : W;
       for (const t of d.x.ticks) {
-        const x = Math.round(X(t.v)) + 0.5, w = widthOf(t.text) / 2;
-        if (x - w < last + 6 || x + w > W) continue;
+        const w = widthOf(t.text) / 2, x = Math.round(t === kept ? Math.min(X(t.v), W - w) : X(t.v)) + 0.5;
+        if (t !== kept && (x - w < last + 6 || x + w > wall)) continue;
         last = x + w;
         s("path", { class: "lx-rule-m", d: `M${x} ${base + 1}v4` }, back);
         s("text", { class: "lx-tx-3", x, y: base + 17, "text-anchor": x - w < 0 ? "start" : "middle", text: t.text }, back);
