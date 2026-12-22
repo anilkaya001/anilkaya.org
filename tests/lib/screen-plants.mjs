@@ -137,6 +137,8 @@ const PLANTS = [
   ["a wide pane rests on two hundred empty pixels", "sheet", [["  .sc-rest > * { flex: 1 0 auto; max-height: 96px; }\n", ""]], "fit", { sizes: [[2560, 1440]] }],
   ["a repaint takes the button from under a finger", "peek", [["if (body !== kept.body) more.replaceChildren", "more.replaceChildren"]], "hands"],
   ["a live price that lands later is not told", "peek", [["if (head !== kept.head) top.replaceChildren(", "if (kept.head === null) top.replaceChildren("]], "hands"],
+  ["a phone cannot learn what a measure is", "peek", [["if (line) tell(line); });", "});"]], "phone"],
+  ["a phone's menu carries its arrow above its words", "sheet", [['  .flows-body[data-lux="1"] .sc-sl select { background-position: right 12px top 27px, right 8px top 27px; }\n', ""]], "phone"],
   ["a press that slides off the sheet closes it", "page", [["if (e.target === e.currentTarget && began === e.target)", "if (e.target === e.currentTarget)"]], "phone"],
   ["nobody is told who stood just outside", "table", [["    main.append(near);\n", ""]], "nearby"],
   ["the names one filter short lie over the list", "table", [['near.style.top = body.offsetTop + lead + "px";', 'near.style.top = body.offsetTop + "px";']], "nearby"],

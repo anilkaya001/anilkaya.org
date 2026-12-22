@@ -20,17 +20,29 @@
     const node = h("div", { class: "sc-pk" }, top, more, list, rest);
     const kept = { head: null, body: null };
     let drawn = "", was = "";
+    const word = h("p", { class: "sc-def", role: "listitem" });
+    let told = null;
+    function tell(line) {
+      if (told) told.name.setAttribute("aria-expanded", "false");
+      told = told === line ? null : line;
+      if (!told) { word.remove(); return; }
+      word.textContent = line.tip;
+      line.el.after(word);
+      line.name.setAttribute("aria-expanded", "true");
+    }
+    list.addEventListener("click", (e) => { const el = e.target.closest(".sc-p"), line = el && [...lines.values()].find((x) => x.el === el); if (line) tell(line); });
     const set = { h: h("h2", { id: "scPkT" }, " "), p: h("p", null, " "), key: null };
     set.el = h("div", { class: "sc-pt" }, set.h, set.p);
 
     function build() {
       lines.clear();
+      told = null;
       list.replaceChildren(h("div", { class: "sc-pc" }, ...K.SCREEN_GROUPS.map(([g, name]) => {
         const open = K.MEASURES.filter((m) => m.g === g && K.columnOf(ctx.S, m.k).open), notes = [...new Set(open.map((m) => m.note).filter(Boolean))];
         if (!open.length) return null;
         const items = open.map((m) => {
-          const line = { m, col: K.columnOf(ctx.S, m.k), set: h("i", { class: "md" }), dot: h("i", { class: "dt" }), span: h("i", { class: "rg", hidden: "" }), v: text(), said: text(), tip: ctx.about(m) };
-          line.el = h("div", { class: "sc-p", role: "listitem", title: line.tip }, h("span", { class: "n" }, m.label), h("span", { class: "tr", "aria-hidden": "true" }, line.span, line.set, line.dot), h("span", { class: "v" }, line.v), h("span", { class: "visually-hidden" }, line.said));
+          const line = { m, col: K.columnOf(ctx.S, m.k), set: h("i", { class: "md" }), dot: h("i", { class: "dt" }), span: h("i", { class: "rg", hidden: "" }), v: text(), said: text(), tip: ctx.about(m), name: h("button", { type: "button", class: "n", tabindex: "-1", "aria-expanded": "false" }, m.label) };
+          line.el = h("div", { class: "sc-p", role: "listitem", title: line.tip }, line.name, h("span", { class: "tr", "aria-hidden": "true" }, line.span, line.set, line.dot), h("span", { class: "v" }, line.v), h("span", { class: "visually-hidden" }, line.said));
           lines.set(m.k, line);
           return line.el;
         });
@@ -148,7 +160,8 @@
         put(line.v, i >= 0 ? (has ? ctx.text(m.k, i) : "\u2014") : p && p.median !== null ? ctx.middle(m.k) : "\u2014");
         el.toggleAttribute("data-gone", lost);
         if (i < 0 && ctx.busy()) continue;
-        if (line.tip !== tip) el.title = line.tip = tip[0].toUpperCase() + tip.slice(1);
+        const full = tip[0].toUpperCase() + tip.slice(1);
+        if (line.tip !== full) { el.title = line.tip = full; if (line === told) word.textContent = full; }
         put(line.said, i >= 0 ? (has ? ", " + ctx.place(pc) : ", " + ctx.why(m.k, i)) : p && p.median !== null ? ", the median of the set, " + ctx.place(p.median) : ", no name in the set has a value");
       }
     }

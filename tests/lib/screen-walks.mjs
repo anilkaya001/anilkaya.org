@@ -777,6 +777,13 @@ async function phone(o) {
   p.press("#scRows tr .c-m");
   await p.still();
   b.must(sheet() && p.txt("#scSheetC") === "", "a tap on a row opens its quick look, with no count over the price");
+  const line = () => p.$$("#scSheet .sc-p").find((x) => x.querySelector(".n").textContent === "Front slope"), told2 = () => p.$$("#scSheet .sc-def").map((x) => x.textContent), slope = MEASURES.find((m) => m.k === "fs");
+  p.press(line());
+  b.must(told2().length === 1 && told2()[0].includes(slope.def) && told2()[0] === line().title && line().nextElementSibling.className === "sc-def", `a press on a line says under it what it measures, where nothing can hover: ${told2()}`);
+  p.press(p.$$("#scSheet .sc-p")[0]);
+  b.must(told2().length === 1 && !told2()[0].includes(slope.def), "another line takes its place");
+  p.press(p.$$("#scSheet .sc-p")[0]);
+  b.same(told2(), [], "and a second press folds it away");
   const veil = p.$("#scSheet"), press = (from, to) => { from.dispatchEvent(new Ev("pointerdown", { bubbles: true, clientX: 9, clientY: 9 })); to.dispatchEvent(new Ev("click", { bubbles: true })); };
   press(p.$("#scSheet .sc-pp"), veil);
   await p.still();
@@ -860,7 +867,7 @@ async function nearby(o) {
     const own = namesOf(q).length, fits = roomOf(own ? own * tall : 128), list = fits >= 3 ? told(q, fits) : [];
     b.same([names(p), p.$(".sc-near").hidden], [list, !list.length], `${q}: ${own} pass, ${near(q).length} nearly`);
   }
-  b.must(!p.$("#scNone").hidden && p.$(".sc-main").hasAttribute("data-near") && rows(p).length > 1 && p.txt(".sc-near h2") === "Nearestone filter short", "when no name passes the nearest stand under the message, however far, and are called that");
+  b.must(!p.$("#scNone").hidden && p.$(".sc-main").hasAttribute("data-near") && rows(p).length > 1 && p.txt("#" + p.$(".sc-near").getAttribute("aria-labelledby")) === "Nearestone filter short", "when no name passes the nearest stand under the message, however far, and are called that");
   finish(b, p);
   const ask = "Report within 5 sessions, IV percentile under 50", hand = await openPage(o, { size: [390, 844], touch: true, hash: "q=" + encodeURIComponent(ask) }), g = filtersOf(ask), close = near(ask).slice(0, roomOf(namesOf(ask).length * 52, 560, 52));
   await hand.still();

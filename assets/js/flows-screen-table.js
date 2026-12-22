@@ -12,7 +12,7 @@
   K.parts.table = (ctx) => {
     const table = ctx.$("scT"), head = ctx.$("scHead"), body = ctx.$("scRows"), bar = head.parentElement;
     const pool = [], marks = new Map(), also = [], alsoHead = h("tr"), alsoRows = h("tbody"), alsoT = h("table", { class: "sc-t" }, h("thead", { class: "visually-hidden" }, alsoHead), alsoRows);
-    const near = h("section", { class: "sc-near", "aria-label": "Nearly in", hidden: "" }, h("h2", { class: "sc-gt" }, document.createTextNode(""), h("small")), alsoT), main = table.parentElement, both = [table, alsoT];
+    const near = h("section", { class: "sc-near", "aria-labelledby": "scNearT", hidden: "" }, h("h2", { class: "sc-gt", id: "scNearT" }, document.createTextNode(""), h("small")), alsoT), main = table.parentElement, both = [table, alsoT];
     let cols = [], sig = "", rows = new Uint16Array(0), tall = 28, version = 0, still = 0, wide = 0, high = 0, seen = 0, tail = -1, phone = false;
 
     const markOf = (t) => {
