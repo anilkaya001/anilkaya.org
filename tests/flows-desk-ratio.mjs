@@ -640,8 +640,11 @@ try {
     await waitRows(page, 6);
     await showView(page, "lines");
     await page.waitForTimeout(300);
-    const m = await page.evaluate(() => [...document.querySelectorAll("#dkList .dk-row:not([hidden])")].map((r) => [...new Set([...r.querySelectorAll(".dk-c")].map((c) => (() => { const b = c.getBoundingClientRect(); return Math.round((b.top + b.height / 2) / 12); })()))].length));
-    ok(m.length > 0 && m.every((n) => n === 1), `at 1060 px every cell of a line sits on one row of the grid, so the narrower grid never wraps a cell onto a second row (${m.join(",")})`);
+    const m = await page.evaluate(() => [...document.querySelectorAll("#dkList .dk-row:not([hidden])")].map((r) => {
+      const mids = [...r.querySelectorAll(".dk-c")].filter((c) => c.getClientRects().length > 0).map((c) => { const b = c.getBoundingClientRect(); return b.top + b.height / 2; });
+      return [mids.length, Math.round((Math.max(...mids) - Math.min(...mids)) * 10) / 10];
+    }));
+    ok(m.length > 0 && m.every(([n, off]) => n === m[0][0] && n >= 4 && off <= 3), `at 1060 px every cell on show sits on the one row of its line, so the narrower grid never wraps a cell onto a second row (${m.map((q) => q.join(" cells within ") + " px").join(", ")})`);
     await page.close();
   }
 

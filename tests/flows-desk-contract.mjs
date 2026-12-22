@@ -921,8 +921,10 @@ try {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(server.baseURL + "/flows/desk/?risk=any&t=CCC,DDD&strategy=both&rank=annualized", { waitUntil: "domcontentloaded" });
     await settle(3);
-    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => !document.getElementById("dkT-smile").hidden, null, { timeout: 10000 });
+    eq(await page.locator("#deskSurface .ivs").count(), 0, "a smile nobody has opened is not drawn");
     await showView(page, "smile");
+    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
 
     const smileNote = async () => {
       const text = await openInfo(page.locator('#deskSurface [aria-label="About smile"]'));

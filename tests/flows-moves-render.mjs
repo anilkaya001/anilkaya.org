@@ -1012,6 +1012,8 @@ async function sectorsBlock(browser, js, P, same) {
     await press(page, "mvView", 2);
     const rows = await secRead(page, "#mvSec");
     same(rows.map(secKey), [["Tie A", "Tie A", "1 name", "+1.0", "0 \u00b7 0%", false], ["Tie B", "Tie B", "1 name", "+1.0", "0 \u00b7 0%", false], ["Line", "Line", "6 names", "+0.2", "2 \u00b7 33%", false], ["Flat", "Flat", "1 name", "0.0", "0 \u00b7 0%", false], ["Ghost", "Ghost", M.WHY_NO_IV, DASH, DASH, true], ["Soon", "Soon", M.WHY_ALL_EVENT, DASH, DASH, false]], "hand worked: ties by name, 0 and 0.4 give 0.2, two of six beyond 2 are 33%, -0.04 is a flat 0.0, the dashes with their reasons, SPY left out");
+    const line = (await page.evaluate(() => window.__strip)).filter((q) => q[0] === "Line").pop();
+    same(line ? line[1].map((q) => q[0]).sort() : null, ["L1", "L2", "L3", "L4", "L5", "L6"], "the row draws the six names it counts, and not SPY, which carries the same sector");
     P(rows[4].title === M.WHY_NO_IV && rows[5].title === M.WHY_ALL_EVENT && rows[4].label === "Ghost, no median. " + M.WHY_NO_IV, "a dash carries its reason, spoken too");
     await page.evaluate(() => document.querySelector('#mvSec .mv-srow[data-sector="Ghost"]').click());
     same(await page.locator("#mvSector").inputValue(), "", "a sector nothing was measured in cannot be chosen");

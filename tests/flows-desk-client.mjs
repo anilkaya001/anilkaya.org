@@ -644,8 +644,9 @@ try {
     ok(payload.ivSurface.status === "ok", `the fixture yields a surface (${payload.ivSurface.status})`);
     const page = await openDesk(browser, { payloads: { SMI: payload }, query: "?t=SMI&strategy=both", errors });
     await ready(page, 3);
-    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => !document.getElementById("dkT-smile").hidden, null, { timeout: 10000 });
     await showView(page, "smile");
+    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
     const note = await openInfo(page, page.locator('#deskSurface [aria-label="About smile"]'));
     await closeInfo(page);
     ok(/feed.s implied volatility for that contract.s last transaction/.test(note), "the smile says each cell is the feed's last-transaction volatility");
