@@ -1288,7 +1288,7 @@
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
         const held = window.FlowsUI.luxName ? window.FlowsUI.luxName.held(STATE.card) : null;
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, state: STATE, expiry: () => (GLANCE.mount === glance ? glance.expiry() : null), onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
@@ -1778,7 +1778,7 @@
         return {
           title: "Two worlds", asOf: eng.asOf || null,
           lead: "The market's price of the future against the future this name's own history implies, on one price axis at the " + e.expiry + " expiry (" + e.dte + " days, " + e.sessions + " sessions).",
-          facts: [["Implied (Q)", (e.smile.method === "flat" ? "a lognormal density at the one volatility published for this expiry" : "the risk-neutral density of the fitted " + (e.smile.method || "smile").toUpperCase() + " smile") + ", forward " + F.px(e.forward.F)],
+          facts: [["Implied (Q)", (e.smile.method === "flat" ? "a lognormal density at the one volatility published for this expiry" : "the risk-neutral density of " + (e.smile.method === "curve" ? "the quoted curve" : "the fitted " + (e.smile.method || "smile").toUpperCase() + " smile")) + ", forward " + F.px(e.forward.F)],
             ["Real world (P)", eng.pLaw ? "the engine's " + (eng.pLaw.model || "real-world").toUpperCase() + " law at " + e.sessions + " sessions, drift-neutral to the forward" : null],
             ["Implied 68% range", d.qBand ? F.px(d.qBand[0]) + " – " + F.px(d.qBand[1]) : null], ["Real-world 68% range", d.pBand ? F.px(d.pBand[0]) + " – " + F.px(d.pBand[1]) : null],
             ["Smile fit", e.smile ? "RMSE " + fx(e.smile.rmseIvPts, 3) + " vol pts" + SEP + e.smile.n + " strikes" : null], ["Law grade", eng.pLaw ? String(eng.pLaw.grade) + " of 3" : null],

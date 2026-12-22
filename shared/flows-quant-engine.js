@@ -1,5 +1,5 @@
 import { black76, impliedVolB76, bsmGreeks, forwardOf, parityForward, touchProbability } from "./flows-quant-bs.js";
-import { asSlice, sliceVolK, sliceTotalVariance, sliceSkewSlope, prepareQuotes, fitSlice, skewMetrics, isRawSvi } from "./flows-quant-smile.js";
+import { asSlice, sliceVolK, sliceTotalVariance, sliceSkewSlope, prepareQuotes, fitSlice, skewMetrics, shapeOf, storedParams } from "./flows-quant-smile.js";
 import {
   lawFromSlice, lawLognormal, lawBinned, lawPdf, lawHinge, lawMean, lawQuantile, lawProb,
   binsAtHorizon, overlayJumps, binnedFromLognormal, gaussLegendre, MIN_HORIZON_SESSIONS,
@@ -10,6 +10,7 @@ import {
 } from "./flows-quant-structures.js";
 import { yearFraction, sessionsBetween, remainingSessions, calendarDays, isMonthly, etDayOf } from "./flows-quant-time.js";
 import { calibrateSurface, refineChain } from "./flows-quant-essvi.js";
+import { packBands } from "./flows-quant-bands.js";
 import { smileGate } from "./flows-gate.js";
 
 export const ENGINE_VERSION = "q1";
@@ -406,7 +407,7 @@ export function sliceGate(slice) {
       method: slice.method, params: slice.params, n: slice.n || null, rmseIvPts: roundTo(slice.rmseIvPts, 3),
       fitInTwoSided: rpr(slice.fitInTwoSided), twoSided: Number.isInteger(slice.twoSided) ? slice.twoSided : null,
       kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,
-      dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null,
+      dk: fin(slice.dk) ? roundTo(slice.dk, 4) : null, atmIv: rv(sliceVolK(slice, 0)),
     });
     GATED.set(slice, verdict);
   }
@@ -428,7 +429,7 @@ export function fitGrade(slice, dependsOnWings) {
   const verdict = sliceGate(slice);
   if (verdict.state === "flat" && !dependsOnWings) return { g: 2, why: "fit.flat" };
   if (!verdict.sound) return { g: 0, why: "fit.withheld." + verdict.state };
-  if (slice.method === "svi" || slice.method === "essvi" || slice.method === "svi-af") {
+  if (slice.method === "svi" || slice.method === "essvi" || slice.method === "svi-af" || slice.method === "curve") {
     if ((fis === null || fis >= ENGINE_LINES.FIT_CLEAN_IN_SPREAD) && (rmse === null || rmse <= ENGINE_LINES.FIT_RMSE_PTS) && !slice.why) return { g: 3, why: null };
     if (fis !== null && fis >= ENGINE_LINES.FIT_FAIR_IN_SPREAD && !slice.why) return { g: 2, why: "fit.in-spread" };
     return { g: 1, why: slice.why || "fit.out-of-spread" };
@@ -640,7 +641,7 @@ function priceCandidate(cand, ctx) {
     liquidity: liq,
     model: { g: laws.main ? laws.grade : 0, why: laws.main ? laws.why : laws.why === "world.event-missing" ? laws.why : "model.none" },
     edge: edgeGrade(edges.map((e, i) => ({ edge: e, evP: evPs[i] })).filter((x) => x.edge !== null), Math.abs(natural - fill) * LOT),
-    event: eventGrade(evB, front.slice.method, ctx.eventMoves),
+    event: eventGrade(evB, shapeOf(front.slice), ctx.eventMoves),
   };
   const g = combineGrade(parts, { undefinedRisk: fam.risk === "undefined", stale: !!ctx.stale });
   const out = {
@@ -790,14 +791,13 @@ export function heldCalendar(a, b, n = 200) {
   return { worst, at };
 }
 
-export function settleExpiries(list) {
-  if (!Array.isArray(list) || !list.length) return { list, surface: null };
+function settleSlices(list) {
   const held = (e) => !!(e && e.slice && EVENT_HELD.includes(e.slice.method));
   const idx = [];
   list.forEach((e, i) => { if (!held(e)) idx.push(i); });
-  if (idx.length < 2) return { list, surface: null };
+  if (idx.length < 2) return { list, surface: null, clean: true };
   const cal = idx.length ? calibrateSurface(idx.map((i) => ({ T: list[i].T, F: list[i].F, D: list[i].D, points: list[i].points }))) : null;
-  if (!cal && idx.length === list.length) return { list, surface: null };
+  if (!cal && idx.length === list.length) return { list, surface: null, clean: true };
   const next = list.slice();
   const tuned = cal ? refineChain(idx.map((i, j) => ({ slice: cal.slices[j], orig: list[i].slice, points: list[i].points }))) : null;
   if (cal) idx.forEach((i, j) => { const sl = tuned.slices[j]; if (sl) next[i] = expiryFromFit({ ...list[i], slice: sl }); });
@@ -816,14 +816,33 @@ export function settleExpiries(list) {
     violations.push({ kind: "quotes", from: list[idx[v.from]].expiry, to: list[idx[v.to]].expiry, gap: r6(v.gap) });
     for (const i of [idx[v.from], idx[v.to]]) if (next[i] !== list[i]) { next[i] = list[i]; own.push(list[i].expiry); }
   }
-  const ok = (cal ? cal.check.calendar.ok && cal.check.butterfly.ok : true) && !violations.length;
+  const clean = cal ? cal.check.calendar.ok && cal.check.butterfly.ok : true, ok = clean && !violations.length;
   const surface = {
     method: "essvi", ok, checked: Math.max(0, next.length - 1),
     worstGap: cal ? r6(cal.check.calendar.worst) : null, minG: cal ? r6(cal.check.butterfly.worst) : null,
     calibrated: cal ? cal.calibrated : 0, refined: tuned ? tuned.refined : 0, interpolated: cal ? idx.filter((i, j) => cal.slices[j] && cal.slices[j].method === "essvi-interp").map((i) => list[i].expiry) : [],
     held: list.filter(held).map((e) => e.expiry), own, repaired: [], violations, flat: next.filter((e) => e.slice && e.slice.method === "flat").map((e) => e.expiry),
   };
-  return { list: next, surface: next.length < 2 ? null : surface };
+  return { list: next, surface: next.length < 2 ? null : surface, clean };
+}
+
+function takeCurves({ list, surface, clean }, curve) {
+  const got = curve(list.map((e) => ({ slice: e.slice, points: e.points }))), taken = new Set();
+  const next = list.map((e, i) => {
+    const slice = got[i] && got[i].slice;
+    if (!slice) return e;
+    taken.add(e.expiry);
+    return expiryFromFit({ ...e, slice });
+  });
+  if (!surface || !taken.size) return { list: next, surface };
+  const violations = surface.violations.filter((v) => v.kind !== "event" || !(taken.has(v.from) || taken.has(v.to)));
+  return { list: next, surface: { ...surface, ok: clean && !violations.length, violations, flat: surface.flat.filter((x) => !taken.has(x)), curves: taken.size } };
+}
+
+export function settleExpiries(list, { curve = null } = {}) {
+  if (!Array.isArray(list) || !list.length) return { list, surface: null };
+  const settled = settleSlices(list);
+  return typeof curve === "function" ? takeCurves(settled, curve) : { list: settled.list, surface: settled.surface };
 }
 
 export function expiryFit(e) {
@@ -1044,7 +1063,7 @@ export function runEngine(input) {
     list.push(ex);
     prev = ex.slice;
   }
-  const settled = settleExpiries(list);
+  const settled = settleExpiries(list, { curve: input.curve });
   list = settled.list;
   const setup = setupEngine({ ...input, asOf: asOfMs }, list);
   const { asOfDay, expiries, facts, state, ctx, putSkewPct } = setup;
@@ -1107,9 +1126,9 @@ export function runEngine(input) {
     liquidity: { tier: tier.tier, medianRelSpread: rpr(tier.median) },
     surface: settled.surface,
     expiries: list.map((e) => ({
-      expiry: e.expiry, dte: e.dte, sessions: e.sessions, hSessions: rp(e.hSessions), T: rv(e.T),
+      expiry: e.expiry, dte: e.dte, sessions: e.sessions, hSessions: rp(e.hSessions), T: input.curve ? roundTo(e.T, 7) : rv(e.T),
       forward: { F: rp(e.F), D: roundTo(e.D, 8), r: rv(e.r), qImpl: rv(e.qImpl), pairs: e.forward.pairs, method: e.forward.method },
-      smile: smileSummary(e.slice),
+      smile: smileSummary(e.slice), ...bandsOf(e, input.curve),
     })),
     families: families.map((f) => ({ family: f.family, score: roundTo(f.score, 4), rules: f.rules, veto: f.veto, expiry: f.choice ? f.choice.front.expiry : null })),
     structures, ideas: ranking.ideas, noTrade: ranking.noTrade,
@@ -1117,6 +1136,11 @@ export function runEngine(input) {
   if (v2) out.rank = "v2";
   if (input.fits) out.fits = list.map(expiryFit);
   return out;
+}
+
+function bandsOf(e, curve) {
+  const bands = curve ? packBands(e.points, Math.sqrt(sliceTotalVariance(e.slice, 0) || 0)) : null;
+  return bands ? { bands } : {};
 }
 
 function buildMulti(familyId, variant, choice, state, levels) {
@@ -1153,12 +1177,10 @@ function strikeFrom(slice, strikes, absDelta, type) {
 export function smileSummary(slice) {
   const sk = slice.method === "mixture" ? null : skewMetrics(slice);
   return {
-    method: slice.method, n: slice.n || null, fitInSpread: rpr(slice.fitInSpread),
+    method: slice.method, ...(slice.method === "curve" ? { base: slice.base, knots: slice.knots } : {}), n: slice.n || null, fitInSpread: rpr(slice.fitInSpread),
     fitInTwoSided: rpr(slice.fitInTwoSided), twoSided: Number.isInteger(slice.twoSided) ? slice.twoSided : null, rmseIvPts: roundTo(slice.rmseIvPts, 3),
     atmIv: rv(sliceVolK(slice, 0)),
-    params: isRawSvi(slice.method)
-      ? Object.fromEntries(["a", "b", "rho", "m", "sigma"].map((k) => [k, roundTo(slice.params[k], 8)]))
-      : Object.fromEntries(Object.keys(slice.params).sort().map((k) => [k, roundTo(slice.params[k], 8)])),
+    params: storedParams(slice),
     rr25: sk ? rv(sk.rr25) : null, bf25: sk ? rv(sk.bf25) : null,
     checks: slice.checks && slice.checks.butterfly ? { ok: slice.checks.ok, minG: roundTo(slice.checks.butterfly.minG, 6) } : null,
     kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,

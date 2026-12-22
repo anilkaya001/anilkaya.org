@@ -72,6 +72,15 @@ export function overlayAll(quantRows, bodies) {
   return { rows, px, at, thinned, matched, quoted, thin, first, last };
 }
 
+export function fundQuotesOf({ mode, sessionDate, ...source }) {
+  const closeMs = sessionClose(sessionDate);
+  return async (tickers) => {
+    if (mode !== "cards") return { bodies: new Map(), whyOf: new Map(), closeMs };
+    const { bodies, whyOf } = await loadPreclose({ tickers, sessionDate, ...source });
+    return { bodies, whyOf, closeMs };
+  };
+}
+
 function dryPreclose(tickers, { quantRows, sessionDate, spotOf }) {
   const closeMs = sessionClose(sessionDate);
   const fake = new Map(tickers.map((t) => [t, fakePreclose(t, quantRows.get(t), { sessionDate, closeMs, px: spotOf(t) })]));
@@ -94,6 +103,7 @@ export async function runPreclose(ctx) {
   await stages.run("preclose", async () => {
     const tickers = [...quantRows.keys()].sort();
     const source = DRY_RUN ? dryPreclose(tickers, { quantRows, sessionDate, spotOf: quantInputs.spotOf }) : {};
+    const fundQuotes = fundQuotesOf({ mode, sessionDate, ...(DRY_RUN ? { list: async () => ({ keys: {} }) } : {}) });
     const { bodies, why, listed, whyOf } = await loadPreclose({ tickers, sessionDate, allowFixture: DRY_RUN, ...source });
     const laid = overlayAll(quantRows, bodies);
     for (const ticker of laid.thinned) whyOf.set(ticker, "thin");
@@ -106,7 +116,7 @@ export async function runPreclose(ctx) {
     const said = Object.entries(why).map(([k, v]) => k + " " + v).join(", ");
     if (!laid.rows.size) {
       console.warn(`  preclose: no usable snapshot for ${tickers.length} name(s)${said ? " (" + said + ")" : ""} — the comparison is empty tonight`);
-      Object.assign(ctx, { preclose: { mode, pass: null, px: laid.px, at: laid.at, closeMs, whyOf, names, tally: null, cards: emptyCards() } });
+      Object.assign(ctx, { preclose: { mode, pass: null, px: laid.px, at: laid.at, closeMs, whyOf, names, tally: null, cards: emptyCards(), fundQuotes } });
       return;
     }
     const pass = QP.preparePass({
@@ -115,7 +125,7 @@ export async function runPreclose(ctx) {
     });
     console.log(`  preclose (${mode}): ${laid.rows.size} of ${tickers.length} name(s) carry quotes read before the close, ` +
       `${laid.matched} of ${laid.quoted} quoted contract(s) matched, ${pass.preps.size} name(s) fitted from them` + (said ? `; not used: ${said}` : ""));
-    Object.assign(ctx, { preclose: { mode, pass, px: laid.px, at: laid.at, closeMs, whyOf, names, tally: { post: emptyTally(), pre: emptyTally() }, cards: emptyCards() } });
+    Object.assign(ctx, { preclose: { mode, pass, px: laid.px, at: laid.at, closeMs, whyOf, names, tally: { post: emptyTally(), pre: emptyTally() }, cards: emptyCards(), fundQuotes } });
   }, (error) => {
     console.warn(`  preclose: ${error.message} — the cards stand on the quotes read tonight`);
   });

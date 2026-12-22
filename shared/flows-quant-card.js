@@ -1,11 +1,12 @@
 import { parityForward, black76, bsmGreeks, impliedVolB76, normPdf, forwardDelta, CONTRACT_SHARES } from "./flows-quant-bs.js";
-import { asSlice, sliceVolK, sliceTotalVariance, skewMetrics, eventTermFit, eventShape, sliceCallU, slicePutU, sviW, sviG, SMILE_LINES, isRawSvi } from "./flows-quant-smile.js";
+import { asSlice, sliceVolK, sliceTotalVariance, skewMetrics, eventTermFit, eventShape, sliceCallU, slicePutU, sviW, sviG, SMILE_LINES, isRawSvi, shapeOf, curveBase, curveSpline } from "./flows-quant-smile.js";
 import { impliedMove, lawFromSlice, lawBinned, binsAtHorizon, modelFreeWindow, rndMoments, MIN_HORIZON_SESSIONS } from "./flows-quant-density.js";
 import {
   runEngine, buildExpiry, ENGINE_VERSION, ENGINE_LINES, expiryProfile, normaliseLeg, lawIntervalsProb, lawExpect,
   expiryFromFit, setupEngine, cardCarry, settleExpiries, rankModeOf, roundTo,
 } from "./flows-quant-engine.js";
 import { gammaProfile } from "./flows-quant-dealer.js";
+import { ownFit } from "./flows-gate.js";
 import { etDayOf, calendarDays, yearFraction, sessionsBetween, remainingSessions, isMonthly, shiftDay, SESSIONS_PER_YEAR } from "./flows-quant-time.js";
 
 export { rankModeOf };
@@ -198,7 +199,7 @@ export function chooseRate({ parity = null, treasury = null } = {}) {
   return { r: ENGINE_LINES.RATE_FALLBACK, method: "constant", n: 0 };
 }
 
-export function buildSlices(expiries, { spot, asOfMs, rate, event = null } = {}) {
+export function buildSlices(expiries, { spot, asOfMs, rate, event = null, curve = null } = {}) {
   const L = QUANT_CARD_LINES;
   const asOfDay = etDayOf(asOfMs);
   const eligible = (expiries || [])
@@ -218,7 +219,7 @@ export function buildSlices(expiries, { spot, asOfMs, rate, event = null } = {})
     built.push(ex);
     prev = ex.slice;
   }
-  const settled = settleExpiries(built);
+  const settled = settleExpiries(built, { curve });
   return { built: settled.list, input: eligible, surface: settled.surface };
 }
 
@@ -261,7 +262,7 @@ function fitGradeOf(slice) {
   if (!slice) return 0;
   if (slice.method === "flat") return 1;
   if (fin(slice.fitInSpread) && slice.fitInSpread < ENGINE_LINES.FIT_FAIR_IN_SPREAD) return 1;
-  if (slice.method === "svi" && !slice.why && (slice.fitInSpread === null || slice.fitInSpread >= ENGINE_LINES.FIT_CLEAN_IN_SPREAD)) return 3;
+  if (ownFit(slice) && !slice.why && (slice.fitInSpread === null || slice.fitInSpread >= ENGINE_LINES.FIT_CLEAN_IN_SPREAD)) return 3;
   return 2;
 }
 
@@ -595,7 +596,7 @@ export function runCardEngine(input) {
     rateMethod: input.rate && typeof input.rate.method === "string" ? input.rate.method : "fallback",
     expiries: input.expiries, facts: factMap(input.facts), state: engineState(input.state), pLaw: input.pLaw || null,
     levels: input.levels || null, event: input.event || null, stale: !!input.stale, curves: false,
-    topFamilies: input.topFamilies, fits: !!input.fits, rank: input.rank,
+    topFamilies: input.topFamilies, fits: !!input.fits, rank: input.rank, curve: input.curve,
   });
   const block = compactEngine(out, {
     atr: input.atr, rate: input.rate, facts: input.facts, state: engineState(input.state), levels: input.levels,
@@ -629,7 +630,7 @@ export function bookRows(calls, puts, ticker) {
 
 function transferredSlice({ entry, T, F, D, K, iv }) {
   const smile = entry && entry.smile;
-  if (!smile || !isRawSvi(smile.method) || !smile.params) return null;
+  if (!smile || !isRawSvi(shapeOf(smile)) || !smile.params) return null;
   const p = smile.params;
   if (!["a", "b", "rho", "m", "sigma"].every((key) => fin(p[key]))) return null;
   const k = Math.log(K / F);
@@ -712,7 +713,7 @@ function nearestSmile(expiries, expiry, T) {
   if (!Array.isArray(expiries)) return null;
   let best = null, gap = Infinity;
   for (const e of expiries) {
-    if (!e || !fin(e.T) || !(e.T > 0) || !e.smile || !isRawSvi(e.smile.method)) continue;
+    if (!e || !fin(e.T) || !(e.T > 0) || !e.smile || !isRawSvi(shapeOf(e.smile))) continue;
     const d = e.expiry === expiry ? 0 : Math.abs(Math.log(e.T / T));
     if (d < gap) { gap = d; best = e; }
   }
@@ -815,8 +816,10 @@ export function labSetup(input) {
 
 export function sliceFromSummary(e) {
   if (!e || !e.forward || !e.smile) return null;
-  const params = e.smile.params || {};
-  return asSlice({ method: e.smile.method, T: e.T, F: e.forward.F, D: e.forward.D, params });
+  const { method, base, knots, params = {} } = e.smile, at = { method, T: e.T, F: e.forward.F, D: e.forward.D, params: params || {} };
+  if (method !== "curve") return asSlice(at);
+  const slice = { ...at, base, knots };
+  return curveSpline(slice) ? slice : curveBase(slice);
 }
 
 export function lawAtSessions(pLaw, { sessions, hSessions, forwardOverSpot = 1, S }) {

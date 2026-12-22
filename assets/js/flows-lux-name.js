@@ -403,6 +403,11 @@
     for (const l of list) { const a = bound(l.x - l.w / 2, 0, room - l.w), b = a + l.w; if (l.x >= 0 && l.x <= room && kept.every((k) => b + 7 <= k.a || a >= k.b + 7)) kept.push({ ...l, a, b }); }
     return kept;
   }
+  let pen = null;
+  function wide(t) {
+    if (!pen) { pen = document.createElement("canvas").getContext("2d"); pen.font = "11px " + getComputedStyle(document.body).fontFamily; }
+    return pen.measureText(t).width;
+  }
   function strikes(d) {
     const el = h("div", { class: "lx-plot ln-strikes" }), { row, dom, lo, hi, spot, marks } = d;
     stage(el, (host, W, H) => {
@@ -414,20 +419,24 @@
       for (const m of lines) s("path", { class: "ftg-lv ftg-lv-" + m.kind, d: "M" + f1(X(m.px)) + " " + a0 + "V" + a1 + "M" + f1(X(m.px)) + " " + b0 + "V" + b1 }, svg);
       if (inside(spot)) s("path", { class: "ftg-spotline", d: "M" + f1(X(spot)) + " " + a0 + "V" + a1 + "M" + f1(X(spot)) + " " + b0 + "V" + b1 }, svg);
 
-      if (!solo) text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held.toLowerCase() : ""), "lx-tx-2 ln-over");
+      const head = solo ? null : text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held.toLowerCase() : ""), "lx-tx-2 ln-over");
       if (dom.lo === null) text(svg, R / 2, (a0 + a1) / 2, d.why.smile || "No smile at this expiry", "lx-tx-3", "middle");
       else {
         const Y = (v) => a1 - (bound(v, dom.lo, dom.hi) - dom.lo) / (dom.hi - dom.lo) * (a1 - a0);
         for (const v of d.ticks) { s("path", { class: "lx-hair", d: "M0 " + f1(Y(v)) + "H" + f1(R) }, svg); text(svg, W, Y(v) + 4, F.pct(v, 0), "lx-tx-3", "end"); }
-        const run = dom.pts.filter((p) => p[1] !== null).map((p) => [X(p[0]), Y(p[1])]);
+        const run = dom.pts.filter((p) => p[1] !== null).map((p) => [X(p[0]), Y(p[1])]), wk = d.quoted(X, Y);
+        if (wk.n) s("path", { class: "ftg-wk", d: wk.d, "data-n": wk.n }, svg);
         if (run.length > 1) beam(svg, smooth(run), { tone: "white", w: 1.5, k: 0.45 });
         else if (num(row.atm) !== null) s("path", { class: "ftg-nf", d: "M0 " + f1(Y(row.atm)) + "H" + f1(R) }, svg);
-        for (const [K, v] of row.quotes) if (inside(K) && v >= dom.lo && v <= dom.hi) s("circle", { class: "ftg-qd", cx: f1(X(K)), cy: f1(Y(v)), r: 1.8 }, svg);
-        for (const [K, v, cls] of dom.sk ? [[dom.sk.Kp, dom.sk.ivp, "ftg-d25p"], [dom.sk.Kc, dom.sk.ivc, "ftg-d25c"]] : []) if (inside(K) && v >= dom.lo && v <= dom.hi) s("circle", { class: cls, cx: f1(X(K)), cy: f1(Y(v)), r: 3.6 }, svg);
+        const shown = ([K, v]) => inside(K) && v >= dom.lo && v <= dom.hi, deltas = (dom.sk ? [[dom.sk.Kp, dom.sk.ivp, "ftg-d25p"], [dom.sk.Kc, dom.sk.ivc, "ftg-d25c"]] : []).filter(shown);
+        if (!wk.n) for (const [K, v] of row.quotes.filter(shown)) s("circle", { class: "ftg-qd", cx: f1(X(K)), cy: f1(Y(v)), r: 1.8 }, svg);
+        for (const [K, v, cls] of deltas) s("circle", { class: cls, cx: f1(X(K)), cy: f1(Y(v)), r: 3.6 }, svg);
+        if (d.inside) d.inside(svg, { n: wk.n, head: head && head.getComputedTextLength(), end: R, run, box: [pad + 2, a0 + 1, R - 2, a1 - 2],
+          shut: wk.ends.map(([K, a, b]) => [X(K) - 3, a - 3, X(K) + 3, b + 3]).concat(deltas.map(([K, v]) => [X(K) - 8, Y(v) - 8, X(K) + 8, Y(v) + 8]), lines.map((m) => m.px).concat(inside(spot) ? [spot] : []).map((K) => [X(K) - 2, a0, X(K) + 2, a1])) });
       }
 
       const seen = d.strikes.map((K, i) => [K, row.gamma ? row.gamma[i] : null]).filter(([K, g]) => inside(K) && g !== undefined), big = seen.filter(([, g]) => num(g) !== null && g !== 0).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
-      if (!solo) text(svg, 0, b0 - 8, d.traded ? "Traded by strike" : "Dealer gamma by strike, per 1%", "lx-tx-2 ln-over");
+      if (!solo) text(svg, 0, b0 - 8, d.traded ? "Traded by strike" : "Dealer gamma by strike, per 1%", "lx-tx-2 ln-over" + (d.traded ? "" : " ln-gh"));
       if (solo) s("path", { class: "lx-hair", d: "M0 " + b1 + "H" + f1(R) }, svg);
       else if (!big) { text(svg, R / 2, (b0 + b1) / 2, row.gamma ? "No gamma at these strikes" : d.why.gamma || "No gamma at this expiry", "lx-tx-3", "middle"); s("path", { class: "lx-hair", d: "M0 " + b1 + "H" + f1(R) }, svg); }
       else {
@@ -810,5 +819,5 @@
   document.addEventListener("oracle:pill", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, claims, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, wide, claims, cited, runs, spans, fitReading, say, model }) }));
 })();

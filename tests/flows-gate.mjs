@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { SMILE_GATE, GATE_STATES, OPEN_WINDOW, smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes } from "../shared/flows-gate.js";
+import { SMILE_GATE, GATE_STATES, OPEN_WINDOW, smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes, missLine, ownFit, OWN_CURVE_QUOTES } from "../shared/flows-gate.js";
 import { SMILE_LINES, quoteSpacing, sigmaFloor, ssviPhi, fitStats, twoSidedOf } from "../shared/flows-quant-smile.js";
 import { ENGINE_LINES } from "../shared/flows-quant-engine.js";
 import { loadMutated, ROOT } from "./truth/mutants.mjs";
@@ -55,8 +55,18 @@ function battery(G) {
   say(st(svi({ method: "svi-repaired", n: 7 })) === "sound" && st(svi({ method: "svi-repaired", n: 6 })) === "thin", "so does a repaired one");
   say(st({ method: "ssvi", n: 4, params: { rho: 0 } }) === "sound" && st({ method: "ssvi", n: 3, params: { rho: 0 } }) === "thin", "an SSVI curve needs four");
   say(st({ method: "mixture", n: 6, params: {} }) === "sound" && st({ method: "mixture", n: 5, params: {} }) === "thin", "a mixture needs six");
-  say(st(svi({ rmseIvPts: 3 })) === "sound" && st(svi({ rmseIvPts: 3.001 })) === "loose", "a fit more than three volatility points from its quotes is loose");
+  say(st({ method: "curve", base: "essvi", n: 6, rmseIvPts: 0.2, atmIv: 0.15, dk: 0.02, kq: [-0.2, 0.1], params: { sigma: 0.0001 } }) === "sound" && st({ method: "curve", base: "essvi", n: 5, rmseIvPts: 0.2, atmIv: 0.15, params: { sigma: 0.3 } }) === "thin", "A QUOTED CURVE NEEDS SIX, and the corner of the slice beneath it is not its own: it is read at its knots");
+  const own = (o) => G.ownFit({ method: "curve", base: "essvi", twoSided: 8, fitInTwoSided: 1, ...o });
+  say(own() === true && own({ twoSided: 7 }) === false && own({ twoSided: null }) === false && own({ twoSided: undefined }) === false, "A CURVE IS THE EXPIRY'S OWN FIT FROM EIGHT TWO-SIDED QUOTES: on six or seven it is drawn, and still leans on the slice its neighbours shaped");
+  say(own({ fitInTwoSided: 0.8 }) === true && [0.799, null, undefined].every((fitInTwoSided) => own({ fitInTwoSided }) === false), "AND ONLY WHERE FOUR OF THEM IN FIVE LIE INSIDE: a slice whose wing alone was bent is no fit of its own where it missed its quotes before");
+  say(own({ base: "svi", twoSided: 7, fitInTwoSided: 0.5 }) === true && G.ownFit(svi()) === true && ["essvi", "essvi-interp", "svi-af", "svi-repaired", "mixture", "flat"].every((method) => G.ownFit({ method, twoSided: 40 }) === false) && G.ownFit(null) === false, "as an SVI fitted to its quotes alone is, with a curve on it or without, and as no borrowed, repaired or mixed fit is");
+  const at = (level, rmse) => st(svi({ atmIv: level, rmseIvPts: rmse }));
+  say(at(0.6, 3) === "sound" && at(0.6, 3.001) === "loose", "a fit more than three volatility points from its quotes is loose");
+  say(at(0.15, 1.2) === "sound" && at(0.15, 1.201) === "loose", "AND SO IS ONE THAT MISSES BY MORE THAN EIGHT PER CENT OF ITS LEVEL: at fifteen per cent of volatility the line is 1.2 points, where three would be a fifth of the level");
+  say(at(1.5, 3) === "sound" && at(1.5, 3.001) === "loose" && at(0.375, 3) === "sound" && at(0.374, 3) === "loose", "whichever is nearer: from 37.5 per cent up the three points stand");
+  say([null, undefined, 0, -0.2, "0.15"].every((level) => at(level, 3) === "sound" && at(level, 3.001) === "loose") && G.missLine(null) === 3 && Math.abs(G.missLine({ atmIv: 0.2 }) - 1.6) < 1e-12, "a card that stores no level keeps the three points alone");
   const wide = (o = {}) => svi({ rmseIvPts: 5, fitInSpread: 1, fitInTwoSided: 0.8, twoSided: 10, ...o });
+  say(st(wide({ atmIv: 0.15, rmseIvPts: 1.5 })) === "sound" && st(wide({ atmIv: 0.15, rmseIvPts: 1.5, fitInTwoSided: 0.2 })) === "loose", "at a low level too, a miss past the line is excused only inside the spreads of four in five of its quotes");
   say(st(wide()) === "sound" && G.insideWideQuotes(wide()) === true,
     "A FIT FIVE POINTS FROM THE MIDS IS DRAWN WHEN IT SITS INSIDE THE SPREAD OF FOUR IN FIVE OF ITS TWO-SIDED QUOTES: the quotes are wide and do not contradict it");
   say(st(wide({ fitInTwoSided: 0.7999 })) === "loose" && st(wide({ fitInTwoSided: 0.8 })) === "sound", "the share's line is four in five, from both sides");
@@ -98,7 +108,7 @@ function battery(G) {
   return out;
 }
 
-eq(battery({ smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes }), [], "the gate holds every line from both sides");
+eq(battery({ smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes, missLine, ownFit }), [], "the gate holds every line from both sides");
 eq(GATE_STATES.slice().sort(), ["bound", "flat", "loose", "none", "sound", "thin"], "six states, and no other");
 ok(Object.isFrozen(SMILE_GATE) && Object.isFrozen(SMILE_GATE.MIN_QUOTES) && Object.isFrozen(OPEN_WINDOW), "the lines are frozen");
 eq([OPEN_WINDOW.FROM, OPEN_WINDOW.TO], [7, 60], "the opening window is seven to sixty days");
@@ -143,13 +153,23 @@ const PLANTS = [
   ["rho at its limit fails alone", [["  if (kinked(smile)) return verdicts.bound;\n", "  if (kinked(smile) || Math.abs(fin((smile.params || {}).rho) || 0) >= 0.999) return verdicts.bound;\n"]]],
   ["the quote count is not checked", [["if (n !== null && n < min) return verdicts.thin;", ""]]],
   ["an SVI curve is accepted on four quotes", [["MIN_QUOTES: Object.freeze({ svi: 7,", "MIN_QUOTES: Object.freeze({ svi: 4,"]]],
-  ["the error line is not checked", [["  if (rmse !== null && rmse > SMILE_GATE.RMSE_PTS && !insideWideQuotes(smile)) return verdicts.loose;\n", ""]]],
+  ["the error line is not checked", [["  if (rmse !== null && rmse > missLine(smile) && !insideWideQuotes(smile)) return verdicts.loose;\n", ""]]],
+  ["three points at every level", [["return level !== null && level > 0 ? Math.min(SMILE_GATE.RMSE_PTS, 100 * SMILE_GATE.RMSE_OF_LEVEL * level) : SMILE_GATE.RMSE_PTS;", "return SMILE_GATE.RMSE_PTS;"]]],
+  ["the wider of the two lines", [["? Math.min(SMILE_GATE.RMSE_PTS, 100", "? Math.max(SMILE_GATE.RMSE_PTS, 100"]]],
+  ["the level read as points", [["100 * SMILE_GATE.RMSE_OF_LEVEL * level", "SMILE_GATE.RMSE_OF_LEVEL * level"]]],
+  ["a level of zero withholds everything", [["level !== null && level > 0 ?", "level !== null ?"]]],
+  ["a quoted curve on five quotes", [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7, curve: 5 }"]]],
+  ["a curve on six quotes is the expiry's own fit", [["fin(smile.twoSided) >= OWN_CURVE_QUOTES", "fin(smile.twoSided) >= 6"]]],
+  ["a curve that misses its quotes is the expiry's own fit", [[" && fin(smile.fitInTwoSided) >= SMILE_GATE.WIDE_IN_SPREAD);", ");"]]],
+  ["a card that stores no count passes as its own fit", [["fin(smile.twoSided) >= OWN_CURVE_QUOTES", "!Number.isInteger(smile.twoSided) || smile.twoSided >= OWN_CURVE_QUOTES"]]],
+  ["a quoted curve is not known", [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7 }"]]],
+  ["a quoted curve is held to the corner of its slice", [["if (method === \"svi\" || method === \"svi-repaired\"", "if (method === \"curve\" || method === \"svi\" || method === \"svi-repaired\""]]],
   ["a wide fit is never drawn", [[" && !insideWideQuotes(smile)) return verdicts.loose;", ") return verdicts.loose;"]]],
   ["a fit inside any share of its spreads is drawn", [["share >= SMILE_GATE.WIDE_IN_SPREAD", "share >= 0"]]],
   ["no ceiling on a wide fit's error", [["rmse !== null && rmse <= SMILE_GATE.WIDE_RMSE_PTS && two", "rmse !== null && two"]]],
   ["one two-sided quote is enough", [["two >= SMILE_GATE.WIDE_MIN_TWO_SIDED", "two >= 1"]]],
   ["quotes with one side counted", [["share = fin(smile && smile.fitInTwoSided)", "share = fin(smile && smile.fitInSpread)"]]],
-  ["the error line is at or above", [["rmse > SMILE_GATE.RMSE_PTS", "rmse >= SMILE_GATE.RMSE_PTS"]]],
+  ["the error line is at or above", [["rmse > missLine(smile)", "rmse >= missLine(smile)"]]],
   ["a flat volatility is a sound curve", [["if (m === \"flat\") return verdicts.flat;", "if (m === \"flat\") return verdicts.sound;"]]],
   ["an unknown method is sound", [["if (min === undefined) return verdicts.none;", ""]]],
   ["a missing figure fails the check", [["if (n !== null && n < min) return verdicts.thin;", "if (!(n >= min)) return verdicts.thin;"]]],
