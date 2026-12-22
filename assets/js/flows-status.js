@@ -8,7 +8,7 @@
   const DASH = UI.DASH;
   const $ = (id) => document.getElementById(id);
   const host = {
-    meta: $("stMeta"), ready: $("stReady"), note: $("stNote"), again: $("stAgain"), tabs: $("stTabs"), sub: $("stSub"),
+    meta: $("stMeta"), ready: $("stReady"), note: $("stNote"), again: $("stAgain"), tabs: $("stTabs"),
     rail: $("stRail"), night: $("stNight"), ai: $("stAi"), eng: $("stEng"), sw: $("stSw"),
   };
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -57,7 +57,7 @@
     const ms = typeof value === "number" ? value : Date.parse(value);
     if (!Number.isFinite(ms)) return DASH;
     const t = new Date(ms + TRT_MS), n = new Date(now + TRT_MS);
-    return (sameDay(t, n) ? "" : t.getUTCDate() + " " + MONTHS[t.getUTCMonth()] + ", ") + (withSeconds ? clockSec(ms) : clock(ms));
+    return (sameDay(t, n) ? "" : MONTHS[t.getUTCMonth()] + " " + t.getUTCDate() + ", ") + (withSeconds ? clockSec(ms) : clock(ms));
   };
   const span = (ms) => {
     const x = num(ms);
@@ -139,7 +139,7 @@
   };
   const readsFor = (view) => Object.keys(READS).filter((k) => READS[k].every[view] !== undefined);
 
-  const S = { tab: "health", card: {}, D: {}, nextAt: {}, fails: {}, busy: {}, lastRound: null, trips: [], offsets: [], timer: null, loaded: false };
+  const S = { tab: "health", D: {}, nextAt: {}, fails: {}, busy: {}, lastRound: null, trips: [], offsets: [], timer: null, loaded: false };
 
   const read = async (path) => {
     const t0 = performance.now();
@@ -443,6 +443,30 @@
     FLOWS_HOME_NET: "on shows the flow network on Home to members; owner shows it to owners only",
     FLOWS_SPECULATE: "on prepares a page while the pointer rests on its link; anything else prepares none",
     FLOWS_FRONT_DOOR: "off turns the About page into the unknown-page 404",
+    FLOWS_FALL: "on opens the Waterfall to members; off closes it; anything else is owners only",
+    FLOWS_FALL_WATCH: "always reads every print with no page open; anything else reads while someone watches",
+    FLOWS_FALL_NOTE: "model asks a model about a strong cluster; off writes no note; anything else writes it by rule",
+    FLOWS_FALL_PUSH: "on offers browser notices to members; owner offers them to owners only; anything else is off",
+    FLOWS_NOW_READ: "model asks a model for the live note; rule writes it by rule; anything else is off",
+    FLOWS_NIGHT_READ: "model asks a model for each board name's note; rule writes them by rule; anything else is off",
+    FLOWS_DAY_BRIEF: "on writes the market brief on Home; anything else leaves the older summary",
+    FLOWS_ASK_TOOLS: "model plans what to look up before an answer; rule plans it by rule; anything else looks nothing up",
+    FLOWS_PRECLOSE_DISPATCH: "on starts the pre-close quote read from the Worker; anything else leaves it to its schedule",
+    FLOWS_FLOOR_FUNDS: "on puts every fund's whole session on the Floor; owner is owners only; anything else is off",
+    FLOWS_ROTATION: "on opens the Rotation page to members; owner opens it to owners only; off closes it",
+    FLOWS_DESIGN: "2 draws every page in the new design; owner is owners only; anything else is the old design",
+    FLOWS_RESEARCH: "on adds Price response to a name's page; owner is owners only; anything else hides it",
+    FLOWS_LEDGER: "on opens the Premium ledger to members; owner opens it to owners only; off closes it",
+    FLOWS_FLOWLAB: "on opens Flow Lab to members; owner opens it to owners only; anything else closes it",
+    FLOWS_FLOWLAB_NIGHTLY: "set on the nightly run, not here: off skips Flow Lab",
+    FLOWS_FLOWLAB_ANALYTICS: "on fills Relations in Flow Lab; anything else leaves it closed",
+    FLOWS_POSITIONING: "on opens Positioning to members; off closes it; anything else is owners only",
+    FLOWS_POSITIONING_NIGHTLY: "set on the nightly run, not here: off skips Positioning",
+    FLOWS_POSITIONING_CAP: "set on the nightly run, not here: the most reads for Positioning in a night",
+    FLOWS_EVENTRISK: "on opens the event-risk views to members; off closes them; anything else is owners only",
+    FLOWS_EVENTRISK_NIGHTLY: "set on the nightly run, not here: off skips event risk",
+    FLOWS_EVENTRISK_CAP: "set on the nightly run, not here: the most names read for event risk in a night",
+    FLOWS_EVENTRISK_HALTS: "on opens the live Halts pane; anything else keeps it closed",
     FLOWS_OPS: "on serves this view's own route; anything else is a 404 and this page shows nothing from the Worker",
   };
 
@@ -476,7 +500,7 @@
     const place = () => {
       for (const x of list) { x.rows.forEach((r, i) => { r.hidden = i >= x.n; }); x.t.hidden = x.n === 0; }
       const cut = list.filter((x) => x.n < x.rows.length);
-      note.textContent = cut.length ? cut.map((x) => "+" + (x.rows.length - x.n) + " more " + x.what).join(", ") + " in Details" : "";
+      note.textContent = cut.length ? cut.map((x) => "+" + (x.rows.length - x.n) + " more " + (x.rows.length - x.n === 1 ? x.what.replace(/s$/, "") : x.what)).join(", ") + " in Details" : "";
       note.hidden = !cut.length;
     };
     place();
@@ -606,21 +630,6 @@
   };
 
   let seg = null;
-  function setCard(view, idx) {
-    const cards = [...document.querySelectorAll("#stPanel-" + view + " .st-card")];
-    S.card[view] = idx;
-    cards.forEach((c, j) => c.classList.toggle("is-on", j === idx));
-    window.dispatchEvent(new Event("resize"));
-  }
-  function mountSub(view) {
-    const cards = [...document.querySelectorAll("#stPanel-" + view + " .st-card")];
-    if (!host.sub || !cards.length) return;
-    const idx = Math.min(S.card[view] || 0, cards.length - 1);
-    cards.forEach((c, j) => c.classList.toggle("is-on", j === idx));
-    const sg = UI.segmented("Card in " + VIEW_LABELS[view], cards.map((c) => ({ label: c.dataset.short })), (i) => setCard(view, i), idx);
-    [...sg.querySelectorAll('[role="tab"]')].forEach((b, i) => b.setAttribute("aria-controls", cards[i].id));
-    host.sub.replaceChildren(sg);
-  }
   document.addEventListener("click", (e) => {
     const open = e.target.closest ? e.target.closest("[data-dlg]") : null;
     if (open) {
@@ -646,7 +655,6 @@
     if (user) {
       try { window.history.replaceState(null, "", window.location.pathname + window.location.search + "#view=" + view); } catch { S.hashBlocked = true; }
     }
-    mountSub(view);
     if (view !== "health" && UI.defer && !S.loaded) {
       S.loaded = true;
       UI.defer("status-panels", { when: "idle", label: "the capacity, latency and coverage panels" });
