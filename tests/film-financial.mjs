@@ -71,7 +71,7 @@ function judge(own, t) {
     const s = own.at("line", undefined, { level }), l = own.text("line", undefined, { level });
     t(near(s.z, z, 1e-8), `the quantile of ${level} is scipy's`);
     t(s.out.length === crossed && l.figure === (crossed === 1 ? "1 day" : `${crossed} days`), `at ${level} the reference counts ${crossed} crossings, the film ${s.out.length}`);
-    t(s.luck[0] === lo && s.luck[1] === hi && l.note.startsWith(`Luck alone gives ${lo} to ${hi}.`), `luck at ${level} is the binomial range ${lo} to ${hi}, the film says ${s.luck}`);
+    t(s.luck[0] === lo && s.luck[1] === hi && l.note.startsWith(`95% of the time luck alone gives ${lo} to ${hi}.`), `luck at ${level} is the binomial range ${lo} to ${hi}, the film says ${s.luck}`);
   }
   t(own.text("line").kind === "Below the 1% line" && w.lines.some(([level, , crossed]) => near(level, 0.01) && own.text("line").figure === `${crossed} days`), "the line rests at one in a hundred");
   {
@@ -91,8 +91,8 @@ function judge(own, t) {
 
 prove(FILM, judge, [
   ["a log return printed as a loss", "const simple = (log) => Math.exp(log) - 1;", "const simple = (log) => log;"],
-  ["a band that has seen its own day", "s[t + 1] = Math.sqrt(v); }\n    return s;", "s[t] = Math.sqrt(v); }\n    s[DAYS] = Math.sqrt(v);\n    return s;"],
-  ["news and memory exchanged", "const r = t === day ? value : w.r[t]; v = OMEGA + ALPHA * r * r + BETA * v;", "const r = t === day ? value : w.r[t]; v = OMEGA + BETA * r * r + ALPHA * v;"],
+  ["a band that has seen its own day", "s[t + 1] = Math.sqrt(v);\n    }\n    return s;", "s[t] = Math.sqrt(v);\n    }\n    s[DAYS] = Math.sqrt(v);\n    return s;"],
+  ["news and memory exchanged", "v = OMEGA + ALPHA * r * r + BETA * v;", "v = OMEGA + BETA * r * r + ALPHA * v;"],
   ["a band at the average deviation", "let v = w.start;\n    s[0]", "let v = CALM * CALM;\n    s[0]"],
   ["one tail counted, two said", "const twoTails = (k) => 2 * (1 - math.cdf(k));", "const twoTails = (k) => 1 - math.cdf(k);"],
   ["only the bad side counted", "if (Math.abs(r[t] - p.m) > k * p.sd) n++;", "if (p.m - r[t] > k * p.sd) n++;"],

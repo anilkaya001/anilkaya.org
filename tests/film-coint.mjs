@@ -24,6 +24,10 @@ function judge(own, t) {
     t(Math.abs(s.day - day) <= 1, "the walk is drawn day by day");
     if (s.day === day) t(l.figure === L.fixed(apart, 1) && l.say.endsWith(`${L.fixed(apart, 1)} apart.`), `after ${day + 1} days the walks stand ${apart} apart`);
   }
+  for (const [day, apart] of w.apart) {
+    const l = own.text("walks", undefined, { upto: day / 239 });
+    t(l.s.day === day && l.figure === L.fixed(apart, 1), `the hand on day ${day + 1} says ${l.figure}, the reference ${apart}`);
+  }
   t(own.text("walks").figure === L.fixed(w.apart[w.apart.length - 1][1], 1) && /After 240 days/.test(own.text("walks").say), "the last day is day 240");
 
   for (const [tie, widest, day] of w.ties) {
@@ -62,6 +66,7 @@ function judge(own, t) {
   { const pen = own.draw("found", SIZES.desk, undefined, { gain: 0.95 }), b = SIZES.desk, veil = pen.groups.get("veil").at; t(veil.every((i) => Math.min(pen.f[i * F + 1], pen.f[i * F + 3]) >= b.y - 9 && Math.max(pen.f[i * F + 1], pen.f[i * F + 3]) <= b.y + b.h + 9), "a wide band stays inside its picture"); }
   t(lit(own.draw("hidden", SIZES.desk), "seen", 1).length === 240, "a reading a day");
 
+  grips(t, own, "walks", [0, 0.2, 0.65, 1]);
   grips(t, own, "tied", [0, 0.18, 0.33, 0.5]);
   grips(t, own, "pull", [-6.5, -2, 0.5, 3, 6.5]);
   grips(t, own, "found", [0.02, 0.28, 0.6, 1]);
@@ -84,12 +89,13 @@ prove(FILM, judge, [
   ["a doubt without the reading's own noise", "((1 - K) ** 2 * Q + K * K * R)", "((1 - K) ** 2 * Q)"],
   ["a gain that forgets to square the noise", "w.best = gainOf(1 / (NOISE * NOISE));", "w.best = gainOf(1 / NOISE);"],
   ["a filter that sees the next reading", "m[t] = m[t - 1] + K * (seen[t] - m[t - 1]);", "m[t] = m[t - 1] + K * (seen[Math.min(t + 1, m.length - 1)] - m[t - 1]);"],
-  ["a miss that is the mean and not the root of the mean square", "s += (a[t] - b[t]) ** 2; return Math.sqrt(s / a.length);", "s += Math.abs(a[t] - b[t]); return s / a.length;"],
+  ["a miss that is the mean and not the root of the mean square", "s += (a[t] - b[t]) ** 2;\n    return Math.sqrt(s / a.length);", "s += Math.abs(a[t] - b[t]);\n    return s / a.length;"],
   ["the cloud a day late", "p.point(X(g), Y(s.tied[t] - s.tied[t - 1]),", "p.point(X(g), Y(s.tied[Math.min(DAYS - 1, t + 1)] - s.tied[Math.min(DAYS - 2, t)]),"],
   ["a curve that falls in a straight line", "C = (d) => [X(s.far + d), Y1(z0 * s.home.rho ** d)]", "C = (d) => [X(s.far + d), Y1(z0 * Math.max(0, 1 - (1 - s.home.rho) * d))]"],
   ["a hand that says the gap and not the step", "s.move = s.home.follower * s.g;", "s.move = s.g;"],
+  ["a light walked back too far", "of: (x, y, s, b) => (x - b.x) / b.w,", "of: (x, y, s, b) => 0.9 * (x - b.x) / b.w,"],
   ["a band that leaves its picture", "inside = (v) => clamp(Y(v), b.y - 8, b.y + b.h + 8)", "inside = (v) => Y(v)"],
-  ["a finger on another scale", "clamp((x - b.x - b.w / 2) / (b.w / 2), -0.97, 0.97) * top;", "clamp((x - b.x - b.w / 2) / b.w, -0.97, 0.97) * top;"],
+  ["a finger on another scale", "clamp((x - b.x - b.w / 2) / (b.w / 2), -0.97, 0.97)", "clamp((x - b.x - b.w / 2) / b.w, -0.97, 0.97)"],
   ["words above the picture", "inset = head(b)", "inset = 8"],
   ["a sample chosen by hand", "SEED = \"coint-215\"", "SEED = \"coint-2\""],
   ["a sentence of fifteen words", "\"Nothing brings the follower back.\"", "\"Nothing at all ever brings the follower back to the leader once the two have parted.\""],
