@@ -300,7 +300,7 @@
       stage(wpic, (el, W, H) => drawYear(el, W, H, all, e.sd, { label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside", tell: (v) => reading(note, v ? window1(v, e.sd, F) : null, v ? brief1(v, F) : null, rest) }));
       top.replaceChildren(h("div", { class: "ls-figs" },
         h("div", null, h("span", null, "Windows inside"), h("b", null, w.inside + " of " + w.windows), h("i", null, F.int(w.separate) + " separate at most")),
-        h("div", null, h("span", null, "The year, same odds"), h("b", null, even === null ? DASH : "\u00b1" + F.pct(even, 1)), h("i", null, F.pct(e.hold, 0) + " inside, as priced")),
+        h("div", null, h("span", null, "The year, same odds"), h("b", null, even === null ? DASH : "\u00b1" + F.pct(even, 1)), h("i", null, F.pct(e.hold, 0) + ", market-implied")),
         h("div", null, h("span", null, "With a report"), h("b", null, w.held ? w.heldInside + " of " + w.held : DASH), h("i", soon ? { class: "dy-soon" } : null, soon ? "one before " + F.day(e.expiry) : w.held ? "stayed inside" : "none in the year"))));
     }
 
