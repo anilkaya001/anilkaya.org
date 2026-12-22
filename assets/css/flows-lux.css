@@ -428,7 +428,6 @@
   .flows-body[data-lux="1"] .fx-bar .ui-fresh .fx-fresh-l[data-short]::after { content: attr(data-short) / ""; font: var(--lx-f-label); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
   .flows-body[data-lux="1"] .topbar.fx-bar { view-transition-name: lx-bar; }
   .flows-body[data-lux="1"] :is(.fx-tabbar, .fx-tabs) { view-transition-name: lx-tabs; }
   .flows-body[data-lux="1"] [data-lx-open] { view-transition-name: lx-name; }

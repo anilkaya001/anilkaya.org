@@ -41,6 +41,7 @@ const render = (spec) => (spec.html ? spec.html() : String(PAGES[spec.fn]({ ...A
 const OWN = "flows-(?:d2|g2|glass|lux(?:-[a-z]+)*|door)";
 const LINK = new RegExp(`(?:<link rel="stylesheet" href="/assets/css/${OWN}\\.css\\?v=\\d+">\\n)+(?=</head>)`);
 const WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
+const MOVE = "<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>\n";
 const GROUND = /\n<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="\/assets\/js\/flows-glass\.js\?v=\d+"><\/canvas>/;
 const DOOR = /\n<canvas class="fx-door" aria-hidden="true"[^>]*><\/canvas>/;
 const FOOT = /<footer class="fx-door-f">[\s\S]*?<\/footer>\n/;
@@ -49,7 +50,7 @@ const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
 const SKY = [/\n<i class="fx-sky" id="fxSky"[^>]*><\/i>/, /<button type="button" class="fx-sky-b" id="fxSkyB"[\s\S]*?<\/button>\s*/, /\s*<div class="lx-line" id="fxSkyL"[\s\S]*?<\/div>/, /<i hidden data-defer="sky" data-src="[^"]+"><\/i>\n/];
 const PIECES = [/\n<script src="\/assets\/js\/flows-lux(?:-(?:table|home|name|macro))?\.js\?v=\d+" defer><\/script>/g, /<script src="\/assets\/js\/flows-(?:glass|door)\.js\?v=\d+" defer><\/script>\n/g, /<i hidden data-defer="(?:sheets|wall)" data-src="[^"]+" data-css="[^"]+"><\/i>\s*/g];
 const undo = (html) => {
-  let out = html.replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
+  let out = html.replace(LINK, "").replace(MOVE, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
   for (const re of [...PIECES, ...SKY]) out = out.replace(re, "");
   return PAGES.designOpen(html) ? out.replace(DOOR, "").replace(FOOT, "") : out;
 };
@@ -89,6 +90,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
       ok(GROUND.test(on) && on.split('id="fxGround"').length === 2 && scripts.filter((name) => name === "flows-glass").length === 1 && !/fxEave|fxYard/.test(on), `${spec.id}: the ground's canvas is the first child of the body and its client is asked for once; no garland and no yard`);
       eq([on.split('class="fx-door"').length - 1, scripts.filter((name) => name === "flows-door").length, mine.filter((name) => name === "flows-door").length], PAGES.designOpen(html) || spec.id === "about" ? [1, 1, 1] : [0, 0, 0], `${spec.id}: the front door's picture, its client and its sheet are on the public pages, once each, and on no other`);
       eq([on.includes(WAIT), scripts.filter((name) => name === "flows-lux").length], html.includes('id="flowsMain"') ? [true, 1] : [false, 0], `${spec.id}: a shell page paints once its main region is parsed and carries the kit once`);
+      ok(on.split("@view-transition").length === 2 && on.includes(MOVE) && on.indexOf(MOVE) < on.indexOf("</head>"), `${spec.id}: the leave to carry a page change stands in the head itself, once: the browser asks for it when the body opens, before a linked sheet has arrived`);
       eq(undo(on), html, `${spec.id}: THE SWITCH ADDS THE BODY'S MARK, THE DESIGN'S OWN FILES, THE GROUND AND, ON A PUBLIC PAGE, ITS PICTURE, AND NOTHING ELSE`);
       eq(designShell(on, true), on, `${spec.id}: applying the switch twice changes nothing`);
     } else {
