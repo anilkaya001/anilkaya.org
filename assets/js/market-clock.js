@@ -1,12 +1,12 @@
 (() => {
   "use strict";
-  const board = document.getElementById("marketBoard"), list = document.getElementById("dayRows");
-  if (!board || !list) return;
+  const page = typeof document !== "undefined", board = page && document.getElementById("marketBoard"), list = page && document.getElementById("dayRows");
+  if (page && (!board || !list)) return;
 
   try {
     new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul" }).format(0);
   } catch {
-    board.remove();
+    if (board) board.remove();
     return;
   }
 
@@ -82,6 +82,8 @@
   const wallShare = (ms) => { const o = tzParts(IST, ms); return ((+o.hour % 24) * 60 + +o.minute + +o.second / 60) / 1440; };
 
   const node = (tag, cls, parent) => { const el = document.createElement(tag); el.className = cls; if (parent) parent.append(el); return el; };
+  if (typeof document === "undefined") { globalThis.__MarketClockTest = { MARKETS, nextSession, sentence }; return; }
+
   const rows = MARKETS.map((m) => {
     const row = node("li", "market", list), text = node("span", "market__text", row);
     node("span", "market__city", text).textContent = m.city;
@@ -110,8 +112,8 @@
   function sentence(states, now) {
     const open = states.filter((s) => s.next && s.next.isOpen), names = open.map((s) => s.m.city), shut = states.filter((s) => s.next && !s.next.isOpen);
     const next = shut.reduce((a, s) => (!a || s.next.openMs < a.next.openMs ? s : a), null), last = open.reduce((a, s) => (!a || s.next.closeMs < a.next.closeMs ? s : a), null);
-    const first = !names.length ? "Every market is closed." : names.length === 1 ? names[0] + " is open for another " + spell(last.next.closeMs - now) + "." : names.length === 2 ? names[0] + " and " + names[1] + " are open." : names.length + " of " + states.length + " markets are open.";
-    if (names.length > 1 && last && (!next || last.next.closeMs < next.next.openMs)) return [first, last.m.city + " closes in " + spell(last.next.closeMs - now) + "."];
+    const first = !names.length ? "Every market is closed." : names.length === 1 ? "Only " + names[0] + " is open." : names.length + " of " + states.length + " markets are open.";
+    if (last && (!next || last.next.closeMs < next.next.openMs)) return [first, (names.length === 1 ? "It" : last.m.city) + " closes in " + spell(last.next.closeMs - now) + "."];
     if (!next) return [first, ""];
     const far = next.next.openMs - now > 20 * 3600000;
     return [first, next.m.city + " opens " + (far ? "on " + new Intl.DateTimeFormat("en-GB", { timeZone: IST, weekday: "long" }).format(next.next.openMs) + " at " + istHM.format(next.next.openMs) : "in " + spell(next.next.openMs - now)) + "."];

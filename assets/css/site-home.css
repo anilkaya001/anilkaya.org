@@ -140,6 +140,7 @@
   .truth__free, .truth__held { min-width: 0; font: 400 17px / 25px var(--font-text); }
   .you { --peek: calc(86px + var(--foot-room)); }
   .day { padding-bottom: calc(8px + var(--foot-room)); }
+  .day__top { gap: 0 12px; }
   .day__zone { display: none; }
   .day__say { line-height: 20px; }
   .day__say span { display: block; }
