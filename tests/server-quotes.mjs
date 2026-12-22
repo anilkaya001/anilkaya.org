@@ -51,11 +51,16 @@ function cacheFake() {
   const held = new Map();
   return { held, async match(k) { const h = held.get(k.url); return h ? new Response(h.body, { headers: h.headers }) : undefined; }, async put(k, r) { held.set(k.url, { body: await r.text(), headers: Object.fromEntries(r.headers) }); } };
 }
-async function drive(rowsOf, { row = snap(), fail = false } = {}) {
+async function drive(rowsOf, { row = snap(), prev = null, fail = false } = {}) {
   const cache = cacheFake(), reads = [], waits = [];
   globalThis.caches = { default: cache };
   const deps = {
-    readServed: async (env, key) => { reads.push(key); if (fail) throw new HttpError(503, "store_unreadable", "gone"); return row === null ? null : { payload: typeof row === "string" ? row : JSON.stringify(row), updatedAt: READ, fresh: { klass: "nightly" } }; },
+    readServed: async (env, key) => {
+      reads.push(key);
+      if (fail) throw new HttpError(503, "store_unreadable", "gone");
+      const held = key.startsWith("quotes-prev:") ? prev : row;
+      return held === null ? null : { payload: typeof held === "string" ? held : JSON.stringify(held), updatedAt: READ - (held === prev ? 86400000 : 0), fresh: { klass: "nightly" } };
+    },
     nightlyFreshHeaders: (s) => ({ "X-Fresh-Class": s.fresh.klass }), passthrough: (s) => json(JSON.parse(s.payload)), storeGone: () => new HttpError(503, "store_unreadable", "gone"),
   };
   const router = createRouter(rowsOf(deps));
@@ -82,6 +87,10 @@ const route = {
   },
   async refuses({ flowsReadRows: rowsOf }) {
     const w = await drive(rowsOf);
+    for (const day of ["2026-12-32", "20261218", "", "soon"]) {
+      const e = await thrown(() => w.ask("/api/flows/quotes?t=SYA101&exp=" + EXP + "&session=" + day));
+      ok(e && e.status === 400 && e.code === "invalid_session" && /session must be/.test(e.message), `a session that is not a day is refused: ${day || "empty"}`);
+    }
     for (const [path, status, code] of [["?t=SYA101", 400, "invalid_expiry"], ["?t=SYA101&exp=2027-02-30", 400, "invalid_expiry"], ["?t=SYA101&exp=20270115", 400, "invalid_expiry"], ["?exp=" + EXP, 400, "invalid_ticker"], ["?t=%3Cb%3E&exp=" + EXP, 400, "invalid_ticker"]]) {
       const e = await thrown(() => w.ask("/api/flows/quotes" + path));
       ok(e && e.status === status && e.code === code, `${path} is ${code}: ${e && e.code}`);
@@ -89,6 +98,24 @@ const route = {
     ok(w.reads.length === 0, "a bad request reads nothing");
     const anon = await thrown(() => w.ask("/api/flows/quotes?t=SYA101&exp=" + EXP, { member: false })), post = await thrown(() => w.ask("/api/flows/quotes?t=SYA101&exp=" + EXP, { method: "POST" }));
     ok(anon.status === 401 && post.status === 405, "members only, and only to read");
+  },
+  async evening({ flowsReadRows: rowsOf }) {
+    const EVE = "2026-12-21", at = (day, hour) => Date.parse(day + "T" + hour + ":00Z");
+    const now = snap({ sessionDate: EVE, generatedAt: new Date(at(EVE, "20:40")).toISOString(), px: 109.9 }), before = snap();
+    const path = "/api/flows/quotes?t=SYA101&exp=" + EXP, w = await drive(rowsOf, { row: now, prev: before });
+    const held = await (await w.ask(path + "&session=" + SESSION)).json();
+    ok(held.status === "ok" && held.sessionDate === SESSION && held.px === 101.3 && held.rows.length === 12, `the evening's reader gets the quotes of the card's own session: ${held.sessionDate}`);
+    eq(w.reads, ["quotes:SYA101", "quotes-prev:SYA101"], "at two rows, by primary key");
+    const same = await w.ask(path + "&session=" + SESSION);
+    ok(w.reads.length === 2 && same.headers.get("X-Payload-Updated") === String(READ - 86400000), "kept with the write time of the row it came from");
+    const fresh = await (await w.ask(path + "&session=" + EVE)).json();
+    ok(fresh.sessionDate === EVE && fresh.px === 109.9 && w.reads.length === 3 && w.cache.held.size === 2, "a card of the new session gets the new quotes, at one row, as a copy of its own");
+    const plain = await (await w.ask(path)).json();
+    ok(plain.sessionDate === EVE && w.reads.length === 4, "and a reader who names no session gets the newest");
+    for (const [title, prev] of [["no earlier copy", null], ["an earlier copy of a third session", snap({ sessionDate: "2026-12-17", generatedAt: "2026-12-17T20:40:00.000Z" })], ["an earlier copy that is broken", "{"]]) {
+      const lone = await drive(rowsOf, { row: now, prev }), o = await (await lone.ask(path + "&session=" + SESSION)).json();
+      ok(o.sessionDate === EVE && o.status === "ok", `${title}: the newest quotes are given under their own session, never under the one asked: ${o.sessionDate}`);
+    }
   },
   async absences({ flowsReadRows: rowsOf }) {
     const none = await drive(rowsOf, { row: null }), a = await (await none.ask("/api/flows/quotes?t=SYB202&exp=" + EXP)).json();
@@ -112,11 +139,17 @@ const WRONG = [
   ["any snapshot is good enough", LEAF, [["if (!read.ok) return", "if (false) return"]]],
   ["a fixture reaches a member", LEAF, [["sessionClose(sessionDate) : NaN, allowFixture }", "sessionClose(sessionDate) : NaN, allowFixture: true }"]]],
   ["a symbol forgets its padding", LEAF, [['.padStart(8, "0")', '.padStart(7, "0")']]],
-  ["the copy is shared between expiries", ROUTE, [['internalKey("quotes-of", ticker + "/" + expiry)', 'internalKey("quotes-of", ticker)']]],
+  ["the copy is shared between expiries", ROUTE, [['internalKey("quotes-of", ticker + "/" + expiry + "/" + (session || ""))', 'internalKey("quotes-of", ticker)']]],
   ["a date is not checked", ROUTE, [["if (!DAY.test(expiry) || !isRealDate(expiry))", "if (!DAY.test(expiry))"]]],
+  ["the copy is shared between sessions", ROUTE, [['ticker + "/" + expiry + "/" + (session || "")', 'ticker + "/" + expiry']]],
+  ["an evening's card is priced on the new session's quotes", ROUTE, [["(session === null || p.sessionDate === session ? null : quotesPrevKey(ticker))", "null"]]],
+  ["the earlier copy is given whatever its session", ROUTE, [["if (body && instead(body) === null)", "if (body)"]]],
+  ["the earlier copy carries the newer row's write time", ROUTE, [["{ stored = other; payload = body; }", "{ payload = body; }"]]],
+  ["the second row is always read", ROUTE, [["(session === null || p.sessionDate === session ? null : quotesPrevKey(ticker))", "quotesPrevKey(ticker)"]]],
+  ["a session is not checked", ROUTE, [["if (session !== null && (!DAY.test(session) || !isRealDate(session)))", "if (false)"]]],
   ["a broken row is kept", ROUTE, [["    if (!payload) return json(view(null));\n", ""]]],
   ["an absent row is an error", ROUTE, [["    if (stored === null) return null;\n", "    if (stored === null) throw storeGone();\n"]]],
-  ["the card is read as well", ROUTE, [["    const stored = await readServed(env, name);\n", "    await readServed(env, \"card\");\n    const stored = await readServed(env, name);\n"]]],
+  ["the card is read as well", ROUTE, [["    let stored = await readServed(env, name);\n", "    await readServed(env, \"card\");\n    let stored = await readServed(env, name);\n"]]],
 ];
 let salt = 1;
 for (const [title, file, transforms] of WRONG) {

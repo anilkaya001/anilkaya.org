@@ -1,7 +1,7 @@
 import { HttpError, json, requireTicker, internalKey, edgeCache } from "../http.js";
 import { projectionColumns, projectUniverse } from "../../shared/flows-cross.js";
 import { relationsOf } from "../../shared/flows-relations.js";
-import { quotesKey } from "../../shared/flows-preclose.js";
+import { quotesKey, quotesPrevKey } from "../../shared/flows-preclose.js";
 import { quotesOf } from "../../shared/flows-quotes.js";
 import { isRealDate } from "../../shared/flows-premium.js";
 import { fixtureHost } from "../../shared/flows-fixture-names.js";
@@ -125,7 +125,7 @@ export function flowsReadRows(deps) {
     return new Response(text, { status: 200, headers: headersOf(stored.updatedAt, stored.fresh) });
   };
 
-  const narrowed = async ({ env, ctx }, key, ttl, name, view) => {
+  const narrowed = async ({ env, ctx }, key, ttl, name, view, instead = null) => {
     const headersOf = (updatedAt, fresh) => ({
       "Content-Type": "application/json; charset=utf-8",
       "X-Payload-Updated": String(updatedAt || 0),
@@ -137,10 +137,15 @@ export function flowsReadRows(deps) {
       const meta = parseObject(hit.headers.get("X-Nightly-Meta") || "");
       if (parseObject(text) && meta) return new Response(text, { status: 200, headers: headersOf(hit.headers.get("X-Payload-Updated"), meta) });
     }
-    const stored = await readServed(env, name);
+    let stored = await readServed(env, name);
     if (stored === null) return null;
-    const payload = parseObject(stored.payload);
+    let payload = parseObject(stored.payload);
     if (!payload) return json(view(null));
+    const earlier = instead === null ? null : instead(payload);
+    if (earlier !== null) {
+      const other = await readServed(env, earlier), body = other === null ? null : parseObject(other.payload);
+      if (body && instead(body) === null) { stored = other; payload = body; }
+    }
     const text = JSON.stringify(view(payload));
     const kept = new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "max-age=" + ttl, "X-Payload-Updated": String(stored.updatedAt || 0),
@@ -160,10 +165,12 @@ export function flowsReadRows(deps) {
   };
 
   const quotes = async (rc) => {
-    const { url } = rc, ticker = requireTicker(url), expiry = url.searchParams.get("exp") || "";
+    const { url } = rc, ticker = requireTicker(url), expiry = url.searchParams.get("exp") || "", session = url.searchParams.get("session");
     if (!DAY.test(expiry) || !isRealDate(expiry)) throw HttpError.of("invalid_expiry");
+    if (session !== null && (!DAY.test(session) || !isRealDate(session))) throw HttpError.of("invalid_session", "session must be YYYY-MM-DD");
     const view = (p) => (p ? quotesOf(p, { ticker, expiry, allowFixture: fixtureHost(url.hostname) }) : { status: "unreadable", ticker, expiry });
-    return (await narrowed(rc, internalKey("quotes-of", ticker + "/" + expiry), QUOTES_OF_TTL_S, quotesKey(ticker), view)) || json(quotesOf(null, { ticker, expiry }));
+    const instead = (p) => (session === null || p.sessionDate === session ? null : quotesPrevKey(ticker));
+    return (await narrowed(rc, internalKey("quotes-of", ticker + "/" + expiry + "/" + (session || "")), QUOTES_OF_TTL_S, quotesKey(ticker), view, instead)) || json(quotesOf(null, { ticker, expiry }));
   };
 
   const overlaid = (name) => async ({ env }) => {

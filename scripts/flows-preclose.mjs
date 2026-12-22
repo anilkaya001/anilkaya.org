@@ -1,5 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { PRECLOSE, QUOTES_KIND } from "../shared/flows-preclose.js";
+import { QUOTE_FUNDS } from "../shared/flows-floor-funds.js";
 import { precloseSaid, runPrecloseRead } from "./flows-legs/preclose.mjs";
 import { harvestScreener } from "./flows-legs/universe.mjs";
 import { eligible } from "./flows-nightly/rank.mjs";
@@ -50,6 +51,7 @@ async function main() {
     sleep, uw, listQuotes,
     readUniverse: async () => (await readStored("universe")).payload,
     readToday: () => readToday(),
+    funds: QUOTE_FUNDS,
   };
   const out = await runPrecloseRead({ ...deps, publish, retire, log: (line) => console.log(line) });
   const line = precloseSaid(out);

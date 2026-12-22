@@ -30,6 +30,8 @@ export const BACKOFF_WHY = Object.freeze({
   limited: "The feed's rate limit stopped this fund's description reads.",
   failed: "This fund's description reads failed.",
 });
+export const QUOTE_FUNDS = Object.freeze([...FLOOR_FUNDS.funds, ...FLOOR_FUNDS.etf, ...FLOOR_FUNDS.other.Commodities.filter((t) => t === "GLD" || t === "SLV" || t === "GDX")]);
+
 export const FUNDS_SWITCH = "FLOWS_FLOOR_FUNDS";
 
 export const SOURCE_ORDER = Object.freeze(["screener", "sector-etfs", "options-volume"]);

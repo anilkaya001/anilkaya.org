@@ -9,6 +9,7 @@ import * as DOOR from "../shared/flows-door.js";
 import { CHAIN_MAX_PAGES, CHAIN_PAGE_SIZE } from "../shared/flows-chain.js";
 import { isTradingDay } from "../shared/flows-freshness.js";
 import { BUDGETS } from "../shared/flows-vendor-ops.js";
+import { FLOOR_FUNDS, QUOTE_FUNDS } from "../shared/flows-floor-funds.js";
 import { productOf, PAYLOAD_CAP_BYTES } from "../shared/flows-products.js";
 import { validate } from "../shared/flows-contracts.js";
 import { smileGate } from "../shared/flows-gate.js";
@@ -184,6 +185,8 @@ function leafBattery(L) {
   say(cardsSum.cards?.why?.thin === 2, "as a copy");
   say(JSON.stringify(L.orderNames({ today: ["SYX003", "SYX001", "bad name"], stored: ["SYX001", "SYX002", 7, "SYX002"] })) === JSON.stringify(["SYX003", "SYX001", "SYX002"]), "TODAY'S SCREENER NAMES ARE READ FIRST, then the stored universe's, each once and only tickers");
   say(JSON.stringify(L.orderNames({ today: null, stored: ["SYX002", "SYX001"] })) === JSON.stringify(["SYX002", "SYX001"]) && L.orderNames().length === 0, "with no screener read the stored universe is the list, as it stands");
+  say(JSON.stringify(L.orderNames({ funds: ["SPY", "QQQ"], today: ["SYX003", "SPY"], stored: ["SYX001", "QQQ"] })) === JSON.stringify(["SPY", "QQQ", "SYX003", "SYX001"]), "THE FUNDS A READER CAN OPEN ARE READ BEFORE ANY OTHER NAME, each once");
+  say(L.quotesPrevKey("SYX001") === "quotes-prev:SYX001" && L.QUOTES_PREV_KIND === "quotes-prev", "the kept copy's key is quotes-prev:<ticker>");
   sum.pre.spread[0] = 99; sum.pre.gate.sound = 99;
   say(tally.spread[0] === 1 && tally.gate.sound === 1, "as a copy");
   return out;
@@ -264,6 +267,18 @@ async function legBattery(M) {
     const g = world({ names: NAMES });
     const rg = await run(g, { readToday: async (day) => (day === DAY ? ["SYX002"] : ["SYX008"]) });
     say(rg.today === 1 && g.calls[0].ticker === "SYX002", "the screener is asked for the session the window belongs to");
+  }
+
+  {
+    const w = world({ names: NAMES });
+    const r = await run(w, { funds: ["SPY", "GLD"], readToday: async () => ["SYX003", "SPY"] });
+    const order = w.calls.filter((c) => c.op === "state").map((c) => c.ticker);
+    say(r.status === "read" && r.names === 7 && r.funds === 2 && r.written === 7 && JSON.stringify(order.slice(0, 3)) === JSON.stringify(["SPY", "GLD", "SYX003"]),
+      "THE FUNDS ARE READ FIRST, though the stored universe lacks them");
+    say(/of 7 name\(s\): 2 fund\(s\), 2 on today's screener, 5 in the stored universe/.test(M.precloseSaid(r)) && !/fund/.test(M.precloseSaid(await run(world({ names: NAMES })))), "the line counts them, and says nothing of funds when none was asked");
+    const held = world({ names: NAMES, already: new Map([["quotes:SPY", "2026-12-04"], ["quotes:SYX009", "2026-12-04"]]) });
+    const rh = await run(held, { funds: ["SPY"] });
+    say(rh.retired === 1 && JSON.stringify(held.retired) === JSON.stringify(["quotes:SYX009"]), "a fund's key is never retired for want of a place in the stored universe");
   }
 
   {
@@ -462,6 +477,52 @@ function storeBattery(S, D) {
 }
 
 const utc = (day, hhmm) => Date.parse(`${day}T${hhmm}:00Z`);
+
+async function keepBattery(S) {
+  const out = [];
+  const say = (c, m) => { said++; if (!c) out.push(m); };
+  const D1 = "2026-12-04", D2 = DAY, D3 = "2026-12-08";
+  const text = (day, px, ticker = "SYX001") => JSON.stringify({ ...bodyOf(LEAF, { ticker, sessionDate: day, px, rows: chainRows(ticker, 12) }), generatedAt: new Date(utc(day, "20:45")).toISOString() });
+  const meta = (day) => ({ chash: "h" + day, session: day, quality: 1, epoch: 0, asof: 1 });
+  const ways = {
+    "a plain write": (store, env, key, body) => store.write(env, key, body, 5),
+    "the door's write": (store, env, key, body, day) => store.doorWrite(env, key, body, 5, meta(day)),
+    "the door's batch": (store, env, key, body, day) => store.doorBatch(env, [{ key: "card:SYX001", payload: "{}", m: meta(day) }, { key, payload: body, m: meta(day) }], 5),
+  };
+  for (const [title, put] of Object.entries(ways)) {
+    const f = fakeD1(), env = { DB: f.D1 }, store = S.createFlowsStore({ ensureFlowsTables: async () => {} });
+    const at = (id) => { const r = f.db.prepare("SELECT payload AS p FROM flows_payload WHERE id = ?").get(id); return r ? JSON.parse(r.p) : null; };
+    const said1 = (id) => { const b = at(id); return b ? b.sessionDate + "/" + b.px : null; };
+    await put(store, env, "quotes:SYX001", text(D1, 50), D1);
+    say(said1("quotes:SYX001") === D1 + "/50" && said1("quotes-prev:SYX001") === null, `${title}: a first session has nothing before it`);
+    const from = f.trips.length;
+    const done = await put(store, env, "quotes:SYX001", text(D2, 51), D2);
+    say(said1("quotes:SYX001") === D2 + "/51" && said1("quotes-prev:SYX001") === D1 + "/50", `${title}: A NEW SESSION KEEPS THE ONE BEFORE IT, whole, beside its own`);
+    say(f.trips.length - from === 1, `${title}: in the same trip, so neither is ever stored without the other`);
+    say(done === undefined || done === 1 || (done && Array.isArray(done.out || done.results || done) ? true : typeof done === "object"), `${title}: and answers for the row that was asked`);
+    await put(store, env, "quotes:SYX001", text(D2, 52), D2);
+    say(said1("quotes:SYX001") === D2 + "/52" && said1("quotes-prev:SYX001") === D1 + "/50", `${title}: a second read of the same session does not push the earlier one out`);
+    await put(store, env, "quotes:SYX001", text(D3, 53), D3);
+    say(said1("quotes:SYX001") === D3 + "/53" && said1("quotes-prev:SYX001") === D2 + "/52", `${title}: the next session moves both on by one`);
+    await put(store, env, "quotes:SYX001", text(D1, 49), D1);
+    say(said1("quotes-prev:SYX001") === D2 + "/52", `${title}: a body of an older session never becomes the later one's past`);
+    await put(store, env, "card:SYX001", text(D1, 1), D1);
+    await put(store, env, "card:SYX001", text(D3, 2), D3);
+    say(said1("quotes-prev:SYX001") === D2 + "/52" && f.db.prepare("SELECT count(*) AS n FROM flows_payload WHERE id LIKE '%-prev:%'").get().n === 1, `${title}: no other key is kept twice`);
+    const gone = await store.remove(env, "quotes:SYX001");
+    say(at("quotes:SYX001") === null && at("quotes-prev:SYX001") === null && gone === 2, `${title}: a name that is retired leaves with both`);
+  }
+  {
+    const f = fakeD1(), env = { DB: f.D1 }, store = S.createFlowsStore({ ensureFlowsTables: async () => {} });
+    await store.doorWrite(env, "quotes:SYX001", text(D1, 50), 5, meta(D1));
+    say(await store.doorWrite(env, "quotes:SYX001", text(D2, 51), 6, meta(D2), { enforce: true }) === 1, "the door is told of the row it wrote, not of the copy");
+    say(await store.doorWrite(env, "quotes:SYX001", text(D2, 51), 7, meta(D2), { enforce: true }) === 0, "and of none when the same body comes again");
+    const row = f.db.prepare("SELECT session, chash FROM flows_payload WHERE id = 'quotes-prev:SYX001'").get();
+    say(row && row.session === D1 && row.chash === "h" + D1, "the copy keeps the session and the hash of the body it is");
+  }
+  say(S.ingestKeyParts("quotes-prev:SYX001").valid === false && !S.INGEST_LIST_KINDS.includes("quotes-prev"), "NO WRITER CAN POST THE KEPT COPY: only the store makes it");
+  return out;
+}
 const DISPATCH_URL = "https://api.github.com/repos/anilkaya001/anilkaya.org/actions/workflows/flows-preclose.yml/dispatches";
 
 async function dispatchBattery(L, W) {
@@ -581,9 +642,10 @@ eq(await legBattery(LEG), [], "the reader holds its rules");
 eq(await sectionBattery(SECTION), [], "the nightly's loader holds its rules");
 eq(storeBattery(STORE, DOOR), [], "the door knows the key");
 eq(await dispatchBattery(LEAF, LIVE), [], "the Worker starts the reader before the window");
+eq(await keepBattery(STORE), [], "the store keeps the session before");
 checks += said;
 const RULES = said;
-ok(RULES > 140, `the five batteries hold ${RULES} rules`);
+ok(RULES > 140, `the six batteries hold ${RULES} rules`);
 
 const LEAF_SRC = read("shared/flows-preclose.js");
 ok(!/Date\.now|new Date\(\)|Math\.random|process\.env/.test(LEAF_SRC), "the leaf reads no clock, no environment and draws no number: every time is handed to it");
@@ -602,6 +664,14 @@ ok(widest.n === 1500 && JSON.stringify(widest).length < product.capBytes, `the w
 eq(validate("quotes:NVDA", bodyOf(LEAF, { ticker: "NVDA" })).ok, true, "the payload contract passes a body the reader writes");
 eq(validate("quotes:NVDA", { ...bodyOf(LEAF, { ticker: "NVDA" }), q: [["X", 2, 1]] }).ok, false, "and refuses a crossed row");
 eq(validate("quotes:NVDA", { ...bodyOf(LEAF, { ticker: "NVDA" }), px: null }).ok, false, "and a body with no spot");
+eq(QUOTE_FUNDS.slice(), ["SPY", "QQQ", "IWM", "DIA", "XLK", "XLC", "XLY", "XLP", "XLV", "XLF", "XLI", "XLB", "XLRE", "XLU", "XLE", "SLV", "GDX", "GLD"].sort((a, b) => QUOTE_FUNDS.indexOf(a) - QUOTE_FUNDS.indexOf(b)), "the funds the reader takes: the index funds, the sector funds and three of metal");
+ok(QUOTE_FUNDS.length === 18 && new Set(QUOTE_FUNDS).size === 18 && QUOTE_FUNDS.every((t) => [...FLOOR_FUNDS.funds, ...FLOOR_FUNDS.etf, ...FLOOR_FUNDS.other.Commodities].includes(t)), "each from the one table of funds");
+ok(QUOTE_FUNDS.length * LEAF.PRECLOSE.CALLS_PER_NAME === 72 && 928 * 2 + 72 * 2 < LEAF.PRECLOSE.MAX_CALLS, "at seventy-two feed calls at most, inside the reader's ceiling");
+ok(/funds: QUOTE_FUNDS,/.test(read("scripts/flows-preclose.mjs")) && !/funds: QUOTE_FUNDS/.test(read("scripts/flows-preclose.mjs").split("async function main")[0]), "the reader's command hands them over");
+const prev = productOf("quotes-prev:NVDA");
+ok(prev && prev.id === "quotes-prev" && prev.capBytes === product.capBytes && prev.exec === "store", "the registry owns the kept copy, at the same byte cap, and names the store as its writer");
+eq(validate("quotes-prev:NVDA", bodyOf(LEAF, { ticker: "NVDA" })).ok, true, "under the same contract");
+eq(validate("quotes-prev:NVDA", { ...bodyOf(LEAF, { ticker: "NVDA" }), q: [["X", 2, 1]] }).ok, false, "row by row");
 ok(WRITE_BATCH.keyRe.test("quotes:NVDA") && !WRITE_BATCH.keyRe.test("quotes:nvda"), "the bodies travel in the batched write");
 
 const stage = STAGES.find((x) => x.id === "preclose");
@@ -741,6 +811,8 @@ const LEAF_PLANTS = [
   ["the night's reasons not counted", [["    if (typeof why === \"string\" && Object.prototype.hasOwnProperty.call(acc.why, why)) acc.why[why]++;\n", ""]]],
   ["the card count carried in shadow mode", [["if (mode === \"cards\" && cards) out.cards", "if (cards) out.cards"]]],
   ["the stored universe read before today's names", [["  add(today);\n  add(stored);", "  add(stored);\n  add(today);"]]],
+  ["the funds left out", [["  add(funds);\n", ""]]],
+  ["the funds read last", [["  add(funds);\n  add(today);\n  add(stored);", "  add(today);\n  add(stored);\n  add(funds);"]]],
   ["crossed quotes kept", [["bid < 0 || !(ask > 0) || ask < bid) continue;", "bid < 0 || !(ask > 0)) continue;"]]],
   ["one-sided quotes dropped", [["ask === null || bid < 0 ||", "ask === null || !(bid > 0) ||"]]],
   ["the order follows the feed's pages", [[".sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))", ""]]],
@@ -783,7 +855,9 @@ const LEG_PLANTS = [
   ["a refused retire counted", [["if (gone && gone.ok) out.retired++;", "out.retired++;"]]],
   ["a fixture run leaves its bodies unmarked", [["rows: chain.rows, fixture });", "rows: chain.rows });"]]],
   ["done whatever was written", [["out.done = (out.already + out.written) / names.length >= PRECLOSE.DONE_SHARE;", "out.done = true;"]]],
-  ["today's screener names ignored", [["const names = orderNames({ today, stored });", "const names = orderNames({ today: null, stored });"]]],
+  ["today's screener names ignored", [["const names = orderNames({ funds, today, stored });", "const names = orderNames({ funds, today: null, stored });"]]],
+  ["the funds not handed on", [["const names = orderNames({ funds, today, stored });", "const names = orderNames({ today, stored });"]]],
+  ["the line forgets the funds", [["(out.funds ? `${out.funds} fund(s), ` : \"\")", "\"\""]]],
   ["a failed screener read fails the run", [["try { today = await readToday(day); } catch { today = null; }", "today = await readToday(day);"]]],
   ["the screener asked for no day", [["today = await readToday(day);", "today = await readToday();"]]],
 ];
@@ -800,6 +874,19 @@ const SECTION_PLANTS = [
   ["a thin name not named", [["thin++; thinned.add(ticker); continue;", "thin++; continue;"]]],
 ];
 
+const KEEP_PLANTS = [
+  ["the earlier session is not kept", [["return session ? env.DB.prepare(KEEP_PREVIOUS_SQL)", "return null && session ? env.DB.prepare(KEEP_PREVIOUS_SQL)"]]],
+  ["a second read of one session becomes its own past", [["'$.sessionDate') < ?3", "'$.sessionDate') <= ?3"]]],
+  ["an older body pushes the kept copy out", [["'$.sessionDate') < ?3", "'$.sessionDate') <> ?3"]]],
+  ["every key is kept twice", [["const m = /^quotes:(.+)$/.exec(key);", "const m = /^[a-z-]+:(.+)$/.exec(key);"]]],
+  ["the copy outlives its name", [["env.DB.prepare(DELETE_QUOTES_SQL).bind(key, quotesPrevKey(ticker))", "env.DB.prepare(DELETE_SQL).bind(key)"]]],
+  ["the copy is written after the row it copies", [["else if (kept) await env.DB.batch([kept, upsert]);", "else if (kept) await env.DB.batch([upsert, kept]);"]]],
+  ["two trips for one write", [["else if (kept) await env.DB.batch([kept, upsert]);", "else if (kept) { await kept.run(); await upsert.run(); }"]]],
+  ["the door counts the copy as the row", [["done[kept && !landing ? 1 : 0]", "done[0]"]]],
+  ["the batch forgets the copy", [["group.flatMap((g) => (g.kept ? [g.kept, g.stmt] : [g.stmt]))", "group.map((g) => g.stmt)"]]],
+  ["the copy loses its session", [["SELECT ?2, payload, updated_at, chash, session, quality", "SELECT ?2, payload, updated_at, chash, NULL, quality"]]],
+  ["a writer may post the copy", [["/^(card|card-x|hist|oracle|quotes|logo):/", "/^(card|card-x|hist|oracle|quotes|quotes-prev|logo):/"]]],
+];
 const DISPATCH_LEAF_PLANTS = [
   ["a dispatch long before the window", [["  if (nowMs < w.startMs - PRECLOSE.DISPATCH_FROM_MIN * 60000) return { due: false, why: \"before\", ...w };\n", ""]]],
   ["a dispatch once the window has nearly opened", [["  if (nowMs >= w.startMs - PRECLOSE.DISPATCH_UNTIL_MIN * 60000) return { due: false, why: \"late\", ...w };\n", ""]]],
@@ -844,6 +931,12 @@ for (const [title, transforms] of SECTION_PLANTS) {
   ok(failedBy(title, await sectionBattery(M)), `PLANTED, the nightly's loader: ${title}; the battery fails it`);
   planted++;
 }
+eq(await keepBattery(await loadMutated("server/store.js", [])), [], "and of the store that keeps the session before");
+for (const [title, transforms] of KEEP_PLANTS) {
+  const M = await loadMutated("server/store.js", transforms);
+  ok(failedBy(title, await keepBattery(M)), `PLANTED, the kept copy: ${title}; the battery fails it`);
+  planted++;
+}
 for (const [title, transforms] of DISPATCH_LEAF_PLANTS) {
   const M = await loadMutated(LEAF_PATH, transforms);
   ok(failedBy(title, await dispatchBattery(M, LIVE)), `PLANTED, the dispatch rule: ${title}; the battery fails it`);
@@ -866,4 +959,4 @@ for (const [title, transforms] of DISPATCH_WORKER_PLANTS) {
   planted += 4;
 }
 
-console.log(`flows-preclose: ${checks} checks, ${RULES} rules in five batteries, ${planted} planted wrong builds each failed`);
+console.log(`flows-preclose: ${checks} checks, ${RULES} rules in six batteries, ${planted} planted wrong builds each failed`);
