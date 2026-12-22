@@ -210,6 +210,7 @@
   .flows-body[data-lux="1"] .fld-tools .fld-sm .ui-g { font-size: var(--lx-g); }
   .flows-body[data-lux="1"] .fld[data-find] .fld-tools { align-items: stretch; justify-self: stretch; }
   .flows-body[data-lux="1"] .fld[data-find] .fld-tools > .fld-sm { display: none; }
+  .flows-body[data-lux="1"] .fld[data-find] .fld-plane { opacity: 0.25; }
   .flows-body[data-lux="1"] .fld[data-find] .fld-find { display: flex; width: auto; height: 40px; background: linear-gradient(var(--lx-float), var(--lx-float)), var(--lx-void); }
   .flows-body[data-lux="1"] .fld-find input { font-size: 16px; }
   .flows-body[data-lux="1"] .fld-hits { right: 0; left: 0; width: auto; }

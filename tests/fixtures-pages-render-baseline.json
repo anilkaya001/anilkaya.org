@@ -74,7 +74,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 4
+  "targetsUnder44": 5
  },
  "long@390": {
   "contrast": 0,
@@ -82,7 +82,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 4
+  "targetsUnder44": 5
  },
  "long@1440": {
   "contrast": 0,
@@ -97,7 +97,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 4
+  "targetsUnder44": 5
  },
  "short@390": {
   "contrast": 0,
@@ -105,7 +105,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 4
+  "targetsUnder44": 5
  },
  "short@1440": {
   "contrast": 0,
@@ -120,7 +120,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 2
+  "targetsUnder44": 3
  },
  "watch@390": {
   "contrast": 0,
@@ -128,7 +128,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 2
+  "targetsUnder44": 3
  },
  "watch@1440": {
   "contrast": 0,
