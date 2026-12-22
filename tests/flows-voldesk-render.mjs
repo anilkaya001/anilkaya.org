@@ -222,6 +222,31 @@ for (const [w, h] of VIEWPORTS.filter(([vw]) => vw >= 1024)) {
   await context.close();
 }
 
+const paidAudit = async (page, payload) => {
+  const faults = [];
+  const rows = await page.evaluate(() => [...document.querySelectorAll("#mkVdIvrv .vd-row")].map((li) => ({ t: li.dataset.t, sub: (li.querySelector(".vd-sub") || {}).textContent || "" })));
+  if (rows.length !== 4) faults.push("rows");
+  const p1 = (x) => (Math.round(x * 1000 + 1e-9) / 10).toFixed(1) + "%";
+  for (const r of rows) {
+    const q = payload.ivrv[r.t].pairs;
+    if (!q || q.status !== "ok") { faults.push("no-pairs:" + r.t); continue; }
+    const over = q.iv.filter((v, i) => v > q.rv[i]).length;
+    if (!r.sub.includes(`Implied beat what followed on ${over} of ${q.n} days.`)) faults.push("paid:" + r.t);
+    if (!r.sub.includes(`A month before, options implied ${p1(q.iv[q.n - 1] / 1e4)}; ${p1(q.rv[q.n - 1] / 1e4)} followed.`)) faults.push("month:" + r.t);
+  }
+  return faults;
+};
+{
+  const { page, context } = await openVd(browser, { kind: "ok", viewport: { width: 1920, height: 1080 } });
+  await page.waitForSelector("#mkVdIvrv .vd-row", { timeout: 15000 });
+  eq(await paidAudit(page, payloadFor("ok")), [], "each fund says what options implied a month ago, what followed, and on how many days implied was the higher");
+  await context.close();
+  const wrong = await openVd(browser, { kind: "ok", viewport: { width: 1920, height: 1080 }, patch: { "/assets/js/flows-voldesk.js": [["const last = past.n - 1;", "const last = 0;"]] } });
+  await wrong.page.waitForSelector("#mkVdIvrv .vd-row", { timeout: 15000 });
+  ok((await paidAudit(wrong.page, payloadFor("ok"))).some((f) => f.startsWith("month:")), "PLANTED the oldest pair printed as last month's: fails its own check");
+  await wrong.context.close();
+}
+
 const cellAudit = async (page, payload) => {
   const faults = [];
   const got = await page.evaluate(() => {
@@ -309,6 +334,7 @@ for (const [name, edits, named] of [
     for (const sentence of sentences) ok(text.includes(sentence), `${kind}: prints its own sentence "${String(sentence).slice(0, 40)}"`);
     const curve = await page.evaluate(() => document.querySelectorAll("#mkVdTerm path.vd-fut").length);
     if (kind === "unshaped" || kind === "plan") eq(curve, 0, `${kind}: no futures curve is drawn`);
+    if (kind !== "pending") eq(await page.evaluate(() => document.querySelectorAll("#mkVdTermSeg button").length), kind === "plan" ? 0 : 2, `${kind}: ${kind === "plan" ? "no switch leads to a table the plan refuses" : "the futures view stays one press away"}`);
     await context.close();
   }
   {

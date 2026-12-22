@@ -1,5 +1,6 @@
 import { vnum, isoDay } from "./flows-cross.js";
 import { cleanLabel, tms, isoOf, VENDOR_ROUTES, EXTRACT_VERSIONS } from "./flows-dossier.js";
+import { newsSource } from "./flows-news.js";
 import { unwrap, VENDOR_ENVELOPE } from "./flows-vendor-core.js";
 
 export { unwrap };
@@ -315,7 +316,7 @@ export function reduceNews(raw, ticker) {
     .map((r) => ({
       at: isoOf(tms(r.created_at)),
       h: str(r.headline, 260),
-      src: cleanLabel(r.source, 28),
+      src: cleanLabel(newsSource(r.source), 28),
       sent: pick(r.sentiment, SENTIMENTS),
       major: bool(r.is_major),
     }))

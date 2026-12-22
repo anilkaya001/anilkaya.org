@@ -24,6 +24,10 @@ export const STANCE_TOP = 3;
 
 export const CHARACTER_LIMIT = 50;
 
+export const PAIRS_MAX = 252;
+
+export const PAIRS_MIN = 42;
+
 export const MOVER_RATIO = 1.3;
 
 export const MOVER_CAP = 12;
@@ -306,7 +310,7 @@ export function realizedRow(rows, session) {
   };
 }
 
-export function statsRow(raw) {
+export function statsRow(raw, session = null) {
   const feed = feedRows(raw);
   const body = feed.rows ? feed.rows : (() => { const u = unwrap(raw); return isObj(u) ? [u] : null; })();
   if (!body || !body.length) return { status: feed.why === "plan" || feed.why === "failed" || feed.why === "limited" ? feed.why : "absent", why: feed.why || "absent" };
@@ -318,12 +322,41 @@ export function statsRow(raw) {
   const rv = volOf(row.rv, "rv");
   if (iv.v === null) return { status: "failed", why: iv.why };
   const place = hi.v !== null && lo.v !== null && hi.v > lo.v ? (iv.v - lo.v) / (hi.v - lo.v) : null;
-  return { status: "ok", iv: iv.v, ivHigh: hi.v, ivLow: lo.v, rv: rv.v, ivPlace: place };
+  const asOf = dayOf(row.date);
+  const gap = session && asOf ? (asOf === session ? 0 : sessionsBetween(asOf, session)) : null;
+  return { status: "ok", iv: iv.v, ivHigh: hi.v, ivLow: lo.v, rv: rv.v, ivPlace: place, asOf, stale: gap === null ? asOf !== session : gap > 1 };
+}
+
+export function impliedPairs(raw, session) {
+  const feed = feedRows(raw);
+  if (!feed.rows) return { status: feed.why === "plan" || feed.why === "failed" || feed.why === "limited" ? feed.why : "absent", why: feed.why };
+  const byDay = new Map();
+  for (const row of feed.rows) {
+    if (!isObj(row)) continue;
+    const d = dayOf(row.date);
+    const after = dayOf(row.unshifted_rv_date);
+    if (!d || !after || after <= d || after > session) continue;
+    const iv = volOf(row.implied_volatility, "implied_volatility");
+    const rv = volOf(row.realized_volatility, "realized_volatility");
+    if (iv.v === null || rv.v === null) continue;
+    byDay.set(d, [d, iv.v, rv.v, dayNumber(after) - dayNumber(d)]);
+  }
+  const rows = [...byDay.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-PAIRS_MAX);
+  if (rows.length < PAIRS_MIN) return { status: "absent", why: "few", n: rows.length };
+  const from = dayNumber(rows[0][0]);
+  return {
+    status: "ok", n: rows.length, from: rows[0][0], to: rows[rows.length - 1][0], span: median(rows.map((r) => r[3])),
+    over: rows.reduce((s, r) => s + (r[1] > r[2] ? 1 : 0), 0), gap: r2(median(rows.map((r) => (r[1] - r[2]) * 100))),
+    at: rows.map((r) => dayNumber(r[0]) - from), iv: rows.map((r) => Math.round(r[1] * 1e4)), rv: rows.map((r) => Math.round(r[2] * 1e4)),
+  };
 }
 
 export function ivrvFund(realizedRaw, statsRaw, session) {
-  const real = realizedRow(realizedRaw, session);
-  const stats = statsRow(statsRaw);
+  const stats = statsRow(statsRaw, session);
+  const both = stats.status === "ok" && stats.rv !== null && stats.asOf !== null && stats.asOf <= session;
+  const real = both
+    ? { status: "ok", iv: stats.iv, rv: stats.rv, spread: (stats.iv - stats.rv) * 100, asOf: stats.asOf, stale: stats.stale }
+    : realizedRow(realizedRaw, session);
   const out = { status: real.status, ...(real.why ? { why: real.why } : {}) };
   if (real.status === "ok") {
     Object.assign(out, { iv: r6(real.iv), rv: r6(real.rv), spread: r4(real.spread), asOf: real.asOf, stale: real.stale });
@@ -331,6 +364,7 @@ export function ivrvFund(realizedRaw, statsRaw, session) {
   out.stats = stats.status === "ok"
     ? { iv: r6(stats.iv), ivHigh: keep(stats.ivHigh, r6), ivLow: keep(stats.ivLow, r6), rv: keep(stats.rv, r6), ivPlace: keep(stats.ivPlace, r4) }
     : { status: stats.status, why: stats.why || null };
+  out.pairs = impliedPairs(realizedRaw, session);
   return out;
 }
 
@@ -405,11 +439,12 @@ export function pairIndex(i, j, n) {
 
 export function reduceCharacterTop(raw, shapes) {
   const known = shapeKnown("vol-character-top", shapes);
-  if (!known.ok) return { status: "unshaped", why: known.why === "unseen" ? "unseen" : "keys", rows: [] };
-  if (!CHAR_KEYS.every((k) => Object.hasOwn(known.set, k))) return { status: "unshaped", why: "keys", rows: [] };
   const body = unwrap(raw);
   const list = Array.isArray(body) ? body : null;
   if (!list) return { status: "unshaped", why: "keys", rows: [] };
+  const carried = list.filter(isObj);
+  const listed = known.ok ? CHAR_KEYS.every((k) => Object.hasOwn(known.set, k)) : carried.length > 0;
+  if (!listed || !carried.every((row) => CHAR_KEYS.every((k) => Object.hasOwn(row, k)))) return { status: "unshaped", why: known.ok || carried.length ? "keys" : "unseen", rows: [] };
   const rows = [];
   let bad = null;
   for (const row of list) {
@@ -417,7 +452,7 @@ export function reduceCharacterTop(raw, shapes) {
     const t = typeof row.ticker === "string" ? row.ticker : null;
     const label = typeof row.character === "string" ? row.character : null;
     const hl = numOf(row.half_life_days, "half_life_days");
-    const hu = numOf(row.hurst_rv, "hurst_rv");
+    const hu = rangedOf(row.hurst_rv, "hurst_rv", 0, 1);
     if (!t || !label || hl.v === null || hu.v === null) { bad = bad || (hl.why !== "absent" && hl.why) || (hu.why !== "absent" && hu.why) || "type:row"; continue; }
     if (!(hl.v > 0)) { bad = bad || "range:half_life_days"; continue; }
     rows.push([t, label, r4(hl.v), r4(hu.v)]);
@@ -821,6 +856,7 @@ export function fitVoldesk(payload, cap = VOLDESK_CAP) {
     ["matrix.1Y", (p) => ({ ...p, matrix: { ...p.matrix, "1Y": { status: "shed", why: "size", cells: [], minDate: null, maxDate: null, sectorAvg: null, sectorN: 0 } } })],
     ["futures.history", (p) => ({ ...p, term: { ...p.term, futures: { ...p.term.futures, points: p.term.futures.points.slice(0, 4) } } })],
     ["character.movers", (p) => ({ ...p, character: { ...p.character, movers: Array.isArray(p.character.movers) ? p.character.movers.slice(0, 5) : p.character.movers } })],
+    ["ivrv.pairs", (p) => ({ ...p, ivrv: Object.fromEntries(Object.entries(p.ivrv || {}).map(([t, f]) => [t, f && f.pairs && f.pairs.status === "ok" ? { ...f, pairs: { status: "shed", why: "size", n: f.pairs.n, over: f.pairs.over, gap: f.pairs.gap, span: f.pairs.span, from: f.pairs.from, to: f.pairs.to } } : f])) })],
   ];
   for (const [name, fn] of steps) {
     if (bytesOf(out) <= cap) break;

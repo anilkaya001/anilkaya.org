@@ -36,6 +36,8 @@
     "ivrv.above": "Implied is above its 1-year range.",
     "ivrv.below": "Implied is below its 1-year range.",
     "ivrv.stale": "Realised as of {date}, the feed's latest.",
+    "ivrv.month": "A month before, options implied {iv}; {rv} followed.",
+    "ivrv.paid": "Implied beat what followed on {k} of {n} days.",
     "matrix.cell": "{a} and {b}: {r} over {rows} sessions, {from} to {to}.",
     "matrix.asym": "The feed gave two values for this pair, so it is withheld.",
     "matrix.absent": "The feed returned no value for this pair.",
@@ -43,7 +45,7 @@
     "matrix.few": "Too few pairs for a sector average.",
     "matrix.site": "Site's Nasdaq-100 implied correlation {i}, realised {r}; different baskets.",
     "character.first": "Movers start after the second night this table is read.",
-    "character.unshaped": "The feed's character table has not been read by the shape probe yet.",
+    "character.unshaped": "The feed's character table came without a column this page needs.",
     "character.def": "Half-life: sessions for a volatility shock to halve.",
     "character.hurst": "Hurst above 0.5 persists; below 0.5 reverts.",
     "state.pending": "Tonight's run has not published this yet.",
@@ -371,6 +373,11 @@
         bar = h("span", { class: "vd-bar vd-nobar" }, DASH, " ", h("span", { class: "vd-why" }, "no 1-year range"));
       }
       if (row.stale) tip.push(say("ivrv.stale", { date: F.day(row.asOf) }));
+      const past = row.pairs && row.pairs.status === "ok" && row.pairs.n > 0 ? row.pairs : null;
+      if (past) {
+        const last = past.n - 1;
+        tip.push(say("ivrv.month", { iv: pct1(past.iv[last] / 1e4), rv: pct1(past.rv[last] / 1e4) }), say("ivrv.paid", { k: String(past.over), n: String(past.n) }));
+      }
       const spread = isNum(row.spread);
       const fig = h("span", { class: "vd-fig", title: tip.join(" ") },
         h("span", null, "IV " + pct1(row.iv)), " · ", h("span", null, "RV " + pct1(row.rv)), " · ",
@@ -586,7 +593,7 @@
     }
 
     function paintSeg() {
-      if (hosts.termSeg && !hosts.termSeg.firstChild && typeof UI.segmented === "function" && M.state.state === "ok") {
+      if (hosts.termSeg && !hosts.termSeg.firstChild && typeof UI.segmented === "function" && M.state.state === "ok" && M.futures.st.state !== "plan") {
         hosts.termSeg.append(UI.segmented("Term structure view", [{ label: "Index funds" }, { label: "Futures" }], (i) => { termView = i; active = null; paintTerm(); }, 0));
       }
       if (hosts.corrSeg && !hosts.corrSeg.firstChild && typeof UI.segmented === "function" && M.state.state === "ok") {
