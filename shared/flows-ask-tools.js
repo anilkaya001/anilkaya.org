@@ -254,31 +254,11 @@ export function parsePlan(text, names) {
 
 const DEICTIC = /\b(this page|this view|this tab|this chart|this screen|on here|here|what am i looking at|what (?:does|do) (?:this|these|it) show|explain (?:this|these|it)|what is this|what are these)\b/i;
 
-export function rulePlan(question, subject, names, page = null) {
-  const q = String(question || "");
-  const ticker = ARGS.ticker(subject);
-  const calls = [];
-  if (allowedOf(names).includes("waterfall") && /\b(insider\w*|informed|waterfall|suspicious|strong cluster\w*|before (?:the )?news|ahead of (?:the )?news)\b/i.test(q)) calls.push({ name: "waterfall", ticker });
-  if (/\b(flag\w*|unusual|sweep\w*|block\w*|whale\w*|insider\w*|premium|flow\w*|order\w*|bought|buying|sold|selling|calls?|puts?)\b/i.test(q)) {
-    calls.push({ name: "flagged", ticker, right: /\bputs?\b/i.test(q) && !/\bcalls?\b/i.test(q) ? "puts" : /\bcalls?\b/i.test(q) && !/\bputs?\b/i.test(q) ? "calls" : "both" });
-  }
-  if (/\b(mov\w*|jump\w*|drop\w*|fell|fall\w*|rose|rall\w*|gain\w*|los\w*|biggest|outlier\w*)\b/i.test(q)) {
-    calls.push({ name: "moves", k: /\bthree|3\b/i.test(q) ? 3 : 2, side: /\b(drop\w*|fell|fall\w*|los\w*|down)\b/i.test(q) ? "down" : /\b(jump\w*|rose|rall\w*|gain\w*|up)\b/i.test(q) ? "up" : "both" });
-  }
-  if (/\b(earning\w*|report\w*)\b/i.test(q)) calls.push({ name: "reports", days: 5 });
-  const ledger = /\b(ledger|takers?|sector shares?|(?:above|below) (?:its|their) share)\b/i.test(q);
-  if (/\b(tides?|sentiment)\b/i.test(q)) calls.push({ name: "tide" });
-  if (!ledger && /\bsectors?\b/i.test(q)) calls.push({ name: "sectors" });
-  if (ticker && /\b(relat\w*|correl\w*|together|peer\w*|similar|track\w*)\b/i.test(q)) calls.push({ name: "relations", ticker });
-  if (/\b(implied vol\w*|\biv\b|volatil\w*)\b/i.test(q)) calls.push({ name: "screen", column: "iv30", order: /\b(low\w*|cheap\w*|least)\b/i.test(q) ? "low" : "high" });
-  if (/\b(neuron|live read|right now|so far|this session|today)\b/i.test(q)) calls.push({ name: "neuron" });
-  if (/\b(macro|cpi|inflation|payroll\w*|jobs report|jobless|fomc|fed|economic|data release\w*|fda|drug\w*|catalyst\w*|trial\w*|calendar)\b/i.test(q)) calls.push({ name: "events", ticker, days: 5 });
-  if (ledger) calls.push({ name: "ledger" });
-  const own = page && PAGE_TOOLS[page.page] ? PAGE_TOOLS[page.page].map((name) => ({ name, ticker, right: "both", k: 2, side: page.page === "long" ? "up" : page.page === "short" ? "down" : "both", days: 5 })) : [];
-  if (own.length && page.sel) return planOf(own.concat([{ name: "flagged", ticker, right: "both" }], calls), names);
-  if (own.length && DEICTIC.test(q)) return planOf(own.concat(calls), names);
-  if (own.length && !planOf(calls, names).length) return planOf(own, names);
-  return planOf(calls, names);
+export function pagePlan(question, subject, names, page = null) {
+  const own = page && PAGE_TOOLS[page.page] ? PAGE_TOOLS[page.page] : [], ticker = ARGS.ticker(subject), calls = own.map((name) => ({ name, ticker, right: "both", k: 2, side: page.page === "long" ? "up" : page.page === "short" ? "down" : "both", days: 5 }));
+  if (!calls.length) return [];
+  if (page.sel) return planOf(calls.concat([{ name: "flagged", ticker, right: "both" }]), names);
+  return DEICTIC.test(String(question || "")) ? planOf(calls, names) : [];
 }
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);

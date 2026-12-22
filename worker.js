@@ -107,8 +107,10 @@ import * as FLOWS_NOW from "./shared/flows-neuron-now.js";
 import * as FLOWS_NIGHT from "./shared/flows-neuron-night.js";
 import * as FLOWS_DAY from "./shared/flows-day-story.js";
 import * as FLOWS_TOOLS from "./shared/flows-ask-tools.js";
-import * as FLOWS_PARSE from "./shared/flows-ask-parse.js";
-import { stepStream } from "./server/stream.js";
+import { readQuestion as readAsked } from "./shared/flows-ask-read.js";
+import { EMPTY_TABLE as NO_NAMES, nameTable } from "./shared/flows-ask-read-names.js";
+import { defOf, keyOfWords } from "./shared/flows-define.js";
+import { askBar, stopSaid } from "./server/ask-bar.js";
 
 export class Pulse extends RtPulse {
   noteFall(facts) {
@@ -2169,16 +2171,6 @@ async function tickerNeuron(env, ctx, ticker) {
   return reading();
 }
 
-const ASK_NOT_TICKERS = new Set(["IV", "OI", "ETF", "ETFS", "RSI", "ATR", "ADX", "GEX", "VRP", "DTE", "ITM", "OTM", "ATM", "CPI", "GDP", "FOMC", "EPS", "PE", "YTD", "IPO", "AI", "USD", "US", "VS", "PM", "AM", "ET", "UTC", "TRT", "CEO", "CFO", "SEC", "FED", "FAQ", "OK", "TA", "IV30"]);
-
-function askTicker(question, subject) {
-  const text = typeof question === "string" ? question : "";
-  if (/[a-z]/.test(text)) {
-    for (const t of text.match(/\b[A-Z][A-Z0-9]{0,4}\b/g) || []) if (!ASK_NOT_TICKERS.has(t) && t.length >= 2) return t;
-  }
-  return subject;
-}
-
 const ASK_NAMES_TTL_MS = 300000;
 
 async function askNames(env) {
@@ -2187,17 +2179,16 @@ async function askNames(env) {
   const stored = env.DB ? await readFlowsPayload(env, "names").catch(() => null) : null;
   let body = null;
   try { body = stored ? JSON.parse(stored.payload) : null; } catch { body = null; }
-  if (!body) return FLOWS_PARSE.EMPTY_TABLE;
-  const table = FLOWS_PARSE.nameTable(body);
+  if (!body) return NO_NAMES;
+  const table = nameTable(body);
   state.askNames = { at: Date.now(), table };
   return table;
 }
 
 async function askRead(env, question, subject) {
-  const table = await askNames(env);
-  const parsed = FLOWS_PARSE.readQuestion(question, { table, subject, today: easternDay(Date.now()) });
-  const typed = askTicker(question, subject);
-  return { table, parsed, ticker: parsed.named[0] || (parsed.lost.some((x) => x.t === typed) ? null : typed) };
+  const table = await askNames(env), read = readAsked(question, { table, subject, today: easternDay(Date.now()), keyOf: keyOfWords, titleOf: (k) => (defOf(k) || {}).title || null });
+  const named = read.asks.flatMap((q) => q.names).find((n) => n.t);
+  return { table, read, ticker: named ? named.t : read.stop ? null : subject };
 }
 
 async function askDossier(env, ctx, ticker, question, session) {
@@ -2238,7 +2229,7 @@ async function askQuestion(request) {
   const question = raw.slice(0, ASK_QUESTION_MAX);
   const page = FLOWS_TOOLS.askPage(body && body.page, body && body.view, body && body.sel, question);
   const subject = askSubject(body);
-  return { question, subject: subject === null && page && page.sel ? page.sel.ticker : subject, page };
+  return { question, subject: subject === null && page && page.sel ? page.sel.ticker : subject, page, site: Boolean(body && body.site === true) };
 }
 
 async function askPlan(env, question, subject, names, page = null) {
@@ -2254,15 +2245,15 @@ async function askPlan(env, question, subject, names, page = null) {
   return { plan, guard: plan ? null : "plan:unparsable", model: said.model || null };
 }
 
-async function askTools(env, question, subject, session, page, asked, step) {
+async function askTools(env, question, subject, session, page, asked, step, { site = false, signal = null } = {}) {
   const mode = FLOWS_TOOLS.askToolsMode(env);
   if (mode === "off" || !env.DB) return { by: "off", ran: [], facts: [], silences: [], views: [] };
   const fallOpen = FLOWS_FALL.fallOpen(env, rtIsOwner(rtSwitches(env), session && session.username));
   const names = fallOpen ? Object.keys(FLOWS_TOOLS.ASK_TOOLS) : FLOWS_TOOLS.OPEN_TOOLS;
   const source = { read: readFlowsPayload, readMany: FLOWS_STORE.readMany, label: modelName, fallOpen, fallDay: FLOWS_TOOLS.askedSession(question), ledger: readLedgerView, names: asked.table };
   return lookUp({
-    question, parsed: asked.parsed, known: asked.table.at, subject: asked.ticker, page, names, step,
-    plan: mode === "model" ? () => askPlan(env, question, subject, names, page) : null,
+    question, read: asked.read, subject: asked.ticker, page, names, step, signal,
+    plan: mode === "model" && !site ? () => askPlan(env, question, subject, names, page) : null,
     gather: (keys) => askToolData(env, keys, source),
   });
 }
@@ -2271,16 +2262,17 @@ const ASK_BRIEF_RULE = "The site draws these figures beside your answer, so writ
 
 const askAnswer = async (...args) => json(await askBody(...args));
 
-const askSteps = (question, env, briefing, subject, ctx, session, page) =>
-  stepStream(async (step) => {
-    const asked = await askRead(env, question, subject);
-    const looking = askTools(env, question, subject, session, page, asked, step);
-    looking.catch(() => {});
-    const brief = await briefing();
-    if (brief.body) return { ...brief.body, views: (await looking).views };
-    return askBody(question, env, brief.index, brief.updatedAt, subject, ctx, session, page, { asked, looking });
-  }, {
-    ctx,
+async function askSpeak(env, { system, user }, opts) {
+  const said = await aiCall(env, aiDeps(env), { surface: "ask", chain: chainFor(env, "ask"), messages: [{ role: "system", content: system }, { role: "user", content: user }], opts });
+  return { text: said.text || null, model: said.model || null, why: said.failure ? said.failure.why : said.text ? null : "empty", settle: said.call.settle };
+}
+
+const askSteps = (question, env, subject, ctx, session, page, site = false) =>
+  askBar({
+    question, site, ctx,
+    read: () => askRead(env, question, subject),
+    look: (asked, o) => askTools(env, question, subject, session, page, asked, o.step, o),
+    speak: env.AI && chainFor(env, "ask").length ? (prompt, opts) => askSpeak(env, prompt, opts) : null,
     onError: (error) => {
       if (!(error instanceof HttpError)) logFailure("error", "ask failed", { surface: "ask" }, error);
       return error instanceof HttpError ? { code: error.code, message: error.message } : { code: "internal", message: "The answer could not be finished." };
@@ -2328,7 +2320,7 @@ async function askBody(question, env, index, updatedAt, subject, ctx, session, p
     answer: plain, llm: false, guard: null, why, capped,
 
     withheld: withheld || null,
-    lead: FLOWS_PARSE.lostSaid(asked.parsed.lost),
+    lead: stopSaid(asked.read.stop),
     matched: (sel.matched || 0) + dossier.facts.length + tools.facts.length,
 
     subject: sel.subjectApplied && subject ? subject : null,

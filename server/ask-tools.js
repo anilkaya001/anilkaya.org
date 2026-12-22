@@ -6,8 +6,8 @@ import { fallDayRows } from "../shared/flows-fall-day.js";
 import { readFallDayDoc, readFallDayLast } from "./fall-day.js";
 import { withOutcomes } from "./fall-out.js";
 import { easternDay } from "../shared/flows-freshness.js";
-import { pointsAtPage, rulePlan, runTools, toolKeys } from "../shared/flows-ask-tools.js";
-import { PLAN, fillCalls, questionPlan, unionCalls } from "../shared/flows-ask-plan.js";
+import { pagePlan, pointsAtPage, runTools, toolKeys } from "../shared/flows-ask-tools.js";
+import { fitted, planOfRead, unionCalls } from "../shared/flows-ask-plan.js";
 
 export const FALL_READ_MS = 1500;
 
@@ -138,28 +138,29 @@ const byField = (a, b, k) => {
 };
 export const merged = (a, b) => ({ ...a, ...b, ...byField(a, b, "cards"), ...joined(a, b, "boards"), ...joined(a, b, "quotes") });
 
-export async function lookUp({ question, parsed, known = null, subject = null, page = null, names, plan = null, gather, step = null }) {
-  const allowed = (calls) => calls.filter((c) => names.includes(c.name)), own = page && page.sel ? { sure: false, calls: [] } : questionPlan(parsed, { waterfall: names.includes("waterfall") }), mine = allowed(fillCalls(own.calls, parsed, known));
-  const read = new Set(), out = { ran: [], facts: [], silences: [], views: [] }, seen = new Set();
-  if (own.stop) return { by: "site", guard: null, stop: true, ...out };
+export async function lookUp({ question, read, subject = null, page = null, names, plan = null, gather, step = null, signal = null }) {
+  const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted), done = new Set(), out = { ran: [], facts: [], silences: [], views: [] }, seen = new Set();
+  const own = pointed ? { lead: [], beside: [], calls: [] } : planOfRead(read, names), here = pointed || pointsAtPage(question) || !own.calls.length ? pagePlan(question, subject, names, page) : [];
   let data = {};
   const run = async (calls) => {
-    if (!calls.length) return;
-    const keys = toolKeys(calls).filter((k) => !read.has(k));
-    keys.forEach((k) => read.add(k));
+    if (!calls.length || gone()) return;
+    const keys = toolKeys(calls).filter((k) => !done.has(k));
+    keys.forEach((k) => done.add(k));
     if (keys.length) data = merged(data, await gather(keys));
-    const got = runTools(calls, page && page.sel ? { ...data, sel: page.sel } : data);
+    if (gone()) return;
+    const got = runTools(calls, pointed ? { ...data, sel: page.sel } : data);
     for (const f of got.facts) if (!seen.has(f.id)) { seen.add(f.id); out.facts.push(f); }
     out.ran.push(...got.ran);
     out.silences.push(...got.silences);
     out.views.push(...got.views);
-    if (step && (got.views.length || got.silences.length)) step({ views: got.views, ran: got.ran, silences: got.silences });
+    if (step && (got.views.length || got.silences.length) && !gone()) step({ views: got.views, ran: got.ran, silences: got.silences });
   };
-  const first = own.sure ? mine : [], whole = first.length > 0 && (parsed.whole === true || first.length >= PLAN.calls), planning = plan && !whole ? plan().catch(() => ({ plan: null, guard: "unreachable" })) : null;
+  if (read.stop && !pointed) { if (read.stop.fund) await run([{ name: "name", ticker: read.stop.fund }]); return { by: "site", guard: null, stop: read.stop, also: [], ...out }; }
+  const whole = read.whole && own.calls.length > 0, first = whole ? own.calls : own.calls.length ? unionCalls([own.lead, own.beside.slice(0, 1)]) : here;
+  if (whole || !plan || (here.length && !own.calls.length)) { await run(first); return { by: "site", guard: null, also: [], ...out }; }
+  const planning = plan().catch(() => ({ plan: null, guard: "unreachable" }));
   await run(first);
-  if (whole && plan) return { by: "site", guard: null, ...out };
-  const chosen = planning ? await planning : { plan: null, guard: "rule-mode" };
-  const picked = chosen.plan ? allowed(fillCalls(chosen.plan, parsed, known)) : mine.length ? mine : rulePlan(question, subject, names, parsed.unread.length && !(page && page.sel) && !pointsAtPage(question) ? null : page);
-  await run(unionCalls(first, picked).slice(first.length));
-  return { by: chosen.plan ? "model" : "rule", guard: chosen.guard || null, ...out };
+  const chosen = gone() ? { plan: null, guard: "closed" } : await planning, more = chosen.plan ? fitted(chosen.plan.filter((c) => names.includes(c.name)), read, { subject, taken: first }) : [];
+  await run(more);
+  return { by: more.length ? "model" : "site", guard: chosen.guard || null, also: more, ...out };
 }

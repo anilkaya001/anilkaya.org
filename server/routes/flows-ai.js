@@ -69,13 +69,14 @@ export function flowsAiRows(deps) {
 
   const ask = async ({ request, env, ctx, session }) => {
     requireSameOrigin(request);
-    const { question: asked, subject: onPage, page } = await askQuestion(request);
+    const { question: asked, subject: onPage, page, site } = await askQuestion(request), steps = Boolean(askSteps) && wantsSteps(request);
+    if (steps && site) return askSteps(asked, env, onPage, ctx, session, page, true);
     if (!(await memberAllowed(env.AI_ASK, session))) {
       throw new HttpError(429, "rate_limited", "Too many questions in the last minute; ask again shortly.",
         { "Retry-After": String(askFloodPeriodS) });
     }
 
-    if (askSteps && wantsSteps(request)) return askSteps(asked, env, () => briefing(env, asked), onPage, ctx, session, page);
+    if (steps) return askSteps(asked, env, onPage, ctx, session, page);
     const brief = await briefing(env, asked);
     return brief.body ? json(brief.body) : askAnswer(asked, env, brief.index, brief.updatedAt, onPage, ctx, session, page);
   };
