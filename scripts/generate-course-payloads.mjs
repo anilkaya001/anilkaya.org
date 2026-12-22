@@ -13,7 +13,7 @@ if (problems.length) {
 }
 const { files, report } = build(sources);
 const under = (dir) => (existsSync(path.join(ROOT, dir)) ? readdirSync(path.join(ROOT, dir)).flatMap((name) => (statSync(path.join(ROOT, dir, name)).isDirectory() ? under(`${dir}/${name}`) : [`${dir}/${name}`])) : []);
-const old = ["assets/data/courses", "assets/data/review", "assets/data/challenge"].flatMap(under).concat(["assets/data/review-bank.json", "assets/data/challenge-bank.json"].filter((file) => existsSync(path.join(ROOT, file)))).filter((file) => !files.has(file));
+const old = ["assets/data/courses", "assets/data/review-bank", "assets/data/challenge-bank"].flatMap(under).filter((file) => !files.has(file));
 const changed = [...files].filter(([file, text]) => !existsSync(path.join(ROOT, file)) || readFileSync(path.join(ROOT, file), "utf8") !== text).map(([file]) => file);
 if (check) {
   for (const file of [...changed, ...old]) console.error(`${file} is not what courses/ generates`);

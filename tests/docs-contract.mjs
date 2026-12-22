@@ -65,8 +65,8 @@ agentsEdit("a suite count", (t) => t.replace(/registers \d+ suites/, "registers 
 agentsEdit("a region marker deleted", (t) => t.replace("<!-- gen:courses -->", ""));
 agentsEdit("a region duplicated", (t) => t.replace("<!-- /gen:globals -->", "<!-- /gen:globals -->\n<!-- gen:globals --><!-- /gen:globals -->"));
 
-inputMoves("a course renamed", "assets/js/course-catalog.js", (t) => t.replace("id: \"ols\"", "id: \"olsx\""));
-inputMoves("a review item dropped", "assets/data/review-bank.json", (t) => { const j = JSON.parse(t); j.items.pop(); return JSON.stringify(j); });
+inputMoves("a course renamed", "assets/js/course-catalog.js", (t) => t.replace("\"id\":\"ols\"", "\"id\":\"olsx\""));
+inputMoves("a review item dropped", "assets/data/review-bank.json", (t) => { const j = JSON.parse(t); (j.items || j.courses).pop(); return JSON.stringify(j); });
 inputMoves("a suite reclassified", "tests/suites/contracts.json", (t) => t.replace('"name": "contracts", "class": "N"', '"name": "contracts", "class": "W"'));
 inputMoves("a global added", "docs/globals.json", (t) => t.replace('"Lab"', '"Lab","Zed"'));
 inputMoves("a role reworded", "docs/modules.json", (t) => t.replace("Landing page and particle-field hero.", "Home page."), "index");

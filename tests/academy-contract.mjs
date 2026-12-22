@@ -12,6 +12,7 @@ import * as FLOWS_LIVE from "../shared/flows-live-worker.js";
 import { FLOWS_REGISTRY, FLOWS_SCHEMA_SQL, upgradeColumns, upgradeTables, addedOf } from "../server/schema.js";
 import * as FLOWS_DOSSIER from "../shared/flows-dossier-worker.js";
 import { SIGNED_IN_COLUMN_SQL } from "../shared/lab-sign-in.js";
+import { readBank } from "./lib/banks.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root), "utf8");
@@ -50,7 +51,7 @@ const weak = selectWeakestSkills(SKILL_IDS.slice(0, 6), {
 }, "2026-07-15", 3);
 assert.deepEqual(weak, [SKILL_IDS[5], SKILL_IDS[4], SKILL_IDS[2]], "challenge must choose the weakest due or unseen skills deterministically");
 
-const challenge = json("assets/data/challenge-bank.json");
+const challenge = readBank("challenge");
 assert.equal(challenge.schemaVersion, 1);
 assert.equal(challenge.items.length, 3 * SKILL_IDS.length, "three questions a skill, no more and no fewer");
 for (const skillId of SKILL_IDS) {

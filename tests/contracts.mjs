@@ -96,7 +96,7 @@ for (const meta of context.window.TOPIC_META) {
     if (stage.type === "codechallenge") {
       assert(typeof stage.starter === "string" && stage.starter.trim(), `${label}: starter code missing`);
       assert(typeof stage.tests === "string" && /assert\b/.test(stage.tests), `${label}: deterministic grader missing`);
-      assert(Array.isArray(stage.hints) && stage.hints.length >= 2, `${label}: staged hints missing`);
+      assert(Array.isArray(stage.hints) && stage.hints.length >= 1 && stage.hints.length <= 3, `${label}: one to three hints, each a bigger push`);
     }
     if (stage.type === "case") assert(Array.isArray(stage.steps) && stage.steps.length >= 2, `${label}: case decisions missing`);
     if (stage.type === "match") assert(Array.isArray(stage.pairs) && stage.pairs.length >= 3, `${label}: match pairs missing`);

@@ -87,7 +87,7 @@ function question(stage, tools) {
   return { ...out, ...html, glyphs: make.used };
 }
 
-export function build({ courses, paths, scripts, pages = {}, cap = MODULE_CAP }) {
+export function build({ courses, paths, scripts, pages = {}, cap = MODULE_CAP, bankCap = BANK_CAP }) {
   const files = new Map(), report = { modules: [], notes: [] };
   courses = [...courses].sort((a, b) => a.card.num.localeCompare(b.card.num));
   const seen = (what, key) => { const got = new Set(); for (const c of courses) { const v = key(c); if (got.has(v)) throw new Error(`two courses have the ${what} ${v}`); got.add(v); } };
@@ -174,15 +174,12 @@ export function build({ courses, paths, scripts, pages = {}, cap = MODULE_CAP })
       for (const { inked, course } of list) for (const id of [...inked].sort()) { const d = course.maths.glyphs[id]; if (glyphs[id] && glyphs[id] !== d) throw new Error(`two outlines are called ${id}`); glyphs[id] = d; }
       return { schemaVersion: version, ...(Object.keys(glyphs).length ? { glyphs } : {}), items: list.map((row) => row.item) };
     };
-    const whole = json(pack(rows)), weight = gz(whole);
-    report[name] = { items: rows.length, gz: weight, parts: {} };
-    for (const course of courses) {
-      const part = rows.filter((row) => row.course === course), text = json({ ...pack(part), courseId: course.id });
-      report[name].parts[course.id] = gz(text);
-      files.set(`assets/data/${name}/${course.id}.json`, text);
-    }
-    if (weight <= BANK_CAP) files.set(`assets/data/${name}-bank.json`, whole);
-    else report.notes.push(`${name}-bank.json would be ${weight} bytes compressed: it stands in parts only`);
+    const whole = json(pack(rows)), weight = gz(whole), split = weight > bankCap;
+    report[name] = { items: rows.length, gz: weight, split };
+    files.set(`assets/data/${name}-bank.json`, split ? json({ schemaVersion: version, courses: courses.map((c) => c.id) }) : whole);
+    if (!split) return;
+    for (const course of courses) files.set(`assets/data/${name}-bank/${course.id}.json`, json(pack(rows.filter((row) => row.course === course))));
+    report.notes.push(`the ${name} bank is ${weight} bytes compressed and stands in ${courses.length} parts, one a course`);
   }
   bank("review", 2, review);
   bank("challenge", 1, challenge);
