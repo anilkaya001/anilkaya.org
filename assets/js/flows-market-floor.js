@@ -298,7 +298,7 @@
   const L = window.FlowsUI.lux, T = window.FlowsUI.luxTable, K = window.FlowsUI.marketKit;
   if (!L || !T || !K) return;
   const { ink, rgba } = L;
-  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5, HEAD = 18, SIDEWAY = 14;
+  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5, HEAD = 18, inset = (W) => (W < 480 ? 12 : 14);
   const ROWS = [["stocks"], ["index", "funds"], ["other", "rest"], ["etf"]];
   const FONT = "\"Google Sans\", system-ui, sans-serif";
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t].map(Math.round);
@@ -373,6 +373,7 @@
     });
     return { kind: "bench", W, H, cam, xr, z: G.z, line, near: G.near, far: G.far, sin, tiles, order: tiles.slice().sort((a, b) => b.pz - a.pz), heads };
   }
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { floor: Object.freeze({ ...window.FlowsUI.floor, bench }) }));
 
   const glows = new Map();
   function glow(c) {
@@ -395,7 +396,7 @@
     let edge = -99;
     ctx.textAlign = "left";
     for (const q of list) {
-      const w = Math.max(...q.text.map((x) => ctx.measureText(x).width)), at = Math.max(SIDEWAY, Math.min(W - SIDEWAY - w, q.x - w / 2)), x = Math.max(at, edge + 8);
+      const w = Math.max(...q.text.map((x) => ctx.measureText(x).width)), at = Math.max(inset(W), Math.min(W - inset(W) - w, q.x - w / 2)), x = Math.max(at, edge + 8);
       if (x - at > 12 || x + w > W - 4) continue;
       q.text.forEach((x0, i) => { ctx.fillStyle = UI.cssVar(i ? "--label-3" : on && on !== q.id ? "--label-3" : "--label-1"); ctx.fillText(x0, x, y + 13 * i); });
       edge = x + w;
@@ -440,7 +441,7 @@
       ctx.fillStyle = UI.cssVar("--label-1"); ctx.textAlign = side > 0 ? "left" : "right"; ctx.fillText(b, to + 7 * side, y1 - 7);
     }
     font(400, 11);
-    if (SC.old) { ctx.fillStyle = UI.cssVar("--label-3"); ctx.textAlign = "left"; ctx.fillText(say.when, SIDEWAY, y0 - 5); }
+    if (SC.old) { ctx.fillStyle = UI.cssVar("--label-3"); ctx.textAlign = "left"; ctx.fillText(say.when, inset(W), y0 - 5); }
     font(500, 12);
     const own = on && SC.tiles.find((s) => s.id === on), tag = (s) => ({ id: s.id, x: s.px, text: [s.label, s.part < 0.005 ? "<1%" : F.pct(s.part, 0)] });
     tags(ctx, (own ? [tag(own)] : SC.tiles.filter((s) => s.part >= 0.02).map(tag)), W, y1 + thick + 15, on);
@@ -465,8 +466,15 @@
       ctx.restore();
     }
     ctx.font = "500 12px " + FONT;
-    const all = SC.tiles, own = on && all.find((s) => s.id === on), last = all[all.length - 1], ends = own ? [own] : [all[0], last].filter((s, i, q) => q.indexOf(s) === i);
-    for (const s of ends) { const text = s.label + " " + say.value(s.v), w = ctx.measureText(text).width, up = s.v > 0; ctx.textAlign = "left"; ctx.fillStyle = UI.cssVar("--label-1"); ctx.fillText(text, Math.max(0, Math.min(SC.W - w, s.px - (s === last && !own ? w - s.pw / 2 : s.pw / 2))), up ? s.py - 7 : s.py + 15); }
+    const all = SC.tiles, own = on && all.find((s) => s.id === on), pad = inset(SC.W), put = [], bars = all.map((s) => [s.px - s.pw / 2, Math.min(SC.mid, s.py), s.px + s.pw / 2, Math.max(SC.mid, s.py)]);
+    ctx.textAlign = "left";
+    for (const s of own ? [own] : all.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 10)) {
+      const text = s.label + " " + say.value(s.v), w = ctx.measureText(text).width, up = s.v > 0, x = Math.max(pad, Math.min(SC.W - pad - w, s.px - (up ? s.pw / 2 : w - s.pw / 2))), y = up ? s.py - 7 : s.py + 15, b = [x - 6, y - 11, x + w + 6, y + 3];
+      if (!own && put.concat(bars).some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue;
+      put.push(b);
+      ctx.fillStyle = UI.cssVar(put.length < 3 ? "--label-1" : "--label-2");
+      ctx.fillText(text, x, y);
+    }
   }
 
   function paintBench(ctx, SC, M, tileOf, on, text) {
@@ -501,6 +509,7 @@
     });
     const quad = (p, fill) => { ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
     const ramp = (y0, y1, stops) => { const g = ctx.createLinearGradient(0, y0, 0, y1); for (const [p, css] of stops) g.addColorStop(p, css); return g; };
+    const ghosts = [];
     for (const s of SC.order) {
       const c = lampOf(tileOf(s.id)), hot = mix(c, hotW, 0.66), dim = on && on !== s.id ? 0.3 : 1, k = lit(s.k), d = Math.min(SIDE, s.room / s.unit * 0.52) / 2;
       const P = (x, y, z) => cam(s.x + x * d, y, s.z + z * d), a0 = P(-1, 0, -1), b0 = P(1, 0, -1), c0 = P(1, 0, 1), d0 = P(-1, 0, 1);
@@ -536,9 +545,13 @@
         const p0 = P(-1.35, s.was, -1), p1 = P(1.35, s.was, -1), far = Math.abs(p0.y - a1.y) > 24;
         line(p0, p1, rgba(white, (far ? 0.8 : 0.45) * dim), 1);
         if (far) line({ x: s.px, y: p0.y + 1 }, { x: s.px, y: a1.y - (s.was > s.h ? 6 : -6) }, rgba(white, 0.22 * dim));
-        if (far && !on) write(text.when + "'s share", p1.x + 7, p1.y + 4, f2, three, "left");
+        if (far && !on) ghosts.push(p1);
       }
     }
+    const taken = SC.tiles.filter((s) => s.v !== null).map((s) => { const half = Math.min(SIDE, s.room / s.unit * 0.52) / 2, x0 = cam(s.x - half, s.h, s.z - half), x1 = cam(s.x + half, 0, s.z + half); return [x0.x - 6, Math.min(x0.y, x1.y) - 8, x1.x + 6, x1.y + 4]; });
+    ctx.font = f2;
+    const long = ctx.measureText(text.when + "'s share").width;
+    for (const p of ghosts) { const x = p.x + 7, y = p.y + 4; if (!taken.some((b) => x < b[2] && x + long > b[0] && y - 9 < b[3] && y + 2 > b[1])) write(text.when + "'s share", x, y, f2, three, "left"); }
     for (const s of SC.tiles) {
       const y = s.by + s.unit * SIDE * 0.5 * SC.sin + 14;
       ctx.font = f1;
@@ -670,7 +683,8 @@
       if (S.sel && !tileOf(S.sel)) S.sel = null;
       kit.say("Floor", answer(model3, S.measure, past, when));
       const sess = model3.basis === "session", f = model3.funds, day = sess ? f.session : model3.session, at = sess ? f.readAt : base.readAt(alerts) || (alerts && alerts.generatedAt);
-      kit.note("Floor", (day ? F.day(day) : "") + (at && F.time(at) !== DASH ? ", " + F.time(at) : ""));
+      const stamp = (day ? F.day(day) : "") + (at && F.time(at) !== DASH ? ", " + F.time(at) : "");
+      kit.note("Floor", S.measure === "lean" ? [stamp + "; every print with a stated side, not the feed's tide", stamp + "; every sided print", stamp] : stamp);
       cv.setAttribute("aria-label", "The trading floor: one block for each class, height by " + kind().noun + ". The table beside it holds the same figures.");
       SC = null;
       refresh();
