@@ -114,7 +114,7 @@
 .flows-body[data-lux="1"] .hx :is(.hx-seg, .nb-seg) { flex: none; margin: -4px -4px -4px 0; }
 .flows-body[data-lux="1"] .hx-b { position: relative; flex: 1; min-width: 0; min-height: 0; padding: 0 14px 10px; }
 .flows-body[data-lux="1"] .hx.is-p > .hx-b { padding: 0; }
-.flows-body[data-lux="1"] .hx.is-t > .ui-mod-h { position: relative; z-index: 2; pointer-events: none; }
+.flows-body[data-lux="1"] .hx.is-t > .ui-mod-h { position: relative; z-index: 3; pointer-events: none; }
 .flows-body[data-lux="1"] .hx.is-t > .ui-mod-h > * { pointer-events: auto; }
 .flows-body[data-lux="1"] .hx.is-t > .hx-b { margin-top: -22px; padding-bottom: 9px; }
 .flows-body[data-lux="1"] .hx.is-t .lx-tr.lx-th { box-sizing: border-box; height: 22px; padding-bottom: 14px; align-items: end; }

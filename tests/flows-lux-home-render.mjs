@@ -216,6 +216,7 @@ try {
     const bad = luxFaults(await w.page.evaluate(luxRead, readWith()), await w.page.evaluate(audit)), focus = await w.page.evaluate(focusAudit, 18);
     bad.push(...focus.bad.map((q) => "NO FOCUS RING: " + q));
     bad.push(...await w.page.evaluate(() => [...document.querySelectorAll("#hmStage .lx-tb .lx-tr")].filter((r) => r.checkVisibility({ visibilityProperty: true })).map((r) => [r, r.getBoundingClientRect().right, (() => { let far = 0; const walk = document.createTreeWalker(r, NodeFilter.SHOW_TEXT), q = document.createRange(); while (walk.nextNode()) { q.selectNodeContents(walk.currentNode); far = Math.max(far, q.getBoundingClientRect().right); } return far; })()]).filter(([, edge, last]) => last > edge + 1).map(([r, edge, last]) => "A ROW RUNS " + Math.round(last - edge) + " PX PAST ITS TABLE: " + r.closest(".hx").id + " " + r.textContent.slice(0, 40))));
+    bad.push(...await w.page.evaluate(() => { const st = document.getElementById("hm"); return [...st.querySelectorAll(".hx-to, .hx .lx-meta, .hm-more, .hx .lx-ib")].filter((e) => e.checkVisibility({ visibilityProperty: true }) && getComputedStyle(e).pointerEvents !== "none").map((e) => { if (st.scrollHeight > st.clientHeight + 1) e.scrollIntoView({ block: "center", inline: "nearest" }); const b = e.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return hit === e || e.contains(hit) ? null : "NOT UNDER THE POINTER: " + (e.closest("section") || e).id + " " + e.className; }).filter(Boolean); }));
     if (coarse) bad.push(...await w.page.evaluate(() => {
       const st = document.getElementById("hm"), small = [];
       for (const e of st.querySelectorAll("a, button")) {
@@ -348,6 +349,7 @@ try {
     await dayless.context.close();
     for (const [title, row, patch, want] of [
       ["a ticker column that does not measure its names", AUDITED[0], { [PAINT]: [["const widen = (cols, px) => cols.map((c) => { const need = c.own ? ", "const widen = (cols, px) => cols.map((c) => { const need = false ? "]] }, /CUT/],
+      ["a title under its own table", AUDITED[0], { [SHEET]: [[".hx.is-t > .ui-mod-h { position: relative; z-index: 3;", ".hx.is-t > .ui-mod-h { position: relative; z-index: 0;"]] }, /NOT UNDER THE POINTER/],
       ["rows of a desk under a finger", AUDITED.find((r) => r[0] === "390 names"), { [SHEET]: [[`  ${B} .hm-stage[data-bento], ${B} .hm-sheet[open] { --hx-row: 44px; }\n`, ""], ["--hm-fit: s; --hx-row: 44px;", "--hm-fit: s; --hx-row: 26px;"]] }, /UNDER A FINGER|TEXT OVER|UNDER 24px/],
       ["a type size of its own", AUDITED[0], { [SHEET]: [["font: 500 15px / 16px var(--font-text); letter-spacing: -0.01em;", "font: 500 16.6px / 16px var(--font-text); letter-spacing: -0.01em;"]] }, /OFF THE TYPE SCALE/],
     ]) {
@@ -358,4 +360,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, ten sizes under the design's audit and twenty-nine planted wrong builds`);
+console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, ten sizes under the design's audit and thirty planted wrong builds`);
