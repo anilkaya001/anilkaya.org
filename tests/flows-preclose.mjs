@@ -757,7 +757,7 @@ ok(/if \(pre && night\) \{\s+blockTally\(early\.tally\.post, night\);\s+blockTal
   ok(LEG.CARDED_FUNDS.length * LEAF.PRECLOSE.CALLS_PER_NAME <= 0.02 * LEAF.PRECLOSE.MAX_CALLS, "which cost at most 48 of the reader's 4,000 calls");
   const entry = read("scripts/flows-preclose.mjs"), focus = read("scripts/flows-nightly/sections/focus.mjs");
   ok(/sleep, uw, listQuotes, funds: CARDED_FUNDS,/.test(entry), "the reader is started with them");
-  ok(/await ctx\.preclose\.fundQuotes\(roster\.tickers\)/.test(focus) && /fundPrep\(\{ ticker, rows: merged\.rows, spot, quotes, fit \}\)/.test(focus) && /spot: held\.stamp \? held\.spot : /.test(focus), "and the stage that builds their cards fits them on what was read");
+  ok(/await ctx\.preclose\.fundQuotes\(roster\.tickers\)/.test(focus) && /const early = DRY_RUN \? fakeFundQuotes\(.*\) : quotes;/.test(focus) && /fundPrep\(\{ ticker, rows: merged\.rows, spot, quotes: early, fit \}\)/.test(focus) && /spot: held\.stamp \? held\.spot : /.test(focus), "and the stage that builds their cards fits them on what was read");
 }
 
 const LEAF_PATH = "shared/flows-preclose.js";

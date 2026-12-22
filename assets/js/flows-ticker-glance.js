@@ -277,8 +277,9 @@
       const sessions = e && num(e.sessions) !== null ? e.sessions : asOf ? sessionsBetween(asOf, d) : null;
       const T = e && num(e.T) > 0 ? e.T : null;
       const atm = sm && num(sm.atmIv) > 0 ? sm.atmIv : null;
-      const quotes = [];
-      if (ivs && Array.isArray(ivs.expiries) && Array.isArray(ivs.strike) && Array.isArray(ivs.iv)) {
+      const bands = q && e && typeof q.readBands === "function" ? q.readBands(e.bands) : [];
+      const quotes = bands.map((b) => [b.K, (b.lo + b.hi) / 2]);
+      if (!bands.length && ivs && Array.isArray(ivs.expiries) && Array.isArray(ivs.strike) && Array.isArray(ivs.iv)) {
         const c = ivs.expiries.findIndex((x) => x && String(x.expiry).slice(0, 10) === d);
         if (c >= 0) ivs.iv.forEach((r, ri) => { const v = num(r && r[c]), K = num(ivs.strike[ri] && ivs.strike[ri][c]); if (v !== null && v > 0 && K !== null) quotes.push([K, v]); });
       }
@@ -287,7 +288,7 @@
         slice: q && e && st[0] !== "none" ? q.sliceFromSummary(e) : null,
         sd: atm !== null && T !== null ? atm * Math.sqrt(T) : null,
         gamma: cells && gj >= 0 ? strikes.map((_, i) => num(cells[i] && cells[i][gj])) : null,
-        quotes, eng: sm ? { rr25: num(sm.rr25), bf25: num(sm.bf25), rmse: num(sm.rmseIvPts), n: num(sm.n), minG: sm.checks ? num(sm.checks.minG) : null } : null,
+        quotes, bands, share: sm && sm.twoSided > 0 ? num(sm.fitInTwoSided) : null, two: sm ? num(sm.twoSided) : null, eng: sm ? { rr25: num(sm.rr25), bf25: num(sm.bf25), rmse: num(sm.rmseIvPts), n: num(sm.n), minG: sm.checks ? num(sm.checks.minG) : null } : null,
       });
     });
     let liveAt = null;
@@ -851,6 +852,20 @@
     if (hi - lo < 0.1) hi = lo + 0.1;
     return { pts, sk, lo: Math.max(0, lo), hi };
   }
+  const WHISKER = 2.5;
+  function whiskers(row, dm, lo, hi, at, put) {
+    let n = 0, d = "";
+    for (const b of row.bands) {
+      if (!(b.K >= lo && b.K <= hi) || b.hi < dm.lo || b.lo > dm.hi) continue;
+      let p = at(Math.max(b.lo, dm.lo)), r = at(Math.min(b.hi, dm.hi));
+      if (Math.abs(r - p) < WHISKER) { const c = (p + r) / 2, side = r < p ? -1 : 1; p = c - side * WHISKER / 2; r = c + side * WHISKER / 2; }
+      d += put(b.K, f1(p), f1(r));
+      n++;
+    }
+    return { n, d };
+  }
+  const insideSaid = (r) => (r.state === "none" || !r.slice || !r.bands.length || r.share === null ? null : F.pct(Math.floor(100 * r.share + 1e-6) / 100, 0) + " of quotes inside");
+  const quotesSaid = (r, n) => F.num(n) + " of " + F.num(r.two) + " two-sided quotes drawn, each from bid to ask";
   function ivTicks(lo, hi, n) {
     const span = hi - lo;
     const step = span / 0.05 > n * 2 ? 0.2 : span / 0.05 > n ? 0.1 : 0.05;
@@ -961,7 +976,9 @@
         if (sx(v) - half < gEdge + 6 || sx(v) + half > R.s1 + 2) continue;
         s("text", { x: sx(v), y: xty, "text-anchor": "middle", class: "ftg-tx ftg-xt-t", text: t }, G.rail);
       }
-      const run = dm.pts.filter((p) => p[1] !== null);
+      const run = dm.pts.filter((p) => p[1] !== null), said = insideSaid(row);
+      const wk = whiskers(row, dm, m.y0, m.y1, sx, (K, a, b) => "M" + a + "," + f1(y(K)) + "H" + b);
+      if (wk.n) s("path", { d: wk.d, class: "ftg-wk", "data-n": wk.n }, G.rail);
       if (LX && run.length > 1) for (const [w, a] of [[9, 0.05], [5, 0.09], [3, 0.16]]) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "lx-halo", fill: "none", stroke: UI.lux.hue("white"), "stroke-width": w, "stroke-opacity": a, "stroke-linejoin": "round" }, G.rail);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "ftg-sm" }, G.rail);
       else if (row.atm !== null) {
@@ -975,7 +992,12 @@
         const tx = start ? Math.min(ax + 4, R.s1 - wd) : Math.max(ax - 4, R.s0 + wd);
         lines.forEach((t, i) => s("text", { x: tx, y: top + 12 + i * 12, "text-anchor": start ? "start" : "end", class: "ftg-tx ftg-nf-t", text: t }, G.rail));
       }
-      for (const [K, v] of row.quotes) if (K >= m.y0 && K <= m.y1 && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(K), r: 2.3, class: "ftg-qd" }, G.rail);
+      if (!wk.n) for (const [K, v] of row.quotes) if (K >= m.y0 && K <= m.y1 && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(K), r: 2.3, class: "ftg-qd" }, G.rail);
+      if (said) {
+        const wide = textW(said), near = run.filter((p) => { const yy = y(p[0]); return yy >= top - 2 && yy <= top + 20; }).map((p) => sx(p[1]));
+        const right = near.every((x) => x < R.s1 - wide - 8) || !near.every((x) => x > R.s0 + wide + 8);
+        s("text", { x: right ? R.s1 - 2 : R.s0 + 4, y: top + 12, "text-anchor": right ? "end" : "start", class: "ftg-tx ftg-cap ftg-in", text: said }, G.rail).append(s("title", { text: quotesSaid(row, wk.n) }));
+      }
       const sk = dm.sk;
       if (sk) for (const [K, v, cls, lab, left] of [[sk.Kp, sk.ivp, "ftg-d25p", "25Δp", true], [sk.Kc, sk.ivc, "ftg-d25c", "25Δc", false]]) {
         if (!(K >= m.y0 && K <= m.y1) || v === null) continue;
@@ -1014,6 +1036,7 @@
     const xp = m.xp, q = xp.q, sk = skewOf(row, q);
     const out = ["Strike rail for the " + F.day(row.expiry) + " expiry, " + row.dte + " days, " + fitSaid(row) + "."];
     if (row.sd !== null && m.S !== null) out.push("The priced one-sigma range is " + F.px(m.S * Math.exp(-row.sd)) + " to " + F.px(m.S * Math.exp(row.sd)) + ".");
+    if (insideSaid(row)) out.push("The curve passes inside " + insideSaid(row).replace(" of quotes inside", "") + " of its " + F.num(row.two) + " two-sided quotes.");
     if (sk) out.push("The 25-delta put sits at " + F.px(sk.Kp) + " at " + F.pct(sk.ivp, 1) + " and the call at " + F.px(sk.Kc) + " at " + F.pct(sk.ivc, 1) + ", risk reversal (put minus call) " + volPts(sk.rr) + " vol points.");
     else out.push(row.state === "none" ? (row.heldWhy || "No curve was fitted at this expiry.") + (row.atm !== null ? " At-the-money level " + F.pct(row.atm, 1) + "." : "") : xp.why.smile || "");
     out.push(!row.gamma ? "Gamma by strike: " + (xp.why.gamma || "none for this expiry") + "."
@@ -1055,7 +1078,8 @@
     if (S !== null) s("line", { x1: X(S), x2: X(S), y1: 14, y2: gh - 14, class: "ftg-spotline" }, gv);
     const sh = o.sh || 118, ST = o.titles === false ? 8 : 18, SB = sh - 16;
     const sv = s("svg", { class: "ftg-msvg", viewBox: "0 0 " + W + " " + sh, width: "100%", height: sh, role: "img", "aria-label": "Volatility smile for the " + F.day(row.expiry) + " expiry" });
-    if (o.titles !== false) s("text", { x: PL, y: 10, class: "ftg-tx ftg-cap", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) + (row.state === "none" && row.held ? MID + row.held : "") }, sv);
+    const head = (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) + (row.state === "none" && row.held ? MID + row.held : ""), said = insideSaid(row);
+    if (o.titles !== false) s("text", { x: PL, y: 10, class: "ftg-tx ftg-cap", text: head }, sv);
     const dm = domainOf(row, q, m);
     if (dm.lo === null) s("text", { x: W / 2, y: sh / 2, "text-anchor": "middle", class: "ftg-tx ftg-cap", text: xp.why.smile || "No smile at this expiry" }, sv);
     else {
@@ -1064,10 +1088,16 @@
       const ticks = ivTicks(dm.lo, dm.hi, 3);
       s("path", { d: ticks.map((v) => "M" + PL + "," + f1(Y(v)) + "H" + (W - PR)).join(""), class: "ftg-grid" }, sv);
       for (const v of ticks) s("text", { x: PL + 2, y: Y(v) - 2 > (o.titles === false ? 9 : 20) ? Y(v) - 2 : Y(v) + 10, class: "ftg-tx ftg-xt-t", text: fmtPct(v) }, sv);
-      const run = dm.pts.filter((p) => p[1] !== null);
+      const run = dm.pts.filter((p) => p[1] !== null), wk = whiskers(row, dm, lo, hi, Y, (K, a, b) => "M" + f1(X(K)) + "," + a + "V" + b);
+      if (wk.n) s("path", { d: wk.d, class: "ftg-wk", "data-n": wk.n }, sv);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [X(p[0]), clamp(Y(p[1]), ST, SB)])), class: "ftg-sm" }, sv);
       else if (row.atm !== null) s("line", { x1: PL, x2: W - PR, y1: Y(row.atm), y2: Y(row.atm), class: "ftg-nf" }, sv);
-      for (const [K, v] of row.quotes) if (K >= lo && K <= hi && v >= dm.lo && v <= dm.hi) s("circle", { cx: X(K), cy: Y(v), r: 2.3, class: "ftg-qd" }, sv);
+      if (!wk.n) for (const [K, v] of row.quotes) if (K >= lo && K <= hi && v >= dm.lo && v <= dm.hi) s("circle", { cx: X(K), cy: Y(v), r: 2.3, class: "ftg-qd" }, sv);
+      if (said) {
+        const wide = textW(said), over = (a, b) => run.some((p) => { const x = X(p[0]); return x >= a - 4 && x <= b + 4 && Y(p[1]) < ST + 16; });
+        const right = o.titles !== false || !over(W - PR - wide, W - PR) || over(PL + 34, PL + 34 + wide);
+        s("text", { x: right ? W - PR : PL + 34, y: o.titles !== false && textW(head) + wide + 16 <= wd ? 10 : ST + 10, "text-anchor": right ? "end" : "start", class: "ftg-tx ftg-cap ftg-in", text: said }, sv).append(s("title", { text: quotesSaid(row, wk.n) }));
+      }
       if (dm.sk) for (const [K, v, cls] of [[dm.sk.Kp, dm.sk.ivp, "ftg-d25p"], [dm.sk.Kc, dm.sk.ivc, "ftg-d25c"]]) if (K >= lo && K <= hi && v >= dm.lo && v <= dm.hi) s("circle", { cx: X(K), cy: Y(v), r: 4, class: cls }, sv);
       if (S !== null) s("line", { x1: X(S), x2: X(S), y1: ST, y2: SB, class: "ftg-spotline" }, sv);
       s("text", { x: PL, y: sh - 3, class: "ftg-tx ftg-xt-t", text: F.px(lo, 0) }, sv);

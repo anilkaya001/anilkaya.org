@@ -210,6 +210,10 @@
 .flows-body[data-lux="1"] .vm-keys { color: var(--label-3); font: var(--lx-f-micro); }
 .flows-body[data-lux="1"] .vm-ramp i { height: 6px; border-radius: 3px; }
 .flows-body[data-lux="1"] .vm-h-now { fill: var(--white-hot); }
+.flows-body[data-lux="1"] .vm-wk { stroke: var(--white-hot); stroke-opacity: 0.5; }
+.flows-body[data-lux="1"] .vm-smile-c { stroke: var(--white-hot); stroke-width: 1.5; }
+.flows-body[data-lux="1"] .vm-svg .vm-smile-t { fill: var(--label-2); }
+.flows-body[data-lux="1"] .vm-key.is-quote i { background: var(--white-hot); opacity: 0.5; }
 .flows-body[data-lux="1"] .vm-tiles { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0 18px; padding-top: 8px; box-shadow: inset 0 1px 0 var(--sep); }
 .flows-body[data-lux="1"] .vm-tile { gap: 4px; padding: 0; border: 0; border-radius: 0; }
 .flows-body[data-lux="1"] .vm-tile dt { font: var(--lx-f-micro); letter-spacing: 0; }
