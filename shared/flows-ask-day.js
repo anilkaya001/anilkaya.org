@@ -80,16 +80,16 @@ function fundsOnly(doc, sector, now) {
 function fundsMoved(doc, { when = null, order = null } = {}, now = null) {
   const rows = fundRows(doc).filter((r) => r.chg !== null).sort((a, b) => b.chg - a.chg || (a.t < b.t ? -1 : 1)), day = dayOf(doc && doc.session), at = readOf(doc), n = rows.length;
   if (n < DAY_VIEW.least || !day) return null;
-  const st = standing("market", { session: day, at }, now), up = rows.filter((r) => r.chg > 0).length, other = notKept("The sector funds' move", when, day), ends = [[rows[0], st.running ? "leads" : "led"], [rows[n - 1], st.running ? "trails" : "trailed"]], told = order === "low" ? [ends[1], ends[0]] : ends;
+  const st = standing("market", { session: day, at }, now), up = rows.filter((r) => r.chg > 0).length, other = notKept("The sector funds' move", when, day), ends = [[rows[0], st.running ? "leads" : "led"], [rows[n - 1], st.running ? "trails" : "trailed"]], pair = order === "low" ? ends.reverse() : ends;
   const facts = [
     fact("sectors/moved", "On " + shortDay(day) + " the " + n + " sector funds moved, best first: " + rows.map((r) => r.name + " (" + r.t + ") " + pct(r.chg, 2, true)).join(", ") + ".", "sectors", at, rows.map((r) => r.t), rows.map((r) => put(r.t, "day", pct(r.chg, 2, true), "the fund's change on the day", { v: r.chg, side: signOf(r.chg) }))),
     fact("sectors/up", up + " of the " + n + " sector funds stood above the close before.", "sectors", at),
     other ? fact("sectors/other", other, "sectors", at) : null,
   ].filter(Boolean);
   return { facts, used: n, view: envelope("sectors", "Sector funds by the day's move", { at, session: day, ...clocked(st), sub: "Price of each sector's fund, " + shortDay(day), open: [["SECT", null], ["MOVES", null]], by: "chg", funds: true,
-    figures: [...told.map(([r], i) => figure(r.name, r.chg, "pct", { k: "chg", signed: true, dp: 2, on: i === 0, note: r.t })), figure("Above zero", up + " of " + n, "text", { k: "sectorSold" })],
-    rows: (order === "low" ? [...rows].reverse() : rows).map((r) => [r.name, null, r.t, round(r.lean, 6), kept(r.chg), r.gross]), mark: told[0][0].name, floor: DAY_VIEW.floor, other, note: st.running ? "The move so far, from the close before." : "From the close before.",
-    line: (st.running ? "" : "On " + shortDay(day) + " ") + told.map(([r, verb], i) => r.name + " " + verb + (i || !st.running ? "" : " so far today") + ", " + r.t + " " + pct(r.chg, 2, true) + ".").join(" ") }) };
+    figures: [...pair.map(([r], i) => figure(r.name, r.chg, "pct", { k: "chg", signed: true, dp: 2, on: i === 0, note: r.t })), figure("Above zero", up + " of " + n, "text", { k: "sectorSold" })],
+    rows: (order === "low" ? [...rows].reverse() : rows).map((r) => [r.name, null, r.t, round(r.lean, 6), kept(r.chg), r.gross]), mark: pair[0][0].name, floor: DAY_VIEW.floor, other, note: st.running ? "The move so far, from the close before." : "From the close before.",
+    line: (st.running ? "" : "On " + shortDay(day) + " ") + pair.map(([r, verb], i) => r.name + " " + verb + (i || !st.running ? "" : " so far today") + ", " + r.t + " " + pct(r.chg, 2, true) + ".").join(" ") }) };
 }
 
 export function sectorsLook(breadth, market, { sector = null, when = null, order = null, by = null } = {}, { now = null } = {}) {

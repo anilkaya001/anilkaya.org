@@ -251,7 +251,7 @@ const PLANTS = [
   ["the second strike is dropped", "read", [["twin ? [[s.strike, s.right], [twin.v, twin.right || s.right]] : [[s.strike, s.right]]", "[[s.strike, s.right]]"]], ["keyed"]],
   ["volatility for January is the 30-day figure", "read", [["    if (on) { use(", "    if (false) { use("]], ["keyed"]],
   ["Friday's moves are still to come", "read-when", [["wordSet(\"moves movers mover gainers losers was", "wordSet(\"was"]], ["keyed"]],
-  ["gainers and losers are the gainers", "read", [["if (ends.size === 2)", "if (false)"]], ["keyed"]],
+  ["gainers and losers are the gainers", "read", [["if (ends.size === 2 || crowd && is(\"high\") && is(\"low\"))", "if (false)"]], ["keyed"]],
   ["a price that carries its side loses it", "read", [["side = sideOf(m) || x.side || null", "side = sideOf(m)"]], ["keyed"]],
   ["five percent out of the money is a move of five percent", "read", [["&& !/^(?:otm|itm|out|in)$/.test(", "&& !/^(?:never)$/.test("]], ["keyed"]],
   ["implied below realised is two lists", "read", [["    if (spread) { ms.forEach(eat);", "    if (false) { ms.forEach(eat);"]], ["keyed"]],
