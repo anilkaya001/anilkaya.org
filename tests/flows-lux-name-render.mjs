@@ -92,6 +92,8 @@ const lookFirst = (page) => page.evaluate(() => {
   const last = document.querySelector("#ftDock");
   if (!stacked) t(document.scrollingElement.scrollHeight <= H + 1 && shown(last) && box(last).bottom <= H + 1, "a desk page runs past its window: " + Math.max(document.scrollingElement.scrollHeight, Math.round(box(last).bottom)) + " of " + H);
 
+  const bar = document.querySelector(".ft-strip-line");
+  if (W >= 1800) t(shown(bar) && whole(bar) && bar.textContent.trim().endsWith(".") && !/strike-sum|ladder|open-interest book|greeks imply/.test(bar.textContent), "the bar says one thing in the reader's words, not " + JSON.stringify(bar && bar.textContent));
   const plot = document.querySelector("#ftGlanceChart .fb-canvas"), strip = box(document.querySelector(".ln-strip"));
   t(shown(plot) && box(plot).height >= (stacked ? 260 : 0.3 * H), "the chart is " + Math.round(plot ? box(plot).height : 0) + " px tall");
   const price = document.querySelector("#ftPxV");
@@ -276,6 +278,7 @@ const WRONG = [
   ["the strip is squeezed into an upright tablet", /word of the strip is cut/, CSS, "grid-auto-columns: 118px;", "grid-auto-columns: 88px;", (o) => first("upright", o)],
   ["the rail says its date twice whatever its room", /headings of the strike rail meet/, GLANCE, "meet ? \"Gamma\" : gHead", "gHead", (o) => first("narrow", o)],
   ["the year's two ends are named whatever their room", /labels of the card Range meet/, NAME, "if (x1 - 6 - 22 > IN + 42 + 8) text(", "if (true) text(", (o) => first("narrow", o)],
+  ["the bar repeats the engine's own sentence", /in the reader's words/, NAME, "one = plain && fits(plain) ? plain : whole(body, fits);", "one = whole(\"Total dealer gamma changes sign at 129.03; the flow ladder's strike-sum crossing is at 140.39.\", fits);", (o) => first("wide", o)],
   ["the reading is not fitted to its rail", /past its rail/, NAME, "if (over()) {\n      says.forEach(", "if (false) {\n      says.forEach(", (o) => first("desk", o)],
   ["figures are cited by number", /by letters/, TICKER, "UI.luxName ? UI.luxName.runs(list) : list.join(\" \")", "list.join(\" \")", (o) => first("desk", o)],
   ["a claim is made twice", /said twice/, NAME, "choose(once(items),", "choose(items,", (o) => first("wide", o)],

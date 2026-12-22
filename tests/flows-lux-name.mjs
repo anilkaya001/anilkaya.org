@@ -85,6 +85,12 @@ function judgeName(N) {
     t(q.split === split && q.list.length === n, "reads of one book disagree when two of size have opposite signs: " + [feed, strikes, at].join());
   }
 
+  const stood = (spot, flip, feed, strikes) => { const c = makeCard(); c.spot = spot; c.regime.bookGamma = strikes; c.panels.levels.zeroGamma = { px: flip, profile: null }; return N.stand(c, feed, F); };
+  t(stood(141.22, 129.03, 334e6, 135e6) === "Dealers are long gamma; the flip is 8.6% below, at 129.03.", "the bar says where the book stands and how far its flip is");
+  t(stood(100, 103.5, -9e6, -3e6) === "Dealers are short gamma; the flip is 3.5% above, at 103.50.", "a short book says where the book stands from below its flip");
+  t(stood(100, 100.03, -9e6, null) === "Dealers are short gamma; the flip is at the price, 100.03.", "a flip at the price is not a distance of nothing");
+  t([[141.22, null, 334e6, 135e6], [141.22, 129.03, null, null], [141.22, 129.03, 334e6, -135e6], [null, 129.03, 334e6, 135e6], [0, 129.03, 334e6, 135e6], [141.22, 129.03, 0, 0]].every((q) => stood(...q) === null) && N.stand(null, 1, F) === null, "the bar says nothing of a book it cannot place, or whose reads disagree");
+
   const card = makeCard(), cells = N.strip(card, CARDX, HIST, F, null), by = new Map(cells.map((c) => [c.id, c]));
   t(cells.map((c) => c.id).join() === "day,iv,rv,np,gex,vol,pc,oi,score", "nine figures in one order");
   t(cells.every((c) => (c.rug && c.rug.filter((v) => v !== null).length >= 20) || (c.band && c.mid !== undefined)), "no figure stands without its own past");
@@ -284,6 +290,9 @@ const WRONG = [
   [NAME, /missing close/, ["if (w.includes(null)) return null;", "if (w.every((q) => q === null)) return null;"]],
   [NAME, /never past them/, ["pts.length < 2 || x < pts[0][0] || x > pts[pts.length - 1][0]", "pts.length < 2"]],
   [NAME, /opposite signs/, [">= 0.1 * top", ">= 0"]],
+  [NAME, /where the book stands/, ['(g > 0 ? "long" : "short") + " gamma;', '(g < 0 ? "long" : "short") + " gamma;']],
+  [NAME, /where the book stands/, ['(d < 0 ? " below, at " : " above, at ")', '(d > 0 ? " below, at " : " above, at ")']],
+  [NAME, /reads disagree/, ["|| r.split || !g) return null;", "|| !g) return null;"]],
   [NAME, /implied by the previous close/, ["ivs.find((r) => r.date < card.sessionDate)", "ivs.find((r) => r.date <= card.sessionDate)"]],
   [NAME, /each day\u2019s own close/, ["v * at.get(on[i]) ** 2 / 100", "v * px[px.length - 1] ** 2 / 100"]],
   [NAME, /lone figure/, ["near.length >= LEAST ?", "near.length >= 999 ?"]],

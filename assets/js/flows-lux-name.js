@@ -141,6 +141,14 @@
     return { list, split: said.some((r) => r[1] > 0) && said.some((r) => r[1] < 0) };
   }
 
+  function stand(card, feed, F) {
+    const zg = card && ok(card.panels && card.panels.levels) ? card.panels.levels.zeroGamma : null, flip = num(zg && zg.px), spot = num(card && card.spot), r = reads(card, feed);
+    const g = r.list.reduce((a, q) => (Math.abs(q[1]) > Math.abs(a) ? q[1] : a), 0);
+    if (flip === null || !(spot > 0) || r.split || !g) return null;
+    const d = flip / spot - 1;
+    return "Dealers are " + (g > 0 ? "long" : "short") + " gamma; the flip is " + (Math.abs(d) < 5e-4 ? "at the price, " : F.pct(Math.abs(d), 1) + (d < 0 ? " below, at " : " above, at ")) + F.px(flip) + ".";
+  }
+
   function strip(card, cardX, hist, F, now) {
     const T = now && card && now.session > card.sessionDate ? now : null, was = T ? whenOf(card.sessionDate, T.session, F) : "", going = T && T.going ? " so far" : "";
     const P = (card && card.panels) || {}, X = settled(cardX) || {}, H = settled(hist), fund = card.depth === "index" || card.depth === "fund", wait = !settled(cardX) || (!fund && !settled(hist));
@@ -278,7 +286,7 @@
   const passed = (days, from, to) => new Set(days.filter((d) => d > from && d <= to)).size;
   const nearer = (unit, by) => String(unit).replace(/^in (\d+) sessions?$/, (all, n) => (n - by > 0 ? "in " + (n - by) + (n - by === 1 ? " session" : " sessions") : n - by === 0 ? "today" : ""));
 
-  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, first, today, whenOf, sentences, stems, whole, runs, CELLS });
+  const model = Object.freeze({ passed, nearer, once, choose, onCurve, reads, stand, strip, place, placed, quant, realised, unpack, premium, volYear, daysOf, bars, held, first, today, whenOf, sentences, stems, whole, runs, CELLS });
   if (typeof document === "undefined") { globalThis.__NameTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -350,6 +358,7 @@
     const cells = strip(card, cardX, hist, F, now(card)), gex = cells.find((c) => c.id === "gex");
     TOTAL.v = gex ? num(gex.v) : null;
     paintCells(host, cells, info, "Today inside its own year");
+    ask();
   }
   function paintCells(host, cells, info, label) {
     let row = host.querySelector(":scope > .ln-strip");
@@ -772,12 +781,13 @@
     const line = sayEl && sayEl.querySelector(".ft-strip-line");
     if (!line) return;
     const left = Math.round(a.right) + 28, room = Math.floor(g.right) - left - 24;
+    const plain = NOW.card ? stand(NOW.card, TOTAL.v, F) : null, fits = (t) => { line.textContent = t; return line.scrollWidth <= room; };
     let one = null;
-    if (roomy.matches && fixed && body && room > 260) {
+    if (roomy.matches && fixed && (plain || body) && room > 260) {
       sayEl.style.setProperty("--say-l", left + "px");
       sayEl.style.setProperty("--say-w", room + "px");
       sayEl.dataset.say = "on";
-      one = whole(body, (t) => { line.textContent = t; return line.scrollWidth <= room; });
+      one = plain && fits(plain) ? plain : whole(body, fits);
     }
     sayEl.dataset.say = one === null ? "off" : "on";
     line.textContent = one === null ? body : one;
