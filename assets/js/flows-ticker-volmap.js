@@ -410,8 +410,9 @@
     return head + " · implied " + vol(said.iv) + (said.over === null || Math.abs(said.z) < 1e-9 ? "" : " · " + points(said.over) + " pts against at the money");
   }
 
-  const tenth = (v) => Math.round(v * 10) / 10;
-  const insideSaid = (q) => (q.share === null ? null : F.pct(Math.floor(100 * q.share + 1e-6) / 100, 0) + " of quotes inside");
+  const whole = (v) => Math.floor(100 * v + 1e-6) / 100;
+  const insideSaid = (q) => (q.share === null ? null : F.pct(whole(q.share), 0) + " of quotes inside");
+  const counted = (r) => (r.smile && r.smile.two !== null ? { n: r.smile.two, share: r.smile.share === null ? null : whole(r.smile.share) } : { n: r.n, share: r.fitInSpread });
 
   function mount(host, raw) {
     const prev = MAPS.get(host);
@@ -469,7 +470,7 @@
         h("td", null, r.sd === null ? DASH : F.px(r.lo, 2) + " to " + F.px(r.hi, 2)),
         h("td", null, r.put25 ? vol(r.put25.iv) : DASH), h("td", null, r.call25 ? vol(r.call25.iv) : DASH),
         h("td", null, r.rr25 === null ? DASH : points(r.rr25)), h("td", null, r.bf25 === null ? DASH : points(r.bf25)),
-        h("td", null, r.n === null ? DASH : String(r.n)), h("td", null, r.fitInSpread === null ? DASH : share(r.fitInSpread)),
+        h("td", null, counted(r).n === null ? DASH : String(counted(r).n)), h("td", null, counted(r).share === null ? DASH : share(counted(r).share)),
         h("td", { title: r.why || null }, WORD[r.state] || DASH)))));
     const twin = h("details", { class: "vm-twin" }, h("summary", null, "Table"), h("div", { class: "vm-twin-in" }, table));
 
@@ -500,8 +501,8 @@
         s("path", { class: "vm-smile-g", d: "M" + L.x0 + " " + y + "H" + L.x1 }, g);
         s("text", { class: "vm-smile-v", x: L.left - 10, y: Math.min(P.y1, Math.max(P.y0 + 8, y + 4)), "text-anchor": "end", text: F.pct(v, 0) }, g);
       }
-      s("path", { class: "vm-wk", "data-n": R.smile.marks.length, d: R.smile.marks.map(([x, a, b]) => "M" + tenth(x) + " " + tenth(a) + "V" + tenth(b)).join("") }, g);
-      if (R.smile.line.length > 1) s("path", { class: "vm-smile-c", d: "M" + R.smile.line.map(([x, y]) => tenth(x) + " " + tenth(y)).join("L") }, g);
+      s("path", { class: "vm-wk", "data-n": R.smile.marks.length, d: R.smile.marks.map(([x, a, b]) => "M" + x + " " + a + "V" + b).join("") }, g);
+      if (R.smile.line.length > 1) s("path", { class: "vm-smile-c", d: "M" + R.smile.line.map(([x, y]) => x + " " + y).join("L") }, g);
       s("text", { class: "vm-smile-t", x: L.x0, y: P.head, text: F.day(r.expiry) + " · " + (said || (WORD[r.state] || WORD.none).toLowerCase() + ", no curve") }, g)
         .append(s("title", { text: F.num(R.smile.marks.length) + " of " + F.num(q.two === null ? q.quotes.length : q.two) + " two-sided quotes drawn, each from bid to ask" }));
     }
@@ -590,7 +591,7 @@
             s("rect", { class: "vm-rr " + (r.rr25 >= 0 ? "is-put" : "is-call"), x: r.rr25 >= 0 ? mid : mid - len, y: y - 4, width: Math.max(1, len), height: 8, rx: 2 }, gRail);
           }
           s("text", { class: "vm-fig", x: xr + 58, y: y + 4, text: r.rr25 === null ? DASH : points(r.rr25) }, gRail);
-          s("text", { class: "vm-fig", x: xf, y: y + 4, text: r.n === null ? DASH : r.n + (r.fitInSpread === null ? "" : " · " + share(r.fitInSpread)) }, gRail);
+          s("text", { class: "vm-fig", x: xf, y: y + 4, text: counted(r).n === null ? DASH : counted(r).n + (counted(r).share === null ? "" : " · " + share(counted(r).share)) }, gRail);
         });
       }
       if (S.sel) svg.setAttribute("data-esc", "first"); else svg.removeAttribute("data-esc");

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { loadLinked } from "./lib/linked.mjs";
 
 const S = (name) => "shared/flows-" + name + ".js";
@@ -187,7 +187,7 @@ function battery(M, B, stopAtFirst = false) {
 
 const pristine = await loadLinked(ROOTS), BLOCKS = blocks(pristine);
 assert.deepEqual(battery(pristine, BLOCKS), [], "EVERY READER READS THE STORED CURVE");
-const rules = asked;
+let rules = asked;
 
 const PLANTS = [
   ["the card stores no knots", { [ENGINE]: [["...(slice.method === \"curve\" ? { base: slice.base, knots: slice.knots } : {}), ", ""]] }],
@@ -229,5 +229,17 @@ for (const [name, transforms, whole] of PLANTS) {
   try { found = battery(M, rebuild ? blocks(M) : BLOCKS, !process.env.CURVE_SHOW); } catch (e) { found = Array.isArray(e) ? e : ["crashed: " + String(e && e.message).slice(0, 120)]; }
   assert.ok(found.length > 0, "PLANTED WRONG BUILD FAILS: " + name + " (nothing was reported)");
   if (process.env.CURVE_SHOW) console.log("  " + name + " -> " + found.map((x) => x.slice(0, 90)).join(" | "));
+}
+{
+  const ROOT = new URL("../", import.meta.url), sources = ["shared", "server", "scripts", "assets/js"].flatMap((dir) => readdirSync(new URL(dir + "/", ROOT), { recursive: true }).filter((f) => /\.m?js$/.test(f) && !f.endsWith(".bundle.js")).map((f) => dir + "/" + f));
+  const readsParameters = /\b(?:sviW[12]?|ssviToSvi|isRawSvi)\b|[[,]\s*"svi-repaired"/, knowsTheCurve = /"curve"|\bcurve: [\d[]|\bshapeOf\b/;
+  const strays = (files) => files.filter(([name, src]) => !/flows-quant-(?:smile|essvi)\.js$|^scripts\/eval-/.test(name) && readsParameters.test(src) && !knowsTheCurve.test(src)).map(([name]) => name);
+  const tree = sources.map((f) => [f, readFileSync(new URL(f, ROOT), "utf8")]), seen = tree.filter(([, src]) => readsParameters.test(src)).length;
+  assert.ok(tree.length > 200 && seen >= 5, `the scan reads the tree (${tree.length} files, ${seen} of them name the parameters)`);
+  assert.deepEqual(strays(tree), [], "A MODULE THAT READS A SMILE'S OWN PARAMETERS KNOWS THE CURVE TOO, or it drops the expiries that hold one: read them through sliceAt or curveSpline");
+  const bare = [["shared/field.js", 'const q = smile.method === "ssvi" ? ssviToSvi(p) : isRawSvi(smile.method) ? p : null;'], ["shared/pack.js", 'const SVI = new Set(["svi", "svi-repaired", "svi-af", "essvi"]);']];
+  assert.deepEqual(strays(bare), bare.map(([name]) => name), "and a module that reads them alone is named");
+  assert.deepEqual(strays(bare.map(([name, src]) => [name, src + ' if (smile.method === "curve") return own;'])), [], "until it knows the curve");
+  rules += 4;
 }
 console.log(`✓ flows-curve-readers: ${rules} assertions, ${planted} planted wrong builds each failed: the stored curve and its quotes through the engine, the card, the density, the desk, the gate, local volatility, the touch model, the volatility map and the browser's repricer, against a spline and prices the test computes itself`);

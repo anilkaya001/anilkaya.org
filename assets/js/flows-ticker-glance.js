@@ -855,16 +855,43 @@
   const WHISKER = 2.5;
   function whiskers(row, dm, lo, hi, at, put) {
     let n = 0, d = "";
-    for (const b of row.bands) {
+    const ends = [];
+    for (const b of row.bands || []) {
       if (!(b.K >= lo && b.K <= hi) || b.hi < dm.lo || b.lo > dm.hi) continue;
       let p = at(Math.max(b.lo, dm.lo)), r = at(Math.min(b.hi, dm.hi));
       if (Math.abs(r - p) < WHISKER) { const c = (p + r) / 2, side = r < p ? -1 : 1; p = c - side * WHISKER / 2; r = c + side * WHISKER / 2; }
       d += put(b.K, f1(p), f1(r));
+      ends.push([b.K, Math.min(p, r), Math.max(p, r)]);
       n++;
     }
-    return { n, d };
+    return { n, d, ends };
   }
-  const insideSaid = (r) => (r.state === "none" || !r.slice || !r.bands.length || r.share === null ? null : F.pct(Math.floor(100 * r.share + 1e-6) / 100, 0) + " of quotes inside");
+  const insideSaid = (r) => (r.state === "none" || !r.slice || !(r.bands || []).length || r.share === null ? null : F.pct(Math.floor(100 * r.share + 1e-6) / 100, 0) + " of quotes inside");
+  const segmentsOf = (pts) => pts.slice(1).map(([x, y], i) => [Math.min(x, pts[i][0]) - 5, Math.min(y, pts[i][1]) - 3, Math.max(x, pts[i][0]) + 5, Math.max(y, pts[i][1]) + 3]);
+  function widthOf(lines, into) {
+    const el = s("text", { class: "ftg-tx ftg-cap ftg-in" }, into);
+    const wide = Math.max(...lines.map((t) => { el.textContent = t; return (typeof el.getComputedTextLength === "function" && el.getComputedTextLength()) || textW(t); }));
+    el.remove();
+    return wide;
+  }
+  function roomFor(said, [x0, y0, x1, y1], shut, into) {
+    const cut = said.indexOf(" "), sized = (lines) => ({ lines, w: widthOf(lines, into), h: 12 * lines.length });
+    const full = [[said], [said.slice(0, cut), said.slice(cut + 1)]].map(sized), short = [[said.slice(0, cut) + " inside"]].map(sized);
+    const free = (a) => shut.every((b) => a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3]);
+    for (const forms of [full, short]) for (let y = y0; y + 12 <= y1; y += 4) for (const { lines, w, h } of forms) {
+      if (w > x1 - x0 || y + h > y1) continue;
+      for (const end of [true, false]) if (free(end ? [x1 - w - 2, y, x1, y + h] : [x0, y, x0 + w + 2, y + h])) return { lines, x: end ? x1 : x0, y: y + 10, end };
+    }
+    return null;
+  }
+  function sayInside(row, n, at, into) {
+    if (!at) return;
+    const el = s("text", { x: at.x, y: at.y, "text-anchor": at.end ? "end" : "start", class: "ftg-tx ftg-cap ftg-in" }, into), cut = at.lines[0].indexOf("%") + 1;
+    s("tspan", { class: "ftg-in-n", text: at.lines[0].slice(0, cut) }, el);
+    if (at.lines[0].length > cut) s("tspan", { text: at.lines[0].slice(cut) }, el);
+    if (at.lines[1]) s("tspan", { x: at.x, dy: 12, text: at.lines[1] }, el);
+    s("title", { text: quotesSaid(row, n) }, el);
+  }
   const quotesSaid = (r, n) => F.num(n) + " of " + F.num(r.two) + " two-sided quotes drawn, each from bid to ask";
   function ivTicks(lo, hi, n) {
     const span = hi - lo;
@@ -993,19 +1020,17 @@
         lines.forEach((t, i) => s("text", { x: tx, y: top + 12 + i * 12, "text-anchor": start ? "start" : "end", class: "ftg-tx ftg-nf-t", text: t }, G.rail));
       }
       if (!wk.n) for (const [K, v] of row.quotes) if (K >= m.y0 && K <= m.y1 && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(K), r: 2.3, class: "ftg-qd" }, G.rail);
-      if (said) {
-        const wide = textW(said), near = run.filter((p) => { const yy = y(p[0]); return yy >= top - 2 && yy <= top + 20; }).map((p) => sx(p[1]));
-        const right = near.every((x) => x < R.s1 - wide - 8) || !near.every((x) => x > R.s0 + wide + 8);
-        s("text", { x: right ? R.s1 - 2 : R.s0 + 4, y: top + 12, "text-anchor": right ? "end" : "start", class: "ftg-tx ftg-cap ftg-in", text: said }, G.rail).append(s("title", { text: quotesSaid(row, wk.n) }));
-      }
-      const sk = dm.sk;
+      const sk = dm.sk, shut = segmentsOf(run.map((p) => [sx(p[1]), y(p[0])])).concat(wk.ends.map(([K, a, b]) => [a - 3, y(K) - 2, b + 3, y(K) + 2]));
+      const past = (x, yy, dir) => wk.ends.filter(([K]) => Math.abs(y(K) - yy) < 7).reduce((v, [, a, b]) => (dir > 0 ? Math.max(v, b + 4) : Math.min(v, a - 4)), x + dir * 8);
       if (sk) for (const [K, v, cls, lab, left] of [[sk.Kp, sk.ivp, "ftg-d25p", "25Δp", true], [sk.Kc, sk.ivc, "ftg-d25c", "25Δc", false]]) {
         if (!(K >= m.y0 && K <= m.y1) || v === null) continue;
         const px = sx(v), room = left ? px - R.s0 : R.s1 - px;
         s("circle", { cx: px, cy: y(K), r: 4.2, class: cls, "data-delta": lab }, G.rail);
-        const toLeft = left ? room >= 40 : room < 40;
-        s("text", { x: px + (toLeft ? -8 : 8), y: y(K) + 3.5, "text-anchor": toLeft ? "end" : "start", class: "ftg-tx " + cls + "-t", text: lab }, G.rail);
+        const toLeft = left ? room >= 40 : room < 40, dir = toLeft ? -1 : 1, wide = textW(lab), far = past(px, y(K), dir), tx = far + dir * wide >= R.s0 && far + dir * wide <= R.s1 ? far : px + dir * 8;
+        s("text", { x: tx, y: y(K) + 3.5, "text-anchor": toLeft ? "end" : "start", class: "ftg-tx " + cls + "-t", text: lab }, G.rail);
+        shut.push([Math.min(px, tx, tx + dir * wide) - 4, y(K) - 9, Math.max(px, tx, tx + dir * wide) + 4, y(K) + 7]);
       }
+      if (said) sayInside(row, wk.n, roomFor(said, [R.s0 + 4, top + 2, R.s1 - 2, plotB - 4], shut.concat([S, out.up, out.dn, ...m.levels.map((l) => l.px)].filter((v) => v !== null && v >= m.y0 && v <= m.y1).map((v) => [R.s0, y(v) - 2, R.s1, y(v) + 2])), G.rail), G.rail);
       if (S !== null && S >= m.y0 && S <= m.y1) {
         const v = smileAt(row, q, S);
         if (v !== null && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(S), r: 4, class: "ftg-sp-r" }, G.rail);
@@ -1094,9 +1119,9 @@
       else if (row.atm !== null) s("line", { x1: PL, x2: W - PR, y1: Y(row.atm), y2: Y(row.atm), class: "ftg-nf" }, sv);
       if (!wk.n) for (const [K, v] of row.quotes) if (K >= lo && K <= hi && v >= dm.lo && v <= dm.hi) s("circle", { cx: X(K), cy: Y(v), r: 2.3, class: "ftg-qd" }, sv);
       if (said) {
-        const wide = textW(said), over = (a, b) => run.some((p) => { const x = X(p[0]); return x >= a - 4 && x <= b + 4 && Y(p[1]) < ST + 16; });
-        const right = o.titles !== false || !over(W - PR - wide, W - PR) || over(PL + 34, PL + 34 + wide);
-        s("text", { x: right ? W - PR : PL + 34, y: o.titles !== false && textW(head) + wide + 16 <= wd ? 10 : ST + 10, "text-anchor": right ? "end" : "start", class: "ftg-tx ftg-cap ftg-in", text: said }, sv).append(s("title", { text: quotesSaid(row, wk.n) }));
+        const inHead = o.titles !== false && textW(head) + textW(said) <= wd;
+        const shut = segmentsOf(run.map((p) => [X(p[0]), clamp(Y(p[1]), ST, SB)])).concat(wk.ends.map(([K, a, b]) => [X(K) - 2, a - 3, X(K) + 2, b + 3]), S !== null ? [[X(S) - 2, ST, X(S) + 2, SB]] : []);
+        sayInside(row, wk.n, inHead ? { lines: [said], x: W - PR, y: 10, end: true } : roomFor(said, [PL + 34, ST, W - PR, SB - 2], shut, sv), sv);
       }
       if (dm.sk) for (const [K, v, cls] of [[dm.sk.Kp, dm.sk.ivp, "ftg-d25p"], [dm.sk.Kc, dm.sk.ivc, "ftg-d25c"]]) if (K >= lo && K <= hi && v >= dm.lo && v <= dm.hi) s("circle", { cx: X(K), cy: Y(v), r: 4, class: cls }, sv);
       if (S !== null) s("line", { x1: X(S), x2: X(S), y1: ST, y2: SB, class: "ftg-spotline" }, sv);

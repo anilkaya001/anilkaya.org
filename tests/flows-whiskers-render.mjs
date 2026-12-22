@@ -26,12 +26,13 @@ const OPEN = "2026-08-31", HELD = "2026-09-11", SPARE = "2026-09-25";
 const day = (iso) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+iso.slice(5, 7) - 1] + " " + +iso.slice(8, 10);
 const byDay = (card, d) => card.engine.expiries.find((e) => e.expiry === d);
 
-function quoted() {
+function quoted(wings) {
   const card = JSON.parse(JSON.stringify(BASE));
   for (const e of card.engine.expiries) {
+    if (wings && e.expiry === OPEN) { const w = 0.16 * e.T, s = Math.sqrt(w); Object.assign(e.smile, { method: "svi", params: { a: 0.39 * w, b: 0.51 * s, rho: 0, m: 0, sigma: 1.2 * s }, atmIv: 0.4 }); }
     const slice = sliceFromSummary(e), sd = e.smile.atmIv * Math.sqrt(e.T), F = e.forward.F, n = 24, points = [];
     for (let i = 0; i < n; i++) {
-      const z = -2.2 + 4 * i / (n - 1), K = Math.round(F * Math.exp(z * sd) * 100) / 100, k = Math.log(K / F), iv = sliceVolK(slice, k), half = i === 9 ? 0.0004 : 0.006 + 0.004 * Math.abs(z), off = i === 14 ? 3 * half : i % 2 ? 0.4 * half : -0.3 * half;
+      const z = -2.2 + 4 * i / (n - 1), K = Math.round(F * Math.exp(z * sd) * 100) / 100, k = Math.log(K / F), iv = sliceVolK(slice, k), half = i === 9 ? 0.0004 : (wings && e.expiry === OPEN ? 5 : 1) * (0.006 + 0.004 * Math.abs(z)), off = i === 14 ? 3 * half : i % 2 ? 0.4 * half : -0.3 * half;
       points.push({ K, k, ivBid: iv + off - half, ivAsk: iv + off + half });
     }
     e.bands = packBands(points, sd);
@@ -40,7 +41,7 @@ function quoted() {
   byDay(card, HELD).smile.n = 5;
   return card;
 }
-const CARD = quoted(), PLAIN = JSON.parse(JSON.stringify(BASE));
+const CARD = quoted(false), WINGS = quoted(true), PLAIN = JSON.parse(JSON.stringify(BASE));
 eq([byDay(CARD, OPEN).smile.fitInTwoSided, readBands(byDay(CARD, OPEN).bands).length], [0.9583, 24], "the synthetic card's opening expiry has twenty-three of its twenty-four quotes around the curve");
 
 const HTML = FLOWS_PAGES.tickerPage({ username: "u", scenes: true });
@@ -83,7 +84,7 @@ const smileFacts = (page, scope) => page.evaluate((scope) => {
   return {
     d: wk ? wk.getAttribute("d") : null, n: wk ? +wk.dataset.n : 0, width: wk ? getComputedStyle(wk).strokeWidth : null, paint: wk ? getComputedStyle(wk).stroke : null, under: wk && sm ? order.indexOf(wk) < order.indexOf(sm) : null,
     dots: all("circle.ftg-qd").length, curve: sm ? sm.getAttribute("points").trim().split(" ").map((p) => p.split(",").map(Number)) : [],
-    said: said ? said.childNodes[0].nodeValue : null, title: said && said.querySelector("title") ? said.querySelector("title").textContent : null, saidBox: said ? box(said) : null, size: said ? parseFloat(getComputedStyle(said).fontSize) : null,
+    said: said ? [...said.querySelectorAll("tspan")].map((n) => n.textContent.trim()).join(" ") : null, title: said && said.querySelector("title") ? said.querySelector("title").textContent : null, saidBox: said ? box(said) : null, size: said ? parseFloat(getComputedStyle(said).fontSize) : null,
     pct: all("text.ftg-xt-t").filter((n) => /^\d+%$/.test(n.textContent)).map((n) => [parseInt(n.textContent, 10) / 100, a(n, "x"), a(n, "y")]), grid: all("path.ftg-grid").pop() ? all("path.ftg-grid").pop().getAttribute("d") : "",
     price: all("text.ftg-tx").filter((n) => n.getAttribute("text-anchor") === "end" && /^\d+(\.\d+)?$/.test(n.textContent) && a(n, "x") < 60).map((n) => [+n.textContent, a(n, "y") - 3.5]),
     sig: sig ? { x: a(sig, "x"), y: a(sig, "y"), w: a(sig, "width"), h: a(sig, "height") } : null, heads: all("text.ftg-rh, text.ftg-cap").map((n) => n.childNodes[0].nodeValue), others: all("text").filter((n) => n !== said && n.textContent.trim()).map((n) => [n.childNodes[0].nodeValue, box(n)]),
@@ -95,9 +96,23 @@ const smileFacts = (page, scope) => page.evaluate((scope) => {
 const segs = (d, across) => [...d.matchAll(across === "H" ? /M(-?[\d.]+),(-?[\d.]+)H(-?[\d.]+)/g : /M(-?[\d.]+),(-?[\d.]+)V(-?[\d.]+)/g)].map((m) => (across === "H" ? { at: +m[2], p: +m[1], r: +m[3] } : { at: +m[1], p: +m[2], r: +m[3] }));
 const line = ([[u0, x0], [u1, x1]]) => (u) => x0 + (u - u0) * (x1 - x0) / (u1 - u0);
 const hit = (a, b) => a[0] < b[2] - 0.5 && b[0] < a[2] - 0.5 && a[1] < b[3] - 0.5 && b[1] < a[3] - 0.5;
+const onCurve = (f, b) => f.curve.some(([x, y], i) => { const [u, v] = f.curve[Math.max(0, i - 1)]; for (let j = 0; j <= 8; j++) { const px = u + (x - u) * j / 8, py = v + (y - v) * j / 8; if (px > b[0] - 2 && px < b[2] + 2 && py > b[1] && py < b[3]) return true; } return false; });
+const onQuotes = (f, b, across) => segs(f.d || "", across).some((g) => (across === "H" ? hit([g.p, g.at - 0.75, g.r, g.at + 0.75], b) : hit([g.at - 0.75, Math.min(g.p, g.r), g.at + 0.75, Math.max(g.p, g.r)], b)));
+const clearWords = (f, across) => !!f && !!f.saidBox && !onCurve(f, f.saidBox) && !onQuotes(f, f.saidBox, across) && f.others.every(([, b]) => !hit(b, f.saidBox)) && f.saidBox[0] >= 0 && f.saidBox[2] <= f.vb[0] && f.size >= 10.5;
+const where = (f) => JSON.stringify(f && [f.said, f.saidBox, f.saidBox && onCurve(f, f.saidBox) ? "on the curve" : "", f.saidBox && onQuotes(f, f.saidBox, "H") ? "on a quote" : "", f.saidBox ? f.others.filter(([, b]) => hit(b, f.saidBox)).map((v) => v[0]) : []]);
 
-function judgeSmile(say, f, card, expiry, where, { across, strike, vol, lo, hi, axis }) {
-  const e = byDay(card, expiry), bands = readBands(e.bands).filter((b) => b.K >= lo && b.K <= hi), slice = sliceFromSummary(e), got = segs(f.d || "", across);
+function axisOf(f, card, expiry, strikeAt, across) {
+  const e = byDay(card, expiry), slice = sliceFromSummary(e), h = across === "H", sum = (a) => a.reduce((x, y) => x + y, 0);
+  const pts = f.curve.map((p) => [sliceVolK(slice, Math.log(strikeAt(p[h ? 1 : 0]) / e.forward.F)), p[h ? 0 : 1]]), mv = sum(pts.map((p) => p[0])) / pts.length, mp = sum(pts.map((p) => p[1])) / pts.length;
+  const slope = sum(pts.map((p) => (p[0] - mv) * (p[1] - mp))) / sum(pts.map((p) => (p[0] - mv) ** 2)), at = (v) => mp + slope * (v - mv);
+  const lines = [...f.grid.matchAll(h ? /M(-?[\d.]+),/g : /M-?[\d.]+,(-?[\d.]+)H/g)].map((m) => +m[1]);
+  return { at, back: (p) => mv + (p - mp) / slope, out: Math.max(...pts.map((p) => Math.abs(at(p[0]) - p[1]))), lost: f.pct.filter(([v, x, y]) => !lines.some((g) => Math.abs(g - at(v)) < 1 && Math.abs(g - (h ? x : y)) < (h ? 0.2 : 13))).map((p) => p[0]), named: f.pct.length };
+}
+
+function judgeSmile(say, f, card, expiry, where, { across, strike, strikeAt, lo, hi }) {
+  const e = byDay(card, expiry), bands = readBands(e.bands).filter((b) => b.K >= lo && b.K <= hi), slice = sliceFromSummary(e), got = segs(f.d || "", across), ax = axisOf(f, card, expiry, strikeAt, across), vol = ax.at;
+  const drawn = got.flatMap((g) => [g.p, g.r]).concat(f.curve.map((p) => p[across === "H" ? 0 : 1])).map(ax.back), axis = [Math.min(...drawn), Math.max(...drawn)];
+  say(ax.out < 0.6 && ax.named >= 1 && ax.lost.length === 0, `${where}: THE CURVE DRAWN IS THE STORED ONE, on the axis its labels name (${ax.out.toFixed(2)} px out, ${ax.named} named, astray: ${ax.lost.join()})`);
   const seen = bands.filter((b) => vol(b.hi) !== vol(b.lo) && b.hi >= axis[0] && b.lo <= axis[1]);
   say(got.length === seen.length && f.n === got.length && got.length >= 8, `${where}: one mark for each quote in view (${got.length} of ${seen.length})`);
   let off = 0, tiny = 0, crossed = 0, want = 0;
@@ -122,15 +137,15 @@ const WORLDS = {
     const page = await boot(CARD, o), f = await smileFacts(page, ".ftg-svg");
     await shot(page, "rail");
     if (!f || !f.d) { say(false, "rail: the quotes are drawn"); await page.context().close(); return; }
-    const e = byDay(CARD, OPEN), sd = e.smile.atmIv * Math.sqrt(e.T), y = line([[S * Math.exp(sd), f.sig.y], [S * Math.exp(-sd), f.sig.y + f.sig.h]]), ticks = f.pct.sort((a, b) => a[0] - b[0]), x = line([ticks[0], ticks[ticks.length - 1]]);
-    const yy = f.price.map((p) => p[0]), top = Math.min(...f.curve.map((p) => p[1])), bot = Math.max(...f.curve.map((p) => p[1])), back = line([[f.sig.y, S * Math.exp(sd)], [f.sig.y + f.sig.h, S * Math.exp(-sd)]]);
-    const xs = [...f.grid.matchAll(/M(-?[\d.]+),/g)].map((m) => +m[1]), un = line([[ticks[0][1], ticks[0][0]], [ticks[ticks.length - 1][1], ticks[ticks.length - 1][0]]]);
-    const r = judgeSmile(say, f, CARD, OPEN, "rail", { across: "H", strike: y, vol: x, lo: back(bot), hi: back(top), axis: [Math.min(...xs.map(un)), Math.max(...xs.map(un))] });
-    say(yy.length > 3 && ticks.length >= 2 && r.crossed === r.want && r.want >= 7, `rail: the curve drawn passes through the quotes it lies inside (${r.crossed} of ${r.want})`);
+    const e = byDay(CARD, OPEN), sd = e.smile.atmIv * Math.sqrt(e.T), y = line([[S * Math.exp(sd), f.sig.y], [S * Math.exp(-sd), f.sig.y + f.sig.h]]);
+    const top = Math.min(...f.curve.map((p) => p[1])), bot = Math.max(...f.curve.map((p) => p[1])), back = line([[f.sig.y, S * Math.exp(sd)], [f.sig.y + f.sig.h, S * Math.exp(-sd)]]);
+    const r = judgeSmile(say, f, CARD, OPEN, "rail", { across: "H", strike: y, strikeAt: back, lo: back(bot), hi: back(top) });
+    say(f.price.length > 3 && f.price.every(([K, at]) => Math.abs(y(K) - at) < 1.2), "rail: the strikes read off the price axis: " + JSON.stringify(f.price.map(([K, at]) => [K, +(y(K) - at).toFixed(2)])));
+    say(r.crossed === r.want && r.want >= 7, `rail: the curve drawn passes through the quotes it lies inside (${r.crossed} of ${r.want})`);
     say(f.under === true, "rail: the curve is drawn over them");
     say(f.said === "95% of quotes inside", "rail: THE SHARE INSIDE IS SAID IN WORDS, never rounded up: " + f.said);
     say(/^\d+ of 24 two-sided quotes drawn, each from bid to ask$/.test(f.title || ""), "rail: and its title says how many: " + f.title);
-    say(f.saidBox && f.curve.every(([cx, cy]) => !(cx > f.saidBox[0] - 1 && cx < f.saidBox[2] + 1 && cy > f.saidBox[1] && cy < f.saidBox[3])) && f.others.every(([, b]) => !hit(b, f.saidBox)) && f.saidBox[2] <= f.vb[0] && f.size >= 10.5, "rail: the words stand clear of the curve and of every other label: " + JSON.stringify([f.saidBox, f.others.filter(([, b]) => f.saidBox && hit(b, f.saidBox)).map((v) => v[0])]));
+    say(clearWords(f, "H"), "rail: the words stand clear of the curve, of the quotes and of every other label: " + where(f));
     say(/The curve passes inside 95% of its 24 two-sided quotes\./.test(f.desc), "rail: the description says the same");
     await page.evaluate((d) => window.FlowsUI && document.querySelector('.ftg-xt[data-expiry="' + d + '"]').dispatchEvent(new MouseEvent("click", { bubbles: true })), HELD);
     await page.waitForTimeout(150);
@@ -154,10 +169,9 @@ const WORLDS = {
     const m = await page.evaluate(() => [...document.querySelectorAll(".ftg-mini svg")].map((n) => n.getAttribute("aria-label")));
     if (!f || !f.d) { say(false, "phone: the quotes are drawn (" + m.join(" | ") + ")"); await page.context().close(); return; }
     const e = byDay(CARD, OPEN), sd = e.smile.atmIv * Math.sqrt(e.T), x = line([[S * Math.exp(-sd), f.sig.x], [S * Math.exp(sd), f.sig.x + f.sig.w]]), back = line([[f.sig.x, S * Math.exp(-sd)], [f.sig.x + f.sig.w, S * Math.exp(sd)]]);
-    const ys = [...f.grid.matchAll(/M-?[\d.]+,(-?[\d.]+)H/g)].map((q) => +q[1]), vs = f.pct.map((p) => p[0]).sort((a, b) => a - b), y = line([[vs[0], Math.max(...ys)], [vs[vs.length - 1], Math.min(...ys)]]), un = line([[Math.max(...ys), vs[0]], [Math.min(...ys), vs[vs.length - 1]]]);
-    const r = judgeSmile(say, f, CARD, OPEN, "phone", { across: "V", strike: x, vol: y, lo: back(8), hi: back(f.vb[0] - 8), axis: [un(f.sig.y + f.sig.h), un(f.sig.y)] });
+    const r = judgeSmile(say, f, CARD, OPEN, "phone", { across: "V", strike: x, strikeAt: back, lo: back(8), hi: back(f.vb[0] - 8) });
     say(r.crossed === r.want && r.want >= 7, `phone: the curve drawn passes through the quotes it lies inside (${r.crossed} of ${r.want})`);
-    say(f.said === "95% of quotes inside" && f.saidBox[0] >= 0 && f.saidBox[2] <= f.vb[0] && f.others.every(([, b]) => !hit(b, f.saidBox)), "phone: the share is said beside the title, clear of it: " + JSON.stringify([f.said, f.saidBox, f.others.filter(([, b]) => f.saidBox && hit(b, f.saidBox)).map((v) => v[0])]));
+    say(f.said === "95% of quotes inside" && clearWords(f, "V"), "phone: the share is said beside the title, clear of it: " + where(f));
     say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "phone: nothing runs past the screen");
     await page.context().close();
   },
@@ -165,10 +179,20 @@ const WORLDS = {
     const page = await boot(CARD, { ...o, html: NEW }), f = await smileFacts(page, ".ftg-svg");
     await shot(page, "design");
     say(f && f.n >= 8 && f.width === "1.5px" && f.dots === 0 && f.said === "95% of quotes inside", "in the new design the rail beside the candles draws the same marks and says the same share: " + JSON.stringify(f && [f.n, f.width, f.dots, f.said]));
-    say(f && f.saidBox && f.others.every(([, b]) => !hit(b, f.saidBox)) && f.curve.every(([cx, cy]) => !(cx > f.saidBox[0] - 1 && cx < f.saidBox[2] + 1 && cy > f.saidBox[1] && cy < f.saidBox[3])), "with its words clear of the curve and the labels: " + JSON.stringify(f && [f.saidBox, f.others.filter(([, b]) => f.saidBox && hit(b, f.saidBox)).map((v) => v[0])]));
+    say(clearWords(f, "H"), "with its words clear of the curve, the quotes and the labels: " + where(f));
     say(page.__errors.length === 0, "design: no page error: " + page.__errors[0]);
     await page.context().close();
   },
+};
+
+WORLDS.wings = async (say, o) => {
+  const page = await boot(WINGS, { ...o, html: NEW }), f = await smileFacts(page, ".ftg-svg");
+  await shot(page, "wings");
+  say(f && f.curve.length > 20 && f.curve[0][0] > f.curve[Math.floor(f.curve.length / 2)][0] + 30 && f.curve[f.curve.length - 1][0] > f.curve[Math.floor(f.curve.length / 2)][0] + 30, "wings: the smile rises on both sides, so neither top corner is free");
+  say(f && /^\d+% of quotes inside$/.test(f.said || "") && clearWords(f, "H"), "wings: A SMILE THAT FILLS BOTH CORNERS KEEPS ITS WORDS BESIDE IT, clear of the curve, the quotes and the labels: " + where(f));
+  const deltas = f ? f.others.filter(([t]) => /^25Δ[pc]$/.test(t)) : [];
+  say(deltas.length === 2 && deltas.every(([, b]) => !onQuotes(f, b, "H")), "wings: and a delta label stands past the quote on its row: " + JSON.stringify(deltas));
+  await page.context().close();
 };
 
 const mapFacts = (page) => page.evaluate(() => {
@@ -177,7 +201,7 @@ const mapFacts = (page) => page.evaluate(() => {
   const api = window.FlowsUI.volMap.of(vm.parentNode), wk = svg.querySelector(".vm-wk"), t = svg.querySelector(".vm-smile-t"), c = svg.querySelector(".vm-smile-c"), vb = svg.viewBox.baseVal;
   const texts = [...svg.querySelectorAll("text")].map((n) => { const b = n.getBBox(); return [n.childNodes[0].nodeValue, b.x, b.y, b.x + b.width, b.y + b.height, parseFloat(getComputedStyle(n).fontSize)]; });
   return { d: wk ? wk.getAttribute("d") : null, n: wk ? +wk.dataset.n : 0, width: wk ? getComputedStyle(wk).strokeWidth : null, curve: c ? c.getAttribute("d") : null, said: t ? t.childNodes[0].nodeValue : null, title: t && t.querySelector("title") ? t.querySelector("title").textContent : null,
-    strip: api.layout.strip, rows: api.layout.rows.map((r) => r.smile || null), expiries: api.model.rows.map((r) => r.expiry), read: vm.querySelector(".vm-read").textContent, keys: [...vm.querySelectorAll(".vm-key")].map((k) => k.textContent),
+    figs: [...svg.querySelectorAll(".vm-fig")].map((n) => n.textContent), strip: api.layout.strip, rows: api.layout.rows.map((r) => r.smile || null), expiries: api.model.rows.map((r) => r.expiry), read: vm.querySelector(".vm-read").textContent, keys: [...vm.querySelectorAll(".vm-key")].map((k) => k.textContent),
     out: texts.filter((q) => q[1] < -0.5 || q[3] > vb.width + 0.5 || q[2] < -0.5 || q[4] > vb.height + 0.5).map((q) => q[0]), sizes: [...new Set(texts.map((q) => q[5]))], desc: document.getElementById(svg.getAttribute("aria-describedby")).textContent,
     stage: [vm.querySelector(".vm-stage").clientHeight, svg.getBoundingClientRect().height] };
 });
@@ -194,6 +218,7 @@ WORLDS.map = async (say, o) => {
     say(f.read.startsWith(day(OPEN)) && f.said === day(OPEN) + " · 95% of quotes inside", name + ": UNDER THE MAP STAND THE QUOTES OF THE EXPIRY THE LINE READS, with the share inside in words: " + f.said);
     say(marks.length === want.length && f.n === want.length && marks.length >= 20 && marks.every((m, j) => Math.abs(m.at - want[j][0]) < 0.06 && Math.abs(m.p - want[j][1]) < 0.06 && Math.abs(m.r - want[j][2]) < 0.06) && f.width === "1.5px" && f.curve !== null, name + ": each mark stands where the layout puts it, 1.5 px wide, with the curve through them (" + marks.length + ")");
     say(/^\d+ of 24 two-sided quotes drawn, each from bid to ask$/.test(f.title || "") && f.keys.includes("each quote, bid to ask") && /one expiry's quotes are drawn from bid to ask/.test(f.desc), name + ": the title, the key and the description say what a mark is");
+    say(f.figs.includes("24 · 95%") && f.figs.includes("24"), name + ": the column beside the map counts the same quotes, and claims no share for a withheld curve: " + JSON.stringify(f.figs.filter((q) => /^\d+( · |$)/.test(q))));
     say(f.out.length === 0 && f.sizes.join() === "11", name + ": every label is 11 px and inside the drawing: " + f.out.join(" | "));
     const cell = await page.evaluate((i) => { const c = document.querySelector('#m-volmap .vm-c[data-i="' + i + '"]') || document.querySelectorAll("#m-volmap .vm-band")[i]; const b = c.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, f.expiries.indexOf(SPARE));
     await page.mouse.move(...cell);
@@ -216,7 +241,7 @@ async function judge(names, o = {}) {
   return out;
 }
 const run = (names) => names.filter((n) => !ONLY || ONLY.test(n));
-eq(await judge(run(["rail", "dots", "phone", "design", "map"])), [], "EACH QUOTE IS DRAWN FROM ITS BID TO ITS ASK, with the curve through them and the share inside in words");
+eq(await judge(run(["rail", "dots", "phone", "design", "wings", "map"])), [], "EACH QUOTE IS DRAWN FROM ITS BID TO ITS ASK, with the curve through them and the share inside in words");
 
 const GL = "/assets/js/flows-ticker-glance.js", VM = "/assets/js/flows-ticker-volmap.js", CSS = "/assets/css/flows-ticker.css";
 const PLANTS = [
@@ -224,14 +249,16 @@ const PLANTS = [
   ["a quote drawn from its middle to its ask", "rail", GL, "let p = at(Math.max(b.lo, dm.lo)), r", "let p = at(Math.max((b.lo + b.hi) / 2, dm.lo)), r"],
   ["a tight quote drawn thinner than a mark", "rail", GL, "if (Math.abs(r - p) < WHISKER) {", "if (Math.abs(r - p) < 0) {"],
   ["the share rounded up", "rail", GL, "F.pct(Math.floor(100 * r.share + 1e-6) / 100, 0) + \" of quotes inside\"", "F.pct(r.share, 0) + \" of quotes inside\""],
-  ["a share claimed for a curve that is withheld", "rail", GL, "const insideSaid = (r) => (r.state === \"none\" || !r.slice || !r.bands.length || r.share === null ? null", "const insideSaid = (r) => (!r.bands.length || r.share === null ? null"],
-  ["the words set on the curve's side", "rail", GL, "x: right ? R.s1 - 2 : R.s0 + 4, y: top + 12, \"text-anchor\": right ? \"end\" : \"start\"", "x: right ? R.s0 + 4 : R.s1 - 2, y: top + 12, \"text-anchor\": right ? \"start\" : \"end\""],
+  ["a share claimed for a curve that is withheld", "rail", GL, "const insideSaid = (r) => (r.state === \"none\" || !r.slice || !(r.bands || []).length || r.share === null ? null", "const insideSaid = (r) => (!(r.bands || []).length || r.share === null ? null"],
+  ["the words set down without looking", "wings", GL, "const free = (a) => shut.every((b) => a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3]);", "const free = () => true;"],
+  ["a delta label printed over the quote on its row", "wings", GL, "(dir > 0 ? Math.max(v, b + 4) : Math.min(v, a - 4))", "v"],
   ["the curve drawn under its quotes", "rail", GL, "if (wk.n) s(\"path\", { d: wk.d, class: \"ftg-wk\", \"data-n\": wk.n }, G.rail);", "if (wk.n) setTimeout(() => G.rail.append(s(\"path\", { d: wk.d, class: \"ftg-wk\", \"data-n\": wk.n }, null)), 0);"],
   ["the quotes three pixels wide", "rail", CSS, ".ftg-wk { fill: none; stroke: var(--label-1); stroke-width: 1.5;", ".ftg-wk { fill: none; stroke: var(--label-1); stroke-width: 3;"],
   ["the phone's quotes at the wrong strikes", "phone", GL, "(K, a, b) => \"M\" + f1(X(K)) + \",\" + a + \"V\" + b", "(K, a, b) => \"M\" + f1(X(K) + 4) + \",\" + a + \"V\" + b"],
-  ["the phone's share printed over its title", "phone", GL, "y: o.titles !== false && textW(head) + wide + 16 <= wd ? 10 : ST + 10, \"text-anchor\": right ? \"end\" : \"start\"", "y: 10, \"text-anchor\": \"start\""],
+  ["the phone's share printed over its title", "phone", GL, "{ lines: [said], x: W - PR, y: 10, end: true }", "{ lines: [said], x: PL, y: 10, end: false }"],
   ["the map's quotes of the first expiry whatever is read", "map", VM, "if (L.strip) smile(L, at ? at[0] : m.rows.indexOf(restRow(m, api.want ? api.want() : null)));", "if (L.strip) smile(L, 0);"],
-  ["the map's share rounded up", "map", VM, "F.pct(Math.floor(100 * q.share + 1e-6) / 100, 0) + \" of quotes inside\"", "F.pct(q.share, 0) + \" of quotes inside\""],
+  ["the map's share rounded up", "map", VM, "F.pct(whole(q.share), 0) + \" of quotes inside\"", "F.pct(q.share, 0) + \" of quotes inside\""],
+  ["the map's column counting one-sided quotes beside the words", "map", VM, "(r.smile && r.smile.two !== null ? {", "(false ? {"],
   ["the map's quotes drawn with no word for a withheld curve", "map", VM, "(said || (WORD[r.state] || WORD.none).toLowerCase() + \", no curve\")", "(said || \"100% of quotes inside\")"],
 ];
 for (const [title, world, file, from, to] of PLANTS) {
