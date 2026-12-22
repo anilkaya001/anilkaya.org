@@ -9,7 +9,9 @@ const sha = (text) => createHash("sha256").update(text).digest("hex").slice(0, 2
 export const proofFile = (dir) => path.join(dir, "proof.json");
 export function readProof(text) { const got = JSON.parse(text); if (got.v !== VERSION || !got.stages) throw new Error("proof.json is not of this version"); return got; }
 export const loadProof = (dir) => (existsSync(proofFile(dir)) ? readProof(readFileSync(proofFile(dir), "utf8")) : { v: VERSION, by: "", stages: {} });
-export const writeProof = (proof) => `{"v":${VERSION},"by":${JSON.stringify(proof.by)},"stages":{\n${Object.keys(proof.stages).sort().map((id) => `${JSON.stringify(id)}:${JSON.stringify(proof.stages[id])}`).join(",\n")}\n}}\n`;
+const rows = (map) => Object.keys(map).sort().map((id) => `${JSON.stringify(id)}:${JSON.stringify(map[id])}`).join(",\n");
+export const writeProof = (proof) => `{"v":${VERSION},"by":${JSON.stringify(proof.by)},${Object.keys(proof.refs || {}).length ? `"refs":{\n${rows(proof.refs)}\n},` : ""}"stages":{\n${rows(proof.stages)}\n}}\n`;
+export function saveProof(dir, proof) { const text = writeProof(proof), file = proofFile(dir); if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text); }
 
 const snap = (p, v) => Number((p.min + Math.round((v - p.min) / p.step) * p.step).toFixed(10));
 export const fill = (template, values) => template.replace(/\{\{(\w+)\}\}/g, (_, name) => values[name]);
@@ -86,16 +88,15 @@ export async function prove({ course, stages, every, dir, all = false, say, note
   for (const id of Object.keys(proof.stages)) if (!own.has(id)) delete proof.stages[id];
   const todo = stages.filter((stage) => hasPython(stage) && (all || proof.stages[stage.id]?.h !== codeHash(stage)));
   const kept = stages.filter(hasPython).length - todo.length;
-  if (!todo.length) { save(dir, proof); return { ran: 0, kept }; }
+  if (!todo.length) { saveProof(dir, proof); return { ran: 0, kept }; }
   let py;
   try { py = interpreter(); proof.by = await py.versions(); }
   catch (error) { note(String(error.message || error)); return { ran: 0, kept, failed: true }; }
   for (const stage of todo) {
     const { entry } = await proveStage(py, stage, say, note);
     if (entry.bad) delete proof.stages[stage.id]; else proof.stages[stage.id] = entry;
-    save(dir, proof);
+    saveProof(dir, proof);
   }
   await py.end();
   return { ran: todo.length, kept };
 }
-function save(dir, proof) { const text = writeProof(proof), file = proofFile(dir); if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text); }

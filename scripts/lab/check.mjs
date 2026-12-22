@@ -11,7 +11,7 @@ const known = ["--run", "--all", "--refs", "--quiet", "--help"];
 if (!name || flags.has("--help") || [...flags].some((f) => !known.includes(f))) {
   console.log("node scripts/lab/check.mjs <course or folder> [module] [--run] [--all] [--refs]\n\n" +
     "  without a flag   grammar, ids, skills, formulas, words: under a second\n  --run            runs every python block that changed since proof.json (needs LAB_PYTHON)\n" +
-    "  --run --all      runs all of them again\n  --refs           asks OpenAlex for every reference\n\ncourses: " + courseIds().join(" "));
+    "  --run --all      runs all of them again\n  --refs           asks OpenAlex for the references that changed (with --all: for every one)\n\ncourses: " + courseIds().join(" "));
   process.exit(2);
 }
 const from = performance.now();
@@ -69,7 +69,9 @@ if (flags.has("--run") || existsSync(path.join(dir, "proof.json"))) {
   }
 } else if (picked.some((s) => s.code || s.template || s.starter || s.checks?.length)) notes.push("no python has run yet: --run");
 
-if (flags.has("--refs")) { const { checkRefs } = await import("./refs.mjs"); const got = await checkRefs(course); problems.push(...got.problems); notes.push(...got.notes); }
+const { checkRefs, unseen } = await import("./refs.mjs");
+if (flags.has("--refs")) { const got = await checkRefs(course, { all: flags.has("--all") }); problems.push(...got.problems); notes.push(...got.notes); }
+else if (course.refs.length) { const { loadProof } = await import("./prove.mjs"); const open = unseen(course, loadProof(dir)); if (open.length) notes.push(`${open.length} of ${course.refs.length} references were not looked up as they stand: --refs`); }
 
 const shown = problems.filter((p) => !only || mine.has(p.file) || /(course|skills|refs)\.md$/.test(p.file)).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 const place = (p) => `${path.relative(process.cwd(), p.file).startsWith("..") ? path.basename(p.file) : path.relative(process.cwd(), p.file)}:${p.line}: ${p.text}`;

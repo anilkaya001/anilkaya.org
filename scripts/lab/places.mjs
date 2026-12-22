@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { COURSES, ROOT, courseIds, readText } from "./files.mjs";
 
@@ -15,14 +15,13 @@ function places() {
   }
   return slugs;
 }
+const courseFiles = (id) => Object.fromEntries(readdirSync(path.join(COURSES, id)).filter((name) => /^\d.*\.md$/.test(name)).map((name) => [name, readText(path.join(COURSES, id, name))]));
 let ids = null;
 function stageIds(id) {
   ids ||= new Map();
   if (!ids.has(id)) ids.set(id, new Set(Object.values(courseFiles(id)).flatMap((text) => [...text.matchAll(/^=== [a-z]+ \| ([a-z0-9-]+) \|/gm)].map((m) => m[1]))));
   return ids.get(id);
 }
-import { readdirSync } from "node:fs";
-const courseFiles = (id) => Object.fromEntries(readdirSync(path.join(COURSES, id)).filter((name) => /^\d.*\.md$/.test(name)).map((name) => [name, readText(path.join(COURSES, id, name))]));
 
 export function checkLinks(href) {
   if (/^https:/.test(href)) return {};
