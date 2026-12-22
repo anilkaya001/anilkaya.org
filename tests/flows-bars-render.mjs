@@ -489,7 +489,7 @@ const PLANTS = [
   ["a refused read drawn as an empty chart with no reason", { [BARS_JS]: [["      showState(\"unavailable\", why, status !== 404);\n", ""]] }],
   ["every size read again on every visit", { [BARS_JS]: [["      if (hit && Date.now() - hit.at < 60000) { S.failed = null; take(hit.p, false); return; }\n", ""]] }],
   ["the same line allowed twice", { [BARS_JS]: [["if (S.list.some((x, q) => q !== k && IND.keyOf(x) === IND.keyOf(cand))) { e.target.value = String(it.params[j]); return; }", "if (false) return;"]] }],
-  ["a bar with no volume counted nowhere", { [BARS_JS]: [["        if (p.counts && p.counts.noVolume) bits.push(p.counts.noVolume + \" with no volume\");\n", ""]] }],
+  ["a bar with no volume counted nowhere", { [BARS_JS]: [["      if (p.counts && p.counts.noVolume) bits.push(p.counts.noVolume + \" with no volume\");\n", ""]] }],
 ];
 const only = process.env.BARS_PLANT ? new RegExp(process.env.BARS_PLANT) : null;
 for (const [name, mutate] of PLANTS) {

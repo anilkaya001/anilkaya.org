@@ -6,8 +6,9 @@
 
   const C = UI.chart;
   const tickerVol = (kit) => {
-    const { $, DASH, F, MINUS, OK, RAMP_OPACITY, SEP, ST, STATE, T, breaksOf, cap, clamp, cssVar, curveOf, dashKey, day, engineOf, fadeG, freshNote, fx, h, heightFor, info, isoOk, ivRankOf, keyOf, leadOf, legend, metric, mets, mod, num, okOf, panelSt, reasonOf, richnessBand, s, sgn, stOf, tone, viewer, volPts, vwSt, xSt } = kit;
+    const { $, DASH, F, OK, RAMP_OPACITY, SEP, ST, STATE, T, breaksOf, cap, clamp, cssVar, curveOf, dashKey, day, engineOf, fadeG, freshNote, fx, h, heightFor, info, isoOk, ivRankOf, keyOf, leadOf, legend, metric, mets, mod, num, okOf, panelSt, reasonOf, richnessBand, s, sgn, stOf, tone, viewer, volPts, vwSt, xSt } = kit;
     const pts1 = (v) => (num(v) === null ? DASH : F.pts(v));
+    const hund = (v) => (num(v) === null ? DASH : F.pct(v, 0).slice(0, -1));
     const TENOR_TICKS = [[7, "1w"], [30, "1m"], [91, "3m"], [182, "6m"], [365, "1y"], [730, "2y"]];
 
     function coneChart(host, card, cone, rv) {
@@ -26,12 +27,12 @@
         const y = C.lin(y0, y1, H - bot, top);
         const yc = (v) => y(clamp(v, y0, y1));
         const svg = C.svgRoot(el, w, H, animate, card.ticker + " implied volatility against its own year, by tenor, with the realized cone behind");
-        for (const t of C.niceTicks(y0, y1, 3)) s("text", { x: 0, y: y(t) + 4, text: Math.round(t * 100) + "%" }, svg);
+        for (const t of C.niceTicks(y0, y1, 3)) s("text", { x: 0, y: y(t) + 4, text: F.pct(t, 0) }, svg);
         s("line", { x1: left, x2: w - right, y1: H - bot, y2: H - bot, class: "base" }, svg);
         const rvPts = T.map((t) => [t, rvBy.get(t.days)]).filter(([, r]) => r && num(r.p10) !== null && num(r.p90) !== null);
         if (rvPts.length > 1) {
           const up = rvPts.map(([t, r]) => [x(sx(t.days)), y(r.p90)]), dn = rvPts.map(([t, r]) => [x(sx(t.days)), y(r.p10)]);
-          s("path", { d: C.pathOf(up) + dn.slice().reverse().map((p) => "L" + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("") + "Z", fill: cssVar("--s-gray"), "fill-opacity": 0.14, class: "fade" }, svg);
+          s("path", { d: C.pathOf(up) + C.pathOf(dn.slice().reverse()).replace("M", "L") + "Z", fill: cssVar("--s-gray"), "fill-opacity": 0.14, class: "fade" }, svg);
           const nowPts = rvPts.filter(([, r]) => num(r.now) !== null).map(([t, r]) => [x(sx(t.days)), y(r.now)]);
           if (nowPts.length > 1) s("path", { d: C.monoPath(nowPts), class: "ln draw", stroke: cssVar("--s-gray"), "stroke-dasharray": null, pathLength: 1, style: { "--delay": "200ms" } }, svg);
         }
@@ -50,7 +51,7 @@
         s("path", { d: C.monoPath(ivPath), class: "ln draw", stroke: accent, "stroke-opacity": 0.55, pathLength: 1 }, svg);
         for (const t of T) s("text", { x: x(sx(t.days)), y: H - 6, text: t.days < 30 ? t.days + "d" : t.days < 365 ? Math.round(t.days / 30) + "m" : "1y", "text-anchor": "middle" }, svg);
         C.scrub(el, svg, { xs: T.map((t) => x(sx(t.days))), top, bottom: H - bot, label: "Implied volatility cone",
-          onMove: (i) => { const t = T[i], r = rvBy.get(t.days); return { dots: [{ x: x(sx(t.days)), y: y(t.iv), color: "--accent" }], parts: [C.part(t.days + "d", "k"), h("b", null, F.pct(t.iv)), C.part("pct " + (num(t.pct) === null ? DASH : Math.round(t.pct * 100)), "k"), C.part(F.pct(t.min, 0) + "–" + F.pct(t.max, 0), "k"), r && num(r.now) !== null ? C.part("RV " + F.pct(r.now), "k") : null] }; } });
+          onMove: (i) => { const t = T[i], r = rvBy.get(t.days); return { dots: [{ x: x(sx(t.days)), y: y(t.iv), color: "--accent" }], parts: [C.part(t.days + "d", "k"), h("b", null, F.pct(t.iv)), C.part("pct " + hund(t.pct), "k"), C.part(F.pct(t.min, 0) + "–" + F.pct(t.max, 0), "k"), r && num(r.now) !== null ? C.part("RV " + F.pct(r.now), "k") : null] }; } });
       });
     }
 
@@ -58,7 +59,7 @@
       const eng = engineOf(card);
       const FQ = window.FlowsQuant;
       const ks = [];
-      for (let i = -20; i <= 20; i++) ks.push(+Math.log1p(i * 0.0125).toFixed(5));
+      for (let i = -20; i <= 20; i++) ks.push(Math.round(Math.log1p(i * 0.0125) * 1e5) / 1e5);
       if (eng && FQ && typeof FQ.sliceVolK === "function") {
         const ex = eng.expiries.filter((e) => e.smile && e.forward && curveOf(e).sound);
         const pick = [];
@@ -158,8 +159,8 @@
       const cut = P.ivSurface && P.ivSurface.coverage && P.ivSurface.coverage.truncated ? "The feed returned " + P.ivSurface.coverage.rowsReturned + " chain rows, the cap, so this surface may be an arbitrary subset of the book and far wings may be missing; " + P.ivSurface.coverage.filter + "." : null;
       mod({ id: "m-vol", title: "Volatility", span: [12, 6], st, seg: vw.seg, views: vw.views, index: 6, body: [
         mets([
-          metric("IV 30d", F.pct(iv30), { sub: cone && num(cone.pct30) !== null ? "pct " + Math.round(cone.pct30 * 100) : num(pm.ivMomentum) !== null ? F.pts(pm.ivMomentum) + " pts 1d" : null, state: num(iv30) === null ? ST("unavailable", "No 30-day implied volatility on the card.") : null }),
-          metric("IV rank", rk.v === null ? DASH : String(Math.round(rk.v * 100)), { sub: "of 100", state: rk.v === null ? rk.st : null }),
+          metric("IV 30d", F.pct(iv30), { sub: cone && num(cone.pct30) !== null ? "pct " + hund(cone.pct30) : num(pm.ivMomentum) !== null ? F.pts(pm.ivMomentum) + " pts 1d" : null, state: num(iv30) === null ? ST("unavailable", "No 30-day implied volatility on the card.") : null }),
+          metric("IV rank", hund(rk.v), { sub: "of 100", state: rk.v === null ? rk.st : null }),
           metric("Premium", pts1(vrpV), { unit: "pts", tone: num(vrpV) === null ? null : vrpV > 0 ? "short" : vrpV < 0 ? "long" : null, sub: vrp && num(vrp.hitRate) !== null ? "won " + F.pct(vrp.hitRate, 0) : pm.richness ? pm.richness : null, state: num(vrpV) === null ? ST("unavailable", "No realized volatility to compare.") : null }),
           metric("Skew", pts1(rr), { unit: num(rr) === null ? null : "pts", sub: skew && num(skew.z) !== null ? "z " + F.signed(skew.z, 1) : sk && sk.skewBasis ? sk.skewBasis.days + "d put − call" : null,
             state: num(rr) === null ? ST(sk ? "quiet" : "unavailable", sk && sk.skewReason ? "The wing-to-wing skew is not published: " + sk.skewReason + "." : "No skew reading on the card.") : null }),
@@ -169,13 +170,13 @@
           title: "Volatility", state: st.state === "ok" ? null : st.state, asOf: pm.asOf || null, lead: leadOf(vc) || leadOf(P.pricedMove),
           facts: [["IV 30d", F.pct(iv30)], ["RV 30d", F.pct(pm.rv30)], ["Premium (ex-ante)", vrp && vrp.exAnte ? pts1(vrp.exAnte.vrp) + " pts, z " + F.signed(vrp.exAnte.z, 2) : num(pm.vrp) !== null ? pts1(pm.vrp) + " pts" : null],
             ["Premium ex-event", vrp && vrp.exAnte ? pts1(vrp.exAnte.vrpExEvent) + " pts" : null], ["Seller won", vrp ? F.pct(vrp.hitRate, 0) + " of " + vrp.n + " overlapping windows" + (num(vrp.nEff) !== null && Array.isArray(vrp.hitCi) && num(vrp.hitCi[0]) !== null && num(vrp.hitCi[1]) !== null ? ", about " + vrp.nEff + " independent (80% range " + F.pct(vrp.hitCi[0], 0) + " to " + F.pct(vrp.hitCi[1], 0) + ")" : "") : null],
-            ["Band", richnessBand(pm) || DASH], ["Cone view", cone ? (cone.view || DASH) + " (" + F.signed(cone.richCheap * 100, 1) + ")" : null], ["IV rank", rk.v === null ? null : Math.round(rk.v * 100) + " of 100: where today sits between its 1-year low and high"],
+            ["Band", richnessBand(pm) || DASH], ["Cone view", cone ? (cone.view || DASH) + " (" + F.signed(cone.richCheap * 100, 1) + ")" : null], ["IV rank", rk.v === null ? null : hund(rk.v) + " of 100: where today sits between its 1-year low and high"],
             ["RR25 (put − call)", skew ? pts1(skew.rr25) + " pts, z " + F.signed(skew.z, 2) + " (" + (skew.zBasis || "raw") + "), 5-day change " + pts1(skew.mom5) : null], ["RR10 (put − call)", skew && num(skew.rr10) !== null ? pts1(skew.rr10) + " pts" : null],
-            ["Crash ratio", skew && num(skew.crash) !== null ? skew.crash.toFixed(2) + " (median " + (num(skew.crashMedian) === null ? DASH : skew.crashMedian.toFixed(2)) + ")" : null],
+            ["Crash ratio", skew && num(skew.crash) !== null ? F.px(skew.crash) + " (median " + F.px(skew.crashMedian) + ")" : null],
             ["Skew (put − call)", sk && num(sk.skew) !== null ? F.pts(sk.skew) + " pts" + SEP + (sk.skewBasis ? sk.skewBasis.days + "d" : "") : null], ["Term (far − near)", sk && num(sk.term) !== null ? F.pts(sk.term) + " pts" : null],
             ...(sk ? skewTermRead(sk).facts : []), ["Steepest cell", sf ? surfaceRead(sf).steepest : null],
-            ["IV half-life", X.ivDyn && X.ivDyn.status === "ok" && num(X.ivDyn.halfLife) !== null ? X.ivDyn.halfLife.toFixed(1) + " sessions (" + X.ivDyn.view + ")" : null],
-            ["Vol of vol", X.ivDyn && X.ivDyn.status === "ok" ? F.pct(X.ivDyn.volOfVolRel, 0) : null], ["Spot–vol correlation", X.ivDyn && X.ivDyn.status === "ok" && num(X.ivDyn.spotVolCorr) !== null ? X.ivDyn.spotVolCorr.toFixed(2) : null],
+            ["IV half-life", X.ivDyn && X.ivDyn.status === "ok" && num(X.ivDyn.halfLife) !== null ? F.px(X.ivDyn.halfLife, 1) + " sessions (" + X.ivDyn.view + ")" : null],
+            ["Vol of vol", X.ivDyn && X.ivDyn.status === "ok" ? F.pct(X.ivDyn.volOfVolRel, 0) : null], ["Spot–vol correlation", X.ivDyn && X.ivDyn.status === "ok" && num(X.ivDyn.spotVolCorr) !== null ? F.px(X.ivDyn.spotVolCorr) : null],
             ["Feed anomaly", X.anomaly && X.anomaly.status === "ok" ? X.anomaly.view + " (" + F.signed(X.anomaly.score, 1) + ")" + (X.anomaly.vote === -1 ? ", disagrees with ours" : X.anomaly.vote === 1 ? ", agrees" : "") : null],
             ["Feed character", X.character && X.character.status === "ok" ? X.character.character + ", Hurst " + fx(X.character.hurst, 2) : null],
             ...garchFacts(card)],
@@ -196,8 +197,8 @@
       const g = ctx && okOf(ctx.garch);
       if (!g) return [];
       const skewt = g.dist === "skewt";
-      const pctv = (v) => (num(v) === null ? null : v.toFixed(1) + "%");
-      const fixed = (v, dp) => (num(v) === null ? null : v.toFixed(dp));
+      const pctv = (v) => (num(v) === null ? null : F.px(v, 1) + "%");
+      const fixed = (v, dp) => (num(v) === null ? null : F.px(v, dp));
       return [["GARCH vol last session", pctv(g.lastVol)], ["GARCH vol next session", skewt ? pctv(g.nextVol) : null], ["GARCH vol long run", pctv(g.longRunVol)],
         ["Tail shape ν", skewt ? fixed(g.nu, 1) : null], ["Skew λ", skewt && num(g.lambda) !== null ? F.signed(g.lambda, 2) : null],
         ["α + β", fixed(g.persistence, 3)], ["α", fixed(g.alpha, 3)], ["β", fixed(g.beta, 3)], ["ω", fixed(g.omega, 4)]];
@@ -216,7 +217,7 @@
       ].concat(breaksOf(ctx)) };
     }
 
-    const vol1 = (v) => (num(v) === null ? DASH : (v * 100).toFixed(1) + "%");
+    const vol1 = (v) => F.pct(v);
     function surfaceRead(sf) {
       const rows = sf.rows || [], cols = sf.expiries || [], skM = sf.skew || [];
       let peak = null;
@@ -226,7 +227,7 @@
       }
       const step = num(sf.step);
       const dp = step !== null && step < 0.01 ? 3 : 2;
-      const band = (m) => { const t = Number(m).toFixed(dp); return /^-0\.?0*$/.test(t) ? t.slice(1) : t.replace(/^-/, MINUS); };
+      const band = (m) => F.px(Number(m), dp);
       const cell = peak ? band(rows[peak.i]) + " · " + String((cols[peak.j] && (cols[peak.j].expiry || cols[peak.j])) || DASH).slice(5) : null;
       const fresh = num(sf.fresh), placed = num(sf.placed);
       const plural = (n, a, b) => n + " " + (n === 1 ? a : b);
@@ -250,7 +251,7 @@
       const atm = num(sk.atmIv), band = num(sk.atmBand);
       const facts = [
         ["At-the-money level", atm !== null ? vol1(atm) + (sk.atmExpiry ? " at " + sk.atmExpiry : "") : DASH + " " + silence("atmIv") + ": " + (sk.atmReason || (silence("atmIv") === "withheld" ? "the at-the-money level on this card is not a number, so it is withheld rather than printed as one" : "this card's chain panel carries no at-the-money level and no reason for it"))],
-        ["Moneyness band", band !== null ? "±" + band.toFixed(2) + " ln(K/S)" : DASH + " " + silence("atmBand") + ": the band a quote must sit inside to be counted at the money is this surface's own constant, and this card does not state it, so the level cannot be read against the window it was taken from"],
+        ["Moneyness band", band !== null ? "±" + F.px(band) + " ln(K/S)" : DASH + " " + silence("atmBand") + ": the band a quote must sit inside to be counted at the money is this surface's own constant, and this card does not state it, so the level cannot be read against the window it was taken from"],
       ];
       return { lines, facts };
     }
