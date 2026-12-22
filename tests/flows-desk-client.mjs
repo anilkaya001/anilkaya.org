@@ -389,7 +389,7 @@ try {
     ok(/\$227\.28 close rebased/.test(note) && /sellable/.test(note), `and the chip carries the rebased price (${note})`);
     eq(await page.locator(".desk-chip .dk-chip-px").first().textContent(), "227.28", "the chip's price is the one the lines are priced against");
     const moneyness = await page.$$eval("#dkList .dk-row", (rs) => rs.map((r) => r.dataset.away));
-    ok(moneyness.every((a) => / OTM$/.test(a) || a === "at the money"), `every line is out of the money at the priced underlying (${[...new Set(moneyness)].join(", ")})`);
+    ok(moneyness.every((a) => / OTM$/.test(a) || a === "ATM"), `every line is out of the money at the priced underlying (${[...new Set(moneyness)].join(", ")})`);
     await page.close();
   }
 
@@ -450,7 +450,8 @@ try {
     const gateSaid = await silenceInfo(page);
     ok(/28 quoted contracts were screened: 20 too wide, 8 too thin\./.test(gateSaid), `and the reason names the gates that failed, widest first (${gateSaid})`);
     await showView(page, "frontier");
-    eq(flat(await page.locator("label.dk-all").textContent()), "All symbols", "the select-all box is labelled for symbols");
+    eq(await page.getByRole("checkbox", { name: "All symbols", exact: true, includeHidden: true }).count(), 1, "the select-all box is called All symbols, so a screen reader hears what it selects");
+    eq(flat(await page.locator("label.dk-all").textContent()), "All", "and shows the word All, which its name begins with");
     eq(await page.locator("label.dk-all").getAttribute("title"), "Show every symbol in the list", "and its title says what it does");
     await page.locator("#deskBP").fill("");
     await page.waitForFunction(() => /Enter a balance/.test(document.querySelector("#dkSizingM .dk-hint")?.textContent || ""), null, { timeout: 5000 });
@@ -643,8 +644,9 @@ try {
     ok(payload.ivSurface.status === "ok", `the fixture yields a surface (${payload.ivSurface.status})`);
     const page = await openDesk(browser, { payloads: { SMI: payload }, query: "?t=SMI&strategy=both", errors });
     await ready(page, 3);
-    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => !document.getElementById("dkT-smile").hidden, null, { timeout: 10000 });
     await showView(page, "smile");
+    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
     const note = await openInfo(page, page.locator('#deskSurface [aria-label="About smile"]'));
     await closeInfo(page);
     ok(/feed.s implied volatility for that contract.s last transaction/.test(note), "the smile says each cell is the feed's last-transaction volatility");

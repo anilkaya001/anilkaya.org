@@ -134,6 +134,7 @@ html {
   tab-size: 2;
 }
 @media (prefers-reduced-motion: reduce) {
+  :root { --dur-fade-slow: 0ms; }
   html { scroll-behavior: auto; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
