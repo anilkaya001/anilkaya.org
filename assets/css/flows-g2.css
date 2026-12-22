@@ -619,6 +619,7 @@
     &.flows-body[data-lux="1"] .fld-hits { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .fld-hit { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .fld-cur { corner-shape: round; border-radius: 50%; }
+    &.flows-body[data-lux="1"] .fld-notes, &.flows-body[data-lux="1"] .fld-idea { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .fld-th { corner-shape: superellipse(1.6); border-radius: 2px; }
     &.flows-body[data-lux="1"] .fld-key-k i { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-lux="1"] .fld-m { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
@@ -1434,6 +1435,7 @@
     &.flows-body[data-lux="1"] .fld-hits { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fld-hit { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fld-cur { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-notes, &.flows-body[data-lux="1"] .fld-idea { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fld-th { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fld-key-k i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fld-m { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }

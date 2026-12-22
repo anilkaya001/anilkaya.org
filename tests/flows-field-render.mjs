@@ -700,7 +700,7 @@ try {
       ["a partner cut at the pane's edge", "flows-field-panels.js", [["m.kins.toggleAttribute(\"data-more\", m.kins.scrollWidth > m.kins.clientWidth + 1)", "m.kins.toggleAttribute(\"data-more\", false)"]], phone, /fades and is not cut/],
       ["the partners' move left off the phone", "flows-field.css", [[".fld-pk-s > :not(.fld-pk-k)) { display: none; }", ".fld-pk-s) { display: none; }"]], phone, /how its partners moved/],
       ["the furthest name left off the map", "flows-field.js", [["S.told = S.filter ? -1 : Q.furthest(R);", "S.told = -1;"]], judgeTold, /in a crowd too/],
-      ["a note laid bare over the lights", "flows-field.css", [[":is(.fld-notes, .fld-idea) { background: color-mix(in srgb, var(--ground-base) 88%, transparent); }", ".fld-notes { opacity: 1; }"]], judgeNote, /read over any light/],
+      ["a note laid bare over the lights", "flows-field.css", [[":is(.fld-notes, .fld-idea) { border-radius: var(--lx-r-cell); background: color-mix(in srgb, var(--ground-base) 88%, transparent); }", ".fld-notes { opacity: 1; }"]], judgeNote, /read over any light/],
       ["a sector's name left as a ghost", "flows-field-ink.js", [["GHOST = 0.6", "GHOST = 0.02"]], judgeSectors, /to be read, or not at all/],
       ["groups in the order of the map", "flows-field-read.js", [["const listed = (R) => judged(R).sort(order(R.lens));", "const listed = (R) => judged(R);"]], judgeGroups, /furthest median first/],
       ["a name between its own light and a brighter one", "flows-field-ink.js", [[", lit: look.glow[i] > 0.05 }", " }"]], inLens("vol", "reports"), /light that is not its own/],
