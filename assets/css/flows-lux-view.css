@@ -209,6 +209,7 @@
   .vw #vwShare { display: none; }
   .vw .vw-other { grid-template-columns: minmax(0, 1fr) auto; }
   .vw .vw-other > .vw-mini { display: none; }
+  .vw .vw-legs :is(th, td):not(:first-child) { padding-left: 9px; }
 }
 @media (pointer: coarse) {
   .flows-body .vw .vw-names a { min-height: 44px; }

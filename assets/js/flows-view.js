@@ -375,9 +375,9 @@
       evens: c ? c.breakevens.map((b) => ({ at: b, up: K.payAt(c, b * 1.0002) > K.payAt(c, b * 0.9998) })) : [], tags: c ? tagsOf(c) : [], dollars: st.dollars, odds: st.odds, hover: st.drag ? null : st.hover, keep, labels,
       quoted: [law.F * Math.exp(law.lo), law.F * Math.exp(law.hi)],
     });
-    const box = $("vwSay"), say = box.children, priced = K.reachSaid(st.market, law), drawn = K.reachSaid(prices), fit = [L.W, priced.length, drawn.length, kind()].join();
+    const box = $("vwSay"), say = box.children, priced = K.reachSaid(st.market, law), asked = K.reachSaid(prices), fit = [L.W, priced.length, asked.length, kind()].join();
     words(prices);
-    put(say[0].lastElementChild, priced); put(say[1].lastElementChild, drawn); put(say[1].querySelector("em"), kind() === "site" ? "site's law" : "you");
+    put(say[0].lastElementChild, priced); put(say[1].lastElementChild, asked); put(say[1].querySelector("em"), kind() === "site" ? "site's law" : "you");
     show(say[1], kind() !== "market");
     if (box.dataset.fit !== fit) { box.dataset.fit = fit; for (const note of ["eight in ten outcomes", "8 in 10", ""]) { put(say[2], note); if (box.scrollWidth <= box.clientWidth) break; } }
     paintRead();
