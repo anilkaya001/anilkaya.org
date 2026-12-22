@@ -104,6 +104,29 @@ function sheet() {
   ]) caught("sheet: " + title, tokenFaults(once(site, edits, "site.css")));
 }
 
+const pngOf = (file) => { const b = readFileSync(path.join(ROOT, file)); return b.toString("latin1", 1, 4) === "PNG" ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null; };
+function iconFaults(text, head = S.shellHead()) {
+  const out = [], m = JSON.parse(text), ground = tokensOf(blockOf(read("assets/css/site.css"), ":root {")).get("--lx-void");
+  for (const k of ["theme_color", "background_color"]) if (m[k] !== ground) out.push(`${k} is ${m[k]}, the ground is ${ground}`);
+  if (!head.includes(`name="theme-color" content="${ground}"`)) out.push("the head names another colour for the window than the ground");
+  for (const i of m.icons) {
+    const file = i.src.slice(1);
+    if (!existsSync(path.join(ROOT, file))) { out.push(`${i.src} is not there`); continue; }
+    if (i.type === "image/png" && (pngOf(file) || []).join("x") !== i.sizes) out.push(`${i.src} is ${(pngOf(file) || []).join("x")}, said to be ${i.sizes}`);
+  }
+  for (const size of ["192x192", "512x512"]) if (!m.icons.some((i) => i.sizes === size && i.type === "image/png")) out.push(`no icon of ${size}, so a phone cannot keep the site`);
+  if (!m.icons.some((i) => i.purpose === "maskable")) out.push("no icon a phone may cut to its own shape");
+  const touch = /rel="apple-touch-icon" href="\/([^"]+)"/.exec(head);
+  if (!touch || (existsSync(path.join(ROOT, touch[1])) ? pngOf(touch[1]) : []).join("x") !== "180x180") out.push("the head links no icon of 180 pixels");
+  for (const s of m.shortcuts || []) if (!S.ROOMS.some((r) => r.href === s.url || r[0] === s.url || r.includes?.(s.url))) out.push(`the shortcut ${s.url} is no room`);
+  return out;
+}
+function icons() {
+  const text = read("site.webmanifest");
+  eq(iconFaults(text), [], "THE SITE ON A HOME SCREEN: icons of the sizes they say, on the ground's own colour");
+  for (const [title, edits] of [["the old gold behind the window", [['"theme_color": "#07080b"', '"theme_color": "#0a0a08"']]], ["an icon that is not there", [["/assets/img/icon-192.png", "/assets/img/icon-193.png"]]], ["an icon of another size", [['"src": "/assets/img/icon-192.png",\n      "type": "image/png",\n      "sizes": "192x192"', '"src": "/assets/img/icon-192.png",\n      "type": "image/png",\n      "sizes": "256x256"']]]]) caught("icons: " + title, iconFaults(once(text, edits, "site.webmanifest")));
+}
+
 function outlier(edits = []) {
   const box = vm.createContext({});
   vm.runInContext(once(read("assets/js/outlier.js"), edits, "outlier.js"), box);
@@ -498,7 +521,7 @@ const WRONG = {
 };
 
 if (wanted("markup")) markup();
-if (wanted("sheet")) sheet();
+if (wanted("sheet")) { sheet(); icons(); }
 if (wanted("line")) notFound();
 if (wanted("statistics")) statistics();
 const parts = ["bar", "layout", "outlier", "reading", "ideas", "modes", "readied", "travel"].filter(wanted), plants = !only.includes("noplants");
