@@ -143,7 +143,8 @@
       const rows = set.map((c) => ({ ...c, rel: c.pts.map((p) => p[2] / c.pts[0][2] - 1) })), all = rows.flatMap((c) => c.rel), lo = Math.min(0, ...all), hi = Math.max(0, ...all), deep = H > 380 ? 26 * (months.length + 1) + 12 : 0, D = H - deep, gl = 38, x1 = W - 62;
       const X = (m) => gl + 3 + (m - from) / Math.max(1, to - from) * (x1 - gl - 6), Y = (v) => 12 + (hi - v) / ((hi - lo) || 1) * (D - 66);
       const svg = L.svgIn(el, W, H, ""), g = s("g", null, svg);
-      for (const v of B.ticks(lo, hi, D > 220 ? 5 : 2).at) { const y = Math.round(Y(v)) + 0.5; s("path", { class: v ? "lx-hair" : "lx-ref", d: `M${gl} ${y}H${f1(x1)}` }, g); s("text", { class: "lx-tx-3", x: gl - 8, y: y + 4, "text-anchor": "end", text: v ? F.pct(v, 0, true) : "0" }, g); }
+      const t = B.ticks(lo, hi, D > 220 ? 5 : 2);
+      for (const v of t.at) { const y = Math.round(Y(v)) + 0.5; s("path", { class: v ? "lx-hair" : "lx-ref", d: `M${gl} ${y}H${f1(x1)}` }, g); s("text", { class: "lx-tx-3", x: gl - 8, y: y + 4, "text-anchor": "end", text: v ? F.pct(v, t.by < 0.01 ? 1 : 0, true) : "0" }, g); }
       let held = -99;
       for (const m of rows[0].pts.map((p) => monthAt(p[1]))) { const x = X(m), first = m === from; if (x - (first ? 0 : 19) < held + 8) continue; held = x + (first ? 38 : 19); s("text", { class: "lx-tx-3", x: f1(x), y: D - 5, "text-anchor": m === from ? "start" : "middle", text: short(names.get(m)) }, g); }
       const ends = rows.map((c, o) => { const v = c.rel[c.rel.length - 1]; return { c, o, v, x: X(monthAt(c.pts[c.pts.length - 1][1])), y: Y(v) + (v < 0 ? 15 : 3) }; }).sort((a, b) => a.x - b.x), columns = [];
@@ -272,7 +273,7 @@
       season = { plot, t: B.whole("mcSea", "Seasonality", "first open to last close, past years, 95% interval", (at, fit) => T.table(at, {
       label: "Share of past years in which each fund rose in the month", key: (r) => r.t, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), get fill() { return fit && !B.flow() ? [26, 46] : null; }, get scroll() { return !fit || B.flow(); }, fit,
       said: (r) => r.t + (r.a ? ": up in " + r.a.k + " of " + r.a.n + " years in " + one : ": too few years"),
-      cols: () => (B.flow() ? [{ ...cell.name({ firm: false, min: 72 }), w: "72px" }, interval((r) => r.a, { k: "a", t: one + ", 0 to 100%", min: 96 }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }]
+      cols: () => (B.flow() ? [{ ...B.under({ min: 114 }), w: "114px" }, interval((r) => r.a, { k: "a", t: one + ", 0 to 100%", min: 96 }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }]
         : [{ ...cell.name({ min: 150, fr: 0.5 }) }, interval((r) => r.a, { k: "a", t: one + ": 0%, coin flip, 100%" }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }, wide ? averages((r) => r.a, { k: "aa", t: one + ", average return: " + axis }) : null, { k: "am", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.a)); T.why(n, range(r.a)); } },
           interval((r) => r.b, { k: "b", t: two + ": 0%, coin flip, 100%", p: 1 }), { k: "bk", t: "Up", min: 54, p: 1, f: (n, r) => put(n, r.b ? r.b.k + " of " + r.b.n : null) }, wide ? averages((r) => r.b, { k: "ba", t: two + ", average return: " + axis, p: 1 }) : null, { k: "bm", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.b)); T.why(n, range(r.b)); } }]),
     }), () => seasonRows, list) };
@@ -366,8 +367,8 @@
       const list = h("div", { class: "bx-grow" }), foot = h("p", { class: "bx-foot" });
       host.append(list, foot);
       screens.set(id, { foot, t: B.whole(id, "Names the feed picked", month, (at, fit) => T.table(at, {
-        label: "Names the feed picked for the month", key: (r) => r[0], href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r[0]), get scroll() { return !fit || B.flow(); }, fill: fit ? [24, 46] : null, fit, said: (r) => r[0] + ": up in " + r[3] + " of " + r[2] + " years",
-        cols: (w) => [{ ...cell.name({ min: 72, fr: 0.6 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
+        label: "Names the feed picked for the month", key: (r) => r[0], href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r[0]), get scroll() { return !fit || B.flow(); }, get fill() { return fit && !B.flow() ? [24, 46] : null; }, fit, said: (r) => r[0] + ": up in " + r[3] + " of " + r[2] + " years",
+        cols: (w) => [B.flow() ? { ...B.under({ min: 118 }), w: "118px", by: null, f: (n, r, c) => B.under().f(n, { t: r[0] }, c) } : { ...cell.name({ min: 72, fr: 0.6 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
       }), () => S.macro.seasonality.performers[slot].rows, list) });
     }
     const own = screens.get(id);
