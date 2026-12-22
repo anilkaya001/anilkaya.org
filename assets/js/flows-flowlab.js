@@ -722,7 +722,7 @@
   }
 
   const litCols = (one) => (W) => [
-    { k: "at", t: "Time", l: true, min: 42, by: (r) => r.at, f: (n, r) => put(n, F.time(r.at, false)) }, one ? null : cell.name({ min: 58, firm: W >= 640 }),
+    { k: "at", t: "Time", l: true, min: 42, by: (r) => r.at, f: (n, r) => put(n, F.time(r.at, false)) }, one ? null : cell.name({ min: W < 350 ? 50 : 76, firm: W >= 640, mark: W >= 350 }),
     { k: "prem", t: LAB.premium, min: 62, by: (r) => r.premC, f: (n, r) => put(n, money(r.premC)) }, { k: "px", t: "Price", min: 62, p: 1, by: (r) => r.px, f: (n, r) => put(n, F.px(r.px / 100, 2)) },
     { k: "size", t: "Shares", min: 54, p: 1, by: (r) => r.size, f: (n, r) => put(n, F.num(r.size)) }, { k: "venue", t: "Venue", min: 56, p: 2, w: one ? "minmax(56px, 1fr)" : "minmax(56px, 0.5fr)", f: (n, r) => put(n, (r.venue || DASH) + (r.canceled ? ", " + (COPY.drill ? COPY.drill.cancelled.toLowerCase() : "canceled") : "")) },
   ];
