@@ -388,6 +388,7 @@ export function relationsFacts(view) {
   if (v.group && Array.isArray(v.group.members) && v.group.members.length) {
     facts.push(fact("relations/group/" + t, t + " belongs to a group of " + v.group.members.length + " names whose moves track each other beyond the market" + (v.group.sector ? ", mostly " + v.group.sector : "") + (finite(v.group.r) ? ", mean rank correlation " + formatFixed(v.group.r, { dp: 2 }) : "") + ".", "relations", at, [t]));
   }
+  if (finite(v.beta)) facts.push(fact("relations/beta/" + t, t + "'s beta to the market is " + formatFixed(v.beta, { dp: 2 }) + (finite(v.n) ? " over " + v.n + " sessions" : "") + (finite(v.r2) ? ", and the market explains " + formatFixed(100 * v.r2, { dp: 0 }) + "% of its moves" : "") + ".", "relations", at, [t], [put(t, "beta", formatFixed(v.beta, { dp: 2 }), "its beta to the market", { v: v.beta })]));
   return { facts, used: facts.length };
 }
 
@@ -621,9 +622,9 @@ export function standIn(ticker, { relations, universe, names = null }) {
 function relationsLook(d, c) {
   if (!d.relations) return { ...relationsFacts(null) };
   const own = d.relations(c.ticker), sub = own && own.status === "absent" ? standIn(c.ticker, d) : null, rel = sub ? d.relations(sub.ticker) : own, out = relationsFacts(rel);
-  if (!sub) return { ...out, view: partnersView(rel, d) };
+  if (!sub) return { ...out, view: partnersView(rel, { ...d, beta: c.beta === true }) };
   const say = c.ticker + " has no stored relations of its own, so " + sub.ticker + ", the largest " + sub.asked.word + " name that has them, was read.";
-  return { ...out, silence: undefined, facts: [fact("relations/for/" + c.ticker, say, "relations", rel.generatedAt, [c.ticker, sub.ticker]), ...out.facts], view: partnersView(rel, { ...d, asked: sub.asked }) };
+  return { ...out, silence: undefined, facts: [fact("relations/for/" + c.ticker, say, "relations", rel.generatedAt, [c.ticker, sub.ticker]), ...out.facts], view: partnersView(rel, { ...d, asked: sub.asked, beta: c.beta === true }) };
 }
 
 const cardOf = (d, t) => (d.cards && d.cards.get(t)) || {};

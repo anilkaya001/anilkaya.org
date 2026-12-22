@@ -44,7 +44,9 @@ function onStrike(alerts, c) {
   return rows.length ? { n: rows.length, prem: rows.reduce((a, r) => a + r.prem, 0), side: askShareRead(rows).side } : null;
 }
 
-export function contractLook(card, { ticker: t, right = "C", strike: K, when = null } = {}, { cardX = null, strips = null, quotes = null, alerts = null, now = null, today = null } = {}) {
+const GREEK = Object.freeze({ delta: (G) => "has a delta of " + formatFixed(G.delta, { dp: 2 }) + ".", gamma: (G) => "gains " + formatFixed(G.gamma, { dp: 3 }) + " of delta for a dollar.", vega: (G, g) => "gains " + money(g.vegaPt) + " for one volatility point.", theta: (G, g) => (g.thetaDay < 0 ? "loses " : "gains ") + money(Math.abs(g.thetaDay)) + " a day if nothing moves." });
+
+export function contractLook(card, { ticker: t, right = "C", strike: K, when = null, greek = null } = {}, { cardX = null, strips = null, quotes = null, alerts = null, now = null, today = null } = {}) {
   if (!card || !card.engine) return nothing("No card is stored for " + t + ", so nothing about it was drawn.");
   if (!(fin(K) > 0)) return nothing("That strike could not be read.");
   const cp = right === "P" ? "P" : "C", word = cp === "C" ? "call" : "put", row = quotes && quotes.get(t), chain = chainOf(row, t), q = quoteOf(card, strips, t, { bars: 2, now }), { model, why } = modelOf(card, { cardX, quote: q, now }), held = heldDays(model), listedDays = [...chain.keys()].sort();
@@ -77,7 +79,7 @@ export function contractLook(card, { ticker: t, right = "C", strike: K, when = n
     greeks: g ? [["Delta", formatFixed(G.delta, { dp: 2 }), "for one dollar"], ["Gamma", formatFixed(G.gamma, { dp: 3 }), "delta for one dollar"], ["Vega", money(g.vegaPt, true), "a volatility point"], ["Theta", money(g.thetaDay, true), "a day"]] : [],
     read: { t, touch: false, dir: asked.side, lo: null, hi: null, unit: "price", k: K, right: cp, exp, today: exp === today, joined: null, dates: held.map((x) => ({ e: x.expiry, n: x.s })) },
     note: !two ? "No two-sided quote is stored for it." : !same ? "The quote and the curve are of two reads." : curve === null ? "No sound curve reaches this strike." : "Greeks are for one contract of 100 shares, at the quote's own read.",
-    line: [two ? name + " was quoted at " + cents(bid) + " bid, " + cents(ask) + " ask." : null, p ? chanceLine(p, event, on, Boolean(fit && fit.loose)) : null].filter(Boolean).join(" ") }) };
+    line: g && Object.hasOwn(GREEK, greek || "") ? "One " + name + " " + GREEK[greek](G, g) : [two ? name + " was quoted at " + cents(bid) + " bid, " + cents(ask) + " ask." : null, p ? chanceLine(p, event, on, Boolean(fit && fit.loose)) : null].filter(Boolean).join(" ") }) };
 }
 
 const NO_REPORT = Object.freeze({ far: "No two expiries stand close enough to its report to price it.", noisy: "The report's premium is within the noise of the quotes.", "no-premium": "The expiries around its report carry no extra premium." });
