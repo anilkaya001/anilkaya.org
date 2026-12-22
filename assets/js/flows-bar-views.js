@@ -442,7 +442,7 @@
 
   function partnersBody(v, host, o) {
     const n = room(host, o, 20, 8), more = list(v.more);
-    return [h("div", { class: "qv-pair" }, h("div", null, heads("is-pt", ["Partner", "Rank correlation", "", "Day"]), h("ol", { class: "qv-rows is-pt" }, list(v.rows).slice(0, n).map(([t, r, chg]) => h("li", null, nameLink(t), upto(0, clamp(r, 0, 1)), h("b", { class: "qv-n", "data-ask": "none" }, F.px(r, 2)), day(chg))))),
+    return [h("div", { class: "qv-pair" }, h("div", null, heads("is-pt", ["Partner", "Rank correlation", "", "Day"]), h("ol", { class: "qv-rows is-pt" }, list(v.rows).slice(0, n).map(([t, r, chg]) => h("li", { "data-on": v.mark === t ? "1" : null }, nameLink(t), upto(0, clamp(r, 0, 1)), h("b", { class: "qv-n", "data-ask": "none" }, F.px(r, 2)), day(chg))))),
       more.length ? h("div", null, h("p", { class: "qv-th is-one" }, h("span", null, "Also in the group")), h("ul", { class: "qv-rows is-more" }, more.slice(0, n * 3).map((r) => h("li", null, nameLink(r[0]), day(r[1]))))) : null)];
   }
 
@@ -480,6 +480,50 @@
     };
   }
 
+  function drawPair(v) {
+    const P = list(v.points).filter((p) => num(p[1]) !== null && num(p[2]) !== null), [a, b] = v.names, near = P.length - (v.span || 0);
+    return (el, w, animate) => {
+      if (P.length < 2) { el.append(quiet("Too few common sessions are stored.")); return; }
+      const [svg, H] = plot(el, w, animate, a + "'s daily move against " + b + "'s over " + P.length + " sessions, correlation " + F.px(v.r, 2)), top = 8, bot = 32, big = (k) => Math.max(...P.map((p) => Math.abs(p[k])), 0.002) * 1.06, bx = big(1), by = big(2), pc = (q) => (q === 0 ? "0%" : F.pct(q, Math.abs(q) < 0.0095 ? 1 : 0, true)), y = C.lin(-by, by, H - bot, top), ticks = steps3(-by, by, pc, y, top, H - bot - 4), left = roomOf(ticks), x = C.lin(-bx, bx, left, w - 6);
+      levels(svg, ticks, y, left, w - 6);
+      s("path", { class: "lx-rule-l", d: run(left, y(0), w - 6, y(0)) + run(x(0), top, x(0), H - bot) }, svg);
+      along(svg, C.niceTicks(-bx, bx, w < 420 ? 3 : 6).filter((q) => Math.abs(q) < bx).map((q) => ({ x: x(q), text: pc(q) })), H - bot + 14, left, w - 6);
+      text(svg, (left + w) / 2, H - 4, b + ", daily move", "lx-tx-3", "middle");
+      text(svg, left + 6, top + 9, a + ", daily move", "lx-tx-3");
+      const [c, m] = v.fit, ends = m ? [(-by - c) / m, (by - c) / m].sort((p, q) => p - q) : [-bx, bx], lo = Math.max(-bx, ends[0]), hi = Math.min(bx, ends[1]);
+      if (hi > lo) path(svg, run(x(lo), y(c + m * lo), x(hi), y(c + m * hi)), { tone: "ice", w: 1.4, a: 0.9 });
+      P.forEach((p, i) => s("circle", { cx: fx(x(p[1])), cy: fx(y(p[2])), r: 2.3, fill: ink("white"), "fill-opacity": i >= near ? 0.95 : 0.34 }, svg));
+      const end = last(P);
+      dot(svg, x(end[1]), y(end[2]), { tone: "ice", r: 3, k: 1 });
+      cross(el, svg, { xs: P.map((p) => x(p[1])), ys: P.map((p) => y(p[2])), top, bottom: H - bot, xh: 0, label: a + " against " + b + ", one dot a session", onMove: (i) => ({ parts: [key(F.day(P[i][0])), key(a), val(F.pct(P[i][2], 1, true), tone(P[i][2])), key(b), val(F.pct(P[i][1], 1, true), tone(P[i][1]))], dots: [{ x: x(P[i][1]), y: y(P[i][2]), color: "--label-1", r: 3.5 }] }) });
+    };
+  }
+
+  function drawRoll(v) {
+    const R = list(v.roll), P = list(v.points).slice(-R.length);
+    return (el, w, animate) => {
+      if (R.length < 2) return;
+      const [svg, H] = plot(el, w, animate, "Their correlation over the " + v.span + " sessions before each day, " + F.px(last(R), 2) + " now"), top = 8, bot = 32, right = 44, y = C.lin(-1, 1, H - bot, top), left = 24, x = C.lin(0, R.length - 1, left, w - right);
+      levels(svg, [1, 0.5, 0, -0.5, -1].map((q) => ({ q, t: F.signed(q, q % 1 ? 1 : 0) })), y, left, w - right);
+      s("path", { class: "lx-rule-l", d: run(left, y(0), w - right, y(0)) }, svg);
+      path(svg, run(left, y(v.r), w - right, y(v.r)), { tone: "ice", w: 1, a: 0.8, dash: "2 4" });
+      const line = R.map((q, i) => [x(i), num(q)]).filter((q) => q[1] !== null).map((q) => [q[0], y(q[1])]);
+      beam(svg, C.monoPath(line), { w: 1.4, k: 0.45 });
+      dot(svg, last(line)[0], last(line)[1], { r: 2.6, k: 1 });
+      gutter(svg, [{ y: last(line)[1], text: F.px(last(R), 2), cls: "lx-tx-1" }, { y: y(v.r), text: F.px(v.r, 2), fill: "ice" }], w - right + 10, top, H - bot);
+      along(svg, C.dateTicks(P.map((p) => p[0]), (i) => x(i), 4, 2, w - right, w < 420).map((t) => ({ x: x(t.i), text: t.text })), H - bot + 14, left, w - right);
+      text(svg, (left + w - right) / 2, H - 4, "Correlation over " + v.span + " sessions", "lx-tx-3", "middle");
+      cross(el, svg, { xs: R.map((_, i) => x(i)), top, bottom: H - bot, label: "Their correlation over " + v.span + " sessions", onMove: (i) => ({ parts: [key(F.day(P[i][0])), val(F.px(R[i], 2))], dots: num(R[i]) === null ? [] : [{ x: x(i), y: y(R[i]), color: "--label-1", r: 3 }] }) });
+    };
+  }
+
+  function pairBody(v) {
+    const cloud = h("div", { class: "qv-c" }), roll = h("div", { class: "qv-c" });
+    mount(cloud, drawPair(v));
+    if (list(v.roll).length > 1) mount(roll, drawRoll(v));
+    return [h("div", { class: "qv-pair is-two" }, cloud, list(v.roll).length > 1 ? roll : null)];
+  }
+
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
   const RATED = Object.freeze({ chg: "chg", iv30: "iv30", ivp: "ivp", vrp: "vrp", tilt: "tilt", beta: "beta", mcap: "mcap", sig: "sig", rvol: "rvol", skew: "skew", ts: "term" });
   function compareBody(v) {
@@ -511,6 +555,7 @@
     screen: (v) => { const line = (i, t, q, m) => [String(i), t, say(v.unit, q, v), ...(v.column === "score" ? [m === "new" ? "new" : num(m) === null ? DASH : m ? F.signed(m) : "0"] : v.column === "value" ? [num(m) === null ? DASH : F.pts(m, 1) + " pts"] : [])]; return { head: ["Rank", "Name", v.column === "score" ? "Score" : v.column === "value" ? "Place in its year" : cap(v.title), ...(v.column === "score" ? ["Change in rank"] : v.column === "value" ? ["Less realised"] : [])], rows: list(v.rows).map((r, i) => line(i + 1, r[0], r[1], r[2])).concat(v.mark ? [line(v.mark.n, v.mark.t, v.mark.v, v.mark.gap)] : []) }; },
     reports: (v) => ({ head: ["Session", "Name", "Market value", "Time", "Move that day"], rows: list(v.days).flatMap((d) => list(d.rows).map((r) => [F.day(d.d), r[0], num(r[1]) === null ? DASH : F.money(r[1]), WHEN[r[3]] || DASH, num(r[2]) === null ? DASH : F.pct(r[2], 2, true)])).concat(list(v.later).map((r) => [F.day(r[1]), r[0], num(r[2]) === null ? DASH : F.money(r[2]), DASH, DASH])) }),
     events: (v) => ({ head: ["Day", "Time", "Event", "Reading before"], rows: list(v.days).flatMap((d) => d.rows.map((r) => (r[0] === "macro" ? [F.day(d.d), F.time(r[1], false), r[2] + (r[3] ? " " + MID + " " + r[3] : ""), r[4] || DASH] : [F.day(d.d), DASH, r[2] + ", " + [r[3], r[4]].filter(Boolean).join(", "), DASH]))).concat(list(v.later).map((r) => [F.day(r[3]), DASH, r[0] + ", " + [r[1], r[2]].filter(Boolean).join(", "), DASH])) }),
+    pair: (v) => ({ head: ["Session", v.names[0], v.names[1]], rows: list(v.points).map((p) => [F.day(p[0]), F.pct(p[2], 2, true), F.pct(p[1], 2, true)]).reverse() }),
     partners: (v) => ({ head: ["Name", "Rank correlation", "Day"], rows: list(v.rows).map((r) => [r[0], F.px(r[1], 2), num(r[2]) === null ? DASH : F.pct(r[2], 1, true)]) }),
     ledger: (v) => ({ head: ["Sector", "Premium", "Bought less sold", "Side unknown"], rows: list(v.rows).map((r) => [r[0], F.money(r[1]), num(r[2]) === null ? DASH : F.money(r[2], true), F.money(r[3])]) }),
     tide: (v) => ({ head: ["Time", "Tide", "Net calls", "Net puts"], rows: list(v.points).filter((p, i, P) => i === P.length - 1 || Math.round((p[0] - v.from) / 6e4) % 30 === 0).map((p) => [F.time(p[0], false), ...p.slice(1).map((q) => F.money(q, true))]).reverse() }),
@@ -519,7 +564,7 @@
   };
 
   const DRAW = { name: drawName, vol: drawVol, smile: drawSmile, gamma: drawGamma, odds: drawOdds, tide: drawTide, move: (v) => (list(v.rows).length ? drawMove(v) : drawPast(v)) };
-  const BODY = { moves: movesBody, screen: screenBody, reports: reportsBody, events: eventsBody, partners: partnersBody, ledger: ledgerBody, compare: compareBody, sectors: sectorsBody, flagged: flaggedBody, contract: contractBody, define: defineBody };
+  const BODY = { moves: movesBody, screen: screenBody, reports: reportsBody, events: eventsBody, partners: partnersBody, pair: pairBody, ledger: ledgerBody, compare: compareBody, sectors: sectorsBody, flagged: flaggedBody, contract: contractBody, define: defineBody };
   const KINDS = Object.freeze([...Object.keys(DRAW), ...Object.keys(BODY)]), BLEED = new Set(["odds"]);
 
   const FLAT = new Set(["from", "netCalls", "netPuts"]);

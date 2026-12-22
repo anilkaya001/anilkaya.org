@@ -10,7 +10,7 @@ import { cleanLabel } from "./flows-dossier.js";
 import { MEASURES, columnOf, overlayLive, pct, put, shortDay, signOf } from "./flows-ask-kit.js";
 import { nameLook, oddsLook, smileLook, volLook } from "./flows-ask-names.js";
 import { gammaLook } from "./flows-ask-gamma.js";
-import { compareLook } from "./flows-ask-beside.js";
+import { compareLook, pairLook } from "./flows-ask-beside.js";
 import { contractLook, moveLook } from "./flows-ask-contract.js";
 import { MARKET_OWN, defineLook } from "./flows-ask-define.js";
 import { SECTOR_FUND, sectorsLook, tideLook } from "./flows-ask-day.js";
@@ -60,6 +60,7 @@ export const ASK_TOOLS = Object.freeze({
   gamma: "one name's dealer gamma by strike",
   odds: "the market-implied probability that one name finishes past a price by a date; the site reads both from the question",
   compare: "two to four names side by side; every ticker in the ticker field",
+  pair: "two names' daily moves against each other: their correlation, what is left beyond the market, and one's beta to the other",
   rank: "every name ranked by any column, in one sector or in all",
   tide: "the market tide: net call and net put option premium through the session, its high, its low and its last hour",
   sectors: "the eleven sectors by the net option premium of every name in them, with each sector fund's own options and its move on the day",
@@ -590,7 +591,7 @@ const KEYS = Object.freeze({
   flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), rank: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], tide: () => ["market"], sectors: () => ["breadth", "market"], reports: (c) => (c.ticker ? PRICED(c.ticker) : ["events", "universe"]), relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
   name: (c) => PRICED(c.ticker), vol: (c) => PRICED(c.ticker), move: (c) => PRICED(c.ticker), gamma: (c) => ["card:" + c.ticker, "strips"],
   smile: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], odds: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], contract: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips", "alerts"],
-  define: (c) => (c.ticker ? PRICED(c.ticker) : Object.hasOwn(MARKET_OWN, c.key || "") ? ["night"] : ["universe"]), compare: (c) => [...new Set([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])])].map((t) => "card:" + t).concat("relations", "strips", "universe"),
+  define: (c) => (c.ticker ? PRICED(c.ticker) : Object.hasOwn(MARKET_OWN, c.key || "") ? ["night"] : ["universe"]), compare: (c) => [...new Set([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])])].map((t) => "card:" + t).concat("relations", "strips", "universe"), pair: (c) => [...new Set([...c.tickers.slice(0, 2), "SPY"])].map((t) => "card:" + t),
 });
 
 export function toolKeys(plan) {
@@ -627,7 +628,7 @@ export function standIn(ticker, { relations, universe, names = null }) {
 function relationsLook(d, c) {
   if (!d.relations) return { ...relationsFacts(null) };
   const own = d.relations(c.ticker), sub = own && own.status === "absent" ? standIn(c.ticker, d) : null, rel = sub ? d.relations(sub.ticker) : own, out = relationsFacts(rel);
-  if (!sub) return { ...out, view: partnersView(rel, { ...d, beta: c.beta === true }) };
+  if (!sub) return { ...out, view: partnersView(rel, { ...d, beta: c.beta === true, beside: ARGS.ticker(c.beside) || null }) };
   const say = c.ticker + " has no stored relations of its own, so " + sub.ticker + ", the largest " + sub.asked.word + " name that has them, was read.";
   return { ...out, silence: undefined, facts: [fact("relations/for/" + c.ticker, say, "relations", rel.generatedAt, [c.ticker, sub.ticker]), ...out.facts], view: partnersView(rel, { ...d, asked: sub.asked, beta: c.beta === true }) };
 }
@@ -663,6 +664,7 @@ const RUN = Object.freeze({
   events: (d, c) => ({ ...eventsFacts(d.events, c, { today: d.today, now: d.now }), view: eventsView(d.events, c, { today: d.today, now: d.now }) }),
   ledger: (d, c) => ({ ...ledgerFacts(d.ledger), view: ledgerView(d.ledger, c, d) }),
   name: ofCard(nameLook), vol: ofCard(volLook), smile: ofCard(smileLook), gamma: ofCard(gammaLook), odds: ofCard(oddsLook), contract: ofCard(contractLook), move: ofCard(moveLook), define: ofCard(defineLook),
+  pair: (d, c) => pairLook(new Map([...c.tickers.slice(0, 2), "SPY"].map((t) => [t, cardOf(d, t).card || null])), c, d),
   compare: (d, c) => compareLook(new Map([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])].map((t) => [t, cardOf(d, t).card || null])), c, d),
 });
 

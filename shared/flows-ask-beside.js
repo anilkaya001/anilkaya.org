@@ -1,9 +1,9 @@
-import { VIEW, MEASURES, columnOf, dayOf, envelope, fact, fin, kept, listed, nothing, pct, put, round, rowOf, said, shareBelow, shortDay, str, stripOf, universeOk, yearShare } from "./flows-ask-kit.js";
+import { VIEW, MEASURES, columnOf, count, dayOf, envelope, fact, figure, fin, kept, listed, nothing, pct, put, round, rowOf, said, shareBelow, shortDay, str, stripOf, universeOk, yearShare } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { clock } from "./flows-time.js";
 import { clocked, past, standing } from "./flows-ask-clock.js";
 import { candlesOf, quoteOf } from "./flows-ask-names.js";
-import { RELATIONS, marketResidual, rankCorr, returnsOn, windowDates } from "./flows-relations.js";
+import { RELATIONS, marketResidual, rankCorr, rankInterval, returnsOn, windowDates } from "./flows-relations.js";
 
 const COMPARED = Object.freeze(["chg", "iv30", "ivp", "vrp", "sig", "tilt", "gexAdv", "si", "mcap"]);
 
@@ -42,6 +42,42 @@ export function pairOf(cards, a, b, session = null) {
   if (!dates || a === RELATIONS.MARKET || b === RELATIONS.MARKET) return null;
   const m = returnsOn(dates, barsOf(fund)), raw = [a, b].map((t) => returnsOn(dates, barsOf(cards.get(t)))), [x, y] = raw.map((e) => marketResidual(e, m)), got = x && y ? rankCorr(x.e, y.e) : null;
   return got && got.r !== null && got.n >= RELATIONS.MIN_DAYS ? { r: got.r, n: got.n, whole: rankCorr(raw[0], raw[1]).r } : null;
+}
+
+const PAIR = Object.freeze({ least: 30, roll: 21 });
+const two = (v) => formatFixed(v, { dp: 2 });
+
+function fitted(points) {
+  const n = points.length, mx = points.reduce((s, p) => s + p[1], 0) / n, my = points.reduce((s, p) => s + p[2], 0) / n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const [, x, y] of points) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
+  return sxx > 0 && syy > 0 ? { r: sxy / Math.sqrt(sxx * syy), slope: sxy / sxx, start: my - (sxy / sxx) * mx } : null;
+}
+
+export function pairLook(cards, { tickers = [], beta = false } = {}, { now = null } = {}) {
+  const [a, b] = tickers[0] === RELATIONS.MARKET ? [tickers[1], tickers[0]] : tickers;
+  if (!a || !b || a === b) return nothing("Two names are needed to measure a pair.");
+  const lost = [a, b].filter((t) => !barsOf(cards.get(t)).length);
+  if (lost.length) return nothing("No daily closes of " + listed(lost) + " are stored, so the pair was not measured.");
+  const own = cards.get(a), session = dayOf(own.sessionDate), M = RELATIONS.MARKET, base = barsOf(cards.get(M)).length ? barsOf(cards.get(M)) : barsOf(own), dates = windowDates(base, session, RELATIONS.WINDOW) || base.map((q) => q.d);
+  const [ra, rb] = [a, b].map((t) => returnsOn(dates, barsOf(cards.get(t)))), points = [];
+  for (let i = 0; i < ra.length; i++) if (ra[i] === ra[i] && rb[i] === rb[i]) points.push([dates[i + 1], rb[i], ra[i]]);
+  const n = points.length;
+  if (n < PAIR.least) return nothing("Only " + count(n, "common session") + " of " + a + " and " + b + " " + (n === 1 ? "is" : "are") + " stored, too few to measure.");
+  const all = fitted(points);
+  if (!all) return nothing("One of the two did not move, so the pair was not measured.");
+  const { r, slope, start } = all, ci = rankInterval(r, n, 1), free = pairOf(cards, a, b, session), fund = b === M, sure = ci && (ci[0] > 0 || ci[1] < 0), way = !sure ? " moved on their own" : r > 0 ? " moved together" : " moved against each other";
+  const at = str(own.generatedAt), last = points[n - 1][0], slug = "pair/" + a + "-" + b, rho = free ? free.r : null, ci2 = free ? rankInterval(free.r, free.n) : null, range = (q) => "95% between " + two(q[0]) + " and " + two(q[1]);
+  const facts = [
+    fact(slug, "Over the " + n + " sessions to " + shortDay(last) + " the daily moves of " + a + " and " + b + " had a correlation of " + two(r) + ", with a 95% interval from " + two(ci[0]) + " to " + two(ci[1]) + ".", "card", at, [a, b], [put(null, "pair.r", two(r), "correlation of their daily moves", { v: r, side: r > 0 ? "up" : "down" })]),
+    rho === null ? null : fact(slug + "/beyond", "Beyond the market, by ranks, it was " + two(rho) + ".", "card", at, [a, b], [put(null, "pair.rho", two(rho), "rank correlation beyond the market", { v: rho, side: rho > 0 ? "up" : "down" })]),
+    fact(slug + "/beta", "For a move of 1% in " + b + ", " + a + " moved " + two(slope) + "% on the line of best fit.", "card", at, [a, b], [put(a, "beta." + b, two(slope), "its beta to " + b, { v: slope })]),
+  ].filter(Boolean);
+  const lead = "Over " + count(n, "session") + " " + a + " and " + b + way + ", correlation " + two(r) + ".", beyond = rho === null ? "" : " Beyond the market it was " + two(rho) + ".", sloped = a + "'s beta to " + b + " was " + two(slope);
+  return { facts, used: facts.length, view: envelope("pair", a + " and " + b + ", day by day", { at, session, live: false, names: [a, b], sub: count(n, "session") + " to " + shortDay(last), open: [["PRICE", a], ["PRICE", b]],
+    figures: [figure("Correlation", r, "num", { k: "pairR", dp: 2, note: range(ci) }), rho === null ? null : figure("Beyond the market", rho, "num", { k: "rho", dp: 2, note: range(ci2) }), figure(a + "'s beta to " + b, slope, "num", { k: "betaTo", dp: 2, note: "for 1% in " + b })].filter(Boolean),
+    points: points.map(([d, x, y]) => [d, round(x, 5), round(y, 5)]), fit: [kept(start), kept(slope)], r: kept(r), rho: kept(rho), n, span: PAIR.roll, roll: points.map((_, i) => { const q = i + 1 < PAIR.roll ? null : fitted(points.slice(i + 1 - PAIR.roll, i + 1)); return q && round(q.r, 3); }).slice(PAIR.roll - 1), note: "Each dot is a session: " + b + " across, " + a + " up. Bright ones are the last " + PAIR.roll + ".",
+    line: beta === true ? sloped + " over " + count(n, "session") + ". Their correlation was " + two(r) + "." : lead + (fund ? " " + sloped + "." : beyond) }) };
 }
 
 const together = (a, b, r) => (r >= RELATIONS.FLOOR ? a + " and " + b + " move together beyond the market, a rank correlation of " : a + " and " + b + (r <= -RELATIONS.FLOOR ? " move against each other" : " move on their own") + " beyond the market, correlation ") + formatFixed(r, { dp: 2 }) + ".";
