@@ -6,36 +6,6 @@
   const ease = (x) => { const t = clamp(x, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };
   const mix = (a, b, p) => a + (b - a) * p;
 
-  const LESSONS = Object.freeze({
-    ols: "12121343456565677777",
-    iv2sls: "1212123434343456565656777777777",
-    did: "12121234343435656565677777777",
-    var: "121212134343435656565677777777",
-    panel: "121212343434565656565777777777",
-    logit: "12121213434343456565656577777777",
-    gmm: "121212123434343456565656577777777",
-    foundations: "11112222223333335544445546666776",
-    mle: "11112222223333334455554456666776",
-    forecast: "11112222223333334444445546666776",
-    coint: "11112233332244445555556656666776",
-    financial: "11116622223333332244445546666776",
-  });
-
-  const MINUTES = Object.freeze({
-    ols: "6a8536a556a85556a535",
-    iv2sls: "66a85566a8553566a8554366a8a5555",
-    did: "66a85466a855366a8553566a85555",
-    var: "66a85556aa85546aa855536a8a5535",
-    panel: "66a5546a68546aa8554336aa685553",
-    logit: "66a855366a8553466a85555566a85553",
-    gmm: "66a8554566aa855466aa8553566a85553",
-    foundations: "76ac8776ac8776ac8776ac87676ac876",
-    mle: "76ac8776ac8776ac8776ac87676ac876",
-    forecast: "76ac8776ac8776ac8776ac87676ac876",
-    coint: "76ac8776ac8776ac8776ac87676ac876",
-    financial: "76ac8776ac8776ac8776ac87676ac876",
-  });
-
   const OBS = Object.freeze([1.52, 0.86, 2.62, 2.05, 4.02, 2.98, 4.46]);
   const SHOCKS = Object.freeze([0.35, -0.55, 2.35, -1.9, 1.35, -0.85, 0.45]);
 
@@ -194,7 +164,7 @@
     const by = Object.fromEntries(courses.map((c) => [c.id, c])), known = {};
     const depth = (id, trail) => { if (id in known) return known[id]; if (trail.includes(id)) return 0; const d = Math.max(0, ...(by[id].prerequisites || []).filter((n) => by[n]).map((n) => 1 + depth(n, [...trail, id]))); if (!trail.length) known[id] = d; return d; };
     return Object.fromEntries(courses.map((c) => {
-      const own = skills.filter((k) => k.courseId === c.id).sort((a, b) => a.order - b.order), K = Math.max(1, own.length), told = Array.from(c.ways || LESSONS[c.id] || "", (d) => clamp(parseInt(d, 36) || 1, 1, K)), times = Array.from(c.times || MINUTES[c.id] || "", (d) => parseInt(d, 36) || 7);
+      const own = skills.filter((k) => k.courseId === c.id).sort((a, b) => a.order - b.order), K = Math.max(1, own.length), told = Array.from(c.ways || "", (d) => clamp(parseInt(d, 36) || 1, 1, K)), times = Array.from(c.times || "", (d) => parseInt(d, 36) || 7);
       const n = Number.isInteger(c.stages) ? c.stages : told.length, high = Math.max(0, ...told), more = n - told.length;
       const lessons = Array.from({ length: n }, (_, i) => (i < told.length ? told[i] : high < K ? high + 1 + Math.floor((i - told.length) * (K - high) / more) : K));
       return [c.id, { id: c.id, K, skills: own.map((k) => k.id), lessons, minutes: lessons.map((_, i) => times[i] || 7), depth: depth(c.id, []), name: NAMES[c.id] || c.shortTitle || c.title || c.id, said: SAID[c.id] || "" }];
@@ -262,13 +232,12 @@
   }
 
   function edges(courses, skills) {
-    const order = {}, out = [];
-    for (const s of skills) (order[s.courseId] = order[s.courseId] || []).push(s.id);
-    for (const c of courses) {
-      const list = order[c.id] || [];
-      list.forEach((id, i) => { if (i) out.push({ from: list[i - 1], to: id, inside: true }); });
-      for (const need of c.prerequisites || []) if (order[need] && list.length) out.push({ from: order[need][order[need].length - 1], to: list[0], inside: false });
-    }
+    const order = {}, home = {}, out = [];
+    for (const s of skills) { (order[s.courseId] = order[s.courseId] || []).push(s); home[s.id] = s.courseId; }
+    for (const c of courses) (order[c.id] || []).forEach((s, i, list) => {
+      const before = s.after || (i ? [list[i - 1].id] : (c.prerequisites || []).filter((need) => order[need]).map((need) => order[need][order[need].length - 1].id));
+      for (const id of before) if (home[id]) out.push({ from: id, to: s.id, inside: home[id] === c.id });
+    });
     return out;
   }
 
@@ -333,27 +302,32 @@
       .filter((r) => r.x >= frame.x && r.x + r.w <= frame.x + frame.w && r.y >= frame.y && r.y + r.h <= frame.y + frame.h && !taken.some((t) => meet(r, t, 0, 0)))
       .map((r) => ({ ...r, cost: r.cost + stars.reduce((n, p, j) => n + (j !== i && near(p, r, 9, 7) ? 30 : 0), 0) + own.reduce((n, p) => n + (near(p, r, 5, 2) ? 4 : 0), 0) + links.reduce((n, p) => n + (near(p, r, 3, 1) ? 1 : 0), 0) }))
       .filter((r) => r.cost < lone[i]).sort((a, b) => a.cost - b.cost).slice(0, 18));
-    const held = stars.map(() => null), worth = (i, r) => (r ? r.cost : lone[i]), clear = (r, i, j = -1) => !r || held.every((o, k) => k === i || k === j || !o || !meet(r, o, 10, 4));
-    for (const i of stars.map((_, i) => i).sort((a, b) => (b === first) - (a === first) || a - b)) held[i] = choices[i].find((r) => clear(r, i)) || null;
-    for (let turn = 0, better = true; better && turn < 4; turn++) {
-      better = false;
-      for (let i = 0; i < stars.length; i++) for (let j = i + 1; j < stars.length; j++) {
-        let low = worth(i, held[i]) + worth(j, held[j]) - 0.01, pair = null;
-        if (low < 3) continue;
-        for (const a of [...choices[i], null]) {
-          if (worth(i, a) >= low) break;
-          if (!clear(a, i, j)) continue;
-          for (const b of [...choices[j], null]) {
-            const sum = worth(i, a) + worth(j, b);
-            if (sum >= low) break;
-            if ((a && b && meet(a, b, 10, 4)) || !clear(b, j, i)) continue;
-            low = sum; pair = [a, b];
+    const worth = (i, r) => (r ? r.cost : lone[i]), lead = (list) => list.sort((a, b) => (b === first) - (a === first)), all = stars.map((_, i) => i);
+    const place = (order) => {
+      const held = stars.map(() => null), clear = (r, i, j = -1) => !r || held.every((o, k) => k === i || k === j || !o || !meet(r, o, 10, 4));
+      for (const i of order) held[i] = choices[i].find((r) => clear(r, i)) || null;
+      for (let turn = 0, better = true; better && turn < 4; turn++) {
+        better = false;
+        for (let i = 0; i < stars.length; i++) for (let j = i + 1; j < stars.length; j++) {
+          let low = worth(i, held[i]) + worth(j, held[j]) - 0.01, pair = null;
+          if (low < 3) continue;
+          for (const a of [...choices[i], null]) {
+            if (worth(i, a) >= low) break;
+            if (!clear(a, i, j)) continue;
+            for (const b of [...choices[j], null]) {
+              const sum = worth(i, a) + worth(j, b);
+              if (sum >= low) break;
+              if ((a && b && meet(a, b, 10, 4)) || !clear(b, j, i)) continue;
+              low = sum; pair = [a, b];
+            }
           }
+          if (pair) { [held[i], held[j]] = pair; better = true; }
         }
-        if (pair) { [held[i], held[j]] = pair; better = true; }
       }
-    }
-    return held;
+      return { held, sum: held.reduce((n, r, i) => n + worth(i, r), 0) };
+    };
+    const tries = [all, [...all].reverse(), [...all].sort((a, b) => choices[a].length - choices[b].length || a - b), [...all].sort((a, b) => worth(b, choices[b][0]) - worth(a, choices[a][0]) || a - b)].map((order) => place(lead(order)));
+    return tries.reduce((low, t) => (t.sum < low.sum - 0.01 ? t : low)).held;
   }
 
   function lightOf(book, state) {
@@ -369,7 +343,7 @@
     return { stars, lessons };
   }
 
-  const API = Object.freeze({ SPAN, LESSONS, MINUTES, OBS, SHOCKS, POSTERIOR, SHAPES, SKIES, QUEUE, NAMES, SAID, observed, leastSquares, garch, shapeOf, figureOf, bricks, seatsOf, bookOf, placed, along, runsOf, cut, mark, edges, airOf, strandOf, routeOf, finely, closeOf, foldOf, namesOf, lightOf });
+  const API = Object.freeze({ SPAN, OBS, SHOCKS, POSTERIOR, SHAPES, SKIES, QUEUE, NAMES, SAID, observed, leastSquares, garch, shapeOf, figureOf, bricks, seatsOf, bookOf, placed, along, runsOf, cut, mark, edges, airOf, strandOf, routeOf, finely, closeOf, foldOf, namesOf, lightOf });
   if (typeof document === "undefined") { globalThis.__LabSkyTest = API; return; }
 
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)"), PLAIN = matchMedia("(forced-colors: active)");
@@ -524,7 +498,7 @@
 
     function keys(e) {
       if (e.altKey || e.ctrlKey || e.metaKey || !held) return;
-      const s = byId[held], order = courses.map((c) => c.id).filter((id) => ofCourse[id].length), row = order.indexOf(s.courseId), own = ofCourse[s.courseId], i = own.indexOf(held), beside = (step) => ofCourse[order[(row + order.length + step) % order.length]];
+      const s = byId[held], order = (state.order || courses.map((c) => c.id)).filter((id) => ofCourse[id] && ofCourse[id].length), row = order.indexOf(s.courseId), own = ofCourse[s.courseId], i = own.indexOf(held), beside = (step) => ofCourse[order[(row + order.length + step) % order.length]];
       let to = null;
       if (e.key === "ArrowRight") to = own[i + 1] || beside(1)[0];
       else if (e.key === "ArrowLeft") to = own[i - 1] || beside(-1).at(-1);
@@ -701,7 +675,8 @@
           if (bright) {
             const k = Math.max(0.2, lv / 5), more = Math.max(1, v);
             lamp(x, y, (17 + 31 * k) * soft * thin * more ** 0.6, (0.5 + 0.5 * k) * sight, which);
-            dot(x, y, (PLAIN.matches ? 2 + 2 * k : 0.85 + 0.75 * k) * grow, tone[which][1], (0.75 + 0.25 * k) * sight);
+            dot(x, y, (PLAIN.matches ? 2 + 2 * k : 0.85 + 0.75 * k) * grow, tone[which][1], (PLAIN.matches ? 1 : 0.75 + 0.25 * k) * sight);
+            if (PLAIN.matches && s.due) { g.beginPath(); g.arc(x, y, 7 * grow, 0, TAU); g.lineWidth = 1.5; g.strokeStyle = css(tone[which][1], sight); g.stroke(); }
           } else {
             dot(x, y, 1.15 * grow, tone.white[0], (s.done || PLAIN.matches ? 0.8 : 0.44) * Math.min(1, hot) * sight);
           }
@@ -833,16 +808,19 @@
         tags.append(el);
         if (!REDUCED.matches && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "ease-out" });
       });
-      const hits = (r) => taken.some((t) => r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y), over = (r) => [...own, ...links].filter(([x, y]) => x > r.x - 5 && x < r.x + r.w + 5 && y > r.y - 3 && y < r.y + r.h + 3).length > 4 || stars.some(([x, y]) => x > r.x - 9 && x < r.x + r.w + 9 && y > r.y - 7 && y < r.y + r.h + 7);
+      const hits = (r) => taken.some((t) => r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y), over = (r) => [...own, ...links].filter(([x, y]) => x > r.x - 6 && x < r.x + r.w + 6 && y > r.y - 3 && y < r.y + r.h + 3).length + (stars.some(([x, y]) => x > r.x - 9 && x < r.x + r.w + 9 && y > r.y - 7 && y < r.y + r.h + 7) ? 99 : 0);
       ends = [];
       for (const { other, line } of leaving) {
         const name = book[byId[other].courseId].name, w = wide(name), h = Math.ceil(em * 1.4);
-        let i = 1;
-        while (i < line.length - 1 && Math.hypot(line[i][0] - line[0][0], line[i][1] - line[0][1]) < STUB * big + h / 2) i++;
-        const [x, y] = line[i], r = { x: x - w / 2, y: y - h / 2, w, h };
-        if (r.x < 6 || r.x + w > W - 6 || r.y < 60 || r.y + h > f.y + f.h || (kind !== "tall" && r.x < f.x - 30) || hits(r) || over(r)) continue;
+        const r = [1, 0.85, 1.15, 1.3].map((far) => {
+          let i = 1;
+          while (i < line.length - 1 && Math.hypot(line[i][0] - line[0][0], line[i][1] - line[0][1]) < STUB * big * far + h / 2) i++;
+          const [x, y] = line[i], spot = { x: x - w / 2, y: y - h / 2, w, h };
+          return { ...spot, on: over(spot), cut: spot.x < 6 || spot.x + w > W - 6 || spot.y < 60 || spot.y + h > f.y + f.h || (kind !== "tall" && spot.x < f.x - 30) || hits(spot) };
+        }).filter((spot) => !spot.cut && spot.on < 5).sort((a, b) => a.on - b.on)[0];
+        if (!r) continue;
         taken.push({ x: r.x - 5, y: r.y - 3, w: w + 10, h: h + 6 });
-        ends.push({ x, y, id: other });
+        ends.push({ x: r.x + w / 2, y: r.y + h / 2, id: other });
         const el = document.createElement("span");
         el.className = "sky-g-e";
         el.style.cssText = LOOK.tag + ";color:var(--label-3)";
@@ -902,13 +880,11 @@
       if (!grip || e.touches.length !== 1) return;
       const dx = e.touches[0].clientX - grip.x, dy = e.touches[0].clientY - grip.y;
       if (!grip.side && Math.hypot(dx, dy) > 8) grip.side = Math.abs(dx) > 1.4 * Math.abs(dy) ? 1 : -1;
-      if (grip.side < 1) return;
-      e.preventDefault();
-      if (focus && !grip.done && Math.abs(dx) > 44) { grip.done = true; turn(dx < 0 ? 1 : -1); }
+      if (grip.side > 0 && focus && !grip.done && Math.abs(dx) > 44) { grip.done = true; turn(dx < 0 ? 1 : -1); }
     };
     if (options.pick) {
       canvas.addEventListener("touchstart", landed, { passive: true });
-      canvas.addEventListener("touchmove", pulled, { passive: false });
+      canvas.addEventListener("touchmove", pulled, { passive: true });
       canvas.addEventListener("pointermove", moved);
       canvas.addEventListener("pointerleave", left);
       canvas.addEventListener("click", pressed);
