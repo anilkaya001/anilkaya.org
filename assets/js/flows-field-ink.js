@@ -3,7 +3,7 @@
 
   const UI = window.FlowsUI, M = UI && UI.fieldModel;
   if (!UI || !M || UI.fieldInk) return;
-  const F = UI.F, { real, soft, clamp, sectorName } = M, TAU = Math.PI * 2;
+  const { real, soft, clamp, sectorName } = M, TAU = Math.PI * 2;
 
   const widths = new Map();
   function width(c, font, text) {
