@@ -54,6 +54,7 @@ export const LEXICON = Object.freeze([
   E("measure", "chg", "day change|daily change|change on the day|percent change"),
   E("gainers", "high", "best performers|top performers|best performing|top performing|outperformers|gainers|gainer|winners|winner|risers|advancers"), E("gainers", "low", "worst performers|worst performing|losers|loser|fallers|decliners|laggards"),
   E("expected", 1, "expected move|expected moves|implied move|implied moves|priced move|priced moves|expected range|implied range|expected daily move|implied daily move|priced in|move is priced|how far|how much will|how much can|how much could|how big a move|how big of a move"),
+  E("wall", "call", "call wall|call walls"), E("wall", "put", "put wall|put walls"), E("wall", "flip", "gamma flip|zero gamma"), E("wall", "pain", "max pain"),
   E("gamma", 1, "gamma|gex|gamma exposure|dealer gamma|dealers gamma|dealer|dealers|call wall|put wall|walls|wall|gamma flip|flip|zero gamma|max pain|pin|pinned|pinning|magnet|support|resistance|key levels|levels|long gamma|dealer hedging"),
   E("shortgamma", 1, "gamma squeeze|gamma squeeze candidates|short gamma|negative gamma"),
   E("smile", 1, "smile|smiles|skew|skews|skewed|vol surface|volatility surface|surface|wings|risk reversal|risk reversals|25 delta|put skew|call skew"),

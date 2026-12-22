@@ -75,12 +75,15 @@ export function tokenize(input, table = null) {
   return { text, toks };
 }
 
+const fits = (toks, i, taken) => (PHRASES.get(toks[i].w) || []).filter((p) => p.words.every((x, k) => i + k < toks.length && !taken(i + k) && toks[i + k].w === x && (k === 0 || !/[?;.!]/.test(toks[i + k - 1].stop))));
+
 export function marksIn(toks, taken = () => false) {
   const out = [];
   for (let i = 0; i < toks.length; i++) {
     if (taken(i)) continue;
-    const hit = (PHRASES.get(toks[i].w) || []).find((p) => p.words.every((x, k) => i + k < toks.length && !taken(i + k) && toks[i + k].w === x && (k === 0 || !/[?;.!]/.test(toks[i + k - 1].stop))));
-    if (!hit) continue;
+    const all = fits(toks, i, taken);
+    if (!all.length) continue;
+    const n = all[0].words.length, over = n > 1 && all[1] && all[1].words.length === n - 1 && fits(toks, i + n - 1, taken).some((p) => p.words.length > 1), hit = over ? all[1] : all[0];
     out.push({ i, j: i + hit.words.length, tags: hit.tags, text: hit.words.join(" ") });
     i += hit.words.length - 1;
   }

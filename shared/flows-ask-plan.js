@@ -6,7 +6,7 @@ export const PLAN = Object.freeze({ calls: 4, more: 2, market: "SPY" });
 export const PAIRED = Object.freeze({ vrp: "ivp", iv30: "ivp", ivp: "iv30", rv20: "vrp", dIv1d: "dIv1w", dIv1w: "dIv1d", ts: "iv30", sig: "iv30", erq: "iv30", chg: "rvol", rvol: "chg", si: "rvol", ins3m: "si", rsi: "chg", mcap: "chg", tilt: "dDelta", dDelta: "tilt", gexAdv: "gexAdv" });
 const flip = (order) => (order === "low" ? "high" : "low");
 
-const key = (c) => JSON.stringify([c.name, c.ticker || "", c.tickers || "", c.column || "", c.order || "", c.name === "sectors" ? "" : c.sector || "", c.right || "", c.name === "board" ? c.side : "", c.strike || "", c.name === "odds" ? [c.price, c.move, c.range, c.add, c.dir, c.touch, c.stay] : "", c.key || ""]);
+const key = (c) => JSON.stringify([c.name, c.ticker || "", c.tickers || "", c.column || "", c.order || "", c.name === "sectors" ? "" : c.sector || "", c.right || "", c.name === "board" ? c.side : "", c.strike || "", c.name === "odds" ? [c.price, c.at, c.move, c.range, c.add, c.dir, c.touch, c.stay] : "", c.key || ""]);
 
 export function unionCalls(lists, most = PLAN.calls) {
   const out = [], seen = new Set();
@@ -16,7 +16,7 @@ export function unionCalls(lists, most = PLAN.calls) {
 
 const window = (q) => (q.when && /^(?:odds|contract|smile)$/.test(q.kind) ? { ...q, when: expiryWindow(q.when, q.today) } : q);
 const whenOf = (q) => (q.when ? { when: { kind: q.when.kind, from: q.when.from, to: q.when.to, aim: q.when.aim, text: q.when.text, ...(q.when.how ? { how: q.when.how } : {}) } } : {});
-const levelOf = (q) => ({ ...(q.range ? { range: q.range } : q.add !== undefined ? { add: q.add, dir: q.add > 0 ? "above" : "below" } : q.move !== undefined ? { move: q.move, dir: q.dir } : { price: q.price, dir: q.dir === undefined ? null : q.dir }), ...(q.move === 0 && q.when && q.when.kind === "today" ? { base: "close" } : {}), ...(q.touch ? { touch: true } : {}), ...(q.stay ? { stay: true } : {}) });
+const levelOf = (q) => ({ ...(q.range ? { range: q.range } : q.add !== undefined ? { add: q.add, dir: q.add > 0 ? "above" : "below" } : q.move !== undefined ? { move: q.move, dir: q.dir } : q.at ? { at: q.at, dir: q.dir === undefined ? null : q.dir } : { price: q.price, dir: q.dir === undefined ? null : q.dir }), ...(q.move === 0 && q.when && q.when.kind === "today" ? { base: "close" } : {}), ...(q.touch ? { touch: true } : {}), ...(q.stay ? { stay: true } : {}) });
 const tickerOf = (q) => (q.names.length ? q.names[0].t : null);
 const flaggedOf = (t = "", right = null, sector = null) => ({ name: "flagged", ticker: t || "", right: right || "both", ...(!t && sector ? { sector } : {}) });
 

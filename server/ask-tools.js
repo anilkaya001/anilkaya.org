@@ -8,6 +8,8 @@ import { withOutcomes } from "./fall-out.js";
 import { easternDay } from "../shared/flows-freshness.js";
 import { pagePlan, pointsAtPage, runTools, toolKeys } from "../shared/flows-ask-tools.js";
 import { fitted, planOfRead, unionCalls } from "../shared/flows-ask-plan.js";
+import { levelsOf } from "../shared/flows-ask-names.js";
+import { WALL_SAID } from "../shared/flows-ask-row.js";
 
 export const FALL_READ_MS = 1500;
 
@@ -138,6 +140,12 @@ const byField = (a, b, k) => {
 };
 export const merged = (a, b) => ({ ...a, ...b, ...byField(a, b, "cards"), ...joined(a, b, "boards"), ...joined(a, b, "quotes") });
 
+function placed(c, data) {
+  if (!c.at) return c;
+  const held = data.cards && data.cards.get(c.ticker), card = held && held.card, v = card && card.panels ? levelsOf(card)[c.at] : undefined;
+  return typeof v === "number" ? { ...c, price: v } : { ...c, lost: c.ticker + " has no stored level for " + WALL_SAID[c.at] + "." };
+}
+
 export async function lookUp({ question, read, subject = null, page = null, names, plan = null, gather, step = null, signal = null }) {
   const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted), done = new Set(), out = { ran: [], facts: [], silences: [], views: [] }, seen = new Set();
   const own = pointed ? { lead: [], beside: [], calls: [] } : planOfRead(read, names), here = pointed || pointsAtPage(question) || !own.calls.length ? pagePlan(question, subject, names, page) : [];
@@ -148,7 +156,9 @@ export async function lookUp({ question, read, subject = null, page = null, name
     keys.forEach((k) => done.add(k));
     if (keys.length) data = merged(data, await gather(keys));
     if (gone()) return;
-    const got = runTools(calls, pointed ? { ...data, sel: page.sel } : data);
+    const sure = calls.map((c) => placed(c, data)), got = runTools(sure.filter((c) => !c.lost), pointed ? { ...data, sel: page.sel } : data);
+    got.silences.unshift(...sure.filter((c) => c.lost).map((c) => c.lost));
+    for (const c of sure) if (c.at && !c.lost) for (const v of got.views) if (v.kind === "odds" && v.read && v.read.t === c.ticker) v.read.at = c.price;
     for (const f of got.facts) if (!seen.has(f.id)) { seen.add(f.id); out.facts.push(f); }
     out.ran.push(...got.ran);
     out.silences.push(...got.silences);

@@ -53,7 +53,9 @@ const runOf = (list, w, p) => list.map((c) => { let n = 0; while (n < c.words.le
 const TOPIC_NEXT = wordSet("vol vols volatility iv ivs implied skew smile gamma gex options calls puts call put earnings report reports reporting results flow flows price chart walls levels premium surface short");
 const VERB_NEXT = wordSet("is are was finish finishes close closes closing end ends hit hits reach reaches touch touches fall falls drop drops rise rises rally rallies gain gains move moves moved report reports doing trading looking up down above below over under cheap rich expensive dear overpriced stays holds beat beats go goes get gets pump rip crash");
 const AFTER = wordSet("with about versus vs against");
-const NOT_A_NAME = wordSet(SECTOR_WORDS.flatMap((s) => s.list).join(" ") + " " + "it them this that there here they everything something anything nothing market markets stock stocks tech gamma vol volatility tide flow flows breadth premium sentiment skew option options people things today tomorrow life work everyone someone anyone names name companies company sector sectors dealers dealer macro inflation rates yields bonds");
+const NOT_A_NAME = wordSet(SECTOR_WORDS.flatMap((s) => s.list).join(" ") + " " + "it them this that there here they everything something anything nothing market markets stock stocks tech gamma vol volatility tide flow flows breadth premium sentiment skew option options people things today tomorrow life work everyone someone anyone names name companies company sector sectors dealers dealer macro inflation rates yields bonds fomc cpi ppi pce nfp gdp fed jobs payrolls opex expiry expiration holiday holidays");
+const NEVER = wordSet("jan january feb february mar march apr april may jun june jul july aug august sep sept september oct october nov november dec december monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun who what which when where why how is are was were do does did will would can could should the a an and or but if in on at by for from of to with than then not no yes so as my your our their its his her me us we you please thanks hello");
+const ORDERS = wordSet("low lowest high highest top best worst largest biggest smallest most least rich richest cheap cheapest expensive dearest big small short long call calls put puts net total average weekly monthly daily next last first new strong strongest weak weakest heavy light unusual bullish bearish negative positive");
 const VERDICT = wordSet("rich cheap expensive dear overpriced underpriced volatile");
 
 function slotted(w, p, n, sure) {
@@ -65,7 +67,7 @@ function slotted(w, p, n, sure) {
   if (/^(?:chance|chances|odds|probability|likelihood)$/.test(L) || (/^(?:chance|chances|odds|probability|likelihood)$/.test(L2) && /^(?:of|that|on|for)$/.test(L))) return VERB_NEXT.has(R);
   if (L2 === "how" && /^(?:is|are|was|did|does|has)$/.test(L) || L === "hows" || L === "how's") return end || /^(?:doing|trading|looking|moving|today|do|end|fare|now|so|this|holding|been)$/.test(R);
   if (L2 === "when" && /^(?:does|do|is|will|did)$/.test(L)) return /^(?:report|reports|reporting|next|earnings|announce)$/.test(R);
-  if (start) return TOPIC_NEXT.has(R);
+  if (start) return TOPIC_NEXT.has(R) && !ORDERS.has(w[p]);
   if (/^(?:is|are|was|will|does|did|has|can)$/.test(L) && p === 1) return VERDICT.has(R) || /^(?:vol|vols|volatility|iv|implied|options|premium|skew|gamma)$/.test(R) || (/^(?:up|down|above|below|over|under)$/.test(R));
   if (AFTER.has(L) && end) return true;
   return false;
@@ -111,7 +113,7 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
   });
   const sure = (i) => hits.some((h) => i >= h.i && i < h.j);
   for (let p = 0; p < n; p++) {
-    if (used.has(p) || taken(p) || NOT_A_NAME.has(w[p]) || w[p].length < 3) continue;
+    if (used.has(p) || taken(p) || NEVER.has(w[p]) || NOT_A_NAME.has(w[p]) || w[p].length < 3) continue;
     const said = toks[p].cap && p > 0 && !titled && !shouted, own = table.first.get(w[p]) || [], more = said ? table.inside.get(w[p]) || [] : [], up = w[p].toUpperCase();
     const slot = slotted(w, p, 1, sure);
     if (!said && !slot) continue;
