@@ -23,7 +23,7 @@ export const MEASURES = Object.freeze({
   gexAdv: measure("dealer gamma, of daily volume", "pct", "dealer gamma per 1% move over daily dollar volume, on the feed's convention", { line: "dealer gamma for its volume", dp: 2, signed: true, high: "Most positive", low: "Most negative" }),
   dDelta: measure("flow delta", "pct", "directional delta of the day's flow over daily share volume", { dp: 2, day: true, signed: true, dir: true, high: "Most positive", low: "Most negative" }),
   si: measure("short interest", "pct", "shares sold short over the float"),
-  ins3m: measure("insider net buying", "bp", "insider buys less sells over three months, against shares outstanding", { signed: true, dir: true, high: "Largest" }),
+  ins3m: measure("insider net buying", "bp", "insider buys less sells over three months, against shares outstanding", { signed: true, dir: true, high: "Largest", turned: "insider net selling" }),
   rvol: measure("relative volume", "x", "shares traded against their 30-day average", { day: true }),
   rsi: measure("RSI", "of100", "the 14-session relative strength index", { dp: 0 }),
   erq: measure("report moves over implied", "x", "moves on past reports over the moves options had priced", { line: "ratio of report moves to implied", dp: 2 }),
@@ -54,7 +54,7 @@ export function said(unit, v, { dp = 1, signed = false } = {}) {
   if (unit === "money") return money(v, signed);
   if (unit === "pct") return pct(v, dp, signed);
   if (unit === "pts") return points(v, dp, signed) + " points";
-  if (unit === "bp") return formatFixed(v, { dp, shift: 4, plus: signed }) + " basis points";
+  if (unit === "bp") return Math.abs(v) >= 0.01 ? pct(v, 1, signed) + " of its shares" : formatFixed(v, { dp, shift: 4, plus: signed }) + " basis points";
   if (unit === "of100") return formatFixed(v, { dp }) + " of 100";
   if (unit === "x") return formatFixed(v, { dp }) + "\u00d7";
   return formatFixed(v, { dp, plus: signed });

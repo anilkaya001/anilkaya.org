@@ -590,7 +590,7 @@ const KEYS = Object.freeze({
   flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), rank: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], tide: () => ["market"], sectors: () => ["breadth", "market"], reports: (c) => (c.ticker ? PRICED(c.ticker) : ["events", "universe"]), relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
   name: (c) => PRICED(c.ticker), vol: (c) => PRICED(c.ticker), move: (c) => PRICED(c.ticker), gamma: (c) => ["card:" + c.ticker, "strips"],
   smile: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], odds: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], contract: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips", "alerts"],
-  define: (c) => (c.ticker ? PRICED(c.ticker) : Object.hasOwn(MARKET_OWN, c.key || "") ? ["night"] : ["universe"]), compare: (c) => [...c.tickers.map((t) => "card:" + t), "relations", "strips", "universe"],
+  define: (c) => (c.ticker ? PRICED(c.ticker) : Object.hasOwn(MARKET_OWN, c.key || "") ? ["night"] : ["universe"]), compare: (c) => [...new Set([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])])].map((t) => "card:" + t).concat("relations", "strips", "universe"),
 });
 
 export function toolKeys(plan) {
@@ -663,7 +663,7 @@ const RUN = Object.freeze({
   events: (d, c) => ({ ...eventsFacts(d.events, c, { today: d.today, now: d.now }), view: eventsView(d.events, c, { today: d.today, now: d.now }) }),
   ledger: (d, c) => ({ ...ledgerFacts(d.ledger), view: ledgerView(d.ledger, c, d) }),
   name: ofCard(nameLook), vol: ofCard(volLook), smile: ofCard(smileLook), gamma: ofCard(gammaLook), odds: ofCard(oddsLook), contract: ofCard(contractLook), move: ofCard(moveLook), define: ofCard(defineLook),
-  compare: (d, c) => compareLook(new Map(c.tickers.map((t) => [t, cardOf(d, t).card || null])), c, d),
+  compare: (d, c) => compareLook(new Map([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])].map((t) => [t, cardOf(d, t).card || null])), c, d),
 });
 
 export function runTools(plan, data) {

@@ -1,6 +1,7 @@
 import { VIEW, count, dayOf, envelope, fact, figure, fin, kept, money, moveOver, nothing, pct, points, price, put, round, rowOf, shortDay, str, stripOf, strikeOf } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { clock } from "./flows-time.js";
+import { addSessions } from "./flows-calendar.js";
 import { parseOsi } from "./flows-flowlab.js";
 import { black76, bsmGreeks, dollarGreeks, impliedVolB76 } from "./flows-quant-bs.js";
 import { sliceVolK } from "./flows-quant-smile.js";
@@ -9,7 +10,7 @@ import { smileGate } from "./flows-gate.js";
 import { quoted } from "./flows-quant-odds.js";
 import { askShareRead } from "./flows-tape-stats.js";
 import { askedOf, chanceLine, chanceOf, chanceText, eventSaid, fitOf, fitSaid, heldDays, hillOf, modelOf, pickDay, pricedSaid } from "./flows-ask-chance.js";
-import { dated as readAs, engineAt, priceSaid, quoteOf, readSpot, reportOf, sameQuotes } from "./flows-ask-names.js";
+import { candlesOf, dated as readAs, engineAt, priceSaid, quoteOf, readSpot, reportOf, sameQuotes } from "./flows-ask-names.js";
 import { clocked, past as agoOf, standing } from "./flows-ask-clock.js";
 
 const cents = (v) => formatFixed(v, { dp: 2 });
@@ -53,6 +54,8 @@ export function contractLook(card, { ticker: t, right = "C", strike: K, when = n
   let exp = expiryOf(listedDays, when, today);
   if (!exp && when && when.kind !== "today" && listedDays.length) return nothing("No option of " + t + " is stored for " + (when.from === when.to ? shortDay(when.to) : "those dates") + ".");
   if (!exp) { const p = why ? null : pickDay(model, when, { t, today, report: reportOf(cardX) }); if (!p || p.why) return nothing(why || p.why, p && p.offer); exp = p.day; }
+  const lists = (d) => Boolean((chain.get(d) || new Map()).get(cp + K));
+  if (!when && !lists(exp)) exp = listedDays.filter((d) => lists(d) && (!today || d >= today)).sort((a, b) => apart(a, exp) - apart(b, exp))[0] || exp;
   const legs = chain.get(exp) || new Map(), strikes = [...legs.values()].filter((x) => x.cp === cp).map((x) => x.K).sort((a, b) => a - b), leg = legs.get(cp + K) || null, on = shortDay(exp);
   if (!leg && strikes.length) { const near = nextTo(strikes, K); return nothing("No " + strikeOf(K) + " " + word + " of " + t + " is stored for " + on + "; the nearest " + (near.length > 1 ? "are " + near.map(strikeOf).join(" and ") : "is " + strikeOf(near[0])) + "."); }
   const e = engineAt(card, exp), slice = e && smileGate(e.smile).sound ? sliceFromSummary(e) : null, k = slice ? Math.log(K / slice.F) : null, kq = slice && Array.isArray(e.smile.kq) ? e.smile.kq : null, reach = Boolean(kq) && k >= kq[0] - 1e-3 && k <= kq[1] + 1e-3, same = sameQuotes(card, row), curve = slice && reach ? sliceVolK(slice, k) : null;
@@ -107,29 +110,36 @@ const reads = (p, end) => (end === "worthless" ? [1 - p[1], 1 - p[0]] : p);
 
 const inside = (d, when) => { const from = dayOf(when && when.from), to = dayOf(when && when.to); return from && to ? d >= from && d <= to : null; };
 
-function reportMove(t, card, cardX, q, when, dated, now) {
+const RECENT = 5;
+function justTraded(card, row, next) {
+  const n = row ? row("rd") : null, day = dayOf(card && card.sessionDate), d = !next && Number.isInteger(n) && n >= 0 && n <= RECENT && day ? (n === 0 ? day : addSessions(day, -n)) : null, bars = d ? candlesOf(card) : [], i = bars.findIndex((b) => b[0] === d);
+  return d ? { d, chg: i > 0 ? bars[i][1] / bars[i - 1][1] - 1 : null } : null;
+}
+
+function reportMove(t, card, cardX, q, when, dated, now, row) {
   const E = cardX && cardX.earnings, next = E && E.next, term = cardX && cardX.term, sd = fin(term && term.eventMove && term.eventMove.sd), day = dayOf(card.sessionDate), at = str(card.generatedAt);
   const past = (E && Array.isArray(E.events) ? E.events : []).filter((r) => Array.isArray(r) && dayOf(r[0]) && fin(r[3]) !== null && r[3] > -1).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-PAST.most).map((r) => [r[0], kept(r[3])]), mid = medianOf(past.map((r) => Math.abs(r[1]))), dev = pastDeviation(past.map((r) => r[1]), ordinaryVariance(card)), old = past.length || next ? agoOf(card.sessionDate, now) : null;
-  const due = next && dayOf(next.d), n = next && Number.isInteger(next.sessions) ? next.sessions : null;
+  const due = next && dayOf(next.d), n = next && Number.isInteger(next.sessions) ? next.sessions : null, gone = justTraded(card, row, due);
   if (!due && !past.length) return nothing("No report is stored for " + t + ".");
   const lo = sd > 0 && q.px ? q.px * (1 - sd) : null, hi = sd > 0 && q.px ? q.px * (1 + sd) : null, code = term && term.silent && term.silent.eventMove, whyNot = due ? NO_REPORT[code] || "No move for the report is stored." : "No date for " + t + "'s next report is stored.";
   const facts = [
+    gone ? fact("move/" + t + "/traded", t + " traded its report on " + shortDay(gone.d) + (gone.chg === null ? "" : ", " + pct(gone.chg, 2, true) + " that day") + ".", "card", at, [t], gone.chg === null ? [] : [put(t, "report.day", pct(gone.chg, 2, true), "its move on the day that traded its report", { v: gone.chg, side: gone.chg > 0 ? "up" : gone.chg < 0 ? "down" : null })]) : null,
     due ? fact("move/" + t + "/report", t + "'s next report is dated " + shortDay(due) + (n === null ? "" : ", " + count(n, "session") + " after " + shortDay(day)) + (next.confirmed === true ? "" : ", a date the feed has not confirmed") + ".", "card", at, [t], [put(t, "report", shortDay(due), "the date of its next report")]) : null,
     sd > 0 ? fact("move/" + t + "/event", "Its expiries price one standard deviation of " + pct(sd) + " for the report alone.", "card", at, [t], [put(t, "move.report", pct(sd), "one standard deviation for the report alone", { v: sd })]) : null,
     dev === null ? null : fact("move/" + t + "/deviation", "Measured alike, its last " + count(past.length, "report") + " came to one standard deviation of " + pct(dev) + ", an ordinary session's variance taken out.", "card", at, [t], [put(t, "move.past.sd", pct(dev), "one standard deviation of its past report moves", { v: dev })]),
     mid === null ? null : fact("move/" + t + "/past", "Over its last " + count(past.length, "report") + " " + t + " moved " + pct(mid) + " in a session, either way, at the median.", "card", at, [t], [put(t, "move.past", pct(mid), "median move over past reports", { v: mid })]),
   ].filter(Boolean);
-  return { facts, used: facts.length, view: envelope("move", t + ", the move for its report", { at, session: day, live: false, t, sub: due ? "Next on " + shortDay(due) + (next.confirmed === true ? "" : ", not confirmed") : null, open: [["PRICE", t], ["EARN", null]],
-    figures: [sd > 0 ? figure("One deviation, report alone", sd, "pm", { k: "erImplied", note: price(lo) + " to " + price(hi) }) : null, dev === null ? null : figure("Past reports, one deviation", dev, "pm", { k: "pastSd", note: "the last " + past.length + ", measured alike" }), mid === null ? null : figure("Median past move", mid, "pm", { k: "pastMove", note: "over " + count(past.length, "report") })].filter(Boolean),
+  return { facts, used: facts.length, view: envelope("move", t + ", the move for its report", { at, session: day, live: false, t, sub: due ? "Next on " + shortDay(due) + (next.confirmed === true ? "" : ", not confirmed") : gone ? "Traded on " + shortDay(gone.d) : null, open: [["PRICE", t], ["EARN", null]],
+    figures: [gone && gone.chg !== null ? figure("Move on " + shortDay(gone.d), gone.chg, "pct", { k: "chg", signed: true, dp: 2 }) : null, sd > 0 ? figure("One deviation, report alone", sd, "pm", { k: "erImplied", note: price(lo) + " to " + price(hi) }) : null, dev === null ? null : figure("Past reports, one deviation", dev, "pm", { k: "pastSd", note: "the last " + past.length + ", measured alike" }), mid === null ? null : figure("Median past move", mid, "pm", { k: "pastMove", note: "over " + count(past.length, "report") })].filter(Boolean),
     report: due, sd: kept(sd), past, rows: [], spot: round(q.px, 4), closes: [], n: null, read: { t, exp: due, today: false, joined: null, dates: [] }, note: sd > 0 ? null : whyNot,
-    line: dated && due && inside(due, when) === null ? t + "'s next report is dated " + shortDay(due) + (next.confirmed === true ? "." : ", not confirmed.") + (sd > 0 ? " Options price " + pct(sd) + " either way for it." : mid === null ? "" : " Past ones moved " + pct(mid) + " at the median.") : due && inside(due, when) !== null ? t + "'s next report is dated " + shortDay(due) + ", " + (inside(due, when) ? "inside" : "outside") + " the dates asked about." : sd > 0 ? (old ? "On " + old + " options priced " : "Options price ") + pct(sd) + " either way for " + t + "'s report, one deviation." + (dev === null ? "" : " Its last " + past.length + " came to " + pct(dev) + ", measured alike.") : mid === null ? whyNot : (due && code === "far" ? t + "'s next report is too far out to price" : due && NO_REPORT[code] ? "Options price no clear move for " + t + "'s report" : "No move for " + t + "'s next report is stored") + ". Past ones moved " + pct(mid) + " at the median." }) };
+    line: gone ? t + " traded its report on " + shortDay(gone.d) + (gone.chg === null ? "." : ", " + pct(gone.chg, 2, true) + " that day.") + (dated ? " No next date is stored." : mid === null ? "" : " Past ones moved " + pct(mid) + " at the median.") : dated && due && inside(due, when) === null ? t + "'s next report is dated " + shortDay(due) + (next.confirmed === true ? "." : ", not confirmed.") + (sd > 0 ? " Options price " + pct(sd) + " either way for it." : mid === null ? "" : " Past ones moved " + pct(mid) + " at the median.") : due && inside(due, when) !== null ? t + "'s next report is dated " + shortDay(due) + ", " + (inside(due, when) ? "inside" : "outside") + " the dates asked about." : sd > 0 ? (old ? "On " + old + " options priced " : "Options price ") + pct(sd) + " either way for " + t + "'s report, one deviation." + (dev === null ? "" : " Its last " + past.length + " came to " + pct(dev) + ", measured alike.") : mid === null ? whyNot : (due && code === "far" ? t + "'s next report is too far out to price" : due && NO_REPORT[code] ? "Options price no clear move for " + t + "'s report" : "No move for " + t + "'s next report is stored") + ". Past ones moved " + pct(mid) + " at the median." }) };
 }
 
 export function moveLook(card, { ticker: t, sessions = null, report = false, when = null, dated = false } = {}, { cardX = null, strips = null, universe = null, now = null } = {}) {
   const row = rowOf(universe, t);
   if (!card || !card.panels) { if (!row) return nothing(t + " is not among the names read each night."); if (report) return nothing("No report history is stored for " + t + "."); }
   const q = card && card.panels ? quoteOf(card, strips, t, { now }) : { px: row("px"), chg: row("chg"), src: "universe", live: false, running: false, at: str(universe.generatedAt), session: dayOf(universe.sessionDate), closes: {} };
-  if (report) return reportMove(t, card, cardX, q, when, dated, now);
+  if (report) return reportMove(t, card, cardX, q, when, dated, now, row);
   const s = stripOf(strips, t), day = q.session, fresh = q.src === "strips" && s && s.iv30 > 0 ? s.iv30 : null, iv = fresh ?? fin(card && card.x && card.x.vol && card.x.vol.iv30) ?? (row ? row("iv30") : null), at = q.at || str(card && card.generatedAt);
   if (!(iv > 0) || !(q.px > 0)) return nothing("No implied volatility is stored for " + t + ".");
   const over = Number.isInteger(sessions) ? sessions : 0, days = VIEW.moves1.includes(over) || over < 1 || over > VIEW.moveMost ? VIEW.moves1.slice() : [...VIEW.moves1, sessions].sort((a, b) => a - b), n = Number.isInteger(sessions) && days.includes(sessions) ? sessions : 5;

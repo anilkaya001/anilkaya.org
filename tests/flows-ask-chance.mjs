@@ -176,7 +176,10 @@ function battery(T, deck = DECK, C = CHANCE) {
     check(near(delta(c25), 0.25, 2e-5) && near(delta(p25), 0.75, 2e-5) && near(fig("skew"), W.volAt(e, p25) - W.volAt(e, c25), 1e-5), "the wings stand at a delta of a quarter");
     check(near(fig("atm"), W.volAt(e, e.forward.F), 1e-6) && near(fig("fly"), (W.volAt(e, p25) + W.volAt(e, c25)) / 2 - W.volAt(e, e.forward.F), 1e-6), "THE WINGS ARE MEASURED FROM THE MIDDLE THAT IS PRINTED (" + fig("fly") + ")");
     check(near(v.spot, card.engine.spot, 1e-9) && v.live === false, "the price under it is the quotes' own");
-    check(/No option of SYA101 expires on Jan 6/.test(view({ name: "smile", ticker: A, when: whole("2027-01-06") }, closed).silence), "a day with no option has no smile");
+    const gap = view({ name: "smile", ticker: A, when: whole("2027-01-06") }, closed).silence, beside = /^No Jan 6 curve of SYA101 is stored; those beside it are ([A-Z][a-z]{2} \d+) and ([A-Z][a-z]{2} \d+)\.$/.exec(gap);
+    check(beside !== null && beside[1] !== beside[2], "A DAY WITH NO CURVE IS CALLED THAT, and the two beside it are named (" + gap + ")");
+    const level = view({ name: "smile", ticker: A, when: whole(EXP), level: true }, closed), plain = view({ name: "smile", ticker: A, when: whole(EXP) }, closed);
+    check(level.line === "SYA101's Jan 15 volatility is " + (100 * level.atm).toFixed(1) + "% at the money. Its" + plain.line.replace(/^A/, "").replace(" volatility points", " points"), "ASKED FOR A LEVEL THE SMILE LEADS WITH IT, and the skew follows (" + level.line + ")");
   });
 
   step("contract", () => {
@@ -208,6 +211,9 @@ function battery(T, deck = DECK, C = CHANCE) {
     check(near(put.p, 1 - at(200), 5e-5) && / below 200 /.test(put.line) && put.even < 200, "a put finishes below (" + put.line + ")");
     check(/No 231 call .* nearest are 230 and 235\./.test(view({ name: "contract", ticker: A, right: "C", strike: 231, when: whole(EXP) }, closed).silence), "a strike that is not listed names the two beside it");
     check(/No option of SYA101 is stored for Jan 13/.test(view({ name: "contract", ticker: A, right: "C", strike: 230, when: whole("2027-01-13") }, closed).silence), "and a day that is not listed is said so");
+    const plain = run({ name: "contract", ticker: A, right: "C", strike: 230 }, closed).views[0].exp, books = [...new Set(closed.quotes.get(A).q.map((q) => "20" + q[0].slice(3, 5) + "-" + q[0].slice(5, 7) + "-" + q[0].slice(7, 9)))].sort(), other = books.filter((d) => d !== plain && d >= closed.today).sort((a, b) => Math.abs(Date.parse(a) - Date.parse(plain)) - Math.abs(Date.parse(b) - Date.parse(plain)))[0], osi = (d) => "SYA" + d.slice(2).replace(/-/g, "") + "C00231000", odd = { ...closed.quotes.get(A), q: closed.quotes.get(A).q.concat([[osi(other), 5, 5.1], [osi("2026-11-20"), 1, 1.1]]) };
+    const found = run({ name: "contract", ticker: A, right: "C", strike: 231 }, { ...closed, quotes: new Map([[A, odd]]) }).views[0];
+    check(found && found.exp === other && found.bid === 5, "A STRIKE NAMED WITHOUT ITS DATE IS LOOKED FOR WHERE IT IS LISTED, never on a date gone by (" + (found && found.title) + ")");
     const rec = { ...W.alerts({ u: closed.universe }), rows: [{ t: A, cp: "C", k: 230, exp: EXP, prem: 4e5, askPrem: 3e5, bidPrem: 1e5 }, { t: A, cp: "C", k: 235, exp: EXP, prem: 9e5 }] };
     check(run({ name: "contract", ticker: A, right: "C", strike: 230, when: whole(EXP) }, { ...closed, alerts: rec }).facts.some((f) => /^1 flagged window held on that contract carries \$400K/.test(f.say)), "the flow on that strike alone is counted");
   });
@@ -224,6 +230,9 @@ function battery(T, deck = DECK, C = CHANCE) {
     Object.assign(usual.panels.pricedMove, { realizedHigh: S * Math.exp(0.05), realizedLow: S * Math.exp(-0.06) });
     const many = run({ name: "move", ticker: A, report: true }, { ...closed, cards: new Map([[A, { card: usual, cardX: { ...X, earnings: { ...X.earnings, events: days.map((d, i) => [d, "postmarket", 0.05, moved[i]]) } } }]]) }), want = Math.sqrt(moved.reduce((a, m) => a + Math.log(1 + m) ** 2, 0) / 6 - (0.05 ** 2 + 0.06 ** 2) / 20), median = [...moved].map(Math.abs).sort((a, b) => a - b);
     check(many.views[0].line === "Options price 7.1% either way for SYA101's report, one deviation. Its last 6 came to " + (100 * want).toFixed(1) + "%, measured alike." && near(many.views[0].figures.find((f) => f.k === "pastSd").value, want, 1e-9) && near(many.views[0].figures.find((f) => f.k === "pastMove").value, (median[2] + median[3]) / 2, 1e-9), "PAST REPORTS ARE MEASURED THE WAY THE OPTIONS ARE: one deviation beside one deviation, an ordinary day taken out (" + many.views[0].line + ")");
+    const bars = card.panels.context.candles.map((x) => [x[0], x[4]]), told = (rd, o = {}) => { const u = structuredClone(closed.universe); u.cols.rd[0] = rd; return run({ name: "move", ticker: A, report: true, ...o }, { ...closed, universe: u, cards: new Map([[A, { card, cardX: { ...X, term: { eventMove: { sd: null }, silent: { eventMove: "no-event" } }, earnings: { next: null, events: X.earnings.events } } }]]) }).views[0].line; }, step2 = (i) => { const a = bars[bars.length - 1 - i], b = bars[bars.length - 2 - i], m = 100 * (a[1] / b[1] - 1); return a[0] + (m < 0 ? "\u2212" : "+") + Math.abs(m).toFixed(2) + "%"; }, dayText = (d) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(d.slice(5, 7)) - 1] + " " + Number(d.slice(8, 10));
+    for (const n of [0, 2]) check(told(n) === "SYA101 traded its report on " + dayText(step2(n).slice(0, 10)) + ", " + step2(n).slice(10) + " that day. Past ones moved 4.0% at the median.", "A REPORT THAT HAS JUST TRADED IS TOLD WITH ITS OWN DAY'S MOVE (" + told(n) + ")");
+    check(/^No move for SYA101's next report is stored\./.test(told(9)) && told(0, { dated: true }).endsWith(" that day. No next date is stored."), "an older one is not, and asked when it reports next the site says no date is stored (" + told(9) + ")");
     const due = run({ name: "reports", ticker: A }, w).views[0].line;
     check(due === "SYA101's next report is dated Dec 16. Options price 7.1% either way for it.", "ASKED WHEN IT REPORTS THE DATE COMES FIRST (" + due + ")");
     const none = view({ name: "move", ticker: A, report: true }, { ...closed, cards: new Map([[A, { card, cardX: { ...X, term: { eventMove: { sd: null }, silent: { eventMove: "far" } } } }]]) });
@@ -286,6 +295,11 @@ const PLANTS = [
   ["the greek asked for left out", X, [["Object.hasOwn(GREEK, greek || \"\")", "false"]]],
   ["worthless read as in the money", X, [["end === \"worthless\" ? [1 - p[1], 1 - p[0]] : p", "p"]]],
   ["a contract that opens on the chance and leaves its quote", X, [["asQuoted = two ? name + \": \"", "asQuoted = false ? name + \": \""]]],
+  ["a level asked for and the skew answered", N, [["line: steep && level !== true ?", "line: steep ?"]]],
+  ["a strike with no date looked for on one date alone", X, [["if (!when && !lists(exp)) exp =", "if (false) exp ="]]],
+  ["a strike found on a date gone by", X, [["lists(d) && (!today || d >= today)", "lists(d)"], [".sort((a, b) => apart(a, exp) - apart(b, exp))[0] || exp", ".sort()[0] || exp"]]],
+  ["a report that has traded called unpriced", X, [["return d ? { d, chg:", "return false ? { d, chg:"]]],
+  ["today's move given to a report of two days ago", X, [["bars.findIndex((b) => b[0] === d)", "bars.length - 1"]]],
   ["a contract called cheap on a curve that misses its quotes", X, [[": rough ? \"The curve holds \"", ": false ? \"The curve holds \""]]],
   ["a contract judged against a curve of another read", X, [["!two ? unquoted : !same ? ", "!two ? unquoted : false ? "]]],
   ["past reports by their median beside a deviation", X, [["dev = pastDeviation(past.map((r) => r[1]), ordinaryVariance(card))", "dev = mid"]]],
@@ -295,7 +309,7 @@ const PLANTS = [
   ["the quotes' range at the strike and not at its distance", CH, [["atRead(model, K) ?? (K * row.px) / model.spot", "atRead(model, K) ?? K"]]],
   ["the quotes' range kept to the last sessions", CH, [[" || (since === 1 && picked.s < CHANCE.steady)", ""]]],
   ["a closed day answered with no word of it", N, [["shut ? \"The exchange is closed on \"", "false ? \"The exchange is closed on \""]]],
-  ["the date of a report left for the move", X, [["line: dated && due", "line: false && due"]]],
+  ["the date of a report left for the move", X, [[": dated && due && inside(due, when) === null ?", ": false && due && inside(due, when) === null ?"]]],
   ["the day left out to save words", CH, [["forms.find(brief) || forms[2]", "forms.find((f) => words(f) <= 12) || (lead + event).replace(/ (?:by|on|until) \\S+ \\S+$/, \"\") + \".\""]]],
   ["the day of an older read left out", CH, [["return !old ? text + more : led ? led + more : wasOn(text, more, old);", "return text + more;"]]],
   ["a refusal with nothing to press", CH, [["offer: x && {", "offer: null && {"]]],

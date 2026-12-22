@@ -83,7 +83,7 @@ function nameFromRow(t, row, universe, strips, { beside, now, when, today }) {
     figures: [...priceFigures(q, z), iv === null && !n ? null : impliedFigure(iv, own, n, day), beside ? null : moveFigure(base, 10), ed === null || !day ? null : figure("Next report trades", shortDay(addSessions(day, ed)), "text", { k: "report", note: count(ed, "session") + " after " + shortDay(day) }), z === null ? null : figure("Move, in typical days", z, "num", { k: "days", signed: true, dp: 1, spare: true })].filter(Boolean), line }) };
 }
 
-const candlesOf = (card) => ((card && card.panels && card.panels.context && Array.isArray(card.panels.context.candles) ? card.panels.context.candles : []).filter((k) => Array.isArray(k) && dayOf(k[0]) === k[0] && fin(k[4]) > 0).map((k) => [k[0], k[4]]).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+export const candlesOf = (card) => ((card && card.panels && card.panels.context && Array.isArray(card.panels.context.candles) ? card.panels.context.candles : []).filter((k) => Array.isArray(k) && dayOf(k[0]) === k[0] && fin(k[4]) > 0).map((k) => [k[0], k[4]]).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
 
 export function spanOf(card, q, when, today) {
   const from = dayOf(when && when.from), to = dayOf(when && when.to);
@@ -190,11 +190,11 @@ function ticksOf(card, e, row) {
 
 const readBack = (t, picked, model, asked) => ({ t, touch: Boolean(asked && asked.touch), dir: asked ? asked.side : null, lo: asked && asked.lo !== null ? round(asked.lo, 4) : null, hi: asked && asked.hi !== null ? round(asked.hi, 4) : null, unit: asked && asked.pct ? "pct" : "price", k: asked && asked.k !== null ? round(asked.k, 4) : null, exp: picked.day, today: picked.s === 0 || picked.today, joined: picked.joined, dates: heldDays(model).map((q) => ({ e: q.expiry, n: q.s })) });
 
-export function smileLook(card, { ticker: t, when = null } = {}, { cardX = null, strips = null, quotes = null, now = null, today = null } = {}) {
+export function smileLook(card, { ticker: t, when = null, level = false } = {}, { cardX = null, strips = null, quotes = null, now = null, today = null } = {}) {
   if (!card || !card.engine) return curveless(t);
   const at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: quoteOf(card, strips, t, { bars: 2, now }), now }), picked = why ? { why } : pickDay(model, when, { t, today, report: reportOf(cardX) });
   if (picked.why) return nothing(picked.why, picked.offer);
-  if (picked.joined) return nothing("No option of " + t + " expires on " + shortDay(picked.day) + ", so no smile is drawn for it.");
+  if (picked.joined) return nothing("No " + shortDay(picked.day) + " curve of " + t + " is stored; " + (picked.joined[0] ? "those beside it are " + shortDay(picked.joined[0]) + " and " + shortDay(picked.joined[1]) : "the first is " + shortDay(picked.joined[1])) + ".", { t, exp: picked.joined[1], dates: heldDays(model).map((q) => ({ e: q.expiry, n: q.s })) });
   const e = engineAt(card, picked.day), slice = e && sliceFromSummary(e), kq = e && Array.isArray(e.smile.kq) && fin(e.smile.kq[0]) !== null && fin(e.smile.kq[1]) !== null ? e.smile.kq : null;
   if (!slice || !kq) return nothing("The " + shortDay(picked.day) + " curve of " + t + " could not be read.");
   const F = slice.F, sk = skewMetrics(slice), curve = Array.from({ length: VIEW.curve }, (_, i) => { const k = kq[0] + ((kq[1] - kq[0]) * i) / (VIEW.curve - 1); return [round(F * Math.exp(k), 4), round(sliceVolK(slice, k), 5)]; }).filter((x) => x[1] !== null);
@@ -204,7 +204,7 @@ export function smileLook(card, { ticker: t, when = null } = {}, { cardX = null,
   return { facts, used: 1, view: envelope("smile", t + " smile for " + on, { ...stamped(card), t, sub: fitSaid(fit) || null, open: [["SURF", t], ["MAP", t]],
     figures: [figure("At the money", atm, "pct", { k: "atm" }), rr === null ? null : figure("25\u0394 put less call", rr, "pts", { k: "skew", signed: true }), fly === null ? null : figure("25\u0394 wings less at the money", fly, "pts", { k: "fly", signed: true })].filter(Boolean),
     exp: picked.day, F: round(F, 4), spot: round(readSpot(card), 4), atm: kept(atm), curve, ticks: ticks || [], put25: p25 === null ? null : round(p25, 4), call25: c25 === null ? null : round(c25, 4), read: readBack(t, picked, model, null), note: ticks ? null : "The quotes behind this curve are not stored.",
-    line: steep ? (old ? "On " + old + " a" : "A") + " 25-delta put " + (old ? "carried " : "carries ") + points(Math.abs(rr)) + " volatility points " + (rr >= 0 ? "more" : "less") + " than the call." : t + "'s " + on + " volatility was " + pct(atm) + " at the money." + (old ? " That was on " + old + "." : "") }) };
+    line: steep && level !== true ? (old ? "On " + old + " a" : "A") + " 25-delta put " + (old ? "carried " : "carries ") + points(Math.abs(rr)) + " volatility points " + (rr >= 0 ? "more" : "less") + " than the call." : level === true ? (old ? "On " + old + " " : "") + t + "'s " + on + " volatility " + (old ? "was " : "is ") + pct(atm) + " at the money." + (steep ? " Its 25-delta put " + (old ? "carried " : "carries ") + points(Math.abs(rr)) + " points " + (rr >= 0 ? "more" : "less") + " than the call." : "") : t + "'s " + on + " volatility was " + pct(atm) + " at the money." + (old ? " That was on " + old + "." : "") }) };
 }
 
 export const reportOf = (cardX) => (cardX && cardX.earnings && cardX.earnings.next) || null;

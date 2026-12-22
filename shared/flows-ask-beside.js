@@ -2,7 +2,8 @@ import { VIEW, MEASURES, columnOf, dayOf, envelope, fact, fin, kept, listed, not
 import { formatFixed } from "./flows-display-round.js";
 import { clock } from "./flows-time.js";
 import { clocked, past, standing } from "./flows-ask-clock.js";
-import { quoteOf } from "./flows-ask-names.js";
+import { candlesOf, quoteOf } from "./flows-ask-names.js";
+import { RELATIONS, marketResidual, rankCorr, returnsOn, windowDates } from "./flows-relations.js";
 
 const COMPARED = Object.freeze(["chg", "iv30", "ivp", "vrp", "sig", "tilt", "gexAdv", "si", "mcap"]);
 
@@ -24,9 +25,9 @@ function quoted(card, universe, strips, t, now) {
   return { px: row("px"), chg: row("chg"), src: "universe", live: false, running: false, at: str(universe.generatedAt), session: day, closes: {} };
 }
 
-function levelsSaid(rows, old) {
+function levelsSaid(rows, old, noun = "volatility", shown = pct) {
   const top = rows[0], low = rows[rows.length - 1], many = rows.length > 2;
-  return (old ? "On " + old + " " : "") + top[0] + "'s volatility " + (old ? "was " : "is ") + (many ? "highest, " : "") + pct(top[1]) + ", " + low[0] + "'s " + (many ? "lowest, " : "") + pct(low[1]) + ".";
+  return (old ? "On " + old + " " : "") + top[0] + "'s " + noun + " " + (old ? "was " : "is ") + (many ? "highest, " : "") + shown(top[1]) + ", " + low[0] + "'s " + (many ? "lowest, " : "") + shown(low[1]) + ".";
 }
 
 function yearsSaid(rows, old) {
@@ -34,7 +35,34 @@ function yearsSaid(rows, old) {
   return top[0] + "'s " + (old ? "stood " : "stands ") + first + (first.startsWith("above") ? " of its year" : "") + ", " + low[0] + "'s " + end(low[1]) + ".";
 }
 
-export function compareLook(cards, { tickers = [] } = {}, { universe = null, strips = null, relations = null, now = null } = {}) {
+const barsOf = (card) => candlesOf(card).map(([d, c]) => ({ d, c }));
+
+export function pairOf(cards, a, b, session = null) {
+  const fund = cards.get(RELATIONS.MARKET), dates = fund ? windowDates(barsOf(fund), session, RELATIONS.WINDOW) : null;
+  if (!dates || a === RELATIONS.MARKET || b === RELATIONS.MARKET) return null;
+  const m = returnsOn(dates, barsOf(fund)), raw = [a, b].map((t) => returnsOn(dates, barsOf(cards.get(t)))), [x, y] = raw.map((e) => marketResidual(e, m)), got = x && y ? rankCorr(x.e, y.e) : null;
+  return got && got.r !== null && got.n >= RELATIONS.MIN_DAYS ? { r: got.r, n: got.n, whole: rankCorr(raw[0], raw[1]).r } : null;
+}
+
+const together = (a, b, r) => (r >= RELATIONS.FLOOR ? a + " and " + b + " move together beyond the market, a rank correlation of " : a + " and " + b + (r <= -RELATIONS.FLOOR ? " move against each other" : " move on their own") + " beyond the market, correlation ") + formatFixed(r, { dp: 2 }) + ".";
+
+function pairsSaid(names, pairs, relations) {
+  const other = names.length === 2 && names.includes(RELATIONS.MARKET) ? names.find((t) => t !== RELATIONS.MARKET) : null, rel = other && relations ? relations(other) : null;
+  if (rel && fin(rel.beta) !== null) return other + "'s beta to " + RELATIONS.MARKET + " is " + formatFixed(rel.beta, { dp: 2 }) + (fin(rel.r2) === null ? "." : "; " + RELATIONS.MARKET + " explains " + pct(rel.r2, 0) + " of its moves.");
+  if (!pairs.length) return "The correlation of " + listed(names) + " could not be measured.";
+  const top = pairs.reduce((x, y) => (y.r > x.r ? y : x));
+  return names.length === 2 ? together(top.a, top.b, top.r) + (fin(top.whole) === null ? "" : " With the market's own moves left in, " + formatFixed(top.whole, { dp: 2 }) + ".") : "Of these, " + top.a + " and " + top.b + " track each other most, a rank correlation of " + formatFixed(top.r, { dp: 2 }) + ".";
+}
+
+function rowSaid(names, r, { quotes, one, old }) {
+  const all = names.map((t, i) => [t, r.v[i]]).filter((x) => x[1] !== null), gone = names.filter((_, i) => r.v[i] === null), m = MEASURES[r.key], shown = (v) => said(r.unit, v, r), lost = gone.length ? "No " + (m.line || m.label) + " of " + listed(gone) + " is stored." : "";
+  if (all.length < 2) return lost;
+  all.sort((a, b) => b[1] - a[1]);
+  if (r.key === "chg") return (one ? (quotes[0].running ? "So far today " : "On " + shortDay(quotes[0].session) + " ") : "") + all[0][0] + (one && quotes[0].live ? " is " : " moved ") + shown(all[0][1]) + ", " + all.slice(1, 3).map((x) => x[0] + " " + shown(x[1])).join(", ") + "." + (lost ? " " + lost : "");
+  return levelsSaid(all, old, m.line || m.label, shown) + (lost ? " " + lost : "");
+}
+
+export function compareLook(cards, { tickers = [], by = null } = {}, { universe = null, strips = null, relations = null, now = null } = {}) {
   const names = tickers.filter((t) => cards.get(t) || rowOf(universe, t)).slice(0, VIEW.names);
   if (names.length < 2) return nothing("Fewer than two of the names asked are stored, so nothing was compared.");
   const quotes = names.map((t) => quoted(cards.get(t), universe, strips, t, now)), first = names.map((t) => cards.get(t)).find((c) => c && dayOf(c.sessionDate)) || null, one = quotes.every((q) => q.session === quotes[0].session), moving = quotes.find((q) => q.src === "strips" && q.at) || null;
@@ -44,7 +72,8 @@ export function compareLook(cards, { tickers = [] } = {}, { universe = null, str
     const v = key === "chg" ? quotes.map((q) => q.chg) : own.every((x) => x !== null) ? own : names.map((t, i) => (rowOf(universe, t) || (() => null))(key) ?? own[i]);
     return { key, label: m.label, unit: m.unit, dp: m.dp, signed: m.signed, v: v.map(kept), p: v.map((x, i) => (key === "ivp" ? x : col && !(key === "chg" && quotes[i].session !== session) ? shareBelow(col, x) : null)) };
   }).filter((r) => r.v.some((x) => x !== null));
-  const rel = names.length === 2 && relations ? relations(names[0]) : null, pair = (rel && Array.isArray(rel.partners) ? rel.partners : []).find((p) => p && p.t === names[1] && fin(p.r) !== null) || null, slug = names.join("-"), facts = [];
+  const held = (a, b) => { const rel = relations ? relations(a) : null; return (rel && Array.isArray(rel.partners) ? rel.partners : []).find((p) => p && p.t === b && fin(p.r) !== null) || null; };
+  const pairs = names.length !== 2 && by !== "partners" ? [] : names.flatMap((a, i) => names.slice(i + 1).map((b) => { const own = by === "partners" ? pairOf(cards, a, b, session) : null, p = held(a, b) || held(b, a) || own; return p && { a, b, r: p.r, whole: own && own.whole }; })).filter(Boolean), pair = names.length === 2 ? pairs[0] || null : null, slug = names.join("-"), facts = [];
   const day = (q) => (q.running ? (q.live ? "on the day" : "at " + clock(q.at)) : "on " + shortDay(q.session));
   for (const r of rows) {
     if (r.v.filter((x) => x !== null).length < 2) continue;
@@ -56,5 +85,5 @@ export function compareLook(cards, { tickers = [] } = {}, { universe = null, str
   const iv = rows.find((r) => r.key === "iv30"), levels = iv && iv.v.every((x) => x !== null) ? names.map((t, i) => [t, iv.v[i]]).sort((a, b) => b[1] - a[1]) : null, old = past(session, now);
   return { facts, used: facts.length, view: envelope("compare", listed(names) + " side by side", { at: moving ? moving.at : at, session: moving ? moving.session : session, ...clocked(moving), base: moving && moving.session !== session ? session : null, sub: n ? "Placed among " + n + " names" : null, open: names.map((t) => ["PRICE", t]), names, rows, r: pair ? pair.r : null,
     quotes: quotes.map((q) => ({ px: round(q.px, 4), chg: kept(q.chg), live: Boolean(q.live), session: q.session })), days: Number.isFinite(days) ? days : 0, series: series.map((c) => (c ? c.slice(-days).map((x, _, a) => round(x / a[0] - 1, 5)) : null)),
-    line: levels ? levelsSaid(levels, old) + (full ? " " + yearsSaid(names.map((t, i) => [t, ivp.v[i]]).sort((a, b) => b[1] - a[1]), old) : "") : null }) };
+    line: by === "partners" ? pairsSaid(names, pairs, relations) : rows.some((r) => r.key === by) && by !== "iv30" ? rowSaid(names, rows.find((r) => r.key === by), { quotes, one, old }) : levels ? levelsSaid(levels, old) + (full ? " " + yearsSaid(names.map((t, i) => [t, ivp.v[i]]).sort((a, b) => b[1] - a[1]), old) : "") : null }) };
 }
