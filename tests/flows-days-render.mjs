@@ -184,6 +184,7 @@ const PLANTS = [
   ["a middle drawn when nothing matched", ["none"], { [SCRIPT]: (s) => once(s, "middle: q.middle ? line(q.middle, 0) : null,", "middle: line(q.middle || fan[2], 0),") }],
   ["a fund listed with measures it does not have", ["fund"], { [SCRIPT]: (s) => once(s, "MEASURES.filter((m) => !(lack && q.left.includes(m[0])))", "MEASURES") }],
   ["a history still on its way read as none", ["late"], { [SCRIPT]: (s) => once(s, 'if (raw.hist && raw.hist.loading) { say("Reading this name\'s year of sessions."); return; }', "") }],
+  ["a waiting module that says it is quiet", ["late"], { [TICKER]: (s) => once(s, 'ST("quiet", "The comparison loads when this module comes into view.", "Loading")', 'ST("quiet", "The comparison loads when this module comes into view.")') }],
   ["a row of dates too short for a thumb", ["phone"], { [SHEET]: (s) => once(s, "min-width: 0; height: 44px;", "min-width: 0; height: 30px;") }],
   ["labels that meet on a phone", ["phone"], { [SCRIPT]: (s) => once(s, "if (n > 1 || L.step > 32) s(", "if (true) s(") }],
   ["a drawing that keeps its first width", ["page"], { [SCRIPT]: (s) => once(s, "const w = Math.round(stage.clientWidth), ht", "const w = 640, ht") }],
@@ -199,14 +200,14 @@ async function world(x, { html = PLAIN, mutate = {}, viewport = { width: 1440, h
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);
   const W = { page, errors: [], asked: [], open: () => {} };
-  const gate = hold ? new Promise((done) => { W.open = done; }) : Promise.resolve();
+  const held = new Promise((done) => { W.open = done; }), gate = hold === true ? held : null, files = hold === "files" ? held : null;
   page.on("pageerror", (e) => W.errors.push(String(e)));
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     const json = (body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
-      if (/ticker-days|quant-analogue/.test(u.pathname)) W.asked.push(u.pathname);
+      if (/ticker-days|quant-analogue/.test(u.pathname)) { W.asked.push(u.pathname); await files; }
       if (!fs.existsSync(f) || u.pathname === lost) return route.fulfill({ status: 404, body: "" });
       if (mutate[u.pathname]) return route.fulfill({ contentType: MIME[path.extname(f)], body: mutate[u.pathname](fs.readFileSync(f, "utf8")) });
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
@@ -359,7 +360,15 @@ const WORLDS = {
     } finally { await w.close(); }
   },
   async late(mutate, rule) {
-    const x = NAMES.quiet, w = await world(x, { mutate, hold: true });
+    const x = NAMES.quiet, y = await world(x, { mutate, hold: "files" });
+    try {
+      await y.page.click('#ftDock [data-mod="m-days"]');
+      await y.page.waitForFunction(() => document.querySelector("#m-days .ui-silent"));
+      rule("WHILE ITS FILES ARE ON THEIR WAY the module says it is loading, never that it is quiet", await y.page.evaluate(() => { const n = document.querySelector("#m-days .ui-silent"); return n.querySelector(".ui-silent-t").textContent === "Loading" && n.getAttribute("aria-label") === "Loading: Days like this"; }));
+      y.open();
+      rule("and it is drawn in the same place when they land", await y.page.waitForFunction(() => document.querySelector("#m-days .dy-svg .dy-path") && !document.querySelector("#m-days .ui-silent"), null, { timeout: 9000 }).then(() => true, () => false));
+    } finally { await y.close(); }
+    const w = await world(x, { mutate, hold: true });
     try {
       await openDays(w);
       const a = await facts(w.page);
@@ -369,7 +378,7 @@ const WORLDS = {
       await settle(w.page);
       const b = await facts(w.page);
       rule("and when it lands the open module is read once, whole", b.dy && b.known.length === 9 && b.head === wantStory(x)[0] && b.read === caseSaid(x.q.cases[nearestOf(x.q)]));
-      return w.errors;
+      return y.errors.concat(w.errors);
     } finally { await w.close(); }
   },
   async phone(mutate, rule) {

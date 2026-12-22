@@ -3144,7 +3144,7 @@
 
   function buildDays(card) {
     if (!UI.defer || !$("ftDays") || !candlesOf(card).length) return;
-    const host = DAYS.host || (DAYS.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The comparison loads when this module comes into view."), "Days like this", 140)));
+    const host = DAYS.host || (DAYS.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The comparison loads when this module comes into view.", "Loading"), "Days like this", 140)));
     const raw = { card, hist: STATE.hist };
     mod({ id: "m-days", title: "Days like this", span: [12, 12], st: OK, body: [host], index: 4,
       info: () => { const f = window.FlowsUI.daysLike; return f ? f.info() : { lead: "The comparison loads when this module comes into view." }; } });
