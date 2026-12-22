@@ -15,7 +15,10 @@ export function gammaBars(card) {
   return { bars, n: used.length, front: used.length > 1 ? str(days[front]) : null, last: used.length ? str(days[used[used.length - 1]]) : null };
 }
 
-export function gammaLook(card, { ticker: t } = {}, { strips = null, now = null } = {}) {
+const ASKED = Object.freeze({ flip: "gamma flip", call: "call wall", put: "put wall", pain: "max pain" });
+const apart = (k, px) => { const d = k / px - 1; return Math.abs(d) < 5e-4 ? "level with the price" : pct(Math.abs(d)) + (d > 0 ? " above" : " below") + " the price"; };
+
+export function gammaLook(card, { ticker: t, level = null } = {}, { strips = null, now = null } = {}) {
   if (!card || !card.panels) return nothing("No card is stored for " + t + ", so nothing about it was drawn.");
   const held = gammaBars(card), read = held ? held.bars.filter((x) => x[1] !== null) : [], at = str(card.generatedAt), day = dayOf(card.sessionDate), lv = levelsOf(card), q = quoteOf(card, strips, t, { bars: 2, now });
   if (!held) return nothing("No dealer gamma by strike is stored for " + t + ".");
@@ -37,10 +40,13 @@ export function gammaLook(card, { ticker: t } = {}, { strips = null, now = null 
     figure("Largest of these strikes", strikeOf(peak[0]), "text", { k: "gexPeak", note: money(peak[1], true) }),
     lv.flip === undefined ? null : figure("Gamma flip", price(lv.flip), "text", { k: "flip", note: q.px === null ? null : pct(lv.flip / q.px - 1, 1, true) + " from the price" }),
   ].filter(Boolean);
-  const split = side !== null && side !== part, nearest = n === 1 ? "in the nearest expiry" : "in the nearest " + n;
+  const split = side !== null && side !== part, nearest = n === 1 ? "in the nearest expiry" : "in the nearest " + n, one = Object.hasOwn(ASKED, level || "") ? level : null, own = one && lv[one], where = own === undefined || own === null || q.px === null ? null : one === "flip" ? t + "'s dealer gamma changed sign at " + price(own) + ", " + apart(own, q.px) + "." : t + "'s " + ASKED[one] + " stood at " + strikeOf(own) + ", " + apart(own, q.px) + ".";
   return { facts, used: facts.length, view: envelope("gamma", t + " dealer gamma by strike", { at, session: day, live: false, t, sub: "Open interest, " + count(n, "nearest expiry", "nearest expiries") + (held.last ? ", to " + shortDay(held.last) : ""), open: [["GEX", t], ["HEDGE", t]],
     figures, rows, front: held.front, spot: round(q.px ?? readSpot(card), 4), levels: { ...lv }, cover, note: "Dealers long calls, short puts: the feed's convention.",
-    line: side === null ? t + "'s dealer gamma peaked at " + strikeOf(peak[0]) + " " + nearest + "."
-      : split ? "Dealers were " + side + " gamma in " + t + " overall, but " + part + " " + nearest + "."
-        : "Dealers were " + side + " gamma in " + t + "; the largest near strike is " + strikeOf(peak[0]) + "." }) };
+    line: where ? where
+      : one ? "No " + ASKED[one] + " of " + t + (one === "pain" ? " is printed: too little expires to read one." : " is stored.")
+        : side === null ? t + "'s dealer gamma peaked at " + strikeOf(peak[0]) + " " + nearest + "."
+          : split ? "Dealers were " + side + " gamma in " + t + " overall, but " + part + " " + nearest + "."
+            : lv.flip !== undefined && q.px !== null ? "Dealers were " + side + " gamma in " + t + "; it changes sign at " + price(lv.flip) + "."
+              : "Dealers were " + side + " gamma in " + t + "; the largest near strike is " + strikeOf(peak[0]) + "." }) };
 }

@@ -12,7 +12,7 @@ import { nameLook, oddsLook, smileLook, volLook } from "./flows-ask-names.js";
 import { gammaLook } from "./flows-ask-gamma.js";
 import { compareLook } from "./flows-ask-beside.js";
 import { contractLook, moveLook } from "./flows-ask-contract.js";
-import { defineLook } from "./flows-ask-define.js";
+import { MARKET_OWN, defineLook } from "./flows-ask-define.js";
 import { SECTOR_FUND, sectorsLook, tideLook } from "./flows-ask-day.js";
 import { boardLook, flaggedView, heldOf, ledgerView, movesView, partnersView, rankLook } from "./flows-ask-market.js";
 import { RELEASE_SAID, drugsAhead, eventsView, macroEnd, macroRows, reachOf, reportsView, spanSaid, timedRows } from "./flows-ask-calendar.js";
@@ -529,7 +529,7 @@ export function eventsFacts(payload, { ticker = "", days = 5, about = null, when
     if (!macro || macro.status !== "ok" || !Array.isArray(macro.rows)) silences.push("The macro calendar was not read for the session.");
     else {
       const rows = macroRows(doc, reach, { now, event }), end = macroEnd(doc);
-      if (!rows.length && (event || when)) silences.push("No " + (event ? RELEASE_SAID[event] + " release" : "macro release") + " is dated " + window + (end && end < reach.to ? "; the stored calendar ends on " + shortDay(end) : "") + ".");
+      if (!rows.length && (event || when)) silences.push(end && end < reach.to ? "The stored calendar ends on " + shortDay(end) + " and holds no " + (event ? RELEASE_SAID[event] + " release" : "macro release") + (when ? " " + window : "") + "." : "No " + (event ? RELEASE_SAID[event] + " release" : "macro release") + " is dated " + window + ".");
       else facts.push(fact("events/macro/" + reach.from + "/" + reach.to, rows.length + (rows.length === 1 ? " macro release is" : " macro releases are") + " dated " + window + ".", "events", at, [], [put(null, "releases.n", String(rows.length), "macro releases in that window", { v: rows.length })]));
       for (const r of rows.slice(0, ASK_TOOL.macro)) {
         facts.push(fact("events/macro/" + r.at + "/" + r.name, r.name + (r.period ? " for " + r.period : "") + " is due on " + shortDay(r.day) + " at " + clock(r.ms) + (r.prev && /[%KMB]$/.test(r.prev) ? ", the reading before it " + r.prev : "") + ".", "events", at));
@@ -584,7 +584,7 @@ const KEYS = Object.freeze({
   flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), rank: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], tide: () => ["market"], sectors: () => ["breadth", "market"], reports: (c) => (c.ticker ? PRICED(c.ticker) : ["events", "universe"]), relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
   name: (c) => PRICED(c.ticker), vol: (c) => PRICED(c.ticker), move: (c) => PRICED(c.ticker), gamma: (c) => ["card:" + c.ticker, "strips"],
   smile: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], odds: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], contract: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips", "alerts"],
-  define: (c) => (c.ticker ? PRICED(c.ticker) : ["universe"]), compare: (c) => [...c.tickers.map((t) => "card:" + t), "relations", "strips", "universe"],
+  define: (c) => (c.ticker ? PRICED(c.ticker) : Object.hasOwn(MARKET_OWN, c.key || "") ? ["night"] : ["universe"]), compare: (c) => [...c.tickers.map((t) => "card:" + t), "relations", "strips", "universe"],
 });
 
 export function toolKeys(plan) {
@@ -627,7 +627,7 @@ function relationsLook(d, c) {
 }
 
 const cardOf = (d, t) => (d.cards && d.cards.get(t)) || {};
-const ofCard = (look) => (d, c) => { const { card = null, cardX = null } = cardOf(d, c.ticker); return look(card, c, { universe: d.universe || null, strips: d.strips || null, quotes: d.quotes || null, alerts: d.alerts || null, now: finite(d.now) ? d.now : null, today: d.today || null, cardX }); };
+const ofCard = (look) => (d, c) => { const { card = null, cardX = null } = cardOf(d, c.ticker); return look(card, c, { universe: d.universe || null, strips: d.strips || null, quotes: d.quotes || null, alerts: d.alerts || null, night: d.night || null, now: finite(d.now) ? d.now : null, today: d.today || null, cardX }); };
 
 function flaggedLook(d, c) {
   if (!d.alerts) return { facts: [], used: 0, silence: "The session's flagged windows could not be read." };

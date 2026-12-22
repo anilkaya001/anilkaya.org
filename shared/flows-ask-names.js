@@ -9,7 +9,7 @@ import { skewMetrics, sliceVolK } from "./flows-quant-smile.js";
 import { sliceFromSummary } from "./flows-quant-card.js";
 import { parseOsi } from "./flows-flowlab.js";
 import { quoted } from "./flows-quant-odds.js";
-import { askedOf, bandOf, byDay, chanceLine, chanceOf, chanceSaid, chanceText, eventSaid, fitOf, fitSaid, heldDays, hillOf, modelOf, ownChance, ownLaw, pickDay, quotesAt, quotesText, rest, share, spotAt } from "./flows-ask-chance.js";
+import { askedOf, bandOf, byDay, chanceLine, chanceOf, chanceText, eventSaid, fitOf, fitSaid, heldDays, hillOf, modelOf, ownChance, ownLaw, pickDay, pricedSaid, quotesAt, quotesText, rest, share, spotAt } from "./flows-ask-chance.js";
 
 const LEVEL = Object.freeze({ call_wall: "call", put_wall: "put", max_pain: "pain", zero_gamma: "flip" });
 const LEVEL_SAY = Object.freeze({ call: "call wall", put: "put wall", flip: "gamma flip", pain: "max pain" });
@@ -108,28 +108,39 @@ export function nameLook(card, { ticker: t, price: asked = null, beside = false 
 const ownSaid = (own) => (own >= 100 ? "the highest of its year" : own <= 0 ? "the lowest of its year" : "above " + own + "% of its year");
 
 export function volLook(card, { ticker: t } = {}, { cardX = null, strips = null, universe = null, now = null } = {}) {
-  if (!card || !card.x || !card.x.vol) return missing(t);
+  if (!card || !card.x || !card.x.vol) return volFromRow(t, universe, strips, now);
   const v = card.x.vol, cone = cardX && cardX.cone && cardX.cone.status === "ok" && Array.isArray(cardX.cone.tenors) ? cardX.cone.tenors : [], at = str(card.generatedAt), P = card.panels || {}, pm = P.pricedMove && P.pricedMove.status === "ok" ? P.pricedMove : null;
   const iv = fin(v.iv30), own = yearShare(universe, t, fin(v.iv30Pct)), rv = fin(v.rv21), rvp = fin(v.rv21Pct) === null ? null : round(100 * v.rv21Pct, 0), model = pm && fin(pm.rvForwardGrade) >= 1 ? fin(pm.rvForward) : null, day = dayOf(card.sessionDate), n = ivNow(strips, t, day, now);
   if (iv === null) return nothing("No implied volatility is stored for " + t + ".");
   const tenors = cone.filter((x) => x && fin(x.days) !== null && fin(x.iv) !== null && fin(x.median) !== null)
     .map((x) => ({ d: x.days, iv: kept(x.iv), lo: kept(x.min), q1: kept(x.q1), md: kept(x.median), q3: kept(x.q3), hi: kept(x.max), p: fin(x.pct) === null ? null : round(x.pct * 100, 0) })).sort((a, b) => a.d - b.d);
+  return volSaid(t, { iv, own, rv, rvp, model, day, at, tenors, n, span: "Realised, 21 sessions", said: "the last 21 sessions", src: "card", stamp: stamped(card) });
+}
+
+function volFromRow(t, universe, strips, now) {
+  const row = rowOf(universe, t), iv = row ? row("iv30") : null;
+  if (iv === null) return missing(t);
+  const at = str(universe.generatedAt), day = dayOf(universe.sessionDate);
+  return volSaid(t, { iv, own: yearShare(universe, t, null), rv: row("rv20"), rvp: null, model: null, day, at, tenors: [], n: ivNow(strips, t, day, now), span: "Realised, a month", said: "the past month", src: "universe", stamp: { at, session: day, live: false } });
+}
+
+function volSaid(t, { iv, own, rv, rvp, model, day, at, tenors, n, span, said, src, stamp }) {
   const gap = rv === null ? null : iv - rv, vs = model === null ? null : iv - model, word = richness(own, gap);
   const figures = [
     impliedFigure(iv, own, null, day),
     n ? figure("30-day implied, " + ivWhen(n), n.v, "pct", { k: "ivnow", note: Math.abs(n.v - iv) < 5e-4 ? "level since the close" : points(n.v - iv, 1, true) + " points since" }) : null,
-    rv === null ? null : figure("Realised, 21 sessions", rv, "pct", { k: "rv", rail: rvp, note: ofYear(rvp) }),
+    rv === null ? null : figure(span, rv, "pct", { k: "rv", rail: rvp, note: ofYear(rvp) }),
     gap === null ? null : figure("Implied less realised", gap, "pts", { k: "vrp", signed: true }),
     model === null ? null : figure("Site's model, 30 days", model, "pct", { k: "model", note: "implied " + gapSaid(vs), spare: true }),
   ].filter(Boolean);
-  const facts = impliedFacts("vol/" + t, t, iv, own, n, day, "card", at);
-  if (rv !== null) facts.push(fact("vol/" + t + "/realised", t + " realised a volatility of " + pct(rv) + " over the last 21 sessions, and the implied stood " + gapSaid(gap, "it") + ".", "card", at, [t], [put(t, "rv", pct(rv), "realised volatility over 21 sessions", { v: rv }), put(t, "gap", gapSaid(gap), "implied against realised", { v: gap, side: gap > 0 ? "over" : gap < 0 ? "under" : null })]));
-  if (word !== null && word !== "ordinary") facts.push(fact("vol/" + t + "/word", "By its share of the year and its gap to realised together, " + t + "'s volatility is " + (word === "mixed" ? "mixed: the two do not agree" : word) + ".", "card", at, [t], [put(t, "word", word, "rich, cheap or mixed", { side: word })]));
+  const facts = impliedFacts("vol/" + t, t, iv, own, n, day, src, at);
+  if (rv !== null) facts.push(fact("vol/" + t + "/realised", t + " realised a volatility of " + pct(rv) + " over " + said + ", and the implied stood " + gapSaid(gap, "it") + ".", src, at, [t], [put(t, "rv", pct(rv), "realised volatility over " + said, { v: rv }), put(t, "gap", gapSaid(gap), "implied against realised", { v: gap, side: gap > 0 ? "over" : gap < 0 ? "under" : null })]));
+  if (word !== null && word !== "ordinary") facts.push(fact("vol/" + t + "/word", "By its share of the year and its gap to realised together, " + t + "'s volatility is " + (word === "mixed" ? "mixed: the two do not agree" : word) + ".", src, at, [t], [put(t, "word", word, "rich, cheap or mixed", { side: word })]));
   if (model !== null) facts.push(fact("vol/" + t + "/model", "The site's model puts " + t + "'s volatility over the next 30 days at " + pct(model) + ", and the implied stood " + gapSaid(vs, "it") + ".", "card", at, [t], [put(t, "rv.model", pct(model), "the site's model of the next 30 days' volatility", { v: model })]));
   const near = tenors[0], far = tenors[tenors.length - 1];
   if (near && far && near !== far) facts.push(fact("vol/" + t + "/term", t + "'s implied volatility runs from " + pct(near.iv) + " at " + near.d + " days to " + pct(far.iv) + " at " + far.d + " days.", "card-x", at, [t], [put(t, "iv" + near.d, pct(near.iv), "implied volatility at " + near.d + " days", { v: near.iv }), put(t, "iv" + far.d, pct(far.iv), "implied volatility at " + far.d + " days", { v: far.iv })]));
   const both = own === null ? null : gap === null ? ownSaid(own) : ownSaid(own) + ", " + (Math.abs(gap) < 5e-4 ? "level with realised" : points(Math.abs(gap)) + " points " + (gap > 0 ? "over" : "under") + " realised");
-  return { facts, used: facts.length, view: envelope("vol", t + " implied volatility against its own year", { ...stamped(card), t, sub: tenors.length ? "By days to expiry, " + pct(near.iv, 0) + " to " + pct(far.iv, 0) : null, open: [["VOL", t], ["MAP", t]], figures, tenors, iv: kept(iv), rv: kept(rv), model: kept(model), now: n ? { v: kept(n.v), at: n.at } : null, word,
+  return { facts, used: facts.length, view: envelope("vol", t + " implied volatility against its own year", { ...stamp, t, sub: tenors.length ? "By days to expiry, " + pct(near.iv, 0) + " to " + pct(far.iv, 0) : null, open: [["VOL", t], ["MAP", t]], figures, tenors, iv: kept(iv), rv: kept(rv), model: kept(model), now: n ? { v: kept(n.v), at: n.at } : null, word,
     line: both === null ? t + "'s 30-day implied volatility was " + pct(iv) + " on " + shortDay(day) + "." : t + "'s volatility is " + (word === null ? pct(iv) : word) + ": " + both + "." }) };
 }
 
@@ -194,7 +205,7 @@ export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes 
   const kq = quoted(model, s), band = bandOf(model, s), half = band[1] !== null && band[3] !== null ? price(band[1]) + " to " + price(band[3]) : null, exact = p && share(p[0]) === share(p[1]), text = p && chanceText(p), id = "odds/" + t + "/" + picked.day, event = eventSaid(t, asked.kind === "either" ? { ...asked, kind: "above", side: "above" } : asked, on, s === 0 || picked.today);
   const by = asked.kind === "where" || asked.kind === "either" ? byDay(model, { ...asked, kind: "above", k: asked.k ?? S }) : byDay(model, asked), hill = hillOf(model, s, [asked.k, asked.lo, asked.hi, S]), marks = [asked.k, asked.lo, asked.hi].filter((x) => x !== null).map((x) => round(x, 4));
   const says = asked.kind === "where" ? (half ? "Options place half of " + t + "'s " + on + " finishes between " + price(band[1]) + " and " + price(band[3]) + "." : t + "'s quotes do not reach across the middle half on " + on + ".")
-    : asked.kind === "either" ? "Options price " + (loose ? "about " : "") + chanceSaid(p) + " " + t + " finishes above " + K + ", " + rest(p[0]) + " below" + (s === 0 || picked.today ? ", today." : ", on " + on + ".")
+    : asked.kind === "either" ? pricedSaid(p, loose) + " " + t + " finishes above " + K + ", " + rest(p[0]) + " below" + (s === 0 || picked.today ? ", today." : ", on " + on + ".")
       : chanceLine(p, event, on, loose || asked.kind === "touch", leads ? range : null);
   const second = leads ? " The fitted curve says " + text + "." : asked.kind === "touch" && finish && !asked.stay ? " Finishing " + (asked.k > S ? "above" : "below") + " it is " + chanceText(finish) + "." : "";
   const beyond = Boolean(kq) && marks.some((x) => x < kq[0] * 0.995 || x > kq[1] * 1.005), end = beyond ? strikeOf(round(marks.some((x) => x > kq[1]) ? kq[1] : kq[0], 0)) : null;

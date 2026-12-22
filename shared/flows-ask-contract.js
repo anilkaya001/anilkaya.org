@@ -77,7 +77,7 @@ export function contractLook(card, { ticker: t, right = "C", strike: K, when = n
     greeks: g ? [["Delta", formatFixed(G.delta, { dp: 2 }), "for one dollar"], ["Gamma", formatFixed(G.gamma, { dp: 3 }), "delta for one dollar"], ["Vega", money(g.vegaPt, true), "a volatility point"], ["Theta", money(g.thetaDay, true), "a day"]] : [],
     read: { t, touch: false, dir: asked.side, lo: null, hi: null, unit: "price", k: K, right: cp, exp, today: exp === today, joined: null, dates: held.map((x) => ({ e: x.expiry, n: x.s })) },
     note: !two ? "No two-sided quote is stored for it." : !same ? "The quote and the curve are of two reads." : curve === null ? "No sound curve reaches this strike." : "Greeks are for one contract of 100 shares, at the quote's own read.",
-    line: p ? chanceLine(p, event, on, Boolean(fit && fit.loose)) : name + " was quoted at " + cents(bid) + " bid, " + cents(ask) + " ask." }) };
+    line: [two ? name + " was quoted at " + cents(bid) + " bid, " + cents(ask) + " ask." : null, p ? chanceLine(p, event, on, Boolean(fit && fit.loose)) : null].filter(Boolean).join(" ") }) };
 }
 
 const NO_REPORT = Object.freeze({ far: "No two expiries stand close enough to its report to price it.", noisy: "The report's premium is within the noise of the quotes.", "no-premium": "The expiries around its report carry no extra premium." });
@@ -99,7 +99,7 @@ function reportMove(t, card, cardX, q, when) {
   return { facts, used: facts.length, view: envelope("move", t + ", the move for its report", { at, session: day, live: false, t, sub: due ? "Next on " + shortDay(due) + (next.confirmed === true ? "" : ", not confirmed") : null, open: [["PRICE", t], ["EARN", null]],
     figures: [sd > 0 ? figure("One deviation, report alone", sd, "pm", { k: "erImplied", note: price(lo) + " to " + price(hi) }) : null, mid === null ? null : figure("Median past move", mid, "pm", { k: "pastMove", note: "over " + count(past.length, "report") })].filter(Boolean),
     report: due, sd: kept(sd), past, rows: [], spot: round(q.px, 4), closes: [], n: null, read: { t, exp: due, today: false, joined: null, dates: [] }, note: sd > 0 ? null : whyNot,
-    line: due && inside(due, when) !== null ? t + "'s next report is dated " + shortDay(due) + ", " + (inside(due, when) ? "inside" : "outside") + " the dates asked about." : sd > 0 ? "Options price " + pct(sd) + " either way for " + t + "'s report, one deviation." : mid === null ? whyNot : t + " moved " + pct(mid) + " at the median over its last " + count(past.length, "report") + "." }) };
+    line: due && inside(due, when) !== null ? t + "'s next report is dated " + shortDay(due) + ", " + (inside(due, when) ? "inside" : "outside") + " the dates asked about." : sd > 0 ? "Options price " + pct(sd) + " either way for " + t + "'s report" + (mid === null ? ", one deviation." : "; past ones moved " + pct(mid) + ".") : mid === null ? whyNot : t + " moved " + pct(mid) + " at the median over its last " + count(past.length, "report") + "." }) };
 }
 
 export function moveLook(card, { ticker: t, sessions = null, report = false, when = null } = {}, { cardX = null, strips = null, universe = null, now = null } = {}) {
