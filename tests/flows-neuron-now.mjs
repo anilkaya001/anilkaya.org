@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import * as LEAF from "../shared/flows-neuron-now.js";
 import * as SERVER from "../server/neuron-now.js";
+import * as STORY from "../shared/flows-now-story.js";
 import { holdMilli, modelInput } from "../shared/flows-ai.js";
 import { fakeD1 as plainD1 } from "./lib/d1-fake.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
@@ -33,93 +34,136 @@ const W = Object.freeze({
 const record = (rows, session = DAY) => ({ v: 2, key: "live:alerts", session, rows });
 const ALL = [W.pre, W.w1, W.w2, W.w3, W.w4, W.w5, W.w6, W.w7, W.w8];
 
-const FIRST_TEXT = "From 17:30 TRT to 17:35 TRT, 4 flagged windows drew $4.00M, led by SYX101 at $2.50M. The larger side was 80% calls, and the largest window was SYX101 call at the $130 strike for $2.00M. The premium with a stated side was 85% bullish by convention. This was 31% of the session's flagged premium so far.";
+const FIRST_TEXT = "One window of SYX101 calls carried 50% of the premium in the first 5 minutes. The stretch leaned bullish, 85% of what was sided.";
+const tideOf = (nets, start = OPEN) => ({ t: nets.map((_, i) => new Date(start + (i + 1) * 300000).toISOString()), net: nets.map((x) => x * 1000000) });
+
+function storyBattery(S) {
+  const bad = [];
+  const want = (cond, msg) => { if (!cond && !bad.includes(msg)) bad.push(msg); };
+  const T0 = OPEN, at = (n) => T0 + n * 300000;
+  const calm = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 9, 8, 6];
+  const r = S.tideRead(tideOf(calm), at(12), at(14)) || {};
+  want(r.net === 6000000 && r.move === -3000000, "the tide's move over the stretch: 9M at its start to 6M at its end (" + r.move + ")");
+  want(r.usual === 2000000 && r.ratio === 1.5 && r.edge === null, "against its usual two-step move of 2M (" + r.usual + ", " + r.ratio + ")");
+  want((S.tideRead(tideOf([5, 4, 3, 4, 5, 6, 5, 4, 5, 4, 3, 2, 1, 0]), at(12), at(14)) || {}).edge === "low", "a tide at its lowest reading is at its low of the day");
+  want((S.tideRead(tideOf([5, 4, 3, 4, 5, 6, 5, 4, 5, 6, 7, 8, 9, 10]), at(12), at(14)) || {}).edge === "high", "and at its highest at its high");
+  want(S.tideRead(tideOf(calm.slice(0, 11)), at(9), at(11)) === null, "a tide of under twelve steps says nothing");
+  want(S.tideRead(tideOf(calm), at(12), at(18)) === null, "nor one whose last step is more than fifteen minutes old");
+  want(S.tideRead(null, 0, 1) === null && S.tideRead({ t: ["x"], net: [1] }, 0, 1) === null, "nor one that cannot be read");
+  want((S.tideRead({ t: [...tideOf(calm).t, new Date(at(16)).toISOString()], net: [...tideOf(calm).net, 99000000] }, at(12), at(14)) || {}).net === 6000000, "a step after the stretch is not read");
+  const base = { windows: 6, lean: null, dayLean: null, tide: null, pace: 1, price: null, bigShare: 0.1, short: 0, opening: 0, sweep: 0 };
+  const ids = (o) => S.findingsOf({ ...base, ...o }).map((x) => x.id);
+  const weight = (o, id) => { const x = S.findingsOf({ ...base, ...o }).find((y) => y.id === id); return x ? x.weight : null; };
+  want(ids({}).length === 0, "nothing stands out of a plain stretch");
+  want(ids({ lean: 0.7, dayLean: 0.4 })[0] === "turn" && ids({ lean: 0.3, dayLean: 0.6 })[0] === "turn", "a lean against the day's is a turn");
+  want(ids({ lean: 0.59, dayLean: 0.4 })[0] === "even", "a stretch under sixty per cent one way is even");
+  want(ids({ lean: 0.7, dayLean: 0.54 })[0] === "lean", "a day under fifty-five per cent has no side to turn against");
+  want(ids({ lean: 0.8, dayLean: 0.68 })[0] === "harder" && ids({ lean: 0.8, dayLean: 0.7 })[0] === "lean", "twelve points past the day is harder, ten is not");
+  want(ids({ lean: 0.2, dayLean: 0.4 })[0] === "harder", "and so on the bearish side");
+  want(weight({ lean: 0.9, dayLean: 0.4, windows: 1 }, "turn") < weight({ lean: 0.9, dayLean: 0.4 }, "turn") / 2, "a turn on one window weighs less than half of one on six");
+  want(weight({ lean: 0.9, dayLean: 0.4, pace: 0.1 }, "turn") < weight({ lean: 0.9, dayLean: 0.4 }, "turn"), "and less on a thin stretch");
+  want(ids({ tide: { edge: "low", ratio: 1 } })[0] === "edge" && ids({ tide: { edge: null, ratio: 2 } })[0] === "tide" && ids({ tide: { edge: null, ratio: 1.9 } }).length === 0, "the tide speaks at an edge of its day or at twice its usual step");
+  want(ids({ windows: 3, bigShare: 0.35 })[0] === "one" && ids({ windows: 2, bigShare: 0.9 }).length === 0 && ids({ windows: 1, bigShare: 1 })[0] === "only", "one window stands out of three or more, and is the whole of one");
+  want(ids({ pace: 2 })[0] === "busy" && ids({ pace: 0.5 })[0] === "quiet" && ids({ pace: 1.9 }).length === 0 && ids({ pace: null }).length === 0, "twice the day's pace is busy, half is thin");
+  want(ids({ price: { t: "A", word: "bullish", move: -0.02 } })[0] === "price", "premium against the price stands out");
+  want(ids({ short: 0.6 })[0] === "short" && ids({ short: 0.59 }).length === 0 && ids({ short: 1, windows: 1 })[0] === "only" && ids({ short: 1, windows: 1 }).length === 1, "sixty per cent inside the week, and never of one window");
+  want(ids({ opening: 0.75 })[0] === "opening" && ids({ sweep: 0.75 })[0] === "sweep", "three quarters opening, or swept");
+  const many = S.findingsOf({ ...base, lean: 0.9, dayLean: 0.3, tide: { edge: "high", ratio: 3 }, pace: 3, bigShare: 0.8, price: { move: 0.05 }, short: 1, opening: 1, sweep: 1 });
+  want(many.length === 3 && many.every((x, i) => !i || many[i - 1].weight >= x.weight) && many.every((x) => x.weight >= 0 && x.weight <= 1), "three at most, the weightiest first");
+  return bad;
+}
+
+deep(storyBattery(STORY), [], "THE FINDINGS: what stands out of a stretch, at each line from both sides");
 
 function leafBattery(M) {
   const bad = [];
   const want = (cond, msg) => { if (!cond) bad.push(msg); };
-  const f = M.nowFacts(record(ALL), { fromMs: OPEN, toMs: ms("14:35:00"), session: DAY });
+  const at = (from, to, o = {}, rows = ALL) => M.nowFacts(record(rows), { fromMs: from, toMs: to, session: DAY, ...o });
+  const f = at(OPEN, ms("14:35:00"));
   const s = f.slots;
   want(f.n === 4, "the stretch holds the four windows that arrived after the open and by its end, by first-seen time (" + f.n + ")");
-  want(s.from === "17:30 TRT" && s.to === "17:35 TRT", "the stretch's ends in TRT (" + s.from + " " + s.to + ")");
-  want(s.windows === "4" && s.premium === "$4.00M", "count and premium (" + s.windows + " " + s.premium + ")");
-  want(s.rightSaid === "80% calls", "the larger right and its share (" + s.rightSaid + ")");
-  want(s.leanSaid === "85% bullish by convention", "puts on the bid side count as bullish: 2.85M of 3.35M sided (" + s.leanSaid + ")");
-  want(s.sided === "84%", "the sided share, 3.35M of 4.00M (" + s.sided + ")");
-  want(s.sweepShare === "80%" && s.openingShare === "50%" && s.shortShare === "58%", "sweep, opening and within-the-week shares, half away from zero (" + s.sweepShare + " " + s.openingShare + " " + s.shortShare + ")");
-  want(s.name1 === "SYX101" && s.name1Premium === "$2.50M" && s.name1Windows === "2" && s.name1Right === "calls" && s.name1Lean === "bullish", "the first name (" + [s.name1, s.name1Premium, s.name1Windows, s.name1Right, s.name1Lean].join(" ") + ")");
-  want(s.name2 === "SYX202" && s.name2Premium === "$1.20M" && s.name3 === "SYX303" && s.name3Premium === "$300K", "names by premium (" + [s.name2, s.name2Premium, s.name3, s.name3Premium].join(" ") + ")");
-  want(!("name3Lean" in s), "a name with no stated side has no lean slot");
-  want(s.big === "SYX101" && s.bigRight === "call" && s.bigStrike === "$130" && s.bigExpiry === "2026-12-12" && s.bigPremium === "$2.00M", "the largest window");
-  want(s.dayWindows === "5" && s.dayPremium === "$13.0M", "the session so far counts the window before the open too (" + s.dayWindows + " " + s.dayPremium + ")");
-  const g = M.nowFacts(record(ALL), { fromMs: ms("14:35:00"), toMs: ms("14:45:00"), session: DAY });
-  want(g.n === 2 && g.slots.name1 === "SYX202" && g.slots.name2 === "SYX404", "the next stretch starts after the last one's end (" + g.n + ")");
-  want(g.slots.leanSaid === "87% bullish by convention", "a stretch of a bid-side put and an ask-side call: 0.7M + 0.3M bullish of 1.15M sided (" + g.slots.leanSaid + ")");
-  const prevNote = { v: M.NOW_READ.v, session: DAY, from: OPEN, to: ms("14:35:00"), at: ms("14:35:00") + 1000, n: f.n, premium: f.premium, tickers: f.tickers.slice(0, 3), text: "x.", llm: false, model: null, guard: null };
-  const h = M.nowFacts(record(ALL), { fromMs: ms("14:35:00"), toMs: ms("14:45:00"), session: DAY, prev: prevNote });
-  want(h.slots.dayShare === "9%", "the stretch's share of the session so far, 1.3M of 14.3M (" + h.slots.dayShare + ")");
-  want(h.slots.vsPrev === "0.3x the premium of the stretch before", "against the stretch before, 1.3M over 4.0M (" + h.slots.vsPrev + ")");
-  want(h.slots.carry === "SYX202 also led the stretch before", "a leading name that led before is named (" + h.slots.carry + ")");
-  want(h.slots.bigShare === "69%" && !("topShare" in h.slots), "the largest window's share; no top-three share under four windows (" + h.slots.bigShare + ")");
-  want(!("dayLeanSaid" in h.slots), "the session's lean is withheld while too little of its premium has a stated side (the 9M window before the open states none)");
-  const sided = M.nowFacts(record(ALL.filter((r) => r !== W.pre)), { fromMs: ms("14:35:00"), toMs: ms("14:45:00"), session: DAY, prev: prevNote });
-  want(/ by convention$/.test(sided.slots.dayLeanSaid || ""), "the session's lean by the same convention once enough is sided (" + sided.slots.dayLeanSaid + ")");
-  want(s.dayShare === "31%" && !("vsPrev" in s) && !("carry" in s), "a first stretch is compared with the session before it only: its share, no earlier stretch (" + s.dayShare + ")");
-  const alone = M.nowFacts(record([W.w1]), { fromMs: OPEN, toMs: ms("14:35:00"), session: DAY });
-  want(!("dayShare" in alone.slots) && !("dayLeanSaid" in alone.slots), "with nothing held before the stretch there is no share of the session to say");
-  const lvl = M.nowFacts(record(ALL), { fromMs: ms("14:35:00"), toMs: ms("14:45:00"), session: DAY, prev: { ...prevNote, premium: 1250000 } });
-  want(lvl.slots.vsPrev === "level with the stretch before in premium", "within a quarter of the stretch before is level (" + lvl.slots.vsPrev + ")");
-  const other = M.nowFacts(record(ALL), { fromMs: ms("14:35:00"), toMs: ms("14:45:00"), session: DAY, prev: { ...prevNote, session: "2026-12-07" } });
-  want(!("vsPrev" in other.slots) && !("carry" in other.slots), "a note of another session is no comparison");
-  want(M.vetNow("From {{from}} to {{to}}, {{windows}} windows drew {{premium}}. {{carry}}. The stretch carried {{dayShare}} of the session so far; this was {{vsPrev}}.", h).ok, "a context sentence made of the context slots passes the vet");
-  const ctxRule = M.ruleNow(h);
-  want(ctxRule && /^From 17:35 TRT to 17:45 TRT, 2 flagged windows drew \$1\.30M, 0\.3x the premium of the stretch before, led by SYX202 at \$900K\./.test(ctxRule.text) && /This was 9% of the session's flagged premium so far; SYX202 also led the stretch before\.$/.test(ctxRule.text) && M.vetNow(ctxRule.raw, h).ok, "the rule's note leads with the comparison and the leader, carries the context and passes the vet (" + (ctxRule && ctxRule.text) + ")");
-  const lone = M.vetNow("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}, led by {{name1}} at {{name1Premium}}. {{carry}}", h);
-  want(lone.ok && /SYX202 also led the stretch before\.$/.test(lone.text), "a carry slot left without its full stop is closed (" + lone.text + ")");
-  want(M.NOW_SYSTEM.includes("never more than four") && M.NOW_SYSTEM.includes("led by {{name1}} at {{name1Premium}}") && M.NOW_SYSTEM.includes("{{vsPrev}}") && M.NOW_SYSTEM.includes("Put the full stop right after the last slot"), "the prompt asks for four sentences at most, a first sentence that can be read alone and its frames");
-  const one = M.nowFacts(record([win({ prem: 2000000 })]), { fromMs: OPEN, toMs: ms("14:35:00"), session: DAY });
-  want(/^From 17:30 TRT to 17:35 TRT, 1 flagged window drew \$2\.00M/.test(M.ruleNow(one).text), "one window is said in the singular (" + M.ruleNow(one).text + ")");
-  want(M.nowNote(h, { text: "x.", llm: false }, 1).premium === h.premium, "the note keeps its premium for the next stretch");
-  const even = M.nowFacts(record([win({ t: "SYX707", prem: 1000000, askPrem: 520000, bidPrem: 480000 })]), { fromMs: OPEN, toMs: ms("14:35:00"), session: DAY });
-  want(even.slots.leanSaid === "evenly by convention" && even.slots.name1Lean === "balanced", "a 52% share is inside the margin and read as even (" + even.slots.leanSaid + ")");
-  const past = M.nowFacts(record([win({ t: "SYX808", exp: "2026-12-05" }), win({ t: "SYX809", exp: "2026-12-15" })]), { fromMs: OPEN, toMs: ms("14:35:00"), session: DAY });
+  want(s.stretch === "the first 5 minutes" && s.premium === "$4.00M", "the stretch and its premium (" + s.stretch + ", " + s.premium + ")");
+  want(s.leanWord === "bullish" && s.leanShare === "85%", "puts on the bid side count as bullish: 2.85M of 3.35M sided (" + s.leanWord + " " + s.leanShare + ")");
+  want(s.sweepShare === "80%" && s.openingShare === "50%" && s.shortShare === "58%", "sweep, opening and within-the-week shares, half away from zero (" + [s.sweepShare, s.openingShare, s.shortShare].join(" ") + ")");
+  want(s.name1 === "SYX101" && s.name1Premium === "$2.50M", "the first name, its two windows together (" + s.name1 + " " + s.name1Premium + ")");
+  want(s.big === "SYX101" && s.bigRights === "calls" && s.bigPremium === "$2.00M" && s.bigShare === "50%", "the largest window");
+  want(!("dayLeanWord" in s), "the day's lean is withheld while too little of its premium has a stated side (the 9M window before the open states none)");
+  want(!("pace" in s), "a first stretch has no pace to be compared with");
+  want(f.findings.map((x) => x.id).join() === "one,lean,sweep", "what stands out, the weightiest first (" + f.findings.map((x) => x.id).join() + ")");
+  const g = at(ms("14:35:00"), ms("14:45:00"));
+  want(g.n === 2 && g.slots.stretch === "the last 10 minutes" && g.slots.name1 === "SYX202" && g.slots.bigShare === "69%", "the next stretch starts after the last one's end (" + g.n + ")");
+  want(g.slots.leanWord === "bullish" && g.slots.leanShare === "87%", "a bid-side put and an ask-side call: 0.7M and 0.3M bullish of 1.15M sided (" + g.slots.leanShare + ")");
+  const rest = ALL.filter((r) => r !== W.pre);
+  const h = at(ms("14:35:00"), ms("14:45:00"), {}, rest);
+  want(h.slots.dayLeanWord === "bullish" && h.slots.dayLeanShare === "86%", "the day's lean once enough of it is sided: 3.85M of 4.5M (" + h.slots.dayLeanShare + ")");
+  const text = (x) => { const r = M.ruleNow(x); return r ? r.text : null; };
+  want(text(f) === FIRST_TEXT, "the rule's note of the first stretch (" + text(f) + ")");
+  want(text(g) === "69% of the premium in the last 10 minutes expires within the week. SYX202 led with $900K of $1.30M. The stretch leaned bullish, 87% of what was sided.", "and of the second (" + text(g) + ")");
+  const stay = (session) => at(ms("14:35:00"), ms("14:45:00"), { prev: { session, tickers: ["SYX202", "SYX101"] } });
+  want(/SYX202 led again, with \$900K of \$1\.30M\./.test(text(stay(DAY))), "a name that led the stretch before led again (" + text(stay(DAY)) + ")");
+  want(!/again/.test(text(stay("2026-12-07"))), "a note of another session is no stretch before");
+  const moves = new Map([["SYX202", -0.021], ["SYX404", 0.02]]);
+  const p = at(ms("14:35:00"), ms("14:45:00"), { moves }, rest);
+  want(text(p) === "SYX202 drew bullish premium while the stock is down 2.1% today. 69% of the premium in the last 10 minutes expires within the week.", "premium against the price (" + text(p) + ")");
+  want(!("priceName" in at(ms("14:35:00"), ms("14:45:00"), { moves: new Map([["SYX202", 0.021]]) }, rest).slots), "premium with the price is not news");
+  want(!("priceName" in at(ms("14:35:00"), ms("14:45:00"), { moves: new Map([["SYX202", -0.009]]) }, rest).slots), "nor is a move under one per cent");
+  const late = record([W.w1, W.w2, W.w3, W.w4, win({ firstAt: iso("15:36:00"), prem: 400000, askPrem: 40000, bidPrem: 360000 })]);
+  const q = M.nowFacts(late, { fromMs: ms("15:30:00"), toMs: ms("15:40:00"), session: DAY, tide: tideOf([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, -20]) });
+  want(q.slots.pace === "0.6x", "the pace: 40K a minute against 4M over the hour before it, 66.7K (" + q.slots.pace + ")");
+  want(q.slots.tideNet === "\u2212$20.0M" && q.slots.tideEdge === "its low of the day", "the tide at its low (" + q.slots.tideNet + ")");
+  want(text(q) === "The market's net tide is at its low of the day, \u2212$20.0M. One window of SYX101 calls, $400K, was all the flow in the last 10 minutes. The stretch leaned bearish, against a bullish day.", "the tide first, then the flow (" + text(q) + ")");
+  const even = at(OPEN, ms("14:35:00"), {}, [win({ t: "SYX707", prem: 1000000, askPrem: 520000, bidPrem: 480000 })]);
+  want(!("leanWord" in even.slots) && even.findings.some((x) => x.id === "even"), "a 52% share is read as even");
+  const past = at(OPEN, ms("14:35:00"), {}, [win({ t: "SYX808", exp: "2026-12-05" }), win({ t: "SYX809", exp: "2026-12-15" })]);
   want(past.slots.shortShare === "50%", "an expiry dated before the session is not counted within the week, one seven days on is (" + past.slots.shortShare + ")");
-  const q = M.nowFacts(record(ALL), { fromMs: ms("14:52:00"), toMs: ms("15:00:00"), session: DAY });
-  want(q.n === 0 && !("windows" in q.slots) && !("premium" in q.slots), "an empty stretch prints no count and no premium");
-  const due = (facts, prev, at, sent = 0) => M.nowDue(facts, prev, { at, sent });
+  const none = at(ms("14:52:00"), ms("15:00:00"));
+  want(none.n === 0 && !Object.keys(none.slots).length && !none.findings.length && M.ruleNow(none) === null, "an empty stretch prints nothing");
+  want(M.nowNote(h, { text: "x.", llm: false }, 1).premium === h.premium, "the note keeps its premium for the next stretch");
+  const due = (facts, prev, when, sent = 0) => M.nowDue(facts, prev, { at: when, sent });
   want(due(f, null, ms("14:35:00")).why === "flow", "four windows and $4M are due as flow");
   want(due(f, null, ms("14:35:00"), M.NOW_READ.dayMax).why === "day-max", "the day's cap stops a read");
-  want(due(q, null, ms("15:00:00")).why === "quiet", "a quiet stretch is not read");
-  const thin = M.nowFacts(record(ALL), { fromMs: ms("14:45:00"), toMs: ms("14:55:00"), session: DAY });
+  want(due(none, null, ms("15:00:00")).why === "quiet", "a quiet stretch is not read");
+  const thin = at(ms("14:45:00"), ms("14:55:00"));
   want(thin.n === 1 && due(thin, { to: ms("14:45:00") }, ms("14:55:00")).why === "thin", "one small window ten minutes after the last read waits");
   want(due(thin, { to: ms("14:45:00") }, ms("15:15:00")).why === "interval", "and is read once thirty minutes have passed since the last read");
-  const vet = (text) => M.vetNow(JSON.stringify(text), f);
-  const good = vet("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}, {{rightSaid}}. Most of the premium sat in {{name1}} {{name1Right}}.");
-  want(good.ok === true && good.dropped.length === 1 && good.dropped[0].why === "share-typed" && !/premium sat/.test(good.text), "a sentence with a share in words is dropped and the rest kept: the share slots carry every share (" + JSON.stringify(good.dropped) + ")");
-  const clean = vet("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}, {{rightSaid}}. The largest single window was {{big}} {{bigRight}} at {{bigStrike}} for {{bigPremium}}.");
-  want(clean.ok && clean.text === "From 17:30 TRT to 17:35 TRT, 4 flagged windows drew $4.00M, 80% calls. The largest single window was SYX101 call at $130 for $2.00M.", "a slotted note is filled with the site's figures and the largest-single idiom is read as one word (" + (clean.text || clean.why) + ")");
-  for (const [text, why] of [
-    ["From {{from}} to {{to}}, 4 windows drew {{premium}}, {{rightSaid}}.", "digit"],
-    ["From {{from}} to {{to}}, four windows drew {{premium}}, {{rightSaid}}.", "number-word"],
-    ["From {{from}} to {{to}}, {{windows}} windows drew {{premium}} and buyers will chase {{name1}}.", "forecast"],
-    ["Insiders sent {{premium}} into {{name1}} from {{from}} to {{to}} across {{windows}} windows.", "who"],
-    ["From {{from}} to {{to}}, {{windows}} windows drew {{premium}}, a bullish tilt in {{name1}}.", "lean-typed"],
-    ["From {{from}} to {{to}}, {{windows}} windows drew {{premium}} in {{nameNine}}.", "unknown-slot"],
-    ["From {{from}} to {{to}}, {{windows}} windows drew {{premium}} in {{name3Lean}}.", "empty-slot"],
-    ["From {{from}} to {{to}}, {{windows}} windows drew {{premium}} in NVDA.", "entity"],
-    ["From {{from}} to {{to}}, {{windows}} windows drew {{premium}}", "unfinished"],
+  const ask = M.nowPrompt(f);
+  want(ask.user === "Points:\n1. One window of {{big}} {{bigRights}} carried {{bigShare}} of the premium in {{stretch}}.\n2. The stretch leaned {{leanWord}}, {{leanShare}} of what was sided.\n\nWhat the slots will print:\n" +
+    "{{big}}: SYX101, the name of the largest window\n{{bigRights}}: calls, that window's side, calls or puts\n{{bigShare}}: 50%, the share of the stretch's premium that one window carried\n" +
+    "{{stretch}}: the first 5 minutes, the stretch this note covers, a whole phrase\n{{leanWord}}: bullish, the way that premium leaned, bullish or bearish\n{{leanShare}}: 85%, how much of the premium with a stated side leaned that way",
+    "the model is shown the points and only the slots they use (" + ask.user + ")");
+  want(M.NOW_SYSTEM.includes("under forty words") && M.NOW_SYSTEM.includes("Add no fact and no cause"), "and asked for one thought in two sentences");
+  const vet = (x) => M.vetNow(JSON.stringify(x), f);
+  const good = vet("Premium turned {{leanWord}} in {{stretch}}, {{leanShare}} of what was sided. It rests on one window of {{big}} {{bigRights}}, {{bigShare}} of the total.");
+  want(good.ok && good.text === "Premium turned bullish in the first 5 minutes, 85% of what was sided. It rests on one window of SYX101 calls, 50% of the total.", "a slotted note is filled with the site's figures and one window may be typed (" + good.text + ")");
+  const lower = vet("{{stretch}} leaned {{leanWord}}, on {{leanShare}} of what was sided. {{big}} led.");
+  want(lower.ok && /^The first 5 minutes leaned/.test(lower.text), "a slot that opens a sentence is given its capital (" + lower.text + ")");
+  const kept = vet("Premium in {{stretch}} leaned {{leanWord}}, {{leanShare}} of what was sided. Most of the premium sat in {{name1}}.");
+  want(kept.ok && kept.dropped.length === 1 && kept.dropped[0].why === "share-typed" && !/sat/.test(kept.text), "a sentence with a share in words is dropped and the rest kept (" + JSON.stringify(kept.dropped) + ")");
+  for (const [x, why] of [
+    ["Premium in {{stretch}} was {{premium}} across 4 windows, {{leanShare}} of it {{leanWord}}.", "digit"],
+    ["Premium in {{stretch}} was {{premium}} across four windows of {{big}}.", "number-word"],
+    ["Premium in {{stretch}} was {{premium}} and buyers will chase {{name1}}.", "forecast"],
+    ["Insiders sent {{premium}} into {{name1}} in {{stretch}}.", "who"],
+    ["Premium in {{stretch}} was {{premium}}, a bullish tilt in {{name1}}.", "lean-typed"],
+    ["Premium in {{stretch}} was {{premium}} in {{nameNine}}.", "unknown-slot"],
+    ["Premium in {{stretch}} was {{premium}} against {{dayLeanWord}}.", "empty-slot"],
+    ["Premium in {{stretch}} was {{premium}} in NVDA.", "entity"],
+    ["Premium in {{stretch}} was {{premium}} in {{big}}", "unfinished"],
+    ["Of {{premium}}, {{name1}} took {{name1Premium}}, {{bigShare}} of it in one window, {{leanShare}} of it {{leanWord}}.", "dense"],
   ]) {
-    const v = vet(text);
-    want(v.ok === false && v.why === why, "refused as " + why + ": " + text.slice(0, 60) + " (" + v.why + ")");
+    const v = vet(x);
+    want(v.ok === false && v.why === why, "refused as " + why + ": " + x.slice(0, 60) + " (" + v.why + ")");
   }
-  const thinNote = vet("{{premium}} was flagged.");
-  want(thinNote.ok === false && thinNote.why === "ungrounded", "a note that prints fewer than three figures is ungrounded (" + thinNote.why + ")");
-  const four = vet("From {{from}} to {{to}}, {{windows}} windows drew {{premium}}. {{name1}} led with {{name1Premium}}. {{name2}} followed with {{name2Premium}}. {{name3}} drew {{name3Premium}}. {{big}} had the largest window.");
-  want(four.ok && four.dropped.length === 1 && four.dropped[0].why === "extra" && !/largest window/.test(four.text) && /SYX303/.test(four.text), "a fifth sentence is dropped as extra");
-  const rule = M.ruleNow(f);
-  want(rule && rule.text === FIRST_TEXT, "the rule's note (" + (rule && rule.text) + ")");
-  want(rule && M.vetNow(rule.raw, f).ok, "and passes the checks a model's wording must pass");
-  const note = (session, to, text = "x.") => ({ v: M.NOW_READ.v, session, from: to - 300000, to, at: to + 1000, n: 3, tickers: [], text, llm: false, model: null, guard: "rule-mode" });
+  const bare = vet("{{premium}} was flagged.");
+  want(bare.ok === false && bare.why === "ungrounded", "a note that prints fewer than two slots is ungrounded (" + bare.why + ")");
+  const four = vet("{{big}} led. {{stretch}} leaned {{leanWord}}. {{name1}} took {{name1Premium}}. {{big}} had the largest window.");
+  want(four.ok && four.dropped.length === 1 && four.dropped[0].why === "extra" && !/largest window/.test(four.text), "a fourth sentence is dropped as extra");
+  for (const [name, x] of [["first", f], ["second", g], ["against the price", p], ["at the low", q]]) {
+    const v = M.vetNow((M.ruleNow(x) || { raw: "" }).raw, x);
+    want(v.ok && !v.dropped.length, "the rule's own note passes the checks a model's wording must pass: " + name + " " + JSON.stringify(v.dropped));
+  }
+  for (const [id, forms] of Object.entries(M.NOW_SAYS)) want(forms.length === 2 && forms.every((x) => /\.$/.test(x) && [...x.matchAll(/\{\{([^}]*)\}\}/g)].every((m) => Object.hasOwn(M.NOW_SLOTS, m[1]))), "every point is a sentence of known slots: " + id);
+  const note = (session, to, x = "x.") => ({ v: M.NOW_READ.v, session, from: to - 300000, to, at: to + 1000, n: 3, tickers: [], text: x, llm: false, model: null, guard: "rule-mode" });
   const ring = M.ringOf([note("2026-12-07", ms("20:55:00", "2026-12-07")), note(DAY, ms("14:35:00"))], note(DAY, ms("14:40:00")), DAY);
   want(ring.length === 2 && ring.every((n) => n.session === DAY), "the ring keeps the session's own notes only");
   const long = Array.from({ length: 12 }, (_, i) => note(DAY, OPEN + (i + 1) * 300000));
@@ -200,12 +244,29 @@ async function serverBattery(S) {
   want(nowRow(c).summary === "theirs", "a row another firing wrote while the model was asked is not overwritten");
   const n = plainD1();
   liveRow(n, ALL, ms("20:55:00", "2026-12-07"), "2026-12-07");
-  const yday = { v: 1, kind: "now", session: "2026-12-07", lastTo: ms("20:55:00", "2026-12-07"), sent: LEAF.NOW_READ.dayMax, ring: [] };
+  const yday = { v: LEAF.NOW_READ.v, kind: "now", session: "2026-12-07", lastTo: ms("20:55:00", "2026-12-07"), sent: LEAF.NOW_READ.dayMax, ring: [] };
   n.db.prepare("INSERT INTO flows_neuron (scope, version, fingerprint, summary, ideas, llm, model, guard, generated_at) VALUES ('now', 1, ?, 'y', ?, 0, NULL, NULL, 'x')").run("2026-12-07|" + yday.lastTo, JSON.stringify(yday));
   liveRow(n, ALL.map((w) => ({ ...w, firstAt: w.firstAt.replace(DAY, NEXT), spanStart: w.spanStart.replace(DAY, NEXT) })), ms("14:35:00", NEXT), NEXT);
   const rn = await S.nowReadTick({ DB: n.D1, FLOWS_NOW_READ: "rule" }, ms("14:36:00", NEXT), { now: () => ms("14:36:05", NEXT) });
   const dn = docOf(n);
   want(rn.wrote === true && dn.session === NEXT && dn.sent === 1 && dn.ring.length === 1 && dn.ring[0].from === Date.parse(NEXT + "T14:30:00Z"), "a new session starts from its own open with a fresh count (" + JSON.stringify(rn) + ")");
+  const beside = async (rows, set) => {
+    const b = plainD1();
+    liveRow(b, rows, ms("15:40:00"));
+    for (const [id, body, readAt] of set) b.db.prepare("INSERT INTO flows_live (id, payload, read_at, session, cadence_s, source, writer, updated_at) VALUES (?, ?, ?, ?, 300, 'worker', 'w', ?)").run(id, typeof body === "string" ? body : JSON.stringify(body), readAt, DAY, readAt);
+    b.db.prepare("INSERT INTO flows_neuron (scope, version, fingerprint, summary, ideas, llm, model, guard, generated_at) VALUES ('now', ?, 'f', 'y', ?, 0, NULL, NULL, 'x')").run(LEAF.NOW_READ.v, JSON.stringify({ v: LEAF.NOW_READ.v, kind: "now", session: DAY, lastTo: ms("15:30:00"), sent: 1, ring: [] }));
+    await S.nowReadTick({ DB: b.D1, FLOWS_NOW_READ: "rule" }, ms("16:01:00"), { now: () => ms("16:01:05") });
+    return nowRow(b).summary;
+  };
+  const late = [W.w1, W.w3, win({ t: "SYX202", firstAt: iso("15:36:00"), prem: 3000000, askPrem: 2700000, bidPrem: 100000 })];
+  const low = { session: DAY, tide: tideOf([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, -20]) };
+  const strips = { session: DAY, fields: ["px", "chg"], rows: { SYX202: [55, -0.031], SYX101: [1, null] } };
+  const with1 = await beside(late, [["live:market", low, ms("15:40:00")], ["live:strips", strips, ms("15:39:00")]]);
+  want(/^The market's net tide is at its low of the day, \u2212\$20\.0M\./.test(with1) && /SYX202 drew bullish premium while the stock is down 3\.1% today\./.test(with1), "THE SERVER reads the tide and the prices beside the windows (" + with1 + ")");
+  const old = await beside(late, [["live:market", low, ms("15:24:00")], ["live:strips", { ...strips, session: "2026-12-07" }, ms("15:39:00")]]);
+  want(!/tide/.test(old) && !/stock/.test(old), "a tide read sixteen minutes before the windows, and prices of another session, are left out (" + old + ")");
+  const torn = await beside(late, [["live:market", "{", ms("15:40:00")], ["live:strips", { session: DAY, rows: {} }, ms("15:40:00")]]);
+  want(torn === old, "and a row that cannot be read changes nothing (" + torn + ")");
   const o = plainD1();
   const before = o.trips.length;
   const off = await S.nowReadTick({ DB: o.D1 }, ms("14:36:00"), {});
@@ -232,22 +293,48 @@ const LEAF_PLANTS = [
   ["a typed digit kept", [["  if (DIGIT.test(bare)) return { ok: false, why: \"digit\", culprit: (/\\S*[0-9]\\S*/.exec(bare) || [\"\"])[0] };\n", ""]]],
   ["a typed lean kept", [["  if (lean) return { ok: false, why: \"lean-typed\", culprit: lean[0] };\n", ""]]],
   ["a typed share kept", [["  if (share) return { ok: false, why: \"share-typed\", culprit: share[0] };\n", ""]]],
-  ["a note with too few figures kept", [["  if (used.size < NOW_READ.slotsMin) return { ok: false, why: \"ungrounded\", culprit: [...used].join(\",\"), dropped };\n", ""]]],
+  ["a crowded sentence kept", [["  if (figures.length > NOW_READ.figuresEach) return { ok: false, why: \"dense\", culprit: figures.join(\",\") };\n", ""]]],
+  ["words counted as figures", [["k !== \"stretch\" && /\\d/.test(facts.slots[k])", "true"]]],
+  ["one window refused as a number", [[".replace(ONE_WINDOW, \"$1\")", ""]]],
+  ["a note with too few slots kept", [["  if (used.size < NOW_READ.slotsMin) return { ok: false, why: \"ungrounded\", culprit: [...used].join(\",\"), dropped };\n", ""]]],
   ["the ring keeps other sessions", [["filter((n) => validNow(n) && n.session === session)", "filter((n) => validNow(n))"]]],
   ["the thin rule reads every stretch", [["  if (since >= NOW_READ.quietMs) return { due: true, why: \"interval\" };\n  return { due: false, why: \"thin\" };", "  return { due: true, why: \"interval\" };"]]],
-  ["a note of another session read as the stretch before", [["const before = prev && prev.session === session && Array.isArray(prev.tickers)", "const before = prev && Array.isArray(prev.tickers)"], ["put(\"vsPrev\", prev && prev.session === session ? versus(premium, prev) : null);", "put(\"vsPrev\", prev ? versus(premium, prev) : null);"]]],
-  ["the comparison upside down", [["const r = premium / prev.premium;", "const r = prev.premium / premium;"]]],
-  ["a share of the session with nothing held before", [["const earlier = held.length > rows.length;", "const earlier = true;"]]],
-  ["a lone carry slot left without its full stop", [["    const s = /^\\{\\{\\s*carry\\s*\\}\\}$/.test(part) ? part + \".\" : part;", "    const s = part;"]]],
-  ["one window said in the plural", [[".replace(/\\b1 (flagged )?windows\\b/g, \"1 $1window\")", ""]]],
-  ["the comparison left out of the rule's first sentence", [["(s.vsPrev ? \", {{vsPrev}}\" : \"\") + (s.name1", "(s.name1"]]],
+  ["a note of another session read as the stretch before", [["prev && prev.session === session && Array.isArray(prev.tickers) && prev.tickers[0]", "prev && Array.isArray(prev.tickers) && prev.tickers[0]"]]],
   ["the lean margin dropped", [["if (read.share >= 0.5 + NOW_READ.leanMargin) return \"bullish\";", "if (read.share >= 0.5) return \"bullish\";"]]],
   ["the week counted from the expiry backwards", [["exp >= base && (exp - base) / 86400000 <= NOW_READ.shortDays", "(exp - base) / 86400000 <= NOW_READ.shortDays"]]],
+  ["the day's lean read from the stretch", [["dayLean = held.length > rows.length ? leanOf(held) : null;", "dayLean = leanOf(rows);"]]],
+  ["premium with the price said to be against it", [["if ((word === \"bullish\") !== move > 0) return", "if ((word === \"bullish\") === move > 0) return"]]],
+  ["any move called a move", [["Math.abs(move) < STORY.price", "Math.abs(move) < 0"]]],
+  ["the pace upside down", [["(premium / (toMs - fromMs)) / (premiumOf(early) / (fromMs - open))", "(premiumOf(early) / (fromMs - open)) / (premium / (toMs - fromMs))"]]],
+  ["every stretch called the last", [["(finite(open) && fromMs === open ? \"the first \" : \"the last \")", "\"the last \""]]],
+  ["the model shown every slot", [["for (const k of shown) lines.push", "for (const k of Object.keys(facts.slots)) lines.push"]]],
+  ["a slot that opens a sentence left small", [["return text.replace(/(^|[.!?] )([a-z])/g, (_, a, b) => a + b.toUpperCase());", "return text;"]]],
+  ["the leader's return not said", [["facts.stayed ? \"stayed\" : \"led\"", "\"led\""]]],
+  ["shares rounded from a ratio", [["formatFixed((100 * premiumOf(rows.filter(test))) / total, { dp: 0, suffix: \"%\" })", "percent(premiumOf(rows.filter(test)) / total)"]]],
 ];
 for (const [title, transforms] of LEAF_PLANTS) {
   const M = await loadMutated("shared/flows-neuron-now.js", transforms);
   const got = leafBattery(M);
   ok(got.length > 0, "PLANTED (leaf): " + title + " must fail the leaf battery");
+}
+
+const STORY_PLANTS = [
+  ["a lean with the day called a turn", [["if (side && day && side !== day) add(\"turn\"", "if (side && day) add(\"turn\""]]],
+  ["any lean past the day's called harder", [["own(side, s) - own(side, d) >= STORY.harder", "own(side, s) >= own(side, d)"]]],
+  ["the flow behind a finding not weighed", [["  const mass = Math.min(1, read.windows / STORY.windows) * (finite(read.pace) ? Math.min(1, 0.4 + read.pace) : 1);", "  const mass = 1;"]]],
+  ["the tide read past the stretch", [[" && at <= toMs && (!pts.length", " && (!pts.length"]]],
+  ["an old tide read as now", [["  if (toMs - last.at > 15 * 60000) return null;\n", ""]]],
+  ["the low called the high", [["<= STORY.edge * span ? \"low\"", "<= STORY.edge * span ? \"high\""]]],
+  ["the usual step read as the largest", [["const usual = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;", "const usual = sorted[sorted.length - 1];"]]],
+  ["one of two windows called the one", [["read.windows >= STORY.windows && finite(read.bigShare)", "finite(read.bigShare)"]]],
+  ["a single window's expiry called a pattern", [["if (read.windows > 1 && finite(read.short)", "if (finite(read.short)"]]],
+  ["the lightest first", [["b.weight - a.weight", "a.weight - b.weight"]]],
+  ["no limit to what stands out", [[".slice(0, STORY.most)", ""]]],
+  ["a missing pace read as thin", [["finite(read.pace) && read.pace <= STORY.quiet", "read.pace <= STORY.quiet"]]],
+];
+for (const [title, transforms] of STORY_PLANTS) {
+  const M = await loadMutated("shared/flows-now-story.js", transforms);
+  ok(storyBattery(M).length > 0, "PLANTED (findings): " + title + " must fail the findings' battery");
 }
 
 const SERVER_PLANTS = [
@@ -256,6 +343,9 @@ const SERVER_PLANTS = [
   ["yesterday's count carried into a new session", [["const sent = same ? state.sent : 0;", "const sent = state.sent;"]]],
   ["the route gives the oldest note first", [["const notes = state.ring.slice().reverse().map", "const notes = state.ring.slice().map"]]],
   ["the model's note dropped", [["if (said && said.by === \"model\" && typeof said.text === \"string\" && said.text) {", "if (false) {"]]],
+  ["an old tide laid beside new windows", [["!(Math.abs(Number(row.read_at) - live.toMs) <= NOW_BESIDE_MS)", "false"]]],
+  ["another session's prices read as today's", [["body && typeof body === \"object\" && body.session === live.session ? body : null", "body && typeof body === \"object\" ? body : null"]]],
+  ["the tide not read", [["tide: market && market.tide", "tide: null"]]],
   ["rule mode asks the model", [["if (mode === \"model\" && typeof say === \"function\") {", "if (typeof say === \"function\") {"]]],
   ["a store fault read as pending", [["  } catch {\n    return { ...(mode === \"off\" ? nowBody(null, { mode, at, label }) : { v: NOW_READ.v, mode, status: \"unavailable\", why: \"store\", session: null, notes: [], sent: 0, debrief: null }),\n      night: night ? nightUnread(nm) : nightBody(null, { mode: nm, at, label }) };\n  }", "  } catch {\n    got = {};\n  }"]]],
 ];
@@ -293,11 +383,11 @@ for (const [title, transforms] of SERVER_PLANTS) {
   const before = G.aiGuardStats().allowed;
   const facts = LEAF.nowFacts(record(ALL), { fromMs: OPEN, toMs: ms("14:35:00"), session: DAY });
   {
-    const w = world("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}, {{rightSaid}}. The largest window was {{big}} {{bigRight}} at the {{bigStrike}} strike for {{bigPremium}}.");
+    const w = world("Premium in {{stretch}} leaned {{leanWord}}, {{leanShare}} of what was sided, with one window of {{big}} {{bigRights}} carrying {{bigShare}} of it.");
     liveRow(w.f, ALL, ms("14:35:00"));
     await w.fire(at);
     const r = w.row();
-    ok(r && r.llm === 1 && r.model === MODEL && r.guard === null && r.summary === "From 17:30 TRT to 17:35 TRT, 4 flagged windows drew $4.00M, 80% calls. The largest window was SYX101 call at the $130 strike for $2.00M.",
+    ok(r && r.llm === 1 && r.model === MODEL && r.guard === null && r.summary === "Premium in the first 5 minutes leaned bullish, 85% of what was sided, with one window of SYX101 calls carrying 50% of it.",
       "THE SESSION FIRING: after the pass, the Neuron reads the new windows and its vetted note is stored with the site's figures (" + JSON.stringify(r) + ")");
     ok(w.calls.length === 1 && w.calls[0].model === MODEL, "the reading's own model is asked first, once");
     ok(w.calls[0].input.messages[0].content === LEAF.NOW_SYSTEM && w.calls[0].input.messages[1].content === LEAF.nowPrompt(facts).user, "with the leaf's own prompt");
@@ -314,7 +404,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     eq(anon.status, 401, "and a reader with no session gets nothing");
   }
   {
-    const w = world("From {{from}} to {{to}}, insiders sent {{premium}} into {{name1}} across {{windows}} windows.");
+    const w = world("Insiders sent {{bigShare}} of it into {{big}} in {{stretch}}.");
     liveRow(w.f, ALL, ms("14:35:00"));
     await w.fire(at);
     const r = w.row();
@@ -322,7 +412,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     deep(w.outcomes(), [{ surface: "now", outcome: "refused", reason: "now:refused", n: 1 }], "recorded as refused");
   }
   {
-    const w = world("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}, {{rightSaid}}. Buyers will chase {{name1}}.");
+    const w = world("Premium in {{stretch}} leaned {{leanWord}}, {{leanShare}} of what was sided, with one window of {{big}} {{bigRights}} carrying {{bigShare}} of it. Buyers will chase {{big}}.");
     liveRow(w.f, ALL, ms("14:35:00"));
     await w.fire(at);
     const r = w.row();
@@ -335,12 +425,12 @@ for (const [title, transforms] of SERVER_PLANTS) {
       modelInput(MODEL, [{ role: "system", content: p.system }, { role: "user", content: p.user }], { maxTokens: LEAF.NOW_READ.maxTokens, temperature: LEAF.NOW_READ.temperature }));
     const share = Math.floor(1000 * LEAF.NOW_READ.share) * 1000;
     ok(hold > 0 && hold < share, "THE LIVE READ'S HOLD: a call reserves at most " + Math.ceil(hold / 1000) + " neurons before the model is asked");
-    const w = world("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}.");
+    const w = world("Premium in {{stretch}} leaned {{leanWord}}, {{leanShare}} of what was sided, with one window of {{big}} {{bigRights}} carrying {{bigShare}} of it.");
     liveRow(w.f, ALL, ms("14:35:00"));
     w.spend(share - hold);
     await w.fire(at);
     ok(w.calls.length === 1 && w.row().llm === 1, "THE SHARE: with the day's spend under " + LEAF.NOW_READ.share * 100 + "% of the cap by exactly the hold, the model is asked");
-    const v = world("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}.");
+    const v = world("Premium in {{stretch}} leaned {{leanWord}}, {{leanShare}} of what was sided, with one window of {{big}} {{bigRights}} carrying {{bigShare}} of it.");
     liveRow(v.f, ALL, ms("14:35:00"));
     v.spend(share - hold + 1);
     await v.fire(at);
@@ -361,4 +451,4 @@ for (const [title, transforms] of SERVER_PLANTS) {
   ok(G.aiGuardStats().allowed - before === 4 && G.aiGuardStats().refused === 0, "every model call went through cappedAi (" + JSON.stringify(G.aiGuardStats()).slice(0, 80) + ")");
 }
 
-console.log(`✓ flows-neuron-now: ${checks} checks — the Neuron's live read: each session firing reads the windows the feed flagged since the last read, by first-seen time, as a stretch of counts, premium, the larger right, the lean by the one convention, the leading names and the largest window; a read is due on flow (three windows and $1M), after thirty minutes on anything, and never past ${LEAF.NOW_READ.dayMax} a session; the model writes slots and the site prints every figure, refused sentence by sentence; the rule's note stands when the model is refused, unreachable, out of its ${LEAF.NOW_READ.share * 100}% share or switched off; a compare-and-set write, the route newest first, and ${LEAF_PLANTS.length + SERVER_PLANTS.length} planted wrong builds that each fail`);
+console.log(`✓ flows-neuron-now: ${checks} checks — the Neuron's live read: what stands out of a stretch of flagged windows (a turn against the day, the tide at an edge of its day, one window, a thin or heavy pace, premium against the price) weighed by the flow behind it, two or three points joined by a model that writes slots and never a figure, refused sentence by sentence; the same points stand when the model is refused, unreachable, out of its 90% share or switched off; one read batch, a compare-and-set write, the route newest first, and ${LEAF_PLANTS.length + STORY_PLANTS.length + SERVER_PLANTS.length} planted wrong builds that each fail`);
