@@ -30,7 +30,7 @@ function judge(own, whole = false) {
   { const s = own.text("step", undefined, { lift: 5.1 }); t(s.figure === "0.0" && /lies on region A/.test(s.say), "lifted by the gap, B lies on A"); }
   t(own.text("law").figure === signed(w.gainA, 1) && own.text("law").say.includes(fixed(w.gainA, 1)) && own.text("law").note.includes(fixed(w.gainB, 1)), "the law prints both gains");
   t(own.text("path").figure === signed(w.dates[5][0], 1) && fixed(Math.round(w.gainA * 10) / 10 - Math.round(w.gainB * 10) / 10, 1) === fixed(w.dates[5][0], 1), "the effect is one gain less the other, in print as well");
-  { const leads = w.quarters.slice(0, 5).filter((e) => e[2] <= 0 && e[3] >= 0).length, l = own.text("leads"); t(leads === 5 && /^Before the law every interval holds zero/.test(l.say) && l.figure === signed(w.quarters[11][0], 1) && l.say.includes(fixed(w.quarters[11][0], 1)), "all five leads hold zero and the last lag is printed"); }
+  { const leads = w.quarters.slice(0, 5).filter((e) => e[2] <= 0 && e[3] >= 0).length, l = own.text("leads"); t(leads === 5 && /^The early intervals hold zero/.test(l.say) && l.figure === signed(w.quarters[11][0], 1) && l.say.includes(fixed(w.quarters[11][0], 1)), "all five leads hold zero and the last lag is printed"); }
   for (let k = 0; k < 12; k++) { const l = own.text("leads", undefined, { t: k }), e = w.quarters[k]; t(l.figure === signed(e[0], 1) && (k === 5 ? /yardstick/.test(l.say) : e[2] <= 0 ? /holds zero/.test(l.say) : /clear of zero/.test(l.say)), `quarter ${k + 1} says what its interval says`); }
   for (let d = 1; d <= 6; d++) { const l = own.text("placebo", undefined, { when: d }), e = w.dates[d - 1]; t(l.figure === signed(e[0], 1) && l.note.includes(fixed(e[2], 1) + " to " + fixed(e[3], 1)) && (d === 6 ? /true date/.test(l.say) : e[2] <= 0 && e[3] >= 0 && /nothing is found/.test(l.say)), `the date before quarter ${d + 1}`); }
   for (const size of ["phone", "desk", "wide"]) {
@@ -65,7 +65,7 @@ const PLANTS = [
   ["a lifted B whose rungs stay", "y0 = c.Y(q.b[t] + up), y1 = c.Y(q.a[t]);", "y0 = c.Y(q.b[t]), y1 = c.Y(q.a[t]);"],
   ["leads that all hold zero whatever they are", "held: leads.filter((q) => q.lo <= 0 && q.hi >= 0).length", "held: 4"],
   ["a shop drawn from another seed", "SEED = \"did 40\"", "SEED = \"did 41\""],
-  ["a finger that forgets the drift's start", "* (HI - LO) - s.q.path(0)[T - 1] }", "* (HI - LO) - s.q.b[T - 1] }"],
+  ["a finger that forgets the drift's start", ".V(y) - s.q.path(0)[T - 1] }", ".V(y) - s.q.b[T - 1] }"],
 ];
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }

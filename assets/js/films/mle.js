@@ -148,11 +148,12 @@
       touch: { ...grip("Slide the curve"), after: 1500 },
     },
     {
-      id: "product", kind: "The product of a hundred heights", hold: 9000,
-      drive: { fall: [[300, 0], [2400, 1, "line"]], go: [[2400, 0], [4200, 1], [6200, 2]] },
-      at(s) { if (s.m === undefined) { s.m = s.go < 1 ? mix(500, 505, s.go) : mix(505, s.d.m, s.go - 1); s.w = s.go < 1 ? mix(4, 2.9, s.go) : mix(2.9, s.d.s, s.go - 1); } s.z = zeros(s.d, s.m, s.w); s.best = zeros(s.d, s.d.m, s.d.s); },
-      figure: (s) => s.z + " zeros",
-      say: (s) => (s.held && s.z !== s.best ? "They come before the first digit. The best curve leaves " + s.best + "." : "Multiply all hundred heights: " + s.z + " zeros before the first digit."),
+      id: "product", kind: (s) => "The product of " + (s.k === N ? "a hundred heights" : s.k + (s.k === 1 ? " height" : " heights")), hold: 9000,
+      drive: { fall: [[300, 0], [3000, 1, "line"]], go: [[3000, 0], [4700, 1], [6500, 2]] },
+      down: (s, i) => (i ? (s.fall - 0.7 * scatter(i)) / 0.3 : 1),
+      at(s) { if (s.m === undefined) { s.m = s.go < 1 ? mix(500, 505, s.go) : mix(505, s.d.m, s.go - 1); s.w = s.go < 1 ? mix(4, 2.9, s.go) : mix(2.9, s.d.s, s.go - 1); } const landed = s.fall < 1 && !s.held ? s.x.slice(0, N).filter((_, i) => this.down(s, i) >= 1) : null; s.k = landed ? landed.length : N; s.z = zeros(landed ? sums(landed) : s.d, s.m, s.w); s.best = zeros(s.d, s.d.m, s.d.s); },
+      figure: (s) => s.z + (s.z === 1 ? " zero" : " zeros"),
+      say: (s) => (s.k < N ? "Every height is below one: each bag makes the product smaller." : s.held && s.z !== s.best ? "They come before the first digit. The best curve leaves " + s.best + "." : "Multiply all hundred heights: " + s.z + " zeros before the first digit."),
       note: () => "The size of the product depends on the unit: it only ranks curves.",
       draw(p, s, box) {
         const c = flat(box), base = box.y + box.h, w = box.phone ? 0.8 : 1.15;
@@ -160,10 +161,10 @@
         p.as("axis").hairline(box.x, base, box.x + box.w, base, { k: 0.3 });
         bell(p, s, c, box);
         p.as("obs");
-        s.x.slice(0, N).forEach((g, i) => { const u = i ? ease((s.fall - 0.7 * scatter(i)) / 0.3) : 1, h = tall(g, s.m, s.w), y = c.Y(h), k = 0.1 + 0.4 * h / tall(s.m, s.m, s.w); if (u < 1) { const q = mix(box.y, base, u); p.beam(c.X(g), q, c.X(g), q, { w: w * 1.7, k: 0.5 * Math.min(1, u * 5) }); } else p.beam(c.X(g), base, c.X(g), y, { w, k }); });
+        s.x.slice(0, N).forEach((g, i) => { const u = ease(this.down(s, i)), h = tall(g, s.m, s.w), y = c.Y(h), k = 0.1 + 0.4 * h / tall(s.m, s.m, s.w); if (u < 1) { const q = mix(box.y, base, u); p.beam(c.X(g), q, c.X(g), q, { w: w * 1.7, k: 0.5 * Math.min(1, u * 5) }); } else p.beam(c.X(g), base, c.X(g), y, { w, k }); });
         p.me(c.X(s.x[0]), c.Y(tall(s.x[0], s.m, s.w)));
       },
-      touch: { ...grip("Slide and stretch the curve"), after: 2600 },
+      touch: { ...grip("Slide and stretch the curve"), after: 3100 },
     },
     {
       id: "hill", kind: "Its logarithm", hold: 9500,
