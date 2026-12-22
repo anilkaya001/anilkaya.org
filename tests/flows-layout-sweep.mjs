@@ -45,8 +45,9 @@ const SWEEP = (lists) => {
     if (p && p !== document.body) {
       const pc = getComputedStyle(p);
       if (/(hidden|clip)/.test(pc.overflow) && !/(auto|scroll)/.test(pc.overflow) && cs.position !== "absolute" && cs.position !== "fixed") {
-        const r = e.getBoundingClientRect(), q = p.getBoundingClientRect();
-        if ((r.bottom > q.bottom + 1.5 || r.right > q.right + 1.5 || r.top < q.top - 1.5 || r.left < q.left - 1.5) && r.width > 2 && r.height > 2 && !p.closest(".fd-cut")) out.outside.push(name(e) + " in " + name(p) + " by " + Math.round(Math.max(r.bottom - q.bottom, r.right - q.right, q.top - r.top, q.left - r.left)));
+        const r = e.getBoundingClientRect(), q = p.getBoundingClientRect(), left = pc.flexWrap === "wrap" && pc.display.includes("flex") && (r.top >= q.bottom - 0.5 || r.bottom <= q.top + 0.5);
+        if (left) { if ([e, ...e.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]")].some((n) => n.tabIndex >= 0 && !n.disabled)) out.outside.push(name(e) + " is left out of " + name(p) + " and Tab still reaches it"); }
+        else if ((r.bottom > q.bottom + 1.5 || r.right > q.right + 1.5 || r.top < q.top - 1.5 || r.left < q.left - 1.5) && r.width > 2 && r.height > 2 && !p.closest(".fd-cut")) out.outside.push(name(e) + " in " + name(p) + " by " + Math.round(Math.max(r.bottom - q.bottom, r.right - q.right, q.top - r.top, q.left - r.left)));
       }
     }
     if (e.tagName === "CANVAS" && !e.matches(".fx-ground, .fx-eave, .fx-yard, .fx-snow") && e.clientWidth > 40 && e.clientHeight > 40) {
@@ -114,7 +115,10 @@ try {
       ["the Market glance strip is shorter than its cells", "market", 390, 844, { "/assets/css/flows-lux-market.css": [[".lx-st-v { flex: none;", ".lx-st-v { flex: none; width: 24px; overflow: hidden;"]] }],
       ["a table that scrolls inside itself on a phone", "long", 390, 844, { [LUX]: [[TABLE, '.flows-body[data-lux="1"] .lx-tb { max-height: 240px; overflow-y: auto; } ' + TABLE]] }],
       ["a name wider than its cell", "long", 1440, 820, { [LUX]: [[TABLE, TABLE + " width: 20px; overflow: hidden;"]] }],
-      ["a canvas drawn at another shape than it is shown", "market", 1440, 820, { "/assets/js/flows-lux.js": [["height: Math.round(H * dpr)", "height: Math.round(H * dpr * 0.8)"]] }],
+      ["a call left out of the bar's line that Tab still reaches", "overview", 1440, 820, { "/assets/css/flows-lux-home.css": [['.orc-home-i[data-out] { visibility: hidden; }', ".orc-home-i[data-out] { visibility: visible; }"]] }],
+      ["a reading cut at the end of its line", "overview", 1024, 768, { "/assets/css/flows-lux-home.css": [['.hx-f1 { display: flex; flex: 0 1 auto; flex-wrap: wrap;', ".hx-f1 { display: flex; flex: 0 1 auto; flex-wrap: nowrap;"]] }],
+      ["a card whose last figures are cut", "moves", 1024, 768, { "/assets/css/flows-moves.css": [['.mv[data-view="sectors"] .mv-card .mv-year.lx-plot:not(.is-none) { min-height: 56px; }', ""]] }],
+      ["a canvas drawn at another shape than it is shown", "moves", 1440, 820, { "/assets/js/flows-lux.js": [["height: Math.round(H * dpr)", "height: Math.round(H * dpr * 0.8)"]] }],
     ];
     for (const [name, id, w, h, patch] of MUTANTS) {
       const seen = await sweepSpec(byId(id), w, h, patch);
@@ -126,7 +130,9 @@ try {
 }
 const bad = report.filter(gate);
 if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify(report, null, 1));
-for (const e of bad) console.log(e.page, e.size, e.view || "-", JSON.stringify({ fatal: e.fatal, scroll: e.scroll, inner: (e.inner || []).slice(0, 4), clipped: (e.clipped || []).slice(0, 4), outside: (e.outside || []).slice(0, 4), canvas: e.canvas }));
+const line = (e) => [e.page, e.size, e.view || "-", JSON.stringify({ fatal: e.fatal, scroll: e.scroll, inner: (e.inner || []).slice(0, 4), clipped: (e.clipped || []).slice(0, 4), outside: (e.outside || []).slice(0, 4), canvas: e.canvas })];
+for (const e of bad) console.log(...line(e));
+for (const e of report) if (!gate(e) && !STANDARD.includes(e.size) && (e.scroll.length || (e.clipped || []).length || (e.outside || []).length)) console.log("another size, not gated:", ...line(e));
 for (const name of mutantsFailed) console.log("PLANTED WRONG BUILD NOT CAUGHT: " + name);
 console.log(`flows-layout-sweep${PART ? " (part " + PART + ")" : ""}: ${report.length} views swept, ${bad.length} with findings, ${mutantsFailed.length} planted wrong builds uncaught`);
 process.exit(process.env.REPORT_ONLY === "1" || (bad.length === 0 && mutantsFailed.length === 0) ? 0 : 1);

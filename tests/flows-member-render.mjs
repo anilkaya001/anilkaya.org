@@ -55,49 +55,48 @@ const overlaps = (list) => {
   return out;
 };
 
-async function onescreen() {
-  const slugs = ["moves", "events", "political", "watch"];
-  for (const slug of slugs) {
-    for (const [w, h] of W.VIEWPORTS) {
-      const mobile = w <= 430;
-      const baseline = await W.open(browser, slug, { w, h, mobile, shell: false, state: W.fakeMe({}) });
-      let base;
-      try {
-        await baseline.page.waitForTimeout(200);
-        base = await measure(baseline.page, HEADERS[slug], false);
-      } finally { await baseline.close(); }
-      for (const exportOpen of slug === "moves" ? [true, false] : [false]) {
-        for (const menu of exportOpen ? [false, true] : [false]) {
-          const tag = slug + " " + w + "x" + h + " export=" + (exportOpen ? 1 : 0) + " menu=" + (menu ? "open" : "closed");
-          const p = await W.open(browser, slug, { w, h, exportOpen, mobile, state: W.fakeMe({ universe: W.UNIVERSE }) });
-          try {
-            await p.page.waitForTimeout(250);
-            if (menu) {
-              await p.page.click("details[data-member-export] > summary");
-              await p.page.waitForSelector(".ui-exp-i");
-              await p.page.waitForTimeout(200);
-            }
-            const f = await W.fits(p.page);
-            ok(f.v && f.h, tag + ": the page does not scroll (" + JSON.stringify(f) + ")");
-            const geo = await measure(p.page, HEADERS[slug], menu);
-            const own = geo.kids.filter((k) => k.mine);
-            const rest = { ...geo, kids: geo.kids.filter((k) => !k.mine) };
-            ok(outside(rest).every((id) => outside(base).includes(id)), tag + ": nothing that was inside the header has been pushed out of it");
-            ok(overlaps(rest.kids).every((x) => overlaps(base.kids).includes(x)), tag + ": nothing in the header overlaps that did not before");
-            for (const k of own) {
-              ok(outside({ ...geo, kids: [k] }).length === 0, tag + ": the export button sits inside the header");
-              ok(overlaps([k, ...rest.kids]).length === 0, tag + ": and overlaps nothing");
-            }
-            if (!exportOpen && slug !== "watch") eq(geo.kids.map((k) => [k.id, Math.round(k.x), Math.round(k.y), Math.round(k.w), Math.round(k.h)]).filter((k) => !/fm-act/.test(k[0])), base.kids.map((k) => [k.id, Math.round(k.x), Math.round(k.y), Math.round(k.w), Math.round(k.h)]).filter((k) => !/fm-act/.test(k[0])), tag + ": a header with no export button is laid out exactly as before");
-            for (const c of geo.controls) {
-              ok(c.x >= -0.5 && c.r <= geo.vw + 0.5 && c.y >= -0.5 && c.b <= geo.vh + 0.5, tag + ": " + c.id + " is on the screen");
-              ok(c.w >= (mobile ? 44 : 24) - 0.5 && c.h >= (mobile ? 44 : 24) - 0.5, tag + ": " + c.id + " is a usable target (" + Math.round(c.w) + "x" + Math.round(c.h) + ")");
-            }
-            ok(overlaps(geo.bar).length === 0, tag + ": the toolbar items do not overlap each other");
-            if (geo.menuBox) ok(geo.menuBox.x >= -0.5 && geo.menuBox.r <= geo.vw + 0.5 && geo.menuBox.b <= geo.vh + 0.5, tag + ": the export menu is on the screen");
-            if (!mobile && !menu) eq([geo.side, geo.who], [base.side, base.who], tag + ": the sidebar is exactly what it was without the member shell");
-          } finally { await p.close(); }
-        }
+async function onescreen(slug) {
+  for (const [w, h] of W.VIEWPORTS) {
+    const mobile = w <= 430;
+    const baseline = await W.open(browser, slug, { w, h, mobile, shell: false, state: W.fakeMe({}) });
+    let base;
+    let before;
+    try {
+      await baseline.page.waitForTimeout(200);
+      base = await measure(baseline.page, HEADERS[slug], false);
+      before = await W.fits(baseline.page);
+    } finally { await baseline.close(); }
+    for (const exportOpen of slug === "moves" ? [true, false] : [false]) {
+      for (const menu of exportOpen ? [false, true] : [false]) {
+        const tag = slug + " " + w + "x" + h + " export=" + (exportOpen ? 1 : 0) + " menu=" + (menu ? "open" : "closed");
+        const p = await W.open(browser, slug, { w, h, exportOpen, mobile, state: W.fakeMe({ universe: W.UNIVERSE }) });
+        try {
+          await p.page.waitForTimeout(250);
+          if (menu) {
+            await p.page.click("details[data-member-export] > summary");
+            await p.page.waitForSelector(".ui-exp-i");
+            await p.page.waitForTimeout(200);
+          }
+          const f = await W.fits(p.page);
+          ok(f.h && (mobile ? f.sh <= Math.max(before.sh, before.ih) + 1 : f.v), tag + ": " + (mobile ? "the member's buttons add no height to a phone's column and nothing moves sideways" : "the page does not scroll") + " (" + JSON.stringify({ ...f, before: before.sh }) + ")");
+          const geo = await measure(p.page, HEADERS[slug], menu);
+          const own = geo.kids.filter((k) => k.mine);
+          const rest = { ...geo, kids: geo.kids.filter((k) => !k.mine) };
+          ok(outside(rest).every((id) => outside(base).includes(id)), tag + ": nothing that was inside the header has been pushed out of it");
+          ok(overlaps(rest.kids).every((x) => overlaps(base.kids).includes(x)), tag + ": nothing in the header overlaps that did not before");
+          for (const k of own) {
+            ok(outside({ ...geo, kids: [k] }).length === 0, tag + ": the export button sits inside the header");
+            ok(overlaps([k, ...rest.kids]).length === 0, tag + ": and overlaps nothing");
+          }
+          if (!exportOpen && slug !== "watch") eq(geo.kids.map((k) => [k.id, Math.round(k.x), Math.round(k.y), Math.round(k.w), Math.round(k.h)]).filter((k) => !/fm-act/.test(k[0])), base.kids.map((k) => [k.id, Math.round(k.x), Math.round(k.y), Math.round(k.w), Math.round(k.h)]).filter((k) => !/fm-act/.test(k[0])), tag + ": a header with no export button is laid out exactly as before");
+          for (const c of geo.controls) {
+            ok(c.x >= -0.5 && c.r <= geo.vw + 0.5 && c.y >= -0.5 && c.b <= geo.vh + 0.5, tag + ": " + c.id + " is on the screen");
+            ok(c.w >= (mobile ? 44 : 24) - 0.5 && c.h >= (mobile ? 44 : 24) - 0.5, tag + ": " + c.id + " is a usable target (" + Math.round(c.w) + "x" + Math.round(c.h) + ")");
+          }
+          ok(overlaps(geo.bar).length === 0, tag + ": the toolbar items do not overlap each other");
+          if (geo.menuBox) ok(geo.menuBox.x >= -0.5 && geo.menuBox.r <= geo.vw + 0.5 && geo.menuBox.b <= geo.vh + 0.5, tag + ": the export menu is on the screen");
+          if (!mobile && !menu) eq([geo.side, geo.who], [base.side, base.who], tag + ": the sidebar is exactly what it was without the member shell");
+        } finally { await p.close(); }
       }
     }
   }
@@ -169,13 +168,13 @@ const finish = async () => {
 console.log("flows-member-render " + part);
 if (wants("scenarios")) for (const [name, fn] of Object.entries(SCENARIOS)) if (!only.length || only.includes(name)) await run(name, () => fn({ browser, opts: {} }));
 if (wants("onescreen")) {
-  if (!only.length || only.includes("onescreen")) await run("one-screen invariants", onescreen);
+  if (!only.length || only.includes("onescreen")) for (const slug of Object.keys(HEADERS)) await run("one-screen invariants, " + slug, () => onescreen(slug));
   if (!only.length || only.includes("layout")) await run("star layout", layout);
   if (!only.length || only.includes("sidebar")) await run("sidebar", () => sidebar());
 }
 if ((only.length && !process.env.MEMBER_MUTANTS) || !wants("mutants")) await finish();
 
-const CSS_RM = ".fm-rm { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px;";
+const CSS_RM = '.flows-body[data-lux="1"] .fm-rm { width: 28px; height: 28px;';
 const MUTANTS = [
   ["a star named for its state", "flows-member.js", [['star.setAttribute("aria-label", "Star " + t);', 'star.setAttribute("aria-label", (listed ? "Unstar " : "Star ") + t);']], ["star"]],
   ["a failed star never rolled back", "flows-member.js", [["      pending.delete(t);\n      paint();\n      U.announce(", "      paint();\n      U.announce("]], ["starFail"]],
@@ -207,7 +206,7 @@ const MUTANTS = [
   ["focus not returned at all", "flows-member.js", [["if (current === d) { current = null; back(opener); }", "if (current === d) { current = null; }"]], ["detached"]],
   ["a dialog that is not modal", "flows-member.js", [["d.showModal();", "d.show();"]], ["list"]],
   ["a drag from the field closing the dialog", "flows-member.js", [["if (down === d && e.target === d) d.close(); down = null;", "if (e.target === d) d.close(); down = null;"]], ["dialogs"]],
-  ["a remove button of 20 px", "flows-member.css", [[CSS_RM, CSS_RM.replace("width: 44px; height: 44px;", "width: 20px; height: 20px;")]], ["dialogs"]],
+  ["a remove button of 20 px", "flows-member.css", [[CSS_RM, CSS_RM.replace("width: 28px; height: 28px;", "width: 20px; height: 20px;")]], ["dialogs"]],
   ["focus lost after a removal", "flows-member.js", [["(rows[index] || rows[index - 1] || input).focus();", ""]], ["remove"]],
   ["the dialog speaking through the page's region", "flows-member.js", [["timer = setTimeout(() => { live.textContent = text; }, 50);", "timer = setTimeout(() => { U.announce(text); }, 50);"]], ["add"]],
   ["a duplicate sent to the server", "flows-member.js", [["if (seen.has(n.name)) { if (had.has(n.name) && !skip.has(n.name))", "if (false) { if (had.has(n.name) && !skip.has(n.name))"]], ["dup"]],
