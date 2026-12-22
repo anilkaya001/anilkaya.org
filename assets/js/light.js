@@ -819,16 +819,19 @@ void main() {
 
   const GRAIN = 4;
   function haze(air, W, H, ink, wall) {
-    const w = Math.ceil(W / GRAIN), hh = Math.ceil(H / GRAIN), sum = new Float32Array(w * hh * 3), f = air.f, h0 = lampOf(W), far = REACH * h0, bare = !wall || wall.room[2] < 0;
+    const w = Math.ceil(W / GRAIN), hh = Math.ceil(H / GRAIN), sum = new Float32Array(w * hh * 3), f = air.f, h0 = lampOf(W), far = REACH * h0,
+      bare = !wall || wall.room[2] < 0;
     for (let i = 0; i < air.n; i++) {
       const j = i * F, hw = f[j + 4];
       if (f[j + 6] < 0.004) continue;
-      const ax = f[j], ay = f[j + 1], bx = f[j + 2], by = f[j + 3], len = Math.hypot(bx - ax, by - ay), ux = len > 1e-3 ? (bx - ax) / len : 1, uy = len > 1e-3 ? (by - ay) / len : 0,
+      const ax = f[j], ay = f[j + 1], bx = f[j + 2], by = f[j + 3], len = Math.hypot(bx - ax, by - ay), ux = len > 1e-3 ? (bx - ax) / len : 1,
+        uy = len > 1e-3 ? (by - ay) / len : 0,
         ext = Math.max(0, hw - len / 2), c = toneOf(f, j, ink), e = 0.05 * f[j + 6] * hw,
         x0 = Math.max(0, Math.floor((Math.min(ax, bx) - far) / GRAIN)), x1 = Math.min(w - 1, Math.ceil((Math.max(ax, bx) + far) / GRAIN)),
         y0 = Math.max(0, Math.floor((Math.min(ay, by) - far) / GRAIN)), y1 = Math.min(hh - 1, Math.ceil((Math.max(ay, by) + far) / GRAIN));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const dx = (x + 0.5) * GRAIN - ax, dy = (y + 0.5) * GRAIN - ay, along = dx * ux + dy * uy, off = dy * ux - dx * uy, r = Math.hypot(Math.max(-along, along - len, 0), off);
+        const dx = (x + 0.5) * GRAIN - ax, dy = (y + 0.5) * GRAIN - ay, along = dx * ux + dy * uy, off = dy * ux - dx * uy,
+          past = Math.max(-along, along - len, 0), r = Math.sqrt(past * past + off * off);
         if (r >= far) continue;
         const a2 = 1 + off * off / (h0 * h0), s1 = (along + ext) / h0, s0 = (along - ext - len) / h0,
           v = e * (s1 / Math.sqrt(a2 + s1 * s1) - s0 / Math.sqrt(a2 + s0 * s0)) / a2 * steps(far, far * 0.55, r), k = 3 * (y * w + x);
@@ -838,10 +841,13 @@ void main() {
     const cv = document.createElement("canvas"), g = cv.getContext("2d"), px = g.createImageData(w, hh);
     cv.width = w; cv.height = hh;
     for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) {
-      const u = (x + 0.5) / w, v = (y + 0.5) / hh, qx = Math.min(u, 1 - u), qy = Math.min(v, 1 - v), k = y * w + x, grain = (52.9829189 * ((x * 0.06711056 + y * 0.00583715) % 1)) % 1 - 0.5,
+      const u = (x + 0.5) / w, v = (y + 0.5) / hh, qx = Math.min(u, 1 - u), qy = Math.min(v, 1 - v), k = y * w + x,
+        grain = (52.9829189 * ((x * 0.06711056 + y * 0.00583715) % 1)) % 1 - 0.5,
         soft = !wall ? 1 : bare ? steps(0, 0.1, qx) * steps(0, 0.1, qy) : steps(0, 22, qx * W),
         lit = bare ? 0 : 0.55 + 1.5 * (1 + (((u - wall.room[0]) * W / H) ** 2 + (1 - v - wall.room[1]) ** 2) / 0.32) ** -1.5 * wall.room[2];
-      for (let q = 0; q < 3; q++) { const c = toCode(1 - Math.exp(-sum[3 * k + q] * soft - (bare ? 0 : wall.dark[q] * lit))); px.data[4 * k + q] = c > 0.02 ? c + grain : 0; }
+      for (let q = 0; q < 3; q++) {
+        const c = toCode(1 - Math.exp(-sum[3 * k + q] * soft - (bare ? 0 : wall.dark[q] * lit))); px.data[4 * k + q] = c > 0.02 ? c + grain : 0;
+      }
       px.data[4 * k + 3] = 255;
     }
     g.putImageData(px, 0, 0);
@@ -856,7 +862,8 @@ void main() {
     g.drawImage(haze(air, W, H, ink, wall), 0, 0, W, H);
     g.globalCompositeOperation = "screen";
     for (let i = 0; i < air.n; i++) {
-      const j = i * F, core = f[j + 5], glow = f[j + 6], heat = f[j + 7], a = toneOf(f, j, ink), b = toneOf(f, j, hot), dot = Math.hypot(f[j + 2] - f[j], f[j + 3] - f[j + 1]) < 0.5;
+      const j = i * F, core = f[j + 5], glow = f[j + 6], heat = f[j + 7], a = toneOf(f, j, ink), b = toneOf(f, j, hot),
+        dot = Math.hypot(f[j + 2] - f[j], f[j + 3] - f[j + 1]) < 0.5;
       if (core + glow < 1e-3) continue;
       g.lineCap = dot ? "round" : "butt";
       for (const [wide, k] of glow > 0.02 ? [[5, 0.05 * glow], [2.2, 0.07 * glow], [0, core]] : [[0, core < 0.3 ? core * 0.55 : core]]) {
@@ -897,7 +904,12 @@ void main() {
     });
     p.start(box);
     p.done = () => {
-      air.take(p, null, 0, 1, 0); const m = ctx.getTransform(); sketch(ctx, air, [box.W, box.H, m.a || 1], ink, hot, null); ctx.setTransform(m); p.start(box); return p;
+      air.take(p, null, 0, 1, 0);
+      const m = ctx.getTransform();
+      sketch(ctx, air, [box.W, box.H, m.a || 1], ink, hot, null);
+      ctx.setTransform(m);
+      p.start(box);
+      return p;
     };
     return p;
   }
@@ -1137,7 +1149,8 @@ void main() {
 
   function frameUp() {
     const W = S.el.dlg.clientWidth, H = S.el.dlg.clientHeight, low = H < 520, split = low && W > 1.2 * H, phone = W < 700 && !split;
-    const mx = phone ? 24 : Math.round(Math.max(split ? 24 : 56, W * 0.055)), top = low ? 70 : phone ? (H < 640 ? 68 : 78) : Math.round(Math.max(84, H * 0.1));
+    const mx = phone ? 24 : Math.round(Math.max(split ? 24 : 56, W * 0.055)),
+      top = low ? 70 : phone ? (H < 640 ? 68 : 78) : Math.round(Math.max(84, H * 0.1));
     S.c = { W, H, phone, mx, top, split, unit: phone || split ? 3.4 : W > 2000 ? 6 : 4.6 };
     S.el.dlg.style.setProperty("--fm-x", mx + "px");
     S.el.dlg.style.setProperty("--fm-y", top + "px");
@@ -1165,7 +1178,7 @@ void main() {
   function barsUp() {
     const n = S.film.pictures.length;
     S.el.bars.replaceChildren(...S.film.pictures.map((pic, i) => {
-      const b = h("button", { type: "button", class: "fm-bar", "aria-label": (i + 1) + " of " + n + (typeof pic.kind === "string" ? ", " + pic.kind : "") }, h("i"));
+      const b = h("button", { type: "button", class: "fm-bar", "aria-label": (i + 1) + " of " + n + ", " + (typeof pic.kind === "string" ? pic.kind : lineOf(pic, settle(S.film, pic, dataOf(S.film), pic.hold || 8000, null)).kind) }, h("i"));
       b.addEventListener("click", (e) => { e.stopPropagation(); go(i); });
       return b;
     }));
@@ -1301,8 +1314,8 @@ void main() {
     const p = S.press, held = S.held;
     if (!p) return;
     release();
-    if (held) { wake(); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (held && Math.max(Math.abs(dx), Math.abs(dy)) <= SWIPE) { wake(); return; }
     if (Math.abs(dy) > SWIPE && Math.abs(dy) > Math.abs(dx) * 1.4) { if (dy > 0) close(); return; }
     if (Math.abs(dx) > SWIPE) { go(S.i + (dx < 0 ? 1 : -1)); return; }
     go(S.i + (e.clientX < S.c.W * 0.33 ? -1 : 1));
@@ -1397,7 +1410,9 @@ void main() {
     for (const e of S.el.tags.children) if (!e.dataset.gone) { e.style.transitionDelay = "0ms"; e.classList.add("is-on"); }
     if (S.fills[i]) S.fills[i].style.transform = "scaleX(" + Math.min(1, ms / S.run.T) + ")";
     let box = [1e9, 1e9, -1e9, -1e9], under = 0;
-    const f = S.run.air.f, said = S.el.words.hidden ? [] : [...S.el.words.children].flatMap((e) => { const q = document.createRange(); q.selectNodeContents(e); return [...q.getClientRects()]; });
+    const f = S.run.air.f, said = S.el.words.hidden ? [] : [...S.el.words.children].flatMap((e) => {
+      const q = document.createRange(); q.selectNodeContents(e); return [...q.getClientRects()];
+    });
     for (let k = 0; k < S.run.air.n; k++) {
       const j = k * F;
       if (f[j + 5] + f[j + 6] < 1e-3) continue;
@@ -1412,7 +1427,7 @@ void main() {
       foot = bare ? Math.round(H * 0.1) : 42;
     return { x: px, y: top, w: W - 2 * px, h: H - top - foot, foot: H - foot + 10, W, H, top, phone, small, split: false, unit: small ? 3.4 : 4.6, words: 0, bare };
   };
-  const POSTER = 480;
+  const POSTER = 480, atOnce = () => REDUCED.matches || !dark().live;
 
   function alive(host, id, which, o) {
     const cv = h("canvas", { class: "fm-still", "aria-hidden": "true" }),
@@ -1458,8 +1473,8 @@ void main() {
       const first = !T.box;
       T.W = W; T.H = H; T.k = o.bare ? Math.min(1, W / POSTER) : 1;
       T.box = settleBox(Math.round(W / T.k), Math.round(H / T.k), o.bare);
-      T.run.open(T.at, T.box, first && !REDUCED.matches ? "born" : "cut");
-      if (!first || REDUCED.matches) T.ms = T.run.T;
+      T.run.open(T.at, T.box, first && !atOnce() ? "born" : "cut");
+      if (!first || atOnce()) T.ms = T.run.T;
       if (grip) grip.set(T.run);
       paint(); wake();
     };
@@ -1470,8 +1485,8 @@ void main() {
       const n = placeOf(T.run.film, want);
       if (n === T.at) return;
       T.at = n; T.grab = false; T.over = false;
-      T.run.open(n, T.box, REDUCED.matches ? "cut" : "fly");
-      T.ms = REDUCED.matches ? T.run.T : 0;
+      T.run.open(n, T.box, atOnce() ? "cut" : "fly");
+      T.ms = atOnce() ? T.run.T : 0;
       if (grip) grip.set(T.run);
       paint(); wake();
     };

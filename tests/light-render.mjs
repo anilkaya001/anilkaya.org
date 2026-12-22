@@ -348,7 +348,7 @@ try {
     ["a line that does not swing home", "finger", { [O]: [["max: 1, step: 0.05, back: true, label: \"Slope of the line\"", "max: 1, step: 0.05, label: \"Slope of the line\""]] }],
     ["a drag that eats the next tap", "flick", { [E]: [["for (const type of [\"touchmove\", \"wheel\"]) el.dlg", "for (const type of [\"wheel\"]) el.dlg"]] }],
     ["pictures that turn under reduced motion", "still", { [E]: [["const calm = () => REDUCED.matches || !S.lens.live;", "const calm = () => false;"]] }],
-    ["words that glide under reduced motion", "still", { [C]: [[":is(.fm, .fm-fig-host) :is(.fm-say > *, .fm-tag, .fm-grip, .fm-top, .fm-hint) { transition: none !important; }", ""]] }],
+    ["words that glide under reduced motion", "still", { [C]: [[":is(.fm, .fm-fig-host) :is(.fm-say > *, .fm-tag, .fm-grip, .fm-top, .fm-hint, a, button) { transition: none !important; }", ""]] }],
     ["a deck that stops at the start of its story", "still", { [E]: [["S.ms = Number.isFinite(S.run.T) ? S.run.T : 1e9;", "S.ms = 0;"]] }],
     ["halos drawn as flat discs", "plain", { [E]: [["v = e * (s1 / Math.sqrt(a2 + s1 * s1) - s0 / Math.sqrt(a2 + s0 * s0)) / a2 * steps(far, far * 0.55, r)", "v = e * 0.4"]] }],
     ["labels on top of each other", "fit", { [O]: [["p.label(\"sum\", c.col, box.foot, \"their sum\", { align: \"c\" })", "p.label(\"twice\", c.col - 9, box.foot + 4, \"their sum\", { align: \"c\" }).label(\"sum\", c.col, box.foot, \"their sum\", { align: \"c\" })"]] }],

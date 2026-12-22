@@ -96,7 +96,8 @@
   };
 
   function stacks(s, box, value, lo, hi) {
-    const tight = box.phone || box.small, bins = box.phone ? 26 : 24, H = box.h / bins, col = new Uint16Array(N), row = new Uint16Array(N), full = new Map();
+    const tight = box.phone || box.small, bins = box.phone ? 26 : 24, H = box.h / bins, col = new Uint16Array(N), row = new Uint16Array(N),
+      full = new Map();
     let most = 1;
     for (let i = 0; i < N; i++) {
       const b = clamp(Math.floor((value[i] - lo) / (hi - lo) * bins), 0, bins - 1), key = b + (s.z[i] ? 1000 : 0), q = full.get(key) || 0;
@@ -152,7 +153,7 @@
       p.hairline(g.X0[0] - g.half, box.y + box.h, A, box.y + box.h, { k: 0.2 }).beam(g.X0[0] - g.half, y0, A, y0, { w: 1.1, k: 0.85, tone: "ice" });
       p.hairline(B, box.y + box.h, g.X0[1] + g.half, box.y + box.h, { k: 0.2 }).beam(B, y1, g.X0[1] + g.half, y1, { w: 1.1, k: 0.85, tone: "ice" });
       p.as("jump", { from: "level" }).dash(A, y0, mix(A, B, s.jump), y0, { k: 0.45 * s.jump })
-        .beam(B, y0, B, mix(y0, y1, s.jump), { w: 1.6, k: s.jump, tone: "white" });
+        .beam(B, y0, B, mix(y0, y1, s.jump), { w: 1.6, k: s.jump, glow: 0.45 * s.jump, tone: "white" });
       if (s.jump > 0.95) p.label("jump", B - 12, box.small ? y1 + 8 : (y0 + y1) / 2, signed(s.g.dx, 1) + " years", { align: "r", mid: true, fig: true });
       p.label("lost", g.X0[0], box.foot, "lost the lottery", { align: "c", hot: true })
         .label("won", g.X0[1], box.foot, "won it", { align: "c", hot: true });
@@ -229,7 +230,7 @@
     say: (s) => (s.pi > 1.6 ? "With a strong lottery, a thousand estimates gather around the truth." : s.pi > 0.8 ? "Weaken the lottery, and the same recipe begins to stray." : "Weaken the lottery and the estimates spread, and lean toward the line that lied."),
     note: (s) => `First-stage F in our sample: ${fixed(s.nowF, 1)}. Outside the frame: ${fixed(s.outside)} of ${fixed(REPS)}.`,
     draw(p, s, box) {
-      const g = spread(s, box), phone = box.phone, small = box.small,
+      const g = spread(s, box), phone = box.phone, small = box.small, near = !phone && (small || !box.words),
         o = { r: Math.min(g.pw, Math.max(3, g.dy)) * 0.34 / p.z, core: 0.6, glow: 0.01, heat: 0, tone: "ice" };
       p.as("axis").hairline(box.x, g.base + 1, box.x + box.w, g.base + 1, { k: 0.2 });
       let own = 0;
@@ -265,7 +266,7 @@
       p.label("lost", a, q.y + q.h + 6, "lost", { align: "c" }).label("won", b, q.y + q.h + 6, "won", { align: "c" })
         .label("years", q.x + q.w, g.lift(s.pi) - (small ? 20 : 12), signed(s.pi, 1) + " years", { align: "r", up: true, hot: true });
       p.label("truth", g.X(TRUE_B), box.foot, "truth " + signed(TRUE_B, 2), { align: small ? "r" : "c", hot: true })
-        .label("lie", g.X(s.lie) + (small && !phone ? -6 : 6), crown, small ? "plain line" : "where the plain line goes", { align: small && !phone ? "r" : "l", tone: "amber" });
+        .label("lie", g.X(s.lie) + (near ? -6 : 6), crown, small || near ? "plain line" : "where the plain line goes", { align: near ? "r" : "l", tone: "amber" });
       for (const v of small ? [-0.5, 1, 1.5] : [-0.5, 0, 0.5, 1, 1.5]) p.label("t" + v, g.X(v), box.foot, fixed(v, 1), { align: "c" });
     },
     touch: {
