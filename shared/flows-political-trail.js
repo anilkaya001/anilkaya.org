@@ -5,7 +5,7 @@ export const TRAIL = Object.freeze({ namesMax: 50, rowsMax: 16, newestMax: 24 })
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const known = (v) => typeof v === "number" && Number.isFinite(v);
-const isDay = (d) => typeof d === "string" && DAY.test(d) && !Number.isNaN(Date.parse(d + "T00:00:00Z"));
+const isDay = (d) => { const at = typeof d === "string" && DAY.test(d) ? Date.parse(d + "T00:00:00Z") : NaN; return !Number.isNaN(at) && new Date(at).toISOString().startsWith(d); };
 const sign = (side) => (side === "buy" ? 1 : side === "sell" ? -1 : null);
 const count = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
 

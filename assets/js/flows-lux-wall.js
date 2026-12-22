@@ -4,7 +4,7 @@
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const known = (xs) => (Array.isArray(xs) ? xs.filter((v) => num(v) !== null) : []);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const YEAR = Math.sqrt(252), FUNDS = "Funds", ROW = 24, HEAD = 52, GAP = 14, LEAST = 92;
+  const YEAR = Math.sqrt(252), FUNDS = "Funds", LEAD = ["SPY", "QQQ", "IWM", "DIA"], ROW = 24, HEAD = 52, GAP = 14, LEAST = 92;
 
   function median(xs) {
     const v = known(xs).sort((a, b) => a - b), m = v.length >> 1;
@@ -31,7 +31,8 @@
     const depth = (roster && roster.sessionDate === u.sessionDate && roster.depth) || {}, rows = (focus && focus.status === "ok" && focus.sessionDate === u.sessionDate && focus.rows) || {};
     for (const t of Object.keys(depth)) if (!seen.has(t) && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t)) put(FUNDS, { t, chg: rows[t] ? num(rows[t].chg) : null, m: null, cap: null, ed: null });
     const out = [...by].map(([name, list]) => {
-      list.sort((a, b) => (b.cap === null ? -1 : b.cap) - (a.cap === null ? -1 : a.cap) || (a.t < b.t ? -1 : 1));
+      const first = (r) => (name === FUNDS ? (LEAD.indexOf(r.t) + LEAD.length + 1) % (LEAD.length + 1) : 0);
+      list.sort((a, b) => first(a) - first(b) || (b.cap === null ? -1 : b.cap) - (a.cap === null ? -1 : a.cap) || (a.t < b.t ? -1 : 1));
       const moved = list.filter((r) => r.chg !== null);
       return { name, rows: list, cap: list.reduce((a, r) => a + (r.cap || 0), 0), up: moved.length ? moved.filter((r) => r.chg > 0).length / moved.length : null, mid: median(list.map((r) => r.m)) };
     });
@@ -114,12 +115,18 @@
     }).filter(Boolean) })).filter((d) => d.rows.length);
   }
 
-  const model = Object.freeze({ seatOf, columns, groups, plan, shown, lit, cells, deck, median, FUNDS });
+  const model = Object.freeze({ amongOf, seatOf, columns, groups, plan, shown, lit, cells, deck, median, FUNDS });
+  function amongOf(u, t) {
+    const names = u && u.status === "ok" && Array.isArray(u.t) ? u.t : [], C = columns(u), at = names.indexOf(t), col = (k, i) => (C[k] ? num(C[k][i]) : null), list = [];
+    names.forEach((n, i) => { const x = col("iv30", i), y = col("rv20", i); if (x > 0 && y > 0) list.push({ t: n, x, y, cap: col("mcap", i) || 0, me: i === at, kin: at >= 0 && i !== at && u.sec[i] === u.sec[at] }); });
+    return { list, me: list.find((p) => p.me) || null, sector: at >= 0 ? (u.sectors || [])[u.sec[at]] || FUNDS : null, over: list.length ? list.filter((p) => p.x > p.y).length / list.length : null };
+  }
+
   if (typeof document === "undefined") { globalThis.__WallTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxWall) return;
-  const { h, F, DASH } = UI, { rule, toneOf } = L, $ = (id) => document.getElementById(id);
+  const { h, s, F, DASH } = UI, { rule, toneOf, stage, svgIn, point, f1, f3 } = L, $ = (id) => document.getElementById(id);
   const src = document.querySelector('i[data-defer="wall"][data-css]');
   const styled = new Promise((done) => {
     if (!src) { done(true); return; }
@@ -145,7 +152,7 @@
     host.classList.add("lw");
     host.replaceChildren(h("header", { class: "lw-h" }, h("div", { class: "lw-t", id: "ftPickerT", role: "heading", "aria-level": "1" }, o.title), say, retry, back), box);
 
-    const line = (r, named) => { const a = h("a", { class: "lw-r" + (named ? " is-named" : ""), href: href(r.t), tabindex: "-1", "data-tone": r.chg === null ? null : toneOf(r.chg), style: { "--k": lit(r.m).toFixed(2) }, title: [nameOf(r.t), r.chg === null ? "its change is not in the screen" : ""].filter(Boolean).join(", ") || null, "aria-label": r.t + (nameOf(r.t) ? ", " + nameOf(r.t) : "") + ", " + (r.chg === null ? "its change is not in the screen" : pct(r.chg)) }, h("b", null, r.t), named ? h("span", null, nameOf(r.t)) : null, named ? h("em", null, r.cap === null ? "" : F.money(r.cap)) : null, named ? h("em", null, r.m === null ? "" : r.m !== 0 && Math.abs(r.m) < 0.05 ? "<0.1" : F.signed(r.m, 1)) : null, h("i", null, pct(r.chg))); a.lwr = r; return a; };
+    const line = (r, named) => { const a = h("a", { class: "lw-r" + (named ? " is-named" : ""), href: href(r.t), tabindex: "-1", "data-tone": r.chg === null ? null : toneOf(r.chg), style: { "--k": f3(lit(r.m)) }, title: [nameOf(r.t), r.chg === null ? "its change is not in the screen" : ""].filter(Boolean).join(", ") || null, "aria-label": r.t + (nameOf(r.t) ? ", " + nameOf(r.t) : "") + ", " + (r.chg === null ? "its change is not in the screen" : pct(r.chg)) }, h("b", null, r.t), named ? h("span", null, nameOf(r.t)) : null, named ? h("em", null, r.cap === null ? "" : F.money(r.cap)) : null, named ? h("em", null, r.m === null ? "" : r.m !== 0 && Math.abs(r.m) < 0.05 ? "<0.1" : F.signed(r.m, 1)) : null, h("i", null, pct(r.chg))); a.lwr = r; return a; };
     function block(p, phone) {
       const g = p.g, cut = S.open || (phone && S.all.has(g.name)) ? { list: g.rows, more: 0 } : shown(g, p), spread = known(g.rows.map((r) => r.m)), plot = spread.length > 5 || !phone ? h("span", { class: "lx-plot lw-m", "aria-hidden": "true" }) : null;
       const whole = !S.open && !cut.more && !S.all.has(g.name), press = whole || S.open ? { role: "heading", "aria-level": "2" } : { type: "button", tabindex: "-1", "aria-label": g.name + ", " + g.rows.length + " names" + (g.up === null ? "" : ", " + F.pct(g.up, 0) + " up") + (cut.more ? ", show them all" : ", show fewer"), onclick: () => (phone ? (S.all.has(g.name) ? S.all.delete(g.name) : S.all.add(g.name), draw(true)) : drill(g.name)) };
@@ -203,7 +210,7 @@
     return true;
   }
 
-  const held = { u: null };
+  const held = { u: null, with: new Map() };
   const screen = () => held.u || (held.u = get("/api/flows/universe"));
   const seat = (t) => screen().then((u) => seatOf(u, t));
   const panel = (d) => h("article", { class: "ftg-card lw-card", "aria-label": d.title }, h("div", { class: "ftg-ch" }, h("h3", null, d.title), h("span", { class: "ftg-sub" }, d.sub)), h("div", { class: "lw-list", role: "list" }, d.body));
@@ -217,19 +224,59 @@
   }
 
   async function partners(ticker) {
-    const r = await get("/api/flows/relations?t=" + encodeURIComponent(ticker)), list = r && r.status === "ok" && Array.isArray(r.partners) ? r.partners.filter((p) => p && typeof p.t === "string" && num(p.r) !== null) : [];
-    return list.length ? panel({ title: "Moves with", sub: "beyond the market", body: list.slice(0, 5).map((p) => h("a", { class: "lw-q", role: "listitem", href: href(p.t) }, h("span", null, p.t), h("span", { class: "lw-bar", "aria-hidden": "true", style: { "--w": clamp(Math.abs(p.r), 0, 1).toFixed(3) } }), h("b", null, F.px(p.r, 2)))) }) : null;
+    if (!held.with.has(ticker)) held.with.set(ticker, get("/api/flows/relations?t=" + encodeURIComponent(ticker)));
+    const r = await held.with.get(ticker), list = r && r.status === "ok" && Array.isArray(r.partners) ? r.partners.filter((p) => p && typeof p.t === "string" && num(p.r) !== null) : [];
+    return list.length ? panel({ title: "Moves with", sub: "beyond the market", body: list.slice(0, 5).map((p) => h("a", { class: "lw-q", role: "listitem", href: href(p.t) }, h("span", null, p.t), h("span", { class: "lw-bar", "aria-hidden": "true", style: { "--w": f3(clamp(Math.abs(p.r), 0, 1)) } }), h("b", null, F.px(p.r, 2)))) }) : null;
+  }
+
+  async function among(el, t) {
+    const [u] = await Promise.all([screen(), styled]), A = amongOf(u, t), xs = A.list.flatMap((p) => [p.x, p.y]);
+    if (!el.isConnected || el.hidden || el.querySelector(".lw-field") || !A.me || A.list.length < 100) return false;
+    const lo = Math.log(M.quant(xs, 0.004)), hi = Math.log(M.quant(xs, 0.996)), day = F.day(u.sessionDate), two = (p) => "implied " + F.pct(p.x, 1) + ", realised " + F.pct(p.y, 1);
+    const rest = A.list.length + " names, " + day + ". Options price more than the last month moved for " + F.pct(A.over, 0) + " of them.", told = h("p", { class: "lw-told", role: "status" }, rest), plot = h("div", { class: "lx-plot lw-field" });
+    const tell = (p) => { told.textContent = p ? p.t + (nameOf(p.t) ? " " + nameOf(p.t) : "") + ": " + two(p) + "." : rest; };
+    let near = () => null;
+    el.classList.add("lw-among");
+    el.append(h("h3", null, "Implied against realised"), told, plot);
+    stage(plot, (host, W, H) => {
+      const svg = svgIn(host, W, H, "Implied against realised volatility of " + A.list.length + " names. " + t + ": " + two(A.me) + "."), x0 = 34, y1 = H - 20, X = (v) => x0 + (clamp(Math.log(v), lo, hi) - lo) / (hi - lo) * (W - x0 - 10), Y = (v) => y1 - (clamp(Math.log(v), lo, hi) - lo) / (hi - lo) * (y1 - 12), dots = (list) => list.map((p) => "M" + f1(X(p.x)) + " " + f1(Y(p.y)) + "h.01").join("");
+      for (const v of [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2].filter((q) => Math.log(q) > lo && Math.log(q) < hi)) {
+        s("path", { class: "lx-hair", d: "M" + x0 + " " + f1(Y(v)) + "H" + (W - 10) + "M" + f1(X(v)) + " 12V" + y1 }, svg);
+        s("text", { class: "lx-tx-3", x: x0 - 6, y: f1(Y(v) + 4), "text-anchor": "end", text: F.pct(v, 0) }, svg);
+        s("text", { class: "lx-tx-3", x: f1(X(v)), y: H - 5, "text-anchor": "middle", text: F.pct(v, 0) }, svg);
+      }
+      s("path", { class: "lw-even", d: "M" + x0 + " " + y1 + "L" + (W - 10) + " 12" }, svg);
+      s("text", { class: "lx-tx-3", x: x0 + 8, y: 26, text: "moved more than priced" }, svg);
+      s("text", { class: "lx-tx-3", x: W - 18, y: y1 - 10, "text-anchor": "end", text: "priced for more than it moved" }, svg);
+      s("path", { class: "lw-dots", d: dots(A.list.filter((p) => !p.kin && !p.me)) }, svg);
+      s("path", { class: "lw-dots is-kin", d: dots(A.list.filter((p) => p.kin)) }, svg);
+      point(svg, X(A.me.x), Y(A.me.y), { r: 4.5 });
+      const taken = [];
+      for (const p of [A.me].concat(A.list.filter((q) => q.kin).sort((a, b) => b.cap - a.cap).slice(0, W < 500 ? 5 : 14))) {
+        const w = p.t.length * 7.4 + 4, right = X(p.x) + 9 + w < W, a = right ? X(p.x) + 8 : X(p.x) - 8 - w, y = Y(p.y) + 4, box = [a, y - 11, a + w, y + 3];
+        if (y < 14 || taken.some((b) => a < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+        taken.push(box);
+        s("text", { class: (p.me ? "lx-tx-1" : "lx-tx-2") + " ln-over", x: f1(right ? a : a + w), y: f1(y), "text-anchor": right ? "start" : "end", text: p.t }, svg);
+      }
+      near = (x, y) => { let best = null, d = 196; for (const p of A.list) { const q = (X(p.x) - x) ** 2 + (Y(p.y) - y) ** 2; if (q < d) { d = q; best = p; } } return best; };
+    });
+    const under = (e) => { const r = plot.getBoundingClientRect(); return near(e.clientX - r.left, e.clientY - r.top); };
+    plot.addEventListener("pointermove", (e) => { const p = under(e); tell(p); plot.style.cursor = p ? "pointer" : ""; });
+    plot.addEventListener("pointerleave", () => tell(null));
+    plot.addEventListener("click", (e) => { const p = under(e); if (p && !p.me && !matchMedia("(pointer: coarse)").matches) location.assign(href(p.t)); else tell(p); });
+    return true;
   }
 
   async function lite(card, hosts) {
     const [u, more] = await Promise.all([screen(), partners(card.ticker), styled]);
     if (!hosts.strip.isConnected) return false;
     const C = u && u.status === "ok" && u.sessionDate === card.sessionDate ? columns(u) : {};
-    const row = cells(card, C, M), list = deck(card, C, M).map(measures).concat(more ? [more] : []);
+    const T = UI.luxName.now(card), was = T ? T.was + " \u00b7 " : "";
+    const row = cells(card, C, M).map((c) => ({ ...c, was: Boolean(T), note: was + c.note })), list = deck(card, C, M).map(measures).concat(more ? [more] : []);
     UI.luxName.cells(hosts.strip, row, null, "Against every name in the screen");
     hosts.cards.replaceChildren(h("div", { class: "ftg-cards-in", style: { "--n": String(list.length || 1) } }, list));
     return row.length > 0;
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxWall: Object.freeze({ wall, lite, seat, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxWall: Object.freeze({ wall, lite, among, seat, model }) }));
 })();

@@ -140,6 +140,7 @@
 @media (max-width: 899px) {
   .mv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .mv-title { justify-content: space-between; min-height: 32px; }
+  .mv-view .ui-seg { grid-auto-columns: auto; }
   .mv-stamp { display: none; }
   .mv-lead { display: grid; gap: 12px; min-height: 0; margin: 0; }
   .mv-facts { justify-content: space-between; gap: 8px; }
@@ -168,7 +169,6 @@
   .mv-kvs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
 }
 @media (pointer: coarse) {
-  .flows-body .mv .ui-seg button { min-height: 40px; }
   .mv-sel select { height: 44px; }
   .mv-hold, .mv .mv-ibtn, .mv-foot .ui-more, .mv-go .ui-more, .mv #mvClear { min-width: 44px; min-height: 44px; }
 }

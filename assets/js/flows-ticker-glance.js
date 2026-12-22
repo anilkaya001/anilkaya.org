@@ -436,7 +436,7 @@
     const rows = m.xp ? m.xp.rows : [];
     const gW = clamp(Math.round(W * 0.15), 80, 150), sW = clamp(Math.round(W * 0.2), 104, 230), RG = 8, LW = 64;
     const railW = LW + gW + sW + 2 * RG + 6;
-    const rail = rows.length > 0 && !narrow && W - railW - 44 >= RAIL_PLOT_MIN;
+    const rail = rows.length > 0 && !narrow && W - railW - 44 >= (window.FlowsUI.lux ? 196 : RAIL_PLOT_MIN);
     const stack = rows.length > 0 && !rail;
     const phone = narrow || stack;
     const hasProf = !phone && !rail && !cdl && m.bars.length > 0;
@@ -905,8 +905,9 @@
     const out = { cx, far, up: null, dn: null };
     if (!L.cdl) s("line", { x1: cx, x2: cx, y1: top, y2: plotB, class: "ftg-xc" }, G.cur);
     const gHead = (R.gW >= 120 ? "Gamma by strike" : "Gamma") + MID + F.day(row.expiry);
-    s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", "data-live": row.live ? "1" : null, text: row.live && textW(gHead + MID + "live") <= R.gW ? gHead + MID + "live" : gHead }, G.rail);
-    s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) }, G.rail);
+    const sHead = (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry), meet = (textW(gHead) + textW(sHead)) / 2 + 8 > (R.s0 + R.s1 - R.g0 - R.g1) / 2;
+    s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", "data-live": row.live ? "1" : null, text: row.live && textW(gHead + MID + "live") <= R.gW ? gHead + MID + "live" : meet ? "Gamma" : gHead }, G.rail);
+    s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: sHead }, G.rail);
     if (row.sd !== null && S !== null) {
       const up = S * Math.exp(row.sd), dn = S * Math.exp(-row.sd);
       out.up = up; out.dn = dn;
@@ -940,7 +941,7 @@
         if (LX && wd > 3) UI.lux.point(G.rail, g >= 0 ? cxg + wd : cxg - wd, y(K), { tone: g >= 0 ? "ice" : "amber", r: 1.5, k: wd / half });
       }
       const gw = gammaWord(xp, mx);
-      if (2 * textW("+" + gw) + 6 <= R.gW) {
+      if (2 * textW("+" + gw) + 16 <= R.gW) {
         s("text", { x: R.g0, y: xty, class: "ftg-tx ftg-xt-t", text: MINUS + gw }, G.rail);
         s("text", { x: R.g1, y: xty, "text-anchor": "end", class: "ftg-tx ftg-xt-t", text: "+" + gw }, G.rail);
       } else {
@@ -1020,6 +1021,11 @@
       : row.live ? "Dealer gamma by strike for this expiry is the feed's live book at " + F.time(row.live.at) + ", " + row.live.n + " of the card's " + row.live.of + " strikes, drawn beside it " + DEALER_CLAUSE + "."
         : "Dealer gamma by strike for this expiry is drawn beside it " + DEALER_CLAUSE + (row.liveWhy ? ", from the nightly book: live gamma is not drawn because " + row.liveWhy : "") + ".");
     return out.join(" ");
+  }
+
+  function strikeView(m, row) {
+    const xp = m.xp, dom = domainOf(row, xp.q, m);
+    return { row, dom, lo: m.y0, hi: m.y1, spot: m.S, marks: m.levels, strikes: xp.strikes, axis: niceTicks(m.y0, m.y1, 4), traded: xp.basis === "traded", ticks: dom.lo === null ? [] : ivTicks(dom.lo, dom.hi, 3), day: F.day(row.expiry), say: railReading(m, row), why: xp.why, word: (v) => (xp.basis === "traded" ? F.num(v) : F.money(v, true)) };
   }
 
   function miniRail(m, row, W, o) {
@@ -1327,7 +1333,7 @@
         const a = on.offsetLeft - row.firstChild.offsetLeft, room = row.clientWidth - 40;
         row.scrollLeft = left === null ? a - (room - on.offsetWidth) / 2 : clamp(left, a + on.offsetWidth - room, a);
       });
-      if (c.L.stack) railBox.append(miniRail(st.m, c.selRow(), Math.max(200, st.W)));
+      if (c.L.stack) railBox.append(UI.luxName ? UI.luxName.strikes(strikeView(st.m, c.selRow())) : miniRail(st.m, c.selRow(), Math.max(200, st.W)));
     };
     const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
     const animateRail = (svg, prevX) => {

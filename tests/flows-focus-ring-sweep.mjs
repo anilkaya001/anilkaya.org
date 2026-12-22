@@ -125,7 +125,6 @@ const said = (list) => list.slice(0, 6).map((s) => `${s.id} (${s.side || "no rin
 const results = [];
 const ROWS = '.lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }';
 const PLANTS = [
-  ["Flows 2 rows keep the outside ring", "flows2", false, { "/assets/css/flows2.css": [[".f2 .f2-rows :focus-visible { outline-offset: -2px; }", ""]] }],
   ["the Events day buttons keep the outside ring", "events", false, { "/assets/css/flows-feeds.css": [["#evWeek :focus-visible { outline-offset: -2px; }", ""]] }],
   ["the shared table's rows keep the outside ring on Rotation", "rotation", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
   ["the shared table's rows keep the outside ring on Political", "political", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],

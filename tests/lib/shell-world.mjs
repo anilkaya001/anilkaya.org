@@ -49,7 +49,7 @@ const kept = (slug) => !(slug in FLOWS_GONE);
 export const ROUTES = Object.freeze([
   { id: "login", url: "/flows/login/", open: true },
   ...FLOWS_PUBLIC_SLUGS.filter(kept).map((slug) => ({ id: slug, url: `/flows/${slug}/`, open: true })),
-  ...FLOWS_PAGE_SLUGS.filter(kept).map((slug) => ({ id: slug === "" ? "overview" : slug === "2" ? "flows2" : slug, url: `/flows/${slug ? slug + "/" : ""}${QUERY[slug] || ""}`, open: false })),
+  ...FLOWS_PAGE_SLUGS.filter(kept).map((slug) => ({ id: slug === "" ? "overview" : slug, url: `/flows/${slug ? slug + "/" : ""}${QUERY[slug] || ""}`, open: false })),
 ]);
 
 const NAMES = { v: 1, sessionDate: "2026-08-24", t: ["AAPL", "AMD", "MSFT", "NVDA", "SPY"], nm: ["Apple", "Advanced Micro Devices", "Microsoft", "NVIDIA", "SPDR S&P 500"], lg: [null, null, null, null, null], d: ["2026-08-24", "2026-08-24", "2026-08-24", "2026-08-24", "2026-08-24"] };

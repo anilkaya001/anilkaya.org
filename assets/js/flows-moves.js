@@ -566,7 +566,7 @@
     $("mvNowH").textContent = S.earn ? "Around a report" : "Largest moves";
     note(rows.length ? "" : S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.");
     host.hidden = !rows.length;
-    host.style.height = NARROW.matches && rows.length ? 20 + 44 * Math.min(rows.length, 8) + "px" : "";
+    host.style.height = NARROW.matches && rows.length ? 24 + 44 * Math.min(rows.length, 8) + "px" : "";
     if (!T) {
       host.replaceChildren(...rows.slice(0, 12).map((x) => { const p = el("p", "mv-plain", nameSaid(x)); p.dataset.t = x.t; return p; }));
       return;

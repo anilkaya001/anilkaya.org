@@ -189,7 +189,6 @@
   .sg .sg-leg .sg-x { width: 24px; }
 }
 @media (pointer: coarse) {
-  .flows-body .sg .ui-seg button { min-height: 40px; }
   .sg .lx-ib { min-width: 44px; min-height: 44px; }
   .sg .sg-handle::after { inset: -12px -8px; }
 }

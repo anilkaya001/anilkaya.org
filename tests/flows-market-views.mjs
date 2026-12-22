@@ -58,6 +58,8 @@ function judge({ M, S, V, W, Q, F }) {
     t(model.live && model.day === w.session && model.rows.length === 12, "eleven sectors and the index funds stand on one clock");
     for (const name of SECTORS) { const r = model.rows.find((q) => q.name === name), own = D.breadth.sectors.rows[name].net; t(r.last === own[own.length - 1] && r.net.length === own.length && r.mins[0] === 1050 && r.mins[1] === 1055, "a sector's line is the stored line, on the session's minutes"); const c = D.funds.sweep && D.funds.sweep.classes ? D.funds.sweep.classes["stock:" + name] : null; t(r.prem === (c ? c.cp + c.pp : null) && (r.prem ? near(r.size, r.last / r.prem) : r.size === null), "a tilt divides by the sector's own premium, or is absent"); }
     t(index.net.every((v, i) => near(v, INDEXES.reduce((a, k) => a + w.truth.live.get(k).path[i], 0), 1e-9)), "the index line sums the four funds at each read");
+    const apart = { ...D, series: { ...D.series, cols: { ...D.series.cols, net: { ...D.series.cols.net, DIA: D.series.cols.net.DIA.map(() => null) } } } }, three = S.rowsOf(apart).rows.find((q) => q.funds);
+    t(index.who === "SPY, QQQ, IWM and DIA" && three.who === "SPY, QQQ and IWM" && three.net.every((v, i) => near(v, ["SPY", "QQQ", "IWM"].reduce((a, k) => a + w.truth.live.get(k).path[i], 0), 1e-9)), "and is named for the funds it sums, no other");
     t(S.steps([1, 4, null, 9]).join() === "1,3,,5", "a step across a missing read is measured from the last one held");
     const ends = model.rows.filter((q) => !q.funds).map((q) => q.last), told = S.said(model.rows, "usd");
     plain(told);
@@ -166,7 +168,8 @@ const PLANTED = [
   ["put to call on the wrong side of its year", { [MODEL]: [["(q.z < 0 ? \"under\" : \"over\")", "(q.z < 0 ? \"over\" : \"under\")"]] }],
   ["the books sentence counts the larger side", { [MODEL]: [["up.length <= down.length ? up : down", "up.length <= down.length ? down : up"]] }],
   ["a weekly root left on its own", { [MODEL]: [["SPXW: \"SPX\"", "SPXX: \"SPX\""]] }],
-  ["the index line drops a fund", { [SECT]: [["for (const f of FUNDS) {", "for (const f of FUNDS.slice(0, 3)) {"]] }],
+  ["the index line drops a fund", { [SECT]: [["for (const f of who) {", "for (const f of who.slice(0, 3)) {"]] }],
+  ["the index row named for funds it does not hold", { [SECT]: [["who: listed(who),", "who: listed(FUNDS),"]] }],
   ["a step across a gap measured from zero", { [SECT]: [["return v - net[j]; return v;", "return v; return v;"]] }],
   ["the sector sentence with its ends swapped", { [SECT]: [["return full(down) + \" was sold most, \" + usdS(of(down))", "return full(up) + \" was sold most, \" + usdS(of(up))"]] }],
   ["implied and realised swapped", { [VOL]: [["dear: rows.filter((r) => r.iv > r.rv)", "dear: rows.filter((r) => r.iv < r.rv)"]] }],

@@ -160,9 +160,7 @@ async function dialogs(browser, size, { patch = null, list = DIALOGS } = {}) {
   return { fails, opened, away };
 }
 
-const BARS = ["/flows/", "/flows/long/", "/flows/watch/", "/flows/market/", "/flows/moves/", "/flows/rotation/", "/flows/2/", "/flows/atlas/", "/flows/political/", "/flows/positioning/", "/flows/events/", "/flows/macro/", "/flows/flowlab/", "/flows/waterfall/", "/flows/ledger/", "/flows/desk/", "/flows/strategy/?t=NVDA", "/flows/ticker/?t=NVDA", "/flows/status/"];
-
-const OWN_TITLE = new Set(["/flows/2/"]);
+const BARS = ["/flows/", "/flows/long/", "/flows/watch/", "/flows/market/", "/flows/moves/", "/flows/rotation/", "/flows/atlas/", "/flows/political/", "/flows/positioning/", "/flows/events/", "/flows/macro/", "/flows/flowlab/", "/flows/waterfall/", "/flows/ledger/", "/flows/desk/", "/flows/strategy/?t=NVDA", "/flows/ticker/?t=NVDA", "/flows/status/"];
 
 async function bars(browser, { patch = null, list = BARS, sizes = ["d", "n", "w", "t", "m", "k"] } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };
@@ -173,7 +171,7 @@ async function bars(browser, { patch = null, list = BARS, sizes = ["d", "n", "w"
       for (const size of group) {
         await page.setViewportSize({ width: SIZES[size][0], height: SIZES[size][1] });
         await page.waitForTimeout(450);
-        for (const f of barFaults(await page.evaluate(barRead), !OWN_TITLE.has(path.split("?")[0]))) need(false, `${path} at ${SIZES[size].join("x")}: ${f}`);
+        for (const f of barFaults(await page.evaluate(barRead), true)) need(false, `${path} at ${SIZES[size].join("x")}: ${f}`);
         need(true, "");
       }
       await ctx.close();
