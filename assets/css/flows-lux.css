@@ -465,6 +465,7 @@
 .flows-body[data-lux="1"] .lx-tc.is-pair { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .flows-body[data-lux="1"] .lx-tc.is-pair > .lx-tv { order: 2; flex: none; min-width: 28px; }
 .flows-body[data-lux="1"] .lx-mk { display: block; flex: none; overflow: visible; }
+.flows-body[data-lux="1"] .lx-tc.is-pair > .lx-mk { flex: 0 1 auto; min-width: 0; }
 .flows-body[data-lux="1"] .lx-tc:has(> .lx-mk) { overflow: visible; }
 .flows-body[data-lux="1"] .lx-go { position: absolute; inset: 0 -8px; z-index: 1; padding: 0; border: 0; border-radius: var(--lx-r-cell); background: none; cursor: pointer; }
 .flows-body[data-lux="1"] .lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }

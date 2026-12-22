@@ -24,6 +24,7 @@ export function boardsBody(v, view) {
     </div>
     <p class="visually-hidden" id="bdStatus" role="status">Loading the latest session\u2026</p>
     <div class="bd-panes">
+    <p class="bd-lede" id="bdLede"></p>
     <section class="ui-card ui-mod bd-hero" id="bdHero" aria-labelledby="bdHeroT">
       <header class="ui-mod-h"><h2 class="ui-mod-t" id="bdHeroT">Every scored name</h2><span class="lx-meta" id="bdHeroM"></span><span class="ui-mod-sp"></span></header>
       <div class="bd-hero-b"><div class="lx-plot bd-field" id="bdField"></div><div class="bd-facts" id="bdFacts"></div></div>

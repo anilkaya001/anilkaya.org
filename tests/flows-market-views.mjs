@@ -37,7 +37,12 @@ function judge({ M, S, V, W, Q, F }) {
     t(by.breadth.left === `${bull} bought, ${bear} sold` && by.breadth.v === F.pct(bull / all.length, 0), "breadth counts names, over every name");
     for (const k of ["SPY", "QQQ", "IWM"]) { const q = w.truth.live.get(k); t(by[k].v === M.usdS(q.net) && by[k].left === F.px(q.px, 2) && by[k].right === F.pct(q.chg, 2, true) && by[k].inst[0] === "path" && by[k].inst[1].values.every((v, i) => v === q.path[i]) && q.net === q.path[q.path.length - 1], "an index fund prints its own live row and its own path"); }
     t(by.pcr.v === F.px(0.645, 2) && /under its year$/.test(by.pcr.left), "put to call is said against its year, on the right side");
-    t(by.iv.left.startsWith(nth(Math.round(middle(col("ivp"))))), "the volatility cell gives the middle percentile");
+    t(by.iv.left === nth(Math.round(middle(col("ivp")))) + " in its year", "the volatility cell gives the middle percentile");
+    const flows = D.regime.fundFlows.byEtf, made = M.created(D);
+    t(made.length === 3 && made.every((r) => { const q = flows[r.t]; return r.usd === q.changeUsd && r.sum === q.cum20Usd && r.z === q.z20 && r.n === q.n && r.day === q.date && r.net === w.truth.live.get(r.t).net; }), "a fund's shares carry their own day, their 20 sessions and their place, beside its own options");
+    t(M.createdSaid(made) === "$6.02B of SPY was redeemed, $3.43B of IWM created." && made[1].usd === 0, "the largest two are said, redeemed for a fall and created for a rise, and a measured zero stays a zero");
+    t(M.createdSaid(made.map((r) => ({ ...r, usd: 0 }))) === "No fund shares were created or redeemed." && M.createdSaid(made.map((r) => ({ ...r, usd: Math.abs(r.usd) }))) === "$6.02B of SPY was created, $3.43B of IWM." && M.created({ ...D, regime: undefined }).length === 0 && M.created({ ...D, regime: { ...D.regime, fundFlows: { status: "ok", byEtf: { SPY: { status: "failed" } } } } }).length === 0, "with nothing moved, or one side alone, or no read, it says no more than it has");
+    for (const line of [M.createdSaid(made), M.createdSaid(made.map((r) => ({ ...r, usd: 0 })))]) plain(line);
     const lit = M.capTide({ ...D, breadth: { ...D.breadth, __ff: { stateAt: () => "live" } } }), held = M.capTide(D), closed = M.capTide({ ...D, breadth: { ...D.breadth, session: D.market.sessionDate } }), gone = M.capTide({ ...D, breadth: { ...D.breadth, cap: { ...D.breadth.cap, value: null, reason: "coverage" } } });
     t(lit.src === "live" && lit.value === 0.0052 && lit.day === w.session, "the cap-weighted tide is live while its key is live");
     t(held.src === "held" && held.value === 0.0052 && held.day === w.session && held.at === lit.at, "once the key rests, the running session's last reading still stands before an older close");
@@ -64,6 +69,13 @@ function judge({ M, S, V, W, Q, F }) {
     const ends = model.rows.filter((q) => !q.funds).map((q) => q.last), told = S.said(model.rows, "usd");
     plain(told);
     t(Math.max(...ends) > 0 && Math.min(...ends) < 0 ? told.includes(M.usdS(Math.min(...ends))) && told.includes(M.usdS(Math.max(...ends))) && told.indexOf("sold most") < told.indexOf("bought most") : told.startsWith("Every sector was " + (Math.min(...ends) >= 0 ? "bought" : "sold")), "the sector sentence names both ends");
+
+    const sized = S.said(model.rows, "size"), tilts = model.rows.filter((q) => !q.funds && q.size !== null).sort((x, y) => y.size - x.size);
+    if (tilts.length > 1) { const top = tilts[0].size, foot = tilts[tilts.length - 1].size; plain(sized); t(!/lean/.test(sized) && (top > 0 && foot < 0 ? sized.includes(F.pct(foot, 1, true)) && sized.includes(F.pct(top, 1, true)) && sized.indexOf(" sold most") > 0 && sized.indexOf(" sold most") < sized.indexOf("bought most") : sized.startsWith("Every sector was " + (foot >= 0 ? "bought" : "sold"))), "for their size a sector is still bought or sold, by its own share", sized); }
+
+    const site = D.voldesk.site;
+    t(V.moved(site) === "The Nasdaq-100 moved together more than its options imply." && V.moved({ ...site, implied: 0.7 }) === "The Nasdaq-100 moved together less than its options imply." && V.moved({ ...site, implied: site.realized21 }) === "The Nasdaq-100 moved together as its options imply." && V.moved({ implied: null, realized21: 0.5 }) === null, "correlation is said for the index it is measured on, implied against realised");
+    plain(V.moved(site));
 
     const cloud = V.cloudOf(D), dear = all.filter((q) => q.iv30 > q.rv20).length, cheap = all.filter((q) => q.iv30 < q.rv20).length;
     t(cloud.rows.length === all.length && cloud.dear === dear && cloud.cheap === cheap && cloud.funds.length === 4, "every name with both volatilities is in the cloud, and the four funds");
@@ -122,6 +134,16 @@ function judge({ M, S, V, W, Q, F }) {
     t(full.basis === "session" && full.funds.src === "live" && near(full.total, market, 1e-9), "the whole session is a share of the whole market");
     for (const k of ["SPY", "QQQ", "IWM", "XLK"]) { const q = block.rows[k], own2 = at((k === "XLK" ? "etf:" : "funds:") + k), un = Math.max(0, q.cp + q.pp - q.bu - q.be), net = q.bu - q.be, prem = q.cp + q.pp; t(near(own2.vals.premium, prem) && near(own2.vals.volume, q.cv + q.pv) && near(own2.vals.lean, net) && near(own2.share, prem / market) && near(own2.bounds[0], (net - un) / prem) && near(own2.bounds[1], (net + un) / prem), "a fund's session is its row"); }
     t(near(at("stocks:Technology").vals.premium, 12e9) && near(at("stocks:Technology").vals.lean, 2e9) && Boolean(at("rest:market")) && near(at("rest:market").vals.premium, market - funds - 15e9, 1e-6) && at("rest:market").vals.lean === null && near(full.tiles.reduce((a, q) => a + (q.share || 0), 0), 1, 1e-9), "what no class read stands as one block of its own, so the floor adds up to the market");
+    const past = new Map(full.tiles.map((q, i) => [q.id, { ...q, share: q.share * (i % 2 ? 1.2 : 0.8), vals: { ...q.vals, premium: q.vals.premium === null ? null : q.vals.premium * (i % 2 ? 1.2 : 0.8) } }])), had = new Map([...past].map(([id, q]) => [id, q.vals.premium || 0])), held = [...had.values()].reduce((x, y) => x + y, 0);
+    const desk = Q.bench(full, past, "premium", 900, 640, "linear"), up = desk.tiles.filter((q) => q.v > 0), tallest = up.reduce((x, q) => (q.h > x.h ? q : x)), least = Math.min(...up.map((q) => q.h));
+    t(desk.kind === "bench" && up.every((q) => near(q.h, least, 1e-6) || near(q.h / q.v, tallest.h / tallest.v, 1e-6)) && tallest.v === Math.max(...up.map((q) => q.v)) && up.filter((q) => q.h > least * 1.0001).length >= 3, "a block on the desk's floor stands as tall as its premium, on one scale");
+    t(desk.tiles.every((q) => q.box[1] >= -7 && q.box[3] <= 660 && q.box[0] >= -20 && q.box[2] <= 920), "and the floor keeps every block inside its own picture");
+    const slab = Q.bench(full, past, "premium", 366, 150, "linear"), whole = slab.tiles.reduce((x, q) => x + q.v, 0), room = 366 - (slab.tiles.length - 1);
+    t(slab.kind === "bands" && slab.tiles.every((q, i) => near(q.w, room * q.v / whole, 1e-6) && (!i || (q.v <= slab.tiles[i - 1].v && near(q.x, slab.tiles[i - 1].x + slab.tiles[i - 1].w + 1, 1e-6)))) && near(slab.tiles[slab.tiles.length - 1].x + slab.tiles[slab.tiles.length - 1].w, 366, 1e-6), "a phone's floor is one bar, each class as wide as its premium, the largest first");
+    t(slab.tiles.every((q) => near(q.was, (had.get(q.id) || 0) / held, 1e-6)), "and the last session stands over it by its own shares");
+    const tilt = Q.bench(full, past, "lean", 366, 150, "linear"), unit = Math.max(...tilt.tiles.map((q) => Math.abs(q.v)));
+    t(tilt.kind === "leans" && tilt.tiles.every((q) => Math.sign(tilt.mid - q.py) === Math.sign(q.v) && near((tilt.mid - q.py) * unit, q.v * Math.max(...tilt.tiles.map((x) => Math.abs(tilt.mid - x.py))), 1e-6)), "a lean rises for bullish and falls for bearish, in proportion");
+
     const silent = Q.model(D.alerts, { universe: D.universe, funds: { nightly: null, live: { ...block, rows: { ...block.rows, SPY: { why: "no_row" }, XLK: { cp: null, pp: 5, cv: null, pv: 1, bu: null, be: null } } } }, basis: "session" }), spy2 = silent.tiles.find((q) => q.id === "funds:SPY"), xlk = silent.tiles.find((q) => q.id === "etf:XLK");
     t(Q.valueOf(spy2, "premium") === null && Q.whyNull(spy2, "premium") === "The feed returned no row for this fund this session." && Q.valueOf(xlk, "premium") === null && Q.valueOf(xlk, "lean") === null && /returned no side split/.test(Q.whyNull(xlk, "lean")), "a fund with no row, or half a row, has no figure and says why");
     const night = { ...D.market.funds, session: block.session, readAt: "2099-01-01T00:00:00.000Z" }, pick = (live, nightly, day) => Q.chooseFunds({ live, nightly }, day).block;
@@ -171,7 +193,15 @@ const PLANTED = [
   ["the index line drops a fund", { [SECT]: [["for (const f of who) {", "for (const f of who.slice(0, 3)) {"]] }],
   ["the index row named for funds it does not hold", { [SECT]: [["who: listed(who),", "who: listed(FUNDS),"]] }],
   ["a step across a gap measured from zero", { [SECT]: [["return v - net[j]; return v;", "return v; return v;"]] }],
-  ["the sector sentence with its ends swapped", { [SECT]: [["return full(down) + \" was sold most, \" + usdS(of(down))", "return full(up) + \" was sold most, \" + usdS(of(up))"]] }],
+  ["the sector sentence with its ends swapped", { [SECT]: [["return full(down) + was(down) + \" sold\" + most(down) + put(down)", "return full(up) + was(up) + \" sold\" + most(up) + put(up)"]] }],
+  ["shares created said to be redeemed", { [MODEL]: [["(r.usd > 0 ? \"created\" : \"redeemed\")", "(r.usd > 0 ? \"redeemed\" : \"created\")"]] }],
+  ["a measured zero dropped as no read", { [MODEL]: [["}).filter((r) => r.usd !== null);", "}).filter((r) => r.usd);"]] }],
+  ["a month's creations printed for the day's", { [MODEL]: [["usd: q ? num(q.changeUsd) : null", "usd: q ? num(q.cum20Usd) : null"]] }],
+  ["correlation said the wrong way round", { [VOL]: [["(d > 0 ? \"more\" : \"less\")", "(d > 0 ? \"less\" : \"more\")"]] }],
+  ["the floor's heights as logarithms", { [FLOOR]: [["scale === \"linear\" ? Math.abs(v) / hi :", "scale === \"straight\" ? Math.abs(v) / hi :"]] }],
+  ["a phone's floor in equal parts", { [FLOOR]: [["const w = room * q.v / held,", "const w = room / list.length,"]] }],
+  ["the last session measured against today's whole", { [FLOOR]: [["return v > 0 && before > 0 ? v / before : 0;", "return v > 0 && before > 0 ? v / sum : 0;"]] }],
+  ["a bearish lean that rises", { [FLOOR]: [["py: mid - room * q.v / ((up + down) || 1)", "py: mid - room * Math.abs(q.v) / ((up + down) || 1)"]] }],
   ["implied and realised swapped", { [VOL]: [["dear: rows.filter((r) => r.iv > r.rv)", "dear: rows.filter((r) => r.iv < r.rv)"]] }],
   ["a correlation from the wrong pair", { [VOL]: [["at.set(i + \":\" + j, c[0]);", "at.set(i + \":\" + (j === 6 ? 6 : j + 1), c[0]);"]] }],
   ["pairs in the payload's order", { [VOL]: [["return out.sort((x, y) => Math.abs(y.now - y.year) - Math.abs(x.now - x.year));", "return out;"]] }],

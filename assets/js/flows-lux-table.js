@@ -168,6 +168,18 @@
       all[to].focus();
     }
 
+    function rove(at) {
+      if (!o.rove) return;
+      const all = [...body.children], own = at || all.find((el) => el.contains(document.activeElement)) || all.find((el) => el.lxOn) || all[0];
+      for (const el of all) {
+        const on = el === own, set = el.querySelectorAll("a, button");
+        if (el.lxOn === on && el.lxC === set.length) continue;
+        el.lxOn = on;
+        el.lxC = set.length;
+        for (const b of set) b.tabIndex = on ? 0 : -1;
+      }
+    }
+
     function places(list) {
       if (CALM.matches || !made.size) return null;
       const at = new Map(list.map(o.key).filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
@@ -228,6 +240,7 @@
       });
       settle([...body.querySelectorAll(".lx-tf")], () => wide.get("t") || 0);
       if (from) glide(list, from, H);
+      rove();
       shown = list.length;
       if (born === null && shown) born = performance.now();
       if (o.fit) o.fit(shown, sorted.length);
@@ -240,6 +253,7 @@
     body.addEventListener("pointerenter", (e) => { over = e.pointerType === "mouse"; });
     body.addEventListener("pointerleave", () => { if (over) { over = false; ask(); } });
     body.addEventListener("focusout", ask);
+    body.addEventListener("focusin", (e) => { const row = e.target instanceof Element ? e.target.closest(".lx-tr") : null; if (row && row.parentNode === body) rove(row); });
     return Object.freeze({
       root, set(next) { rows = Array.isArray(next) ? next : []; paint(); }, paint, ask,
       get shown() { return shown; }, get rows() { return inOrder(); }, order: () => ({ ...order }),
