@@ -648,7 +648,7 @@ const PLANTS = [
   [clockRules, f("market"), "an older cheapest name told as now", [["const first = rows[0], old = past(day, now), stood", "const first = rows[0], old = null, stood"]]],
   [clockRules, f("market"), "an older board told as now", [["old = past(board && board.sessionDate, now);", "old = null;"]]],
   [clockRules, f("gamma"), "an older book told as now", [["own = one && lv[one], old = past(day, now)", "own = one && lv[one], old = null"]]],
-  [clockRules, f("names"), "an older volatility told as now", [["src: \"card\", stamp: stamped(card), old: past(day, now) });", "src: \"card\", stamp: stamped(card), old: null });"]]],
+  [clockRules, f("names"), "an older volatility told as now", [["src: \"card\", stamp: stamped(card), old: past(day, now), lead });", "src: \"card\", stamp: stamped(card), old: null, lead });"]]],
   [clockRules, f("names"), "an older smile told as now", [["const old = past(card.sessionDate, now), fit = fitOf(card, picked)", "const old = null, fit = fitOf(card, picked)"]]],
   [nameRules, f("beside"), "an older comparison told as now", [[", old = past(session, now);", ", old = null;"]]],
   [clockRules, f("market"), "yesterday's flagged flow in the present tense", [["gone = !st.live, led", "gone = false, led"]]],

@@ -69,7 +69,7 @@ export function pairLook(cards, { tickers = [], beta = false } = {}, { now = nul
   const { r, slope, start } = all, ci = rankInterval(r, n, 1), free = pairOf(cards, a, b, session), fund = b === M, sure = ci && (ci[0] > 0 || ci[1] < 0), way = !sure ? " moved on their own" : r > 0 ? " moved together" : " moved against each other";
   const at = str(own.generatedAt), last = points[n - 1][0], slug = "pair/" + a + "-" + b, rho = free ? free.r : null, ci2 = free ? rankInterval(free.r, free.n) : null, range = (q) => "95% between " + two(q[0]) + " and " + two(q[1]);
   const facts = [
-    fact(slug, "Over the " + n + " sessions to " + shortDay(last) + " the daily moves of " + a + " and " + b + " had a correlation of " + two(r) + ", with a 95% interval from " + two(ci[0]) + " to " + two(ci[1]) + ".", "card", at, [a, b], [put(null, "pair.r", two(r), "correlation of their daily moves", { v: r, side: r > 0 ? "up" : "down" })]),
+    fact(slug, "Over the " + n + " sessions to " + shortDay(last) + " the daily moves of " + a + " and " + b + " had a correlation of " + two(r) + ", with a 95% interval from " + two(ci[0]) + " to " + two(ci[1]) + ".", "card", at, [a, b], [put(null, "pair.r", two(r), "correlation of daily moves", { v: r, side: r > 0 ? "up" : "down" })]),
     rho === null ? null : fact(slug + "/beyond", "Beyond the market, by ranks, it was " + two(rho) + ".", "card", at, [a, b], [put(null, "pair.rho", two(rho), "rank correlation beyond the market", { v: rho, side: rho > 0 ? "up" : "down" })]),
     fact(slug + "/beta", "For a move of 1% in " + b + ", " + a + " moved " + two(slope) + "% on the line of best fit.", "card", at, [a, b], [put(a, "beta." + b, two(slope), "its beta to " + b, { v: slope })]),
   ].filter(Boolean);

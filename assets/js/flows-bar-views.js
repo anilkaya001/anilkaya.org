@@ -494,7 +494,7 @@
       text(svg, m < 0 ? w - 12 : left + 6, top + 9, a + ", daily move", "lx-tx-3", m < 0 ? "end" : null);
       const ends = m ? [(-by - c) / m, (by - c) / m].sort((p, q) => p - q) : [-bx, bx], lo = Math.max(-bx, ends[0]), hi = Math.min(bx, ends[1]);
       if (hi > lo) path(svg, run(x(lo), y(c + m * lo), x(hi), y(c + m * hi)), { tone: "ice", w: 1.4, a: 0.9 });
-      P.forEach((p, i) => s("circle", { cx: fx(x(p[1])), cy: fx(y(p[2])), r: 2.3, fill: ink("white"), "fill-opacity": i >= near ? 0.95 : 0.34 }, svg));
+      P.forEach((p, i) => s("circle", { class: "qv-at", cx: fx(x(p[1])), cy: fx(y(p[2])), r: 2.3, fill: ink("white"), "fill-opacity": i >= near ? 0.95 : 0.34 }, svg));
       const end = last(P);
       dot(svg, x(end[1]), y(end[2]), { tone: "ice", r: 3, k: 1 });
       cross(el, svg, { xs: P.map((p) => x(p[1])), ys: P.map((p) => y(p[2])), top, bottom: H - bot, xh: 0, label: a + " against " + b + ", one dot a session", onMove: (i) => ({ parts: [key(F.day(P[i][0])), key(a), val(F.pct(P[i][2], 1, true), tone(P[i][2])), key(b), val(F.pct(P[i][1], 1, true), tone(P[i][1]))], dots: [{ x: x(P[i][1]), y: y(P[i][2]), color: "--label-1", r: 3.5 }] }) });

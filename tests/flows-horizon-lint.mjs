@@ -50,6 +50,7 @@ const ALLOWED = [
   ["scripts/flows-nightly/rank.mjs", 2, "month"],
   ["scripts/flows-nightly/sections/record.mjs", 1, "record"],
   ["scripts/flows-quant-pipeline.mjs", 2, "month"],
+  ["shared/flows-ask-beside.js", 1, "month"],
   ["shared/flows-ask-kit.js", 2, "month"],
   ["shared/flows-ask-names.js", 2, "month"],
   ["shared/flows-ask-read-words.js", 1, "month"],
