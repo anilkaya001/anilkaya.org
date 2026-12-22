@@ -38,10 +38,10 @@
     return rows.map((r) => { const at = was(r); if (at === undefined) return [after, ++i, r]; after = at; i = 0; return [at, 0, r]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q) => q[2]);
   }
 
-  function impliedDay(w, v, im) {
+  function impliedDay(w, v, im, lim = 2) {
     if (!known(v) || !known(im) || im <= 0) return null;
-    const c = (w - 1) / 2, u = c / 2, z = v / im;
-    return { z, c, lo: c - u, hi: c + u, at: clamp(c + z * u, 1, w - 2), past: Math.abs(z) > 2 };
+    const c = (w - 1) / 2, u = c / lim, z = v / im;
+    return { z, c, lo: c - u, hi: c + u, at: clamp(c + z * u, 1, w - 2), past: Math.abs(z) > lim };
   }
 
   function impliedPast(w, im, past, top) {
@@ -365,7 +365,7 @@
       k: "z", t: "Implied day", said: "Today's move inside the one-day move options implied", min: 72, w: "minmax(72px, 0.8fr)", ...o,
       by: o.by || ((r) => { const d = get(r) || {}; return known(d.v) && known(d.im) && d.im > 0 ? Math.abs(d.v / d.im) : null; }),
       f(n, r, c) {
-        const d = get(r) || {}, m = impliedDay(c.w, d.v, d.im), y = Math.round(c.h / 2) + 0.5;
+        const d = get(r) || {}, m = impliedDay(c.w, d.v, d.im, o.lim), y = Math.round(c.h / 2) + 0.5;
         why(n, m ? "Moved " + F.px(Math.abs(m.z), 1) + " of its " + (o.unit || "one-day implied move") : d.why || "No implied volatility for this name");
         box(n, c.w, c.h, m ? [c.w, c.h, d.v, d.im].join("|") : "none" + c.w, (svg) => {
           if (!m) { s("text", { class: "lx-tx-3", x: c.w, y: f1(y + 3.5), "text-anchor": "end", text: DASH }, svg); return; }

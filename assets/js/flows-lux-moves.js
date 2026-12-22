@@ -153,7 +153,7 @@
       for (const side of [1, -1]) {
         const want = g.lights.filter((l) => l.q.z * side > 2 && l.q.lit !== false).sort((a, b) => Math.abs(b.q.z) - Math.abs(a.q.z)).slice(0, g.narrow ? 7 : 60);
         const items = want.map((l) => {
-          const a = l.q.id, b = " " + l.q.move, c = g.narrow ? "" : " " + l.q.how, one = widthOf(a, 500) + 8, two = one + widthOf(b, 500) + 1, r = coreOf(l.q.cap, 0, g.p) + 5;
+          const off = Math.abs(l.q.z) > g.lim && l.q.mult, a = l.q.id, b = " " + (off ? l.q.mult : l.q.move), c = g.narrow ? "" : " " + (off ? l.q.move : l.q.how), one = widthOf(a, 500) + 8, two = one + widthOf(b, 500) + 1, r = coreOf(l.q.cap, 0, g.p) + 5;
           return { id: l.id, x: l.x, y: Math.min(g.base - l.y - r, g.topOf(l.col) - 5), foot: g.base - l.y - r + 2, w: [two + (c ? widthOf(c, 400) + 2 : 0), two, one], a, b, c };
         });
         const placed = flags(items, { side, row: 14, top: g.narrow ? 74 : 4, x0: 0, x1: g.W, keep });

@@ -176,7 +176,7 @@
       const n = b.ms.length;
       const beyond = b.ms.filter((m) => Math.abs(m) > SECTOR_BEYOND).length;
       return { name: b.name, key: b.key, total: b.total, measured: b.measured, n, apart: b.measured - n - b.unplaced, median: n ? med(b.ms) : null, beyond: n ? beyond : null, share: n ? beyond / n : null, why: n ? null : b.measured === 0 ? WHY_NO_IV : b.unplaced > 0 ? WHY_UNPLACED : allEvent(hz) };
-    }).sort((a, b) => (a.median === null) - (b.median === null) || (b.median === null ? 0 : b.median) - (a.median === null ? 0 : a.median) || cmp(a.name, b.name));
+    }).sort((a, b) => (a.key === "__none") - (b.key === "__none") || (a.median === null) - (b.median === null) || (b.median === null ? 0 : b.median) - (a.median === null ? 0 : a.median) || cmp(a.name, b.name));
   }
   function shareText(beyond, n) {
     if (!(n > 0) || !Number.isInteger(beyond) || beyond < 0 || beyond > n) return null;
@@ -357,7 +357,7 @@
     if (!d) return;
     const rows = [
       ["Against priced", F.px(d.rms, 2) + "×", "Root mean square of every move in implied days; 1.00 is what options priced"],
-      ["Beyond three", F.int(d.three.up + d.three.down) + (d.three.want < 1 ? "" : " of " + F.int(d.three.want)), "Names more than three implied days from flat, against the count options priced"],
+      ["Beyond three", F.int(d.three.up + d.three.down) + (d.three.want < 1 ? "" : ", priced " + F.int(d.three.want)), "Names more than three implied days from flat, against the count options priced"],
       ["Median", signed(d.median), "The middle name, in implied days"],
       ["Rose", F.int(d.up), "Names up on the day"],
       ["Fell", F.int(d.down), "Names down on the day"],
@@ -396,7 +396,7 @@
     m.classList.toggle("is-read", Boolean(x));
     if (x && document.activeElement === $("mvField")) $("mvFieldSaid").textContent = text;
   }
-  const LEGEND = () => (NARROW.matches ? (S.view === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "each light a name, each row a sector" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
+  const LEGEND = () => (NARROW.matches ? (S.view === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "a light a name; hollow ones report soon and are not counted" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
 
   function paintHero(M) {
     const v = S.view;
@@ -409,7 +409,7 @@
     if (v === "field") {
       if (!SCENE) return;
       if (!field) field = SCENE.field($("mvField"), { read: readField, pick: (id) => select(id, { now: true, open: true }) });
-      field.set(M.all.map((x) => ({ id: x.t, z: x.m, cap: x.cap, event: x.event === true, lit: match(x), move: pct(x.chg), how: x.a > SCENE.LIM ? signed(x.m) + "×" : howOf(x) || signed(x.m) + "×" })), M.day);
+      field.set(M.all.map((x) => ({ id: x.t, z: x.m, cap: x.cap, event: x.event === true, lit: match(x), move: pct(x.chg), mult: signed(x.m) + "×", how: howOf(x) || signed(x.m) + "×" })), M.day);
       field.select(S.sel);
     } else if (v === "scales") drawPlot();
     else paintSectors();
@@ -543,7 +543,7 @@
       cell.name({ min: 132, fr: 1.7 }),
       all ? null : cell.spark((r) => lineOf(r.t), { t: "42 sessions", p: 5, min: 84, fr: 1 }),
       { k: "chg", t: "Day", min: 58, by: (r) => num(r.chg), f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) },
-      cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)" }),
+      cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)", lim: 5 }),
       { ...sided("m", "Implied days", 66, 0, (r) => r.m), said: "The move over the move options priced for one day" },
       sided("td", "Typical days", 66, 4, (r) => r.z, { none: "No typical day is published for this name.", said: "The move over the name's own ordinary daily move" }),
       { k: "how", t: "How often", min: 102, p: 1, by: (r) => { const q = rarityParts(r); return q ? q.hits : null; }, first: "asc", said: "Sessions like this in the last year, for this name", f: (n, r) => { const q = rarityParts(r); put(n, q ? q.short : DASH + " " + whyShort(r)); n.classList.toggle("is-none", !q); why(n, q ? q.text : rarityWhy(r)); } },
