@@ -43,6 +43,10 @@ function judgePure(T) {
     }
     t(JSON.stringify(rows) === was, "the rows handed in are not reordered");
   }
+  for (const [now, was, want] of [["axycbd", "abcd", "axybcd"], ["xab", "ab", "xab"], ["bza", "ab", "abz"], ["abc", "cba", "cba"], ["pq", "", "pq"], ["aklbm", "ab", "aklbm"]]) {
+    const at = new Map([...was].map((c, i) => [c, i]));
+    t(T.keepOrder([...now], (c) => at.get(c)).join("") === want, "kept rows keep their places and a new row stands under the one it follows: " + now + " after " + was);
+  }
   for (const w of [72, 96, 140]) {
     const c = (w - 1) / 2, a = T.impliedDay(w, 0.02, 0.02), b = T.impliedDay(w, -0.01, 0.02), d = T.impliedDay(w, 0.09, 0.02);
     t(Math.abs(a.at - a.hi) < 1e-9 && Math.abs(a.hi - (c + c / 2)) < 1e-9 && a.past === false, "one implied day stands on the bracket");
@@ -72,7 +76,7 @@ async function mount(o = {}) {
     window.said = [];
     window.T = table(document.getElementById("host"), {
       label: "Rows", sorts: true, key: (r) => r.t, href: (r) => "#" + r.t, said: (r) => "Open " + r.t, scroll: !!how.scroll, fill: how.fill || null, peek: (r) => window.said.push(r ? r.t : null),
-      cols: [{ ...C.rank(), p: 5 }, C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4 }), C.score()],
+      cols: [{ ...C.rank(), p: 5 }, C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4, l: true, room: 26 }), C.score()],
     });
     window.T.set(rows);
   }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill }]);
@@ -86,7 +90,7 @@ async function judgePage(o = {}) {
     const got = await page.evaluate(() => {
       const host = document.getElementById("host").getBoundingClientRect(), root = document.querySelector(".lx-table"), head = [...root.querySelectorAll("[role=columnheader]")], body = [...root.querySelectorAll(".lx-tb > [role=row]")], R = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; };
       return { role: root.getAttribute("role"), label: root.getAttribute("aria-label"), groups: root.querySelectorAll("[role=rowgroup]").length, heads: head.map((e) => [e.dataset.k, e.textContent, ...R(e)]), n: body.length, host: [host.left, host.right, host.top, host.bottom],
-        rows: body.map((e) => ({ box: R(e), over: e.scrollWidth - e.clientWidth, go: e.querySelector(".lx-go").getAttribute("aria-label"), href: e.querySelector(".lx-go").getAttribute("href"), hit: R(e.querySelector(".lx-go")), cells: [...e.querySelectorAll("[role=cell]")].map((c) => [c.dataset.k, c.textContent, ...R(c), c.scrollWidth - c.clientWidth]) })), shown: window.T.shown };
+        rows: body.map((e) => ({ box: R(e), over: e.scrollWidth - e.clientWidth, go: e.querySelector(".lx-go").getAttribute("aria-label"), href: e.querySelector(".lx-go").getAttribute("href"), hit: R(e.querySelector(".lx-go")), cells: [...e.querySelectorAll("[role=cell]")].map((c) => [c.dataset.k, c.textContent, ...R(c), c.scrollWidth - c.clientWidth, c.querySelector("svg") ? c.querySelector("svg").getBoundingClientRect().left : null]) })), shown: window.T.shown };
     });
     const T = pureOf(), meant = T.fitColumns([{ k: "i", p: 5, min: 18 }, { k: "t", min: 130 }, { k: "sp", p: 3, min: 72 }, { k: "px", min: 56 }, { k: "chg", min: 54 }, { k: "z", p: 2, min: 72 }, { k: "net", p: 1, min: 72 }, { k: "q", p: 4, min: 76 }, { k: "s", min: 40 }], w).map((c) => c.k);
     const rh = touch ? 44 : 24;
@@ -95,6 +99,7 @@ async function judgePage(o = {}) {
     t(got.n === T.rowsThatFit(h, 18, rh, 40) && got.shown === got.n, `${w}: the rows that fit (${got.n})`);
     t(got.rows.every((q) => q.box[3] <= got.host[3] + 1 && q.over <= WASH && q.box[1] <= got.host[1] + 0.5), `${w}: nothing leaves the box`);
     t(got.rows.every((q) => q.cells.every((c, j) => Math.abs(c[2] - got.heads[j][2]) < 0.6 && Math.abs(c[3] - got.heads[j][3]) < 0.6)), `${w}: every cell stands under its heading`);
+    t(got.rows.every((q) => q.cells.every((c) => c[7] === null || c[7] >= c[2] - 0.6)), `${w}: no picture starts left of its column`);
     t(got.rows.every((q) => Math.abs(q.box[3] - q.box[2] - rh) < 0.6 && q.hit[3] - q.hit[2] >= (touch ? 43.5 : 23.5) && Math.abs(q.hit[0] - q.box[0] + WASH) < 0.6 && Math.abs(q.hit[1] - q.box[1] - WASH) < 0.6), `${w}: one row height, and the whole row is the target`);
     got.rows.forEach((q, i) => {
       const r = rows[i], cell = Object.fromEntries(q.cells.map((c) => [c[0], c[1]]));
@@ -156,13 +161,19 @@ async function judgePage(o = {}) {
     await page.hover(".lx-tb > .lx-tr:nth-child(4)");
     await page.evaluate((x) => window.T.set(x), turned);
     t((await names()) === was && (await page.evaluate(() => document.querySelector('.lx-tb [data-k="net"]').textContent[0])) === "\u2212", "rows keep their places while the pointer rests on them, and their figures still turn");
+    const [one] = was.split(","), guest = { ...turned[0], t: "SYZ900", net: 1e12 };
+    await page.evaluate((x) => window.T.set(x), turned.flatMap((q) => (q.t === one ? [q, guest] : [q])));
+    const under = (await names()).split(",");
+    t(under[0] === "SYZ900" || under[1] === "SYZ900", "a row that joins them stands beside its neighbour, not at the end");
+    await page.evaluate((x) => window.T.set(x), turned);
     await page.mouse.move(2, 2);
     await page.waitForTimeout(120);
     const now = await names();
     t(now !== was && now === best(turned).slice(0, now.split(",").length).join(), "and take the new order when it leaves");
     await page.hover(".lx-tb > .lx-tr:nth-child(2)");
-    await page.evaluate((x) => window.T.set(x), Array.from({ length: 9 }, (_, i) => ({ ...rows[i], t: "SYZ" + (900 + i), net: 1e6 * i })));
-    t((await names()).startsWith("SYZ908,SYZ907"), "another list is another order, pointer or no");
+    const [p, q] = (await names()).split(",");
+    await page.evaluate((x) => window.T.set(x), Array.from({ length: 9 }, (_, i) => ({ ...rows[i], t: i === 0 ? p : i === 1 ? q : "SYZ" + (900 + i), net: 1e6 * i })));
+    t((await names()) === ["SYZ908", "SYZ907", "SYZ906", "SYZ905", "SYZ904", "SYZ903", "SYZ902", q, p].join(), "another list is another order, pointer or no");
     await context.close();
   }
   for (const calm of [false, true]) {
@@ -197,6 +208,7 @@ const PURE = [
   ["the bracket at half its distance", [["u = c / 2, z = v / im;", "u = c / 4, z = v / im;"], ["lo: c - u, hi: c + u", "lo: c - c / 2, hi: c + c / 2"]]],
   ["a missing implied move read as zero", [["if (!known(v) || !known(im) || im <= 0) return null;", "if (!known(v)) return null;"]]],
   ["a past fall drawn as nothing", [["x(Math.abs(past))", "x(past)"]]],
+  ["new rows sent to the end", [["if (at === undefined) return [after, ++i, r];", "if (at === undefined) return [Infinity, ++i, r];"]]],
 ];
 const PAGE = [
   ["every cell rewritten on each set", [["if (was === t) return;", ""]]],
@@ -213,9 +225,11 @@ const PAGE = [
   ["rows that jump to their new place", [["if (from) glide(list, from, H);", ""]]],
   ["rows that travel for a reader who asked for stillness", [["if (CALM.matches || !made.size) return null;", "if (!made.size) return null;"]]],
   ["rows that start on the wrong side", [["was - m.el.offsetTop", "m.el.offsetTop - was"]]],
+  ["rows that start where the others left a gap", [["const keep = new Set(list.map(o.key)), from = places(list);", "const keep = new Set(list.map(o.key));"], ["      list.forEach((r, i) => {\n        const k = o.key(r);\n        let m = made.get(k);", "      const from = places(list);\n      list.forEach((r, i) => {\n        const k = o.key(r);\n        let m = made.get(k);"]]],
   ["every row built again on a sort", [["if (key !== sig) {", "if (key !== sig || mark !== said) {"]]],
   ["an order never taken back", [["if (over) { over = false; ask(); }", ""]]],
-  ["another list in the old one's order", [["!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length", "!at"], ["held.length + i, r]", "-i, r]"]]],
+  ["another list in the old one's order", [["!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length", "!at"]]],
+  ["a ruler wider than its column", [["const w = Math.max(16, c.w - Math.max(ROOM, o.room || 0))", "const w = Math.max(16, c.w - (o.room || ROOM))"]]],
 ];
 
 for (const [, patch] of [...PURE, ...PAGE]) planted(TABLE, patch);
