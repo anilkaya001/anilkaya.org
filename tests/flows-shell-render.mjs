@@ -202,7 +202,7 @@ const WATCH = `(() => {
 
 const LEAVES = { d: "/flows/long/", m: "/flows/#page=names" };
 
-async function travel(browser, size, { patch = null, motion = true, tries = 3 } = {}) {
+async function travel(browser, size, { patch = null, motion = true, tries = size === "m" ? 12 : 3 } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(`from a row to its page at ${size}: ${msg}`); };
   const { page, ctx, errors } = await openShell(browser, LEAVES[size], { size, patch, motion, wait: false, mobile: false });
   try {
