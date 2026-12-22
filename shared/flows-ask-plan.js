@@ -22,7 +22,7 @@ const flaggedOf = (t = "", right = null, sector = null) => ({ name: "flagged", t
 
 const LEAD = {
   odds: (q) => [{ name: "odds", ticker: tickerOf(q), ...levelOf(q), ...whenOf(q) }],
-  contract: (q) => [{ name: "contract", ticker: tickerOf(q), right: q.right, strike: q.strike, ...(q.greek ? { greek: q.greek } : {}), ...(q.end ? { end: q.end } : {}), ...whenOf(q) }],
+  contract: (q) => [{ name: "contract", ticker: tickerOf(q), right: q.right, strike: q.strike, ...(q.greek ? { greek: q.greek } : {}), ...(q.judged ? { judge: true } : {}), ...(q.end ? { end: q.end } : {}), ...whenOf(q) }],
   move: (q) => [{ name: "move", ticker: tickerOf(q), ...(q.report ? { report: true } : { sessions: q.h }) }],
   vol: (q) => [{ name: "vol", ticker: tickerOf(q) }],
   smile: (q) => [{ name: "smile", ticker: tickerOf(q), ...whenOf(q) }],

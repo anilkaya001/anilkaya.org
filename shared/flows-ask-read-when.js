@@ -27,7 +27,7 @@ const weekdayText = (d, today) => cap(DAYS[new Date(d + "T00:00:00Z").getUTCDay(
 const HOW = Object.freeze({ by: "by", before: "by", until: "by", till: "by", til: "by", thru: "by", through: "by", come: "by", on: "on", in: "in", during: "in", within: "in" });
 const LEAD = wordSet("by before until till til thru through come on in during within at for the this next expiring expires exp expiry expiration dated of over coming around end late early mid from after into since");
 const SOFT = wordSet("this next for at expiring expires exp expiry expiration dated around the late early mid into over");
-const PAST = wordSet("was were did moved fell rose dropped jumped rallied happened went closed reported gained lost sank had been yesterday");
+const PAST = wordSet("moves movers mover gainers losers was were did moved fell rose dropped jumped rallied happened went closed reported gained lost sank had been yesterday");
 
 export const pastTense = (words) => words.some((w) => PAST.has(w)) && !words.some((w) => /^(?:chance|chances|odds|probability|likelihood|will|expected|implied|next)$/.test(w));
 
@@ -108,7 +108,7 @@ export function whensIn(toks, today, taken = () => false) {
     m = /^(\d{1,3})(d|w|wk|m|mo|y|yr|dte)$/.exec(w[i]) || (/^\d{1,3}$/.test(w[i]) || Object.hasOwn(COUNT, w[i])) && at(1, /^(?:day|days|week|weeks|month|months|session|sessions|year|years|dte|of)$/) && [null, w[i], w[i + 1] === "of" && at(2, /^(?:days|weeks|months)$/) ? w[i + 2] : w[i + 1], w[i + 1] === "of" ? 3 : 2];
     if (m && m[2] !== "of") {
       const c = Number(m[1]) || COUNT[m[1]] || 0, u = m[2], lead = i > 0 && /^(?:in|within|next|coming|over|for|the)$/.test(w[i - 1]) || /^(?:dte|d|w|wk|m|mo|y|yr)$/.test(u), j = i + (m[3] || 1), out2 = at(j - i, /^(?:out|from|away|expiry|ahead)$/) ? 1 : 0;
-      if (c > 0 && c < 800 && (lead || out2) && !(j < n && /^(?:move|moves|expected|implied|high|low|average|change|return)$/.test(w[j]))) {
+      if (c > 0 && c < 800 && (lead || out2) && !(j < n && !/[,;?!.]/.test(toks[j - 1].stop || "") && /^(?:move|moves|expected|implied|high|low|average|change|return)$/.test(w[j]))) {
         const unit = /^(?:session)/.test(u) ? "session" : /^w/.test(u) ? "week" : /^m/.test(u) ? "month" : /^y/.test(u) ? "year" : "day", to = unit === "session" ? (covered(today) ? addSessions(today, c) : null) : iso(now + c * { day: 1, week: 7, month: 30, year: 365 }[unit] * DAY);
         if (to) { let a = i; while (a > 0 && a > i - 3 && /^(?:in|within|next|coming|over|for|the)$/.test(w[a - 1]) && free(a - 1, a)) a--; for (let k = a; k < i; k++) used.add(k); add(a, j + out2, { ...span(today, to, "in " + c + " " + unit + (c === 1 ? "" : "s"), "span", unit === "week" ? fridayOf(to) : to), n: c, unit, how: null }); continue; }
       }
