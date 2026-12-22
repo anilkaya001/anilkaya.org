@@ -719,11 +719,11 @@ for (const name of Object.keys(DEFERRED_KIB)) if (DEFERRED[name] && JSON.stringi
 const EVENTS_POPOVERS = { od: "UX-2026-12-18c", gzip: -135, why: "the Earnings, Macro and FDA About popovers are shorter and the long notes sit behind one closed fold (flows-events.js 57,706 to 57,128 B raw, 16,241 to 16,106 B gzip)" };
 GZIP_KIB.eventsPage += EVENTS_POPOVERS.gzip / 1024;
 const ONE_BAR = {
-  od: "OVERHAUL-7", js: -8537, jsGzip: -2755, css: -3740, cssGzip: -467, kernelBytes: -3623, dockFile: 72975, slack: 1024,
+  od: "OVERHAUL-7", js: -8537, jsGzip: -2755, css: -3705, cssGzip: -352, kernelBytes: -3623, dockFile: 72975, slack: 1024,
   more: { overviewPage: { js: -488, jsGzip: -168, css: -173, cssGzip: -53 }, tickerPage: { js: 155, jsGzip: 50, css: -173, cssGzip: -53 } },
-  groups: { bar: { bytes: 52954, gzip: 19489 }, "bar-ask": { bytes: 56010, gzip: 17444 }, define: { bytes: 34404, gzip: 12512 } },
-  sheets: { "/assets/css/flows-bar.css": 12345, "/assets/css/flows-bar-ask.css": 17777 },
-  why: "one bar replaces the search palette and the Ask panel. Every route stops shipping flows-dock.js (4,914 B) and the palette in flows-ui.js (78,938 to 75,315 B), and the panel's rules leave flows.css (82,390 to 78,650 B), so each ceiling falls by what its page saved. What the bar needs loads after the page: the finder when the browser is idle, the answer when a question is asked, the definitions when a figure is asked about. They replace the panel's one deferred file, flows-ask.js (72,975 B). All figures measured on the branch, page by page, against the release it was cut from",
+  groups: { bar: { bytes: 53394, gzip: 19624 }, "bar-ask": { bytes: 58208, gzip: 18185 }, define: { bytes: 34319, gzip: 12501 } },
+  sheets: { "/assets/css/flows-bar.css": 11733, "/assets/css/flows-bar-ask.css": 18931 },
+  why: "one bar replaces the search palette and the Ask panel. Every route stops shipping flows-dock.js (4,914 B) and the palette in flows-ui.js (78,938 to 75,315 B), and the panel's rules leave flows.css (82,390 to 78,685 B), so each ceiling falls by what its page saved. What the bar needs loads after the page: the finder when the browser is idle, the answer when a question is asked, the definitions when a figure is asked about. They replace the panel's one deferred file, flows-ask.js (72,975 B). All figures measured on the branch, page by page, against the release it was cut from",
 };
 for (const name of Object.keys(CEILING_KIB)) {
   const own = ONE_BAR.more[name] || {}, kernel = !KERNEL_FREE.has(name);
@@ -1283,7 +1283,7 @@ for (const name of Object.keys(CEILING_KIB)) {
   const SWARM_R5_SHEETS = { od: "UX-2026-12-19r6", d2Bytes: 1508, d2Gzip: 203, g2Bytes: 208, g2Gzip: 44, why: "the design sheet gives the Reporting and Nearly in heads a 24 px Show all and a wider popover, lets the Now page scroll on a short landscape phone and keeps Open clear of the pill, and the curve build mirrors the Ledger's visually hidden verdict into flows-g2.css (flows-d2.css 119,294 to 120,646 B raw, 16,852 to 17,039 B gzip; flows-g2.css 197,369 to 197,482 B raw, 18,890 to 18,914 B gzip)" };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + SWARM_R5_SHEETS.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + SWARM_R5_SHEETS.d2Gzip / 1024 };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + SWARM_R5_SHEETS.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + SWARM_R5_SHEETS.g2Gzip / 1024 };
-  const BAR_SHEETS = { od: "OVERHAUL-7", d2Bytes: -1755, d2Gzip: -281, g2Bytes: -3330, g2Gzip: -151, why: "the Ask panel's own rules leave the design sheet with the panel (flows-d2.css 120,987 to 119,232 B raw) and the curve build mirrors the radii of the bar's two sheets in place of the panel's (flows-g2.css 197,722 to 194,392 B raw), measured by building the sheets" };
+  const BAR_SHEETS = { od: "OVERHAUL-7", d2Bytes: -1755, d2Gzip: -283, g2Bytes: -3483, g2Gzip: -187, why: "the Ask panel's own rules leave the design sheet with the panel (flows-d2.css 120,987 to 119,232 B raw) and the curve build mirrors the radii of the bar's two sheets in place of the panel's (flows-g2.css 197,722 to 194,239 B raw), measured by building the sheets" };
   DESIGN_SHEETS["/assets/css/flows-d2.css"] = { kib: DESIGN_SHEETS["/assets/css/flows-d2.css"].kib + BAR_SHEETS.d2Bytes / 1024, gzipKib: DESIGN_SHEETS["/assets/css/flows-d2.css"].gzipKib + BAR_SHEETS.d2Gzip / 1024 };
   DESIGN_SHEETS[g2Sheet] = { kib: DESIGN_SHEETS[g2Sheet].kib + BAR_SHEETS.g2Bytes / 1024, gzipKib: DESIGN_SHEETS[g2Sheet].gzipKib + BAR_SHEETS.g2Gzip / 1024 };
   const added = linked(on).filter((href) => !linked(off).includes(href));
