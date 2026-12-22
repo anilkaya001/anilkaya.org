@@ -895,10 +895,11 @@ async function phone(browser, o) {
   await drag(grip, [grip[0], grip[1] + 240]);
   await until(page, () => !document.getElementById("scSheet").open, null, "a pull closes the sheet", b.bad);
   await quiet(page);
+  await page.evaluate(() => { const at = performance.now(), log = (window.__heard = []); for (const k of ["pointerdown", "pointerup", "pointercancel", "click", "close", "popstate"]) addEventListener(k, (e) => log.push([Math.round(performance.now() - at), k, e.target.id || String(e.target.className || "") || e.target.tagName || "page", document.getElementById("scSheet").open].join(" ")), true); });
   await page.locator('#scRows tr[aria-rowindex="3"]').tap();
   await quiet(page);
   const p = await stateOf(page);
-  b.same([p.sheet, p.peek], [true, namesOf(now.chips[0].text, [{ k: "si", d: -1 }])[1]], "a tap on a row peeks at it");
+  b.same([p.sheet, p.peek], [true, namesOf(now.chips[0].text, [{ k: "si", d: -1 }])[1]], "a tap on a row peeks at it" + (p.sheet ? "" : `, and the page heard ${JSON.stringify(await page.evaluate(() => window.__heard))}`));
   b.same(s.left, [], "without leaving the page");
   const kin = page.locator("#scSheet .sc-do .sc-link", { hasText: "Names that move with it" });
   b.same(await page.evaluate(() => [...document.querySelectorAll("#scSheet .sc-do :is(a, button), #scSheet .sc-kb")].filter((e) => e.offsetWidth && e.getBoundingClientRect().height < 44).map((e) => `${e.textContent} ${Math.round(e.getBoundingClientRect().height)}`)), [], "every way on from a name's quick look is a thumb tall");
@@ -1454,6 +1455,25 @@ async function access(browser, o, { axe, pick = null } = {}) {
       if (lost) cut.push(lost);
     }
     b.same([...new Set(cut)], [], "no focus ring is cut by the panel it stands in");
+    const still = await openScreen(browser, { ...o, world: WORLD, size: WIDE });
+    await still.page.focus("#scQ");
+    await still.page.keyboard.press("Tab");
+    b.same(await still.page.evaluate(() => {
+      const bad = new Set();
+      for (const e of document.querySelectorAll("#scSide button, #scSide [tabindex='0']")) {
+        e.focus();
+        const c = getComputedStyle(e), r = e.getBoundingClientRect();
+        if (!r.width || document.activeElement !== e) continue;
+        if (!e.matches(":focus-visible") || c.outlineStyle === "none") { bad.add(`${e.className} shows none`); continue; }
+        const reach = parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset);
+        for (let p = e.parentElement; p && p.id !== "sc"; p = p.parentElement) {
+          const s = getComputedStyle(p), q = p.getBoundingClientRect();
+          if (s.overflowY !== "visible" && Math.max(q.top - r.top + reach, r.bottom + reach - q.bottom, q.left - r.left + reach, r.right + reach - q.right) > 0.9) bad.add(`${e.className} by ${p.id || p.className}`);
+        }
+      }
+      return [...bad];
+    }), [], "nor any in the pane at rest");
+    await still.ctx.close();
     b.must(rings.length > 12, `the keyboard reaches the page's parts: ${rings.length}`);
     b.same(rings.filter((r) => !r[1]).map((r) => r[0]), [], "each control shows its focus");
     b.same(rings.filter((r) => !r[2]).map((r) => r[0]), [], "and has a name");

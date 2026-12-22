@@ -1505,7 +1505,7 @@
     &.flows-body[data-lux="1"] .am-t:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .nb-tag:focus-visible { --g2-o: 0px; }
     .sc-box:focus-within { --g2-o: 0px; }
-    &.flows-body .sc-t:focus-visible { --g2-o: -2px; }
+    &.flows-body .sc .sc-t:focus-visible, &.flows-body .sc .sc-gi:focus-visible, &.flows-body .sc .sc-hb:focus-visible, &.flows-body .sc .sc-tk:focus-visible, &.flows-body .sc .sc-pl:focus-visible, &.flows-body .sc .sc-scr:focus-visible, &.flows-body .sc .sc-ld .sc-kb:focus-visible { --g2-o: -2px; }
     .sc-plot canvas:focus-visible { --g2-o: -2px; }
     @media (forced-colors: active) {
       .sc-t tbody tr[aria-selected="true"] { --g2-o: -2px; }

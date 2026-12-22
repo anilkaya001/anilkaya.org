@@ -771,6 +771,8 @@ async function menus(o) {
   return finish(b, p);
 }
 
+const tick = () => new Promise((done) => setTimeout(done, 0));
+
 async function phone(o) {
   const b = book(), p = await openPage(o, { size: [390, 844], touch: true }), sheet = () => p.$("#scSheet").open === true;
   b.same(p.heads(), ["t", "mcap", "chg"], "a row holds the name, the sort measure and the change");
@@ -794,6 +796,18 @@ async function phone(o) {
   await p.still();
   b.same([p.count(), p.history.length - long, p.left], [counted("IV percentile under 20, Energy or Utilities"), 1, []], "Back closes it, keeps what was set in it as one step, and stays on the page");
   b.must(p.$("#scRail").contains(p.$("#scMs")), "and the histograms go home");
+  const stood = [p.hash(), p.history.length];
+  for (const twice of [false, true]) {
+    p.press("#scMeas");
+    p.press("#scSheetX");
+    await tick();
+    p.press("#scMeas");
+    if (twice) { p.press("#scSheetX"); await tick(); }
+    await p.still();
+    if (!twice) { b.must(sheet(), "a sheet opened on the heels of the last one stands"); p.press("#scSheetX"); }
+    await p.still();
+    b.same([sheet(), p.hash(), p.history.length - 1, p.count(), p.left], [false, stood[0], stood[1], counted("IV percentile under 20, Energy or Utilities"), []], "and closing it takes one step of history back, never a filter");
+  }
   p.press("#scRows tr .c-m");
   await p.still();
   b.must(sheet() && p.txt("#scSheetC") === "", "a tap on a row opens its quick look, with no count over the price");

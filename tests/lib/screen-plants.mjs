@@ -91,7 +91,9 @@ const PLANTS = [
   ["the last filter removed drops the focus", "page", [["...K.NAMED_SCREENS.map(pill)); back(); return; }", "...K.NAMED_SCREENS.map(pill)); return; }"]], "words"],
   ["the names come back without the focus", "page", [['else if (was) $("scT").focus({ preventScroll: true });', ""]], "words"],
   ["a tap on a cross opens the keyboard", "page", [["const none = () => (TOUCH.matches ?", "const none = () => (false ?"]], "phone"],
-  ["Back leaves the phone's sheet open", "page", [['if (SMALL.matches && !layer) { history.pushState(null, "", location.href); layer = 1; }', ""]], "phone"],
+  ["Back leaves the phone's sheet open", "page", [["if (SMALL.matches && !layer) { track(true, skipping ? place(wrote) : location.href); layer = 1; }", ""]], "phone"],
+  ["a sheet opened on the heels of the last one takes a filter away with it", "page", [["if (!skipping) history[push", "if (true) history[push"]], "phone"],
+  ["a sheet closed twice at once takes two steps back", "page", [["    if (skipping) { owed.pop(); return; }\n", ""]], "phone"],
   ["Retry asks nothing", "page", [['root.dataset.state = "loading"; load(); }', 'root.dataset.state = "loading"; }']], "states", { pick: ["failed"] }],
   ["a filter that cannot apply looks applied", "page", [['"data-off": on ? null : ""', '"data-off": null']], "states", { pick: ["relations"] }],
   ["a filter that cannot apply does not say why", "page", [['noted || (f ? off(f) : "")', "noted"]], "states", { pick: ["shed"] }],
@@ -187,8 +189,9 @@ const PLANTS = [
   ["one screen takes every tap", "sheet", [["  .sc-hold { position: relative;", "  .sc-hold {"]], "phone"],
   ["the scatter's menus do not say which way they run", "sheet", [["left: 0; display: block; color: var(--label-3); font: var(--lx-f-micro); pointer-events: none;", "left: 0; display: none;"]], "phone"],
   ["focus cannot be seen", "sheet", [["\n.sc-top { display: flex;", "\n.flows-body .sc :focus-visible { outline: none; }\n.sc-top { display: flex;"]], "access", { pick: ["keys"] }],
-  ["the table's ring is cut by its panel", "sheet", [[":is(.sc-t, .sc-gi, .sc-hb, .sc-tk, .sc-pl):focus-visible", ":is(.sc-gi, .sc-hb, .sc-tk, .sc-pl):focus-visible"]], "access", { pick: ["keys"] }],
-  ["the ring of a group's tab is cut by its panel", "sheet", [[":is(.sc-t, .sc-gi, .sc-hb, .sc-tk, .sc-pl):focus-visible", ":is(.sc-t, .sc-hb, .sc-tk, .sc-pl):focus-visible"]], "access", { pick: ["keys"] }],
+  ["the table's ring is cut by its panel", "sheet", [[":is(.sc-t, .sc-gi, .sc-hb, .sc-tk, .sc-pl, .sc-scr):focus-visible", ":is(.sc-gi, .sc-hb, .sc-tk, .sc-pl, .sc-scr):focus-visible"]], "access", { pick: ["keys"] }],
+  ["the ring of a group's tab is cut by its panel", "sheet", [[":is(.sc-t, .sc-gi, .sc-hb, .sc-tk, .sc-pl, .sc-scr):focus-visible", ":is(.sc-t, .sc-hb, .sc-tk, .sc-pl, .sc-scr):focus-visible"]], "access", { pick: ["keys"] }],
+  ["the ring of a screen in the pane is cut by its panel", "sheet", [[".sc-pl, .sc-scr):focus-visible", ".sc-pl):focus-visible"]], "access", { pick: ["keys"] }],
   ["forced colours lose the bars", "sheet", [["  .sc { --sc-all: GrayText; --sc-lit: CanvasText; --sc-hand: Highlight; --sc-out: GrayText;", "  .sc { --sc-all: Canvas; --sc-lit: Canvas; --sc-hand: Canvas; --sc-out: Canvas;"]], "access", { pick: ["forced"] }],
 ];
 

@@ -509,19 +509,31 @@
     if (state.on === "live") out.push("on=live");
     return out.join("&");
   }
-  let wrote = null, pressed = 0, layer = 0;
-  const place = (next) => location.pathname + location.search + (next ? "#" + next : "");
+  let wrote = null, pressed = 0, layer = 0, skipping = false, overdue = 0;
+  const owed = [], place = (next) => location.pathname + location.search + (next ? "#" + next : "");
+  function track(push, url) {
+    if (!skipping) history[push ? "pushState" : "replaceState"](null, "", url);
+    else if (push || !owed.length) owed.push([push, url]);
+    else owed[owed.length - 1][1] = url;
+  }
+  function settle() { clearTimeout(overdue); skipping = false; for (const [push, url] of owed.splice(0)) track(push, url); }
+  function stepBack() {
+    if (skipping) { owed.pop(); return; }
+    skipping = true;
+    history.back();
+    overdue = setTimeout(settle, 3000);
+  }
   function write(push, keys) {
     const next = address();
     if (next === wrote) return;
     if (push) {
       const now = Date.now(), again = (keys && now - pressed < KEY_MS) || layer > 0;
       pressed = keys ? now : 0;
-      if (again) history.replaceState(null, "", place(next)); else history.pushState(null, "", place(next));
+      track(!again, place(next));
       if (layer) layer = 2;
       wrote = next;
       keep(next);
-    } else if (!dragging) { history.replaceState(null, "", place(next)); wrote = next; }
+    } else if (!dragging) { track(false, place(next)); wrote = next; }
   }
   function keep(text) { try { document.cookie = COOKIE + "=" + (text && text.length <= KEEP ? encodeURIComponent(text) + "; Max-Age=31536000" : "; Max-Age=0") + "; Path=/flows; SameSite=Lax"; } catch (_) { return; } }
   function kept() { const m = /(?:^|;\s*)fx_screen=([^;]*)/.exec(document.cookie || ""); try { return m ? decodeURIComponent(m[1]) : ""; } catch (_) { return ""; } }
@@ -542,14 +554,13 @@
     wrote = address();
   }
   const fromHash = () => { restore(location.hash.slice(1)); lateSoon(); seatMap(); seatPrices(); ask(false); };
-  let skipping = false;
   window.addEventListener("popstate", () => {
-    if (skipping) { skipping = false; return; }
+    if (skipping) { settle(); return; }
     if (layer) {
       const moved2 = layer === 2;
       layer = 0;
       if ($("scSheet").open) $("scSheet").close();
-      if (moved2) history.pushState(null, "", place(wrote));
+      if (moved2) track(true, place(wrote));
       return;
     }
     fromHash();
@@ -582,7 +593,7 @@
     d.setAttribute("aria-labelledby", kind === "rail" ? "scSheetT" : "scPkT");
     if (kind === "rail") { body.replaceChildren($("scIdx"), $("scMs")); count(); } else body.replaceChildren(pane.node);
     if (!d.open) {
-      if (SMALL.matches && !layer) { history.pushState(null, "", location.href); layer = 1; }
+      if (SMALL.matches && !layer) { track(true, skipping ? place(wrote) : location.href); layer = 1; }
       d.showModal();
       d.focus({ preventScroll: true });
     }
@@ -620,7 +631,7 @@
   $("scSheet").addEventListener("close", () => {
     if (sheet === "rail") $("scRail").append($("scIdx"), $("scMs"));
     sheet = null;
-    if (layer === 1) { skipping = true; history.back(); }
+    if (layer === 1) stepBack();
     layer = 0;
     seat();
   });

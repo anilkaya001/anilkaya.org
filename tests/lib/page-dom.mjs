@@ -326,6 +326,9 @@ export function boot({ html, url, answers, files, size = [1440, 900], touch = fa
   let at = 0;
   const seat = (fire) => { place.href = stack[at].url; if (fire) later(() => win.dispatchEvent(new Ev("popstate", { state: stack[at].state }))); };
   const step = (s, u) => ({ url: new URL(u ?? place.href, place.href).href, state: s });
+  let bound = null;
+  const slow = (n, f) => later(() => (n ? slow(n - 1, f) : f()));
+  const go = (by) => { const to = (bound ?? at) + by; if (!stack[to]) return; bound = to; slow(4, () => { if (bound === to) bound = null; at = to; seat(false); win.dispatchEvent(new Ev("popstate", { state: stack[at].state })); }); };
   const location = {
     get href() { return place.href; }, set href(v) { left.push(v); },
     get hash() { return place.hash; }, set hash(v) { const next = new URL(place.href); next.hash = v; if (next.href === place.href) return; stack.splice(at + 1); stack.push({ url: next.href, state: null }); at++; seat(true); },
@@ -335,7 +338,7 @@ export function boot({ html, url, answers, files, size = [1440, 900], touch = fa
   const history = {
     get length() { return stack.length; }, get state() { return stack[at].state; },
     pushState(s, _, u) { stack.splice(at + 1); stack.push(step(s, u)); at++; seat(false); }, replaceState(s, _, u) { stack[at] = step(s, u); seat(false); },
-    back() { if (at) { at--; seat(true); } }, forward() { if (at < stack.length - 1) { at++; seat(true); } },
+    back() { go(-1); }, forward() { go(1); },
   };
   const clause = (c) => {
     const m = /(max|min)-(width|height):\s*([\d.]+)px/.exec(c);
