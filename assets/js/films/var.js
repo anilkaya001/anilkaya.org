@@ -21,7 +21,8 @@
   }
 
   function fit(y) {
-    const n = y.length / 3 - 1, M = new Float64Array(49), v = new Float64Array(7), c = [0, 0, 0], A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], P = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    const n = y.length / 3 - 1, M = new Float64Array(49), v = new Float64Array(7), c = [0, 0, 0], A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+      P = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     v[0] = 1;
     for (let t = 1; t <= n; t++) {
       for (let i = 0; i < 6; i++) v[i + 1] = y[3 * t - 3 + i];
@@ -123,12 +124,13 @@
     const lean = box.w * (small(box) ? 0.1 : 0.085), w = box.w - 2 * lean, K = box.h * 0.235 / most;
     return { K, X: (h, i) => box.x + (2 - i) * lean + h / H * w, base: (i) => box.y + box.h * (0.24 + 0.255 * i) };
   }
+  const clear = (c, h) => h === H || c.X(H, 2) - c.X(h, 2) > 124;
   function frets(p, box, c, over, k = 1) {
     p.as("fret", { from: null });
     for (let i = 0; i < 3; i++) p.hairline(c.X(0, i), c.base(i), c.X(H, i), c.base(i), { k: 0.24 * k });
     for (let h = 0; h <= H; h += 4) {
       p.hairline(c.X(h, 0), c.base(0), c.X(h, 2), c.base(2), { k: 0.13 * k });
-      if (!small(box) || h === 0 || h === 8 || h === H) p.label("q" + h, c.X(h, 2), box.foot, h === H ? H + " quarters later" : String(h), { align: h === H ? "r" : "c" });
+      if (small(box) ? h === 0 || h === 8 || h === H : clear(c, h)) p.label("q" + h, c.X(h, 2), box.foot, h === H ? H + " quarters later" : String(h), { align: h === H ? "r" : "c" });
     }
     NAMES.forEach((n, i) => p.label("n" + i, c.X(H, i), c.base(i) - over(i), small(box) && i === 2 ? "rate" : n, { align: "r", up: true, tone: TONE[i] }));
   }
@@ -153,7 +155,8 @@
       const X = this.place(s, box), w = thick(box), o = {}, up = this.lane(s, box, 0), rate = this.lane(s, box, 2);
       p.as("between", { from: null });
       for (let t = 0; t < T; t++) {
-        const u = Math.min(T - 1, t + s.lag), a = Math.min(T - 2, Math.floor(u)), v = mix(s.rows[a][2], s.rows[a + 1][2], u - a), seen = t + s.lag <= T - 1 && X(t) >= box.x ? ease(s.near) ** 3 : 0;
+        const u = Math.min(T - 1, t + s.lag), a = Math.min(T - 2, Math.floor(u)), v = mix(s.rows[a][2], s.rows[a + 1][2], u - a),
+          seen = t + s.lag <= T - 1 && X(t) >= box.x ? ease(s.near) ** 3 : 0;
         p.mark(X(t), up.y - s.rows[t][0] * up.K, X(t), rate.y - v * rate.K, (small(box) ? 0.6 : 0.8) * p.z, 0.2 * seen, 0.01 * seen, 0, 0, 0);
       }
       for (let i = 0; i < 3; i++) {
@@ -192,10 +195,11 @@
       s.miss = s.now - s.sum[3]; s.leg = Math.min(7, Math.floor(s.ride)); s.part = ease(s.ride - s.leg);
     },
     figure: (s) => signed(s.ride >= 7 ? s.miss * s.part : s.leg % 2 ? mix(s.sum[(s.leg - 1) / 2], s.sum[(s.leg + 1) / 2], s.part) : s.leg ? s.sum[s.leg / 2] : s.rows[s.t - 1][0], 2),
-    say: (s) => (s.ride < 7 ? "Last quarter's three values, each with its weight, add up to a forecast." : "The past promised " + fixed(s.sum[3], 2) + ". Output came in at " + fixed(s.now, 2) + "."),
+    say: (s) => (s.ride < 7 ? "Last quarter's values, weighted, make a forecast." : "The past promised " + fixed(s.sum[3], 2) + ". Output came in at " + fixed(s.now, 2) + "."),
     note: (s) => `A constant of ${signed(s.est.c[0], 2)} and the three parts make the promise. In all, the past explains ${pct(s.known[0])} of output's variance.`,
     stand(s, box) {
-      const back = small(box) ? 4 : 6, on = small(box) ? 2 : 4, open = small(box) ? 5 : 3.4, n = back + on + 1, u = box.w / (n - 1 + open + 0.8), held = clamp(s.q, 1, T - 1),
+      const back = small(box) ? 4 : 6, on = small(box) ? 2 : 4, open = small(box) ? 5 : 3.4, n = back + on + 1, u = box.w / (n - 1 + open + 0.8),
+        held = clamp(s.q, 1, T - 1),
         i = Math.floor(held), part = ease(clamp((held - i - 0.3) / 0.4, 0, 1)), q = i + part,
         from = clamp(clamp(s.spot - back, Math.floor(q) + 2 - n, Math.ceil(q) - 1), 0, T - n), seen = [0];
       for (let t = from; t < from + n; t++) { seen.push(s.rows[t][0]); if (t > from) seen.push(next(s.est, s.y, t, 0)); }
@@ -226,17 +230,23 @@
       });
       p.as("at0", { from: null }); for (let t = c.from; t <= end; t++) p.point(c.X(t), c.Y(s.rows[t][0]), { r, k: t === s.t ? 0.9 * came : 0.55 });
       for (let i = 0; i < 3; i++) {
-        const u = s.leg > 2 * i + 1 ? 1 : s.leg === 2 * i + 1 ? s.part : 0, x = bar(i), ya = c.Y(s.sum[i]), yb = c.Y(mix(s.sum[i], s.sum[i + 1], u)), size = wide0 * wide(box),
+        const u = s.leg > 2 * i + 1 ? 1 : s.leg === 2 * i + 1 ? s.part : 0, x = bar(i), ya = c.Y(s.sum[i]), yb = c.Y(mix(s.sum[i], s.sum[i + 1], u)),
+          size = wide0 * wide(box),
           n = small(box) ? 5 : 8;
         p.as("part" + i, { from: null });
         for (let j = 0; j < n; j++) p.mark(x + size * (2 * j / (n - 1) - 1), ya, x + size * (2 * j / (n - 1) - 1), yb, (small(box) ? 0.8 : 1) * p.z, u ? 0.5 : 0, u ? 0.05 : 0, 0, L.TONE[TONE[i]], 0);
         p.beam(x - size, yb, x + size, yb, { w: 1, k: u ? 0.9 : 0, tone: TONE[i] });
         p.hairline(x + size, yb, i < 2 ? bar(i + 1) - size : c.X(s.t) - r * 1.7 * wide(box), yb, { k: u === 1 ? 0.4 : 0 });
-        const at = x + (i - 1) * Math.max(0, 50 * wide(box) - gap * 0.29), row = box.y + (small(box) ? 18 : 28);
+        const at = x + (i - 1) * Math.max(0, (small(box) ? 50 : 78) * wide(box) - gap * 0.29), row = box.y + (small(box) ? 18 : 28);
         p.label("v" + i, at, row, signed(s.sum[i + 1] - s.sum[i], 2), { up: true, align: "c", fig: true, tone: TONE[i], k: u * full });
-        p.label("k" + i, at, row + 4, small(box) ? ["output", "prices", "rate"][i] : ["its own past", "past prices", "past rate"][i], { align: "c", tone: TONE[i], k: u * full });
+        p.label("k" + i, at, row + 4, small(box) ? ["output", "prices", "rate"][i] : ["its own past", "past prices", "past rate"][i], {
+          align: "c", tone: TONE[i], k: u * full,
+        });
       }
-      for (let t = c.from; t <= end; t++) if (!small(box) || t === s.t || t === c.from || (t === end && s.t < end - 1)) p.label("t" + t, c.X(t), box.foot, (t === s.t ? "quarter " : "") + (t + 1), { align: "c", hot: t === s.t });
+      for (let t = c.from; t <= end; t++) {
+        const crowd = t === s.t + 1 && c.u < 56;
+        if (small(box) ? t === s.t || t === c.from || (t === end && s.t < end - 1) : !crowd) p.label("t" + t, c.X(t), box.foot, (t === s.t ? "quarter " : "") + (t + 1), { align: "c", hot: t === s.t });
+      }
       const legs = [[x0, c.Y(s.rows[s.t - 1][0])], [bar(0), c.Y(s.sum[0])], [bar(0), c.Y(s.sum[1])], [bar(1), c.Y(s.sum[1])], [bar(1), c.Y(s.sum[2])], [bar(2), c.Y(s.sum[2])], [bar(2), c.Y(s.sum[3])], [c.X(s.t), c.Y(s.sum[3])], [c.X(s.t), c.Y(s.now)]],
         a = legs[s.leg], b = legs[s.leg + 1];
       p.me(mix(a[0], b[0], s.part), mix(a[1], b[1], s.part));
@@ -298,22 +308,22 @@
     id: "band", kind: (s) => (s.held ? "Output, " + s.h + (s.h === 1 ? " quarter on" : " quarters on") : "Histories re-made and refitted"), hold: 9500,
     drive: { ready: [[0, 25], [5100, 1000]], go: [[700, -1], [1900, 0], [2900, 1], [3700, 2], [4500, 3], [5200, 4], [6000, 5]] },
     at(s) {
-      s.m = clamp(Math.floor(s.go + 1e-6), -1, 5);
-      s.n = s.m < 0 ? 0 : MARKS[s.m];
+      s.n = s.go <= -1 ? 0 : MARKS[clamp(Math.ceil(s.go - 1e-6), 0, 5)];
+      s.done = s.go >= 5;
       s.draws(s.n === 1000 ? 1000 : s.ready);
       if (s.q === undefined) s.q = s.low;
       s.h = Math.round(clamp(s.q, 0, H));
-      if (s.n < 1000) return;
+      if (!s.done) return;
       const f = s.fan(5);
       s.lo = f[s.h * FAN];
       s.hi = f[s.h * FAN + FAN - 1];
     },
     figure: (s) => (s.held ? { text: signed(s.R[s.h * 9 + 2], 2), tone: s.hi < 0 ? "down" : s.lo > 0 ? "up" : "" } : fixed(s.n)),
     say(s) {
-      if (s.n < 1000) return "Redraw the surprises, replay history, refit.";
+      if (!s.done) return "Redraw the surprises, replay history, refit.";
       return s.held ? `95% of the refits lie between ${fixed(s.lo, 2)} and ${fixed(s.hi, 2)}.` : `For ${s.agree()} quarters the whole 95% band stays below zero.`;
     },
-    note: (s) => (s.n === 1000 ? "Quarter by quarter, 25 refits lie between two lines. " : "") + "The spread shows how the method scatters, not where the truth is.",
+    note: (s) => (s.done ? "At each quarter, 25 refits lie between two lines. " : "") + "This is how the method scatters, not where the truth is.",
     draw(p, s, box) {
       const c = neck(box, Math.abs(s.R[8]) * 1.02), a = s.go < 0 ? null : s.fan(clamp(Math.floor(s.go), 0, 5)), b = s.fan(clamp(Math.ceil(s.go), 0, 5)),
         u = s.go < 0 ? ease(s.go + 1) : ease(s.go - Math.floor(s.go)), w = small(box) ? 0.5 : 0.6;
@@ -326,7 +336,10 @@
           for (let h = 0; h < H; h++) p.mark(c.X(h, i), c.base(i) - v(h, q) * c.K, c.X(h + 1, i), c.base(i) - v(h + 1, q) * c.K, edge ? w * 1.4 : q === 19 ? w * 1.8 : w, k, edge ? 0.03 : q === 19 ? 0.3 : 0, q === 19 ? 0.7 : 0, L.TONE[TONE[i]], 0);
         }
       }
-      if (s.held) { const x = c.X(s.h, 0); p.as("cut", { from: null }).beam(x, c.base(0) - s.lo * c.K, x, c.base(0) - s.hi * c.K, { w: small(box) ? 1.6 : 2.4, k: 0.8 }); }
+      if (s.held) {
+        const x = c.X(s.h, 0);
+        p.as("cut", { from: null }).beam(x, c.base(0) - s.lo * c.K, x, c.base(0) - s.hi * c.K, { w: small(box) ? 1.6 : 2.4, k: 0.8 });
+      }
       p.me(c.X(s.h, 0), c.base(0) - s.R[s.h * 9 + 2] * c.K);
     },
     touch: {
@@ -344,7 +357,10 @@
     figure: (s) => ({ text: pct(s.v[2]), tone: "amber" }),
     say: (s) => (s.h === 1 ? "None of it comes from the rate yet." : "That much of it comes from surprises in the rate."),
     note: (s) => (s.h === 1 ? "The assumed order forbids it for one quarter. " : "Its own surprises make " + pct(s.v[0]) + ", those in prices " + pct(s.v[1]) + ". ") + "Every column adds to 100%.",
-    wall(box) { const c = neck(box, 1); return { X: (h, i) => c.X((h - 1) / (H - 1) * H, i), base: (i) => box.y + box.h * (0.34 + 0.29 * i), tall: Math.min(box.h * 0.215, box.h * 0.29 - 17) }; },
+    wall(box) {
+      const c = neck(box, 1);
+      return { X: (h, i) => c.X((h - 1) / (H - 1) * H, i), base: (i) => box.y + box.h * (0.34 + 0.29 * i), tall: Math.min(box.h * 0.215, box.h * 0.29 - 17) };
+    },
     draw(p, s, box) {
       const c = this.wall(box), gap = small(box) ? 3 : 5.4 * wide(box), rise = (h) => ease(clamp(s.grow * 1.7 - (h - 1) / (H - 1) * 0.7, 0, 1)),
         n = Math.floor((c.X(H, 0) - c.X(1, 0)) / gap), part = (h, i, j) => {
@@ -355,7 +371,9 @@
       for (let i = 0; i < 3; i++) p.hairline(c.X(1, i), c.base(i), c.X(H, i), c.base(i), { k: 0.3 });
       for (const h of [1, 4, 8, 12, 16, 20, 24]) {
         p.hairline(c.X(h, 0), c.base(0), c.X(h, 2), c.base(2), { k: 0.13 });
-        if (!small(box) || h === 1 || (h === 12 && box.w > 300) || h === 24) p.label("q" + (h === 1 ? 0 : h), c.X(h, 2), box.foot, h === H ? "24 quarters ahead" : String(h), { align: h === H ? "r" : "c" });
+        if (small(box) ? h === 1 || (h === 12 && box.w > 300) || h === H : clear(c, h)) p.label("q" + (h === 1 ? 0 : h), c.X(h, 2), box.foot, h === H ? H + " quarters ahead" : String(h), {
+          align: h === H ? "r" : "c",
+        });
       }
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
         p.as("part" + i + j, { from: "fan" + i });

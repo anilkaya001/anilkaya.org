@@ -193,7 +193,7 @@
       coil(p, X(m), X(theta), y, tall * (0.35 + 0.65 * Math.sqrt(stiff)), wire);
       p.as(NAME[j], { from: last ? null : undefined }).point(X(m), y, { r: b.phone ? 3 : 4, core: 1.8 * k, glow: 0.8 * k, tone, heat: 0.5 });
       const x = X(m) + (left ? -1 : 1) * (last ? 24 : 10) * p.z;
-      p.label(NAME[j], x, y, NAME[j] + " " + two(m), { align: left ? "r" : "l", mid: true, tone: last ? "amber" : undefined, k });
+      p.label(NAME[j], x, y, NAME[j] + " " + two(m), { align: left ? "r" : "l", mid: true, tone: last ? "amber" : undefined, k: k * (o.seen === undefined ? 1 : o.seen) });
     });
   }
 
@@ -241,9 +241,10 @@
     const m = b.phone ? 48 : b.W > 2000 ? 100 : 80;
     return [b.x + m, b.x + b.w - m, b.foot + (b.W > 2000 ? 11 : 8)];
   }
+  const LENS = 1.05;
   const focus = {
     id: "weights", kind: "Typical miss of 400 answers", enter: 1700, hold: 11000, after: 1500,
-    drive: { trust: [[2600, 0], [5200, 0.5]] },
+    drive: { trust: [[2600, 0], [5200, 0.5]], seen: [[900, 0], [1500, 1]] },
     at(s) {
       s.all = answers(s, s.trust);
       s.miss = missOf(s.all);
@@ -260,20 +261,24 @@
     },
     note: WORLDS + " simulated samples, each with three sources. Precision is one over the variance.",
     draw(p, s, b) {
-      const X = close(b), { y, base, h } = under(b, 3), tall = h * 0.4, n = b.phone ? 120 : 220, spot = (v) => (v - TRUTH + NEARBY) / (2 * NEARBY) * n;
-      const d = math.density(s.all, TRUTH - NEARBY, TRUTH + NEARBY, n, 0.055), curve = (i) => base - tall - 5 - d[i] / 3.75 * (h - tall - 8);
-      springs(p, s, b, X, s.theta, s.three, s.w, { floor: 0.2 });
+      const X = scale(b, LENS), { y, base, h } = under(b, 3), tall = h * 0.4, n = b.phone ? 120 : 220, spot = (v) => (v - TRUTH + LENS) / (2 * LENS) * n;
+      const d = math.density(s.all, TRUTH - LENS, TRUTH + LENS, n, 0.055), curve = (i) => base - tall - 5 - d[i] / 3.75 * (h - tall - 8);
+      springs(p, s, b, X, s.theta, s.three, s.w, { floor: 0.2, seen: s.seen });
       p.as("beam").beam(X(s.theta), b.y - 4, X(s.theta), base, { core: 0.55, glow: 0.05, w: b.phone ? 0.9 : 1.2 });
       p.as("worlds", { from: "valley", lag: 0.7, curl: 0.15 });
       for (let i = 0; i < WORLDS; i++) p.mark(X(s.all[i]), base - tall, X(s.all[i]), base, (b.phone ? 0.55 : 0.85) * p.z, 0.32, 0.05, 0.2, 0, 0);
-      const shape = each(n + 1, (i) => [X(TRUTH + NEARBY * (2 * i / n - 1)), curve(i)]);
+      const shape = each(n + 1, (i) => [X(TRUTH + LENS * (2 * i / n - 1)), curve(i)]);
       p.as("shape", { from: "own" }).path(shape, { k: (i) => 0.1 + 0.68 * Math.min(1, d[i] / 0.5), w: b.phone ? 1.1 : 1.5 });
       p.as("truth", { from: null }).dash(X(TRUTH), y, X(TRUTH), base + 4, { tone: "flat", core: 0.9, glow: 0, w: 0.6 });
       p.me(X(s.theta), curve(clamp(Math.round(spot(s.theta)), 0, n)));
+      const away = TRUTH + s.miss, level = curve(Math.round(spot(away)));
+      p.as("miss", { from: null }).beam(X(TRUTH), level, X(away), level, { tone: "amber", core: 1.9 * s.seen, glow: 0.7 * s.seen, heat: 0.6, w: b.phone ? 1.4 : 2 });
+      p.label("miss", X(away) + 8 * p.z, level - 3, two(s.miss), { tone: "amber", up: true, k: level > y + 40 ? s.seen : 0 });
       const [x0, x1, ry] = railBox(b), middle = (x0 + x1) / 2;
       p.as("rail", { from: null }).hairline(x0, ry, x1, ry, { k: b.bare ? 0 : 0.28 });
       p.hairline(middle, ry - 5 * p.z, middle, ry + 5 * p.z, { k: b.bare ? 0 : 0.6, tone: "ice" });
-      p.label("truth", X(TRUTH) + 8, y - 2, "truth", { quiet: true });
+      const right = s.theta < TRUTH ? s.seen : 0;
+      p.label("truth", X(TRUTH) + 8, y - 2, "truth", { quiet: true, k: right }).label("true", X(TRUTH) - 8, y - 2, "truth", { quiet: true, align: "r", k: s.seen - right });
       p.label("left", b.x, b.foot, "equal", { hot: s.trust < 0.25 });
       p.label("right", b.x + b.w, b.foot, b.phone ? "best" : "best alone", { align: "r", hot: s.trust > 0.75 });
     },
@@ -292,7 +297,7 @@
   const bias = { key: "bias", min: -0.75, max: REACH, step: 0.05, label: "How far the fourth source is off" };
   const extra = {
     id: "fourth", kind: "A fourth condition", enter: 1500, hold: 10400, after: 3400, start: { bias: BIAS },
-    drive: { come: [[1300, 0], [3600, 1]] },
+    drive: { come: [[1300, 0], [3600, 1]], seen: [[800, 0], [1400, 1]] },
     at(s) {
       s.off = s.bias * s.come;
       s.t = fourth(s, s.off);
@@ -305,7 +310,7 @@
     draw(p, s, b) {
       const X = close(b), { base, h } = under(b, 4), most = sized(s), Y = (v) => base - v / most * h, n = b.phone ? 90 : 150;
       const t = s.t, old = tension(s.three, s.thirds), half = (c, v) => Math.sqrt(Math.max(0, v - c.J)) * c.se;
-      springs(p, s, b, X, t.theta, [...s.three, s.means[3] + s.off], t.w, { floor: 3, come: s.come });
+      springs(p, s, b, X, t.theta, [...s.three, s.means[3] + s.off], t.w, { floor: 3, come: s.come, seen: s.seen });
       const bowl = (c) => each(n + 1, (i) => {
         const v = c.theta + half(c, most) * (2 * i / n - 1);
         return [X(v), Y(c.J + ((v - c.theta) / c.se) ** 2)];

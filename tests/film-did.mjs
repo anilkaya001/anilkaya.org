@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { apart } from "./lib/film-apart.mjs";
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
 
 const FILM = "did";
@@ -60,7 +61,7 @@ const PLANTS = [
   ["the control's variance left out of the error", "Math.sqrt(variance(p) / p.length + variance(q) / q.length)", "Math.sqrt(variance(p) / p.length)"],
   ["an interval of the normal law", "crit = tOut(0.95, A.length + B.length - 2)", "crit = 1.959964"],
   ["the after period counted from the law's own quarter before", "over(s.y, d, end) - over(s.y, 0, d)", "over(s.y, d, end) - over(s.y, 0, d - 1 || 1)"],
-  ["placebo dates that look past the law", "end = d === LAW ? T : LAW; return twice", "end = T; return twice"],
+  ["placebo dates that look past the law", "const end = d === LAW ? T : LAW;", "const end = T;"],
   ["leads against the first quarter", "twice((s) => s.y[t] - s.y[LAW - 1])", "twice((s) => s.y[t] - s.y[0])"],
   ["a dashed path without its gap", "b.map((v, t) => v + gap + (t >= LAW", "b.map((v, t) => v + 0.8 * gap + (t >= LAW"],
   ["a drift that arrives at once", "bend * (t - LAW + 1) / (T - LAW) : 0", "bend : 0"],
@@ -74,4 +75,5 @@ const PLANTS = [
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }
 assert.deepEqual(alive, [], "planted wrong builds that passed");
-console.log(`\u2713 film-did: ${checks} assertions \u2014 every figure of the film is the one statsmodels computes from the shops on the screen, ${PLANTS.length} planted wrong builds caught`);
+const rooms = apart(FILM, [["two regions whose names lie on each other", "Math.max(0, 11 * p.z - Math.abs(yb - ya) / 2)", "0"]]);
+console.log(`\u2713 film-did: ${checks} assertions \u2014 every figure of the film is the one statsmodels computes from the shops on the screen, ${PLANTS.length + 1} planted wrong builds caught, no word meets another in ${rooms} rooms`);

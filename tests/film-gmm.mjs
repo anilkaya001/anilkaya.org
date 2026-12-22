@@ -43,7 +43,11 @@ function judge(own, t) {
   for (const [trust, miss, theta] of w.trust) { const s = own.at("weights", undefined, { trust }); t(near(s.miss, miss, 1e-9) && own.text("weights", undefined, { trust }).figure === two(miss) && own.text("weights", undefined, { trust }).say.endsWith(two(miss) + "."), `with trust ${trust} the four hundred answers miss by ${miss}`); t(near(s.theta, theta, 1e-9), `and ours is ${theta}`); }
   t(near(own.at("weights").trust, 0.5) && w.trust.every((q) => q[1] >= w.precise - 1e-3), "at rest every source is trusted by its precision, and none of the other weights on this rail does clearly better");
   t(own.text("weights").figure === two(w.precise) && own.text("weights", 2000).figure === two(w.equal), "the picture goes from equal trust to trust by precision");
-  { const pen = own.draw("weights", SIZES.desk), box = SIZES.desk, all = own.at("weights").all; t(lit(pen, "worlds", 0).every((x, i) => Math.abs(x - (box.x + box.w / 2 + (all[i] - P.TRUTH) / 2.05 * box.w / 2)) < 0.02), "every bar is one sample's answer"); }
+  { const pen = own.draw("weights", SIZES.desk), box = SIZES.desk, all = own.at("weights").all; t(lit(pen, "worlds", 0).every((x, i) => Math.abs(x - (box.x + box.w / 2 + (all[i] - P.TRUTH) / 1.05 * box.w / 2)) < 0.02), "every bar is one sample's answer"); }
+  for (const size of ["phone", "desk"]) for (const [trust, miss] of w.trust) {
+    const box = SIZES[size], pen = own.draw("weights", box, undefined, { trust }), from = lit(pen, "miss", 0)[0], to = lit(pen, "miss", 2)[0];
+    t(Math.abs(from - box.x - box.w / 2) < 0.02 && Math.abs(to - from - miss / 1.05 * box.w / 2) < 0.02, `${size}: with trust ${trust} the amber reaches from the truth as far as the answers typically miss`);
+  }
 
   for (const [bias, J, theta, se] of w.fourth) {
     const s = own.at("fourth", undefined, { bias }), l = own.text("fourth", undefined, { bias });
@@ -84,6 +88,7 @@ function judge(own, t) {
 }
 
 prove(FILM, judge, [
+  ["a miss measured from the answer, not from the truth", "beam(X(TRUTH), level, X(away), level,", "beam(X(s.theta), level, X(s.theta + s.miss), level,"],
   ["weights of one over the deviation", "const w = vars.map((q) => N / q)", "const w = vars.map((q) => Math.sqrt(N / q))"],
   ["a covariance that is not centred", "vars = x.map((q, j) => spreadOf(q, means[j]))", "vars = x.map((q) => spreadOf(q, 0))"],
   ["variances of the samples not centred", "v[j][k] = spreadOf(q, m[j][k]);", "v[j][k] = spreadOf(q, 0);"],
@@ -98,7 +103,7 @@ prove(FILM, judge, [
   ["a sum of pulls that are not squared", "s += w[j] * (means[j] - theta) ** 2;", "s += w[j] * Math.abs(means[j] - theta);"],
   ["the bias at rest whatever the hand says", "s.off = s.bias * s.come;", "s.off = BIAS * s.come;"],
   ["a beam that stops beside the mean", "time: [[1500, 0], [6500, 5, \"line\"]]", "time: [[1500, 0], [6500, 0.6, \"line\"]]"],
-  ["a trust that stops short of precision", "drive: { trust: [[2600, 0], [5200, 0.5]] }", "drive: { trust: [[2600, 0], [5200, 0.4]] }"],
+  ["a trust that stops short of precision", "trust: [[2600, 0], [5200, 0.5]], seen", "trust: [[2600, 0], [5200, 0.4]], seen"],
   ["a valley drawn for one source", "return [X(v), Y(energy(s.three, EVEN, v))];", "return [X(v), Y(3 * (v - s.even) ** 2)];"],
   ["lights in no order", "o.forEach((i, k) => { at[i] = k; });", "o.forEach((i, k) => { at[k] = i; });"],
   ["a finger that pulls the beam twice as far", "of: (x, y, s, b) => value(x, b, ONE),", "of: (x, y, s, b) => value(x, b, 2 * ONE),"],

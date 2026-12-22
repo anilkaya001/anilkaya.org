@@ -493,9 +493,9 @@
     draw(p, s, box) {
       if (!mark) mark = letter();
       const k = Math.min(box.W * 0.62, box.H * 0.38, 420) / 24, cx = box.W / 2, cy = box.H * (box.phone ? 0.38 : 0.36),
-        pts = mark.map(([x, y]) => [cx + x * k, cy + y * k]), e = pts[pts.length - 1];
-      p.as("letter", { lag: 0.5, curl: 0.5 }).path(pts, { w: Math.max(1.6, k * 0.26), core: 1.9, glow: 0.9, heat: 0.8 });
-      p.me(e[0], e[1], { r: Math.max(2.4, k * 0.42), glow: 2.4 });
+        pts = mark.map(([x, y]) => [cx + x * k, cy + y * k]), e = pts[pts.length - 1], w = Math.max(1.6, k * 0.26), r = Math.max(2.4, k * 0.42);
+      p.as("letter", { lag: 0.5, curl: 0.5 }).path(pts, { w, core: 1.9, glow: Math.min(0.9, 2.2 / (w * p.z)), heat: 0.8 });
+      p.me(e[0], e[1], { r, glow: Math.min(2.4, 60 / (r * p.z) ** 2) });
     },
   });
 
@@ -1314,8 +1314,8 @@ void main() {
     const p = S.press, held = S.held;
     if (!p) return;
     release();
-    if (held) { wake(); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (held && Math.max(Math.abs(dx), Math.abs(dy)) <= SWIPE) { wake(); return; }
     if (Math.abs(dy) > SWIPE && Math.abs(dy) > Math.abs(dx) * 1.4) { if (dy > 0) close(); return; }
     if (Math.abs(dx) > SWIPE) { go(S.i + (dx < 0 ? 1 : -1)); return; }
     go(S.i + (e.clientX < S.c.W * 0.33 ? -1 : 1));
@@ -1403,7 +1403,8 @@ void main() {
       S.film = film;
     }
     if (own) S.run.hold(own);
-    if (calm()) ms = S.run.T;
+    ms = calm() ? S.ms : Math.min(ms, (Number.isFinite(S.run.T) ? S.run.T : S.run.enter) + 1000);
+    if (ms - S.ms > 640) { S.now += ms - S.ms - 640; S.ms = ms - 640; }
     while (S.ms < ms) { const d = Math.min(16, ms - S.ms); S.ms += d; S.now += d; S.flying = S.run.frame(S.ms, S.now); }
     S.said = true; S.el.words.dataset.said = "1";
     paint(); paint();

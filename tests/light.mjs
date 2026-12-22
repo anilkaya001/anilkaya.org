@@ -119,7 +119,7 @@ function flights(L, own, id) {
 }
 
 function springs(L, own) {
-  const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, run = new L.Run(own.film), box = SIZES.phone, i = own.film.pictures.findIndex((p) => p.touch && p.touch.back), pic = own.film.pictures[i], key = pic.touch.key;
+  const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, run = new L.Run(own.film), box = SIZES.phone, i = own.film.pictures.findIndex((p) => p.touch && p.touch.back && !p.touch.key2), pic = own.film.pictures[i], key = pic.touch.key;
   run.open(i, box, "cut"); run.frame(run.T, 0);
   const home = run.s[key];
   run.hold(1e9); run.frame(run.T, 16);
@@ -129,6 +129,15 @@ function springs(L, own) {
   while (run.spring(16) && n < 400) { n++; run.frame(run.T, 16 * n); far = Math.max(far, Math.abs(run.s[key] - home)); }
   run.frame(run.T, 9e3);
   t(n > 15 && n < 160 && run.s[key] === home && run.s.held === false && far <= Math.abs(pic.touch.max - home) + 1e-9, `let go, it swings home and rests (${n} frames)`);
+  const two = own.film.pictures.findIndex((p) => p.touch && p.touch.key2), both = own.film.pictures[two].touch, lim = both.limits;
+  run.open(two, box, "cut"); run.frame(run.T, 0);
+  const from = [run.s[both.key], run.s[both.key2]];
+  run.hold({ [both.key]: 1e9, [both.key2]: -1e9 }); run.frame(run.T, 16);
+  t(run.s[both.key] === lim[both.key][1] && run.s[both.key2] === lim[both.key2][0], "a light held in two directions stays inside both");
+  run.free(run.T);
+  for (n = 0; run.spring(16) && n < 400; n++) run.frame(run.T, 16 * n);
+  run.frame(run.T, 9e3);
+  t(n > 15 && n < 200 && run.s[both.key] === from[0] && run.s[both.key2] === from[1], `and swings home in both (${n} frames)`);
   return bad;
 }
 

@@ -89,6 +89,24 @@ function question(stage, tools) {
   return { ...out, ...html, glyphs: make.used };
 }
 
+function compose(course, source, link, before = null) {
+  const { glyphs: outlines = {}, ...set } = course.maths || { formulas: {} }, refs = numberRefs(course, source), tools = { maths: lookup(set), refs, link };
+  const module = { id: source.id, title: source.title, summary: source.summary, stages: [] }, used = new Set();
+  let previous = before;
+  for (const stage of source.stages) {
+    let made;
+    try { made = stagePayload(stage, tools); } catch (error) { throw new Error(`${stage.file}:${stage.n}: ${error.message}`); }
+    for (const id of made.glyphs) used.add(id);
+    made.payload.prerequisiteStageIds = previous ? [previous] : [];
+    module.stages.push(made.payload); previous = stage.id;
+  }
+  if (used.size) module.glyphs = Object.fromEntries([...used].sort().map((id) => { if (!outlines[id]) throw new Error(`${course.id}: maths.json has no outline ${id}`); return [id, outlines[id]]; }));
+  if (refs.size) module.refs = [...refs.values()].map(({ key, number, authors, year, title, where, href }) => ({ key, n: number, authors, year, title, where, href }));
+  const text = json({ schemaVersion: 2, courseId: course.id, module });
+  return { module, tools, text, weight: gz(text.trimEnd()), last: previous };
+}
+export const weigh = (course, source) => compose(course, source, (href) => href).weight;
+
 export function build({ courses, paths, scripts, pages = {}, ideas = [], cap = MODULE_CAP, bankCap = BANK_CAP }) {
   const files = new Map(), report = { modules: [], notes: [] };
   courses = [...courses].sort((a, b) => a.card.num.localeCompare(b.card.num));
@@ -109,28 +127,23 @@ export function build({ courses, paths, scripts, pages = {}, ideas = [], cap = M
     return at === undefined ? `/lab/${m[1]}/` : `/lab/${m[1]}/#s${at}`;
   };
 
-  const skills = courses.flatMap((c) => c.skills.map((s, i) => ({ id: s.id, courseId: c.id, order: i + 1, title: s.title, practice: s.practice, diagnostic: s.diagnostic, risk: s.risk })));
+  const skills = courses.flatMap((c) => c.skills.map((s, i) => ({ id: s.id, courseId: c.id, order: i + 1, title: s.title, practice: s.practice, diagnostic: s.diagnostic, risk: s.risk, ...(s.after && String(s.after) !== String(i ? c.skills[i - 1].id : "") ? { after: s.after } : {}) })));
   const skillById = new Map(skills.map((s) => [s.id, s]));
   const graph = skillGraph(courses, skills);
   files.set("assets/data/skill-graph.json", json({ schemaVersion: 1, skills: graph }));
 
   const stageCatalogue = {}, stagePoints = {}, byVariant = {}, review = [], challenge = [], topics = [], seo = [];
   for (const course of courses) {
-    const { card } = course, maths = lookup(course.maths || { formulas: {} }), outlines = course.maths?.glyphs || {};
-    const own = (used) => Object.fromEntries([...used].sort().map((id) => { if (!outlines[id]) throw new Error(`${course.id}: maths.json has no outline ${id}`); return [id, outlines[id]]; }));
+    const { card } = course, maths = lookup(course.maths || { formulas: {} });
     const entries = [], points = [], modules = [], used = new Set();
     let index = 0, previous = null;
     for (const source of course.modules) {
-      const refs = numberRefs(course, source), tools = { maths, refs, link }, glyphs = new Set();
-      const module = { id: source.id, title: source.title, summary: source.summary, stages: [] };
+      const { module, tools, text, weight, last } = compose(course, source, link, previous);
+      previous = last;
       source.stages.forEach((stage, moduleIndex) => {
-        let made;
-        try { made = stagePayload(stage, tools); } catch (error) { throw new Error(`${stage.file}:${stage.n}: ${error.message}`); }
-        const { payload } = made;
-        for (const id of made.glyphs) glyphs.add(id);
+        const payload = module.stages[moduleIndex];
         if (used.has(stage.id)) throw new Error(`${course.id}: the id ${stage.id} stands twice`);
         used.add(stage.id);
-        payload.prerequisiteStageIds = previous ? [previous] : [];
         for (const id of stage.skills) if (skillById.get(id)?.courseId !== course.id) throw new Error(`${stage.file}:${stage.n}: ${id} is no skill of ${course.id}`);
         const value = stage.points ?? POINTS[stage.type];
         points.push(value);
@@ -141,12 +154,8 @@ export function build({ courses, paths, scripts, pages = {}, ideas = [], cap = M
           const { glyphs: inked, ...rest } = asked;
           review.push({ item: { ...base, ...rest }, inked, course, slug: card.slug });
         }
-        module.stages.push(payload);
-        previous = stage.id; index++;
+        index++;
       });
-      if (glyphs.size) module.glyphs = own(glyphs);
-      if (refs.size) module.refs = [...refs.values()].map(({ key, number, authors, year, title, where, href }) => ({ key, n: number, authors, year, title, where, href }));
-      const text = json({ schemaVersion: 2, courseId: course.id, module }), weight = gz(text.trimEnd());
       report.modules.push({ course: course.id, module: source.id, raw: text.length, gz: weight });
       if (weight > cap) throw new Error(`${course.id}/${source.id} is ${weight} bytes compressed, ${cap} is the most`);
       files.set(`assets/data/courses/${course.id}/${source.id}.json`, text);

@@ -5,6 +5,7 @@
   "description": "Sets the formulas of the Econometrics Lab once, for the authors. Neither the site nor its tests install it.",
   "dependencies": {
     "@mathjax/mathjax-fira-font": "4.1.3",
-    "@mathjax/src": "4.1.3"
+    "@mathjax/src": "4.1.3",
+    "speech-rule-engine": "5.0.0-rc.4"
   }
 }

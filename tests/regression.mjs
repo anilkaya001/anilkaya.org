@@ -16,7 +16,7 @@ const TOTAL = Object.values(TOPICS).reduce((sum, count) => sum + count, 0);
 const SLUGS = Object.fromEntries(COURSE_TOPICS.map(({ id, slug }) => [id, slug]));
 const at = (topic, place) => `${place} / ${TOPICS[topic]}`;
 const worth = (topic, index) => COURSE_STAGE_POINTS[topic][index];
-const packages = pageLab().packagesFor;
+const packages = (code) => [...pageLab().packagesFor(code)];
 const courseRoute = (topic) => `/lab/${SLUGS[topic]}/`;
 const PAGES = ["/", "/lab/", "/lab/placement/", "/lab/review/", "/lab/challenge/", courseRoute("ols"), courseRoute("foundations"),
   "/lab/projects/macro-forecasting-desk/", "/lab/projects/fx-volatility-risk/", "/lab/projects/factor-pricing-lab/", "/articles/"];
@@ -37,7 +37,7 @@ function watch(page, ignored = () => false) {
     const navigationAborted = reason === "net::ERR_ABORTED" && request.method() === "GET" && target.origin === new URL(BASE).origin &&
       (target.pathname.startsWith("/assets/data/") || target.pathname.startsWith("/assets/fonts/") || target.pathname.startsWith("/api/"));
     const mayBeLeft = (reason === "net::ERR_ABORTED" || reason === "net::ERR_BLOCKED_BY_RESPONSE") && request.method() === "GET" &&
-      target.origin === new URL(BASE).origin && (target.pathname === "/assets/js/flows-glass.js" || target.pathname === "/assets/css/film.css" || target.pathname.startsWith("/assets/js/films/")) &&
+      target.origin === new URL(BASE).origin && (target.pathname === "/assets/js/light.js" || target.pathname === "/assets/js/flows-glass.js" || target.pathname === "/assets/css/film.css" || target.pathname.startsWith("/assets/js/films/")) &&
       issued.has(request);
     const detail = `request failed: ${request.url()} (${reason})`;
     if (navigationAborted || ignored(detail)) return;
@@ -217,6 +217,8 @@ try {
       assert.equal(left(reason, false), true, `the same failure on a page the test has not left (${reason}) is still reported`);
       assert.equal(left(reason, true, BASE + "/assets/js/films/ols.js?v=1"), false, `a lesson's film cut off by the next page (${reason}) is not a browser error`);
       assert.equal(left(reason, false, BASE + "/assets/js/films/ols.js?v=1"), true, `a film that fails on a page the test has not left (${reason}) is still reported`);
+      assert.equal(left(reason, true, BASE + "/assets/js/light.js?v=1"), false, `the films' engine, which the front page asks for late, cut off by the next page (${reason}) is not a browser error`);
+      assert.equal(left(reason, false, BASE + "/assets/js/light.js?v=1"), true, `the engine failing on a page the test has not left (${reason}) is still reported`);
       assert.equal(left(reason, true, BASE + "/assets/js/lab-core.js?v=1"), true, `another script cut off by the next page (${reason}) is still reported`);
     }
     for (const reason of ["net::ERR_CONNECTION_REFUSED", "net::ERR_FAILED", "unknown"]) {
@@ -630,7 +632,10 @@ try {
     const challenge = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const challengePage = await challenge.newPage();
     await challengePage.goto(BASE + "/lab/challenge/", { waitUntil: "load" });
-    assert.notEqual(await challengePage.locator(".review-brief").evaluate((node) => getComputedStyle(node).display), "none", "the challenge page lost its brief to the Daily Review's phone collapse");
+    await challengePage.locator(".review-form").waitFor();
+    assert(await challengePage.locator(".review-form .q-name").isVisible(), "the challenge does not name the skill it asks about on a phone");
+    assert((await challengePage.locator(".review-form .q-pic").boundingBox()).height >= 120, "the challenge lost its picture on a phone");
+    assert(await challengePage.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, "the challenge overflows at 390px");
     await challenge.close();
   }
 
