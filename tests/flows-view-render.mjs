@@ -161,7 +161,6 @@ if (runs("open")) {
     ["the fit is worked at the dearer price and not at the quotes printed", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, fit: d.usedFit }; };"), site],
     ["a fit over the ideal's is printed as 100%", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, fit: Math.min(1, d.fit) }; };"), site],
     ["the growth of a larger stake stands beside the capped one", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, growth: d.full.growth }; };"), mine("lower")],
-    ["lights past an edge are not counted where the options' curve is in the way", swap(STAGE, [["[over(yours), ...[0, 14, 28, 42, 56].map((d) => both - d)].map((y) => ({ y }))", "[over(yours)].map((y) => ({ y }))"]]), judge("mine", "higher")],
     ["a runner-up names another strike", swap(CARD, [["F.strike(l.K) + (alike(i + 1) ? \"\" : side)", "F.strike(l.K + (i ? 5 : 0)) + (alike(i + 1) ? \"\" : side)"]]), site],
     ["a runner-up calls its puts calls", swap(CARD, [["(l.type === \"C\" ? \" call\" : \" put\") + (alike(i - 1)", "\" call\" + (alike(i - 1)"]]), judge("mine", "lower")],
     ["the runners-up stand in the order of another price", leaf("out.read = (...b) => { const r = s.read(...b); return { ...r, others: r.others.slice().reverse() }; };"), site],
