@@ -18,7 +18,7 @@
     return w;
   }
 
-  const SHIFTS = [[0, 0], [12, 0], [-12, 0], [0, 9], [0, -9], [12, 9], [-12, 9], [12, -9], [-12, -9], [26, 0], [-26, 0], [0, 18], [0, -18], [26, 18], [-26, 18], [26, -18], [-26, -18], [0, 28], [0, -28], [48, 0], [-48, 0], [30, 30], [-30, 30], [30, -30], [-30, -30], [0, 42], [0, -42]], AIR = 8, RIM = [14, 8], ADRIFT = 1, GHOST = 0.6;
+  const SHIFTS = [[0, 0], [12, 0], [-12, 0], [0, 9], [0, -9], [12, 9], [-12, 9], [12, -9], [-12, -9], [26, 0], [-26, 0], [0, 18], [0, -18], [26, 18], [-26, 18], [26, -18], [-26, -18], [0, 28], [0, -28], [48, 0], [-48, 0], [30, 30], [-30, 30], [30, -30], [-30, -30], [0, 42], [0, -42]], AIR = 8, RIM = [14, 8], ADRIFT = 1, GHOST = 0.6, FEW = 9;
   const levels = (z) => ({ far: 1 - soft(1.7, 2.6, z), near: soft(4.2, 6, z) });
 
   function toneInk(S, lens, v) {
@@ -82,7 +82,9 @@
       items.push({ key: "f" + e.key, kind: "flare", i: e.i, text: e.said, w, h: 14, at: [[x + g, y - 7], [x - g - w, y - 7], [x - w / 2, y - g - 14], [x - w / 2, y + g]], paint: (o) => { const a = 1 - soft(0.45, 0.62, e.age); say(o.x, o.y + 11.5, e.said, head, e.lean > 0 ? S.ink.upInk : e.lean < 0 ? S.ink.downInk : S.ink.l1, a, a < 1 ? 0 : 3); } });
     }
 
-    const told = !kin && !pack && S.told >= 0 && S.told !== S.hover && within(S.told, 0) ? [S.told] : [], stars = [...told, ...(kin || L.near > 0.5 ? [] : Array.from(look.glow, (g, i) => [g * R(i), i]).filter(([q, i]) => q > 0.6 && i !== S.hover && !told.includes(i) && within(i, 0)).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i))];
+    const few = pack && pack.size <= FEW ? [...pack].filter((i) => i !== S.hover && within(i, 0)) : [];
+    few.forEach((i) => items.push({ ...ticker(i), must: true }));
+    const told = !kin && !pack && S.told >= 0 && S.told !== S.hover && within(S.told, 0) ? [S.told] : [], stars = [...told, ...(kin || L.near > 0.5 ? [] : Array.from(look.glow, (g, i) => [g * R(i), i]).filter(([q, i]) => q > 0.6 && i !== S.hover && !told.includes(i) && !few.includes(i) && within(i, 0)).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i))];
     stars.forEach((i, k) => items.push(k > told.length ? ticker(i) : { ...ticker(i), must: true }));
 
     if (L.near < 0.5) S.packs.forEach((p) => {
@@ -116,7 +118,7 @@
 
     const room = small ? 9 : big ? 40 : 24, want = Math.min(small ? 30 : 220, Math.round(room * Math.pow(v.z, 1.5))), queue = [];
     if (!kin || v.z > 3) for (let i = 0; i < f.n; i++) {
-      if (i === S.sel || i === S.hover || stars.includes(i) || (kin && kin.has(i)) || !within(i, 0) || look.alpha[i] < 0.1) continue;
+      if (i === S.sel || i === S.hover || stars.includes(i) || few.includes(i) || (kin && kin.has(i)) || !within(i, 0) || look.alpha[i] < 0.1) continue;
       queue.push([look.glow[i] * 2.6 + Math.log(1 + R(i)) * 0.42 + soft(8, 17, R(i)) * 1.6 + (S.tops.has(i) ? 3 : 0) + (S.held(i) ? -0.9 : 0) + (S.stay.has(i) ? 0.12 : 0) + (pack && pack.has(i) ? 4 : 0), i]);
     }
     queue.sort((a, b) => b[0] - a[0] || a[1] - b[1]);

@@ -491,6 +491,20 @@ async function judgeBell(browser, opts = {}) {
   return faults;
 }
 
+async function judgeFew(browser, opts = {}) {
+  const faults = [], id = "reports", { page, context, errors } = await openField(browser, { world: WORLD, width: 390, height: 844, touch: true, dpr: 2, hash: "#lens=reports", ...opts });
+  await settle(page);
+  const pressed = await page.evaluate(() => { const F = window.FlowsUI.field, l = F.labels().filter((q) => q.kind === "group"), p = document.getElementById("fldPlane"), r = p.getBoundingClientRect(); return l.map((q) => [q.k, r.left + q.x + q.w / 2, r.top + q.y + q.h / 2]); }), few = pressed.map(([k, x, y]) => ({ k, x, y, own: P.t.filter((_, i) => P.g[i] === k) })).sort((a, b) => a.own.length - b.own.length)[0];
+  await page.touchscreen.tap(few.x, few.y);
+  await page.waitForTimeout(1400);
+  await settle(page);
+  const names = await page.evaluate(() => window.FlowsUI.field.labels().filter((l) => l.kind === "name").map((l) => l.text.split(" ")[0])), lost = few.own.filter((t) => !names.includes(t)), note = await text(page, "fldNotes");
+  if (few.own.length > 9 || !/ and peers: median /.test(note) || lost.length) faults.push("few: a tap on a small group's name says each of its names on the map: " + JSON.stringify([few.own, lost, note, id]));
+  if (errors.length) faults.push("few: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
 async function judgeSectors(browser, opts = {}) {
   const { page, context, errors } = await openField(browser, { world: WORLD, ...opts }), faults = [], seen = [];
   for (const z of [1, 1.9, 2.05, 2.2, 2.3, 2.4, 2.5]) {
@@ -656,6 +670,7 @@ try {
     await rule("TOLD", () => judgeTold(browser));
     await rule("NOTE", () => judgeNote(browser));
     await rule("BELL", () => judgeBell(browser));
+    await rule("FEW", () => judgeFew(browser));
     await rule("SECTORS", () => judgeSectors(browser));
     await rule("NIGHT", () => judgeNight(browser));
     await rule("STILL", () => judgeStill(browser));
@@ -715,7 +730,7 @@ try {
       ["the partners' move left off the phone", "flows-field.css", [[".fld-pk-s > :not(.fld-pk-k)) { display: none; }", ".fld-pk-s) { display: none; }"]], phone, /how its partners moved/],
       ["the furthest name left off the map", "flows-field.js", [["S.told = S.filter ? -1 : Q.furthest(R);", "S.told = -1;"]], judgeTold, /in a crowd too/],
       ["a note laid bare over the lights", "flows-field.css", [[":is(.fld-notes, .fld-idea) { border-radius: var(--lx-r-cell); background: color-mix(in srgb, var(--ground-base) 88%, transparent); }", ".fld-notes { opacity: 1; }"]], judgeNote, /read over any light/],
-      ["a sector's name left as a ghost", "flows-field-ink.js", [["GHOST = 0.6", "GHOST = 0.02"]], judgeSectors, /to be read, or not at all/],
+      ["a sector's name left as a ghost", "flows-field-ink.js", [["GHOST = 0.6,", "GHOST = 0.02,"]], judgeSectors, /to be read, or not at all/],
       ["groups in the order of the map", "flows-field-read.js", [["const listed = (R) => judged(R).sort(order(R.lens));", "const listed = (R) => judged(R);"]], judgeGroups, /furthest median first/],
       ["a name between its own light and a brighter one", "flows-field-ink.js", [[", lit: look.glow[i] > 0.05 }", " }"]], inLens("vol", "reports"), /light that is not its own/],
       ["a group's median cut at the pane's edge", "flows-field-panels.js", [["min: 96, w: \"minmax(96px, 1fr)\"", "min: 130, w: \"minmax(130px, 1fr)\""], ["min: 58, p: 1 }", "min: 58 }"]], judgeGroups, /stands whole inside the pane/],
@@ -736,6 +751,7 @@ try {
       ["a failed refresh that wipes the map", "flows-field.js", [["if (again) { S.faults.map = \"failed\"; notes(); return; }", ""]], judgeRefresh, /leaves the map/],
       ["a failed read left silent", "flows-field.js", [["box.hidden = !own.length;\n    if (S.fit)", "box.hidden = true;\n    if (S.fit)"]], judgeRefresh, /says so/],
       ["the close shown in the night's replay", "flows-field-read.js", [["own = rep ? (on ? rep : null)", "own = rep ? (on ? rep : m.past)"]], judgeNight, /no figure and no colour/],
+      ["a small group with a name left out", "flows-field-ink.js", [["    few.forEach((i) => items.push({ ...ticker(i), must: true }));\n", ""]], judgeFew, /each of its names/],
       ["a hand that gives a time of the next day", "flows-field.js", [["(Q.rung(S.m, bell()) ? \"after the close\" : F.time(S.m.readAt))", "F.time(S.m.readAt)"]], judgeBell, /after the bell/],
       ["a stamp that is not told the close", "flows-field.js", [["now, bell()), said =", "now), said ="]], judgeBell, /after the bell/],
       ["a finished session given a time of the next day", "flows-field-panels.js", [["o.minute === null && session.end >= session.close ? \"Close\" : F.tick(m) + \" TRT\"", "F.tick(m) + \" TRT\""]], judgeNight, /stands at its close/],
