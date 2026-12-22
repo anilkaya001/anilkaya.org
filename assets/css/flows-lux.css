@@ -570,6 +570,7 @@
 }
 .flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border: 0; border-radius: var(--lx-r); corner-shape: superellipse(1.6); border-image: var(--gl-rim-pane-14, none); background: var(--lx-float); box-shadow: var(--d2-edge), var(--lx-lift); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: var(--label-1); font: var(--lx-f-body); }
 .flows-body[data-lux="1"] :focus-visible { outline-color: var(--ice); }
+.flows-body[data-lux="1"] svg:focus:not(:focus-visible) { outline: 0; }
 .flows-body[data-lux="1"] .hm-stage :focus-visible { outline-offset: -2px; }
 .flows-body[data-lux="1"] .hm-stage .hm-mlead:focus-visible { outline-offset: -3px; }
 .flows-body[data-lux="1"] .ak-dock { --dg-x: 18px; --dg-t: 14px; }
