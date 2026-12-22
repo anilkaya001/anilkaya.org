@@ -23,7 +23,6 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 const RATES = "5500,36400";
 const USAGE = { prompt_tokens: 5400, completion_tokens: 700 };
 const NEURONS = Math.ceil((5400 * 5500 + 700 * 36400) / 1e6);
-const clause = " on the feed's convention (dealers long calls, short puts)";
 const OPEN = "UNTRUSTED" + String.fromCharCode(0xab);
 
 let restoreClock = shiftClock();
@@ -36,7 +35,7 @@ const GOOD = {
   now: { text: "The last price is $127.40, +1.27% from the previous close. The return over 21 sessions is +6.30% and net option premium today is +$4.40M. The next earnings report is dated 2026-10-22, 15 sessions after the last close.", cites: ["price.last", "price.change", "price.r21", "flow.strip.net", "events.next", "events.sessions"] },
   drivers: [
     { text: "News flow is steady: 4 headlines in the last 24 hours, and Reuters reports a cloud contract win.", cites: ["news.count24h", "news.h1"] },
-    { text: "The implied dealer state is pinned" + clause + ", with the gamma flip at $124.00.", cites: ["options.state", "options.engine.level.flip"] },
+    { text: "The implied dealer state is pinned, with the gamma flip at $124.00.", cites: ["options.state", "options.engine.level.flip"] },
     { text: "Option flow leans to calls: bullish against bearish premium is +0.47.", cites: ["flow.strip.lean"] },
   ],
   tensions: [],
@@ -123,7 +122,7 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   eq(read.model, null, "no model named");
   ok(/model writes its wording/.test(read.provenance), "and a provenance sentence says the model's wording replaces it only if it passes the checks");
   eq(read.fingerprint, dossier.fingerprint, "carrying the dossier fingerprint");
-  same(Object.keys(read).sort(), ["asOf", "coverage", "fingerprint", "generated", "generatedAt", "label", "model", "modelName", "neurons", "note", "provenance", "refused", "sections", "session", "status", "tags", "ticker", "tokens", "version", "why"],
+  same(Object.keys(read).sort(), ["asOf", "checked", "convention", "coverage", "fingerprint", "generated", "generatedAt", "label", "model", "modelName", "neurons", "note", "provenance", "refused", "sections", "session", "status", "tags", "ticker", "tokens", "version", "why"],
     "THE EXACT SHAPE OF read");
   same(Object.keys(read.sections).sort(), ["drivers", "identity", "now", "tensions", "unknown", "watch"], "and of its sections");
   eq(ai.log.reads.length, 0, "the model is not asked before the response");
@@ -409,7 +408,8 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
 {
   const f = world({ seed: { live: false }, noQuote: true, noNews: true });
   const probe = await (await client(f.D1, { ...AI_ENV })) ("/api/flows/dossier?t=" + T);
-  const shown = (id) => probe.body.dossier.packets[id.split(".")[0]].facts.find((x) => x.k === id.slice(id.indexOf(".") + 1)).display;
+  const index = R.readIndex(R.forReading(probe.body.dossier));
+  const shown = (id) => index.get(id).display;
   const minimal = { now: { text: "The last close is " + shown("price.last") + ".", cites: ["price.last"] }, drivers: [{ text: "The next earnings report is dated " + shown("events.next") + ".", cites: ["events.next"] }], tags: [] };
   dropHot();
   const ai = rig(() => minimal);
@@ -1259,13 +1259,14 @@ const isReadTrip = (t) => t.sqls.some((s) => /FROM flows_neuron WHERE scope = \?
   const fmt = sent.input.response_format;
   ok(fmt && fmt.type === "json_schema" && fmt.json_schema.strict === true && Array.isArray(fmt.json_schema.schema.properties.now.properties.cites.items.enum) && fmt.json_schema.schema.properties.now.properties.cites.items.enum.includes("price.last"),
     "and a strict schema whose cites are the ids it was shown");
-  ok(/Write every figure as a \{\{id\}\} slot\./.test(sent.input.messages[1].content) && /^\[options\.f\.levels\] \(cite only\) /m.test(sent.input.messages[1].content), "the prompt asks for slots and marks the sentence lines cite only");
+  ok(/Write every figure as a \{\{id\}\} slot\./.test(sent.input.messages[1].content) && /^\[options\.f\.\w+\] \(cite only\) /m.test(sent.input.messages[1].content), "the prompt asks for slots and marks the sentence lines cite only");
   const row = readRow(f);
   ok(row && row.llm === 1 && row.model === DS, "the vetted reading is stored under the reading's model");
   eq(row.fingerprint, dossier.fingerprint + "|" + RW.readSignature({ ...AI_ENV, ...READ_ENV }), "its fingerprint carries the reading chain's own signature");
   const shape = JSON.parse(row.ideas).shape;
   eq(shape.sections.now.text, "The last price is $127.40, +1.27% from the previous close. Net option premium today is +$4.40M.", "THE SITE PRINTS EVERY FIGURE: the model's slots are filled with the facts' own displays");
-  ok(shape.sections.drivers.length === 1 && shape.sections.drivers[0].text === "The implied dealer state is pinned, with the gamma flip at $124.00, " + clause.trim() + ".", "a dealer sentence carries the convention the site added, and the sentence that slotted a whole line is gone");
+  ok(shape.sections.drivers.length === 1 && shape.sections.drivers[0].text === "The implied dealer state is pinned, with the gamma flip at $124.00.", "a dealer sentence is printed as written, and the sentence that slotted a whole line is gone");
+  eq(shape.convention, R.DEALER_NOTE, "THE CONVENTION IS PRINTED ONCE, on the reading");
   ok(shape.refused.some((x) => x.section === "drivers.1" && x.why === "slot" && x.detail === "options.f.levels"), "the refusal names the model's own item and the line it tried to slot");
   same(shape.sections.unknown.map((x) => x.missing), R.unknownEntries(dossier).map((x) => x.missing), "what is not known is the site's own list, not the model's");
   eq(shape.neurons, Math.ceil((5400 * 27273 + 700 * 109091) / 1e6), "the cost is worked from the reading model's own rates");

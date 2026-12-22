@@ -1,3 +1,4 @@
+import { ordinal } from "./flows-reading-brief.js";
 import { vnum, isoDay, sessionsBetween } from "./flows-cross.js";
 import { median } from "./flows-stats.js";
 import { askShareRead } from "./flows-tape-stats.js";
@@ -236,7 +237,7 @@ export function showValue(v, unit, o = {}) {
     case "x": return plus + signed(v, Math.abs(v).toFixed(d ?? 1)) + "x";
     case "index100": return Math.abs(v).toFixed(d ?? 1) + " of 100";
     case "bp": return plus + signed(v, String(Math.abs(Math.round(v)))) + " bp";
-    case "pctile": return Math.round(v) + "th percentile";
+    case "pctile": return ordinal(v) + " percentile";
     case "sessions": return Math.round(v) + (Math.round(v) === 1 ? " session" : " sessions");
     case "days": return Math.round(v) + (Math.round(v) === 1 ? " day" : " days");
     case "shares": {
@@ -514,14 +515,14 @@ export function buildIdentityPacket(inp) {
     rec.fact("adv30", "Average daily volume, 30 days", info.adv30, "shares");
     rec.fact("hasOptions", "Has listed options", info.hasOptions, "bool");
     rec.fact("hasDividend", "Pays a dividend", info.hasDividend, "bool");
-    if (info.desc) rec.say("description", "description", info.desc, null, "UW stock info");
-    else if (prof && prof.desc) rec.say("description", "description", prof.desc, null, "UW company profile");
+    if (info.desc) rec.say("description", "description", info.desc, null, "the feed\'s stock info");
+    else if (prof && prof.desc) rec.say("description", "description", prof.desc, null, "the feed\'s company profile");
     else rec.hold("description", why("null"));
   } else {
     const reason = miss(rec, inp, "info", "info route");
     rec.hold("adv30", reason);
     rec.hold("hasOptions", reason);
-    if (prof && prof.desc) rec.say("description", "description", prof.desc, null, "UW company profile");
+    if (prof && prof.desc) rec.say("description", "description", prof.desc, null, "the feed\'s company profile");
     else rec.hold("description", reason);
   }
   return build("identity", inp, {
@@ -1041,7 +1042,7 @@ export function buildAnalystsPacket(inp) {
     a.rows.slice(0, 4).forEach((r, i) => {
       const verb = r.action === "upgraded" || r.action === "downgraded" ? r.action + (r.rec ? " to " + r.rec : "") : [r.action, r.rec].filter(Boolean).join(" ");
       const line = dayOf(r.ts) + " " + (r.firm || "a firm") + (verb ? " " + verb : "") + (isNum(r.target) ? ", target $" + r.target : "");
-      rec.say("rating" + (i + 1), "note", line, r.ts, "UW analyst ratings", 120);
+      rec.say("rating" + (i + 1), "note", line, r.ts, "the feed\'s analyst ratings", 120);
     });
   } else {
     const reason = miss(rec, inp, "analysts", "analyst-ratings route");
@@ -1209,10 +1210,10 @@ export function buildFundamentalsPacket(inp) {
   }
   if (brk) {
     for (const [i, g] of brk.groups.entries()) {
-      const label = { product: "by product", locations: "by location", revenue: "by line", rewards: "rewards", memberships: "memberships" }[g.g] || g.g;
+      const label = { product: "by product", locations: "by location", segments: "by segment", revenue: "by line", rewards: "rewards", memberships: "memberships" }[g.g] || g.g;
       const line = "Revenue " + label + " for the period ended " + brk.date + ": " +
         g.rows.slice(0, 4).map((r) => r.m + " " + Math.round((r.v / g.total) * 100) + "%").join(", ") + (g.n > 4 ? ", " + (g.n - 4) + " more" : "");
-      rec.say("mix" + (i + 1), "note", line, brk.date, "UW revenue breakdown", 200);
+      rec.say("mix" + (i + 1), "note", line, brk.date, "the feed\'s revenue breakdown", 200);
     }
   } else {
     rec.hold("mix", miss(rec, inp, "breakdown", "fundamental-breakdown route"));
@@ -1323,7 +1324,7 @@ export function buildPositioningPacket(inp) {
       for (const k of ["inst.change", "inst.up", "inst.down"]) rec.hold(k, reason);
     }
     own.top.slice(0, 3).forEach((t, i) => {
-      if (t.n) rec.say("holder" + (i + 1), "note", t.n + " holds " + showValue(t.u, "shares") + (isNum(t.dU) ? ", changed by " + showValue(t.dU, "shares", { signed: true }) : ""), own.reportDate, "UW institutional ownership", 120);
+      if (t.n) rec.say("holder" + (i + 1), "note", t.n + " holds " + showValue(t.u, "shares") + (isNum(t.dU) ? ", changed by " + showValue(t.dU, "shares", { signed: true }) : ""), own.reportDate, "the feed's institutional ownership", 120);
     });
     if (own.reportDate) dates.push(own.reportDate);
   } else {
@@ -1525,7 +1526,7 @@ export function buildPeersPacket(inp) {
       if (!parts.some((q) => q.key === "card-x:" + ctx.ticker)) parts.push({ kind: "nightly", key: "card-x:" + ctx.ticker });
       rec.fact("pm.investor", "Disclosed investor in private companies", pm.match.companyCount, "count", { grade: pg, note: "the feed's count of private companies this firm is listed as an investor in" });
       const names = arr(pm.match.companies).filter((e) => Array.isArray(e) && typeof e[1] === "string").slice(0, 5).map((e) => cleanLabel(e[1], 60)).filter(Boolean);
-      if (names.length) rec.say("pm.holdings", "note", "Private companies it is listed as investing in: " + names.join(", "), null, "UW private-markets investor list");
+      if (names.length) rec.say("pm.holdings", "note", "Private companies it is listed as investing in: " + names.join(", "), null, "the feed\'s private-markets investor list");
     } else {
       rec.hold("pm", why(pm.why === "plan" ? "plan" : pm.why === "none" ? "empty" : "absent", pm.why === "plan" ? "the private-markets route needs a feed plan the site does not hold" : pm.why === "ambiguous" ? "the feed lists more than one investor under this name, so none is matched" : "this name is not listed as a disclosed private-markets investor"));
     }
