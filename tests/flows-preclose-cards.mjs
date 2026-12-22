@@ -10,6 +10,11 @@ import { PRECLOSE } from "../shared/flows-preclose.js";
 import { sessionClose } from "../shared/flows-freshness.js";
 import { FAKE_PRECLOSE } from "../scripts/flows-nightly/fixtures.mjs";
 import * as CALIB from "../scripts/flows-legs/calibration.mjs";
+import { CARDED_FUNDS } from "../scripts/flows-legs/preclose.mjs";
+import { QUANT_PIPELINE_LINES } from "../scripts/flows-quant-pipeline.mjs";
+import { sliceFromSummary } from "../shared/flows-quant-card.js";
+import { readBands } from "../shared/flows-quant-bands.js";
+import { smileGate } from "../shared/flows-gate.js";
 import { DRY_NOW } from "./lib/nightly-emit.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
@@ -17,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
-const SHOW = process.env.PCC_SHOW === "1";
+const SHOW = process.env.PCC_SHOW === "1", { INGEST_CAP } = QUANT_PIPELINE_LINES;
 const PART = (() => { const m = /^--part=(\d)\/(\d)$/.exec(process.argv[2] || ""); return m ? [Number(m[1]) - 1, Number(m[2])] : null; })();
 const runs = (i) => !PART || (PART[1] === 3 && PART[0] === i);
 if (PART && PART[1] !== 3) throw new Error("this suite runs in three parts: --part=1/3, 2/3 or 3/3");
@@ -30,7 +35,7 @@ function emit(root, name) {
   fs.mkdirSync(dir, { recursive: true });
   execFileSync(process.execPath, [path.join(root, "scripts/flows-pipeline.mjs"), "--dry-run", "--emit", dir + path.sep], {
     cwd: root,
-    env: { ...process.env, FLOWS_EVENTRISK_NIGHTLY: "off", FLOWS_DRY_NOW: DRY_NOW, FLOWS_PRECLOSE: "cards" },
+    env: { ...process.env, FLOWS_EVENTRISK_NIGHTLY: "off", FLOWS_DRY_NOW: DRY_NOW, FLOWS_PRECLOSE: "cards", FLOWS_CURVE: "on" },
     stdio: ["ignore", "ignore", "pipe"],
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -98,13 +103,15 @@ function cardsFaults(dir) {
     if (x.card.zeroGamma !== null && x.card.zeroGamma !== undefined && x.eng.zeroGamma) say(x.card.zeroGamma === x.eng.zeroGamma.px, `${x.t}: the card's own flip comes from the quotes its engine is priced on`);
   }
   for (const x of night) say(PRECLOSE.NIGHT_WHY.includes(x.eng.quotes.why), `${x.t}: a card on the night's quotes says why`);
-  for (const x of priced.filter((y) => y.card.depth === "fund" || y.card.depth === "index")) {
-    say(x.eng.quotes && x.eng.quotes.basis === "night" && x.eng.quotes.why === "absent", `${x.t}: a fund's card stands on the night's quotes and says that none was stored before the close`);
-  }
+  const isFund = (x) => x.card.depth === "fund" || x.card.depth === "index";
+  const funds = priced.filter(isFund);
+  say(funds.length === CARDED_FUNDS.length && funds.every((x) => CARDED_FUNDS.includes(x.t)), `the run prices the twelve carded funds (${funds.length})`);
+  say(funds.filter((x) => pre.includes(x)).length >= 6, `THE FUNDS STAND ON THE QUOTES READ BEFORE THE CLOSE WHERE THEY WERE STORED (${funds.filter((x) => pre.includes(x)).length} of ${funds.length})`);
+  for (const x of funds.filter((y) => night.includes(y))) say(["absent", "unusable", "thin"].includes(x.eng.quotes.why), `${x.t}: a fund on the night's quotes says what was wrong with the earlier ones`);
   if (pc && pc.cards) {
     say(pc.cards.preclose === pre.length && pc.cards.night === night.length, `THE RUN RECORD COUNTS THE CARDS AS THEY WERE PUBLISHED (${pc.cards.preclose}/${pc.cards.night} against ${pre.length}/${night.length})`);
     for (const why of PRECLOSE.NIGHT_WHY) say(pc.cards.why[why] === night.filter((x) => x.eng.quotes.why === why).length, `the run record counts the night's cards by reason: ${why}`);
-    say(pc.names && pre.length === pc.names.used - (pc.names.failed || 0), "every name the comparison used is a card on the earlier quotes");
+    say(pc.names && pre.filter((x) => !isFund(x)).length === pc.names.used - (pc.names.failed || 0), "every name the comparison used is a card on the earlier quotes");
   } else say(false, "the run record carries the cards' count");
   const archive = fs.readdirSync(dir).find((f) => /^-ideas[-:]\d{4}-\d{2}-\d{2}\.json$/.test(f));
   const basisOf = new Map(stamped.map((x) => [x.t, x.eng.quotes.basis]));
@@ -113,6 +120,20 @@ function cardsFaults(dir) {
     say(rows.length > 0, "the night's trials are archived");
     for (const r of rows) say(r.trial.quotes === basisOf.get(r.t), `${r.t}: THE ARCHIVED TRIAL KEEPS THE QUOTES IT WAS FILLED AT`);
   } else say(false, "the run archives its trials");
+  return out;
+}
+
+function curveFaults(dir) {
+  const out = [];
+  const say = (c, m) => { if (!c) out.push(m); };
+  const told = readJson(dir, "-meta.json").curves || null, all = engines(dir).filter((x) => x.eng && Array.isArray(x.eng.expiries));
+  const rows = all.flatMap((x) => x.eng.expiries.map((e) => ({ x, e }))).filter(({ e }) => e.smile);
+  const names = rows.filter(({ x }) => !["fund", "index"].includes(x.card.depth)), curves = rows.filter(({ e }) => e.smile.method === "curve");
+  say(told && told.failed === 0 && told.expiries === names.length && told.curve === names.filter(({ e }) => e.smile.method === "curve").length, `THE RUN RECORD COUNTS THE CURVES AS THEY WERE PUBLISHED (${told && told.curve} of ${told && told.expiries} against ${names.length})`);
+  say(curves.length >= 10 && curves.every(({ e }) => { const s = sliceFromSummary(e); return s && s.method === "curve" && smileGate(e.smile).sound; }), `each published curve is read back as a curve and passes the gate (${curves.length})`);
+  say(told && told.quoted > 0 && told.inside[2] >= 0.9, "the median expiry with twenty two-sided quotes or more has nine in ten of them inside");
+  say(rows.every(({ e }) => e.bands === undefined || readBands(e.bands).length > 0) && rows.filter(({ e }) => e.bands).length > 0.8 * rows.length, "the quotes each curve is drawn beside are on the card");
+  for (const x of all) say(fs.statSync(path.join(dir, "-card-" + x.t + ".json")).size <= INGEST_CAP, `${x.t}: the card fits the door`);
   return out;
 }
 
@@ -149,13 +170,14 @@ if (runs(0)) {
   const faults = cardsFaults(CARDS);
   if (faults.length) console.log(faults.slice(0, 12).join("\n"));
   eq(faults, [], "the cards-mode run prices each card on the earlier quotes where it can and says which quotes every card stands on");
+  eq(curveFaults(CARDS), [], "and with the quoted curves on, as the workflow sets them, each card carries the curves the run record counts");
 }
 
 const PLANTS = [
   ["the card stage keeps the night's block in cards mode", "scripts/flows-nightly/sections/cards.mjs",
     [["let picked = pickEngine({ mode: quoteMode, night, pre, stamp: earlyStamp, why: nightWhy });", "let picked = pickEngine({ mode: \"shadow\", night, pre, stamp: earlyStamp, why: nightWhy });"]]],
   ["the funds' blocks left unstamped", "scripts/flows-nightly/sections/focus.mjs",
-    [["return QP.attachEngine(card, stamp ? stamp(block) : block);", "return QP.attachEngine(card, block);"]]],
+    [["return QP.attachEngine(card, stamp ? stamp(block, held) : block);", "return QP.attachEngine(card, block);"]]],
 ];
 for (const [i, [title, file, transforms]] of PLANTS.entries()) {
   if (!runs(i + 1)) continue;
