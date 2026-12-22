@@ -181,3 +181,14 @@
 @media (forced-colors: active) {
   .mv-svg .pt[data-sel] { stroke: Highlight; }
 }
+@media (max-width: 385.98px) {
+  .flows-body .mv .mv-title { gap: 8px; }
+  .flows-body .mv .mv-tools { gap: 4px; }
+  .flows-body .mv .mv-view .ui-seg button { padding: 0 6px; }
+}
+@media (max-width: 359.98px) {
+  .flows-body .mv .mv-title { flex-wrap: wrap; }
+  .mv-view { flex: 1 0 100%; }
+  .flows-body .mv .mv-hero > .ui-mod-h { flex-wrap: wrap; row-gap: 2px; }
+  .mv-hero > .ui-mod-h > .lx-meta { order: 1; flex: 1 0 100%; min-height: 1lh; }
+}

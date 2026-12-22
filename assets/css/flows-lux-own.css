@@ -329,3 +329,7 @@
   .flows-body[data-lux="1"] .pw-list .pw-host { flex: none; height: calc(18px + 44px * 14); }
   .flows-body[data-lux="1"] .pw-names .pw-host { flex: none; height: calc(18px + 44px * 8); }
 }
+@media (max-width: 359.98px) {
+  .flows-body[data-lux="1"] :is(.st .ui-mod-h, .ui-mod-h:has(> .pw-read)) { flex-wrap: wrap; row-gap: 2px; }
+  .flows-body[data-lux="1"] .ui-mod-h > .pw-read { order: 1; flex: 1 0 100%; min-height: 1lh; }
+}

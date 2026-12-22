@@ -181,9 +181,13 @@
   .sg-heat-h { flex-wrap: wrap; }
   .sg-pairs { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 359px) {
+@media (max-width: 385.98px) {
   .flows-body .sg .ui-mod-h { flex-wrap: wrap; gap: 4px 8px; }
   .sg .ui-mod-h > .sg-right { width: 100%; margin: 0; justify-content: space-between; }
+  .sg-leg { grid-template-columns: 52px 88px 104px minmax(0, 1fr); gap: 4px; }
+  .sg-leg .sg-step { grid-template-columns: 28px 1fr 28px; }
+}
+@media (max-width: 359px) {
   .sg-leg { grid-template-columns: 44px 80px 100px 24px; gap: 4px; }
   .sg-leg .sg-step { grid-template-columns: 28px 1fr 28px; }
   .sg .sg-leg .sg-x { width: 24px; }

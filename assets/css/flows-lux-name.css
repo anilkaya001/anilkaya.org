@@ -428,7 +428,7 @@
   .flows-body[data-lux="1"] .ft-gmain[data-view="bars"] #ftGBarsCtl > .ft-gbtn::after { content: ""; position: absolute; inset: -4px 0; }
   .flows-body[data-lux="1"] .ft-gmain[data-view="bars"] #ftGBarsCtl > .ft-gbtn:nth-last-child(2) { grid-column: 3; }
   .flows-body[data-lux="1"] .ft-gmain[data-view="bars"] #ftGBarsCtl > :is(.fb-ext, .fb-fit):not([hidden]) { grid-row: 4; }
-  .flows-body[data-lux="1"] .fb-read { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .flows-body[data-lux="1"] .fb-read { gap: 0 8px; height: 1lh; overflow: hidden; white-space: nowrap; }
   .flows-body[data-lux="1"] .ftg-cards-in { gap: 8px; }
   .flows-body[data-lux="1"] .ftg-card { height: 176px; padding: 11px 12px 10px; }
   .flows-body[data-lux="1"] .ftg-cb { display: flex; }
