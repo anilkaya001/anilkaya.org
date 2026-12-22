@@ -6,6 +6,7 @@ import { applyTransforms, loadMutated } from "./truth/mutants.mjs";
 import { compare, assertBudget } from "./lib/cpu-budget.mjs";
 import { smileGate } from "../shared/flows-gate.js";
 import { riskNeutralCdf } from "../shared/flows-quant-density.js";
+import { sliceTotalVariance } from "../shared/flows-quant-smile.js";
 import { sliceFromSummary } from "../shared/flows-quant-card.js";
 import { normCdf } from "../shared/flows-quant-bs.js";
 import { bootUI } from "./lib/ui-boot.mjs";
@@ -227,9 +228,30 @@ function battery(M, bad = []) {
     const none = kq(-0.004, 0.004);
     none.engine.expiries[1].smile.kq = [-0.004, 0.004];
     rule("A NAME WITH NO CURVE LEFT HAS NO FIELD, AND ONE SENTENCE SAYS SO", ((q) => q.ok === false && q.why === "none" && q.left.length === 2 && M.horizonOf(q, null) === null && M.rungs(q, 18).length === 0)(model(none)));
-    const miss = (rmseIvPts, fitInTwoSided, atmIv = 0.14) => model(kq(-0.3, 0.25, { rmseIvPts, fitInTwoSided, atmIv })).left.map((q) => q.code).join();
+    const miss = (rmseIvPts, fitInTwoSided, atmIv = 0.14, gate = () => ({ state: "sound", sound: true }), form = {}) => M.oddsModel(kq(-0.3, 0.25, { rmseIvPts, fitInTwoSided, atmIv, ...form }), { smileGate: gate }).left.map((q) => q.code).join();
+    const bent = { method: "curve", base: "essvi", knots: [-11, ...Array(23).fill(0)] };
     rule("A CURVE THAT MISSES MOST OF ITS OWN TWO-SIDED QUOTES BY MORE THAN EIGHT HUNDREDTHS OF ITS LEVEL IS LEFT OUT", miss(1.84, 0.1) === "misses" && miss(1.13, 0.49) === "misses");
     rule("ONE THAT IS CLOSE FOR ITS LEVEL, OR INSIDE HALF OF THEM, STAYS, AND A CARD THAT STATES NEITHER FAILS NOTHING", miss(1.11, 0.1) === "" && miss(1.84, 0.5) === "" && miss(1.84, 0.1, 0.5) === "" && miss(1.84, undefined) === "" && miss(1.84, 0.1, null) === "");
+    rule("THE SITE'S OWN GATE WITHHOLDS SUCH A QUOTED CURVE FIRST, BY THE SAME EIGHT HUNDREDTHS", miss(1.84, 0.1, 0.14, smileGate, bent) === "loose" && miss(1.11, 0.1, 0.14, smileGate, bent) === "" && miss(1.84, 0.1, 0.5, smileGate, bent) === "");
+    rule("A SLICE IT JUDGES AS IT DID BEFORE THERE WERE CURVES, SO THE LINE OF THE ODDS LEAVES THAT ONE OUT", miss(1.84, 0.1, 0.14, smileGate) === "misses" && miss(1.11, 0.1, 0.14, smileGate) === "" && miss(3.1, 0.1, 0.5, smileGate) === "loose");
+  }
+
+  {
+    const wave = (by) => [-11, ...Array.from({ length: 23 }, (_, i) => Math.round(by * Math.sin(i / 3.2)))], T = [0.0767, 0.115];
+    const card = { engine: { asOf: "2026-12-18", spot: 100, expiries: [["2027-01-15", 18, 100.2, 0.7, 150], ["2027-01-29", 27, 100.4, 1, -120]].map(([d, s, F, by, bend], i) => ({ ...curve(d, s, F, scaled(LEVEL, by), { method: "curve", base: "essvi", knots: wave(bend), fitInTwoSided: 1, twoSided: 21 }), T: T[i] })) } };
+    const m = model(card), S = card.engine.expiries.map(sliceFromSummary), plain = model({ engine: { ...card.engine, expiries: card.engine.expiries.map((e) => ({ ...e, smile: { ...e.smile, method: "essvi" } })) } });
+    rule("AN EXPIRY WITH A CURVE OF ITS OWN IS IN THE FIELD", m.ok && m.knots.length === 2 && !m.left.length);
+    if (m.ok && m.knots.length === 2) {
+      const Ks = Float64Array.from({ length: 41 }, (_, i) => 80 + i), blank = () => new Float64Array(Ks.length), col = M.column(m, 18, Ks, blank());
+      const truth = (s, K) => { const L = m.L[s], hi = S[m.seg[s]], lo = s === 27 ? null : S[0], k = Math.log(K) - m.lnF[s], h = 1e-4, w = (x) => (s === 18 || !lo ? sliceTotalVariance(s === 18 ? S[0] : hi, x) : (1 - L) * sliceTotalVariance(lo, x) + L * sliceTotalVariance(hi, x)); const v = w(k), d = (w(k + h) - w(k - h)) / (2 * h), e = (w(k + h) - 2 * v + w(k - h)) / (h * h), r = Math.sqrt(v), z = -k / r - r / 2, n = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI); return { p: normCdf(z) - n * d / (2 * r), g: ((1 - k * d / (2 * v)) ** 2 - d * d / 4 * (1 / v + 0.25) + e / 2) * n / r }; };
+      rule("ON ITS OWN DAY THE CHANCE IS THE STORED CURVE'S OWN, NOT THE SLICE UNDER IT", [...Ks].every((K, i) => near(M.above(m, 18, K), 1 - riskNeutralCdf(S[0], K), 1e-9) && near(col[i], 1 - riskNeutralCdf(S[0], K), 1e-9)) && [...Ks].some((K) => Math.abs(M.above(m, 18, K) - M.above(plain, 18, K)) > 1e-3));
+      rule("BETWEEN TWO CURVES THE VARIANCES BLEND BY THE CLOCK, IN THE CHANCES, THE COLUMN, THE DENSITY AND THE LIGHT", [21, 24, 27].every((s) => { const c = M.column(m, s, Ks, blank()), l = M.glow(m, s, Ks, blank()); return [...Ks].every((K, i) => { const y = truth(s, K); return near(M.above(m, s, K), y.p, 2e-6) && near(c[i], y.p, 2e-6) && near(M.density(m, s, K) * K, y.g, 2e-4) && near(l[i], y.g, 2e-4); }); }));
+      rule("A QUANTILE OF A CURVE IS WHERE ITS CHANCE IS THAT LINE", [18, 22, 27].every((s) => M.ODDS.LINES.every((p) => near(M.above(m, s, M.quantile(m, s, p)), 1 - p, 1e-9))));
+      const on = M.oddsModel(card, { smileGate, term: null, now: { day: "2026-12-23", px: 101, at: null } }), off = M.oddsModel({ engine: { ...card.engine, expiries: card.engine.expiries.map((e) => ({ ...e, smile: { ...e.smile, method: "essvi" } })) } }, { smileGate, term: null, now: { day: "2026-12-23", px: 101, at: null } });
+      rule("A CURVE IS CARRIED TO TODAY'S PRICE WITH ITS SPENT VARIANCE TAKEN OUT, AS A SLICE IS", on.ok && off.ok && on.last === off.last && near(M.spreadAt(on, on.last), M.spreadAt(off, off.last), 5e-3) && M.spreadAt(on, on.last) < M.spreadAt(m, 27) * 0.96);
+      const broken = JSON.parse(JSON.stringify(card)); broken.engine.expiries[0].smile.knots = ["x"];
+      rule("A CODE THAT CANNOT BE READ FALLS BACK TO THE SLICE", ((q) => q.ok && q.knots.length === 2 && near(M.above(q, 18, 101), M.above(plain, 18, 101), 1e-12))(model(broken)));
+    }
   }
 
   {
@@ -357,6 +379,12 @@ ok(served === await buildQuantBundle(ODDS_BUNDLE_ENTRY, ODDS_GLOBAL), `${ODDS_BU
 }
 
 const PLANTS = [
+  ["a curve of its own left out", [["const p = e.smile.method === \"curve\" ? curveParams(e) : rawParams(e.smile);", "const p = rawParams(e.smile);"]]],
+  ["a curve read as the slice under it", [["return sp ? { sp, c: 1 } : rawParams({ method: base, params });", "return rawParams({ method: base, params });"]]],
+  ["a curve that cannot be read leaves nothing", [["return sp ? { sp, c: 1 } : rawParams({ method: base, params });", "return sp ? { sp, c: 1 } : null;"]]],
+  ["a curve's bend forgotten in its light", [["for (let i = 0; i < 3; i++) BLEND[i] += m * p.c * AT[i];", "for (let i = 0; i < 2; i++) BLEND[i] += m * p.c * AT[i];"]]],
+  ["a curve's near neighbour forgotten between two dates", [["[c.lo, c.lo ? 1 - c.L : 0]", "[c.lo, 0]"]]],
+  ["a curve's spent variance kept", [["(p.sp ? { sp: p.sp, c: p.c * c } :", "(p.sp ? p :"]]],
   ["the curves left at the price they were read at", [["const move = Math.log(now.px) - base.lnF[s0]", "const move = 0"]]],
   ["the curves moved against the stock", [["const move = Math.log(now.px) - base.lnF[s0]", "const move = base.lnF[s0] - Math.log(now.px)"]]],
   ["the quoted strikes carried along with the price", [["[kq[0] + Math.max(0, -move), kq[1] + Math.min(0, -move)]", "kq"]]],
@@ -398,7 +426,7 @@ const PLANTS = [
   ["the light cut at a near choice", [["return Math.max(far.s, at ? Math.min(model.last, Math.round(at.s * (1 + ODDS.PAST))) : 0);", "return at ? at.s : far.s;"]]],
   ["the light run past the last curve", [["Math.min(model.last, Math.round(at.s * (1 + ODDS.PAST)))", "Math.round(at.s * (1 + ODDS.PAST))"]]],
   ["a curve quoted only near the money kept", [["knots: knots.filter(reaches)", "knots"], ["for (const q of knots) if (!reaches(q)) left.push(", "for (const q of []) left.push("]]],
-  ["only the lower quotes asked to reach", [[" && survival(q.kq[1], sviW(q.p, q.kq[1]), sviW1(q.p, q.kq[1])) <= ODDS.BODY", ""]]],
+  ["only the lower quotes asked to reach", [[" && survival(q.kq[1], varAt(q.p, q.kq[1]), slopeAt(q.p, q.kq[1])) <= ODDS.BODY", ""]]],
   ["a curve that misses its own quotes kept", [["if (missed(e.smile)) { out(\"misses\"); continue; }", ""]]],
   ["a miss judged whatever the level", [["m.rmseIvPts / (100 * m.atmIv) > ODDS.MISS", "m.rmseIvPts > 1.5"]]],
   ["the engine's own move drawn before the printed one", [["move = code === \"exceeds\" && fin(ev.jq) && ev.jq > 0 && why(ev.jq) === null ? ev.jq : sd;", "move = fin(ev.jq) && ev.jq > 0 ? ev.jq : sd;"]]],

@@ -208,6 +208,9 @@
   .dr-h :is(.dr-open, .fl-x), .dr .fl-link { min-width: 44px; min-height: 44px; }
   .dr .fl-t :is(th, td) { height: 36px; }
 }
+@media (max-width: 767.98px) {
+  .dr-h { margin: -30px -16px 0; padding: 30px 16px 0; touch-action: none; }
+}
 @media (forced-colors: active) {
   .fl-plot .und, .fl-plot .rng, .fl-plot .void { stroke: CanvasText; }
   .dr .fl-tab[aria-selected="true"] { outline: 2px solid Highlight; }
