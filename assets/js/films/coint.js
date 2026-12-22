@@ -71,8 +71,8 @@
   }
   function rail(p, b, left, right, at) {
     const [x0, x1, y] = railBox(b, left, right), h = 4 * p.z;
-    p.as("rail", { from: null }).hairline(x0, y, x1, y, { k: 0.28 });
-    if (at !== undefined) p.hairline(mix(x0, x1, at), y - h, mix(x0, x1, at), y + h, { k: 0.6, tone: "ice" });
+    p.as("rail", { from: null }).hairline(x0, y, x1, y, { k: b.bare ? 0 : 0.28 });
+    if (at !== undefined) p.hairline(mix(x0, x1, at), y - h, mix(x0, x1, at), y + h, { k: b.bare ? 0 : 0.6, tone: "ice" });
     p.label("left", b.x, b.foot, left).label("right", b.x + b.w, b.foot, right, { align: "r" });
   }
   const onRail = (key, lo, hi, left, right) => ({
@@ -111,7 +111,7 @@
   }
 
   const walks = {
-    id: "walks", kind: "Two walks, no tie", enter: 500, hold: 8000, after: 900,
+    id: "walks", kind: "Two walks, no tie", enter: 500, hold: 9400, after: 900,
     drive: { upto: [[150, 0], [3800, 1, "line"]] },
     at(s) {
       s.day = Math.round(s.upto * (DAYS - 1));
@@ -119,18 +119,27 @@
     },
     figure: (s) => fixed(s.apart, 1),
     say: (s) => "Two walks from one start" + (s.day ? ". After " + (s.day + 1) + " days: " : ": ") + fixed(s.apart, 1) + " apart.",
-    note: "Simulated: every day each adds a fresh normal step of its own.",
+    note: (s) => (s.held ? "Some days they meet. Nothing keeps them together." : "Simulated: every day each adds a fresh normal step of its own."),
     draw(p, s, b) {
       const Y = plane(b, span(s.lead, s.free)), top = Array.from(s.lead, Y), low = Array.from(s.free, Y), g = gapOf(s, s.free);
       const q = ribbon(p, b, top, low, g, Math.abs(g[widest(g)]), { upto: s.upto, flat: 0, dim: 1, w: b.phone ? 0.5 : 0.8 });
       p.as("two", { from: null }).point(q.tail[0], q.tail[1], { tone: "teal", r: b.phone ? 2.6 : 3.6, core: 2.4, glow: 2.2, heat: 0.8 });
       p.me(q.lead[0], q.lead[1]);
       const x = q.lead[0], long = b.W > 2000 ? 76 : 56, k = clamp(s.upto * 4 - 0.4, 0, 1), up = s.lead[s.day] >= s.free[s.day];
-      const over = (list, y, far) => Math.min(clear(list, q.X, x - long, x, true), y - far) - 7;
+      const over = (list, y, far) => Math.max(b.y + (b.W > 2000 ? 22 : 16), Math.min(clear(list, q.X, x - long, x, true), y - far) - 7);
       const under = (list, y, far) => Math.max(clear(list, q.X, x - long, x, false), y + far) + 7;
       p.label("lead", x, (up ? over : under)(top, q.lead[1], 9), "leader", { align: "r", up, hot: true, k });
       p.label("follow", x, (up ? under : over)(low, q.tail[1], 4), "follower", { align: "r", up: !up, k });
       ends(p, b);
+    },
+    touch: {
+      key: "upto", min: 0, max: 1, step: 0.05, after: 4400, label: "The day", hint: "Walk the light back",
+      at(s, b) {
+        const t = s.upto * (DAYS - 1), k = Math.floor(t);
+        return [dayX(b)(t), plane(b, span(s.lead, s.free))(mix(s.lead[k], s.lead[Math.min(DAYS - 1, k + 1)], t - k))];
+      },
+      of: (x, y, s, b) => (x - b.x) / b.w,
+      text: (s) => "day " + (s.day + 1) + ", " + walks.figure(s) + " apart",
     },
   };
 

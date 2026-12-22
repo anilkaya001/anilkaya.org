@@ -3,9 +3,14 @@
 
   const L = typeof document === "undefined" ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, fixed, signed, rng, math } = L;
-  const DAYS = 160, MORE = 100, PHI = 0.8, LAGS = 24, FAN = 24, MAY = 36, SEED = "forecast-205";
+  const DAYS = 160, MORE = 100, PHI = 0.8, LAGS = 24, FAN = 24, MAY = 36, KEEP = 0.95, SEED = "forecast-205";
   const each = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
+  function walk(e, keep) {
+    const y = Float64Array.from(e);
+    for (let t = 1; t < y.length; t++) y[t] += keep * y[t - 1];
+    return y;
+  }
   function memory(y, n, lags) {
     let mu = 0;
     for (let t = 0; t < n; t++) mu += y[t];
@@ -51,14 +56,13 @@
   }
 
   function make(kit, seed = SEED) {
-    const g = rng(seed), y = new Float64Array(DAYS + MORE), may = each(MAY, () => new Float64Array(FAN + 1));
-    y[0] = g.normal() / Math.sqrt(1 - PHI * PHI);
-    for (let t = 1; t < y.length; t++) y[t] = PHI * y[t - 1] + g.normal();
-    const mem = memory(y, DAYS, LAGS), f = fit(y, DAYS), p = promises(y);
+    const g = rng(seed), e = g.normals(DAYS + MORE), may = each(MAY, () => new Float64Array(FAN + 1));
+    e[0] /= Math.sqrt(1 - PHI * PHI);
+    const y = walk(e, PHI), mem = memory(y, DAYS, LAGS), f = fit(y, DAYS), p = promises(y);
     for (const path of may) for (let h = 1; h <= FAN; h++) path[h] = f.r * path[h - 1] + f.s * g.normal();
     let top = Math.abs(f.mu) + 2.9 * ahead(f, f.mu, FAN).sd;
     for (const v of y) top = Math.max(top, 1.04 * Math.abs(v));
-    return { y, may, mem, f, p, top, end: y[DAYS - 1], z95: zOf(0.95), most: Math.max(...p.sd) };
+    return { e: e.subarray(0, DAYS), y, may, mem, f, p, top, end: y[DAYS - 1], z95: zOf(0.95), most: Math.max(...p.sd) };
   }
 
   const days = (n) => n + (n === 1 ? " day" : " days");
@@ -67,7 +71,7 @@
     const a = ahead(s.f, today, 1), half = s.z95 * a.sd;
     return { lo: a.mean - half, hi: a.mean + half, mid: a.mean };
   }
-  const pure = { DAYS, MORE, LAGS, FAN, MAY, PHI, SEED, memory, fit, ahead, lost, zOf, promises, kept, lagOf, tomorrowOf };
+  const pure = { DAYS, MORE, LAGS, FAN, MAY, PHI, SEED, walk, memory, fit, ahead, lost, zOf, promises, kept, lagOf, tomorrowOf };
 
   const fine = (b) => (b.phone ? 0.8 : 1);
   const level = (s, b, top = s.top) => (v) => b.y + b.h / 2 - v / top * (b.h / 2);
@@ -78,8 +82,8 @@
   }
   function rail(p, b, left, right, stops, hot) {
     const [x0, x1, y] = railBox(b, left, right), h = 3 * p.z;
-    p.as("rail", { from: null }).hairline(x0, y, x1, y, { k: 0.26 });
-    for (const u of stops || []) p.hairline(mix(x0, x1, u), y - h, mix(x0, x1, u), y + h, { k: 0.34 });
+    p.as("rail", { from: null }).hairline(x0, y, x1, y, { k: b.bare ? 0 : 0.26 });
+    for (const u of stops || []) p.hairline(mix(x0, x1, u), y - h, mix(x0, x1, u), y + h, { k: b.bare ? 0 : 0.34 });
     p.label("left", b.x, b.foot, left, { hot: hot === 0 }).label("right", b.x + b.w, b.foot, right, { align: "r", hot: hot === 1 });
   }
   const onRail = (key, lo, hi, left, right) => ({
@@ -99,22 +103,26 @@
     return best;
   }
 
+  function parts(p, s, b, before, X, Y, lit, o) {
+    const { mu, r } = s.f, w = b.phone ? 0.6 : 0.85, keeps = (v) => mu + r * (v - mu);
+    p.as("kept", o);
+    before.forEach((v, t) => p.beam(X(t), Y(mu), X(t), Y(keeps(v)), { tone: "ice", w, core: lit(t) * (0.12 + 0.7 * Math.abs(keeps(v) - mu) / s.top), glow: 0, heat: 0 }));
+    p.as("reach", o);
+    before.forEach((v, t) => p.beam(X(t), Y(keeps(v)), X(t), Y(s.y[t]), { w, core: lit(t) * (0.1 + 0.5 * Math.abs(s.y[t] - keeps(v)) / s.top), glow: 0, heat: 0 }));
+  }
+
   const series = {
     id: "series", kind: (s) => "Day " + (Math.round(s.upto * (DAYS - 1)) + 1), enter: 600, hold: 6800, after: 2500,
     drive: { upto: [[150, 0], [2900, 1, "line"]] },
     figure: (s) => signed(s.y[Math.round(s.upto * (DAYS - 1))], 1),
     say: () => "Each day keeps something of the day before.",
-    note: "Simulated: 0.8 of yesterday\u2019s distance from the average, plus chance.",
+    note: "Simulated with 0.8 kept. Blue is what a day keeps, white is chance.",
     draw(p, s, b) {
       const X = (t) => b.x + t / (DAYS - 1) * b.w, Y = level(s, b), mu = s.f.mu;
       const end = s.upto * (DAYS - 1), k = Math.floor(end), v = k < DAYS - 1 ? mix(s.y[k], s.y[k + 1], end - k) : s.y[k];
       p.as("mean").hairline(b.x, Y(mu), b.x + b.w, Y(mu));
       p.as("line").path(each(DAYS, (t) => [X(t), Y(s.y[t])]), { upto: s.upto, k: 0.52, w: fine(b) });
-      p.as("reach");
-      for (let t = 0; t < DAYS; t++) {
-        const core = t <= end ? 0.05 + 0.16 * Math.abs(s.y[t] - mu) / s.top : 0;
-        p.beam(X(t), Y(mu), X(t), Y(s.y[t]), { w: b.phone ? 0.45 : 0.6, core, glow: 0, heat: 0 });
-      }
+      parts(p, s, b, each(DAYS, (t) => (t ? s.y[t - 1] : mu)), X, Y, (t) => (t <= end ? 1 : 0));
       p.as("days");
       for (let t = 0; t < DAYS; t++) p.point(X(t), Y(s.y[t]), { r: b.phone ? 1.1 : 1.6, core: t <= end ? 1.1 : 0, glow: 0 });
       p.me(X(end), Y(v));
@@ -133,16 +141,10 @@
     const mu = s.f.mu, r = s.mem.r[lagOf(s)], k = Math.min(LAGS, Math.floor(s.lag)), fr = Math.min(1, s.lag - k);
     const before = (t) => mix(s.y[t - k], s.y[Math.max(0, t - k - 1)], fr);
     p.as("mean").hairline(c.x, Y(mu), c.x + c.w, Y(mu)).hairline(X(mu), c.y, X(mu), c.y + c.h, { k: 0.12 });
-    p.as("reach", { lag: 0.5, by: "x" });
-    for (let t = 0; t < DAYS; t++) {
-      const on = t >= s.lag, x = X(on ? before(t) : mu);
-      p.beam(x, Y(mu), x, Y(s.y[t]), { w: b.phone ? 0.45 : 0.6, core: on ? 0.07 * (1 - side) : 0, glow: 0, heat: 0 });
-    }
-    p.as("days", { lag: 0.5, by: "x" });
-    for (let t = 0; t < DAYS; t++) {
-      const on = t >= s.lag;
-      p.point(X(on ? before(t) : mu), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2, core: on ? 1 : 0, glow: on ? 0.12 : 0 });
-    }
+    const was = each(DAYS, (t) => (t >= s.lag ? before(t) : mu)), o = { lag: 0.5, by: "x" };
+    parts(p, { f: { mu, r }, y: s.y, top: s.top }, b, was, (t) => X(was[t]), Y, (t) => (t >= s.lag ? 0.6 * (1 - side) : 0), o);
+    p.as("days", o);
+    was.forEach((v, t) => p.point(X(v), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2, core: t >= s.lag ? 1 : 0, glow: t >= s.lag ? 0.12 : 0 }));
     const most = s.top * 0.97 - Math.abs(mu), cut = Math.min(most, r ? most / Math.abs(r) : most), n = DAYS - 1;
     const line = each(n + 1, (i) => { const v = cut * (2 * i / n - 1); return [X(mu + v), Y(mu + r * v)]; });
     p.as("fit", { from: side ? undefined : "line" }).path(line, { tone: "ice", k: 0.7, w: b.phone ? 1 : 1.3 });
@@ -181,16 +183,30 @@
     const base = q.y + q.h / (1 + LOW);
     return { q, base, X: (k) => q.x + (k - 0.5) / LAGS * q.w, Y: (r) => base - r * q.h / (1 + LOW) };
   }
+  const first = (s, keep) => memory(walk(s.e, keep), DAYS, 1).r[1];
+  function keeping(s, r) {
+    let a = 0, b = KEEP;
+    for (let i = 0; i < 40; i++) { const c = (a + b) / 2; if (first(s, c) < r) a = c; else b = c; }
+    return (a + b) / 2;
+  }
   const recall = {
-    id: "memory", kind: "Memory, day by day", enter: 1300, hold: 9400, after: 4700, start: { side: 1 },
+    id: "memory", kind: "Memory, day by day", enter: 1300, hold: 11000, after: 4700, start: { side: 1, keep: PHI },
     drive: { lag: [[1400, 1], [5000, LAGS, "line"]] },
+    at(s) {
+      if (s.keep === PHI) return;
+      s.y = walk(s.e, s.keep);
+      s.mem = memory(s.y, DAYS, LAGS);
+      s.f = fit(s.y, DAYS);
+      s.top = Math.max(s.top, 1.04 * Math.max(...s.y.map(Math.abs)));
+    },
     figure: (s) => days(Math.min(lost(s.mem), LAGS)),
     say(s) {
-      const k = lost(s.mem);
+      const k = lost(s.mem), kept = s.keep < 0.005 ? "nothing" : fixed(s.keep, 2);
+      if (s.held) return "Keep " + kept + " of each day: " + (k > LAGS ? "above the noise for all " + days(LAGS) : "lost in noise after " + days(k)) + ".";
       if (k > LAGS) return "After " + days(LAGS) + " the memory still stands above noise.";
       return "After " + days(k) + " the memory cannot be told from noise.";
     },
-    note: "Dashed: a series without memory stays inside 95% of the time.",
+    note: (s) => (s.held ? "The same shocks. Only what a day keeps has changed." : "Dashed: a series without memory stays inside 95% of the time."),
     draw(p, s, b) {
       const { q, base, X, Y } = bars(b), gone = Math.min(LAGS, lost(s.mem)), band = s.mem.band;
       cloud(p, s, b, s.side);
@@ -210,9 +226,15 @@
       const m = Math.min(s.lag, gone), i = Math.floor(m), r = mix(s.mem.r[i], s.mem.r[Math.min(LAGS, i + 1)], m - i);
       p.me(X(m), Y(r));
       for (const k of [1, 6, 12, 18, 24]) p.label("l" + k, X(k), b.foot, k === 1 ? "1 day" : String(k), { align: "c" });
-      p.label("noise", q.x + q.w, Y(band) - 5, "noise", { align: "r", up: true, quiet: true });
+      p.label("noise", q.x + q.w, Y(-band) + 5, "noise", { align: "r", quiet: true });
       const rule = fixed(s.f.r, 2) + " to the power of the days";
-      p.label("curve", X(4.4) + 6, Y(s.f.r ** 4.4) - 5, rule, { tone: "ice", up: true, k: clamp((s.lag - 8) / 6, 0, 1) });
+      p.label("curve", X(4.4) + 6, Y(Math.max(band, s.f.r ** 4.4)) - 5, rule, { tone: "ice", up: true, k: clamp((s.lag - 8) / 6, 0, 1) });
+    },
+    touch: {
+      key: "keep", min: 0, max: KEEP, step: 0.05, after: 5600, label: "What a day keeps", hint: "Pull the first bar up, or down",
+      at(s, b) { const { X, Y } = bars(b); return [X(1), Y(s.mem.r[1])]; },
+      of(x, y, s, b) { const { base, Y } = bars(b); return keeping(s, (base - y) / (base - Y(1))); },
+      text: (s) => "keeps " + fixed(s.keep, 2) + ", noise after " + recall.figure(s),
     },
   };
 

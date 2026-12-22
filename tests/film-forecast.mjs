@@ -6,7 +6,7 @@ const NINE = 1.959964, EIGHT = 1.281552, HALF = 0.67449;
 const stats = (w, P) => ({ memory: w.f.r, average: Math.abs(w.f.mu), shock: w.f.s, lost: P.lost(w.mem), today: Math.abs(w.end - w.f.mu), kept95: P.kept(w.p, NINE), kept80: P.kept(w.p, EIGHT), kept50: P.kept(w.p, HALF), tomorrow: Math.abs(w.p.miss[0] / w.p.sd[0]) });
 const fits = (w, P) => { for (let k = P.lost(w.mem); k < w.mem.r.length; k++) if (Math.abs(w.mem.r[k]) >= w.mem.band) return false; return true; };
 
-answer({ "--dump": () => ({ y: [...bootFilm(FILM).film.data.y] }), "--census": () => census(FILM, stats, fits) });
+answer({ "--dump": () => { const d = bootFilm(FILM).film.data; return { y: [...d.y], e: [...d.e] }; }, "--census": () => census(FILM, stats, fits) });
 
 const want = reference(FILM);
 
@@ -28,6 +28,9 @@ function judge(own, t) {
   for (const size of ["phone", "desk"]) {
     const a = own.draw("series", SIZES[size]), b = own.draw("past", SIZES[size]), c = own.draw("past", SIZES[size], undefined, { lag: 7 }), ya = lit(a, "days", 1), yb = lit(b, "days", 1), yc = lit(c, "days", 1);
     t(ya.every((y, i) => Math.abs(y - yb[i]) < 0.02 && Math.abs(y - yc[i]) < 0.02), `${size}: no point changes its height when the axis changes under it`);
+    const V = (y) => (SIZES[size].y + SIZES[size].h / 2 - y) / (SIZES[size].h / 2) * d.top, tips = lit(a, "kept", 3).slice(1), roots = lit(a, "reach", 1).slice(1), ends = lit(a, "reach", 3);
+    t(tips.every((y, i) => Math.abs(V(y) - w.fitted[i]) < 1e-3 && Math.abs(roots[i] - y) < 1e-3) && ends.every((y, i) => Math.abs(V(y) - d.y[i]) < 1e-3), `${size}: the blue of a day ends where statsmodels fits it, and the white reaches from there to the day`);
+    t(lit(b, "kept", 3).slice(1).every((y, i) => Math.abs(y - tips[i]) < 0.02) && lit(b, "reach", 3).slice(1).every((y, i) => Math.abs(y - ends[i + 1]) < 0.02), `${size}: both keep their heights when the axis changes, so the blue ends lie on the line`);
     const xb = lit(b, "days", 0), box = SIZES[size], far = lit(c, "days", 0);
     t(Array.from({ length: 159 }, (_, i) => i + 1).every((i) => Math.abs(xb[i] - (box.x + box.w / 2 + d.y[i - 1] / d.top * box.w / 2)) < 0.02), `${size}: and stands over the value of the day before`);
     t(Array.from({ length: 152 }, (_, i) => i + 8).every((i) => Math.abs(far[i] - (box.x + box.w / 2 + d.y[i - 7] / d.top * box.w / 2)) < 0.02), `${size}: or of the day seven days before`);
@@ -43,6 +46,17 @@ function judge(own, t) {
     t(highs.length === 24 && highs.every((h, i) => Math.abs(h - unit * w.acf[i + 1]) < 0.05), "every bar is as tall as its autocorrelation, on one scale");
     const curve = pen.groups.get("curve").at.map((i) => (base - pen.f[i * F + 3]) / unit);
     t(curve.every((v, i) => Math.abs(v - w.rho ** (i + 2)) < 1e-3), "the curve is the estimate to the power of the days");
+  }
+
+  for (const [keep, r, gone] of w.kept) {
+    const s = own.at("memory", undefined, { keep }), l = own.text("memory", undefined, { keep }), name = keep ? L.fixed(keep, 2) : "nothing";
+    t(r.every((v, i) => near(s.mem.r[i + 1], v, 1e-9)), `with ${keep} of a day kept every bar is the autocorrelation statsmodels finds in the same shocks`);
+    t(l.figure === (gone === 1 ? "1 day" : `${Math.min(gone, 24)} days`), `the first bar inside the noise is ${gone}, the film says ${l.figure}`);
+    t(l.say === (gone > 24 ? `Keep ${name} of each day: above the noise for all 24 days.` : `Keep ${name} of each day: lost in noise after ${l.figure}.`), `and the sentence says so: ${l.say}`);
+    t(gone <= 24 || r.every((v) => v >= w.band), "above the noise is said when every bar is");
+    const pen = own.draw("memory", SIZES.desk, undefined, { keep }), at = pen.groups.get("bars").at, base = pen.f[pen.groups.get("axis").at[0] * F + 1], rest = own.draw("memory", SIZES.desk), unit = (base - rest.f[rest.groups.get("bars").at[0] * F + 3]) / w.acf[1];
+    t(r.every((v, i) => Math.abs((base - pen.f[at[2 * i] * F + 3]) / unit - v) < 1e-3), "every bar is drawn as tall as it is, on the scale it had");
+    t(lit(pen, "days", 1).every((v) => v >= SIZES.desk.y - 1 && v <= SIZES.desk.y + SIZES.desk.h + 1), "and no day leaves the picture");
   }
 
   for (const q of w.ahead) {
@@ -78,6 +92,7 @@ function judge(own, t) {
   }
 
   grips(t, own, "past", [1, 6.5, 12, 24]);
+  grips(t, own, "memory", [0.05, 0.4, 0.8, 0.93]);
   grips(t, own, "fan", [-4, -1.2, 0, 2.4, 4]);
   grips(t, own, "promise", [0.3, 0.5, 0.8, 0.95]);
   reach(own, (p, h, v, l) => { if (p.id === "promise") t(l.s.kept >= 0 && l.s.kept <= 100, "a count of a hundred"); });
@@ -101,9 +116,13 @@ prove(FILM, judge, [
   ["a kept promise that is a broken one", "if (Math.abs(p.miss[i]) <= z * p.sd[i]) n++;", "if (Math.abs(p.miss[i]) > z * p.sd[i]) n++;"],
   ["a band of 90%", "band: 1.96 / Math.sqrt(n)", "band: 1.645 / Math.sqrt(n)"],
   ["the figure of the day after the one the hand is on", "figure: (s) => fixed(s.mem.r[lagOf(s)], 2),", "figure: (s) => fixed(s.mem.r[Math.min(LAGS, lagOf(s) + 1)], 2),"],
-  ["points that move up when the axis changes", "p.point(X(on ? before(t) : mu), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2,", "p.point(X(on ? before(t) : mu), Y(s.y[t] * 0.97), { r: b.phone ? 1.5 : 2.2,"],
+  ["points that move up when the axis changes", "p.point(X(v), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2,", "p.point(X(v), Y(s.y[t] * 0.97), { r: b.phone ? 1.5 : 2.2,"],
   ["a cloud over the wrong day", "before = (t) => mix(s.y[t - k], s.y[Math.max(0, t - k - 1)], fr)", "before = (t) => mix(s.y[Math.max(0, t - k - 1)], s.y[t - k], fr)"],
   ["a memory that stops before the last bar", "drive: { lag: [[1400, 1], [5000, LAGS, \"line\"]] }", "drive: { lag: [[1400, 1], [5000, LAGS - 1, \"line\"]] }"],
+  ["a day that keeps something of itself", "(t ? s.y[t - 1] : mu)), X, Y,", "(t ? s.y[t] : mu)), X, Y,"],
+  ["what is kept measured from zero", "keeps = (v) => mu + r * (v - mu);", "keeps = (v) => r * v;"],
+  ["a hand that keeps less than it says", "s.y = walk(s.e, s.keep);", "s.y = walk(s.e, 0.9 * s.keep);"],
+  ["a finger on the second bar", "return [X(1), Y(s.mem.r[1])];", "return [X(1), Y(s.mem.r[2])];"],
   ["light as wide at every distance", "const y0 = Y(a.mean + z0 * a.sd), y1 = Y(a.mean + z1 * a.sd),", "const y0 = Y(a.mean + z0 * one), y1 = Y(a.mean + z1 * one),"],
   ["today printed as tomorrow", "figure: (s) => ({ text: signed(s.y[DAYS], 1), tone: s.inside", "figure: (s) => ({ text: signed(s.y[DAYS - 1], 1), tone: s.inside"],
   ["ranges drawn at one width", "const r = s.z * s.p.sd[i];", "const r = s.z * s.p.sd[0];"],
