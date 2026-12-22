@@ -192,7 +192,8 @@
         if (isNum(r.v) === null) continue;
         const px = x(r.v);
         s("path", { class: "lx-rule-r", d: "M" + f1(px) + " " + y0 + "v" + -(r.tall || 10) }, svg);
-        if (r.text) s("text", { class: "lx-tx-3", x: f1(clamp(px, 12, W - 12)), y: f1(y0 - (r.tall || 10) - 3), "text-anchor": "middle", text: r.text }, svg);
+        const at = isNum(o.v) === null || tall < (r.tall || 10) + 2 ? null : x(o.v), aside = at !== null && r.text && Math.abs(at - px) < r.text.length * 2.9 + 3 ? (at < px ? 1 : -1) : 0;
+        if (r.text) s("text", { class: "lx-tx-3", x: f1(aside ? at + aside * 5 : clamp(px, 12, W - 12)), y: f1(y0 - (r.tall || 10) - 3), "text-anchor": aside > 0 ? "start" : aside ? "end" : "middle", text: r.text }, svg);
       }
       if (isNum(o.v) !== null) {
         const px = x(o.v), tone = o.tone || "white";
@@ -452,5 +453,15 @@
       asked = true;
       sky.then(() => el.click());
     });
+    const pill = document.getElementById("fxFresh");
+    let held = false;
+    if (pill) pill.addEventListener("click", (e) => {
+      if (held || window.FlowsUI.sky) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (held === null) return;
+      held = null;
+      Promise.race([sky, new Promise((done) => setTimeout(done, 1500))]).then(() => { held = true; pill.click(); });
+    }, true);
   }
 })();

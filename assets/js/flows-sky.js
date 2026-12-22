@@ -224,7 +224,7 @@
       whole ? row(m.session < m.expected ? "stale" : "fresh", whole + (whole === 1 ? " nightly payload" : " nightly payloads"), F.day(m.session)) : null,
       late.slice(0, 4).map(([k, d]) => row("stale", k, F.day(d)))));
     if (m.built) box.append(h("p", { class: "lx-ses-n" }, "Built " + F.when(m.built, now)));
-    if (!btn || !btn.offsetWidth) box.append(h("p", { class: "lx-ses-h" }, title()), keepFull(h("div", { class: "lx-sky" })));
+    if (![btn, told].some((e) => e && e.offsetWidth)) box.append(h("p", { class: "lx-ses-h" }, title()), keepFull(h("div", { class: "lx-sky" })));
     return { title: state, node: box };
   }
   const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");

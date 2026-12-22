@@ -1,3 +1,5 @@
+import { SCALE } from "./lux-audit.mjs";
+
 export const dialogRead = () => {
   const d = [...document.querySelectorAll("dialog[open]")].pop();
   if (!d) return null;
@@ -58,5 +60,95 @@ export function dialogFaults(r) {
   if (r.rolls.length > 1) bad.push(`IT SCROLLS IN ${r.rolls.length} PLACES (${r.rolls.join(", ")})`);
   if (r.cut) bad.push(`${r.cut}px OF IT ARE CUT`);
   if (r.words && r.low < r.head.box.b + 8) bad.push("NOTHING STANDS UNDER ITS TITLE");
+  return bad;
+}
+
+export const popRead = () => {
+  const d = [...document.querySelectorAll(":popover-open")].pop();
+  if (!d) return null;
+  const vw = document.documentElement.clientWidth, vh = innerHeight, n = (v) => Math.round(v * 10) / 10;
+  const box = (b) => ({ l: n(b.left), t: n(b.top), r: n(b.right), b: n(b.bottom), w: n(b.width), h: n(b.height) });
+  const shown = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const title = d.querySelector("h2, h3"), range = document.createRange(), sizes = new Set();
+  const walk = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
+  let node, out = 0;
+  const q = d.getBoundingClientRect(), roll = d.scrollHeight > d.clientHeight + 1;
+  while ((node = walk.nextNode())) {
+    const el = node.parentElement;
+    if (!node.data.trim() || !shown(el) || el.closest(".visually-hidden, .ui-sr, title, desc")) continue;
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    const svg = el.closest("svg"), k = svg && el.getScreenCTM ? Math.hypot(el.getScreenCTM().a, el.getScreenCTM().b) : 1;
+    sizes.add(n(parseFloat(getComputedStyle(el).fontSize) * k));
+    if (r.right > q.right + 0.6 || r.left < q.left - 0.6 || (!roll && r.bottom > q.bottom + 0.6)) out++;
+  }
+  const closes = [...d.querySelectorAll("button")].filter((b) => shown(b) && /^close\b/i.test((b.getAttribute("aria-label") || b.textContent || "").trim())).length;
+  return { vw, vh, box: box(q), title: title ? title.textContent.trim() : "", closes, sizes: [...sizes], out, roll, overflow: getComputedStyle(d).overflowY };
+};
+
+export function popFaults(r, opener) {
+  if (!r) return ["NOTHING OPENED"];
+  const bad = [], { vw, vh, box: q } = r, docked = vw < 600;
+  if (q.l < -0.6 || q.t < -0.6 || q.r > vw + 0.6 || q.b > vh + 0.6) bad.push(`IT LEAVES THE SCREEN (${q.l} ${q.t} ${q.r} ${q.b})`);
+  if (docked && (q.l > 0.6 || q.r < vw - 0.6 || q.b < vh - 0.6)) bad.push("ON A PHONE IT DOES NOT SIT ON THE BOTTOM EDGE");
+  if (!docked && opener) {
+    const gap = q.t >= opener.b - 1 ? q.t - opener.b : opener.t - q.b;
+    if (gap < -1 || gap > 26) bad.push(`IT STANDS ${Math.round(gap)}px FROM ITS CONTROL`);
+    if (opener.r < q.l - 1 || opener.l > q.r + 1) bad.push("IT DOES NOT STAND OVER OR UNDER ITS CONTROL");
+  }
+  if (!r.title) bad.push("IT HAS NO TITLE");
+  if (r.closes !== 1) bad.push(`IT HAS ${r.closes} WAYS TO CLOSE IN SIGHT`);
+  if (r.out) bad.push(`${r.out} LINES RUN OUT OF IT`);
+  if (r.roll && !/auto|scroll/.test(r.overflow)) bad.push("IT IS CUT");
+  for (const v of r.sizes) if (v < 33.9 && !SCALE.some((s) => Math.abs(s - v) < 0.35)) bad.push(`IT WRITES AT ${v}px, OFF THE SCALE`);
+  return bad;
+}
+
+export const barRead = () => {
+  const vw = document.documentElement.clientWidth, bar = document.getElementById("fxBar"), n = (v) => Math.round(v);
+  if (!bar) return null;
+  const b = bar.getBoundingClientRect(), shown = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), range = document.createRange();
+  const name = (e) => (e.id ? "#" + e.id : e.tagName.toLowerCase() + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/)[0] : ""));
+  const held = [], add = (el, q, side) => { if (q.right - q.left > 1 && q.bottom - q.top > 1) held.push({ by: name(el), side, l: q.left, t: q.top, r: q.right, b: q.bottom }); };
+  const clip = (el, q, stop) => { let c = { left: q.left, top: q.top, right: q.right, bottom: q.bottom }; for (let a = el; a && a !== stop; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === "visible" && s.overflowY === "visible") continue; const w = a.getBoundingClientRect(); c = { left: Math.max(c.left, w.left), top: Math.max(c.top, w.top), right: Math.min(c.right, w.right), bottom: Math.min(c.bottom, w.bottom) }; } return c; };
+  const cut = [];
+  const text = (root, side) => {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walk.nextNode())) {
+      const el = node.parentElement, s = getComputedStyle(el);
+      if (!node.data.trim() || !shown(el) || el.closest(".visually-hidden, .ui-sr, title, desc, option") || s.clipPath === "inset(50%)") continue;
+      range.selectNodeContents(node);
+      for (const q of range.getClientRects()) {
+        const c = clip(el, q, document.body);
+        if (q.top > b.bottom - 2 || q.bottom < 2) continue;
+        if (c.right - c.left > 1 && c.bottom - c.top > 3) add(el, c, side);
+        if (q.right > vw + 1) cut.push(name(el));
+        else if (q.right > c.right + 1.5) { let a = el, said = false; while (a && a !== document.body && !said) { said = getComputedStyle(a).textOverflow === "ellipsis" || Boolean(a.title); a = a.parentElement; } if (!said) cut.push(name(el) + ' "' + node.data.trim().slice(0, 20) + '"'); }
+      }
+    }
+  };
+  for (const e of bar.children) if (!e.matches(".fx-bar-sp") && shown(e)) { if (e.matches("button, a, #orcSlot")) add(e, e.getBoundingClientRect(), "bar"); else text(e, "bar"); }
+  const main = document.getElementById("flowsMain");
+  if (main) for (const e of main.querySelectorAll("h1, h1 ~ *, [role=tablist], nav")) {
+    const q = e.getBoundingClientRect();
+    if (!shown(e) || e.closest("dialog, [popover], [inert]") || q.top > b.bottom - 6 || q.bottom < 2 || q.height > 90) continue;
+    text(e, "row");
+    for (const c of e.matches("button, a, input, select") ? [e] : e.querySelectorAll("button, a, input, select")) if (shown(c)) add(c, clip(c.parentElement, c.getBoundingClientRect(), document.body), "row");
+  }
+  const met = new Set();
+  for (const x of held.filter((h) => h.side === "row")) for (const y of held.filter((h) => h.side === "bar")) if (Math.min(x.r, y.r) - Math.max(x.l, y.l) > 1 && Math.min(x.b, y.b) - Math.max(x.t, y.t) > 2) met.add(`${x.by} over ${y.by} at ${n(Math.max(x.l, y.l))}`);
+  const h1 = document.querySelector("#flowsMain h1, .fx-bar-lead h1"), q = h1 && h1.getBoundingClientRect();
+  return { vw, bar: [n(b.top), n(b.bottom)], items: held.length, met: [...met], cut: [...new Set(cut)], h1: q ? { said: h1.textContent.trim(), l: n(q.left), t: n(q.top), r: n(q.right), b: n(q.bottom), size: parseFloat(getComputedStyle(h1).fontSize) } : null, end: getComputedStyle(document.body).getPropertyValue("--bar-end"), wide: document.documentElement.scrollWidth - vw };
+};
+
+export function barFaults(r, inBar = true) {
+  if (!r) return ["THE PAGE HAS NO BAR"];
+  const bad = [];
+  for (const m of r.met) bad.push("THE TITLE ROW LIES OVER THE BAR: " + m);
+  for (const m of r.cut) bad.push("A LINE OF THE BAR IS CUT WITHOUT SAYING SO: " + m);
+  if (r.wide > 1) bad.push(`THE PAGE SCROLLS SIDEWAYS BY ${r.wide}px`);
+  if (r.h1 && inBar && (r.vw >= 1200 || r.vw < 900) && (r.h1.t < r.bar[0] - 1 || r.h1.b > r.bar[1] + 1)) bad.push(`THE TITLE STANDS OUTSIDE THE BAR (${r.h1.t} to ${r.h1.b})`);
   return bad;
 }

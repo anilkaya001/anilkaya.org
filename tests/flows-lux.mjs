@@ -164,6 +164,12 @@ export function kitFaults(patches = []) {
     t(el.all("svg")[0].getAttribute("aria-label") === "said" && el.all("svg")[0].getAttribute("role") === "img", "a named picture says its name");
   }
   { const el = host(200, 20); lux.rule(el, { lo: 0, hi: 10, v: null, ticks: 10 }); t(el.all("path").every((p) => !/hot/.test(p.getAttribute("stroke") || "")) && el.all(".lx-rule-l").length === 1, "with no value the scale stands and nothing is lit"); }
+  for (const [v, ref, want] of [[52, 50, "end"], [48, 50, "start"], [90, 50, "middle"]]) {
+    const el = host(202, 40);
+    lux.rule(el, { lo: 0, hi: 100, v, tall: 16, refs: [{ v: ref, tall: 11, text: "00:00" }] });
+    const word = el.all("text")[0], x = num(word.getAttribute("x")), mark = 1 + v * 2, wide = 5 * 5.6, l = want === "end" ? x - wide : want === "start" ? x : x - wide / 2;
+    t(word.getAttribute("text-anchor") === want && (l + wide < mark - 2 || l > mark + 2), "a reference's word stands clear of the lit mark, on the side it comes from");
+  }
 
   for (let k = 0; k < 120; k++) {
     const n = 4 + Math.floor(20 * r()), W = 80 + Math.floor(300 * r()), H = 16 + Math.floor(40 * r()), vals = Array.from({ length: n }, () => (r() < 0.25 ? null : Math.round(1000 * r()) / 10)), known = vals.map((v, i) => [i, v]).filter((p) => p[1] !== null), el = host(W, H);
@@ -225,6 +231,7 @@ for (const css of [`${PREFIX} #ftGChart .a { margin: 0; }`, `${PREFIX} .a { font
 
 eq(kitFaults(), [], "THE KIT: the smooth line, runs, rugs, places, figures, rules, small series, the spectrum and facts, against independent arithmetic");
 const WRONG = [
+  ["a reference's word under the lit mark", [["aside = at !== null && r.text &&", "aside = false && r.text &&"]]],
   ["slopes averaged, so the line overshoots", [["t[i] = (a + b) / (a / m[i - 1] + b / m[i]);", "t[i] = (m[i - 1] + m[i]) * 1.6;"]]],
   ["a turning point keeps a slope", [["if (m[i - 1] * m[i] <= 0) t[i] = 0;", "if (m[i - 1] * m[i] <= 0) t[i] = (m[i - 1] + m[i]) / 2;"]]],
   ["control points at half the gap", [["const k = dx[i] / 3;", "const k = dx[i] / 2.2;"]]],
