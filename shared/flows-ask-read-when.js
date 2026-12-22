@@ -138,3 +138,5 @@ export const whenSaid = (when, { bare = false } = {}) => {
   if (/^(?:tomorrow|yesterday|this |next |last )/.test(when.text)) return when.text;
   return (when.how || (when.kind === "day" ? "by" : "in")) + " " + when.text;
 };
+
+export const dayWhen = (d, today, how = "by") => ({ kind: "day", from: d, to: d, aim: d, text: dayText(d, today), how });

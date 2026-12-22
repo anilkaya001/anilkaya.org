@@ -1,12 +1,14 @@
 export const NDJSON = "application/x-ndjson";
 
 export function stepStream(run, { ctx = null, onError = () => ({ code: "internal", message: "The answer could not be finished." }) } = {}) {
-  const { readable, writable } = new TransformStream(), writer = writable.getWriter(), enc = new TextEncoder();
+  const { readable, writable } = new TransformStream(), writer = writable.getWriter(), enc = new TextEncoder(), gone = new AbortController();
   let open = true;
-  const line = (o) => (open ? writer.write(enc.encode(JSON.stringify(o) + "\n")).catch(() => { open = false; }) : null);
+  const shut = () => { open = false; gone.abort(); };
+  writer.closed.catch(shut);
+  const line = (o) => (open ? writer.write(enc.encode(JSON.stringify(o) + "\n")).catch(shut) : null);
   const work = (async () => {
     try {
-      const body = await run((o) => { line({ step: "views", ...o }); });
+      const body = await run((o) => { line({ step: "views", ...o }); }, gone.signal);
       line({ step: "answer", ...body });
     } catch (error) {
       line({ step: "error", error: onError(error) });

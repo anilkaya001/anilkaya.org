@@ -53,7 +53,7 @@ function struckRanges(toks, a, b, marks, whens) {
 const sessionsTo = (today, to) => { if (!covered(today) || !covered(to)) return null; for (let k = 0; k <= 300; k++) if (addSessions(today, k) >= to) return k; return null; };
 
 function frame(ctx, a, b, shared) {
-  const { toks, today, subject, keyOf } = ctx, inside = (x) => x.i >= a && x.j <= b;
+  const { toks, today, subject, keyOf, titleOf } = ctx, inside = (x) => x.i >= a && x.j <= b;
   const allMarks = ctx.marks.filter(inside), struck = struckRanges(toks, a, b, allMarks, ctx.whens.filter(inside)), out = (x) => struck.some(([p, q]) => x.i >= p && x.j <= q);
   const marks = allMarks.filter((m) => !out(m)), whens = ctx.whens.filter((x) => inside(x) && !out(x)), nums = ctx.nums.filter((x) => inside(x) && !out(x)), hits = ctx.hits.filter((x) => inside(x) && !out(x)), lost = ctx.lost.filter((x) => inside(x) && !out(x));
   const used = new Set(), eat = (x) => { if (x) for (let k = x.i; k < x.j; k++) used.add(k); }, tagsOf = (m) => m.tags.map(([t]) => t), of = (...tags) => marks.filter((m) => m.tags.some(([t]) => tags.includes(t))), is = (...tags) => of(...tags).length > 0, val = (m, tag) => (m.tags.find(([t]) => t === tag) || [])[1];
@@ -367,15 +367,16 @@ function frame(ctx, a, b, shared) {
   function define() {
     if (!is("define") || is("cause")) return false;
     const text = range(a, b).filter((k) => !names.some((h) => h.i !== undefined && k >= h.i && k < h.j) && !whens.some((w) => k >= w.i && k < w.j)).map((k) => toks[k].w).join(" ");
-    const hit = keyOf(text);
-    if (!hit) return false;
+    const key = keyOf(text);
+    if (!key) return false;
+    const list = text.split(" "), hit = { key, words: list.filter((w, i) => keyOf(list.filter((_, k) => k !== i).join(" ")) !== key) };
     const on = names[0] && names[0].i > a && /^(?:on|for|in|of|at)$/.test(word(names[0].i - 1)) ? names[0] : null, own = /^(?:iv30|ivp|ivrank|vrp|skew|px|gex|move|tide|odds|si|flip|callWall|putWall|pain)$/.test(hit.key);
     if (names.length && !strong() && own) return false;
     if (!names.length && !strong() && (whens.length || /^(?:tide|px)$/.test(hit.key) || is("high", "low", "value", "wide"))) return false;
     if (names.length && !on && !strong()) return false;
-    marks.forEach((m) => { if (hit.words ? hit.words.some((w) => m.text.split(" ").includes(w)) : true) eat(m); }); use("define", "all");
-    range(a, b).forEach((k) => { if (hit.words ? hit.words.includes(toks[k].w) : text.includes(toks[k].w)) used.add(k); });
-    asks.push(ask("define", { key: hit.key, said: hit.title, names: names.length ? [on || names[0]] : [] }));
+    marks.forEach((m) => { if (hit.words.some((w) => m.text.split(" ").includes(w))) eat(m); }); use("define", "all");
+    range(a, b).forEach((k) => { if (hit.words.includes(toks[k].w)) used.add(k); });
+    asks.push(ask("define", { key, said: titleOf(key) || key, names: names.length ? [on || names[0]] : [] }));
     return true;
   }
 
@@ -424,7 +425,7 @@ function frame(ctx, a, b, shared) {
 
 const osiIn = (toks) => toks.flatMap((t, i) => { const m = /^(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/i.exec(t.raw); return m ? [{ i, j: i + 1, strike: Number(m[5]) / 1000, right: m[4].toUpperCase(), day: "20" + m[1] + "-" + m[2] + "-" + m[3] }] : []; });
 
-export function readQuestion(input, { table = EMPTY_TABLE, subject = null, today = null, keyOf = () => null } = {}) {
+export function readQuestion(input, { table = EMPTY_TABLE, subject = null, today = null, keyOf = () => null, titleOf = (k) => k } = {}) {
   const { text, toks } = tokenize(input, table), osi = osiIn(toks), claimed = new Set(osi.map((x) => x.i)), taken = (i) => claimed.has(i), hold = (list) => list.forEach((x) => { for (let k = x.i; k < x.j; k++) claimed.add(k); });
   const { hits, lost } = namesIn(toks, table, subject, taken); hold(hits); hold(lost);
   const whens = whensIn(toks, today, taken); hold(whens);
@@ -432,7 +433,7 @@ export function readQuestion(input, { table = EMPTY_TABLE, subject = null, today
   const marks = marksIn(toks, taken);
   for (const x of osi) x.when = (whensIn([{ raw: x.day, w: x.day, a: 0, b: 10, cap: false, stop: "" }], today)[0] || { when: null }).when;
   const items = [...hits.map((x) => ({ ...x, type: "name" })), ...lost.map((x) => ({ ...x, type: "name" })), ...whens.map((x) => ({ ...x, type: "when" })), ...nums.map((x) => ({ ...x, type: "num" })), ...marks.filter((m) => !m.tags.every(([t]) => SOFT_TAGS.has(t))).map((x) => ({ ...x, type: "mark" })), ...osi.map((x) => ({ ...x, type: "num", kind: "strike" }))];
-  const ctx = { text, toks, hits, lost, whens, nums, marks, osi, today, subject, keyOf }, clauses = [], shared = { names: [] };
+  const ctx = { text, toks, hits, lost, whens, nums, marks, osi, today, subject, keyOf, titleOf }, clauses = [], shared = { names: [] };
   for (const [a, b] of clausesOf(toks, items).slice(0, 3)) {
     const c = frame(ctx, a, b, shared), said = c.asks.flatMap((q) => q.names).filter((n) => n.state === "read");
     if (said.length) shared.names = said;
