@@ -33,10 +33,10 @@ const year = new Array(2 * (ATTRIB.YEAR_EDGE / ATTRIB.YEAR_STEP) + 2).fill(0);
 { const rng = makeRng("own:year"); for (let i = 0; i < 40000; i++) year[yearBin(rng.normal() * (rng.uniform() < 0.1 ? 2.2 : 0.95))]++; }
 const UNSURE = { MIDUP: 4, N003: 30 };
 const PLANTED = { BIGUP: 4.35, N001: 2.05, N002: -3.15, N003: 0.02, BIGDN: -3.62, MIDUP: 2.4, EARNUP: 5.2, FLAT: 0, EDGE: -2.0, NOSIG: 1.99, NOIV: 3.0 };
-function ownBody({ live = false, readAt = null, day = FX.NIGHT, seed = "own:night", over = {} } = {}) {
+function ownBody({ live = false, readAt = null, day = FX.NIGHT, seed = "own:night", over = {}, most = Infinity } = {}) {
   const rng = makeRng(seed), rows = BODY.t.filter((t) => t !== MARKET && t !== "NOCAP").map((t, i) => {
-    const unsplit = i % 47 === 5, usual = 0.006 + rng.uniform() * 0.02, z = Object.hasOwn(over, t) ? over[t] : Object.hasOwn(PLANTED, t) ? PLANTED[t] : Math.round(rng.normal() * 105) / 100, own = Math.round(z * usual * 1e4), rest = Math.round(rng.normal() * 90);
-    return { t, z: unsplit ? null : Math.round(z * 100), own: unsplit ? null : own, chg: own + rest, span: unsplit ? null : Object.hasOwn(UNSURE, t) ? Math.abs(own) + UNSURE[t] : Math.min(12 + (i % 40), Math.max(1, Math.abs(own) - 1)), o2: t === "MIDUP" ? null : i % 13, o3: t === "BIGUP" ? 0 : i % 4, n: N };
+    const unsplit = i % 47 === 5, usual = 0.006 + rng.uniform() * 0.02, z = Object.hasOwn(over, t) ? over[t] : Object.hasOwn(PLANTED, t) ? PLANTED[t] : Math.round(rng.normal() * 105) / 100, held = Math.max(-most, Math.min(most, z)), own = Math.round(held * usual * 1e4), rest = Math.round(rng.normal() * 90);
+    return { t, z: unsplit ? null : Math.round(held * 100), own: unsplit ? null : own, chg: own + rest, span: unsplit ? null : Object.hasOwn(UNSURE, t) ? Math.abs(own) + UNSURE[t] : Math.min(12 + (i % 40), Math.max(1, Math.abs(own) - 1)), o2: t === "MIDUP" ? null : i % 13, o3: t === "BIGUP" ? 0 : i % 4, n: N };
   });
   const col = (k) => rows.map((r) => r[k]);
   return { status: "ok", day, live, readAt, fitted: FX.NIGHT, market: { t: MARKET, chg: 63 }, t: col("t"), z: col("z"), own: col("own"), chg: col("chg"), span: col("span"), o2: col("o2"), o3: col("o3"), n: col("n"), year, reacted: [] };
@@ -146,7 +146,7 @@ const read = (w) => w.page.evaluate(() => {
   return {
     tabs: [...document.querySelectorAll("#mvView .ui-seg-i")].map(flat), on: flat(document.querySelector('#mvView .ui-seg-i[aria-selected="true"], #mvView .ui-seg-i[aria-pressed="true"], #mvView .ui-seg-i[aria-checked="true"]')), hash: location.hash, stamp: flat(id("mvStamp")), say: flat(id("mvSay")), retry: [...id("mvSay").querySelectorAll("button, a")].map(flat), facts: [...document.querySelectorAll("#mvFacts .mv-fact")].map((r) => [flat(r.querySelector("dt")), flat(r.querySelector("dd"))]),
     title: flat(id("mvHeroT")), count: flat(id("mvCount")), legend: flat(id("mvHeroM")), label: id("mvField").getAttribute("aria-label"), tails: [...document.querySelectorAll("#mvField .mv-tail")].map((g) => [...g.querySelectorAll("text")].map(flat)), note: flat(document.querySelector("#mvField .mv-priced")), line, H: last ? last.viewBox.baseVal.height : 0,
-    head: flat(id("mvNowH")), cols: [...document.querySelectorAll("#mvNow .lx-th [data-k], #mvNow .lx-tb [role=columnheader]")].map(flat), rows: [...document.querySelectorAll("#mvNow .lx-tb .lx-tr")].filter((r) => r.getClientRects().length).map((r) => { const g = (k) => flat(r.querySelector('[data-k="' + k + '"]')); return { t: flat(r.querySelector(".lx-tk")), chg: g("chg"), own: g("own"), m: g("m"), how: g("how"), ev: g("ev"), sp: g("im"), td: g("td"), tone: (r.querySelector('[data-k="m"]') || { dataset: {} }).dataset.tone || null, label: r.querySelector(".lx-go").getAttribute("aria-label"), h: r.getBoundingClientRect().height }; }),
+    head: flat(id("mvNowH")), cols: [...document.querySelectorAll("#mvNow .lx-th [data-k], #mvNow .lx-tb [role=columnheader]")].map(flat), rows: [...document.querySelectorAll("#mvNow .lx-tb .lx-tr")].filter((r) => r.getClientRects().length).map((r) => { const g = (k) => flat(r.querySelector('[data-k="' + k + '"]')); return { t: flat(r.querySelector(".lx-tk")), chg: g("chg"), own: g("own"), m: g("m"), how: g("how"), rng: g("rng"), ev: g("ev"), sp: g("im"), td: g("td"), tone: (r.querySelector('[data-k="m"]') || { dataset: {} }).dataset.tone || null, label: r.querySelector(".lx-go").getAttribute("aria-label"), h: r.getBoundingClientRect().height }; }),
     card: { t: flat(id("mvCardT")), days: [...document.querySelectorAll(".mv-dn .lx-pair")].map(flat), parts: [...document.querySelectorAll(".mv-pt")].map((e) => [...e.children].map(flat)), kv: Object.fromEntries([...document.querySelectorAll(".mv-kvs .kv")].map((r) => [flat(r.querySelector("dt")), flat(r.querySelector("dd"))])), say: flat(document.querySelector('[data-k="say"]')), sig: flat(document.querySelector('[data-k="sig"]')) },
     panes: [...document.querySelectorAll("#mv .ui-mod")].filter((e) => e.getClientRects().length).length, foot: flat(id("mvFnote")), side: se.scrollWidth - innerWidth, down: se.scrollHeight - innerHeight, cut,
   };
@@ -172,12 +172,14 @@ function viewRules(rule, g, b, where, o = {}) {
   } else rule(where + "the curve is drawn", false);
   const want = ordered(rows.filter((x) => !eventful(x)));
   rule(where + "THE LIST RUNS BY THE OWN PART IN USUAL DAYS, reports kept out of it", g.head === "On their own" && g.rows.length > 3 && g.rows.every((r, i) => r.t === want[i].t));
-  rule(where + "EACH ROW'S FIGURES ARE THE SPLIT'S: the day, its own part, its size and how often", g.rows.every((r, i) => { const x = want[i]; return (r.chg === null || r.chg === pct(x.chg, 1)) && r.own === pct(x.own, 2) && r.m === signed(x.m) && (r.how === null || r.how === often(x)) && r.tone === (x.m === 0 || Math.abs(x.own) <= x.span ? "mut" : x.m > 0 ? "up" : "down") && r.td === null; }));
+  rule(where + "EACH ROW'S FIGURES ARE THE SPLIT'S: the day, its own part, its size and how often", g.rows.every((r, i) => { const x = want[i]; return (r.chg === null || r.chg === pct(x.chg, 1)) && r.own === pct(x.own, 2) && r.m === signed(x.m) && (r.how === null || r.how === often(x)) && (r.rng === null || r.rng === "\u00b1" + formatFixed(x.span, { dp: 2, shift: 2, suffix: "%" })) && r.tone === (x.m === 0 || Math.abs(x.own) <= x.span ? "mut" : x.m > 0 ? "up" : "down") && r.td === null; }));
+  const some = want.some((x) => !often(x).startsWith(DASH));
+  rule(where + "HOW OFTEN STANDS ONLY WHERE A NAME OF THE LIST HAS A COUNT, and each own part's range where none has", some ? o.slim || g.rows.every((r) => r.how !== null) : g.rows.every((r) => r.how === null && (o.slim || r.rng !== null)));
   if (g.rows.some((r, i) => Math.abs(want[i].own) <= want[i].span)) rule(where + "A SIGN THE SPLIT LEAVES OPEN is left uncoloured in the list and said to be open", g.rows.every((r, i) => /Its sign is not decided\./.test(r.label) === Math.abs(want[i].own) <= want[i].span));
   else if (o.open) rule(where + "a row whose sign is open is on the list", false);
   rule(where + "a row is spoken with both figures", g.rows.every((r, i) => r.label.includes(signed(want[i].m) + " usual days on its own, " + pct(want[i].own, 2) + " in a day of " + pct(want[i].chg, 2) + ".")));
   const test = flagged(rows);
-  rule(where + "the foot says who was not split and what the correction left", g.foot.includes(b.t.length - rows.length + " names are not split: too few of the group priced, or no price.") && g.foot.includes("Corrected for " + test.m + " names, " + test.flagged + " of " + test.tested + " large moves" + (test.flagged === 1 ? " stands out." : " stand out.")));
+  rule(where + "the foot says who was not split and what the correction left", g.foot.includes(b.t.length - rows.length + " names are not split: too few of the group priced, or no price.") && g.foot.includes(test.tested ? "Corrected for " + test.m + " names, " + test.flagged + " of " + test.tested + " large moves" + (test.flagged === 1 ? " stands out." : " stand out.") : "Outside a report, no name moved two usual days."));
   if (SHOW && (g.side > 0 || g.cut.length || (o.one && g.down > 0))) console.log(JSON.stringify({ where, side: g.side, down: g.down, cut: g.cut }));
   rule(where + "nothing is cut or runs sideways" + (o.one ? ", and the page is one screen" : ""), g.side <= 0 && g.cut.length === 0 && (!o.one || g.down <= 0));
 }
@@ -238,6 +240,15 @@ const WORLDS = {
     viewRules(rule, g, { ...next, readAt: new Date(OPEN + 8 * 6e4).toISOString() }, "with the next rows: ", { one: true });
     return w;
   },
+  async calm(go, rule) {
+    const body = ownBody({ seed: "own:calm", most: 1.9 }), w = await go({ own: () => ({ body }) });
+    if (!(await drawn(w))) { rule("the view is drawn", false); return w; }
+    await w.run(600);
+    const g = await read(w);
+    rule("a day on which no name passed two usual days", rowsOf(body).every((x) => x.a < 2) && g.say.startsWith("0 of "));
+    viewRules(rule, g, body, "on a calm day: ", { one: true, calm: true });
+    return w;
+  },
   async pending(go, rule) {
     const w = await go({ own: () => ({ body: { status: "pending" } }) });
     await w.until(() => /nightly run/.test(document.getElementById("mvSay").textContent));
@@ -293,7 +304,7 @@ const WORLDS = {
         clear: r.left >= 0 && r.right <= innerWidth && tools.length === 3 && tools.every((q) => q.right <= innerWidth && (q.left >= r.right || q.top >= r.bottom || q.bottom <= r.top)),
       };
     }), told = "Session " + dayOf(NIGHT.day), stands = (q, all = true) => q.side <= 0 && q.all.length === 4 && q.all.every(Boolean) && q.clear && q.stamp.length > 0 && q.stamp[0].t === told && q.stamp.every((e) => e.free) && (!all || q.stamp.length === 2);
-    viewRules(rule, g, NIGHT, "on a phone: ");
+    viewRules(rule, g, NIGHT, "on a phone: ", { slim: true });
     const first = await seg();
     if (SHOW && !stands(first)) console.log(390, JSON.stringify(first));
     rule("ON A PHONE all four pictures stand in the switch, whole, a thumb wide and tall, the session's time beside the tools, over rows a thumb tall", stands(first) && g.rows.every((r) => r.h >= 43.5));
@@ -326,6 +337,8 @@ const PLANTS = [
   ["A SWITCH SQUEEZED BESIDE THE TOOLS, its words over one another", ["phone"], { [CSS]: (s) => once(s, "  .mv-view { flex: 1 0 100%; }\n", "") }],
   ["a button under the switch that takes its presses", ["phone"], { [CSS]: (s) => once(s, "  .flows-body[data-lux=\"1\"] .mv .mv-ibtn::after { inset: 0; }\n", "") }],
   ["a phone that never says which session it shows", ["phone"], { [CSS]: (s) => once(s, "  .mv .mv-stamp { display: flex; flex-wrap: wrap; flex: 1 1 0; height: 44px; line-height: 44px; }\n", "") }],
+  ["A COLUMN THAT SAYS UNDER 2x ONCE A ROW", ["calm"], { [MOVES]: (s) => once(s, 'const counted = (rows) => S.view !== "own" || rows.some((r) => rarityParts(r) !== null);', "const counted = () => true;") }],
+  ["a range printed as the own part's size", ["calm"], { [MOVES]: (s) => once(s, '"\u00b1" + F.pct(r.span, 2), "mut")', '"\u00b1" + F.pct(Math.abs(r.own), 2), "mut")') }],
   ["reports mixed into the list of the day", ["night"], { [MOVES]: (s) => once(s, "return { now: S.earn ? ev : ok.filter((x) => !x.event).sort(byA)", "return { now: S.earn ? ev : ok.slice().sort(byA)") }],
 ];
 for (const [name, , patch] of PLANTS) for (const [f, build] of Object.entries(patch)) ok(build(file(f)) !== file(f), `PLANTED, ${name}: the build applies`);
