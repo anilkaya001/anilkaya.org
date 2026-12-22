@@ -149,7 +149,7 @@
       const q = c.put(u, -1, 0);
       p.label("m" + g, q[0] - 4, q[1] + (small(box) ? 4 : 7), (g === (few ? 504 : 502) ? "centre " : "") + g + " g", { align: "r", k });
     }
-    for (const w of few ? [3, 6] : [3, 4, 6]) { const q = c.put(1, c.V(w), 0); p.label("w" + w, q[0] + 7, q[1], (w === 3 ? "width " : "") + w + " g", { mid: true, k }); }
+    for (const w of few ? [3, 6] : [3, 4, 6]) { const q = c.put(1, c.V(w), 0); p.label("w" + w, q[0] + 7, q[1], (w === 3 ? "width " : "") + w + " g", { mid: true, k: k * (1 - (s.turn || 0)) ** 2 }); }
   }
   function find(c, x, y, s, d) {
     const o = [0, 0], cost = (u, v) => {
@@ -176,7 +176,10 @@
     const t = box.bare ? 1 : s.turn || 0, side = small(box) && !(box.w >= 340 && slim(box)) ? 30 * (1 - t) : 0;
     return above(box) ? { ...box, y: box.y + box.h * 0.17 * (1 - t), w: box.w - side, h: box.h * (0.83 + 0.17 * t) } : { ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) - side };
   };
-  const view = (s, box) => camera(s, room(s, box), s.wide || WIDE, s.deep || DEEP);
+  const view = (s, box) => {
+    const q = room(s, box), air = 16 * (s.near || 0);
+    return camera(s, { ...q, y: q.y + air, h: q.h - air }, s.wide || WIDE, s.deep || DEEP);
+  };
   function inset(p, s, box, m, w, k = 1) {
     if (box.bare) return;
     const q = above(box) ? { x: box.x, y: box.y + 2, w: box.w * 0.42, h: box.h * 0.17 } : { x: box.x, y: box.y + box.h * 0.26, w: box.w * 0.23, h: box.h * 0.5 },

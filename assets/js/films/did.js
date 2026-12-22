@@ -81,9 +81,9 @@
   function quartersAt(p, box, c, n = T, first = 0) {
     for (let t = first; t < n; t++) if (!small(box) || n === LAW || t % 2 === (n === T ? 1 : 0)) p.label("t" + t, c.X(t), box.foot, t === n - 1 && !small(box) ? "quarter " + (t + 1) : String(t + 1), { align: "c" });
   }
-  const law = (p, box, x, k = 1, name = "the law", o = { from: null }) => {
+  const law = (p, box, x, k = 1, name = "the law", o = { from: null }, seen = 1) => {
     p.as("law", o).beam(x, box.y + box.h * (1 - k), x, box.y + box.h, { tone: "amber", w: small(box) ? 0.8 : 1, k: 0.62 });
-    if (k > 0.9) p.label("law", x + 9, box.y + 2, name, { tone: "amber" });
+    if (k > 0.9) p.label("law", x + 9, box.y + 2, name, { tone: "amber", k: seen });
   };
   const less = (v, d = 1) => fixed(Math.abs(v), d);
 
@@ -133,8 +133,8 @@
       const n = Math.floor(s.go + 1e-6), v = n < LAW ? 0 : mean(s.q.a.slice(LAW, n + 1)) - mean(s.q.a.slice(0, LAW));
       return { text: signed(v, 1), tone: v > 0.05 ? "up" : "" };
     },
-    say: (s) => "A law passes in region A. Its shops gain " + fixed(s.q.gainA, 1) + " staff on average.",
-    note: (s) => "Region B passed no law, and its shops gained " + fixed(s.q.gainB, 1) + " as well.",
+    say: (s) => (s.go < T - 1.001 ? "A law passes in region A, and only there." : "Region A's shops gain " + fixed(s.q.gainA, 1) + " staff on average."),
+    note: (s) => (s.go < T - 1.001 ? "Six quarters before the law, six after it." : "Region B passed no law, and its shops gained " + fixed(s.q.gainB, 1) + " as well."),
     draw(p, s, box) {
       const c = plane(box, s.span), q = s.q;
       quartersAt(p, box, c, s.span > 11.5 ? T : LAW);
@@ -200,6 +200,7 @@
     figure: (s) => ({ text: signed(s.e.est, 1), tone: s.e.lo > 0 ? "up" : s.e.hi < 0 ? "down" : "" }),
     say(s) {
       const { held, grows, quarters } = s.q, range = `${fixed(s.e.lo, 1)} to ${fixed(s.e.hi, 1)}`;
+      if (s.open < 0.4) return "Lay the dashed path flat: what is left is the effect.";
       if (!s.held) return `${held === 5 ? "The" : held + " of 5"} early intervals hold zero. Then the effect ${grows ? "grows to" : "reaches"} ${fixed(quarters[T - 1].est, 1)}.`;
       if (s.n === LAW - 1) return "Quarter 6 is the yardstick: zero by construction.";
       return s.e.lo <= 0 && s.e.hi >= 0 ? `Its interval holds zero, from ${range}.` : `Its interval runs from ${range}, clear of zero.`;
@@ -237,7 +238,7 @@
 
   const thePlacebo = {
     id: "placebo", kind: (s) => (s.d === LAW ? "The true date" : "A false date, before quarter " + (s.d + 1)), hold: 10500,
-    drive: { go: [[1000, 1], [1900, 1], [2200, 2], [3000, 2], [3300, 3], [4100, 3], [4400, 4], [5200, 4], [5500, 5], [6500, 5], [7200, 6]], pour: [[0, 1], [6500, 1], [6800, 0], [7500, 0], [8900, 1]] },
+    drive: { name: [[900, 0], [1200, 1]], go: [[1000, 1], [1900, 1], [2200, 2], [3000, 2], [3300, 3], [4100, 3], [4400, 4], [5200, 4], [5500, 5], [6500, 5], [7200, 6]], pour: [[0, 1], [6500, 1], [6800, 0], [7500, 0], [8900, 1]] },
     at(s) { if (s.when === undefined) s.when = s.go; else s.pour = 1; s.d = Math.round(clamp(s.when, 1, LAW)); s.e = s.q.dates[s.d]; },
     figure: (s) => ({ text: signed(s.e.est, 1), tone: s.e.lo > 0 ? "up" : s.e.hi < 0 ? "down" : "" }),
     say: (s) => (s.d === LAW ? "Only at the true date does the gap open." : s.e.lo <= 0 && s.e.hi >= 0 ? "Pretend the law came here, and nothing is found." : "Pretend the law came here, and something is found."),
@@ -247,7 +248,7 @@
         lit = clamp((s.when - 5) * 1, 0, 1);
       quartersAt(p, box, c);
       const xs = (u) => (c.X(u - 1) + c.X(u)) / 2, x = xs(s.when);
-      law(p, box, x, 1, d === LAW ? "the law" : "no law here", {});
+      law(p, box, x, 1, d === LAW ? "the law" : "no law here", {}, s.name);
       p.as("ghost").hairline(box.x, c.D(0), box.x + box.w, c.D(0), { tone: "ice", k: 0.3 });
       const x0 = c.X(-0.3), xe = c.X(end - 0.7), h = c.D(s.e.est), tone = s.e.lo > 0 ? "up" : "white", even = ease(s.pour), level = (t) => mix(c.D(v(t)), h, even);
       p.as("before", { from: null }).beam(x0, c.D(0), xs(d), c.D(0), { w: small(box) ? 1.4 : 2, tone: "ice", k: 0.7 });
@@ -269,7 +270,7 @@
     touch: {
       key: "when", min: 1, max: LAW, step: 1, after: 1200, label: "Date of the law", hint: "Drag the date",
       text: (s) => (s.d === LAW ? "true date" : "before quarter " + (s.d + 1)) + ", " + signed(s.e.est, 1),
-      at: (s, box) => { const c = plane(box); return [(c.X(s.when - 1) + c.X(s.when)) / 2, box.y + box.h * 0.12]; },
+      at: (s, box) => { const c = plane(box); return [(c.X(s.when - 1) + c.X(s.when)) / 2, box.y + Math.max(40, box.h * 0.12)]; },
       of: (x, y, s, box) => (x - box.x) / box.w * T,
     },
   };
