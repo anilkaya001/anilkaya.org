@@ -33,7 +33,7 @@
   const named = (el, text) => kit.keyOfLabel(text, (q) => Boolean(el.closest(q)));
 
   function labelNear(el) {
-    const own = printed(el), self = named(el, own), none = (box, label) => ({ k: null, box, label });
+    const own = printed(el), self = FIGURE.test(own) ? null : named(el, own), none = (box, label) => ({ k: null, box, label });
     if (self) return { k: self, box: el.parentElement, label: own };
     for (let c = el, p = el.parentElement, i = 0; p && i < 4 && !p.matches(ROOT); c = p, p = p.parentElement, i++) {
       const kids = [...p.childNodes], at = kids.indexOf(c);

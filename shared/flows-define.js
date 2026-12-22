@@ -69,7 +69,7 @@ export const DEFS = Object.freeze({
   putsBid: def("Puts, bid side", "Put premium that traded on the bid side.", "Read as puts sold, over the flagged windows held.", ["puts, bid side"], { all: TAKERS }),
   held: def("Premium in held windows", "Premium summed over the flagged windows the site holds.", "It holds the largest ones, so this is not the market's total.", ["premium in these", "held premium", "flagged"], { all: TODAY }),
   callShare: def("Share in calls", "How much of the held premium sits in calls.", "Call premium over all premium in the windows held.", ["in calls"], { all: TODAY }),
-  gross: def("Premium traded", "All the option premium traded, whichever side it was on.", "Calls and puts together, summed over the session.", ["premium traded", "gross premium", "premium"], { all: TODAY }),
+  gross: def("Premium traded", "All the option premium traded, whichever side it was on.", "Calls and puts together, over the trades the page counts.", ["premium traded", "gross premium", "premium"], { all: TODAY }),
   sectorNet: def("Premium by sector", "Net option premium of every name in the sector, summed.", "Net call premium less net put premium, by the site's sectors.", ["all 11 sectors"], { all: LEAD }),
   sector: def("Sector lean", "How one-sided the options on the sector's fund were.", "The fund's net premium over all of its premium.", ["sector lean", "lean", "sector tides"], { all: LEAD }),
   fundTide: def("Fund tide", "Net option premium in this fund over the session.", "Net call premium less net put premium.", ["spy net", "qqq net", "iwm net", "dia net", "options net"], { ask: FLOW }),
