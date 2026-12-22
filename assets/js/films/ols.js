@@ -206,16 +206,16 @@
   };
 
   const intervals = {
-    id: "intervals", kind: "Intervals that hold the truth", enter: 1300, hold: 10400, after: 900,
-    drive: { open: [[1100, 0], [5200, N + 6, "line"]], level: [[0, LEVEL]] },
+    id: "intervals", kind: (s) => (s.shown > 1 ? "Intervals that hold the truth" : "Our slope and its 95% interval"), enter: 1300, hold: 11400, after: 900,
+    drive: { open: [[900, 0], [1300, 6, "line"], [2900, 6], [6600, N + 6, "line"]], level: [[0, LEVEL]] },
     at(s) {
       s.t = math.tOut(s.level, N - 2); s.shown = Math.round(clamp(s.open - 5, 0, N)); s.hits = 0; s.low = [];
       const v = s.slopes[s.here];
       for (let i = 0; i < N; i++) { const miss = Math.abs(v[i] - TRUE_B) > s.t * s.se[i]; s.low.push(miss); if (i < s.shown && !miss) s.hits++; }
       s.lost = s.shown - s.hits;
     },
-    figure: (s) => `${s.hits} of ${s.shown}`,
-    say: (s) => (s.held ? `At ${said(s.level)} confidence, ${s.lost || "none"} of these hundred miss${s.lost === 1 ? "es" : ""}.` : `${s.lost === 1 ? "One interval misses" : s.lost + " intervals miss"} the truth. In practice nobody can tell which.`),
+    figure: (s) => (s.shown > 1 ? `${s.hits} of ${s.shown}` : `${fixed(s.slopes[s.here][0], 2)} \u00b1 ${fixed(s.t * s.se[0], 2)}`),
+    say: (s) => (s.held ? `At ${said(s.level)} confidence, ${s.lost || "none"} of these hundred miss${s.lost === 1 ? "es" : ""}.` : s.shown < 2 ? "One sample gives one interval around its slope." : s.shown < N ? "A new sample every time, and an interval around each slope." : `${s.lost} intervals miss the truth. In practice nobody can tell which.`),
     note: "95% is about the procedure over many samples, not about this one interval.",
     draw(p, s, box) {
       const c = scale(box), v = s.slopes[s.here], room = box.small ? 26 : 30, pitch = (box.h - room) / (N - 1), Y = (i) => (i ? box.y + (i - 0.5) * pitch : c.base - 6), o = { w: Math.min(1, pitch * 0.2), k: 0.4, glow: 0.01, tone: "ice" }, d = { r: Math.min(1.7, pitch * 0.34), k: 0.5, glow: 0, tone: "ice" };
@@ -236,7 +236,7 @@
       p.label("ours", Math.max(box.x, c.X(v[0] - half) - 12), Y(0), "ours", { align: "r", mid: true, hot: true });
     },
     touch: {
-      key: "level", min: 0.5, max: 0.999, step: 0.01, back: true, after: 5400, label: "Confidence level", hint: "Take the end of ours and widen it",
+      key: "level", min: 0.5, max: 0.999, step: 0.01, back: true, after: 6800, label: "Confidence level", hint: "Take the end of ours and widen it",
       at(s, box) { const c = scale(box), v = s.slopes[s.here][0]; return [clamp(c.X(v + s.t * s.se[0]), 20, box.W - 20), c.base - 6]; },
       of(x, y, s, box) { const v = s.slopes[s.here][0], t = Math.max(0.05, (scale(box).back(x) - v) / s.se[0]); return math.tIn(t, N - 2); },
       text: (s) => `${said(s.level)} confidence, ${s.hits} of ${s.shown} hold the truth`,

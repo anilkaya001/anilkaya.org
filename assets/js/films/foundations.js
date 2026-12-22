@@ -48,9 +48,12 @@
     },
   };
 
+  let laid = null;
   function dust(s, box) {
+    if (laid && laid.box === box && laid.wait === s.wait) return laid;
     const c = line(box, 0, LONG), p = Math.sqrt(box.h * 0.92 * MEAN * c.ppu / N), cols = Math.round(box.w / p), pile = math.pile(s.wait, 0, LONG, cols), pw = box.w / cols, dy = Math.min(box.h * 0.985 / pile.most, p);
-    return { c, pw, dy, pile, x: (i) => box.x + (pile.col[i] + 0.5) * pw, y: (i) => c.base - (pile.row[i] + 0.5) * dy };
+    laid = { box, wait: s.wait, c, pw, dy, pile, x: Float64Array.from(pile.col, (q) => box.x + (q + 0.5) * pw), y: Float64Array.from(pile.row, (q) => c.base - (q + 0.5) * dy) };
+    return laid;
   }
   const many = {
     id: "many", kind: "Waits so far", enter: 800, hold: 9000, after: 1500,
@@ -60,16 +63,16 @@
     say: "The shape appears: most waits are short, and a few are very long.",
     note: (s) => `Of all ${fixed(N)}: average ${fixed(s.average, 2)} minutes, median ${fixed(s.median, 2)}.`,
     draw(p, s, box) {
-      const g = dust(s, box), { c } = g, o = { r: Math.min(g.pw, g.dy) * 0.37 / p.z, k: 0, glow: 0, heat: 0 }, full = new Uint16Array(g.pile.full.length), high = new Uint16Array(N);
-      for (let i = 0; i < N && i < s.land; i++) if (s.wait[i] < LONG) high[i] = full[g.pile.col[i]]++;
+      const g = dust(s, box), { c } = g, o = { r: Math.min(g.pw, g.dy) * 0.37 / p.z, k: 0, glow: 0, heat: 0 }, { col, row } = g.pile, full = new Uint16Array(g.pile.full.length);
+      for (let i = 0; i < N && i < s.land; i++) if (row[i] >= full[col[i]]) full[col[i]] = row[i] + 1;
       p.as("axis").hairline(box.x, c.base + 1, box.x + box.w, c.base + 1, { k: 0.2 });
       p.as("draw", { from: null });
-      for (let i = 0; i < N; i++) { const q = clamp((s.land - i) / AIR, 0, 1), up = (high[i] + 1) / Math.max(1, full[g.pile.col[i]]); o.core = i && q > 0 && s.wait[i] < LONG ? (q < 1 ? 1.4 : 0.3 + 1.5 * up ** 6) : 0; o.heat = up > 0.97 ? 0.6 : 0; p.point(g.x(i), q < 1 ? mix(box.y, g.y(i), q * q) : g.y(i), o); }
+      for (let i = 0; i < N; i++) { const q = clamp((s.land - i) / AIR, 0, 1), up = (row[i] + 1) / full[col[i]], u2 = up * up; o.core = i && q > 0 && s.wait[i] < LONG ? (q < 1 ? 1.4 : 0.3 + 1.5 * u2 * u2 * u2) : 0; o.heat = up > 0.97 ? 0.6 : 0; p.point(g.x[i], q < 1 ? mix(box.y, g.y[i], q * q) : g.y[i], o); }
       const pts = shape(box, c, N * g.pw / c.ppu * g.dy);
       p.as("law").path(pts, { tone: "ice", w: box.small ? 1 : 1.4, k: (i) => (0.3 + 0.6 * Math.sqrt(1 - i / 150)) * s.mark });
       p.as("marks", { from: null });
       for (const [name, v, up] of [["median", s.median, 0.86], ["average", s.average, 0.7]]) { const x = c.X(v), y = c.base - box.h * up * s.mark; p.beam(x, c.base, x, y, { w: 1, k: 0.9 * s.mark, glow: 0.3 * s.mark }); if (s.mark > 0.9) p.label(name, x + 8, y, name + " " + fixed(v, 1), { hot: true }); }
-      p.me(g.x(0), g.y(0), { r: box.small ? 2.6 : 3.4 });
+      p.me(g.x[0], g.y[0], { r: box.small ? 2.6 : 3.4 });
       ticks(p, box, c, box.small ? [0, 5, 10, 15, 20] : [0, 5, 10, 15, 20, 25], "min");
       if (s.mark > 0.9) p.label("long", box.x + box.w, c.base - 10, `${s.long} waited over ${LONG}`, { align: "r", up: true });
     },

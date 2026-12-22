@@ -106,9 +106,13 @@
 
   const width = (v) => { const s = sorted(v), q = (quantile(s, 0.75, true) - quantile(s, 0.25, true)) / 1.34, d = sd(v); return 0.9 * (q > 0 ? Math.min(q, d) : d) * v.length ** -0.2; };
   function density(v, lo, hi, n = 160, bw = width(v)) {
-    const out = new Float64Array(n + 1), step = (hi - lo) / n;
-    for (let i = 0; i < v.length; i++) { const from = Math.max(0, Math.ceil((v[i] - 6 * bw - lo) / step)), to = Math.min(n, Math.floor((v[i] + 6 * bw - lo) / step)); for (let j = from; j <= to; j++) out[j] += pdf((lo + j * step - v[i]) / bw); }
-    for (let j = 0; j <= n; j++) out[j] /= v.length * bw;
+    const out = new Float64Array(n + 1), step = (hi - lo) / n, u = step / bw, turn = Math.exp(-u * u);
+    for (let i = 0; i < v.length; i++) {
+      const from = Math.max(0, Math.ceil((v[i] - 6 * bw - lo) / step)), to = Math.min(n, Math.floor((v[i] + 6 * bw - lo) / step)), z = (lo + from * step - v[i]) / bw;
+      let g = Math.exp(-0.5 * z * z), r = Math.exp(-u * (z + 0.5 * u));
+      for (let j = from; j <= to; j++) { out[j] += g; g *= r; r *= turn; }
+    }
+    for (let j = 0; j <= n; j++) out[j] /= v.length * bw * Math.sqrt(TAU);
     return out;
   }
   function pile(v, lo, hi, cols) {
