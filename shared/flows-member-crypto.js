@@ -118,3 +118,46 @@ export async function open(secret, memberId, version, iv, ct) {
   if (canon.length !== list.length || canon.some((n, i) => n !== list[i])) throw new TypeError("member_crypto_plain");
   return canon;
 }
+
+export const VAULTS = Object.freeze({
+  books: Object.freeze({ label: "flows-member-state/v1/books|", bytes: 49136, chars: 65536 }),
+});
+
+async function vaultKey(vault, secret, memberId) {
+  needSecret(secret);
+  needMember(memberId);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: SALT, info: enc.encode(vault.label + memberId) },
+    await ikm(secret),
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+function vaultAad(vault, memberId, version) {
+  needMember(memberId);
+  needVersion(version);
+  return enc.encode(vault.label + memberId + "|" + version);
+}
+
+export async function sealText(vault, secret, memberId, version, text, iv) {
+  const nonce = iv === undefined ? crypto.getRandomValues(new Uint8Array(IV_BYTES)) : iv;
+  if (!(nonce instanceof Uint8Array) || nonce.length !== IV_BYTES) throw new TypeError("member_crypto_iv");
+  const body = enc.encode(typeof text === "string" ? text : "");
+  if (!body.length || body.length > vault.bytes) throw new TypeError("member_crypto_text");
+  const plain = new Uint8Array(vault.bytes).fill(0x20);
+  plain.set(body, 0);
+  const key = await vaultKey(vault, secret, memberId);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, additionalData: vaultAad(vault, memberId, version), tagLength: 128 }, key, plain));
+  return { kid: await keyId(secret), iv: toB64(nonce), ct: toB64(sealed) };
+}
+
+export async function openText(vault, secret, memberId, version, iv, ct) {
+  const nonce = fromB64(iv);
+  const body = fromB64(ct);
+  if (nonce === null || nonce.length !== IV_BYTES || body === null || body.length !== vault.bytes + 16) throw new TypeError("member_crypto_shape");
+  const key = await vaultKey(vault, secret, memberId);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce, additionalData: vaultAad(vault, memberId, version), tagLength: 128 }, key, body);
+  return dec.decode(plain).replace(/ +$/, "");
+}

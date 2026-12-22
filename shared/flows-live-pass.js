@@ -2,7 +2,7 @@ import {
   LIVE_KEYS, LIVE_BUDGET, SECTOR_TIDES, shapeBreadth, shapeStrips, appendStripSeries, shapeVol,
   indexRows, shapeMovers, mergeLiveAlerts, shapeAlertsHead, alertsPagePlan,
   oldestCreated, stripNames, rowsOf, failed, freshEnvelope, timeMs, isoSec, anyAnswered, BREADTH_ETFS, VERDICT,
-  nightlySources, priorCloseBase, capUniverse, capChunks, shapeCapTide,
+  nightlySources, priorCloseBase, capUniverse, capChunks, shapeCapTide, shapeChanges,
 } from "./flows-live.js";
 import { FOCUS_STRIP_FALLBACK, focusStripNames as focusNamesOf } from "./flows-focus.js";
 import { phaseAt, closeMinutes, inferredEarlyClose, PHASE_MINUTES, LIVE_CLOCK } from "./flows-freshness.js";
@@ -10,6 +10,7 @@ import { pathFor } from "./flows-vendor-ops.js";
 import { fixedHalfUp } from "./flows-display-round.js";
 import { NEWS_VENDOR_LIMIT } from "./flows-news.js";
 import { fundsNote } from "./flows-floor-funds-live.js";
+import { changesIndex } from "./flows-attrib.js";
 
 export const LIVE_READ_PACE_MS = LIVE_BUDGET.tier2PaceMs;
 
@@ -96,6 +97,12 @@ function firstRowKeys(raw) {
   return first ? Object.keys(first).slice(0, 24).join(", ") : null;
 }
 
+function without(raw, names) {
+  if (!names.length || failed(raw) || !raw || typeof raw !== "object") return raw;
+  const out = new Set(names);
+  return { ...raw, data: rowsOf(raw).filter((r) => !(r && typeof r.ticker === "string" && out.has(r.ticker.trim().toUpperCase()))) };
+}
+
 export async function runLive({
   uw, publish, readStored, now = () => Date.now(), log = console.log, warn = console.warn, shapeNews = null,
   origin = null, force = false, writer = LIVE_WRITER, skipRecent = true, clock = null, universe = null,
@@ -127,6 +134,14 @@ export async function runLive({
   const held = typeof universe === "function" ? await universe() : universe;
   const capList = held && Array.isArray(held.names) ? held : { names: [], asked: [], caps: {}, why: "no universe list was handed to the pass" };
   const capAsk = capChunks(Array.isArray(capList.asked) ? capList.asked : capList.names);
+  let related = null;
+  try {
+    related = await readStored("relations");
+  } catch (error) {
+    warn(`  live:changes: the stored relations could not be read — ${error && error.message ? error.message : error}`);
+  }
+  const index = changesIndex(related && related.payload), asked = new Set([...plan.names, ...capAsk.flat()]);
+  const spare = index ? [index.market, ...index.names].filter((t) => !asked.has(t)).slice(0, Math.max(0, LIVE_BUDGET.stripMax - plan.names.length)) : [];
   log(`live: session ${session}, ${plan.names.length} strip name(s): ${plan.counts.focus} focus (${plan.focus.source}), ` +
     `boards ${plan.counts.long}/${plan.counts.short}/${plan.counts.watch}; cap tide over ${capList.names.length} universe name(s) ` +
     `in ${capAsk.length} screener call(s)`);
@@ -165,7 +180,7 @@ export async function runLive({
     capRaws[i] = await read(pathFor("screener-stocks"), { ticker: chunk.join(","), limit: 500 });
   }));
   const breadthAt = now();
-  const strip = await read(pathFor("screener-stocks"), { ticker: plan.names.join(","), limit: 500 });
+  const stripRead = await read(pathFor("screener-stocks"), { ticker: plan.names.concat(spare).join(","), limit: 500 }), strip = without(stripRead, spare);
   const stripAt = now();
 
   const prevAlerts = await readStored("live:alerts");
@@ -273,6 +288,12 @@ export async function runLive({
   const stripAnswered = strips.status !== "unavailable";
   await put("live:strips", strips, { answered: stripAnswered });
 
+  const fills = priorBase && strips.prevFill && !strips.prevFill.declined ? priorBase.close : null;
+  const changes = shapeChanges([...capRaws, stripRead], { at: breadthAt, session, index, universe: capList, writer, fill: fills });
+  if (!index) note("live:changes: no night of relations with a split is stored, so there is no list to line the day's changes up with");
+  await put("live:changes", changes, { answered: changes !== null });
+  if (changes) note(`live:changes: ${changes.n} of ${changes.c.length} name(s) priced, ${Object.keys(changes.x).length} more outside the relations`);
+
   const prevSeries = await readStored("live:strips:series");
   const series = appendStripSeries(prevSeries && prevSeries.payload, strips, { at: stripAt, session, writer });
   if (series.trimmed) note(`live:strips:series: ${series.trimmed} oldest column(s) shed to fit its byte cap`);
@@ -294,7 +315,7 @@ export async function runLive({
   if (typeof shapeNews === "function") {
     const news = failed(newsRaw)
       ? { status: "unavailable", reason: "vendor-failed", rows: [] }
-      : shapeNews(newsRaw, { requested: NEWS_VENDOR_LIMIT, names: capList.names.length ? new Set(capList.names) : null });
+      : shapeNews(newsRaw, { requested: NEWS_VENDOR_LIMIT, names: capList.names.length ? new Set(capList.names) : null, rest: true });
     await put("live:news", {
       v: 1, key: "live:news", session,
       fresh: freshEnvelope({ readAt: newsAt, source: "actions", cadenceS: LIVE_KEYS["live:news"].cadenceS, session, writer }),

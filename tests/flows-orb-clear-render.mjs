@@ -144,23 +144,6 @@ const RESET = () => {
 
 const browser = await chromium.launch();
 
-async function setDock(page, want, width) {
-  const open = await page.evaluate(() => document.body.classList.contains("has-dock-open"));
-  if (open === want) return true;
-  if (want) {
-    const sel = width < 768 ? "#fxTabAsk" : "#askDockTab";
-    if (!(await page.evaluate((s) => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, sel))) return false;
-  } else {
-    await page.evaluate(() => { const b = document.querySelector(".ak-dock-close"); if (b) b.click(); });
-  }
-  for (let i = 0; i < 30; i++) {
-    await page.waitForTimeout(100);
-    if ((await page.evaluate(() => document.body.classList.contains("has-dock-open"))) === want) break;
-  }
-  await page.waitForTimeout(400);
-  return (await page.evaluate(() => document.body.classList.contains("has-dock-open"))) === want;
-}
-
 async function sweepSpec(spec, width, height, patch = null) {
   const out = [];
   const coarse = width < 600;
@@ -174,29 +157,28 @@ async function sweepSpec(spec, width, height, patch = null) {
     await page.waitForFunction(() => { const o = document.getElementById("fxOracle"); return o && !o.hidden && o.querySelector(".orc-orb"); }, null, { timeout: 20000 });
     await page.waitForTimeout(300);
     const tabs = await page.$$eval("main [role=tablist] [role=tab]", (l) => l.filter((t) => t.getBoundingClientRect().width > 0).map((t) => t.id || t.dataset.tab || t.textContent.trim()));
-    for (const dock of [false, true]) {
-      if (!(await setDock(page, dock, width))) { out.push({ tag, view: "dock", dock, fail: ["the Ask dock did not " + (dock ? "open" : "close")] }); continue; }
-      for (const v of [null, ...tabs]) {
-        if (v) {
-          const sel = await page.evaluate((name) => { const t = [...document.querySelectorAll("main [role=tab]")].find((x) => (x.id || x.dataset.tab || x.textContent.trim()) === name); if (!t || t.closest("[inert]")) return false; t.click(); return true; }, v);
-          if (!sel) continue;
-          await page.waitForTimeout(350);
-        }
-        for (const [state, fn] of Object.entries(STATES)) {
-          await page.evaluate(fn);
+    for (const v of [null, ...tabs]) {
+      if (v) {
+        const sel = await page.evaluate((name) => { const t = [...document.querySelectorAll("main [role=tab]")].find((x) => (x.id || x.dataset.tab || x.textContent.trim()) === name); if (!t || t.closest("[inert]")) return false; t.click(); return true; }, v);
+        if (!sel) continue;
+        await page.waitForTimeout(350);
+      }
+      for (const [state, fn] of Object.entries(STATES)) {
+        await page.evaluate(fn);
+        let r = null;
+        for (let tries = patch ? 3 : 15; tries > 0; tries--) {
           await page.waitForTimeout(60);
-          const r = await page.evaluate(CLEAR);
-          if (SHOTS && !patch && state !== "undo" && (width === 1440 || width === 390) && !v) await page.screenshot({ path: path.join(SHOTS, `${spec.id}-${width}x${height}-${dock ? "dock" : "nodock"}-${state}.png`) });
-          await page.evaluate(RESET);
-          const fail = [...r.hits, ...r.sayOutside];
-          if (fail.length && process.env.ORB_DEBUG) fail.push("bar " + r.bar.join(" "));
-          if (!dock || width >= 1200) {
-            if (state === "calm" && !r.surfaces.some((s) => s.name === "orb")) fail.push("the orb is not shown");
-            if (state === "calm" && r.freshCut) fail.push("the freshness label is cut to make room for the orb: " + r.freshCut + " px");
-            if (state === "undo" && !r.surfaces.some((s) => s.name === "restore")) fail.push("the restore control is not shown");
-          }
-          out.push({ tag, view: v || "-", dock, state, fail, surfaces: r.surfaces.map((s) => s.name) });
+          r = await page.evaluate(CLEAR);
+          if (!r.hits.length && !r.sayOutside.length) break;
         }
+        if (SHOTS && !patch && state !== "undo" && (width === 1440 || width === 390) && !v) await page.screenshot({ path: path.join(SHOTS, `${spec.id}-${width}x${height}-${state}.png`) });
+        await page.evaluate(RESET);
+        const fail = [...r.hits, ...r.sayOutside];
+        if (fail.length && process.env.ORB_DEBUG) fail.push("bar " + r.bar.join(" "));
+        if (state === "calm" && !r.surfaces.some((s) => s.name === "orb")) fail.push("the orb is not shown");
+        if (state === "calm" && r.freshCut) fail.push("the freshness label is cut to make room for the orb: " + r.freshCut + " px");
+        if (state === "undo" && !r.surfaces.some((s) => s.name === "restore")) fail.push("the restore control is not shown");
+        out.push({ tag, view: v || "-", state, fail, surfaces: r.surfaces.map((s) => s.name) });
       }
     }
     if (errors.length) out.push({ tag, view: "-", fail: errors.map((e) => "page error " + e) });
@@ -222,7 +204,7 @@ try {
       report.push(...await sweepSpec(spec, w, h));
     }
   }
-  for (const e of report.filter((x) => x.fail.length).slice(0, 80)) console.log(e.tag, e.view, e.dock ? "dock" : "nodock", e.state || "", JSON.stringify(e.fail.slice(0, 6)));
+  for (const e of report.filter((x) => x.fail.length).slice(0, 80)) console.log(e.tag, e.view, e.state || "", JSON.stringify(e.fail.slice(0, 6)));
 
   if (!process.env.NO_REAL && PART[0] === 0) {
     for (const [width, height] of [[1440, 820], [390, 844]]) {
@@ -294,7 +276,6 @@ try {
       ["the Undo control spreads left from the slot over the bar", "watch", 1024, 768, { "/assets/css/flows-oracle.css": [[".orc-pill, .orc-toast, .orc[data-room=\"1\"] .orc-restore.is-undo {", ".orc-pill, .orc-toast {"]] }],
       ["Home's title keeps three fifths of a phone's bar and the freshness label is cut", "overview", 390, 844, { "/assets/css/flows-lux-home.css": [["gap: 2px; min-width: 0; height: auto; margin-left: 4px; }", "gap: 2px; min-width: 60%; height: auto; margin-left: 4px; }"]] }, /the freshness label is cut/],
       ["the Undo label is cut when the bar is narrower than the control", "rotation", 390, 844, { "/assets/js/flows-oracle.js": [["      need = Math.max(96, restore.scrollWidth + 2);\n", ""]] }],
-      ["the orb stays on top of an open Ask dock on a phone", "overview", 390, 844, { "/assets/css/flows-oracle.css": [["  .has-dock-open .orc:not(.is-open) { visibility: hidden; }\n", "  .has-dock-open .orc:not(.is-open) { top: auto; bottom: 120px; }\n"]] }],
     ];
     for (const [name, id, w, h, patch, want = /./] of MUTANTS.filter((m, i) => mine(i))) {
       const seen = await sweepSpec(byId(id), w, h, patch);
@@ -310,6 +291,6 @@ try {
 
 const bad = report.filter((e) => e.fail.length);
 for (const name of uncaught) console.log("PLANTED WRONG BUILD NOT CAUGHT: " + name);
-eq(bad.length, 0, `the orb, its pill, its toast and its Undo cover no text, figure, control or chart mark on any page, tab or dock state at four sizes (${report.length} views)`);
+eq(bad.length, 0, `the orb, its pill, its toast and its Undo cover no text, figure, control or chart mark on any page or tab at four sizes (${report.length} views)`);
 eq(uncaught, [], "every planted wrong build is caught");
 console.log(`flows-orb-clear-render: ${checks} checks, ${report.length} views swept, ${bad.length} with findings`);

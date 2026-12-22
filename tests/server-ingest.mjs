@@ -477,8 +477,9 @@ try {
   const names = ["flows_payload", "flows_login_failures", "flows_ai_usage", "flows_ai_usage_model", "flows_ai_summary", "flows_neuron",
     "flows_live", "flows_tape", "flows_clock", "flows_ledger", "flows_archive_immutable", "flows_permanent_no_update", "flows_permanent_no_delete",
     "flows_dossier_cache", "flows_ai_outcome", "flows_ai_reject", "flows_quarantine", "flows_payload_manifest_i", "flows_payload_manifest_u", "flows_payload_manifest_d",
-    "flows_ai_meter", "flows_ai_hold", "flows_fall_day", "flows_fall_out"];
-  eq(FLOWS_REGISTRY.map((e) => e.name), names, "THE REGISTRY HOLDS THE TWELVE STATEMENTS THE WORKER HAS ALWAYS SENT, in the order it sent them, the two triggers that keep the permanent ideas rows (P0-42) and the counter tables after them, then the door's quarantine ring and the three triggers that keep the manifest row, then the model meter and its holds, then the Waterfall's session archive and its outcomes");
+    "flows_ai_meter", "flows_ai_hold", "flows_fall_day", "flows_fall_out",
+    "flows_headline", "flows_headline_name"];
+  eq(FLOWS_REGISTRY.map((e) => e.name), names, "THE REGISTRY HOLDS THE TWELVE STATEMENTS THE WORKER HAS ALWAYS SENT, in the order it sent them, the two triggers that keep the permanent ideas rows (P0-42) and the counter tables after them, then the door's quarantine ring and the three triggers that keep the manifest row, then the model meter and its holds, then the Waterfall's session archive and its outcomes, then the judge's headlines and their names");
   eq([...FLOWS_SCHEMA_SQL], FLOWS_REGISTRY.map((e) => e.ddl), "and FLOWS_SCHEMA_SQL is derived from it");
   eq([...FLOWS_SCHEMA_SQL.slice(6, 13)], [...LIVE_SCHEMA_SQL], "with the live layer's statements as that module exports them");
   eq(FLOWS_SCHEMA_SQL[13], DOSSIER_SCHEMA_SQL, "and the dossier cache as its module exports it");
@@ -568,7 +569,7 @@ try {
   const fresh = fakeD1({ schema: "", latencyMs: 0 });
   const done = await applySchema(fresh.D1);
   eq(done, {}, "a database with nothing in it takes the registry's DDL and adds no column");
-  eq(fresh.trips.map((t) => [t.kind, t.sqls.length]), [["batch", 27]], "in one batch of the twenty-four CREATEs and the three probes");
+  eq(fresh.trips.map((t) => [t.kind, t.sqls.length]), [["batch", 29]], "in one batch of the twenty-six CREATEs and the three probes");
   eq(fresh.trips[0].sqls.slice(0, FLOWS_SCHEMA_SQL.length), [...FLOWS_SCHEMA_SQL], "in registry order");
   eq(fresh.trips[0].sqls.slice(FLOWS_SCHEMA_SQL.length), ["PRAGMA table_info(flows_payload)", "PRAGMA table_info(flows_clock)", "PRAGMA table_info(flows_ledger)"], "with the probes last");
   eq((await applySchema(fresh.D1), fresh.trips.length), 2, "and a second bootstrap is one more batch");
@@ -651,7 +652,7 @@ try {
   absent(w, /ARCHIVE_REFUSALS|archiveWriteAction/, { ...anchor, why: "and so did the archive policy" });
   absent(w, /\bFLOWS_SCHEMA_SQL\b|CLOCK_COLUMNS_SQL|upgradeClockColumns|CREATE TABLE IF NOT EXISTS flows_/, { ...anchor, why: "the Flows DDL is the registry's and no longer the Worker's" });
   absent(w, /INSERT INTO flows_payload|DELETE FROM flows_payload/, { ...anchor, why: "and the Worker writes flows_payload only through the store" });
-  expect(w, /createRouter\(flowsReadRows\([\s\S]*?\),\s*flowsDeskRows\(\{[\s\S]*?\),\s*flowsAiRows\(\{[\s\S]*?\),\s*flowsIngestRows\(\{ store: FLOWS_STORE, ensureFlowsTables, storeGone, passthrough \}\)[,)]/, { min: 1, max: 1, why: "the Worker's one table takes the ingest family after the ai family" });
+  expect(w, /createRouter\(flowsReadRows\([\s\S]*?\),\s*flowsDeskRows\(\{[\s\S]*?\),\s*flowsAiRows\(\{[\s\S]*?\),\s*flowsIngestRows\(\{ store: FLOWS_STORE, ensureFlowsTables, storeGone, passthrough, sealsLeft: \(env\) => MEMBER_STORE\.sealsLeft\(env, memberSecrets\(env\)\) \}\)[,)]/, { min: 1, max: 1, why: "the Worker's one table takes the ingest family after the ai family" });
   expect(w, /await applySchema\(env\.DB\);\s*state\.flowsSchemaReady = true;/, { min: 1, max: 1, why: "the schema is marked ready only after the registry's batch and its column upgrades" });
   expect(w, /const FLOWS_STORE = createFlowsStore\(/, { min: 1, max: 1, why: "one store" });
   expect(w, /const readFlowsPayload = \(env, key, trace\) => FLOWS_STORE\.read\(env, key, trace\);/, { min: 1, max: 1, why: "and the Worker's own reads go through it" });

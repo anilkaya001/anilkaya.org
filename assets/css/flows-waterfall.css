@@ -298,6 +298,10 @@
   .flows-body .flows-main > .wf-cardd .wf-card::before { display: none; }
   .wf-cardd .wf-card .wf-detail { overflow: visible; }
 }
+@media (max-width: 767.98px) {
+  #wfCardIn { margin-top: -24px; padding-top: 26px; }
+  #wfCardIn #wfCardH { margin: -36px -30px 0; padding: 36px 66px 0 30px; touch-action: none; }
+}
 @media (max-width: 359.98px) {
   .wf-ss { display: none; }
   .wf-stamp { white-space: normal; }

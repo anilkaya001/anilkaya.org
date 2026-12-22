@@ -52,6 +52,8 @@
     if (missing.length) bad("feeds:missing", "Never written", joined(missing) + ".");
     const dispatch = ops && ops.clock ? ops.clock.dispatchWhy : null;
     if (typeof dispatch === "string" && (dispatch.startsWith("refused") || dispatch === "no-token")) bad("dispatch", "GitHub", dispatch === "no-token" ? "No dispatch token is set." : "GitHub refused the last dispatch (" + dispatch + ").");
+    const judge = ops ? ops.judge : null;
+    if (judge && judge.status === "stale") bad("judge", "Judge of headlines", (judge.wait === null ? "No firing for an hour" : "No answer for an hour") + ", so its marks left the pages.");
     const stale = ops && ops.ledger && ops.ledger.days && ops.ledger.days[0] ? ops.ledger.days[0].stale : null;
     if (stale && stale.key) near("stale:key", FEEDS[String(stale.key).slice(5)] || titled(stale.key), "Ran " + Math.round(num(stale.overS) / 60) + " min past its stale line on " + stale.ticks + (stale.ticks === 1 ? " tick" : " ticks") + " today.");
     if (meta && meta.generatedAt) {

@@ -13,9 +13,6 @@
 .orc[data-state="signal"] { --orc-tint: var(--accent); }
 .orc[data-state="conflict"] { --orc-tint: var(--warn); }
 .orc[data-state="stale"] { --orc-tint: var(--label-3); }
-@media (max-width: 1199.98px) {
-  .has-dock-open .orc:not(.is-open) { visibility: hidden; }
-}
 @media (max-width: 599.98px) {
   .orc { right: calc(max(var(--gutter), var(--safe-r)) - var(--sp-3)); }
 }
@@ -480,8 +477,8 @@
 }
 @media (max-width: 767.98px) {
   .flows-body[data-lux="1"] .orc-sheet { width: 100%; border-radius: var(--lx-r) var(--lx-r) 0 0; }
-  .flows-body[data-lux="1"] .orc-grab { height: 4px; margin-top: 6px; }
-  .flows-body[data-lux="1"] .orc-head { padding: 8px 16px 6px; }
+  .flows-body[data-lux="1"] .orc-grab { height: 4px; margin-top: 6px; pointer-events: none; }
+  .flows-body[data-lux="1"] .orc-head { margin-top: -10px; padding: 18px 16px 6px; touch-action: none; }
   .flows-body[data-lux="1"] .orc-list { padding-inline: 16px; }
   .flows-body[data-lux="1"] .orc-foot { padding-inline: 16px; }
 }

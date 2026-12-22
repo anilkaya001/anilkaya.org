@@ -41,6 +41,15 @@ const FALL_OUT_SQL =
   "written_at INTEGER NOT NULL CHECK (written_at > 0), n INTEGER NOT NULL DEFAULT 0 CHECK (n >= 0), stats TEXT NOT NULL CHECK (length(stats) <= 4096), " +
   "payload TEXT NOT NULL CHECK (length(payload) <= 65536), PRIMARY KEY (session, h)) WITHOUT ROWID";
 
+const HEADLINE_SQL =
+  "CREATE TABLE IF NOT EXISTS flows_headline (id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 14 AND 120), at INTEGER NOT NULL CHECK (at > 0), " +
+  "day TEXT NOT NULL CHECK (length(day) = 10), source TEXT, text TEXT NOT NULL CHECK (length(text) <= 240), kind TEXT, " +
+  "level INTEGER CHECK (level IS NULL OR (level >= 0 AND level <= 3)), names TEXT NOT NULL DEFAULT '[]', unsure TEXT NOT NULL DEFAULT '[]', " +
+  "story TEXT NOT NULL, how TEXT NOT NULL CHECK (how IN ('model', 'rule', 'repeat')), model TEXT, v INTEGER NOT NULL) WITHOUT ROWID";
+const HEADLINE_NAME_SQL =
+  "CREATE TABLE IF NOT EXISTS flows_headline_name (t TEXT NOT NULL, at INTEGER NOT NULL CHECK (at > 0), id TEXT NOT NULL, " +
+  "line TEXT CHECK (line IS NULL OR length(line) <= 512), PRIMARY KEY (t, at, id)) WITHOUT ROWID";
+
 const QUARANTINE_SQL =
   "CREATE TABLE IF NOT EXISTS flows_quarantine (id INTEGER PRIMARY KEY, payload_key TEXT NOT NULL, chash TEXT, reason TEXT NOT NULL, " +
   "path TEXT NOT NULL DEFAULT '', bytes INTEGER NOT NULL DEFAULT 0 CHECK (bytes >= 0), producer TEXT NOT NULL DEFAULT '', " +
@@ -103,6 +112,8 @@ const META = Object.freeze({
   flows_ai_hold: { table: "flows_ai_hold", migration: "0027_flows_ai_meter.sql", owner: "ai" },
   flows_fall_day: { table: "flows_fall_day", migration: "0028_flows_fall_day.sql", owner: "fall" },
   flows_fall_out: { table: "flows_fall_out", migration: "0029_flows_fall_out.sql", owner: "fall" },
+  flows_headline: { table: "flows_headline", migration: "0033_flows_judge.sql", owner: "judge" },
+  flows_headline_name: { table: "flows_headline_name", migration: "0033_flows_judge.sql", owner: "judge" },
 });
 
 export function checkAdded(table, added) {
@@ -148,6 +159,7 @@ export const FLOWS_REGISTRY = registryOf([
   QUARANTINE_SQL, MANIFEST_INSERT_SQL, MANIFEST_UPDATE_SQL, MANIFEST_DELETE_SQL,
   AI_METER_SQL, AI_HOLD_SQL,
   FALL_DAY_SQL, FALL_OUT_SQL,
+  HEADLINE_SQL, HEADLINE_NAME_SQL,
 ]);
 
 export function withAddedColumns(registry, name, added, ddl = null) {

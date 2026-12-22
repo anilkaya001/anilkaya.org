@@ -1,0 +1,1 @@
+{"name": "zz-shard-12", "class": "N", "group": "fast", "timing": false, "medianS": 900, "timeoutS": 1380, "command": "node run.mjs --shard 12/24 --jobs 2", "files": ["run.mjs"], "covers": []}

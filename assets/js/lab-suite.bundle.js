@@ -519,6 +519,7 @@
     preferencesPrefix: "iewt:preferences:v3:",
     projectsPrefix: "iewt:projects:v3:",
     flowsWatchlistPrefix: "iewt:flows-watchlist:v1:",
+    flowsBooksPrefix: "iewt:flows-books:v1:",
     activeOwner: "iewt:activeOwner",
     guideWidth: "iewt:guideW",
     legacyGuideWidth: "iewt:splitW",
@@ -592,12 +593,14 @@
       kind === "skillOutbox" ? KEYS.skillOutboxPrefix :
       kind === "preferences" ? KEYS.preferencesPrefix :
       kind === "projects" ? KEYS.projectsPrefix :
-      kind === "flowsWatchlist" ? KEYS.flowsWatchlistPrefix : KEYS.syncPrefix;
+      kind === "flowsWatchlist" ? KEYS.flowsWatchlistPrefix :
+      kind === "flowsBooks" ? KEYS.flowsBooksPrefix : KEYS.syncPrefix;
     return prefix + encodeURIComponent(owner);
   }
 
   const v3Kind = (kind) => ["stableProgress", "skillMastery", "skillOutbox", "preferences", "projects"].includes(kind);
-  const envelopeVersion = (kind) => kind === "flowsWatchlist" ? 1 : v3Kind(kind) ? 3 : FORMAT_VERSION;
+  const flowsKind = (kind) => kind === "flowsWatchlist" || kind === "flowsBooks";
+  const envelopeVersion = (kind) => flowsKind(kind) ? 1 : v3Kind(kind) ? 3 : FORMAT_VERSION;
 
   function cleanGeneration(value, fallback = null) {
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
@@ -792,8 +795,15 @@
     return { names: names.sort(), at: source.at == null ? null : safeInteger(source.at, null) };
   }
 
+  function cleanFlowsBooks(value) {
+    if (!plainObject(value) || !Array.isArray(value.books)) return null;
+    const books = value.books.filter((b) => plainObject(b) && typeof b.n === "string" && Array.isArray(b.p)).slice(0, 5);
+    return books.length ? { v: 1, at: Math.min(books.length - 1, safeInteger(value.at, 0)), books: books.map((b) => ({ n: b.n, p: b.p.filter(Array.isArray).slice(0, 200) })) } : null;
+  }
+
   function cleanFor(kind, value) {
     if (kind === "flowsWatchlist") return cleanFlowsWatchlist(value);
+    if (kind === "flowsBooks") return cleanFlowsBooks(value);
     if (kind === "progress") return cleanProgress(value);
     if (kind === "stableProgress") return cleanStableProgress(value);
     if (kind === "gamify") return cleanGamify(value);
@@ -808,7 +818,7 @@
   function emptyFor(kind) {
     if (["progress", "stableProgress", "mastery", "skillMastery", "projects"].includes(kind)) return {};
     if (kind === "masteryOutbox" || kind === "skillOutbox") return [];
-    if (kind === "placement") return null;
+    if (kind === "placement" || kind === "flowsBooks") return null;
     if (kind === "preferences") return cleanPreferences({});
     if (kind === "flowsWatchlist") return { names: [], at: null };
     return { points: 0, streak: 0, last: null };
@@ -1091,12 +1101,32 @@
     return held !== null && kept !== null && held.length === kept.length && held.every((name, i) => name === kept[i]);
   }
 
-  function onFlowsWatchlist(ownerId, handler) {
-    const key = scopedKey("flowsWatchlist", flowsOwner(ownerId));
+  function flowsBooks(ownerId) {
+    return readScoped("flowsBooks", flowsOwner(ownerId));
+  }
+
+  function setFlowsBooks(ownerId, value) {
+    return writeScoped("flowsBooks", value, flowsOwner(ownerId));
+  }
+
+  function clearFlowsBooks(ownerId) {
+    removeScoped("flowsBooks", flowsOwner(ownerId));
+  }
+
+  function flowsBooksSaved(ownerId) {
+    const key = scopedKey("flowsBooks", flowsOwner(ownerId));
+    try { return localStorage.getItem(key) === (memory.get(key) ?? null); } catch { return false; }
+  }
+
+  function onScoped(kind, ownerId, handler) {
+    const key = scopedKey(kind, flowsOwner(ownerId));
     const listener = (event) => { if (event.key === key || event.key === null) handler(); };
     window.addEventListener("storage", listener);
     return () => window.removeEventListener("storage", listener);
   }
+
+  const onFlowsWatchlist = (ownerId, handler) => onScoped("flowsWatchlist", ownerId, handler);
+  const onFlowsBooks = (ownerId, handler) => onScoped("flowsBooks", ownerId, handler);
 
   function syncGeneration(ownerId = publicOwner()) {
     return readSync(normalizeOwner(ownerId));
@@ -1228,6 +1258,11 @@
     clearFlowsWatchlist,
     flowsWatchlistSaved,
     onFlowsWatchlist,
+    flowsBooks,
+    setFlowsBooks,
+    clearFlowsBooks,
+    flowsBooksSaved,
+    onFlowsBooks,
     placement,
     setPlacement,
     syncGeneration,
