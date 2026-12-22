@@ -122,7 +122,7 @@
   const SPAN = 12;
   function bell(s, box) {
     const c = line(box, 0, SPAN), g = s.size - 1, v = s.ranked[g], sd = MEAN / Math.sqrt(s.size),
-      pitch = clamp(Math.sqrt(box.h * 0.86 * MEAN / Math.sqrt(EACH) * box.w / SPAN * 2.5066 / LOTS), 6, 22),
+      pitch = clamp(Math.sqrt(box.h * 0.86 * MEAN / Math.sqrt(EACH) * box.w / SPAN * 2.5066 / LOTS), 6, box.W < 2000 ? 22 : 29),
       cols = Math.max(12, Math.round(box.w / pitch)), pile = math.pile(v, 0, c.hi, cols), pw = box.w / cols,
       dy = Math.min(pitch, box.h * 0.97 / pile.most), top = LOTS * pw / c.ppu * dy;
     let own = 0;
