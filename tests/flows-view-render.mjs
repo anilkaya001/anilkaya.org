@@ -2,458 +2,443 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { ROOT, NAME, DAYS, GONE, card, quotes, truth, world, settled, after, state } from "./lib/view-world.mjs";
-import { VIEW, presetView, viewPdf, viewCdf, ratioAt } from "../shared/flows-quant-view.js";
-import { audit, focusAudit } from "./lib/design2-audit.mjs";
-import { STRATEGY_TICKER, strategyWorld } from "./lib/design2-world.mjs";
-import { FLOWS_PAGES, designShell } from "../shared/flows-pages.js";
-import { optionSymbol } from "../shared/flows-quotes.js";
+import { ROOT, NAME, OTHER, DAYS, GONE, LIVE, SPOT, WALLS, card, quotes, quoteRows, strips, truth, worth, crossed, payOf, world, settled, after, state } from "./lib/view-world.mjs";
+import { texts, numbers, picture, clear, fits, drag, sentence, px, odds, money, MINUS, DASH } from "./lib/view-checks.mjs";
+import { VIEW, presetView, viewCdf, ratioAt, pricesOf } from "../shared/flows-quant-view.js";
+import { focusAudit } from "./lib/design2-audit.mjs";
 
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const NAMES = [["open", "hand", "look", "keys"], ["sad", "fit", "lab"], ["plants-a"], ["plants-b"]], argv = process.argv.join(" "), one = /--part=(\d)\/(\d)(?=\s|$)/.exec(argv), some = /--only=([\w,-]+)/.exec(argv);
-if (one) assert.ok(Number(one[2]) === NAMES.length && one[1] >= 1 && one[1] <= NAMES.length, `the parts are 1/${NAMES.length} to ${NAMES.length}/${NAMES.length}`);
-const RUNS = some ? some[1].split(",") : one ? NAMES[one[1] - 1] : NAMES.flat(), runs = (name) => RUNS.includes(name);
-const picked = (flag) => { const a = process.argv.find((v) => v.startsWith(flag + "=")); return new RegExp(a ? a.slice(flag.length + 1) : "."); }, sized = (rows) => rows.filter(([w, h]) => picked("--size").test(`${w}x${h}`));
-let checks = 0;
+const PARTS = [["open"], ["hand"], ["sad"], ["fit"]], one = /--part=(\d)\/(\d)(?=\s|$)/.exec(process.argv.join(" ")), some = /--only=([\w,]+)/.exec(process.argv.join(" "));
+if (one) assert.ok(Number(one[2]) === PARTS.length && one[1] >= 1 && one[1] <= PARTS.length, `the parts are 1/${PARTS.length} to ${PARTS.length}/${PARTS.length}`);
+const RUNS = some ? some[1].split(",") : one ? PARTS[one[1] - 1] : PARTS.flat(), runs = (name) => RUNS.includes(name);
+const flag = (name) => { const a = process.argv.find((v) => v.startsWith("--" + name + "=")); return new RegExp(a ? a.slice(name.length + 3) : "."); };
+let checks = 0, planted = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const clean = (faults, m) => { assert.deepEqual(faults, [], m); checks++; };
-const MINUS = "\u2212", DASH = "\u2014";
-const px = (v) => v.toFixed(2), pct = (v) => Math.round(v * 100) + "%";
-const odds = (v) => (v >= 0.995 && v < 1 ? ">99%" : v > 0 && v < 0.005 ? "<1%" : pct(v));
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
-
-const texts = (page) => page.evaluate(() => {
-  const t = (id) => document.getElementById(id).textContent, all = (sel) => [...document.querySelectorAll(sel)];
-  return {
-    state: document.getElementById("vwMain").dataset.state, sum: t("vwSum"), say: all("#vwSay dd").map((d) => d.textContent), at: t("vwAt"), title: t("vwTitle"), fit: document.querySelector("#vwFit strong").textContent, why: t("vwWhy"),
-    guide: all("#vwGuide li").map((l) => l.textContent), legs: all("#vwLegs li").map((l) => [l.dataset.side, l.children[1].textContent, l.children[2].textContent]),
-    figs: Object.fromEntries(all("#vwFigs > div").map((d) => [d.querySelector("dt").textContent, [d.querySelector("dd span").textContent, d.querySelector("dd small").textContent, d.dataset.tone || ""]])),
-    others: all("#vwOthers .vw-other").map((b) => [b.querySelector("b").textContent, b.querySelector("small").textContent, b.querySelector("strong").textContent]),
-    lab: document.getElementById("vwLab").hidden ? null : document.getElementById("vwLab").getAttribute("href"), chips: all("#vwExps button").map((b) => [b.dataset.e, b.getAttribute("aria-checked"), b.textContent]),
-    pressed: all("#vwPresets [aria-pressed=true]").map((b) => b.dataset.p), off: all("#vwPresets button").filter((b) => b.disabled).map((b) => b.dataset.p), presets: all("#vwPresets button").map((b) => b.dataset.p),
-    grips: all(".vw-h").map((b) => ({ text: b.querySelector("b").textContent, now: Number(b.getAttribute("aria-valuenow")), said: b.getAttribute("aria-valuetext"), name: b.getAttribute("aria-label"), hidden: b.hidden })),
-    strip: [...document.getElementById("vwStrip").children].map((e) => e.textContent), px: t("vwPx"), url: location.search, canvas: document.getElementById("vwCanvas").getAttribute("aria-label"), offText: document.getElementById("vwOff") ? t("vwOff") : null,
-  };
-});
-const pay = (legs, cost, S) => legs.reduce((v, l) => v + l.qty * (l.type === "C" ? Math.max(S - l.K, 0) : Math.max(l.K - S, 0)), 0) * 100 - cost;
-const whole = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + Math.abs(v).toLocaleString("en-US");
-const usd = (v, signed) => (v < 0 ? MINUS : signed && v > 0 ? "+" : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US"), exact = (v) => "$" + (v < 1000 ? v.toFixed(2) : Math.round(v).toLocaleString("en-US"));
-const cdfAt = (law, S) => law.cdf(Math.log(S / law.F));
-
-function sentence(market, mine) {
-  const L = Math.log, up = (p) => L(p[2] / p[1]), low = (p) => L(p[1] / p[0]), move = mine[1] / market[1] - 1, width = L(mine[2] / mine[0]) / L(market[2] / market[0]) - 1, lean = L((up(mine) / up(market)) / (low(mine) / low(market)));
-  const bits = [];
-  if (Math.abs(move) >= 5e-4) bits.push((Math.abs(move) * 100).toFixed(1) + "% " + (move > 0 ? "higher" : "lower"));
-  if (Math.abs(width) >= 5e-3) bits.push(Math.round(Math.abs(width) * 100) + "% " + (width > 0 ? "wider" : "narrower"));
-  if (Math.abs(lean) >= Math.log(1.06)) bits.push(lean > 0 ? "leaning up" : "leaning down");
-  return bits.length ? "Your view: " + bits.join(", ") : "The market's own view";
-}
-
-async function readsAs(page, want, label) {
-  const d = await texts(page), out = [], miss = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`${label}: ${what} ${JSON.stringify(a)} against ${JSON.stringify(b)}`); };
-  miss("market range", d.say[0], px(want.market[0]) + " to " + px(want.market[2]));
-  miss("your range", d.say[1], px(want.prices[0]) + " to " + px(want.prices[2]));
-  miss("handles", d.grips.map((g) => g.text), want.prices.map(px));
-  miss("sentence", d.sum, sentence(want.market, want.prices));
-  const best = want.cards[0];
-  if (!best) { miss("title with no structure", d.title, DASH); miss("lab link with no structure", d.lab, null); return out; }
-  const legs = best.legs, cost = legs.reduce((v, l) => v + l.qty * (l.qty > 0 ? l.ask : l.bid), 0) * 100, ks = [0.01, ...legs.map((l) => l.K).sort((a, b) => a - b), 1e6], pays = ks.map((k) => pay(legs, cost, k)), worst = Math.min(...pays), top = pays[pays.length - 1] > pays[pays.length - 2] + 1 ? null : Math.max(...pays);
-  miss("structure", d.title, best.name);
-  miss("legs", d.legs, legs.map((l) => [l.qty > 0 ? "buy" : "sell", (l.qty > 0 ? "+" : MINUS) + Math.abs(l.qty) + (l.type === "C" ? " call " : " put ") + String(l.K), px(l.qty > 0 ? l.ask : l.bid)]));
-  miss("fit", d.fit, pct(best.fit));
-  miss("cost", d.figs[cost >= 0 ? "Debit" : "Credit"], [usd(Math.abs(cost)), "", ""]);
-  miss("worst loss", d.figs["Worst loss"], [usd(worst, true), "", "down"]);
-  miss("best gain", d.figs["Best gain"], top === null ? ["No cap", "", ""] : [usd(top, true), "", "up"]);
-  const evens = (d.figs.Breakevens || d.figs.Breakeven)[0].split(", ").map(Number);
-  if (evens.some((b) => Math.abs(pay(legs, cost, b)) > 0.51 * legs.length)) out.push(`${label}: a printed breakeven does not break even`);
-  const grid = Array.from({ length: 60001 }, (_, i) => want.law.F * Math.exp(want.law.lo * 2.4 + (want.law.hi - want.law.lo) * 2.4 * i / 60000));
-  const chance = (cdf) => { let v = pay(legs, cost, 0.01) > 0 ? cdf(grid[0]) : 0; for (let i = 1; i < grid.length; i++) if (pay(legs, cost, (grid[i] + grid[i - 1]) / 2) > 0) v += cdf(grid[i]) - cdf(grid[i - 1]); return v + (pays[pays.length - 1] > 0 ? 1 - cdf(grid[grid.length - 1]) : 0); };
-  const mine = chance((S) => viewCdf(want.law, want.view, Math.log(S / want.law.F))), theirs = chance((S) => cdfAt(want.law, S)), said = d.figs["Chance of profit"];
-  if (!near(Number(said[0].replace("%", "")), mine * 100, 0.75) || !near(Number(said[1].replace(/\D/g, "")), theirs * 100, 0.75)) out.push(`${label}: chance ${said} against ${mine} and ${theirs}`);
-  miss("stake", d.figs["Growth-best stake"], [pct(Math.min(best.share, VIEW.SHARE_CAP)), (best.share > VIEW.SHARE_CAP ? "capped" : "arithmetic") + ", not advice", ""]);
-  miss("runners-up", d.others.map((o) => [o[0], o[2]]), want.cards.slice(1).map((c) => [c.name, pct(c.fit)]));
-  const link = new URL(d.lab, "https://example.test").searchParams;
-  miss("lab link", [link.get("view"), link.get("t"), link.get("s"), link.get("expiry"), link.get("legs")], ["lab", NAME, "custom", want.row.expiry, legs.map((l) => NAME + want.row.expiry.slice(2).replace(/-/g, "") + l.type + String(Math.round(l.K * 1000)).padStart(8, "0") + "@" + l.qty).join(",")]);
-  return out;
-}
-
-async function drawnAs(page, want, label) {
-  const got = await page.evaluate(() => {
-    const s = window.FlowsUI.view.stage, L = s.layout, at = [], hues = [];
-    for (let k = 1; k < 20; k++) { const x = L.W * k / 20; at.push([s.priceAt(x), L.base - s.at(s.market, x), L.base - s.at(s.yours, x)]); }
-    const lit = (x, y) => { const p = s.pixel(x, y); return [p[0] * p[3] / 255, p[1] * p[3] / 255, p[2] * p[3] / 255]; };
-    for (let k = 8; k < L.W - 8; k += 6) { const m = s.at(s.market, k), y = s.at(s.yours, k); if (Math.abs(m - y) > 26) hues.push([m < y ? "less" : "more", lit(k, m + (y - m) * (m < y ? 0.22 : 0.78))]); }
-    const line = [0.3, 0.5, 0.7].map((k) => { const x = L.W * k + 3, y = s.at(s.yours, x), sum = (p) => p[0] + p[1] + p[2]; return [sum(lit(x, y)), sum(lit(x, y + 60))]; });
-    return { at, hues, line, span: s.span, base: L.base, top: L.top };
-  });
-  const out = [], q = (S) => want.law.pdf(Math.log(S / want.law.F)) / S, p = (S) => viewPdf(want.law, want.view, Math.log(S / want.law.F)) / S, scale = got.at.reduce((v, [S, m]) => (q(S) > v[0] ? [q(S), m / q(S)] : v), [0, 0])[1];
-  for (const [S, m, y] of got.at) { if (!near(m, q(S) * scale, 2.2)) out.push(`${label}: the glass stands ${m.toFixed(1)} px at ${S.toFixed(2)}, its density says ${(q(S) * scale).toFixed(1)}`); if (!near(y, p(S) * scale, 2.2)) out.push(`${label}: the light stands ${y.toFixed(1)} px at ${S.toFixed(2)}, your density says ${(p(S) * scale).toFixed(1)}`); }
-  for (const [side, [r, , b]] of got.hues) if (side === "more" ? !(b > r + 3) : !(r > b)) out.push(`${label}: where you think ${side} likely the gap is lit ${r.toFixed(0)} red and ${b.toFixed(0)} blue`);
-  for (const [on, off] of got.line) if (!(on > off + 150)) out.push(`${label}: your line is not brighter than the glass under it (${on.toFixed(0)}, ${off.toFixed(0)})`);
-  return out;
-}
-
-const labelsClear = (page, label) => page.evaluate((name) => {
-  const s = window.FlowsUI.view.stage, L = s.layout, all = s.labels, out = [];
-  all.forEach((a, i) => {
-    if (a.a < 0 || a.b > L.W || a.c < 0 || a.d > L.H) out.push(`${name}: "${a.text}" leaves the stage`);
-    if (a.text[0] === "+" && a.c < L.base + (L.phone ? 36 : 40) - 1) out.push(`${name}: "${a.text}" stands in the row of the axis`);
-    if (a.c > L.base + (L.phone ? 36 : 40) - 1) for (const [line, ys] of [["structure", s.pay], ["ideal payoff", s.ideal]]) {
-      const under = Array.from({ length: Math.ceil((a.b - a.a) / 2) }, (_, k) => s.at(ys, a.a + 2 * k)).filter((y) => y > a.c + 3 && y < a.d - 3).length * 2 / (a.b - a.a);
-      if (under > 0.25) out.push(`${name}: the ${line} runs through "${a.text}"`);
-    }
-    for (const b of all.slice(i + 1)) if (Math.min(a.b, b.b) - Math.max(a.a, b.a) > 1 && Math.min(a.d, b.d) - Math.max(a.c, b.c) > 3) out.push(`${name}: "${a.text}" lies on "${b.text}"`);
-  });
-  if (!all.length) out.push(name + ": no label was drawn");
-  return out;
-}, label);
-
-const fits = async (page, label, { scrolls = false } = {}) => {
-  const a = await page.evaluate(audit), out = [];
-  if (a.h1 !== 1) out.push(`${label}: ${a.h1} h1`);
-  if (a.sw > a.iw) out.push(`${label}: ${a.sw - a.iw} px of sideways scroll`);
-  if (!scrolls && a.sh > a.ih) out.push(`${label}: the page scrolls ${a.sh - a.ih} px`);
-  for (const c of a.clipped) out.push(`${label}: ${c}`);
-  for (const s of a.small) out.push(`${label}: small target ${s}`);
-  out.push(...(await page.evaluate(() => ["vwLegs", "vwFigs", "vwOthers", "vwIn"].map((id) => document.getElementById(id)).filter((e) => e.getClientRects().length && e.scrollHeight - e.clientHeight > 1).map((e) => e.id + " spills " + (e.scrollHeight - e.clientHeight) + " px onto the row under it"))).map((m) => `${label}: ${m}`));
-  const card = await page.evaluate(() => { const c = document.getElementById("vwFlow"), e = document.getElementById("vwEnd").getBoundingClientRect(), s = document.getElementById("vwStage").getBoundingClientRect(); return [getComputedStyle(c).overflowY === "auto" ? c.scrollHeight - c.clientHeight : 0, e.bottom - s.bottom]; });
-  if (card[0] > 1) out.push(`${label}: the card hides ${card[0]} px`);
-  if (card[1] > 1) out.push(`${label}: the presets leave the stage by ${card[1]} px`);
-  return out;
-};
-
-async function headFaults(page, phone) {
-  const row = await page.evaluate(() => [...document.querySelectorAll(".vw-head > h1, .vw-head > form, .vw-head > nav")].map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.y + r.height / 2); }));
-  return (phone ? Math.abs(row[0] - row[2]) < 6 && row[1] > row[0] + 30 : Math.max(...row) - Math.min(...row) < 6) ? [] : [`the title, the name and the switch stand at ${row}`];
-}
-
-const towers = (page) => page.evaluate(() => new Promise((done) => {
-  const s = window.FlowsUI.view.stage, L = s.layout, plot = document.getElementById("vwPlot"), real = performance.now.bind(performance);
-  let late = 0, most = 0, n = 0;
-  performance.now = () => real() + 40 * late++;
-  const tick = () => {
-    most = Math.max(most, (L.top - Math.min(...s.yours)) / (L.base - L.top));
-    if (n < 24) for (let k = 0; k < 4; k++) plot.dispatchEvent(new WheelEvent("wheel", { deltaY: n % 6 < 3 ? -60 : 60, bubbles: true, cancelable: true }));
-    if (++n < 28) requestAnimationFrame(tick); else { performance.now = real; done(most > 0.08 ? [`the curve stands ${Math.round(most * 100)}% above its place while the search is slow`] : []); }
-  };
-  requestAnimationFrame(tick);
-}));
-
-async function drag(page, h, dx, { steps = 8, from = null } = {}) {
-  const [x, y] = from || await page.evaluate((k) => { const r = document.querySelector(`.vw-h[data-h="${k}"] i`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, h);
-  const was = await state(page);
-  await page.mouse.move(x, y); await page.mouse.down();
-  for (let k = 1; k <= steps; k++) await page.mouse.move(x + dx * k / steps, y);
-  await page.waitForFunction(() => !window.FlowsUI.view.state().busy, null, { timeout: 15000 });
-  const want = await page.evaluate(([px0, d]) => { const s = window.FlowsUI.view.stage, r = document.getElementById("vwPlot").getBoundingClientRect(); return [s.priceAt(px0 - r.x), s.priceAt(px0 - r.x + d)]; }, [x, dx]);
-  await after(page, () => page.mouse.up());
-  return { was, now: await state(page), want };
-}
-async function stirs(page) {
-  await page.evaluate(() => { window.__stirs = []; new MutationObserver((l) => window.__stirs.push(...l.map((m) => m.attributeName + " of " + (m.target.id || m.target.className)))).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden", "inert", "class", "open", "data-on", "aria-hidden", "aria-selected"] }); });
-  await drag(page, 1, 50, { steps: 10 });
-  const seen = await page.evaluate(() => window.__stirs);
-  return [...new Set(seen)].filter((m) => seen.filter((x) => x === m).length > 2).map((m) => "a drag keeps writing " + m);
-}
-async function dragFaults(page, first = false) {
-  const out = [], miss = (m) => { if (first) throw new Error(m); out.push(m); };
-  const mid = await drag(page, 1, 90);
-  if (!near(mid.now.prices[1], mid.was.prices[1] * mid.want[1] / mid.want[0], 0.03)) miss(`the middle handle went to ${mid.now.prices[1]}, the pointer to ${mid.want[1]}`);
-  if (!near(mid.now.view.sL, mid.was.view.sL, 1e-9) || !near(mid.now.view.sR, mid.was.view.sR, 1e-9)) miss("moving the curve changed its width");
-  if (mid.now.preset !== null || (await texts(page)).pressed.length) miss("a preset stays pressed after a drag");
-  const low = await drag(page, 0, -40);
-  if (!near(low.now.prices[0], low.want[1], 0.05)) miss(`the 10% handle went to ${low.now.prices[0]}, the pointer to ${low.want[1]}`);
-  if (!near(low.now.prices[1], low.was.prices[1], 0.02) || !near(low.now.prices[2], low.was.prices[2], 0.02)) miss(`the 10% handle moved the others: ${low.was.prices} to ${low.now.prices}`);
-  const high = await drag(page, 2, 40);
-  if (!near(high.now.prices[2], high.want[1], 0.05)) miss(`the 90% handle went to ${high.now.prices[2]}, the pointer to ${high.want[1]}`);
-  if (!near(high.now.prices[0], high.was.prices[0], 0.02) || !near(high.now.prices[1], high.was.prices[1], 0.02)) miss(`the 90% handle moved the others: ${high.was.prices} to ${high.now.prices}`);
-  const box = await page.evaluate(() => { const r = document.getElementById("vwPlot").getBoundingClientRect(), s = window.FlowsUI.view.stage; return [r.x + s.layout.W * 0.86, r.y + s.layout.top + 20]; });
-  const whole = await drag(page, 1, -70, { from: box });
-  if (!near(Math.log(whole.now.prices[1] / whole.was.prices[1]), Math.log(whole.want[1] / whole.want[0]), 2e-3) || !near(whole.now.view.sR, whole.was.view.sR, 1e-9)) miss("a drag away from the handles does not move the whole curve");
-  const q = new URLSearchParams((await texts(page)).url), p = (q.get("p") || "").split(",").map(Number);
-  if (q.get("t") !== NAME || q.get("e") !== DAYS.month || p.length !== 3 || p.some((v, i) => !near(v, whole.now.prices[i], 0.0051))) miss(`the address holds ${q} after the drags`);
-  return out;
-}
-
-async function keyFaults(page, first = false) {
-  const out = [], miss = (m) => { if (first) throw new Error(m); out.push(m); }, sd = truth(DAYS.month).law.sd, step = Math.exp(0.02 * sd);
-  await page.focus('.vw-h[data-h="1"]');
-  let was = await state(page);
-  const press = async (key) => { await after(page, () => page.keyboard.press(key)); const now = await state(page), pair = [was, now]; was = now; return pair; };
-  let [a, b] = await press("ArrowRight");
-  if (!near(b.prices[1] / a.prices[1], step, 1e-6)) miss(`one arrow moves the middle by ${b.prices[1] / a.prices[1]}, not ${step}`);
-  const d = await texts(page);
-  d.grips.forEach((g, i) => { if (g.now !== Math.round(b.prices[i] * 100) / 100 || g.said !== px(b.prices[i]) + ", the market's is " + px(b.market[i])) miss(`handle ${i} says ${g.now}, "${g.said}"`); });
-  [a, b] = await press("Shift+ArrowLeft");
-  if (!near(b.prices[1] / a.prices[1], step ** -5, 1e-6)) miss("Shift and an arrow is not five steps back");
-  [a, b] = await press("PageUp");
-  if (!near(b.prices[1] / a.prices[1], step ** 10, 1e-6)) miss("Page Up is not ten steps");
-  [a, b] = await press("+");
-  if (!near(b.view.sL / a.view.sL, 1.04, 1e-6) || !near(b.view.sR / a.view.sR, 1.04, 1e-6)) miss("plus does not widen both ends by 4%");
-  [a, b] = await press("-");
-  if (!near(b.view.sL * 1.04, a.view.sL, 1e-6)) miss("minus does not undo plus");
-  await page.focus('.vw-h[data-h="0"]');
-  [a, b] = await press("ArrowLeft");
-  if (!near(b.prices[0] / a.prices[0], 1 / step, 2e-4) || !near(b.prices[2], a.prices[2], 0.01)) miss("an arrow on the 10% handle does not move it alone");
-  [a, b] = await press("Home");
-  if (!near(b.prices[0], b.market[0], 0.01)) miss("Home does not return a handle to the market's own price");
-  const spoken = await page.evaluate(() => [...document.querySelectorAll('[role="status"], [aria-live]')].map((e) => e.textContent).join("|"));
-  if (!spoken.includes(b.cards[0].name)) miss("the nearest structure is not announced after a key");
-  return out;
-}
+const press = (page, id) => after(page, () => page.click(`#vwPresets [data-p="${id}"]`)), expiry = (page, day) => after(page, () => page.click(`#vwExps [data-e="${day}"]`));
 
 const W = await world();
+const VIEWJS = "assets/js/flows-view.js", KIT = "assets/js/flows-view-kit.js", STAGE = "assets/js/flows-view-stage.js", CARD = "assets/js/flows-view-card.js", CSS = "assets/css/flows-lux-view.css", LEAF = "assets/js/flows-quant-view.bundle.js";
 const served = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
-const swap = (file, pairs) => { let s = served(file); for (const [a, b] of pairs) { const n = s.split(a).length - 1; assert.equal(n, 1, `PLANT: ${JSON.stringify(a.slice(0, 70))} is in ${file} ${n} times`); s = s.replace(a, () => b); } return { ["/" + file]: s }; };
+const swap = (file, pairs) => { let s = served(file); for (const [a, b] of pairs) { const n = s.split(a).length - 1; assert.equal(n, 1, `PLANT: ${JSON.stringify(a.slice(0, 80))} is in ${file} ${n} times`); s = s.replace(a, () => b); } return { ["/" + file]: s }; };
+const leaf = (body) => ({ ["/" + LEAF]: served(LEAF) + `;(() => { const was = FlowsQuant.view, make = was.createSearch, next = { ...was }; next.createSearch = (...a) => { const s = make(...a), out = { ...s }; ${body} return out; }; FlowsQuant.view = next; })();` });
+async function plants(rows) {
+  const missed = [];
+  for (const [name, files, judge, o = {}] of rows.filter(([n]) => flag("plant").test(n))) {
+    const m = await W.open({ ...o, files, settle: false });
+    let faults;
+    try { await settled(m.page); faults = await judge(m); } catch (e) { faults = [String(e.message).split("\n")[0]]; }
+    if (faults.length) planted++; else missed.push(name);
+    if (process.env.PLANTS) console.log(`  ${name}: ${faults.length ? faults[0].slice(0, 200) : "NOT CAUGHT"}`);
+    await m.ctx.close();
+  }
+  clean(missed, "EVERY PLANTED WRONG BUILD fails its check");
+}
 
 if (runs("open")) {
+  const live = { lk: () => strips() };
   const m = await W.open({ search: "" });
-  clean(m.errors, "OPENING: no page error");
-  const reads = m.asked.filter((a) => !/^(names|meta|now|lk)\b/.test(a));
-  eq([reads.slice(0, 3).sort(), ...reads.slice(3)], [["board?side=long", "board?side=short", "ideas"], "card?t=" + NAME, "quotes?t=" + NAME + "&exp=" + DAYS.month], "with no name it opens on the strongest idea of the night, reading its card once and one expiry's quotes");
+  const reads = m.asked.filter((a) => !/^(names|meta|now)\b/.test(a));
+  eq([reads.slice(0, 3).sort(), reads.slice(3).sort()], [["board?side=long", "board?side=short", "ideas"], ["card?t=" + NAME, "lk?k=strips", `quotes?t=${NAME}&exp=${DAYS.month}&session=2026-12-18`]], "with no name it opens on the strongest idea of the night, reading its card, one expiry's quotes of the card's own session and the live price, once each");
   const want = truth(DAYS.month), d = await texts(m.page);
   eq(d.chips.map((c) => c[0]), Object.values(DAYS).filter((x) => !GONE.includes(x)), "CHIPS: an expiry of today and a kinked curve are not offered");
-  eq(d.chips.filter((c) => c[1] === "true").map((c) => c[0]), [DAYS.month], "and it opens on the monthly expiry nearest thirty days");
-  eq(d.chips.map((c) => c[2]), ["Dec 3110d", "Jan 1525d", "Feb 1960d"], "each chip with its day and the days to it");
-  eq([d.pressed, d.off], [["site"], ["report"]], "the site's own law is drawn first, and no report falls before this expiry");
-  clean(await readsAs(m.page, want, "site law"), "NUMBERS: ranges, handles, structure, legs, money, chances, runners-up and lab link are the leaf's and add up from the legs");
-  clean(await drawnAs(m.page, want, "site law"), "PICTURE: both curves stand at their densities, ice where you think more likely, amber where less");
-  clean(await labelsClear(m.page, "site law"), "LABELS: none lies on another and none leaves the stage");
-  eq([d.at, d.px], ["at stored quotes, 23:38 TRT", "100.40at 23:38 TRT, Dec 18"], "the quotes' and the price's own time are said in TRT");
-  ok(d.canvas.includes(px(want.market[0])) && d.canvas.includes(want.cards[0].name), "the canvas has a sentence for a screen reader");
+  eq([d.on, d.chips.map((c) => c[2])], [DAYS.month, ["Dec 3113d", "Jan 1528d", "Feb 1963d"]], "it opens on the monthly expiry nearest thirty days, each chip with the days its curve was drawn with, counted from the quotes");
+  eq([d.pressed, d.shut, d.bare], [["site"], ["report"], true], "the site's own law stands first, and no report falls before this expiry");
+  clean(await numbers(m.page, want, "site"), "OPENING: it is called the site's law and never the reader's view, with no direction, no growth and no stake; every figure is worked at the quotes printed");
+  clean(await picture(m.page, want, "site"), "PICTURE: both curves stand at their densities, the payoff and the ideal at what they pay, each light in the colour of what the structure makes there, the walls at the prices of the name's own page");
+  clean(await clear(m.page, "site"), "LABELS: none lies on another, on a grip or under the payoff, and none leaves the picture");
+  eq([d.px, d.rowsN, d.rows[0]], ["100.40Dec 18, 23:38 TRT", "chance below, and what it pays", ["Price", "Options", "Site's law", "Ideal", "Structure"]], "the price has its day and time in TRT, and the table says what it holds");
+  const c0 = want.cards[0], cost = crossed(c0.legs) * 100;
+  clean(d.rows.slice(1).filter(([p, a, b, r, z]) => { const S = Number(p), x = Math.log(S / want.law.F); return a !== odds(want.law.cdf(x)) || b !== odds(viewCdf(want.law, want.view, x)) || !near(Number(r.replace("\u00d7", "")), ratioAt(want.law, want.view, x), 0.0051) || z !== money(payOf(c0.legs, S) * 100 - cost); }), "TABLE: every row from the laws and the legs");
   eq([d.url, (await state(m.page)).user], [`?t=${NAME}&e=${DAYS.month}`, false], "ADDRESS: name and expiry, and no prices until the reader acts");
-  ok((await m.page.context().cookies()).some((c) => c.name === "fx_name" && c.value === NAME && c.path === "/flows"), "the name is kept in a first-party cookie for the next visit");
+  ok((await m.ctx.cookies()).some((c) => c.name === "fx_name" && c.value === NAME && c.path === "/flows"), "the name is kept in a first-party cookie for the next visit");
   for (const id of ["market", "higher", "lower", "quiet", "wild"]) {
-    await after(m.page, () => m.page.click(`#vwPresets [data-p="${id}"]`));
-    const t = truth(DAYS.month, id);
-    clean(await readsAs(m.page, t, id), `PRESET ${id}: the leaf's view and its structure`);
-    clean(await labelsClear(m.page, id), `PRESET ${id}: labels clear`);
+    await press(m.page, id);
+    const t = truth(DAYS.month, id), kind = id === "market" ? "market" : "mine";
+    clean([...await numbers(m.page, t, kind, id), ...await picture(m.page, t, kind, id), ...await clear(m.page, id)], `PRESET ${id}: its words, figures and picture`);
     eq((await texts(m.page)).pressed, [id], `PRESET ${id}: is the one pressed`);
-    if (id === "market") {
-      const e = await texts(m.page);
-      eq([e.why, e.guide.length, Object.keys(e.figs)[0], e.strip[0]], ["Your view is the market's.", 3, "Market-implied by", "Your view is the market's."], "with the market's own view it says how to draw and what the market implies");
-      const law = t.law, up = 1 - cdfAt(law, 110.44), above = 1 - cdfAt(law, 105);
-      eq([e.figs["Up 10% or more"][0], e.figs["Above the call wall, 105"][0], e.figs["One standard deviation"][0]], [pct(up), pct(above), "\u00b1" + (law.sd * 100).toFixed(1) + "%"], "from its own law");
-    } else clean(await drawnAs(m.page, t, id), `PRESET ${id}: drawn at its densities`);
+    if (id !== "market") continue;
+    const e = await texts(m.page), law = t.law, below = (S) => law.cdf(Math.log(S / law.F)), two = (law.at(0.84) - law.at(0.16)) / 2;
+    eq([e.why, e.guide.length, e.figs], ["Your view is the market's.", 3, { "Two in three outcomes, within": ["\u00b1" + (two * 100).toFixed(1) + "%", ""], [`Above the call wall, ${WALLS.call}`]: [odds(1 - below(WALLS.call)), ""], [`Below the put wall, ${WALLS.put}`]: [odds(below(WALLS.put)), ""], "Up 10% or more": [odds(1 - below(SPOT * 1.1)), ""], "Down 10% or more": [odds(below(SPOT * 0.9)), ""] }], "with the market's own view it says how to draw and what options imply, at the same walls");
   }
-  await after(m.page, () => m.page.click(`#vwExps [data-e="${DAYS.late}"]`));
-  clean(await readsAs(m.page, truth(DAYS.late, "wild"), "late, wild"), "EXPIRY: another expiry keeps the preset and asks its own quotes");
-  ok(m.asked.includes(`quotes?t=${NAME}&exp=${DAYS.late}`) && m.asked.filter((a) => a.startsWith("card")).length === 1, "with one more read and no second card");
-  await after(m.page, () => m.page.click('#vwPresets [data-p="report"]'));
-  clean(await readsAs(m.page, truth(DAYS.late, "report"), "report"), "PRESET report: the report's implied variance, half as much again");
+  await press(m.page, "site");
   await after(m.page, () => m.page.click("#vwOthers button"));
-  const listed = truth(DAYS.late, "report").cards, o = await texts(m.page);
-  eq([o.title, o.fit, o.others.map((c) => [c[0], c[2]])], [listed[1].name, pct(listed[1].fit), listed.filter((c, i) => i !== 1).map((c) => [c.name, pct(c.fit)])], "RUNNER-UP: a tap puts it in the card and the winner among the others");
+  clean(await numbers(m.page, want, "site", "second", { pick: 1 }), "RUNNER-UP: a press puts it in the card under its own place, with its own legs, money and chances, and the winner among the others");
+  clean(await picture(m.page, want, "site", "second", { pick: 1 }), "and in the picture");
+  const link = (await texts(m.page)).url;
+  ok(new URLSearchParams(link).get("s") === want.cards[1].shape, "ADDRESS: the structure picked goes with it");
+  await expiry(m.page, DAYS.late);
+  clean([...await numbers(m.page, truth(DAYS.late), "site", "Feb 19"), ...await clear(m.page, "Feb 19")], "EXPIRY: another expiry keeps the site's law and asks its own quotes");
+  await press(m.page, "report");
+  clean([...await numbers(m.page, truth(DAYS.late, "report"), "mine", "report"), ...await picture(m.page, truth(DAYS.late, "report"), "mine", "report")], "PRESET report: the report's implied variance, half as much again");
+  eq(await m.page.getAttribute('#vwPresets [data-p="report"]', "title"), "The Feb 3 reaction moves half as much again as options imply", "and it names the day of the reaction, not of the report");
+  ok(m.asked.filter((a) => a.startsWith("card")).length === 1 && m.asked.filter((a) => a.startsWith("quotes")).length === 2, "READS: one card and one read an expiry");
+  clean(m.errors, "no page error");
   await m.ctx.close();
+
+  const n = await W.open({ search: link, api: live }), e = await texts(n.page);
+  eq([e.title, e.head, e.on], [want.cards[1].name, "Second nearest", DAYS.month], "SHARED ADDRESS: opens on the structure that was picked");
+  eq(e.px, "103.15Dec 21, 18:05 TRT", "LIVE: a price of a later session is the price now, with its own day and time");
+  clean(await picture(n.page, want, "site", "live", { live: LIVE.px, pick: 1 }), "it stands on the picture beside the price at the quotes, which the curve and the trade keep");
+  await expiry(n.page, DAYS.late);
+  eq((await texts(n.page)).px, "103.15Dec 21, 18:05 TRT", "and it stays when another expiry is pressed");
+  await n.ctx.close();
+  let answer = null;
+  const slow = { lk: () => new Promise((r) => { answer = () => r(strips()); }) }, lands = async (m) => { await expiry(m.page, DAYS.late); answer(); await m.page.waitForTimeout(400); const x = (await texts(m.page)).px; return x === "103.15Dec 21, 18:05 TRT" ? [] : [`the live price came after the press and the page shows ${x}`]; }, y = await W.open({ api: slow });
+  clean(await lands(y), "a live price that answers after another expiry was pressed is still shown");
+  await y.ctx.close();
+
+  const p = [90.5, 104, 121.25], g = await W.open({ search: `?t=${NAME}&e=2026-12-18&p=${p}` }), gone = await texts(g.page);
+  eq([gone.note, gone.on, gone.grips.map((x) => x.text), gone.url], ["Dec 18 has passed. Shown for Jan 15.", DAYS.month, p.map(px), `?t=${NAME}&e=2026-12-18&p=${p}`], "PAST EXPIRY: a shared view keeps its three prices, one line says what happened, and the address is left alone");
+  ok((await state(g.page)).user && /^Your view/.test(gone.sum), "and it is the reader's view");
+  await press(g.page, "lower");
+  const moved = await texts(g.page);
+  eq([moved.note, new URLSearchParams(moved.url).get("e")], [null, DAYS.month], "until the reader acts");
+  await g.ctx.close();
+
+  const rich = await W.open({ api: { quotes: (u) => quotes(u.searchParams.get("exp"), { off: 0.04 }) } });
+  await press(rich.page, "higher");
+  clean(await numbers(rich.page, truth(DAYS.month, "higher", { rows: quoteRows(DAYS.month, { off: 0.04 }) }), "mine", "dear quotes"), "DEAR QUOTES: the same holds where the quotes stand above the curve");
+  await rich.ctx.close();
+
+  const judge = (kind, id, o) => async (m) => { if (id) await press(m.page, id); const t = truth(DAYS.month, id || "site"); return [...await numbers(m.page, t, kind, "plant", o), ...await picture(m.page, t, kind, "plant", o), ...await clear(m.page, "plant")]; }, site = judge("site"), mine = (id) => judge("mine", id);
+  await plants([
+    ["the fit is worked at the dearer price and not at the quotes printed", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, fit: d.usedFit }; };"), site],
+    ["a fit over the ideal's is printed as 100%", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, fit: Math.min(1, d.fit) }; };"), site],
+    ["the growth of a larger stake stands beside the capped one", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, growth: d.full.growth }; };"), mine("lower")],
+    ["the runners-up stand in the order of another price", leaf("out.read = (...b) => { const r = s.read(...b); return { ...r, others: r.others.slice().reverse() }; };"), site],
+    ["the site's law is called the reader's view", swap(VIEWJS, [['st.preset === "site" ? "site" : "mine");', '"mine");']]), site],
+    ["a stake is offered on the site's law", { ...swap(VIEWJS, [["stakes: own ? st.search.stakes(st.out.rows[st.pick]) : null, own,", "stakes: st.search.stakes(st.out.rows[st.pick]), own,"]]), ...swap(CARD, [["stake(own ? stakes : null, card);", "stake(stakes, card);"]]) }, site],
+    ["the walls are those of the engine and not of the name's page", swap(VIEWJS, [["(Array.isArray(lv) ? lv : [])", '[{ kind: "call_wall", px: e.levels.callWall }, { kind: "put_wall", px: e.levels.putWall }]']]), site],
+    ["the runner-up is printed as the winner", swap(VIEWJS, [["const card = () => (st.out && st.out.cards[st.pick]) || null;", "const card = () => (st.out && (st.out.cards[1] || st.out.cards[0])) || null;"], ["pick: st.pick, span: st.goal", "pick: Math.min(1, st.out.cards.length - 1), span: st.goal"]]), site],
+    ["a bought leg shows its bid as the price used", swap(CARD, [['h("td", { class: buy ? null : "is-used" }, F.px(l.bid)), h("td", { class: buy ? "is-used" : null }, F.px(l.ask))', 'h("td", { class: buy ? "is-used" : null }, F.px(l.bid)), h("td", { class: buy ? null : "is-used" }, F.px(l.ask))']]), site],
+    ["the two chances are swapped", swap(VIEWJS, [["const w = c.chance.view,", "const w = c.chance.market,"]]), site],
+    ["the market's loss is the reader's gain", swap(CARD, [['"If the market is right instead: " + gain(card.against)', '"If the market is right instead: " + gain(card.growth)']]), mine("higher")],
+    ["the cap is reached and not said", swap(CARD, [['(cap ? ", the cap" : "")', '""']]), mine("higher")],
+    ["nothing says what the curve's own price makes of the fit", swap(CARD, [["show($(\"vwUsed\"), off);", "show($(\"vwUsed\"), false);"]]), site],
+    ["the payoff is drawn at half its height", swap(VIEWJS, [["const a = clamp(y(st.goalPay[i]),", "const a = clamp(y(st.goalPay[i] / 2),"]]), site],
+    ["the ideal is drawn upside down", swap(VIEWJS, [["b = clamp(y(st.goalIdeal[i]),", "b = clamp(y(-st.goalIdeal[i]),"]]), site],
+    ["the two curves are swapped", swap(VIEWJS, [["stage.market[i] = L.base - a / S[i] * k;", "stage.market[i] = L.base - b / S[i] * k;"], ["stage.yours[i] = L.base - b / S[i] * k;", "stage.yours[i] = L.base - a / S[i] * k;"]]), site],
+    ["the lights that gain are red", swap(STAGE, [['v > 0 ? "up" : "down", k = v === null', 'v > 0 ? "down" : "up", k = v === null']]), site],
+    ["the lights are the options' and not the view's", swap(STAGE, [["top = Math.ceil(c.has - 0.04);", "top = Math.ceil(c.had - 0.04);"], ["g.globalAlpha = k * clamp(c.has - r, 0, 1);", "g.globalAlpha = k * clamp(c.had - r, 0, 1) * 0;"]]), site],
+    ["a figure stands on another", swap(STAGE, [["const row = lanes.findIndex((r) => r.every(([a, b]) => left + w + 6 < a || left - 6 > b));", "const row = 0;"]]), (m) => clear(m.page, "plant"), { api: live, width: 390, height: 844, touch: true }],
+    ["the time of the quotes is not theirs", swap(VIEWJS, [["F.time(body.generatedAt)", "F.time(Date.now())"]]), site],
+    ["the chips count their days from today", swap(VIEWJS, [["(Number.isInteger(x.row.dte) ? x.row.dte : x.days)", "x.days"]]), async (m) => ((await texts(m.page)).chips[1][2] === "Jan 1528d" ? [] : ["the chip counts from today"])],
+    ["a kinked curve is offered", swap(VIEWJS, [["!V.smileGate(row.smile).sound || ", ""]]), async (m) => (await texts(m.page)).chips.map((x) => x[0]).filter((x) => GONE.includes(x))],
+    ["an expiry of today is offered", swap(VIEWJS, [["if (!(days >= 1) ||", "if (!(days >= 0) ||"]]), async (m) => (await texts(m.page)).chips.map((x) => x[0]).filter((x) => GONE.includes(x))],
+    ["the live price has no day", swap(VIEWJS, [["l ? F.day(l.session) + \", \" + F.time(l.at)", "l ? F.time(l.at)"]]), async (m) => ((await texts(m.page)).px === "103.15Dec 21, 18:05 TRT" ? [] : ["no day"]), { api: live }],
+    ["the live price is lost when an expiry is pressed", swap(VIEWJS, [["if (own !== st.opened || !s.ok) return;", "if (turn !== st.asked || !s.ok) return;"]]), lands, { api: slow }],
+    ["a view past its expiry is dropped", swap(VIEWJS, [["openExpiry(at, { p, turn });", "openExpiry(at, { p: asked < 0 ? null : p, turn });"]]), async (m) => ((await texts(m.page)).grips[1].text === "104.00" ? [] : ["the shared prices are gone"]), { search: `?t=${NAME}&e=2026-12-18&p=90.5,104,121.25` }],
+    ["a view past its expiry rewrites its address", swap(VIEWJS, [["if (!st.dead && next !== location.pathname + location.search)", "if (next !== location.pathname + location.search)"]]), async (m) => ((await texts(m.page)).url.includes("e=2026-12-18") ? [] : ["the address was rewritten"]), { search: `?t=${NAME}&e=2026-12-18&p=90.5,104,121.25` }],
+    ["the market's own curve is called a view", swap(VIEWJS, [['const kind = () => (st.preset === "market" ? "market" : ', "const kind = () => ("]]), judge("market", "market")],
+  ]);
 }
 
 if (runs("hand")) {
+  const handles = async (page) => {
+    const out = [], miss = (m) => out.push(m), mid = await drag(page, 1, 90);
+    if (!near(mid.now.prices[1], mid.was.prices[1] * mid.want[1] / mid.want[0], 0.03)) miss(`the middle grip went to ${mid.now.prices[1]}, the pointer to ${mid.want[1]}`);
+    if (!near(mid.now.view.sL, mid.was.view.sL, 1e-9) || !near(mid.now.view.sR, mid.was.view.sR, 1e-9)) miss("moving the curve changed its width");
+    if (mid.now.preset !== null || (await texts(page)).pressed.length) miss("a preset stays pressed after a drag");
+    const low = await drag(page, 0, -40);
+    if (!near(low.now.prices[0], low.want[1], 0.05)) miss(`the 10% grip went to ${low.now.prices[0]}, the pointer to ${low.want[1]}`);
+    if (!near(low.now.prices[1], low.was.prices[1], 0.02) || !near(low.now.prices[2], low.was.prices[2], 0.02)) miss(`the 10% grip moved the others: ${low.was.prices} to ${low.now.prices}`);
+    const high = await drag(page, 2, 40);
+    if (!near(high.now.prices[2], high.want[1], 0.05)) miss(`the 90% grip went to ${high.now.prices[2]}, the pointer to ${high.want[1]}`);
+    if (!near(high.now.prices[0], high.was.prices[0], 0.02) || !near(high.now.prices[1], high.was.prices[1], 0.02)) miss(`the 90% grip moved the others: ${high.was.prices} to ${high.now.prices}`);
+    const box = await page.evaluate(() => { const r = document.getElementById("vwPlot").getBoundingClientRect(), s = window.FlowsUI.view.stage; return [r.x + s.layout.W * 0.86, r.y + s.layout.top + 30]; }), whole = await drag(page, 1, -70, { from: box });
+    if (!near(Math.log(whole.now.prices[1] / whole.was.prices[1]), Math.log(whole.want[1] / whole.want[0]), 2e-3) || !near(whole.now.view.sR, whole.was.view.sR, 1e-9)) miss("a drag away from the grips does not move the whole curve");
+    const q = new URLSearchParams((await texts(page)).url), p = (q.get("p") || "").split(",").map(Number);
+    if (q.get("t") !== NAME || q.get("e") !== DAYS.month || p.length !== 3 || p.some((v, i) => !near(v, whole.now.prices[i], 0.0051))) miss(`the address holds ${q} after the drags`);
+    return out;
+  };
+  const keyed = async (page) => {
+    const out = [], miss = (m) => out.push(m), half = truth(DAYS.month).law.half, step = Math.exp(0.02 * half), money0 = (p) => px(p);
+    await page.focus('.vw-h[data-h="1"]');
+    let was = await state(page);
+    const key = async (k) => { await after(page, () => page.keyboard.press(k)); const now = await state(page), pair = [was, now]; was = now; return pair; };
+    let [a, b] = await key("ArrowRight");
+    if (!near(b.prices[1] / a.prices[1], step, 1e-6)) miss(`one arrow moves the middle by ${b.prices[1] / a.prices[1]}, not ${step}`);
+    (await texts(page)).grips.forEach((g, i) => { if (g.now !== Math.round(b.prices[i] * 100) / 100 || g.said !== money0(b.prices[i]) + ", the market's is " + money0(b.market[i])) miss(`grip ${i} says ${g.now}, "${g.said}"`); });
+    [a, b] = await key("Shift+ArrowLeft");
+    if (!near(b.prices[1] / a.prices[1], step ** -5, 1e-6)) miss("Shift and an arrow is not five steps back");
+    [a, b] = await key("PageUp");
+    if (!near(b.prices[1] / a.prices[1], step ** 10, 1e-6)) miss("Page Up is not ten steps");
+    [a, b] = await key("+");
+    if (!near(b.view.sL / a.view.sL, 1.04, 1e-6) || !near(b.view.sR / a.view.sR, 1.04, 1e-6)) miss("plus does not widen both ends by 4%");
+    const said = /([\d.]+)% (?:higher|lower)/.exec((await texts(page)).sum);
+    [a, b] = await key("-");
+    if (!near(b.view.sL * 1.04, a.view.sL, 1e-6)) miss("minus does not undo plus");
+    const back = /([\d.]+)% (?:higher|lower)/.exec((await texts(page)).sum);
+    if (!said || !back || said[0] !== back[0]) miss(`widening moved the mean from ${back && back[0]} to ${said && said[0]}`);
+    await page.focus('.vw-h[data-h="0"]');
+    [a, b] = await key("ArrowLeft");
+    if (!near(b.prices[0] / a.prices[0], 1 / step, 2e-4) || !near(b.prices[2], a.prices[2], 0.01)) miss("an arrow on the 10% grip does not move it alone");
+    [a, b] = await key("Home");
+    if (!near(b.prices[0], b.market[0], 0.01)) miss("Home does not return a grip to the market's own price");
+    const spoken = await page.evaluate(() => [...document.querySelectorAll('[role="status"], [aria-live]')].map((e) => e.textContent).join("|"));
+    if (!spoken.includes(b.cards[0].name)) miss("the nearest structure is not announced after a key");
+    return out;
+  };
+  const stirs = async (page) => {
+    await page.evaluate(() => { window.__stirs = []; new MutationObserver((l) => window.__stirs.push(...l.map((m) => m.attributeName + " of " + (m.target.id || m.target.className)))).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden", "inert", "class", "open", "data-on", "aria-hidden", "aria-selected", "data-bare"] }); });
+    await drag(page, 1, 50, { steps: 10 });
+    const seen = await page.evaluate(() => window.__stirs);
+    return [...new Set(seen)].filter((m) => seen.filter((x) => x === m).length > 2).map((m) => "a drag keeps writing " + m);
+  };
+  const towers = (page) => page.evaluate(() => new Promise((done) => {
+    const s = window.FlowsUI.view.stage, L = s.layout, plot = document.getElementById("vwPlot"), real = performance.now.bind(performance);
+    let late = 0, most = 0, n = 0;
+    performance.now = () => real() + 40 * late++;
+    const tick = () => {
+      most = Math.max(most, (L.top - Math.min(...s.yours)) / (L.base - L.top));
+      if (n < 24) for (let k = 0; k < 4; k++) plot.dispatchEvent(new WheelEvent("wheel", { deltaY: n % 6 < 3 ? -60 : 60, bubbles: true, cancelable: true }));
+      if (++n < 28) requestAnimationFrame(tick); else { performance.now = real; done(most > 0.08 ? [`the curve stands ${Math.round(most * 100)}% above its place while the search is slow`] : []); }
+    };
+    requestAnimationFrame(tick);
+  }));
+
   const m = await W.open();
-  clean(await dragFaults(m.page), "POINTER: the middle moves the curve, an end moves alone, the curve can be taken anywhere, and the address follows");
-  clean(await stirs(m.page), "and it writes nothing the page's ground listens for, so nothing else is measured on every frame");
-  const s = await state(m.page);
-  await after(m.page, () => m.page.click(`#vwExps [data-e="${DAYS.late}"]`));
-  const law = truth(DAYS.late).law, was = truth(DAYS.month).law, now = await state(m.page);
-  ok(near((now.view.c - law.m) / law.sd, (s.view.c - was.m) / was.sd, 1e-6) && near(now.view.sL, s.view.sL, 1e-6) && near(now.view.sR, s.view.sR, 1e-6), "EXPIRY: a drawn view is carried over in standard deviations");
-  const shared = await texts(m.page), n = await W.open({ search: shared.url });
-  const there = await texts(n.page);
-  eq([there.grips.map((g) => g.text), there.title, there.fit, there.legs], [shared.grips.map((g) => g.text), shared.title, shared.fit, shared.legs], "SHARED ADDRESS: opens on the same three prices and the same structure");
+  clean(await handles(m.page), "POINTER: the middle grip moves the curve, an end moves alone, the curve can be taken anywhere, and the address follows");
+  clean(await stirs(m.page), "and a drag writes nothing the page's ground listens for");
+  const s = await state(m.page), now0 = truth(DAYS.month, s.view);
+  clean(await numbers(m.page, now0, "mine", "drawn"), "A DRAWN VIEW: its words, figures and stake are worked out like a preset's");
+  await expiry(m.page, DAYS.late);
+  const law = truth(DAYS.late).law, was = truth(DAYS.month).law, now = await state(m.page), part = (l, v) => pricesOf(l, v).map((p) => Math.log(p / l.F) / l.half);
+  ok(near(now.view.sL, s.view.sL, 1e-6) && near(now.view.sR, s.view.sR, 1e-6) && Math.sign(part(law, now.view)[1] - part(law, truth(DAYS.late, "market").view)[1]) === Math.sign(part(was, s.view)[1] - part(was, truth(DAYS.month, "market").view)[1]), "EXPIRY: a drawn view is carried over with its shape");
+  clean(await numbers(m.page, truth(DAYS.late, now.view), "mine", "carried"), "and worked out anew at the other expiry's quotes");
+  const shared = await texts(m.page), n = await W.open({ search: shared.url }), there = await texts(n.page);
+  eq([there.grips.map((g) => g.text), there.title, there.fit, there.legs, there.stake, there.sum], [shared.grips.map((g) => g.text), shared.title, shared.fit, shared.legs, shared.stake, shared.sum], "SHARED ADDRESS: opens on the same three prices, the same structure and the same words");
   await n.ctx.close();
+  const reads = m.asked.length;
   await after(m.page, () => m.page.goBack());
-  eq((await state(m.page)).expiry, DAYS.month, "BACK returns to the expiry before");
+  eq([(await state(m.page)).expiry, m.asked.slice(reads).filter((a) => a.startsWith("quotes")).length], [DAYS.month, 0], "BACK returns to the expiry before, and no quotes are asked for twice");
+  for (const day of [DAYS.late, DAYS.month, DAYS.late]) await expiry(m.page, day);
+  eq(m.asked.filter((a) => a.startsWith("quotes")).length, 2, "READS: six presses over two expiries make two");
   clean(m.errors, "no page error through all of it");
   await m.ctx.close();
-}
 
-if (runs("look")) {
-  const m = await W.open({ motion: "no-preference" });
-  await after(m.page, () => m.page.click('#vwPresets [data-p="higher"]'));
-  const flat = (await state(m.page)).view;
-  await after(m.page, async () => { const b = await m.page.locator("#vwPlot").boundingBox(); await m.page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.4); await m.page.mouse.wheel(0, 60); });
-  const w = (await state(m.page)).view;
-  ok(near(w.sL / flat.sL, 1.1411, 1e-3) && near(w.sR / flat.sR, 1.1411, 1e-3) && near(w.c, flat.c, 1e-12), `WHEEL: 60 px widens both ends alike by 14% and leaves the middle (${w.sL / flat.sL}, ${w.sR / flat.sR})`);
-  await m.page.mouse.move(5, 5);
-  const idle = await m.page.evaluate(async () => { let n = 0; const on = CanvasRenderingContext2D.prototype, was = on.clearRect; on.clearRect = function (...a) { n++; return was.apply(this, a); }; await new Promise((r) => setTimeout(r, 700)); on.clearRect = was; return [n, window.FlowsUI.view.state().busy]; });
-  eq(idle, [0, false], "AT REST: nothing is drawn");
-  const box = await m.page.locator("#vwPlot").boundingBox();
-  await m.page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.8);
-  const h = await m.page.evaluate(() => [document.getElementById("vwRead").textContent, window.FlowsUI.view.state().hover]), v = await state(m.page), lawM = truth(DAYS.month).law, x = Math.log(h[1] / lawM.F);
-  eq(h[0], px(h[1]) + "Below it: market-implied " + odds(lawM.cdf(x)) + ", yours " + odds(viewCdf(lawM, v.view, x)) + whole(Math.round(pay(v.cards[0].legs, v.cards[0].cost, h[1]))), "HOVER: the price, both chances below it and the structure's result, in the title's place");
-  clean(m.errors, "nor here");
-  await m.ctx.close();
-  const slow = await W.open();
-  clean(await towers(slow.page), "SLOW SEARCH: the curve keeps its place in the frames that skip the search");
-  await slow.ctx.close();
-}
-
-if (runs("keys")) {
   const k = await W.open();
-  clean(await keyFaults(k.page), "KEYBOARD: arrows, Shift, Page keys, plus, minus and Home work each handle, and it is spoken");
+  clean(await keyed(k.page), "KEYBOARD: arrows, Shift, Page keys, plus, minus and Home work each grip, widening keeps the mean, and the answer is spoken");
   clean((await k.page.evaluate(focusAudit, 40)).bad, "every control shows its focus");
-  await k.page.click("#vwTable");
-  const rows = await k.page.evaluate(() => [...document.querySelectorAll("#vwRows tbody tr")].map((r) => [...r.children].map((c) => c.textContent))), c = await state(k.page), lawK = truth(DAYS.month).law;
-  ok(rows.length >= 8 && rows.every(([p, a, b, r, z]) => { const S = Number(p), y = Math.log(S / lawK.F); return a === odds(lawK.cdf(y)) && b === odds(viewCdf(lawK, c.view, y)) && r === px(ratioAt(lawK, c.view, y)) + "\u00d7" && z === whole(Math.round(pay(c.cards[0].legs, c.cards[0].cost, S))); }), "TABLE: the canvas has a twin in figures, each worked again here");
-  await k.page.keyboard.press("Escape");
+  await k.page.focus(`#vwExps [data-e="${DAYS.month}"]`);
+  await after(k.page, () => k.page.keyboard.press("ArrowRight"));
+  eq([(await texts(k.page)).on, await k.page.evaluate(() => document.activeElement.dataset.e)], [DAYS.late, DAYS.late], "an arrow walks the expiries and takes the focus along");
   await k.page.click("#vwShare");
   await k.page.waitForFunction(() => document.getElementById("vwShare").textContent === "Copied");
   const copied = await k.page.evaluate(() => navigator.clipboard.readText());
-  ok(copied === "https://example.test/flows/strategy/" + (await texts(k.page)).url && /[?&]p=/.test(copied), "COPY LINK: puts the address with the three prices on the clipboard");
+  ok(copied === "https://example.test/flows/draw/" + (await texts(k.page)).url && /[?&]p=/.test(copied), "COPY LINK: puts the address with the three prices on the clipboard");
   await k.ctx.close();
+
+  const v = await W.open({ motion: "no-preference" });
+  await press(v.page, "higher");
+  const flat = (await state(v.page)).view, mean = (await texts(v.page)).sum;
+  await after(v.page, async () => { const b = await v.page.locator("#vwPlot").boundingBox(); await v.page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.4); await v.page.mouse.wheel(0, 60); });
+  const w = (await state(v.page)).view, wide = (await texts(v.page)).sum;
+  ok(near(w.sL / flat.sL, 1.1411, 1e-3) && near(w.sR / flat.sR, 1.1411, 1e-3) && /[\d.]+% higher/.exec(mean)[0] === /[\d.]+% higher/.exec(wide)[0], `WHEEL: 60 px widens both ends alike by 14% and leaves the mean (${mean} ${wide})`);
+  await v.page.mouse.move(5, 5);
+  const idle = await v.page.evaluate(async () => { let c = 0; const on = CanvasRenderingContext2D.prototype, is = on.clearRect; on.clearRect = function (...a) { c++; return is.apply(this, a); }; await new Promise((r) => setTimeout(r, 700)); on.clearRect = is; return [c, window.FlowsUI.view.state().busy]; });
+  eq(idle, [0, false], "AT REST: nothing is drawn");
+  const box = await v.page.locator("#vwPlot").boundingBox();
+  await v.page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.8);
+  const h = await v.page.evaluate(() => [document.getElementById("vwRead").textContent, window.FlowsUI.view.state().hover]), sv = await state(v.page), lawM = truth(DAYS.month).law, x = Math.log(h[1] / lawM.F), c = sv.cards[0];
+  eq(h[0], px(h[1]) + "below it: options " + odds(lawM.cdf(x)) + ", you " + odds(viewCdf(lawM, sv.view, x)) + "pays " + money(payOf(c.legs, h[1]) * 100 - c.cost), "HOVER: the price, both chances below it and what the structure pays, in the ranges' place");
+  await v.page.click("#vwInfo");
+  ok(await v.page.evaluate(() => { const d = document.getElementById("vwAbout"); return d.open && d.querySelectorAll("li").length > 10 && !/\{n\}/.test(d.textContent) && d.contains(document.activeElement); }), "HOW TO READ: opens with its focus inside");
+  await v.page.keyboard.press("Escape");
+  ok(await v.page.evaluate(() => !document.getElementById("vwAbout").open && document.activeElement.id === "vwInfo"), "and gives it back");
+  clean(v.errors, "nor a page error here");
+  await v.ctx.close();
+  const slow = await W.open();
+  clean(await towers(slow.page), "SLOW SEARCH: the curve keeps its place in the frames that skip the search");
+  await slow.ctx.close();
+
+  const silent = await W.open({ api: { quotes: (u) => (u.searchParams.get("exp") === DAYS.late ? new Promise(() => {}) : undefined) } });
+  const instant = async (page) => { await page.click(`#vwExps [data-e="${DAYS.late}"]`); await page.waitForTimeout(700); const d = await texts(page), t = truth(DAYS.late); return d.on === DAYS.late && d.busy === "true" && d.top === "Price by Feb 19" && d.why === "Reading the quotes." && !d.legs.length && JSON.stringify(d.grips.map((g) => g.text)) === JSON.stringify(t.prices.map(px)) ? [] : [`with the quotes still out the page shows ${JSON.stringify([d.on, d.busy, d.top, d.why, d.grips.map((g) => g.text)])}`]; };
+  clean(await instant(silent.page), "A PRESS ON AN EXPIRY draws its curve at once; only the structure waits, and says so");
+  await silent.ctx.close();
+
+  const thumb = await W.open({ width: 390, height: 844, touch: true, dpr: 2 }), cdp = await thumb.ctx.newCDPSession(thumb.page), at = await thumb.page.evaluate(() => { const r = document.querySelector('.vw-h[data-h="1"] i').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), before = await state(thumb.page);
+  const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([tx, ty], id) => ({ x: tx, y: ty, id })) });
+  await after(thumb.page, async () => { await touch("touchStart", [at]); for (let i = 1; i <= 8; i++) await touch("touchMove", [[at[0] + 6 * i, at[1]]]); await touch("touchEnd", []); });
+  const mid = await state(thumb.page);
+  ok(mid.prices[1] > before.prices[1] * 1.02 && mid.user, "PHONE: a thumb on the middle grip moves the curve");
+  await after(thumb.page, async () => { await touch("touchStart", [[120, at[1]], [260, at[1]]]); for (let i = 1; i <= 6; i++) await touch("touchMove", [[120 - 8 * i, at[1]], [260 + 8 * i, at[1]]]); await touch("touchEnd", []); });
+  ok((await state(thumb.page)).view.sL > mid.view.sL * 1.2, "PHONE: a pinch widens it");
+  await thumb.ctx.close();
+
+  const by = (f) => (m) => f(m.page), sent = async (page) => { await press(page, "lower"); const q = new URLSearchParams((await texts(page)).url); return q.get("p") && q.get("e") ? [] : ["the address loses the view"]; };
+  await plants([
+    ["an end drags the whole curve", swap(VIEWJS, [["whole: i < 0 || i === 1 };", "whole: true };"]]), by(handles)],
+    ["the 10% grip moves the 90% price", swap(VIEWJS, [["const i = grip ? Number(grip.dataset.h)", "const i = grip ? 2 - Number(grip.dataset.h)"]]), by(handles)],
+    ["a drag is not written to the address", swap(VIEWJS, [["p: st.user ? V.pricesOf", "p: st.user && st.preset ? V.pricesOf"]]), by(handles)],
+    ["a preset is not written to the address", swap(VIEWJS, [["if (to) { mine(); act(); go(to, id, 0); }", "if (to) { act(); go(to, id, 0); }"]]), by(sent)],
+    ["a frame keeps writing what the ground listens for", swap(CARD, [["const show = (el, on) => { if (el && el.hidden === on) el.hidden = !on; };", "const show = (el, on) => { if (el) el.hidden = !on; };"]]), by(stirs)],
+    ["Page Up moves one step", swap(VIEWJS, [["PageUp: 10, PageDown: -10", "PageUp: 1, PageDown: -1"]]), by(keyed)],
+    ["Home goes to the last price", swap(VIEWJS, [["moveHandle(i, st.market[i]);", "moveHandle(i, st.card.engine.spot);"]]), by(keyed)],
+    ["a grip does not say the market's price", swap(VIEWJS, [["own + \", the market's is \" + F.px(st.market[i])", "own"]]), by(keyed)],
+    ["widening moves the mean", swap(VIEWJS, [["const widen = (k) => move(V.widenView(st.law, st.view, k));", "const widen = (k) => move({ ...st.view, sL: st.view.sL * k, sR: st.view.sR * k });"]]), by(keyed)],
+    ["a slow frame lets the curve leave the picture", swap(VIEWJS, [["think(); st.dirty = false; } else peaks(); busy = true; }", "think(); st.dirty = false; } busy = true; }"], ["st.tall = Math.max(st.tall + (st.wantTall - st.tall) * soft, st.wantTall * CREST);", "st.tall = st.tall + (st.wantTall - st.tall) * soft * 0.2;"]]), by(towers)],
+    ["an expiry waits for its quotes", swap(VIEWJS, [["    act();\n    openExpiry(i, { keep: { view: st.tween ? st.tween.to : st.view, preset: st.preset } });", "    get(\"/api/flows/quotes?t=\" + q(st.t) + \"&exp=\" + st.list[i].expiry).then(() => openExpiry(i, { keep: { view: st.view, preset: st.preset } }));"]]), by(instant), { api: { quotes: (u) => (u.searchParams.get("exp") === DAYS.late ? new Promise(() => {}) : undefined) } }],
+    ["an answer is asked for again at every press", swap(VIEWJS, [["if (body) books.set(key, r);", ""]]), async (p) => { for (const day of [DAYS.late, DAYS.month, DAYS.late]) await expiry(p.page, day); return p.asked.filter((a) => a.startsWith("quotes")).length === 2 ? [] : ["the same quotes were read again"]; }],
+  ]);
 }
 
 if (runs("sad")) {
-  const none = { quotes: (u) => ({ status: "absent", ticker: NAME, expiry: u.searchParams.get("exp"), rows: [], expiries: [] }) };
-  const m = await W.open({ api: none }), want = truth(DAYS.month, "site", { sketch: true });
-  clean(await readsAs(m.page, want, "no quotes"), "NO QUOTES: the structure is found on the curve itself");
-  eq((await texts(m.page)).at, "on the curve, before costs", "and the card says so where the quotes' time would stand");
-  ok((await m.page.getAttribute("#vwAt", "title")) === `No quotes are stored for ${NAME}.`, "with the reason");
-  eq((await texts(m.page)).strip[1], "Costs " + usd(want.cards[0].cost) + " on the curve", "and so does the line under the structure's name on a phone");
-  await m.ctx.close();
-  const old = await W.open({ api: { quotes: (u) => ({ ...quotes(u.searchParams.get("exp")), sessionDate: "2026-12-17" }) } });
-  eq([(await texts(old.page)).at, await old.page.getAttribute("#vwAt", "title")], ["on the curve, before costs", "The stored quotes are of another session."], "QUOTES OF ANOTHER SESSION are not used");
-  await old.ctx.close();
-  const kinked = await W.open({ api: { card: () => card({ kinked: true }) } }), k = await texts(kinked.page);
-  eq([k.state, k.offText.startsWith("No sound curve for " + NAME), k.grips.every((g) => g.hidden)], ["off", true, true], "UNSOUND CURVES: a name with none says so and draws nothing");
-  await kinked.ctx.close();
-  const far = await W.open({ search: "?t=ZZZ", api: {} }), f = await texts(far.page);
-  eq([f.state, /No curve for ZZZ/.test(f.offText), await far.page.locator('#vwOff a[href*="view=lab"]').count(), await far.page.locator("#vwCard").isVisible()], ["off", true, 1, false], "A NAME WITHOUT A CARD says so, offers the lab and hides the empty card");
-  await far.page.fill("#vwName", NAME.toLowerCase());
-  await far.page.keyboard.press("Enter");
-  await settled(far.page);
-  await far.page.waitForFunction((t) => window.FlowsUI.view.state().t === t && window.FlowsUI.view.state().ready, NAME);
-  eq((await texts(far.page)).url, `?t=${NAME}&e=${DAYS.month}`, "SEARCH: a typed name opens, in capitals, and the address follows");
-  await far.ctx.close();
+  const reasons = async (page, why, o = {}) => {
+    const d = await texts(page), t = truth(DAYS.month), out = [], want = [DASH, why, null, [], null, [], {}, null, Boolean(o.retry), "/flows/strategy/?t=" + NAME];
+    const got = [d.title, d.why, d.fit, d.legs, d.stake, d.others, d.facts, d.used, d.retry, d.lab];
+    if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`the card shows ${JSON.stringify(got)} against ${JSON.stringify(want)}`);
+    if (d.at !== "" || Object.keys(d.figs).length !== 5) out.push(`it says "${d.at}" of quotes it has not, and ${Object.keys(d.figs).length} of what options imply`);
+    if (JSON.stringify(d.grips.map((g) => g.text)) !== JSON.stringify(t.prices.map(px)) || !d.drawn) out.push("the curves are not drawn");
+    const said = await page.evaluate(() => window.FlowsUI.view.stage.texts.map((x) => x.id));
+    if (said.some((id) => /odds|breakeven|best|worst/.test(id))) out.push("the picture still prices a structure");
+    const s = await page.evaluate(() => { const g = window.FlowsUI.view.stage; return [g.frame.shown, g.frame.ideal]; });
+    if (s[0] !== 0 || s[1] !== 1) out.push(`the picture shows ${s[0] ? "a payoff" : "no payoff"} and ${s[1] ? "the ideal" : "no ideal"}`);
+    return out;
+  };
+  const NO = [
+    ["none stored for the name", `No quotes are stored for ${NAME}.`, { quotes: () => ({ status: "absent", ticker: NAME, rows: [], expiries: [] }) }],
+    ["none stored for the expiry", "No quotes are stored for Jan 15.", { quotes: () => ({ status: "none", ticker: NAME, sessionDate: "2026-12-18", rows: [], expiries: [] }) }],
+    ["of another session", "The stored quotes are of another session.", { quotes: (u) => ({ ...quotes(u.searchParams.get("exp")), sessionDate: "2026-12-17" }) }],
+    ["that failed their checks", `The stored quotes for ${NAME} failed their checks.`, { quotes: () => ({ status: "unusable", ticker: NAME, sessionDate: "2026-12-18", why: "late" }) }],
+    ["of too few strikes", "Too few strikes are quoted at this expiry.", { quotes: (u) => quotes(u.searchParams.get("exp"), { only: [100, 105] }) }],
+  ];
+  for (const [name, why, api] of NO) {
+    const m = await W.open({ api });
+    clean((await reasons(m.page, why)).filter((f) => name !== "of too few strikes" || !/of quotes it has not/.test(f)), `QUOTES ${name}: no structure, no price and no fit are made up; the card says why, says what options imply and leads to Strategy`);
+    clean([...await fits(m.page, name), ...await clear(m.page, name)], "and it still stands as a page");
+    clean(m.errors, "with no page error");
+    await m.ctx.close();
+  }
   let fails = 1;
-  const down = await W.open({ api: { card: () => (fails-- > 0 ? { status: 503, body: {} } : undefined) } }), g = await texts(down.page);
-  eq([g.state, /could not be read/.test(g.offText)], ["off", true], "A FAILED READ says so");
-  await down.page.click("#vwOff button");
-  await down.page.waitForFunction(() => window.FlowsUI.view.state().ready);
-  eq([(await texts(down.page)).state, await down.page.locator("#vwOff").count()], ["ok", 0], "and Retry reads it again");
+  const down = await W.open({ api: { quotes: () => (fails-- > 0 ? { status: 503, body: { error: { code: "store_quota" } } } : undefined) } });
+  clean(await reasons(down.page, "The quotes could not be read.Retry", { retry: true }), "QUOTES THAT FAILED say so and offer a second try");
+  await after(down.page, () => down.page.click("#vwRetry"));
+  clean(await numbers(down.page, truth(DAYS.month), "site"), "RETRY: which prices the structure");
   await down.ctx.close();
-  const poor = await W.open({ api: { quotes: (u) => quotes(u.searchParams.get("exp"), { wide: 60 }) } }), p = await texts(poor.page);
-  eq([p.title, p.why, p.lab], [DASH, "After costs, nothing listed gains on this view.", null], "WIDE QUOTES: when nothing pays for its costs no structure is named");
+
+  const empty = async (page, asked) => {
+    const d = await texts(page), out = [], miss = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`while ${OTHER} is read, ${what} ${JSON.stringify(a)}`); };
+    miss("the sentence reads", d.sum, "Reading " + OTHER + "."); miss("the last price stands", d.px, ""); miss("the last trade stands", [d.title, d.fit, d.legs, d.facts, d.stake, d.others, d.used], [DASH, null, [], {}, null, [], null]);
+    miss("the last table stands", d.rows, [[]]); miss("the last curve stands", d.drawn, false); miss("the last expiries stand", d.chips, []); miss("a grip can be taken", d.grips.map((g) => g.hidden), [true, true, true]); miss("the heading names the last expiry", d.top, "Price by expiry");
+    await page.mouse.move(400, 400); await page.mouse.down(); await page.mouse.move(520, 400, { steps: 4 }); await page.mouse.up();
+    const after2 = await texts(page);
+    if (after2.url !== d.url || after2.url.includes(OTHER)) out.push(`a drag wrote ${after2.url}`);
+    if (asked && !asked.some((a) => a === "card?t=" + OTHER)) out.push("the next name is not read");
+    return out;
+  };
+  let let2 = null;
+  const held = { card: (u) => (u.searchParams.get("t") === OTHER ? new Promise((r) => { let2 = () => r(card({ ticker: OTHER })); }) : undefined) }, next = async (page, name = OTHER) => { await page.fill("#vwName", name.toLowerCase()); await page.keyboard.press("Enter"); await page.waitForTimeout(400); };
+  const m = await W.open({ api: held });
+  await press(m.page, "higher");
+  await next(m.page);
+  clean(await empty(m.page, m.asked), "THE NEXT NAME: nothing of the last one stands under its logo while it is read, and nothing can be dragged");
+  let2();
+  await m.page.waitForFunction((t) => window.FlowsUI.view.state().t === t && window.FlowsUI.view.state().ready && window.FlowsUI.view.state().rest > 0 && !window.FlowsUI.view.state().busy, OTHER);
+  const o = await texts(m.page);
+  eq([o.state, o.url, o.pressed], ["ok", `?t=${OTHER}&e=${DAYS.month}`, ["site"]], "SEARCH: a typed name opens, in capitals, on the site's law, and the address follows");
+  await m.ctx.close();
+
+  const broke = async (page) => { await next(page); await page.waitForFunction(() => document.getElementById("vwMain").dataset.state === "off"); const d = await texts(page); return d.sum === `${OTHER} could not be read.` && d.off.includes("Its card did not answer.") && d.title === null && d.rows === null && !d.drawn && d.px === "" && !d.url.includes(OTHER) ? [] : [`after a failed read the page shows ${JSON.stringify([d.sum, d.off, d.title, d.px, d.url])}`]; };
+  let bad = true;
+  const after500 = { card: (u) => (u.searchParams.get("t") === OTHER && bad ? { status: 500, body: {} } : undefined) }, f = await W.open({ api: after500 });
+  clean(await broke(f.page), "A FAILED READ after a good name leaves nothing of the good name");
+  bad = false;
+  await f.page.click("#vwOff button");
+  await f.page.waitForFunction(() => window.FlowsUI.view.state().ready);
+  eq([(await texts(f.page)).state, await f.page.locator("#vwOff").count()], ["ok", 0], "and Retry reads it again");
+  await f.ctx.close();
+
+  const far = await W.open({ search: "?t=ZZZ" }), z = await texts(far.page);
+  eq([z.state, z.sum, z.title, z.off.startsWith("Flows keeps fitted curves for the names it reads each night."), await far.page.locator('#vwOff a[href="/flows/strategy/?t=ZZZ"]').count(), await far.page.locator('#vwOff .vw-names a[href^="/flows/draw/?t="]').count()], ["off", "No curve for ZZZ.", null, true, 1, 8], "A NAME WITHOUT A CARD says so, leads to Strategy, offers eight names with a curve and shows no empty card");
+  clean(await fits(far.page, "off"), "and stands as a page");
+  await next(far.page, NAME);
+  await settled(far.page);
+  eq((await texts(far.page)).state, "ok", "from which another name can be typed");
+  await far.ctx.close();
+  const kinked = await W.open({ api: { card: () => card({ kinked: true }) } }), q = await texts(kinked.page);
+  eq([q.state, q.sum, q.grips.every((g) => g.hidden)], ["off", `No sound curve for ${NAME}.`, true], "UNSOUND CURVES: a name with none says so and draws nothing");
+  await kinked.ctx.close();
+  const poor = await W.open({ api: { quotes: (u) => quotes(u.searchParams.get("exp"), { off: 0, wide: 60 }) } }), p = await texts(poor.page);
+  eq([p.title, p.why, p.fit, p.stake], [DASH, "At these quotes nothing listed gains on this view.", null, null], "WIDE QUOTES: where nothing pays for its costs no structure is named");
   await poor.ctx.close();
-  const bare = await W.open({ api: { card: () => card({ law: false }) } }), b = await texts(bare.page);
-  eq([b.pressed, b.off.sort()], [["higher"], ["report", "site"]], "NO STORED LAW: opens on Higher and the site's law cannot be pressed");
-  await bare.ctx.close();
+  const plain = await W.open({ api: { card: () => card({ law: false }) } }), b = await texts(plain.page);
+  eq([b.pressed, b.shut.sort(), b.sum], [["market"], ["report", "site"], "What options price for Jan 15. Drag the curve to draw your view."], "NO STORED LAW: opens on what options price, never on a direction, and the site's law cannot be pressed");
+  await plain.ctx.close();
+
+  const why = (say, o) => async (x) => reasons(x.page, say, o), none = NO[0][2], other = NO[2][2], fifty = { quotes: () => ({ status: 503, body: {} }) };
+  await plants([
+    ["quotes of another session are used", swap(VIEWJS, [["body.status === \"ok\" && body.sessionDate === st.card.sessionDate;", "body.status === \"ok\";"]]), why(NO[2][1]), { api: other }],
+    ["a name without quotes is priced on made-up ones", swap(VIEWJS, [["const strikes = held ?", "if (body && !held) body.rows = [90, 95, 100, 105, 110].flatMap((k) => [[k, \"C\", 2, 2], [k, \"P\", 2, 2]]);\n    const strikes = body ?"], ["st.why = !body ? \"failed\" : body.status === \"ok\" ? (held ? null : \"session\") : body.status;", "st.why = null;"]]), why(NO[0][1]), { api: none }],
+    ["a failed read is called an absence", swap(VIEWJS, [["st.why = !body ? \"failed\"", "st.why = !body ? \"absent\""]]), why("The quotes could not be read.Retry", { retry: true }), { api: fifty }],
+    ["quotes that failed their checks read as a failed read", swap(VIEWJS, [["}[st.why] || { why: \"The quotes could not be read.\", retry: again };", "}[st.why === \"unusable\" ? \"\" : st.why] || { why: \"The quotes could not be read.\", retry: again };"]]), why(NO[3][1]), { api: NO[3][2] }],
+    ["no second try is offered", swap(VIEWJS, [["{ why: \"The quotes could not be read.\", retry: again }", "{ why: \"The quotes could not be read.\" }"]]), why("The quotes could not be read.Retry", { retry: true }), { api: fifty }],
+    ["the card says the time of quotes it does not use", swap(VIEWJS, [["put($(\"vwAt\"), held ? ", "put($(\"vwAt\"), body && body.generatedAt ? "]]), why(NO[2][1]), { api: other }],
+    ["the last name's table stands under the next one", swap(VIEWJS, [["delete $(\"vwRows\").dataset.key; $(\"vwRows\").replaceChildren();", ""]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
+    ["the last name's curve stands under the next one", swap(CSS, [[".vw:is([data-state=\"next\"], [data-state=\"off\"], [data-state=\"loading\"]) :is(#vwCanvas,", ".vw:is([data-state=\"off\"], [data-state=\"loading\"]) :is(#vwCanvas,"]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
+    ["the last name's trade stands under the next one", swap(VIEWJS, [["    note(null);\n    C.blank();", "    note(null);"]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
+    ["the last curve can be dragged under the next name", swap(VIEWJS, [["st.ready = false; st.at = -1;", ""], ["$(\"vwPx\").replaceChildren(); $(\"vwExps\").replaceChildren();", "$(\"vwPx\").replaceChildren();"]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
+    ["a failed read leaves the last name's figures", swap(VIEWJS, [["    clear(st.t || \"the name\");\n    root.dataset.state = \"off\";", "    root.dataset.state = \"off\";"], ["if (t !== st.t || !st.ready) { clear(t); root.toggleAttribute(\"data-bare\", !p); }", ""]]), async (x) => broke(x.page), { api: { card: (u) => (u.searchParams.get("t") === OTHER ? { status: 500, body: {} } : undefined) } }],
+    ["a page with no stored law opens on a direction", swap(VIEWJS, [["const id = st.site ? \"site\" : \"market\";", "const id = st.site ? \"site\" : \"higher\";"]]), async (x) => ((await texts(x.page)).pressed[0] === "market" ? [] : ["it opens on a direction nobody took"]), { api: { card: () => card({ law: false }) } }],
+  ]);
 }
 
 if (runs("fit")) {
-  for (const [w, h] of sized([[2560, 1440], [1920, 1080], [1440, 900], [1024, 768]])) {
-    const m = await W.open({ width: w, height: h });
-    clean(await fits(m.page, `${w}x${h}`), `${w}x${h}: one screen, nothing clipped, no small target, the card shows all of itself`);
-    for (const id of ["quiet", "wild", "lower", "market"]) { await after(m.page, () => m.page.click(`#vwPresets [data-p="${id}"]`)); clean([...await fits(m.page, `${w}x${h} ${id}`), ...await labelsClear(m.page, `${w}x${h} ${id}`)], `${w}x${h}: and with the ${id} view`); }
-    if (w === 2560) ok(await m.page.locator("#vwIn table").isVisible() && await m.page.locator("#vwIn tbody tr").count() >= 6, "2560x1440: the table stands in the card");
+  const sizes = (rows) => rows.filter(([w, h]) => flag("size").test(`${w}x${h}`));
+  for (const [w, h] of sizes([[2560, 1440], [1920, 1080], [1440, 900], [1024, 768]])) {
+    const m = await W.open({ width: w, height: h, api: { lk: () => strips() } });
+    clean([...await fits(m.page, `${w}x${h}`), ...await clear(m.page, `${w}x${h}`)], `${w}x${h}: one screen, nothing clipped, no small target, the card and its table show all of themselves`);
+    for (const id of ["quiet", "wild", "lower", "market"]) { await press(m.page, id); clean([...await fits(m.page, `${w}x${h} ${id}`), ...await clear(m.page, `${w}x${h} ${id}`)], `${w}x${h}: and with the ${id} view`); }
+    if (w === 2560) ok(await m.page.locator("#vwTable").isVisible() && await m.page.locator("#vwRows tbody tr").count() >= 10, "2560x1440: the table stands beside every view");
     await m.ctx.close();
   }
-  for (const [w, h] of sized([[390, 844], [360, 640], [320, 568]])) {
+  for (const [w, h] of sizes([[390, 844], [360, 640], [320, 568]])) {
     const m = await W.open({ width: w, height: h, touch: true, dpr: 2 });
-    clean(await fits(m.page, `${w}x${h}`, { scrolls: true }), `PHONE ${w}x${h}: no sideways scroll, nothing clipped`);
-    clean(await labelsClear(m.page, `${w}x${h}`), `PHONE ${w}x${h}: labels clear`);
-    const seen = await m.page.evaluate(() => { const bar = document.getElementById("fxTabs"), low = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight, in1 = (id) => document.getElementById(id).getBoundingClientRect().bottom <= low + 0.5; return { strip: in1("vwStrip"), presets: in1("vwPresets"), exps: in1("vwExps"), tall: [...document.querySelectorAll("#vwPresets button, #vwExps button, .vw-views a, #vwFind, .vw-acts > *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).length }; });
-    if (h >= 844) eq(seen, { strip: true, presets: true, exps: true, tall: 0 }, `PHONE ${w}x${h}: the curve, the structure's name, cost and fit, presets and expiries are all above the tab bar, each target 44 px tall`);
-    const d = await texts(m.page), t = truth(DAYS.month);
-    eq(d.strip, [t.cards[0].name, "Costs " + usd(t.cards[0].cost), pct(t.cards[0].fit)], `PHONE ${w}x${h}: the strip names the structure, its cost and its fit`);
-    if (w === 390) {
-      const cdp = await m.ctx.newCDPSession(m.page), at = await m.page.evaluate(() => { const r = document.querySelector('.vw-h[data-h="1"] i').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), was = await state(m.page);
-      const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
-      await after(m.page, async () => { await touch("touchStart", [at]); for (let k = 1; k <= 8; k++) await touch("touchMove", [[at[0] + 6 * k, at[1]]]); await touch("touchEnd", []); });
-      const now = await state(m.page);
-      ok(now.prices[1] > was.prices[1] * 1.02 && now.user, "PHONE: a thumb on the middle handle moves the curve");
-      await after(m.page, async () => { await touch("touchStart", [[120, 420], [260, 420]]); for (let k = 1; k <= 6; k++) await touch("touchMove", [[120 - 8 * k, 420], [260 + 8 * k, 420]]); await touch("touchEnd", []); });
-      ok((await state(m.page)).view.sL > now.view.sL * 1.2, "PHONE: a pinch widens it");
-    }
-    for (const id of ["quiet", "wild", "lower"]) { await after(m.page, () => m.page.click(`#vwPresets [data-p="${id}"]`)); clean([...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await labelsClear(m.page, `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
-    await m.ctx.close();
-  }
-  for (const [w, h, touch] of sized([[1440, 900, false], [1024, 768, false], [390, 844, true]])) {
-    const m = await W.open({ width: w, height: h, touch, page: { design: false } });
-    clean([...await fits(m.page, `${w}x${h}, the design switched off`, { scrolls: touch }), ...await labelsClear(m.page, `${w}x${h}`)], `${w}x${h}: and it stands as well where the new design is switched off`);
-    clean(await headFaults(m.page, touch), `${w}x${h}: its title, name and switch stand on ${touch ? "two rows" : "one row"} there too`);
+    clean([...await fits(m.page, `${w}x${h}`, { scrolls: true }), ...await clear(m.page, `${w}x${h}`)], `PHONE ${w}x${h}: no sideways scroll, nothing clipped or cut short`);
+    const seen = await m.page.evaluate(() => { const bar = document.getElementById("fxTabs"), low = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight, up = (id) => document.getElementById(id).getBoundingClientRect().bottom <= low + 0.5; return { trade: up("vwTrade"), plot: up("vwPlot"), exps: up("vwExps"), presets: up("vwPresets"), low: [...document.querySelectorAll("#vwExps button, #vwPresets button, #vwOthers button, #vwLab, #vwInfo, #vwShare, #vwFind")].filter((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return r.height < 44 && getComputedStyle(e, "::after").content === "none"; }).map((e) => e.id || e.textContent) }; });
+    if (h >= 844) eq(seen, { trade: true, plot: true, exps: true, presets: true, low: [] }, `PHONE ${w}x${h}: the structure's name, cost and fit, both curves, the expiries and the presets are all above the tab bar, each target 44 px tall`);
+    const d = await texts(m.page), t = truth(DAYS.month), c = t.cards[0], fit = worth(t.law, t.view, c.legs).fit;
+    ok(d.trade && d.trade[0] === c.name && d.trade[1].startsWith("costs " + money(crossed(c.legs) * 100, false) + ", fit ") && near(Number(/fit (\d+)%$/.exec(d.trade[1])[1]), fit * 100, 0.55), `PHONE ${w}x${h}: the first screen names the trade: ${d.trade}`);
+    clean(await numbers(m.page, t, "site", `${w}x${h}`, { slim: true }), `PHONE ${w}x${h}: and every figure is the one a desk prints`);
+    for (const id of ["quiet", "wild", "lower"]) { await press(m.page, id); clean([...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await clear(m.page, `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
     await m.ctx.close();
   }
   const still = await W.open();
   const jump = await still.page.evaluate(() => new Promise((done) => { document.querySelector('[data-p="higher"]').click(); requestAnimationFrame(() => requestAnimationFrame(() => done(window.FlowsUI.view.state().view.c))); }));
   ok(near(jump, presetView(truth(DAYS.month).law, "higher").c, 1e-9), "REDUCED MOTION: a preset is there on the next frame");
+  await still.page.click("#vwAll");
+  const sheet = await still.page.evaluate(() => { const d = document.getElementById("vwPrices"); return [d.open, d.querySelector("table").rows.length, d.textContent.includes("Jan 15: chance below, and what it pays")]; });
+  ok(sheet[0] && sheet[1] >= 6 && sheet[2], "TABLE: the picture has its twin in figures behind one press, and says what it holds");
+  await still.page.keyboard.press("Escape");
   await still.page.evaluate(AXE);
-  const axe = await still.page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"], runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } })).violations.map((v) => v.id + ": " + v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")));
-  clean(axe, "AXE finds nothing on the page");
+  clean(await still.page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"], runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } })).violations.map((v) => v.id + ": " + v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", "))), "AXE finds nothing on the page");
+  const canvas = (await texts(still.page)).canvas, th = truth(DAYS.month, "higher");
+  ok(canvas.includes(px(th.market[0])) && canvas.includes(th.cards[0].name) && canvas.includes(sentence(th, "mine", DAYS.month)), "the canvas has a sentence for a screen reader");
   await still.ctx.close();
   const plain = await W.open({ forced: "active" });
-  const ink = await plain.page.evaluate(() => { const s = window.FlowsUI.view.stage, L = s.layout, probe = document.createElement("i"); document.body.append(probe); const sys = (c) => { probe.style.color = c; return getComputedStyle(probe).color.match(/\d+/g).slice(0, 3).map(Number); }; const x = L.W * 0.4, y = s.at(s.yours, x); const near = [-1, 0, 1].map((d) => s.pixel(x, y + d)).sort((a, b) => b[3] - a[3])[0]; return { line: near, want: sys("Highlight"), gap: s.pixel(x, y + 12)[3] }; });
-  ok(ink.line[3] > 200 && ink.want.every((v, i) => Math.abs(v - ink.line[i]) < 12) && ink.gap === 0, `FORCED COLOURS: your curve is a plain line in the system's highlight and nothing glows (${JSON.stringify(ink)})`);
+  const ink = await plain.page.evaluate(() => { const s = window.FlowsUI.view.stage, L = s.layout, c = document.getElementById("vwCanvas"), k = c.width / L.W, x = L.W * 0.4, p = c.getContext("2d").getImageData(Math.round(x * k), Math.round(s.at(s.yours, x) * k) - 2, 1, 5).data, best = [0, 1, 2, 3, 4].reduce((v, i) => (p[4 * i + 3] > p[4 * v + 3] ? i : v), 0) * 4; return [p[best + 3], Math.max(p[best], p[best + 1], p[best + 2]), getComputedStyle(document.querySelector('.vw-exp[aria-checked="true"]')).outlineStyle]; });
+  ok(ink[0] > 200 && ink[1] > 150 && ink[2] === "solid", `FORCED COLOURS: your curve is a plain line and the chosen expiry is marked (${ink})`);
   await plain.ctx.close();
-}
 
-if (runs("lab")) {
-  const now = Date.parse("2026-08-24T15:25:00Z"), feed = strategyWorld(now), day = "2026-09-18", legs = [["P", 90, -1], ["P", 100, 1], ["C", 110, 1]];
-  const from = await W.open(), href = await from.page.evaluate(([t, e, l]) => window.FlowsUI.viewKit.labHref(t, e, l), [STRATEGY_TICKER, day, legs.map(([type, K, qty]) => ({ sym: optionSymbol(STRATEGY_TICKER, day, type, K), qty }))]);
-  await from.ctx.close();
-  const m = await W.open({ html: designShell(FLOWS_PAGES.strategyPage({ username: "test" }), true), search: href.slice("/flows/strategy/".length), now, settle: false, api: { strategy: (u) => feed("strategy", u) || undefined } });
-  await m.page.waitForFunction(() => document.querySelector("#sgPayoffM [data-slot='Max loss'] .ui-metric-v") && document.querySelector("#sgLegsM") && !/^Reading/.test(document.getElementById("sgStatus").textContent), null, { timeout: 30000 });
-  const got = await m.page.evaluate(() => ({ kept: new URLSearchParams(location.search).get("legs"), legs: document.getElementById("sgLegsM").innerText.replace(/\s+/g, " "), draw: document.getElementById("vwToDraw").getAttribute("href") }));
-  eq([got.kept, got.draw], [new URLSearchParams(href.split("?")[1]).get("legs"), "/flows/strategy/?t=" + STRATEGY_TICKER], "LAB: the link opens the lab on the same legs, and the lab's switch leads back to Draw with the name");
-  const book = feed("strategy", new URL(`https://x.test/?t=${STRATEGY_TICKER}&expiry=${day}`)), quote = ([type, K, qty]) => { const r = (type === "C" ? book.calls : book.puts).find((x) => x.k === K); return qty * (qty > 0 ? r.ask : r.bid); };
-  ok(["Sell 90 put", "Buy 100 put", "Buy 110 call"].every((t) => got.legs.includes(t)) && got.legs.includes("Natural " + exact(legs.reduce((v, l) => v + quote(l), 0) * 100)), `LAB: three legs on their own sides, and its natural price is what Draw prints, each leg at the quote it crosses (${got.legs.slice(0, 90)})`);
-  clean(m.errors, "LAB: no page error");
-  await m.ctx.close();
-}
+  const sunk = async (page) => { await press(page, "higher"); return page.evaluate(() => { const s = window.FlowsUI.view.stage, L = s.layout; let low = 0; for (let x = L.W * 0.12; x < L.W * 0.9; x += 4) low = Math.max(low, s.at(s.ideal, x) - L.payBot); return low > 0.5 ? [`the ideal runs ${low.toFixed(1)} px under its picture`] : []; }); };
+  const deep = await W.open();
+  clean(await sunk(deep.page), "THE IDEAL'S LOSSES stand inside the picture");
+  await deep.ctx.close();
 
-if (runs("plants-a") || runs("plants-b")) {
-  const VIEWJS = "assets/js/flows-view.js", KIT = "assets/js/flows-view-kit.js", STAGE = "assets/js/flows-view-stage.js", CARD = "assets/js/flows-view-card.js", CSS = "assets/css/flows-view.css";
-  const opened = async (page) => [...await readsAs(page, truth(DAYS.month), "plant"), ...await labelsClear(page, "plant")], picture = (page) => drawnAs(page, truth(DAYS.month), "plant");
-  const chips = async (page) => { const c = (await texts(page)).chips.map((x) => x[0]); return c.filter((x) => GONE.includes(x)).map((x) => x + " is offered"); };
-  const preset = (id, day = DAYS.month) => async (page) => { await after(page, () => page.click(`#vwPresets [data-p="${id}"]`)); return [...await readsAs(page, truth(day, id), id), ...await labelsClear(page, id)]; };
-  const share = async (page) => { await after(page, () => page.click('#vwPresets [data-p="lower"]')); const q = new URLSearchParams((await texts(page)).url); return q.get("p") && q.get("e") ? [] : ["the address loses the view"]; };
-  const sketch = async (page) => ((await texts(page)).at === "on the curve, before costs" ? [] : ["the card does not say it has no quotes"]);
-  const squeezed = async (page) => { await after(page, () => page.click('#vwPresets [data-p="quiet"]')); return [...await fits(page, "plant", { scrolls: true }), ...await labelsClear(page, "plant")]; };
-  const PLANTS = [
-    ["a slow frame lets the curve leave the stage", VIEWJS, [["st.dirty = false; } else peaks(); busy = true; }", "st.dirty = false; } busy = true; }"]], towers],
-    ["an expiry of today is offered", VIEWJS, [["if (!(days >= 1) ||", "if (!(days >= 0) ||"]], chips],
-    ["a kinked curve is offered", VIEWJS, [["!V.smileGate(row.smile).sound || ", ""]], chips],
-    ["the runner-up is printed as the winner", VIEWJS, [["const card = () => (st.out && st.out.cards[st.pick]) || null;", "const card = () => (st.out && (st.out.cards[1] || st.out.cards[0])) || null;"], ["pick: st.pick, span: st.goal", "pick: Math.min(1, st.out.cards.length - 1), span: st.goal"]], opened],
-    ["a bought leg shows its bid", CARD, [["h(\"span\", null, F.px(l.qty > 0 ? l.ask : l.bid))", "h(\"span\", null, F.px(l.qty > 0 ? l.bid : l.ask))"]], opened],
-    ["the two chances are swapped", CARD, [["K.odds(card.chance.view), null, \"market-implied \" + K.odds(card.chance.market)", "K.odds(card.chance.market), null, \"market-implied \" + K.odds(card.chance.view)"]], opened],
-    ["the stake is not capped", CARD, [["F.pct(Math.min(card.share, cap), 0), null", "F.pct(card.share, 0), null"]], preset("higher")],
-    ["the lab link drops the sold side", KIT, [["l.sym + \"@\" + l.qty", "l.sym + \"@\" + Math.abs(l.qty)"]], opened],
-    ["the two curves are swapped", VIEWJS, [["stage.market[i] = L.base - a;", "stage.market[i] = L.base - b;"], ["stage.yours[i] = L.base - b;", "stage.yours[i] = L.base - a;"]], picture],
-    ["densities are drawn per log price", VIEWJS, [["let a = Math.max(0, law.pdf(x)) / S[i] * tall * m", "let a = Math.max(0, law.pdf(x)) / law.F * tall * m"]], picture],
-    ["ice and amber are swapped", STAGE, [["ice: [\"--ice\", \"--num-ice-b\"], amber: [\"--warn\"]", "ice: [\"--warn\"], amber: [\"--num-ice-b\"]"]], picture],
-    ["your line does not glow over the glass", STAGE, [["line(g, yours, ink(P.light, 1), 1.7);", ""], ["line(g, yours, ink(P.ice, 0.85), 3);", ""], ["glow(halo.yours, 0.5);", ""]], picture],
-    ["axis labels are not spread", STAGE, [["for (const m of spread(on, L.phone ? 8 : 12, L.pad, L.W - L.pad)) {", "for (const m of on.map((o) => ({ ...o, at: o.x }))) {"]], opened],
-    ["an end drags the whole curve", VIEWJS, [["whole: i < 0 || i === 1 };", "whole: true };"]], dragFaults],
-    ["the 10% handle moves the 90% price", VIEWJS, [["const i = grip ? Number(grip.dataset.h)", "const i = grip ? 2 - Number(grip.dataset.h)"]], dragFaults],
-    ["every frame hides what is hidden", VIEWJS, [["if (wide.hidden === roomy.matches) wide.hidden = !roomy.matches;", "wide.hidden = !roomy.matches;"]], stirs],
-    ["a drag is not written to the address", VIEWJS, [["p: st.user ? V.pricesOf", "p: st.user && st.preset ? V.pricesOf"]], dragFaults],
-    ["a preset is not written to the address", VIEWJS, [["if (to) { mine(); go(to, id, 0); }", "if (to) go(to, id, 0);"]], share],
-    ["Page Up moves one step", VIEWJS, [["PageUp: 10, PageDown: -10", "PageUp: 1, PageDown: -1"]], keyFaults],
-    ["Home goes to the last price", VIEWJS, [["moveHandle(i, st.market[i]);", "moveHandle(i, st.card.engine.spot);"]], keyFaults],
-    ["a handle does not say the market's price", VIEWJS, [["own + \", the market's is \" + F.px(st.market[i])", "own"]], keyFaults],
-    ["nothing says the quotes are missing", VIEWJS, [["put(el, \"on the curve, before costs\");", "put(el, \"at stored quotes\");"]], sketch, { api: { quotes: () => ({ status: "absent", rows: [], expiries: [] }) } }],
-    ["the sentence calls wider narrower", VIEWJS, [["(d.width > 0 ? \" wider\" : \" narrower\")", "(d.width < 0 ? \" wider\" : \" narrower\")"]], opened],
-    ["the page scrolls on a desk", CSS, [["height: 100dvh; min-height: 620px;", "height: 108dvh; min-height: 620px;"]], (page) => fits(page, "plant")],
-    ["the header leans on the new design's sheet", CSS, [[".flows-body .flows-head.vw-head { display: flex; align-items: center; gap: 14px; padding: 0 0 10px; }", ""]], (page) => headFaults(page, false), { page: { design: false } }],
-    ["the card is cut at 1024 by 768", CSS, [["@media (min-width: 900px) and (max-height: 859px) {", "@media (min-width: 9000px) {"]], (page) => fits(page, "plant"), { width: 1024, height: 768 }],
-    ["the legs lie on the figures", CSS, [[".vw-flow > * { flex: none; }", ""]], squeezed, { width: 1024, height: 768 }],
-    ["the best gain is written on the axis", VIEWJS, [["under(hi, 13), (hump - hi) / (over - floor) * room > 22 ? 0 : over", "0"]], squeezed, { width: 390, height: 844, touch: true }],
-    ["a figure stands on the ideal line", STAGE, [["if (free(mid, y, half, [idealY])) return [mid, y];", "return [mid, y];"]], preset("quiet")],
-    ["the phone row runs off the side", CSS, [[".vw-presets { justify-content: flex-start; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }", ".vw-stage { overflow: visible; } .vw-presets { justify-content: flex-start; padding: 0 8px; }"]], (page) => fits(page, "plant", { scrolls: true }), { width: 390, height: 844, touch: true }],
-  ];
-  const half = Math.ceil(PLANTS.length / 2), mine = [...(runs("plants-a") ? PLANTS.slice(0, half) : []), ...(runs("plants-b") ? PLANTS.slice(half) : [])];
-  for (const [name, file, pairs, judge, o = {}] of mine.filter(([n]) => picked("--plant").test(n))) {
-    const m = await W.open({ ...o, files: swap(file, pairs), settle: false });
-    let faults;
-    try { await settled(m.page); faults = await judge(m.page, true); } catch (e) { faults = [String(e.message).split("\n")[0]]; }
-    ok(faults.length > 0, `PLANTED WRONG BUILD "${name}" must fail its check`);
-    await m.ctx.close();
-  }
-  if (runs("plants-a")) {
-    const m = await W.open();
-    clean([...await opened(m.page), ...await picture(m.page), ...await chips(m.page), ...await share(m.page)], "and the page as it is passes the checks they are judged by; the drag, key and size checks are proved on it by the other parts");
-    await m.ctx.close();
-  }
+  const small = { width: 1024, height: 768 }, phone = { width: 390, height: 844, touch: true, dpr: 2 }, stand = (o, id) => async (m) => { if (id) await press(m.page, id); return [...await fits(m.page, "plant", o), ...await clear(m.page, "plant")]; };
+  await plants([
+    ["the page scrolls on a desk", swap(CSS, [["height: 100vh; height: 100dvh; min-height: 680px; overflow: hidden;", "height: 108dvh; min-height: 680px; overflow: hidden;"]]), stand()],
+    ["the table's last column runs off", swap(VIEWJS, [["const heads = [\"Price\", \"Options\", kind() === \"site\" ? \"Site's law\" : \"You\", \"Ideal\"];", "const heads = [\"Price\", \"Options, below\", kind() === \"site\" ? \"Site's law, below\" : \"You, below\", \"Ideal pays\"];"]]), stand(), small],
+    ["the table's words are cut short", swap(VIEWJS, [["const headed = () => \"chance below, and \"", "const headed = () => \"the chance of a price below each one, and \""]]), stand({ scrolls: true }), { ...phone, width: 320, height: 568 }],
+    ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],
+    ["the card is cut at 1024 by 768", swap(CSS, [[".vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }", ".vw-stake { flex: none; display: flex; flex-direction: column; min-height: 420px; }"]]), stand({}, "quiet"), small],
+    ["a phone does not name the trade first", swap(CSS, [[".vw-trade:not([hidden]) { display: flex;", ".vw-trade:not([hidden]) { display: none;"]]), async (m) => ((await texts(m.page)).trade ? [] : ["no trade is named"]), phone],
+    ["the ideal's losses fall out of the picture", swap(VIEWJS, [["floor = Math.min(lo, Math.max(deep, 2 * lo));", "floor = lo;"]]), (m) => sunk(m.page)],
+  ]);
 }
 
 await W.browser.close();
-console.log(`flows-view-render ${RUNS.join(", ")}: ${checks} checks passed`);
+console.log(`flows-view-render ${RUNS.join(", ")}: ${checks} checks passed, ${planted} planted wrong builds caught`);

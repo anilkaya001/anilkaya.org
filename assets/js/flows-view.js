@@ -4,6 +4,7 @@
   if (!UI || !UI.viewKit || !UI.viewStage || !UI.viewCard || !V || !root) return;
   const { F, h, clamp, DASH } = UI, K = UI.viewKit, C = UI.viewCard, P = UI.payoffScene, { put, show } = C;
   const FUNDS = Object.freeze(["SPY", "QQQ", "IWM", "DIA", "GLD", "SLV", "GDX"]);
+  const KNOWN = Object.freeze(["SPY", "QQQ", "NVDA", "AAPL", "TSLA", "MSFT", "AMZN", "META"]);
   const HOLD = 0.01, SLOW = 12, CREST = 0.94;
   const MS = Object.freeze({ RISE: 460, GLIDE: 640, WAIT: 240, SOFT: 85, QUICK: 55 });
   const canvas = $("vwCanvas"), plot = $("vwPlot"), stage = UI.viewStage.create(plot, canvas), grips = [...plot.querySelectorAll(".vw-h")], books = new Map();
@@ -38,7 +39,8 @@
     root.dataset.state = "next";
     st.ready = false; st.at = -1; st.out = null; st.tween = null; st.hover = null; st.live = null;
     $("vwCard").setAttribute("aria-busy", "true");
-    $("vwPx").replaceChildren(); $("vwExps").replaceChildren(); put($("vwAt"), "");
+    $("vwPx").replaceChildren(); $("vwExps").replaceChildren(); put($("vwAt"), ""); put($("vwStageT"), "Price by expiry");
+    delete $("vwRows").dataset.key; $("vwRows").replaceChildren(); put($("vwTableN"), "");
     put($("vwSum"), "Reading " + t + ".");
     note(null);
     C.blank();
@@ -52,7 +54,7 @@
     $("vwCard").setAttribute("aria-busy", "false");
     put($("vwSum"), word + ".");
     $("vwNote").before(h("div", { class: "vw-off", id: "vwOff" }, h("p", null, lead), h("div", { class: "vw-acts" }, retry ? h("button", { type: "button", class: "lx-btn", onclick: retry }, "Retry") : null,
-      st.t ? h("a", { class: "lx-btn", href: K.strategyHref(st.t) }, "Open " + st.t + " in Strategy") : null, !retry && st.t !== "SPY" ? h("a", { class: "lx-btn", href: "/flows/draw/?t=SPY" }, "Draw SPY") : null)));
+      st.t ? h("a", { class: "lx-btn", href: K.strategyHref(st.t) }, "Open " + st.t + " in Strategy") : null), retry ? null : h("p", { class: "vw-names" }, "Names with a curve", KNOWN.filter((t) => t !== st.t).map((t) => h("a", { href: "/flows/draw/?t=" + t }, UI.asset ? UI.asset.mark(t, { size: 20 }) : null, t)))));
     UI.announce(word + ". " + lead);
   }
 
@@ -262,16 +264,16 @@
     const n = stage.count, S = stage.prices, c = card(), law = st.law, L = stage.layout;
     st.goalPay = new Float64Array(n + 1); st.goalIdeal = new Float64Array(n + 1);
     const ideal = st.out.kl > V.VIEW.SAME_KL, unit = c ? c.risk / c.share : 1;
-    let hi = 0, lo = 0, top = 0;
+    let hi = 0, lo = 0, top = 0, deep = 0;
     for (let i = 0; i <= n; i++) {
       const v = st.goalPay[i] = c ? K.payAt(c, S[i]) : 0;
-      if (ideal) top = Math.max(top, st.goalIdeal[i] = (V.ratioAt(law, st.view, Math.log(S[i] / law.F)) - 1) * unit);
+      if (ideal) { const u = st.goalIdeal[i] = (V.ratioAt(law, st.view, Math.log(S[i] / law.F)) - 1) * unit; top = Math.max(top, u); deep = Math.min(deep, u); }
       if (v > hi) hi = v;
       if (v < lo) lo = v;
     }
     if (!c) { hi = ideal ? clamp(top, 0.5, 3) : 1; lo = -1; }
-    const cap = c && c.best === null && lo < 0 ? Math.min(hi, -lo * P.CAP) : hi, roof = Math.max(cap, Math.min(top, 1.35 * cap), 0.3 * -lo), room = Math.max(40, L.payBot - L.payTop);
-    st.want = { hi: roof * (1 + 14 / room) + (roof - lo) * (16 / room), lo: lo - (roof - lo) * (10 / room) };
+    const cap = c && c.best === null && lo < 0 ? Math.min(hi, -lo * P.CAP) : hi, roof = Math.max(cap, Math.min(top, 1.35 * cap), 0.3 * -lo), room = Math.max(40, L.payBot - L.payTop), floor = Math.min(lo, Math.max(deep, 2 * lo));
+    st.want = { hi: roof * (1 + 14 / room) + (roof - floor) * (16 / room), lo: floor - (roof - floor) * (10 / room) };
     st.big = Math.max(-lo, cap, 1);
     st.dollars = c ? P.ticksOf(st.want.lo, st.want.hi, clamp(Math.floor(room / 44), 2, 5)).filter((v) => v !== 0) : ideal ? P.ticksOf(0, st.want.hi + 1, 3).map((v) => v - 1) : [];
     st.odds = null;
@@ -414,10 +416,11 @@
       const x = Math.log(p / law.F), v = c ? K.payAt(c, p) : null;
       return [F.strike(p), K.odds(law.cdf(x)), K.odds(V.viewCdf(law, st.view, x)), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", v === null ? DASH : [P.whole(v), UI.lux.toneOf(v)]];
     });
-    if (kind() === "market") return [["Price", "Options, below", "Options, above"], rows.map((r, i) => [r[0], r[1], K.odds(1 - law.cdf(Math.log(ps[i] / law.F)))])];
-    const heads = ["Price", "Options, below", kind() === "site" ? "Site's law, below" : "You, below", "Ideal pays"];
+    if (kind() === "market") return [["Price", "Below", "Above"], rows.map((r, i) => [r[0], r[1], K.odds(1 - law.cdf(Math.log(ps[i] / law.F)))])];
+    const heads = ["Price", "Options", kind() === "site" ? "Site's law" : "You", "Ideal"];
     return c ? [[...heads, "Structure"], rows] : [heads, rows.map((r) => r.slice(0, 4))];
   }
+  const headed = () => "chance below, and " + (kind() === "market" ? "above" : card() ? "what it pays" : "the ideal's pay");
   function paintCard() {
     const c = card(), own = kind() === "mine", reading = !c && st.out.why === "strikes" && st.why === "reading";
     if (!reading) root.toggleAttribute("data-bare", !(c && own));
@@ -427,11 +430,11 @@
     tables();
   }
   function tables() {
-    put($("vwTableN"), kind() === "market" ? "the chance below it, and above it" : card() ? "the chance below it, and what it pays" : "the chance below it, and what the ideal pays");
+    put($("vwTableN"), headed());
     if (st.table) {
       const tall = slim.matches ? 0 : $("vwRows").clientHeight - 24, [heads, rows] = outcomes(slim.matches ? 9 : clamp(Math.floor(tall / 28), 3, 40));
       C.table($("vwRows"), heads, rows);
-      $("vwRows").style.setProperty("--row", (slim.matches ? 36 : clamp(Math.floor(tall / Math.max(1, rows.length)), 28, 40)) + "px");
+      $("vwRows").style.setProperty("--row", (slim.matches ? 36 : clamp(Math.floor(tall / Math.max(1, rows.length)), 28, 48)) + "px");
     }
     if (prices && prices.el.open) C.table(prices.body.firstElementChild, ...outcomes(12));
   }
@@ -593,7 +596,7 @@
   $("vwAll").addEventListener("click", () => {
     if (!st.ready || !st.out) return;
     if (!prices) { prices = UI.lux.sheet({ id: "vwPrices", title: "At each price" }); prices.body.append(h("div", { class: "vw-rows" })); }
-    put(prices.meta, st.t + ", " + day());
+    put(prices.meta, st.t + ", " + day() + ": " + headed());
     prices.open($("vwAll"));
     C.table(prices.body.firstElementChild, ...outcomes(12));
   });

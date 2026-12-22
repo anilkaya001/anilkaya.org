@@ -338,12 +338,13 @@ const BATTERY = {
           rel(d.growth, V.growthAt(R, search.prob, search.grid.n, use), 1e-6, "the growth is that of the stake printed, at the price printed");
           rel(d.full.growth, top.growth, 1e-6, "and the peak is named beside it");
           near(d.against, V.growthAt(R, search.grid.q, search.grid.n, use), 1e-8, "the other half is the market's mean of the same stake");
-          near(d.fit, Math.min(1, d.growth / o.kl), 1e-12, "the fit is that growth over all the view is worth");
-          near(d.usedFit, Math.min(1, m.growth / o.kl), 1e-12, "the ranking's own fit stands apart");
+          near(d.fit, d.growth / o.kl, 1e-12, "the fit is that growth over all the view is worth, over the whole of it where the quotes stand under the curve");
+          near(d.usedFit, m.growth / o.kl, 1e-12, "the ranking's own fit stands apart");
+          ok(d.usedFit <= 1 + 1e-9, "and at the dearer of the two prices no structure grows faster than the ideal");
           near(d.used, Math.max(d.cost, 100 * law.D * legs.reduce((t, l) => t + l.qty * (sliceCallU(law.slice, l.K) - (l.type === "P" ? w.F - l.K : 0)), 0)), 1e-6, "the price ranked at is the dearer of the quotes and the curve");
           if (d.used - d.cost >= 1) over++;
           near(d.risk, 100 * law.D * loss, 1e-6, "what is at risk is the price less the least payoff");
-          ok(d.fit > 0 && d.fit <= 1 && d.share > 0 && d.share <= fx.cap, "a fit and a share are fractions");
+          ok(d.fit > 0 && d.share > 0 && d.share <= fx.cap, "a fit and a share are more than nothing, and the share is held to the cap");
           const signs = legs.map((l) => (l.qty > 0 ? "+" : "-") + l.type).join("");
           const want = { "+C": "Long call", "+P": "Long put", "+C-C": "Call debit spread", "-C+C": /^(Call credit spread|Call backspread)$/, "+P-P": /^(Put credit spread|Put backspread)$/, "-P+P": "Put debit spread", "+P-P-C+C": /iron (condor|butterfly)$/i, "-P+P+C-C": /^Reverse iron (condor|butterfly)$/ }[signs];
           if (/^(\+P-P-C\+C|-P\+P\+C-C)$/.test(signs)) ok(/butterfly$/.test(d.name) === (legs[1].K === legs[2].K), `${signs} with its middle ${legs[1].K === legs[2].K ? "shut" : "open"} is named ${d.name}`);
@@ -398,6 +399,7 @@ const BATTERY = {
       if (o.why) continue;
       const fits = [o.best, ...o.others].map((m) => search.describe(m, view, o.kl));
       ok(fits.every((d) => d.growth <= fits[0].growth + 1e-12), `no better fit stands under the first: ${fits.map((d) => d.growth.toFixed(4)).join(" ")}`);
+      ok(fits.every((d, k) => k < 2 || d.growth <= fits[k - 1].growth + 1e-12), `and the runners-up stand by the fit they print: ${fits.map((d) => d.growth.toFixed(4)).join(" ")}`);
     }
   },
 
@@ -499,7 +501,7 @@ const WRONG = [
   ["the reverse condor loses only its price", ["search", "book"], { search: [["now.L = now.C - low;\n", "now.L = shape === WINGS ? Math.max(1, now.C) : now.C - low;\n"]] }],
   ["the walk stands still", ["search"], { law: [["  CLIMB: 12,", "  CLIMB: 0,"], ["  STARTS: 4,", "  STARTS: 1,"]] }],
   ["useless legs stay", ["properties"], { law: [["  EARN: 0.01,", "  EARN: 0.2,"]] }],
-  ["the alternatives repeat the answer", ["properties"], { search: [["if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o)) || paid(t).growth > shown) continue;", "t.shape = best.shape;"]] }],
+  ["the alternatives repeat the answer", ["properties"], { search: [["if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o))) continue;", "t.shape = best.shape;"]] }],
   ["a stake grows wealth by its mean", ["stakes"], { law: [["for (let i = 0; i < n; i++) g += p[i] * Math.log(1 + u * R[i]);", "for (let i = 0; i < n; i++) g += p[i] * u * R[i];"]] }],
   ["the two stake curves change places", ["stakes"], { search: [["growth.push(growthAt(R, pc, live, u)); against.push(growthAt(Rx, grid.q, N, u));", "growth.push(growthAt(Rx, grid.q, N, u)); against.push(growthAt(R, pc, live, u));"]] }],
   ["the curve's price carries half the spread again", ["book"], { search: [["callE = f, putA = pa,", "callE = f.map((v, i) => v + (ca[i] - cb[i]) / 2), putA = pa,"]] }],
@@ -508,7 +510,9 @@ const WRONG = [
   ["the ranking forgets the cap", ["search"], { search: [["const g = bestShare(R, pc, live, VIEW.SHARE_CAP);", "const g = bestShare(R, pc, live);"]] }],
   ["the other half is yours again", ["describe", "stakes"], { search: [["against: growthAt(Rx, grid.q, N, share)", "against: growthAt(R, pc, live, share)"]] }],
   ["a structure that cannot lose is offered", ["lossless"], { search: [["return A - low > 1e-9;", "return now.L > 1e-9;"]] }],
-  ["a better fit is printed under the first", ["order"], { search: [[" || paid(t).growth > shown) continue;", ") continue;"]] }],
+  ["a better fit is printed under the first", ["order"], { search: [["if (t.shown <= shown) others.push(t);", "others.push(t);"]] }],
+  ["the runners-up stand by a fit nobody reads", ["order"], { search: [["others: others.sort((x, y) => y.shown - x.shown)", "others"]] }],
+  ["a fit over the ideal's is printed as the whole of it", ["describe"], { search: [["part = (g) => (kl > 0 ? g / kl : 0);", "part = (g) => (kl > 0 ? Math.min(1, g / kl) : 0);"]] }],
   ["wild carries a direction", ["presets"], { law: [["  return holdView(law, { ...v, c: law.m + drift - meanLog(law, v.sL, v.sR) + law.level });", "  return holdView(law, { ...v, c: law.m + drift });"]] }],
   ["the whole law's deviation is the measure", ["law"], { law: [["half = (high - low) / 2;", "half = Math.sqrt(rndMoments(slice).varianceLog);"]] }],
   ["a view goes to another expiry in per cent", ["presets"], { law: [["driftOf(from, v) * to.half / from.half", "driftOf(from, v)"]] }],

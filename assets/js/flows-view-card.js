@@ -13,7 +13,7 @@
   const mark = (q) => (q > 0 ? "+" : q < 0 ? UI.MINUS : "");
   const legSaid = (l) => (l.qty > 0 ? "buy " : "sell ") + Math.abs(l.qty) + " " + F.strike(l.K) + (l.type === "C" ? " call" : " put");
   const legsSaid = (card) => card.legs.map(legSaid).join(", ");
-  const costRow = (card) => [card.cost < 0 ? "Pays you" : "Costs you", dollars(card.cost), null];
+  const costRow = (card) => [card.cost < 0 ? "Pays you" : "Costs", dollars(card.cost), null];
 
   function pairs(box, rows) {
     while (box.childElementCount > rows.length) box.lastElementChild.remove();
@@ -77,8 +77,9 @@
     const step = ticksOf(0, to, wide ? 4 : 3);
     for (const u of step) {
       const x = X(u), first = u === 0, last = x > W - 22;
+      if (last) continue;
       s("path", { class: "lx-rule-m", d: `M${Math.min(W - 0.5, Math.round(x) + 0.5)} ${y1 + 1}v4` }, svg);
-      if (!last) s("text", { class: "lx-tx-3", x: f1(x), y: H - 3, "text-anchor": first ? "start" : "middle", text: F.pct(u, 0) }, svg);
+      s("text", { class: "lx-tx-3", x: f1(x), y: H - 3, "text-anchor": first ? "start" : "middle", text: F.pct(u, 0) }, svg);
     }
   }
 
@@ -102,7 +103,7 @@
   }
 
   function paint({ cards, pick, span, spot, href, kl, stakes, own, settled }) {
-    const card = cards[pick], off = Math.abs(card.used - card.cost) >= 1, fit = $("vwFit");
+    const card = cards[pick], off = Math.abs(card.used - card.cost) >= 1 && F.pct(card.usedFit, 0) !== F.pct(card.fit, 0), fit = $("vwFit");
     delete $("vwCard").dataset.empty;
     put($("vwCardH"), K.RANKS[pick]); trade(card);
     put($("vwTitle"), card.name); show($("vwWhy"), false); show(fit, true);

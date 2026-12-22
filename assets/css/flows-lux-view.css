@@ -76,6 +76,9 @@
 .vw-off { display: grid; justify-items: start; gap: 12px; color: var(--label-2); font: 400 13px / 1.5 var(--font-text); }
 .vw-off p { margin: 0; }
 .vw-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.vw-names { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-left: -1px; }
+.vw-names a { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: var(--lx-r-ctl); color: var(--label-1); font: 500 13px / 1 var(--font-text); text-decoration: none; }
+.vw-names a:hover { background: var(--fill-3); }
 .vw-foot { display: flex; flex: none; align-items: center; gap: 8px; margin: 4px 0 -4px; }
 .vw-foot > .ui-more { flex: none; display: inline-flex; align-items: center; }
 .vw-exps { display: flex; flex: 1; gap: 2px; min-width: 0; margin-left: -8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -191,7 +194,9 @@
   .vw-stake { min-height: 220px; }
   .vw .vw-other { height: 52px; }
 }
+@media (max-width: 359.98px) { .vw .vw-title h1 > span { display: none; } }
 @media (pointer: coarse) {
+  .vw-names a { height: 44px; }
   .vw .lx-ib { min-width: 44px; min-height: 44px; }
   .vw .ui-more { position: relative; }
   .vw .ui-more::after { content: ""; position: absolute; inset: -12px -8px; }

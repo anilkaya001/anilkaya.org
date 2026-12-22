@@ -6,7 +6,7 @@ import { drawEarly, drawName, DRAW_PRESETS, DRAW_SCRIPTS, DRAW_SHEET } from "../
 import { FORECAST_ALT, MODAL_ALT } from "../shared/flows-ask.js";
 
 const KIT = "flows-view-kit.js", read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
-const OWN = ["assets/js/flows-view-kit.js", "assets/js/flows-view-stage.js", "assets/js/flows-view-card.js", "assets/js/flows-view.js"], CSS = "assets/css/flows-view.css";
+const OWN = ["assets/js/flows-view-kit.js", "assets/js/flows-view-stage.js", "assets/js/flows-view-card.js", "assets/js/flows-view.js"], CSS = "assets/css/flows-lux-view.css";
 let checks = 0, planted = 0;
 const ok = (c, m) => { if (!c) assert.fail(m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m); checks++; };

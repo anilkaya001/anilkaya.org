@@ -2,7 +2,7 @@ export const DRAW_TITLE = "Draw your view";
 
 export const DRAW_DESCRIPTION = "Move the market's distribution and see the listed structure nearest to your view.";
 
-export const DRAW_SHEET = "/assets/css/flows-view.css";
+export const DRAW_SHEET = "/assets/css/flows-lux-view.css";
 
 export const DRAW_SCRIPTS = Object.freeze([
   "/assets/js/flows-quant-view.bundle.js", "/assets/js/flows-lux-payoff.js", "/assets/js/flows-view-kit.js", "/assets/js/flows-view-stage.js", "/assets/js/flows-view-card.js", "/assets/js/flows-view.js",
@@ -32,7 +32,7 @@ export function drawBody(glyph, name = "") {
   return `
   <div class="vw" id="vwMain" data-state="loading" data-bare${t ? ` data-t="${t}"` : ""}>
     <div class="sg-title vw-title" data-fx-hero>
-      <h1 id="vwH" data-fx-title>${DRAW_TITLE}</h1>
+      <h1 id="vwH" data-fx-title>Draw<span> your view</span></h1>
       <form class="vw-find" id="vwFind" role="search" autocomplete="off" action="/flows/draw/" method="get">
         <span class="vw-logo" id="vwLogo" aria-hidden="true">${glyph("search")}</span>
         <label class="visually-hidden" for="vwName">Name</label>
@@ -72,7 +72,7 @@ export function drawBody(glyph, name = "") {
       </div>
     </section>
     <section class="ui-card ui-mod vw-table" id="vwTable" aria-labelledby="vwTableH">
-      <header class="ui-mod-h"><h2 class="ui-mod-t" id="vwTableH">At each price</h2><span class="lx-meta" id="vwTableN">the chance below it, and what it pays</span></header>
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="vwTableH">At each price</h2><span class="lx-meta" id="vwTableN"></span></header>
       <div class="vw-rows" id="vwRows"></div>
     </section>
   </div>

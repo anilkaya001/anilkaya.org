@@ -188,15 +188,17 @@
     }
 
     function write(box, rows, tag) {
-      const pool = box.pool || (box.pool = {}), own = pool[tag] || (pool[tag] = []);
-      while (own.length < rows.length) own.push(s(tag, null, box));
-      own.forEach((el, i) => {
-        const r = rows[i], want = !r ? { visibility: "hidden" } : tag === "path" ? { class: r.cls, d: r.d } : tag === "circle" ? { class: "vw-even", cx: f1(r.x), cy: f1(r.y), r: 3.6 } : { class: r.cls + (r.font === "n" ? " is-n" : ""), x: f1(r.x), y: f1(r.y), "text-anchor": r.anchor, "data-id": r.id || "" };
-        const had = el.had || (el.had = {});
+      const pool = box.pool || (box.pool = {}), own = pool[tag] || (pool[tag] = new Map()), used = new Map();
+      for (const r of rows) {
+        const cls = tag === "circle" ? "vw-even" : r.cls + (r.font === "n" ? " is-n" : ""), all = own.get(cls) || own.set(cls, []).get(cls), i = used.get(cls) || 0;
+        used.set(cls, i + 1);
+        if (i === all.length) { all.push(s(tag, { class: cls }, box)); all[i].had = {}; }
+        const el = all[i], had = el.had, want = tag === "path" ? { d: r.d } : tag === "circle" ? { cx: f1(r.x), cy: f1(r.y), r: 3.6 } : { x: f1(r.x), y: f1(r.y), "text-anchor": r.anchor, "data-id": r.id || "" };
+        if (had.away) { el.removeAttribute("visibility"); had.away = false; }
         for (const k of Object.keys(want)) if (had[k] !== want[k]) { el.setAttribute(k, want[k]); had[k] = want[k]; }
-        if (r && had.visibility) { el.removeAttribute("visibility"); delete had.visibility; }
-        if (r && tag === "text" && el.textContent !== r.text) el.textContent = r.text;
-      });
+        if (tag === "text" && el.textContent !== r.text) el.textContent = r.text;
+      }
+      for (const [cls, all] of own) for (let i = used.get(cls) || 0; i < all.length; i++) if (!all[i].had.away) { all[i].setAttribute("visibility", "hidden"); all[i].had.away = true; }
     }
 
     function draw(o) {
@@ -204,7 +206,7 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, L.W, L.H);
       o.set = lights(o);
-      const i0 = clamp(Math.round(xOf(o.quoted[0]) / L.W * n), 0, n), i1 = clamp(Math.round(xOf(o.quoted[1]) / L.W * n), 0, n);
+      const i0 = clamp(Math.ceil(xOf(o.quoted[0]) / L.W * n), 0, n), i1 = clamp(Math.floor(xOf(o.quoted[1]) / L.W * n), 0, n);
       if (i0 > 0) beam(trace(market, 0, i0), "ice", 1.3, 0, 0.45);
       if (i1 < n) beam(trace(market, i1, n), "ice", 1.3, 0, 0.45);
       if (i1 > i0) beam(trace(market, i0, i1), "ice", 1.3, 0.5);
