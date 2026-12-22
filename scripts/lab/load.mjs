@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { COURSES, ROOT, courseIds, filesOf, readText } from "./files.mjs";
 import { loadMaths } from "./maths-file.mjs";
@@ -17,5 +16,6 @@ export function loadSources({ root = COURSES, only = null } = {}) {
   for (const id of only || courseIds(root)) { const got = loadCourse(id, root); courses.push(got.course); problems.push(...got.problems); }
   const paths = JSON.parse(readText(path.join(ROOT, "scripts/lab/paths.json")));
   const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, readText(path.join(ROOT, `assets/js/${name}.js`))]));
-  return { sources: { courses, paths, scripts, sitemap: existsSync(path.join(ROOT, "sitemap.xml")) ? readText(path.join(ROOT, "sitemap.xml")) : "" }, problems };
+  const pages = Object.fromEntries(["sitemap.xml", "lab/index.html"].map((name) => [name, readText(path.join(ROOT, name))]));
+  return { sources: { courses, paths, scripts, pages }, problems };
 }

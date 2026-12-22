@@ -2,6 +2,7 @@ import { gzipSync } from "node:zlib";
 import { composer, hasMaths, plain } from "./compose.mjs";
 import { walk } from "./markdown.mjs";
 import { lookup } from "./maths-file.mjs";
+import { labIndexWith, sitemapWith } from "./pages.mjs";
 import { stagePayload } from "./payload.mjs";
 import { PLANNED } from "./places.mjs";
 import { POINTS, QUESTIONS, eachInline } from "./source.mjs";
@@ -86,7 +87,7 @@ function question(stage, tools) {
   return { ...out, ...html, glyphs: make.used };
 }
 
-export function build({ courses, paths, scripts, cap = MODULE_CAP }) {
+export function build({ courses, paths, scripts, pages = {}, cap = MODULE_CAP }) {
   const files = new Map(), report = { modules: [], notes: [] };
   courses = [...courses].sort((a, b) => a.card.num.localeCompare(b.card.num));
   const seen = (what, key) => { const got = new Set(); for (const c of courses) { const v = key(c); if (got.has(v)) throw new Error(`two courses have the ${what} ${v}`); got.add(v); } };
@@ -203,6 +204,8 @@ export function build({ courses, paths, scripts, cap = MODULE_CAP }) {
   files.set("shared/course-seo.js", `export const SITE_ORIGIN = ${js(SITE)};\nconst freezeTopic=(topic)=>Object.freeze({...topic,path:\`/lab/\${topic.slug}/\`,modules:Object.freeze(topic.modules.map((module)=>Object.freeze(module)))});\nexport const COURSE_TOPICS=Object.freeze(${js(seo)}.map(freezeTopic));\nexport const COURSE_BY_ID=Object.freeze(Object.fromEntries(COURSE_TOPICS.map((topic)=>[topic.id,topic])));\nexport const COURSE_BY_SLUG=Object.freeze(Object.fromEntries(COURSE_TOPICS.map((topic)=>[topic.slug,topic])));\n`);
 
   const total = topics.reduce((n, t) => n + t.stages, 0);
+  if (pages["sitemap.xml"]) files.set("sitemap.xml", sitemapWith(pages["sitemap.xml"], topics, SITE));
+  if (pages["lab/index.html"]) files.set("lab/index.html", labIndexWith(pages["lab/index.html"], topics, { courses: topics.length, stages: total, skills: skills.length }, SITE));
   Object.assign(report, { courses: topics.length, stages: total, skills: skills.length, questions: review.length, variants: challenge.length, topics });
   return { files, report };
 }
