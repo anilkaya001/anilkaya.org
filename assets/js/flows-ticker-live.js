@@ -224,7 +224,7 @@
     put(a, "title", lv ? "Last price " + F.px(lv.px) + (mv === null ? "" : ", " + F.pct(mv, 2, true) + " on the card close of " + F.px(kit.st.m.S)) + ". The ranges stay anchored at the card close." : "");
     const gx = S.gx;
     if (g.hidden !== (!gx || (within && !over))) g.hidden = !gx || (within && !over);
-    say(g, !gx ? "" : slim ? "now " + F.money(gx.gOi, true) : "Dealer γ now " + F.money(gx.gOi, true) + " per 1%");
+    say(g, !gx ? "" : slim ? "now " + F.money(gx.gOi, true) : (over && !/^Gamma by/.test(over.textContent) ? "γ now " : "Dealer γ now ") + F.money(gx.gOi, true) + " per 1%");
     if (gx && over) {
       const at = row.getBoundingClientRect(), b = over.getBoundingClientRect(), own = g.getBoundingClientRect(), x = slim ? b.right + 8 : (b.left + b.right - own.width) / 2;
       g.style.right = Math.round(at.right - x - own.width) + "px";

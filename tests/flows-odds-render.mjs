@@ -170,7 +170,7 @@ async function battery(patch = {}, only = null) {
 
   await run("live", async () => {
     const spot = "BARS.api = window.FlowsUI.bars.mount(host, {", shown = { ...patch, "flows-ticker.js": [...(patch["flows-ticker.js"] || []), [spot, "window.__glance = () => GLANCE.mount; " + spot]] };
-    for (const [size, view] of [["desk", SIZE.desk], ["phone", SIZE.phone], ["phone", [320, 640]]]) {
+    for (const [size, view] of [["desk", SIZE.desk], ["tablet", SIZE.tablet], ["phone", SIZE.phone], ["phone", [320, 640]]]) {
       const w = await open(size, { patch: shown, view });
       await w.page.evaluate(async (t) => {
         const U = window.FlowsUI;
@@ -183,7 +183,7 @@ async function battery(patch = {}, only = null) {
       const r = await w.page.evaluate(() => {
         const box = (e) => { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); return { t: e.textContent, l: b.left, r: b.right, y0: b.top, y1: b.bottom }; }, seen = (e) => !!e && e.getClientRects().length > 0 && Number(getComputedStyle(e).opacity) > 0, panel = document.querySelector(".ft-gchart").getBoundingClientRect();
         const note = document.querySelector(".ftg-gx"), n = seen(note) ? box(note) : null, all = [...document.querySelectorAll(".ftg-rh, .ftg-railbox svg text, .fb-read > *, .fb-chip, .ftg-xchip")].filter(seen).map(box);
-        return { n, last: seen(document.querySelector(".ftg-live")), hit: n ? all.filter((o) => o.l < n.r && o.r > n.l && o.y0 < n.y1 - 2 && o.y1 > n.y0 + 2).map((o) => o.t) : null, in: !!n && n.l >= panel.left && n.r <= panel.right, count: all.length };
+        return { n, last: seen(document.querySelector(".ftg-live")), hit: n ? all.filter((o) => o.l < n.r && o.r > n.l && o.y0 < n.y1 - 2 && o.y1 > n.y0 + 2).map((o) => o.t) : null, in: !!n && n.l >= panel.left && n.r <= Math.min(panel.right, ...[...document.querySelectorAll(".ftg-rh")].slice(1).filter(seen).map((e) => box(e).l)), count: all.length };
       });
       rule("live " + view[0] + ": THE DEALERS' GAMMA NOW STANDS BY ITS OWN COLUMN AND ON NO OTHER WORD, AND THE LAST PRICE IS LEFT TO THE HEADER", !!r.n && /now \u2212\$12\.3M/.test(r.n.t) && !r.last && r.hit.length === 0 && r.in && r.count > 4, JSON.stringify(r));
       rule("live " + view[0] + ": NOTHING FAILED", w.errors.length === 0, w.errors[0]);
@@ -288,6 +288,7 @@ if (!ONLY) for (const [name, group, patch] of [
   ["a cross cut to the height of its line", "phone", { "flows-lux-name.css": [["height: 1lh; clip-path: inset(-6px -4px); white-space: nowrap;", "height: 1lh; overflow: hidden; white-space: nowrap;"]] }],
   ["the last price of an open market printed over the headings", "live", { "flows-ticker-live.js": [["if (a.hidden !== (!lv || within)) a.hidden = !lv || within;", "if (a.hidden !== !lv) a.hidden = !lv;"]] }],
   ["the gamma of an open market left in the headings' row", "live", { "flows-lux-name.css": [[".is-cdl .ftg-gx { position: absolute; font: var(--lx-f-micro);", ".is-cdl .ftg-gx { font: var(--lx-f-micro);"]] }],
+  ["the gamma now in long words over a narrow column", "live", { "flows-ticker-live.js": [["over && !/^Gamma by/.test(over.textContent)", "false"]] }],
   ["a switch that offers to hide what has not come", "late", { "flows-bars.js": [[" : l.lay ? \"Hide the \" : \"Loading the \")", " : \"Hide the \")"]] }],
   ["a cross a finger misses", "phone", { "flows-bars.css": [[".fb-read .fb-unpin::after { content: \"\"; position: absolute; inset: -5px -11px -17px; }", ""]] }],
   ["a chance that goes with its note", "dear", { [PAGE]: [["h(\"span\", { class: \"fb-soft\" }, \" finish at or above\")));", "h(\"span\", { class: \"fb-soft\" }, \" finish at or above\" + (beside(m) && \", \" + beside(m)))));"], ["if (m.p !== null && beside(m)) out.push(", "if (false) out.push("]] }],
