@@ -788,6 +788,7 @@ async function menus(browser, o) {
   await page.click("#scNamed");
   await quiet(page);
   b.same(await rows(), NAMED_SCREENS.map((x) => [x.name, String(namesOf(x.q).length)]), "Screens lists each named screen with its count");
+  b.must(await page.evaluate(() => { const p = document.getElementById("fxPop"); return p.scrollHeight <= p.clientHeight + 1; }), "all of them stand in the menu, with nothing left to scroll to");
   await page.click("#scNamed");
   await quiet(page);
   b.same(await open2(), false, "its button closes it again");

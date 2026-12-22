@@ -5,7 +5,7 @@ import { applyTransforms } from "../truth/mutants.mjs";
 
 export const FILES = { rail: "/assets/js/flows-screen-rail.js", table: "/assets/js/flows-screen-table.js", peek: "/assets/js/flows-screen-peek.js", page: "/assets/js/flows-screen.js", scatter: "/assets/js/flows-screen-scatter.js", sheet: "/assets/css/flows-lux-screen.css" };
 export const source = Object.fromEntries(Object.entries(FILES).map(([k, f]) => [k, fs.readFileSync(path.join(ROOT, f), "utf8")]));
-const D = { sizes: [[1440, 820]] }, M = { sizes: [[390, 844]] }, T = { sizes: [[1024, 768]] };
+const W = { sizes: [[1920, 1080]] }, D = { sizes: [[1440, 820]] }, M = { sizes: [[390, 844]] }, T = { sizes: [[1024, 768]] };
 
 const PLANTS = [
   ["bars stand by count, not by its root", "rail", [["whole = Math.max(1.5, Math.sqrt(all / peak) * tall)", "whole = Math.max(1.5, (all / peak) * tall)"]], "rest"],
@@ -112,6 +112,8 @@ const PLANTS = [
   ["the picture is away on a desk", "sheet", [["  .flows-body[data-lux=\"1\"] .sc .sc-side { display: flex; }", ""]], "fit", D],
   ["the picture stays when the dock takes its room", "sheet", [["  .flows-body[data-lux=\"1\"].has-dock-open .sc .sc-side { display: none; }\n", ""]], "fit", D],
   ["a measure's name is cut", "sheet", [["var(--mw, 140px)", "var(--mw, 88px)"]], "fit", D],
+  ["the title row lies under the bar beside the dock", "sheet", [["  .flows-body[data-lux=\"1\"].has-dock-open .sc-top { margin-right: calc(var(--bar-end) - 416px - max(var(--gutter), var(--safe-r))); }\n", ""]], "fit", W],
+  ["the Screens menu is cut at its last names", "sheet", [["  .flows-body[data-lux=\"1\"] .ui-pop:has(.sc-menu[data-of=\"scNamed\"]) { width: 500px; max-height: calc(100% - 16px); }\n", ""]], "menus"],
   ["the ticks run together", "rail", [["APART = 36", "APART = 14"]], "fit", D],
   ["the phone's header stands off its columns", "sheet", [["  .sc-t { --row: 52px; --end: 12px;", "  .sc-t { --row: 52px; --end: 12px; } .sc-t thead tr { --end: 2px; } .sc-t {"]], "fit", M],
   ["a handle is too thin for a thumb", "sheet", [["  .sc-th { width: 44px; margin-left: -22px;", "  .sc-th { width: 16px; margin-left: -8px;"]], "phone"],

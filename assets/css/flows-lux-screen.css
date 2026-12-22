@@ -287,6 +287,9 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-who { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; }
 .sc-who button { min-height: 28px; color: var(--label-1); font: var(--lx-f-row); }
 
+@media (min-width: 900px) {
+  .flows-body[data-lux="1"] .ui-pop:has(.sc-menu[data-of="scNamed"]) { width: 500px; max-height: calc(100% - 16px); }
+}
 @media (min-width: 1200px) {
   .sc-top { position: relative; z-index: 101; box-sizing: border-box; height: 46px; margin: 0 var(--bar-r) 11px 46px; }
   .sc-body { grid-template-columns: var(--rail) minmax(0, 1fr) var(--side); }

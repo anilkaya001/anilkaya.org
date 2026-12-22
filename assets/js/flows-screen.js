@@ -625,7 +625,7 @@
   const row = (title, sub, end, on) => { const b = h("button", { type: "button", class: "ui-exp-i sc-row" }, h("span", null, h("b", null, title), sub ? h("small", null, sub) : null), end === null ? null : h("em", null, end)); b.addEventListener("click", () => { UI.closeInfo(); on(); }); return b; };
   let twice = null, recount = () => undefined;
   window.addEventListener("pointerdown", (e) => { const b = e.target instanceof Element ? e.target.closest(".sc-act, .sc-named") : null; twice = b && b.getAttribute("aria-expanded") === "true" ? b : null; }, true);
-  const menu = (id, title, list) => $(id).addEventListener("click", (e) => { if (ctx.S && twice !== e.currentTarget) UI.openInfo(e.currentTarget, { title, node: h("div", { class: "sc-menu" }, ...list()) }); twice = null; });
+  const menu = (id, title, list) => $(id).addEventListener("click", (e) => { if (ctx.S && twice !== e.currentTarget) UI.openInfo(e.currentTarget, { title, node: h("div", { class: "sc-menu", "data-of": id }, ...list()) }); twice = null; });
   menu("scNamed", "Screens", () => {
     const rows = K.NAMED_SCREENS.map((s) => [s, row(s.name, s.why, sizeText(s), () => apply(s))]);
     recount = () => { for (const [s, el] of rows) if (el.isConnected) el.lastElementChild.textContent = sizeText(s); };
