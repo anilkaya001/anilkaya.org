@@ -766,7 +766,7 @@
     .ds-st[data-s="held"] > i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     .ds-btn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .ds-btn:focus-visible { --g2-o: 2px; }
-    .dk-find:focus-within { --g2-o: 0px; }
+    .dk-find:has(input:focus-visible) { --g2-o: 0px; }
     .dk-dot { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .dk .dk-chip-t:focus-visible, .dk .dk-chip-x:focus-visible { --g2-o: -2px; }
     .dk .dk-risk:focus-visible { --g2-o: 1px; }
@@ -794,7 +794,7 @@
     .fd-all:focus-visible { --g2-o: 2px; }
     #evWeek :focus-visible { --g2-o: -2px; }
     .fd-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .fl-find:focus-within { --g2-o: 0px; }
+    .fl-find:has(input:focus-visible) { --g2-o: 0px; }
     .fl-sel select:focus-visible { --g2-o: 0px; }
     .fl .lx-tc.fl-heat::before { border-radius: 3.6288px; --g2-k: initial; --g2-f: initial; }
     .dr-sheet { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
@@ -874,7 +874,7 @@
     .lt-gauge { border-radius: 4.885px; --g2-k: initial; --g2-f: initial; }
     .lt-bars-t { border-radius: 3.4893px; --g2-k: initial; --g2-f: initial; }
     .lt-details summary:focus-visible { --g2-o: 2px; }
-    .sg-find:focus-within { --g2-o: 0px; }
+    .sg-find:has(input:focus-visible) { --g2-o: 0px; }
     .sg .sg-handle:focus-visible { --g2-o: 1px; }
     .sg .sg-day:focus-visible { --g2-o: -2px; }
     .sg .sg-tile:focus-visible { --g2-o: -2px; }
@@ -1531,9 +1531,6 @@
     .fd-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     .fd-stage > .fd-mod[data-free] > .fn-host > .fn-lede, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-legend, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-paths { clip-path: inset(50%) !important; }
     .fl .lx-tc.fl-heat { --g2-k: initial !important; --g2-f: initial !important; }
-    @media (pointer: coarse) {
-      .fl .ui-more, .fl .lx-ib { --g2-k: initial !important; --g2-f: initial !important; }
-    }
     .hm-pill { --g2-k: initial !important; --g2-f: initial !important; }
     .hm-live > i { --g2-k: initial !important; --g2-f: initial !important; }
     .hm-live.is-night > i { --g2-k: initial !important; --g2-f: initial !important; }
