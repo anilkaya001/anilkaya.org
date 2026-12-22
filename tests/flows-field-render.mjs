@@ -509,6 +509,11 @@ async function judgeGroups(browser, opts = {}) {
   say(s.view === "map" && s.cam.z >= 2.9 && inside.some((q) => q === 1), "groups: a press shows the group whole on the map: " + JSON.stringify([s.view, s.cam.z, Math.max(...inside), first.slice(0, 20)]));
   if (errors.length) faults.push("groups: page error " + errors[0]);
   await context.close();
+  const small = await openField(browser, { world: WORLD, hash: "#v=list", width: 1024, height: 768, ...opts });
+  await small.page.waitForTimeout(300);
+  const past = await small.page.evaluate(() => { const host = document.getElementById("fldTop"), pad = parseFloat(getComputedStyle(host).paddingRight), edge = host.getBoundingClientRect().right - pad; return [...host.querySelectorAll(".lx-tr:not(.lx-th)")].filter((r) => r.checkVisibility()).map((r) => [r.textContent, r.lastElementChild.getBoundingClientRect().right - edge]); });
+  await small.context.close();
+  say(past.length > 4 && past.every((q) => q[1] < 0.6), "groups: on a small window too the median stands whole inside the pane: " + JSON.stringify(past.slice(0, 3)));
   return faults;
 }
 
@@ -688,6 +693,7 @@ try {
       ["a note laid bare over the lights", "flows-field.css", [[":is(.fld-notes, .fld-idea) { background: color-mix(in srgb, var(--ground-base) 88%, transparent); }", ".fld-notes { opacity: 1; }"]], judgeNote, /read over any light/],
       ["a sector's name left as a ghost", "flows-field-ink.js", [["GHOST = 0.6", "GHOST = 0.02"]], judgeSectors, /to be read, or not at all/],
       ["groups in the order of the map", "flows-field-read.js", [["const listed = (R) => judged(R).sort(order(R.lens));", "const listed = (R) => judged(R);"]], judgeGroups, /furthest median first/],
+      ["a group's median cut at the pane's edge", "flows-field-panels.js", [["min: 108, w: \"minmax(108px, 1fr)\"", "min: 130, w: \"minmax(130px, 1fr)\""], ["min: 58, p: 1 }", "min: 58 }"]], judgeGroups, /stands whole inside the pane/],
       ["a group's press that shows another place", "flows-field.js", [["if (to) fly(to); cursor.focus", "cursor.focus"]], judgeGroups, /group whole on the map/],
       ["a bar without its day", "flows-field.js", [["day: F.day(S.session.day) }", "day: \"\" }"]], judgeReplay, /which day it holds/],
       ["an index said to be read in the middle", "flows-field.js", [["hub: S.small ? M.HUB_FUNDS.slice(0, 1) : M.HUB_FUNDS", "hub: M.HUB_NAMES"]], judgeAddress, /only where its figure stands/],
