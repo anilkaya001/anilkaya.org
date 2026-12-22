@@ -1329,7 +1329,7 @@ const MUTANTS = [
   ["hash", "a filter change drops the other parameters", "const q = new URLSearchParams(location.hash.slice(1));\n    for (const k in o)", "const q = new URLSearchParams();\n    for (const k in o)"],
 ];
 const SCENE_MUTANTS = [
-  ["risers drawn red", 'const toneOf = (z) => (z > 0 ? "up" : z < 0 ? "down" : "flat");', 'const toneOf = (z) => (z > 0 ? "down" : z < 0 ? "up" : "flat");'],
+  ["risers drawn red", 'q.z > 0 ? "up" : q.z < 0 ? "down" : "flat");', 'q.z > 0 ? "down" : q.z < 0 ? "up" : "flat");'],
   ["a filtered name still lit", "(l.q.lit === false ? 0.13 : 1)", "1"],
   ["the corner figures swapped", 'put(0, "start", e.two.down, "down", "fell");', 'put(0, "start", e.two.up, "down", "fell");'],
   ["each corner beside both tails", '"options priced " + F.int(e.two.want / 2)', '"options priced " + F.int(e.two.want)'],
