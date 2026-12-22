@@ -41,6 +41,11 @@
   }
   const STALE_LEAD = "This card describes an earlier session than the last closed one, so every grade is capped at weak.";
   const held = (t) => (UI.lux ? t.replace(/\u2212(?=[$\d])/g, "\u2212\u2060") : t);
+  function mute(st, label, height) {
+    if (!UI.luxName) return UI.silent(st, label, height);
+    const why = String((st && st.reason) || "Nothing was read."), one = UI.luxName.model.sentences(why)[0] || why;
+    return h("div", { class: "ln-mute", role: "note", "data-state": (st && st.state) || "unavailable", "aria-label": label + ": " + why, title: one === why ? null : why, style: { "--silent-h": (height || 180) + "px" } }, h("p", null, one));
+  }
   const dayed = (t) => (UI.luxName ? t.replace(/\b20\d\d-\d\d-\d\d\b/g, (d) => F.day(d)) : t);
   const typo = (t) => held(dayed(String(t)).replace(/(^|[\s(])-(?=\d)/g, "$1" + MINUS));
   const chipDash = (state) => h("span", { class: "ft-cdash" }, DASH, glyph((UI.STATES[state] || UI.STATES.unavailable).g));
@@ -709,7 +714,7 @@
       const st = ST("unavailable", "Structure " + e.id + " is not on the card this page holds, so it is not drawn with figures from nowhere.");
       return h("article", { class: "ft-idea is-silent ui-enter", role: "listitem", style: { "--i": String(i + 2) } },
         h("div", { class: "ft-idea-h" }, h("span", { class: "ft-idea-t" }, e.n && e.n.word ? e.n.word : "Idea " + (i + 1)), tag(e.n && e.n.from === "model" ? "Model's pick" : "Engine ranking")),
-        UI.silent(st, "Idea " + e.id, 150));
+        mute(st, "Idea " + e.id, 150));
     }
     const st = e.st;
     const tn = dirTone(st.dir);
@@ -746,7 +751,7 @@
           h("span", { class: "ft-slot-v", "data-tone": !st.lossUnbounded && num(st.maxLoss) === null ? "silent" : null }, st.lossUnbounded ? "Unbounded" : num(st.maxLoss) === null ? UI.dash(noFig("maximum loss"), "Risk") : usd0(st.maxLoss)))));
     const fmtPl = (v) => (v > 0 ? "+" : "") + usd0(v);
     requestAnimationFrame(() => {
-      if (!pay || pay.points.length < 2) { chartHost.append(UI.silent(NA("The engine published no expiry curve for this structure."), "Payoff", 96)); return; }
+      if (!pay || pay.points.length < 2) { chartHost.append(mute(NA("The engine published no expiry curve for this structure."), "Payoff", 96)); return; }
       C.payoff(chartHost, { points: pay.points, projected: pay.projected, spot: S, breakevens: st.breakevens || [], height: 92, format: fmtPl,
         maxLabel: st.profitUnbounded ? "∞" : num(st.maxProfit) !== null ? fmtPl(st.maxProfit) : null,
         minLabel: st.lossUnbounded ? MINUS + "∞" : num(st.maxLoss) !== null ? fmtPl(st.maxLoss) : null, label: famWord(st.family) + " P&L at expiry" });
@@ -1111,7 +1116,7 @@
     if (!known) {
       GLANCE.read = null; GLANCE.claims = []; GLANCE.idx = null;
       const wait = !!(STATE.neuron && STATE.neuron.loading);
-      railEl.append(h("p", { class: "ft-rail-state", role: "status" }, statePillOf(wait ? "pending" : "quiet"), wait ? "Loading the reading." : "No reading is available for this name."));
+      railEl.append(h("p", { class: "ft-rail-state", role: "status" }, UI.luxName ? null : statePillOf(wait ? "pending" : "quiet"), wait ? "Loading the reading." : "No reading is available for this name."));
       return;
     }
     const sec = read.sections && typeof read.sections === "object" ? read.sections : {};
@@ -1226,12 +1231,12 @@
     if (SURF.api) { SURF.api.repaint(); return; }
     if (SURF.load) return;
     const seq = ++SURF.seq;
-    host.replaceChildren(UI.silent(ST("pending", "The surface and terrain load when this tab opens."), "Surface and terrain", 140));
+    host.replaceChildren(mute(ST("pending", "The surface and terrain load when this tab opens."), "Surface and terrain", 140));
     SURF.load = UI.defer("surface", { when: "visible", el: host, label: "The surface and terrain" }).then(() => {
       if (seq !== SURF.seq || (SURF.view !== "surface" && !SURF.pair)) { SURF.load = null; return; }
       const api = window.FlowsUI && window.FlowsUI.tickerSurface;
       if (!api) { SURF.load = null; return; }
-      try { SURF.api = api.mount(host, surfaceInput()); } catch (e) { console.error("flows-ticker: surface mount failed", e); host.replaceChildren(UI.silent(ST("unavailable", "The surface could not be drawn."), "Surface and terrain", 140)); }
+      try { SURF.api = api.mount(host, surfaceInput()); } catch (e) { console.error("flows-ticker: surface mount failed", e); host.replaceChildren(mute(ST("unavailable", "The surface could not be drawn."), "Surface and terrain", 140)); }
       SURF.load = null;
     });
   }
@@ -1241,16 +1246,25 @@
     if (!host || !STATE.card) return;
     if (RESPONSE.api) { RESPONSE.api.repaint(); return; }
     if (RESPONSE.load) return;
-    host.replaceChildren(UI.silent(ST("pending", "Loading the response workspace."), "Price response", 140));
+    host.replaceChildren(mute(ST("pending", "Loading the response workspace."), "Price response", 140));
     RESPONSE.load = Promise.all([UI.defer("response", { when: "visible", el: host, label: "Price response" }), UI.luxName ? UI.defer("sheets", { when: "now", el: host, label: "This view" }) : null]).then(() => {
       if (SURF.view !== "response") return;
       try {
         RESPONSE.api = window.FlowsUI.tickerResponse.mount(host, { ticker: STATE.card.ticker, card: STATE.card });
       } catch (e) {
         console.error("flows-ticker: response mount failed", e);
-        host.replaceChildren(UI.silent(ST("unavailable", "The response workspace could not be opened."), "Price response", 140));
+        host.replaceChildren(mute(ST("unavailable", "The response workspace could not be opened."), "Price response", 140));
       }
     }).finally(() => { RESPONSE.load = null; });
+  }
+
+  function sheet(group) {
+    const i = document.querySelector('i[data-defer="' + group + '"][data-css]'), href = i ? i.dataset.css : null;
+    if (!href) return Promise.resolve();
+    let l = document.querySelector('link[rel="stylesheet"][href="' + href + '"]');
+    if (l && l.sheet) return Promise.resolve();
+    if (!l) { l = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); document.head.append(l); }
+    return new Promise((go) => { l.addEventListener("load", go, { once: true }); l.addEventListener("error", go, { once: true }); setTimeout(go, 4000); });
   }
 
   function loadBars() {
@@ -1261,8 +1275,9 @@
     if (BARS.host === host && (BARS.api || BARS.load)) { if (BARS.api) BARS.api.repaint(); return; }
     if (BARS.api) { try { BARS.api.destroy(); } catch (e) { console.error("flows-ticker: chart destroy failed", e); } BARS.api = null; }
     BARS.host = host;
-    host.replaceChildren(UI.silent(ST("pending", "Loading the price chart."), "Price chart", 140));
-    const load = BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => {
+    host.replaceChildren(mute(ST("pending", "Loading the price chart."), "Price chart", 140));
+    const worn = UI.luxName ? sheet("bars") : null;
+    const load = BARS.load = UI.defer("bars", { when: "visible", el: host, label: "The price chart" }).then(() => worn).then(() => {
       if (SURF.view !== "bars" || BARS.host !== host || !host.isConnected) return;
       try {
         const gl = window.FlowsUI.tickerGlance;
@@ -1272,7 +1287,7 @@
         BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
-        host.replaceChildren(UI.silent(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
+        host.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));
       }
     }).finally(() => { if (BARS.load === load) BARS.load = null; });
   }
@@ -1604,7 +1619,7 @@
       row.append(standAside(eng));
     } else if (!eng && !isIndex(card) && isDeep(card)) {
       row.append(h("article", { class: "ft-idea is-silent is-wide is-bare", role: "listitem" },
-        UI.silent(n.loading ? ST("pending", "The options engine did not price this card. Loading the Neuron's ideas.") : NA("The options engine did not price this card, and the Neuron published no idea."), "Ideas", 64)));
+        mute(n.loading ? ST("pending", "The options engine did not price this card. Loading the Neuron's ideas.") : NA("The options engine did not price this card, and the Neuron published no idea."), "Ideas", 64)));
     }
     if (!row.childElementCount) return;
     row.classList.toggle("is-single", row.childElementCount === 1 && row.firstElementChild.classList.contains("is-wide"));
@@ -1653,7 +1668,7 @@
       box.replaceChildren();
       leg.replaceChildren();
       const v = list[i];
-      if (v.st.state !== "ok") { box.append(UI.silent(v.st, v.name || v.label, v.h || 220)); return; }
+      if (v.st.state !== "ok") { box.append(mute(v.st, v.name || v.label, v.h || 220)); return; }
       const host = h("div", { class: "ft-view" + (still && !user ? " is-still" : ""), "data-view": v.label });
       box.append(host);
       const r = v.draw(host) || {};
@@ -1727,14 +1742,14 @@
     if (!eng && (isIndex(card) || !isDeep(card))) return;
     if (!eng) {
       const st = NA("The options engine did not price this card. The two distributions need its smile fit per expiry and its real-world GARCH law.");
-      mod({ id: "m-worlds", title, span: [12, 8], st, body: [UI.silent(st, title, 260)], index: 2,
+      mod({ id: "m-worlds", title, span: [12, 8], st, body: [mute(st, title, 260)], index: 2,
         info: () => ({ title: "Two worlds", state: st.state, lead: st.reason }) });
       return;
     }
     const { list, pick } = worldsExpiry(eng, lead);
     if (pick < 0) {
       const st = ST("unavailable", "No expiry on this card has a curve that passed its checks.");
-      mod({ id: "m-worlds", title, span: [12, 8], st, body: [UI.silent(st, title, 260)], index: 2, info: () => ({ title, state: st.state, lead: st.reason }) });
+      mod({ id: "m-worlds", title, span: [12, 8], st, body: [mute(st, title, 260)], index: 2, info: () => ({ title, state: st.state, lead: st.reason }) });
       return;
     }
     const metricsBox = h("div");
@@ -1770,7 +1785,7 @@
 
   function drawWorlds(host, card, eng, e, lead, metricsBox) {
     const d = worldsData(eng, e);
-    if (!d.xs) { host.append(UI.silent(d.st, "Two worlds", 260)); return {}; }
+    if (!d.xs) { host.append(mute(d.st, "Two worlds", 260)); return {}; }
     const S = d.S;
     const half = (b) => (b ? (b[1] - b[0]) / 2 / S : null);
     const qm = half(d.qBand), pmv = half(d.pBand);
@@ -2222,7 +2237,7 @@
       { label: "Today", st: stT, name: "Gamma by strike", draw: (host) => {
         const [lo, hi] = strikeWindow(card, S);
         const bars = P.gamma.bars.filter((b) => num(b.k) !== null && num(b.g) !== null && b.k >= lo && b.k <= hi).sort((a, b) => a.k - b.k);
-        if (!bars.length) { host.append(UI.silent(ST("quiet", "No strike carried flow gamma inside the drawn window."), "Gamma by strike", 240)); return {}; }
+        if (!bars.length) { host.append(mute(ST("quiet", "No strike carried flow gamma inside the drawn window."), "Gamma by strike", 240)); return {}; }
         const xs = bars.map((b) => b.k);
         const disp = okOf(P.displacement);
         const cents = disp ? [num(disp.oiCentroid) !== null ? { x: disp.oiCentroid, shape: "ring", color: "--label-1", row: "base", r: 4.5 } : null, num(disp.volCentroid) !== null ? { x: disp.volCentroid, shape: "dot", color: "--label-1", row: "base", r: 3.5 } : null].filter(Boolean) : [];
@@ -2363,7 +2378,7 @@
           const gc = h("div", { class: "ft-greek-c" });
           row.append(gc);
           host.append(row);
-          if (st.state !== "ok") { gc.append(UI.silent(st, k, 64)); continue; }
+          if (st.state !== "ok") { gc.append(mute(st, k, 64)); continue; }
           handles.push(greekLegs(gc, k, p));
         }
         return { handle: { destroy: () => handles.forEach((x) => x.destroy()) }, legend: [keyOf("--s-teal", "", "Call leg"), keyOf("--s-purple", "", "Put leg")] };
@@ -2864,7 +2879,7 @@
         sections: [{ title: "Rules", lines: E && E.rules ? Object.values(E.rules) : [] }, { title: "Term", lines: [term && term.eventExpiry ? "The first expiry after the report is " + term.eventExpiry + "." : null] }],
       }) });
     if (X.off) sec.querySelector(".ui-mod-t").append(tag(day(X.off)));
-    if (!E || !ev.length) box.append(UI.silent(E ? ST("quiet", "No past report with a priced move to compare against.") : stE, "Earnings history", 170));
+    if (!E || !ev.length) box.append(mute(E ? ST("quiet", "No past report with a priced move to compare against.") : stE, "Earnings history", 170));
     else eventsChart(box, card, ev, cols);
   }
 
@@ -3032,7 +3047,7 @@
     if (score === null && num(card.conviction) === null && FAMS.every(([k]) => famOf(card, k) === null)) {
       if (isIndex(card)) return;
       const st = ST("unavailable", "No score, agreement or family reading was published on this card.");
-      mod({ id: "m-signal", title: "Signal", span: [12, 4], index: 10, st, body: [UI.silent(st, "Signal", 200)], info: () => ({ title: "Signal", state: st.state, lead: st.reason }) });
+      mod({ id: "m-signal", title: "Signal", span: [12, 4], index: 10, st, body: [mute(st, "Signal", 200)], info: () => ({ title: "Signal", state: st.state, lead: st.reason }) });
       return;
     }
     const chg = changeFrom((card.panels || {}).scoreOverlay);
@@ -3127,7 +3142,7 @@
 
   function buildMoveLab(card) {
     if (isIndex(card) || !UI.defer || !$("ftMoveLab")) return;
-    const host = MOVELAB.host || (MOVELAB.host = h("div", { class: "ft-ml is-slot" }, UI.silent(ST("quiet", "The move lab loads when this module comes into view."), "Move lab", 140)));
+    const host = MOVELAB.host || (MOVELAB.host = h("div", { class: "ft-ml is-slot" }, mute(ST("quiet", "The move lab loads when this module comes into view."), "Move lab", 140)));
     const raw = { card, cardX: STATE.cardX, spot: spotOf(card), closes: candlesOf(card).map((r) => [r.d, r.c]) };
     mod({ id: "m-movelab", title: "Move lab", span: [12, 12], st: OK, body: [host], index: 3 });
     UI.defer("movelab", { when: "visible", el: host, label: "The move lab" }).then(() => window.FlowsUI.moveLab && window.FlowsUI.moveLab.mount(host, raw));
@@ -3138,7 +3153,7 @@
   function buildPrivate(card) {
     if (isIndex(card) || !UI.defer || !$("ftPrivate")) return;
     if (UI.luxName && !(STATE.cardX && STATE.cardX.pm && STATE.cardX.pm.match)) return;
-    const host = PRIVATE.host || (PRIVATE.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The private-markets lens loads when this module comes into view."), "Private markets", 140)));
+    const host = PRIVATE.host || (PRIVATE.host = h("div", { class: "is-slot" }, mute(ST("quiet", "The private-markets lens loads when this module comes into view."), "Private markets", 140)));
     const raw = { pm: STATE.cardX && STATE.cardX.pm ? STATE.cardX.pm : null, sector: typeof card.sector === "string" && card.sector ? card.sector : null };
     mod({ id: "m-private", title: "Private markets", span: [12, 12], st: OK, body: [host], index: 5 });
     UI.defer("private", { when: "visible", el: host, label: "The private-markets lens" }).then(() => { const f = window.FlowsUI.privateLens; if (f) f.mount(host, raw); });
@@ -3150,7 +3165,7 @@
     if (!UI.defer || !$("ftNetwork")) return;
     const X = STATE.cardX;
     if (UI.luxName && X && !X.loading && X.status !== "pending" && !(X.alerts && X.alerts.status === "ok" && Array.isArray(X.alerts.dots) && X.alerts.dots.length)) return;
-    const host = NETWORK.host || (NETWORK.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The flow network loads when this module comes into view."), "Flow network", 140)));
+    const host = NETWORK.host || (NETWORK.host = h("div", { class: "is-slot" }, mute(ST("quiet", "The flow network loads when this module comes into view."), "Flow network", 140)));
     const raw = { card, cardX: STATE.cardX, spot: spotOf(card) };
     mod({ id: "m-network", title: "Flow network", span: [12, 12], st: OK, body: [host], index: 4 });
     UI.defer("network", { when: "visible", el: host, label: "The flow network" }).then(() => { const f = window.FlowsUI.flowNet; if (f) f.ready.then(() => f.mount(host, raw)); });
@@ -3160,7 +3175,7 @@
 
   function buildFinancials(card) {
     if (isIndex(card) || !UI.defer || !$("ftFin")) return;
-    const host = FIN.host || (FIN.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The financials load when this module comes into view."), "Financials", 140)));
+    const host = FIN.host || (FIN.host = h("div", { class: "is-slot" }, mute(ST("quiet", "The financials load when this module comes into view."), "Financials", 140)));
     const raw = { ticker: card.ticker, cardX: STATE.cardX, spot: spotOf(card) };
     mod({ id: "m-fin", title: "Financials", span: [12, 12], st: OK, body: [host], index: 6,
       info: () => { const f = window.FlowsUI.financials; return f ? f.info(raw) : { title: "Financials", lead: "The financials load when this module comes into view." }; } });
@@ -3172,7 +3187,7 @@
   function buildVolMap(card) {
     const engine = card.engine;
     if (!UI.defer || !$("ftVolMap") || !engine || !Array.isArray(engine.expiries) || !engine.expiries.length) return;
-    const host = VOLMAP.host || (VOLMAP.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The volatility map loads when this module comes into view."), "Volatility map", 140)));
+    const host = VOLMAP.host || (VOLMAP.host = h("div", { class: "is-slot" }, mute(ST("quiet", "The volatility map loads when this module comes into view."), "Volatility map", 140)));
     const lv = levelsOf(card), at = (k) => (lv[k] ? lv[k].px : null);
     const drawn = UI.luxName ? { ...card, engine: { ...engine, levels: { ...engine.levels, callWall: at("call_wall"), putWall: at("put_wall"), flip: at("gamma_flip"), maxPain: at("max_pain") } } } : card;
     const raw = { card: drawn, cardX: STATE.cardX && !STATE.cardX.off && typeof STATE.cardX.sessionDate === "string" ? STATE.cardX : null, expiry: () => (GLANCE.mount && typeof GLANCE.mount.expiry === "function" ? GLANCE.mount.expiry() : GLANCE.expiry) };
@@ -3297,7 +3312,64 @@
     if (r.legend) leg.append(legend(r.legend));
   }
 
+  const walled = () => Boolean(UI.luxName && document.querySelector('i[data-defer="wall"]'));
+
+  async function showWall(o) {
+    setGlance(false);
+    heroEl.hidden = true;
+    pickerEl.hidden = false;
+    pickerEl.replaceChildren(h("header", { class: "lw-h" }, h("h1", { class: "lw-t", id: "ftPickerT" }, o.title), h("p", { class: "lw-say" }, o.why || "Loading the names.")));
+    try {
+      await UI.defer("wall", { when: "now", el: pickerEl, label: "The names" });
+      return await window.FlowsUI.luxWall.wall(pickerEl, o);
+    } catch (e) { console.error("flows-ticker: the names failed", e); return false; }
+  }
+
+  function liteChart(card) {
+    const host = $("ftGlanceChart"), ctl = $("ftGBarsCtl"), main = $("ftGMain");
+    if (!$("ftBars") || !ctl) { host.closest(".ft-gchart").hidden = true; return; }
+    if (BARS.host && BARS.host.isConnected) return;
+    const box = BARS.host = h("div", { class: "lw-cdl" }, mute(ST("pending", "Loading the price chart."), "Price chart", 140));
+    main.dataset.view = "bars";
+    ctl.hidden = false;
+    $("ftGChartT").textContent = "Price";
+    host.removeAttribute("role");
+    host.replaceChildren(box);
+    const worn = sheet("bars");
+    UI.defer("bars", { when: "now", el: box, label: "The price chart" }).then(() => worn).then(() => {
+      if (BARS.host !== box || !box.isConnected) return;
+      try { BARS.api = window.FlowsUI.bars.mount(box, { ticker: card.ticker, held: null, bar: ctl, levels: [], top: 26 }); }
+      catch (e) { console.error("flows-ticker: chart mount failed", e); box.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140)); }
+    });
+  }
+
+  function paintLiteGlance(card) {
+    closeSheet(true);
+    setGlance(true);
+    frameEl.dataset.lite = "1";
+    heroEl.hidden = false;
+    heroEl.classList.remove("is-loading", "is-silent");
+    $("ftHeroT").textContent = card.ticker;
+    $("ftHeroSub").replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));
+    heroIdentity(card, $("ftHeroSub"));
+    $("ftHeroFlags").replaceChildren(...(behind(card) ? [staleChip(card, staleState(card)[0])] : []),
+      info("this name", () => ({ title: card.ticker + (card.nm ? SEP + card.nm : ""), asOf: "Session " + card.sessionDate, lead: card.depth === "quote" ? "One read of the feed\u2019s screener row for this name." : "No option chain was read for this name this session.",
+        facts: [["Sector", card.sector], ["Type", card.type], ["Size", card.rank ? "#" + card.rank + " of " + card.n : null], ["No card because", card.why === "gated" ? "the earnings gate" : "outside this session\u2019s coverage"]] })));
+    paintPrice(card, true);
+    parkVerdict();
+    gridEl.hidden = true;
+    if (dockEl) dockEl.hidden = true;
+    if (STATE.neuron && !STATE.neuron.loading) renderVerdict(card, STATE.neuron);
+    paintFreshness(card);
+    liteChart(card);
+    UI.defer("wall", { when: "now", el: $("ftGlanceCards"), label: "The screen\u2019s row" }).then(() => {
+      if (STATE.card === card) return window.FlowsUI.luxWall.lite(card, { strip: $("ftChips"), cards: $("ftGlanceCards") });
+    }).catch((e) => console.error("flows-ticker: the screen's row failed", e));
+    STATE.first = false;
+  }
+
   function paintLite(card) {
+    if (walled()) { paintLiteGlance(card); return; }
     closeSheet(true);
     setGlance(false);
     heroEl.hidden = false;
@@ -3396,7 +3468,7 @@
     $("ftHeroT").textContent = t;
     $("ftHeroSub").textContent = sub || "";
     $("ftHeroFlags").replaceChildren();
-    $("ftPx").replaceChildren(UI.silent(st, t, 180));
+    $("ftPx").replaceChildren(mute(st, t, 180));
     $("ftChips").replaceChildren();
     $("ftHc").replaceChildren();
     $("ftLast").hidden = true;
@@ -3411,6 +3483,7 @@
   async function absentCard(ticker, card) {
     const k = card.reason === "store" ? "store" : card.status === "pending" ? "pending" : card.why;
     const [w, text] = WHY[k] || WHY["not-covered"];
+    if (walled()) { sayStatus(w + ". " + text); if (await showWall({ title: ticker, why: w + ". " + text, retry: k === "store" })) return; }
     silentHero(ticker, ST(k === "pending" ? "pending" : "unavailable", text, w));
     sayStatus(w + ". " + text);
     const { all, roster } = await namesFor();
@@ -3419,6 +3492,7 @@
   }
 
   async function noTicker() {
+    if (walled()) { sayStatus("Choose a name."); if (await showWall({ title: "Choose a name" })) { sayStatus(""); return; } }
     setGlance(false);
     heroEl.hidden = true;
     sayStatus("Choose a name.");
@@ -3429,7 +3503,7 @@
       const text = all.length ? "Today’s board ranks " + NAMES(all.length) + ", and this run built a card for none of them, so there is nothing to open here. The board itself is published." : "No board has been published yet, so there is no name to choose.";
       sayStatus(text);
       pickerEl.hidden = false;
-      pickerEl.replaceChildren(h("header", { class: "ft-picker-h" }, h("h1", { class: "ui-title", id: "ftPickerT" }, "Choose a name")), UI.silent(ST(all.length ? "quiet" : "pending", text), "Names", 200));
+      pickerEl.replaceChildren(h("header", { class: "ft-picker-h" }, h("h1", { class: "ui-title", id: "ftPickerT" }, "Choose a name")), mute(ST(all.length ? "quiet" : "pending", text), "Names", 200));
       return;
     }
     showPicker(rows, pickerNote(all, rows, "Each one opens its own dossier."), true);
@@ -3671,6 +3745,7 @@
     let card;
     try { card = await getJSON(api("card", ticker)); } catch {
       const text = "This page could not be loaded. Reload to try again.";
+      if (walled()) { sayStatus(text); if (await showWall({ title: ticker, why: "This page could not be loaded.", retry: true })) return; }
       silentHero(ticker, NA(text));
       sayStatus(text);
       return;

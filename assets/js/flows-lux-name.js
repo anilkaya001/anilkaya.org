@@ -16,7 +16,7 @@
   const LABEL = Object.freeze({ day: ["Day"], iv: ["Implied", "30d"], rv: ["Realised", "21d"], np: ["Net premium"], gex: ["Dealer \u03b3", "1%"], vol: ["Volume", "lots"], pc: ["Put/call", "lots"], oi: ["Open interest"], score: ["Score"],
     vrp: ["IV \u2212 RV", "pts"], skew: ["Skew", "25\u0394"], flow: ["Net premium"], flip: ["Gamma flip"], corr: ["Spot\u2013vol"], range: ["In its year"] });
 
-  const SHORT = Object.freeze({ np: ["Premium", "Prem."], flow: ["Premium", "Prem."], gex: ["Gamma"], pc: ["P/C"], oi: ["Open int.", "OI"], flip: ["Flip"], corr: ["Corr."], range: ["Year"], rv: ["Real."] });
+  const SHORT = Object.freeze({ np: ["Premium", "Prem."], flow: ["Premium", "Prem."], gex: ["Gamma"], ts: ["Term"], rvol: ["Vol."], si: ["Short"], pc: ["P/C"], oi: ["Open int.", "OI"], flip: ["Flip"], corr: ["Corr."], range: ["Year"], rv: ["Real."] });
 
   function quant(xs, p) {
     const v = known(xs).sort((a, b) => a - b);
@@ -124,13 +124,13 @@
     }
 
     const cone = ok(X.cone), t30 = cone && Array.isArray(cone.tenors) ? cone.tenors.find((t) => t.days === 30) : null, pm = ok(P.pricedMove);
-    const ivWas = t30 && num(t30.iv) !== null ? t30.iv : pm ? num(pm.iv30) : null, ivLive = lit(T && T.iv), iv = ivLive ? T.iv : ivWas;
+    const near = ivs.map((r) => r.vol), ivWas = t30 && num(t30.iv) !== null ? t30.iv : pm ? num(pm.iv30) : null, ivLive = lit(T && T.iv), iv = ivLive ? T.iv : ivWas;
     if (iv !== null) {
       const box = t30 && ["min", "q1", "median", "q3", "max", "pct"].every((k) => num(t30[k]) !== null) ? t30 : null, wide = box ? (box.q3 - box.q1) * 3.5 : 0;
       const at = box && !ivLive ? { p: box.pct, n: box.samples, top: box.pct >= 1, low: iv <= box.min } : ivLive && T.rank !== null ? { p: T.rank / 100 } : null;
       add("iv", { live: ivLive, fig: F.pct(iv, 1), v: iv, tone: "ice", k: 0.35 + 0.65 * far(at), wait: !box && wait, refs: ivLive && ivWas !== null ? [{ v: ivWas }] : [],
         ...(box ? { lo: Math.max(box.min, Math.min(iv, box.q1 - wide)), hi: Math.min(box.max, Math.max(iv, box.q3 + wide)), rug: [], band: [box.q1, box.q3], mid: box.median, note: ivLive ? (T.rank === null ? "" : "rank " + Math.round(T.rank) + " \u00b7 ") + was + " " + F.pct(ivWas, 1) : placed(at),
-          lead: "The box is the middle half of its own year at 30 days; the line is the whole year.", facts: [["Median", F.pct(box.median, 1)], ["Middle half", F.pct(box.q1, 1) + " to " + F.pct(box.q3, 1)], ["Lowest", F.pct(box.min, 1)], ["Highest", F.pct(box.max, 1)], ["Sessions", String(box.samples)]] } : {}) });
+          lead: "The box is the middle half of its own year at 30 days; the line is the whole year.", facts: [["Median", F.pct(box.median, 1)], ["Middle half", F.pct(box.q1, 1) + " to " + F.pct(box.q3, 1)], ["Lowest", F.pct(box.min, 1)], ["Highest", F.pct(box.max, 1)], ["Sessions", String(box.samples)]] } : near.length >= LEAST ? { ...span(near, iv), rug: near, k: 0.35 + 0.65 * far(place(near, iv)), note: placed(place(near, iv)), lead: "Each line is one of the card\u2019s last sessions.", ...spread(near, (q) => F.pct(q, 1)) } : {}) });
     }
 
     const rv = realised(px, 21), rvNow = num(rv[rv.length - 1]);
@@ -261,6 +261,9 @@
       open = open.filter((n) => n.lnl.scrollWidth > n.lnl.clientWidth);
       for (const n of open) { const alt = SHORT[n.lnc.id] || []; put(n.lnu, ""); if (k >= 0) put(n.lnk, alt[Math.min(k, alt.length - 1)] || n.lnc.label); }
     }
+    const said = [...row.children].filter((n) => n.lnc && n.lnn && n.lnc.note);
+    for (const n of said) put(n.lnn, n.lnc.note);
+    for (const n of said.filter((q) => q.lnn.scrollWidth > q.lnn.clientWidth)) put(n.lnn, n.lnc.note.replace(/ of \d+$/, ""));
   }
 
   const NOW = { row: null, asked: 0, args: null, wake: null };
@@ -291,8 +294,12 @@
     NOW.args = [host, card, cardX, hist, info];
     const cells = strip(card, cardX, hist, F, now(card)), gex = cells.find((c) => c.id === "gex");
     TOTAL.v = gex ? num(gex.v) : null;
+    paintCells(host, cells, info, "Today inside its own year");
+  }
+  function paintCells(host, cells, info, label) {
     let row = host.querySelector(":scope > .ln-strip");
-    if (!row) { row = h("div", { class: "ln-strip", role: "group", "aria-label": "Today inside its own year" }); host.replaceChildren(row); }
+    if (!row) { row = h("div", { class: "ln-strip", role: "group" }); host.replaceChildren(row); }
+    row.setAttribute("aria-label", label);
     if (!row.lnSeen && window.ResizeObserver) { row.lnSeen = new ResizeObserver(() => fitLabels(row)); row.lnSeen.observe(row); }
     const fresh = !row.lnDone, left = fresh ? 0 : row.scrollLeft;
     row.lnDone = true;
@@ -388,7 +395,7 @@
       let at = rows[0];
       for (const r of rows) if (Math.abs(r.d - 30) < Math.abs(at.d - 30)) at = r;
       point(svg, X(at.d), Y(at.v), { tone: "ice", r: 2.6, k: 1 });
-      const e = pts[pts.length - 1], under = band.length > 1 && e[1] < Y(band[band.length - 1].q3);
+      const e = pts[pts.length - 1], falls = Math.min(...pts.filter((p) => p[0] > x1 - 46).map((p) => p[1])) < e[1] - 5, under = falls || (band.length > 1 && e[1] < Y(band[band.length - 1].q3));
       text(svg, x1, under || e[1] < 22 ? e[1] + 14 : e[1] - 7, F.pct(end.v, 1), "lx-tx-1", "end");
       if (band.length > 1 && W > 170) { const b = band[band.length - 1], y = (Y(b.q1) + Y(b.q3)) / 2 + 4; if (Math.abs(y - (under ? e[1] + 14 : e[1] - 7)) > 13) text(svg, x1, Math.min(H - FOOT - 4, Math.max(y, Y(b.q1) - 3)), "its year", "lx-tx-3", "end"); }
     });
@@ -640,5 +647,5 @@
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, now, take, follow, beat: read, held, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, cited, runs, spans, fitReading, say, model }) }));
 })();
