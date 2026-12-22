@@ -606,7 +606,10 @@ try {
     const challenge = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const challengePage = await challenge.newPage();
     await challengePage.goto(BASE + "/lab/challenge/", { waitUntil: "load" });
-    assert.notEqual(await challengePage.locator(".review-brief").evaluate((node) => getComputedStyle(node).display), "none", "the challenge page lost its brief to the Daily Review's phone collapse");
+    await challengePage.locator(".review-form").waitFor();
+    assert(await challengePage.locator(".review-form .q-name").isVisible(), "the challenge does not name the skill it asks about on a phone");
+    assert((await challengePage.locator(".review-form .q-pic").boundingBox()).height >= 120, "the challenge lost its picture on a phone");
+    assert(await challengePage.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, "the challenge overflows at 390px");
     await challenge.close();
   }
 

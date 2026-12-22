@@ -54,8 +54,7 @@
     host.replaceChildren(el("strong", "", title), ...lines.filter(Boolean).map((line) => said(el("p"), line)));
     if (note) host.append(el("p", "q-note review-feedback__save", note));
     host.focus({ preventScroll: true });
-    const box = host.getBoundingClientRect(), room = innerHeight - (document.querySelector(".q-acts")?.offsetHeight || 0);
-    if (box.bottom > room) scrollBy({ top: Math.min(box.bottom - room + 12, box.top - 80), behavior: quiz && quiz.reduced() ? "auto" : "smooth" });
+    if (quiz) quiz.reveal(host);
   }
 
   function render() {
@@ -104,7 +103,7 @@
     act = { form, go: () => form.requestSubmit() };
 
     let hinted = false, answered = false;
-    help.addEventListener("click", () => { hinted = true; help.disabled = true; hint.hidden = false; hint.focus({ preventScroll: true }); });
+    help.addEventListener("click", () => { hinted = true; help.disabled = true; hint.hidden = false; hint.focus({ preventScroll: true }); if (film) film.fit(); if (quiz) quiz.reveal(hint); });
     form.addEventListener("change", () => {
       if (answered) return;
       const on = [...rows.querySelectorAll(".q-row")].find((row) => row.querySelector("input").checked);
@@ -122,6 +121,7 @@
       const correct = Number(selected.value) === item.answer;
       if (correct) state.correct++;
       state.marks[state.index] = correct ? "on" : "off";
+      if (bars) bars.set(state.index, state.marks);
       const before = window.IEWTStorage.skillMastery()[item.skillId];
       if (!(item.skillId in state.before)) state.before[item.skillId] = before || null;
       form.querySelectorAll("input").forEach((input) => { input.disabled = true; });
@@ -132,6 +132,7 @@
       help.hidden = true;
       why(feedback, correct ? "correct" : "incorrect", correct ? "On the line" : "Off the line", quiz ? quiz.first(item.explain) : [item.explain], "Saving…");
       if (film) film.verdict(correct);
+      if (quiz) quiz.reveal(feedback);
       const result = window.Auth?.recordSkillAttempt ? await window.Auth.recordSkillAttempt(item.skillId, item.id, { correct, hinted }) : null;
       if (!form.isConnected) return;
       feedback.querySelector(".q-note").textContent = result?.synced ? "Saved to your account." : "Saved on this device.";

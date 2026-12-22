@@ -1,55 +1,31 @@
 (() => {
   "use strict";
 
-  if (typeof document === "undefined") return;
-  const me = document.getElementById("quizFrame"), source = document.getElementById("quizArt");
-  if (!me || !source || !source.art) return;
-  const ART = source.art, { clamp } = ART;
-  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
-  const TONE = { white: 0, up: 1, down: 2, ice: 3, amber: 4, flat: 5 };
-  const N = 1240, SWIPE = 64, REACH = 18;
-  const stages = [];
-  let accept = false;
-
-  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-
+  const N = 1240;
   const LETTER = /(?<![\p{L}\p{M}'’])(\d*)([b-zB-DF-HJ-Z]|[\u03b1-\u03c9])(\u0302?)(?![\p{L}\p{M}'’]|\/|\.[a-z])/gu;
   const RAISED = { "\u1d40": "T", "\u1d62": "i", "\u209c": "t" };
-  function typeset(host, text) {
-    const out = document.createDocumentFragment(), src = String(text);
+  function runs(text) {
+    const src = String(text), out = [];
     let at = 0;
     const plain = (s) => {
       let from = 0;
       for (let i = 0; i < s.length; i++) {
         const c = RAISED[s[i]];
         if (!c) continue;
-        if (i > from) out.append(s.slice(from, i));
-        const n = el("span", s[i] === "\u1d40" ? "q-up" : "q-lo");
-        n.dataset.c = c;
-        n.append(el("b", null, s[i]));
-        out.append(n);
+        if (i > from) out.push({ s: s.slice(from, i) });
+        out.push({ s: s[i], as: c === "T" ? "up" : "lo", c });
         from = i + 1;
       }
-      if (from < s.length) out.append(s.slice(from));
+      if (from < s.length) out.push({ s: s.slice(from) });
     };
     for (const m of src.matchAll(LETTER)) {
       if (m[1] && /[a-z]/.test(m[2]) && /^(s|n|t|r|d)$/.test(m[2]) && !/[=+\-−*/]\s*\d*[a-z]$/.test(src.slice(0, m.index + m[0].length))) continue;
       plain(src.slice(at, m.index) + m[1]);
-      const i = el("i", m[3] ? "q-hat" : null, m[2]);
-      if (m[3]) i.append(el("b", null, m[3]));
-      out.append(i);
+      out.push({ s: m[2] + m[3], as: "var", c: m[2], hat: m[3] });
       at = m.index + m[0].length;
     }
     plain(src.slice(at));
-    host.replaceChildren(out);
-    return host;
-  }
-
-  function bars(total, groups) {
-    const host = el("div", "q-bars");
-    host.setAttribute("aria-hidden", "true");
-    const cells = Array.from({ length: total }, (_, i) => { const c = el("span", "q-bar"); if (groups && groups[i]) c.dataset.gap = "1"; c.append(el("i")); host.append(c); return c; });
-    return { host, set(at, marks) { cells.forEach((c, i) => { c.dataset.on = marks[i] || (i === at ? "now" : ""); }); } };
+    return out;
   }
 
   function couple(olds, marks) {
@@ -64,6 +40,47 @@
     } else for (const i of left) out.push([i, -1]);
     marks.forEach((m, j) => { if (!met.has(j)) out.push([-1, j]); });
     return out.slice(0, N);
+  }
+
+  const MATH = /(?:[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2\u00b9\u207b()[\]|\u2032'⁄√Σ·.\d]+(?:\s*[=∝≠≈><≤≥]\s*))[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2\u00b9\u207b()[\]|\u2032'⁄√Σ·.\d]+(?:\s*[+\-−·*/]\s*[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2()[\]|\u2032'⁄√Σ·.\d]+)*/gu;
+  function figure(prompt) {
+    const seen = [...String(prompt).matchAll(MATH)].map((m) => m[0].replace(/[.,;]+$/, "").trim().replace(/^\((.*)\)$/, "$1").replace(/\s*([=∝≠≈><≤≥])\s*/g, " $1 ")).filter((m) => m.length <= 34 && !/[a-z]{4,}|^P\(/i.test(m) && (m.match(/[([]/g) || []).length === (m.match(/[)\]]/g) || []).length);
+    return seen.sort((a, b) => b.length - a.length)[0] || "";
+  }
+
+  function first(text) {
+    const s = String(text).trim(), cut = s.search(/(?<=[a-z0-9)\]’'%²⁾₁ᵢ][.!?])\s+(?=[A-ZΑ-Ω“"'β(])/u);
+    return cut < 0 ? [s, ""] : [s.slice(0, cut), s.slice(cut).trim()];
+  }
+
+  if (typeof document === "undefined") { globalThis.__QuizTest = Object.freeze({ N, runs, figure, first, couple }); return; }
+  const me = document.getElementById("quizFrame"), source = document.getElementById("quizArt");
+  if (!me || !source || !source.art) return;
+  const ART = source.art, { clamp } = ART;
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+  const TONE = { white: 0, up: 1, down: 2, ice: 3, amber: 4, flat: 5 };
+  const SWIPE = 64;
+  const stages = [];
+  let accept = false;
+
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+  function typeset(host, text) {
+    host.replaceChildren(...runs(text).map((r) => {
+      if (!r.as) return r.s;
+      if (r.as !== "var") { const n = el("span", "q-" + r.as); n.dataset.c = r.c; n.append(el("b", null, r.s)); return n; }
+      const i = el("i", r.hat ? "q-hat" : null, r.c);
+      if (r.hat) i.append(el("b", null, r.hat));
+      return i;
+    }));
+    return host;
+  }
+
+  function bars(total, groups) {
+    const host = el("div", "q-bars");
+    host.setAttribute("aria-hidden", "true");
+    const cells = Array.from({ length: total }, (_, i) => { const c = el("span", "q-bar"); if (groups && groups[i]) c.dataset.gap = "1"; c.append(el("i")); host.append(c); return c; });
+    return { host, set(at, marks) { cells.forEach((c, i) => { c.dataset.on = marks[i] || (i === at ? "now" : ""); }); } };
   }
 
   const packed = (m, share) => [m.p[0], m.p[1], m.p[2], m.p[3], m.hw, m.k * share, m.e * share, TONE[m.tone]];
@@ -93,7 +110,7 @@
     }
 
     function measure() {
-      const holder = film.querySelector(".q-pic:not(.q-pic--sky)");
+      const holder = film.querySelector(".q-pic:not(.q-pic--sky), .q-pic[data-draw]");
       if (holder) holder.style.cssText = "";
       const f = film.getBoundingClientRect();
       S.W = Math.round(f.width); S.H = Math.round(cv.getBoundingClientRect().height);
@@ -216,6 +233,14 @@
       fly(to[0], to[1], { cut: o.cut, ms: 820, bow: 0.2 });
     }
 
+    function fit() {
+      if (!S.spec || !film.isConnected) return;
+      const seat = S.seat;
+      draw();
+      if (seat && seat.isConnected) put(...centre(seat));
+      else if (S.plate && S.spot) { const q = S.where ? S.where(S.plate) : S.plate.rest; if (q) fly(q[0], q[1], { ms: 600, bow: 0 }); }
+    }
+
     function lay() {
       if (!film.isConnected) return;
       if (!S.spec) { draw({ cut: true }); const p = S.sky && S.sky.id && S.sky.seat(S.sky.id); if (p) put(p[0], p[1]); return; }
@@ -249,6 +274,8 @@
       const seat = (id) => { const p = id && made.at(id); if (!p) return null; const f = film.getBoundingClientRect(), r = host.getBoundingClientRect(); return [r.left - f.left + p[0], r.top - f.top + p[1]]; };
       S.sky = { made, id: null, seat };
       made.update(held);
+      const home = (id) => window.SKILL_BY_ID && window.SKILL_BY_ID[id] && window.SKILL_BY_ID[id].courseId, one = stars.length > 0 && stars.every((id) => home(id) === home(stars[0]));
+      if (one) made.choose(stars[0], true);
       const canvas = host.querySelector("canvas"), lit = Object.keys(held.mastery).filter((id) => held.mastery[id] && held.mastery[id].level > 0);
       const falls = still ? [] : lit.map((id, i) => { const q = seat(id); return q && ART.dot("s" + i, q[0], q[1], 1.7, 1.7, 0.6, "white", { d: 0.018 * (i % 28), dur: 0.95, curl: 0.14 }); }).filter(Boolean);
       beat(S.marks.length ? falls : [], still);
@@ -258,7 +285,7 @@
       await rest(1250);
       if (!here()) return made;
       if (o.route) made.path(o.route, still);
-      if (stars.length) made.find(stars);
+      if (stars.length && !one) made.find(stars);
       for (const id of stars) {
         await land(id, 700);
         if (!here()) return made;
@@ -267,7 +294,7 @@
         if (!here()) return made;
       }
       if (stars.length && !still) made.arrive({ lessons: [], stars });
-      if (o.route) {
+      if (o.first) {
         await land(o.first, 1500);
         if (here()) { made.update({ ...held, next: o.first }); delete you.dataset.on; }
       }
@@ -275,7 +302,7 @@
     }
 
     const api = Object.freeze({
-      sky, show, sit, verdict, lay, hide, fly, centre, tags,
+      sky, show, sit, verdict, fit, lay, hide, fly, centre, tags,
       clear() { lower(); S.spec = null; S.extra = null; tags([]); beat([], false); hide(); },
       state: () => ({ marks: S.marks.length, moving: S.raf !== 0, spot: S.spot, plate: S.plate, box: S.box, live: !!(S.lamp && S.lamp.live) }),
     });
@@ -330,18 +357,12 @@
     return true;
   }
 
-  const MATH = /(?:[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2\u00b9\u207b()[\]|\u2032'⁄√Σ·.\d]+(?:\s*[=∝≠≈><≤≥]\s*))[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2\u00b9\u207b()[\]|\u2032'⁄√Σ·.\d]+(?:\s*[+\-−·*/]\s*[A-Za-z\u0370-\u03ff\u0302\u0304\u1d40\u1d62\u209c\u2080-\u2089\u00b2()[\]|\u2032'⁄√Σ·.\d]+)*/gu;
-  function figure(prompt) {
-    const seen = [...String(prompt).matchAll(MATH)].map((m) => m[0].replace(/[.,;]+$/, "").trim().replace(/^\((.*)\)$/, "$1").replace(/\s*([=∝≠≈><≤≥])\s*/g, " $1 ")).filter((m) => m.length <= 34 && !/[a-z]{4,}|^P\(/i.test(m) && (m.match(/[([]/g) || []).length === (m.match(/[)\]]/g) || []).length);
-    return seen.sort((a, b) => b.length - a.length)[0] || "";
-  }
-
   function size(node, text) { const n = [...String(text)].filter((c) => !/[\u0300-\u036f]/.test(c)).length; node.dataset.size = n > 21 ? "s" : n > 14 ? "m" : "l"; return node; }
 
-  function first(text) {
-    const s = String(text).trim(), cut = s.search(/(?<=[a-z0-9)\]’'%²⁾₁ᵢ][.!?])\s+(?=[A-ZΑ-Ω“"'β(])/u);
-    return cut < 0 ? [s, ""] : [s.slice(0, cut), s.slice(cut).trim()];
+  function reveal(node) {
+    const box = node.getBoundingClientRect(), acts = document.querySelector(".q-acts"), room = innerHeight - (acts && getComputedStyle(acts).position === "sticky" ? acts.offsetHeight : 0);
+    if (box.bottom > room) scrollBy({ top: Math.min(box.bottom - room + 12, box.top - 80), behavior: REDUCED.matches ? "auto" : "smooth" });
   }
 
-  me.frame = Object.freeze({ stage, bars, typeset, figure, size, hands, pick, walk, first, art: ART, reach: REACH, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
+  me.frame = Object.freeze({ stage, bars, typeset, figure, size, hands, pick, walk, first, reveal, art: ART, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
 })();

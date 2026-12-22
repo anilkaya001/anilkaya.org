@@ -81,9 +81,10 @@
     return line(key + i, a[0], a[1], q[0], q[1], hw, typeof k === "function" ? k(u) : k, typeof e === "function" ? e(u) : e, tone, o.flow ? {} : { from: [a[0], a[1], a[0], a[1]], d: (o.d || 0) + (o.run || 0.9) * u, dur: 0.16, heat: o.heat === undefined ? 0.6 : o.heat });
   }).filter(Boolean);
   const curve = (n, f) => range(n + 1, (i) => f(i / n));
+  const under = (pts, x, wide) => Math.max(...pts.filter((q) => q[0] <= x + 1).map((q, i, all) => { const n = all[i + 1]; return q[0] >= x - wide ? q[1] : n && n[0] > x - wide ? lerp(q[1], n[1], (x - wide - q[0]) / (n[0] - q[0])) : -Infinity; })) + 9;
   const rail = (key, x0, y0, x1, y1, k) => line(key, x0, y0, x1, y1, 0.5, (k || 0.17) * 0.42, 0, "white", { d: 0, dur: 0.8 });
 
-  const size = (b) => (b.phone ? { dot: 1.75, beam: 0.95, fine: 0.55 } : b.wide ? { dot: 4, beam: 2, fine: 1 } : { dot: 2.6, beam: 1.25, fine: 0.7 });
+  const size = (b) => (b.phone ? { dot: 1.75, beam: 0.95, fine: 0.55, word: 6.2 } : b.wide ? { dot: 4, beam: 2, fine: 1, word: 8.6 } : { dot: 2.6, beam: 1.25, fine: 0.7, word: 6.6 });
 
   function fitted(n, a, slope, sd, x0, x1, r) {
     const x = range(n, (i) => x0 + (x1 - x0) * (i + 0.15 + 0.7 * r.uniform()) / n), e = x.map((v) => r.normal() * sd(v)), f = ols(x, e);
@@ -142,9 +143,10 @@
     const z = size(b), [t0, t1, c0, c1] = o.values, lo = Math.min(t0, t1, c0, c1), hi = Math.max(t0, t1, c0, c1), pad = (hi - lo) * 0.16, inL = b.phone ? 34 : 62, inR = b.phone ? 96 : 150;
     const X = (u) => b.x + inL + u * (b.w - inL - inR), Y = (v) => b.y + b.h - (v - lo + pad) / (hi - lo + 2 * pad) * b.h, gap = t1 - t0 - (c1 - c0), would = t0 + c1 - c0;
     const go = (key, p, q, tone, d, flow) => strip(key, curve(30, (u) => [X(u), Y(lerp(p, q, u))]), z.beam * 1.1, 1.8, 0.45, tone, { d, run: 0.8, flow });
-    const ends = [["t0", 0, t0, "white"], ["t1", 1, t1, "white"], ["c0", 0, c0, "ice"], ["c1", 1, c1, "ice"]].map(([k, u, v, tone], i) => dot(k, X(u), Y(v), z.dot * 1.5, 2.1, 1.3, tone, { d: 0.1 + 0.7 * u, dur: 0.6, heat: 0.8 }));
+    const ends = [["t0", 0, t0, "white"], ["t1", 1, t1, "white"], ["c0", 0, c0, "ice"], ["c1", 1, c1, "ice"]].map(([k, u, v, tone], i) => dot("end" + k, X(u), Y(v), z.dot * 1.5, 2.1, 1.3, tone, { d: 0.1 + 0.7 * u, dur: 0.6, heat: 0.8 }));
     const posts = [rail("p0", X(0), b.y + b.h, X(0), b.y + b.h * 0.02, 0.13), rail("p1", X(1), b.y + b.h, X(1), b.y + b.h * 0.02, 0.13)];
-    const num = (u, v, text, tone, wait, sub) => ({ x: X(u) + (u ? 14 : -14), y: Y(v), text, sub, align: u ? "l" : "r", mid: true, tone, cls: "fig", wait });
+    const apart = b.phone ? 23 : b.wide ? 44 : 34, seat = (v, w) => { const mid = (Y(v) + Y(w)) / 2, far = Y(v) - Y(w); return Math.abs(far) >= apart ? Y(v) : mid + (far > 0 || (far === 0 && v < w) ? 1 : -1) * apart / 2; };
+    const num = (u, v, text, tone, wait, sub) => ({ x: X(u) + (u ? 14 : -14), y: seat(v, tone === "ice" ? (u ? t1 : t0) : u ? c1 : c0), text, sub, align: u ? "l" : "r", mid: true, tone, cls: "fig", wait });
     const tags = [num(0, t0, String(t0), "white", 250), num(1, t1, String(t1), "white", 900, "treated"), num(0, c0, String(c0), "ice", 250), num(1, c1, String(c1), "ice", 900, "control"), { x: X(0), y: b.foot, text: "before", align: "c" }, { x: X(1), y: b.foot, text: "after", align: "c" }];
     const ask = { marks: [...posts, ...go("t", t0, t1, "white", 0.15), ...go("c", c0, c1, "ice", 0.25), ...ends], tags };
     const done = { marks: [...posts, ...go("t", t0, t1, "white", 0, true), ...go("c", c0, c1, "ice", 0, true), ...ends, ...strip("w", curve(b.phone ? 34 : 46, (u) => [X(u), Y(lerp(t0, would, u))]), z.fine * 1.2, 0.9, 0.12, "ice", { d: 0.1, run: 0.6, dash: true }), line("gap", X(1), Y(would), X(1), Y(t1), z.beam * 2, 2.1, 1.1, "white", { from: [X(1), Y(would), X(1), Y(would)], d: 0.7, dur: 0.6, heat: 0.9 })],
@@ -157,10 +159,10 @@
     const c = range(T, (t) => 8 + 0.42 * t + 0.16 * r.normal()), shift = 3, w = range(T, (t) => 8 + shift + 0.42 * t + 0.16 * r.normal()), y = w.map((v, t) => v + grow(t)), lo = Math.min(...c) - 0.6, hi = Math.max(...y) + 0.5, Y = (v) => b.y + b.h - (v - lo) / (hi - lo) * b.h;
     const path = (key, v, tone, d, flow) => strip(key, range(T, (t) => [X(t), Y(v[t])]), z.beam, 1.6, 0.36, tone, { d, run: 0.9, flow });
     const beads = (key, v, tone) => v.map((q, t) => dot(key + t, X(t), Y(q), z.dot, 1.5, 0.4, tone, { d: 0.1 + 0.07 * t, dur: 0.6, heat: 0.5 }));
-    const wall = rail("law", X(law), b.y + b.h, X(law), b.y, 0.3), tags = [{ x: X(law) + 8, y: b.y, text: "treatment", align: "l" }, { x: X(T - 1), y: Y(y[T - 1]) - 14, text: "treated", align: "r", up: true }, { x: X(T - 1), y: Y(c[T - 1]) + (b.phone ? 16 : 26), text: "control", align: "r", tone: "ice" }];
+    const wall = rail("law", X(law), b.y + b.h, X(law), b.y, 0.3), tags = [{ x: X(law) + 8, y: b.y, text: "treatment", align: "l" }, { x: X(T - 1), y: Y(y[T - 1]) - 14, text: "treated", align: "r", up: true }, { x: X(T - 1), y: under(range(T, (t) => [X(t), Y(c[t])]), X(T - 1), z.word * 7), text: "control", align: "r", tone: "ice" }];
     const all = (flow) => [wall, ...path("t", y, "white", 0.1, flow), ...path("c", c, "ice", 0.2, flow), ...beads("a", y, "white"), ...beads("b", c, "ice")];
     const off = Math.floor(law), would = range(T - off, (i) => [X(off + i), Y(w[off + i])]);
-    const done = { marks: [...all(true), ...strip("w", range(41, (i) => { const u = i / 40 * (T - 1 - off), j = Math.min(T - 2, off + Math.floor(u)), f = u - (j - off); return [X(off + u), Y(lerp(w[j], w[j + 1], f))]; }), z.fine * 1.2, 0.95, 0.12, "ice", { d: 0.1, run: 0.7, dash: true }), ...range(T - off - 1, (i) => line("e" + i, X(off + 1 + i), Y(w[off + 1 + i]), X(off + 1 + i), Y(y[off + 1 + i]), z.fine * 1.5, 1.1, 0.24, "white", { from: [would[i + 1][0], would[i + 1][1], would[i + 1][0], would[i + 1][1]], d: 0.6 + 0.06 * i, dur: 0.5 }))], tags: [...tags, { x: X(T - 1), y: Y(w[T - 1]) + 10, text: "untreated path", align: "r", tone: "ice", wait: 700 }] };
+    const done = { marks: [...all(true), ...strip("w", range(41, (i) => { const u = i / 40 * (T - 1 - off), j = Math.min(T - 2, off + Math.floor(u)), f = u - (j - off); return [X(off + u), Y(lerp(w[j], w[j + 1], f))]; }), z.fine * 1.2, 0.95, 0.12, "ice", { d: 0.1, run: 0.7, dash: true }), ...range(T - off - 1, (i) => line("e" + i, X(off + 1 + i), Y(w[off + 1 + i]), X(off + 1 + i), Y(y[off + 1 + i]), z.fine * 1.5, 1.1, 0.24, "white", { from: [would[i + 1][0], would[i + 1][1], would[i + 1][0], would[i + 1][1]], d: 0.6 + 0.06 * i, dur: 0.5 }))], tags: [...tags, { x: X(T - 1), y: under(would, X(T - 1), z.word * 14), text: "untreated path", align: "r", tone: "ice", wait: 700 }] };
     const at = 9;
     return { ask: { marks: all(), tags }, done, on: [X(at), Y(y[at])], off: [X(at), Y(y[at] + 1.7)], foot: [X(at), Y(y[at])], rest: [X(0), Y(y[0])] };
   }
@@ -181,7 +183,7 @@
     const fit = strip("f", curve(40, (u) => { const v = lerp(-reach, reach, u); return [WX(v), WY(within.slope * v)]; }), z.beam, 1.8, 0.42, "white", { d: 0.9, run: 0.6 });
     const cross = [rail("cx", b.x, WY(0), b.x + b.w, WY(0), 0.14), rail("cy", WX(0), b.y, WX(0), b.y + b.h, 0.14)];
     const at = reach * 0.62;
-    return { ask: { marks: [...seen, ...bars], tags: units.map((u, g) => ({ x: g === G - 1 ? X(Math.min(...u.x)) - 14 : X(Math.max(...u.x)) + 14, y: Y(u.my), text: "unit " + (g + 1), align: g === G - 1 ? "r" : "l", mid: true, wait: 500 + 80 * g })) }, done: { marks: [...cross, ...home, ...fit], tags: [{ x: WX(0) + 8, y: b.y, text: "each unit's own mean, at zero", align: "l", wait: 900 }] }, on: [WX(at), WY(within.slope * at)], off: [WX(at), WY(within.slope * at) - b.h * 0.24], foot: [WX(at), WY(within.slope * at)], slip: { off: [X(units[2].mx) + b.w * 0.16, Y(units[2].my) - b.h * 0.2], foot: [X(units[2].mx) + b.w * 0.16, Y(units[2].my)] }, rest: [X(units[0].x[0]), Y(units[0].y[0])], within: within.slope, pooled: pooled.slope, mx, my };
+    return { ask: { marks: [...seen, ...bars], tags: units.map((u, g) => ({ x: g === G - 1 ? X(Math.min(...u.x)) - 14 : X(Math.max(...u.x)) + 14, y: Y(u.my), text: "unit " + (g + 1), align: g === G - 1 ? "r" : "l", mid: true, wait: 500 + 80 * g })) }, done: { marks: [...cross, ...home, ...fit], tags: [{ x: WX(0) + 8, y: b.y, text: b.phone ? "own means, at zero" : "each unit's own mean, at zero", align: "l", wait: 900 }] }, on: [WX(at), WY(within.slope * at)], off: [WX(at), WY(within.slope * at) - b.h * 0.24], foot: [WX(at), WY(within.slope * at)], slip: { off: [X(units[2].mx) + b.w * 0.16, Y(units[2].my) - b.h * 0.2], foot: [X(units[2].mx) + b.w * 0.16, Y(units[2].my)] }, rest: [X(units[0].x[0]), Y(units[0].y[0])], within: within.slope, pooled: pooled.slope, units };
   }
 
   const VA = [[0.86, -0.42], [0.36, 0.72]], VS = [[1, 0.55], [0.55, 1]];
@@ -193,8 +195,8 @@
     const ring = strip("u", curve(96, (u) => [cx + R * Math.cos(2 * Math.PI * u), cy - R * Math.sin(2 * Math.PI * u)]), z.beam, 1.1, 0.25, "ice", { d: 0.1, run: 0.9 });
     const roots = ev.map(([a, i], j) => dot("ev" + j, cx + R * a, cy - R * i, z.dot * 2, 2.2, 1.5, "white", { d: 0.7, dur: 0.8, heat: 0.9 }));
     const cross = [rail("cx", cx - R * 1.12, cy, cx + R * 1.12, cy, 0.15), rail("cy", cx, cy - R * 1.12, cx, cy + R * 1.12, 0.15)];
-    const last = Math.round(n * 0.7);
-    return { ask: { marks: [...zero, ...one(0, "white", 0.1), ...one(1, "ice", 0.2)], tags: [{ x: b.x, y: Y(0, top) - 2, text: "y₁", align: "l", i: true }, { x: b.x, y: Y(1, top) - 2, text: "y₂", align: "l", i: true, tone: "ice" }] }, done: { marks: [...cross, ...ring, ...roots], tags: [{ x: cx + R * 0.72, y: cy - R * 0.72 - 10, text: "1", align: "l", up: true, tone: "ice" }, { x: cx + R * ev[0][0] - (b.phone ? 12 : 18), y: cy - R * ev[0][1], text: "root " + Math.hypot(ev[0][0], ev[0][1]).toFixed(2), align: "r", mid: true, wait: 900 }] }, on: [cx + R * ev[0][0], cy - R * ev[0][1]], off: [cx + R * 0.98, cy - R * 0.86], foot: [cx + R * Math.cos(0.7205), cy - R * Math.sin(0.7205)], slip: { off: [X(last), Y(0, y[last][0]) + (y[last][0] > 0 ? 1 : -1) * half * 0.34], foot: [X(last), Y(0, y[last][0])] }, rest: [X(n - 1), Y(0, y[n - 1][0])], eigen: ev };
+    const last = Math.round(n * 0.7), near = Math.ceil(n * 0.09), named = (j, text, tone) => { const own = y.slice(0, near).map((q) => q[j]), over = Math.max(...own) <= -Math.min(...own); return { x: b.x, y: over ? Y(j, top) - 2 : Y(j, -top) + 2, text, align: "l", i: true, up: !over, tone }; };
+    return { ask: { marks: [...zero, ...one(0, "white", 0.1), ...one(1, "ice", 0.2)], tags: [named(0, "y₁"), named(1, "y₂", "ice")] }, done: { marks: [...cross, ...ring, ...roots], tags: [{ x: cx + R * 0.72, y: cy - R * 0.72 - 10, text: "1", align: "l", up: true, tone: "ice" }, { x: cx + R * ev[0][0] - (b.phone ? 12 : 18), y: cy - R * ev[0][1], text: "root " + Math.hypot(ev[0][0], ev[0][1]).toFixed(2), align: "r", mid: true, wait: 900 }] }, on: [cx + R * ev[0][0], cy - R * ev[0][1]], off: [cx + R * 0.98, cy - R * 0.86], foot: [cx + R * Math.cos(0.7205), cy - R * Math.sin(0.7205)], slip: { off: [X(last), Y(0, y[last][0]) + (y[last][0] > 0 ? 1 : -1) * half * 0.34], foot: [X(last), Y(0, y[last][0])] }, rest: [X(n - 1), Y(0, y[n - 1][0])], eigen: ev };
   }
 
   function response(b, o) {
@@ -208,7 +210,7 @@
   function sCurve(b, o) {
     const r = rng(o.seed), z = size(b), beta = o.beta, span = o.span || 4.6 / beta, X = (v) => b.x + (v + span) / (2 * span) * b.w, Y = (p) => b.y + b.h * (0.95 - 0.9 * p), P = (v) => logistic(beta * v), n = b.phone ? 40 : 74;
     const seen = range(n, (i) => { const v = lerp(-span, span, (i + r.uniform()) / n), one = r.uniform() < P(v); return dot("o" + i, X(v), Y(one ? 1 : 0), z.dot * 0.9, 0.85, 0.12, "white", { d: 0.5 * r.uniform(), dur: 0.8, heat: 0.3 }); });
-    const s = (flow) => strip("f", curve(70, (u) => { const v = lerp(-span, span, u); return [X(v), Y(P(v))]; }), z.beam, 1.8, 0.42, "white", { d: 0.25, run: 0.9, flow }), walls = [rail("p0", b.x, Y(0), b.x + b.w, Y(0), 0.16), rail("p1", b.x, Y(1), b.x + b.w, Y(1), 0.16)], tags = [{ x: b.x, y: Y(1) + 8, text: "1", align: "l" }, { x: b.x, y: Y(0) - 8, text: "0", align: "l", up: true }];
+    const s = (flow) => strip("f", curve(70, (u) => { const v = lerp(-span, span, u); return [X(v), Y(P(v))]; }), z.beam, 1.8, 0.42, "white", { d: 0.25, run: 0.9, flow }), walls = [rail("p0", b.x, Y(0), b.x + b.w, Y(0), 0.16), rail("p1", b.x, Y(1), b.x + b.w, Y(1), 0.16)], tags = [{ x: b.x, y: Y(1) + 8, text: "1", align: "l" }, { x: b.x + b.w, y: Y(0) - 8, text: "0", align: "r", up: true }];
     const still = seen.map((m) => ({ ...m, k: m.k * 0.6, d: 0 }));
     let done;
     if (o.odds) {
@@ -239,7 +241,7 @@
     const ask = { marks: [floor, ...range(m, (i) => tall(i, 1, "white", 0.05 * i)).flat()], tags: range(m, (i) => ({ x: X(i), y: b.foot, text: String(i + 1), align: "c", wait: 200 + 50 * i })) };
     const done = { marks: [floor, ...range(m, (i) => tall(i, i < k ? 0.04 : 1, i < k ? "flat" : "white", 0.06 * (i < k ? i : 0))).flat()], tags: [{ x: (X(0) + X(k - 1)) / 2, y: b.foot, text: k + " spent on parameters", align: "c", wait: 500 }, { x: (X(k) + X(m - 1)) / 2, y: b.foot, text: String(m - k) + " left to test", align: "c", hot: true, wait: 700 }] };
     const at = X(m - 2);
-    return { ask, done, on: [at, top], off: [at + gap * 0.5, lerp(base, top, 0.45)], foot: [at + gap * 0.5, base], rest: [X(0), top] };
+    return { free: m - k, ask, done, on: [at, top], off: [at + gap * 0.5, lerp(base, top, 0.45)], foot: [at + gap * 0.5, base], rest: [X(0), top] };
   }
 
   function ellipse(b, o) {
@@ -249,7 +251,7 @@
     const place = (key, list, d) => list.map(([a, c], i) => dot(key + i, cx + a * U * ex, cy - c * U, z.dot * 0.95, glow(d2[i]), 0.16 * glow(d2[i]), "white", { d: d * r.uniform(), dur: 1, heat: 0.3 }));
     const ring = (key, M, s, tone, d) => strip(key, curve(80, (u) => { const a = Math.cos(2 * Math.PI * u) * s, c = Math.sin(2 * Math.PI * u) * s; return [cx + (M[0][0] * a + M[0][1] * c) * U * ex, cy - (M[1][0] * a + M[1][1] * c) * U]; }), z.fine * 1.2, 1, 0.16, tone, { d, run: 0.8 });
     const axes = [rail("cx", b.x, cy, b.x + b.w, cy, 0.12), rail("cy", cx, b.y, cx, b.y + b.h, 0.12)], I = [[1, 0], [0, 1]];
-    return { ask: { marks: [...axes, ...place("o", q, 0.4), ...ring("r", L, 2, "ice", 0.4)], tags: [{ x: cx + L[0][0] * 2 * U * ex + 10, y: cy - L[1][0] * 2 * U - 10, text: "S", align: "l", up: true, i: true, cls: "var", tone: "ice" }] }, done: { marks: [...axes, ...place("o", raw, 0.2), ...ring("r", I, 2, "ice", 0.4)], tags: [{ x: cx + 1.5 * U * ex + 10, y: cy - 1.5 * U - 10, text: "weighted by the inverse of S", align: "l", up: true, tone: "ice", wait: 700 }] }, on: [cx, cy], off: [cx + 2.6 * U * ex, cy + 1.6 * U], foot: [cx, cy], rest: [cx - 2 * U * ex, cy + 1.7 * U] };
+    return { ask: { marks: [...axes, ...place("o", q, 0.4), ...ring("r", L, 2, "ice", 0.4)], tags: [{ x: cx + L[0][0] * 2 * U * ex + 10, y: cy - L[1][0] * 2 * U - 10, text: "S", align: "l", up: true, i: true, cls: "var", tone: "ice" }] }, done: { marks: [...axes, ...place("o", raw, 0.2), ...ring("r", I, 2, "ice", 0.4)], tags: [{ x: cx, y: Math.min(b.foot, cy + 2.5 * U + 8), text: "weighted by the inverse of S", align: "c", tone: "ice", wait: 700 }] }, on: [cx, cy], off: [cx + 2.6 * U * ex, cy + 1.6 * U], foot: [cx, cy], rest: [cx - 2 * U * ex, cy + 1.7 * U], S, L, unit: [U * ex, U], centre: [cx, cy] };
   }
 
   function thousand(b, o) {
@@ -284,11 +286,11 @@
   function fan(b, o) {
     const r = rng(o.seed), z = size(b), n = 44, h = 14, ar = 0.82, y = [0];
     for (let t = 1; t < n; t++) y.push(ar * y[t - 1] + r.normal());
-    const f = range(h + 1, (k) => ar ** k * y[n - 1]), sd = range(h + 1, (k) => Math.sqrt(range(k, (j) => ar ** (2 * j)).reduce((s, v) => s + v, 0))), top = Math.max(...y.map(Math.abs), ...f.map((v, k) => Math.abs(v) + 1.96 * sd[k])) * 1.05, X = (t) => b.x + t / (n + h - 1) * b.w, Y = (v) => b.y + b.h * 0.5 - v / top * b.h * 0.48;
+    const f = range(h + 1, (k) => ar ** k * y[n - 1]), sd = range(h + 1, (k) => Math.sqrt(range(k, (j) => ar ** (2 * j)).reduce((s, v) => s + v, 0))), top = Math.max(...y.map(Math.abs), ...f.map((v, k) => Math.abs(v) + 1.96 * sd[k]), Math.abs(f[7]) + 2.9 * sd[7]) * 1.05, X = (t) => b.x + t / (n + h - 1) * b.w, Y = (v) => b.y + b.h * 0.5 - v / top * b.h * 0.48;
     const past = strip("s", range(n, (t) => [X(t), Y(y[t])]), z.beam, 1.6, 0.36, "white", { d: 0.05, run: 0.8 }), mid = strip("m", range(h + 1, (k) => [X(n - 1 + k), Y(f[k])]), z.beam, 1.5, 0.36, "ice", { d: 0.85, run: 0.4 });
     const band = [0.5, 1, 1.5, 1.96].flatMap((q, i) => [1, -1].flatMap((s) => strip("b" + i + (s > 0 ? "u" : "l"), range(h + 1, (k) => [X(n - 1 + k), Y(f[k] + s * q * sd[k])]), z.fine, 0.75 - 0.14 * i, 0.06, "ice", { d: 0.9 + 0.06 * i, run: 0.4 }))), veil = range(h * 6, (i) => { const u = i / (h * 6 - 1) * h, k = Math.min(h - 1, Math.floor(u)), w = u - k, m = lerp(f[k], f[k + 1], w), q = 1.96 * lerp(sd[k], sd[k + 1], w); return line("w" + i, X(n - 1 + u), Y(m - q), X(n - 1 + u), Y(m + q), z.fine, 0.1, 0.01, "ice", { from: [X(n - 1 + u), Y(m), X(n - 1 + u), Y(m)], d: 0.9 + 0.5 * u / h, dur: 0.4 }); });
     const at = 7;
-    return { ask: { marks: [rail("ax", b.x, Y(0), b.x + b.w, Y(0), 0.13), ...veil, ...past, ...mid, ...band], tags: [{ x: X(n - 1 + h), y: b.foot, text: "95 in 100 inside", align: "r", tone: "ice" }] }, done: null, on: [X(n - 1 + at), Y(f[at])], off: [X(n - 1 + at), Y(f[at] + 3 * sd[at])], foot: [X(n - 1 + at), Y(f[at] + 1.96 * sd[at])], rest: [X(n - 1), Y(y[n - 1])], sd, f, y };
+    return { ask: { marks: [rail("ax", b.x, Y(0), b.x + b.w, Y(0), 0.13), ...veil, ...past, ...mid, ...band], tags: [{ x: X(n - 1 + h), y: b.foot, text: "95 in 100 inside", align: "r", tone: "ice" }] }, done: null, on: [X(n - 1 + at), Y(f[at])], off: [X(n - 1 + at), Y(f[at] + 2.9 * sd[at])], foot: [X(n - 1 + at), Y(f[at] + 1.96 * sd[at])], rest: [X(n - 1), Y(y[n - 1])], sd, f, y };
   }
 
   function walks(b, o) {
@@ -307,8 +309,8 @@
     for (let t = -80; t < n; t++) { v = w + al * last * last + be * v; last = Math.sqrt(v) * r.normal(); if (t >= 0) { y.push(last); s.push(Math.sqrt(v)); } }
     const top = Math.max(...y.map(Math.abs), ...s.map((q) => 2.33 * q)) * 1.03, X = (t) => b.x + (t + 0.5) / n * b.w, Y = (q) => b.y + b.h * 0.5 - q / top * b.h * 0.5, mid = Y(0), past = y.map((q, t) => q < -2.33 * s[t]);
     const seen = y.map((q, t) => line("r" + t, X(t), mid, X(t), Y(q), clamp(b.w / n * 0.27, 0.5, 2.4), past[t] ? 2 : 0.5 + 0.3 * Math.abs(q) / top, past[t] ? 0.8 : 0.05, past[t] ? "amber" : "white", { from: [X(t), mid, X(t), mid], d: 0.1 + 0.9 * t / n, dur: 0.4, heat: past[t] ? 0.6 : 0.1 }));
-    const band = [1, -1].flatMap((g) => strip(g > 0 ? "u" : "l", range(n, (t) => [X(t), Y(g * 2.33 * s[t])]), z.beam * 0.9, 1.3, 0.3, "ice", { d: 0.2, run: 0.95 })), at = Math.round(n * 0.6), k = past.filter(Boolean).length;
-    return { ask: { marks: [...seen, ...band], tags: [{ x: b.x, y: b.foot, text: k + " of " + n + " days past the line", align: "l" }] }, done: null, on: [X(at), Y(-2.33 * s[at])], off: [X(at), Y(-2.33 * s[at] - top * 0.3)], foot: [X(at), Y(-2.33 * s[at])], rest: [X(n - 1), mid], past: k, y, s };
+    const band = [1, -1].flatMap((g) => strip(g > 0 ? "u" : "l", range(n, (t) => [X(t), Y(g * 2.33 * s[t])]), z.beam * 0.9, 1.3, 0.3, "ice", { d: 0.2, run: 0.95 })), at = range(n, (t) => t).slice(Math.round(n * 0.3), Math.round(n * 0.85)).reduce((m, t) => (s[t] < s[m] ? t : m)), k = past.filter(Boolean).length;
+    return { ask: { marks: [...seen, ...band], tags: [{ x: b.x, y: b.foot, text: k + " of " + n + " days past the line", align: "l" }] }, done: null, on: [X(at), Y(-2.33 * s[at])], off: [X(at), Math.min(b.y + b.h, Y(-2.33 * s[at] - top * 0.3))], foot: [X(at), Y(-2.33 * s[at])], rest: [X(n - 1), mid], past: k, y, s };
   }
 
   function map(b, o) {
@@ -326,11 +328,16 @@
   }
 
   function horizon(b, o) {
-    const z = size(b), base = b.y + b.h * 0.72, days = o.days, one = (d) => { const [y, m, q] = d.split("-").map(Number); return Date.UTC(y, m - 1, q) / 864e5; }, t0 = one(o.today), gap = days.map((d) => one(d.day || d[0]) - t0), span = Math.max(7, ...gap) + 1, X = (g) => b.x + Math.sqrt(g / span) * b.w, most = Math.max(1, ...days.map((d) => d[1]));
-    const axis = strip("ax", curve(30, (u) => [b.x + u * b.w, base]), z.fine, (u) => 0.75 - 0.6 * u, 0.04, "white", { d: 0.05, run: 0.8 }), ticks = range(Math.min(60, span), (i) => line("t" + i, X(i), base, X(i), base + (i % 7 ? 4 : 9), 0.5, 0.3, 0, "white", { from: [X(i), base, X(i), base], d: 0.2 + 0.02 * i, dur: 0.4 }));
-    const beams = days.map(([day, n], i) => { const h = b.h * (0.14 + 0.42 * n / most); return [line("b" + i, X(gap[i]), base, X(gap[i]), base - h, z.beam, 1.2, 0.3, "white", { from: [X(gap[i]), base, X(gap[i]), base], d: 0.4 + 0.08 * i, dur: 0.7, heat: 0.5 }), dot("d" + i, X(gap[i]), base - h, z.dot * 1.4, 2, 1, "white", { from: [X(gap[i]), base, X(gap[i]), base], d: 0.4 + 0.08 * i, dur: 0.7, heat: 0.8 })]; }).flat();
-    const seen = [], tags = [{ x: b.x, y: base + 16, text: "today", align: "l", hot: true }];
-    for (let i = 0; i < days.length; i++) { const x = X(gap[i]); if (x - b.x < 56 || seen.some((q) => Math.abs(q - x) < 64) || x > b.x + b.w - 12) continue; seen.push(x); tags.push({ x, y: base + 16, text: "in " + gap[i] + (gap[i] === 1 ? " day" : " days"), align: "c", wait: 500 + 80 * i }); }
+    const z = size(b), base = b.y + b.h * 0.9, days = o.days, one = (d) => { const [y, m, q] = d.split("-").map(Number); return Date.UTC(y, m - 1, q) / 864e5; }, t0 = one(o.today), gap = days.map(([d]) => one(d) - t0), span = Math.max(7, ...gap) * 1.04, X = (g) => b.x + Math.sqrt(g / span) * b.w, most = Math.max(1, ...days.map((d) => d[1]));
+    const axis = strip("ax", curve(30, (u) => [b.x + u * b.w, base]), z.fine, (u) => 0.75 - 0.6 * u, 0.04, "white", { d: 0.05, run: 0.8 }), ticks = range(Math.min(60, Math.floor(span) + 1), (i) => line("t" + i, X(i), base, X(i), base + (i % 7 ? 4 : 9), 0.5, 0.3, 0, "white", { from: [X(i), base, X(i), base], d: 0.2 + 0.02 * i, dur: 0.4 }));
+    const tops = days.map(([, n]) => base - b.h * (0.1 + 0.68 * n / most));
+    const beams = days.flatMap((day, i) => [line("b" + i, X(gap[i]), base, X(gap[i]), tops[i], z.beam, 1.2, 0.3, "white", { from: [X(gap[i]), base, X(gap[i]), base], d: 0.4 + 0.08 * i, dur: 0.7, heat: 0.5 }), dot("d" + i, X(gap[i]), tops[i], z.dot * 1.4, 2, 1, "white", { from: [X(gap[i]), base, X(gap[i]), base], d: 0.4 + 0.08 * i, dur: 0.7, heat: 0.8 })]);
+    const tags = [{ x: b.x, y: base + 16, text: "today", align: "l", hot: true }], room = z.word * 9, seen = [b.x + z.word * 3], figures = [];
+    days.forEach(([, n], i) => {
+      const x = X(gap[i]), end = x > b.x + b.w - room / 2;
+      if (figures.every((q) => Math.abs(q - x) > z.word * 5)) { figures.push(x); tags.push({ x, y: tops[i] - 14, text: String(n), align: end ? "r" : "c", up: true, cls: "fig", wait: 700 + 80 * i }); }
+      if (seen.every((q) => Math.abs(q - x) > room)) { seen.push(x); tags.push({ x: end ? b.x + b.w : x, y: base + 16, text: gap[i] === 1 ? "tomorrow" : "in " + gap[i] + " days", align: end ? "r" : "c", wait: 500 + 80 * i }); }
+    });
     return { ask: { marks: [...axis, ...ticks, ...beams], tags }, done: null, rest: [b.x, base] };
   }
 
@@ -372,7 +379,7 @@
     if (item.courseId === "gmm" && /weight|efficien|two-step/.test(text)) o.of = "ellipse";
     if (item.courseId === "gmm") { const m = ask.match(/m = (\d+) moment/), k = ask.match(/k = (\d+) param/); if (m && k) { o.of = "bars"; o.m = Number(m[1]); o.k = Number(k[1]); } }
     const p = ask.match(/\(?p(?:-value)?\s*[=≈]\s*(0\.0\d+)/);
-    if (p && Math.round(Number(p[1]) * 1000) === Number(p[1]) * 1000) { o.of = "thousand"; o.p = Number(p[1]); }
+    if (p && /test|granger|p-value/.test(text) && Math.round(Number(p[1]) * 1000) === Number(p[1]) * 1000) { o.of = "thousand"; o.p = Number(p[1]); }
     return o;
   }
 

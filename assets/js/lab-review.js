@@ -188,7 +188,10 @@
     byId("reviewApp").dataset.view = "end";
     act = null;
     mode(false);
-    if (film) film.show((box) => quiz.art.horizon(box, { today, days: ahead }));
+    if (!film) return;
+    if (!some || !ahead.length) { film.sky(picture, (of) => ({ progress, first: some ? null : of("ols")[0] })); return; }
+    picture.dataset.draw = "";
+    film.show((box) => quiz.art.horizon(box, { today, days: ahead }));
   }
 
   function createSessionHeader() {
@@ -342,8 +345,8 @@
     if (saveText) feedback.append(el("p", "q-note review-feedback__save", saveText));
     feedback.hidden = false;
     feedback.focus({ preventScroll: true });
-    const box = feedback.getBoundingClientRect(), room = innerHeight - (document.querySelector(".q-acts")?.offsetHeight || 0);
-    if (box.bottom > room) scrollBy({ top: Math.min(box.bottom - room + 12, box.top - 80), behavior: quiz && quiz.reduced() ? "auto" : "smooth" });
+    if (film) film.fit();
+    if (quiz) quiz.reveal(feedback);
   }
 
   function resultSaveText(result) {
@@ -436,6 +439,8 @@
         hintButton.setAttribute("aria-expanded", String(willShow));
         hintButton.textContent = willShow ? "Hide hint" : "Show hint";
         if (willShow) hint.focus({ preventScroll: true });
+        if (film) film.fit();
+        if (willShow && quiz) quiz.reveal(hint);
       });
       hint.tabIndex = -1;
       actions.append(hintButton);
@@ -516,6 +521,7 @@
           }, { once: true });
           actions.prepend(next);
           if (film) film.verdict(true);
+          if (quiz) quiz.reveal(feedback);
         } else {
           const at = Number(savedPending.answer);
           const nudge = Array.isArray(item.why) && Number.isInteger(at) && hasText(item.why[at]) ? [item.why[at].trim()] : [];
@@ -528,6 +534,7 @@
           submit.classList.add("btn--soft");
           submit.textContent = "Try again";
           if (film) film.verdict(false, { state: "ask" });
+          if (quiz) quiz.reveal(feedback);
         }
       } catch {
         setFeedback(feedback, "error", "Your answer was graded, but it could not be saved.", [
