@@ -251,6 +251,9 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   }, door = readRepo("assets/css/flows-door.css");
   assert.deepEqual(faults(door), [], "ITS RULES ARE THE SITE'S, declaration by declaration, but for the radii, which Flows cuts by its own curve");
   checks++;
+  const above = (css) => [/\.flows-auth \{ align-content: end; padding: 72px 16px calc\(64px \+ var\(--tab-h\)/, /\.fx-doc\[data-doc="card"\] \{ position: fixed; top: auto; bottom: calc\(72px \+ var\(--tab-h\)/, /> \.fx-door-f \{ bottom: calc\(var\(--tab-h\)/].filter((r) => !r.test(css)).length;
+  eq(above(door), 0, "on a phone the sign-in card, the not-found card and the line under them stand above the tab bar, one above the other");
+  ok(above(door.replace("bottom: calc(72px + var(--tab-h) + ", "bottom: calc(72px + ")) === 1, "PLANTED WRONG BUILD caught: a not-found card on top of the line under it");
   for (const [title, a, b] of [["a bar two pixels lower", "height: calc(var(--bar-h) + var(--safe-t)); padding: var(--safe-t)", "height: calc(var(--bar-h) + var(--safe-t) + 2px); padding: var(--safe-t)"], ["a dimmer room", ".pill a.is-active { color: var(--white-hot);", ".pill a.is-active { color: var(--label-2);"], ["a tab bar of another height", "height: calc(var(--tab-h) + var(--safe-b)); margin: 0;", "height: calc(var(--tab-h) + var(--safe-b) + 6px); margin: 0;"]]) {
     eq(door.split(a).length, 2, `the anchor of a planted build stands once: ${title}`);
     ok(faults(door.replace(a, b)).length > 0, "PLANTED WRONG BUILD caught: " + title);
