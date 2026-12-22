@@ -237,8 +237,9 @@ export function viewLights() {
   return out;
 }
 function draw() {
-  const { lights, pitch, base } = VIEW, tall = lights * pitch * pitch, up = (f) => line(Array.from({ length: 41 }, (_, i) => [i * 8, base - f(i * 8) * tall]));
-  return path("ab-r", `M0 ${base}H${W}`) + path("ab-t", up(oldView)) + path("ab-p", viewLights().map((d) => `M${n1(d.x)} ${n1(d.y + 2.8)}a2.8 2.8 0 1 1 .1 0`).join("")) + lit(up(ownView)) + [124, 186, 264].map((x) => dot(x, base - ownView(x) * tall, 3)).join("");
+  const { lights, pitch, base } = VIEW, tall = lights * pitch * pitch, up = (f) => line(Array.from({ length: 41 }, (_, i) => [i * 8, f(i * 8) * tall]).filter(([x, high]) => x % W === 0 || high > 0.3).map(([x, high]) => [x, base - high]));
+  const own = viewLights().map((d, i, all) => (i && all[i - 1].x === d.x ? `m0-${pitch}h0` : `M${n1(d.x)} ${n1(d.y)}h0`)).join("");
+  return path("ab-r", `M0 ${base}H${W}`) + path("ab-t", up(oldView)) + path("ab-w", own) + lit(up(ownView)) + [124, 186, 264].map((x) => dot(x, base - ownView(x) * tall, 3)).join("");
 }
 
 export const frontier = (r) => 1 - Math.exp(-2.6 * r);
