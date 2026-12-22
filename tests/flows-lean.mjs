@@ -5,20 +5,26 @@ import { bootLux } from "./lib/lux-boot.mjs";
 const JS = new URL("../assets/js/", import.meta.url);
 const KIT = (win) => { win.FlowsUI = Object.freeze({ ...win.FlowsUI, marketKit: Object.freeze({ view() {}, pair: () => null, trace() {}, open: (t) => "/flows/ticker/?t=" + t, phone: () => false }) }); };
 const FILES = ["flows-lux-table.js", "flows-market-model.js", KIT, "flows-market-floor.js", "flows-market-flow.js", "flows-net.js"];
-const NOW_SRC = readFileSync(new URL("flows-now.js", JS), "utf8");
-const nowRule = (UI) => {
-  const a = NOW_SRC.indexOf("  function sideOf(cp) {"), b = NOW_SRC.indexOf("  function shape(rows) {");
-  if (a < 0 || b < a) throw new Error("the Now list's lean rule moved");
-  const box = vm.createContext({ window: { FlowsUI: UI } });
-  vm.runInContext(NOW_SRC.slice(a, b) + "\nthis.rule = (r) => leanOf(r, sideOf(r.cp));", box);
-  return box.rule;
+const pureHalf = (file, name) => (UI, patches = {}) => {
+  let src = readFileSync(new URL(file, JS), "utf8");
+  for (const [from, to] of patches[file] || []) {
+    if (src.split(from).length !== 2) throw new Error("mutant anchor must occur exactly once in " + file + ": " + from.slice(0, 70));
+    src = src.replace(from, () => to);
+  }
+  const box = vm.createContext({ console, Intl });
+  box.globalThis = box;
+  vm.runInContext(src, box);
+  if (!box[name]) throw new Error(file + " no longer carries its pure half as " + name);
+  return box[name];
 };
+const nowHalf = pureHalf("flows-now.js", "__FlowsNowTest"), netHalf = pureHalf("flows-popout.js", "__FlowsPopoutTest");
 
 let checks = 0;
 const failures = [];
 const ok = (c, m) => { checks++; if (!c) failures.push(m); };
 const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
-const boot = (patches = {}) => bootLux([], { files: FILES, more: patches }).UI;
+const PURE = new Set(["flows-now.js", "flows-popout.js"]);
+const boot = (patches = {}) => bootLux([], { files: FILES, more: Object.fromEntries(Object.entries(patches).filter(([f]) => !PURE.has(f))) }).UI;
 
 const stated = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 function refSplit(r) {
@@ -100,7 +106,7 @@ function corpus(n, seed) {
   return rows;
 }
 
-function crossModule(UI, rows) {
+function crossModule(UI, rows, patches) {
   const ref = new Map();
   const tot = { up: 0, down: 0, nx: 0, net: 0 };
   for (const r of rows) {
@@ -131,10 +137,12 @@ function crossModule(UI, rows) {
     ok(e && near(n.prem, e.prem) && near(n.net, e.net) && near(n.lo, (e.net - e.nx) / e.prem) && near(n.hi, (e.net + e.nx) / e.prem), "Flow name " + n.t + " nets " + Math.round(n.net) + " against " + (e && Math.round(e.net)));
   }
 
-  const now = nowRule(UI);
+  const now = nowHalf(UI, patches), pop = netHalf(UI, patches);
   rows.forEach((r, i) => {
-    const k = now(r).key;
-    ok((k === "bullish" ? "up" : k === "bearish" ? "down" : "nx") === refWindow(r), "the Now list says " + k + " of window " + i + " where the rule says " + refWindow(r));
+    const w = now.shape([r], UI.F)[0], s = refSplit(r), k = w.word, sum = now.sums([w]), own = pop.held([r], r.t, UI.F)[0];
+    ok((k === "bullish" ? "up" : k === "bearish" ? "down" : "nx") === refWindow(r), "Flagged now says " + k + " of window " + i + " where the rule says " + refWindow(r));
+    ok(near(sum.up, s.up) && near(sum.down, s.down) && near(sum.none, s.nx), "Flagged now splits window " + i + " " + JSON.stringify([sum.up, sum.down, sum.none]) + " against " + JSON.stringify([s.up, s.down, s.nx]));
+    ok((s.up + s.down > 0 ? near(own.lean, (s.up - s.down) / r.prem) : own.lean === null) && near(own.lo, (s.up - s.down - s.nx) / r.prem) && near(own.hi, (s.up - s.down + s.nx) / r.prem), "the network's list of a name's windows leans window " + i + " " + JSON.stringify([own.lo, own.lean, own.hi]));
   });
 
   const net = UI.net.model(rows, { names: 24 });
@@ -145,7 +153,7 @@ function run(patches) {
   failures.length = 0;
   const UI = boot(patches);
   suite(UI);
-  for (const seed of [1, 2, 3]) crossModule(UI, corpus(300, seed));
+  for (const seed of [1, 2, 3]) crossModule(UI, corpus(300, seed), patches);
   return failures.slice();
 }
 
@@ -162,7 +170,11 @@ const MUTANTS = [
   ["Flow puts the whole window on its majority side", { "flows-market-flow.js": [["prem: r.prem, up, down, none: Math.max(0, r.prem - up - down), net: up - down,", "prem: r.prem, up: up > down ? r.prem : 0, down: up > down ? 0 : r.prem, none: 0, net: up > down ? r.prem : -r.prem,"]] }],
   ["Flow reads puts like calls", { "flows-market-flow.js": [['up = sp ? (r.cp === "C" ? sp.ask : sp.bid) : 0', "up = sp ? sp.ask : 0"]] }],
   ["Flow draws a bracket with nothing in it", { "flows-market-flow.js": [["const un = Math.max(0, n.prem - n.up - n.down)", "const un = 0"]] }],
-  ["the Now list ignores a window half unsided", { "flows-ui.js": [['side: share === null || w(classified) < 50 ? "thin" :', 'side: share === null ? "thin" :']] }],
+  ["Flagged now reads puts like calls", { "flows-now.js": [['up = cp === "C" ? ask : bid, down = cp === "C" ? bid : ask;', "up = ask, down = bid;"]] }],
+  ["Flagged now drops a window with one stated side", { "flows-now.js": [["const ask = sp ? sp.ask : 0, bid = sp ? sp.bid : 0,", "const ask = stated ? sp.ask : 0, bid = stated ? sp.bid : 0,"]] }],
+  ["the network's windows read puts like calls", { "flows-popout.js": [['up = sp ? (cp === "C" ? sp.ask : sp.bid) : 0', "up = sp ? sp.ask : 0"]] }],
+  ["the network's windows lose the premium with no side", { "flows-popout.js": [["none = prem > 0 ? Math.max(0, prem - up - down) : 0", "none = 0"]] }],
+  ["Flagged now ignores a window half unsided", { "flows-ui.js": [['side: share === null || w(classified) < 50 ? "thin" :', 'side: share === null ? "thin" :']] }],
   ["sides past the premium not scaled back", { "flows-ui.js": [["k = a + b > p ? p / (a + b) : 1;", "k = 1;"]] }],
 ];
 

@@ -135,7 +135,6 @@
   padding: 0;
 }
 .flows-body[data-design="2"] :is(.flows-main > .flows-head:not(.flows-head--quiet), .hm > .flows-head, .pn > .flows-head, .mk-top > .flows-head, .f2-title, .mv-title, .rt-title, .pl-title, .st-title, .sf-title, .pos-head, .mc-head, .fl-head, .ffx-title, .ffx-ib-title, .fv2-atlas-head) { box-sizing: content-box; margin: 0; }
-.flows-body[data-design="2"] .f2-views { margin-block: -3px; }
 @media (max-width: 899px) {
   .flows-body[data-design="2"] :is(.flows-main > .flows-head:not(.flows-head--quiet), .hm > .flows-head, .pn > .flows-head, .mk-top > .flows-head, .fv2-atlas-head) { height: auto; min-height: 36px; padding: 0 0 4px; flex-wrap: wrap; gap: 0 10px; align-items: center; }
 }
@@ -155,7 +154,7 @@
   letter-spacing: -0.021em;
   white-space: nowrap;
 }
-.flows-body[data-design="2"] .bd-meta, .flows-body[data-design="2"] .mk-meta, .flows-body[data-design="2"] .fd-meta, .flows-body[data-design="2"] .fl-sub {
+.flows-body[data-design="2"] .bd-meta, .flows-body[data-design="2"] .mk-meta, .flows-body[data-design="2"] .fd-meta {
   display: block;
   flex: 0 1 auto;
   margin: 0;
@@ -174,7 +173,6 @@
 @media (min-width: 900px) {
   .flows-body[data-design="2"] .bd-meta, .flows-body[data-design="2"] .mk-meta, .flows-body[data-design="2"] .fd-meta { flex: 1 1 0; width: 0; }
 }
-.flows-body[data-design="2"] .fl-title { display: flex; align-items: baseline; gap: 14px; }
 
 .flows-body[data-design="2"] .ui-card {
   border-radius: var(--r-lg);
@@ -190,10 +188,10 @@
   color: var(--label-1);
   white-space: nowrap;
 }
-.flows-body[data-design="2"] :is(.pl-ph, .sf-ph, .ffx-ph, .ffx-ib-ph, .st-ch, .mv-bh, .pos-pane, .fl-mh) h2, .flows-body[data-design="2"] :is(.pl-ph, .sf-ph, .ffx-ph, .ffx-ib-ph, .st-ch, .mv-bh, .pos-pane, .fl-mh) h3 { font: var(--d2-h2); letter-spacing: 0; }
+.flows-body[data-design="2"] :is(.pl-ph, .sf-ph, .ffx-ph, .ffx-ib-ph, .st-ch, .mv-bh, .pos-pane) h2, .flows-body[data-design="2"] :is(.pl-ph, .sf-ph, .ffx-ph, .ffx-ib-ph, .st-ch, .mv-bh, .pos-pane, .fl-mh) h3 { font: var(--d2-h2); letter-spacing: 0; }
 .flows-body[data-design="2"] :is(.mc-mod, .pos-mod) .ui-mod-t { font: var(--d2-h2); letter-spacing: 0; }
 
-.flows-body[data-design="2"] .ui-seg, .flows-body[data-design="2"] .pl-seg, .flows-body[data-design="2"] .mv-seg, .flows-body[data-design="2"] .rt-seg, .flows-body[data-design="2"] .sf-seg, .flows-body[data-design="2"] .mc-seg, .flows-body[data-design="2"] .ffx-seg, .flows-body[data-design="2"] .ffx-ib-filters, .flows-body[data-design="2"] .fl-rank, .flows-body[data-design="2"] .fl-greek-tools, .flows-body[data-design="2"] .nm-seg, .flows-body[data-design="2"] .rl-seg, .flows-body[data-design="2"] .f2-tabs { padding: 2px; border-radius: 8px; background: var(--fill-3); box-shadow: none; }
+.flows-body[data-design="2"] .ui-seg, .flows-body[data-design="2"] .pl-seg, .flows-body[data-design="2"] .mv-seg, .flows-body[data-design="2"] .rt-seg, .flows-body[data-design="2"] .sf-seg, .flows-body[data-design="2"] .mc-seg, .flows-body[data-design="2"] .ffx-seg, .flows-body[data-design="2"] .ffx-ib-filters, .flows-body[data-design="2"] .flows-body[data-design="2"] .fl-greek-tools, .flows-body[data-design="2"] .nm-seg, .flows-body[data-design="2"] .rl-seg, .flows-body[data-design="2"] .f2-tabs { padding: 2px; border-radius: 8px; background: var(--fill-3); box-shadow: none; }
 .flows-body[data-design="2"] .ui-seg-knob { border-radius: 6px; }
 .flows-body[data-design="2"] .mk-tabs, .flows-body[data-design="2"] .fd-tabs, .flows-body[data-design="2"] .bd-sides, .flows-body[data-design="2"] .mc-tabs, .flows-body[data-design="2"] .fl-tabs, .flows-body[data-design="2"] .f2-views {
   gap: 2px;
@@ -208,7 +206,7 @@
   font: 500 13px / 1 var(--font-text);
   letter-spacing: 0;
 }
-.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-selected="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-pressed="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-checked="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-current] {
+.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-selected="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-pressed="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-checked="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub) [aria-current] {
   background: var(--glass-knob);
   color: var(--label-1);
   box-shadow: var(--glass-knob-edge);
@@ -219,7 +217,7 @@
 }
 @media (pointer: fine) {
   .flows-body[data-design="2"] .ui-seg-i { min-height: 24px; padding: 0 9px; border-radius: 6px; font: var(--t-caption); font-weight: 500; }
-  .flows-body[data-design="2"] :is(.pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .ffx-wr-filters) button { min-height: 24px; padding: 0 9px; border-radius: 6px; font: 500 12px / 1.2 var(--font-text); }
+  .flows-body[data-design="2"] :is(.pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .ffx-wr-filters) button { min-height: 24px; padding: 0 9px; border-radius: 6px; font: 500 12px / 1.2 var(--font-text); }
   .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views) button, .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views) a { min-height: 28px; padding: 0 12px; }
   .flows-body[data-design="2"] .st-tabs .ui-seg { padding: 3px; border-radius: 10px; }
   .flows-body[data-design="2"] .st-tabs .ui-seg-i { min-height: 28px; padding: 0 12px; border-radius: 8px; font: 500 13px / 1 var(--font-text); }
@@ -317,28 +315,6 @@
 }
 
 .flows-body[data-design="2"] .pn { gap: 0; }
-.flows-body[data-design="2"] .pn-head .mk-pop { margin-left: auto; }
-
-.flows-body[data-design="2"] .fv2-atlas { max-width: none; }
-.flows-body[data-design="2"] .fv2-atlas-head { display: flex; align-items: center; gap: 14px; }
-.flows-body[data-design="2"] .fv2-atlas-head p { font: var(--d2-stamp); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.flows-body[data-design="2"] .fv2-destinations { gap: var(--d2-gap); grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
-.flows-body[data-design="2"] .fv2-destination {
-  padding: 10px var(--d2-px);
-  border: 0;
-  border-radius: var(--r-lg);
-  background: var(--d2-pane);
-  -webkit-backdrop-filter: var(--mat-blur);
-  backdrop-filter: var(--mat-blur);
-  box-shadow: var(--d2-edge);
-}
-.flows-body[data-design="2"] .fv2-destination h2 { margin: 0 0 2px; font: var(--d2-h2); }
-.flows-body[data-design="2"] .fv2-destination p { color: var(--label-3); font: var(--t-caption); }
-.flows-body[data-design="2"] .fv2-destination-links { gap: 0; margin-top: 6px; }
-.flows-body[data-design="2"] .fv2-destination-links a { margin-inline: -8px; color: var(--label-1); font: var(--d2-row); }
-.flows-body[data-design="2"] .fv2-destination-links li + li a { box-shadow: inset 0 1px 0 var(--sep); border-radius: 0; }
-.flows-body[data-design="2"] .fv2-destination-links a:hover { background: var(--fill-4); text-decoration: none; }
-.flows-body[data-design="2"] a.f2-row { min-height: 24px; }
 .flows-body[data-design="2"] .pw-tk a { display: inline-flex; align-items: center; min-height: 24px; }
 .flows-body[data-design="2"] :is(a.vd-t, .pos-open:not(.pos-chev), .pos-trow button.t) { display: inline-flex; align-items: center; min-height: 24px; }
 .flows-body[data-design="2"] :is(.mk-sky-d, .mk-sky-nd, .mk-rel-d, .ft-r-method) > summary { min-height: 24px; }
@@ -346,8 +322,6 @@
 .flows-body[data-design="2"] .rt-wk input { min-height: 24px; }
 .flows-body[data-design="2"] .sf-drill { min-height: 24px; }
 .flows-body[data-design="2"] .rd-m p:not([title]) { display: none; }
-.flows-body[data-design="2"] .fl-rank { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.flows-body[data-design="2"] .fl-rank button { flex: none; }
 .flows-body[data-design="2"] :is(.ftsf-cv canvas, .ftsf-vb, .ftg-svg, .ftg-card, .ftg-mk, .ftg-xt):focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .flows-body[data-design="2"] .down-t { color: var(--num-down-b); }
 .flows-body[data-design="2"] .pl-tile .gl { color: var(--label-1); }
@@ -432,15 +406,15 @@
 }
 
 @media (pointer: fine) {
-  .flows-body[data-design="2"] .ds-btn, .flows-body[data-design="2"] .ffx-btn, .flows-body[data-design="2"] .ffx-dig-btn, .flows-body[data-design="2"] .ffx-ib-btn, .flows-body[data-design="2"] .st-again, .flows-body[data-design="2"] .st-more, .flows-body[data-design="2"] .mv-open, .flows-body[data-design="2"] .pl-open, .flows-body[data-design="2"] .ui-exp-b, .flows-body[data-design="2"] .fn-btn, .flows-body[data-design="2"] .mk-pop, .flows-body[data-design="2"] .fl-more { min-height: 28px; padding: 0 10px; border-radius: 8px; font: 500 12.5px / 1 var(--font-text); letter-spacing: 0; }
+  .flows-body[data-design="2"] .ds-btn, .flows-body[data-design="2"] .ffx-btn, .flows-body[data-design="2"] .ffx-dig-btn, .flows-body[data-design="2"] .ffx-ib-btn, .flows-body[data-design="2"] .st-again, .flows-body[data-design="2"] .st-more, .flows-body[data-design="2"] .mv-open, .flows-body[data-design="2"] .pl-open, .flows-body[data-design="2"] .ui-exp-b, .flows-body[data-design="2"] .fn-btn, .flows-body[data-design="2"] .fl-more { min-height: 28px; padding: 0 10px; border-radius: 8px; font: 500 12.5px / 1 var(--font-text); letter-spacing: 0; }
   .flows-body[data-design="2"] .ffx-sel, .flows-body[data-design="2"] .ffx-in { min-height: 28px; border-radius: 8px; font-size: 12.5px; }
   .flows-body[data-design="2"] .ffx-st, .flows-body[data-design="2"] .ffx-rm, .flows-body[data-design="2"] .ffx-bool { min-width: 28px; min-height: 28px; border-radius: 8px; }
   .flows-body[data-design="2"] .ffx-cl { min-height: 30px; }
-  .flows-body[data-design="2"] .fl-ibtn, .flows-body[data-design="2"] .pos-ibtn, .flows-body[data-design="2"] .mc-ibtn { min-width: 28px; min-height: 28px; border-radius: 8px; }
-  .flows-body[data-design="2"] :is(.fl-ibtn, .pos-ibtn, .mc-ibtn) .ui-g { font-size: 18px; }
+  .flows-body[data-design="2"] .pos-ibtn, .flows-body[data-design="2"] .mc-ibtn { min-width: 28px; min-height: 28px; border-radius: 8px; }
+  .flows-body[data-design="2"] :is(.pos-ibtn, .mc-ibtn) .ui-g { font-size: 18px; }
 }
-.flows-body[data-design="2"] .ds-btn, .flows-body[data-design="2"] .mk-pop { border: 0; background: var(--fill-3); color: var(--label-1); box-shadow: none; }
-.flows-body[data-design="2"] .ds-btn:hover, .flows-body[data-design="2"] .mk-pop:hover { background: var(--fill-2); }
+.flows-body[data-design="2"] .ds-btn { border: 0; background: var(--fill-3); color: var(--label-1); box-shadow: none; }
+.flows-body[data-design="2"] .ds-btn:hover { background: var(--fill-2); }
 .flows-body[data-design="2"] .ffx-primary:not([aria-disabled="true"]), .flows-body[data-design="2"] .mv-open:not([aria-disabled="true"]), .flows-body[data-design="2"] .pl-open:not([aria-disabled="true"]) { box-shadow: none; }
 
 .flows-body[data-design="2"] .pos-hero { gap: 0; margin: 0 0 var(--d2-gap); padding: 0 4px; border-radius: var(--r-md); background: var(--d2-pane); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); box-shadow: var(--d2-edge); }
@@ -479,43 +453,8 @@
   .flows-body[data-design="2"] .st-mt[data-what="engines"] .st-t { color: var(--label-2); font: var(--t-caption); }
 }
 
-.flows-body[data-design="2"] .fl-tk, .flows-body[data-design="2"] .fl-act { gap: 6px; }
 .flows-body[data-design="2"] .st-act { flex: none; }
 .flows-body[data-design="2"] .st-note { overflow: visible; }
-@media (pointer: fine) {
-  .flows-body[data-design="2"] .fl-tk input { min-height: 28px; width: 132px; padding: 0 10px; border-radius: 8px; font: 600 13px / 1.2 var(--font-text); }
-  .flows-body[data-design="2"] .fl-tk input::placeholder { font-weight: 400; }
-}
-@media (min-width: 900px) {
-  .flows-body[data-design="2"] .fl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 14px; }
-  .flows-body[data-design="2"] .fl > .fl-head { display: contents; }
-  .flows-body[data-design="2"] .fl-title { box-sizing: content-box; grid-area: 1 / 1 / auto / span 2; align-items: center; height: 40px; min-width: 0; padding: 0 0 10px; }
-  .flows-body[data-design="2"] .fl > .fl-tabs { grid-area: 1 / 3; align-self: start; margin: 3px 0 0; }
-  .flows-body[data-design="2"] .fl-tk { grid-area: 2 / 1; margin: 0 0 var(--d2-gap); }
-  .flows-body[data-design="2"] .fl-act { grid-area: 2 / 2 / auto / span 2; margin: 0 0 var(--d2-gap); }
-  .flows-body[data-design="2"] .fl-act > .fl-stamp { order: 1; flex: 1 1 auto; }
-  .flows-body[data-design="2"] .fl-act > .fl-ibtn { order: 2; }
-  .flows-body[data-design="2"] .fl > .fl-stage { grid-area: 3 / 1 / auto / -1; }
-  .flows-body[data-design="2"] .fl > .fl-foot { grid-area: 4 / 1 / auto / -1; }
-}
-@media (max-width: 899px) {
-  .flows-body[data-design="2"] .fl-head { gap: 6px 8px; }
-  .flows-body[data-design="2"] .fl-title { flex: 1 1 100%; }
-  .flows-body[data-design="2"] .fl-tk { flex: 1 1 0; width: auto; min-width: 0; }
-  .flows-body[data-design="2"] .fl-act { flex: none; }
-  .flows-body[data-design="2"] .fl-act > .fl-stamp:empty { display: none; }
-}
-
-.flows-body[data-design="2"] .fl-mh { min-height: 36px; padding: 6px var(--d2-px) 2px; }
-.flows-body[data-design="2"] .fl-body { padding: 0 var(--d2-px); }
-.flows-body[data-design="2"] .fl-note { padding: 4px var(--d2-px) 8px; }
-.flows-body[data-design="2"] .fl-t { font-size: 12.5px; }
-.flows-body[data-design="2"] .fl-t thead th { font: var(--d2-rh); }
-.flows-body[data-design="2"] .fl-pre[aria-checked="true"] { background: var(--glass-knob); box-shadow: var(--glass-knob-edge); }
-@media (pointer: fine) {
-  .flows-body[data-design="2"] .fl-pre { min-height: 30px; border-radius: 8px; font-size: 12.5px; }
-  .flows-body[data-design="2"] .fl-tog { min-height: 28px; padding: 0 10px; border-radius: 8px; font: 500 12.5px / 1 var(--font-text); }
-}
 
 @media (min-width: 1025px) {
   .flows-body[data-design="2"].has-rail > .fx-side { border-radius: var(--r-lg); }
@@ -537,10 +476,10 @@
 .flows-body[data-design="2"] .ui-seg-knob { border-image: var(--gl-rim-knob-6, none); -webkit-backdrop-filter: var(--gl-back-knob-6, var(--glass-lens)); backdrop-filter: var(--gl-back-knob-6, var(--glass-lens)); }
 .flows-body[data-design="2"] .fx-site { border-radius: 8px; }
 .flows-body[data-design="2"] .fx-site a { border-radius: 6px; }
-.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) [aria-selected="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) [aria-pressed="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) [aria-checked="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) [aria-current], .flows-body[data-design="2"] .fl-pre[aria-checked="true"] { border-radius: 8px; border-image: var(--gl-rim-knob-8, none); }
+.flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) [aria-selected="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) [aria-pressed="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) [aria-checked="true"], .flows-body[data-design="2"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) [aria-current], .flows-body[data-design="2"] .fl-pre[aria-checked="true"] { border-radius: 8px; border-image: var(--gl-rim-knob-8, none); }
 .flows-body[data-design="2"] .fx-site a[aria-current] { border-image: var(--gl-rim-knob-6, none); }
 @media (pointer: fine) {
-  .flows-body[data-design="2"] :is(.pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .ffx-wr-filters, .mc-sub) button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"], [aria-current]) { border-radius: 6px; border-image: var(--gl-rim-knob-6, none); }
+  .flows-body[data-design="2"] :is(.pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .ffx-wr-filters, .mc-sub) button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"], [aria-current]) { border-radius: 6px; border-image: var(--gl-rim-knob-6, none); }
   .flows-body[data-design="2"] .st-tabs .ui-seg-knob { border-image: var(--gl-rim-knob-8, none); -webkit-backdrop-filter: var(--gl-back-knob-8, var(--glass-lens)); backdrop-filter: var(--gl-back-knob-8, var(--glass-lens)); }
 }
 .flows-body[data-design="2"] .ui-pop, .flows-body[data-design="2"] dialog, .flows-body[data-design="2"] .ak-dock-panel, .flows-body[data-design="2"] .ft-sheet { border-radius: var(--r-lg); border-image: var(--gl-rim-float-22, none); -webkit-backdrop-filter: var(--gl-back-float-22, var(--mat-blur-thick)); backdrop-filter: var(--gl-back-float-22, var(--mat-blur-thick)); }
@@ -548,7 +487,6 @@
 .flows-body[data-design="2"] dialog::backdrop { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .flows-body[data-design="2"] dialog { max-width: calc(100vw - 24px); }
 .flows-body[data-design="2"] .fd-dlg, .flows-body[data-design="2"] .nm-dlg { margin: auto; }
-.flows-body[data-design="2"] .flows-main > dialog.fl-dlg { width: min(860px, calc(100vw - 24px)); margin: auto; }
 .flows-body[data-design="2"] .er-sheet { inset: 8px 8px 12px auto; height: auto; max-height: none; }
 .flows-body[data-design="2"] .ui-pal-list { margin: 0 2px 8px; }
 .flows-body[data-design="2"] .fd-dlg-b { margin-bottom: 8px; }
@@ -574,7 +512,7 @@
 @media (min-width: 768px) {
   .flows-body[data-design="2"] .ak-dock { right: 8px; bottom: 12px; }
 }
-@media (min-width: 60rem) {
+@media (min-width: 1200px) {
   .flows-body[data-design="2"].has-dock-open > .flows-main { padding-right: calc(min(420px, 100vw) + 8px + max(var(--gutter), var(--safe-r))); }
 }
 @media (max-width: 767.98px) {

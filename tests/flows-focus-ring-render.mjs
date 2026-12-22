@@ -58,22 +58,22 @@ const STOPS = 140;
 
 async function settled(page) {
   await page.waitForFunction(() => new Promise((done) => {
-    const count = () => document.querySelectorAll("a[href], button, [tabindex]").length + ":" + document.querySelectorAll("a.hm-lrow").length;
+    const count = () => document.querySelectorAll("a[href], button, [tabindex]").length + ":" + document.querySelectorAll(".hm-stage .lx-go").length;
     let last = count();
     let still = 0;
     const tick = () => {
       const now = count();
       if (now === last) still++;
       else { last = now; still = 0; }
-      if (still >= 30 && document.querySelector("a.hm-lrow")) done(true);
+      if (still >= 30 && document.querySelector(".hm-stage .lx-go")) done(true);
       else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   }), null, { timeout: 40000 });
 }
 
-async function sweep(browser, { w, h, design, patch = null }) {
-  const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design, patch });
+async function sweep(browser, { w, h, pin = false, patch = null }) {
+  const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design: true, cookie: pin ? "fn_rail=pin" : "", patch });
   await settled(page);
   const stops = [];
   let wrapped = false;
@@ -88,8 +88,8 @@ async function sweep(browser, { w, h, design, patch = null }) {
   return { stops, wrapped };
 }
 
-async function skip(browser, { w, h, design, patch = null, coarse = false }) {
-  const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design, patch, coarse });
+async function skip(browser, { w, h, patch = null, coarse = false }) {
+  const { page, context } = await openHome(browser, { viewport: { width: w, height: h }, rich: true, design: true, patch, coarse });
   await settled(page);
   await page.keyboard.press("Tab");
   const first = await page.evaluate(() => document.activeElement && document.activeElement.className);
@@ -101,16 +101,16 @@ async function skip(browser, { w, h, design, patch = null, coarse = false }) {
 }
 
 const VIEWS = [
-  { w: 1440, h: 820, design: false },
-  { w: 1024, h: 768, design: false },
-  { w: 1440, h: 820, design: true },
-  { w: 1024, h: 768, design: true },
+  { w: 1440, h: 820 },
+  { w: 1440, h: 820, pin: true },
+  { w: 1024, h: 768 },
+  { w: 2560, h: 1440 },
 ];
 
 const PLANTS = [
-  ["the Home tile bodies keep the outside ring", { "/assets/css/flows-home.css": [[".hm-stage :is(.hm-body, .fn-host, .hm-hero) :focus-visible { outline-offset: -2px; }", ""]] }, { w: 1440, h: 820, design: false }, "sweep"],
-  ["the sidebar links keep the outside ring", { "/assets/css/flows.css": [[".flows-rail a:focus-visible { outline-offset: -2px; }", ""]] }, { w: 1440, h: 820, design: false }, "sweep"],
-  ["the skip link target keeps the outside ring", { "/assets/css/flows.css": [[".flows-main:focus-visible { outline-offset: -3px; }", ""]] }, { w: 1440, h: 820, design: false }, "skip"],
+  ["the Home tiles keep the outside ring", { "/assets/css/flows-lux.css": [['.flows-body[data-lux="1"] .hm-stage :focus-visible { outline-offset: -2px; }', '.flows-body[data-lux="1"] .hm-stage :focus-visible { outline-offset: 3px; }'], [".lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }", ".lx-go:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }"]] }, { w: 1440, h: 820 }, "sweep"],
+  ["the sidebar links keep the outside ring", { "/assets/css/flows.css": [[".flows-rail a:focus-visible { outline-offset: -2px; }", ""]] }, { w: 1440, h: 820, pin: true }, "sweep"],
+  ["the skip link target keeps the outside ring", { "/assets/css/flows.css": [[".flows-main:focus-visible { outline-offset: -3px; }", ""]] }, { w: 1440, h: 820 }, "skip"],
 ];
 
 const browser = await launch();
@@ -118,17 +118,18 @@ try {
   const results = await Promise.all(VIEWS.map((v) => sweep(browser, v)));
   VIEWS.forEach((v, i) => {
     const { stops, wrapped } = results[i];
-    const tag = `${v.design ? "design 2" : "current design"} ${v.w}x${v.h}`;
+    const tag = `${v.w}x${v.h}${v.pin ? " with the rail pinned" : ""}`;
     ok(wrapped, `${tag}: reached the ${STOPS}-stop cap before focus wrapped`);
     ok(stops.length >= 30, `${tag}: only ${stops.length} keyboard stops were reached`);
-    ok(stops.some((s) => /hm-lrow|hm-qrow|hm-mlead/.test(s.id)), `${tag}: no Home list row took focus`);
+    ok(stops.some((s) => /lx-go/.test(s.id)), `${tag}: no Home list row took focus`);
+    ok(!v.pin || stops.filter((s) => /^a(\.|$)/.test(s.id)).length >= 12, `${tag}: the pinned rail's links took no focus`);
     const bad = stops.filter((s) => !s.none && s.seen && s.worst > 0.5);
     ok(bad.length === 0, `${tag}: ${bad.length} focus rings are cut by an ancestor: ` + bad.slice(0, 6).map((s) => `${s.id} (${s.side} ${s.worst.toFixed(1)}px by ${s.by})`).join("; "));
   });
 
-  for (const v of [{ w: 1440, h: 820, design: false }, { w: 1024, h: 768, design: true }, { w: 390, h: 844, design: false, coarse: true }]) {
+  for (const v of [{ w: 1440, h: 820 }, { w: 1024, h: 768 }, { w: 390, h: 844, coarse: true }]) {
     const { first, ring } = await skip(browser, v);
-    const tag = `${v.design ? "design 2" : "current design"} ${v.w}x${v.h}`;
+    const tag = `${v.w}x${v.h}`;
     ok(/flows-skip/.test(first || ""), `${tag}: the first Tab stop is not the skip link (${first})`);
     ok(ring && !ring.none, `${tag}: the content region shows no ring after the skip link`);
     ok(ring.worst <= 0.5, `${tag}: the content region's ring is cut by ${ring.by}: ${ring.worst.toFixed(1)}px on side ${ring.side}`);

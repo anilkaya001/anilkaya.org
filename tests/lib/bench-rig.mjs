@@ -73,6 +73,8 @@ export async function layoutFaults(page, { scrolls = false, focus = 14 } = {}) {
   return bad;
 }
 
+export const crowdFaults = async (page) => (await layoutFaults(page, { scrolls: true })).filter((b) => !b.startsWith("AN EMPTY PANE"));
+
 export const tableOf = (page, selector) => page.evaluate((q) => {
   const root = document.querySelector(q);
   if (!root) return null;

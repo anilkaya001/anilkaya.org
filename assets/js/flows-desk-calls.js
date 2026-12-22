@@ -260,7 +260,7 @@
   };
 
   function head() {
-    return h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Collateral", "Net delta", "Win, options", "Average", "Report", ""].map((x) => h("span", { "data-c": x }, x)));
+    return h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Collateral", "Net delta", "Win, options", "Average", "Report", ""].map((x) => h("span", { "data-c": x }, x === "Report" ? null : x)));
   }
 
   function cellOf(cls, label, text, tone, title, sub) {
@@ -280,8 +280,8 @@
     const evOn = ev !== null && sc.n > 0;
     const premium = sc.premiumC === null ? cellOf("dk-prem", "Premium", DASH, "silent", bad || T("sc-premium"))
       : sc.n === 0 ? cellOf("dk-prem is-unaffordable", "Premium", "$0", "silent", T("col-no", { c: usdC(sc.m1C), b: K.fmtMoney(st.buyingPower) }), sc.limited ? groupN(sc.n) + " of " + groupN(sc.asked) + " · cash" : null)
-        : cellOf("dk-prem", "Premium", usdC(sc.premiumC), "up", (sc.limited ? "Buying power limits this line to " + groupN(sc.n) + " of " + groupN(sc.asked) + " contracts. " : "") + T("sc-premium"), sc.limited ? groupN(sc.n) + " of " + groupN(sc.asked) + " · cash" : "bid " + fmt2(r.bid));
-    const collat = sc.ok ? cellOf("dk-collat", "Collateral", usdC(sc.collateralC), null, T("t-collat"), collateralSub(sc)) : cellOf("dk-collat", "Collateral", DASH, "silent", bad);
+        : cellOf("dk-prem", "Premium", usdC(sc.premiumC), "up", (sc.limited ? "Buying power limits this line to " + groupN(sc.n) + " of " + groupN(sc.asked) + " contracts. " : "") + T("sc-premium"), sc.limited ? [groupN(sc.n) + " of " + groupN(sc.asked), h("span", { class: "dk-less" }, " · cash")] : "bid " + fmt2(r.bid));
+    const collat = sc.ok ? cellOf("dk-collat", "Collateral", usdC(sc.collateralC), null, T("t-collat"), sc.binding === "delta" && terms.cv === "delta" ? [h("span", { class: "dk-more" }, "delta "), collateralSub(sc).slice(6)] : collateralSub(sc)) : cellOf("dk-collat", "Collateral", DASH, "silent", bad);
     const nd = sc.netDelta;
     const band = r.__band && r.__band.band === "pm" ? " ± " + fmt2(r.__band.half) : "";
     const ndTitle = K.dashed(r) ? K.bandNote(r) : nd === null ? noEng : [T("sc-frontier-x"), band ? K.bandNote(r) : null].filter(Boolean).join(" ");
@@ -567,7 +567,7 @@
       for (const i of [n.input, hh.input, ff.input]) { i.dataset.dirty = "0"; setError(i, "", false); }
       commit();
     });
-    const dlg = h("dialog", { class: "ui-card tl-dlg dk-sc-dialog", id: "dkScDialog", "aria-labelledby": "dkScTitle" },
+    const dlg = h("dialog", { class: "tl-dlg dk-sc-dialog", id: "dkScDialog", "aria-labelledby": "dkScTitle" },
       h("div", { class: "dk-sc-body" },
         h("h2", { id: "dkScTitle" }, "Short-call terms"),
         n.node, hint,

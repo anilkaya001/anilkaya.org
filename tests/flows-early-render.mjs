@@ -19,15 +19,17 @@ let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
+const served = (html) => PAGES.designShell(html, true);
 const KINDS = {
-  home: { url: "/flows/", html: () => P.overviewPage({ username: "test", net: true }), reads: FIRST.overview },
-  long: { url: "/flows/long/", html: () => P.sidePage({ username: "test", side: "long" }), reads: FIRST.long },
-  short: { url: "/flows/short/", html: () => P.sidePage({ username: "test", side: "short" }), reads: FIRST.short },
-  watch: { url: "/flows/watch/", html: () => P.watchPage({ username: "test" }), reads: FIRST.watch },
-  market: { url: "/flows/market/", html: () => P.marketPage({ username: "test", scenes: true }), reads: FIRST.market },
-  moves: { url: "/flows/moves/", html: () => P.movesPage({ username: "test" }), reads: FIRST.moves },
-  strategy: { url: "/flows/strategy/", html: () => PAGES.designShell(P.strategyPage({ username: "test" }), true), reads: FIRST.strategy },
-  ticker: { url: "/flows/ticker/?t=AAPL", html: () => P.tickerPage({ username: "test" }), reads: FIRST.ticker.map((u) => u.replace("{t}", "AAPL")) },
+  home: { url: "/flows/", html: () => served(P.overviewPage({ username: "test", net: true, design: true })), reads: FIRST.home },
+  before: { url: "/flows/", html: () => P.overviewPage({ username: "test", net: true }), reads: FIRST.overview },
+  long: { url: "/flows/long/", html: () => served(P.sidePage({ username: "test", side: "long" })), reads: FIRST.long },
+  short: { url: "/flows/short/", html: () => served(P.sidePage({ username: "test", side: "short" })), reads: FIRST.short },
+  watch: { url: "/flows/watch/", html: () => served(P.watchPage({ username: "test" })), reads: FIRST.watch },
+  market: { url: "/flows/market/", html: () => served(P.marketPage({ username: "test", scenes: true })), reads: FIRST.market },
+  moves: { url: "/flows/moves/", html: () => served(P.movesPage({ username: "test" })), reads: FIRST.moves },
+  strategy: { url: "/flows/strategy/", html: () => served(P.strategyPage({ username: "test" })), reads: FIRST.strategy },
+  ticker: { url: "/flows/ticker/?t=AAPL", html: () => served(P.tickerPage({ username: "test", design: true })), reads: FIRST.ticker.map((u) => u.replace("{t}", "AAPL")) },
 };
 
 const SUMMARY = { status: "ok", scope: "AAPL", summary: null, ideas: [], tier: "family", code: null, why: "x", read: { version: 1, status: "fallback", ticker: "AAPL", generated: false, label: "Deterministic reading", sections: {}, tags: [], refused: [], coverage: { ok: 0, partial: 0, withheld: 0, pending: 0 } } };

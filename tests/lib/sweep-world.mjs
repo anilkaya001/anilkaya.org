@@ -24,10 +24,8 @@ const vars = (() => {
   }
   return out;
 })();
-export const DESIGNS = [
-  { tag: "current design", env: { ...vars, FLOWS_SNOW: "off", FLOWS_RT_MODE: "off", FLOWS_DESIGN: "off" } },
-  { tag: "design 2", env: { ...vars, FLOWS_SNOW: "off", FLOWS_RT_MODE: "off", FLOWS_DESIGN: "2" } },
-];
+export const SHIPPED = { ...vars, FLOWS_SNOW: "off", FLOWS_RT_MODE: "off" };
+if (SHIPPED.FLOWS_DESIGN !== "2") throw new Error("the sweeps read the design every member gets, and wrangler.toml ships FLOWS_DESIGN=" + SHIPPED.FLOWS_DESIGN);
 
 const macroOn = (e, owner) => e.FLOWS_MACRO === "on" || (e.FLOWS_MACRO === "owner" && owner === true);
 const table = createRouter(flowsPageRows({

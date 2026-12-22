@@ -323,6 +323,8 @@ function sceneBattery(src) {
   return [...new Set(bad)];
 }
 
+const still = (page) => page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
   deep(sceneBattery(SCENE_SRC), [], "THE PICTURE'S ARITHMETIC: ledges, threads, heights, lights and labels");
@@ -339,6 +341,7 @@ try {
     ok(m.row && m.tall >= 44 && m.rows >= 44 && m.over <= 0 && m.scene === "1", "PHONE: sessions in one row of 44 px targets, 44 px rows, the cascade falls down the screen and nothing runs sideways (" + JSON.stringify(m) + ")");
     await w.page.tap("#wfClusters .lx-tb .lx-tr:nth-child(1) .lx-go");
     await w.page.waitForSelector("#wfCardDlg[open] .wf-fig", { timeout: 5000 });
+    await still(w.page);
     ok(await w.page.evaluate(() => document.getElementById("wfCardT").textContent === "SYX303 calls" && Math.abs(document.getElementById("wfCardDlg").getBoundingClientRect().bottom - innerHeight) < 1.5), "and a tap on a row opens its card from the bottom");
     await w.ctx.close();
   }

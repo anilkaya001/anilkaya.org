@@ -302,6 +302,7 @@
       tell(null);
       over.hidden = true;
       read.textContent = "";
+      if (state !== "pending" && opts && opts.onNone) opts.onNone(stateEl);
     }
     function hideState() { const had = stateEl.contains(document.activeElement); stateEl.hidden = true; stateEl.replaceChildren(); canvas.hidden = false; over.hidden = false; if (had) canvas.focus(); }
 

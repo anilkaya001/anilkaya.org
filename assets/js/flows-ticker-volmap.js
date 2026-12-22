@@ -371,7 +371,7 @@
     const prev = MAPS.get(host);
     if (prev) prev.destroy();
     const S = prev ? prev.state : { view: null, ink: "level", levels: true, gamma: true, sel: null, hover: null };
-    const api = { state: S, model: null, layout: null, want: typeof raw.expiry === "function" ? raw.expiry : null, destroy() { S.dead = true; if (api.ro) api.ro.disconnect(); host.removeAttribute("aria-busy"); }, ro: null };
+    const api = { state: S, model: null, layout: null, want: typeof raw.expiry === "function" ? raw.expiry : null, quotes: raw.card && raw.card.engine ? raw.card.engine.quotes : null, destroy() { S.dead = true; if (api.ro) api.ro.disconnect(); host.removeAttribute("aria-busy"); }, ro: null };
     S.dead = false;
     MAPS.set(host, api);
     host.setAttribute("aria-busy", "true");
@@ -431,7 +431,8 @@
     const checked = c && c.checked !== null ? "Arbitrage checks ran on " + c.checked + " strike and calendar pairs: " + (c.violations === 0 ? "none broken" : c.violations + " broken") + (c.repaired ? ", " + c.repaired + " " + (c.repaired === 1 ? "expiry" : "expiries") + " repaired" : "") + (c.flat ? ", " + c.flat + " left as one level" : "") + "." : null;
     const lastDay = m.rows.length ? m.rows[m.rows.length - 1].expiry : null;
     const eventLine = m.event.expiry === null || m.event.shown ? null : lastDay !== null && m.event.expiry < lastDay ? "The expiry holding the report, " + F.day(m.event.expiry) + ", is not mapped." : "The next report falls after the last expiry mapped.";
-    const foot = h("p", { class: "vm-foot" }, [checked, eventLine, m.more > 0 ? m.more + " later " + (m.more === 1 ? "expiry is" : "expiries are") + " not mapped." : null].filter(Boolean).join(" "));
+    const q = api.quotes, at = q && q.basis === "preclose" && q.at ? "Quotes read " + F.time(q.at) + ", spot " + F.px(q.px) + "." : null;
+    const foot = h("p", { class: "vm-foot" }, [at, checked, eventLine, m.more > 0 ? m.more + " later " + (m.more === 1 ? "expiry is" : "expiries are") + " not mapped." : null].filter(Boolean).join(" "));
 
     wrap.append(bar, read, stage, keys, tiles, foot, twin, desc);
     host.replaceChildren(wrap);

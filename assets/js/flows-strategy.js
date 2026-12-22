@@ -399,7 +399,7 @@
   const lower = (id) => (NAMES[id] || "position").toLowerCase();
   const toneOf = (v) => (isNum(v) === null ? null : v > 0 ? "up" : v < 0 ? "down" : null);
   const symText = (l) => (l.type === "S" ? "shares" : kf(l.K) + " " + (l.type === "C" ? "call" : "put"));
-  const flagText = (l) => (l.side > 0 ? "+" : MINUS) + (l.qty > 1 ? l.qty + " " : "") + kf(l.K) + " " + (l.type === "C" ? "call" : "put");
+  const flagText = (l) => sg(l.side) + (l.qty > 1 ? l.qty + " " : "") + kf(l.K) + " " + (l.type === "C" ? "call" : "put");
 
   function status(text, kind) {
     if (statusEl.textContent !== text) statusEl.textContent = text;
@@ -500,7 +500,7 @@
       [pays ? "Pays you" : "Costs", lotMoney(P.cost), null, "For one lot, at " + (P.basis === "fill" ? "the mid plus a quarter of the spread" : P.basis === "mid" ? "the mid of each leg" : "the ask on buys and the bid on sales")],
       [few ? "At most" : "Most it makes", P.pu ? "no cap" : P.maxP === null ? DASH : whole(P.maxP), P.pu ? "up" : toneOf(P.maxP), P.pu ? T("payoff-pu") : null],
       [few ? "At worst" : "Most it loses", P.lu ? "no floor" : P.maxL === null ? DASH : whole(P.maxL), P.lu ? "down" : toneOf(P.maxL), P.lu ? T("payoff-lu") : null],
-      [few ? "Per $1 risked" : "Per dollar at risk", isNum(P.score) === null ? DASH : (P.score < 0 ? MINUS : "+") + "$" + Math.abs(P.score).toFixed(2), toneOf(P.score), "The average divided by the capital it ties up"],
+      [few ? "Per $1 risked" : "Per dollar at risk", usd(P.score, true), toneOf(P.score), "The average divided by the capital it ties up"],
       ["Grade", isNum(P.grade) === null ? DASH : P.grade + " of 3", null, P.why.map(gradeText).join(" ")],
     ];
     facts.replaceChildren(...rows.map(([k, v, tone, why]) => h("div", { class: "sg-fact", title: why || null }, h("dt", null, k), h("dd", { "data-tone": tone || null }, v))));
@@ -642,8 +642,8 @@
       f(n, r, c) {
         const at = (v) => (v === null || !r.cap ? null : v / r.cap), v = isNum(r.score), lo = at(r.lo), hi = at(r.hi), m = top();
         if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
-        TB.put(n.lxS, v === null ? null : (v < 0 ? MINUS : "+") + "$" + Math.abs(v).toFixed(2), toneOf(v));
-        TB.why(n, lo === null ? "No spread between models is stored" : "Between " + (lo < 0 ? MINUS : "+") + "$" + Math.abs(lo).toFixed(2) + " and " + (hi < 0 ? MINUS : "+") + "$" + Math.abs(hi).toFixed(2) + " across the models tried");
+        TB.put(n.lxS, v === null ? null : usd(v, true), toneOf(v));
+        TB.why(n, lo === null ? "No spread between models is stored" : "Between " + usd(lo, true) + " and " + usd(hi, true) + " across the models tried");
         const w = Math.max(40, c.w - 52), y = Math.round(c.h / 2) + 0.5, X = (q) => 2 + ((q - m[0]) / (m[1] - m[0])) * (w - 4);
         TB.box(n, w, c.h, [w, c.h, v, lo, hi, m].join("|"), (svg) => {
           s("path", { class: "lx-rule-l", d: `M0 ${y}H${w}M${Math.round(X(0)) + 0.5} ${y - 4}V${y + 4}` }, svg);
