@@ -193,7 +193,7 @@ try {
       ok(sideHtml.includes("/assets/js/flows-boards-model.js") && sideHtml.includes("/assets/js/flows-boards.js"), `${route} loads the boards model and its controller`);
       ok(sideHtml.includes('id="bdField"') && sideHtml.includes('id="bdBody"'), `${route} carries the score field and the list's body`);
       eq((/<a role="tab"[^>]*aria-selected="true"[^>]*>([^<]+)<\/a>/.exec(sideHtml) || [])[1], route === "/flows/long/" ? "Bullish" : "Bearish", `${route} opens the boards on its own view`);
-      ok(sideHtml.includes("/assets/css/flows-lux-board.css"), `${route} carries the boards stylesheet`);
+      ok(sideHtml.includes("/assets/css/pages/" + route.split("/")[2] + ".css") && !sideHtml.includes("/assets/css/flows-lux-board.css"), `${route} carries its one compiled stylesheet, which holds the boards rules`);
       ok(/aria-current="page"/.test(sideHtml), `${route} marks itself current in the rail`);
 
       const anon = await get(route);
