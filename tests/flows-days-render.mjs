@@ -3,6 +3,7 @@ import vm from "node:vm";
 import { ANALOGUE, MEASURES, analogue, sessionsOf } from "../shared/flows-quant-analogue.js";
 import { fixedUnitDp, formatFixed, formatScaled } from "../shared/flows-display-round.js";
 import { smileGate } from "../shared/flows-gate.js";
+import { quantile } from "../shared/flows-stats.js";
 import { sliceFromSummary } from "../shared/flows-quant-card.js";
 import { sliceVolK } from "../shared/flows-quant-smile.js";
 import { launch } from "./lib/browser.mjs";
@@ -10,7 +11,7 @@ import { CLOSED, DAY0, PAGE, T, answerFor, colour, emitted, file, openName } fro
 import { bootUI } from "./lib/ui-boot.mjs";
 import { makeRng } from "./truth/rng.mjs";
 
-const SCRIPT = "/assets/js/flows-ticker-days.js", SHEET = "/assets/css/flows-ticker-days.css", BUNDLE = "/assets/js/flows-quant-analogue.bundle.js", FRAME = "/assets/js/flows-lux-sheets.js", NAME = "/assets/js/flows-lux-name.js";
+const SCRIPT = "/assets/js/flows-ticker-days.js", SHEET = "/assets/css/flows-ticker-days.css", BUNDLE = "/assets/js/flows-quant-analogue.bundle.js", FRAME = "/assets/js/flows-lux-sheets.js", NAME = "/assets/js/flows-lux-name.js", BASE = "/assets/css/flows-lux.css";
 const ONLY = process.env.DAYS_ONLY ? new RegExp(process.env.DAYS_ONLY) : null, SHOW = process.env.DAYS_SHOW;
 let checks = 0, planted = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -70,6 +71,7 @@ function steepen(e) {
   e.smile.method = "svi";
   delete e.smile.q;
 }
+const sameOdds = ([label, fig, note], list, hold) => { const by = (k) => quantile(list.map((w) => Math.abs(w.move)), hold * k); return (label === "The year, same odds" || label === "The year") && [1 - 1e-4, 1, 1 + 1e-4].some((k) => fig === "\u00b1" + pct(by(k), 1)) && (note === undefined || [1 - 1e-4, 1, 1 + 1e-4].some((k) => note === pct(hold * k, 0) + " inside, as priced")); };
 const tells = (said, v, dp, sign = "") => [1 - 2e-4, 1, 1 + 2e-4].some((k) => said === sign + pct(v * k, dp));
 const horizonOf = (list, n) => { const l = list.slice().sort((a, b) => a.sessions - b.sessions); if (!l.length) return null; if (n <= l[0].sessions) return l[0].sd * Math.sqrt(n / l[0].sessions); for (let i = 1; i < l.length; i++) if (n <= l[i].sessions) { const a = l[i - 1], b = l[i], u = (n - a.sessions) / (b.sessions - a.sessions); return Math.sqrt(a.sd ** 2 + u * (b.sd ** 2 - a.sd ** 2)); } const e = l[l.length - 1]; return e.sd * Math.sqrt(n / e.sessions); };
 const shownOf = (q) => { const by = new Map(q.cases.map((c) => [c.i, { ...c, counted: true }])); for (const c of q.near) if (!by.has(c.i)) by.set(c.i, c); return [...by.values()].sort((a, b) => a.i - b.i); };
@@ -224,7 +226,8 @@ function sheetRules(rule, g, x, where, o = {}) {
     if (!o.told) rule(where + "THE FIRST LINE IS WHAT OPTIONS PRICE AGAINST WHAT THE YEAR DID, both by another count, from the close they were priced at", Boolean(m) && tells(m[1], e.sd, 1) && m[2] === dayOf(x.days[x.days.length - 1]) && m[3] === day && m[4] === share);
     if (!o.kept) rule(where + "it opens on the expiry nearest five sessions away, beside every other priced one", x.priced.length < 2 || (g.on === dayOf(pick.expiry) && g.tabs.join() === x.priced.slice(0, 8).map((p) => dayOf(p.expiry)).join()));
     const soon = x.next !== null && x.next <= e.sessions;
-    rule(where + "THE COUNT OF WINDOWS, the separate ones among them and those with a report are what a direct count gives", same(g.figs, [["Windows inside", into.length + " of " + list.length, separate(list, e.sessions) + " separate at most"], ["Priced to hold", pct(e.hold, 0), "the year held " + share], ["With a report", held.length ? held.filter((w) => Math.abs(w.move) <= e.sd).length + " of " + held.length : DASH, soon ? "one before " + day : held.length ? "stayed inside" : "none in the year"]]) && g.soon === soon);
+    rule(where + "THE YEAR'S OWN MOVE AT THE ODDS OPTIONS PRICE stands beside the priced one, and the odds are that expiry's own", Boolean(g.figs[1]) && sameOdds(g.figs[1], list, e.hold));
+    rule(where + "THE COUNT OF WINDOWS, the separate ones among them and those with a report are what a direct count gives", g.figs.length === 3 && same([g.figs[0], g.figs[2]], [["Windows inside", into.length + " of " + list.length, separate(list, e.sessions) + " separate at most"], ["With a report", held.length ? held.filter((w) => Math.abs(w.move) <= e.sd).length + " of " + held.length : DASH, soon ? "one before " + day : held.length ? "stayed inside" : "none in the year"]]) && g.soon === soon);
     if (g.win) {
       const mid = g.win.band[0] + g.win.band[1] / 2, unit = g.win.band[1] / 2 / e.sd, step = (g.win.W - 3) / Math.max(1, list[list.length - 1].i - list[0].i);
       rule(where + "EVERY WINDOW OF THE YEAR IS DRAWN at its own day and size, on the priced band", g.win.line.length === list.length && list.every((w, i) => near(g.win.line[i][1], mid - w.move * unit, 0.35) && near(g.win.line[i][0], 1.5 + (w.i - list[0].i) * step, 0.35)) && g.win.held === list.filter((w, i) => w.report && !(i && list[i - 1].report && list[i - 1].i === w.i - 1)).length);
@@ -476,6 +479,23 @@ const WORLDS = {
     const g = await read(w);
     sheetRules(rule, g, X, "on a phone: ");
     rule("ON A PHONE every named session is a thumb tall", g.near.every((n) => n.h >= 44));
+    const told = () => w.page.evaluate(() => { const note = (s) => document.querySelector("#m-days " + s + " .ls-ph > span"), box = (n) => n.getBoundingClientRect(), a = note(".dy-fill"), b = note(".dy-win"), pic = box(document.querySelector(".dy-pic svg")), line = box(document.querySelector(".dy-wpic svg")); return { near: a.textContent.trim(), far: pic.top - box(a).bottom, pic: pic.top, year: b.textContent.trim(), yearFar: line.top - box(b).bottom, line: line.top, say: box(document.querySelector("#m-days .ls-say")).bottom, ring: [...document.querySelectorAll("#m-days .lx-plot svg:focus")].map((n) => getComputedStyle(n).outlineStyle).join() }; });
+    const D = load(PURE), shown = shownOf(X.q), tap = async (x, y) => { await w.page.touchscreen.tap(x, y); await w.run(300, 100); };
+    await w.page.evaluate(() => document.querySelector(".dy-pic").scrollIntoView({ block: "end" }));
+    await w.run(300, 100);
+    const was = await told(), dot = g.pic.dots.find((d) => d.k === 1 && d.x > g.pic.axis[1]), at = await w.page.locator(".dy-pic svg").boundingBox();
+    await tap(at.x + dot.x * at.width / g.pic.W, at.y + dot.y * at.height / g.pic.H);
+    const now = await told();
+    rule("A SESSION TAPPED ON A PHONE IS READ RIGHT ABOVE THE PICTURE, which does not move, since the first line has scrolled away", was.say < at.y - 200 && now.near.startsWith(dayOf(shown[1].day) + ": " + shown[1].change.map((v) => pct(v, 1, true)).join(", ")) && now.near !== was.near && now.far >= 0 && now.far < 40 && Math.abs(now.pic - was.pic) < 1);
+    rule("A PRESSED PICTURE WEARS NO FRAME OF THE BROWSER'S OWN", now.ring === "none");
+    await tap(at.x + at.width - 3, at.y + at.height - 3);
+    rule("a tap beside the dots gives the words back", (await told()).near === was.near);
+    await w.page.evaluate(() => document.querySelector(".dy-wpic").scrollIntoView({ block: "center" }));
+    await w.run(300, 100);
+    const e = X.priced.find((p) => dayOf(p.expiry) === g.on), line = await w.page.locator(".dy-wpic svg").boundingBox();
+    await tap(line.x + line.width / 2, line.y + line.height / 2);
+    const year = await told(), list = X.windows(e.sessions);
+    rule("A WINDOW TAPPED STAYS READ after the finger lifts, beside its picture", list.some((v) => year.year.startsWith(dayOf(v.from) + " to " + dayOf(v.to) + ": " + pct(v.move, 1, true))) && year.yearFar >= 0 && year.yearFar < 40 && Math.abs(year.line - line.y) < 1);
     return w;
   },
   async tablet(go, rule) {
@@ -499,7 +519,7 @@ const WORLDS = {
     await w.run(600, 150);
     const c = await w.page.evaluate(() => { const n = [...document.querySelectorAll(".ftg-card")].find((k) => /Days like this/.test(k.textContent)); if (!n) return null; const flat = (q) => { const e = n.querySelector(q); return e ? e.textContent.replace(/\s+/g, " ").trim() : null; }; return { sub: flat(".ftg-sub"), fig: flat(".ftg-f"), unit: flat(".ftg-u"), foot: flat(".ftg-foot"), cells: [...n.querySelectorAll(".lx-cells > *")].map((e) => [...e.children].map((k) => k.textContent.trim())), line: [...n.querySelectorAll(".dy-in")].flatMap((p) => [...p.getAttribute("d").matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)]).length }; });
     const e = X.priced.reduce((b, p) => (Math.abs(p.sessions - 5) < Math.abs(b.sessions - 5) ? p : b)), list = X.windows(e.sessions), into = list.filter((v) => Math.abs(v.move) <= e.sd), held = list.filter((v) => v.report);
-    rule("ON A LARGE SCREEN THE YEAR HAS ITS OWN CARD among the others, with the sheet's own figures", c !== null && c.sub === "the year against " + dayOf(e.expiry) && c.fig === pct(into.length / list.length, 0) && c.unit === "of " + e.sessions + "-session windows inside" && c.line === list.length && c.cells.length === 3 && tells(c.cells[0][1].slice(1), e.sd, 1) && same(c.cells[1], ["To hold", pct(e.hold, 0)]) && c.cells[2][1] === held.filter((v) => Math.abs(v.move) <= e.sd).length + " of " + held.length);
+    rule("ON A LARGE SCREEN THE YEAR HAS ITS OWN CARD among the others, with the sheet's own figures", c !== null && c.sub === "the year against " + dayOf(e.expiry) && c.fig === pct(into.length / list.length, 0) && c.unit === "of " + e.sessions + "-session windows inside" && c.line === list.length && c.cells.length === 3 && tells(c.cells[0][1].slice(1), e.sd, 1) && sameOdds(c.cells[1], list, e.hold) && c.cells[2][1] === held.filter((v) => Math.abs(v.move) <= e.sd).length + " of " + held.length);
     const drawn = await w.page.evaluate(() => window.__drawn);
     rule("THE CARD'S PICTURE IS DRAWN AFTER ITS FIGURES, at the height they leave it, so nothing is printed over them", drawn.length > 0 && drawn.every(([tall, box, cells]) => Math.abs(tall - box) <= 1 && cells === 3));
     if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
@@ -529,6 +549,10 @@ const WORLDS = {
 const PLANTS = [
   ["PRICED FROM THE CARD'S TEN-SESSION FIGURE", ["quiet"], { [SCRIPT]: (s) => once(s, "sd: w.sdQ, hold:", "sd: x.card.panels.pricedMove.impliedMove, hold:") }],
   ["A TEXTBOOK'S SHARE PRINTED AS WHAT OPTIONS PRICE", ["thin"], { [SCRIPT]: (s) => once(s, "hold: w.q(w.S * (1 + w.sdQ)) - w.q(w.S * (1 - w.sdQ)) }", "hold: 0.6827 }") }],
+  ["the year's move read at even odds, not the priced ones", ["quiet"], { [SCRIPT]: (s) => once(s, "rest = [...note.childNodes], even = sameOdds(all, e.hold);", "rest = [...note.childNodes], even = sameOdds(all, 0.5);") }],
+  ["A SESSION TAPPED ON A PHONE ANSWERED OUT OF SIGHT", ["phone"], { [SCRIPT]: (s) => once(s, "const on = t !== null && NARROW.matches;", "const on = false;") }],
+  ["the browser's white frame round a pressed picture", ["phone"], { [BASE]: (s) => once(s, '.flows-body[data-lux="1"] svg:focus:not(:focus-visible) { outline: 0; }\n', "") }],
+  ["a tapped window forgotten as the finger lifts", ["phone"], { [SCRIPT]: (s) => once(s, 'svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") go(null); });', 'svg.addEventListener("pointerleave", () => go(null));') }],
   ["the first line without the close it was priced at", ["quiet"], { [SCRIPT]: (s) => once(s, 'F.pct(e.sd, 1) + " from " + F.day(from) + " to "', 'F.pct(e.sd, 1) + " to "') }],
   ["the year's lit lines drawn as quiet ones", ["quiet"], { [SCRIPT]: (s) => once(s, "d: rows(c.each.filter((e) => e.out), c.x)", "d: rows(c.each.filter((e) => !e.out), c.x)") }],
   ["windows of ten sessions beside a five-session price", ["quiet"], { [SCRIPT]: (s) => once(s, "R.Q.windowsInside({ ...R.input, reports: R.reports }, { sessions: e.sessions, move: e.sd })", "R.Q.windowsInside({ ...R.input, reports: R.reports }, { sessions: 10, move: e.sd })") }],

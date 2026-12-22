@@ -119,6 +119,9 @@
   }
 
   const place = (z) => clamp(0.5 + z / 8, 0, 1);
+  const sameOdds = (list, p) => { const v = list.map((w) => Math.abs(w.move)).sort((a, b) => a - b), at = (v.length - 1) * p, i = Math.floor(at); return v.length && fin(p) ? v[i] + (at - i) * ((v[i + 1] ?? v[i]) - v[i]) : null; };
+  const brief = (c, F) => F.day(c.day) + ": " + c.change.map((v) => F.pct(v, 1, true)).join(", ") + (c.report ? ", report " + F.day(c.report.said) : "");
+  const brief1 = (w, F) => F.day(w.from) + " to " + F.day(w.to) + ": " + F.pct(w.move, 1, true) + (w.report ? ", a report inside" : "");
   const spoken = (c, F) => F.day(c.day) + ": " + c.change.map((v, j) => F.pct(v, 1, true) + " after " + many(HORIZONS[j], "session").replace(/^1 session$/, "one session")).join(", ").replace(/, ([^,]*)$/, " and $1") + "." + (c.report ? " It crosses the " + F.day(c.report.said) + " report." : "");
   function berth(G, w, wide, from, to) {
     const x = G.x(w.at), y = G.y(w.move) + (w.move > 0 ? 9 : 1), hit = (a) => G.runs.some((r) => r.some((p, i) => { if (!i) return false; const q = r[i - 1], x0 = G.x(q.at), x1 = G.x(p.at), y0 = G.y(q.move), y1 = G.y(p.move); return x1 > a - 2 && x0 < a + wide + 2 && Math.max(y0, y1) > y - 10 && Math.min(y0, y1) < y + 3; }));
@@ -139,7 +142,7 @@
   }
 
   if (typeof document === "undefined") {
-    globalThis.__DaysTest = Object.freeze({ GEO, MEASURES, ORDER, HORIZONS, figure, impliedAt, opening, verdict, finding, density, swarm, halves, furthest, place, spoken, aside, marked, lack, niceStep, sessionsShown, yearLine, window1, berth });
+    globalThis.__DaysTest = Object.freeze({ GEO, MEASURES, ORDER, HORIZONS, figure, impliedAt, opening, verdict, finding, density, swarm, halves, furthest, place, spoken, aside, marked, lack, niceStep, sessionsShown, yearLine, window1, berth, sameOdds, brief, brief1 });
     return;
   }
 
@@ -147,7 +150,7 @@
   if (!L || UI.daysLike) return;
   const { h, s, F, DASH } = UI;
   const { stage, svgIn, beam, point, smooth, pathOf, fade, clip, nextId, f1 } = L;
-  const VIEWS = new WeakMap(), KEPT = new Map();
+  const VIEWS = new WeakMap(), KEPT = new Map(), NARROW = window.matchMedia("(max-width: 767.98px)");
   const holder = document.querySelector('i[data-defer="days"][data-css]'), href = holder ? holder.getAttribute("data-css") : null;
   const styled = new Promise((done) => {
     if (!href || document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(true); return; }
@@ -245,8 +248,8 @@
     const go = (i) => { cur = i; mark.replaceChildren(); if (i === null) { svg.removeAttribute("data-esc"); o.tell(null); return; } const w = list[i], x = G.x(w.at); svg.dataset.esc = "first"; s("path", { class: "dy-axis", d: "M" + f1(x) + " 0V" + G.floor }, mark); point(mark, x, G.y(w.move), { r: 3, k: 1 }); o.tell(w); };
     const near = (e) => { const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width; go(list.reduce((b, w, i) => (Math.abs(G.x(w.at) - x) < Math.abs(G.x(list[b].at) - x) ? i : b), 0)); };
     svg.addEventListener("pointermove", near);
-    svg.addEventListener("pointerdown", near);
-    svg.addEventListener("pointerleave", () => go(null));
+    svg.addEventListener("click", near);
+    svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") go(null); });
     svg.addEventListener("blur", () => go(null));
     svg.tabIndex = 0;
     svg.addEventListener("keydown", (e) => {
@@ -270,8 +273,9 @@
     let i = keep >= 0 ? keep : opening(list), tonight = null;
     const windows = () => (i < 0 ? null : inside(R, list[i])), headline = () => { const w = windows(); return w && w.share !== null ? sayPriced(list[i], w, R.from) : told.head; };
     const seg = list.length > 1 ? UI.segmented("Expiry", list.slice(0, 8).map((e) => ({ label: F.day(e.expiry), title: many(e.sessions, "session") })), (k) => { i = k; KEPT.set(key, list[k].expiry); figs(); f.rest(headline()); }, i) : null;
-    const top = h("div", { class: "dy-top" }), pic = h("div", { class: "lx-plot dy-pic" }), sizes = h("table", null), row = h("div", { class: "dy-three" }), out = h("section", { class: "ls-p dy-what" }), state = h("section", { class: "ls-p dy-state" }), wh = h("header", { class: "ls-ph" }), wpic = h("div", { class: "lx-plot dy-wpic" }), win = h("section", { class: "dy-win", hidden: "" }, h("div", { class: "ls-p dy-win-in" }, wh, wpic));
-    const f = K.frame(m, { title, say: headline(), tools: seg, body: q.year ? [h("div", { class: "ls-c dy-l" }, h("section", { class: "ls-p dy-fill" }, h("header", { class: "ls-ph" }, h("h3", null, told.head.replace(/\.$/, "")), h("span", null, told.lines.join(" "))), pic, h("div", { class: "visually-hidden" }, sizes), h("p", { class: "ls-key dy-keys" }, key3())), row), h("div", { class: "ls-c dy-r" }, top, win, out, state)]
+    const top = h("div", { class: "dy-top" }), pic = h("div", { class: "lx-plot dy-pic" }), sizes = h("table", null), row = h("div", { class: "dy-three" }), out = h("section", { class: "ls-p dy-what" }), state = h("section", { class: "ls-p dy-state" }), wh = h("header", { class: "ls-ph" }), wpic = h("div", { class: "lx-plot dy-wpic" }), win = h("section", { class: "dy-win", hidden: "" }, h("div", { class: "ls-p dy-win-in" }, wh, wpic)), sub = h("span", null, told.lines.join(" "));
+    const beside = (n, t, rest) => { const on = t !== null && NARROW.matches; if (!on && !n.classList.contains("is-read")) return; n.classList.toggle("is-read", on); n.replaceChildren(...(on ? [t] : rest)); };
+    const f = K.frame(m, { title, say: headline(), tools: seg, body: q.year ? [h("div", { class: "ls-c dy-l" }, h("section", { class: "ls-p dy-fill" }, h("header", { class: "ls-ph" }, h("h3", null, told.head.replace(/\.$/, "")), sub), pic, h("div", { class: "visually-hidden" }, sizes), h("p", { class: "ls-key dy-keys" }, key3())), row), h("div", { class: "ls-c dy-r" }, top, win, out, state)]
       : [h("div", { class: "ls-c dy-l is-bare" }, top, win, h("p", { class: "ls-none" }, [told.head].concat(told.lines).join(" ")))] });
 
     function key3() {
@@ -283,11 +287,12 @@
       win.hidden = !e || !w || w.share === null;
       if (win.hidden) { top.replaceChildren(h("p", { class: "ls-none" }, e ? "Fewer closes than this expiry has sessions." : "No fitted expiry on this card, so nothing is priced against its year.")); return; }
       const soon = R.next !== null && R.next <= e.sessions, all = windowsAt(R, e);
-      wh.replaceChildren(h("h3", null, "Every " + e.sessions + "-session window"), h("span", null, "lit beyond \u00b1" + F.pct(e.sd, 1), w.held ? ", " : null, w.held ? h("i", { class: "dy-rep", "aria-hidden": "true" }) : null, w.held ? "a report inside" : null));
-      stage(wpic, (el, W, H) => drawYear(el, W, H, all, e.sd, { label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside", tell: (v) => f.say(v ? window1(v, e.sd, F) : null) }));
+      const note = h("span", null, "lit beyond \u00b1" + F.pct(e.sd, 1), w.held ? ", " : null, w.held ? h("i", { class: "dy-rep", "aria-hidden": "true" }) : null, w.held ? "a report inside" : null), rest = [...note.childNodes], even = sameOdds(all, e.hold);
+      wh.replaceChildren(h("h3", null, "Every " + e.sessions + "-session window"), note);
+      stage(wpic, (el, W, H) => drawYear(el, W, H, all, e.sd, { label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside", tell: (v) => { f.say(v ? window1(v, e.sd, F) : null); beside(note, v ? brief1(v, F) : null, rest); } }));
       top.replaceChildren(h("div", { class: "ls-figs" },
         h("div", null, h("span", null, "Windows inside"), h("b", null, w.inside + " of " + w.windows), h("i", null, F.int(w.separate) + " separate at most")),
-        h("div", null, h("span", null, "Priced to hold"), h("b", { "data-tone": "ice" }, F.pct(e.hold, 0)), h("i", null, "the year held " + F.pct(w.share, 0))),
+        h("div", null, h("span", null, "The year, same odds"), h("b", null, even === null ? DASH : "\u00b1" + F.pct(even, 1)), h("i", null, F.pct(e.hold, 0) + " inside, as priced")),
         h("div", null, h("span", null, "With a report"), h("b", null, w.held ? w.heldInside + " of " + w.held : DASH), h("i", soon ? { class: "dy-soon" } : null, soon ? "one before " + F.day(e.expiry) : w.held ? "stayed inside" : "none in the year"))));
     }
 
@@ -342,7 +347,7 @@
 
     api.set = (k) => { if (k === api.hover) return; api.hover = k; api.show(); };
     api.pick = (k) => { api.sel = k; api.hover = null; api.show(); };
-    api.show = () => { api.light(); known(); const k = api.hover !== null ? api.hover : api.sel, shown = sessionsShown(q); f.say(k === null ? null : spoken(shown[k], F)); [...row.children].forEach((b, n) => b.setAttribute("aria-pressed", String(api.sel !== null && shown[api.sel].day === q.near[n].day))); };
+    api.show = () => { api.light(); known(); const k = api.hover !== null ? api.hover : api.sel, shown = sessionsShown(q); f.say(k === null ? null : spoken(shown[k], F)); beside(sub, k === null ? null : brief(shown[k], F), [told.lines.join(" ")]); [...row.children].forEach((b, n) => b.setAttribute("aria-pressed", String(api.sel !== null && shown[api.sel].day === q.near[n].day))); };
     figs();
     if (q.year) {
       twin();
@@ -358,13 +363,13 @@
     const R = readOf(x), i = R ? opening(R.priced) : -1, e = i < 0 ? null : R.priced[i], w = e ? inside(R, e) : null;
     if (!w || w.share === null) return null;
     const n = many(e.sessions, "session");
-    const draw = (el) => stage(el, (host, W, H) => drawYear(host, W, H, windowsAt(R, e), e.sd, { card: true, label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside" }));
-    return { draw, sub: "the year against " + F.day(e.expiry), fig: F.pct(w.share, 0), unit: "of " + e.sessions + "-session windows inside", cells: [["Priced", "\u00b1" + F.pct(e.sd, 1)], ["To hold", F.pct(e.hold, 0)], ["On a report", w.held ? w.heldInside + " of " + w.held : DASH]], foot: "Options price \u00b1" + F.pct(e.sd, 1) + " over " + n + "; " + w.inside + " of " + w.windows + " windows stayed inside" };
+    const all = windowsAt(R, e), even = sameOdds(all, e.hold), draw = (el) => stage(el, (host, W, H) => drawYear(host, W, H, all, e.sd, { card: true, label: "Every " + e.sessions + "-session move of the year against \u00b1" + F.pct(e.sd, 1) + ": " + w.inside + " of " + w.windows + " inside" }));
+    return { draw, sub: "the year against " + F.day(e.expiry), fig: F.pct(w.share, 0), unit: "of " + e.sessions + "-session windows inside", cells: [["Priced", "\u00b1" + F.pct(e.sd, 1)], ["The year", even === null ? DASH : "\u00b1" + F.pct(even, 1)], ["On a report", w.held ? w.heldInside + " of " + w.held : DASH]], foot: "Options price \u00b1" + F.pct(e.sd, 1) + " over " + n + "; " + w.inside + " of " + w.windows + " windows stayed inside" };
   }
 
   const info = () => ({ title: "Days like this", lead: "The sessions most like the last one this past year, and what followed.", sections: [
     { title: "What counts as alike", lines: ["Eight measures, each known at that session\u2019s own close.", "Moves are in typical days: 1.48 times the middle distance from the middle day.", "Distance allows for measures that rise and fall together.", "At most 12 count, at least six sessions apart, none far off."] },
-    { title: "Priced against the year", lines: ["The priced move is half the gap between the smile\u2019s 16th and 84th percentiles.", "Priced to hold is the same smile\u2019s chance of ending inside it.", "A window is the same number of sessions, close to close."] },
+    { title: "Priced against the year", lines: ["The priced move is half the gap between the smile\u2019s 16th and 84th percentiles.", "The same odds: the year\u2019s move that held as often as that smile prices.", "A window is the same number of sessions, close to close."] },
     { title: "How it is judged", lines: ["Every session\u2019s next 1, 5 and 10 are ranked together.", "The year is cut into 30-session blocks and laid out in every order.", "A name is called different only when all names are read together.", "A true drift of 0.6 typical days daily is found once in six.", "One of 1.4 is found four times in ten.", "Read with a whole night\u2019s names, almost never.", "False finds lean against the last month\u2019s trend."] },
     { title: "What it leaves out", lines: ["News and reports, unless a window says it held one.", "It describes the past year and says nothing of the next session."] }] });
 
