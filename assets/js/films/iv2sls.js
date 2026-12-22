@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
+  const L = typeof document === "undefined" ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, rng, math, fixed, signed, TONE } = L;
   const N = 200, HALF = N / 2, REPS = 1000, TRUE_B = 0.3, GAMMA = 1.2, JUMP = 2, NOISE_X = 0.9, NOISE_Y = 0.6, LO = -0.5, HI = 1.5, TIGHT = Math.sqrt(GAMMA * GAMMA + NOISE_Y * NOISE_Y) / JUMP / Math.sqrt(N / 4);
 
@@ -31,14 +31,14 @@
     by.forEach((i, k) => { rank[i] = k; });
     let mine = 1;
     for (let i = 1; i < N; i += 2) if (Math.abs(x[i] - 14.6) + Math.abs(y[i] - 5.6) < Math.abs(x[mine] - 14.6) + Math.abs(y[mine] - 5.6)) mine = i;
-    const bias = sxu / ols.sxx, drift = sxe / ols.sxx;
-    return { z, u, v, x, y, e, g, ols, iv, a, seIv: Math.sqrt(ssr / (N - 2) / g.bxx), gapU: su, s2x, F: g.dx * g.dx * N / 4 / s2x, rank, mine, bias, drift, szv, sze, x0: Math.min(...x) - 0.3, x1: Math.max(...x) + 0.3, y0: Math.min(...y) - 0.35, y1: Math.max(...y) + 0.35 };
+    const bias = sxu / ols.sxx, drift = sxe / ols.sxx, full = Float64Array.from(szv, (q, k) => TRUE_B + sze[k] / (JUMP * N / 4 + q)), strong = math.density(full.filter((q) => q >= LO && q < HI), LO, HI, 130);
+    return { z, u, v, x, y, e, g, ols, iv, a, seIv: Math.sqrt(ssr / (N - 2) / g.bxx), gapU: su, s2x, F: g.dx * g.dx * N / 4 / s2x, rank, mine, bias, drift, strong, szv, sze, x0: Math.min(...x) - 0.3, x1: Math.max(...x) + 0.3, y0: Math.min(...y) - 0.35, y1: Math.max(...y) + 0.35 };
   }
 
   const frame = (s, box) => ({ X: (v) => box.x + (v - s.x0) / (s.x1 - s.x0) * box.w, Y: (v) => box.y + box.h - (v - s.y0) / (s.y1 - s.y0) * box.h, back: (y) => s.y0 + (box.y + box.h - y) / box.h * (s.y1 - s.y0) });
   const bright = (s, i, t) => mix(0.46, 0.05 + 0.85 * (s.rank[i] / (N - 1)) ** 1.6, t);
   function axes(p, box, x, y) {
-    p.as("axis").hairline(box.x, box.y + box.h, box.x + box.w, box.y + box.h, { k: 0.17 }).hairline(box.x, box.y, box.x, box.y + box.h, { k: 0.1 });
+    p.as("axis", { from: null }).hairline(box.x, box.y + box.h, box.x + box.w, box.y + box.h, { k: 0.17 }).hairline(box.x, box.y, box.x, box.y + box.h, { k: 0.1 });
     p.label("ax", box.x + box.w, box.foot, x, { align: "r" }).label("ay", box.x + 8, box.y, y, {});
   }
   function through(p, s, box, f, mx, my, b, o, grow = 1) {
@@ -46,10 +46,10 @@
     const lim = (x, y) => (y > s.y1 ? mx + (s.y1 - my) / b : y < s.y0 ? mx + (s.y0 - my) / b : x);
     a = lim(a, my + b * (a - mx)); z = Math.min(z, lim(s.x1, my + b * (s.x1 - mx)));
     p.beam(f.X(a), f.Y(my + b * (a - mx)), f.X(z), f.Y(my + b * (z - mx)), o);
-    return [f.X(z), f.Y(my + b * (z - mx))];
+    return [f.X(z), f.Y(my + b * (z - mx)), f.X(a), f.Y(my + b * (a - mx))];
   }
-  const thick = (box) => (box.phone ? 1.1 : 1.6);
-  const dot = (box) => (box.phone ? 2.1 : 2.8);
+  const thick = (box) => (box.small ? 1.1 : 1.6);
+  const dot = (box) => (box.small ? 2.1 : 2.8);
 
   const hidden = {
     id: "hidden", kind: "What a year of school seems to pay", enter: 1500, hold: 10400, after: 2300,
@@ -67,10 +67,10 @@
       p.as("truth", { from: null });
       const t = (v) => s.my + TRUE_B * (v - s.ols.mx);
       p.dash(f.X(s.x0), f.Y(t(s.x0)), f.X(s.x1), f.Y(t(s.x1)), { k: 0.5 * s.shown });
-      if (s.shown > 0.9) p.label("truth", f.X(s.x1), f.Y(t(s.x1)) + 8, "truth " + signed(TRUE_B, 2), { align: "r" });
+      if (s.shown > 0.9) p.label("truth", box.x + box.w, f.Y(t(s.x1)) + 6 + 70 * (f.Y(t(s.x0)) - f.Y(t(s.x1))) / box.w, "truth " + signed(TRUE_B, 2), { align: "r" });
       p.as("line", { from: null });
-      const e = through(p, s, box, f, s.ols.mx, s.my, s.b, { tone: s.shown > 0.5 ? "amber" : "ice", w: thick(box), core: 2 * Math.min(1, s.grow * 4), glow: 0.9 * Math.min(1, s.grow * 4), heat: 0.65 }, s.grow);
-      if (s.grow > 0.98) p.label("slope", e[0] - 6, e[1] - 6, "line " + signed(s.b, 2), { align: "r", up: true, hot: true, tone: s.shown > 0.5 ? "amber" : "ice" });
+      const wrong = s.shown > 0.5 && Math.abs(s.b - TRUE_B) > 0.06, e = through(p, s, box, f, s.ols.mx, s.my, s.b, { tone: wrong ? "amber" : "ice", w: thick(box), core: 2 * Math.min(1, s.grow * 4), glow: mix(0.9, 0.4, s.shown) * Math.min(1, s.grow * 4), heat: 0.65 }, s.grow);
+      if (s.grow > 0.98) p.label("slope", e[2] + 10, e[3] + 9, "line " + signed(s.b, 2), { hot: true, tone: wrong ? "amber" : "ice" });
     },
     touch: {
       key: "tie", min: -0.4, max: 1.6, step: 0.1, back: true, after: 6100, label: "How much ability lifts pay", hint: "Take the line and press it to the truth",
@@ -85,8 +85,8 @@
     const phone = box.phone, bins = phone ? 26 : 24, H = box.h / bins, col = new Uint16Array(N), row = new Uint16Array(N), full = new Map();
     let most = 1;
     for (let i = 0; i < N; i++) { const b = clamp(Math.floor((value[i] - lo) / (hi - lo) * bins), 0, bins - 1), key = b + (s.z[i] ? 1000 : 0), q = full.get(key) || 0; col[i] = b; row[i] = q; full.set(key, q + 1); most = Math.max(most, q + 1); }
-    const W = Math.min(H, box.w * 0.36 / most), X0 = [box.x + box.w * (phone ? 0.09 : 0.14), box.x + box.w * (phone ? 0.59 : 0.58)];
-    return { X0, W, H, most, x: (i) => X0[s.z[i]] + (row[i] + 0.8) * W, y: (v) => box.y + box.h - (v - lo) / (hi - lo) * box.h, bin: (i) => box.y + box.h - (col[i] + 0.5) * H };
+    const W = Math.min(H * 1.25, box.w * 0.44 / most), X0 = [box.x + box.w * (phone ? 0.222 : 0.27), box.x + box.w * (phone ? 0.778 : 0.73)], half = (most / 2 + 1) * W;
+    return { X0, W, H, most, half, x: (i) => X0[s.z[i]] + (row[i] % 2 ? -1 : 1) * Math.ceil(row[i] / 2) * W, y: (v) => box.y + box.h - (v - lo) / (hi - lo) * box.h, bin: (i) => box.y + box.h - (col[i] + 0.5) * H };
   }
   const lottery = {
     id: "lottery", kind: "Gap in ability", enter: 1700, hold: 9000, after: 900,
@@ -95,16 +95,18 @@
     say: "Luck cuts the cloud in two. A lottery does not ask about ability.",
     note: "We can look, because we simulated it. In real data this must be argued.",
     draw(p, s, box) {
-      const g = stacks(s, box, s.u, -3.1, 3.1), o = { r: Math.min(g.W, g.H) * 0.33 / p.z, k: 0.5 };
+      const g = stacks(s, box, s.u, -3.1, 3.1), o = { r: Math.min(g.W, g.H) * 0.34 / p.z, k: 0.5 };
       p.as("obs", { lag: 0.5, curl: 0.16 });
       for (let i = 0; i < N; i++) { o.k = i === s.mine ? 0 : bright(s, i, 1); p.point(g.x(i), g.bin(i), o); }
       p.me(g.x(s.mine), g.bin(s.mine));
-      const m = [0, 0];
+      const m = [0, 0], b = g.X0[1] + g.half;
       for (let i = 0; i < N; i++) m[s.z[i]] += s.u[i] / HALF;
       p.as("pole", { from: null });
-      for (const k of [0, 1]) { p.hairline(g.X0[k], box.y, g.X0[k], box.y + box.h, { k: 0.2 }); p.beam(g.X0[k] - 10, g.y(m[k]), g.X0[k] + (g.most + 1.5) * g.W, g.y(m[k]), { w: 0.9, k: 0.75 * s.show, tone: "ice" }); }
-      p.label("lost", g.X0[0], box.foot, "lost the lottery", { hot: true }).label("won", g.X0[1], box.foot, "won it", { hot: true });
-      p.label("up", box.x, box.y - 2, "abler", { up: true }).label("mean", g.X0[1] - 14, g.y(m[1]), "average", { align: "r", mid: true, tone: "ice", k: s.show });
+      for (const k of [0, 1]) { p.hairline(g.X0[k] - g.half, box.y + box.h, g.X0[k] + g.half, box.y + box.h, { k: 0.2 }); p.beam(g.X0[k] - g.half, g.y(m[k]), g.X0[k] + g.half, g.y(m[k]), { w: 1, k: 0.8 * s.show, tone: "ice" }); }
+      p.as("level", { from: null }).dash(g.X0[0] + g.half, g.y(m[0]), mix(g.X0[0] + g.half, g.X0[1] - g.half, s.show), g.y(m[0]), { k: 0.45 * s.show });
+      p.label("lost", g.X0[0], box.foot, "lost the lottery", { align: "c", hot: true }).label("won", g.X0[1], box.foot, "won it", { align: "c", hot: true });
+      p.label("mean", (g.X0[0] + g.X0[1]) / 2, g.y(m[0]) - 6, box.small ? "average" : "average ability", { align: "c", up: true, tone: "ice", k: s.show });
+      if (!box.small) p.label("up", b + 14, box.y, "abler", {}).label("down", b + 14, box.y + box.h, "less able", { up: true });
     },
   };
 
@@ -115,16 +117,17 @@
     say: (s) => `The first stage: winners stay ${fixed(s.g.dx, 1)} years longer, by luck alone.`,
     note: (s) => `First-stage F is ${fixed(s.F)}. Above about 10 an instrument is called strong.`,
     draw(p, s, box) {
-      const g = stacks(s, box, s.x, s.x0, s.x1), o = { r: Math.min(g.W, g.H) * 0.33 / p.z, k: 0.5 }, A = g.X0[0] + (g.most + 1.5) * g.W, B = g.X0[1] + (g.most + 1.5) * g.W, y0 = g.y(s.g.x0), y1 = g.y(s.g.x1);
+      const g = stacks(s, box, s.x, s.x0, s.x1), o = { r: Math.min(g.W, g.H) * 0.34 / p.z, k: 0.5 }, A = g.X0[0] + g.half, B = g.X0[1] - g.half, y0 = g.y(s.g.x0), y1 = g.y(s.g.x1);
       p.as("obs", { lag: 0.4 });
       for (let i = 0; i < N; i++) { o.k = i === s.mine ? 0 : bright(s, i, 1); p.point(g.x(i), g.bin(i), o); }
       p.me(g.x(s.mine), g.bin(s.mine));
       p.as("pole");
-      p.hairline(g.X0[0], box.y, g.X0[0], box.y + box.h, { k: 0.2 }).beam(g.X0[0] - 10, y0, A, y0, { w: 1.1, k: 0.85, tone: "ice" });
-      p.hairline(g.X0[1], box.y, g.X0[1], box.y + box.h, { k: 0.2 }).beam(g.X0[1] - 10, y1, B, y1, { w: 1.1, k: 0.85, tone: "ice" });
-      p.as("jump", { from: null }).dash(A, y0, mix(A, g.X0[1] - 10, s.jump), y0, { k: 0.5 * s.jump }).beam(g.X0[1] - 10, y0, g.X0[1] - 10, mix(y0, y1, s.jump), { w: 1.4, k: s.jump, tone: "white" });
-      if (s.jump > 0.95) p.label("jump", g.X0[1] - 22, (y0 + y1) / 2, signed(s.g.dx, 1) + " years", { align: "r", mid: true, fig: true });
-      p.label("lost", g.X0[0], box.foot, "lost the lottery", { hot: true }).label("won", g.X0[1], box.foot, "won it", { hot: true }).label("up", box.x, box.y - 2, "years of school", { up: true });
+      p.hairline(g.X0[0] - g.half, box.y + box.h, A, box.y + box.h, { k: 0.2 }).beam(g.X0[0] - g.half, y0, A, y0, { w: 1.1, k: 0.85, tone: "ice" });
+      p.hairline(B, box.y + box.h, g.X0[1] + g.half, box.y + box.h, { k: 0.2 }).beam(B, y1, g.X0[1] + g.half, y1, { w: 1.1, k: 0.85, tone: "ice" });
+      p.as("jump", { from: "level" }).dash(A, y0, mix(A, B, s.jump), y0, { k: 0.45 * s.jump }).beam(B, y0, B, mix(y0, y1, s.jump), { w: 1.6, k: s.jump, tone: "white" });
+      if (s.jump > 0.95) p.label("jump", B - 12, box.small ? y1 + 8 : (y0 + y1) / 2, signed(s.g.dx, 1) + " years", { align: "r", mid: true, fig: true });
+      p.label("lost", g.X0[0], box.foot, "lost the lottery", { align: "c", hot: true }).label("won", g.X0[1], box.foot, "won it", { align: "c", hot: true });
+      if (!box.small) p.label("up", g.X0[1] + g.half + 14, box.y, "longer in school", {}).label("down", g.X0[1] + g.half + 14, box.y + box.h, "shorter", { up: true });
     },
   };
 
@@ -133,7 +136,7 @@
     drive: { fold: [[1500, 0], [5400, 1]] },
     at(s) { const l = (1 - s.fold) ** 2; s.b = (s.g.bxy + l * s.g.wxy) / (s.g.bxx + l * s.g.wxx); },
     figure: (s) => ({ text: s.fold > 0.995 ? `${signed(s.iv, 2)} \u00b1 ${fixed(1.96 * s.seIv, 2)}` : signed(s.b, 2), tone: s.fold < 0.4 ? "amber" : "" }),
-    say: (s) => (s.fold > 0.995 ? "The second stage: compare only what luck moved, and the truth comes back." : s.fold < 0.02 ? "Winners and losers, back among school and pay." : "Every light moves to the average of its half of the lottery."),
+    say: (s) => (s.fold > 0.995 ? "Second stage: compare only what luck moved, and the slope comes near the truth." : s.fold < 0.02 ? "Winners and losers, back among school and pay." : "Every light moves to the average of its half of the lottery."),
     note: (s) => `The plain line said ${signed(s.ols.b, 2)}. The truth is ${signed(TRUE_B, 2)}. That luck pays only through school is assumed.`,
     draw(p, s, box) {
       const f = frame(s, box), q = s.fold, o = { r: dot(box), k: 0.46 };
@@ -143,15 +146,15 @@
       for (let i = 0; i < N; i++) { const x = mix(s.x[i], s.z[i] ? s.g.x1 : s.g.x0, q), y = mix(s.y[i], s.z[i] ? s.g.y1 : s.g.y0, q); o.k = i === s.mine ? 0 : bright(s, i, 1) * mix(1, 0.5, q); o.tone = "white"; p.point(f.X(x), f.Y(y), o); }
       p.as("ghost", { from: null });
       for (let i = 0; i < N; i++) p.mark(f.X(s.x[i]), f.Y(s.y[i]), f.X(s.x[i]), f.Y(s.y[i]), dot(box) * p.z * 0.8, 0.16 * Math.min(1, q * 3), 0, 0, 0, 0);
-      p.as("halves", { from: "pole" });
-      for (const k of [0, 1]) p.ring(f.X(k ? s.g.x1 : s.g.x0), f.Y(k ? s.g.y1 : s.g.y0), box.phone ? 9 : 13, { n: 28, w: 1.1, k: 0.85, tone: "ice" });
+      p.as("halves", { from: null });
+      for (const k of [0, 1]) p.ring(f.X(k ? s.g.x1 : s.g.x0), f.Y(k ? s.g.y1 : s.g.y0), box.small ? 9 : 13, { n: 28, w: 1.1, k: 0.85, tone: "ice" });
       p.as("line", { from: null });
       const wrong = clamp(1 - q * 2.2, 0, 1), e = through(p, s, box, f, s.g.mx, s.g.my, s.b, { tone: "amber", w: thick(box), k: 0.75 * wrong });
       p.as("found", { from: null });
       through(p, s, box, f, s.g.mx, s.g.my, s.b, { tone: "ice", w: thick(box), core: 2 * (1 - wrong), glow: 1 - wrong, heat: 0.7 });
       p.me(f.X(mix(s.x[s.mine], s.z[s.mine] ? s.g.x1 : s.g.x0, q)), f.Y(mix(s.y[s.mine], s.z[s.mine] ? s.g.y1 : s.g.y0, q)));
-      p.label("lost", f.X(s.g.x0) - (box.phone ? 14 : 20), f.Y(s.g.y0) - 12, "lost", { align: "r", up: true, hot: true, k: q }).label("won", f.X(s.g.x1) + (box.phone ? 10 : 14), f.Y(s.g.y1) + 12, "won", { hot: true, k: q });
-      p.label("slope", e[0] - 6, e[1] - 8, (wrong > 0.5 ? "line " : "two stages ") + signed(s.b, 2), { align: "r", up: true, hot: true, tone: wrong > 0.5 ? "amber" : "ice" });
+      p.label("lost", f.X(s.g.x0) - (box.small ? 14 : 20), f.Y(s.g.y0) - 12, "lost", { align: "r", up: true, hot: true, k: q }).label("won", f.X(s.g.x1) + (box.small ? 10 : 14), f.Y(s.g.y1) + 12, "won", { hot: true, k: q });
+      p.label("slope", e[0] - 6, e[1] - 8, (s.fold > 0.995 ? "two stages " : "line ") + signed(s.b, 2), { align: "r", up: true, hot: true, tone: wrong > 0.5 ? "amber" : "ice" });
     },
     touch: {
       key: "fold", min: 0, max: 1, step: 0.05, back: true, after: 1500, label: "How far the lights are gathered", hint: "Take our light: let it out, gather it",
@@ -185,7 +188,7 @@
     say: (s) => (s.pi > 1.6 ? "With a strong lottery, a thousand estimates gather around the truth." : s.pi > 0.8 ? "Weaken the lottery, and the same recipe begins to stray." : "Weaken the lottery and the estimates spread, and lean toward the line that lied."),
     note: (s) => `First-stage F in our sample: ${fixed(s.nowF, 1)}. Outside the frame: ${fixed(s.outside)} of ${fixed(REPS)}.`,
     draw(p, s, box) {
-      const g = spread(s, box), phone = box.phone, o = { r: Math.min(g.pw, Math.max(3, g.dy)) * 0.34 / p.z, core: 0.6, glow: 0.01, heat: 0, tone: "ice" };
+      const g = spread(s, box), phone = box.phone, small = box.small, o = { r: Math.min(g.pw, Math.max(3, g.dy)) * 0.34 / p.z, core: 0.6, glow: 0.01, heat: 0, tone: "ice" };
       p.as("axis").hairline(box.x, g.base + 1, box.x + box.w, g.base + 1, { k: 0.2 });
       let own = 0;
       while (own < REPS - 1 && s.sorted[own] < s.est[0]) own++;
@@ -198,16 +201,20 @@
         p.point(x, y, o);
       }
       const d = math.density(g.inside, LO, HI, 130), pts = Array.from(d, (q, i) => [g.X(LO + (HI - LO) * i / 130), g.base - Math.min(box.h, q * g.top)]);
-      p.as("curve", { from: null }).path(pts, { tone: "ice", w: phone ? 1 : 1.3, k: (i) => 0.25 + 0.6 * Math.sqrt(Math.min(1, d[i] / 3.4)), upto: s.grow });
+      p.as("curve", { from: null }).path(pts, { tone: "ice", w: small ? 1 : 1.3, k: (i) => 0.25 + 0.6 * Math.sqrt(Math.min(1, d[i] / 3.4)), upto: s.grow });
+      const was = s.strong, then = Array.from(was, (q, i) => [g.X(LO + (HI - LO) * i / 130), g.base - Math.min(box.h, q * REPS * g.pw / g.ppu * g.dy)]), gone = clamp((1.7 - s.pi) / 0.6, 0, 1), tall = Math.max(...was);
+      p.as("then", { from: null });
+      for (let i = 0; i < 130; i++) p.mark(then[i][0], then[i][1], then[i + 1][0], then[i + 1][1], 0.7 * p.z, was[i] > tall * 0.004 ? 0.42 * gone : 0, 0, 0, TONE.white, 0);
+      if (gone > 0.9) p.label("then", g.X(TRUE_B + 1.3 * TIGHT) + 8, g.base - Math.min(box.h, 0.43 * tall * REPS * g.pw / g.ppu * g.dy), small ? "strong" : "with a strong lottery", {});
       p.as("stand", { from: null }).dash(g.X(TRUE_B), g.base, g.X(TRUE_B), box.y + 2, { k: 0.5 }).dash(g.X(s.lie), g.base, g.X(s.lie), g.base - box.h * 0.6, { k: 0.55, tone: "amber" });
       p.beam(g.X(s.median), g.base, g.X(s.median), g.base - box.h * 0.16, { w: 1.1, k: 0.85, tone: "white" });
       p.me(mx, my, { r: Math.max(o.r * 1.3, 3) });
       const q = g.inset, a = q.x + q.w * 0.22, b = q.x + q.w * 0.68, l = q.w * 0.15;
       p.as("small", { from: null }).hairline(q.x, q.y + q.h, q.x + q.w, q.y + q.h, { k: 0.2 });
       p.beam(a - l, g.lift(0), a + l, g.lift(0), { w: 1, k: 0.6, tone: "ice" }).dash(a + l, g.lift(0), b, g.lift(0), { k: 0.35 }).beam(b - l, g.lift(s.pi), b + l, g.lift(s.pi), { w: 1.1, k: 0.9, tone: "ice" }).beam(b, g.lift(0), b, g.lift(s.pi), { w: 1.2, k: 0.7 });
-      p.label("lost", a, q.y + q.h + 6, "lost", { align: "c" }).label("won", b, q.y + q.h + 6, "won", { align: "c" }).label("years", q.x + q.w, g.lift(s.pi) - 10, signed(s.pi, 1) + " years", { align: "r", up: true, hot: true });
-      p.label("truth", g.X(TRUE_B), box.foot, "truth " + signed(TRUE_B, 2), { align: phone ? "r" : "c", hot: true }).label("lie", g.X(s.lie) + 6, g.base - box.h * 0.6, phone ? "plain line" : "where the plain line goes", { up: false, tone: "amber" });
-      for (const v of phone ? [-0.5, 1, 1.5] : [-0.5, 0, 0.5, 1, 1.5]) p.label("t" + v, g.X(v), box.foot, fixed(v, 1), { align: "c" });
+      p.label("lost", a, q.y + q.h + 6, "lost", { align: "c" }).label("won", b, q.y + q.h + 6, "won", { align: "c" }).label("years", q.x + q.w, g.lift(s.pi) - (small ? 20 : 12), signed(s.pi, 1) + " years", { align: "r", up: true, hot: true });
+      p.label("truth", g.X(TRUE_B), box.foot, "truth " + signed(TRUE_B, 2), { align: small ? "r" : "c", hot: true }).label("lie", g.X(s.lie) + 6, g.base - box.h * 0.6, small ? "plain line" : "where the plain line goes", { up: false, tone: "amber" });
+      for (const v of small ? [-0.5, 1, 1.5] : [-0.5, 0, 0.5, 1, 1.5]) p.label("t" + v, g.X(v), box.foot, fixed(v, 1), { align: "c" });
     },
     touch: {
       key: "pi", min: 0, max: 2.6, step: 0.1, after: 3400, label: "Years of school that winning adds", hint: "Take the winners\u2019 bar and move it",
@@ -217,7 +224,7 @@
     },
   };
 
-  const film = { title: "Instrumental variables", poster: "second", make, pictures: [hidden, lottery, first, second, weak], pure: { N, REPS, TRUE_B, GAMMA, JUMP, groups } };
-  if (node) { globalThis.__FilmTest = film; return; }
+  const film = { title: "Instrumental variables", poster: "first", make, pictures: [hidden, lottery, first, second, weak], pure: { N, REPS, TRUE_B, GAMMA, JUMP, groups } };
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("iv2sls", film);
 })();

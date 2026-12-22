@@ -1,7 +1,7 @@
 {
  "provenance": {
   "generator": "tests/gen-films-a-fixtures.py panel",
-  "generator_sha256": "677371d96033c87ee36eecff28a76187863093d989caa89adce7d7a8a894ec76",
+  "generator_sha256": "ca51575c6c0174c6de46c9d47f48e299c33a97fd3d389a1028d89066f206739e",
   "numpy": "2.4.6",
   "scipy": "1.17.1",
   "statsmodels": "0.15.0",

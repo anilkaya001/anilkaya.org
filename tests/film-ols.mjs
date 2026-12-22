@@ -6,7 +6,7 @@ import { bootFilm, digest, lint, near } from "./lib/film-boot.mjs";
 const FILM = "ols";
 if (process.argv.includes("--dump")) {
   const own = bootFilm(FILM), d = own.film.data;
-  process.stdout.write(JSON.stringify({ x: [...d.x], y: [...d.y], mine: d.mine, slopes100: [...d.slopes[d.here]], slopes300: [...d.slopes[d.grid.indexOf(300)]], sxx: [...d.sxx], grid: [...d.grid] }));
+  await new Promise((done) => process.stdout.write(JSON.stringify({ x: [...d.x], y: [...d.y], mine: d.mine, slopes100: [...d.slopes[d.here]], slopes300: [...d.slopes[d.grid.indexOf(300)]], sxx: [...d.sxx], grid: [...d.grid] }), done));
   process.exit(0);
 }
 
@@ -46,14 +46,15 @@ function judge(own) {
     t(s.hits === cover && s.shown === 100 && own.text("intervals", undefined, { level }).figure === `${cover} of 100`, `at ${level} ${cover} of the hundred intervals hold the true slope`);
   }
   t(own.text("intervals").figure === `${w.levels.find((q) => q[0] === 0.95)[1]} of 100`, "the count at 95% is what the picture prints at its end");
-  t(own.at("intervals", 1100).shown === 0 && own.at("intervals", 3000).shown < 100, "an interval is counted when it is open, not before");
+  t(own.at("intervals", 1100).shown === 0 && own.at("intervals", 4000).shown < 100 && own.at("intervals", 4000).shown > 10, "an interval is counted when it is open, not before");
+  t(own.text("intervals", 2000).figure === `${own.light.fixed(w.b, 2)} \u00b1 ${own.light.fixed(w.levels.find((q) => q[0] === 0.95)[2] * w.se, 2)}` && own.text("intervals", 2000).kind === "Our slope and its 95% interval", "first our own interval stands alone, and is printed");
   const sit = own.pic("intervals").touch, box = { x: 24, y: 272, w: 342, h: 458, foot: 752, W: 390, H: 844, phone: true };
   for (const level of [0.6, 0.8, 0.95]) { const s = own.at("intervals", undefined, { level }), [x, y] = sit.at(s, box); t(x >= 369.9 || near(sit.of(x, y, s, box), level, 1e-6), "the end of our interval gives the level it was drawn from"); }
   const line = own.pic("squares").touch;
   for (const tilt of [-1, -0.2, 0.5]) { const s = own.at("squares", undefined, { tilt }), [x, y] = line.at(s, box); t(near(line.of(x, y, s, box), tilt, 1e-9), "the finger on the line gives the tilt it was drawn from"); }
   const ball = own.pic("bowl").touch;
   for (const push of [-0.7, 0.1, 0.8]) { const s = own.at("bowl", undefined, { push }), [x, y] = ball.at(s, { ...box, top: 78 }); t(near(ball.of(x, y, s, { ...box, top: 78 }), push, 1e-5), "the finger on the ball gives its slope"); }
-  bad.push(...lint(own));
+  if (!bad.length) bad.push(...lint(own));
   checks++;
   return bad;
 }

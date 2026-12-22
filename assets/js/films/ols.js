@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
+  const L = typeof document === "undefined" ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, rng, math, eye, fixed, TONE } = L;
   const N = 100, REPS = 1000, MOST = 400, TRUE_A = 1, TRUE_B = 0.8, SIGMA = 1, STEP = 5, LEAST = 40, SPAN = 0.56, RIM = 11, LEVEL = 0.95;
 
@@ -38,7 +38,7 @@
   const spot = (n) => Math.round((clamp(n, LEAST, MOST) - LEAST) / STEP);
 
   function cloud(box) {
-    const side = box.phone ? 0 : 64, w = box.w - side - (box.phone ? 0 : 40), h = box.phone ? box.h - 74 : box.h, X = (v) => box.x + (v + 3.05) / 6.1 * w, u = h / 9, Y = (v) => box.y + h - (v + 3.6) * u;
+    const side = box.phone ? 0 : box.small ? 40 : 64, w = box.w - side - (box.phone ? 0 : box.small ? 24 : 40), h = box.phone ? box.h - 74 : box.h, X = (v) => box.x + (v + 3.05) / 6.1 * w, u = h / 9, Y = (v) => box.y + h - (v + 3.6) * u;
     return { X, Y, u, w, h, base: box.y + h, col: box.x + box.w - side / 2, row: box.y + box.h - 10 };
   }
   function axes(p, box, c, k) {
@@ -58,7 +58,7 @@
     say: (s) => (s.count < 2 ? "One observation: an x and a y." : "Each light is one observation: an x and a y."),
     note: "Simulated here: y = 1 + 0.8x + noise, so the truth is known.",
     draw(p, s, box) {
-      const c = cloud(box), mx = c.X(s.x[s.mine]), my = c.Y(s.y[s.mine]), o = { r: box.phone ? 2.1 : 2.8, k: 0, glow: 0 };
+      const c = cloud(box), mx = c.X(s.x[s.mine]), my = c.Y(s.y[s.mine]), o = { r: box.small ? 2.1 : 2.8, k: 0, glow: 0 };
       axes(p, box, c, 1);
       p.as("obs", { from: null });
       for (let i = 0, k = 0; i < N; i++) {
@@ -83,11 +83,11 @@
     say: (s) => (s.rest ? "No other straight line leaves a smaller sum." : `Slope ${fixed(s.slope, 2)} leaves ${fixed(s.sum - s.best.ssr, 1)} more than the best line.`),
     note: (s) => `Each miss, squared, is a square. The best slope is ${fixed(s.best.b, 2)}.`,
     draw(p, s, box) {
-      const c = cloud(box), b = s.slope, a = s.best.my - b * s.best.mx, phone = box.phone, H = (phone ? box.w : box.h) / 262, wide = phone ? 8 : clamp(box.w * 0.0105, 12, 24), gap = phone ? 6 : 6 * p.z, base = phone ? box.x : c.base;
+      const c = cloud(box), b = s.slope, a = s.best.my - b * s.best.mx, phone = box.phone, H = (phone ? box.w : box.h) / 262, wide = box.small ? 8 : clamp(box.w * 0.0105, 12, 24), gap = box.small ? 6 : 6 * p.z, base = phone ? box.x : c.base;
       axes(p, box, c, 0.8);
       let up = 0;
       for (let i = 0; i < N; i++) {
-        const e = s.y[i] - a - b * s.x[i], x = c.X(s.x[i]), y0 = c.Y(s.y[i]), y1 = c.Y(a + b * s.x[i]), side = Math.abs(y1 - y0), own = i === s.mine, far = Math.min(1, Math.abs(e) / 2.4), dir = e > 0 ? 1 : -1, top = Math.min(y0, y1);
+        const e = s.y[i] - a - b * s.x[i], x = c.X(s.x[i]), y0 = c.Y(s.y[i]), y1 = c.Y(a + b * s.x[i]), side = Math.abs(y1 - y0), own = i === s.mine, far = Math.min(1, Math.abs(e) / 2.4), dir = Math.abs(s.x[i]) > 1.1 ? -Math.sign(s.x[i]) : e > 0 ? 1 : -1, top = Math.min(y0, y1);
         p.as("squares", { from: "obs", lag: 0.5 }).square(x, top, dir * side, side, { tone: "amber", k: own ? 0.72 : (phone ? 0.08 : 0.13) + 0.42 * far * far, w: own ? 1 : 0.6, glow: own ? 0.2 : 0.012 });
         p.as("veil", { from: "obs", lag: 0.5 });
         for (let j = 1, m = Math.min(16, Math.max(1, Math.floor(side / gap))); j <= 16; j++) { const q = x + dir * side * (j < m ? j / m : 0); p.mark(q, top, q, top + side, 0.6, j < m ? (phone ? 0.022 : 0.03) + 0.055 * far * far + (own ? 0.07 : 0) : 0, 0, 0, TONE.amber, 0); }
@@ -100,12 +100,11 @@
       const least = s.best.ssr * H, lit = { w: 0.8, k: s.rest ? 0.4 : 0.8 };
       p.as("least", { from: null });
       if (phone) p.beam(base + least, c.row - wide - 8, base + least, c.row + wide + 8, lit); else p.beam(c.col - wide - 10, base - least, c.col + wide + 10, base - least, lit);
-      dots(p, s, c.X, c.Y, { r: phone ? 1.9 : 2.5, k: 0.5 });
-      p.as("line", { from: null }).beam(c.X(-3), c.Y(a - 3 * b), c.X(3), c.Y(a + 3 * b), { tone: "ice", w: phone ? 1.1 : 1.5, core: 2, glow: 1, heat: 0.7 });
+      dots(p, s, c.X, c.Y, { r: box.small ? 1.9 : 2.5, k: 0.5 });
+      p.as("line", { from: null }).beam(c.X(-3), c.Y(a - 3 * b), c.X(3), c.Y(a + 3 * b), { tone: "ice", w: box.small ? 1.1 : 1.5, core: 2, glow: 1, heat: 0.7 });
       p.me(c.X(s.x[s.mine]), c.Y(s.y[s.mine]));
       if (phone) p.label("sum", box.x, c.row + 14, "their sum", {}).label("least", base + least, c.row + 14, "least", { align: "c", hot: !s.rest });
       else p.label("sum", c.col, box.foot, "their sum", { align: "c" }).label("least", c.col - wide - 14, base - least, "least", { align: "r", mid: true, hot: !s.rest });
-      p.label("slope", c.X(phone ? 2.4 : 3), c.Y(a + (phone ? 2.4 : 3) * b) - 12, "slope " + fixed(b, 2), { align: "r", up: true, tone: "ice", hot: true });
     },
     touch: {
       key: "tilt", min: -1.7, max: 1, step: 0.05, back: true, label: "Slope of the line", hint: "Take the line and tilt it",
@@ -135,7 +134,7 @@
     say: (s) => (s.rest ? "Every line is one point. The best lies at the bottom." : `Now the light is a line: slope ${fixed(s.best.b + s.db, 2)}, height its sum.`),
     note: "Across, the slope. Into the picture, the intercept. Up, the sum of squares.",
     draw(p, s, box) {
-      const g = basin(s, box), q = [0, 0, 0], o = { tone: "ice", w: 0.8, k: 0, glow: 0 }, phone = box.phone;
+      const g = basin(s, box), q = [0, 0, 0], o = { tone: "ice", w: 0.8, k: 0, glow: 0 }, phone = box.small;
       p.as("bowl", { from: "squares", lag: 0.5, by: "x" });
       const seg = (b0, a0, b1, a1, k) => { g.put(b0, a0, q); const x = q[0], y = q[1]; g.put(b1, a1, q); o.k = k; o.glow = k > 0.4 ? 0.12 : 0.01; p.beam(x, y, q[0], q[1], o); };
       const wall = (b, a) => (Math.sin(s.yaw) * b + Math.cos(s.yaw) * a > 0 ? 1 : 0.5);
@@ -189,14 +188,14 @@
       const pts = [];
       for (let i = 0; i <= 150; i++) { const v = TRUE_B - SPAN + 2 * SPAN * i / 150; pts.push([c.X(v), c.base - Math.min(box.h * 1.02, c.law(v))]); }
       const peak = Math.min(box.h * 1.02, c.law(TRUE_B));
-      p.as("law", { from: null }).path(pts, { upto: s.grow, w: box.phone ? 0.9 : 1.2, k: (i) => 0.2 + 0.68 * Math.sqrt((c.base - pts[i][1]) / peak) });
+      p.as("law", { from: null }).path(pts, { upto: s.grow, w: box.small ? 0.9 : 1.2, k: (i) => 0.2 + 0.68 * Math.sqrt((c.base - pts[i][1]) / peak) });
       const e = c.X(TRUE_B + c.se), h = c.base - Math.min(box.h * 1.02, c.law(TRUE_B + c.se));
       p.as("edge", { from: null }).beam(c.X(TRUE_B), h, mix(c.X(TRUE_B), e, s.grow), h, { w: 0.8, k: 0.75 * s.grow });
       p.me(c.x(c.own), c.y(c.own), { r: Math.max(r * 1.25, 3) });
-      for (const v of box.phone ? [0.4, 0.8, 1.2] : [0.4, 0.6, 0.8, 1, 1.2]) p.label("t" + v, c.X(v), box.foot, v === TRUE_B ? (box.phone ? "true 0.8" : "true slope 0.8") : fixed(v, 1), { align: "c", hot: v === TRUE_B });
+      for (const v of box.small ? [0.4, 0.8, 1.2] : [0.4, 0.6, 0.8, 1, 1.2]) p.label("t" + v, c.X(v), box.foot, v === TRUE_B ? (box.small ? "true 0.8" : "true slope 0.8") : fixed(v, 1), { align: "c", hot: v === TRUE_B });
       const far = c.X(TRUE_B + 1.75 * c.se) + 18;
       p.hairline(e + 18, h, Math.max(e + 18, far - 8), h, { k: 0.3 * s.grow });
-      if (s.grow > 0.99) p.label("se", far, h, box.phone ? fixed(c.se, 2) : "one standard error, " + fixed(c.se, 2), { mid: true, hot: true });
+      if (s.grow > 0.99) p.label("se", far, h, box.small ? fixed(c.se, 2) : "one standard error, " + fixed(c.se, 2), { mid: true, hot: true });
     },
     touch: {
       key: "n", min: LEAST, max: MOST, step: 20, back: true, after: 4400, label: "Observations in each sample", hint: "Pull the edge of the bell in",
@@ -207,19 +206,19 @@
   };
 
   const intervals = {
-    id: "intervals", kind: "Intervals that hold the truth", enter: 1300, hold: 10400, after: 900,
-    drive: { open: [[1100, 0], [5200, N + 6, "line"]], level: [[0, LEVEL]] },
+    id: "intervals", kind: (s) => (s.shown > 1 ? "Intervals that hold the truth" : "Our slope and its 95% interval"), enter: 1300, hold: 11400, after: 900,
+    drive: { open: [[900, 0], [1300, 6, "line"], [2900, 6], [6600, N + 6, "line"]], level: [[0, LEVEL]] },
     at(s) {
       s.t = math.tOut(s.level, N - 2); s.shown = Math.round(clamp(s.open - 5, 0, N)); s.hits = 0; s.low = [];
       const v = s.slopes[s.here];
       for (let i = 0; i < N; i++) { const miss = Math.abs(v[i] - TRUE_B) > s.t * s.se[i]; s.low.push(miss); if (i < s.shown && !miss) s.hits++; }
       s.lost = s.shown - s.hits;
     },
-    figure: (s) => `${s.hits} of ${s.shown}`,
-    say: (s) => (s.held ? `At ${said(s.level)} confidence, ${s.lost || "none"} of these hundred miss${s.lost === 1 ? "es" : ""}.` : `${s.lost === 1 ? "One interval misses" : s.lost + " intervals miss"} the truth. In practice nobody can tell which.`),
+    figure: (s) => (s.shown > 1 ? `${s.hits} of ${s.shown}` : `${fixed(s.slopes[s.here][0], 2)} \u00b1 ${fixed(s.t * s.se[0], 2)}`),
+    say: (s) => (s.held ? `At ${said(s.level)} confidence, ${s.lost || "none"} of these hundred miss${s.lost === 1 ? "es" : ""}.` : s.shown < 2 ? "One sample gives one interval around its slope." : s.shown < N ? "A new sample every time, and an interval around each slope." : `${s.lost} intervals miss the truth. In practice nobody can tell which.`),
     note: "95% is about the procedure over many samples, not about this one interval.",
     draw(p, s, box) {
-      const c = scale(box), v = s.slopes[s.here], room = box.phone ? 26 : 30, pitch = (box.h - room) / (N - 1), Y = (i) => (i ? box.y + (i - 0.5) * pitch : c.base - 6), o = { w: Math.min(1, pitch * 0.2), k: 0.4, glow: 0.01, tone: "ice" }, d = { r: Math.min(1.7, pitch * 0.34), k: 0.5, glow: 0, tone: "ice" };
+      const c = scale(box), v = s.slopes[s.here], room = box.small ? 26 : 30, pitch = (box.h - room) / (N - 1), Y = (i) => (i ? box.y + (i - 0.5) * pitch : c.base - 6), o = { w: Math.min(1, pitch * 0.2), k: 0.4, glow: 0.01, tone: "ice" }, d = { r: Math.min(1.7, pitch * 0.34), k: 0.5, glow: 0, tone: "ice" };
       p.as("truth").dash(c.X(TRUE_B), c.base + 2, c.X(TRUE_B), box.y - 4, { k: 0.5 });
       p.as("ci", { from: null });
       for (let i = 0; i < N; i++) {
@@ -233,11 +232,11 @@
       p.as("ends", { from: null });
       for (const g of [-1, 1]) { const x = clamp(c.X(v[0] + g * half), 6, box.W - 6); p.beam(x, Y(0) - 7, x, Y(0) + 7, { w: 1.1, k: 0.8, tone: "ice" }); }
       p.me(c.X(v[0]), Y(0));
-      for (const q of box.phone ? [0.4, 0.8, 1.2] : [0.4, 0.6, 0.8, 1, 1.2]) p.label("t" + q, c.X(q), box.foot, q === TRUE_B ? (box.phone ? "true 0.8" : "true slope 0.8") : fixed(q, 1), { align: "c", hot: q === TRUE_B });
+      for (const q of box.small ? [0.4, 0.8, 1.2] : [0.4, 0.6, 0.8, 1, 1.2]) p.label("t" + q, c.X(q), box.foot, q === TRUE_B ? (box.small ? "true 0.8" : "true slope 0.8") : fixed(q, 1), { align: "c", hot: q === TRUE_B });
       p.label("ours", Math.max(box.x, c.X(v[0] - half) - 12), Y(0), "ours", { align: "r", mid: true, hot: true });
     },
     touch: {
-      key: "level", min: 0.5, max: 0.999, step: 0.01, back: true, after: 5400, label: "Confidence level", hint: "Take the end of ours and widen it",
+      key: "level", min: 0.5, max: 0.999, step: 0.01, back: true, after: 6800, label: "Confidence level", hint: "Take the end of ours and widen it",
       at(s, box) { const c = scale(box), v = s.slopes[s.here][0]; return [clamp(c.X(v + s.t * s.se[0]), 20, box.W - 20), c.base - 6]; },
       of(x, y, s, box) { const v = s.slopes[s.here][0], t = Math.max(0.05, (scale(box).back(x) - v) / s.se[0]); return math.tIn(t, N - 2); },
       text: (s) => `${said(s.level)} confidence, ${s.hits} of ${s.shown} hold the truth`,
@@ -245,6 +244,6 @@
   };
 
   const film = { title: "Ordinary least squares", poster: "squares", make, pictures: [sample, squares, bowl, bell, intervals], pure: { N, REPS, TRUE_A, TRUE_B, SIGMA, ssrAt } };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("ols", film);
 })();
