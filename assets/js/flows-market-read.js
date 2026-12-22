@@ -6,7 +6,7 @@
   const { h, F, glyph } = UI, LX = UI.lux, ART = UI.marketArt;
 
   const PATH = "/api/flows/reading?market=1", AGAIN = 600000, LINGER = 110, REACH = 40;
-  const LEAST = Object.freeze({ any: 48, breadth: 60, sectors: 60, rates: 76, gamma: 64, gammaq: 64, five: 44, funds: 48, flagged: 40, corr: 40, groups: 44 }), MOST = Object.freeze({ any: 260, sectors: 280, rates: 150, five: 84, funds: 96, flagged: 84, corr: 60, groups: 90, calendar: 96 });
+  const MOST = Object.freeze({ any: 260, sectors: 280, rates: 150, five: 84, funds: 96, flagged: 84, groups: 90, calendar: 96 });
   const WEEK = Object.freeze(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]);
   const DAY = /^\d{4}-\d{2}-\d{2}$/, TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/, ROOTS = new Set(["SPX", "SPXW", "NDX", "NDXP", "RUT", "RUTW", "VIX", "VIXW", "XSP"]);
   const list = (v) => (Array.isArray(v) ? v : []);
@@ -15,9 +15,8 @@
   const VIEWS = Object.freeze({ breadth: "tide", funds: "tide", tide: "tide", vol: "volatility", sectors: "sectors", flagged: "flow" });
   const PAGES = Object.freeze({ boards: "/flows/long/", rates: "/flows/macro/", calendar: "/flows/events/", groups: "/flows/long/" });
   const NAMES = Object.freeze([
-    [/^index\.spy/, "SPY"], [/^index\.(?:small|size)/, "IWM"], [/^index\./, "QQQ"], [/^dealers\.qqq/, "QQQ"], [/^dealers\./, "SPY"],
-    [/^breadth\.lead/, "breadth.lead"], [/^flagged\.lead/, "flagged.lead"], [/^groups\.lead/, "groups.lead"], [/^groups\.far/, "groups.far"], [/^calendar\.report/, "calendar.report"],
-    [/^boards\.bull/, "boards.bull"], [/^boards\.bear/, "boards.bear"], [/^boards\.climb/, "boards.climb"],
+    [/^index\.spy/, "SPY"], [/^index\.(?:small|size)/, "IWM"], [/^index\./, "QQQ"], [/^dealers\./, "SPY"],
+    [/^breadth\.lead/, "breadth.lead"], [/^groups\.lead/, "groups.lead"], [/^calendar\.report/, "calendar.report"],
   ]);
 
   function addressOf(id, facts) {
@@ -26,11 +25,11 @@
       const f = hit[1].includes(".") ? facts && facts[hit[1]] : { v: hit[1] }, t = f && typeof f.v === "string" ? f.v.split(/, | and /)[0] : "";
       if (TICKER.test(t) && !ROOTS.has(t)) return "/flows/ticker/?t=" + encodeURIComponent(t);
     }
-    return VIEWS[kind] ? "/flows/market/#view=" + VIEWS[kind] : id.startsWith("boards.bear") ? "/flows/short/" : PAGES[kind] || "/flows/market/";
+    return VIEWS[kind] ? "/flows/market/#view=" + VIEWS[kind] : PAGES[kind] || "/flows/market/";
   }
 
   const whenOf = (r, now = Date.now()) => { const d = weekday(r.session), day = d !== null && now - Date.parse(r.session + "T00:00:00Z") > 6 * 864e5 ? F.day(r.session) : d; return d === null ? "" : r.slot === "mid" ? day + ", " + F.time(r.generatedAt) : day + (day === d ? "\u2019s close" : ", at the close"); };
-  const writtenBy = (r) => (r.by === "model" ? "Model wording" + (r.modelName ? ", " + r.modelName : "") + "; every figure printed by the site." : "Written from the figures; no model.");
+  const writtenBy = (r) => (r.by === "model" ? (r.modelName || "A model") + " chose what leads; the site wrote every sentence." : "Written from the figures; no model.");
   const whole = (t) => t.replace(/\b(Nasdaq|S&P) (?=\d)/g, "$1\u00a0").replace(/'/g, "\u2019");
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
   const LIMIT = /^(?:over |half is even|by size|above zero|below zero|0% is|a usual day is|a middling)/;
@@ -82,7 +81,7 @@
     const pic = picture(items, r);
     if (!pic) return null;
     const name = h("figcaption", { class: "mr-c" }, ART.said(pic.rest)), plot = h("a", { class: "mr-plot lx-plot", href: addressOf(pic.groups.get(pic.rest)[0], r.facts), tabindex: "-1", "aria-hidden": "true" });
-    const el = h("figure", { class: "mr-g", "data-pic": pic.rest, "data-least": pic.rest === "sectors" && pic.groups.get("sectors").includes("sectors.turnNet") ? 104 : LEAST[pic.rest] || LEAST.any }, name, plot), now = { kind: pic.rest, id: null, drawn: null };
+    const el = h("figure", { class: "mr-g", "data-pic": pic.rest, "data-least": ART.least(pic.rest, pic.groups.get(pic.rest)) }, name, plot), now = { kind: pic.rest, id: null, drawn: null };
     let own = null, W = 0;
     const paint = (host, w, H) => {
       W = w;
@@ -262,10 +261,10 @@
     const body = host.querySelector(".mk-body"), head = host.querySelector(".ui-mod-h"), meta = host.querySelector(".lx-meta"), wide = matchMedia("(min-width: 1200px) and (min-height: 760px)");
     const more = h("button", { class: "lx-ib mr-open", type: "button", "aria-label": "Open the market reading", "aria-haspopup": "dialog", title: "Open", onclick: (e) => openSheet(e.currentTarget) }, glyph("expand"));
     let r = null;
-    const placed = (place) => { host.removeAttribute("data-state"); host.dataset.place = place; };
+    const placed = (place) => { host.removeAttribute("data-state"); host.dataset.place = place; }, kept = (own) => { const n = own && !host.contains(document.activeElement) ? host.querySelector(".mr-open, .mr-row, .mr-none button") : null; if (n) n.focus({ preventScroll: true }); };
     const paint = () => {
       if (!r) return;
-      const was = host.dataset.place, place = wide.matches ? "column" : "row", own = host.contains(document.activeElement);
+      const place = wide.matches ? "column" : "row", own = host.contains(document.activeElement);
       placed(place);
       if (meta) meta.textContent = whenOf(r);
       if (place === "row") {
@@ -278,11 +277,15 @@
         fit(box);
         a.start();
       }
-      if (own && was && was !== place) host.querySelector(".mr-open, .mr-row").focus({ preventScroll: true });
+      kept(own);
+    };
+    const retry = () => {
+      host.dataset.state = "wait";
+      read(true).then((got) => { if (!got) empty(); kept(!document.activeElement || document.activeElement === document.body); });
     };
     const empty = () => {
       placed(wide.matches ? "column" : "row");
-      body.replaceChildren(h("div", { class: "mr-none" }, none === "failed" ? [h("p", null, "The reading did not load."), h("button", { class: "lx-btn", type: "button", onclick: () => { host.dataset.state = "wait"; read(true).then((got) => { if (!got) empty(); }); } }, "Retry")] : h("p", null, "The first reading comes with tonight\u2019s data.")));
+      body.replaceChildren(h("div", { class: "mr-none" }, none === "failed" ? [h("p", null, "The reading did not load."), h("button", { class: "lx-btn", type: "button", onclick: retry }, "Retry")] : h("p", null, "The first reading comes with tonight\u2019s data.")));
     };
     users.add((next) => { r = next; paint(); });
     body.addEventListener("click", follow);

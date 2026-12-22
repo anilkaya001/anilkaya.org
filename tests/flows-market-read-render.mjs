@@ -9,42 +9,46 @@ import { openHome } from "./lib/home-fixtures.mjs";
 import { luxFaults, luxRead, readWith } from "./lib/lux-audit.mjs";
 import { TOLD, bodyOf, nightReading, runningReading } from "./lib/market-read-world.mjs";
 
+const PART = /^--part=([12])\/2$/.exec(process.argv[2] || ""), on = (n) => !PART || Number(PART[1]) === n;
+if (process.argv[2] && !PART) throw new Error("this suite runs in two parts: --part=1/2, the steps, and --part=2/2, the planted builds");
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8"), ONLY = process.env.MR_ONLY ? new RegExp(process.env.MR_ONLY) : null;
-const W = build({ seed: 3 }), R = { sector: nightReading(W.last), narrow: nightReading(W.last, TOLD.narrow), quiet: nightReading(W.last, TOLD.quiet), funds: nightReading(W.last, TOLD.funds), running: runningReading(W) };
+const W = build({ seed: 3 }), R = { sector: nightReading(W.last), narrow: nightReading(W.last, TOLD.narrow), quiet: nightReading(W.last, TOLD.quiet), duet: nightReading(W.last, TOLD.duet), funds: nightReading(W.last, TOLD.funds), running: runningReading(W), dated: runningReading(W, TOLD.quiet) };
 const FORBIDDEN = /\b(?:will|should|shall|expect|likely|forecast|predict|target|tape|unusual|conviction)\b|vendor|undefined|NaN|\bnull\b/i, READ = "/assets/js/flows-market-read.js";
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const said = (x) => ({ text: x.text, chips: x.marks.map(([a, b, id]) => [id, x.text.slice(a, b)]) });
-const lines = (r) => [...r.points, ...(r.tension && !r.tension.none ? [r.tension] : []), ...r.watch].map(said);
-const report = (r) => r.facts["calendar.report"].v;
-const PLACE = [[/^index\.(?:day|times|since)$/, () => "/flows/ticker/?t=QQQ"], [/^index\.spy/, () => "/flows/ticker/?t=SPY"], [/^index\.(?:small|size)/, () => "/flows/ticker/?t=IWM"], [/^(?:tide|breadth|funds)\./, () => "/flows/market/#view=tide"], [/^sectors\./, () => "/flows/market/#view=sectors"],
-  [/^vol\./, () => "/flows/market/#view=volatility"], [/^dealers\./, () => "/flows/ticker/?t=SPY"], [/^calendar\.release/, () => "/flows/events/"], [/^calendar\.report/, (r) => "/flows/ticker/?t=" + report(r)]];
+const lines = (r) => [...r.points, ...(r.tension ? [{ marks: [], ...r.tension }] : []), ...r.watch].map(said);
+const named = (id) => (r) => "/flows/ticker/?t=" + r.facts[id].v.split(/, | and /)[0];
+const PLACE = [[/^breadth\.lead/, named("breadth.lead")], [/^groups\.lead/, named("groups.lead")], [/^rates\./, () => "/flows/macro/"], [/^flagged\./, () => "/flows/market/#view=flow"], [/^boards\./, () => "/flows/long/"],
+  [/^index\.(?:day|times|since)$/, () => "/flows/ticker/?t=QQQ"], [/^index\.spy/, () => "/flows/ticker/?t=SPY"], [/^index\.(?:small|size)/, () => "/flows/ticker/?t=IWM"], [/^(?:tide|breadth|funds)\./, () => "/flows/market/#view=tide"], [/^sectors\./, () => "/flows/market/#view=sectors"],
+  [/^vol\./, () => "/flows/market/#view=volatility"], [/^dealers\./, () => "/flows/ticker/?t=SPY"], [/^calendar\.release/, () => "/flows/events/"], [/^calendar\.report/, named("calendar.report")]];
 const placeOf = (id, r) => PLACE.find(([re]) => re.test(id))[1](r);
 
-const browser = await launch();
+const browser = await launch(), wrong = [];
 let checks = 0;
 
 const look = (page, root) => page.evaluate((sel) => {
-  const box = document.querySelector(sel), seen = (n) => Boolean(n) && n.checkVisibility(), said = (t) => t.replace(/\u2060/g, "").replace(/\u00a0/g, " "), bare = (n) => { const c = n.cloneNode(true); c.querySelectorAll(".mr-k").forEach((k) => k.remove()); return said(c.textContent).trim(); };
+  const box = document.querySelector(sel), seen = (n) => Boolean(n) && n.checkVisibility(), said = (t) => t.replace(/\u2060/g, "").replace(/\u00a0/g, " ").replace(/\u2019/g, "'"), one = (q) => { const n = box.querySelector(q); return seen(n) ? said(n.innerText).trim() : null; };
   if (!box) return null;
   const a = box.querySelector(".mr-a"), t = box.querySelector(".mr-t"), words = (n) => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), r = document.createRange(), out = []; while (w.nextNode()) { r.selectNodeContents(w.currentNode); out.push(...r.getClientRects()); } return out; };
   const cut = (n) => { const b = n.getBoundingClientRect(); return words(n).some((q) => q.top < b.top - 1 || q.bottom > b.bottom + 1 || q.left < b.left - 1 || q.right > b.right + 1); };
   return {
-    thesis: t && said(t.textContent), words: box.innerText, tags: [...new Set([...box.querySelectorAll("*")].map((n) => n.tagName.toLowerCase()))],
-    lines: [...box.querySelectorAll(".mr-x")].map((n) => ({ text: bare(n), chips: [...n.querySelectorAll(".mr-f")].map((c) => [c.dataset.f, said(c.textContent)]) })), leads: [...box.querySelectorAll(".mr-x .mr-k")].map((k) => k.textContent), foot: [...box.querySelectorAll(".mr-u")].filter(seen).map((n) => said(n.textContent)),
-    chips: [...box.querySelectorAll(".mr-f")].map((c) => ({ id: c.dataset.f, href: c.getAttribute("href"), told: c.getAttribute("aria-description"), size: ["width", "height"].map((k) => Math.round(c.getBoundingClientRect()[k] * 10) / 10) })),
+    thesis: t && said(t.textContent), rate: one(".mr-o"), late: one(".mr-b"), words: box.innerText, tags: [...new Set([...box.querySelectorAll("*")].map((n) => n.tagName.toLowerCase()))],
+    lines: [...box.querySelectorAll(".mr-x")].map((n) => ({ text: said(n.textContent), chips: [...n.querySelectorAll(".mr-f")].map((c) => [c.dataset.f, said(c.textContent)]) })), leads: [...box.querySelectorAll(".mr-k")].filter(seen).map((k) => k.textContent), foot: [...box.querySelectorAll(".mr-u, .mr-y > .is-on")].filter(seen).map((n) => said(n.innerText)),
+    aside: [...box.querySelectorAll(".mr-2")].filter((n) => !seen(n)).map((n) => seen(n.closest(".mr-p").querySelector(".mr-g"))), drawable: box.querySelectorAll(".mr-g").length,
+    chips: [...box.querySelectorAll(".mr-f")].filter(seen).map((c) => ({ id: c.dataset.f, href: c.getAttribute("href"), told: said(c.getAttribute("aria-description")), size: ["width", "height"].map((k) => Math.round(c.getBoundingClientRect()[k] * 10) / 10) })),
     pics: [...box.querySelectorAll(".mr-g")].filter(seen).map((g) => { const p = g.querySelector(".mr-plot"), s = p.querySelector("svg"); return { kind: g.dataset.pic, h: p.clientHeight, w: p.clientWidth, drawn: s ? [s.viewBox.baseVal.width, s.viewBox.baseVal.height] : null, says: g.querySelector(".mr-c").textContent }; }),
-    whole: a ? { h: a.offsetHeight, room: box.querySelector(".mr").clientHeight, cut: [...a.querySelectorAll(".mr-t, .mr-x, .mr-u")].filter((n) => seen(n) && cut(n)).map((n) => n.textContent.slice(0, 60)) } : null,
+    whole: a ? { h: a.offsetHeight + (box.querySelector(".mr-y") ? box.querySelector(".mr-y").offsetHeight : 0), room: box.querySelector(".mr").clientHeight, cut: [...a.querySelectorAll(".mr-t, .mr-o > span:last-child, .mr-x, .mr-u")].filter((n) => seen(n) && cut(n)).map((n) => n.textContent.slice(0, 60)) } : null,
   };
 }, root);
 
 const lamps = (page, root) => page.evaluate(async (sel) => {
-  const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), box = document.querySelector(sel), out = [], said = (t) => t.replace(/\u2060/g, "").replace(/\u00a0/g, " ");
-  const state = (block) => { const g = block.querySelector(".mr-g"), s = g.querySelector("svg"); return { says: said(g.querySelector(".mr-c").textContent), on: [...block.querySelectorAll(".mr-f.is-lit")].map((c) => c.dataset.f), has: s.classList.contains("has-lit"), marks: [...s.querySelectorAll(".mr-m")].map((m) => ({ ids: m.dataset.f.split(" "), lit: m.classList.contains("is-lit"), texts: [...(m.tagName.toLowerCase() === "text" ? [m] : m.querySelectorAll("text"))].map((x) => said(x.textContent)) })) }; };
+  const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), box = document.querySelector(sel), out = [], said = (t) => t.replace(/\u2060/g, "").replace(/\u00a0/g, " ").replace(/\u2019/g, "'"), foot = () => { const n = box.querySelector(".mr-y > .is-on"); return n ? said(n.textContent) : null; };
+  const state = (block) => { const g = block.querySelector(".mr-g"), s = g.querySelector("svg"); return { says: said(g.querySelector(".mr-c").textContent), foot: foot(), on: [...block.querySelectorAll(".mr-f.is-lit")].map((c) => c.dataset.f), has: s.classList.contains("has-lit"), marks: [...s.querySelectorAll(".mr-m")].map((m) => ({ ids: m.dataset.f.split(" "), lit: m.classList.contains("is-lit"), texts: [...(m.tagName.toLowerCase() === "text" ? [m] : m.querySelectorAll("text"))].map((x) => said(x.textContent)) })) }; };
   for (const block of box.querySelectorAll(".mr-p")) {
     const g = block.querySelector(".mr-g");
     if (!g || !g.checkVisibility()) continue;
     const rest = state(block), chips = [];
-    for (const c of block.querySelectorAll(".mr-f")) { c.focus({ preventScroll: true }); await frames(); chips.push({ id: c.dataset.f, text: said(c.textContent), ...state(block) }); c.blur(); }
+    for (const c of [...block.querySelectorAll(".mr-f")].filter((n) => n.checkVisibility())) { c.focus({ preventScroll: true }); await frames(); chips.push({ id: c.dataset.f, text: said(c.textContent), ...state(block) }); c.blur(); }
     await new Promise((r) => setTimeout(r, 220));
     out.push({ pic: g.dataset.pic, rest, chips, after: state(block) });
   }
@@ -55,18 +59,20 @@ const until = (page, f, arg, ms = 20000) => page.waitForFunction(f, arg, { timeo
 const columned = async (page) => { const got = await until(page, () => { const p = document.getElementById("mkRead"); return p && !p.dataset.state && p.dataset.place && p.querySelector(".mr-t"); }); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(250); return got; };
 const floored = (page) => until(page, () => { const p = document.getElementById("mkFloor"); return p && !p.dataset.state; }, null, 30000);
 
-function argued(t, g, r, where) {
+function argued(t, g, r, where, { column = false } = {}) {
+  const gaps = r.unknown.length, shut = column && gaps > 0 && !g.leads.includes("Not known"), last = g.foot[g.foot.length - 1] || "";
   t(g && g.thesis === r.thesis.text, where + "the reading's sentence stands first, as it was written", g && g.thesis);
+  t(g.rate === (r.often ? r.often.text : null), where + "how often it held stands under it, when it was counted", g.rate);
   t(JSON.stringify(g.lines) === JSON.stringify(lines(r)), where + "every line is the stored line and every figure in it is a chip", g.lines.filter((x, i) => JSON.stringify(x) !== JSON.stringify(lines(r)[i])).slice(0, 2));
-  t(g.leads.join() === [...(r.tension && !r.tension.none ? ["Against it"] : []), ...(r.watch.length ? ["Watch"] : [])].join(), where + "what disagrees and what to watch are named", g.leads);
-  t(r.unknown.every((u) => g.foot.some((x) => x.includes(u.title + ": " + u.reason + "."))) && (r.unknown.length > 0) === g.foot.some((x) => x.startsWith("Not known")), where + "what is not known is said with its reason", g.foot);
-  t(Boolean(r.tension && r.tension.none) === g.foot.some((x) => x.trim() === "Nothing else measured here disagrees with that."), where + "and a day nothing disagrees with says so", g.foot);
-  t(!r.note || g.foot[g.foot.length - 1].includes(r.note), where + "the dealer convention stands at the foot", g.foot);
+  t(g.leads.join() === [...(r.tension ? ["Against it"] : []), ...(r.watch.length ? ["Watch"] : []), ...(gaps && !shut ? ["Not known"] : [])].join(), where + "what disagrees, what to watch and what is not known are named", g.leads);
+  t(shut ? last.endsWith(gaps === 1 ? " One thing not known." : " " + gaps + " things not known.") : r.unknown.every((u) => g.foot.includes(u.text)), where + "what is not known is said with its reason, or counted at the foot where there is no room", g.foot);
+  t(!r.note || last.includes(r.note), where + "the dealer convention stands at the foot", g.foot);
+  t(last.includes(r.by === "model" ? " chose what leads; the site wrote every sentence." : "Written from the figures; no model."), where + "and so does who wrote it", g.foot);
   t(g.chips.every((c) => c.href === placeOf(c.id, r)), where + "a chip leads to where its instrument lives", g.chips.filter((c) => c.href !== placeOf(c.id, r)).map((c) => [c.id, c.href]));
   t(g.chips.every((c) => c.told.startsWith(r.facts[c.id].label) && (!r.facts[c.id].note || c.told.includes(r.facts[c.id].note))), where + "and says what it measures, by which yardstick");
   t(g.chips.every((c) => Math.min(...c.size) >= 24), where + "a figure is a target a pointer can hit", g.chips.filter((c) => Math.min(...c.size) < 24).map((c) => [c.id, c.size]));
   t(!FORBIDDEN.test(g.words), where + "in the house's words", FORBIDDEN.exec(g.words));
-  const long = [g.thesis, ...g.lines.map((x) => x.text), ...g.foot].flatMap((x) => x.split(/(?<=[.!?])\s+/)).filter((s) => s.split(/\s+/).length > 14);
+  const long = [...(r.thesis.also ? [] : [g.thesis]), ...g.lines.map((x) => x.text), ...g.foot].flatMap((x) => x.split(/(?<=[.!?])\s+/)).filter((s) => s.split(/\s+/).length > 14);
   t(long.length === 0, where + "in sentences of fourteen words or fewer", long);
 }
 
@@ -76,11 +82,11 @@ function pictured(t, seen, r, where) {
     const f = r.facts[c.id], lit = c.marks.filter((m) => m.lit);
     t(lit.length > 0 && c.marks.every((m) => m.lit === m.ids.includes(c.id)) && c.has, where + "a chip lights its own mark and no other", [b.pic, c.id, c.marks.map((m) => [m.ids.join(" "), m.lit])]);
     t(c.on.length > 0 && c.on.every((x) => x === c.id), where + "and is lit itself", [c.id, c.on]);
-    t([f.label, f.note].filter(Boolean).some((x) => c.says.toLowerCase().includes(x.toLowerCase())), where + "the caption names the figure's yardstick", [c.id, c.says]);
+    t([f.label, f.note].filter(Boolean).some((x) => (c.foot || c.says).toLowerCase().includes(x.toLowerCase())), where + "the page names the figure's yardstick", [c.id, c.foot, c.says]);
     t(c.marks.flatMap(figures).every(own), where + "no picture prints a figure the reading does not hold", c.marks.flatMap(figures).filter((x) => !own(x)));
   }
   t(seen.length > 0 && seen.some((b) => b.chips.some((c) => /\d/.test(c.text) && c.marks.some((m) => m.lit && m.texts.some((x) => x.includes(c.text))))), where + "a figure is printed beside its own mark");
-  t(seen.every((b) => b.after.says === b.rest.says && !b.after.has && b.after.on.length === 0 && JSON.stringify(b.after.marks) === JSON.stringify(b.rest.marks)), where + "a picture comes to rest as it was", seen.map((b) => [b.rest.says, b.after.says]));
+  t(seen.every((b) => b.after.says === b.rest.says && b.after.foot === b.rest.foot && !b.after.has && b.after.on.length === 0 && JSON.stringify(b.after.marks) === JSON.stringify(b.rest.marks)), where + "a picture comes to rest as it was", seen.map((b) => [b.rest.says, b.after.says]));
 }
 
 const laws = async (page, t, where, { focus = 16, words = true } = {}) => {
@@ -95,11 +101,11 @@ const clean = async (page, t, root, where) => {
 
 async function column(page, t, v) {
   t(await columned(page) && await page.locator("#mkRead").getAttribute("data-place") === "column", "a desk shows the whole reading beside the Floor");
-  argued(t, await look(page, "#mkRead"), v.r, "");
+  argued(t, await look(page, "#mkRead"), v.r, "", { column: true });
   pictured(t, await lamps(page, "#mkRead"), v.r, "");
 }
 
-const FITS = [[1440, 900, 2], [1920, 1080, 4], [2560, 1440, 4], [1680, 900, 2], [1280, 800, 0], [1440, 900, 2]];
+const FITS = [[1440, 900, 3], [1920, 1080, 5], [2560, 1440, 5], [1680, 900, 3], [1440, 820, 2], [1280, 800, 1], [1440, 900, 3]];
 const drawnAll = (page) => until(page, () => [...document.querySelectorAll("#mkRead .mr-g")].filter((g) => g.checkVisibility()).every((g) => { const p = g.querySelector(".mr-plot"), s = p.querySelector("svg"); return s && s.viewBox.baseVal.width === p.clientWidth && s.viewBox.baseVal.height === p.clientHeight; }), null, 8000);
 async function fitted(page, t) {
   await columned(page);
@@ -111,12 +117,12 @@ async function fitted(page, t) {
     await drawnAll(page);
     const g = await look(page, "#mkRead"), at = width + " by " + height + ": ";
     t(g.whole && g.whole.h <= g.whole.room + 0.5 && g.whole.cut.length === 0, at + "the whole argument is on the screen, no line cut", g.whole);
-    t(g.pics.length >= least && g.pics.every((p) => p.h >= 44 && p.drawn && Math.abs(p.drawn[0] - p.w) < 1 && Math.abs(p.drawn[1] - p.h) < 1), at + "with as many pictures as its height holds, each drawn at its own size", g.pics);
-    t(g.lines.length === first.lines.length && g.thesis === first.thesis, at + "a picture gives way before a sentence does");
+    t(g.pics.length >= Math.min(least, g.drawable) && g.pics.every((p) => p.h >= 44 && p.drawn && Math.abs(p.drawn[0] - p.w) < 1 && Math.abs(p.drawn[1] - p.h) < 1), at + "with as many pictures as its height holds, each drawn at its own size", g.pics);
+    t(g.lines.length === first.lines.length && g.thesis === first.thesis && g.aside.every(Boolean), at + "a second sentence steps aside only beside its own picture", g.aside);
   }
   t(JSON.stringify(await look(page, "#mkRead")) === JSON.stringify(first), "the first size again is the first column again");
   await page.setViewportSize({ width: 1280, height: 720 });
-  t(await until(page, () => document.getElementById("mkRead").dataset.place === "row", null, 4000) && await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.getElementById("mkRead").getBoundingClientRect().height < 80), "a window too low for the argument shows its one line", await page.locator("#mkRead").getAttribute("data-place"));
+  t(await until(page, () => document.getElementById("mkRead").dataset.place === "row", null, 4000) && await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.getElementById("mkRead").getBoundingClientRect().height < 100), "a window too low for the argument shows its claim and one fact", await page.locator("#mkRead").getAttribute("data-place"));
 }
 async function titled(page, t) {
   await columned(page);
@@ -157,12 +163,15 @@ async function titled(page, t) {
 }
 async function widened(page, t) {
   await columned(page);
-  const seen = [];
-  await page.setViewportSize({ width: 1210, height: 900 });
-  await page.waitForTimeout(300);
-  await drawnAll(page);
-  for (const height of [900, 940, 900]) { await page.setViewportSize({ width: 1960, height }); await page.waitForTimeout(300); await drawnAll(page); seen.push(JSON.stringify((await look(page, "#mkRead")).pics)); }
-  t(seen[0] === seen[2], "a wider pane is measured again, not only a taller one", [seen[0], seen[2]]);
+  const at = async (width, height) => { await page.setViewportSize({ width, height }); await page.waitForTimeout(300); await drawnAll(page); return page.evaluate(() => [document.querySelector("#mkRead .mk-body").clientHeight, JSON.stringify([...document.querySelectorAll("#mkRead .mr-g")].map((g) => (g.checkVisibility() ? g.querySelector(".mr-plot").clientHeight : 0)))]); };
+  const own = [];
+  for (const width of [1960, 1680, 1440, 1320, 1210]) { await at(width, 940); own.push([width, ...(await at(width, 900))]); }
+  const pair = own.flatMap((a, i) => own.slice(i + 1).filter((b) => b[1] === a[1] && b[2] !== a[2]).map((b) => [a, b]))[0];
+  t(Boolean(pair), "two widths of one height hold different pictures, so this step can tell", own);
+  if (!pair) return;
+  await at(pair[1][0], 900);
+  const got = await at(pair[0][0], 900);
+  t(got[1] === pair[0][2], "a wider pane is measured again, not only a taller one", [got[1], pair[0][2]]);
 }
 async function long(page, t) {
   await columned(page);
@@ -172,14 +181,14 @@ async function long(page, t) {
   await page.mouse.move(at[0], at[1]);
   await page.mouse.wheel(0, 3000);
   await page.waitForTimeout(400);
-  const g = await page.evaluate(() => { const b = document.querySelector("#mkRead .mr"), f = b.querySelector(".is-foot"); return { over: b.hasAttribute("data-over"), pics: [...b.querySelectorAll(".mr-g")].filter((n) => n.checkVisibility()).length, foot: f.getBoundingClientRect().bottom <= b.getBoundingClientRect().bottom + 0.5, page: document.documentElement.scrollHeight <= innerHeight + 1, out: [...b.querySelectorAll(".mr-f")].filter((c) => { const q = c.getBoundingClientRect(), w = b.getBoundingClientRect(); return q.left < w.left || q.right > w.left + b.clientWidth; }).map((c) => c.textContent) }; });
+  const g = await page.evaluate(() => { const b = document.querySelector("#mkRead .mr"), f = b.querySelector(".mr-y"); return { over: b.hasAttribute("data-over"), pics: [...b.querySelectorAll(".mr-g")].filter((n) => n.checkVisibility()).length, foot: f.getBoundingClientRect().bottom <= b.getBoundingClientRect().bottom + 0.5, page: document.documentElement.scrollHeight <= innerHeight + 1, out: [...b.querySelectorAll(".mr-f")].filter((c) => { const q = c.getBoundingClientRect(), w = b.getBoundingClientRect(); return q.left < w.left || q.right > w.left + b.clientWidth; }).map((c) => c.textContent) }; });
   t(g.over && g.pics === 0 && g.foot && g.page, "the longest argument in the lowest window is read by scrolling its own pane", g);
   t(g.out.length === 0, "and the pane that scrolls cuts no figure at its side", g.out);
 }
 
 async function pointed(page, t, v) {
   await columned(page);
-  const id = "sectors.turnNet", chip = page.locator('#mkRead .mr-f[data-f="' + id + '"]').first(), block = page.locator("#mkRead .mr-p").first(), state = () => block.evaluate((b) => ({ says: b.querySelector(".mr-c").textContent, on: [...b.querySelectorAll(".mr-f.is-lit")].map((c) => c.dataset.f), lit: [...b.querySelectorAll(".mr-m.is-lit")].map((m) => m.dataset.f) }));
+  const id = "sectors.turnNet", chip = page.locator('#mkRead .mr-f[data-f="' + id + '"]').first(), block = page.locator("#mkRead .mr-p").first(), state = () => block.evaluate((b) => ({ says: document.querySelector("#mkRead .mr-y > .is-on").textContent, on: [...b.querySelectorAll(".mr-f.is-lit")].map((c) => c.dataset.f), lit: [...b.querySelectorAll(".mr-m.is-lit")].map((m) => m.dataset.f) }));
   const rest = await state();
   await chip.hover();
   const over = await state(), at = await block.evaluate((b, k) => { const m = [...b.querySelectorAll(".mr-m")].filter((n) => n.dataset.f.split(" ").includes(k)).flatMap((n) => [...n.querySelectorAll("circle, path, rect, line")]).map((n) => n.getBoundingClientRect()).filter((q) => q.width + q.height > 0).sort((a, c) => a.width * a.height - c.width * c.height)[0]; return [m.right, (m.top + m.bottom) / 2]; }, id);
@@ -215,23 +224,25 @@ async function tabbed(page, t, v) {
     walked.push(now);
     await page.keyboard.press("Tab");
   }
-  t(walked.join() === lines(v.r).flatMap((x) => x.chips.map((c) => c[0])).join(), "Tab walks the chips in reading order and no picture stops it", walked);
+  const shown = (await look(page, "#mkRead")).chips.map((c) => c.id), all = lines(v.r).flatMap((x) => x.chips.map((c) => c[0]));
+  t(walked.length > 4 && walked.join() === shown.join() && shown.every((id) => all.includes(id)), "Tab walks the chips in reading order and no picture stops it", [walked, shown]);
 }
 
 async function turned(page, t) {
   await columned(page);
   await page.locator("#mkRead .mr-f").nth(2).focus();
-  const at = () => page.evaluate(() => { const a = document.activeElement; return a && a.closest("#mkRead") ? a.className.split(" ")[0] : null; });
+  const at = () => page.evaluate(() => { const a = document.activeElement; return a && a.closest("#mkRead") ? ["mr-row", "mr-open", "mr-f"].find((k) => a.classList.contains(k)) || a.className : null; });
   const to = async (width, place) => { await page.setViewportSize({ width, height: 900 }); await until(page, (p) => document.getElementById("mkRead").dataset.place === p, place, 4000); await page.waitForTimeout(700); return at(); };
   t(await to(1100, "row") === "mr-row", "a pane that changes its form keeps the focus it held, from the column to its line", await at());
-  t(await to(1440, "column") === "mr-f", "a pane that changes its form keeps the focus it held, from its line to the column", await at());
+  t(await to(1440, "column") === "mr-open", "a pane that changes its form keeps the focus it held, from its line to the column", await at());
   await page.evaluate(() => document.activeElement.blur());
   t(await to(1100, "row") === null && await to(1440, "column") === null, "and it takes no focus it did not hold", await at());
 }
 async function row(page, t, v) {
-  t(await columned(page) && await page.locator("#mkRead").getAttribute("data-place") === "row", "a narrow screen shows one line");
-  const g = await page.evaluate(() => { const p = document.getElementById("mkRead"), b = p.querySelector("button.mr-row"), q = p.getBoundingClientRect(), f = document.getElementById("mkFloor").getBoundingClientRect(); return { text: b && b.innerText.trim(), n: p.querySelectorAll("button, a").length, h: q.height, above: q.bottom <= f.top + 0.5, pops: b && b.getAttribute("aria-haspopup") }; });
-  t(g.text === v.r.thesis.text && g.n === 1 && g.above && g.pops === "dialog", "the reading's sentence, above the Floor", g);
+  t(await columned(page) && await page.locator("#mkRead").getAttribute("data-place") === "row", "a narrow screen shows the claim and one fact");
+  const g = await page.evaluate(() => { const p = document.getElementById("mkRead"), b = p.querySelector("button.mr-row"), q = p.getBoundingClientRect(), f = document.getElementById("mkFloor").getBoundingClientRect(), said = (n) => n.textContent.replace(/\u00a0/g, " ").replace(/\u2019/g, "'"); return { claim: said(b.querySelector(".mr-t")), under: said(b.querySelector(".mr-l")), n: p.querySelectorAll("button, a").length, above: q.bottom <= f.top + 0.5, pops: b.getAttribute("aria-haspopup") }; });
+  const p = v.r.points[0];
+  t(g.claim === v.r.thesis.text && g.under === (p.cut ? p.text.slice(0, p.cut) : p.text) && g.n === 1 && g.above && g.pops === "dialog", "the reading's sentence and its first fact, above the Floor", g);
 }
 
 async function sheet(page, t, v) {
@@ -244,7 +255,7 @@ async function sheet(page, t, v) {
   argued(t, g, v.r, "sheet: ");
   t(g.pics.length >= wanted - 1 && g.pics.every((p) => p.drawn && Math.abs(p.drawn[0] - p.w) < 1), "each point's picture is drawn", g.pics);
   pictured(t, await lamps(page, "#mrSheet"), v.r, "sheet: ");
-  const end = await page.evaluate(async () => { const d = document.getElementById("mrSheet"), b = [d, ...d.querySelectorAll("*")].find((n) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)); if (b) { b.scrollTop = b.scrollHeight; await new Promise((r) => requestAnimationFrame(r)); } const f = d.querySelector(".is-foot").getBoundingClientRect(), q = d.getBoundingClientRect(); return { foot: f.bottom, end: Math.min(q.bottom, innerHeight), wide: Math.max(...[...d.querySelectorAll(".lx-sheet-b, .mr, .mr-a")].map((n) => n.scrollWidth - n.clientWidth)) }; });
+  const end = await page.evaluate(async () => { const d = document.getElementById("mrSheet"), b = [d, ...d.querySelectorAll("*")].find((n) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)); if (b) { b.scrollTop = b.scrollHeight; await new Promise((r) => requestAnimationFrame(r)); } const f = d.querySelector(".is-foot").getBoundingClientRect(), q = d.getBoundingClientRect(); return { foot: f.bottom, end: Math.min(q.bottom, innerHeight), wide: Math.max(0, ...[d, ...d.querySelectorAll("*")].filter((n) => !n.closest("svg") && /auto|scroll/.test(getComputedStyle(n).overflowX)).map((n) => n.scrollWidth - n.clientWidth)) }; });
   t(end.foot <= end.end + 0.5 && end.wide <= 0, "and reads to its last line without moving sideways", end);
   await laws(page, t, "sheet: ");
   await clean(page, t, "#mrSheet", "sheet: ");
@@ -266,11 +277,48 @@ async function touched(page, t) {
   t(await until(page, () => /view=sectors/.test(location.hash) && !document.getElementById("mrSheet").open && document.getElementById("mkT-sectors").getAttribute("aria-selected") === "true", null, 4000), "a second one goes there, and the sheet is out of the way", page.url());
 }
 
-async function gone(page, t) {
+const EMPTY = Object.freeze({ pending: "The first reading comes with tonight's data.", failed: "The reading did not load." });
+async function bare(page, t, v) {
   await floored(page);
-  await until(page, () => !document.getElementById("mkRead"), null, 12000);
-  const g = await page.evaluate(() => { const p = document.getElementById("mkRead"), f = document.getElementById("mkFloor").getBoundingClientRect(), s = document.getElementById("mkP-floor").getBoundingClientRect(); return { pane: Boolean(p), wide: Math.round(s.width - f.width) }; });
-  t(!g.pane && g.wide === 0, "with no reading the Floor has the page to itself", g);
+  t(await until(page, () => document.querySelector("#mkRead .mr-none"), null, 12000), "a pane with no reading says so");
+  const g = await page.evaluate(() => { const p = document.getElementById("mkRead"), q = p.getBoundingClientRect(), f = document.getElementById("mkFloor").getBoundingClientRect(); return { says: p.querySelector(".mr-none p").textContent.replace(/\u2019/g, "'"), name: p.querySelector("h2").textContent, acts: [...p.querySelectorAll("button, a")].map((b) => b.textContent), beside: q.right <= f.left + 0.5 || q.bottom <= f.top + 0.5, state: p.dataset.state || null }; }), failed = v.failed;
+  t(g.says === (failed ? EMPTY.failed : EMPTY.pending) && g.name === "Market reading" && g.acts.join() === (failed ? "Retry" : "") && g.beside && g.state === null, "in one plain sentence, with a way to ask again only when the read failed", g);
+  const moved = (await shifts(page)).filter((q) => q[0] >= 0.0005);
+  t(moved.length === 0, "and the page around it did not move", moved);
+}
+async function healed(page, t, v) {
+  const was = await places(page, ["mkHero", "mkStage", "mkFloor", "mkRead"]);
+  await page.locator("#mkRead .mr-none button").focus();
+  await page.keyboard.press("Enter");
+  t(await until(page, () => document.querySelector("#mkRead .mr-none button") && !document.getElementById("mkRead").dataset.state && document.activeElement === document.querySelector("#mkRead .mr-none button"), null, 6000), "a retry that fails again keeps the button and the focus on it", await page.evaluate(() => document.activeElement && document.activeElement.outerHTML.slice(0, 80)));
+  v.fail.down = false;
+  await page.keyboard.press("Enter");
+  t(await until(page, (x) => ((document.querySelector("#mkRead .mr-t") || {}).textContent || "").replace(/\u00a0/g, " ").replace(/\u2019/g, "'") === x, v.r.thesis.text, 6000), "Retry brings the reading");
+  t(await page.evaluate(() => document.activeElement && (document.activeElement.classList.contains("mr-open") || document.activeElement.classList.contains("mr-row"))), "the focus stays in the pane", await page.evaluate(() => document.activeElement && document.activeElement.outerHTML.slice(0, 80)));
+  t(JSON.stringify(await places(page, ["mkHero", "mkStage", "mkFloor", "mkRead"])) === JSON.stringify(was), "and nothing around it moves");
+}
+
+async function opened(page, t, v) {
+  await columned(page);
+  await page.locator("#mkRead .mr-open").focus();
+  await page.keyboard.press("Enter");
+  t(await until(page, () => document.getElementById("mrSheet") && document.getElementById("mrSheet").open), "the column opens whole from its own button");
+  await page.waitForTimeout(300);
+  argued(t, await look(page, "#mrSheet"), v.r, "from the column: ");
+  await page.keyboard.press("Escape");
+  t(await page.evaluate(() => !document.getElementById("mrSheet").open && document.activeElement && document.activeElement.classList.contains("mr-open")), "Escape gives the button back its focus");
+}
+async function counted(page, t, v) {
+  await columned(page);
+  const g = await page.evaluate(() => { const p = document.querySelector("#mkRead .mr-o"), s = p.querySelector(".mr-yr svg"), y = p.querySelector(".mr-yr").getBoundingClientRect(), top = (q) => document.querySelector("#mkRead " + q).getBoundingClientRect(); return { drawn: s && [s.viewBox.baseVal.width, s.viewBox.baseVal.height], box: [p.querySelector(".mr-yr").clientWidth, p.querySelector(".mr-yr").clientHeight], inside: y.left >= top(".mr").left - 0.5 && y.right <= top(".mr").right + 0.5, between: top(".mr-t").bottom <= y.top + 0.5 && p.getBoundingClientRect().bottom <= top(".mr-ps .mr-p").top + 0.5 }; });
+  t(g.drawn && Math.abs(g.drawn[0] - g.box[0]) < 1 && Math.abs(g.drawn[1] - g.box[1]) < 1 && g.box[1] === 14 && g.inside && g.between, "the past closes are drawn under the claim, at their own size", g);
+  void v;
+}
+async function behind(page, t, v) {
+  await columned(page);
+  const g = await look(page, "#mkRead"), row = await page.evaluate(() => { const n = document.querySelector("#mkRead .mr-l"); return n && n.textContent.replace(/\u2019/g, "'"); });
+  t(g.late === LATE.text || row === LATE.text, "A NIGHT RUN THAT DID NOT FINISH IS SAID BEFORE THE CLAIM", [g.late, row]);
+  void v;
 }
 
 async function arrived(page, t, v) {
@@ -294,7 +342,9 @@ async function again(page, t, v) {
   t(asks() === 1, "and none within ten minutes", asks());
   v.over.reading = bodyOf(R.narrow, W.now + 602000);
   await page.clock.fastForward(301000);
-  t(await until(page, (x) => (document.querySelector("#mkRead .mr-t") || {}).textContent === x, R.narrow.thesis.text, 6000) && asks() === 2, "a newer reading takes the column's place", [asks(), await page.locator("#mkRead .mr-t").textContent()]);
+  await page.locator("#mkRead .mr-f").first().focus();
+  t(await until(page, (x) => ((document.querySelector("#mkRead .mr-t") || {}).textContent || "").replace(/\u00a0/g, " ") === x, R.narrow.thesis.text, 6000) && asks() === 2, "a newer reading takes the column's place", [asks(), await page.locator("#mkRead .mr-t").textContent()]);
+  t(await page.evaluate(() => Boolean(document.activeElement && document.activeElement.closest("#mkRead"))), "and a reader inside it is still inside it");
 }
 
 const HOSTILE = (() => {
@@ -304,29 +354,38 @@ const HOSTILE = (() => {
   r.points[1] = { text: "No marks at all.", cites: ["nothing.here"] };
   r.watch = [{ text: "A name reports soon.", marks: [[2, 6, "calendar.report"]], cites: ["calendar.report"] }];
   r.facts["calendar.report"].v = "javascript:alert(1)";
+  r.often = { text: "<i>Held</i> often.", k: 3, n: 9, on: "zz<b>", over: { length: 4 } };
+  r.unknown = [{ kinds: ["vol"], text: "<img src=x onerror=window.__hit=3>" }, { kinds: ["tide"] }, null, "x"];
   return r;
 })();
 async function hostile(page, t) {
   t(await columned(page), "a strange row still draws");
   const g = await look(page, "#mkRead"), hit = await page.evaluate(() => window.__hit);
-  t(hit === undefined && !g.tags.some((x) => /^(?:img|script|b)$/.test(x)) && g.thesis === HOSTILE.thesis.text, "WHAT IS STORED IS TEXT AND NEVER MARKUP", [hit, g.tags]);
+  t(hit === undefined && !g.tags.some((x) => /^(?:img|script|b|i)$/.test(x)) && g.thesis === HOSTILE.thesis.text && g.rate === HOSTILE.often.text, "WHAT IS STORED IS TEXT AND NEVER MARKUP", [hit, g.tags, g.rate]);
   t(g.lines[0].text === HOSTILE.points[0].text && JSON.stringify(g.lines[0].chips) === '[["index.day","+1.6%"]]', "a mark that is not a figure's is not a chip", g.lines[0]);
   t(g.chips.every((c) => c.href.startsWith("/flows/")), "and no address is taken from a figure", g.chips.map((c) => c.href));
 }
 
 const THIN = (() => {
-  const r = clone(R.sector), id = "sectors.turnShare", p = r.points.find((x) => x.marks.some((m) => m[2] === id)), at = p.marks.find((m) => m[2] === id)[0], back = (n) => (n > at ? n - 1 : n);
-  p.text = p.text.slice(0, at) + p.text.slice(at + 1);
-  p.marks = p.marks.map(([a, b, f]) => [back(a), back(b), f]);
-  r.facts[id].display = r.facts[id].display.slice(1);
+  const r = clone(R.sector), id = "sectors.turnDay", p = r.points.find((x) => x.marks.some((m) => m[2] === id)), [from, to] = p.marks.find((m) => m[2] === id), by = 2 - (to - from), after = (n) => (n >= to ? n + by : n);
+  p.text = p.text.slice(0, from) + "9%" + p.text.slice(to);
+  p.marks = p.marks.map(([x, y, f]) => [after(x), after(y), f]);
+  p.cut = after(p.cut);
+  r.facts[id].display = "9%";
   return r;
 })();
 const LONG = (() => {
   const r = clone(R.sector), more = " The rest of the sentence runs on for as long as a sentence may run here.";
   for (const x of [...r.points, r.tension, ...r.watch]) x.text += more;
-  r.unknown = [{ kind: "vol", title: "Volatility", reason: "the feed gave no dated series" }, { kind: "rates", title: "Rates, dollar and crude", reason: "their series stop at Thursday, Dec 3" }, { kind: "groups", title: "Groups", reason: "the groups did not arrive for this session" }];
+  r.unknown = [{ kinds: ["vol"], text: "Volatility: the feed gave no dated series." }, { kinds: ["rates"], text: "Rates and currencies stop at Thursday, Dec 3." }, { kinds: ["groups"], text: "The groups did not arrive for this session." }];
   return r;
 })();
+const LATE = Object.freeze({ session: W.last, text: "The night run of Monday has not finished. These are Friday's figures." });
+const HELD = (() => {
+  const bits = (on) => Array.from({ length: 63 }, (_, i) => [0, 1, 2, 3].reduce((n, j) => n * 2 + (on(4 * i + j) ? 1 : 0), 0).toString(16)).join(""), past = (i) => i >= 100 && i < 250, lit = (i) => [118, 160, 161, 233].includes(i);
+  return { ...clone(R.sector), often: { k: 4, n: 150, last: "2026-11-11", on: bits(lit), over: bits(past), text: "This held at 4 of the past 150 closes, last on Nov 11." } };
+})();
+const TOLD_BY = { ...clone(R.sector), by: "model", model: "@cf/x/model" };
 
 const homeRow = (body, status = 200) => async (route, u) => { if (u.pathname !== "/api/flows/reading") return false; await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }); return true; };
 const unfold = async (page) => { await page.waitForSelector("#hmNeuronMore", { timeout: 30000 }); await until(page, () => window.FlowsUI && window.FlowsUI.marketRead); await page.waitForTimeout(500); await page.locator("#hmNeuronMore").focus(); await page.keyboard.press("Enter"); await until(page, () => document.querySelector("dialog.hm-sheet[open]")); await page.waitForTimeout(350); };
@@ -353,10 +412,14 @@ async function homeLaws(page, t) {
   t(await page.evaluate(() => !document.querySelector("dialog.hm-sheet[open]") && document.activeElement && document.activeElement.id === "hmNeuronMore"), "Home: Escape closes the sheet where it was opened", await page.evaluate(() => document.activeElement && document.activeElement.id));
 }
 async function dated(page, t, v) {
-  const g = await look(page, "#mkRead"), id = "funds.spySum", chip = g.chips.find((c) => c.id === id);
-  t(g.pics.some((p) => p.kind === "funds") && Boolean(chip), "fund money against the day has its own picture", g.pics.map((p) => p.kind));
-  t(Boolean(v.r.older) && g.foot.some((x) => x.toLowerCase().startsWith(v.r.older.said.toLowerCase())), "a figure of an earlier day is dated at the foot", [v.r.older, g.foot]);
-  t(Boolean(chip) && /day\u2019s close$/.test(chip.told), "and in its own words", chip && chip.told);
+  const g = await look(page, "#mkRead"), old = Object.entries(v.r.facts).filter(([, f]) => f.session && f.session < v.r.session).map(([id]) => id), chip = g.chips.find((c) => old.includes(c.id));
+  t(Boolean(v.r.older) && old.length > 0 && g.foot.some((x) => x.toLowerCase().includes(v.r.older.said.toLowerCase())), "a figure of an earlier day is dated at the foot", [v.r.older, g.foot]);
+  t(Boolean(chip) && /day's close$/.test(chip.told), "and in its own words", chip && chip.told);
+}
+async function funded(page, t, v) {
+  const g = await look(page, "#mkRead");
+  t(g.pics.some((p) => p.kind === "funds") && g.chips.some((c) => c.id === "funds.spySum"), "fund money against the day has its own picture", g.pics.map((p) => p.kind));
+  void v;
 }
 
 async function homeBare(page, t) {
@@ -364,23 +427,24 @@ async function homeBare(page, t) {
   t(await page.evaluate(() => { const m = document.querySelector("dialog.hm-sheet[open] .mr"); return !m || !m.checkVisibility(); }), "Home: with no reading the sheet is the brief's alone");
 }
 
+const DOWN = () => { const f = { down: true, test: (key) => f.down && /^reading/.test(key) }; return f; };
 const market = (id, o, steps) => ({ id, o, steps }), pages = (id, o, steps) => ({ id, home: true, o, steps });
 const beside = async (page, t) => { await columned(page); await floored(page); await laws(page, t, ""); await clean(page, t, "#mkRead", ""); };
 const STEPS = [
-  market("column", { r: R.sector }, [column]), market("column-narrow", { r: R.narrow }, [column]), market("column-quiet", { r: R.quiet }, [column]), market("column-running", { r: R.running }, [column]), market("column-wide", { r: R.sector, size: "wide" }, [column, beside]), market("column-funds", { r: R.funds, size: "wide" }, [column, dated]), market("column-thin", { r: THIN }, [column]),
+  market("column", { r: R.sector }, [column]), market("column-narrow", { r: R.narrow }, [column]), market("column-quiet", { r: R.quiet }, [column]), market("column-running", { r: R.running }, [column]), market("column-wide", { r: R.sector, size: "wide" }, [column, beside]), market("column-funds", { r: R.funds, size: "wide" }, [column, funded]), market("column-dated", { r: R.dated, size: "wide" }, [column, dated]), market("column-thin", { r: THIN }, [column]), market("column-held", { r: HELD }, [column, counted]), market("column-model", { body: bodyOf(TOLD_BY, W.now, "model"), r: TOLD_BY }, [column]), market("column-late", { body: { ...bodyOf(R.sector, W.now), behind: LATE }, r: R.sector }, [column, behind]), market("row-late", { body: { ...bodyOf(R.sector, W.now), behind: LATE }, r: R.sector, size: "phone" }, [behind]), market("open", { r: R.sector }, [opened]),
   market("laws", { r: R.sector }, [beside]), market("fit", { r: R.sector }, [fitted]), market("long", { r: LONG }, [long]), market("wider", { r: R.sector }, [widened]), market("title", { r: R.sector }, [titled]), market("fit-narrow", { r: R.narrow }, [fitted]), market("pointer", { r: R.sector }, [pointed]), market("follow", { r: R.sector }, [followed]), market("tab", { r: R.sector }, [tabbed]), market("turn", { r: R.sector }, [turned]),
   market("tablet", { r: R.sector, size: "tablet" }, [row, sheet]), market("phone", { r: R.sector, size: "phone" }, [row, sheet]), market("phone-running", { r: R.running, size: "phone" }, [row, sheet]), market("tablet-laws", { r: R.sector, size: "tablet" }, [beside]), market("phone-laws", { r: R.sector, size: "phone" }, [beside]), market("touch", { r: R.sector, size: "phone" }, [touched]),
-  market("arrival", { r: R.sector, hold: () => gate(/^reading/) }, [arrived]), market("arrival-phone", { r: R.sector, size: "phone", hold: () => gate(/^reading/) }, [arrived]), market("again", { r: R.sector }, [again]), market("hostile", { r: HOSTILE }, [hostile]),
-  market("pending", { body: { v: 1, status: "pending", reading: null } }, [gone]), market("failed", { r: R.sector, fail: /^reading/ }, [gone]), market("absent", { body: null }, [gone]),
+  market("arrival", { r: R.sector, hold: () => gate(/^reading/) }, [arrived]), market("arrival-phone", { r: R.sector, size: "phone", hold: () => gate(/^reading/) }, [arrived]), market("arrival-phone-long", { r: R.duet, size: "phone", hold: () => gate(/^reading/) }, [arrived]), market("arrival-tablet", { r: R.duet, size: "tablet", hold: () => gate(/^reading/) }, [arrived]), market("column-duet", { r: R.duet }, [column]), market("again", { r: R.sector }, [again]), market("hostile", { r: HOSTILE }, [hostile]),
+  market("pending", { body: { v: 1, status: "pending", reading: null } }, [bare]), market("pending-phone", { body: { v: 1, status: "pending", reading: null }, size: "phone" }, [bare]), market("pending-wide", { body: { v: 1, status: "pending", reading: null }, size: "wide" }, [bare]), market("failed", { r: R.sector, fail: DOWN }, [bare, healed]), market("failed-phone", { r: R.sector, size: "phone", fail: DOWN }, [bare, healed]), market("absent", { body: null }, [bare]),
   pages("home", { r: R.sector, size: "desk" }, [home]), pages("home-wide", { r: R.narrow, size: "wide" }, [home]), pages("home-phone", { r: R.sector, size: "phone" }, [home]), ...Object.keys(SIZE).map((size) => pages("home-laws-" + size, { r: R.sector, size }, [homeLaws])),
   pages("home-pending", { body: { v: 1, status: "pending", reading: null } }, [homeBare]), pages("home-failed", { body: { error: { code: "store_quota" } }, status: 503 }, [homeBare]),
 ];
 
 async function run(job, patch = null) {
-  const { r = null, body = r ? bodyOf(r, W.now) : null, size = "desk", hold = null, fail = null, status = 200 } = job.o, bad = [], over = { reading: body }, own = hold ? hold() : null;
+  const { r = null, body = r ? bodyOf(r, W.now) : null, size = "desk", hold = null, fail = null, status = 200 } = job.o, bad = [], over = { reading: body }, own = hold ? hold() : null, lost = fail ? fail() : null;
   const t = (ok, why, got) => { checks++; if (!ok && !bad.some((x) => x.startsWith(why))) bad.push(why + (got === undefined ? "" : ": " + (JSON.stringify(got) || String(got)).slice(0, 420))); };
-  const v = job.home ? await openHome(browser, { viewport: SIZE[size], design: true, shell: true, read: true, reduced: true, coarse: size === "phone", onRoute: homeRow(body, status), patch }) : await openPage(browser, W, "/flows/market/", { size, over, hold: own, fail, patch });
-  Object.assign(v, { r, over, gate: own, size });
+  const v = job.home ? await openHome(browser, { viewport: SIZE[size], design: true, shell: true, read: true, reduced: true, coarse: size === "phone", onRoute: homeRow(body, status), patch }) : await openPage(browser, W, "/flows/market/", { size, over, hold: own, fail: lost, patch });
+  Object.assign(v, { r, over, gate: own, fail: lost, failed: lost !== null || body === null, size });
   try { for (const step of job.steps) await step(v.page, t, v); } catch (e) { bad.push("THREW " + String(e.message).split("\n")[0]); }
   if (v.errors.length) bad.push("PAGE ERROR " + v.errors[0]);
   await v.context.close();
@@ -390,7 +454,13 @@ async function run(job, patch = null) {
 const PLANTED = [
   ["a chip one character late", READ, "const f = r.facts[id], text = item.text.slice(a, b);", "const f = r.facts[id], text = item.text.slice(a + 1, b);", { r: R.sector }, [column], /every figure in it is a chip/],
   ["a chip that lights its neighbour", READ, "g.getAttribute(\"data-f\").split(\" \").includes(now.id)", "!g.getAttribute(\"data-f\").split(\" \").includes(now.id)", { r: R.sector }, [column], /lights its own mark/],
-  ["a caption that never changes", READ, "name.textContent = id ? yardstick(r, id, W || name.clientWidth || 280) : ART.said(pic.rest);", "name.textContent = ART.said(pic.rest);", { r: R.sector }, [column], /caption names/],
+  ["a caption that never changes", READ, "name.textContent = id && !still ? yardstick(r, id, W || name.clientWidth || 280) : ART.said(kind);", "name.textContent = ART.said(kind);", { r: R.sector, size: "tablet" }, [sheet], /names the figure's yardstick/],
+  ["a foot that never says the yardstick", READ, "tell(id) { for (const p of lines) p.classList.toggle(\"is-on\", p.dataset.y === (id || \"\")); }", "tell() {}", { r: R.sector }, [column], /names the figure's yardstick/],
+  ["gaps that are hidden and not counted", "/assets/css/flows-lux-read.css", ".mr[data-less~=\"gaps\"] .mr-gaps { display: inline; }\n", "", { r: LONG }, [column], /counted at the foot/],
+  ["a second sentence hidden with nothing in its place", "/assets/css/flows-lux-read.css", ".mr-p:has(> .mr-g:not([hidden])) .mr-2", ".mr-p .mr-2", { r: R.sector }, [fitted], /only beside its own picture/],
+  ["a late night run nobody hears of", READ, "const said = r.behind ? h(\"p\", { class: \"mr-b\" }, r.behind) : null;", "const said = null;", { body: { ...bodyOf(R.sector, W.now), behind: LATE }, r: R.sector }, [behind], /SAID BEFORE THE CLAIM/],
+  ["a strip that is never drawn", READ, "if (strip) LX.stage(", "if (false) LX.stage(", { r: HELD }, [counted], /drawn under the claim/],
+  ["a model that is not named", READ, "r.by === \"model\" ? ", "false ? ", { body: bodyOf(TOLD_BY, W.now, "model"), r: TOLD_BY }, [column], /who wrote it/],
   ["a light left on", READ, "show(on ? on.dataset.f : null); }, LINGER)", "void on; }, LINGER)", { r: R.sector }, [column], /comes to rest/],
   ["a column taller than its pane", READ, "if (a.offsetHeight <= H) break;", "break;", { r: R.sector }, [fitted], /whole argument is on the screen/],
   ["a fit that forgets the width", READ, "size = body.clientWidth + \"x\" + body.clientHeight", "size = \"x\" + body.clientHeight", { r: R.sector }, [widened], /a wider pane/],
@@ -402,40 +472,43 @@ const PLANTED = [
   ["premium's chip opens the sectors", READ, "tide: \"tide\"", "tide: \"sectors\"", { r: R.sector }, [column], /where its instrument lives/],
   ["a line cut short", "/assets/css/flows-lux-read.css", ".mr-f { margin-inline: -5px; padding: 4px 5px;", ".mr-x { max-height: 1.2em; overflow: hidden; }\n.mr-f { margin-inline: -5px; padding: 4px 5px;", { r: R.sector }, [fitted], /no line cut/],
   ["figures too thin to hit", "/assets/css/flows-lux-read.css", "padding: 4px 5px; color", "padding: 0 5px; color", { r: R.sector }, [column], /a pointer can hit/],
-  ["a short figure too narrow to hit", "/assets/css/flows-lux-read.css", "padding: 4px 5px; color", "padding: 4px; color", { r: THIN }, [column], /a pointer can hit/],
+  ["a short figure too narrow to hit", "/assets/css/flows-lux-read.css", "padding: 4px 5px; color", "padding: 4px 1px; color", { r: THIN }, [column], /a pointer can hit/],
   ["a first tap that leaves", READ, "if (c.dataset.touch && held !== id) { e.preventDefault(); show(id); }", "void held;", { r: R.sector, size: "phone" }, [touched], /first tap lights/],
   ["a sheet left over the view it opened", READ, "if (page) page.close();\n", "", { r: R.sector, size: "phone" }, [touched], /out of the way/],
-  ["an empty pane after a failed read", READ, "if (!got) host.remove();", "", { r: R.sector, fail: /^reading/ }, [gone], /the page to itself/],
-  ["a sentence read as markup", READ, "h(\"p\", { class: \"mr-t\" }, whole(r.thesis.text)), h(\"ol\"", "Object.assign(document.createElement(\"p\"), { className: \"mr-t\", innerHTML: r.thesis.text }), h(\"ol\"", { r: HOSTILE }, [hostile], /never markup|PAGE ERROR|THREW/i],
+  ["an empty pane after a failed read", READ, "return read().then((got) => { if (!got) empty(); return got; });", "return read();", { r: R.sector, fail: DOWN }, [bare], /a pane with no reading says so/],
+  ["a failed read told as a first night", READ, "none = next ? null : b && b.status === \"pending\" ? \"pending\" : \"failed\";", "none = \"pending\";", { r: R.sector, fail: DOWN }, [bare], /one plain sentence/],
+  ["a retry that drops the focus", READ, "kept(!document.activeElement || document.activeElement === document.body);", "", { r: R.sector, fail: DOWN }, [bare, healed], /the focus on it/],
+  ["a sentence read as markup", READ, "h(\"p\", { class: \"mr-t\" }, whole(r.thesis.text)), often", "Object.assign(document.createElement(\"p\"), { className: \"mr-t\", innerHTML: r.thesis.text }), often", { r: HOSTILE }, [hostile], /never markup|PAGE ERROR|THREW/i],
   ["a reading asked for every five minutes", READ, "AGAIN = 600000", "AGAIN = 240000", { r: R.sector }, [again], /none within ten minutes/],
   ["a picture as a stop on the way", READ, "tabindex: \"-1\", \"aria-hidden\": \"true\"", "tabindex: \"0\"", { r: R.sector }, [tabbed], /no picture stops it/],
-  ["a pane that drops the focus when it changes its form", READ, "if (own && was !== place)", "if (false)", { r: R.sector }, [turned], /keeps the focus it held/],
-  ["a pane that takes the focus at every size", READ, "if (own && was !== place)", "if (was !== place)", { r: R.sector }, [turned], /no focus it did not hold/],
+  ["a pane that drops the focus when it changes its form", READ, "      kept(own);\n", "", { r: R.sector }, [turned], /keeps the focus it held/],
+  ["a pane that takes the focus at every size", READ, "const n = own && !host.contains(document.activeElement) ?", "const n = !host.contains(document.activeElement) ?", { r: R.sector }, [turned], /no focus it did not hold/],
   ["a pane that grows when the reading lands", "/assets/css/flows-lux-market.css", "clamp(300px, 23.4vw, 460px)", "auto", { r: R.sector, hold: () => gate(/^reading/) }, [arrived], /nothing moves/],
+  ["a line that grows when the reading lands", "/assets/css/flows-lux-market.css", ".mr-col { order: -1; min-height: 133px; }", ".mr-col { order: -1; min-height: 114px; }", { r: R.duet, size: "phone", hold: () => gate(/^reading/) }, [arrived], /nothing moves/],
 ];
 
 try {
   const paths = new Set(Object.values(R).flatMap((r) => lines(r).flatMap((x) => x.chips.map((c) => placeOf(c[0], r)))));
-  if (!ONLY) {
+  if (on(1) && !ONLY) {
     const own = await pageHtml("/flows/market/"), off = await pageHtml("/flows/market/", { FLOWS_MARKET_READ: "off" }), front = await pageHtml("/flows/"), bare = await pageHtml("/flows/", { FLOWS_MARKET_READ: "off" });
     for (const p of paths) { const u = new URL(p, "https://bench.test"), view = /view=(\w+)/.exec(u.hash); assert.ok((await pageHtml(u.pathname)).length > 1000 && (!view || own.includes('data-panel="' + view[1] + '"')), "a chip's address is a page the site serves: " + p); checks++; }
     assert.ok(own.includes('id="mkRead"') && own.split('data-defer="market-read"').length === 3 && front.split('data-defer="market-read"').length === 3, "the switch puts the pane on Market and the group on both"); checks++;
     assert.ok(!off.includes("mkRead") && !off.includes("market-read") && !bare.includes("market-read"), "and with it off neither page knows the reading"); checks++;
   }
-  for (const job of STEPS) {
+  for (const job of on(1) ? STEPS : []) {
     if (ONLY && !ONLY.test(job.id)) continue;
     const at = Date.now(), bad = await run(job);
     console.log(`${bad.length ? "FAIL" : "ok"} ${job.id} (${((Date.now() - at) / 1000).toFixed(1)} s)`);
-    if (ONLY) bad.forEach((x) => console.log("  " + x));
-    else assert.deepEqual(bad, [], job.id);
+    bad.forEach((x) => console.log("  " + x));
+    if (bad.length) wrong.push(job.id + ": " + bad[0]);
   }
   let caught = 0;
-  for (const [name, file, from, to, o, steps, want] of PLANTED) {
+  for (const [name, file, from, to, o, steps, want] of on(2) ? PLANTED : []) {
     if (ONLY && !ONLY.test("planted " + name)) continue;
     const bad = await run({ o, steps }, { [file]: [[from, to]] });
-    if (ONLY) console.log((bad.some((x) => want.test(x)) ? "caught " : "MISSED ") + name + "\n  " + bad.join("\n  "));
-    else assert.ok(bad.some((x) => want.test(x)), "PLANTED WRONG BUILD NOT CAUGHT: " + name + " \u2014 " + JSON.stringify(bad));
-    caught++;
+    if (bad.some((x) => want.test(x))) { caught++; if (ONLY) console.log("caught " + name + "\n  " + bad.join("\n  ")); }
+    else { console.log("MISSED " + name + "\n  " + bad.join("\n  ")); wrong.push("PLANTED WRONG BUILD NOT CAUGHT: " + name); }
   }
+  assert.deepEqual(wrong, []);
   console.log(`flows-market-read-render: ${checks} checks, ${caught} planted wrong builds caught.`);
 } finally { await browser.close(); }

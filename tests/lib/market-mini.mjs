@@ -41,3 +41,28 @@ export function mini(over = {}, { slot = "night", session = "2026-12-18", older 
   const art = { funds: [["SPY", 550, 1200], ["QQQ", 400, -400]], index: { label: "Nasdaq 100", bp: [1, 2, 3] }, breadth: { n: 300, up: values["breadth.up"], bp: [-9, 0, 9] }, five: { way: 1, mid: 0.31, rows: [["SYA101", 0.2, 0.05]] }, tide: { year: [1, 2, 3], t0: session + "T14:30:00Z", path: [[0, 1], [5, 2]] }, iv: { n: 300, up: 0.5, pts: [-1, 0, 1] }, term: [{ t: "SPY", x: [30, 90], iv: [150, 160] }], gamma: [{ t: "SPY", px: 1, was: 1, flip: 1, x: [1], g: [1] }], sectors: [["Energy", 40, 1, 0.01]], rates: [["note", 10, 30], ["crude", -40, 200], ["gold", 30, 120]], flagged: { n: 180, five: 0.4, bars: [["SYA101", 0.2], ["SYB202", 0.1]] }, groups: [["SYA101", 9, 10]], calendar: [{ d: session, r: null, e: [] }] };
   return { v: 1, session, slot, generatedAt: null, order: MARKET_KINDS, label: "Nasdaq 100", packets, art, ...(past ? { past } : {}), print: "00000000" };
 }
+
+const pick = (rand, xs) => xs[Math.floor(rand() * xs.length)];
+function fundsOf(rand) {
+  const own = {};
+  for (const k of ["spy", "qqq", "iwm"]) if (rand() < 0.8) { const p = rand(); Object.assign(own, { ["funds." + k + "Sum"]: Math.round((rand() < 0.85 ? Math.sign(p - 0.5) : -Math.sign(p - 0.5)) * (1e8 + rand() * 3e10)), ["funds." + k + "Place"]: p, ["funds." + k + "To"]: "Thursday" }); }
+  return own;
+}
+const RATE_KEYS = ["note", "bond", "crude", "gold", "euro", "yen"];
+export function randomMini(rand) {
+  const slot = pick(rand, ["night", "night", "close", "mid"]), day = (rand() - 0.5) * 0.05, up = 0.1 + rand() * 0.8, iv = (rand() - 0.5) * 5, ivUp = iv > 0 ? 0.5 + rand() * 0.48 : 0.5 - rand() * 0.48, year = rand(), net = Math.round((year - 0.45) * 6e8), hi = rand() * 0.04, lo = -rand() * 0.03, gamma = (rand() - 0.5) * 8e9, turn_ = (rand() - 0.5) * 0.05, spy = day * (0.4 + rand() * 0.8);
+  const best = pick(rand, ["Energy", "Communication Services"]), worst = pick(rand, ["Utilities", "Consumer Defensive"]), range = rand(), run = (range < 0.5 ? -1 : 1) * rand() * 7e8, list = (rand() < 0.7 ? 1 : -1) * day, mean = (rand() < 0.8 ? 1 : -1) * day, lean = -Math.sign(turn_) * (0.03 + rand() * 0.1), wide = rand(), closed = slot !== "mid";
+  return mini({
+    "index.day": day, "index.times": Math.abs(day) / 0.011, "index.month": Math.abs(day) / 0.013, "index.spyDay": spy, "index.spyTimes": Math.abs(spy) / 0.009, "index.spyMonth": Math.abs(spy) / (0.006 + rand() * 0.01), "index.since": slot === "night" && rand() < 0.2 ? "its largest " + (day > 0 ? "rise" : "fall") + " since Nov 12" : null, "index.smallDay": spy + (rand() - 0.5) * 0.02, "index.sizeGap": (rand() - 0.5) * 4, "index.sizeTimes": rand() * 3,
+    "breadth.up": up, "breadth.down": 1 - up, "breadth.equal": rand() < 0.1 ? 0.0002 : mean * 0.7, "breadth.cap": list * 1.1, "breadth.wider": closed ? wide : null, "breadth.since": slot === "night" && rand() < 0.2 ? "the most since Nov 12" : null, "breadth.five": 0.2 + rand() * 0.7, "breadth.leadShare": rand() * 0.6, "breadth.leadDay": list * 3, "breadth.fivePlace": slot === "night" ? rand() : null, "breadth.leadPlace": slot === "night" ? rand() : null,
+    "tide.net": net, "tide.year": year, "tide.size": rand(), "tide.since": rand() < 0.15 ? (year < 0.5 ? "its lowest since Nov 12" : "its highest since Nov 12") : null, "tide.agree": 0.5 + rand() * 0.4, "tide.range": range, "tide.run": run, "tide.runTimes": Math.abs(run) / 2.6e8, "tide.low": net - range * 3e8 - 1e6, "tide.high": net + (1 - range) * 3e8 + 1e6,
+    ...fundsOf(rand), "vol.median": iv, "vol.up": ivUp, "vol.down": 1 - ivUp, "vol.usual": closed && rand() < 0.8 ? -60 * day : null, "vol.extra": closed ? iv + 60 * day : null, "vol.premium": (rand() - 0.6) * 20, "vol.slope": (rand() - 0.2) * 4,
+    ...(rand() < 0.7 ? { "dealers.spyGamma": gamma, "dealers.spyBefore": gamma * (rand() * 1.4 - 0.2), "dealers.spyFlip": 480 + rand() * 40, "dealers.spyGap": (gamma > 0 ? 1 : -1) * rand() * 3 } : {}), ...(rand() < 0.7 ? { "dealers.expiry": "Friday, Jan 15", "dealers.roll": rand() * 0.4 } : {}),
+    "sectors.best": best, "sectors.bestDay": hi, "sectors.worst": worst, "sectors.worstDay": lo, "sectors.spread": 100 * (hi - lo), "sectors.wider": closed ? rand() : null, ...(rand() < 0.6 ? { "sectors.turn": pick(rand, [best, worst, "Industrials"]), "sectors.turnDay": turn_, "sectors.turnNet": Math.sign(lean) * (1e6 + rand() * 3e8), "sectors.turnLean": lean, "sectors.turnSame": 0.4 + rand() * 0.5 } : {}),
+    ...Object.fromEntries(RATE_KEYS.flatMap((k) => (rand() < 0.8 ? [["rates." + k, (rand() - 0.5) * 0.04], ["rates." + k + "Times", rand() * 2.4]] : []))),
+    ...(rand() < 0.6 ? { "groups.lead": "SYA101, SYB202 and SYC303", "groups.leadDay": (rand() - 0.5) * 0.2, "groups.leadTimes": rand() * 3 } : {}), ...(rand() < 0.5 ? { "flagged.five": rand(), "flagged.lead": "SYA101" } : {}), ...(rand() < 0.4 ? { "boards.turned": rand() } : {}),
+    ...(rand() < 0.2 ? { "calendar.release": null, "calendar.releaseAt": null, "calendar.releaseIn": null } : { "calendar.releaseIn": 1 + Math.floor(rand() * 5) }), ...(rand() < 0.6 ? { "calendar.report": "SYD404", "calendar.reportAt": "Tuesday, before the open", "calendar.reportMove": rand() * 0.15 } : {}),
+    ...(slot === "night" ? {} : { grades: { "dealers.spyGamma": 1, "dealers.spyBefore": 1 } }),
+    places: { "vol.extra": rand(), "sectors.spread": rand(), "sectors.ahead": rand(), "sectors.behind": rand(), "sectors.turnLean": rand(), ...(rand() < 0.5 ? { "flagged.five": rand(), "boards.turned": rand() } : {}) },
+  }, { slot });
+}

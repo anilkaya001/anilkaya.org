@@ -5,7 +5,7 @@ import { INDEX_SAID, LINES, LIVE_NAMES, duetOf, fundMoved, fundSaid, gammaKept, 
 import { oftenOf, pastOn } from "./flows-market-often.js";
 
 export const MARKET_READING = Object.freeze({
-  v: 1, thesisWords: 18, sentenceWords: 14, points: 3, watch: 2, unknown: 4, odd: 0.2, stands: 0.5,
+  v: 1, points: 3, watch: 2, unknown: 4, odd: 0.2, stands: 0.5,
   capBytes: 12288,
 });
 
@@ -24,13 +24,13 @@ function signedFor(display, before, after, id, value) {
   return { ...s, display: /^[+\u2212-]/.test(s.display) ? s.display[0] + "<" + s.display.slice(1) : "<" + s.display };
 }
 
-export function fillRaw(raw, index, shown = null) {
+export function fillRaw(raw, index) {
   const marks = [];
   let out = "", rest = String(raw);
   for (let m = SLOT.exec(rest); m; m = SLOT.exec(rest)) {
     out += rest.slice(0, m.index);
     const id = m[1], f = index.get(id), after = rest.slice(m.index + m[0].length);
-    if (!f || (shown && !shown.has(id))) return { ok: false, why: "slot", detail: id };
+    if (!f) return { ok: false, why: "slot", detail: id };
     const echo = echoesBefore(f.display, out);
     if (echo !== null) {
       marks.push([echo.length - f.display.length, echo.length, id]);
@@ -50,28 +50,17 @@ export function fillRaw(raw, index, shown = null) {
 }
 
 const PICTURES = Object.freeze([
-  [/^index\./, "index"],
-  [/^breadth\.(?:five|fiveCap|fiveChance|fivePlace|lead|leadShare|leadDay|leadChance|leadPlace)$/, "five"], [/^breadth\./, "breadth"],
-  [/^funds\./, "funds"], [/^tide\.(?:low|lowAt|high|highAt|range|run|runTimes)$/, "path"], [/^tide\./, "tide"],
-  [/^vol\.(?:median|up|down|usual|extra)$/, "iv"], [/^vol\.corr/, "corr"], [/^vol\./, "term"],
-  [/^dealers\.(?:expiry|roll)$/, "roll"], [/^dealers\.qqq/, "gammaq"], [/^dealers\./, "gamma"],
-  [/^sectors\./, "sectors"], [/^flagged\./, "flagged"], [/^groups\./, "groups"], [/^boards\./, "boards"], [/^rates\./, "rates"], [/^calendar\./, "calendar"],
+  [/^index\./, "index"], [/^breadth\.(?:five|lead)/, "five"], [/^breadth\./, "breadth"], [/^funds\./, "funds"],
+  [/^tide\.(?:low|high)/, "path"], [/^tide\./, "tide"], [/^vol\.(?:median|up|down|usual|extra)$/, "iv"], [/^vol\./, "term"],
+  [/^dealers\.spy/, "gamma"], [/^sectors\./, "sectors"], [/^rates\./, "rates"], [/^flagged\./, "flagged"], [/^groups\./, "groups"], [/^calendar\./, "calendar"], [/^boards\./, "boards"],
 ]);
-
-const ART_OF = Object.freeze({ index: "index", breadth: "breadth", five: "five", funds: "funds", path: "tide", tide: "tide", iv: "iv", term: "term", gamma: "gamma", gammaq: "gamma", sectors: "sectors", rates: "rates", flagged: "flagged", groups: "groups", calendar: "calendar", corr: null, boards: null, roll: null });
-
 export const pictureOf = (id) => { const hit = PICTURES.find(([re]) => re.test(id)); return hit ? hit[1] : null; };
 
 const ALSO = Object.freeze({ path: /^tide\.net$/, breadth: /^index\.day$/, sectors: /^index\.day$/, iv: /^breadth\.n$/ });
 export const covers = (picture, id) => pictureOf(id) === picture || Boolean(ALSO[picture] && ALSO[picture].test(id));
 
-const bookOf = Object.freeze({ gamma: "SPY", gammaq: "QQQ" });
-export const drawn = (picture, art) => {
-  const a = obj(art), key = ART_OF[picture];
-  if (picture === "corr") return true;
-  if (!key || !a[key]) return false;
-  return picture === "path" ? list(a.tide.path).length > 1 : bookOf[picture] ? list(a.gamma).some((r) => r.t === bookOf[picture]) : true;
-};
+const artOf = (picture) => (picture === "path" ? "tide" : picture);
+const drawn = (picture, art) => (picture === "path" ? list(obj(art.tide).path).length > 1 : picture === "gamma" ? list(art.gamma).some((r) => r.t === "SPY") : Boolean(art[picture]));
 
 export function chooseArt(cites, art, wanted = null) {
   if (wanted && drawn(wanted, art)) return wanted;
@@ -233,11 +222,11 @@ function olderOf(dossier, facts) {
   return { session: days[0][0], kinds: named(new Set(days.flatMap(([, own]) => [...own]))), said: days.map(([d, own], i) => named(own).map((k) => MARKET_TITLES[k].toLowerCase()).join(", ") + " from " + weekdaySaid(d) + (i ? "" : "'s close")).join(" and ") };
 }
 
-export function itemOf(say, dossier, index, { cites = [], pic = null, shown = null } = {}) {
+export function itemOf(say, dossier, index, { cites = [], pic = null } = {}) {
   let text = "", cut = null;
   const marks = [], raws = list(say).filter(Boolean);
   for (const raw of raws) {
-    const f = fillRaw(raw, index, shown), at = text ? text.length + 1 : 0;
+    const f = fillRaw(raw, index), at = text ? text.length + 1 : 0;
     if (!f.ok) return { item: null, why: f.why, detail: f.detail };
     if (text && cut === null) cut = text.length;
     marks.push(...f.marks.map(([a, b, id]) => [a + at, b + at, id]));
@@ -248,14 +237,11 @@ export function itemOf(say, dossier, index, { cites = [], pic = null, shown = nu
 }
 
 const WITH = Object.freeze([
-  [/^index\.(?:times|since)$/, ["index.day"]], [/^index\.spyTimes$/, ["index.spyDay"]], [/^index\.smallTimes$/, ["index.smallDay"]], [/^index\.size/, ["index.spyDay", "index.smallDay"]],
-  [/^breadth\.gap$/, ["breadth.equal", "breadth.cap"]], [/^breadth\.lead/, ["breadth.lead"]],
+  [/^index\.(?:times|since)$/, ["index.day"]], [/^breadth\.lead/, ["breadth.lead"]],
   [/^funds\.spy/, ["funds.spySum", "funds.spyPlace"]], [/^funds\.qqq/, ["funds.qqqSum", "funds.qqqPlace"]], [/^funds\.iwm/, ["funds.iwmSum", "funds.iwmPlace"]],
-  [/^tide\.lowAt$/, ["tide.low"]], [/^tide\.highAt$/, ["tide.high"]], [/^tide\.(?:range|run|runTimes)$/, ["tide.low", "tide.high"]], [/^tide\./, ["tide.net"]],
-  [/^vol\.premium$/, ["vol.past"]], [/^vol\.(?:year|slope|premium)$/, ["vol.spy"]], [/^vol\.corr/, ["vol.corr", "vol.corrPast"]],
-  [/^sectors\.turn/, ["sectors.turn", "sectors.turnDay", "sectors.turnNet"]], [/^flagged\.lead/, ["flagged.lead"]],
-  [/^groups\.lead/, ["groups.lead", "groups.leadDay"]], [/^groups\.far/, ["groups.far", "groups.farDay", "groups.farGroup"]],
-  [/^calendar\.release/, ["calendar.release"]], [/^calendar\.report/, ["calendar.report"]], [/^boards\.bull/, ["boards.bull"]], [/^boards\.bear/, ["boards.bear"]], [/^boards\.climb/, ["boards.climb"]],
+  [/^tide\.lowAt$/, ["tide.low"]], [/^tide\.highAt$/, ["tide.high"]], [/^tide\./, ["tide.net"]], [/^vol\.(?:past|slope)$/, ["vol.spy"]],
+  [/^sectors\.turn/, ["sectors.turn", "sectors.turnDay", "sectors.turnNet"]], [/^groups\.lead/, ["groups.lead", "groups.leadDay"]],
+  [/^calendar\.release/, ["calendar.release"]], [/^calendar\.report/, ["calendar.report"]],
 ]);
 export const companions = (id) => WITH.flatMap(([re, ids]) => (re.test(id) ? ids : [])).filter((x) => x !== id);
 
@@ -265,7 +251,7 @@ export function finishReading(dossier, parts, extra = {}) {
     const f = index.get(id);
     if (f) facts[id] = { label: f.label, display: f.display, v: f.v, note: f.note, grade: f.grade, ...(f.here ? {} : { session: f.session }) };
   }
-  for (const x of items) for (const p of [x.pic, ...list(x.cites).map(pictureOf)]) { const key = p ? ART_OF[p] : null; if (key && dossier.art[key]) art[key] = dossier.art[key]; }
+  for (const x of items) for (const p of [x.pic, ...list(x.cites).map(pictureOf)]) if (p && drawn(p, dossier.art)) art[artOf(p)] = dossier.art[artOf(p)];
   if (facts["sectors.wider"] && dossier.art.gap) art.gap = dossier.art.gap;
   return {
     v: MARKET_READING.v, session: dossier.session, slot: dossier.slot, label: dossier.label, generatedAt: dossier.generatedAt, print: dossier.print,
@@ -281,18 +267,27 @@ function stoodOut(g, spare) {
   return spare.some((s) => s.odd >= MARKET_READING.stands || s.kind === "funds" || s.kind === "boards") || Math.max(g.v("breadth.up") ?? 0, g.v("breadth.down") ?? 0) >= LINES.broad || Math.abs(g.v("vol.median") ?? 0) >= LINES.ivLarge || (year !== null && (year <= LINES.side25 || year >= LINES.side75));
 }
 
+const loud = (s) => s.odd >= MARKET_READING.odd;
+const STANDING = Object.freeze(["term", "funds", "gamma", "boards"]);
+
 function headline(g, spare) {
-  const best = spare.filter((s) => s.head).sort((a, b) => b.odd - a.odd)[0];
+  const rank = (s) => (loud(s) ? (STANDING.includes(s.kind) ? 1 : 2) : 0), best = spare.filter((s) => s.head).sort((a, b) => rank(b) - rank(a) || b.odd - a.odd)[0];
   if (!best || (smallDay(g) && !stoodOut(g, spare))) return { raw: SMALL_DAY, cites: [], theme: null };
+  const index = spare.find((s) => s.kind === "index" && s.head && s.odd >= MARKET_READING.stands);
+  if (index) return { raw: cap(index.head) + ".", cites: [], theme: null };
   return { raw: (NO_STORY[g.slot] || NO_STORY.night) + ": " + best.head + ".", cites: [], theme: null };
 }
 
 const COUNTED = "breadth.n", TWINNED = /^(?:tide\.(?:net|low|high)|sectors\.(?:best|worst|turn)Day)$/;
 
-export function codeParts(dossier, themes = null) {
-  const g = marketReader(dossier), held = themes || heldThemes(dossier, g), theme = held[0] || null, duet = duetOf(held, g), codes = theme ? [theme.code, ...(duet ? [duet.also.code] : [])] : [];
+function linesOf(g) {
   const lines = Object.fromEntries(Object.entries(TELL).map(([k, tell]) => [k, tell(g)]));
   if (lines.index && lines.index.odd >= MARKET_READING.stands) lines.breadth = TELL.breadth(g, { alone: true });
+  return lines;
+}
+
+export function codeParts(dossier, themes = null, choice = null) {
+  const g = marketReader(dossier), held = themes || heldThemes(dossier, g), theme = held[0] || null, duet = duetOf(held, g), codes = theme ? [theme.code, ...(duet ? [duet.also.code] : [])] : [], lines = linesOf(g), chosen = obj(choice);
   const spare = SPARE.filter((k) => lines[k]).map((kind) => ({ kind, ...lines[kind] }));
   const thesis = theme ? { raw: duet ? duet.raw : thesisOf(theme, g), cites: [...new Set([...theme.ids, ...(duet ? duet.also.ids : [])])], theme: theme.code, ...(duet ? { also: duet.also.code } : {}) } : headline(g, spare);
   const points = [], shown = new Set(), told = new Set(), namesOf = (id) => [id, ...(TWINNED.test(id) && g.any(id) ? [id.split(".")[0] + " " + g.any(id).display] : [])];
@@ -301,11 +296,11 @@ export function codeParts(dossier, themes = null) {
   const add = (x) => { if (!x || points.length >= MARKET_READING.points || !free(x) || shown.has(x.pic)) return; points.push(use(x)); shown.add(x.pic); };
   const proofOf = (code) => lines[PROOF[code]] || TELL[PROOF[code]](g, { proof: true });
   for (const code of duet ? duet.order : codes) add(proofOf(code));
-  const passing = theme ? heldTensions(dossier, codes, g) : [], open = passing.filter((t) => !t.said).map((t) => ({ raw: t.raw, cites: t.ids, code: t.code })).filter(free), against = open.find((t) => !shown.has(pictureOf(t.cites[0]))) || open[0] || null, quiet = Boolean(theme) && !passing.some((t) => !t.context);
+  const passing = theme ? heldTensions(dossier, codes, g) : [], open = passing.filter((t) => !t.said).map((t) => ({ raw: t.raw, cites: t.ids, code: t.code })).filter(free), against = open.find((t) => t.code === chosen.against) || open.find((t) => !shown.has(pictureOf(t.cites[0]))) || open[0] || null, quiet = Boolean(theme) && !passing.some((t) => !t.context);
   if (against) { use(against); for (const id of idsOf(against)) shown.add(pictureOf(id)); }
   if (!points.some((x) => idsOf(x).includes("index.day"))) add(lines.index);
+  for (const k of list(chosen.points)) add(lines[k]);
   for (const t of held.slice(1)) add(proofOf(t.code));
-  const loud = (s) => (s.odd >= MARKET_READING.odd ? 1 : 0);
   for (const s of spare.sort((a, b) => loud(b) - loud(a) || (loud(a) ? b.odd - a.odd : 0) || SPARE.indexOf(a.kind) - SPARE.indexOf(b.kind))) add(s);
   for (const again of [TELL.breadth(g, { alone: true }), TELL.path(g, { told: true }), TELL.tide(g, { told: true })]) add(again);
   const watch = watchList(g).filter(free).map((w) => ({ raw: w.raw, cites: [] }));
@@ -321,12 +316,23 @@ export function oftenSaid(dossier, codes) {
   return { ...o, text: o.k ? (many ? "Both held at " : "This held at ") + o.k + closes + ", last on " + daySaid(o.last) + "." : (many ? "The two have not held together at any" : "This has not held at any") + closes + "." };
 }
 
-export function marketFallback(dossier, themes = null) {
+export function marketMenu(dossier, themes = null) {
+  const g = marketReader(dossier), held = themes || heldThemes(dossier, g), index = marketIndex(dossier), lines = linesOf(g), said = (say) => itemOf(say, dossier, index).item.text;
+  return {
+    leads: held.map((t) => {
+      const { thesis } = codeParts(dossier, [t, ...held.filter((x) => x !== t)]), codes = [t.code, thesis.also].filter(Boolean), often = oftenSaid(dossier, codes);
+      return { code: t.code, text: said([thesis.raw]), often: often ? often.text : null, against: heldTensions(dossier, codes, g).filter((x) => !x.said).map((x) => ({ code: x.code, text: said([x.raw]) })) };
+    }),
+    points: SPARE.filter((k) => lines[k]).map((k) => ({ code: k, text: said(lines[k].say) })),
+  };
+}
+
+export function marketFallback(dossier, themes = null, choice = null) {
   if (!marketReady(dossier)) return null;
-  const parts = codeParts(dossier, themes), index = marketIndex(dossier);
+  const parts = codeParts(dossier, themes, choice), index = marketIndex(dossier);
   const make = ({ raw, say, cites, pic = null, ...rest }) => { const r = itemOf(say || [raw], dossier, index, { cites, pic }); if (!r.item) throw new Error("the site's own sentence does not fill: " + r.why + " " + r.detail + " in " + (say || [raw]).join(" ")); return { ...r.item, ...rest }; };
   const tension = parts.tension ? make(parts.tension) : parts.quiet ? { text: NO_TENSION, marks: [], cites: [], pic: null, none: true } : null, often = oftenSaid(dossier, [parts.thesis.theme, parts.thesis.also].filter(Boolean));
-  return finishReading(dossier, { thesis: make(parts.thesis), points: parts.points.map(make), tension, watch: parts.watch.map(make), ...(often ? { often } : {}) }, { by: "code", held: parts.held.map((t) => t.code) });
+  return finishReading(dossier, { thesis: make(parts.thesis), points: parts.points.map(make), tension, watch: parts.watch.map(make), ...(often ? { often } : {}) }, { by: choice ? "model" : "code", held: parts.held.map((t) => t.code) });
 }
 
 export const readingText = (r) => [r.thesis, ...r.points, r.tension, ...r.watch].filter(Boolean).map((x) => x.text);

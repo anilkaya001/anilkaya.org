@@ -1,4 +1,3 @@
-import { applyMarketTruth, marketTruth } from "../shared/flows-market-ask.js";
 import { MARKET_READING, marketFallback, storedMarket } from "../shared/flows-market-reading.js";
 import { dayOnSaid, marketReady } from "../shared/flows-market-dossier.js";
 import { heldThemes } from "../shared/flows-market-themes.js";
@@ -78,7 +77,7 @@ function marketRecord(reading, { model = null, guard = null, at }) {
   return { summary: reading.thesis.text, ideas: JSON.stringify(reading), llm: reading.by === "model" ? 1 : 0, model, guard, generatedAt: new Date(at).toISOString() };
 }
 
-export async function marketReadTick(env, at, { say = null, judge = null, now = Date.now } = {}) {
+export async function marketReadTick(env, at, { say = null, now = Date.now } = {}) {
   const mode = marketMode(env);
   if (mode === "off") return { skipped: "off" };
   if (!env || !env.DB) return { skipped: "unconfigured" };
@@ -100,31 +99,18 @@ export async function marketReadTick(env, at, { say = null, judge = null, now = 
     const w = marketRecord(reading, { ...extra, at: now() });
     return db.prepare(MARKET_WRITE_SQL).bind(MARKET_READING.v, fingerprint, w.summary, w.ideas, w.llm, w.model, w.guard, w.generatedAt, expect).run();
   };
-  const asks = mode === "model" && typeof say === "function" && typeof judge === "function";
-  const first = await write(code, { guard: mode === "rule" ? "rule-mode" : !held.length ? "no-theme" : asks ? "code-first" : "no-judge" }, plan.expect);
+  const first = await write(code, { guard: mode === "rule" ? "rule-mode" : held.length ? "code-first" : "no-theme" }, plan.expect);
   if (first && first.meta && first.meta.changes === 0) return { skipped: "raced" };
   const done = { wrote: true, slot: plan.slot, session: plan.session, theme: code.thesis.theme, model: false };
-  if (!asks || !held.length) return done;
+  if (mode !== "model" || !held.length || typeof say !== "function") return done;
   let said = null;
-  try { said = await say(dossier, held, judge); } catch { said = { ok: false, guard: "unreachable" }; }
+  try { said = await say(dossier, held); } catch { said = { ok: false, guard: "unreachable" }; }
   if (!said || !said.ok || !said.reading) {
     await db.prepare(MARKET_FAILED_SQL).bind(MARKET_READING.v, fingerprint, (said && said.model) || null, (said && said.guard) || "unreachable", new Date(now()).toISOString()).run();
     return { ...done, guard: (said && said.guard) || "unreachable" };
   }
-  await write({ ...said.reading, ...(finite(said.neurons) ? { neurons: said.neurons } : {}), judged: said.judged === true }, { model: said.model || null, guard: said.guard || null }, fingerprint);
+  await write({ ...said.reading, ...(finite(said.neurons) ? { neurons: said.neurons } : {}) }, { model: said.model || null }, fingerprint);
   return { ...done, model: true };
-}
-
-export async function judgeMarket(verdict, dossier, decide) {
-  const mute = { ok: false, reading: null, refused: [{ section: "reply", why: "unjudged", detail: "" }], judged: false };
-  if (typeof decide !== "function") return mute;
-  const request = marketTruth(verdict.reading, dossier);
-  if (!request) return mute;
-  let said = null;
-  try { said = await decide({ surface: "truth", state: request.state, questions: request.questions }); } catch { return mute; }
-  if (!said || said.ok !== true || !said.answers) return mute;
-  const out = applyMarketTruth(verdict, request, said.answers, dossier);
-  return out.read === request.where.length ? { ok: out.ok, reading: out.reading, refused: out.refused, judged: true } : mute;
 }
 
 const figuresOf = (day, from) => { const far = sessionsBetween(day, from); return far !== null && far <= 4 ? weekdaySaid(day) + "'s figures" : "the figures of " + dayOnSaid(day); };

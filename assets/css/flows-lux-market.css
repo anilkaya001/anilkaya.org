@@ -87,9 +87,10 @@
 @media (min-width: 900px) and (max-width: 1999.98px) {
   #mkCorrS, #mkCorrB > .mk-plot, #mkCorrB > .mk-list, #mkCorrB > .mk-more { display: none; }
 }
-.mr-col { order: -1; min-height: 114px; }
+.mr-col { order: -1; min-height: 133px; }
 .mk-panel > .mr-col > .mk-body { display: grid; flex: 1; align-items: center; min-height: 0; }
-@media (min-width: 560px) { .mr-col { min-height: 94px; } }
+@media (max-width: 359.98px) { .mr-col { min-height: 153px; } }
+@media (min-width: 560px) { .mr-col { min-height: 114px; } }
 @media (min-width: 900px) {
   .mr-col { flex-direction: row; align-items: center; min-height: 64px; }
   .mk-panel > .mr-col > .mk-body { padding-left: 10px; }

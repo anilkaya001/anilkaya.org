@@ -6,7 +6,7 @@ import * as R from "../shared/flows-market-reading.js";
 import * as O from "../shared/flows-market-often.js";
 import { sentencesOf } from "../shared/flows-reading.js";
 import { WORLDS, marketWorld } from "./lib/market-worlds.mjs";
-import { mini } from "./lib/market-mini.mjs";
+import { mini, randomMini } from "./lib/market-mini.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
 let checks = 0;
@@ -228,31 +228,6 @@ function rankBattery(M) {
   checks += RANKS.length + LED.length - 1;
 }
 
-const pick = (rand, xs) => xs[Math.floor(rand() * xs.length)];
-function fundsOf(rand) {
-  const own = {};
-  for (const k of ["spy", "qqq", "iwm"]) if (rand() < 0.8) { const p = rand(); Object.assign(own, { ["funds." + k + "Sum"]: Math.round((rand() < 0.85 ? Math.sign(p - 0.5) : -Math.sign(p - 0.5)) * (1e8 + rand() * 3e10)), ["funds." + k + "Place"]: p, ["funds." + k + "To"]: "Thursday" }); }
-  return own;
-}
-const RATE_KEYS = ["note", "bond", "crude", "gold", "euro", "yen"];
-function randomMini(rand) {
-  const slot = pick(rand, ["night", "night", "close", "mid"]), day = (rand() - 0.5) * 0.05, up = 0.1 + rand() * 0.8, iv = (rand() - 0.5) * 5, ivUp = iv > 0 ? 0.5 + rand() * 0.48 : 0.5 - rand() * 0.48, year = rand(), net = Math.round((year - 0.45) * 6e8), hi = rand() * 0.04, lo = -rand() * 0.03, gamma = (rand() - 0.5) * 8e9, turn_ = (rand() - 0.5) * 0.05, spy = day * (0.4 + rand() * 0.8);
-  const best = pick(rand, ["Energy", "Communication Services"]), worst = pick(rand, ["Utilities", "Consumer Defensive"]), range = rand(), run = (range < 0.5 ? -1 : 1) * rand() * 7e8, list = (rand() < 0.7 ? 1 : -1) * day, mean = (rand() < 0.8 ? 1 : -1) * day, lean = -Math.sign(turn_) * (0.03 + rand() * 0.1), wide = rand(), closed = slot !== "mid";
-  return mini({
-    "index.day": day, "index.times": Math.abs(day) / 0.011, "index.month": Math.abs(day) / 0.013, "index.spyDay": spy, "index.spyTimes": Math.abs(spy) / 0.009, "index.spyMonth": Math.abs(spy) / (0.006 + rand() * 0.01), "index.since": slot === "night" && rand() < 0.2 ? "its largest " + (day > 0 ? "rise" : "fall") + " since Nov 12" : null, "index.smallDay": spy + (rand() - 0.5) * 0.02, "index.sizeGap": (rand() - 0.5) * 4, "index.sizeTimes": rand() * 3,
-    "breadth.up": up, "breadth.down": 1 - up, "breadth.equal": rand() < 0.1 ? 0.0002 : mean * 0.7, "breadth.cap": list * 1.1, "breadth.wider": closed ? wide : null, "breadth.since": slot === "night" && rand() < 0.2 ? "the most since Nov 12" : null, "breadth.five": 0.2 + rand() * 0.7, "breadth.leadShare": rand() * 0.6, "breadth.leadDay": list * 3, "breadth.fivePlace": slot === "night" ? rand() : null, "breadth.leadPlace": slot === "night" ? rand() : null,
-    "tide.net": net, "tide.year": year, "tide.size": rand(), "tide.since": rand() < 0.15 ? (year < 0.5 ? "its lowest since Nov 12" : "its highest since Nov 12") : null, "tide.agree": 0.5 + rand() * 0.4, "tide.range": range, "tide.run": run, "tide.runTimes": Math.abs(run) / 2.6e8, "tide.low": net - range * 3e8 - 1e6, "tide.high": net + (1 - range) * 3e8 + 1e6,
-    ...fundsOf(rand), "vol.median": iv, "vol.up": ivUp, "vol.down": 1 - ivUp, "vol.usual": closed && rand() < 0.8 ? -60 * day : null, "vol.extra": closed ? iv + 60 * day : null, "vol.premium": (rand() - 0.6) * 20, "vol.slope": (rand() - 0.2) * 4,
-    ...(rand() < 0.7 ? { "dealers.spyGamma": gamma, "dealers.spyBefore": gamma * (rand() * 1.4 - 0.2), "dealers.spyFlip": 480 + rand() * 40, "dealers.spyGap": (gamma > 0 ? 1 : -1) * rand() * 3 } : {}), ...(rand() < 0.7 ? { "dealers.expiry": "Friday, Jan 15", "dealers.roll": rand() * 0.4 } : {}),
-    "sectors.best": best, "sectors.bestDay": hi, "sectors.worst": worst, "sectors.worstDay": lo, "sectors.spread": 100 * (hi - lo), "sectors.wider": closed ? rand() : null, ...(rand() < 0.6 ? { "sectors.turn": pick(rand, [best, worst, "Industrials"]), "sectors.turnDay": turn_, "sectors.turnNet": Math.sign(lean) * (1e6 + rand() * 3e8), "sectors.turnLean": lean, "sectors.turnSame": 0.4 + rand() * 0.5 } : {}),
-    ...Object.fromEntries(RATE_KEYS.flatMap((k) => (rand() < 0.8 ? [["rates." + k, (rand() - 0.5) * 0.04], ["rates." + k + "Times", rand() * 2.4]] : []))),
-    ...(rand() < 0.6 ? { "groups.lead": "SYA101, SYB202 and SYC303", "groups.leadDay": (rand() - 0.5) * 0.2, "groups.leadTimes": rand() * 3 } : {}), ...(rand() < 0.5 ? { "flagged.five": rand(), "flagged.lead": "SYA101" } : {}), ...(rand() < 0.4 ? { "boards.turned": rand() } : {}),
-    ...(rand() < 0.2 ? { "calendar.release": null, "calendar.releaseAt": null, "calendar.releaseIn": null } : { "calendar.releaseIn": 1 + Math.floor(rand() * 5) }), ...(rand() < 0.6 ? { "calendar.report": "SYD404", "calendar.reportAt": "Tuesday, before the open", "calendar.reportMove": rand() * 0.15 } : {}),
-    ...(slot === "night" ? {} : { grades: { "dealers.spyGamma": 1, "dealers.spyBefore": 1 } }),
-    places: { "vol.extra": rand(), "sectors.spread": rand(), "sectors.ahead": rand(), "sectors.behind": rand(), "sectors.turnLean": rand(), ...(rand() < 0.5 ? { "flagged.five": rand(), "boards.turned": rand() } : {}) },
-  }, { slot });
-}
-
 const SWEEP = 2500;
 {
   const rand = mulberry32(7), seen = new Map(), against = new Set();
@@ -268,9 +243,13 @@ const SWEEP = 2500;
 }
 
 const NOTHING = "The Nasdaq 100 made a small move, and nothing else stood out.", plainDay = { "index.day": 0.006, "index.times": 0.55, "index.spyTimes": 0.6, "breadth.up": 0.55, "breadth.down": 0.44, "vol.median": 0.1 };
+const louder = { "vol.spy": 0.12, "vol.past": 0.36, "vol.premium": -24 };
 const BARE = [
   [{ "tide.year": 0.95 }, {}, "No single story: net option premium closed at +$40.0M, the 95th percentile of its year."], [{ "tide.year": 0.76 }, {}, "No single story: net option premium closed at +$40.0M, the 76th percentile of its year."],
-  [{ "sectors.spread": 2.9, places: { "sectors.spread": 0.93 }, "index.times": 0.3, "index.spyTimes": 0.9, "sectors.bestDay": 0.004 }, {}, "No single story: sectors parted by 2.9 points while the Nasdaq 100 barely moved."],
+  [{ "sectors.spread": 3.1, places: { "sectors.spread": 0.93 }, "index.times": 0.3, "index.spyTimes": 0.9, "sectors.bestDay": 0.004 }, {}, "No single story: sectors parted by 3.1 points while the Nasdaq 100 barely moved."],
+  [{ ...louder, "index.spyTimes": 1.2 }, {}, "No single story: SPY's options price 12.0% volatility after a month that realised 36.0%."],
+  [{ ...louder, "sectors.spread": 3.1, places: { "sectors.spread": 0.93 }, "index.times": 0.3, "index.spyTimes": 0.9, "sectors.bestDay": 0.004 }, { slot: "mid" }, "No single story yet: sectors parted by 3.1 points while the Nasdaq 100 barely moved."],
+  [{ ...louder, "tide.year": 0.21, "tide.net": -4e7 }, { slot: "close" }, "No single story: net option premium closed at \u2212$40.0M, the 21st percentile of its year."],
   [{ "breadth.up": 0.68, "breadth.down": 0.31, "index.times": 0.34 }, {}, "No single story: 68% of stocks rose."], [{ "breadth.up": 0.31, "breadth.down": 0.68, "index.day": -0.006, "index.times": 0.34 }, {}, "No single story: 68% of stocks fell."],
   [{ "vol.median": -1, "vol.up": 0.3, "vol.down": 0.65, places: { "vol.extra": 0.02 } }, {}, "No single story: implied volatility fell at 65% of stocks."],
   [{ "rates.crude": -0.041, "rates.crudeTimes": 2.4 }, {}, "No single story: crude fell 4.1%, 2.4x its usual day."],
@@ -279,6 +258,8 @@ const BARE = [
   [{ "breadth.up": 0.6, "breadth.down": 0.39 }, { slot: "mid" }, "No single story yet: 60% of the 117 names read live rose."],
 ];
 BARE.push([{ "funds.spySum": -2e10, "funds.spyPlace": 0.19 }, {}, "No single story: SPY lost $20.0B to redemptions in four weeks."], [{ "breadth.up": 0.66, "breadth.down": 0.33, "index.times": 0.34 }, {}, "No single story: 66% of stocks rose."], [{ "tide.year": 0.24, "tide.net": 4e7 }, {}, "No single story: net option premium closed at +$40.0M, the 24th percentile of its year."]);
+const unread = { "breadth.up": null, "breadth.down": null, "breadth.equal": null, "breadth.five": null, "breadth.lead": null, "vol.median": null, "vol.up": null, "vol.down": null, "index.day": -0.034, "index.times": 2.9, "index.spyDay": -0.012, "index.spyTimes": 1.3 };
+BARE.push([{ ...unread, "tide.net": null, "tide.year": null }, { slot: "mid" }, "The Nasdaq 100 fell 3.4%, 2.9x its usual day."], [{ ...unread, "index.since": "its largest fall since Nov 5", "tide.year": 0.03, "tide.net": 4e7 }, {}, "The Nasdaq 100 fell 3.4%, its largest fall since Nov 5."], [{ ...unread, "index.day": 0.021, "index.times": 1.8, "index.spyDay": 0.012 }, {}, "No single story: the Nasdaq 100 rose 2.1%, 1.8x its usual day."]);
 const bareOf = (M) => BARE.map(([over, opt]) => { try { return M.marketFallback(mini({ ...plainDay, ...over }, opt)).thesis.text; } catch (e) { return "threw " + e.message; } });
 const bodyOf = (text) => text.replace(/[+\u2212-]/g, "");
 const EXTRA = [
@@ -337,7 +318,7 @@ function sayBattery(MR, sweeps = SWEEP, once = false) {
       need(!r.tension || r.tension.none || open.some((x) => x.code === r.tension.code), "an objection that the claim already says" + here);
       need(r.tension || all.length > 0, "a claim nothing argues with says so" + here);
       need(r.tension || open.every((x) => x.ids.some((id) => r.points.some((p) => p.cites.includes(id)) || /^(?:tide\.(?:low|high)|sectors\.(?:best|worst|turn)Day)$/.test(id))), "A DISAGREEMENT THAT HOLDS IS TOLD SOMEWHERE: " + open.map((x) => x.code).join(" ") + here);
-    } else need(T.heldThemes(d).length === 0 && r.tension === null && (/^No single story(?: yet)?: .*(?:\d|barely moved)/.test(r.thesis.text) || r.thesis.text === NOTHING), "WITH NO PATTERN THE HEADLINE IS A MEASURED FACT: " + r.thesis.text);
+    } else need(T.heldThemes(d).length === 0 && r.tension === null && (/^No single story(?: yet)?: .*(?:\d|barely moved)/.test(r.thesis.text) || /^The Nasdaq 100 (?:rose|fell) \d.*(?:its usual day| since [A-Z][a-z]{2} \d+)\.$/.test(r.thesis.text) || r.thesis.text === NOTHING), "WITH NO PATTERN THE HEADLINE IS A MEASURED FACT: " + r.thesis.text);
     need(JSON.stringify(r).length <= R.MARKET_READING.capBytes, "a reading fits its row: " + JSON.stringify(r).length);
   }
   return bad;
@@ -346,7 +327,7 @@ function sayBattery(MR, sweeps = SWEEP, once = false) {
   const bad = sayBattery(R);
   ok(!bad.length, "THE SITE'S OWN READING over " + (SWEEP + 8) + " markets: " + bad.join("\n    "));
   checks += SWEEP;
-  eq(bareOf(R), BARE.map((b) => b[2]), "NO PATTERN: the headline is the fact furthest from its yardstick, and a small day is called small only when nothing else stood out");
+  eq(bareOf(R), BARE.map((b) => b[2]), "NO PATTERN: the headline is the day's own fact furthest from its yardstick, one that stands for a month only when the day has none, and a small day is called small only when nothing else stood out");
 }
 
 const five = { "breadth.five": 0.46, "breadth.fiveChance": 0.33, "breadth.fivePlace": 0.98, "breadth.leadShare": 0.18, "breadth.leadDay": 0.12 };
@@ -476,6 +457,9 @@ const SAY_PLANTS = [
   ["the wrong side of the flip", "way(gap, \"above\", \"below\") + \" the price where that changes.\"", "way(gap, \"below\", \"above\") + \" the price where that changes.\""],
   ["hedging against is hedging with", "way(now, \"against\", \"with\")", "way(now, \"with\", \"against\")"],
   ["a running session has closed", "\"Net option premium stands at {{tide.net}} so far.\"", "\"Net option premium closed at {{tide.net}}.\""],
+  ["a month's gap leads a day that has a figure of its own", "(STANDING.includes(s.kind) ? 1 : 2)", "1"],
+  ["a day's own dull figure leads before anything that stands out", "const rank = (s) => (loud(s) ? (STANDING.includes(s.kind) ? 1 : 2) : 0),", "const rank = (s) => (STANDING.includes(s.kind) ? 1 : 2),"],
+  ["a day of three usual days has no story", "if (index) return { raw: cap(index.head) + \".\", cites: [], theme: null };", ""],
   ["every day without a story is a small one", "(smallDay(g) && !stoodOut(g, spare))", "(!stoodOut(g, spare))"],
   ["nothing stood out, whatever did", "s.odd >= MARKET_READING.stands || s.kind === \"funds\"", "s.kind === \"funds\""],
   ["four weeks of redemptions did not stand out", " || s.kind === \"funds\"", ""],

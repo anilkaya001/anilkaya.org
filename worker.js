@@ -79,7 +79,7 @@ import { aiCall, pruneAiOutcomes } from "./server/ai.js";
 import { createMeter, pruneAiHolds, spendFrom, spendStatements } from "./server/ai-meter.js";
 import { nowReadTick, readNowBody } from "./server/neuron-now.js";
 import { NIGHT_ROW_SQL, nightBody, nightReadTick } from "./server/neuron-night.js";
-import { MARKET_SHARE, judgeMarket, marketBody, marketMode, marketReadTick, readMarketRow } from "./server/market-read.js";
+import { MARKET_SHARE, marketBody, marketMode, marketReadTick, readMarketRow } from "./server/market-read.js";
 import { flowsMarketReadRows } from "./server/routes/flows-market-read.js";
 import * as FLOWS_MARKET_ASK from "./shared/flows-market-ask.js";
 import { askToolData } from "./server/ask-tools.js";
@@ -2029,7 +2029,7 @@ function marketSayDeps(env) {
   };
 }
 
-async function marketSayFor(env, dossier, held, decide = null) {
+async function marketSayFor(env, dossier, held) {
   const chain = readChain(env);
   if (!env.AI || !chain.length) return { ok: false, guard: "no-model" };
   const deps = marketSayDeps(env), prompt = FLOWS_MARKET_ASK.marketPrompt(dossier, held);
@@ -2037,20 +2037,14 @@ async function marketSayFor(env, dossier, held, decide = null) {
   const said = await aiCall(env, aiDeps(env, deps.ai), { surface: "market", chain, messages: prompt.messages, opts: { ...prompt.opts, schema: prompt.schema }, onUsage: (model, usage) => { billed = model; used = usage; } });
   const model = said.model || null, cost = FLOWS_READING.neuronCost(env, billed || model, used), neurons = cost ? cost.neurons : null;
   if (!said.text) return { ok: false, guard: typeof said.guard === "string" ? said.guard : "unreachable", model, neurons };
-  const vet = FLOWS_MARKET_ASK.vetMarket(said.text, dossier, { themes: held, shown: prompt.shown }), first = vet.refused[0];
+  const vet = FLOWS_MARKET_ASK.vetMarket(said.text, dossier, { themes: held });
   if (!vet.ok) {
-    const guard = first && first.section === "reply" && first.why === "json" ? "market:unparsable" : "market:refused";
-    await said.call.settle({ llm: false, guard }, first ? first.why + " " + (first.detail || "") : "");
+    const guard = vet.why === "json" ? "market:unparsable" : "market:refused";
+    await said.call.settle({ llm: false, guard }, vet.why + " " + vet.detail);
     return { ok: false, guard, model, neurons };
   }
-  const judged = await judgeMarket(vet, dossier, decide), dropped = [...vet.refused, ...judged.refused];
-  if (!judged.ok) {
-    await said.call.settle({ llm: false, guard: "market:unsupported" }, judged.refused[0] ? judged.refused[0].detail : "");
-    return { ok: false, guard: "market:unsupported", model, neurons };
-  }
-  const guard = trimmedGuard("market", dropped);
-  await said.call.settle({ llm: true, guard }, first ? first.why + " " + (first.detail || "") : "");
-  return { ok: true, reading: judged.reading, model, neurons, guard, judged: judged.judged };
+  await said.call.settle({ llm: true, guard: null });
+  return { ok: true, reading: vet.reading, model, neurons };
 }
 
 function readingDeps(env, ctx, ticker, session) {
@@ -4354,7 +4348,7 @@ export default {
     guard("flows market reading failed", (async () => {
       if (marketMode(env) === "off") return;
       await ensureFlowsTables(env);
-      return marketReadTick(env, at, { say: (dossier, held, judge) => marketSayFor(env, dossier, held, judge) });
+      return marketReadTick(env, at, { say: (dossier, held) => marketSayFor(env, dossier, held) });
     })());
 
     guard("flows waterfall archive failed", (async () => {
