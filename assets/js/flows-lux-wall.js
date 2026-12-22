@@ -4,7 +4,7 @@
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const known = (xs) => (Array.isArray(xs) ? xs.filter((v) => num(v) !== null) : []);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const YEAR = Math.sqrt(252), FUNDS = "Funds", ROW = 24, HEAD = 52, GAP = 14, LEAST = 92;
+  const YEAR = Math.sqrt(252), FUNDS = "Funds", LEAD = ["SPY", "QQQ", "IWM", "DIA"], ROW = 24, HEAD = 52, GAP = 14, LEAST = 92;
 
   function median(xs) {
     const v = known(xs).sort((a, b) => a - b), m = v.length >> 1;
@@ -31,7 +31,8 @@
     const depth = (roster && roster.sessionDate === u.sessionDate && roster.depth) || {}, rows = (focus && focus.status === "ok" && focus.sessionDate === u.sessionDate && focus.rows) || {};
     for (const t of Object.keys(depth)) if (!seen.has(t) && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t)) put(FUNDS, { t, chg: rows[t] ? num(rows[t].chg) : null, m: null, cap: null, ed: null });
     const out = [...by].map(([name, list]) => {
-      list.sort((a, b) => (b.cap === null ? -1 : b.cap) - (a.cap === null ? -1 : a.cap) || (a.t < b.t ? -1 : 1));
+      const first = (r) => (name === FUNDS ? (LEAD.indexOf(r.t) + LEAD.length + 1) % (LEAD.length + 1) : 0);
+      list.sort((a, b) => first(a) - first(b) || (b.cap === null ? -1 : b.cap) - (a.cap === null ? -1 : a.cap) || (a.t < b.t ? -1 : 1));
       const moved = list.filter((r) => r.chg !== null);
       return { name, rows: list, cap: list.reduce((a, r) => a + (r.cap || 0), 0), up: moved.length ? moved.filter((r) => r.chg > 0).length / moved.length : null, mid: median(list.map((r) => r.m)) };
     });

@@ -258,6 +258,7 @@ function judgeWall(W, N) {
     t(open.cols.length === 1 && open.cols[0].parts[0].rows * open.cols[0].parts[0].sub >= gs[1].rows.length, "an opened sector shows every name it has");
   }
   t(W.groups({ status: "pending" }, null, null).length === 0 && W.groups(null, null, null).length === 0, "no screen, no wall");
+  { const u = makeScreen(5, 40), depth = Object.fromEntries(["GLD", "IWM", "QQQ", "SIL", "SPY"].map((k) => [k, "fund"])), funds = W.groups(u, { sessionDate: LAST, depth }, null)[0]; t(funds.name === W.FUNDS && funds.rows.slice(0, 3).map((q) => q.t).join() === "SPY,QQQ,IWM" && funds.rows.slice(-2).map((q) => q.t).join() === "GLD,SIL", "the index funds stand first among the funds"); }
   { const u = makeScreen(9, 60), i = 23, s = W.seatOf(u, u.t[i]); t(s && s.lite && s.ticker === u.t[i] && s.rank === 24 && s.sessionDate === LAST && s.sector === (SECTORS[u.sec[i]] || null) && Object.keys(u.cols).every((k) => (u.cols[k][i] === null ? s.u[k] === null : near(s.u[k], u.cols[k][i] / u.units[k][1]))) && W.seatOf(u, "SYX999") === null && W.seatOf({ status: "pending" }, "SYA100") === null, "a card on its way is read from the screen\u2019s own row"); }
   t(W.lit(0) < W.lit(0.7) && W.lit(0.7) < W.lit(1.5) && W.lit(4) === W.lit(1.5) && W.lit(-1) === W.lit(1) && W.lit(null) > 0.5 && W.lit(0) >= 0.55, "brightness is the size of the move, and the quietest name can still be read");
 
@@ -328,6 +329,7 @@ const WRONG = [
   [WALL, /units the screen states/, ["v / scale", "v * scale"]],
   [WALL, /implied by the previous close/, ["chg / (iv / YEAR)", "chg / iv"]],
   [WALL, /on the wall once/, ["if (!seen.has(t) && ", "if ("]],
+  [WALL, /index funds stand first/, ["first(a) - first(b) || ", ""]],
   [WALL, /largest first/, ["(b.cap === null ? -1 : b.cap) - (a.cap === null ? -1 : a.cap)", "(a.cap === null ? -1 : a.cap) - (b.cap === null ? -1 : b.cap)"]],
   [WALL, /taller than the window/, ["q.h + GAP + tall(g) <= H", "q.h <= H"]],
   [WALL, /not shown is counted/, ["g.rows.slice(0, cap - 1)", "g.rows.slice(0, cap)"]],
