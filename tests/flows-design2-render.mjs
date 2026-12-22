@@ -49,8 +49,9 @@ const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
 const SKY = [/\n<i class="fx-sky" id="fxSky"[^>]*><\/i>/, /<button type="button" class="fx-sky-b" id="fxSkyB"[\s\S]*?<\/button>\s*/, /\s*<div class="lx-line" id="fxSkyL"[\s\S]*?<\/div>/, /<i hidden data-defer="sky" data-src="[^"]+"><\/i>\n/];
 const PIECES = [/\n<script src="\/assets\/js\/flows-lux(?:-(?:table|home|name|macro))?\.js\?v=\d+" defer><\/script>/g, /<script src="\/assets\/js\/flows-(?:glass|door)\.js\?v=\d+" defer><\/script>\n/g, /<i hidden data-defer="(?:sheets|wall)" data-src="[^"]+" data-css="[^"]+"><\/i>\s*/g];
 const BAR_CHART = /<i hidden data-defer="bar-ask" data-src="\/assets\/js\/flows-chart\.js\?v=\d+"><\/i>\n/;
+const BAR_OPEN = /(<i hidden data-defer="bar" [^>]*data-open="[^"]*) design"/;
 const undo = (html) => {
-  let out = html.replace(BAR_CHART, "").replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
+  let out = html.replace(BAR_CHART, "").replace(BAR_OPEN, "$1\"").replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
   for (const re of [...PIECES, ...SKY]) out = out.replace(re, "");
   return PAGES.designOpen(html) ? out.replace(DOOR, "").replace(FOOT, "") : out;
 };
@@ -143,6 +144,7 @@ async function routeFailures(rows) {
         if ((all !== base) !== listed) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${listed ? "left a listed page in the current design" : "changed a page that is not listed"}`);
         const bento = all.includes(" data-bento");
         if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
+        if (all.includes('id="fxPal"') && BAR_OPEN.test(all) !== listed) fails.push(`${pathname} as ${user}: the finder ${listed ? "is not told that the design's own pages are open" : "is told of pages that are not"}`);
         const fin = FIN.test(all);
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
         if ((all.match(/\/assets\/js\/flows-chart\.js/g) || []).length !== 1 && all.includes('id="fxPal"')) fails.push(`${pathname} as ${user}: the chart file the bar draws with is not named exactly once`);

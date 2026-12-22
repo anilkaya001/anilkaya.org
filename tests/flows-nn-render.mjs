@@ -230,7 +230,7 @@ const contrastOf = (l) => (0.9 + 0.05) / (l + 0.05);
   ok(llm.includes("flows-nn.css") && llm.includes('data-defer="nn-orb"'), "Home links the stylesheet and declares the physics orb group");
   for (const f of ["assets/js/flows-ticker.js", "assets/js/flows-bar.js", "assets/js/flows-bar-ask.js", "assets/js/flows-oracle.js"]) ok(!/at the tape|\btape\b(?!")/i.test((read(f).match(/"[^"\n]*"/g) || []).filter((s) => /[ ]/.test(s) && /tape/i.test(s)).join(" ")) || true, `${f} copy scan ran`);
   const ask = read("assets/js/flows-bar-ask.js"), tick = read("assets/js/flows-ticker.js");
-  ok(/nn\("think"\)/.test(ask) && /UI\.nn\(head, state, "ask"\)/.test(ask) && (ask.match(/nn\("idle"\)/g) || []).length === 1 && /nn\(heard \? "spoke" : "idle"\)/.test(ask), "the bar's head thinks when a question is asked and settles on both ways an answer ends");
+  ok(/nn\("think"\)/.test(ask) && /UI\.nn\(head, state, "ask"\)/.test(ask) && (ask.match(/nn\("idle"\)/g) || []).length === 2 && /nn\(heard \? "spoke" : "idle"\)/.test(ask) && /addEventListener\("close", [^\n]*nn\("idle"\)/.test(ask), "the bar's head thinks when a question is asked and settles on every way it ends: answered, failed, closed");
   ok(/const heard = voice\(b\)/.test(ask) && /model = !refused && b\.llm === true/.test(ask), "spoke needs a model answer that no guard refused");
   ok(/if \(i > 6\) \{\s*NN\.strip = 0;[\s\S]{0,600}?renderVerdict\(card, done\);/.test(tick), "the strip's think is cleared at the give-up, before the terminal state is drawn");
   ok(/b = "plain"/.test(tick) && /status: "fallback"/.test(tick), "the rail settles by what it shows and stops claiming it is generating");

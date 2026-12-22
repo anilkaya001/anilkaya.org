@@ -213,7 +213,11 @@ async function lamp(browser, S, t) {
   const { page, close } = await B.open(browser, S, { path: "/flows/long/" });
   await until(page, () => window.FlowsUI.bar);
   await page.evaluate(() => { window.__lit = []; new MutationObserver(() => window.__lit.push([performance.now(), document.documentElement.classList.contains("qb-alt")])).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); });
-  const first = () => page.evaluate(() => (window.__lit.find((x) => x[1]) || [null])[0]), from = await page.evaluate(() => performance.now());
+  await page.keyboard.down("Alt");
+  await until(page, () => window.__lit.some((x) => x[1]));
+  await page.keyboard.up("Alt");
+  await until(page, () => !document.documentElement.classList.contains("qb-alt"));
+  const first = () => page.evaluate(() => (window.__lit.find((x) => x[1]) || [null])[0]), from = await page.evaluate(() => { window.__lit.length = 0; return performance.now(); });
   await page.keyboard.down("Alt");
   await until(page, () => window.__lit.some((x) => x[1]));
   const at = await first();
