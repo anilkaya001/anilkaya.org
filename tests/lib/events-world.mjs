@@ -36,7 +36,7 @@ function pastOf(rnd, n, size) {
   let y = 2026, m = 8;
   for (let i = 0; i < n; i++) {
     const im = round(size * (0.75 + 0.5 * rnd())), z = (rnd() + rnd() + rnd() - 1.5) * 1.5, d = `${y}-${String(m).padStart(2, "0")}-${String(5 + Math.floor(rnd() * 20)).padStart(2, "0")}`;
-    out.push([d, im, round(z * im * 0.75), i % 5 === 3 ? null : round((rnd() - 0.35) * 0.4)]);
+    out.push([d, im, round(z * im * 1.25), i % 5 === 3 ? null : round((rnd() - 0.35) * 0.4)]);
     m -= 3;
     if (m < 1) { m += 12; y--; }
   }
