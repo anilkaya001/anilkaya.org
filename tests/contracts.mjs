@@ -1400,13 +1400,13 @@ assert(cookie("session", "a.b", { maxAge: 10 }).includes("Max-Age=10"), "cookie 
 
 let globalCount = 0;
 {
-  const agents = read("AGENTS.md");
-  const paragraph = agents.match(/production globals are\s+deliberate:([\s\S]*?)The rail's browser/);
-  assert(paragraph, "AGENTS.md no longer states the production global allowlist where this check reads it");
+  const handbook = read("docs/handbook.md");
+  const paragraph = handbook.match(/production globals are\s+deliberate:([\s\S]*?)The rail's browser/);
+  assert(paragraph, "docs/handbook.md no longer states the production global allowlist where this check reads it");
   const allowed = new Set([...paragraph[1].matchAll(/`([A-Za-z_$][\w$]*)`/g)].map((m) => m[1]));
-  assert(allowed.size >= 14, `the allowlist read from AGENTS.md has ${allowed.size} names, so the pattern has drifted`);
-  const authoring = agents.match(/`([A-Za-z_$][\w$]*)` is an authoring\/generator input/);
-  assert(authoring, "AGENTS.md no longer names the authoring-only global");
+  assert(allowed.size >= 14, `the allowlist read from docs/handbook.md has ${allowed.size} names, so the pattern has drifted`);
+  const authoring = handbook.match(/`([A-Za-z_$][\w$]*)` is an authoring\/generator input/);
+  assert(authoring, "docs/handbook.md no longer names the authoring-only global");
   allowed.add(authoring[1]);
   const UI_FILE = path.join("assets", "js", "flows-ui.js");
   const REGEX_BEFORE = /[(,=:[!&|?{};+\-*%<>~^]/;
@@ -1572,11 +1572,11 @@ let globalCount = 0;
     }
   }
   assert.deepEqual(offenders, [],
-    `every global a script under assets/js creates is on the AGENTS.md allowlist (Design and accessibility ` +
+    `every global a script under assets/js creates is on the handbook's allowlist (Design and accessibility ` +
     `invariants); list a deliberate one there or keep it inside the script's IIFE: ${offenders.join("; ")}`);
   const stale = [...allowed].filter((name) => !seen.has(name));
   assert.deepEqual(stale, [],
-    `every name on the AGENTS.md allowlist is still created by a script, so the list is not a budget for a ` +
+    `every name on the handbook's allowlist is still created by a script, so the list is not a budget for a ` +
     `global that is gone: ${stale.join(", ")}`);
   assert(hooks >= 2, `the scan saw ${hooks} document-free test hooks; it should see the desk's and the placement's`);
   const elsewhere = path.join("assets", "js", "x.js");

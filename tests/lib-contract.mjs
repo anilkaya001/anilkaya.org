@@ -53,7 +53,7 @@ const notes = [];
 {
   const served = servedFiles();
   const set = new Set(served);
-  for (const f of ["worker.js", "wrangler.toml", "schema.sql", "AGENTS.md", "tests/contracts.mjs", "tests/lib/served-tree.mjs", "shared/flows-pages.js", "scripts/bump-assets.mjs", ".assetsignore", ".gitignore", "_headers", "CNAME", "articles/_template/index.html", "assets/js/curriculum.js"]) {
+  for (const f of ["worker.js", "wrangler.toml", "schema.sql", "AGENTS.md", "CLAUDE.md", "tests/contracts.mjs", "tests/lib/served-tree.mjs", "shared/flows-pages.js", "scripts/bump-assets.mjs", ".assetsignore", ".gitignore", "_headers", "CNAME", "articles/_template/index.html", "assets/js/curriculum.js"]) {
     ok(!set.has(f), `served tree: ${f} is not served`);
   }
   for (const f of ["index.html", "404.html", "assets/css/base.css", "assets/js/nav.js", "assets/version.txt", "assets/fonts-version.txt", "lab/course.html", "robots.txt"]) {

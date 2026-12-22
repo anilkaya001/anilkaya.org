@@ -280,8 +280,8 @@ const cellsOf = (row) => (row.plans ? Object.entries(row.plans) : [["free", row.
   const named = files.filter((f) => /FLOWS_PLAN_WORKERS|FLOWS_UW_PLAN/.test(read(f)));
   same(named.filter((f) => /\.m?js$/.test(f)), ["shared/flows-plan-facts.js"], "ONE PLACE: no other source file reads either plan variable");
   same(named.filter((f) => !/\.m?js$/.test(f)).sort(), [".github/workflows/flows-pipeline.yml", "wrangler.toml"], "and two configuration files set the feed plan: the Worker's and the nightly's");
-  const agents = read("AGENTS.md");
-  ok(agents.includes("100,000 rows written and 5,000,000 rows read"), "AGENTS.md states the D1 Free caps");
+  const handbook = read("docs/handbook.md");
+  ok(handbook.includes("100,000 rows written and 5,000,000 rows read"), "docs/handbook.md states the D1 Free caps");
   eq(P.lines({ FLOWS_PLAN_WORKERS: "free" })["d1.write"].cap, 100_000, "which are the Free lines here");
   eq(P.lines({ FLOWS_PLAN_WORKERS: "free" })["d1.read"].cap, 5_000_000, "both of them");
   ok(P.UW_PLANS.includes(P.UW_PLAN_DEFAULT) && P.WORKERS_PLANS.includes(P.WORKERS_PLAN_DEFAULT), "the defaults are members of their sets");

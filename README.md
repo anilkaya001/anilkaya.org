@@ -51,7 +51,9 @@ shared/course-seo.js            canonical slugs and crawlable course metadata
 worker.js · wrangler.toml       Worker implementation and configuration
 schema.sql                      D1 schema
 tests/                          contract, Worker-runtime, and browser suites
-AGENTS.md                       complete engineering handbook
+AGENTS.md                       where the project stands, the rules, how a change ships (short)
+CLAUDE.md                       the same for Claude sessions, with their own few lines
+docs/handbook.md                how each part works (long)
 DEPLOY.md                       deployment and rollback runbook
 ```
 
@@ -60,10 +62,10 @@ DEPLOY.md                       deployment and rollback runbook
 `/flows/` is the members' market-data section: boards, tickers, events, an
 options strategy desk and a real-time rail, backed by a nightly pipeline
 (`scripts/flows-pipeline.mjs`, run by GitHub Actions) and a live layer. It reads
-Unusual Whales data through `UW_API_KEY`, a Worker secret. The Flows tables are
+the feed through `UW_API_KEY`, a Worker secret. The Flows tables are
 in `schema.sql`, the vendor base is allow-listed in `shared/flows-vendor-core.js`,
-and AGENTS.md ("Architecture", the file map and the Flows sections) and DEPLOY.md
-section 10 hold the contracts and the runbook.
+and `docs/handbook.md` ("Architecture", the file map and the Flows sections) and
+DEPLOY.md section 10 hold the contracts and the runbook.
 
 `.mcp.json` registers the vendor's hosted MCP server and sends
 `Authorization: Bearer ${UW_API_KEY}` from the agent's environment. Calls made
@@ -108,7 +110,7 @@ To change or add course content:
 5. increment the integer in `assets/version.txt` and update every local CSS
    and JavaScript `?v=` reference for browser-asset changes (a font change
    moves `assets/fonts-version.txt` and the woff2 `?v=` references instead,
-   as "Asset versioning" in AGENTS.md describes);
+   as "Asset versioning" in `docs/handbook.md` describes);
 6. run the full test suite.
 
 The contract test verifies topic IDs, module/stage counts, every stage schema,
